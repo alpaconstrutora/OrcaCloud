@@ -29,6 +29,13 @@ As "frentes" são as 4 lacunas apontadas na avaliação do Regimento contra o ap
 | 25/11 | (fase 2) A: usar checklist + inspeção que a OE já tem e consertar os portões · B: ficha nova separada | "opção A" |
 | 26/11 | (fase 2) Obra de SPE (Garden, ALPA Empreendimentos): vale a lista da Alpa (b) ou uma cópia por SPE (a)? | "b" — a SPE aponta para o sistema da qualidade da Alpa; lista, fichas, procedimentos, treinamentos e conta do nível ficam na Alpa |
 | 26/11 | (fase 2) "Aplicado com pessoal treinado" exige que quem executou a OE esteja treinado na revisão vigente? | "sim" — OE de serviço controlado exige os executores; conta só eles; cada registro fica preso à revisão da época |
+| 26/11 | (fase 3) Pedido: "resolver pendencias e iniciar fase 3". Fase 3 dividida em 3a (FVM no recebimento + NF/lote), 3b (ensaios/laudos + rastreabilidade), 3c (calibração) | aceito sem correção |
+| 26/11 | (3a) Quando o material chega, o que acontece no app? A confirma o recebimento do pedido · B só entra a nota · C nada | "opção A" — a ficha entra no "Checkout de Obra" (`OrderReceiptModal`) |
+| 26/11 | (3a) Material controlado reprova: 1 volta no caminhão · 2 fica retido aguardando decisão · 3 quem recebe escolhe | "3" |
+| 26/11 | (3a) Material com ficha trava o "Confirmar recebimento"? 1 trava · 2 não trava, fica pendente | "1" — só material que **tem ficha**; quem confirma o recebimento preenche, sem permissão extra |
+| 26/11 | (3a) Quem marca o item como controlado? 1 comprador no pedido · 2 recebedor · 3 os dois | "3" — comprador marca; recebedor completa o que veio sem marca e não desmarca |
+| 26/11 | (3a) Caminho: A recebimento numa operação só no banco + NC da fase 2 generalizada · B ficha à parte · C divergência de compras | "opção A" |
+| 26/11 | (3a, revisão do construtor) Material controlado comprado sem nota fecha o recebimento? 1 "sem nota fiscal" com justificativa · 2 nota obrigatória | "1" |
 
 ## Por que existe
 
@@ -534,13 +541,181 @@ Nomes de colunas e funções, onde o formulário da OE sugere o serviço, desenh
 segundo o guia, e como reaproveitar `closeNonConformance` (`services/workOrderService.ts:524`),
 que já grava ação corretiva e evidência mas não é usado pela tela.
 
+## Fase 3a — desenho (FVM no recebimento + NF e lote)
+
+### Por que e para quem
+O SiAC pede que material controlado seja **inspecionado no recebimento** contra critérios escritos,
+com registro da nota e do lote, e que o material não conforme seja **identificado e tratado** —
+devolvido ou segregado até decisão (8.4.3, 8.6.1, 8.7). Quem recebe é quem confirma o recebimento
+do pedido na obra ou no escritório (hoje "Receber" / "Fazer Checkout"); quem decide o destino do
+material retido e trata a NC é o responsável pela qualidade.
+
+**Objetivos:** item de material controlado **com ficha** não fecha o recebimento sem a ficha
+preenchida, a nota e o lote — na tela **e** no banco; reprovado sai como **devolvido** ou **retido
+aguardando decisão**, e os dois abrem NC com causa, ação corretiva e eficácia (a mesma da fase 2);
+o painel conta materiais com registro.
+
+**Não objetivos:** ensaios, laudos e rastreabilidade lote → serviço (3b); calibração (3c);
+avaliação e bloqueio de fornecedor (fase 4 — a NC já guarda o fornecedor para ela); estoque
+(0 movimentos; `inventoryService.createEntriesFromReceipt` não tem quem chame); ler lote da NF-e
+(o processador não extrai `rastro`); celular próprio para a obra.
+
+**Anti-objetivos:**
+- trava que só a tela respeita (inserir direto em `purchase_receipt_items` tem de esbarrar nela);
+- segunda tabela de NC ou NC de material que não aparece na Qualidade;
+- ficha que trava material sem ficha: **hoje os 24 materiais não têm ficha, e nada muda na obra
+  até a Qualidade criar a ficha de um material** — é assim que a trava liga material por material,
+  no ritmo do treinamento;
+- marca de "controlado" que o recebedor consegue tirar para fugir da trava.
+
+### O que existe e muda (levantado em `origin/main` e no banco, 26/11)
+
+| Peça | Hoje | Na 3a |
+|---|---|---|
+| Gravação do recebimento | `orderService.confirmOrderReceipt` (`services/orderService.ts:535-588`): 3 chamadas soltas — recibo + itens (`receiptService.createReceipt`), divergências (`discrepancyService.createFromReceiptItems`), `updateOrder` com versão; um CONFLICT na última deixa recibo e divergências gravados | **uma RPC** grava recibo, itens, fichas, divergências, NC e o status/versão do pedido numa transação; e-mail ao fornecedor, `syncOrderToFinance` e eventos de processo continuam depois, como hoje (best-effort) |
+| Item do pedido | `purchase_orders.items` jsonb `{code, description, unit, quantity, unitPrice, total, avulso?, quoted*}`; `code` livre (metade vazio; NCM quando veio de NF-e; `FAST-n` no Pedido Fast); sem id de catálogo | chave nova opcional **`controlled_item_id`** no item, marcada pelo comprador |
+| Item do recebimento | `purchase_receipt_items` (`order_item_code`, quantidades, `issue IN (quebrado, faltando)`); sem lote/NF/usuário | + material controlado, lote (ou "a granel, sem lote"), validade, resultado da ficha e destino |
+| Recibo | `purchase_receipts` sem quem recebeu nem nota | + `recebido_por` e número da NF |
+| NC | `non_conformances.work_order_id NOT NULL`; RLS e histórico pela OE | nasce também de **item de recebimento**; org própria; mesma causa/ação/eficácia/histórico |
+| Ficha | `oe_checklist_templates/items` (critério, método); a Qualidade só oferece "Criar ficha" para SERVIÇO (`ItemControladoSheet.tsx:438`) | material ganha "Criar ficha" igual — **mesmo editor** (guia §18.1) |
+| Códigos | `quality_controlled_item_codes` (0 linhas), ninguém cruza com pedido | sugestão de material controlado no pedido e no recebimento pelo código **e** pelos recebimentos anteriores (mesmo código ou mesma descrição já marcados) |
+
+### Telas (rascunho)
+
+**Pedido (formulário e aba de itens):** cada item ganha o campo "Material controlado" (opcional),
+lista dos materiais ativos do SGQ da organização do pedido (a SPE vê a lista da Alpa, como a OE);
+vem sugerido quando o código ou a descrição bate. Item marcado mostra um selo "controlado".
+
+**Checkout de Obra (`OrderReceiptModal`):**
+```
+Nota fiscal  [ 000.123.456 ]  (sugerida pela NF-e ligada ao pedido)
+ Item                     Pedido  Recebido  Situação
+ Cimento CP-II 50 kg      200     200       ● controlado · ficha pendente  [Conferir]
+ Bloco cerâmico 14x19     5.000   5.000     ● controlado · aprovado · lote L-778
+ Prego 17x21              10      10        OK
+ Areia média  (sugestão: "Areia" é material controlado — marcar?)
+                                                  [Confirmar recebimento] (desligado: 1 ficha pendente)
+```
+"Conferir" abre a ficha do item num painel (Sheet) irmão: lote (ou "a granel, sem lote"),
+validade (opcional), cada item da ficha com critério e método, conforme / não conforme / não
+aplicável (com observação). Com algum "não conforme", a ficha pede o destino: **Devolvido** ou
+**Retido aguardando decisão**, e a descrição do problema. "+ outro lote" divide a linha quando
+chegam dois lotes do mesmo item.
+
+**Qualidade — aba nova "Não conformidades":** lista as NC das OEs e dos recebimentos da
+organização (e das SPEs que apontam para ela). NC de **recebimento** é tratada ali (causa, ação,
+foto, eficácia — o mesmo formulário da fase 2); NC de **OE** abre a OE (continua sendo tratada só
+lá). Material retido aparece no topo com "Decidir": **devolver** ou **aceitar com restrição**
+(texto da restrição obrigatório).
+
+**Qualidade — Sheet do material:** "Criar ficha" / "Editar ficha" como o serviço.
+
+### Regras
+
+- **Quando trava:** item do recebimento com material controlado **cuja ficha existe** exige, antes
+  de fechar: ficha completa (todo item obrigatório cumprido = conforme, ou N/A com observação, ou
+  não conforme com destino), número da NF no recibo **ou** "sem nota fiscal" com justificativa
+  (decisão do usuário, 26/11 — aparece no painel como compra sem nota), lote ou "a granel". Material marcado sem
+  ficha: grava a marca e não pede nada.
+- **Marca:** se o item do pedido tem `controlled_item_id`, a linha do recebimento tem de vir com o
+  mesmo — o banco confere contra o pedido. O recebedor pode marcar o que veio sem marca; não pode
+  desmarcar nem trocar.
+- **Devolvido:** a quantidade reprovada não conta como recebida (o pedido fica com saldo, recebido
+  depois por outro "Receber"), gera divergência `Devolvida` e NC.
+- **Retido:** a quantidade reprovada não conta como recebida até a decisão; gera NC. Decidir **devolver** = vira devolvido;
+  **aceitar com restrição** = passa a contar como recebido, com a restrição registrada. Decisão
+  grava quem e quando e exige `canReleaseQualitySystem` na organização dona do material controlado
+  (a mesma permissão de "Aprovar inspeção").
+- **Status do pedido:** recebimento com devolvido ou retido → `Divergência` (status que já existe).
+- **Registro imutável:** ficha respondida, lote e destino não mudam depois; recibo com material
+  controlado não se apaga (mesmo padrão da fase 2). Correção = nova resposta no histórico.
+- **Painel (materiais):** "com registro" = material ativo com procedimento que conta e ao menos 1
+  recebimento com ficha aprovada (ou aceito com restrição); "em obra em andamento" = o mesmo em
+  pedido de obra com `obraStatus = 'Em andamento'`. Pela RPC do painel (mesma regra de SGQ atual da
+  #775). Recebedor treinado **não** é exigido (decisão: quem recebe preenche, sem permissão extra).
+- Organização: tudo na organização do pedido (a da obra); a lista de materiais, as fichas e a
+  decisão do retido são do SGQ (REGRA #5 na tela; `_qualidade_sgq_da_org` no banco).
+
+### Dados (proposta — nomes são do construtor)
+
+- `purchase_orders.items[].controlled_item_id` (chave jsonb; o tipo `PurchaseOrderItem` ganha o campo).
+- `purchase_receipts.recebido_por uuid DEFAULT auth.uid()`, `nota_fiscal text`, `sem_nota bool`,
+  `sem_nota_justificativa text` (CHECK: nota ou sem nota com justificativa, quando há material com ficha).
+- `purchase_receipt_items.controlled_item_id`, `order_item_index int` (posição no pedido, para
+  conferir a marca — `order_item_code` é livre e repete), `lote text`, `sem_lote bool`, `validade date`,
+  `ficha_resultado` (`aprovado`/`reprovado`), `destino` (`devolvido`/`retido`/`aceito_restricao`),
+  `restricao text`, `decidido_por`, `decidido_em`; `issue` ganha `devolvido`.
+- Respostas da ficha de material: tabela própria (a de OE exige `work_order_id`) com a cópia do
+  item verificado (descrição, critério, método), resposta, observação, quem/quando, histórico.
+- `non_conformances`: `work_order_id` passa a NULL; + `receipt_item_id`, `organization_id`,
+  `supplier_*` (o fornecedor do pedido); CHECK "exatamente um de OE ou item de recebimento"; RLS:
+  pela OE (como hoje) **ou** pela `organization_id`; histórico e gatilhos da fase 2 valem para as
+  duas origens.
+- RPC `confirmar_recebimento` (SECURITY INVOKER — a RLS de comprador continua valendo): recibo +
+  itens + fichas + divergências + NC + status/versão do pedido; CONFLICT de versão desfaz tudo.
+- Gatilho de verificação **adiada** (`DEFERRABLE INITIALLY DEFERRED`) em `purchase_receipt_items`:
+  repete a trava e a marca no fim da transação — insert direto, sem a RPC, também esbarra.
+- RPC da decisão do retido (DEFINER, confere a permissão no SGQ).
+
+### Critério de pronto da 3a
+
+1. Material controlado **sem** ficha: recebimento igual a hoje (nada pedido além da marca).
+2. Com ficha: "Confirmar recebimento" desligado com o motivo até ficha, NF (ou "sem nota" com
+   justificativa) e lote; insert direto em
+   `purchase_receipt_items` sem ficha → recusado pelo banco (sessão real).
+3. Item marcado pelo comprador chega desmarcado pela tela ou pelo banco → recusado.
+4. Não conforme + Devolvido → saldo no pedido, divergência `Devolvida`, NC aberta com fornecedor;
+   pedido `Divergência`.
+5. Retido → NC; "Decidir" sem `canReleaseQualitySystem` desligado com motivo e recusado no banco;
+   aceitar com restrição conta como recebido e registra a restrição.
+6. NC de recebimento tratada na Qualidade (causa, ação, eficácia, histórico); NC de OE continua na OE.
+7. Falha no meio (ex.: CONFLICT de versão) não deixa recibo nem NC gravados.
+8. Painel: material com ficha aprovada numa obra "Em andamento" passa a contar; SPE Garden conta na Alpa.
+9. Testes, `check-*` e CI verdes; prova no banco em `BEGIN … ROLLBACK`.
+
+### Chamadas minhas (3a)
+
+- Sugestão pelos recebimentos anteriores em vez de gravar código novo na lista da Qualidade —
+  quem recebe não tem permissão de editar a lista.
+- Uma ficha por **lote** (linha); "+ outro lote" divide a linha.
+- NF no recibo (texto, sugerida pela NF-e do pedido); a NF-e de hoje não tem número nem série em
+  coluna — vem da chave de acesso.
+- Aceito com restrição conta como "com registro"; devolvido e retido não.
+- **Segundo recebimento entra na 3a (revisão do construtor):** sem isso, a reposição do devolvido
+  pediria de novo ficha, NF e lote de linhas já aprovadas, e o 3-Way Match somaria em dobro. O
+  modal passa a partir do **saldo** de cada item (pedido − aceito nos recibos anteriores); linha
+  sem saldo aparece só para leitura, com a ficha do recibo em que foi aceita. Continua fora: o modal
+  nunca emitir "Parcial" (status do pedido segue a regra de hoje).
+- **Quantidade:** `quantity_received` continua sendo a **quantidade física** que chegou; o destino
+  vale para uma **quantidade reprovada** (≤ recebida, ex.: 20 de 200 sacos do mesmo lote) e o resto
+  da linha é aceito. Quem soma "recebido" (3-Way Match, `utils/recebidoPorItem.ts`, saldo do modal)
+  passa a somar **recebido − devolvido − retido ainda sem decisão** — uma função só, usada por todos.
+- **Decisão do retido** muda só o destino daquela quantidade (de "retido" para "devolvido" ou "aceito
+  com restrição", uma vez; depois é imutável) e a divergência correspondente. **Não** muda o status do
+  pedido nem dispara e-mail/financeiro/eventos — `Divergência` já libera o financeiro hoje
+  (`isFinancialApproved`), e resolver a divergência continua sendo o caminho de compras.
+- **Membro só da SPE:** a ficha e os critérios continuam visíveis só a membro do SGQ (regra da fase 2).
+  Hoje os 6 membros da Garden são todos membros da Alpa (conferido 26/11) — o caso não existe; se
+  aparecer, "Conferir" fica desligado com o motivo "a ficha é do sistema da qualidade da Alpa — peça
+  acesso a ela".
+- **Fornecedor** continua vendo só o que vê hoje: a divergência (agora também `Devolvida`, com a
+  descrição do problema). Ficha, lote, retido, restrição e NC ficam fora da leitura dele (colunas
+  novas em tabela própria ou atrás de RPC — o construtor escolhe, sem abrir leitura ao fornecedor).
+
+### Deixado ao construtor
+
+Nomes, formato do payload da RPC, desenho fino do Sheet da ficha e da aba de NC segundo o guia,
+como reaproveitar `OperacionalNC` para a NC de recebimento, e a migração das policies de
+`non_conformances` sem abrir leitura a quem não é membro.
+
 ## Estado
 
 - [x] Desenho da Fase 1 aprovado pelo usuário ("ok", 25/11)
 - [x] Plano de implementação da Fase 1 — `docs/planos/2026-11-25-qualidade-siac-fase1-implementacao.md` (decisões da execução e verificação na tela registradas lá)
 - [x] Fase 1 no ar (#747, ajustes #762; segurança das funções antigas #758)
 - [x] Desenho da Fase 2 aprovado ("ok", 26/11) · plano `docs/planos/2026-11-26-qualidade-siac-fase2-implementacao.md`
-- [ ] Desenho da Fase 2 … Fase 6 (um por vez)
+- [x] Desenho da Fase 3a escrito e revisado pelo construtor (26/11) — aguardando aprovação do usuário
+- [ ] Desenho da Fase 3b, 3c, 4 … 6 (um por vez)
 
 ## Verificação
 

@@ -36,6 +36,7 @@ As "frentes" são as 4 lacunas apontadas na avaliação do Regimento contra o ap
 | 26/11 | (3a) Quem marca o item como controlado? 1 comprador no pedido · 2 recebedor · 3 os dois | "3" — comprador marca; recebedor completa o que veio sem marca e não desmarca |
 | 26/11 | (3a) Caminho: A recebimento numa operação só no banco + NC da fase 2 generalizada · B ficha à parte · C divergência de compras | "opção A" |
 | 26/11 | (3a, revisão do construtor) Material controlado comprado sem nota fecha o recebimento? 1 "sem nota fiscal" com justificativa · 2 nota obrigatória | "1" |
+| 26/11 | (3a) Desenho da fase 3a | "aprovado" · plano `docs/planos/2026-11-26-qualidade-siac-fase3a-implementacao.md` |
 
 ## Por que existe
 
@@ -628,7 +629,7 @@ lá). Material retido aparece no topo com "Decidir": **devolver** ou **aceitar c
   (a mesma permissão de "Aprovar inspeção").
 - **Status do pedido:** recebimento com devolvido ou retido → `Divergência` (status que já existe).
 - **Registro imutável:** ficha respondida, lote e destino não mudam depois; recibo com material
-  controlado não se apaga (mesmo padrão da fase 2). Correção = nova resposta no histórico.
+  controlado não se apaga (mesmo padrão da fase 2). A ficha é gravada uma vez, na confirmação, e não se edita.
 - **Painel (materiais):** "com registro" = material ativo com procedimento que conta e ao menos 1
   recebimento com ficha aprovada (ou aceito com restrição); "em obra em andamento" = o mesmo em
   pedido de obra com `obraStatus = 'Em andamento'`. Pela RPC do painel (mesma regra de SGQ atual da
@@ -714,7 +715,7 @@ como reaproveitar `OperacionalNC` para a NC de recebimento, e a migração das p
 - [x] Plano de implementação da Fase 1 — `docs/planos/2026-11-25-qualidade-siac-fase1-implementacao.md` (decisões da execução e verificação na tela registradas lá)
 - [x] Fase 1 no ar (#747, ajustes #762; segurança das funções antigas #758)
 - [x] Desenho da Fase 2 aprovado ("ok", 26/11) · plano `docs/planos/2026-11-26-qualidade-siac-fase2-implementacao.md`
-- [x] Desenho da Fase 3a escrito e revisado pelo construtor (26/11) — aguardando aprovação do usuário
+- [x] Desenho da Fase 3a aprovado ("aprovado", 26/11) · plano `docs/planos/2026-11-26-qualidade-siac-fase3a-implementacao.md`
 - [ ] Desenho da Fase 3b, 3c, 4 … 6 (um por vez)
 
 ## Verificação

@@ -1,0 +1,101 @@
+# Edital de assembleia como modelo editável do gerador de documentos
+
+## Pedido original
+
+Sessão `bef90ec4-4d31-470b-a193-71ce97673653` · 26–27/11/2026.
+
+> avalie esse edital de convocação :
+
+(seguido do texto colado pelo usuário: "EDITAL DE CONVOCAÇÃO — ASSEMBLEIA GERAL DE INSTALAÇÃO DO CONDOMÍNIO E ELEIÇÃO DE SÍNDICO", com cabeçalho, data/local, ordem do dia em 6 blocos, participação e voto, disposições gerais e assinatura, campos entre colchetes)
+
+> Pode reescrever
+
+(reescrito num Claude Doc: https://claude.ai/artifact/Bjf8u7PMXcoiTSLwD5EyNp)
+
+> vi que criou com campos entre colchetes para preenchimento automatico pelo sistema . Aonde este modelo ficara salvo?
+
+(resposta: os colchetes eram para preencher à mão; o doc está só no claude.ai. Opções: A = reescrever o edital automático no código; B = levar o edital para o gerador de modelos com variáveis da assembleia)
+
+> opcao B
+
+## Decisões tomadas com o usuário
+
+| Data | Pergunta | Resposta |
+|---|---|---|
+| 27/11 | O edital precisa ser emitido? | **Emitir como documento numerado** (numeração própria, GED com QR, aprovação/assinatura como os ofícios) |
+| 27/11 | Onde se edita o modelo | **Dentro do Condomínio** — atalho na aba Assembleias que abre o MESMO editor dos ofícios |
+| 27/11 | A síndica usa o modelo? | **Sim, o mesmo modelo** da organização |
+| 27/11 | Convocar exige edital emitido? | **Sim** |
+| 27/11 | Edital emitido trava a assembleia? | **Sim; para mudar, cancela o edital e emite outro** |
+| 27/11 | Pasta do GED | **`Condomínios/<condomínio>/Editais/<ano>`** |
+
+## Contexto
+
+Hoje o edital da assembleia sai de um texto fixo no código (`utils/assembleiaTextos.ts › montarEdital` + `services/assembleiaPdf.ts › baixarEditalPdf`, jsPDF). O usuário aprovou um edital redigido no Claude Docs e pediu (opção **B**) que o edital vire um **modelo editável dentro do app**, preenchido sozinho pela assembleia. Decisões dele (27/11):
+
+1. **Emitir como documento numerado** (numeração própria, arquivo no GED com QR de validação, aprovação/assinatura como os ofícios).
+2. **Editar a partir do Condomínio** — atalho na aba Assembleias que abre o MESMO editor dos ofícios, filtrado em modelos de edital.
+3. **A síndica usa o mesmo modelo** da organização.
+
+Base existente (origin/main): gerador `docGen` dos Ofícios — modelos TipTap com variáveis (`services/docGen/catalogoCampos.ts › GRUPOS_DOC`), tabelas dinâmicas (`services/docGen/tabelasDinamicas.ts › FONTES_TABELA`), contexto (`services/docGen/resolverContexto.ts › montarContexto`), render pdfmake PDF/A (`services/docGen/motorRender.ts`, `pdf.ts`), prévia (`previa.ts`), emissão (`services/docGen/emissao.ts` + RPC `doc_gen_emitir` em `aplicar_20271010000500_oficio_tramitacao.sql`). Hoje tudo é `tipo_documental = 'OFICIO'` (CHECK nas 2 tabelas; `types/docGen.ts:11`; `doc_gen_emitir` fixa `doc_type='OFICIO'` e `fn_next_document_seq(...,'OFICIO',...)`; `ModeloEditorTela.tsx:133` grava `'OFICIO'`). Emissão exige `assunto` e `destinatario_snapshot` — o tipo `MANUAL` já existe, então "Condôminos do <condomínio>" cabe sem mudar essa trava.
+
+Execução segue as regras do projeto: frente nova (`nova-frente.sh edital-assembleia`), plano vivo em `docs/planos/2026-11-27-edital-assembleia-modelo.md` com o pedido literal, subagente por tarefa com revisão, migrations novas aplicadas à mão (nunca `db push`), PR com todos os jobs verdes, merge meu, aplicar/publicar só com autorização.
+
+## Desenho
+
+- **Tipo novo** `EDITAL_ASSEMBLEIA` em `doc_gen_modelos`/`doc_gen_documentos` (CHECK nos dois) e em `DocGenTipoDocumental`.
+- **Numeração própria** `doc_type = 'EDITAL_ASSEMBLEIA'` (CHECK de `document_numbering_settings` re-declarado com a lista inteira; `DocType` + `catalog.ts` com padrão `ED-nnn/ano`). `doc_gen_emitir` recriado para usar o tipo do documento (OFICIO segue igual), repetindo REVOKE/GRANT.
+- **Vínculo** `doc_gen_documentos.assembleia_id uuid` (FK SET NULL, índice). O edital da assembleia = o documento não cancelado mais recente dela.
+- **Organização** = a da operação do condomínio (`fn_org_do_condominio` / `orgDoCondominio`): o modelo, o número e o GED são dessa org.
+- **Destinatário** sintético `{tipo:'MANUAL', nome:'Condôminos do <condomínio>'}`; **assunto** = "Convocação — <título da assembleia>".
+- **GED**: pasta `Condomínios/<condomínio>/Editais/<ano>` (variante de `gedPastas.ts`), `tipo_documento: 'Edital de assembleia'`. Também vira linha em `condominio_documentos` categoria nova **`EDITAL`** (visível no portal), ligada a `condominio_assembleias.edital_documento_id` (coluna nova, FK SET NULL).
+- **Convocar exige edital emitido** (confirmado 27/11): `_assembleia_convocar` passa a recusar sem edital emitido (HINT `sem_edital`). O texto do aviso no mural (`textoConvocacao`) continua como está.
+- **Edital trava a assembleia**: com edital emitido, o rascunho não muda (a trava da A1 ganha essa regra); mudar = cancelar o edital (documento CANCELADO) e emitir outro.
+
+## Tarefas
+
+### Task E1: Banco (`supabase/migrations/aplicar_<prefixo livre>_edital_assembleia.sql` + `scripts/teste-edital-assembleia.sql`)
+- CHECKs de `tipo_documental`, `doc_type`, `condominio_documentos.categoria` (+ `EDITAL`); colunas `doc_gen_documentos.assembleia_id`, `condominio_assembleias.edital_documento_id`.
+- `doc_gen_emitir` pelo tipo (OFICIO inalterado — prova de regressão do ofício no SQL).
+- `_assembleia_convocar` exige edital emitido; trava do rascunho com edital emitido.
+- RPCs do síndico (porta `fn_sindico_resolver(...,'sessao')`, mesmo padrão da B1): `sindico_portal_edital_contexto(p_token,p_client_id,p_assembleia)` (modelo ativo + versão + layout + fonte da org + dados de empresa/condomínio/assembleia), `sindico_portal_edital_criar` e `sindico_portal_edital_emitir` (cria o documento e reserva o número pelo mesmo núcleo do `doc_gen_emitir`).
+- Prova: ofício continua numerando OF-…; edital numera ED-…/ano; convocar sem edital recusa; síndico de outro prédio/anon/sem sessão recusa.
+
+### Task E2: Variáveis, tabelas e contexto (`catalogoCampos.ts`, `tabelasDinamicas.ts`, `resolverContexto.ts`, `previa.ts`)
+- Grupo `assembleia.*`: titulo, tipo, primeira_convocacao, segunda_convocacao, local, link, forma (de `formaDaAssembleia`), instrucoes_voto (`INSTRUCOES_VOTO`), regra_instalacao, regra_impedimento, convocante, data_emissao. Grupo `condominio.*` (nome/razão social, CNPJ, endereço) a partir de `utils/condominioIdentidade.ts`.
+- Fontes de tabela: `assembleia_pauta` (#, item, forma de voto, quórum — de `ItemAssembleia`), `assembleia_candidaturas` (cargo → opções dos itens ESCOLHA), `assembleia_informativos` (lista).
+- `ContextoDoc.assembleia` carregado por `montarContexto` quando `doc.assembleia_id`; `contextoDeExemplo` com uma assembleia de exemplo (prévia sem `[[…]]`).
+- Testes Vitest: cada variável e fonte com fixture; regra de fuso (Brasília) igual a `dataHoraBrasilia`.
+
+### Task E3: Modelo padrão e editor a partir do Condomínio (`components/oficios/ModeloEditorTela.tsx`, `ModelosList.tsx`, `EscolherModeloSheet.tsx`, `components/condominio/AssembleiasTab.tsx`)
+- `ModeloEditorTela`/`ModelosList` recebem `tipo` (padrão OFICIO: Ofícios inalterados); Ofícios mostram só OFICIO.
+- `CONTEUDO_PADRAO_EDITAL` (TipTap) = o edital aprovado no Claude Docs, com os campos entre colchetes trocados por variáveis/tabelas; "Criar modelo do edital a partir do padrão" quando a org não tem modelo ativo.
+- Aba Assembleias: botão "Modelo do edital" → editor com `tipo='EDITAL_ASSEMBLEIA'`, org = `orgDoCondominio(e)`.
+- Testes: editor grava o tipo recebido; Ofícios não listam editais; atalho abre o editor certo.
+
+### Task E4: Emissão pela assembleia (gestor) (`services/docGen/emissaoEdital.ts` novo sobre `emissao.ts`, `condominioAssembleiaService.ts`, `AssembleiaDetalheView.tsx`)
+- `OperacoesAssembleia` ganha `edital(id)` (situação + documento) e `emitirEdital(id)`; gestor: cria o rascunho do documento a partir do modelo ativo, respeita aprovação/assinatura do modelo, emite (número), gera o PDF pdfmake, arquiva no GED, cria a linha `EDITAL` em `condominio_documentos` e liga em `edital_documento_id`.
+- Tela: seção "Edital e ata" mostra a situação (sem modelo → atalho; rascunho; em aprovação; emitido ED-nnn/ano); "Convocar" desligado com o motivo até o edital estar emitido; "Baixar edital" baixa o PDF emitido. `baixarEditalPdf`/`montarEdital` (jsPDF) saem, com os testes ajustados.
+- Testes da tela (fake ops) e do serviço.
+
+### Task E5: Síndica (`services/sindicoPortalService.ts › operacoesDoSindico`, `supabase/functions/sindico-portal-documentos`)
+- `operacoesDoSindico.edital/emitirEdital` pelas RPCs da E1; o PDF é gerado no navegador com o contexto da RPC e enviado pela função, que passa a aceitar `categoria='EDITAL'`, arquiva também no GED (service_role, org do banco) e liga ao documento numerado.
+- Testes: portas do síndico (argumentos exatos), função (regras puras), tela no portal com `accent="portal"`.
+
+### Task E6: Aplicar, publicar, provar (com autorização do usuário)
+- Ensaio + aplicar a migration, provas SQL; publicar a função; PR com todos os jobs verdes; merge; conferir o SHA servido.
+- Prova em produção em condomínio de teste (padrão das fases A/B): criar modelo a partir do padrão, editar uma frase, emitir pelo gestor (ED-001/2026 no GED e no portal), convocar; repetir pela síndica de teste; limpar por script.
+
+## Arquivos críticos
+
+`supabase/migrations/aplicar_20271010000500_oficio_tramitacao.sql` (doc_gen_emitir a recriar) · `types/docGen.ts` · `services/documentNumbering/{types,catalog}.ts` · `services/docGen/{catalogoCampos,tabelasDinamicas,resolverContexto,previa,emissao,gedPastas}.ts` · `components/oficios/{ModeloEditorTela,ModelosList,EscolherModeloSheet,EditorRico}.tsx` · `utils/assembleiaTextos.ts` (fonte dos textos que viram variáveis) · `services/assembleiaPdf.ts` (edital jsPDF sai; ata fica) · `components/condominio/{AssembleiaDetalheView,AssembleiasTab}.tsx` · `services/{condominioAssembleiaService,sindicoPortalService}.ts` · `supabase/functions/sindico-portal-documentos/`.
+
+## Verificação
+
+- SQL: `scripts/teste-edital-assembleia.sql` (BEGIN…ROLLBACK) via `montar-ensaio.sh` → `TUDO OK`; provas da A/B e dos ofícios continuam `TUDO OK`.
+- Vitest: docGen (variáveis, fontes, contexto, prévia), editor por tipo, tela da assembleia, portal do síndico, função; `npm run typecheck`; `check-ui-standard.sh` 0.
+- Produção (E6): edital emitido com número ED-…, PDF no GED com QR que valida, visível no portal do condômino, convocar só depois; mesmo caminho pela síndica.
+
+## Estado
+
+- [ ] E1 · [ ] E2 · [ ] E3 · [ ] E4 · [ ] E5 · [ ] E6

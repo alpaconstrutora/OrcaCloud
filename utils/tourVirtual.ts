@@ -37,7 +37,8 @@ export function situacaoDoTour(pedido: PedidoDoTour | null, assinaturaAtual: str
     case 'PRONTO': {
       const mudou = !!assinaturaAtual && !!pedido.planta_assinatura && assinaturaAtual !== pedido.planta_assinatura;
       return {
-        texto: `Tour pronto em ${hora(pedido.concluido_em ?? pedido.created_at)} (unidade ${pedido.unidade_numero}), no "Ver decorado" dos portais.`
+        // T7: o tour chega OCULTO — quem põe no ar é o decorado do Empreendimento, não a Planta.
+        texto: `Tour pronto em ${hora(pedido.concluido_em ?? pedido.created_at)} (unidade ${pedido.unidade_numero}). Para ir aos portais, publique no Empreendimento, aba Tipologias › Decorado por tipologia.`
           + (mudou ? ' O desenho mudou desde então — gere de novo para atualizar.' : ''),
         cor: mudou ? 'text-amber-800' : 'text-green-800',
         emAndamento: false,

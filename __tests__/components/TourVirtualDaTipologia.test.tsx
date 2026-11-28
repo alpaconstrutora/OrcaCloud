@@ -1,0 +1,113 @@
+// @vitest-environment jsdom
+/**
+ * Aprovação do tour antes de publicar (T7 de docs/planos/2026-11-28-tour-virtual.md, 28/11/2026): no decorado do
+ * Empreendimento, a geração nova chega oculta com tudo proposto; Publicar grava a escolha; o tour no ar só sai com
+ * confirmação; o vídeo próprio é MP4 e entra no lugar do passeio gerado.
+ */
+import React from 'react';
+import { render, screen, fireEvent, waitFor, within } from '@testing-library/react';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
+import type { ImagemDoDecorado } from '../../utils/espelhoDecoradoDaTipologia';
+
+const servico = vi.hoisted(() => ({ publicarTour: vi.fn(), listar: vi.fn(), salvarVideoProprio: vi.fn(), remover: vi.fn() }));
+vi.mock('../../services/empreendimentoTipologiaDecoradoService', () => ({ empreendimentoTipologiaDecoradoService: servico }));
+const confirmar = vi.hoisted(() => vi.fn());
+vi.mock('../../components/ui/confirm', () => ({ useConfirm: () => confirmar }));
+const showToast = vi.hoisted(() => vi.fn());
+vi.mock('../../hooks/useToast', () => ({ useToast: () => ({ showToast, localToast: null }) }));
+
+import TourVirtualDaTipologia from '../../components/empreendimento/TourVirtualDaTipologia';
+
+const linha = (over: Partial<ImagemDoDecorado>): ImagemDoDecorado => ({
+  empreendimento_id: 'e1', tipologia: 'Tipo 3', tipologia_chave: 'tipo 3', papel: 'AMBIENTE', legenda: 'Sala', ordem: 1,
+  imagem_url: 'https://x/a.jpg', origem: 'TOUR', publicado: false, ...over,
+});
+const geracao = (pedido: string, publicado: boolean, criado: string) => [
+  linha({ id: `${pedido}-p`, papel: 'PASSEIO', legenda: 'Passeio', ordem: 0, tour_pedido_id: pedido, publicado, created_at: criado, imagem_url: `https://x/${pedido}.mp4` }),
+  linha({ id: `${pedido}-sala`, legenda: 'Sala', tour_pedido_id: pedido, publicado, created_at: criado }),
+  linha({ id: `${pedido}-sala-m`, papel: 'MAQUETE', legenda: 'Sala', tour_pedido_id: pedido, publicado, created_at: criado }),
+  linha({ id: `${pedido}-coz`, legenda: 'Cozinha', ordem: 2, tour_pedido_id: pedido, publicado, created_at: criado }),
+];
+const NOVA = geracao('P2', false, '2026-11-28T18:00:00Z');
+const NO_AR = geracao('P1', true, '2026-11-28T10:00:00Z');
+
+const aoMudar = vi.fn();
+const montar = (imagens: ImagemDoDecorado[], somenteLeitura?: string) =>
+  render(<TourVirtualDaTipologia empreendimentoId="e1" organizationId="o1" tipologia={{ chave: 'tipo 3', rotulo: 'Tipo 3' }} imagens={imagens} aoMudar={aoMudar} somenteLeitura={somenteLeitura} />);
+
+beforeEach(() => {
+  for (const f of Object.values(servico)) f.mockReset();
+  confirmar.mockReset();
+  showToast.mockReset();
+  aoMudar.mockReset();
+  servico.listar.mockResolvedValue([]);
+});
+
+describe('TourVirtualDaTipologia', () => {
+  it('geração nova: aguardando aprovação, tudo proposto (a maquete não é item próprio) e Publicar grava a escolha', async () => {
+    servico.publicarTour.mockResolvedValue(3);
+    montar(NOVA);
+    const g = screen.getByTestId('tour-geracao');
+    expect(within(g).getByTestId('tour-situacao').textContent).toBe('Aguardando aprovação — ainda não aparece nos portais');
+    expect(within(g).getAllByTestId('tour-item')).toHaveLength(3); // passeio + Sala + Cozinha
+    expect(within(g).getByText('A maquete vai junto com o ambiente.')).toBeTruthy();
+    expect(screen.getByTestId('tour-por-publicar')).toBeTruthy();
+    // tira a Cozinha e publica
+    fireEvent.click(screen.getByRole('checkbox', { name: 'Publicar Cozinha' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Publicar' }));
+    await waitFor(() => expect(servico.publicarTour).toHaveBeenCalledWith('P2', ['P2-p', 'P2-sala']));
+    expect(confirmar).not.toHaveBeenCalled(); // não havia tour no ar
+    await waitFor(() => expect(aoMudar).toHaveBeenCalledWith([]));
+    expect(servico.listar).toHaveBeenCalledWith('e1');
+  });
+
+  it('com um tour no ar, publicar o novo pede confirmação (o antigo sai) — sem confirmar, nada grava', async () => {
+    confirmar.mockResolvedValue(false);
+    montar([...NO_AR, ...NOVA]);
+    const [nova, noAr] = screen.getAllByTestId('tour-geracao');
+    expect(within(nova).getByTestId('tour-situacao').textContent).toBe('Aguardando aprovação — o tour anterior continua no ar');
+    expect(within(noAr).getByTestId('tour-situacao').textContent).toBe('No ar nos portais');
+    fireEvent.click(within(nova).getByRole('button', { name: 'Publicar' }));
+    await waitFor(() => expect(confirmar).toHaveBeenCalledWith(expect.objectContaining({ confirmLabel: 'Publicar tour novo' })));
+    expect(servico.publicarTour).not.toHaveBeenCalled();
+  });
+
+  it('tour no ar sem mudança: Publicar desligado dizendo por quê; ocultar tudo pede confirmação', async () => {
+    confirmar.mockResolvedValue(true);
+    servico.publicarTour.mockResolvedValue(0);
+    montar(NO_AR);
+    const botao = screen.getByRole('button', { name: 'Publicar' });
+    expect(botao).toBeDisabled();
+    expect(botao.parentElement!.getAttribute('title')).toBe('Nada mudou: ligue ou desligue os itens que vão aos portais.');
+    for (const nome of ['Passeio (vídeo)', 'Sala', 'Cozinha']) fireEvent.click(screen.getByRole('checkbox', { name: `Publicar ${nome}` }));
+    fireEvent.click(screen.getByRole('button', { name: 'Publicar' }));
+    await waitFor(() => expect(servico.publicarTour).toHaveBeenCalledWith('P1', []));
+    expect(confirmar).toHaveBeenCalledWith(expect.objectContaining({ confirmLabel: 'Ocultar tour' }));
+  });
+
+  it('vídeo próprio: envia o MP4 escolhido e avisa que o passeio gerado sai da ficha', async () => {
+    const salvo = linha({ id: 'V', papel: 'PASSEIO', origem: 'ENVIADA', publicado: true, legenda: 'Passeio', imagem_url: 'https://x/proprio.mp4' });
+    servico.salvarVideoProprio.mockResolvedValue(salvo);
+    const { rerender } = montar(NO_AR);
+    const mp4 = new File(['x'], 'tour.mp4', { type: 'video/mp4' });
+    fireEvent.change(screen.getByTestId('tour-video-arquivo'), { target: { files: [mp4] } });
+    await waitFor(() => expect(servico.salvarVideoProprio).toHaveBeenCalledWith(expect.objectContaining({ arquivo: mp4, tipologia: 'Tipo 3', anterior: null })));
+    expect(aoMudar).toHaveBeenCalledWith([...NO_AR, salvo]);
+    rerender(<TourVirtualDaTipologia empreendimentoId="e1" organizationId="o1" tipologia={{ chave: 'tipo 3', rotulo: 'Tipo 3' }} imagens={[...NO_AR, salvo]} aoMudar={aoMudar} />);
+    expect(screen.getByText('Com vídeo próprio, a ficha mostra o próprio no lugar deste.')).toBeTruthy();
+    expect(screen.getByRole('button', { name: 'Trocar vídeo' })).toBeTruthy();
+  });
+
+  it('só leitura: mostra a situação, sem Publicar nem envio de vídeo', () => {
+    montar(NOVA, 'Sem permissão para editar este empreendimento.');
+    expect(screen.getByTestId('tour-situacao')).toBeTruthy();
+    expect(screen.queryByRole('button', { name: 'Publicar' })).toBeNull();
+    expect(screen.queryByTestId('tour-video-arquivo')).toBeNull();
+    expect(screen.getAllByRole('checkbox').every((c) => (c as HTMLInputElement).disabled)).toBe(true);
+  });
+
+  it('nenhuma geração: diz que não há tour', () => {
+    montar([]);
+    expect(screen.getByText('Nenhum tour gerado para esta tipologia.')).toBeTruthy();
+  });
+});

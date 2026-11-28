@@ -118,7 +118,7 @@ export const EnviarCorteDaUnidade: React.FC<Props> = ({ model, unidadeId, empree
     if (pedido?.status === 'PRONTO') {
       const ok = await confirm({
         title: `Gerar de novo o tour da tipologia ${cena.tipologia}?`,
-        message: `O tour novo, da unidade ${cena.numero}, substitui o atual no "Ver decorado" dos portais do Corretor e do Investidor quando ficar pronto.`,
+        message: `O tour novo, da unidade ${cena.numero}, chega oculto. O atual continua nos portais até o novo ser publicado no decorado do Empreendimento.`,
         confirmLabel: 'Gerar de novo',
       });
       if (!ok) return;

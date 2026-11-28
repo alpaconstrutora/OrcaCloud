@@ -1,5 +1,5 @@
 import React from 'react';
-import { Building2, CheckCircle2, ChevronDown, ExternalLink, FolderOpen, LineChart, MapPin, Send } from 'lucide-react';
+import { Building2, CheckCircle2, ChevronDown, ExternalLink, FolderOpen, LineChart, Send } from 'lucide-react';
 import PortalOportunidadeDetalhe, { type AbaDoDetalhe } from './PortalOportunidadeDetalhe';
 import { naVitrine, type OportunidadeNaVitrine } from '../../../utils/oportunidadeNumerosDaVersao';
 import {
@@ -7,6 +7,7 @@ import {
 } from '../../../services/investorPortalService';
 import { investorPortalTokenService } from '../../../services/investorPortalTokenService';
 import MoneyCentsInput from '../../ui/MoneyCentsInput';
+import { DetalheVisivel } from '../../ui/DetalheVisivel';
 import { Investor } from '../../../services/investorService';
 import {
     CardHeader, DetailField, fmtBRL, fmtBRLCents, PortalCard, PortalEmpty, PrimaryButton, SoftButton,
@@ -160,6 +161,11 @@ const PortalOpportunities: React.FC<Props> = ({ opportunities: recebidas, invest
                                             <Td className="text-[#1F2430] font-medium">
                                                 <span className="inline-flex items-center gap-2">
                                                     <ChevronDown className={`w-3.5 h-3.5 text-gray-300 transition-transform ${isOpen ? 'rotate-180' : '-rotate-90'}`} />
+                                                    {/* Capa na própria linha (28/11/2026): antes era uma galeria de cards DEPOIS da
+                                                        tabela, repetindo nome e cidade — contra o §6.14 do guia (nada abaixo de tabela). */}
+                                                    {o.capa && (
+                                                        <img src={o.capa} alt="" className="w-14 h-10 shrink-0 rounded-[6px] object-cover border border-[#ECECEF]" />
+                                                    )}
                                                     <span className="min-w-0">
                                                         <span className="block truncate">{o.title}</span>
                                                         {(o.cidade || o.subtitle) && (
@@ -180,6 +186,9 @@ const PortalOpportunities: React.FC<Props> = ({ opportunities: recebidas, invest
                                         {isOpen && (
                                             <tr className="bg-[#FDF8F6] border-t border-[#F3D9D1]">
                                                 <Td colSpan={7} className="pt-3 pb-4 portal-desdobra">
+                                                    {/* §6.13: a tabela tem 820 px mínimos; sem isto, a 390 px o "Tenho interesse" e os
+                                                        valores ficavam fora da tela (medido em 28/11/2026). left-5 = o px-5 do Td. */}
+                                                    <DetalheVisivel rotulo={`Detalhes de ${o.title}`} className="left-5" folga={40}>
                                                     {campos.length > 0 && (
                                                         <div className="grid grid-cols-1 md:grid-cols-2 gap-x-10 gap-y-1 max-w-3xl mb-4">
                                                             {campos.map(c => <DetailField key={c.rotulo} label={c.rotulo}>{c.valor}</DetailField>)}
@@ -255,6 +264,7 @@ const PortalOpportunities: React.FC<Props> = ({ opportunities: recebidas, invest
                                                             </SoftButton>
                                                         )}
                                                     </div>
+                                                    </DetalheVisivel>
                                                 </Td>
                                             </tr>
                                         )}
@@ -265,26 +275,6 @@ const PortalOpportunities: React.FC<Props> = ({ opportunities: recebidas, invest
                     </table>
                 </div>
             </PortalCard>
-
-            {/* Galeria — só quando há capa cadastrada, para não deixar bloco vazio */}
-            {opportunities.some(o => o.capa) && (
-                <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-3">
-                    {opportunities.filter(o => o.capa).map((o, i) => (
-                        <PortalCard key={o.id ?? `thumb-${i}`} className="overflow-hidden">
-                            <img src={o.capa!} alt={o.title} className="w-full h-36 object-cover" />
-                            <div className="px-4 py-3">
-                                <p className="text-sm font-semibold text-[#1F2430] truncate">{o.title}</p>
-                                {o.cidade && (
-                                    <p className="flex items-center gap-1 text-[12px] text-[#A0A4AD] mt-0.5">
-                                        <MapPin className="w-3 h-3" />
-                                        {o.cidade}{o.uf ? `/${o.uf}` : ''}
-                                    </p>
-                                )}
-                            </div>
-                        </PortalCard>
-                    ))}
-                </div>
-            )}
         </div>
     );
 };

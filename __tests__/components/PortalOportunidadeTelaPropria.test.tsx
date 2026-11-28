@@ -100,3 +100,25 @@ describe('linha expandida: só o que tem valor, e só da versão (plano 2026-11-
     });
 });
 
+
+describe('linha aberta no celular e nada abaixo da tabela (28/11/2026)', () => {
+    it('os botões ficam numa região fixa à esquerda (§6.13); a 390 px o "Tenho interesse" saía da tela', async () => {
+        const user = userEvent.setup();
+        render(<PortalOpportunities opportunities={[garden]} portalToken="tok" />);
+        await user.click(screen.getByText('Garden Cambuhy'));
+        const detalhe = screen.getByRole('region', { name: 'Detalhes de Garden Cambuhy' });
+        expect(detalhe.className).toMatch(/\bsticky\b/);
+        expect(detalhe.className).toMatch(/\bleft-5\b/);
+        expect(within(detalhe).getByRole('button', { name: /Tenho interesse/ })).toBeTruthy();
+        expect(within(detalhe).getByRole('button', { name: 'Ver apresentação' })).toBeTruthy();
+    });
+
+    it('a capa vai na linha; nenhuma galeria depois da tabela repetindo nome e cidade (§6.14)', () => {
+        const comCapa = { ...(garden as object), thumbnail_url: 'https://midia/capa.png' } as never;
+        const { container } = render(<PortalOpportunities opportunities={[comCapa]} portalToken="tok" />);
+        const tabela = screen.getByRole('table');
+        expect(tabela.querySelector('img[src="https://midia/capa.png"]')).toBeTruthy();
+        expect(container.querySelectorAll('img')).toHaveLength(1);
+        expect(screen.getAllByText('Garden Cambuhy')).toHaveLength(1);
+    });
+});

@@ -31,6 +31,8 @@ export interface NumerosDaVitrine {
     custo_total: number | null;
     /** TMA do estudo, % a.a. — a régua do simulador. */
     tma: number | null;
+    /** VPL da versão à TMA: quanto o projeto rende ACIMA da TMA, a valor presente. */
+    vpl: number | null;
     multiplo: number | null;
     cidade: string | null;
     uf: string | null;
@@ -65,6 +67,7 @@ export function numerosDaVitrine(o: Pick<InvestorOpportunity, 'indicadores_da_ve
         prazo_meses: prazo != null && prazo > 0 ? prazo : null,
         custo_total: obra != null || terreno != null ? (obra ?? 0) + (terreno ?? 0) : null,
         tma: finito(ind?.tma),
+        vpl: finito(ind?.vpl),
         multiplo: finito(ind?.multiplo),
         cidade: o.local?.cidade || null,
         uf: o.local?.uf || null,

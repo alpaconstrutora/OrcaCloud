@@ -14,7 +14,10 @@ const fmtPct = (v: number) => `${v.toLocaleString('pt-BR', { maximumFractionDigi
  * inventados na aba pública. Agora:
  *  - participação = aporte ÷ capital que o projeto exige (exposição máxima da versão);
  *  - retorno = aporte × lucro ÷ exposição (o "retorno sobre o capital" do Imovib);
- *  - régua = a TMA do estudo no mesmo prazo, não um CDI fixo;
+ *  - régua = a TMA do estudo, pelo VPL: aporte × VPL ÷ exposição = quanto o aporte rende ACIMA da TMA, a valor
+ *    presente. Até 28/11/2026 a régua era "o aporte à TMA pelo prazo inteiro", que supõe o capital parado os 36
+ *    meses — no Garden (TIR 19% a.a., TMA 12%, VPL +R$ 707 mil) mostrava o projeto PERDENDO para a TMA
+ *    (R$ 39 mil × R$ 40 mil por R$ 100 mil), porque a exposição só chega ao máximo no mês 28;
  *  - sem versão, sem exposição ou sem lucro: o simulador não aparece (`podeSimular`).
  * Puro na conta (`simular`), testado em __tests__/components/InvestmentSimulator.test.tsx.
  */
@@ -28,9 +31,9 @@ export function simular(aporte: number, n: NumerosDaVitrine) {
     const base = n.captacaoReal?.meta ?? exposicao;
     const participacaoPct = base > 0 ? (aporte / base) * 100 : 0;
     const retorno = exposicao > 0 ? aporte * (lucro / exposicao) : 0;
-    const meses = n.prazo_meses ?? 0;
-    const naTma = n.tma != null && meses > 0 ? aporte * (Math.pow(1 + n.tma / 100, meses / 12) - 1) : null;
-    return { participacaoPct, retorno, naTma, meses };
+    // Mesma proporção do lucro: a parte do aporte no VPL do projeto (VPL > 0 ⇔ TIR acima da TMA).
+    const acimaDaTma = n.tma != null && n.vpl != null && exposicao > 0 ? aporte * (n.vpl / exposicao) : null;
+    return { participacaoPct, retorno, acimaDaTma };
 }
 
 export const InvestmentSimulator: React.FC<{ numeros: NumerosDaVitrine; ticketMinimo?: number | null; versao?: string | null }> = ({ numeros, ticketMinimo, versao }) => {
@@ -61,8 +64,15 @@ export const InvestmentSimulator: React.FC<{ numeros: NumerosDaVitrine; ticketMi
                     <dd className="text-lg font-semibold text-emerald-700 mt-1">{fmtBRL(r.retorno)}</dd>
                 </div>
                 <div className="rounded-[10px] bg-slate-50 border border-slate-100 p-4">
-                    <dt className="text-xs text-slate-500">O mesmo valor à TMA do estudo{r.meses ? ` (${r.meses} meses)` : ''}</dt>
-                    <dd className="text-lg font-semibold text-slate-900 mt-1">{r.naTma == null ? '—' : fmtBRL(r.naTma)}</dd>
+                    <dt className="text-xs text-slate-500">
+                        {r.acimaDaTma != null && r.acimaDaTma < 0 ? 'Abaixo' : 'Acima'} da taxa mínima{numeros.tma != null ? ` de ${fmtPct(numeros.tma)} a.a.` : ''}
+                    </dt>
+                    <dd className={`text-lg font-semibold mt-1 ${r.acimaDaTma != null && r.acimaDaTma < 0 ? 'text-red-700' : 'text-slate-900'}`}>
+                        {r.acimaDaTma == null ? '—' : fmtBRL(Math.abs(r.acimaDaTma))}
+                    </dd>
+                    <p className="text-xs text-slate-500 mt-1">
+                        A valor presente{numeros.tir_pct != null ? ` · TIR do projeto ${fmtPct(Math.round(numeros.tir_pct * 10) / 10)} a.a.` : ''}
+                    </p>
                 </div>
             </dl>
             <p className="text-xs text-slate-500">

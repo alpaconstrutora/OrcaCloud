@@ -150,10 +150,30 @@ export function montarEstudoDoEmpreendimento(
   if (semArea.length) avisos.push(`${semArea.length} unidade(s) sem área privativa entraram sem ambiente: ${semArea.join(', ')}. Informe a área na tabela.`);
 
   let comunsSemArea = 0;
+  const pavimentoPorId = new Map([...pavimentosPorTorre.values()].flat().map((f) => [f.id, f] as const));
   for (const ca of emp.common_areas ?? []) {
     const area = Number(ca.area ?? 0);
     if (!(Number.isFinite(area) && area > 0)) {
       comunsSemArea++;
+      continue;
+    }
+    const nome = ca.name?.trim() || 'Área comum';
+    // Pavimento-modelo (28/11/2026): a área é a de UM andar e entra em cada andar repetido do modelo.
+    const modelo = ca.floor_id ? pavimentoPorId.get(ca.floor_id) : undefined;
+    if (modelo) {
+      const reps = Math.max(1, modelo.repeat_count || 1);
+      for (let r = 0; r < reps; r++) {
+        const n = modelo.floor_number + r;
+        const nivel = levelIdDe.get(chave(modelo.tower_id, n)) ?? nivelPadrao;
+        if (!nivel) continue;
+        comandos.push({
+          type: 'AddAmbienteDeclarado',
+          levelId: nivel,
+          nome: cortar(reps > 1 ? `${nome} ${n}` : nome, MAX_NOME_DE_AMBIENTE_DECLARADO),
+          areaMm2: Math.round(area * 1_000_000),
+          nbr12721: { cobertura: 'PADRAO', divisao: 'PROPORCIONAL' },
+        });
+      }
       continue;
     }
     const nivel = (ca.tower_id && ca.floor !== undefined && ca.floor !== null ? levelIdDe.get(chave(ca.tower_id, ca.floor)) : undefined) ?? nivelPadrao;
@@ -161,7 +181,7 @@ export function montarEstudoDoEmpreendimento(
     comandos.push({
       type: 'AddAmbienteDeclarado',
       levelId: nivel,
-      nome: cortar(ca.name?.trim() || 'Área comum', MAX_NOME_DE_AMBIENTE_DECLARADO),
+      nome: cortar(nome, MAX_NOME_DE_AMBIENTE_DECLARADO),
       areaMm2: Math.round(area * 1_000_000),
       nbr12721: { cobertura: 'PADRAO', divisao: 'PROPORCIONAL' },
     });

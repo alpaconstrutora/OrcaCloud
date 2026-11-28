@@ -15,6 +15,7 @@ const svc = vi.hoisted(() => ({
   updateUnit: vi.fn(),
   updateTower: vi.fn(),
   update: vi.fn(),
+  listCommonAreas: vi.fn(async () => []),
 }));
 const confirmar = vi.hoisted(() => vi.fn(async () => false));
 vi.mock('../../services/empreendimentoService', () => ({ empreendimentoService: svc }));
@@ -144,6 +145,18 @@ describe('Torres & Unidades › sub-abas', () => {
     unmount();
     montar();
     expect(await screen.findByTestId('secao-torres')).toBeInTheDocument();
+  });
+
+  it('Áreas comuns (28/11/2026): sub-aba do empreendimento, com as áreas de todas as torres', async () => {
+    svc.listCommonAreas.mockResolvedValueOnce([
+      { id: 'c1', empreendimento_id: 'emp-1', tower_id: 'tA', floor_id: 'p1', name: 'Hall', category: 'CIRCULACAO_HORIZONTAL', area: 10, created_at: '', updated_at: '' },
+    ]);
+    montar();
+    await waitFor(() => expect(aba(/Áreas comuns/)).toBeInTheDocument());
+    fireEvent.click(aba(/Áreas comuns/));
+    expect(await screen.findByTestId('secao-areas-comuns')).toBeInTheDocument();
+    expect(await screen.findByText('Hall')).toBeInTheDocument();
+    expect(svc.listCommonAreas).toHaveBeenCalledWith('emp-1');
   });
 
   it('sem o empreendimento (estudos): só Torres e Unidades', async () => {

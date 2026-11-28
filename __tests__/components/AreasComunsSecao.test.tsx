@@ -1,0 +1,99 @@
+// @vitest-environment jsdom
+/**
+ * Áreas comuns do Empreendimento (28/11/2026, docs/planos/2026-11-28-areas-comuns-circulacao.md):
+ * cadastrar ligada ao pavimento-modelo e ratear nas unidades com prévia antes → depois.
+ */
+import React from 'react';
+import { fireEvent, render, screen, waitFor, within } from '@testing-library/react';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
+
+const svc = vi.hoisted(() => ({
+  listCommonAreas: vi.fn(),
+  createCommonArea: vi.fn(),
+  updateCommonArea: vi.fn(),
+  deleteCommonArea: vi.fn(),
+  updateUnit: vi.fn(),
+}));
+vi.mock('../../services/empreendimentoService', () => ({ empreendimentoService: svc }));
+vi.mock('../../components/ui/confirm', () => ({ useConfirm: () => vi.fn(async () => true) }));
+
+import { AreasComunsSecao } from '../../components/empreendimento/AreasComunsSecao';
+
+const torre = { id: 'tA', empreendimento_id: 'emp-1', name: 'Torre A', sort_order: 0, created_at: '', updated_at: '' };
+const tipo = { id: 'tipo', tower_id: 'tA', name: 'Tipo', tipo: 'TIPO', floor_number: 1, repeat_count: 10, sort_order: 1, created_at: '', updated_at: '' };
+const un = (id: string, private_area: number, common_area?: number) =>
+  ({ id, tower_id: 'tA', name: id, private_area, common_area, status: 'DISPONIVEL', sort_order: 0, created_at: '', updated_at: '' });
+const hall = { id: 'c1', empreendimento_id: 'emp-1', tower_id: 'tA', floor_id: 'tipo', name: 'Hall', category: 'CIRCULACAO_HORIZONTAL', area: 3, created_at: '', updated_at: '' };
+
+function montar(onUnidadesAtualizadas = vi.fn()) {
+  render(
+    <AreasComunsSecao
+      empreendimentoId="emp-1"
+      towers={[torre] as never}
+      floorsByTower={{ tA: [tipo] } as never}
+      unitsByTower={{ tA: [un('101', 50, 1), un('102', 50)] } as never}
+      onUnidadesAtualizadas={onUnidadesAtualizadas}
+    />,
+  );
+  return onUnidadesAtualizadas;
+}
+
+describe('Áreas comuns', () => {
+  beforeEach(() => {
+    localStorage.clear();
+    Object.values(svc).forEach(f => f.mockReset());
+    svc.listCommonAreas.mockResolvedValue([hall]);
+  });
+
+  it('área do pavimento-modelo multiplica pelas repetições, no total da linha e no cartão da categoria', async () => {
+    montar();
+    expect(await screen.findByText('Hall')).toBeInTheDocument();
+    // 3 m² × 10 andares
+    expect(screen.getAllByText('30,00').length).toBeGreaterThan(0);
+    expect(screen.getByText('30,00 m²')).toBeInTheDocument();
+    // as unidades somam 1 m² de área comum: o cartão avisa a diferença
+    expect(screen.getByText(/Faltam 29,00 m² do cadastrado/)).toBeInTheDocument();
+  });
+
+  it('nova área comum: atalho preenche nome e categoria; grava ligada ao pavimento-modelo', async () => {
+    svc.createCommonArea.mockImplementation(async (a: object) => ({ id: 'c2', created_at: '', updated_at: '', ...a }));
+    montar();
+    await screen.findByText('Hall');
+    fireEvent.click(screen.getByRole('button', { name: /Nova área comum/ }));
+    fireEvent.click(within(screen.getByRole('group', { name: 'Atalhos de área comum' })).getByRole('button', { name: 'Escada' }));
+    expect(screen.getByLabelText('Nome *')).toHaveValue('Escada');
+    expect(screen.getByLabelText('Categoria')).toHaveValue('CIRCULACAO_VERTICAL');
+    // uma torre só: já vem escolhida
+    fireEvent.change(screen.getByLabelText('Pavimento'), { target: { value: 'tipo' } });
+    fireEvent.change(screen.getByLabelText('Área por andar (m²)'), { target: { value: '8,5' } });
+    expect(screen.getByTestId('total-do-form')).toHaveTextContent('85,00 m²');
+    fireEvent.click(screen.getByRole('button', { name: /Salvar área comum/ }));
+    await waitFor(() => expect(svc.createCommonArea).toHaveBeenCalledWith(expect.objectContaining({
+      empreendimento_id: 'emp-1', name: 'Escada', category: 'CIRCULACAO_VERTICAL', tower_id: 'tA', floor_id: 'tipo', floor: 1, area: 8.5,
+    })));
+    expect(await screen.findByText('Escada')).toBeInTheDocument();
+  });
+
+  it('ratear: prévia antes → depois e grava common_area e total_area de quem muda', async () => {
+    svc.updateUnit.mockImplementation(async (id: string, u: object) => ({ ...un(id, 50), ...u }));
+    const onUnidades = montar();
+    await screen.findByText('Hall');
+    fireEvent.click(screen.getByRole('button', { name: /Ratear nas unidades/ }));
+    const aplicar = await screen.findByRole('button', { name: /Aplicar rateio em 2 unidade/ });
+    expect(screen.getAllByText('15,00').length).toBe(2);
+    fireEvent.click(aplicar);
+    await waitFor(() => expect(svc.updateUnit).toHaveBeenCalledTimes(2));
+    expect(svc.updateUnit).toHaveBeenCalledWith('101', { common_area: 15, total_area: 65 });
+    expect(svc.updateUnit).toHaveBeenCalledWith('102', { common_area: 15, total_area: 65 });
+    await waitFor(() => expect(onUnidades).toHaveBeenCalledWith(expect.arrayContaining([expect.objectContaining({ id: '101', common_area: 15 })])));
+  });
+
+  it('sem área com metragem, o rateio fica desligado e diz por quê', async () => {
+    svc.listCommonAreas.mockResolvedValue([]);
+    montar();
+    await screen.findByText('Nenhuma área comum cadastrada');
+    const botao = screen.getByRole('button', { name: /Ratear nas unidades/ });
+    expect(botao).toBeDisabled();
+    expect(botao.parentElement).toHaveAttribute('title', expect.stringMatching(/Cadastre áreas comuns/));
+  });
+});

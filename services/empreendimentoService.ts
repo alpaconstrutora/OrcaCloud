@@ -7,7 +7,7 @@ import {
     EmpreendimentoTower, EmpreendimentoTowerInsert, EmpreendimentoTowerUpdate,
     EmpreendimentoFloor, EmpreendimentoFloorInsert, EmpreendimentoFloorUpdate,
     EmpreendimentoUnit, EmpreendimentoUnitInsert, EmpreendimentoUnitUpdate,
-    EmpreendimentoCommonArea, EmpreendimentoCommonAreaInsert,
+    EmpreendimentoCommonArea, EmpreendimentoCommonAreaInsert, EmpreendimentoCommonAreaUpdate,
     EmpreendimentoRegulatoryZone, EmpreendimentoRegulatoryZoneInsert, EmpreendimentoRegulatoryZoneUpdate,
     UnitStatus,
 } from '../types';
@@ -124,7 +124,7 @@ const FLOOR_COLS = 'id, tower_id, name, tipo, floor_number, repeat_count, units_
 
 const UNIT_COLS = 'id, tower_id, floor_id, floor_tipo, imovib_unit_id, imovib_instance_id, blueprint_lote_uid, blueprint_massa_chave, quadra, lote, testada_m, confrontantes, name, floor, typology, private_area, common_area, total_area, bedrooms, bathrooms, suites, parking_spaces, position_type, sun_orientation, view_type, price, status, rental_price, rental_status, is_vendavel, commercial_property_id, rental_property_id, sort_order, vaga_na_planta, fracao_ideal_decimal, fracao_ideal_thousandths, fracao_ideal_origem, fracao_ideal_fonte, fracao_ideal_transcrita_em, area_real_total_m2, area_engine_synced_at, nbr12721_snapshot_id, blueprint_unidade_chave, created_at, updated_at';
 
-const COMMON_AREA_COLS = 'id, empreendimento_id, tower_id, name, category, area, floor, description, is_vendavel, sort_order, created_at, updated_at';
+const COMMON_AREA_COLS = 'id, empreendimento_id, tower_id, floor_id, name, category, area, floor, description, is_vendavel, sort_order, created_at, updated_at';
 
 const REGULATORY_ZONE_COLS = 'id, empreendimento_id, organization_id, macroarea, zona, ca_minimo, ca_basico, ca_maximo, taxa_ocupacao_maxima, taxa_permeabilidade_minima, gabarito_altura_maxima, uso_permitido, recuo_frente, recuo_fundos, recuo_lateral_direita, recuo_lateral_esquerda, gabarito_pavimentos, regra_vagas, vagas_por_unidade, area_minima_unidade, testada_minima, area_minima_lote, insolacao_minima, afastamento_progressivo, recuo_frente_escalonado, lei_referencia, documento_fonte, nivel_confianca, observacoes, sort_order, aplicavel, created_at, updated_at';
 
@@ -484,6 +484,8 @@ export const empreendimentoService = {
 
         const sourceTowers = await this.listTowers(sourceId);
         const towerIdMap = new Map<string, string>();
+        // Pavimento velho → novo de TODAS as torres: a área comum aponta para o pavimento-modelo (floor_id).
+        const floorIdMapGeral = new Map<string, string>();
 
         for (const tower of sourceTowers) {
             const created = await this.createTower({
@@ -522,6 +524,7 @@ export const empreendimentoService = {
                     sort_order: floor.sort_order,
                 });
                 floorIdMap.set(floor.id, newFloor.id);
+                floorIdMapGeral.set(floor.id, newFloor.id);
                 report.floors += 1;
             }
 
@@ -565,6 +568,7 @@ export const empreendimentoService = {
                 empreendimento_id: targetId,
                 // Área comum ligada a uma torre acompanha a torre correspondente da cópia.
                 tower_id: a.tower_id ? (towerIdMap.get(a.tower_id) ?? null) : null,
+                floor_id: a.floor_id ? (floorIdMapGeral.get(a.floor_id) ?? null) : null,
                 name: a.name,
                 category: a.category,
                 area: a.area,
@@ -1795,6 +1799,39 @@ export const empreendimentoService = {
             entityLabel: data.name,
             action: 'create',
         });
+
+        return data;
+    },
+
+    async updateCommonArea(id: string, updates: EmpreendimentoCommonAreaUpdate): Promise<EmpreendimentoCommonArea> {
+        let before: EmpreendimentoCommonArea | null = null;
+        try {
+            const { data: prev } = await supabase
+                .from('empreendimento_common_areas')
+                .select(COMMON_AREA_COLS)
+                .eq('id', id)
+                .maybeSingle();
+            before = (prev as unknown as EmpreendimentoCommonArea) ?? null;
+        } catch { /* histórico não bloqueia a operação */ }
+
+        const { data, error } = await supabase
+            .from('empreendimento_common_areas')
+            .update(updates)
+            .eq('id', id)
+            .select(COMMON_AREA_COLS)
+            .single();
+        if (error) throw new Error(`Failed to update common area: ${error.message}`);
+
+        await empreendimentoAuditService.recordDiff(
+            {
+                empreendimentoId: data.empreendimento_id,
+                entityType: 'common_area',
+                entityId: id,
+                entityLabel: data.name,
+            },
+            before as unknown as Record<string, unknown>,
+            updates as unknown as Record<string, unknown>,
+        );
 
         return data;
     },

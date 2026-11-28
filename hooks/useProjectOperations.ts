@@ -6,6 +6,7 @@ import { dadosDaCopia } from '../utils/copiaDeProjeto';
 import { contractService } from '../services/contractService';
 import { organizationService } from '../services/organizationService';
 import { useConfirm } from '../components/ui/confirm';
+import { useOrgWriteTarget } from './useOrgContext';
 import { projectTypeTemplatesService } from '../services/projectTypeTemplatesService';
 import { BudgetEntry, ProjectSettings, Organization, Contract } from '../types';
 import { TipoObra } from '../types/project';
@@ -50,6 +51,11 @@ export const useProjectOperations = ({
 
   const [isSaving, setIsSaving] = useState(false);
   const confirm = useConfirm();
+  // Obra nova precisa de organização (28/11: sem as policies "do dono" em projects, a RLS recusa
+  // obra sem organização — antes ela nascia órfã, visível só ao criador). REGRA #5, modo 'single':
+  // com uma organização no topo usa ela sem perguntar; em "Todas" pergunta. O modal vai no App.
+  const { resolveWriteOrg, orgTargetModal } = useOrgWriteTarget();
+  const semOrganizacao = 'Projeto não criado: escolha a organização do projeto.';
 
   const handleNewProject = useCallback((classification?: 'OBRA' | 'ORCAMENTO' | 'PLANEJAMENTO' | 'DIARIO') => {
     setProjectModalInitialClassification(classification);
@@ -94,6 +100,14 @@ export const useProjectOperations = ({
         } catch {
           // Non-critical: se não carregar o pai, mantém a org já resolvida.
         }
+      }
+
+      // Criar sem organização nem empresa ("Sem vínculo" em "Todas"): pergunta a organização.
+      // Com empresa, a organização vem dela (gatilho projects_sync_org).
+      if (projectModalMode === 'create' && !newSettings.organizationId && !(newSettings as any).empresaId) {
+        const alvo = await resolveWriteOrg('single');
+        if (!alvo) { showToast(semOrganizacao, 'error'); return; }
+        newSettings.organizationId = alvo.kind === 'org' ? alvo.orgId : alvo.orgIds[0];
       }
 
       // Auto-populate WBS from tipo_obra template when creating an ORCAMENTO linked to an OBRA
@@ -235,11 +249,15 @@ export const useProjectOperations = ({
   };
 
   const handleImportProject = async (data: { name: string; settings?: Partial<ProjectSettings>; budget: BudgetEntry[] }) => {
+    // A planilha não traz organização: a do topo, ou pergunta em "Todas" (ver resolveWriteOrg acima).
+    const alvo = await resolveWriteOrg('single');
+    if (!alvo) { showToast(semOrganizacao, 'error'); return; }
+    const organizationId = alvo.kind === 'org' ? alvo.orgId : alvo.orgIds[0];
     setIsSaving(true);
     try {
       const savedProject = await projectService.saveProject({
         name: data.name,
-        settings: { ...INITIAL_PROJECT_SETTINGS, name: data.name, ...(data.settings || {}) },
+        settings: { ...INITIAL_PROJECT_SETTINGS, name: data.name, ...(data.settings || {}), organizationId },
         budget: data.budget
       });
       if (savedProject) {
@@ -417,6 +435,7 @@ export const useProjectOperations = ({
   return {
     isSaving,
     setIsSaving,
+    orgTargetModal,
     handleNewProject,
     handleEditActiveProject,
     handleUpsertProject,

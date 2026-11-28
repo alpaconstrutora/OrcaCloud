@@ -583,6 +583,7 @@ const App: React.FC = () => {
 
   const {
     isSaving,
+    orgTargetModal: projectOrgTargetModal,
     handleNewProject,
     handleEditActiveProject,
     handleUpsertProject,
@@ -1213,6 +1214,7 @@ const App: React.FC = () => {
         <AIChat isOpen={isAIChatOpen} onClose={() => setIsAIChatOpen(false)} budget={budget} settings={settingsWithId} />
       </React.Suspense>
 
+      {projectOrgTargetModal}
       {/* Criação continua sobreposta; edição renderiza em fluxo, no lugar do
           roteador escondido acima. Quem decide é o próprio `mode`. */}
       <React.Suspense fallback={editandoProjeto

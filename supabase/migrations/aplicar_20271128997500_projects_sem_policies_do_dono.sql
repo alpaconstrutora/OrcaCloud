@@ -21,10 +21,15 @@
 --   • minhas_orgs_membro() (usada por projects_org_access) cobre membro por user_id e por e-mail.
 --   • Criação de obra no app: projectService e empreendimentoService mandam settings.organizationId;
 --     servicesCommercialService manda organization_id; tg_services_convert_to_project (INVOKER)
---     grava organization_id; Edge Functions usam service_role (sem RLS). Único caminho sem
---     organização: Escritórios › Funil › "Criar projeto" (officesService.createProjectFromLead), que
---     só existia pela policy de INSERT do dono — corrigido no MESMO PR (grava a organização do topo,
---     REGRA #5). 0 obras sem organização nenhuma em produção.
+--     grava organization_id; Edge Functions usam service_role (sem RLS). Três caminhos criavam obra
+--     sem organização (órfã, visível só ao criador) e só existiam pela policy de INSERT do dono —
+--     corrigidos no MESMO PR, resolvendo a organização pelo useOrgWriteTarget('single') (REGRA #5):
+--       • Escritórios › Funil › "Criar projeto" (officesService.createProjectFromLead);
+--       • "Importar Excel" das listas (useProjectOperations.handleImportProject — a planilha não
+--         traz organização);
+--       • "Novo projeto" em "Todas as organizações" com "Sem vínculo" e sem empresa
+--         (useProjectOperations.handleUpsertProject).
+--     0 obras sem organização nenhuma em produção.
 --   • Gatilhos/funções DEFINER que leem projects não dependem de RLS.
 --
 -- REGRA #7 (CLAUDE.md)

@@ -211,7 +211,7 @@ const OfficesCRM: React.FC<OfficesCRMProps> = ({ userId }) => {
   const handleCriarProjeto = async (lead: OfficesLead) => {
     if (!await confirm({ title: 'Criar projeto?', message: `Criar o projeto de "${lead.nome_cliente}" com cronograma e fluxo financeiro.`, confirmLabel: 'Criar projeto' })) return;
     const alvo = await resolveWriteOrg('single');
-    if (!alvo) return; // cancelou a escolha da organização
+    if (!alvo) { alert('Projeto não criado: escolha a organização do projeto.'); return; }
     const organizationId = alvo.kind === 'org' ? alvo.orgId : alvo.orgIds[0];
     try {
       setLoading(true);

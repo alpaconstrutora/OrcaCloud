@@ -375,6 +375,11 @@ select/insert/update/delete their own projects", `auth.uid() = user_id`). Frente
   Único caminho sem organização: Escritórios › Funil › "Criar projeto" — corrigido no mesmo PR
   (`useOrgWriteTarget('single')`, grava organization_id + settings.organizationId; `useConfirm` no
   lugar de `confirm()`; selo "Projeto ativo" sem pílula/caixa alta).
+- Revisão independente (28/11) achou mais dois caminhos sem organização: "Importar Excel" e "Novo
+  projeto" em "Todas" com "Sem vínculo" — `useProjectOperations` resolve pelo
+  `useOrgWriteTarget('single')` (cancelar avisa); teste `useProjectOperationsOrganizacao` RED (4 de
+  6 falham com o hook antigo) / GREEN. 0 registros ficam inacessíveis (todas as obras são de
+  criador membro; superadmins são membros das 8 orgs).
 - Ordem: front no ar ANTES de aplicar a migration.
 - Estado: RED sem a migration ("x não lê a obra que criou na org A", veio ok:1); GREEN 1× e 2×;
   teste do front RED/GREEN; typecheck e check-ui-standard verdes.

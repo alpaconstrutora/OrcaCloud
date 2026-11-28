@@ -3,10 +3,12 @@
 // Permite publicar unidades no módulo Comercial, desvincular, e sincronizar status
 // em ambas as direções. Roll-up de VGV e status por empreendimento.
 import React from 'react';
+import { createPortal } from 'react-dom';
+import { KpiCard } from '../ui/KpiCard';
 import TableSwitch from '../ui/TableSwitch';
 import {
   Loader2, Unlink, Upload, TrendingUp,
-  AlertCircle, ArrowRightLeft, MoveHorizontal, ArrowUp, ArrowDown, ArrowUpDown,
+  AlertCircle, ArrowRightLeft, MoveHorizontal, CheckCircle2, Clock, BadgeCheck, Repeat, ArrowUp, ArrowDown, ArrowUpDown,
 } from 'lucide-react';
 import { AgruparControles, LinhaDeGrupo } from '../ui/Agrupamento';
 import { useAgrupamento } from '../../hooks/useAgrupamento';
@@ -38,6 +40,9 @@ interface Props {
   /** No LOTE a unidade é o terreno: a tabela troca Torre/Pav./Dormitórios/Vagas/Banheiros
    *  por Quadra/Nº do lote (mesma regra da Tabela de Preços, #298/#305). */
   estrutura?: EstruturaDoTipo;
+  /** Onde pôr "Sync do Comercial" e "Publicar": o espaço do cabeçalho do empreendimento, ao lado de "Ver Estudo"
+   *  (28/11/2026). Sem ele, os botões ficam no alto da própria aba. */
+  acoesNoTopo?: HTMLElement | null;
 }
 
 type UnitWithTower = EmpreendimentoUnit & { _tower_name: string; _tower_project_id?: string | null };
@@ -67,7 +72,7 @@ const COLUNAS_LOTE = ['publicar', 'vendavel', 'name', 'quadra', 'lote', 'area', 
 
 const fmt = (v: number) => v.toLocaleString('pt-BR', { style: 'currency', currency: 'BRL', maximumFractionDigits: 0 });
 
-export const EspelhoVendasTab: React.FC<Props> = ({ empreendimento: e, estrutura = 'TORRES' }) => {
+export const EspelhoVendasTab: React.FC<Props> = ({ empreendimento: e, estrutura = 'TORRES', acoesNoTopo }) => {
   const ehLote = estrutura === 'LOTE';
   // Sempre o org do próprio empreendimento — nunca o seletor global (que pode estar
   // em "Todas as Organizações" = string vazia, causando "invalid input syntax for type uuid").
@@ -556,6 +561,37 @@ export const EspelhoVendasTab: React.FC<Props> = ({ empreendimento: e, estrutura
             );
   };
 
+  // Os dois botões de ação da aba (vão para o cabeçalho quando a tela dá o espaço).
+  const botoesDoTopo = (
+    <>
+    <button
+      onClick={handleSyncFromCommercial}
+      disabled={syncingAll || linkedCount === 0}
+      className="flex items-center gap-1.5 h-9 px-3.5 rounded-[6px] bg-violet-50 hover:bg-violet-100 text-violet-700 font-medium text-[13px] transition-all active:scale-95 disabled:opacity-40"
+    >
+      {syncingAll ? <Loader2 className="w-[15px] h-[15px] animate-spin" /> : <ArrowRightLeft className="w-[15px] h-[15px]" />}
+      Sync do Comercial
+    </button>
+    <button
+      onClick={handleApplyPublish}
+      disabled={publishingAll || pendingCount === 0}
+      className="flex items-center gap-1.5 h-9 px-3.5 rounded-[6px] bg-blue-600 hover:bg-blue-700 text-white font-medium text-[13px] transition-all active:scale-95 disabled:opacity-40"
+      title={pendingCount === 0
+        ? 'Altere um switch da coluna "Publicar" para habilitar'
+        : `${toPublish.length} a publicar · ${toHide.length} a ocultar`}
+    >
+      {publishingAll ? <Loader2 className="w-[15px] h-[15px] animate-spin" /> : <Upload className="w-[15px] h-[15px]" />}
+      {pendingCount === 0
+        ? 'Publicar'
+        : toHide.length === 0
+          ? `Publicar (${toPublish.length})`
+          : `Aplicar (${pendingCount})`}
+    </button>
+    </>
+  );
+  const aVender = vgv.reservado.value + vgv.disponivel.value;
+  const percentual = (n: number) => (totalUnits > 0 ? `${Math.round((n / totalUnits) * 100)}% das vendáveis` : undefined);
+
   if (loading) return (
     <div className="text-center py-12">
       <div className="animate-spin rounded-full h-8 w-8 border-b-2 border-blue-600 mx-auto"></div>
@@ -585,60 +621,39 @@ export const EspelhoVendasTab: React.FC<Props> = ({ empreendimento: e, estrutura
         </div>
       )}
 
-      {/* Barras de status */}
-      <div className="bg-white p-5 rounded-[10px] border border-gray-100 shadow-sm">
-        <div className="flex items-center justify-between mb-4 gap-3 flex-wrap">
-          <h3 className="font-black text-gray-800 text-sm">Status das unidades</h3>
-          <div className="flex items-center gap-2 flex-wrap justify-end">
-            <button
-              onClick={handleSyncFromCommercial}
-              disabled={syncingAll || linkedCount === 0}
-              className="flex items-center gap-1.5 h-9 px-3.5 rounded-[6px] bg-violet-50 hover:bg-violet-100 text-violet-700 font-medium text-[13px] transition-all active:scale-95 disabled:opacity-40"
-            >
-              {syncingAll ? <Loader2 className="w-[15px] h-[15px] animate-spin" /> : <ArrowRightLeft className="w-[15px] h-[15px]" />}
-              Sync do Comercial
-            </button>
-            <button
-              onClick={handleApplyPublish}
-              disabled={publishingAll || pendingCount === 0}
-              className="flex items-center gap-1.5 h-9 px-3.5 rounded-[6px] bg-blue-600 hover:bg-blue-700 text-white font-medium text-[13px] transition-all active:scale-95 disabled:opacity-40"
-              title={pendingCount === 0
-                ? 'Altere um switch da coluna "Publicar" para habilitar'
-                : `${toPublish.length} a publicar · ${toHide.length} a ocultar`}
-            >
-              {publishingAll ? <Loader2 className="w-[15px] h-[15px] animate-spin" /> : <Upload className="w-[15px] h-[15px]" />}
-              {pendingCount === 0
-                ? 'Publicar'
-                : toHide.length === 0
-                  ? `Publicar (${toPublish.length})`
-                  : `Aplicar (${pendingCount})`}
-            </button>
-          </div>
-        </div>
-        <div className="grid grid-cols-2 md:grid-cols-4 gap-3">
-          <StatusPill label="Disponíveis" count={byStatus.DISPONIVEL} total={totalUnits} color="bg-emerald-500" />
-          <StatusPill label="Reservadas"  count={byStatus.RESERVADO}  total={totalUnits} color="bg-amber-400" />
-          <StatusPill label="Vendidas"    count={byStatus.VENDIDO}    total={totalUnits} color="bg-blue-500" />
-          <StatusPill label="Permutadas"  count={byStatus.PERMUTADO}  total={totalUnits} color="bg-violet-500" />
-        </div>
-        {totalUnits > 0 && (
-          <div className="mt-4 flex h-3 rounded-full overflow-hidden gap-0.5">
-            {byStatus.DISPONIVEL > 0 && <div style={{ width: `${(byStatus.DISPONIVEL / totalUnits) * 100}%` }} className="bg-emerald-400" />}
-            {byStatus.RESERVADO > 0  && <div style={{ width: `${(byStatus.RESERVADO  / totalUnits) * 100}%` }} className="bg-amber-400" />}
-            {byStatus.VENDIDO > 0    && <div style={{ width: `${(byStatus.VENDIDO    / totalUnits) * 100}%` }} className="bg-blue-500" />}
-            {byStatus.PERMUTADO > 0  && <div style={{ width: `${(byStatus.PERMUTADO  / totalUnits) * 100}%` }} className="bg-violet-500" />}
-          </div>
-        )}
-        <div className="mt-2 flex flex-wrap justify-between gap-x-4 gap-y-1 text-xs text-gray-500">
-          <span>VGV: <span className="font-semibold text-gray-700">{vgv.vgvTotal > 0 ? fmt(vgv.vgvTotal) : '—'}</span></span>
-          <span>Vendido (negociado): {vgv.vendido.value > 0 ? fmt(vgv.vendido.value) : '—'}</span>
-          <span>A vender (tabela): {vgv.reservado.value + vgv.disponivel.value > 0 ? fmt(vgv.reservado.value + vgv.disponivel.value) : '—'}</span>
-          <span title="Fora do VGV: permutadas, unidades não vendáveis (garagem, área comum) e vendidas sem negociação registrada.">
-            Fora do VGV: {vgv.permutado.count} permutada{vgv.permutado.count === 1 ? '' : 's'}
-            {vgv.naoVendaveis > 0 && ` · ${vgv.naoVendaveis} não vendáve${vgv.naoVendaveis === 1 ? 'l' : 'is'}`}
-            {vgv.vendidasSemNegociacao > 0 && ` · ${vgv.vendidasSemNegociacao} vendida${vgv.vendidasSemNegociacao === 1 ? '' : 's'} sem negociação`}
-          </span>
-        </div>
+      {/* Sync do Comercial e Publicar: no cabeçalho do empreendimento, ao lado de "Ver Estudo" (28/11/2026); sem o
+          espaço do cabeçalho (outra tela que monte esta aba), ficam no alto da aba. */}
+      {acoesNoTopo ? createPortal(botoesDoTopo, acoesNoTopo) : <div className="flex flex-wrap justify-end gap-2">{botoesDoTopo}</div>}
+
+      {/* Status das unidades em KpiCard (§4, 28/11/2026: "transformar a barra Status das unidades em dashcard padrão do
+          app. ocupa menos espaço vertical") — a barra empilhada e a linha de VGV viraram as legendas dos cards. */}
+      <div className="grid grid-cols-2 md:grid-cols-3 xl:grid-cols-5 gap-3" data-testid="kpis-espelho">
+        <KpiCard
+          label="VGV"
+          value={vgv.vgvTotal > 0 ? fmt(vgv.vgvTotal) : '—'}
+          sub={vgv.vendido.value > 0 ? `Vendido ${fmt(vgv.vendido.value)} · a vender ${fmt(aVender)}` : aVender > 0 ? `A vender (tabela) ${fmt(aVender)}` : undefined}
+          title="VGV = vendido (valor negociado) + reservado e disponível (preço de tabela). Fora do VGV: permutadas, não vendáveis e vendidas sem negociação."
+          icon={<TrendingUp className="w-4 h-4" />}
+          color="blue"
+        />
+        <KpiCard label="Disponíveis" value={byStatus.DISPONIVEL} sub={percentual(byStatus.DISPONIVEL)} icon={<CheckCircle2 className="w-4 h-4" />} color="emerald" />
+        <KpiCard label="Reservadas" value={byStatus.RESERVADO} sub={percentual(byStatus.RESERVADO)} icon={<Clock className="w-4 h-4" />} color="amber" />
+        <KpiCard
+          label="Vendidas"
+          value={byStatus.VENDIDO}
+          sub={vgv.vendidasSemNegociacao > 0
+            ? `${vgv.vendidasSemNegociacao} sem negociação registrada`
+            : percentual(byStatus.VENDIDO)}
+          icon={<BadgeCheck className="w-4 h-4" />}
+          color="indigo"
+        />
+        <KpiCard
+          label="Permutadas"
+          value={byStatus.PERMUTADO}
+          sub={`Fora do VGV${vgv.naoVendaveis > 0 ? ` · ${vgv.naoVendaveis} não vendáve${vgv.naoVendaveis === 1 ? 'l' : 'is'}` : ''}`}
+          icon={<Repeat className="w-4 h-4" />}
+          color="violet"
+        />
       </div>
 
       {/* Tabela de unidades */}
@@ -770,15 +785,5 @@ export const EspelhoVendasTab: React.FC<Props> = ({ empreendimento: e, estrutura
 };
 
 // ── Helpers visuais ──────────────────────────────────────────────────────────
-const StatusPill: React.FC<{ label: string; count: number; total: number; color: string }> = ({ label, count, total, color }) => (
-  <div className="flex items-center gap-2">
-    <div className={`w-2.5 h-2.5 rounded-full shrink-0 ${color}`} />
-    <div>
-      <span className="font-bold text-gray-700 text-sm">{count}</span>
-      <span className="text-xs text-gray-400 font-semibold ml-1">{label}</span>
-      {total > 0 && <span className="text-[9px] text-gray-300 ml-1">({Math.round((count / total) * 100)}%)</span>}
-    </div>
-  </div>
-);
 
 export default EspelhoVendasTab;

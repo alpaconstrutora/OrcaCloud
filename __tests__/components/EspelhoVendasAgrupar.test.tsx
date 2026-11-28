@@ -80,4 +80,22 @@ describe('Espelho de Vendas › Agrupar, classificar e ajustar largura', () => {
         await waitFor(() => expect(document.querySelectorAll('tbody td[colspan]').length).toBeGreaterThan(0));
         for (const td of Array.from(document.querySelectorAll('tbody td[colspan]'))) expect(Number(td.getAttribute('colspan'))).toBe(ths);
     });
+
+    it('status em KpiCards e os botões no espaço do cabeçalho quando a tela dá (28/11/2026)', async () => {
+        const topo = document.createElement('div');
+        document.body.appendChild(topo);
+        render(<ConfirmProvider><EspelhoVendasTab empreendimento={EMP} acoesNoTopo={topo} /></ConfirmProvider>);
+        await screen.findByText('A2');
+        const kpis = within(screen.getByTestId('kpis-espelho'));
+        for (const r of ['VGV', 'Disponíveis', 'Reservadas', 'Vendidas', 'Permutadas']) expect(kpis.getByText(r)).toBeInTheDocument();
+        expect(within(topo).getByRole('button', { name: /Sync do Comercial/ })).toBeInTheDocument();
+        expect(within(topo).getByRole('button', { name: /Publicar/ })).toBeInTheDocument();
+        topo.remove();
+    });
+
+    it('sem o espaço do cabeçalho, os botões ficam no alto da aba', async () => {
+        montar();
+        await screen.findByText('A2');
+        expect(screen.getByRole('button', { name: /Sync do Comercial/ })).toBeInTheDocument();
+    });
 });

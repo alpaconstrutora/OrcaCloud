@@ -92,6 +92,36 @@ END $$;
 CREATE FUNCTION pg_temp.au(p_user UUID, p_sql TEXT) RETURNS TEXT LANGUAGE sql AS $$
     SELECT pg_temp.como(p_user, 'authenticated', p_sql)
 $$;
+
+-- E1 (27/11, docs/planos/2026-11-27-edital-assembleia-modelo.md): convocar EXIGE edital
+-- emitido (sem_edital) E publicado (edital_nao_publicado). Fixture: um edital EMITIDO
+-- gravado direto (postgres, com a marca docgen.emitindo, sem a qual o gatilho recusa o
+-- INSERT já emitido) na org que opera o condomínio, o PDF dele em condominio_documentos
+-- (categoria EDITAL) e o vínculo na assembleia (com a marca app.assembleia_transicao). A
+-- numeração, a emissão e o vínculo em si são provados em scripts/teste-edital-assembleia.sql.
+-- Chamado logo antes de cada convocar que tem de dar certo.
+CREATE FUNCTION pg_temp.edital_emitido(p_a UUID) RETURNS UUID LANGUAGE plpgsql AS $$
+DECLARE v_org UUID; v_emp UUID; v_mod UUID; v_doc UUID; v_pdf UUID;
+BEGIN
+    SELECT public.fn_org_do_condominio(a.empreendimento_id), a.empreendimento_id INTO v_org, v_emp
+      FROM public.condominio_assembleias a WHERE a.id = p_a;
+    INSERT INTO public.doc_gen_modelos (organization_id, nome, tipo_documental, status)
+    VALUES (v_org, 'Edital (fixture)', 'EDITAL_ASSEMBLEIA', 'ativo') RETURNING id INTO v_mod;
+    PERFORM set_config('docgen.emitindo', 'on', true);
+    INSERT INTO public.doc_gen_documentos (organization_id, modelo_id, modelo_versao, tipo_documental, status, numero,
+                                           assunto, destinatario_tipo, destinatario_snapshot, assembleia_id, emitido_em)
+    VALUES (v_org, v_mod, 1, 'EDITAL_ASSEMBLEIA', 'EMITIDO', 'ED-FIXTURE-' || left(p_a::text, 8), 'Convocação (fixture)',
+            'MANUAL', '{"tipo":"MANUAL","razao_social":"Condôminos (fixture)"}'::jsonb, p_a, now())
+    RETURNING id INTO v_doc;
+    PERFORM set_config('docgen.emitindo', '', true);
+    INSERT INTO public.condominio_documentos (empreendimento_id, organization_id, titulo, categoria, url, doc_gen_documento_id)
+    VALUES (v_emp, v_org, 'Edital (fixture)', 'EDITAL', 'https://exemplo.invalid/edital-fixture.pdf', v_doc)
+    RETURNING id INTO v_pdf;
+    PERFORM set_config('app.assembleia_transicao', 'on', true);
+    UPDATE public.condominio_assembleias SET edital_documento_id = v_pdf WHERE id = p_a;
+    PERFORM set_config('app.assembleia_transicao', '', true);
+    RETURN v_doc;
+END $$;
 CREATE FUNCTION pg_temp.pg(p_sql TEXT) RETURNS TEXT LANGUAGE sql AS $$
     SELECT pg_temp.como(NULL, NULL, p_sql)
 $$;
@@ -335,6 +365,7 @@ BEGIN
     v := pg_temp.au(m, format('SELECT public.condominio_assembleia_convocar(%L, %L)::text', a, ''));
     PERFORM pg_temp.confere(v LIKE 'P0001|sem_corpo|%', 'convocar exige o texto do aviso (veio ' || v || ')');
 
+    PERFORM pg_temp.edital_emitido(a);  -- E1: convocar exige edital emitido
     v := pg_temp.au(m, format('SELECT public.condominio_assembleia_convocar(%L, %L)::text', a, 'Edital A — texto do sistema'));
     PERFORM pg_temp.confere(v LIKE 'ok:%', 'convocar A (veio ' || v || ')');
     j := substr(v, 4)::jsonb;
@@ -401,6 +432,7 @@ BEGIN
     iE1 := substr(pg_temp.au(m, format(item, ea, 1, 'Pintura da fachada', 'APROVACAO', NULL, 'MAIORIA_PRESENTES')), 4)::uuid;
     v := pg_temp.marcar(m, ea, u2, motivo_m);
     PERFORM pg_temp.confere(v LIKE 'P0001|estado|%', 'marcar impedida em RASCUNHO recusa pelo estado (veio ' || v || ')');
+    PERFORM pg_temp.edital_emitido(ea);  -- E1: convocar exige edital emitido
     v := pg_temp.au(m, format('SELECT public.condominio_assembleia_convocar(%L, %L)::text', ea, 'Edital E'));
     PERFORM pg_temp.confere(v LIKE 'ok:%', 'convocar E (veio ' || v || ')');
 
@@ -504,6 +536,7 @@ BEGIN
     PERFORM pg_temp.confere(public.fn_assembleia_cotas_conferidas(e3) IS FALSE, 'fixture: condomínio sem título');
     a3 := substr(pg_temp.au(m, format(nova, e3, 'AGE', 'Assembleia sem cotas', p1, p2)), 4)::uuid;
     i31 := substr(pg_temp.au(m, format(item, a3, 1, 'Orçamento', 'APROVACAO', NULL, 'MAIORIA_PRESENTES')), 4)::uuid;
+    PERFORM pg_temp.edital_emitido(a3);  -- E1: convocar exige edital emitido
     v := pg_temp.au(m, format('SELECT public.condominio_assembleia_convocar(%L, %L)::text', a3, 'Edital sem cotas'));
     PERFORM pg_temp.confere(v LIKE 'ok:%', 'convocar a assembleia sem cotas (veio ' || v || ')');
     v := pg_temp.marcar(m, a3, u31, 'Em atraso segundo a administradora');
@@ -806,6 +839,7 @@ BEGIN
     v := pg_temp.au(m, format(nova, e, 'AGO', 'Assembleia B', p1, p2));
     b := substr(v, 4)::uuid;
     iB1 := substr(pg_temp.au(m, format(item, b, 1, 'Orçamento', 'APROVACAO', NULL, 'MAIORIA_PRESENTES')), 4)::uuid;
+    PERFORM pg_temp.edital_emitido(b);  -- E1: convocar exige edital emitido
     v := pg_temp.au(m, format('SELECT public.condominio_assembleia_convocar(%L, %L)::text', b, 'Edital B'));
     PERFORM pg_temp.confere(v LIKE 'ok:%', 'convocar B (veio ' || v || ')');
     -- 1ª às "19:00", 2ª às "19:30", agora "19:10" (relativo a now(): o código não tem relógio falso).
@@ -827,6 +861,7 @@ BEGIN
     iC1 := substr(pg_temp.au(m, format(item, c, 1, 'Pintura', 'APROVACAO', NULL, 'MAIORIA_PRESENTES')), 4)::uuid;
     v := pg_temp.au(m, format('SELECT public.condominio_assembleia_cancelar(%L, %L, %L)::text', c, 'Motivo', 'Corpo'));
     PERFORM pg_temp.confere(v LIKE 'P0001|estado|%', 'rascunho não se cancela (exclui-se) (veio ' || v || ')');
+    PERFORM pg_temp.edital_emitido(c);  -- E1: convocar exige edital emitido
     v := pg_temp.au(m, format('SELECT public.condominio_assembleia_convocar(%L, %L)::text', c, 'Edital C'));
     PERFORM pg_temp.confere(v LIKE 'ok:%', 'convocar C (veio ' || v || ')');
     v := pg_temp.au(m, format('SELECT public.condominio_assembleia_cancelar(%L, %L, %L)::text', c, '  ', 'Corpo'));

@@ -4,6 +4,8 @@ import { serve } from "https://deno.land/std@0.168.0/http/server.ts"
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2"
 import { exigirUsuario, respostaDeErro } from "../_shared/auth.ts"
 import { BUCKET, caminhoDoDocumento, descricaoDoEnvio, recusaPeloTamanhoDoCorpo, validarPedido, validarRemocao } from "./regras.ts"
+import { fonteDoEdital, publicarEdital, type Resposta } from "./edital.ts"
+import { lerAteTeto, recusaDoJson } from "./regrasEdital.ts"
 
 declare const Deno: { env: { get(key: string): string | undefined } };
 
@@ -44,6 +46,14 @@ const json = (body: unknown, status = 200) =>
 // logado OU a administradora pelo app — modo 'operar'). E `{ acao: 'remover' }` em JSON
 // (`removerDocumento`, no fim): o banco apaga a linha e devolve o caminho; o arquivo sai
 // depois, pela service_role — o Storage não deixa apagar objeto por SQL.
+//
+// E5 (28/11/2026, edital de assembleia — docs/planos/2026-11-27-edital-assembleia-modelo.md):
+// `finalidade=edital` no FormData publica o PDF do edital EMITIDO (GED + documentos do
+// condomínio, categoria EDITAL) e `{ acao: 'fonte_do_edital' }` em JSON devolve as URLs
+// assinadas da fonte do modelo. Tudo em `edital.ts`, autorizado pela RPC
+// `sindico_portal_edital_contexto` com a credencial de quem chamou ANTES da service_role.
+const respostaDoEdital = (r: Resposta) => json(r.corpo, r.status);
+
 serve(async (req: Request) => {
     if (req.method === 'OPTIONS') return new Response('ok', { headers: corsHeaders });
     if (req.method !== 'POST') return json({ error: 'Método não permitido' }, 405);
@@ -53,6 +63,16 @@ serve(async (req: Request) => {
     if (!usuario.ok) return respostaDeErro(usuario, corsHeaders);
 
     if ((req.headers.get('content-type') || '').toLowerCase().startsWith('application/json')) {
+        // Teto do JSON (64 KB) ANTES de ler: pelo Content-Length declarado e, sem ele, lendo em
+        // stream e cortando ao passar do teto (nunca o corpo inteiro na memória).
+        const grandeJson = recusaDoJson(req.headers.get('content-length'));
+        if (grandeJson) return json({ error: grandeJson.erro }, grandeJson.status);
+        // A ação decide; o corpo é lido de novo por quem atende (clone).
+        const bruto = await lerAteTeto(req.clone().body).catch(() => '');
+        if (bruto === null) return json({ error: 'Pedido grande demais.' }, 413);
+        let espiada: { acao?: unknown } | null = null;
+        try { espiada = JSON.parse(bruto); } catch { espiada = null; }
+        if (espiada?.acao === 'fonte_do_edital') return respostaDoEdital(await fonteDoEdital(req, espiada));
         return await removerDocumento(req);
     }
 
@@ -69,6 +89,11 @@ serve(async (req: Request) => {
     } catch {
         return json({ error: 'Formulário inválido.' }, 400);
     }
+    // E5: o PDF do edital emitido (regras próprias, em edital.ts).
+    if (String(form.get('finalidade') ?? '').trim().toLowerCase() === 'edital') {
+        return respostaDoEdital(await publicarEdital(req, form, usuario.email));
+    }
+
     const file = form.get('file');
     const arquivo = file instanceof File ? file : null;
     const validacao = validarPedido({

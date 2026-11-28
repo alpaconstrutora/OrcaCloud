@@ -69,7 +69,8 @@ export type DocType =
     | 'CONDO_RATEIO'         // Comercial › Condomínios (rateio fechado)
     | 'PURCHASE_REQUEST'     // Suprimentos › Solicitações de Compra (2026-09-26)
     | 'OFICIO'               // Documentos › Ofícios (2026-10-08) — número só na emissão
-    | 'BOLETO';              // Financeiro › Boletos a Pagar (2026-10-13) — nome do documento
+    | 'BOLETO'               // Financeiro › Boletos a Pagar (2026-10-13) — nome do documento
+    | 'EDITAL_ASSEMBLEIA';   // Condomínio › Assembleias (2026-11-27) — edital, número só na emissão
 
 export interface NumberingConfig {
     slots: SlotToken[];

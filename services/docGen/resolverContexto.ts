@@ -17,6 +17,7 @@ import { resolverCampos, type ContextoDoc, type DadosUsuario } from './catalogoC
 import type { FinanceiroContrato } from './financeiroContrato';
 import { chavesDoModelo } from './motorRender';
 import { hojeIso } from './dataExtenso';
+import { hojeEmBrasilia } from '../../utils/mandatoSindico';
 import { colunaNoCadastro, snapshotDe, type LinhaCadastro } from './destinatario';
 import { logoComoDataUrl } from './previa';
 
@@ -239,26 +240,60 @@ export function signatarioDeMembro(m: OrganizationMember, nomeDepartamento: (id:
 }
 
 /**
+ * Edital de assembleia: a assembleia e a pauta pelas tabelas (RLS do gestor). Import
+ * tardio — o ofício nunca carrega o serviço da assembleia. Sem a assembleia, ERRO: um
+ * edital com as variáveis da assembleia em branco não pode virar PDF.
+ */
+async function carregarAssembleiaDoEdital(assembleiaId: string): Promise<NonNullable<ContextoDoc['assembleia']>> {
+    const [{ condominioAssembleiaService }, { contextoDaAssembleia }] = await Promise.all([
+        import('../condominioAssembleiaService'), import('./contextoAssembleia'),
+    ]);
+    const r = await condominioAssembleiaService.assembleiaComPauta(assembleiaId);
+    if (!r) throw new Error('Assembleia do edital não encontrada (excluída ou sem acesso).');
+    // O condomínio já vem pelo empreendimento do documento (a E1 o iguala ao da assembleia).
+    return contextoDaAssembleia(r).assembleia!;
+}
+
+/**
  * Monta o contexto real do documento: destinatário (snapshot), empresa
  * emitente, obra, empreendimento, contrato, cliente/fornecedor vinculados,
  * assinantes, usuário e os dados do próprio documento.
+ *
+ * Edital de assembleia (`tipo_documental = 'EDITAL_ASSEMBLEIA'`): + a assembleia e a
+ * pauta de `assembleia_id` (`assembleia.*`, tabelas `assembleia_*`); o condomínio é o
+ * `empreendimento`. Sem assembleia, sem a assembleia lida ou sem o condomínio lido, ERRO.
+ * O `assembleia_id` chega porque `docGenDocumentoService` o seleciona. Sem `company_id`,
+ * `empresa.*` é `deps.organization` — quem chama passa a organização DO DOCUMENTO,
+ * que no edital é a que opera o condomínio (o gatilho da E1 exige
+ * `fn_org_do_condominio`). O "hoje" do edital sem data é o de Brasília.
  */
 export async function montarContexto(doc: DocGenDocumentoRascunho, deps: DepsContexto): Promise<ContextoDoc> {
+    // O TIPO decide (não a presença do vínculo): edital sem assembleia é erro, nunca um PDF com [[assembleia.*]].
+    const edital = doc.tipo_documental === 'EDITAL_ASSEMBLEIA';
+    if (edital && !doc.assembleia_id) throw new Error('Edital sem assembleia vinculada — crie o edital pela assembleia.');
     const company = deps.companies.find(c => c.id === doc.company_id) ?? null;
     const projeto = doc.project_id ? deps.projects.find(p => p.id === doc.project_id) ?? null : null;
 
     const clientId = doc.client_id ?? (doc.destinatario_tipo === 'CLIENTE' ? doc.destinatario_id : null);
     const supplierId = doc.supplier_id ?? (doc.destinatario_tipo === 'FORNECEDOR' ? doc.destinatario_id : null);
 
-    const [client, supplier, empreendimento, contract, financeiroContrato] = await Promise.all([
+    const [client, supplier, empreendimento, contract, financeiroContrato, assembleia] = await Promise.all([
         clientId ? clientService.getById(clientId) : Promise.resolve(null),
         supplierId ? supplierService.getById(supplierId) : Promise.resolve(null),
-        doc.empreendimento_id ? empreendimentoService.getById(doc.empreendimento_id).catch(() => null) : Promise.resolve(null),
+        doc.empreendimento_id
+            ? empreendimentoService.getById(doc.empreendimento_id).catch(e => {
+                // Ofício: sem o empreendimento, as variáveis dele ficam pendentes (como sempre).
+                // Edital: o condomínio É o assunto — erro claro em vez de condominio.* em branco.
+                if (edital) throw new Error(`Condomínio do edital não encontrado (${e instanceof Error ? e.message : 'falha ao ler'}).`);
+                return null;
+            })
+            : Promise.resolve(null),
         doc.contract_id
             ? supabase.from('contracts').select(COLUNAS_CONTRATO).eq('id', doc.contract_id).maybeSingle().then(r => (r.data as Contract | null) ?? null)
             : Promise.resolve(null),
         // F6: parcelas e medições — campos calculados e tabelas dinâmicas. Falha → sem os números, não sem o documento.
         doc.contract_id ? carregarFinanceiroContrato(doc.contract_id).catch(() => null) : Promise.resolve(null),
+        edital ? carregarAssembleiaDoEdital(doc.assembleia_id!) : Promise.resolve(null),
     ]);
 
     const membro = deps.organization?.members?.find(m => m.email?.toLowerCase() === (deps.emailUsuario ?? '').toLowerCase()) ?? null;
@@ -278,10 +313,12 @@ export async function montarContexto(doc: DocGenDocumentoRascunho, deps: DepsCon
         assinantes: doc.signatarios,
         usuario,
         financeiroContrato,
+        assembleia,
         documento: {
             numero: null,
             assunto: doc.assunto,
-            data: doc.data_documento ?? hojeIso(),
+            // Ofício segue como sempre; o edital (novo) usa a data de Brasília.
+            data: doc.data_documento ?? (edital ? hojeEmBrasilia() : hojeIso()),
             cidade: doc.cidade,
             anexos: doc.anexos.map(a => a.nome),
             emRespostaA: deps.emRespostaA ?? null,
@@ -340,25 +377,8 @@ export function carregarFinanceiroContrato(contractId: string): Promise<Financei
 }
 
 
-// F7: + o que o assistente de IA recebe como contexto, use o modelo ou não essas variáveis.
-const CHAVES_DA_TELA = ['empresa.cidade', 'documento.local_e_data', 'empresa.razao_social', 'obra.nome', 'contrato.numero', 'contrato.titulo'];
-
-/**
- * Valores finais das variáveis do modelo: o resolvido do cadastro, com os
- * overrides "só neste documento" por cima (override vazio não apaga o cadastro).
- */
-export function valoresDoDocumento(
-    modelo: Pick<DocGenModelo, 'conteudo' | 'layout'>,
-    ctx: ContextoDoc,
-    overrides: Record<string, string>,
-): Record<string, string> {
-    // + as chaves que a TELA mostra fora do texto (a dica "Cidade (local e data)"),
-    // que o modelo pode não usar.
-    const chaves = [...new Set([...chavesDoModelo(modelo.conteudo, modelo.layout), ...CHAVES_DA_TELA])];
-    const valores = resolverCampos(chaves, ctx);
-    for (const [k, v] of Object.entries(overrides)) if (v && v.trim()) valores[k] = v;
-    return valores;
-}
+// Valores finais das variáveis: puro, em ./valoresDoDocumento (E5 — o portal do síndico usa sem este módulo).
+export { valoresDoDocumento } from './valoresDoDocumento';
 
 /** Imagens de assinatura (bucket privado) → data URL para o PDF; sem imagem segue sem. */
 export async function imagensDasAssinaturas(signatarios: SignatarioDoc[], organization: Organization | null): Promise<(string | null)[]> {

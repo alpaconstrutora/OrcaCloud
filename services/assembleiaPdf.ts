@@ -1,19 +1,18 @@
 // services/assembleiaPdf.ts
-// PDF do EDITAL de convocação e da ATA da assembleia do condomínio (Task A6).
+// PDF da ATA da assembleia do condomínio (Task A6). O EDITAL saiu daqui (E4, 28/11 —
+// docs/planos/2026-11-27-edital-assembleia-modelo.md): virou documento numerado do gerador
+// de documentos (modelo editável do Condomínio, PDF/A pelo pdfmake, GED com QR).
 // Plano: docs/planos/2026-11-25-condominio-assembleias-votacoes.md (R4, R9).
 //
 // Molde: services/relatorioRateioPdf.ts — mesma paleta, mesmo título de seção,
 // rodapé em TODAS as páginas e `import()` dinâmico do jsPDF + autotable (~400 KB
 // que só pesam no clique de quem gera o documento).
 //
-// ⚠️ Este módulo NÃO conhece o banco nem o domínio. Recebe `EditalModelo` /
-// `AtaModelo` já montados (utils/assembleiaTextos.ts, A5) e só desenha: todo
+// ⚠️ Este módulo NÃO conhece o banco nem o domínio. Recebe o
+// `AtaModelo` já montado (utils/assembleiaTextos.ts, A5) e só desenha: todo
 // texto, rótulo, data no fuso de Brasília e percentual sai pronto de lá.
 //
 // Saídas:
-//   • baixarEditalPdf(m)  → doc.save (o edital é derivado da assembleia; a tela
-//     baixa e o gestor distribui).
-//   • gerarEditalPdf(m)   → Blob do mesmo edital (teste e quem quiser anexar).
 //   • gerarAtaPdf(m)      → Blob; quem chama (A7) grava no GED. A ata termina com
 //     as linhas de assinatura de presidente e secretário; o ANEXO de votos por
 //     unidade vem depois, sempre em página própria.
@@ -22,7 +21,7 @@
 // também "—", "›", "•", "ª", "º" e "Ò" (conferido lendo o PDF de volta com o
 // pdfjs em __tests__/assembleiaPdf.test.ts).
 
-import type { AtaModelo, EditalModelo, MedidaPresenca } from '../utils/assembleiaTextos';
+import type { AtaModelo, MedidaPresenca } from '../utils/assembleiaTextos';
 
 type Cor = [number, number, number];
 const PRIMARY: Cor = [30, 64, 175];    // blue-800
@@ -219,88 +218,6 @@ function linhaDeAssinatura(p: Pagina, cx: number, largura: number, nome: string,
         doc.setFontSize(8.5);
         doc.text(papel, cx, yLinha + 5 + linhasNome.length * 4, { align: 'center' });
     }
-}
-
-/** Nome de arquivo seguro no Windows (sem \ / : * ? " < > |). */
-const nomeDeArquivo = (s: string) =>
-    s.replace(/[\\/:*?"<>|]+/g, '-').replace(/\s+/g, ' ').trim().slice(0, 150);
-
-// ─── edital ──────────────────────────────────────────────────────────────────
-
-async function desenharEdital(m: EditalModelo) {
-    const { doc, autoTable } = await novoDocumento();
-    const p: Pagina = { doc, autoTable, W: doc.internal.pageSize.getWidth(), H: doc.internal.pageSize.getHeight(), y: 0 };
-
-    cabecalho(p, m.titulo, m.condominio.nome, m.condominio.cnpj);
-
-    tituloDeSecao(p, 'Identificação');
-    const campos: [string, string][] = [
-        ['Assembleia', m.tituloAssembleia],
-        ['Tipo', m.tipo],
-        ['1ª convocação', m.primeiraConvocacao],
-        ['2ª convocação', m.segundaConvocacao],
-        ['Local', m.local],
-    ];
-    if (m.link) campos.push(['Transmissão', m.link]);
-    tabelaDeCampos(p, campos);
-
-    paragrafo(p, m.abertura, { tamanho: 9.5 });
-    p.y += 2;
-    // CC 1.354-A §1º: a forma (híbrida/eletrônica) e o voto pelo portal como presença.
-    paragrafo(p, m.forma, { tamanho: 9.5 });
-    p.y += 2;
-
-    tituloDeSecao(p, 'Ordem do dia');
-    if (m.pauta.length === 0) {
-        paragrafo(p, 'Nenhum item na pauta.', { cor: GRAY });
-    } else {
-        tabela(p, {
-            head: [['#', 'Assunto', 'Tipo', 'Quórum', 'Como decide']],
-            body: m.pauta.map(l => {
-                const partes = [l.titulo];
-                if (l.descricao) partes.push(l.descricao);
-                if (l.opcoes.length) partes.push(`Opções: ${l.opcoes.join(' · ')}`);
-                return [String(l.numero), partes.join('\n'), l.tipo, l.quorum, l.regraQuorum];
-            }),
-            columnStyles: {
-                0: { cellWidth: 8, halign: 'right' },
-                1: { cellWidth: 66 },
-                2: { cellWidth: 20 },
-                3: { cellWidth: 28, fontStyle: 'bold' },
-                4: { cellWidth: 60, textColor: GRAY, fontSize: 8 },
-            },
-        }, 8);
-    }
-
-    tituloDeSecao(p, 'Como votar');
-    paragrafo(p, m.instrucoes);
-    p.y += 2;
-
-    tituloDeSecao(p, 'Instalação e direito de voto');
-    for (const r of m.regras) paragrafo(p, `• ${r}`, { recuo: 1 });
-    p.y += 2;
-
-    // Emissão + assinatura da administração: ficam juntas na mesma página.
-    const alturaAdm = alturaAssinatura(p, 90, m.assinatura, null);
-    garantir(p, alturaAdm + (m.emitidoEm ? 6 : 0));
-    if (m.emitidoEm) paragrafo(p, `Emitido em ${m.emitidoEm}.`, { cor: GRAY });
-    linhaDeAssinatura(p, p.W / 2, 90, m.assinatura, null);
-    p.y += alturaAdm;
-
-    rodapes(p, m.condominio.nome, m.titulo);
-    return doc;
-}
-
-/** Gera o edital e devolve o PDF (para anexar ou testar). */
-export async function gerarEditalPdf(m: EditalModelo): Promise<Blob> {
-    const doc = await desenharEdital(m);
-    return doc.output('blob') as Blob;
-}
-
-/** Gera e BAIXA o edital. */
-export async function baixarEditalPdf(m: EditalModelo): Promise<void> {
-    const doc = await desenharEdital(m);
-    doc.save(`${nomeDeArquivo(`Edital ${m.tituloAssembleia} - ${m.condominio.nome}`)}.pdf`);
 }
 
 // ─── ata ─────────────────────────────────────────────────────────────────────

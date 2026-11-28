@@ -53,6 +53,9 @@ export const ORIGEM_FILA: Record<string, string> = {
     PLANTA: 'Planta',
     SOLICITACAO_COMPRA: 'Solicitação de compra',
     OFICIO: 'Ofício',
+    // E4 (28/11): o edital de assembleia é doc_gen_documento como o ofício; o banco devolve
+    // OFICIO para os dois e `approvalService.listActionQueue` troca pelo TIPO do documento.
+    EDITAL_ASSEMBLEIA: 'Edital de assembleia',
 };
 
 export const origemDaFila = (i: { origem?: string | null }): string | null =>
@@ -80,7 +83,7 @@ export const ORIGENS_DA_FILA = [
     'CONTRACT_RECURRING', 'CONTRACT_PARCELADO', 'CONTRACT_AVISTA', 'CONTRACT_MEASUREMENT',
     'LABOR', 'PROLABORE', 'DIVIDENDOS', 'COMMERCIAL', 'PROJECT',
     'DEBT_INSTALLMENT', 'ASSET_MAINTENANCE', 'MANUAL',
-    'TRIBUTO', 'DARF', 'PLANTA', 'SOLICITACAO_COMPRA', 'OFICIO',
+    'TRIBUTO', 'DARF', 'PLANTA', 'SOLICITACAO_COMPRA', 'OFICIO', 'EDITAL_ASSEMBLEIA',
 ] as const;
 
 /**
@@ -96,4 +99,16 @@ export function origensDoFiltro(itens: { origem?: string | null }[], escolhido: 
     }
     if (escolhido) rotulos.add(escolhido);
     return [...rotulos].sort((a, b) => a.localeCompare(b, 'pt-BR'));
+}
+
+/**
+ * Rótulo do TIPO da linha da fila (E4, 28/11): o edital de assembleia é a mesma entidade do
+ * ofício (`doc_gen_documento`), mas não é um ofício — a origem dele (trocada pelo tipo do
+ * documento em `approvalService.listActionQueue`) decide o rótulo. O resto, o mapa da alçada.
+ */
+export function rotuloDoTipoNaFila(
+    i: { entity: string; origem?: string | null }, rotulos: Record<string, string>,
+): string {
+    if (i.entity === 'doc_gen_documento' && i.origem === 'EDITAL_ASSEMBLEIA') return ORIGEM_FILA.EDITAL_ASSEMBLEIA;
+    return rotulos[i.entity] ?? i.entity;
 }

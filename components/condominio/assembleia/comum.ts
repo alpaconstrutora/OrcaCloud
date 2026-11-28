@@ -31,6 +31,16 @@ export const BOTAO_SECUNDARIO = 'flex items-center gap-1.5 h-9 px-3.5 bg-white b
     + 'rounded-[6px] hover:bg-gray-50 font-medium text-[13px] transition-all active:scale-95 shrink-0 whitespace-nowrap '
     + 'disabled:opacity-50 disabled:cursor-not-allowed disabled:active:scale-100';
 export const BOTAO_VOLTAR = 'h-9 px-3.5 rounded-[6px] text-sm font-medium text-gray-600 hover:bg-gray-100 transition-all';
+/**
+ * Texto de um erro para a tela. O PostgREST devolve OBJETO simples (`{ code, message, hint }`),
+ * não `Error` — `instanceof Error` sozinho trocaria a frase do banco pelo texto padrão (E4).
+ */
+export function mensagemDoErro(e: unknown, padrao: string): string {
+    if (e instanceof Error) return e.message || padrao;
+    const m = e && typeof e === 'object' ? (e as { message?: unknown }).message : null;
+    return typeof m === 'string' && m.trim() ? m : padrao;
+}
+
 /** Motivo de botão desligado — à vista, não só no `title` (regra do usuário). */
 export const MOTIVO = 'text-xs text-amber-700';
 export const CARD = 'bg-white p-6 rounded-[10px] border border-gray-100 shadow-sm space-y-4';
@@ -56,6 +66,8 @@ export interface Acento {
     /** Botão de escolha marcado (a cédula da sala). */
     escolhida: string;
     spinner: string;
+    /** E5: moldura de um campo que não é <input> (o editor do campo livre no portal) — o foco por dentro. */
+    moldura: string;
 }
 
 export const ACCENTS: Record<AcentoDaAssembleia, Acento> = {
@@ -67,6 +79,7 @@ export const ACCENTS: Record<AcentoDaAssembleia, Acento> = {
         link: 'text-blue-600 hover:text-blue-800',
         escolhida: 'border-blue-300 bg-blue-50 text-blue-700',
         spinner: 'text-blue-600',
+        moldura: 'border border-gray-200 rounded-[6px] bg-white focus-within:ring-2 focus-within:ring-blue-500/20 focus-within:border-blue-500',
     },
     portal: {
         primario: 'flex items-center gap-1.5 h-9 px-3.5 bg-[#E1553C] text-white rounded-[8px] hover:bg-[#C8452E] '
@@ -81,6 +94,7 @@ export const ACCENTS: Record<AcentoDaAssembleia, Acento> = {
         link: 'text-[#C24428] hover:text-[#E1553C]',
         escolhida: 'border-[#F4B8A9] bg-[#FDEDE8] text-[#C24428]',
         spinner: 'text-[#E1553C]',
+        moldura: 'border border-gray-200 rounded-[6px] bg-white focus-within:ring-2 focus-within:ring-[#E1553C]/20 focus-within:border-[#E1553C]',
     },
 };
 

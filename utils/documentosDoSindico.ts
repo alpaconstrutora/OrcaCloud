@@ -26,7 +26,7 @@ export interface DocumentoDoPredio {
 
 export const ROTULO_CATEGORIA_DOCUMENTO: Record<DocumentoCategoria, string> = {
     CONVENCAO: 'Convenção', REGULAMENTO: 'Regulamento', ATA: 'Ata', MANUAL: 'Manual',
-    LAUDO: 'Laudo', SEGURO: 'Seguro', OUTRO: 'Outro',
+    LAUDO: 'Laudo', SEGURO: 'Seguro', OUTRO: 'Outro', EDITAL: 'Edital',
 };
 
 /** Espelha `MIME_PERMITIDOS` da Edge (= o bucket): o `accept` do seletor de arquivo. */

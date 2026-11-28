@@ -2,9 +2,15 @@ import { FIELD_GROUPS, ResolveContext, valorPorExtenso } from '../docxFieldCatal
 import type { Supplier } from '../../types/users';
 import type { Company } from '../../types/company';
 import type { Empreendimento } from '../../types/empreendimento';
-import type { DestinatarioSnapshot, SignatarioDoc } from '../../types/docGen';
+import type { DestinatarioSnapshot, DocGenTipoDocumental, SignatarioDoc } from '../../types/docGen';
+import type { Assembleia, ItemAssembleia } from '../condominioAssembleiaService';
 import { dataCurta, dataPorExtenso, localEData, partesDaData } from './dataExtenso';
 import { valorEmAberto, valorMedido, valorPago, type FinanceiroContrato } from './financeiroContrato';
+import {
+    INSTRUCOES_VOTO, REGRA_IMPEDIMENTO, REGRA_INSTALACAO, ROTULO_TIPO, dataHoraBrasilia, formaDaAssembleia,
+} from '../../utils/assembleiaTextos';
+import { nomeDoCondominioNosDocumentos } from '../../utils/condominioIdentidade';
+import { fmtCnpj } from '../../utils/format';
 
 /**
  * Catálogo de variáveis `{{grupo.campo}}` dos documentos gerados.
@@ -42,6 +48,17 @@ export interface DadosDocumento {
     respostaAte?: string | null;
 }
 
+/** O que o edital lê da assembleia (só o rascunho que ele convoca: sem unidades, votos nem retrato). */
+export type AssembleiaDoDoc = Pick<Assembleia,
+    'id' | 'tipo' | 'titulo' | 'status' | 'local' | 'linkTransmissao' | 'primeiraConvocacaoEm' | 'segundaConvocacaoEm'>;
+export type ItemDoDoc = Pick<ItemAssembleia, 'ordem' | 'titulo' | 'descricao' | 'tipo' | 'opcoes' | 'quorum'>;
+
+/** Edital de assembleia: a assembleia e a pauta JÁ na ordem (`contextoAssembleia.contextoDaAssembleia`). */
+export interface DadosAssembleiaDoc {
+    assembleia: AssembleiaDoDoc;
+    itens: ItemDoDoc[];
+}
+
 export interface ContextoDoc extends ResolveContext {
     /** Empresa do grupo emitente (quando a organização tem empresas). Sem ela, a organização. */
     company?: Company | null;
@@ -54,6 +71,11 @@ export interface ContextoDoc extends ResolveContext {
     documento?: DadosDocumento | null;
     /** F6: parcelas e medições do contrato vinculado (campos calculados, tabelas dinâmicas). */
     financeiroContrato?: FinanceiroContrato | null;
+    /**
+     * Edital de assembleia: a assembleia que o documento convoca (`assembleia.*`, tabelas da
+     * pauta). O condomínio (`condominio.*`) é o `empreendimento` do documento.
+     */
+    assembleia?: DadosAssembleiaDoc | null;
 }
 
 export interface CampoDoc {
@@ -66,6 +88,8 @@ export interface GrupoDoc {
     id: string;
     rotulo: string;
     campos: CampoDoc[];
+    /** Tipos documentais que oferecem o grupo no painel de variáveis. Ausente = todos. */
+    tipos?: DocGenTipoDocumental[];
 }
 
 // ─── Helpers ───────────────────────────────────────────────────────────────────
@@ -312,6 +336,74 @@ export const GRUPOS_DOC: GrupoDoc[] = [
     },
 ];
 
+// ─── Edital de assembleia (E2 — docs/planos/2026-11-27-edital-assembleia-modelo.md) ──
+// Os textos (rótulo do tipo, forma, instruções, regras, hora de Brasília) são os de
+// utils/assembleiaTextos.ts — importados, nunca reescritos aqui.
+const daAssembleia = (fn: (a: AssembleiaDoDoc) => string) =>
+    (c: ContextoDoc) => (c.assembleia ? fn(c.assembleia.assembleia) : '');
+
+const dataHoraOuVazio = (iso: string | null | undefined) => (iso ? dataHoraBrasilia(iso) : '');
+
+/** Endereço do condomínio = o do empreendimento (o condomínio é o empreendimento em operação). */
+const enderecoDoCondominio = (c: ContextoDoc) => {
+    const e = c.empreendimento;
+    return {
+        logradouro: e?.endereco_street, numero: e?.endereco_number, complemento: e?.endereco_complement,
+        bairro: e?.endereco_neighborhood, cidade: e?.endereco_city, uf: e?.endereco_state, cep: e?.endereco_zip_code,
+    };
+};
+
+/**
+ * Grupos do EDITAL de assembleia. Ficam fora de `GRUPOS_DOC` (que o painel dos Ofícios
+ * percorre) e entram no catálogo (`CAMPOS_POR_CHAVE`); `gruposDoTipo` os oferece só ao
+ * tipo deles.
+ */
+export const GRUPOS_EDITAL_ASSEMBLEIA: GrupoDoc[] = [
+    {
+        id: 'assembleia',
+        rotulo: 'Assembleia',
+        tipos: ['EDITAL_ASSEMBLEIA'],
+        campos: [
+            { chave: 'assembleia.titulo', rotulo: 'Título', get: daAssembleia(a => s(a.titulo)) },
+            { chave: 'assembleia.tipo', rotulo: 'Tipo (Assembleia Geral Ordinária / Extraordinária)', get: daAssembleia(a => ROTULO_TIPO[a.tipo] ?? '') },
+            { chave: 'assembleia.tipo_sigla', rotulo: 'Tipo (sigla AGO / AGE)', get: daAssembleia(a => s(a.tipo)) },
+            { chave: 'assembleia.primeira_convocacao', rotulo: '1ª convocação (data e hora)', get: daAssembleia(a => dataHoraOuVazio(a.primeiraConvocacaoEm)) },
+            { chave: 'assembleia.segunda_convocacao', rotulo: '2ª convocação (data e hora)', get: daAssembleia(a => dataHoraOuVazio(a.segundaConvocacaoEm)) },
+            // Mesma regra do edital antigo (montarEdital): só link = "somente por transmissão".
+            { chave: 'assembleia.local', rotulo: 'Local', get: daAssembleia(a => s(a.local) || (s(a.linkTransmissao) ? 'somente por transmissão' : '')) },
+            { chave: 'assembleia.link', rotulo: 'Link da transmissão', get: daAssembleia(a => s(a.linkTransmissao)) },
+            { chave: 'assembleia.forma', rotulo: 'Forma da assembleia (presencial / híbrida / eletrônica)', get: daAssembleia(a => formaDaAssembleia(a)) },
+            { chave: 'assembleia.instrucoes_voto', rotulo: 'Instruções de voto pelo portal', get: daAssembleia(() => INSTRUCOES_VOTO) },
+            { chave: 'assembleia.regra_instalacao', rotulo: 'Regra de instalação (1ª e 2ª convocação)', get: daAssembleia(() => REGRA_INSTALACAO) },
+            { chave: 'assembleia.regra_impedimento', rotulo: 'Regra de impedimento (condômino quite)', get: daAssembleia(() => REGRA_IMPEDIMENTO) },
+            { chave: 'assembleia.data_emissao', rotulo: 'Data de emissão do edital (dd/mm/aaaa)', get: c => dataCurta(dataDoDocumento(c)) },
+        ],
+    },
+    {
+        id: 'condominio',
+        rotulo: 'Condomínio',
+        tipos: ['EDITAL_ASSEMBLEIA'],
+        campos: [
+            // Mesmo critério da ata congelada pelo banco (_assembleia_encerrar): edital e ata com o mesmo nome.
+            { chave: 'condominio.nome', rotulo: 'Nome (razão social)', get: c => c.empreendimento ? s(nomeDoCondominioNosDocumentos(c.empreendimento.condominio_razao_social, c.empreendimento.name)) : '' },
+            { chave: 'condominio.cnpj', rotulo: 'CNPJ', get: c => (s(c.empreendimento?.condominio_cnpj) ? fmtCnpj(c.empreendimento!.condominio_cnpj) : '') },
+            { chave: 'condominio.endereco', rotulo: 'Endereço (logradouro e número)', get: c => enderecoCurto(enderecoDoCondominio(c)) },
+            { chave: 'condominio.endereco_completo', rotulo: 'Endereço completo', get: c => (c.empreendimento ? enderecoCompleto(enderecoDoCondominio(c)) : '') },
+            { chave: 'condominio.cidade_uf', rotulo: 'Cidade/UF', get: c => cidadeUf(c.empreendimento?.endereco_city, c.empreendimento?.endereco_state) },
+        ],
+    },
+];
+
+const ofereceAo = (tipo: DocGenTipoDocumental) => (g: { tipos?: DocGenTipoDocumental[] }) => !g.tipos || g.tipos.includes(tipo);
+
+/**
+ * Os grupos que o painel de variáveis oferece a um tipo documental. OFICIO (o padrão) =
+ * exatamente `GRUPOS_DOC`; o edital ganha `assembleia.*` e `condominio.*`.
+ */
+export function gruposDoTipo(tipo: DocGenTipoDocumental = 'OFICIO'): GrupoDoc[] {
+    return [...GRUPOS_DOC, ...GRUPOS_EDITAL_ASSEMBLEIA].filter(ofereceAo(tipo));
+}
+
 /** Grupos legados do motor .docx, expostos como "Avançado" (chaves `source.field`). */
 export const GRUPOS_LEGADOS: GrupoDoc[] = FIELD_GROUPS.map(g => ({
     id: g.source,
@@ -319,14 +411,16 @@ export const GRUPOS_LEGADOS: GrupoDoc[] = FIELD_GROUPS.map(g => ({
     campos: g.fields.map(f => ({ chave: `${g.source}.${f.field}`, rotulo: f.label, get: (c: ContextoDoc) => f.get(c) })),
 }));
 
+const TODOS_OS_GRUPOS = [...GRUPOS_DOC, ...GRUPOS_EDITAL_ASSEMBLEIA, ...GRUPOS_LEGADOS];
+
 export const CAMPOS_POR_CHAVE: Record<string, CampoDoc> = {};
-for (const g of [...GRUPOS_DOC, ...GRUPOS_LEGADOS]) for (const f of g.campos) CAMPOS_POR_CHAVE[f.chave] = f;
+for (const g of TODOS_OS_GRUPOS) for (const f of g.campos) CAMPOS_POR_CHAVE[f.chave] = f;
 
 /** Rótulo "Grupo › Campo" de uma chave; a própria chave quando desconhecida. */
 export function rotuloDaChave(chave: string): string {
     const campo = CAMPOS_POR_CHAVE[chave];
     if (!campo) return chave;
-    const grupo = [...GRUPOS_DOC, ...GRUPOS_LEGADOS].find(g => g.campos.includes(campo));
+    const grupo = TODOS_OS_GRUPOS.find(g => g.campos.includes(campo));
     return grupo ? `${grupo.rotulo} › ${campo.rotulo}` : campo.rotulo;
 }
 
@@ -343,7 +437,7 @@ export function resolverCampos(chaves: Iterable<string>, ctx: ContextoDoc): Reco
     return out;
 }
 
-/** Resolve TODAS as chaves do catálogo (prévia do modelo). */
+/** Resolve TODAS as chaves do catálogo (prévia do modelo), as do edital inclusive. */
 export function resolverTodos(ctx: ContextoDoc): Record<string, string> {
     return resolverCampos(Object.keys(CAMPOS_POR_CHAVE), ctx);
 }
@@ -390,7 +484,21 @@ export function contextoDeExemplo(hoje = '2026-10-07'): ContextoDoc {
             endereco_street: 'Av. Brasil', endereco_number: '1500', endereco_neighborhood: 'Jardim Europa', endereco_city: 'Cambuí', endereco_state: 'MG', endereco_zip_code: '37600-000',
             spe_razao_social: 'Central Empreendimentos SPE Ltda.', spe_cnpj: '98.765.432/0001-10',
             responsavel_tecnico: 'Eng. Carlos Pereira', crea_cau: 'CREA-MG 654321/D', matricula: '45.678', numero_processo: 'PROC-2026/0123',
+            condominio_razao_social: 'Condomínio Residencial Central', condominio_cnpj: '45.987.654/0001-32',
         } as unknown as Empreendimento,
+        // Edital de assembleia: prévia do modelo sem [[…]] (horas em UTC → 19:00 e 19:30 de Brasília).
+        assembleia: {
+            assembleia: {
+                id: 'exemplo', tipo: 'AGE', titulo: 'Instalação do condomínio e eleição do síndico', status: 'RASCUNHO',
+                local: 'Salão de festas do Residencial Central — Av. Brasil, 1500', linkTransmissao: 'https://meet.exemplo.com.br/assembleia',
+                primeiraConvocacaoEm: '2026-12-10T22:00:00Z', segundaConvocacaoEm: '2026-12-10T22:30:00Z',
+            },
+            itens: [
+                { ordem: 1, titulo: 'Instalação do condomínio', descricao: 'Aprovação da convenção e do regimento interno', tipo: 'APROVACAO', opcoes: null, quorum: 'DOIS_TERCOS' },
+                { ordem: 2, titulo: 'Eleição do síndico', descricao: 'Mandato de dois anos', tipo: 'ESCOLHA', opcoes: ['Chapa 1 — Ana Pereira', 'Chapa 2 — Carlos Lima'], quorum: 'MAIORIA_PRESENTES' },
+                { ordem: 3, titulo: 'Previsão orçamentária', descricao: null, tipo: 'APROVACAO', opcoes: null, quorum: 'MAIORIA_PRESENTES' },
+            ],
+        },
         contract: { number: 'CSE-045', title: 'Execução de infraestrutura', description: 'Execução de infraestrutura do loteamento', current_value: 1250000, start_date: '2026-03-01', end_date: '2027-02-28', status: 'ACTIVE' } as unknown as ContextoDoc['contract'],
         client: {
             id: 'exemplo', name: 'Cliente Exemplo S.A.', document: '11.222.333/0001-44', type: 'PJ', email: 'contato@clienteexemplo.com.br', phone: '(11) 4000-0000',

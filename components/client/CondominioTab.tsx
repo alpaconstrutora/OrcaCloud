@@ -106,7 +106,7 @@ const LABEL_TIPO_RATEIO: Record<string, string> = {
 
 const CATEGORIA_DOC: Record<string, string> = {
     CONVENCAO: 'Convenção', REGULAMENTO: 'Regulamento', ATA: 'Ata',
-    MANUAL: 'Manual', LAUDO: 'Laudo', SEGURO: 'Seguro', OUTRO: 'Outro',
+    MANUAL: 'Manual', LAUDO: 'Laudo', SEGURO: 'Seguro', OUTRO: 'Outro', EDITAL: 'Edital',
 };
 
 const data = (iso: string | null) =>

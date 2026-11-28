@@ -22,7 +22,7 @@
 import { supabase } from '../lib/supabase';
 import { financialIntelligenceService } from './financialIntelligenceService';
 import type { FinancialAlert, ProjectScorecard } from './financialIntelligenceService';
-import { approvalService } from './approvalService';
+import { approvalService, marcarEditais } from './approvalService';
 import type { ApprovalPendingSummary, ActionQueueItem } from './approvalService';
 import { divergenceService } from './divergenceService';
 import { processService } from './processService';
@@ -150,11 +150,13 @@ export const centralControleService = {
             // `approval_chain` vinha normalizada em `approvalService.listActionQueue`;
             // a normalização acompanha o dado para cá, senão a fila de aprovação
             // recebe `undefined` onde esperava lista e quebra ao renderizar.
+            // E4: o edital de assembleia sai "Edital de assembleia" (origem pelo tipo do documento),
+            // igual a `listActionQueue` — a mesma função nos dois caminhos.
             const valor = nome === 'action_queue'
-                ? ((f.data ?? []) as ActionQueueItem[]).map(r => ({
+                ? await marcarEditais(((f.data ?? []) as ActionQueueItem[]).map(r => ({
                     ...r,
                     approval_chain: (r.approval_chain as unknown as ApprovalStep[]) ?? [],
-                }))
+                })))
                 : f.data;
             saida[nome] = { ok: true, data: valor };
         }

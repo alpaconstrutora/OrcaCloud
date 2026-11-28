@@ -18,6 +18,7 @@ import FinanceiroTab from './FinanceiroTab';
 import RateioDetalheView from './RateioDetalheView';
 import AssembleiasTab from './AssembleiasTab';
 import AssembleiaDetalheView from './AssembleiaDetalheView';
+import ModeloDoEditalTela from './ModeloDoEditalTela';
 import { operacoesDoGestor } from '../../services/condominioAssembleiaService';
 import type { Rateio } from '../../services/condominioRateioService';
 import { empreendimentoService } from '../../services/empreendimentoService';
@@ -86,6 +87,8 @@ const CondominioDetail: React.FC<Props> = ({ empreendimento, abaInicial, onBack,
     const [rateioAberto, setRateioAberto] = React.useState<Rateio | null>(null);
     // Assembleia aberta como TELA — mesmo motivo do rateio: o early return é daqui.
     const [assembleiaAberta, setAssembleiaAberta] = React.useState<string | null>(null);
+    // Modelo do edital (E3) — TELA também, aberta da aba Assembleias.
+    const [modeloDoEditalAberto, setModeloDoEditalAberto] = React.useState(false);
     const [e, setE] = React.useState<Empreendimento>(empreendimento);
     const identidade = React.useMemo(
         () => identidadeDoCondominio(e.name, e.code),
@@ -310,6 +313,18 @@ const CondominioDetail: React.FC<Props> = ({ empreendimento, abaInicial, onBack,
         );
     }
 
+    // ── Modelo do edital: TELA (mesmo early return), o editor dos ofícios com tipo edital ──
+    // ANTES da assembleia: aberto pelo atalho da assembleia (E4), "Voltar" volta para ela.
+    if (modeloDoEditalAberto) {
+        return (
+            <ModeloDoEditalTela
+                empreendimento={e}
+                onVoltar={() => setModeloDoEditalAberto(false)}
+                onVoltarParaLista={onBack}
+            />
+        );
+    }
+
     // ── Assembleia: TELA, não painel (mesmo early return do rateio) ───────
     if (assembleiaAberta) {
         return (
@@ -319,6 +334,7 @@ const CondominioDetail: React.FC<Props> = ({ empreendimento, abaInicial, onBack,
                 ops={operacoesDoGestor}
                 onVoltar={() => setAssembleiaAberta(null)}
                 onVoltarParaLista={onBack}
+                onAbrirModeloDoEdital={() => setModeloDoEditalAberto(true)}
             />
         );
     }
@@ -655,7 +671,8 @@ const CondominioDetail: React.FC<Props> = ({ empreendimento, abaInicial, onBack,
             {aba === 'manutencao' && <ManutencaoTab empreendimento={e} />}
             {aba === 'financeiro' && <FinanceiroTab empreendimento={e} onAbrirRateio={setRateioAberto} />}
             {aba === 'assembleias' && (
-                <AssembleiasTab empreendimento={e} ops={operacoesDoGestor} registrarAcaoDoTitulo={setAcaoDoTitulo} onAbrirAssembleia={setAssembleiaAberta} />
+                <AssembleiasTab empreendimento={e} ops={operacoesDoGestor} registrarAcaoDoTitulo={setAcaoDoTitulo} onAbrirAssembleia={setAssembleiaAberta}
+                    onAbrirModeloDoEdital={() => setModeloDoEditalAberto(true)} />
             )}
             {aba === 'comunicacao' && <ComunicacaoTab empreendimento={e} />}
 

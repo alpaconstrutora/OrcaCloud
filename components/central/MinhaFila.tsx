@@ -3,6 +3,7 @@ import { Check, ChevronRight, X, CircleCheck } from 'lucide-react';
 import { CartaoCentral, type EstadoDoCartao } from './CartaoCentral';
 import { NumeroQueTroca } from './NumeroQueTroca';
 import { ENTITY_TAG } from '../FinancialApprovalModule';
+import { rotuloDoTipoNaFila } from '../../utils/filaAprovacao';
 import type { ActionQueueItem } from '../../services/approvalService';
 import { diasDeAtraso, type FilaDoDia, type ItemDaFila } from '../../utils/meuDia';
 
@@ -49,7 +50,7 @@ const TOM_PRAZO = { vencido: 'text-red-600', hoje: 'text-amber-700', futuro: 'te
 
 function rotuloDoTipo(item: ItemDaFila): string {
     switch (item.tipo) {
-        case 'aprovacao': return `Aprovação · ${ENTITY_TAG[item.aprovacao.entity] ?? item.aprovacao.entity}`;
+        case 'aprovacao': return `Aprovação · ${rotuloDoTipoNaFila(item.aprovacao, ENTITY_TAG)}`;
         case 'tarefa': return 'Tarefa';
         case 'conta': return 'Conta a pagar';
         case 'alerta': return item.alerta.severity === 'HIGH' ? 'Alerta · alta prioridade' : 'Alerta';
@@ -261,7 +262,8 @@ function Destaque({ item, hoje, saindo, onAprovar, onRejeitar, onConcluirTarefa,
 function Linha({ item, grupo, indice, hoje, saindo, onAprovar, onRejeitar, onConcluirTarefa, onNavigate }: { item: ItemDaFila; grupo: string; indice: number } & Props) {
     const prazo = prazoTexto(item.prazo, hoje);
     const resolvido = saindo.has(item.chave);
-    const partes = [item.tipo === 'aprovacao' ? ENTITY_TAG[item.aprovacao.entity] : null, detalheDo(item)].filter(Boolean);
+    const partes = [item.tipo === 'aprovacao' && (ENTITY_TAG[item.aprovacao.entity] || item.aprovacao.origem === 'EDITAL_ASSEMBLEIA')
+        ? rotuloDoTipoNaFila(item.aprovacao, ENTITY_TAG) : null, detalheDo(item)].filter(Boolean);
     const icone ='h-8 w-8 inline-flex items-center justify-center rounded-[6px] transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-500/40';
     return (
         <li className="central-recolhe" data-saindo={resolvido} data-fila-chave={item.chave} data-fila-grupo={grupo} data-fila-indice={indice}>

@@ -76,6 +76,8 @@ type Tab = 'visao' | 'sync' | 'torres' | 'caracteristicas' | 'regulatorio' | 'co
 
 export const EmpreendimentoDetail: React.FC<Props> = ({ empreendimento: e, organizationId, onBack, onSaved, onGoToStudy, onSynced, onOpenProject, onChangeView }) => {
   const [tab, setTabBruto] = React.useState<Tab>('visao');
+  // Espaço no cabeçalho para os botões da aba ativa (o Espelho de Vendas usa via portal).
+  const [acoesDaAba, setAcoesDaAba] = React.useState<HTMLDivElement | null>(null);
   const [refreshKey, setRefreshKey] = React.useState(0);
   const [generatingMemorial, setGeneratingMemorial] = React.useState(false);
   // ÁREAS NBR 12721 NA PLANTA (14/10/2026, Fase 6b): o quadro de áreas mora no estudo da
@@ -268,6 +270,8 @@ export const EmpreendimentoDetail: React.FC<Props> = ({ empreendimento: e, organ
               sozinha quando não há o que sincronizar. Ter as duas era o mesmo controle em
               dois lugares com estados diferentes — o do header ficava sempre aceso, mesmo
               sem divergência nenhuma (ui_ux_guia_unificado.md §6.4/§18). */}
+          {/* Ações da aba ativa (28/11/2026): o Espelho de Vendas põe aqui "Sync do Comercial" e "Publicar". */}
+          <div ref={setAcoesDaAba} className="flex flex-wrap items-center gap-2 empty:hidden" data-testid="acoes-da-aba" />
           {e.imovib_study_id && onGoToStudy && (
             <button
               onClick={onGoToStudy}
@@ -391,7 +395,7 @@ export const EmpreendimentoDetail: React.FC<Props> = ({ empreendimento: e, organ
         <MapaRegulatorioEditor empreendimentoId={e.id} organizationId={e.organization_id} />
       )}
       {tabAtiva === 'comercial' && (
-        <EspelhoVendasTab empreendimento={e} estrutura={estrutura} />
+        <EspelhoVendasTab empreendimento={e} estrutura={estrutura} acoesNoTopo={acoesDaAba} />
       )}
       {tabAtiva === 'locacoes' && (
         <EspelhoLocacoesTab empreendimento={e} estrutura={estrutura} />

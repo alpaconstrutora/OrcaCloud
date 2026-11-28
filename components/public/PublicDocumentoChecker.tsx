@@ -92,6 +92,7 @@ export function PublicDocumentoChecker() {
                 </div>
                 <div className="p-6">
                     <Linha label="Emitente" valor={dados.emitente} />
+                    {dados.emitido_pelo_portal && <Linha label="Emitido por" valor={dados.emitido_pelo_portal} />}
                     <Linha label="Destinatário" valor={dados.destinatario} />
                     <Linha label="Data do documento" valor={fmtData(dados.data)} />
                     <Linha label="Emitido em" valor={fmtData(dados.emitido_em)} />

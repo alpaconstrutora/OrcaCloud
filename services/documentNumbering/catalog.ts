@@ -71,6 +71,13 @@ export const DOC_TYPE_CATALOG: Record<DocType, DocTypeCatalogEntry> = {
         default: { slots: ['PREFIX', 'DEPARTAMENTO'], prefix: 'OF', separator: '-', seqPadding: 3, yearSuffix: true },
         extraVariables: ['DEPARTAMENTO'],
     },
+    EDITAL_ASSEMBLEIA: {
+        label: 'Editais de assembleia',
+        // ED-001/2026: prefixo, sequencial de 3 dígitos e o ano — reinicia a cada ano.
+        // ESPELHADO no padrão de `_doc_gen_emitir_nucleo`
+        // (aplicar_20271127960000_edital_assembleia.sql): se mudar aqui, mude lá.
+        default: { slots: ['PREFIX'], prefix: 'ED', separator: '-', seqPadding: 3, yearSuffix: true },
+    },
     BOLETO: {
         label: 'Boletos',
         // Nome do DOCUMENTO do boleto (documento_nome), não um número exibido: o
@@ -119,7 +126,7 @@ export const DOC_TYPE_CATALOG: Record<DocType, DocTypeCatalogEntry> = {
 /** Ordem de exibição das duas tabelas — DOC_TYPE_CATALOG é um Record, sem ordem própria garantida. */
 export const MAIN_DOC_TYPES: DocType[] = [
     'PURCHASE_REQUEST', 'PURCHASE_ORDER', 'QUOTATION', 'SUPPLY_CONTRACT',
-    'UNIT_SALE_CONTRACT', 'RENTAL_CONTRACT', 'CONDO_RATEIO', 'SERVICE_CONTRACT', 'OFICIO', 'BOLETO',
+    'UNIT_SALE_CONTRACT', 'RENTAL_CONTRACT', 'CONDO_RATEIO', 'SERVICE_CONTRACT', 'OFICIO', 'EDITAL_ASSEMBLEIA', 'BOLETO',
 ];
 
 export const ADVANCED_DOC_TYPES: DocType[] = [

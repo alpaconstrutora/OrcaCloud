@@ -1,6 +1,7 @@
-import type { DocTipTap, NoTipTap } from '../../types/docGen';
+import type { DocGenTipoDocumental, DocTipTap, NoTipTap } from '../../types/docGen';
 import type { ContextoDoc } from './catalogoCampos';
 import { dataCurta } from './dataExtenso';
+import { REGRA_QUORUM, ROTULO_FORMA_DE_VOTO, ROTULO_QUORUM } from '../../utils/assembleiaTextos';
 
 /**
  * Tabelas dinâmicas dos modelos (F6 — Fase 3). O modelo guarda só a FONTE
@@ -24,6 +25,8 @@ export interface FonteTabela {
     rotulo: string;
     descricao: string;
     montar: (ctx: ContextoDoc) => TabelaRender;
+    /** Tipos documentais que oferecem a fonte no editor. Ausente = todos. */
+    tipos?: DocGenTipoDocumental[];
 }
 
 const moeda = (n: number) => n.toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' });
@@ -103,7 +106,71 @@ export const FONTES_TABELA: FonteTabela[] = [
     },
 ];
 
-export const FONTE_POR_ID: Record<string, FonteTabela> = Object.fromEntries(FONTES_TABELA.map(f => [f.id, f]));
+// ─── Edital de assembleia (E2) ─────────────────────────────────────────────────
+const SEM_ASSEMBLEIA = 'Sem assembleia vinculada ao documento.';
+
+const semAssembleia = (colunas: string[], alinhamento: TabelaRender['alinhamento']): TabelaRender =>
+    ({ colunas, alinhamento, linhas: [], vazia: SEM_ASSEMBLEIA });
+
+const texto = (v: string | null | undefined) => (v ?? '').trim();
+
+/**
+ * Fontes do EDITAL de assembleia. Fora de `FONTES_TABELA` (que o editor dos Ofícios
+ * lista), dentro de `FONTE_POR_ID`; `fontesDoTipo` as oferece só ao tipo delas. A pauta
+ * já vem na ordem (`contextoDaAssembleia`).
+ */
+export const FONTES_TABELA_EDITAL_ASSEMBLEIA: FonteTabela[] = [
+    {
+        id: 'assembleia_pauta',
+        rotulo: 'Pauta da assembleia (ordem do dia)',
+        descricao: 'Número, item (com a descrição), forma de voto e quórum (com a regra legal) de cada item da pauta.',
+        tipos: ['EDITAL_ASSEMBLEIA'],
+        montar: ctx => {
+            const col = ['#', 'Item', 'Forma de voto', 'Quórum'];
+            const al: TabelaRender['alinhamento'] = ['left', 'left', 'left', 'left'];
+            const a = ctx.assembleia;
+            if (!a) return semAssembleia(col, al);
+            return {
+                colunas: col, alinhamento: al,
+                linhas: a.itens.map((it, i) => [
+                    String(i + 1),
+                    texto(it.descricao) ? `${texto(it.titulo)} — ${texto(it.descricao)}` : texto(it.titulo),
+                    ROTULO_FORMA_DE_VOTO[it.tipo] ?? '',
+                    // Rótulo + regra legal, como o edital antigo (montarEdital: quorum + regraQuorum).
+                    [ROTULO_QUORUM[it.quorum], REGRA_QUORUM[it.quorum]].filter(Boolean).join(' — '),
+                ]),
+                vazia: a.itens.length ? null : 'Nenhum item na pauta.',
+            };
+        },
+    },
+    {
+        id: 'assembleia_candidaturas',
+        rotulo: 'Candidaturas da assembleia',
+        descricao: 'Para cada item de escolha (eleição), o cargo e os candidatos ou chapas.',
+        tipos: ['EDITAL_ASSEMBLEIA'],
+        montar: ctx => {
+            const col = ['Cargo', 'Candidatos'];
+            const al: TabelaRender['alinhamento'] = ['left', 'left'];
+            const a = ctx.assembleia;
+            if (!a) return semAssembleia(col, al);
+            const escolhas = a.itens.filter(it => it.tipo === 'ESCOLHA');
+            return {
+                colunas: col, alinhamento: al,
+                linhas: escolhas.map(it => [texto(it.titulo), (it.opcoes ?? []).map(texto).filter(Boolean).join(' · ')]),
+                vazia: escolhas.length ? null : 'Não há eleição de candidatos ou chapas nesta pauta.',
+            };
+        },
+    },
+];
+
+export const FONTE_POR_ID: Record<string, FonteTabela> = Object.fromEntries(
+    [...FONTES_TABELA, ...FONTES_TABELA_EDITAL_ASSEMBLEIA].map(f => [f.id, f]),
+);
+
+/** As fontes que o editor oferece a um tipo documental. OFICIO (o padrão) = exatamente `FONTES_TABELA`. */
+export function fontesDoTipo(tipo: DocGenTipoDocumental = 'OFICIO'): FonteTabela[] {
+    return [...FONTES_TABELA, ...FONTES_TABELA_EDITAL_ASSEMBLEIA].filter(f => !f.tipos || f.tipos.includes(tipo));
+}
 
 /** Fontes de tabela usadas no modelo, sem repetição. */
 export function fontesDoModelo(conteudo: DocTipTap): string[] {

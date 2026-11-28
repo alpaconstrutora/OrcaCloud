@@ -8,7 +8,9 @@ import type { ApprovalStep } from './financial';
  * O Ofício é o primeiro `tipo_documental`; o desenho é genérico de propósito
  * para que cartas, declarações, memorandos etc. entrem sem outro motor.
  */
-export type DocGenTipoDocumental = 'OFICIO';
+/** `EDITAL_ASSEMBLEIA` (27/11/2026): o edital de convocação da assembleia de condomínio
+ *  (docs/planos/2026-11-27-edital-assembleia-modelo.md) — numeração própria ED-nnn/ano. */
+export type DocGenTipoDocumental = 'OFICIO' | 'EDITAL_ASSEMBLEIA';
 export type DocGenModeloStatus = 'rascunho' | 'ativo' | 'inativo';
 
 /** Marca de formatação inline do TipTap (negrito, itálico, link…). */
@@ -196,6 +198,8 @@ export interface DocGenDocumento {
     contract_id: string | null;
     client_id: string | null;
     supplier_id: string | null;
+    /** Edital de assembleia: a assembleia que ele convoca (só `EDITAL_ASSEMBLEIA`). */
+    assembleia_id?: string | null;
     /** Só os overrides "preencher só neste documento" (chave → valor). */
     valores: Record<string, string>;
     /** Texto de cada campo livre do modelo (nome → documento TipTap). */
@@ -215,6 +219,13 @@ export interface DocGenDocumento {
     approval_status: DocGenAprovacaoStatus;
     approval_chain: ApprovalStep[];
     approval_required_levels: number;
+    /**
+     * O que o MODELO exigia na criação do documento, guardado nele (#802, 28/11) — é o que a
+     * emissão confere no banco. Só leitura (o gatilho preenche no INSERT). null/ausente =
+     * linha lida sem a coluna (lista): quem decide é o banco.
+     */
+    exige_aprovacao?: boolean | null;
+    exige_assinatura?: boolean | null;
     created_by: string | null;
     created_at: string;
     updated_at: string;
@@ -222,7 +233,8 @@ export interface DocGenDocumento {
 
 /** Campos que o banco/serviço controla — o formulário nunca os grava. */
 export type CamposControlados = 'id' | 'status' | 'numero' | 'versao' | 'ged_document_id' | 'ged_version_id' | 'emitido_por' | 'emitido_em'
-    | 'approval_status' | 'approval_chain' | 'approval_required_levels' | 'created_by' | 'created_at' | 'updated_at';
+    | 'approval_status' | 'approval_chain' | 'approval_required_levels' | 'exige_aprovacao' | 'exige_assinatura'
+    | 'created_by' | 'created_at' | 'updated_at';
 
 /** O que o formulário edita (tudo menos o que o banco/serviço controla). */
 export type DocGenDocumentoRascunho = Omit<DocGenDocumento, CamposControlados>;

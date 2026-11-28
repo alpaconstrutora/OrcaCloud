@@ -38,6 +38,12 @@ export const ROTULO_TIPO_ITEM: Record<TipoItem, string> = {
     ESCOLHA: 'Escolha',
 };
 
+/** Como se vota no item — coluna "Forma de voto" da pauta do edital (docGen, tabela assembleia_pauta). */
+export const ROTULO_FORMA_DE_VOTO: Record<TipoItem, string> = {
+    APROVACAO: 'Sim / Não / Abstenção',
+    ESCOLHA: 'Escolha entre os candidatos/chapas',
+};
+
 export const ROTULO_QUORUM: Record<Quorum, string> = {
     MAIORIA_PRESENTES: 'Maioria dos presentes',
     MAIORIA_ABSOLUTA: 'Maioria absoluta',
@@ -134,8 +140,8 @@ export function formaDaAssembleia(a: Pick<Assembleia, 'local' | 'linkTransmissao
         + '(CC art. 1.354-A).';
 }
 
-/** Só no edital (documento formal): instalação e impedimento. */
-const REGRA_INSTALACAO =
+/** Só no edital (documento formal): instalação e impedimento. Exportada para a variável `assembleia.regra_instalacao` (docGen). */
+export const REGRA_INSTALACAO =
     'Em 1ª convocação, a assembleia se instala com condôminos que representem pelo menos metade das '
     + 'frações ideais; em 2ª convocação, com qualquer número (CC arts. 1.352 e 1.353).';
 // Lei × regra do sistema: o CC 1.335 III só dá o direito de votar e participar ao
@@ -238,77 +244,16 @@ export function textoCancelamento(a: Assembleia, motivo: string): string {
         + `foi cancelada. Motivo: ${comPonto}`;
 }
 
-// ─── edital ──────────────────────────────────────────────────────────────────
+// ─── condomínio nos documentos (a ata) ───────────────────────────────────────
+// O edital em jsPDF (montarEdital) saiu na E4 (28/11): o edital é documento numerado do
+// gerador de documentos — services/docGen/modeloPadraoEdital.ts e emissaoEdital.ts.
 
 export interface CondominioDoDocumento {
     nome: string;
     cnpj: string | null;
 }
 
-export interface LinhaPauta {
-    numero: number;
-    titulo: string;
-    descricao: string | null;
-    tipo: string;
-    /** Só ESCOLHA; vazio na aprovação (a cédula é Sim · Não · Abstenção). */
-    opcoes: string[];
-    quorum: string;
-    regraQuorum: string;
-}
-
-export interface EditalModelo {
-    titulo: string;
-    condominio: { nome: string; cnpj: string };
-    tipo: string;
-    tituloAssembleia: string;
-    primeiraConvocacao: string;
-    segundaConvocacao: string;
-    local: string;
-    link: string | null;
-    abertura: string;
-    /** A forma da assembleia (CC 1.354-A §1º) — a mesma frase do aviso (formaDaAssembleia). */
-    forma: string;
-    pauta: LinhaPauta[];
-    instrucoes: string;
-    regras: string[];
-    emitidoEm: string | null;
-    assinatura: string;
-}
-
 const cnpjOu = (v: string | null | undefined): string => (texto(v) ? fmtCnpj(v) : 'não informado');
-
-export function montarEdital(a: Assembleia, itens: ItemAssembleia[], condominio: CondominioDoDocumento): EditalModelo {
-    const tipo = ROTULO_TIPO[a.tipo];
-    const nome = ou(condominio.nome, 'Condomínio');
-    return {
-        titulo: `Edital de convocação — ${tipo}`,
-        condominio: { nome, cnpj: cnpjOu(condominio.cnpj) },
-        tipo,
-        tituloAssembleia: a.titulo,
-        primeiraConvocacao: dataHoraOu(a.primeiraConvocacaoEm),
-        segundaConvocacao: dataHoraOu(a.segundaConvocacaoEm),
-        local: ou(a.local, texto(a.linkTransmissao) ? 'somente por transmissão' : 'a definir'),
-        link: texto(a.linkTransmissao),
-        abertura:
-            `Ficam os condôminos do ${nome} convocados para a ${tipo} — ${a.titulo}, em 1ª convocação em `
-            + `${dataHoraOu(a.primeiraConvocacaoEm)} e, não havendo quórum, em 2ª convocação em `
-            + `${dataHoraOu(a.segundaConvocacaoEm)}, para deliberar sobre a seguinte ordem do dia:`,
-        forma: formaDaAssembleia(a),
-        pauta: ordenar(itens).map((it, i) => ({
-            numero: i + 1,
-            titulo: it.titulo,
-            descricao: texto(it.descricao),
-            tipo: ROTULO_TIPO_ITEM[it.tipo],
-            opcoes: it.tipo === 'ESCOLHA' ? [...(it.opcoes ?? [])] : [],
-            quorum: ROTULO_QUORUM[it.quorum],
-            regraQuorum: REGRA_QUORUM[it.quorum],
-        })),
-        instrucoes: INSTRUCOES_VOTO,
-        regras: [REGRA_INSTALACAO, REGRA_IMPEDIMENTO],
-        emitidoEm: a.convocadaEm ? dataHoraBrasilia(a.convocadaEm) : null,
-        assinatura: `A administração do ${nome}`,
-    };
-}
 
 // ─── ata (R9) ────────────────────────────────────────────────────────────────
 

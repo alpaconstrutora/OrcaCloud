@@ -255,6 +255,8 @@ const RPC_ASSEMBLEIA = 'sindico_portal_assembleia_';
  * A condução chama o mesmo núcleo do gestor (`conducaoPorRpc`), só que com o papel SINDICO.
  * Documentos (ata, procuração) sobem pela Edge Function `sindico-portal-documentos`,
  * que grava na org do condomínio (`fn_org_do_condominio`) — o síndico não é membro dela.
+ * E5: o edital numerado (caixa "Dados do edital", emitir, publicar) pelas RPCs
+ * `sindico_portal_edital_*` e pela mesma função (services/docGen/editalDoSindico.ts).
  *
  * `condominioId` = o condomínio em que o síndico está (a function precisa dele para subir).
  */
@@ -329,6 +331,23 @@ export function operacoesDoSindico(id: IdentidadeDoSindico, condominioId: string
 
         // Mesmo caminho dos Documentos do portal (client-portal-condominio-download, portal 'sindico').
         abrirDocumento: (_assembleiaId, documentoId) => sindicoPortalService.abrirDocumento(id, documentoId),
+
+        // ── edital numerado (E5, docs/planos/2026-11-27-edital-assembleia-modelo.md) ──
+        // Pelas RPCs sindico_portal_edital_* (E1) e pela Edge Function sindico-portal-documentos
+        // (PDF no GED e nos documentos do condomínio). Import tardio: o pdfmake só carrega aqui.
+        // Sem enviar/retirar da aprovação, excluir nem cancelar: são da administradora, no app.
+        async edital(assembleiaId) {
+            const m = await import('./docGen/editalDoSindico');
+            return m.editalDoSindico(id, assembleiaId);
+        },
+        async gravarDadosDoEdital(assembleiaId, valores, versaoLida) {
+            const m = await import('./docGen/editalDoSindico');
+            return m.gravarDadosDoEditalDoSindico(id, assembleiaId, valores, versaoLida);
+        },
+        async emitirEdital(assembleiaId, versaoLida) {
+            const m = await import('./docGen/editalDoSindico');
+            return m.emitirEditalDoSindico(id, assembleiaId, versaoLida);
+        },
     };
 }
 

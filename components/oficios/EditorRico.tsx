@@ -8,10 +8,10 @@ import {
     Heading1, Heading2, Heading3, Table as TableIcon, Link as LinkIcon, Minus, Undo2, Redo2, Braces, TextCursorInput, PenLine, Paperclip, Search, X,
     GitBranch, Sheet as SheetIcon, Library, Loader2,
 } from 'lucide-react';
-import type { DocGenBloco, DocTipTap } from '../../types/docGen';
-import { GRUPOS_DOC, GRUPOS_LEGADOS } from '../../services/docGen/catalogoCampos';
+import type { DocGenBloco, DocGenTipoDocumental, DocTipTap } from '../../types/docGen';
+import { GRUPOS_LEGADOS, gruposDoTipo } from '../../services/docGen/catalogoCampos';
 import { erroDaCondicao } from '../../services/docGen/condicional';
-import { FONTES_TABELA } from '../../services/docGen/tabelasDinamicas';
+import { fontesDoTipo } from '../../services/docGen/tabelasDinamicas';
 import { docGenBlocoService } from '../../services/docGenBlocoService';
 import { Anexos, Assinaturas, CampoLivre, Condicional, TabelaDinamica, Variavel } from './editorExtensoes';
 
@@ -27,6 +27,12 @@ import { Anexos, Assinaturas, CampoLivre, Condicional, TabelaDinamica, Variavel 
  *    biblioteca de trechos da organização (inserir copia; a seleção pode virar
  *    bloco novo).
  *
+ * Variáveis e tabelas oferecidas dependem do `tipo` documental (padrão OFICIO = as de
+ * sempre): o edital de assembleia ganha `assembleia.*`, `condominio.*` e as tabelas da
+ * pauta/candidaturas (`gruposDoTipo`/`fontesDoTipo`). Os grupos "Avançado" (motor .docx
+ * legado: contrato, cliente, fornecedor, obra) ficam só no ofício — o edital não carrega
+ * esses dados, então só virariam pendência.
+ *
  * Grava/lê JSON do TipTap (`DocTipTap`), nunca HTML: é o JSON que o motor de
  * render lê, e não há `innerHTML` em lugar nenhum (check-xss-sinks.sh).
  * Colar: Ctrl+V mantém a formatação que o TipTap entende; Ctrl+Shift+V cola
@@ -41,6 +47,8 @@ interface Props {
     minHeightClass?: string;
     /** F6: organização dona da biblioteca de blocos. Sem ela, o botão "Blocos" não aparece. */
     organizationId?: string | null;
+    /** Tipo documental do modelo: decide as variáveis e tabelas oferecidas. Padrão OFICIO. */
+    tipo?: DocGenTipoDocumental;
 }
 
 const BTN = 'p-1.5 rounded-[6px] text-gray-500 hover:text-gray-800 hover:bg-gray-100 transition-colors disabled:opacity-40 disabled:cursor-not-allowed';
@@ -48,7 +56,7 @@ const BTN_ATIVO = 'bg-blue-50 text-blue-700';
 
 type Painel = 'variaveis' | 'campoLivre' | 'condicao' | 'tabela' | 'blocos' | null;
 
-export default function EditorRico({ value, onChange, modo = 'documento', minHeightClass = 'min-h-[320px]', organizationId }: Props) {
+export default function EditorRico({ value, onChange, modo = 'documento', minHeightClass = 'min-h-[320px]', organizationId, tipo = 'OFICIO' }: Props) {
     const [painel, setPainel] = React.useState<Painel>(null);
     const painelVariaveis = painel === 'variaveis';
     const painelCampoLivre = painel === 'campoLivre';
@@ -96,12 +104,13 @@ export default function EditorRico({ value, onChange, modo = 'documento', minHei
 
     const grupos = React.useMemo(() => {
         const termo = buscaVar.trim().toLowerCase();
-        const todos = [...GRUPOS_DOC, ...GRUPOS_LEGADOS];
+        const todos = [...gruposDoTipo(tipo), ...(tipo === 'OFICIO' ? GRUPOS_LEGADOS : [])];
         if (!termo) return todos.filter(g => !g.rotulo.startsWith('Avançado')).concat(todos.filter(g => g.rotulo.startsWith('Avançado')));
         return todos
             .map(g => ({ ...g, campos: g.campos.filter(c => c.chave.toLowerCase().includes(termo) || c.rotulo.toLowerCase().includes(termo) || g.rotulo.toLowerCase().includes(termo)) }))
             .filter(g => g.campos.length);
-    }, [buscaVar]);
+    }, [buscaVar, tipo]);
+    const fontes = React.useMemo(() => fontesDoTipo(tipo), [tipo]);
 
     // Biblioteca: carrega quando o painel abre (e de novo depois de salvar um bloco).
     React.useEffect(() => {
@@ -327,7 +336,7 @@ export default function EditorRico({ value, onChange, modo = 'documento', minHei
                 <div className="p-3 border-b border-gray-100 bg-white">
                     <p className="text-xs font-semibold text-slate-500 mb-2">Tabela montada com os dados do documento</p>
                     <div className="grid grid-cols-1 md:grid-cols-2 gap-2">
-                        {FONTES_TABELA.map(f => (
+                        {fontes.map(f => (
                             <button key={f.id} type="button" onClick={() => { editor.chain().focus().inserirTabelaDinamica(f.id, f.rotulo).run(); setPainel(null); }}
                                 className="text-left rounded-[6px] border border-gray-100 px-3 py-2 hover:bg-emerald-50/60 hover:border-emerald-200">
                                 <span className="block text-sm text-gray-800">{f.rotulo}</span>

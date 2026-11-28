@@ -1,5 +1,6 @@
 /**
- * PDF do edital e da ata da assembleia (Task A6) — services/assembleiaPdf.ts.
+ * PDF da ata da assembleia (Task A6) — services/assembleiaPdf.ts. O edital em jsPDF saiu na
+ * E4 (28/11): é documento numerado do gerador de documentos (testes docGen*Edital*).
  *
  * O módulo só desenha os modelos de utils/assembleiaTextos.ts (A5). Aqui o PDF é
  * gerado de verdade (jsPDF + autotable no Node) e LIDO DE VOLTA pelo pdfjs-dist,
@@ -7,11 +8,10 @@
  *   • acentos saem certos no PDF (helvetica padrão = WinAnsi; "ç ã õ é › —");
  *   • rodapé em TODAS as páginas, com "n / total";
  *   • a ata termina com as assinaturas de presidente e secretário e o anexo de
- *     votos vem DEPOIS, em página própria;
- *   • baixarEditalPdf chama doc.save com nome .pdf.
+ *     votos vem DEPOIS, em página própria.
  */
 import { describe, it, expect, vi, beforeAll } from 'vitest';
-import { montarEdital, montarAta, type EditalModelo, type AtaModelo } from '../utils/assembleiaTextos';
+import { montarAta, type AtaModelo } from '../utils/assembleiaTextos';
 import type { Assembleia, ItemAssembleia, Retrato } from '../services/condominioAssembleiaService';
 
 // doc.save é propriedade da INSTÂNCIA do jsPDF (não do prototype) — por isso a
@@ -30,7 +30,8 @@ vi.mock('jspdf', async (importOriginal) => {
     return { ...orig, jsPDF, default: jsPDF };
 });
 
-import { baixarEditalPdf, gerarEditalPdf, gerarAtaPdf } from '../services/assembleiaPdf';
+import * as assembleiaPdf from '../services/assembleiaPdf';
+import { gerarAtaPdf } from '../services/assembleiaPdf';
 
 // ─── fixture: 8 unidades como o Bella Vista ──────────────────────────────────
 
@@ -167,65 +168,28 @@ function rodapeEmTodas(paginas: string[]) {
     });
 }
 
-let edital: EditalModelo;
 let ata: AtaModelo;
-let paginasEdital: string[];
 let paginasAta: string[];
 let blobAta: Blob;
 
 beforeAll(async () => {
-    edital = montarEdital(assembleia, itens, condominio);
     ata = montarAta(retrato, assembleia, condominio);
-    const blobEdital = await gerarEditalPdf(edital);
-    expect(blobEdital.size).toBeGreaterThan(0);
-    paginasEdital = await textoDasPaginas(await blobEdital.arrayBuffer());
     blobAta = await gerarAtaPdf(ata);
     paginasAta = await textoDasPaginas(await blobAta.arrayBuffer());
-    // Conferência visual (opcional): ASSEMBLEIA_PDF_DIR=<pasta> grava os dois PDFs lá.
+    // Conferência visual (opcional): ASSEMBLEIA_PDF_DIR=<pasta> grava o PDF lá.
     const dir = process.env.ASSEMBLEIA_PDF_DIR;
     if (dir) {
         const fs = await import('node:fs');
         fs.mkdirSync(dir, { recursive: true });
-        fs.writeFileSync(`${dir}/edital.pdf`, Buffer.from(await blobEdital.arrayBuffer()));
         fs.writeFileSync(`${dir}/ata.pdf`, Buffer.from(await blobAta.arrayBuffer()));
     }
 }, 60_000);
 
-// ─── edital ──────────────────────────────────────────────────────────────────
+// ─── edital: saiu do jsPDF (E4) ───────────────────────────────────────────────
 
-describe('PDF do edital', () => {
-    it('traz condomínio, convocações, pauta, quórum e instruções com acentos certos', () => {
-        const t = paginasEdital.join(' ');
-        expect(t).toContain(NOME);
-        expect(t).toContain('Edital de convocação — Assembleia Geral Ordinária');
-        expect(t).toContain('12.345.678/0001-90');
-        expect(t).toContain('10/12/2026 às 19:00');
-        expect(t).toContain('10/12/2026 às 19:30');
-        expect(t).toContain('Aprovação das contas de 2026');
-        expect(t).toContain('Eleição do síndico');
-        expect(t).toContain('Ana Conceição');
-        expect(t).toContain('Maioria dos presentes');
-        expect(t).toContain('abstenção não entra');
-        expect(t).toContain('Portal do Cliente › Condomínio › Assembleias');
-        expect(t).toContain('CC art. 1.335, III');
-        expect(t).toContain(`A administração do ${NOME}`);
-        // CC 1.354-A §1º: o edital diz que a assembleia é híbrida e que o voto pelo portal é presença.
-        expect(t).toContain(edital.forma);
-        expect(t).toContain('A assembleia será realizada de forma híbrida');
-        expect(t).toContain('a unidade que votar pelo portal conta como presente (CC art. 1.354-A)');
-    });
-
-    it('rodapé em todas as páginas', () => rodapeEmTodas(paginasEdital));
-
-    it('baixarEditalPdf salva um .pdf com o mesmo conteúdo', async () => {
-        salvos.length = 0;
-        await baixarEditalPdf(edital);
-        expect(salvos).toHaveLength(1);
-        expect(salvos[0].nome).toMatch(/^Edital .+\.pdf$/);
-        expect(salvos[0].nome).not.toMatch(/[\\/:*?"<>|]/);
-        expect(salvos[0].bytes.byteLength).toBeGreaterThan(0);
-        const p = await textoDasPaginas(salvos[0].bytes);
-        expect(p.join(' ')).toContain(NOME);
+describe('edital em jsPDF', () => {
+    it('não existe mais: o edital é o documento numerado do docGen (só a ata fica aqui)', () => {
+        expect(Object.keys(assembleiaPdf).sort()).toEqual(['gerarAtaPdf']);
     });
 });
 
@@ -356,7 +320,6 @@ describe('rodapé com nome de condomínio muito longo', () => {
         const cond = { nome: LONGO, cnpj: '12345678000190' };
         const grande: Retrato = { ...retrato, cabecalho: { ...retrato.cabecalho, condominio: LONGO } };
         for (const blob of [
-            await gerarEditalPdf(montarEdital(assembleia, itens, cond)),
             await gerarAtaPdf(montarAta(grande, assembleia, cond)),
         ]) {
             const dir = process.env.ASSEMBLEIA_PDF_DIR;

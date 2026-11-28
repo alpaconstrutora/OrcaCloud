@@ -188,7 +188,7 @@ export const TourVirtualDaTipologia: React.FC<Props> = ({ empreendimentoId, orga
     <div className="space-y-3" data-testid="tour-da-tipologia">
       <p className={rotuloCls}>Tour virtual · {tipologia.rotulo}</p>
       <p className="text-xs text-gray-500">
-        O tour gerado pela Planta chega oculto: escolha o que vai à ficha da unidade e à vitrine e clique em Publicar. O tour no ar continua até um novo ser publicado. Para gerar de novo: Planta › estudo › Enviar corte da unidade › Gerar tour virtual.
+        O tour gerado pela Planta chega oculto: escolha o que vai à ficha da unidade e à vitrine e clique em Publicar. O tour no ar continua até um novo ser publicado. Para gerar de novo: Planta › estudo › Analisar › Unidades › botão "Enviar o corte 3D" na linha da unidade › Gerar de novo.
       </p>
       {geracoes.length === 0 && <p className="text-sm text-gray-500">Nenhum tour gerado para esta tipologia.</p>}
       {geracoes.map((g) => (

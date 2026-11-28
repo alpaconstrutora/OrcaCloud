@@ -428,10 +428,13 @@ const FRASE_DO_HINT: Record<string, string> = {
     edital_nao_publicado: 'Publique o PDF do edital emitido antes de convocar.',
     sem_modelo: 'A administradora ainda não tem um modelo de edital ativo: crie o modelo do edital antes.',
     edital_exige_aprovacao: 'O modelo de edital exige aprovação da administradora antes da emissão.',
-    edital_em_aprovacao: 'O edital está em aprovação: aguarde a decisão para emitir.',
+    edital_em_aprovacao: 'O edital está em aprovação na administradora: aguarde a decisão para emitir ou alterar.',
     edital_invalido: 'O edital nasce como rascunho da assembleia, na organização que opera o condomínio.',
     edital_documento_invalido: 'O documento publicado tem de ser o PDF do edital emitido desta assembleia.',
     edital_de_assembleia_convocada: 'Este é o edital de uma assembleia já convocada: ele não se cancela. Para desfazer a convocação, cancele a assembleia.',
+    // E1b (28/11) — sindico_portal_edital_salvar (os campos livres do rascunho, caixa "Dados do edital").
+    edital_nao_editavel: 'O edital não está mais em rascunho (foi emitido ou cancelado): o texto dele não muda. Recarregue a tela.',
+    edital_conteudo_invalido: 'Os dados do edital não vieram no formato esperado: confira os campos e tente de novo.',
 };
 
 /** Excluir o aviso da convocação ou a ata (ON DELETE SET NULL) — a frase do banco é a certa. */

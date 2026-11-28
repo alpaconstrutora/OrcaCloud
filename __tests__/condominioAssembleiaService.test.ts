@@ -136,6 +136,8 @@ describe('traduzirErroAssembleia — demais HINTs do banco', () => {
         // E1 (edital como documento numerado)
         'sem_edital', 'edital_nao_publicado', 'sem_modelo', 'edital_exige_aprovacao', 'edital_em_aprovacao',
         'edital_invalido', 'edital_documento_invalido', 'edital_de_assembleia_convocada',
+        // E1b (porta do síndico para os campos livres)
+        'edital_nao_editavel', 'edital_conteudo_invalido',
     ];
 
     // 'estado' fica de fora de propósito: a frase do banco diz o estado (teste abaixo).

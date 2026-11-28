@@ -1,13 +1,13 @@
 // components/condominio/assembleia/SecoesDaAssembleia.tsx
-// As seções SÓ DE LEITURA da tela da assembleia: Identificação, Edital e ata,
-// Pauta e Apuração ao vivo. A lista de Unidades (tabela) fica no pai e vem POR
-// ÚLTIMO — nada abaixo de tabela (guia §6.14).
+// As seções SÓ DE LEITURA da tela da assembleia: Identificação, Pauta e Apuração ao
+// vivo ("Edital e ata" tem ações desde a E4 — assembleia/EditalAtaSecao.tsx). A lista de
+// Unidades (tabela) fica no pai e vem POR ÚLTIMO — nada abaixo de tabela (guia §6.14).
 //
 // Percentual é sempre do TOTAL da assembleia (percentualDoTotal, A5), nunca a
 // fração crua: no Bella Vista a soma é 0,01 e 0,00125 é 12,50%.
 
 import React from 'react';
-import { ClipboardList, FileText, BarChart3, Info, RefreshCw } from 'lucide-react';
+import { ClipboardList, BarChart3, Info, RefreshCw } from 'lucide-react';
 import SecaoTitulo from '../../ui/SecaoTitulo';
 import {
     dataHoraBrasilia, percentualDoTotal, rotuloOpcao, REGRA_QUORUM, ROTULO_PARTICIPARAM_DA_VOTACAO,
@@ -74,39 +74,7 @@ export const IdentificacaoSecao: React.FC<{ assembleia: Assembleia; accent?: Ace
     );
 };
 
-// ─── Edital e ata ────────────────────────────────────────────────────────────
-
-export const EditalAtaSecao: React.FC<{
-    assembleia: Assembleia;
-    ata: { gerando: boolean; erro: string | null };
-}> = ({ assembleia: a, ata }) => {
-    const convocada = a.status !== 'RASCUNHO';
-    return (
-        <div className={CARD}>
-            <SecaoTitulo icon={FileText} titulo="Edital e ata" />
-            <div className="grid grid-cols-1 md:grid-cols-2 gap-x-6 gap-y-4">
-                <Par rotulo="Edital de convocação">
-                    {convocada
-                        ? 'Em PDF, a qualquer momento: botão "Baixar edital" no topo.'
-                        : 'Fica disponível depois de convocar.'}
-                </Par>
-                <Par rotulo="Ata">
-                    {a.status !== 'ENCERRADA' ? (
-                        a.status === 'CANCELADA' ? 'Assembleia cancelada: não tem ata.' : 'Sai ao encerrar, do retrato gravado pelo banco.'
-                    ) : a.ataDocumentoId ? (
-                        <span className="text-emerald-700">Ata gravada em Documentos, visível no portal.</span>
-                    ) : ata.gerando ? (
-                        'Gerando a ata...'
-                    ) : (
-                        <span className="text-amber-700">
-                            A ata ainda não foi gravada{ata.erro ? `: ${ata.erro}` : ''}. "Gerar ata novamente" refaz do mesmo retrato.
-                        </span>
-                    )}
-                </Par>
-            </div>
-        </div>
-    );
-};
+// O card "Edital e ata" saiu daqui (E4): tem ações do edital numerado — EditalAtaSecao.tsx.
 
 // ─── Pauta ───────────────────────────────────────────────────────────────────
 

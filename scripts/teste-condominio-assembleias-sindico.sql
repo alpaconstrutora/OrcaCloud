@@ -79,6 +79,36 @@ CREATE FUNCTION pg_temp.au(p_user UUID, p_sql TEXT) RETURNS TEXT LANGUAGE sql AS
     SELECT pg_temp.como(p_user, 'authenticated', p_sql)
 $$;
 
+-- E1 (27/11, docs/planos/2026-11-27-edital-assembleia-modelo.md): convocar EXIGE edital
+-- emitido (sem_edital) E publicado (edital_nao_publicado). Fixture: um edital EMITIDO
+-- gravado direto (postgres, com a marca docgen.emitindo, sem a qual o gatilho recusa o
+-- INSERT já emitido) na org que opera o condomínio, o PDF dele em condominio_documentos
+-- (categoria EDITAL) e o vínculo na assembleia (com a marca app.assembleia_transicao). A
+-- numeração, a emissão e o vínculo em si são provados em scripts/teste-edital-assembleia.sql.
+-- Chamado logo antes de cada convocar que tem de dar certo.
+CREATE FUNCTION pg_temp.edital_emitido(p_a UUID) RETURNS UUID LANGUAGE plpgsql AS $$
+DECLARE v_org UUID; v_emp UUID; v_mod UUID; v_doc UUID; v_pdf UUID;
+BEGIN
+    SELECT public.fn_org_do_condominio(a.empreendimento_id), a.empreendimento_id INTO v_org, v_emp
+      FROM public.condominio_assembleias a WHERE a.id = p_a;
+    INSERT INTO public.doc_gen_modelos (organization_id, nome, tipo_documental, status)
+    VALUES (v_org, 'Edital (fixture)', 'EDITAL_ASSEMBLEIA', 'ativo') RETURNING id INTO v_mod;
+    PERFORM set_config('docgen.emitindo', 'on', true);
+    INSERT INTO public.doc_gen_documentos (organization_id, modelo_id, modelo_versao, tipo_documental, status, numero,
+                                           assunto, destinatario_tipo, destinatario_snapshot, assembleia_id, emitido_em)
+    VALUES (v_org, v_mod, 1, 'EDITAL_ASSEMBLEIA', 'EMITIDO', 'ED-FIXTURE-' || left(p_a::text, 8), 'Convocação (fixture)',
+            'MANUAL', '{"tipo":"MANUAL","razao_social":"Condôminos (fixture)"}'::jsonb, p_a, now())
+    RETURNING id INTO v_doc;
+    PERFORM set_config('docgen.emitindo', '', true);
+    INSERT INTO public.condominio_documentos (empreendimento_id, organization_id, titulo, categoria, url, doc_gen_documento_id)
+    VALUES (v_emp, v_org, 'Edital (fixture)', 'EDITAL', 'https://exemplo.invalid/edital-fixture.pdf', v_doc)
+    RETURNING id INTO v_pdf;
+    PERFORM set_config('app.assembleia_transicao', 'on', true);
+    UPDATE public.condominio_assembleias SET edital_documento_id = v_pdf WHERE id = p_a;
+    PERFORM set_config('app.assembleia_transicao', '', true);
+    RETURN v_doc;
+END $$;
+
 -- Resultado jsonb de uma chamada que TEM de dar certo.
 CREATE FUNCTION pg_temp.ok(p_user UUID, p_sql TEXT, p_caso TEXT) RETURNS JSONB LANGUAGE plpgsql AS $$
 DECLARE v TEXT;
@@ -279,6 +309,7 @@ BEGIN
     PERFORM pg_temp.confere(pg_temp.ok(s, format('SELECT public.sindico_portal_assembleia_cotas_conferidas(NULL, %L, %L)::text', c_s, a),
                                        'cotas_conferidas') = 'false'::jsonb,
         'cotas_conferidas como síndico: false (nenhuma cota cobrada pelo app)');
+    PERFORM pg_temp.edital_emitido(a);  -- E1: convocar exige edital emitido
     j := pg_temp.ok(s, format('SELECT public.sindico_portal_assembleia_convocar(NULL, %L, %L, %L)::text', c_s, a, 'Edital de convocação B1'),
         'síndico logado convoca e encerra: convocar');
     PERFORM pg_temp.confere((j ->> 'unidades')::int = 2 AND j -> 'fora' = '["Torre T — Garagem"]'::jsonb,
@@ -397,6 +428,7 @@ BEGIN
     b := (pg_temp.ok(s, format(rascunho, NULL, c_s, NULL, e, 'AGE', 'Assembleia B1 cancelável', NULL, NULL, p1, p2),
                      'segundo rascunho') ->> 'id')::uuid;
     PERFORM pg_temp.ok(s, format(itens, NULL, c_s, b, '[{"titulo":"Item","tipo":"APROVACAO"}]'), 'pauta do segundo');
+    PERFORM pg_temp.edital_emitido(b);  -- E1: convocar exige edital emitido
     v := pg_temp.au(m, format('SELECT public.condominio_assembleia_convocar(%L, %L)::text', b, 'Edital'));
     PERFORM pg_temp.confere(v LIKE 'ok:%', 'gestor convoca o rascunho que o síndico criou (veio ' || v || ')');
     PERFORM pg_temp.confere(pg_temp.evento(b, 'CONVOCADA', 'GESTOR', m), 'evento do gestor: CONVOCADA GESTOR');

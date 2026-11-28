@@ -2,14 +2,18 @@ import React from 'react';
 import { FileText, Copy, Power } from 'lucide-react';
 import StandardTable, { type StandardTableColumn } from '../ui/StandardTable';
 import { InlineDisclosureMenu } from '../ui/inline-disclosure-menu';
-import type { DocGenModelo } from '../../types/docGen';
-import { CATEGORIA_GED_LABEL, STATUS_MODELO, formatarDataHora } from './rotulos';
+import type { DocGenModelo, DocGenTipoDocumental } from '../../types/docGen';
+import { CATEGORIA_GED_LABEL, STATUS_MODELO, formatarDataHora, tipoDoModelo } from './rotulos';
 import { chavePorNome } from '../../utils/agruparLinhas';
 
 /**
  * Documentos › Ofícios › Modelos — tabela (§6.10 StandardTable). Clicar na
  * linha abre o editor (ação dominante, §9.1); a coluna de ações fica com
  * duplicar, ativar/inativar e excluir.
+ *
+ * `tipo` (padrão OFICIO): só os modelos desse tipo documental entram — Ofícios ›
+ * Modelos nunca mostra o edital de assembleia, e o Condomínio só mostra editais
+ * (o serviço já filtra; aqui é a segunda trava, a da tela).
  */
 // Soma alvo ≈ 1.000 px: o espaçador fica com o resto (§6.1.1).
 const COLUMNS: StandardTableColumn[] = [
@@ -29,9 +33,16 @@ interface Props {
     onDuplicar: (m: DocGenModelo) => void;
     onAlternarStatus: (m: DocGenModelo) => void;
     onExcluir: (m: DocGenModelo) => void;
+    tipo?: DocGenTipoDocumental;
 }
 
-export default function ModelosList({ modelos, loading, nomeDepartamento, onAbrir, onDuplicar, onAlternarStatus, onExcluir }: Props) {
+const VAZIO: Record<DocGenTipoDocumental, { title: string; subtitle: string }> = {
+    OFICIO: { title: 'Nenhum modelo de documento', subtitle: 'Crie o primeiro modelo em "Novo modelo": cabeçalho, variáveis do sistema e campos de redação livre.' },
+    EDITAL_ASSEMBLEIA: { title: 'Nenhum modelo de edital', subtitle: 'Crie o modelo a partir do padrão: o texto do edital com as variáveis da assembleia e do condomínio.' },
+};
+
+export default function ModelosList({ modelos: todos, loading, nomeDepartamento, onAbrir, onDuplicar, onAlternarStatus, onExcluir, tipo = 'OFICIO' }: Props) {
+    const modelos = React.useMemo(() => todos.filter(m => tipoDoModelo(m) === tipo), [todos, tipo]);
     // "Agrupar" — guia de UI §6.12. Chave = o MESMO texto que a coluna mostra.
     const agrupamento = React.useMemo(() => {
         const SEM: Record<string, string> = { categoria: 'Sem categoria', departamento: 'Sem departamento', status: 'Sem status' };
@@ -56,7 +67,7 @@ export default function ModelosList({ modelos, loading, nomeDepartamento, onAbri
 
     return (
         <StandardTable<DocGenModelo>
-            storageKey="oficios:modelos"
+            storageKey={tipo === 'OFICIO' ? 'oficios:modelos' : `modelos:${tipo}`}
             columns={COLUMNS}
             rows={modelos}
             rowKey={m => m.id}
@@ -120,8 +131,8 @@ export default function ModelosList({ modelos, loading, nomeDepartamento, onAbri
             }}
             empty={{
                 icon: <FileText className="w-12 h-12 text-gray-300 mx-auto mb-4" />,
-                title: 'Nenhum modelo de documento',
-                subtitle: 'Crie o primeiro modelo em "Novo modelo": cabeçalho, variáveis do sistema e campos de redação livre.',
+                title: VAZIO[tipo].title,
+                subtitle: VAZIO[tipo].subtitle,
             }}
         />
     );

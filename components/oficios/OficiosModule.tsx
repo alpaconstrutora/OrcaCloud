@@ -68,7 +68,11 @@ export default function OficiosModule(_props: Props) {
     const carregar = React.useCallback(async () => {
         setLoading(true);
         try {
-            const [m, d, r, b] = await Promise.all([docGenModeloService.list(orgId), docGenDocumentoService.list(orgId), listarRecebidos(orgId), docGenBlocoService.list(orgId)]);
+            // Só OFICIO: o modelo e o documento do edital de assembleia vivem no Condomínio (uma operação, um lugar).
+            const [m, d, r, b] = await Promise.all([
+                docGenModeloService.list(orgId, { tipo: 'OFICIO' }), docGenDocumentoService.list(orgId, { tipo: 'OFICIO' }),
+                listarRecebidos(orgId), docGenBlocoService.list(orgId),
+            ]);
             setBlocos(b);
             setModelos(m);
             setDocumentos(d);

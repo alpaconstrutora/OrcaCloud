@@ -32,6 +32,13 @@
 //     na gaveta da unidade (ops.marcarImpedida). A situação diz a origem: "Impedida (marcada
 //     à mão): …" × "Impedida: <cota vencida>" — "à mão" porque o síndico também marca (B2).
 //
+// E4 (edital numerado, docs/planos/2026-11-27-edital-assembleia-modelo.md): o edital é um
+// documento do gerador de documentos (modelo do Condomínio), lido por `ops.edital` e emitido
+// por `ops.emitirEdital` na seção "Edital e ata" (caixa "Dados do edital"). "Convocar" fica
+// desligado, com o motivo à vista, até o edital estar emitido e publicado (o banco confere o
+// mesmo: sem_edital / edital_nao_publicado). "Baixar edital" abre o PDF publicado. O jsPDF do
+// edital saiu; o da ata ficou.
+//
 // Ordem das seções: Identificação · Edital e ata · Pauta · Apuração · Unidades. A
 // lista de Unidades é a única TABELA e vem por último — nada abaixo de tabela (§6.14).
 //
@@ -53,9 +60,10 @@ import SecaoTitulo from '../ui/SecaoTitulo';
 import { useConfirm } from '../ui/confirm';
 import { identidadeDoCondominio, nomeDoCondominioNosDocumentos } from '../../utils/condominioIdentidade';
 import {
-    dataHoraBrasilia, montarAta, montarEdital, percentualDoTotal, rotuloOpcao, ROTULO_STATUS, ROTULO_TIPO,
+    dataHoraBrasilia, montarAta, percentualDoTotal, rotuloOpcao, ROTULO_STATUS, ROTULO_TIPO,
 } from '../../utils/assembleiaTextos';
-import { baixarEditalPdf, gerarAtaPdf } from '../../services/assembleiaPdf';
+import { gerarAtaPdf } from '../../services/assembleiaPdf';
+import { motivoParaConvocar, type EditalDaAssembleia } from '../../services/docGen/editalDaAssembleia';
 import type {
     Apuracao, Assembleia, AssembleiaCarregada, DadosInstalacao, DocumentoDaAssembleia, ImpedimentoUnidade,
     ItemAssembleia, OpcaoVoto, OperacoesAssembleia, PresencaAssembleia, Retrato, UnidadeNaAssembleia,
@@ -65,9 +73,10 @@ import UnidadeSheet from './assembleia/UnidadeSheet';
 import {
     AvisoCotasNaoConferidas, CancelarSheet, ConvocarSheet, EncerrarSheet, InstalarSheet,
 } from './assembleia/ConducaoSheets';
-import { ApuracaoSecao, EditalAtaSecao, IdentificacaoSecao, PautaSecao } from './assembleia/SecoesDaAssembleia';
+import { ApuracaoSecao, IdentificacaoSecao, PautaSecao } from './assembleia/SecoesDaAssembleia';
+import EditalAtaSecao from './assembleia/EditalAtaSecao';
 import {
-    ACCENTS, BOTAO_SECUNDARIO, COR_STATUS, diaBrasilia, presentesAptos, temMetade, textoImpedimento,
+    ACCENTS, BOTAO_SECUNDARIO, COR_STATUS, MOTIVO, diaBrasilia, mensagemDoErro, presentesAptos, temMetade, textoImpedimento,
     type AcentoDaAssembleia, type ImpedimentoAgora,
 } from './assembleia/comum';
 
@@ -93,6 +102,8 @@ interface Props {
      * documento (ata, procuração — Documentos). O Portal do Síndico relê o payload dele.
      */
     onAlterado?: () => void;
+    /** E4: atalho "Abrir o modelo do edital" quando a organização não tem modelo ativo (só o app). */
+    onAbrirModeloDoEdital?: () => void;
 }
 
 type TipoDeAviso = 'success' | 'error' | 'warning';
@@ -104,7 +115,7 @@ const DOC_PROCURACAO: Omit<DocumentoDaAssembleia, 'titulo'> = { categoria: 'OUTR
 
 type Gaveta = 'convocar' | 'instalar' | 'encerrar' | 'cancelar' | null;
 
-const msg = (e: unknown, padrao: string) => (e instanceof Error && e.message ? e.message : padrao);
+const msg = mensagemDoErro;
 
 const COLUNAS_UNIDADES: StandardTableColumn[] = [
     { key: 'unidade', label: 'Unidade', sortable: true, width: 170 },
@@ -117,7 +128,7 @@ const COLUNAS_UNIDADES: StandardTableColumn[] = [
 
 const AssembleiaDetalheView: React.FC<Props> = ({
     assembleiaId, empreendimento: e, ops, onVoltar, onVoltarParaLista, rotuloDaLista = 'Condomínios',
-    accent = 'indigo', notify: notifyDaCasca, onAlterado,
+    accent = 'indigo', notify: notifyDaCasca, onAlterado, onAbrirModeloDoEdital,
 }) => {
     const confirm = useConfirm();
     const ac = ACCENTS[accent];
@@ -146,6 +157,10 @@ const AssembleiaDetalheView: React.FC<Props> = ({
     const [erroFora, setErroFora] = React.useState<string | null>(null);
 
     const [ata, setAta] = React.useState<{ gerando: boolean; erro: string | null }>({ gerando: false, erro: null });
+    // E4: o edital numerado (só quando `ops` o implementa — gestor; síndico na E5).
+    const [edital, setEdital] = React.useState<EditalDaAssembleia | null>(null);
+    const [carregandoEdital, setCarregandoEdital] = React.useState(false);
+    const [erroEdital, setErroEdital] = React.useState<string | null>(null);
     // Upload que deu certo mas o vínculo falhou: refaz só o vínculo (sem 2º PDF em Documentos).
     const ataEnviada = React.useRef<string | null>(null);
 
@@ -206,6 +221,21 @@ const AssembleiaDetalheView: React.FC<Props> = ({
 
     React.useEffect(() => { carregar(); }, [carregar]);
 
+    // ── edital (E4) ──────────────────────────────────────────────────────
+    const carregarEdital = React.useCallback(async () => {
+        if (!ops.edital) return;
+        setCarregandoEdital(true);
+        try {
+            setEdital(await ops.edital(assembleiaId));
+            setErroEdital(null);
+        } catch (err) {
+            // Falhar aqui não derruba a tela: a seção diz o erro e "Tentar de novo".
+            setErroEdital(msg(err, 'erro desconhecido'));
+        } finally {
+            setCarregandoEdital(false);
+        }
+    }, [ops, assembleiaId]);
+
     const a = dados?.assembleia ?? null;
     const itens = dados?.itens ?? [];
     const unidades = dados?.unidades ?? [];
@@ -225,6 +255,14 @@ const AssembleiaDetalheView: React.FC<Props> = ({
 
     // A10: só antes de encerrar faz sentido avisar (Convocar, Instalar, presença).
     const statusAtual = dados?.assembleia.status;
+    // O edital acompanha o estado da assembleia (convocar/cancelar mudam o que ele mostra).
+    React.useEffect(() => { if (statusAtual) void carregarEdital(); }, [carregarEdital, statusAtual]);
+    const editalMudou = (novo: EditalDaAssembleia) => {
+        setEdital(novo);
+        setErroEdital(null);
+        onAlterado?.(); // o PDF do edital está (ou saiu) de Documentos
+        carregar(true); // o vínculo do PDF e a trava da assembleia são do banco
+    };
     React.useEffect(() => {
         if (!statusAtual || !['RASCUNHO', 'CONVOCADA', 'INSTALADA'].includes(statusAtual)) return;
         let vivo = true;
@@ -382,33 +420,27 @@ const AssembleiaDetalheView: React.FC<Props> = ({
         } finally { setGravando(false); }
     };
 
-    // ── edital (R4) e ata gravada ────────────────────────────────────────
-    const baixarEdital = async () => {
-        if (!a) return;
-        try {
-            await baixarEditalPdf(montarEdital(a, itens, condominio));
-        } catch (err) {
-            notify(msg(err, 'Erro ao gerar o edital.'), 'error');
-        }
-    };
-
+    // ── edital publicado (E4) e ata gravada ──────────────────────────────
     /**
-     * A URL da ata é assinada na hora (duas idas ao servidor), e `window.open` DEPOIS de
-     * um `await` é bloqueado como pop-up — a aba nasce no clique, em branco, e só depois
-     * recebe o endereço (mesmo caminho do DocumentosTab).
+     * A URL é assinada na hora (duas idas ao servidor), e `window.open` DEPOIS de um
+     * `await` é bloqueado como pop-up — a aba nasce no clique, em branco, e só depois
+     * recebe o endereço (mesmo caminho do DocumentosTab). Edital e ata: o MESMO caminho
+     * (documentos do condomínio, por `ops.abrirDocumento`).
      */
-    const abrirAta = async () => {
-        if (!a?.ataDocumentoId) return;
+    const abrirDoCondominio = async (documentoId: string | null | undefined, falha: string) => {
+        if (!a || !documentoId) return;
         const janela = window.open('', '_blank');
         try {
-            const url = await ops.abrirDocumento(a.id, a.ataDocumentoId);
+            const url = await ops.abrirDocumento(a.id, documentoId);
             if (janela) janela.location.href = url;
             else window.open(url, '_blank', 'noopener');
         } catch (err) {
             janela?.close();
-            notify(msg(err, 'Não foi possível abrir a ata.'), 'error');
+            notify(msg(err, falha), 'error');
         }
     };
+    const baixarEdital = () => abrirDoCondominio(a?.editalDocumentoId, 'Não foi possível abrir o edital.');
+    const abrirAta = () => abrirDoCondominio(a?.ataDocumentoId, 'Não foi possível abrir a ata.');
 
     // ── presença e voto na sala (R7) ─────────────────────────────────────
     const unidade = unidades.find(u => u.unitId === unidadeAberta) ?? null;
@@ -509,8 +541,14 @@ const AssembleiaDetalheView: React.FC<Props> = ({
     };
 
     // ── cabeçalho ────────────────────────────────────────────────────────
-    const acao: { label: string; icone: React.ReactNode; onClick: () => void; desligada?: boolean } | null = !a ? null
-        : a.status === 'RASCUNHO' ? { label: 'Convocar', icone: <Megaphone className="w-[15px] h-[15px]" />, onClick: abrirConvocar }
+    // E4: Convocar exige o edital emitido e publicado — desligado com o motivo à vista.
+    // E5: com a porta do edital, "ainda não lido" conta como conferindo — antes da 1ª leitura o
+    // botão não pode ficar ligado (no portal o clique chegaria ao banco só para ser recusado).
+    const motivoConvocar = a?.status === 'RASCUNHO' && ops.edital
+        ? motivoParaConvocar(edital, carregandoEdital || (!edital && !erroEdital), erroEdital) : null;
+    const acao: { label: string; icone: React.ReactNode; onClick: () => void; desligada?: boolean; motivo?: string | null } | null = !a ? null
+        : a.status === 'RASCUNHO' ? { label: 'Convocar', icone: <Megaphone className="w-[15px] h-[15px]" />, onClick: abrirConvocar,
+            desligada: !!motivoConvocar, motivo: motivoConvocar }
             : a.status === 'CONVOCADA' ? { label: 'Instalar', icone: <Gavel className="w-[15px] h-[15px]" />, onClick: abrirInstalar }
                 : a.status === 'INSTALADA' ? { label: 'Encerrar', icone: <CheckSquare className="w-[15px] h-[15px]" />, onClick: () => setGaveta('encerrar') }
                     : a.status === 'ENCERRADA' && !a.ataDocumentoId && a.retrato
@@ -603,8 +641,8 @@ const AssembleiaDetalheView: React.FC<Props> = ({
                                     <XCircle className="w-[15px] h-[15px]" /> Cancelar assembleia
                                 </button>
                             )}
-                            {/* R4: o edital baixa a qualquer momento depois de convocar — cancelada inclusive. */}
-                            {a.status !== 'RASCUNHO' && (
+                            {/* E4: o PDF do edital emitido e publicado — em qualquer estado depois de publicar. */}
+                            {a.editalDocumentoId && (
                                 <button type="button" onClick={baixarEdital} className={BOTAO_SECUNDARIO}>
                                     <FileDown className="w-[15px] h-[15px]" /> Baixar edital
                                 </button>
@@ -616,10 +654,13 @@ const AssembleiaDetalheView: React.FC<Props> = ({
                             )}
                             {/* §17 — a ação do ESTADO, o único azul sólido da tela. */}
                             {acao && (
-                                <button type="button" onClick={acao.onClick} disabled={acao.desligada} className={ac.primario}>
+                                <button type="button" onClick={acao.onClick} disabled={acao.desligada}
+                                    title={acao.motivo ?? undefined} className={ac.primario}>
                                     {acao.icone}{acao.label}
                                 </button>
                             )}
+                            {/* Botão desligado diz o motivo à vista, não só no title. */}
+                            {acao?.motivo && <p className={`${MOTIVO} basis-full text-right`}>{acao.motivo}</p>}
                         </div>
                     )}
                 </div>
@@ -659,7 +700,9 @@ const AssembleiaDetalheView: React.FC<Props> = ({
                     )}
 
                     <IdentificacaoSecao assembleia={a} accent={accent} />
-                    <EditalAtaSecao assembleia={a} ata={ata} />
+                    <EditalAtaSecao assembleia={a} ata={ata} ops={ops} edital={edital} carregandoEdital={carregandoEdital}
+                        erroEdital={erroEdital} onRecarregarEdital={() => void carregarEdital()} onEditalMudou={editalMudou}
+                        notify={notify} onAbrirModeloDoEdital={onAbrirModeloDoEdital} accent={accent} />
                     <PautaSecao assembleia={a} itens={itens} onVoltarParaEditar={onVoltar} accent={accent} />
                     {a.status !== 'RASCUNHO' && a.status !== 'CANCELADA' && (
                         <ApuracaoSecao assembleia={a} itens={itens} apuracao={apuracao} totalUnidades={unidades.length}

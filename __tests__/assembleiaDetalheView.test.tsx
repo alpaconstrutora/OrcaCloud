@@ -19,8 +19,10 @@
  * B2: a tela não fala com serviço nenhum por fora de `ops` (catraca no fim do arquivo) —
  * os serviços abaixo continuam espiados só para provar que NÃO são chamados.
  *
- * O PDF é o de verdade (A6): edital e ata saem do jsPDF uma vez por esta tela. Só o
- * `doc.save` é trocado (o jsdom não baixa arquivo).
+ * O PDF é o de verdade (A6): a ata sai do jsPDF uma vez por esta tela. Só o
+ * `doc.save` é trocado (o jsdom não baixa arquivo). O edital (E4) é o documento numerado do
+ * docGen: a tela só fala com `ops.edital*` (fake aqui) e baixa o PDF publicado por
+ * `ops.abrirDocumento` — o jsPDF do edital saiu.
  */
 import React from 'react';
 import { render, screen, fireEvent, waitFor, within } from '@testing-library/react';
@@ -68,7 +70,7 @@ vi.mock('jspdf', async (importOriginal) => {
 // O PDF é o real; o espião só deixa conferir que a tela o chamou.
 vi.mock('../services/assembleiaPdf', async (importOriginal) => {
     const orig = await importOriginal<typeof import('../services/assembleiaPdf')>();
-    return { ...orig, gerarAtaPdf: vi.fn(orig.gerarAtaPdf), baixarEditalPdf: vi.fn(orig.baixarEditalPdf) };
+    return { ...orig, gerarAtaPdf: vi.fn(orig.gerarAtaPdf) };
 });
 
 import { ConfirmProvider } from '../components/ui/confirm';
@@ -76,7 +78,7 @@ import AssembleiaDetalheView from '../components/condominio/AssembleiaDetalheVie
 import AssembleiaSheet from '../components/condominio/AssembleiaSheet';
 import { IdentificacaoSecao } from '../components/condominio/assembleia/SecoesDaAssembleia';
 import { ErroAssembleia } from '../services/condominioAssembleiaService';
-import { gerarAtaPdf, baixarEditalPdf } from '../services/assembleiaPdf';
+import { gerarAtaPdf } from '../services/assembleiaPdf';
 import { textoCancelamento, textoConvocacao } from '../utils/assembleiaTextos';
 import type {
     Apuracao, Assembleia, AssembleiaCarregada, ItemAssembleia, OperacoesAssembleia, Retrato,
@@ -523,12 +525,24 @@ describe('cancelar e edital', () => {
             textoCancelamento(a, 'Reforma do salão')));
     });
 
-    it('baixa o edital em PDF', async () => {
-        montar(opsFalso(carregada(assembleia(), 0)));
+    it('E4: "Baixar edital" abre o PDF publicado (documentos do condomínio), sem jsPDF', async () => {
+        const janela = { location: { href: '' }, close: vi.fn() };
+        const abrir = vi.spyOn(window, 'open').mockReturnValue(janela as unknown as Window);
+        const ops = opsFalso(carregada(assembleia({ editalDocumentoId: 'doc-edital' }), 0),
+            { abrirDocumento: vi.fn(async () => 'https://assinada/edital.pdf') });
+        montar(ops);
         fireEvent.click(await screen.findByRole('button', { name: 'Baixar edital' }));
-        await waitFor(() => expect(salvos).toHaveLength(1));
-        expect(baixarEditalPdf).toHaveBeenCalledTimes(1);
-        expect(salvos[0].nome).toMatch(/\.pdf$/);
+        expect(abrir).toHaveBeenCalledWith('', '_blank');
+        await waitFor(() => expect(janela.location.href).toBe('https://assinada/edital.pdf'));
+        expect(ops.abrirDocumento).toHaveBeenCalledWith('a1', 'doc-edital');
+        expect(salvos).toHaveLength(0);
+        abrir.mockRestore();
+    });
+
+    it('E4: sem edital publicado (assembleia convocada antes do edital numerado), não há "Baixar edital"', async () => {
+        montar(opsFalso(carregada(assembleia(), 0)));
+        expect(await screen.findByRole('button', { name: 'Cancelar assembleia' })).toBeInTheDocument();
+        expect(screen.queryByRole('button', { name: 'Baixar edital' })).not.toBeInTheDocument();
     });
 });
 
@@ -587,7 +601,7 @@ describe('situação congelada', () => {
 
     it('cancelada: o edital continua baixável e a coluna Situação sai', async () => {
         montar(opsFalso(carregada(assembleia({ status: 'CANCELADA', canceladaEm: agoraMais(-HORA),
-            motivoCancelamento: 'Reforma do salão' }), 0)));
+            motivoCancelamento: 'Reforma do salão', editalDocumentoId: 'doc-edital' }), 0)));
 
         expect(await screen.findByRole('button', { name: 'Baixar edital' })).toBeInTheDocument();
         expect(await screen.findByRole('columnheader', { name: /Presença/ })).toBeInTheDocument();

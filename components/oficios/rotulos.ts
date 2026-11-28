@@ -1,5 +1,5 @@
 import type { OpuraDocumentCategoria } from '../../types/documents';
-import type { DocGenModeloStatus } from '../../types/docGen';
+import type { DocGenModelo, DocGenModeloStatus, DocGenTipoDocumental } from '../../types/docGen';
 
 /** Mesmos rótulos das abas do GED (OpuraDocsModule › CATEGORIES). */
 export const CATEGORIA_GED_LABEL: Record<OpuraDocumentCategoria, string> = {
@@ -24,3 +24,6 @@ export const STATUS_MODELO: Record<DocGenModeloStatus, { label: string; classNam
 
 export const formatarDataHora = (iso?: string | null) =>
     iso ? new Date(iso).toLocaleString('pt-BR', { day: '2-digit', month: '2-digit', year: 'numeric', hour: '2-digit', minute: '2-digit' }) : '—';
+
+/** Linha antiga sem `tipo_documental` é ofício (o único tipo até 27/11/2026). */
+export const tipoDoModelo = (m: Pick<DocGenModelo, 'tipo_documental'>): DocGenTipoDocumental => m.tipo_documental ?? 'OFICIO';

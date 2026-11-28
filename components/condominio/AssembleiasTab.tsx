@@ -12,9 +12,13 @@
 // A organização não sai daqui: o gatilho do banco grava fn_org_do_condominio.
 // Lê e grava por `ops` (operacoesDoGestor, passado pelo CondominioDetail) — a mesma
 // porta que a gaveta e a tela da assembleia usam (B2).
+//
+// "Modelo do edital" (E3, docs/planos/2026-11-27-edital-assembleia-modelo.md): ação
+// secundária na régua da tabela, perto de "Nova assembleia". Abre a TELA do modelo
+// (ModeloDoEditalTela — o mesmo editor dos ofícios); o pai faz o early return.
 
 import React from 'react';
-import { Vote, FilePen, CheckCircle2, AlertCircle, Plus } from 'lucide-react';
+import { Vote, FilePen, CheckCircle2, AlertCircle, Plus, LayoutTemplate } from 'lucide-react';
 import StandardTable, { type StandardTableColumn } from '../ui/StandardTable';
 import { KpiCard } from '../ui/KpiCard';
 import ActionIconButton from '../ui/ActionIconButton';
@@ -28,7 +32,7 @@ import {
     dataHoraBrasilia, percentualDoTotal, ROTULO_RESULTADO, ROTULO_STATUS, ROTULO_TIPO,
 } from '../../utils/assembleiaTextos';
 import type { Empreendimento } from '../../types/empreendimento';
-import { BOTAO_PRIMARIO, COR_STATUS } from './assembleia/comum';
+import { BOTAO_PRIMARIO, BOTAO_SECUNDARIO, COR_STATUS } from './assembleia/comum';
 
 const COLUNAS: StandardTableColumn[] = [
     { key: 'titulo', label: 'Título', sortable: true, width: 260 },
@@ -70,9 +74,11 @@ interface Props {
     registrarAcaoDoTitulo?: (acao: AcaoDoTitulo | null) => void;
     /** Abre a TELA da assembleia (o pai faz o early return). */
     onAbrirAssembleia: (id: string) => void;
+    /** Abre a TELA do modelo do edital (o pai faz o early return). Ausente = sem o botão. */
+    onAbrirModeloDoEdital?: () => void;
 }
 
-const AssembleiasTab: React.FC<Props> = ({ empreendimento, ops, registrarAcaoDoTitulo, onAbrirAssembleia }) => {
+const AssembleiasTab: React.FC<Props> = ({ empreendimento, ops, registrarAcaoDoTitulo, onAbrirAssembleia, onAbrirModeloDoEdital }) => {
     const confirm = useConfirm();
     const [lista, setLista] = React.useState<Assembleia[]>([]);
     const [loading, setLoading] = React.useState(true);
@@ -191,10 +197,20 @@ const AssembleiasTab: React.FC<Props> = ({ empreendimento, ops, registrarAcaoDoT
                         </>
                     ),
                 }}
-                toolbarRight={!registrarAcaoDoTitulo ? (
-                    <button type="button" onClick={abrirNova} className={BOTAO_PRIMARIO}>
-                        <Plus className="w-[15px] h-[15px]" /> Nova assembleia
-                    </button>
+                toolbarRight={(onAbrirModeloDoEdital || !registrarAcaoDoTitulo) ? (
+                    <>
+                        {onAbrirModeloDoEdital && (
+                            <button type="button" onClick={onAbrirModeloDoEdital} className={BOTAO_SECUNDARIO}
+                                title="O texto do edital de convocação: variáveis da assembleia e do condomínio, editável como os modelos de ofício">
+                                <LayoutTemplate className="w-[15px] h-[15px]" /> Modelo do edital
+                            </button>
+                        )}
+                        {!registrarAcaoDoTitulo && (
+                            <button type="button" onClick={abrirNova} className={BOTAO_PRIMARIO}>
+                                <Plus className="w-[15px] h-[15px]" /> Nova assembleia
+                            </button>
+                        )}
+                    </>
                 ) : undefined}
                 empty={{
                     icon: <Vote className="w-12 h-12 text-gray-300 mx-auto mb-4" />,

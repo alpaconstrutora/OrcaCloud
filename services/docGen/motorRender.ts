@@ -97,6 +97,28 @@ export function chavesDoModelo(conteudo: DocTipTap, layout?: LayoutModelo, inclu
     return [...chaves];
 }
 
+/**
+ * Chaves de variável que SAEM impressas com estes valores: as de dentro de um bloco
+ * condicional cuja condição é falsa (ou inválida) não entram — o bloco some do PDF, então
+ * a variável vazia ali não é pendência (ex.: o CNPJ do condomínio novo no edital).
+ * Cabeçalho e rodapé entram sempre que mostrados.
+ */
+export function chavesImpressas(conteudo: DocTipTap, layout: LayoutModelo | undefined, valores: Record<string, string | undefined>): string[] {
+    const chaves = new Set<string>();
+    const visitar = (n: NoTipTap) => {
+        if (n.type === 'condicional') {
+            const r = avaliarCondicao(String(n.attrs?.expressao ?? '').trim(), valores);
+            if (r.erro || !r.valor) return;
+        }
+        if (n.type === 'variavel' && typeof n.attrs?.chave === 'string') chaves.add(n.attrs.chave);
+        n.content?.forEach(visitar);
+    };
+    conteudo.content?.forEach(visitar);
+    if (layout?.cabecalho.mostrar) chavesNoTexto(layout.cabecalho.texto).forEach(c => chaves.add(c));
+    if (layout?.rodape.mostrar) chavesNoTexto(layout.rodape.texto).forEach(c => chaves.add(c));
+    return [...chaves];
+}
+
 /** Condições do modelo, na ordem em que aparecem (F6). */
 export function condicoesDoModelo(conteudo: DocTipTap): string[] {
     const out: string[] = [];

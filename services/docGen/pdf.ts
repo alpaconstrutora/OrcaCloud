@@ -46,11 +46,25 @@ export function familiaDaFonte(arquivos: Partial<Record<Variacao, string>> & { n
 
 const fontesRegistradas = new Set<string>();
 
-/** Carrega (uma vez) os arquivos da fonte da organização no pdfmake, com o id como nome da família. */
-async function registrarFonteDaOrganizacao(pdfMake: PdfMakeLike, fonteId: string): Promise<void> {
-    if (fontesRegistradas.has(fonteId)) return;
+/**
+ * De onde vêm os arquivos da fonte. Padrão: `docGenFonteService` (cadastro + bucket privado
+ * `doc-gen-assets`, pela RLS do membro da organização). O síndico não é membro (E5): passa o
+ * carregador dele, que lê pelas URLs assinadas da Edge Function do portal.
+ */
+export type CarregadorDeFonte = (fonteId: string) => Promise<{
+    fonte: { nome: string; arquivos: Partial<Record<Variacao, string>> };
+    base64: Partial<Record<Variacao, string>>;
+}>;
+
+const carregadorPadrao: CarregadorDeFonte = async fonteId => {
     const { docGenFonteService } = await import('../docGenFonteService');
-    const { fonte, base64 } = await docGenFonteService.arquivosEmBase64(fonteId);
+    return docGenFonteService.arquivosEmBase64(fonteId);
+};
+
+/** Carrega (uma vez) os arquivos da fonte da organização no pdfmake, com o id como nome da família. */
+async function registrarFonteDaOrganizacao(pdfMake: PdfMakeLike, fonteId: string, carregar: CarregadorDeFonte): Promise<void> {
+    if (fontesRegistradas.has(fonteId)) return;
+    const { fonte, base64 } = await carregar(fonteId);
     const vfs: Record<string, string> = {};
     const nomes: Partial<Record<Variacao, string>> & { normal: string } = { normal: '' };
     for (const [v, b64] of Object.entries(base64) as [Variacao, string][]) {
@@ -106,11 +120,11 @@ export function comMetadadosFixos(def: TDocumentDefinitions, opts: OpcoesPdf): T
     };
 }
 
-export async function gerarPdfBlob(def: TDocumentDefinitions, opts: OpcoesPdf): Promise<Blob> {
+export async function gerarPdfBlob(def: TDocumentDefinitions, opts: OpcoesPdf, carregarFonte?: CarregadorDeFonte): Promise<Blob> {
     const pdfMake = await carregarPdfMake();
     // F9: modelo com fonte da organização — o PDF embute os arquivos dela.
     const familia = (def.defaultStyle as { font?: string } | undefined)?.font;
-    if (familia && familia !== 'Roboto') await registrarFonteDaOrganizacao(pdfMake, familia);
+    if (familia && familia !== 'Roboto') await registrarFonteDaOrganizacao(pdfMake, familia, carregarFonte ?? carregadorPadrao);
     return pdfMake.createPdf(comMetadadosFixos(def, opts)).getBlob();
 }
 

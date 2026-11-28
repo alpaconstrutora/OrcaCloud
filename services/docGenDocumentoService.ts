@@ -2,7 +2,7 @@ import { supabase } from '../lib/supabase';
 import { approvalService, type RoleLabels } from './approvalService';
 import type {
     DocGenAssinatura, DocGenDocumento, DocGenDocumentoRascunho, DocGenDocumentoStatus, DocGenDocumentoVersao, DocGenEvento, DocGenModelo,
-    DocGenSituacaoTramitacao, DocGenVinculo, DocGenVinculoTipo,
+    DocGenSituacaoTramitacao, DocGenTipoDocumental, DocGenVinculo, DocGenVinculoTipo,
 } from '../types/docGen';
 
 /**
@@ -22,9 +22,11 @@ import type {
 const COLUNAS = [
     'id', 'organization_id', 'company_id', 'modelo_id', 'modelo_versao', 'tipo_documental', 'status', 'numero', 'assunto',
     'data_documento', 'cidade', 'department_id', 'destinatario_tipo', 'destinatario_id', 'destinatario_snapshot',
-    'project_id', 'empreendimento_id', 'contract_id', 'client_id', 'supplier_id', 'valores', 'conteudo', 'signatarios',
+    'project_id', 'empreendimento_id', 'contract_id', 'client_id', 'supplier_id', 'assembleia_id', 'valores', 'conteudo', 'signatarios',
     'anexos', 'documento_relacionado_id', 'resposta_esperada_ate', 'anexos_no_pdf', 'versao', 'ged_document_id', 'ged_version_id',
     'emitido_por', 'emitido_em', 'approval_status', 'approval_chain', 'approval_required_levels',
+    // #802: a exigência guardada no documento (a que a emissão confere) — só leitura.
+    'exige_aprovacao', 'exige_assinatura',
     'created_by', 'created_at', 'updated_at',
 ].join(', ');
 
@@ -32,7 +34,7 @@ const COLUNAS = [
 const COLUNAS_LISTA = [
     'id', 'organization_id', 'company_id', 'modelo_id', 'modelo_versao', 'tipo_documental', 'status', 'numero', 'assunto',
     'data_documento', 'cidade', 'department_id', 'destinatario_tipo', 'destinatario_id', 'destinatario_snapshot',
-    'project_id', 'empreendimento_id', 'contract_id', 'client_id', 'supplier_id', 'signatarios', 'anexos',
+    'project_id', 'empreendimento_id', 'contract_id', 'client_id', 'supplier_id', 'assembleia_id', 'signatarios', 'anexos',
     'documento_relacionado_id', 'resposta_esperada_ate', 'anexos_no_pdf', 'versao', 'ged_document_id', 'ged_version_id', 'emitido_por', 'emitido_em',
     'approval_status', 'approval_chain', 'approval_required_levels', 'created_by', 'created_at', 'updated_at',
 ].join(', ');
@@ -51,14 +53,23 @@ function normalizar(row: Record<string, unknown>): DocGenDocumento {
         approval_chain: Array.isArray(row.approval_chain) ? (row.approval_chain as DocGenDocumento['approval_chain']) : [],
         approval_required_levels: Number(row.approval_required_levels) || 1,
         anexos_no_pdf: row.anexos_no_pdf === true,
+        // Edital de assembleia: o vínculo vem do banco (criar pela RPC); payloadDe nunca o grava.
+        assembleia_id: (row.assembleia_id as string | null | undefined) ?? null,
     };
 }
+
+/**
+ * Linha crua → `DocGenDocumento` (a mesma normalização da leitura pela tabela). E5: o síndico
+ * recebe o edital pela RPC (`sindico_portal_edital_contexto`, `_edital_json`) e passa por aqui.
+ */
+export const documentoDaLinha = (row: Record<string, unknown>): DocGenDocumento => normalizar(row);
 
 /** O rascunho (o que o formulário edita) a partir do documento gravado. */
 export function rascunhoDoDocumento(doc: DocGenDocumento): DocGenDocumentoRascunho {
     const {
         id: _id, status: _s, numero: _n, versao: _v, ged_document_id: _g, ged_version_id: _gv, emitido_por: _ep, emitido_em: _ee,
         approval_status: _as, approval_chain: _ac, approval_required_levels: _al, created_by: _cb, created_at: _ca, updated_at: _ua,
+        exige_aprovacao: _xa, exige_assinatura: _xs,
         ...resto
     } = doc;
     return resto;
@@ -148,10 +159,12 @@ function payloadDe(r: DocGenDocumentoRascunho): DocGenDocumentoRascunho {
 }
 
 export const docGenDocumentoService = {
-    async list(organizationId?: string | null, opts?: { status?: DocGenDocumentoStatus }): Promise<DocGenDocumento[]> {
+    /** `opts.tipo`: Ofícios lista só OFICIO — o edital vive na assembleia (uma operação, um lugar). */
+    async list(organizationId?: string | null, opts?: { status?: DocGenDocumentoStatus; tipo?: DocGenTipoDocumental }): Promise<DocGenDocumento[]> {
         let q = supabase.from('doc_gen_documentos').select(COLUNAS_LISTA).order('updated_at', { ascending: false }).order('id');
         if (organizationId) q = q.eq('organization_id', organizationId);
         if (opts?.status) q = q.eq('status', opts.status);
+        if (opts?.tipo) q = q.eq('tipo_documental', opts.tipo);
         const { data, error } = await q;
         if (error) throw error;
         return ((data ?? []) as unknown as Record<string, unknown>[]).map(normalizar);

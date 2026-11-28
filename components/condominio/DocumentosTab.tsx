@@ -35,7 +35,7 @@ import { orgDoCondominio } from '../../utils/orgDoCondominio';
 
 const CATEGORIA_DOC: Record<DocumentoCategoria, string> = {
     CONVENCAO: 'Convenção', REGULAMENTO: 'Regulamento', ATA: 'Ata',
-    MANUAL: 'Manual do proprietário', LAUDO: 'Laudo', SEGURO: 'Seguro', OUTRO: 'Outro',
+    MANUAL: 'Manual do proprietário', LAUDO: 'Laudo', SEGURO: 'Seguro', OUTRO: 'Outro', EDITAL: 'Edital',
 };
 
 const COLUMNS: ColumnConfig[] = [
@@ -520,7 +520,8 @@ const DocumentosTab: React.FC<Props> = ({ empreendimento }) => {
                                 onChange={e => setForm(f => ({ ...f, categoria: e.target.value as DocumentoCategoria }))}
                                 className="mt-1 w-full h-9 px-3 bg-white border border-gray-200 rounded-[6px] text-sm font-normal focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500 outline-none"
                             >
-                                {(Object.keys(CATEGORIA_DOC) as DocumentoCategoria[]).map(c => (
+                                {/* Edital só nasce da emissão do edital da assembleia: não se escolhe no envio. */}
+                                {(Object.keys(CATEGORIA_DOC) as DocumentoCategoria[]).filter(c => c !== 'EDITAL' || form.categoria === 'EDITAL').map(c => (
                                     <option key={c} value={c}>{CATEGORIA_DOC[c]}</option>
                                 ))}
                             </select>

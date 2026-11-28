@@ -1,7 +1,7 @@
 import { supabase } from '../lib/supabase';
 import {
     DOC_TIPTAP_VAZIO, LAYOUT_PADRAO,
-    type DocGenModelo, type DocGenModeloInsert, type DocGenModeloUpdate, type DocGenModeloVersao, type LayoutModelo,
+    type DocGenModelo, type DocGenModeloInsert, type DocGenModeloUpdate, type DocGenModeloVersao, type DocGenTipoDocumental, type LayoutModelo,
 } from '../types/docGen';
 
 /**
@@ -10,6 +10,8 @@ import {
  *
  * REGRA #5: `list(orgId)` só aplica `.eq('organization_id')` quando há
  * organização; com "Todas" a RLS recorta pelas organizações do usuário.
+ * `opts.tipo` recorta o tipo documental: Ofícios › Modelos lista só OFICIO e o
+ * modelo do edital (Condomínio › Assembleias) só EDITAL_ASSEMBLEIA — uma operação, um lugar.
  */
 const COLUNAS = 'id, organization_id, nome, descricao, tipo_documental, categoria_ged, department_id, status, conteudo, layout, campos_obrigatorios, signatario_member_id, responsavel_email, exige_aprovacao, exige_assinatura, versao, created_by, created_at, updated_at';
 
@@ -44,10 +46,11 @@ async function emailDaSessao(): Promise<string | null> {
 }
 
 export const docGenModeloService = {
-    async list(organizationId?: string | null, opts?: { status?: DocGenModelo['status'] }): Promise<DocGenModelo[]> {
+    async list(organizationId?: string | null, opts?: { status?: DocGenModelo['status']; tipo?: DocGenTipoDocumental }): Promise<DocGenModelo[]> {
         let q = supabase.from('doc_gen_modelos').select(COLUNAS).order('nome');
         if (organizationId) q = q.eq('organization_id', organizationId);
         if (opts?.status) q = q.eq('status', opts.status);
+        if (opts?.tipo) q = q.eq('tipo_documental', opts.tipo);
         const { data, error } = await q;
         if (error) throw error;
         return ((data ?? []) as Record<string, unknown>[]).map(normalizar);

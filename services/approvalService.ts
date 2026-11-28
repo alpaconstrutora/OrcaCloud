@@ -133,6 +133,30 @@ export interface ApprovalPendingSummary {
     soma: number;
 }
 
+/**
+ * E4 (28/11): a fila devolve `origem = 'OFICIO'` para todo `doc_gen_documento` — o edital de
+ * assembleia é a mesma entidade, mas não é um ofício. Lê o TIPO dos documentos da fila (uma
+ * consulta, só quando há documento) e troca a origem do edital por EDITAL_ASSEMBLEIA (o rótulo
+ * do tipo e da origem sai de utils/filaAprovacao). Falhar a leitura não derruba a fila: fica
+ * como veio. A Central (bootstrap) usa o mesmo — o edital sai igual nos dois caminhos.
+ */
+export async function marcarEditais(itens: ActionQueueItem[]): Promise<ActionQueueItem[]> {
+    const ids = itens.filter(i => i.entity === 'doc_gen_documento').map(i => i.id);
+    if (ids.length === 0) return itens;
+    let data: unknown;
+    try {
+        const r = await supabase.from('doc_gen_documentos').select('id, tipo_documental').in('id', ids);
+        if (r.error || !r.data) return itens;
+        data = r.data;
+    } catch {
+        return itens;
+    }
+    const editais = new Set((data as { id: string; tipo_documental: string }[])
+        .filter(d => d.tipo_documental === 'EDITAL_ASSEMBLEIA').map(d => d.id));
+    return editais.size === 0 ? itens
+        : itens.map(i => (i.entity === 'doc_gen_documento' && editais.has(i.id) ? { ...i, origem: 'EDITAL_ASSEMBLEIA' } : i));
+}
+
 export const approvalService = {
 
     /**
@@ -164,10 +188,11 @@ export const approvalService = {
             console.error('[approvalService] listActionQueue:', error);
             throw new Error(`Erro ao carregar fila de aprovação: ${error.message}`);
         }
-        return ((data || []) as ActionQueueItem[]).map(r => ({
+        const itens = ((data || []) as ActionQueueItem[]).map(r => ({
             ...r,
             approval_chain: (r.approval_chain as unknown as ApprovalStep[]) ?? [],
         }));
+        return marcarEditais(itens);
     },
 
     /** Resolve quantos níveis a faixa de valor exige. Fonte: financial_approval_config. */

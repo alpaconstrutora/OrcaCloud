@@ -361,3 +361,20 @@ Migration `aplicar_20271128995000_alcada_obra_pedido_organizacao.sql` (aplicada 
 
 Estado: RED sem a migration (falha em "1 fornecedor zera a organização…", veio ok:1); GREEN 1× e
 2×; prova da Etapa 2 sem e com; financeiro e ofícios com — TUDO OK.
+
+## Policies do dono em projects (28/11)
+
+Pedido literal do usuário: "remover as 4 policies antigas numa frente própria" ("Users can
+select/insert/update/delete their own projects", `auth.uid() = user_id`). Frente
+`projects-policies-dono`. Migration `aplicar_20271128997500_projects_sem_policies_do_dono.sql`, prova
+`scripts/teste-projects-sem-policies-do-dono.sql`.
+
+- Inventário: 29 obras, todas com criador membro da org (coluna ou settings) — ninguém perde acesso
+  a obra existente. Criação no app: projectService/empreendimentoService (settings.organizationId),
+  servicesCommercialService e tg_services_convert_to_project (organization_id), Edge (service_role).
+  Único caminho sem organização: Escritórios › Funil › "Criar projeto" — corrigido no mesmo PR
+  (`useOrgWriteTarget('single')`, grava organization_id + settings.organizationId; `useConfirm` no
+  lugar de `confirm()`; selo "Projeto ativo" sem pílula/caixa alta).
+- Ordem: front no ar ANTES de aplicar a migration.
+- Estado: RED sem a migration ("x não lê a obra que criou na org A", veio ok:1); GREEN 1× e 2×;
+  teste do front RED/GREEN; typecheck e check-ui-standard verdes.

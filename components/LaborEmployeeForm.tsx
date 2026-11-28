@@ -363,13 +363,12 @@ const LaborEmployeeForm: React.FC<LaborEmployeeFormProps> = ({ employee, orgId, 
     // Vincular a um usuário dá a ele as tarefas do colaborador — só owner/admin
     // da org do colaborador (o banco recusa os demais; aqui a tela diz o motivo).
     const emailLogado = useStore(s => s.session?.user?.email);
-    const grupoLogado = useStore(s => s.currentProfile.group);
     const organizacoesStore = useStore(s => s.organizations);
     const motivoVinculo = (() => {
         const orgDoColaborador = organizacoesStore.find(o => o.id === (form.org_id || orgId));
         const eu = (emailLogado || '').toLowerCase();
         return motivoVinculoUsuarioBloqueado({
-            desenvolvedor: String(grupoLogado) === 'DESENVOLVEDOR' || temAcessoTotal(eu),
+            desenvolvedor: temAcessoTotal(eu),
             orgCarregada: !!orgDoColaborador?.members,
             papel: orgDoColaborador?.members?.find(m => (m.email || '').toLowerCase() === eu)?.role,
         });

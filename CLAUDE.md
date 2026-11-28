@@ -578,6 +578,34 @@ Detalhes e exceções: `RUNBOOK_DEPLOY.md`.
 
 ---
 
+## REGRA OBRIGATÓRIA #9 — "Acesso total" tem um nome só: superadmin
+
+**Quem tem poder total no app é o superadmin**: a lista `public.superadmins` no banco
+(`is_superadmin()`) e a MESMA lista em `lib/acessoTotal.ts` (`temAcessoTotal(email)`) na tela.
+Conta nova de acesso total entra nas duas e vira `owner` em toda organização (gatilho de
+`aplicar_20271024950000_acesso_total_superadmins`): metade das travas do banco olha o papel
+na org, não o superadmin.
+
+**O grupo de login (`currentProfile.group`, "Área do Desenvolvedor" = `'DESENVOLVEDOR'`)
+decide só o PORTAL — nunca dá poder.** Trava de botão, rota, menu ou edição que precisa de
+"acesso total" usa `temAcessoTotal(email)`; nunca `group === 'DESENVOLVEDOR'`, nunca
+`role === UserProfile.DEVELOPER` (que sai do grupo). A porta "Área do Desenvolvedor" só aceita
+quem tem acesso total (`services/profileService.ts`).
+
+**Verificação:** `npx vitest run __tests__/areaDoDesenvolvedorSoAcessoTotal.test.ts` — testa
+a porta e tem uma catraca com a lista fechada dos arquivos que podem citar o grupo (portal,
+rótulo, a própria porta). Arquivo novo na lista = justificar que não é trava de poder.
+
+### Por que isso existe
+
+Até 28/11/2026 a porta aceitava qualquer membro de organização, e ~20 travas da tela davam a
+quem entrava por ela o mesmo poder do superadmin. O banco não conhece o grupo e recusava:
+botões que não funcionavam, como o convite a partir do RH (17/11) e o link do celular em
+Minha organização › Usuários (28/11). "Desenvolvedor" significava duas coisas (a conta
+`desenvolvedor@` e o grupo de login), e só uma delas tinha poder no banco.
+
+---
+
 ## Outros documentos de referência do projeto
 
 - `docs/planos/` — planos de implementação (REGRA #6); `README.md` traz o formato

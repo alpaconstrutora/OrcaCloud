@@ -63,7 +63,8 @@ import OpportunitiesTab from '../../components/investor/OpportunitiesTab';
 import { ToastProvider } from '../../components/ui/toast';
 import { ConfirmProvider } from '../../components/ui/confirm';
 
-const gestor = { group: 'DESENVOLVEDOR', role: 'DEVELOPER' };
+// Gestor = acesso total pelo E-MAIL (lib/acessoTotal.ts) — o grupo de login não dá poder (28/11/2026).
+const gestor = { group: 'DESENVOLVEDOR', role: 'DEVELOPER', email: 'desenvolvedor@alpaconstrutora.com.br' };
 // A obra carregada no contexto é da Alpa — é o `settings` que o roteador repassa.
 const obraDaAlpa = { organizationId: 'alpa' } as never;
 const envolver = (el: React.ReactElement) => render(<ToastProvider><ConfirmProvider>{el}</ConfirmProvider></ToastProvider>);

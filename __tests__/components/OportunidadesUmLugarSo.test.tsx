@@ -47,7 +47,8 @@ import InvestorDashboard from '../../components/InvestorDashboard';
 import { ToastProvider } from '../../components/ui/toast';
 import { ConfirmProvider } from '../../components/ui/confirm';
 
-const gestor = { group: 'DESENVOLVEDOR', role: 'DEVELOPER' };
+// Gestor = acesso total pelo E-MAIL (lib/acessoTotal.ts) — o grupo de login não dá poder (28/11/2026).
+const gestor = { group: 'DESENVOLVEDOR', role: 'DEVELOPER', email: 'desenvolvedor@alpaconstrutora.com.br' };
 const envolver = (el: React.ReactElement) => render(<ToastProvider><ConfirmProvider>{el}</ConfirmProvider></ToastProvider>);
 
 describe('Incorporação › Oportunidades (F2)', () => {

@@ -510,7 +510,7 @@ export const OpuraDocsModule: React.FC<OpuraDocsModuleProps> = ({
   // colaborador que não fosse o dev. A fonte de verdade é a membership na
   // organização ativa: organization_members.role ('owner' | 'admin' | 'member')
   // mais o JSONB de permissões, que é de onde sai a separação por disciplina.
-  const isDev = temAcessoTotal(currentProfile?.email) || currentProfile?.group === 'DESENVOLVEDOR';
+  const isDev = temAcessoTotal(currentProfile?.email);
   const [memberships, setMemberships] = React.useState<
     { organization_id: string; role: string; permissions: Partial<UserPermissions> }[]
   >([]);

@@ -215,7 +215,7 @@ const Layout: React.FC<LayoutProps> = ({
     ));
     showMenuToast('Minha conta', 'Dados de cadastro atualizados com sucesso.');
   }, [activeOrg, currentMember, organizations, setOrganizations]);
-  const canManageOrganization = profile.group === 'DESENVOLVEDOR'
+  const canManageOrganization = isDevEmail
     || currentMember?.role === 'admin'
     || currentMember?.permissions?.canManageUsers
     || currentMember?.permissions?.canViewSettings;
@@ -230,7 +230,7 @@ const Layout: React.FC<LayoutProps> = ({
   );
 
   const mod = allowedMods;
-  const isDev = profile.group === 'DESENVOLVEDOR' || isDevEmail;
+  const isDev = isDevEmail;
   // Tema do sidebar: 'light' | 'dark' (sidebar escuro, janelas claras) |
   // 'midnight' (Escuro Total: sidebar + janelas escuros) | 'auto' (segue o SO).
   const THEME_ORDER: ThemeMode[] = ['light', 'dark', 'auto', 'midnight'];
@@ -1324,7 +1324,7 @@ const Layout: React.FC<LayoutProps> = ({
               <NavItem id="tarefas" icon={CheckSquare} label="Minhas Tarefas" badge={openTaskCount || undefined} forceFull />
               <NavItem id="meus-treinamentos" icon={GraduationCap} label="Meus Treinamentos" badge={pendingTrainingCount || undefined} forceFull />
               <NavItem id="notifications-center" icon={Bell} label="Notificações" badge={unreadCount > 0 ? unreadCount : undefined} forceFull />
-              {(profile.group === 'DESENVOLVEDOR' || isDevEmail || canManageOrganization) ? (
+              {canManageOrganization ? (
                 <div className="space-y-1 mb-4">
                   <div className="px-4 py-2 text-xs font-black text-gray-500 uppercase tracking-widest">Portais</div>
                   <NavItem id="client-properties" icon={Building2} label="Meus Imóveis" forceFull />

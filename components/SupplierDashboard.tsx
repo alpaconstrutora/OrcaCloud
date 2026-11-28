@@ -39,6 +39,7 @@ import {
     LogOut,
 } from 'lucide-react';
 import { Supplier, UserProfile, PurchaseOrder, Invoice, QuotationRequest } from '../types';
+import { temAcessoTotal } from '../lib/acessoTotal';
 import { supplierAiService, SupplierAIInsight } from '../services/supplierAiService';
 import { orderService } from '../services/orderService';
 import { quotationService } from '../services/quotationService';
@@ -85,7 +86,7 @@ export type SupplierPortalTab = typeof SUPPLIER_PORTAL_TAB_IDS[number];
 
 interface SupplierDashboardProps {
     supplierProfile?: Supplier | null;
-    profile?: { group: string; role: string };
+    profile?: { group: string; role: string; email?: string };
     activeTab?: SupplierPortalTab;
     initialOrderId?: string | null;
     initialOrderViewMode?: 'details' | 'logistics';
@@ -124,8 +125,7 @@ const SupplierDashboard: React.FC<SupplierDashboardProps> = ({
     // !isPreview faz o mesmo dentro da prévia mobile do gestor.
     const isAdmin = !portalToken && !isPreview && (
         profile?.role === UserProfile.ADMIN ||
-        profile?.role === UserProfile.DEVELOPER ||
-        profile?.group === 'DESENVOLVEDOR'
+        temAcessoTotal(profile?.email)
     );
 
     // Vocabulário do portal (§24) — vale para o link público E para a prévia

@@ -144,7 +144,7 @@ export default function ContaAsaasModule() {
     // Proprietário/administrador da org DONA da conta (a Edge confere o mesmo).
     const ehGestor = useMemo(() => {
         const e = (email || '').toLowerCase();
-        if (String(group) === 'DESENVOLVEDOR' || temAcessoTotal(e)) return true;
+        if (temAcessoTotal(e)) return true;
         const org = organizations.find(o => o.id === conta?.organization_id);
         const membro = org?.members?.find(m => (m.email || '').toLowerCase() === e);
         return membro?.role === 'owner' || membro?.role === 'admin';

@@ -1,5 +1,6 @@
 import { supabase } from '../lib/supabase';
 import { ProfileGroup } from '../types';
+import { temAcessoTotal } from '../lib/acessoTotal';
 
 export type PortalComToken = 'cliente' | 'fornecedor' | 'corretor' | 'sindico' | 'investidor';
 
@@ -27,6 +28,10 @@ async function validarPorTokenDoPortal(portal: PortalComToken, nomeDoPortal: str
     if (r.situacao === 'sem_organizacao') return { isValid: false, error: `Seu cadastro de ${papel} ainda não está ligado a uma construtora. Peça a ela o convite por e-mail.` };
     return { isValid: false, error: `Seu e-mail não está cadastrado como ${papel} autorizado.` };
 }
+
+/** Quem não tem acesso total e escolhe a "Área do Desenvolvedor" no login. */
+export const MENSAGEM_AREA_DO_DESENVOLVEDOR_SO_ACESSO_TOTAL =
+    'A Área do Desenvolvedor é só para contas de acesso total. Entre pelo Portal do Colaborador.';
 
 export const profileService = {
     /**
@@ -62,6 +67,14 @@ export const profileService = {
         }
 
         try {
+            // "Área do Desenvolvedor" = só ACESSO TOTAL (superadmin, lib/acessoTotal.ts), 28/11/2026.
+            // Antes aceitava qualquer membro de organização, e a tela dava a ele o mesmo poder do
+            // superadmin — botões que o banco recusava (ex.: link do celular em Usuários). Agora o
+            // grupo de login decide só o PORTAL; quem tem poder total é `temAcessoTotal(email)`.
+            if (group === ProfileGroup.DEVELOPER && !temAcessoTotal(lowerEmail)) {
+                return { isValid: false, error: MENSAGEM_AREA_DO_DESENVOLVEDOR_SO_ACESSO_TOTAL };
+            }
+
             if (group === ProfileGroup.USER || group === ProfileGroup.DEVELOPER) {
                 // A pergunta é "pertence a ALGUMA organização?", não "a exatamente
                 // uma".

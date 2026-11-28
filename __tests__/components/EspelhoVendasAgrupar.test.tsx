@@ -1,0 +1,83 @@
+// @vitest-environment jsdom
+/**
+ * Espelho de Vendas: "filtro grupo na tabela + classificação + expandir/recolher + ajuste automatico de largura de
+ * coluna" (28/11/2026, docs/planos/2026-11-28-espelho-vendas-agrupar.md).
+ */
+import React from 'react';
+import { render, screen, waitFor, within } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
+import { vi, describe, it, expect, beforeEach } from 'vitest';
+
+const svc = vi.hoisted(() => ({ listAllUnitsForEmpreendimento: vi.fn(), updateUnit: vi.fn() }));
+vi.mock('../../services/empreendimentoService', () => ({
+    empreendimentoService: svc,
+    buildCommercialAddressFields: () => ({}),
+}));
+vi.mock('../../services/commercialService', () => ({ commercialService: {} }));
+vi.mock('../../lib/supabase', () => {
+    const q: Record<string, unknown> = {};
+    for (const m of ['from', 'select', 'eq', 'in', 'order']) q[m] = () => q;
+    q.then = (ok: (r: unknown) => unknown) => Promise.resolve({ data: [], error: null }).then(ok);
+    return { supabase: q };
+});
+
+import { EspelhoVendasTab } from '../../components/empreendimento/EspelhoVendasTab';
+import { ConfirmProvider } from '../../components/ui/confirm';
+
+const unidade = (id: string, name: string, torre: string, status: string, price: number) => ({
+    id, name, tower_id: torre, _tower_name: torre, floor: 1, private_area: 70, status, price, is_vendavel: true, commercial_property_id: null,
+});
+const EMP = { id: 'emp-1', organization_id: 'org-1', name: 'Garden' } as never;
+const montar = () => render(<ConfirmProvider><EspelhoVendasTab empreendimento={EMP} /></ConfirmProvider>);
+const nomes = () => screen.getAllByRole('row').map(r => within(r).queryAllByRole('cell')[2]?.textContent ?? '').filter(t => /^(A|B)\d+$/.test(t));
+
+beforeEach(() => {
+    localStorage.clear();
+    svc.listAllUnitsForEmpreendimento.mockReset().mockResolvedValue([
+        unidade('u1', 'A2', 'Torre A', 'VENDIDO', 300_000), unidade('u2', 'B1', 'Torre B', 'DISPONIVEL', 200_000), unidade('u3', 'A1', 'Torre A', 'DISPONIVEL', 100_000),
+    ]);
+});
+
+describe('Espelho de Vendas › Agrupar, classificar e ajustar largura', () => {
+    it('agrupa por Torre, recolhe/expande todos, e o total do grupo é o preço de tabela', async () => {
+        const user = userEvent.setup();
+        montar();
+        await screen.findByText('A2');
+        expect(nomes()).toEqual(['A2', 'B1', 'A1']);
+        await user.selectOptions(screen.getByRole('combobox', { name: 'Agrupar as unidades do espelho' }), 'torre');
+        expect(nomes()).toEqual(['A2', 'A1', 'B1']);
+        const cabecalhoA = screen.getByRole('button', { name: /Torre A/ });
+        expect(cabecalhoA).toHaveTextContent(/400\.000/);
+        await user.click(screen.getByRole('button', { name: 'Recolher todos os grupos' }));
+        expect(nomes()).toEqual([]);
+        await user.click(screen.getByRole('button', { name: 'Expandir todos os grupos' }));
+        expect(nomes()).toHaveLength(3);
+    });
+
+    it('classificação: clicar no cabeçalho ordena, de novo inverte, a 3ª volta à ordem original', async () => {
+        const user = userEvent.setup();
+        montar();
+        await screen.findByText('A2');
+        const unidadeTh = screen.getByRole('columnheader', { name: /Unidade/ });
+        await user.click(unidadeTh);
+        expect(nomes()).toEqual(['A1', 'A2', 'B1']);
+        expect(unidadeTh).toHaveAttribute('aria-sort', 'ascending');
+        await user.click(unidadeTh);
+        expect(nomes()).toEqual(['B1', 'A2', 'A1']);
+        await user.click(unidadeTh);
+        expect(nomes()).toEqual(['A2', 'B1', 'A1']);
+    });
+
+    it('botão de ajustar largura e uma <col> por coluna, com o espaçador antes de Ações; grupo ocupa a linha inteira', async () => {
+        const user = userEvent.setup();
+        montar();
+        await screen.findByText('A2');
+        await user.click(screen.getByRole('button', { name: 'Ajustar largura das colunas ao conteúdo' }));
+        const chaves = Array.from(document.querySelectorAll('colgroup col')).map(c => c.getAttribute('data-col-key'));
+        expect(chaves.slice(-2)).toEqual([null, 'actions']);
+        await user.selectOptions(screen.getByRole('combobox', { name: 'Agrupar as unidades do espelho' }), 'status');
+        const ths = document.querySelectorAll('thead th').length;
+        await waitFor(() => expect(document.querySelectorAll('tbody td[colspan]').length).toBeGreaterThan(0));
+        for (const td of Array.from(document.querySelectorAll('tbody td[colspan]'))) expect(Number(td.getAttribute('colspan'))).toBe(ths);
+    });
+});

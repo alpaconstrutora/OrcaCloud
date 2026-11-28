@@ -6,8 +6,15 @@ import React from 'react';
 import TableSwitch from '../ui/TableSwitch';
 import {
   Loader2, Unlink, RefreshCw, Upload, TrendingUp,
-  AlertCircle, ArrowRightLeft, Building2,
+  AlertCircle, ArrowRightLeft, Building2, MoveHorizontal, ArrowUp, ArrowDown, ArrowUpDown,
 } from 'lucide-react';
+import { AgruparControles, LinhaDeGrupo } from '../ui/Agrupamento';
+import { useAgrupamento } from '../../hooks/useAgrupamento';
+import { usePersistedState, useResizableColumns } from '../ui/TableUtils';
+import {
+  agruparEspelho, opcoesDeAgruparEspelho, ordenarEspelho,
+  type CampoAgruparEspelho, type ColunaDoEspelho, type LeitorDoEspelho,
+} from '../../utils/espelhoVendasGrupos';
 import { supabase } from '../../lib/supabase';
 import { empreendimentoService, buildCommercialAddressFields } from '../../services/empreendimentoService';
 import { commercialService } from '../../services/commercialService';
@@ -50,6 +57,14 @@ interface CommercialSnap {
 
 // Mapeamentos de status e rótulos vivem em utils/empreendimentoComercial.ts (fonte única).
 
+// Larguras padrão (§6.1); a soma fica perto de 1.400 px — o ajuste ao conteúdo (MoveHorizontal) refaz pelo dado real.
+const COL_WIDTHS: Record<string, number> = {
+  publicar: 120, vendavel: 130, name: 150, torre: 110, floor: 80, quadra: 100, lote: 110, area: 110,
+  bedrooms: 120, parking: 85, bathrooms: 110, status: 130, statusComercial: 180, actions: 110,
+};
+const COLUNAS_TORRES = ['publicar', 'vendavel', 'name', 'torre', 'floor', 'area', 'bedrooms', 'parking', 'bathrooms', 'status', 'statusComercial'];
+const COLUNAS_LOTE = ['publicar', 'vendavel', 'name', 'quadra', 'lote', 'area', 'status', 'statusComercial'];
+
 const fmt = (v: number) => v.toLocaleString('pt-BR', { style: 'currency', currency: 'BRL', maximumFractionDigits: 0 });
 
 export const EspelhoVendasTab: React.FC<Props> = ({ empreendimento: e, estrutura = 'TORRES' }) => {
@@ -73,6 +88,10 @@ export const EspelhoVendasTab: React.FC<Props> = ({ empreendimento: e, estrutura
   // Ligado = deve estar no Comercial. A cada carga ele parte do estado real do banco;
   // o botão aplica só a diferença (ligar = publicar, desligar = desvincular).
   const [desiredIds, setDesiredIds] = React.useState<Set<string>>(new Set());
+  // Agrupar (abre sem grupo, como a tabela era), ordem das linhas e larguras — guardados no navegador.
+  const agrupamento = useAgrupamento<CampoAgruparEspelho>('espelhoVendas:agrupar');
+  const [ordem, setOrdem] = usePersistedState<{ coluna: ColunaDoEspelho | null; direcao: 'asc' | 'desc' }>('espelhoVendas:ordem', { coluna: null, direcao: 'asc' });
+  const cols = useResizableColumns(COL_WIDTHS, 'espelhoVendasColWidths');
   // §13: toast no lugar de alert() nativo
   const [notification, setNotification] = React.useState<{ message: string; type: 'success' | 'error' } | null>(null);
   const notify = (message: string, type: 'success' | 'error' = 'success') => {
@@ -411,6 +430,174 @@ export const EspelhoVendasTab: React.FC<Props> = ({ empreendimento: e, estrutura
     await gravarVendavel(units, !allVendavel);
   };
 
+  // ── Agrupar, ordenar e larguras (28/11/2026, docs/planos/2026-11-28-espelho-vendas-agrupar.md) ──────────
+  const statusComercialDe = (u: UnitWithTower) => {
+    const snap = u.commercial_property_id ? commSnaps[u.commercial_property_id] : null;
+    if (snap) return COMM_STATUS_LABEL[snap.status] || snap.status;
+    return u.commercial_property_id && orphanIds.has(u.commercial_property_id) ? 'Vínculo quebrado' : 'Não publicado';
+  };
+  const leitor: LeitorDoEspelho = {
+    publicar: u => desiredIds.has(u.id),
+    statusComercial: u => statusComercialDe(u as UnitWithTower),
+    rotulosDeStatus: UNIT_STATUS_LABEL,
+    // O mesmo preço de tabela do VGV do espelho: o do Comercial quando publicada, senão o da unidade.
+    preco: u => {
+      const id = (u as UnitWithTower).commercial_property_id;
+      const snap = id ? commSnaps[id] : null;
+      return snap ? snap.price : u.price;
+    },
+  };
+  const linhasOrdenadas = ordenarEspelho(units, ordem.coluna, ordem.direcao, leitor);
+  const grupos = agrupamento.agrupando
+    ? agruparEspelho(linhasOrdenadas, agrupamento.campo as CampoAgruparEspelho, agrupamento.direcao, leitor)
+    : [{ key: '__todas__', label: '', itens: linhasOrdenadas, total: 0 }];
+  const colunasDaTabela = ehLote ? COLUNAS_LOTE : COLUNAS_TORRES;
+  const larguraDaTabela = colunasDaTabela.reduce((s, k) => s + cols.getWidth(k), 0) + cols.getWidth('actions');
+  const ordenarPor = (c: ColunaDoEspelho) => setOrdem(o => (o.coluna === c
+    ? (o.direcao === 'asc' ? { coluna: c, direcao: 'desc' } : { coluna: null, direcao: 'asc' })   // 3º clique volta à ordem original
+    : { coluna: c, direcao: 'asc' }));
+  const cabecalho = (c: ColunaDoEspelho, rotulo: string) => {
+    const ativa = ordem.coluna === c;
+    return (
+      <th
+        aria-sort={ativa ? (ordem.direcao === 'asc' ? 'ascending' : 'descending') : 'none'}
+        className={`relative overflow-hidden py-2 px-4 border-r border-gray-100 cursor-pointer select-none transition-colors ${ativa ? 'text-blue-600' : 'text-gray-700 hover:text-gray-900'}`}
+        onClick={() => ordenarPor(c)}
+        title={ativa && ordem.direcao === 'desc' ? 'Clique para voltar à ordem original' : `Ordenar por ${rotulo}`}
+      >
+        <span className="flex items-center gap-1">
+          {rotulo}
+          {ativa
+            ? (ordem.direcao === 'asc' ? <ArrowUp className="w-3 h-3" /> : <ArrowDown className="w-3 h-3" />)
+            : <ArrowUpDown className="w-3 h-3 text-gray-500 opacity-60" />}
+        </span>
+        <cols.ResizeHandle colKey={c} />
+      </th>
+    );
+  };
+
+  // Uma linha da tabela (28/11/2026: virou função para o Agrupar desenhar os grupos entre as linhas).
+  const renderLinha = (u: UnitWithTower) => {
+            const snap = u.commercial_property_id ? commSnaps[u.commercial_property_id] : null;
+            const busy = busyId === u.id;
+            const isOrphan = !!u.commercial_property_id && !!orphanIds.has(u.commercial_property_id);
+            const published = !!snap || isOrphan;
+            const visible = isVisible(u);
+            const mappedStatus = snap ? mapCommercialToEmpr(snap.status) : null;
+            const isUnmappable = snap ? UNMAPPABLE_COMMERCIAL_STATUSES.has(snap.status) : false;
+            const statusDiverge = snap && !isUnmappable && mappedStatus !== u.status;
+            return (
+              <tr key={u.id} className={`hover:bg-gray-50/30 ${isOrphan ? 'bg-rose-50/40' : ''}`}>
+                <td className="border-r border-gray-100 last:border-r-0 overflow-hidden py-2.5 px-4">
+                  {/* Switch sempre editável: é o estado desejado, não uma seleção.
+                      Anel âmbar marca a linha com alteração ainda não aplicada. 36×20 (TableSwitch)
+                      desde 21/11/2026 — o 44×24 feito à mão crescia mais que o texto da linha. */}
+                  <TableSwitch
+                    ariaLabel={`Publicar — ${u.name}`}
+                    checked={desiredIds.has(u.id)}
+                    disabled={!ehVendavel(u) && !desiredIds.has(u.id)}
+                    onChange={() => toggleDesired(u.id)}
+                    destaque={desiredIds.has(u.id) !== visible}
+                    title={!ehVendavel(u) && !desiredIds.has(u.id)
+                      ? `Não vendável: ligue "Vendável" para publicar "${u.name}"`
+                      : desiredIds.has(u.id)
+                      ? (visible
+                          ? `"${u.name}" está publicada e visível na Venda de Ativos`
+                          : `"${u.name}" será ${published ? 'reexibida (property sobrescrita, sem duplicar)' : 'publicada'} ao aplicar`)
+                      : (visible
+                          ? `"${u.name}" será ocultada da Venda de Ativos e do Portal ao aplicar — sem excluir nem desvincular`
+                          : `"${u.name}" não aparece nas telas de oferta`)}
+                  />
+                </td>
+                <td className="border-r border-gray-100 last:border-r-0 overflow-hidden py-2.5 px-4">
+                  <TableSwitch
+                    ariaLabel={`Vendável — ${u.name}`}
+                    checked={ehVendavel(u)}
+                    onChange={() => void gravarVendavel([u], !ehVendavel(u))}
+                    onColor="peer-checked:bg-emerald-600"
+                    title={ehVendavel(u) ? `"${u.name}" entra no VGV do estudo de viabilidade` : `"${u.name}" fica fora do VGV (garagem, área comum…) e não se publica`}
+                  />
+                </td>
+                <td className="border-r border-gray-100 last:border-r-0 overflow-hidden py-2.5 px-4 text-sm font-normal text-gray-700">{u.name}</td>
+                {ehLote ? (
+                  <>
+                    <td className="border-r border-gray-100 last:border-r-0 overflow-hidden py-2.5 px-4 text-sm font-normal text-gray-600">{u.quadra || '—'}</td>
+                    <td className="border-r border-gray-100 last:border-r-0 overflow-hidden py-2.5 px-4 text-sm font-normal text-gray-600">{u.lote || '—'}</td>
+                    <td className="border-r border-gray-100 last:border-r-0 overflow-hidden py-2.5 px-4 text-sm font-normal text-gray-600">{u.private_area != null ? `${u.private_area} m²` : '—'}</td>
+                  </>
+                ) : (
+                  <>
+                    <td className="border-r border-gray-100 last:border-r-0 overflow-hidden py-2.5 px-4 text-sm font-normal text-gray-600">{u._tower_name}</td>
+                    <td className="border-r border-gray-100 last:border-r-0 overflow-hidden py-2.5 px-4 text-sm font-normal text-gray-600">{u.floor ?? '—'}</td>
+                    <td className="border-r border-gray-100 last:border-r-0 overflow-hidden py-2.5 px-4 text-sm font-normal text-gray-600">{u.private_area != null ? `${u.private_area} m²` : '—'}</td>
+                    <td className="border-r border-gray-100 last:border-r-0 overflow-hidden py-2.5 px-4 text-sm font-normal text-gray-600">{u.bedrooms ?? '—'}</td>
+                    <td className="border-r border-gray-100 last:border-r-0 overflow-hidden py-2.5 px-4 text-sm font-normal text-gray-600">{u.parking_spaces ?? '—'}</td>
+                    <td className="border-r border-gray-100 last:border-r-0 overflow-hidden py-2.5 px-4 text-sm font-normal text-gray-600">{u.bathrooms ?? '—'}</td>
+                  </>
+                )}
+                <td className="border-r border-gray-100 last:border-r-0 overflow-hidden py-2.5 px-4">
+                  <span className={`text-sm font-normal ${textColor(UNIT_STATUS_STYLE[u.status])}`}>
+                    {UNIT_STATUS_LABEL[u.status]}
+                  </span>
+                </td>
+                <td className="border-r border-gray-100 last:border-r-0 overflow-hidden py-2.5 px-4">
+                  {snap ? (
+                    <div className="flex items-center gap-1.5">
+                      <span className={`text-sm font-normal ${textColor(COMM_STATUS_STYLE[snap.status])}`}>
+                        {COMM_STATUS_LABEL[snap.status] || snap.status}
+                      </span>
+                      {isUnmappable && (
+                        <span title={`"${COMM_STATUS_LABEL[snap.status] || snap.status}" não tem equivalente em Empreendimento — ajuste manualmente`}>
+                          <AlertCircle className="w-3.5 h-3.5 text-orange-400" />
+                        </span>
+                      )}
+                      {statusDiverge && (
+                        <span title="Status diverge do Empreendimento — use 'Sync do Comercial' para atualizar">
+                          <AlertCircle className="w-3.5 h-3.5 text-amber-500" />
+                        </span>
+                      )}
+                      {!visible && (
+                        <span className="text-xs font-normal text-gray-400" title="Publicada, mas oculta na Venda de Ativos e no Portal do Corretor">
+                          · oculta
+                        </span>
+                      )}
+                    </div>
+                  ) : isOrphan ? (
+                    <span className="flex items-center gap-1.5 text-sm font-normal text-rose-600">
+                      <AlertCircle className="w-3.5 h-3.5" /> Vínculo quebrado
+                    </span>
+                  ) : (
+                    <span className="text-sm font-normal text-gray-400">Não publicado</span>
+                  )}
+                </td>
+                <td aria-hidden="true" className="border-r border-gray-100"></td>
+                <td className="border-r border-gray-100 last:border-r-0 overflow-hidden py-2.5 px-4 text-right">
+                  <div className="flex items-center justify-end gap-1.5">
+                    {busy ? (
+                      <Loader2 className="w-4 h-4 animate-spin text-blue-500" />
+                    ) : snap || isOrphan ? (
+                      <ActionIconButton
+                        kind="delete"
+                        icon={<Unlink className="w-4 h-4" />}
+                        title={isOrphan ? 'Remover vínculo quebrado' : 'Desvincular do Comercial'}
+                        onClick={() => handleUnlink(u)}
+                      />
+                    ) : (
+                      /* §9: ação dominante da linha = botão de texto, não ícone */
+                      <button
+                        onClick={() => handlePublish(u)}
+                        className="text-blue-600 hover:text-blue-800 text-sm font-medium p-1.5 hover:bg-blue-50 rounded-lg transition-all"
+                        title="Publicar no Comercial"
+                      >
+                        Publicar
+                      </button>
+                    )}
+                  </div>
+                </td>
+              </tr>
+            );
+  };
+
   if (loading) return (
     <div className="text-center py-12">
       <div className="animate-spin rounded-full h-8 w-8 border-b-2 border-blue-600 mx-auto"></div>
@@ -516,12 +703,45 @@ export const EspelhoVendasTab: React.FC<Props> = ({ empreendimento: e, estrutura
 
       {/* Tabela de unidades */}
       {units.length > 0 && (
+        <>
+        {/* Agrupar (§6.12) + ordem dos grupos + recolher/expandir todos + ajustar largura (§6.1.2) — 28/11/2026. */}
+        <div className="flex flex-wrap items-center gap-2" data-testid="agrupar-espelho">
+          <AgruparControles
+            opcoes={opcoesDeAgruparEspelho(ehLote)}
+            campo={agrupamento.campo}
+            onCampo={agrupamento.setCampo}
+            direcao={agrupamento.direcao}
+            onDirecao={agrupamento.setDirecao}
+            chavesDosGrupos={grupos.map(g => g.key)}
+            algumRecolhido={agrupamento.recolhidos.size > 0}
+            onAlternarTodos={agrupamento.alternarTodos}
+            title="Agrupar as unidades do espelho"
+          />
+          <button
+            type="button"
+            onClick={() => cols.autoFit()}
+            title="Ajustar largura das colunas ao conteúdo"
+            aria-label="Ajustar largura das colunas ao conteúdo"
+            className="h-9 w-9 flex items-center justify-center bg-white border border-gray-200 text-gray-600 rounded-[6px] hover:bg-gray-50 transition-all active:scale-95"
+          >
+            <MoveHorizontal className="w-4 h-4" />
+          </button>
+        </div>
         <div className="bg-white rounded-[10px] border border-gray-100 shadow-sm overflow-hidden">
-          <table className="w-full text-left">
+          {/* Nunca w-full com colunas redimensionáveis (§6.1): largura = soma exata; minWidth 100% dá a folga ao espaçador. */}
+          <div className="overflow-x-auto">
+          <table ref={cols.tableRef} className="text-left" style={{ tableLayout: 'fixed', width: larguraDaTabela, minWidth: '100%' }}>
+            <colgroup>
+              {colunasDaTabela.map(k => <col key={k} data-col-key={k} style={{ width: `${cols.getWidth(k)}px` }} />)}
+              {/* espaçador ANTES de Ações (§6.1.1) */}
+              <col />
+              <col data-col-key="actions" style={{ width: `${cols.getWidth('actions')}px` }} />
+            </colgroup>
             <thead>
-              <tr className="border-b border-gray-200 text-gray-500 font-semibold text-xs bg-gray-50">
+              <tr className="bg-white text-gray-700 font-semibold text-xs border-b border-gray-200">
                 {/* Switch = estado desejado de publicação; o botão do topo aplica a diferença */}
-                <th className="py-2 px-4 w-28">
+                <th className="relative overflow-hidden py-2 px-4 border-r border-gray-100">
+                  <cols.ResizeHandle colKey="publicar" />
                   <label className="flex items-center gap-2 cursor-pointer" title={allDesired ? 'Desligar todas' : 'Ligar todas'}>
                     <input
                       type="checkbox"
@@ -533,7 +753,8 @@ export const EspelhoVendasTab: React.FC<Props> = ({ empreendimento: e, estrutura
                     Publicar
                   </label>
                 </th>
-                <th className="py-2 px-4 w-32">
+                <th className="relative overflow-hidden py-2 px-4 border-r border-gray-100">
+                  <cols.ResizeHandle colKey="vendavel" />
                   <label className="flex items-center gap-2 cursor-pointer"
                     title="Desligue para garagem, área comum, estacionamento e o que mais não é vendido — fica fora do VGV do estudo de viabilidade e não se publica">
                     <input
@@ -547,151 +768,44 @@ export const EspelhoVendasTab: React.FC<Props> = ({ empreendimento: e, estrutura
                     Vendável
                   </label>
                 </th>
-                <th className="py-2 px-4">Unidade</th>
+                {cabecalho('name', 'Unidade')}
                 {ehLote ? (
                   <>
-                    <th className="py-2 px-4">Quadra</th>
-                    <th className="py-2 px-4">Nº do lote</th>
-                    <th className="py-2 px-4">Área priv.</th>
+                    {cabecalho('quadra', 'Quadra')}
+                    {cabecalho('lote', 'Nº do lote')}
+                    {cabecalho('area', 'Área priv.')}
                   </>
                 ) : (
                   <>
-                    <th className="py-2 px-4">Torre</th>
-                    <th className="py-2 px-4">Pav.</th>
-                    <th className="py-2 px-4">Área priv.</th>
-                    <th className="py-2 px-4">Dormitórios</th>
-                    <th className="py-2 px-4">Vagas</th>
-                    <th className="py-2 px-4">Banheiros</th>
+                    {cabecalho('torre', 'Torre')}
+                    {cabecalho('floor', 'Pav.')}
+                    {cabecalho('area', 'Área priv.')}
+                    {cabecalho('bedrooms', 'Dormitórios')}
+                    {cabecalho('parking', 'Vagas')}
+                    {cabecalho('bathrooms', 'Banheiros')}
                   </>
                 )}
-                <th className="py-2 px-4">Status (Empr.)</th>
-                <th className="py-2 px-4">Status (Comercial)</th>
-                <th className="py-2 px-4 text-right text-table-header font-semibold text-gray-500">Ações</th>
+                {cabecalho('status', 'Status (Empr.)')}
+                {cabecalho('statusComercial', 'Status (Comercial)')}
+                <th aria-hidden="true" className="border-r border-gray-100"></th>
+                <th className="py-2 px-4 text-right text-table-header font-semibold text-gray-700">Ações</th>
               </tr>
             </thead>
-            <tbody>
-              {units.map(u => {
-                const snap = u.commercial_property_id ? commSnaps[u.commercial_property_id] : null;
-                const busy = busyId === u.id;
-                const isOrphan = !!u.commercial_property_id && !!orphanIds.has(u.commercial_property_id);
-                const published = !!snap || isOrphan;
-                const visible = isVisible(u);
-                const mappedStatus = snap ? mapCommercialToEmpr(snap.status) : null;
-                const isUnmappable = snap ? UNMAPPABLE_COMMERCIAL_STATUSES.has(snap.status) : false;
-                const statusDiverge = snap && !isUnmappable && mappedStatus !== u.status;
-                return (
-                  <tr key={u.id} className={`border-b border-gray-50 hover:bg-gray-50/30 ${isOrphan ? 'bg-rose-50/40' : ''}`}>
-                    <td className="py-2.5 px-4">
-                      {/* Switch sempre editável: é o estado desejado, não uma seleção.
-                          Anel âmbar marca a linha com alteração ainda não aplicada. 36×20 (TableSwitch)
-                          desde 21/11/2026 — o 44×24 feito à mão crescia mais que o texto da linha. */}
-                      <TableSwitch
-                        ariaLabel={`Publicar — ${u.name}`}
-                        checked={desiredIds.has(u.id)}
-                        disabled={!ehVendavel(u) && !desiredIds.has(u.id)}
-                        onChange={() => toggleDesired(u.id)}
-                        destaque={desiredIds.has(u.id) !== visible}
-                        title={!ehVendavel(u) && !desiredIds.has(u.id)
-                          ? `Não vendável: ligue "Vendável" para publicar "${u.name}"`
-                          : desiredIds.has(u.id)
-                          ? (visible
-                              ? `"${u.name}" está publicada e visível na Venda de Ativos`
-                              : `"${u.name}" será ${published ? 'reexibida (property sobrescrita, sem duplicar)' : 'publicada'} ao aplicar`)
-                          : (visible
-                              ? `"${u.name}" será ocultada da Venda de Ativos e do Portal ao aplicar — sem excluir nem desvincular`
-                              : `"${u.name}" não aparece nas telas de oferta`)}
-                      />
-                    </td>
-                    <td className="py-2.5 px-4">
-                      <TableSwitch
-                        ariaLabel={`Vendável — ${u.name}`}
-                        checked={ehVendavel(u)}
-                        onChange={() => void gravarVendavel([u], !ehVendavel(u))}
-                        onColor="peer-checked:bg-emerald-600"
-                        title={ehVendavel(u) ? `"${u.name}" entra no VGV do estudo de viabilidade` : `"${u.name}" fica fora do VGV (garagem, área comum…) e não se publica`}
-                      />
-                    </td>
-                    <td className="py-2.5 px-4 text-sm font-normal text-gray-700">{u.name}</td>
-                    {ehLote ? (
-                      <>
-                        <td className="py-2.5 px-4 text-sm font-normal text-gray-600">{u.quadra || '—'}</td>
-                        <td className="py-2.5 px-4 text-sm font-normal text-gray-600">{u.lote || '—'}</td>
-                        <td className="py-2.5 px-4 text-sm font-normal text-gray-600">{u.private_area != null ? `${u.private_area} m²` : '—'}</td>
-                      </>
-                    ) : (
-                      <>
-                        <td className="py-2.5 px-4 text-sm font-normal text-gray-600">{u._tower_name}</td>
-                        <td className="py-2.5 px-4 text-sm font-normal text-gray-600">{u.floor ?? '—'}</td>
-                        <td className="py-2.5 px-4 text-sm font-normal text-gray-600">{u.private_area != null ? `${u.private_area} m²` : '—'}</td>
-                        <td className="py-2.5 px-4 text-sm font-normal text-gray-600">{u.bedrooms ?? '—'}</td>
-                        <td className="py-2.5 px-4 text-sm font-normal text-gray-600">{u.parking_spaces ?? '—'}</td>
-                        <td className="py-2.5 px-4 text-sm font-normal text-gray-600">{u.bathrooms ?? '—'}</td>
-                      </>
-                    )}
-                    <td className="py-2.5 px-4">
-                      <span className={`text-sm font-normal ${textColor(UNIT_STATUS_STYLE[u.status])}`}>
-                        {UNIT_STATUS_LABEL[u.status]}
-                      </span>
-                    </td>
-                    <td className="py-2.5 px-4">
-                      {snap ? (
-                        <div className="flex items-center gap-1.5">
-                          <span className={`text-sm font-normal ${textColor(COMM_STATUS_STYLE[snap.status])}`}>
-                            {COMM_STATUS_LABEL[snap.status] || snap.status}
-                          </span>
-                          {isUnmappable && (
-                            <span title={`"${COMM_STATUS_LABEL[snap.status] || snap.status}" não tem equivalente em Empreendimento — ajuste manualmente`}>
-                              <AlertCircle className="w-3.5 h-3.5 text-orange-400" />
-                            </span>
-                          )}
-                          {statusDiverge && (
-                            <span title="Status diverge do Empreendimento — use 'Sync do Comercial' para atualizar">
-                              <AlertCircle className="w-3.5 h-3.5 text-amber-500" />
-                            </span>
-                          )}
-                          {!visible && (
-                            <span className="text-xs font-normal text-gray-400" title="Publicada, mas oculta na Venda de Ativos e no Portal do Corretor">
-                              · oculta
-                            </span>
-                          )}
-                        </div>
-                      ) : isOrphan ? (
-                        <span className="flex items-center gap-1.5 text-sm font-normal text-rose-600">
-                          <AlertCircle className="w-3.5 h-3.5" /> Vínculo quebrado
-                        </span>
-                      ) : (
-                        <span className="text-sm font-normal text-gray-400">Não publicado</span>
-                      )}
-                    </td>
-                    <td className="py-2.5 px-4 text-right">
-                      <div className="flex items-center justify-end gap-1.5">
-                        {busy ? (
-                          <Loader2 className="w-4 h-4 animate-spin text-blue-500" />
-                        ) : snap || isOrphan ? (
-                          <ActionIconButton
-                            kind="delete"
-                            icon={<Unlink className="w-4 h-4" />}
-                            title={isOrphan ? 'Remover vínculo quebrado' : 'Desvincular do Comercial'}
-                            onClick={() => handleUnlink(u)}
-                          />
-                        ) : (
-                          /* §9: ação dominante da linha = botão de texto, não ícone */
-                          <button
-                            onClick={() => handlePublish(u)}
-                            className="text-blue-600 hover:text-blue-800 text-sm font-medium p-1.5 hover:bg-blue-50 rounded-lg transition-all"
-                            title="Publicar no Comercial"
-                          >
-                            Publicar
-                          </button>
-                        )}
-                      </div>
-                    </td>
-                  </tr>
-                );
-              })}
+            <tbody className="divide-y divide-gray-200">
+              {grupos.map(g => (
+                <React.Fragment key={g.key}>
+                  {agrupamento.agrupando && (
+                    <LinhaDeGrupo grupo={g} recolhido={agrupamento.recolhidos.has(g.key)} colSpan={colunasDaTabela.length + 2}
+                      onAlternar={agrupamento.alternar} tituloTotal="Soma do preço de tabela das unidades do grupo (o do Comercial, quando publicada)" />
+                  )}
+                  {!agrupamento.recolhidos.has(g.key) && g.itens.map(renderLinha)}
+                </React.Fragment>
+              ))}
             </tbody>
           </table>
+          </div>
         </div>
+        </>
       )}
 
       {units.length === 0 && (

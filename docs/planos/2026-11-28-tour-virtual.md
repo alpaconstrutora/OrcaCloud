@@ -20,6 +20,7 @@ página. Tudo local e grátis (Blender 5.3 + ComfyUI, RTX 4060 Ti 8 GB).
 | 28/11/2026 | Em que tela o tour aparece? | **Ficha da unidade** (Espelho de Vendas, Portais do Corretor e do Investidor), por tipologia |
 | 28/11/2026 | De onde vêm os arquivos do tour? | **Renderização pelo app**: o app pede, um trabalhador neste PC gera e devolve |
 | 28/11/2026 | Qual caso real valida a 1ª versão? | **Uma tipologia do Garden** |
+| 28/11/2026 | (A1) Credencial do trabalhador | **Usuário próprio**, nunca a service_role ("SIM") |
 | 28/11/2026 | (A3) Qual estudo/tipologia? | **"Teste 01", Tipo 1** ("Posso usar o Tipo 1") → unidade **004**, térreo da Torre A, 8 ambientes, ~78 m² |
 
 ## O que já existe (conferido em 28/11/2026)
@@ -105,7 +106,18 @@ própria do usuário (cada uma).
   do alvo; cômodo estreito = câmera na ponta. ⚠️ O estudo tem UMA janela (cozinha): descrição só fala em janela onde
   a planta tem — a IA não pode vender janela que o projeto não tem.
 - [x] T0 — concluída 28/11/2026. Unidade 004 (Tipo 1) virou tour **sozinha, a partir do `draft_payload`**: 8 fotos (~30 s cada) + passeio na sala (~4,5 min). Régua: irregularidade 0,02; ciclo de 3 uniforme; estourado 0,0%; detalhe mantido da foto 0,91 (critério novo `medir <mp4> <foto>` ≥ 0,6 — "nitidez ≥ 150" não serve para cômodo de paredes lisas: a sala dá 20 sem estar embaçada); câmeras com folga 0,48–1,23 m (circulação 0,48, corredor de 1 m). Mais 3 defeitos corrigidos: (4) bloco reto virava caixote → móveis = os mesmos modelos Kenney (CC0) do 3D da Planta (`utils/blueprintModelos3d.ts`); (5) a IA inventa janela em parede lisa mesmo com "no windows" e `evitar` → o `tour.py` detecta mancha clara onde a maquete é parede e preenche com a parede de volta (refazer pela IA deixava remendo); (6) caminho relativo ao Blender gravou em `C:\_conferencia` (a pasta ficou para o usuário apagar — a trava de segurança barrou a remoção). **O tour revelou o desenho, não o corrigiu**: o kit pôs o sofá de costas para o rack, a varanda não tem abertura nem guarda-corpo, a unidade tem uma única janela (cozinha) — conferir na Planta.
-- [ ] T1 · [ ] T2 · [ ] T3 · [ ] T4 · [ ] T5 · [ ] T6 — próximas; T2 e T3 dependem de A1 (credencial) e T4 de A2
+- [ ] T2 — código pronto, **migration NÃO aplicada** (aguarda autorização própria do usuário):
+  `supabase/migrations/aplicar_20271128970000_tour_virtual.sql` + `__tests__/tourVirtualMigration.test.ts`
+  (8 casos) — verdes junto com `segurancaMigrations` e `migrationsPrefixo` (24/24). Desenho: o decorado ganha papel
+  MAQUETE/PASSEIO e origem TOUR (as funções dos portais NÃO são reescritas: já entregam todas as linhas; a ficha
+  atual só lê CORTE/AMBIENTE — `espelhoDecoradoDaTipologia.ts:113` — e ignora o resto até a T5); bucket aceita
+  video/mp4; fila `tour_virtual_pedidos` (org vem do empreendimento por gatilho, status só pelas RPCs);
+  `tour_virtual_trabalhadores` sem policy; RPCs `fn_tour_pegar_pedido/concluir/falhar` com o portão dentro;
+  storage do trabalhador só na pasta `…/decorado/tour/{pedido}/` de pedido GERANDO dele.
+- [ ] T3 — `C:\Dlender	our-virtual	rabalhador.py` pronto (configurar · entrar · rodar · uma-vez; sessão
+  renovável em %APPDATA%, senha nunca guardada); preparação do pedido provada offline igual à T0. FALTA: a conta
+  do trabalhador (o usuário cria e define a senha), incluí-la em `tour_virtual_trabalhadores` e um pedido real.
+- [ ] T1 · [ ] T4 · [ ] T5 · [ ] T6 — T4 depende de A2
 
 ## Riscos conhecidos
 - **Fantasma** onde a foto não coincide com a maquete (81% das bordas no melhor caso): aparece na borda de móveis

@@ -50,7 +50,7 @@ vi.mock('../lib/supabase', () => {
 });
 
 const s = vi.hoisted(() => ({
-    get: vi.fn(), salvar: vi.fn(), enviarParaAprovacao: vi.fn(), retirarDaAprovacao: vi.fn(), listAssinaturas: vi.fn(async () => []),
+    get: vi.fn(), salvar: vi.fn(), remove: vi.fn(), enviarParaAprovacao: vi.fn(), retirarDaAprovacao: vi.fn(), listAssinaturas: vi.fn(async () => []),
     modeloGet: vi.fn(), modeloList: vi.fn(), getById: vi.fn(), uploadDocumento: vi.fn(),
     montarContexto: vi.fn(), arquivar: vi.fn(), valoresDaNumeracao: vi.fn(async () => ({})), urlDoPdf: vi.fn(), cancelarOficio: vi.fn(),
 }));
@@ -58,7 +58,7 @@ const s = vi.hoisted(() => ({
 vi.mock('../services/docGenDocumentoService', async (importOriginal) => ({
     ...(await importOriginal<typeof import('../services/docGenDocumentoService')>()),
     docGenDocumentoService: {
-        get: s.get, salvar: s.salvar, enviarParaAprovacao: s.enviarParaAprovacao,
+        get: s.get, salvar: s.salvar, remove: s.remove, enviarParaAprovacao: s.enviarParaAprovacao,
         retirarDaAprovacao: s.retirarDaAprovacao, listAssinaturas: s.listAssinaturas,
     },
 }));
@@ -76,6 +76,7 @@ vi.mock('../services/docGen/emissao', async (importOriginal) => ({
 
 import {
     editalDaAssembleia, gravarDadosDoEdital, emitirEditalDaAssembleia, enviarEditalParaAprovacao, cancelarEditalDaAssembleia,
+    excluirRascunhoDoEdital, comErroLegivel,
 } from '../services/docGen/emissaoEdital';
 import { ErroAssembleia } from '../services/condominioAssembleiaService';
 import { modeloPadraoDoEdital } from '../services/docGen/modeloPadraoEdital';
@@ -119,7 +120,9 @@ function doc(over: Partial<DocGenDocumento> = {}): DocGenDocumento {
 const ops = (c: Chamada) => c.ops.map(o => o.op);
 
 /** Banco falso: assembleia a1 (rascunho), edital `docId` (ou nenhum), linha EDITAL publicada (ou não). */
-function banco(o: { docId?: string | null; editalDocumentoId?: string | null; publicadoDe?: string | null; linhaEdital?: string | null } = {}) {
+function banco(o: { docId?: string | null; editalDocumentoId?: string | null; publicadoDe?: string | null; linhaEdital?: string | null;
+    orgSemContato?: boolean; linhaDepois?: string | null } = {}) {
+    let leiturasDaLinha = 0;
     m.responder = (c) => {
         if (c.tabela === 'condominio_assembleias') {
             return { data: { id: 'a1', status: 'RASCUNHO', titulo: 'Instalação', empreendimento_id: 'emp1',
@@ -127,14 +130,17 @@ function banco(o: { docId?: string | null; editalDocumentoId?: string | null; pu
         }
         if (c.tabela === 'doc_gen_documentos') return { data: o.docId ? [{ id: o.docId }] : [], error: null };
         if (c.tabela === 'organizations') {
-            return { data: { id: 'org-condo', name: 'Condomínio Bella Vista (operação)', email: 'adm@alpa.com', phone: '(11) 4000-0000' }, error: null };
+            return { data: o.orgSemContato ? { id: 'org-condo', name: 'Condomínio Bella Vista (operação)', email: null, phone: null }
+                : { id: 'org-condo', name: 'Condomínio Bella Vista (operação)', email: 'adm@alpa.com', phone: '11940000000' }, error: null };
         }
-        if (c.tabela === 'clients') return { data: { name: 'Maria Síndica' }, error: null };
+        if (c.tabela === 'clients') return { data: { name: 'Maria Síndica', email: 'maria@bellavista.com', phone: '35999055003' }, error: null };
         if (c.tabela === 'condominio_documentos') {
             if (c.ops.some(x => x.op === 'maybeSingle')) {
                 return { data: o.editalDocumentoId ? { id: o.editalDocumentoId, doc_gen_documento_id: o.publicadoDe ?? null } : null, error: null };
             }
-            return { data: o.linhaEdital ? [{ id: o.linhaEdital }] : [], error: null };
+            leiturasDaLinha += 1;
+            const linha = leiturasDaLinha > 1 && o.linhaDepois ? o.linhaDepois : o.linhaEdital;
+            return { data: linha ? [{ id: linha }] : [], error: null };
         }
         return { data: [], error: null };
     };
@@ -165,7 +171,8 @@ describe('editalDaAssembleia — situação e sugestões', () => {
         // Síndica com mandato vigente: ela convoca; o contato é o da org que opera o condomínio.
         expect(sug.convocante).toBe('Maria Síndica');
         expect(sug.qualificacao).toBe('síndico(a) do condomínio');
-        expect(sug.contato).toBe('(11) 4000-0000 · adm@alpa.com');
+        // Telefone formatado (formatarTelefoneBR): '11940000000' → '(11) 94000-0000'.
+        expect(sug.contato).toBe('(11) 94000-0000 · adm@alpa.com');
         expect(sug.entrega.startsWith(hojeEmBrasilia().split('-').reverse().join('/'))).toBe(true);
         // A organização lida é a do condomínio, nunca a do empreendimento.
         const org = m.chamadas.find(c => c.tabela === 'organizations')!;
@@ -293,7 +300,7 @@ describe('emitirEditalDaAssembleia — número, GED, documentos do condomínio, 
     it('campo livre vazio recusa ANTES do número (o banco não confere campo livre)', async () => {
         banco({ docId: 'd1' });
         s.get.mockResolvedValue(doc({ conteudo: { ...PREENCHIDO, contato: texto('') } }));
-        await expect(emitirEditalDaAssembleia('a1')).rejects.toThrow(/Preencha os dados do edital: Telefone e e-mail/);
+        await expect(emitirEditalDaAssembleia('a1', 1)).rejects.toThrow(/Preencha os dados do edital: Telefone e e-mail/);
         expect(m.rpcs).toEqual([]);
         expect(s.arquivar).not.toHaveBeenCalled();
     });
@@ -301,7 +308,7 @@ describe('emitirEditalDaAssembleia — número, GED, documentos do condomínio, 
     it('modelo que exige aprovação e edital não aprovado: recusa antes do número', async () => {
         banco({ docId: 'd1' });
         s.get.mockResolvedValue(doc({ conteudo: PREENCHIDO, exige_aprovacao: true }));
-        await expect(emitirEditalDaAssembleia('a1')).rejects.toThrow(/exige aprovação/);
+        await expect(emitirEditalDaAssembleia('a1', 1)).rejects.toThrow(/exige aprovação/);
         expect(m.rpcs).toEqual([]);
     });
 
@@ -315,7 +322,7 @@ describe('emitirEditalDaAssembleia — número, GED, documentos do condomínio, 
         s.arquivar.mockImplementation(async () => { m.ordem.push('ged'); return { documento: { ...emitido, ged_document_id: 'g1' }, arquivo: pdf }; });
         s.uploadDocumento.mockImplementation(async () => { m.ordem.push('upload'); return { id: 'cd1' }; });
 
-        await emitirEditalDaAssembleia('a1');
+        await emitirEditalDaAssembleia('a1', 1);
 
         expect(m.ordem).toEqual(['rpc:doc_gen_emitir', 'ged', 'upload', 'rpc:condominio_assembleia_vincular_edital']);
         expect(m.rpcs[0]).toEqual({ fn: 'doc_gen_emitir', args: { p_documento_id: 'd1', p_values: { EMPREENDIMENTO: 'BV' } } });
@@ -324,7 +331,8 @@ describe('emitirEditalDaAssembleia — número, GED, documentos do condomínio, 
         // GED: pasta Condomínios/<condomínio>/Editais/<ano>, com o modelo do edital.
         const [id, deps] = s.arquivar.mock.calls[0];
         expect(id).toBe('d1');
-        expect(deps.caminhoNoGed).toEqual(['Condomínios', 'Bella Vista', 'Editais', '2026']);
+        // Decisão 28/11: o nome do condomínio nos documentos (razão social, senão o cadastro).
+        expect(deps.caminhoNoGed).toEqual(['Condomínios', 'Condomínio Residencial Bella Vista', 'Editais', '2026']);
         expect(deps.modelo.id).toBe('m1');
         expect(deps.organization?.id).toBe('org-condo');
         // O MESMO PDF nos documentos do condomínio: EDITAL, visível no portal, ligado ao edital numerado.
@@ -341,7 +349,7 @@ describe('emitirEditalDaAssembleia — número, GED, documentos do condomínio, 
             emitido_em: '2026-11-28T15:00:00Z', ged_document_id: 'g1', ged_version_id: 'v1' });
         s.get.mockResolvedValue(emitido);
         s.arquivar.mockResolvedValue({ documento: emitido, arquivo: null });
-        await emitirEditalDaAssembleia('a1');
+        await emitirEditalDaAssembleia('a1', 1);
         expect(m.rpcs.map(r => r.fn)).toEqual(['condominio_assembleia_vincular_edital']);
         expect(m.rpcs[0].args).toEqual({ p_assembleia: 'a1', p_documento: 'cd-existente' });
         expect(s.uploadDocumento).not.toHaveBeenCalled();
@@ -358,7 +366,7 @@ describe('emitirEditalDaAssembleia — número, GED, documentos do condomínio, 
         const fetchOriginal = globalThis.fetch;
         globalThis.fetch = vi.fn(async () => new Response(new Blob([new Uint8Array([1, 2, 3])]), { status: 200 })) as typeof fetch;
         try {
-            await emitirEditalDaAssembleia('a1');
+            await emitirEditalDaAssembleia('a1', 1);
         } finally {
             globalThis.fetch = fetchOriginal;
         }
@@ -374,7 +382,7 @@ describe('emitirEditalDaAssembleia — número, GED, documentos do condomínio, 
         banco({ docId: 'd1' });
         s.get.mockResolvedValue(doc({ conteudo: PREENCHIDO }));
         m.respostaRpc = () => ({ data: null, error: { code: 'P0001', hint: 'edital_em_aprovacao', message: 'x' } });
-        const erro = await emitirEditalDaAssembleia('a1').catch(e => e);
+        const erro = await emitirEditalDaAssembleia('a1', 1).catch(e => e);
         expect(erro).toBeInstanceOf(ErroAssembleia);
         expect(erro.message).toMatch(/em aprovação/);
         expect(s.arquivar).not.toHaveBeenCalled();
@@ -383,7 +391,7 @@ describe('emitirEditalDaAssembleia — número, GED, documentos do condomínio, 
     it('edital de outra organização (o condomínio mudou de operadora): recusa antes de numerar', async () => {
         banco({ docId: 'd1' });
         s.get.mockResolvedValue(doc({ conteudo: PREENCHIDO, organization_id: 'org-construtora' }));
-        await expect(emitirEditalDaAssembleia('a1')).rejects.toThrow(/não é da organização que opera o condomínio/);
+        await expect(emitirEditalDaAssembleia('a1', 1)).rejects.toThrow(/não é da organização que opera o condomínio/);
         expect(m.rpcs).toEqual([]);
     });
 });
@@ -409,5 +417,88 @@ describe('aprovação e cancelamento', () => {
         s.get.mockResolvedValue(emitido);
         await cancelarEditalDaAssembleia('a1', ' mudar a data ');
         expect(s.cancelarOficio).toHaveBeenCalledWith(emitido, 'mudar a data');
+    });
+});
+
+describe('revisão E4 r1', () => {
+    it('emitir recusa ANTES do número quando a versão mudou no meio (síndica ou pauta)', async () => {
+        banco({ docId: 'd1' });
+        s.get.mockResolvedValue(doc({ conteudo: PREENCHIDO, versao: 5 }));
+        const erro = await emitirEditalDaAssembleia('a1', 4).catch(e => e);
+        expect(erro).toBeInstanceOf(ErroAssembleia);
+        expect(erro.hint).toBe('edital_versao_desatualizada');
+        expect(m.rpcs).toEqual([]);
+        expect(s.arquivar).not.toHaveBeenCalled();
+        // Já emitido: publicar de novo não depende da versão (o texto está congelado).
+        const emitido = doc({ conteudo: PREENCHIDO, status: 'EMITIDO', numero: 'ED-001/2026', versao: 5, ged_document_id: 'g1' });
+        s.get.mockResolvedValue(emitido);
+        banco({ docId: 'd1', linhaEdital: 'cd1' });
+        s.arquivar.mockResolvedValue({ documento: emitido, arquivo: null });
+        await emitirEditalDaAssembleia('a1', 4);
+        expect(m.rpcs.map(r => r.fn)).toEqual(['condominio_assembleia_vincular_edital']);
+    });
+
+    it('dois publicando juntos: o 23505 do índice único relê a linha que o outro gravou', async () => {
+        banco({ docId: 'd1', linhaEdital: null, linhaDepois: 'cd-do-outro' });
+        const emitido = doc({ conteudo: PREENCHIDO, status: 'EMITIDO', numero: 'ED-001/2026', data_documento: '2026-11-28',
+            emitido_em: '2026-11-28T15:00:00Z', ged_document_id: 'g1' });
+        s.get.mockResolvedValue(emitido);
+        s.arquivar.mockResolvedValue({ documento: emitido, arquivo: new File([new Uint8Array([1])], 'x.pdf', { type: 'application/pdf' }) });
+        s.uploadDocumento.mockRejectedValue(new Error('Falha ao cadastrar o documento: duplicate key value violates unique constraint "condominio_documentos_um_pdf_por_edital"'));
+        await emitirEditalDaAssembleia('a1', 1);
+        expect(m.rpcs.at(-1)).toEqual({ fn: 'condominio_assembleia_vincular_edital', args: { p_assembleia: 'a1', p_documento: 'cd-do-outro' } });
+    });
+
+    it('upload que falha sem outra linha gravada: o erro sobe (nada vincula)', async () => {
+        banco({ docId: 'd1' });
+        const emitido = doc({ conteudo: PREENCHIDO, status: 'EMITIDO', numero: 'ED-001/2026', ged_document_id: 'g1' });
+        s.get.mockResolvedValue(emitido);
+        s.arquivar.mockResolvedValue({ documento: emitido, arquivo: new File([new Uint8Array([1])], 'x.pdf', { type: 'application/pdf' }) });
+        s.uploadDocumento.mockRejectedValue(new Error('Falha ao enviar o arquivo: rede'));
+        await expect(emitirEditalDaAssembleia('a1', 1)).rejects.toThrow('Falha ao enviar o arquivo: rede');
+        expect(m.rpcs).toEqual([]);
+    });
+
+    it('contato: sem telefone e e-mail da org, o do síndico com mandato (formatado)', async () => {
+        banco({ orgSemContato: true });
+        const e = await editalDaAssembleia('a1');
+        expect(e.campos.find(c => c.nome === 'contato')!.sugestao).toBe('(35) 99905-5003 · maria@bellavista.com');
+    });
+
+    it('síndico sem datas de mandato conta como vigente', async () => {
+        banco();
+        s.getById.mockResolvedValue({ ...EMP, sindico_mandato_inicio: null, sindico_mandato_fim: null });
+        const e = await editalDaAssembleia('a1');
+        expect(e.campos.find(c => c.nome === 'convocante')!.sugestao).toBe('Maria Síndica');
+    });
+
+    it('excluir rascunho: só rascunho fora de aprovação; apaga pelo docGenDocumentoService', async () => {
+        banco({ docId: 'd1' });
+        s.get.mockResolvedValue(doc({ approval_status: 'PENDENTE' }));
+        expect((await excluirRascunhoDoEdital('a1').catch(e => e)).hint).toBe('edital_em_aprovacao');
+        s.get.mockResolvedValue(doc({ status: 'EMITIDO', numero: 'ED-001/2026' }));
+        expect((await excluirRascunhoDoEdital('a1').catch(e => e)).hint).toBe('edital_nao_editavel');
+        expect(s.remove).not.toHaveBeenCalled();
+        s.get.mockResolvedValue(doc());
+        await excluirRascunhoDoEdital('a1');
+        expect(s.remove).toHaveBeenCalledWith('d1');
+    });
+
+    it('a frase do rascunho de outra organização aponta para o botão', async () => {
+        banco({ docId: 'd1' });
+        s.get.mockResolvedValue(doc({ conteudo: PREENCHIDO, organization_id: 'org-construtora' }));
+        await expect(emitirEditalDaAssembleia('a1', 1)).rejects.toThrow('use "Excluir rascunho do edital" (seção Edital e ata)');
+    });
+
+    it('comErroLegivel: erro do PostgREST (objeto simples) vira ErroAssembleia com a frase', async () => {
+        const e1 = await comErroLegivel(async () => { throw { code: '42501', message: 'permission denied for table x' }; }).catch(e => e);
+        expect(e1).toBeInstanceOf(Error);
+        expect(e1.message).toBe('Sem permissão neste condomínio.');
+        const e2 = await comErroLegivel(async () => { throw { code: 'P0001', hint: 'edital_em_aprovacao', message: 'x' }; }).catch(e => e);
+        expect(e2.message).toMatch(/em aprovação/);
+        const e3 = await comErroLegivel(async () => { throw { code: 'XX', message: 'texto do banco' }; }).catch(e => e);
+        expect(e3.message).toBe('texto do banco');
+        const original = new Error('já é Error');
+        expect(await comErroLegivel(async () => { throw original; }).catch(e => e)).toBe(original);
     });
 });

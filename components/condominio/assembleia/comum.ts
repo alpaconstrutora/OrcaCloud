@@ -31,6 +31,16 @@ export const BOTAO_SECUNDARIO = 'flex items-center gap-1.5 h-9 px-3.5 bg-white b
     + 'rounded-[6px] hover:bg-gray-50 font-medium text-[13px] transition-all active:scale-95 shrink-0 whitespace-nowrap '
     + 'disabled:opacity-50 disabled:cursor-not-allowed disabled:active:scale-100';
 export const BOTAO_VOLTAR = 'h-9 px-3.5 rounded-[6px] text-sm font-medium text-gray-600 hover:bg-gray-100 transition-all';
+/**
+ * Texto de um erro para a tela. O PostgREST devolve OBJETO simples (`{ code, message, hint }`),
+ * não `Error` — `instanceof Error` sozinho trocaria a frase do banco pelo texto padrão (E4).
+ */
+export function mensagemDoErro(e: unknown, padrao: string): string {
+    if (e instanceof Error) return e.message || padrao;
+    const m = e && typeof e === 'object' ? (e as { message?: unknown }).message : null;
+    return typeof m === 'string' && m.trim() ? m : padrao;
+}
+
 /** Motivo de botão desligado — à vista, não só no `title` (regra do usuário). */
 export const MOTIVO = 'text-xs text-amber-700';
 export const CARD = 'bg-white p-6 rounded-[10px] border border-gray-100 shadow-sm space-y-4';

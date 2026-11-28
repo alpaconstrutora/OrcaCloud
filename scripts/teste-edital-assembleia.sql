@@ -320,6 +320,13 @@ BEGIN
     END;
     INSERT INTO public.condominio_documentos (empreendimento_id, organization_id, titulo, categoria, url, doc_gen_documento_id)
     VALUES (e, org_x, 'Edital ED-001', 'EDITAL', 'https://exemplo.invalid/ed1.pdf', ed1) RETURNING id INTO pdf1;
+    -- E4 r1: um PDF publicado por edital numerado (índice único).
+    BEGIN
+        INSERT INTO public.condominio_documentos (empreendimento_id, organization_id, titulo, categoria, url, doc_gen_documento_id)
+        VALUES (e, org_x, 'Edital ED-001 (2ª)', 'EDITAL', 'https://exemplo.invalid/ed1b.pdf', ed1);
+        RAISE EXCEPTION 'FALHOU: segundo PDF publicado para o mesmo edital aceito';
+    EXCEPTION WHEN unique_violation THEN NULL;
+    END;
     PERFORM pg_temp.ok(m, format('SELECT public.condominio_assembleia_vincular_edital(%L, %L)::text', a, pdf1), 'vincular o PDF do ED-001');
 
     -- ═══ "edital emitido trava o rascunho" ═════════════════════════════════

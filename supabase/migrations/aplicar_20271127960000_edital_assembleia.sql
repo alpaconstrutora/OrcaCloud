@@ -204,7 +204,10 @@ COMMENT ON COLUMN public.condominio_documentos.doc_gen_documento_id IS
 ALTER TABLE public.condominio_documentos DROP CONSTRAINT IF EXISTS condominio_documentos_doc_gen_so_edital;
 ALTER TABLE public.condominio_documentos ADD CONSTRAINT condominio_documentos_doc_gen_so_edital
     CHECK (doc_gen_documento_id IS NULL OR categoria = 'EDITAL');
-CREATE INDEX IF NOT EXISTS idx_condominio_documentos_doc_gen
+-- E4 r1 (28/11): no máximo UM PDF publicado por edital numerado — dois cliques ou duas abas
+-- publicando juntos não criam duas linhas (o segundo recebe 23505 e relê a do primeiro).
+DROP INDEX IF EXISTS public.idx_condominio_documentos_doc_gen;
+CREATE UNIQUE INDEX IF NOT EXISTS condominio_documentos_um_pdf_por_edital
     ON public.condominio_documentos (doc_gen_documento_id) WHERE doc_gen_documento_id IS NOT NULL;
 
 -- ═══ BLOCO 3 — auxiliares do edital ══════════════════════════════════════════

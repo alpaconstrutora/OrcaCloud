@@ -138,9 +138,9 @@ export interface ApprovalPendingSummary {
  * assembleia é a mesma entidade, mas não é um ofício. Lê o TIPO dos documentos da fila (uma
  * consulta, só quando há documento) e troca a origem do edital por EDITAL_ASSEMBLEIA (o rótulo
  * do tipo e da origem sai de utils/filaAprovacao). Falhar a leitura não derruba a fila: fica
- * como veio.
+ * como veio. A Central (bootstrap) usa o mesmo — o edital sai igual nos dois caminhos.
  */
-async function marcarEditais(itens: ActionQueueItem[]): Promise<ActionQueueItem[]> {
+export async function marcarEditais(itens: ActionQueueItem[]): Promise<ActionQueueItem[]> {
     const ids = itens.filter(i => i.entity === 'doc_gen_documento').map(i => i.id);
     if (ids.length === 0) return itens;
     let data: unknown;

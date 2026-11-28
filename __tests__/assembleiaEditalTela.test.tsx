@@ -94,6 +94,7 @@ function opsFalso(a: Assembleia, ed: EditalDaAssembleia | null, extra: Partial<O
         enviarEditalParaAprovacao: vi.fn(async () => ({ ...ed, estado: 'EM_APROVACAO' as const })),
         retirarEditalDaAprovacao: vi.fn(async () => ({ ...ed, estado: 'RASCUNHO' as const })),
         cancelarEdital: vi.fn(async () => edital()),
+        excluirRascunhoDoEdital: vi.fn(async () => edital()),
     } : {};
     return { ...base, ...comEdital, ...extra } as typeof base & typeof comEdital & OperacoesAssembleia;
 }
@@ -124,7 +125,7 @@ describe('Convocar exige o edital emitido e publicado (motivo à vista)', () => 
         expect(await screen.findByText('Publique o PDF do edital ED-001/2026 antes de convocar (seção Edital e ata).')).toBeInTheDocument();
         expect(screen.getByRole('button', { name: 'Convocar' })).toBeDisabled();
         fireEvent.click(screen.getByRole('button', { name: 'Publicar o edital' }));
-        await waitFor(() => expect(ops.emitirEdital).toHaveBeenCalledWith('a1'));
+        await waitFor(() => expect(ops.emitirEdital).toHaveBeenCalledWith('a1', 2));
         await waitFor(() => expect(screen.getByRole('button', { name: 'Convocar' })).toBeEnabled());
     });
 
@@ -177,7 +178,8 @@ describe('caixa "Dados do edital"', () => {
         await waitFor(() => expect(emitir).toBeEnabled());
         fireEvent.click(emitir);
         fireEvent.click(within(await screen.findByRole('dialog')).getByRole('button', { name: 'Emitir edital' }));
-        await waitFor(() => expect(ops.emitirEdital).toHaveBeenCalledWith('a1'));
+        // Emite a versão que a gravação devolveu (3 → 4), não a de antes.
+        await waitFor(() => expect(ops.emitirEdital).toHaveBeenCalledWith('a1', 4));
         expect(ops.gravarDadosDoEdital).toHaveBeenCalledWith('a1', {
             convocante: 'Alpa Construtora', qualificacao: 'síndico(a) do condomínio',
             entrega: '28/11/2026, pelo Portal do Cliente', contato: '(11) 4000-0000 · adm@alpa.com',
@@ -291,5 +293,62 @@ describe('cancelar o edital emitido (para mudar a assembleia)', () => {
         const dialogo = screen.getByRole('dialog');
         fireEvent.click(within(dialogo).getByRole('button', { name: 'Cancelar edital' }));
         await waitFor(() => expect(ops.cancelarEdital).toHaveBeenCalledWith('a1', expect.any(String)));
+    });
+});
+
+describe('revisão E4 r1', () => {
+    const preenchido = (over: Partial<EditalDaAssembleia> = {}) => edital({ estado: 'RASCUNHO', documentoId: 'd1', versao: 6,
+        campos: CAMPOS.map(c => ({ ...c, texto: c.sugestao || 'síndico(a)', sugestao: '' })), ...over });
+
+    it('emitir sem mudar a caixa manda a versão que a tela mostrou', async () => {
+        const ops = opsFalso(assembleia(), preenchido());
+        montar(ops);
+        const c = await caixa();
+        fireEvent.click(within(c).getByRole('button', { name: 'Emitir edital' }));
+        fireEvent.click(within(await screen.findByRole('dialog')).getByRole('button', { name: 'Emitir edital' }));
+        await waitFor(() => expect(ops.emitirEdital).toHaveBeenCalledWith('a1', 6));
+        expect(ops.gravarDadosDoEdital).not.toHaveBeenCalled();
+    });
+
+    it('erro do PostgREST (objeto simples, não Error) mostra a frase do banco, não o texto padrão', async () => {
+        const ops = opsFalso(assembleia(), preenchido(), {
+            emitirEdital: vi.fn(async () => { throw { code: '42501', message: 'new row violates row-level security policy' }; }),
+        });
+        montar(ops);
+        const c = await caixa();
+        fireEvent.click(within(c).getByRole('button', { name: 'Emitir edital' }));
+        fireEvent.click(within(await screen.findByRole('dialog')).getByRole('button', { name: 'Emitir edital' }));
+        expect(await screen.findByRole('alert')).toHaveTextContent('new row violates row-level security policy');
+    });
+
+    it('"Excluir rascunho do edital" pede confirmação (sem window.confirm) e chama ops', async () => {
+        const nativo = vi.spyOn(window, 'confirm');
+        const ops = opsFalso(assembleia(), preenchido());
+        montar(ops);
+        const c = await caixa();
+        fireEvent.click(within(c).getByRole('button', { name: 'Excluir rascunho do edital' }));
+        const dialogo = await screen.findByRole('dialog');
+        expect(within(dialogo).getByText(/O rascunho \(sem número\)/)).toBeInTheDocument();
+        fireEvent.click(within(dialogo).getByRole('button', { name: 'Excluir rascunho' }));
+        await waitFor(() => expect(ops.excluirRascunhoDoEdital).toHaveBeenCalledWith('a1'));
+        expect(nativo).not.toHaveBeenCalled();
+        nativo.mockRestore();
+    });
+
+    it('excluir que falha mostra o erro no card', async () => {
+        const ops = opsFalso(assembleia(), preenchido(), {
+            excluirRascunhoDoEdital: vi.fn(async () => { throw new Error('Só rascunho pode ser excluído.'); }),
+        });
+        montar(ops);
+        const c = await caixa();
+        fireEvent.click(within(c).getByRole('button', { name: 'Excluir rascunho do edital' }));
+        fireEvent.click(within(await screen.findByRole('dialog')).getByRole('button', { name: 'Excluir rascunho' }));
+        expect(await screen.findByRole('alert')).toHaveTextContent('Só rascunho pode ser excluído.');
+    });
+
+    it('sem rascunho gravado (A_CRIAR) não oferece excluir', async () => {
+        montar(opsFalso(assembleia(), edital()));
+        const c = await caixa();
+        expect(within(c).queryByRole('button', { name: 'Excluir rascunho do edital' })).not.toBeInTheDocument();
     });
 });

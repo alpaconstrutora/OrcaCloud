@@ -102,8 +102,8 @@ export interface FatosDoEdital {
      * — quem institui o condomínio, e portanto convoca a assembleia de instalação.
      */
     operadoraEhDoEmpreendimento: boolean;
-    /** Síndico com mandato vigente hoje (Brasília). */
-    sindico: { nome: string } | null;
+    /** Síndico com mandato vigente hoje (Brasília; sem datas = vigente). */
+    sindico: { nome: string; email?: string | null; telefone?: string | null } | null;
     /** Hoje em Brasília, `YYYY-MM-DD`. */
     hoje: string;
 }
@@ -119,11 +119,14 @@ export interface FatosDoEdital {
  *   organização que opera é a do empreendimento; senão, em branco (o rótulo do campo diz as opções);
  * - entrega: a data de hoje e o caminho que o app faz (o PDF nos documentos do condomínio,
  *   visível no portal, e o aviso no mural ao convocar);
- * - contato: telefone e e-mail da organização que opera o condomínio.
+ * - contato: telefone e e-mail da organização que opera o condomínio (espelho da matriz); sem
+ *   nenhum dos dois, os do síndico com mandato (decisão por analogia, 28/11 — o app já os tem).
+ *   Telefone já chega formatado por quem chama (formatarTelefoneBR).
  */
 export function sugestoesDoEdital(f: FatosDoEdital): Record<string, string> {
     const org = f.organizacao;
-    const contato = [org?.telefone?.trim(), org?.email?.trim()].filter(Boolean).join(' · ');
+    const juntar = (tel?: string | null, email?: string | null) => [tel?.trim(), email?.trim()].filter(Boolean).join(' · ');
+    const contato = juntar(org?.telefone, org?.email) || juntar(f.sindico?.telefone, f.sindico?.email);
     return {
         convocante: f.sindico?.nome?.trim() || org?.nome?.trim() || '',
         qualificacao: f.sindico?.nome?.trim()

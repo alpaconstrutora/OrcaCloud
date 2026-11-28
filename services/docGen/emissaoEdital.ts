@@ -10,6 +10,7 @@ import type { Organization } from '../../types/users';
 import { orgDoCondominio } from '../../utils/orgDoCondominio';
 import { hojeEmBrasilia, mandatoVigente } from '../../utils/mandatoSindico';
 import { nomeDoCondominioNosDocumentos } from '../../utils/condominioIdentidade';
+import { formatarTelefoneBR } from '../../utils/reciboRecebimento';
 import { camposLivresDoModelo } from './motorRender';
 import { validarDocumento } from './validarDocumento';
 import { montarContexto, valoresDoDocumento, type DepsContexto } from './resolverContexto';
@@ -58,6 +59,24 @@ interface Base {
 
 function falhar(error: { message: string; code?: string; hint?: string; details?: string }): never {
     throw new ErroAssembleia(error);
+}
+
+/**
+ * Erro do PostgREST chega como objeto simples (`{ code, message, hint }`), não `Error` — o
+ * docGenDocumentoService e o docGenModeloService o repassam cru. Toda função exportada passa
+ * por aqui: a tela sempre recebe um `Error` com a frase (traduzida pelo HINT quando há).
+ */
+export async function comErroLegivel<T>(f: () => Promise<T>): Promise<T> {
+    try {
+        return await f();
+    } catch (e) {
+        if (e instanceof Error) throw e;
+        const o = e as { message?: unknown; code?: string; hint?: string; details?: string } | null;
+        if (o && typeof o === 'object' && typeof o.message === 'string') {
+            throw new ErroAssembleia({ message: o.message, code: o.code, hint: o.hint, details: o.details });
+        }
+        throw new Error('Falha inesperada no edital.');
+    }
 }
 
 /** Frase do HINT (o banco não levanta estes no caminho do gestor, mas a regra é a mesma). */
@@ -109,13 +128,18 @@ async function emailDaSessao(): Promise<string | null> {
     return data.user?.email ?? null;
 }
 
-/** Síndico com mandato vigente hoje (Brasília) — a sugestão de convocante. Falha = sem sugestão. */
-async function sindicoVigente(e: Empreendimento): Promise<{ nome: string } | null> {
+/**
+ * Síndico com mandato vigente hoje (Brasília) — a sugestão de convocante e, sem contato da
+ * organização, a de contato (decisão por analogia, 28/11 — "o app já tem a informação").
+ * Mandato sem datas conta como vigente, como o app já faz (`mandatoVigente`). Falha = sem sugestão.
+ */
+async function sindicoVigente(e: Empreendimento): Promise<{ nome: string; email: string | null; telefone: string | null } | null> {
     if (!e.sindico_client_id || !mandatoVigente(e.sindico_mandato_inicio, e.sindico_mandato_fim)) return null;
-    const { data, error } = await supabase.from('clients').select('name').eq('id', e.sindico_client_id).maybeSingle();
+    const { data, error } = await supabase.from('clients').select('name, email, phone').eq('id', e.sindico_client_id).maybeSingle();
     if (error || !data) return null;
-    const nome = String((data as Linha).name ?? '').trim();
-    return nome ? { nome } : null;
+    const l = data as Linha;
+    const nome = String(l.name ?? '').trim();
+    return nome ? { nome, email: (l.email as string | null) ?? null, telefone: (l.phone as string | null) ?? null } : null;
 }
 
 function depsDoContexto(organization: Organization | null, emailUsuario: string | null): DepsContexto {
@@ -170,10 +194,11 @@ async function montar(b: Base): Promise<EditalDaAssembleia> {
     const exigeAssinatura = !!(doc?.exige_assinatura ?? modelo?.exige_assinatura);
 
     const sugestoes = emitido ? {} : sugestoesDoEdital({
-        organizacao: organization ? { nome: organization.name, email: organization.email, telefone: organization.phone } : null,
+        organizacao: organization
+            ? { nome: organization.name, email: organization.email, telefone: formatarTelefoneBR(organization.phone) } : null,
         operadoraEhDoEmpreendimento: !b.empreendimento.condominio_org_id
             || b.empreendimento.condominio_org_id === b.empreendimento.organization_id,
-        sindico,
+        sindico: sindico ? { ...sindico, telefone: formatarTelefoneBR(sindico.telefone) } : null,
         hoje: hojeEmBrasilia(),
     });
     const campos = modelo
@@ -270,6 +295,20 @@ export async function gravarDadosDoEdital(
     return montar({ ...b, documento: await docGenDocumentoService.get(doc.id), modelo });
 }
 
+/**
+ * Exclui o rascunho do edital (sem número) — o caminho quando o rascunho não serve mais
+ * (o condomínio mudou de organização, o modelo errado). Em aprovação, não: retire antes.
+ * Depois, "Gravar dados do edital" cria outro do modelo ativo.
+ */
+export async function excluirRascunhoDoEdital(assembleiaId: string): Promise<EditalDaAssembleia> {
+    const b = await carregarBase(assembleiaId);
+    if (!b.documento) throw new Error('A assembleia não tem rascunho de edital.');
+    if (b.documento.status !== 'RASCUNHO') throw erroComHint('edital_nao_editavel');
+    if (b.documento.approval_status === 'PENDENTE') throw erroComHint('edital_em_aprovacao');
+    await docGenDocumentoService.remove(b.documento.id);
+    return editalDaAssembleia(assembleiaId);
+}
+
 /** Envia o rascunho GRAVADO para a fila de aprovação (o modelo exige aprovação). */
 export async function enviarEditalParaAprovacao(assembleiaId: string): Promise<EditalDaAssembleia> {
     const b = await carregarBase(assembleiaId);
@@ -309,13 +348,20 @@ async function pdfDoGed(doc: DocGenDocumento): Promise<File> {
 }
 
 /** A linha EDITAL nos documentos do condomínio (uma por edital numerado) — cria se faltar. */
-async function publicarNoCondominio(b: Base, doc: DocGenDocumento, arquivo: File | null): Promise<string> {
+async function linhaPublicada(docId: string): Promise<string | undefined> {
     const ja = await supabase.from('condominio_documentos').select('id')
-        .eq('doc_gen_documento_id', doc.id).eq('categoria', 'EDITAL').limit(1);
+        .eq('doc_gen_documento_id', docId).eq('categoria', 'EDITAL').limit(1);
     if (ja.error) falhar(ja.error);
-    const existente = ((ja.data ?? []) as Linha[])[0]?.id as string | undefined;
+    return ((ja.data ?? []) as Linha[])[0]?.id as string | undefined;
+}
+
+async function publicarNoCondominio(b: Base, doc: DocGenDocumento, arquivo: File | null): Promise<string> {
+    const existente = await linhaPublicada(doc.id);
     if (existente) return existente;
     const pdf = arquivo ?? await pdfDoGed(doc);
+    // O índice único (doc_gen_documento_id) barra a 2ª linha do mesmo edital: dois cliques ou duas
+    // abas publicando juntos → o segundo recebe 23505 (o upload apaga o próprio arquivo) e usa a
+    // linha que o primeiro gravou.
     const linha = await condominioComunicacaoService.uploadDocumento(pdf, {
         empreendimento_id: b.empreendimento.id,
         // A org da OPERAÇÃO do condomínio (REGRA #5) — a mesma do documento numerado.
@@ -325,6 +371,10 @@ async function publicarNoCondominio(b: Base, doc: DocGenDocumento, arquivo: File
         descricao: doc.assunto,
         visivel_portal: true,
         doc_gen_documento_id: doc.id,
+    }).catch(async (e: unknown) => {
+        const outra = await linhaPublicada(doc.id).catch(() => undefined);
+        if (outra) return { id: outra };
+        throw e;
     });
     return linha.id;
 }
@@ -334,14 +384,17 @@ async function publicarNoCondominio(b: Base, doc: DocGenDocumento, arquivo: File
  * documentos do condomínio → vínculo com a assembleia. Já emitido = só refaz o que falta.
  * A caixa da tela grava os dados ANTES (este passo emite o que está gravado).
  */
-export async function emitirEditalDaAssembleia(assembleiaId: string): Promise<EditalDaAssembleia> {
+export async function emitirEditalDaAssembleia(assembleiaId: string, versaoLida: number | null): Promise<EditalDaAssembleia> {
     const b = await carregarBase(assembleiaId);
     let doc = b.documento;
     if (!doc) throw new Error('Preencha e grave os dados do edital antes de emitir.');
+    // Emite o que o gestor VIU: a síndica (ou a pauta, que sobe a versão do rascunho) mudou no
+    // meio → recarregar antes, nunca numerar outro texto.
+    if (doc.status === 'RASCUNHO' && doc.versao !== versaoLida) throw erroComHint('edital_versao_desatualizada');
     const modelo = b.modelo;
     if (!modelo) throw new Error('Modelo do edital não encontrado.');
     if (doc.organization_id !== b.org) {
-        throw new Error('Este edital não é da organização que opera o condomínio: exclua o rascunho e crie o edital de novo.');
+        throw new Error('Este edital não é da organização que opera o condomínio: use "Excluir rascunho do edital" (seção Edital e ata) e crie o edital de novo.');
     }
 
     if (doc.status === 'RASCUNHO') {
@@ -363,7 +416,11 @@ export async function emitirEditalDaAssembleia(assembleiaId: string): Promise<Ed
     const { documento, arquivo } = await arquivarNoGedComArquivo(doc.id, {
         ...depsDoContexto(organization, email),
         modelo,
-        caminhoNoGed: caminhoDaPastaDoEdital(b.empreendimento.name, anoDe(doc.data_documento)),
+        // Decisão (28/11, por analogia): o nome do condomínio nos documentos — o mesmo do edital e da
+        // ata (razão social, senão o cadastro). Não havia pasta de condomínio no GED (conferido no banco).
+        caminhoNoGed: caminhoDaPastaDoEdital(
+            nomeDoCondominioNosDocumentos(b.empreendimento.condominio_razao_social, b.empreendimento.name),
+            anoDe(doc.data_documento)),
     });
     const documentoId = await publicarNoCondominio(b, documento, arquivo);
     await chamarRpcDaAssembleia('condominio_assembleia_vincular_edital', { p_assembleia: b.assembleia.id, p_documento: documentoId });

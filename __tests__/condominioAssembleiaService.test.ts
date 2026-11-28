@@ -143,8 +143,9 @@ describe('traduzirErroAssembleia — demais HINTs do banco', () => {
         'edital_impede_mudar_predio',
     ];
 
-    // 'estado' fica de fora de propósito: a frase do banco diz o estado (teste abaixo).
-    it.each(HINTS.filter(h => h !== 'estado'))('%s tem frase própria em português (não cai no message cru)', (hint) => {
+    // 'estado' e 'edital_invalido' (E4 r1) ficam de fora de propósito: a frase do banco diz o
+    // estado / qual das causas (testes próprios).
+    it.each(HINTS.filter(h => h !== 'estado' && h !== 'edital_invalido'))('%s tem frase própria em português (não cai no message cru)', (hint) => {
         const t = traduzirErroAssembleia({ code: 'P0001', hint, details: 'motivo', message: 'MENSAGEM_CRUA' });
         expect(t).not.toBe('MENSAGEM_CRUA');
         expect(t.trim().length).toBeGreaterThan(10);
@@ -496,6 +497,13 @@ describe('condominioAssembleiaService — rascunho', () => {
             : { data: [], error: null };
         await expect(condominioAssembleiaService.salvarItens('a1', [])).resolves.toEqual([]);
         expect(m.chamadas.filter(c => ops(c).includes('delete') || ops(c).includes('insert'))).toHaveLength(0);
+    });
+
+    it('E4 r1: edital_invalido mostra a frase do banco (4 causas diferentes), com a frase fixa só sem mensagem', () => {
+        const banco = 'Este edital não é mais da organização que opera o condomínio da assembleia: exclua o rascunho e crie o edital de novo.';
+        expect(traduzirErroAssembleia({ code: 'P0001', hint: 'edital_invalido', message: banco })).toBe(banco);
+        expect(traduzirErroAssembleia({ code: '42501', hint: 'edital_invalido', message: '' }))
+            .toBe('O edital nasce como rascunho da assembleia, na organização que opera o condomínio.');
     });
 
     it('E4: o PDF publicado do edital não muda de categoria — frase do CHECK', () => {

@@ -76,7 +76,7 @@ import {
 import { ApuracaoSecao, IdentificacaoSecao, PautaSecao } from './assembleia/SecoesDaAssembleia';
 import EditalAtaSecao from './assembleia/EditalAtaSecao';
 import {
-    ACCENTS, BOTAO_SECUNDARIO, COR_STATUS, MOTIVO, diaBrasilia, presentesAptos, temMetade, textoImpedimento,
+    ACCENTS, BOTAO_SECUNDARIO, COR_STATUS, MOTIVO, diaBrasilia, mensagemDoErro, presentesAptos, temMetade, textoImpedimento,
     type AcentoDaAssembleia, type ImpedimentoAgora,
 } from './assembleia/comum';
 
@@ -115,7 +115,7 @@ const DOC_PROCURACAO: Omit<DocumentoDaAssembleia, 'titulo'> = { categoria: 'OUTR
 
 type Gaveta = 'convocar' | 'instalar' | 'encerrar' | 'cancelar' | null;
 
-const msg = (e: unknown, padrao: string) => (e instanceof Error && e.message ? e.message : padrao);
+const msg = mensagemDoErro;
 
 const COLUNAS_UNIDADES: StandardTableColumn[] = [
     { key: 'unidade', label: 'Unidade', sortable: true, width: 170 },

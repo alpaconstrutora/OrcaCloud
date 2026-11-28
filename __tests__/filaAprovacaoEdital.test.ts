@@ -15,7 +15,9 @@ const m = vi.hoisted(() => ({
 
 vi.mock('../lib/supabase', () => ({
     supabase: {
-        rpc: async () => ({ data: m.fila, error: null }),
+        rpc: async (fn: string) => (fn === 'fn_central_controle_bootstrap'
+            ? { data: { action_queue: { ok: true, data: m.fila } }, error: null }
+            : { data: m.fila, error: null }),
         from: (tabela: string) => {
             const c: { tabela: string; in?: unknown[] } = { tabela };
             m.consultas.push(c);
@@ -31,6 +33,7 @@ vi.mock('../lib/supabase', () => ({
 }));
 
 import { approvalService } from '../services/approvalService';
+import { centralControleService } from '../services/centralControleService';
 import { origemDaFila, rotuloDoTipoNaFila } from '../utils/filaAprovacao';
 
 const ROTULOS = { doc_gen_documento: 'Ofício', transaction: 'Transação' };
@@ -58,5 +61,19 @@ describe('fila de aprovação — edital × ofício', () => {
         m.falhar = true;
         const itens = await approvalService.listActionQueue('org-1');
         expect(itens.map(i => i.origem)).toEqual(['OFICIO']);
+    });
+});
+
+describe('Central (bootstrap): o mesmo rótulo pelo tipo', () => {
+    it('action_queue do bootstrap também troca a origem do edital', async () => {
+        m.fila = [linha('of1'), linha('ed1')];
+        m.tipos = [{ id: 'ed1', tipo_documental: 'EDITAL_ASSEMBLEIA' }];
+        const r = await centralControleService.bootstrap('org-1');
+        const fila = (r as unknown as { action_queue: { ok: boolean; data: { id: string; origem: string; approval_chain: unknown[] }[] } }).action_queue;
+        expect(fila.ok).toBe(true);
+        expect(fila.data.map(i => i.origem)).toEqual(['OFICIO', 'EDITAL_ASSEMBLEIA']);
+        expect(fila.data.map(i => rotuloDoTipoNaFila({ entity: 'doc_gen_documento', origem: i.origem }, ROTULOS)))
+            .toEqual(['Ofício', 'Edital de assembleia']);
+        expect(fila.data.every(i => Array.isArray(i.approval_chain))).toBe(true);
     });
 });

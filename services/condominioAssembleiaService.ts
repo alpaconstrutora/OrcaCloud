@@ -384,8 +384,14 @@ export interface OperacoesAssembleia {
      * meio → recusa (edital_versao_desatualizada).
      */
     gravarDadosDoEdital?(id: string, valores: Record<string, string>, versaoLida: number | null): Promise<EditalDaAssembleia>;
-    /** Emite (número), arquiva no GED, publica nos documentos do condomínio e liga à assembleia. Refaz só o que falta. */
-    emitirEdital?(id: string): Promise<EditalDaAssembleia>;
+    /**
+     * Emite (número), arquiva no GED, publica nos documentos do condomínio e liga à assembleia.
+     * Refaz só o que falta. `versaoLida` = a versão do rascunho que a tela mostrou (ou a devolvida
+     * por gravarDadosDoEdital): mudou no meio (síndica, pauta) → recusa (edital_versao_desatualizada).
+     */
+    emitirEdital?(id: string, versaoLida: number | null): Promise<EditalDaAssembleia>;
+    /** Exclui o rascunho do edital (sem número; fora de aprovação). */
+    excluirRascunhoDoEdital?(id: string): Promise<EditalDaAssembleia>;
     /** Só o gestor (a alçada é da organização): o modelo exige aprovação. */
     enviarEditalParaAprovacao?(id: string): Promise<EditalDaAssembleia>;
     retirarEditalDaAprovacao?(id: string): Promise<EditalDaAssembleia>;
@@ -462,7 +468,7 @@ const FRASE_DO_HINT: Record<string, string> = {
     // E1b (28/11) — sindico_portal_edital_salvar (os campos livres do rascunho, caixa "Dados do edital").
     edital_nao_editavel: 'O edital não está mais em rascunho (foi emitido ou cancelado): o texto dele não muda. Recarregue a tela.',
     edital_conteudo_invalido: 'Os dados do edital não vieram no formato esperado: confira os campos e tente de novo.',
-    edital_impede_mudar_predio: 'Esta assembleia já tem edital: para mudar o condomínio, cancele o edital antes (se for rascunho, exclua o rascunho).',
+    edital_impede_mudar_predio: 'Esta assembleia já tem edital: para mudar o condomínio, cancele o edital antes (se for rascunho, use "Excluir rascunho do edital" na seção Edital e ata da assembleia).',
     edital_versao_desatualizada: 'O edital foi alterado depois que você abriu a tela: recarregue para ver a versão atual antes de gravar.',
 };
 
@@ -493,6 +499,8 @@ export function traduzirErroAssembleia(e: ErroDoBanco): string {
     // 'estado': o banco já diz em que estado ela está ("já foi encerrada") — é o que
     // o segundo clique em Encerrar precisa ler.
     if (hint === 'estado') return e.message || FRASE_DO_HINT.estado;
+    // 'edital_invalido' tem 4 causas no banco (org, rascunho, condomínio, operadora mudou): a frase dele diz qual.
+    if (hint === 'edital_invalido') return e.message || FRASE_DO_HINT.edital_invalido;
     // 'sem_motivo' vale para cancelar e para marcar impedida (A10): a frase do banco diz qual.
     if (hint === 'sem_motivo') return e.message?.startsWith('Informe o motivo') ? e.message : FRASE_DO_HINT.sem_motivo;
     if (hint && FRASE_DO_HINT[hint]) return FRASE_DO_HINT[hint];
@@ -809,24 +817,35 @@ export const operacoesDoGestor: OperacoesAssembleia = {
         return condominioComunicacaoService.abrirDocumento(doc);
     },
 
-    // ── edital (E4): import tardio — o pdfmake e o docGen só carregam quando a tela pede ──
+    // ── edital (E4): import tardio — o pdfmake e o docGen só carregam quando a tela pede. Todo erro
+    // sai como Error legível (o PostgREST devolve objeto simples) — comErroLegivel.
     async edital(id) {
-        return (await import('./docGen/emissaoEdital')).editalDaAssembleia(id);
+        const m = await import('./docGen/emissaoEdital');
+        return m.comErroLegivel(() => m.editalDaAssembleia(id));
     },
     async gravarDadosDoEdital(id, valores, versaoLida) {
-        return (await import('./docGen/emissaoEdital')).gravarDadosDoEdital(id, valores, versaoLida);
+        const m = await import('./docGen/emissaoEdital');
+        return m.comErroLegivel(() => m.gravarDadosDoEdital(id, valores, versaoLida));
     },
-    async emitirEdital(id) {
-        return (await import('./docGen/emissaoEdital')).emitirEditalDaAssembleia(id);
+    async emitirEdital(id, versaoLida) {
+        const m = await import('./docGen/emissaoEdital');
+        return m.comErroLegivel(() => m.emitirEditalDaAssembleia(id, versaoLida));
+    },
+    async excluirRascunhoDoEdital(id) {
+        const m = await import('./docGen/emissaoEdital');
+        return m.comErroLegivel(() => m.excluirRascunhoDoEdital(id));
     },
     async enviarEditalParaAprovacao(id) {
-        return (await import('./docGen/emissaoEdital')).enviarEditalParaAprovacao(id);
+        const m = await import('./docGen/emissaoEdital');
+        return m.comErroLegivel(() => m.enviarEditalParaAprovacao(id));
     },
     async retirarEditalDaAprovacao(id) {
-        return (await import('./docGen/emissaoEdital')).retirarEditalDaAprovacao(id);
+        const m = await import('./docGen/emissaoEdital');
+        return m.comErroLegivel(() => m.retirarEditalDaAprovacao(id));
     },
     async cancelarEdital(id, motivo) {
-        return (await import('./docGen/emissaoEdital')).cancelarEditalDaAssembleia(id, motivo);
+        const m = await import('./docGen/emissaoEdital');
+        return m.comErroLegivel(() => m.cancelarEditalDaAssembleia(id, motivo));
     },
 
     async carregar(id) {

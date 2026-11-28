@@ -34,6 +34,10 @@ Sessão `bef90ec4-4d31-470b-a193-71ce97673653` · 26–27/11/2026.
 | 28/11 | (por analogia, coordenador — revisão E1b) Mudar a assembleia ou a pauta com o edital em rascunho | **Em aprovação = recusa** (`edital_em_aprovacao`); **aprovado = volta a rascunho** (a versão sobe; a assinatura anterior deixa de valer) e o **assunto acompanha o título** — como o texto alterado depois da aprovação (decisão "edital emitido trava a assembleia", aplicada ao rascunho); vale para gestor e síndico |
 | 28/11 | (por analogia, coordenador — revisão E1b) Mover a assembleia para outro condomínio com edital | **Recusa enquanto houver edital não cancelado** (`edital_impede_mudar_predio`, "cancele o edital antes"); a emissão confere, depois do lock, que org e condomínio do edital são os da assembleia (`edital_invalido`) — decisão "organização = a que opera o condomínio" |
 | 28/11 | (por analogia, coordenador — revisão E1b) Modelo de um tipo em documento de outro | **Fechado**: o tipo do modelo é o tipo do documento (INSERT e troca de modelo, qualquer escritor); pela API, `tipo_documental` e `assembleia_id` não mudam — decisão "ofícios não mudam de comportamento" + "o edital é o documento da assembleia" |
+| 28/11 | (por analogia, coordenador — revisão E4) Contato sugerido quando a org do condomínio (e a matriz) não tem telefone nem e-mail | **O do síndico com mandato** (telefone e e-mail do cadastro dele) — "o app já tem a informação" |
+| 28/11 | (por analogia, coordenador — revisão E4) Síndico sem datas de mandato | **Conta como vigente**, como o app já faz (`mandatoVigente`) |
+| 28/11 | (por analogia, coordenador — revisão E4) Modelo de edital com bloco de assinaturas | **Mostra a pendência e não emite pela tela da assembleia** (ela não tem seletor de signatários) |
+| 28/11 | (por analogia, coordenador — revisão E4) Nome do condomínio na pasta do GED | **`Condomínios/<nome do condomínio nos documentos>/Editais/<ano>`** — razão social, senão o cadastro (`nomeDoCondominioNosDocumentos`, o mesmo do edital e da ata). Conferido em 28/11: o GED não tinha pasta de condomínio (7 pastas no banco, nenhuma "Condomínio…" nem com nome de empreendimento) |
 
 ## Contexto
 

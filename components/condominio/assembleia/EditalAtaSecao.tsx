@@ -16,7 +16,7 @@
 // ação aparece no card E no aviso da tela — nunca só no console.
 
 import React from 'react';
-import { FileText, Send, Save, Undo2, Ban, FileCheck2, LayoutTemplate, RefreshCw, Loader2 } from 'lucide-react';
+import { FileText, Send, Save, Undo2, Ban, FileCheck2, LayoutTemplate, RefreshCw, Loader2, Trash2 } from 'lucide-react';
 import SecaoTitulo from '../../ui/SecaoTitulo';
 import { useConfirm } from '../../ui/confirm';
 import { dataHoraBrasilia } from '../../../utils/assembleiaTextos';
@@ -24,7 +24,7 @@ import type { Assembleia, OperacoesAssembleia } from '../../../services/condomin
 import {
     motivoParaEmitir, situacaoDoEdital, type EditalDaAssembleia,
 } from '../../../services/docGen/editalDaAssembleia';
-import { ACCENTS, BOTAO_SECUNDARIO, CARD, MOTIVO, ROTULO, type AcentoDaAssembleia } from './comum';
+import { ACCENTS, BOTAO_SECUNDARIO, CARD, MOTIVO, ROTULO, mensagemDoErro, type AcentoDaAssembleia } from './comum';
 
 type TipoDeAviso = 'success' | 'error' | 'warning';
 
@@ -52,7 +52,7 @@ const Par: React.FC<{ rotulo: string; children: React.ReactNode }> = ({ rotulo, 
     </div>
 );
 
-const msg = (e: unknown, padrao: string) => (e instanceof Error && e.message ? e.message : padrao);
+const msg = mensagemDoErro;
 
 /** Valores da caixa: o gravado; vazio → a sugestão do app. */
 const valoresIniciais = (e: EditalDaAssembleia | null): Record<string, string> =>
@@ -129,13 +129,14 @@ export const EditalAtaSecao: React.FC<Props> = ({
         });
         if (!ok) return;
         await executar('emitir', async () => {
-            // Emite o que está na caixa: grava antes, se mudou.
-            if (alterado && ops.gravarDadosDoEdital) await ops.gravarDadosDoEdital(a.id, valores, edital.versao);
-            return ops.emitirEdital!(a.id);
+            // Emite o que está na caixa: grava antes, se mudou — e emite a versão que ESTA tela gravou
+            // ou mostrou (a síndica ou a pauta mudou no meio → recusa por versão).
+            const gravado = alterado && ops.gravarDadosDoEdital ? await ops.gravarDadosDoEdital(a.id, valores, edital.versao) : null;
+            return ops.emitirEdital!(a.id, gravado ? gravado.versao : edital.versao);
         }, e => (e.publicado ? `Edital ${e.numero} emitido e publicado.` : `Edital ${e.numero} emitido; o PDF ainda não foi publicado.`));
     };
 
-    const publicar = () => ops.emitirEdital && executar('publicar', () => ops.emitirEdital!(a.id),
+    const publicar = () => ops.emitirEdital && executar('publicar', () => ops.emitirEdital!(a.id, edital?.versao ?? null),
         e => (e.publicado ? `Edital ${e.numero} publicado.` : `O PDF do edital ${e.numero} ainda não foi publicado.`));
 
     const enviarParaAprovacao = () => ops.enviarEditalParaAprovacao && executar('enviar',
@@ -143,6 +144,18 @@ export const EditalAtaSecao: React.FC<Props> = ({
 
     const retirarDaAprovacao = () => ops.retirarEditalDaAprovacao && executar('retirar',
         () => ops.retirarEditalDaAprovacao!(a.id), () => 'Edital retirado da aprovação: voltou a rascunho.');
+
+    const excluirRascunho = async () => {
+        if (!edital || !ops.excluirRascunhoDoEdital) return;
+        const ok = await confirm({
+            title: 'Excluir o rascunho do edital?',
+            message: 'O rascunho (sem número) e os dados do edital gravados nele são apagados. Para emitir, grave os '
+                + 'dados de novo: um rascunho novo nasce do modelo ativo da organização que opera o condomínio.',
+            variant: 'danger', confirmLabel: 'Excluir rascunho', cancelLabel: 'Voltar',
+        });
+        if (!ok) return;
+        await executar('excluir', () => ops.excluirRascunhoDoEdital!(a.id), () => 'Rascunho do edital excluído.');
+    };
 
     const cancelarEdital = async () => {
         if (!edital || !ops.cancelarEdital) return;
@@ -317,6 +330,12 @@ export const EditalAtaSecao: React.FC<Props> = ({
                                 {mostraEnviar && (
                                     <button type="button" onClick={enviarParaAprovacao} disabled={!!motivoEnviar} className={BOTAO_SECUNDARIO}>
                                         <Send className="w-[15px] h-[15px]" /> Enviar para aprovação
+                                    </button>
+                                )}
+                                {ops.excluirRascunhoDoEdital && edital.documentoId && (
+                                    <button type="button" onClick={excluirRascunho} disabled={ocupado} className={BOTAO_SECUNDARIO}>
+                                        {acao === 'excluir' ? <Loader2 className="w-[15px] h-[15px] animate-spin" /> : <Trash2 className="w-[15px] h-[15px]" />}
+                                        Excluir rascunho do edital
                                     </button>
                                 )}
                                 {ops.emitirEdital && (

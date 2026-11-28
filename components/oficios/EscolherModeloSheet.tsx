@@ -1,13 +1,14 @@
 import React from 'react';
 import { LayoutTemplate, Search } from 'lucide-react';
 import { Sheet, SheetHeader, SheetTitle, SheetDescription, SheetPanel } from '../ui/sheet';
-import type { DocGenModelo } from '../../types/docGen';
-import { CATEGORIA_GED_LABEL } from './rotulos';
+import type { DocGenModelo, DocGenTipoDocumental } from '../../types/docGen';
+import { CATEGORIA_GED_LABEL, tipoDoModelo } from './rotulos';
 
 /**
  * "Novo ofício" → escolher o modelo (fluxo do pedido: "Escolher modelo" é o
  * primeiro passo). Só modelos ATIVOS — rascunho de modelo ainda não está pronto
  * para uso, e inativo saiu de circulação. Busca transitória (guia §3.1).
+ * `tipo` (padrão OFICIO): só os modelos desse tipo documental são oferecidos.
  */
 interface Props {
     open: boolean;
@@ -17,9 +18,17 @@ interface Props {
     multiplasOrgs: boolean;
     onEscolher: (m: DocGenModelo) => void;
     onIrParaModelos: () => void;
+    tipo?: DocGenTipoDocumental;
 }
 
-export default function EscolherModeloSheet({ open, onClose, modelos, nomeOrganizacao, multiplasOrgs, onEscolher, onIrParaModelos }: Props) {
+const TEXTOS: Record<DocGenTipoDocumental, { titulo: string; semModelo: string; irPara: string }> = {
+    OFICIO: { titulo: 'Novo ofício', semModelo: 'Crie e ative um modelo na aba Modelos.', irPara: 'Ir para Modelos' },
+    EDITAL_ASSEMBLEIA: { titulo: 'Novo edital', semModelo: 'Crie e ative o modelo do edital em Condomínio › Assembleias › Modelo do edital.', irPara: 'Ir para o modelo do edital' },
+};
+
+export default function EscolherModeloSheet({ open, onClose, modelos: todos, nomeOrganizacao, multiplasOrgs, onEscolher, onIrParaModelos, tipo = 'OFICIO' }: Props) {
+    const modelos = todos.filter(m => tipoDoModelo(m) === tipo);
+    const textos = TEXTOS[tipo];
     const [busca, setBusca] = React.useState('');
     React.useEffect(() => { if (open) setBusca(''); }, [open]);
 
@@ -31,7 +40,7 @@ export default function EscolherModeloSheet({ open, onClose, modelos, nomeOrgani
     return (
         <Sheet open={open} onClose={onClose} size="lg">
             <SheetHeader onClose={onClose}>
-                <SheetTitle>Novo ofício</SheetTitle>
+                <SheetTitle>{textos.titulo}</SheetTitle>
                 <SheetDescription>Escolha o modelo. O texto-base, o cabeçalho e os campos obrigatórios vêm dele.</SheetDescription>
             </SheetHeader>
             <SheetPanel className="px-6 py-5 space-y-4">
@@ -51,12 +60,12 @@ export default function EscolherModeloSheet({ open, onClose, modelos, nomeOrgani
                                 ? 'Ajuste a busca.'
                                 : naoAtivos
                                     ? `Há ${naoAtivos} modelo(s) em rascunho ou inativo. Ative um na aba Modelos para usá-lo.`
-                                    : 'Crie e ative um modelo na aba Modelos.'}
+                                    : textos.semModelo}
                         </p>
                         {!ativos.length && (
                             <button type="button" onClick={() => { onClose(); onIrParaModelos(); }}
                                 className="mt-4 h-9 px-3.5 text-sm font-medium text-blue-700 bg-blue-50 rounded-[6px] hover:bg-blue-100">
-                                Ir para Modelos
+                                {textos.irPara}
                             </button>
                         )}
                     </div>

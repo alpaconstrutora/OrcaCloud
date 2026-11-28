@@ -2,7 +2,7 @@ import { supabase } from '../lib/supabase';
 import { approvalService, type RoleLabels } from './approvalService';
 import type {
     DocGenAssinatura, DocGenDocumento, DocGenDocumentoRascunho, DocGenDocumentoStatus, DocGenDocumentoVersao, DocGenEvento, DocGenModelo,
-    DocGenSituacaoTramitacao, DocGenVinculo, DocGenVinculoTipo,
+    DocGenSituacaoTramitacao, DocGenTipoDocumental, DocGenVinculo, DocGenVinculoTipo,
 } from '../types/docGen';
 
 /**
@@ -150,10 +150,12 @@ function payloadDe(r: DocGenDocumentoRascunho): DocGenDocumentoRascunho {
 }
 
 export const docGenDocumentoService = {
-    async list(organizationId?: string | null, opts?: { status?: DocGenDocumentoStatus }): Promise<DocGenDocumento[]> {
+    /** `opts.tipo`: Ofícios lista só OFICIO — o edital vive na assembleia (uma operação, um lugar). */
+    async list(organizationId?: string | null, opts?: { status?: DocGenDocumentoStatus; tipo?: DocGenTipoDocumental }): Promise<DocGenDocumento[]> {
         let q = supabase.from('doc_gen_documentos').select(COLUNAS_LISTA).order('updated_at', { ascending: false }).order('id');
         if (organizationId) q = q.eq('organization_id', organizationId);
         if (opts?.status) q = q.eq('status', opts.status);
+        if (opts?.tipo) q = q.eq('tipo_documental', opts.tipo);
         const { data, error } = await q;
         if (error) throw error;
         return ((data ?? []) as unknown as Record<string, unknown>[]).map(normalizar);

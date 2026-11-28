@@ -1,0 +1,218 @@
+// components/condominio/ModeloDoEditalTela.tsx
+// "Modelo do edital" (E3 de docs/planos/2026-11-27-edital-assembleia-modelo.md): o ÚNICO
+// lugar onde se cria, edita, ativa e exclui o modelo do edital de convocação da
+// assembleia (guia §18.1 — Ofícios › Modelos não lista editais). Abre do botão
+// "Modelo do edital" da aba Assembleias; é TELA (o CondominioDetail faz o early
+// return), como a assembleia e o rateio.
+//
+// O editor é o MESMO dos ofícios (`ModeloEditorTela`), com `tipo='EDITAL_ASSEMBLEIA'`.
+//
+// REGRA #5: a organização NÃO é a do topo — é a da operação do condomínio
+// (`orgDoCondominio`, espelho de `fn_org_do_condominio`), a mesma em que o banco cria
+// o edital (E1). O modelo nasce nela sem perguntar e sem replicar (`orgFixa`).
+
+import React from 'react';
+import { AlertCircle, CheckCircle2, LayoutTemplate } from 'lucide-react';
+import Breadcrumb from '../ui/Breadcrumb';
+import ModelosList from '../oficios/ModelosList';
+import ModeloEditorTela from '../oficios/ModeloEditorTela';
+import { formatarDataHora } from '../oficios/rotulos';
+import { docGenModeloService } from '../../services/docGenModeloService';
+import { modeloAtivoDoEdital, modeloPadraoDoEdital } from '../../services/docGen/modeloPadraoEdital';
+import { useDepartamentosDaOrg } from '../../hooks/useDepartamentosDaOrg';
+import { useToast } from '../../hooks/useToast';
+import { useStore } from '../../store/useStore';
+import { identidadeDoCondominio } from '../../utils/condominioIdentidade';
+import { orgDoCondominio } from '../../utils/orgDoCondominio';
+import type { DocGenModelo } from '../../types/docGen';
+import type { Empreendimento } from '../../types/empreendimento';
+import { BOTAO_PRIMARIO } from './assembleia/comum';
+
+interface Props {
+    empreendimento: Empreendimento;
+    /** Volta para a aba Assembleias do condomínio. */
+    onVoltar: () => void;
+    /** Volta para a lista de condomínios — o primeiro salto da migalha. */
+    onVoltarParaLista?: () => void;
+}
+
+const porNome = (a: DocGenModelo, b: DocGenModelo) => a.nome.localeCompare(b.nome);
+
+const ModeloDoEditalTela: React.FC<Props> = ({ empreendimento: e, onVoltar, onVoltarParaLista }) => {
+    const org = orgDoCondominio(e);
+    const { showToast } = useToast();
+    const identidade = React.useMemo(() => identidadeDoCondominio(e.name, e.code), [e.name, e.code]);
+    const nomeDaOrg = useStore(s => s.organizations.find(o => o.id === org)?.name ?? null);
+    const { nomePorId } = useDepartamentosDaOrg(org);
+
+    const [modelos, setModelos] = React.useState<DocGenModelo[]>([]);
+    const [loading, setLoading] = React.useState(true);
+    const [erro, setErro] = React.useState<string | null>(null);
+    const [criando, setCriando] = React.useState(false);
+    const [editor, setEditor] = React.useState<{ aberto: boolean; modelo: DocGenModelo | null }>({ aberto: false, modelo: null });
+
+    const carregar = React.useCallback(async () => {
+        setLoading(true);
+        setErro(null);
+        try {
+            setModelos(await docGenModeloService.list(org, { tipo: 'EDITAL_ASSEMBLEIA' }));
+        } catch (err: unknown) {
+            setErro(err instanceof Error ? err.message : 'Não foi possível carregar os modelos do edital.');
+        } finally {
+            setLoading(false);
+        }
+    }, [org]);
+
+    React.useEffect(() => { void carregar(); }, [carregar]);
+
+    const ativo = React.useMemo(() => modeloAtivoDoEdital(modelos), [modelos]);
+    const quantosAtivos = modelos.filter(m => m.status === 'ativo').length;
+
+    // §22 — costura local.
+    const costurar = (m: DocGenModelo) =>
+        setModelos(prev => (prev.some(x => x.id === m.id) ? prev.map(x => (x.id === m.id ? m : x)) : [...prev, m].sort(porNome)));
+
+    /**
+     * Grava o texto aprovado do edital como modelo da org do condomínio e abre o editor nele.
+     * Sem modelo ativo, nasce ATIVO (o edital já pode ser emitido); com um ativo, nasce em
+     * rascunho — senão tomaria o lugar do que está em uso (vale o ativo alterado por último).
+     */
+    const criarDoPadrao = async () => {
+        setCriando(true);
+        try {
+            const criado = await docGenModeloService.create({ organization_id: org, ...modeloPadraoDoEdital(ativo ? 'rascunho' : 'ativo') });
+            costurar(criado);
+            showToast(ativo
+                ? 'Modelo criado em rascunho a partir do padrão. Ative-o para usá-lo no lugar do atual.'
+                : 'Modelo do edital criado a partir do padrão e ativo.', 'success');
+            setEditor({ aberto: true, modelo: criado });
+        } catch (err: unknown) {
+            showToast(err instanceof Error ? err.message : 'Falha ao criar o modelo do edital.', 'error');
+        } finally {
+            setCriando(false);
+        }
+    };
+
+    const duplicar = async (m: DocGenModelo) => {
+        try {
+            costurar(await docGenModeloService.duplicate(m));
+            showToast('Modelo duplicado.', 'success');
+        } catch (err: unknown) {
+            showToast(err instanceof Error ? err.message : 'Falha ao duplicar.', 'error');
+        }
+    };
+
+    const alternarStatus = async (m: DocGenModelo) => {
+        try {
+            costurar(await docGenModeloService.setStatus(m.id, m.status === 'ativo' ? 'inativo' : 'ativo'));
+        } catch (err: unknown) {
+            showToast(err instanceof Error ? err.message : 'Falha ao alterar o status.', 'error');
+        }
+    };
+
+    // A confirmação é a do próprio menu da linha (InlineDisclosureMenu: "Excluir" → "Confirmar").
+    const excluir = async (m: DocGenModelo) => {
+        try {
+            await docGenModeloService.remove(m.id);
+            setModelos(prev => prev.filter(x => x.id !== m.id));
+            showToast('Modelo excluído.', 'success');
+        } catch (err: unknown) {
+            // O banco recusa (FK RESTRICT) apagar modelo com edital: explica em vez do erro cru.
+            const codigo = (err as { code?: string } | null)?.code;
+            showToast(codigo === '23503'
+                ? `"${m.nome}" já foi usado por um edital e não pode ser excluído. Inative o modelo para tirá-lo de uso.`
+                : err instanceof Error ? err.message : 'Falha ao excluir.', 'error');
+        }
+    };
+
+    if (editor.aberto) {
+        return (
+            <ModeloEditorTela
+                key={editor.modelo?.id ?? 'novo'}
+                modelo={editor.modelo}
+                organizationId={org}
+                orgFixa={org}
+                tipo="EDITAL_ASSEMBLEIA"
+                onClose={() => setEditor({ aberto: false, modelo: null })}
+                onSaved={salvo => { if (salvo) costurar(salvo); else void carregar(); }}
+            />
+        );
+    }
+
+    return (
+        <div className="space-y-6">
+            <div>
+                <Breadcrumb
+                    className="mb-1.5"
+                    items={[
+                        { label: 'Condomínios', onClick: onVoltarParaLista ?? onVoltar },
+                        { label: identidade, onClick: onVoltar },
+                        { label: 'Modelo do edital' },
+                    ]}
+                />
+                <div className="flex items-start justify-between gap-4">
+                    <div className="min-w-0">
+                        <h1 className="text-3xl font-black text-gray-900 tracking-tight">Modelo do edital</h1>
+                        <p className="text-gray-500 text-sm mt-1.5 font-medium">
+                            {identidade}
+                            {' · '}o texto do edital de convocação das assembleias
+                            {nomeDaOrg ? `, da organização ${nomeDaOrg}` : ''}
+                        </p>
+                    </div>
+                    {/* §17 — o único azul sólido da tela. */}
+                    <button type="button" onClick={() => void criarDoPadrao()} disabled={criando} className={BOTAO_PRIMARIO}
+                        title="Grava o texto aprovado do edital, com as variáveis da assembleia e do condomínio, como um modelo novo">
+                        <LayoutTemplate className="w-[15px] h-[15px]" /> {criando ? 'Criando…' : 'Criar a partir do padrão'}
+                    </button>
+                </div>
+            </div>
+
+            {erro && (
+                <div className="bg-red-50 border border-red-200 text-red-700 rounded-[10px] px-4 py-3 text-sm">{erro}</div>
+            )}
+
+            {/* Situação ACIMA da tabela (§6.14): qual modelo o edital usa. */}
+            {!loading && !erro && (
+                ativo ? (
+                    <div className="flex flex-wrap items-center gap-x-3 gap-y-1 rounded-[10px] border border-emerald-200 bg-emerald-50 px-4 py-3 text-sm text-emerald-900">
+                        <CheckCircle2 className="w-4 h-4 shrink-0 text-emerald-600" />
+                        <span>
+                            Em uso no edital: <strong className="font-semibold">{ativo.nome}</strong>
+                            {` · versão ${ativo.versao} · alterado em ${formatarDataHora(ativo.updated_at)}`}
+                        </span>
+                        <button type="button" onClick={() => setEditor({ aberto: true, modelo: ativo })}
+                            className="text-blue-600 hover:text-blue-800 font-medium">
+                            Abrir o modelo em uso
+                        </button>
+                        {quantosAtivos > 1 && (
+                            <span className="w-full text-xs text-emerald-800">
+                                Há {quantosAtivos} modelos ativos: o edital usa o alterado por último. Inative os outros para não haver dúvida.
+                            </span>
+                        )}
+                    </div>
+                ) : (
+                    <div className="flex items-start gap-3 rounded-[10px] border border-amber-200 bg-amber-50 px-4 py-3 text-sm text-amber-900">
+                        <AlertCircle className="w-4 h-4 mt-0.5 shrink-0 text-amber-600" />
+                        <span>
+                            Nenhum modelo de edital ativo: o edital das assembleias não pode ser emitido.
+                            {' '}Use "Criar a partir do padrão" (o texto aprovado do edital) ou ative um modelo da lista.
+                        </span>
+                    </div>
+                )
+            )}
+
+            <ModelosList
+                tipo="EDITAL_ASSEMBLEIA"
+                modelos={modelos}
+                loading={loading}
+                nomeDepartamento={id => (id ? nomePorId[id] ?? '' : '')}
+                onAbrir={m => setEditor({ aberto: true, modelo: m })}
+                onDuplicar={m => void duplicar(m)}
+                onAlternarStatus={m => void alternarStatus(m)}
+                onExcluir={m => void excluir(m)}
+            />
+        </div>
+    );
+};
+
+export default ModeloDoEditalTela;

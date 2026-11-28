@@ -1,12 +1,13 @@
 import React from 'react';
 import { ArrowLeft, Eye, Loader2, AlertCircle, Save } from 'lucide-react';
-import type { DocGenModelo, DocGenModeloInsert, DocTipTap, LayoutModelo } from '../../types/docGen';
+import type { DocGenModelo, DocGenModeloInsert, DocGenTipoDocumental, DocTipTap, LayoutModelo } from '../../types/docGen';
 import { LAYOUT_PADRAO } from '../../types/docGen';
 import type { OpuraDocumentCategoria } from '../../types/documents';
 import { docGenModeloService } from '../../services/docGenModeloService';
 import { chavesDoModelo } from '../../services/docGen/motorRender';
 import { rotuloDaChave } from '../../services/docGen/catalogoCampos';
 import { previaDoModelo } from '../../services/docGen/previa';
+import { CAMPOS_OBRIGATORIOS_EDITAL, CONTEUDO_PADRAO_EDITAL } from '../../services/docGen/modeloPadraoEdital';
 import { useStore } from '../../store/useStore';
 import { useOrgWriteTarget, forEachTargetOrg, partialFailureNote } from '../../hooks/useOrgContext';
 import { useUnsavedChanges } from '../../hooks/useUnsavedChanges';
@@ -25,12 +26,25 @@ import { CATEGORIAS_GED, CATEGORIA_GED_LABEL } from './rotulos';
  * troca o próprio conteúdo por esta tela.
  *
  * §25: salvar uma edição permanece aqui; só criar volta à lista.
- * REGRA #5: criar com o topo em "Todas" pergunta e replica por organização.
+ * REGRA #5: criar com o topo em "Todas" pergunta e replica por organização —
+ * EXCETO com `orgFixa` (o modelo do edital, aberto do Condomínio): a organização é
+ * a da operação do condomínio (`orgDoCondominio`), não a do topo, e não se pergunta.
+ *
+ * `tipo` (padrão OFICIO — Ofícios inalterados): o tipo documental que um modelo NOVO
+ * grava, o texto inicial e as variáveis/tabelas do editor. Modelo existente mantém o
+ * próprio tipo.
  */
 interface Props {
     modelo: DocGenModelo | null;
     /** Organização do topo (null = "Todas"). Em edição, manda a do modelo. */
     organizationId: string | null;
+    /** Tipo documental do modelo novo. Padrão OFICIO. */
+    tipo?: DocGenTipoDocumental;
+    /**
+     * Organização em que o modelo novo é criado, sem perguntar e sem replicar — a da
+     * operação do condomínio no edital. Ausente = regra do topo (REGRA #5).
+     */
+    orgFixa?: string | null;
     onClose: () => void;
     /** `modelo` = o registro salvo; `null` = replicou em várias orgs, recarregue. */
     onSaved: (modelo: DocGenModelo | null, criado: boolean) => void;
@@ -75,10 +89,22 @@ export const CONTEUDO_INICIAL_OFICIO: DocTipTap = {
     ] as DocTipTap['content'],
 };
 
+/** Texto, obrigatórias e rótulos de um modelo NOVO, por tipo documental. */
+const INICIAL_POR_TIPO: Record<DocGenTipoDocumental, { conteudo: DocTipTap; obrigatorios: string[]; documento: string; titulo: string; exemploNome: string }> = {
+    OFICIO: {
+        conteudo: CONTEUDO_INICIAL_OFICIO, obrigatorios: ['destinatario.razao_social', 'documento.assunto'],
+        documento: 'ofício', titulo: 'Novo modelo de ofício', exemploNome: 'Ex.: Ofício para prefeitura',
+    },
+    EDITAL_ASSEMBLEIA: {
+        conteudo: CONTEUDO_PADRAO_EDITAL, obrigatorios: CAMPOS_OBRIGATORIOS_EDITAL,
+        documento: 'edital', titulo: 'Novo modelo de edital de assembleia', exemploNome: 'Ex.: Edital de assembleia',
+    },
+};
+
 const INPUT = 'w-full h-9 px-3 bg-white border border-gray-200 rounded-[6px] text-sm font-normal text-gray-900 focus:outline-none focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500 transition-all';
 const LABEL = 'text-xs font-semibold text-slate-500';
 
-function draftDe(m: DocGenModelo | null): Draft {
+function draftDe(m: DocGenModelo | null, tipo: DocGenTipoDocumental): Draft {
     return m ? {
         nome: m.nome, descricao: m.descricao ?? '', categoria_ged: m.categoria_ged, department_id: m.department_id,
         status: m.status, responsavel_email: m.responsavel_email ?? '', signatario_member_id: m.signatario_member_id,
@@ -86,13 +112,13 @@ function draftDe(m: DocGenModelo | null): Draft {
         exige_aprovacao: !!m.exige_aprovacao, exige_assinatura: !!m.exige_assinatura,
     } : {
         nome: '', descricao: '', categoria_ged: 'juridico', department_id: null, status: 'rascunho', responsavel_email: '',
-        signatario_member_id: null, campos_obrigatorios: ['destinatario.razao_social', 'documento.assunto'],
-        conteudo: CONTEUDO_INICIAL_OFICIO, layout: LAYOUT_PADRAO,
+        signatario_member_id: null, campos_obrigatorios: INICIAL_POR_TIPO[tipo].obrigatorios,
+        conteudo: INICIAL_POR_TIPO[tipo].conteudo, layout: LAYOUT_PADRAO,
         exige_aprovacao: false, exige_assinatura: false,
     };
 }
 
-export default function ModeloEditorTela({ modelo, organizationId, onClose, onSaved }: Props) {
+export default function ModeloEditorTela({ modelo, organizationId, tipo = 'OFICIO', orgFixa = null, onClose, onSaved }: Props) {
     const raiz = React.useRef<HTMLDivElement>(null);
     useScrollAoTopo(raiz);
     const { showToast } = useToast();
@@ -100,7 +126,10 @@ export default function ModeloEditorTela({ modelo, organizationId, onClose, onSa
     const { resolveWriteOrg, orgTargetModal } = useOrgWriteTarget();
 
     const [atual, setAtual] = React.useState<DocGenModelo | null>(modelo);
-    const [draft, setDraft] = React.useState<Draft>(() => draftDe(modelo));
+    // O tipo de um modelo existente é o dele; o recebido só vale para o modelo novo.
+    const tipoDoModelo: DocGenTipoDocumental = modelo?.tipo_documental ?? tipo;
+    const rotulos = INICIAL_POR_TIPO[tipoDoModelo];
+    const [draft, setDraft] = React.useState<Draft>(() => draftDe(modelo, tipoDoModelo));
     const [salvando, setSalvando] = React.useState(false);
     const [savedAt, setSavedAt] = React.useState<number | null>(null);
     const [erro, setErro] = React.useState<string | null>(null);
@@ -110,7 +139,7 @@ export default function ModeloEditorTela({ modelo, organizationId, onClose, onSa
     const [previaCarregando, setPreviaCarregando] = React.useState(false);
     const [previaErro, setPreviaErro] = React.useState<string | null>(null);
 
-    const orgDoModelo = atual?.organization_id ?? organizationId;
+    const orgDoModelo = atual?.organization_id ?? orgFixa ?? organizationId;
     const organizations = useStore(s => s.organizations);
     const organization = React.useMemo(() => organizations.find(o => o.id === orgDoModelo) ?? null, [organizations, orgDoModelo]);
     const membros = organization?.members ?? [];
@@ -130,7 +159,7 @@ export default function ModeloEditorTela({ modelo, organizationId, onClose, onSa
     const payload = (): Omit<DocGenModeloInsert, 'organization_id'> => ({
         nome: draft.nome.trim(),
         descricao: draft.descricao.trim() || null,
-        tipo_documental: 'OFICIO',
+        tipo_documental: tipoDoModelo,
         categoria_ged: draft.categoria_ged,
         department_id: draft.department_id,
         status: draft.status,
@@ -152,11 +181,20 @@ export default function ModeloEditorTela({ modelo, organizationId, onClose, onSa
             if (atual) {
                 const salvo = await docGenModeloService.update(atual, payload());
                 setAtual(salvo);
-                setDraft(draftDe(salvo));
+                setDraft(draftDe(salvo, tipoDoModelo));
                 markSaved();
                 setSavedAt(Date.now());
                 showToast('Modelo salvo.', 'success');
                 onSaved(salvo, false);          // §25: editar permanece na tela
+                return;
+            }
+            if (orgFixa) {
+                // Edital: a organização é a do condomínio — grava nela, sem perguntar nem replicar.
+                const criado = await docGenModeloService.create({ organization_id: orgFixa, ...payload() });
+                markSaved();
+                showToast('Modelo criado.', 'success');
+                onSaved(criado, true);
+                onClose();
                 return;
             }
             const target = await resolveWriteOrg('all-allowed');
@@ -205,7 +243,7 @@ export default function ModeloEditorTela({ modelo, organizationId, onClose, onSa
                     <ArrowLeft className="w-4 h-4 group-hover:-translate-x-1 transition-transform" />
                 </button>
                 <div className="min-w-0">
-                    <h1 className="text-2xl font-black text-gray-900 tracking-tight">{atual ? 'Editar modelo' : 'Novo modelo de ofício'}</h1>
+                    <h1 className="text-2xl font-black text-gray-900 tracking-tight">{atual ? 'Editar modelo' : rotulos.titulo}</h1>
                     <p className="text-gray-400 text-sm mt-1.5 font-medium">
                         {atual ? `${atual.nome} · versão ${atual.versao}` : 'Monte o texto com variáveis do sistema e campos de redação livre; o PDF segue o layout definido aqui.'}
                     </p>
@@ -227,7 +265,7 @@ export default function ModeloEditorTela({ modelo, organizationId, onClose, onSa
                     <div className="grid grid-cols-2 md:grid-cols-4 gap-x-6 gap-y-4">
                         <div className="space-y-1.5 col-span-2">
                             <label className={LABEL}>Nome do modelo *</label>
-                            <input value={draft.nome} onChange={e => set('nome', e.target.value)} placeholder="Ex.: Ofício para prefeitura" className={INPUT} />
+                            <input value={draft.nome} onChange={e => set('nome', e.target.value)} placeholder={rotulos.exemploNome} className={INPUT} />
                         </div>
                         <div className="space-y-1.5 col-span-2">
                             <label className={LABEL}>Descrição</label>
@@ -272,7 +310,7 @@ export default function ModeloEditorTela({ modelo, organizationId, onClose, onSa
                 <div className="space-y-4">
                     <div className="flex items-center gap-2 border-b border-gray-100 pb-3">
                         <h3 className="text-sm font-semibold text-gray-900">Antes de emitir</h3>
-                        <span className="text-xs text-gray-400">o que o ofício deste modelo precisa ter para receber número</span>
+                        <span className="text-xs text-gray-400">o que o {rotulos.documento} deste modelo precisa ter para receber número</span>
                     </div>
                     <div className="grid grid-cols-1 md:grid-cols-2 gap-x-6 gap-y-3">
                         <label className="flex items-start gap-2 text-sm text-gray-700">
@@ -280,7 +318,7 @@ export default function ModeloEditorTela({ modelo, organizationId, onClose, onSa
                                 className="mt-0.5 w-4 h-4 rounded border-gray-300 text-blue-600" />
                             <span>
                                 <span className="block">Exige aprovação</span>
-                                <span className="block text-xs text-gray-400">O ofício vai para a fila de aprovação (Central de Controle) e só é emitido depois de aprovado. Alterar o texto depois de aprovado pede nova aprovação.</span>
+                                <span className="block text-xs text-gray-400">O {rotulos.documento} vai para a fila de aprovação (Central de Controle) e só é emitido depois de aprovado. Alterar o texto depois de aprovado pede nova aprovação.</span>
                             </span>
                         </label>
                         <label className="flex items-start gap-2 text-sm text-gray-700">
@@ -300,7 +338,7 @@ export default function ModeloEditorTela({ modelo, organizationId, onClose, onSa
                     <div className="flex items-center gap-2 border-b border-gray-100 pb-3">
                         <h3 className="text-sm font-semibold text-gray-900">Conteúdo do modelo</h3>
                     </div>
-                    <EditorRico value={draft.conteudo} onChange={doc => set('conteudo', doc)} modo="modelo" organizationId={orgDoModelo} />
+                    <EditorRico value={draft.conteudo} onChange={doc => set('conteudo', doc)} modo="modelo" organizationId={orgDoModelo} tipo={tipoDoModelo} />
                 </div>
 
                 <div className="space-y-4">

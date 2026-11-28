@@ -23,12 +23,12 @@ interface PublicOrder {
 }
 
 const STATUS_CONFIG: Record<string, { label: string; color: string }> = {
-    'Rascunho':   { label: 'Rascunho',   color: 'bg-gray-100 text-gray-600' },
-    'Enviado':    { label: 'Enviado',     color: 'bg-blue-100 text-blue-700' },
-    'Confirmado': { label: 'Confirmado',  color: 'bg-green-100 text-green-700' },
-    'Em trânsito':{ label: 'Em trânsito', color: 'bg-yellow-100 text-yellow-700' },
-    'Entregue':   { label: 'Entregue',    color: 'bg-emerald-100 text-emerald-700' },
-    'Cancelado':  { label: 'Cancelado',   color: 'bg-red-100 text-red-700' },
+    'Rascunho':   { label: 'Rascunho',   color: 'text-gray-600' },
+    'Enviado':    { label: 'Enviado',     color: 'text-blue-700' },
+    'Confirmado': { label: 'Confirmado',  color: 'text-green-700' },
+    'Em trânsito':{ label: 'Em trânsito', color: 'text-yellow-700' },
+    'Entregue':   { label: 'Entregue',    color: 'text-emerald-700' },
+    'Cancelado':  { label: 'Cancelado',   color: 'text-red-700' },
 };
 
 interface Props {
@@ -62,7 +62,7 @@ const PublicOrderView: React.FC<Props> = ({ token }) => {
         d ? new Date(d + 'T12:00:00').toLocaleDateString('pt-BR') : '—';
 
     const total = totalEfetivoDoPedido(order?.items);
-    const statusCfg = order ? (STATUS_CONFIG[order.status] ?? { label: order.status, color: 'bg-gray-100 text-gray-600' }) : null;
+    const statusCfg = order ? (STATUS_CONFIG[order.status] ?? { label: order.status, color: 'text-gray-600' }) : null;
 
     if (loading) return (
         <div className="min-h-screen bg-gray-50 flex items-center justify-center">
@@ -93,7 +93,7 @@ const PublicOrderView: React.FC<Props> = ({ token }) => {
                     <span className="font-black text-gray-900 text-lg">Opura</span>
                 </div>
                 <a
-                    href="/"
+                    href="/portal-fornecedor"
                     className="text-xs font-bold text-indigo-600 hover:text-indigo-800 transition-colors"
                 >
                     Acessar sistema completo →
@@ -110,7 +110,7 @@ const PublicOrderView: React.FC<Props> = ({ token }) => {
                             <p className="text-sm text-gray-500 mt-1">Emitido em {fmtDate(order.created_at.split('T')[0])}</p>
                         </div>
                         {statusCfg && (
-                            <span className={`px-3 py-1.5 rounded-full text-xs font-black uppercase tracking-wider ${statusCfg.color}`}>
+                            <span className={`text-sm font-semibold ${statusCfg.color}`}>
                                 {statusCfg.label}
                             </span>
                         )}
@@ -202,7 +202,7 @@ const PublicOrderView: React.FC<Props> = ({ token }) => {
                         <p className="text-xs text-indigo-600 mt-0.5">Acesse o sistema completo com sua conta.</p>
                     </div>
                     <a
-                        href="/"
+                        href="/portal-fornecedor"
                         className="flex items-center gap-2 px-5 py-2.5 bg-indigo-600 text-white rounded-xl text-sm font-black hover:bg-indigo-700 transition-all shrink-0"
                     >
                         <CheckCircle2 className="w-4 h-4" />

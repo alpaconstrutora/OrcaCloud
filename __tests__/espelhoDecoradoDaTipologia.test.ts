@@ -43,12 +43,12 @@ describe('decoradoDaUnidade', () => {
 
   it('só ambientes, sem corte: a ficha mostra os ambientes', () => {
     const porChave = decoradosPorChave([img({ legenda: 'Varanda' })]);
-    expect(decoradoDaUnidade(porChave, 'Tipo 1')!.imagens).toEqual([{ url: 'https://x/Varanda.jpg', titulo: 'Varanda', origem: 'ENVIADA' }]);
+    expect(decoradoDaUnidade(porChave, 'Tipo 1')!.imagens).toEqual([{ url: 'https://x/Varanda.jpg', titulo: 'Varanda', origem: 'ENVIADA', tipo: 'IMAGEM' }]);
   });
 
   it('só o corte, gerado pela Planta: o título padrão e a origem PLANTA', () => {
     const porChave = decoradosPorChave([img({ papel: 'CORTE', legenda: null, origem: 'PLANTA' })]);
-    expect(decoradoDaUnidade(porChave, 'Tipo 1')!.imagens).toEqual([{ url: 'https://x/CORTE.jpg', titulo: 'Corte 3D mobiliado', origem: 'PLANTA' }]);
+    expect(decoradoDaUnidade(porChave, 'Tipo 1')!.imagens).toEqual([{ url: 'https://x/CORTE.jpg', titulo: 'Corte 3D mobiliado', origem: 'PLANTA', tipo: 'IMAGEM' }]);
   });
 
   it('tipologia sem decorado, ou unidade sem tipologia = null', () => {
@@ -102,5 +102,55 @@ describe('decoradoDoCadastro', () => {
     expect(d.corte?.papel).toBe('CORTE');
     expect(d.ambientes.map((a) => a.legenda)).toEqual(['Sala', 'Suíte']);
     expect(decoradoDoCadastro(lista, 'tipo 3')).toEqual({ corte: null, ambientes: [] });
+  });
+});
+
+describe('decorado do tour virtual (docs/planos/2026-11-28-tour-virtual.md)', () => {
+  // O que o trabalhador gravou no Garden em 28/11/2026: por cômodo um AMBIENTE (acabado) e uma MAQUETE (cinza) de mesma
+  // legenda, mais um PASSEIO (MP4). A ficha mostrava as 17 linhas como imagens — maquetes soltas e o vídeo quebrado.
+  const COMODOS = ['Banheiro social', 'Sala de estar/jantar', 'Dormitório 2', 'Área de serviço', 'Circulação', 'Varanda', 'Cozinha', 'Dormitório 1'];
+  const tour: ImagemDoDecorado[] = [
+    ...COMODOS.flatMap((legenda, i) => [
+      img({ papel: 'AMBIENTE', legenda, ordem: i + 1, origem: 'TOUR', imagem_url: `https://x/${i}_final.jpg` }),
+      img({ papel: 'MAQUETE', legenda, ordem: i + 1, origem: 'TOUR', imagem_url: `https://x/${i}_cinza.jpg` }),
+    ]),
+    img({ papel: 'PASSEIO', legenda: 'Passeio · Sala de estar/jantar', ordem: 0, origem: 'TOUR', imagem_url: 'https://x/passeio.mp4' }),
+  ];
+
+  it('17 linhas viram 9 itens: o passeio primeiro (vídeo) e os 8 ambientes, cada um com a sua maquete', () => {
+    const d = decoradoDaUnidade(decoradosPorChave(tour), 'Tipo 1')!;
+    expect(d.imagens).toHaveLength(9);
+    expect(d.imagens[0]).toMatchObject({ tipo: 'VIDEO', url: 'https://x/passeio.mp4', titulo: 'Passeio · Sala de estar/jantar' });
+    expect(d.imagens.slice(1).every((i) => i.tipo === 'IMAGEM' && i.maqueteUrl?.endsWith('_cinza.jpg'))).toBe(true);
+    expect(d.imagens.slice(1).map((i) => i.titulo)).toEqual(COMODOS);
+    // nenhuma maquete solta e nenhum MP4 como imagem
+    expect(d.imagens.some((i) => i.url.endsWith('_cinza.jpg'))).toBe(false);
+    expect(d.imagens.filter((i) => i.url.endsWith('.mp4')).every((i) => i.tipo === 'VIDEO')).toBe(true);
+  });
+
+  it('cada maquete vai para o ambiente de MESMA legenda (não pela posição)', () => {
+    const d = decoradoDaUnidade(decoradosPorChave(tour), 'Tipo 1')!;
+    const cozinha = d.imagens.find((i) => i.titulo === 'Cozinha')!;
+    expect(cozinha.url).toBe('https://x/6_final.jpg');
+    expect(cozinha.maqueteUrl).toBe('https://x/6_cinza.jpg');
+  });
+
+  it('o tour tem o selo de gerado do projeto; ambiente enviado não ganha maquete de mesmo nome do tour', () => {
+    expect(rotuloDoSelo('TOUR')).toBe('Gerado do projeto · mobiliário ilustrativo');
+    const misto = [...tour, img({ papel: 'AMBIENTE', legenda: 'Cozinha', origem: 'ENVIADA', ordem: 20, imagem_url: 'https://x/render.jpg' })];
+    const enviada = decoradoDaUnidade(decoradosPorChave(misto), 'Tipo 1')!.imagens.find((i) => i.url === 'https://x/render.jpg')!;
+    expect(enviada.origem).toBe('ENVIADA');
+    expect(enviada.maqueteUrl).toBeUndefined();
+  });
+
+  it('papel desconhecido (banco mais novo que o código) não vira imagem', () => {
+    const estranho = img({ papel: 'OUTRO' as unknown as ImagemDoDecorado['papel'], legenda: 'X', imagem_url: 'https://x/x.bin' });
+    expect(decoradoDaUnidade(decoradosPorChave([estranho]), 'Tipo 1')).toBeNull();
+  });
+
+  it('o cadastro não lista o tour (quem gera é a Planta) e o tour não ocupa vaga de ambiente enviado', () => {
+    const lista = [...tour, img({ legenda: 'Sala', origem: 'ENVIADA' })];
+    const d = decoradoDoCadastro(lista, 'tipo 1');
+    expect(d.ambientes.map((a) => a.origem)).toEqual(['ENVIADA']);
   });
 });

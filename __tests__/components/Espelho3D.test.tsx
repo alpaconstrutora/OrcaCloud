@@ -202,11 +202,42 @@ describe('Espelho3D — ficha', () => {
     // F8 (10/11/2026): o "Ver decorado".
     const DECORADO = {
         imagens: [
-            { url: 'https://x/corte.jpg', titulo: 'Corte 3D mobiliado', origem: 'ENVIADA' as const },
-            { url: 'https://x/sala.jpg', titulo: 'Sala', origem: 'ENVIADA' as const },
-            { url: 'https://x/suite.jpg', titulo: 'Suíte', origem: 'ENVIADA' as const },
+            { url: 'https://x/corte.jpg', titulo: 'Corte 3D mobiliado', origem: 'ENVIADA' as const, tipo: 'IMAGEM' as const },
+            { url: 'https://x/sala.jpg', titulo: 'Sala', origem: 'ENVIADA' as const, tipo: 'IMAGEM' as const },
+            { url: 'https://x/suite.jpg', titulo: 'Suíte', origem: 'ENVIADA' as const, tipo: 'IMAGEM' as const },
         ],
     };
+
+    // Tour virtual (28/11/2026): o passeio é VÍDEO e vem primeiro; o ambiente do tour alterna acabado e maquete.
+    const TOUR = {
+        imagens: [
+            { url: 'https://x/passeio.mp4', titulo: 'Passeio · Sala', origem: 'TOUR' as const, tipo: 'VIDEO' as const },
+            { url: 'https://x/sala_final.jpg', titulo: 'Sala', origem: 'TOUR' as const, tipo: 'IMAGEM' as const, maqueteUrl: 'https://x/sala_cinza.jpg' },
+        ],
+    };
+
+    it('tour virtual: o passeio abre como vídeo, o ambiente alterna acabado/maquete e volta ao acabado ao trocar', async () => {
+        montar({ dados: new Map<string, DadosDaUnidade>([['A-1-2', { tipologia: 'Tipo 1', decorado: TOUR }]]) });
+        fireEvent.click(await screen.findByTestId('cena'));
+        fireEvent.click(screen.getByRole('button', { name: 'Ver decorado' }));
+        const dialogo = screen.getByRole('dialog');
+        const video = within(dialogo).getByTestId('decorado-video');
+        expect(video.getAttribute('src')).toBe('https://x/passeio.mp4');
+        expect(within(dialogo).queryByTestId('decorado-imagem')).toBeNull();
+        expect(within(dialogo).getByTestId('decorado-selo').textContent).toBe('Gerado do projeto · mobiliário ilustrativo');
+        expect(within(dialogo).queryByTestId('decorado-alternador')).toBeNull();
+
+        fireEvent.click(within(dialogo).getByRole('button', { name: 'Próxima imagem' }));
+        const imagem = () => within(dialogo).getByTestId('decorado-imagem');
+        expect(imagem().getAttribute('src')).toBe('https://x/sala_final.jpg');
+        fireEvent.click(within(dialogo).getByRole('button', { name: 'Maquete' }));
+        expect(imagem().getAttribute('src')).toBe('https://x/sala_cinza.jpg');
+        expect(within(dialogo).getByTestId('decorado-selo').textContent).toBe('Gerado do projeto · mobiliário ilustrativo');
+        // Trocar de item e voltar: o ambiente abre de novo no acabado.
+        fireEvent.keyDown(window, { key: 'ArrowLeft' });
+        fireEvent.keyDown(window, { key: 'ArrowRight' });
+        expect(imagem().getAttribute('src')).toBe('https://x/sala_final.jpg');
+    });
 
     it('unidade com decorado: o corte vem primeiro, as setas e o teclado passam as imagens, e o selo está sempre lá', async () => {
         montar({ dados: new Map<string, DadosDaUnidade>([['A-1-2', { tipologia: 'Tipo 1', decorado: DECORADO }]]) });
@@ -237,7 +268,7 @@ describe('Espelho3D — ficha', () => {
     });
 
     it('o corte gerado pela Planta (F9) leva o selo próprio', async () => {
-        const daPlanta = { imagens: [{ url: 'https://x/corte.png', titulo: 'Corte 3D mobiliado', origem: 'PLANTA' as const }] };
+        const daPlanta = { imagens: [{ url: 'https://x/corte.png', titulo: 'Corte 3D mobiliado', origem: 'PLANTA' as const, tipo: 'IMAGEM' as const }] };
         montar({ dados: new Map<string, DadosDaUnidade>([['A-1-2', { decorado: daPlanta }]]) });
         fireEvent.click(await screen.findByTestId('cena'));
         fireEvent.click(screen.getByRole('button', { name: 'Ver decorado' }));

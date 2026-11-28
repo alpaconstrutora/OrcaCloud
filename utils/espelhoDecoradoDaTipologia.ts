@@ -9,9 +9,15 @@
  */
 import { chaveDaTipologia } from './espelhoPlantaDaTipologia';
 
-export type PapelDoDecorado = 'CORTE' | 'AMBIENTE';
-/** ENVIADA = subida pela incorporadora (F8); PLANTA = o corte gerado pela Planta Inteligente (F9). */
-export type OrigemDoDecorado = 'ENVIADA' | 'PLANTA';
+/**
+ * CORTE e AMBIENTE são imagens. Do tour virtual (docs/planos/2026-11-28-tour-virtual.md): MAQUETE = a maquete cinza do
+ * AMBIENTE de mesma legenda (nunca aparece sozinha — vira o "Maquete" do alternador daquele ambiente) e PASSEIO = o
+ * vídeo (abre primeiro). ⚠️ Papel novo tem de passar por `decoradoDaUnidade`: a ficha mostra o que ela devolver — em
+ * 28/11/2026 as maquetes e o MP4 apareceram como imagens nos portais porque ela tratava toda linha como imagem.
+ */
+export type PapelDoDecorado = 'CORTE' | 'AMBIENTE' | 'MAQUETE' | 'PASSEIO';
+/** ENVIADA = subida pela incorporadora (F8); PLANTA = o corte gerado pela Planta (F9); TOUR = o tour virtual gerado da Planta. */
+export type OrigemDoDecorado = 'ENVIADA' | 'PLANTA' | 'TOUR';
 
 /** A imagem gravada (`empreendimento_tipologia_decorado`), como o banco e as RPCs dos portais a devolvem. */
 export interface ImagemDoDecorado {
@@ -31,9 +37,19 @@ export interface ImagemDoDecorado {
   updated_at?: string | null;
 }
 
-/** O que a ficha mostra: o corte primeiro, depois os ambientes na ordem cadastrada. */
+/** Um item da ficha: imagem (corte/ambiente) ou o vídeo do passeio; o ambiente do tour leva a maquete junto. */
+export interface ItemDoDecorado {
+  url: string;
+  titulo: string;
+  origem: OrigemDoDecorado;
+  tipo: 'IMAGEM' | 'VIDEO';
+  /** A maquete cinza do mesmo ambiente (só tour): o alternador "Acabado / Maquete". */
+  maqueteUrl?: string;
+}
+
+/** O que a ficha mostra: o passeio primeiro, depois o corte, depois os ambientes na ordem cadastrada. */
 export interface DecoradoDaFicha {
-  imagens: { url: string; titulo: string; origem: OrigemDoDecorado }[];
+  imagens: ItemDoDecorado[];
 }
 
 /** Quantos ambientes uma tipologia aceita: a ficha passa as imagens uma a uma, e mais que isso ninguém olha. */
@@ -45,15 +61,19 @@ export const TITULO_DO_CORTE = 'Corte 3D mobiliado';
 
 /** O selo que vai SEMPRE por cima da imagem, nos portais. */
 export function rotuloDoSelo(origem: OrigemDoDecorado): string {
-  return origem === 'PLANTA' ? 'Gerado do projeto · mobiliário ilustrativo' : 'Imagem ilustrativa';
+  return origem === 'PLANTA' || origem === 'TOUR' ? 'Gerado do projeto · mobiliário ilustrativo' : 'Imagem ilustrativa';
 }
 
 const chaveDa = (i: ImagemDoDecorado) => i.tipologia_chave || chaveDaTipologia(i.tipologia);
 
-/** Corte antes dos ambientes; ambientes pela ordem, empate pelo nome. */
+/** "Entre primeiro": o passeio, depois o corte, os ambientes e (no fim, para o cadastro) as maquetes. */
+const PESO_DO_PAPEL: Record<PapelDoDecorado, number> = { PASSEIO: 0, CORTE: 1, AMBIENTE: 2, MAQUETE: 3 };
+
+/** Passeio, corte, ambientes, maquetes; dentro do papel pela ordem, empate pelo nome. */
 export function emOrdemDeDecorado(a: ImagemDoDecorado, b: ImagemDoDecorado): number {
-  if (a.papel !== b.papel) return a.papel === 'CORTE' ? -1 : 1;
-  return (a.ordem ?? 0) - (b.ordem ?? 0) || String(a.legenda ?? '').localeCompare(String(b.legenda ?? ''), 'pt-BR', { numeric: true });
+  return (PESO_DO_PAPEL[a.papel] ?? 9) - (PESO_DO_PAPEL[b.papel] ?? 9)
+    || (a.ordem ?? 0) - (b.ordem ?? 0)
+    || String(a.legenda ?? '').localeCompare(String(b.legenda ?? ''), 'pt-BR', { numeric: true });
 }
 
 /**
@@ -76,17 +96,35 @@ export function decoradosPorChave(lista: readonly ImagemDoDecorado[] | null | un
   return m;
 }
 
-/** O que a ficha precisa de uma imagem: o corte sem nome vira "Corte 3D mobiliado". */
-function paraAFicha(i: ImagemDoDecorado): DecoradoDaFicha['imagens'][number] {
-  const nome = (i.legenda ?? '').trim();
-  return { url: i.imagem_url, titulo: nome || (i.papel === 'CORTE' ? TITULO_DO_CORTE : 'Ambiente'), origem: i.origem === 'PLANTA' ? 'PLANTA' : 'ENVIADA' };
+const ORIGENS: readonly OrigemDoDecorado[] = ['ENVIADA', 'PLANTA', 'TOUR'];
+const nomeDe = (i: ImagemDoDecorado) => (i.legenda ?? '').trim();
+
+/** O que a ficha precisa de uma linha: o corte sem nome vira "Corte 3D mobiliado"; o passeio é vídeo. */
+function paraAFicha(i: ImagemDoDecorado, maquetes: ReadonlyMap<string, string>): ItemDoDecorado {
+  const nome = nomeDe(i);
+  const origem = ORIGENS.includes(i.origem) ? i.origem : 'ENVIADA';
+  const item: ItemDoDecorado = {
+    url: i.imagem_url,
+    titulo: nome || (i.papel === 'CORTE' ? TITULO_DO_CORTE : i.papel === 'PASSEIO' ? 'Passeio' : 'Ambiente'),
+    origem,
+    tipo: i.papel === 'PASSEIO' ? 'VIDEO' : 'IMAGEM',
+  };
+  const maquete = i.papel === 'AMBIENTE' && origem === 'TOUR' ? maquetes.get(nome.toLowerCase()) : undefined;
+  return maquete ? { ...item, maqueteUrl: maquete } : item;
 }
 
-/** O decorado da unidade: o da tipologia dela. Sem tipologia, ou tipologia sem decorado = null. */
+/**
+ * O decorado da unidade: o da tipologia dela. Sem tipologia, ou tipologia sem decorado = null.
+ * Só CORTE, AMBIENTE e PASSEIO viram itens; a MAQUETE entra no ambiente do tour de mesma legenda; papel desconhecido
+ * (banco mais novo que o código) não aparece — nunca vira imagem quebrada.
+ */
 export function decoradoDaUnidade(porChave: ReadonlyMap<string, readonly ImagemDoDecorado[]>, tipologia: string | null | undefined): DecoradoDaFicha | null {
   const chave = chaveDaTipologia(tipologia);
-  const imagens = chave ? porChave.get(chave) : undefined;
-  return imagens && imagens.length > 0 ? { imagens: imagens.map(paraAFicha) } : null;
+  const linhas = chave ? porChave.get(chave) ?? [] : [];
+  const maquetes = new Map<string, string>();
+  for (const l of linhas) if (l.papel === 'MAQUETE' && l.origem === 'TOUR' && nomeDe(l)) maquetes.set(nomeDe(l).toLowerCase(), l.imagem_url);
+  const itens = linhas.filter((l) => l.papel === 'CORTE' || l.papel === 'AMBIENTE' || l.papel === 'PASSEIO').map((l) => paraAFicha(l, maquetes));
+  return itens.length > 0 ? { imagens: itens } : null;
 }
 
 /**
@@ -107,8 +145,12 @@ export function problemaDoAmbiente(entrada: { temArquivo: boolean; nome: string;
   return null;
 }
 
-/** As imagens de cada tipologia, para o cadastro: o corte (ou nenhum) e os ambientes em ordem. */
+/**
+ * As imagens de cada tipologia, para o cadastro: o corte (ou nenhum) e os ambientes ENVIADOS em ordem. O tour (origem
+ * TOUR) não entra: quem gera e regera é a Planta (uma operação, um lugar — guia §18.1), e ele não ocupa as vagas de
+ * ambiente enviado (`MAXIMO_DE_AMBIENTES`).
+ */
 export function decoradoDoCadastro(lista: readonly ImagemDoDecorado[], chave: string): { corte: ImagemDoDecorado | null; ambientes: ImagemDoDecorado[] } {
-  const daTipologia = lista.filter((i) => chaveDa(i) === chave).sort(emOrdemDeDecorado);
+  const daTipologia = lista.filter((i) => chaveDa(i) === chave && i.origem !== 'TOUR').sort(emOrdemDeDecorado);
   return { corte: daTipologia.find((i) => i.papel === 'CORTE') ?? null, ambientes: daTipologia.filter((i) => i.papel === 'AMBIENTE') };
 }

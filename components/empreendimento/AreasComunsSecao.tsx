@@ -1,0 +1,488 @@
+// components/empreendimento/AreasComunsSecao.tsx
+//
+// Sub-aba "Áreas comuns" de Torres & Unidades (28/11/2026, docs/planos/2026-11-28-areas-comuns-circulacao.md):
+// circulação vertical e horizontal, lazer, técnica, garagem… do empreendimento ou de uma torre, ligadas ao
+// pavimento-modelo (a área é a de UM andar e multiplica pelas repetições). "Ratear nas unidades" distribui o total
+// no `common_area` das unidades pela área privativa, com prévia antes → depois; a área comum de cada unidade
+// continua editável à mão na aba Unidades (decisão do usuário: "as duas opções manualmente e rateio automatico").
+// Substitui o CommonAreaEditor, que nunca foi montado em tela nenhuma.
+import React from 'react';
+import { Plus, Loader2, Trees, ArrowLeftRight, ArrowUpDown, Layers, Users, Split, AlertCircle } from 'lucide-react';
+import StandardTable, { type StandardTableColumn } from '../ui/StandardTable';
+import ActionIconButton from '../ui/ActionIconButton';
+import Button from '../ui/Button';
+import { KpiCard } from '../ui/KpiCard';
+import { Sheet, SheetHeader, SheetTitle, SheetDescription, SheetPanel, SheetFooter } from '../ui/sheet';
+import { useConfirm } from '../ui/confirm';
+import { useToast } from '../../hooks/useToast';
+import { useUnsavedChanges } from '../../hooks/useUnsavedChanges';
+import { empreendimentoService } from '../../services/empreendimentoService';
+import { CABECALHO_TABELA } from '../ui/cabecalhoDeTabela';
+import {
+  ATALHOS_DE_AREA_COMUM, CATEGORIAS_DE_AREA_COMUM, areaTotalDaAreaComum, ratearAreasComuns, repeticoesDaAreaComum, rotuloDaCategoria,
+  type Rateio,
+} from '../../utils/empreendimentoAreasComuns';
+import type {
+  CommonAreaCategory, EmpreendimentoCommonArea, EmpreendimentoFloor, EmpreendimentoTower, EmpreendimentoUnit,
+} from '../../types';
+
+interface Props {
+  empreendimentoId: string;
+  towers: EmpreendimentoTower[];
+  floorsByTower: Record<string, EmpreendimentoFloor[]>;
+  unitsByTower: Record<string, EmpreendimentoUnit[]>;
+  /** Unidades gravadas pelo rateio — o pai atualiza a lista (total geral da aba Unidades). */
+  onUnidadesAtualizadas: (unidades: EmpreendimentoUnit[]) => void;
+  somenteLeitura?: string;
+}
+
+const COLUNAS: StandardTableColumn[] = [
+  { key: 'name', label: 'Nome', sortable: true, width: 200 },
+  { key: 'category', label: 'Categoria', sortable: true, width: 170 },
+  { key: 'torre', label: 'Torre', sortable: true, width: 140 },
+  { key: 'pavimento', label: 'Pavimento', sortable: true, width: 170 },
+  { key: 'area', label: 'Área por andar (m²)', sortable: true, width: 150, align: 'right' },
+  { key: 'andares', label: 'Andares', sortable: true, width: 90, align: 'right' },
+  { key: 'total', label: 'Área total (m²)', sortable: true, width: 140, align: 'right' },
+  { key: 'vendavel', label: 'Vendável', sortable: true, width: 100 },
+];
+
+const SEM_TORRE = '';
+const fmt = (v: number) => v.toLocaleString('pt-BR', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+const inputCls = 'w-full h-9 px-3 bg-white border border-gray-200 rounded-[6px] text-sm font-normal text-gray-900 outline-none focus:border-blue-500 focus:ring-2 focus:ring-blue-500/20 transition-all disabled:bg-gray-50 disabled:cursor-not-allowed';
+const rotuloCls = 'block text-xs font-semibold text-slate-500';
+
+type Form = { name: string; category: CommonAreaCategory; tower_id: string; floor_id: string; area: string; is_vendavel: boolean; description: string };
+const formVazio = (torreId = SEM_TORRE): Form => ({ name: '', category: 'CIRCULACAO_HORIZONTAL', tower_id: torreId, floor_id: '', area: '', is_vendavel: false, description: '' });
+const lerArea = (s: string): number | null | false => {
+  const t = s.trim().replace(/\./g, '').replace(',', '.');
+  if (!t) return null;
+  const n = Number(t);
+  return Number.isFinite(n) && n >= 0 ? n : false;
+};
+
+export const AreasComunsSecao: React.FC<Props> = ({ empreendimentoId, towers, floorsByTower, unitsByTower, onUnidadesAtualizadas, somenteLeitura }) => {
+  const travado = !!somenteLeitura;
+  const confirm = useConfirm();
+  const { showToast } = useToast();
+  const [areas, setAreas] = React.useState<EmpreendimentoCommonArea[]>([]);
+  const [loading, setLoading] = React.useState(true);
+  const [erroAoCarregar, setErroAoCarregar] = React.useState(false);
+
+  const load = React.useCallback(async () => {
+    setLoading(true);
+    setErroAoCarregar(false);
+    try {
+      setAreas(await empreendimentoService.listCommonAreas(empreendimentoId));
+    } catch (err) {
+      console.error('[AreasComunsSecao] erro ao carregar:', err);
+      setErroAoCarregar(true);
+    } finally {
+      setLoading(false);
+    }
+  }, [empreendimentoId]);
+  React.useEffect(() => { load(); }, [load]);
+
+  const pavimentos = React.useMemo(
+    () => new Map(Object.values(floorsByTower).flat().map(f => [f.id, f] as const)),
+    [floorsByTower],
+  );
+  const nomeDaTorre = React.useCallback((id?: string | null) => (id ? towers.find(t => t.id === id)?.name ?? 'Torre removida' : 'Empreendimento'), [towers]);
+  const rotuloDoPavimento = React.useCallback((id?: string | null) => {
+    const f = id ? pavimentos.get(id) : undefined;
+    if (!f) return '—';
+    const reps = Math.max(1, f.repeat_count || 1);
+    return reps > 1 ? `${f.name} (${f.floor_number}º ao ${f.floor_number + reps - 1}º)` : f.name;
+  }, [pavimentos]);
+
+  // ── Totais (acima da tabela, guia §6.14) ───────────────────────────────────
+  const total = (filtro: (a: EmpreendimentoCommonArea) => boolean) =>
+    areas.filter(a => !a.is_vendavel && filtro(a)).reduce((s, a) => s + areaTotalDaAreaComum(a, pavimentos), 0);
+  const totalHorizontal = total(a => a.category === 'CIRCULACAO_HORIZONTAL');
+  const totalVertical = total(a => a.category === 'CIRCULACAO_VERTICAL');
+  const totalOutras = total(a => a.category !== 'CIRCULACAO_HORIZONTAL' && a.category !== 'CIRCULACAO_VERTICAL');
+  const totalNasUnidades = Object.values(unitsByTower).flat().reduce((s, u) => s + (u.common_area ?? 0), 0);
+  const totalCadastrado = totalHorizontal + totalVertical + totalOutras;
+  const diferenca = Math.round((totalCadastrado - totalNasUnidades) * 100) / 100;
+
+  // ── Criar / editar (Sheet) ────────────────────────────────────────────────
+  const [editando, setEditando] = React.useState<EmpreendimentoCommonArea | 'nova' | null>(null);
+  const [form, setForm] = React.useState<Form>(formVazio());
+  const [erroNome, setErroNome] = React.useState<string>();
+  const [erroArea, setErroArea] = React.useState<string>();
+  const [saving, setSaving] = React.useState(false);
+  const pendencia = useUnsavedChanges();
+  const abrirNova = () => {
+    setForm(formVazio(towers.length === 1 ? towers[0].id : SEM_TORRE));
+    setErroNome(undefined); setErroArea(undefined); pendencia.markSaved(); setEditando('nova');
+  };
+  const abrirEdicao = (a: EmpreendimentoCommonArea) => {
+    setForm({
+      name: a.name, category: a.category, tower_id: a.tower_id ?? SEM_TORRE, floor_id: a.floor_id ?? '',
+      area: a.area != null ? String(a.area).replace('.', ',') : '', is_vendavel: !!a.is_vendavel, description: a.description ?? '',
+    });
+    setErroNome(undefined); setErroArea(undefined); pendencia.markSaved(); setEditando(a);
+  };
+  const fechar = () => { setEditando(null); pendencia.markSaved(); };
+  const pedirFechar = async () => { if (await pendencia.confirmDiscard()) fechar(); };
+  const patch = (p: Partial<Form>) => {
+    setForm(prev => ({ ...prev, ...p, ...('tower_id' in p && p.tower_id !== prev.tower_id ? { floor_id: '' } : {}) }));
+    if ('name' in p) setErroNome(undefined);
+    if ('area' in p) setErroArea(undefined);
+    pendencia.markDirty();
+  };
+  const pavimentosDaTorreDoForm = form.tower_id ? floorsByTower[form.tower_id] ?? [] : [];
+  const areaDoForm = lerArea(form.area);
+  const repsDoForm = form.floor_id ? Math.max(1, pavimentos.get(form.floor_id)?.repeat_count || 1) : 1;
+
+  const salvar = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!form.name.trim()) { setErroNome('Informe o nome da área comum.'); return; }
+    if (areaDoForm === false) { setErroArea('Área em m², ex.: 12,50 (ou vazio).'); return; }
+    const modelo = form.floor_id ? pavimentos.get(form.floor_id) : undefined;
+    const dados = {
+      name: form.name.trim(),
+      category: form.category,
+      tower_id: form.tower_id || null,
+      floor_id: modelo?.id ?? null,
+      // `floor` (inteiro) segue para quem ainda lê por número de andar: o 1º andar do modelo.
+      floor: modelo ? modelo.floor_number : undefined,
+      area: areaDoForm ?? undefined,
+      is_vendavel: form.is_vendavel,
+      description: form.description.trim() || undefined,
+    };
+    setSaving(true);
+    try {
+      if (editando === 'nova') {
+        const criada = await empreendimentoService.createCommonArea({ empreendimento_id: empreendimentoId, sort_order: areas.length, ...dados });
+        setAreas(prev => [...prev, criada]);
+        showToast('Área comum cadastrada.', 'success');
+      } else if (editando) {
+        const salva = await empreendimentoService.updateCommonArea(editando.id, { ...dados, floor: modelo ? modelo.floor_number : (editando.floor_id ? undefined : editando.floor) });
+        setAreas(prev => prev.map(a => (a.id === salva.id ? salva : a)));
+        showToast('Área comum salva.', 'success');
+      }
+      fechar();
+    } catch (err: any) {
+      showToast(`Não foi possível salvar a área comum: ${err?.message ?? err}`, 'error');
+    } finally {
+      setSaving(false);
+    }
+  };
+
+  const excluir = async (a: EmpreendimentoCommonArea) => {
+    const ok = await confirm({
+      title: 'Excluir área comum?',
+      message: `"${a.name}" sai do empreendimento. A área comum já rateada nas unidades não muda até um novo rateio.`,
+      variant: 'danger',
+      confirmLabel: 'Excluir área comum',
+    });
+    if (!ok) return;
+    try {
+      await empreendimentoService.deleteCommonArea(a.id);
+      setAreas(prev => prev.filter(x => x.id !== a.id));
+      showToast('Área comum excluída.', 'success');
+    } catch (err: any) {
+      showToast(`Não foi possível excluir: ${err?.message ?? err}`, 'error');
+    }
+  };
+
+  // ── Rateio nas unidades ──────────────────────────────────────────────────
+  const [rateio, setRateio] = React.useState<Rateio | null>(null);
+  const [aplicando, setAplicando] = React.useState(false);
+  const abrirRateio = () => setRateio(ratearAreasComuns({ areas, torres: towers, unidadesPorTorre: unitsByTower, pavimentos }));
+  const mudam = rateio ? rateio.linhas.filter(l => Math.round((l.antes ?? 0) * 100) !== Math.round(l.depois * 100)) : [];
+  const aplicarRateio = async () => {
+    if (!rateio) return;
+    setAplicando(true);
+    try {
+      const resultados = await Promise.allSettled(mudam.map(l =>
+        empreendimentoService.updateUnit(l.unitId, { common_area: l.depois, total_area: Math.round((l.privativa + l.depois) * 100) / 100 })));
+      const gravadas = resultados.flatMap(r => (r.status === 'fulfilled' ? [r.value] : []));
+      const falhas = resultados.length - gravadas.length;
+      if (gravadas.length) onUnidadesAtualizadas(gravadas);
+      if (falhas) {
+        console.error('[AreasComunsSecao] rateio:', resultados.filter(r => r.status === 'rejected'));
+        showToast(`${gravadas.length} unidade(s) atualizada(s); ${falhas} não foram gravadas. Tente ratear de novo.`, 'error');
+      } else {
+        showToast(`Área comum rateada em ${gravadas.length} unidade(s).`, 'success');
+        setRateio(null);
+      }
+    } finally {
+      setAplicando(false);
+    }
+  };
+  const motivoSemRateio = travado ? somenteLeitura
+    : totalCadastrado <= 0 ? 'Cadastre áreas comuns com metragem antes de ratear.'
+    : Object.values(unitsByTower).flat().length === 0 ? 'O empreendimento ainda não tem unidades.'
+    : undefined;
+
+  // ── Tabela ───────────────────────────────────────────────────────────────
+  const sortValue = (key: string, a: EmpreendimentoCommonArea) => {
+    switch (key) {
+      case 'category': return rotuloDaCategoria(a.category);
+      case 'torre': return nomeDaTorre(a.tower_id);
+      case 'pavimento': return a.floor_id ? pavimentos.get(a.floor_id)?.floor_number ?? null : null;
+      case 'area': return a.area ?? null;
+      case 'andares': return repeticoesDaAreaComum(a, pavimentos);
+      case 'total': return areaTotalDaAreaComum(a, pavimentos);
+      case 'vendavel': return !!a.is_vendavel;
+      default: return a.name;
+    }
+  };
+  const cor = (c: CommonAreaCategory) => CATEGORIAS_DE_AREA_COMUM.find(x => x.id === c)?.cor ?? 'text-gray-600';
+  const renderCell = (key: string, a: EmpreendimentoCommonArea) => {
+    switch (key) {
+      case 'name': return <span className="block truncate text-sm font-normal text-gray-700" title={a.description ? `${a.name} — ${a.description}` : a.name}>{a.name}</span>;
+      case 'category': return <span className={`text-sm font-normal ${cor(a.category)}`}>{rotuloDaCategoria(a.category)}</span>;
+      case 'torre': return <span className="block truncate text-sm font-normal text-gray-700">{nomeDaTorre(a.tower_id)}</span>;
+      case 'pavimento': return <span className="block truncate text-sm font-normal text-gray-600" title={rotuloDoPavimento(a.floor_id)}>{rotuloDoPavimento(a.floor_id)}</span>;
+      case 'area': return <span className="text-sm font-normal text-gray-600">{a.area != null ? fmt(Number(a.area)) : '—'}</span>;
+      case 'andares': return <span className="text-sm font-normal text-gray-600">{repeticoesDaAreaComum(a, pavimentos)}</span>;
+      case 'total': { const t = areaTotalDaAreaComum(a, pavimentos); return <span className="text-sm font-normal text-gray-700">{t > 0 ? fmt(t) : '—'}</span>; }
+      case 'vendavel': return <span className={`text-sm font-normal ${a.is_vendavel ? 'text-amber-700' : 'text-gray-600'}`}>{a.is_vendavel ? 'Sim' : 'Não'}</span>;
+      default: return null;
+    }
+  };
+
+  const toolbarRight = (
+    <div className="flex items-center gap-2">
+      <span className="inline-flex" title={motivoSemRateio}>
+        <Button type="button" variant="secondary" size="sm" disabled={!!motivoSemRateio} onClick={abrirRateio}>
+          <Split className="w-3.5 h-3.5" />
+          Ratear nas unidades
+        </Button>
+      </span>
+      <span className="inline-flex" title={somenteLeitura}>
+        <Button type="button" size="sm" disabled={travado} onClick={abrirNova}>
+          <Plus className="w-3.5 h-3.5" />
+          Nova área comum
+        </Button>
+      </span>
+    </div>
+  );
+
+  return (
+    <section className="rounded-[10px] border border-gray-200 bg-white p-5 space-y-4" aria-label="Áreas comuns" data-testid="secao-areas-comuns">
+      <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-3">
+        <KpiCard label="Circulação horizontal" value={totalHorizontal > 0 ? `${fmt(totalHorizontal)} m²` : '—'} sub="Hall, corredor" icon={<ArrowLeftRight />} color="sky" />
+        <KpiCard label="Circulação vertical" value={totalVertical > 0 ? `${fmt(totalVertical)} m²` : '—'} sub="Escada, elevador, shaft" icon={<ArrowUpDown />} color="indigo" />
+        <KpiCard label="Demais áreas comuns" value={totalOutras > 0 ? `${fmt(totalOutras)} m²` : '—'} sub="Lazer, técnica, garagem…" icon={<Layers />} color="emerald" />
+        <KpiCard
+          label="Área comum nas unidades"
+          value={totalNasUnidades > 0 ? `${fmt(totalNasUnidades)} m²` : '—'}
+          sub={totalCadastrado > 0 && diferenca !== 0 ? `${diferenca > 0 ? 'Faltam' : 'Sobram'} ${fmt(Math.abs(diferenca))} m² do cadastrado` : 'Soma da área comum de cada unidade'}
+          icon={<Users />}
+          color={totalCadastrado > 0 && diferenca !== 0 ? 'amber' : 'violet'}
+        />
+      </div>
+      <p className="text-xs text-gray-500">
+        A área informada é a de um andar do pavimento escolhido e multiplica pelas repetições dele. Área vendável não entra
+        nos totais nem no rateio. O rateio é proporcional à área privativa; o oficial de cartório continua sendo o da NBR 12721.
+      </p>
+
+      {erroAoCarregar ? (
+        <div role="alert" className="flex items-center gap-2 text-sm text-red-700">
+          <AlertCircle className="w-4 h-4" />
+          Não foi possível carregar as áreas comuns.
+          <button type="button" onClick={() => void load()} className="font-medium text-blue-600 hover:text-blue-800">Tentar de novo</button>
+        </div>
+      ) : (
+        <StandardTable<EmpreendimentoCommonArea>
+          storageKey="empreendimento:areasComuns"
+          columns={COLUNAS}
+          rows={areas}
+          rowKey={a => a.id}
+          loading={loading}
+          searchText={a => `${a.name} ${rotuloDaCategoria(a.category)} ${nomeDaTorre(a.tower_id)} ${rotuloDoPavimento(a.floor_id)}`}
+          searchPlaceholder="Buscar área comum..."
+          sortValue={sortValue}
+          renderCell={renderCell}
+          onRowClick={travado ? undefined : abrirEdicao}
+          rowLabel={a => a.name}
+          toolbarRight={toolbarRight}
+          bare
+          agrupamento={{
+            opcoes: [{ value: 'torre', label: 'Torre' }, { value: 'pavimento', label: 'Pavimento' }, { value: 'category', label: 'Categoria' }],
+            chave: (campo, a) => campo === 'torre' ? { key: a.tower_id ?? 'empr', label: nomeDaTorre(a.tower_id) }
+              : campo === 'pavimento' ? (a.floor_id ? { key: a.floor_id, label: `${nomeDaTorre(a.tower_id)} · ${rotuloDoPavimento(a.floor_id)}` } : null)
+              : { key: a.category, label: rotuloDaCategoria(a.category) },
+            semRotulo: campo => (campo === 'pavimento' ? 'Sem pavimento' : 'Sem grupo'),
+            ordem: campo => (campo === 'category' ? CATEGORIAS_DE_AREA_COMUM.map(c => c.id) : 'rotulo'),
+            valor: a => (a.is_vendavel ? 0 : areaTotalDaAreaComum(a, pavimentos)),
+            tituloTotal: 'Área total do grupo (m², sem as vendáveis)',
+            title: 'Agrupar as áreas comuns',
+            padrao: 'torre',
+          }}
+          actions={{
+            width: 90,
+            render: a => (
+              <div className="flex items-center justify-end gap-1.5" onClick={e => e.stopPropagation()}>
+                <span className="inline-flex" title={somenteLeitura}>
+                  <ActionIconButton kind="edit" disabled={travado} onClick={() => abrirEdicao(a)} />
+                </span>
+                <span className="inline-flex" title={somenteLeitura}>
+                  <ActionIconButton kind="delete" disabled={travado} onClick={() => void excluir(a)} />
+                </span>
+              </div>
+            ),
+          }}
+          empty={{
+            icon: <Trees className="w-12 h-12 text-gray-300 mx-auto mb-4" />,
+            title: 'Nenhuma área comum cadastrada',
+            subtitle: 'Cadastre a circulação (hall, corredor, escada, elevador) e as demais áreas comuns.',
+            acao: { rotulo: 'Nova área comum', onClick: abrirNova, desligadoPor: somenteLeitura },
+          }}
+        />
+      )}
+
+      {/* Criar / editar */}
+      <Sheet open={!!editando} onClose={fechar} size="md" dirty={pendencia.dirty}>
+        {editando && <>
+          <SheetHeader onClose={pedirFechar}>
+            <SheetTitle>{editando === 'nova' ? 'Nova área comum' : 'Editar área comum'}</SheetTitle>
+            <SheetDescription>{editando === 'nova' ? 'Circulação, lazer, técnica, garagem…' : editando.name}</SheetDescription>
+          </SheetHeader>
+          <form onSubmit={salvar} className="flex-1 flex flex-col min-h-0">
+            <SheetPanel className="p-6">
+              <div className="grid grid-cols-2 gap-x-6 gap-y-4">
+                {editando === 'nova' && (
+                  <div className="col-span-2 space-y-1.5">
+                    <span className={rotuloCls}>Atalhos</span>
+                    <div className="flex flex-wrap gap-1.5" role="group" aria-label="Atalhos de área comum">
+                      {ATALHOS_DE_AREA_COMUM.map(at => (
+                        <button key={at.nome} type="button" onClick={() => patch({ name: at.nome, category: at.categoria })}
+                          aria-pressed={form.name === at.nome && form.category === at.categoria}
+                          className={`h-8 px-3 rounded-[6px] border text-sm font-medium transition-colors ${
+                            form.name === at.nome && form.category === at.categoria
+                              ? 'border-blue-600 bg-blue-600 text-white' : 'border-gray-200 bg-white text-gray-700 hover:border-blue-200 hover:text-blue-600'}`}>
+                          {at.nome}
+                        </button>
+                      ))}
+                    </div>
+                  </div>
+                )}
+                <div className="col-span-2 space-y-1.5">
+                  <label htmlFor="area-comum-nome" className={rotuloCls}>Nome *</label>
+                  <input id="area-comum-nome" className={`${inputCls} ${erroNome ? 'border-red-300' : ''}`} value={form.name}
+                    placeholder="ex: Hall do pavimento tipo" onChange={e => patch({ name: e.target.value })} aria-invalid={!!erroNome} />
+                  {erroNome && <p className="text-xs text-red-600">{erroNome}</p>}
+                </div>
+                <div className="space-y-1.5">
+                  <label htmlFor="area-comum-categoria" className={rotuloCls}>Categoria</label>
+                  <select id="area-comum-categoria" className={inputCls} value={form.category} onChange={e => patch({ category: e.target.value as CommonAreaCategory })}>
+                    {CATEGORIAS_DE_AREA_COMUM.map(c => <option key={c.id} value={c.id}>{c.rotulo}</option>)}
+                  </select>
+                </div>
+                <div className="space-y-1.5">
+                  <label htmlFor="area-comum-torre" className={rotuloCls}>Torre</label>
+                  <select id="area-comum-torre" className={inputCls} value={form.tower_id} onChange={e => patch({ tower_id: e.target.value })}>
+                    <option value={SEM_TORRE}>Empreendimento (sem torre)</option>
+                    {towers.map(t => <option key={t.id} value={t.id}>{t.name}</option>)}
+                  </select>
+                </div>
+                <div className="space-y-1.5">
+                  <label htmlFor="area-comum-pavimento" className={rotuloCls}>Pavimento</label>
+                  <span className="block" title={!form.tower_id ? 'Escolha a torre para ligar a um pavimento.' : pavimentosDaTorreDoForm.length === 0 ? 'A torre não tem pavimentos cadastrados (card da torre, aba Torres).' : undefined}>
+                    <select id="area-comum-pavimento" className={inputCls} value={form.floor_id}
+                      disabled={!form.tower_id || pavimentosDaTorreDoForm.length === 0} onChange={e => patch({ floor_id: e.target.value })}>
+                      <option value="">Sem pavimento</option>
+                      {pavimentosDaTorreDoForm.map(f => <option key={f.id} value={f.id}>{rotuloDoPavimento(f.id)}</option>)}
+                    </select>
+                  </span>
+                </div>
+                <div className="space-y-1.5">
+                  <label htmlFor="area-comum-area" className={rotuloCls}>{form.floor_id ? 'Área por andar (m²)' : 'Área (m²)'}</label>
+                  <input id="area-comum-area" className={`${inputCls} ${erroArea ? 'border-red-300' : ''}`} inputMode="decimal" placeholder="ex: 12,50"
+                    value={form.area} onChange={e => patch({ area: e.target.value })} aria-invalid={!!erroArea} />
+                  {erroArea && <p className="text-xs text-red-600">{erroArea}</p>}
+                </div>
+                {repsDoForm > 1 && typeof areaDoForm === 'number' && (
+                  <p className="col-span-2 text-sm text-gray-700" data-testid="total-do-form">
+                    Total: <span className="font-medium text-gray-900">{fmt(areaDoForm * repsDoForm)} m²</span>
+                    <span className="text-gray-500"> ({fmt(areaDoForm)} m² × {repsDoForm} andares)</span>
+                  </p>
+                )}
+                <label className="col-span-2 flex items-center gap-2 text-sm text-gray-700 cursor-pointer">
+                  <input type="checkbox" className="w-4 h-4 rounded border-gray-300 text-blue-600" checked={form.is_vendavel}
+                    onChange={e => patch({ is_vendavel: e.target.checked })} />
+                  Vendável (não entra no rateio nem nos totais)
+                </label>
+                <div className="col-span-2 space-y-1.5">
+                  <label htmlFor="area-comum-descricao" className={rotuloCls}>Descrição</label>
+                  <textarea id="area-comum-descricao" rows={3} className="w-full px-3 py-2 bg-white border border-gray-200 rounded-[6px] text-sm text-gray-900 outline-none focus:border-blue-500 focus:ring-2 focus:ring-blue-500/20"
+                    value={form.description} onChange={e => patch({ description: e.target.value })} />
+                </div>
+              </div>
+            </SheetPanel>
+            <SheetFooter>
+              <Button type="button" variant="ghost" onClick={pedirFechar}>{editando === 'nova' ? 'Cancelar' : 'Voltar'}</Button>
+              <Button type="submit" disabled={saving || (editando !== 'nova' && !pendencia.dirty)}>
+                {saving ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : null}
+                Salvar área comum
+              </Button>
+            </SheetFooter>
+          </form>
+        </>}
+      </Sheet>
+
+      {/* Prévia do rateio */}
+      <Sheet open={!!rateio} onClose={() => { if (!aplicando) setRateio(null); }} size="2xl">
+        {rateio && <>
+          <SheetHeader onClose={() => { if (!aplicando) setRateio(null); }}>
+            <SheetTitle>Ratear nas unidades</SheetTitle>
+            <SheetDescription>{fmt(rateio.totalARatear)} m² proporcionais à área privativa · {mudam.length} de {rateio.linhas.length} unidade(s) mudam</SheetDescription>
+          </SheetHeader>
+          <SheetPanel className="px-6 py-5 space-y-4">
+            {rateio.avisos.length > 0 && (
+              <ul className="space-y-1 text-sm text-amber-800" data-testid="avisos-do-rateio">
+                {rateio.avisos.map(a => <li key={a} className="flex gap-2"><AlertCircle className="w-4 h-4 shrink-0 mt-0.5" />{a}</li>)}
+              </ul>
+            )}
+            <p className="text-sm text-gray-600">Aplicar substitui a área comum das unidades abaixo (e a área total = privativa + comum). Depois, cada uma continua editável na aba Unidades.</p>
+            {rateio.linhas.length === 0 ? (
+              <p className="text-sm text-gray-600">Nenhuma unidade recebe rateio.</p>
+            ) : (
+              <div className="overflow-x-auto rounded-[10px] border border-gray-100">
+                <table className="w-full text-left border-collapse">
+                  <thead>
+                    <tr className={`${CABECALHO_TABELA.fundo} ${CABECALHO_TABELA.texto} font-semibold text-xs border-b ${CABECALHO_TABELA.linhaDeBaixo}`}>
+                      {['Torre', 'Unidade', 'Privativa (m²)', 'Comum antes (m²)', 'Comum depois (m²)'].map((h, i) => (
+                        <th key={h} className={`px-3 py-2 border-r border-gray-100 last:border-r-0 ${i >= 2 ? 'text-right' : ''}`}>{h}</th>
+                      ))}
+                    </tr>
+                  </thead>
+                  <tbody className="divide-y divide-gray-200">
+                    {rateio.linhas.map(l => {
+                      const muda = Math.round((l.antes ?? 0) * 100) !== Math.round(l.depois * 100);
+                      return (
+                        <tr key={l.unitId}>
+                          <td className="px-3 py-2.5 border-r border-gray-100 text-sm font-normal text-gray-700">{l.torre}</td>
+                          <td className="px-3 py-2.5 border-r border-gray-100 text-sm font-normal text-gray-700">{l.unidade}</td>
+                          <td className="px-3 py-2.5 border-r border-gray-100 text-right text-sm font-normal text-gray-600">{fmt(l.privativa)}</td>
+                          <td className="px-3 py-2.5 border-r border-gray-100 text-right text-sm font-normal text-gray-600">{l.antes != null ? fmt(l.antes) : '—'}</td>
+                          <td className={`px-3 py-2.5 text-right text-sm font-normal ${muda ? 'text-blue-700' : 'text-gray-600'}`}>{fmt(l.depois)}</td>
+                        </tr>
+                      );
+                    })}
+                  </tbody>
+                </table>
+              </div>
+            )}
+          </SheetPanel>
+          <SheetFooter>
+            <Button type="button" variant="ghost" disabled={aplicando} onClick={() => setRateio(null)}>Cancelar</Button>
+            <span className="inline-flex" title={mudam.length === 0 ? 'Nenhuma unidade muda: a área comum já está rateada assim.' : undefined}>
+              <Button type="button" disabled={aplicando || mudam.length === 0} onClick={() => void aplicarRateio()}>
+                {aplicando ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : null}
+                Aplicar rateio em {mudam.length} unidade(s)
+              </Button>
+            </span>
+          </SheetFooter>
+        </>}
+      </Sheet>
+    </section>
+  );
+};
+
+export default AreasComunsSecao;

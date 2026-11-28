@@ -76,6 +76,19 @@ describe('montar o estudo a partir do Empreendimento', () => {
     expect(r.avisos.some((a) => a.includes('tirados dos andares'))).toBe(false);
   });
 
+  it('área comum no pavimento-modelo (floor_id) entra em cada andar repetido, com a área de um andar', () => {
+    const pav = (name: string, floor_number: number, repeat_count = 1): EmpreendimentoFloor =>
+      ({ id: name, tower_id: 't1', name, tipo: 'TIPO', floor_number, repeat_count, sort_order: floor_number, created_at: '', updated_at: '' }) as EmpreendimentoFloor;
+    const e = emp(
+      [torre('t1', 'Torre A', [unidade('101', 1, 50)])],
+      [{ id: 'c1', empreendimento_id: 'e1', tower_id: 't1', floor_id: 'Tipo', name: 'Hall', category: 'CIRCULACAO_HORIZONTAL', area: 12 } as EmpreendimentoWithChildren['common_areas'][number]],
+    );
+    const r = montarEstudoDoEmpreendimento(e, new Map([['t1', [pav('Tipo', 1, 3)]]]));
+    const halls = r.model.ambientesDeclarados.filter((a) => a.nome.startsWith('Hall'));
+    expect(halls.map((a) => r.model.levels.find((l) => l.id === a.levelId)!.name)).toEqual(['Tipo 1', 'Tipo 2', 'Tipo 3']);
+    expect(halls.every((a) => a.areaMm2 === 12_000_000)).toBe(true);
+  });
+
   it('número acima de 16 caracteres é cortado e continua único; unidade sem privativa entra sem ambiente; tudo avisado', () => {
     const e = emp([
       torre('t1', 'Torre A', [unidade('Cobertura Duplex 1501', 15, 210), unidade('Cobertura Duplex 1502', 15, 200), unidade('101', 1)]),

@@ -29,7 +29,9 @@ export type UnitStatus = 'DISPONIVEL' | 'RESERVADO' | 'PERMUTADO' | 'VENDIDO';
 // estar publicada em Vendas e em Locações ao mesmo tempo, e um status não pode
 // sobrescrever o outro. Ver migration 20270815000003.
 export type RentalUnitStatus = 'DISPONIVEL' | 'RESERVADO' | 'LOCADO' | 'MANUTENCAO';
-export type CommonAreaCategory = 'LAZER' | 'COMUM' | 'TECNICA' | 'CIRCULACAO' | 'GARAGEM' | 'OUTRO';
+// Circulação separada em vertical (escada, elevador, shaft) e horizontal (hall, corredor) desde 28/11/2026
+// (migration aplicar_20271128995000).
+export type CommonAreaCategory = 'LAZER' | 'COMUM' | 'TECNICA' | 'CIRCULACAO_VERTICAL' | 'CIRCULACAO_HORIZONTAL' | 'GARAGEM' | 'OUTRO';
 
 export interface Empreendimento {
     id: string;
@@ -379,6 +381,8 @@ export interface EmpreendimentoCommonArea {
     id: string;
     empreendimento_id: string;
     tower_id?: string | null;
+    /** Pavimento-modelo (empreendimento_floors). `area` é a de UM andar; o total multiplica por repeat_count. */
+    floor_id?: string | null;
     name: string;
     category: CommonAreaCategory;
     area?: number;

@@ -11,10 +11,11 @@
 //   Unidades        — seletor de torre + <UnitEditor> de UMA torre
 //   Vista da janela — seletor de torre + <VistasDaTorreSecao>
 //   Tipologias      — Plantas por tipologia + Decorado por tipologia
+//   Áreas comuns    — <AreasComunsSecao>: circulação vertical/horizontal e demais, rateio nas unidades (28/11/2026)
 // Sem o empreendimento em mãos (estudos), só Torres e Unidades. Pavimentos e unidades de todas as torres são
 // carregados aqui (antes, só ao abrir a torre): cada aba precisa deles sem passar pelas outras.
 import React from 'react';
-import { Plus, Loader2, Building, HardHat, Check, X, BarChart2, MoveHorizontal, MapPin, Home, Mountain, LayoutGrid } from 'lucide-react';
+import { Plus, Loader2, Building, HardHat, Check, X, BarChart2, MoveHorizontal, MapPin, Home, Mountain, LayoutGrid, Trees } from 'lucide-react';
 import { TabsBar, type TabsBarItem } from '../ui/TabsBar';
 import { pavimentosDaTorre, ORIGEM_DOS_PAVIMENTOS } from '../../utils/empreendimentoPavimentosDaTorre';
 import { usePersistedState } from '../ui/TableUtils';
@@ -36,6 +37,7 @@ import TerrenoSecao from './TerrenoSecao';
 import PlantasPorTipologiaSecao from './PlantasPorTipologiaSecao';
 import DecoradoPorTipologiaSecao from './DecoradoPorTipologiaSecao';
 import VistasDaTorreSecao from './VistasDaTorreSecao';
+import AreasComunsSecao from './AreasComunsSecao';
 // Os testes e quem mais validava a localização importavam daqui.
 export { problemaDaLocalizacao } from './TerrenoSecao';
 import FloorEditor, { fmtElevacao, lerElevacao, lerPeDireito } from './FloorEditor';
@@ -65,7 +67,7 @@ interface Props {
 // Pé-direito padrão (27/10/2026): metros, opcional — vale para os pavimentos sem pé-direito próprio e para a torre
 // sem cadastro de pavimentos (a massa da Planta lê os dois).
 // Elevação do térreo (27/10/2026): a referência das elevações dos pavimentos (+0,00 ou a cota altimétrica); vazio = 0.
-type SubAba = 'terreno' | 'torres' | 'unidades' | 'vista' | 'tipologias';
+type SubAba = 'terreno' | 'torres' | 'unidades' | 'vista' | 'tipologias' | 'areas-comuns';
 
 const emptyTorreForm = () => ({ name: '', floors_count: '', units_per_floor: '', pe_direito_padrao_m: '', elevacao_terreo_m: '' });
 const MSG_PE_DIREITO_TORRE = 'Pé-direito padrão entre 2,00 e 15,00 m (ou vazio).';
@@ -145,6 +147,12 @@ export const TowerEditor: React.FC<Props> = ({ empreendimentoId, organizationId,
 
   const handleUnitsChange = React.useCallback((towerId: string, units: EmpreendimentoUnit[]) => {
     setUnitsByTower(prev => ({ ...prev, [towerId]: units }));
+  }, []);
+
+  // Rateio das áreas comuns (28/11/2026): troca só as unidades gravadas, na torre de cada uma.
+  const handleUnidadesRateadas = React.useCallback((gravadas: EmpreendimentoUnit[]) => {
+    const porId = new Map(gravadas.map(u => [u.id, u] as const));
+    setUnitsByTower(prev => Object.fromEntries(Object.entries(prev).map(([t, us]) => [t, us.map(u => porId.get(u.id) ?? u)])));
   }, []);
 
   const handleTowerChange = React.useCallback((towerId: string, campos: Partial<EmpreendimentoTower>) => {
@@ -306,6 +314,8 @@ export const TowerEditor: React.FC<Props> = ({ empreendimentoId, organizationId,
       { id: 'vista' as const, label: 'Vista da janela', icon: <Mountain className="w-3.5 h-3.5" /> },
       { id: 'tipologias' as const, label: 'Tipologias', icon: <LayoutGrid className="w-3.5 h-3.5" /> },
     ] : []),
+    // Áreas comuns (28/11/2026): do empreendimento ou de uma torre — sem o empreendimento (estudos) não aparece.
+    ...(empreendimento ? [{ id: 'areas-comuns' as const, label: 'Áreas comuns', icon: <Trees className="w-3.5 h-3.5" /> }] : []),
   ];
   // A escolha fica no navegador; a 1ª visita abre na 1ª aba (Terreno — o que ficava no topo até 25/11/2026).
   // Aba gravada que não existe aqui (ex.: Vista num estudo) cai na 1ª disponível.
@@ -388,6 +398,18 @@ export const TowerEditor: React.FC<Props> = ({ empreendimentoId, organizationId,
             <UnitEditor key={torreAtual.id} tower={torreAtual} floors={floorsByTower[torreAtual.id]} onUnitsChange={handleUnitsChange} onTowerChange={handleTowerChange} />
           </fieldset>
         </section>
+      ))}
+
+      {/* Áreas comuns — do empreendimento inteiro (uma tabela só, agrupada por torre): são dezenas de linhas, não centenas. */}
+      {aba === 'areas-comuns' && empreendimento && (loading ? carregando : (
+        <AreasComunsSecao
+          empreendimentoId={empreendimentoId}
+          towers={towers}
+          floorsByTower={floorsByTower}
+          unitsByTower={unitsByTower}
+          onUnidadesAtualizadas={handleUnidadesRateadas}
+          somenteLeitura={somenteLeitura}
+        />
       ))}
 
       {/* Vista da janela (Espelho de Vendas 3D, F6 — 10/11/2026), por torre. */}

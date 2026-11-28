@@ -232,6 +232,67 @@ DARF — DARF se paga pelo código de barras da guia." A Edge já lê `darf_id`.
   também conta como em aberto" da r2.) Prova: cancelar trocando favorecido e valor mantém
   APROVADO com o retrato de 1.000; reativar reabre; idem cancelado e movido pelo servidor.
 
+## Etapa 2 — demais tabelas (28/11)
+
+### Pedido, literal
+
+Depois da Etapa 1 no ar (#803), o usuário: "implemente o que ainda esta pendente: A etapa 2 da
+trava de aprovação (contratos, pedidos, processos, plantas e riscos). Faço numa frente nova
+quando você quiser, e pergunto antes de aplicar no banco." Frente `alcada-etapa2`.
+
+### Inventário de 28/11 (refeito)
+
+- **Gatilhos vivos**: `trg_alcada_guarda` só em `internal_transactions` e `doc_gen_documentos`;
+  nas 6 tabelas só `trg_zz_alcada_trava_passo` (11/11). `fn_alcada_guarda_processo` não existe.
+  `fn_alcada_guarda` viva = a da Etapa 1 (md5 `587a4aa3…`), já genérica por tabela;
+  `fn_alcada_contexto` já cobre as 6.
+- **Funções INVOKER que escrevem nas 6 tabelas** (`pg_proc`): `desfazer_reajuste`
+  (contracts.current_value, só baixa), `fn_blueprint_publish_snapshot` (INSERT sem aprovação),
+  `risk_evaluations_espelhar` (pontuações do risco) e `risk_events_materializar` (status do
+  risco). Nenhuma grava `approval_*`. As RPCs `fn_alcada_enviar/aprovar/rejeitar` ligam a marca só
+  no UPDATE da aprovação e aplicam `p_extra` com ela desligada (passa pela trava).
+- **Front**: nas 6 tabelas a aprovação só é gravada pelo `approvalService` (RPC);
+  `contractService.duplicateContract` insere RASCUNHO com cadeia vazia. Os demais
+  `update`/`insert` não mandam `approval_*`.
+- **Uso em produção**: 51 contratos e 27 pedidos, todos RASCUNHO; 2.679 etapas RASCUNHO e 1
+  APROVADA; 0 solicitações; 0 riscos; 13 plantas sem aprovação. Ligar a trava não muda nenhum
+  registro existente.
+- **Já travado antes**: a solicitação de compra (`fn_purchase_requests_guard` e
+  `fn_purchase_request_items_guard` recusam mudar o conteúdo enviado ou aprovado) e a planta
+  (`fn_blueprint_snapshot_so_aprovacao`: só as colunas de aprovação mudam).
+
+### Decisões do usuário (28/11), literais
+
+- Contrato, pedido de compra e etapa de processo, valor que sobe depois de aprovado: **"Aumento
+  reabre (Recomendado)"** — "Mesma regra dos títulos: valor maior que o aprovado volta para
+  aprovação; baixar mantém. Inclui o reajuste e o aditivo de contrato aprovado: eles reabrem a
+  aprovação."
+- Risco aprovado editado depois: **"Edição reabre (Recomendado)"** — "Mudar estratégia, gatilho,
+  pontuação ou plano de um risco aprovado volta para aprovação. Mudar só o status (monitorar,
+  materializar, encerrar) mantém."
+
+### Desenho
+
+Migration `aplicar_20271128980000_alcada_guarda_tabelas.sql`:
+1. `trg_alcada_guarda` nas 6 tabelas (a trava de API dos títulos/ofícios vale igual).
+2. `fn_alcada_guarda` recriada da viva (md5 conferido) com o bloco "Etapa 2": item com
+   aprovação dada ou em curso que ainda a carrega — valor (`fn_alcada_contexto`) do NEW maior que
+   o do OLD reabre (PENDENTE, cadeia zerada, níveis nunca menores que os de antes); risco com o
+   conteúdo mudado reabre; organização mudada pelo servidor reabre. Qualquer escritor, fora da
+   marca.
+   - NEW contra OLD, e não um retrato como nos títulos: nestas tabelas não há marca de isenção que
+     o membro ligue e desligue para esconder o aumento, então cada aumento aparece na escrita em
+     que acontece. Consequência aceita: baixar e depois subir reabre na subida, mesmo abaixo do
+     valor aprovado.
+   - Etapa de processo APROVADA cujo valor sobe: **recusada**, não reaberta. A etapa aprovada já
+     concluiu e o processo seguiu (`approveStep` → `advanceToNextStep`); reabrir a poria na fila e
+     aprovar de novo andaria o processo outra vez. PENDENTE com passo reabre.
+   - Solicitação de compra fica fora do bloco (já recusa a edição); planta também (imutável).
+3. `trg_alcada_guarda_processo` em `process_instances` (desenho de 18/11).
+
+Prova: `scripts/teste-alcada-guarda-tabelas.sql`. A prova da Etapa 1 passa a aceitar os dois md5
+da `fn_alcada_guarda`.
+
 ## Estado
 
 - [x] Etapa 1 — inventário refeito (acima, 28/11)
@@ -250,6 +311,30 @@ DARF — DARF se paga pelo código de barras da guia." A Edge já lê `darf_id`.
   a migration: TUDO OK; probe3: N1 recusado, N3–N6 e N8 reabrem, N7 recusado, N9 mantém
 - [x] Etapa 1 r3 — DARF não sai pela Asaas; comentário do lock do CHECK; cancelado não reabre.
   Prova 1× e 2× TUDO OK; prova dos ofícios com a migration TUDO OK; vitest 71/71
-- [ ] Etapa 1 — autorização do usuário, aplicar, rodar a prova direto, publicar `asaas-payment`,
-  PR, merge
-- [ ] Etapa 2 — idem
+- [x] Etapa 1 — autorização do usuário, aplicar, rodar a prova direto, publicar `asaas-payment`,
+  PR, merge (#803, 28/11)
+- [x] Etapa 2 — inventário refeito; decisões do usuário; migration escrita, ensaio compila (8
+  gatilhos da trava, 1 do processo)
+- [x] Etapa 2 — prova `scripts/teste-alcada-guarda-tabelas.sql`: RED sem a migration (falha em
+  "contracts: a grava APROVADO direto (PATCH)", veio ok:1); GREEN; 2× TUDO OK; financeiro e
+  ofícios montados com a migration TUDO OK. Cada rodada de correção tem o RED da versão anterior
+  no cabeçalho da prova.
+- [x] Etapa 2 — revisão adversarial independente, 4 rodadas, até Clean. Contornos achados e
+  fechados (todos reproduzidos em ensaio):
+  - volta por RASCUNHO/REJEITADO mantendo a cadeia → a regra vale para item com passos em
+    qualquer status; RASCUNHO/REJEITADO só perdem a cadeia (inclui solicitação em PATCH separados);
+  - processo movido pelo servidor com etapa em curso → as etapas não aprovadas perdem os passos;
+  - A1 pedido com organization_id de outra org / NULL / empresa alheia — "não vejo aprovador" virava
+    "qualquer um aprova" → `fn_alcada_pode_aprovar` e `fn_alcada_enviar` exigem membro da org do
+    item; pedido de obra fica na org da obra;
+  - A2 total do item em texto ("900000.") → só número JSON ou null; NaN/±Infinito recusados
+    (contrato, solicitação, etapa e título);
+  - A3 risco: lista do que reabre deixava campos de fora → lista do que MANTÉM;
+  - A4/N5 etapa com aprovador por tipo liberada "abaixo do piso" → não libera;
+  - N1/O2/O4 obra levada à outra org (por organization_id ou pela empresa), pedido ou solicitação
+    aprovados lá, obra de volta → `trg_alcada_guarda_obra` (BEFORE UPDATE em projects);
+  - R2 `fn_alcada_obra_tem_aprovacao` respondia sobre obra alheia → só obra das orgs do usuário.
+  Aceitos (cabeçalho da migration): fornecedor zerando a org do pedido (NULL não envia nem
+  aprova); obra com org diferente da da empresa trava pedido nela; corrida aprovar × mover obra em
+  requisições simultâneas.
+- [ ] Etapa 2 — autorização do usuário, aplicar, prova direto, PR, merge

@@ -27,6 +27,18 @@ describe('bloqueiosDoDisparo', () => {
         expect(b[1]).toMatch(/proprietário ou administrador/);
     });
 
+    it('status fora da lista (só PENDING sai): recusa e diz a situação', () => {
+        expect(bloqueiosDoDisparo({ ...ok, status: 'pending' })).toEqual(['O título não está em aberto (situação pending).']);
+        expect(bloqueiosDoDisparo({ ...ok, status: 'ABERTO' })).toEqual(['O título não está em aberto (situação ABERTO).']);
+        expect(bloqueiosDoDisparo({ ...ok, status: null })).toEqual(['O título não está em aberto (situação vazia).']);
+    });
+
+    it('divergências do aprovado vêm do servidor e bloqueiam, uma frase cada', () => {
+        expect(bloqueiosDoDisparo({ ...ok, divergenciasDaAprovacao: ['O título está em outra organização, não na em que foi aprovado.'] }))
+            .toEqual(['O título mudou depois de aprovado: O título está em outra organização, não na em que foi aprovado.']);
+        expect(bloqueiosDoDisparo({ ...ok, divergenciasDaAprovacao: [] })).toEqual([]);
+    });
+
     it('título pago ou cancelado', () => {
         expect(bloqueiosDoDisparo({ ...ok, status: 'CONCILIATED' })[0]).toMatch(/já está pago/);
         expect(bloqueiosDoDisparo({ ...ok, businessStatus: 'CANCELADO' })[0]).toMatch(/cancelado/);
@@ -48,8 +60,19 @@ describe('bloqueiosDoDisparo', () => {
 
     it('membro marca o título como RETIDO (isento da fila) — continua bloqueado', () => {
         const b = bloqueiosDoDisparo({ ...ok, approvalStatus: 'RASCUNHO', businessStatus: 'RETIDO', valor: 10 });
-        expect(b).toHaveLength(1);
-        expect(b[0]).toMatch(/não passou pela alçada/);
+        expect(b).toHaveLength(2);
+        expect(b.join(' ')).toMatch(/retido não se paga/);
+        expect(b.join(' ')).toMatch(/não passou pela alçada/);
+    });
+
+    // 28/11/2026 (decisão do usuário "Sim, bloquear"): APROVADO com marca de isenção não sai.
+    it('APROVADO marcado RETIDO, CANCELADO, CONTRA, ASAAS_FEE ou origem DARF: recusa e diz o motivo', () => {
+        expect(bloqueiosDoDisparo({ ...ok, businessStatus: 'RETIDO' })).toEqual(['O título está marcado como retido — título retido não se paga pela Asaas.']);
+        expect(bloqueiosDoDisparo({ ...ok, businessStatus: 'CANCELADO' })).toEqual(['O título está cancelado.']);
+        expect(bloqueiosDoDisparo({ ...ok, entryType: 'CONTRA' })).toEqual(['O lançamento é uma contrapartida (CONTRA) — não se paga pela Asaas.']);
+        expect(bloqueiosDoDisparo({ ...ok, sourceSystem: 'ASAAS_FEE' })).toEqual(['O lançamento é uma tarifa da Asaas — não se paga pela Asaas.']);
+        expect(bloqueiosDoDisparo({ ...ok, sourceSystem: 'DARF' })).toEqual(['O lançamento é de origem DARF (multa/juros da guia) — não se paga pela Asaas.']);
+        expect(bloqueiosDoDisparo({ ...ok, entryType: 'PRINCIPAL', sourceSystem: 'MANUAL' })).toEqual([]);
     });
 
     it('rascunho em condomínio de verdade passa (lá não há alçada)', () => {
@@ -59,9 +82,12 @@ describe('bloqueiosDoDisparo', () => {
         expect(bloqueiosDoDisparo({ ...ok, approvalStatus: 'PENDENTE', orgDeCondominio: true })[0]).toMatch(/aguardando a alçada/);
     });
 
-    it('tributo de DARF não aprovado: aponta o DARF', () => {
-        expect(bloqueiosDoDisparo({ ...ok, approvalStatus: 'RASCUNHO', agrupadoEmDarf: true })[0]).toMatch(/DARF que não foi aprovado/);
-        expect(bloqueiosDoDisparo({ ...ok, approvalStatus: 'APROVADO', agrupadoEmDarf: true })).toEqual([]);
+    // 28/11/2026: "sobre o darf deve ser paga inteiro" — nada agrupado em DARF sai pela Asaas.
+    it('título agrupado em DARF (principal APROVADO, rascunho, multa/juros): recusa — a guia se paga pelo código de barras', () => {
+        const motivo = 'O tributo está agrupado num DARF — DARF se paga pelo código de barras da guia.';
+        expect(bloqueiosDoDisparo({ ...ok, approvalStatus: 'APROVADO', agrupadoEmDarf: true })).toEqual([motivo]);
+        expect(bloqueiosDoDisparo({ ...ok, approvalStatus: 'RASCUNHO', agrupadoEmDarf: true })).toEqual([motivo]);
+        expect(bloqueiosDoDisparo({ ...ok, approvalStatus: 'APROVADO', agrupadoEmDarf: true, sourceSystem: 'DARF' })).toEqual([motivo]);
     });
 
     it('tetos: por pagamento, avulso e diário (com quanto resta)', () => {

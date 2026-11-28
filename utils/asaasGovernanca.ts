@@ -24,6 +24,19 @@ export interface FatosDoDisparo {
     orgDeCondominio: boolean;
     /** Título agrupado num DARF (`darf_id`, que só as RPCs do DARF gravam). */
     agrupadoEmDarf: boolean;
+    /**
+     * internal_transactions.entry_type / source_system (28/11/2026). Com business_status, são as
+     * marcas que tiram o título da fila da alçada — e que qualquer membro edita. Opcionais só para
+     * quem monta os fatos à mão (testes); a Edge sempre lê.
+     */
+    entryType?: string | null;
+    sourceSystem?: string | null;
+    /**
+     * Conferência na hora (28/11/2026, decisão "Sim, conferir na hora"): o que diverge entre o
+     * título APROVADO e o que foi aprovado (valor, organização, favorecido) — cada item uma frase,
+     * vinda do servidor (fn_alcada_titulo_diverge). Vazio = confere.
+     */
+    divergenciasDaAprovacao?: string[];
     valor: number;
     tetos: { porPagamento: number; porDia: number; avulso: number } | null;
     /** Soma do que já saiu (ou está saindo) HOJE pela conta, sem este. */
@@ -46,8 +59,11 @@ export function bloqueiosDoDisparo(f: FatosDoDisparo): string[] {
     }
     if (!f.ehGestor) b.push('Só proprietário ou administrador da organização dispara pagamento pela Asaas.');
 
+    // Lista POSITIVA (28/11/2026): só sai título em aberto (status PENDING). Antes só se recusavam
+    // CANCELLED e CONCILIATED — e um status fora do vocabulário passava.
     if (f.status === 'CANCELLED' || f.businessStatus === 'CANCELADO') b.push('O título está cancelado.');
     else if (f.status === 'CONCILIATED' || f.businessStatus === 'PAGO') b.push('O título já está pago.');
+    else if (f.status !== 'PENDING') b.push(`O título não está em aberto (situação ${f.status ?? 'vazia'}).`);
 
     if (f.pagamentoEmCurso === 'DONE') b.push('Este título já foi pago pela Asaas.');
     else if (f.pagamentoEmCurso) b.push(`Já existe um pagamento deste título em andamento (${f.pagamentoEmCurso}). Cancele-o antes de tentar de novo.`);
@@ -57,14 +73,24 @@ export function bloqueiosDoDisparo(f: FatosDoDisparo): string[] {
     // As outras isenções da fila (RETIDO, ASAAS_FEE, CONTRA, origem DARF) NÃO liberam
     // pagamento: são campos que qualquer membro edita — marcar o título como "retido" era o
     // jeito de tirá-lo da fila e pagá-lo abaixo do piso. Título retido, tarifa e contrapartida
-    // não se pagam por aqui; tributo agrupado sai depois que o DARF for aprovado. (Antes,
-    // RASCUNHO abaixo do piso da alçada passava.)
+    // não se pagam por aqui. (Antes, RASCUNHO abaixo do piso da alçada passava.)
+    // 28/11/2026 (decisão do usuário: "sobre o darf deve ser paga inteiro conforme voce mesmo
+    // sugeriu"): NENHUM título agrupado em DARF sai pela Asaas — nem o principal APROVADO, nem a
+    // multa e os juros. A guia se paga inteira, pelo código de barras dela.
+    // 28/11/2026 (decisão do usuário: "Sim, bloquear"): título APROVADO com marca de isenção da
+    // fila também não sai — a marca é o caminho de mexer no título sem a alçada perceber.
+    if (f.businessStatus === 'RETIDO') b.push('O título está marcado como retido — título retido não se paga pela Asaas.');
+    if ((f.entryType ?? 'PRINCIPAL') === 'CONTRA') b.push('O lançamento é uma contrapartida (CONTRA) — não se paga pela Asaas.');
+    if (f.sourceSystem === 'ASAAS_FEE') b.push('O lançamento é uma tarifa da Asaas — não se paga pela Asaas.');
+    if (f.agrupadoEmDarf) b.push('O tributo está agrupado num DARF — DARF se paga pelo código de barras da guia.');
+    else if (f.sourceSystem === 'DARF') b.push('O lançamento é de origem DARF (multa/juros da guia) — não se paga pela Asaas.');
+
+    for (const d of f.divergenciasDaAprovacao ?? []) b.push(`O título mudou depois de aprovado: ${d}`);
+
     if (f.approvalStatus === 'PENDENTE') b.push('O título está aguardando a alçada (Financeiro › Aprovações).');
     else if (f.approvalStatus === 'REJEITADO') b.push('O título foi rejeitado na alçada.');
-    else if ((f.approvalStatus ?? 'RASCUNHO') === 'RASCUNHO' && !f.orgDeCondominio) {
-        b.push(f.agrupadoEmDarf
-            ? 'O tributo está agrupado num DARF que não foi aprovado (Financeiro › Tributos a Pagar › DARFs).'
-            : 'O título não passou pela alçada (Financeiro › Aprovações).');
+    else if ((f.approvalStatus ?? 'RASCUNHO') === 'RASCUNHO' && !f.orgDeCondominio && !f.agrupadoEmDarf) {
+        b.push('O título não passou pela alçada (Financeiro › Aprovações).');
     }
 
     if (!(f.valor > 0)) b.push('O título não tem valor a pagar.');

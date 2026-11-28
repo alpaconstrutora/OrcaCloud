@@ -53,6 +53,8 @@
 --     nem aprovação"; "pauta de 10 itens alterada sobe 1 versão"; o que o TipTap v3 grava de
 --     verdade (getJSON: orderedList {start:1,type:null}, hardBreak com negrito, textAlign null)
 --     é aceito; "excluir assembleia rascunho com o edital em aprovação" → edital_em_aprovacao.
+--   • E1b r4: aprovado no meio da transação volta a rascunho na mudança seguinte; pauta igual com
+--     edital emitido ou assembleia convocada → assembleia_travada (o estado vem antes da comparação).
 --
 -- Personagens (contas reais, só leitura de auth.users):
 --   m — membro da org X (criada AQUI, operadora do condomínio: sem Nomenclatura salva, sem
@@ -587,6 +589,10 @@ BEGIN
     v := pg_temp.au(s, format('SELECT public.sindico_portal_assembleia_salvar_itens(NULL, %L, %L, %L::jsonb)::text',
                               c_s, sa, '[{"titulo":"Outra","tipo":"APROVACAO"}]'));
     PERFORM pg_temp.confere(v LIKE '23514|assembleia_travada|%já foi emitido%', 'síndico: edital emitido trava a pauta (veio ' || v || ')');
+    -- E1b r4: a MESMA pauta gravada, com o edital emitido, também é recusa (o estado vem antes de "pauta igual").
+    v := pg_temp.au(s, format('SELECT public.sindico_portal_assembleia_salvar_itens(NULL, %L, %L, %L::jsonb)::text',
+                              c_s, sa, (SELECT jsonb_agg(jsonb_build_object('titulo', i.titulo, 'descricao', i.descricao, 'tipo', i.tipo, 'opcoes', i.opcoes, 'quorum', i.quorum, 'assunto', i.assunto) ORDER BY i.ordem) FROM public.condominio_assembleia_itens i WHERE i.assembleia_id = sa)));
+    PERFORM pg_temp.confere(v LIKE '23514|assembleia_travada|%já foi emitido%', 'r4: pauta igual com edital emitido → assembleia_travada, não "salvo" (veio ' || v || ')');
     v := pg_temp.au(s, format('SELECT public.sindico_portal_assembleia_convocar(NULL, %L, %L, %L)::text', c_s, sa, 'Aviso'));
     PERFORM pg_temp.confere(v LIKE 'P0001|edital_nao_publicado|%', 'síndico: convocar sem o PDF publicado → edital_nao_publicado (veio ' || v || ')');
     v := pg_temp.au(s, format('SELECT public.sindico_portal_edital_vincular(NULL, %L, %L, %L)::text', c_s, sa, pdf2));
@@ -598,6 +604,9 @@ BEGIN
     j := pg_temp.ok(s, format('SELECT public.sindico_portal_assembleia_convocar(NULL, %L, %L, %L)::text', c_s, sa, 'Aviso'),
         'síndico convoca com o edital emitido')::jsonb;
     PERFORM pg_temp.confere(pg_temp.evento(sa, 'CONVOCADA', 'SINDICO', c_s), 'síndico convoca: CONVOCADA SINDICO');
+    v := pg_temp.au(s, format('SELECT public.sindico_portal_assembleia_salvar_itens(NULL, %L, %L, %L::jsonb)::text',
+                              c_s, sa, (SELECT jsonb_agg(jsonb_build_object('titulo', i.titulo, 'descricao', i.descricao, 'tipo', i.tipo, 'opcoes', i.opcoes, 'quorum', i.quorum, 'assunto', i.assunto) ORDER BY i.ordem) FROM public.condominio_assembleia_itens i WHERE i.assembleia_id = sa)));
+    PERFORM pg_temp.confere(v LIKE '23514|assembleia_travada||Depois de convocada%', 'r4: pauta igual com a assembleia convocada → assembleia_travada (veio ' || v || ')');
 
     -- Sem edital: o síndico também recebe sem_edital.
     INSERT INTO public.condominio_assembleias (empreendimento_id, tipo, titulo, primeira_convocacao_em, segunda_convocacao_em)
@@ -633,6 +642,13 @@ BEGIN
                                  c_s, a3, '[{"titulo":"Outra pauta 2","tipo":"APROVACAO"}]'), 'r3: segunda mudança na mesma transação');
     PERFORM pg_temp.confere((SELECT d.versao = 3 FROM public.doc_gen_documentos d WHERE d.id = ed6),
         'r3: o edital anda uma vez por transação');
+    -- E1b r4 (sonda5): na MESMA transação, a pauta muda, o edital é aprovado, a pauta muda de novo →
+    -- a aprovação é de antes da segunda mudança: volta a RASCUNHO (e a versão sobe).
+    UPDATE public.doc_gen_documentos SET approval_status = 'APROVADO' WHERE id = ed6;
+    PERFORM pg_temp.ok(s, format('SELECT public.sindico_portal_assembleia_salvar_itens(NULL, %L, %L, %L::jsonb)::text',
+                                 c_s, a3, '[{"titulo":"Outra pauta 3","tipo":"APROVACAO"}]'), 'r4: pauta muda de novo depois da aprovação, mesma transação');
+    PERFORM pg_temp.confere((SELECT d.approval_status = 'RASCUNHO' AND d.versao = 4 FROM public.doc_gen_documentos d WHERE d.id = ed6),
+        'r4: aprovado no meio da transação volta a RASCUNHO na mudança seguinte (versão 4)');
     PERFORM pg_temp.nova_transacao(ed6);
     UPDATE public.doc_gen_documentos SET approval_status = 'APROVADO' WHERE id = ed6;
     PERFORM pg_temp.ok(m, format('UPDATE public.condominio_assembleias SET titulo = %L WHERE id = %L RETURNING id::text', 'Do gestor', a3),

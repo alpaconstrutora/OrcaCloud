@@ -116,6 +116,9 @@
 --   • Gramática do campo livre aceita o que o TipTap v3 grava: orderedList {start, type} (type
 --     null ou o tipo de lista do HTML: 1, a, A, i, I) e hardBreak com as mesmas marcas do texto.
 --   • Excluir assembleia rascunho com o edital em aprovação: recusado (edital_em_aprovacao).
+--   • E1b r4: com a marca ligada, o edital APROVADO no meio da transação volta a rascunho de novo;
+--     a pauta do síndico confere o estado (convocada/instalada/encerrada/cancelada/edital emitido
+--     → assembleia_travada) ANTES de comparar "pauta igual".
 --   ⚠️ NÃO REAPLICAR a aplicar_20271128410000 depois desta: ela recria fn_doc_gen_trava_entrada
 --     sem as regras (a) tipo do modelo = tipo do documento e (b) tipo/assembleia imutáveis pela
 --     API. Pelo mesmo motivo, o ROLLBACK da 410000 (corpo dela) fica INCOMPLETO depois desta: ele
@@ -273,9 +276,10 @@ BEGIN
     v_assunto := CASE WHEN p_titulo IS NOT NULL THEN 'Convocação — ' || p_titulo ELSE v_doc.assunto END;
     -- Uma vez por documento por transação (E1b r3): a pauta reescrita linha a linha dispara a
     -- trava várias vezes no mesmo comando/transação — a versão sobe uma vez. Na mesma transação,
-    -- depois disso, só o assunto ainda acompanha o título.
+    -- depois disso, só o assunto ainda acompanha o título — SALVO se o edital foi aprovado no meio
+    -- (E1b r4): aí a aprovação é de antes desta mudança e o edital volta a rascunho de novo.
     v_marca := 'edital.acompanhou_d' || replace(v_doc.id::text, '-', '');
-    IF coalesce(current_setting(v_marca, true), '') = 'on' THEN
+    IF coalesce(current_setting(v_marca, true), '') = 'on' AND v_doc.approval_status <> 'APROVADO' THEN
         IF v_assunto IS DISTINCT FROM v_doc.assunto THEN
             UPDATE public.doc_gen_documentos SET assunto = v_assunto WHERE id = v_doc.id;
         END IF;
@@ -1549,8 +1553,10 @@ CREATE OR REPLACE FUNCTION public.sindico_portal_assembleia_salvar_itens(p_token
  SET search_path TO 'public', 'pg_temp'
 AS $function$
 DECLARE
-    v_nova  jsonb;
-    v_atual jsonb;
+    v_a      public.condominio_assembleias;
+    v_nova   jsonb;
+    v_atual  jsonb;
+    v_edital text;
 BEGIN
     PERFORM public._assembleia_exige_sindico(p_token, p_client_id, p_assembleia);
     IF p_itens IS NULL OR jsonb_typeof(p_itens) <> 'array'
@@ -1559,7 +1565,21 @@ BEGIN
     END IF;
     -- Mesma ordem do núcleo: a assembleia primeiro (FOR UPDATE), os filhos depois —
     -- e um Convocar em paralelo não pega a pauta pela metade.
-    PERFORM public._assembleia_travar(p_assembleia);
+    v_a := public._assembleia_travar(p_assembleia);
+
+    -- E1b r4: o estado vem ANTES da comparação — pauta igual numa assembleia travada é recusa
+    -- (as mesmas frases da trava dos itens), nunca "salvo".
+    v_edital := public._assembleia_edital_emitido(p_assembleia);
+    IF v_a.status <> 'RASCUNHO' OR v_edital IS NOT NULL THEN
+        RAISE EXCEPTION '%', CASE v_a.status
+            WHEN 'CONVOCADA' THEN 'Depois de convocada, a pauta não muda. Para mudar a pauta, cancele e convoque outra assembleia.'
+            WHEN 'INSTALADA' THEN 'Com a assembleia instalada, só a deliberação de cada item pode ser escrita.'
+            WHEN 'ENCERRADA' THEN 'Esta assembleia já foi encerrada: nada mais muda.'
+            WHEN 'CANCELADA' THEN 'Esta assembleia foi cancelada: nada mais muda.'
+            ELSE 'O edital desta assembleia já foi emitido (' || v_edital || '): para mudar a pauta, '
+              || 'cancele o edital e emita outro.' END
+            USING ERRCODE = '23514', HINT = 'assembleia_travada';
+    END IF;
 
     -- E1b r3: pauta igual à gravada = nada a gravar (mesma normalização do INSERT abaixo).
     SELECT coalesce(jsonb_agg(jsonb_build_object(

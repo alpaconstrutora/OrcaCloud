@@ -445,13 +445,32 @@ describe('condominioAssembleiaService — rascunho', () => {
             { id: 'i2', assembleia_id: 'a1', ordem: 2, titulo: 'Eleger síndico', descricao: null, tipo: 'ESCOLHA',
               opcoes: ['Ana', 'Beto'], quorum: 'MAIORIA_PRESENTES', assunto: 'ELEGER_SINDICO', deliberacao: null },
         ];
-        m.responder = () => ({ data: gravada, error: null });
-        const r = await condominioAssembleiaService.salvarItens('a1', [
-            { titulo: ' Contas ', tipo: 'APROVACAO', quorum: 'MAIORIA_PRESENTES' },
-            { titulo: 'Eleger síndico', tipo: 'ESCOLHA', opcoes: ['Ana', 'Beto'], quorum: 'MAIORIA_PRESENTES', assunto: 'ELEGER_SINDICO' },
-        ]);
+        const pauta = [
+            { titulo: ' Contas ', tipo: 'APROVACAO' as const, quorum: 'MAIORIA_PRESENTES' as const },
+            { titulo: 'Eleger síndico', tipo: 'ESCOLHA' as const, opcoes: ['Ana', 'Beto'], quorum: 'MAIORIA_PRESENTES' as const, assunto: 'ELEGER_SINDICO' as const },
+        ];
+        m.responder = (c) => c.tabela === 'condominio_assembleias' ? { data: { status: 'RASCUNHO' }, error: null }
+            : c.tabela === 'doc_gen_documentos' ? { data: [], error: null }
+            : { data: gravada, error: null };
+        const r = await condominioAssembleiaService.salvarItens('a1', pauta as never);
         expect(m.chamadas.filter(c => ops(c).includes('delete') || ops(c).includes('insert'))).toHaveLength(0);
         expect(r.map(i => i.titulo)).toEqual(['Contas', 'Eleger síndico']);
+
+        // E1b r4: pauta igual com edital emitido (ou assembleia convocada) NÃO é "salvo": segue para
+        // apagar, e a trava do banco recusa com a frase dela.
+        m.chamadas.length = 0;
+        m.responder = (c) => c.tabela === 'condominio_assembleias' ? { data: { status: 'RASCUNHO' }, error: null }
+            : c.tabela === 'doc_gen_documentos' ? { data: [{ id: 'ed1' }], error: null }
+            : ops(c).includes('delete')
+                ? { data: null, error: { code: '23514', hint: 'assembleia_travada', message: 'O edital desta assembleia já foi emitido (ED-001/2026): para mudar a pauta, cancele o edital e emita outro.' } }
+                : { data: gravada, error: null };
+        await expect(condominioAssembleiaService.salvarItens('a1', pauta as never)).rejects.toThrow(/já foi emitido/);
+        m.chamadas.length = 0;
+        m.responder = (c) => c.tabela === 'condominio_assembleias' ? { data: { status: 'CONVOCADA' }, error: null }
+            : ops(c).includes('delete')
+                ? { data: null, error: { code: '23514', hint: 'assembleia_travada', message: 'Depois de convocada, a pauta não muda.' } }
+                : { data: gravada, error: null };
+        await expect(condominioAssembleiaService.salvarItens('a1', pauta as never)).rejects.toThrow();
     });
 
     it('mesmaPauta: muda a ordem, o texto ou o tamanho → é outra pauta', () => {

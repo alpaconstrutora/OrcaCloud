@@ -881,6 +881,15 @@ export function mesmaPauta(gravada: Linha[], nova: Array<Record<string, unknown>
     return a.every((k, i) => k === b[i]);
 }
 
+/** Rascunho e sem edital emitido (não cancelado): a pauta ainda pode mudar. Erro de leitura = não. */
+async function pautaAindaEditavel(assembleiaId: string): Promise<boolean> {
+    const a = await supabase.from('condominio_assembleias').select('status').eq('id', assembleiaId).maybeSingle();
+    if (a.error || (a.data as Linha | null)?.status !== 'RASCUNHO') return false;
+    const ed = await supabase.from('doc_gen_documentos').select('id').eq('assembleia_id', assembleiaId)
+        .in('status', ['EMITIDO', 'ENVIADO', 'RECEBIDO', 'RESPONDIDO', 'ENCERRADO']);
+    return !ed.error && Array.isArray(ed.data) && ed.data.length === 0;
+}
+
 export const condominioAssembleiaService = {
     async listar(empreendimentoId: string): Promise<Assembleia[]> {
         const { data, error } = await supabase
@@ -931,7 +940,11 @@ export const condominioAssembleiaService = {
         const anteriores = (atual.data ?? []) as Linha[];
         // Pauta igual à gravada: nada a gravar (E1b r3 — reescrever uma pauta igual derrubaria a
         // aprovação do edital e subiria a versão dele; a RPC do síndico faz a mesma conferência).
-        if (mesmaPauta(anteriores, novas)) return anteriores.map(itemDe).sort((a, b) => a.ordem - b.ordem);
+        // Só dispensa a gravação com a assembleia em rascunho e sem edital emitido (E1b r4): travada,
+        // segue para apagar e a trava do banco recusa com a frase dela — a tela nunca lê "salvo".
+        if (mesmaPauta(anteriores, novas) && await pautaAindaEditavel(assembleiaId)) {
+            return anteriores.map(itemDe).sort((a, b) => a.ordem - b.ordem);
+        }
 
         const apagou = await supabase.from('condominio_assembleia_itens').delete().eq('assembleia_id', assembleiaId);
         if (apagou.error) falhar(apagou.error);

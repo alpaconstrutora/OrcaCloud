@@ -1,5 +1,6 @@
 import React from 'react';
 import { officesService } from '../services/officesService';
+import { useOrgWriteTarget } from '../hooks/useOrgContext';
 import { OfficesLead, OfficesLeadStatus } from '../types';
 import {
   DndContext, DragOverlay, PointerSensor, useSensor, useSensors,
@@ -153,6 +154,9 @@ const KanbanColumn: React.FC<KanbanColumnProps> = ({ stage, leads, onCardClick, 
 
 // ── Componente principal ──────────────────────────────────────────────────────
 const OfficesCRM: React.FC<OfficesCRMProps> = ({ userId }) => {
+  // O projeto criado a partir do lead pertence a UMA organização (REGRA #5, modo 'single'):
+  // com uma organização no topo usa ela; em "Todas" pergunta.
+  const { resolveWriteOrg, orgTargetModal } = useOrgWriteTarget();
   const [loading, setLoading] = React.useState(true);
   const [leads, setLeads] = React.useState<OfficesLead[]>([]);
   const [activeId, setActiveId] = React.useState<string | null>(null);
@@ -204,9 +208,12 @@ const OfficesCRM: React.FC<OfficesCRMProps> = ({ userId }) => {
 
   const handleCriarProjeto = async (lead: OfficesLead) => {
     if (!confirm(`Criar projeto para "${lead.nome_cliente}"?`)) return;
+    const alvo = await resolveWriteOrg('single');
+    if (!alvo) return; // cancelou a escolha da organização
+    const organizationId = alvo.kind === 'org' ? alvo.orgId : alvo.orgIds[0];
     try {
       setLoading(true);
-      await officesService.createProjectFromLead(lead.id, lead.nome_cliente, lead.valor_estimado, userId);
+      await officesService.createProjectFromLead(lead.id, lead.nome_cliente, lead.valor_estimado, userId, organizationId);
       alert('Projeto criado! Cronograma e fluxo financeiro gerados. Veja na aba "Projetos".');
       loadLeads();
     } catch (err: any) {
@@ -276,6 +283,7 @@ const OfficesCRM: React.FC<OfficesCRMProps> = ({ userId }) => {
 
   return (
     <div className="flex flex-col h-full bg-[#F3F7F9] min-h-screen pb-24">
+      {orgTargetModal}
 
       {/* ── Cabeçalho ─────────────────────────────────────────────────────── */}
       <div className="px-6 pt-6 pb-4 flex flex-col sm:flex-row sm:items-center justify-between gap-4 shrink-0">

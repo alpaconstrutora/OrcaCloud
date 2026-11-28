@@ -31,8 +31,15 @@
 --     que sobe de faixa; levar ao condomínio virando CREDIT (recusado); reativação pela API e pelo
 --     servidor; retrato gravado/apagado em cada caminho do servidor; backfill = estado atual; a
 --     tabela do retrato fechada para authenticated/anon.
--- RED: sem a migration, falha em "a grava APROVADO direto (PATCH)"; com a versão anterior desta
--- migration (commit b158dbb65, sem o retrato), falha em "contorno business_status RETIDO reabre".
+--   • revisão r2 (28/11): status fora da lista recusado (CHECK); qualquer aumento reabre (dentro
+--     da faixa, sem faixa, com as faixas desligadas); baixar mantém; cancelado conta como em aberto;
+--     estorno pelo servidor com divergência herdada reabre, sem divergência mantém; o clone do
+--     desmembramento herda o retrato da origem e não passa do saldo; Ajustar valor com juros
+--     reabre e marca "pago sem alçada"; o retrato não se forja pela API; fn_alcada_titulo_diverge
+--     (Asaas, só service_role) diz o que diverge.
+-- RED: sem a migration, falha em "a grava APROVADO direto (PATCH)"; com a r0 (commit b158dbb65,
+-- sem o retrato), falha em "contorno business_status RETIDO reabre"; com a r1 (b6d53c95e), falha
+-- em "N1: status 'pending' + outro fornecedor é recusado".
 --
 -- Personagens: a e b — membros comuns (não superadmin) da org A (926cf626); a vira membro da
 -- org B nesta transação (e administrador nas duas, só para mover o contrato). Faixas da org A
@@ -130,6 +137,12 @@ BEGIN
     IF to_regclass('public.titulo_aprovacao_retrato') IS NULL THEN RETURN '<sem tabela>'; END IF;
     EXECUTE 'SELECT amount::numeric(15,2)::text FROM public.titulo_aprovacao_retrato WHERE transaction_id = $1' INTO v USING p_id;
     RETURN COALESCE(v, '<sem>');
+END $$;
+
+-- O retrato do título tem este fornecedor?
+CREATE FUNCTION pg_temp.confere_fav(p_id UUID, p_sup UUID) RETURNS BOOLEAN LANGUAGE plpgsql AS $$
+BEGIN
+    RETURN EXISTS (SELECT 1 FROM public.titulo_aprovacao_retrato WHERE transaction_id = p_id AND supplier_id = p_sup);
 END $$;
 
 -- Situação de todos os membros de um DARF (iguais = uma só; diferentes = lista).
@@ -282,6 +295,86 @@ BEGIN
     UPDATE public.internal_transactions SET business_status = 'PREVISTO' WHERE id = t;
     PERFORM pg_temp.confere(pg_temp.st(t) = 'PENDENTE/1/0', 'reativação pelo servidor (business_status CANCELADO → PREVISTO) também pede nova aprovação');
 
+    -- ── 1d. revisão r2 (28/11) ─────────────────────────────────────────────
+    -- status fora da lista: recusado pelo CHECK (antes tirava o título de "em aberto")
+    t := pg_temp.titulo(org_a, 1000, 'r2 status');
+    UPDATE public.internal_transactions SET supplier_id = s1 WHERE id = t;
+    PERFORM pg_temp.da(pg_temp.au(a, format(aprova, t, 'NULL')), 'ok:APROVADO', 'r2: a aprova título do fornecedor 1');
+    PERFORM pg_temp.da(pg_temp.au(a, format(upd, format('status = ''pending'', supplier_id = %L', s2), t)), '23514:%',
+        'N1: status ''pending'' + outro fornecedor é recusado (CHECK de status)');
+    PERFORM pg_temp.da(pg_temp.au(a, format(upd, format('status = ''ABERTO'', organization_id = %L', org_b), t)), '23514:%',
+        'N1: status ''ABERTO'' + outra organização é recusado (CHECK de status)');
+    PERFORM pg_temp.confere(pg_temp.st(t) = 'APROVADO/1/1', 'N1: o título segue como aprovado, sem a troca');
+    -- cancelado conta como em aberto para organização/favorecido
+    PERFORM pg_temp.da(pg_temp.au(a, format(upd, format('status = ''CANCELLED'', supplier_id = %L', s2), t)), 'ok:1',
+        'r2: a cancela trocando o fornecedor');
+    PERFORM pg_temp.confere(pg_temp.st(t) = 'PENDENTE/1/0', 'r2: troca de favorecido com o título cancelado também reabre');
+
+    -- qualquer aumento reabre: dentro da faixa, sem faixa, com as faixas desligadas
+    t := pg_temp.titulo(org_a, 1000, 'N5 mesma faixa');
+    PERFORM pg_temp.da(pg_temp.au(a, format(aprova, t, 'NULL')), 'ok:APROVADO', 'N5: a aprova 1.000');
+    PERFORM pg_temp.da(pg_temp.au(a, format(upd, 'amount = 4999', t)), 'ok:1', 'N5: a sobe para 4.999 (mesma faixa)');
+    PERFORM pg_temp.confere(pg_temp.st(t) = 'PENDENTE/1/0', 'N5: aumento dentro da mesma faixa reabre');
+    t := pg_temp.titulo(org_a, 1000, 'baixa mantém');
+    PERFORM pg_temp.da(pg_temp.au(a, format(aprova, t, 'NULL')), 'ok:APROVADO', 'a aprova 1.000 (baixar)');
+    PERFORM pg_temp.da(pg_temp.au(a, format(upd, 'amount = 999.99', t)), 'ok:1', 'a baixa para 999,99');
+    PERFORM pg_temp.confere(pg_temp.st(t) = 'APROVADO/1/1', 'baixar o valor mantém a aprovação');
+    t := pg_temp.titulo(org_b, 10, 'N6 sem faixa');
+    PERFORM pg_temp.da(pg_temp.au(a, format(aprova, t, 'NULL')), 'ok:APROVADO', 'N6: a aprova 10 na org B (sem faixa)');
+    PERFORM pg_temp.da(pg_temp.au(a, format(upd, 'amount = 1000000', t)), 'ok:1', 'N6: a sobe para 1 milhão');
+    PERFORM pg_temp.confere(pg_temp.st(t) = 'PENDENTE/1/0', 'N6: aumento sem faixa reabre');
+    t := pg_temp.titulo(org_a, 1000, 'N4 faixas desligadas');
+    PERFORM pg_temp.da(pg_temp.au(a, format(aprova, t, 'NULL')), 'ok:APROVADO', 'N4: a aprova 1.000');
+    UPDATE public.financial_approval_config SET is_active = false WHERE organization_id = org_a;
+    PERFORM pg_temp.da(pg_temp.au(a, format(upd, 'amount = 100000', t)), 'ok:1', 'N4: com as faixas desligadas, a sobe para 100 mil');
+    UPDATE public.financial_approval_config SET is_active = true WHERE organization_id = org_a;
+    PERFORM pg_temp.confere(pg_temp.st(t) = 'PENDENTE/1/0' AND pg_temp.ret(t) = '<sem>', 'N4: aumento com as faixas desligadas reabre');
+
+    -- N8: troca de favorecido pela API com o título pago; o estorno pelo SERVIDOR reabre
+    t := pg_temp.titulo(org_a, 1000, 'N8 estorno');
+    UPDATE public.internal_transactions SET supplier_id = s1 WHERE id = t;
+    PERFORM pg_temp.da(pg_temp.au(a, format(aprova, t, 'NULL')), 'ok:APROVADO', 'N8: a aprova título do fornecedor 1');
+    UPDATE public.internal_transactions SET status = 'CONCILIATED', payment_date = current_date WHERE id = t;
+    PERFORM pg_temp.da(pg_temp.au(a, format(upd, format('supplier_id = %L', s2), t)), 'ok:1', 'N8: a troca o fornecedor do título pago');
+    PERFORM pg_temp.confere(pg_temp.st(t) = 'APROVADO/1/1', 'N8: pago não reabre (não sai mais pela alçada)');
+    UPDATE public.internal_transactions SET status = 'PENDING', payment_date = NULL WHERE id = t;
+    PERFORM pg_temp.confere(pg_temp.st(t) = 'PENDENTE/1/0', 'N8: estorno pelo servidor com divergência herdada da API reabre');
+    -- estorno pelo servidor sem divergência mantém ("Estorno de baixa: Não, só se os dados mudaram")
+    t := pg_temp.titulo(org_a, 1000, 'estorno limpo');
+    PERFORM pg_temp.da(pg_temp.au(a, format(aprova, t, 'NULL')), 'ok:APROVADO', 'a aprova título que será pago e estornado');
+    UPDATE public.internal_transactions SET status = 'CONCILIATED', payment_date = current_date WHERE id = t;
+    UPDATE public.internal_transactions SET status = 'PENDING', payment_date = NULL WHERE id = t;
+    PERFORM pg_temp.confere(pg_temp.st(t) = 'APROVADO/1/1', 'estorno de baixa sem dado mudado mantém a aprovação');
+
+    -- N7: o retrato não se forja nem se apaga pela API
+    PERFORM pg_temp.da(pg_temp.au(a, format('WITH u AS (UPDATE public.titulo_aprovacao_retrato SET amount = 999999 WHERE transaction_id = %L RETURNING 1) SELECT count(*)::text FROM u', t)),
+        '42501:%', 'N7: a não altera o retrato pela API');
+    PERFORM pg_temp.da(pg_temp.au(a, format('WITH d AS (DELETE FROM public.titulo_aprovacao_retrato WHERE transaction_id = %L RETURNING 1) SELECT count(*)::text FROM d', t)),
+        '42501:%', 'N7: a não apaga o retrato pela API');
+    PERFORM pg_temp.da(pg_temp.como(NULL, 'anon', format('SELECT count(*)::text FROM public.fn_alcada_retrato(%L)', t)),
+        '42501:%', 'N7: anon não lê o retrato');
+
+    -- conferência na hora (Asaas): fn_alcada_titulo_diverge, só service_role
+    t := pg_temp.titulo(org_a, 1000, 'confere na hora');
+    UPDATE public.internal_transactions SET supplier_id = s1 WHERE id = t;
+    PERFORM pg_temp.da(pg_temp.au(a, format(aprova, t, 'NULL')), 'ok:APROVADO', 'a aprova título que o Asaas vai conferir');
+    PERFORM pg_temp.da(pg_temp.como(NULL, 'service_role', format('SELECT array_length(public.fn_alcada_titulo_diverge(%L), 1)::text', t)),
+        'ok:<null>', 'título igual ao aprovado: nada diverge');
+    UPDATE public.internal_transactions SET status = 'CONCILIATED', payment_date = current_date WHERE id = t;
+    UPDATE public.internal_transactions SET supplier_id = s2, organization_id = org_b WHERE id = t;   -- pago: não reabre
+    UPDATE public.internal_transactions SET status = 'PENDING', payment_date = NULL WHERE id = t;   -- servidor, mas a divergência é herdada
+    PERFORM pg_temp.confere(pg_temp.st(t) = 'PENDENTE/1/0', 'estorno com organização e favorecido trocados reabre');
+    t := pg_temp.titulo(org_a, 1000, 'confere na hora 2');
+    PERFORM pg_temp.da(pg_temp.au(a, format(aprova, t, 'NULL')), 'ok:APROVADO', 'a aprova o 2º título que o Asaas vai conferir');
+    ALTER TABLE public.internal_transactions DISABLE TRIGGER trg_alcada_guarda;   -- simula escrita que escapou da trava
+    UPDATE public.internal_transactions SET amount = 2000, party_name = 'Outro' WHERE id = t;
+    ALTER TABLE public.internal_transactions ENABLE TRIGGER trg_alcada_guarda;
+    PERFORM pg_temp.da(pg_temp.como(NULL, 'service_role', format('SELECT array_to_string(public.fn_alcada_titulo_diverge(%L), '' | '')', t)),
+        'ok:O valor (R$ 2000,00) é maior que o aprovado (R$ 1000,00). | O favorecido não é o que foi aprovado.',
+        'fn_alcada_titulo_diverge diz o que diverge (valor e favorecido)');
+    PERFORM pg_temp.da(pg_temp.au(a, format('SELECT public.fn_alcada_titulo_diverge(%L)::text', t)), '42501:%',
+        'fn_alcada_titulo_diverge não é de authenticated');
+
     -- ── 1c. backfill: o retrato dos títulos que já existiam é o estado atual deles ──
     PERFORM pg_temp.confere(to_regclass('public.titulo_aprovacao_retrato') IS NOT NULL, 'backfill: a tabela do retrato existe');
     PERFORM pg_temp.confere((SELECT count(*) > 900 FROM public.titulo_aprovacao_retrato r
@@ -328,12 +421,14 @@ BEGIN
     -- ── 4. valor subindo pelo SERVIDOR (sincronização / conciliação) ────────
     t := pg_temp.titulo(org_a, 1000, 'sync');
     PERFORM pg_temp.da(pg_temp.au(a, format(aprova, t, 'NULL')), 'ok:APROVADO', 'a aprova título de 1 mil (faixa baixa)');
+    UPDATE public.internal_transactions SET amount = 900 WHERE id = t;
+    PERFORM pg_temp.confere(pg_temp.st(t) = 'APROVADO/1/1', 'sync baixa o valor: mantém APROVADO');
+    UPDATE public.internal_transactions SET amount = 1000 WHERE id = t;
+    PERFORM pg_temp.confere(pg_temp.st(t) = 'APROVADO/1/1', 'sync devolve ao valor aprovado: mantém APROVADO');
     UPDATE public.internal_transactions SET amount = 4500 WHERE id = t;
-    PERFORM pg_temp.confere(pg_temp.st(t) = 'APROVADO/1/1', 'sobe dentro da mesma faixa: mantém APROVADO');
-    UPDATE public.internal_transactions SET amount = 6000 WHERE id = t;
-    PERFORM pg_temp.confere(pg_temp.st(t) = 'PENDENTE/2/0'
+    PERFORM pg_temp.confere(pg_temp.st(t) = 'PENDENTE/1/0'
                             AND (SELECT business_status FROM public.internal_transactions WHERE id = t) = 'PREVISTO',
-        'sync sobe para a faixa alta: volta para aprovação, business_status PREVISTO');
+        'sync sobe DENTRO da mesma faixa: qualquer aumento reabre, business_status PREVISTO');
     t := pg_temp.titulo(org_a, 6000, 'desce');
     PERFORM pg_temp.da(pg_temp.au(b, format(aprova, t, 'NULL')), 'ok:PENDENTE', 'b aprova nível 1 do de 6 mil');
     PERFORM pg_temp.da(pg_temp.au(b, format(aprova, t, 'NULL')), 'ok:APROVADO', 'b aprova nível 2 do de 6 mil');
@@ -488,6 +583,7 @@ BEGIN
     SELECT pa.id INTO conta FROM public.payment_accounts pa WHERE pa.organization_id = org_a ORDER BY pa.id LIMIT 1;
     PERFORM pg_temp.confere(conta IS NOT NULL, 'fixture: conta da org A');
     t := pg_temp.titulo(org_a, 1000, 'desmembramento');
+    UPDATE public.internal_transactions SET supplier_id = s1 WHERE id = t;
     PERFORM pg_temp.da(pg_temp.au(a, format(aprova, t, 'NULL')), 'ok:APROVADO', 'a aprova o título que será pago em parte');
     INSERT INTO public.bank_transactions (organization_id, bank_account_id, transaction_date, amount, direction, description_raw)
     VALUES (org_a, conta, current_date, 600, 'DEBIT', 'TESTE ALCADA extrato parcial') RETURNING id INTO extrato;
@@ -498,9 +594,27 @@ BEGIN
     PERFORM pg_temp.confere(pg_temp.st(saldo) = 'APROVADO/1/1'
                             AND (SELECT amount = 400 AND status = 'PENDING' FROM public.internal_transactions WHERE id = saldo),
         'o saldo (clone) de 400 nasce em aberto com a aprovação do título');
-    PERFORM pg_temp.confere(pg_temp.ret(saldo) = '400.00', 'o clone do desmembramento nasce com o retrato dele (400)');
+    PERFORM pg_temp.confere(pg_temp.ret(saldo) = '400.00'
+                            AND pg_temp.confere_fav(saldo, s1),
+        'N3: o clone HERDA o retrato da origem (fornecedor aprovado, valor = o do saldo)');
+    PERFORM pg_temp.confere(pg_temp.ret(t) = '600.00', 'a origem fica com o retrato limitado ao que sobrou nela (600)');
     PERFORM pg_temp.confere((SELECT status = 'CONCILIATED' AND amount = 600 FROM public.internal_transactions WHERE id = t),
         'o título conciliado fica com os 600 pagos');
+    PERFORM pg_temp.da(pg_temp.au(a, format(upd, 'description = ''TESTE ALCADA saldo editado''', saldo)), 'ok:1', 'a edita o saldo');
+    PERFORM pg_temp.confere(pg_temp.st(saldo) = 'APROVADO/1/1', 'edição sem divergência mantém o saldo aprovado');
+    PERFORM pg_temp.da(pg_temp.au(a, format(upd, 'amount = 401', saldo)), 'ok:1', 'a sobe o saldo de 400 para 401');
+    PERFORM pg_temp.confere(pg_temp.st(saldo) = 'PENDENTE/1/0', 'o saldo não passa do que herdou: aumento reabre');
+    -- Ajustar valor (juros/multa no ajuste de conciliação) também reabre; pago fica "pago sem alçada"
+    t := pg_temp.titulo(org_a, 1000, 'ajuste com juros');
+    PERFORM pg_temp.da(pg_temp.au(a, format(aprova, t, 'NULL')), 'ok:APROVADO', 'a aprova o título que será pago com juros');
+    INSERT INTO public.bank_transactions (organization_id, bank_account_id, transaction_date, amount, direction, description_raw)
+    VALUES (org_a, conta, current_date, 1100, 'DEBIT', 'TESTE ALCADA extrato com juros') RETURNING id INTO extrato;
+    PERFORM pg_temp.da(pg_temp.au(a, format('SELECT (public.fn_reconcile_group(ARRAY[%L]::uuid[], ARRAY[%L]::uuid[], ''ADJUST_VALUE'') ->> ''diff'')', extrato, t)),
+        'ok:%', 'a concilia ajustando o valor para 1.100 (juros)');
+    PERFORM pg_temp.confere(pg_temp.st(t) = 'PENDENTE/1/0'
+                            AND (SELECT status = 'CONCILIATED' AND amount = 1100 AND pago_sem_alcada_em IS NOT NULL
+                                   FROM public.internal_transactions WHERE id = t),
+        'juros somados no ajuste reabrem; o título pago fica "pago sem alçada"');
 
     -- ── 8. memória de aprovação: só o mesmo favorecido ──────────────────────
     t := pg_temp.titulo(org_a, 1000, 'memória');
@@ -551,7 +665,7 @@ BEGIN
         'fn_alcada_org_condominio não responde a quem não é membro da organização');
 
     -- ── 10. regressão: ofícios seguem travados ──────────────────────────────
-    PERFORM pg_temp.confere((SELECT md5(pg_get_functiondef('public.fn_alcada_guarda()'::regprocedure))) = 'f450936d09573cded691f8669ac3e777',
+    PERFORM pg_temp.confere((SELECT md5(pg_get_functiondef('public.fn_alcada_guarda()'::regprocedure))) = '659b9e45c7b16b10aa7f6101f321dc0d',
         'fn_alcada_guarda é a desta migration (recriada da de 28/11, PR #802)');
     PERFORM pg_temp.confere((SELECT count(*) = 2 FROM pg_trigger tg
                               WHERE tg.tgname = 'trg_alcada_guarda'
@@ -593,6 +707,10 @@ BEGIN
         'fn_alcada_retrato não mostra retrato de título de outra organização');
     PERFORM pg_temp.da(pg_temp.au(a, 'SELECT count(*)::text FROM public.titulo_aprovacao_retrato'), '42501:%',
         'authenticated não lê a tabela do retrato pela API');
+
+    PERFORM pg_temp.confere((SELECT convalidated FROM pg_constraint
+                              WHERE conrelid = 'public.internal_transactions'::regclass AND conname = 'internal_transactions_status_check'),
+        'CHECK de status validado (só PENDING, CONCILIATED, CANCELLED)');
 
     -- invariante (backfill + gatilho): todo título com aprovação tem retrato
     PERFORM pg_temp.confere(NOT EXISTS (SELECT 1 FROM public.internal_transactions it

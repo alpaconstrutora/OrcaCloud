@@ -9,7 +9,7 @@ import { avaliarDisparo, type TituloAPagar } from '../supabase/functions/_shared
 
 type Resposta = { data: unknown; error: { message: string } | null };
 
-function adminFalso(condominio: Resposta) {
+function adminFalso(condominio: Resposta, divergencias: Resposta = { data: [], error: null }) {
     const rpcs: { fn: string; args: unknown }[] = [];
     const consulta = () => {
         const q: Record<string, unknown> = {};
@@ -24,7 +24,10 @@ function adminFalso(condominio: Resposta) {
     return {
         rpcs,
         admin: {
-            rpc: async (fn: string, args: unknown) => { rpcs.push({ fn, args }); return condominio; },
+            rpc: async (fn: string, args: unknown) => {
+                rpcs.push({ fn, args });
+                return fn === 'fn_alcada_titulo_diverge' ? divergencias : condominio;
+            },
             from: () => consulta(),
         },
     };
@@ -66,14 +69,31 @@ describe('avaliarDisparo — alçada recalculada no servidor', () => {
         expect(r.bloqueios.join(' ')).toMatch(/não passou pela alçada/);
     });
 
-    it('APROVADO não consulta condomínio e passa; DARF não aprovado aponta o DARF', async () => {
+    it('APROVADO não consulta condomínio, confere o aprovado e passa; DARF não aprovado aponta o DARF', async () => {
         const aprovado = adminFalso({ data: false, error: null });
         const r1 = await avaliarDisparo(aprovado.admin, { titulo: { ...TITULO, approval_status: 'APROVADO' }, conta: CONTA, ehGestor: true, avulso: false });
-        expect(aprovado.rpcs).toEqual([]);
+        expect(aprovado.rpcs).toEqual([{ fn: 'fn_alcada_titulo_diverge', args: { p_transaction_id: 't1' } }]);
         expect(r1.bloqueios).toEqual([]);
         const darf = adminFalso({ data: false, error: null });
         const r2 = await avaliarDisparo(darf.admin, { titulo: { ...TITULO, darf_id: 'd1' }, conta: CONTA, ehGestor: true, avulso: false });
         expect(r2.bloqueios[0]).toMatch(/DARF que não foi aprovado/);
+    });
+
+    // 28/11/2026 ("Sim, conferir na hora"): o servidor diz o que diverge do aprovado; o portão recusa com o motivo.
+    it('APROVADO que diverge do aprovado (valor, favorecido, organização): não paga e diz o motivo', async () => {
+        const { admin } = adminFalso({ data: false, error: null },
+            { data: ['O valor (R$ 2000,00) é maior que o aprovado (R$ 1000,00).', 'O favorecido não é o que foi aprovado.'], error: null });
+        const r = await avaliarDisparo(admin, { titulo: { ...TITULO, approval_status: 'APROVADO' }, conta: CONTA, ehGestor: true, avulso: false });
+        expect(r.bloqueios).toEqual([
+            'O título mudou depois de aprovado: O valor (R$ 2000,00) é maior que o aprovado (R$ 1000,00).',
+            'O título mudou depois de aprovado: O favorecido não é o que foi aprovado.',
+        ]);
+    });
+
+    it('erro ao conferir o aprovado fecha', async () => {
+        const { admin } = adminFalso({ data: false, error: null }, { data: null, error: { message: 'x' } });
+        const r = await avaliarDisparo(admin, { titulo: { ...TITULO, approval_status: 'APROVADO' }, conta: CONTA, ehGestor: true, avulso: false });
+        expect(r.bloqueios.join(' ')).toMatch(/não foi possível conferir/);
     });
 
     it('APROVADO com marca de isenção (CONTRA, ASAAS_FEE, origem DARF, RETIDO): os campos lidos chegam ao portão e ele recusa', async () => {

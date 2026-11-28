@@ -68,6 +68,19 @@ export async function avaliarDisparo(admin: Admin, p: {
         orgDeCondominio = !error && condominio === true;
     }
 
+    // Conferência na hora (28/11/2026, "Sim, conferir na hora"): título APROVADO ainda é o que foi
+    // aprovado? fn_alcada_titulo_diverge (service_role) compara valor, organização e favorecido com
+    // o retrato da aprovação. Erro na consulta = não paga (fecha).
+    let divergenciasDaAprovacao: string[] = [];
+    if (titulo.approval_status === 'APROVADO') {
+        const { data: divergencias, error } = await admin.rpc('fn_alcada_titulo_diverge', {
+            p_transaction_id: titulo.id,
+        });
+        divergenciasDaAprovacao = error || !Array.isArray(divergencias)
+            ? ['não foi possível conferir agora o que foi aprovado — tente de novo em instantes.']
+            : divergencias.map(String);
+    }
+
     // Soma do dia na conta (BRT), sem este título.
     let somaDoDia = 0;
     if (conta?.paymentAccountId) {
@@ -108,6 +121,7 @@ export async function avaliarDisparo(admin: Admin, p: {
         agrupadoEmDarf: !!titulo.darf_id,
         entryType: titulo.entry_type ?? null,
         sourceSystem: titulo.source_system ?? null,
+        divergenciasDaAprovacao,
         valor: titulo.amount,
         tetos: conta?.tetos ?? null,
         somaDoDia,

@@ -167,6 +167,49 @@ de favorecido via CONCILIATED→PENDING ou RETIDO; a de organização via CREDIT
   descrição e outros campos diferentes (só confere origem, referência, tipo, valor e favorecido).
   Fica como está.
 
+## Revisão r2 (28/11) — status sem CHECK, clone que lava, servidor que acompanha
+
+A re-revisão (`scratchpad/rev/probe3.sql`, N1–N9) achou: (1) `status` sem CHECK —
+`{status:'pending', supplier_id:s2}` ou `{status:'ABERTO', organization_id:B}` pulava as
+conferências (que exigiam `status = 'PENDING'`) e o Asaas pagava, porque só recusava CANCELLED e
+CONCILIATED; (2a) o clone do `fn_reconcile_group` PARTIAL nascia com retrato dos próprios dados
+(N3); (2b) o retrato "acompanhava o servidor" comparando NEW com o retrato, e não com o OLD — a
+troca forjada pela API com o título pago virava definitiva no estorno (N8); e a régua da faixa
+deixava subir dentro da faixa, sem faixa ou com as faixas desligadas (N4–N6).
+
+### Decisões do usuário (28/11), literais
+
+- Valor: "Qualquer aumento reabre" (valor maior que o aprovado volta para aprovação, em qualquer
+  faixa ou sem faixa; baixar o valor mantém; juros e multa somados no ajuste de conciliação também
+  reabrem, e título já pago fica marcado "pago sem alçada", sem voltar).
+- Asaas confere na hora: "Sim, conferir na hora" (antes de pagar, compara valor, favorecido e
+  organização com o aprovado; divergiu = não paga e diz o motivo).
+- Estorno de baixa: "Não, só se os dados mudaram".
+- DARF agrupado no Asaas: decisão PENDENTE com o usuário — não mudou.
+
+### O que mudou
+
+- "Em aberto" = `status` diferente de CONCILIATED (o cancelado também; ele tem a reativação).
+- `CHECK (status IN ('PENDING','CONCILIATED','CANCELLED'))`, NOT VALID + VALIDATE. Conferido em
+  28/11: 2.608 títulos, só os três valores; nenhuma função (`pg_proc`), tela ou Edge grava outro.
+- Valor: compara `amount` com o do retrato (qualquer aumento), no lugar da faixa.
+- Favorecido: pela API, NEW contra o retrato; pelo servidor, OLD contra o retrato (divergência
+  herdada reabre). O retrato só acompanha o servidor quando ele troca o favorecido NESTA escrita
+  (NEW ≠ OLD) com o OLD batendo com o retrato.
+- Clone: herda o retrato da origem (organização e favorecido aprovados; valor = o menor entre o
+  aprovado e o do saldo); a origem fica com o retrato limitado ao que sobrou nela. Os dois
+  pedaços juntos nunca passam do aprovado (dar ao clone o valor aprovado inteiro deixaria
+  origem + clone somarem mais que isso). `fn_reconcile_group` liga a marca SÓ no INSERT do clone
+  (com `orcacloud.alcada_clone_de` para o gatilho saber a origem) e relê a origem depois de
+  baixar o valor: essa baixa passa pela trava, que reabre a origem que divergia — e o clone copia
+  o título como ficou. Ajustar valor (juros/multa) também passa pela trava.
+- `fn_alcada_titulo_diverge(uuid)` (DEFINER, só service_role) → motivos; `avaliarDisparo` a chama
+  para título APROVADO (erro = não paga) e `bloqueiosDoDisparo` recusa com cada motivo. O portão
+  passou a lista positiva: só sai `status === 'PENDING'`.
+- DARF agrupado no Asaas, se o usuário decidir mudar: `utils/asaasGovernanca.ts`
+  (`bloqueiosDoDisparo`, ramo `agrupadoEmDarf` — hoje só bloqueia o DARF não aprovado) e, se a
+  regra for "membro de DARF não sai pela Asaas", um bloqueio para `agrupadoEmDarf` com APROVADO.
+
 ## Estado
 
 - [x] Etapa 1 — inventário refeito (acima, 28/11)
@@ -178,6 +221,11 @@ de favorecido via CONCILIATED→PENDING ou RETIDO; a de organização via CREDIT
   portão do Asaas; prova com os contornos da revisão. RED com a r0: falha em "contorno
   business_status RETIDO reabre" (veio APROVADO/1/1); GREEN TUDO OK; 2× TUDO OK; probe da revisão:
   todos os contornos reabrem; prova dos ofícios montada com a r1: TUDO OK
+- [x] Etapa 1 r2 — CHECK de status, "qualquer aumento reabre", favorecido do servidor contra o
+  OLD, clone herdando o retrato, `fn_alcada_titulo_diverge` + portão (lista positiva e conferência
+  na hora). Rebase sobre origin/main (#802). RED com a r1: falha em "N1: status 'pending' + outro
+  fornecedor é recusado" (veio ok:1); GREEN TUDO OK; 2× TUDO OK; prova dos ofícios (do main) com
+  a migration: TUDO OK; probe3: N1 recusado, N3–N6 e N8 reabrem, N7 recusado, N9 mantém
 - [ ] Etapa 1 — autorização do usuário, aplicar, rodar a prova direto, publicar `asaas-payment`,
   PR, merge
 - [ ] Etapa 2 — idem

@@ -27,6 +27,18 @@ describe('bloqueiosDoDisparo', () => {
         expect(b[1]).toMatch(/proprietário ou administrador/);
     });
 
+    it('status fora da lista (só PENDING sai): recusa e diz a situação', () => {
+        expect(bloqueiosDoDisparo({ ...ok, status: 'pending' })).toEqual(['O título não está em aberto (situação pending).']);
+        expect(bloqueiosDoDisparo({ ...ok, status: 'ABERTO' })).toEqual(['O título não está em aberto (situação ABERTO).']);
+        expect(bloqueiosDoDisparo({ ...ok, status: null })).toEqual(['O título não está em aberto (situação vazia).']);
+    });
+
+    it('divergências do aprovado vêm do servidor e bloqueiam, uma frase cada', () => {
+        expect(bloqueiosDoDisparo({ ...ok, divergenciasDaAprovacao: ['O título está em outra organização, não na em que foi aprovado.'] }))
+            .toEqual(['O título mudou depois de aprovado: O título está em outra organização, não na em que foi aprovado.']);
+        expect(bloqueiosDoDisparo({ ...ok, divergenciasDaAprovacao: [] })).toEqual([]);
+    });
+
     it('título pago ou cancelado', () => {
         expect(bloqueiosDoDisparo({ ...ok, status: 'CONCILIATED' })[0]).toMatch(/já está pago/);
         expect(bloqueiosDoDisparo({ ...ok, businessStatus: 'CANCELADO' })[0]).toMatch(/cancelado/);

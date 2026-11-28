@@ -31,6 +31,12 @@ export interface FatosDoDisparo {
      */
     entryType?: string | null;
     sourceSystem?: string | null;
+    /**
+     * Conferência na hora (28/11/2026, decisão "Sim, conferir na hora"): o que diverge entre o
+     * título APROVADO e o que foi aprovado (valor, organização, favorecido) — cada item uma frase,
+     * vinda do servidor (fn_alcada_titulo_diverge). Vazio = confere.
+     */
+    divergenciasDaAprovacao?: string[];
     valor: number;
     tetos: { porPagamento: number; porDia: number; avulso: number } | null;
     /** Soma do que já saiu (ou está saindo) HOJE pela conta, sem este. */
@@ -53,8 +59,11 @@ export function bloqueiosDoDisparo(f: FatosDoDisparo): string[] {
     }
     if (!f.ehGestor) b.push('Só proprietário ou administrador da organização dispara pagamento pela Asaas.');
 
+    // Lista POSITIVA (28/11/2026): só sai título em aberto (status PENDING). Antes só se recusavam
+    // CANCELLED e CONCILIATED — e um status fora do vocabulário passava.
     if (f.status === 'CANCELLED' || f.businessStatus === 'CANCELADO') b.push('O título está cancelado.');
     else if (f.status === 'CONCILIATED' || f.businessStatus === 'PAGO') b.push('O título já está pago.');
+    else if (f.status !== 'PENDING') b.push(`O título não está em aberto (situação ${f.status ?? 'vazia'}).`);
 
     if (f.pagamentoEmCurso === 'DONE') b.push('Este título já foi pago pela Asaas.');
     else if (f.pagamentoEmCurso) b.push(`Já existe um pagamento deste título em andamento (${f.pagamentoEmCurso}). Cancele-o antes de tentar de novo.`);
@@ -72,6 +81,8 @@ export function bloqueiosDoDisparo(f: FatosDoDisparo): string[] {
     if ((f.entryType ?? 'PRINCIPAL') === 'CONTRA') b.push('O lançamento é uma contrapartida (CONTRA) — não se paga pela Asaas.');
     if (f.sourceSystem === 'ASAAS_FEE') b.push('O lançamento é uma tarifa da Asaas — não se paga pela Asaas.');
     if (f.sourceSystem === 'DARF') b.push('O lançamento é de origem DARF (multa/juros da guia) — não se paga pela Asaas.');
+
+    for (const d of f.divergenciasDaAprovacao ?? []) b.push(`O título mudou depois de aprovado: ${d}`);
 
     if (f.approvalStatus === 'PENDENTE') b.push('O título está aguardando a alçada (Financeiro › Aprovações).');
     else if (f.approvalStatus === 'REJEITADO') b.push('O título foi rejeitado na alçada.');

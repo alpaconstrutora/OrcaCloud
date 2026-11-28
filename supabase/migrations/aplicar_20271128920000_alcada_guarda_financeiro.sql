@@ -1,7 +1,7 @@
 -- ==========================================================================
 -- Alçada no servidor, parte 2 — Etapa 1 (financeiro): a gravação direta não aprova título,
 -- e a aprovação guarda o que aprovou
--- Date: 2026-11-28 (revisão r1 em 28/11: retrato da aprovação)
+-- Date: 2026-11-28 (revisões em 28/11: r1 retrato da aprovação; r2 status, valor, clone, servidor)
 -- Plano: docs/planos/2026-11-28-alcada-guarda-tabelas.md (Etapa 1)
 --        (desenho e decisões do usuário: docs/planos/2026-11-18-seguranca-alcada-no-servidor.md)
 -- Prova: scripts/teste-alcada-guarda-financeiro.sql
@@ -30,6 +30,12 @@
 --   membro edita. Provado em ensaio: aprovar 1.000 → {amount:100000, business_status:'RETIDO'} →
 --   {business_status:'APROVADO'} = APROVADO com 100.000. Idem para favorecido (via CONCILIATED ou
 --   RETIDO) e organização (via CREDIT ou RETIDO).
+--   Revisão r2 (28/11): (1) status não tinha CHECK — {status:'pending'} ou {status:'ABERTO'}
+--   tirava o título de "em aberto" e pulava as conferências de organização e favorecido; (2) o clone
+--   do desmembramento nascia com retrato dos próprios dados (lavava a troca); (3) o retrato
+--   "acompanhava o servidor" comparando NEW com o retrato, então uma troca forjada pela API com o
+--   título pago virava definitiva no estorno; (4) a régua da faixa deixava subir dentro da faixa,
+--   sem faixa, ou com as faixas desligadas.
 --   Também: aprovação dada numa organização valendo noutra; aprovação que seguia depois de trocar o
 --   FAVORECIDO; título aprovado cancelado e reativado; a memória de aprovação devolvendo APROVADO a
 --   título recriado com outro favorecido; e um membro transformando a própria empresa em
@@ -61,22 +67,34 @@
 --   5. fn_alcada_guarda RECRIADA da definição viva (md5 conferido antes), com três mudanças:
 --      • para quem não está com a marca, título com aprovação que diverge do retrato volta para
 --        aprovação (PENDENTE, cadeia zerada, níveis da faixa — REJEITADO/RASCUNHO só perdem a
---        cadeia), SEM olhar as isenções. Diverge: faixa de piso maior que a do valor do retrato
---        (qualquer escritor; pago fica pago_sem_alcada_em); organização diferente em aberto
---        (qualquer escritor); favorecido diferente em aberto (pela API; regras de 18/11). Vale para
---        título que é ou foi a pagar; condomínio não tem alçada;
+--        cadeia), SEM olhar as isenções. Diverge: valor MAIOR que o aprovado ("Qualquer aumento
+--        reabre": em qualquer faixa ou sem faixa; qualquer escritor; pago fica pago_sem_alcada_em);
+--        organização diferente em aberto (status diferente de CONCILIATED; qualquer escritor);
+--        favorecido diferente em aberto — pela API o NEW contra o retrato, pelo servidor o OLD
+--        contra o retrato (divergência herdada reabre). Vale para título que é ou foi a pagar;
+--        condomínio não tem alçada;
 --      • reativação ("Sim, nova aprovação"): título com aprovação que estava cancelado (status
 --        CANCELLED ou business_status CANCELADO) e volta ativo → PENDENTE, qualquer escritor;
 --      • a recusa de levar título ao condomínio vale se o título ERA ou VIRA a pagar (OLD ou NEW
 --        DEBIT) — passar por CREDIT não engana.
---      Troca de favorecido pelo servidor (postgres/service_role) não reabre e o retrato acompanha.
+--      Troca de favorecido pelo servidor (postgres/service_role) NESTA escrita, com o OLD batendo
+--      com o retrato, não reabre e o retrato acompanha.
 --      O resto da função (recusas pela API, regras de 18/11, ramos de ofício e processo) igual.
 --      Ofícios: a mudança só roda em internal_transactions (prova dos ofícios: TUDO OK).
+--   5b. CHECK status IN ('PENDING','CONCILIATED','CANCELLED') (NOT VALID + VALIDATE): em 28/11 só
+--      esses três existem e nenhum escritor grava outro.
+--   5c. fn_alcada_titulo_diverge(uuid) — DEFINER, só service_role: o portão do Asaas confere, na
+--      hora de pagar, valor, organização e favorecido contra o retrato ("Sim, conferir na hora").
+--   5d. Clone do desmembramento herda o retrato da origem (valor = o menor entre o aprovado e o do
+--      saldo; a origem fica limitada ao que sobrou nela). fn_reconcile_group liga a marca SÓ no
+--      INSERT do clone (antes: a função inteira) e relê a origem depois de baixar o valor — a trava
+--      pode tê-la reaberto, e o clone copia o título como ficou. O "Ajustar valor" (juros/multa)
+--      passa pela trava: aumento reabre.
 --   6. trg_alcada_guarda (BEFORE INSERT OR UPDATE) em internal_transactions — primeiro BEFORE da
 --      tabela pela ordem do nome (conferido abaixo) — e trg_alcada_retrato (AFTER INSERT OR UPDATE).
 --   7. As 6 funções SECURITY INVOKER que gravam aprovação de propósito, recriadas da definição
---      VIVA mudando só isto: guardam o valor de orcacloud.alcada_servidor ao entrar, ligam 'on' no
---      começo e devolvem o valor anterior no fim (set_config(…, true) vale até o fim da TRANSAÇÃO;
+--      VIVA mudando só isto (fn_reconcile_group: ver 5d): guardam o valor de
+--      orcacloud.alcada_servidor ao entrar, ligam 'on' no começo e devolvem o valor anterior no fim (set_config(…, true) vale até o fim da TRANSAÇÃO;
 --      ligada, a marca liberaria a trava para o que viesse depois). O cliente não liga a marca: o
 --      PostgREST não executa SET, e nenhuma função chama set_config com nome variável (28/11).
 --
@@ -93,7 +111,8 @@
 --
 -- REGRA #7 (CLAUDE.md)
 --   P1: sem policy nova (titulo_aprovacao_retrato: RLS ligada e NENHUMA policy, de propósito).
---   P2: DEFINER novas: fn_alcada_org_condominio e fn_alcada_retrato (só respondem a membro da
+--   P2: fn_alcada_titulo_diverge (DEFINER): só service_role (REVOKE de PUBLIC, anon, authenticated).
+--       DEFINER novas: fn_alcada_org_condominio e fn_alcada_retrato (só respondem a membro da
 --       organização, superadmin ou chamada sem usuário; EXECUTE para authenticated, porque a trava
 --       roda como quem escreve, e service_role) e fn_alcada_retrato_acompanha (gatilho; só
 --       service_role). REVOKE de PUBLIC e anon em todas. fn_org_e_condominio, fn_titulo_nasce_na_alcada
@@ -143,7 +162,7 @@ DECLARE
 BEGIN
     SELECT md5(pg_get_functiondef(p.oid)) INTO v_md5 FROM pg_proc p WHERE p.oid = to_regprocedure('public.fn_alcada_guarda()');
     IF v_md5 IS NULL OR v_md5 NOT IN ('495b27bc3342b33d5879026e1e0b204b',   -- viva de 28/11 (PR #802 = 915100)
-                                      'f450936d09573cded691f8669ac3e777') THEN  -- esta migration (definição abaixo)
+                                      '659b9e45c7b16b10aa7f6101f321dc0d') THEN  -- esta migration (definição abaixo)
         RAISE EXCEPTION 'fn_alcada_guarda diferente da conhecida (md5 %) — incorporar a mudança antes de aplicar.', v_md5;
     END IF;
 END
@@ -336,7 +355,9 @@ SECURITY DEFINER
 SET search_path = public, pg_temp
 AS $fn$
 DECLARE
-    v_cad jsonb := CASE WHEN jsonb_typeof(NEW.approval_chain) = 'array' THEN NEW.approval_chain ELSE '[]'::jsonb END;
+    v_cad    jsonb := CASE WHEN jsonb_typeof(NEW.approval_chain) = 'array' THEN NEW.approval_chain ELSE '[]'::jsonb END;
+    v_origem uuid;
+    r        record;
 BEGIN
     IF COALESCE(NEW.approval_status, 'RASCUNHO') <> 'APROVADO' AND jsonb_array_length(v_cad) = 0 THEN
         IF TG_OP = 'UPDATE' THEN
@@ -344,6 +365,30 @@ BEGIN
         END IF;
         RETURN NULL;
     END IF;
+
+    -- Clone do desmembramento (fn_reconcile_group PARTIAL, com a marca e orcacloud.alcada_clone_de):
+    -- HERDA o retrato da origem — organização e favorecido aprovados, valor = o menor entre o
+    -- aprovado e o do saldo —, e a origem fica com o retrato limitado ao valor que sobrou nela. Os
+    -- dois pedaços juntos nunca passam do que foi aprovado, e o clone não "lava" divergência.
+    IF TG_OP = 'INSERT' AND COALESCE(current_setting('orcacloud.alcada_servidor', true), '') = 'on' THEN
+        v_origem := NULLIF(current_setting('orcacloud.alcada_clone_de', true), '')::uuid;
+        IF v_origem IS NOT NULL THEN
+            SELECT * INTO r FROM public.titulo_aprovacao_retrato WHERE transaction_id = v_origem;
+            IF FOUND THEN
+                INSERT INTO public.titulo_aprovacao_retrato
+                    (transaction_id, organization_id, direction, amount, supplier_id, employee_id, party_id, party_name, gravado_em)
+                VALUES (NEW.id, r.organization_id, r.direction, LEAST(r.amount, NEW.amount),
+                        r.supplier_id, r.employee_id, r.party_id, r.party_name, now())
+                ON CONFLICT (transaction_id) DO NOTHING;
+                UPDATE public.titulo_aprovacao_retrato x
+                   SET amount = LEAST(x.amount, t.amount)
+                  FROM public.internal_transactions t
+                 WHERE x.transaction_id = v_origem AND t.id = v_origem;
+                RETURN NULL;
+            END IF;
+        END IF;
+    END IF;
+
     IF TG_OP = 'INSERT'
        OR NEW.approval_chain IS DISTINCT FROM OLD.approval_chain
        OR (NEW.approval_status = 'APROVADO' AND OLD.approval_status IS DISTINCT FROM 'APROVADO') THEN
@@ -363,6 +408,73 @@ $fn$;
 
 REVOKE ALL ON FUNCTION public.fn_alcada_retrato_acompanha() FROM PUBLIC, anon, authenticated;
 GRANT EXECUTE ON FUNCTION public.fn_alcada_retrato_acompanha() TO service_role;
+
+-- Conferência na hora do pagamento (decisão do usuário, 28/11: "Sim, conferir na hora"): o portão
+-- do Asaas (service_role) pergunta, antes de pagar título APROVADO, se ele ainda é o que foi
+-- aprovado. Devolve os motivos (vazio = confere). Só service_role executa.
+CREATE OR REPLACE FUNCTION public.fn_alcada_titulo_diverge(p_transaction_id uuid)
+RETURNS text[]
+LANGUAGE plpgsql
+STABLE
+SECURITY DEFINER
+SET search_path = public, pg_temp
+AS $fn$
+DECLARE
+    t record;
+    r record;
+    v text[] := '{}';
+BEGIN
+    SELECT * INTO t FROM public.internal_transactions WHERE id = p_transaction_id;
+    IF NOT FOUND THEN
+        RETURN ARRAY['O título não foi encontrado.'];
+    END IF;
+    IF COALESCE(t.approval_status, 'RASCUNHO') <> 'APROVADO' THEN
+        RETURN v;                                   -- o portão já recusa o que não está aprovado
+    END IF;
+    SELECT * INTO r FROM public.titulo_aprovacao_retrato WHERE transaction_id = t.id;
+    IF NOT FOUND THEN
+        RETURN ARRAY['Não há registro do que foi aprovado neste título — envie de novo para aprovação.'];
+    END IF;
+    IF t.amount > r.amount THEN
+        v := v || format('O valor (R$ %s) é maior que o aprovado (R$ %s).',
+                         replace(to_char(t.amount, 'FM999999999990.00'), '.', ','),
+                         replace(to_char(r.amount, 'FM999999999990.00'), '.', ','));
+    END IF;
+    IF t.organization_id IS DISTINCT FROM r.organization_id THEN
+        v := v || 'O título está em outra organização, não na em que foi aprovado.'::text;
+    END IF;
+    IF t.supplier_id IS DISTINCT FROM r.supplier_id
+       OR t.employee_id IS DISTINCT FROM r.employee_id
+       OR t.party_id    IS DISTINCT FROM r.party_id
+       OR (COALESCE(t.supplier_id, t.employee_id, t.party_id) IS NULL
+           AND lower(regexp_replace(btrim(COALESCE(t.party_name, '')), '\s+', ' ', 'g'))
+            <> lower(regexp_replace(btrim(COALESCE(r.party_name, '')), '\s+', ' ', 'g'))) THEN
+        v := v || 'O favorecido não é o que foi aprovado.'::text;
+    END IF;
+    RETURN v;
+END;
+$fn$;
+
+REVOKE ALL ON FUNCTION public.fn_alcada_titulo_diverge(uuid) FROM PUBLIC, anon, authenticated;
+GRANT EXECUTE ON FUNCTION public.fn_alcada_titulo_diverge(uuid) TO service_role;
+
+-- ── 4b. status só com os três valores que o sistema usa ───────────────────────
+-- Sem CHECK, {status:'pending'} ou {status:'ABERTO'} tirava o título de "em aberto" e as
+-- conferências de organização e favorecido não rodavam (revisão r2). Conferido em 28/11: no banco
+-- só há PENDING/CONCILIATED/CANCELLED (2.608 títulos) e nenhum escritor (funções, front, Edge)
+-- grava outro valor. NOT VALID + VALIDATE: a validação não bloqueia escrita.
+DO $do$
+BEGIN
+    IF NOT EXISTS (SELECT 1 FROM pg_constraint
+                    WHERE conrelid = 'public.internal_transactions'::regclass
+                      AND conname = 'internal_transactions_status_check') THEN
+        ALTER TABLE public.internal_transactions
+            ADD CONSTRAINT internal_transactions_status_check
+            CHECK (status IN ('PENDING', 'CONCILIATED', 'CANCELLED')) NOT VALID;
+    END IF;
+END
+$do$;
+ALTER TABLE public.internal_transactions VALIDATE CONSTRAINT internal_transactions_status_check;
 
 -- ── 5. A trava, recriada da definição viva (md5 conferido no passo 0) ─────────
 -- Só muda o ramo de internal_transactions: retrato, reativação e condomínio com OLD ou NEW DEBIT.
@@ -385,12 +497,14 @@ DECLARE
     v_piso_ant  numeric;
     v_piso      numeric;
     v_niveis    integer;
-    -- 28/11/2026 (Etapa 1, revisão): o retrato do que foi aprovado (titulo_aprovacao_retrato).
+    -- 28/11/2026 (Etapa 1, revisões r1/r2): o retrato do que foi aprovado (titulo_aprovacao_retrato).
     v_marca     boolean := COALESCE(current_setting('orcacloud.alcada_servidor', true), '') = 'on';
     v_ret       record;
     v_tem_ret   boolean := false;
     v_reabre    boolean := false;
-    v_piso_ret  numeric;
+    v_aberto    boolean;
+    v_fav_novo  boolean := false;
+    v_fav_velho boolean := false;
 BEGIN
     IF TG_OP = 'INSERT' THEN
         IF v_cliente THEN
@@ -461,19 +575,20 @@ BEGIN
         END IF;
     END IF;
 
-    -- ── Retrato da aprovação (28/11/2026, decisão do usuário: "Aprovação guarda o que aprovou") ──
+    -- ── Retrato da aprovação (decisão do usuário, 28/11: "Aprovação guarda o que aprovou") ──
     -- A aprovação vale para o valor, a organização e o favorecido que estavam no título quando o
-    -- passo foi gravado (titulo_aprovacao_retrato, mantido por fn_alcada_retrato_acompanha). Se o
-    -- título com aprovação passa a divergir do retrato, volta para aprovação — SEM olhar as marcas de
-    -- isenção (RETIDO, CANCELADO, CANCELLED, CREDIT, CONTRA, ASAAS_FEE, DARF), que qualquer membro
-    -- liga e desliga: marcar, mudar e desmarcar não engana mais. Diverge:
-    --   • faixa de piso maior que a do valor do retrato — qualquer escritor (fora das funções com a
-    --     marca, que tratam a aprovação elas mesmas); pago fica pago_sem_alcada_em;
-    --   • organização diferente, em aberto — qualquer escritor (pago movido mantém; se voltar a
-    --     aberto, diverge aí);
-    --   • favorecido diferente, em aberto — quem escreve pela API (regras de 18/11, contra o retrato);
+    -- passo foi gravado (titulo_aprovacao_retrato, mantido por fn_alcada_retrato_acompanha). Título
+    -- com aprovação que diverge do retrato volta para aprovação — SEM olhar as marcas de isenção
+    -- (RETIDO, CANCELADO, CANCELLED, CREDIT, CONTRA, ASAAS_FEE, DARF), que qualquer membro liga e
+    -- desliga. Fora das funções com a marca (que tratam a aprovação elas mesmas). Diverge:
+    --   • valor MAIOR que o aprovado — qualquer aumento, em qualquer faixa ou sem faixa ("Qualquer
+    --     aumento reabre", 28/11); baixar mantém; pago fica pago_sem_alcada_em. Qualquer escritor;
+    --   • organização diferente, em aberto (status diferente de CONCILIATED) — qualquer escritor;
+    --   • favorecido diferente, em aberto — pela API: o NEW contra o retrato; pelo servidor: o OLD
+    --     contra o retrato (divergência herdada de escrita anterior da API reabre; o que o próprio
+    --     servidor troca NESTA escrita não reabre e o retrato acompanha, abaixo);
     --   • reativação: estava cancelado (status CANCELLED ou business_status CANCELADO) e volta ativo
-    --     com aprovação — qualquer escritor ("Reativar: Sim, nova aprovação").
+    --     com aprovação ("Reativar: Sim, nova aprovação") — qualquer escritor.
     -- Vale para título que é ou foi a pagar (retrato ou NEW DEBIT). Condomínio não tem alçada.
     -- IF aninhado: as colunas abaixo só existem em internal_transactions.
     IF TG_TABLE_NAME = 'internal_transactions' THEN
@@ -491,31 +606,31 @@ BEGIN
 
             IF NOT public.fn_alcada_org_condominio(NEW.organization_id) THEN
                 IF v_tem_ret AND (v_ret.direction = 'DEBIT' OR NEW.direction = 'DEBIT') THEN
-                    IF COALESCE(NEW.status, 'PENDING') = 'PENDING'
-                       AND NEW.organization_id IS DISTINCT FROM v_ret.organization_id THEN
+                    v_aberto    := NEW.status IS DISTINCT FROM 'CONCILIATED';
+                    v_fav_novo  := (NEW.supplier_id IS DISTINCT FROM v_ret.supplier_id
+                     OR NEW.employee_id IS DISTINCT FROM v_ret.employee_id
+                     OR NEW.party_id    IS DISTINCT FROM v_ret.party_id
+                     OR (COALESCE(NEW.supplier_id, NEW.employee_id, NEW.party_id) IS NULL
+                         AND lower(regexp_replace(btrim(COALESCE(NEW.party_name, '')), '\s+', ' ', 'g'))
+                          <> lower(regexp_replace(btrim(COALESCE(v_ret.party_name, '')), '\s+', ' ', 'g'))));
+                    v_fav_velho := (OLD.supplier_id IS DISTINCT FROM v_ret.supplier_id
+                     OR OLD.employee_id IS DISTINCT FROM v_ret.employee_id
+                     OR OLD.party_id    IS DISTINCT FROM v_ret.party_id
+                     OR (COALESCE(OLD.supplier_id, OLD.employee_id, OLD.party_id) IS NULL
+                         AND lower(regexp_replace(btrim(COALESCE(OLD.party_name, '')), '\s+', ' ', 'g'))
+                          <> lower(regexp_replace(btrim(COALESCE(v_ret.party_name, '')), '\s+', ' ', 'g'))));
+                    IF NEW.amount > v_ret.amount THEN
                         v_reabre := true;
-                    END IF;
-                    IF NOT v_reabre THEN
-                        SELECT f.faixa_min INTO v_piso FROM public.fn_alcada_faixa(NEW.organization_id, NEW.amount) f;
-                        SELECT f.faixa_min INTO v_piso_ret FROM public.fn_alcada_faixa(NEW.organization_id, v_ret.amount) f;
-                        IF v_piso IS NOT NULL AND (v_piso_ret IS NULL OR v_piso > v_piso_ret) THEN
-                            v_reabre := true;
-                        END IF;
-                    END IF;
-                    IF NOT v_reabre AND v_cliente AND COALESCE(NEW.status, 'PENDING') = 'PENDING' AND (
-                           NEW.supplier_id IS DISTINCT FROM v_ret.supplier_id
-                        OR NEW.employee_id IS DISTINCT FROM v_ret.employee_id
-                        OR NEW.party_id    IS DISTINCT FROM v_ret.party_id
-                        OR (COALESCE(NEW.supplier_id, NEW.employee_id, NEW.party_id) IS NULL
-                            AND lower(regexp_replace(btrim(COALESCE(NEW.party_name, '')), '\s+', ' ', 'g'))
-                             <> lower(regexp_replace(btrim(COALESCE(v_ret.party_name, '')), '\s+', ' ', 'g')))) THEN
+                    ELSIF v_aberto AND NEW.organization_id IS DISTINCT FROM v_ret.organization_id THEN
+                        v_reabre := true;
+                    ELSIF v_aberto AND ((v_cliente AND v_fav_novo) OR (NOT v_cliente AND v_fav_velho)) THEN
                         v_reabre := true;
                     END IF;
                 END IF;
                 IF NOT v_reabre
                    AND (NEW.direction = 'DEBIT' OR OLD.direction = 'DEBIT')
                    AND (OLD.status = 'CANCELLED' OR OLD.business_status = 'CANCELADO')
-                   AND COALESCE(NEW.status, 'PENDING') <> 'CANCELLED'
+                   AND NEW.status IS DISTINCT FROM 'CANCELLED'
                    AND COALESCE(NEW.business_status, '') <> 'CANCELADO' THEN
                     v_reabre := true;
                 END IF;
@@ -534,13 +649,14 @@ BEGIN
                 IF NEW.status = 'CONCILIATED' AND NEW.pago_sem_alcada_em IS NULL THEN
                     NEW.pago_sem_alcada_em := now();
                 END IF;
-            ELSIF v_tem_ret AND current_user IN ('postgres', 'service_role') AND (
-                   NEW.supplier_id IS DISTINCT FROM v_ret.supplier_id
-                OR NEW.employee_id IS DISTINCT FROM v_ret.employee_id
-                OR NEW.party_id    IS DISTINCT FROM v_ret.party_id
-                OR NEW.party_name  IS DISTINCT FROM v_ret.party_name) THEN
-                -- Troca de favorecido pelo servidor não reabre (decisão de 18/11): o retrato acompanha,
-                -- senão a próxima edição pela API reabriria por uma troca que o servidor fez.
+            ELSIF v_tem_ret AND v_fav_novo AND NOT v_fav_velho
+                  AND current_user IN ('postgres', 'service_role')
+                  AND (NEW.supplier_id IS DISTINCT FROM OLD.supplier_id
+                       OR NEW.employee_id IS DISTINCT FROM OLD.employee_id
+                       OR NEW.party_id    IS DISTINCT FROM OLD.party_id
+                       OR NEW.party_name  IS DISTINCT FROM OLD.party_name) THEN
+                -- O próprio servidor troca o favorecido NESTA escrita (o OLD batia com o retrato):
+                -- não reabre (decisão de 18/11) e o retrato acompanha.
                 UPDATE public.titulo_aprovacao_retrato
                    SET supplier_id = NEW.supplier_id, employee_id = NEW.employee_id,
                        party_id = NEW.party_id, party_name = NEW.party_name
@@ -983,8 +1099,8 @@ CREATE OR REPLACE FUNCTION public.fn_reconcile_group(p_bank_ids uuid[], p_intern
  SET search_path TO 'public', 'pg_temp'
 AS $function$
 DECLARE
-    -- Alçada no servidor (28/11/2026): valor da marca ao entrar, devolvido ao sair.
-    v_alcada_antes text := current_setting('orcacloud.alcada_servidor', true);
+    -- Alçada no servidor (28/11/2026): valor da marca antes do clone, devolvido depois dele.
+    v_alcada_antes text;
     -- Origens cujo `amount` a sincronização regrava (upsert/delete+insert pela
     -- origem, SEM poupar título pago — levantamento de 29/09/2026 no plano):
     -- mudar o valor aqui seria desfeito em silêncio. Mesma lista de
@@ -1017,8 +1133,6 @@ DECLARE
     v_iid           uuid;
     v_residual      numeric;
 BEGIN
-    -- Grava aprovação de propósito: a trava (trg_alcada_guarda) reconhece a marca.
-    PERFORM set_config('orcacloud.alcada_servidor', 'on', true);
     IF p_mode NOT IN ('EXACT', 'ADJUSTMENT', 'EXCESS', 'PARTIAL', 'ADJUST_VALUE') THEN
         RAISE EXCEPTION 'Modo de conciliação inválido: %', p_mode USING ERRCODE = 'check_violation';
     END IF;
@@ -1157,10 +1271,19 @@ BEGIN
            SET amount = abs(v_split.amount) - abs(v_diff),
                updated_at = now()
          WHERE id = v_split.id;
+        -- 28/11/2026 (alçada): a baixa do valor passou pela trava, que pode ter devolvido o título
+        -- à aprovação (divergia do que foi aprovado). O clone copia o título COMO FICOU.
+        SELECT * INTO v_split FROM public.internal_transactions WHERE id = v_split.id;
 
         -- O saldo é um CLONE do título (credor, categoria, obra, CC, vencimento,
         -- aprovação…) só com o que precisa mudar. reference_id vai NULL: o índice
         -- único é (organization_id, reference_id, entry_type).
+        -- Só este INSERT grava aprovação de propósito (o clone nasce com a do título): a marca liga
+        -- aqui e volta logo depois; orcacloud.alcada_clone_de diz ao gatilho do retrato de quem o
+        -- clone herda o retrato (fn_alcada_retrato_acompanha).
+        v_alcada_antes := current_setting('orcacloud.alcada_servidor', true);
+        PERFORM set_config('orcacloud.alcada_servidor', 'on', true);
+        PERFORM set_config('orcacloud.alcada_clone_de', v_split.id::text, true);
         INSERT INTO public.internal_transactions
         SELECT (jsonb_populate_record(v_split, jsonb_build_object(
                     'id', gen_random_uuid(),
@@ -1181,6 +1304,8 @@ BEGIN
                     'created_at', now(),
                     'updated_at', now()))).*
         RETURNING id INTO v_saldo_id;
+        PERFORM set_config('orcacloud.alcada_clone_de', '', true);
+        PERFORM set_config('orcacloud.alcada_servidor', COALESCE(v_alcada_antes, 'off'), true);
 
     ELSIF p_mode = 'ADJUST_VALUE' THEN
         IF array_length(p_internal_ids, 1) <> 1 THEN
@@ -1224,7 +1349,6 @@ BEGIN
         'created_ids', to_jsonb(v_created), 'split_saldo_id', v_saldo_id,
         'antes', v_antes, 'params', v_params, 'internal_org', v_org));
 
-    PERFORM set_config('orcacloud.alcada_servidor', COALESCE(v_alcada_antes, 'off'), true);
     RETURN jsonb_build_object(
         'match_ids', to_jsonb(v_match_ids),
         'created_ids', to_jsonb(v_created),

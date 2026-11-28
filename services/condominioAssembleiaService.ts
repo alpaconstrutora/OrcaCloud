@@ -389,7 +389,7 @@ export class ErroAssembleia extends Error {
     }
 }
 
-/** Uma frase por HINT levantado nas migrations A1–A3 e B1 (conferido por grep no teste). */
+/** Uma frase por HINT levantado nas migrations A1–A3, B1 e do edital (E1) — conferido por grep no teste. */
 const FRASE_DO_HINT: Record<string, string> = {
     antes_do_horario: 'Ainda não chegou o horário desta convocação.',
     assembleia_travada: 'Esta assembleia não aceita mais mudanças neste estado.',
@@ -423,6 +423,15 @@ const FRASE_DO_HINT: Record<string, string> = {
     sindico_sem_sessao: 'Para conduzir a assembleia, entre no Portal do Síndico com seu e-mail e senha.',
     sindico_sem_acesso: 'Acesso de síndico não reconhecido: o link expirou ou o mandato não está vigente. Fale com a administradora.',
     sindico_fora_do_mandato: 'Este condomínio não está no seu mandato de síndico.',
+    // Edital como documento numerado (E1, 27/11/2026 — aplicar_20271127960000_edital_assembleia.sql).
+    sem_edital: 'Emita o edital da assembleia antes de convocar.',
+    edital_nao_publicado: 'Publique o PDF do edital emitido antes de convocar.',
+    sem_modelo: 'A administradora ainda não tem um modelo de edital ativo: crie o modelo do edital antes.',
+    edital_exige_aprovacao: 'O modelo de edital exige aprovação da administradora antes da emissão.',
+    edital_em_aprovacao: 'O edital está em aprovação: aguarde a decisão para emitir.',
+    edital_invalido: 'O edital nasce como rascunho da assembleia, na organização que opera o condomínio.',
+    edital_documento_invalido: 'O documento publicado tem de ser o PDF do edital emitido desta assembleia.',
+    edital_de_assembleia_convocada: 'Este é o edital de uma assembleia já convocada: ele não se cancela. Para desfazer a convocação, cancele a assembleia.',
 };
 
 /** Excluir o aviso da convocação ou a ata (ON DELETE SET NULL) — a frase do banco é a certa. */
@@ -440,6 +449,8 @@ const FRASE_DO_CHECK: Array<[string, string]> = [
 export function traduzirErroAssembleia(e: ErroDoBanco): string {
     const hint = e.hint ?? '';
     if (hint === 'assembleia_travada' && e.message === MSG_AVISO_OU_ATA_DA_ASSEMBLEIA) return e.message;
+    // Trava do edital emitido (E1): a frase do banco diz o número e o caminho (cancelar o edital).
+    if (hint === 'assembleia_travada' && /edital/i.test(e.message ?? '')) return e.message;
     if (hint === 'unidade_impedida') {
         return e.details ? `Unidade impedida de votar: ${e.details}` : FRASE_DO_HINT.unidade_impedida;
     }

@@ -133,6 +133,9 @@ describe('traduzirErroAssembleia — demais HINTs do banco', () => {
         'unidade_fora', 'unidade_impedida', 'sem_direito_de_voto', 'motivo_longo',
         // B1 (porta do síndico)
         'itens_invalidos', 'sindico_sem_sessao', 'sindico_sem_acesso', 'sindico_fora_do_mandato',
+        // E1 (edital como documento numerado)
+        'sem_edital', 'edital_nao_publicado', 'sem_modelo', 'edital_exige_aprovacao', 'edital_em_aprovacao',
+        'edital_invalido', 'edital_documento_invalido', 'edital_de_assembleia_convocada',
     ];
 
     // 'estado' fica de fora de propósito: a frase do banco diz o estado (teste abaixo).
@@ -147,7 +150,8 @@ describe('traduzirErroAssembleia — demais HINTs do banco', () => {
         const path = await import('node:path');
         const pasta = path.join(process.cwd(), 'supabase', 'migrations');
         const achados = new Set<string>();
-        for (const f of readdirSync(pasta).filter(n => /^aplicar_202711(25|26)86\d+_condominio_assembleias/.test(n))) {
+        for (const f of readdirSync(pasta).filter(n => /^aplicar_202711(25|26)86\d+_condominio_assembleias/.test(n)
+                                                     || n === 'aplicar_20271127960000_edital_assembleia.sql')) {
             for (const x of readFileSync(path.join(pasta, f), 'utf8').matchAll(/HINT = '([a-z_]+)'/g)) achados.add(x[1]);
         }
         expect(achados.size).toBeGreaterThan(0);
@@ -159,6 +163,11 @@ describe('traduzirErroAssembleia — demais HINTs do banco', () => {
             .toBe('Esta assembleia já foi encerrada.');
         expect(traduzirErroAssembleia({ code: 'P0001', hint: 'estado', message: '' }))
             .toBe('Esta ação não vale no estado atual da assembleia.');
+    });
+
+    it('assembleia_travada do edital emitido mantém a frase do banco (número e caminho)', () => {
+        const msg = 'O edital desta assembleia já foi emitido (ED-001/2026): para mudar data, local, título ou pauta, cancele o edital e emita outro.';
+        expect(traduzirErroAssembleia({ code: '23514', hint: 'assembleia_travada', message: msg })).toBe(msg);
     });
 
     it('assembleia_travada ao excluir aviso/ata da assembleia mantém a frase específica', () => {

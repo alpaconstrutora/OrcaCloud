@@ -26,9 +26,9 @@
 --      CONFLICT de fn_next_document_seq, sem a conferência de membro, que o síndico não
 --      passaria — a autorização é dos invólucros). Documento de assembleia grava o evento
 --      EDITAL_EMITIDO na assembleia (ator + papel).
---   4. CONVOCAR EXIGE EDITAL EMITIDO: `_assembleia_convocar` recusa sem edital emitido
---      (P0001 / HINT sem_edital) — DEPOIS das regras de antes (datas, pauta, aviso,
---      frações), que continuam com os mesmos HINTs.
+--   4. CONVOCAR EXIGE EDITAL EMITIDO E PUBLICADO: `_assembleia_convocar` recusa sem edital
+--      emitido (P0001 / HINT sem_edital) e sem o PDF dele ligado (edital_nao_publicado) —
+--      DEPOIS das regras de antes (datas, pauta, aviso, frações), que mantêm os HINTs.
 --   5. EDITAL EMITIDO TRAVA A ASSEMBLEIA: `_assembleia_trava` recusa mudar o rascunho, a
 --      pauta e excluir a assembleia com edital emitido (23514 / assembleia_travada, frase
 --      "O edital … já foi emitido"). Mudar = cancelar o documento (doc_gen_tramitar →
@@ -45,10 +45,19 @@
 --      assembleia" no portal do síndico (fn_sindico_motivo_documento_preso); a validação
 --      pública (QR) diz "Edital de assembleia" em vez de "Ofício".
 --
--- Erros novos (P0001 + HINT): sem_edital, sem_modelo, edital_exige_aprovacao,
---   edital_em_aprovacao, edital_invalido (gatilho do documento), documento_invalido
---   (vincular). Recusa de cancelar edital de assembleia convocada: 23514 /
---   edital_de_assembleia_convocada.
+-- Erros novos (P0001 + HINT): sem_edital, edital_nao_publicado, sem_modelo,
+--   edital_exige_aprovacao, edital_em_aprovacao, edital_documento_invalido (vincular);
+--   edital_invalido (gatilho do documento, 42501 ou P0001). Recusa de cancelar edital de
+--   assembleia convocada: 23514 / edital_de_assembleia_convocada.
+--
+-- Revisão E1, rodada 1 (27/11): (1) condominio_documentos.doc_gen_documento_id diz de qual
+--   edital numerado é o PDF; vincular só aceita o PDF do edital emitido ATUAL; cancelar o
+--   edital esconde o PDF dele do portal (visivel_portal = false, fica como histórico) e
+--   desliga edital_documento_id da assembleia em rascunho. (2) Convocar exige também o PDF
+--   publicado (edital_nao_publicado). (3) Edital nasce RASCUNHO pela API (INSERT EMITIDO,
+--   com número ou já aprovado é recusado; só com docgen.emitindo). (4) A emissão trava a
+--   assembleia FOR NO KEY UPDATE. (5) Emitir edital (gestor e síndico) exige assembleia em
+--   RASCUNHO.
 --
 -- REGRA #7:
 --   Pergunta 1 — nenhuma policy nova (doc_gen_documentos e condominio_* mantêm as suas;
@@ -120,6 +129,18 @@ COMMENT ON COLUMN public.condominio_assembleias.edital_documento_id IS
 CREATE INDEX IF NOT EXISTS idx_condominio_assembleias_edital
     ON public.condominio_assembleias (edital_documento_id) WHERE edital_documento_id IS NOT NULL;
 
+-- De QUAL documento numerado é o PDF publicado (revisão E1, rodada 1): vincular e convocar
+-- só aceitam o PDF do edital emitido ATUAL; cancelar o edital tira o PDF dele do portal.
+ALTER TABLE public.condominio_documentos
+    ADD COLUMN IF NOT EXISTS doc_gen_documento_id uuid REFERENCES public.doc_gen_documentos(id) ON DELETE SET NULL;
+COMMENT ON COLUMN public.condominio_documentos.doc_gen_documento_id IS
+  'Edital publicado (categoria EDITAL): o documento numerado (doc_gen_documentos) que este PDF representa.';
+ALTER TABLE public.condominio_documentos DROP CONSTRAINT IF EXISTS condominio_documentos_doc_gen_so_edital;
+ALTER TABLE public.condominio_documentos ADD CONSTRAINT condominio_documentos_doc_gen_so_edital
+    CHECK (doc_gen_documento_id IS NULL OR categoria = 'EDITAL');
+CREATE INDEX IF NOT EXISTS idx_condominio_documentos_doc_gen
+    ON public.condominio_documentos (doc_gen_documento_id) WHERE doc_gen_documento_id IS NOT NULL;
+
 -- ═══ BLOCO 3 — auxiliares do edital ══════════════════════════════════════════
 SET lock_timeout = '5s';
 
@@ -173,8 +194,23 @@ CREATE OR REPLACE FUNCTION public._doc_gen_edital_assembleia()
  SET search_path TO 'public', 'pg_temp'
 AS $$
 DECLARE
-    v_a public.condominio_assembleias;
+    v_a      public.condominio_assembleias;
+    v_status text;
+    v_marca  text;
 BEGIN
+    -- Edital nasce RASCUNHO, sem número e sem aprovação: número só pela emissão, aprovação
+    -- só pela alçada (fn_doc_gen_congelar é só BEFORE UPDATE — o INSERT direto pela API
+    -- com status EMITIDO "satisfaria" o Convocar). A emissão liga docgen.emitindo.
+    IF TG_OP = 'INSERT' AND NEW.assembleia_id IS NOT NULL
+       AND coalesce(current_setting('docgen.emitindo', true), '') <> 'on'
+       AND (NEW.status IS DISTINCT FROM 'RASCUNHO' OR NEW.numero IS NOT NULL
+            OR NEW.emitido_em IS NOT NULL OR NEW.emitido_por IS NOT NULL
+            OR NEW.approval_status IS DISTINCT FROM 'RASCUNHO'
+            OR coalesce(jsonb_array_length(NEW.approval_chain), 0) <> 0) THEN
+        RAISE EXCEPTION 'O edital nasce como rascunho: o número sai só pela emissão, e a aprovação só pela alçada.'
+            USING ERRCODE = '42501', HINT = 'edital_invalido';
+    END IF;
+
     -- Ligar (INSERT, ou trocar a assembleia de um rascunho).
     IF NEW.assembleia_id IS NOT NULL
        AND (TG_OP = 'INSERT' OR NEW.assembleia_id IS DISTINCT FROM OLD.assembleia_id) THEN
@@ -199,11 +235,25 @@ BEGIN
     -- FOR SHARE: um Convocar em curso (FOR UPDATE na assembleia) termina antes, e o
     -- cancelamento vê CONVOCADA; cancelado antes, o Convocar vê o edital cancelado.
     IF TG_OP = 'UPDATE' AND NEW.assembleia_id IS NOT NULL
-       AND NEW.status = 'CANCELADO' AND OLD.status IS DISTINCT FROM 'CANCELADO'
-       AND (SELECT a.status FROM public.condominio_assembleias a WHERE a.id = NEW.assembleia_id FOR SHARE)
-           IN ('CONVOCADA', 'INSTALADA', 'ENCERRADA') THEN
-        RAISE EXCEPTION 'Este é o edital de uma assembleia já convocada: ele não se cancela. Para desfazer a convocação, cancele a assembleia.'
-            USING ERRCODE = '23514', HINT = 'edital_de_assembleia_convocada';
+       AND NEW.status = 'CANCELADO' AND OLD.status IS DISTINCT FROM 'CANCELADO' THEN
+        SELECT a.status INTO v_status FROM public.condominio_assembleias a WHERE a.id = NEW.assembleia_id FOR SHARE;
+        IF v_status IN ('CONVOCADA', 'INSTALADA', 'ENCERRADA') THEN
+            RAISE EXCEPTION 'Este é o edital de uma assembleia já convocada: ele não se cancela. Para desfazer a convocação, cancele a assembleia.'
+                USING ERRCODE = '23514', HINT = 'edital_de_assembleia_convocada';
+        END IF;
+        -- Edital cancelado: o PDF dele sai do portal (fica como histórico, não se apaga) e
+        -- deixa de ser o edital publicado da assembleia em rascunho (a cancelada não muda mais).
+        UPDATE public.condominio_documentos SET visivel_portal = false
+         WHERE doc_gen_documento_id = NEW.id AND visivel_portal;
+        IF v_status = 'RASCUNHO' THEN
+            v_marca := current_setting('app.assembleia_transicao', true);
+            PERFORM set_config('app.assembleia_transicao', 'on', true);
+            UPDATE public.condominio_assembleias a SET edital_documento_id = NULL
+             WHERE a.id = NEW.assembleia_id
+               AND a.edital_documento_id IN (SELECT d.id FROM public.condominio_documentos d
+                                              WHERE d.doc_gen_documento_id = NEW.id);
+            PERFORM set_config('app.assembleia_transicao', coalesce(v_marca, ''), true);
+        END IF;
     END IF;
     RETURN NEW;
 END;
@@ -417,6 +467,13 @@ BEGIN
         RAISE EXCEPTION 'Emita o edital da assembleia antes de convocar.'
             USING ERRCODE = 'P0001', HINT = 'sem_edital';
     END IF;
+    -- … e PUBLICADO: o PDF desse edital (não de outro, nem de um cancelado) ligado à assembleia.
+    IF v_a.edital_documento_id IS NULL OR NOT EXISTS (
+        SELECT 1 FROM public.condominio_documentos d
+         WHERE d.id = v_a.edital_documento_id AND d.doc_gen_documento_id = v_edital.id) THEN
+        RAISE EXCEPTION 'Publique o PDF do edital % antes de convocar.', v_edital.numero
+            USING ERRCODE = 'P0001', HINT = 'edital_nao_publicado';
+    END IF;
 
     -- Aviso no mural. valido_ate = o DIA da 2ª convocação em Brasília (19h não vira 22h
     -- nem o dia seguinte por causa do UTC).
@@ -492,13 +549,14 @@ DECLARE
     v_exige_apr BOOLEAN;
     v_exige_ass BOOLEAN;
     v_faltam    TEXT;
+    v_a_status  TEXT;
 BEGIN
-    -- Edital: a assembleia primeiro (FOR SHARE — a mesma ordem assembleia → documento do
-    -- Convocar e das portas do síndico): uma edição do rascunho em curso termina antes de
-    -- o número sair, e a trava vê o edital emitido depois.
-    PERFORM 1 FROM public.condominio_assembleias a
+    -- Edital: a assembleia primeiro (FOR NO KEY UPDATE — a mesma ordem assembleia → documento
+    -- do Convocar e das portas do síndico). A trava dos itens lê a assembleia FOR SHARE: um
+    -- item novo da pauta em paralelo espera o número sair, e depois vê o edital emitido.
+    SELECT a.status INTO v_a_status FROM public.condominio_assembleias a
      WHERE a.id = (SELECT d.assembleia_id FROM public.doc_gen_documentos d WHERE d.id = p_documento_id)
-       FOR SHARE;
+       FOR NO KEY UPDATE;
     SELECT * INTO v_doc FROM public.doc_gen_documentos WHERE id = p_documento_id FOR UPDATE;
     IF NOT FOUND THEN
         RAISE EXCEPTION 'Documento não encontrado.' USING ERRCODE = 'P0002';
@@ -512,6 +570,10 @@ BEGIN
     END IF;
     IF v_doc.status <> 'RASCUNHO' THEN
         RAISE EXCEPTION 'Só rascunho pode ser emitido.' USING ERRCODE = '22023';
+    END IF;
+    -- Edital: só com a assembleia em rascunho (pelo gestor e pelo síndico).
+    IF v_doc.assembleia_id IS NOT NULL THEN
+        PERFORM public._assembleia_exige_estado(v_a_status, ARRAY['RASCUNHO']);
     END IF;
     IF COALESCE(btrim(v_doc.assunto), '') = '' OR v_doc.destinatario_snapshot IS NULL THEN
         RAISE EXCEPTION 'Documento sem assunto ou sem destinatário — não pode ser emitido.' USING ERRCODE = '22023';
@@ -783,19 +845,23 @@ DECLARE
     v_a      public.condominio_assembleias;
     v_marca  text := current_setting('app.assembleia_transicao', true);
     v_numero text;
+    v_edital public.doc_gen_documentos;
 BEGIN
     v_a := public._assembleia_travar(p_assembleia);
     PERFORM public._assembleia_exige_condutor(p_papel);
     PERFORM public._assembleia_exige_estado(v_a.status, ARRAY['RASCUNHO', 'CONVOCADA']);
-    v_numero := public._assembleia_edital_emitido(p_assembleia);
-    IF v_numero IS NULL THEN
+    v_edital := public._assembleia_edital(p_assembleia);
+    IF v_edital.id IS NULL OR v_edital.numero IS NULL OR v_edital.status = 'RASCUNHO' THEN
         RAISE EXCEPTION 'Emita o edital da assembleia antes de publicá-lo.' USING ERRCODE = 'P0001', HINT = 'sem_edital';
     END IF;
+    v_numero := v_edital.numero;
+    -- Só o PDF do edital emitido ATUAL (não o de um cancelado, nem um Edital qualquer do prédio).
     IF p_documento IS NULL
        OR NOT EXISTS (SELECT 1 FROM public.condominio_documentos d
-                       WHERE d.id = p_documento AND d.empreendimento_id = v_a.empreendimento_id AND d.categoria = 'EDITAL') THEN
-        RAISE EXCEPTION 'O edital tem de ser um documento da categoria Edital deste condomínio.'
-            USING ERRCODE = 'P0001', HINT = 'documento_invalido';
+                       WHERE d.id = p_documento AND d.empreendimento_id = v_a.empreendimento_id
+                         AND d.categoria = 'EDITAL' AND d.doc_gen_documento_id = v_edital.id) THEN
+        RAISE EXCEPTION 'O documento publicado tem de ser o PDF do edital % desta assembleia (categoria Edital).', v_numero
+            USING ERRCODE = 'P0001', HINT = 'edital_documento_invalido';
     END IF;
 
     PERFORM set_config('app.assembleia_transicao', 'on', true);

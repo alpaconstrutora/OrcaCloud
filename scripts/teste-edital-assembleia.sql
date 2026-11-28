@@ -9,6 +9,10 @@
 --   • "edital numera ED-…/ano com sequência própria" (ED-001, ED-002… intercalado com ofícios);
 --   • "edital sem assunto/destinatário recusado como o ofício";
 --   • "convocar sem edital → sem_edital" (sem documento, e com o rascunho do edital);
+--     revisão E1 r1: "convocar sem o PDF publicado → edital_nao_publicado"; "vincular com o
+--     PDF de outro edital / de edital cancelado recusado"; "cancelar desliga o PDF e o tira
+--     do portal"; "INSERT direto EMITIDO pela API recusado"; "gestor só emite edital com a
+--     assembleia em rascunho";
 --     "convocar com edital emitido funciona" (evento CONVOCADA leva o número);
 --   • "edital emitido trava o rascunho" (dados, pauta, exclusão; mudança vazia passa);
 --     "cancelar o edital destrava"; edital de assembleia convocada não se cancela;
@@ -100,7 +104,7 @@ DECLARE
     mod_of UUID; mod_ed UUID;
     of1 UUID; of2 UUID; ed_vazio UUID; ed1 UUID; ed2 UUID; ed3 UUID; ed4 UUID;
     a UUID; r UUID; sa UUID; sb UUID; a2 UUID;
-    doc_edital UUID; doc_ata UUID;
+    doc_edital UUID; doc_ata UUID; pdf1 UUID; pdf2 UUID; x UUID; y UUID;
     tok TEXT; v TEXT; j JSONB; f TEXT;
     ano TEXT := extract(year FROM (now() AT TIME ZONE 'America/Sao_Paulo'))::text;
     hoje DATE := (now() AT TIME ZONE 'America/Sao_Paulo')::date;
@@ -254,6 +258,22 @@ BEGIN
                         AND public.doc_gen_validar(of1) ->> 'tipo' = 'Ofício',
         'validação pública: Edital de assembleia × Ofício');
 
+    -- ═══ revisão E1 r1: o PDF publicado tem de ser o do edital emitido atual ═══
+    v := pg_temp.au(m, format('SELECT public.condominio_assembleia_convocar(%L, %L)::text', a, 'Aviso'));
+    PERFORM pg_temp.confere(v LIKE 'P0001|edital_nao_publicado|%ED-001/%', 'convocar sem o PDF publicado → edital_nao_publicado (veio ' || v || ')');
+    v := pg_temp.au(m, format('SELECT public.condominio_assembleia_vincular_edital(%L, %L)::text', a, doc_edital));
+    PERFORM pg_temp.confere(v LIKE 'P0001|edital_documento_invalido|%',
+        'vincular um Edital qualquer do prédio (sem o documento numerado) recusado (veio ' || v || ')');
+    BEGIN
+        INSERT INTO public.condominio_documentos (empreendimento_id, organization_id, titulo, categoria, url, doc_gen_documento_id)
+        VALUES (e, org_x, 'Ata com edital', 'ATA', 'https://exemplo.invalid/x.pdf', ed1);
+        RAISE EXCEPTION 'FALHOU: documento de outra categoria apontando para edital aceito';
+    EXCEPTION WHEN check_violation THEN NULL;
+    END;
+    INSERT INTO public.condominio_documentos (empreendimento_id, organization_id, titulo, categoria, url, doc_gen_documento_id)
+    VALUES (e, org_x, 'Edital ED-001', 'EDITAL', 'https://exemplo.invalid/ed1.pdf', ed1) RETURNING id INTO pdf1;
+    PERFORM pg_temp.ok(m, format('SELECT public.condominio_assembleia_vincular_edital(%L, %L)::text', a, pdf1), 'vincular o PDF do ED-001');
+
     -- ═══ "edital emitido trava o rascunho" ═════════════════════════════════
     v := pg_temp.au(m, format('UPDATE public.condominio_assembleias SET titulo = %L WHERE id = %L RETURNING id::text', 'Outro título', a));
     PERFORM pg_temp.confere(v LIKE '23514|assembleia_travada|%edital desta assembleia já foi emitido (ED-001/%cancele o edital%',
@@ -269,6 +289,10 @@ BEGIN
 
     -- ═══ "cancelar o edital destrava" ══════════════════════════════════════
     PERFORM pg_temp.ok(m, format('SELECT public.doc_gen_tramitar(%L, ''CANCELADO'', ''{}''::jsonb)', ed1), 'cancelar o edital');
+    PERFORM pg_temp.confere((SELECT edital_documento_id FROM public.condominio_assembleias WHERE id = a) IS NULL,
+        'cancelar o edital desliga o PDF publicado da assembleia');
+    PERFORM pg_temp.confere((SELECT visivel_portal FROM public.condominio_documentos WHERE id = pdf1) IS FALSE,
+        'cancelar o edital tira o PDF dele do portal (e não o apaga)');
     v := pg_temp.au(m, format('UPDATE public.condominio_assembleias SET titulo = %L WHERE id = %L RETURNING id::text', 'Eleição e obras', a));
     PERFORM pg_temp.confere(v LIKE 'ok:%', 'cancelar o edital destrava o rascunho (veio ' || v || ')');
     v := pg_temp.au(m, format('SELECT public.condominio_assembleia_convocar(%L, %L)::text', a, 'Aviso'));
@@ -284,16 +308,22 @@ BEGIN
 
     -- Vincular o PDF publicado (gestor).
     v := pg_temp.au(m, format('SELECT public.condominio_assembleia_vincular_edital(%L, %L)::text', a, doc_ata));
-    PERFORM pg_temp.confere(v LIKE 'P0001|documento_invalido|%', 'vincular edital: documento de outra categoria recusado (veio ' || v || ')');
-    v := pg_temp.au(m, format('UPDATE public.condominio_assembleias SET edital_documento_id = %L WHERE id = %L RETURNING id::text', doc_edital, a));
+    PERFORM pg_temp.confere(v LIKE 'P0001|edital_documento_invalido|%', 'vincular edital: documento de outra categoria recusado (veio ' || v || ')');
+    v := pg_temp.au(m, format('SELECT public.condominio_assembleia_vincular_edital(%L, %L)::text', a, pdf1));
+    PERFORM pg_temp.confere(v LIKE 'P0001|edital_documento_invalido|%', 'vincular o PDF do edital cancelado recusado (veio ' || v || ')');
+    v := pg_temp.au(m, format('SELECT public.condominio_assembleia_convocar(%L, %L)::text', a, 'Aviso'));
+    PERFORM pg_temp.confere(v LIKE 'P0001|edital_nao_publicado|%', 'novo edital sem PDF: edital_nao_publicado (veio ' || v || ')');
+    INSERT INTO public.condominio_documentos (empreendimento_id, organization_id, titulo, categoria, url, doc_gen_documento_id)
+    VALUES (e, org_x, 'Edital ED-002', 'EDITAL', 'https://exemplo.invalid/ed2.pdf', ed2) RETURNING id INTO pdf2;
+    v := pg_temp.au(m, format('UPDATE public.condominio_assembleias SET edital_documento_id = %L WHERE id = %L RETURNING id::text', pdf2, a));
     PERFORM pg_temp.confere(v LIKE '42501|%', 'o app não grava edital_documento_id direto (veio ' || v || ')');
-    j := pg_temp.ok(m, format('SELECT public.condominio_assembleia_vincular_edital(%L, %L)::text', a, doc_edital), 'vincular edital')::jsonb;
-    PERFORM pg_temp.confere((SELECT edital_documento_id FROM public.condominio_assembleias WHERE id = a) = doc_edital
+    j := pg_temp.ok(m, format('SELECT public.condominio_assembleia_vincular_edital(%L, %L)::text', a, pdf2), 'vincular edital')::jsonb;
+    PERFORM pg_temp.confere((SELECT edital_documento_id FROM public.condominio_assembleias WHERE id = a) = pdf2
                         AND j ->> 'numero' = 'ED-002/' || ano AND pg_temp.evento(a, 'EDITAL_VINCULADO', 'GESTOR', m),
         'vincular edital: grava, devolve o número e registra EDITAL_VINCULADO (veio ' || j::text || ')');
-    PERFORM pg_temp.confere(public.fn_sindico_motivo_documento_preso(doc_edital) LIKE '%edital de uma assembleia%',
+    PERFORM pg_temp.confere(public.fn_sindico_motivo_documento_preso(pdf2) LIKE '%edital de uma assembleia%',
         'o edital publicado fica preso à assembleia');
-    v := pg_temp.au(m, format('DELETE FROM public.condominio_documentos WHERE id = %L RETURNING id::text', doc_edital));
+    v := pg_temp.au(m, format('DELETE FROM public.condominio_documentos WHERE id = %L RETURNING id::text', pdf2));
     PERFORM pg_temp.confere(v LIKE '23514|assembleia_travada|%edital emitido%', 'excluir o edital publicado com edital emitido: recusado (veio ' || v || ')');
 
     -- ═══ "convocar com edital emitido funciona" ════════════════════════════
@@ -314,6 +344,32 @@ BEGIN
     EXCEPTION WHEN raise_exception OR unique_violation THEN
         IF SQLERRM LIKE 'FALHOU%' THEN RAISE; END IF;
     END;
+
+    -- "INSERT direto EMITIDO pela API recusado" (fn_doc_gen_congelar é só BEFORE UPDATE).
+    INSERT INTO public.condominio_assembleias (empreendimento_id, tipo, titulo, primeira_convocacao_em, segunda_convocacao_em)
+    VALUES (e, 'AGE', 'Fraude E1', p1, p2) RETURNING id INTO x;
+    INSERT INTO public.condominio_assembleia_itens (assembleia_id, ordem, titulo, tipo) VALUES (x, 1, 'X', 'APROVACAO');
+    v := pg_temp.au(m, format('INSERT INTO public.doc_gen_documentos (organization_id, modelo_id, modelo_versao, tipo_documental, status, numero, '
+                           || 'assunto, destinatario_tipo, destinatario_snapshot, assembleia_id, emitido_em) VALUES (%L, %L, 1, ''EDITAL_ASSEMBLEIA'', '
+                           || '''EMITIDO'', ''ED-999/2026'', ''x'', ''MANUAL'', ''{"tipo":"MANUAL","razao_social":"x"}'', %L, now()) RETURNING id::text',
+                              org_x, mod_ed, x));
+    PERFORM pg_temp.confere(v LIKE '42501|edital_invalido|%', 'INSERT direto EMITIDO pela API recusado (veio ' || v || ')');
+    v := pg_temp.au(m, format('INSERT INTO public.doc_gen_documentos (organization_id, modelo_id, modelo_versao, tipo_documental, assunto, '
+                           || 'approval_status, assembleia_id) VALUES (%L, %L, 1, ''EDITAL_ASSEMBLEIA'', ''x'', ''APROVADO'', %L) RETURNING id::text',
+                              org_x, mod_ed, x));
+    PERFORM pg_temp.confere(v LIKE '42501|edital_invalido|%', 'INSERT direto de edital já aprovado recusado (veio ' || v || ')');
+    v := pg_temp.au(m, format('SELECT public.condominio_assembleia_convocar(%L, %L)::text', x, 'Aviso'));
+    PERFORM pg_temp.confere(v LIKE 'P0001|sem_edital|%', 'a fraude não convoca (veio ' || v || ')');
+
+    -- "gestor só emite edital com a assembleia em rascunho" (como o síndico).
+    INSERT INTO public.condominio_assembleias (empreendimento_id, tipo, titulo, primeira_convocacao_em, segunda_convocacao_em)
+    VALUES (e, 'AGO', 'Estado E1', p1, p2) RETURNING id INTO y;
+    j := pg_temp.ok(m, format('SELECT public.condominio_assembleia_edital_criar(%L)::text', y), 'edital da assembleia y')::jsonb;
+    PERFORM set_config('app.assembleia_transicao', 'on', true);
+    UPDATE public.condominio_assembleias SET status = 'CONVOCADA' WHERE id = y;   -- só o estado, para a prova
+    PERFORM set_config('app.assembleia_transicao', '', true);
+    v := pg_temp.au(m, format(emitir, (j ->> 'id')::uuid));
+    PERFORM pg_temp.confere(v LIKE 'P0001|estado|%', 'gestor só emite edital com a assembleia em rascunho (veio ' || v || ')');
 
     -- Rascunho de edital sai junto com a assembleia.
     INSERT INTO public.condominio_assembleias (empreendimento_id, tipo, titulo) VALUES (e, 'AGO', 'Rascunho E1') RETURNING id INTO r;
@@ -392,8 +448,12 @@ BEGIN
     v := pg_temp.au(s, format('SELECT public.sindico_portal_assembleia_salvar_itens(NULL, %L, %L, %L::jsonb)::text',
                               c_s, sa, '[{"titulo":"Outra","tipo":"APROVACAO"}]'));
     PERFORM pg_temp.confere(v LIKE '23514|assembleia_travada|%já foi emitido%', 'síndico: edital emitido trava a pauta (veio ' || v || ')');
-    INSERT INTO public.condominio_documentos (empreendimento_id, organization_id, titulo, categoria, url)
-    VALUES (e, org_x, 'Edital do síndico', 'EDITAL', 'https://exemplo.invalid/ed3.pdf') RETURNING id INTO doc_edital;
+    v := pg_temp.au(s, format('SELECT public.sindico_portal_assembleia_convocar(NULL, %L, %L, %L)::text', c_s, sa, 'Aviso'));
+    PERFORM pg_temp.confere(v LIKE 'P0001|edital_nao_publicado|%', 'síndico: convocar sem o PDF publicado → edital_nao_publicado (veio ' || v || ')');
+    v := pg_temp.au(s, format('SELECT public.sindico_portal_edital_vincular(NULL, %L, %L, %L)::text', c_s, sa, pdf2));
+    PERFORM pg_temp.confere(v LIKE 'P0001|edital_documento_invalido|%', 'síndico: vincular o PDF de OUTRO edital recusado (veio ' || v || ')');
+    INSERT INTO public.condominio_documentos (empreendimento_id, organization_id, titulo, categoria, url, doc_gen_documento_id)
+    VALUES (e, org_x, 'Edital do síndico', 'EDITAL', 'https://exemplo.invalid/ed3.pdf', ed3) RETURNING id INTO doc_edital;
     j := pg_temp.ok(s, format('SELECT public.sindico_portal_edital_vincular(NULL, %L, %L, %L)::text', c_s, sa, doc_edital), 'síndico vincula')::jsonb;
     PERFORM pg_temp.confere(pg_temp.evento(sa, 'EDITAL_VINCULADO', 'SINDICO', c_s), 'síndico vincula: EDITAL_VINCULADO SINDICO');
     j := pg_temp.ok(s, format('SELECT public.sindico_portal_assembleia_convocar(NULL, %L, %L, %L)::text', c_s, sa, 'Aviso'),

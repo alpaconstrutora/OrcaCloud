@@ -1,5 +1,5 @@
 import type { DocTipTap, NoTipTap } from '../../types/docGen';
-import { camposLivresDoModelo, chavesImpressas, condicoesDoModelo, modeloTem } from './motorRender';
+import { camposLivresDoModelo, chavesDoModelo, chavesImpressas, condicoesDoModelo, modeloTem } from './motorRender';
 import { erroDaCondicao } from './condicional';
 import { rotuloDaChave } from './catalogoCampos';
 import type { LayoutModelo } from '../../types/docGen';
@@ -86,14 +86,18 @@ export function validarDocumento(e: EntradaValidacao): Pendencia[] {
     });
 
     const obrigatorias = new Set(e.modelo.campos_obrigatorios);
-    // Só as variáveis IMPRESSAS: as citadas apenas em condições não saem no texto, e as de
-    // dentro de um bloco cuja condição é falsa também não (o bloco some do documento).
-    for (const chave of chavesImpressas(e.modelo.conteudo, e.modelo.layout, e.valores)) {
+    // Variáveis do TEXTO (as citadas só em condições não saem). Obrigatória bloqueia onde quer
+    // que esteja — inclusive dentro de bloco com condição falsa: o autor marcou como obrigatória,
+    // e esconder o bloco não pode liberar a emissão (comportamento anterior, mantido). O AVISO
+    // "sairá como [[…]]" só vale para as que serão de fato impressas.
+    const impressas = new Set(chavesImpressas(e.modelo.conteudo, e.modelo.layout, e.valores));
+    for (const chave of chavesDoModelo(e.modelo.conteudo, e.modelo.layout, false)) {
         if (NUNCA_PENDENTES.has(chave)) continue;
         const v = e.valores[chave];
         if (v && v.trim()) continue;
-        const rotulo = rotuloDaChave(chave);
         const obrigatoria = obrigatorias.has(chave);
+        if (!obrigatoria && !impressas.has(chave)) continue;
+        const rotulo = rotuloDaChave(chave);
         out.push({
             chave,
             rotulo,

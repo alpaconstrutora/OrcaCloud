@@ -181,6 +181,15 @@ describe('validarDocumento — variável dentro de condição falsa não é pend
         expect(chavesImpressas(conteudo, undefined, { 'condominio.cnpj': '1', 'condominio.nome': 'X' })).toEqual(['condominio.cnpj', 'assembleia.link']);
     });
 
+    it('obrigatória dentro de condição falsa CONTINUA bloqueando (ofício e edital como antes)', () => {
+        const p = validarDocumento({
+            modelo: { conteudo, layout: semCabecalho, campos_obrigatorios: ['condominio.cnpj'] },
+            assunto: 'x', temDestinatario: true, quantidadeSignatarios: 0, conteudo: {},
+            valores: { 'condominio.cnpj': '', 'condominio.nome': 'Condomínio X', 'assembleia.link': 'https://x' },
+        });
+        expect(p.find(x => x.chave === 'condominio.cnpj')?.severidade).toBe('bloqueante');
+    });
+
     it('o padrão do edital sem CNPJ e sem link: nenhum aviso de variável', () => {
         const ctx = contextoDeExemplo();
         ctx.empreendimento = { ...ctx.empreendimento!, condominio_cnpj: null } as typeof ctx.empreendimento;

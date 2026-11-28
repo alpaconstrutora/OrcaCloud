@@ -22,6 +22,8 @@ describe('situacaoDoTour', () => {
     const pronto = p({ status: 'PRONTO', concluido_em: '2026-11-28T18:25:00Z' });
     expect(situacaoDoTour(pronto, 'A')).toMatchObject({ cor: 'text-green-800' });
     expect(situacaoDoTour(pronto, 'A').texto).not.toContain('mudou');
+    // T7: pronto não é publicado — o texto diz onde se publica.
+    expect(situacaoDoTour(pronto, 'A').texto).toContain('publique no Empreendimento, aba Tipologias');
     const mudou = situacaoDoTour(pronto, 'B');
     expect(mudou.cor).toBe('text-amber-800');
     expect(mudou.texto).toContain('O desenho mudou desde então');

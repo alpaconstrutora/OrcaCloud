@@ -35,6 +35,14 @@ export interface ImagemDoDecorado {
   origem: OrigemDoDecorado;
   /** Quando a imagem foi gravada (só o cadastro lê; os portais não recebem). */
   updated_at?: string | null;
+  created_at?: string | null;
+  /**
+   * Vai ao ar (T7 do tour virtual, 28/11/2026). O tour nasce `false` e é aprovado no cadastro (`tourDoCadastro`); as
+   * RPCs dos portais e a vitrine já filtram no banco e não mandam o campo — ausente = no ar.
+   */
+  publicado?: boolean;
+  /** A geração do tour a que a linha pertence (só origem TOUR). */
+  tour_pedido_id?: string | null;
 }
 
 /** Um item da ficha: imagem (corte/ambiente) ou o vídeo do passeio; o ambiente do tour leva a maquete junto. */
@@ -113,14 +121,20 @@ function paraAFicha(i: ImagemDoDecorado, maquetes: ReadonlyMap<string, string>):
   return maquete ? { ...item, maqueteUrl: maquete } : item;
 }
 
+/** Vídeo próprio = o passeio ENVIADO pela incorporadora (no lugar do gerado). */
+const ehVideoProprio = (i: ImagemDoDecorado) => i.papel === 'PASSEIO' && i.origem === 'ENVIADA';
+
 /**
  * O decorado da unidade: o da tipologia dela. Sem tipologia, ou tipologia sem decorado = null.
  * Só CORTE, AMBIENTE e PASSEIO viram itens; a MAQUETE entra no ambiente do tour de mesma legenda; papel desconhecido
- * (banco mais novo que o código) não aparece — nunca vira imagem quebrada.
+ * (banco mais novo que o código) não aparece — nunca vira imagem quebrada. Linha com `publicado: false` (tour ainda
+ * não aprovado) não aparece; com vídeo próprio, o passeio gerado não aparece.
  */
 export function decoradoDaUnidade(porChave: ReadonlyMap<string, readonly ImagemDoDecorado[]>, tipologia: string | null | undefined): DecoradoDaFicha | null {
   const chave = chaveDaTipologia(tipologia);
-  const linhas = chave ? porChave.get(chave) ?? [] : [];
+  const noAr = (chave ? porChave.get(chave) ?? [] : []).filter((l) => l.publicado !== false);
+  const temVideoProprio = noAr.some(ehVideoProprio);
+  const linhas = noAr.filter((l) => !(temVideoProprio && l.papel === 'PASSEIO' && !ehVideoProprio(l)));
   const maquetes = new Map<string, string>();
   for (const l of linhas) if (l.papel === 'MAQUETE' && l.origem === 'TOUR' && nomeDe(l)) maquetes.set(nomeDe(l).toLowerCase(), l.imagem_url);
   const itens = linhas.filter((l) => l.papel === 'CORTE' || l.papel === 'AMBIENTE' || l.papel === 'PASSEIO').map((l) => paraAFicha(l, maquetes));
@@ -153,4 +167,45 @@ export function problemaDoAmbiente(entrada: { temArquivo: boolean; nome: string;
 export function decoradoDoCadastro(lista: readonly ImagemDoDecorado[], chave: string): { corte: ImagemDoDecorado | null; ambientes: ImagemDoDecorado[] } {
   const daTipologia = lista.filter((i) => chaveDa(i) === chave && i.origem !== 'TOUR').sort(emOrdemDeDecorado);
   return { corte: daTipologia.find((i) => i.papel === 'CORTE') ?? null, ambientes: daTipologia.filter((i) => i.papel === 'AMBIENTE') };
+}
+
+/** Uma geração do tour virtual da tipologia, como o cadastro a aprova (T7). */
+export interface GeracaoDoTour {
+  pedidoId: string;
+  /** Quando o trabalhador entregou (a linha mais antiga da geração). */
+  geradoEm: string | null;
+  /** Alguma linha da geração está no ar: é O tour da tipologia. */
+  noAr: boolean;
+  passeio: ImagemDoDecorado | null;
+  /** Cada ambiente com a sua maquete (a maquete vai e volta junto com o ambiente). */
+  ambientes: { ambiente: ImagemDoDecorado; maquete: ImagemDoDecorado | null }[];
+}
+
+/**
+ * O tour da tipologia para o cadastro aprovar: as gerações (a mais nova primeiro) e o vídeo próprio. Depois de
+ * aprovada uma geração, o banco apaga as outras — sobram no máximo a que está no ar e uma nova aguardando aprovação.
+ */
+export function tourDoCadastro(lista: readonly ImagemDoDecorado[], chave: string): { geracoes: GeracaoDoTour[]; videoProprio: ImagemDoDecorado | null } {
+  const daTipologia = lista.filter((i) => chaveDa(i) === chave);
+  const porPedido = new Map<string, ImagemDoDecorado[]>();
+  for (const i of daTipologia) {
+    if (i.origem !== 'TOUR' || !i.tour_pedido_id) continue;
+    const atual = porPedido.get(i.tour_pedido_id);
+    if (atual) atual.push(i);
+    else porPedido.set(i.tour_pedido_id, [i]);
+  }
+  const geracoes = [...porPedido.entries()].map(([pedidoId, linhas]): GeracaoDoTour => {
+    const ordenadas = [...linhas].sort(emOrdemDeDecorado);
+    const maquetes = new Map(ordenadas.filter((l) => l.papel === 'MAQUETE' && nomeDe(l)).map((l) => [nomeDe(l).toLowerCase(), l] as const));
+    const datas = linhas.map((l) => l.created_at ?? '').filter(Boolean).sort();
+    return {
+      pedidoId,
+      geradoEm: datas[0] ?? null,
+      noAr: linhas.some((l) => l.publicado !== false),
+      passeio: ordenadas.find((l) => l.papel === 'PASSEIO') ?? null,
+      ambientes: ordenadas.filter((l) => l.papel === 'AMBIENTE').map((ambiente) => ({ ambiente, maquete: maquetes.get(nomeDe(ambiente).toLowerCase()) ?? null })),
+    };
+  });
+  geracoes.sort((a, b) => String(b.geradoEm ?? '').localeCompare(String(a.geradoEm ?? '')));
+  return { geracoes, videoProprio: daTipologia.find(ehVideoProprio) ?? null };
 }

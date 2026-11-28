@@ -13,6 +13,16 @@ Sessão `96585c1d-10ba-4f05-beb4-7d3b5c352810` · 28/11/2026. Contexto: teste do
 (27–28/11), a partir do guia "House Tour" (@ohneis652) — maquete cinza no Blender → cômodo pronto por IA → passeio →
 página. Tudo local e grátis (Blender 5.3 + ComfyUI, RTX 4060 Ti 8 GB).
 
+### Pedido de 28/11/2026 (mesma sessão, depois do T6 no Tipo 3) — aprovação antes de publicar
+
+> Melhoria: O tour virtual é publicado automaticamente sem checagem.
+> proponho verificacao e gerenciamente quais videos serão publicados e quais nao. O que voce acha?
+
+Com o recado de outra sessão (Portal do Investidor), colado pelo usuário: a vitrine da oportunidade lê a mesma tabela
+por outro caminho e trata tudo como foto — em produção o PASSEIO (.mp4) virou a capa quebrada do Garden 01 e a galeria
+mostrou 34 imagens (cada AMBIENTE junto da MAQUETE). Pedido dela: aprovar quais imagens e vídeo vão ao ar, poder enviar
+um vídeo próprio no lugar do gerado, e valer para TODOS os leitores de `empreendimento_tipologia_decorado`.
+
 ## Decisões tomadas com o usuário
 
 | Data | Pergunta | Resposta |
@@ -23,6 +33,9 @@ página. Tudo local e grátis (Blender 5.3 + ComfyUI, RTX 4060 Ti 8 GB).
 | 28/11/2026 | (A1) Credencial do trabalhador | **Usuário próprio**, nunca a service_role ("SIM") |
 | 28/11/2026 | (A2) Onde fica "Gerar tour" | **Na Planta, no diálogo da F9** ("Enviar corte da unidade"); o Empreendimento não gera nem edita o tour ("sim") |
 | 28/11/2026 | A ficha mostrava as linhas do tour como imagens: apagar até a T5? | **"Apagar agora"** — 17 linhas TOUR do Garden Tipo 1 apagadas; os arquivos ficaram no bucket |
+| 28/11/2026 | A vitrine com capa quebrada: apagar as 23 linhas TOUR do Tipo 3 até a aprovação? | **"Apagar agora"** — 23 apagadas, 0 TOUR restantes (arquivos no bucket) |
+| 28/11/2026 | Onde fica a aprovação | **Decorado do Empreendimento** (seção "Decorado por tipologia"); a Planta só gera e mostra a situação |
+| 28/11/2026 | Tour novo quando já há um aprovado | **O antigo fica no ar até aprovar o novo**; ao aprovar, o novo substitui |
 | 28/11/2026 | (A3) Qual estudo/tipologia? | **"Teste 01", Tipo 1** ("Posso usar o Tipo 1") → unidade **004**, térreo da Torre A, 8 ambientes, ~78 m² |
 
 ## O que já existe (conferido em 28/11/2026)
@@ -97,6 +110,21 @@ própria do usuário (cada uma).
 |---|---|
 | Tipologia do Garden (A3) pedida pelo app, gerada pelo trabalhador, vista na ficha dos dois portais **em produção** pelo caminho do usuário | Conferido logado no Portal do Corretor e do Investidor; passeio toca; régua funciona; selo presente |
 
+### T7 — Aprovação antes de publicar (pedido de 28/11/2026)
+
+Leitores de `empreendimento_tipologia_decorado` (inventário no banco e no código, 28/11): `fn_broker_portal_get_espelho`
+(ficha do Corretor), `fn_espelho_de_vendas_das_obras` (ficha do Investidor), `fn_oportunidade_na_vitrine` (vitrine —
+tratava tudo como foto), `services/empreendimentoMidiaService.ts` (vitrine do gestor — idem), `utils/espelhoDecoradoDaTipologia.ts`
+(itens da ficha), `services/empreendimentoTipologiaDecoradoService.ts` (cadastro). Escritor: `fn_tour_concluir_pedido`.
+
+| Arquivo | O que muda | Como sei que terminou |
+|---|---|---|
+| migration nova (autorização própria) | `publicado BOOLEAN NOT NULL DEFAULT TRUE` (o que existe continua no ar) e `tour_pedido_id` no decorado; `fn_tour_concluir_pedido` grava o tour com `publicado = FALSE` e só apaga RASCUNHO de tour (o aprovado fica); `fn_tour_publicar(pedido, itens)` aprova uma geração e tira as outras gerações TOUR da tipologia; ENVIADA aceita PASSEIO (vídeo próprio); as 3 funções de leitura filtram `publicado` e a vitrine só usa CORTE/AMBIENTE como foto; conferência embutida: TODA função que cita a tabela precisa citar `publicado` | `segurancaMigrations`/`migrationsPrefixo` verdes; a conferência embutida passa no banco |
+| `empreendimentoMidiaService.ts`, `espelhoDecoradoDaTipologia.ts` | só publicado; vitrine só CORTE/AMBIENTE | testes |
+| teste novo de leitores | todo arquivo que cita a tabela está numa lista fechada com o motivo; arquivo novo sem estar nela = vermelho | teste verde; arquivo de prova fora da lista = vermelho |
+| `DecoradoPorTipologiaSecao` (Empreendimento) | bloco "Tour virtual": a geração mais recente com Publicar/Ocultar por item (ambiente + maquete juntos; passeio), "Publicar tour", "Enviar vídeo próprio" | teste de componente; `check-ui-standard.sh` |
+| caso real | regerar o Garden Tipo 3, aprovar no Empreendimento, conferir ficha E vitrine em produção | vitrine sem MP4 na capa; ficha com o passeio |
+
 ## Estado
 - [x] Parte 1 — skill `tour-virtual` (fora do repositório, `C:\D\blender`) — provada em 28/11/2026
 - [x] T0 — andamento (28/11): `planta_para_blend.py`, `cameras_automaticas.py`, `vista_de_cima.py` em
@@ -144,6 +172,19 @@ própria do usuário (cada uma).
   "PRONTO" avisa "o desenho mudou desde então" quando a assinatura atual é outra.
 - Travas: `check-ui-standard.sh` nos 2 .tsx ✅; `orgContextGuard` 14/14 ✅; `check-system-projects` ✅; 9 suítes do
   tour/decorado 148/148 ✅.
+- [ ] T7 — código pronto (falta aplicar a migration — autorização própria — e PR/CI/merge, NESSA ordem: o serviço
+  passa a ler `publicado`). Migration `aplicar_20271128990000_tour_aprovacao.sql` gerada das definições ATUAIS do
+  banco (exportadas em 28/11), trocando só o trecho do decorado; o banco tem exatamente 4 funções que citam a tabela e
+  as 4 mudam; `fn_broker_portal_get_espelho` (DEFINER) repete os privilégios de hoje (anon + authenticated, conferido).
+  Código: `decoradoDaUnidade` pula `publicado = false` e, com vídeo próprio, não mostra o passeio gerado;
+  `tourDoCadastro` (gerações + vídeo próprio); `empreendimentoMidiaService` filtra `publicado` e só CORTE/AMBIENTE;
+  serviço do cadastro ganha `publicarTour` e `salvarVideoProprio` (MP4 ≤ 5 MB, o limite do bucket);
+  `TourVirtualDaTipologia.tsx` no topo de "Decorado por tipologia" (geração nova chega com tudo proposto; interruptor
+  por item com anel âmbar enquanto não publicado; publicar sobre um tour no ar e ocultar tudo pedem confirmação);
+  o botão da tipologia diz "tour por aprovar"; a Planta diz que o pronto ainda precisa ser publicado.
+  Testes: `leitoresDoDecorado.test.ts` (lista fechada; sem a migration nova fica vermelho nas 4 funções, e com um
+  arquivo de prova também), `tourAprovacaoMigration.test.ts`, `TourVirtualDaTipologia.test.tsx` (6), 5 casos novos em
+  `espelhoDecoradoDaTipologia.test.ts`. `check-ui-standard.sh` nos 3 .tsx ✅; `tsc --noEmit` exit 0.
 - [ ] T6 — depois do merge: regerar o Garden Tipo 1 PELO BOTÃO da Planta e conferir a ficha nos dois portais em produção.
 - Fora deste plano (anotado): o cadastro do Empreendimento não mostra a situação do tour (só a Planta).
 

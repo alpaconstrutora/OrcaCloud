@@ -15,10 +15,12 @@ import type { CorteGravado } from '../utils/espelhoDecoradoDaPlanta';
  */
 
 const BUCKET = 'empreendimento-midia';
-const COLS = 'id, empreendimento_id, tipologia, tipologia_chave, papel, legenda, ordem, imagem_url, imagem_path, origem, updated_at';
+const COLS = 'id, empreendimento_id, tipologia, tipologia_chave, papel, legenda, ordem, imagem_url, imagem_path, origem, updated_at, created_at, publicado, tour_pedido_id';
 // Os mesmos limites que o <ImageDropzone> anuncia ("JPG, PNG ou WEBP · até 5 MB").
 const TAMANHO_MAXIMO = 5 * 1024 * 1024;
 const TIPOS_DE_IMAGEM = ['image/jpeg', 'image/png', 'image/webp'];
+/** O vídeo próprio do passeio: MP4 (o que o bucket aceita e o <video> da ficha toca em todo navegador), até 5 MB. */
+const TIPO_DE_VIDEO = 'video/mp4';
 
 /** A tabela ainda não existe no banco (a migration da F8 não foi aplicada). */
 export const tabelaDoDecoradoAusente = (e: { code?: string; message?: string } | null | undefined) =>
@@ -26,6 +28,11 @@ export const tabelaDoDecoradoAusente = (e: { code?: string; message?: string } |
 
 const FALTA_A_MIGRATION = 'O banco ainda não tem o cadastro do decorado por tipologia — falta aplicar a migration do Espelho de Vendas 3D (aplicar_20271110990000).';
 const SEM_PERMISSAO = 'você não tem permissão para alterar este empreendimento.';
+
+function conferirVideo(arquivo: File) {
+    if (arquivo.type !== TIPO_DE_VIDEO) throw new Error('O vídeo precisa ser MP4.');
+    if (arquivo.size > TAMANHO_MAXIMO) throw new Error('O vídeo passa de 5 MB. Exporte em resolução menor (ex: 1280×720) e tente de novo.');
+}
 
 function conferirArquivo(arquivo: File, oQue: string) {
     if (!TIPOS_DE_IMAGEM.includes(arquivo.type)) throw new Error(`${oQue} precisa ser uma imagem JPG, PNG ou WebP.`);
@@ -191,10 +198,54 @@ export const empreendimentoTipologiaDecoradoService = {
         return data[0] as unknown as ImagemDoDecorado;
     },
 
+    /**
+     * T7 do tour virtual: põe no ar os itens escolhidos de uma geração (ambientes e/ou o passeio; a maquete segue o
+     * ambiente). Publicar algo tira do ar e apaga as outras gerações do tour da tipologia — no banco, numa transação.
+     * Lista vazia = esta geração fica toda oculta. Devolve quantas linhas ficaram no ar.
+     */
+    async publicarTour(pedidoId: string, ids: readonly string[]): Promise<number> {
+        const { data, error } = await supabase.rpc('fn_tour_publicar', { p_pedido: pedidoId, p_ids: [...ids] });
+        if (error) {
+            if (error.code === 'PGRST202' || error.code === '42883') throw new Error('O banco ainda não tem a aprovação do tour — falta aplicar a migration aplicar_20271128990000.');
+            if (error.code === '42501') throw new Error(`Não foi possível publicar o tour — ${SEM_PERMISSAO}`);
+            throw new Error(`Não foi possível publicar o tour: ${error.message}`);
+        }
+        return Number(data ?? 0);
+    },
+
+    /**
+     * Sobe e grava (ou troca) o VÍDEO PRÓPRIO do passeio da tipologia — com ele, a ficha não mostra o passeio gerado.
+     * Confere a linha que voltou (ver `salvarCorte`).
+     */
+    async salvarVideoProprio(entrada: { organizationId: string; empreendimentoId: string; tipologia: string; arquivo: File; anterior?: ImagemDoDecorado | null }): Promise<ImagemDoDecorado> {
+        const tipologia = entrada.tipologia.replace(/\s+/g, ' ').trim();
+        const chave = chaveDaTipologia(tipologia);
+        if (!chave) throw new Error('O vídeo precisa de uma tipologia.');
+        conferirVideo(entrada.arquivo);
+        const { path, url } = await subir(entrada.organizationId, entrada.empreendimentoId, entrada.arquivo);
+
+        const linha = { imagem_url: url, imagem_path: path, updated_at: new Date().toISOString() };
+        const { data, error } = entrada.anterior?.id
+            ? await supabase.from('empreendimento_tipologia_decorado').update(linha).eq('id', entrada.anterior.id).select(COLS)
+            : await supabase.from('empreendimento_tipologia_decorado')
+                .insert({ ...linha, empreendimento_id: entrada.empreendimentoId, tipologia, tipologia_chave: chave, papel: 'PASSEIO', origem: 'ENVIADA', ordem: 0, legenda: 'Passeio' })
+                .select(COLS);
+        if (error || !data || data.length === 0) {
+            await storageService.remove(BUCKET, [path]).catch(() => undefined);
+            if (tabelaDoDecoradoAusente(error)) throw new Error(FALTA_A_MIGRATION);
+            if (error?.code === '23514') throw new Error('O banco ainda não aceita vídeo próprio — falta aplicar a migration aplicar_20271128990000.');
+            if (error?.code === '23505') throw new Error(`A tipologia ${tipologia} já tem um vídeo próprio. Recarregue a página e troque o atual.`);
+            if (error) throw new Error(`Não foi possível gravar o vídeo da tipologia ${tipologia}: ${error.message}`);
+            throw new Error(`O vídeo da tipologia ${tipologia} não foi gravado — ${SEM_PERMISSAO}`);
+        }
+        if (entrada.anterior?.imagem_path && entrada.anterior.imagem_path !== path) await apagarArquivo(entrada.anterior.imagem_path);
+        return data[0] as unknown as ImagemDoDecorado;
+    },
+
     /** Remove a imagem (linha e arquivo). Confere que a linha saiu. */
     async remover(imagem: ImagemDoDecorado): Promise<void> {
         if (!imagem.id) throw new Error('Imagem sem identificador.');
-        const oQue = imagem.papel === 'CORTE' ? 'o corte' : `o ambiente ${imagem.legenda ?? ''}`.trim();
+        const oQue = imagem.papel === 'CORTE' ? 'o corte' : imagem.papel === 'PASSEIO' ? 'o vídeo' : `o ambiente ${imagem.legenda ?? ''}`.trim();
         const { data, error } = await supabase.from('empreendimento_tipologia_decorado').delete().eq('id', imagem.id).select('id');
         if (error) throw new Error(`Não foi possível remover ${oQue}: ${error.message}`);
         if (!data || data.length === 0) throw new Error(`Não foi possível remover ${oQue} — ${SEM_PERMISSAO}`);

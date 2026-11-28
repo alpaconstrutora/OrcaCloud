@@ -11,6 +11,7 @@ import {
   decoradosPorChave,
   problemaDoAmbiente,
   rotuloDoSelo,
+  tourDoCadastro,
   type ImagemDoDecorado,
 } from '../utils/espelhoDecoradoDaTipologia';
 
@@ -152,5 +153,49 @@ describe('decorado do tour virtual (docs/planos/2026-11-28-tour-virtual.md)', ()
     const lista = [...tour, img({ legenda: 'Sala', origem: 'ENVIADA' })];
     const d = decoradoDoCadastro(lista, 'tipo 1');
     expect(d.ambientes.map((a) => a.origem)).toEqual(['ENVIADA']);
+  });
+});
+
+describe('aprovação do tour antes de publicar (T7, 28/11/2026)', () => {
+  // Duas gerações do tour da Tipo 1: P1 aprovada (no ar, a Cozinha foi ocultada) e P2 recém-entregue (toda oculta).
+  const geracao = (pedido: string, publicado: (legenda: string) => boolean, criado: string) => [
+    ...['Sala', 'Cozinha'].flatMap((legenda, i) => [
+      img({ id: `${pedido}-a-${legenda}`, papel: 'AMBIENTE', legenda, ordem: i + 1, origem: 'TOUR', tour_pedido_id: pedido, publicado: publicado(legenda), created_at: criado, imagem_url: `https://x/${pedido}_${legenda}.jpg` }),
+      img({ id: `${pedido}-m-${legenda}`, papel: 'MAQUETE', legenda, ordem: i + 1, origem: 'TOUR', tour_pedido_id: pedido, publicado: publicado(legenda), created_at: criado, imagem_url: `https://x/${pedido}_${legenda}_cinza.jpg` }),
+    ]),
+    img({ id: `${pedido}-p`, papel: 'PASSEIO', legenda: 'Passeio', ordem: 0, origem: 'TOUR', tour_pedido_id: pedido, publicado: publicado('Passeio'), created_at: criado, imagem_url: `https://x/${pedido}.mp4` }),
+  ];
+  const P1 = geracao('P1', (l) => l !== 'Cozinha', '2026-11-28T10:00:00Z');
+  const P2 = geracao('P2', () => false, '2026-11-28T18:00:00Z');
+
+  it('a ficha só mostra o que está no ar: a geração aprovada, sem o item ocultado, e nada da geração nova', () => {
+    const d = decoradoDaUnidade(decoradosPorChave([...P1, ...P2]), 'Tipo 1')!;
+    expect(d.imagens.map((i) => i.url)).toEqual(['https://x/P1.mp4', 'https://x/P1_Sala.jpg']);
+    expect(d.imagens[1].maqueteUrl).toBe('https://x/P1_Sala_cinza.jpg');
+  });
+
+  it('só a geração nova (nada aprovado ainda) = a ficha não tem decorado', () => {
+    expect(decoradoDaUnidade(decoradosPorChave(P2), 'Tipo 1')).toBeNull();
+  });
+
+  it('linha sem o campo publicado (RPC dos portais, que já filtra no banco) continua aparecendo', () => {
+    const daRpc = P1.map(({ publicado: _p, ...resto }) => resto);
+    expect(decoradoDaUnidade(decoradosPorChave(daRpc), 'Tipo 1')!.imagens).toHaveLength(3);
+  });
+
+  it('com vídeo próprio, a ficha mostra o próprio e não o passeio gerado', () => {
+    const proprio = img({ id: 'V', papel: 'PASSEIO', legenda: 'Passeio', origem: 'ENVIADA', imagem_url: 'https://x/proprio.mp4' });
+    const d = decoradoDaUnidade(decoradosPorChave([...P1, proprio]), 'Tipo 1')!;
+    expect(d.imagens.filter((i) => i.tipo === 'VIDEO').map((i) => i.url)).toEqual(['https://x/proprio.mp4']);
+  });
+
+  it('o cadastro vê as gerações (a mais nova primeiro), cada ambiente com a sua maquete, e o vídeo próprio', () => {
+    const proprio = img({ id: 'V', papel: 'PASSEIO', legenda: 'Passeio', origem: 'ENVIADA', imagem_url: 'https://x/proprio.mp4' });
+    const t = tourDoCadastro([...P1, ...P2, proprio, img({ legenda: 'Sala', origem: 'ENVIADA' })], 'tipo 1');
+    expect(t.geracoes.map((g) => [g.pedidoId, g.noAr])).toEqual([['P2', false], ['P1', true]]);
+    expect(t.geracoes[1].passeio?.id).toBe('P1-p');
+    expect(t.geracoes[1].ambientes.map((a) => [a.ambiente.id, a.maquete?.id])).toEqual([['P1-a-Sala', 'P1-m-Sala'], ['P1-a-Cozinha', 'P1-m-Cozinha']]);
+    expect(t.videoProprio?.id).toBe('V');
+    expect(tourDoCadastro(P1, 'tipo 2')).toEqual({ geracoes: [], videoProprio: null });
   });
 });

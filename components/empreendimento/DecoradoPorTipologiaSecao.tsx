@@ -14,6 +14,7 @@ import SecaoTitulo from '../ui/SecaoTitulo';
 import Button from '../ui/Button';
 import ActionIconButton from '../ui/ActionIconButton';
 import ImageDropzone from '../ui/ImageDropzone';
+import TourVirtualDaTipologia from './TourVirtualDaTipologia';
 import { useConfirm } from '../ui/confirm';
 import { useToast } from '../../hooks/useToast';
 import { empreendimentoTipologiaPlantasService } from '../../services/empreendimentoTipologiaPlantasService';
@@ -24,6 +25,7 @@ import {
   TAMANHO_DO_NOME_DO_AMBIENTE,
   decoradoDoCadastro,
   problemaDoAmbiente,
+  tourDoCadastro,
   type ImagemDoDecorado,
 } from '../../utils/espelhoDecoradoDaTipologia';
 
@@ -185,8 +187,11 @@ export const DecoradoPorTipologiaSecao: React.FC<Props> = ({ empreendimentoId, o
 
   const resumoDe = (t: TipologiaDoDecorado) => {
     const d = decoradoDoCadastro(imagens, t.chave);
-    if (!d.corte && d.ambientes.length === 0) return 'sem decorado';
-    return [d.corte ? 'corte' : null, d.ambientes.length > 0 ? plural(d.ambientes.length, 'ambiente', 'ambientes') : null].filter(Boolean).join(' + ');
+    const tour = tourDoCadastro(imagens, t.chave);
+    // Tour por aprovar aparece no botão da tipologia: é o aviso de que há algo esperando alguém aqui.
+    const doTour = tour.geracoes.some((g) => !g.noAr) ? 'tour por aprovar' : tour.geracoes.some((g) => g.noAr) || tour.videoProprio ? 'tour' : null;
+    if (!d.corte && d.ambientes.length === 0 && !doTour) return 'sem decorado';
+    return [d.corte ? 'corte' : null, d.ambientes.length > 0 ? plural(d.ambientes.length, 'ambiente', 'ambientes') : null, doTour].filter(Boolean).join(' + ');
   };
   const comDecorado = (tipologias ?? []).filter((t) => resumoDe(t) !== 'sem decorado').length;
   const id = (campo: string) => `decorado-${empreendimentoId}-${campo}`;
@@ -232,6 +237,17 @@ export const DecoradoPorTipologiaSecao: React.FC<Props> = ({ empreendimentoId, o
               </button>
             ))}
           </div>
+
+          {tipologia && (
+            <TourVirtualDaTipologia
+              empreendimentoId={empreendimentoId}
+              organizationId={organizationId}
+              tipologia={tipologia}
+              imagens={imagens}
+              aoMudar={setImagens}
+              somenteLeitura={somenteLeitura}
+            />
+          )}
 
           {tipologia && (
             <div className="grid grid-cols-1 lg:grid-cols-[260px_minmax(0,1fr)] gap-5" data-testid="decorado-editor">

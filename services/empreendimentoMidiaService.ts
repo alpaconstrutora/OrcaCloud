@@ -15,13 +15,15 @@ export interface FotoDaVitrine { url: string; legenda: string | null }
 
 /**
  * Fotos da vitrine = imagens do empreendimento (bucket público empreendimento-midia): decorado, plantas por
- * tipologia e vistas das torres — a mesma ordem de fn_oportunidade_na_vitrine no banco (Fase 3).
+ * tipologia e vistas das torres — a mesma ordem e o mesmo filtro de fn_oportunidade_na_vitrine no banco (Fase 3).
+ * Do decorado, só o que está NO AR e é foto (CORTE/AMBIENTE): a maquete cinza e o vídeo do passeio do tour virtual
+ * não são foto — em 28/11/2026 o .mp4 virou a capa quebrada do Garden 01 e cada maquete contou como foto.
  */
 export async function fotosDosEmpreendimentos(ids: string[]): Promise<Map<string, FotoDaVitrine[]>> {
     const out = new Map<string, FotoDaVitrine[]>();
     if (ids.length === 0) return out;
     const [dec, plantas, vistas] = await Promise.all([
-        supabase.from('empreendimento_tipologia_decorado').select('empreendimento_id, imagem_url, legenda, tipologia, ordem').in('empreendimento_id', ids).order('ordem', { ascending: true }),
+        supabase.from('empreendimento_tipologia_decorado').select('empreendimento_id, imagem_url, legenda, tipologia, ordem').in('empreendimento_id', ids).eq('publicado', true).in('papel', ['CORTE', 'AMBIENTE']).order('ordem', { ascending: true }),
         supabase.from('empreendimento_tipologia_plantas').select('empreendimento_id, imagem_url, tipologia').in('empreendimento_id', ids),
         supabase.from('empreendimento_tower_vistas').select('imagem_url, legenda, andar_de, torre:empreendimento_towers!inner(empreendimento_id, name)').in('torre.empreendimento_id', ids).order('andar_de', { ascending: true }),
     ]);

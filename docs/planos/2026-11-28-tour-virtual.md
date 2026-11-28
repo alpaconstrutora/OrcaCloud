@@ -106,18 +106,21 @@ própria do usuário (cada uma).
   do alvo; cômodo estreito = câmera na ponta. ⚠️ O estudo tem UMA janela (cozinha): descrição só fala em janela onde
   a planta tem — a IA não pode vender janela que o projeto não tem.
 - [x] T0 — concluída 28/11/2026. Unidade 004 (Tipo 1) virou tour **sozinha, a partir do `draft_payload`**: 8 fotos (~30 s cada) + passeio na sala (~4,5 min). Régua: irregularidade 0,02; ciclo de 3 uniforme; estourado 0,0%; detalhe mantido da foto 0,91 (critério novo `medir <mp4> <foto>` ≥ 0,6 — "nitidez ≥ 150" não serve para cômodo de paredes lisas: a sala dá 20 sem estar embaçada); câmeras com folga 0,48–1,23 m (circulação 0,48, corredor de 1 m). Mais 3 defeitos corrigidos: (4) bloco reto virava caixote → móveis = os mesmos modelos Kenney (CC0) do 3D da Planta (`utils/blueprintModelos3d.ts`); (5) a IA inventa janela em parede lisa mesmo com "no windows" e `evitar` → o `tour.py` detecta mancha clara onde a maquete é parede e preenche com a parede de volta (refazer pela IA deixava remendo); (6) caminho relativo ao Blender gravou em `C:\_conferencia` (a pasta ficou para o usuário apagar — a trava de segurança barrou a remoção). **O tour revelou o desenho, não o corrigiu**: o kit pôs o sofá de costas para o rack, a varanda não tem abertura nem guarda-corpo, a unidade tem uma única janela (cozinha) — conferir na Planta.
-- [ ] T2 — código pronto, **migration NÃO aplicada** (aguarda autorização própria do usuário):
-  `supabase/migrations/aplicar_20271128970000_tour_virtual.sql` + `__tests__/tourVirtualMigration.test.ts`
-  (8 casos) — verdes junto com `segurancaMigrations` e `migrationsPrefixo` (24/24). Desenho: o decorado ganha papel
-  MAQUETE/PASSEIO e origem TOUR (as funções dos portais NÃO são reescritas: já entregam todas as linhas; a ficha
-  atual só lê CORTE/AMBIENTE — `espelhoDecoradoDaTipologia.ts:113` — e ignora o resto até a T5); bucket aceita
-  video/mp4; fila `tour_virtual_pedidos` (org vem do empreendimento por gatilho, status só pelas RPCs);
-  `tour_virtual_trabalhadores` sem policy; RPCs `fn_tour_pegar_pedido/concluir/falhar` com o portão dentro;
-  storage do trabalhador só na pasta `…/decorado/tour/{pedido}/` de pedido GERANDO dele.
-- [ ] T3 — `C:\D\blender\tour-virtual\trabalhador.py` pronto (configurar · entrar · rodar · uma-vez; sessão
-  renovável em %APPDATA%, senha nunca guardada); preparação do pedido provada offline igual à T0. FALTA: a conta
-  do trabalhador (o usuário cria e define a senha), incluí-la em `tour_virtual_trabalhadores` e um pedido real.
-- [ ] T1 · [ ] T4 · [ ] T5 · [ ] T6 — T4 depende de A2
+- [x] T2 — migration `aplicar_20271128970000_tour_virtual.sql` APLICADA em 28/11/2026 com autorização do usuário
+  ("1. Autorizado."). Conferido no banco depois: RLS ligada nas duas tabelas; `tour_virtual_trabalhadores` com 0
+  policies; fila com as 3 policies de membro; anon sem SELECT; authenticated sem UPDATE/TRUNCATE na fila e sem ler os
+  trabalhadores; `_tour_exige_trabalhador` não executável pela API; policy de storage e gatilho criados; bucket com
+  `video/mp4`. Prova do gatilho: pedido inserido com organização FALSA e status `PRONTO` saiu com a organização real do
+  Garden e `NA_FILA`. Teste `__tests__/tourVirtualMigration.test.ts` (8 casos) + `segurancaMigrations` +
+  `migrationsPrefixo` verdes (24/24).
+- [x] T3 — `C:\D\blender\tour-virtual\trabalhador.py` (configurar · entrar · rodar · uma-vez). Conta
+  `trabalhador-tour1@alpaconstrutora.com.br` (criada pelo usuário, fora de qualquer organização) cadastrada ativa em
+  `tour_virtual_trabalhadores`; a 1ª conta (`trabalhador-tour@…`) recusou a senha no login e ficou DESLIGADA no cadastro
+  (a conta segue no Supabase). Pedido real `636f7ff8-…` (Garden · Tipo 1 · unidade 004): pegou com a credencial
+  própria → GERANDO → PRONTO em 662 s → 17 linhas TOUR no decorado (8 AMBIENTE + 8 MAQUETE + 1 PASSEIO) e 17 arquivos
+  na pasta do pedido; as URLs públicas abrem SEM sessão (mp4 1,1 MB `video/mp4`, jpg 119 KB). Lição: no prompt de senha
+  do Windows o Ctrl+V não cola — o `entrar` agora avisa.
+- [ ] T1 · [ ] T4 · [ ] T5 · [ ] T6 — T4 depende de A2. Hoje o pedido só nasce por SQL; a ficha ainda não mostra as linhas TOUR (T5)
 
 ## Riscos conhecidos
 - **Fantasma** onde a foto não coincide com a maquete (81% das bordas no melhor caso): aparece na borda de móveis

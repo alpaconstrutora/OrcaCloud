@@ -20,6 +20,7 @@ página. Tudo local e grátis (Blender 5.3 + ComfyUI, RTX 4060 Ti 8 GB).
 | 28/11/2026 | Em que tela o tour aparece? | **Ficha da unidade** (Espelho de Vendas, Portais do Corretor e do Investidor), por tipologia |
 | 28/11/2026 | De onde vêm os arquivos do tour? | **Renderização pelo app**: o app pede, um trabalhador neste PC gera e devolve |
 | 28/11/2026 | Qual caso real valida a 1ª versão? | **Uma tipologia do Garden** |
+| 28/11/2026 | (A3) Qual estudo/tipologia? | **"Teste 01", Tipo 1** ("Posso usar o Tipo 1") → unidade **004**, térreo da Torre A, 8 ambientes, ~78 m² |
 
 ## O que já existe (conferido em 28/11/2026)
 
@@ -95,8 +96,16 @@ própria do usuário (cada uma).
 
 ## Estado
 - [x] Parte 1 — skill `tour-virtual` (fora do repositório, `C:\D\blender`) — provada em 28/11/2026
-- [ ] T0 — aguardando A3
-- [ ] T1 · [ ] T2 · [ ] T3 · [ ] T4 · [ ] T5 · [ ] T6
+- [x] T0 — andamento (28/11): `planta_para_blend.py`, `cameras_automaticas.py`, `vista_de_cima.py` em
+  `C:\D\blender\tour-virtual\scripts`; projeto `projetos/garden-tipo1` (modelo baixado só por leitura). Maquete da 004:
+  11 paredes, 15 vãos, 8 ambientes, 17 móveis do kit; câmeras dos 8 cômodos com folga ≥ 0,48 m. Defeitos achados e
+  corrigidos no caminho: (1) o recorte booleano copiava o material `Vidro_Janela` para a parede e o render ESCONDIA as
+  paredes com porta; (2) box de banho sólido de 2 m tapava vaso e pia → vira vidro; (3) câmera mirando o centro do
+  cômodo deixava armário na lente / encarava parede → mira o móvel principal, sem móvel alto na linha de visão, longe
+  do alvo; cômodo estreito = câmera na ponta. ⚠️ O estudo tem UMA janela (cozinha): descrição só fala em janela onde
+  a planta tem — a IA não pode vender janela que o projeto não tem.
+- [x] T0 — concluída 28/11/2026. Unidade 004 (Tipo 1) virou tour **sozinha, a partir do `draft_payload`**: 8 fotos (~30 s cada) + passeio na sala (~4,5 min). Régua: irregularidade 0,02; ciclo de 3 uniforme; estourado 0,0%; detalhe mantido da foto 0,91 (critério novo `medir <mp4> <foto>` ≥ 0,6 — "nitidez ≥ 150" não serve para cômodo de paredes lisas: a sala dá 20 sem estar embaçada); câmeras com folga 0,48–1,23 m (circulação 0,48, corredor de 1 m). Mais 3 defeitos corrigidos: (4) bloco reto virava caixote → móveis = os mesmos modelos Kenney (CC0) do 3D da Planta (`utils/blueprintModelos3d.ts`); (5) a IA inventa janela em parede lisa mesmo com "no windows" e `evitar` → o `tour.py` detecta mancha clara onde a maquete é parede e preenche com a parede de volta (refazer pela IA deixava remendo); (6) caminho relativo ao Blender gravou em `C:\_conferencia` (a pasta ficou para o usuário apagar — a trava de segurança barrou a remoção). **O tour revelou o desenho, não o corrigiu**: o kit pôs o sofá de costas para o rack, a varanda não tem abertura nem guarda-corpo, a unidade tem uma única janela (cozinha) — conferir na Planta.
+- [ ] T1 · [ ] T2 · [ ] T3 · [ ] T4 · [ ] T5 · [ ] T6 — próximas; T2 e T3 dependem de A1 (credencial) e T4 de A2
 
 ## Riscos conhecidos
 - **Fantasma** onde a foto não coincide com a maquete (81% das bordas no melhor caso): aparece na borda de móveis

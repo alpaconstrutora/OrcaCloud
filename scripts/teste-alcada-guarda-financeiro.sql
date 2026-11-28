@@ -675,17 +675,24 @@ BEGIN
         'fn_alcada_org_condominio não responde a quem não é membro da organização');
 
     -- ── 10. regressão: ofícios seguem travados ──────────────────────────────
-    PERFORM pg_temp.confere((SELECT md5(pg_get_functiondef('public.fn_alcada_guarda()'::regprocedure))) = '587a4aa3e599b455e064f52e73e814c9',
-        'fn_alcada_guarda é a desta migration (recriada da de 28/11, PR #802)');
+    -- Aceita também a da Etapa 2 (aplicar_20271128980000), que recria esta com o bloco das demais tabelas.
+    PERFORM pg_temp.confere((SELECT md5(pg_get_functiondef('public.fn_alcada_guarda()'::regprocedure)))
+                              IN ('587a4aa3e599b455e064f52e73e814c9', '0ff6119712b12c18420f4bddb1b0dbcc'),
+        'fn_alcada_guarda é a desta migration (recriada da de 28/11, PR #802) ou a da Etapa 2');
     PERFORM pg_temp.confere((SELECT count(*) = 2 FROM pg_trigger tg
                               WHERE tg.tgname = 'trg_alcada_guarda'
                                 AND tg.tgrelid IN ('public.doc_gen_documentos'::regclass, 'public.internal_transactions'::regclass))
                             AND EXISTS (SELECT 1 FROM pg_trigger tg WHERE tg.tgname = 'trg_alcada_retrato'
                                            AND tg.tgrelid = 'public.internal_transactions'::regclass),
         'trg_alcada_guarda nos ofícios e no título; trg_alcada_retrato no título');
+    -- Com a Etapa 2 (aplicar_20271128980000) a trava fica também nas 6 tabelas dela; nenhuma outra.
     PERFORM pg_temp.confere(NOT EXISTS (SELECT 1 FROM pg_trigger tg
                                          WHERE tg.tgname = 'trg_alcada_guarda'
-                                           AND tg.tgrelid NOT IN ('public.doc_gen_documentos'::regclass, 'public.internal_transactions'::regclass)),
+                                           AND tg.tgrelid NOT IN ('public.doc_gen_documentos'::regclass, 'public.internal_transactions'::regclass)
+                                           AND (md5(pg_get_functiondef('public.fn_alcada_guarda()'::regprocedure)) <> '0ff6119712b12c18420f4bddb1b0dbcc'
+                                                OR tg.tgrelid NOT IN ('public.contracts'::regclass, 'public.purchase_orders'::regclass,
+                                                                      'public.purchase_requests'::regclass, 'public.process_instance_steps'::regclass,
+                                                                      'public.blueprint_snapshots'::regclass, 'public.project_risks'::regclass))),
         'Etapa 1 não liga a trava em outras tabelas (contratos, pedidos, processos… ficam para a Etapa 2)');
     INSERT INTO public.doc_gen_modelos (organization_id, nome, exige_aprovacao)
     VALUES (org_a, 'TESTE ALCADA modelo', true) RETURNING id INTO modelo;

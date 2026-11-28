@@ -929,6 +929,25 @@ export const condominioAssembleiaService = {
         return ((inseriu.data ?? []) as Linha[]).map(itemDe).sort((a, b) => a.ordem - b.ordem);
     },
 
+    /**
+     * A assembleia e a pauta, na ordem — sem unidades nem votos. É o que o edital
+     * (docGen, `resolverContexto.montarContexto`) lê; `operacoesDoGestor.carregar`
+     * traz a condução inteira. null = não existe ou a RLS não deixa ver.
+     */
+    async assembleiaComPauta(id: string): Promise<{ assembleia: Assembleia; itens: ItemAssembleia[] } | null> {
+        const [a, itens] = await Promise.all([
+            supabase.from('condominio_assembleias').select(COLS_ASSEMBLEIA).eq('id', id).maybeSingle(),
+            supabase.from('condominio_assembleia_itens').select(COLS_ITEM).eq('assembleia_id', id)
+                .order('ordem', { ascending: true }),
+        ]);
+        for (const r of [a, itens]) if (r.error) falhar(r.error);
+        if (!a.data) return null;
+        return {
+            assembleia: assembleiaDe(a.data as Linha),
+            itens: ((itens.data ?? []) as Linha[]).map(itemDe).sort((x, y) => x.ordem - y.ordem),
+        };
+    },
+
     /** Só rascunho se exclui (a trava recusa os outros estados). */
     async excluirRascunho(id: string): Promise<void> {
         const { data, error } = await supabase.from('condominio_assembleias').delete().eq('id', id).select('id');

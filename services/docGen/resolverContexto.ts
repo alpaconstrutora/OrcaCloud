@@ -17,6 +17,7 @@ import { resolverCampos, type ContextoDoc, type DadosUsuario } from './catalogoC
 import type { FinanceiroContrato } from './financeiroContrato';
 import { chavesDoModelo } from './motorRender';
 import { hojeIso } from './dataExtenso';
+import { hojeEmBrasilia } from '../../utils/mandatoSindico';
 import { colunaNoCadastro, snapshotDe, type LinhaCadastro } from './destinatario';
 import { logoComoDataUrl } from './previa';
 
@@ -239,9 +240,30 @@ export function signatarioDeMembro(m: OrganizationMember, nomeDepartamento: (id:
 }
 
 /**
+ * Edital de assembleia: a assembleia e a pauta pelas tabelas (RLS do gestor). Import
+ * tardio — o ofício nunca carrega o serviço da assembleia. Sem a assembleia, ERRO: um
+ * edital com as variáveis da assembleia em branco não pode virar PDF.
+ */
+async function carregarAssembleiaDoEdital(assembleiaId: string): Promise<NonNullable<ContextoDoc['assembleia']>> {
+    const [{ condominioAssembleiaService }, { contextoDaAssembleia }] = await Promise.all([
+        import('../condominioAssembleiaService'), import('./contextoAssembleia'),
+    ]);
+    const r = await condominioAssembleiaService.assembleiaComPauta(assembleiaId);
+    if (!r) throw new Error('Assembleia do edital não encontrada (excluída ou sem acesso).');
+    // O condomínio já vem pelo empreendimento do documento (a E1 o iguala ao da assembleia).
+    return contextoDaAssembleia(r).assembleia!;
+}
+
+/**
  * Monta o contexto real do documento: destinatário (snapshot), empresa
  * emitente, obra, empreendimento, contrato, cliente/fornecedor vinculados,
  * assinantes, usuário e os dados do próprio documento.
+ *
+ * Edital de assembleia (`assembleia_id`): + a assembleia e a pauta (`assembleia.*`,
+ * tabelas `assembleia_*`); o condomínio é o `empreendimento`. Sem `company_id`,
+ * `empresa.*` é `deps.organization` — quem chama passa a organização DO DOCUMENTO,
+ * que no edital é a que opera o condomínio (o gatilho da E1 exige
+ * `fn_org_do_condominio`). O "hoje" do edital sem data é o de Brasília.
  */
 export async function montarContexto(doc: DocGenDocumentoRascunho, deps: DepsContexto): Promise<ContextoDoc> {
     const company = deps.companies.find(c => c.id === doc.company_id) ?? null;
@@ -250,7 +272,7 @@ export async function montarContexto(doc: DocGenDocumentoRascunho, deps: DepsCon
     const clientId = doc.client_id ?? (doc.destinatario_tipo === 'CLIENTE' ? doc.destinatario_id : null);
     const supplierId = doc.supplier_id ?? (doc.destinatario_tipo === 'FORNECEDOR' ? doc.destinatario_id : null);
 
-    const [client, supplier, empreendimento, contract, financeiroContrato] = await Promise.all([
+    const [client, supplier, empreendimento, contract, financeiroContrato, assembleia] = await Promise.all([
         clientId ? clientService.getById(clientId) : Promise.resolve(null),
         supplierId ? supplierService.getById(supplierId) : Promise.resolve(null),
         doc.empreendimento_id ? empreendimentoService.getById(doc.empreendimento_id).catch(() => null) : Promise.resolve(null),
@@ -259,6 +281,7 @@ export async function montarContexto(doc: DocGenDocumentoRascunho, deps: DepsCon
             : Promise.resolve(null),
         // F6: parcelas e medições — campos calculados e tabelas dinâmicas. Falha → sem os números, não sem o documento.
         doc.contract_id ? carregarFinanceiroContrato(doc.contract_id).catch(() => null) : Promise.resolve(null),
+        doc.assembleia_id ? carregarAssembleiaDoEdital(doc.assembleia_id) : Promise.resolve(null),
     ]);
 
     const membro = deps.organization?.members?.find(m => m.email?.toLowerCase() === (deps.emailUsuario ?? '').toLowerCase()) ?? null;
@@ -278,10 +301,12 @@ export async function montarContexto(doc: DocGenDocumentoRascunho, deps: DepsCon
         assinantes: doc.signatarios,
         usuario,
         financeiroContrato,
+        assembleia,
         documento: {
             numero: null,
             assunto: doc.assunto,
-            data: doc.data_documento ?? hojeIso(),
+            // Ofício segue como sempre; o edital (novo) usa a data de Brasília.
+            data: doc.data_documento ?? (doc.assembleia_id ? hojeEmBrasilia() : hojeIso()),
             cidade: doc.cidade,
             anexos: doc.anexos.map(a => a.nome),
             emRespostaA: deps.emRespostaA ?? null,

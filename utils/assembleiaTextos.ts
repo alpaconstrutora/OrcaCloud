@@ -38,6 +38,12 @@ export const ROTULO_TIPO_ITEM: Record<TipoItem, string> = {
     ESCOLHA: 'Escolha',
 };
 
+/** Como se vota no item — coluna "Forma de voto" da pauta do edital (docGen, tabela assembleia_pauta). */
+export const ROTULO_FORMA_DE_VOTO: Record<TipoItem, string> = {
+    APROVACAO: 'Sim / Não / Abstenção',
+    ESCOLHA: 'Escolha entre os candidatos/chapas',
+};
+
 export const ROTULO_QUORUM: Record<Quorum, string> = {
     MAIORIA_PRESENTES: 'Maioria dos presentes',
     MAIORIA_ABSOLUTA: 'Maioria absoluta',
@@ -134,8 +140,8 @@ export function formaDaAssembleia(a: Pick<Assembleia, 'local' | 'linkTransmissao
         + '(CC art. 1.354-A).';
 }
 
-/** Só no edital (documento formal): instalação e impedimento. */
-const REGRA_INSTALACAO =
+/** Só no edital (documento formal): instalação e impedimento. Exportada para a variável `assembleia.regra_instalacao` (docGen). */
+export const REGRA_INSTALACAO =
     'Em 1ª convocação, a assembleia se instala com condôminos que representem pelo menos metade das '
     + 'frações ideais; em 2ª convocação, com qualquer número (CC arts. 1.352 e 1.353).';
 // Lei × regra do sistema: o CC 1.335 III só dá o direito de votar e participar ao

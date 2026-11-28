@@ -223,6 +223,14 @@ describe('gravarDadosDoEdital — só os campos editados, com a versão lida', (
         expect(chamadas('sindico_portal_edital_salvar')).toEqual([]);
     });
 
+    it('a tela tinha um rascunho (versão lida) que não existe mais: recarregar, nunca recriar', async () => {
+        banco({ sindico_portal_edital_criar: edital() }, [payload()]);
+        const e = await ops.gravarDadosDoEdital!('a1', CHEIO, 3).catch(x => x);
+        expect((e as ErroAssembleia).hint).toBe('edital_versao_desatualizada');
+        expect(chamadas('sindico_portal_edital_criar')).toEqual([]);
+        expect(chamadas('sindico_portal_edital_salvar')).toEqual([]);
+    });
+
     it('em aprovação / emitido: a frase do HINT, sem chamar a porta', async () => {
         banco({}, [payload({ edital: edital({ approval_status: 'PENDENTE', versao: 2 }) })]);
         expect(((await ops.gravarDadosDoEdital!('a1', CHEIO, 2).catch(x => x)) as ErroAssembleia).hint).toBe('edital_em_aprovacao');
@@ -248,14 +256,16 @@ describe('emitirEdital — versão lida, PDF no navegador, função, vínculo', 
     const emitido = (over: Record<string, unknown> = {}) => edital({
         status: 'EMITIDO', numero: 'ED-001/2026', emitido_em: '2026-11-28T15:00:00Z', data_documento: '2026-11-28', versao: 4, conteudo: CHEIO, ...over,
     });
+    /** Emitido por ESTE síndico pelo portal (o banco diz, pelo evento EDITAL_EMITIDO). */
+    const DELA = { emissao: { papel: 'SINDICO', por_voce: true } };
 
     it('rascunho: emitir(p_versao = a lida) → PDF do contexto → função (FormData) → vincular', async () => {
-        const publicado = payload({ edital: emitido() });
+        const publicado = payload({ ...DELA, edital: emitido() });
         publicado.assembleia = { ...publicado.assembleia, edital_documento_id: 'cd1' };
         banco({
             sindico_portal_edital_emitir: { numero: 'ED-001/2026', edital: emitido() },
             sindico_portal_edital_vincular: { editalDocumentoId: 'cd1', numero: 'ED-001/2026' },
-        }, [payload({ edital: edital({ versao: 4, conteudo: CHEIO }) }), payload({ edital: emitido() }), publicado]);
+        }, [payload({ edital: edital({ versao: 4, conteudo: CHEIO }) }), payload({ ...DELA, edital: emitido() }), publicado]);
         sb.invoke.mockResolvedValue({ data: { documentoId: 'cd1' }, error: null });
 
         const e = await ops.emitirEdital!('a1', 4);
@@ -303,7 +313,7 @@ describe('emitirEdital — versão lida, PDF no navegador, função, vínculo', 
 
     it('emitido e já no GED, sem o vínculo: a função republica o arquivo do GED (sem gerar PDF, sem enviar arquivo)', async () => {
         const noGed = emitido({ ged_document_id: 'g1', ged_version_id: 'gv1' });
-        banco({ sindico_portal_edital_vincular: { editalDocumentoId: 'cd1' } }, [payload({ edital: noGed }), payload({ edital: noGed })]);
+        banco({ sindico_portal_edital_vincular: { editalDocumentoId: 'cd1' } }, [payload({ ...DELA, edital: noGed }), payload({ ...DELA, edital: noGed })]);
         sb.invoke.mockResolvedValue({ data: { documentoId: 'cd1' }, error: null });
         await ops.emitirEdital!('a1', null);
         expect(chamadas('sindico_portal_edital_emitir')).toEqual([]);
@@ -314,8 +324,22 @@ describe('emitirEdital — versão lida, PDF no navegador, função, vínculo', 
         expect(chamadas('sindico_portal_edital_vincular')).toEqual([{ ...QUEM, p_assembleia: 'a1', p_documento: 'cd1' }]);
     });
 
+    it('"Só o dela": edital emitido pela administradora não é publicado pelo síndico (nem PDF, nem função)', async () => {
+        const daAdm = payload({ emissao: { papel: 'GESTOR', por_voce: false }, edital: emitido() });
+        banco({}, [daAdm]);
+        await expect(ops.emitirEdital!('a1', null)).rejects.toThrow('O PDF do edital ED-001/2026 não é publicado por aqui: a administradora emitiu este edital e publica o PDF dele pelo app.');
+        expect(pdf.previa).not.toHaveBeenCalled();
+        expect(sb.invoke).not.toHaveBeenCalled();
+        expect(chamadas('sindico_portal_edital_vincular')).toEqual([]);
+        const f = { hoje: '2026-11-28', emailDaSessao: null };
+        expect(editalDoPayload(daAdm, f).naoPublicaAqui).toBe('a administradora emitiu este edital e publica o PDF dele pelo app.');
+        expect(editalDoPayload(payload({ ...DELA, edital: emitido() }), f).naoPublicaAqui).toBeNull();
+        expect(editalDoPayload(payload({ emissao: { papel: 'SINDICO', por_voce: false }, edital: emitido() }), f).naoPublicaAqui)
+            .toMatch(/outro síndico/);
+    });
+
     it('emitido e publicado: nada a refazer', async () => {
-        const p = payload({ edital: emitido() });
+        const p = payload({ ...DELA, edital: emitido() });
         p.assembleia = { ...p.assembleia, edital_documento_id: 'cd1' };
         banco({}, [p]);
         const e = await ops.emitirEdital!('a1', null);
@@ -325,7 +349,7 @@ describe('emitirEdital — versão lida, PDF no navegador, função, vínculo', 
     });
 
     it('a função recusa: a frase dela (traduzida pelo HINT quando vem) chega à tela; o vínculo não é chamado', async () => {
-        banco({}, [payload({ edital: emitido({ ged_document_id: 'g1', ged_version_id: 'gv1' }) })]);
+        banco({}, [payload({ ...DELA, edital: emitido({ ged_document_id: 'g1', ged_version_id: 'gv1' }) })]);
         const resp = new Response(JSON.stringify({ error: 'Emita o edital antes de publicá-lo.' }), { status: 409 });
         sb.invoke.mockResolvedValue({ data: null, error: { context: resp } });
         await expect(ops.emitirEdital!('a1', null)).rejects.toThrow('Emita o edital antes de publicá-lo.');

@@ -133,6 +133,22 @@
 --   antes, por posição ou por nome) segue idêntico. Versão diferente → P0001 / HINT
 --   edital_versao_desatualizada. O núcleo ganha p_versao (obrigatório; só os invólucros o chamam).
 --
+-- E5 r1 (28/11, revisão da E5):
+--   • DECISÃO DO USUÁRIO (28/11): "Só o dela, e marcado". A síndica só publica o PDF do edital que
+--     ELA emitiu pelo portal; o edital emitido pela administradora só a administradora publica. O
+--     contexto do síndico (sindico_portal_edital_contexto) passa a dizer QUEM emitiu, lido do evento
+--     EDITAL_EMITIDO que o núcleo já grava (papel + ator): `emissao = { papel, por_voce }` — a Edge
+--     Function recusa (409) publicar quando `por_voce` não é verdadeiro. A marca "publicado pelo
+--     Portal do Síndico — <nome>" fica nos metadados do GED (`publicado_por`), que a validação
+--     pública (doc_gen_validar) passa a devolver — o mesmo caminho pelo qual ela já lê o SHA-256.
+--   • Corrida cancelar × publicar: gatilho BEFORE INSERT/UPDATE em condominio_documentos
+--     (_condominio_documento_do_edital) — PDF ligado a documento numerado só com o documento fora de
+--     RASCUNHO e de CANCELADO, conferido com FOR SHARE na linha do documento (o cancelamento, que
+--     trava a linha FOR UPDATE, espera ou é esperado e, depois, tira o PDF do portal). E
+--     fn_doc_gen_congelar (recriada da VIVA, um acréscimo marcado) recusa registrar arquivo do GED
+--     em documento CANCELADO. Vale para gestor e síndico (e para o ofício, que nunca arquiva depois
+--     de cancelado). HINT novo: edital_nao_publicavel.
+--
 -- REGRA #7:
 --   Pergunta 1 — nenhuma policy nova (doc_gen_documentos e condominio_* mantêm as suas;
 --   edital_documento_id NÃO entra nos GRANTs de coluna de authenticated: só pelas RPCs).
@@ -913,6 +929,7 @@ DECLARE
     v_doc     public.doc_gen_documentos%ROWTYPE;
     v_emit    TEXT;
     v_sha     TEXT;
+    v_pub     TEXT;
 BEGIN
     SELECT * INTO v_doc FROM public.doc_gen_documentos WHERE id = p_documento_id;
     -- Rascunho não existe para quem está de fora.
@@ -927,6 +944,9 @@ BEGIN
     END IF;
 
     SELECT sha256 INTO v_sha FROM public.opura_document_versions WHERE id = v_doc.ged_version_id;
+    -- E5 r1: "publicado pelo Portal do Síndico — <nome>" (metadados do arquivo no GED, gravados pela
+    -- Edge Function que publica pelo portal). Sem a marca = publicado pela administradora no app.
+    SELECT NULLIF(btrim(o.metadados ->> 'publicado_por'), '') INTO v_pub FROM public.opura_documents o WHERE o.id = v_doc.ged_document_id;
 
     RETURN jsonb_build_object(
         'encontrado',    true,
@@ -937,7 +957,8 @@ BEGIN
         'destinatario',  v_doc.destinatario_snapshot ->> 'razao_social',
         'data',          v_doc.data_documento,
         'emitido_em',    v_doc.emitido_em,
-        'sha256',        v_sha
+        'sha256',        v_sha,
+        'publicado_por', v_pub
     );
 END;
 $$;
@@ -1089,7 +1110,7 @@ SET lock_timeout = '5s';
 
 -- Tudo o que a tela do síndico precisa para montar a prévia e o PDF do edital no
 -- navegador (o síndico não lê as tabelas da org pela RLS):
---   { organizacao, condominio, sindico, assembleia, itens, modelo, fonte, edital, assinaturas }
+--   { organizacao, condominio, sindico, assembleia, itens, modelo, fonte, edital, emissao, assinaturas }
 CREATE OR REPLACE FUNCTION public.sindico_portal_edital_contexto(p_token text, p_client_id uuid, p_assembleia uuid)
  RETURNS jsonb
  LANGUAGE plpgsql
@@ -1154,6 +1175,14 @@ BEGIN
                    WHERE v_fonte ~* '^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$'
                      AND f.id = v_fonte::uuid AND f.organization_id = v_org),
         'edital', public._edital_json(v_doc),
+        -- E5 r1 ("Só o dela, e marcado"): quem emitiu o edital, pelo evento EDITAL_EMITIDO do núcleo.
+        -- por_voce = emitido pelo portal por ESTE síndico (a Edge Function só publica nesse caso).
+        'emissao', (SELECT jsonb_build_object('papel', ev.papel, 'por_voce', ev.papel = 'SINDICO' AND ev.ator = v_cli)
+                      FROM public.condominio_assembleia_eventos ev
+                     WHERE v_doc.id IS NOT NULL AND ev.assembleia_id = p_assembleia AND ev.evento = 'EDITAL_EMITIDO'
+                       AND ev.detalhe ->> 'documentoId' = v_doc.id::text
+                     ORDER BY ev.em DESC, ev.id
+                     LIMIT 1),
         'assinaturas', (SELECT coalesce(jsonb_agg(jsonb_build_object('member_id', s.member_id, 'nome', s.nome,
                                                                      'versao', s.versao, 'assinado_em', s.assinado_em)
                                                   ORDER BY s.assinado_em), '[]'::jsonb)
@@ -1679,6 +1708,104 @@ AS $$
     END;
 $$;
 
+-- ═══ BLOCO 12b — o PDF só do edital emitido (E5 r1: corrida cancelar × publicar) ═
+SET lock_timeout = '5s';
+
+-- Linha de condominio_documentos ligada a documento numerado (doc_gen_documento_id): o documento
+-- tem de estar emitido (nem RASCUNHO nem CANCELADO). FOR SHARE na linha do documento: um
+-- cancelamento em curso (FOR UPDATE) termina antes e esta linha é recusada; cancelado depois, o
+-- gatilho do cancelamento (_doc_gen_edital_assembleia) já enxerga esta linha e a tira do portal.
+-- No UPDATE, só quando o vínculo muda ou o PDF volta a ficar visível (o resto da linha de um
+-- edital cancelado continua editável — fica como histórico).
+CREATE OR REPLACE FUNCTION public._condominio_documento_do_edital()
+ RETURNS trigger
+ LANGUAGE plpgsql
+ SECURITY DEFINER
+ SET search_path TO 'public', 'pg_temp'
+AS $$
+DECLARE
+    v_status text;
+BEGIN
+    IF NEW.doc_gen_documento_id IS NULL THEN
+        RETURN NEW;
+    END IF;
+    IF TG_OP = 'UPDATE' AND NEW.doc_gen_documento_id IS NOT DISTINCT FROM OLD.doc_gen_documento_id
+       AND NOT (coalesce(NEW.visivel_portal, false) AND NOT coalesce(OLD.visivel_portal, false)) THEN
+        RETURN NEW;
+    END IF;
+    SELECT d.status INTO v_status FROM public.doc_gen_documentos d WHERE d.id = NEW.doc_gen_documento_id FOR SHARE;
+    IF v_status IS NULL OR v_status IN ('RASCUNHO', 'CANCELADO') THEN
+        RAISE EXCEPTION 'O PDF só é publicado de edital emitido (este está em rascunho ou foi cancelado): recarregue a tela.'
+            USING ERRCODE = 'P0001', HINT = 'edital_nao_publicavel';
+    END IF;
+    RETURN NEW;
+END;
+$$;
+
+DROP TRIGGER IF EXISTS trg_condominio_documento_do_edital ON public.condominio_documentos;
+CREATE TRIGGER trg_condominio_documento_do_edital
+    BEFORE INSERT OR UPDATE ON public.condominio_documentos
+    FOR EACH ROW EXECUTE FUNCTION public._condominio_documento_do_edital();
+
+-- fn_doc_gen_congelar: definição VIVA de 28/11 (pg_get_functiondef; última em
+-- aplicar_20271010000500_oficio_tramitacao.sql) com UM acréscimo, marcado "E5 r1". ROLLBACK
+-- desta parte = o corpo da 20271010000500.
+CREATE OR REPLACE FUNCTION public.fn_doc_gen_congelar()
+ RETURNS trigger
+ LANGUAGE plpgsql
+AS $function$
+DECLARE
+    v_emitindo   BOOLEAN := COALESCE(current_setting('docgen.emitindo', true), '') = 'on';
+    v_tramitando BOOLEAN := COALESCE(current_setting('docgen.tramitando', true), '') = 'on';
+    v_livres TEXT[] := ARRAY['status', 'ged_document_id', 'ged_version_id', 'resposta_esperada_ate', 'updated_at'];
+    -- O que a aprovação e o prazo mudam sem mexer no texto do rascunho.
+    v_fora_do_texto TEXT[] := ARRAY['approval_status', 'approval_chain', 'approval_required_levels', 'resposta_esperada_ate', 'updated_at'];
+BEGIN
+    IF OLD.status = 'RASCUNHO' THEN
+        -- Só a função de emissão tira um documento de RASCUNHO e dá número a ele.
+        IF NOT v_emitindo AND (
+            NEW.status IS DISTINCT FROM OLD.status
+            OR NEW.numero IS DISTINCT FROM OLD.numero
+            OR NEW.emitido_por IS DISTINCT FROM OLD.emitido_por
+            OR NEW.emitido_em IS DISTINCT FROM OLD.emitido_em
+        ) THEN
+            RAISE EXCEPTION 'O documento só é emitido pela função de emissão (número oficial).' USING ERRCODE = '42501';
+        END IF;
+        IF NOT v_emitindo AND (to_jsonb(OLD) - v_fora_do_texto) IS DISTINCT FROM (to_jsonb(NEW) - v_fora_do_texto) THEN
+            IF OLD.approval_status = 'PENDENTE' AND NEW.approval_status = 'PENDENTE' THEN
+                RAISE EXCEPTION 'Ofício em aprovação não pode ser alterado — retire da aprovação para editar.' USING ERRCODE = '42501';
+            END IF;
+            -- A aprovação era do texto anterior: alterou, volta a precisar.
+            IF OLD.approval_status = 'APROVADO' AND NEW.approval_status = 'APROVADO' THEN
+                NEW.approval_status := 'RASCUNHO';
+            END IF;
+        END IF;
+        RETURN NEW;
+    END IF;
+
+    -- Emitido em diante: o conteúdo não muda mais.
+    IF (to_jsonb(OLD) - v_livres) IS DISTINCT FROM (to_jsonb(NEW) - v_livres) THEN
+        RAISE EXCEPTION 'Documento emitido não pode ser alterado — gere uma nova revisão.' USING ERRCODE = '42501';
+    END IF;
+    -- A situação só anda pela tramitação (que valida a transição e registra o evento).
+    IF NEW.status IS DISTINCT FROM OLD.status AND NOT v_tramitando THEN
+        RAISE EXCEPTION 'A situação de um documento emitido só muda pela tramitação.' USING ERRCODE = '42501';
+    END IF;
+    -- E5 r1: documento CANCELADO não recebe arquivo no GED (cancelar × publicar: quem chega depois
+    -- do cancelamento vê CANCELADO e é recusado).
+    IF OLD.status = 'CANCELADO' AND NEW.ged_document_id IS DISTINCT FROM OLD.ged_document_id THEN
+        RAISE EXCEPTION 'O documento foi cancelado: ele não recebe mais arquivo no GED.' USING ERRCODE = '42501';
+    END IF;
+    -- O arquivo do GED é registrado uma vez; depois, só lê.
+    IF OLD.ged_document_id IS NOT NULL AND NEW.ged_document_id IS DISTINCT FROM OLD.ged_document_id THEN
+        RAISE EXCEPTION 'O arquivo do documento emitido já está registrado no GED.' USING ERRCODE = '42501';
+    END IF;
+    RETURN NEW;
+END;
+$function$;
+
+REVOKE EXECUTE ON FUNCTION public.fn_doc_gen_congelar() FROM PUBLIC, anon;
+
 -- ═══ BLOCO 13 — privilégios ══════════════════════════════════════════════════
 SET lock_timeout = '5s';
 
@@ -1695,6 +1822,7 @@ REVOKE ALL ON FUNCTION public._assembleia_edital_criar(uuid, uuid, text, text)  
 REVOKE ALL ON FUNCTION public._assembleia_vincular_edital(uuid, uuid, uuid, text)   FROM PUBLIC, anon, authenticated;
 REVOKE ALL ON FUNCTION public.fn_sindico_motivo_documento_preso(uuid)               FROM PUBLIC, anon, authenticated;
 REVOKE ALL ON FUNCTION public._edital_campo_texto(jsonb, text, integer)             FROM PUBLIC, anon, authenticated;
+REVOKE ALL ON FUNCTION public._condominio_documento_do_edital()                     FROM PUBLIC, anon, authenticated;
 
 -- Como antes (aplicar_20271010000500 / 600; ACL viva desde a 20271128410000: authenticated e service_role).
 REVOKE ALL ON FUNCTION public.doc_gen_emitir(uuid, jsonb, integer) FROM PUBLIC, anon;

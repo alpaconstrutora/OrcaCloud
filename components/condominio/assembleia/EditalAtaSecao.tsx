@@ -66,8 +66,11 @@ const Par: React.FC<{ rotulo: string; children: React.ReactNode }> = ({ rotulo, 
 const msg = mensagemDoErro;
 
 /** Caixa do portal (E5): o documento gravado; vazio → a sugestão do app em parágrafos. */
-const docInicial = (c: CampoDoEdital): DocTipTap =>
-    (c.texto.trim() && c.doc ? c.doc : c.sugestao ? docDoTexto(c.sugestao) : c.doc ?? CAMPO_VAZIO);
+const docInicial = (c: CampoDoEdital): DocTipTap => {
+    // Travado (gravado pela administração fora da gramática): o gravado, nunca a sugestão por cima.
+    if (c.travado) return c.doc ?? CAMPO_VAZIO;
+    return c.texto.trim() && c.doc ? c.doc : c.sugestao ? docDoTexto(c.sugestao) : c.doc ?? CAMPO_VAZIO;
+};
 
 /** Valores da caixa: o gravado; vazio → a sugestão do app. */
 const valoresIniciais = (e: EditalDaAssembleia | null): Record<string, ValorDoCampo> =>
@@ -284,7 +287,10 @@ export const EditalAtaSecao: React.FC<Props> = ({
             {/* Emitido: publicar o que faltou, ou cancelar para mudar a assembleia. */}
             {temEdital && edital?.estado === 'EMITIDO' && (
                 <div className="flex flex-wrap items-center gap-2">
-                    {!edital.publicado && ops.emitirEdital && (a.status === 'RASCUNHO' || a.status === 'CONVOCADA') && (
+                    {!edital.publicado && edital.naoPublicaAqui && (
+                        <p className={`${MOTIVO} basis-full`}>Publicar o edital: {edital.naoPublicaAqui}</p>
+                    )}
+                    {!edital.publicado && !edital.naoPublicaAqui && ops.emitirEdital && (a.status === 'RASCUNHO' || a.status === 'CONVOCADA') && (
                         <button type="button" onClick={publicar} disabled={ocupado} className={ac.primario}>
                             {acao === 'publicar' ? <Loader2 className="w-[15px] h-[15px] animate-spin" /> : <FileCheck2 className="w-[15px] h-[15px]" />}
                             {acao === 'publicar' ? 'Publicando...' : 'Publicar o edital'}

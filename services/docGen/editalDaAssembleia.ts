@@ -76,6 +76,11 @@ export interface EditalDaAssembleia {
      * e as frases falam com o síndico. Ausente = gestor (app).
      */
     portaDoSindico?: boolean;
+    /**
+     * E5 r1 (decisão do usuário, 28/11 — "Só o dela, e marcado"): por que ESTA porta não publica o
+     * PDF do edital emitido (o síndico só publica o que ele emitiu pelo portal). null = publica.
+     */
+    naoPublicaAqui?: string | null;
 }
 
 /**
@@ -197,7 +202,8 @@ export function situacaoDoEdital(e: EditalDaAssembleia, emitidoEmTexto?: string)
         case 'REJEITADO': return 'Rejeitado na aprovação: ajuste os dados e envie de novo.';
         case 'EMITIDO': return `Emitido ${e.numero ?? ''}${emitidoEmTexto ? ` em ${emitidoEmTexto}` : ''}`
             + (e.publicado ? '. PDF publicado nos documentos do condomínio (visível no portal).'
-                : '. O PDF ainda não foi publicado: "Publicar o edital" termina a emissão.');
+                : e.naoPublicaAqui ? `. O PDF ainda não foi publicado: ${e.naoPublicaAqui}`
+                    : '. O PDF ainda não foi publicado: "Publicar o edital" termina a emissão.');
     }
 }
 
@@ -249,6 +255,9 @@ export function motivoParaConvocar(e: EditalDaAssembleia | null, carregando: boo
     if (carregando && !e) return 'Conferindo o edital…';
     if (!e) return erro ? `Não foi possível conferir o edital (${erro}).` : null;
     if (e.estado !== 'EMITIDO') return 'Emita o edital antes de convocar (seção Edital e ata).';
+    if (!e.publicado && e.naoPublicaAqui) {
+        return `O PDF do edital ${e.numero ?? ''} ainda não foi publicado: ${e.naoPublicaAqui}`.replace('  ', ' ');
+    }
     if (!e.publicado) return `Publique o PDF do edital ${e.numero ?? ''} antes de convocar (seção Edital e ata).`.replace('  ', ' ');
     return null;
 }

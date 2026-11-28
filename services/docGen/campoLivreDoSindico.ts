@@ -20,6 +20,13 @@ import { textoDoCampo } from './editalDaAssembleia';
 
 export const LIMITE_DO_CAMPO_DO_SINDICO = 2000;
 
+/**
+ * Quantos níveis de lista cabem nos 6 níveis abaixo do doc da porta: doc › lista › item ›
+ * lista › item › parágrafo › texto. Um terceiro nível passa do limite (o editor não deixa
+ * aninhar mais; colado, o motivo diz).
+ */
+export const NIVEIS_DE_LISTA = 2;
+
 /** Frase do campo gravado pela administração fora da gramática da porta (decisão E1b r3). */
 export const MOTIVO_FORMATACAO_DA_ADMINISTRACAO =
     'Editado pela administração com formatação que o portal não altera (link, variável ou outro elemento do editor do app). '
@@ -103,8 +110,8 @@ export function caracteresNaPorta(no: unknown, pai = '', nivel = 0): number | nu
 export function motivoDoCampoNaPorta(doc: DocTipTap, rotulo: string): string | null {
     const n = caracteresNaPorta(doc);
     if (n === null) {
-        return `O campo "${rotulo}" tem formatação que o portal não grava (só parágrafo, título, listas, quebra de linha, `
-            + 'negrito, itálico, sublinhado e tachado): desfaça a última formatação.';
+        return `O campo "${rotulo}" tem formatação que o portal não grava (só parágrafo, título, listas com até `
+            + `${NIVEIS_DE_LISTA} níveis, quebra de linha, negrito, itálico, sublinhado e tachado): desfaça a última formatação.`;
     }
     if (n > LIMITE_DO_CAMPO_DO_SINDICO) {
         return `O campo "${rotulo}" passa de ${LIMITE_DO_CAMPO_DO_SINDICO.toLocaleString('pt-BR')} caracteres (tem ${n.toLocaleString('pt-BR')}).`;

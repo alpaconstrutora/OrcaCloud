@@ -5,7 +5,7 @@ import { caminhoSemTravessia } from "../_shared/caminhoSemTravessia.ts"
 import {
     BUCKET_FONTES, BUCKET_GED, VALIDADE_DA_FONTE_S, anoDe, caminhoDaPastaDoEdital, caminhoDaPublicacao, caminhoNoGed,
     caminhosDaFonte, conferirEditalDoContexto, conferirLinhaDoDocumento, ehPdf, ehUnicidade, linhaDaPublicacao, nomeDoArquivo,
-    origemDaValidacao, registroNoGed, urlDeValidacao, validarPedidoDeEdital, validarPedidoDeFonte,
+    origemDoApp, registroNoGed, urlDeValidacao, validarPedidoDeEdital, validarPedidoDeFonte,
     type ContextoDoEdital, type EditalConferido,
 } from "./regrasEdital.ts"
 
@@ -35,6 +35,12 @@ declare const Deno: { env: { get(key: string): string | undefined } };
 // (índice único): no 23505, relê a linha da outra.
 
 export interface Resposta { status: number; corpo: Record<string, unknown> }
+
+/** Recusa que já é resposta (409 de corrida com o cancelamento), não falha do servidor. */
+class Recusa extends Error {
+    constructor(public status: number, mensagem: string) { super(mensagem); }
+}
+const CANCELADO_NO_MEIO = 'O edital foi cancelado enquanto era publicado: recarregue a tela.';
 
 const falha = (status: number, erro: string, hint?: string): Resposta =>
     ({ status, corpo: hint ? { error: erro, hint } : { error: erro } });
@@ -127,6 +133,8 @@ async function arquivarNoGed(admin: Cliente, e: EditalConferido, doc: Record<str
         const { data: reg, error: erroReg } = await admin.from('doc_gen_documentos')
             .update({ ged_document_id: ged.id, ged_version_id: versaoId })
             .eq('id', e.documentoId).is('ged_document_id', null).select('id');
+        // Cancelado no meio (fn_doc_gen_congelar recusa GED em documento CANCELADO): é recusa, não 500.
+        if (erroReg?.code === '42501') throw new Recusa(409, CANCELADO_NO_MEIO);
         if (erroReg) throw new Error(`registrar no edital: ${erroReg.message}`);
         if (!reg || reg.length === 0) {
             await desfazer();
@@ -207,7 +215,8 @@ export async function publicarEdital(req: Request, form: FormData, email: string
             if (!arquivo) return falha(400, 'Envie o PDF do edital.');
             bytes = new Uint8Array(await arquivo.arrayBuffer());
             if (!ehPdf(bytes)) return falha(415, 'O arquivo enviado não é um PDF.');
-            const validacao = origemDaValidacao(req.headers.get('origin'));
+            // Origem FIXA do app (FRONTEND_URL), nunca o Origin do pedido.
+            const validacao = origemDoApp(Deno.env.get('FRONTEND_URL'));
             const registrou = await arquivarNoGed(admin, e, doc, bytes, email, validacao ? urlDeValidacao(e.documentoId, validacao) : null);
             if (!registrou) {
                 const { data: outro } = await admin.from('doc_gen_documentos').select('ged_version_id').eq('id', e.documentoId).maybeSingle();
@@ -225,6 +234,8 @@ export async function publicarEdital(req: Request, form: FormData, email: string
         if (erroLinha || !linha?.id) {
             const { error: erroLimpeza } = await admin.storage.from(BUCKET).remove([caminho]);
             if (erroLimpeza) console.warn('[sindico-portal-documentos] arquivo órfão no bucket:', caminho, erroLimpeza.message);
+            // Cancelado no meio (gatilho do PDF: edital_nao_publicavel) → recusa com a frase.
+            if (erroLinha?.hint === 'edital_nao_publicavel') throw new Recusa(409, CANCELADO_NO_MEIO);
             // Um PDF por edital (índice único): outro publicou junto → a linha dele.
             if (ehUnicidade(erroLinha)) {
                 const outra = await linhaPublicada(admin, e.documentoId);
@@ -234,12 +245,22 @@ export async function publicarEdital(req: Request, form: FormData, email: string
         }
         return { status: 200, corpo: { documentoId: linha.id } };
     } catch (err) {
+        if (err instanceof Recusa) return falha(err.status, err.message);
         console.error('[sindico-portal-documentos] publicar edital:', err);
         return falha(500, 'Erro ao publicar o edital: tente "Publicar o edital" de novo.');
     }
 }
 
 export async function fonteDoEdital(req: Request, corpo: unknown): Promise<Resposta> {
+    try {
+        return await lerFonteDoEdital(req, corpo);
+    } catch (err) {
+        console.error('[sindico-portal-documentos] fonte do edital:', err);
+        return falha(502, 'Não foi possível ler a fonte do modelo do edital: tente de novo.');
+    }
+}
+
+async function lerFonteDoEdital(req: Request, corpo: unknown): Promise<Resposta> {
     const v = validarPedidoDeFonte(corpo);
     if (!v.ok) return falha(v.status, v.erro);
     const ctx = await contextoComoChamador(req, v.pedido);

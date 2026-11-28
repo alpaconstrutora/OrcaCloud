@@ -201,7 +201,19 @@ export function editalDoPayload(p: PayloadEditalDoSindico, f: { hoje: string; em
         campos,
         pendencias,
         portaDoSindico: true,
+        naoPublicaAqui: emitido ? motivoParaNaoPublicar(p) : null,
     };
+}
+
+/**
+ * Decisão do usuário (28/11): "Só o dela, e marcado" — o síndico só publica o PDF do edital que
+ * ELE emitiu pelo portal (o banco diz, pelo evento EDITAL_EMITIDO). null = publica. Puro.
+ */
+export function motivoParaNaoPublicar(p: Pick<PayloadEditalDoSindico, 'emissao'>): string | null {
+    if (p.emissao?.por_voce === true) return null;
+    return p.emissao?.papel === 'SINDICO'
+        ? 'foi emitido por outro síndico; a administradora publica o PDF dele pelo app.'
+        : 'a administradora emitiu este edital e publica o PDF dele pelo app.';
 }
 
 /**
@@ -268,6 +280,9 @@ export async function gravarDadosDoEditalDoSindico(
     const [p, f] = await Promise.all([lerContexto(id, assembleiaId), fatos()]);
     const atual = editalDoPayload(p, f);
     if (p.edital && (versaoLida === null || Number(p.edital.versao) !== versaoLida)) throw erroComHint('edital_versao_desatualizada');
+    // A tela mostrava um rascunho (versão lida) e ele não existe mais (excluído pela administradora):
+    // recarregar — nunca recriar por trás com o que a tela tinha.
+    if (!p.edital && versaoLida !== null) throw erroComHint('edital_versao_desatualizada');
     if (atual.estado === 'SEM_MODELO') throw erroComHint('sem_modelo');
     if (atual.estado === 'EMITIDO') throw erroComHint('edital_nao_editavel');
     if (atual.estado === 'EM_APROVACAO') throw erroComHint('edital_em_aprovacao');
@@ -395,6 +410,9 @@ export async function emitirEditalDoSindico(id: IdentidadeDoSindico, assembleiaI
     if (!p.edital || p.edital.status === 'RASCUNHO') throw new Error('O edital não foi emitido: recarregue a tela.');
 
     if (!p.assembleia?.edital_documento_id) {
+        // "Só o dela": o edital da administradora (ou de outro síndico) quem publica é ela, no app.
+        const naoPublica = motivoParaNaoPublicar(p);
+        if (naoPublica) throw new Error(`O PDF do edital ${p.edital.numero ?? ''} não é publicado por aqui: ${naoPublica}`.replace('  ', ' '));
         // Já no GED = a função publica o MESMO arquivo; senão, o PDF sai daqui.
         const arquivo = p.edital.ged_document_id ? null : await pdfDoEditalDoSindico(p, id, assembleiaId);
         const documentoId = await publicarPelaFuncao(id, assembleiaId, String(p.edital.id), arquivo);

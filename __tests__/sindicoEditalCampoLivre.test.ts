@@ -78,7 +78,7 @@ describe('caracteresNaPorta = _edital_campo_texto (os casos da prova SQL)', () =
         expect(motivoDoCampoNaPorta(de(LIMITE_DO_CAMPO_DO_SINDICO), 'Convocante')).toBeNull();
         expect(motivoDoCampoNaPorta(de(2001), 'Convocante')).toBe('O campo "Convocante" passa de 2.000 caracteres (tem 2.001).');
         expect(motivoDoCampoNaPorta(JSON.parse(RECUSADOS_NA_PROVA_SQL[2]), 'Contato'))
-            .toMatch(/^O campo "Contato" tem formatação que o portal não grava/);
+            .toMatch(/^O campo "Contato" tem formatação que o portal não grava \(só parágrafo, título, listas com até 2 níveis,/);
     });
 
     it('a caixa de texto simples do gestor (docDoTexto) cabe na porta', () => {
@@ -118,6 +118,23 @@ describe('o editor do portal só produz o que a porta grava', () => {
         const json = ed.getJSON();
         expect(JSON.stringify(json)).not.toMatch(/"link"|"image"|"table"|"blockquote"|"code"|"horizontalRule"|"codeBlock"/);
         expect(caracteresNaPorta(json)).not.toBeNull();
+        ed.destroy();
+    });
+
+    it('Tab aninha a lista só até 2 níveis (o 3º passaria do limite de profundidade da porta)', () => {
+        const ed = novo();
+        ed.commands.setContent('<ul><li><p>um</p></li><li><p>dois</p></li><li><p>três</p></li></ul>');
+        const posDe = (t: string) => { let pos = -1; ed.state.doc.descendants((n, p) => { if (n.isText && n.text === t) pos = p + 1; }); return pos; };
+        ed.commands.setTextSelection(posDe('dois'));
+        ed.commands.keyboardShortcut('Tab');
+        const nivel2 = JSON.stringify(ed.getJSON());
+        expect(nivel2.match(/"bulletList"/g)).toHaveLength(2);
+        ed.commands.setTextSelection(posDe('três'));
+        ed.commands.keyboardShortcut('Tab');   // vira irmão de "dois" (2º nível)
+        ed.commands.keyboardShortcut('Tab');   // 3º nível: recusado
+        const json = ed.getJSON();
+        expect(caracteresNaPorta(json)).not.toBeNull();
+        expect(JSON.stringify(json).match(/"bulletList"/g)!.length).toBeLessThanOrEqual(2);
         ed.destroy();
     });
 

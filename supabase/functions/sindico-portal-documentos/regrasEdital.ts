@@ -15,6 +15,11 @@
 // documentos>/Editais/<ano>, tipo "Edital de assembleia", versão congelada com SHA-256 e os
 // mesmos metadados; o MESMO PDF na linha EDITAL (visível no portal, `doc_gen_documento_id`).
 // O teste confere estas cópias contra as do app (nome da pasta, perfil, nome do arquivo).
+//
+// E5 r1 — DECISÃO DO USUÁRIO (28/11): "Só o dela, e marcado". O síndico só publica o PDF do
+// edital que ELE emitiu pelo portal (`emissao.por_voce` do contexto, lido pelo banco do evento
+// EDITAL_EMITIDO); o da administradora é ela quem publica, no app (409). O GED leva a marca
+// `publicado_por: "Portal do Síndico — <nome>"`, que a validação pública mostra.
 
 import { TAMANHO_MAXIMO_BYTES, caminhoDoDocumento } from './regras.ts';
 
@@ -29,6 +34,14 @@ export const PERFIL_DO_EDITAL = { nome: 'Edital', tipoDocumento: 'Edital de asse
 export const FORMATO_PDF = 'PDF/A-2b';
 /** Validade das URLs assinadas da fonte (s): o navegador baixa na hora e gera o PDF. */
 export const VALIDADE_DA_FONTE_S = 300;
+/** Teto do corpo JSON (remover, fonte do edital): poucos campos — 64 KB sobram. */
+export const TETO_DO_JSON_BYTES = 65536;
+
+/** 413 quando o corpo JSON passa do teto (pelo Content-Length declarado ou pelo tamanho lido). */
+export function recusaDoJson(tamanho: string | number | null | undefined): { status: 413; erro: string } | null {
+    const n = typeof tamanho === 'number' ? tamanho : /^\d+$/.test((tamanho ?? '').trim()) ? Number((tamanho ?? '').trim()) : 0;
+    return n > TETO_DO_JSON_BYTES ? { status: 413, erro: 'Pedido grande demais.' } : null;
+}
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const texto = (v: unknown): string => (typeof v === 'string' ? v.trim() : '');
@@ -101,6 +114,10 @@ export interface ContextoDoEdital {
     modelo?: { id?: unknown; nome?: unknown; categoria_ged?: unknown } | null;
     edital?: Linha | null;
     fonte?: { id?: unknown; nome?: unknown; arquivos?: unknown } | null;
+    /** E5 r1: quem emitiu o edital (evento EDITAL_EMITIDO), calculado pelo banco para a sessão. */
+    emissao?: { papel?: unknown; por_voce?: unknown } | null;
+    /** O síndico da sessão (o banco resolve). */
+    sindico?: { clientId?: unknown; nome?: unknown } | null;
 }
 
 export interface EditalConferido {
@@ -114,7 +131,15 @@ export interface EditalConferido {
     nomeDoCondominio: string;
     categoriaGed: string;
     modeloNome: string;
+    /** "Portal do Síndico — <nome>": a marca do GED e da validação pública. */
+    publicadoPor: string;
 }
+
+/** A marca de quem publicou pelo portal (decisão "Só o dela, e marcado"). */
+export const marcaDoPortal = (nome: unknown): string => {
+    const n = texto(nome);
+    return n ? `Portal do Síndico — ${n}` : 'Portal do Síndico';
+};
 
 /**
  * Confere, no payload que o BANCO devolveu para a sessão de quem chamou, que o documento
@@ -143,6 +168,15 @@ export function conferirEditalDoContexto(c: ContextoDoEdital, pedido: Pick<Pedid
         || uuidOuVazio(e.organization_id) !== org) {
         return { ok: false, status: 409, erro: 'O edital não é desta assembleia, deste condomínio ou da organização que o opera.' };
     }
+    // "Só o dela": o síndico só publica o edital que ELE emitiu pelo portal (o banco diz, pelo evento).
+    if (c.emissao?.por_voce !== true) {
+        return {
+            ok: false, status: 409,
+            erro: c.emissao?.papel === 'SINDICO'
+                ? 'Este edital foi emitido por outro síndico: o PDF dele é publicado pela administradora, no app.'
+                : 'Este edital foi emitido pela administradora: só ela publica o PDF dele, pelo app.',
+        };
+    }
     const categoriaGed = texto(c.modelo?.categoria_ged);
     if (!categoriaGed) return { ok: false, status: 409, erro: 'O modelo do edital não foi encontrado: peça à administradora que confira o modelo.' };
     return {
@@ -153,6 +187,7 @@ export function conferirEditalDoContexto(c: ContextoDoEdital, pedido: Pick<Pedid
             nomeDoCondominio: nomeDoCondominioNosDocumentos(texto(c.condominio?.condominio_razao_social), texto(c.condominio?.name)),
             categoriaGed,
             modeloNome: texto(c.modelo?.nome),
+            publicadoPor: marcaDoPortal(c.sindico?.nome),
         },
     };
 }
@@ -202,11 +237,12 @@ export function urlDeValidacao(documentoId: string, origem: string): string {
 }
 
 /**
- * Origem do app para o endereço de validação gravado nos metadados do GED (o QR do PDF o
- * navegador já desenhou com a dele). Só https, ou http do localhost; o resto → ''.
+ * Origem do app para o endereço de validação gravado nos metadados do GED: a FIXA da função
+ * (`FRONTEND_URL`, a mesma das outras funções que montam link do app) — nunca o `Origin` do
+ * pedido. Só https (ou http do localhost); sem barra no fim; o resto → '' (sem endereço).
  */
-export function origemDaValidacao(origin: string | null | undefined): string {
-    const o = texto(origin);
+export function origemDoApp(frontendUrl: string | null | undefined): string {
+    const o = texto(frontendUrl).replace(/\/+$/, '');
     return /^https:\/\/[a-z0-9.-]+(:\d+)?$/i.test(o) || /^http:\/\/(localhost|127\.0\.0\.1)(:\d+)?$/i.test(o) ? o : '';
 }
 
@@ -243,7 +279,7 @@ export function registroNoGed(p: {
         status: 'ativo',
         data_emissao: texto(d.data_documento) || null,
         alerta_dias_antecedencia: 30,
-        tags: [PERFIL_DO_EDITAL.etiqueta, p.edital.numero],
+        tags: [PERFIL_DO_EDITAL.etiqueta, p.edital.numero, 'portal-do-sindico'],
         folder_id: p.pastaId,
         metadados: {
             tipo: 'EDITAL_ASSEMBLEIA',
@@ -264,8 +300,9 @@ export function registroNoGed(p: {
             anexos_no_pdf: d.anexos_no_pdf === true,
             formato: FORMATO_PDF,
             assembleia_id: p.edital.assembleiaId,
-            // Quem publicou pelo portal (o GED da administradora mostra que veio do síndico).
+            // "Só o dela, e marcado": quem publicou pelo portal — a validação pública mostra.
             publicado_pelo_portal_do_sindico: true,
+            publicado_por: p.edital.publicadoPor,
         },
     };
 }
@@ -322,8 +359,12 @@ export function caminhosDaFonte(org: string, fonte: ContextoDoEdital['fonte']): 
     const caminhos: [string, string][] = [];
     for (const [variacao, caminho] of Object.entries(arquivos)) {
         if (caminho == null || caminho === '') continue;
+        // A variação é conferida ANTES de entrar na expressão (org e id já são UUID).
+        if (!VARIACOES.includes(variacao) || typeof caminho !== 'string') {
+            return { ok: false, status: 409, erro: 'A fonte do modelo do edital está fora do lugar esperado.' };
+        }
         const esperado = new RegExp(`^${org}/fontes/${id}/${variacao}\\.(ttf|otf)$`, 'i');
-        if (!VARIACOES.includes(variacao) || typeof caminho !== 'string' || !esperado.test(caminho)) {
+        if (!esperado.test(caminho)) {
             return { ok: false, status: 409, erro: 'A fonte do modelo do edital está fora do lugar esperado.' };
         }
         caminhos.push([variacao, caminho]);

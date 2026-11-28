@@ -161,6 +161,17 @@ describe('portal: caixa "Dados do edital" com o editor limitado, no coral', () =
         expect(screen.getByRole('button', { name: 'Baixar edital' })).toBeInTheDocument();
     });
 
+    it('"Só o dela": edital da administradora emitido sem PDF — sem "Publicar o edital", o motivo à vista no card e no Convocar', async () => {
+        const motivo = 'a administradora emitiu este edital e publica o PDF dele pelo app.';
+        const ops = opsDoSindico(assembleia(), { ...EMITIDO, publicado: false, naoPublicaAqui: motivo });
+        montar(ops);
+        expect(await screen.findByText(`Publicar o edital: ${motivo}`)).toBeInTheDocument();
+        expect(screen.queryByRole('button', { name: 'Publicar o edital' })).not.toBeInTheDocument();
+        expect(screen.getByText(`O PDF do edital ED-001/2026 ainda não foi publicado: ${motivo}`)).toBeInTheDocument();
+        expect(screen.getByRole('button', { name: 'Convocar' })).toBeDisabled();
+        expect(ops.emitirEdital).not.toHaveBeenCalled();
+    });
+
     it('sem modelo: a frase manda pedir à administradora (sem atalho do modelo)', async () => {
         montar(opsDoSindico(assembleia(), edital({ estado: 'SEM_MODELO', modelo: null, campos: [] })));
         expect(await screen.findByText(/peça a ela que crie o modelo do edital/)).toBeInTheDocument();
@@ -179,6 +190,23 @@ describe('campo da administração fora da gramática da porta', () => {
         expect(travado).toHaveTextContent('Administradora Exemplo');
         expect(travado.className).toContain('text-gray-900');
         expect(within(c).getByText(MOTIVO_FORMATACAO_DA_ADMINISTRACAO)).toBeInTheDocument();
+    });
+
+    it('travado com sugestão do app: a sugestão nunca entra por cima (nada a gravar)', async () => {
+        // Gravado fora da gramática e SEM texto (só um nó que o portal não grava): o caso em que a
+        // sugestão poderia "parecer" o valor do campo.
+        const comLink: DocTipTap = { type: 'doc', content: [{ type: 'paragraph', attrs: { indent: 2 } }] };
+        const campos = [campo('convocante', 'Convocante', '', 'Sara Souza', { doc: comLink, travado: MOTIVO_FORMATACAO_DA_ADMINISTRACAO }), ...CHEIOS.slice(1)];
+        const ops = opsDoSindico(assembleia(), { ...RASCUNHO, campos });
+        montar(ops);
+        const c = await caixa();
+        expect(within(c).getByRole('button', { name: 'Dados do edital gravados' })).toBeDisabled();
+        expect(within(c).queryByText('Sugestão do app (ainda não gravada).')).not.toBeInTheDocument();
+        // Gravar outro campo manda o travado como está gravado (o serviço o deixa de fora), nunca a sugestão.
+        fireEvent.change(within(c).getByRole('textbox', { name: 'Telefone e e-mail' }), { target: { value: '(35) 9 9999-0000' } });
+        fireEvent.click(within(c).getByRole('button', { name: 'Gravar dados do edital' }));
+        await waitFor(() => expect(ops.gravarDadosDoEdital).toHaveBeenCalledTimes(1));
+        expect((ops.gravarDadosDoEdital as ReturnType<typeof vi.fn>).mock.calls[0][1].convocante).toEqual(comLink);
     });
 });
 

@@ -13,7 +13,8 @@ vi.mock('../lib/supabase', () => {
 import {
     BUCKET_FONTES, CATEGORIA_EDITAL, FORMATO_PDF, PERFIL_DO_EDITAL, anoDe, caminhoDaPastaDoEdital, caminhoDaPublicacao, caminhoNoGed,
     caminhosDaFonte, conferirEditalDoContexto, conferirLinhaDoDocumento, ehPdf, ehUnicidade, linhaDaPublicacao, nomeDoArquivo,
-    nomeDoCondominioNosDocumentos, origemDaValidacao, registroNoGed, urlDeValidacao, validarPedidoDeEdital, validarPedidoDeFonte,
+    nomeDoCondominioNosDocumentos, origemDoApp, recusaDoJson, registroNoGed, urlDeValidacao, validarPedidoDeEdital, validarPedidoDeFonte,
+    TETO_DO_JSON_BYTES,
     type ContextoDoEdital, type EditalConferido,
 } from '../supabase/functions/sindico-portal-documentos/regrasEdital';
 import { BUCKET, TAMANHO_MAXIMO_BYTES } from '../supabase/functions/sindico-portal-documentos/regras';
@@ -40,6 +41,8 @@ const contexto = (over: Partial<ContextoDoEdital> = {}, edital: Record<string, u
     condominio: { id: EMP, name: 'Bella Vista', condominio_razao_social: 'Condomínio Bella Vista' },
     assembleia: { id: ASS, empreendimento_id: EMP, titulo: 'Instalação', status: 'RASCUNHO' },
     modelo: { id: 'm1', nome: 'Edital de assembleia', categoria_ged: 'administrativo' },
+    sindico: { clientId: 'cli', nome: 'Sara Souza' },
+    emissao: { papel: 'SINDICO', por_voce: true },
     edital: {
         id: DOC, tipo_documental: 'EDITAL_ASSEMBLEIA', status: 'EMITIDO', numero: 'ED-001/2026', organization_id: ORG,
         empreendimento_id: EMP, assembleia_id: ASS, ...edital,
@@ -80,6 +83,7 @@ describe('conferirEditalDoContexto — o edital EMITIDO desta assembleia, org do
         expect(conferirEditalDoContexto(contexto(), pedido)).toEqual({ ok: true, edital: {
             org: ORG, empreendimentoId: EMP, assembleiaId: ASS, documentoId: DOC, numero: 'ED-001/2026', titulo: 'Instalação',
             nomeDoCondominio: 'Condomínio Bella Vista', categoriaGed: 'administrativo', modeloNome: 'Edital de assembleia',
+            publicadoPor: 'Portal do Síndico — Sara Souza',
         } });
         const semRazao = contexto({ condominio: { id: EMP, name: 'Bella Vista', condominio_razao_social: null } });
         expect(conferirEditalDoContexto(semRazao, pedido)).toMatchObject({ ok: true, edital: { nomeDoCondominio: 'Bella Vista' } });
@@ -99,8 +103,19 @@ describe('conferirEditalDoContexto — o edital EMITIDO desta assembleia, org do
         ['outra assembleia no payload', contexto({ assembleia: { id: DOC, empreendimento_id: EMP } }), 403],
         ['sem organização', contexto({ organizacao: null }), 403],
         ['modelo sem categoria do GED', contexto({ modelo: { id: 'm1', categoria_ged: null } }), 409],
+        ['emitido pela administradora', contexto({ emissao: { papel: 'GESTOR', por_voce: false } }), 409],
+        ['emitido por outro síndico', contexto({ emissao: { papel: 'SINDICO', por_voce: false } }), 409],
+        ['sem a emissão no contexto', contexto({ emissao: null }), 409],
+        ['por_voce que não é booleano', contexto({ emissao: { papel: 'SINDICO', por_voce: 'true' } }), 409],
     ])('recusa %s', (_n, c, status) => {
         expect(conferirEditalDoContexto(c, pedido)).toMatchObject({ ok: false, status });
+    });
+
+    it('"Só o dela": a frase diz quem publica o edital da administradora (e o de outro síndico)', () => {
+        expect(conferirEditalDoContexto(contexto({ emissao: { papel: 'GESTOR', por_voce: false } }), pedido))
+            .toMatchObject({ erro: 'Este edital foi emitido pela administradora: só ela publica o PDF dele, pelo app.' });
+        expect(conferirEditalDoContexto(contexto({ emissao: { papel: 'SINDICO', por_voce: false } }), pedido))
+            .toMatchObject({ erro: /emitido por outro síndico/ });
     });
 
     it('a linha relida pela service_role tem de ser a mesma conferida', () => {
@@ -141,8 +156,9 @@ describe('o mesmo arquivamento do gestor (cópias conferidas contra o app)', () 
         expect(r).toMatchObject({
             organization_id: ORG, nome: 'Edital ED-001/2026', criado_por: 'sara@exemplo.com', descricao: 'Convocação — Instalação',
             categoria: 'administrativo', tipo_documento: 'Edital de assembleia', status: 'ativo', data_emissao: '2026-11-28',
-            tags: ['edital', 'ED-001/2026'], folder_id: 'p1',
+            tags: ['edital', 'ED-001/2026', 'portal-do-sindico'], folder_id: 'p1',
             metadados: { tipo: 'EDITAL_ASSEMBLEIA', doc_gen_documento_id: DOC, numero: 'ED-001/2026', assembleia_id: ASS,
+                publicado_por: 'Portal do Síndico — Sara Souza', publicado_pelo_portal_do_sindico: true,
                 formato: 'PDF/A-2b', destinatario: 'Condôminos do Condomínio Bella Vista', modelo: 'Edital de assembleia',
                 validacao: `https://app.exemplo/publico/validar-documento/${DOC}` },
         });
@@ -161,14 +177,23 @@ describe('o mesmo arquivamento do gestor (cópias conferidas contra o app)', () 
         expect(ehUnicidade({ code: '23514' })).toBe(false);
     });
 
-    it('caminho no GED só com UUIDs conferidos; origem da validação só https (ou localhost)', () => {
+    it('caminho no GED só com UUIDs conferidos; origem da validação = a FIXA (FRONTEND_URL), nunca o pedido', () => {
         expect(caminhoNoGed(ORG, DOC, EMP, 'ED-001-2026.pdf')).toBe(`${ORG}/${DOC}/${EMP}_ED-001-2026.pdf`);
         expect(() => caminhoNoGed('../x', DOC, EMP, 'a.pdf')).toThrow();
-        expect(origemDaValidacao('https://app.opura.com.br')).toBe('https://app.opura.com.br');
-        expect(origemDaValidacao('http://localhost:5173')).toBe('http://localhost:5173');
-        expect(origemDaValidacao('javascript:alert(1)')).toBe('');
-        expect(origemDaValidacao('http://evil.invalid')).toBe('');
-        expect(origemDaValidacao(null)).toBe('');
+        expect(origemDoApp('https://app.opura.com.br/')).toBe('https://app.opura.com.br');
+        expect(origemDoApp('http://localhost:5173')).toBe('http://localhost:5173');
+        expect(origemDoApp('javascript:alert(1)')).toBe('');
+        expect(origemDoApp('http://evil.invalid')).toBe('');
+        expect(origemDoApp(undefined)).toBe('');
+    });
+
+    it('teto do JSON: 64 KB, pelo Content-Length ou pelo tamanho lido', () => {
+        expect(TETO_DO_JSON_BYTES).toBe(65536);
+        expect(recusaDoJson('65536')).toBeNull();
+        expect(recusaDoJson('65537')).toMatchObject({ status: 413 });
+        expect(recusaDoJson(70000)).toMatchObject({ status: 413 });
+        expect(recusaDoJson(null)).toBeNull();
+        expect(recusaDoJson('lixo')).toBeNull();
     });
 });
 
@@ -191,6 +216,7 @@ describe('fonte do modelo (URLs assinadas)', () => {
             { normal: `${ORG}/fontes/${FONTE}/bold.ttf` },                     // variação trocada
             { normal: `${ORG}/assinaturas/${FONTE}/normal.ttf` },              // outra pasta
             { normal: `${ORG}/fontes/${FONTE}/normal.ttf`, extra: 'x' },       // variação inexistente
+            { normal: `${ORG}/fontes/${FONTE}/normal.ttf`, '.*': `${ORG}/fontes/${FONTE}/x.ttf` }, // variação que seria regex
             { bold: `${ORG}/fontes/${FONTE}/bold.ttf` },                       // sem Regular
         ]) {
             expect(caminhosDaFonte(ORG, { id: FONTE, nome: 'x', arquivos: ruim })).toMatchObject({ ok: false, status: 409 });
@@ -209,6 +235,12 @@ describe('o portão do edital está no código (REGRA #7, pergunta 3)', () => {
         const usuario = index.indexOf('await exigirUsuario(req)');
         expect(usuario).toBeGreaterThan(0);
         expect(index.indexOf('await fonteDoEdital(req')).toBeGreaterThan(usuario);
+        // JSON: o teto vem ANTES de ler o corpo (clone) e de qualquer ação.
+        const teto = index.indexOf("recusaDoJson(req.headers.get('content-length'))");
+        expect(teto).toBeGreaterThan(usuario);
+        expect(index.indexOf('req.clone().text()')).toBeGreaterThan(teto);
+        expect(index.indexOf('await fonteDoEdital(req')).toBeGreaterThan(teto);
+        expect(index.indexOf('return await removerDocumento(req)')).toBeGreaterThan(teto);
         const publicar = index.indexOf('await publicarEdital(req, form, usuario.email)');
         expect(publicar).toBeGreaterThan(index.indexOf("recusaPeloTamanhoDoCorpo(req.headers.get('content-length'))"));
         expect(publicar).toBeGreaterThan(index.indexOf('await req.formData()'));
@@ -244,5 +276,12 @@ describe('o portão do edital está no código (REGRA #7, pergunta 3)', () => {
         expect(t.indexOf('createClient(supabaseUrl, serviceRoleKey')).toBeGreaterThan(t.indexOf('await contextoComoChamador(req, v.pedido)'));
         expect(t.indexOf('caminhosDaFonte(org, ctx.contexto.fonte)')).toBeLessThan(t.indexOf('createSignedUrls'));
         expect(edital).toMatch(/\.eq\('id', e\.documentoId\)\.is\('ged_document_id', null\)/);
+        // Erro na fonte é resposta tratada, não 500 sem corpo.
+        expect(t).toMatch(/try \{\s*return await lerFonteDoEdital\(req, corpo\);\s*\} catch/);
+    });
+
+    it('a origem do endereço de validação é a fixa da função, nunca o Origin do pedido', () => {
+        expect(edital).toMatch(/origemDoApp\(Deno\.env\.get\('FRONTEND_URL'\)\)/);
+        expect(edital).not.toMatch(/headers\.get\('origin'\)/i);
     });
 });

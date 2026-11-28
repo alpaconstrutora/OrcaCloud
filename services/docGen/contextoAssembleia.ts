@@ -67,6 +67,11 @@ export interface PayloadEditalDoSindico {
     modelo: LinhaCrua | null;
     fonte: { id: string; nome: string; arquivos: Record<string, string> } | null;
     edital: LinhaCrua | null;
+    /**
+     * E5 r1: quem emitiu o edital (evento EDITAL_EMITIDO): `por_voce` = este síndico, pelo portal.
+     * Ausente/nulo = sem edital emitido (ou payload de antes da E5 r1).
+     */
+    emissao?: { papel: string; por_voce: boolean } | null;
     assinaturas: { member_id: string; nome: string; versao: number; assinado_em: string }[];
 }
 

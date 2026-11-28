@@ -359,6 +359,21 @@ BEGIN
         'cancelar o edital desliga o PDF publicado da assembleia');
     PERFORM pg_temp.confere((SELECT visivel_portal FROM public.condominio_documentos WHERE id = pdf1) IS FALSE,
         'cancelar o edital tira o PDF dele do portal (e não o apaga)');
+    -- E5 r1 (cancelar × publicar): PDF de edital cancelado não volta ao portal nem entra outro.
+    v := pg_temp.au(m, format('UPDATE public.condominio_documentos SET visivel_portal = true WHERE id = %L RETURNING id::text', pdf1));
+    PERFORM pg_temp.confere(v LIKE 'P0001|edital_nao_publicavel|%', 'r1: PDF de edital cancelado não volta ao portal (veio ' || v || ')');
+    v := pg_temp.au(m, format('UPDATE public.condominio_documentos SET titulo = %L WHERE id = %L RETURNING id::text', 'Edital ED-001 (cancelado)', pdf1));
+    PERFORM pg_temp.confere(v LIKE 'ok:%', 'r1: a linha de edital cancelado segue editável como histórico (veio ' || v || ')');
+    DELETE FROM public.condominio_documentos WHERE id = pdf1;   -- abre espaço no índice único: a recusa tem de vir do gatilho
+    v := pg_temp.au(m, format('INSERT INTO public.condominio_documentos (empreendimento_id, organization_id, titulo, categoria, url, doc_gen_documento_id) '
+        || 'VALUES (%L, %L, ''Cancelado'', ''EDITAL'', ''https://exemplo.invalid/c.pdf'', %L) RETURNING id::text', e, org_x, ed1));
+    PERFORM pg_temp.confere(v LIKE 'P0001|edital_nao_publicavel|%', 'r1: publicar PDF de edital cancelado recusado (veio ' || v || ')');
+    v := pg_temp.como(NULL, 'service_role', format('INSERT INTO public.condominio_documentos (empreendimento_id, organization_id, titulo, categoria, url, doc_gen_documento_id) '
+        || 'VALUES (%L, %L, ''Cancelado'', ''EDITAL'', ''https://exemplo.invalid/c.pdf'', %L) RETURNING id::text', e, org_x, ed1));
+    PERFORM pg_temp.confere(v LIKE 'P0001|edital_nao_publicavel|%', 'r1: nem a service_role publica PDF de edital cancelado (veio ' || v || ')');
+    INSERT INTO public.opura_documents (organization_id, nome, categoria) VALUES (org_x, 'GED cancelado', 'juridico') RETURNING id INTO x;
+    v := pg_temp.como(NULL, 'service_role', format('UPDATE public.doc_gen_documentos SET ged_document_id = %L WHERE id = %L RETURNING id::text', x, ed1));
+    PERFORM pg_temp.confere(v LIKE '42501|%cancelado%', 'r1: edital cancelado não recebe arquivo no GED (veio ' || v || ')');
     v := pg_temp.au(s, format(salvar, NULL, c_s, ed1, '{}', 1));
     PERFORM pg_temp.confere(v LIKE 'P0001|edital_nao_editavel|%cancelado%', 'síndico: salvar edital cancelado recusado (veio ' || v || ')');
     v := pg_temp.au(m, format('UPDATE public.condominio_assembleias SET titulo = %L WHERE id = %L RETURNING id::text', 'Eleição e obras', a));
@@ -371,6 +386,9 @@ BEGIN
     j := pg_temp.ok(m, format('SELECT public.condominio_assembleia_edital_criar(%L)::text', a), 'novo edital depois do cancelado')::jsonb;
     ed2 := (j ->> 'id')::uuid;
     PERFORM pg_temp.confere(ed2 <> ed1 AND j ->> 'assunto' = 'Convocação — Eleição e obras', 'novo edital com o título novo (veio ' || j::text || ')');
+    v := pg_temp.au(m, format('INSERT INTO public.condominio_documentos (empreendimento_id, organization_id, titulo, categoria, url, doc_gen_documento_id) '
+        || 'VALUES (%L, %L, ''Rascunho'', ''EDITAL'', ''https://exemplo.invalid/r.pdf'', %L) RETURNING id::text', e, org_x, ed2));
+    PERFORM pg_temp.confere(v LIKE 'P0001|edital_nao_publicavel|%', 'r1: PDF de edital em rascunho recusado (veio ' || v || ')');
     -- E1b: a exigência é a da criação. Ligar no modelo DEPOIS não muda o edital já criado.
     UPDATE public.doc_gen_modelos SET exige_aprovacao = true WHERE id = mod_ed;
     PERFORM pg_temp.confere((SELECT exige_aprovacao FROM public.doc_gen_documentos WHERE id = ed2) IS FALSE,
@@ -608,6 +626,21 @@ BEGIN
         'emissão do síndico: evento EDITAL_EMITIDO SINDICO + emitido_por = e-mail do síndico');
     j := pg_temp.ok(s, format('SELECT public.sindico_portal_edital_emitir(NULL, %L, %L)::text', c_s, sa), 'síndico: emitir de novo')::jsonb;
     PERFORM pg_temp.confere(j ->> 'numero' = 'ED-003/' || ano, 'emitir do síndico é idempotente');
+    -- E5 r1 ("Só o dela, e marcado"): o contexto diz quem emitiu, pelo evento EDITAL_EMITIDO.
+    j := pg_temp.ok(s, format('SELECT public.sindico_portal_edital_contexto(NULL, %L, %L)::text', c_s, sa), 'r1: contexto do edital do síndico')::jsonb;
+    PERFORM pg_temp.confere(j -> 'emissao' = '{"papel":"SINDICO","por_voce":true}'::jsonb,
+        'r1: edital emitido pela síndica → emissao {SINDICO, por_voce} (veio ' || coalesce(j ->> 'emissao', 'null') || ')');
+    j := pg_temp.ok(s, format('SELECT public.sindico_portal_edital_contexto(NULL, %L, %L)::text', c_s, a), 'r1: contexto do edital do gestor')::jsonb;
+    PERFORM pg_temp.confere(j -> 'emissao' = '{"papel":"GESTOR","por_voce":false}'::jsonb AND j -> 'edital' ->> 'id' = ed2::text,
+        'r1: edital emitido pela administradora → emissao {GESTOR, não é seu} (veio ' || coalesce(j ->> 'emissao', 'null') || ')');
+    -- A marca do GED aparece na validação pública; sem ela (publicado pela administradora), nada.
+    INSERT INTO public.opura_documents (organization_id, nome, categoria, metadados)
+    VALUES (org_x, 'Edital ED-003', 'juridico', '{"publicado_por":"Portal do Síndico — Sara Síndica E1"}'::jsonb) RETURNING id INTO x;
+    v := pg_temp.como(NULL, 'service_role', format('UPDATE public.doc_gen_documentos SET ged_document_id = %L WHERE id = %L AND ged_document_id IS NULL RETURNING id::text', x, ed3));
+    PERFORM pg_temp.confere(v LIKE 'ok:%', 'r1: service_role registra o GED do edital emitido (veio ' || v || ')');
+    PERFORM pg_temp.confere(public.doc_gen_validar(ed3) ->> 'publicado_por' = 'Portal do Síndico — Sara Síndica E1'
+                        AND public.doc_gen_validar(ed2) ->> 'publicado_por' IS NULL,
+        'r1: validação pública mostra "publicado pelo Portal do Síndico — <nome>" (e nada no da administradora)');
     v := pg_temp.au(s, format(salvar, NULL, c_s, ed3, jsonb_build_object('convocante', txt_contato), 4));
     PERFORM pg_temp.confere(v LIKE 'P0001|edital_nao_editavel|%já foi emitido (ED-003/%', 'síndico: salvar edital emitido recusado (veio ' || v || ')');
     v := pg_temp.au(s, format('SELECT public.sindico_portal_assembleia_salvar_itens(NULL, %L, %L, %L::jsonb)::text',
@@ -640,6 +673,9 @@ BEGIN
     PERFORM pg_temp.confere(v LIKE 'P0001|sem_edital|%', 'síndico: convocar sem edital → sem_edital (veio ' || v || ')');
     v := pg_temp.au(s, format('SELECT public.sindico_portal_edital_emitir(NULL, %L, %L)::text', c_s, sb));
     PERFORM pg_temp.confere(v LIKE 'P0001|sem_edital|%', 'síndico: emitir sem criar → sem_edital (veio ' || v || ')');
+    j := pg_temp.ok(s, format('SELECT public.sindico_portal_edital_contexto(NULL, %L, %L)::text', c_s, sb), 'r1: contexto sem edital')::jsonb;
+    PERFORM pg_temp.confere(j -> 'emissao' = 'null'::jsonb OR NOT j ? 'emissao' OR j ->> 'emissao' IS NULL,
+        'r1: sem edital → emissao nula (veio ' || coalesce(j ->> 'emissao', 'null') || ')');
 
     -- ═══ E1b r2: o rascunho do edital acompanha a assembleia (achado 1) ═════
     UPDATE public.doc_gen_modelos SET exige_aprovacao = false, exige_assinatura = false WHERE id = mod_ed;

@@ -473,6 +473,8 @@ const FRASE_DO_HINT: Record<string, string> = {
     edital_conteudo_invalido: 'Os dados do edital não vieram no formato esperado: confira os campos e tente de novo.',
     edital_impede_mudar_predio: 'Esta assembleia já tem edital: para mudar o condomínio, cancele o edital antes (se for rascunho, use "Excluir rascunho do edital" na seção Edital e ata da assembleia).',
     edital_versao_desatualizada: 'O edital foi alterado depois que você abriu a tela: recarregue para ver a versão atual antes de gravar.',
+    // E5 r1 — gatilho do PDF publicado (cancelar × publicar).
+    edital_nao_publicavel: 'O PDF só é publicado de edital emitido (este está em rascunho ou foi cancelado): recarregue a tela.',
 };
 
 /** Excluir o aviso da convocação ou a ata (ON DELETE SET NULL) — a frase do banco é a certa. */

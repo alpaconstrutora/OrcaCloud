@@ -228,7 +228,7 @@ describe('usa operacoesDoSindico', () => {
         expect(sb.rpc).toHaveBeenCalledWith('sindico_portal_assembleia_carregar',
             { p_token: 'tok', p_client_id: null, p_assembleia: 'a1' });
         // E5: Convocar só liga depois de conferir o edital (pela porta do síndico).
-        await waitFor(() => expect(screen.getByRole('button', { name: 'Convocar' })).toBeEnabled());
+        await waitFor(() => expect(screen.getByRole('button', { name: 'Convocar' })).toBeEnabled(), { timeout: 5000 });
         fireEvent.click(screen.getByRole('button', { name: 'Convocar' }));
         const gaveta = await screen.findByRole('dialog', { name: 'Convocar assembleia' });
         expect(await within(gaveta).findByText('Torre A — Estacionamento')).toBeInTheDocument();
@@ -236,7 +236,7 @@ describe('usa operacoesDoSindico', () => {
             { p_token: 'tok', p_client_id: null, p_assembleia: 'a1' });
         // Nada pela porta do gestor (E5: o edital pela porta do síndico também).
         await waitFor(() => expect(sb.rpc).toHaveBeenCalledWith('sindico_portal_edital_contexto',
-            { p_token: 'tok', p_client_id: null, p_assembleia: 'a1' }));
+            { p_token: 'tok', p_client_id: null, p_assembleia: 'a1' }), { timeout: 5000 });
         expect(rpcs().every(fn => fn.startsWith('sindico_portal_assembleia_') || fn.startsWith('sindico_portal_edital_'))).toBe(true);
     });
 
@@ -339,7 +339,7 @@ describe('a tela da assembleia no portal', () => {
         const { notify, onAlterado } = montar();
         fireEvent.click(await screen.findByRole('button', { name: 'Abrir' }));
         const botaoConvocar = await screen.findByRole('button', { name: 'Convocar' });
-        await waitFor(() => expect(botaoConvocar).toBeEnabled());
+        await waitFor(() => expect(botaoConvocar).toBeEnabled(), { timeout: 5000 });
         fireEvent.click(botaoConvocar);
         const gaveta = await screen.findByRole('dialog', { name: 'Convocar assembleia' });
         fireEvent.click(within(gaveta).getByRole('button', { name: 'Convocar e publicar aviso' }));

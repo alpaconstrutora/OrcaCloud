@@ -79,6 +79,8 @@ export interface ValidacaoPublica {
     data?: string | null;
     emitido_em?: string | null;
     sha256?: string | null;
+    /** E5 r1: "Portal do Síndico — <nome>" quando o PDF foi publicado pelo portal (metadados do GED). */
+    publicado_por?: string | null;
 }
 
 export async function validarDocumentoPublico(documentoId: string): Promise<ValidacaoPublica> {

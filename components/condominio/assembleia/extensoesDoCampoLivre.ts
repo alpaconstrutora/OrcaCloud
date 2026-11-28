@@ -8,11 +8,22 @@
 // O item de lista é o do TipTap com o conteúdo da porta (`parágrafo (lista)*`): o do StarterKit
 // aceita qualquer bloco (`paragraph block*`), e um título dentro de item seria recusado no banco.
 // O nó a mais no fim (trailingNode) fica desligado: ele mudaria o campo sem o síndico digitar.
+// Aninhamento: até NIVEIS_DE_LISTA níveis (o limite de profundidade da porta); colar mais fundo
+// cai no motivo à vista (motivoDoCampoNaPorta cita o limite).
 // O teste (__tests__/sindicoEditalCampoLivre.test.ts) roda os comandos do editor e confere o
 // JSON contra `caracteresNaPorta` — o espelho da gramática do banco.
 
 import { Node, mergeAttributes } from '@tiptap/core';
 import StarterKit from '@tiptap/starter-kit';
+import { NIVEIS_DE_LISTA } from '../../../services/docGen/campoLivreDoSindico';
+
+/** Quantos itens de lista há em volta do cursor (1 = lista de primeiro nível). */
+function nivelDaLista(estado: { selection: { $from: { depth: number; node: (d: number) => { type: { name: string } } } } }): number {
+    const $from = estado.selection.$from;
+    let n = 0;
+    for (let d = $from.depth; d > 0; d--) if ($from.node(d).type.name === 'listItem') n++;
+    return n;
+}
 
 const ItemDaLista = Node.create({
     name: 'listItem',
@@ -27,7 +38,8 @@ const ItemDaLista = Node.create({
     addKeyboardShortcuts() {
         return {
             Enter: () => this.editor.commands.splitListItem(this.name),
-            Tab: () => this.editor.commands.sinkListItem(this.name),
+            // Aninhar só até o que a porta grava (NIVEIS_DE_LISTA); além disso, Tab não faz nada.
+            Tab: () => (nivelDaLista(this.editor.state) >= NIVEIS_DE_LISTA ? true : this.editor.commands.sinkListItem(this.name)),
             'Shift-Tab': () => this.editor.commands.liftListItem(this.name),
         };
     },

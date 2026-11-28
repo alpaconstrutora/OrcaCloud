@@ -139,6 +139,8 @@ describe('traduzirErroAssembleia — demais HINTs do banco', () => {
         'edital_invalido', 'edital_documento_invalido', 'edital_de_assembleia_convocada',
         // E1b (porta do síndico para os campos livres)
         'edital_nao_editavel', 'edital_conteudo_invalido', 'edital_versao_desatualizada',
+        // E5 r1: gatilho do PDF publicado (cancelar × publicar).
+        'edital_nao_publicavel',
         // E1b r2 (revisão adversarial)
         'edital_impede_mudar_predio',
     ];

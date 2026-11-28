@@ -5,6 +5,7 @@ import { createClient } from "https://esm.sh/@supabase/supabase-js@2"
 import { exigirUsuario, respostaDeErro } from "../_shared/auth.ts"
 import { BUCKET, caminhoDoDocumento, descricaoDoEnvio, recusaPeloTamanhoDoCorpo, validarPedido, validarRemocao } from "./regras.ts"
 import { fonteDoEdital, publicarEdital, type Resposta } from "./edital.ts"
+import { recusaDoJson } from "./regrasEdital.ts"
 
 declare const Deno: { env: { get(key: string): string | undefined } };
 
@@ -62,8 +63,15 @@ serve(async (req: Request) => {
     if (!usuario.ok) return respostaDeErro(usuario, corsHeaders);
 
     if ((req.headers.get('content-type') || '').toLowerCase().startsWith('application/json')) {
+        // Teto do JSON (64 KB) ANTES de ler: pelo Content-Length declarado e, sem ele, pelo lido.
+        const grandeJson = recusaDoJson(req.headers.get('content-length'));
+        if (grandeJson) return json({ error: grandeJson.erro }, grandeJson.status);
         // A ação decide; o corpo é lido de novo por quem atende (clone).
-        const espiada = await req.clone().json().catch(() => null) as { acao?: unknown } | null;
+        const bruto = await req.clone().text().catch(() => '');
+        const lidoGrande = recusaDoJson(new TextEncoder().encode(bruto).length);
+        if (lidoGrande) return json({ error: lidoGrande.erro }, lidoGrande.status);
+        let espiada: { acao?: unknown } | null = null;
+        try { espiada = JSON.parse(bruto); } catch { espiada = null; }
         if (espiada?.acao === 'fonte_do_edital') return respostaDoEdital(await fonteDoEdital(req, espiada));
         return await removerDocumento(req);
     }

@@ -99,6 +99,16 @@ describe('CONTEUDO_PADRAO_EDITAL', () => {
         ]) expect(json, trecho).toContain(trecho);
     });
 
+    it('o número do edital sai impresso logo abaixo do título (prova real de 28/11: ED-0001/2026 não aparecia no PDF)', () => {
+        const ctx = contextoDeExemplo();
+        ctx.documento = { ...(ctx.documento ?? {}), numero: 'ED-0007/2026' } as typeof ctx.documento;
+        expect(chavesDoModelo(CONTEUDO_PADRAO_EDITAL)).toContain('documento.numero');
+        const json = render(ctx);
+        expect(json).toContain('Edital nº ');
+        expect(json).toContain('ED-0007/2026');
+        expect(json.indexOf('ED-0007/2026')).toBeLessThan(json.indexOf('Condomínio Residencial Central'));
+    });
+
     it('sem CNPJ e sem link: as linhas condicionais somem (nada de [[condominio.cnpj]] nem "Transmissão:")', () => {
         const ctx = contextoDeExemplo();
         ctx.empreendimento = { ...ctx.empreendimento!, condominio_cnpj: null } as typeof ctx.empreendimento;

@@ -56,6 +56,9 @@ export const CONTEUDO_PADRAO_EDITAL: DocTipTap = {
     type: 'doc',
     content: [
         h(1, [texto('Edital de convocação')], 'center'),
+        // Documento numerado: o número (ED-nnnn/ano) sai impresso — no rascunho/prévia vem o
+        // marcador do rascunho (previa.ts), na emissão o número reservado pelo banco.
+        p([texto('Edital nº ', true), v('documento.numero')], 'center'),
         p([v('assembleia.tipo'), texto(' — '), v('assembleia.titulo')], 'center'),
 
         p([texto('Condomínio: ', true), v('condominio.nome')]),

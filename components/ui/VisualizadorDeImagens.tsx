@@ -1,5 +1,5 @@
 import React from 'react';
-import { ChevronLeft, ChevronRight, ExternalLink, X } from 'lucide-react';
+import { ChevronLeft, ChevronRight, Download, ExternalLink, Play, X } from 'lucide-react';
 import { Modal } from './modal';
 
 /**
@@ -8,10 +8,37 @@ import { Modal } from './modal';
  * `espelho3d/DecoradoDaUnidade`: setas na tela e no teclado (← →), Esc fecha, "2 de 5" e miniaturas. A imagem cabe
  * inteira (object-contain) — planta é desenho técnico, cortar a borda esconde cota. "Abrir em tamanho real" leva ao
  * arquivo original numa aba nova, para quem precisa ler o detalhe da planta.
+ *
+ * Tour virtual (T8, 28/11/2026, pedido: "ao clicar na imagem ela deveria amplicar … O mesmo acontece para os videis";
+ * "Ao abrir criar botão de baixar"): o item pode ser VÍDEO (toca com controles) e `baixar` liga o botão "Baixar".
+ * Quem não liga (Portal do Investidor) continua igual.
  */
 export interface ImagemDoVisualizador {
     url: string;
     legenda?: string | null;
+    /** Sem tipo = imagem. */
+    tipo?: 'IMAGEM' | 'VIDEO';
+}
+
+/**
+ * O link que BAIXA o arquivo em vez de abrir: a URL pública do Supabase Storage com `?download=<nome>` volta como
+ * anexo (`<a download>` não vale para outro domínio). O nome = a legenda, sem o que o Windows recusa, + a extensão.
+ */
+export function urlParaBaixar(url: string, legenda?: string | null): string {
+    const ext = (url.split('?')[0].match(/\.([a-z0-9]{2,5})$/i)?.[1] ?? '').toLowerCase();
+    const base = (legenda ?? '').replace(/[\\/:*?"<>|]+/g, ' ').replace(/\s+/g, ' ').trim() || 'arquivo';
+    const nome = ext ? `${base}.${ext}` : base;
+    return `${url}${url.includes('?') ? '&' : '?'}download=${encodeURIComponent(nome)}`;
+}
+
+/** Baixa o arquivo pelo `urlParaBaixar` — para botões (um link temporário; botão dentro de `<a>` é HTML inválido). */
+export function baixarArquivo(url: string, legenda?: string | null): void {
+    const a = document.createElement('a');
+    a.href = urlParaBaixar(url, legenda);
+    a.rel = 'noopener';
+    document.body.appendChild(a);
+    a.click();
+    a.remove();
 }
 
 export const VisualizadorDeImagens: React.FC<{
@@ -19,7 +46,9 @@ export const VisualizadorDeImagens: React.FC<{
     /** Índice da imagem clicada. */
     inicial: number;
     onFechar: () => void;
-}> = ({ imagens, inicial, onFechar }) => {
+    /** Mostra o botão "Baixar" (o arquivo, com a legenda como nome). */
+    baixar?: boolean;
+}> = ({ imagens, inicial, onFechar, baixar }) => {
     const total = imagens.length;
     const [atual, setAtual] = React.useState(() => Math.min(Math.max(inicial, 0), Math.max(total - 1, 0)));
     const ir = React.useCallback((passo: number) => setAtual((i) => (i + passo + total) % total), [total]);
@@ -47,6 +76,16 @@ export const VisualizadorDeImagens: React.FC<{
                     {total > 1 && <span className="font-normal text-gray-500 tabular-nums" data-testid="visualizador-posicao"> · {atual + 1} de {total}</span>}
                 </p>
                 <div className="flex items-center gap-1 shrink-0">
+                    {baixar && (
+                        <a
+                            href={urlParaBaixar(imagem.url, titulo)}
+                            title="Baixar o arquivo"
+                            data-testid="visualizador-baixar"
+                            className="h-8 px-2 inline-flex items-center gap-1.5 rounded-[6px] text-[13px] text-blue-600 hover:text-blue-800 hover:bg-blue-50 focus:outline-none focus-visible:ring-2 focus-visible:ring-blue-500/40"
+                        >
+                            <Download className="w-4 h-4" /> Baixar
+                        </a>
+                    )}
                     <a
                         href={imagem.url}
                         target="_blank"
@@ -70,7 +109,9 @@ export const VisualizadorDeImagens: React.FC<{
             <div className="p-4 overflow-auto bg-white">
                 <figure className="relative">
                     <div className="relative w-full h-[72vh] min-h-[260px] rounded-[6px] bg-gray-50 overflow-hidden">
-                        <img src={imagem.url} alt={titulo} className="absolute inset-0 w-full h-full object-contain" data-testid="visualizador-imagem" />
+                        {imagem.tipo === 'VIDEO'
+                            ? <video key={imagem.url} src={imagem.url} controls autoPlay muted playsInline className="absolute inset-0 w-full h-full object-contain bg-gray-900" aria-label={titulo} data-testid="visualizador-video" />
+                            : <img src={imagem.url} alt={titulo} className="absolute inset-0 w-full h-full object-contain" data-testid="visualizador-imagem" />}
                     </div>
                     {total > 1 && (
                         <>
@@ -96,7 +137,9 @@ export const VisualizadorDeImagens: React.FC<{
                                 onClick={() => setAtual(i)}
                                 className={`shrink-0 w-16 h-11 rounded-[6px] overflow-hidden border focus:outline-none focus-visible:ring-2 focus-visible:ring-blue-500/40 ${i === atual ? 'border-blue-600 ring-1 ring-blue-600' : 'border-gray-200 opacity-80 hover:opacity-100'}`}
                             >
-                                <img src={im.url} alt="" className="w-full h-full object-cover" />
+                                {im.tipo === 'VIDEO'
+                                    ? <span className="w-full h-full inline-flex items-center justify-center bg-gray-900 text-white"><Play className="w-4 h-4" /></span>
+                                    : <img src={im.url} alt="" className="w-full h-full object-cover" />}
                             </button>
                         ))}
                     </div>

@@ -9,10 +9,12 @@
 //
 // O vídeo próprio (MP4 da incorporadora) entra no lugar do passeio gerado: com ele, a ficha não mostra o gerado.
 import React from 'react';
-import { Check, Clapperboard, Loader2, Upload } from 'lucide-react';
+import { Check, Clapperboard, Loader2, Play, Upload } from 'lucide-react';
 import Button from '../ui/Button';
 import ActionIconButton from '../ui/ActionIconButton';
 import TableSwitch from '../ui/TableSwitch';
+import StandardTable, { type StandardTableColumn } from '../ui/StandardTable';
+import VisualizadorDeImagens, { baixarArquivo, type ImagemDoVisualizador } from '../ui/VisualizadorDeImagens';
 import { useConfirm } from '../ui/confirm';
 import { useToast } from '../../hooks/useToast';
 import { empreendimentoTipologiaDecoradoService } from '../../services/empreendimentoTipologiaDecoradoService';
@@ -35,6 +37,22 @@ const dataHora = (iso: string | null) => (iso ? new Date(iso).toLocaleString('pt
 const itensDe = (g: GeracaoDoTour) => [...(g.passeio ? [g.passeio] : []), ...g.ambientes.map((a) => a.ambiente)];
 const noArDe = (g: GeracaoDoTour) => new Set(itensDe(g).filter((i) => i.publicado !== false && i.id).map((i) => i.id!));
 /** A proposta inicial: o que está no ar; numa geração nova (nada no ar), tudo — conferir e clicar em Publicar. */
+/** Uma linha da tabela: o item que se aprova (passeio ou ambiente) e a maquete que vai junto. */
+interface LinhaDoTour { item: ImagemDoDecorado; titulo: string; maquete: ImagemDoDecorado | null }
+const linhasDe = (g: GeracaoDoTour): LinhaDoTour[] => [
+  ...(g.passeio ? [{ item: g.passeio, titulo: 'Passeio (vídeo)', maquete: null }] : []),
+  ...g.ambientes.map(({ ambiente, maquete }) => ({ item: ambiente, titulo: ambiente.legenda ?? 'Ambiente', maquete })),
+];
+/** O que o visualizador passa, na ordem da tabela: o passeio, e cada ambiente seguido da maquete dele. */
+const paraVer = (linhas: readonly LinhaDoTour[]): ImagemDoVisualizador[] => linhas.flatMap((l) => [
+  { url: l.item.imagem_url, legenda: l.titulo, tipo: l.item.papel === 'PASSEIO' ? 'VIDEO' as const : 'IMAGEM' as const },
+  ...(l.maquete ? [{ url: l.maquete.imagem_url, legenda: `${l.titulo} · maquete` }] : []),
+]);
+const COLUNAS: StandardTableColumn[] = [
+  { key: 'item', label: 'Item', sortable: true, width: 380 },
+  { key: 'tipo', label: 'Tipo', sortable: true, width: 160 },
+  { key: 'situacao', label: 'Situação', sortable: true, width: 130 },
+];
 const propostaDe = (g: GeracaoDoTour) => (g.noAr ? noArDe(g) : new Set(itensDe(g).filter((i) => i.id).map((i) => i.id!)));
 
 const GeracaoParaAprovar: React.FC<{
@@ -44,7 +62,9 @@ const GeracaoParaAprovar: React.FC<{
   somenteLeitura?: string;
   publicando: boolean;
   aoPublicar: (g: GeracaoDoTour, ids: string[]) => void;
-}> = ({ geracao, outraNoAr, temVideoProprio, somenteLeitura, publicando, aoPublicar }) => {
+  aoAmpliar: (g: GeracaoDoTour, linha: LinhaDoTour) => void;
+  aoExcluir: (linha: LinhaDoTour) => void;
+}> = ({ geracao, outraNoAr, temVideoProprio, somenteLeitura, publicando, aoPublicar, aoAmpliar, aoExcluir }) => {
   const [escolhidos, setEscolhidos] = React.useState<Set<string>>(() => propostaDe(geracao));
   // Relida do banco (publicou, outra aba mudou): a escolha volta a ser o que está gravado.
   const assinatura = itensDe(geracao).map((i) => `${i.id}:${i.publicado}`).join('|');
@@ -63,28 +83,38 @@ const GeracaoParaAprovar: React.FC<{
     ? { texto: 'No ar nos portais', cor: 'text-emerald-700' }
     : { texto: outraNoAr ? 'Aguardando aprovação — o tour anterior continua no ar' : 'Aguardando aprovação — ainda não aparece nos portais', cor: 'text-amber-700' };
 
-  const item = (i: ImagemDoDecorado, titulo: string, maquete: ImagemDoDecorado | null) => (
-    <li key={i.id} className="flex items-center gap-3 p-2" data-testid="tour-item">
-      {i.papel === 'PASSEIO'
-        ? <video src={i.imagem_url} muted preload="metadata" className="w-24 h-16 object-cover rounded-[6px] border border-gray-100 bg-gray-900 shrink-0" aria-label={`Vídeo: ${titulo}`} />
-        : <img src={i.imagem_url} alt={`Ambiente: ${titulo}`} className="w-24 h-16 object-cover rounded-[6px] border border-gray-100 shrink-0" />}
-      {maquete && <img src={maquete.imagem_url} alt={`Maquete: ${titulo}`} className="w-16 h-11 object-cover rounded-[6px] border border-gray-100 shrink-0" />}
-      <div className="min-w-0 flex-1">
-        <p className="text-sm text-gray-900 truncate" title={titulo}>{titulo}</p>
-        {i.papel === 'PASSEIO' && temVideoProprio && <p className="text-xs text-gray-600">Com vídeo próprio, a ficha mostra o próprio no lugar deste.</p>}
-        {maquete && <p className="text-xs text-gray-600">A maquete vai junto com o ambiente.</p>}
+  const linhas = linhasDe(geracao);
+  const renderCell = (key: string, l: LinhaDoTour) => {
+    if (key === 'item') return (
+      <div className="flex items-center gap-3 min-w-0" data-testid="tour-item">
+        {l.item.papel === 'PASSEIO'
+          ? <span className="relative w-24 h-16 shrink-0 rounded-[6px] border border-gray-100 bg-gray-900 overflow-hidden">
+              <video src={l.item.imagem_url} muted preload="metadata" className="w-full h-full object-cover" aria-label={`Vídeo: ${l.titulo}`} />
+              <Play className="absolute inset-0 m-auto w-5 h-5 text-white" aria-hidden />
+            </span>
+          : <img src={l.item.imagem_url} alt={`Ambiente: ${l.titulo}`} className="w-24 h-16 object-cover rounded-[6px] border border-gray-100 shrink-0" />}
+        {l.maquete && <img src={l.maquete.imagem_url} alt={`Maquete: ${l.titulo}`} className="w-16 h-11 object-cover rounded-[6px] border border-gray-100 shrink-0" />}
+        <div className="min-w-0">
+          <p className="text-sm text-gray-900 truncate" title={l.titulo}>{l.titulo}</p>
+          {l.item.papel === 'PASSEIO' && temVideoProprio && <p className="text-xs text-gray-600">Com vídeo próprio, a ficha mostra o próprio no lugar deste.</p>}
+          {l.maquete && <p className="text-xs text-gray-600">A maquete vai junto com o ambiente.</p>}
+        </div>
       </div>
+    );
+    if (key === 'tipo') return <span className="text-sm text-gray-700">{l.item.papel === 'PASSEIO' ? 'Vídeo' : 'Ambiente + maquete'}</span>;
+    const id = l.item.id;
+    return (
       <TableSwitch
-        checked={!!i.id && escolhidos.has(i.id)}
-        onChange={() => i.id && alternar(i.id)}
+        checked={!!id && escolhidos.has(id)}
+        onChange={() => id && alternar(id)}
         onLabel="No ar"
         offLabel="Oculto"
-        ariaLabel={`Publicar ${titulo}`}
+        ariaLabel={`Publicar ${l.titulo}`}
         disabled={!!somenteLeitura || publicando}
-        destaque={!!i.id && escolhidos.has(i.id) !== gravados.has(i.id)}
+        destaque={!!id && escolhidos.has(id) !== gravados.has(id)}
       />
-    </li>
-  );
+    );
+  };
 
   return (
     <div className="space-y-2 rounded-[6px] border border-gray-200 p-3" data-testid="tour-geracao">
@@ -92,10 +122,30 @@ const GeracaoParaAprovar: React.FC<{
         <p className="text-sm text-gray-900">Gerado em {dataHora(geracao.geradoEm)}</p>
         <p className={`text-xs font-medium ${situacao.cor}`} data-testid="tour-situacao">{situacao.texto}</p>
       </div>
-      <ul className="divide-y divide-gray-100 rounded-[6px] border border-gray-100">
-        {geracao.passeio && item(geracao.passeio, 'Passeio (vídeo)', null)}
-        {geracao.ambientes.map(({ ambiente, maquete }) => item(ambiente, ambiente.legenda ?? 'Ambiente', maquete))}
-      </ul>
+      <StandardTable<LinhaDoTour>
+        storageKey="empreendimento:tourVirtual:itens"
+        searchScope={geracao.pedidoId}
+        columns={COLUNAS}
+        rows={linhas}
+        rowKey={(l) => l.item.id ?? l.item.imagem_url}
+        renderCell={renderCell}
+        sortValue={(key, l) => (key === 'item' ? l.titulo : key === 'tipo' ? l.item.papel : !!l.item.id && escolhidos.has(l.item.id))}
+        searchText={(l) => l.titulo}
+        searchPlaceholder="Buscar ambiente..."
+        onRowClick={(l) => aoAmpliar(geracao, l)}
+        rowLabel={(l) => `${l.titulo}: ampliar`}
+        bare
+        actions={{
+          width: 100,
+          render: (l) => (
+            <div className="flex items-center justify-end gap-1.5" onClick={(e) => e.stopPropagation()}>
+              <ActionIconButton kind="download" title={`Baixar ${l.titulo}`} aria-label={`Baixar ${l.titulo}`} onClick={() => baixarArquivo(l.item.imagem_url, l.titulo)} />
+              {!somenteLeitura && <ActionIconButton kind="delete" title={`Excluir ${l.titulo}`} aria-label={`Excluir ${l.titulo}`} disabled={publicando} onClick={() => aoExcluir(l)} />}
+            </div>
+          ),
+        }}
+        empty={{ title: 'Nenhum item nesta geração.' }}
+      />
       {!somenteLeitura && (
         <div className="flex flex-wrap items-center justify-end gap-3">
           {mudou && <p className="text-xs font-medium text-amber-700" data-testid="tour-por-publicar">A escolha ainda não foi gravada. Clique em Publicar.</p>}
@@ -117,7 +167,38 @@ export const TourVirtualDaTipologia: React.FC<Props> = ({ empreendimentoId, orga
   const [publicando, setPublicando] = React.useState(false);
   const [enviandoVideo, setEnviandoVideo] = React.useState(false);
   const arquivoRef = React.useRef<HTMLInputElement>(null);
+  const [vendo, setVendo] = React.useState<{ itens: ImagemDoVisualizador[]; inicial: number } | null>(null);
   const { geracoes, videoProprio } = tourDoCadastro(imagens, tipologia.chave);
+
+  const ampliar = (g: GeracaoDoTour, linha: LinhaDoTour) => {
+    const itens = paraVer(linhasDe(g));
+    setVendo({ itens, inicial: Math.max(0, itens.findIndex((i) => i.url === linha.item.imagem_url)) });
+  };
+
+  const excluir = async (linha: LinhaDoTour) => {
+    const noAr = linha.item.publicado !== false;
+    const ok = await confirm({
+      title: `Excluir ${linha.titulo} do tour da tipologia ${tipologia.rotulo}?`,
+      message: [
+        noAr ? 'Está no ar: sai da ficha das unidades e da vitrine agora.' : null,
+        linha.maquete ? 'A maquete deste ambiente é excluída junto.' : null,
+        'O arquivo é apagado e não tem como desfazer — para ter de novo, gere o tour outra vez na Planta.',
+      ].filter(Boolean).join(' '),
+      confirmLabel: 'Excluir',
+      variant: 'danger',
+    });
+    if (!ok) return;
+    const saem = [linha.item, ...(linha.maquete ? [linha.maquete] : [])];
+    try {
+      await empreendimentoTipologiaDecoradoService.removerVarios(saem, linha.titulo);
+      const ids = new Set(saem.map((i) => i.id));
+      aoMudar(imagens.filter((i) => !ids.has(i.id)));
+      showToast(`${linha.titulo} excluído do tour.`);
+    } catch (e) {
+      showToast(e instanceof Error ? e.message : 'Não foi possível excluir.', 'error');
+      aoMudar(await empreendimentoTipologiaDecoradoService.listar(empreendimentoId).catch(() => [...imagens]));
+    }
+  };
 
   const publicar = async (g: GeracaoDoTour, ids: string[]) => {
     const outraNoAr = geracoes.some((o) => o.pedidoId !== g.pedidoId && o.noAr);
@@ -200,6 +281,8 @@ export const TourVirtualDaTipologia: React.FC<Props> = ({ empreendimentoId, orga
           somenteLeitura={somenteLeitura}
           publicando={publicando}
           aoPublicar={publicar}
+          aoAmpliar={ampliar}
+          aoExcluir={(l) => void excluir(l)}
         />
       ))}
 
@@ -211,6 +294,12 @@ export const TourVirtualDaTipologia: React.FC<Props> = ({ empreendimentoId, orga
           <p className="text-sm text-gray-900">{videoProprio ? 'Vídeo próprio no ar' : 'Vídeo próprio do passeio'}</p>
           <p className="text-xs text-gray-600">MP4, até 5 MB. No ar assim que enviado, no lugar do passeio gerado.</p>
         </div>
+        {videoProprio && (
+          <div className="flex items-center gap-1.5">
+            <ActionIconButton kind="view" title="Ampliar o vídeo próprio" onClick={() => setVendo({ itens: [{ url: videoProprio.imagem_url, legenda: 'Vídeo próprio', tipo: 'VIDEO' }], inicial: 0 })} />
+            <ActionIconButton kind="download" title="Baixar o vídeo próprio" aria-label="Baixar o vídeo próprio" onClick={() => baixarArquivo(videoProprio.imagem_url, `Vídeo próprio ${tipologia.rotulo}`)} />
+          </div>
+        )}
         {!somenteLeitura && (
           <div className="flex items-center gap-1.5">
             <input ref={arquivoRef} type="file" accept="video/mp4" className="sr-only" aria-label="Arquivo do vídeo próprio" data-testid="tour-video-arquivo" onChange={(e) => enviarVideo(e.target.files?.[0])} />
@@ -222,6 +311,7 @@ export const TourVirtualDaTipologia: React.FC<Props> = ({ empreendimentoId, orga
           </div>
         )}
       </div>
+      {vendo && <VisualizadorDeImagens imagens={vendo.itens} inicial={vendo.inicial} onFechar={() => setVendo(null)} baixar />}
     </div>
   );
 };

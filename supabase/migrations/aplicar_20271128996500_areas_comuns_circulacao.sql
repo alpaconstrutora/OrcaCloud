@@ -1,7 +1,8 @@
 -- Áreas comuns do Empreendimento: circulação vertical × horizontal e ligação ao pavimento-modelo (28/11/2026).
 -- Plano: docs/planos/2026-11-28-areas-comuns-circulacao.md
 --
--- ⚠️ Nasceu como aplicar_20271128990000 (colidiu com aplicar_20271128990000_tour_aprovacao) e foi renomeada.
+-- ⚠️ Nasceu como aplicar_20271128990000 (colidiu com aplicar_20271128990000_tour_aprovacao), virou 995000 (colidiu com
+--    aplicar_20271128995000_alcada_obra_pedido_organizacao, #819) e agora é 996500.
 -- JÁ APLICADA no remoto em 28/11/2026 com o nome antigo — não é preciso rodar de novo (é idempotente, se rodar).
 --
 -- 1. CIRCULACAO vira CIRCULACAO_VERTICAL (escada, elevador, shaft) e CIRCULACAO_HORIZONTAL (hall, corredor).

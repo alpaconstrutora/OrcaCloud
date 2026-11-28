@@ -34,7 +34,7 @@ Decisões minhas (padrão, sem pergunta — corrigir se o usuário discordar):
 
 ## Plano
 
-### 1. Migration `supabase/migrations/aplicar_20271128995000_areas_comuns_circulacao.sql`
+### 1. Migration `supabase/migrations/aplicar_20271128996500_areas_comuns_circulacao.sql`
 - `CIRCULACAO` → `CIRCULACAO_VERTICAL` e `CIRCULACAO_HORIZONTAL` no CHECK (UPDATE do valor antigo para
   horizontal antes, por segurança — hoje 0 linhas).
 - `floor_id uuid NULL REFERENCES empreendimento_floors(id) ON DELETE SET NULL` + índice.
@@ -74,7 +74,7 @@ Decisões minhas (padrão, sem pergunta — corrigir se o usuário discordar):
 - **Pronto quando:** teste do TowerEditor abre a sub-aba; conferência no app local com um empreendimento real.
 
 ## Estado
-- [x] 1 migration — APLICADA no remoto (28/11, pelo usuário) e conferida. Renomeada 990000 → 995000: colidiu com
+- [x] 1 migration — APLICADA no remoto (28/11, pelo usuário) e conferida. Renomeada 990000 → 995000 → 996500 (2ª colisão: `aplicar_20271128995000_alcada_obra_pedido_organizacao`, #819): colidiu com
   `aplicar_20271128990000_tour_aprovacao` (outra frente); cabeçalho registra o nome antigo. Antes: escrita e ENSAIADA no remoto com ROLLBACK (CHECK novo + `floor_id uuid` conferidos; banco
   conferido intacto depois). **Falta aplicar** — e tem de ser ANTES do merge: `getById` do empreendimento lê
   `listCommonAreas` (com `floor_id`) e abrir qualquer empreendimento falharia.

@@ -101,7 +101,7 @@ describe('montarEspelhoDoInvestidor', () => {
   it('a ficha leva o decorado da tipologia da unidade (F8); obra sem decorado nem fala nisso', () => {
     const decorado = [{ tipologia: '2 QUARTOS', tipologia_chave: '2 quartos', papel: 'AMBIENTE' as const, legenda: 'Suíte', ordem: 0, imagem_url: 'https://x/suite.jpg', origem: 'ENVIADA' as const }];
     const com = montarEspelhoDoInvestidor({ ...OBRA, decorado });
-    expect(com.dados.get('202')!.decorado).toEqual({ imagens: [{ url: 'https://x/suite.jpg', titulo: 'Suíte', origem: 'ENVIADA' }] });
+    expect(com.dados.get('202')!.decorado).toEqual({ imagens: [{ url: 'https://x/suite.jpg', titulo: 'Suíte', origem: 'ENVIADA', tipo: 'IMAGEM' }] });
     expect('decorado' in montarEspelhoDoInvestidor({ ...OBRA, decorado: null }).dados.get('202')!).toBe(false);
   });
 

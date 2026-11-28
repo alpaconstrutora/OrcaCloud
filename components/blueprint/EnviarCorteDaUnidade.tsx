@@ -8,7 +8,7 @@
  * Empreendimento (F8), com a origem PLANTA e a assinatura do desenho. Diálogo central, nunca tela cheia.
  */
 import React from 'react';
-import { Loader2, Send, X } from 'lucide-react';
+import { Clapperboard, Loader2, Send, X } from 'lucide-react';
 import { Modal } from '../ui/modal';
 import Button from '../ui/Button';
 import { useConfirm } from '../ui/confirm';
@@ -26,6 +26,11 @@ import {
 import type { ImagemDoDecorado } from '../../utils/espelhoDecoradoDaTipologia';
 import { empreendimentoTipologiaDecoradoService } from '../../services/empreendimentoTipologiaDecoradoService';
 import { webglDisponivel } from '../espelho3d/webglDisponivel';
+import { tourVirtualService } from '../../services/tourVirtualService';
+import { motivoParaNaoPedirOTour, situacaoDoTour, type PedidoDoTour } from '../../utils/tourVirtual';
+
+/** Enquanto o tour está na fila ou gerando, a situação se atualiza sozinha. */
+const RELER_TOUR_MS = 20_000;
 
 const Blueprint3DViewer = React.lazy(() => import('./Blueprint3DViewer'));
 
@@ -80,6 +85,61 @@ export const EnviarCorteDaUnidade: React.FC<Props> = ({ model, unidadeId, empree
       : !comWebgl
         ? 'Este navegador não desenha 3D (WebGL desligado): sem o desenho não há o que capturar.'
         : null;
+
+  // ── Tour virtual (docs/planos/2026-11-28-tour-virtual.md, T4): pedido pela unidade daqui, gerado no PC do tour ──
+  // undefined = carregando ou a fila não existe no banco (a seção não aparece); null = a tipologia não tem tour.
+  const [pedido, setPedido] = React.useState<PedidoDoTour | null | undefined>(undefined);
+  const [pedindo, setPedindo] = React.useState(false);
+  const tipologiaDaCena = cena?.tipologia ?? null;
+  const reler = React.useCallback(async () => {
+    if (!tipologiaDaCena) return;
+    try {
+      setPedido(await tourVirtualService.ultimoPedido(empreendimento.id, tipologiaDaCena));
+    } catch (e) {
+      showToast(e instanceof Error ? e.message : 'Não foi possível ler o tour virtual.', 'error');
+    }
+  }, [empreendimento.id, tipologiaDaCena, showToast]);
+  React.useEffect(() => { void reler(); }, [reler]);
+  const situacaoDoTourAtual = pedido === undefined ? null : situacaoDoTour(pedido, cena?.assinatura ?? null);
+  React.useEffect(() => {
+    if (!situacaoDoTourAtual?.emAndamento) return;
+    const t = window.setInterval(() => { void reler(); }, RELER_TOUR_MS);
+    return () => window.clearInterval(t);
+  }, [situacaoDoTourAtual?.emAndamento, reler]);
+  const motivoDoTour = pedido === undefined ? null : motivoParaNaoPedirOTour({
+    motivoDoCorte: !resultado.ok ? resultado.motivo : situacao.tipo === 'SEM_EMPREENDIMENTO' || situacao.tipo === 'TIPOLOGIA_FORA' ? textoDaSituacao(situacao) : null,
+    estudoId,
+    moveisDoEstudo: cena?.moveisDoEstudo ?? 0,
+    pedido,
+  });
+
+  const pedirTour = async () => {
+    if (!cena || !estudoId || motivoDoTour) return;
+    if (pedido?.status === 'PRONTO') {
+      const ok = await confirm({
+        title: `Gerar de novo o tour da tipologia ${cena.tipologia}?`,
+        message: `O tour novo, da unidade ${cena.numero}, substitui o atual no "Ver decorado" dos portais do Corretor e do Investidor quando ficar pronto.`,
+        confirmLabel: 'Gerar de novo',
+      });
+      if (!ok) return;
+    }
+    setPedindo(true);
+    try {
+      setPedido(await tourVirtualService.pedir({
+        organizationId: empreendimento.organizationId,
+        empreendimentoId: empreendimento.id,
+        tipologia: cena.tipologia,
+        estudoId,
+        unidadeNumero: cena.numero,
+        assinatura: cena.assinatura,
+      }));
+      showToast(`Tour virtual da tipologia ${cena.tipologia} pedido: entra na fila do PC do tour.`);
+    } catch (e) {
+      showToast(e instanceof Error ? e.message : 'Não foi possível pedir o tour virtual.', 'error');
+    } finally {
+      setPedindo(false);
+    }
+  };
 
   const enviar = async () => {
     if (!cena || motivo) return;
@@ -190,6 +250,25 @@ export const EnviarCorteDaUnidade: React.FC<Props> = ({ model, unidadeId, empree
             {cena.moveisSugeridos > 0 ? ` + ${cena.moveisSugeridos} do kit sugerido (só na imagem; o estudo não muda)` : ''}.
             {' '}Nos portais, o corte aparece com o selo "Gerado do projeto · mobiliário ilustrativo".
           </p>
+        )}
+
+        {cena && situacaoDoTourAtual && (
+          <div className="rounded-[6px] border border-gray-200 px-3 py-3 space-y-2" data-testid="tour-secao">
+            <div className="flex flex-wrap items-center justify-between gap-3">
+              <div className="min-w-0">
+                <p className="text-sm font-semibold text-gray-900">Tour virtual da tipologia</p>
+                <p className="text-xs text-gray-500">Passeio em vídeo e cada ambiente pronto ao lado da maquete, gerados do desenho salvo desta unidade.</p>
+              </div>
+              <span title={motivoDoTour ?? undefined}>
+                <Button type="button" variant="secondary" disabled={!!motivoDoTour || pedindo} onClick={pedirTour} data-testid="tour-pedir">
+                  {pedindo ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <Clapperboard className="w-[15px] h-[15px]" />}
+                  {pedido?.status === 'PRONTO' || pedido?.status === 'ERRO' ? 'Gerar de novo' : 'Gerar tour virtual'}
+                </Button>
+              </span>
+            </div>
+            <p className={`text-sm font-normal ${situacaoDoTourAtual.cor}`} data-testid="tour-situacao">{situacaoDoTourAtual.texto}</p>
+            {motivoDoTour && <p className="text-xs text-gray-600" data-testid="tour-motivo">{motivoDoTour}</p>}
+          </div>
         )}
 
         <div className="flex flex-wrap items-center justify-end gap-3 pt-1">

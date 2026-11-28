@@ -21,6 +21,8 @@ página. Tudo local e grátis (Blender 5.3 + ComfyUI, RTX 4060 Ti 8 GB).
 | 28/11/2026 | De onde vêm os arquivos do tour? | **Renderização pelo app**: o app pede, um trabalhador neste PC gera e devolve |
 | 28/11/2026 | Qual caso real valida a 1ª versão? | **Uma tipologia do Garden** |
 | 28/11/2026 | (A1) Credencial do trabalhador | **Usuário próprio**, nunca a service_role ("SIM") |
+| 28/11/2026 | (A2) Onde fica "Gerar tour" | **Na Planta, no diálogo da F9** ("Enviar corte da unidade"); o Empreendimento não gera nem edita o tour ("sim") |
+| 28/11/2026 | A ficha mostrava as linhas do tour como imagens: apagar até a T5? | **"Apagar agora"** — 17 linhas TOUR do Garden Tipo 1 apagadas; os arquivos ficaram no bucket |
 | 28/11/2026 | (A3) Qual estudo/tipologia? | **"Teste 01", Tipo 1** ("Posso usar o Tipo 1") → unidade **004**, térreo da Torre A, 8 ambientes, ~78 m² |
 
 ## O que já existe (conferido em 28/11/2026)
@@ -120,7 +122,31 @@ própria do usuário (cada uma).
   própria → GERANDO → PRONTO em 662 s → 17 linhas TOUR no decorado (8 AMBIENTE + 8 MAQUETE + 1 PASSEIO) e 17 arquivos
   na pasta do pedido; as URLs públicas abrem SEM sessão (mp4 1,1 MB `video/mp4`, jpg 119 KB). Lição: no prompt de senha
   do Windows o Ctrl+V não cola — o `entrar` agora avisa.
-- [ ] T1 · [ ] T4 · [ ] T5 · [ ] T6 — T4 depende de A2. Hoje o pedido só nasce por SQL; a ficha ainda não mostra as linhas TOUR (T5)
+- ⚠️ **Incidente 28/11 (erro meu):** na T2 afirmei que a ficha ignorava MAQUETE/PASSEIO lendo `decoradoDoCadastro`
+  (linha 113 é do CADASTRO). A ficha usa `decoradoDaUnidade`, que transformava TODA linha em imagem: com o pedido real
+  as 8 maquetes viraram ambientes e o MP4 virou imagem quebrada nos portais do Garden Tipo 1. Mitigação com o usuário:
+  as 17 linhas TOUR apagadas na hora (0 restantes conferido). Correção = T5 abaixo.
+- [ ] T5 — código pronto (falta PR/CI/merge): `utils/espelhoDecoradoDaTipologia.ts` — só CORTE/AMBIENTE/PASSEIO viram
+  itens; o PASSEIO é `tipo: 'VIDEO'` e abre primeiro; a MAQUETE entra no AMBIENTE TOUR de mesma legenda
+  (`maqueteUrl`); papel desconhecido não aparece; selo "Gerado do projeto · mobiliário ilustrativo" para TOUR; o
+  cadastro (`decoradoDoCadastro`) não lista o tour (§18.1) e o tour não ocupa vaga de ambiente enviado.
+  `components/espelho3d/DecoradoDaUnidade.tsx` — `<video>` mudo/laço/controles, miniatura com ícone de play, alternador
+  "Acabado / Maquete" que volta ao acabado ao trocar de item. Testes: 5 casos novos em
+  `espelhoDecoradoDaTipologia.test.ts` (as 17 linhas reais do Garden → 9 itens) e 1 em `Espelho3D.test.tsx`.
+- [ ] T4 — código pronto (falta PR/CI/merge): `utils/tourVirtual.ts` (situação + motivo, puros),
+  `services/tourVirtualService.ts` (último pedido; pedir — org por gatilho; 23505 = já na fila),
+  seção "Tour virtual da tipologia" em `EnviarCorteDaUnidade.tsx`: situação em texto colorido (§8), relê a cada 20 s
+  em andamento, "Gerar tour virtual"/"Gerar de novo" (confirmação ao substituir um pronto), desligado com motivo —
+  estudo não salvo, **nenhum móvel gravado** (o PC lê o desenho SALVO; o kit que só aparece na imagem do corte não
+  chega lá), já na fila. Não depende de WebGL. Testes: `__tests__/tourVirtual.test.ts`,
+  `__tests__/components/EnviarCorteDaUnidadeTour.test.tsx` (7 casos).
+- [x] T1 — não precisou de código: a `planta_assinatura` é a `cena.assinatura` que a F9 já calcula; o pedido a leva e o
+  "PRONTO" avisa "o desenho mudou desde então" quando a assinatura atual é outra.
+- Travas: `check-ui-standard.sh` nos 2 .tsx ✅; `orgContextGuard` 14/14 ✅; `check-system-projects` ✅; 9 suítes do
+  tour/decorado 148/148 ✅.
+- [ ] T6 — depois do merge: regerar o Garden Tipo 1 PELO BOTÃO da Planta e conferir a ficha nos dois portais em produção.
+- Fora deste plano (anotado): o cadastro do Empreendimento não mostra a situação do tour (só a Planta).
+
 
 ## Riscos conhecidos
 - **Fantasma** onde a foto não coincide com a maquete (81% das bordas no melhor caso): aparece na borda de móveis

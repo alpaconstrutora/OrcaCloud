@@ -30,7 +30,7 @@ export type UnitStatus = 'DISPONIVEL' | 'RESERVADO' | 'PERMUTADO' | 'VENDIDO';
 // sobrescrever o outro. Ver migration 20270815000003.
 export type RentalUnitStatus = 'DISPONIVEL' | 'RESERVADO' | 'LOCADO' | 'MANUTENCAO';
 // Circulação separada em vertical (escada, elevador, shaft) e horizontal (hall, corredor) desde 28/11/2026
-// (migration aplicar_20271128990000).
+// (migration aplicar_20271128995000).
 export type CommonAreaCategory = 'LAZER' | 'COMUM' | 'TECNICA' | 'CIRCULACAO_VERTICAL' | 'CIRCULACAO_HORIZONTAL' | 'GARAGEM' | 'OUTRO';
 
 export interface Empreendimento {

@@ -34,7 +34,7 @@ Decisões minhas (padrão, sem pergunta — corrigir se o usuário discordar):
 
 ## Plano
 
-### 1. Migration `supabase/migrations/aplicar_20271128990000_areas_comuns_circulacao.sql`
+### 1. Migration `supabase/migrations/aplicar_20271128995000_areas_comuns_circulacao.sql`
 - `CIRCULACAO` → `CIRCULACAO_VERTICAL` e `CIRCULACAO_HORIZONTAL` no CHECK (UPDATE do valor antigo para
   horizontal antes, por segurança — hoje 0 linhas).
 - `floor_id uuid NULL REFERENCES empreendimento_floors(id) ON DELETE SET NULL` + índice.
@@ -74,7 +74,8 @@ Decisões minhas (padrão, sem pergunta — corrigir se o usuário discordar):
 - **Pronto quando:** teste do TowerEditor abre a sub-aba; conferência no app local com um empreendimento real.
 
 ## Estado
-- [ ] 1 migration — escrita e ENSAIADA no remoto com ROLLBACK (CHECK novo + `floor_id uuid` conferidos; banco
+- [x] 1 migration — APLICADA no remoto (28/11, pelo usuário) e conferida. Renomeada 990000 → 995000: colidiu com
+  `aplicar_20271128990000_tour_aprovacao` (outra frente); cabeçalho registra o nome antigo. Antes: escrita e ENSAIADA no remoto com ROLLBACK (CHECK novo + `floor_id uuid` conferidos; banco
   conferido intacto depois). **Falta aplicar** — e tem de ser ANTES do merge: `getById` do empreendimento lê
   `listCommonAreas` (com `floor_id`) e abrir qualquer empreendimento falharia.
 - [x] 2 tipos + serviço (`updateCommonArea` novo; duplicar empreendimento leva o `floor_id` pelo mapa de pavimentos)
@@ -82,7 +83,7 @@ Decisões minhas (padrão, sem pergunta — corrigir se o usuário discordar):
 - [x] 4 estudo NBR com `floor_id` (teste novo no arquivo existente)
 - [x] 5 seção Áreas comuns (`CommonAreaEditor.tsx` órfão removido) + `__tests__/components/AreasComunsSecao.test.tsx`
 - [x] 6 sub-aba no TowerEditor + teste em `TowerEditorSubAbas.test.tsx`
-- [ ] conferência no app real (depende da migration aplicada)
+- [x] conferência no app real (Garden Cambuhy, só leitura): sub-aba, totais, rateio desligado com motivo, torres e pavimentos no formulário, sem erro de página
 
 Provas da frente: `tsc` rc=0 (heap 12 GB); `check-ui-standard.sh` rc=0 nos 2 componentes; 4 arquivos de teste
 (34 casos) + 12 de travas/TowerEditor (80 casos) verdes.

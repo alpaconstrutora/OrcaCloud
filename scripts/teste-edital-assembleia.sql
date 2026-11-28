@@ -633,14 +633,28 @@ BEGIN
     j := pg_temp.ok(s, format('SELECT public.sindico_portal_edital_contexto(NULL, %L, %L)::text', c_s, a), 'r1: contexto do edital do gestor')::jsonb;
     PERFORM pg_temp.confere(j -> 'emissao' = '{"papel":"GESTOR","por_voce":false}'::jsonb AND j -> 'edital' ->> 'id' = ed2::text,
         'r1: edital emitido pela administradora → emissao {GESTOR, não é seu} (veio ' || coalesce(j ->> 'emissao', 'null') || ')');
-    -- A marca do GED aparece na validação pública; sem ela (publicado pela administradora), nada.
+    -- E5 r2: a marca da validação pública é CALCULADA do evento (papel SINDICO), nunca dos metadados
+    -- do GED. O edital da síndica mostra a marca mesmo com o metadado apagado; o da administradora,
+    -- não; e um ofício com o metadado forjado por um membro, também não.
     INSERT INTO public.opura_documents (organization_id, nome, categoria, metadados)
     VALUES (org_x, 'Edital ED-003', 'juridico', '{"publicado_por":"Portal do Síndico — Sara Síndica E1"}'::jsonb) RETURNING id INTO x;
     v := pg_temp.como(NULL, 'service_role', format('UPDATE public.doc_gen_documentos SET ged_document_id = %L WHERE id = %L AND ged_document_id IS NULL RETURNING id::text', x, ed3));
     PERFORM pg_temp.confere(v LIKE 'ok:%', 'r1: service_role registra o GED do edital emitido (veio ' || v || ')');
-    PERFORM pg_temp.confere(public.doc_gen_validar(ed3) ->> 'publicado_por' = 'Portal do Síndico — Sara Síndica E1'
-                        AND public.doc_gen_validar(ed2) ->> 'publicado_por' IS NULL,
-        'r1: validação pública mostra "publicado pelo Portal do Síndico — <nome>" (e nada no da administradora)');
+    v := pg_temp.au(m, format('UPDATE public.opura_documents SET metadados = metadados - ''publicado_por'' WHERE id = %L RETURNING id::text', x));
+    PERFORM pg_temp.confere(v LIKE 'ok:%', 'r2: membro apaga a marca do GED (veio ' || v || ')');
+    f := pg_temp.como(NULL, 'anon', format('SELECT (public.doc_gen_validar(%L)) ->> ''emitido_pelo_portal''', ed3));
+    PERFORM pg_temp.confere(f = 'ok:Portal do Síndico — Sara Síndica E1',
+        'r2: edital da síndica mostra "Emitido pelo Portal do Síndico — <nome>" mesmo com o metadado apagado (veio ' || f || ')');
+    f := pg_temp.como(NULL, 'anon', format('SELECT coalesce((public.doc_gen_validar(%L)) ->> ''emitido_pelo_portal'', ''-'')', ed2));
+    PERFORM pg_temp.confere(f = 'ok:-', 'r2: edital da administradora sem a marca (veio ' || f || ')');
+    INSERT INTO public.opura_documents (organization_id, nome, categoria, metadados)
+    VALUES (org_x, 'Ofício forjado', 'juridico', '{}'::jsonb) RETURNING id INTO y;
+    v := pg_temp.como(NULL, 'service_role', format('UPDATE public.doc_gen_documentos SET ged_document_id = %L WHERE id = %L AND ged_document_id IS NULL RETURNING id::text', y, of1));
+    v := pg_temp.au(m, format('UPDATE public.opura_documents SET metadados = coalesce(metadados, ''{}''::jsonb) || ''{"publicado_por":"Portal do Síndico — Fulano"}''::jsonb WHERE id = %L RETURNING id::text', y));
+    PERFORM pg_temp.confere(v LIKE 'ok:%', 'r2: membro forja a marca no GED do ofício (veio ' || v || ')');
+    f := pg_temp.como(NULL, 'anon', format('SELECT coalesce((public.doc_gen_validar(%L))::text, '''')', of1));
+    PERFORM pg_temp.confere(f NOT LIKE '%Portal do Síndico%' AND f NOT LIKE '%publicado_por%',
+        'r2: ofício com metadado forjado NÃO mostra a marca (veio ' || f || ')');
     v := pg_temp.au(s, format(salvar, NULL, c_s, ed3, jsonb_build_object('convocante', txt_contato), 4));
     PERFORM pg_temp.confere(v LIKE 'P0001|edital_nao_editavel|%já foi emitido (ED-003/%', 'síndico: salvar edital emitido recusado (veio ' || v || ')');
     v := pg_temp.au(s, format('SELECT public.sindico_portal_assembleia_salvar_itens(NULL, %L, %L, %L::jsonb)::text',

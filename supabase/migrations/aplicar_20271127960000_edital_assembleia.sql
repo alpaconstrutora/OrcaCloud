@@ -138,9 +138,11 @@
 --     ELA emitiu pelo portal; o edital emitido pela administradora só a administradora publica. O
 --     contexto do síndico (sindico_portal_edital_contexto) passa a dizer QUEM emitiu, lido do evento
 --     EDITAL_EMITIDO que o núcleo já grava (papel + ator): `emissao = { papel, por_voce }` — a Edge
---     Function recusa (409) publicar quando `por_voce` não é verdadeiro. A marca "publicado pelo
---     Portal do Síndico — <nome>" fica nos metadados do GED (`publicado_por`), que a validação
---     pública (doc_gen_validar) passa a devolver — o mesmo caminho pelo qual ela já lê o SHA-256.
+--     Function recusa (409) publicar quando `por_voce` não é verdadeiro. A validação pública
+--     (doc_gen_validar) devolve `emitido_pelo_portal` = "Portal do Síndico — <nome>", CALCULADO do
+--     evento EDITAL_EMITIDO (papel SINDICO) do edital — E5 r2: nada de metadados do GED, que membro
+--     da organização edita (um ofício "marcado" à mão, ou a marca apagada). No GED a marca fica só
+--     como informação (`publicado_por`).
 --   • Corrida cancelar × publicar: gatilho BEFORE INSERT/UPDATE em condominio_documentos
 --     (_condominio_documento_do_edital) — PDF ligado a documento numerado só com o documento fora de
 --     RASCUNHO e de CANCELADO, conferido com FOR SHARE na linha do documento (o cancelamento, que
@@ -944,9 +946,17 @@ BEGIN
     END IF;
 
     SELECT sha256 INTO v_sha FROM public.opura_document_versions WHERE id = v_doc.ged_version_id;
-    -- E5 r1: "publicado pelo Portal do Síndico — <nome>" (metadados do arquivo no GED, gravados pela
-    -- Edge Function que publica pelo portal). Sem a marca = publicado pela administradora no app.
-    SELECT NULLIF(btrim(o.metadados ->> 'publicado_por'), '') INTO v_pub FROM public.opura_documents o WHERE o.id = v_doc.ged_document_id;
+    -- E5 r2: "Emitido pelo Portal do Síndico — <nome>", CALCULADO — só edital de assembleia, pelo
+    -- evento EDITAL_EMITIDO com papel SINDICO deste documento (a linha do tempo só o banco escreve;
+    -- o app tem só SELECT). Nada vem de metadados do GED, que membro da organização edita.
+    IF v_doc.tipo_documental = 'EDITAL_ASSEMBLEIA' THEN
+        SELECT 'Portal do Síndico' || coalesce(' — ' || nullif(btrim(c.name), ''), '') INTO v_pub
+          FROM public.condominio_assembleia_eventos ev
+          LEFT JOIN public.clients c ON c.id = ev.ator
+         WHERE ev.evento = 'EDITAL_EMITIDO' AND ev.papel = 'SINDICO' AND ev.detalhe ->> 'documentoId' = v_doc.id::text
+         ORDER BY ev.em DESC, ev.id
+         LIMIT 1;
+    END IF;
 
     RETURN jsonb_build_object(
         'encontrado',    true,
@@ -958,7 +968,7 @@ BEGIN
         'data',          v_doc.data_documento,
         'emitido_em',    v_doc.emitido_em,
         'sha256',        v_sha,
-        'publicado_por', v_pub
+        'emitido_pelo_portal', v_pub
     );
 END;
 $$;

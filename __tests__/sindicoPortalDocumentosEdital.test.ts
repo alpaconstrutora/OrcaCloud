@@ -13,7 +13,7 @@ vi.mock('../lib/supabase', () => {
 import {
     BUCKET_FONTES, CATEGORIA_EDITAL, FORMATO_PDF, PERFIL_DO_EDITAL, anoDe, caminhoDaPastaDoEdital, caminhoDaPublicacao, caminhoNoGed,
     caminhosDaFonte, conferirEditalDoContexto, conferirLinhaDoDocumento, ehPdf, ehUnicidade, linhaDaPublicacao, nomeDoArquivo,
-    nomeDoCondominioNosDocumentos, origemDoApp, recusaDoJson, registroNoGed, urlDeValidacao, validarPedidoDeEdital, validarPedidoDeFonte,
+    nomeDoCondominioNosDocumentos, origemDoApp, recusaDoJson, lerAteTeto, registroNoGed, urlDeValidacao, validarPedidoDeEdital, validarPedidoDeFonte,
     TETO_DO_JSON_BYTES,
     type ContextoDoEdital, type EditalConferido,
 } from '../supabase/functions/sindico-portal-documentos/regrasEdital';
@@ -158,6 +158,7 @@ describe('o mesmo arquivamento do gestor (cópias conferidas contra o app)', () 
             categoria: 'administrativo', tipo_documento: 'Edital de assembleia', status: 'ativo', data_emissao: '2026-11-28',
             tags: ['edital', 'ED-001/2026', 'portal-do-sindico'], folder_id: 'p1',
             metadados: { tipo: 'EDITAL_ASSEMBLEIA', doc_gen_documento_id: DOC, numero: 'ED-001/2026', assembleia_id: ASS,
+                // Só informação no GED: a validação pública NÃO lê isto (E5 r2 — calcula do evento).
                 publicado_por: 'Portal do Síndico — Sara Souza', publicado_pelo_portal_do_sindico: true,
                 formato: 'PDF/A-2b', destinatario: 'Condôminos do Condomínio Bella Vista', modelo: 'Edital de assembleia',
                 validacao: `https://app.exemplo/publico/validar-documento/${DOC}` },
@@ -194,6 +195,30 @@ describe('o mesmo arquivamento do gestor (cópias conferidas contra o app)', () 
         expect(recusaDoJson(70000)).toMatchObject({ status: 413 });
         expect(recusaDoJson(null)).toBeNull();
         expect(recusaDoJson('lixo')).toBeNull();
+    });
+
+    it('sem Content-Length: lê em stream e para ao passar de 64 KB (cancela o resto)', async () => {
+        const pedacos = (n: number, tamanho: number) => {
+            let enviados = 0;
+            let cancelado = false;
+            const stream = new ReadableStream<Uint8Array>({
+                pull(c) {
+                    if (enviados >= n) { c.close(); return; }
+                    enviados += 1;
+                    c.enqueue(new Uint8Array(tamanho).fill(0x61));
+                },
+                cancel() { cancelado = true; },
+            });
+            return { stream, lidos: () => enviados, cancelado: () => cancelado };
+        };
+        const pequeno = pedacos(4, 1000);
+        expect(await lerAteTeto(pequeno.stream)).toBe('a'.repeat(4000));
+        const grande = pedacos(1000, 16384);   // 16 MB anunciados
+        expect(await lerAteTeto(grande.stream)).toBeNull();
+        expect(grande.lidos()).toBeLessThanOrEqual(6);   // parou logo depois de 64 KB
+        expect(grande.cancelado()).toBe(true);
+        expect(await lerAteTeto(new Response('{"acao":"fonte_do_edital"}').body)).toBe('{"acao":"fonte_do_edital"}');
+        expect(await lerAteTeto(null)).toBe('');
     });
 });
 
@@ -238,7 +263,8 @@ describe('o portão do edital está no código (REGRA #7, pergunta 3)', () => {
         // JSON: o teto vem ANTES de ler o corpo (clone) e de qualquer ação.
         const teto = index.indexOf("recusaDoJson(req.headers.get('content-length'))");
         expect(teto).toBeGreaterThan(usuario);
-        expect(index.indexOf('req.clone().text()')).toBeGreaterThan(teto);
+        expect(index.indexOf('await lerAteTeto(req.clone().body)')).toBeGreaterThan(teto);
+        expect(index).not.toMatch(/req\.clone\(\)\.(text|json)\(\)/);
         expect(index.indexOf('await fonteDoEdital(req')).toBeGreaterThan(teto);
         expect(index.indexOf('return await removerDocumento(req)')).toBeGreaterThan(teto);
         const publicar = index.indexOf('await publicarEdital(req, form, usuario.email)');

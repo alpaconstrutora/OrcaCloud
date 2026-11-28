@@ -19,7 +19,8 @@
 // E5 r1 — DECISÃO DO USUÁRIO (28/11): "Só o dela, e marcado". O síndico só publica o PDF do
 // edital que ELE emitiu pelo portal (`emissao.por_voce` do contexto, lido pelo banco do evento
 // EDITAL_EMITIDO); o da administradora é ela quem publica, no app (409). O GED leva a marca
-// `publicado_por: "Portal do Síndico — <nome>"`, que a validação pública mostra.
+// `publicado_por: "Portal do Síndico — <nome>"` só como informação: a validação pública (E5 r2)
+// calcula "Emitido pelo Portal do Síndico — <nome>" do evento EDITAL_EMITIDO, não destes metadados.
 
 import { TAMANHO_MAXIMO_BYTES, caminhoDoDocumento } from './regras.ts';
 
@@ -41,6 +42,32 @@ export const TETO_DO_JSON_BYTES = 65536;
 export function recusaDoJson(tamanho: string | number | null | undefined): { status: 413; erro: string } | null {
     const n = typeof tamanho === 'number' ? tamanho : /^\d+$/.test((tamanho ?? '').trim()) ? Number((tamanho ?? '').trim()) : 0;
     return n > TETO_DO_JSON_BYTES ? { status: 413, erro: 'Pedido grande demais.' } : null;
+}
+
+/**
+ * Lê o corpo em stream e PARA ao passar do teto (sem Content-Length, o corpo nunca é lido
+ * inteiro na memória só para ser recusado). `null` = passou do teto (o leitor é cancelado).
+ * Sem Deno: o Vitest roda com o ReadableStream do Node.
+ */
+export async function lerAteTeto(corpo: ReadableStream<Uint8Array> | null, teto: number = TETO_DO_JSON_BYTES): Promise<string | null> {
+    if (!corpo) return '';
+    const leitor = corpo.getReader();
+    const partes: Uint8Array[] = [];
+    let total = 0;
+    for (;;) {
+        const { done, value } = await leitor.read();
+        if (done) break;
+        total += value.byteLength;
+        if (total > teto) {
+            await leitor.cancel().catch(() => undefined);
+            return null;
+        }
+        partes.push(value);
+    }
+    const tudo = new Uint8Array(total);
+    let i = 0;
+    for (const p of partes) { tudo.set(p, i); i += p.byteLength; }
+    return new TextDecoder().decode(tudo);
 }
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;

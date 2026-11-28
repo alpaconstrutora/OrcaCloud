@@ -79,8 +79,11 @@ export interface ValidacaoPublica {
     data?: string | null;
     emitido_em?: string | null;
     sha256?: string | null;
-    /** E5 r1: "Portal do Síndico — <nome>" quando o PDF foi publicado pelo portal (metadados do GED). */
-    publicado_por?: string | null;
+    /**
+     * E5 r2: "Portal do Síndico — <nome>" quando o EDITAL foi emitido pela síndica no portal —
+     * calculado pelo banco do evento EDITAL_EMITIDO (nunca de metadados editáveis do GED).
+     */
+    emitido_pelo_portal?: string | null;
 }
 
 export async function validarDocumentoPublico(documentoId: string): Promise<ValidacaoPublica> {

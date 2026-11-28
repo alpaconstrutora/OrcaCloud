@@ -92,6 +92,9 @@ const PUBLIC_RENDERABLE_TAB_IDS: TabId[] = TABS.map(t => t.id as TabId);
  */
 const ABAS_QUE_NASCEM_DESLIGADAS: TabId[] = ['espelho'];
 
+/** Abas que só têm conteúdo para quem já investiu: saem para quem ainda não tem carteira (`semCarteira`). */
+const ABAS_DA_CARTEIRA: TabId[] = ['dashboard', 'holdings', 'financeiro', 'fiscal', 'spe', 'espelho'];
+
 const TAB_TITLES: Record<TabId, string> = {
     dashboard: 'Meu Patrimônio',
     holdings: 'Minha Carteira',
@@ -176,25 +179,6 @@ const InvestorDashboard: React.FC<InvestorDashboardProps> = ({
         return TABS.filter(t => PUBLIC_RENDERABLE_TAB_IDS.includes(t.id as TabId));
     }, [isPublicExperience]);
 
-    // Admin ve todas para configurar; investidor ve so as habilitadas e renderizaveis.
-    // Sem fallback: o segundo `length > 0 ? ... : dashboard` daqui reacendia a aba
-    // Resumo mesmo com tudo desligado. Nenhuma aba habilitada = portal sem
-    // conteudo, tratado com aviso proprio no lugar de reabrir uma aba sozinho.
-    // Fase C7: sem oportunidade publicada com versão, o investidor não vê a aba Simulador (o gestor vê, para configurar).
-    const temSimulavel = React.useMemo(() => oportunidadesSimulaveis(opportunities).length > 0, [opportunities]);
-    const navTabs = React.useMemo(
-        () => (isAdmin ? [...TABS] : renderableTabs.filter(t => enabledTabIds.includes(t.id) && (t.id !== 'simulator' || temSimulavel))),
-        [enabledTabIds, isAdmin, renderableTabs, temSimulavel],
-    );
-    const semAbasHabilitadas = isPublicExperience && navTabs.length === 0;
-
-    React.useEffect(() => {
-        if (navTabs.length === 0) return;   // nada habilitado: não force aba nenhuma
-        const canRenderActiveTab = navTabs.some(t => t.id === activeTab);
-        if (!canRenderActiveTab) {
-            setActiveTab((navTabs[0]?.id as TabId) ?? 'dashboard');
-        }
-    }, [activeTab, navTabs]);
 
     const toggleTabVisibility = async (tabId: string) => {
         if (!investorProfile?.id) return;
@@ -274,6 +258,37 @@ const InvestorDashboard: React.FC<InvestorDashboardProps> = ({
             retornoEmCaixa: r.retornoEmCaixa,
         };
     }, [activeProjects, portalSpes, investorParticipations, investorContributions]);
+
+    // Admin ve todas para configurar; investidor ve so as habilitadas e renderizaveis.
+    // Sem fallback: o segundo `length > 0 ? ... : dashboard` daqui reacendia a aba
+    // Resumo mesmo com tudo desligado. Nenhuma aba habilitada = portal sem
+    // conteudo, tratado com aviso proprio no lugar de reabrir uma aba sozinho.
+    // Fase C7: sem oportunidade publicada com versão, o investidor não vê a aba Simulador (o gestor vê, para configurar).
+    const temSimulavel = React.useMemo(() => oportunidadesSimulaveis(opportunities).length > 0, [opportunities]);
+    // Quem ainda não investiu (28/11/2026, avaliação do portal para captação): sem participação, aporte nem sócio
+    // de SPE, as abas da carteira só mostravam zeros ("Patrimônio R$ 0,00", "Nenhuma participação registrada") —
+    // e era a primeira tela do link. Para esse investidor elas saem e o portal abre em Oportunidades. Só depois de
+    // carregar SEM erro (falha de leitura não esconde a carteira de quem tem) e só com oportunidade para mostrar.
+    const semCarteira = isPublicExperience && !isAdmin && !dataLoading && !dataError
+        && stats.holdings.length === 0 && investorContributions.length === 0 && portalSpes.length === 0
+        && opportunities.length > 0 && enabledTabIds.includes('opportunities');
+    const navTabs = React.useMemo(
+        () => (isAdmin ? [...TABS] : renderableTabs.filter(t =>
+            enabledTabIds.includes(t.id)
+            && (t.id !== 'simulator' || temSimulavel)
+            && !(semCarteira && ABAS_DA_CARTEIRA.includes(t.id as TabId)))),
+        [enabledTabIds, isAdmin, renderableTabs, temSimulavel, semCarteira],
+    );
+    const semAbasHabilitadas = isPublicExperience && navTabs.length === 0;
+
+    React.useEffect(() => {
+        if (navTabs.length === 0) return;   // nada habilitado: não force aba nenhuma
+        const canRenderActiveTab = navTabs.some(t => t.id === activeTab);
+        if (!canRenderActiveTab) {
+            const inicial = semCarteira && navTabs.some(t => t.id === 'opportunities') ? 'opportunities' : navTabs[0]?.id;
+            setActiveTab((inicial as TabId) ?? 'dashboard');
+        }
+    }, [activeTab, navTabs, semCarteira]);
 
     // Série histórica construída a partir de aportes reais (investor_contributions)
     const historicalData = React.useMemo((): HistoricalPoint[] => {

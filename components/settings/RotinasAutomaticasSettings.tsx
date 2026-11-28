@@ -1,4 +1,5 @@
 import React from 'react';
+import { DetalheVisivel } from '../ui/DetalheVisivel';
 import { AlertCircle, CheckCircle, ChevronRight, Timer } from 'lucide-react';
 import StandardTable, { StandardTableColumn } from '../ui/StandardTable';
 import TableSwitch from '../ui/TableSwitch';
@@ -64,36 +65,7 @@ function fraseDaSemana(r: RotinaAutomatica): string {
  *  reagenda o job com unschedule + schedule: o job renasce ligado. */
 const religadaFora = (r: RotinaAutomatica) => (r.ativa && r.ultimaAlteracao && !r.ultimaAlteracao.ativaDepois ? r.ultimaAlteracao : null);
 
-/** §6.13: o detalhe acompanha a rolagem horizontal (`sticky left-3`) e não passa da área VISÍVEL
- *  da tabela. O limite vem do contêiner que rola no StandardTable (`.overflow-auto`), não da tela:
- *  com `100vw` o texto passava ~100 px da área num notebook de 1280 (tabela de 830 px numa área
- *  de 680 — medido no navegador, revisão de 16/11). 24 = o `left-3` + a mesma folga à direita. */
-function DetalheVisivel({ id, rotulo, children }: { id: string; rotulo: string; children: React.ReactNode }) {
-    const ref = React.useRef<HTMLDivElement>(null);
-    const [maximo, setMaximo] = React.useState<number | null>(null);
-    React.useLayoutEffect(() => {
-        const rolagem = ref.current?.closest<HTMLElement>('.overflow-auto');
-        if (!rolagem) return;
-        const medir = () => { if (rolagem.clientWidth > 0) setMaximo(Math.min(768, rolagem.clientWidth - 24)); };
-        medir();
-        if (typeof ResizeObserver === 'undefined') return;
-        const observador = new ResizeObserver(medir);
-        observador.observe(rolagem);
-        return () => observador.disconnect();
-    }, []);
-    return (
-        <div
-            ref={ref}
-            id={id}
-            role="region"
-            aria-label={rotulo}
-            className="sticky left-3 max-w-3xl"
-            style={maximo ? { maxWidth: `${maximo}px` } : undefined}
-        >
-            {children}
-        </div>
-    );
-}
+// §6.13: o detalhe acompanha a rolagem horizontal — peça compartilhada em components/ui/DetalheVisivel.tsx.
 
 const RotinasAutomaticasSettings: React.FC = () => {
     const confirm = useConfirm();

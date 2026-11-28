@@ -338,3 +338,26 @@ da `fn_alcada_guarda`.
   aprova); obra com org diferente da da empresa trava pedido nela; corrida aprovar × mover obra em
   requisições simultâneas.
 - [ ] Etapa 2 — autorização do usuário, aplicar, prova direto, PR, merge
+
+## Etapa 2 — os três casos menores (28/11)
+
+Pedido literal do usuário: "corrigir os três casos menores" (os aceitos no cabeçalho da 980000).
+Migration `aplicar_20271128990000_alcada_obra_pedido_organizacao.sql`, prova
+`scripts/teste-alcada-obra-organizacao.sql`.
+
+- Fornecedor zerando a org do pedido → a conferência "pedido na org da obra" lê a obra pelo
+  servidor (`fn_alcada_obra_na_org`).
+- Obra com org diferente da da empresa → pela API a obra não muda para org diferente da da empresa
+  (troca-se a empresa); empresa com obras não muda de org (`trg_alcada_guarda_empresa`).
+- Corrida aprovar × mover obra → as duas pontas travam a linha da outra (FOR SHARE); aprovar pedido
+  ou solicitação confere, por qualquer escritor, que o item está na org da obra.
+- Revisão adversarial (2 rodadas até Clean) achou e fechou: o criador da obra (policy antiga "Users
+  can update their own projects") a punha em org de que não é membro, aprovava lá por outra conta e
+  a trazia de volta — agora a obra só vai para org de quem grava, e a trava da obra responde dentro
+  do gatilho; auxiliares DEFINER recusam chamada direta; obra sem org = "não".
+- Aceitos: os 5 pedidos de fev/2026 com empresa de outra org não se duplicam; o dono de obra que não
+  é membro da org dela (1 obra) não a salva pela tela se não enxerga a empresa.
+- Pendente de decisão do usuário: remover as 4 policies antigas "Users can … their own projects".
+
+Estado: RED sem a migration (falha em "1 fornecedor zera a organização…", veio ok:1); GREEN 1× e
+2×; prova da Etapa 2 sem e com; financeiro e ofícios com — TUDO OK.

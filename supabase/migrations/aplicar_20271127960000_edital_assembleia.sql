@@ -1142,14 +1142,19 @@ $$;
 -- Grava, no rascunho do edital, o texto dos campos livres que o síndico preencheu na caixa
 -- "Dados do edital" (convocante, qualificação, entrega, contato — os campoLivre do modelo).
 --   p_conteudo = { "<nome do campo>": <documento TipTap>, … } — só os campos enviados mudam
---   (os outros ficam como estão). Mesma gravação do "Salvar" do app (docGenDocumentoService
+--   (os outros ficam como estão). p_versao = a versão do documento que a tela leu (contexto →
+--   edital.versao): outra gravação no meio (o gestor ou outra aba) recusa com HINT
+--   edital_versao_desatualizada, em vez de gravar por cima. Mesma gravação do "Salvar" do app (docGenDocumentoService
 --   .salvar): conteudo + versao + 1 + linha em doc_gen_documento_versoes. Não toca em
 --   approval_status, numero nem exige_* (fn_doc_gen_congelar segue valendo: rascunho APROVADO
 --   com texto mudado volta a RASCUNHO — a aprovação era do texto anterior).
 -- Só o edital RASCUNHO (não emitido, não cancelado, não em aprovação) de assembleia em
 -- RASCUNHO do prédio do síndico logado. Sem mudança = devolve o edital como está.
 -- Devolve o edital (_edital_json).
-CREATE OR REPLACE FUNCTION public.sindico_portal_edital_salvar(p_token text, p_client_id uuid, p_documento uuid, p_conteudo jsonb)
+-- Assinatura de 4 parâmetros (sem p_versao) de um rascunho anterior desta migration: sai.
+DROP FUNCTION IF EXISTS public.sindico_portal_edital_salvar(text, uuid, uuid, jsonb);
+CREATE OR REPLACE FUNCTION public.sindico_portal_edital_salvar(p_token text, p_client_id uuid, p_documento uuid,
+                                                               p_conteudo jsonb, p_versao integer)
  RETURNS jsonb
  LANGUAGE plpgsql
  SECURITY DEFINER
@@ -1196,6 +1201,11 @@ BEGIN
     IF v_doc.approval_status = 'PENDENTE' THEN
         RAISE EXCEPTION 'O edital está em aprovação na administradora: aguarde a decisão para alterar.'
             USING ERRCODE = 'P0001', HINT = 'edital_em_aprovacao';
+    END IF;
+    -- Controle de versão (como o salvar do app, que grava só sobre a versão lida).
+    IF p_versao IS NULL OR p_versao <> v_doc.versao THEN
+        RAISE EXCEPTION 'O edital foi alterado depois que você abriu a tela (versão % agora): recarregue para ver a versão atual antes de gravar.',
+            v_doc.versao USING ERRCODE = 'P0001', HINT = 'edital_versao_desatualizada';
     END IF;
 
     -- Forma: objeto { campo → documento TipTap }, só campos livres do modelo, texto limitado.
@@ -1298,13 +1308,13 @@ REVOKE ALL ON FUNCTION public.sindico_portal_edital_contexto(text, uuid, uuid)  
 REVOKE ALL ON FUNCTION public.sindico_portal_edital_criar(text, uuid, uuid)               FROM PUBLIC, anon;
 REVOKE ALL ON FUNCTION public.sindico_portal_edital_emitir(text, uuid, uuid)              FROM PUBLIC, anon;
 REVOKE ALL ON FUNCTION public.sindico_portal_edital_vincular(text, uuid, uuid, uuid)      FROM PUBLIC, anon;
-REVOKE ALL ON FUNCTION public.sindico_portal_edital_salvar(text, uuid, uuid, jsonb)       FROM PUBLIC, anon;
+REVOKE ALL ON FUNCTION public.sindico_portal_edital_salvar(text, uuid, uuid, jsonb, integer) FROM PUBLIC, anon;
 GRANT EXECUTE ON FUNCTION public.condominio_assembleia_edital_criar(uuid)                 TO authenticated;
 GRANT EXECUTE ON FUNCTION public.condominio_assembleia_vincular_edital(uuid, uuid)        TO authenticated;
 GRANT EXECUTE ON FUNCTION public.sindico_portal_edital_contexto(text, uuid, uuid)         TO authenticated;
 GRANT EXECUTE ON FUNCTION public.sindico_portal_edital_criar(text, uuid, uuid)            TO authenticated;
 GRANT EXECUTE ON FUNCTION public.sindico_portal_edital_emitir(text, uuid, uuid)           TO authenticated;
 GRANT EXECUTE ON FUNCTION public.sindico_portal_edital_vincular(text, uuid, uuid, uuid)   TO authenticated;
-GRANT EXECUTE ON FUNCTION public.sindico_portal_edital_salvar(text, uuid, uuid, jsonb)    TO authenticated;
+GRANT EXECUTE ON FUNCTION public.sindico_portal_edital_salvar(text, uuid, uuid, jsonb, integer) TO authenticated;
 
 COMMIT;

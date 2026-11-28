@@ -435,6 +435,7 @@ const FRASE_DO_HINT: Record<string, string> = {
     // E1b (28/11) — sindico_portal_edital_salvar (os campos livres do rascunho, caixa "Dados do edital").
     edital_nao_editavel: 'O edital não está mais em rascunho (foi emitido ou cancelado): o texto dele não muda. Recarregue a tela.',
     edital_conteudo_invalido: 'Os dados do edital não vieram no formato esperado: confira os campos e tente de novo.',
+    edital_versao_desatualizada: 'O edital foi alterado depois que você abriu a tela: recarregue para ver a versão atual antes de gravar.',
 };
 
 /** Excluir o aviso da convocação ou a ata (ON DELETE SET NULL) — a frase do banco é a certa. */

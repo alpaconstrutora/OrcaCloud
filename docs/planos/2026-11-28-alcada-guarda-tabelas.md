@@ -185,7 +185,8 @@ deixava subir dentro da faixa, sem faixa ou com as faixas desligadas (N4–N6).
 - Asaas confere na hora: "Sim, conferir na hora" (antes de pagar, compara valor, favorecido e
   organização com o aprovado; divergiu = não paga e diz o motivo).
 - Estorno de baixa: "Não, só se os dados mudaram".
-- DARF agrupado no Asaas: decisão PENDENTE com o usuário — não mudou.
+- DARF agrupado no Asaas: decisão PENDENTE com o usuário — não mudou (na r2). Decidido depois, ver
+  "Retoques r3".
 
 ### O que mudou
 
@@ -210,6 +211,27 @@ deixava subir dentro da faixa, sem faixa ou com as faixas desligadas (N4–N6).
   (`bloqueiosDoDisparo`, ramo `agrupadoEmDarf` — hoje só bloqueia o DARF não aprovado) e, se a
   regra for "membro de DARF não sai pela Asaas", um bloqueio para `agrupadoEmDarf` com APROVADO.
 
+## Retoques r3 (28/11, depois de "pode aplicar" da re-revisão da r2)
+
+### Decisão do usuário (28/11), literal
+
+- DARF no Asaas: "sobre o darf deve ser paga inteiro conforme voce mesmo sugeriu".
+
+Quer dizer: nenhum título agrupado em DARF sai pela Asaas — nem o principal APROVADO, nem a multa
+e os juros. `bloqueiosDoDisparo` (ramo `agrupadoEmDarf`) recusa com "O tributo está agrupado num
+DARF — DARF se paga pelo código de barras da guia." A Edge já lê `darf_id`.
+
+### Outros dois retoques
+
+- Comentário do CHECK de status corrigido: `ADD CONSTRAINT … NOT VALID` pega AccessExclusiveLock em
+  `internal_transactions` até o COMMIT, porque o VALIDATE roda na mesma transação (44 ms no
+  ensaio). Aplicar em horário calmo; com `lock_timeout` de 5 s, tabela ocupada = a migration
+  falha inteira e se tenta de novo.
+- Título cancelado (status CANCELLED ou business_status CANCELADO) não reabre: não sai pagamento
+  dele, a divergência fica no retrato e a reativação cobre a volta. (Substitui o "o cancelado
+  também conta como em aberto" da r2.) Prova: cancelar trocando favorecido e valor mantém
+  APROVADO com o retrato de 1.000; reativar reabre; idem cancelado e movido pelo servidor.
+
 ## Estado
 
 - [x] Etapa 1 — inventário refeito (acima, 28/11)
@@ -226,6 +248,8 @@ deixava subir dentro da faixa, sem faixa ou com as faixas desligadas (N4–N6).
   na hora). Rebase sobre origin/main (#802). RED com a r1: falha em "N1: status 'pending' + outro
   fornecedor é recusado" (veio ok:1); GREEN TUDO OK; 2× TUDO OK; prova dos ofícios (do main) com
   a migration: TUDO OK; probe3: N1 recusado, N3–N6 e N8 reabrem, N7 recusado, N9 mantém
+- [x] Etapa 1 r3 — DARF não sai pela Asaas; comentário do lock do CHECK; cancelado não reabre.
+  Prova 1× e 2× TUDO OK; prova dos ofícios com a migration TUDO OK; vitest 71/71
 - [ ] Etapa 1 — autorização do usuário, aplicar, rodar a prova direto, publicar `asaas-payment`,
   PR, merge
 - [ ] Etapa 2 — idem

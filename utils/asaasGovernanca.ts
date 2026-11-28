@@ -73,23 +73,24 @@ export function bloqueiosDoDisparo(f: FatosDoDisparo): string[] {
     // As outras isenções da fila (RETIDO, ASAAS_FEE, CONTRA, origem DARF) NÃO liberam
     // pagamento: são campos que qualquer membro edita — marcar o título como "retido" era o
     // jeito de tirá-lo da fila e pagá-lo abaixo do piso. Título retido, tarifa e contrapartida
-    // não se pagam por aqui; tributo agrupado sai depois que o DARF for aprovado. (Antes,
-    // RASCUNHO abaixo do piso da alçada passava.)
+    // não se pagam por aqui. (Antes, RASCUNHO abaixo do piso da alçada passava.)
+    // 28/11/2026 (decisão do usuário: "sobre o darf deve ser paga inteiro conforme voce mesmo
+    // sugeriu"): NENHUM título agrupado em DARF sai pela Asaas — nem o principal APROVADO, nem a
+    // multa e os juros. A guia se paga inteira, pelo código de barras dela.
     // 28/11/2026 (decisão do usuário: "Sim, bloquear"): título APROVADO com marca de isenção da
     // fila também não sai — a marca é o caminho de mexer no título sem a alçada perceber.
     if (f.businessStatus === 'RETIDO') b.push('O título está marcado como retido — título retido não se paga pela Asaas.');
     if ((f.entryType ?? 'PRINCIPAL') === 'CONTRA') b.push('O lançamento é uma contrapartida (CONTRA) — não se paga pela Asaas.');
     if (f.sourceSystem === 'ASAAS_FEE') b.push('O lançamento é uma tarifa da Asaas — não se paga pela Asaas.');
-    if (f.sourceSystem === 'DARF') b.push('O lançamento é de origem DARF (multa/juros da guia) — não se paga pela Asaas.');
+    if (f.agrupadoEmDarf) b.push('O tributo está agrupado num DARF — DARF se paga pelo código de barras da guia.');
+    else if (f.sourceSystem === 'DARF') b.push('O lançamento é de origem DARF (multa/juros da guia) — não se paga pela Asaas.');
 
     for (const d of f.divergenciasDaAprovacao ?? []) b.push(`O título mudou depois de aprovado: ${d}`);
 
     if (f.approvalStatus === 'PENDENTE') b.push('O título está aguardando a alçada (Financeiro › Aprovações).');
     else if (f.approvalStatus === 'REJEITADO') b.push('O título foi rejeitado na alçada.');
-    else if ((f.approvalStatus ?? 'RASCUNHO') === 'RASCUNHO' && !f.orgDeCondominio) {
-        b.push(f.agrupadoEmDarf
-            ? 'O tributo está agrupado num DARF que não foi aprovado (Financeiro › Tributos a Pagar › DARFs).'
-            : 'O título não passou pela alçada (Financeiro › Aprovações).');
+    else if ((f.approvalStatus ?? 'RASCUNHO') === 'RASCUNHO' && !f.orgDeCondominio && !f.agrupadoEmDarf) {
+        b.push('O título não passou pela alçada (Financeiro › Aprovações).');
     }
 
     if (!(f.valor > 0)) b.push('O título não tem valor a pagar.');

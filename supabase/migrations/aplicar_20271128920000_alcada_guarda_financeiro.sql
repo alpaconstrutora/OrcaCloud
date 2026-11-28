@@ -70,6 +70,7 @@
 --        cadeia), SEM olhar as isenções. Diverge: valor MAIOR que o aprovado ("Qualquer aumento
 --        reabre": em qualquer faixa ou sem faixa; qualquer escritor; pago fica pago_sem_alcada_em);
 --        organização diferente em aberto (status diferente de CONCILIATED; qualquer escritor);
+--        (título cancelado não reabre — a reativação cobre a volta);
 --        favorecido diferente em aberto — pela API o NEW contra o retrato, pelo servidor o OLD
 --        contra o retrato (divergência herdada reabre). Vale para título que é ou foi a pagar;
 --        condomínio não tem alçada;
@@ -162,7 +163,7 @@ DECLARE
 BEGIN
     SELECT md5(pg_get_functiondef(p.oid)) INTO v_md5 FROM pg_proc p WHERE p.oid = to_regprocedure('public.fn_alcada_guarda()');
     IF v_md5 IS NULL OR v_md5 NOT IN ('495b27bc3342b33d5879026e1e0b204b',   -- viva de 28/11 (PR #802 = 915100)
-                                      '659b9e45c7b16b10aa7f6101f321dc0d') THEN  -- esta migration (definição abaixo)
+                                      '587a4aa3e599b455e064f52e73e814c9') THEN  -- esta migration (definição abaixo)
         RAISE EXCEPTION 'fn_alcada_guarda diferente da conhecida (md5 %) — incorporar a mudança antes de aplicar.', v_md5;
     END IF;
 END
@@ -462,7 +463,11 @@ GRANT EXECUTE ON FUNCTION public.fn_alcada_titulo_diverge(uuid) TO service_role;
 -- Sem CHECK, {status:'pending'} ou {status:'ABERTO'} tirava o título de "em aberto" e as
 -- conferências de organização e favorecido não rodavam (revisão r2). Conferido em 28/11: no banco
 -- só há PENDING/CONCILIATED/CANCELLED (2.608 títulos) e nenhum escritor (funções, front, Edge)
--- grava outro valor. NOT VALID + VALIDATE: a validação não bloqueia escrita.
+-- grava outro valor. ⚠️ LOCK: ADD CONSTRAINT … NOT VALID pega AccessExclusiveLock em
+-- internal_transactions, e ele fica até o COMMIT — o VALIDATE roda na MESMA transação (o NOT VALID
+-- aqui não poupa o bloqueio; só separa as etapas). Medido no ensaio: 44 ms. Aplicar em horário
+-- calmo; com o lock_timeout de 5 s do começo, se a tabela estiver ocupada a migration falha
+-- inteira (nada fica pela metade) e é só tentar de novo.
 DO $do$
 BEGIN
     IF NOT EXISTS (SELECT 1 FROM pg_constraint
@@ -587,6 +592,8 @@ BEGIN
     --   • favorecido diferente, em aberto — pela API: o NEW contra o retrato; pelo servidor: o OLD
     --     contra o retrato (divergência herdada de escrita anterior da API reabre; o que o próprio
     --     servidor troca NESTA escrita não reabre e o retrato acompanha, abaixo);
+    --   Título CANCELADO (status CANCELLED ou business_status CANCELADO) não reabre: não sai pagamento
+    --   dele; a divergência fica no retrato e a reativação, abaixo, cobre a volta.
     --   • reativação: estava cancelado (status CANCELLED ou business_status CANCELADO) e volta ativo
     --     com aprovação ("Reativar: Sim, nova aprovação") — qualquer escritor.
     -- Vale para título que é ou foi a pagar (retrato ou NEW DEBIT). Condomínio não tem alçada.
@@ -605,7 +612,9 @@ BEGIN
             v_tem_ret := FOUND;
 
             IF NOT public.fn_alcada_org_condominio(NEW.organization_id) THEN
-                IF v_tem_ret AND (v_ret.direction = 'DEBIT' OR NEW.direction = 'DEBIT') THEN
+                IF v_tem_ret AND (v_ret.direction = 'DEBIT' OR NEW.direction = 'DEBIT')
+                   AND NEW.status IS DISTINCT FROM 'CANCELLED'
+                   AND COALESCE(NEW.business_status, '') <> 'CANCELADO' THEN
                     v_aberto    := NEW.status IS DISTINCT FROM 'CONCILIATED';
                     v_fav_novo  := (NEW.supplier_id IS DISTINCT FROM v_ret.supplier_id
                      OR NEW.employee_id IS DISTINCT FROM v_ret.employee_id

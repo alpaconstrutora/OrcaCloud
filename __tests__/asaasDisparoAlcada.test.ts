@@ -69,14 +69,17 @@ describe('avaliarDisparo — alçada recalculada no servidor', () => {
         expect(r.bloqueios.join(' ')).toMatch(/não passou pela alçada/);
     });
 
-    it('APROVADO não consulta condomínio, confere o aprovado e passa; DARF não aprovado aponta o DARF', async () => {
+    it('APROVADO não consulta condomínio, confere o aprovado e passa; agrupado em DARF não sai (nem aprovado)', async () => {
         const aprovado = adminFalso({ data: false, error: null });
         const r1 = await avaliarDisparo(aprovado.admin, { titulo: { ...TITULO, approval_status: 'APROVADO' }, conta: CONTA, ehGestor: true, avulso: false });
         expect(aprovado.rpcs).toEqual([{ fn: 'fn_alcada_titulo_diverge', args: { p_transaction_id: 't1' } }]);
         expect(r1.bloqueios).toEqual([]);
         const darf = adminFalso({ data: false, error: null });
         const r2 = await avaliarDisparo(darf.admin, { titulo: { ...TITULO, darf_id: 'd1' }, conta: CONTA, ehGestor: true, avulso: false });
-        expect(r2.bloqueios[0]).toMatch(/DARF que não foi aprovado/);
+        expect(r2.bloqueios).toEqual(['O tributo está agrupado num DARF — DARF se paga pelo código de barras da guia.']);
+        const darfAprovado = adminFalso({ data: false, error: null });
+        const r3 = await avaliarDisparo(darfAprovado.admin, { titulo: { ...TITULO, darf_id: 'd1', approval_status: 'APROVADO', source_system: 'DARF' }, conta: CONTA, ehGestor: true, avulso: false });
+        expect(r3.bloqueios).toEqual(['O tributo está agrupado num DARF — DARF se paga pelo código de barras da guia.']);
     });
 
     // 28/11/2026 ("Sim, conferir na hora"): o servidor diz o que diverge do aprovado; o portão recusa com o motivo.

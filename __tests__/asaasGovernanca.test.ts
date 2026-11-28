@@ -82,9 +82,12 @@ describe('bloqueiosDoDisparo', () => {
         expect(bloqueiosDoDisparo({ ...ok, approvalStatus: 'PENDENTE', orgDeCondominio: true })[0]).toMatch(/aguardando a alçada/);
     });
 
-    it('tributo de DARF não aprovado: aponta o DARF', () => {
-        expect(bloqueiosDoDisparo({ ...ok, approvalStatus: 'RASCUNHO', agrupadoEmDarf: true })[0]).toMatch(/DARF que não foi aprovado/);
-        expect(bloqueiosDoDisparo({ ...ok, approvalStatus: 'APROVADO', agrupadoEmDarf: true })).toEqual([]);
+    // 28/11/2026: "sobre o darf deve ser paga inteiro" — nada agrupado em DARF sai pela Asaas.
+    it('título agrupado em DARF (principal APROVADO, rascunho, multa/juros): recusa — a guia se paga pelo código de barras', () => {
+        const motivo = 'O tributo está agrupado num DARF — DARF se paga pelo código de barras da guia.';
+        expect(bloqueiosDoDisparo({ ...ok, approvalStatus: 'APROVADO', agrupadoEmDarf: true })).toEqual([motivo]);
+        expect(bloqueiosDoDisparo({ ...ok, approvalStatus: 'RASCUNHO', agrupadoEmDarf: true })).toEqual([motivo]);
+        expect(bloqueiosDoDisparo({ ...ok, approvalStatus: 'APROVADO', agrupadoEmDarf: true, sourceSystem: 'DARF' })).toEqual([motivo]);
     });
 
     it('tetos: por pagamento, avulso e diário (com quanto resta)', () => {

@@ -32,7 +32,7 @@
 --     servidor; retrato gravado/apagado em cada caminho do servidor; backfill = estado atual; a
 --     tabela do retrato fechada para authenticated/anon.
 --   • revisão r2 (28/11): status fora da lista recusado (CHECK); qualquer aumento reabre (dentro
---     da faixa, sem faixa, com as faixas desligadas); baixar mantém; cancelado conta como em aberto;
+--     da faixa, sem faixa, com as faixas desligadas); baixar mantém; cancelado não reabre e reativado reabre;
 --     estorno pelo servidor com divergência herdada reabre, sem divergência mantém; o clone do
 --     desmembramento herda o retrato da origem e não passa do saldo; Ajustar valor com juros
 --     reabre e marca "pago sem alçada"; o retrato não se forja pela API; fn_alcada_titulo_diverge
@@ -232,7 +232,8 @@ BEGIN
 
     -- ── 1b. contornos pelas marcas de isenção (revisão de 28/11): agora reabrem ──
     -- Aprova 1.000; PATCH {amount: 100.000 + marca de isenção}; PATCH desmarcando. Antes: APROVADO
-    -- com 100.000. Agora o título diverge do retrato (1.000) e volta para aprovação já no 1º PATCH.
+    -- com 100.000. Agora o título diverge do retrato (1.000) e volta para aprovação — no 1º PATCH,
+    -- ou, nas marcas de cancelamento (CANCELADO/CANCELLED), na reativação.
     FOR i IN 1 .. array_length(truques, 1) LOOP
         t := pg_temp.titulo(org_a, 1000, 'truque ' || truques[i][1]);
         PERFORM pg_temp.da(pg_temp.au(a, format(aprova, t, 'NULL')), 'ok:APROVADO', 'contorno ' || truques[i][1] || ': a aprova 1.000');
@@ -305,10 +306,19 @@ BEGIN
     PERFORM pg_temp.da(pg_temp.au(a, format(upd, format('status = ''ABERTO'', organization_id = %L', org_b), t)), '23514:%',
         'N1: status ''ABERTO'' + outra organização é recusado (CHECK de status)');
     PERFORM pg_temp.confere(pg_temp.st(t) = 'APROVADO/1/1', 'N1: o título segue como aprovado, sem a troca');
-    -- cancelado conta como em aberto para organização/favorecido
-    PERFORM pg_temp.da(pg_temp.au(a, format(upd, format('status = ''CANCELLED'', supplier_id = %L', s2), t)), 'ok:1',
-        'r2: a cancela trocando o fornecedor');
-    PERFORM pg_temp.confere(pg_temp.st(t) = 'PENDENTE/1/0', 'r2: troca de favorecido com o título cancelado também reabre');
+    -- cancelado não reabre (não sai pagamento dele); reativado com dados divergentes, reabre
+    PERFORM pg_temp.da(pg_temp.au(a, format(upd, format('status = ''CANCELLED'', supplier_id = %L, amount = 5000', s2), t)), 'ok:1',
+        'a cancela trocando o fornecedor e subindo o valor');
+    PERFORM pg_temp.confere(pg_temp.st(t) = 'APROVADO/1/1' AND pg_temp.ret(t) = '1000.00',
+        'título cancelado não reabre; o retrato guarda o que foi aprovado (1.000)');
+    PERFORM pg_temp.da(pg_temp.au(a, format(upd, 'status = ''PENDING''', t)), 'ok:1', 'a reativa o título com os dados trocados');
+    PERFORM pg_temp.confere(pg_temp.st(t) = 'PENDENTE/2/0', 'cancelado → reativado com dados divergentes reabre (5 mil: 2 níveis)');
+    t := pg_temp.titulo(org_a, 1000, 'cancelado pelo servidor');
+    PERFORM pg_temp.da(pg_temp.au(a, format(aprova, t, 'NULL')), 'ok:APROVADO', 'a aprova título que o servidor vai cancelar');
+    UPDATE public.internal_transactions SET business_status = 'CANCELADO', organization_id = org_b WHERE id = t;
+    PERFORM pg_temp.confere(pg_temp.st(t) = 'APROVADO/1/1', 'cancelado (business_status) e movido pelo servidor: não reabre');
+    UPDATE public.internal_transactions SET business_status = 'PREVISTO' WHERE id = t;
+    PERFORM pg_temp.confere(pg_temp.st(t) = 'PENDENTE/1/0', 'reativado pelo servidor em outra organização: reabre');
 
     -- qualquer aumento reabre: dentro da faixa, sem faixa, com as faixas desligadas
     t := pg_temp.titulo(org_a, 1000, 'N5 mesma faixa');
@@ -665,7 +675,7 @@ BEGIN
         'fn_alcada_org_condominio não responde a quem não é membro da organização');
 
     -- ── 10. regressão: ofícios seguem travados ──────────────────────────────
-    PERFORM pg_temp.confere((SELECT md5(pg_get_functiondef('public.fn_alcada_guarda()'::regprocedure))) = '659b9e45c7b16b10aa7f6101f321dc0d',
+    PERFORM pg_temp.confere((SELECT md5(pg_get_functiondef('public.fn_alcada_guarda()'::regprocedure))) = '587a4aa3e599b455e064f52e73e814c9',
         'fn_alcada_guarda é a desta migration (recriada da de 28/11, PR #802)');
     PERFORM pg_temp.confere((SELECT count(*) = 2 FROM pg_trigger tg
                               WHERE tg.tgname = 'trg_alcada_guarda'

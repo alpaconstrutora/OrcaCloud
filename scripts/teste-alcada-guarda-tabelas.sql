@@ -61,7 +61,9 @@
 --   • 3ª rodada adversarial (seção 11): O2 obra com pedido aprovado — ida (para B) e volta (para
 --     A) pela empresa_id (projects_sync_org troca a organização) recusadas pela API; salvar a obra
 --     com empresa e organização iguais segue. O4 obra com solicitação aprovada na B não volta para
---     A pela API; obra com solicitação em RASCUNHO muda livre; postgres passa. Conferência:
+--     A pela API (pela empresa_id); obra com solicitação em RASCUNHO muda livre (pela empresa_id:
+--     com aplicar_20271128995000, obra com empresa não muda só a organization_id pela API — a N1
+--     usa obra sem empresa pelo mesmo motivo); postgres passa. Conferência:
 --     fn_alcada_obra_tem_aprovacao DEFINER sem anon; trg_alcada_guarda_obra sem lista de colunas.
 -- Casos pulados: nenhum. A planta é criada com INSERT direto como postgres num ramo de estudo já
 -- existente da org A (revisão = última + 1), sem fn_blueprint_publish_snapshot. Todos os INSERT
@@ -284,7 +286,7 @@ DECLARE
     tab TEXT; t UUID; t2 UUID; c UUID; o UUID; s UUID; r UUID; p UUID; tit UUID;
     proc_pend UUID; proc_aprov UUID; proc_sem UUID; proc_x UUID; s2 UUID; volta TEXT; edita TEXT;
     org_x UUID; emp_x UUID; sup UUID; tok TEXT; mudanca TEXT; ruim TEXT; proj_n1 UUID;
-    proj_o UUID; proj_r UUID; emp_a UUID; emp_b UUID;
+    proj_o UUID; proj_r UUID; emp_a UUID; emp_b UUID; emp_r UUID;
     passo_a JSONB;
     tabs CONSTANT TEXT[] := ARRAY['contracts', 'purchase_orders', 'purchase_requests', 'process_instance_steps',
                                   'blueprint_snapshots', 'project_risks'];
@@ -800,15 +802,17 @@ BEGIN
     -- ── 10. revisão adversarial de 28/11, 2ª rodada ──────────────────────────
     -- N1. obra levada para a org B (a é membro das duas), pedido aprovado lá, obra de volta para A.
     -- Obra própria do caso: a de antes já tem pedidos aprovados desta prova.
+    -- Obra SEM empresa: a ida e a volta são só pela organization_id; obra com empresa, pela API, só
+    -- muda de org trocando a empresa (aplicar_20271128995000) — essa é a O2/O4.
     SELECT pj.id INTO proj_n1 FROM public.projects pj
      WHERE pj.organization_id = org_a AND pj.id <> proj
-       AND (pj.empresa_id IS NULL OR EXISTS (SELECT 1 FROM public.companies co WHERE co.id = pj.empresa_id AND co.org_id = org_a))
+       AND pj.empresa_id IS NULL
        AND COALESCE(pj.settings ->> 'classification', 'OBRA') = 'OBRA' AND pj.name <> 'Gestão Comercial'
        AND COALESCE(pj.settings ->> 'linkedProjectId', '') = ''
        AND NOT EXISTS (SELECT 1 FROM public.purchase_orders po WHERE po.project_id = pj.id
                         AND (po.approval_status = 'APROVADO' OR jsonb_array_length(COALESCE(po.approval_chain, '[]'::jsonb)) > 0))
      ORDER BY pj.id LIMIT 1;
-    PERFORM pg_temp.confere(proj_n1 IS NOT NULL, 'fixture: segunda obra da org A, sem pedido com aprovação');
+    PERFORM pg_temp.confere(proj_n1 IS NOT NULL, 'fixture: segunda obra da org A, sem empresa e sem pedido com aprovação');
     UPDATE pg_temp.fx SET v = proj_n1 WHERE k = 'proj';
     o := pg_temp.novo('purchase_orders', 100000);
     UPDATE pg_temp.fx SET v = proj WHERE k = 'proj';
@@ -857,9 +861,10 @@ BEGIN
        AND NOT EXISTS (SELECT 1 FROM public.purchase_requests pr WHERE pr.project_id = pj.id
                         AND (pr.approval_status = 'APROVADO' OR jsonb_array_length(COALESCE(pr.approval_chain, '[]'::jsonb)) > 0))
      ORDER BY pj.id LIMIT 1;
-    SELECT pj.id INTO proj_r FROM public.projects pj
+    -- O4: obra com empresa da org A (a empresa dela, emp_r, é o caminho da volta).
+    SELECT pj.id, pj.empresa_id INTO proj_r, emp_r FROM public.projects pj
      WHERE pj.organization_id = org_a AND pj.id NOT IN (proj, proj_n1, proj_o)
-       AND (pj.empresa_id IS NULL OR EXISTS (SELECT 1 FROM public.companies co WHERE co.id = pj.empresa_id AND co.org_id = org_a))
+       AND EXISTS (SELECT 1 FROM public.companies co WHERE co.id = pj.empresa_id AND co.org_id = org_a)
        AND COALESCE(pj.settings ->> 'classification', 'OBRA') = 'OBRA' AND pj.name <> 'Gestão Comercial'
        AND COALESCE(pj.settings ->> 'linkedProjectId', '') = ''
        AND NOT EXISTS (SELECT 1 FROM public.purchase_orders po WHERE po.project_id = pj.id
@@ -869,7 +874,7 @@ BEGIN
      ORDER BY pj.id LIMIT 1;
     SELECT co.id INTO emp_b FROM public.companies co WHERE co.org_id = org_b ORDER BY co.id LIMIT 1;
     PERFORM pg_temp.confere(proj_o IS NOT NULL AND proj_r IS NOT NULL AND emp_b IS NOT NULL,
-        'fixture: duas obras da org A sem aprovação (uma com empresa) e uma empresa da org B');
+        'fixture: duas obras da org A com empresa da org A, sem aprovação, e uma empresa da org B');
 
     -- O2. obra com pedido aprovado: ida e volta pela empresa_id recusadas; salvar com empresa/org iguais segue
     UPDATE pg_temp.fx SET v = proj_o WHERE k = 'proj';
@@ -894,16 +899,20 @@ BEGIN
     PERFORM pg_temp.confere((SELECT organization_id = org_b FROM public.projects WHERE id = proj_o), 'O2 volta: a obra segue na org B');
 
     -- O4. obra com solicitação aprovada não muda de organização pela API
+    -- Ida e volta pela empresa_id (projects_sync_org leva a organização): obra com empresa, pela API,
+    -- não muda só a organization_id (aplicar_20271128995000, "a obra fica na organização da empresa").
     UPDATE pg_temp.fx SET v = proj_r WHERE k = 'proj';
     p := pg_temp.novo('purchase_requests', 1000);
     UPDATE pg_temp.fx SET v = proj WHERE k = 'proj';
-    PERFORM pg_temp.da(pg_temp.au(a, format('WITH u AS (UPDATE public.projects SET organization_id = %L WHERE id = %L RETURNING 1) SELECT count(*)::text FROM u', org_b, proj_r)),
-        'ok:1', 'O4 obra com solicitação em RASCUNHO muda de organização pela API (livre)');
+    PERFORM pg_temp.da(pg_temp.au(a, format('WITH u AS (UPDATE public.projects SET empresa_id = %L WHERE id = %L RETURNING 1) SELECT count(*)::text FROM u', emp_b, proj_r)),
+        'ok:1', 'O4 obra com solicitação em RASCUNHO muda de organização pela API (livre, pela empresa_id)');
+    PERFORM pg_temp.confere((SELECT organization_id = org_b FROM public.projects WHERE id = proj_r), 'O4 a obra foi para a org B junto com a empresa');
     PERFORM pg_temp.da(pg_temp.au(a, pg_temp.upd('purchase_requests', format('organization_id = %L', org_b), p)), 'ok:1', 'O4 a leva a solicitação para a org B');
     PERFORM pg_temp.da(pg_temp.au(a, pg_temp.envia('purchase_requests', p)), 'ok:PENDENTE', 'O4 a envia a solicitação na org B');
     PERFORM pg_temp.da(pg_temp.au(a, pg_temp.aprova('purchase_requests', p)), 'ok:APROVADO', 'O4 a aprova a solicitação na org B (sem aprovador)');
-    PERFORM pg_temp.da(pg_temp.au(a, format('WITH u AS (UPDATE public.projects SET organization_id = %L WHERE id = %L RETURNING 1) SELECT count(*)::text FROM u', org_a, proj_r)),
-        '42501:ALCADA_NAO_PERMITE: obra com pedido ou solicitação aprovados%', 'O4 a traz de volta para a org A a obra com solicitação aprovada na B');
+    -- a volta pela empresa da org A: a empresa bate com a organização, quem recusa é a aprovação
+    PERFORM pg_temp.da(pg_temp.au(a, format('WITH u AS (UPDATE public.projects SET empresa_id = %L WHERE id = %L RETURNING 1) SELECT count(*)::text FROM u', emp_r, proj_r)),
+        '42501:ALCADA_NAO_PERMITE: obra com pedido ou solicitação aprovados%', 'O4 a traz de volta para a org A (pela empresa_id) a obra com solicitação aprovada na B');
     PERFORM pg_temp.confere((SELECT organization_id = org_b FROM public.projects WHERE id = proj_r)
                             AND pg_temp.st('purchase_requests', p) = 'APROVADO/1/1', 'O4 obra e solicitação seguem na org B');
     PERFORM pg_temp.da(pg_temp.pg(format('WITH u AS (UPDATE public.projects SET organization_id = %L WHERE id = %L RETURNING 1) SELECT count(*)::text FROM u', org_a, proj_r)),
@@ -919,8 +928,8 @@ BEGIN
     VALUES (org_a, 'MANUAL', current_date, current_date + 30, 10000, 'DEBIT', 'TESTE ALCADA título', 'PENDING') RETURNING id INTO tit;
     PERFORM pg_temp.da(pg_temp.au(a, pg_temp.upd('internal_transactions', 'approval_status = ''APROVADO''', tit)), nega,
         'títulos: a grava APROVADO direto (PATCH) segue recusado');
-    PERFORM pg_temp.confere((SELECT md5(pg_get_functiondef('public.fn_alcada_guarda()'::regprocedure))) = '0ff6119712b12c18420f4bddb1b0dbcc',
-        'fn_alcada_guarda é a desta migration (md5 0ff61197…)');
+    PERFORM pg_temp.confere((SELECT md5(pg_get_functiondef('public.fn_alcada_guarda()'::regprocedure))) IN ('0ff6119712b12c18420f4bddb1b0dbcc', '1a0020d41585a3ede238cc0f0da68ceb'),
+        'fn_alcada_guarda é a desta migration (md5 0ff61197…) ou a dos retoques (aplicar_20271128995000, md5 1a0020d4…)');
     PERFORM pg_temp.confere((SELECT array_agg(c2.relname::text ORDER BY c2.relname) FROM pg_trigger tg JOIN pg_class c2 ON c2.oid = tg.tgrelid
                               WHERE tg.tgname = 'trg_alcada_guarda' AND NOT tg.tgisinternal)
                             = ARRAY['blueprint_snapshots', 'contracts', 'doc_gen_documentos', 'internal_transactions', 'process_instance_steps',

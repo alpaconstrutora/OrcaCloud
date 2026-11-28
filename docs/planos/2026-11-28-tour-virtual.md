@@ -114,7 +114,7 @@ própria do usuário (cada uma).
   video/mp4; fila `tour_virtual_pedidos` (org vem do empreendimento por gatilho, status só pelas RPCs);
   `tour_virtual_trabalhadores` sem policy; RPCs `fn_tour_pegar_pedido/concluir/falhar` com o portão dentro;
   storage do trabalhador só na pasta `…/decorado/tour/{pedido}/` de pedido GERANDO dele.
-- [ ] T3 — `C:\Dlender	our-virtual	rabalhador.py` pronto (configurar · entrar · rodar · uma-vez; sessão
+- [ ] T3 — `C:\D\blender\tour-virtual\trabalhador.py` pronto (configurar · entrar · rodar · uma-vez; sessão
   renovável em %APPDATA%, senha nunca guardada); preparação do pedido provada offline igual à T0. FALTA: a conta
   do trabalhador (o usuário cria e define a senha), incluí-la em `tour_virtual_trabalhadores` e um pedido real.
 - [ ] T1 · [ ] T4 · [ ] T5 · [ ] T6 — T4 depende de A2

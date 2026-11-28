@@ -11,7 +11,8 @@ vi.mock('../../lib/supabase', () => ({
         rpc: vi.fn(async () => ({
             data: {
                 id: 'p1', number: 'PCO-015-001-0001', status: 'Enviado',
-                items: [{ description: 'Cimento', quantity: 1, unit: 'kg', unit_price: 10, total: 10 }],
+                // Itens crus do banco: o preço é `unitPrice` (camelCase) e, sem cotação, quotedUnitPrice é null.
+                items: [{ description: 'Cimento', quantity: 2, unit: 'kg', unitPrice: 12.5, total: 25, quotedUnitPrice: null, quotedTotal: null }],
                 created_at: '2026-11-28T12:00:00Z', supplier_name: 'MCC', project_name: '014 - Capitão Zeferino',
             },
             error: null,
@@ -27,5 +28,12 @@ describe('PublicOrderView · entrar como fornecedor', () => {
         const links = await screen.findAllByRole('link', { name: /acessar/i });
         expect(links.length).toBe(2); // topo ("sistema completo") e o botão do fim
         for (const link of links) expect(link.getAttribute('href')).toBe('/portal-fornecedor');
+    });
+
+    it('o preço unitário vem de unitPrice (o item cru do banco) — nunca R$ NaN', async () => {
+        render(<PublicOrderView token="tok" />);
+        const linha = await screen.findByText(/2 kg ×/);
+        expect(linha.textContent).not.toMatch(/NaN/);
+        expect(linha.textContent?.replace(/\s/g, ' ')).toMatch(/R\$ 12,50/);
     });
 });

@@ -8,7 +8,7 @@ interface PublicOrder {
     number: string;
     status: string;
     // `quotedUnitPrice`/`quotedTotal`: valor cotado pelo fornecedor (utils/pedidoItemValor) — a RPC devolve o JSON cru.
-    items: Array<{ description: string; quantity: number; unit: string; unit_price: number; total: number; quotedUnitPrice?: number | null; quotedTotal?: number | null }>;
+    items: Array<{ description: string; quantity: number; unit: string; unitPrice?: number | null; total: number; quotedUnitPrice?: number | null; quotedTotal?: number | null }>;
     delivery_date?: string;
     delivery_method?: string;
     delivery_location?: string;
@@ -175,7 +175,7 @@ const PublicOrderView: React.FC<Props> = ({ token }) => {
                             <div key={i} className="px-6 py-4 flex items-center justify-between gap-4">
                                 <div className="flex-1 min-w-0">
                                     <p className="text-sm font-semibold text-gray-800 truncate">{item.description}</p>
-                                    <p className="text-xs text-gray-400 mt-0.5">{item.quantity} {item.unit} × {fmtCurrency(item.quotedUnitPrice ?? item.unit_price)}</p>
+                                    <p className="text-xs text-gray-400 mt-0.5">{item.quantity} {item.unit} × {fmtCurrency(item.quotedUnitPrice ?? item.unitPrice ?? 0)}</p>
                                 </div>
                                 <p className="text-sm font-black text-gray-900 shrink-0">{fmtCurrency(valorEfetivoDoItem(item))}</p>
                             </div>

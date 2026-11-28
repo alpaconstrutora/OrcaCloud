@@ -242,6 +242,20 @@ export const empreendimentoTipologiaDecoradoService = {
         return data[0] as unknown as ImagemDoDecorado;
     },
 
+    /**
+     * T8 do tour: exclui várias linhas de uma vez (o ambiente com a maquete dele) e os arquivos. Confere que TODAS as
+     * linhas saíram — RLS que barra não dá erro, só não apaga; os arquivos só saem depois.
+     */
+    async removerVarios(imagens: readonly ImagemDoDecorado[], oQue: string): Promise<void> {
+        const ids = imagens.map((i) => i.id).filter((id): id is string => !!id);
+        if (ids.length === 0) throw new Error('Nada para excluir.');
+        const { data, error } = await supabase.from('empreendimento_tipologia_decorado').delete().in('id', ids).select('id');
+        if (error) throw new Error(`Não foi possível excluir ${oQue}: ${error.message}`);
+        if (!data || data.length !== ids.length) throw new Error(`${oQue} não foi excluído por inteiro — ${SEM_PERMISSAO} Recarregue a página.`);
+        const paths = imagens.map((i) => i.imagem_path).filter((p): p is string => !!p);
+        if (paths.length > 0) await storageService.remove(BUCKET, paths).catch((err) => console.warn('[decorado] arquivos não apagados:', err));
+    },
+
     /** Remove a imagem (linha e arquivo). Confere que a linha saiu. */
     async remover(imagem: ImagemDoDecorado): Promise<void> {
         if (!imagem.id) throw new Error('Imagem sem identificador.');

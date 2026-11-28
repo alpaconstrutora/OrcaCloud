@@ -28,6 +28,9 @@ Sessão `bef90ec4-4d31-470b-a193-71ce97673653` · 26–27/11/2026.
 | 27/11 | Convocar exige edital emitido? | **Sim** |
 | 27/11 | Edital emitido trava a assembleia? | **Sim; para mudar, cancela o edital e emite outro** |
 | 27/11 | Pasta do GED | **`Condomínios/<condomínio>/Editais/<ano>`** |
+| 28/11 | Cabeçalho/rodapé do edital (revisão da E3) | **"O condomínio"** — cabeçalho com `{{condominio.nome}}` e `{{condominio.endereco_completo}}`; rodapé sem `empresa.*` (só a numeração de página/QR que o motor já põe) |
+| 28/11 | Os 4 campos livres (convocante, qualidade, entrega, contato) | **"Formulário antes de emitir"** — ficam campos livres no modelo; E4 (gestor) e E5 (síndica) mostram uma caixa "Dados do edital" com os 4, sugeridos com o que o app souber |
+| 28/11 | Redação reescrita em volta dos campos livres (convocante/qualidade/entrega) | **"Servem, seguir"** — as frases ficam como estão |
 
 ## Contexto
 
@@ -76,10 +79,12 @@ Execução segue as regras do projeto: frente nova (`nova-frente.sh edital-assem
 ### Task E4: Emissão pela assembleia (gestor) (`services/docGen/emissaoEdital.ts` novo sobre `emissao.ts`, `condominioAssembleiaService.ts`, `AssembleiaDetalheView.tsx`)
 - `OperacoesAssembleia` ganha `edital(id)` (situação + documento) e `emitirEdital(id)`; gestor: cria o rascunho do documento a partir do modelo ativo, respeita aprovação/assinatura do modelo, emite (número), gera o PDF pdfmake, arquiva no GED, cria a linha `EDITAL` em `condominio_documentos` e liga em `edital_documento_id`.
 - Tela: seção "Edital e ata" mostra a situação (sem modelo → atalho; rascunho; em aprovação; emitido ED-nnn/ano); "Convocar" desligado com o motivo até o edital estar emitido; "Baixar edital" baixa o PDF emitido. `baixarEditalPdf`/`montarEdital` (jsPDF) saem, com os testes ajustados.
+- Caixa **"Dados do edital"** antes de emitir (decisão 28/11, "Formulário antes de emitir"): os 4 campos livres do modelo (`convocante`, `qualificacao`, `entrega`, `contato`), sugeridos com o que o app souber (ex.: organização operadora, contato dela, data de hoje), gravados no `conteudo` do rascunho; emitir continua bloqueado enquanto algum estiver vazio (`validarDocumento`).
 - Testes da tela (fake ops) e do serviço.
 
 ### Task E5: Síndica (`services/sindicoPortalService.ts › operacoesDoSindico`, `supabase/functions/sindico-portal-documentos`)
 - `operacoesDoSindico.edital/emitirEdital` pelas RPCs da E1; o PDF é gerado no navegador com o contexto da RPC e enviado pela função, que passa a aceitar `categoria='EDITAL'`, arquiva também no GED (service_role, org do banco) e liga ao documento numerado.
+- Caixa **"Dados do edital"** no portal (decisão 28/11, a mesma da E4): os 4 campos livres sugeridos com o que o app souber. ⚠️ Precisa de uma **porta do síndico para gravar o `conteudo` do rascunho** do edital (as RPCs da E1 criam e emitem, mas não gravam os campos livres). Ainda cabe na migration da E1 (`aplicar_20271127960000_edital_assembleia.sql`, NÃO aplicada) — acrescentar lá ao implementar a E5, com o mesmo padrão `fn_sindico_resolver(...,'sessao')` e prova SQL.
 - Testes: portas do síndico (argumentos exatos), função (regras puras), tela no portal com `accent="portal"`.
 
 ### Task E6: Aplicar, publicar, provar (com autorização do usuário)

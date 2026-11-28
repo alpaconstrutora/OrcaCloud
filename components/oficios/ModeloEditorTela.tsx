@@ -7,7 +7,7 @@ import { docGenModeloService } from '../../services/docGenModeloService';
 import { chavesDoModelo } from '../../services/docGen/motorRender';
 import { rotuloDaChave } from '../../services/docGen/catalogoCampos';
 import { previaDoModelo } from '../../services/docGen/previa';
-import { CAMPOS_OBRIGATORIOS_EDITAL, CONTEUDO_PADRAO_EDITAL } from '../../services/docGen/modeloPadraoEdital';
+import { CAMPOS_OBRIGATORIOS_EDITAL, CONTEUDO_PADRAO_EDITAL, LAYOUT_EDITAL } from '../../services/docGen/modeloPadraoEdital';
 import { useStore } from '../../store/useStore';
 import { useOrgWriteTarget, forEachTargetOrg, partialFailureNote } from '../../hooks/useOrgContext';
 import { useUnsavedChanges } from '../../hooks/useUnsavedChanges';
@@ -90,13 +90,13 @@ export const CONTEUDO_INICIAL_OFICIO: DocTipTap = {
 };
 
 /** Texto, obrigatórias e rótulos de um modelo NOVO, por tipo documental. */
-const INICIAL_POR_TIPO: Record<DocGenTipoDocumental, { conteudo: DocTipTap; obrigatorios: string[]; documento: string; titulo: string; exemploNome: string }> = {
+const INICIAL_POR_TIPO: Record<DocGenTipoDocumental, { conteudo: DocTipTap; layout: LayoutModelo; obrigatorios: string[]; documento: string; titulo: string; exemploNome: string }> = {
     OFICIO: {
-        conteudo: CONTEUDO_INICIAL_OFICIO, obrigatorios: ['destinatario.razao_social', 'documento.assunto'],
+        conteudo: CONTEUDO_INICIAL_OFICIO, layout: LAYOUT_PADRAO, obrigatorios: ['destinatario.razao_social', 'documento.assunto'],
         documento: 'ofício', titulo: 'Novo modelo de ofício', exemploNome: 'Ex.: Ofício para prefeitura',
     },
     EDITAL_ASSEMBLEIA: {
-        conteudo: CONTEUDO_PADRAO_EDITAL, obrigatorios: CAMPOS_OBRIGATORIOS_EDITAL,
+        conteudo: CONTEUDO_PADRAO_EDITAL, layout: LAYOUT_EDITAL, obrigatorios: CAMPOS_OBRIGATORIOS_EDITAL,
         documento: 'edital', titulo: 'Novo modelo de edital de assembleia', exemploNome: 'Ex.: Edital de assembleia',
     },
 };
@@ -113,7 +113,7 @@ function draftDe(m: DocGenModelo | null, tipo: DocGenTipoDocumental): Draft {
     } : {
         nome: '', descricao: '', categoria_ged: 'juridico', department_id: null, status: 'rascunho', responsavel_email: '',
         signatario_member_id: null, campos_obrigatorios: INICIAL_POR_TIPO[tipo].obrigatorios,
-        conteudo: INICIAL_POR_TIPO[tipo].conteudo, layout: LAYOUT_PADRAO,
+        conteudo: INICIAL_POR_TIPO[tipo].conteudo, layout: INICIAL_POR_TIPO[tipo].layout,
         exige_aprovacao: false, exige_assinatura: false,
     };
 }
@@ -225,7 +225,7 @@ export default function ModeloEditorTela({ modelo, organizationId, tipo = 'OFICI
         setPreviaCarregando(true);
         setPreviaErro(null);
         try {
-            setPreviaBlob(await previaDoModelo({ conteudo: draft.conteudo, layout: draft.layout, titulo: draft.nome || 'Modelo sem nome', organization }));
+            setPreviaBlob(await previaDoModelo({ conteudo: draft.conteudo, layout: draft.layout, titulo: draft.nome || 'Modelo sem nome', organization, tipo: tipoDoModelo }));
         } catch (e) {
             setPreviaBlob(null);
             setPreviaErro(e instanceof Error ? e.message : 'Falha ao gerar a prévia.');

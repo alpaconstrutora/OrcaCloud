@@ -9,11 +9,15 @@ import TextAlign from '@tiptap/extension-text-align';
 import { TableKit } from '@tiptap/extension-table';
 import { Anexos, Assinaturas, CampoLivre, Condicional, TabelaDinamica, Variavel } from '../components/oficios/editorExtensoes';
 import {
-    CAMPOS_LIVRES_EDITAL, CAMPOS_OBRIGATORIOS_EDITAL, CONTEUDO_PADRAO_EDITAL, modeloAtivoDoEdital, modeloPadraoDoEdital,
+    CAMPOS_LIVRES_EDITAL, CAMPOS_OBRIGATORIOS_EDITAL, CONTEUDO_PADRAO_EDITAL, LAYOUT_EDITAL, NOME_OUTRO_MODELO_PADRAO_EDITAL,
+    modeloAtivoDoEdital, modeloPadraoDoEdital,
 } from '../services/docGen/modeloPadraoEdital';
+import { validarDocumento } from '../services/docGen/validarDocumento';
+import { amostraDeCampoLivre } from '../services/docGen/previa';
+import type { Organization } from '../types/users';
 import { contextoDeExemplo, gruposDoTipo, resolverTodos } from '../services/docGen/catalogoCampos';
 import { fontesDoTipo, tabelasDoDocumento } from '../services/docGen/tabelasDinamicas';
-import { camposLivresDoModelo, chavesDoModelo, condicoesDoModelo, modeloTem, montarDocDefinition } from '../services/docGen/motorRender';
+import { camposLivresDoModelo, chavesDoModelo, chavesImpressas, condicoesDoModelo, modeloTem, montarDocDefinition } from '../services/docGen/motorRender';
 import { erroDaCondicao } from '../services/docGen/condicional';
 import { LAYOUT_PADRAO, type DocGenModelo, type DocTipTap } from '../types/docGen';
 
@@ -115,14 +119,99 @@ describe('CONTEUDO_PADRAO_EDITAL', () => {
     }, 30000);
 });
 
+describe('LAYOUT_EDITAL — cabeçalho e rodapé "O condomínio" (decisão 28/11)', () => {
+    // Organização de condomínio como as reais (Bella Vista, Galeria Altavista): só o nome — sem
+    // endereço, telefone, e-mail, site nem CNPJ.
+    const orgVazia = { id: 'condo', name: 'Galeria Altavista' } as unknown as Organization;
+
+    const documentoInteiro = (layout = LAYOUT_EDITAL) => {
+        const ctx = { ...contextoDeExemplo(), organization: orgVazia };
+        const conteudo = doc();
+        const camposLivres: Record<string, DocTipTap> = {};
+        for (const c of camposLivresDoModelo(conteudo)) camposLivres[c.nome] = amostraDeCampoLivre(c.rotulo, 'EDITAL_ASSEMBLEIA');
+        const def = montarDocDefinition({
+            conteudo, layout, valores: resolverTodos(ctx), camposLivres, assinaturas: [], anexos: [], logoDataUrl: null,
+            titulo: 'Edital', tabelas: tabelasDoDocumento({ conteudo }, ctx), validacao: { url: 'https://exemplo/validar/1' }, marcarCondicaoInvalida: true,
+        });
+        const rodape = typeof def.footer === 'function' ? (def.footer as (p: number, t: number) => unknown)(1, 2) : def.footer;
+        // O documento INTEIRO: corpo + cabeçalho + rodapé (o rodapé do pdfmake é função — chamada aqui).
+        return { tudo: JSON.stringify({ content: def.content, header: def.header, footer: rodape }), cromo: JSON.stringify({ header: def.header, footer: rodape }) };
+    };
+
+    it('com a organização vazia: zero [[…]] no documento inteiro; cabeçalho = nome e endereço completo do condomínio', () => {
+        const { tudo, cromo } = documentoInteiro();
+        expect(tudo).not.toMatch(PENDENCIA);
+        // Cabeçalho e rodapé não têm tabela: ali nem o `[[` cru do corpo de tabela do pdfmake aparece.
+        expect(cromo).not.toContain('[[');
+        expect(tudo).toContain('Condomínio Residencial Central');
+        expect(tudo).toContain('Av. Brasil, 1500');
+        expect(tudo).toContain('Página 1 de 2');
+        expect(tudo).toContain('https://exemplo/validar/1');
+        // Nenhum dado da operadora no cabeçalho/rodapé.
+        expect(tudo).not.toContain('Galeria Altavista');
+    });
+
+    it('régua: o layout dos ofícios (empresa.*) com a mesma organização vazia sai com [[empresa…]]', () => {
+        expect(documentoInteiro(LAYOUT_PADRAO).cromo).toMatch(/\[\[empresa\.[a-z_]+\]\]/);
+    });
+
+    it('sem empresa.* no layout, sem logo da operadora, rodapé só com a página', () => {
+        expect(chavesDoModelo({ type: 'doc', content: [] }, LAYOUT_EDITAL)).toEqual(['condominio.nome', 'condominio.endereco_completo']);
+        expect(LAYOUT_EDITAL.cabecalho.logo).toBe('nenhuma');
+        expect(LAYOUT_EDITAL.rodape).toMatchObject({ mostrar: true, texto: '', paginacao: true });
+    });
+});
+
+describe('validarDocumento — variável dentro de condição falsa não é pendência', () => {
+    const conteudo: DocTipTap = { type: 'doc', content: [
+        { type: 'condicional', attrs: { expressao: 'condominio.cnpj preenchido' }, content: [{ type: 'paragraph', content: [{ type: 'variavel', attrs: { chave: 'condominio.cnpj' } }] }] },
+        { type: 'condicional', attrs: { expressao: 'condominio.nome preenchido' }, content: [{ type: 'paragraph', content: [{ type: 'variavel', attrs: { chave: 'assembleia.link' } }] }] },
+    ] };
+    const semCabecalho = { ...LAYOUT_PADRAO, cabecalho: { ...LAYOUT_PADRAO.cabecalho, mostrar: false }, rodape: { ...LAYOUT_PADRAO.rodape, mostrar: false } };
+    const validar = (valores: Record<string, string>) => validarDocumento({
+        modelo: { conteudo, layout: semCabecalho, campos_obrigatorios: [] },
+        assunto: 'x', temDestinatario: true, quantidadeSignatarios: 0, conteudo: {}, valores,
+    }).map(p => p.chave);
+
+    it('condição falsa: o bloco some e a variável dele não vira aviso; condição verdadeira: vira', () => {
+        const chaves = validar({ 'condominio.cnpj': '', 'condominio.nome': 'Condomínio X', 'assembleia.link': '' });
+        expect(chaves).not.toContain('condominio.cnpj');
+        expect(chaves).toContain('assembleia.link');
+        expect(chavesImpressas(conteudo, undefined, { 'condominio.nome': '' })).toEqual([]);
+        expect(chavesImpressas(conteudo, undefined, { 'condominio.cnpj': '1', 'condominio.nome': 'X' })).toEqual(['condominio.cnpj', 'assembleia.link']);
+    });
+
+    it('o padrão do edital sem CNPJ e sem link: nenhum aviso de variável', () => {
+        const ctx = contextoDeExemplo();
+        ctx.empreendimento = { ...ctx.empreendimento!, condominio_cnpj: null } as typeof ctx.empreendimento;
+        ctx.assembleia = { ...ctx.assembleia!, assembleia: { ...ctx.assembleia!.assembleia, linkTransmissao: null } };
+        const p = validarDocumento({
+            modelo: { conteudo: CONTEUDO_PADRAO_EDITAL, layout: LAYOUT_EDITAL, campos_obrigatorios: CAMPOS_OBRIGATORIOS_EDITAL },
+            assunto: 'Convocação', temDestinatario: true, quantidadeSignatarios: 0, conteudo: {}, valores: resolverTodos(ctx),
+        });
+        expect(p.filter(x => x.variavel)).toEqual([]);
+    });
+});
+
+describe('prévia — amostra do campo livre por tipo', () => {
+    it('edital: texto curto e neutro; ofício: a amostra de sempre', () => {
+        expect(amostraDeCampoLivre('Convocante', 'EDITAL_ASSEMBLEIA')).toEqual(
+            { type: 'doc', content: [{ type: 'paragraph', content: [{ type: 'text', text: '(a preencher: Convocante)' }] }] });
+        const oficio = JSON.stringify(amostraDeCampoLivre('Conteúdo'));
+        expect(oficio).toContain('Texto de exemplo do campo');
+        expect(oficio).toContain('Vimos por meio deste');
+    });
+});
+
 describe('modeloPadraoDoEdital / modeloAtivoDoEdital', () => {
-    it('padrão: tipo EDITAL_ASSEMBLEIA, nome, categoria jurídico, sem aprovação nem assinatura', () => {
+    it('padrão: tipo EDITAL_ASSEMBLEIA, nome, categoria jurídico, layout do edital, sem aprovação nem assinatura', () => {
         const m = modeloPadraoDoEdital('ativo');
         expect(m).toMatchObject({
             nome: 'Edital de assembleia', tipo_documental: 'EDITAL_ASSEMBLEIA', categoria_ged: 'juridico', status: 'ativo',
-            exige_aprovacao: false, exige_assinatura: false, conteudo: CONTEUDO_PADRAO_EDITAL, layout: LAYOUT_PADRAO,
+            exige_aprovacao: false, exige_assinatura: false, conteudo: CONTEUDO_PADRAO_EDITAL, layout: LAYOUT_EDITAL,
         });
         expect('organization_id' in m).toBe(false);
+        expect(modeloPadraoDoEdital('rascunho', NOME_OUTRO_MODELO_PADRAO_EDITAL).nome).toBe('Edital de assembleia (padrão)');
     });
 
     it('ativo = o mesmo critério do banco: ativo do tipo edital, alterado por último (desempate pelo id)', () => {

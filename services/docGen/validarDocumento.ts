@@ -1,5 +1,5 @@
 import type { DocTipTap, NoTipTap } from '../../types/docGen';
-import { camposLivresDoModelo, chavesDoModelo, condicoesDoModelo, modeloTem } from './motorRender';
+import { camposLivresDoModelo, chavesImpressas, condicoesDoModelo, modeloTem } from './motorRender';
 import { erroDaCondicao } from './condicional';
 import { rotuloDaChave } from './catalogoCampos';
 import type { LayoutModelo } from '../../types/docGen';
@@ -86,8 +86,9 @@ export function validarDocumento(e: EntradaValidacao): Pendencia[] {
     });
 
     const obrigatorias = new Set(e.modelo.campos_obrigatorios);
-    // Só as variáveis IMPRESSAS: as citadas apenas em condições não saem no texto.
-    for (const chave of chavesDoModelo(e.modelo.conteudo, e.modelo.layout, false)) {
+    // Só as variáveis IMPRESSAS: as citadas apenas em condições não saem no texto, e as de
+    // dentro de um bloco cuja condição é falsa também não (o bloco some do documento).
+    for (const chave of chavesImpressas(e.modelo.conteudo, e.modelo.layout, e.valores)) {
         if (NUNCA_PENDENTES.has(chave)) continue;
         const v = e.valores[chave];
         if (v && v.trim()) continue;

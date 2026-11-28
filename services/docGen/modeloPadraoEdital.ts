@@ -1,4 +1,4 @@
-import { LAYOUT_PADRAO, type DocGenModelo, type DocGenModeloInsert, type DocTipTap, type NoTipTap } from '../../types/docGen';
+import { LAYOUT_PADRAO, type DocGenModelo, type DocGenModeloInsert, type DocTipTap, type LayoutModelo, type NoTipTap } from '../../types/docGen';
 
 /**
  * Modelo PADRÃO do edital de convocação da assembleia (E3 de
@@ -141,23 +141,40 @@ export const CAMPOS_OBRIGATORIOS_EDITAL = [
 ];
 
 export const NOME_MODELO_PADRAO_EDITAL = 'Edital de assembleia';
+/** Nome do modelo criado do padrão quando já há um ativo (fica em rascunho, ao lado do que está em uso). */
+export const NOME_OUTRO_MODELO_PADRAO_EDITAL = 'Edital de assembleia (padrão)';
+
+/**
+ * Layout do edital — decisão do usuário (28/11): "O condomínio". O cabeçalho é do
+ * CONDOMÍNIO (nome e endereço completo), sem a logo nem os dados da organização
+ * operadora; o rodapé não leva `empresa.*` (organização de condomínio costuma não ter
+ * endereço, telefone, e-mail nem CNPJ cadastrados — sairiam como [[…]]), só a
+ * numeração de página (e o QR de validação, que o motor põe no fim do corpo).
+ */
+export const LAYOUT_EDITAL: LayoutModelo = {
+    ...LAYOUT_PADRAO,
+    margens: { ...LAYOUT_PADRAO.margens },
+    cabecalho: { mostrar: true, logo: 'nenhuma', texto: '{{condominio.nome}}\n{{condominio.endereco_completo}}', alinhamento: 'center' },
+    rodape: { mostrar: true, texto: '', alinhamento: 'left', paginacao: true },
+};
 
 /**
  * O modelo que "Criar a partir do padrão" grava. Categoria do GED: `juridico` (aba
  * "Contratos") — das cinco que um documento gerado aceita (`CATEGORIAS_GED`), é a de
  * documento formal/jurídico; o arquivo do edital vai para a pasta
  * `Condomínios/<condomínio>/Editais/<ano>` (E4). Sem aprovação nem assinatura por padrão.
+ * `nome`: o padrão; com um ativo já existente, quem chama passa `NOME_OUTRO_MODELO_PADRAO_EDITAL`.
  */
-export function modeloPadraoDoEdital(status: DocGenModelo['status']): Omit<DocGenModeloInsert, 'organization_id'> {
+export function modeloPadraoDoEdital(status: DocGenModelo['status'], nome: string = NOME_MODELO_PADRAO_EDITAL): Omit<DocGenModeloInsert, 'organization_id'> {
     return {
-        nome: NOME_MODELO_PADRAO_EDITAL,
+        nome,
         descricao: 'Edital de convocação da assembleia do condomínio, preenchido pela assembleia.',
         tipo_documental: 'EDITAL_ASSEMBLEIA',
         categoria_ged: 'juridico',
         department_id: null,
         status,
         conteudo: CONTEUDO_PADRAO_EDITAL,
-        layout: LAYOUT_PADRAO,
+        layout: LAYOUT_EDITAL,
         campos_obrigatorios: CAMPOS_OBRIGATORIOS_EDITAL,
         signatario_member_id: null,
         responsavel_email: null,

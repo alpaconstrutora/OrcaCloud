@@ -16,9 +16,9 @@ import { AlertCircle, CheckCircle2, LayoutTemplate } from 'lucide-react';
 import Breadcrumb from '../ui/Breadcrumb';
 import ModelosList from '../oficios/ModelosList';
 import ModeloEditorTela from '../oficios/ModeloEditorTela';
-import { formatarDataHora } from '../oficios/rotulos';
 import { docGenModeloService } from '../../services/docGenModeloService';
-import { modeloAtivoDoEdital, modeloPadraoDoEdital } from '../../services/docGen/modeloPadraoEdital';
+import { NOME_OUTRO_MODELO_PADRAO_EDITAL, modeloAtivoDoEdital, modeloPadraoDoEdital } from '../../services/docGen/modeloPadraoEdital';
+import { dataHoraBrasilia } from '../../utils/assembleiaTextos';
 import { useDepartamentosDaOrg } from '../../hooks/useDepartamentosDaOrg';
 import { useToast } from '../../hooks/useToast';
 import { useStore } from '../../store/useStore';
@@ -26,7 +26,7 @@ import { identidadeDoCondominio } from '../../utils/condominioIdentidade';
 import { orgDoCondominio } from '../../utils/orgDoCondominio';
 import type { DocGenModelo } from '../../types/docGen';
 import type { Empreendimento } from '../../types/empreendimento';
-import { BOTAO_PRIMARIO } from './assembleia/comum';
+import { BOTAO_PRIMARIO, BOTAO_SECUNDARIO } from './assembleia/comum';
 
 interface Props {
     empreendimento: Empreendimento;
@@ -37,6 +37,14 @@ interface Props {
 }
 
 const porNome = (a: DocGenModelo, b: DocGenModelo) => a.nome.localeCompare(b.nome);
+
+/** Erro do Supabase não é `Error` (é `{ code, message }`): lê o código dos dois jeitos. */
+const codigoDoErro = (err: unknown): string | undefined => (err as { code?: string } | null)?.code;
+const mensagemDoErro = (err: unknown, padrao: string): string => {
+    if (err instanceof Error) return err.message;
+    const m = (err as { message?: unknown } | null)?.message;
+    return typeof m === 'string' && m ? m : padrao;
+};
 
 const ModeloDoEditalTela: React.FC<Props> = ({ empreendimento: e, onVoltar, onVoltarParaLista }) => {
     const org = orgDoCondominio(e);
@@ -57,7 +65,7 @@ const ModeloDoEditalTela: React.FC<Props> = ({ empreendimento: e, onVoltar, onVo
         try {
             setModelos(await docGenModeloService.list(org, { tipo: 'EDITAL_ASSEMBLEIA' }));
         } catch (err: unknown) {
-            setErro(err instanceof Error ? err.message : 'Não foi possível carregar os modelos do edital.');
+            setErro(mensagemDoErro(err, 'Não foi possível carregar os modelos do edital.'));
         } finally {
             setLoading(false);
         }
@@ -75,19 +83,32 @@ const ModeloDoEditalTela: React.FC<Props> = ({ empreendimento: e, onVoltar, onVo
     /**
      * Grava o texto aprovado do edital como modelo da org do condomínio e abre o editor nele.
      * Sem modelo ativo, nasce ATIVO (o edital já pode ser emitido); com um ativo, nasce em
-     * rascunho — senão tomaria o lugar do que está em uso (vale o ativo alterado por último).
+     * rascunho, chamado "Edital de assembleia (padrão)" — senão tomaria o lugar do que está
+     * em uso (vale o ativo alterado por último). O "há ativo?" é RELIDO do banco aqui: a lista
+     * na tela pode estar velha (outra aba ou outra pessoa ativou um modelo).
      */
     const criarDoPadrao = async () => {
         setCriando(true);
         try {
-            const criado = await docGenModeloService.create({ organization_id: org, ...modeloPadraoDoEdital(ativo ? 'rascunho' : 'ativo') });
-            costurar(criado);
-            showToast(ativo
+            const ativosAgora = await docGenModeloService.list(org, { tipo: 'EDITAL_ASSEMBLEIA', status: 'ativo' });
+            const jaTemAtivo = !!modeloAtivoDoEdital(ativosAgora);
+            const criado = await docGenModeloService.create({
+                organization_id: org,
+                ...(jaTemAtivo ? modeloPadraoDoEdital('rascunho', NOME_OUTRO_MODELO_PADRAO_EDITAL) : modeloPadraoDoEdital('ativo')),
+            });
+            setModelos(prev => {
+                const semVelhos = prev.filter(x => x.id !== criado.id && !ativosAgora.some(a => a.id === x.id));
+                return [...semVelhos, ...ativosAgora, criado].sort(porNome);
+            });
+            showToast(jaTemAtivo
                 ? 'Modelo criado em rascunho a partir do padrão. Ative-o para usá-lo no lugar do atual.'
                 : 'Modelo do edital criado a partir do padrão e ativo.', 'success');
             setEditor({ aberto: true, modelo: criado });
         } catch (err: unknown) {
-            showToast(err instanceof Error ? err.message : 'Falha ao criar o modelo do edital.', 'error');
+            // 42501 = a policy de doc_gen_modelos recusou: quem cria não é membro da org do condomínio.
+            showToast(codigoDoErro(err) === '42501'
+                ? `Você não é membro da organização do condomínio${nomeDaOrg ? ` (${nomeDaOrg})` : ''}: só quem é membro dela pode criar o modelo do edital. Peça para ser incluído em Minha Organização › Usuários.`
+                : mensagemDoErro(err, 'Falha ao criar o modelo do edital.'), 'error');
         } finally {
             setCriando(false);
         }
@@ -98,7 +119,7 @@ const ModeloDoEditalTela: React.FC<Props> = ({ empreendimento: e, onVoltar, onVo
             costurar(await docGenModeloService.duplicate(m));
             showToast('Modelo duplicado.', 'success');
         } catch (err: unknown) {
-            showToast(err instanceof Error ? err.message : 'Falha ao duplicar.', 'error');
+            showToast(mensagemDoErro(err, 'Falha ao duplicar.'), 'error');
         }
     };
 
@@ -106,7 +127,7 @@ const ModeloDoEditalTela: React.FC<Props> = ({ empreendimento: e, onVoltar, onVo
         try {
             costurar(await docGenModeloService.setStatus(m.id, m.status === 'ativo' ? 'inativo' : 'ativo'));
         } catch (err: unknown) {
-            showToast(err instanceof Error ? err.message : 'Falha ao alterar o status.', 'error');
+            showToast(mensagemDoErro(err, 'Falha ao alterar o status.'), 'error');
         }
     };
 
@@ -118,10 +139,9 @@ const ModeloDoEditalTela: React.FC<Props> = ({ empreendimento: e, onVoltar, onVo
             showToast('Modelo excluído.', 'success');
         } catch (err: unknown) {
             // O banco recusa (FK RESTRICT) apagar modelo com edital: explica em vez do erro cru.
-            const codigo = (err as { code?: string } | null)?.code;
-            showToast(codigo === '23503'
+            showToast(codigoDoErro(err) === '23503'
                 ? `"${m.nome}" já foi usado por um edital e não pode ser excluído. Inative o modelo para tirá-lo de uso.`
-                : err instanceof Error ? err.message : 'Falha ao excluir.', 'error');
+                : mensagemDoErro(err, 'Falha ao excluir.'), 'error');
         }
     };
 
@@ -159,10 +179,13 @@ const ModeloDoEditalTela: React.FC<Props> = ({ empreendimento: e, onVoltar, onVo
                             {nomeDaOrg ? `, da organização ${nomeDaOrg}` : ''}
                         </p>
                     </div>
-                    {/* §17 — o único azul sólido da tela. */}
-                    <button type="button" onClick={() => void criarDoPadrao()} disabled={criando} className={BOTAO_PRIMARIO}
+                    {/* §17 — sem modelo ativo, é a ação da tela (o único azul sólido); com um em uso,
+                        criar outro é raro e vira secundário. */}
+                    <button type="button" onClick={() => void criarDoPadrao()} disabled={criando || loading}
+                        className={ativo ? BOTAO_SECUNDARIO : BOTAO_PRIMARIO}
                         title="Grava o texto aprovado do edital, com as variáveis da assembleia e do condomínio, como um modelo novo">
-                        <LayoutTemplate className="w-[15px] h-[15px]" /> {criando ? 'Criando…' : 'Criar a partir do padrão'}
+                        <LayoutTemplate className="w-[15px] h-[15px]" />
+                        {criando ? 'Criando…' : loading ? 'Carregando…' : ativo ? 'Criar outro a partir do padrão' : 'Criar a partir do padrão'}
                     </button>
                 </div>
             </div>
@@ -178,7 +201,7 @@ const ModeloDoEditalTela: React.FC<Props> = ({ empreendimento: e, onVoltar, onVo
                         <CheckCircle2 className="w-4 h-4 shrink-0 text-emerald-600" />
                         <span>
                             Em uso no edital: <strong className="font-semibold">{ativo.nome}</strong>
-                            {` · versão ${ativo.versao} · alterado em ${formatarDataHora(ativo.updated_at)}`}
+                            {` · versão ${ativo.versao} · alterado em ${dataHoraBrasilia(ativo.updated_at)}`}
                         </span>
                         <button type="button" onClick={() => setEditor({ aberto: true, modelo: ativo })}
                             className="text-blue-600 hover:text-blue-800 font-medium">

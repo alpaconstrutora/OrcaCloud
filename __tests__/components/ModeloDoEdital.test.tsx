@@ -76,7 +76,8 @@ import EscolherModeloSheet from '../../components/oficios/EscolherModeloSheet';
 import ModeloDoEditalTela from '../../components/condominio/ModeloDoEditalTela';
 import AssembleiasTab from '../../components/condominio/AssembleiasTab';
 import type { OperacoesAssembleia } from '../../services/condominioAssembleiaService';
-import { CONTEUDO_PADRAO_EDITAL } from '../../services/docGen/modeloPadraoEdital';
+import { CONTEUDO_PADRAO_EDITAL, LAYOUT_EDITAL } from '../../services/docGen/modeloPadraoEdital';
+import { ToastProvider } from '../../components/ui/toast';
 import { DOC_TIPTAP_VAZIO, LAYOUT_PADRAO } from '../../types/docGen';
 
 const modelo = (id: string, nome: string, tipo: DocGenModelo['tipo_documental'], status: DocGenModelo['status'] = 'ativo', extra: Partial<DocGenModelo> = {}): DocGenModelo => ({
@@ -153,6 +154,7 @@ describe('ModeloEditorTela — grava o tipo recebido', () => {
         const input = modeloSvc.create.mock.calls[0][0];
         expect(input).toMatchObject({ organization_id: 'condo', tipo_documental: 'EDITAL_ASSEMBLEIA', nome: 'Edital' });
         expect(input.conteudo).toEqual(CONTEUDO_PADRAO_EDITAL);
+        expect(input.layout).toEqual(LAYOUT_EDITAL);
         expect(onSaved).toHaveBeenCalledWith(expect.objectContaining({ id: 'novo' }), true);
     });
 
@@ -237,20 +239,46 @@ describe('ModeloDoEditalTela — o modelo do edital na org do condomínio', () =
         await waitFor(() => expect(modeloSvc.create).toHaveBeenCalledTimes(1));
         expect(modeloSvc.create.mock.calls[0][0]).toMatchObject({
             organization_id: 'condo', tipo_documental: 'EDITAL_ASSEMBLEIA', nome: 'Edital de assembleia', status: 'ativo',
-            categoria_ged: 'juridico', exige_aprovacao: false, exige_assinatura: false, conteudo: CONTEUDO_PADRAO_EDITAL,
+            categoria_ged: 'juridico', exige_aprovacao: false, exige_assinatura: false, conteudo: CONTEUDO_PADRAO_EDITAL, layout: LAYOUT_EDITAL,
         });
+        // O "há ativo?" é relido do banco logo antes de criar.
+        expect(modeloSvc.list).toHaveBeenLastCalledWith('condo', { tipo: 'EDITAL_ASSEMBLEIA', status: 'ativo' });
         expect(resolveWriteOrg).not.toHaveBeenCalled();
         expect(await screen.findByRole('heading', { name: 'Editar modelo' })).toBeInTheDocument();
     });
 
-    it('com modelo ativo: mostra qual está em uso; o novo do padrão nasce em rascunho (não toma o lugar)', async () => {
-        modeloSvc.list.mockResolvedValue([modelo('a1', 'Edital da Alpa', 'EDITAL_ASSEMBLEIA', 'ativo', { versao: 3 })]);
+    it('com modelo ativo: mostra qual está em uso (hora de Brasília); "Criar outro" é secundário e nasce rascunho "(padrão)"', async () => {
+        // 13:30 UTC = 10:30 de Brasília (o CI roda em UTC).
+        modeloSvc.list.mockResolvedValue([modelo('a1', 'Edital da Alpa', 'EDITAL_ASSEMBLEIA', 'ativo', { versao: 3, updated_at: '2026-11-20T13:30:00Z' })]);
         render(<ModeloDoEditalTela empreendimento={condominio} onVoltar={() => {}} />);
         expect(await screen.findByText('Edital da Alpa', { selector: 'strong' })).toBeInTheDocument();
-        expect(screen.getByText(/versão 3/)).toBeInTheDocument();
-        fireEvent.click(screen.getByRole('button', { name: /Criar a partir do padrão/ }));
+        expect(screen.getByText(/versão 3 · alterado em 20\/11\/2026 às 10:30/)).toBeInTheDocument();
+        const botao = screen.getByRole('button', { name: /Criar outro a partir do padrão/ });
+        expect(botao.className).not.toContain('bg-blue-600');
+        fireEvent.click(botao);
         await waitFor(() => expect(modeloSvc.create).toHaveBeenCalledTimes(1));
-        expect(modeloSvc.create.mock.calls[0][0].status).toBe('rascunho');
+        expect(modeloSvc.create.mock.calls[0][0]).toMatchObject({ status: 'rascunho', nome: 'Edital de assembleia (padrão)' });
+    });
+
+    it('a lista da tela estava velha (sem ativo), mas o banco já tem um ativo: relê e cria em rascunho', async () => {
+        modeloSvc.list
+            .mockResolvedValueOnce([])
+            .mockResolvedValueOnce([modelo('a9', 'Ativado em outra aba', 'EDITAL_ASSEMBLEIA', 'ativo')]);
+        render(<ModeloDoEditalTela empreendimento={condominio} onVoltar={() => {}} />);
+        await screen.findByText(/Nenhum modelo de edital ativo/);
+        fireEvent.click(screen.getByRole('button', { name: /^Criar a partir do padrão/ }));
+        await waitFor(() => expect(modeloSvc.create).toHaveBeenCalledTimes(1));
+        expect(modeloSvc.create.mock.calls[0][0]).toMatchObject({ status: 'rascunho', nome: 'Edital de assembleia (padrão)' });
+    });
+
+    it('RLS (42501) ao criar: aviso em português dizendo que falta ser membro da org do condomínio', async () => {
+        modeloSvc.list.mockResolvedValue([]);
+        modeloSvc.create.mockRejectedValue({ code: '42501', message: 'new row violates row-level security policy for table "doc_gen_modelos"' });
+        render(<ToastProvider><ModeloDoEditalTela empreendimento={condominio} onVoltar={() => {}} /></ToastProvider>);
+        await screen.findByText(/Nenhum modelo de edital ativo/);
+        fireEvent.click(screen.getByRole('button', { name: /Criar a partir do padrão/ }));
+        expect(await screen.findByText(/Você não é membro da organização do condomínio \(Condomínio Bella Vista \(org\)\)/)).toBeInTheDocument();
+        expect(screen.queryByText(/row-level security/)).toBeNull();
     });
 
     it('"Abrir o modelo em uso" abre o MESMO editor dos ofícios com o modelo do edital', async () => {

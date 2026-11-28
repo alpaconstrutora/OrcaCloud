@@ -1,5 +1,5 @@
 import type { Organization } from '../../types/users';
-import type { DocTipTap, LayoutModelo } from '../../types/docGen';
+import type { DocGenTipoDocumental, DocTipTap, LayoutModelo } from '../../types/docGen';
 import { contextoDeExemplo, resolverTodos } from './catalogoCampos';
 import { camposLivresDoModelo, montarDocDefinition, type AnexoRasterizado, type EntradaRender } from './motorRender';
 import { tabelasDoDocumento, type TabelaRender } from './tabelasDinamicas';
@@ -11,13 +11,23 @@ import { gerarPdfBlob } from './pdf';
  * amostra, assinante e anexos fictícios. Serve para ver margens, cabeçalho,
  * quebras de página e quais variáveis o modelo usa.
  */
-const AMOSTRA_CAMPO_LIVRE = (rotulo: string): DocTipTap => ({
+const AMOSTRA_CAMPO_LIVRE_OFICIO = (rotulo: string): DocTipTap => ({
     type: 'doc',
     content: [
         { type: 'paragraph', content: [{ type: 'text', text: `[Texto de exemplo do campo "${rotulo}".] Vimos por meio deste solicitar a Vossa Senhoria as providências necessárias para a ligação definitiva de energia elétrica do empreendimento, conforme projeto aprovado e documentação anexa.` }] },
         { type: 'paragraph', content: [{ type: 'text', text: 'Colocamo-nos à disposição para quaisquer esclarecimentos.' }] },
     ],
 });
+
+/** Edital de assembleia: texto curto e neutro — a amostra do ofício ("ligação de energia…") confunde. */
+const AMOSTRA_CAMPO_LIVRE_EDITAL = (rotulo: string): DocTipTap => ({
+    type: 'doc',
+    content: [{ type: 'paragraph', content: [{ type: 'text', text: `(a preencher: ${rotulo})` }] }],
+});
+
+export function amostraDeCampoLivre(rotulo: string, tipo: DocGenTipoDocumental = 'OFICIO'): DocTipTap {
+    return tipo === 'EDITAL_ASSEMBLEIA' ? AMOSTRA_CAMPO_LIVRE_EDITAL(rotulo) : AMOSTRA_CAMPO_LIVRE_OFICIO(rotulo);
+}
 
 // Mora em utils/logoComoDataUrl.ts desde 15/11/2026: o relatório do Imovib usa sem trazer o pdfmake.
 export { logoComoDataUrl } from '../../utils/logoComoDataUrl';
@@ -29,6 +39,8 @@ export interface EntradaPrevia {
     titulo: string;
     /** Organização real (nome, endereço, contato, logo). Sem ela, a de exemplo. */
     organization?: Organization | null;
+    /** Tipo documental do modelo (amostra dos campos livres). Padrão OFICIO. */
+    tipo?: DocGenTipoDocumental;
 }
 
 export async function previaDoModelo(e: EntradaPrevia): Promise<Blob> {
@@ -36,7 +48,7 @@ export async function previaDoModelo(e: EntradaPrevia): Promise<Blob> {
     if (e.organization) ctx.organization = e.organization;
     const valores = resolverTodos(ctx);
     const camposLivres: Record<string, DocTipTap> = {};
-    for (const c of camposLivresDoModelo(e.conteudo)) camposLivres[c.nome] = AMOSTRA_CAMPO_LIVRE(c.rotulo);
+    for (const c of camposLivresDoModelo(e.conteudo)) camposLivres[c.nome] = amostraDeCampoLivre(c.rotulo, e.tipo);
     const logoDataUrl = e.layout.cabecalho.logo === 'organizacao'
         ? await logoComoDataUrl(e.organization?.logoUrl ?? null)
         : null;

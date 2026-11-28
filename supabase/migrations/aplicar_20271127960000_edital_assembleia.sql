@@ -124,6 +124,15 @@
 --     API. Pelo mesmo motivo, o ROLLBACK da 410000 (corpo dela) fica INCOMPLETO depois desta: ele
 --     tiraria (a) e (b) — para desfazer só a 410000, recrie a função a partir DESTA migration.
 --
+-- E4 r2 (28/11, coordenador): emitir confere a VERSÃO do rascunho depois do lock — fecha a janela
+--   entre a conferência do TS e o doc_gen_emitir (a síndica grava, a pauta sobe a versão no meio).
+--   doc_gen_emitir(uuid, jsonb) → doc_gen_emitir(uuid, jsonb, integer DEFAULT NULL) e
+--   sindico_portal_edital_emitir(text, uuid, uuid) → (…, integer DEFAULT NULL): DROP da assinatura
+--   antiga + CREATE (idempotente), REVOKE/GRANT repetidos (doc_gen_emitir: authenticated e
+--   service_role, como a viva). p_versao NULL = sem conferência: o ofício (e todo chamador de
+--   antes, por posição ou por nome) segue idêntico. Versão diferente → P0001 / HINT
+--   edital_versao_desatualizada. O núcleo ganha p_versao (obrigatório; só os invólucros o chamam).
+--
 -- REGRA #7:
 --   Pergunta 1 — nenhuma policy nova (doc_gen_documentos e condominio_* mantêm as suas;
 --   edital_documento_id NÃO entra nos GRANTs de coluna de authenticated: só pelas RPCs).
@@ -660,9 +669,11 @@ SET lock_timeout = '5s';
 -- sindico_portal_edital_emitir = síndico logado com mandato no prédio). Sem EXECUTE para a API.
 -- E1b r2 (decisão 5): p_org = a organização que o invólucro conferiu (NULL = o invólucro
 -- autoriza por outra regra: o síndico, pelo prédio da assembleia). Assinatura de 5 parâmetros sai.
+-- E4 r2: + p_versao (NULL = não confere). As assinaturas de 5 e de 6 parâmetros saem.
 DROP FUNCTION IF EXISTS public._doc_gen_emitir_nucleo(uuid, jsonb, text, uuid, text);
+DROP FUNCTION IF EXISTS public._doc_gen_emitir_nucleo(uuid, jsonb, text, uuid, text, uuid);
 CREATE OR REPLACE FUNCTION public._doc_gen_emitir_nucleo(p_documento_id uuid, p_values jsonb, p_emitido_por text,
-                                                         p_ator uuid, p_papel text, p_org uuid)
+                                                         p_ator uuid, p_papel text, p_org uuid, p_versao integer)
  RETURNS text
  LANGUAGE plpgsql
  SECURITY DEFINER
@@ -717,6 +728,13 @@ BEGIN
     END IF;
     IF v_doc.status <> 'RASCUNHO' THEN
         RAISE EXCEPTION 'Só rascunho pode ser emitido.' USING ERRCODE = '22023';
+    END IF;
+    -- E4 r2: a versão que quem emite VIU (lida depois do FOR UPDATE do documento). Mudou no meio
+    -- (outra pessoa gravou, a pauta subiu a versão) → recarregar; nunca numerar outro texto.
+    IF p_versao IS NOT NULL AND p_versao IS DISTINCT FROM v_doc.versao THEN
+        RAISE EXCEPTION '% foi alterado depois que você abriu a tela (versão %; a tela mostrava a %): recarregue antes de emitir.',
+            v_rotulo, v_doc.versao, p_versao
+            USING ERRCODE = 'P0001', HINT = 'edital_versao_desatualizada';
     END IF;
     -- Edital: só com a assembleia em rascunho (pelo gestor e pelo síndico).
     IF v_doc.assembleia_id IS NOT NULL THEN
@@ -852,7 +870,10 @@ END;
 $$;
 
 -- Mesma assinatura, mesma conferência e mesmo resultado de antes para o ofício.
-CREATE OR REPLACE FUNCTION public.doc_gen_emitir(p_documento_id uuid, p_values jsonb DEFAULT '{}'::jsonb)
+-- E4 r2: + p_versao DEFAULT NULL (a assinatura muda: DROP da antiga; ACL repetida no fim).
+DROP FUNCTION IF EXISTS public.doc_gen_emitir(uuid, jsonb);
+CREATE OR REPLACE FUNCTION public.doc_gen_emitir(p_documento_id uuid, p_values jsonb DEFAULT '{}'::jsonb,
+                                                 p_versao integer DEFAULT NULL)
  RETURNS text
  LANGUAGE plpgsql
  SECURITY DEFINER
@@ -875,7 +896,7 @@ BEGIN
         RAISE EXCEPTION 'Sem acesso a esta organização.' USING ERRCODE = '42501';
     END IF;
 
-    RETURN public._doc_gen_emitir_nucleo(p_documento_id, p_values, auth.jwt() ->> 'email', auth.uid(), 'GESTOR', v_org);
+    RETURN public._doc_gen_emitir_nucleo(p_documento_id, p_values, auth.jwt() ->> 'email', auth.uid(), 'GESTOR', v_org, p_versao);
 END;
 $$;
 
@@ -1155,7 +1176,10 @@ $$;
 
 -- Emite o rascunho do edital da assembleia pelo MESMO núcleo do doc_gen_emitir.
 -- { numero, edital }. Idempotente (emitido devolve o mesmo número).
-CREATE OR REPLACE FUNCTION public.sindico_portal_edital_emitir(p_token text, p_client_id uuid, p_assembleia uuid)
+-- E4 r2: + p_versao DEFAULT NULL (a E5 manda a versão do contexto/salvar; o núcleo confere depois do lock).
+DROP FUNCTION IF EXISTS public.sindico_portal_edital_emitir(text, uuid, uuid);
+CREATE OR REPLACE FUNCTION public.sindico_portal_edital_emitir(p_token text, p_client_id uuid, p_assembleia uuid,
+                                                               p_versao integer DEFAULT NULL)
  RETURNS jsonb
  LANGUAGE plpgsql
  SECURITY DEFINER
@@ -1188,7 +1212,7 @@ BEGIN
         END IF;
     END IF;
 
-    v_numero := public._doc_gen_emitir_nucleo(v_doc.id, '{}'::jsonb, auth.jwt() ->> 'email', v_cli, 'SINDICO', NULL);
+    v_numero := public._doc_gen_emitir_nucleo(v_doc.id, '{}'::jsonb, auth.jwt() ->> 'email', v_cli, 'SINDICO', NULL, p_versao);
     SELECT * INTO v_doc FROM public.doc_gen_documentos WHERE id = v_doc.id;
     RETURN jsonb_build_object('numero', v_numero, 'edital', public._edital_json(v_doc));
 END;
@@ -1665,7 +1689,7 @@ REVOKE ALL ON FUNCTION public._edital_json(public.doc_gen_documentos)           
 REVOKE ALL ON FUNCTION public._doc_gen_edital_assembleia()                          FROM PUBLIC, anon, authenticated;
 REVOKE ALL ON FUNCTION public._assembleia_trava()                                   FROM PUBLIC, anon, authenticated;
 REVOKE ALL ON FUNCTION public._assembleia_convocar(uuid, text, uuid, text)          FROM PUBLIC, anon, authenticated;
-REVOKE ALL ON FUNCTION public._doc_gen_emitir_nucleo(uuid, jsonb, text, uuid, text, uuid) FROM PUBLIC, anon, authenticated;
+REVOKE ALL ON FUNCTION public._doc_gen_emitir_nucleo(uuid, jsonb, text, uuid, text, uuid, integer) FROM PUBLIC, anon, authenticated;
 REVOKE ALL ON FUNCTION public._assembleia_edital_acompanha(uuid, text)              FROM PUBLIC, anon, authenticated;
 REVOKE ALL ON FUNCTION public._assembleia_edital_criar(uuid, uuid, text, text)      FROM PUBLIC, anon, authenticated;
 REVOKE ALL ON FUNCTION public._assembleia_vincular_edital(uuid, uuid, uuid, text)   FROM PUBLIC, anon, authenticated;
@@ -1673,8 +1697,8 @@ REVOKE ALL ON FUNCTION public.fn_sindico_motivo_documento_preso(uuid)           
 REVOKE ALL ON FUNCTION public._edital_campo_texto(jsonb, text, integer)             FROM PUBLIC, anon, authenticated;
 
 -- Como antes (aplicar_20271010000500 / 600; ACL viva desde a 20271128410000: authenticated e service_role).
-REVOKE ALL ON FUNCTION public.doc_gen_emitir(uuid, jsonb) FROM PUBLIC, anon;
-GRANT EXECUTE ON FUNCTION public.doc_gen_emitir(uuid, jsonb) TO authenticated, service_role;
+REVOKE ALL ON FUNCTION public.doc_gen_emitir(uuid, jsonb, integer) FROM PUBLIC, anon;
+GRANT EXECUTE ON FUNCTION public.doc_gen_emitir(uuid, jsonb, integer) TO authenticated, service_role;
 REVOKE ALL ON FUNCTION public.doc_gen_validar(uuid) FROM PUBLIC;
 GRANT EXECUTE ON FUNCTION public.doc_gen_validar(uuid) TO anon, authenticated;
 
@@ -1683,14 +1707,14 @@ REVOKE ALL ON FUNCTION public.condominio_assembleia_edital_criar(uuid)          
 REVOKE ALL ON FUNCTION public.condominio_assembleia_vincular_edital(uuid, uuid)           FROM PUBLIC, anon;
 REVOKE ALL ON FUNCTION public.sindico_portal_edital_contexto(text, uuid, uuid)            FROM PUBLIC, anon;
 REVOKE ALL ON FUNCTION public.sindico_portal_edital_criar(text, uuid, uuid)               FROM PUBLIC, anon;
-REVOKE ALL ON FUNCTION public.sindico_portal_edital_emitir(text, uuid, uuid)              FROM PUBLIC, anon;
+REVOKE ALL ON FUNCTION public.sindico_portal_edital_emitir(text, uuid, uuid, integer)     FROM PUBLIC, anon;
 REVOKE ALL ON FUNCTION public.sindico_portal_edital_vincular(text, uuid, uuid, uuid)      FROM PUBLIC, anon;
 REVOKE ALL ON FUNCTION public.sindico_portal_edital_salvar(text, uuid, uuid, jsonb, integer) FROM PUBLIC, anon;
 GRANT EXECUTE ON FUNCTION public.condominio_assembleia_edital_criar(uuid)                 TO authenticated;
 GRANT EXECUTE ON FUNCTION public.condominio_assembleia_vincular_edital(uuid, uuid)        TO authenticated;
 GRANT EXECUTE ON FUNCTION public.sindico_portal_edital_contexto(text, uuid, uuid)         TO authenticated;
 GRANT EXECUTE ON FUNCTION public.sindico_portal_edital_criar(text, uuid, uuid)            TO authenticated;
-GRANT EXECUTE ON FUNCTION public.sindico_portal_edital_emitir(text, uuid, uuid)           TO authenticated;
+GRANT EXECUTE ON FUNCTION public.sindico_portal_edital_emitir(text, uuid, uuid, integer)  TO authenticated;
 GRANT EXECUTE ON FUNCTION public.sindico_portal_edital_vincular(text, uuid, uuid, uuid)   TO authenticated;
 GRANT EXECUTE ON FUNCTION public.sindico_portal_edital_salvar(text, uuid, uuid, jsonb, integer) TO authenticated;
 

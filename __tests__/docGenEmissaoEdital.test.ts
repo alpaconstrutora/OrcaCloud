@@ -325,7 +325,8 @@ describe('emitirEditalDaAssembleia — número, GED, documentos do condomínio, 
         await emitirEditalDaAssembleia('a1', 1);
 
         expect(m.ordem).toEqual(['rpc:doc_gen_emitir', 'ged', 'upload', 'rpc:condominio_assembleia_vincular_edital']);
-        expect(m.rpcs[0]).toEqual({ fn: 'doc_gen_emitir', args: { p_documento_id: 'd1', p_values: { EMPREENDIMENTO: 'BV' } } });
+        // p_versao = a versão que a tela viu (o banco confere de novo depois do lock — E4 r2).
+        expect(m.rpcs[0]).toEqual({ fn: 'doc_gen_emitir', args: { p_documento_id: 'd1', p_values: { EMPREENDIMENTO: 'BV' }, p_versao: 1 } });
         // A máscara da numeração é a do TIPO do documento (o valoresDaNumeracao lê doc.tipo_documental).
         expect(s.valoresDaNumeracao.mock.calls[0][0]).toMatchObject({ tipo_documental: 'EDITAL_ASSEMBLEIA', organization_id: 'org-condo' });
         // GED: pasta Condomínios/<condomínio>/Editais/<ano>, com o modelo do edital.
@@ -472,16 +473,34 @@ describe('revisão E4 r1', () => {
         expect(e.campos.find(c => c.nome === 'convocante')!.sugestao).toBe('Maria Síndica');
     });
 
-    it('excluir rascunho: só rascunho fora de aprovação; apaga pelo docGenDocumentoService', async () => {
+    it('excluir rascunho: só rascunho fora de aprovação — o DELETE repete as duas condições no filtro', async () => {
         banco({ docId: 'd1' });
         s.get.mockResolvedValue(doc({ approval_status: 'PENDENTE' }));
         expect((await excluirRascunhoDoEdital('a1').catch(e => e)).hint).toBe('edital_em_aprovacao');
         s.get.mockResolvedValue(doc({ status: 'EMITIDO', numero: 'ED-001/2026' }));
         expect((await excluirRascunhoDoEdital('a1').catch(e => e)).hint).toBe('edital_nao_editavel');
-        expect(s.remove).not.toHaveBeenCalled();
+        expect(m.chamadas.some(c => c.ops.some(o => o.op === 'delete'))).toBe(false);
+
         s.get.mockResolvedValue(doc());
+        const responder = m.responder;
+        m.responder = (c) => (c.ops.some(o => o.op === 'delete') ? { data: [{ id: 'd1' }], error: null } : responder(c));
         await excluirRascunhoDoEdital('a1');
-        expect(s.remove).toHaveBeenCalledWith('d1');
+        const del = m.chamadas.find(c => c.ops.some(o => o.op === 'delete'))!;
+        expect(del.tabela).toBe('doc_gen_documentos');
+        expect(del.ops).toEqual(expect.arrayContaining([
+            { op: 'eq', args: ['id', 'd1'] }, { op: 'eq', args: ['status', 'RASCUNHO'] },
+            { op: 'neq', args: ['approval_status', 'PENDENTE'] },
+        ]));
+        expect(s.remove).not.toHaveBeenCalled();
+    });
+
+    it('excluir: enviado para aprovação no meio (0 linhas apagadas) → recarregue', async () => {
+        banco({ docId: 'd1' });
+        s.get.mockResolvedValue(doc());
+        const responder = m.responder;
+        m.responder = (c) => (c.ops.some(o => o.op === 'delete') ? { data: [], error: null } : responder(c));
+        await expect(excluirRascunhoDoEdital('a1'))
+            .rejects.toThrow('O edital foi enviado para aprovação (ou emitido) enquanto você excluía: recarregue a tela.');
     });
 
     it('a frase do rascunho de outra organização aponta para o botão', async () => {

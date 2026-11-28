@@ -291,7 +291,18 @@ BEGIN
     PERFORM pg_temp.confere(v LIKE '42501|%', 'não-membro não cria edital pela porta do gestor (veio ' || v || ')');
 
     -- ═══ "edital numera ED-…/ano com sequência própria" ═══════════════════
-    v := pg_temp.ok(m, format(emitir, ed1), 'edital: emitir');
+    -- E4 r2: a versão que a tela viu, conferida depois do lock. Versão velha recusa sem numerar;
+    -- a certa emite (o caminho do app). O ofício (of1, acima) emitiu SEM p_versao, como sempre.
+    v := pg_temp.au(m, format('SELECT public.doc_gen_emitir(%L, ''{}''::jsonb, %s)', ed1,
+        (SELECT versao - 1 FROM public.doc_gen_documentos WHERE id = ed1)));
+    PERFORM pg_temp.confere(v LIKE 'P0001|edital_versao_desatualizada|%O edital foi alterado depois que você abriu a tela%',
+        'emitir com versão velha recusado (veio ' || v || ')');
+    PERFORM pg_temp.confere((SELECT status FROM public.doc_gen_documentos WHERE id = ed1) = 'RASCUNHO'
+                        AND NOT EXISTS (SELECT 1 FROM public.document_number_counters
+                                         WHERE organization_id = org_x AND doc_type = 'EDITAL_ASSEMBLEIA'),
+        'versão velha: nada numerado nem contador mexido');
+    v := pg_temp.ok(m, format('SELECT public.doc_gen_emitir(%L, ''{}''::jsonb, %s)', ed1,
+        (SELECT versao FROM public.doc_gen_documentos WHERE id = ed1)), 'edital: emitir com a versão da tela');
     PERFORM pg_temp.confere(v = 'ED-001/' || ano, 'edital numera ED-001/' || ano || ' (veio ' || v || ')');
     PERFORM pg_temp.confere(pg_temp.evento(a, 'EDITAL_EMITIDO', 'GESTOR', m), 'evento EDITAL_EMITIDO GESTOR');
     INSERT INTO public.doc_gen_documentos (organization_id, modelo_id, modelo_versao, tipo_documental, assunto, destinatario_tipo, destinatario_snapshot)
@@ -581,6 +592,12 @@ BEGIN
     PERFORM pg_temp.confere(v LIKE '42501|sindico_fora_do_mandato|%', 'síndico não cria edital de assembleia de outro prédio (veio ' || v || ')');
     PERFORM pg_temp.confere((SELECT status FROM public.doc_gen_documentos WHERE id = ed3) = 'RASCUNHO', 'varredura não emitiu nada');
 
+    -- E4 r2: a porta do síndico também confere a versão vista (para a E5); velha recusa sem numerar.
+    v := pg_temp.au(s, format('SELECT public.sindico_portal_edital_emitir(%L, NULL, %L, %s)::text', tok, sa,
+        (SELECT versao - 1 FROM public.doc_gen_documentos WHERE id = ed3)));
+    PERFORM pg_temp.confere(v LIKE 'P0001|edital_versao_desatualizada|%'
+                        AND (SELECT status FROM public.doc_gen_documentos WHERE id = ed3) = 'RASCUNHO',
+        'síndico: emitir com versão velha recusado, nada numerado (veio ' || v || ')');
     -- Emite (link + a sessão dele também vale).
     j := pg_temp.ok(s, format('SELECT public.sindico_portal_edital_emitir(%L, NULL, %L)::text', tok, sa), 'síndico: emitir')::jsonb;
     PERFORM pg_temp.confere(j ->> 'numero' = 'ED-003/' || ano AND j -> 'edital' ->> 'status' = 'EMITIDO'
@@ -855,7 +872,7 @@ BEGIN
                         ('public._doc_gen_edital_assembleia()'::regprocedure),
                         ('public._assembleia_trava()'::regprocedure),
                         ('public._assembleia_convocar(uuid, text, uuid, text)'::regprocedure),
-                        ('public._doc_gen_emitir_nucleo(uuid, jsonb, text, uuid, text, uuid)'::regprocedure),
+                        ('public._doc_gen_emitir_nucleo(uuid, jsonb, text, uuid, text, uuid, integer)'::regprocedure),
                         ('public._assembleia_edital_criar(uuid, uuid, text, text)'::regprocedure),
                         ('public._assembleia_vincular_edital(uuid, uuid, uuid, text)'::regprocedure)) x(oid)
            JOIN pg_proc pr ON pr.oid = x.oid),
@@ -872,7 +889,7 @@ BEGIN
                         ('public.condominio_assembleia_vincular_edital(uuid, uuid)'::regprocedure),
                         ('public.sindico_portal_edital_contexto(text, uuid, uuid)'::regprocedure),
                         ('public.sindico_portal_edital_criar(text, uuid, uuid)'::regprocedure),
-                        ('public.sindico_portal_edital_emitir(text, uuid, uuid)'::regprocedure),
+                        ('public.sindico_portal_edital_emitir(text, uuid, uuid, integer)'::regprocedure),
                         ('public.sindico_portal_edital_vincular(text, uuid, uuid, uuid)'::regprocedure)) x(oid)
            JOIN pg_proc pr ON pr.oid = x.oid),
         'as 7 portas do edital: só authenticated, SECURITY DEFINER, search_path fixo');
@@ -883,15 +900,19 @@ BEGIN
                 AND NOT pr.prosecdef AND 'search_path=public, pg_temp' = ANY (pr.proconfig)
            FROM pg_proc pr WHERE pr.oid = 'public._edital_campo_texto(jsonb, text, integer)'::regprocedure)
         AND to_regprocedure('public._edital_campo_texto(jsonb, integer)') IS NULL
-        AND to_regprocedure('public._doc_gen_emitir_nucleo(uuid, jsonb, text, uuid, text)') IS NULL,
+        AND to_regprocedure('public._doc_gen_emitir_nucleo(uuid, jsonb, text, uuid, text)') IS NULL
+        AND to_regprocedure('public._doc_gen_emitir_nucleo(uuid, jsonb, text, uuid, text, uuid)') IS NULL
+        -- E4 r2: as assinaturas antigas saíram (nada de sobrecarga ambígua).
+        AND to_regprocedure('public.doc_gen_emitir(uuid, jsonb)') IS NULL
+        AND to_regprocedure('public.sindico_portal_edital_emitir(text, uuid, uuid)') IS NULL,
         '_edital_campo_texto: pura (INVOKER), search_path fixo, fora da API');
-    PERFORM pg_temp.confere(has_function_privilege('authenticated', 'public.doc_gen_emitir(uuid, jsonb)', 'EXECUTE')
-                        AND has_function_privilege('service_role', 'public.doc_gen_emitir(uuid, jsonb)', 'EXECUTE')
-                        AND NOT has_function_privilege('anon', 'public.doc_gen_emitir(uuid, jsonb)', 'EXECUTE')
+    PERFORM pg_temp.confere(has_function_privilege('authenticated', 'public.doc_gen_emitir(uuid, jsonb, integer)', 'EXECUTE')
+                        AND has_function_privilege('service_role', 'public.doc_gen_emitir(uuid, jsonb, integer)', 'EXECUTE')
+                        AND NOT has_function_privilege('anon', 'public.doc_gen_emitir(uuid, jsonb, integer)', 'EXECUTE')
                         AND has_function_privilege('anon', 'public.doc_gen_validar(uuid)', 'EXECUTE')
                         AND NOT has_function_privilege('authenticated', 'public.fn_sindico_motivo_documento_preso(uuid)', 'EXECUTE'),
         'doc_gen_emitir/doc_gen_validar/fn_sindico_motivo_documento_preso: privilégios de antes');
-    v := pg_temp.au(m, format('SELECT public._doc_gen_emitir_nucleo(%L, ''{}''::jsonb, ''x'', NULL, ''GESTOR'', NULL)', of1));
+    v := pg_temp.au(m, format('SELECT public._doc_gen_emitir_nucleo(%L, ''{}''::jsonb, ''x'', NULL, ''GESTOR'', NULL, NULL)', of1));
     PERFORM pg_temp.confere(v LIKE '42501|%', 'authenticated não executa o núcleo da emissão (veio ' || v || ')');
 END $$;
 

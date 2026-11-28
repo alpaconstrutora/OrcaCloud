@@ -413,7 +413,13 @@ BEGIN
     PERFORM pg_temp.confere((SELECT count(*) FROM public.doc_gen_documentos
                               WHERE assunto LIKE 'TESTE APROVACAO TRAVA backfill %' AND exige_aprovacao AND exige_assinatura) = 2,
         'r3: o rascunho e o emitido que já existiam receberam a exigência do modelo (backfill)');
-    PERFORM pg_temp.confere(NOT has_function_privilege('anon', 'public.doc_gen_emitir(uuid, jsonb)', 'EXECUTE')
+    -- Por nome (toda assinatura): a migration do edital (E4 r2) troca doc_gen_emitir(uuid, jsonb)
+    -- por (uuid, jsonb, integer) — esta prova vale com ela e sem ela.
+    PERFORM pg_temp.confere(NOT EXISTS (SELECT 1 FROM pg_proc pr WHERE pr.proname = 'doc_gen_emitir'
+                                          AND pr.pronamespace = 'public'::regnamespace
+                                          AND has_function_privilege('anon', pr.oid, 'EXECUTE'))
+                            AND EXISTS (SELECT 1 FROM pg_proc pr WHERE pr.proname = 'doc_gen_emitir'
+                                          AND pr.pronamespace = 'public'::regnamespace)
                             AND NOT has_function_privilege('anon', 'public.doc_gen_assinar(uuid)', 'EXECUTE'),
         'r3: emitir/assinar recriadas seguem sem EXECUTE para anon');
 

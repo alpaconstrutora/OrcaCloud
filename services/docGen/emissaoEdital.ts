@@ -305,7 +305,15 @@ export async function excluirRascunhoDoEdital(assembleiaId: string): Promise<Edi
     if (!b.documento) throw new Error('A assembleia não tem rascunho de edital.');
     if (b.documento.status !== 'RASCUNHO') throw erroComHint('edital_nao_editavel');
     if (b.documento.approval_status === 'PENDENTE') throw erroComHint('edital_em_aprovacao');
-    await docGenDocumentoService.remove(b.documento.id);
+    // O filtro do banco repete as duas condições (rascunho E fora de aprovação): enviado para a fila
+    // (ou emitido) entre a leitura e o DELETE, nada se apaga. Evento na linha do tempo da assembleia:
+    // não há — condominio_assembleia_eventos só aceita escrita do banco (o app tem só SELECT).
+    const { data, error } = await supabase.from('doc_gen_documentos').delete()
+        .eq('id', b.documento.id).eq('status', 'RASCUNHO').neq('approval_status', 'PENDENTE').select('id');
+    if (error) falhar(error);
+    if (!data || (data as unknown[]).length === 0) {
+        throw new Error('O edital foi enviado para aprovação (ou emitido) enquanto você excluía: recarregue a tela.');
+    }
     return editalDaAssembleia(assembleiaId);
 }
 
@@ -403,8 +411,10 @@ export async function emitirEditalDaAssembleia(assembleiaId: string, versaoLida:
         const atual = await montar(b);
         const motivo = motivoParaEmitir(atual, Object.fromEntries(atual.campos.map(c => [c.nome, c.texto])), false);
         if (motivo) throw new Error(motivo);
+        // p_versao (E4 r2): o banco confere de novo DEPOIS do lock — fecha a janela entre a
+        // conferência acima e a emissão.
         await chamarRpcDaAssembleia<string>('doc_gen_emitir', {
-            p_documento_id: doc.id, p_values: await valoresDaNumeracao(doc),
+            p_documento_id: doc.id, p_values: await valoresDaNumeracao(doc), p_versao: versaoLida,
         });
         doc = await docGenDocumentoService.get(doc.id);
         if (!doc) throw new Error('Edital emitido, mas não pôde ser lido. Recarregue a tela.');

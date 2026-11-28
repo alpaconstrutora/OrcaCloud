@@ -85,8 +85,12 @@ describe('_doc_gen_emitir_nucleo · o padrão do banco é o mesmo do catálogo (
     it('doc_gen_emitir continua conferindo o membro e com REVOKE de PUBLIC/anon (REGRA #7)', () => {
         const emitir = MIGRATION_EDITAL.slice(MIGRATION_EDITAL.indexOf('FUNCTION public.doc_gen_emitir('));
         expect(emitir.slice(0, emitir.indexOf('$$;'))).toContain('organization_members');
-        expect(MIGRATION_EDITAL).toMatch(/REVOKE ALL ON FUNCTION public\.doc_gen_emitir\(uuid, jsonb\) FROM PUBLIC, anon;/);
-        expect(MIGRATION_EDITAL).toMatch(/REVOKE ALL ON FUNCTION public\._doc_gen_emitir_nucleo\(uuid, jsonb, text, uuid, text, uuid\) +FROM PUBLIC, anon, authenticated;/);
+        // E4 r2: + p_versao (DEFAULT NULL) — a assinatura antiga sai antes do CREATE; ACL viva repetida.
+        expect(MIGRATION_EDITAL).toMatch(/DROP FUNCTION IF EXISTS public\.doc_gen_emitir\(uuid, jsonb\);/);
+        expect(MIGRATION_EDITAL).toMatch(/p_versao integer DEFAULT NULL\)\s+RETURNS text/);
+        expect(MIGRATION_EDITAL).toMatch(/REVOKE ALL ON FUNCTION public\.doc_gen_emitir\(uuid, jsonb, integer\) FROM PUBLIC, anon;/);
+        expect(MIGRATION_EDITAL).toMatch(/GRANT EXECUTE ON FUNCTION public\.doc_gen_emitir\(uuid, jsonb, integer\) TO authenticated, service_role;/);
+        expect(MIGRATION_EDITAL).toMatch(/REVOKE ALL ON FUNCTION public\._doc_gen_emitir_nucleo\(uuid, jsonb, text, uuid, text, uuid, integer\) +FROM PUBLIC, anon, authenticated;/);
         expect(corpo).toContain('FOR UPDATE');
         expect(corpo).toContain("set_config('docgen.emitindo', 'on', true)");
     });

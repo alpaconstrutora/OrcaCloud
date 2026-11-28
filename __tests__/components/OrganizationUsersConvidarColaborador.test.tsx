@@ -423,6 +423,28 @@ describe('Convite — o que a tela diz', () => {
         expect(screen.queryByText(/Convite enviado/)).toBeNull();
     });
 
+    // 28/11/2026: teste@ já tinha conta na Alpa e foi adicionado à Galeria Altavista sem colaborador;
+    // a Edge não mandou e-mail (alreadyRegistered) e o modal fechou calado — parecia convite perdido.
+    it('sem colaborador, pessoa que já tinha conta: o toast diz que não saiu e-mail', async () => {
+        invoke.mockResolvedValue({ data: { success: true, alreadyRegistered: true }, error: null });
+        render(<Tela />);
+        await abrirConvite();
+        fireEvent.change(campoNome(), { target: { value: 'Teste' } });
+        fireEvent.change(campoEmail(), { target: { value: 'teste@x.com' } });
+        enviar();
+        await screen.findByText('Teste já tinha conta no sistema: entrou na organização sem e-mail de convite. O acesso é com a senha que a pessoa já usa.');
+        expect(screen.queryByText(/Convite enviado/)).toBeNull();
+    });
+
+    it('sem colaborador, conta nova: o toast diz que o convite foi enviado', async () => {
+        render(<Tela />);
+        await abrirConvite();
+        fireEvent.change(campoNome(), { target: { value: 'Fulano' } });
+        fireEvent.change(campoEmail(), { target: { value: 'fulano@x.com' } });
+        enviar();
+        await screen.findByText('Convite enviado para fulano@x.com.');
+    });
+
     it('ficha que já tinha login: o toast diz que já estava vinculada, sem regravar', async () => {
         render(<Tela />);
         await abrirConvite();

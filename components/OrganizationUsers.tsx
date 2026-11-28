@@ -921,15 +921,16 @@ const OrganizationUsers: React.FC<OrganizationUsersProps> = ({
         } else {
             setIsInviteModalOpen(false);
             resetInviteForm();
-            if (colaborador) {
-                const base = jaTinhaConta
-                    ? `${newMember.name} já tinha conta no sistema: entrou na organização sem e-mail de convite`
-                    : `Convite enviado para ${email}`;
-                const ficha = vinculouAgora ? ' — ficha do colaborador vinculada.'
-                    : colaborador.userId ? ' — a ficha do colaborador já estava vinculada a um login.'
-                    : '.';
-                notify(base + ficha, 'success');
-            }
+            // Sempre diz o que aconteceu, com ou sem colaborador: calado, quem já tinha conta (em
+            // outra organização) parecia ter recebido um e-mail que nunca saiu (28/11/2026).
+            const base = jaTinhaConta
+                ? `${newMember.name || email} já tinha conta no sistema: entrou na organização sem e-mail de convite`
+                : `Convite enviado para ${email}`;
+            const ficha = vinculouAgora ? ' — ficha do colaborador vinculada'
+                : colaborador?.userId ? ' — a ficha do colaborador já estava vinculada a um login'
+                : '';
+            const acesso = jaTinhaConta ? ' O acesso é com a senha que a pessoa já usa.' : '';
+            notify(`${base}${ficha}.${acesso}`, 'success');
         }
     };
 

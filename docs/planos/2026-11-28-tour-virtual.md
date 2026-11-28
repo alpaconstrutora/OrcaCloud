@@ -1,0 +1,106 @@
+# Tour virtual da tipologia, gerado pelo app
+
+## Pedido original
+
+> pergunta: todas as melhorias são exclusivas para esse ambiente ou isto esta sendo salvo no app para renderizações futuras, salvas como skill?
+
+Resposta dada: nada estava no app nem em skill; ofereci (1) skill e (2) integração no app ("Tour da tipologia" no
+Espelho de Vendas, com um trabalhador local que renderiza neste PC).
+
+> Monte as duas
+
+Sessão `96585c1d-10ba-4f05-beb4-7d3b5c352810` · 28/11/2026. Contexto: teste do tour do apartamento de 50 m²
+(27–28/11), a partir do guia "House Tour" (@ohneis652) — maquete cinza no Blender → cômodo pronto por IA → passeio →
+página. Tudo local e grátis (Blender 5.3 + ComfyUI, RTX 4060 Ti 8 GB).
+
+## Decisões tomadas com o usuário
+
+| Data | Pergunta | Resposta |
+|---|---|---|
+| 28/11/2026 | Em que tela o tour aparece? | **Ficha da unidade** (Espelho de Vendas, Portais do Corretor e do Investidor), por tipologia |
+| 28/11/2026 | De onde vêm os arquivos do tour? | **Renderização pelo app**: o app pede, um trabalhador neste PC gera e devolve |
+| 28/11/2026 | Qual caso real valida a 1ª versão? | **Uma tipologia do Garden** |
+
+## O que já existe (conferido em 28/11/2026)
+
+- **Skill `tour-virtual`** (parte 1 do pedido, feita): `C:\D\blender\tour-virtual\` (`tour.py comodos | passeio |
+  medir`, `projetos/<nome>/tour.json`) e `C:\D\blender\.claude\skills\tour-virtual\SKILL.md`. Provada do zero na
+  planta de 50 m²: passeio em 312 s, irregularidade 0,03, nitidez 196 — igual à versão publicada.
+- **"Ver decorado" (F8, `aplicar_20271110990000`)**: tabela `empreendimento_tipologia_decorado` (por tipologia:
+  um `CORTE` + `AMBIENTE`s com legenda; `origem` `ENVIADA`|`PLANTA`), bucket `empreendimento-midia`, botão na
+  `FichaDaUnidade` → `DecoradoDaUnidade`, nas duas funções dos portais. **0 linhas no banco** — nunca recebeu dado.
+- **F9 "Enviar corte da unidade"** (`components/blueprint/EnviarCorteDaUnidade.tsx`): prévia 3D da unidade na
+  Planta com "Mobiliar com o kit sugerido" e captura do corte. Não conferida num estudo real.
+- **Modelo da Planta** (`blueprint_branches.draft_payload`): `walls`, `openings`, `spaces`, `componentes`
+  (`familia` MOBILIARIO/LOUCA/EQUIPAMENTO, `tipoId`, medidas, `at`, `rotacaoGraus`), `unidades` (`numero`,
+  `tipologia`, `etiquetas`). Garden: estudo **"Teste 01"** (16/11) com 6 unidades, 178 paredes, 208 aberturas,
+  149 ambientes, 336 componentes (ex.: `CAMA_CASAL` 1400×1900).
+
+**Encaixe:** o tour **amplia o decorado** (uma operação, um lugar) — os ambientes ganham a maquete ao lado (régua
+maquete × acabado) e a tipologia ganha o passeio em vídeo. Não nasce botão novo na ficha.
+
+**Por que a maquete sai da Planta:** a projeção só fica lisa se cada móvel existir como bloco 3D (sem ele, a IA
+pinta o sofá no chão e ele escorrega quando a câmera anda). O kit da Planta já tem os blocos com medidas.
+
+## Decisões em aberto (perguntar antes da fase que depende delas)
+
+| # | Pergunta | Recomendação | Bloqueia |
+|---|---|---|---|
+| A1 | Credencial do trabalhador neste PC | Usuário próprio do app (`trabalhador-tour@…`) com permissão só de pegar/fechar pedido e gravar na pasta do tour; **nunca** a service_role | T3 |
+| A2 | Onde fica "Gerar tour" | Na Planta, no diálogo da F9 (onde a unidade está desenhada e mobiliada); o Empreendimento só mostra o estado | T4 |
+| A3 | Qual estudo/tipologia do Garden é o de verdade | "Teste 01" tem nome de teste — confirmar estudo e tipologia (ex.: Tipo 1) | T0 |
+| A4 | Trabalhador liga sozinho com o Windows? | Tarefa agendada no login do usuário; desligado = pedido fica "na fila" com aviso | T3 |
+
+## Plano
+
+Ordem: T0 prova o caminho fora do app antes de qualquer migration. Cada fase é um PR; migration só com autorização
+própria do usuário (cada uma).
+
+### T0 — Spike: uma unidade do Garden vira tour, fora do app
+| Arquivo | O que muda | Como sei que terminou |
+|---|---|---|
+| `C:\D\blender\tour-virtual\scripts\planta_para_blend.py` (novo) | Lê o `draft_payload` de UMA unidade (paredes com espessura/altura, aberturas recortadas, piso/teto, componentes como blocos nas medidas, vidro com material `Vidro_Janela`) e grava `.blend` em escala | `.blend` da unidade Tipo X do Garden: paredes/aberturas/móveis batem com a Planta (print lado a lado); `inspecionar_comodos.py` lista os ambientes |
+| `C:\D\blender\tour-virtual\scripts\cameras_automaticas.py` (novo) | Por ambiente: câmera a 1,5 m no canto mais afastado da porta, olhando o centro, lente 14–16 mm, ≥ 0,5 m de parede; passeio = da porta de entrada para a sala, ≤ 1 m, ≤ 20°; gera o `tour.json` | Todos os cômodos com `perto` ≥ 0,5 m; folha de contato sem câmera colada em batente |
+| (execução) | `tour.py comodos` + `tour.py passeio` na unidade | Régua: irregularidade ≤ 0,05, nitidez ≥ 150, estourado < 1%, nenhum objeto inventado no lugar de janela |
+
+### T1 — Exportar a unidade pela Planta
+| Arquivo | O que muda | Como sei que terminou |
+|---|---|---|
+| `utils/tourDaUnidade.ts` (novo) | Puro: da unidade escolhida no modelo, monta o pacote do tour (geometria da unidade + componentes + ambientes com nome) e a `planta_assinatura` (a mesma da F9) | Teste: pacote da unidade de prova tem N paredes/aberturas/componentes esperados; assinatura muda quando uma parede muda |
+
+### T2 — Banco (migration — autorização própria)
+| Arquivo | O que muda | Como sei que terminou |
+|---|---|---|
+| `supabase/migrations/aplicar_<prefixo>_tour_virtual.sql` (novo) | `tour_virtual_pedidos` (fila: empreendimento, tipologia, estudo, assinatura, pacote no bucket, status `NA_FILA`/`GERANDO`/`PRONTO`/`ERRO`, mensagem, quem pediu) com RLS pela organização; `empreendimento_tipologia_decorado`: `papel` + `PASSEIO`, `origem` + `TOUR`, coluna `maquete_url`/`maquete_path` (régua); RPCs do trabalhador (`pegar`/`concluir`) `SECURITY DEFINER` com autorização dentro e `REVOKE … FROM PUBLIC, anon`; as duas funções dos portais passam a trazer `maquete_url` e o passeio | `segurancaMigrations.test` e `migrationsPrefixo.test` verdes; verificação embutida; `check-rls-postura.sh` sem regressão; anon sem SELECT |
+
+### T3 — Trabalhador local
+| Arquivo | O que muda | Como sei que terminou |
+|---|---|---|
+| `C:\D\blender\tour-virtual\trabalhador.py` (novo) | A cada 30 s: `pegar` pedido → baixa o pacote → `planta_para_blend` → `cameras_automaticas` → `tour.py` → sobe fotos/maquetes/passeio → `concluir` (ou `ERRO` com a mensagem) | Pedido criado à mão vira linhas de decorado `origem=TOUR` com arquivos no bucket; erro forçado chega como `ERRO` legível |
+
+### T4 — Pedir pelo app
+| Arquivo | O que muda | Como sei que terminou |
+|---|---|---|
+| `components/blueprint/EnviarCorteDaUnidade.tsx` (ou ao lado, conforme A2) | Botão "Gerar tour virtual": exporta o pacote (T1), sobe e cria o pedido; mostra estado e tempo; "o desenho mudou" pela assinatura | Harness da F9 com pedido criado; `check-ui-standard.sh` nos arquivos tocados |
+
+### T5 — Ficha da unidade
+| Arquivo | O que muda | Como sei que terminou |
+|---|---|---|
+| `components/espelho3d/DecoradoDaUnidade.tsx`, `utils/espelhoDecoradoDaTipologia.ts` | Ambiente com `maquete_url` ganha a régua maquete × acabado; tipologia com `PASSEIO` abre com o vídeo; selo "Gerado do projeto · mobiliário ilustrativo" | `Espelho3D.test.tsx`: régua só com maquete; vídeo primeiro; selo sempre |
+
+### T6 — Caso real
+| O que | Como sei que terminou |
+|---|---|
+| Tipologia do Garden (A3) pedida pelo app, gerada pelo trabalhador, vista na ficha dos dois portais **em produção** pelo caminho do usuário | Conferido logado no Portal do Corretor e do Investidor; passeio toca; régua funciona; selo presente |
+
+## Estado
+- [x] Parte 1 — skill `tour-virtual` (fora do repositório, `C:\D\blender`) — provada em 28/11/2026
+- [ ] T0 — aguardando A3
+- [ ] T1 · [ ] T2 · [ ] T3 · [ ] T4 · [ ] T5 · [ ] T6
+
+## Riscos conhecidos
+- **Fantasma** onde a foto não coincide com a maquete (81% das bordas no melhor caso): aparece na borda de móveis
+  quando a câmera avança. Kit da Planta em blocos pode piorar (a IA desenha sofá estofado sobre um bloco reto).
+- **Câmeras automáticas** são a parte que no teste foi ajustada à mão (4 tentativas no banho).
+- **Trabalhador depende deste PC** (ligado, GPU, ~5 min por passeio, disco C: com ~33 GB livres).
+- Materiais variam entre cômodos mesmo com a mesma descrição.

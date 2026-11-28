@@ -34,7 +34,7 @@ const TITULO: TituloAPagar = {
     id: 't1', organization_id: 'org-a', amount: 120, direction: 'DEBIT', status: 'PENDING',
     business_status: 'PREVISTO', approval_status: 'RASCUNHO', due_date: null, transaction_date: null,
     source_system: 'MANUAL', party_type: 'SUPPLIER', party_name: 'Fornecedor', supplier_id: 's1',
-    employee_id: null, reference_id: null, description: 'x', darf_id: null,
+    employee_id: null, reference_id: null, description: 'x', darf_id: null, entry_type: 'PRINCIPAL',
 };
 const CONTA = { paymentAccountId: 'pa1', organizationId: 'org-a', piloto: false, tetos: null } as never;
 
@@ -74,5 +74,19 @@ describe('avaliarDisparo — alçada recalculada no servidor', () => {
         const darf = adminFalso({ data: false, error: null });
         const r2 = await avaliarDisparo(darf.admin, { titulo: { ...TITULO, darf_id: 'd1' }, conta: CONTA, ehGestor: true, avulso: false });
         expect(r2.bloqueios[0]).toMatch(/DARF que não foi aprovado/);
+    });
+
+    it('APROVADO com marca de isenção (CONTRA, ASAAS_FEE, origem DARF, RETIDO): os campos lidos chegam ao portão e ele recusa', async () => {
+        const casos: [Partial<TituloAPagar>, RegExp][] = [
+            [{ entry_type: 'CONTRA' }, /contrapartida/],
+            [{ source_system: 'ASAAS_FEE' }, /tarifa da Asaas/],
+            [{ source_system: 'DARF' }, /origem DARF/],
+            [{ business_status: 'RETIDO' }, /retido não se paga/],
+        ];
+        for (const [mudanca, motivo] of casos) {
+            const { admin } = adminFalso({ data: false, error: null });
+            const r = await avaliarDisparo(admin, { titulo: { ...TITULO, approval_status: 'APROVADO', ...mudanca }, conta: CONTA, ehGestor: true, avulso: false });
+            expect(r.bloqueios.join(' ')).toMatch(motivo);
+        }
     });
 });

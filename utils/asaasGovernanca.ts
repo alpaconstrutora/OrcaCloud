@@ -24,6 +24,13 @@ export interface FatosDoDisparo {
     orgDeCondominio: boolean;
     /** Título agrupado num DARF (`darf_id`, que só as RPCs do DARF gravam). */
     agrupadoEmDarf: boolean;
+    /**
+     * internal_transactions.entry_type / source_system (28/11/2026). Com business_status, são as
+     * marcas que tiram o título da fila da alçada — e que qualquer membro edita. Opcionais só para
+     * quem monta os fatos à mão (testes); a Edge sempre lê.
+     */
+    entryType?: string | null;
+    sourceSystem?: string | null;
     valor: number;
     tetos: { porPagamento: number; porDia: number; avulso: number } | null;
     /** Soma do que já saiu (ou está saindo) HOJE pela conta, sem este. */
@@ -59,6 +66,13 @@ export function bloqueiosDoDisparo(f: FatosDoDisparo): string[] {
     // jeito de tirá-lo da fila e pagá-lo abaixo do piso. Título retido, tarifa e contrapartida
     // não se pagam por aqui; tributo agrupado sai depois que o DARF for aprovado. (Antes,
     // RASCUNHO abaixo do piso da alçada passava.)
+    // 28/11/2026 (decisão do usuário: "Sim, bloquear"): título APROVADO com marca de isenção da
+    // fila também não sai — a marca é o caminho de mexer no título sem a alçada perceber.
+    if (f.businessStatus === 'RETIDO') b.push('O título está marcado como retido — título retido não se paga pela Asaas.');
+    if ((f.entryType ?? 'PRINCIPAL') === 'CONTRA') b.push('O lançamento é uma contrapartida (CONTRA) — não se paga pela Asaas.');
+    if (f.sourceSystem === 'ASAAS_FEE') b.push('O lançamento é uma tarifa da Asaas — não se paga pela Asaas.');
+    if (f.sourceSystem === 'DARF') b.push('O lançamento é de origem DARF (multa/juros da guia) — não se paga pela Asaas.');
+
     if (f.approvalStatus === 'PENDENTE') b.push('O título está aguardando a alçada (Financeiro › Aprovações).');
     else if (f.approvalStatus === 'REJEITADO') b.push('O título foi rejeitado na alçada.');
     else if ((f.approvalStatus ?? 'RASCUNHO') === 'RASCUNHO' && !f.orgDeCondominio) {

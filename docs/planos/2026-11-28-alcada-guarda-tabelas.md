@@ -66,14 +66,21 @@ Antes de cada etapa, refazer o inventário de 18/11, que está velho:
    `fn_org_e_condominio`, `fn_alcada_org_condominio`, a memória com favorecido
    (`titulo_aprovacao_memoria` + `fn_titulo_aprovacao_memoriza`/`fn_titulo_nasce_na_alcada`), as 6
    INVOKER recriadas da definição viva com a marca, e `trg_alcada_guarda` em
-   `internal_transactions`. `fn_alcada_guarda` **não** é recriada: a viva (PR #802) já é o corpo
-   inteiro da 915100 — a migration só confere que é ela. **Pronto quando**: ensaio TUDO OK, duas
+   `internal_transactions`. Na r0, `fn_alcada_guarda` **não** era recriada (a viva, PR #802, já é
+   o corpo inteiro da 915100); na r1 (revisão, abaixo) passa a ser recriada dela, com md5 conferido,
+   e entram o retrato da aprovação e o gatilho `trg_alcada_retrato`. **Pronto quando**: ensaio TUDO OK, duas
    vezes seguidas TUDO OK (idempotente), `segurancaMigrations`/`migrationsPrefixo` verdes; e,
    depois de autorizada, aplicada e a prova rodada direto (sem montar) dá TUDO OK.
 2. `scripts/teste-alcada-guarda-financeiro.sql`. **Muda**: prova BEGIN…ROLLBACK com os casos
    financeiros da prova de 18/11, as 6 INVOKER pela API, a marca desligada depois de cada uma,
-   `mover_contrato_organizacao` de verdade e a regressão dos ofícios. **Pronto quando**: sem a
-   migration falha no 1º caso (RED); com ela, TUDO OK (GREEN).
+   `mover_contrato_organizacao` de verdade e a regressão dos ofícios; na r1, os contornos da
+   revisão. **Pronto quando**: sem a migration falha no 1º caso (RED); com a r0 falha no 1º
+   contorno; com a r1, TUDO OK (GREEN); `scripts/teste-docgen-aprovacao-trava.sql` montado com a
+   r1 também TUDO OK.
+3. `utils/asaasGovernanca.ts` + `supabase/functions/_shared/asaasDisparo.ts` (r1). **Muda**: o
+   portão recusa título APROVADO marcado RETIDO, CANCELADO, CONTRA, ASAAS_FEE ou origem DARF e diz
+   o motivo; `asaasDisparo` lê `entry_type`. **Pronto quando**: `__tests__/asaasGovernanca.test.ts`
+   e `__tests__/asaasDisparoAlcada.test.ts` verdes; **publicada** a `asaas-payment` (pelo usuário).
 
 ### Inventário de 28/11 (refeito)
 
@@ -100,6 +107,66 @@ parte 1) mantém certo quem chama já com a marca. Erro no meio desfaz o `set_co
 no ensaio: sem a marca, `fn_darf_aprovar` é recusada (42501); `fn_darf_criar` e o 1º envio
 passariam mesmo sem ela, mas recebem a marca igual (as escritas são fixas no código).
 
+## Revisão r1 (28/11) — os contornos pelas marcas de isenção
+
+A revisão independente achou (roteiro `scratchpad/rev/probe.sql`, ensaio): os ramos de reabertura
+de `fn_alcada_guarda` (corpo da 915100) só rodam fora das isenções, e os campos de isenção o membro
+edita. Aprovar 1.000 → `{amount:100000, business_status:'RETIDO'}` → `{business_status:'APROVADO'}`
+= APROVADO com 100.000. O mesmo com CANCELADO, CANCELLED, CREDIT, CONTRA, ASAAS_FEE e DARF; a troca
+de favorecido via CONCILIATED→PENDING ou RETIDO; a de organização via CREDIT ou RETIDO.
+
+### Decisões do usuário (28/11), literais
+
+- Contorno: "Aprovação guarda o que aprovou" — ao aprovar, o sistema guarda valor, organização e
+  favorecido aprovados; qualquer título cujos dados atuais divirjam disso volta para aprovação, não
+  importa o caminho (marcar/desmarcar não engana).
+- Reativar: "Sim, nova aprovação" — título aprovado cancelado ou estornado e depois reativado volta
+  a Pendente na fila da alçada.
+- Asaas: "Sim, bloquear" — título aprovado marcado RETIDO, CANCELADO, CONTRA, ASAAS_FEE ou origem
+  DARF não se paga pelo Asaas; o disparo recusa e diz o motivo.
+- Efeitos: "Aceito os dois". Reprocessar a folha reabre os títulos aprovados quando a lista de
+  colaboradores no credor muda (77 LABOR hoje). A API recusa levar título a pagar para a
+  organização de um condomínio.
+
+### Desenho
+
+- **`titulo_aprovacao_retrato`** (tabela própria; nenhum UPDATE em `internal_transactions`, que
+  tem `trg_block_period_internal_tx` e títulos antigos em período fechado): por título com
+  aprovação (APROVADO ou com passo), valor, organização, direção e favorecido. RLS ligada sem
+  policy; REVOKE ALL (inclui TRUNCATE) de PUBLIC, anon, authenticated; `service_role` lê e grava.
+- **Gravação** — `fn_alcada_retrato_acompanha` (AFTER INSERT OR UPDATE, DEFINER): grava quando o
+  título nasce com aprovação, a cadeia muda e fica não vazia, ou o status vira APROVADO. A trava
+  não deixa a API produzir nenhum desses eventos, então eles são, por construção, de caminho do
+  servidor (RPCs da parte 1, DARF, clone do desmembramento, memória do sync, service_role) — sem
+  recriar as RPCs nem precisar saber quem escreve. Cadeia vazia fora de APROVADO = o retrato sai.
+- **Leitura** — `fn_alcada_retrato(uuid)` (DEFINER): a trava roda como quem escreve e
+  authenticated não lê a tabela; só responde sobre título das organizações do usuário.
+- **Trava** (`fn_alcada_guarda` recriada da viva, md5 `495b27bc…` conferido antes): fora das
+  funções com a marca, título com aprovação que diverge do retrato volta para aprovação
+  (PENDENTE, cadeia zerada, níveis da faixa; REJEITADO/RASCUNHO só perdem a cadeia), sem olhar
+  isenção. Diverge: faixa de piso maior que a do valor do retrato (qualquer escritor; pago fica
+  `pago_sem_alcada_em`); organização diferente em aberto (qualquer escritor); favorecido diferente
+  em aberto (pela API, regras de 18/11). Reativação (CANCELLED ou CANCELADO → ativo, com
+  aprovação) reabre, qualquer escritor. Só título que é ou foi a pagar (retrato ou NEW DEBIT);
+  condomínio não tem alçada. A recusa de levar ao condomínio vale com OLD **ou** NEW DEBIT.
+  - Por que a faixa do retrato é recalculada (e não guardada): com a configuração das faixas
+    mudando depois, guardar o piso reabriria título só por alguém ter mexido na configuração; o
+    que se compara é a faixa do valor aprovado contra a do valor atual, na configuração de agora
+    (mesma régua das regras de 18/11).
+  - Troca de favorecido pelo servidor (postgres/service_role) não reabre (18/11) e o retrato
+    acompanha — senão a próxima edição pela API reabriria pela troca do servidor.
+  - "Estornado" foi lido como status CANCELLED/business_status CANCELADO (desenho da revisão).
+    Estorno de BAIXA (CONCILIATED→PENDING) não reabre sozinho; só se os dados divergirem do retrato.
+- **Backfill**: retrato do estado atual de todo título com aprovação — 959 em 28/11 (745 a pagar
+  em aberto, 186 pagos, 28 cancelados; pagos e cancelados contam para estorno e reativação).
+- **Asaas**: `bloqueiosDoDisparo` recusa APROVADO com RETIDO, CANCELADO (já recusava), CONTRA,
+  ASAAS_FEE ou origem DARF, com o motivo; `asaasDisparo` lê `entry_type`. ⚠️ Origem DARF inclui
+  multa/juros de DARF (`fn_darf_gravar_encargos` grava `source_system = 'DARF'`): também não saem
+  pela Asaas.
+- **Risco aceito (Achado 2)**: a memória de aprovação aceita o título recriado com vencimento,
+  descrição e outros campos diferentes (só confere origem, referência, tipo, valor e favorecido).
+  Fica como está.
+
 ## Estado
 
 - [x] Etapa 1 — inventário refeito (acima, 28/11)
@@ -107,5 +174,10 @@ passariam mesmo sem ela, mas recebem a marca igual (as escritas são fixas no c�
   produção TUDO OK; aplicada duas vezes no mesmo ensaio, TUDO OK
 - [x] Etapa 1 — prova `scripts/teste-alcada-guarda-financeiro.sql`: RED sem a migration (falha em
   "a grava APROVADO direto (PATCH)", veio `ok:1`); GREEN com ela
-- [ ] Etapa 1 — autorização do usuário, aplicar, rodar a prova direto, PR, merge
+- [x] Etapa 1 r1 — retrato da aprovação + reativação + condomínio com OLD/NEW DEBIT na migration;
+  portão do Asaas; prova com os contornos da revisão. RED com a r0: falha em "contorno
+  business_status RETIDO reabre" (veio APROVADO/1/1); GREEN TUDO OK; 2× TUDO OK; probe da revisão:
+  todos os contornos reabrem; prova dos ofícios montada com a r1: TUDO OK
+- [ ] Etapa 1 — autorização do usuário, aplicar, rodar a prova direto, publicar `asaas-payment`,
+  PR, merge
 - [ ] Etapa 2 — idem

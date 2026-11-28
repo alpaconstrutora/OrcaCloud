@@ -31,9 +31,11 @@ export interface TituloAPagar {
     description: string | null;
     /** DARF em que o tributo está agrupado (só as RPCs do DARF gravam). */
     darf_id: string | null;
+    /** PRINCIPAL / CONTRA — contrapartida não se paga pela Asaas (28/11/2026). */
+    entry_type: string | null;
 }
 
-const COLS = 'id,organization_id,amount,direction,status,business_status,approval_status,due_date,transaction_date,source_system,party_type,party_name,supplier_id,employee_id,reference_id,description,darf_id';
+const COLS = 'id,organization_id,amount,direction,status,business_status,approval_status,due_date,transaction_date,source_system,party_type,party_name,supplier_id,employee_id,reference_id,description,darf_id,entry_type';
 
 /** Título a pagar da organização (já conferida pelo gate). null = não existe nela ou não é DEBIT. */
 export async function lerTitulo(admin: Admin, tituloId: string, orgId: string): Promise<TituloAPagar | null> {
@@ -104,6 +106,8 @@ export async function avaliarDisparo(admin: Admin, p: {
         approvalStatus: titulo.approval_status,
         orgDeCondominio,
         agrupadoEmDarf: !!titulo.darf_id,
+        entryType: titulo.entry_type ?? null,
+        sourceSystem: titulo.source_system ?? null,
         valor: titulo.amount,
         tetos: conta?.tetos ?? null,
         somaDoDia,

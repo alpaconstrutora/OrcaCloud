@@ -1,16 +1,18 @@
 -- ==========================================================================
--- Alçada no servidor, parte 2 — Etapa 1 (financeiro): a gravação direta não aprova título
--- Date: 2026-11-28
+-- Alçada no servidor, parte 2 — Etapa 1 (financeiro): a gravação direta não aprova título,
+-- e a aprovação guarda o que aprovou
+-- Date: 2026-11-28 (revisão r1 em 28/11: retrato da aprovação)
 -- Plano: docs/planos/2026-11-28-alcada-guarda-tabelas.md (Etapa 1)
 --        (desenho e decisões do usuário: docs/planos/2026-11-18-seguranca-alcada-no-servidor.md)
 -- Prova: scripts/teste-alcada-guarda-financeiro.sql
 -- Achados: F14 e F59 da varredura Claude Security de 15/11
 -- Base:  definições VIVAS no banco em 28/11 (pg_get_functiondef) de fn_org_e_condominio,
 --        fn_titulo_nasce_na_alcada, fn_titulo_aprovacao_memoriza, fn_alcada_guarda (viva desde o
---        PR #802 = corpo da 915100) e das 6 funções INVOKER (fn_darf_criar, fn_darf_editar,
---        fn_darf_enviar_aprovacao, fn_darf_aprovar, fn_darf_rejeitar, fn_reconcile_group).
---        Em 28/11 todas eram IGUAIS às da base de 18/11 (as 6 = migrations 20271109300000,
---        20271026400000, 20271018050000; nasce/memoriza = 20271026400000).
+--        PR #802 = corpo da 915100; md5 da definição 495b27bc3342b33d5879026e1e0b204b) e das 6
+--        funções INVOKER (fn_darf_criar, fn_darf_editar, fn_darf_enviar_aprovacao, fn_darf_aprovar,
+--        fn_darf_rejeitar, fn_reconcile_group). Em 28/11 todas eram IGUAIS às da base de 18/11
+--        (as 6 = migrations 20271109300000, 20271026400000, 20271018050000; nasce/memoriza =
+--        20271026400000).
 --        É a parte financeira de aplicar_20271118915100_alcada_trava_servidor.sql, que NUNCA foi
 --        aplicada: `ALTER FUNCTION … SET orcacloud.alcada_servidor` exige superusuário (42501 no
 --        Supabase) e a transação inteira voltou. Aqui a marca é ligada por set_config DENTRO das
@@ -22,93 +24,105 @@
 --        APROVADO, dois passos numa gravação (só o último era conferido), nível exigido rebaixado,
 --        e a ida e volta: baixar o valor, aprovar na faixa menor, devolver o valor.
 --   F59: o portão do Asaas (bloqueiosDoDisparo) confia em approval_status — que agora só a
---        aprovação grava.
+--        aprovação grava, e que volta para PENDENTE quando o título deixa de ser o que foi aprovado.
+--   Revisão r1 (28/11): as regras de 18/11 (valor, organização, favorecido) só rodavam fora das
+--   isenções — RETIDO, CANCELADO, CANCELLED, CREDIT, CONTRA, ASAAS_FEE, DARF —, campos que o
+--   membro edita. Provado em ensaio: aprovar 1.000 → {amount:100000, business_status:'RETIDO'} →
+--   {business_status:'APROVADO'} = APROVADO com 100.000. Idem para favorecido (via CONCILIATED ou
+--   RETIDO) e organização (via CREDIT ou RETIDO).
 --   Também: aprovação dada numa organização valendo noutra; aprovação que seguia depois de trocar o
---   FAVORECIDO; a memória de aprovação devolvendo APROVADO a título recriado com outro favorecido;
---   e um membro transformando a própria empresa em "condomínio" (fora da alçada).
+--   FAVORECIDO; título aprovado cancelado e reativado; a memória de aprovação devolvendo APROVADO a
+--   título recriado com outro favorecido; e um membro transformando a própria empresa em
+--   "condomínio" (fora da alçada).
 --
 -- O QUE MUDA
 --   1. fn_org_e_condominio: só condomínio de verdade — organização do tipo CONDOMINIO (o usuário não
---      muda o tipo: trg_org_preserva_tipo) ligada a empreendimento de OUTRA organização. Antes
---      bastava um empreendimento apontar condominio_org_id para a organização, e qualquer membro da
---      dona edita o empreendimento. Em 28/11 os 2 condomínios (Bella Vista, Galeria Altavista)
---      cumprem; fn_titulo_nasce_na_alcada é a única função que a chama (e o portão do Asaas, por
---      service_role).
---   2. fn_alcada_org_condominio(uuid) — nova, SECURITY DEFINER: a mesma pergunta para quem escreve
---      (fn_org_e_condominio não é executável por authenticated). Já é chamada pelo corpo vivo de
---      fn_alcada_guarda (ramo internal_transactions) — sem ela, ligar a trava no título quebraria
---      toda gravação que muda a organização.
---   3. titulo_aprovacao_memoria guarda o favorecido (supplier_id, employee_id, party_id,
---      party_name); fn_titulo_nasce_na_alcada só devolve APROVADO ao título recriado pelo sync com
---      o MESMO favorecido (nome comparado sem maiúsculas/espaços, como na trava).
---   4. trg_alcada_guarda (BEFORE INSERT OR UPDATE) em internal_transactions, com a fn_alcada_guarda
---      VIVA (não recriada aqui — a dos ofícios, PR #802, já é o corpo inteiro da 915100; esta
---      migration confere que é ela). Nome 'trg_alcada_…' = primeiro BEFORE da tabela (ordem dos
---      gatilhos = ordem do nome; conferido abaixo): vê o que o cliente mandou, antes de
---      fn_titulo_nasce_na_alcada & cia. Para quem escreve pela API (authenticated/anon) sem a marca:
---        • INSERT não nasce APROVADO nem com passos; PENDENTE nasce com os níveis da faixa;
---        • UPDATE não vira APROVADO, não grava passo, não rebaixa níveis no meio da aprovação;
---        • título a pagar não vai para organização de condomínio.
---      E título a pagar APROVADO (ou PENDENTE com passo) volta a PENDENTE, cadeia zerada, níveis da
---      faixa (decisões do usuário de 18/11), quando: o valor sobe para faixa de piso maior (qualquer
---      escritor; pago fica pago_sem_alcada_em); muda de organização em aberto (qualquer escritor,
---      inclusive mover_contrato_organizacao, DEFINER); muda o favorecido em aberto (pela API;
---      mesmo id + nome novo mantém; preencher o id onde só havia o nome reabre).
---      Segue livre o que só TIRA aprovação: voltar a RASCUNHO (payableService.updateAvulso),
---      PENDENTE→REJEITADO sem passo (boletoService.cancelar).
---   5. As 6 funções SECURITY INVOKER que gravam aprovação de propósito, recriadas da definição
+--      muda o tipo: trg_org_preserva_tipo) ligada a empreendimento de OUTRA organização. Em 28/11 os
+--      2 condomínios (Bella Vista, Galeria Altavista) cumprem.
+--   2. fn_alcada_org_condominio(uuid) — nova, SECURITY DEFINER: a mesma pergunta para quem escreve.
+--   3. titulo_aprovacao_memoria guarda o favorecido; fn_titulo_nasce_na_alcada só devolve APROVADO
+--      ao título recriado pelo sync com o MESMO favorecido. (Vencimento/descrição diferentes na
+--      recriação continuam aceitos — risco aceito, ver o plano.)
+--   4. titulo_aprovacao_retrato — nova (decisão do usuário: "Aprovação guarda o que aprovou"): por
+--      título com aprovação (APROVADO ou com passo), o valor, a organização, a direção e o
+--      favorecido de quando o passo foi gravado. Tabela à parte: nenhum UPDATE em
+--      internal_transactions (os títulos antigos estão em período fechado —
+--      trg_block_period_internal_tx). RLS ligada sem policy; só o servidor lê e grava.
+--      • fn_alcada_retrato_acompanha (gatilho AFTER, DEFINER) grava o retrato quando a aprovação
+--        muda por caminho do servidor — título que nasce com aprovação, cadeia que muda (não
+--        vazia) ou status que vira APROVADO. Pela API nada disso passa na trava, então esses
+--        eventos SÃO do servidor (RPCs da parte 1, DARF, clone do desmembramento, memória do sync,
+--        service_role) sem precisar saber quem escreve. Título sem aprovação (cadeia vazia e fora
+--        de APROVADO) perde o retrato.
+--      • fn_alcada_retrato(uuid) (DEFINER, leitura) — a trava, rodando como quem escreve, lê o
+--        retrato por ela; só responde sobre título de organização do usuário.
+--      • Backfill: retrato do estado atual de todo título com aprovação (em 28/11: 745 a pagar em
+--        aberto, 186 pagos, 28 cancelados — os pagos/cancelados contam para estorno e reativação).
+--   5. fn_alcada_guarda RECRIADA da definição viva (md5 conferido antes), com três mudanças:
+--      • para quem não está com a marca, título com aprovação que diverge do retrato volta para
+--        aprovação (PENDENTE, cadeia zerada, níveis da faixa — REJEITADO/RASCUNHO só perdem a
+--        cadeia), SEM olhar as isenções. Diverge: faixa de piso maior que a do valor do retrato
+--        (qualquer escritor; pago fica pago_sem_alcada_em); organização diferente em aberto
+--        (qualquer escritor); favorecido diferente em aberto (pela API; regras de 18/11). Vale para
+--        título que é ou foi a pagar; condomínio não tem alçada;
+--      • reativação ("Sim, nova aprovação"): título com aprovação que estava cancelado (status
+--        CANCELLED ou business_status CANCELADO) e volta ativo → PENDENTE, qualquer escritor;
+--      • a recusa de levar título ao condomínio vale se o título ERA ou VIRA a pagar (OLD ou NEW
+--        DEBIT) — passar por CREDIT não engana.
+--      Troca de favorecido pelo servidor (postgres/service_role) não reabre e o retrato acompanha.
+--      O resto da função (recusas pela API, regras de 18/11, ramos de ofício e processo) igual.
+--      Ofícios: a mudança só roda em internal_transactions (prova dos ofícios: TUDO OK).
+--   6. trg_alcada_guarda (BEFORE INSERT OR UPDATE) em internal_transactions — primeiro BEFORE da
+--      tabela pela ordem do nome (conferido abaixo) — e trg_alcada_retrato (AFTER INSERT OR UPDATE).
+--   7. As 6 funções SECURITY INVOKER que gravam aprovação de propósito, recriadas da definição
 --      VIVA mudando só isto: guardam o valor de orcacloud.alcada_servidor ao entrar, ligam 'on' no
---      começo e devolvem o valor anterior no fim. O DARF grava a cadeia em todos os membros;
---      fn_reconcile_group (desmembramento) insere o saldo como CLONE do título, aprovação junto.
---      Por que devolver no fim (e não deixar ligada): set_config(…, true) vale até o fim da
---      TRANSAÇÃO, não da função — ligada, a marca liberaria a trava para tudo o que viesse depois
---      na mesma transação (uma função que chamasse estas e depois gravasse algo). Devolve o valor
---      ANTERIOR (não 'off' fixo, como a parte 1): se quem chamou já estava com a marca, segue com
---      ela. Erro no meio: a transação (ou o subbloco com EXCEPTION) desfaz o set_config junto.
---      As escritas dessas funções são fixas no código (nada do cliente vira campo de aprovação, a
---      não ser o clone, que copia um título que a RLS já deixa a pessoa ver).
---      O cliente não liga a marca: o PostgREST não executa SET, e nenhuma função do banco chama
---      set_config com nome de parâmetro variável (conferido em 28/11: 27 funções com set_config,
---      0 com nome não literal).
+--      começo e devolvem o valor anterior no fim (set_config(…, true) vale até o fim da TRANSAÇÃO;
+--      ligada, a marca liberaria a trava para o que viesse depois). O cliente não liga a marca: o
+--      PostgREST não executa SET, e nenhuma função chama set_config com nome variável (28/11).
 --
 -- INVENTÁRIO DE 28/11 (quem grava approval_* em internal_transactions)
---   Funções INVOKER: só as 6 acima e as RPCs da parte 1 (fn_alcada_enviar/aprovar/rejeitar, com a
---   marca). As demais INVOKER que escrevem na tabela (fn_reconcile_match/unmatch,
---   fn_generate_internal_from_bank, fn_darf_gravar_encargos/desagrupar/dar_baixa/estornar,
---   fn_set_property_allocations, desfazer_reajuste) não tocam nos campos de aprovação.
---   Front: approvalService/financialApprovalService (RPCs), payableService.updateAvulso
---   (RASCUNHO + cadeia zerada), boletoService.cancelar (PENDENTE→REJEITADO). Edge Functions:
---   service_role (passa). Síndico: RPCs SECURITY DEFINER (passa).
+--   Funções INVOKER: só as 6 acima e as RPCs da parte 1 (com a marca). Front:
+--   approvalService/financialApprovalService (RPCs), payableService.updateAvulso (RASCUNHO + cadeia
+--   zerada), boletoService.cancelar (PENDENTE→REJEITADO). Edge Functions: service_role. Síndico:
+--   RPCs SECURITY DEFINER.
+--
+-- EFEITOS ACEITOS PELO USUÁRIO (28/11, "Aceito os dois")
+--   • Reprocessar a folha reabre os títulos aprovados quando a lista de colaboradores no credor
+--     (party_name dos títulos LABOR) muda — 77 LABOR em 28/11.
+--   • A API recusa levar título a pagar para a organização de um condomínio.
 --
 -- REGRA #7 (CLAUDE.md)
---   P1: sem policy nova.
---   P2: fn_alcada_org_condominio é SECURITY DEFINER e só responde a membro da organização,
---       superadmin ou chamada sem usuário; REVOKE de PUBLIC e anon, EXECUTE para authenticated (a
---       trava roda como quem escreve) e service_role. fn_org_e_condominio, fn_titulo_nasce_na_alcada
---       e fn_titulo_aprovacao_memoriza seguem só de service_role (ACL viva repetida). As 6 INVOKER
---       seguem com a ACL viva (authenticated, service_role), REVOKE de PUBLIC e anon repetido.
---       fn_alcada_guarda (gatilho, INVOKER de propósito: current_user é quem escreve) não muda.
---   P3: sem Edge Function.
+--   P1: sem policy nova (titulo_aprovacao_retrato: RLS ligada e NENHUMA policy, de propósito).
+--   P2: DEFINER novas: fn_alcada_org_condominio e fn_alcada_retrato (só respondem a membro da
+--       organização, superadmin ou chamada sem usuário; EXECUTE para authenticated, porque a trava
+--       roda como quem escreve, e service_role) e fn_alcada_retrato_acompanha (gatilho; só
+--       service_role). REVOKE de PUBLIC e anon em todas. fn_org_e_condominio, fn_titulo_nasce_na_alcada
+--       e fn_titulo_aprovacao_memoriza seguem só de service_role; as 6 INVOKER com a ACL viva
+--       (authenticated, service_role). titulo_aprovacao_retrato: REVOKE ALL (inclui TRUNCATE) de
+--       PUBLIC, anon e authenticated; service_role lê e grava.
+--   P3: sem Edge Function nesta migration. O portão do Asaas muda no mesmo commit
+--       (utils/asaasGovernanca.ts, _shared/asaasDisparo.ts) e precisa PUBLICAR a asaas-payment.
 --
--- ORDEM: pode ir a qualquer momento — o front aprova pelas RPCs da parte 1 desde o PR #576 e não
--- grava approval_status = 'APROVADO' direto. Aba aberta com front de antes de 18/11: aprovar dá
--- "ALCADA_NAO_PERMITE … Recarregue a tela".
+-- ORDEM: pode ir a qualquer momento — o front aprova pelas RPCs da parte 1 desde o PR #576.
 --
 -- COMO CONFERIR
---   SELECT c.relname FROM pg_trigger t JOIN pg_class c ON c.oid = t.tgrelid
---    WHERE t.tgname = 'trg_alcada_guarda' ORDER BY 1;     -- doc_gen_documentos, internal_transactions
---   SELECT proname FROM pg_proc WHERE proname IN ('fn_darf_criar','fn_darf_editar',
---          'fn_darf_enviar_aprovacao','fn_darf_aprovar','fn_darf_rejeitar','fn_reconcile_group')
---      AND prosrc LIKE '%orcacloud.alcada_servidor%';      -- 6 linhas
---   SELECT condominio_org_id, fn_org_e_condominio(condominio_org_id) FROM empreendimentos
---    WHERE condominio_org_id IS NOT NULL;                   -- os 2 condomínios: true
+--   SELECT c.relname, t.tgname FROM pg_trigger t JOIN pg_class c ON c.oid = t.tgrelid
+--    WHERE t.tgname IN ('trg_alcada_guarda', 'trg_alcada_retrato') ORDER BY 1, 2;
+--      -- doc_gen_documentos.trg_alcada_guarda, internal_transactions.trg_alcada_guarda e .trg_alcada_retrato
+--   SELECT count(*) FROM internal_transactions t WHERE (t.approval_status = 'APROVADO'
+--          OR jsonb_array_length(COALESCE(t.approval_chain, '[]'::jsonb)) > 0)
+--      AND NOT EXISTS (SELECT 1 FROM titulo_aprovacao_retrato r WHERE r.transaction_id = t.id);  -- 0
 --   npx supabase db query --linked -f scripts/teste-alcada-guarda-financeiro.sql   -- TUDO OK
+--   npx supabase db query --linked -f scripts/teste-docgen-aprovacao-trava.sql     -- TUDO OK
 --
 -- ROLLBACK
 --   DROP TRIGGER trg_alcada_guarda ON public.internal_transactions;
+--   DROP TRIGGER trg_alcada_retrato ON public.internal_transactions;
+--   fn_alcada_guarda: a definição de aplicar_20271118915100 (= a de antes desta, md5 acima) —
+--   os ofícios dependem dela. Depois: DROP FUNCTION public.fn_alcada_retrato_acompanha(),
+--   public.fn_alcada_retrato(uuid); DROP TABLE public.titulo_aprovacao_retrato.
 --   As 6 funções: o corpo de 18/11 (migrations citadas em Base) — ou deixar: sem o gatilho, a
---   marca não faz nada. DROP FUNCTION public.fn_alcada_org_condominio(uuid) só se a trava não
---   estiver em internal_transactions (o corpo de fn_alcada_guarda a chama nesse ramo).
+--   marca não faz nada. fn_alcada_org_condominio fica (o corpo de 18/11 da trava a chama).
 --   fn_titulo_nasce_na_alcada / fn_titulo_aprovacao_memoriza: o corpo de 20271026400000 (as
 --   colunas novas da memória podem ficar). fn_org_e_condominio: SELECT EXISTS (SELECT 1 FROM
 --   public.empreendimentos e WHERE e.condominio_org_id = p_organization_id).
@@ -120,19 +134,17 @@
 BEGIN;
 SET LOCAL lock_timeout = '5s';
 
--- ── 0. A trava viva é a da 915100 (a dos ofícios, PR #802) ─────────────────────
--- Não é recriada aqui: o corpo vivo já tem o ramo do título. Se alguém a trocou, para tudo.
+-- ── 0. A trava viva é a conhecida ─────────────────────────────────────────────
+-- Recriada abaixo a partir da definição viva de 28/11. Se alguém a trocou (outra frente), para
+-- tudo: a troca teria de ser incorporada antes. Aceita também a desta migration (reaplicar).
 DO $do$
 DECLARE
-    v_src text;
+    v_md5 text;
 BEGIN
-    SELECT p.prosrc INTO v_src FROM pg_proc p WHERE p.oid = to_regprocedure('public.fn_alcada_guarda()');
-    IF v_src IS NULL
-       OR position('fn_alcada_org_condominio' IN v_src) = 0
-       OR position('v_favorecido_mudou' IN v_src) = 0
-       OR position('pago_sem_alcada_em' IN v_src) = 0
-       OR position('orcacloud.alcada_servidor' IN v_src) = 0 THEN
-        RAISE EXCEPTION 'fn_alcada_guarda ausente ou diferente da 915100 — conferir antes de ligar a trava no título.';
+    SELECT md5(pg_get_functiondef(p.oid)) INTO v_md5 FROM pg_proc p WHERE p.oid = to_regprocedure('public.fn_alcada_guarda()');
+    IF v_md5 IS NULL OR v_md5 NOT IN ('495b27bc3342b33d5879026e1e0b204b',   -- viva de 28/11 (PR #802 = 915100)
+                                      'f450936d09573cded691f8669ac3e777') THEN  -- esta migration (definição abaixo)
+        RAISE EXCEPTION 'fn_alcada_guarda diferente da conhecida (md5 %) — incorporar a mudança antes de aplicar.', v_md5;
     END IF;
 END
 $do$;
@@ -275,10 +287,339 @@ REVOKE ALL ON FUNCTION public.fn_titulo_nasce_na_alcada() FROM PUBLIC, anon, aut
 GRANT EXECUTE ON FUNCTION public.fn_titulo_aprovacao_memoriza() TO service_role;
 GRANT EXECUTE ON FUNCTION public.fn_titulo_nasce_na_alcada() TO service_role;
 
--- ── 4. As 6 funções INVOKER que gravam aprovação de propósito ─────────────────
+-- ── 4. Retrato da aprovação ───────────────────────────────────────────────────
+CREATE TABLE IF NOT EXISTS public.titulo_aprovacao_retrato (
+    transaction_id  uuid PRIMARY KEY REFERENCES public.internal_transactions(id) ON DELETE CASCADE,
+    organization_id uuid NOT NULL,
+    direction       text NOT NULL,
+    amount          numeric NOT NULL,
+    supplier_id     uuid,
+    employee_id     uuid,
+    party_id        uuid,
+    party_name      text,
+    gravado_em      timestamptz NOT NULL DEFAULT now()
+);
+COMMENT ON TABLE public.titulo_aprovacao_retrato IS
+  'O que a aprovação do título aprovou (valor, organização, direção, favorecido), gravado quando um passo é gravado pelo servidor. Título com aprovação que diverge disto volta para aprovação (fn_alcada_guarda). Só o servidor lê e grava.';
+
+ALTER TABLE public.titulo_aprovacao_retrato ENABLE ROW LEVEL SECURITY;   -- sem policy, de propósito
+REVOKE ALL ON TABLE public.titulo_aprovacao_retrato FROM PUBLIC, anon, authenticated;
+GRANT SELECT, INSERT, UPDATE, DELETE ON TABLE public.titulo_aprovacao_retrato TO service_role;
+
+-- Leitura para a trava, que roda como quem escreve (authenticated não lê a tabela). Só título de
+-- organização do usuário (a de agora ou a do retrato), superadmin ou chamada sem usuário.
+CREATE OR REPLACE FUNCTION public.fn_alcada_retrato(p_transaction_id uuid)
+RETURNS SETOF public.titulo_aprovacao_retrato
+LANGUAGE sql
+STABLE
+SECURITY DEFINER
+SET search_path = public, pg_temp
+AS $fn$
+    SELECT r.*
+      FROM public.titulo_aprovacao_retrato r
+      JOIN public.internal_transactions t ON t.id = r.transaction_id
+     WHERE r.transaction_id = p_transaction_id
+       AND (auth.uid() IS NULL OR public.is_superadmin()
+            OR public.is_org_member(t.organization_id) OR public.is_org_member(r.organization_id));
+$fn$;
+
+REVOKE ALL ON FUNCTION public.fn_alcada_retrato(uuid) FROM PUBLIC, anon;
+GRANT EXECUTE ON FUNCTION public.fn_alcada_retrato(uuid) TO authenticated, service_role;
+
+-- Mantém o retrato. SECURITY DEFINER sem perguntar quem escreve: os eventos que GRAVAM o retrato
+-- (nascer com aprovação, cadeia que muda e fica não vazia, status que vira APROVADO) a trava não
+-- deixa a API produzir — só caminho do servidor chega aqui com eles. Sem aprovação = sem retrato.
+CREATE OR REPLACE FUNCTION public.fn_alcada_retrato_acompanha()
+RETURNS trigger
+LANGUAGE plpgsql
+SECURITY DEFINER
+SET search_path = public, pg_temp
+AS $fn$
+DECLARE
+    v_cad jsonb := CASE WHEN jsonb_typeof(NEW.approval_chain) = 'array' THEN NEW.approval_chain ELSE '[]'::jsonb END;
+BEGIN
+    IF COALESCE(NEW.approval_status, 'RASCUNHO') <> 'APROVADO' AND jsonb_array_length(v_cad) = 0 THEN
+        IF TG_OP = 'UPDATE' THEN
+            DELETE FROM public.titulo_aprovacao_retrato WHERE transaction_id = NEW.id;
+        END IF;
+        RETURN NULL;
+    END IF;
+    IF TG_OP = 'INSERT'
+       OR NEW.approval_chain IS DISTINCT FROM OLD.approval_chain
+       OR (NEW.approval_status = 'APROVADO' AND OLD.approval_status IS DISTINCT FROM 'APROVADO') THEN
+        INSERT INTO public.titulo_aprovacao_retrato
+            (transaction_id, organization_id, direction, amount, supplier_id, employee_id, party_id, party_name, gravado_em)
+        VALUES (NEW.id, NEW.organization_id, NEW.direction, NEW.amount,
+                NEW.supplier_id, NEW.employee_id, NEW.party_id, NEW.party_name, now())
+        ON CONFLICT (transaction_id) DO UPDATE
+           SET organization_id = EXCLUDED.organization_id, direction = EXCLUDED.direction,
+               amount = EXCLUDED.amount, supplier_id = EXCLUDED.supplier_id,
+               employee_id = EXCLUDED.employee_id, party_id = EXCLUDED.party_id,
+               party_name = EXCLUDED.party_name, gravado_em = EXCLUDED.gravado_em;
+    END IF;
+    RETURN NULL;
+END;
+$fn$;
+
+REVOKE ALL ON FUNCTION public.fn_alcada_retrato_acompanha() FROM PUBLIC, anon, authenticated;
+GRANT EXECUTE ON FUNCTION public.fn_alcada_retrato_acompanha() TO service_role;
+
+-- ── 5. A trava, recriada da definição viva (md5 conferido no passo 0) ─────────
+-- Só muda o ramo de internal_transactions: retrato, reativação e condomínio com OLD ou NEW DEBIT.
+CREATE OR REPLACE FUNCTION public.fn_alcada_guarda()
+ RETURNS trigger
+ LANGUAGE plpgsql
+ SET search_path TO 'public', 'pg_temp'
+AS $function$
+DECLARE
+    v_cliente   boolean := current_user IN ('authenticated', 'anon')
+                           AND COALESCE(current_setting('orcacloud.alcada_servidor', true), '') <> 'on';
+    v_st        text    := COALESCE(NEW.approval_status, 'RASCUNHO');
+    v_cad       jsonb   := CASE WHEN jsonb_typeof(NEW.approval_chain) = 'array' THEN NEW.approval_chain ELSE '[]'::jsonb END;
+    v_st_ant    text;
+    v_cad_ant   jsonb;
+    v_em_curso  boolean;
+    v_ctx       record;
+    v_org_mudou boolean := false;
+    v_favorecido_mudou boolean := false;
+    v_piso_ant  numeric;
+    v_piso      numeric;
+    v_niveis    integer;
+    -- 28/11/2026 (Etapa 1, revisão): o retrato do que foi aprovado (titulo_aprovacao_retrato).
+    v_marca     boolean := COALESCE(current_setting('orcacloud.alcada_servidor', true), '') = 'on';
+    v_ret       record;
+    v_tem_ret   boolean := false;
+    v_reabre    boolean := false;
+    v_piso_ret  numeric;
+BEGIN
+    IF TG_OP = 'INSERT' THEN
+        IF v_cliente THEN
+            IF v_st = 'APROVADO' THEN
+                RAISE EXCEPTION 'ALCADA_NAO_PERMITE: item novo não nasce aprovado — a aprovação é feita em Financeiro › Aprovações.'
+                    USING ERRCODE = '42501';
+            END IF;
+            IF jsonb_array_length(v_cad) > 0 THEN
+                RAISE EXCEPTION 'ALCADA_NAO_PERMITE: item novo não traz etapas de aprovação.'
+                    USING ERRCODE = '42501';
+            END IF;
+            IF v_st = 'PENDENTE' THEN
+                SELECT * INTO v_ctx FROM public.fn_alcada_contexto(TG_TABLE_NAME, to_jsonb(NEW));
+                NEW.approval_required_levels := LEAST(2, GREATEST(COALESCE(NEW.approval_required_levels, 1),
+                    COALESCE((SELECT f.niveis FROM public.fn_alcada_faixa(v_ctx.org, v_ctx.valor) f), 1)));
+            END IF;
+        END IF;
+        RETURN NEW;
+    END IF;
+
+    v_st_ant   := COALESCE(OLD.approval_status, 'RASCUNHO');
+    v_cad_ant  := CASE WHEN jsonb_typeof(OLD.approval_chain) = 'array' THEN OLD.approval_chain ELSE '[]'::jsonb END;
+    v_em_curso := v_st_ant = 'APROVADO' OR (v_st_ant = 'PENDENTE' AND jsonb_array_length(v_cad_ant) > 0);
+
+    IF v_cliente THEN
+        IF v_cad IS DISTINCT FROM v_cad_ant AND (jsonb_array_length(v_cad) > 0 OR v_st = 'APROVADO') THEN
+            RAISE EXCEPTION 'ALCADA_NAO_PERMITE: as etapas da aprovação só são gravadas pela própria aprovação (Financeiro › Aprovações). Recarregue a tela e tente de novo.'
+                USING ERRCODE = '42501';
+        END IF;
+        IF v_st = 'APROVADO' AND v_st_ant <> 'APROVADO' THEN
+            RAISE EXCEPTION 'ALCADA_NAO_PERMITE: só a aprovação marca o item como aprovado (Financeiro › Aprovações). Recarregue a tela e tente de novo.'
+                USING ERRCODE = '42501';
+        END IF;
+        IF COALESCE(NEW.approval_required_levels, 1) < COALESCE(OLD.approval_required_levels, 1)
+           AND v_st IN ('PENDENTE', 'APROVADO') AND v_st_ant IN ('PENDENTE', 'APROVADO') THEN
+            RAISE EXCEPTION 'ALCADA_NAO_PERMITE: o número de níveis da aprovação não diminui no meio da aprovação.'
+                USING ERRCODE = '42501';
+        END IF;
+        IF v_st = 'PENDENTE'
+           AND (v_st_ant <> 'PENDENTE' OR NEW.approval_required_levels IS DISTINCT FROM OLD.approval_required_levels) THEN
+            SELECT * INTO v_ctx FROM public.fn_alcada_contexto(TG_TABLE_NAME, to_jsonb(NEW));
+            NEW.approval_required_levels := LEAST(2, GREATEST(COALESCE(NEW.approval_required_levels, 1),
+                COALESCE((SELECT f.niveis FROM public.fn_alcada_faixa(v_ctx.org, v_ctx.valor) f), 1)));
+        END IF;
+
+        IF TG_TABLE_NAME = 'process_instance_steps' THEN
+            IF v_em_curso AND (to_jsonb(NEW) ->> 'process_instance_id') IS DISTINCT FROM (to_jsonb(OLD) ->> 'process_instance_id') THEN
+                RAISE EXCEPTION 'ALCADA_NAO_PERMITE: etapa aprovada (ou com aprovação em curso) não troca de processo.'
+                    USING ERRCODE = '42501';
+            END IF;
+        ELSIF TG_TABLE_NAME <> 'internal_transactions' AND v_em_curso
+              AND (to_jsonb(NEW) ->> 'organization_id') IS DISTINCT FROM (to_jsonb(OLD) ->> 'organization_id') THEN
+            RAISE EXCEPTION 'ALCADA_NAO_PERMITE: item aprovado (ou com aprovação em curso) não muda de organização — a aprovação vale na organização em que foi dada.'
+                USING ERRCODE = '42501';
+        END IF;
+
+        -- Título a pagar não entra em organização de condomínio (lá não há alçada): seria o
+        -- jeito de tirar um título da fila. Mover entre organizações é do servidor
+        -- (mover_contrato_organizacao); o boleto só muda de organização antes de virar título.
+        IF TG_TABLE_NAME = 'internal_transactions' THEN
+            IF (NEW.direction = 'DEBIT' OR OLD.direction = 'DEBIT') AND NEW.organization_id IS DISTINCT FROM OLD.organization_id THEN
+                IF public.fn_alcada_org_condominio(NEW.organization_id)
+                   AND NOT public.fn_alcada_org_condominio(OLD.organization_id) THEN
+                    RAISE EXCEPTION 'ALCADA_NAO_PERMITE: título a pagar não é levado para a organização de um condomínio.'
+                        USING ERRCODE = '42501';
+                END IF;
+            END IF;
+        END IF;
+    END IF;
+
+    -- ── Retrato da aprovação (28/11/2026, decisão do usuário: "Aprovação guarda o que aprovou") ──
+    -- A aprovação vale para o valor, a organização e o favorecido que estavam no título quando o
+    -- passo foi gravado (titulo_aprovacao_retrato, mantido por fn_alcada_retrato_acompanha). Se o
+    -- título com aprovação passa a divergir do retrato, volta para aprovação — SEM olhar as marcas de
+    -- isenção (RETIDO, CANCELADO, CANCELLED, CREDIT, CONTRA, ASAAS_FEE, DARF), que qualquer membro
+    -- liga e desliga: marcar, mudar e desmarcar não engana mais. Diverge:
+    --   • faixa de piso maior que a do valor do retrato — qualquer escritor (fora das funções com a
+    --     marca, que tratam a aprovação elas mesmas); pago fica pago_sem_alcada_em;
+    --   • organização diferente, em aberto — qualquer escritor (pago movido mantém; se voltar a
+    --     aberto, diverge aí);
+    --   • favorecido diferente, em aberto — quem escreve pela API (regras de 18/11, contra o retrato);
+    --   • reativação: estava cancelado (status CANCELLED ou business_status CANCELADO) e volta ativo
+    --     com aprovação — qualquer escritor ("Reativar: Sim, nova aprovação").
+    -- Vale para título que é ou foi a pagar (retrato ou NEW DEBIT). Condomínio não tem alçada.
+    -- IF aninhado: as colunas abaixo só existem em internal_transactions.
+    IF TG_TABLE_NAME = 'internal_transactions' THEN
+        IF NOT v_marca
+           AND (v_st = 'APROVADO' OR jsonb_array_length(v_cad) > 0)
+           AND (v_st_ant = 'APROVADO' OR jsonb_array_length(v_cad_ant) > 0) THEN
+            -- Quem escreve pela API não lê a tabela: lê pela função (só títulos das orgs dele).
+            IF current_user IN ('authenticated', 'anon')
+               OR NOT has_table_privilege('public.titulo_aprovacao_retrato', 'SELECT') THEN
+                SELECT * INTO v_ret FROM public.fn_alcada_retrato(OLD.id);
+            ELSE
+                SELECT * INTO v_ret FROM public.titulo_aprovacao_retrato r WHERE r.transaction_id = OLD.id;
+            END IF;
+            v_tem_ret := FOUND;
+
+            IF NOT public.fn_alcada_org_condominio(NEW.organization_id) THEN
+                IF v_tem_ret AND (v_ret.direction = 'DEBIT' OR NEW.direction = 'DEBIT') THEN
+                    IF COALESCE(NEW.status, 'PENDING') = 'PENDING'
+                       AND NEW.organization_id IS DISTINCT FROM v_ret.organization_id THEN
+                        v_reabre := true;
+                    END IF;
+                    IF NOT v_reabre THEN
+                        SELECT f.faixa_min INTO v_piso FROM public.fn_alcada_faixa(NEW.organization_id, NEW.amount) f;
+                        SELECT f.faixa_min INTO v_piso_ret FROM public.fn_alcada_faixa(NEW.organization_id, v_ret.amount) f;
+                        IF v_piso IS NOT NULL AND (v_piso_ret IS NULL OR v_piso > v_piso_ret) THEN
+                            v_reabre := true;
+                        END IF;
+                    END IF;
+                    IF NOT v_reabre AND v_cliente AND COALESCE(NEW.status, 'PENDING') = 'PENDING' AND (
+                           NEW.supplier_id IS DISTINCT FROM v_ret.supplier_id
+                        OR NEW.employee_id IS DISTINCT FROM v_ret.employee_id
+                        OR NEW.party_id    IS DISTINCT FROM v_ret.party_id
+                        OR (COALESCE(NEW.supplier_id, NEW.employee_id, NEW.party_id) IS NULL
+                            AND lower(regexp_replace(btrim(COALESCE(NEW.party_name, '')), '\s+', ' ', 'g'))
+                             <> lower(regexp_replace(btrim(COALESCE(v_ret.party_name, '')), '\s+', ' ', 'g')))) THEN
+                        v_reabre := true;
+                    END IF;
+                END IF;
+                IF NOT v_reabre
+                   AND (NEW.direction = 'DEBIT' OR OLD.direction = 'DEBIT')
+                   AND (OLD.status = 'CANCELLED' OR OLD.business_status = 'CANCELADO')
+                   AND COALESCE(NEW.status, 'PENDING') <> 'CANCELLED'
+                   AND COALESCE(NEW.business_status, '') <> 'CANCELADO' THEN
+                    v_reabre := true;
+                END IF;
+            END IF;
+
+            IF v_reabre THEN
+                SELECT f.niveis INTO v_niveis FROM public.fn_alcada_faixa(NEW.organization_id, NEW.amount) f;
+                IF v_st IN ('APROVADO', 'PENDENTE') THEN
+                    NEW.approval_status          := 'PENDENTE';
+                    NEW.approval_required_levels := COALESCE(v_niveis, 1);
+                END IF;
+                NEW.approval_chain := '[]'::jsonb;              -- o retrato sai no gatilho AFTER
+                IF NEW.business_status = 'APROVADO' AND COALESCE(NEW.status, 'PENDING') = 'PENDING' THEN
+                    NEW.business_status := 'PREVISTO';
+                END IF;
+                IF NEW.status = 'CONCILIATED' AND NEW.pago_sem_alcada_em IS NULL THEN
+                    NEW.pago_sem_alcada_em := now();
+                END IF;
+            ELSIF v_tem_ret AND current_user IN ('postgres', 'service_role') AND (
+                   NEW.supplier_id IS DISTINCT FROM v_ret.supplier_id
+                OR NEW.employee_id IS DISTINCT FROM v_ret.employee_id
+                OR NEW.party_id    IS DISTINCT FROM v_ret.party_id
+                OR NEW.party_name  IS DISTINCT FROM v_ret.party_name) THEN
+                -- Troca de favorecido pelo servidor não reabre (decisão de 18/11): o retrato acompanha,
+                -- senão a próxima edição pela API reabriria por uma troca que o servidor fez.
+                UPDATE public.titulo_aprovacao_retrato
+                   SET supplier_id = NEW.supplier_id, employee_id = NEW.employee_id,
+                       party_id = NEW.party_id, party_name = NEW.party_name
+                 WHERE transaction_id = OLD.id;
+            END IF;
+        END IF;
+    END IF;
+
+    -- Título a pagar com aprovação dada (ou em curso) volta para aprovação quando:
+    --   • muda de ORGANIZAÇÃO — qualquer escritor, inclusive mover_contrato_organizacao: a
+    --     aprovação vale na organização em que foi dada (decisão do usuário, 18/11). Só título em
+    --     aberto: o que já foi pago não sai mais pela alçada;
+    --   • muda o FAVORECIDO — quem escreve pela API, título em aberto (decisão do usuário, 18/11):
+    --     fornecedor, colaborador ou cliente (supplier_id/employee_id/party_id) diferente; ou, sem
+    --     nenhum desses ids, o nome (party_name) diferente. Com o id igual, trocar só o nome é
+    --     renomear o mesmo cadastro (propagação de nome) e mantém. Preencher o id num título que
+    --     só tinha o nome REABRE: o título não guarda CPF/CNPJ, nomes não são únicos e o cadastro
+    --     escolhido é o que o PIX vai usar — não há como provar que é o mesmo favorecido;
+    --   • o VALOR sobe para faixa de piso maior — qualquer escritor (sync, conciliação…).
+    -- IF aninhado: as colunas abaixo só existem em internal_transactions, e o PL/pgSQL não
+    -- garante parar no primeiro AND falso.
+    IF TG_TABLE_NAME = 'internal_transactions' THEN
+        IF NEW.direction = 'DEBIT'
+           AND NEW.darf_id IS NULL
+           AND COALESCE(NEW.approval_status, 'RASCUNHO') IN ('APROVADO', 'PENDENTE')
+           AND COALESCE(NEW.status, 'PENDING') <> 'CANCELLED'
+           AND COALESCE(NEW.business_status, '') NOT IN ('RETIDO', 'CANCELADO')
+           AND COALESCE(NEW.source_system, '') NOT IN ('ASAAS_FEE', 'DARF')
+           AND COALESCE(NEW.entry_type, 'PRINCIPAL') <> 'CONTRA' THEN
+            IF v_em_curso AND COALESCE(NEW.status, 'PENDING') = 'PENDING' THEN
+                IF NEW.organization_id IS DISTINCT FROM OLD.organization_id THEN
+                    v_org_mudou := true;
+                ELSIF v_cliente AND (
+                       NEW.supplier_id IS DISTINCT FROM OLD.supplier_id
+                    OR NEW.employee_id IS DISTINCT FROM OLD.employee_id
+                    OR NEW.party_id    IS DISTINCT FROM OLD.party_id
+                    OR (COALESCE(NEW.supplier_id, NEW.employee_id, NEW.party_id) IS NULL
+                        AND lower(regexp_replace(btrim(COALESCE(NEW.party_name, '')), '\s+', ' ', 'g'))
+                         <> lower(regexp_replace(btrim(COALESCE(OLD.party_name, '')), '\s+', ' ', 'g')))) THEN
+                    v_favorecido_mudou := true;
+                END IF;
+            END IF;
+            IF v_org_mudou OR v_favorecido_mudou OR NEW.amount IS DISTINCT FROM OLD.amount THEN
+                SELECT f.faixa_min, f.niveis INTO v_piso, v_niveis FROM public.fn_alcada_faixa(NEW.organization_id, NEW.amount) f;
+                IF NOT v_org_mudou THEN
+                    SELECT f.faixa_min INTO v_piso_ant FROM public.fn_alcada_faixa(NEW.organization_id, OLD.amount) f;
+                END IF;
+            END IF;
+            IF v_org_mudou OR v_favorecido_mudou
+               OR (NEW.amount IS DISTINCT FROM OLD.amount AND v_piso IS NOT NULL AND (v_piso_ant IS NULL OR v_piso > v_piso_ant)) THEN
+                IF NOT public.fn_alcada_org_condominio(NEW.organization_id) THEN
+                    IF NEW.approval_status = 'APROVADO'
+                       OR jsonb_array_length(CASE WHEN jsonb_typeof(NEW.approval_chain) = 'array' THEN NEW.approval_chain ELSE '[]'::jsonb END) > 0 THEN
+                        NEW.approval_status := 'PENDENTE';
+                        NEW.approval_chain  := '[]'::jsonb;
+                        IF NEW.business_status = 'APROVADO' AND COALESCE(NEW.status, 'PENDING') = 'PENDING' THEN
+                            NEW.business_status := 'PREVISTO';
+                        END IF;
+                        IF NEW.status = 'CONCILIATED' AND NEW.pago_sem_alcada_em IS NULL THEN
+                            NEW.pago_sem_alcada_em := now();
+                        END IF;
+                    END IF;
+                    NEW.approval_required_levels := COALESCE(v_niveis, 1);
+                END IF;
+            END IF;
+        END IF;
+    END IF;
+
+    RETURN NEW;
+END;
+$function$;
+
+-- Gatilho, INVOKER de propósito (current_user é quem escreve). ACL viva repetida.
+REVOKE ALL ON FUNCTION public.fn_alcada_guarda() FROM PUBLIC, anon;
+GRANT EXECUTE ON FUNCTION public.fn_alcada_guarda() TO authenticated, service_role;
+
+-- ── 6. As 6 funções INVOKER que gravam aprovação de propósito ─────────────────
 -- Definição VIVA de 28/11 (pg_get_functiondef), sem outra mudança além das 3 linhas da marca
 -- (v_alcada_antes no DECLARE, 'on' no começo, o valor anterior de volta antes do fim).
--- Têm de vir ANTES do gatilho: entre o gatilho e elas, o DARF e o desmembramento seriam recusados.
 
 CREATE OR REPLACE FUNCTION public.fn_darf_criar(p_darf_id uuid, p_tributo_ids uuid[], p_due_date date, p_multa numeric, p_juros numeric, p_dados jsonb, p_categoria_encargos jsonb)
  RETURNS uuid
@@ -906,13 +1247,14 @@ GRANT EXECUTE ON FUNCTION public.fn_darf_aprovar(uuid, integer, text, text) TO a
 GRANT EXECUTE ON FUNCTION public.fn_darf_rejeitar(uuid, text, text) TO authenticated, service_role;
 GRANT EXECUTE ON FUNCTION public.fn_reconcile_group(uuid[], uuid[], text, jsonb) TO authenticated, service_role;
 
--- ── 5. A trava no título ──────────────────────────────────────────────────────
--- fn_alcada_guarda viva (gatilho, INVOKER de propósito); o REVOKE é repetido, sem mudar a ACL.
-REVOKE EXECUTE ON FUNCTION public.fn_alcada_guarda() FROM PUBLIC, anon;
-
+-- ── 7. Os gatilhos no título ──────────────────────────────────────────────────
 DROP TRIGGER IF EXISTS trg_alcada_guarda ON public.internal_transactions;
 CREATE TRIGGER trg_alcada_guarda BEFORE INSERT OR UPDATE ON public.internal_transactions
     FOR EACH ROW EXECUTE FUNCTION public.fn_alcada_guarda();
+
+DROP TRIGGER IF EXISTS trg_alcada_retrato ON public.internal_transactions;
+CREATE TRIGGER trg_alcada_retrato AFTER INSERT OR UPDATE ON public.internal_transactions
+    FOR EACH ROW EXECUTE FUNCTION public.fn_alcada_retrato_acompanha();
 
 -- Primeiro da fila: o PostgreSQL dispara os gatilhos de mesmo momento pela ordem do NOME (byte a
 -- byte). Um BEFORE que viesse antes mudaria NEW antes de a trava ver o que o cliente mandou.
@@ -931,5 +1273,16 @@ BEGIN
     END IF;
 END
 $do$;
+
+-- ── 8. Backfill: o retrato do estado atual de todo título com aprovação ───────
+-- Depois do gatilho (que já trava a tabela até o COMMIT): nada escapa entre os dois. Só INSERT no
+-- retrato; nenhum UPDATE em internal_transactions. Reaplicar não muda o que já existe.
+INSERT INTO public.titulo_aprovacao_retrato
+    (transaction_id, organization_id, direction, amount, supplier_id, employee_id, party_id, party_name)
+SELECT t.id, t.organization_id, t.direction, t.amount, t.supplier_id, t.employee_id, t.party_id, t.party_name
+  FROM public.internal_transactions t
+ WHERE t.approval_status = 'APROVADO'
+    OR jsonb_array_length(CASE WHEN jsonb_typeof(t.approval_chain) = 'array' THEN t.approval_chain ELSE '[]'::jsonb END) > 0
+ON CONFLICT (transaction_id) DO NOTHING;
 
 COMMIT;

@@ -20,8 +20,9 @@
   0 vínculos quebrados. O canal de Locações dá o mesmo: 31 unidades em 5 empreendimentos, tudo 0.
 
 ## Correção
-`components/empreendimento/EspelhoVendasTab.tsx` perde os dois botões, os handlers, os estados e os ícones que só eles
-usavam. O Espelho de Locações tem os mesmos botões e fica como está (fora do pedido).
+`components/empreendimento/EspelhoVendasTab.tsx` e `EspelhoLocacoesTab.tsx` perdem os dois botões, os handlers, os
+estados e os ícones que só eles usavam. Locações entrou a pedido do usuário ("sim"), depois de conferido que publicar lá
+também já grava `parent_id` no edifício de locação e o endereço.
 
 *Pronto quando:* tsc limpo, os testes do Espelho de Vendas passam e o `check-ui-standard.sh` fica limpo. ✅
 

@@ -62,7 +62,7 @@
 --     A) pela empresa_id (projects_sync_org troca a organização) recusadas pela API; salvar a obra
 --     com empresa e organização iguais segue. O4 obra com solicitação aprovada na B não volta para
 --     A pela API (pela empresa_id); obra com solicitação em RASCUNHO muda livre (pela empresa_id:
---     com aplicar_20271128990000, obra com empresa não muda só a organization_id pela API — a N1
+--     com aplicar_20271128995000, obra com empresa não muda só a organization_id pela API — a N1
 --     usa obra sem empresa pelo mesmo motivo); postgres passa. Conferência:
 --     fn_alcada_obra_tem_aprovacao DEFINER sem anon; trg_alcada_guarda_obra sem lista de colunas.
 -- Casos pulados: nenhum. A planta é criada com INSERT direto como postgres num ramo de estudo já
@@ -803,7 +803,7 @@ BEGIN
     -- N1. obra levada para a org B (a é membro das duas), pedido aprovado lá, obra de volta para A.
     -- Obra própria do caso: a de antes já tem pedidos aprovados desta prova.
     -- Obra SEM empresa: a ida e a volta são só pela organization_id; obra com empresa, pela API, só
-    -- muda de org trocando a empresa (aplicar_20271128990000) — essa é a O2/O4.
+    -- muda de org trocando a empresa (aplicar_20271128995000) — essa é a O2/O4.
     SELECT pj.id INTO proj_n1 FROM public.projects pj
      WHERE pj.organization_id = org_a AND pj.id <> proj
        AND pj.empresa_id IS NULL
@@ -900,7 +900,7 @@ BEGIN
 
     -- O4. obra com solicitação aprovada não muda de organização pela API
     -- Ida e volta pela empresa_id (projects_sync_org leva a organização): obra com empresa, pela API,
-    -- não muda só a organization_id (aplicar_20271128990000, "a obra fica na organização da empresa").
+    -- não muda só a organization_id (aplicar_20271128995000, "a obra fica na organização da empresa").
     UPDATE pg_temp.fx SET v = proj_r WHERE k = 'proj';
     p := pg_temp.novo('purchase_requests', 1000);
     UPDATE pg_temp.fx SET v = proj WHERE k = 'proj';
@@ -929,7 +929,7 @@ BEGIN
     PERFORM pg_temp.da(pg_temp.au(a, pg_temp.upd('internal_transactions', 'approval_status = ''APROVADO''', tit)), nega,
         'títulos: a grava APROVADO direto (PATCH) segue recusado');
     PERFORM pg_temp.confere((SELECT md5(pg_get_functiondef('public.fn_alcada_guarda()'::regprocedure))) IN ('0ff6119712b12c18420f4bddb1b0dbcc', '1a0020d41585a3ede238cc0f0da68ceb'),
-        'fn_alcada_guarda é a desta migration (md5 0ff61197…) ou a dos retoques (aplicar_20271128990000, md5 1a0020d4…)');
+        'fn_alcada_guarda é a desta migration (md5 0ff61197…) ou a dos retoques (aplicar_20271128995000, md5 1a0020d4…)');
     PERFORM pg_temp.confere((SELECT array_agg(c2.relname::text ORDER BY c2.relname) FROM pg_trigger tg JOIN pg_class c2 ON c2.oid = tg.tgrelid
                               WHERE tg.tgname = 'trg_alcada_guarda' AND NOT tg.tgisinternal)
                             = ARRAY['blueprint_snapshots', 'contracts', 'doc_gen_documentos', 'internal_transactions', 'process_instance_steps',

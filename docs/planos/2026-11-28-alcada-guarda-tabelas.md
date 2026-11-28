@@ -342,7 +342,7 @@ da `fn_alcada_guarda`.
 ## Etapa 2 — os três casos menores (28/11)
 
 Pedido literal do usuário: "corrigir os três casos menores" (os aceitos no cabeçalho da 980000).
-Migration `aplicar_20271128990000_alcada_obra_pedido_organizacao.sql`, prova
+Migration `aplicar_20271128995000_alcada_obra_pedido_organizacao.sql` (aplicada com o nome antigo 990000 — prefixo colidiu com o tour), prova
 `scripts/teste-alcada-obra-organizacao.sql`.
 
 - Fornecedor zerando a org do pedido → a conferência "pedido na org da obra" lê a obra pelo

@@ -1,7 +1,7 @@
 -- scripts/teste-alcada-obra-organizacao.sql
 -- Prova dos três casos menores da Etapa 2 da alçada no servidor (F14, retoques de 28/11):
 -- pedido, obra e empresa na mesma organização.
--- Migration: supabase/migrations/aplicar_20271128990000_alcada_obra_pedido_organizacao.sql
+-- Migration: supabase/migrations/aplicar_20271128995000_alcada_obra_pedido_organizacao.sql
 -- Depende de (já no ar): aplicar_20271128980000_alcada_guarda_tabelas.sql (fn_alcada_guarda nas
 --   demais tabelas, trg_alcada_guarda_obra, fn_alcada_obra_tem_aprovacao) e
 --   aplicar_20271118915000_alcada_rpcs.sql (RPCs fn_alcada_*).
@@ -72,7 +72,7 @@
 --
 -- Ensaio (migration ainda não aplicada; o montador tira o BEGIN;/COMMIT; dela):
 --   bash scripts/montar-ensaio.sh -o "$TEMP/e.sql" scripts/teste-alcada-obra-organizacao.sql \
---        supabase/migrations/aplicar_20271128990000_alcada_obra_pedido_organizacao.sql
+--        supabase/migrations/aplicar_20271128995000_alcada_obra_pedido_organizacao.sql
 --   npx supabase db query --linked -o table -f "$TEMP/e.sql"
 -- Depois de aplicada:
 --   npx supabase db query --linked -o table -f scripts/teste-alcada-obra-organizacao.sql

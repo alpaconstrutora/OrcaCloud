@@ -1,6 +1,9 @@
 -- ==========================================================================
 -- Alçada no servidor — pedido, obra e empresa na mesma organização (F14, Etapa 2, retoques)
 -- Date: 2026-11-28
+-- ⚠️ Renomeada de aplicar_20271128990000_alcada_obra_pedido_organizacao.sql (prefixo colidiu com
+--    aplicar_20271128990000_tour_aprovacao.sql de outra frente). JÁ APLICADA no banco em 28/11 com o
+--    nome antigo — não rodar de novo à toa (é idempotente: o passo 0 aceita os md5 desta versão).
 -- Plano: docs/planos/2026-11-28-alcada-guarda-tabelas.md ("Etapa 2 — os três casos menores")
 -- Prova: scripts/teste-alcada-obra-organizacao.sql (e as da Etapa 2, 1 e ofícios, de regressão)
 -- Base:  aplicar_20271128980000_alcada_guarda_tabelas (no ar desde 28/11, PR #816) — fn_alcada_guarda
@@ -589,6 +592,10 @@ BEGIN
                        OR (jsonb_typeof(pr.approval_chain) = 'array' AND jsonb_array_length(pr.approval_chain) > 0)));
 END;
 $fn$;
+
+-- SECURITY DEFINER recriada: o REVOKE se repete (o REPLACE manteria o ACL, mas a regra é literal).
+REVOKE EXECUTE ON FUNCTION public.fn_alcada_obra_tem_aprovacao(uuid) FROM PUBLIC, anon;
+GRANT  EXECUTE ON FUNCTION public.fn_alcada_obra_tem_aprovacao(uuid) TO authenticated, service_role;
 
 -- ── 4. A obra fica na organização da empresa dela (pela API) ──────────────────
 -- Recriada da viva (md5 conferido no passo 0); muda só a conferência da empresa.

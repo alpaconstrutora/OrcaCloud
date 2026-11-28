@@ -313,6 +313,18 @@ const CondominioDetail: React.FC<Props> = ({ empreendimento, abaInicial, onBack,
         );
     }
 
+    // ── Modelo do edital: TELA (mesmo early return), o editor dos ofícios com tipo edital ──
+    // ANTES da assembleia: aberto pelo atalho da assembleia (E4), "Voltar" volta para ela.
+    if (modeloDoEditalAberto) {
+        return (
+            <ModeloDoEditalTela
+                empreendimento={e}
+                onVoltar={() => setModeloDoEditalAberto(false)}
+                onVoltarParaLista={onBack}
+            />
+        );
+    }
+
     // ── Assembleia: TELA, não painel (mesmo early return do rateio) ───────
     if (assembleiaAberta) {
         return (
@@ -322,17 +334,7 @@ const CondominioDetail: React.FC<Props> = ({ empreendimento, abaInicial, onBack,
                 ops={operacoesDoGestor}
                 onVoltar={() => setAssembleiaAberta(null)}
                 onVoltarParaLista={onBack}
-            />
-        );
-    }
-
-    // ── Modelo do edital: TELA (mesmo early return), o editor dos ofícios com tipo edital ──
-    if (modeloDoEditalAberto) {
-        return (
-            <ModeloDoEditalTela
-                empreendimento={e}
-                onVoltar={() => setModeloDoEditalAberto(false)}
-                onVoltarParaLista={onBack}
+                onAbrirModeloDoEdital={() => setModeloDoEditalAberto(true)}
             />
         );
     }

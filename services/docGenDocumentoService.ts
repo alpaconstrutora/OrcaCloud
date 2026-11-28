@@ -25,6 +25,8 @@ const COLUNAS = [
     'project_id', 'empreendimento_id', 'contract_id', 'client_id', 'supplier_id', 'assembleia_id', 'valores', 'conteudo', 'signatarios',
     'anexos', 'documento_relacionado_id', 'resposta_esperada_ate', 'anexos_no_pdf', 'versao', 'ged_document_id', 'ged_version_id',
     'emitido_por', 'emitido_em', 'approval_status', 'approval_chain', 'approval_required_levels',
+    // #802: a exigência guardada no documento (a que a emissão confere) — só leitura.
+    'exige_aprovacao', 'exige_assinatura',
     'created_by', 'created_at', 'updated_at',
 ].join(', ');
 
@@ -61,6 +63,7 @@ export function rascunhoDoDocumento(doc: DocGenDocumento): DocGenDocumentoRascun
     const {
         id: _id, status: _s, numero: _n, versao: _v, ged_document_id: _g, ged_version_id: _gv, emitido_por: _ep, emitido_em: _ee,
         approval_status: _as, approval_chain: _ac, approval_required_levels: _al, created_by: _cb, created_at: _ca, updated_at: _ua,
+        exige_aprovacao: _xa, exige_assinatura: _xs,
         ...resto
     } = doc;
     return resto;

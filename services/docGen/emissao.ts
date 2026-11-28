@@ -5,7 +5,7 @@ import { getNumberingConfig } from '../documentNumbering';
 import { variablesInUse } from '../documentNumbering/format';
 import { resolveVariables } from '../documentNumbering/resolvers';
 import type { VariableToken } from '../documentNumbering/types';
-import type { DocGenAssinatura, DocGenDocumento, DocGenModelo, SignatarioDoc } from '../../types/docGen';
+import type { DocGenAssinatura, DocGenDocumento, DocGenModelo, DocGenTipoDocumental, SignatarioDoc } from '../../types/docGen';
 import { montarContexto, valoresDoDocumento, imagensDasAssinaturas, type DepsContexto } from './resolverContexto';
 import { previaDoDocumento } from './previa';
 import { PERFIL_PDFA, sha256DoBlob } from './pdf';
@@ -32,6 +32,10 @@ export { anoDe, garantirPasta };
  * Falha depois do passo 2: o número fica consumido (buraco > duplicidade, a
  * regra da Nomenclatura) e o ofício fica EMITIDO sem arquivo — `arquivarNoGed`
  * pode ser chamado de novo, e é idempotente.
+ *
+ * E4 (28/11, edital de assembleia): numeração, nome/tipo no GED e pasta saem do TIPO do
+ * documento (`PERFIL_DO_ARQUIVO`, `deps.caminhoNoGed`); sem tipo = OFICIO, o de sempre.
+ * O edital passa por `emissaoEdital.ts`, que usa este mesmo arquivamento.
  */
 
 /** Nome do arquivo: "OF-ENG-047/2026" → "OF-ENG-047-2026.pdf". Puro. */
@@ -44,6 +48,24 @@ export function nomeDoArquivo(numero: string): string {
 export function caminhoDaPasta(ano: string, departamento: string | null | undefined): string[] {
     return ['Ofícios', ano, (departamento ?? '').trim() || 'Sem departamento'];
 }
+
+/**
+ * Pasta do EDITAL de assembleia no GED (decisão do usuário, 27/11):
+ * Condomínios / <condomínio> / Editais / <ano>. Puro.
+ */
+export function caminhoDaPastaDoEdital(condominio: string | null | undefined, ano: string): string[] {
+    return ['Condomínios', (condominio ?? '').trim() || 'Sem nome', 'Editais', ano];
+}
+
+/**
+ * Como cada tipo aparece no GED e no título do PDF. OFICIO é o de sempre (nada muda para
+ * os ofícios); o edital (E4) tem nome, tipo do GED e etiqueta próprios. Puro.
+ */
+export const PERFIL_DO_ARQUIVO: Record<DocGenTipoDocumental, { nome: string; tipoDocumento: string; etiqueta: string }> = {
+    OFICIO: { nome: 'Ofício', tipoDocumento: 'Ofício', etiqueta: 'oficio' },
+    EDITAL_ASSEMBLEIA: { nome: 'Edital', tipoDocumento: 'Edital de assembleia', etiqueta: 'edital' },
+};
+const perfilDe = (tipo: DocGenTipoDocumental | null | undefined) => PERFIL_DO_ARQUIVO[tipo ?? 'OFICIO'] ?? PERFIL_DO_ARQUIVO.OFICIO;
 
 /**
  * Assinaturas que valem: as da VERSÃO do documento (salvar de novo invalida as
@@ -70,9 +92,16 @@ export async function assinaturasParaPdf(
     }));
 }
 
-/** Códigos das variáveis da máscara do ofício que o cliente resolve (o banco faz DEPARTAMENTO e ORGANIZACAO). */
-export async function valoresDaNumeracao(doc: Pick<DocGenDocumento, 'organization_id' | 'project_id' | 'empreendimento_id' | 'client_id' | 'supplier_id' | 'department_id'>): Promise<Partial<Record<VariableToken, string>>> {
-    const config = await getNumberingConfig(doc.organization_id, 'OFICIO');
+/**
+ * Códigos das variáveis da máscara que o cliente resolve (o banco faz DEPARTAMENTO e
+ * ORGANIZACAO). A máscara é a do TIPO do documento (E4: o edital numera ED-…/ano, com a
+ * Nomenclatura dele); sem tipo, OFICIO — o de sempre.
+ */
+export async function valoresDaNumeracao(
+    doc: Pick<DocGenDocumento, 'organization_id' | 'project_id' | 'empreendimento_id' | 'client_id' | 'supplier_id' | 'department_id'>
+        & { tipo_documental?: DocGenTipoDocumental | null },
+): Promise<Partial<Record<VariableToken, string>>> {
+    const config = await getNumberingConfig(doc.organization_id, doc.tipo_documental ?? 'OFICIO');
     const tokens = variablesInUse(config.slots).filter(t => t !== 'DEPARTAMENTO' && t !== 'ORGANIZACAO');
     return resolveVariables(tokens, {
         organizationId: doc.organization_id,
@@ -86,6 +115,11 @@ export async function valoresDaNumeracao(doc: Pick<DocGenDocumento, 'organizatio
 
 export interface DepsEmissao extends DepsContexto {
     modelo: DocGenModelo;
+    /**
+     * Pasta do GED. Sem ela, a do ofício (Ofícios / ano / departamento). O edital passa
+     * `caminhoDaPastaDoEdital(condomínio, ano)`.
+     */
+    caminhoNoGed?: string[];
 }
 
 /** Passo 2 em diante. Devolve o documento emitido e arquivado. */
@@ -98,13 +132,22 @@ export async function emitirOficio(doc: DocGenDocumento, deps: DepsEmissao): Pro
 
 /** Passos 3 a 7. Idempotente: documento já arquivado volta como está. */
 export async function arquivarNoGed(documentoId: string, deps: DepsEmissao): Promise<DocGenDocumento> {
+    return (await arquivarNoGedComArquivo(documentoId, deps)).documento;
+}
+
+/**
+ * O mesmo `arquivarNoGed`, devolvendo também o PDF gerado — o edital (E4) publica o MESMO
+ * arquivo nos documentos do condomínio. `arquivo` null = já estava arquivado (nada gerado).
+ */
+export async function arquivarNoGedComArquivo(documentoId: string, deps: DepsEmissao): Promise<{ documento: DocGenDocumento; arquivo: File | null }> {
     const doc = await docGenDocumentoService.get(documentoId);
     if (!doc) throw new Error('Documento não encontrado.');
     if (doc.status === 'RASCUNHO' || doc.status === 'CANCELADO') throw new Error('Só documento emitido é arquivado no GED.');
-    if (doc.ged_document_id) return doc;
+    if (doc.ged_document_id) return { documento: doc, arquivo: null };
     if (!doc.numero || !doc.emitido_em) throw new Error('Documento emitido sem número — reabra e tente de novo.');
 
     const { modelo } = deps;
+    const perfil = perfilDe(doc.tipo_documental);
     const rascunho = rascunhoDoDocumento(doc);
     const vinculos = await docGenDocumentoService.listVinculosDoDocumento(doc.id).catch(() => []);
     const ctx = await montarContexto(rascunho, { ...deps, emRespostaA: await textoEmRespostaA(vinculos, doc.id) });
@@ -115,7 +158,7 @@ export async function arquivarNoGed(documentoId: string, deps: DepsEmissao): Pro
     const blob = await previaDoDocumento({
         conteudoModelo: modelo.conteudo,
         layout: modelo.layout,
-        titulo: `Ofício ${doc.numero} — ${doc.assunto}`,
+        titulo: `${perfil.nome} ${doc.numero} — ${doc.assunto}`,
         valores,
         camposLivres: doc.conteudo,
         assinaturas,
@@ -132,19 +175,20 @@ export async function arquivarNoGed(documentoId: string, deps: DepsEmissao): Pro
 
     const sha256 = await sha256DoBlob(blob);
     const departamento = deps.nomeDepartamento(doc.department_id);
-    const pastaId = await garantirPasta(doc.organization_id, modelo.categoria_ged, caminhoDaPasta(anoDe(doc.data_documento), departamento));
+    const caminho = deps.caminhoNoGed ?? caminhoDaPasta(anoDe(doc.data_documento), departamento);
+    const pastaId = await garantirPasta(doc.organization_id, modelo.categoria_ged, caminho);
 
     const arquivo = new File([blob], nomeDoArquivo(doc.numero), { type: 'application/pdf' });
     const ged = await documentService.uploadNewDocument({
         organization_id: doc.organization_id,
-        nome: `Ofício ${doc.numero}`,
+        nome: `${perfil.nome} ${doc.numero}`,
         descricao: doc.assunto,
         categoria: modelo.categoria_ged,
-        tipo_documento: 'Ofício',
+        tipo_documento: perfil.tipoDocumento,
         status: 'ativo',
         data_emissao: doc.data_documento ?? undefined,
         alerta_dias_antecedencia: 30,
-        tags: ['oficio', doc.numero, ...(departamento ? [departamento] : [])],
+        tags: [perfil.etiqueta, doc.numero, ...(departamento ? [departamento] : [])],
         project_id: doc.project_id ?? undefined,
         company_id: doc.company_id ?? undefined,
         contract_id: doc.contract_id ?? undefined,
@@ -155,7 +199,7 @@ export async function arquivarNoGed(documentoId: string, deps: DepsEmissao): Pro
         sha256,
         congelar: true,
         metadados: {
-            tipo: 'OFICIO',
+            tipo: doc.tipo_documental ?? 'OFICIO',
             doc_gen_documento_id: doc.id,
             numero: doc.numero,
             assunto: doc.assunto,
@@ -172,13 +216,14 @@ export async function arquivarNoGed(documentoId: string, deps: DepsEmissao): Pro
             validacao: urlDeValidacao(doc.id),
             anexos_no_pdf: doc.anexos_no_pdf,
             formato: PERFIL_PDFA,
+            ...(doc.assembleia_id ? { assembleia_id: doc.assembleia_id } : {}),
         },
     });
 
     if (!ged.active_version_id) throw new Error('O GED não devolveu a versão do arquivo.');
     await docGenDocumentoService.registrarArquivo(doc.id, ged.id, ged.active_version_id);
     const final = await docGenDocumentoService.get(doc.id);
-    return final ?? doc;
+    return { documento: final ?? doc, arquivo };
 }
 
 /** URL assinada (15 min) do PDF arquivado — Baixar / Imprimir. */

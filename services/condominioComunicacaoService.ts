@@ -153,6 +153,8 @@ export const condominioComunicacaoService = {
         url?: string | null; storage_path?: string | null;
         file_name?: string | null; mime_type?: string | null; file_size?: number | null;
         descricao?: string | null; visivel_portal?: boolean;
+        /** Edital publicado (E4): o documento numerado que o PDF representa — só na categoria EDITAL (CHECK). */
+        doc_gen_documento_id?: string | null;
     }): Promise<CondominioDocumento> {
         const { data, error } = await supabase
             .from('condominio_documentos').insert(payload).select(DOC_COLS).single();
@@ -202,6 +204,8 @@ export const condominioComunicacaoService = {
             empreendimento_id: string; organization_id: string;
             titulo: string; categoria: DocumentoCategoria;
             descricao?: string | null; visivel_portal?: boolean;
+            /** Edital publicado (E4): o documento numerado que o PDF representa. */
+            doc_gen_documento_id?: string | null;
         },
     ): Promise<CondominioDocumento> {
         if (arquivo.size > TAMANHO_MAXIMO_BYTES) {

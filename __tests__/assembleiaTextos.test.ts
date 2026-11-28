@@ -14,7 +14,7 @@ import { describe, it, expect } from 'vitest';
 import {
     ASSUNTOS_COMUNS, ROTULO_OPCAO, ROTULO_QUORUM, REGRA_QUORUM, REGRA_IMPEDIMENTO, ROTULO_RESULTADO, ROTULO_STATUS,
     INSTRUCOES_VOTO, dataHoraBrasilia, percentualDoTotal, textoConvocacao, textoCancelamento,
-    montarEdital, montarAta, formaDaAssembleia, ROTULO_ORIGEM_IMPEDIMENTO, FRASE_INADIMPLENCIA_NAO_CONFERIDA,
+    montarAta, formaDaAssembleia, ROTULO_ORIGEM_IMPEDIMENTO, FRASE_INADIMPLENCIA_NAO_CONFERIDA,
 } from '../utils/assembleiaTextos';
 import type { Assembleia, ItemAssembleia, Retrato } from '../services/condominioAssembleiaService';
 
@@ -249,35 +249,8 @@ describe('textoCancelamento', () => {
 
 // ─── edital ──────────────────────────────────────────────────────────────────
 
-describe('montarEdital', () => {
-    const e = montarEdital(assembleia(), itens, condominio);
-
-    it('condomínio com CNPJ formatado e as duas convocações', () => {
-        expect(e.condominio.nome).toBe('Residencial Bella Vista');
-        expect(e.condominio.cnpj).toBe('12.345.678/0001-90');
-        expect(e.primeiraConvocacao).toBe('10/12/2026 às 19:00');
-        expect(e.segundaConvocacao).toBe('10/12/2026 às 19:30');
-    });
-
-    it('pauta em ordem, com quórum e opções', () => {
-        expect(e.pauta.map(p => p.numero)).toEqual([1, 2, 3]);
-        expect(e.pauta[0].titulo).toBe('Aprovação das contas');
-        expect(e.pauta[1].opcoes).toEqual(['Ana', 'Bruno']);
-        expect(e.pauta[2].quorum).toBe(ROTULO_QUORUM.DOIS_TERCOS);
-    });
-
-    it('instruções do voto pelo portal', () => {
-        expect(e.instrucoes).toBe(INSTRUCOES_VOTO);
-    });
-
-    it('diz a forma da assembleia (CC art. 1.354-A §1º), a mesma frase do aviso', () => {
-        expect(e.forma).toBe(formaDaAssembleia(assembleia()));
-        expect(e.forma).toContain('forma híbrida');
-        expect(e.forma).toContain('transmissão pelo link');
-        expect(e.forma).toContain('a unidade que votar pelo portal conta como presente');
-        expect(montarEdital(assembleia({ linkTransmissao: null }), itens, condominio).forma).not.toContain('transmissão');
-    });
-});
+// montarEdital (jsPDF) saiu na E4 (28/11): o edital é o documento numerado do docGen — a forma
+// (`assembleia.forma`) é a mesma frase de formaDaAssembleia (docGenEditalAssembleia.test.ts).
 
 describe('formaDaAssembleia', () => {
     it('só transmissão (sem local): eletrônica, sem "presencial no local indicado"', () => {
@@ -430,15 +403,14 @@ describe('montarAta', () => {
 // ─── lei × regra do sistema ──────────────────────────────────────────────────
 
 describe('CC art. 1.335, III só é citado para o direito do condômino quite', () => {
-    const edital = montarEdital(assembleia(), itens, condominio);
+    // O edital (docGen, E4) imprime a regra pela variável assembleia.regra_impedimento = REGRA_IMPEDIMENTO.
     const ata = montarAta(retrato(), assembleia({ status: 'ENCERRADA' }), condominio);
     // Frases (ponto seguido de espaço e maiúscula; "art. 1.335" não quebra).
-    const frases = [...textosDe(edital), ...textosDe(ata)]
+    const frases = [REGRA_IMPEDIMENTO, ...textosDe(ata)]
         .flatMap(t => t.split(/(?<=\.)\s+(?=[A-ZÁÉÍÓÚÂÊÔÃÕÇ])/));
     const citam = frases.filter(f => f.includes('1.335'));
 
-    it('o edital e a ata citam o artigo', () => {
-        expect(edital.regras).toContain(REGRA_IMPEDIMENTO);
+    it('a regra do edital e a ata citam o artigo', () => {
         expect(citam.length).toBeGreaterThanOrEqual(2);
     });
 

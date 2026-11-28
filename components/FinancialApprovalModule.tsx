@@ -28,7 +28,7 @@ import { idsPagosSemAlcada } from '../services/alcadaDaBaixa';
 import { darfService } from '../services/darfService';
 import { chavePorMes, chavePorNome, chavePorRotulo, MESES } from '../utils/agruparLinhas';
 import { niveisAprovadosNaRodada } from '../utils/situacaoAprovacaoTitulo';
-import { itensDoLote, tiposDoFiltro, origemDaFila, origensDoFiltro } from '../utils/filaAprovacao';
+import { itensDoLote, tiposDoFiltro, origemDaFila, origensDoFiltro, rotuloDoTipoNaFila } from '../utils/filaAprovacao';
 import { motivoSemAlcada, vezDeTexto, juntarNomes, ENTIDADES_POR_TIPO } from '../utils/alcada';
 
 // ─── dispatch por entidade ───────────────────────────────────
@@ -65,7 +65,7 @@ function dispatchSubmit(item: ActionQueueItem, organizationId: string): Promise<
     if (item.entity === 'purchase_request') return purchaseRequestService.submitForApproval(item.id);
     if (item.entity === 'doc_gen_documento')
         return docGenDocumentoService.get(item.id).then(d => {
-            if (!d) throw new Error('Ofício não encontrado.');
+            if (!d) throw new Error('Documento não encontrado.');
             return docGenDocumentoService.enviarParaAprovacao(d);
         });
     return financialApprovalService.submitForApproval(item.id, organizationId);
@@ -193,7 +193,7 @@ export function ApproveRejectModal({ item, mode, userEmail, config, onDone, onCl
                     <h3 className="font-black text-slate-800 text-lg mb-1">
                         {isApprove ? `Aprovar — nível ${nextLevel}` : 'Rejeitar aprovação'}
                     </h3>
-                    <p className="text-sm text-gray-500 mb-4 truncate" title={item.title}>{ENTITY_TAG[item.entity]} · {item.title}</p>
+                    <p className="text-sm text-gray-500 mb-4 truncate" title={item.title}>{rotuloDoTipoNaFila(item, ENTITY_TAG)} · {item.title}</p>
                     <div className="bg-gray-50 rounded-[6px] p-3 mb-4 flex justify-between items-center">
                         <span className="text-xs font-semibold text-slate-500">Valor</span>
                         <span className="text-sm font-medium text-gray-800">{fmt(item.amount)}</span>
@@ -412,7 +412,7 @@ function ApprovalQueue({ organizationId, userEmail, config }: QueueProps) {
     function renderCell(key: string, item: ActionQueueItem) {
         switch (key) {
             case 'entity':
-                return <span className="text-sm font-normal text-gray-600">{ENTITY_TAG[item.entity]}</span>;
+                return <span className="text-sm font-normal text-gray-600">{rotuloDoTipoNaFila(item, ENTITY_TAG)}</span>;
             case 'origem': {
                 const o = origemDaFila(item);
                 return o
@@ -471,7 +471,7 @@ function ApprovalQueue({ organizationId, userEmail, config }: QueueProps) {
                 loading={loading}
                 pagination={{ defaultPageSize: 100 }}
                 agrupamento={AGRUPAR_FILA}
-                searchText={i => `${ENTITY_TAG[i.entity]} ${origemDaFila(i) ?? ''} ${i.title} ${i.party_name ?? ''} ${i.project_name ?? ''}`}
+                searchText={i => `${rotuloDoTipoNaFila(i, ENTITY_TAG)} ${origemDaFila(i) ?? ''} ${i.title} ${i.party_name ?? ''} ${i.project_name ?? ''}`}
                 selection={{
                     selected,
                     onChange: setSelected,
@@ -533,7 +533,7 @@ function ApprovalQueue({ organizationId, userEmail, config }: QueueProps) {
                     </>
                 }
                 sortValue={(key, i) => {
-                    if (key === 'entity') return ENTITY_TAG[i.entity];
+                    if (key === 'entity') return rotuloDoTipoNaFila(i, ENTITY_TAG);
                     if (key === 'origem') return origemDaFila(i);
                     if (key === 'status') return queueStatusLabel(i);
                     if (key === 'amount') return i.amount;

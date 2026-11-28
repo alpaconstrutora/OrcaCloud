@@ -22,6 +22,7 @@
 import { supabase } from '../lib/supabase';
 import { condominioComunicacaoService } from './condominioComunicacaoService';
 import { orgDoCondominio } from '../utils/orgDoCondominio';
+import type { EditalDaAssembleia } from './docGen/editalDaAssembleia';
 
 // ─── tipos (colunas/JSON das A1–A3 em camelCase) ─────────────────────────────
 
@@ -98,6 +99,12 @@ export interface Assembleia {
     /** Gravado ao encerrar; a ata sai daqui. */
     retrato: Retrato | null;
     ataDocumentoId: string | null;
+    /**
+     * E4: o PDF do edital emitido publicado nos documentos do condomínio (categoria EDITAL)
+     * — "Baixar edital" abre este. Só as RPCs de vincular gravam. Opcional: linha lida de
+     * antes da migration do edital.
+     */
+    editalDocumentoId?: string | null;
     canceladaEm: string | null;
     motivoCancelamento: string | null;
     createdBy: string | null;
@@ -364,6 +371,26 @@ export interface OperacoesAssembleia {
     /** A10: o condomínio tem cota cobrada pelo app? false = a tela avisa (a inadimplência não é conferida). */
     cotasConferidas(id: string): Promise<boolean>;
     carregar(id: string): Promise<AssembleiaCarregada>;
+
+    // ── edital numerado (E4, docs/planos/2026-11-27-edital-assembleia-modelo.md) ──
+    // Opcionais: o gestor implementa (operacoesDoGestor); o síndico entra na E5. Sem eles, a
+    // tela não mostra a caixa "Dados do edital" nem desliga o Convocar — o banco recusa
+    // convocar sem edital emitido e publicado (sem_edital / edital_nao_publicado).
+    /** A situação do edital, os campos livres (com as sugestões do app) e as pendências. */
+    edital?(id: string): Promise<EditalDaAssembleia>;
+    /**
+     * Grava os campos livres da caixa no rascunho (cria o rascunho do modelo ativo se faltar).
+     * `versaoLida` = a versão que a tela mostrou (null = não havia rascunho): outra gravação no
+     * meio → recusa (edital_versao_desatualizada).
+     */
+    gravarDadosDoEdital?(id: string, valores: Record<string, string>, versaoLida: number | null): Promise<EditalDaAssembleia>;
+    /** Emite (número), arquiva no GED, publica nos documentos do condomínio e liga à assembleia. Refaz só o que falta. */
+    emitirEdital?(id: string): Promise<EditalDaAssembleia>;
+    /** Só o gestor (a alçada é da organização): o modelo exige aprovação. */
+    enviarEditalParaAprovacao?(id: string): Promise<EditalDaAssembleia>;
+    retirarEditalDaAprovacao?(id: string): Promise<EditalDaAssembleia>;
+    /** Cancela o edital emitido (assembleia em rascunho): para mudar, cancela e emite outro. */
+    cancelarEdital?(id: string, motivo: string): Promise<EditalDaAssembleia>;
 }
 
 // ─── tradução de erro ────────────────────────────────────────────────────────
@@ -449,6 +476,10 @@ const FRASE_DO_CHECK: Array<[string, string]> = [
     ['condominio_assembleia_itens_tipo_opcoes',
         'Item de escolha precisa de pelo menos 2 opções diferentes (sem "Abstenção", que já vem na cédula) '
         + 'e quórum de maioria dos presentes.'],
+    // E1 (rodada 1): o vínculo com o documento numerado é só do PDF de um edital.
+    ['condominio_documentos_doc_gen_so_edital',
+        'Este é o PDF de um edital numerado: a categoria dele é Edital e não muda. '
+        + 'Para outro documento, envie um arquivo novo.'],
 ];
 
 export function traduzirErroAssembleia(e: ErroDoBanco): string {
@@ -542,7 +573,7 @@ const COLS_ASSEMBLEIA =
     'id, organization_id, empreendimento_id, tipo, titulo, local, link_transmissao, primeira_convocacao_em, '
     + 'segunda_convocacao_em, status, convocada_em, aviso_id, edital_entregue_em, instalada_em, instalada_convocacao, '
     + 'quorum_instalacao, presidente_nome, secretario_nome, observacao_geral, encerrada_em, retrato, ata_documento_id, '
-    + 'cancelada_em, motivo_cancelamento, created_by, created_at, updated_at';
+    + 'edital_documento_id, cancelada_em, motivo_cancelamento, created_by, created_at, updated_at';
 const COLS_ITEM = 'id, assembleia_id, ordem, titulo, descricao, tipo, opcoes, quorum, assunto, deliberacao';
 const COLS_UNIDADE =
     'id, assembleia_id, unit_id, fracao, unidade_rotulo, proprietario_nome, presenca, procurador_nome, '
@@ -573,6 +604,7 @@ function assembleiaDe(l: Linha): Assembleia {
         encerradaEm: l.encerrada_em ?? null,
         retrato: retratoDe(l.retrato),
         ataDocumentoId: l.ata_documento_id ?? null,
+        editalDocumentoId: l.edital_documento_id ?? null,
         canceladaEm: l.cancelada_em ?? null,
         motivoCancelamento: l.motivo_cancelamento ?? null,
         createdBy: l.created_by ?? null,
@@ -777,6 +809,26 @@ export const operacoesDoGestor: OperacoesAssembleia = {
         return condominioComunicacaoService.abrirDocumento(doc);
     },
 
+    // ── edital (E4): import tardio — o pdfmake e o docGen só carregam quando a tela pede ──
+    async edital(id) {
+        return (await import('./docGen/emissaoEdital')).editalDaAssembleia(id);
+    },
+    async gravarDadosDoEdital(id, valores, versaoLida) {
+        return (await import('./docGen/emissaoEdital')).gravarDadosDoEdital(id, valores, versaoLida);
+    },
+    async emitirEdital(id) {
+        return (await import('./docGen/emissaoEdital')).emitirEditalDaAssembleia(id);
+    },
+    async enviarEditalParaAprovacao(id) {
+        return (await import('./docGen/emissaoEdital')).enviarEditalParaAprovacao(id);
+    },
+    async retirarEditalDaAprovacao(id) {
+        return (await import('./docGen/emissaoEdital')).retirarEditalDaAprovacao(id);
+    },
+    async cancelarEdital(id, motivo) {
+        return (await import('./docGen/emissaoEdital')).cancelarEditalDaAssembleia(id, motivo);
+    },
+
     async carregar(id) {
         // O gestor lê pelas tabelas (RLS do conjunto de orgs). O síndico (fase B) lê por RPC.
         const [a, itens, unidades, votos] = await Promise.all([
@@ -881,13 +933,24 @@ export function mesmaPauta(gravada: Linha[], nova: Array<Record<string, unknown>
     return a.every((k, i) => k === b[i]);
 }
 
-/** Rascunho e sem edital emitido (não cancelado): a pauta ainda pode mudar. Erro de leitura = não. */
-async function pautaAindaEditavel(assembleiaId: string): Promise<boolean> {
+/**
+ * A pauta ainda pode mudar? null = sim (rascunho e sem edital emitido não cancelado); senão,
+ * a frase da trava do banco. Erro de leitura = erro (nunca "salvo" sem ter conferido).
+ */
+async function travaDaPauta(assembleiaId: string): Promise<string | null> {
     const a = await supabase.from('condominio_assembleias').select('status').eq('id', assembleiaId).maybeSingle();
-    if (a.error || (a.data as Linha | null)?.status !== 'RASCUNHO') return false;
-    const ed = await supabase.from('doc_gen_documentos').select('id').eq('assembleia_id', assembleiaId)
+    if (a.error) falhar(a.error);
+    if (!a.data) throw new Error('Assembleia não encontrada.');
+    const status = (a.data as Linha).status as StatusAssembleia;
+    // Mesma frase que a tela leria do banco (traduzirErroAssembleia › assembleia_travada).
+    if (status !== 'RASCUNHO') return FRASE_DO_HINT.assembleia_travada;
+    const ed = await supabase.from('doc_gen_documentos').select('numero').eq('assembleia_id', assembleiaId)
         .in('status', ['EMITIDO', 'ENVIADO', 'RECEBIDO', 'RESPONDIDO', 'ENCERRADO']);
-    return !ed.error && Array.isArray(ed.data) && ed.data.length === 0;
+    if (ed.error) falhar(ed.error);
+    const emitidos = (ed.data ?? []) as Linha[];
+    if (emitidos.length === 0) return null;
+    const numero = (emitidos[0].numero as string | null | undefined) || 'numerado';
+    return `O edital desta assembleia já foi emitido (${numero}): para mudar a pauta, cancele o edital e emita outro.`;
 }
 
 export const condominioAssembleiaService = {
@@ -940,9 +1003,13 @@ export const condominioAssembleiaService = {
         const anteriores = (atual.data ?? []) as Linha[];
         // Pauta igual à gravada: nada a gravar (E1b r3 — reescrever uma pauta igual derrubaria a
         // aprovação do edital e subiria a versão dele; a RPC do síndico faz a mesma conferência).
-        // Só dispensa a gravação com a assembleia em rascunho e sem edital emitido (E1b r4): travada,
-        // segue para apagar e a trava do banco recusa com a frase dela — a tela nunca lê "salvo".
-        if (mesmaPauta(anteriores, novas) && await pautaAindaEditavel(assembleiaId)) {
+        // Só dispensa a gravação com a assembleia em rascunho e sem edital emitido (E1b r4). Travada,
+        // RECUSA com a frase da trava (E4): com a pauta gravada vazia e a nova também vazia, o
+        // DELETE não acha linha, a trava (por linha) não dispara e a tela leria "salvo" sem nada
+        // ter sido conferido. A tela nunca lê "salvo" numa assembleia travada.
+        if (mesmaPauta(anteriores, novas)) {
+            const trava = await travaDaPauta(assembleiaId);
+            if (trava) throw new ErroAssembleia({ code: '23514', hint: 'assembleia_travada', message: trava });
             return anteriores.map(itemDe).sort((a, b) => a.ordem - b.ordem);
         }
 

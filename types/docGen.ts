@@ -219,6 +219,13 @@ export interface DocGenDocumento {
     approval_status: DocGenAprovacaoStatus;
     approval_chain: ApprovalStep[];
     approval_required_levels: number;
+    /**
+     * O que o MODELO exigia na criação do documento, guardado nele (#802, 28/11) — é o que a
+     * emissão confere no banco. Só leitura (o gatilho preenche no INSERT). null/ausente =
+     * linha lida sem a coluna (lista): quem decide é o banco.
+     */
+    exige_aprovacao?: boolean | null;
+    exige_assinatura?: boolean | null;
     created_by: string | null;
     created_at: string;
     updated_at: string;
@@ -226,7 +233,8 @@ export interface DocGenDocumento {
 
 /** Campos que o banco/serviço controla — o formulário nunca os grava. */
 export type CamposControlados = 'id' | 'status' | 'numero' | 'versao' | 'ged_document_id' | 'ged_version_id' | 'emitido_por' | 'emitido_em'
-    | 'approval_status' | 'approval_chain' | 'approval_required_levels' | 'created_by' | 'created_at' | 'updated_at';
+    | 'approval_status' | 'approval_chain' | 'approval_required_levels' | 'exige_aprovacao' | 'exige_assinatura'
+    | 'created_by' | 'created_at' | 'updated_at';
 
 /** O que o formulário edita (tudo menos o que o banco/serviço controla). */
 export type DocGenDocumentoRascunho = Omit<DocGenDocumento, CamposControlados>;

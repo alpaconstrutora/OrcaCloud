@@ -456,21 +456,52 @@ describe('condominioAssembleiaService — rascunho', () => {
         expect(m.chamadas.filter(c => ops(c).includes('delete') || ops(c).includes('insert'))).toHaveLength(0);
         expect(r.map(i => i.titulo)).toEqual(['Contas', 'Eleger síndico']);
 
-        // E1b r4: pauta igual com edital emitido (ou assembleia convocada) NÃO é "salvo": segue para
-        // apagar, e a trava do banco recusa com a frase dela.
+        // E1b r4 + E4: pauta igual com edital emitido (ou assembleia convocada) NÃO é "salvo": recusa
+        // com a frase da trava, sem apagar nem inserir.
         m.chamadas.length = 0;
         m.responder = (c) => c.tabela === 'condominio_assembleias' ? { data: { status: 'RASCUNHO' }, error: null }
-            : c.tabela === 'doc_gen_documentos' ? { data: [{ id: 'ed1' }], error: null }
-            : ops(c).includes('delete')
-                ? { data: null, error: { code: '23514', hint: 'assembleia_travada', message: 'O edital desta assembleia já foi emitido (ED-001/2026): para mudar a pauta, cancele o edital e emita outro.' } }
-                : { data: gravada, error: null };
-        await expect(condominioAssembleiaService.salvarItens('a1', pauta as never)).rejects.toThrow(/já foi emitido/);
+            : c.tabela === 'doc_gen_documentos' ? { data: [{ numero: 'ED-001/2026' }], error: null }
+            : { data: gravada, error: null };
+        await expect(condominioAssembleiaService.salvarItens('a1', pauta as never))
+            .rejects.toThrow('O edital desta assembleia já foi emitido (ED-001/2026): para mudar a pauta, cancele o edital e emita outro.');
+        expect(m.chamadas.filter(c => ops(c).includes('delete') || ops(c).includes('insert'))).toHaveLength(0);
         m.chamadas.length = 0;
         m.responder = (c) => c.tabela === 'condominio_assembleias' ? { data: { status: 'CONVOCADA' }, error: null }
-            : ops(c).includes('delete')
-                ? { data: null, error: { code: '23514', hint: 'assembleia_travada', message: 'Depois de convocada, a pauta não muda.' } }
-                : { data: gravada, error: null };
-        await expect(condominioAssembleiaService.salvarItens('a1', pauta as never)).rejects.toThrow();
+            : { data: gravada, error: null };
+        await expect(condominioAssembleiaService.salvarItens('a1', pauta as never))
+            .rejects.toThrow('Esta assembleia não aceita mais mudanças neste estado.');
+        expect(m.chamadas.filter(c => ops(c).includes('delete') || ops(c).includes('insert'))).toHaveLength(0);
+    });
+
+    it('E4: pauta gravada VAZIA e nova vazia com a assembleia travada recusa (antes devolvia sucesso sem nada mudar)', async () => {
+        // O DELETE não acharia linha (a trava do banco é por linha e não dispara): sem a conferência
+        // do TS, a tela leria "salvo" numa assembleia convocada ou com edital emitido.
+        for (const [status, editais, frase] of [
+            ['CONVOCADA', [], 'Esta assembleia não aceita mais mudanças neste estado.'],
+            ['RASCUNHO', [{ numero: 'ED-004/2026' }], 'O edital desta assembleia já foi emitido (ED-004/2026): para mudar a pauta, cancele o edital e emita outro.'],
+        ] as const) {
+            m.chamadas.length = 0;
+            m.responder = (c) => c.tabela === 'condominio_assembleias' ? { data: { status }, error: null }
+                : c.tabela === 'doc_gen_documentos' ? { data: editais, error: null }
+                : { data: [], error: null };
+            const erro = await condominioAssembleiaService.salvarItens('a1', []).catch(e => e);
+            expect(erro).toBeInstanceOf(ErroAssembleia);
+            expect((erro as ErroAssembleia).hint).toBe('assembleia_travada');
+            expect((erro as Error).message).toBe(frase);
+            expect(m.chamadas.filter(c => ops(c).includes('delete') || ops(c).includes('insert'))).toHaveLength(0);
+        }
+        // Rascunho sem edital: pauta vazia igual à gravada é só "nada a gravar".
+        m.chamadas.length = 0;
+        m.responder = (c) => c.tabela === 'condominio_assembleias' ? { data: { status: 'RASCUNHO' }, error: null }
+            : { data: [], error: null };
+        await expect(condominioAssembleiaService.salvarItens('a1', [])).resolves.toEqual([]);
+        expect(m.chamadas.filter(c => ops(c).includes('delete') || ops(c).includes('insert'))).toHaveLength(0);
+    });
+
+    it('E4: o PDF publicado do edital não muda de categoria — frase do CHECK', () => {
+        expect(traduzirErroAssembleia({ code: '23514', message:
+            'new row for relation "condominio_documentos" violates check constraint "condominio_documentos_doc_gen_so_edital"' }))
+            .toBe('Este é o PDF de um edital numerado: a categoria dele é Edital e não muda. Para outro documento, envie um arquivo novo.');
     });
 
     it('mesmaPauta: muda a ordem, o texto ou o tamanho → é outra pauta', () => {

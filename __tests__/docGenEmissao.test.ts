@@ -6,6 +6,8 @@ import { DOC_TYPE_CATALOG, MAIN_DOC_TYPES, ADVANCED_DOC_TYPES, getDocTypeDefault
 import { nomeDoArquivo, caminhoDaPasta, anoDe } from '../services/docGen/emissao';
 
 const MIGRATION = readFileSync(join(__dirname, '../supabase/migrations/aplicar_20271008000200_oficio_emissao.sql'), 'utf-8');
+// E1 do edital (27/11/2026): a emissão passou a numerar pelo tipo do documento.
+const MIGRATION_EDITAL = readFileSync(join(__dirname, '../supabase/migrations/aplicar_20271127960000_edital_assembleia.sql'), 'utf-8');
 
 describe('Nomenclatura · sufixo de ano (Ofícios)', () => {
     it('OF-ENG-047/2026: prefixo, departamento, sequencial de 3 e o ano', () => {
@@ -33,7 +35,7 @@ describe('Nomenclatura · sufixo de ano (Ofícios)', () => {
     });
 
     it('os 13 tipos sem ano (os 12 anteriores + Boletos) continuam sem ano no número nem no escopo', () => {
-        const anteriores = [...MAIN_DOC_TYPES, ...ADVANCED_DOC_TYPES].filter(t => t !== 'OFICIO');
+        const anteriores = [...MAIN_DOC_TYPES, ...ADVANCED_DOC_TYPES].filter(t => t !== 'OFICIO' && t !== 'EDITAL_ASSEMBLEIA');
         expect(anteriores).toHaveLength(13);
         for (const t of anteriores) {
             const cfg = getDocTypeDefault(t);
@@ -49,6 +51,44 @@ describe('Nomenclatura · sufixo de ano (Ofícios)', () => {
             else expect(e.extraVariables, t).toBeUndefined();
         }
         expect(variablesInUse(getDocTypeDefault('OFICIO').slots)).toEqual(['DEPARTAMENTO']);
+    });
+});
+
+describe('Nomenclatura · edital de assembleia (27/11/2026)', () => {
+    it('ED-001/2026: prefixo, sequencial de 3 e o ano; reinicia a cada ano', () => {
+        const cfg = getDocTypeDefault('EDITAL_ASSEMBLEIA');
+        expect(formatDocumentNumber(cfg, {}, 1, 2026)).toBe('ED-001/2026');
+        expect(buildScopeKey(cfg.slots, {}, { year: 2027 })).toBe('2027');
+    });
+
+    it('aparece na tabela principal da Nomenclatura, sem variável extra', () => {
+        expect(MAIN_DOC_TYPES).toContain('EDITAL_ASSEMBLEIA');
+        expect(DOC_TYPE_CATALOG.EDITAL_ASSEMBLEIA.extraVariables).toBeUndefined();
+    });
+});
+
+describe('_doc_gen_emitir_nucleo · o padrão do banco é o mesmo do catálogo (ofício e edital)', () => {
+    const corpo = MIGRATION_EDITAL.slice(
+        MIGRATION_EDITAL.indexOf('FUNCTION public._doc_gen_emitir_nucleo'),
+        MIGRATION_EDITAL.indexOf('FUNCTION public.doc_gen_emitir('));
+    it.each(['OFICIO', 'EDITAL_ASSEMBLEIA'] as const)('%s: slots, prefixo e ano', (tipo) => {
+        const cfg = getDocTypeDefault(tipo);
+        expect(corpo).toContain(`v_slots := '${JSON.stringify(cfg.slots).replace(/,/g, ', ')}'::jsonb;`);
+        expect(corpo).toContain(`v_prefix := '${cfg.prefix}';`);
+        expect(corpo).toContain(`v_year_suf := ${cfg.yearSuffix ? 'true' : 'false'};`);
+        expect(cfg.separator).toBe('-');
+        expect(cfg.seqPadding).toBe(3);
+        expect(corpo).toContain("v_separator := COALESCE(v_separator, '-');");
+        expect(corpo).toContain('v_padding := COALESCE(v_padding, 3);');
+    });
+
+    it('doc_gen_emitir continua conferindo o membro e com REVOKE de PUBLIC/anon (REGRA #7)', () => {
+        const emitir = MIGRATION_EDITAL.slice(MIGRATION_EDITAL.indexOf('FUNCTION public.doc_gen_emitir('));
+        expect(emitir.slice(0, emitir.indexOf('$$;'))).toContain('organization_members');
+        expect(MIGRATION_EDITAL).toMatch(/REVOKE ALL ON FUNCTION public\.doc_gen_emitir\(uuid, jsonb\) FROM PUBLIC, anon;/);
+        expect(MIGRATION_EDITAL).toMatch(/REVOKE ALL ON FUNCTION public\._doc_gen_emitir_nucleo\(uuid, jsonb, text, uuid, text\) +FROM PUBLIC, anon, authenticated;/);
+        expect(corpo).toContain('FOR UPDATE');
+        expect(corpo).toContain("set_config('docgen.emitindo', 'on', true)");
     });
 });
 

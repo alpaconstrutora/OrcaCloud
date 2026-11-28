@@ -256,7 +256,8 @@ const EnviarDocumentoSheet: React.FC<{
                     <div className="space-y-1.5">
                         <label className={ROTULO} htmlFor="doc-categoria">Categoria</label>
                         <select id="doc-categoria" className={CAMPO} value={categoria} onChange={e => setCategoria(e.target.value as DocumentoCategoria)}>
-                            {(Object.keys(ROTULO_CATEGORIA_DOCUMENTO) as DocumentoCategoria[]).map(c => <option key={c} value={c}>{ROTULO_CATEGORIA_DOCUMENTO[c]}</option>)}
+                            {/* Edital só nasce da emissão do edital da assembleia: não se escolhe no envio. */}
+                            {(Object.keys(ROTULO_CATEGORIA_DOCUMENTO) as DocumentoCategoria[]).filter(c => c !== 'EDITAL').map(c => <option key={c} value={c}>{ROTULO_CATEGORIA_DOCUMENTO[c]}</option>)}
                         </select>
                     </div>
                     <label className="flex items-start gap-2 text-sm text-[#1F2430]">

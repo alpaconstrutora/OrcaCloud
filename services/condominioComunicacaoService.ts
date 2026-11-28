@@ -14,7 +14,10 @@ import { supabase } from '../lib/supabase';
 
 export type AvisoCategoria = 'AVISO' | 'URGENTE' | 'MANUTENCAO' | 'ASSEMBLEIA' | 'OBRA';
 export type DocumentoCategoria =
-    'CONVENCAO' | 'REGULAMENTO' | 'ATA' | 'MANUAL' | 'LAUDO' | 'SEGURO' | 'OUTRO';
+    'CONVENCAO' | 'REGULAMENTO' | 'ATA' | 'MANUAL' | 'LAUDO' | 'SEGURO' | 'OUTRO'
+    // Edital de assembleia emitido (27/11/2026): nasce só pela emissão do edital, nunca
+    // por envio manual — os seletores de categoria de envio o deixam de fora.
+    | 'EDITAL';
 
 export interface CondominioAviso {
     id: string;

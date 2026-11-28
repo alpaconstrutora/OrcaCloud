@@ -8,7 +8,9 @@ import type { ApprovalStep } from './financial';
  * O Ofício é o primeiro `tipo_documental`; o desenho é genérico de propósito
  * para que cartas, declarações, memorandos etc. entrem sem outro motor.
  */
-export type DocGenTipoDocumental = 'OFICIO';
+/** `EDITAL_ASSEMBLEIA` (27/11/2026): o edital de convocação da assembleia de condomínio
+ *  (docs/planos/2026-11-27-edital-assembleia-modelo.md) — numeração própria ED-nnn/ano. */
+export type DocGenTipoDocumental = 'OFICIO' | 'EDITAL_ASSEMBLEIA';
 export type DocGenModeloStatus = 'rascunho' | 'ativo' | 'inativo';
 
 /** Marca de formatação inline do TipTap (negrito, itálico, link…). */
@@ -196,6 +198,8 @@ export interface DocGenDocumento {
     contract_id: string | null;
     client_id: string | null;
     supplier_id: string | null;
+    /** Edital de assembleia: a assembleia que ele convoca (só `EDITAL_ASSEMBLEIA`). */
+    assembleia_id?: string | null;
     /** Só os overrides "preencher só neste documento" (chave → valor). */
     valores: Record<string, string>;
     /** Texto de cada campo livre do modelo (nome → documento TipTap). */

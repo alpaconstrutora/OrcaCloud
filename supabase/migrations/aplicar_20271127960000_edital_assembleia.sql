@@ -80,6 +80,29 @@
 --   doc_gen_documentos.conteudo pela RLS de sempre (doc_gen_documentos_update = membro da org;
 --   docGenDocumentoService.salvar).
 --
+-- E1b, revisão adversarial (28/11) — decisões do coordenador, por analogia com as do usuário:
+--   (1) Edital em rascunho acompanha a assembleia: mudar dados da assembleia ou a pauta com o
+--       edital EM APROVAÇÃO é recusado (HINT edital_em_aprovacao); com o edital APROVADO, ele
+--       volta a RASCUNHO (como fn_doc_gen_congelar faz quando o texto muda) e a versão sobe (as
+--       assinaturas da versão anterior deixam de valer); o assunto acompanha o título
+--       ("Convocação — <título>"). Vale para gestor e síndico (está na trava, via
+--       _assembleia_edital_acompanha).
+--   (2) Assembleia com edital não cancelado não muda de condomínio (HINT
+--       edital_impede_mudar_predio); o núcleo da emissão confere, depois do lock, que a org e o
+--       condomínio do edital são os da assembleia (edital_invalido).
+--   (3) _edital_campo_texto com gramática estrita (quem fica dentro de quem; attrs por tipo:
+--       textAlign ∈ left/center/right/justify (ou null), level ∈ 1..3, start inteiro ≥ 1; texto
+--       não vazio) e limite de 64 KB do conteúdo inteiro depois do merge.
+--   (4) O tipo do modelo é o tipo do documento (INSERT e troca de modelo_id, qualquer
+--       escritor); pela API, tipo_documental e assembleia_id não mudam. Em
+--       fn_doc_gen_trava_entrada (recriada da definição VIVA da 20271128410000; só esses dois
+--       acréscimos — ROLLBACK desta parte = o corpo da 410000).
+--   (5) _doc_gen_emitir_nucleo recebe a org que o invólucro conferiu (p_org) e reconfere depois
+--       do FOR UPDATE, sem mudar a ordem dos locks (assembleia → documento).
+--   (6) Deadlock raro cancelar × emitir (cancelar trava documento → assembleia FOR SHARE;
+--       emitir trava assembleia → documento): ADIADO, mesma classe registrada na revisão da E1.
+--       O Postgres desfaz uma das duas (40P01) e a tela repete; nenhuma grava pela metade.
+--
 -- REGRA #7:
 --   Pergunta 1 — nenhuma policy nova (doc_gen_documentos e condominio_* mantêm as suas;
 --   edital_documento_id NÃO entra nos GRANTs de coluna de authenticated: só pelas RPCs).
@@ -206,6 +229,44 @@ AS $$
                 ELSE to_jsonb(p_doc) - ARRAY['approval_chain', 'created_by', 'emitido_por'] END;
 $$;
 
+-- E1b r2 (decisão 1): a assembleia (ou a pauta) mudou com o edital em RASCUNHO. Em aprovação =
+-- recusa; aprovado = volta a rascunho (a aprovação era de outro edital); a versão sobe (a
+-- assinatura dada antes não vale para o novo); o assunto acompanha o título. Chamada pela
+-- trava (SECURITY DEFINER): grava como servidor.
+CREATE OR REPLACE FUNCTION public._assembleia_edital_acompanha(p_assembleia uuid, p_titulo text)
+ RETURNS void
+ LANGUAGE plpgsql
+ SECURITY DEFINER
+ SET search_path TO 'public', 'pg_temp'
+AS $$
+DECLARE
+    v_doc     public.doc_gen_documentos;
+    v_assunto text;
+BEGIN
+    SELECT * INTO v_doc FROM public.doc_gen_documentos d
+     WHERE d.assembleia_id = p_assembleia AND d.status = 'RASCUNHO'
+       FOR UPDATE;
+    IF NOT FOUND THEN RETURN; END IF;
+    IF v_doc.approval_status = 'PENDENTE' THEN
+        RAISE EXCEPTION 'O edital desta assembleia está em aprovação na administradora: para mudar data, local, título ou pauta, aguarde a decisão (ou retire o edital da aprovação).'
+            USING ERRCODE = 'P0001', HINT = 'edital_em_aprovacao';
+    END IF;
+    v_assunto := CASE WHEN p_titulo IS NOT NULL THEN 'Convocação — ' || p_titulo ELSE v_doc.assunto END;
+    UPDATE public.doc_gen_documentos
+       SET approval_status = CASE WHEN approval_status = 'APROVADO' THEN 'RASCUNHO' ELSE approval_status END,
+           assunto = v_assunto,
+           versao  = versao + 1
+     WHERE id = v_doc.id
+    RETURNING * INTO v_doc;
+    INSERT INTO public.doc_gen_documento_versoes (documento_id, organization_id, versao, snapshot, autor)
+    VALUES (v_doc.id, v_doc.organization_id, v_doc.versao,
+            to_jsonb(v_doc) - ARRAY['id', 'status', 'numero', 'versao', 'ged_document_id', 'ged_version_id',
+                'emitido_por', 'emitido_em', 'approval_status', 'approval_chain', 'approval_required_levels',
+                'exige_aprovacao', 'exige_assinatura', 'created_by', 'created_at', 'updated_at'],
+            coalesce(auth.jwt() ->> 'email', session_user::text));
+END;
+$$;
+
 -- ═══ BLOCO 4 — o documento de edital: coerência com a assembleia ═════════════
 SET lock_timeout = '5s';
 
@@ -328,6 +389,14 @@ BEGIN
                 END IF;
             END IF;
         ELSE -- UPDATE
+            -- E1b r2 (decisão 2): com edital (rascunho ou emitido, não cancelado), a assembleia
+            -- não muda de condomínio — o edital é da org e do condomínio de antes.
+            IF OLD.status = 'RASCUNHO' AND NEW.empreendimento_id IS DISTINCT FROM OLD.empreendimento_id
+               AND EXISTS (SELECT 1 FROM public.doc_gen_documentos d
+                            WHERE d.assembleia_id = OLD.id AND d.status <> 'CANCELADO') THEN
+                RAISE EXCEPTION 'Esta assembleia já tem edital: para mudar o condomínio, cancele o edital antes (rascunho de edital: exclua o rascunho).'
+                    USING ERRCODE = '23514', HINT = 'edital_impede_mudar_predio';
+            END IF;
             IF NOT v_marca AND OLD.status <> 'RASCUNHO'
                -- Só aviso_id, ata_documento_id e/ou edital_documento_id mudaram, e para NULL:
                -- é o ON DELETE SET NULL de quem tentou excluir o aviso da convocação, a ata
@@ -367,6 +436,10 @@ BEGIN
                           || 'cancele o edital antes.'
                         ELSE 'O edital desta assembleia já foi emitido (' || v_edital || '): para mudar data, local, '
                           || 'título ou pauta, cancele o edital e emita outro.' END;
+                ELSE
+                    -- E1b r2 (decisão 1): o rascunho do edital acompanha (ou recusa, em aprovação).
+                    PERFORM public._assembleia_edital_acompanha(OLD.id,
+                        CASE WHEN NEW.titulo IS DISTINCT FROM OLD.titulo THEN NEW.titulo END);
                 END IF;
             END IF;
         END IF;
@@ -414,6 +487,8 @@ BEGIN
             IF v_edital IS NOT NULL THEN
                 v_msg := 'O edital desta assembleia já foi emitido (' || v_edital || '): para mudar a pauta, '
                       || 'cancele o edital e emita outro.';
+            ELSE
+                PERFORM public._assembleia_edital_acompanha(v_pai, NULL);   -- E1b r2 (decisão 1)
             END IF;
         END IF;
     ELSE -- unidades e votos
@@ -541,8 +616,11 @@ SET lock_timeout = '5s';
 
 -- Sem conferência de quem chama: os invólucros autorizam (doc_gen_emitir = membro da org;
 -- sindico_portal_edital_emitir = síndico logado com mandato no prédio). Sem EXECUTE para a API.
+-- E1b r2 (decisão 5): p_org = a organização que o invólucro conferiu (NULL = o invólucro
+-- autoriza por outra regra: o síndico, pelo prédio da assembleia). Assinatura de 5 parâmetros sai.
+DROP FUNCTION IF EXISTS public._doc_gen_emitir_nucleo(uuid, jsonb, text, uuid, text);
 CREATE OR REPLACE FUNCTION public._doc_gen_emitir_nucleo(p_documento_id uuid, p_values jsonb, p_emitido_por text,
-                                                         p_ator uuid, p_papel text)
+                                                         p_ator uuid, p_papel text, p_org uuid)
  RETURNS text
  LANGUAGE plpgsql
  SECURITY DEFINER
@@ -572,16 +650,21 @@ DECLARE
     v_exige_ass BOOLEAN;
     v_faltam    TEXT;
     v_a_status  TEXT;
+    v_a_emp     UUID;
 BEGIN
     -- Edital: a assembleia primeiro (FOR NO KEY UPDATE — a mesma ordem assembleia → documento
     -- do Convocar e das portas do síndico). A trava dos itens lê a assembleia FOR SHARE: um
     -- item novo da pauta em paralelo espera o número sair, e depois vê o edital emitido.
-    SELECT a.status INTO v_a_status FROM public.condominio_assembleias a
+    SELECT a.status, a.empreendimento_id INTO v_a_status, v_a_emp FROM public.condominio_assembleias a
      WHERE a.id = (SELECT d.assembleia_id FROM public.doc_gen_documentos d WHERE d.id = p_documento_id)
        FOR NO KEY UPDATE;
     SELECT * INTO v_doc FROM public.doc_gen_documentos WHERE id = p_documento_id FOR UPDATE;
     IF NOT FOUND THEN
         RAISE EXCEPTION 'Documento não encontrado.' USING ERRCODE = 'P0002';
+    END IF;
+    -- A org que o invólucro conferiu (lida sem lock) ainda é a do documento travado.
+    IF p_org IS NOT NULL AND v_doc.organization_id IS DISTINCT FROM p_org THEN
+        RAISE EXCEPTION 'Sem acesso a esta organização.' USING ERRCODE = '42501';
     END IF;
     v_tipo := v_doc.tipo_documental;
     v_rotulo := CASE v_tipo WHEN 'EDITAL_ASSEMBLEIA' THEN 'O edital' ELSE 'O ofício' END;
@@ -596,6 +679,13 @@ BEGIN
     -- Edital: só com a assembleia em rascunho (pelo gestor e pelo síndico).
     IF v_doc.assembleia_id IS NOT NULL THEN
         PERFORM public._assembleia_exige_estado(v_a_status, ARRAY['RASCUNHO']);
+        -- E1b r2 (decisão 2): o número sai na sequência da org que opera o condomínio DA
+        -- ASSEMBLEIA (a administradora do prédio pode ter mudado depois da criação).
+        IF v_doc.organization_id IS DISTINCT FROM public.fn_org_do_condominio(v_a_emp)
+           OR v_doc.empreendimento_id IS DISTINCT FROM v_a_emp THEN
+            RAISE EXCEPTION 'Este edital não é mais da organização que opera o condomínio da assembleia: exclua o rascunho e crie o edital de novo.'
+                USING ERRCODE = 'P0001', HINT = 'edital_invalido';
+        END IF;
     END IF;
     IF COALESCE(btrim(v_doc.assunto), '') = '' OR v_doc.destinatario_snapshot IS NULL THEN
         RAISE EXCEPTION 'Documento sem assunto ou sem destinatário — não pode ser emitido.' USING ERRCODE = '22023';
@@ -743,7 +833,7 @@ BEGIN
         RAISE EXCEPTION 'Sem acesso a esta organização.' USING ERRCODE = '42501';
     END IF;
 
-    RETURN public._doc_gen_emitir_nucleo(p_documento_id, p_values, auth.jwt() ->> 'email', auth.uid(), 'GESTOR');
+    RETURN public._doc_gen_emitir_nucleo(p_documento_id, p_values, auth.jwt() ->> 'email', auth.uid(), 'GESTOR', v_org);
 END;
 $$;
 
@@ -1056,7 +1146,7 @@ BEGIN
         END IF;
     END IF;
 
-    v_numero := public._doc_gen_emitir_nucleo(v_doc.id, '{}'::jsonb, auth.jwt() ->> 'email', v_cli, 'SINDICO');
+    v_numero := public._doc_gen_emitir_nucleo(v_doc.id, '{}'::jsonb, auth.jwt() ->> 'email', v_cli, 'SINDICO', NULL);
     SELECT * INTO v_doc FROM public.doc_gen_documentos WHERE id = v_doc.id;
     RETURN jsonb_build_object('numero', v_numero, 'edital', public._edital_json(v_doc));
 END;
@@ -1078,10 +1168,16 @@ $$;
 SET lock_timeout = '5s';
 
 -- Texto de um campo livre (documento TipTap) no formato que o portal grava: devolve o total de
--- caracteres de texto, ou NULL se a forma não for a do editor. Só nós de texto corrido
--- (parágrafo, título, listas, quebra de linha) e marcas de formatação — nada de variável,
--- tabela, imagem ou link (o síndico escreve texto; o resto do edital vem do modelo).
-CREATE OR REPLACE FUNCTION public._edital_campo_texto(p_no jsonb, p_nivel integer)
+-- caracteres de texto, ou NULL se a forma não for a do editor. Gramática ESTRITA (E1b r2):
+--   doc → parágrafo | título | lista;  parágrafo, título → texto | quebra de linha;
+--   lista (com/sem número) → item (≥ 1);  item → parágrafo | lista (≥ 1);
+--   texto não vazio, marcas negrito/itálico/sublinhado/tachado;
+--   attrs só estas: parágrafo {textAlign}; título {level, textAlign}; lista numerada {start};
+--   textAlign ∈ left/center/right/justify (ou null = padrão); level ∈ 1, 2, 3; start inteiro ≥ 1.
+--   Até 6 níveis abaixo do doc; até 200 filhos por nó. Nada de variável, tabela, imagem ou link.
+-- Assinatura de 2 parâmetros (sem o pai) de um rascunho anterior desta migration: sai.
+DROP FUNCTION IF EXISTS public._edital_campo_texto(jsonb, integer);
+CREATE OR REPLACE FUNCTION public._edital_campo_texto(p_no jsonb, p_pai text, p_nivel integer)
  RETURNS integer
  LANGUAGE plpgsql
  IMMUTABLE
@@ -1092,21 +1188,29 @@ DECLARE
     v_total integer := 0;
     v_n     integer;
     v_filho jsonb;
+    v_a     record;
 BEGIN
     IF p_nivel > 6 OR jsonb_typeof(p_no) IS DISTINCT FROM 'object' THEN RETURN NULL; END IF;
     v_tipo := p_no ->> 'type';
-    IF (p_nivel = 0 AND v_tipo IS DISTINCT FROM 'doc')
-       OR (p_nivel > 0 AND NOT coalesce(v_tipo, '') = ANY (ARRAY['paragraph', 'heading', 'bulletList', 'orderedList',
-                                                                 'listItem', 'text', 'hardBreak'])) THEN
+    IF NOT coalesce(v_tipo, '') = ANY (CASE coalesce(p_pai, '')
+            WHEN ''            THEN ARRAY['doc']
+            WHEN 'doc'         THEN ARRAY['paragraph', 'heading', 'bulletList', 'orderedList']
+            WHEN 'paragraph'   THEN ARRAY['text', 'hardBreak']
+            WHEN 'heading'     THEN ARRAY['text', 'hardBreak']
+            WHEN 'bulletList'  THEN ARRAY['listItem']
+            WHEN 'orderedList' THEN ARRAY['listItem']
+            WHEN 'listItem'    THEN ARRAY['paragraph', 'bulletList', 'orderedList']
+            ELSE ARRAY[]::text[] END) THEN
         RETURN NULL;
     END IF;
 
     IF v_tipo = 'text' THEN
         IF EXISTS (SELECT 1 FROM jsonb_object_keys(p_no) k WHERE k NOT IN ('type', 'text', 'marks'))
-           OR jsonb_typeof(p_no -> 'text') IS DISTINCT FROM 'string' THEN
+           OR jsonb_typeof(p_no -> 'text') IS DISTINCT FROM 'string' OR (p_no ->> 'text') = '' THEN
             RETURN NULL;
         END IF;
         IF p_no ? 'marks' AND (jsonb_typeof(p_no -> 'marks') IS DISTINCT FROM 'array'
+            OR jsonb_array_length(p_no -> 'marks') > 4
             OR EXISTS (SELECT 1 FROM jsonb_array_elements(p_no -> 'marks') mk
                         WHERE jsonb_typeof(mk) IS DISTINCT FROM 'object'
                            OR EXISTS (SELECT 1 FROM jsonb_object_keys(mk) k WHERE k <> 'type')
@@ -1115,22 +1219,41 @@ BEGIN
         END IF;
         RETURN char_length(p_no ->> 'text');
     END IF;
+    IF v_tipo = 'hardBreak' THEN
+        RETURN CASE WHEN EXISTS (SELECT 1 FROM jsonb_object_keys(p_no) k WHERE k <> 'type') THEN NULL ELSE 0 END;
+    END IF;
 
     IF EXISTS (SELECT 1 FROM jsonb_object_keys(p_no) k WHERE k NOT IN ('type', 'content', 'attrs')) THEN
         RETURN NULL;
     END IF;
-    -- attrs (alinhamento, nível do título, início da lista): só valores simples.
-    IF p_no ? 'attrs' AND (jsonb_typeof(p_no -> 'attrs') IS DISTINCT FROM 'object'
-        OR EXISTS (SELECT 1 FROM jsonb_each(p_no -> 'attrs') a WHERE jsonb_typeof(a.value) IN ('object', 'array'))) THEN
+    IF p_no ? 'attrs' THEN
+        IF jsonb_typeof(p_no -> 'attrs') IS DISTINCT FROM 'object' THEN RETURN NULL; END IF;
+        FOR v_a IN SELECT a.key, a.value FROM jsonb_each(p_no -> 'attrs') a LOOP
+            IF v_a.key = 'textAlign' AND v_tipo IN ('paragraph', 'heading')
+               AND (jsonb_typeof(v_a.value) = 'null'
+                    OR (jsonb_typeof(v_a.value) = 'string' AND (v_a.value #>> '{}') IN ('left', 'center', 'right', 'justify'))) THEN
+                CONTINUE;
+            ELSIF v_a.key = 'level' AND v_tipo = 'heading' AND v_a.value::text IN ('1', '2', '3') THEN
+                CONTINUE;
+            ELSIF v_a.key = 'start' AND v_tipo = 'orderedList' AND v_a.value::text ~ '^[1-9][0-9]{0,4}$' THEN
+                CONTINUE;
+            END IF;
+            RETURN NULL;
+        END LOOP;
+    END IF;
+
+    IF p_no ? 'content' THEN
+        IF jsonb_typeof(p_no -> 'content') IS DISTINCT FROM 'array' OR jsonb_array_length(p_no -> 'content') > 200 THEN
+            RETURN NULL;
+        END IF;
+    END IF;
+    -- Lista e item não existem vazios.
+    IF v_tipo IN ('bulletList', 'orderedList', 'listItem') AND coalesce(jsonb_array_length(p_no -> 'content'), 0) = 0 THEN
         RETURN NULL;
     END IF;
     IF p_no ? 'content' THEN
-        IF v_tipo = 'hardBreak' OR jsonb_typeof(p_no -> 'content') IS DISTINCT FROM 'array'
-           OR jsonb_array_length(p_no -> 'content') > 200 THEN
-            RETURN NULL;
-        END IF;
         FOR v_filho IN SELECT x FROM jsonb_array_elements(p_no -> 'content') x LOOP
-            v_n := public._edital_campo_texto(v_filho, p_nivel + 1);
+            v_n := public._edital_campo_texto(v_filho, v_tipo, p_nivel + 1);
             IF v_n IS NULL THEN RETURN NULL; END IF;
             v_total := v_total + v_n;
         END LOOP;
@@ -1174,13 +1297,11 @@ DECLARE
     v_snap   jsonb;
     v_autor  text := auth.jwt() ->> 'email';
 BEGIN
-    -- Autorização primeiro (documento que não é edital = assembleia NULL = recusa da porta).
+    -- Autorização primeiro. Documento que não é edital = assembleia NULL = prédio NULL: a porta
+    -- do síndico recusa (42501), sem dizer se o documento existe.
     SELECT d.assembleia_id INTO v_ass FROM public.doc_gen_documentos d
      WHERE d.id = p_documento AND d.tipo_documental = 'EDITAL_ASSEMBLEIA';
     v_cli := public._assembleia_exige_sindico(p_token, p_client_id, v_ass);
-    IF v_ass IS NULL THEN
-        RAISE EXCEPTION 'Edital não encontrado.' USING ERRCODE = 'P0002', HINT = 'nao_encontrada';
-    END IF;
 
     -- Mesma ordem das outras portas: assembleia → documento.
     v_a := public._assembleia_travar(v_ass);
@@ -1224,7 +1345,7 @@ BEGIN
                 USING ERRCODE = '22023', HINT = 'edital_conteudo_invalido';
         END IF;
         v_rotulo := v_campos ->> v_chave;
-        v_n := public._edital_campo_texto(v_valor, 0);
+        v_n := public._edital_campo_texto(v_valor, '', 0);
         IF v_n IS NULL THEN
             RAISE EXCEPTION 'O campo "%" não veio no formato do editor de texto.', v_rotulo
                 USING ERRCODE = '22023', HINT = 'edital_conteudo_invalido';
@@ -1236,6 +1357,10 @@ BEGIN
     END LOOP;
 
     v_novo := coalesce(v_doc.conteudo, '{}'::jsonb) || p_conteudo;
+    IF octet_length(v_novo::text) > 65536 THEN
+        RAISE EXCEPTION 'Os dados do edital passam do tamanho máximo (64 KB) somados ao que já está gravado.'
+            USING ERRCODE = '22023', HINT = 'edital_conteudo_invalido';
+    END IF;
     IF v_novo = coalesce(v_doc.conteudo, '{}'::jsonb) THEN
         RETURN public._edital_json(v_doc);
     END IF;
@@ -1258,6 +1383,108 @@ BEGIN
     RETURN public._edital_json(v_doc);
 END;
 $$;
+
+-- ═══ BLOCO 11c — tipo do modelo = tipo do documento (E1b r2, decisão 4) ═════
+SET lock_timeout = '5s';
+
+-- Definição VIVA de 28/11 (aplicar_20271128410000, pg_get_functiondef) com dois acréscimos,
+-- marcados "E1b r2": (a) INSERT e troca de modelo_id — o modelo tem de ser do tipo do
+-- documento (qualquer escritor); (b) pela API, tipo_documental e assembleia_id não mudam.
+-- O resto é idêntico (mensagens, ordem das regras). Nome e gatilho da 410000 ficam.
+CREATE OR REPLACE FUNCTION public.fn_doc_gen_trava_entrada()
+ RETURNS trigger
+ LANGUAGE plpgsql
+ SET search_path TO 'public', 'pg_temp'
+AS $function$
+DECLARE
+    v_cliente  boolean := current_user IN ('authenticated', 'anon')
+                          AND COALESCE(current_setting('orcacloud.alcada_servidor', true), '') <> 'on';
+    v_emitindo boolean := COALESCE(current_setting('docgen.emitindo', true), '') = 'on';
+    v_modelo   record;
+BEGIN
+    -- 1. Pela API, a aprovação só RECUA para rascunho (retirar; editar um aprovado). Enviar,
+    --    reenviar, aprovar e rejeitar são das RPCs da alçada — senão uma rejeição forjada abriria
+    --    o reenvio, que mantém a cadeia, e a aprovação de um texto anterior contaria no de agora.
+    IF v_cliente
+       AND ((TG_OP = 'INSERT' AND NEW.approval_status IS DISTINCT FROM 'RASCUNHO')
+            OR (TG_OP = 'UPDATE' AND NEW.approval_status IS DISTINCT FROM OLD.approval_status
+                AND NEW.approval_status IS DISTINCT FROM 'RASCUNHO')) THEN
+        RAISE EXCEPTION 'ALCADA_NAO_PERMITE: a situação da aprovação do ofício muda só pelos botões de aprovação (enviar, aprovar, rejeitar). Recarregue a tela e tente de novo.'
+            USING ERRCODE = '42501';
+    END IF;
+
+    -- 2. Nasce rascunho, sem número: número e emissão só pela função de emissão.
+    IF TG_OP = 'INSERT' AND NOT v_emitindo
+       AND (NEW.status IS DISTINCT FROM 'RASCUNHO' OR NEW.numero IS NOT NULL
+            OR NEW.emitido_em IS NOT NULL OR NEW.emitido_por IS NOT NULL) THEN
+        RAISE EXCEPTION 'O documento nasce como rascunho: o número sai só pela emissão.'
+            USING ERRCODE = '42501';
+    END IF;
+
+    -- E1b r2 (b): o tipo e a assembleia do documento não mudam pela API (o edital é criado
+    -- ligado à assembleia pelas RPCs; trocar o tipo tiraria o edital das regras dele).
+    IF TG_OP = 'UPDATE' AND v_cliente
+       AND (NEW.tipo_documental IS DISTINCT FROM OLD.tipo_documental
+            OR NEW.assembleia_id IS DISTINCT FROM OLD.assembleia_id) THEN
+        RAISE EXCEPTION 'O tipo do documento e a assembleia do edital não mudam depois de criado.'
+            USING ERRCODE = '42501';
+    END IF;
+
+    -- 3. (r3) A exigência é a do modelo na criação, guardada no ofício. O cliente não a grava;
+    --    ela só muda junto com o modelo, e o modelo só muda no rascunho antes do envio, para um
+    --    da mesma organização (a FK aceitaria modelo de qualquer organização).
+    IF TG_OP = 'INSERT' THEN
+        IF v_cliente THEN
+            IF NEW.exige_aprovacao IS NOT NULL OR NEW.exige_assinatura IS NOT NULL THEN
+                RAISE EXCEPTION 'ALCADA_NAO_PERMITE: a exigência de aprovação e assinatura vem do modelo — não se grava no ofício.'
+                    USING ERRCODE = '42501';
+            END IF;
+            IF NOT EXISTS (SELECT 1 FROM public.doc_gen_modelos m
+                            WHERE m.id = NEW.modelo_id AND m.organization_id = NEW.organization_id) THEN
+                RAISE EXCEPTION 'O modelo tem de ser da mesma organização do ofício.' USING ERRCODE = '42501';
+            END IF;
+        END IF;
+        -- E1b r2 (a): modelo do mesmo tipo do documento (qualquer escritor).
+        SELECT m.exige_aprovacao, m.exige_assinatura, m.tipo_documental INTO v_modelo
+          FROM public.doc_gen_modelos m WHERE m.id = NEW.modelo_id;
+        IF v_modelo.tipo_documental IS DISTINCT FROM NEW.tipo_documental THEN
+            RAISE EXCEPTION 'O modelo tem de ser do mesmo tipo do documento (ofício com modelo de ofício, edital com modelo de edital).'
+                USING ERRCODE = '42501';
+        END IF;
+        IF NEW.exige_aprovacao IS NULL OR NEW.exige_assinatura IS NULL THEN
+            NEW.exige_aprovacao  := COALESCE(NEW.exige_aprovacao, v_modelo.exige_aprovacao);
+            NEW.exige_assinatura := COALESCE(NEW.exige_assinatura, v_modelo.exige_assinatura);
+        END IF;
+    ELSIF NEW.modelo_id IS DISTINCT FROM OLD.modelo_id THEN
+        IF v_cliente THEN
+            IF OLD.status IS DISTINCT FROM 'RASCUNHO' OR OLD.approval_status IS DISTINCT FROM 'RASCUNHO' THEN
+                RAISE EXCEPTION 'O modelo do ofício só muda no rascunho, antes de enviar para aprovação.' USING ERRCODE = '42501';
+            END IF;
+            IF NOT EXISTS (SELECT 1 FROM public.doc_gen_modelos m
+                            WHERE m.id = NEW.modelo_id AND m.organization_id = NEW.organization_id) THEN
+                RAISE EXCEPTION 'O modelo tem de ser da mesma organização do ofício.' USING ERRCODE = '42501';
+            END IF;
+        END IF;
+        SELECT m.exige_aprovacao, m.exige_assinatura, m.tipo_documental INTO v_modelo
+          FROM public.doc_gen_modelos m WHERE m.id = NEW.modelo_id;
+        -- E1b r2 (a): modelo do mesmo tipo do documento (qualquer escritor).
+        IF v_modelo.tipo_documental IS DISTINCT FROM NEW.tipo_documental THEN
+            RAISE EXCEPTION 'O modelo tem de ser do mesmo tipo do documento (ofício com modelo de ofício, edital com modelo de edital).'
+                USING ERRCODE = '42501';
+        END IF;
+        NEW.exige_aprovacao  := v_modelo.exige_aprovacao;
+        NEW.exige_assinatura := v_modelo.exige_assinatura;
+    ELSIF v_cliente AND (NEW.exige_aprovacao IS DISTINCT FROM OLD.exige_aprovacao
+                         OR NEW.exige_assinatura IS DISTINCT FROM OLD.exige_assinatura) THEN
+        RAISE EXCEPTION 'ALCADA_NAO_PERMITE: a exigência de aprovação e assinatura vem do modelo — não se grava no ofício.'
+            USING ERRCODE = '42501';
+    END IF;
+
+    RETURN NEW;
+END;
+$function$;
+
+REVOKE EXECUTE ON FUNCTION public.fn_doc_gen_trava_entrada() FROM PUBLIC, anon;
 
 -- ═══ BLOCO 12 — o edital publicado fica com a assembleia (reescrita da VIVA, 950300) ═
 SET lock_timeout = '5s';
@@ -1289,11 +1516,12 @@ REVOKE ALL ON FUNCTION public._edital_json(public.doc_gen_documentos)           
 REVOKE ALL ON FUNCTION public._doc_gen_edital_assembleia()                          FROM PUBLIC, anon, authenticated;
 REVOKE ALL ON FUNCTION public._assembleia_trava()                                   FROM PUBLIC, anon, authenticated;
 REVOKE ALL ON FUNCTION public._assembleia_convocar(uuid, text, uuid, text)          FROM PUBLIC, anon, authenticated;
-REVOKE ALL ON FUNCTION public._doc_gen_emitir_nucleo(uuid, jsonb, text, uuid, text) FROM PUBLIC, anon, authenticated;
+REVOKE ALL ON FUNCTION public._doc_gen_emitir_nucleo(uuid, jsonb, text, uuid, text, uuid) FROM PUBLIC, anon, authenticated;
+REVOKE ALL ON FUNCTION public._assembleia_edital_acompanha(uuid, text)              FROM PUBLIC, anon, authenticated;
 REVOKE ALL ON FUNCTION public._assembleia_edital_criar(uuid, uuid, text, text)      FROM PUBLIC, anon, authenticated;
 REVOKE ALL ON FUNCTION public._assembleia_vincular_edital(uuid, uuid, uuid, text)   FROM PUBLIC, anon, authenticated;
 REVOKE ALL ON FUNCTION public.fn_sindico_motivo_documento_preso(uuid)               FROM PUBLIC, anon, authenticated;
-REVOKE ALL ON FUNCTION public._edital_campo_texto(jsonb, integer)                   FROM PUBLIC, anon, authenticated;
+REVOKE ALL ON FUNCTION public._edital_campo_texto(jsonb, text, integer)             FROM PUBLIC, anon, authenticated;
 
 -- Como antes (aplicar_20271010000500 / 600; ACL viva desde a 20271128410000: authenticated e service_role).
 REVOKE ALL ON FUNCTION public.doc_gen_emitir(uuid, jsonb) FROM PUBLIC, anon;

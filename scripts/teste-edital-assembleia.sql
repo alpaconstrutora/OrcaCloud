@@ -40,6 +40,14 @@
 --     link, edital de outro prédio, documento que não é edital, emitido, cancelado, em
 --     aprovação, jsonb inválido (forma, campo fora do modelo, nó/marca fora da lista, atributo
 --     composto, chave estranha, texto > 2.000, NULL).
+--   • E1b r2 (revisão adversarial): "rascunho do edital acompanha a assembleia" (aprovado volta a
+--     rascunho, versão sobe, assunto acompanha o título — síndico e gestor; em aprovação recusa
+--     mudar dados e pauta); "assembleia com edital não muda de prédio"; "núcleo confere org e
+--     condomínio da assembleia" (edital_invalido); "modelo do tipo do documento" e "tipo e
+--     assembleia não mudam pela API"; gramática estrita dos campos livres (profundidade > 6,
+--     texto vazio, aninhamento errado, attrs fora da lista) e limite de 64 KB depois do merge;
+--     membro da administradora pela porta do síndico recusado; assinatura da versão anterior não
+--     vale depois do salvar; salvar com REJEITADO; assembleia cancelada → estado.
 --
 -- Personagens (contas reais, só leitura de auth.users):
 --   m — membro da org X (criada AQUI, operadora do condomínio: sem Nomenclatura salva, sem
@@ -124,7 +132,8 @@ DECLARE
     p2 CONSTANT TIMESTAMPTZ := '2030-03-10 19:30:00-03:00';
     emitir CONSTANT TEXT := 'SELECT public.doc_gen_emitir(%L, ''{}''::jsonb)';
     salvar CONSTANT TEXT := 'SELECT public.sindico_portal_edital_salvar(%L, %L, %L, %L::jsonb, %L)::text';
-    ed5 UUID;
+    rascunho_s CONSTANT TEXT := 'SELECT public.sindico_portal_assembleia_salvar_rascunho(NULL, %L, %L, %L, ''AGO'', %L, %L, NULL, %L::timestamptz, %L::timestamptz)::text';
+    ed5 UUID; a3 UUID; a4 UUID; a5 UUID; ed6 UUID; ed7 UUID; ed8 UUID; of3 UUID; org_y UUID; e3 UUID; mbr UUID; ver INT;
     -- Modelo com os 4 campos livres do edital padrão (services/docGen/modeloPadraoEdital.ts).
     conteudo_modelo CONSTANT JSONB := '{"type":"doc","content":[
         {"type":"paragraph","content":[{"type":"text","text":"Edital de convocação"}]},
@@ -388,7 +397,8 @@ BEGIN
                            || 'approval_status, assembleia_id) VALUES (%L, %L, 1, ''EDITAL_ASSEMBLEIA'', ''x'', ''APROVADO'', %L) RETURNING id::text',
                               org_x, mod_ed, x));
     -- E1b: com a 20271128410000, trg_alcada_guarda (1º BEFORE) recusa antes do gatilho do edital — 42501 sem HINT.
-    PERFORM pg_temp.confere(v LIKE '42501|%', 'INSERT direto de edital já aprovado recusado (veio ' || v || ')');
+    PERFORM pg_temp.confere(v LIKE '42501|||ALCADA_NAO_PERMITE: item novo não nasce aprovado%',
+        'INSERT direto de edital já aprovado recusado (veio ' || v || ')');
     v := pg_temp.au(m, format('SELECT public.condominio_assembleia_convocar(%L, %L)::text', x, 'Aviso'));
     PERFORM pg_temp.confere(v LIKE 'P0001|sem_edital|%', 'a fraude não convoca (veio ' || v || ')');
 
@@ -499,7 +509,7 @@ BEGIN
     v := pg_temp.au(s, format(salvar, NULL, c_s, ed5, jsonb_build_object('convocante', txt_sara), 1));
     PERFORM pg_temp.confere(v LIKE '42501|sindico_fora_do_mandato|%', 'salvar: edital de outro prédio recusado (veio ' || v || ')');
     v := pg_temp.au(s, format(salvar, NULL, c_s, of2, jsonb_build_object('convocante', txt_sara), 1));
-    PERFORM pg_temp.confere(v LIKE '42501|%', 'salvar: documento que não é edital recusado (veio ' || v || ')');
+    PERFORM pg_temp.confere(v LIKE '42501|sindico_fora_do_mandato|%', 'salvar: documento que não é edital recusado (veio ' || v || ')');
     PERFORM pg_temp.confere((SELECT d.versao = 3 FROM public.doc_gen_documentos d WHERE d.id = ed3)
                         AND (SELECT d.versao = 1 AND d.conteudo = '{}'::jsonb FROM public.doc_gen_documentos d WHERE d.id = ed5),
         'recusas não gravaram nada');
@@ -584,6 +594,160 @@ BEGIN
     v := pg_temp.au(s, format('SELECT public.sindico_portal_edital_emitir(NULL, %L, %L)::text', c_s, sb));
     PERFORM pg_temp.confere(v LIKE 'P0001|sem_edital|%', 'síndico: emitir sem criar → sem_edital (veio ' || v || ')');
 
+    -- ═══ E1b r2: o rascunho do edital acompanha a assembleia (achado 1) ═════
+    UPDATE public.doc_gen_modelos SET exige_aprovacao = false, exige_assinatura = false WHERE id = mod_ed;
+    INSERT INTO public.condominio_assembleias (empreendimento_id, tipo, titulo, local, primeira_convocacao_em, segunda_convocacao_em)
+    VALUES (e, 'AGO', 'Acompanha', 'Hall', p1, p2) RETURNING id INTO a3;
+    INSERT INTO public.condominio_assembleia_itens (assembleia_id, ordem, titulo, tipo) VALUES (a3, 1, 'Contas', 'APROVACAO');
+    j := pg_temp.ok(s, format('SELECT public.sindico_portal_edital_criar(NULL, %L, %L)::text', c_s, a3), 'r2: edital da a3')::jsonb;
+    ed6 := (j ->> 'id')::uuid;
+    UPDATE public.doc_gen_documentos SET approval_status = 'APROVADO' WHERE id = ed6;   -- como a alçada grava
+    PERFORM pg_temp.ok(s, format(rascunho_s, c_s, a3, e, 'Título novo', 'Outro local', p1 + interval '1 day', p2 + interval '1 day'),
+        'r2: síndico muda título, local e datas com o edital aprovado');
+    PERFORM pg_temp.confere((SELECT d.approval_status = 'RASCUNHO' AND d.assunto = 'Convocação — Título novo' AND d.versao = 2
+                               FROM public.doc_gen_documentos d WHERE d.id = ed6)
+                        AND EXISTS (SELECT 1 FROM public.doc_gen_documento_versoes vv WHERE vv.documento_id = ed6 AND vv.versao = 2),
+        'r2: dados da assembleia mudaram → edital aprovado volta a RASCUNHO, versão 2, assunto acompanha o título');
+    UPDATE public.doc_gen_documentos SET approval_status = 'APROVADO' WHERE id = ed6;
+    PERFORM pg_temp.ok(s, format('SELECT public.sindico_portal_assembleia_salvar_itens(NULL, %L, %L, %L::jsonb)::text',
+                                 c_s, a3, '[{"titulo":"Outra pauta","tipo":"APROVACAO"}]'), 'r2: síndico muda a pauta com o edital aprovado');
+    PERFORM pg_temp.confere((SELECT d.approval_status = 'RASCUNHO' AND d.versao > 2 FROM public.doc_gen_documentos d WHERE d.id = ed6),
+        'r2: pauta mudou → edital aprovado volta a RASCUNHO e a versão sobe');
+    UPDATE public.doc_gen_documentos SET approval_status = 'APROVADO' WHERE id = ed6;
+    PERFORM pg_temp.ok(m, format('UPDATE public.condominio_assembleias SET titulo = %L WHERE id = %L RETURNING id::text', 'Do gestor', a3),
+        'r2: gestor muda o título com o edital aprovado');
+    PERFORM pg_temp.confere((SELECT d.approval_status = 'RASCUNHO' AND d.assunto = 'Convocação — Do gestor' FROM public.doc_gen_documentos d WHERE d.id = ed6),
+        'r2: vale para o gestor também (rascunho + assunto)');
+    UPDATE public.doc_gen_documentos SET approval_status = 'PENDENTE' WHERE id = ed6;
+    v := pg_temp.au(s, format(rascunho_s, c_s, a3, e, 'Em aprovação', 'Hall', p1, p2));
+    PERFORM pg_temp.confere(v LIKE 'P0001|edital_em_aprovacao|%', 'r2: síndico não muda dados com o edital em aprovação (veio ' || v || ')');
+    v := pg_temp.au(s, format('SELECT public.sindico_portal_assembleia_salvar_itens(NULL, %L, %L, %L::jsonb)::text',
+                              c_s, a3, '[{"titulo":"X","tipo":"APROVACAO"}]'));
+    PERFORM pg_temp.confere(v LIKE 'P0001|edital_em_aprovacao|%', 'r2: síndico não muda a pauta com o edital em aprovação (veio ' || v || ')');
+    v := pg_temp.au(m, format('UPDATE public.condominio_assembleias SET local = %L WHERE id = %L RETURNING id::text', 'Outro', a3));
+    PERFORM pg_temp.confere(v LIKE 'P0001|edital_em_aprovacao|%', 'r2: gestor não muda dados com o edital em aprovação (veio ' || v || ')');
+    v := pg_temp.au(m, format('INSERT INTO public.condominio_assembleia_itens (assembleia_id, ordem, titulo, tipo) VALUES (%L, 9, ''Y'', ''APROVACAO'') RETURNING id::text', a3));
+    PERFORM pg_temp.confere(v LIKE 'P0001|edital_em_aprovacao|%', 'r2: gestor não muda a pauta com o edital em aprovação (veio ' || v || ')');
+    PERFORM pg_temp.confere((SELECT a.titulo = 'Do gestor' AND a.local = 'Outro local' FROM public.condominio_assembleias a WHERE a.id = a3)
+                        AND (SELECT d.approval_status = 'PENDENTE' FROM public.doc_gen_documentos d WHERE d.id = ed6),
+        'r2: recusas em aprovação não gravaram nada');
+
+    -- Salvar com o edital REJEITADO: grava e continua REJEITADO (o reenvio é da alçada).
+    UPDATE public.doc_gen_documentos SET approval_status = 'REJEITADO' WHERE id = ed6;
+    SELECT versao INTO ver FROM public.doc_gen_documentos WHERE id = ed6;
+    j := pg_temp.ok(s, format(salvar, NULL, c_s, ed6, jsonb_build_object('convocante', txt_sara), ver), 'r2: salvar com REJEITADO')::jsonb;
+    PERFORM pg_temp.confere(j ->> 'approval_status' = 'REJEITADO' AND (j ->> 'versao')::int = ver + 1,
+        'r2: salvar com o edital REJEITADO grava e mantém REJEITADO (veio ' || j::text || ')');
+    UPDATE public.doc_gen_documentos SET approval_status = 'RASCUNHO' WHERE id = ed6;
+
+    -- Gramática estrita e limite depois do merge.
+    SELECT versao INTO ver FROM public.doc_gen_documentos WHERE id = ed6;
+    FOREACH f IN ARRAY ARRAY[
+        '{"convocante":{"type":"doc","content":[{"type":"paragraph","content":[{"type":"text","text":""}]}]}}',
+        '{"convocante":{"type":"doc","content":[{"type":"text","text":"solto no doc"}]}}',
+        '{"convocante":{"type":"doc","content":[{"type":"paragraph","content":[{"type":"paragraph","content":[{"type":"text","text":"p em p"}]}]}]}}',
+        '{"convocante":{"type":"doc","content":[{"type":"paragraph","attrs":{"href":"javascript:alert(1)"},"content":[{"type":"text","text":"x"}]}]}}',
+        '{"convocante":{"type":"doc","content":[{"type":"paragraph","attrs":{"textAlign":"left;background:url(https://x.invalid)"},"content":[{"type":"text","text":"x"}]}]}}',
+        '{"convocante":{"type":"doc","content":[{"type":"heading","attrs":{"level":999999},"content":[{"type":"text","text":"h"}]}]}}',
+        '{"convocante":{"type":"doc","content":[{"type":"orderedList","attrs":{"start":0},"content":[{"type":"listItem","content":[{"type":"paragraph"}]}]}]}}',
+        '{"convocante":{"type":"doc","content":[{"type":"bulletList","content":[]}]}}',
+        '{"convocante":{"type":"doc","content":[{"type":"listItem","content":[{"type":"paragraph"}]}]}}',
+        '{"convocante":{"type":"doc","content":[{"type":"paragraph","content":[{"type":"hardBreak","marks":[{"type":"bold"}]}]}]}}',
+        '{"convocante":{"type":"doc","attrs":{"x":1}}}',
+        '{"convocante":{"type":"doc","content":[{"type":"bulletList","content":[{"type":"listItem","content":[{"type":"bulletList","content":[{"type":"listItem","content":[{"type":"bulletList","content":[{"type":"listItem","content":[{"type":"paragraph","content":[{"type":"text","text":"fundo"}]}]}]}]}]}]}]}]}}'
+    ] LOOP
+        v := pg_temp.au(s, format(salvar, NULL, c_s, ed6, f, ver));
+        PERFORM pg_temp.confere(v LIKE '22023|edital_conteudo_invalido|%', 'r2: gramática estrita recusa: ' || left(f, 140) || ' (veio ' || v || ')');
+    END LOOP;
+    j := pg_temp.ok(s, format(salvar, NULL, c_s, ed6, '{"convocante":{"type":"doc","content":['
+        || '{"type":"heading","attrs":{"level":2,"textAlign":"center"},"content":[{"type":"text","text":"Convocante"}]},'
+        || '{"type":"paragraph","attrs":{"textAlign":null},"content":[{"type":"text","text":"Sara","marks":[{"type":"italic"},{"type":"underline"}]}]},'
+        || '{"type":"orderedList","attrs":{"start":3},"content":[{"type":"listItem","content":[{"type":"paragraph","content":[{"type":"text","text":"um"}]},'
+        || '{"type":"bulletList","content":[{"type":"listItem","content":[{"type":"paragraph","content":[{"type":"text","text":"dois"}]}]}]}]}]},'
+        || '{"type":"paragraph"}]}}', ver), 'r2: gramática estrita aceita título, alinhamento, lista numerada com lista dentro e parágrafo vazio')::jsonb;
+    PERFORM pg_temp.confere((j ->> 'versao')::int = ver + 1, 'r2: forma válida gravada (veio ' || j::text || ')');
+    UPDATE public.doc_gen_documentos SET conteudo = conteudo || jsonb_build_object('anotacao_do_gestor', repeat('x', 66000)) WHERE id = ed6;
+    SELECT versao INTO ver FROM public.doc_gen_documentos WHERE id = ed6;
+    v := pg_temp.au(s, format(salvar, NULL, c_s, ed6, jsonb_build_object('contato', txt_contato), ver));
+    PERFORM pg_temp.confere(v LIKE '22023|edital_conteudo_invalido|%64 KB%', 'r2: conteúdo acima de 64 KB depois do merge recusado (veio ' || v || ')');
+    UPDATE public.doc_gen_documentos SET conteudo = conteudo - 'anotacao_do_gestor' WHERE id = ed6;
+
+    -- Membro da administradora (não síndico) pela porta do síndico, com o client_id da síndica.
+    v := pg_temp.au(m, format(salvar, NULL, c_s, ed6, jsonb_build_object('contato', txt_contato), ver));
+    PERFORM pg_temp.confere(v LIKE '42501|sindico_%', 'r2: membro da administradora pela porta do síndico recusado (veio ' || v || ')');
+
+    -- ═══ E1b r2: modelo do tipo do documento; tipo e assembleia não mudam pela API (achado 4) ═══
+    v := pg_temp.au(m, format('INSERT INTO public.doc_gen_documentos (organization_id, modelo_id, modelo_versao, tipo_documental, assunto) '
+                           || 'VALUES (%L, %L, 1, ''EDITAL_ASSEMBLEIA'', ''x'') RETURNING id::text', org_x, mod_of));
+    PERFORM pg_temp.confere(v LIKE '42501|%mesmo tipo do documento%', 'r2: INSERT de edital com modelo de ofício recusado (veio ' || v || ')');
+    BEGIN
+        INSERT INTO public.doc_gen_documentos (organization_id, modelo_id, modelo_versao, tipo_documental, assunto)
+        VALUES (org_x, mod_ed, 1, 'OFICIO', 'x');
+        RAISE EXCEPTION 'FALHOU: ofício com modelo de edital aceito (servidor)';
+    EXCEPTION WHEN insufficient_privilege THEN NULL;
+    END;
+    INSERT INTO public.doc_gen_documentos (organization_id, modelo_id, modelo_versao, tipo_documental, assunto)
+    VALUES (org_x, mod_of, 1, 'OFICIO', 'Ofício r2') RETURNING id INTO of3;
+    v := pg_temp.au(m, format('UPDATE public.doc_gen_documentos SET modelo_id = %L WHERE id = %L RETURNING id::text', mod_ed, of3));
+    PERFORM pg_temp.confere(v LIKE '42501|%mesmo tipo do documento%', 'r2: trocar o modelo do ofício por um de edital recusado (veio ' || v || ')');
+    v := pg_temp.au(m, format('UPDATE public.doc_gen_documentos SET modelo_id = %L WHERE id = %L RETURNING id::text', mod_of, ed6));
+    PERFORM pg_temp.confere(v LIKE '42501|%mesmo tipo do documento%', 'r2: trocar o modelo do edital por um de ofício recusado (veio ' || v || ')');
+    v := pg_temp.au(m, format('UPDATE public.doc_gen_documentos SET tipo_documental = ''EDITAL_ASSEMBLEIA'' WHERE id = %L RETURNING id::text', of3));
+    PERFORM pg_temp.confere(v LIKE '42501|%não mudam depois de criado%', 'r2: trocar o tipo pela API recusado (veio ' || v || ')');
+    v := pg_temp.au(m, format('UPDATE public.doc_gen_documentos SET assembleia_id = NULL, tipo_documental = ''OFICIO'' WHERE id = %L RETURNING id::text', ed6));
+    PERFORM pg_temp.confere(v LIKE '42501|%não mudam depois de criado%', 'r2: tirar o edital da assembleia pela API recusado (veio ' || v || ')');
+    v := pg_temp.au(m, format('UPDATE public.doc_gen_documentos SET assembleia_id = %L WHERE id = %L RETURNING id::text', a3, of3));
+    -- trg_doc_gen_edital_assembleia vem antes de trg_doc_gen_trava_entrada (ordem por nome): a frase é a dele.
+    PERFORM pg_temp.confere(v LIKE 'P0001|edital_invalido|%', 'r2: ligar ofício à assembleia pela API recusado (veio ' || v || ')');
+
+    -- ═══ E1b r2: assinatura da versão anterior não vale depois do salvar ═══
+    UPDATE public.doc_gen_modelos SET exige_assinatura = true WHERE id = mod_ed;
+    INSERT INTO public.condominio_assembleias (empreendimento_id, tipo, titulo, primeira_convocacao_em, segunda_convocacao_em)
+    VALUES (e, 'AGO', 'Assinatura', p1, p2) RETURNING id INTO a4;
+    j := pg_temp.ok(s, format('SELECT public.sindico_portal_edital_criar(NULL, %L, %L)::text', c_s, a4), 'r2: edital da a4')::jsonb;
+    ed7 := (j ->> 'id')::uuid;
+    UPDATE public.doc_gen_modelos SET exige_assinatura = false WHERE id = mod_ed;
+    SELECT om.id INTO mbr FROM public.organization_members om WHERE om.organization_id = org_x AND om.user_id = m;
+    UPDATE public.doc_gen_documentos SET signatarios = jsonb_build_array(jsonb_build_object('memberId', mbr, 'nome', 'Gestor E1'))
+     WHERE id = ed7;
+    PERFORM pg_temp.ok(m, format('SELECT public.doc_gen_assinar(%L)::text', ed7), 'r2: gestor assina a versão atual');
+    SELECT versao INTO ver FROM public.doc_gen_documentos WHERE id = ed7;
+    PERFORM pg_temp.ok(s, format(salvar, NULL, c_s, ed7, jsonb_build_object('convocante', txt_sara), ver), 'r2: síndico grava depois da assinatura');
+    v := pg_temp.au(m, format(emitir, ed7));
+    PERFORM pg_temp.confere(v LIKE '22023|%Falta a assinatura de: Gestor E1%',
+        'r2: assinatura da versão anterior não vale depois do salvar (veio ' || v || ')');
+
+    -- ═══ E1b r2: assembleia cancelada com edital em rascunho → estado ═══
+    INSERT INTO public.condominio_assembleias (empreendimento_id, tipo, titulo, primeira_convocacao_em, segunda_convocacao_em)
+    VALUES (e, 'AGO', 'Cancelada', p1, p2) RETURNING id INTO a5;
+    j := pg_temp.ok(s, format('SELECT public.sindico_portal_edital_criar(NULL, %L, %L)::text', c_s, a5), 'r2: edital da a5')::jsonb;
+    ed8 := (j ->> 'id')::uuid;
+    PERFORM set_config('app.assembleia_transicao', 'on', true);
+    UPDATE public.condominio_assembleias SET status = 'CANCELADA' WHERE id = a5;   -- só o estado, para a prova
+    PERFORM set_config('app.assembleia_transicao', '', true);
+    v := pg_temp.au(s, format(salvar, NULL, c_s, ed8, jsonb_build_object('convocante', txt_sara), 1));
+    PERFORM pg_temp.confere(v LIKE 'P0001|estado|%', 'r2: salvar edital de assembleia cancelada → estado (veio ' || v || ')');
+
+    -- ═══ E1b r2: assembleia com edital não muda de prédio; núcleo confere org/condomínio (achado 2) ═══
+    INSERT INTO public.organizations (name) VALUES ('Org Y edital E1 (ROLLBACK)') RETURNING id INTO org_y;
+    INSERT INTO public.empreendimentos (organization_id, name, code, status, condominio_razao_social,
+                                        sindico_client_id, sindico_mandato_inicio, sindico_mandato_fim)
+    VALUES (org_y, 'Prédio Y E1', 'PY1', 'EM_OPERACAO', 'Condomínio Y E1', c_s, hoje - 30, hoje + 365) RETURNING id INTO e3;
+    v := pg_temp.au(s, format(rascunho_s, c_s, a3, e3, 'Do gestor', 'Outro local', p1 + interval '1 day', p2 + interval '1 day'));
+    PERFORM pg_temp.confere(v LIKE '23514|edital_impede_mudar_predio|%cancele o edital antes%',
+        'r2: síndico de dois prédios não move assembleia com edital (veio ' || v || ')');
+    PERFORM pg_temp.confere((SELECT a.empreendimento_id = e FROM public.condominio_assembleias a WHERE a.id = a3), 'r2: a assembleia ficou no prédio');
+    -- Mesmo que a assembleia (ou a administradora do prédio) mude por fora, o número não sai na org errada.
+    ALTER TABLE public.condominio_assembleias DISABLE TRIGGER trg_condominio_assembleia_trava;
+    UPDATE public.condominio_assembleias SET empreendimento_id = e3 WHERE id = a3;
+    ALTER TABLE public.condominio_assembleias ENABLE TRIGGER trg_condominio_assembleia_trava;
+    v := pg_temp.au(m, format(emitir, ed6));
+    PERFORM pg_temp.confere(v LIKE 'P0001|edital_invalido|%', 'r2: gestor: núcleo recusa edital de org/condomínio diferente da assembleia (veio ' || v || ')');
+    v := pg_temp.au(s, format('SELECT public.sindico_portal_edital_emitir(NULL, %L, %L)::text', c_s, a3));
+    PERFORM pg_temp.confere(v LIKE 'P0001|edital_invalido|%', 'r2: síndico: núcleo recusa edital de org/condomínio diferente da assembleia (veio ' || v || ')');
+    PERFORM pg_temp.confere((SELECT d.status = 'RASCUNHO' AND d.numero IS NULL FROM public.doc_gen_documentos d WHERE d.id = ed6),
+        'r2: nada emitido na org errada');
+
     -- ═══ privilégios ════════════════════════════════════════════════════════
     PERFORM pg_temp.confere(
         (SELECT bool_and(NOT has_function_privilege('anon', x.oid, 'EXECUTE')
@@ -591,14 +755,15 @@ BEGIN
                      AND NOT EXISTS (SELECT 1 FROM aclexplode(coalesce(pr.proacl, acldefault('f', pr.proowner))) y
                                       WHERE y.grantee = 0 AND y.privilege_type = 'EXECUTE')
                      AND pr.prosecdef AND 'search_path=public, pg_temp' = ANY (pr.proconfig))
-               AND count(*) = 9
+               AND count(*) = 10
            FROM (VALUES ('public._assembleia_edital(uuid)'::regprocedure),
+                        ('public._assembleia_edital_acompanha(uuid, text)'::regprocedure),
                         ('public._assembleia_edital_emitido(uuid)'::regprocedure),
                         ('public._edital_json(public.doc_gen_documentos)'::regprocedure),
                         ('public._doc_gen_edital_assembleia()'::regprocedure),
                         ('public._assembleia_trava()'::regprocedure),
                         ('public._assembleia_convocar(uuid, text, uuid, text)'::regprocedure),
-                        ('public._doc_gen_emitir_nucleo(uuid, jsonb, text, uuid, text)'::regprocedure),
+                        ('public._doc_gen_emitir_nucleo(uuid, jsonb, text, uuid, text, uuid)'::regprocedure),
                         ('public._assembleia_edital_criar(uuid, uuid, text, text)'::regprocedure),
                         ('public._assembleia_vincular_edital(uuid, uuid, uuid, text)'::regprocedure)) x(oid)
            JOIN pg_proc pr ON pr.oid = x.oid),
@@ -624,7 +789,9 @@ BEGIN
                 AND NOT EXISTS (SELECT 1 FROM aclexplode(coalesce(pr.proacl, acldefault('f', pr.proowner))) y
                                  WHERE y.grantee = 0 AND y.privilege_type = 'EXECUTE')
                 AND NOT pr.prosecdef AND 'search_path=public, pg_temp' = ANY (pr.proconfig)
-           FROM pg_proc pr WHERE pr.oid = 'public._edital_campo_texto(jsonb, integer)'::regprocedure),
+           FROM pg_proc pr WHERE pr.oid = 'public._edital_campo_texto(jsonb, text, integer)'::regprocedure)
+        AND to_regprocedure('public._edital_campo_texto(jsonb, integer)') IS NULL
+        AND to_regprocedure('public._doc_gen_emitir_nucleo(uuid, jsonb, text, uuid, text)') IS NULL,
         '_edital_campo_texto: pura (INVOKER), search_path fixo, fora da API');
     PERFORM pg_temp.confere(has_function_privilege('authenticated', 'public.doc_gen_emitir(uuid, jsonb)', 'EXECUTE')
                         AND has_function_privilege('service_role', 'public.doc_gen_emitir(uuid, jsonb)', 'EXECUTE')
@@ -632,7 +799,7 @@ BEGIN
                         AND has_function_privilege('anon', 'public.doc_gen_validar(uuid)', 'EXECUTE')
                         AND NOT has_function_privilege('authenticated', 'public.fn_sindico_motivo_documento_preso(uuid)', 'EXECUTE'),
         'doc_gen_emitir/doc_gen_validar/fn_sindico_motivo_documento_preso: privilégios de antes');
-    v := pg_temp.au(m, format('SELECT public._doc_gen_emitir_nucleo(%L, ''{}''::jsonb, ''x'', NULL, ''GESTOR'')', of1));
+    v := pg_temp.au(m, format('SELECT public._doc_gen_emitir_nucleo(%L, ''{}''::jsonb, ''x'', NULL, ''GESTOR'', NULL)', of1));
     PERFORM pg_temp.confere(v LIKE '42501|%', 'authenticated não executa o núcleo da emissão (veio ' || v || ')');
 END $$;
 

@@ -86,7 +86,7 @@ describe('_doc_gen_emitir_nucleo · o padrão do banco é o mesmo do catálogo (
         const emitir = MIGRATION_EDITAL.slice(MIGRATION_EDITAL.indexOf('FUNCTION public.doc_gen_emitir('));
         expect(emitir.slice(0, emitir.indexOf('$$;'))).toContain('organization_members');
         expect(MIGRATION_EDITAL).toMatch(/REVOKE ALL ON FUNCTION public\.doc_gen_emitir\(uuid, jsonb\) FROM PUBLIC, anon;/);
-        expect(MIGRATION_EDITAL).toMatch(/REVOKE ALL ON FUNCTION public\._doc_gen_emitir_nucleo\(uuid, jsonb, text, uuid, text\) +FROM PUBLIC, anon, authenticated;/);
+        expect(MIGRATION_EDITAL).toMatch(/REVOKE ALL ON FUNCTION public\._doc_gen_emitir_nucleo\(uuid, jsonb, text, uuid, text, uuid\) +FROM PUBLIC, anon, authenticated;/);
         expect(corpo).toContain('FOR UPDATE');
         expect(corpo).toContain("set_config('docgen.emitindo', 'on', true)");
     });

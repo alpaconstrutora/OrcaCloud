@@ -1068,8 +1068,10 @@ export function vgvDoEspelho(unidades: UnidadeDoEspelho[], deals: SaleDeal[], im
     };
     for (const u of unidades) {
         if (u.is_vendavel === false) { r.naoVendaveis++; continue; }
-        const tabela = Number(u.price) || 0;
         const imovel = u.commercial_property_id ? byId.get(key(u.commercial_property_id)) : undefined;
+        // Preço de tabela: o do Comercial quando publicada (é lá que a Tabela de Preços grava — no Garden nenhuma das 43
+        // unidades tinha preço no cadastro e o espelho mostrava "VGV: —", 28/11/2026); senão o da unidade.
+        const tabela = imovel && Number(imovel.price) > 0 ? Number(imovel.price) : Number(u.price) || 0;
         const cadastro = statusDoCadastro(u.status);
         const status: SaleUnitStatus = imovel
             ? classificador.statusOf(imovel)

@@ -147,8 +147,14 @@ tratava tudo como foto), `services/empreendimentoMidiaService.ts` (vitrine do ge
   decorado e do bucket para membro da org, conferidas em 28/11). Itens 1–3 do pedido: clicar na linha amplia
   (passeio toca como vídeo; ambiente seguido da maquete), "Baixar" no visualizador e na coluna Ações, "Excluir" na
   coluna Ações (ambiente leva a maquete; confirmação diz se está no ar e que não tem volta). Item 4: avaliação
-  devolvida ao usuário. Testes: `TourVirtualDaTipologia.test.tsx` 10/10; investidor (`ImagensDoEmpreendimentoAmpliar`)
-  inalterado; `tsc` exit 0.
+  devolvida ao usuário, que escolheu as QUATRO (28/11): limpar arquivos órfãos, excluir a geração inteira, quem publicou
+  e quando, nome e ordem dos ambientes. Migration `aplicar_20271128997000_tour_gerenciar.sql` (autorização própria;
+  aplicar ANTES do merge): `publicado_alterado_por/_por_nome/_em`; `fn_tour_publicar` grava só onde a situação muda;
+  `fn_tour_arquivos_orfaos` (INVOKER; fora pedido NA_FILA/GERANDO — o trabalhador sobe antes de gravar as linhas).
+  A tela chama a limpeza depois de publicar e de excluir a geração; renomear/ordem/excluir usam as policies que já
+  existem. No banco em 28/11: 40 órfãos (Tipo 1 · 004 e o 1º Tipo 3 · 101, apagados mais cedo); a geração nova do
+  Tipo 3 (ced25d85) tem as 23 linhas. Testes: `TourVirtualDaTipologia.test.tsx` 15/15, `tourGerenciarMigration` 3/3,
+  `leitoresDoDecorado` com a exceção nomeada; investidor inalterado; `tsc` exit 0.
 - [x] Parte 1 — skill `tour-virtual` (fora do repositório, `C:\D\blender`) — provada em 28/11/2026
 - [x] T0 — andamento (28/11): `planta_para_blend.py`, `cameras_automaticas.py`, `vista_de_cima.py` em
   `C:\D\blender\tour-virtual\scripts`; projeto `projetos/garden-tipo1` (modelo baixado só por leitura). Maquete da 004:

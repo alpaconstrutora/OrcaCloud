@@ -15,7 +15,7 @@ import type { CorteGravado } from '../utils/espelhoDecoradoDaPlanta';
  */
 
 const BUCKET = 'empreendimento-midia';
-const COLS = 'id, empreendimento_id, tipologia, tipologia_chave, papel, legenda, ordem, imagem_url, imagem_path, origem, updated_at, created_at, publicado, tour_pedido_id';
+const COLS = 'id, empreendimento_id, tipologia, tipologia_chave, papel, legenda, ordem, imagem_url, imagem_path, origem, updated_at, created_at, publicado, tour_pedido_id, publicado_alterado_por_nome, publicado_alterado_em';
 // Os mesmos limites que o <ImageDropzone> anuncia ("JPG, PNG ou WEBP · até 5 MB").
 const TAMANHO_MAXIMO = 5 * 1024 * 1024;
 const TIPOS_DE_IMAGEM = ['image/jpeg', 'image/png', 'image/webp'];
@@ -254,6 +254,42 @@ export const empreendimentoTipologiaDecoradoService = {
         if (!data || data.length !== ids.length) throw new Error(`${oQue} não foi excluído por inteiro — ${SEM_PERMISSAO} Recarregue a página.`);
         const paths = imagens.map((i) => i.imagem_path).filter((p): p is string => !!p);
         if (paths.length > 0) await storageService.remove(BUCKET, paths).catch((err) => console.warn('[decorado] arquivos não apagados:', err));
+    },
+
+    /**
+     * T8: apaga do bucket os arquivos do tour que nenhuma linha usa mais (gerações substituídas ou descartadas). Quem
+     * acha é o banco (fn_tour_arquivos_orfaos, com as policies de quem chama); quem apaga é a API do Storage. Falha
+     * aqui não desfaz o que a tela acabou de fazer — só avisa no console e fica para a próxima vez. Devolve quantos.
+     */
+    async limparArquivosOrfaos(empreendimentoId: string): Promise<number> {
+        const { data, error } = await supabase.rpc('fn_tour_arquivos_orfaos', { p_empreendimento: empreendimentoId });
+        if (error) { console.warn('[decorado] órfãos do tour não listados:', error); return 0; }
+        const paths = ((data ?? []) as unknown[]).map((p) => String(p)).filter(Boolean);
+        for (let i = 0; i < paths.length; i += 100) {
+            try { await storageService.remove(BUCKET, paths.slice(i, i + 100)); }
+            catch (err) { console.warn('[decorado] órfãos do tour não apagados:', err); return i; }
+        }
+        return paths.length;
+    },
+
+    /** T8: renomeia um item do tour — o ambiente e a maquete dele juntos (o par casa pela legenda). Confere as linhas. */
+    async renomearNoTour(linhas: readonly ImagemDoDecorado[], legenda: string): Promise<void> {
+        const nome = legenda.replace(/\s+/g, ' ').trim();
+        if (!nome) throw new Error('Dê o nome do ambiente.');
+        if (nome.length > 60) throw new Error('O nome passa de 60 caracteres.');
+        const ids = linhas.map((l) => l.id).filter((id): id is string => !!id);
+        const { data, error } = await supabase.from('empreendimento_tipologia_decorado').update({ legenda: nome, updated_at: new Date().toISOString() }).in('id', ids).select('id');
+        if (error) throw new Error(`Não foi possível renomear: ${error.message}`);
+        if (!data || data.length !== ids.length) throw new Error(`O nome não foi gravado — ${SEM_PERMISSAO}`);
+    },
+
+    /** T8: grava a ordem dos ambientes do tour (cada par ambiente + maquete com a mesma ordem). Confere as linhas. */
+    async reordenarTour(pares: readonly { ids: readonly string[]; ordem: number }[]): Promise<void> {
+        for (const p of pares) {
+            const { data, error } = await supabase.from('empreendimento_tipologia_decorado').update({ ordem: p.ordem, updated_at: new Date().toISOString() }).in('id', [...p.ids]).select('id');
+            if (error) throw new Error(`Não foi possível mudar a ordem: ${error.message}`);
+            if (!data || data.length !== p.ids.length) throw new Error(`A ordem não foi gravada — ${SEM_PERMISSAO}`);
+        }
     },
 
     /** Remove a imagem (linha e arquivo). Confere que a linha saiu. */

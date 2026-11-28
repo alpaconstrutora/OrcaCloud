@@ -43,6 +43,9 @@ export interface ImagemDoDecorado {
   publicado?: boolean;
   /** A geração do tour a que a linha pertence (só origem TOUR). */
   tour_pedido_id?: string | null;
+  /** Quem por último pôs no ar ou ocultou, e quando (T8; só o cadastro lê). */
+  publicado_alterado_por_nome?: string | null;
+  publicado_alterado_em?: string | null;
 }
 
 /** Um item da ficha: imagem (corte/ambiente) ou o vídeo do passeio; o ambiente do tour leva a maquete junto. */
@@ -176,6 +179,8 @@ export interface GeracaoDoTour {
   geradoEm: string | null;
   /** Alguma linha da geração está no ar: é O tour da tipologia. */
   noAr: boolean;
+  /** A última vez que alguém pôs no ar ou ocultou algo desta geração (null = ninguém ainda). */
+  ultimaAprovacao: { nome: string | null; em: string } | null;
   passeio: ImagemDoDecorado | null;
   /** Cada ambiente com a sua maquete (a maquete vai e volta junto com o ambiente). */
   ambientes: { ambiente: ImagemDoDecorado; maquete: ImagemDoDecorado | null }[];
@@ -198,10 +203,12 @@ export function tourDoCadastro(lista: readonly ImagemDoDecorado[], chave: string
     const ordenadas = [...linhas].sort(emOrdemDeDecorado);
     const maquetes = new Map(ordenadas.filter((l) => l.papel === 'MAQUETE' && nomeDe(l)).map((l) => [nomeDe(l).toLowerCase(), l] as const));
     const datas = linhas.map((l) => l.created_at ?? '').filter(Boolean).sort();
+    const aprovada = linhas.filter((l) => l.publicado_alterado_em).sort((a, b) => String(b.publicado_alterado_em).localeCompare(String(a.publicado_alterado_em)))[0];
     return {
       pedidoId,
       geradoEm: datas[0] ?? null,
       noAr: linhas.some((l) => l.publicado !== false),
+      ultimaAprovacao: aprovada ? { nome: aprovada.publicado_alterado_por_nome ?? null, em: aprovada.publicado_alterado_em! } : null,
       passeio: ordenadas.find((l) => l.papel === 'PASSEIO') ?? null,
       ambientes: ordenadas.filter((l) => l.papel === 'AMBIENTE').map((ambiente) => ({ ambiente, maquete: maquetes.get(nomeDe(ambiente).toLowerCase()) ?? null })),
     };

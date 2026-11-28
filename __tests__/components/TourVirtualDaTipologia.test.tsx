@@ -9,7 +9,7 @@ import { render, screen, fireEvent, waitFor, within } from '@testing-library/rea
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import type { ImagemDoDecorado } from '../../utils/espelhoDecoradoDaTipologia';
 
-const servico = vi.hoisted(() => ({ publicarTour: vi.fn(), listar: vi.fn(), salvarVideoProprio: vi.fn(), remover: vi.fn(), removerVarios: vi.fn() }));
+const servico = vi.hoisted(() => ({ publicarTour: vi.fn(), listar: vi.fn(), salvarVideoProprio: vi.fn(), remover: vi.fn(), removerVarios: vi.fn(), limparArquivosOrfaos: vi.fn(), renomearNoTour: vi.fn(), reordenarTour: vi.fn() }));
 vi.mock('../../services/empreendimentoTipologiaDecoradoService', () => ({ empreendimentoTipologiaDecoradoService: servico }));
 const confirmar = vi.hoisted(() => vi.fn());
 vi.mock('../../components/ui/confirm', () => ({ useConfirm: () => confirmar }));
@@ -41,6 +41,7 @@ beforeEach(() => {
   showToast.mockReset();
   aoMudar.mockReset();
   servico.listar.mockResolvedValue([]);
+  servico.limparArquivosOrfaos.mockResolvedValue(0);
 });
 
 describe('TourVirtualDaTipologia', () => {
@@ -157,5 +158,56 @@ describe('TourVirtualDaTipologia', () => {
     montar(NO_AR, 'Sem permissão para editar este empreendimento.');
     expect(screen.queryByRole('button', { name: 'Excluir Cozinha' })).toBeNull();
     expect(screen.getByRole('button', { name: 'Baixar Cozinha' })).toBeTruthy();
+  });
+
+  // T8, item 4 (escolhido pelo usuário em 28/11/2026): órfãos, excluir geração, quem publicou, nome e ordem.
+  it('publicar limpa os arquivos que nenhuma linha usa mais', async () => {
+    servico.publicarTour.mockResolvedValue(3);
+    montar(NOVA);
+    fireEvent.click(screen.getByRole('button', { name: 'Publicar' }));
+    await waitFor(() => expect(servico.limparArquivosOrfaos).toHaveBeenCalledWith('e1'));
+  });
+
+  it('Excluir geração: confirma (no ar, sem volta), apaga passeio + ambientes + maquetes e limpa os arquivos', async () => {
+    confirmar.mockResolvedValue(true);
+    servico.removerVarios.mockResolvedValue(undefined);
+    montar(NO_AR);
+    fireEvent.click(screen.getByRole('button', { name: 'Excluir geração' }));
+    await waitFor(() => expect(servico.removerVarios).toHaveBeenCalled());
+    expect(confirmar.mock.calls[0][0].message).toContain('Ela está no ar');
+    expect(servico.removerVarios.mock.calls[0][0].map((i: ImagemDoDecorado) => i.id).sort()).toEqual(['P1-coz', 'P1-p', 'P1-sala', 'P1-sala-m']);
+    await waitFor(() => expect(aoMudar).toHaveBeenCalledWith([]));
+    expect(servico.limparArquivosOrfaos).toHaveBeenCalledWith('e1');
+  });
+
+  it('mostra quem publicou e quando', () => {
+    montar(NO_AR.map((i) => ({ ...i, publicado_alterado_por_nome: 'Ana Souza', publicado_alterado_em: '2026-11-28T19:40:00Z' })));
+    expect(screen.getByTestId('tour-aprovacao').textContent).toMatch(/^Publicado por Ana Souza em 28\/11\/2026/);
+  });
+
+  it('renomear: o ambiente e a maquete juntos, pelo campo da própria linha', async () => {
+    servico.renomearNoTour.mockResolvedValue(undefined);
+    montar(NO_AR);
+    fireEvent.click(screen.getByRole('button', { name: 'Renomear Sala' }));
+    const campo = screen.getByRole('textbox', { name: 'Nome de Sala' });
+    fireEvent.change(campo, { target: { value: '  Sala de estar ' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Salvar' }));
+    await waitFor(() => expect(servico.renomearNoTour).toHaveBeenCalled());
+    expect(servico.renomearNoTour.mock.calls[0][0].map((i: ImagemDoDecorado) => i.id)).toEqual(['P1-sala', 'P1-sala-m']);
+    expect(servico.renomearNoTour.mock.calls[0][1]).toBe('  Sala de estar ');
+    const novas = aoMudar.mock.calls[0][0] as ImagemDoDecorado[];
+    expect(novas.filter((i) => i.legenda === 'Sala de estar').map((i) => i.id)).toEqual(['P1-sala', 'P1-sala-m']);
+  });
+
+  it('ordem: descer a Sala troca de lugar com a Cozinha (cada ambiente com a sua maquete); o primeiro não sobe', async () => {
+    servico.reordenarTour.mockResolvedValue(undefined);
+    montar(NO_AR);
+    expect(screen.getByRole('button', { name: 'Subir Sala' })).toBeDisabled();
+    expect(screen.getByRole('button', { name: 'Descer Cozinha' })).toBeDisabled();
+    fireEvent.click(screen.getByRole('button', { name: 'Descer Sala' }));
+    await waitFor(() => expect(servico.reordenarTour).toHaveBeenCalledWith([
+      { ids: ['P1-coz'], ordem: 1, antes: 2 },
+      { ids: ['P1-sala', 'P1-sala-m'], ordem: 2, antes: 1 },
+    ]));
   });
 });

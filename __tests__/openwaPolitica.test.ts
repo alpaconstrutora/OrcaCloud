@@ -665,13 +665,31 @@ describe('sessão do OpenWA', () => {
             .toEqual({ estado: 'desconectado', estadoBruto: 'disconnected', motivo: 'LOGOUT' });
         expect(estadoDoEventoDeSessao('message.ack', {})).toBeNull();
     });
-    it('deveAvisarDesconexao: virou desconectado, ou o evento é a própria desconexão', () => {
-        expect(deveAvisarDesconexao({ evento: 'session.status', anterior: 'conectado', novo: 'desconectado' })).toBe(true);
-        expect(deveAvisarDesconexao({ evento: 'session.status', anterior: 'desconectado', novo: 'desconectado' })).toBe(false);
+    it('deveAvisarDesconexao: queda de fato começou, ou o evento é a própria desconexão', () => {
+        const av = (evento: string, anterior: string | null, anteriorBruto: string | null,
+            novo: 'conectado' | 'desconectado' | 'aguardando_qr' | 'erro', novoBruto: string | null) =>
+            deveAvisarDesconexao({ evento, anterior, anteriorBruto, novo, novoBruto });
+        expect(av('session.status', 'conectado', 'ready', 'desconectado', 'disconnected')).toBe(true);
+        expect(av('session.status', 'conectado', 'ready', 'desconectado', 'action_required')).toBe(true);
+        expect(av('session.status', 'desconectado', 'disconnected', 'desconectado', 'disconnected')).toBe(false);
         // O "vivo" do worker pode ter gravado desconectado antes do evento chegar.
-        expect(deveAvisarDesconexao({ evento: 'session.disconnected', anterior: 'desconectado', novo: 'desconectado' })).toBe(true);
-        expect(deveAvisarDesconexao({ evento: 'session.status', anterior: 'desconectado', novo: 'conectado' })).toBe(false);
-        expect(deveAvisarDesconexao({ evento: 'session.status', anterior: 'conectado', novo: 'erro' })).toBe(false);
+        expect(av('session.disconnected', 'desconectado', 'disconnected', 'desconectado', 'disconnected')).toBe(true);
+        expect(av('session.status', 'desconectado', 'disconnected', 'conectado', 'ready')).toBe(false);
+        expect(av('session.status', 'conectado', 'ready', 'erro', 'failed')).toBe(false);
+    });
+    it('deveAvisarDesconexao: initializing é passagem, não queda (28/11: aviso a cada ~11 min)', () => {
+        const av = (evento: string, anterior: string | null, anteriorBruto: string | null,
+            novo: 'conectado' | 'desconectado' | 'aguardando_qr' | 'erro', novoBruto: string | null) =>
+            deveAvisarDesconexao({ evento, anterior, anteriorBruto, novo, novoBruto });
+        // Queda 408 que volta sozinha: ready → initializing → ready.
+        expect(av('session.status', 'conectado', 'ready', 'desconectado', 'initializing')).toBe(false);
+        expect(av('session.status', 'conectado', 'ready', 'desconectado', ' INITIALIZING ')).toBe(false);
+        // Esperando QR: qr_ready → initializing a cada QR vencido.
+        expect(av('session.status', 'aguardando_qr', 'qr_ready', 'desconectado', 'initializing')).toBe(false);
+        // Queda de fato logo depois de um initializing ainda avisa.
+        expect(av('session.status', 'desconectado', 'initializing', 'desconectado', 'disconnected')).toBe(true);
+        // Logout com o estado anterior em initializing: avisa.
+        expect(av('session.disconnected', 'desconectado', 'initializing', 'desconectado', 'disconnected')).toBe(true);
     });
 });
 

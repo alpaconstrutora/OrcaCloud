@@ -64,6 +64,7 @@ import {
     operacoesDoGestor,
     condominioAssembleiaService,
     ErroAssembleia,
+    mesmaPauta,
 } from '../services/condominioAssembleiaService';
 
 const ops = (c: Chamada) => c.ops.map(o => o.op);
@@ -435,6 +436,30 @@ describe('condominioAssembleiaService — rascunho', () => {
             { id: 'i-velho', assembleia_id: 'a1', ordem: 2, titulo: 'Contas', descricao: null, tipo: 'APROVACAO',
               opcoes: null, quorum: 'MAIORIA_PRESENTES', assunto: null },
         ]);
+    });
+
+    it('salvarItens com a pauta igual à gravada não apaga nem insere (E1b r3: o edital não anda à toa)', async () => {
+        const gravada = [
+            { id: 'i1', assembleia_id: 'a1', ordem: 1, titulo: 'Contas', descricao: null, tipo: 'APROVACAO',
+              opcoes: null, quorum: 'MAIORIA_PRESENTES', assunto: null, deliberacao: null },
+            { id: 'i2', assembleia_id: 'a1', ordem: 2, titulo: 'Eleger síndico', descricao: null, tipo: 'ESCOLHA',
+              opcoes: ['Ana', 'Beto'], quorum: 'MAIORIA_PRESENTES', assunto: 'ELEGER_SINDICO', deliberacao: null },
+        ];
+        m.responder = () => ({ data: gravada, error: null });
+        const r = await condominioAssembleiaService.salvarItens('a1', [
+            { titulo: ' Contas ', tipo: 'APROVACAO', quorum: 'MAIORIA_PRESENTES' },
+            { titulo: 'Eleger síndico', tipo: 'ESCOLHA', opcoes: ['Ana', 'Beto'], quorum: 'MAIORIA_PRESENTES', assunto: 'ELEGER_SINDICO' },
+        ]);
+        expect(m.chamadas.filter(c => ops(c).includes('delete') || ops(c).includes('insert'))).toHaveLength(0);
+        expect(r.map(i => i.titulo)).toEqual(['Contas', 'Eleger síndico']);
+    });
+
+    it('mesmaPauta: muda a ordem, o texto ou o tamanho → é outra pauta', () => {
+        const a = [{ ordem: 1, titulo: 'A', descricao: null, tipo: 'APROVACAO', opcoes: null, quorum: 'MAIORIA_PRESENTES', assunto: null }];
+        expect(mesmaPauta(a, [{ ...a[0] }])).toBe(true);
+        expect(mesmaPauta(a, [{ ...a[0], titulo: 'B' }])).toBe(false);
+        expect(mesmaPauta(a, [{ ...a[0], ordem: 2 }])).toBe(false);
+        expect(mesmaPauta(a, [])).toBe(false);
     });
 
     it('salvarItens recusa ESCOLHA com opção repetida ANTES de apagar a pauta', async () => {

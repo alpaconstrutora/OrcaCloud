@@ -103,6 +103,24 @@
 --       emitir trava assembleia → documento): ADIADO, mesma classe registrada na revisão da E1.
 --       O Postgres desfaz uma das duas (40P01) e a tela repete; nenhuma grava pela metade.
 --
+-- E1b r3 (re-revisão, 28/11):
+--   • _assembleia_edital_acompanha age NO MÁXIMO UMA VEZ por documento por transação (marca
+--     local edital.acompanhou_d<id>) e só com mudança real; sem mudança, nada muda na aprovação,
+--     na versão nem no histórico. A pauta do síndico (sindico_portal_assembleia_salvar_itens,
+--     recriada da VIVA da B1) não reescreve quando a pauta recebida é igual à gravada — escolha
+--     em vez de gatilho por comando: a RPC apaga e reinsere em DOIS comandos, então um gatilho
+--     AFTER por comando veria a pauta vazia no meio. O gestor grava a pauta
+--     pela tabela (condominioAssembleiaService.salvarItens) e faz a mesma comparação no cliente
+--     antes de apagar; mudança real da pauta pelo gestor são duas transações (apagar, inserir) e
+--     a versão sobe nas duas — fechar isso é uma porta de pauta do gestor (E4).
+--   • Gramática do campo livre aceita o que o TipTap v3 grava: orderedList {start, type} (type
+--     null ou o tipo de lista do HTML: 1, a, A, i, I) e hardBreak com as mesmas marcas do texto.
+--   • Excluir assembleia rascunho com o edital em aprovação: recusado (edital_em_aprovacao).
+--   ⚠️ NÃO REAPLICAR a aplicar_20271128410000 depois desta: ela recria fn_doc_gen_trava_entrada
+--     sem as regras (a) tipo do modelo = tipo do documento e (b) tipo/assembleia imutáveis pela
+--     API. Pelo mesmo motivo, o ROLLBACK da 410000 (corpo dela) fica INCOMPLETO depois desta: ele
+--     tiraria (a) e (b) — para desfazer só a 410000, recrie a função a partir DESTA migration.
+--
 -- REGRA #7:
 --   Pergunta 1 — nenhuma policy nova (doc_gen_documentos e condominio_* mantêm as suas;
 --   edital_documento_id NÃO entra nos GRANTs de coluna de authenticated: só pelas RPCs).
@@ -242,6 +260,7 @@ AS $$
 DECLARE
     v_doc     public.doc_gen_documentos;
     v_assunto text;
+    v_marca   text;
 BEGIN
     SELECT * INTO v_doc FROM public.doc_gen_documentos d
      WHERE d.assembleia_id = p_assembleia AND d.status = 'RASCUNHO'
@@ -252,6 +271,17 @@ BEGIN
             USING ERRCODE = 'P0001', HINT = 'edital_em_aprovacao';
     END IF;
     v_assunto := CASE WHEN p_titulo IS NOT NULL THEN 'Convocação — ' || p_titulo ELSE v_doc.assunto END;
+    -- Uma vez por documento por transação (E1b r3): a pauta reescrita linha a linha dispara a
+    -- trava várias vezes no mesmo comando/transação — a versão sobe uma vez. Na mesma transação,
+    -- depois disso, só o assunto ainda acompanha o título.
+    v_marca := 'edital.acompanhou_d' || replace(v_doc.id::text, '-', '');
+    IF coalesce(current_setting(v_marca, true), '') = 'on' THEN
+        IF v_assunto IS DISTINCT FROM v_doc.assunto THEN
+            UPDATE public.doc_gen_documentos SET assunto = v_assunto WHERE id = v_doc.id;
+        END IF;
+        RETURN;
+    END IF;
+    PERFORM set_config(v_marca, 'on', true);
     UPDATE public.doc_gen_documentos
        SET approval_status = CASE WHEN approval_status = 'APROVADO' THEN 'RASCUNHO' ELSE approval_status END,
            assunto = v_assunto,
@@ -383,6 +413,11 @@ BEGIN
                 IF v_edital IS NOT NULL THEN
                     v_msg := 'Esta assembleia tem edital numerado (' || v_edital || ') e não se exclui: '
                           || 'o número emitido fica ligado a ela.';
+                ELSIF EXISTS (SELECT 1 FROM public.doc_gen_documentos d
+                               WHERE d.assembleia_id = OLD.id AND d.status = 'RASCUNHO' AND d.approval_status = 'PENDENTE') THEN
+                    -- E1b r3: o edital está na fila da administradora — sair junto apagaria o pedido.
+                    RAISE EXCEPTION 'O edital desta assembleia está em aprovação na administradora: para excluir a assembleia, aguarde a decisão (ou retire o edital da aprovação).'
+                        USING ERRCODE = 'P0001', HINT = 'edital_em_aprovacao';
                 ELSE
                     -- Rascunho de edital sai junto (sem número, não é registro de nada).
                     DELETE FROM public.doc_gen_documentos d WHERE d.assembleia_id = OLD.id AND d.status = 'RASCUNHO';
@@ -1172,8 +1207,10 @@ SET lock_timeout = '5s';
 --   doc → parágrafo | título | lista;  parágrafo, título → texto | quebra de linha;
 --   lista (com/sem número) → item (≥ 1);  item → parágrafo | lista (≥ 1);
 --   texto não vazio, marcas negrito/itálico/sublinhado/tachado;
---   attrs só estas: parágrafo {textAlign}; título {level, textAlign}; lista numerada {start};
---   textAlign ∈ left/center/right/justify (ou null = padrão); level ∈ 1, 2, 3; start inteiro ≥ 1.
+--   attrs só estas: parágrafo {textAlign}; título {level, textAlign}; lista numerada {start, type};
+--   textAlign ∈ left/center/right/justify (ou null = padrão); level ∈ 1, 2, 3; start inteiro ≥ 1;
+--   type null (o que o TipTap v3 grava) ou o tipo de lista do HTML colado (1, a, A, i, I).
+--   Quebra de linha aceita as mesmas marcas do texto (o negrito que cobre a quebra vem nela).
 --   Até 6 níveis abaixo do doc; até 200 filhos por nó. Nada de variável, tabela, imagem ou link.
 -- Assinatura de 2 parâmetros (sem o pai) de um rascunho anterior desta migration: sai.
 DROP FUNCTION IF EXISTS public._edital_campo_texto(jsonb, integer);
@@ -1220,7 +1257,16 @@ BEGIN
         RETURN char_length(p_no ->> 'text');
     END IF;
     IF v_tipo = 'hardBreak' THEN
-        RETURN CASE WHEN EXISTS (SELECT 1 FROM jsonb_object_keys(p_no) k WHERE k <> 'type') THEN NULL ELSE 0 END;
+        IF EXISTS (SELECT 1 FROM jsonb_object_keys(p_no) k WHERE k NOT IN ('type', 'marks')) THEN RETURN NULL; END IF;
+        IF p_no ? 'marks' AND (jsonb_typeof(p_no -> 'marks') IS DISTINCT FROM 'array'
+            OR jsonb_array_length(p_no -> 'marks') > 4
+            OR EXISTS (SELECT 1 FROM jsonb_array_elements(p_no -> 'marks') mk
+                        WHERE jsonb_typeof(mk) IS DISTINCT FROM 'object'
+                           OR EXISTS (SELECT 1 FROM jsonb_object_keys(mk) k WHERE k <> 'type')
+                           OR NOT coalesce(mk ->> 'type', '') = ANY (ARRAY['bold', 'italic', 'underline', 'strike']))) THEN
+            RETURN NULL;
+        END IF;
+        RETURN 0;
     END IF;
 
     IF EXISTS (SELECT 1 FROM jsonb_object_keys(p_no) k WHERE k NOT IN ('type', 'content', 'attrs')) THEN
@@ -1236,6 +1282,10 @@ BEGIN
             ELSIF v_a.key = 'level' AND v_tipo = 'heading' AND v_a.value::text IN ('1', '2', '3') THEN
                 CONTINUE;
             ELSIF v_a.key = 'start' AND v_tipo = 'orderedList' AND v_a.value::text ~ '^[1-9][0-9]{0,4}$' THEN
+                CONTINUE;
+            ELSIF v_a.key = 'type' AND v_tipo = 'orderedList'
+                  AND (jsonb_typeof(v_a.value) = 'null'
+                       OR (jsonb_typeof(v_a.value) = 'string' AND (v_a.value #>> '{}') IN ('1', 'a', 'A', 'i', 'I'))) THEN
                 CONTINUE;
             END IF;
             RETURN NULL;
@@ -1485,6 +1535,82 @@ END;
 $function$;
 
 REVOKE EXECUTE ON FUNCTION public.fn_doc_gen_trava_entrada() FROM PUBLIC, anon;
+
+-- ═══ BLOCO 11d — pauta do síndico sem reescrita à toa (E1b r3; reescrita da VIVA, B1) ═══
+SET lock_timeout = '5s';
+
+-- Idêntica à viva de 28/11, mais: se a pauta recebida (normalizada como o INSERT grava) é a
+-- mesma que está gravada, devolve a gravada sem apagar nem inserir — reescrever uma pauta igual
+-- não é mudança, e o edital (aprovação, versão) não deve andar por isso.
+CREATE OR REPLACE FUNCTION public.sindico_portal_assembleia_salvar_itens(p_token text, p_client_id uuid, p_assembleia uuid, p_itens jsonb)
+ RETURNS jsonb
+ LANGUAGE plpgsql
+ SECURITY DEFINER
+ SET search_path TO 'public', 'pg_temp'
+AS $function$
+DECLARE
+    v_nova  jsonb;
+    v_atual jsonb;
+BEGIN
+    PERFORM public._assembleia_exige_sindico(p_token, p_client_id, p_assembleia);
+    IF p_itens IS NULL OR jsonb_typeof(p_itens) <> 'array'
+       OR EXISTS (SELECT 1 FROM jsonb_array_elements(p_itens) x WHERE jsonb_typeof(x) <> 'object') THEN
+        RAISE EXCEPTION 'A pauta vem como uma lista de itens.' USING ERRCODE = 'P0001', HINT = 'itens_invalidos';
+    END IF;
+    -- Mesma ordem do núcleo: a assembleia primeiro (FOR UPDATE), os filhos depois —
+    -- e um Convocar em paralelo não pega a pauta pela metade.
+    PERFORM public._assembleia_travar(p_assembleia);
+
+    -- E1b r3: pauta igual à gravada = nada a gravar (mesma normalização do INSERT abaixo).
+    SELECT coalesce(jsonb_agg(jsonb_build_object(
+               'ordem', n::integer, 'titulo', btrim(coalesce(x ->> 'titulo', '')),
+               'descricao', nullif(btrim(coalesce(x ->> 'descricao', '')), ''), 'tipo', x ->> 'tipo',
+               'opcoes', CASE WHEN x ->> 'tipo' = 'ESCOLHA' THEN
+                             CASE WHEN jsonb_typeof(x -> 'opcoes') = 'array' THEN
+                                 (SELECT to_jsonb(coalesce(array_agg(btrim(o) ORDER BY k), '{}'::text[]))
+                                    FROM jsonb_array_elements_text(x -> 'opcoes') WITH ORDINALITY y(o, k))
+                             END
+                         END,
+               'quorum', coalesce(x ->> 'quorum', 'MAIORIA_PRESENTES'),
+               'assunto', nullif(btrim(coalesce(x ->> 'assunto', '')), '')) ORDER BY n), '[]'::jsonb)
+      INTO v_nova
+      FROM jsonb_array_elements(p_itens) WITH ORDINALITY z(x, n);
+    SELECT coalesce(jsonb_agg(jsonb_build_object(
+               'ordem', i.ordem, 'titulo', i.titulo, 'descricao', i.descricao, 'tipo', i.tipo,
+               'opcoes', to_jsonb(i.opcoes), 'quorum', i.quorum, 'assunto', i.assunto) ORDER BY i.ordem), '[]'::jsonb)
+      INTO v_atual
+      FROM public.condominio_assembleia_itens i WHERE i.assembleia_id = p_assembleia;
+    IF v_nova = v_atual THEN
+        RETURN (SELECT coalesce(jsonb_agg(to_jsonb(i) ORDER BY i.ordem), '[]'::jsonb)
+                  FROM public.condominio_assembleia_itens i WHERE i.assembleia_id = p_assembleia);
+    END IF;
+
+    -- Fora de RASCUNHO a trava da A1 recusa (assembleia_travada), como para o gestor.
+    DELETE FROM public.condominio_assembleia_itens WHERE assembleia_id = p_assembleia;
+
+    INSERT INTO public.condominio_assembleia_itens
+        (id, assembleia_id, ordem, titulo, descricao, tipo, opcoes, quorum, assunto)
+    SELECT coalesce((x ->> 'id')::uuid, gen_random_uuid()), p_assembleia, n::integer,
+           btrim(coalesce(x ->> 'titulo', '')),
+           nullif(btrim(coalesce(x ->> 'descricao', '')), ''),
+           x ->> 'tipo',
+           CASE WHEN x ->> 'tipo' = 'ESCOLHA' THEN
+               CASE WHEN jsonb_typeof(x -> 'opcoes') = 'array' THEN
+                   (SELECT coalesce(array_agg(btrim(o) ORDER BY k), '{}'::text[])
+                      FROM jsonb_array_elements_text(x -> 'opcoes') WITH ORDINALITY y(o, k))
+               END
+           END,
+           coalesce(x ->> 'quorum', 'MAIORIA_PRESENTES'),
+           nullif(btrim(coalesce(x ->> 'assunto', '')), '')
+      FROM jsonb_array_elements(p_itens) WITH ORDINALITY z(x, n);
+
+    RETURN (SELECT coalesce(jsonb_agg(to_jsonb(i) ORDER BY i.ordem), '[]'::jsonb)
+              FROM public.condominio_assembleia_itens i WHERE i.assembleia_id = p_assembleia);
+END;
+$function$;
+
+REVOKE ALL ON FUNCTION public.sindico_portal_assembleia_salvar_itens(text, uuid, uuid, jsonb) FROM PUBLIC, anon;
+GRANT EXECUTE ON FUNCTION public.sindico_portal_assembleia_salvar_itens(text, uuid, uuid, jsonb) TO authenticated, service_role;
 
 -- ═══ BLOCO 12 — o edital publicado fica com a assembleia (reescrita da VIVA, 950300) ═
 SET lock_timeout = '5s';

@@ -868,6 +868,19 @@ export function pautaParaGravar(itens: ItemRascunho[]) {
     }));
 }
 
+/** A pauta gravada e a nova dizem a mesma coisa (ordem, texto, tipo, opções, quórum, assunto)? */
+export function mesmaPauta(gravada: Linha[], nova: Array<Record<string, unknown>>): boolean {
+    if (gravada.length !== nova.length) return false;
+    const chave = (it: Record<string, unknown>) => JSON.stringify([
+        Number(it.ordem), it.titulo ?? '', it.descricao ?? null, it.tipo ?? null,
+        Array.isArray(it.opcoes) ? it.opcoes : null, it.quorum ?? null, it.assunto ?? null,
+    ]);
+    const porOrdem = (l: Array<Record<string, unknown>>) => [...l].sort((a, b) => Number(a.ordem) - Number(b.ordem)).map(chave);
+    const a = porOrdem(gravada);
+    const b = porOrdem(nova);
+    return a.every((k, i) => k === b[i]);
+}
+
 export const condominioAssembleiaService = {
     async listar(empreendimentoId: string): Promise<Assembleia[]> {
         const { data, error } = await supabase
@@ -916,6 +929,9 @@ export const condominioAssembleiaService = {
             .eq('assembleia_id', assembleiaId).order('ordem', { ascending: true });
         if (atual.error) falhar(atual.error);
         const anteriores = (atual.data ?? []) as Linha[];
+        // Pauta igual à gravada: nada a gravar (E1b r3 — reescrever uma pauta igual derrubaria a
+        // aprovação do edital e subiria a versão dele; a RPC do síndico faz a mesma conferência).
+        if (mesmaPauta(anteriores, novas)) return anteriores.map(itemDe).sort((a, b) => a.ordem - b.ordem);
 
         const apagou = await supabase.from('condominio_assembleia_itens').delete().eq('assembleia_id', assembleiaId);
         if (apagou.error) falhar(apagou.error);

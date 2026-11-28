@@ -48,6 +48,11 @@
 --     texto vazio, aninhamento errado, attrs fora da lista) e limite de 64 KB depois do merge;
 --     membro da administradora pela porta do síndico recusado; assinatura da versão anterior não
 --     vale depois do salvar; salvar com REJEITADO; assembleia cancelada → estado.
+--   • E1b r3 (re-revisão): o edital anda uma vez por transação (pg_temp.nova_transacao simula a
+--     transação seguinte, já que a prova inteira é uma só); "pauta igual salva 2× não muda versão
+--     nem aprovação"; "pauta de 10 itens alterada sobe 1 versão"; o que o TipTap v3 grava de
+--     verdade (getJSON: orderedList {start:1,type:null}, hardBreak com negrito, textAlign null)
+--     é aceito; "excluir assembleia rascunho com o edital em aprovação" → edital_em_aprovacao.
 --
 -- Personagens (contas reais, só leitura de auth.users):
 --   m — membro da org X (criada AQUI, operadora do condomínio: sem Nomenclatura salva, sem
@@ -110,6 +115,12 @@ BEGIN
     RETURN substr(v, 4);
 END $$;
 
+-- A prova é UMA transação; o edital acompanha a assembleia uma vez por documento por transação
+-- (marca local). Limpar a marca = "a próxima requisição" (outra transação).
+CREATE FUNCTION pg_temp.nova_transacao(p_doc UUID) RETURNS VOID LANGUAGE sql AS $$
+    SELECT set_config('edital.acompanhou_d' || replace(p_doc::text, '-', ''), '', true)
+$$;
+
 CREATE FUNCTION pg_temp.evento(p_a UUID, p_evento TEXT, p_papel TEXT, p_ator UUID) RETURNS BOOLEAN LANGUAGE sql AS $$
     SELECT EXISTS (SELECT 1 FROM public.condominio_assembleia_eventos ev
                     WHERE ev.assembleia_id = p_a AND ev.evento = p_evento
@@ -134,6 +145,9 @@ DECLARE
     salvar CONSTANT TEXT := 'SELECT public.sindico_portal_edital_salvar(%L, %L, %L, %L::jsonb, %L)::text';
     rascunho_s CONSTANT TEXT := 'SELECT public.sindico_portal_assembleia_salvar_rascunho(NULL, %L, %L, %L, ''AGO'', %L, %L, NULL, %L::timestamptz, %L::timestamptz)::text';
     ed5 UUID; a3 UUID; a4 UUID; a5 UUID; ed6 UUID; ed7 UUID; ed8 UUID; of3 UUID; org_y UUID; e3 UUID; mbr UUID; ver INT;
+    a6 UUID; nh INT; pauta10 JSONB;
+    -- getJSON() real do EditorRico (TipTap 3.31: StarterKit + TextAlign), gerado por tt.mjs da revisão.
+    tiptap_real CONSTANT JSONB := '{"type":"doc","content":[{"type":"paragraph","attrs":{"textAlign":null},"content":[{"type":"text","marks":[{"type":"bold"}],"text":"linha 1"},{"type":"hardBreak","marks":[{"type":"bold"}]},{"type":"text","marks":[{"type":"bold"}],"text":"linha 2"}]},{"type":"orderedList","attrs":{"start":1,"type":null},"content":[{"type":"listItem","content":[{"type":"paragraph","attrs":{"textAlign":null},"content":[{"type":"text","text":"a"}]}]}]},{"type":"heading","attrs":{"textAlign":null,"level":2},"content":[{"type":"text","text":"h"}]}]}';
     -- Modelo com os 4 campos livres do edital padrão (services/docGen/modeloPadraoEdital.ts).
     conteudo_modelo CONSTANT JSONB := '{"type":"doc","content":[
         {"type":"paragraph","content":[{"type":"text","text":"Edital de convocação"}]},
@@ -608,17 +622,48 @@ BEGIN
                                FROM public.doc_gen_documentos d WHERE d.id = ed6)
                         AND EXISTS (SELECT 1 FROM public.doc_gen_documento_versoes vv WHERE vv.documento_id = ed6 AND vv.versao = 2),
         'r2: dados da assembleia mudaram → edital aprovado volta a RASCUNHO, versão 2, assunto acompanha o título');
+    PERFORM pg_temp.nova_transacao(ed6);
     UPDATE public.doc_gen_documentos SET approval_status = 'APROVADO' WHERE id = ed6;
     PERFORM pg_temp.ok(s, format('SELECT public.sindico_portal_assembleia_salvar_itens(NULL, %L, %L, %L::jsonb)::text',
                                  c_s, a3, '[{"titulo":"Outra pauta","tipo":"APROVACAO"}]'), 'r2: síndico muda a pauta com o edital aprovado');
-    PERFORM pg_temp.confere((SELECT d.approval_status = 'RASCUNHO' AND d.versao > 2 FROM public.doc_gen_documentos d WHERE d.id = ed6),
-        'r2: pauta mudou → edital aprovado volta a RASCUNHO e a versão sobe');
+    PERFORM pg_temp.confere((SELECT d.approval_status = 'RASCUNHO' AND d.versao = 3 FROM public.doc_gen_documentos d WHERE d.id = ed6),
+        'r2/r3: pauta mudou (apaga 1, insere 1) → edital aprovado volta a RASCUNHO e a versão sobe UMA vez (3)');
+    -- r3: na mesma transação, outra mudança real não sobe de novo (uma vez por transação).
+    PERFORM pg_temp.ok(s, format('SELECT public.sindico_portal_assembleia_salvar_itens(NULL, %L, %L, %L::jsonb)::text',
+                                 c_s, a3, '[{"titulo":"Outra pauta 2","tipo":"APROVACAO"}]'), 'r3: segunda mudança na mesma transação');
+    PERFORM pg_temp.confere((SELECT d.versao = 3 FROM public.doc_gen_documentos d WHERE d.id = ed6),
+        'r3: o edital anda uma vez por transação');
+    PERFORM pg_temp.nova_transacao(ed6);
     UPDATE public.doc_gen_documentos SET approval_status = 'APROVADO' WHERE id = ed6;
     PERFORM pg_temp.ok(m, format('UPDATE public.condominio_assembleias SET titulo = %L WHERE id = %L RETURNING id::text', 'Do gestor', a3),
         'r2: gestor muda o título com o edital aprovado');
     PERFORM pg_temp.confere((SELECT d.approval_status = 'RASCUNHO' AND d.assunto = 'Convocação — Do gestor' FROM public.doc_gen_documentos d WHERE d.id = ed6),
         'r2: vale para o gestor também (rascunho + assunto)');
+    PERFORM pg_temp.nova_transacao(ed6);
+
+    -- ═══ r3: pauta de 10 itens: alterada sobe 1 versão; igual 2× não muda nada ═══
+    pauta10 := (SELECT jsonb_agg(jsonb_build_object('titulo', 'Item ' || g, 'tipo', 'APROVACAO') ORDER BY g) FROM generate_series(1, 10) g);
+    SELECT d.versao, (SELECT count(*) FROM public.doc_gen_documento_versoes vv WHERE vv.documento_id = ed6) INTO ver, nh
+      FROM public.doc_gen_documentos d WHERE d.id = ed6;
+    PERFORM pg_temp.ok(s, format('SELECT public.sindico_portal_assembleia_salvar_itens(NULL, %L, %L, %L::jsonb)::text', c_s, a3, pauta10),
+        'r3: síndico grava pauta de 10 itens');
+    PERFORM pg_temp.confere((SELECT d.versao = ver + 1 FROM public.doc_gen_documentos d WHERE d.id = ed6)
+                        AND (SELECT count(*) FROM public.doc_gen_documento_versoes vv WHERE vv.documento_id = ed6) = nh + 1
+                        AND (SELECT count(*) FROM public.condominio_assembleia_itens i WHERE i.assembleia_id = a3) = 10,
+        'r3: pauta de 10 itens alterada sobe 1 versão e 1 linha de histórico');
+    FOR nh IN 1..2 LOOP
+        PERFORM pg_temp.nova_transacao(ed6);
+        UPDATE public.doc_gen_documentos SET approval_status = 'APROVADO' WHERE id = ed6;
+        SELECT versao INTO ver FROM public.doc_gen_documentos WHERE id = ed6;
+        PERFORM pg_temp.ok(s, format('SELECT public.sindico_portal_assembleia_salvar_itens(NULL, %L, %L, %L::jsonb)::text', c_s, a3, pauta10),
+            'r3: síndico grava a MESMA pauta (' || nh || 'ª vez)');
+        PERFORM pg_temp.confere((SELECT d.versao = ver AND d.approval_status = 'APROVADO' FROM public.doc_gen_documentos d WHERE d.id = ed6),
+            'r3: pauta igual salva de novo (' || nh || 'ª) não muda versão nem aprovação');
+    END LOOP;
     UPDATE public.doc_gen_documentos SET approval_status = 'PENDENTE' WHERE id = ed6;
+    v := pg_temp.au(s, format('SELECT public.sindico_portal_assembleia_salvar_itens(NULL, %L, %L, %L::jsonb)::text', c_s, a3, pauta10));
+    PERFORM pg_temp.confere(v LIKE 'ok:%', 'r3: pauta igual com o edital em aprovação não é mudança: passa (veio ' || left(v, 120) || ')');
+    PERFORM pg_temp.nova_transacao(ed6);
     v := pg_temp.au(s, format(rascunho_s, c_s, a3, e, 'Em aprovação', 'Hall', p1, p2));
     PERFORM pg_temp.confere(v LIKE 'P0001|edital_em_aprovacao|%', 'r2: síndico não muda dados com o edital em aprovação (veio ' || v || ')');
     v := pg_temp.au(s, format('SELECT public.sindico_portal_assembleia_salvar_itens(NULL, %L, %L, %L::jsonb)::text',
@@ -652,7 +697,9 @@ BEGIN
         '{"convocante":{"type":"doc","content":[{"type":"orderedList","attrs":{"start":0},"content":[{"type":"listItem","content":[{"type":"paragraph"}]}]}]}}',
         '{"convocante":{"type":"doc","content":[{"type":"bulletList","content":[]}]}}',
         '{"convocante":{"type":"doc","content":[{"type":"listItem","content":[{"type":"paragraph"}]}]}}',
-        '{"convocante":{"type":"doc","content":[{"type":"paragraph","content":[{"type":"hardBreak","marks":[{"type":"bold"}]}]}]}}',
+        '{"convocante":{"type":"doc","content":[{"type":"paragraph","content":[{"type":"hardBreak","marks":[{"type":"link"}]}]}]}}',
+        '{"convocante":{"type":"doc","content":[{"type":"orderedList","attrs":{"start":1,"type":"disc"},"content":[{"type":"listItem","content":[{"type":"paragraph"}]}]}]}}',
+        '{"convocante":{"type":"doc","content":[{"type":"bulletList","attrs":{"type":null},"content":[{"type":"listItem","content":[{"type":"paragraph"}]}]}]}}',
         '{"convocante":{"type":"doc","attrs":{"x":1}}}',
         '{"convocante":{"type":"doc","content":[{"type":"bulletList","content":[{"type":"listItem","content":[{"type":"bulletList","content":[{"type":"listItem","content":[{"type":"bulletList","content":[{"type":"listItem","content":[{"type":"paragraph","content":[{"type":"text","text":"fundo"}]}]}]}]}]}]}]}]}}'
     ] LOOP
@@ -666,6 +713,14 @@ BEGIN
         || '{"type":"bulletList","content":[{"type":"listItem","content":[{"type":"paragraph","content":[{"type":"text","text":"dois"}]}]}]}]}]},'
         || '{"type":"paragraph"}]}}', ver), 'r2: gramática estrita aceita título, alinhamento, lista numerada com lista dentro e parágrafo vazio')::jsonb;
     PERFORM pg_temp.confere((j ->> 'versao')::int = ver + 1, 'r2: forma válida gravada (veio ' || j::text || ')');
+    -- r3: o JSON que o TipTap v3 grava de verdade (orderedList {start:1,type:null}; negrito cobrindo a quebra de linha).
+    j := pg_temp.ok(s, format(salvar, NULL, c_s, ed6, jsonb_build_object('convocante', tiptap_real), ver + 1),
+        'r3: getJSON real do TipTap v3 (orderedList type null, hardBreak com negrito) aceito')::jsonb;
+    PERFORM pg_temp.confere(j -> 'conteudo' -> 'convocante' = tiptap_real, 'r3: getJSON real gravado como veio');
+    SELECT versao INTO ver FROM public.doc_gen_documentos WHERE id = ed6;
+    j := pg_temp.ok(s, format(salvar, NULL, c_s, ed6, '{"contato":{"type":"doc","content":[{"type":"orderedList","attrs":{"start":2,"type":"a"},'
+        || '"content":[{"type":"listItem","content":[{"type":"paragraph","content":[{"type":"text","text":"x"},{"type":"hardBreak","marks":[{"type":"italic"},{"type":"strike"}]},{"type":"text","text":"y"}]}]}]}]}}', ver),
+        'r3: lista numerada tipo "a" (HTML colado) e quebra com itálico/tachado aceitas')::jsonb;
     UPDATE public.doc_gen_documentos SET conteudo = conteudo || jsonb_build_object('anotacao_do_gestor', repeat('x', 66000)) WHERE id = ed6;
     SELECT versao INTO ver FROM public.doc_gen_documentos WHERE id = ed6;
     v := pg_temp.au(s, format(salvar, NULL, c_s, ed6, jsonb_build_object('contato', txt_contato), ver));
@@ -747,6 +802,20 @@ BEGIN
     PERFORM pg_temp.confere(v LIKE 'P0001|edital_invalido|%', 'r2: síndico: núcleo recusa edital de org/condomínio diferente da assembleia (veio ' || v || ')');
     PERFORM pg_temp.confere((SELECT d.status = 'RASCUNHO' AND d.numero IS NULL FROM public.doc_gen_documentos d WHERE d.id = ed6),
         'r2: nada emitido na org errada');
+
+    -- ═══ r3: excluir assembleia rascunho com o edital em aprovação ═══
+    INSERT INTO public.condominio_assembleias (empreendimento_id, tipo, titulo, primeira_convocacao_em, segunda_convocacao_em)
+    VALUES (e, 'AGO', 'Excluir pendente', p1, p2) RETURNING id INTO a6;
+    j := pg_temp.ok(m, format('SELECT public.condominio_assembleia_edital_criar(%L)::text', a6), 'r3: edital da a6')::jsonb;
+    UPDATE public.doc_gen_documentos SET approval_status = 'PENDENTE' WHERE id = (j ->> 'id')::uuid;
+    v := pg_temp.au(m, format('DELETE FROM public.condominio_assembleias WHERE id = %L RETURNING id::text', a6));
+    PERFORM pg_temp.confere(v LIKE 'P0001|edital_em_aprovacao|%', 'r3: excluir assembleia rascunho com o edital em aprovação recusado (veio ' || v || ')');
+    PERFORM pg_temp.confere(EXISTS (SELECT 1 FROM public.condominio_assembleias WHERE id = a6)
+                        AND EXISTS (SELECT 1 FROM public.doc_gen_documentos WHERE id = (j ->> 'id')::uuid),
+        'r3: assembleia e edital ficaram');
+    UPDATE public.doc_gen_documentos SET approval_status = 'RASCUNHO' WHERE id = (j ->> 'id')::uuid;
+    PERFORM pg_temp.ok(m, format('DELETE FROM public.condominio_assembleias WHERE id = %L RETURNING id::text', a6),
+        'r3: fora de aprovação, exclui (o rascunho do edital sai junto)');
 
     -- ═══ privilégios ════════════════════════════════════════════════════════
     PERFORM pg_temp.confere(

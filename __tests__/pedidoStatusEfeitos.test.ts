@@ -14,7 +14,7 @@ function deps(over: Partial<DepsDosEfeitos> = {}) {
         notificar: vi.fn(async () => {}),
         registrarLog: vi.fn(async () => {}),
         financeiro: { syncOrderToFinance: vi.fn(async () => ({ gerou: 2 } as const)) },
-        processos: { triggerEvent: vi.fn(async () => null) },
+        processos: { triggerEvent: vi.fn(async () => null), triggerPurchaseOrderEvent: vi.fn(async () => null) },
         orgDaEmpresa: vi.fn(async () => 'org-da-empresa' as string | null),
         textos: {
             assunto: (p: { orderNumber: string; newStatus: string }) => `Status do Pedido ${p.orderNumber}`,
@@ -79,6 +79,19 @@ describe('criarEfeitosDoStatus', () => {
         const r = await criarEfeitosDoStatus(d).aplicar(PEDIDO, 'Recebido');
         expect(r.financeiro).toEqual({ falhou: 'obra travada' });
         expect(d.processos.triggerEvent).toHaveBeenCalled();
+    });
+
+    it('conferência PARCIAL abre o processo de recebimento (purchase_receipt.divergence); reenvio não', async () => {
+        const d = deps();
+        await criarEfeitosDoStatus(d).aplicar(PEDIDO, 'Entregue', { conferenciaParcial: true });
+        expect(d.processos.triggerPurchaseOrderEvent).toHaveBeenCalledWith('po1', 'purchase_receipt.divergence', { titleSuffix: 'Recebimento parcial' });
+        expect(d.processos.triggerEvent).not.toHaveBeenCalled();
+        const e = deps();
+        await criarEfeitosDoStatus(e).aplicar(PEDIDO, 'Entregue', { conferenciaParcial: true, abrirProcessos: false, avisarFornecedor: false });
+        expect(e.processos.triggerPurchaseOrderEvent).not.toHaveBeenCalled();
+        const f = deps();
+        await criarEfeitosDoStatus(f).aplicar(PEDIDO, 'Entregue');
+        expect(f.processos.triggerPurchaseOrderEvent).not.toHaveBeenCalled();
     });
 
     it('pedido antigo sem organization_id: processo na org da empresa', async () => {

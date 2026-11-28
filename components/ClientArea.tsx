@@ -73,6 +73,7 @@ import { useStore } from '../store/useStore';
 import { ehLocacao, ehServicos, presetDeAbas, rotuloDaCategoria } from '../utils/clientCategory';
 import { fmtBRL } from '../utils/format';
 import { ProjectSettings, BudgetEntry, DiaryEntry, UserProfile, Client, PaymentInstallment, Contract } from '../types';
+import { temAcessoTotal } from '../lib/acessoTotal';
 import { calculateProjectProgress, calculateUpcomingPhases, getPhaseSchedule, calculateRealizedFinancialProgress, calculatePlannedFinancialProgress } from '../utils/projectUtils';
 import ProjectGallery from './ProjectGallery';
 import { ClientAIInsight } from '../services/clientAiService';
@@ -116,7 +117,7 @@ export type ClientAreaTabId = ClientPortalTabId | 'clientes';
 interface ClientAreaProps {
     settings: ProjectSettings;
     budget: BudgetEntry[];
-    profile?: { group: string; role: string };
+    profile?: { group: string; role: string; email?: string };
     clientProfile?: Client | null;
     clients?: Client[]; // For admin selection
     organizationId?: string | null; // Fallback quando settings não traz organizationId (ex.: portal sem projeto aberto)
@@ -173,7 +174,7 @@ export const ClientArea: React.FC<ClientAreaProps> = ({ settings, budget, profil
     // Prévia do gestor = isPreview SEM token. O link real (App.tsx) também passa
     // isPreview, só para esconder o cromo de admin — e o cliente ali é de verdade.
     const previaDoGestor = isPreview && !portalToken;
-    const isAdmin = !isPreview && (profile?.role === UserProfile.ADMIN || profile?.role === UserProfile.DEVELOPER || profile?.group === 'DESENVOLVEDOR');
+    const isAdmin = !isPreview && (profile?.role === UserProfile.ADMIN || temAcessoTotal(profile?.email));
 
     const [showTabConfig, setShowTabConfig] = React.useState(false);
     const [showMobilePreview, setShowMobilePreview] = React.useState(false);

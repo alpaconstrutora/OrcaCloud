@@ -300,8 +300,8 @@ const AppRouter: React.FC<AppRouterProps> = (props) => {
     // inclusive (docs/planos/2026-11-27-modulos-por-organizacao.md). Em "Todas", quem
     // confere a org de cada vínculo é o `permitidoNaOrg`.
     if (activeOrganizationId && activeOrg && !moduloLigadoNaOrg(activeOrg, matrixKey)) return false;
-    // Desenvolvedores sempre têm acesso total
-    if (currentProfile.group === 'DESENVOLVEDOR' || isDevEmail) return true;
+    // Acesso total (superadmin) sempre entra — o grupo de login não dá poder (lib/acessoTotal.ts).
+    if (isDevEmail) return true;
     if (activeOrganizationId) {
       // Sem membro correspondente na organização selecionada (pode estar carregando)
       if (!currentMember) return true;
@@ -426,7 +426,7 @@ const AppRouter: React.FC<AppRouterProps> = (props) => {
     const moduloDaTelaAtual = moduloDaTela(activeView);
     if (allowed && moduloDaTelaAtual && !moduloLigadoNoContexto({
       activeOrg, organizations, email: session?.user?.email,
-      acessoTotal: currentProfile.group === 'DESENVOLVEDOR' || isDevEmail,
+      acessoTotal: isDevEmail,
     }, moduloDaTelaAtual)) {
       allowed = false;
     }
@@ -1319,7 +1319,7 @@ const AppRouter: React.FC<AppRouterProps> = (props) => {
           projects={typedProjects.map(p => ({ id: p.id, name: p.name, orgId: (p as { organizationId?: string }).organizationId ?? null }))}
           podeEditar={podeEditarTreinamentos({
             permissoes: currentMember?.permissions as unknown as Record<string, unknown> | undefined,
-            administrador: currentProfile.group === 'DESENVOLVEDOR' || isDevEmail || !currentMember || currentMember.role === 'admin',
+            administrador: isDevEmail || !currentMember || currentMember.role === 'admin',
           })}
         />
       );
@@ -1395,7 +1395,7 @@ const AppRouter: React.FC<AppRouterProps> = (props) => {
         <RiscosModule
           podeEditar={podeEditarRiscos({
             permissoes: currentMember?.permissions as unknown as Record<string, unknown> | undefined,
-            administrador: currentProfile.group === 'DESENVOLVEDOR' || isDevEmail || !currentMember || currentMember.role === 'admin',
+            administrador: isDevEmail || !currentMember || currentMember.role === 'admin',
             papel: currentMember?.role ?? null,
           })}
         />
@@ -1408,7 +1408,7 @@ const AppRouter: React.FC<AppRouterProps> = (props) => {
         // aqui só o acesso total, que não depende da organização. Decidir pelo `activeOrganizationId`
         // cru tratava empresa no topo como "Todas" (ajuste de 25/11,
         // docs/planos/2026-11-25-qualidade-siac-fase1-implementacao.md).
-        <QualidadeModule acessoTotal={currentProfile.group === 'DESENVOLVEDOR' || isDevEmail} />
+        <QualidadeModule acessoTotal={isDevEmail} />
       );
 
     // ── Diretoria (ÒPURA CEO, 17/11/2026, docs/planos/2026-11-17-opura-ceo.md) ────

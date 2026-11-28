@@ -15,7 +15,7 @@ import OpportunitiesTab from './OpportunitiesTab';
  * criar pergunta a org (OpportunitiesTab → useOrgWriteTarget).
  */
 interface Props {
-    profile?: { group?: string; role?: string } | null;
+    profile?: { group?: string; role?: string; email?: string } | null;
 }
 
 const OportunidadesModule: React.FC<Props> = ({ profile }) => {

@@ -569,11 +569,11 @@ const OrganizationUsers: React.FC<OrganizationUsersProps> = ({
     const isDevEmail = temAcessoTotal(userEmail);
     
     // O usuário é desenvolvedor?
-    const isDeveloper = currentProfile?.group === 'DESENVOLVEDOR' || isDevEmail;
+    const isDeveloper = isDevEmail;
     
     // O usuário é admin na organização?
     const memberSelf = members.find(m => m.email.toLowerCase() === userEmail);
-    const isAdmin = memberSelf?.role === 'admin' || isDeveloper || isDevEmail;
+    const isAdmin = memberSelf?.role === 'admin' || isDeveloper;
     // Quem pode promover a proprietário: proprietário e admin da organização (e o desenvolvedor) — mesma regra da RLS.
     const podePromoverProprietario = memberSelf?.role === 'owner' || memberSelf?.role === 'admin' || isDeveloper;
 

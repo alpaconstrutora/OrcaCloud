@@ -8,7 +8,8 @@ import { useStore } from '../../store/useStore';
 import { commercialService } from '../../services/commercialService';
 import { brokerService } from '../../services/brokerService';
 import { brokerPortalService } from '../../services/brokerPortalService';
-import { PropertyStatus, UserProfile, ProfileGroup } from '../../types';
+import { PropertyStatus, UserProfile } from '../../types';
+import { temAcessoTotal } from '../../lib/acessoTotal';
 import type { BrokerUnit, BrokerProposal, BrokerProfile, BrokerCommission } from '../../types';
 import { useOrgContext } from '../../hooks/useOrgContext';
 import type { PropertyDeal } from '../../types/imovib';
@@ -67,10 +68,8 @@ export function useBrokerPortal({ profile, activeTab = 'analytics', organization
     // isAdmin controla visibilidade de todo o chrome administrativo
     const isAdmin = !isPreview && (
         profile?.role === UserProfile.ADMIN ||
-        profile?.role === UserProfile.DEVELOPER ||
-        profile?.group === ProfileGroup.DEVELOPER ||
         profile?.role === 'ADMINISTRADOR' ||
-        profile?.group === 'DESENVOLVEDOR'
+        temAcessoTotal(profile?.email)
     );
 
     const [selectedOrgId, setSelectedOrgId] = useState<string | undefined>(initialOrgId || organizations[0]?.id);

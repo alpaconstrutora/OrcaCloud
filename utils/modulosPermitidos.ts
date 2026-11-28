@@ -36,7 +36,7 @@ function modulosDoUsuario({ activeEmpresa, profile, currentMember, activeOrg, is
     acessoTotal: isDevEmail,
   });
 
-  if (profile.group === 'DESENVOLVEDOR' || isDevEmail) {
+  if (isDevEmail) {
     return {
       obras: true, compras: true, financeiro: true, fiscal: true, rh: true, incorporacao: true, crm: true, estoque: true, broker_portal: true, pro: true, offices: true, reformas: true, quality: true, ecommerce: true, treinamentos: true, riscos: true, qualidade_siac: true, rentals: true, diretoria
     };
@@ -266,9 +266,9 @@ export function uniaoDeModulos(leituras: ModulosPermitidos[]): ModulosPermitidos
  */
 export function modulosPermitidosNoContexto(entrada: EntradaModulos & { organizations: Organization[]; email?: string | null }): ModulosPermitidos {
   const { organizations, email, ...base } = entrada;
-  if (base.activeOrg || base.profile.group === 'DESENVOLVEDOR' || base.isDevEmail) {
+  if (base.activeOrg || base.isDevEmail) {
     const m = modulosPermitidos(base);
-    // Diretoria fica fora do atalho do grupo DESENVOLVEDOR (vale a flag, utils/permissaoDiretoria.ts):
+    // Diretoria fica fora do atalho de acesso total (vale a flag, utils/permissaoDiretoria.ts):
     // em "Todas", sem membro ativo, vale a flag em alguma organização do usuário — a mesma conta do
     // guard do AppRouter (revisão de 17/11; antes o menu escondia e a rota abria).
     if (!base.activeOrg && !base.isDevEmail && !m.diretoria

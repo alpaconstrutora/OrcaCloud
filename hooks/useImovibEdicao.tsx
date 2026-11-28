@@ -80,19 +80,17 @@ export function travaDaEdicaoDeVersao(
  * uma da sua org), onde chamar o hook por linha violaria as regras dos Hooks.
  */
 export function useImovibPermissaoPorOrg(): (orgDoEstudo: string | null | undefined) => ImovibEdicao {
-    const group = useStore(s => s.currentProfile.group);
     const email = useStore(s => s.session?.user?.email);
     const organizations = useStore(s => s.organizations);
     return useMemo(() => {
         const emailLower = (email || '').toLowerCase();
-        // Pelo valor, como o guard de rota (AppRouter compara com 'DESENVOLVEDOR').
-        const desenvolvedor = String(group) === 'DESENVOLVEDOR' || temAcessoTotal(emailLower);
+        const desenvolvedor = temAcessoTotal(emailLower);
         return (orgDoEstudo) => {
             const org = orgDoEstudo ? organizations.find(o => o.id === orgDoEstudo) : undefined;
             const membro = org?.members?.find(m => (m.email || '').toLowerCase() === emailLower) || null;
             return avaliarEdicaoImovib({ desenvolvedor, orgCarregada: !!org?.members, membro: membro as MembroLido | null });
         };
-    }, [group, email, organizations]);
+    }, [email, organizations]);
 }
 
 /**
@@ -100,16 +98,15 @@ export function useImovibPermissaoPorOrg(): (orgDoEstudo: string | null | undefi
  * versão esquecida por outra pessoa (o banco confere igual em imovib_versao_descartar_edicao).
  */
 export function useImovibEhAdminDaOrg(orgDoEstudo: string | null | undefined): boolean {
-    const group = useStore(s => s.currentProfile.group);
     const email = useStore(s => s.session?.user?.email);
     const organizations = useStore(s => s.organizations);
     return useMemo(() => {
         const emailLower = (email || '').toLowerCase();
-        if (String(group) === 'DESENVOLVEDOR' || temAcessoTotal(emailLower)) return true;
+        if (temAcessoTotal(emailLower)) return true;
         const org = orgDoEstudo ? organizations.find(o => o.id === orgDoEstudo) : undefined;
         const membro = org?.members?.find(m => (m.email || '').toLowerCase() === emailLower);
         return membro?.role === 'admin' || membro?.role === 'owner';
-    }, [group, email, organizations, orgDoEstudo]);
+    }, [email, organizations, orgDoEstudo]);
 }
 
 /** Avalia a permissão de edição para o estudo da organização `orgDoEstudo`. */

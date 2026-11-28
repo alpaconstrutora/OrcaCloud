@@ -44,7 +44,8 @@ import { ToastProvider } from '../../components/ui/toast';
 import { ConfirmProvider } from '../../components/ui/confirm';
 
 const tiago = { id: 'i1', name: 'Tiago', email: null, organization_id: 'alpa' } as never;
-const gestor = { group: 'DESENVOLVEDOR', role: 'DEVELOPER' };
+// Gestor = acesso total pelo E-MAIL (lib/acessoTotal.ts) — o grupo de login não dá poder (28/11/2026).
+const gestor = { group: 'DESENVOLVEDOR', role: 'DEVELOPER', email: 'desenvolvedor@alpaconstrutora.com.br' };
 const montar = (organizationId?: string) => render(
     <ToastProvider><ConfirmProvider>
         <InvestorDashboard settings={{} as never} organizationId={organizationId} investorProfile={tiago} profile={gestor} activeTab="opportunities" />

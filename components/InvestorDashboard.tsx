@@ -45,7 +45,7 @@ interface InvestorDashboardProps {
     settings: ProjectSettings;
     organizationId?: string;
     budget?: BudgetEntry[];
-    profile?: { group: string; role: string };
+    profile?: { group: string; role: string; email?: string };
     investorProfile?: Investor | null;
     onUpdateSettings?: (settings: ProjectSettings) => void;
     /** Oculta chrome de admin (prévia mobile e rota pública por token). */

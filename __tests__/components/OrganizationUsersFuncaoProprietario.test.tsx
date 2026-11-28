@@ -66,8 +66,13 @@ describe('coluna Função — exibição', () => {
 });
 
 describe('coluna Função — quem pode promover a proprietário', () => {
+    it('grupo de login DESENVOLVEDOR sem acesso total NÃO ganha a opção (28/11/2026: poder vem do e-mail)', () => {
+        const { container } = montar('bia@exemplo.com', true);
+        expect(opcoes(selectDaLinha(container, 'Ana'))).toEqual(['admin', 'member', 'viewer']);
+    });
+
     it('proprietário, admin e desenvolvedor veem a opção em todas as linhas', () => {
-        for (const [quem, dev] of [['dono@exemplo.com', false], ['ana@exemplo.com', false], ['qualquer@exemplo.com', true]] as const) {
+        for (const [quem, dev] of [['dono@exemplo.com', false], ['ana@exemplo.com', false], ['desenvolvedor@alpaconstrutora.com.br', false]] as const) {
             const { container, unmount } = montar(quem, dev);
             expect(opcoes(selectDaLinha(container, 'Bia'))).toEqual(['owner', 'admin', 'member', 'viewer']);
             unmount();

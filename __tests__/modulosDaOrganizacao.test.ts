@@ -129,13 +129,13 @@ describe('guard de rota', () => {
         const router = fs.readFileSync(path.resolve(__dirname, '../components/AppRouter.tsx'), 'utf8');
         const corpo = router.slice(router.indexOf('const isModuleAllowed'));
         expect(corpo.indexOf('moduloLigadoNaOrg(activeOrg, matrixKey)')).toBeGreaterThan(-1);
-        expect(corpo.indexOf('moduloLigadoNaOrg(activeOrg, matrixKey)')).toBeLessThan(corpo.indexOf("currentProfile.group === 'DESENVOLVEDOR' || isDevEmail) return true"));
+        expect(corpo.indexOf('moduloLigadoNaOrg(activeOrg, matrixKey)')).toBeLessThan(corpo.indexOf('if (isDevEmail) return true'));
         expect(router).toMatch(/moduloDaTela\(activeView\)/);
     });
 });
 
 describe('catálogo do painel', () => {
-    const chavesDoMenu = Object.keys(modulosPermitidos({ activeEmpresa: null, profile: { group: 'DESENVOLVEDOR' }, currentMember: null, activeOrg: undefined, isDevEmail: false }));
+    const chavesDoMenu = Object.keys(modulosPermitidos({ activeEmpresa: null, profile: { group: 'DESENVOLVEDOR' }, currentMember: null, activeOrg: undefined, isDevEmail: true }));
 
     it('toda chave do painel é uma chave real do menu', () => {
         for (const m of MODULOS_DA_ORGANIZACAO) expect(chavesDoMenu).toContain(m.chave);

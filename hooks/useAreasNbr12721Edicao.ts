@@ -54,14 +54,13 @@ export function avaliarEdicaoAreasNbr12721(args: { desenvolvedor: boolean; orgCa
 
 /** Avalia a permissão para o estudo da organização `orgDoEstudo`. */
 export function useAreasNbr12721PodeEditar(orgDoEstudo: string | null | undefined): AreasNbr12721Edicao {
-  const group = useStore((s) => s.currentProfile.group);
   const email = useStore((s) => s.session?.user?.email);
   const organizations = useStore((s) => s.organizations);
   return useMemo(() => {
     const emailLower = (email || '').toLowerCase();
-    const desenvolvedor = String(group) === 'DESENVOLVEDOR' || temAcessoTotal(emailLower);
+    const desenvolvedor = temAcessoTotal(emailLower);
     const org = orgDoEstudo ? organizations.find((o) => o.id === orgDoEstudo) : undefined;
     const membro = org?.members?.find((m) => (m.email || '').toLowerCase() === emailLower) || null;
     return avaliarEdicaoAreasNbr12721({ desenvolvedor, orgCarregada: !!org?.members, membro: membro as MembroLido | null });
-  }, [group, email, organizations, orgDoEstudo]);
+  }, [email, organizations, orgDoEstudo]);
 }

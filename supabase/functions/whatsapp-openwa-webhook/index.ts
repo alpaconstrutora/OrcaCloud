@@ -119,6 +119,7 @@ interface Envelope {
 interface Conexao {
     id: string;
     estado: string | null;
+    estado_bruto: string | null;
     numero_exibicao: string | null;
 }
 
@@ -460,7 +461,11 @@ async function processarSessao(admin: Admin, env: Envelope, conexao: Conexao): P
     const { error } = await admin.from('wa_conexoes').update(mudanca).eq('id', conexao.id);
     if (error) falha('gravar o estado da conexão', error);
 
-    if (deveAvisarDesconexao({ evento: env.event, anterior: conexao.estado, novo: plano.estado })) {
+    if (deveAvisarDesconexao({
+        evento: env.event,
+        anterior: conexao.estado, anteriorBruto: conexao.estado_bruto,
+        novo: plano.estado, novoBruto: plano.estadoBruto,
+    })) {
         await avisarSuperadmins(admin, conexao, plano.motivo);
     }
     return { estado: plano.estado };
@@ -495,7 +500,7 @@ serve(async (req: Request) => {
     });
 
     const { data: conexao, error: eCon } = await admin
-        .from('wa_conexoes').select('id, estado, numero_exibicao').eq('sessao_remota', env.sessionId).maybeSingle();
+        .from('wa_conexoes').select('id, estado, estado_bruto, numero_exibicao').eq('sessao_remota', env.sessionId).maybeSingle();
     if (eCon) {
         console.error(LOG, 'leitura da conexão falhou:', eCon.code, eCon.message);
         return json({ error: 'Erro ao ler a conexão.' }, 500);

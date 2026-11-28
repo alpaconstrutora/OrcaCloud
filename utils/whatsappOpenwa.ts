@@ -765,13 +765,31 @@ export function estadoDoEventoDeSessao(
 }
 
 /**
- * Avisa os superadmins que o número caiu? Quando o estado vira `desconectado`
- * — ou quando o evento é a própria desconexão, mesmo com o estado já
- * `desconectado` (o "vivo" do worker pode ter gravado antes de o evento chegar).
- * Repetição em sequência é contida por quem chama (janela de minutos).
+ * `initializing` é passagem, não queda: o OpenWA passa por ele ao reconectar
+ * sozinho (queda 408 que volta em segundos) e a cada QR novo enquanto espera a
+ * leitura (~2 min 43 s). Grava-se como `desconectado`, mas não avisa ninguém —
+ * em 28/11 isso gerou um aviso a cada ~11 min sem nenhuma queda nova.
  */
-export function deveAvisarDesconexao(a: { evento: string; anterior: string | null; novo: EstadoConexao }): boolean {
-    return a.novo === 'desconectado' && (a.evento === 'session.disconnected' || a.anterior !== 'desconectado');
+function quedaDeFato(estado: string | null, estadoBruto: string | null): boolean {
+    return estado === 'desconectado' && (estadoBruto ?? '').trim().toLowerCase() !== 'initializing';
+}
+
+/**
+ * Avisa os superadmins que o número caiu? Só em queda DE FATO (`desconectado`
+ * que não seja `initializing`): quando ela começa, ou quando o evento é a
+ * própria desconexão, mesmo já `desconectado` (o "vivo" do worker pode ter
+ * gravado antes de o evento chegar). Repetição em sequência é contida por quem
+ * chama (janela de minutos).
+ */
+export function deveAvisarDesconexao(a: {
+    evento: string;
+    anterior: string | null;
+    anteriorBruto: string | null;
+    novo: EstadoConexao;
+    novoBruto: string | null;
+}): boolean {
+    if (!quedaDeFato(a.novo, a.novoBruto)) return false;
+    return a.evento === 'session.disconnected' || !quedaDeFato(a.anterior, a.anteriorBruto);
 }
 
 const IDADE_MAXIMA_DO_EVENTO_MS = 7 * 86400_000;

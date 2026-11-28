@@ -7,8 +7,8 @@
 // Locações nunca se sobrescrevem. Ver migration 20270815000003.
 import React from 'react';
 import {
-  Loader2, Unlink, RefreshCw, Upload, KeyRound,
-  AlertCircle, Building2, ArrowRightLeft,
+  Loader2, Unlink, Upload, KeyRound,
+  AlertCircle, ArrowRightLeft,
 } from 'lucide-react';
 import { supabase } from '../../lib/supabase';
 import { empreendimentoService, buildCommercialAddressFields } from '../../services/empreendimentoService';
@@ -57,9 +57,7 @@ export const EspelhoLocacoesTab: React.FC<Props> = ({ empreendimento: e, estrutu
   const [commSnaps, setCommSnaps] = React.useState<Record<string, CommercialSnap>>({});
   const [loading, setLoading] = React.useState(true);
   const [busyId, setBusyId] = React.useState<string | null>(null);
-  const [syncingAddress, setSyncingAddress] = React.useState(false);
   const [publishingAll, setPublishingAll] = React.useState(false);
-  const [regrouping, setRegrouping] = React.useState(false);
   const [syncingAll, setSyncingAll] = React.useState(false);
   const [orphanIds, setOrphanIds] = React.useState<Set<string>>(new Set());
   // §13: toast no lugar de alert() nativo
@@ -152,23 +150,6 @@ export const EspelhoLocacoesTab: React.FC<Props> = ({ empreendimento: e, estrutu
     } finally { setBusyId(null); }
   };
 
-  const handleRegroup = async () => {
-    if (!await confirm({
-      title: 'Agrupar unidades em Locações?',
-      message: 'Todas as unidades publicadas serão reagrupadas sob o edifício de locação do empreendimento.',
-      confirmLabel: 'Agrupar',
-    })) return;
-    setRegrouping(true);
-    try {
-      const buildingId = await empreendimentoService.ensureCommercialRentalBuilding(e, organizationId);
-      const n = await empreendimentoService.regroupRentalUnits(e.id, organizationId, buildingId);
-      await load();
-      notify(n > 0 ? `${n} unidade(s) reagrupada(s) sob o edifício.` : 'Todas as unidades já estavam agrupadas.');
-    } catch (err: any) {
-      notify(`Erro ao reagrupar: ${err.message}`, 'error');
-    } finally { setRegrouping(false); }
-  };
-
   const handleUnlink = async (unit: UnitWithTower) => {
     if (!await confirm({
       title: `Desvincular "${unit.name}"?`,
@@ -228,29 +209,6 @@ export const EspelhoLocacoesTab: React.FC<Props> = ({ empreendimento: e, estrutu
     } catch (err: any) {
       notify(`Erro ao sincronizar: ${err.message}`, 'error');
     } finally { setSyncingAll(false); }
-  };
-
-  const handleSyncAddress = async () => {
-    const linked = units.filter(u => u.rental_property_id && commSnaps[u.rental_property_id!]);
-    const addressFields = buildCommercialAddressFields(e);
-    if (!linked.length && !e.commercial_rental_building_id) { notify('Nenhuma unidade publicada em Locações.', 'error'); return; }
-    if (!await confirm({
-      title: 'Atualizar endereço em Locações?',
-      message: `${linked.length} imóvel(eis) + o edifício-pai passarão a usar:\n"${addressFields.address}"`,
-      confirmLabel: 'Atualizar',
-      variant: 'warning',
-    })) return;
-    setSyncingAddress(true);
-    try {
-      const ids = [
-        ...(e.commercial_rental_building_id ? [e.commercial_rental_building_id] : []),
-        ...linked.map(u => u.rental_property_id!),
-      ];
-      await supabase.from('commercial_properties').update(addressFields).in('id', ids);
-      notify(`Endereço atualizado em ${ids.length} imóvel(eis).`);
-    } catch (err: any) {
-      notify(`Erro ao atualizar endereço: ${err.message}`, 'error');
-    } finally { setSyncingAddress(false); }
   };
 
   const handlePublishAll = async () => {
@@ -336,24 +294,6 @@ export const EspelhoLocacoesTab: React.FC<Props> = ({ empreendimento: e, estrutu
             </p>
           </div>
           <div className="flex items-center gap-2 flex-wrap justify-end">
-            <button
-              onClick={handleSyncAddress}
-              disabled={syncingAddress || linkedCount === 0}
-              className="flex items-center gap-1.5 h-9 px-3.5 rounded-[6px] bg-gray-50 hover:bg-gray-100 text-gray-600 border border-gray-200 font-medium text-[13px] transition-all active:scale-95 disabled:opacity-40"
-              title="Propaga o endereço atual do empreendimento para todos os imóveis publicados em Locações"
-            >
-              {syncingAddress ? <Loader2 className="w-[15px] h-[15px] animate-spin" /> : <RefreshCw className="w-[15px] h-[15px]" />}
-              Sync endereço
-            </button>
-            <button
-              onClick={handleRegroup}
-              disabled={regrouping || linkedCount === 0}
-              className="flex items-center gap-1.5 h-9 px-3.5 rounded-[6px] bg-gray-50 hover:bg-gray-100 text-gray-600 border border-gray-200 font-medium text-[13px] transition-all active:scale-95 disabled:opacity-40"
-              title="Agrupa as unidades publicadas sob o edifício de locação do empreendimento"
-            >
-              {regrouping ? <Loader2 className="w-[15px] h-[15px] animate-spin" /> : <Building2 className="w-[15px] h-[15px]" />}
-              Reagrupar
-            </button>
             <button
               onClick={handleSyncFromRental}
               disabled={syncingAll || linkedCount === 0}

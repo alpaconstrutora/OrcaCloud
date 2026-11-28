@@ -5,8 +5,8 @@
 import React from 'react';
 import TableSwitch from '../ui/TableSwitch';
 import {
-  Loader2, Unlink, RefreshCw, Upload, TrendingUp,
-  AlertCircle, ArrowRightLeft, Building2, MoveHorizontal, ArrowUp, ArrowDown, ArrowUpDown,
+  Loader2, Unlink, Upload, TrendingUp,
+  AlertCircle, ArrowRightLeft, MoveHorizontal, ArrowUp, ArrowDown, ArrowUpDown,
 } from 'lucide-react';
 import { AgruparControles, LinhaDeGrupo } from '../ui/Agrupamento';
 import { useAgrupamento } from '../../hooks/useAgrupamento';
@@ -80,9 +80,7 @@ export const EspelhoVendasTab: React.FC<Props> = ({ empreendimento: e, estrutura
   const [loading, setLoading] = React.useState(true);
   const [busyId, setBusyId] = React.useState<string | null>(null);
   const [syncingAll, setSyncingAll] = React.useState(false);
-  const [syncingAddress, setSyncingAddress] = React.useState(false);
   const [publishingAll, setPublishingAll] = React.useState(false);
-  const [regrouping, setRegrouping] = React.useState(false);
   const [orphanIds, setOrphanIds] = React.useState<Set<string>>(new Set());
   // Coluna "Publicar": o switch é o estado DESEJADO de publicação, não uma seleção.
   // Ligado = deve estar no Comercial. A cada carga ele parte do estado real do banco;
@@ -198,23 +196,6 @@ export const EspelhoVendasTab: React.FC<Props> = ({ empreendimento: e, estrutura
   };
 
   // Reagrupa unidades já publicadas que estão soltas (sem parent_id) sob o edifício-pai.
-  const handleRegroup = async () => {
-    if (!await confirm({
-      title: 'Agrupar unidades no Comercial?',
-      message: 'Todas as unidades publicadas serão reagrupadas sob o edifício do empreendimento no Comercial.',
-      confirmLabel: 'Agrupar',
-    })) return;
-    setRegrouping(true);
-    try {
-      const buildingId = await empreendimentoService.ensureCommercialBuilding(e, organizationId);
-      const n = await empreendimentoService.regroupCommercialUnits(e.id, organizationId, buildingId);
-      await load();
-      notify(n > 0 ? `${n} unidade(s) reagrupada(s) sob o edifício.` : 'Todas as unidades já estavam agrupadas no edifício.');
-    } catch (err: any) {
-      notify(`Erro ao reagrupar: ${err.message}`, 'error');
-    } finally { setRegrouping(false); }
-  };
-
   const handleUnlink = async (unit: UnitWithTower) => {
     if (!await confirm({
       title: `Desvincular "${unit.name}"?`,
@@ -282,29 +263,6 @@ export const EspelhoVendasTab: React.FC<Props> = ({ empreendimento: e, estrutura
   // concatenada) para o edifício-pai + todas as properties vinculadas. Útil quando o
   // endereço do empreendimento muda depois da publicação inicial (normalmente isso já
   // acontece automático via empreendimentoService.update — este botão é o fallback manual).
-  const handleSyncAddress = async () => {
-    const linked = units.filter(u => u.commercial_property_id && commSnaps[u.commercial_property_id!]);
-    const addressFields = buildCommercialAddressFields(e);
-    if (!linked.length && !e.commercial_building_id) { notify('Nenhuma unidade publicada no Comercial.', 'error'); return; }
-    if (!await confirm({
-      title: 'Atualizar endereço no Comercial?',
-      message: `${linked.length} imóvel(eis) + o edifício-pai passarão a usar:\n"${addressFields.address}"`,
-      confirmLabel: 'Atualizar',
-      variant: 'warning',
-    })) return;
-    setSyncingAddress(true);
-    try {
-      const ids = [
-        ...(e.commercial_building_id ? [e.commercial_building_id] : []),
-        ...linked.map(u => u.commercial_property_id!),
-      ];
-      await supabase.from('commercial_properties').update(addressFields).in('id', ids);
-      notify(`Endereço atualizado em ${ids.length} imóvel(eis).`);
-    } catch (err: any) {
-      notify(`Erro ao atualizar endereço: ${err.message}`, 'error');
-    } finally { setSyncingAddress(false); }
-  };
-
   // Aplica a coluna "Publicar": publica/reexibe o que foi ligado e oculta o que foi
   // desligado. Ocultar NUNCA desvincula nem exclui — o vínculo fica, então ligar de
   // volta sobrescreve a MESMA property em vez de criar outra no Comercial.
@@ -632,24 +590,6 @@ export const EspelhoVendasTab: React.FC<Props> = ({ empreendimento: e, estrutura
         <div className="flex items-center justify-between mb-4 gap-3 flex-wrap">
           <h3 className="font-black text-gray-800 text-sm">Status das unidades</h3>
           <div className="flex items-center gap-2 flex-wrap justify-end">
-            <button
-              onClick={handleSyncAddress}
-              disabled={syncingAddress || linkedCount === 0}
-              className="flex items-center gap-1.5 h-9 px-3.5 rounded-[6px] bg-gray-50 hover:bg-gray-100 text-gray-600 border border-gray-200 font-medium text-[13px] transition-all active:scale-95 disabled:opacity-40"
-              title="Propaga o endereço atual do empreendimento para todos os imóveis publicados no Comercial"
-            >
-              {syncingAddress ? <Loader2 className="w-[15px] h-[15px] animate-spin" /> : <RefreshCw className="w-[15px] h-[15px]" />}
-              Sync endereço
-            </button>
-            <button
-              onClick={handleRegroup}
-              disabled={regrouping || linkedCount === 0}
-              className="flex items-center gap-1.5 h-9 px-3.5 rounded-[6px] bg-gray-50 hover:bg-gray-100 text-gray-600 border border-gray-200 font-medium text-[13px] transition-all active:scale-95 disabled:opacity-40"
-              title="Agrupa as unidades publicadas sob o edifício do empreendimento no Comercial"
-            >
-              {regrouping ? <Loader2 className="w-[15px] h-[15px] animate-spin" /> : <Building2 className="w-[15px] h-[15px]" />}
-              Reagrupar
-            </button>
             <button
               onClick={handleSyncFromCommercial}
               disabled={syncingAll || linkedCount === 0}

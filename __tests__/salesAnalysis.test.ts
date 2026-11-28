@@ -324,6 +324,19 @@ describe('vgvDoEspelho (D6): a regra da Análise no Espelho do empreendimento', 
         expect(r.vgvTotal).toBe(480_000 + 400_000 + 660_000);
     });
 
+    it('unidade publicada sem preço no cadastro: vale o preço do Comercial (Garden, 28/11/2026); sem vínculo, o da unidade', () => {
+        const semPreco: UnidadeDoEspelho[] = [
+            { id: 'u102', status: 'RESERVADO', price: null, commercial_property_id: '102' }, // Comercial: 400 mil
+            { id: 'u103', status: 'DISPONIVEL', price: 0, commercial_property_id: '103' },   // Comercial: 450 mil
+            { id: 'u202', status: 'DISPONIVEL', price: 90_000, commercial_property_id: '202' }, // Comercial sem preço: fica o da unidade
+            { id: 'n2', status: 'DISPONIVEL', price: 210_000 },
+        ];
+        const r = vgvDoEspelho(semPreco, deals, properties);
+        expect(r.reservado).toEqual({ count: 1, value: 400_000 });
+        expect(r.disponivel).toEqual({ count: 3, value: 450_000 + 90_000 + 210_000 });
+        expect(r.vgvTotal).toBe(400_000 + 750_000);
+    });
+
     it('comparativoDoVgv: diferença sobre o estudo e % vendido', () => {
         const r = comparativoDoVgv(2_000_000, vgvDoEspelho(unidades, deals, properties));
         expect(r).toMatchObject({ estudo: 2_000_000, espelho: 1_540_000, vendido: 480_000, aVender: 1_060_000, diferenca: -460_000 });

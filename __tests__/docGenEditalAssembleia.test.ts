@@ -15,7 +15,7 @@ import {
 } from '../services/docGen/contextoAssembleia';
 import { montarDocDefinition } from '../services/docGen/motorRender';
 import {
-    INSTRUCOES_VOTO, REGRA_IMPEDIMENTO, REGRA_INSTALACAO, ROTULO_FORMA_DE_VOTO, dataHoraBrasilia, formaDaAssembleia,
+    INSTRUCOES_VOTO, REGRA_IMPEDIMENTO, REGRA_INSTALACAO, REGRA_QUORUM, ROTULO_FORMA_DE_VOTO, dataHoraBrasilia, formaDaAssembleia,
 } from '../utils/assembleiaTextos';
 import { LAYOUT_PADRAO, type DocTipTap } from '../types/docGen';
 import type { Empreendimento } from '../types/empreendimento';
@@ -121,13 +121,14 @@ describe('edital · tabelas dinâmicas', () => {
     const pauta = FONTE_POR_ID['assembleia_pauta'];
     const candidaturas = FONTE_POR_ID['assembleia_candidaturas'];
 
-    it('pauta: #, item, forma de voto e quórum, na ordem da pauta', () => {
+    it('pauta: #, item, forma de voto e quórum (rótulo — regra legal, como no edital antigo), na ordem da pauta', () => {
         const t = pauta.montar(ctxDoEdital());
         expect(t.colunas).toEqual(['#', 'Item', 'Forma de voto', 'Quórum']);
         expect(t.linhas).toEqual([
-            ['1', 'Instalação do condomínio — Aprovar a instalação', 'Sim / Não / Abstenção', '2/3 dos condôminos'],
-            ['2', 'Eleição do síndico', 'Escolha entre os candidatos/chapas', 'Maioria dos presentes'],
+            ['1', 'Instalação do condomínio — Aprovar a instalação', 'Sim / Não / Abstenção', `2/3 dos condôminos — ${REGRA_QUORUM.DOIS_TERCOS}`],
+            ['2', 'Eleição do síndico', 'Escolha entre os candidatos/chapas', `Maioria dos presentes — ${REGRA_QUORUM.MAIORIA_PRESENTES}`],
         ]);
+        expect(t.linhas[0][3]).toContain('CC arts. 1.341 I, 1.342 e 1.351');
         expect(t.vazia).toBeNull();
         expect(ROTULO_FORMA_DE_VOTO.ESCOLHA).toBe('Escolha entre os candidatos/chapas');
         expect(ROTULO_FORMA_DE_VOTO.APROVACAO).toBe('Sim / Não / Abstenção');
@@ -138,6 +139,12 @@ describe('edital · tabelas dinâmicas', () => {
         expect(t.colunas).toEqual(['Cargo', 'Candidatos']);
         expect(t.linhas).toEqual([['Eleição do síndico', 'Chapa 1 — Ana · Chapa 2 — Bruno']]);
         expect(t.vazia).toBeNull();
+    });
+
+    it('candidaturas: opção vazia ou só espaços não vira candidato', () => {
+        const comBranco = [{ ...itens[0], opcoes: ['  Chapa 1 — Ana ', '   ', '', 'Chapa 2 — Bruno'] }];
+        const t = candidaturas.montar({ ...contextoDaAssembleia({ assembleia, itens: comBranco }) });
+        expect(t.linhas).toEqual([['Eleição do síndico', 'Chapa 1 — Ana · Chapa 2 — Bruno']]);
     });
 
     it('pauta só de aprovação: candidaturas vazia com o motivo', () => {

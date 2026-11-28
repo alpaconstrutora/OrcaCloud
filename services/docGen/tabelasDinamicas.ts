@@ -1,7 +1,7 @@
 import type { DocGenTipoDocumental, DocTipTap, NoTipTap } from '../../types/docGen';
 import type { ContextoDoc } from './catalogoCampos';
 import { dataCurta } from './dataExtenso';
-import { ROTULO_FORMA_DE_VOTO, ROTULO_QUORUM } from '../../utils/assembleiaTextos';
+import { REGRA_QUORUM, ROTULO_FORMA_DE_VOTO, ROTULO_QUORUM } from '../../utils/assembleiaTextos';
 
 /**
  * Tabelas dinâmicas dos modelos (F6 — Fase 3). O modelo guarda só a FONTE
@@ -123,7 +123,7 @@ export const FONTES_TABELA_EDITAL_ASSEMBLEIA: FonteTabela[] = [
     {
         id: 'assembleia_pauta',
         rotulo: 'Pauta da assembleia (ordem do dia)',
-        descricao: 'Número, item (com a descrição), forma de voto e quórum de cada item da pauta.',
+        descricao: 'Número, item (com a descrição), forma de voto e quórum (com a regra legal) de cada item da pauta.',
         tipos: ['EDITAL_ASSEMBLEIA'],
         montar: ctx => {
             const col = ['#', 'Item', 'Forma de voto', 'Quórum'];
@@ -136,7 +136,8 @@ export const FONTES_TABELA_EDITAL_ASSEMBLEIA: FonteTabela[] = [
                     String(i + 1),
                     texto(it.descricao) ? `${texto(it.titulo)} — ${texto(it.descricao)}` : texto(it.titulo),
                     ROTULO_FORMA_DE_VOTO[it.tipo] ?? '',
-                    ROTULO_QUORUM[it.quorum] ?? '',
+                    // Rótulo + regra legal, como o edital antigo (montarEdital: quorum + regraQuorum).
+                    [ROTULO_QUORUM[it.quorum], REGRA_QUORUM[it.quorum]].filter(Boolean).join(' — '),
                 ]),
                 vazia: a.itens.length ? null : 'Nenhum item na pauta.',
             };

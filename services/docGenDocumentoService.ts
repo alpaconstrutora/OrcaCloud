@@ -22,7 +22,7 @@ import type {
 const COLUNAS = [
     'id', 'organization_id', 'company_id', 'modelo_id', 'modelo_versao', 'tipo_documental', 'status', 'numero', 'assunto',
     'data_documento', 'cidade', 'department_id', 'destinatario_tipo', 'destinatario_id', 'destinatario_snapshot',
-    'project_id', 'empreendimento_id', 'contract_id', 'client_id', 'supplier_id', 'valores', 'conteudo', 'signatarios',
+    'project_id', 'empreendimento_id', 'contract_id', 'client_id', 'supplier_id', 'assembleia_id', 'valores', 'conteudo', 'signatarios',
     'anexos', 'documento_relacionado_id', 'resposta_esperada_ate', 'anexos_no_pdf', 'versao', 'ged_document_id', 'ged_version_id',
     'emitido_por', 'emitido_em', 'approval_status', 'approval_chain', 'approval_required_levels',
     'created_by', 'created_at', 'updated_at',
@@ -32,7 +32,7 @@ const COLUNAS = [
 const COLUNAS_LISTA = [
     'id', 'organization_id', 'company_id', 'modelo_id', 'modelo_versao', 'tipo_documental', 'status', 'numero', 'assunto',
     'data_documento', 'cidade', 'department_id', 'destinatario_tipo', 'destinatario_id', 'destinatario_snapshot',
-    'project_id', 'empreendimento_id', 'contract_id', 'client_id', 'supplier_id', 'signatarios', 'anexos',
+    'project_id', 'empreendimento_id', 'contract_id', 'client_id', 'supplier_id', 'assembleia_id', 'signatarios', 'anexos',
     'documento_relacionado_id', 'resposta_esperada_ate', 'anexos_no_pdf', 'versao', 'ged_document_id', 'ged_version_id', 'emitido_por', 'emitido_em',
     'approval_status', 'approval_chain', 'approval_required_levels', 'created_by', 'created_at', 'updated_at',
 ].join(', ');
@@ -51,6 +51,8 @@ function normalizar(row: Record<string, unknown>): DocGenDocumento {
         approval_chain: Array.isArray(row.approval_chain) ? (row.approval_chain as DocGenDocumento['approval_chain']) : [],
         approval_required_levels: Number(row.approval_required_levels) || 1,
         anexos_no_pdf: row.anexos_no_pdf === true,
+        // Edital de assembleia: o vínculo vem do banco (criar pela RPC); payloadDe nunca o grava.
+        assembleia_id: (row.assembleia_id as string | null | undefined) ?? null,
     };
 }
 

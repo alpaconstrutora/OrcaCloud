@@ -9,6 +9,7 @@ import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 
 const m = vi.hoisted(() => ({
     tabelas: [] as string[],
+    selects: [] as { tabela: string; colunas: string }[],
     linhas: {} as Record<string, unknown>,
 }));
 
@@ -16,7 +17,8 @@ vi.mock('../lib/supabase', () => {
     const construtor = (tabela: string) => {
         m.tabelas.push(tabela);
         const b: Record<string, unknown> = {};
-        for (const op of ['select', 'eq', 'order', 'in', 'neq', 'limit']) b[op] = () => b;
+        for (const op of ['eq', 'order', 'in', 'neq', 'limit']) b[op] = () => b;
+        b.select = (colunas: string) => { m.selects.push({ tabela, colunas }); return b; };
         const resposta = () => ({ data: m.linhas[tabela] ?? null, error: null });
         b.maybeSingle = () => Promise.resolve(resposta());
         b.single = () => Promise.resolve(resposta());
@@ -31,6 +33,7 @@ vi.mock('../services/supplierService', () => ({ supplierService: { getById: vi.f
 vi.mock('../services/investorService', () => ({ investorService: {} }));
 vi.mock('../services/laborService', () => ({ laborService: {} }));
 vi.mock('../services/organizationService', () => ({ organizationService: {} }));
+vi.mock('../services/approvalService', () => ({ approvalService: {} }));
 vi.mock('../services/empreendimentoService', () => ({
     empreendimentoService: {
         getById: vi.fn(async () => ({
@@ -42,6 +45,8 @@ vi.mock('../services/empreendimentoService', () => ({
 }));
 
 import { montarContexto, type DepsContexto } from '../services/docGen/resolverContexto';
+import { docGenDocumentoService, rascunhoDoDocumento } from '../services/docGenDocumentoService';
+import { empreendimentoService } from '../services/empreendimentoService';
 import { resolverTodos } from '../services/docGen/catalogoCampos';
 import { FONTE_POR_ID } from '../services/docGen/tabelasDinamicas';
 import type { DocGenDocumentoRascunho } from '../types/docGen';
@@ -65,6 +70,8 @@ const edital = {
 
 beforeEach(() => {
     m.tabelas = [];
+    m.selects = [];
+    vi.mocked(empreendimentoService.getById).mockClear();
     m.linhas = {
         condominio_assembleias: {
             id: 'a1', organization_id: 'o1', empreendimento_id: 'e1', tipo: 'AGO', titulo: 'Instalação',
@@ -88,12 +95,18 @@ describe('montarContexto × assembleia', () => {
         expect(resolverTodos(ctx)['assembleia.titulo']).toBe('');
     });
 
+    it('ofício com assembleia_id (incoerente; o CHECK da E1 recusa): quem decide é o tipo — não lê assembleia', async () => {
+        const ctx = await montarContexto({ ...base, assembleia_id: 'a1' } as DocGenDocumentoRascunho, deps);
+        expect(ctx.assembleia ?? null).toBeNull();
+        expect(m.tabelas).toEqual([]);
+    });
+
     it('edital (com assembleia_id): carrega assembleia + pauta, variáveis e tabelas resolvem', async () => {
         const ctx = await montarContexto(edital, deps);
-        expect(m.tabelas).toEqual(expect.arrayContaining(['condominio_assembleias', 'condominio_assembleia_itens']));
-        // Só assembleia e pauta: unidades e votos não entram no edital.
-        expect(m.tabelas).not.toContain('condominio_assembleia_unidades');
-        expect(m.tabelas).not.toContain('condominio_assembleia_votos');
+        // Exatamente 2 consultas (assembleia e pauta — nem unidades, nem votos) + 1 leitura do condomínio.
+        expect(m.tabelas).toEqual(['condominio_assembleias', 'condominio_assembleia_itens']);
+        expect(empreendimentoService.getById).toHaveBeenCalledTimes(1);
+        expect(empreendimentoService.getById).toHaveBeenCalledWith('e1');
         expect(ctx.assembleia?.itens.map(i => i.ordem)).toEqual([1, 2]);
         const v = resolverTodos(ctx);
         expect(v['assembleia.titulo']).toBe('Instalação');
@@ -111,6 +124,44 @@ describe('montarContexto × assembleia', () => {
         const ctx = await montarContexto(edital, deps);
         expect(ctx.documento?.data).toBe('2026-11-27');
         expect(resolverTodos(ctx)['assembleia.data_emissao']).toBe('27/11/2026');
+    });
+
+    it('edital SEM assembleia_id: erro claro, não um edital com [[assembleia.*]]', async () => {
+        await expect(montarContexto({ ...edital, assembleia_id: null } as DocGenDocumentoRascunho, deps))
+            .rejects.toThrow(/Edital sem assembleia vinculada/);
+        await expect(montarContexto({ ...edital, assembleia_id: undefined } as DocGenDocumentoRascunho, deps))
+            .rejects.toThrow(/Edital sem assembleia vinculada/);
+    });
+
+    it('edital cujo condomínio não se lê: erro claro (o ofício segue sem empreendimento, como antes)', async () => {
+        vi.mocked(empreendimentoService.getById).mockRejectedValueOnce(new Error('Failed to fetch empreendimento: rede'));
+        await expect(montarContexto(edital, deps)).rejects.toThrow(/Condomínio do edital não encontrado/);
+        vi.mocked(empreendimentoService.getById).mockRejectedValueOnce(new Error('Failed to fetch empreendimento: rede'));
+        const oficio = await montarContexto({ ...base, empreendimento_id: 'e1' } as DocGenDocumentoRascunho, deps);
+        expect(oficio.empreendimento).toBeNull();
+    });
+
+    it('caminho real do app: get() → rascunhoDoDocumento → montarContexto carrega a assembleia', async () => {
+        m.linhas.doc_gen_documentos = {
+            ...edital, id: 'd1', status: 'RASCUNHO', numero: null, versao: 1, approval_status: 'RASCUNHO', approval_chain: [],
+            approval_required_levels: 1, created_at: '2026-11-27T10:00:00Z', updated_at: '2026-11-27T10:00:00Z',
+        };
+        const doc = await docGenDocumentoService.get('d1');
+        expect(m.selects.find(x => x.tabela === 'doc_gen_documentos')!.colunas.split(', ')).toContain('assembleia_id');
+        expect(doc!.assembleia_id).toBe('a1');
+        const rascunho = rascunhoDoDocumento(doc!);
+        expect(rascunho.assembleia_id).toBe('a1');
+        m.tabelas = [];
+        const ctx = await montarContexto(rascunho, deps);
+        expect(m.tabelas).toEqual(['condominio_assembleias', 'condominio_assembleia_itens']);
+        expect(resolverTodos(ctx)['assembleia.titulo']).toBe('Instalação');
+    });
+
+    it('a lista também traz assembleia_id (a E4 acha o edital da assembleia pela lista); ofício antigo sem a coluna vira null', async () => {
+        m.linhas.doc_gen_documentos = [{ ...edital, id: 'd1' }, { ...base, id: 'd2' }];
+        const lista = await docGenDocumentoService.list('o1');
+        expect(m.selects.find(x => x.tabela === 'doc_gen_documentos')!.colunas.split(', ')).toContain('assembleia_id');
+        expect(lista.map(d => d.assembleia_id)).toEqual(['a1', null]);
     });
 
     it('edital cuja assembleia não volta (apagada / sem acesso): erro claro, não um edital em branco', async () => {

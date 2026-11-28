@@ -259,13 +259,18 @@ async function carregarAssembleiaDoEdital(assembleiaId: string): Promise<NonNull
  * emitente, obra, empreendimento, contrato, cliente/fornecedor vinculados,
  * assinantes, usuário e os dados do próprio documento.
  *
- * Edital de assembleia (`assembleia_id`): + a assembleia e a pauta (`assembleia.*`,
- * tabelas `assembleia_*`); o condomínio é o `empreendimento`. Sem `company_id`,
+ * Edital de assembleia (`tipo_documental = 'EDITAL_ASSEMBLEIA'`): + a assembleia e a
+ * pauta de `assembleia_id` (`assembleia.*`, tabelas `assembleia_*`); o condomínio é o
+ * `empreendimento`. Sem assembleia, sem a assembleia lida ou sem o condomínio lido, ERRO.
+ * O `assembleia_id` chega porque `docGenDocumentoService` o seleciona. Sem `company_id`,
  * `empresa.*` é `deps.organization` — quem chama passa a organização DO DOCUMENTO,
  * que no edital é a que opera o condomínio (o gatilho da E1 exige
  * `fn_org_do_condominio`). O "hoje" do edital sem data é o de Brasília.
  */
 export async function montarContexto(doc: DocGenDocumentoRascunho, deps: DepsContexto): Promise<ContextoDoc> {
+    // O TIPO decide (não a presença do vínculo): edital sem assembleia é erro, nunca um PDF com [[assembleia.*]].
+    const edital = doc.tipo_documental === 'EDITAL_ASSEMBLEIA';
+    if (edital && !doc.assembleia_id) throw new Error('Edital sem assembleia vinculada — crie o edital pela assembleia.');
     const company = deps.companies.find(c => c.id === doc.company_id) ?? null;
     const projeto = doc.project_id ? deps.projects.find(p => p.id === doc.project_id) ?? null : null;
 
@@ -275,13 +280,20 @@ export async function montarContexto(doc: DocGenDocumentoRascunho, deps: DepsCon
     const [client, supplier, empreendimento, contract, financeiroContrato, assembleia] = await Promise.all([
         clientId ? clientService.getById(clientId) : Promise.resolve(null),
         supplierId ? supplierService.getById(supplierId) : Promise.resolve(null),
-        doc.empreendimento_id ? empreendimentoService.getById(doc.empreendimento_id).catch(() => null) : Promise.resolve(null),
+        doc.empreendimento_id
+            ? empreendimentoService.getById(doc.empreendimento_id).catch(e => {
+                // Ofício: sem o empreendimento, as variáveis dele ficam pendentes (como sempre).
+                // Edital: o condomínio É o assunto — erro claro em vez de condominio.* em branco.
+                if (edital) throw new Error(`Condomínio do edital não encontrado (${e instanceof Error ? e.message : 'falha ao ler'}).`);
+                return null;
+            })
+            : Promise.resolve(null),
         doc.contract_id
             ? supabase.from('contracts').select(COLUNAS_CONTRATO).eq('id', doc.contract_id).maybeSingle().then(r => (r.data as Contract | null) ?? null)
             : Promise.resolve(null),
         // F6: parcelas e medições — campos calculados e tabelas dinâmicas. Falha → sem os números, não sem o documento.
         doc.contract_id ? carregarFinanceiroContrato(doc.contract_id).catch(() => null) : Promise.resolve(null),
-        doc.assembleia_id ? carregarAssembleiaDoEdital(doc.assembleia_id) : Promise.resolve(null),
+        edital ? carregarAssembleiaDoEdital(doc.assembleia_id!) : Promise.resolve(null),
     ]);
 
     const membro = deps.organization?.members?.find(m => m.email?.toLowerCase() === (deps.emailUsuario ?? '').toLowerCase()) ?? null;
@@ -306,7 +318,7 @@ export async function montarContexto(doc: DocGenDocumentoRascunho, deps: DepsCon
             numero: null,
             assunto: doc.assunto,
             // Ofício segue como sempre; o edital (novo) usa a data de Brasília.
-            data: doc.data_documento ?? (doc.assembleia_id ? hojeEmBrasilia() : hojeIso()),
+            data: doc.data_documento ?? (edital ? hojeEmBrasilia() : hojeIso()),
             cidade: doc.cidade,
             anexos: doc.anexos.map(a => a.nome),
             emRespostaA: deps.emRespostaA ?? null,

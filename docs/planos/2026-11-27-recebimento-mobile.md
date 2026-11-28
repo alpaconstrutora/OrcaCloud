@@ -258,3 +258,23 @@ ACL (REGRA #7):
   - Testes: `components/ReceiptManagerRegraUnica` (novo), `SuprimentosAgrupar` (pedidos com a org do topo),
     `processosEventosP2P` (bloco do createReceipt removido); `tsc` 0; `check-ui-standard.sh` limpo nos 4 `.tsx`.
   - Não feito (opcional do plano, sem pedido): REVOKE do INSERT direto em `purchase_receipts` para authenticated.
+- 2026-11-28: #801 (Fase 6) **no ar** (`cb4dd87`; produção com "Checkout de obra" no bundle; CI da `main` 18/18).
+
+## Pedido 2 (2026-11-28) — as duas pendências do relatório da Fase 6
+
+> Resolva:
+> Uma coisa a saber: há 4 modelos de processo ligados ao evento de "divergência de item" no recebimento, e ele não dispara mais. Isso não muda nada na prática, porque já não disparava antes. Falta ou problema de item continua abrindo o processo de divergência do pedido, e o parcial não conta como divergência.
+>
+> Uma proteção que o plano deixava opcional não foi feita: impedir que alguém grave uma conferência direto no banco, fora da função do servidor. Se quiser, faço numa próxima rodada.
+
+- **Processo do parcial:** os 4 modelos "Divergência de itens no recebimento" (um por org, de 29/09, 0 instâncias)
+  dizem na descrição "item quebrado, faltando ou **parcial** sem que o pedido inteiro seja marcado como Divergência" e
+  têm os passos Registro → Evidências → Acerto com o fornecedor → Encerramento. Com a regra única, o caso deles é
+  exatamente o parcial ("o resto vem depois"). Agora a conferência Parcial dispara `purchase_receipt.divergence`
+  (`pedidoStatusEfeitos`, opção `conferenciaParcial`, chamada pela Edge; reenvio não dispara). Pronto quando: teste do
+  motor verde e Edge republicada.
+- **Só pelo núcleo:** migration `aplicar_20271128500000_recebimento_so_pelo_nucleo.sql` tira INSERT/UPDATE/DELETE de
+  `anon`/`authenticated` em `purchase_receipts` e `purchase_receipt_items`, e INSERT/DELETE em `purchase_discrepancies`
+  (UPDATE fica para o comprador resolver; anon perde o UPDATE). Quem grava (núcleo e RPCs do fornecedor) é DEFINER —
+  conferido em pg_proc. Prova `scripts/teste-recebimento-so-pelo-nucleo.sql`; contraprova sem a migration: o comprador
+  GRAVA conferência direto (a brecha). `teste-recebimento-nucleo` (item D) ajustado.

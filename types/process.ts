@@ -233,10 +233,9 @@ export type ProcessEventKey =
     | 'purchase_order.approved'
     /** `nfeService.approveAndLink`/`linkExistingTransaction` — NF-e vinculada a título de um pedido (nasce no nó Nota Fiscal). */
     | 'nfe.linked'
-    /** Divergência de ITEM sem o pedido inteiro virar Divergência (nó Recebimento). ⚠️ Desde 28/11/2026 nada dispara:
-     *  com a regra única (lib/recebimento.ts) falta/problema de item SEMPRE vira Divergência do pedido
-     *  (`purchase_order.divergence`), e o parcial ("o resto vem depois") não é divergência. Mantido para os
-     *  modelos de processo existentes não quebrarem. */
+    /** Recebimento PARCIAL sem o pedido inteiro virar Divergência (nó Recebimento): desde 28/11/2026 dispara na
+     *  conferência "o resto vem depois" (Edge `pedido-recebimento` → `pedidoStatusEfeitos`, opção `conferenciaParcial`),
+     *  para acompanhar o saldo com o fornecedor. Falta/problema de item é Divergência do pedido (`purchase_order.divergence`). */
     | 'purchase_receipt.divergence'
     /** `payableService.updateStatus('PAGO')` / `bankReconciliationService.createMatch` — título DEBIT de um pedido baixado (nasce no nó Contas a Pagar). */
     | 'internal_transaction.paid'

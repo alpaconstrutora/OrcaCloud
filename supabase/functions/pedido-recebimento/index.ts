@@ -148,10 +148,10 @@ async function pedidoDosEfeitos(admin: Admin, orderId: string) {
     return data;
 }
 
-async function aplicarEfeitos(admin: Admin, orderId: string, status: string, jaExistia: boolean): Promise<ResultadoDosEfeitos> {
+async function aplicarEfeitos(admin: Admin, orderId: string, status: string, jaExistia: boolean, conferenciaParcial = false): Promise<ResultadoDosEfeitos> {
     try {
         const p = await pedidoDosEfeitos(admin, orderId);
-        return await efeitos(admin).aplicar(p, status, jaExistia ? { avisarFornecedor: false, abrirProcessos: false } : {});
+        return await efeitos(admin).aplicar(p, status, jaExistia ? { avisarFornecedor: false, abrirProcessos: false } : { conferenciaParcial });
     } catch (e) {
         // A conferência JÁ está gravada: efeito que falha não desfaz nem derruba a resposta.
         console.error('[pedido-recebimento] efeitos:', e);
@@ -221,7 +221,7 @@ async function acaoReceber(admin: Admin, userId: string, p: Extract<PedidoDaEdge
             p_origem: p.token ? 'LINK' : 'APP',
         });
 
-    const ef = await aplicarEfeitos(admin, p.orderId, r.status_pedido, r.ja_existia);
+    const ef = await aplicarEfeitos(admin, p.orderId, r.status_pedido, r.ja_existia, r.status === 'Parcial');
     return json({
         receiptId: r.receipt_id, status: r.status, statusPedido: r.status_pedido, versao: r.versao,
         jaExistia: r.ja_existia, financeiro: ef.financeiro ?? null,

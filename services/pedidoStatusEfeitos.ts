@@ -48,7 +48,11 @@ export interface DepsDosEfeitos {
     /** `notification_log` — nunca lança. */
     registrarLog(entrada: EntradaDoLog): Promise<void> | void;
     financeiro: { syncOrderToFinance(orderId: string): Promise<ResultadoSyncPedido> };
-    processos: { triggerEvent(orgId: string, eventKey: string, ctx: Record<string, unknown>): Promise<unknown> };
+    processos: {
+        triggerEvent(orgId: string, eventKey: string, ctx: Record<string, unknown>): Promise<unknown>;
+        /** `processMotor.triggerPurchaseOrderEvent` (lê o pedido; título "Pedido X — sufixo"). Best-effort. */
+        triggerPurchaseOrderEvent(purchaseOrderId: string, eventKey: string, opts?: { titleSuffix?: string }): Promise<unknown>;
+    };
     /** Org da empresa (fallback de pedido antigo sem organization_id). */
     orgDaEmpresa(empresaId: string): Promise<string | null>;
     textos: {
@@ -73,8 +77,12 @@ export function criarEfeitosDoStatus(deps: DepsDosEfeitos) {
          * Os dois servem ao REENVIO de uma conferência que já tinha sido gravada
          * (a rede caiu depois de gravar): só as parcelas são refeitas — o sync é
          * idempotente; aviso e processo nasceriam de novo.
+         * @param opcoes.conferenciaParcial a conferência foi PARCIAL ("o resto vem depois"):
+         *        abre o processo `purchase_receipt.divergence` ("Divergência de itens no
+         *        recebimento" — o modelo existe por organização e cobre o "parcial sem que o
+         *        pedido inteiro vire Divergência"), para acompanhar o saldo com o fornecedor.
          */
-        async aplicar(pedido: PedidoDosEfeitos, status: string, opcoes: { avisarFornecedor?: boolean; abrirProcessos?: boolean } = {}): Promise<ResultadoDosEfeitos> {
+        async aplicar(pedido: PedidoDosEfeitos, status: string, opcoes: { avisarFornecedor?: boolean; abrirProcessos?: boolean; conferenciaParcial?: boolean } = {}): Promise<ResultadoDosEfeitos> {
             const resultado: ResultadoDosEfeitos = {};
 
             // 1. Aviso ao fornecedor.
@@ -136,6 +144,16 @@ export function criarEfeitosDoStatus(deps: DepsDosEfeitos) {
                     }
                 } catch (procError) {
                     console.error('[ORDER SERVICE] Process trigger failed:', procError);
+                }
+            }
+
+            // 2c. Recebimento parcial (28/11/2026): o saldo a receber vira processo de
+            // acompanhamento — o pedido continua "Entregue", então o 2b não dispara.
+            if (opcoes.abrirProcessos !== false && opcoes.conferenciaParcial) {
+                try {
+                    await deps.processos.triggerPurchaseOrderEvent(pedido.id, 'purchase_receipt.divergence', { titleSuffix: 'Recebimento parcial' });
+                } catch (procError) {
+                    console.error('[ORDER SERVICE] Process trigger (parcial) failed:', procError);
                 }
             }
 

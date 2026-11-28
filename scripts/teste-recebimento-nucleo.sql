@@ -13,7 +13,8 @@
 --   B. _pedido_retirada_core — FOB: colaborador de outra org → 42501; CIF → 22023; data
 --      futura → 22023; versão errada → CONFLICT; ok → Entregue + versão +1; repetir → já existia.
 --   C. Fornecedor não mexe em pedido conferido (purchase_order_update_as_supplier → 'recebido').
---   D. Gatilho de autoria: insert direto com sessão grava o autor DA SESSÃO e origem APP.
+--   D. (aplicar_20271128500000) o comprador não grava conferência direto (42501); o gatilho de
+--      autoria segue de guarda: com sessão, grava o autor DA SESSÃO e origem APP.
 --   E. Leitura: recebimento_listar/abrir pelas orgs do usuário com Compras, grupos, recorte
 --      por org, pedido de outra org → 42501, anon sem EXECUTE.
 --   F. ACL: núcleos sem EXECUTE para anon/authenticated.
@@ -215,11 +216,18 @@ BEGIN
                                FROM pg_proc p WHERE p.oid = 'public.supplier_portal_update_order_logistics(text, uuid, text, date, date, date, date)'::regprocedure),
         'C RPC do fornecedor por token: trava de conferido e versão +1');
 
-    -- ── D. gatilho de autoria ────────────────────────────────────────────────
+    -- ── D. sem gravação direta; gatilho de autoria ───────────────────────────
+    -- Desde aplicar_20271128500000 o authenticated não grava conferência direto (só o núcleo).
     v := pg_temp.como(m, 'authenticated', format(
         'INSERT INTO public.purchase_receipts (order_id, status, received_by, origem) VALUES (%L, %L, %L, %L) RETURNING (received_by::text || '','' || origem)',
         pf, 'Recebido', x, 'LINK'));
-    PERFORM pg_temp.confere(v = 'ok:' || m || ',APP', 'D insert direto com sessão grava o autor DA SESSÃO e origem APP (veio ' || v || ')');
+    PERFORM pg_temp.confere(v LIKE '42501:permission denied for table purchase_receipts%', 'D insert direto do comprador → 42501 (veio ' || v || ')');
+    -- O gatilho continua de guarda: com sessão (claims), o autor é o DA SESSÃO, mesmo gravando como dono.
+    PERFORM set_config('request.jwt.claims', json_build_object('sub', m, 'role', 'authenticated')::text, true);
+    INSERT INTO public.purchase_receipts (order_id, status, received_by, origem) VALUES (pf, 'Recebido', x, 'LINK')
+    RETURNING received_by::text || ',' || origem INTO v;
+    PERFORM set_config('request.jwt.claims', '', true);
+    PERFORM pg_temp.confere(v = m || ',APP', 'D gatilho: com sessão, autor da sessão e origem APP (veio ' || v || ')');
 
     -- ── E. leitura ───────────────────────────────────────────────────────────
     v := pg_temp.como(m, 'authenticated', 'SELECT public.recebimento_listar()::text');

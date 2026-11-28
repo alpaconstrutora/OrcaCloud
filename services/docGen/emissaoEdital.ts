@@ -20,9 +20,10 @@ import {
     anoDe, arquivarNoGedComArquivo, assinaturasValidas, caminhoDaPastaDoEdital, cancelarOficio, urlDoPdf, valoresDaNumeracao,
 } from './emissao';
 import {
-    docDoTexto, motivoParaEmitir, sugestoesDoEdital, textoDoCampo,
-    type EditalDaAssembleia, type EstadoDoEdital,
+    docDoTexto, estadoDoEdital, motivoParaEmitir, sugestoesDoEdital, textoDoCampo,
+    type EditalDaAssembleia, type EstadoDoEdital, type ValorDoCampo,
 } from './editalDaAssembleia';
+import { mesmoCampo } from './campoLivreDoSindico';
 
 /**
  * Edital da assembleia pelo GESTOR (E4 de docs/planos/2026-11-27-edital-assembleia-modelo.md).
@@ -147,14 +148,7 @@ function depsDoContexto(organization: Organization | null, emailUsuario: string 
     return { organization, companies: [], projects: [], nomeDepartamento: () => '', emailUsuario };
 }
 
-function estadoDe(doc: DocGenDocumento | null, modelo: DocGenModelo | null): EstadoDoEdital {
-    if (!doc) return modelo ? 'A_CRIAR' : 'SEM_MODELO';
-    if (doc.status !== 'RASCUNHO') return 'EMITIDO';
-    if (doc.approval_status === 'PENDENTE') return 'EM_APROVACAO';
-    if (doc.approval_status === 'APROVADO') return 'APROVADO';
-    if (doc.approval_status === 'REJEITADO') return 'REJEITADO';
-    return 'RASCUNHO';
-}
+const estadoDe = (doc: DocGenDocumento | null, modelo: DocGenModelo | null): EstadoDoEdital => estadoDoEdital(doc, !!modelo);
 
 /** O rascunho que a criação (RPC) gravaria — para conferir o texto antes de existir. */
 function rascunhoVirtual(b: Base, modelo: DocGenModelo): DocGenDocumentoRascunho {
@@ -270,7 +264,7 @@ async function garantirRascunho(b: Base): Promise<DocGenDocumento> {
  * nada grava (a versão e a aprovação não andam à toa).
  */
 export async function gravarDadosDoEdital(
-    assembleiaId: string, valores: Record<string, string>, versaoLida: number | null,
+    assembleiaId: string, valores: Record<string, ValorDoCampo>, versaoLida: number | null,
 ): Promise<EditalDaAssembleia> {
     const b = await carregarBase(assembleiaId);
     const existia = !!b.documento;
@@ -287,6 +281,13 @@ export async function gravarDadosDoEdital(
     for (const c of camposLivresDoModelo(modelo.conteudo)) {
         const novo = valores[c.nome];
         if (novo === undefined) continue;
+        // Documento (editor rico — o da porta do síndico, se um dia o app o usar): grava como veio, se mudou.
+        if (typeof novo !== 'string') {
+            if (mesmoCampo(novo, doc.conteudo?.[c.nome])) continue;
+            conteudo[c.nome] = novo;
+            mudou = true;
+            continue;
+        }
         if (novo.trim() === textoDoCampo(doc.conteudo?.[c.nome]).texto.trim()) continue;
         conteudo[c.nome] = docDoTexto(novo);
         mudou = true;

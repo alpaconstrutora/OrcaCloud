@@ -22,7 +22,7 @@
 import { supabase } from '../lib/supabase';
 import { condominioComunicacaoService } from './condominioComunicacaoService';
 import { orgDoCondominio } from '../utils/orgDoCondominio';
-import type { EditalDaAssembleia } from './docGen/editalDaAssembleia';
+import type { EditalDaAssembleia, ValorDoCampo } from './docGen/editalDaAssembleia';
 
 // ─── tipos (colunas/JSON das A1–A3 em camelCase) ─────────────────────────────
 
@@ -373,7 +373,9 @@ export interface OperacoesAssembleia {
     carregar(id: string): Promise<AssembleiaCarregada>;
 
     // ── edital numerado (E4, docs/planos/2026-11-27-edital-assembleia-modelo.md) ──
-    // Opcionais: o gestor implementa (operacoesDoGestor); o síndico entra na E5. Sem eles, a
+    // Opcionais: o gestor implementa todos (operacoesDoGestor); o síndico (E5, operacoesDoSindico)
+    // implementa edital, gravarDadosDoEdital e emitirEdital — aprovação, exclusão e cancelamento
+    // são da administradora, no app. Sem eles, a
     // tela não mostra a caixa "Dados do edital" nem desliga o Convocar — o banco recusa
     // convocar sem edital emitido e publicado (sem_edital / edital_nao_publicado).
     /** A situação do edital, os campos livres (com as sugestões do app) e as pendências. */
@@ -381,9 +383,10 @@ export interface OperacoesAssembleia {
     /**
      * Grava os campos livres da caixa no rascunho (cria o rascunho do modelo ativo se faltar).
      * `versaoLida` = a versão que a tela mostrou (null = não havia rascunho): outra gravação no
-     * meio → recusa (edital_versao_desatualizada).
+     * meio → recusa (edital_versao_desatualizada). Valor = texto simples (caixa do gestor) ou o
+     * documento do editor limitado (caixa do portal, E5). Só o campo que mudou é gravado.
      */
-    gravarDadosDoEdital?(id: string, valores: Record<string, string>, versaoLida: number | null): Promise<EditalDaAssembleia>;
+    gravarDadosDoEdital?(id: string, valores: Record<string, ValorDoCampo>, versaoLida: number | null): Promise<EditalDaAssembleia>;
     /**
      * Emite (número), arquiva no GED, publica nos documentos do condomínio e liga à assembleia.
      * Refaz só o que falta. `versaoLida` = a versão do rascunho que a tela mostrou (ou a devolvida

@@ -5,15 +5,23 @@
 // 28/11 — "Formulário antes de emitir") e a situação da ata.
 //
 // Tudo passa por `ops` (catraca B2 — a tela não fala com serviço por fora): o gestor
-// implementa com o docGen (operacoesDoGestor → services/docGen/emissaoEdital.ts); o síndico
-// entra na E5. Sem `ops.edital`, a seção só diz quem emite (a regra que vale é a do banco:
-// convocar sem edital emitido e publicado é recusado).
+// implementa com o docGen (operacoesDoGestor → services/docGen/emissaoEdital.ts); o síndico,
+// pelas RPCs dele (operacoesDoSindico → services/docGen/editalDoSindico.ts, E5). Sem
+// `ops.edital`, a seção só diz quem emite (a regra que vale é a do banco: convocar sem edital
+// emitido e publicado é recusado).
 //
 // A caixa abre com o texto GRAVADO; campo ainda vazio abre com a sugestão do app (memória
 // "App já tem a informação → formulário preenche sozinho"), marcada como sugestão. Emitir
 // grava antes o que estiver na caixa e fica desligado, com o motivo à vista, enquanto algum
 // campo estiver vazio ou o texto tiver pendência (validarDocumento). Erro de qualquer
 // ação aparece no card E no aviso da tela — nunca só no console.
+//
+// E5 (portal do síndico, `edital.portaDoSindico`): cada campo é o editor limitado à gramática
+// da porta (EditorDoCampoLivre — parágrafo, título, listas, quebra de linha, negrito, itálico,
+// sublinhado, tachado; sem variável e sem link). Campo que a administração gravou fora dessa
+// gramática aparece SEM edição, com o motivo à vista (decisão E1b r3). Só os campos editados
+// vão para a porta (o serviço do síndico compara com o gravado). Sem enviar/retirar da
+// aprovação, excluir nem cancelar: são da administradora, no app.
 
 import React from 'react';
 import { FileText, Send, Save, Undo2, Ban, FileCheck2, LayoutTemplate, RefreshCw, Loader2, Trash2 } from 'lucide-react';
@@ -22,9 +30,12 @@ import { useConfirm } from '../../ui/confirm';
 import { dataHoraBrasilia } from '../../../utils/assembleiaTextos';
 import type { Assembleia, OperacoesAssembleia } from '../../../services/condominioAssembleiaService';
 import {
-    motivoParaEmitir, situacaoDoEdital, type EditalDaAssembleia,
+    docDoTexto, motivoParaEmitir, situacaoDoEdital, textoDoCampo, type CampoDoEdital, type EditalDaAssembleia, type ValorDoCampo,
 } from '../../../services/docGen/editalDaAssembleia';
+import { CAMPO_VAZIO, mesmoCampo, motivoDoCampoNaPorta } from '../../../services/docGen/campoLivreDoSindico';
+import type { DocTipTap } from '../../../types/docGen';
 import { ACCENTS, BOTAO_SECUNDARIO, CARD, MOTIVO, ROTULO, mensagemDoErro, type AcentoDaAssembleia } from './comum';
+import EditorDoCampoLivre from './EditorDoCampoLivre';
 
 type TipoDeAviso = 'success' | 'error' | 'warning';
 
@@ -54,9 +65,23 @@ const Par: React.FC<{ rotulo: string; children: React.ReactNode }> = ({ rotulo, 
 
 const msg = mensagemDoErro;
 
+/** Caixa do portal (E5): o documento gravado; vazio → a sugestão do app em parágrafos. */
+const docInicial = (c: CampoDoEdital): DocTipTap =>
+    (c.texto.trim() && c.doc ? c.doc : c.sugestao ? docDoTexto(c.sugestao) : c.doc ?? CAMPO_VAZIO);
+
 /** Valores da caixa: o gravado; vazio → a sugestão do app. */
-const valoresIniciais = (e: EditalDaAssembleia | null): Record<string, string> =>
-    Object.fromEntries((e?.campos ?? []).map(c => [c.nome, c.texto || c.sugestao]));
+const valoresIniciais = (e: EditalDaAssembleia | null): Record<string, ValorDoCampo> =>
+    Object.fromEntries((e?.campos ?? []).map(c => [c.nome, e?.portaDoSindico ? docInicial(c) : c.texto || c.sugestao]));
+
+/** O texto de um valor da caixa (o que "vazio" e as pendências leem). */
+const textoDoValor = (v: ValorDoCampo | undefined): string => (typeof v === 'string' ? v : textoDoCampo(v).texto);
+
+/** O campo mudou em relação ao gravado? (texto simples no app; documento no portal). */
+function campoMudou(c: CampoDoEdital, v: ValorDoCampo | undefined): boolean {
+    if (v === undefined) return false;
+    if (typeof v === 'string') return v.trim() !== c.texto.trim();
+    return !c.travado && !mesmoCampo(v, c.doc ?? null);
+}
 
 export const EditalAtaSecao: React.FC<Props> = ({
     assembleia: a, ata, ops, edital, carregandoEdital, erroEdital, onRecarregarEdital, onEditalMudou, notify,
@@ -74,8 +99,11 @@ export const EditalAtaSecao: React.FC<Props> = ({
     const [form, setForm] = React.useState(() => ({ chave, valores: valoresIniciais(edital) }));
     const valores = form.chave === chave ? form.valores : valoresIniciais(edital);
     if (form.chave !== chave) setForm({ chave, valores });
-    const setValores = (f: (v: Record<string, string>) => Record<string, string>) =>
+    const setValores = (f: (v: Record<string, ValorDoCampo>) => Record<string, ValorDoCampo>) =>
         setForm(atual => ({ chave, valores: f(atual.chave === chave ? atual.valores : valores) }));
+    const noPortal = !!edital?.portaDoSindico;
+    // O que "vazio" e as pendências leem: o texto de cada campo.
+    const textos: Record<string, string> = Object.fromEntries(Object.entries(valores).map(([k, v]) => [k, textoDoValor(v)]));
 
     const temEdital = !!ops.edital;
     const rascunhoDaAssembleia = a.status === 'RASCUNHO';
@@ -83,8 +111,14 @@ export const EditalAtaSecao: React.FC<Props> = ({
     const caixaVisivel = temEdital && rascunhoDaAssembleia && !!edital && !!ops.gravarDadosDoEdital
         && estado !== 'SEM_MODELO' && estado !== 'EMITIDO';
     const caixaTravada = estado === 'EM_APROVACAO';
-    const alterado = !!edital && edital.campos.some(c => (valores[c.nome] ?? '').trim() !== c.texto.trim());
+    const alterado = !!edital && edital.campos.some(c => campoMudou(c, valores[c.nome]));
     const ocupado = acao !== null;
+    // Portal: o campo editado cabe na porta (forma e 2.000 caracteres)? O banco confere o mesmo.
+    const motivoDoCampo = (c: CampoDoEdital): string | null => {
+        const v = valores[c.nome];
+        return noPortal && v !== undefined && typeof v !== 'string' && campoMudou(c, v) ? motivoDoCampoNaPorta(v, c.rotulo) : null;
+    };
+    const motivoDosCampos = edital?.campos.map(motivoDoCampo).find(Boolean) ?? null;
 
     const executar = async (nome: string, f: () => Promise<EditalDaAssembleia>, sucesso: (e: EditalDaAssembleia) => string) => {
         setAcao(nome);
@@ -172,7 +206,8 @@ export const EditalAtaSecao: React.FC<Props> = ({
 
     // ── motivos (botão desligado SEMPRE diz por quê, à vista) ──
     const motivoEmitir = !edital ? null
-        : ocupado ? 'Aguarde: concluindo a ação anterior.' : motivoParaEmitir(edital, valores, alterado);
+        : ocupado ? 'Aguarde: concluindo a ação anterior.' : motivoDosCampos ?? motivoParaEmitir(edital, textos, alterado);
+    const motivoGravar = ocupado || !alterado ? null : motivoDosCampos;
     const mostraEnviar = !!ops.enviarEditalParaAprovacao && !!edital?.exigeAprovacao
         && (estado === 'RASCUNHO' || estado === 'REJEITADO' || estado === 'A_CRIAR');
     const motivoEnviar = ocupado ? 'Aguarde.'
@@ -278,22 +313,58 @@ export const EditalAtaSecao: React.FC<Props> = ({
                     </div>
 
                     {caixaTravada && (
-                        <p className={MOTIVO}>Em aprovação: os dados não mudam até a decisão (ou retire o edital da aprovação).</p>
+                        <p className={MOTIVO}>
+                            {noPortal
+                                ? 'Em aprovação na administradora: os dados não mudam até a decisão.'
+                                : 'Em aprovação: os dados não mudam até a decisão (ou retire o edital da aprovação).'}
+                        </p>
+                    )}
+                    {noPortal && estado === 'APROVADO' && (
+                        <p className={MOTIVO}>
+                            O edital está aprovado pela administradora: alterar os dados o devolve a rascunho, e ele precisa ser aprovado de novo antes de emitir.
+                        </p>
                     )}
 
                     <div className="grid grid-cols-1 md:grid-cols-2 gap-x-6 gap-y-4">
                         {edital.campos.map(c => {
                             const id = `edital-campo-${c.nome}`;
-                            const v = valores[c.nome] ?? '';
+                            const v = valores[c.nome];
+                            const texto = textoDoValor(v);
+                            if (noPortal) {
+                                const sugerido = !c.texto && !!c.sugestao && typeof v !== 'string' && mesmoCampo(v, docDoTexto(c.sugestao));
+                                const problema = motivoDoCampo(c);
+                                return (
+                                    <div key={c.nome} className="space-y-1.5">
+                                        <p id={id} className={ROTULO}>{c.rotulo}</p>
+                                        {c.travado ? (
+                                            <>
+                                                <div role="textbox" aria-readonly="true" aria-labelledby={id}
+                                                    className="w-full px-3 py-2 bg-gray-50 border border-gray-200 rounded-[6px] text-sm font-normal text-gray-900 whitespace-pre-line">
+                                                    {c.texto || '(vazio)'}
+                                                </div>
+                                                <p className={MOTIVO}>{c.travado}</p>
+                                            </>
+                                        ) : (
+                                            <EditorDoCampoLivre key={`${chave}:${c.nome}`} rotuloId={id} accent={accent}
+                                                value={typeof v === 'string' || v === undefined ? docInicial(c) : v}
+                                                disabled={caixaTravada || ocupado}
+                                                onChange={doc => setValores(o => ({ ...o, [c.nome]: doc }))} />
+                                        )}
+                                        {sugerido && <p className="text-xs text-gray-500">Sugestão do app (ainda não gravada).</p>}
+                                        {!texto.trim() && <p className={MOTIVO}>Obrigatório para emitir.</p>}
+                                        {problema && <p className={MOTIVO}>{problema}</p>}
+                                    </div>
+                                );
+                            }
                             const sugerido = !c.texto && !!c.sugestao && v === c.sugestao;
                             return (
                                 <div key={c.nome} className="space-y-1.5">
                                     <label htmlFor={id} className={ROTULO}>{c.rotulo}</label>
-                                    <textarea id={id} rows={2} value={v} disabled={caixaTravada || ocupado}
+                                    <textarea id={id} rows={2} value={texto} disabled={caixaTravada || ocupado}
                                         onChange={ev => setValores(o => ({ ...o, [c.nome]: ev.target.value }))}
                                         className={`${ac.areaDeTexto} disabled:bg-gray-50 disabled:cursor-not-allowed`} />
                                     {sugerido && <p className="text-xs text-gray-500">Sugestão do app (ainda não gravada).</p>}
-                                    {!v.trim() && <p className={MOTIVO}>Obrigatório para emitir.</p>}
+                                    {!texto.trim() && <p className={MOTIVO}>Obrigatório para emitir.</p>}
                                     {c.formatado && (
                                         <p className="text-xs text-gray-500">
                                             O texto gravado tem formatação (negrito, lista…) que esta caixa não mostra: alterar aqui grava como texto simples.
@@ -323,7 +394,7 @@ export const EditalAtaSecao: React.FC<Props> = ({
                             )
                         ) : (
                             <>
-                                <button type="button" onClick={gravar} disabled={!alterado || ocupado} className={BOTAO_SECUNDARIO}>
+                                <button type="button" onClick={gravar} disabled={!alterado || ocupado || !!motivoGravar} className={BOTAO_SECUNDARIO}>
                                     {acao === 'gravar' ? <Loader2 className="w-[15px] h-[15px] animate-spin" /> : <Save className="w-[15px] h-[15px]" />}
                                     {acao === 'gravar' ? 'Gravando...' : alterado ? 'Gravar dados do edital' : 'Dados do edital gravados'}
                                 </button>
@@ -347,6 +418,7 @@ export const EditalAtaSecao: React.FC<Props> = ({
                             </>
                         )}
                     </div>
+                    {motivoGravar && <p className={MOTIVO}>Gravar: {motivoGravar}</p>}
                     {mostraEnviar && motivoEnviar && <p className={MOTIVO}>Enviar para aprovação: {motivoEnviar}</p>}
                     {ops.emitirEdital && motivoEmitir && estado !== 'EM_APROVACAO' && <p className={MOTIVO}>Emitir: {motivoEmitir}</p>}
                 </section>

@@ -70,10 +70,25 @@ const linha = (over: Record<string, unknown> = {}) => ({
 const ITEM = { id: 'i1', assembleia_id: 'a1', ordem: 1, titulo: 'Aprovar contas', descricao: null, tipo: 'APROVACAO',
     opcoes: null, quorum: 'MAIORIA_PRESENTES', assunto: 'APROVAR_CONTAS', deliberacao: null };
 
+/**
+ * E5: a tela lê o edital pela porta do síndico (sindico_portal_edital_contexto). Padrão destes
+ * testes: edital EMITIDO e publicado (o Convocar fica ligado, como antes do edital numerado).
+ */
+const CONTEXTO_EDITAL_PUBLICADO = {
+    organizacao: { id: 'org-condo', name: 'Administradora', address: {} },
+    condominio: { id: 'c1', name: 'Galeria Altavista' },
+    sindico: { clientId: 'cli', nome: 'Sara' },
+    assembleia: { ...linha(), edital_documento_id: 'cd1' },
+    itens: [], modelo: null, fonte: null, assinaturas: [],
+    edital: { id: 'd1', tipo_documental: 'EDITAL_ASSEMBLEIA', status: 'EMITIDO', numero: 'ED-001/2026', versao: 2,
+        assembleia_id: 'a1', emitido_em: '2026-11-26T12:00:00+00:00', conteudo: {}, signatarios: [], anexos: [] },
+};
+
 /** Responde as RPCs pelo nome. */
 function banco(respostas: Record<string, unknown>) {
-    sb.rpc.mockImplementation(async (fn: string) => (fn in respostas
-        ? { data: respostas[fn], error: null }
+    const r: Record<string, unknown> = { sindico_portal_edital_contexto: CONTEXTO_EDITAL_PUBLICADO, ...respostas };
+    sb.rpc.mockImplementation(async (fn: string) => (fn in r
+        ? { data: r[fn], error: null }
         : { data: null, error: { message: `RPC inesperada: ${fn}` } }));
 }
 
@@ -212,13 +227,17 @@ describe('usa operacoesDoSindico', () => {
         expect(await screen.findByRole('heading', { name: 'AGO 2026' })).toBeInTheDocument();
         expect(sb.rpc).toHaveBeenCalledWith('sindico_portal_assembleia_carregar',
             { p_token: 'tok', p_client_id: null, p_assembleia: 'a1' });
+        // E5: Convocar só liga depois de conferir o edital (pela porta do síndico).
+        await waitFor(() => expect(screen.getByRole('button', { name: 'Convocar' })).toBeEnabled());
         fireEvent.click(screen.getByRole('button', { name: 'Convocar' }));
         const gaveta = await screen.findByRole('dialog', { name: 'Convocar assembleia' });
         expect(await within(gaveta).findByText('Torre A — Estacionamento')).toBeInTheDocument();
         expect(sb.rpc).toHaveBeenCalledWith('sindico_portal_assembleia_unidades_fora',
             { p_token: 'tok', p_client_id: null, p_assembleia: 'a1' });
-        // Nada pela porta do gestor.
-        expect(rpcs().every(fn => fn.startsWith('sindico_portal_assembleia_'))).toBe(true);
+        // Nada pela porta do gestor (E5: o edital pela porta do síndico também).
+        await waitFor(() => expect(sb.rpc).toHaveBeenCalledWith('sindico_portal_edital_contexto',
+            { p_token: 'tok', p_client_id: null, p_assembleia: 'a1' }));
+        expect(rpcs().every(fn => fn.startsWith('sindico_portal_assembleia_') || fn.startsWith('sindico_portal_edital_'))).toBe(true);
     });
 
     it('nova assembleia: a gaveta grava rascunho e pauta pela porta do síndico', async () => {
@@ -309,6 +328,7 @@ describe('a tela da assembleia no portal', () => {
                 sindico_portal_assembleia_apuracao: { total: 0, presentesFracao: 0, presentesUnidades: 0, itens: [] },
                 sindico_portal_assembleia_impedimentos: [],
                 sindico_portal_assembleia_leituras: 0,
+                sindico_portal_edital_contexto: CONTEXTO_EDITAL_PUBLICADO,
             };
             if (fn === 'sindico_portal_assembleia_carregar') {
                 carregou += 1;
@@ -318,7 +338,9 @@ describe('a tela da assembleia no portal', () => {
         });
         const { notify, onAlterado } = montar();
         fireEvent.click(await screen.findByRole('button', { name: 'Abrir' }));
-        fireEvent.click(await screen.findByRole('button', { name: 'Convocar' }));
+        const botaoConvocar = await screen.findByRole('button', { name: 'Convocar' });
+        await waitFor(() => expect(botaoConvocar).toBeEnabled());
+        fireEvent.click(botaoConvocar);
         const gaveta = await screen.findByRole('dialog', { name: 'Convocar assembleia' });
         fireEvent.click(within(gaveta).getByRole('button', { name: 'Convocar e publicar aviso' }));
 

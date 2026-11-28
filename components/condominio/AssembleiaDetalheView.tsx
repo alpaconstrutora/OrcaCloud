@@ -542,8 +542,10 @@ const AssembleiaDetalheView: React.FC<Props> = ({
 
     // ── cabeçalho ────────────────────────────────────────────────────────
     // E4: Convocar exige o edital emitido e publicado — desligado com o motivo à vista.
+    // E5: com a porta do edital, "ainda não lido" conta como conferindo — antes da 1ª leitura o
+    // botão não pode ficar ligado (no portal o clique chegaria ao banco só para ser recusado).
     const motivoConvocar = a?.status === 'RASCUNHO' && ops.edital
-        ? motivoParaConvocar(edital, carregandoEdital, erroEdital) : null;
+        ? motivoParaConvocar(edital, carregandoEdital || (!edital && !erroEdital), erroEdital) : null;
     const acao: { label: string; icone: React.ReactNode; onClick: () => void; desligada?: boolean; motivo?: string | null } | null = !a ? null
         : a.status === 'RASCUNHO' ? { label: 'Convocar', icone: <Megaphone className="w-[15px] h-[15px]" />, onClick: abrirConvocar,
             desligada: !!motivoConvocar, motivo: motivoConvocar }

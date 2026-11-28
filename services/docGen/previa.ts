@@ -3,7 +3,7 @@ import type { DocGenTipoDocumental, DocTipTap, LayoutModelo } from '../../types/
 import { contextoDeExemplo, resolverTodos } from './catalogoCampos';
 import { camposLivresDoModelo, montarDocDefinition, type AnexoRasterizado, type EntradaRender } from './motorRender';
 import { tabelasDoDocumento, type TabelaRender } from './tabelasDinamicas';
-import { gerarPdfBlob } from './pdf';
+import { gerarPdfBlob, type CarregadorDeFonte } from './pdf';
 
 /**
  * Prévia de um MODELO (antes de existir documento): contexto de exemplo com a
@@ -89,6 +89,11 @@ export interface EntradaPreviaDocumento {
     paginasAnexas?: AnexoRasterizado[] | null;
     /** F6: tabelas dinâmicas do documento (`tabelasDoDocumento`). */
     tabelas?: Record<string, TabelaRender> | null;
+    /**
+     * E5: de onde vêm os arquivos da fonte do modelo. Sem ele, o cadastro da organização (RLS
+     * do membro); o síndico, que não é membro, passa o dele (URLs assinadas da Edge Function).
+     */
+    carregarFonte?: CarregadorDeFonte;
 }
 
 export const NUMERO_NO_RASCUNHO = 'nº atribuído na emissão';
@@ -120,7 +125,7 @@ export async function previaDoDocumento(
     oficial?: { id: string; criadoEm: Date },
 ): Promise<Blob> {
     const def = montarDocDefinition(await entradaDoDocumento(e, !!oficial));
-    return gerarPdfBlob(def, oficial ?? { id: 'previa-do-documento', criadoEm: new Date(Date.UTC(2026, 0, 1, 12)) });
+    return gerarPdfBlob(def, oficial ?? { id: 'previa-do-documento', criadoEm: new Date(Date.UTC(2026, 0, 1, 12)) }, e.carregarFonte);
 }
 
 /**

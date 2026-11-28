@@ -58,6 +58,12 @@ function normalizar(row: Record<string, unknown>): DocGenDocumento {
     };
 }
 
+/**
+ * Linha crua → `DocGenDocumento` (a mesma normalização da leitura pela tabela). E5: o síndico
+ * recebe o edital pela RPC (`sindico_portal_edital_contexto`, `_edital_json`) e passa por aqui.
+ */
+export const documentoDaLinha = (row: Record<string, unknown>): DocGenDocumento => normalizar(row);
+
 /** O rascunho (o que o formulário edita) a partir do documento gravado. */
 export function rascunhoDoDocumento(doc: DocGenDocumento): DocGenDocumentoRascunho {
     const {

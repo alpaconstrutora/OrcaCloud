@@ -21,6 +21,12 @@ import { dataCurta } from './dataExtenso';
  */
 export type EstadoDoEdital = 'SEM_MODELO' | 'A_CRIAR' | 'RASCUNHO' | 'EM_APROVACAO' | 'APROVADO' | 'REJEITADO' | 'EMITIDO';
 
+/**
+ * O valor de um campo livre que a tela manda gravar: texto simples (a caixa do gestor — uma
+ * linha, um parágrafo) ou o documento do editor limitado (a caixa do portal, E5).
+ */
+export type ValorDoCampo = string | DocTipTap;
+
 export interface CampoDoEdital {
     /** Nome do campo livre no modelo (`campoLivre.attrs.nome`). */
     nome: string;
@@ -31,6 +37,16 @@ export interface CampoDoEdital {
     sugestao: string;
     /** O gravado tem formatação (negrito, lista…) que a caixa de texto simples não mostra. */
     formatado: boolean;
+    /**
+     * E5 (porta do síndico): o documento gravado do campo — o portal edita no editor limitado à
+     * gramática da porta (`campoLivreDoSindico`), não em texto simples. Ausente no gestor.
+     */
+    doc?: DocTipTap | null;
+    /**
+     * E5: por que o campo aparece SEM edição no portal (gravado pela administração fora da
+     * gramática da porta — decisão E1b r3). null/ausente = editável.
+     */
+    travado?: string | null;
 }
 
 export interface EditalDaAssembleia {
@@ -54,6 +70,27 @@ export interface EditalDaAssembleia {
     campos: CampoDoEdital[];
     /** `validarDocumento` sobre o GRAVADO. As dos campos livres (`campo:<nome>`) a tela refaz pela caixa. */
     pendencias: Pendencia[];
+    /**
+     * E5: montado pela porta do SÍNDICO (Portal do Síndico). A caixa usa o editor limitado à
+     * gramática da porta, a aprovação é pedida à administradora (o síndico não envia nem retira)
+     * e as frases falam com o síndico. Ausente = gestor (app).
+     */
+    portaDoSindico?: boolean;
+}
+
+/**
+ * Situação do edital a partir do documento não cancelado da assembleia (`null` = não há) e de
+ * haver modelo ativo. A mesma conta para o gestor (linha da tabela) e o síndico (RPC). Puro.
+ */
+export function estadoDoEdital(
+    doc: { status: string; approval_status?: string | null } | null | undefined, temModelo: boolean,
+): EstadoDoEdital {
+    if (!doc) return temModelo ? 'A_CRIAR' : 'SEM_MODELO';
+    if (doc.status !== 'RASCUNHO') return 'EMITIDO';
+    if (doc.approval_status === 'PENDENTE') return 'EM_APROVACAO';
+    if (doc.approval_status === 'APROVADO') return 'APROVADO';
+    if (doc.approval_status === 'REJEITADO') return 'REJEITADO';
+    return 'RASCUNHO';
 }
 
 // ─── texto simples ⇄ documento TipTap (os campos livres) ─────────────────────
@@ -141,6 +178,16 @@ export function sugestoesDoEdital(f: FatosDoEdital): Record<string, string> {
 
 /** Situação em uma linha (seção "Edital e ata"). Puro. */
 export function situacaoDoEdital(e: EditalDaAssembleia, emitidoEmTexto?: string): string {
+    // E5: o síndico não cria modelo nem envia para aprovação — quem faz é a administradora, no app.
+    if (e.portaDoSindico) {
+        switch (e.estado) {
+            case 'SEM_MODELO': return 'A administradora ainda não tem um modelo de edital ativo: peça a ela que crie o modelo do edital.';
+            case 'RASCUNHO': return `Rascunho, versão ${e.versao ?? 1}${e.exigeAprovacao ? ' · o modelo exige a aprovação da administradora antes de emitir' : ''}.`;
+            case 'EM_APROVACAO': return 'Em aprovação na administradora: o texto não muda até a decisão.';
+            case 'REJEITADO': return 'Rejeitado na aprovação da administradora: ajuste os dados e peça a ela nova aprovação.';
+            default: break;
+        }
+    }
     switch (e.estado) {
         case 'SEM_MODELO': return 'Sem modelo de edital ativo na organização que opera o condomínio: crie o modelo do edital.';
         case 'A_CRIAR': return `Ainda não redigido. Preencha os dados do edital${e.modelo ? ` (modelo "${e.modelo.nome}")` : ''}.`;
@@ -166,9 +213,15 @@ export function camposVazios(e: Pick<EditalDaAssembleia, 'campos'>, valores: Rec
  * caixa agora; `alterado` = a caixa difere do gravado (emitir grava antes). Puro.
  */
 export function motivoParaEmitir(e: EditalDaAssembleia, valores: Record<string, string>, alterado: boolean): string | null {
-    if (e.estado === 'SEM_MODELO') return 'Crie o modelo do edital antes de emitir.';
+    if (e.estado === 'SEM_MODELO') {
+        return e.portaDoSindico ? 'A administradora precisa criar o modelo do edital antes da emissão.' : 'Crie o modelo do edital antes de emitir.';
+    }
     if (e.estado === 'EMITIDO') return null;
-    if (e.estado === 'EM_APROVACAO') return 'O edital está em aprovação: aguarde a decisão (ou retire da aprovação) para emitir.';
+    if (e.estado === 'EM_APROVACAO') {
+        return e.portaDoSindico
+            ? 'O edital está em aprovação na administradora: aguarde a decisão para emitir.'
+            : 'O edital está em aprovação: aguarde a decisão (ou retire da aprovação) para emitir.';
+    }
     const faltam = camposVazios(e, valores);
     if (faltam.length) return `Preencha os dados do edital: ${faltam.join('; ')}.`;
     const outras = e.pendencias.filter(p => p.severidade === 'bloqueante' && !p.chave.startsWith('campo:'));
@@ -176,6 +229,11 @@ export function motivoParaEmitir(e: EditalDaAssembleia, valores: Record<string, 
         return outras.length === 1 ? outras[0].mensagem : `${outras[0].mensagem} (e mais ${outras.length - 1} pendência(s) do texto).`;
     }
     if (e.exigeAprovacao) {
+        // E5: o síndico não envia para a fila — a administradora aprova no app (fila de Aprovações).
+        if (e.portaDoSindico) {
+            if (alterado) return 'O modelo exige a aprovação da administradora: grave os dados do edital e peça a ela que aprove.';
+            if (e.estado !== 'APROVADO') return 'O modelo exige a aprovação da administradora antes da emissão: peça a ela que aprove o edital.';
+        }
         if (alterado) return 'O modelo exige aprovação: grave os dados do edital e envie para aprovação.';
         if (e.estado !== 'APROVADO') return 'O modelo exige aprovação antes da emissão: envie o edital para aprovação.';
     }

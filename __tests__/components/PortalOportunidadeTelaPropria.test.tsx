@@ -60,7 +60,7 @@ describe('oportunidade aberta: tela própria', () => {
         const user = userEvent.setup();
         const detalhe = await abrirViabilidade(user);
         expect(within(detalhe).getByRole('heading', { name: 'Garden Cambuhy' })).toBeTruthy();
-        expect(await within(detalhe).findByText('Versão de 16/11/2026 · congelada em 16/11/2026')).toBeTruthy();
+        expect(await within(detalhe).findByText('Versão de 16/11/2026 · números fechados em 16/11/2026')).toBeTruthy();
         expect(within(detalhe).queryByText(/Versão Versão/)).toBeNull();
         expect(within(detalhe).queryByText('Viabilidade do empreendimento')).toBeNull();
         expect(within(detalhe).getAllByRole('button', { name: 'Baixar relatório (PDF)' })).toHaveLength(1);
@@ -70,9 +70,9 @@ describe('oportunidade aberta: tela própria', () => {
     it('na aba Documentos o cabeçalho continua com a versão e o PDF', async () => {
         const user = userEvent.setup();
         const detalhe = await abrirViabilidade(user);
-        await within(detalhe).findByText('Versão de 16/11/2026 · congelada em 16/11/2026');
+        await within(detalhe).findByText('Versão de 16/11/2026 · números fechados em 16/11/2026');
         await user.click(within(detalhe).getByRole('button', { name: 'Documentos' }));
-        expect(within(detalhe).getByText('Versão de 16/11/2026 · congelada em 16/11/2026')).toBeTruthy();
+        expect(within(detalhe).getByText('Versão de 16/11/2026 · números fechados em 16/11/2026')).toBeTruthy();
         expect(within(detalhe).getByRole('button', { name: 'Baixar relatório (PDF)' })).toBeTruthy();
         expect(svc.versao).toHaveBeenCalledTimes(1); // trocar de aba não busca de novo
     });

@@ -3,6 +3,7 @@ import { FileText, RefreshCw, CheckCircle2, Calendar, Download, Loader2 } from '
 import { supabase } from '../../lib/supabase';
 import { investorPortalService, InvestorReport } from '../../services/investorPortalService';
 import { generateMonthlyReportPdf } from '../../services/pdfReportService';
+import { comunicadoDoRelatorioMensal } from '../../utils/relatorioMensalDoInvestidor';
 import { investorService } from '../../services/investorService';
 import { useOrgWriteTarget } from '../../hooks/useOrgContext';
 import { abrirArquivoAssinado, BUCKET_DOCUMENTOS } from '../../lib/storageAssinado';
@@ -94,8 +95,7 @@ const MonthlyReportTrigger: React.FC<Props> = ({ organizationId: orgDoTopo }) =>
             if (gerados > 0) {
                 await supabase.from('investor_announcements').insert({
                     organization_id: organizationId,
-                    title: `${reportName} disponível`,
-                    body: `O seu relatório de evolução física e financeira referente a ${monthLabel} está disponível na seção Documentos do seu portal.`,
+                    ...comunicadoDoRelatorioMensal(monthLabel),
                     type: 'comunicado',
                     published_at: now.toISOString(),
                     requires_acknowledgment: false,

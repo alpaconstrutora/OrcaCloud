@@ -87,6 +87,39 @@ export function mesDoRelatorio(now: Date = new Date()): { monthLabel: string; ge
 
 export const nomeDoRelatorioMensal = (monthLabel: string) => `Relatório Mensal — ${monthLabel}`;
 
+/**
+ * O comunicado que avisa do relatório do mês — o mesmo no botão "Gerar Agora" e na rotina do dia 1º.
+ * Até 28/11/2026 o texto mandava à "seção Documentos do seu portal", que o investidor nem sempre tem no
+ * menu (o Tiago não tinha): agora o próprio comunicado abre o relatório (`relatorioDoComunicado`). Item 14 do
+ * plano docs/planos/2026-11-28-portal-investidor-captacao.md.
+ */
+export const comunicadoDoRelatorioMensal = (monthLabel: string) => ({
+    title: `${nomeDoRelatorioMensal(monthLabel)} disponível`,
+    body: `O seu relatório de evolução física e financeira referente a ${monthLabel} está pronto. Abra pelo botão "Abrir relatório" deste comunicado.`,
+});
+
+/** O texto que os comunicados gravados até 28/11/2026 têm, apontando para uma seção que pode não existir. */
+const CORPO_ANTIGO = /está disponível na seção Documentos do seu portal\.$/;
+
+/**
+ * O relatório mensal de que um comunicado fala: mesmo nome (o título é "<nome> disponível") e mesma organização,
+ * com arquivo. O comunicado é da ORGANIZAÇÃO, não do investidor: quem não tem relatório naquele mês não ganha botão.
+ */
+export function relatorioDoComunicado<R extends { name?: string | null; organization_id?: string | null; url?: string | null; category?: string | null }>(
+    comunicado: { title?: string | null; organization_id?: string | null },
+    relatorios: R[],
+): R | null {
+    const titulo = comunicado.title ?? '';
+    if (!titulo.endsWith(' disponível')) return null;
+    const nome = titulo.slice(0, -' disponível'.length);
+    return relatorios.find(r => r.name === nome && !!r.url && (r.category ?? 'relatorio') === 'relatorio'
+        && (!comunicado.organization_id || !r.organization_id || r.organization_id === comunicado.organization_id)) ?? null;
+}
+
+/** Corpo do comunicado na leitura: o texto antigo, com relatório à mão, passa a apontar para o botão. */
+export const corpoDoComunicado = (body: string, temRelatorio: boolean) =>
+    temRelatorio ? body.replace(CORPO_ANTIGO, 'está pronto. Abra pelo botão "Abrir relatório" deste comunicado.') : body;
+
 /** Caminho no bucket `documents`: `reports/<org>/<investidor>/…` (o layout que portal-documentos-download confere). */
 export const caminhoDoRelatorioMensal = (organizationId: string, investorId: string, monthLabel: string, agora: number = Date.now()) =>
     `reports/${organizationId}/${investorId}/${agora}_relatorio-mensal-${monthLabel.replace('/', '-')}.pdf`;

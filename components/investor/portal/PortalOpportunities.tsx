@@ -169,7 +169,7 @@ const PortalOpportunities: React.FC<Props> = ({ opportunities: recebidas, invest
                                                     <span className="min-w-0">
                                                         <span className="block truncate">{o.title}</span>
                                                         {(o.cidade || o.subtitle) && (
-                                                            <span className="block text-[12px] text-[#A0A4AD] font-normal truncate">
+                                                            <span className="block text-[12px] text-[#5F6573] font-normal truncate">
                                                                 {o.cidade ? `${o.cidade}${o.uf ? `/${o.uf}` : ''}` : o.subtitle}
                                                             </span>
                                                         )}
@@ -236,6 +236,10 @@ const PortalOpportunities: React.FC<Props> = ({ opportunities: recebidas, invest
                                                                             {sending === o.id ? 'Enviando...' : 'Tenho interesse'}
                                                                         </PrimaryButton>
                                                                     </span>
+                                                                    {/* Item 12 do plano 2026-11-28: o motivo só ia no `title` — no celular ninguém via. */}
+                                                                    {sending !== o.id && motivoDoValor(o) && (
+                                                                        <p className="basis-full text-[12px] text-[#5F6573]">{motivoDoValor(o)}</p>
+                                                                    )}
                                                                 </>
                                                             )
                                                         )}

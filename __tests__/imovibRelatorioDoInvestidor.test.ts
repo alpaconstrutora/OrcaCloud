@@ -57,7 +57,7 @@ describe('capa', () => {
     it('título, versão e os quatro números de destaque', () => {
         const c = capaDoRelatorio(dados(), { edicao: 'investidor', versao });
         expect(c.titulo).toBe('Estudo teste');
-        expect(c.subtitulo).toBe('Versão Comitê de novembro · congelada em 15/11/2026');
+        expect(c.subtitulo).toBe('Versão Comitê de novembro · números fechados em 15/11/2026');
         expect(c.destaques.map(d => d.rotulo)).toEqual(['VGV', 'VPL', 'TIR', 'Margem líquida']);
     });
 
@@ -78,7 +78,7 @@ describe('PDF com capa e gráficos', () => {
         expect(completo.getNumberOfPages()).toBeGreaterThan(semNada.getNumberOfPages());
         const texto = completo.output();
         expect(texto).toContain('Alpa Construtora');
-        expect(texto).toContain('congelada em 15/11/2026');
+        expect(texto).toContain('números fechados em 15/11/2026');
         expect((texto.match(/\/Subtype \/Image/g) ?? []).length).toBeGreaterThanOrEqual(2);
     });
 });

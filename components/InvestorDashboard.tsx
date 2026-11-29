@@ -485,11 +485,6 @@ const InvestorDashboard: React.FC<InvestorDashboardProps> = ({
             : 'portal-mobile-font space-y-6 pb-24 md:pb-12'}>{/* §20 — space-y-6 na raiz */}
 
             {/* ══ Casca do portal público — banner + header + sidebar (espelha o Portal do Cliente) ══ */}
-            {isStandalone && !onLogout && (
-                <div className="hidden md:flex h-9 bg-[#FDEDE8] border-b border-[#F3D9D1] items-center justify-center gap-3 shrink-0 text-xs font-bold text-[#C24428] uppercase tracking-wider">
-                    <span>Acesso via link público</span>
-                </div>
-            )}
             {/* Celular, login por e-mail: "Sair" sempre à mão (o "Mais opções" só existe com mais de 5 abas). */}
             {isStandalone && onLogout && (
                 <div className="md:hidden flex h-12 items-center justify-between border-b border-gray-100 bg-white px-4 shrink-0">
@@ -506,9 +501,13 @@ const InvestorDashboard: React.FC<InvestorDashboardProps> = ({
             {isStandalone && (
                 <header className="hidden md:flex h-16 border-b border-gray-100 bg-white items-center justify-between px-6 shrink-0">
                     <div className="flex items-center gap-3">
-                        <div className="px-2.5 py-1 bg-[#E1553C] text-white rounded-lg text-xs font-black uppercase tracking-wider">Portal do Investidor</div>
+                        <div className="px-2.5 py-1 bg-[#E1553C] text-white rounded-lg text-xs font-semibold">Portal do Investidor</div>
                         <h1 className="text-md font-bold text-gray-900 tracking-tight">Área do Investidor</h1>
                     </div>
+                    <div className="flex items-center gap-3">
+                    {/* Item 8 do plano 2026-11-28-portal-investidor-captacao: era uma faixa vermelha em caixa alta,
+                        "Acesso via link público", no topo — para quem vai aportar, "público" soava como "exposto". */}
+                    {!onLogout && <span className="text-xs text-[#5F6573]">Acesso pelo seu link pessoal</span>}
                     <div className="relative" ref={accountMenuRef}>
                         <button
                             type="button"
@@ -520,7 +519,7 @@ const InvestorDashboard: React.FC<InvestorDashboardProps> = ({
                             <span className="flex h-6 w-6 shrink-0 items-center justify-center rounded-full bg-[#E1553C] text-[11px] font-bold text-white">
                                 {investorDisplayName.charAt(0).toUpperCase()}
                             </span>
-                            <span className="font-semibold text-gray-600">{investorDisplayName} (INVESTIDOR)</span>
+                            <span className="font-semibold text-gray-700">{investorDisplayName}</span>
                             <ChevronDown className={`w-3.5 h-3.5 text-gray-400 transition-transform ${isAccountMenuOpen ? 'rotate-180' : ''}`} />
                         </button>
 
@@ -561,6 +560,7 @@ const InvestorDashboard: React.FC<InvestorDashboardProps> = ({
                                 </div>
                             </div>
                         )}
+                    </div>
                     </div>
                 </header>
             )}
@@ -619,8 +619,8 @@ const InvestorDashboard: React.FC<InvestorDashboardProps> = ({
                                     <Settings2 className="w-5 h-5 text-blue-600" />
                                 </div>
                                 <div>
-                                    <h2 className="text-lg font-black text-gray-900 uppercase tracking-tight">Portal do Investidor</h2>
-                                    <p className="text-form-label font-bold text-gray-400 uppercase tracking-widest mt-0.5">Abas visíveis para {investorProfile.name.split(' ')[0]}</p>
+                                    <h2 className="text-lg font-bold text-gray-900">Portal do Investidor</h2>
+                                    <p className="text-xs text-gray-500 mt-0.5">Abas visíveis para {investorProfile.name.split(' ')[0]}</p>
                                 </div>
                             </div>
                             <Button variant="ghost" size="icon" onClick={() => setShowTabConfig(false)} className="text-gray-400 hover:text-gray-700">
@@ -644,9 +644,9 @@ const InvestorDashboard: React.FC<InvestorDashboardProps> = ({
                                     >
                                         <div className="flex items-center gap-3">
                                             <span className={isVisible ? 'text-blue-500' : 'text-gray-300'}>{tab.icon}</span>
-                                            <span className="text-sm font-black uppercase tracking-tight">{tab.label}</span>
+                                            <span className="text-sm font-semibold">{tab.label}</span>
                                         </div>
-                                        <div className={`flex items-center gap-2 text-xs font-black uppercase tracking-widest ${isVisible ? 'text-blue-500' : 'text-gray-300'}`}>
+                                        <div className={`flex items-center gap-2 text-xs font-semibold ${isVisible ? 'text-blue-600' : 'text-gray-500'}`}>
                                             {isVisible ? <><Eye className="w-3.5 h-3.5" /> Visível</> : <><EyeOff className="w-3.5 h-3.5" /> Oculta</>}
                                         </div>
                                     </button>
@@ -654,7 +654,7 @@ const InvestorDashboard: React.FC<InvestorDashboardProps> = ({
                             })}
                         </div>
                         <div className="px-8 pb-8 space-y-4">
-                            <p className="text-xs font-bold text-gray-400 text-center uppercase tracking-widest">
+                            <p className="text-xs text-gray-500 text-center">
                                 Clique em cada aba para alternar a visibilidade do investidor
                             </p>
                             <div className="rounded-2xl bg-gray-50 border border-gray-100 p-4">
@@ -924,6 +924,7 @@ const InvestorDashboard: React.FC<InvestorDashboardProps> = ({
                         <PortalAnnouncements
                             announcements={portalAnnouncements}
                             portalToken={portalToken}
+                            reports={reports}
                             onAcknowledged={(id, resposta) => setPortalAnnouncements(prev =>
                                 prev.map(a => a.id === id ? { ...a, acknowledged: true, ...resposta } : a)
                             )}
@@ -976,10 +977,6 @@ const InvestorDashboard: React.FC<InvestorDashboardProps> = ({
                 )}
             </main>
             )}
-
-            <div className="hidden md:block pt-12 text-center opacity-30 select-none pointer-events-none">
-                <p className="text-xs font-bold text-gray-400 uppercase tracking-[0.3em]">Gestão de Ativos Premium • Opura Platinum</p>
-            </div>
 
             {/* "Em qual organização?" do envio de documento com o topo em "Todas" (REGRA #5). */}
             {orgTargetModal}
@@ -1036,7 +1033,7 @@ const InvestorDashboard: React.FC<InvestorDashboardProps> = ({
                                         <span className={`transition-transform duration-200 ${isActive ? 'scale-110' : ''}`}>
                                             {tab.icon}
                                         </span>
-                                        <span className="text-[9px] font-black uppercase tracking-wide leading-none whitespace-nowrap">
+                                        <span className="text-[10px] font-semibold leading-none whitespace-nowrap">
                                             {tab.label.split(' ')[0]}
                                         </span>
                                         {isAdmin && !isVisible && <EyeOff className="w-2 h-2 absolute top-2 right-2 text-gray-200" />}
@@ -1054,7 +1051,7 @@ const InvestorDashboard: React.FC<InvestorDashboardProps> = ({
                                     <span className={`transition-transform duration-200 ${moreActive ? 'scale-110' : ''}`}>
                                         <MoreHorizontal className="w-4 h-4" />
                                     </span>
-                                    <span className="text-[9px] font-black uppercase tracking-wide leading-none whitespace-nowrap">
+                                    <span className="text-[10px] font-semibold leading-none whitespace-nowrap">
                                         Mais
                                     </span>
                                 </button>
@@ -1078,7 +1075,7 @@ const InvestorDashboard: React.FC<InvestorDashboardProps> = ({
                             onClick={e => e.stopPropagation()}
                         >
                             <div className="w-10 h-1.5 bg-gray-200 rounded-full mx-auto mb-4" />
-                            <p className="text-xs font-black text-gray-400 uppercase tracking-widest text-center mb-4">Mais opções</p>
+                            <p className="text-xs font-semibold text-[#5F6573] text-center mb-4">Mais opções</p>
                             <div className="space-y-2">
                                 {moreTabs.map(tab => {
                                     const isActive = activeTab === tab.id;
@@ -1094,7 +1091,7 @@ const InvestorDashboard: React.FC<InvestorDashboardProps> = ({
                                             }`}
                                         >
                                             <span className={isActive ? 'text-[#C24428]' : 'text-gray-400'}>{tab.icon}</span>
-                                            <span className="text-sm font-black uppercase tracking-tight">{tab.label}</span>
+                                            <span className="text-sm font-semibold">{tab.label}</span>
                                             {isAdmin && !isVisible && <EyeOff className="w-3.5 h-3.5 ml-auto text-gray-300" />}
                                         </button>
                                     );

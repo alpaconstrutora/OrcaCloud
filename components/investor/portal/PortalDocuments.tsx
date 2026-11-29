@@ -65,15 +65,15 @@ const PortalDocuments: React.FC<Props> = ({
                             </tr>
                         ) : linhas.map((r, i) => (
                             <tr key={r.id ?? `rep-${i}`} className="hover:bg-gray-50/70 transition-colors">
-                                <Td className="text-[#8A8F9A] whitespace-nowrap">{fmtReportDate(r.report_date ?? r.created_at)}</Td>
+                                <Td className="text-[#5F6573] whitespace-nowrap">{fmtReportDate(r.report_date ?? r.created_at)}</Td>
                                 <Td className="text-[#1F2430] font-medium">
                                     {r.name}
                                     {variasOrgs && (r as { organization_name?: string }).organization_name && (
-                                        <span className="block text-[12px] font-normal text-[#8A8F9A]">{(r as { organization_name?: string }).organization_name}</span>
+                                        <span className="block text-[12px] font-normal text-[#5F6573]">{(r as { organization_name?: string }).organization_name}</span>
                                     )}
                                 </Td>
                                 <Td>{r.category ? <TagChip>{REPORT_CATEGORY_LABELS[r.category as ReportCategory] ?? r.category}</TagChip> : '—'}</Td>
-                                <Td className="text-[#8A8F9A]">{r.type || '—'}</Td>
+                                <Td className="text-[#5F6573]">{r.type || '—'}</Td>
                                 <Td className="text-right">
                                     {r.url ? (
                                         <button
@@ -87,7 +87,7 @@ const PortalDocuments: React.FC<Props> = ({
                                             <Download className="w-3.5 h-3.5" />
                                             Baixar
                                         </button>
-                                    ) : <span className="text-[13px] text-gray-300">Indisponível</span>}
+                                    ) : <span className="text-[13px] text-[#5F6573]">Indisponível</span>}
                                 </Td>
                             </tr>
                         ))}

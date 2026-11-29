@@ -27,6 +27,24 @@ A avaliação terminou com esta "Ordem sugerida":
 
 > inicie pela ordem sugerida
 
+28/11/2026, depois da publicação dos itens 2, 3 e 4 (PR #815). O usuário colou a avaliação inteira e perguntou:
+
+> voce ja implementou tudo isso e so ficou o que depende de mim?
+
+Resposta: não. Este plano só cobria a "Ordem sugerida"; o item 4 saiu sem a capa, e uma dúzia de achados de código da
+avaliação não estavam em item nenhum. Pedido seguinte:
+
+> melhor fazer um plano para não ficar nada de fora
+
+→ o plano ganhou o **Inventário da avaliação** (cada achado aponta para um item) e os itens 6 a 30.
+
+## Decisões tomadas com o usuário
+
+| Data | Pergunta | Resposta |
+|---|---|---|
+| 28/11 | Aprovação do tour virtual antes de publicar (vídeo/imagens do tour) entra aqui? | Não: fica com a sessão do tour, para não misturar assuntos. |
+| 28/11 | "melhor fazer um plano para não ficar nada de fora" → "Posso começar pelo 1º lote?" | "sim" |
+
 ## O que a avaliação encontrou (base dos itens)
 
 Conferido no navegador em produção (link do investidor Tiago, oportunidade Garden 01) e no banco (leitura):
@@ -41,29 +59,105 @@ Conferido no navegador em produção (link do investidor Tiago, oportunidade Gar
 - Prospect (sem carteira) abria no Resumo: "Patrimônio R$ 0,00", "Nenhuma participação registrada"; Carteira,
   Financeiro e Espelho vazios. Galeria de cards depois da tabela de Oportunidades repetindo nome e cidade (§6.14).
 
+Não testado na avaliação (vira o item 30): "Baixar relatório (PDF)" (baixa arquivo), envio do "Tenho interesse"
+(grava no banco), login por e-mail, console desde o carregamento.
+
+## Inventário da avaliação → item
+
+Cada achado da avaliação tem item. Nada fica só na conversa.
+
+| Achado da avaliação | Item |
+|---|---|
+| **Bloqueadores** | |
+| Versão com nome de teste ("Conferência do portal") | 1 |
+| Simulador "rende menos que a TMA" | 2 ✅ |
+| Unidades 41 (Apresentação) × 38 (Acompanhamento) | 1 + 24 |
+| Status "Viabilidade" × obra 5,4% × custo realizado R$ 1.562 × terreno no mês 1 | 1 + 23 |
+| Dois nomes: "Garden 01" e "Garden Cambuhy" | 25 |
+| Área comum 50 m² / eficiência 98,79%; custo R$ 1.110/m² | 1 |
+| Due diligence "Não se aplica" sem observação nem documento | 1 |
+| Galeria: 8 de 11 são plantas, plantas repetidas, "Vista — Torre B" ×2, imagem "NG ARCHITECTS", sem fachada | 1 (+ sessão do tour) |
+| Celular: botão de conversão fora da tela | 3 ✅ + 11 |
+| **1. Faltas para captação — oferta** | |
+| Veículo/instrumento, % do lucro por real | 5 + 27 |
+| Ticket mínimo "—", prazo da captação, quanto já foi captado | 1 (ticket) + 28 |
+| Cronograma de chamadas de capital ("o seu calendário") | 5 + 27 |
+| Distribuição do resultado, taxas | 5 + 27 |
+| Co-investimento | 5 + 27 |
+| Garantias | 5 + 27 |
+| Saída e liquidez | 5 + 27 |
+| Tributação (RET, IR) | 5 + 27 |
+| Governança (voto, prestação de contas, auditoria) | 27 |
+| Minuta/term sheet no Data Room | 1 (documento) + 27 |
+| Enquadramento CVM | 5 |
+| **1. Faltas para captação — técnico e mercado** | |
+| Alvará, projeto aprovado, registro da incorporação, matrícula | 1 (Data Room) |
+| Torres, pavimentos, quadro de tipologias, memorial descritivo | 27 |
+| Localização: mapa, entorno, distâncias, fotos do terreno | 27 |
+| Comparáveis e riscos vazios ("O estudo não registrou…") | 5 (conteúdo) + 19 (seção vazia não aparece) |
+| Cenários vazios | 5 (conteúdo) + 19 |
+| Premissas explícitas (velocidade, comissão, impostos, marketing, distrato, financiamento) | 27 |
+| Curva de vendas linear, vendendo depois do repasse | 22 |
+| Ponto de equilíbrio / margem de segurança | 18 |
+| Orçamento resumido por etapa, cronograma físico-financeiro | 27 |
+| Quem constrói: histórico, equipe, contato | 27 |
+| **2. Design** | |
+| Primeira impressão: abria no Resumo zerado | 4 ✅ |
+| Sem capa (imagem, frase de valor, 3–4 números); texto "gerado por máquina" | 6 |
+| Card duplicado abaixo da tabela (§6.14) | 4 ✅ |
+| Marca da incorporadora ausente; aba do navegador "Opura - Orçamento de Obras Inteligente" | 7 |
+| Faixa vermelha "ACESSO VIA LINK PÚBLICO" | 8 |
+| Contraste baixo: rótulos cinza-claro, rodapé "GESTÃO DE ATIVOS PREMIUM • OPURA PLATINUM" | 9 |
+| Caixa alta ("VIABILIDADE", "Tiago (INVESTIDOR)") | 10 |
+| **3. UX** | |
+| Menu igual para quem investiu e quem só olha | 4 ✅ |
+| Oportunidade pouco descobrível (setinha; "Ver apresentação" escondido) | 11 |
+| "Tenho interesse" desligado sem dizer por quê | 12 |
+| Sem contato humano (WhatsApp, conversa, visita) | 21 |
+| Jargão: GED, motor, versão congelada, TMA, p.p.a.m., exposição máxima, "cadastradas no empreendimento" | 13 |
+| Comunicado "05/2026" duplicado, por duas empresas | 15 (+ 1.9) |
+| Comunicado mais recente de 01/07/2026 | 1.9 |
+| Comunicado aponta para "seção Documentos do seu portal", que não existe | 14 |
+| Data Room com 1 documento, datado depois da versão | 1 (Data Room) + 20 |
+| Acompanhamento sem data dos dados | 16 |
+| **4. Outras avaliações** | |
+| Token na URL, sem validade visível; sem registro de quem abriu | 26 |
+| Aviso legal só no rodapé do simulador | 17 |
+| Console capturado só depois do carregamento | 30 |
+
 ## Itens
+
+Status em 28/11/2026: **10 feitos de 30** — 2, 3, 4 (PR #815) e, no lote 1, 8, 9, 10, 12, 13, 14 (sem o deploy da
+Edge) e 19. Os itens 3 e 4 têm sobra nos itens 6 e 11; 7 e 16 esperam autorização de migration.
+
+Legenda: ✅ feito · 🔧 código, sem depender do usuário · 🔍 investigar antes · ⏳ depende do usuário.
 
 ### 1. Versão do Garden com nome comercial e números revisados — ⏳ depende do usuário
 
 **O que muda:** dado, não código. A versão publicada é congelada (decisão de 15/11: números nunca mudam); corrigir
 é ajustar o estudo no Imovib e **publicar uma versão nova**, depois apontar a oportunidade para ela.
 
-Pontos a decidir/corrigir no estudo (cada um visto na tela do investidor):
-- rótulo da versão: hoje "Conferência do portal";
-- unidades: 41 na ficha técnica × 38 no Acompanhamento (empreendimento) — qual é o certo;
-- área comum 50 m² / eficiência 98,79% (4.072 privativos ÷ 4.122 construídos);
-- custo de obra R$ 1.110/m² privativo;
-- due diligence: "Uso do solo", "Restrição ambiental", "Concessionárias" como "Não se aplica";
-- galeria: "Vista — Torre B" repetida; uma imagem com texto "NG ARCHITECTS / BATHROOMS / 3 FLOORS" (conferir
-  direito de uso);
-- Acompanhamento: avanço físico 5,4% (Fundação e Subsolo) × custo realizado R$ 1.562 e status "Viabilidade";
-- Comunicados: "Relatório Mensal — 05/2026" duplicado (duas orgs) e texto apontando para uma seção que não está no
-  menu.
+Pontos a decidir/corrigir (cada um visto na tela do investidor):
+- 1.1 rótulo da versão: hoje "Conferência do portal";
+- 1.2 unidades: 41 na ficha técnica × 38 no Acompanhamento (empreendimento) — qual é o certo;
+- 1.3 área comum 50 m² / eficiência 98,79% (4.072 privativos ÷ 4.122 construídos);
+- 1.4 custo de obra R$ 1.110/m² privativo (conferir contra o CUB-MG do mês);
+- 1.5 due diligence: "Uso do solo", "Restrição ambiental", "Concessionárias" como "Não se aplica"; cada item com
+  observação e, havendo, documento no Data Room;
+- 1.6 fase do Garden × obra ligada (avanço 5,4% "Fundação e Subsolo", custo realizado R$ 1.562, status
+  "Viabilidade") — a obra ligada é a certa?
+- 1.7 ticket mínimo (hoje "—");
+- 1.8 galeria: "Vista — Torre B" repetida; imagem "NG ARCHITECTS / BATHROOMS / 3 FLOORS" (direito de uso); plantas
+  repetidas (Tipo 1/3/4, Tipo 7/8); falta fachada/perspectiva real do Garden;
+- 1.9 comunicados: "Relatório Mensal — 05/2026" duplicado; o mais novo é de 01/07/2026 — quais relatórios faltam;
+- 1.10 Data Room: alvará, projeto aprovado, registro da incorporação, matrícula atualizada, minuta/term sheet (hoje
+  só "Individualização das matrículas").
 
 **Como sei que terminou:** o link do investidor mostra a versão nova (nome comercial) e unidades/área/custo
-coerentes entre Apresentação, Acompanhamento e Viabilidade.
+coerentes entre Apresentação, Acompanhamento e Viabilidade; ticket mínimo preenchido; galeria sem repetida nem
+imagem de terceiros; Data Room com os documentos de 1.10.
 
-### 2. Simulador não compara com a TMA pelo prazo inteiro — ✅ feito nesta frente
+### 2. Simulador não compara com a TMA pelo prazo inteiro — ✅ feito (PR #815, db58a61)
 
 **O que muda:** `components/investor/InvestmentSimulator.tsx` — a régua deixa de ser "aporte × ((1+TMA)^(prazo/12)
 − 1)" (supõe o capital parado 36 meses; a exposição só chega ao máximo no mês 28) e passa a ser
@@ -73,19 +167,21 @@ TIR do projeto ao lado. `vpl` entrou em `NumerosDaVitrine` (`utils/oportunidadeN
 
 **Como sei que terminou:** `__tests__/components/InvestmentSimulator.test.tsx` — com os números da versão do Garden,
 R$ 100 mil → lucro ≈ R$ 39.233 e "Acima da taxa mínima de 12% a.a." ≈ R$ 11.667; sem o texto "O mesmo valor à
-TMA"; VPL negativo → "Abaixo da taxa mínima" em vermelho.
+TMA"; VPL negativo → "Abaixo da taxa mínima" em vermelho. ✅ conferido em produção.
 
-### 3. Linha aberta da oportunidade cabe no celular — ✅ feito nesta frente
+### 3. Linha aberta da oportunidade cabe no celular — ✅ feito (PR #815, db58a61)
 
 **O que muda:** o conteúdo da linha aberta de `PortalOpportunities.tsx` vai num bloco `sticky` à esquerda com largura
 medida do contêiner que rola (§6.13 do guia). A peça já existia, presa em `RotinasAutomaticasSettings.tsx`; virou
 `components/ui/DetalheVisivel.tsx` e as duas telas usam a mesma.
 
 **Como sei que terminou:** `__tests__/components/PortalOportunidadeTelaPropria.test.tsx` (região "Detalhes de …"
-`sticky left-5` com "Tenho interesse" e "Ver apresentação"); no navegador a 390 px, os botões dentro da tela —
-conferir em produção depois da publicação.
+`sticky left-5` com "Tenho interesse" e "Ver apresentação"); ✅ conferido em produção a 390 px: botões dentro da tela.
 
-### 4. Quem ainda não investiu abre em Oportunidades — ✅ feito nesta frente
+**Sobra:** a avaliação pedia também botões em coluna no celular e "Tenho interesse" em destaque — não foi feito;
+foi para o item 11.
+
+### 4. Quem ainda não investiu abre em Oportunidades — ✅ feito (PR #815, db58a61), sem a capa
 
 **O que muda:** `components/InvestorDashboard.tsx` — investidor (não o gestor) sem participação, aporte nem sócio de
 SPE, com a leitura concluída SEM erro, com oportunidade publicada e a aba Oportunidades liberada: Resumo, Carteira,
@@ -93,13 +189,335 @@ Financeiro, Fiscal, SPE e Espelho saem da barra (`ABAS_DA_CARTEIRA`) e o portal 
 depois da tabela saiu; a capa vai numa miniatura na célula do empreendimento (§6.14).
 
 **Como sei que terminou:** `__tests__/components/InvestorDashboardSemCarteira.test.tsx` (4 casos: prospect; com
-aporte; sem oportunidade; leitura com falha) — o 1º cai com a mudança desligada.
+aporte; sem oportunidade; leitura com falha) — o 1º cai com a mudança desligada. ✅ conferido em produção.
+
+**Sobra:** a "capa" do pedido (imagem de destaque, frase de valor, 3–4 números no topo) não foi feita — só a
+miniatura. Foi para o item 6.
 
 ### 5. Termos da oferta, riscos, comparáveis, cenários e CVM — ⏳ depende do usuário
 
-**O que muda:** conteúdo do estudo e da oportunidade (ticket mínimo, riscos, comparáveis, cenários) + revisão
-jurídica do enquadramento da oferta (valor mobiliário / CVM). Campos que o portal ainda não tem (estrutura da oferta,
-cronograma de chamadas de capital, garantias, taxas, tributação) viram plano próprio depois da decisão.
+**O que muda:** decisões de negócio e jurídicas, mais conteúdo do estudo:
+1. instrumento (cota da SPE, SCP…) e % do lucro por real aportado;
+2. chamadas de capital: de uma vez ou em parcelas ao longo da obra;
+3. distribuição do resultado: retorno preferencial, ordem de pagamento, taxas de administração/performance;
+4. co-investimento da incorporadora;
+5. garantias (patrimônio de afetação, alienação de cotas, seguro de obra);
+6. saída: quando e como o dinheiro volta; o que acontece em atraso;
+7. tributação (RET, IR do investidor) — com o contador;
+8. parecer do jurídico sobre CVM antes de mandar o link a quem não é sócio;
+9. riscos, comparáveis e cenários pessimista/base/otimista preenchidos no estudo (entram na mesma versão nova do
+   item 1).
 
-**Como sei que terminou:** decisão do usuário registrada aqui; as seções "O estudo não registrou…" deixam de aparecer
-para o Garden.
+1–7 não têm lugar no portal hoje: viram o item 27.
+
+**Como sei que terminou:** cada decisão 1–8 registrada na tabela "Decisões tomadas com o usuário"; as seções de
+riscos, comparáveis e cenários do Garden com conteúdo.
+
+### 6. Capa da oportunidade — 🔧 código (+ ⏳ o texto da frase de valor)
+
+**O que muda:** `components/investor/ApresentacaoDaOportunidade.tsx` e a entrada da oportunidade em
+`components/investor/portal/PortalOpportunities.tsx`: no topo, imagem de destaque (a capa já calculada para a
+vitrine), uma frase de valor e 3–4 números principais da versão (VGV, TIR, lucro/ROI, prazo). O parágrafo montado em
+`textoDaApresentacao` ("Garden 01 está em fase de viabilidade no formato incorporação. Localização: …") deixa de ser
+o texto da apresentação — os números já estão nos cartões. A frase de valor precisa de fonte: a oportunidade hoje não
+tem campo de texto livre na vitrine → decidir com o usuário se ganha um campo (migration, com autorização) ou se a
+capa sai sem frase.
+
+**Como sei que terminou:** teste da Apresentação: com versão e capa, região "Capa" com a imagem e os 4 números; sem
+o texto "está em fase de"; sem imagem, a capa não mostra moldura vazia. No navegador (computador e 390 px), a capa é
+a primeira coisa da oportunidade.
+
+### 7. Marca da incorporadora e título da aba — 🔧 código + ⏳ autorização de migration
+
+**O que muda:** `App.tsx` (rota `/portal-investidor`) e o cabeçalho de `components/InvestorDashboard.tsx`: a aba do
+navegador passa a dizer "Portal do Investidor — <organização>" (hoje é o `<title>` do `index.html`, "Opura -
+Orçamento de Obras Inteligente"); o cabeçalho mostra nome e logo da organização (o portal já recebe
+`organizacao { name, logo_url }` na leitura da versão, `services/investorPortalTokenService.ts`), no lugar de só
+"Portal do Investidor / Área do Investidor".
+
+**Como sei que terminou:** teste: com o link, `document.title` contém o nome da organização; com logo, o `<img>` da
+marca no cabeçalho; sem logo, só o nome. No navegador em produção, a aba mostra o nome da incorporadora.
+
+**28/11, ao começar:** o portal NÃO recebe o nome nem o logo da organização do link — `fn_investor_portal_get_summary`
+devolve só participações, aportes e projetos; o `organizacao { name, logo_url }` vem por oportunidade, na leitura da
+versão (e um investidor pode ser de várias orgs). Precisa de função no banco (nova RPC, ou o resumo devolver a org do
+token) → migration, com autorização. A peça de tela já existe: `CabecalhoDoPortal`/`EmpresaDoPortal` em
+`components/portalColaborador/PortalMarca.tsx`. Fica para depois da autorização.
+
+### 8. Faixa "Acesso via link público" — ✅ feito (lote 1)
+
+**O que muda:** `components/InvestorDashboard.tsx:489` — a faixa vermelha em caixa alta vira uma indicação discreta,
+sem cor de alerta e sem caixa alta (o investidor de verdade não deve ler "público" como "exposto"). O texto passa a
+dizer o que é: acesso pelo link pessoal.
+
+**Como sei que terminou:** teste: com token, sem classe `uppercase` nem `text-[#C24428]` na indicação de acesso; o
+texto não contém "público". `check-ui-standard.sh` limpo no arquivo.
+
+**Feito:** a faixa saiu; no cabeçalho, ao lado da conta, "Acesso pelo seu link pessoal" em cinza de texto
+(`#5F6573`). Teste: `__tests__/components/InvestorDashboardSair.test.tsx`.
+
+### 9. Contraste e rodapé — ✅ feito (lote 1)
+
+**O que muda:** `components/InvestorDashboard.tsx:981` — o rodapé "Gestão de Ativos Premium • Opura Platinum"
+(`text-gray-400`, caixa alta, `tracking-[0.3em]`) sai ou vira o nome da incorporadora, em cor legível. Rótulos
+cinza-claro do portal (`text-gray-400`/`text-[#9AA0AE]` em texto que o investidor precisa ler) passam ao cinza de
+rótulo do guia (§24).
+
+**Como sei que terminou:** grep sem "Opura Platinum" no portal; nenhum rótulo/valor do lado do investidor com
+`text-gray-300`/`text-gray-400`; contraste ≥ 4,5:1 nos rótulos (conferido no navegador).
+
+**Feito:** o rodapé "Gestão de Ativos Premium • Opura Platinum" saiu (era decorativo, `opacity-30`). Texto em
+`#8A8F9A` (3,3:1), `#A0A4AD` e `text-gray-400` (~2,5:1) passou a `#5F6573` (`P.mutedText`, 5,9:1 — o que a §24.1 do
+guia já mandava para texto) no `PortalKit` (vale para TODOS os portais: cabeçalho de tabela `Th`, rótulo de KPI,
+subtítulos, abas inativas) e nos arquivos de `components/investor/portal/`. Ícones (chevron, ⓘ) ficaram claros.
+Teste: `InvestorDashboardSair.test.tsx` (sem "Opura Platinum"). Contraste no navegador: conferir no item 30.
+
+### 10. Caixa alta no portal — ✅ feito (lote 1), com uma exceção do guia
+
+**O que muda:** tirar `uppercase` de rótulos e títulos do portal (memória do projeto: rótulo sem caixa alta no app):
+`InvestorDashboard.tsx` 509, 523 ("Tiago (INVESTIDOR)"), 622–649, a faixa do item 8, e o status da oportunidade
+("VIABILIDADE") onde aparecer. Iniciais do avatar (`charAt(0).toUpperCase()`) ficam.
+
+**Como sei que terminou:** grep de `uppercase` nos arquivos do portal do investidor (`InvestorDashboard.tsx`,
+`components/investor/portal/**`, `ApresentacaoDaOportunidade.tsx`, `InvestmentSimulator.tsx`) sem ocorrência em
+texto; teste: "Tiago (investidor)" ou equivalente sem caixa alta.
+
+**Feito:** `InvestorDashboard.tsx` sem nenhum `uppercase` (selo "Portal do Investidor", nome da conta — agora só
+"Tiago", sem "(INVESTIDOR)" —, barra do celular, "Mais opções", janela de abas do gestor). Teste:
+`InvestorDashboardSair.test.tsx`.
+
+**Exceção, NÃO mudada:** o status em pílula ("VIABILIDADE", `StatusPill`) e o cabeçalho de tabela (`Th`) seguem em
+caixa alta porque a §24 do guia registra isso como decisão do vocabulário dos portais ("é a âncora visual do desenho de
+referência"). Mudar é decisão do usuário (vale para todos os portais).
+
+### 11. Oportunidade descobrível e ação principal em destaque — 🔧 código
+
+**O que muda:** `components/investor/portal/PortalOpportunities.tsx` — "Ver apresentação" acessível sem abrir a
+linha (clique na linha / nome leva à apresentação; a setinha continua para o detalhe); dentro da linha aberta,
+"Tenho interesse" em destaque e, no celular, as ações em coluna, largura cheia (sobra do item 3).
+
+**Como sei que terminou:** teste: clicar no nome da oportunidade abre a apresentação sem expandir a linha; na linha
+aberta, a 390 px, ações empilhadas (`flex-col`) e "Tenho interesse" primeiro. No navegador a 390 px em produção.
+
+### 12. Motivo do "Tenho interesse" desligado visível — ✅ feito (lote 1)
+
+**O que muda:** `PortalOpportunities.tsx:69` (`motivoDoValor`) — hoje o motivo só vai no `title` (passar o mouse;
+no celular não existe). Passa a aparecer em texto ao lado/abaixo do campo de valor enquanto o botão estiver desligado
+(regra do projeto: botão desligado sempre diz o motivo).
+
+**Como sei que terminou:** teste: sem valor digitado, o texto do motivo está na tela (`getByText`), não só em
+`title`; com valor válido, some e o botão liga.
+
+**Feito:** o motivo vai em texto logo abaixo do campo e do botão. Teste:
+`__tests__/components/PortalInvestidorPrimeiraImpressao.test.tsx` (item 12).
+
+### 13. Jargão interno no lado do investidor — ✅ feito (lote 1)
+
+**O que muda:** trocar por palavra comum, só no que o investidor vê: "motor" (`ImovibPainelDoInvestidor.tsx:247`,
+"Composição do capital calculada pelo motor"), "versão congelada", "TMA" sem explicação, "p.p.a.m." (localizar —
+provavelmente nos rótulos de sensibilidade), "Exposição máxima" → "Capital máximo necessário" (com explicação),
+"cadastradas no empreendimento" no vazio do Espelho, "GED" se aparecer no portal. Telas do gestor
+(`DataRoomPanel.tsx`, `OpportunityForm.tsx`, `OpportunitiesTab.tsx`) não mudam.
+
+**Como sei que terminou:** teste/grep sobre `components/investor/portal/**`, `ApresentacaoDaOportunidade.tsx`,
+`InvestmentSimulator.tsx` e o PDF do investidor sem "motor", "congelad", "p.p.a.m", "GED", "cadastradas no
+empreendimento"; "TMA" só com a forma por extenso ao lado.
+
+**Feito** (só na edição do investidor — `accent="portal"` / `edicao: 'investidor'`; o gestor e o PDF interno seguem
+no vocabulário do Imovib):
+- "Versão … · congelada em 16/11" → "· números fechados em 16/11" (`linhaDaVersao(versao, edicao)`); no PDF de
+  versão já publicada, a capa congelada é corrigida na leitura (`subtituloDaCapaCongelada`);
+- "Exposição máxima" → "Capital máximo aplicado" ("o máximo que o projeto exige, no mês 28");
+- VPL: "quanto rende acima da taxa mínima de 12% a.a., em valor de hoje";
+- "Composição do capital calculada pelo motor" → "Quanto vem de cada fonte de capital";
+- sensibilidade: "p.p. a.a./a.m." → "ponto % ao ano/ao mês" (`UNIDADE_DA_VARIAVEL_POR_EXTENSO`);
+- Espelho vazio: sem "cadastradas no empreendimento".
+"GED" não aparece para o investidor (só no `DataRoomPanel` do gestor). Testes:
+`PortalInvestidorPrimeiraImpressao.test.tsx` (item 13), `ImovibPainelDoInvestidor.test.tsx`,
+`imovibRelatorioDoInvestidor.test.ts`, `ImovibNumerosCongelados.test.tsx`.
+
+### 14. Comunicado mensal aponta para seção que não existe — ✅ feito no app (lote 1); ⏳ rotina do dia 1º depende do deploy da Edge
+
+**O que muda:** `components/investor/MonthlyReportTrigger.tsx:98` ("…está disponível na seção Documentos do seu
+portal") e o texto equivalente da rotina `supabase/functions/investor-monthly-reports/index.ts` — apontar para onde o
+relatório realmente está (ou levar um link/botão para ele no próprio comunicado).
+
+**Como sei que terminou:** grep sem "seção Documentos do seu portal"; no portal, o comunicado leva ao relatório em
+um clique (teste do comunicado com anexo).
+
+**Feito:** conferido no banco (28/11) que o Tiago tem as abas `financeiro holdings opportunities comunicados
+dashboard espelho fiscal` — nem "Documentos" nem "Relatórios": pelo texto antigo ele não tinha como chegar ao
+relatório. Agora o título e o texto saem de `comunicadoDoRelatorioMensal` (`utils/relatorioMensalDoInvestidor.ts`,
+o mesmo arquivo que a Edge já importa) e o comunicado ganha o botão "Abrir relatório" quando o investidor tem o
+relatório daquele mês e organização (`relatorioDoComunicado`); os comunicados antigos têm o texto corrigido na
+leitura (`corpoDoComunicado`). Teste: `PortalInvestidorPrimeiraImpressao.test.tsx` (item 14).
+**Pendente:** a rotina do dia 1º (Edge `investor-monthly-reports`) só passa a gravar o texto novo depois do deploy da
+função (`supabase functions deploy investor-monthly-reports`, que o usuário roda — memória do projeto).
+
+### 15. Comunicado mensal duplicado por duas empresas — 🔍 investigar
+
+**O que muda:** descobrir por que "Relatório Mensal — 05/2026" chegou ao Tiago duas vezes, de duas organizações
+(`PortalAnnouncements.tsx:107` mostra a organização quando há várias). Hipóteses a conferir (não conferidas): o
+investidor existe nas duas orgs e cada uma gerou o seu; o gatilho manual (`MonthlyReportTrigger`) e a rotina do dia 1º
+gerando o mesmo mês. Se for código, corrigir na origem (um relatório por investidor e mês); se for dado, vai para 1.9.
+
+**Achado no código (28/11, item 14):** o comunicado é gravado POR ORGANIZAÇÃO (`investor_announcements` sem
+investidor), não por investidor — tanto no "Gerar Agora" quanto na rotina. Quem é investidor de duas orgs recebe um de
+cada; e qualquer investidor da org lê "o seu relatório está disponível" mesmo sem relatório naquele mês. Desde o item
+14, o botão só aparece para quem tem o relatório. Falta conferir no banco o caso do 05/2026.
+
+**Como sei que terminou:** causa registrada aqui com a evidência (consulta ao banco); se código, teste que gerar o
+mesmo mês duas vezes não cria dois comunicados.
+
+### 16. Acompanhamento diz de quando são os dados — 🔧 código + ⏳ autorização de migration
+
+**O que muda:** `components/investor/portal/PortalAcompanhamento.tsx` (+ `utils/acompanhamentoDoInvestidor.ts`) —
+mostrar a data de referência do avanço físico e do custo realizado (última medição/lançamento), "dados de dd/mm/aaaa".
+
+**Como sei que terminou:** teste: com realizado lido, o texto "dados de" + data aparece; sem data conhecida, não
+inventa ("data não informada").
+
+**28/11, ao começar:** `fn_investor_portal_get_acompanhamento` devolve obra, avanço, custo, entradas e vendas, sem
+data nenhuma (`RealizadoDoInvestidor`). A data da última medição/lançamento precisa sair da função → migration, com
+autorização. Fica junto com o item 7.
+
+### 17. Aviso de risco completo — 🔧 código (+ ⏳ texto aprovado pelo usuário/jurídico)
+
+**O que muda:** aviso de risco no topo da apresentação da oportunidade e no PDF do investidor ("Baixar relatório"),
+não só "Simulação, não promessa de rentabilidade" no rodapé do simulador. Texto provisório escrito no item; o final
+depende do jurídico (item 5.8).
+
+**Como sei que terminou:** teste: região "Aviso de risco" na Apresentação; o PDF do investidor contém o aviso
+(teste do gerador). Texto final aprovado registrado em "Decisões".
+
+### 18. Margem de segurança / ponto de equilíbrio — 🔍 investigar + 🔧 código
+
+**O que muda:** a sensibilidade (`ImovibPainelDoInvestidor.tsx:256`) já mostra que, com preço de venda 10% menor, o
+VPL vira –R$ 193 mil, sem explicar. Mostrar em uma frase quanto o preço pode cair (e o custo subir) antes do VPL
+zerar. Investigar se dá para derivar dos números que a versão já congela (interpolação da sensibilidade) ou se o
+cálculo tem de entrar no motor e numa versão nova.
+
+**Como sei que terminou:** teste com os números do Garden: frase "o preço de venda pode cair até X% antes de o
+projeto render menos que a taxa mínima", com X coerente com a sensibilidade (entre 0 e 10%).
+
+### 19. Seção vazia não aparece para o investidor — ✅ feito (lote 1)
+
+**O que muda:** `components/investor/portal/ListasDaVersao.tsx` (Riscos, Comparáveis, Due diligence: "O estudo não
+registrou…") e o cartão Cenários de `ImovibPainelDoInvestidor.tsx:253` ("Nenhum cenário salvo nesta versão") — no
+portal do investidor, seção sem conteúdo some (seção vazia diante do investidor é pior que ausente). A pré-visualização
+do gestor continua mostrando o vazio, para ele saber o que falta.
+
+**Como sei que terminou:** teste: versão sem riscos/comparáveis/cenários → no portal, nenhum "O estudo não
+registrou" nem "Nenhum cenário salvo"; na pré-visualização do gestor, aparecem.
+
+**Feito:** `ListasDaVersao` e `ImovibPainelDoInvestidor` ganharam `vazioVisivel`; o detalhe da oportunidade passa
+`vazioVisivel={ehGestor}`. O gestor lê "O estudo não registrou riscos nesta versão. O investidor não vê esta seção
+enquanto ela estiver vazia." Teste: `PortalInvestidorPrimeiraImpressao.test.tsx` (item 19).
+
+### 20. Data Room com documento mais novo que a versão — 🔍 investigar
+
+**O que muda:** o único documento ("Individualização das matrículas", 24/11) é posterior à versão (16/11). Conferir se
+isso confunde o investidor ou é o esperado (Data Room vive fora da versão congelada). Se for o esperado, mostrar a data
+do documento sem sugerir que faz parte da versão; senão, decidir com o usuário.
+
+**Como sei que terminou:** conclusão registrada aqui; se houver mudança de tela, teste correspondente.
+
+### 21. Contato humano — ⏳ decisão do usuário + 🔧 código
+
+**O que muda:** botão de contato na oportunidade (WhatsApp, agendar conversa/visita). Decidir: qual contato (do
+gestor da oportunidade? da organização?), qual canal, e onde fica cadastrado. Depois, o botão na apresentação e na
+linha aberta.
+
+**Como sei que terminou:** decisão registrada; teste: com contato cadastrado, botão com link `https://wa.me/…` (ou o
+canal decidido); sem contato, o botão não aparece.
+
+### 22. Curva de vendas linear e vendendo depois do repasse — 🔍 investigar
+
+**O que muda:** a versão do Garden vende 1/36 do VGV por mês, sem pico de lançamento, e continua vendendo depois do
+repasse no mês 29. O motor tem curva `lancamento` e `vso` (`utils/imovibCurvas.ts`, `utils/imovibMotor.ts:769`):
+conferir se é só a escolha do estudo (dado → item 1) ou se o motor permite venda depois do repasse (código).
+
+**Como sei que terminou:** causa registrada; se for motor, teste em `__tests__` do motor: nenhuma venda depois do
+mês de repasse (ou a regra decidida).
+
+### 23. Fase e custo realizado incoerentes — 🔍 investigar
+
+**O que muda:** status "Viabilidade", obra com 5,4% de avanço, custo realizado R$ 1.562 de R$ 7.518.000, e o estudo
+põe a compra do terreno no mês 1. Conferir de onde vem cada número (`utils/acompanhamentoDoInvestidor.ts`): se o
+custo realizado deixa de fora o terreno ou lançamentos de outra fonte, é código; se a obra ligada é errada, é dado
+(1.6).
+
+**Como sei que terminou:** origem de cada número registrada aqui; se código, teste do acompanhamento com o caso.
+
+### 24. Unidades: versão × empreendimento — 🔍 investigar
+
+**O que muda:** a Apresentação lê unidades da versão (41) e o Acompanhamento lê do empreendimento (38). Mesmo após o
+item 1, as duas fontes podem divergir de novo. Decidir a regra: o portal mostra uma fonte só, ou avisa a diferença.
+
+**Como sei que terminou:** regra registrada; teste: versão e empreendimento com contagens diferentes → o portal segue
+a regra.
+
+### 25. Dois nomes: "Garden 01" e "Garden Cambuhy" — ⏳ decisão do usuário (+ 🔧 se for regra)
+
+**O que muda:** o título da oportunidade e o nome do empreendimento aparecem misturados. Usuário decide o nome
+comercial; se a regra for "o portal mostra sempre o título da oportunidade", trocar onde o nome do empreendimento
+aparece.
+
+**Como sei que terminou:** no link do investidor, um nome só em todas as abas.
+
+### 26. Link do investidor: validade e registro de acesso — ⏳ decisão do usuário + 🔧 código
+
+**O que muda:** `investor_portal_tokens` já tem `expires_at` e `last_used_at` (`services/investorPortalTokenService.ts`).
+Decidir: prazo padrão do link de captação, se o investidor vê a validade, e se cada abertura fica registrada (hoje só
+o último uso). Depois: validade visível no portal e registro de acessos (migration com autorização).
+
+**Como sei que terminou:** decisão registrada; teste: link vencido é recusado com mensagem clara; abrir o link grava
+um registro de acesso (conferido no banco).
+
+### 27. Seções novas de captação — ⏳ decisão do usuário, depois plano próprio
+
+**O que muda:** o que a avaliação apontou e o portal não tem lugar: termos da oferta (item 5, 1–7), calendário de
+aportes do investidor a partir da curva de exposição, governança, quadro de tipologias e memorial, mapa e entorno,
+premissas explícitas, orçamento por etapa e cronograma físico-financeiro, "quem constrói". Usuário escolhe quais e a
+ordem; cada uma vira item (ou plano próprio, se grande).
+
+**Como sei que terminou:** lista escolhida registrada em "Decisões"; cada seção escolhida tem item com critério.
+
+### 28. Prazo da captação e quanto já foi captado — ⏳ decisão do usuário + 🔧 código
+
+**O que muda:** a barra de captação só aparece quando há SPE ligada (`o.captacaoReal.comSpe`); o Garden tem
+`spe_entity_id` NULL. Decidir: ligar a SPE do Garden (dado) e se a oportunidade ganha data-limite de captação
+(campo novo).
+
+**Como sei que terminou:** no link do investidor, "Captação: R$ X de R$ Y" e o prazo, quando decididos.
+
+### 29. Tour e galeria pelo papel da mídia — fora deste plano (sessão do tour)
+
+**O que muda:** a vitrine pega o vídeo do passeio (PASSEIO, mp4) como capa e mostra AMBIENTE + MAQUETE repetidos (34
+imagens no Garden). Combinado em 28/11: a sessão do tour faz a aprovação antes de publicar e o filtro por papel.
+
+**Como sei que terminou:** conferido no link do investidor: capa é imagem, galeria sem repetidas. Se a sessão do tour
+não cobrir, volta para cá como item de código.
+
+### 30. Conferir o que a avaliação não testou — 🔧 verificação
+
+**O que muda:** nada de código de saída. Conferir em produção: "Baixar relatório (PDF)" (abre e mostra os números da
+versão), envio do "Tenho interesse" (com investidor de teste — grava no banco, combinar antes), login por e-mail,
+console sem erro desde o carregamento.
+
+**Como sei que terminou:** cada uma das quatro com resultado registrado aqui; o que falhar vira item.
+
+## Ordem proposta
+
+1. **Primeira impressão (código, sem depender de você):** lote 1 = 8, 9, 10, 12, 13, 14, 19 ✅; lote 2 = 6 (sem a
+   frase, se ela ainda não tiver fonte) e 11; com migration autorizada: 7 e 16.
+2. **Investigar e registrar a causa:** 15, 23, 22, 24, 18, 20.
+3. **Com as suas respostas:** 1, 5, 25, 21, 26, 28, 17 (texto final), 27.
+4. **Por último:** 30, já com a versão nova publicada.
+
+## Verificação
+
+Ponta a ponta no link do investidor (computador e 390 px), depois de cada lote publicado: abrir como prospect,
+conferir capa, marca, ausência de caixa alta/jargão/seção vazia, abrir a apresentação sem expandir a linha, ver o
+motivo do botão desligado; rodar `bash scripts/check-ui-standard.sh` nos arquivos tocados e a suíte dos testes
+citados nos itens.

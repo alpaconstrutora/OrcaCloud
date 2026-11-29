@@ -84,11 +84,23 @@ export const rotuloDaVersao = (label: string) => (/^vers(ã|a)o(\s|$)/i.test(lab
  * `rotuloDaVersao` (#509) guardou "Versão Versão de 16/11/2026 · …" (Garden, 16/11 05h43). Corrige na leitura.
  */
 export const subtituloSemVersaoRepetida = (subtitulo: string) => subtitulo.replace(/^vers(ã|a)o\s+(?=vers(ã|a)o(\s|$))/i, '');
-/** "Versão de 16/11/2026 · congelada em 16/11/2026" — painel do investidor, detalhe do portal e capa do PDF. */
-export const linhaDaVersao = (versao: { label: string; created_at: string }) =>
-    `${rotuloDaVersao(versao.label)} · congelada em ${dataBRDeBrasilia(versao.created_at)}`;
-const linhaDaData = (hoje: string, versao: OpcoesDoRelatorio['versao']) =>
-    versao ? linhaDaVersao(versao) : `Relatório gerado em ${dataBR(hoje)}`;
+/**
+ * Subtítulo da capa CONGELADA na versão, na leitura: tira o "Versão" repetido e, na edição do investidor, troca
+ * o "congelada em" (guardado assim em toda versão anterior a 28/11/2026) por "números fechados em".
+ */
+export const subtituloDaCapaCongelada = (subtitulo: string, edicao: OpcoesDoRelatorio['edicao']) => {
+    const s = subtituloSemVersaoRepetida(subtitulo);
+    return edicao === 'investidor' ? s.replace(' · congelada em ', ' · números fechados em ') : s;
+};
+/**
+ * "Versão de 16/11/2026 · congelada em 16/11/2026" — painel do gestor e capa do PDF interno.
+ * Edição do investidor (portal e PDF do investidor): "· números fechados em 16/11/2026" — "congelada" é
+ * vocabulário do Imovib (item 13 do plano docs/planos/2026-11-28-portal-investidor-captacao.md).
+ */
+export const linhaDaVersao = (versao: { label: string; created_at: string }, edicao: OpcoesDoRelatorio['edicao'] = 'interna') =>
+    `${rotuloDaVersao(versao.label)} · ${edicao === 'investidor' ? 'números fechados em' : 'congelada em'} ${dataBRDeBrasilia(versao.created_at)}`;
+const linhaDaData = (hoje: string, versao: OpcoesDoRelatorio['versao'], edicao: OpcoesDoRelatorio['edicao']) =>
+    versao ? linhaDaVersao(versao, edicao) : `Relatório gerado em ${dataBR(hoje)}`;
 
 /** Título, versão (ou data) e os quatro números da capa visual do PDF. */
 export function capaDoRelatorio(d: DadosDoRelatorio, opcoes: OpcoesDoRelatorio = {}): CapaDoRelatorio {
@@ -96,7 +108,7 @@ export function capaDoRelatorio(d: DadosDoRelatorio, opcoes: OpcoesDoRelatorio =
     const ind = calcularIndicadores(r, d.study.discount_rate ?? IMOVIB_DEFAULTS.discount_rate);
     return {
         titulo: d.study.name,
-        subtitulo: linhaDaData(d.hoje ?? hojeISO(), opcoes.versao),
+        subtitulo: linhaDaData(d.hoje ?? hojeISO(), opcoes.versao, opcoes.edicao),
         destaques: [
             { rotulo: 'VGV', valor: brl(r.vgvTotal) },
             { rotulo: 'VPL', valor: brl(r.vpl) },
@@ -122,7 +134,7 @@ export function secoesDoRelatorio(d: DadosDoRelatorio, opcoes: OpcoesDoRelatorio
     const capa = secao('capa', 'Capa e parecer', {
         paragrafos: [
             `Estudo: ${study.name}${study.version ? ` (v${study.version})` : ''}`,
-            linhaDaData(hoje, opcoes.versao),
+            linhaDaData(hoje, opcoes.versao, opcoes.edicao),
             `Parecer: ${parecer}${study.recommended_by ? `, por ${study.recommended_by}` : ''}${study.recommended_at ? ` em ${new Date(study.recommended_at).toLocaleDateString('pt-BR')}` : ''}`,
             ...(study.recommendation_notes ? [`Justificativa: ${study.recommendation_notes}`] : []),
         ],

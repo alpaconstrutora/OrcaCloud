@@ -80,13 +80,16 @@ export interface BarraDoGraficoTornado {
  * Uma barra por choque (+d e −d), relativa ao estudo como está. Empilhar "pior" e "melhor"
  * somava os dois quando caíam do mesmo lado da base.
  */
-export function dadosDoTornado(barras: BarraDoTornado[], metrica: MetricaDoEstudo, choques: Record<VariavelDoEstudo, number>): BarraDoGraficoTornado[] {
+export function dadosDoTornado(
+    barras: BarraDoTornado[], metrica: MetricaDoEstudo, choques: Record<VariavelDoEstudo, number>,
+    unidades: Record<VariavelDoEstudo, string> = UNIDADE_DA_VARIAVEL,
+): BarraDoGraficoTornado[] {
     const base = barras[0]?.base ?? NaN;
     // Do banco, um lado sem a métrica volta null (NaN não cabe no JSON): null - base seria um número.
     const rel = (v: number | null) => (v != null && Number.isFinite(v - base) ? v - base : 0);
     return barras.map(b => {
         const d = choques[b.variavel].toLocaleString('pt-BR');
-        const u = UNIDADE_DA_VARIAVEL[b.variavel];
+        const u = unidades[b.variavel];
         const sem = !Number.isFinite(b.acima) ? ` · sem ${ROTULO_DA_METRICA[metrica]} com +${d}` : !Number.isFinite(b.abaixo) ? ` · sem ${ROTULO_DA_METRICA[metrica]} com −${d}` : '';
         return {
             nome: `${b.rotulo} ±${d} ${u}${sem}`,

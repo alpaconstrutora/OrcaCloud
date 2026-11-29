@@ -112,7 +112,6 @@ export function rotulosEmCaixaAlta(texto: string): number[] {
  */
 const BASELINE: Record<string, number> = {
     'components/DiaryReportViewer.tsx': 8,                   // IMPRESSAO  relatório do diário
-    'components/InvestorDashboard.tsx': 1,                   // PORTAL     trecho isPublicExperience
     'components/ReportViewer.tsx': 4,                        // IMPRESSAO  folha do relatório de orçamento (cabeçalho do documento)
     'components/SupplierDashboard.tsx': 5,                   // PORTAL     drillPanelLabel muda de cor no portal
     'components/blueprint/PainelComposicoesDePeca.tsx': 1,   // PLANTA

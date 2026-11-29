@@ -47,7 +47,7 @@ const PortalHoldings: React.FC<Props> = ({ holdings, filterStatus, onFilterChang
                                     className={`px-3 h-7 rounded-[6px] text-[12px] whitespace-nowrap transition-all ${
                                         filterStatus === s
                                             ? 'bg-white text-[#C24428] font-semibold shadow-sm'
-                                            : 'text-[#8A8F9A] hover:text-[#1F2430]'
+                                            : 'text-[#5F6573] hover:text-[#1F2430]'
                                     }`}
                                 >
                                     {s}
@@ -67,7 +67,7 @@ const PortalHoldings: React.FC<Props> = ({ holdings, filterStatus, onFilterChang
                             className={`px-3 h-7 rounded-[6px] text-[12px] whitespace-nowrap transition-all ${
                                 filterStatus === s
                                     ? 'bg-[#FDEDE8] text-[#C24428] font-semibold'
-                                    : 'bg-[#F6F6F8] text-[#8A8F9A]'
+                                    : 'bg-[#F6F6F8] text-[#5F6573]'
                             }`}
                         >
                             {s}
@@ -114,21 +114,21 @@ const PortalHoldings: React.FC<Props> = ({ holdings, filterStatus, onFilterChang
                                                     <ChevronDown className={`w-3.5 h-3.5 text-gray-300 transition-transform ${isOpen ? 'rotate-180' : '-rotate-90'}`} />
                                                     <span className="min-w-0">
                                                         <span className="block truncate">{h.name}</span>
-                                                        {h.location && <span className="block text-[12px] text-[#A0A4AD] font-normal truncate">{h.location}</span>}
+                                                        {h.location && <span className="block text-[12px] text-[#5F6573] font-normal truncate">{h.location}</span>}
                                                     </span>
                                                 </span>
                                             </Td>
                                             <Td>{h.cota === '—' ? '—' : <TagChip>{h.cota}</TagChip>}</Td>
                                             <Td className="tabular-nums">{h.invested ? fmtBRL(h.invested) : '—'}</Td>
                                             <Td className="text-[#1F2430] font-medium tabular-nums">{h.equity != null ? fmtBRL(h.equity) : '—'}</Td>
-                                            <Td className={`tabular-nums ${(h.yoc ?? 0) > 0 ? 'text-emerald-600' : 'text-[#8A8F9A]'}`}>{h.yield ?? '—'}</Td>
+                                            <Td className={`tabular-nums ${(h.yoc ?? 0) > 0 ? 'text-emerald-600' : 'text-[#5F6573]'}`}>{h.yield ?? '—'}</Td>
                                             <Td><StatusPill tone={tone(h.status)}>{h.status}</StatusPill></Td>
                                             <Td>
                                                 <div className="flex items-center gap-2 min-w-[120px]">
                                                     <div className="flex-1 h-1.5 bg-gray-100 rounded-full overflow-hidden">
                                                         <div className="h-full bg-[#E1553C] rounded-full" style={{ width: `${Math.min(100, h.progress ?? 0)}%` }} />
                                                     </div>
-                                                    <span className="text-[12px] text-[#8A8F9A] tabular-nums w-9 text-right">{h.progress ?? 0}%</span>
+                                                    <span className="text-[12px] text-[#5F6573] tabular-nums w-9 text-right">{h.progress ?? 0}%</span>
                                                 </div>
                                             </Td>
                                         </tr>
@@ -162,7 +162,7 @@ const PortalHoldings: React.FC<Props> = ({ holdings, filterStatus, onFilterChang
                         {holdings.length > 0 && (
                             <tfoot>
                                 <tr className="border-t border-[#ECECEF] bg-[#FAFAFB]">
-                                    <Td className="text-[#8A8F9A]">Total</Td>
+                                    <Td className="text-[#5F6573]">Total</Td>
                                     <Td />
                                     <Td className="font-semibold text-[#1F2430] tabular-nums">{fmtBRL(totalInvested)}</Td>
                                     <Td className="font-semibold text-[#1F2430] tabular-nums">{totalEquity != null ? fmtBRL(totalEquity) : '—'}</Td>
@@ -188,7 +188,7 @@ const PortalHoldings: React.FC<Props> = ({ holdings, filterStatus, onFilterChang
                                 <div className="min-w-0">
                                     <p className="text-sm font-semibold text-[#1F2430] truncate">{h.name}</p>
                                     {h.location && (
-                                        <p className="flex items-center gap-1 text-[12px] text-[#A0A4AD] mt-0.5 truncate">
+                                        <p className="flex items-center gap-1 text-[12px] text-[#5F6573] mt-0.5 truncate">
                                             <MapPin className="w-3 h-3 shrink-0" />{h.location}
                                         </p>
                                     )}
@@ -205,7 +205,7 @@ const PortalHoldings: React.FC<Props> = ({ holdings, filterStatus, onFilterChang
                                 <div className="flex-1 h-1.5 bg-gray-100 rounded-full overflow-hidden">
                                     <div className="h-full bg-[#E1553C] rounded-full" style={{ width: `${Math.min(100, h.progress ?? 0)}%` }} />
                                 </div>
-                                <span className="text-[12px] text-[#8A8F9A] tabular-nums">{h.progress ?? 0}%</span>
+                                <span className="text-[12px] text-[#5F6573] tabular-nums">{h.progress ?? 0}%</span>
                             </div>
                         </button>
                     ))}

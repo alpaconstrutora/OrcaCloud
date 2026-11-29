@@ -17,21 +17,36 @@ import type { ImovibRisk, ImovibLandChecklistItem } from '../../../types';
 const pct = (v: number) => `${v.toLocaleString('pt-BR', { maximumFractionDigits: 1 })}%`;
 const hoje = () => { const d = new Date(); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`; };
 
-const Bloco: React.FC<{ titulo: string; vazio: string; temLinhas: boolean; children: React.ReactNode }> = ({ titulo, vazio, temLinhas, children }) => (
-    <section className="space-y-2" aria-label={titulo}>
-        <h4 className="text-[15px] font-semibold text-[#1F2430]">{titulo}</h4>
-        {temLinhas ? <div className="overflow-x-auto border border-[#ECECEF] rounded-[10px]">{children}</div> : <p className="text-sm text-[#5F6573]">{vazio}</p>}
-    </section>
-);
+/**
+ * Lista vazia: o gestor vê o aviso (para saber o que falta no estudo); o investidor não vê a seção —
+ * "O estudo não registrou riscos" diante de quem vai aportar é pior que a seção ausente (item 19 do plano
+ * docs/planos/2026-11-28-portal-investidor-captacao.md).
+ */
+const Bloco: React.FC<{ titulo: string; vazio: string; temLinhas: boolean; vazioVisivel: boolean; children: React.ReactNode }> = ({ titulo, vazio, temLinhas, vazioVisivel, children }) => {
+    if (!temLinhas && !vazioVisivel) return null;
+    return (
+        <section className="space-y-2" aria-label={titulo}>
+            <h4 className="text-[15px] font-semibold text-[#1F2430]">{titulo}</h4>
+            {temLinhas
+                ? <div className="overflow-x-auto border border-[#ECECEF] rounded-[10px]">{children}</div>
+                : <p className="text-sm text-[#5F6573]">{vazio} O investidor não vê esta seção enquanto ela estiver vazia.</p>}
+        </section>
+    );
+};
 
-const ListasDaVersao: React.FC<{ versaoPublicada: Pick<VersaoPublicada, 'relatorio'> }> = ({ versaoPublicada }) => {
+const ListasDaVersao: React.FC<{
+    versaoPublicada: Pick<VersaoPublicada, 'relatorio'>;
+    /** Gestor no app: mostra a seção vazia com o aviso. Investidor (link): seção vazia não aparece. */
+    vazioVisivel?: boolean;
+}> = ({ versaoPublicada, vazioVisivel = false }) => {
     const riscos = [...((versaoPublicada.relatorio?.riscos ?? []) as ImovibRisk[])].sort((a, b) => severidade(b) - severidade(a));
     const comparaveis = (versaoPublicada.relatorio?.comparaveis ?? []) as ImovibComparable[];
     const dd = (versaoPublicada.relatorio?.dueDiligence ?? []) as ImovibLandChecklistItem[];
     const dia = hoje();
+    if (!vazioVisivel && !riscos.length && !comparaveis.length && !dd.length) return null;
     return (
         <div className="space-y-6">
-            <Bloco titulo="Riscos" vazio="O estudo não registrou riscos nesta versão." temLinhas={riscos.length > 0}>
+            <Bloco titulo="Riscos" vazio="O estudo não registrou riscos nesta versão." temLinhas={riscos.length > 0} vazioVisivel={vazioVisivel}>
                 <table className="min-w-[560px] w-full">
                     <thead><tr><Th>Categoria</Th><Th>Risco</Th><Th className="text-right">Severidade</Th><Th>Mitigação</Th><Th>Situação</Th></tr></thead>
                     <tbody className="divide-y divide-[#F1F1F3]">
@@ -47,7 +62,7 @@ const ListasDaVersao: React.FC<{ versaoPublicada: Pick<VersaoPublicada, 'relator
                     </tbody>
                 </table>
             </Bloco>
-            <Bloco titulo="Mercado: empreendimentos comparáveis" vazio="O estudo não registrou comparáveis nesta versão." temLinhas={comparaveis.length > 0}>
+            <Bloco titulo="Mercado: empreendimentos comparáveis" vazio="O estudo não registrou comparáveis nesta versão." temLinhas={comparaveis.length > 0} vazioVisivel={vazioVisivel}>
                 <table className="min-w-[560px] w-full">
                     <thead><tr><Th>Empreendimento</Th><Th className="text-right">Preço/m²</Th><Th className="text-right">Vendidas / total</Th><Th className="text-right">VSO ao mês</Th><Th className="text-right">Valorização ao ano</Th><Th className="text-right">Distância</Th></tr></thead>
                     <tbody className="divide-y divide-[#F1F1F3]">
@@ -67,7 +82,7 @@ const ListasDaVersao: React.FC<{ versaoPublicada: Pick<VersaoPublicada, 'relator
                     </tbody>
                 </table>
             </Bloco>
-            <Bloco titulo="Due diligence do terreno" vazio="O estudo não registrou a due diligence nesta versão." temLinhas={dd.length > 0}>
+            <Bloco titulo="Due diligence do terreno" vazio="O estudo não registrou a due diligence nesta versão." temLinhas={dd.length > 0} vazioVisivel={vazioVisivel}>
                 <table className="min-w-[480px] w-full">
                     <thead><tr><Th>Item</Th><Th>Situação</Th><Th>Observação</Th></tr></thead>
                     <tbody className="divide-y divide-[#F1F1F3]">

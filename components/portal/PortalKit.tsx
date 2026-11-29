@@ -155,14 +155,14 @@ export const KpiStrip: React.FC<{ items: KpiItem[] } & Omit<React.HTMLAttributes
                     onKeyDown={item.onClick ? e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); item.onClick!(); } } : undefined}
                     className={`px-5 py-4 min-w-0 ${item.onClick ? 'cursor-pointer hover:bg-[#FAFAFB] transition-colors' : ''}`}
                 >
-                    <p className="text-[13px] text-[#8A8F9A] truncate">{item.label}</p>
+                    <p className="text-[13px] text-[#5F6573] truncate">{item.label}</p>
                     <div className="flex items-baseline gap-2 mt-1">
                         <span className="text-xl md:text-2xl font-bold text-[#1F2430] tracking-tight truncate">{item.value}</span>
                         {item.delta && (
                             <span
                                 className={`text-[13px] font-medium shrink-0 ${
                                     item.direction === 'down' ? 'text-red-500'
-                                        : item.direction === 'flat' ? 'text-gray-400'
+                                        : item.direction === 'flat' ? 'text-[#5F6573]'
                                             : 'text-emerald-600'
                                 }`}
                             >
@@ -170,7 +170,7 @@ export const KpiStrip: React.FC<{ items: KpiItem[] } & Omit<React.HTMLAttributes
                             </span>
                         )}
                     </div>
-                    {item.hint && <p className="text-[11px] text-gray-400 mt-0.5 truncate">{item.hint}</p>}
+                    {item.hint && <p className="text-[11px] text-[#5F6573] mt-0.5 truncate">{item.hint}</p>}
                 </div>
             ))}
         </div>
@@ -223,12 +223,12 @@ export const PortalTabs: React.FC<{
                     className={`relative px-3.5 py-2 text-[13px] whitespace-nowrap rounded-t-lg transition-colors ${
                         isActive
                             ? 'bg-white text-[#1F2430] font-semibold shadow-[0_-1px_2px_rgba(16,24,40,0.04)]'
-                            : 'text-[#8A8F9A] hover:text-[#1F2430]'
+                            : 'text-[#5F6573] hover:text-[#1F2430]'
                     }`}
                 >
                     {t.label}
                     {typeof t.count === 'number' && (
-                        <span className={`ml-1.5 text-[11px] ${isActive ? 'text-[#C24428]' : 'text-gray-400'}`}>{t.count}</span>
+                        <span className={`ml-1.5 text-[11px] ${isActive ? 'text-[#C24428]' : 'text-[#5F6573]'}`}>{t.count}</span>
                     )}
                     {isActive && <span className="absolute left-0 right-0 -bottom-px h-px bg-white" />}
                 </button>
@@ -274,7 +274,7 @@ export const GhostButton: React.FC<BtnProps> = ({ children, className = '', ...r
     <button
         type="button"
         {...rest}
-        className={`inline-flex items-center gap-2 h-9 px-3 rounded-[8px] text-[13px] font-medium text-[#8A8F9A] hover:text-[#1F2430] hover:bg-gray-50 transition-all ${className}`}
+        className={`inline-flex items-center gap-2 h-9 px-3 rounded-[8px] text-[13px] font-medium text-[#5F6573] hover:text-[#1F2430] hover:bg-gray-50 transition-all ${className}`}
     >
         {children}
     </button>
@@ -313,7 +313,7 @@ export const TextLinkButton: React.FC<BtnProps> = ({ children, className = '', .
 // ── Tabela ────────────────────────────────────────────────────────────────────
 /** Cabeçalho em caixa alta — §24 (exceção ao §6.2). */
 export const Th: React.FC<{ className?: string; children?: React.ReactNode }> = ({ className = '', children }) => (
-    <th className={`px-5 py-3 text-left text-[11px] font-medium text-[#A0A4AD] uppercase tracking-[0.08em] whitespace-nowrap ${className}`}>
+    <th className={`px-5 py-3 text-left text-[11px] font-medium text-[#5F6573] uppercase tracking-[0.08em] whitespace-nowrap ${className}`}>
         {children}
     </th>
 );
@@ -327,7 +327,7 @@ export const Td: React.FC<{ className?: string; colSpan?: number; children?: Rea
 /** Bloco rótulo/valor usado dentro da linha expandida. */
 export const DetailField: React.FC<{ label: string; children: React.ReactNode }> = ({ label, children }) => (
     <div className="flex items-baseline justify-between gap-4 py-1">
-        <span className="text-[13px] text-[#8A8F9A] whitespace-nowrap">{label}</span>
+        <span className="text-[13px] text-[#5F6573] whitespace-nowrap">{label}</span>
         <span className="text-[13px] text-[#1F2430] text-right">{children}</span>
     </div>
 );
@@ -337,14 +337,14 @@ export const PortalEmpty: React.FC<{ icon?: React.ReactNode; title: string; subt
     <div className="text-center py-12 px-6">
         {icon && <div className="flex justify-center text-gray-200 mb-3">{icon}</div>}
         <p className="text-sm font-semibold text-[#4A505C]">{title}</p>
-        {subtitle && <p className="text-[13px] text-gray-400 mt-1">{subtitle}</p>}
+        {subtitle && <p className="text-[13px] text-[#5F6573] mt-1">{subtitle}</p>}
     </div>
 );
 
 export const PortalLoading: React.FC<{ label?: string }> = ({ label = 'Carregando...' }) => (
     <div className="text-center py-12">
         <div className="w-6 h-6 border-2 border-[#E1553C] border-t-transparent rounded-full animate-spin mx-auto" />
-        <p className="text-[13px] text-gray-400 mt-3">{label}</p>
+        <p className="text-[13px] text-[#5F6573] mt-3">{label}</p>
     </div>
 );
 
@@ -353,7 +353,7 @@ export const CardHeader: React.FC<{ title: string; subtitle?: string; right?: Re
     <div className="flex items-start justify-between gap-4 px-5 pt-4 pb-3">
         <div className="min-w-0">
             <h3 className="text-[15px] font-semibold text-[#1F2430] tracking-tight">{title}</h3>
-            {subtitle && <p className="text-[12px] text-gray-400 mt-0.5">{subtitle}</p>}
+            {subtitle && <p className="text-[12px] text-[#5F6573] mt-0.5">{subtitle}</p>}
         </div>
         {right && <div className="flex items-center gap-2 shrink-0">{right}</div>}
     </div>

@@ -74,6 +74,15 @@ export const UNIDADE_DA_VARIAVEL: Record<VariavelDoEstudo, string> = {
     juros_financiamento: 'p.p. a.a.', indice_obra: 'p.p. a.m.', distrato: 'p.p.',
 };
 
+/**
+ * As mesmas unidades por extenso, para o investidor (portal): "p.p. a.m." é vocabulário de analista
+ * (item 13 do plano docs/planos/2026-11-28-portal-investidor-captacao.md).
+ */
+export const UNIDADE_DA_VARIAVEL_POR_EXTENSO: Record<VariavelDoEstudo, string> = {
+    ...UNIDADE_DA_VARIAVEL,
+    juros_financiamento: 'ponto % ao ano', indice_obra: 'ponto % ao mês', distrato: 'ponto %',
+};
+
 /** Aplica cada choque sobre o resultado do anterior; preço e custo somam nas opções do motor. */
 export function aplicarChoques(study: ImovibStudy, choques: Choques): { study: ImovibStudy; options: ImovibMathOptions } {
     let atual = study;

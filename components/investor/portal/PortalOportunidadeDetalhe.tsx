@@ -132,7 +132,7 @@ const PortalOportunidadeDetalhe: React.FC<Props> = ({ opportunity, portalToken, 
                 <div className="flex flex-wrap items-start justify-between gap-x-4 gap-y-3 px-5 pt-4 pb-3">
                     <div className="min-w-0">
                         <h3 className="text-lg font-semibold text-[#1F2430] tracking-tight [text-wrap:balance]">{opportunity.title}</h3>
-                        {vp && <p className="text-[13px] text-[#5F6573] mt-0.5">{linhaDaVersao(vp.versao)}</p>}
+                        {vp && <p className="text-[13px] text-[#5F6573] mt-0.5">{linhaDaVersao(vp.versao, 'investidor')}</p>}
                     </div>
                     {vp && <BotaoDoRelatorio versaoPublicada={vp} accent="portal" />}
                 </div>
@@ -146,9 +146,9 @@ const PortalOportunidadeDetalhe: React.FC<Props> = ({ opportunity, portalToken, 
                             : erro ? <p role="alert" className="text-sm text-[#5F6573]">{erro}</p>
                                 : vp ? (
                                     <div className="space-y-8">
-                                        <ImovibPainelDoInvestidor versaoPublicada={vp} study={vp.study} cenarios={vp.cenarios} accent="portal" semTitulo />
+                                        <ImovibPainelDoInvestidor versaoPublicada={vp} study={vp.study} cenarios={vp.cenarios} accent="portal" semTitulo vazioVisivel={ehGestor} />
                                         {/* Plano 2026-11-21, item 2.3: as listas da versão também na tela, não só no PDF. */}
-                                        <ListasDaVersao versaoPublicada={vp} />
+                                        <ListasDaVersao versaoPublicada={vp} vazioVisivel={ehGestor} />
                                     </div>
                                 )
                                     : null

@@ -42,7 +42,7 @@ const PortalFiscal: React.FC<Props> = ({ contributions, projectNames }) => {
                     title="Informativo de rendimentos"
                     subtitle="Use os valores abaixo para preencher a declaração de Imposto de Renda"
                     right={(
-                        <label className="flex items-center gap-2 text-[12px] text-[#8A8F9A]">
+                        <label className="flex items-center gap-2 text-[12px] text-[#5F6573]">
                             Ano
                             <select
                                 aria-label="Ano-calendário"
@@ -87,7 +87,7 @@ const PortalFiscal: React.FC<Props> = ({ contributions, projectNames }) => {
                         {informe.linhas.length > 0 && (
                             <tfoot>
                                 <tr className="border-t border-[#ECECEF] bg-[#FAFAFB]">
-                                    <Td className="text-[#8A8F9A]">Total</Td>
+                                    <Td className="text-[#5F6573]">Total</Td>
                                     <Td className="font-semibold text-[#1F2430] tabular-nums">{fmtBRLCents(informe.custoAnterior)}</Td>
                                     <Td className="font-semibold text-[#1F2430] tabular-nums">{fmtBRLCents(informe.custoAtual)}</Td>
                                     <Td className="font-semibold text-[#1F2430] tabular-nums">{fmtBRLCents(informe.rendimentos)}</Td>
@@ -98,7 +98,7 @@ const PortalFiscal: React.FC<Props> = ({ contributions, projectNames }) => {
                 </div>
                 <div className="flex items-start gap-2.5 px-5 py-3.5 border-t border-[#ECECEF] bg-[#FAFAFB]">
                     <Info className="w-4 h-4 text-[#8A8F9A] shrink-0 mt-0.5" />
-                    <p className="text-[12px] text-[#8A8F9A] leading-relaxed">
+                    <p className="text-[12px] text-[#5F6573] leading-relaxed">
                         Demonstrativo informativo, gerado a partir das movimentações registradas.
                         {informe.semData > 0 && ` ${informe.semData} lançamento(s) liquidado(s) sem data de pagamento ficam de fora.`}
                         {' '}Não substitui orientação contábil — confirme o enquadramento com seu contador antes de declarar.

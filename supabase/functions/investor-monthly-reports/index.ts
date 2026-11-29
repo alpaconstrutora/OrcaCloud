@@ -8,7 +8,7 @@ import { jsPDF } from "npm:jspdf@2.5.2"
 import autoTable from "npm:jspdf-autotable@3.8.4"
 import { chamadaDeCron } from "../_shared/auth.ts"
 import {
-    caminhoDoRelatorioMensal, dadosDoRelatorioMensal, desenharRelatorioMensal, mesDoRelatorio, nomeDoRelatorioMensal,
+    caminhoDoRelatorioMensal, comunicadoDoRelatorioMensal, dadosDoRelatorioMensal, desenharRelatorioMensal, mesDoRelatorio, nomeDoRelatorioMensal,
 } from "../../../utils/relatorioMensalDoInvestidor.ts"
 
 declare const Deno: { env: { get(key: string): string | undefined } };
@@ -81,8 +81,7 @@ serve(async (req: Request) => {
         if (r.gerados > 0 && !ensaio) {
             await admin.from('investor_announcements').insert({
                 organization_id: org,
-                title: `${nome} disponível`,
-                body: `O seu relatório de evolução física e financeira referente a ${monthLabel} está disponível na seção Documentos do seu portal.`,
+                ...comunicadoDoRelatorioMensal(monthLabel),
                 type: 'comunicado',
                 published_at: new Date().toISOString(),
                 requires_acknowledgment: false,

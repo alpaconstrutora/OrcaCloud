@@ -90,13 +90,13 @@ const PortalSpes: React.FC<Props> = ({ spes }) => {
                                         <Td className="text-[#1F2430] font-medium">
                                             {e.name}
                                             {e.partners_count ? (
-                                                <span className="block text-[12px] text-[#A0A4AD] font-normal">
+                                                <span className="block text-[12px] text-[#5F6573] font-normal">
                                                     {e.partners_count} sócio{e.partners_count === 1 ? '' : 's'}
                                                 </span>
                                             ) : null}
                                         </Td>
-                                        <Td className="text-[#8A8F9A] tabular-nums whitespace-nowrap">{formatCnpj(e.cnpj)}</Td>
-                                        <Td className="text-[#8A8F9A]">{e.project_name || '—'}</Td>
+                                        <Td className="text-[#5F6573] tabular-nums whitespace-nowrap">{formatCnpj(e.cnpj)}</Td>
+                                        <Td className="text-[#5F6573]">{e.project_name || '—'}</Td>
                                         <Td className="tabular-nums">{e.quota_count ?? '—'}</Td>
                                         <Td>
                                             <TagChip>
@@ -111,7 +111,7 @@ const PortalSpes: React.FC<Props> = ({ spes }) => {
                                                 {fmtBRLCents(Number(e.capital_paid ?? 0))}
                                             </span>
                                             {pendente > 0 && (
-                                                <span className="block text-[12px] text-[#A0A4AD]">
+                                                <span className="block text-[12px] text-[#5F6573]">
                                                     faltam {fmtBRL(pendente)}
                                                 </span>
                                             )}

@@ -116,8 +116,8 @@ const PortalFinance: React.FC<Props> = ({ contributions, projectNames }) => {
                                 const st = STATUS[c.status] ?? { label: c.status, tone: 'muted' as PillTone };
                                 return (
                                     <tr key={c.id ?? `mov-${i}`} className="hover:bg-gray-50/70 transition-colors">
-                                        <Td className="text-[#8A8F9A] whitespace-nowrap">{fmtDate(c.due_date)}</Td>
-                                        <Td className="text-[#8A8F9A] whitespace-nowrap">
+                                        <Td className="text-[#5F6573] whitespace-nowrap">{fmtDate(c.due_date)}</Td>
+                                        <Td className="text-[#5F6573] whitespace-nowrap">
                                             <span className="inline-flex items-center gap-1.5">
                                                 {c.status === 'liquidado' && <CheckCircle2 className="w-3.5 h-3.5 text-[#1F7A3D]" />}
                                                 {c.status === 'pendente' && <Clock className="w-3.5 h-3.5 text-[#8A6A16]" />}
@@ -126,7 +126,7 @@ const PortalFinance: React.FC<Props> = ({ contributions, projectNames }) => {
                                             </span>
                                         </Td>
                                         <Td className="text-[#1F2430]">{projectNames.get(c.project_id) ?? '—'}</Td>
-                                        <Td className="text-[#8A8F9A]">{TYPE_LABEL[c.type] ?? c.type}</Td>
+                                        <Td className="text-[#5F6573]">{TYPE_LABEL[c.type] ?? c.type}</Td>
                                         <Td className="text-[#1F2430] font-medium tabular-nums">{fmtBRLCents(Number(c.amount))}</Td>
                                         <Td><StatusPill tone={st.tone}>{st.label}</StatusPill></Td>
                                     </tr>

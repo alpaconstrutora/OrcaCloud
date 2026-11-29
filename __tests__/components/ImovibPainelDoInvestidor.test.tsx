@@ -38,11 +38,11 @@ describe('painel de viabilidade do investidor', () => {
     it('diz a versão e mostra os indicadores dela', () => {
         const v = vp();
         render(<ImovibPainelDoInvestidor versaoPublicada={v} study={v.study} cenarios={v.cenarios} accent="portal" />);
-        expect(screen.getByText('Versão Comitê de novembro · congelada em 15/11/2026')).toBeTruthy();
+        expect(screen.getByText('Versão Comitê de novembro · números fechados em 15/11/2026')).toBeTruthy();
         const kpis = screen.getByRole('region', { name: 'Indicadores da versão' });
         expect(within(kpis).getByText(brl(resultadosDoEstudo(v.study).vpl))).toBeTruthy();
         expect(within(kpis).getByText('TIR')).toBeTruthy();
-        expect(within(kpis).getByText('Exposição máxima')).toBeTruthy();
+        expect(within(kpis).getByText('Capital máximo aplicado')).toBeTruthy();
     });
 
     it('a simulação muda os números dela e não os da versão', () => {

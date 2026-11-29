@@ -182,7 +182,7 @@ const PortalOverview: React.FC<Props> = ({
                         className={`cursor-pointer transition-colors ${isOpen ? 'bg-[#FDF8F6]' : 'hover:bg-gray-50/70'}`}
                         onClick={() => setExpandedRow(isOpen ? null : key)}
                     >
-                        <Td className="text-[#8A8F9A] whitespace-nowrap">
+                        <Td className="text-[#5F6573] whitespace-nowrap">
                             <span className="inline-flex items-center gap-2">
                                 <ChevronDown className={`w-3.5 h-3.5 text-gray-300 transition-transform ${isOpen ? 'rotate-180' : '-rotate-90'}`} />
                                 {fmtDate(c.paid_date ?? c.due_date)}
@@ -191,7 +191,7 @@ const PortalOverview: React.FC<Props> = ({
                         <Td className="text-[#1F2430] font-medium">{projectName.get(c.project_id) ?? 'Empreendimento'}</Td>
                         <Td className="text-[#1F2430] font-medium tabular-nums">{fmtBRLCents(Number(c.amount))}</Td>
                         <Td><StatusPill tone={st.tone}>{st.label}</StatusPill></Td>
-                        <Td className="text-[#8A8F9A]">{c.payment_method || '—'}</Td>
+                        <Td className="text-[#5F6573]">{c.payment_method || '—'}</Td>
                     </tr>
                     {isOpen && (
                         <tr className="bg-[#FDF8F6] border-t border-[#F3D9D1]">
@@ -353,7 +353,7 @@ const PortalOverview: React.FC<Props> = ({
                                             if (!active || !payload?.length) return null;
                                             return (
                                                 <div className="bg-white rounded-xl border border-[#ECECEF] shadow-lg px-3 py-2 min-w-[168px]">
-                                                    <p className="text-[11px] text-gray-400 mb-1.5">{label}</p>
+                                                    <p className="text-[11px] text-[#5F6573] mb-1.5">{label}</p>
                                                     {SERIES.filter(s => !hiddenSeries.includes(s.id)).map(s => {
                                                         const point = payload.find((p: any) => p.dataKey === s.id);
                                                         if (!point) return null;
@@ -449,7 +449,7 @@ const PortalOverview: React.FC<Props> = ({
                                                         <div className="flex-1 h-1.5 bg-gray-100 rounded-full overflow-hidden">
                                                             <div className="h-full bg-[#E1553C] rounded-full" style={{ width: `${Math.min(100, h.progress ?? 0)}%` }} />
                                                         </div>
-                                                        <span className="text-[12px] text-[#8A8F9A] tabular-nums w-9 text-right">{h.progress ?? 0}%</span>
+                                                        <span className="text-[12px] text-[#5F6573] tabular-nums w-9 text-right">{h.progress ?? 0}%</span>
                                                     </div>
                                                 </Td>
                                             </tr>

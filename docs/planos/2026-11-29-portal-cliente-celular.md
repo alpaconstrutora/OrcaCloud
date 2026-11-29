@@ -116,6 +116,8 @@ Em todas: no celular, cartões em vez de `<table>`, gráfico com altura e legend
 |---|---|
 | Como validar Obra, Jornada e Cronograma (nenhum link tem planejamento) e Serviços (nenhum link ativo)? | **O usuário gera no app** os links de um cliente com obra planejada e de um de Serviços. Não gravo nada no banco. |
 | Visual e Personalização mostram demonstração fixa no código (Unsplash, "Câmera ao Vivo", "Porcelanato Calacata Gold") a cliente real | **Plano separado**: fora deste plano |
+| F2: os heros coloridos de cada aba (o guia §20 pede decisão explícita para tirá-los) | **Tirar os heros**: o cabeçalho branco é o único topo, e cada aba começa no conteúdo (números em cartões brancos, sem caixa alta, sem a seta "voltar", sem o segundo "Olá") |
+| Publicar a F1 antes da F2? | **Sim**: a F1 sai num PR próprio e a F2 vem em outro |
 
 ## Estado
 - [x] **F0**: tokens + prints de antes (resultado acima).
@@ -147,7 +149,7 @@ Em todas: no celular, cartões em vez de `<table>`, gráfico com altura e legend
     Em todos: barra com 57 px dentro da tela, cabeçalho preso no topo ao rolar, conta e Meus dados abrindo, painel de notificações dentro dos 390 px. `depois.js`: 29 abas, `scrollWidth` 390 em todas e nenhuma `<table>`.
   - `npm run typecheck` exit 0; `check-ui-standard.sh ClientArea.tsx` exit 0. Vitest: 18 arquivos do portal, 244/244.
   - `ClientPortalAjuda.test.tsx` foi reescrito para a regra nova. Os 2 testes que descreviam "Mais permanente com a Ajuda" viraram 4: 5 abas sem Mais; 6 abas 4+Mais sem Ajuda; 2 abas com a Ajuda pela conta; fora da casca o Mais leva à Ajuda.
-- **F2: 0**, pendente de decisão. Os heros coloridos por aba são "linguagem visual deliberada" pelo guia §20 ("não migre sem decisão explícita"), e tirá-los é redesenho. Perguntar ao usuário antes.
+- **F2: 0**. Decidido em 29/11: tirar os heros do celular (ver Decisões).
 - **F3: 2 de 3**
   - [x] F3.1 Casca na prévia: `cascaCelular = isStandalone || previaDoGestor`.
   - [x] F3.2 `data-modo="previa"/"aparelho"` na raiz, e a faixa da barra de status reservada na prévia (`pt-7`, a moldura desenha o entalhe por cima). O tour automático já era desligado na prévia.

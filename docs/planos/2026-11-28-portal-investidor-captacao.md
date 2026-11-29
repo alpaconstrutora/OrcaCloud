@@ -47,6 +47,8 @@ avaliação não estavam em item nenhum. Pedido seguinte:
 | 28/11 | "Posso fazer o lote 2 (itens 6 e 11)?" e "Posso mexer no banco para os itens 7 e 16? Escrevo o SQL, te mostro e só aplico com o seu ok" | "1. sim 2. sim" |
 | 28/11 | SQL: trechos A (marca), B (movimento_ate) e C (tirar o avanço 5,4% padrão) — aplico os três ou só A e B? | "A, B e c, porém arrume o código do c para considerar medição" |
 | 29/11 | "Sugiro seguir pelas investigações (15, 22, 24, 18 e 20) … depois o item 30. Posso seguir?" | "sim" |
+| 29/11 | Configurar abas: painel lateral + aviso "Aparece quando ele tiver participação" (#833/#835) | "De acordo" (as duas) |
+| 29/11 | — (o usuário, depois do #835) | "continua não funcionando… Marquei todos e só aparecem (simulador, oportunidades, documentos, comunicados e relatórios)" → aba marcada aparece; sem carteira só ABRE em Oportunidades |
 
 ## O que a avaliação encontrou (base dos itens)
 
@@ -197,6 +199,12 @@ aporte; sem oportunidade; leitura com falha) — o 1º cai com a mudança deslig
 
 **Sobra:** a "capa" do pedido (imagem de destaque, frase de valor, 3–4 números no topo) não foi feita — só a
 miniatura. Foi para o item 6.
+
+**Revisto em 29/11 (pedido do usuário):** a regra também ESCONDIA as abas da carteira (Resumo, Carteira,
+Financeiro, Fiscal, SPE, Espelho) de quem não investiu, por cima do "Configurar abas" — o usuário marcou todas e o
+Tiago via só 5. Agora aba marcada aparece; quem não investiu só abre em Oportunidades (uma vez, ao carregar). O
+aviso "Aparece quando ele tiver participação" do #833 saiu junto. Testes: `InvestorDashboardSemCarteira.test.tsx`
+e `InvestorDashboardConfigurarAbas.test.tsx`.
 
 ### 5. Termos da oferta, riscos, comparáveis, cenários e CVM — ⏳ depende do usuário
 

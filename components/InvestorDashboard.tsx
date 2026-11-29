@@ -93,7 +93,7 @@ const PUBLIC_RENDERABLE_TAB_IDS: TabId[] = TABS.map(t => t.id as TabId);
  */
 const ABAS_QUE_NASCEM_DESLIGADAS: TabId[] = ['espelho'];
 
-/** Abas que só têm conteúdo para quem já investiu: saem para quem ainda não tem carteira (`semCarteira`). */
+/** Abas que só têm conteúdo para quem já investiu: quem ainda não tem carteira (`semCarteira`) não ABRE nelas. */
 const ABAS_DA_CARTEIRA: TabId[] = ['dashboard', 'holdings', 'financeiro', 'fiscal', 'spe', 'espelho'];
 
 const TAB_TITLES: Record<TabId, string> = {
@@ -267,24 +267,19 @@ const InvestorDashboard: React.FC<InvestorDashboardProps> = ({
     // Fase C7: sem oportunidade publicada com versão, o investidor não vê a aba Simulador (o gestor vê, para configurar).
     const temSimulavel = React.useMemo(() => oportunidadesSimulaveis(opportunities).length > 0, [opportunities]);
     // Quem ainda não investiu (28/11/2026, avaliação do portal para captação): sem participação, aporte nem sócio
-    // de SPE, as abas da carteira só mostravam zeros ("Patrimônio R$ 0,00", "Nenhuma participação registrada") —
-    // e era a primeira tela do link. Para esse investidor elas saem e o portal abre em Oportunidades. Só depois de
-    // carregar SEM erro (falha de leitura não esconde a carteira de quem tem) e só com oportunidade para mostrar.
-    // A MESMA regra decide o portal e o aviso do "Configurar abas" (29/11/2026): o gestor ligava Carteira ou
-    // Espelho para um investidor sem carteira, o painel dizia "Visível" e o link não mostrava — parecia defeito.
-    // No gestor a lista de oportunidades traz também as não publicadas; o investidor só recebe as publicadas.
-    const carteiraVazia = !dataLoading && !dataError
-        && stats.holdings.length === 0 && investorContributions.length === 0 && portalSpes.length === 0;
-    const carteiraSomeParaOInvestidor = carteiraVazia && enabledTabIds.includes('opportunities')
-        && opportunities.some(o => o.is_published);
-    const semCarteira = isPublicExperience && !isAdmin && carteiraVazia
+    // de SPE, a primeira tela do link era "Patrimônio R$ 0,00" / "Nenhuma participação registrada". Esse investidor
+    // ABRE em Oportunidades. Só depois de carregar SEM erro e só com oportunidade para mostrar.
+    // ⚠️ Aba MARCADA no "Configurar abas" APARECE (29/11/2026, usuário: "Marquei todos e só aparecem simulador,
+    // oportunidades, documentos, comunicados e relatórios"). Até então a regra acima também ESCONDIA as abas da
+    // carteira, por cima da escolha do gestor — nunca mais esconder aba marcada por dedução.
+    const semCarteira = isPublicExperience && !isAdmin && !dataLoading && !dataError
+        && stats.holdings.length === 0 && investorContributions.length === 0 && portalSpes.length === 0
         && opportunities.length > 0 && enabledTabIds.includes('opportunities');
     const navTabs = React.useMemo(
         () => (isAdmin ? [...TABS] : renderableTabs.filter(t =>
             enabledTabIds.includes(t.id)
-            && (t.id !== 'simulator' || temSimulavel)
-            && !(semCarteira && ABAS_DA_CARTEIRA.includes(t.id as TabId)))),
-        [enabledTabIds, isAdmin, renderableTabs, temSimulavel, semCarteira],
+            && (t.id !== 'simulator' || temSimulavel))),
+        [enabledTabIds, isAdmin, renderableTabs, temSimulavel],
     );
     const semAbasHabilitadas = isPublicExperience && navTabs.length === 0;
 
@@ -296,6 +291,17 @@ const InvestorDashboard: React.FC<InvestorDashboardProps> = ({
             setActiveTab((inicial as TabId) ?? 'dashboard');
         }
     }, [activeTab, navTabs, semCarteira]);
+
+    // Quem não investiu abre em Oportunidades (ver `semCarteira`) — UMA vez, quando os dados chegam: depois disso a
+    // aba é de quem navega (clicar em Carteira não pode ser desfeito pelo portal).
+    const abaInicialDecidida = React.useRef(false);
+    React.useEffect(() => {
+        if (abaInicialDecidida.current || !isPublicExperience || isAdmin || dataLoading) return;
+        abaInicialDecidida.current = true;
+        if (semCarteira && ABAS_DA_CARTEIRA.includes(activeTab) && navTabs.some(t => t.id === 'opportunities')) {
+            setActiveTab('opportunities');
+        }
+    }, [dataLoading, semCarteira, activeTab, navTabs, isPublicExperience, isAdmin]);
 
     // Série histórica construída a partir de aportes reais (investor_contributions)
     const historicalData = React.useMemo((): HistoricalPoint[] => {
@@ -661,9 +667,6 @@ const InvestorDashboard: React.FC<InvestorDashboardProps> = ({
                 <SheetPanel className="p-4 space-y-2">
                     {TABS.map(tab => {
                         const isVisible = enabledTabIds.includes(tab.id);
-                        // Ligada, mas o portal ainda não mostra: quem não investiu não vê as abas da carteira.
-                        const esperaCarteira = isVisible && carteiraSomeParaOInvestidor
-                            && ABAS_DA_CARTEIRA.includes(tab.id as TabId);
                         return (
                             <button
                                 type="button"
@@ -676,18 +679,12 @@ const InvestorDashboard: React.FC<InvestorDashboardProps> = ({
                                         : 'bg-gray-50 border-gray-100 text-gray-500'
                                 }`}
                             >
-                                {/* O nome da aba nunca corta; quem quebra linha é o aviso (o "Aparece quando ele tiver
-                                    participação" cortava "Fiscal e Tributário" e "Espelho de Vendas" no painel md). */}
                                 <div className="flex items-center gap-3 shrink-0">
                                     <span className={isVisible ? 'text-blue-500' : 'text-gray-400'}>{tab.icon}</span>
                                     <span className="text-sm font-medium whitespace-nowrap">{tab.label}</span>
                                 </div>
-                                <span className={`flex items-center justify-end gap-1.5 text-sm font-normal min-w-0 text-right ${
-                                    esperaCarteira ? 'text-gray-600' : isVisible ? 'text-blue-600' : 'text-gray-500'
-                                }`}>
-                                    {esperaCarteira
-                                        ? 'Aparece quando ele tiver participação'
-                                        : isVisible ? <><Eye className="w-3.5 h-3.5" /> Visível</> : <><EyeOff className="w-3.5 h-3.5" /> Oculta</>}
+                                <span className={`flex items-center justify-end gap-1.5 text-sm font-normal min-w-0 text-right ${isVisible ? 'text-blue-600' : 'text-gray-500'}`}>
+                                    {isVisible ? <><Eye className="w-3.5 h-3.5" /> Visível</> : <><EyeOff className="w-3.5 h-3.5" /> Oculta</>}
                                 </span>
                             </button>
                         );

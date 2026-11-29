@@ -2612,18 +2612,30 @@ diferença visual entre os níveis. As duas barras de abas usavam o mesmo trilho
 borda pareciam botões. O seletor de torre (filtro) era azul sólido, mais forte que as duas barras de navegação.
 Mais 4 bordas aninhadas.
 
-**Em teste nesta tela.** A propagação para o app é decisão do usuário depois de ver o resultado.
+**Onde já vale (29/11/2026, "Propague o mesmo para as demais abas do Empreendimentos"):** as sub-abas de
+Torres & Unidades: **Unidades** e **Áreas comuns** (seletor de torre → `ResumoDoEscopo`; Áreas comuns perdeu os 4
+cards que vinham ANTES do seletor), **Terreno** (`TerrenoSecao naSubAba`: sem caixa e sem o título que a sub-aba já
+mostra; na Visão Geral e na unidade única a seção segue com os dois), **Torres** e **Vista da janela** (sem caixa).
+As outras abas do Empreendimento (Mapa Regulatório, Espelho de Vendas, Documentos, Vinculações, Sincronização,
+Histórico) **não têm segundo nível nem seletor de escopo**: seguem a ANATOMIA (KPIs em grade §4 → tabela), sem
+mudança. Fora do Empreendimento, a propagação é decisão do usuário.
 
 | Papel da faixa | Forma | Componente |
 |---|---|---|
 | Navegação nível 1 | trilho cinza + aba ativa branca, com ícone (§19.1) | `TabsBar` |
-| Navegação nível 2 (aba dentro de aba) | **sublinhado**: linha de base `border-gray-200`, aba ativa `border-b-2` azul, **sem ícone, sem trilho, sem card**; inativa `text-gray-600` (AA) | `TabsBar nivel={2}` |
+| Navegação nível 2 (aba dentro de aba) | **sublinhado**: linha de base `border-gray-200`, aba ativa com traço de 2px azul (`::after`, não `border-b` — assim a aba tem canto e o anel de foco sai arredondado e com folga), **sem ícone, sem trilho, sem card**; inativa `text-gray-600` (AA) | `TabsBar nivel={2}` |
 | Escopo (qual torre, qual período…) | botões neutros: ativo `border-gray-400 bg-gray-100 text-gray-900 font-semibold`, `aria-pressed`. **Nunca azul sólido**: azul sólido é a ação primária (§17) | `SeletorDeTorre` |
-| Resumo numérico do escopo | **texto** na MESMA linha, DEPOIS do escopo: valor `font-semibold tabular-nums` na cor semântica (tom 700), rótulo `text-gray-600`, separador `·`; o total geral vem por último, em `text-gray-500`, como complemento | inline na tela |
+| Resumo numérico do escopo | **texto** na MESMA linha do escopo, **alinhado à direita** (seletor à esquerda = o que se clica; resumo à direita = o que se lê). **Enxuto**: só o que não está em outro lugar da tela; **uma cor** nos valores (`text-gray-900`); soma escrita como soma (`partes` com `+`, `total` depois de `=`, em negrito); `aviso` em âmbar; complemento (o total do qual o escopo é parte) em `text-gray-500` depois de um divisor | `ResumoDoEscopo` (`components/ui/ResumoDoEscopo.tsx`) |
 
-- ✅ **O número segue o escopo** (pedido confirmado pelo usuário em 29/11/2026). Com Torre B escolhida, o resumo é
-  o da Torre B; "de 41 unidades e 4.952 m² no total (2 torres)" fecha a linha. Com uma torre só, não há seletor nem
-  complemento, e o resumo é o total.
+- ✅ **O número segue o escopo** (pedido confirmado pelo usuário em 29/11/2026). Com Torre A escolhida:
+  `1.456 m² privativa + 880 m² comum = 2.336 m²  │ empreendimento 4.952 m²`. Com uma torre só, não há seletor nem
+  complemento, e o resumo é o do empreendimento.
+- ❌ **Não repetir na linha o que a tela já mostra** (29/11/2026, *"essa informações … na linha das abas das torres
+  não ficou poluído e confuso?"*). A 1ª versão tinha "14 unidades" (já no botão "Torre A · 14"), "de 38 unidades"
+  (já no contador da sub-aba), "(2 torres)" (já no seletor) e quatro cores: dez pedaços de dado com o mesmo peso,
+  que repetiam o problema original em texto. Parte zerada não entra; com uma parte só, não há `=`.
+- ✅ Detalhe que não cabe enxuto vai para o `title` do valor (ex.: Áreas comuns mostra `880,00 m² de áreas comuns`,
+  e a quebra horizontal · vertical · demais e o gravado nas unidades ficam no `title`).
 - ✅ **Uma caixa por nível.** A aba de nível 1 abre UM card; sub-abas, escopo, toolbar e tabela moram nele sem
   borda própria (o card da tabela §5.2 é a única caixa interna).
 - ❌ Não usar `KpiCard size="xs"` com borda numa linha que já tem abas ou botões de escopo: lado a lado, tudo tem
@@ -2637,12 +2649,15 @@ Mais 4 bordas aninhadas.
 <TabsBar nivel={2} tabs={abas} value={aba} onChange={setAba} />
 <div className="flex flex-wrap items-center gap-x-5 gap-y-2">
   <SeletorDeTorre … />
-  <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-sm">
-    <span><span className="font-semibold tabular-nums text-gray-900">26</span> <span className="text-gray-600">unidades</span></span>
-    <span aria-hidden="true" className="text-gray-300">·</span>
-    {/* … privativa (blue-700), comum (violet-700), total (emerald-700) */}
-    <span className="text-gray-500">de 41 unidades e 4.952 m² no total (2 torres)</span>
-  </div>
+  <ResumoDoEscopo                                     {/* ml-auto: à direita */}
+    partes={[
+      { valor: '1.456 m²', rotulo: 'privativa' },
+      { valor: '880 m²', rotulo: 'comum', titulo: 'Das áreas comuns desta torre' },
+    ]}
+    total={{ valor: '2.336 m²' }}                      {/* opcional: liga as partes com + e = */}
+    aviso="Faltam 880 m² do rateio"                    {/* opcional, âmbar */}
+    complemento="empreendimento 4.952 m²"              {/* opcional, cinza, depois de um divisor */}
+  />
 </div>
 ```
 

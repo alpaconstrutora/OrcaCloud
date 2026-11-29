@@ -31,6 +31,9 @@ interface Props {
   onSalvo?: (t: TerrenoGravado) => Promise<void>;
   /** Motivo do modo só leitura (ver TowerEditor). */
   somenteLeitura?: string;
+  /** Dentro da sub-aba Terreno (Torres & Unidades, guia §19.1.1): sem caixa própria e sem o título — o card é o da
+   *  aba de cima e a sub-aba ativa já diz "Terreno". Na Visão Geral e na unidade única a seção segue com os dois. */
+  naSubAba?: boolean;
 }
 
 const TERRENO_TIPO_OPTIONS = ['Regular (Retangular)', 'Irregular (Geometria complexa)'];
@@ -89,7 +92,7 @@ const MOTIVO_DA_TRAVA = 'Vem da Planta Inteligente — altere no desenho da Plan
 const rotuloCls = 'text-xs font-semibold text-slate-500';
 const blocoCls = 'rounded-[10px] border border-gray-200 bg-white p-3 space-y-3';
 
-export const TerrenoSecao: React.FC<Props> = ({ empreendimentoId, empreendimento, onTerrenoSaved, onSalvo, somenteLeitura }) => {
+export const TerrenoSecao: React.FC<Props> = ({ empreendimentoId, empreendimento, onTerrenoSaved, onSalvo, somenteLeitura, naSubAba }) => {
   const travado = !!somenteLeitura;
   const { showToast } = useToast();
   const notify = (msg: string, type: 'success' | 'error' = 'success') => showToast(msg, type);
@@ -225,8 +228,8 @@ export const TerrenoSecao: React.FC<Props> = ({ empreendimentoId, empreendimento
   ];
 
   return (
-        <section className={blocoCls} aria-label="Terreno" data-testid="secao-terreno">
-          <SecaoTitulo icon={MapPin} titulo="Terreno" />
+        <section className={naSubAba ? 'space-y-3' : blocoCls} aria-label="Terreno" data-testid="secao-terreno">
+          {!naSubAba && <SecaoTitulo icon={MapPin} titulo="Terreno" />}
           <fieldset disabled={travado} title={somenteLeitura} className="imovib-ro min-w-0 border-0 p-0 m-0">
             {/* items-start: a linha "Planta: …" sob alguns campos não pode desalinhar os campos entre si. */}
             <form onSubmit={handleSaveTerreno} className="grid grid-cols-2 md:grid-cols-6 gap-x-6 gap-y-4 items-start">

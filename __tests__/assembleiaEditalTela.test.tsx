@@ -116,7 +116,9 @@ describe('Convocar exige o edital emitido e publicado (motivo à vista)', () => 
         montar(opsFalso(assembleia(), edital()));
         const convocar = await screen.findByRole('button', { name: 'Convocar' });
         await waitFor(() => expect(convocar).toBeDisabled());
-        expect(screen.getByText('Emita o edital antes de convocar (seção Edital e ata).')).toBeInTheDocument();
+        // findByText, não getByText: o botão já nasce desligado enquanto "Conferindo o edital…", e o motivo só aparece
+        // quando a conferência termina — na CI (lenta) o getByText chegava antes e o teste caía (29/11/2026, run 5591).
+        expect(await screen.findByText('Emita o edital antes de convocar (seção Edital e ata).')).toBeInTheDocument();
     });
 
     it('emitido sem PDF publicado: motivo diz publicar; "Publicar o edital" refaz a publicação', async () => {

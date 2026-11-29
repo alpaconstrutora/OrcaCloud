@@ -166,8 +166,12 @@ describe('Áreas comuns', () => {
     expect(seletor.getByRole('button', { name: 'Torre A · 1' })).toHaveAttribute('aria-pressed', 'true');
     expect(seletor.getByRole('button', { name: 'Torre B · 0' })).toBeInTheDocument();
 
-    // Torre A: os cards são só dela (Hall 3 m² × 10)
+    // Torre A: o resumo é só dela (Hall 3 m² × 10)
     expect(screen.getByText('30,00 m²')).toBeInTheDocument();
+    // Guia §19.1.1: o seletor vem ANTES do resumo que ele define, e a seção não tem caixa própria.
+    expect(screen.getByTestId('seletor-de-torre').compareDocumentPosition(screen.getByTestId('resumo-de-areas-comuns'))
+      & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    expect(screen.getByTestId('secao-areas-comuns').className).not.toContain('border');
     expect(screen.queryByText('12,00 m²')).not.toBeInTheDocument();
 
     fireEvent.click(seletor.getByRole('button', { name: 'Sem torre · 1' }));

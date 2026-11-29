@@ -60,10 +60,10 @@ interface TabsBarProps<T extends string> {
  * outras) — 2,5–2,6:1, abaixo dos 4,5:1 do AA (medido na crítica das Áreas NBR 12721). Agora
  * é o tom do rótulo da aba ativa e `text-gray-500` nas inativas (≈ 4,7:1 sobre o trilho). */
 const ACCENTS = {
-    blue: { ativa: 'bg-white text-blue-600 shadow-sm', sublinhada: 'border-blue-600 text-blue-600', contador: 'text-blue-600', novo: 'font-semibold text-blue-600', anel: 'focus-visible:ring-blue-500' },
-    orange: { ativa: 'bg-white text-orange-600 shadow-sm', sublinhada: 'border-orange-600 text-orange-600', contador: 'text-orange-700', novo: 'font-semibold text-orange-600', anel: 'focus-visible:ring-orange-500' },
-    indigo: { ativa: 'bg-white text-indigo-600 shadow-sm', sublinhada: 'border-indigo-600 text-indigo-600', contador: 'text-indigo-600', novo: 'font-semibold text-indigo-600', anel: 'focus-visible:ring-indigo-500' },
-    portal: { ativa: 'bg-white text-[#C24428] shadow-sm', sublinhada: 'border-[#C24428] text-[#C24428]', contador: 'text-[#C24428]', novo: 'font-semibold text-[#C24428]', anel: 'focus-visible:ring-[#C24428]' },
+    blue: { ativa: 'bg-white text-blue-600 shadow-sm', sublinhada: 'after:bg-blue-600 text-blue-600', contador: 'text-blue-600', novo: 'font-semibold text-blue-600', anel: 'focus-visible:ring-blue-500' },
+    orange: { ativa: 'bg-white text-orange-600 shadow-sm', sublinhada: 'after:bg-orange-600 text-orange-600', contador: 'text-orange-700', novo: 'font-semibold text-orange-600', anel: 'focus-visible:ring-orange-500' },
+    indigo: { ativa: 'bg-white text-indigo-600 shadow-sm', sublinhada: 'after:bg-indigo-600 text-indigo-600', contador: 'text-indigo-600', novo: 'font-semibold text-indigo-600', anel: 'focus-visible:ring-indigo-500' },
+    portal: { ativa: 'bg-white text-[#C24428] shadow-sm', sublinhada: 'after:bg-[#C24428] text-[#C24428]', contador: 'text-[#C24428]', novo: 'font-semibold text-[#C24428]', anel: 'focus-visible:ring-[#C24428]' },
 };
 
 export function TabsBar<T extends string>({ tabs, value, onChange, children, className = '', bare, accent = 'blue', nivel = 1, ativacao = 'automatica' }: TabsBarProps<T>) {
@@ -72,13 +72,15 @@ export function TabsBar<T extends string>({ tabs, value, onChange, children, cla
     const sub = nivel === 2;
     const semCard = bare || sub;
     /* flex-wrap, nunca overflow-x-auto — rolagem horizontal esconde aba sem avisar (§19.1).
-     * Nível 2: a linha de base (border-b) é a do grupo; a aba ativa a cobre com a dela (-mb-px). */
+     * Nível 2: a linha de base (border-b) é a do grupo; a aba ativa a cobre com o traço dela (after:-bottom-px). */
     const trilhoCls = sub
         ? 'flex flex-wrap items-center gap-x-5 border-b border-gray-200 max-w-full'
         : 'flex flex-wrap items-center bg-gray-50 p-1 rounded-[10px] border border-gray-100 gap-1 max-w-full';
+    // Nível 2: o sublinhado é um traço próprio (::after), não `border-b` — com borda, a aba não podia ter canto
+    // arredondado, e o anel de foco saía um retângulo duro colado no texto (29/11/2026, print do usuário).
     const abaCls = (active: boolean) => sub
-        ? `flex items-center gap-1.5 h-9 -mb-px border-b-2 text-sm font-medium whitespace-nowrap transition-colors outline-none focus-visible:ring-2 ${cor.anel} ${
-            active ? cor.sublinhada : 'border-transparent text-gray-600 hover:text-gray-900 hover:border-gray-300'
+        ? `relative flex items-center gap-1.5 h-9 px-1 rounded-[6px] text-sm font-medium whitespace-nowrap transition-colors outline-none focus-visible:ring-2 focus-visible:ring-offset-1 ${cor.anel} after:absolute after:inset-x-0 after:-bottom-px after:h-0.5 after:rounded-full ${
+            active ? cor.sublinhada : 'text-gray-600 hover:text-gray-900 after:bg-transparent hover:after:bg-gray-300'
         }`
         : `flex items-center gap-1.5 px-3 h-7 rounded-[6px] text-sm font-medium whitespace-nowrap transition-all outline-none focus-visible:ring-2 ${cor.anel} ${
             active ? cor.ativa : 'text-gray-700 hover:text-gray-900'

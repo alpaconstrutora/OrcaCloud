@@ -51,6 +51,8 @@ const OpportunityForm: React.FC<Props> = ({ initial, organizationId, onSave, onC
         opportunity_type: initial?.opportunity_type,
         thumbnail_url: initial?.thumbnail_url ?? '',
         ticket_min: initial?.ticket_min ?? null,
+        contato_whatsapp: initial?.contato_whatsapp ?? null,
+        captacao_ate: initial?.captacao_ate ?? null,
         spe_entity_id: initial?.spe_entity_id ?? null,
         is_published: initial?.is_published ?? false,
         imovib_study_id: initial?.imovib_study_id ?? null,
@@ -446,6 +448,31 @@ const OpportunityForm: React.FC<Props> = ({ initial, organizationId, onSave, onC
                             placeholder="0,00"
                             className="w-full px-4 h-9 border border-gray-200 rounded-[6px] text-sm focus:outline-none focus:ring-2 focus:ring-blue-500/30 focus:border-blue-400"
                         />
+                        </div>
+                        {/* Item 28 (29/11/2026): prazo da captação, mostrado ao investidor na apresentação. */}
+                        <div>
+                            <label htmlFor="oportunidade-captacao-ate" className="block text-xs font-semibold text-slate-500 mb-1.5">Captação até</label>
+                            <input
+                                id="oportunidade-captacao-ate"
+                                type="date"
+                                value={form.captacao_ate ?? ''}
+                                onChange={e => set('captacao_ate', e.target.value || null)}
+                                className="w-full px-4 h-9 border border-gray-200 rounded-[6px] text-sm bg-white focus:outline-none focus:ring-2 focus:ring-blue-500/30 focus:border-blue-400"
+                            />
+                        </div>
+                        {/* Item 21 (29/11/2026): contato humano — "Em cada oportunidade". */}
+                        <div>
+                            <label htmlFor="oportunidade-contato" className="block text-xs font-semibold text-slate-500 mb-1.5">WhatsApp do contato</label>
+                            <input
+                                id="oportunidade-contato"
+                                type="tel"
+                                inputMode="tel"
+                                value={form.contato_whatsapp ?? ''}
+                                onChange={e => set('contato_whatsapp', e.target.value || null)}
+                                placeholder="(35) 99999-9999"
+                                className="w-full px-4 h-9 border border-gray-200 rounded-[6px] text-sm focus:outline-none focus:ring-2 focus:ring-blue-500/30 focus:border-blue-400"
+                            />
+                            <p className="text-xs text-slate-500 mt-1">Vazio: o portal não mostra o botão "Falar no WhatsApp".</p>
                         </div>
                     </section>
                     {/* ── Publicação ───────────────────────────────────── */}

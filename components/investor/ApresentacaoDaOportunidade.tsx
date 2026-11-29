@@ -1,9 +1,10 @@
 import React from 'react';
-import { AlertTriangle, Building2, HardHat, MapPin, Ruler, Users, ZoomIn } from 'lucide-react';
+import { AlertTriangle, Building2, HardHat, MapPin, MessageCircle, Ruler, Users, ZoomIn } from 'lucide-react';
 import VisualizadorDeImagens from '../ui/VisualizadorDeImagens';
 import type { OportunidadeNaVitrine } from '../../utils/oportunidadeNumerosDaVersao';
 import { nomeParaOInvestidor } from '../../utils/nomeParaOInvestidor';
 import { AVISO_DE_RISCO } from '../../constants/avisoDeRisco';
+import { linkDoContato, textoDoPrazo } from '../../utils/contatoEPrazoDaOportunidade';
 import { OPPORTUNITY_STATUS_LABELS, OPPORTUNITY_TYPE_LABELS } from '../../services/investorPortalService';
 import { InvestmentSimulator, podeSimular } from './InvestmentSimulator';
 
@@ -102,6 +103,8 @@ const ApresentacaoDaOportunidade: React.FC<{
     semSimulador?: boolean;
 }> = ({ op, fichaTecnica, obra, semSimulador }) => {
     const cap = op.captacaoReal;
+    const contato = linkDoContato(op, nomeParaOInvestidor(op));
+    const prazo = textoDoPrazo(op);
     // Imagem ampliada (24/11/2026): clicar numa imagem do empreendimento abre o visualizador nela.
     const [ampliada, setAmpliada] = React.useState<number | null>(null);
     return (
@@ -123,10 +126,21 @@ const ApresentacaoDaOportunidade: React.FC<{
                 </details>
             </section>
 
-            {cap.meta != null && (
+            {/* Item 21 (29/11/2026): contato humano da oportunidade — sem WhatsApp cadastrado, o botão não aparece. */}
+            {contato && (
+                <a href={contato} target="_blank" rel="noopener noreferrer"
+                    className="inline-flex items-center gap-2 h-9 px-4 rounded-[6px] border border-gray-200 bg-white text-sm font-medium text-gray-700 hover:bg-gray-50 transition-colors">
+                    <MessageCircle className="w-4 h-4 text-emerald-600" aria-hidden="true" />
+                    Falar no WhatsApp
+                </a>
+            )}
+
+            {(cap.meta != null || prazo) && (
                 <section aria-label="Captação">
                     <Titulo icon={<Building2 className="w-4 h-4" />}>Captação</Titulo>
-                    <p className="text-sm text-gray-700">Meta: <span className="font-semibold text-gray-900">{fmtBRL(cap.meta)}</span></p>
+                    {cap.meta != null && <p className="text-sm text-gray-700">Meta: <span className="font-semibold text-gray-900">{fmtBRL(cap.meta)}</span></p>}
+                    {/* Item 28 (29/11/2026): prazo da captação, campo da oportunidade. */}
+                    {prazo && <p className="text-sm text-gray-700 mt-1">{prazo}</p>}
                     {cap.comSpe && (
                         <div className="mt-2 space-y-1">
                             <div className="h-2 bg-gray-100 rounded-full overflow-hidden">

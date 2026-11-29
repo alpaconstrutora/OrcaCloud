@@ -89,6 +89,10 @@ export interface InvestorOpportunity {
     thumbnail_url?: string;
     /** Ticket mínimo: regra comercial da captação, não existe no estudo. */
     ticket_min?: number | null;
+    /** WhatsApp do contato da captação (item 21 do plano 2026-11-28); vazio = sem botão de contato no portal. */
+    contato_whatsapp?: string | null;
+    /** Data-limite da captação, 'AAAA-MM-DD' (item 28 do plano 2026-11-28). */
+    captacao_ate?: string | null;
     is_published?: boolean;
     imovib_study_id?: string | null;
     /** Versão congelada do estudo que o investidor vê (obrigatória para publicar — Fase 2). */
@@ -176,7 +180,7 @@ const REPORT_COLS = 'id, organization_id, investor_id, project_id, name, type, c
 
 const OPP_COLS = [
     'id', 'organization_id', 'title', 'subtitle', 'open_date', 'link',
-    'status', 'opportunity_type', 'thumbnail_url', 'ticket_min', 'is_published',
+    'status', 'opportunity_type', 'thumbnail_url', 'ticket_min', 'contato_whatsapp', 'captacao_ate', 'is_published',
     'imovib_study_id', 'imovib_version_id', 'spe_entity_id', 'distances_json', 'team_json',
     'created_at',
     // Só leitura: números da versão escolhida (indicadores congelados + resultados do momento).

@@ -148,6 +148,8 @@ const InvestorList: React.FC<InvestorListProps> = ({ onInvestorsChange, organiza
 
     // Token modal
     const [tokenModal, setTokenModal] = React.useState<{ investor: Investor; token: InvestorPortalToken | null } | null>(null);
+    // Item 26 do plano 2026-11-28 (29/11/2026): cada abertura do link fica registrada; o gestor vê as últimas.
+    const [acessos, setAcessos] = React.useState<string[] | null>(null);
     const [tokenLoading, setTokenLoading] = React.useState(false);
     const [tokenCopied, setTokenCopied] = React.useState(false);
 
@@ -233,9 +235,13 @@ const InvestorList: React.FC<InvestorListProps> = ({ onInvestorsChange, organiza
     const openTokenModal = async (investor: Investor) => {
         setTokenModal({ investor, token: null });
         setTokenLoading(true);
+        setAcessos(null);
         try {
             const tok = await investorPortalTokenService.getTokenForInvestor(investor.id);
             setTokenModal({ investor, token: tok });
+            investorPortalTokenService.listarAcessos(investor.id)
+                .then(setAcessos)
+                .catch(err => { console.error('Erro ao ler os acessos do link', err); setAcessos([]); });
         } catch (e) {
             console.error(e);
         } finally {
@@ -695,6 +701,14 @@ const InvestorList: React.FC<InvestorListProps> = ({ onInvestorsChange, organiza
                                         Expira em: {new Date(tokenModal.token.expires_at).toLocaleDateString('pt-BR')}
                                         {tokenModal.token.last_used_at && ` · Último acesso: ${new Date(tokenModal.token.last_used_at).toLocaleDateString('pt-BR')}`}
                                     </p>
+                                    {acessos && acessos.length > 0 && (
+                                        <details className="mt-2 text-xs text-gray-700">
+                                            <summary className="cursor-pointer w-fit">Aberturas do link ({acessos.length === 20 ? 'últimas 20' : acessos.length})</summary>
+                                            <ul className="mt-1 space-y-0.5">
+                                                {acessos.map(a => <li key={a}>{new Date(a).toLocaleString('pt-BR', { dateStyle: 'short', timeStyle: 'short' })}</li>)}
+                                            </ul>
+                                        </details>
+                                    )}
                                 </div>
                                 <div className="flex gap-3">
                                     <button

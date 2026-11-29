@@ -50,12 +50,13 @@ avaliação não estavam em item nenhum. Pedido seguinte:
 | 29/11 | Configurar abas: painel lateral + aviso "Aparece quando ele tiver participação" (#833/#835) | "De acordo" (as duas) |
 | 29/11 | — (o usuário, depois do #835) | "continua não funcionando… Marquei todos e só aparecem (simulador, oportunidades, documentos, comunicados e relatórios)" → aba marcada aparece; sem carteira só ABRE em Oportunidades |
 | 29/11 | 17: "Eu escrevo uma versão provisória; o jurídico aprova." | "De acordo" |
-| 29/11 | 21: contato humano — cadastrar na Oportunidade (gestor dela) ou na Organização? | sem resposta ainda |
+| 29/11 | 21: contato humano — cadastrar na Oportunidade (gestor dela) ou na Organização? | "Em cada oportunidade (Recomendado)" |
 | 29/11 | 25: "Garden 01" ou "Garden Cambuhy"? | "título em Oportunidades ›é nome interno; título do empreendimento vemde do Empreendimento ("Garden Cambuhy"). Deve mostrar automaticamente." |
-| 29/11 | 26: link gerado em Organização › Investidores; validade visível no Portal; registro de acessos com migration (com autorização) | "de acordo." — falta o prazo padrão do link |
-| 29/11 | 27: seções novas no Portal; onde se cadastram decide-se em cada seção | "de acordo." — falta escolher quais seções e a ordem |
+| 29/11 | 26: link gerado em Organização › Investidores; validade visível no Portal; registro de acessos com migration (com autorização) | "de acordo." · prazo padrão: "90 dias (Recomendado)" |
+| 29/11 | 27: seções novas no Portal; onde se cadastram decide-se em cada seção | "de acordo." · quais e em que ordem: "Termos da oferta, Calendário de aportes, Premissas e cronograma, Produto e quem constrói" → itens 31–34 |
 | 29/11 | 28: SPE em Oportunidades › Editar › "SPE da captação"; prazo = campo novo na Oportunidade; barra no Portal | "de acordo." — falta qual SPE é a do Garden |
 | 29/11 | Caixa alta em selos e cabeçalhos de tabela (todos os portais) | "corrigir" |
+| 29/11 | Migration do item 25 (vitrine com o nome do empreendimento): posso aplicar? | "Sim, aplicar" — aplicada em 29/11 depois do merge do #846 |
 | 29/11 | Apagar o comunicado 05/2026 que sobrou (f18e9ebb)? | "sim" — apagado em 29/11 (cópia guardada antes; sem confirmações de leitura) |
 | 29/11 | Os dois PDFs dos relatórios apagados, que ficaram só no storage | "excluir" — apagados em 29/11 (`documents/reports/926cf626…/1780836939917_…` e `…/1780837152790_…`) |
 
@@ -141,15 +142,17 @@ Cada achado da avaliação tem item. Nada fica só na conversa.
 
 ## Itens
 
-Status em 29/11/2026 (noite): **21 de 30 fechados** — 2, 3, 4, 6–16, 18–20, 22–24. No PR das decisões de 29/11:
-17 (código; falta o texto final do jurídico) e 25 (código; falta aplicar a migration, com autorização).
+Status em 29/11/2026 (noite): **21 de 34 fechados** — 2, 3, 4, 6–16, 18–20, 22–24, 27 (o 27 virou os itens 31–34; até aqui a contagem
+dizia 21 com 20 itens na lista — eram 20).
+PR #846 (13c458e): 17 (falta o texto final do jurídico) e 25 (migration aplicada; falta conferir no link). PR das
+respostas de 29/11 à noite: 21, 26 e 28 em código, com migration a aplicar ANTES do merge.
 - PR #815: 2, 3, 4 · lote 1 (PR #825): 8, 9, 10, 12, 13, 14, 19 · lote 2 (PR #828): 6, 11 · SQL de 28/11 (PR #830):
   7, 16 e o avanço medido do 23 · investigações (PR #831, bf478e7): 15, 18, 20, 22, 23, 24 — o 15 fechado com a
   Edge publicada e o dado duplicado apagado.
 - Achado no item 30 e corrigido: "Configurar abas visíveis do investidor" (PRs #833, #835, #838 — ver item 30).
-- **Abertos (9):** 1 e 5 (dados do usuário); 17 (texto final do jurídico); 25 (migration a aplicar); 21 (decisão);
-  26, 27, 28 (decididos "de acordo", faltam: prazo padrão do link, quais seções, qual SPE); 29 (sessão do tour);
-  30 (pontos 2 e 3 com o usuário).
+- **Abertos (13):** 1 e 5 (dados do usuário); 17 (texto final do jurídico); 25 (conferir no link); 21, 26, 28
+  (código pronto, migration e merge pendentes; o 28 precisa de uma SPE cadastrada — não existe nenhuma); 27 → 31–34
+  (cada um com plano próprio); 29 (sessão do tour); 30 (pontos 2 e 3 com o usuário).
 - **Decisões soltas, fechadas em 29/11:** (a) caixa alta do `StatusPill`/`Th` tirada no kit — todos os portais (item
   10); (b) comunicado 05/2026 f18e9ebb apagado; (c) os dois PDFs no storage apagados.
 - **Fora do plano, registrado:** o padrão `obraProgress: 5.4`/`obraPhase` de `constants.ts` continua sendo gravado em
@@ -536,6 +539,13 @@ linha aberta.
 **Como sei que terminou:** decisão registrada; teste: com contato cadastrado, botão com link `https://wa.me/…` (ou o
 canal decidido); sem contato, o botão não aparece.
 
+**Decidido (29/11):** "Em cada oportunidade". **Feito:** coluna `investor_opportunities.contato_whatsapp` (migration
+`aplicar_20271129991000_portal_investidor_contato_prazo_acessos.sql`), campo "WhatsApp do contato" em Oportunidades ›
+Editar, e o botão "Falar no WhatsApp" na Apresentação e na linha aberta (`utils/contatoEPrazoDaOportunidade.ts`:
+número brasileiro ganha o 55; vazio ou curto, sem botão). Teste:
+`__tests__/components/PortalInvestidorContatoPrazoValidade.test.tsx`. **Falta:** aplicar a migration, merge, e
+cadastrar o WhatsApp do Garden.
+
 ### 22. Curva de vendas linear e vendendo depois do repasse — ✅ investigado (29/11): premissa do estudo → item 1
 
 **O que muda:** a versão do Garden vende 1/36 do VGV por mês, sem pico de lançamento, e continua vendendo depois do
@@ -628,10 +638,16 @@ o último uso). Depois: validade visível no portal e registro de acessos (migra
 **Como sei que terminou:** decisão registrada; teste: link vencido é recusado com mensagem clara; abrir o link grava
 um registro de acesso (conferido no banco).
 
-**29/11:** "de acordo" — validade visível no portal e registro de cada abertura (migration, com autorização). Falta o
-prazo padrão do link de captação.
+**29/11:** "de acordo" — validade visível no portal e registro de cada abertura (migration, com autorização). Prazo
+padrão: "90 dias" — é o que o banco já faz (`expires_at` default e `investor_portal_generate_token`), sem mudança.
+**Feito:** `investor_portal_get_data` devolve `expires_at` ("Acesso pelo seu link pessoal · válido até dd/mm/aaaa";
+no login por e-mail não aparece); vencido devolve `reason: 'expired'` e a tela diz "Este link venceu em dd/mm/aaaa —
+peça um novo link a quem enviou este"; cada abertura válida grava uma linha em `investor_portal_acessos` (RLS: lê só
+quem gerencia os links da org, a mesma regra de `investor_portal_tokens`; ninguém escreve pelo cliente). Em
+Organização › Investidores › link do portal: "Aberturas do link" (as últimas 20). **Falta:** aplicar a migration,
+merge, e conferir no banco uma abertura registrada.
 
-### 27. Seções novas de captação — ⏳ decisão do usuário, depois plano próprio
+### 27. Seções novas de captação — ✅ decidido (29/11): viraram os itens 31–34
 
 **O que muda:** o que a avaliação apontou e o portal não tem lugar: termos da oferta (item 5, 1–7), calendário de
 aportes do investidor a partir da curva de exposição, governança, quadro de tipologias e memorial, mapa e entorno,
@@ -640,8 +656,9 @@ ordem; cada uma vira item (ou plano próprio, se grande).
 
 **Como sei que terminou:** lista escolhida registrada em "Decisões"; cada seção escolhida tem item com critério.
 
-**29/11:** "de acordo" com o caminho (lugar novo no Portal; onde se cadastra, por seção). Falta escolher quais seções e
-a ordem.
+**29/11:** "de acordo" com o caminho (lugar novo no Portal; onde se cadastra, por seção). Escolhidas, nesta ordem:
+Termos da oferta, Calendário de aportes, Premissas e cronograma, Produto e quem constrói → itens 31 a 34, cada um com
+plano próprio. Este item fecha quando os quatro existirem com critério (existem desde 29/11).
 
 ### 28. Prazo da captação e quanto já foi captado — ⏳ decisão do usuário + 🔧 código
 
@@ -652,7 +669,11 @@ a ordem.
 **Como sei que terminou:** no link do investidor, "Captação: R$ X de R$ Y" e o prazo, quando decididos.
 
 **29/11:** "de acordo" — a SPE entra em Oportunidades › Editar › "SPE da captação" (o campo já existe); o prazo vira
-campo novo na oportunidade (migration). Falta saber qual SPE é a do Garden.
+campo novo na oportunidade (migration). **Feito:** coluna `investor_opportunities.captacao_ate`, campo "Captação até"
+em Oportunidades › Editar, e "Captação até dd/mm/aaaa" na seção Captação da Apresentação (a seção aparece com meta ou
+com prazo). **Achado:** não existe nenhuma SPE cadastrada (`spe_entities` vazia, conferido em 29/11) — a barra "R$ X
+de R$ Y" depende de cadastrar a SPE do Garden (Investidor › SPEs) e escolhê-la na oportunidade. **Falta:** aplicar a
+migration, merge, cadastrar a SPE e o prazo do Garden.
 
 ### 29. Tour e galeria pelo papel da mídia — fora deste plano (sessão do tour)
 
@@ -681,12 +702,46 @@ console sem erro desde o carregamento.
   oportunidades, documentos, comunicados e relatórios") → aba marcada aparece; sem carteira só abre em
   Oportunidades (PR #838, 95f7227, no ar desde 7382b6b). Falta o usuário confirmar no link do Tiago.
 
+### 31. Seção "Termos da oferta" no portal — ⏳ plano próprio (1ª das seções do item 27)
+
+**O que muda:** seção nova na apresentação da oportunidade com os termos do item 5 (1–7): instrumento, % do lucro por
+real aportado, chamadas de capital, distribuição do resultado, co-investimento, garantias, saída e tributação. Antes
+do código, o plano próprio decide onde cada termo é cadastrado (oportunidade ou estudo) — e depende das respostas do
+item 5.
+
+**Como sei que terminou:** plano próprio em `docs/planos/` com o pedido; no link do investidor, a seção com os termos
+do Garden preenchidos; sem termo cadastrado, a seção não aparece (item 19).
+
+### 32. Seção "Calendário de aportes" — ⏳ plano próprio (2ª)
+
+**O que muda:** quando e quanto o investidor aporta, a partir da curva de exposição da versão do estudo (já congelada
+no snapshot), proporcional ao aporte pretendido.
+
+**Como sei que terminou:** plano próprio; teste: aporte de R$ X numa versão com exposição conhecida → parcelas por mês
+que somam X; no link, a seção do Garden.
+
+### 33. Seção "Premissas e cronograma" — ⏳ plano próprio (3ª)
+
+**O que muda:** premissas explícitas do estudo, orçamento por etapa e cronograma físico-financeiro, lidos da versão
+publicada (nada digitado de novo).
+
+**Como sei que terminou:** plano próprio; no link, as premissas, o orçamento por etapa e o cronograma do Garden iguais
+aos da versão publicada.
+
+### 34. Seção "Produto e quem constrói" — ⏳ plano próprio (4ª)
+
+**O que muda:** quadro de tipologias e memorial, mapa e entorno, governança e "quem constrói" (a incorporadora e a
+construtora), lidos do Empreendimento e da Organização.
+
+**Como sei que terminou:** plano próprio; no link, a seção do Garden com tipologias, mapa e quem constrói; sem dado,
+a parte some.
+
 ## Ordem proposta
 
 1. **Primeira impressão (código, sem depender de você):** lote 1 = 8, 9, 10, 12, 13, 14, 19 ✅; lote 2 = 6 (sem a
    frase, se ela ainda não tiver fonte) e 11; com migration autorizada: 7 e 16.
 2. **Investigar e registrar a causa:** 15, 23, 22, 24, 18, 20.
-3. **Com as suas respostas:** 1, 5, 25, 21, 26, 28, 17 (texto final), 27.
+3. **Com as suas respostas:** 1, 5, 25, 21, 26, 28, 17 (texto final), 27 → 31, 32, 33, 34 (nessa ordem).
 4. **Por último:** 30, já com a versão nova publicada. (Em 29/11: 1 de 4 conferido; ver o item.)
 
 ## Verificação

@@ -45,6 +45,7 @@ avaliação não estavam em item nenhum. Pedido seguinte:
 | 28/11 | Aprovação do tour virtual antes de publicar (vídeo/imagens do tour) entra aqui? | Não: fica com a sessão do tour, para não misturar assuntos. |
 | 28/11 | "melhor fazer um plano para não ficar nada de fora" → "Posso começar pelo 1º lote?" | "sim" |
 | 28/11 | "Posso fazer o lote 2 (itens 6 e 11)?" e "Posso mexer no banco para os itens 7 e 16? Escrevo o SQL, te mostro e só aplico com o seu ok" | "1. sim 2. sim" |
+| 28/11 | SQL: trechos A (marca), B (movimento_ate) e C (tirar o avanço 5,4% padrão) — aplico os três ou só A e B? | "A, B e c, porém arrume o código do c para considerar medição" |
 
 ## O que a avaliação encontrou (base dos itens)
 
@@ -128,8 +129,9 @@ Cada achado da avaliação tem item. Nada fica só na conversa.
 
 ## Itens
 
-Status em 28/11/2026: **13 feitos de 30** — 2, 3, 4 (PR #815); no lote 1 (PR #825), 8, 9, 10, 12, 13, 14 e 19;
-no lote 2, 6 e 11. Itens 7 e 16: código pronto, falta aplicar o SQL. Achado novo no item 23 (avanço falso).
+Status em 28/11/2026: **15 feitos de 30** — 2, 3, 4 (PR #815); no lote 1 (PR #825), 8, 9, 10, 12, 13, 14 e 19;
+no lote 2 (PR #828), 6 e 11; com o SQL aplicado em 28/11, 7 e 16. O item 23 tem a parte do avanço resolvida
+(medido do planejamento); falta a origem das unidades e do status.
 
 Legenda: ✅ feito · 🔧 código, sem depender do usuário · 🔍 investigar antes · ⏳ depende do usuário.
 
@@ -234,7 +236,7 @@ a linha "Cambuí, MG · Incorporação · Viabilidade · Ticket mínimo …" e o
 Garden, item 29). O parágrafo `textoDaApresentacao` saiu. Frase de valor: a oportunidade não tem campo de texto
 livre; a capa saiu sem ela (campo novo só se o usuário quiser). Teste: `__tests__/components/ApresentacaoCapa.test.tsx`.
 
-### 7. Marca da incorporadora e título da aba — ✅ código (lote 2); ⏳ aplicar o SQL (trecho A)
+### 7. Marca da incorporadora e título da aba — ✅ feito (PR #828 + SQL aplicado em 28/11)
 
 **O que muda:** `App.tsx` (rota `/portal-investidor`) e o cabeçalho de `components/InvestorDashboard.tsx`: a aba do
 navegador passa a dizer "Portal do Investidor — <organização>" (hoje é o `<title>` do `index.html`, "Opura -
@@ -257,6 +259,10 @@ token) → migration, com autorização. A peça de tela já existe: `CabecalhoD
 logo + nome da organização e "Portal do Investidor" embaixo; aba do navegador "Portal do Investidor — <org>". Teste:
 `InvestorDashboardSair.test.tsx` (item 7). Conferido no banco: o token do Tiago é da "Alpa Construtora e
 Incorporadora", com logo.
+
+**SQL aplicado (28/11):** `aplicar_20271128998000_portal_investidor_marca_e_datas.sql`. Conferido: o link do Tiago
+devolve "Alpa Construtora e Incorporadora" com logo; token inexistente → `valid: false`; EXECUTE só para anon,
+authenticated e service_role.
 
 ### 8. Faixa "Acesso via link público" — ✅ feito (lote 1)
 
@@ -389,7 +395,7 @@ cada; e qualquer investidor da org lê "o seu relatório está disponível" mesm
 **Como sei que terminou:** causa registrada aqui com a evidência (consulta ao banco); se código, teste que gerar o
 mesmo mês duas vezes não cria dois comunicados.
 
-### 16. Acompanhamento diz de quando são os dados — ✅ código (lote 2); ⏳ aplicar o SQL (trecho B)
+### 16. Acompanhamento diz de quando são os dados — ✅ feito (PR #828 + SQL aplicado em 28/11)
 
 **O que muda:** `components/investor/portal/PortalAcompanhamento.tsx` (+ `utils/acompanhamentoDoInvestidor.ts`) —
 mostrar a data de referência do avanço físico e do custo realizado (última medição/lançamento), "dados de dd/mm/aaaa".
@@ -407,6 +413,10 @@ fonte do custo realizado). Na tela: "custo e entradas conciliados até 11/2026" 
 frase sai sem data. A data do AVANÇO não existe: ver item 23. Teste: `PortalInvestidorPrimeiraImpressao.test.tsx`
 (item 16). Conferido no banco: o Garden tem movimento em 10/2026 (R$ 61,65) e 11/2026 (R$ 1.500,00) = o R$ 1.562
 da tela.
+
+**SQL aplicado (28/11):** mesmo arquivo do item 7. Conferido: o Garden devolve `movimento_ate = 2026-11` → na tela,
+"custo e entradas conciliados até 11/2026". O avanço físico não tem data de medição em lugar nenhum
+(`manualRealPct` é gravado sem data pela tela do planejamento, pelo Diário e pela importação) — fica sem data.
 
 ### 17. Aviso de risco completo — 🔧 código (+ ⏳ texto aprovado pelo usuário/jurídico)
 
@@ -483,6 +493,21 @@ No banco: as 25 obras com o campo têm 5.4 e "Fundação e Subsolo". O custo rea
 conciliados de 10 e 11/2026). Proposta (trecho C do SQL, depende do ok do usuário): o portal do investidor deixa de
 mostrar avanço e fase (vira "Avanço não informado") até existir avanço medido. O mesmo número falso aparece no
 Portal do Cliente (RPCs de planejamento leem `obraProgress`) — fora deste plano, a registrar.
+
+**Decisão do usuário (28/11):** "arrume o código do c para considerar medição". **Feito e aplicado** —
+`aplicar_20271128999000_portal_investidor_avanco_medido.sql`:
+- `fn_avanco_medido_da_obra(obra, org)` (interna, sem EXECUTE para anon/authenticated): acha o PLANEJAMENTO da obra
+  (direto, ou o do ORCAMENTO filho — o caminho de `resolverPlanejamentoDoDiario`/`findChildProject`) e faz a MESMA
+  conta de `indicadoresDePrazo().avancoFisicoPct`: `manualRealPct` de cada folha do orçamento ponderado por
+  quantity × sinapiItem.price, órfãos fora. Calculada no banco para o investidor receber UM número (com o peso de cada
+  item ele reconstruiria o custo de cada item a partir do custo total que já vê).
+- `fn_oportunidade_acompanhamento` e `fn_oportunidade_obra_ao_vivo` usam esse avanço; a fase (padrão fixo) sai.
+- **Prova de paridade:** o mesmo orçamento e cronograma, pelo `indicadoresDePrazo` em TypeScript e pela função do
+  banco: Garden 23,8% = 23,8%; Igreja Divino Espírito Santo 9,0% = 9%. Só essas duas obras têm planejamento com
+  medição; as demais ficam "Avanço não informado".
+- O Garden passou de "5,4% · Fundação e Subsolo" (falso) a **23,8%** (medido no planejamento "Garden Cambuhy").
+**Fica para depois:** o padrão `obraProgress: 5.4`/`obraPhase` de `constants.ts` continua sendo gravado em obra nova e
+lido pelo Portal do Cliente — fora deste plano.
 
 ### 24. Unidades: versão × empreendimento — 🔍 investigar
 

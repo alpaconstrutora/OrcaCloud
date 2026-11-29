@@ -143,7 +143,7 @@ Cada achado da avaliação tem item. Nada fica só na conversa.
 
 ## Itens
 
-Status em 29/11/2026 (fim da noite): **25 de 34 fechados** — 2, 3, 4, 6–16, 18–27, 32 (o 27 virou os itens 31–34; até a revisão de 29/11 a contagem dizia 21 com 20 itens na lista).
+Status em 29/11/2026 (fim da noite): **26 de 34 fechados** — 2, 3, 4, 6–16, 18–27, 32, 33 (o 27 virou os itens 31–34; até a revisão de 29/11 a contagem dizia 21 com 20 itens na lista).
 - Decisões de 29/11 no ar: PR #846 (13c458e) — 17, 25 e a caixa alta; PR #848 (5c12f1d) — 21, 26, 28. As duas
   migrations (`aplicar_20271129990000`, `aplicar_20271129991000`) aplicadas com o "sim" do usuário e conferidas no
   banco (colunas, tabela `investor_portal_acessos` com RLS, permissões das funções iguais).
@@ -155,9 +155,9 @@ Status em 29/11/2026 (fim da noite): **25 de 34 fechados** — 2, 3, 4, 6–16, 
   7, 16 e o avanço medido do 23 · investigações (PR #831, bf478e7): 15, 18, 20, 22, 23, 24 — o 15 fechado com a
   Edge publicada e o dado duplicado apagado.
 - Achado no item 30 e corrigido: "Configurar abas visíveis do investidor" (PRs #833, #835, #838 — ver item 30).
-- **Abertos (9):** 1 e 5 (dados do usuário; o 1.6 investigado em 29/11 — ver o item); 17 (texto final do
+- **Abertos (8):** 1 e 5 (dados do usuário; o 1.6 investigado em 29/11 — ver o item); 17 (texto final do
   jurídico); 28 (barra "R$ X de R$ Y" depende de cadastrar a SPE do Garden — `spe_entities` vazia); 29 (sessão do
-  tour); 30 (pontos 2 e 3 com o usuário); 31, 33, 34 (cada um com plano próprio; o 31 depende do item 5).
+  tour); 30 (pontos 2 e 3 com o usuário); 31 e 34 (cada um com plano próprio; o 31 depende do item 5).
 - **Decisões soltas, fechadas em 29/11:** (a) caixa alta do `StatusPill`/`Th` tirada no kit — todos os portais (item
   10); (b) comunicado 05/2026 f18e9ebb apagado; (c) os dois PDFs no storage apagados.
 - **Fora do plano, registrado:** o padrão `obraProgress: 5.4`/`obraPhase` de `constants.ts` continua sendo gravado em
@@ -255,6 +255,14 @@ e `InvestorDashboardConfigurarAbas.test.tsx`.
    item 1).
 
 1–7 não têm lugar no portal hoje: viram o item 27.
+
+**Onde cada ponto se preenche (conferido no código e no banco, 29/11):** 1 instrumento → Imovib › Premissas ›
+Estrutura jurídica (Garden: SPE com patrimônio de afetação); % do lucro e 4 co-investimento → Imovib › Capital ›
+Sócios / Fontes de capital (Garden: 0 sócios, 0 fontes); 2 → decidido (seguir a curva, item 32); 3 distribuição, 5
+alienação de cotas/seguro, 6 saída e o IR do investidor (7) → sem lugar no app (item 31); 5 patrimônio de afetação →
+Premissas › Estrutura jurídica; 7 regime da obra → Imovib › Premissas; 8 → fora do app (jurídico); 9 riscos e
+cenários → Imovib › Sensibilidade e Risco, comparáveis → Imovib › Premissas (Garden: 0, 0 e 0). O que se preenche
+no Imovib só chega ao investidor com versão nova publicada e escolhida na oportunidade.
 
 **Como sei que terminou:** cada decisão 1–8 registrada na tabela "Decisões tomadas com o usuário"; as seções de
 riscos, comparáveis e cenários do Garden com conteúdo.
@@ -752,13 +760,20 @@ que somam X; no link, a seção do Garden.
 Testes: `calendarioDeAportes.test.ts`, `SimuladorCalendarioDeAportes.test.tsx`, `oportunidadeCurvaDoGestor.test.ts`.
 O calendário no link do Tiago ainda não foi visto em tela.
 
-### 33. Seção "Premissas e cronograma" — ⏳ plano próprio (3ª)
+### 33. Seção "Premissas e cronograma" — ✅ feito (29/11, plano `2026-11-29-portal-investidor-premissas-orcamento-fluxo.md`)
 
 **O que muda:** premissas explícitas do estudo, orçamento por etapa e cronograma físico-financeiro, lidos da versão
 publicada (nada digitado de novo).
 
 **Como sei que terminou:** plano próprio; no link, as premissas, o orçamento por etapa e o cronograma do Garden iguais
 aos da versão publicada.
+
+**Feito (29/11):** o cronograma já aparecia (curva de caixa e "Cronograma e vendas"). Novo cartão "Premissas,
+orçamento e fluxo" no fim da aba Viabilidade, só com números congelados: premissas (a seção da edição do investidor,
+55 linhas no Garden, recolhida), fluxo de caixa anual e orçamento por etapa. O orçamento passou a ser congelado nas
+versões novas (`graficos.orcamento`): a versão atual do Garden (16/11) não tem; aparece na versão nova (item 1).
+Decisão minha, registrada no plano próprio: não rodar o motor no portal (regra dos números congelados, Fase 6 do
+plano 2026-11-15). Falta o usuário ver no link.
 
 ### 34. Seção "Produto e quem constrói" — ⏳ plano próprio (4ª)
 

@@ -83,6 +83,38 @@ function useTelaEstreita(): boolean {
     return estreita;
 }
 
+/**
+ * Tabela simples do cartão "Premissas, orçamento e fluxo" (plano 2026-11-29-portal-investidor-premissas-orcamento-fluxo,
+ * item 3): os números congelados na versão, sem caixa alta, valores à direita.
+ */
+const TabelaDaVersao: React.FC<{ accent: Accent; rotulo: string; colunas: string[]; linhas: (string | number)[][]; total?: (string | number)[] }> = ({ accent, rotulo, colunas, linhas, total }) => {
+    const a = ACCENTS[accent];
+    const alinhar = (i: number) => (i === 0 ? 'text-left' : 'text-right tabular-nums');
+    return (
+        <div className="overflow-x-auto">
+            <table aria-label={rotulo} className="w-full text-sm">
+                <thead>
+                    <tr className="border-b border-black/5">
+                        {colunas.map((c, i) => <th key={c} className={`py-2 pr-3 text-xs font-medium ${a.secundario} ${alinhar(i)}`}>{c}</th>)}
+                    </tr>
+                </thead>
+                <tbody>
+                    {linhas.map((l, j) => (
+                        <tr key={j} className="border-b border-black/[0.04]">
+                            {l.map((v, i) => <td key={i} className={`py-2 pr-3 ${a.texto} ${alinhar(i)}`}>{v}</td>)}
+                        </tr>
+                    ))}
+                </tbody>
+                {total && (
+                    <tfoot>
+                        <tr>{total.map((v, i) => <td key={i} className={`pt-2 pr-3 font-semibold ${a.texto} ${alinhar(i)}`}>{v}</td>)}</tr>
+                    </tfoot>
+                )}
+            </table>
+        </div>
+    );
+};
+
 /** Atraso da cascata de entrada (`--atraso`, index.css). Curto e com teto: ninguém espera a tela. */
 const atrasoDe = (ms: number) => ({ '--atraso': `${ms}ms` }) as React.CSSProperties;
 
@@ -187,6 +219,10 @@ const ImovibPainelDoInvestidor: React.FC<Props> = ({ versaoPublicada, study, cen
     const ind = React.useMemo(() => congelado?.indicadores ?? indicadoresDoEstudo(study), [congelado, study]);
     const g = React.useMemo(() => congelado?.graficos ?? graficosDoEstudo(study, cenarios), [congelado, study, cenarios]);
     const { tornado: barras, cenarios: linhasDosCenarios, marcos, vendas, capital: fatias } = g;
+    // Item 33 do plano da captação: premissas, orçamento por etapa e fluxo anual — só da versão publicada (congelados).
+    const premissas = congelado?.secoes.find(s => s.id === 'premissas') ?? null;
+    const orcamento = congelado?.graficos.orcamento ?? [];
+    const fluxoDoAno = congelado?.graficos.fluxoAnual ?? [];
 
     // Simulação: à parte da versão.
     const [custo, setCusto] = React.useState(0);
@@ -348,6 +384,43 @@ const ImovibPainelDoInvestidor: React.FC<Props> = ({ versaoPublicada, study, cen
                     ))}
                 </dl>
             </section>
+
+            {/* Por último, de propósito: o guia (§6.14) não põe nada abaixo de tabela. */}
+            {congelado && (orcamento.length > 0 || fluxoDoAno.length > 0 || (premissas?.tabelas.length ?? 0) > 0) && (
+                <section aria-label="Premissas, orçamento e fluxo" style={atrasoDe(440)} className={`${a.card} ${a.assenta} p-5 space-y-6`}>
+                    <div>
+                        <h4 className={`text-[15px] font-semibold tracking-tight ${a.titulo}`}>Premissas, orçamento e fluxo</h4>
+                        <p className={`text-[13px] mt-0.5 ${a.secundario}`}>Os números fechados nesta versão do estudo.</p>
+                    </div>
+                    {orcamento.length > 0 && (
+                        <div className="space-y-2">
+                            <h5 className={`text-sm font-semibold ${a.titulo}`}>Orçamento por etapa</h5>
+                            <TabelaDaVersao accent={accent} rotulo="Orçamento por etapa" colunas={['Etapa', 'Valor']}
+                                linhas={orcamento.map(e => [e.etapa, brl(e.valor)])}
+                                total={['Total', brl(orcamento.reduce((t, e) => t + e.valor, 0))]} />
+                        </div>
+                    )}
+                    {fluxoDoAno.length > 0 && (
+                        <div className="space-y-2">
+                            <h5 className={`text-sm font-semibold ${a.titulo}`}>Fluxo de caixa anual</h5>
+                            <p className={`text-[13px] ${a.secundario}`}>Caixa do acionista (depois da dívida), sem desconto.</p>
+                            <TabelaDaVersao accent={accent} rotulo="Fluxo de caixa anual" colunas={['Ano', 'Receitas', 'Custos', 'Caixa do ano', 'Acumulado no fim do ano']}
+                                linhas={fluxoDoAno.map(f => [f.name, brl(f.rev), brl(f.cost), brl(f.net), brl(f.acc)])} />
+                        </div>
+                    )}
+                    {premissas && premissas.tabelas.length > 0 && (
+                        <details>
+                            <summary className={`cursor-pointer w-fit text-sm font-medium ${a.texto}`}>Ver as premissas do estudo</summary>
+                            <div className="mt-3 space-y-2">
+                                {premissas.paragrafos.map(p => <p key={p} className={`text-[13px] ${a.secundario}`}>{p}</p>)}
+                                {premissas.tabelas.map((t, i) => (
+                                    <TabelaDaVersao key={i} accent={accent} rotulo={t.titulo ?? 'Premissas do estudo'} colunas={t.colunas} linhas={t.linhas} />
+                                ))}
+                            </div>
+                        </details>
+                    )}
+                </section>
+            )}
         </div>
     );
 };

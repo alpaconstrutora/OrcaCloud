@@ -77,7 +77,7 @@ export function TabsBar<T extends string>({ tabs, value, onChange, children, cla
         ? 'flex flex-wrap items-center gap-x-5 border-b border-gray-200 max-w-full'
         : 'flex flex-wrap items-center bg-gray-50 p-1 rounded-[10px] border border-gray-100 gap-1 max-w-full';
     const abaCls = (active: boolean) => sub
-        ? `flex items-center gap-1.5 h-9 -mb-px border-b-2 rounded-t-[4px] text-sm font-medium whitespace-nowrap transition-colors outline-none focus-visible:ring-2 ${cor.anel} ${
+        ? `flex items-center gap-1.5 h-9 -mb-px border-b-2 text-sm font-medium whitespace-nowrap transition-colors outline-none focus-visible:ring-2 ${cor.anel} ${
             active ? cor.sublinhada : 'border-transparent text-gray-600 hover:text-gray-900 hover:border-gray-300'
         }`
         : `flex items-center gap-1.5 px-3 h-7 rounded-[6px] text-sm font-medium whitespace-nowrap transition-all outline-none focus-visible:ring-2 ${cor.anel} ${

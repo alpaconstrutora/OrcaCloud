@@ -83,7 +83,8 @@ coordenada → link pela coordenada; sem nada → a seção some; incorporadora 
 
 ## Status
 
-29/11/2026: **3 de 4 itens feitos; o 2 com o código pronto e a migration escrita, sem aplicar** (falta o "sim").
+29/11/2026: **4 de 4 itens feitos.** A migration do item 2 foi aplicada com o "Autorizado" do usuário (vitrine do
+Garden com o endereço). Depois, por decisão do usuário, distâncias e equipe saíram do app (formulário e Apresentação).
 - 1: `utils/tipologiasDaVersao.ts` + `__tests__/tipologiasDaVersao.test.ts` (blocos reais do Garden: Tipo 1–4 e a
   Torre B com 26 unidades "Sem tipologia" → "Tipologia não definida"; a linha de área 0 fica fora). Cartões
   "Tipologias" depois da Ficha técnica.

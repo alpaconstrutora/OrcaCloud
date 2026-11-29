@@ -6,7 +6,7 @@ import { Empreendimento, EmpreendimentoStatus, EmpreendimentoUnitCharacteristic 
 import TowerEditor from './TowerEditor';
 import UnidadeUnicaEditor from './UnidadeUnicaEditor';
 import { estruturaDoTipo, type EstruturaDoTipo } from '../../utils/empreendimentoTipos';
-import { ehUnidadeUnica, temTerrenoProprio } from '../../utils/empreendimentoUnidadeUnica';
+import { ehUnidadeUnica } from '../../utils/empreendimentoUnidadeUnica';
 import { EspelhoVendasTab } from './EspelhoVendasTab';
 import { EspelhoLocacoesTab } from './EspelhoLocacoesTab';
 import { SyncCenterTab } from './SyncCenterTab';
@@ -19,7 +19,6 @@ import VinculacoesTab from './VinculacoesTab';
 import HistoricoTab from './HistoricoTab';
 import DocumentosEmpreendimentoTab from './DocumentosEmpreendimentoTab';
 import EmpreendimentoForm from './EmpreendimentoForm';
-import TerrenoSecao from './TerrenoSecao';
 import { espelhosDoObjetivo } from '../../utils/empreendimentoObjetivo';
 import { haPendenciaDeSaida, CONFIRMAR_SAIDA } from '../../lib/guardaDeSaida';
 import { empreendimentoService } from '../../services/empreendimentoService';
@@ -332,28 +331,13 @@ export const EmpreendimentoDetail: React.FC<Props> = ({ empreendimento: e, organ
 
       {/* Conteúdo */}
       {tabAtiva === 'visao' && (
-        // Visão Geral = a ficha editável (21/11/2026) — o único lugar de edição do empreendimento.
+        // Visão Geral = a ficha editável (21/11/2026) — o único lugar de edição do empreendimento. Sem o Terreno desde
+        // 29/11/2026 (estava duplicado): ele mora em Torres & Unidades › Terreno, ou na aba Unidade/Lote.
         <EmpreendimentoForm
           modo="embutido"
           editing={e}
           organizationId={effectiveOrgId ?? organizationId}
           onSaved={onSaved}
-          terreno={
-            // Apartamento/sala (UNIDADE_AUTONOMA): o terreno é do prédio, não do empreendimento.
-            !ehUnidadeUnica(estrutura) || temTerrenoProprio(estrutura)
-              ? estrutura === 'LOTE'
-                // No Lote o terreno É a unidade: salvar leva área e testada a ela, e isso mora na aba Lote.
-                ? (
-                  <div className="bg-white p-6 rounded-[10px] border border-gray-100 shadow-sm flex flex-wrap items-center justify-between gap-3" data-testid="card-terreno">
-                    <p className="text-sm text-gray-700">O terreno deste lote é editado na aba Lote, junto da unidade.</p>
-                    <button type="button" onClick={() => void setTab('torres')} className="h-9 px-3.5 rounded-[6px] text-sm font-medium text-blue-600 hover:bg-blue-50 transition-all">
-                      Abrir a aba Lote
-                    </button>
-                  </div>
-                )
-                : <TerrenoSecao empreendimentoId={e.id} empreendimento={e} onTerrenoSaved={onSynced} />
-              : null
-          }
         />
       )}
 

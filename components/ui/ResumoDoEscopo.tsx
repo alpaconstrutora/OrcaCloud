@@ -14,9 +14,12 @@ export interface ItemDoResumo {
     rotulo?: string;
     /** O detalhe do número — vira `title`. */
     titulo?: string;
+    'data-testid'?: string;
 }
 
 interface Props {
+    /** O que descreve o escopo e não se soma (ex.: "6 pav. · 4 un/pav" da torre), antes das partes, separado por "·". */
+    antes?: ItemDoResumo[];
     partes: ItemDoResumo[];
     /** A soma das partes. */
     total?: ItemDoResumo;
@@ -27,7 +30,7 @@ interface Props {
 }
 
 const Item = ({ it, forte }: { it: ItemDoResumo; forte?: boolean }) => (
-    <span className="whitespace-nowrap" title={it.titulo}>
+    <span className="whitespace-nowrap" title={it.titulo} data-testid={it['data-testid']}>
         <span className={`tabular-nums text-gray-900 ${forte ? 'font-semibold' : 'font-medium'}`}>{it.valor}</span>
         {it.rotulo && <> <span className="text-gray-600">{it.rotulo}</span></>}
     </span>
@@ -35,10 +38,17 @@ const Item = ({ it, forte }: { it: ItemDoResumo; forte?: boolean }) => (
 
 const Sinal = ({ s }: { s: string }) => <span aria-hidden="true" className="text-gray-400">{s}</span>;
 
-export function ResumoDoEscopo({ partes, total, aviso, complemento, complementoTitulo, 'data-testid': testId }: Props) {
-    if (partes.length === 0 && !aviso && !complemento) return null;
+export function ResumoDoEscopo({ antes = [], partes, total, aviso, complemento, complementoTitulo, 'data-testid': testId }: Props) {
+    if (antes.length === 0 && partes.length === 0 && !aviso && !complemento) return null;
     return (
         <div className="ml-auto flex flex-wrap items-center justify-end gap-x-2 gap-y-1 text-sm" data-testid={testId}>
+            {antes.map((it, i) => (
+                <React.Fragment key={`antes-${it.rotulo}-${i}`}>
+                    {i > 0 && <Sinal s="·" />}
+                    <Item it={it} />
+                </React.Fragment>
+            ))}
+            {antes.length > 0 && partes.length > 0 && <Sinal s="·" />}
             {partes.map((it, i) => (
                 <React.Fragment key={`${it.rotulo}-${i}`}>
                     {i > 0 && <Sinal s={total ? '+' : '·'} />}

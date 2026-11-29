@@ -30,6 +30,8 @@ export interface TipologiasNoCadastro {
     imoveis: (string | null)[];
     /** A área privativa de cada unidade, na mesma posição de `unidades` (27/11/2026: identifica a tipologia). */
     areasDasUnidades?: (number | null)[];
+    /** A torre de cada unidade, na mesma posição de `unidades` (29/11/2026: o seletor de torre de Tipologias e Decorado). */
+    torresDasUnidades?: (string | null)[];
 }
 
 export const empreendimentoTipologiaPlantasService = {
@@ -69,7 +71,7 @@ export const empreendimentoTipologiaPlantasService = {
         const [unidades, imoveis] = await Promise.all([
             torres.length === 0
                 ? Promise.resolve({ data: [], error: null })
-                : supabase.from('empreendimento_units').select('typology, private_area').in('tower_id', torres),
+                : supabase.from('empreendimento_units').select('typology, private_area, tower_id').in('tower_id', torres),
             buildingId
                 ? supabase.from('commercial_properties').select('typology').eq('parent_id', buildingId).neq('type', 'BUILDING')
                 : Promise.resolve({ data: [], error: null }),
@@ -79,6 +81,7 @@ export const empreendimentoTipologiaPlantasService = {
         return {
             unidades: ((unidades.data ?? []) as { typology: string | null }[]).map(u => u.typology),
             areasDasUnidades: ((unidades.data ?? []) as { private_area?: number | null }[]).map(u => u.private_area ?? null),
+            torresDasUnidades: ((unidades.data ?? []) as { tower_id?: string | null }[]).map(u => u.tower_id ?? null),
             imoveis: ((imoveis.data ?? []) as { typology: string | null }[]).map(i => i.typology),
         };
     },

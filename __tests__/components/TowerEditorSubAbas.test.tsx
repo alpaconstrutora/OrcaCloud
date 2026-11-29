@@ -29,8 +29,12 @@ vi.mock('../../components/empreendimento/FloorEditor', async orig => ({
 vi.mock('../../components/empreendimento/VistasDaTorreSecao', () => ({
   default: ({ towerName }: { towerName: string }) => <div data-testid="vistas">Vistas de {towerName}</div>,
 }));
-vi.mock('../../components/empreendimento/PlantasPorTipologiaSecao', () => ({ default: () => <div data-testid="plantas" /> }));
-vi.mock('../../components/empreendimento/DecoradoPorTipologiaSecao', () => ({ default: () => <div data-testid="decorado" /> }));
+vi.mock('../../components/empreendimento/PlantasPorTipologiaSecao', () => ({
+  default: ({ torreId }: { torreId?: string | null }) => <div data-testid="plantas">torre {String(torreId)}</div>,
+}));
+vi.mock('../../components/empreendimento/DecoradoPorTipologiaSecao', () => ({
+  default: ({ torreId }: { torreId?: string | null }) => <div data-testid="decorado">torre {String(torreId)}</div>,
+}));
 
 import { TowerEditor } from '../../components/empreendimento/TowerEditor';
 import { registrarPendencia } from '../../lib/guardaDeSaida';
@@ -92,8 +96,68 @@ describe('Torres & Unidades › sub-abas', () => {
 
     fireEvent.click(aba(/Tipologias/));
     expect(await screen.findByTestId('plantas')).toBeInTheDocument();
-    expect(screen.getByTestId('decorado')).toBeInTheDocument();
+    // Decorado tem sub-aba própria desde 29/11/2026.
+    expect(screen.queryByTestId('decorado')).not.toBeInTheDocument();
     expect(screen.queryByTestId('secao-torres')).not.toBeInTheDocument();
+
+    fireEvent.click(aba(/Decorado/));
+    expect(await screen.findByTestId('decorado')).toBeInTheDocument();
+    expect(screen.queryByTestId('plantas')).not.toBeInTheDocument();
+  });
+
+  it('Tipologias e Decorado com o seletor de torre (29/11/2026): a seção recebe a torre escolhida', async () => {
+    montar();
+    await waitFor(() => expect(aba(/Tipologias/)).toBeInTheDocument());
+    for (const [nome, id] of [[/Tipologias/, 'plantas'], [/Decorado/, 'decorado']] as const) {
+      fireEvent.click(aba(nome));
+      expect(await screen.findByTestId(id)).toHaveTextContent('torre tA');
+      fireEvent.click(within(screen.getByTestId('seletor-de-torre')).getByRole('button', { name: /Torre B/ }));
+      await waitFor(() => expect(screen.getByTestId(id)).toHaveTextContent('torre tB'));
+      fireEvent.click(within(screen.getByTestId('seletor-de-torre')).getByRole('button', { name: /Torre A/ }));
+    }
+  });
+
+  it('com uma torre só não há seletor, e Tipologias mostra o empreendimento todo', async () => {
+    svc.listTowers.mockResolvedValue([torre('tA', 'Torre A')]);
+    montar();
+    await waitFor(() => expect(aba(/Tipologias/)).toBeInTheDocument());
+    fireEvent.click(aba(/Tipologias/));
+    expect(await screen.findByTestId('plantas')).toHaveTextContent('torre null');
+    expect(screen.queryByTestId('seletor-de-torre')).not.toBeInTheDocument();
+  });
+
+  it('Torres (29/11/2026): sem a linha do card da torre — pavimentos no resumo à direita, ações antes de Nova torre', async () => {
+    svc.listUnits.mockImplementation(async (id: string) =>
+      (UNIDADES[id] ?? []).map(u => ({ ...(u as object), private_area: id === 'tA' ? 50 : 80 })));
+    montar();
+    await waitFor(() => expect(aba(/Unidades/)).toHaveTextContent('4'));
+    fireEvent.click(aba(/Torres/));
+    const linha = await screen.findByTestId('escopo-de-torres');
+    const resumo = within(linha).getByTestId('resumo-da-torre');
+    const pavs = within(resumo).getByTestId('pavimentos-da-torre');
+    expect(pavs).toHaveTextContent('2 pav.');
+    // Os pavimentos abrem o resumo: vêm antes das áreas.
+    expect(resumo).toHaveTextContent(/^2 pav\.·150 m² privativa/);
+    // Editar e excluir moram na linha, antes de "Nova torre"; o nome da torre não se repete (está no seletor).
+    const editar = within(linha).getByRole('button', { name: 'Editar torre' });
+    const novaTorre = within(linha).getByRole('button', { name: /Nova torre/ });
+    expect(editar.compareDocumentPosition(novaTorre) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    expect(screen.queryByTestId('nome-da-torre')).not.toBeInTheDocument();
+    // Editar abre os campos acima dos Pavimentos.
+    fireEvent.click(editar);
+    const campos = await screen.findByTestId('editar-torre');
+    expect(within(campos).getByPlaceholderText('Nome da torre')).toHaveValue('Torre A');
+    expect(campos.compareDocumentPosition(screen.getByTestId('secao-pavimentos')) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+  });
+
+  it('Torres com uma torre só: o nome dela abre a linha (não há seletor)', async () => {
+    svc.listTowers.mockResolvedValue([torre('tA', 'Torre A')]);
+    montar();
+    await waitFor(() => expect(aba(/Unidades/)).toBeInTheDocument());
+    fireEvent.click(aba(/Torres/));
+    const linha = await screen.findByTestId('escopo-de-torres');
+    expect(within(linha).getByTestId('nome-da-torre')).toHaveTextContent('Torre A');
+    expect(within(linha).getByTestId('pavimentos-da-torre')).toHaveTextContent('2 pav.');
   });
 
   it('Unidades: uma torre por vez, com o seletor; os pavimentos já vieram sem abrir a aba Torres', async () => {
@@ -169,7 +233,7 @@ describe('Torres & Unidades › sub-abas', () => {
     expect(screen.queryByRole('heading', { name: 'Torres' })).not.toBeInTheDocument();
     expect(screen.getByTestId('secao-torres')).not.toHaveTextContent('unid.');
     fireEvent.click(within(seletor).getByRole('button', { name: /Torre B/ }));
-    await waitFor(() => expect(screen.getByTestId('resumo-da-torre')).toHaveTextContent(/^80 m² privativa/));
+    await waitFor(() => expect(screen.getByTestId('resumo-da-torre')).toHaveTextContent(/^1 pav.·80 m² privativa/));
   });
 
   it('Unidades: Exportar/Importar planilha do empreendimento inteiro (28/11/2026)', async () => {
@@ -220,7 +284,7 @@ describe('Torres & Unidades › sub-abas', () => {
     montar();
     await waitFor(() => expect(aba(/Tipologias/)).toBeInTheDocument());
     expect(screen.getAllByRole('tab').map(t => t.textContent?.replace(/\d+$/, ''))).toEqual(
-      ['Terreno', 'Torres', 'Unidades', 'Áreas comuns', 'Vista da janela', 'Tipologias'],
+      ['Terreno', 'Torres', 'Unidades', 'Áreas comuns', 'Vista da janela', 'Tipologias', 'Decorado'],
     );
   });
 

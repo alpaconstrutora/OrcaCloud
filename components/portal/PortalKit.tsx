@@ -188,8 +188,9 @@ const PILL_TONES: Record<PillTone, string> = {
     muted: 'bg-gray-100 text-gray-500',
 };
 
+/** Pílula de status — §24. Sem caixa alta desde 29/11/2026 (decisão do usuário, vale para todos os portais). */
 export const StatusPill: React.FC<{ tone?: PillTone; children: React.ReactNode }> = ({ tone = 'muted', children }) => (
-    <span className={`inline-block px-2 py-0.5 rounded-[6px] text-[11px] font-semibold uppercase tracking-wider whitespace-nowrap ${PILL_TONES[tone]}`}>
+    <span className={`inline-block px-2 py-0.5 rounded-[6px] text-xs font-semibold whitespace-nowrap ${PILL_TONES[tone]}`}>
         {children}
     </span>
 );
@@ -311,9 +312,9 @@ export const TextLinkButton: React.FC<BtnProps> = ({ children, className = '', .
 );
 
 // ── Tabela ────────────────────────────────────────────────────────────────────
-/** Cabeçalho em caixa alta — §24 (exceção ao §6.2). */
+/** Cabeçalho de tabela — §24. Sentence case desde 29/11/2026 (decisão do usuário, vale para todos os portais). */
 export const Th: React.FC<{ className?: string; children?: React.ReactNode }> = ({ className = '', children }) => (
-    <th className={`px-5 py-3 text-left text-[11px] font-medium text-[#5F6573] uppercase tracking-[0.08em] whitespace-nowrap ${className}`}>
+    <th className={`px-5 py-3 text-left text-xs font-medium text-[#5F6573] whitespace-nowrap ${className}`}>
         {children}
     </th>
 );

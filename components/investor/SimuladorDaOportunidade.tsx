@@ -2,6 +2,7 @@ import React from 'react';
 import { Calculator } from 'lucide-react';
 import { InvestmentSimulator, podeSimular } from './InvestmentSimulator';
 import { naVitrine } from '../../utils/oportunidadeNumerosDaVersao';
+import { nomeParaOInvestidor } from '../../utils/nomeParaOInvestidor';
 import type { InvestorOpportunity } from '../../services/investorPortalService';
 
 /**
@@ -38,7 +39,7 @@ const SimuladorDaOportunidade: React.FC<{ opportunities: InvestorOpportunity[] }
                         onChange={e => setId(e.target.value)}
                         className="h-9 px-3 bg-white border border-gray-200 rounded-[6px] text-sm text-slate-800"
                     >
-                        {simulaveis.map(o => <option key={o.id} value={o.id}>{o.title}</option>)}
+                        {simulaveis.map(o => <option key={o.id} value={o.id}>{nomeParaOInvestidor(o)}</option>)}
                     </select>
                 </label>
             )}

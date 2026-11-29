@@ -6,6 +6,7 @@ import {
     investorPortalService, type LocalDaOportunidade, type FotoDaVitrine,
 } from '../../services/investorPortalService';
 import { ROTULO_DO_PARECER } from '../../utils/imovibParecer';
+import { nomeParaOInvestidor } from '../../utils/nomeParaOInvestidor';
 import { imovibService } from '../../services/imovibService';
 import { speService, type SpeEntity } from '../../services/speService';
 import { ImovibStudy } from '../../types';
@@ -150,7 +151,7 @@ const OpportunityForm: React.FC<Props> = ({ initial, organizationId, onSave, onC
                         </div>
                         <div className="grid grid-cols-1 gap-4">
                             <div>
-                                <label className="block text-xs font-semibold text-slate-500 mb-1.5">Título *</label>
+                                <label className="block text-xs font-semibold text-slate-500 mb-1.5">Título (nome interno) *</label>
                                 <input
                                     type="text"
                                     required
@@ -288,6 +289,8 @@ const OpportunityForm: React.FC<Props> = ({ initial, organizationId, onSave, onC
                         ) : (
                             <dl className="grid grid-cols-2 gap-x-6 gap-y-1 text-sm">
                                 <dt className="text-slate-500">Empreendimento</dt><dd className="text-slate-900">{lido.empreendimento ?? 'Nenhum ligado a este estudo'}</dd>
+                                {/* Item 25 (29/11/2026): o investidor lê o nome do empreendimento; o título acima é interno. */}
+                                <dt className="text-slate-500">Nome no portal</dt><dd className="text-slate-900">{nomeParaOInvestidor({ title: form.title || 'Sem título', local: lido.local })}</dd>
                                 <dt className="text-slate-500">Local</dt><dd className="text-slate-900">{[lido.local?.cidade, lido.local?.uf].filter(Boolean).join(', ') || '—'}</dd>
                                 <dt className="text-slate-500">Obra ao vivo</dt><dd className="text-slate-900">{lido.local?.obra_id ? 'Obra principal do empreendimento' : 'Empreendimento sem obra'}</dd>
                                 <dt className="text-slate-500">Parecer do analista</dt><dd className="text-slate-900">{lido.parecer ? (ROTULO_DO_PARECER as Record<string, string>)[lido.parecer] ?? lido.parecer : 'Não registrado'}</dd>

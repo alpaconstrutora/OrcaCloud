@@ -121,6 +121,9 @@ export interface LocalDaOportunidade {
     obra_id: string | null;
     /** Só no app (gestor): de onde o Data Room compartilha documentos. */
     empreendimento_id?: string | null;
+    /** Nome e código do empreendimento — o investidor lê o nome (utils/nomeParaOInvestidor.ts, item 25). */
+    empreendimento_nome?: string | null;
+    empreendimento_codigo?: string | null;
 }
 
 export type InterestRole = 'investidor' | 'arquiteto' | 'engenheiro' | 'projetista' | 'consultor' | 'outro';
@@ -236,18 +239,18 @@ async function comLocal(ops: InvestorOpportunity[]): Promise<InvestorOpportunity
     if (estudos.length === 0) return ops.map(o => ({ ...o, local: null, fotos: [] }));
     const { data, error } = await supabase
         .from('empreendimentos')
-        .select('id, organization_id, imovib_study_id, endereco_city, endereco_state, project_id, created_at')
+        .select('id, organization_id, imovib_study_id, name, code, endereco_city, endereco_state, project_id, created_at')
         .in('imovib_study_id', estudos)
         .order('created_at', { ascending: true });
     if (error) throw error;
-    const linhas = (data ?? []) as { id: string; organization_id: string; imovib_study_id: string; endereco_city: string | null; endereco_state: string | null; project_id: string | null }[];
+    const linhas = (data ?? []) as { id: string; organization_id: string; imovib_study_id: string; name: string | null; code: string | null; endereco_city: string | null; endereco_state: string | null; project_id: string | null }[];
     const escolhido = (o: InvestorOpportunity) => linhas.find(x => x.imovib_study_id === o.imovib_study_id && x.organization_id === o.organization_id);
     const fotos = await fotosDosEmpreendimentos([...new Set(ops.map(escolhido).filter(Boolean).map(e => e!.id))]);
     return ops.map(o => {
         const e = escolhido(o);
         return {
             ...o,
-            local: e ? { cidade: e.endereco_city ?? null, uf: e.endereco_state ?? null, obra_id: e.project_id ?? null, empreendimento_id: e.id } : null,
+            local: e ? { cidade: e.endereco_city ?? null, uf: e.endereco_state ?? null, obra_id: e.project_id ?? null, empreendimento_id: e.id, empreendimento_nome: e.name ?? null, empreendimento_codigo: e.code ?? null } : null,
             fotos: e ? fotos.get(e.id) ?? [] : [],
         };
     });
@@ -339,18 +342,18 @@ export const investorPortalService = {
     async lidoDoEstudo(studyId: string, organizationId: string): Promise<{ local: LocalDaOportunidade | null; parecer: string | null; empreendimento: string | null; fotos: FotoDaVitrine[] }> {
         const [{ data: est, error: e1 }, { data: emps, error: e2 }] = await Promise.all([
             supabase.from('imovib_studies').select('recommendation').eq('id', studyId).maybeSingle(),
-            supabase.from('empreendimentos').select('id, name, organization_id, endereco_city, endereco_state, project_id, created_at')
+            supabase.from('empreendimentos').select('id, name, code, organization_id, endereco_city, endereco_state, project_id, created_at')
                 .eq('imovib_study_id', studyId).eq('organization_id', organizationId).order('created_at', { ascending: true }).limit(1),
         ]);
         if (e1) throw e1;
         if (e2) throw e2;
-        const e = (emps ?? [])[0] as { id: string; name: string; endereco_city: string | null; endereco_state: string | null; project_id: string | null } | undefined;
+        const e = (emps ?? [])[0] as { id: string; name: string; code: string | null; endereco_city: string | null; endereco_state: string | null; project_id: string | null } | undefined;
         const fotos = e ? (await fotosDosEmpreendimentos([e.id])).get(e.id) ?? [] : [];
         return {
             fotos,
             parecer: (est as { recommendation?: string | null } | null)?.recommendation ?? null,
             empreendimento: e?.name ?? null,
-            local: e ? { cidade: e.endereco_city ?? null, uf: e.endereco_state ?? null, obra_id: e.project_id ?? null, empreendimento_id: e.id } : null,
+            local: e ? { cidade: e.endereco_city ?? null, uf: e.endereco_state ?? null, obra_id: e.project_id ?? null, empreendimento_id: e.id, empreendimento_nome: e.name ?? null, empreendimento_codigo: e.code ?? null } : null,
         };
     },
 

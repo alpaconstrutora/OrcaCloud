@@ -1,7 +1,9 @@
 import React from 'react';
-import { Building2, HardHat, MapPin, Ruler, Users, ZoomIn } from 'lucide-react';
+import { AlertTriangle, Building2, HardHat, MapPin, Ruler, Users, ZoomIn } from 'lucide-react';
 import VisualizadorDeImagens from '../ui/VisualizadorDeImagens';
 import type { OportunidadeNaVitrine } from '../../utils/oportunidadeNumerosDaVersao';
+import { nomeParaOInvestidor } from '../../utils/nomeParaOInvestidor';
+import { AVISO_DE_RISCO } from '../../constants/avisoDeRisco';
 import { OPPORTUNITY_STATUS_LABELS, OPPORTUNITY_TYPE_LABELS } from '../../services/investorPortalService';
 import { InvestmentSimulator, podeSimular } from './InvestmentSimulator';
 
@@ -59,7 +61,7 @@ const CapaDaOportunidade: React.FC<{ op: OportunidadeNaVitrine }> = ({ op }) => 
         <section aria-label="Capa" className="rounded-[12px] overflow-hidden border border-[#ECECEF] bg-white">
             {op.capa && !semImagem && (
                 <div className="relative h-56 sm:h-72 bg-[#F2F2F4]">
-                    <img src={op.capa} alt={`Imagem de destaque de ${op.title}`} onError={() => setSemImagem(true)} className="w-full h-full object-cover" />
+                    <img src={op.capa} alt={`Imagem de destaque de ${nomeParaOInvestidor(op)}`} onError={() => setSemImagem(true)} className="w-full h-full object-cover" />
                     {linha && (
                         <p className="absolute inset-x-0 bottom-0 bg-gradient-to-t from-black/65 to-transparent px-5 pt-10 pb-4 text-sm font-medium text-white">
                             {linha}
@@ -105,6 +107,21 @@ const ApresentacaoDaOportunidade: React.FC<{
     return (
         <div className="space-y-8">
             <CapaDaOportunidade op={op} />
+
+            {/* Item 17 do plano 2026-11-28 (29/11/2026): aviso de risco no topo da apresentação — texto provisório,
+                o final depende do jurídico (constants/avisoDeRisco.ts). A 1ª frase fica à vista; o resto, a um clique. */}
+            <section aria-label={AVISO_DE_RISCO.titulo} className="rounded-[10px] border border-amber-200 bg-amber-50 px-4 py-3 text-sm text-amber-900">
+                <p className="flex items-start gap-2">
+                    <AlertTriangle className="w-4 h-4 mt-0.5 shrink-0" aria-hidden="true" />
+                    <span><span className="font-semibold">{AVISO_DE_RISCO.titulo}.</span> {AVISO_DE_RISCO.paragrafos[0]}</span>
+                </p>
+                <details className="mt-1 pl-6">
+                    <summary className="cursor-pointer w-fit font-medium underline underline-offset-2">Ler o aviso completo</summary>
+                    <div className="mt-2 space-y-2">
+                        {AVISO_DE_RISCO.paragrafos.slice(1).map(p => <p key={p}>{p}</p>)}
+                    </div>
+                </details>
+            </section>
 
             {cap.meta != null && (
                 <section aria-label="Captação">

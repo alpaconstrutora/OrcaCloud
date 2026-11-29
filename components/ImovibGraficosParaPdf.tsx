@@ -20,6 +20,7 @@ import { pdfDoRelatorio, type ImagemDoGrafico } from '../utils/imovibRelatorioPd
 import { coresCompativeisNaCopia } from '../utils/html2canvasCores';
 import { logoComoDataUrl } from '../utils/logoComoDataUrl';
 import { logoParaOPdf } from '../utils/logoParaOPdf';
+import { AVISO_DE_RISCO } from '../constants/avisoDeRisco';
 import {
     GraficoCurvaS, GraficoTornado, GraficoCenarios, GraficoVendasPorMes, GraficoComposicaoDoCapital, LinhaDoTempoDosMarcos,
     type DimensaoDoGrafico,
@@ -164,7 +165,11 @@ export async function gerarRelatorioCompleto(d: DadosDoRelatorio, opcoes: Opcoes
     ]);
     const titulo = opcoes.versao ? `${d.study.name} — ${opcoes.versao.label}` : d.study.name;
     return pdfDoRelatorio(secoes, titulo, {
-        capa: { ...capa, organizacao: opcoes.organizacao?.name ?? null, logo },
+        capa: {
+            ...capa, organizacao: opcoes.organizacao?.name ?? null, logo,
+            // Item 17 do plano 2026-11-28: o PDF do investidor leva o aviso de risco na capa (o interno, não).
+            aviso: opcoes.edicao === 'investidor' ? AVISO_DE_RISCO : null,
+        },
         imagens,
     });
 }

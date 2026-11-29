@@ -19,7 +19,12 @@ const MARGEM = 14;
 export interface ImagemDoGrafico { dataUrl: string; largura: number; altura: number }
 
 export interface ExtrasDoPdf {
-    capa?: CapaDoRelatorio & { organizacao?: string | null; logo?: string | null };
+    capa?: CapaDoRelatorio & {
+        organizacao?: string | null;
+        logo?: string | null;
+        /** Aviso de risco na capa — só na edição do investidor (constants/avisoDeRisco.ts, item 17 do plano 2026-11-28). */
+        aviso?: { titulo: string; paragrafos: readonly string[] } | null;
+    };
     imagens?: Partial<Record<GraficoId, ImagemDoGrafico>>;
 }
 
@@ -86,6 +91,29 @@ function desenharCapa(doc: jsPDF, capa: NonNullable<ExtrasDoPdf['capa']>) {
         doc.setTextColor(15, 23, 42);
         doc.text(d.valor, x + 5, yc + 18);
     });
+
+    if (capa.aviso) {
+        // Caixa ancorada no pé da capa, acima do rodapé (os destaques terminam por volta de 170 mm).
+        doc.setFont('helvetica', 'normal');
+        doc.setFontSize(8.5);
+        const linhas = capa.aviso.paragrafos.map(p => doc.splitTextToSize(p, largura - 2 * MARGEM - 10) as string[]);
+        const alturaDaCaixa = 12 + linhas.reduce((a, l) => a + l.length * 3.8 + 1.5, 0);
+        let ya = altura - 30 - alturaDaCaixa;
+        doc.setFillColor(255, 251, 235);
+        doc.setDrawColor(253, 230, 138);
+        doc.roundedRect(MARGEM, ya, largura - 2 * MARGEM, alturaDaCaixa, 2, 2, 'FD');
+        doc.setFont('helvetica', 'bold');
+        doc.setFontSize(10);
+        doc.setTextColor(120, 53, 15);
+        doc.text(capa.aviso.titulo, MARGEM + 5, ya + 7);
+        ya += 12;
+        doc.setFont('helvetica', 'normal');
+        doc.setFontSize(8.5);
+        for (const l of linhas) {
+            doc.text(l, MARGEM + 5, ya);
+            ya += l.length * 3.8 + 1.5;
+        }
+    }
 
     doc.setFont('helvetica', 'normal');
     doc.setFontSize(8.5);

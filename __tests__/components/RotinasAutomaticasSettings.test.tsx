@@ -26,12 +26,6 @@ vi.mock('../../services/rotinasAutomaticasService', () => ({
     },
 }));
 
-// A seção das réguas de cobrança tem teste próprio (ReguasCobrancaSection.test.tsx); aqui só se
-// confere ONDE ela entra (no topo) e que a tabela dos jobs é só do superadmin.
-vi.mock('../../components/settings/ReguasCobrancaSection', () => ({
-    default: ({ recolhivel }: { recolhivel: boolean }) => <div>seção das réguas{recolhivel ? ' (recolhível)' : ''}</div>,
-}));
-
 import RotinasAutomaticasSettings from '../../components/settings/RotinasAutomaticasSettings';
 import { ConfirmProvider } from '../../components/ui/confirm';
 import { rotinaMeta } from '../../utils/rotinasAutomaticas';
@@ -62,7 +56,7 @@ const nome = (job: string) => rotinaMeta(job).nome;
 const interruptor = (job: string) => screen.getByRole('checkbox', { name: `Rotina ${nome(job)}` });
 
 function montar() {
-    return render(<ConfirmProvider><RotinasAutomaticasSettings superadmin /></ConfirmProvider>);
+    return render(<ConfirmProvider><RotinasAutomaticasSettings /></ConfirmProvider>);
 }
 
 describe('RotinasAutomaticasSettings', () => {
@@ -409,20 +403,5 @@ describe('RotinasAutomaticasSettings', () => {
         expect(within(alerta).getByText(/apenas superadmin/)).toBeTruthy();
         await user.click(within(alerta).getByRole('button', { name: 'Tentar de novo' }));
         expect(await screen.findByText(nome('process-sla-sweep'))).toBeTruthy();
-    });
-
-    it('a seção das réguas de cobrança vem no topo, acima da tabela dos jobs (§6.14)', async () => {
-        montar();
-        await screen.findByText(nome('process-sla-sweep'));
-        const secao = screen.getByText('seção das réguas (recolhível)');
-        const tabela = screen.getByRole('table');
-        expect(secao.compareDocumentPosition(tabela) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
-    });
-
-    it('quem não é superadmin vê só as réguas: nem pergunta os jobs ao banco', async () => {
-        render(<ConfirmProvider><RotinasAutomaticasSettings superadmin={false} /></ConfirmProvider>);
-        expect(await screen.findByText('seção das réguas')).toBeTruthy();
-        expect(screen.queryByRole('table')).toBeNull();
-        expect(listar).not.toHaveBeenCalled();
     });
 });

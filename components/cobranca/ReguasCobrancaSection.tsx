@@ -1,5 +1,5 @@
 import React from 'react';
-import { AlertCircle, AlertTriangle, ArrowRight, BellRing, CheckCircle2, ListChecks, Plus, Settings2, Trash2, Users } from 'lucide-react';
+import { AlertCircle, AlertTriangle, BellRing, CheckCircle2, ListChecks, Plus, Settings2, Trash2, Users } from 'lucide-react';
 import StandardTable, { StandardTableColumn } from '../ui/StandardTable';
 import TableSwitch from '../ui/TableSwitch';
 import ActionIconButton from '../ui/ActionIconButton';
@@ -8,9 +8,8 @@ import SaveStatus from '../ui/SaveStatus';
 import { SecaoTitulo } from '../ui/SecaoTitulo';
 import { Sheet, SheetHeader, SheetTitle, SheetDescription, SheetPanel, SheetFooter } from '../ui/sheet';
 import { useConfirm } from '../ui/confirm';
-import { SecaoRecolhivel } from '../reconciliation/SecaoRecolhivel';
-import EtapaForm, { etapaEmBranco } from '../cobranca/EtapaForm';
-import TabelaDeEtapas from '../cobranca/TabelaDeEtapas';
+import EtapaForm, { etapaEmBranco } from './EtapaForm';
+import TabelaDeEtapas from './TabelaDeEtapas';
 import { useOrgContext, useOrgWriteTarget, errorMessage } from '../../hooks/useOrgContext';
 import { usePermissaoCobranca } from '../../hooks/usePermissaoCobranca';
 import { useUnsavedChanges } from '../../hooks/useUnsavedChanges';
@@ -21,7 +20,7 @@ import { MOTIVO_SEM_EDICAO_COBRANCA } from '../../utils/permissaoCobranca';
 import { ROTULO_DO_ALVO, resumoCurtoDasEtapas, resumoDaEtapa, type AlvoRegua } from '../../utils/reguaCobranca';
 
 /**
- * Configurações › Rotinas automáticas › Réguas de cobrança.
+ * Financeiro › Cobrança automática › aba "Tarefas e contas a pagar".
  * Plano: docs/planos/2026-11-29-reguas-cobranca.md (entrega 3).
  *
  * - Réguas de TAREFAS DE EQUIPE e de CONTAS A PAGAR nascem e são editadas aqui ("nada fixo": quantas
@@ -49,16 +48,17 @@ const COLUNAS_BASE: StandardTableColumn[] = [
     { key: 'ativa', label: 'Situação', sortable: true, width: 140 },
 ];
 
-export default function ReguasCobrancaSection({ recolhivel }: {
-    /** Com a tabela de jobs embaixo (superadmin), a seção fica recolhível ACIMA dela (§6.14). */
-    recolhivel: boolean;
-}) {
+/**
+ * Réguas de tarefas de equipe e de contas a pagar — aba de Financeiro › Cobrança automática, o ÚNICO
+ * lugar das réguas de cobrança (decisão do usuário em 29/11: "Não quero regra em dois lugares").
+ * A régua de clientes tem a aba dela na mesma tela e não aparece aqui.
+ */
+export default function ReguasCobrancaSection() {
     const confirm = useConfirm();
     const { orgId, isAllOrgs } = useOrgContext();
     const { podeNaOrg, algumaOrg } = usePermissaoCobranca();
     const { resolveWriteOrg, orgTargetModal } = useOrgWriteTarget();
     const organizations = useStore(s => s.organizations);
-    const setActiveView = useStore(s => s.setActiveView);
     const nomeDaOrg = React.useCallback((id: string) => organizations.find(o => o.id === id)?.name ?? 'Organização', [organizations]);
 
     const [reguas, setReguas] = React.useState<ReguaCobranca[]>([]);
@@ -80,7 +80,8 @@ export default function ReguasCobrancaSection({ recolhivel }: {
         setCarregando(true);
         setErro(null);
         try {
-            setReguas(await dunningService.listReguas(orgId));
+            // A de clientes tem a aba própria nesta mesma tela.
+            setReguas((await dunningService.listReguas(orgId)).filter(r => !ehClientes(r)));
         } catch (e) {
             setErro(errorMessage(e, 'erro desconhecido'));
         } finally {
@@ -131,8 +132,6 @@ export default function ReguasCobrancaSection({ recolhivel }: {
         }
     };
 
-    const irParaFinanceiro = () => setActiveView('dunning');
-
     const colunas = React.useMemo(
         () => (isAllOrgs ? [...COLUNAS_BASE, { key: 'org', label: 'Organização', sortable: true, width: 180 }] : COLUNAS_BASE),
         [isAllOrgs],
@@ -147,15 +146,6 @@ export default function ReguasCobrancaSection({ recolhivel }: {
             case 'etapas':
                 return <span className="block text-sm font-normal text-gray-600">{resumoCurtoDasEtapas(r.etapas ?? [])}</span>;
             case 'ativa': {
-                if (ehClientes(r)) {
-                    // §18.1: aqui só se vê; liga e desliga em Financeiro › Cobrança automática.
-                    return (
-                        <span className={`text-sm font-normal ${r.ativa ? 'text-green-700' : 'text-gray-600'}`}
-                            title="Liga e desliga em Financeiro › Cobrança automática">
-                            {r.ativa ? 'Ligada' : 'Desligada'}
-                        </span>
-                    );
-                }
                 const motivo = motivoNaOrg(r.organization_id);
                 const ocupado = gravando.has(chaveDa(r));
                 return (
@@ -189,7 +179,7 @@ export default function ReguasCobrancaSection({ recolhivel }: {
     };
 
     const botaoNova = (
-        <span className="inline-flex" title={motivoCriar ?? 'Régua de tarefas de equipe ou de contas a pagar. A de clientes fica em Financeiro › Cobrança automática.'}>
+        <span className="inline-flex" title={motivoCriar ?? 'Régua de tarefas de equipe ou de contas a pagar. A de clientes está na aba Clientes.'}>
             <Button onClick={() => { void nova(); }} disabled={!!motivoCriar}>
                 <Plus className="w-[15px] h-[15px]" />
                 Nova régua
@@ -212,44 +202,33 @@ export default function ReguasCobrancaSection({ recolhivel }: {
                 </div>
             )}
             <StandardTable<ReguaCobranca>
-                storageKey="configuracoes:reguas-cobranca"
+                storageKey="financeiro:reguas-cobranca"
                 dense
-                bare={recolhivel}
                 columns={colunas}
                 rows={reguas}
                 rowKey={chaveDa}
-                rowLabel={r => (ehClientes(r) ? `${r.nome} (edita em Financeiro › Cobrança automática)` : `Abrir a régua ${r.nome}`)}
+                rowLabel={r => `Abrir a régua ${r.nome}`}
                 loading={carregando}
                 searchText={r => `${r.nome} ${ROTULO_DO_ALVO[r.alvo]} ${nomeDaOrg(r.organization_id)}`}
                 searchPlaceholder="Buscar régua..."
                 sortValue={sortValue}
                 renderCell={renderCell}
-                // A régua de clientes não abre aqui (§18.1): o atalho da coluna de ações leva ao Financeiro.
-                onRowClick={r => { if (!ehClientes(r)) setAberta(r); }}
-                rowClassName={r => (ehClientes(r) ? 'cursor-default' : '')}
-                toolbarRight={recolhivel ? undefined : botaoNova}
+                onRowClick={r => setAberta(r)}
+                toolbarRight={botaoNova}
                 actions={{
-                    width: 230,
-                    render: r => ehClientes(r)
-                        ? (
-                            <button type="button" onClick={e => { e.stopPropagation(); irParaFinanceiro(); }}
-                                className="inline-flex items-center gap-1 text-blue-600 hover:text-blue-800 text-sm font-medium p-1.5 hover:bg-blue-50 rounded-[6px] transition-all">
-                                Editar em Financeiro › Cobrança automática
-                                <ArrowRight className="w-3.5 h-3.5" />
-                            </button>
-                        )
-                        : (
-                            <div className="flex items-center justify-end gap-1.5">
-                                <ActionIconButton kind={motivoNaOrg(r.organization_id) ? 'view' : 'edit'}
-                                    title={motivoNaOrg(r.organization_id) ? 'Ver régua' : 'Editar régua'}
-                                    onClick={e => { e.stopPropagation(); setAberta(r); }} />
-                            </div>
-                        ),
+                    width: 90,
+                    render: r => (
+                        <div className="flex items-center justify-end gap-1.5">
+                            <ActionIconButton kind={motivoNaOrg(r.organization_id) ? 'view' : 'edit'}
+                                title={motivoNaOrg(r.organization_id) ? 'Ver régua' : 'Editar régua'}
+                                onClick={e => { e.stopPropagation(); setAberta(r); }} />
+                        </div>
+                    ),
                 }}
                 empty={{
                     icon: <BellRing className="w-12 h-12 text-gray-300 mx-auto mb-4" />,
                     title: 'Nenhuma régua de cobrança ainda',
-                    subtitle: 'Crie uma régua para avisar a equipe das tarefas ou lembrar as contas a pagar. A régua de clientes nasce em Financeiro › Cobrança automática.',
+                    subtitle: 'Crie uma régua para avisar a equipe das tarefas ou lembrar as contas a pagar. A régua de clientes está na aba Clientes.',
                 }}
             />
         </div>
@@ -257,12 +236,7 @@ export default function ReguasCobrancaSection({ recolhivel }: {
 
     return (
         <>
-            {recolhivel ? (
-                <SecaoRecolhivel chave="rotinas-automaticas:reguas" icone={<BellRing className="w-4 h-4 text-blue-600 shrink-0" />}
-                    titulo="Réguas de cobrança" resumo={resumo} acoes={botaoNova}>
-                    <div className="p-3">{conteudo}</div>
-                </SecaoRecolhivel>
-            ) : (
+            {(
                 <div className="space-y-3">
                     <div className="flex items-start gap-4">
                         <div className="p-3 bg-blue-50 rounded-[10px]">

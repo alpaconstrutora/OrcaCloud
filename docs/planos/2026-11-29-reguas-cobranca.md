@@ -216,3 +216,9 @@ Depois, sobre a regra da cobrança automática:
   - **Configurações › Rotinas automáticas**: seção "Réguas de cobrança" no topo (recolhível quando a tabela dos jobs está embaixo); a folha aparece para superadmin ou para quem edita a cobrança em alguma organização; jobs só para superadmin. A régua de clientes só aparece com o atalho para o Financeiro.
   - **`supabase/config.toml`**: `task-alert-notifier` e `dunning-notifier` com `verify_jwt = false`.
   - **Conferência:** tsc 0; `check-ui-standard` 0 nos 7 arquivos; 22 arquivos de teste (régua, telas, Rotinas, Settings e as travas) 169/169; build OK. Fora deste trabalho, `sindicoPortalDocumentosEdital.test.ts` falha também sem mudança nos arquivos que ele lê.
+- 29/11 — **Entrega 3 no ar.** PR #841, merge `90a65e2`. Todos os jobs da CI verdes; `conferir-producao` OK ("Réguas de cobrança", "Editar em Financeiro › Cobrança automática").
+- 29/11 — **Correção pedida pelo usuário:** "Não quero regra em dois lugares. Disse para manter a régua de cobrança no financeiro, não para criar outra".
+  - Eu tinha lido a resposta 1 como "só a régua de clientes fica no Financeiro" e pus as réguas de tarefas e contas a pagar em Configurações › Rotinas automáticas.
+  - **Corrigido:** TODAS as réguas ficam em Financeiro › Cobrança automática, nas abas Clientes, Tarefas e contas a pagar, e Histórico (de todas).
+  - A seção saiu de Rotinas automáticas. A folha e a tela voltaram ao que eram antes do #841 (só superadmin, só os jobs).
+  - Nenhuma régua de tarefas ou contas tinha sido criada (banco em 29/11: só a de clientes), então nada mudou de lugar no banco.

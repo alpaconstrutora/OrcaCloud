@@ -177,7 +177,10 @@ const DiretoriaModule: React.FC<Props> = ({ onNavigate }) => {
             return (jaAbertas > 0 ? 'Nada novo: quem responde já tinha cobrança aberta.' : 'Ninguém foi cobrado.') + fora;
         }
         const parte = `${plural(criadas, 'tarefa criada', 'tarefas criadas')} na agenda de quem responde`;
-        return (jaAbertas > 0 ? `${parte}; ${plural(jaAbertas, 'pessoa já tinha', 'pessoas já tinham')} cobrança aberta.` : `Cobrança enviada: ${parte}.`) + fora;
+        // A tarefa nasce com o aviso para agora: o task-alert-notifier manda o e-mail e, se a org usa o
+        // WhatsApp do ÒPURA (OpenWA), põe a mensagem na fila (plano 2026-11-29-reguas-cobranca).
+        const recebe = ' Quem responde recebe agora por e-mail e, com telefone cadastrado, pelo WhatsApp.';
+        return (jaAbertas > 0 ? `${parte}; ${plural(jaAbertas, 'pessoa já tinha', 'pessoas já tinham')} cobrança aberta.` : `Cobrança enviada: ${parte}.`) + recebe + fora;
     };
 
     const cobrar = async (g: GrupoExcecao) => {

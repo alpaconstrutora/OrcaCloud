@@ -3571,8 +3571,12 @@ As classes vivem em `index.css` (bloco "Portais externos (§24) › movimento"),
 
 | Elemento | Guia | Portais externos | Por quê |
 |---|---|---|---|
-| Status | §8 texto colorido, sem pílula | pílula `rounded-[6px]` + fundo + `uppercase tracking-wider` (`StatusPill`) | é a âncora visual do desenho de referência; o portal é leitura passiva, sem coluna de ações competindo pelo olho |
-| `<thead>` | §6.2 sentence case | `uppercase tracking-[0.08em]` `text-[11px]` (`Th`) | idem — separa cabeçalho de dado sem linha divisória vertical (o portal não usa `border-r`) |
+| Status | §8 texto colorido, sem pílula | pílula `rounded-[6px]` + fundo, `text-xs font-semibold`, **sem caixa alta** (`StatusPill`) | é a âncora visual do desenho de referência; o portal é leitura passiva, sem coluna de ações competindo pelo olho |
+| `<thead>` | §6.2 sentence case | sentence case `text-xs font-medium` `#5F6573`, sem `border-r` (`Th`) — o desvio que sobra é a cor e a falta de linha vertical | separa cabeçalho de dado sem linha divisória vertical (o portal não usa `border-r`) |
+
+> ℹ️ **Sem caixa alta desde 29/11/2026** (decisão do usuário, plano `docs/planos/2026-11-28-portal-investidor-captacao.md`,
+> item 10): até então `StatusPill` e `Th` eram `uppercase tracking-*` `text-[11px]`. Vale para todos os portais (a troca é
+> no kit); o selo "Portal do Síndico" (`SindicoPortal.tsx`) perdeu a caixa alta junto.
 | Cor de ação | §17 azul sólido | coral `#E1553C` (`PrimaryButton`, aba ativa, série do gráfico, barra de progresso) | identidade própria dos portais externos, distinta do app interno |
 | Faixa de KPIs | §4 `KpiCard` com ícone colorido por métrica | card único com divisores verticais, sem ícone, com delta de tendência (`KpiStrip`) | é a variante que a §4.4 registrou como proposta; aqui ela existe **só** neste vocabulário, não no `KpiCard.tsx` |
 

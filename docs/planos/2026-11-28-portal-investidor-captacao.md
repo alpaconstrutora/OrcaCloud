@@ -49,6 +49,15 @@ avaliação não estavam em item nenhum. Pedido seguinte:
 | 29/11 | "Sugiro seguir pelas investigações (15, 22, 24, 18 e 20) … depois o item 30. Posso seguir?" | "sim" |
 | 29/11 | Configurar abas: painel lateral + aviso "Aparece quando ele tiver participação" (#833/#835) | "De acordo" (as duas) |
 | 29/11 | — (o usuário, depois do #835) | "continua não funcionando… Marquei todos e só aparecem (simulador, oportunidades, documentos, comunicados e relatórios)" → aba marcada aparece; sem carteira só ABRE em Oportunidades |
+| 29/11 | 17: "Eu escrevo uma versão provisória; o jurídico aprova." | "De acordo" |
+| 29/11 | 21: contato humano — cadastrar na Oportunidade (gestor dela) ou na Organização? | sem resposta ainda |
+| 29/11 | 25: "Garden 01" ou "Garden Cambuhy"? | "título em Oportunidades ›é nome interno; título do empreendimento vemde do Empreendimento ("Garden Cambuhy"). Deve mostrar automaticamente." |
+| 29/11 | 26: link gerado em Organização › Investidores; validade visível no Portal; registro de acessos com migration (com autorização) | "de acordo." — falta o prazo padrão do link |
+| 29/11 | 27: seções novas no Portal; onde se cadastram decide-se em cada seção | "de acordo." — falta escolher quais seções e a ordem |
+| 29/11 | 28: SPE em Oportunidades › Editar › "SPE da captação"; prazo = campo novo na Oportunidade; barra no Portal | "de acordo." — falta qual SPE é a do Garden |
+| 29/11 | Caixa alta em selos e cabeçalhos de tabela (todos os portais) | "corrigir" |
+| 29/11 | Apagar o comunicado 05/2026 que sobrou (f18e9ebb)? | "sim" — apagado em 29/11 (cópia guardada antes; sem confirmações de leitura) |
+| 29/11 | Os dois PDFs dos relatórios apagados, que ficaram só no storage | "excluir" — apagados em 29/11 (`documents/reports/926cf626…/1780836939917_…` e `…/1780837152790_…`) |
 
 ## O que a avaliação encontrou (base dos itens)
 
@@ -132,16 +141,17 @@ Cada achado da avaliação tem item. Nada fica só na conversa.
 
 ## Itens
 
-Status em 29/11/2026 (fim do dia): **21 de 30 fechados** — 2, 3, 4, 6–16, 18–20, 22–24.
+Status em 29/11/2026 (noite): **21 de 30 fechados** — 2, 3, 4, 6–16, 18–20, 22–24. No PR das decisões de 29/11:
+17 (código; falta o texto final do jurídico) e 25 (código; falta aplicar a migration, com autorização).
 - PR #815: 2, 3, 4 · lote 1 (PR #825): 8, 9, 10, 12, 13, 14, 19 · lote 2 (PR #828): 6, 11 · SQL de 28/11 (PR #830):
   7, 16 e o avanço medido do 23 · investigações (PR #831, bf478e7): 15, 18, 20, 22, 23, 24 — o 15 fechado com a
   Edge publicada e o dado duplicado apagado.
 - Achado no item 30 e corrigido: "Configurar abas visíveis do investidor" (PRs #833, #835, #838 — ver item 30).
-- **Abertos (9):** 1 e 5 (dados do usuário); 17 (texto do aviso de risco); 21, 25, 26, 27, 28 (decisões); 29 (sessão
-  do tour); 30 (pontos 2 e 3 com o usuário).
-- **Decisões soltas, fora dos itens:** (a) tirar a caixa alta do `StatusPill`/`Th` do portal (§24 do guia — vale para
-  todos os portais); (b) apagar o comunicado 05/2026 que sobrou (f18e9ebb, sem relatório, não mostra botão); (c) os
-  dois PDFs dos relatórios apagados seguem no storage.
+- **Abertos (9):** 1 e 5 (dados do usuário); 17 (texto final do jurídico); 25 (migration a aplicar); 21 (decisão);
+  26, 27, 28 (decididos "de acordo", faltam: prazo padrão do link, quais seções, qual SPE); 29 (sessão do tour);
+  30 (pontos 2 e 3 com o usuário).
+- **Decisões soltas, fechadas em 29/11:** (a) caixa alta do `StatusPill`/`Th` tirada no kit — todos os portais (item
+  10); (b) comunicado 05/2026 f18e9ebb apagado; (c) os dois PDFs no storage apagados.
 - **Fora do plano, registrado:** o padrão `obraProgress: 5.4`/`obraPhase` de `constants.ts` continua sendo gravado em
   obra nova e lido pelo Portal do Cliente.
 
@@ -327,6 +337,9 @@ texto; teste: "Tiago (investidor)" ou equivalente sem caixa alta.
 **Exceção, NÃO mudada:** o status em pílula ("VIABILIDADE", `StatusPill`) e o cabeçalho de tabela (`Th`) seguem em
 caixa alta porque a §24 do guia registra isso como decisão do vocabulário dos portais ("é a âncora visual do desenho de
 referência"). Mudar é decisão do usuário (vale para todos os portais).
+**Decidido em 29/11 ("corrigir"):** `StatusPill` e `Th` sem caixa alta no kit (`components/portal/PortalKit.tsx`,
+`text-xs`), o que vale para todos os portais; o selo "Portal do Síndico" (`SindicoPortal.tsx`) também. Guia §24
+atualizado. grep de `uppercase` nos arquivos dos portais da §24: 0.
 
 ### 11. Oportunidade descobrível e ação principal em destaque — ✅ feito (lote 2)
 
@@ -427,6 +440,8 @@ o botão diz quantos já tinham. Teste: `__tests__/relatorioMensalDoInvestidor.t
 (b) com o "sim" do usuário, apagados o comunicado duplicado a4a8d0f6 e os relatórios sem destinatário f272e6b8 e
 647a510e (cópia guardada antes de apagar). Sobra o comunicado 05/2026 f18e9ebb — sem relatório, não mostra botão;
 apagar ou não é decisão do usuário. Os dois PDFs no storage não foram apagados.
+**29/11, à noite:** com o "sim" e o "excluir" do usuário, apagados também o f18e9ebb (cópia guardada; sem confirmações
+de leitura) e os dois PDFs do storage. Conferido no banco: 0 comunicado 05/2026 e 0 objeto dos dois arquivos.
 
 ### 16. Acompanhamento diz de quando são os dados — ✅ feito (PR #828 + SQL aplicado em 28/11)
 
@@ -459,6 +474,12 @@ depende do jurídico (item 5.8).
 
 **Como sei que terminou:** teste: região "Aviso de risco" na Apresentação; o PDF do investidor contém o aviso
 (teste do gerador). Texto final aprovado registrado em "Decisões".
+
+**Feito (29/11, "De acordo"):** texto provisório em `constants/avisoDeRisco.ts` (quatro parágrafos: risco de perda,
+números são estimativa fechada na data da versão, baixa liquidez, não é oferta pública nem recomendação). Na
+Apresentação, logo depois da capa: a 1ª frase à vista e o resto em "Ler o aviso completo". No PDF do investidor, numa
+caixa na capa (o PDF interno não leva). Teste: `__tests__/components/PortalInvestidorNomeEAviso.test.tsx`.
+**Falta:** o jurídico aprovar o texto (item 5.8); trocar é só no arquivo.
 
 ### 18. Margem de segurança / ponto de equilíbrio — ✅ feito (29/11)
 
@@ -588,6 +609,16 @@ aparece.
 
 **Como sei que terminou:** no link do investidor, um nome só em todas as abas.
 
+**Decidido (29/11):** o título da oportunidade é nome interno; o investidor lê o nome do Empreendimento, sozinho.
+**Feito:** `utils/nomeParaOInvestidor.ts` — nome do empreendimento ligado ao estudo, sem o código na frente
+("011 - Garden Cambuhy" → "Garden Cambuhy"); sem empreendimento, o título. Usado na lista e no detalhe das
+oportunidades, na capa e no simulador do portal (e no "Ver" do gestor, a mesma tela). A gestão (Oportunidades) segue o
+título, agora rotulado "Título (nome interno)", e o formulário mostra "Nome no portal". O link lê o nome pela vitrine:
+migration `aplicar_20271129990000_portal_investidor_nome_do_empreendimento.sql` (a `fn_oportunidade_na_vitrine`
+devolve `empreendimento_nome`/`empreendimento_codigo` em `local`). Sem a migration aplicada, o link segue mostrando o
+título (não quebra). O PDF já usava o nome do estudo ("Garden Cambuhy").
+**Falta:** aplicar a migration (autorização do usuário) e conferir no link.
+
 ### 26. Link do investidor: validade e registro de acesso — ⏳ decisão do usuário + 🔧 código
 
 **O que muda:** `investor_portal_tokens` já tem `expires_at` e `last_used_at` (`services/investorPortalTokenService.ts`).
@@ -596,6 +627,9 @@ o último uso). Depois: validade visível no portal e registro de acessos (migra
 
 **Como sei que terminou:** decisão registrada; teste: link vencido é recusado com mensagem clara; abrir o link grava
 um registro de acesso (conferido no banco).
+
+**29/11:** "de acordo" — validade visível no portal e registro de cada abertura (migration, com autorização). Falta o
+prazo padrão do link de captação.
 
 ### 27. Seções novas de captação — ⏳ decisão do usuário, depois plano próprio
 
@@ -606,6 +640,9 @@ ordem; cada uma vira item (ou plano próprio, se grande).
 
 **Como sei que terminou:** lista escolhida registrada em "Decisões"; cada seção escolhida tem item com critério.
 
+**29/11:** "de acordo" com o caminho (lugar novo no Portal; onde se cadastra, por seção). Falta escolher quais seções e
+a ordem.
+
 ### 28. Prazo da captação e quanto já foi captado — ⏳ decisão do usuário + 🔧 código
 
 **O que muda:** a barra de captação só aparece quando há SPE ligada (`o.captacaoReal.comSpe`); o Garden tem
@@ -613,6 +650,9 @@ ordem; cada uma vira item (ou plano próprio, se grande).
 (campo novo).
 
 **Como sei que terminou:** no link do investidor, "Captação: R$ X de R$ Y" e o prazo, quando decididos.
+
+**29/11:** "de acordo" — a SPE entra em Oportunidades › Editar › "SPE da captação" (o campo já existe); o prazo vira
+campo novo na oportunidade (migration). Falta saber qual SPE é a do Garden.
 
 ### 29. Tour e galeria pelo papel da mídia — fora deste plano (sessão do tour)
 

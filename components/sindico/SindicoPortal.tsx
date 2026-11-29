@@ -141,7 +141,7 @@ const SindicoPortal: React.FC<Props> = ({ token, clientId, comoAdministradora = 
         <div className={`flex flex-col ${embutido ? 'h-full' : 'h-screen'} bg-white overflow-hidden font-sans`}>
             <header className="h-16 border-b border-gray-100 bg-white flex items-center justify-between px-4 md:px-6 shrink-0">
                 <div className="flex items-center gap-3 min-w-0">
-                    <div className="flex items-center gap-2 px-2.5 py-1 bg-sky-600 text-white rounded-lg text-xs font-black uppercase tracking-wider shrink-0">
+                    <div className="flex items-center gap-2 px-2.5 py-1 bg-sky-600 text-white rounded-lg text-xs font-semibold shrink-0">
                         <Building className="w-4 h-4" />
                         <span className="hidden sm:inline">Portal do Síndico</span>
                         <span className="sm:hidden">Síndico</span>

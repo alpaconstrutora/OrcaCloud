@@ -23,6 +23,7 @@ import { resultadosDoEstudo, type VersaoPublicada } from '../../../utils/imovibV
 import { diferencasDaVersaoPublicada, textoDasDiferencas, type DiferencaDaVersao } from '../../../utils/imovibVersaoDesatualizada';
 import type { RealizadoDoInvestidor } from '../../../utils/acompanhamentoDoInvestidor';
 import { linhaDaVersao } from '../../../utils/imovibRelatorio';
+import { nomeParaOInvestidor } from '../../../utils/nomeParaOInvestidor';
 import ImovibPainelDoInvestidor, { BotaoDoRelatorio } from './ImovibPainelDoInvestidor';
 import DataRoomPanel from '../DataRoomPanel';
 import ListasDaVersao from './ListasDaVersao';
@@ -123,7 +124,7 @@ const PortalOportunidadeDetalhe: React.FC<Props> = ({ opportunity, portalToken, 
     ];
 
     return (
-        <section ref={ref} aria-label={opportunity.title} className="scroll-mt-4 portal-entra space-y-3">
+        <section ref={ref} aria-label={nomeParaOInvestidor(opportunity)} className="scroll-mt-4 portal-entra space-y-3">
             <GhostButton onClick={onVoltar} aria-label="Voltar para Oportunidades" className="-ml-3">
                 <ArrowLeft className="w-4 h-4" /> Oportunidades
             </GhostButton>
@@ -131,7 +132,7 @@ const PortalOportunidadeDetalhe: React.FC<Props> = ({ opportunity, portalToken, 
             <PortalCard className="overflow-hidden">
                 <div className="flex flex-wrap items-start justify-between gap-x-4 gap-y-3 px-5 pt-4 pb-3">
                     <div className="min-w-0">
-                        <h3 className="text-lg font-semibold text-[#1F2430] tracking-tight [text-wrap:balance]">{opportunity.title}</h3>
+                        <h3 className="text-lg font-semibold text-[#1F2430] tracking-tight [text-wrap:balance]">{nomeParaOInvestidor(opportunity)}</h3>
                         {vp && <p className="text-[13px] text-[#5F6573] mt-0.5">{linhaDaVersao(vp.versao, 'investidor')}</p>}
                     </div>
                     {vp && <BotaoDoRelatorio versaoPublicada={vp} accent="portal" />}

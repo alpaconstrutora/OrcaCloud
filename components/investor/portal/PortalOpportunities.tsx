@@ -8,6 +8,7 @@ import {
 import { investorPortalTokenService } from '../../../services/investorPortalTokenService';
 import MoneyCentsInput from '../../ui/MoneyCentsInput';
 import { DetalheVisivel } from '../../ui/DetalheVisivel';
+import { nomeParaOInvestidor } from '../../../utils/nomeParaOInvestidor';
 import { Investor } from '../../../services/investorService';
 import {
     CardHeader, DetailField, fmtBRL, fmtBRLCents, PortalCard, PortalEmpty, PrimaryButton, SoftButton,
@@ -167,7 +168,7 @@ const PortalOpportunities: React.FC<Props> = ({ opportunities: recebidas, invest
                                                         <img src={o.capa} alt="" className="w-14 h-10 shrink-0 rounded-[6px] object-cover border border-[#ECECEF]" />
                                                     )}
                                                     <span className="min-w-0">
-                                                        <span className="block truncate">{o.title}</span>
+                                                        <span className="block truncate">{nomeParaOInvestidor(o)}</span>
                                                         {(o.cidade || o.subtitle) && (
                                                             <span className="block text-[12px] text-[#5F6573] font-normal truncate">
                                                                 {o.cidade ? `${o.cidade}${o.uf ? `/${o.uf}` : ''}` : o.subtitle}
@@ -199,7 +200,7 @@ const PortalOpportunities: React.FC<Props> = ({ opportunities: recebidas, invest
                                                 <Td colSpan={7} className="pt-3 pb-4 portal-desdobra">
                                                     {/* §6.13: a tabela tem 820 px mínimos; sem isto, a 390 px o "Tenho interesse" e os
                                                         valores ficavam fora da tela (medido em 28/11/2026). left-5 = o px-5 do Td. */}
-                                                    <DetalheVisivel rotulo={`Detalhes de ${o.title}`} className="left-5" folga={40}>
+                                                    <DetalheVisivel rotulo={`Detalhes de ${nomeParaOInvestidor(o)}`} className="left-5" folga={40}>
                                                     {campos.length > 0 && (
                                                         <div className="grid grid-cols-1 md:grid-cols-2 gap-x-10 gap-y-1 max-w-3xl mb-4">
                                                             {campos.map(c => <DetailField key={c.rotulo} label={c.rotulo}>{c.valor}</DetailField>)}

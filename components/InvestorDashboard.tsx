@@ -676,11 +676,13 @@ const InvestorDashboard: React.FC<InvestorDashboardProps> = ({
                                         : 'bg-gray-50 border-gray-100 text-gray-500'
                                 }`}
                             >
-                                <div className="flex items-center gap-3 min-w-0">
+                                {/* O nome da aba nunca corta; quem quebra linha é o aviso (o "Aparece quando ele tiver
+                                    participação" cortava "Fiscal e Tributário" e "Espelho de Vendas" no painel md). */}
+                                <div className="flex items-center gap-3 shrink-0">
                                     <span className={isVisible ? 'text-blue-500' : 'text-gray-400'}>{tab.icon}</span>
-                                    <span className="text-sm font-medium truncate">{tab.label}</span>
+                                    <span className="text-sm font-medium whitespace-nowrap">{tab.label}</span>
                                 </div>
-                                <span className={`flex items-center gap-1.5 text-sm font-normal shrink-0 text-right ${
+                                <span className={`flex items-center justify-end gap-1.5 text-sm font-normal min-w-0 text-right ${
                                     esperaCarteira ? 'text-gray-600' : isVisible ? 'text-blue-600' : 'text-gray-500'
                                 }`}>
                                     {esperaCarteira

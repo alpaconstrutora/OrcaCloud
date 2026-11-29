@@ -24,7 +24,7 @@ import type { EmpreendimentoFloor, EmpreendimentoTower, EmpreendimentoUnit, Floo
 export type TorreParaEstrutura = Pick<EmpreendimentoTower, 'id' | 'name'> &
   Partial<Pick<EmpreendimentoTower, 'floors_count' | 'blueprint_quadra_uid' | 'sort_order' | 'pe_direito_padrao_m' | 'elevacao_terreo_m' | 'ordem_das_unidades_na_planta'>> & {
     units?: (Pick<EmpreendimentoUnit, 'floor' | 'floor_tipo'> &
-      Partial<Pick<EmpreendimentoUnit, 'id' | 'name' | 'typology' | 'private_area' | 'bedrooms' | 'parking_spaces' | 'sun_orientation' | 'position_type' | 'status' | 'sort_order' | 'vaga_na_planta' | 'blueprint_massa_chave' | 'blueprint_lote_uid'>>)[];
+      Partial<Pick<EmpreendimentoUnit, 'id' | 'name' | 'typology' | 'private_area' | 'bedrooms' | 'parking_spaces' | 'sun_orientation' | 'position_type' | 'status' | 'sort_order' | 'vaga_na_planta' | 'blueprint_massa_chave' | 'blueprint_lote_uid' | 'elevacao_m'>>)[];
   };
 
 export interface PisoDaTorre {
@@ -60,6 +60,12 @@ export interface UnidadeDoPiso {
   status: string | null;
   /** A vaga arrastada na planta (28/10/2026); null = sem vaga. */
   vaga?: number | null;
+  /**
+   * Desnível da unidade em relação ao piso, em mm (29/11/2026, docs/planos/2026-11-29-massa-desnivel-da-unidade.md): a
+   * elevação DIGITADA na unidade (`elevacao_m`) − a elevação do piso. A massa desenha a fatia subida/descida disso, com a
+   * altura do piso. Ausente = 0 (a unidade segue o pavimento — toda unidade sem elevação digitada).
+   */
+  desnivelMm?: number;
   /**
    * 18/11/2026: a unidade nasceu fora do Empreendimento — da própria massa (`blueprint_massa_chave`, o sync) ou é lote do
    * loteamento (`blueprint_lote_uid`). O prédio pelo Empreendimento não a conta como apartamento (seria laço). Ausente = não.
@@ -174,7 +180,7 @@ function dasUnidades(t: TorreParaEstrutura, avisos: string[], padraoMm: number |
 }
 
 /** As unidades do andar, na ordem da aba (sort_order, depois o nome com número). */
-function unidadesDoAndar(t: TorreParaEstrutura, andar: number): UnidadeDoPiso[] {
+function unidadesDoAndar(t: TorreParaEstrutura, andar: number, elevacaoDoPisoMm: number): UnidadeDoPiso[] {
   return (t.units ?? [])
     .filter((u) => u.floor === andar)
     .sort(compararNaOrdemDoEmpreendimento)
@@ -189,8 +195,34 @@ function unidadesDoAndar(t: TorreParaEstrutura, andar: number): UnidadeDoPiso[] 
       posicao: u.position_type ?? null,
       status: u.status ?? null,
       vaga: typeof u.vaga_na_planta === 'number' ? u.vaga_na_planta : null,
+      ...desnivel(emMm(u.elevacao_m), elevacaoDoPisoMm),
       ...(u.blueprint_massa_chave ? { origemExterna: 'MASSA' as const } : u.blueprint_lote_uid ? { origemExterna: 'LOTE' as const } : {}),
     }));
+}
+
+/** `{ desnivelMm }` só quando a unidade tem elevação digitada diferente da do piso (diferença de 1 mm ou mais). */
+function desnivel(digitadaMm: number | null, elevacaoDoPisoMm: number): { desnivelMm?: number } {
+  if (digitadaMm == null) return {};
+  const d = digitadaMm - elevacaoDoPisoMm;
+  return Math.abs(d) >= 1 ? { desnivelMm: d } : {};
+}
+
+/**
+ * Os avisos do desnível (29/11/2026) para o painel do bloco: cada unidade com elevação digitada diferente da do piso,
+ * e se ela sai do bloco — acima do topo (no último piso) ou abaixo da base (no primeiro). Não bloqueia nada: o
+ * gabarito continua conferido pelo bloco.
+ */
+export function avisosDeDesnivel(pisos: readonly Pick<PisoDaTorre, 'nome' | 'unidades'>[]): string[] {
+  const out: string[] = [];
+  pisos.forEach((p, i) => {
+    for (const u of p.unidades) {
+      const d = u.desnivelMm ?? 0;
+      if (!d) continue;
+      const fora = i === pisos.length - 1 && d > 0 ? ' — passa do topo do bloco' : i === 0 && d < 0 ? ' — fica abaixo da base do bloco' : '';
+      out.push(`${u.nome} (${p.nome}): desenhada ${fmtM(Math.abs(d))} m ${d > 0 ? 'acima' : 'abaixo'} do pavimento (elevação digitada na unidade)${fora}.`);
+    }
+  });
+  return out;
 }
 
 const ALTURA_MIN_MM = 2000;
@@ -288,7 +320,7 @@ export function estruturaDaTorre(t: TorreParaEstrutura, pavimentos: Empreendimen
   }
   const pisos: PisoDaTorre[] = comElevacoes(t.name, semUnidades.sort((a, b) => a.numero - b.numero), emMm(t.elevacao_terreo_m) ?? 0, avisos).map((p) => ({
     ...p,
-    unidades: unidadesDoAndar(t, p.numero),
+    unidades: unidadesDoAndar(t, p.numero, p.elevacaoMm),
   }));
   // A torre começa no andar de apartamento mais baixo contíguo ao térreo: abaixo do 0, andar que não é garagem nem
   // subsolo e tem unidade é da torre (18/11/2026); o primeiro que não é encerra — dali para baixo, garagem.

@@ -186,8 +186,11 @@ function prismasDoPiso(m: TorreMontada, piso: PisoDaTorre, anel: Point[], status
   return fatias.map((fatia, k) => {
     const { u } = arrumadas.unidades[k];
     const chave = `${m.t.id}:${piso.numero}:${u.id ?? `u${k}`}`;
-    if (u.id && ocultas?.has(u.id)) return { ...comum, chave, unitId: null, rotulo: null, anel: fatia, status: null };
-    return { ...comum, chave, unitId: u.id, rotulo: u.nome, anel: fatia, status: statusDe(u) };
+    // Desnível da unidade (29/11/2026): a fatia sobe/desce a diferença entre a elevação digitada e a do piso.
+    const d = u.desnivelMm ?? 0;
+    const naAltura = { ...comum, baseMm: comum.baseMm + d, topoMm: comum.topoMm + d };
+    if (u.id && ocultas?.has(u.id)) return { ...naAltura, chave, unitId: null, rotulo: null, anel: fatia, status: null };
+    return { ...naAltura, chave, unitId: u.id, rotulo: u.nome, anel: fatia, status: statusDe(u) };
   });
 }
 

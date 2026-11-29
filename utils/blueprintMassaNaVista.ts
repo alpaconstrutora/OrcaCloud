@@ -125,8 +125,9 @@ export function comMassa<P extends ProjecaoElevacao | ProjecaoCorte>(
     !('perfilDoTerreno' in proj && (proj.perfilDoTerreno ?? []).some((pedaco) => pedaco.length >= 2));
   const uMin = Math.min(...massa.map((b) => b.uMin));
   const uMax = Math.max(...massa.map((b) => b.uMax));
-  const vMin = Math.min(proj.linhaDoSolo.v, ...massa.map((b) => b.vMin));
-  const vMax = Math.max(...massa.map((b) => b.vMax));
+  // A unidade em desnível (29/11/2026) pode sair do bloco: a caixa cresce para ela também.
+  const vMin = Math.min(proj.linhaDoSolo.v, ...massa.map((b) => b.vMin), ...(unidadesDaMassa ?? []).map((u) => u.vMin));
+  const vMax = Math.max(...massa.map((b) => b.vMax), ...(unidadesDaMassa ?? []).map((u) => u.vMax));
   const bbox = semPecas
     ? { uMin, uMax, vMin, vMax }
     : { uMin: Math.min(proj.bbox.uMin, uMin), uMax: Math.max(proj.bbox.uMax, uMax), vMin: Math.min(proj.bbox.vMin, vMin), vMax: Math.max(proj.bbox.vMax, vMax) };
@@ -141,6 +142,8 @@ export interface FatiaDoPiso {
   /** A Posição do cadastro (FRENTE, FUNDOS, LATERAL), ou null. */
   posicao: string | null;
   anel: readonly Point[];
+  /** Desnível da unidade em relação ao piso, em mm (29/11/2026; `UnidadeDoPiso.desnivelMm`); ausente = 0. */
+  desnivelMm?: number;
 }
 
 /** Um trecho de unidade na vista: o retângulo dela no pavimento, onde o nome é escrito. */
@@ -182,6 +185,8 @@ function semOsCobertos(a: number, b: number, cobertos: readonly [number, number]
  *  - bloco em VISTA (a fachada, ou atrás do plano): a unidade mais perto de quem olha cobre as de trás — cada
  *    fatia, da mais perto para a mais longe, fica com o que ainda não foi coberto.
  * `fatiasDoPiso(bloco, k)` diz as unidades do pavimento k; null (ou vazio) = o pavimento sai sem unidades.
+ * Desnível (29/11/2026): a fatia com `desnivelMm` sai subida/descida disso, com a altura do pavimento; ela só cobre (e só é
+ * coberta por) unidades na mesma altura, e os blocos da frente que a escondem são os da altura dela.
  */
 export function unidadesNaVista(
   blocos: readonly BlocoNaVista[],
@@ -196,18 +201,26 @@ export function unidadesNaVista(
     for (let k = 1; k <= b.pavimentos; k++) {
       const fatias = fatiasDoPiso(b.blocoId, k);
       if (!fatias || fatias.length === 0) continue;
-      const vMin = b.vMin + (k - 1) * b.peDireitoMm;
-      const vMax = vMin + b.peDireitoMm;
-      const comum = (f: FatiaDoPiso) => ({ blocoId: b.blocoId, indice: k, nome: f.nome, posicao: f.posicao, vMin, vMax, cortada: b.cortado });
-      // O que os blocos mais perto escondem neste pavimento (10/11/2026): a Torre A na frente da Torre B, na fachada.
-      const daFrente = cobertosNaAltura(blocos, b, (vMin + vMax) / 2);
+      const vMinDoPiso = b.vMin + (k - 1) * b.peDireitoMm;
+      const desnivel = (f: FatiaDoPiso) => f.desnivelMm ?? 0;
+      const comum = (f: FatiaDoPiso) => {
+        const vMin = vMinDoPiso + desnivel(f);
+        return { blocoId: b.blocoId, indice: k, nome: f.nome, posicao: f.posicao, vMin, vMax: vMin + b.peDireitoMm, cortada: b.cortado };
+      };
+      // O que os blocos mais perto escondem nesta altura (10/11/2026): a Torre A na frente da Torre B, na fachada.
+      const daFrentePorDesnivel = new Map<number, [number, number][]>();
+      const daFrente = (f: FatiaDoPiso) => {
+        const d = desnivel(f);
+        if (!daFrentePorDesnivel.has(d)) daFrentePorDesnivel.set(d, cobertosNaAltura(blocos, b, vMinDoPiso + d + b.peDireitoMm / 2));
+        return daFrentePorDesnivel.get(d)!;
+      };
       if (b.cortado && origem) {
         for (const f of fatias) {
           if (f.anel.length < 3) continue;
           for (const t of trechosCortados([...f.anel], base, origem)) {
             const u0 = Math.max(t.uMin, b.uMin);
             const u1 = Math.min(t.uMax, b.uMax);
-            if (u1 - u0 > MIN_TRECHO_MM) for (const [p0, p1] of semOsCobertos(u0, u1, daFrente)) out.push({ ...comum(f), uMin: p0, uMax: p1 });
+            if (u1 - u0 > MIN_TRECHO_MM) for (const [p0, p1] of semOsCobertos(u0, u1, daFrente(f))) out.push({ ...comum(f), uMin: p0, uMax: p1 });
           }
         }
         continue;
@@ -216,11 +229,15 @@ export function unidadesNaVista(
         .filter((f) => f.anel.length >= 3)
         .map((f) => ({ f, perto: Math.min(...f.anel.map(profundidade)), us: f.anel.map(projU) }))
         .sort((x, y) => x.perto - y.perto);
-      const cobertos: [number, number][] = [...daFrente];
+      // Quem está na frente cobre só as unidades da mesma altura (a desnivelada aparece por cima/por baixo).
+      const cobertosPorDesnivel = new Map<number, [number, number][]>();
       for (const { f, us } of porPerto) {
         const u0 = Math.max(Math.min(...us), b.uMin);
         const u1 = Math.min(Math.max(...us), b.uMax);
         if (u1 - u0 <= MIN_TRECHO_MM) continue;
+        const d = desnivel(f);
+        if (!cobertosPorDesnivel.has(d)) cobertosPorDesnivel.set(d, [...daFrente(f)]);
+        const cobertos = cobertosPorDesnivel.get(d)!;
         for (const [p0, p1] of semOsCobertos(u0, u1, cobertos)) out.push({ ...comum(f), uMin: p0, uMax: p1 });
         cobertos.push([u0, u1]);
       }

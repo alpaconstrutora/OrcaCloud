@@ -35,6 +35,8 @@ export interface UnidadeDoInvestidor {
   sun_orientation: EmpreendimentoUnit['sun_orientation'];
   sort_order: number | null;
   vaga_na_planta: number | null;
+  /** Elevação digitada na unidade (29/11/2026); null/ausente = segue o pavimento (ausente antes da migration). */
+  elevacao_m?: number | null;
   is_vendavel: boolean | null;
   /** Preço de tabela. */
   price: number | null;
@@ -166,6 +168,8 @@ export function montarEspelhoDoInvestidor(obra: ObraDoEspelho, hipoteses?: Parti
             status: 'DISPONIVEL' as const,
             sort_order: u.sort_order ?? 0,
             vaga_na_planta: u.vaga_na_planta,
+            // Desnível da unidade na torre (29/11/2026): `estruturaDaTorre` compara com a elevação do piso.
+            elevacao_m: u.elevacao_m ?? null,
           };
         }),
       };

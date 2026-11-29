@@ -222,3 +222,10 @@ Depois, sobre a regra da cobrança automática:
   - **Corrigido:** TODAS as réguas ficam em Financeiro › Cobrança automática, nas abas Clientes, Tarefas e contas a pagar, e Histórico (de todas).
   - A seção saiu de Rotinas automáticas. A folha e a tela voltaram ao que eram antes do #841 (só superadmin, só os jobs).
   - Nenhuma régua de tarefas ou contas tinha sido criada (banco em 29/11: só a de clientes), então nada mudou de lugar no banco.
+- 29/11 — **#843 no ar (`f1beeb1`), mas ainda errado.** O usuário corrigiu: "o pedido era financeiro continuar no financeiro, tarefas no Configurações › Rotinas automáticas. Tarefas nao tem nenhuma relacao com financeiro … Mover rotinas de tarefas para Configurações › Rotinas automáticas. SOMENTE TAREFAS".
+- 29/11 — **Divisão final:**
+  - **Financeiro › Cobrança automática:** abas Clientes, Contas a pagar e Histórico (só das duas).
+  - **Configurações › Rotinas automáticas:** seção "Réguas de tarefas", só `tarefa_equipe`, no topo, recolhível para o superadmin, que vê os jobs embaixo. A folha aparece para superadmin ou para quem pode editar as réguas.
+  - A seção recebe o tipo fixo da tela (`alvo`): a escolha "Para quem" saiu, e a lista traz só o tipo da tela.
+  - Testes RED → GREEN: 91/91 nos afetados. tsc 0, `check-ui-standard` 0, build OK.
+

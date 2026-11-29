@@ -30,9 +30,10 @@ import { MOTIVO_SEM_EDICAO_COBRANCA } from '../utils/permissaoCobranca';
 import { ROTULO_DO_CANAL, type CanalRegua } from '../utils/reguaCobranca';
 
 /**
- * Financeiro › Cobrança automática — o ÚNICO lugar das réguas de cobrança (decisão do usuário em
- * 29/11: "Não quero regra em dois lugares"): aba Clientes (títulos a receber), aba Tarefas e contas a
- * pagar (`cobranca/ReguasCobrancaSection`) e Histórico de todas. Plano: docs/planos/2026-11-29-reguas-cobranca.md.
+ * Financeiro › Cobrança automática — as réguas FINANCEIRAS (decisão do usuário em 29/11): aba Clientes
+ * (títulos a receber), aba Contas a pagar (`cobranca/ReguasCobrancaSection alvo="conta_pagar"`) e o
+ * Histórico das duas. As réguas de TAREFAS ficam em Configurações › Rotinas automáticas ("Tarefas não tem
+ * nenhuma relação com financeiro"). Plano: docs/planos/2026-11-29-reguas-cobranca.md.
  *
  * Organização: a do topo (`useOrgContext`); em "Todas", a lista junta as réguas de clientes de
  * cada organização e criar pergunta a organização (`useOrgWriteTarget` 'single').
@@ -376,7 +377,7 @@ function StatusDoEnvioTexto({ status }: { status: StatusDoEnvio }) {
 
 const COLUNAS_HISTORICO: StandardTableColumn[] = [
     { key: 'status', label: 'Situação', sortable: true, width: 190 },
-    { key: 'cliente', label: 'Cliente, tarefa ou conta', sortable: true, width: 220 },
+    { key: 'cliente', label: 'Cliente ou conta', sortable: true, width: 220 },
     { key: 'canal', label: 'Canal', sortable: true, width: 110 },
     { key: 'destino', label: 'Enviado para', sortable: true, width: 220 },
     { key: 'valor', label: 'Valor', sortable: true, width: 130, align: 'right' },
@@ -400,8 +401,8 @@ function HistoricoTab() {
         setErro(null);
         try {
             // Só os envios da régua de clientes: os de tarefas e contas a pagar não são cobrança de cliente.
-            // Todas as réguas da organização (clientes, tarefas e contas a pagar): esta é a tela delas.
-            setEvents(await dunningService.listEvents(orgId, { status: filtroStatus || undefined }));
+            // As réguas financeiras (clientes e contas a pagar); as de tarefas ficam em Rotinas automáticas.
+            setEvents(await dunningService.listEvents(orgId, { status: filtroStatus || undefined, alvos: ['titulo_receber', 'conta_pagar'] }));
         } catch (e) {
             setErro(errorMessage(e, 'Erro ao carregar o histórico.'));
         } finally {
@@ -504,7 +505,7 @@ export default function DunningModule() {
 
     const TABS = [
         { key: 'regua',     label: 'Clientes',  icon: Bell },
-        { key: 'outras',    label: 'Tarefas e contas a pagar', icon: BellRing },
+        { key: 'outras',    label: 'Contas a pagar', icon: BellRing },
         { key: 'historico', label: 'Histórico', icon: History },
     ] as const;
 
@@ -513,7 +514,7 @@ export default function DunningModule() {
             <div>
                 <h1 className="text-3xl font-black text-gray-900 tracking-tight">Cobrança automática</h1>
                 <p className="text-gray-500 text-sm mt-1.5 font-medium">
-                    Réguas de cobrança — clientes, tarefas de equipe e contas a pagar: quantas etapas quiser, antes, no dia ou depois do vencimento, por e-mail e WhatsApp.
+                    Réguas de cobrança dos clientes e lembretes das contas a pagar: quantas etapas quiser, antes, no dia ou depois do vencimento, por e-mail e WhatsApp.
                 </p>
             </div>
 
@@ -541,7 +542,7 @@ export default function DunningModule() {
                 </div>
 
                 {tab === 'regua'     && <ReguaTab />}
-                {tab === 'outras'    && <ReguasCobrancaSection />}
+                {tab === 'outras'    && <ReguasCobrancaSection alvo="conta_pagar" />}
                 {tab === 'historico' && <HistoricoTab />}
             </div>
         </div>

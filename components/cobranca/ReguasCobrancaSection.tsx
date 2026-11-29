@@ -8,6 +8,7 @@ import SaveStatus from '../ui/SaveStatus';
 import { SecaoTitulo } from '../ui/SecaoTitulo';
 import { Sheet, SheetHeader, SheetTitle, SheetDescription, SheetPanel, SheetFooter } from '../ui/sheet';
 import { useConfirm } from '../ui/confirm';
+import { SecaoRecolhivel } from '../reconciliation/SecaoRecolhivel';
 import EtapaForm, { etapaEmBranco } from './EtapaForm';
 import TabelaDeEtapas from './TabelaDeEtapas';
 import { useOrgContext, useOrgWriteTarget, errorMessage } from '../../hooks/useOrgContext';
@@ -20,7 +21,9 @@ import { MOTIVO_SEM_EDICAO_COBRANCA } from '../../utils/permissaoCobranca';
 import { ROTULO_DO_ALVO, resumoCurtoDasEtapas, resumoDaEtapa, type AlvoRegua } from '../../utils/reguaCobranca';
 
 /**
- * Financeiro › Cobrança automática › aba "Tarefas e contas a pagar".
+ * Réguas de UM tipo, fixo pela tela (decisão do usuário em 29/11: "Tarefas não tem nenhuma relação com
+ * financeiro"): `conta_pagar` na aba Contas a pagar de Financeiro › Cobrança automática;
+ * `tarefa_equipe` em Configurações › Rotinas automáticas. A régua de clientes tem a aba Clientes.
  * Plano: docs/planos/2026-11-29-reguas-cobranca.md (entrega 3).
  *
  * - Réguas de TAREFAS DE EQUIPE e de CONTAS A PAGAR nascem e são editadas aqui ("nada fixo": quantas
@@ -35,7 +38,6 @@ import { ROTULO_DO_ALVO, resumoCurtoDasEtapas, resumoDaEtapa, type AlvoRegua } f
 type AlvoNovo = Exclude<AlvoRegua, 'titulo_receber'>;
 type Aviso = { mensagem: string; tipo: 'sucesso' | 'erro' };
 
-const ehClientes = (r: ReguaCobranca) => r.alvo === 'titulo_receber';
 const chaveDa = (r: ReguaCobranca) => r.id ?? `${r.organization_id}:${r.alvo}:${r.nome}`;
 
 const ROTULO = 'block text-xs font-semibold text-slate-500';
@@ -48,12 +50,30 @@ const COLUNAS_BASE: StandardTableColumn[] = [
     { key: 'ativa', label: 'Situação', sortable: true, width: 140 },
 ];
 
-/**
- * Réguas de tarefas de equipe e de contas a pagar — aba de Financeiro › Cobrança automática, o ÚNICO
- * lugar das réguas de cobrança (decisão do usuário em 29/11: "Não quero regra em dois lugares").
- * A régua de clientes tem a aba dela na mesma tela e não aparece aqui.
- */
-export default function ReguasCobrancaSection() {
+const TEXTOS: Record<AlvoNovo, { titulo: string; descricao: string; botao: string; vazio: string; storageKey: string }> = {
+    tarefa_equipe: {
+        titulo: 'Réguas de tarefas',
+        descricao: 'Avisos ao responsável de cada tarefa de equipe, por e-mail e WhatsApp, antes, no dia ou depois do prazo',
+        botao: 'Régua de avisos das tarefas de equipe (para o responsável de cada tarefa).',
+        vazio: 'Crie uma régua para avisar o responsável antes, no dia ou depois do prazo das tarefas de equipe.',
+        storageKey: 'rotinas-automaticas:reguas-tarefas',
+    },
+    conta_pagar: {
+        titulo: 'Réguas de contas a pagar',
+        descricao: 'Lembretes das contas a pagar para quem você escolher, por e-mail e WhatsApp, antes, no dia ou depois do vencimento',
+        botao: 'Régua de lembretes das contas a pagar (para as pessoas que você escolher).',
+        vazio: 'Crie uma régua para lembrar o financeiro das contas a pagar antes, no dia ou depois do vencimento.',
+        storageKey: 'financeiro:reguas-contas-a-pagar',
+    },
+};
+
+export default function ReguasCobrancaSection({ alvo, recolhivel = false }: {
+    /** O tipo das réguas desta tela (fixo): a lista só traz este, e a régua nova nasce com ele. */
+    alvo: AlvoNovo;
+    /** Com a tabela de jobs embaixo (Rotinas automáticas, superadmin), recolhível ACIMA dela (§6.14). */
+    recolhivel?: boolean;
+}) {
+    const textos = TEXTOS[alvo];
     const confirm = useConfirm();
     const { orgId, isAllOrgs } = useOrgContext();
     const { podeNaOrg, algumaOrg } = usePermissaoCobranca();
@@ -80,14 +100,14 @@ export default function ReguasCobrancaSection() {
         setCarregando(true);
         setErro(null);
         try {
-            // A de clientes tem a aba própria nesta mesma tela.
-            setReguas((await dunningService.listReguas(orgId)).filter(r => !ehClientes(r)));
+            // Só o tipo desta tela (a de clientes tem a aba própria; tarefas e contas ficam em telas diferentes).
+            setReguas((await dunningService.listReguas(orgId)).filter(r => r.alvo === alvo));
         } catch (e) {
             setErro(errorMessage(e, 'erro desconhecido'));
         } finally {
             setCarregando(false);
         }
-    }, [orgId]);
+    }, [orgId, alvo]);
     React.useEffect(() => { void carregar(); }, [carregar]);
 
     const motivoNaOrg = (org: string | null | undefined) => (podeNaOrg(org) ? null : MOTIVO_SEM_EDICAO_COBRANCA);
@@ -109,7 +129,7 @@ export default function ReguasCobrancaSection() {
         const alvoOrg = orgId ? { kind: 'org' as const, orgId } : await resolveWriteOrg('single');
         if (!alvoOrg || alvoOrg.kind !== 'org') return;
         if (!podeNaOrg(alvoOrg.orgId)) { avisar(MOTIVO_SEM_EDICAO_COBRANCA, 'erro'); return; }
-        setAberta({ organization_id: alvoOrg.orgId, nome: NOME_PADRAO_DA_REGUA.tarefa_equipe, alvo: 'tarefa_equipe', ativa: false, destinatarios: [], etapas: [] });
+        setAberta({ organization_id: alvoOrg.orgId, nome: NOME_PADRAO_DA_REGUA[alvo], alvo, ativa: false, destinatarios: [], etapas: [] });
     };
 
     const alternar = async (r: ReguaCobranca) => {
@@ -179,7 +199,7 @@ export default function ReguasCobrancaSection() {
     };
 
     const botaoNova = (
-        <span className="inline-flex" title={motivoCriar ?? 'Régua de tarefas de equipe ou de contas a pagar. A de clientes está na aba Clientes.'}>
+        <span className="inline-flex" title={motivoCriar ?? textos.botao}>
             <Button onClick={() => { void nova(); }} disabled={!!motivoCriar}>
                 <Plus className="w-[15px] h-[15px]" />
                 Nova régua
@@ -202,7 +222,7 @@ export default function ReguasCobrancaSection() {
                 </div>
             )}
             <StandardTable<ReguaCobranca>
-                storageKey="financeiro:reguas-cobranca"
+                storageKey={textos.storageKey}
                 dense
                 columns={colunas}
                 rows={reguas}
@@ -227,8 +247,8 @@ export default function ReguasCobrancaSection() {
                 }}
                 empty={{
                     icon: <BellRing className="w-12 h-12 text-gray-300 mx-auto mb-4" />,
-                    title: 'Nenhuma régua de cobrança ainda',
-                    subtitle: 'Crie uma régua para avisar a equipe das tarefas ou lembrar as contas a pagar. A régua de clientes está na aba Clientes.',
+                    title: 'Nenhuma régua ainda',
+                    subtitle: textos.vazio,
                 }}
             />
         </div>
@@ -236,16 +256,21 @@ export default function ReguasCobrancaSection() {
 
     return (
         <>
-            {(
+            {recolhivel ? (
+                <SecaoRecolhivel chave={textos.storageKey} icone={<BellRing className="w-4 h-4 text-blue-600 shrink-0" />}
+                    titulo={textos.titulo} resumo={resumo} acoes={botaoNova}>
+                    <div className="p-3">{conteudo}</div>
+                </SecaoRecolhivel>
+            ) : (
                 <div className="space-y-3">
                     <div className="flex items-start gap-4">
                         <div className="p-3 bg-blue-50 rounded-[10px]">
                             <BellRing className="w-6 h-6 text-blue-600" />
                         </div>
                         <div>
-                            <h3 className="text-base font-semibold text-gray-800">Réguas de cobrança</h3>
+                            <h3 className="text-base font-semibold text-gray-800">{textos.titulo}</h3>
                             <p className="text-sm text-gray-500 mt-1">
-                                Avisos por e-mail e WhatsApp antes, no dia ou depois do vencimento — {resumo}. Horários de Brasília.
+                                {textos.descricao} — {resumo}. Horários de Brasília.
                             </p>
                         </div>
                     </div>
@@ -297,8 +322,6 @@ function ReguaSheet({ regua, onFechar, podeEditar, nomeDaOrg, onAtualizar, onRem
     const meuEmail = (emailDaSessao ?? emailDoPerfil ?? '').toLowerCase();
 
     const [nome, setNome] = React.useState('');
-    // Alvo: escolhido ao criar; depois fica fixo (as variáveis dos textos dependem dele).
-    const [alvoNovo, setAlvoNovo] = React.useState<AlvoNovo>('tarefa_equipe');
     const [ativa, setAtiva] = React.useState(false);
     const [destinatarios, setDestinatarios] = React.useState<string[]>([]);
     const [erro, setErro] = React.useState<string | null>(null);
@@ -323,7 +346,6 @@ function ReguaSheet({ regua, onFechar, podeEditar, nomeDaOrg, onAtualizar, onRem
         if (!regua) return;
         setNome(regua.nome);
         setAtiva(regua.ativa);
-        if (regua.alvo !== 'titulo_receber') setAlvoNovo(regua.alvo);
         // Quem cria uma régua de contas a pagar já vem marcado: o app sabe quem é.
         const eu = membros.find(m => m.email?.toLowerCase() === meuEmail)?.userId;
         setDestinatarios(regua.id ? regua.destinatarios : (regua.alvo === 'conta_pagar' && eu ? [eu] : []));
@@ -337,17 +359,9 @@ function ReguaSheet({ regua, onFechar, podeEditar, nomeDaOrg, onAtualizar, onRem
 
     const motivo = podeEditar ? null : MOTIVO_SEM_EDICAO_COBRANCA;
     const etapas = regua.etapas ?? [];
-    const alvo: AlvoRegua = criando ? alvoNovo : regua.alvo;
+    // O tipo é o da tela (fixo na criação e depois): as etapas e as variáveis dos textos dependem dele.
+    const alvo: AlvoRegua = regua.alvo;
 
-    const escolherAlvo = (a: AlvoNovo) => {
-        // Nome ainda o padrão do alvo anterior: acompanha o novo; nome digitado fica.
-        if (nome === NOME_PADRAO_DA_REGUA[alvoNovo]) setNome(NOME_PADRAO_DA_REGUA[a]);
-        const eu = membros.find(m => m.email?.toLowerCase() === meuEmail)?.userId;
-        setDestinatarios(a === 'conta_pagar' && eu ? [eu] : []);
-        setAlvoNovo(a);
-        setErro(null);
-        markDirty();
-    };
 
     const validar = (): string | null => {
         const n = nome.trim();
@@ -370,7 +384,7 @@ function ReguaSheet({ regua, onFechar, podeEditar, nomeDaOrg, onAtualizar, onRem
                 // Nasce com as etapas de exemplo (e desligada, se o usuário não ligou): nada sai antes de ele conferir.
                 let exemplos: EtapaCobranca[] = [];
                 try {
-                    exemplos = await dunningService.criarEtapasDeExemplo({ id: salva.id, organization_id: salva.organization_id, alvo: alvoNovo });
+                    exemplos = await dunningService.criarEtapasDeExemplo({ id: salva.id, organization_id: salva.organization_id, alvo: regua.alvo as AlvoNovo });
                 } catch (e) {
                     avisar(`Régua criada, mas as etapas de exemplo não: ${errorMessage(e, 'erro desconhecido')}. Acrescente as etapas aqui.`, 'erro');
                 }
@@ -512,15 +526,7 @@ function ReguaSheet({ regua, onFechar, podeEditar, nomeDaOrg, onAtualizar, onRem
                                 </div>
                                 <div className="space-y-1.5">
                                     <label htmlFor={`${id}-alvo`} className={ROTULO}>Para quem</label>
-                                    {criando ? (
-                                        <select id={`${id}-alvo`} value={alvoNovo} onChange={e => escolherAlvo(e.target.value as AlvoNovo)} className={CAMPO}>
-                                            <option value="tarefa_equipe">{ROTULO_DO_ALVO.tarefa_equipe}</option>
-                                            <option value="conta_pagar">{ROTULO_DO_ALVO.conta_pagar}</option>
-                                        </select>
-                                    ) : (
-                                        // Fixo depois de criada: as etapas e as variáveis dos textos dependem do alvo.
-                                        <p id={`${id}-alvo`} className="h-9 flex items-center text-sm text-gray-900" title="Não muda depois de criada: as variáveis dos textos dependem dele.">{ROTULO_DO_ALVO[alvo]}</p>
-                                    )}
+                                    <p id={`${id}-alvo`} className="h-9 flex items-center text-sm text-gray-900" title="O tipo é o desta tela: as variáveis dos textos dependem dele.">{ROTULO_DO_ALVO[alvo]}</p>
                                 </div>
                                 <div className="space-y-1.5">
                                     <span className={ROTULO}>Situação</span>

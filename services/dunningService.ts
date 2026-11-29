@@ -2,7 +2,8 @@ import { supabase } from '../lib/supabase';
 import type { AlvoRegua, CanalRegua } from '../utils/reguaCobranca';
 
 /**
- * Réguas de cobrança (Financeiro › Cobrança automática — o único lugar delas).
+ * Réguas de cobrança: clientes e contas a pagar em Financeiro › Cobrança automática; tarefas de equipe
+ * em Configurações › Rotinas automáticas (decisão do usuário em 29/11).
  * Plano: docs/planos/2026-11-29-reguas-cobranca.md.
  *
  * Uma RÉGUA (`dunning_reguas`) por assunto — clientes (`titulo_receber`, UMA por organização, a que o
@@ -367,7 +368,7 @@ export const dunningService = {
     /** Histórico de envios. `null` = "Todas" (a RLS recorta); `alvo` recorta pelo assunto da régua. */
     async listEvents(
         organizationId: string | null,
-        filters?: { status?: string; alvo?: AlvoRegua; dateFrom?: string; dateTo?: string; limit?: number },
+        filters?: { status?: string; alvo?: AlvoRegua; alvos?: AlvoRegua[]; dateFrom?: string; dateTo?: string; limit?: number },
     ): Promise<DunningEvent[]> {
         let q = supabase
             .from('dunning_events')
@@ -377,6 +378,7 @@ export const dunningService = {
         if (organizationId) q = q.eq('organization_id', organizationId);
         if (filters?.status) q = q.eq('status', filters.status);
         if (filters?.alvo) q = q.eq('entidade_tipo', filters.alvo);
+        if (filters?.alvos?.length) q = q.in('entidade_tipo', filters.alvos);
         if (filters?.dateFrom) q = q.gte('sent_at', filters.dateFrom);
         if (filters?.dateTo)   q = q.lte('sent_at', filters.dateTo + 'T23:59:59');
         const { data, error } = await q;

@@ -119,10 +119,17 @@ describe('Torres & Unidades › sub-abas', () => {
     await screen.findByTestId('secao-torres');
     expect(screen.queryByTestId('total-geral')).not.toBeInTheDocument();
     fireEvent.click(aba(/Unidades/));
-    const total = await screen.findByTestId('total-geral');
-    // Dashcards compactos desde 29/11/2026 (KpiCard xs: rótulo e valor lado a lado).
-    expect(total).toHaveTextContent('Total geral2 torres');
-    expect(total).toHaveTextContent('Unidades4');
+    // Desde 29/11/2026 (guia §19.1.1) o resumo segue a torre escolhida; o total geral é o complemento.
+    const resumo = await screen.findByTestId('resumo-da-torre');
+    expect(resumo).toHaveTextContent(/^3 unidades/);
+    const total = screen.getByTestId('total-geral');
+    expect(total).toHaveTextContent('de 4 unidades');
+    expect(total).toHaveTextContent('(2 torres)');
+    // O seletor vem ANTES dos números que ele define (ANATOMIA do guia).
+    expect(screen.getByTestId('seletor-de-torre').compareDocumentPosition(resumo) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    fireEvent.click(within(screen.getByTestId('seletor-de-torre')).getByRole('button', { name: /Torre B/ }));
+    await waitFor(() => expect(screen.getByTestId('resumo-da-torre')).toHaveTextContent(/^1 unidade/));
+    expect(screen.getByTestId('total-geral')).toHaveTextContent('de 4 unidades');
     // Acima da tabela de unidades (guia §6.14): vem antes no documento.
     // O total vem do pai (já carregado); a tabela, do UnitEditor, que ainda carrega — esperar por ela (na CI, mais
     // lenta, o querySelector chegou antes da tabela e deu null).
@@ -131,7 +138,7 @@ describe('Torres & Unidades › sub-abas', () => {
       expect(t).not.toBeNull();
       return t!;
     });
-    expect(total.compareDocumentPosition(tabela) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    expect(screen.getByTestId('escopo-de-unidades').compareDocumentPosition(tabela) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
   });
 
   it('Unidades: Exportar/Importar planilha do empreendimento inteiro (28/11/2026)', async () => {
@@ -196,6 +203,8 @@ describe('Torres & Unidades › sub-abas', () => {
     await waitFor(() => expect(aba(/Unidades/)).toHaveTextContent('4'));
     fireEvent.click(aba(/Unidades/));
     await waitFor(() => expect(screen.getByTestId('total-geral')).toHaveTextContent('52,5 m²'));
+    // Na torre: só as áreas comuns DELA (o Hall); a Piscina, sem torre, fica no total.
+    expect(screen.getByTestId('resumo-da-torre')).toHaveTextContent('12,5 m² comum');
   });
 
   it('sem o empreendimento (estudos): só Torres e Unidades', async () => {

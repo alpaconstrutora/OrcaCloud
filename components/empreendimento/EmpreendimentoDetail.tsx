@@ -359,8 +359,10 @@ export const EmpreendimentoDetail: React.FC<Props> = ({ empreendimento: e, organ
 
       {tabAtiva === 'torres' && (
         // Torres & Unidades com sub-abas: o padding da barra de abas acima (p-2) — 29/11/2026, "compactar espaços
-        // verticais". A unidade única (sem sub-abas) segue com o respiro de antes.
-        <div className={`bg-white ${ehUnidadeUnica(estrutura) ? 'p-6' : 'p-2'} rounded-[10px] border border-gray-100 shadow-sm`}>
+        // verticais". A unidade única (sem sub-abas) segue com o respiro de antes. Desde 29/11/2026 as sub-abas são
+        // sublinhadas (nível 2, guia §19.1.1) e as seções não têm mais caixa própria: este card é a única caixa, e o
+        // respiro lateral (px-4) que a caixa interna dava passou para cá; em cima, pt-1 (a sub-aba já tem h-9).
+        <div className={`bg-white ${ehUnidadeUnica(estrutura) ? 'p-6' : 'px-4 pt-1 pb-4'} rounded-[10px] border border-gray-100 shadow-sm`}>
           {ehUnidadeUnica(estrutura) ? (
             <UnidadeUnicaEditor
               key={refreshKey}

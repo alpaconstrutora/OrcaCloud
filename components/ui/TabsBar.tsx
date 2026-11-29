@@ -45,6 +45,11 @@ interface TabsBarProps<T extends string> {
      *  compra (`SupplyChainOrderDetails`): sub-aba tem de ter a MESMA cor da barra
      *  principal logo acima — e no link do fornecedor (§24) ela é coral. */
     accent?: 'blue' | 'orange' | 'indigo' | 'portal';
+    /** Nível da navegação (29/11/2026, guia §19.1.1). `1` (padrão) = o trilho de sempre. `2` = SUB-ABA
+     *  de uma aba que já usa o trilho: sublinhado, sem trilho, sem ícone e sem card (`bare` implícito).
+     *  Com o mesmo trilho nos dois níveis, nada dizia que uma barra mora dentro da outra (Empreendimento ›
+     *  Torres & Unidades). `children` é ignorado, como no `bare`. */
+    nivel?: 1 | 2;
     /** 'manual': a seta só move o foco; Enter/Espaço escolhem a aba. Para painéis que
      *  consultam o servidor a cada troca (ver `moverEntreAbas`). Padrão: automática. */
     ativacao?: 'automatica' | 'manual';
@@ -55,18 +60,31 @@ interface TabsBarProps<T extends string> {
  * outras) — 2,5–2,6:1, abaixo dos 4,5:1 do AA (medido na crítica das Áreas NBR 12721). Agora
  * é o tom do rótulo da aba ativa e `text-gray-500` nas inativas (≈ 4,7:1 sobre o trilho). */
 const ACCENTS = {
-    blue: { ativa: 'bg-white text-blue-600 shadow-sm', contador: 'text-blue-600', novo: 'font-semibold text-blue-600', anel: 'focus-visible:ring-blue-500' },
-    orange: { ativa: 'bg-white text-orange-600 shadow-sm', contador: 'text-orange-700', novo: 'font-semibold text-orange-600', anel: 'focus-visible:ring-orange-500' },
-    indigo: { ativa: 'bg-white text-indigo-600 shadow-sm', contador: 'text-indigo-600', novo: 'font-semibold text-indigo-600', anel: 'focus-visible:ring-indigo-500' },
-    portal: { ativa: 'bg-white text-[#C24428] shadow-sm', contador: 'text-[#C24428]', novo: 'font-semibold text-[#C24428]', anel: 'focus-visible:ring-[#C24428]' },
+    blue: { ativa: 'bg-white text-blue-600 shadow-sm', sublinhada: 'border-blue-600 text-blue-600', contador: 'text-blue-600', novo: 'font-semibold text-blue-600', anel: 'focus-visible:ring-blue-500' },
+    orange: { ativa: 'bg-white text-orange-600 shadow-sm', sublinhada: 'border-orange-600 text-orange-600', contador: 'text-orange-700', novo: 'font-semibold text-orange-600', anel: 'focus-visible:ring-orange-500' },
+    indigo: { ativa: 'bg-white text-indigo-600 shadow-sm', sublinhada: 'border-indigo-600 text-indigo-600', contador: 'text-indigo-600', novo: 'font-semibold text-indigo-600', anel: 'focus-visible:ring-indigo-500' },
+    portal: { ativa: 'bg-white text-[#C24428] shadow-sm', sublinhada: 'border-[#C24428] text-[#C24428]', contador: 'text-[#C24428]', novo: 'font-semibold text-[#C24428]', anel: 'focus-visible:ring-[#C24428]' },
 };
 
-export function TabsBar<T extends string>({ tabs, value, onChange, children, className = '', bare, accent = 'blue', ativacao = 'automatica' }: TabsBarProps<T>) {
+export function TabsBar<T extends string>({ tabs, value, onChange, children, className = '', bare, accent = 'blue', nivel = 1, ativacao = 'automatica' }: TabsBarProps<T>) {
     const cor = ACCENTS[accent];
     const algumaAtiva = tabs.some(t => t.id === value);
-    /* flex-wrap, nunca overflow-x-auto — rolagem horizontal esconde aba sem avisar (§19.1) */
+    const sub = nivel === 2;
+    const semCard = bare || sub;
+    /* flex-wrap, nunca overflow-x-auto — rolagem horizontal esconde aba sem avisar (§19.1).
+     * Nível 2: a linha de base (border-b) é a do grupo; a aba ativa a cobre com a dela (-mb-px). */
+    const trilhoCls = sub
+        ? 'flex flex-wrap items-center gap-x-5 border-b border-gray-200 max-w-full'
+        : 'flex flex-wrap items-center bg-gray-50 p-1 rounded-[10px] border border-gray-100 gap-1 max-w-full';
+    const abaCls = (active: boolean) => sub
+        ? `flex items-center gap-1.5 h-9 -mb-px border-b-2 text-sm font-medium whitespace-nowrap transition-colors outline-none focus-visible:ring-2 ${cor.anel} ${
+            active ? cor.sublinhada : 'border-transparent text-gray-600 hover:text-gray-900 hover:border-gray-300'
+        }`
+        : `flex items-center gap-1.5 px-3 h-7 rounded-[6px] text-sm font-medium whitespace-nowrap transition-all outline-none focus-visible:ring-2 ${cor.anel} ${
+            active ? cor.ativa : 'text-gray-700 hover:text-gray-900'
+        }`;
     const trilho = (
-            <div role="tablist" onKeyDown={e => moverEntreAbas(e, ativacao === 'automatica')} className={`flex flex-wrap items-center bg-gray-50 p-1 rounded-[10px] border border-gray-100 gap-1 max-w-full ${bare ? className : ''}`}>
+            <div role="tablist" onKeyDown={e => moverEntreAbas(e, ativacao === 'automatica')} className={`${trilhoCls} ${semCard ? className : ''}`}>
                 {tabs.map((t, i) => {
                     const active = t.id === value;
                     // Começo de grupo: o nome do grupo (texto, não aba — as setas pulam ele) e, a
@@ -76,7 +94,7 @@ export function TabsBar<T extends string>({ tabs, value, onChange, children, cla
                     return (
                         <React.Fragment key={t.id}>
                         {inicioDeGrupo && (
-                            <span aria-hidden="true" className={`flex items-center gap-1 h-7 pr-1 text-xs font-medium text-gray-500 select-none ${i > 0 ? 'pl-2 ml-1 border-l border-gray-200' : 'pl-2'}`}>
+                            <span aria-hidden="true" className={`flex items-center gap-1 ${sub ? 'h-9' : 'h-7'} pr-1 text-xs font-medium text-gray-500 select-none ${i > 0 ? 'pl-2 ml-1 border-l border-gray-200' : 'pl-2'}`}>
                                 {t.grupo}
                             </span>
                         )}
@@ -86,11 +104,10 @@ export function TabsBar<T extends string>({ tabs, value, onChange, children, cla
                             aria-selected={active}
                             tabIndex={tabIndexDaAba(active, i, algumaAtiva)}
                             onClick={() => onChange(t.id)}
-                            className={`flex items-center gap-1.5 px-3 h-7 rounded-[6px] text-sm font-medium whitespace-nowrap transition-all outline-none focus-visible:ring-2 ${cor.anel} ${
-                                active ? cor.ativa : 'text-gray-700 hover:text-gray-900'
-                            }`}
+                            className={abaCls(active)}
                         >
-                            {t.icon}
+                            {/* Nível 2 sem ícone: o ícone é marca do nível 1 — repetido embaixo, os dois níveis se igualam. */}
+                            {!sub && t.icon}
                             {t.label}
                             {t.badge !== undefined && t.badge !== 0 && (
                                 <span title={t.badgeTitulo}
@@ -102,7 +119,7 @@ export function TabsBar<T extends string>({ tabs, value, onChange, children, cla
                 })}
             </div>
     );
-    if (bare) return trilho;
+    if (semCard) return trilho;
     return (
         <div className={`flex flex-col lg:flex-row gap-3 items-center justify-between bg-white p-2 rounded-[10px] border border-gray-100 shadow-sm mb-3 ${className}`}>
             {trilho}

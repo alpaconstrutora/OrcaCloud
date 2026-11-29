@@ -22,11 +22,15 @@ const h = (user_id: string, chefe_user_id: string, atualizado_em = '2026-11-01T0
     ({ organization_id, user_id, chefe_user_id, atualizado_em });
 
 describe('catálogo dos tipos (o mesmo do e-mail)', () => {
-    it('cobre os 9 tipos que o banco devolve, cada um com nome, regra e tela de origem', () => {
+    it('cobre os 10 tipos que o banco devolve, cada um com nome, regra e tela de origem', () => {
         expect(Object.keys(TIPOS).sort()).toEqual([
             'aprovacao_parada', 'conta_vencida', 'contrato_vencendo', 'documento_vencido', 'entrega_atrasada',
-            'extrato_sem_conciliar', 'ferias_vencendo', 'parcela_cliente', 'tarefa_vencida',
+            'extrato_sem_conciliar', 'ferias_vencendo', 'parcela_cliente', 'tarefa_vencendo', 'tarefa_vencida',
         ]);
+        // Réguas (29/11, entrega 1): a tarefa de equipe que vence em até 3 dias, na mesma tela da vencida.
+        expect(TIPOS.tarefa_vencendo.tela).toBe('tarefas');
+        expect(TIPOS.tarefa_vencendo.area).toBeNull();
+        expect(TIPOS.tarefa_vencendo.regra).toMatch(/3 dias/);
         for (const t of Object.values(TIPOS)) {
             expect(t.nome.length).toBeGreaterThan(3);
             expect(t.regra.length).toBeGreaterThan(10);

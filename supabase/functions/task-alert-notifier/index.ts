@@ -4,6 +4,8 @@ import { serve } from "https://deno.land/std@0.168.0/http/server.ts"
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2"
 import { chamadaDeCron } from "../_shared/auth.ts"
 import { escapeHtml } from "../_shared/html.ts"
+import { comandoIdAvisoDeTarefa, telefoneDaPessoa, textoWhatsappDaTarefa } from "../_shared/reguaCobranca.ts"
+import { chatIdDoTelefone } from "../../../utils/whatsappOpenwa.ts"
 
 declare const Deno: { env: { get(key: string): string | undefined } };
 
@@ -17,6 +19,53 @@ const json = (body: unknown, status = 200) =>
     status,
     headers: { ...corsHeaders, 'Content-Type': 'application/json' },
   });
+
+// deno-lint-ignore no-explicit-any
+type Admin = any;
+interface Tarefa {
+  id: string; title: string; description: string | null; alert_at: string; due_date: string | null;
+  user_id: string; org_id: string | null; assignee_employee_id: string | null; source_module: string | null;
+}
+
+/**
+ * Cobrança/determinação da Diretoria também sai pelo WhatsApp do ÒPURA (OpenWA, nunca a API da
+ * Meta) quando a organização usa o OpenWA e a pessoa tem telefone. Só ENFILEIRA em wa_mensagens —
+ * o worker da máquina envia; a campainha (gatilho) o acorda. `comando_id` por (tarefa, aviso):
+ * o notificador repete a cada minuto enquanto o e-mail falha e a fila não duplica.
+ * Plano: docs/planos/2026-11-29-reguas-cobranca.md (entrega 1).
+ */
+async function avisarPeloWhatsapp(admin: Admin, task: Tarefa): Promise<string> {
+  if (task.source_module !== 'diretoria' || !task.org_id) return 'nao_se_aplica';
+  const { data: uso } = await admin.from('wa_uso_por_org').select('organization_id').eq('organization_id', task.org_id).maybeSingle();
+  if (!uso) return 'org_nao_usa';
+  const [membro, perfil, colaborador, org] = await Promise.all([
+    admin.from('organization_members').select('phone').eq('organization_id', task.org_id).eq('user_id', task.user_id).limit(1).maybeSingle(),
+    admin.from('profiles').select('phone').eq('id', task.user_id).maybeSingle(),
+    admin.from('employees').select('phone').eq('user_id', task.user_id).not('phone', 'is', null).limit(1).maybeSingle(),
+    admin.from('organizations').select('name').eq('id', task.org_id).maybeSingle(),
+  ]);
+  const chatId = chatIdDoTelefone(telefoneDaPessoa({
+    membro: membro.data?.phone, perfil: perfil.data?.phone, colaborador: colaborador.data?.phone,
+  }));
+  if (!chatId) return 'sem_telefone';
+  const { error } = await admin.from('wa_mensagens').insert({
+    organization_id: task.org_id,
+    direcao: 'saida',
+    telefone: chatId.replace(/@c\.us$/, ''),
+    chat_id_remoto: chatId,
+    texto: textoWhatsappDaTarefa({ empresa: org.data?.name ?? null, titulo: task.title, descricao: task.description, prazo: task.due_date }),
+    status: 'pendente',
+    comando_id: comandoIdAvisoDeTarefa(task.id, task.alert_at),
+    entidade_tipo: 'task',
+    entidade_id: task.id,
+    criado_por: null,
+  });
+  if (error && error.code !== '23505') {   // 23505 = já está na fila (minuto anterior)
+    console.error(`[task-alert-notifier] fila do WhatsApp falhou na tarefa ${task.id}:`, error.message);
+    return 'whatsapp_erro';
+  }
+  return 'whatsapp_na_fila';
+}
 
 serve(async (req: Request) => {
   if (req.method === 'OPTIONS') return new Response('ok', { headers: corsHeaders });
@@ -50,7 +99,7 @@ serve(async (req: Request) => {
   const now = new Date().toISOString();
   const { data: tasks, error: tasksError } = await admin
     .from('tasks')
-    .select('id, title, description, alert_at, due_date, user_id, org_id, assignee_employee_id')
+    .select('id, title, description, alert_at, due_date, user_id, org_id, assignee_employee_id, source_module')
     .lte('alert_at', now)
     .is('alert_sent_at', null)
     .neq('status', 'done')
@@ -64,10 +113,19 @@ serve(async (req: Request) => {
     return json({ sent: 0 });
   }
 
-  const results: { taskId: string; status: string }[] = [];
+  const results: { taskId: string; status: string; whatsapp?: string }[] = [];
 
-  for (const task of tasks) {
+  for (const task of tasks as Tarefa[]) {
     try {
+      // WhatsApp antes do e-mail e independente dele (sem e-mail ou com e-mail falhando, sai igual).
+      let whatsapp = 'nao_se_aplica';
+      try {
+        whatsapp = await avisarPeloWhatsapp(admin, task);
+      } catch (e) {
+        console.error(`[task-alert-notifier] WhatsApp da tarefa ${task.id}:`, e);
+        whatsapp = 'whatsapp_erro';
+      }
+
       // Obtém e-mail do criador da tarefa via auth admin
       const { data: authData, error: authErr } = await admin.auth.admin.getUserById(task.user_id);
       const recipientEmail = authData?.user?.email;
@@ -75,7 +133,7 @@ serve(async (req: Request) => {
       if (!recipientEmail || authErr) {
         console.warn(`Sem e-mail para tarefa ${task.id} (user ${task.user_id})`);
         await admin.from('tasks').update({ alert_sent_at: now }).eq('id', task.id);
-        results.push({ taskId: task.id, status: 'skipped_no_email' });
+        results.push({ taskId: task.id, status: 'skipped_no_email', whatsapp });
         continue;
       }
 
@@ -114,7 +172,9 @@ serve(async (req: Request) => {
             </div>
           </div>
           <div style="background: #f1f5f9; padding: 16px 28px; text-align: center; border-top: 1px solid #e2e8f0;">
-            <p style="color: #94a3b8; font-size: 11px; margin: 0;">Você recebeu este e-mail porque configurou um alerta nesta tarefa.</p>
+            <p style="color: #94a3b8; font-size: 11px; margin: 0;">${task.source_module === 'diretoria'
+              ? 'Você recebeu este e-mail porque a diretoria registrou esta tarefa para você.'
+              : 'Você recebeu este e-mail porque configurou um alerta nesta tarefa.'}</p>
           </div>
         </div>
       `;
@@ -136,7 +196,7 @@ serve(async (req: Request) => {
       const resendBody = await sendRes.text();
 
       if (!sendRes.ok) {
-        results.push({ taskId: task.id, status: 'email_error' });
+        results.push({ taskId: task.id, status: 'email_error', whatsapp });
         continue;
       }
 
@@ -153,7 +213,7 @@ serve(async (req: Request) => {
 
       // Marca como enviado
       await admin.from('tasks').update({ alert_sent_at: now }).eq('id', task.id);
-      results.push({ taskId: task.id, status: 'sent' });
+      results.push({ taskId: task.id, status: 'sent', whatsapp });
 
     } catch (err) {
       console.error(`Erro ao processar tarefa ${task.id}:`, err);

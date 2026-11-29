@@ -244,6 +244,8 @@ describe('Diretoria — tela', () => {
             orgId: 'org-a', chave: 'fam-k-conta', tipo: 'conta_vencida', titulo: '694 contas a pagar vencidas',
             responsaveis: ['u-lia'], tela: 'contas-a-pagar',
         }));
+        // Réguas (29/11, entrega 1): o aviso diz que a pessoa recebe na hora.
+        expect(await screen.findByText(/recebe agora por e-mail e, com telefone cadastrado, pelo WhatsApp/)).toBeTruthy();
         // Depois de gravar, o painel é lido de novo.
         await waitFor(() => expect(painel).toHaveBeenCalledTimes(2));
     });

@@ -279,8 +279,25 @@ BEGIN
         (d, org_a, 'TDIR tarefa 3d',  now() - interval '3 days',  'open', emp, 'manual'),
         (d, org_a, 'TDIR tarefa 15d', now() - interval '15 days', 'open', emp, 'manual'),
         (d, org_a, 'TDIR tarefa 45d', now() - interval '45 days', 'open', emp, 'manual'),
-        (r, org_a, 'TDIR pessoal',    now() - interval '5 days',  'open', NULL, 'manual');
+        (r, org_a, 'TDIR pessoal',    now() - interval '5 days',  'open', NULL, 'manual'),
+        -- Réguas (…20271129…, entrega 1): tarefa de equipe que VENCE em até 3 dias
+        (d, org_a, 'TDIR vence logo',    now() + interval '2 minutes', 'open', emp, 'manual'),
+        (d, org_a, 'TDIR vence em 2d',   now() + interval '2 days',    'open', emp, 'manual'),
+        (d, org_a, 'TDIR vence em 5d',   now() + interval '5 days',    'open', emp, 'manual'),
+        (r, org_a, 'TDIR pessoal vence', now() + interval '1 day',     'open', NULL, 'manual');
     j := pg_temp.painel(d, org_a);
+    -- vencendo: até 3 dias, só de equipe; vence hoje (data de Brasília) = atenção, senão acompanhar
+    PERFORM pg_temp.confere((SELECT count(*) FROM jsonb_array_elements(j->'excecoes') e, jsonb_array_elements(e->'itens') i
+         WHERE e->>'tipo' = 'tarefa_vencendo' AND i->>'titulo' IN ('TDIR vence logo', 'TDIR vence em 2d')
+           AND e->'responsaveis' = jsonb_build_array(r) AND e->>'origem_responsavel' = 'dado'
+           AND e->>'severidade' = CASE WHEN (i->>'data')::date = hoje THEN 'atencao' ELSE 'acompanhar' END) = 2,
+        'as 2 tarefas de equipe que vencem em até 3 dias caem em r, na faixa certa');
+    PERFORM pg_temp.confere(NOT EXISTS (SELECT 1 FROM jsonb_array_elements(j->'excecoes') e, jsonb_array_elements(e->'itens') i
+         WHERE i->>'titulo' IN ('TDIR vence em 5d', 'TDIR pessoal vence')),
+        'vencendo: a de 5 dias e a da agenda pessoal ficam fora');
+    PERFORM pg_temp.confere(NOT EXISTS (SELECT 1 FROM jsonb_array_elements(j->'excecoes') e, jsonb_array_elements(e->'itens') i
+         WHERE e->>'tipo' = 'tarefa_vencida' AND i->>'titulo' LIKE 'TDIR vence%'),
+        'tarefa que ainda não venceu não aparece como vencida');
     PERFORM pg_temp.confere((SELECT count(*) FROM jsonb_array_elements(j->'excecoes') e, jsonb_array_elements(e->'itens') i
          WHERE e->>'tipo' = 'tarefa_vencida' AND i->>'titulo' LIKE 'TDIR tarefa %'
            AND e->'responsaveis' = jsonb_build_array(r) AND e->>'origem_responsavel' = 'dado'
@@ -302,6 +319,11 @@ BEGIN
     PERFORM pg_temp.confere((SELECT count(*) FROM public.tasks WHERE user_id = r AND source_module = 'diretoria'
          AND source_ref->>'type' = 'cobranca' AND source_ref->>'id' = 'tdir-chave' AND status = 'open') = 1,
         'a tarefa de cobrança está na agenda de r');
+    -- Réguas (entrega 1): a cobrança avisa na hora — alert_at = agora, e o task-alert-notifier manda o e-mail
+    PERFORM pg_temp.confere((SELECT count(*) FROM public.tasks WHERE user_id = r AND source_module = 'diretoria'
+         AND source_ref->>'id' = 'tdir-chave' AND status = 'open' AND alert_at IS NOT NULL AND alert_at <= now()
+         AND alert_sent_at IS NULL) = 1,
+        'a tarefa de cobrança nasce com o aviso marcado para agora');
     v := pg_temp.au(d, format('SELECT public.fn_diretoria_cobrar(%L, %L, %L, %L, %L, %L)::text',
         org_a, 'tdir-chave', 'tarefa_vencida', 'TDIR cobrança', ARRAY[r], 'tarefas'));
     PERFORM pg_temp.confere((substr(v, 4)::jsonb->>'criadas')::int = 0 AND (substr(v, 4)::jsonb->>'ja_abertas')::int = 1,
@@ -331,6 +353,17 @@ BEGIN
     PERFORM pg_temp.confere(EXISTS (SELECT 1 FROM public.tasks WHERE id = t AND user_id = r AND status = 'open'
          AND source_module = 'diretoria' AND source_ref->>'type' = 'determinacao' AND source_ref->>'id' = det::text),
         'a determinação pôs uma tarefa na agenda de r');
+    PERFORM pg_temp.confere(EXISTS (SELECT 1 FROM public.tasks WHERE id = t AND alert_at IS NOT NULL AND alert_at <= now()),
+        'a tarefa da determinação nasce com o aviso marcado para agora');
+    -- a fila do WhatsApp aceita mensagem ligada a tarefa e a evento de régua
+    PERFORM pg_temp.confere(
+        (SELECT pg_get_constraintdef(c.oid) FROM pg_constraint c
+          WHERE c.conrelid = 'public.wa_mensagens'::regclass AND pg_get_constraintdef(c.oid) LIKE '%entidade_tipo%' LIMIT 1)
+        ~ 'task' AND
+        (SELECT pg_get_constraintdef(c.oid) FROM pg_constraint c
+          WHERE c.conrelid = 'public.wa_mensagens'::regclass AND pg_get_constraintdef(c.oid) LIKE '%entidade_tipo%' LIMIT 1)
+        ~ 'dunning_event',
+        'wa_mensagens aceita entidade_tipo task e dunning_event');
     PERFORM pg_temp.da(pg_temp.au(r, format('SELECT count(*)::text FROM public.diretoria_determinacoes WHERE id = %L', det)),
         'ok:1', 'r (responsável, sem a permissão) vê a determinação dele');
     PERFORM pg_temp.da(pg_temp.au(m, format('SELECT count(*)::text FROM public.diretoria_determinacoes WHERE id = %L', det)),

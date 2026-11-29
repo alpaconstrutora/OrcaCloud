@@ -10,7 +10,8 @@
 
 export type TipoExcecao =
     | 'conta_vencida' | 'parcela_cliente' | 'extrato_sem_conciliar' | 'aprovacao_parada'
-    | 'contrato_vencendo' | 'entrega_atrasada' | 'documento_vencido' | 'ferias_vencendo' | 'tarefa_vencida';
+    | 'contrato_vencendo' | 'entrega_atrasada' | 'documento_vencido' | 'ferias_vencendo' | 'tarefa_vencida'
+    | 'tarefa_vencendo';
 
 export type Area = 'financeiro' | 'comercial' | 'suprimentos' | 'rh' | 'obras';
 export type Severidade = 'critico' | 'atencao' | 'acompanhar';
@@ -82,6 +83,12 @@ export const TIPOS: Record<TipoExcecao, DefinicaoTipo> = {
         nome: 'Tarefa vencida', contagem: ['tarefa de equipe vencida', 'tarefas de equipe vencidas'],
         quando: ['o prazo mais antigo foi', 'o primeiro prazo é', 'o primeiro prazo é hoje'],
         regra: 'Tarefa de equipe (com colaborador responsável ou num espaço) com o prazo passado. A agenda pessoal fica fora.',
+        area: null, tela: 'tarefas', telaNome: 'Minhas tarefas',
+    },
+    tarefa_vencendo: {
+        nome: 'Tarefa vencendo', contagem: ['tarefa de equipe vencendo', 'tarefas de equipe vencendo'],
+        quando: ['o primeiro prazo foi', 'o primeiro prazo é', 'o primeiro prazo é hoje'],
+        regra: 'Tarefa de equipe com o prazo nos próximos 3 dias. Vence hoje, atenção; de 1 a 3 dias, acompanhar. A agenda pessoal fica fora.',
         area: null, tela: 'tarefas', telaNome: 'Minhas tarefas',
     },
 };

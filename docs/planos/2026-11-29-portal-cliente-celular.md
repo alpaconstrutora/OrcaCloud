@@ -149,7 +149,7 @@ Em todas: no celular, cartões em vez de `<table>`, gráfico com altura e legend
     Em todos: barra com 57 px dentro da tela, cabeçalho preso no topo ao rolar, conta e Meus dados abrindo, painel de notificações dentro dos 390 px. `depois.js`: 29 abas, `scrollWidth` 390 em todas e nenhuma `<table>`.
   - `npm run typecheck` exit 0; `check-ui-standard.sh ClientArea.tsx` exit 0. Vitest: 18 arquivos do portal, 244/244.
   - `ClientPortalAjuda.test.tsx` foi reescrito para a regra nova. Os 2 testes que descreviam "Mais permanente com a Ajuda" viraram 4: 5 abas sem Mais; 6 abas 4+Mais sem Ajuda; 2 abas com a Ajuda pela conta; fora da casca o Mais leva à Ajuda.
-- **F2: heros: feito** (branch `portal-cliente-celular-f2`, PR próprio). Só os ramos de celular foram tocados; todos os trechos do diff caem entre `══ MOBILE ══` e `══ DESKTOP ══`, ou em `renderMobileHome`/`renderMobileFinanceiro`.
+- **F2: heros no ar** (PR #854, squash `ef9c754c`). Só os ramos de celular foram tocados; todos os trechos do diff caem entre `══ MOBILE ══` e `══ DESKTOP ══`, ou em `renderMobileHome`/`renderMobileFinanceiro`.
   - [x] Saem os heros que só repetiam o título: Contratos, Diário, Documentos e Suporte, e o Financeiro de Locação e de Serviços. A contagem ("1 contrato disponível") virou a linha de abertura da lista.
   - [x] Saem o "Olá, …" e o subtítulo dos 3 Inícios (a saudação está no cabeçalho) e a seta "voltar" + "FINANCEIRO" do Financeiro de Vendas.
   - [x] Os blocos de números (Início de Vendas, Locação e Serviços; Financeiro de Vendas) viraram cartão branco `rounded-[10px]` no gutter: texto escuro, donut no coral do portal, botão "Ver financeiro" em coral claro.
@@ -166,12 +166,19 @@ Em todas: no celular, cartões em vez de `<table>`, gráfico com altura e legend
   - [x] F3.1 Casca na prévia: `cascaCelular = isStandalone || previaDoGestor`.
   - [x] F3.2 `data-modo="previa"/"aparelho"` na raiz, e a faixa da barra de status reservada na prévia (`pt-7`, a moldura desenha o entalhe por cima). O tour automático já era desligado na prévia.
   - [ ] F3.3 Prova visual da prévia logado como gestor: pendente (precisa do login do usuário). As abas da prévia já são as configuradas: na prévia `isAdmin` é falso, então `tabs` = liberadas.
-- **F4: F1 publicada; F2 em PR**
+- **F4: 3 de 4**
   - [x] F1 no ar pelo PR #851, squash `24197b11`.
     - CI no SHA do PR: leves, tsc/travas/build e seleção de pesados verdes. A matriz de pesados foi pulada porque a seleção saiu vazia, já que nenhum pesado importa os 7 arquivos.
     - `conferir-producao.sh "Seções do portal" "Mais seções"`: o domínio serve `24197b1` e os dois textos estão no bundle.
-  - [ ] F2 (heros): PR próprio, CI, merge e conferência em produção.
-  - [ ] F4.4 Os 4 links em produção a 390 px depois da F2.
+  - [x] F2 no ar pelo PR #854, squash `ef9c754c`.
+    - CI verde no SHA `55b08dbf`. A matriz de pesados foi pulada pela mesma razão do #851: a seleção saiu vazia.
+    - `conferir-producao.sh`: o domínio serve `570b32a`, que contém o `ef9c754c`, e a classe nova do cartão está no bundle.
+  - [x] F4.4 Os 5 links reais em PRODUÇÃO (`https://orcacloud.vercel.app`), a 390×844, em 29/11:
+    - `casca.js` **TUDO OK**: barra, cabeçalho preso, conta, Meus dados e notificações.
+    - `depois.js`: 29 abas com `scrollWidth` 390 e nenhuma `<table>`.
+  - [ ] Pendentes, que dependem do usuário:
+    - F3.3: a prévia do gestor conferida logada.
+    - Obra, Jornada e Cronograma com planejamento real, e uma conta de Serviços. Faltam os links, que o usuário vai gerar no app.
 
 
 ## Fora de escopo

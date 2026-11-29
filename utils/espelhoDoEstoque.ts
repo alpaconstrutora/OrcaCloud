@@ -68,6 +68,8 @@ export interface UnidadeDaEstrutura {
   sun_orientation: EmpreendimentoUnit['sun_orientation'];
   sort_order: number | null;
   vaga_na_planta: number | null;
+  /** Elevação digitada na unidade (29/11/2026); null/ausente = segue o pavimento. Ausente nos portais antes da migration. */
+  elevacao_m?: number | null;
   /** O imóvel do estoque desta unidade; null = sem imóvel, ou imóvel que este corretor não vê. */
   property_id: string | null;
 }
@@ -265,6 +267,8 @@ export function montarEspelhoDoEstoque(entrada: {
           status: 'DISPONIVEL' as const,
           sort_order: u.sort_order ?? 0,
           vaga_na_planta: u.vaga_na_planta,
+          // Desnível da unidade na torre (29/11/2026): `estruturaDaTorre` compara com a elevação do piso.
+          elevacao_m: u.elevacao_m ?? null,
         };
       }),
     };

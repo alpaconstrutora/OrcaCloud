@@ -26,7 +26,7 @@ const TOWER_COLS = 'id, empreendimento_id, name, sort_order, floors_count, units
 /** As colunas do contorno (F1b). Lidas à parte: antes da migration elas não existem, e o resto não pode cair junto. */
 const CONTORNO_COLS = 'contorno_na_planta, contorno_frente, contorno_norte_deg, contorno_atualizado_em';
 const FLOOR_COLS = 'id, tower_id, name, tipo, floor_number, repeat_count, units_per_floor, prefix, pe_direito_m, elevacao_m, sort_order, created_at, updated_at';
-const UNIT_COLS = 'id, tower_id, name, floor, floor_tipo, private_area, position_type, sun_orientation, sort_order, vaga_na_planta, commercial_property_id';
+const UNIT_COLS = 'id, tower_id, name, floor, floor_tipo, private_area, position_type, sun_orientation, sort_order, vaga_na_planta, elevacao_m, commercial_property_id';
 
 type LinhaDaTorre = Omit<TorreDaEstrutura, 'commercial_building_id' | 'distancias_entre_torres' | 'floors' | 'units' | 'vistas' | 'contorno_na_planta' | 'contorno_frente' | 'contorno_norte_deg'> & { empreendimento_id: string };
 

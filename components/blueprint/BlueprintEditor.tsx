@@ -635,7 +635,7 @@ import { PROGRAMA_CURTO_PADRAO, programaCurtoDaUnidade } from '../../utils/bluep
 import { produtoDoEmpreendimento } from '../../utils/blueprintProdutoDoEmpreendimento';
 import { blocosDasTorresNoLote, papelDosAndares, type AndarDoEmpreendimento } from '../../utils/predioAutomatico/andaresDoEmpreendimento';
 import { massaDoEmpreendimento } from '../../utils/blueprintMassaDoEmpreendimento';
-import { estruturasDoEmpreendimento } from '../../utils/blueprintEstruturaDaTorre';
+import { avisosDeDesnivel, estruturasDoEmpreendimento } from '../../utils/blueprintEstruturaDaTorre';
 import { comandosDoAjuste, vestirBlocosPropostos } from '../../utils/blueprintAjusteAoEmpreendimento';
 import { arranjarAndar, arrumacaoEfetiva, arrumarUnidades, type EscolhaDaArrumacao, type ReferenciasDaPlanta } from '../../utils/blueprintUnidadesNoPavimento';
 import { frenteDoLote } from '../../utils/blueprintAncorasHidro';
@@ -9862,7 +9862,10 @@ export default function BlueprintEditor({ study, branchId, onBack, onTrocarRamo,
           return {
             nome: piso?.nome ?? `${i + 1}º pavimento`,
             elevacaoMm: piso ? piso.elevacaoMm : null,
-            unidades: a && a.fatias.length === a.unidades.length ? a.fatias.map((anel, k) => ({ nome: a.unidades[k].nome, posicao: a.unidades[k].posicao, anel })) : [],
+            // Desnível da unidade (29/11/2026): a fatia sai subida/descida na vista (`unidadesNaVista`).
+            unidades: a && a.fatias.length === a.unidades.length
+              ? a.fatias.map((anel, k) => ({ nome: a.unidades[k].nome, posicao: a.unidades[k].posicao, anel, ...(a.unidades[k].desnivelMm ? { desnivelMm: a.unidades[k].desnivelMm } : {}) }))
+              : [],
           };
         }),
       );
@@ -9874,7 +9877,12 @@ export default function BlueprintEditor({ study, branchId, onBack, onTrocarRamo,
     return massa3d.flatMap((p) => {
       const a = arranjoDoPiso(p.id, p.indice);
       if (!a || a.fatias.length !== a.unidades.length) return [p];
-      return a.fatias.map((anel, k) => ({ ...p, chave: `${p.chave}-u${k}`, anel, nome: `${p.nome} · ${a.unidades[k].nome}`, piso: p.chave, unidade: chaveDaUnidade(a.unidades[k]), rotuloDaUnidade: a.unidades[k].nome }));
+      // Desnível da unidade (29/11/2026, docs/planos/2026-11-29-massa-desnivel-da-unidade.md): o prisma da fatia sobe/desce
+      // a diferença entre a elevação digitada na unidade e a do piso, com a altura do piso.
+      return a.fatias.map((anel, k) => {
+        const d = a.unidades[k].desnivelMm ?? 0;
+        return { ...p, chave: `${p.chave}-u${k}`, anel, nome: `${p.nome} · ${a.unidades[k].nome}`, piso: p.chave, unidade: chaveDaUnidade(a.unidades[k]), rotuloDaUnidade: a.unidades[k].nome, baseMm: p.baseMm + d, topoMm: p.topoMm + d };
+      });
     });
   }, [massa3d, ajusteAoEmpreendimento, arranjoDoPiso]);
   /** O pavimento que a planta baixa mostra num bloco: o escolhido no painel; sem escolha, o 1º acima do térreo. */
@@ -12419,7 +12427,7 @@ export default function BlueprintEditor({ study, branchId, onBack, onTrocarRamo,
                 ajusteAoEmpreendimento?.papeis.get(blocoSel.id)?.pisos[pisoDoBlocoSel - 1]?.unidades ?? [],
                 arrumacaoEfetiva(arrumacaoDasUnidades, ajusteAoEmpreendimento?.papeis.get(blocoSel.id)?.ordemDasUnidades),
                 referenciasDosBlocos.get(blocoSel.id),
-              ).avisos ?? [])
+              ).avisos ?? []).concat(avisosDeDesnivel(ajusteAoEmpreendimento?.papeis.get(blocoSel.id)?.pisos ?? []))
             : []
         }
         arrumacaoDasUnidades={{

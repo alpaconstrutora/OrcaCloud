@@ -33,7 +33,7 @@ describe('Unidades › Gerar a partir dos pavimentos › número inicial', () =>
   const abrir = async () => {
     render(<UnitEditor tower={TORRE as never} floors={PAVIMENTOS as never} />);
     await waitFor(() => expect(svc.listUnits).toHaveBeenCalled());
-    await userEvent.click(screen.getByRole('button', { name: /Gerar a partir dos pavimentos/ }));
+    await userEvent.click(screen.getByRole('button', { name: /Gerar dos pavimentos/ }));
   };
 
   it('abre o painel com 1 e a prévia de sempre (101…); trocar para 5 mostra 105 a 108', async () => {

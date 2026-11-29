@@ -41,7 +41,8 @@ describe('Torres e Unidades › Agrupar', () => {
   it('Decrescente inverte a ordem dos pavimentos', async () => {
     render(<UnitEditor tower={TORRE as never} />);
     await waitFor(() => expect(nomesNaTela()).toHaveLength(3));
-    await userEvent.selectOptions(screen.getByRole('combobox', { name: 'Ordem dos grupos' }), 'desc');
+    // Só ícone desde 29/11/2026 (direcaoSoIcone): o clique inverte.
+    await userEvent.click(screen.getByRole('button', { name: 'Ordem dos grupos: Crescente' }));
     expect(nomesNaTela()).toEqual(['201', '101', '102']);
   });
 

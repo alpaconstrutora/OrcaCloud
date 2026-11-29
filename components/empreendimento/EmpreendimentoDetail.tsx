@@ -358,7 +358,9 @@ export const EmpreendimentoDetail: React.FC<Props> = ({ empreendimento: e, organ
       )}
 
       {tabAtiva === 'torres' && (
-        <div className="bg-white p-6 rounded-[10px] border border-gray-100 shadow-sm">
+        // Torres & Unidades com sub-abas: o padding da barra de abas acima (p-2) — 29/11/2026, "compactar espaços
+        // verticais". A unidade única (sem sub-abas) segue com o respiro de antes.
+        <div className={`bg-white ${ehUnidadeUnica(estrutura) ? 'p-6' : 'p-2'} rounded-[10px] border border-gray-100 shadow-sm`}>
           {ehUnidadeUnica(estrutura) ? (
             <UnidadeUnicaEditor
               key={refreshKey}

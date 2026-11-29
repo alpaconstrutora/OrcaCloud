@@ -351,7 +351,7 @@ export const AreasComunsSecao: React.FC<Props> = ({ empreendimentoId, towers, fl
   );
 
   return (
-    <section className="rounded-[10px] border border-gray-200 bg-white p-5 space-y-4" aria-label="Áreas comuns" data-testid="secao-areas-comuns">
+    <section className="rounded-[10px] border border-gray-200 bg-white p-3 space-y-3" aria-label="Áreas comuns" data-testid="secao-areas-comuns">
       <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-3">
         <KpiCard label="Circulação horizontal" value={totalHorizontal > 0 ? `${fmt(totalHorizontal)} m²` : '—'} sub="Hall, corredor" icon={<ArrowLeftRight />} color="sky" />
         <KpiCard label="Circulação vertical" value={totalVertical > 0 ? `${fmt(totalVertical)} m²` : '—'} sub="Escada, elevador, shaft" icon={<ArrowUpDown />} color="indigo" />

@@ -657,7 +657,7 @@ export const UnitEditor: React.FC<Props> = ({ tower, floors = SEM_PAVIMENTOS, on
       <div className="bg-white rounded-[10px] border border-gray-100 overflow-hidden" data-testid="tabela-de-unidades">
         <div className="p-2 border-b border-gray-100 bg-white">
           <div className="flex flex-wrap gap-2.5 items-center" data-testid="barra-de-unidades">
-            <div className="flex-1 min-w-[220px] relative">
+            <div className="flex-1 min-w-[140px] relative">
               <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-gray-400" />
               <input
                 type="text"
@@ -680,6 +680,7 @@ export const UnitEditor: React.FC<Props> = ({ tower, floors = SEM_PAVIMENTOS, on
                 algumRecolhido={agrupamento.recolhidos.size > 0}
                 onAlternarTodos={agrupamento.alternarTodos}
                 title="Agrupar as unidades"
+                direcaoSoIcone
               />
             </div>
             <div className="hidden md:block w-px h-6 bg-gray-200 shrink-0"></div>
@@ -709,21 +710,22 @@ export const UnitEditor: React.FC<Props> = ({ tower, floors = SEM_PAVIMENTOS, on
             {/* Como a Planta Inteligente arruma as unidades desta torre (28/10/2026); na barra desde 29/11/2026. */}
             <span className="inline-flex shrink-0" data-testid="ordem-na-planta" title={gravandoOrdemNaPlanta ? 'Gravando a escolha…' : `${
               ordemNaPlanta === 'SETAS'
-                ? 'Na Planta Inteligente, na ordem das setas ↑↓ de cada pavimento: a 1ª metade numa fileira, a 2ª na outra. Posição e Orientação não mudam a Planta.'
+                ? 'Ordem das unidades na Planta Inteligente: na ordem das setas ↑↓ de cada pavimento: a 1ª metade numa fileira, a 2ª na outra. Posição e Orientação não mudam a Planta.'
                 : ordemNaPlanta === 'ARRASTO'
-                  ? 'Na Planta Inteligente, onde cada unidade foi arrastada na planta baixa; pavimento nunca arrastado, pela posição.'
-                  : 'Na Planta Inteligente, pela Posição e a Orientação de cada unidade; sem elas, pelo número (101, 102…). As setas ↑↓ não mudam a Planta.'
+                  ? 'Ordem das unidades na Planta Inteligente: onde cada unidade foi arrastada na planta baixa; pavimento nunca arrastado, pela posição.'
+                  : 'Ordem das unidades na Planta Inteligente: pela Posição e a Orientação de cada unidade; sem elas, pelo número (101, 102…). As setas ↑↓ não mudam a Planta.'
             } Cada usuário pode trocar só para si, na Planta.`}>
               <FilterPopover<OrdemDasUnidadesNaPlanta>
-                label="Ordem na Planta"
+                label="Planta"
                 icon={<LayoutGrid className="w-4 h-4" />}
                 value={ordemNaPlanta}
                 allValue="POSICAO"
                 onChange={ordem => { if (!gravandoOrdemNaPlanta) void escolherOrdemNaPlanta(ordem); }}
                 options={[
-                  { value: 'POSICAO', label: 'Pela posição' },
-                  { value: 'SETAS', label: 'Pelas setas' },
-                  { value: 'ARRASTO', label: 'Arrastado na planta' },
+                  // Rótulos curtos (29/11/2026, "caber em uma linha"); o que cada um faz está no title do invólucro.
+                  { value: 'POSICAO', label: 'Posição' },
+                  { value: 'SETAS', label: 'Setas' },
+                  { value: 'ARRASTO', label: 'Arrasto' },
                 ]}
               />
             </span>
@@ -731,7 +733,7 @@ export const UnitEditor: React.FC<Props> = ({ tower, floors = SEM_PAVIMENTOS, on
             <span className="inline-flex shrink-0" title={semPavimentos ? motivoSemPavimentos : 'Substitui as unidades desta torre pelas que os pavimentos descrevem'}>
               <Button variant="secondary" onClick={abrirGerarDosPavimentos} disabled={semPavimentos || generating}>
                 {generating ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <Zap className="w-[15px] h-[15px]" />}
-                Gerar a partir dos pavimentos{!semPavimentos ? ` (${totalDosPavimentos})` : ''}
+                Gerar dos pavimentos{!semPavimentos ? ` (${totalDosPavimentos})` : ''}
               </Button>
             </span>
             <Button variant="secondary" className="shrink-0" onClick={abrirSerie} title="Acrescenta unidades numeradas em série (ex.: 101 a 1504), sem usar os pavimentos">

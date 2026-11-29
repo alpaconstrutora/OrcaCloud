@@ -85,11 +85,11 @@ describe('Torres e Unidades › como a Planta arruma as unidades da torre (28/10
 
   // Na barra única desde 29/11/2026: um FilterPopover "Ordem na Planta"; a explicação vai no title do invólucro.
   const escolher = async (caixa: HTMLElement, opcao: string) => {
-    await userEvent.click(within(caixa).getByRole('button', { name: /Ordem na Planta/ }));
+    await userEvent.click(within(caixa).getByRole('button', { name: /^Planta/ }));
     await userEvent.click(await screen.findByRole('menuitemradio', { name: opcao }));
   };
   const marcada = async (caixa: HTMLElement) => {
-    await userEvent.click(within(caixa).getByRole('button', { name: /Ordem na Planta/ }));
+    await userEvent.click(within(caixa).getByRole('button', { name: /^Planta/ }));
     const item = screen.getAllByRole('menuitemradio').find(i => i.getAttribute('aria-checked') === 'true')?.textContent ?? '';
     await userEvent.keyboard('{Escape}');
     return item;
@@ -99,20 +99,20 @@ describe('Torres e Unidades › como a Planta arruma as unidades da torre (28/10
     const onTowerChange = vi.fn();
     render(<UnitEditor tower={TORRE as never} onTowerChange={onTowerChange} />);
     const caixa = screen.getByTestId('ordem-na-planta');
-    expect(await marcada(caixa)).toContain('Pela posição');
+    expect(await marcada(caixa)).toContain('Posição');
     expect(caixa.getAttribute('title')).toContain('As setas ↑↓ não mudam a Planta.');
-    await escolher(caixa, 'Pelas setas');
+    await escolher(caixa, 'Setas');
     await waitFor(() => expect(svc.updateTower).toHaveBeenCalledWith('t1', { ordem_das_unidades_na_planta: 'SETAS' }));
     await waitFor(() => expect(onTowerChange).toHaveBeenCalledWith('t1', { ordem_das_unidades_na_planta: 'SETAS' }));
     // Fora do padrão, o gatilho diz a escolha.
-    expect(within(caixa).getByRole('button', { name: /Ordem na Planta/ })).toHaveTextContent('Pelas setas');
+    expect(within(caixa).getByRole('button', { name: /^Planta/ })).toHaveTextContent('Setas');
     await waitFor(() => expect(caixa.getAttribute('title')).toContain('Posição e Orientação não mudam a Planta.'));
   });
 
   it('a 3ª opção, "Arrastado na planta", grava na torre e diz o que faz', async () => {
     render(<UnitEditor tower={TORRE as never} />);
     const caixa = screen.getByTestId('ordem-na-planta');
-    await escolher(caixa, 'Arrastado na planta');
+    await escolher(caixa, 'Arrasto');
     await waitFor(() => expect(svc.updateTower).toHaveBeenCalledWith('t1', { ordem_das_unidades_na_planta: 'ARRASTO' }));
     await waitFor(() => expect(caixa.getAttribute('title')).toContain('onde cada unidade foi arrastada na planta baixa'));
   });
@@ -121,15 +121,15 @@ describe('Torres e Unidades › como a Planta arruma as unidades da torre (28/10
     svc.updateTower.mockRejectedValue(new Error('sem permissão'));
     render(<UnitEditor tower={{ ...TORRE, ordem_das_unidades_na_planta: 'SETAS' } as never} />);
     const caixa = screen.getByTestId('ordem-na-planta');
-    expect(await marcada(caixa)).toContain('Pelas setas');
-    await escolher(caixa, 'Pela posição');
+    expect(await marcada(caixa)).toContain('Setas');
+    await escolher(caixa, 'Posição');
     await waitFor(() => expect(svc.updateTower).toHaveBeenCalled());
-    await waitFor(() => expect(within(caixa).getByRole('button', { name: /Ordem na Planta/ })).toHaveTextContent('Pelas setas'));
+    await waitFor(() => expect(within(caixa).getByRole('button', { name: /^Planta/ })).toHaveTextContent('Setas'));
   });
 
   it('só leitura: a ordem na Planta fica desligada com o motivo', async () => {
     render(<UnitEditor tower={TORRE as never} somenteLeitura="Sem permissão para editar" />);
-    expect(within(screen.getByTestId('ordem-na-planta')).getByRole('button', { name: /Ordem na Planta/ })).toBeDisabled();
+    expect(within(screen.getByTestId('ordem-na-planta')).getByRole('button', { name: /^Planta/ })).toBeDisabled();
   });
 });
 

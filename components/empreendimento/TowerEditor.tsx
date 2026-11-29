@@ -15,7 +15,7 @@
 // Sem o empreendimento em mãos (estudos), só Torres e Unidades. Pavimentos e unidades de todas as torres são
 // carregados aqui (antes, só ao abrir a torre): cada aba precisa deles sem passar pelas outras.
 import React from 'react';
-import { Plus, Loader2, Building, HardHat, Check, X, BarChart2, MoveHorizontal, MapPin, Home, Mountain, LayoutGrid, Trees } from 'lucide-react';
+import { Plus, Loader2, Building, HardHat, Check, X, BarChart2, MoveHorizontal, MapPin, Home, Mountain, LayoutGrid, Trees, Download, Upload } from 'lucide-react';
 import { TabsBar, type TabsBarItem } from '../ui/TabsBar';
 import { pavimentosDaTorre, ORIGEM_DOS_PAVIMENTOS } from '../../utils/empreendimentoPavimentosDaTorre';
 import { usePersistedState } from '../ui/TableUtils';
@@ -38,6 +38,12 @@ import PlantasPorTipologiaSecao from './PlantasPorTipologiaSecao';
 import DecoradoPorTipologiaSecao from './DecoradoPorTipologiaSecao';
 import VistasDaTorreSecao from './VistasDaTorreSecao';
 import AreasComunsSecao from './AreasComunsSecao';
+import ImportarPlanilhaSheet from './ImportarPlanilhaSheet';
+import { saveAs } from 'file-saver';
+import { gerarPlanilha, lerPlanilha } from '../../utils/planilhaXlsx';
+import {
+  ABA_UNIDADES, COLUNAS_UNIDADES, INSTRUCOES_UNIDADES, linhasDaExportacaoDeUnidades, planejarUnidades, type GravacaoDeUnidade,
+} from '../../utils/empreendimentoUnidadesPlanilha';
 // Os testes e quem mais validava a localização importavam daqui.
 export { problemaDaLocalizacao } from './TerrenoSecao';
 import FloorEditor, { fmtElevacao, lerElevacao, lerPeDireito } from './FloorEditor';
@@ -298,6 +304,23 @@ export const TowerEditor: React.FC<Props> = ({ empreendimentoId, organizationId,
   // Pavimentos e Unidades dentro de cada torre.
   const blocoCls = 'rounded-[10px] border border-gray-200 bg-white p-5 space-y-4';
 
+  // ── Planilha de unidades (28/11/2026, docs/planos/2026-11-28-planilha-unidades-e-areas-comuns.md) ──
+  const [importandoUnidades, setImportandoUnidades] = React.useState(false);
+  const exportarUnidades = async () => {
+    try {
+      const blob = await gerarPlanilha({
+        aba: ABA_UNIDADES, colunas: COLUNAS_UNIDADES, instrucoes: INSTRUCOES_UNIDADES,
+        linhas: linhasDaExportacaoDeUnidades(towers, unitsByTower, floorsByTower),
+      });
+      saveAs(blob, `unidades${empreendimento?.name ? `-${empreendimento.name}` : ''}.xlsx`);
+    } catch (err: any) {
+      notify(`Não foi possível exportar: ${err?.message ?? err}`, 'error');
+    }
+  };
+  const gravarUnidadeDaPlanilha = (g: GravacaoDeUnidade) => (g.tipo === 'criar'
+    ? empreendimentoService.createUnit(g.dados)
+    : empreendimentoService.updateUnit(g.unitId, g.dados));
+
   // ── Sub-abas (25/11/2026) ──────────────────────────────────────────────────
   // Terreno, Vista e Tipologias só com o empreendimento em mãos (nos estudos ele não vem — a mesma condição de
   // antes); Unidades, Vista e Tipologias só com torre. Enquanto as torres carregam, conta como "tem torre": a
@@ -393,7 +416,22 @@ export const TowerEditor: React.FC<Props> = ({ empreendimentoId, organizationId,
       {aba === 'unidades' && (loading ? carregando : torreAtual && (
         <section className={blocoCls} aria-label="Unidades" data-testid="secao-unidades">
           {totalGeral}
-          {seletorDeTorre}
+          {/* Planilha Excel (28/11/2026): o empreendimento inteiro, todas as torres numa planilha só. */}
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            {seletorDeTorre || <span />}
+            <div className="flex items-center gap-2">
+              <Button type="button" variant="secondary" size="sm" onClick={() => void exportarUnidades()} title="Baixar as unidades de todas as torres numa planilha Excel">
+                <Download className="w-3.5 h-3.5" />
+                Exportar planilha
+              </Button>
+              <span className="inline-flex" title={somenteLeitura ?? 'Cadastrar ou atualizar unidades por planilha Excel'}>
+                <Button type="button" variant="secondary" size="sm" disabled={travado} onClick={() => setImportandoUnidades(true)}>
+                  <Upload className="w-3.5 h-3.5" />
+                  Importar planilha
+                </Button>
+              </span>
+            </div>
+          </div>
           <fieldset disabled={travado} title={somenteLeitura} className="imovib-ro min-w-0 border-0 m-0 p-0">
             <UnitEditor key={torreAtual.id} tower={torreAtual} floors={floorsByTower[torreAtual.id]} onUnitsChange={handleUnitsChange} onTowerChange={handleTowerChange} />
           </fieldset>
@@ -409,6 +447,7 @@ export const TowerEditor: React.FC<Props> = ({ empreendimentoId, organizationId,
           unitsByTower={unitsByTower}
           onUnidadesAtualizadas={handleUnidadesRateadas}
           somenteLeitura={somenteLeitura}
+          nomeDoEmpreendimento={empreendimento.name}
         />
       ))}
 
@@ -597,6 +636,24 @@ export const TowerEditor: React.FC<Props> = ({ empreendimentoId, organizationId,
 
       {/* Painel: Nova torre. O conteúdo só existe aberto — o Sheet fechado mantém os
           filhos no DOM, e campos invisíveis ainda recebem Tab e leitor de tela. */}
+      <ImportarPlanilhaSheet<GravacaoDeUnidade>
+        open={importandoUnidades}
+        onClose={() => setImportandoUnidades(false)}
+        titulo="Importar unidades"
+        descricao="Uma linha por unidade, de todas as torres. A torre precisa existir; a unidade é reconhecida pelo número dentro da torre."
+        arquivoModelo="modelo-unidades.xlsx"
+        gerarModelo={() => gerarPlanilha({ aba: ABA_UNIDADES, colunas: COLUNAS_UNIDADES, linhas: [], instrucoes: INSTRUCOES_UNIDADES })}
+        planejar={async dados => {
+          const { linhas, erro } = await lerPlanilha(dados, ABA_UNIDADES);
+          if (erro) return { plano: [], erro };
+          return planejarUnidades({ linhas, torres: towers, unidadesPorTorre: unitsByTower, pavimentosPorTorre: floorsByTower });
+        }}
+        identificacao={[{ rotulo: 'Torre', largura: 110 }, { rotulo: 'Unidade', largura: 90 }]}
+        gravar={gravarUnidadeDaPlanilha}
+        onImportado={() => void load()}
+        storageKey="empreendimento:unidades:importacao"
+      />
+
       <Sheet open={novaTorreAberta} onClose={fecharNovaTorre} size="md" dirty={novaTorre.dirty}>
         {novaTorreAberta && <>
         <SheetHeader onClose={pedirFecharNovaTorre}>

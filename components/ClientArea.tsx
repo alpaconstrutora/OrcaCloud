@@ -747,64 +747,62 @@ export const ClientArea: React.FC<ClientAreaProps> = ({ settings, budget, profil
         return (
             <div className="animate-in fade-in duration-300">
                 {/* ══ MOBILE ══ */}
-                <div className="md:hidden space-y-0">
+                <div className="md:hidden -mx-4 space-y-0">
                     {/* Hero */}
-                    <div data-tour="dashboard-resumo" className="-mx-4 bg-[#E1553C] px-5 pt-5 pb-10">
-                        <h2 className="text-2xl font-black text-white leading-tight">Olá, {clientProfile?.name?.split(' ')[0] || 'bem-vindo'}</h2>
-                        <p className="text-white/80 text-sm font-medium mt-1">Acompanhe seu imóvel e pagamentos</p>
+                    <div data-tour="dashboard-resumo" className="mx-4 bg-white rounded-[10px] border border-gray-100 p-4">
                         {/* Ações rápidas (topo) */}
                         {quickTabs.length > 0 && (
                             <div className="mt-5 grid grid-cols-4 gap-2">
                                 {quickTabs.map(tab => (
                                     <button key={tab.id} onClick={() => setActiveTab(tab.id as typeof activeTab)} className="flex flex-col items-center gap-1.5 active:scale-95 transition-transform">
-                                        <span className="w-12 h-12 bg-white/20 rounded-2xl flex items-center justify-center text-white">{tab.icon}</span>
-                                        <span className="text-[9px] font-bold text-white/90 uppercase tracking-wide text-center leading-tight">{tab.label.split(' ')[0]}</span>
+                                        <span className="w-12 h-12 bg-gray-50 rounded-[10px] flex items-center justify-center text-gray-900">{tab.icon}</span>
+                                        <span className="text-xs font-bold text-gray-600 text-center leading-tight">{ROTULO_CURTO_CLIENTE[tab.id]}</span>
                                     </button>
                                 ))}
                             </div>
                         )}
-                        <div className="mt-4 bg-white/15 backdrop-blur-sm rounded-2xl p-4 border border-white/20">
+                        <div className="mt-4 bg-gray-50 rounded-[10px] p-4 border border-gray-100">
                             <div className="grid grid-cols-2 gap-3 mb-3">
                                 <div>
-                                    <p className="text-[9px] font-black text-white/80 uppercase tracking-widest mb-1">Próximo Vencimento</p>
-                                    {nextDue ? (<><p className="text-lg font-black text-white">R$ {nextDue.value.toLocaleString('pt-BR', { minimumFractionDigits: 0 })}</p><p className="text-[9px] text-white/80 font-bold mt-0.5">{new Date(nextDue.dueDate + 'T12:00:00').toLocaleDateString('pt-BR')}</p></>) : <p className="text-sm font-black text-white">Em dia</p>}
+                                    <p className="text-xs font-semibold text-gray-500 mb-1">Próximo Vencimento</p>
+                                    {nextDue ? (<><p className="text-lg font-semibold text-gray-900">R$ {nextDue.value.toLocaleString('pt-BR', { minimumFractionDigits: 0 })}</p><p className="text-xs text-gray-500 font-bold mt-0.5">{new Date(nextDue.dueDate + 'T12:00:00').toLocaleDateString('pt-BR')}</p></>) : <p className="text-sm font-semibold text-gray-900">Em dia</p>}
                                 </div>
-                                <div className="border-l border-white/20 pl-3">
-                                    <p className="text-[9px] font-black text-white/80 uppercase tracking-widest mb-1">Total Pago</p>
-                                    <p className="text-lg font-black text-white">{paidPct}%</p>
-                                    <p className="text-[9px] text-white/80 font-bold mt-0.5">R$ {totalPaid.toLocaleString('pt-BR', { minimumFractionDigits: 0 })}</p>
+                                <div className="border-l border-gray-100 pl-3">
+                                    <p className="text-xs font-semibold text-gray-500 mb-1">Total Pago</p>
+                                    <p className="text-lg font-semibold text-gray-900">{paidPct}%</p>
+                                    <p className="text-xs text-gray-500 font-bold mt-0.5">R$ {totalPaid.toLocaleString('pt-BR', { minimumFractionDigits: 0 })}</p>
                                 </div>
                             </div>
-                            {enabledTabIds.includes('financeiro') && <button onClick={() => setActiveTab('financeiro')} className="w-full py-2.5 bg-white text-[#C24428] rounded-xl text-xs font-black uppercase tracking-widest flex items-center justify-center gap-2"><Wallet className="w-3.5 h-3.5" /> Ver Financeiro <ArrowRight className="w-3 h-3" /></button>}
+                            {enabledTabIds.includes('financeiro') && <button onClick={() => setActiveTab('financeiro')} className="w-full py-2.5 bg-[#FDEDE8] text-[#C24428] rounded-xl text-xs font-semibold flex items-center justify-center gap-2"><Wallet className="w-3.5 h-3.5" /> Ver Financeiro <ArrowRight className="w-3 h-3" /></button>}
                         </div>
                     </div>
                     {/* KPIs flutuantes */}
-                    <div className="px-4 -mt-4 grid grid-cols-3 gap-3">
+                    <div className="px-4 mt-4 grid grid-cols-3 gap-3">
                         {[
                             { label: 'Contratos', value: activeContracts.length, icon: <FileText className="w-4 h-4" />, color: 'blue', tab: 'contratos' as const },
                             { label: 'Chamados', value: openRequests.length, icon: <Wrench className="w-4 h-4" />, color: openRequests.length > 0 ? 'amber' : 'emerald', tab: 'manutencao' as const },
                             { label: 'Pago', value: `${paidPct}%`, icon: <CheckCircle2 className="w-4 h-4" />, color: 'emerald', tab: 'financeiro' as const },
                         ].map(card => (
-                            <button key={card.label} onClick={() => enabledTabIds.includes(card.tab) && setActiveTab(card.tab)} className="bg-white rounded-2xl p-4 shadow-lg shadow-gray-900/5 border border-gray-100 flex flex-col items-center text-center gap-1.5 active:scale-95 transition-transform">
+                            <button key={card.label} onClick={() => enabledTabIds.includes(card.tab) && setActiveTab(card.tab)} className="bg-white rounded-[10px] p-4 shadow-lg shadow-gray-900/5 border border-gray-100 flex flex-col items-center text-center gap-1.5 active:scale-95 transition-transform">
                                 <div className={`w-8 h-8 rounded-xl flex items-center justify-center bg-${card.color}-50 text-${card.color}-500`}>{card.icon}</div>
-                                <p className="text-xl font-black text-gray-900">{card.value}</p>
-                                <p className="text-[8px] font-black text-gray-400 uppercase tracking-wide leading-tight">{card.label}</p>
+                                <p className="text-xl font-semibold text-gray-900">{card.value}</p>
+                                <p className="text-xs font-semibold text-gray-400 leading-tight">{card.label}</p>
                             </button>
                         ))}
                     </div>
                     {/* Alerta reajuste */}
-                    {reajusteAlert && <div className="mx-4 mt-3 flex items-start gap-3 p-4 bg-amber-50 border border-amber-200 rounded-2xl"><AlertCircle className="w-5 h-5 text-amber-500 shrink-0 mt-0.5" /><div><p className="text-sm font-black text-amber-800">Reajuste em {new Date(reajusteAlert.reajuste_proximo! + 'T12:00:00').toLocaleDateString('pt-BR')}</p><p className="text-xs text-amber-600 mt-0.5">{reajusteAlert.title}</p></div></div>}
+                    {reajusteAlert && <div className="mx-4 mt-3 flex items-start gap-3 p-4 bg-amber-50 border border-amber-200 rounded-[10px]"><AlertCircle className="w-5 h-5 text-amber-500 shrink-0 mt-0.5" /><div><p className="text-sm font-semibold text-amber-800">Reajuste em {new Date(reajusteAlert.reajuste_proximo! + 'T12:00:00').toLocaleDateString('pt-BR')}</p><p className="text-xs text-amber-600 mt-0.5">{reajusteAlert.title}</p></div></div>}
                     {/* Chamados recentes */}
                     {recentRequests.length > 0 && <div className="px-4 mt-4 pb-6 space-y-2">
-                        <div className="flex items-center justify-between mb-2"><p className="text-xs font-black text-gray-400 uppercase tracking-widest">Últimos Chamados</p>{enabledTabIds.includes('manutencao') && <button onClick={() => setActiveTab('manutencao')} className="text-xs font-black text-blue-500 uppercase tracking-widest">Ver todos</button>}</div>
-                        {recentRequests.map(req => (<div key={req.id} className="bg-white rounded-2xl p-4 shadow-sm border border-gray-100 flex items-center justify-between gap-3"><div className="min-w-0"><p className="text-sm font-black text-gray-900 truncate">{req.title}</p><p className="text-xs text-gray-400 mt-0.5">{req.category}</p></div><span className={`shrink-0 text-sm font-normal ${STATUS_TEXT_COLOR[req.status] ?? 'text-gray-500'}`}>{req.status}</span></div>))}
+                        <div className="flex items-center justify-between mb-2"><p className="text-xs font-semibold text-gray-400">Últimos Chamados</p>{enabledTabIds.includes('manutencao') && <button onClick={() => setActiveTab('manutencao')} className="text-xs font-semibold text-blue-500">Ver todos</button>}</div>
+                        {recentRequests.map(req => (<div key={req.id} className="bg-white rounded-[10px] p-4 shadow-sm border border-gray-100 flex items-center justify-between gap-3"><div className="min-w-0"><p className="text-sm font-semibold text-gray-900 truncate">{req.title}</p><p className="text-xs text-gray-400 mt-0.5">{req.category}</p></div><span className={`shrink-0 text-sm font-normal ${STATUS_TEXT_COLOR[req.status] ?? 'text-gray-500'}`}>{req.status}</span></div>))}
                     </div>}
                     {/* Empty state + atalhos */}
                     {recentRequests.length === 0 && (
                         <div className="px-4 mt-6 pb-6">
                             <div className="flex flex-col items-center text-center py-4">
-                                <div className="w-16 h-16 rounded-2xl bg-blue-50 flex items-center justify-center text-blue-400 mb-3"><Wrench className="w-7 h-7" /></div>
-                                <p className="text-sm font-black text-gray-700 uppercase tracking-tight">Tudo em dia por aqui</p>
+                                <div className="w-16 h-16 rounded-[10px] bg-blue-50 flex items-center justify-center text-blue-400 mb-3"><Wrench className="w-7 h-7" /></div>
+                                <p className="text-sm font-semibold text-gray-700">Tudo em dia por aqui</p>
                                 <p className="text-xs text-gray-400 font-medium mt-1 max-w-[240px]">Seus chamados e atualizações do imóvel aparecerão aqui.</p>
                             </div>
                         </div>
@@ -859,30 +857,28 @@ export const ClientArea: React.FC<ClientAreaProps> = ({ settings, budget, profil
         return (
             <div className="animate-in fade-in duration-300">
                 {/* ══ MOBILE ══ */}
-                <div className="md:hidden space-y-0">
+                <div className="md:hidden -mx-4 space-y-0">
                     {/* Hero */}
-                    <div data-tour="dashboard-resumo" className="-mx-4 bg-[#E1553C] px-5 pt-5 pb-10">
-                        <h2 className="text-2xl font-black text-white leading-tight">Olá, {clientProfile?.name?.split(' ')[0] || 'bem-vindo'}</h2>
-                        <p className="text-white/80 text-sm font-medium mt-1">Acompanhe seus contratos e serviços</p>
+                    <div data-tour="dashboard-resumo" className="mx-4 bg-white rounded-[10px] border border-gray-100 p-4">
                         {quickTabs.length > 0 && (
                             <div className="mt-5 grid grid-cols-4 gap-2">
                                 {quickTabs.map(tab => (
                                     <button key={tab.id} onClick={() => setActiveTab(tab.id as typeof activeTab)} className="flex flex-col items-center gap-1.5 active:scale-95 transition-transform">
-                                        <span className="w-12 h-12 bg-white/20 rounded-2xl flex items-center justify-center text-white">{tab.icon}</span>
-                                        <span className="text-[9px] font-bold text-white/90 uppercase tracking-wide text-center leading-tight">{tab.label.split(' ')[0]}</span>
+                                        <span className="w-12 h-12 bg-gray-50 rounded-[10px] flex items-center justify-center text-gray-900">{tab.icon}</span>
+                                        <span className="text-xs font-bold text-gray-600 text-center leading-tight">{ROTULO_CURTO_CLIENTE[tab.id]}</span>
                                     </button>
                                 ))}
                             </div>
                         )}
-                        <div className="mt-4 bg-white/15 backdrop-blur-sm rounded-2xl p-4 border border-white/20">
+                        <div className="mt-4 bg-gray-50 rounded-[10px] p-4 border border-gray-100">
                             <div className="grid grid-cols-2 gap-3">
                                 <div>
-                                    <p className="text-[9px] font-black text-white/80 uppercase tracking-widest mb-1">Contratos Ativos</p>
-                                    <p className="text-lg font-black text-white">{activeContracts.length}</p>
+                                    <p className="text-xs font-semibold text-gray-500 mb-1">Contratos Ativos</p>
+                                    <p className="text-lg font-semibold text-gray-900">{activeContracts.length}</p>
                                 </div>
-                                <div className="border-l border-white/20 pl-3">
-                                    <p className="text-[9px] font-black text-white/80 uppercase tracking-widest mb-1">Total Contratado</p>
-                                    <p className="text-lg font-black text-white">R$ {totalContratado.toLocaleString('pt-BR', { minimumFractionDigits: 0 })}</p>
+                                <div className="border-l border-gray-100 pl-3">
+                                    <p className="text-xs font-semibold text-gray-500 mb-1">Total Contratado</p>
+                                    <p className="text-lg font-semibold text-gray-900">R$ {totalContratado.toLocaleString('pt-BR', { minimumFractionDigits: 0 })}</p>
                                 </div>
                             </div>
                         </div>
@@ -891,21 +887,21 @@ export const ClientArea: React.FC<ClientAreaProps> = ({ settings, budget, profil
                     {shownContracts.length > 0 ? (
                         <div className="px-4 mt-4 pb-6 space-y-2">
                             <div className="flex items-center justify-between mb-2">
-                                <p className="text-xs font-black text-gray-400 uppercase tracking-widest">Contratos</p>
-                                {enabledTabIds.includes('contratos') && <button onClick={() => setActiveTab('contratos')} className="text-xs font-black text-blue-500 uppercase tracking-widest">Ver todos</button>}
+                                <p className="text-xs font-semibold text-gray-400">Contratos</p>
+                                {enabledTabIds.includes('contratos') && <button onClick={() => setActiveTab('contratos')} className="text-xs font-semibold text-blue-500">Ver todos</button>}
                             </div>
                             {shownContracts.slice(0, 3).map(c => {
                                 const badge = contractDashBadge(c.status);
                                 return (
-                                <div key={c.id} className="bg-white rounded-2xl p-4 shadow-sm border border-gray-100 flex items-center justify-between gap-3">
+                                <div key={c.id} className="bg-white rounded-[10px] p-4 shadow-sm border border-gray-100 flex items-center justify-between gap-3">
                                     <div className="min-w-0">
-                                        <p className="text-sm font-black text-gray-900 truncate">{c.title}</p>
+                                        <p className="text-sm font-semibold text-gray-900 truncate">{c.title}</p>
                                         <div className="flex items-center gap-2 mt-0.5">
-                                            <span className="text-[9px] font-bold text-gray-400 uppercase tracking-wide">{c.contract_type}</span>
+                                            <span className="text-xs font-bold text-gray-400">{c.contract_type}</span>
                                             <span className={`text-sm font-normal ${badge.textCls}`}>{badge.label}</span>
                                         </div>
                                     </div>
-                                    <span className="text-sm font-black text-gray-900 tabular-nums shrink-0">R$ {(c.current_value || c.original_value || 0).toLocaleString('pt-BR', { minimumFractionDigits: 0 })}</span>
+                                    <span className="text-sm font-semibold text-gray-900 tabular-nums shrink-0">R$ {(c.current_value || c.original_value || 0).toLocaleString('pt-BR', { minimumFractionDigits: 0 })}</span>
                                 </div>
                                 );
                             })}
@@ -913,8 +909,8 @@ export const ClientArea: React.FC<ClientAreaProps> = ({ settings, budget, profil
                     ) : (
                         <div className="px-4 mt-6 pb-6">
                             <div className="flex flex-col items-center text-center py-4">
-                                <div className="w-16 h-16 rounded-2xl bg-blue-50 flex items-center justify-center text-blue-400 mb-3"><FileText className="w-7 h-7" /></div>
-                                <p className="text-sm font-black text-gray-700 uppercase tracking-tight">Nenhum contrato</p>
+                                <div className="w-16 h-16 rounded-[10px] bg-blue-50 flex items-center justify-center text-blue-400 mb-3"><FileText className="w-7 h-7" /></div>
+                                <p className="text-sm font-semibold text-gray-700">Nenhum contrato</p>
                                 <p className="text-xs text-gray-400 font-medium mt-1 max-w-[240px]">Seus contratos aparecerão aqui.</p>
                             </div>
                         </div>
@@ -1167,16 +1163,15 @@ export const ClientArea: React.FC<ClientAreaProps> = ({ settings, budget, profil
 
             {/* ══ MOBILE ══ */}
             <div className="md:hidden -mx-4">
-                {/* Mini hero */}
-                <div className="bg-[#E1553C] px-5 pt-4 pb-8">
-                    <h2 className="text-2xl font-black text-white leading-tight">Contratos</h2>
-                    <p className="text-white/80 text-sm font-medium mt-1">{clientContracts.length} contrato{clientContracts.length !== 1 ? 's' : ''} disponíve{clientContracts.length !== 1 ? 'is' : 'l'}</p>
-                </div>
-                <div className="px-4 -mt-3 pb-6 space-y-2">
+                {/* Sem hero (F2, 29/11/2026): o título está no cabeçalho do celular. */}
+                <div className="px-4 pb-6 space-y-2">
+                    {clientContracts.length > 0 && (
+                        <p className="text-sm text-gray-500">{clientContracts.length} contrato{clientContracts.length !== 1 ? 's' : ''} disponíve{clientContracts.length !== 1 ? 'is' : 'l'}</p>
+                    )}
                     {clientContracts.length === 0 ? (
                         <div className="flex flex-col items-center text-center py-10">
-                            <div className="w-16 h-16 rounded-2xl bg-blue-50 flex items-center justify-center text-blue-400 mb-3"><FileText className="w-7 h-7" /></div>
-                            <p className="text-sm font-black text-gray-700 uppercase tracking-tight">Nenhum contrato ainda</p>
+                            <div className="w-16 h-16 rounded-[10px] bg-blue-50 flex items-center justify-center text-blue-400 mb-3"><FileText className="w-7 h-7" /></div>
+                            <p className="text-sm font-semibold text-gray-700">Nenhum contrato ainda</p>
                             <p className="text-xs text-gray-400 font-medium mt-1">Seus contratos aparecerão aqui quando disponíveis.</p>
                         </div>
                     ) : (
@@ -1187,15 +1182,15 @@ export const ClientArea: React.FC<ClientAreaProps> = ({ settings, budget, profil
                                 : false;
                             return (
                                 <div key={contract.id} onClick={() => setViewingContract(contract)}
-                                    className="bg-white rounded-2xl p-4 shadow-sm border border-gray-100 flex items-center gap-3 active:scale-[0.98] transition-transform cursor-pointer">
+                                    className="bg-white rounded-[10px] p-4 shadow-sm border border-gray-100 flex items-center gap-3 active:scale-[0.98] transition-transform cursor-pointer">
                                     <div className="w-10 h-10 bg-blue-50 rounded-xl flex items-center justify-center text-blue-500 shrink-0">
                                         <FileText className="w-5 h-5" />
                                     </div>
                                     <div className="min-w-0 flex-1">
-                                        <p className="text-sm font-black text-gray-900 truncate">{contract.title}</p>
+                                        <p className="text-sm font-semibold text-gray-900 truncate">{contract.title}</p>
                                         <div className="flex items-center gap-2 mt-0.5 flex-wrap">
                                             <span className="text-xs font-bold text-gray-400 tabular-nums">R$ {(contract.current_value || contract.original_value || 0).toLocaleString('pt-BR', { minimumFractionDigits: 0 })}</span>
-                                            {reajusteAlerta && <span className="text-[9px] font-black text-amber-600 bg-amber-50 px-2 py-0.5 rounded-full">Reajuste próximo</span>}
+                                            {reajusteAlerta && <span className="text-xs font-semibold text-amber-600 bg-amber-50 px-2 py-0.5 rounded-full">Reajuste próximo</span>}
                                         </div>
                                     </div>
                                     <div className="flex items-center gap-2 shrink-0">
@@ -2169,43 +2164,39 @@ export const ClientArea: React.FC<ClientAreaProps> = ({ settings, budget, profil
 
                 {/* ══ MOBILE ══ */}
                 <div className="md:hidden -mx-4">
-                    <div data-tour="financeiro-resumo" className="bg-[#E1553C] px-5 pt-4 pb-8">
-                        <h2 className="text-2xl font-black text-white leading-tight">Financeiro</h2>
-                        <p className="text-white/80 text-sm font-medium mt-1">Cobranças e pagamentos do imóvel</p>
-                    </div>
-                    <div className="px-4 -mt-3 pb-2 grid grid-cols-3 gap-2 mb-2">
+                    <div data-tour="financeiro-resumo" className="px-4 pb-2 grid grid-cols-3 gap-2 mb-2">
                         {[
                             { label: 'Vencimento', value: nextDue ? `R$ ${nextDue.value.toLocaleString('pt-BR', { minimumFractionDigits: 0 })}` : 'Em dia', color: 'text-amber-600' },
                             { label: 'Pago', value: `R$ ${totalPaid.toLocaleString('pt-BR', { minimumFractionDigits: 0 })}`, color: 'text-emerald-600' },
                             { label: 'Pendente', value: `R$ ${totalPending.toLocaleString('pt-BR', { minimumFractionDigits: 0 })}`, color: 'text-gray-900' },
                         ].map((k, i) => (
-                            <div key={i} className="bg-white rounded-2xl p-3 shadow-sm border border-gray-100 text-center">
-                                <p className="text-[8px] font-black text-gray-400 uppercase tracking-wide mb-1">{k.label}</p>
-                                <p className={`text-table-body font-black ${k.color} tabular-nums`}>{k.value}</p>
+                            <div key={i} className="bg-white rounded-[10px] p-3 shadow-sm border border-gray-100 text-center">
+                                <p className="text-xs font-semibold text-gray-400 mb-1">{k.label}</p>
+                                <p className={`text-table-body font-semibold ${k.color} tabular-nums`}>{k.value}</p>
                             </div>
                         ))}
                     </div>
                     <div className="px-4 pb-6 space-y-2">
                         {charges.length === 0 ? (
                             <div className="flex flex-col items-center text-center py-8">
-                                <div className="w-14 h-14 rounded-2xl bg-blue-50 flex items-center justify-center text-blue-400 mb-3"><DollarSign className="w-6 h-6" /></div>
-                                <p className="text-sm font-black text-gray-700 uppercase tracking-tight">Nenhuma cobrança</p>
+                                <div className="w-14 h-14 rounded-[10px] bg-blue-50 flex items-center justify-center text-blue-400 mb-3"><DollarSign className="w-6 h-6" /></div>
+                                <p className="text-sm font-semibold text-gray-700">Nenhuma cobrança</p>
                             </div>
                         ) : (
                             charges.map(charge => {
                                 const overdue = charge.status !== 'PAID' && new Date(charge.dueDate + 'T12:00:00') < new Date();
                                 return (
-                                    <div key={charge.id} className="bg-white rounded-2xl p-4 shadow-sm border border-gray-100 flex items-center gap-3">
+                                    <div key={charge.id} className="bg-white rounded-[10px] p-4 shadow-sm border border-gray-100 flex items-center gap-3">
                                         <div className={`w-10 h-10 rounded-xl flex items-center justify-center shrink-0 ${charge.status === 'PAID' ? 'bg-emerald-50 text-emerald-500' : overdue ? 'bg-red-50 text-red-500' : 'bg-amber-50 text-amber-500'}`}>
                                             <DollarSign className="w-5 h-5" />
                                         </div>
                                         <div className="min-w-0 flex-1">
-                                            <p className="text-sm font-black text-gray-900 truncate">{charge.description}</p>
+                                            <p className="text-sm font-semibold text-gray-900 truncate">{charge.description}</p>
                                             <p className="text-xs text-gray-400 mt-0.5">{new Date(charge.dueDate + 'T12:00:00').toLocaleDateString('pt-BR')}</p>
                                         </div>
                                         <div className="flex flex-col items-end shrink-0 gap-1">
-                                            <span className="text-sm font-black text-gray-900 tabular-nums">R$ {charge.value.toLocaleString('pt-BR', { minimumFractionDigits: 0 })}</span>
-                                            <span className={`text-[9px] font-black px-2 py-0.5 rounded-full ${charge.status === 'PAID' ? 'bg-emerald-100 text-emerald-700' : overdue ? 'bg-red-100 text-red-600' : 'bg-amber-100 text-amber-700'}`}>
+                                            <span className="text-sm font-semibold text-gray-900 tabular-nums">R$ {charge.value.toLocaleString('pt-BR', { minimumFractionDigits: 0 })}</span>
+                                            <span className={`text-xs font-semibold ${charge.status === 'PAID' ? 'text-emerald-700' : overdue ? 'text-red-600' : 'text-amber-700'}`}>
                                                 {charge.status === 'PAID' ? 'Pago' : overdue ? 'Vencido' : 'Pendente'}
                                             </span>
                                         </div>
@@ -2359,26 +2350,22 @@ export const ClientArea: React.FC<ClientAreaProps> = ({ settings, budget, profil
 
                 {/* ══ MOBILE ══ */}
                 <div className="md:hidden -mx-4">
-                    <div data-tour="financeiro-resumo" className="bg-[#E1553C] px-5 pt-4 pb-8">
-                        <h2 className="text-2xl font-black text-white leading-tight">Financeiro</h2>
-                        <p className="text-white/80 text-sm font-medium mt-1">Medições e faturamento</p>
-                    </div>
-                    <div className="px-4 -mt-3 pb-2 grid grid-cols-3 gap-2 mb-2">
+                    <div data-tour="financeiro-resumo" className="px-4 pb-2 grid grid-cols-3 gap-2 mb-2">
                         {[
                             { label: 'Contratado', value: `R$ ${totalContrato.toLocaleString('pt-BR', { minimumFractionDigits: 0 })}`, color: 'text-gray-900' },
                             { label: 'Medido', value: `R$ ${totalMedido.toLocaleString('pt-BR', { minimumFractionDigits: 0 })}`, color: 'text-emerald-600' },
                             { label: 'A Medir', value: `R$ ${totalAMedir.toLocaleString('pt-BR', { minimumFractionDigits: 0 })}`, color: 'text-amber-600' },
                         ].map((k, i) => (
-                            <div key={i} className="bg-white rounded-2xl p-3 shadow-sm border border-gray-100 text-center">
-                                <p className="text-[8px] font-black text-gray-400 uppercase tracking-wide mb-1">{k.label}</p>
-                                <p className={`text-table-body font-black ${k.color} tabular-nums`}>{k.value}</p>
+                            <div key={i} className="bg-white rounded-[10px] p-3 shadow-sm border border-gray-100 text-center">
+                                <p className="text-xs font-semibold text-gray-400 mb-1">{k.label}</p>
+                                <p className={`text-table-body font-semibold ${k.color} tabular-nums`}>{k.value}</p>
                             </div>
                         ))}
                     </div>
                     {pctMedido > 0 && (
                         <div className="px-4 mb-3">
-                            <div className="bg-white rounded-2xl p-3 shadow-sm border border-gray-100">
-                                <div className="flex justify-between text-[9px] font-black text-gray-400 uppercase mb-1.5">
+                            <div className="bg-white rounded-[10px] p-3 shadow-sm border border-gray-100">
+                                <div className="flex justify-between text-xs font-semibold text-gray-400 mb-1.5">
                                     <span>Progresso medido</span><span>{pctMedido.toFixed(1)}%</span>
                                 </div>
                                 <div className="w-full bg-gray-100 h-2 rounded-full overflow-hidden">
@@ -2390,22 +2377,22 @@ export const ClientArea: React.FC<ClientAreaProps> = ({ settings, budget, profil
                     <div className="px-4 pb-6 space-y-2">
                         {medicoes.length === 0 ? (
                             <div className="flex flex-col items-center text-center py-8">
-                                <div className="w-14 h-14 rounded-2xl bg-blue-50 flex items-center justify-center text-blue-400 mb-3"><ClipboardList className="w-6 h-6" /></div>
-                                <p className="text-sm font-black text-gray-700 uppercase tracking-tight">Nenhuma medição</p>
+                                <div className="w-14 h-14 rounded-[10px] bg-blue-50 flex items-center justify-center text-blue-400 mb-3"><ClipboardList className="w-6 h-6" /></div>
+                                <p className="text-sm font-semibold text-gray-700">Nenhuma medição</p>
                             </div>
                         ) : (
                             medicoes.map((med, idx) => (
-                                <div key={med.id} className="bg-white rounded-2xl p-4 shadow-sm border border-gray-100 flex items-center gap-3">
+                                <div key={med.id} className="bg-white rounded-[10px] p-4 shadow-sm border border-gray-100 flex items-center gap-3">
                                     <div className={`w-10 h-10 rounded-xl flex items-center justify-center shrink-0 ${med.status === 'PAID' ? 'bg-emerald-50 text-emerald-500' : 'bg-amber-50 text-amber-500'}`}>
-                                        <span className="text-xs font-black">{idx + 1}</span>
+                                        <span className="text-xs font-semibold">{idx + 1}</span>
                                     </div>
                                     <div className="min-w-0 flex-1">
-                                        <p className="text-sm font-black text-gray-900 truncate">{med.description}</p>
+                                        <p className="text-sm font-semibold text-gray-900 truncate">{med.description}</p>
                                         <p className="text-xs text-gray-400 mt-0.5">{new Date(med.dueDate + 'T12:00:00').toLocaleDateString('pt-BR')}</p>
                                     </div>
                                     <div className="flex flex-col items-end shrink-0 gap-1">
-                                        <span className="text-sm font-black text-gray-900 tabular-nums">R$ {med.value.toLocaleString('pt-BR', { minimumFractionDigits: 0 })}</span>
-                                        <span className={`text-[9px] font-black px-2 py-0.5 rounded-full ${med.status === 'PAID' ? 'bg-emerald-100 text-emerald-700' : 'bg-amber-100 text-amber-700'}`}>
+                                        <span className="text-sm font-semibold text-gray-900 tabular-nums">R$ {med.value.toLocaleString('pt-BR', { minimumFractionDigits: 0 })}</span>
+                                        <span className={`text-xs font-semibold ${med.status === 'PAID' ? 'text-emerald-700' : 'text-amber-700'}`}>
                                             {med.status === 'PAID' ? 'Aprovada' : 'Pendente'}
                                         </span>
                                     </div>
@@ -2949,33 +2936,33 @@ export const ClientArea: React.FC<ClientAreaProps> = ({ settings, budget, profil
 
                 {/* ══ MOBILE ══ */}
                 <div className="md:hidden -mx-4">
-                    <div className="bg-[#E1553C] px-5 pt-4 pb-8">
-                        <h2 className="text-2xl font-black text-white leading-tight">Diário de Obra</h2>
-                        <p className="text-white/80 text-sm font-medium mt-1">{entries.length} registro{entries.length !== 1 ? 's' : ''} do gestor</p>
-                    </div>
-                    <div className="px-4 -mt-3 pb-6 space-y-2">
+                    {/* Sem hero (F2): o título está no cabeçalho do celular. */}
+                    <div className="px-4 pb-6 space-y-2">
+                        {entries.length > 0 && (
+                            <p className="text-sm text-gray-500">{entries.length} registro{entries.length !== 1 ? 's' : ''} do gestor</p>
+                        )}
                         {entries.length === 0 ? (
                             <div className="flex flex-col items-center text-center py-10">
-                                <div className="w-16 h-16 rounded-2xl bg-blue-50 flex items-center justify-center text-blue-400 mb-3"><BookOpen className="w-7 h-7" /></div>
-                                <p className="text-sm font-black text-gray-700 uppercase tracking-tight">Nenhum registro ainda</p>
+                                <div className="w-16 h-16 rounded-[10px] bg-blue-50 flex items-center justify-center text-blue-400 mb-3"><BookOpen className="w-7 h-7" /></div>
+                                <p className="text-sm font-semibold text-gray-700">Nenhum registro ainda</p>
                                 <p className="text-xs text-gray-400 font-medium mt-1">As atualizações da obra aparecerão aqui.</p>
                             </div>
                         ) : (
                             entries.map(item => (
                                 <div key={item.id} onClick={() => setSelectedEntry(item)}
-                                    className="bg-white rounded-2xl p-4 shadow-sm border border-gray-100 flex items-center gap-3 active:scale-[0.98] transition-transform cursor-pointer">
+                                    className="bg-white rounded-[10px] p-4 shadow-sm border border-gray-100 flex items-center gap-3 active:scale-[0.98] transition-transform cursor-pointer">
                                     <div className="w-10 h-10 bg-blue-50 rounded-xl flex items-center justify-center text-blue-500 shrink-0">
                                         <WeatherIcon type={item.weather} />
                                     </div>
                                     <div className="min-w-0 flex-1">
-                                        <p className="text-sm font-black text-gray-900">{new Date(item.date + 'T12:00:00').toLocaleDateString('pt-BR', { day: '2-digit', month: 'short', year: 'numeric' })}</p>
+                                        <p className="text-sm font-semibold text-gray-900">{new Date(item.date + 'T12:00:00').toLocaleDateString('pt-BR', { day: '2-digit', month: 'short', year: 'numeric' })}</p>
                                         <p className="text-xs text-gray-400 font-medium truncate mt-0.5">{item.description}</p>
                                     </div>
                                     <div className="flex items-center gap-2 shrink-0">
                                         {(item.images?.length ?? 0) > 0 && (
-                                            <span className="text-[9px] font-black bg-blue-50 text-blue-500 px-2 py-0.5 rounded-full">{item.images!.length} foto{item.images!.length !== 1 ? 's' : ''}</span>
+                                            <span className="text-xs font-semibold bg-blue-50 text-blue-500 px-2 py-0.5 rounded-full">{item.images!.length} foto{item.images!.length !== 1 ? 's' : ''}</span>
                                         )}
-                                        {item.impediments && <span className="text-[9px] font-black bg-red-50 text-red-500 px-2 py-0.5 rounded-full">Impedimento</span>}
+                                        {item.impediments && <span className="text-xs font-semibold bg-red-50 text-red-500 px-2 py-0.5 rounded-full">Impedimento</span>}
                                         <ChevronRight className="w-4 h-4 text-gray-300" />
                                     </div>
                                 </div>
@@ -3336,31 +3323,26 @@ export const ClientArea: React.FC<ClientAreaProps> = ({ settings, budget, profil
             <div className="animate-in fade-in slide-in-from-bottom-4 duration-300">
                 {/* ══ MOBILE ══ */}
                 <div className="md:hidden -mx-4">
-                    {/* Mini hero */}
-                    <div className="bg-[#E1553C] px-5 pt-4 pb-8">
-                        <h2 className="text-2xl font-black text-white leading-tight">Documentos</h2>
-                        <p className="text-white/80 text-sm font-medium mt-1">Arquivos compartilhados pelo gestor</p>
-                    </div>
-                    {/* Lista */}
-                    <div data-tour="documentos-lista" className="px-4 -mt-3 pb-6 space-y-2">
+                    {/* Sem hero (F2): o título está no cabeçalho do celular. */}
+                    <div data-tour="documentos-lista" className="px-4 pb-6 space-y-2">
                         {gedDocsLoading ? (
                             <div className="text-center py-10">
                                 <p className="text-sm text-gray-400">Carregando...</p>
                             </div>
                         ) : displayDocs.length === 0 ? (
                             <div className="flex flex-col items-center text-center py-10">
-                                <div className="w-16 h-16 rounded-2xl bg-blue-50 flex items-center justify-center text-blue-400 mb-3"><FileText className="w-7 h-7" /></div>
-                                <p className="text-sm font-black text-gray-700 uppercase tracking-tight">Nenhum documento ainda</p>
+                                <div className="w-16 h-16 rounded-[10px] bg-blue-50 flex items-center justify-center text-blue-400 mb-3"><FileText className="w-7 h-7" /></div>
+                                <p className="text-sm font-semibold text-gray-700">Nenhum documento ainda</p>
                                 <p className="text-xs text-gray-400 font-medium mt-1">Os arquivos compartilhados pelo gestor aparecerão aqui.</p>
                             </div>
                         ) : (
                             displayDocs.map((doc) => (
-                                <div key={doc.id} className="bg-white rounded-2xl p-4 shadow-sm border border-gray-100 flex items-center gap-3">
+                                <div key={doc.id} className="bg-white rounded-[10px] p-4 shadow-sm border border-gray-100 flex items-center gap-3">
                                     <div className="w-10 h-10 bg-blue-50 rounded-xl flex items-center justify-center text-blue-500 shrink-0">
                                         <FileText className="w-5 h-5" />
                                     </div>
                                     <div className="min-w-0 flex-1">
-                                        <p className="text-sm font-black text-gray-900 truncate">{doc.nome}</p>
+                                        <p className="text-sm font-semibold text-gray-900 truncate">{doc.nome}</p>
                                         <span className="text-xs font-normal text-blue-600">{doc.categoria || 'Documento'}</span>
                                     </div>
                                     <ActionIconButton kind="download" className="shrink-0" onClick={() => handleDownload(doc)} />
@@ -3550,24 +3532,20 @@ export const ClientArea: React.FC<ClientAreaProps> = ({ settings, budget, profil
         return (
             <div className="space-y-0 -mx-4">
                 {/* ── Gradient Hero ── */}
-                <div data-tour="dashboard-resumo" className="bg-gradient-to-br from-indigo-600 via-indigo-500 to-blue-400 px-5 pt-5 pb-10">
-                    <h2 className="text-2xl font-black text-white leading-tight">
-                        Olá, {clientProfile?.name?.split(' ')[0] || 'bem-vindo'}
-                    </h2>
-                    <p className="text-white/80 text-sm font-medium mt-1">Acompanhe sua obra em tempo real</p>
+                <div data-tour="dashboard-resumo" className="mx-4 bg-white rounded-[10px] border border-gray-100 p-4">
 
                     {/* Balance card flutuante */}
-                    <div className="mt-5 bg-white/15 backdrop-blur-sm rounded-2xl p-4 border border-white/20">
+                    <div className="mt-5 bg-gray-50 rounded-[10px] p-4 border border-gray-100">
                         <div className="grid grid-cols-2 gap-3 mb-3">
                             <div>
-                                <p className="text-[9px] font-black text-white/80 uppercase tracking-widest mb-1">Total Pago</p>
-                                <p className="text-lg font-black text-white">
+                                <p className="text-xs font-semibold text-gray-500 mb-1">Total Pago</p>
+                                <p className="text-lg font-semibold text-gray-900">
                                     R$ {totalPaid.toLocaleString('pt-BR', { minimumFractionDigits: 0 })}
                                 </p>
                             </div>
-                            <div className="border-l border-white/20 pl-3">
-                                <p className="text-[9px] font-black text-white/80 uppercase tracking-widest mb-1">Saldo Restante</p>
-                                <p className="text-lg font-black text-white">
+                            <div className="border-l border-gray-100 pl-3">
+                                <p className="text-xs font-semibold text-gray-500 mb-1">Saldo Restante</p>
+                                <p className="text-lg font-semibold text-gray-900">
                                     R$ {balanceRemaining.toLocaleString('pt-BR', { minimumFractionDigits: 0 })}
                                 </p>
                             </div>
@@ -3575,7 +3553,7 @@ export const ClientArea: React.FC<ClientAreaProps> = ({ settings, budget, profil
                         {enabledTabIds.includes('financeiro') && (
                         <button
                             onClick={() => setActiveTab('financeiro')}
-                            className="w-full py-2.5 bg-white text-[#C24428] rounded-xl text-xs font-black uppercase tracking-widest flex items-center justify-center gap-2 active:scale-95 transition-all"
+                            className="w-full py-2.5 bg-[#FDEDE8] text-[#C24428] rounded-xl text-xs font-semibold flex items-center justify-center gap-2 active:scale-95 transition-all"
                         >
                             <Wallet className="w-3.5 h-3.5" />
                             Ver Financeiro
@@ -3586,20 +3564,20 @@ export const ClientArea: React.FC<ClientAreaProps> = ({ settings, budget, profil
                 </div>
 
                 {/* ── Cards sobrepostos ao gradiente ── */}
-                <div className="px-4 -mt-4 space-y-4">
+                <div className="px-4 mt-4 space-y-4">
                     {/* Card de progresso da obra */}
-                    <div className="bg-white rounded-2xl p-5 shadow-lg border border-gray-100">
+                    <div className="bg-white rounded-[10px] p-5 shadow-lg border border-gray-100">
                         <div className="flex items-start justify-between mb-4">
                             <div>
-                                <p className="text-xs font-black text-gray-400 uppercase tracking-widest">Progresso da Obra</p>
-                                <p className="text-sm font-black text-gray-900 mt-0.5 max-w-[160px] truncate">
+                                <p className="text-xs font-semibold text-gray-400">Progresso da Obra</p>
+                                <p className="text-sm font-semibold text-gray-900 mt-0.5 max-w-[160px] truncate">
                                     {settings.obraPhase || 'Em andamento'}
                                 </p>
                             </div>
                             {daysLeft !== null && (
                                 <div className="text-right bg-indigo-50 rounded-xl px-3 py-1.5 border border-indigo-100">
-                                    <p className="text-base font-black text-indigo-600">{daysLeft}</p>
-                                    <p className="text-[8px] font-black text-indigo-400 uppercase tracking-widest">dias</p>
+                                    <p className="text-base font-semibold text-indigo-600">{daysLeft}</p>
+                                    <p className="text-xs font-semibold text-indigo-400">dias</p>
                                 </div>
                             )}
                         </div>
@@ -3626,8 +3604,8 @@ export const ClientArea: React.FC<ClientAreaProps> = ({ settings, budget, profil
                                     </PieChart>
                                 </ResponsiveContainer>
                                 <div className="absolute inset-0 flex flex-col items-center justify-center">
-                                    <span className="text-xl font-black text-indigo-600 leading-none">{calculatedProgress}%</span>
-                                    <span className="text-[8px] font-black text-gray-400 uppercase tracking-wide mt-0.5">obra</span>
+                                    <span className="text-xl font-semibold text-indigo-600 leading-none">{calculatedProgress}%</span>
+                                    <span className="text-xs font-semibold text-gray-400 mt-0.5">obra</span>
                                 </div>
                             </div>
 
@@ -3636,8 +3614,8 @@ export const ClientArea: React.FC<ClientAreaProps> = ({ settings, budget, profil
                                 {daysPct !== null && (
                                     <div>
                                         <div className="flex justify-between items-center mb-1">
-                                            <span className="text-[9px] font-black text-gray-400 uppercase tracking-widest">Prazo</span>
-                                            <span className="text-[9px] font-black text-indigo-500">{daysPct}%</span>
+                                            <span className="text-xs font-semibold text-gray-400">Prazo</span>
+                                            <span className="text-xs font-semibold text-indigo-500">{daysPct}%</span>
                                         </div>
                                         <div className="w-full bg-indigo-50 rounded-full h-1.5">
                                             <div className="bg-indigo-400 h-1.5 rounded-full" style={{ width: `${daysPct}%` }} />
@@ -3646,8 +3624,8 @@ export const ClientArea: React.FC<ClientAreaProps> = ({ settings, budget, profil
                                 )}
                                 <div>
                                     <div className="flex justify-between items-center mb-1">
-                                        <span className="text-[9px] font-black text-gray-400 uppercase tracking-widest">Financeiro</span>
-                                        <span className="text-[9px] font-black text-emerald-500">{paidPct}%</span>
+                                        <span className="text-xs font-semibold text-gray-400">Financeiro</span>
+                                        <span className="text-xs font-semibold text-emerald-500">{paidPct}%</span>
                                     </div>
                                     <div className="w-full bg-emerald-50 rounded-full h-1.5">
                                         <div className="bg-emerald-400 h-1.5 rounded-full" style={{ width: `${paidPct}%` }} />
@@ -3656,8 +3634,8 @@ export const ClientArea: React.FC<ClientAreaProps> = ({ settings, budget, profil
                                 {plannedProgress > 0 && (
                                     <div>
                                         <div className="flex justify-between items-center mb-1">
-                                            <span className="text-[9px] font-black text-gray-400 uppercase tracking-widest">Planejado</span>
-                                            <span className="text-[9px] font-black text-blue-400">{plannedProgress}%</span>
+                                            <span className="text-xs font-semibold text-gray-400">Planejado</span>
+                                            <span className="text-xs font-semibold text-blue-400">{plannedProgress}%</span>
                                         </div>
                                         <div className="w-full bg-blue-50 rounded-full h-1.5">
                                             <div className="bg-blue-300 h-1.5 rounded-full" style={{ width: `${plannedProgress}%` }} />
@@ -3674,13 +3652,13 @@ export const ClientArea: React.FC<ClientAreaProps> = ({ settings, budget, profil
                             <button
                                 key={tab.id}
                                 onClick={() => setActiveTab(tab.id as typeof activeTab)}
-                                className="flex flex-col items-center gap-2 py-3 px-2 bg-white rounded-2xl shadow-sm border border-gray-100 active:scale-95 transition-all"
+                                className="flex flex-col items-center gap-2 py-3 px-2 bg-white rounded-[10px] shadow-sm border border-gray-100 active:scale-95 transition-all"
                             >
                                 <div className="w-10 h-10 bg-indigo-50 rounded-xl flex items-center justify-center text-indigo-600">
                                     {tab.icon}
                                 </div>
-                                <span className="text-[8px] font-black text-gray-500 uppercase tracking-wide text-center leading-tight line-clamp-1">
-                                    {tab.label.split(' ')[0]}
+                                <span className="text-xs font-semibold text-gray-500 text-center leading-tight line-clamp-1">
+                                    {ROTULO_CURTO_CLIENTE[tab.id]}
                                 </span>
                             </button>
                         ))}
@@ -3688,12 +3666,12 @@ export const ClientArea: React.FC<ClientAreaProps> = ({ settings, budget, profil
 
                     {/* ── Atividade Recente ── */}
                     {recentInsts.length > 0 && (
-                        <div className="bg-white rounded-2xl shadow-sm border border-gray-100 overflow-hidden mb-4">
+                        <div className="bg-white rounded-[10px] shadow-sm border border-gray-100 overflow-hidden mb-4">
                             <div className="flex items-center justify-between px-5 py-4 border-b border-gray-50">
-                                <p className="text-sm font-black text-gray-900">Atividade Recente</p>
+                                <p className="text-sm font-semibold text-gray-900">Atividade Recente</p>
                                 <button
                                     onClick={() => setActiveTab('financeiro')}
-                                    className="flex items-center gap-1 text-xs font-black text-indigo-500 uppercase tracking-widest"
+                                    className="flex items-center gap-1 text-xs font-semibold text-indigo-500"
                                 >
                                     Ver tudo <ArrowRight className="w-3 h-3" />
                                 </button>
@@ -3708,13 +3686,13 @@ export const ClientArea: React.FC<ClientAreaProps> = ({ settings, budget, profil
                                                 <DollarSign className={`w-4 h-4 ${isPaid ? 'text-emerald-500' : isOverdue ? 'text-red-400' : 'text-amber-400'}`} />
                                             </div>
                                             <div className="flex-1 min-w-0">
-                                                <p className="text-xs font-black text-gray-900 truncate">{inst.description}</p>
+                                                <p className="text-xs font-semibold text-gray-900 truncate">{inst.description}</p>
                                                 <p className="text-xs text-gray-400 font-bold mt-0.5">
                                                     {new Date(inst.dueDate + 'T12:00:00').toLocaleDateString('pt-BR')}
                                                 </p>
                                             </div>
                                             <div className="text-right shrink-0">
-                                                <p className="text-sm font-black text-gray-900">
+                                                <p className="text-sm font-semibold text-gray-900">
                                                     R$ {inst.value.toLocaleString('pt-BR', { minimumFractionDigits: 0 })}
                                                 </p>
                                                 <span className={`text-sm font-normal ${isPaid ? 'text-emerald-600' : isOverdue ? 'text-red-500' : 'text-amber-600'}`}>
@@ -3763,22 +3741,16 @@ export const ClientArea: React.FC<ClientAreaProps> = ({ settings, budget, profil
         return (
             <div className="-mx-4 space-y-0">
                 {/* ── Header com donut grande ── */}
-                <div data-tour="financeiro-resumo" className="bg-gradient-to-br from-indigo-600 to-blue-500 px-5 pt-4 pb-8">
-                    <div className="flex items-center gap-3 mb-5">
-                        <button onClick={() => setActiveTab('dashboard')} className="w-8 h-8 bg-white/20 rounded-full flex items-center justify-center text-white">
-                            <ChevronRight className="w-4 h-4 rotate-180" />
-                        </button>
-                        <p className="text-white font-black text-base uppercase tracking-widest">Financeiro</p>
-                    </div>
+                <div data-tour="financeiro-resumo" className="mx-4 bg-white rounded-[10px] border border-gray-100 p-4">
 
                     <div className="flex items-center justify-between">
                         <div>
-                            <p className="text-[9px] font-black text-white/80 uppercase tracking-widest">Valor Total</p>
-                            <p className="text-3xl font-black text-white mt-1">
+                            <p className="text-xs font-semibold text-gray-500">Valor Total</p>
+                            <p className="text-3xl font-semibold text-gray-900 mt-1">
                                 R$ {totalValue.toLocaleString('pt-BR', { minimumFractionDigits: 0 })}
                             </p>
                             {finInfo?.paymentMethod && (
-                                <p className="text-xs text-white/80 font-bold mt-1 uppercase">{finInfo.paymentMethod}</p>
+                                <p className="text-xs text-gray-500 font-bold mt-1">{finInfo.paymentMethod}</p>
                             )}
                         </div>
                         {/* Donut grande */}
@@ -3796,41 +3768,41 @@ export const ClientArea: React.FC<ClientAreaProps> = ({ settings, budget, profil
                                         dataKey="value"
                                         strokeWidth={0}
                                     >
-                                        <Cell fill="#ffffff" />
-                                        <Cell fill="rgba(255,255,255,0.2)" />
+                                        <Cell fill="#E1553C" />
+                                        <Cell fill="#FDEDE8" />
                                     </Pie>
                                 </PieChart>
                             </ResponsiveContainer>
                             <div className="absolute inset-0 flex flex-col items-center justify-center">
-                                <span className="text-2xl font-black text-white leading-none">{paidPct}%</span>
-                                <span className="text-[8px] font-black text-white/80 uppercase tracking-wide mt-0.5">pago</span>
+                                <span className="text-2xl font-semibold text-gray-900 leading-none">{paidPct}%</span>
+                                <span className="text-xs font-semibold text-gray-500 mt-0.5">pago</span>
                             </div>
                         </div>
                     </div>
 
                     {/* Sub-métricas */}
                     <div className="grid grid-cols-2 gap-3 mt-5">
-                        <div className="bg-white/15 rounded-2xl p-3 border border-white/20">
+                        <div className="bg-gray-50 rounded-[10px] p-3 border border-gray-100">
                             <div className="flex items-center gap-2 mb-2">
                                 <CheckCircle2 className="w-3.5 h-3.5 text-emerald-300" />
-                                <p className="text-[9px] font-black text-white/80 uppercase tracking-widest">Parcelas Pagas</p>
+                                <p className="text-xs font-semibold text-gray-500">Parcelas Pagas</p>
                             </div>
-                            <p className="text-lg font-black text-white">{paidInsts.length}</p>
-                            <div className="mt-2 w-full bg-white/20 rounded-full h-1.5">
+                            <p className="text-lg font-semibold text-gray-900">{paidInsts.length}</p>
+                            <div className="mt-2 w-full bg-gray-50 rounded-full h-1.5">
                                 <div className="bg-emerald-300 h-1.5 rounded-full" style={{ width: `${allInsts.length > 0 ? (paidInsts.length / allInsts.length) * 100 : 0}%` }} />
                             </div>
-                            <p className="text-[8px] text-white/80 font-bold mt-1">{paidInsts.length}/{allInsts.length} total</p>
+                            <p className="text-xs text-gray-500 font-bold mt-1">{paidInsts.length}/{allInsts.length} total</p>
                         </div>
-                        <div className="bg-white/15 rounded-2xl p-3 border border-white/20">
+                        <div className="bg-gray-50 rounded-[10px] p-3 border border-gray-100">
                             <div className="flex items-center gap-2 mb-2">
                                 <Clock className="w-3.5 h-3.5 text-amber-300" />
-                                <p className="text-[9px] font-black text-white/80 uppercase tracking-widest">Pendentes</p>
+                                <p className="text-xs font-semibold text-gray-500">Pendentes</p>
                             </div>
-                            <p className="text-lg font-black text-white">{pendingInsts.length}</p>
-                            <div className="mt-2 w-full bg-white/20 rounded-full h-1.5">
+                            <p className="text-lg font-semibold text-gray-900">{pendingInsts.length}</p>
+                            <div className="mt-2 w-full bg-gray-50 rounded-full h-1.5">
                                 <div className="bg-amber-300 h-1.5 rounded-full" style={{ width: `${allInsts.length > 0 ? (pendingInsts.length / allInsts.length) * 100 : 0}%` }} />
                             </div>
-                            <p className="text-[8px] text-white/80 font-bold mt-1">
+                            <p className="text-xs text-gray-500 font-bold mt-1">
                                 R$ {(totalValue - totalPaid).toLocaleString('pt-BR', { minimumFractionDigits: 0 })} restante
                             </p>
                         </div>
@@ -3838,15 +3810,14 @@ export const ClientArea: React.FC<ClientAreaProps> = ({ settings, budget, profil
                 </div>
 
                 {/* ── Tabs Detalhe / Histórico ── */}
-                <div className="-mt-3 mx-4">
-                    <div className="bg-white rounded-2xl shadow-lg border border-gray-100 overflow-hidden">
+                <div className="mt-4 mx-4">
+                    <div className="bg-white rounded-[10px] shadow-lg border border-gray-100 overflow-hidden">
                         <div className="flex border-b border-gray-100">
                             {(['detalhe', 'historico'] as const).map(t => (
                                 <button
                                     key={t}
                                     onClick={() => setMobileFinTab(t)}
-                                    className={`flex-1 py-3.5 text-xs font-black uppercase tracking-widest transition-all
-                                        ${mobileFinTab === t ? 'text-indigo-600 border-b-2 border-indigo-600' : 'text-gray-400'}`}
+                                    className={`flex-1 py-3.5 text-xs font-semibold transition-all ${mobileFinTab === t ? 'text-indigo-600 border-b-2 border-indigo-600' : 'text-gray-400'}`}
                                 >
                                     {t === 'detalhe' ? 'Parcelas' : 'Histórico'}
                                 </button>
@@ -3858,7 +3829,7 @@ export const ClientArea: React.FC<ClientAreaProps> = ({ settings, budget, profil
                                 {allInsts.length === 0 ? (
                                     <div className="flex flex-col items-center py-12 text-gray-300">
                                         <DollarSign className="w-10 h-10 mb-3" />
-                                        <p className="text-xs font-black uppercase tracking-widest">Nenhuma parcela</p>
+                                        <p className="text-xs font-semibold">Nenhuma parcela</p>
                                     </div>
                                 ) : [...allInsts].sort((a, b) => new Date(a.dueDate).getTime() - new Date(b.dueDate).getTime()).map(inst => {
                                     const isPaid = inst.status === 'PAID';
@@ -3869,13 +3840,13 @@ export const ClientArea: React.FC<ClientAreaProps> = ({ settings, budget, profil
                                                 <DollarSign className={`w-4 h-4 ${isPaid ? 'text-emerald-500' : isOverdue ? 'text-red-400' : 'text-amber-400'}`} />
                                             </div>
                                             <div className="flex-1 min-w-0">
-                                                <p className="text-xs font-black text-gray-900 truncate">{inst.description}</p>
+                                                <p className="text-xs font-semibold text-gray-900 truncate">{inst.description}</p>
                                                 <p className="text-xs text-gray-400 font-bold mt-0.5">
                                                     Venc. {new Date(inst.dueDate + 'T12:00:00').toLocaleDateString('pt-BR')}
                                                 </p>
                                             </div>
                                             <div className="text-right shrink-0">
-                                                <p className="text-sm font-black text-gray-900">
+                                                <p className="text-sm font-semibold text-gray-900">
                                                     R$ {inst.value.toLocaleString('pt-BR', { minimumFractionDigits: 0 })}
                                                 </p>
                                                 <span className={`inline-block mt-0.5 text-sm font-normal ${isPaid ? 'text-emerald-600' : isOverdue ? 'text-red-500' : 'text-amber-600'}`}>
@@ -3893,13 +3864,13 @@ export const ClientArea: React.FC<ClientAreaProps> = ({ settings, budget, profil
                                 {chartData.length < 2 ? (
                                     <div className="flex flex-col items-center py-12 text-gray-300">
                                         <TrendingUp className="w-10 h-10 mb-3" />
-                                        <p className="text-xs font-black uppercase tracking-widest">Histórico insuficiente</p>
+                                        <p className="text-xs font-semibold">Histórico insuficiente</p>
                                     </div>
                                 ) : (
                                     <>
                                         <div className="flex items-center justify-between mb-4">
-                                            <p className="text-xs font-black text-gray-900">Pagamentos por Mês</p>
-                                            <span className="text-[9px] font-black text-gray-400 uppercase tracking-widest">Últimos 6 meses</span>
+                                            <p className="text-xs font-semibold text-gray-900">Pagamentos por Mês</p>
+                                            <span className="text-xs font-semibold text-gray-400">Últimos 6 meses</span>
                                         </div>
                                         <ResponsiveContainer width="100%" height={160}>
                                             <AreaChart data={chartData} margin={{ top: 5, right: 0, left: 0, bottom: 0 }}>
@@ -3928,8 +3899,8 @@ export const ClientArea: React.FC<ClientAreaProps> = ({ settings, budget, profil
                                                 { label: 'Pendentes', value: `${pendingInsts.length} parcelas`, color: 'text-amber-500' },
                                             ].map(item => (
                                                 <div key={item.label} className="bg-gray-50 rounded-xl p-3 text-center">
-                                                    <p className={`text-sm font-black ${item.color}`}>{item.value}</p>
-                                                    <p className="text-[9px] font-black text-gray-400 uppercase tracking-widest mt-1">{item.label}</p>
+                                                    <p className={`text-sm font-semibold ${item.color}`}>{item.value}</p>
+                                                    <p className="text-xs font-semibold text-gray-400 mt-1">{item.label}</p>
                                                 </div>
                                             ))}
                                         </div>
@@ -4835,18 +4806,15 @@ export const ClientArea: React.FC<ClientAreaProps> = ({ settings, budget, profil
                         {desktopTabsBar}
                         {/* ══ MOBILE ══ */}
                         <div className="md:hidden -mx-4">
-                            <div className="bg-[#E1553C] px-5 pt-4 pb-8">
-                                <h2 className="text-2xl font-black text-white leading-tight">Suporte</h2>
-                                <p className="text-white/80 text-sm font-medium mt-1">Assistência e pós-obra</p>
-                            </div>
-                            <div className="px-4 -mt-3 pb-6">
-                                <div className="bg-white rounded-2xl p-6 shadow-sm border border-gray-100 flex flex-col items-center text-center">
-                                    <div className="w-14 h-14 bg-blue-50 rounded-2xl flex items-center justify-center text-blue-500 mb-4">
+                            {/* Sem hero (F2): o título está no cabeçalho do celular. */}
+                            <div className="px-4 pb-6">
+                                <div className="bg-white rounded-[10px] p-6 shadow-sm border border-gray-100 flex flex-col items-center text-center">
+                                    <div className="w-14 h-14 bg-blue-50 rounded-[10px] flex items-center justify-center text-blue-500 mb-4">
                                         <ShieldCheck className="w-7 h-7" />
                                     </div>
-                                    <p className="text-sm font-black text-gray-700 uppercase tracking-tight mb-2">Assistência e Pós-Obra</p>
+                                    <p className="text-sm font-semibold text-gray-700 mb-2">Assistência e Pós-Obra</p>
                                     <p className="text-xs text-gray-400 font-medium max-w-[260px]">Disponível após a entrega das chaves para abertura de chamados técnicos e garantia.</p>
-                                    <span className="mt-4 px-4 py-2 bg-gray-100 text-gray-400 rounded-xl text-xs font-black uppercase tracking-widest">Em breve</span>
+                                    <span className="mt-4 px-4 py-2 bg-gray-100 text-gray-400 rounded-xl text-xs font-semibold">Em breve</span>
                                 </div>
                             </div>
                         </div>

@@ -6,6 +6,7 @@ import PlanoContasSelect, { PlanoContasOption } from './PlanoContasSelect';
 import { useWritableOrganizations } from '../hooks/useOrgContext';
 import { contractService, type PreviaMoverContratoOrganizacao } from '../services/contractService';
 import { financialRegistryService } from '../services/financialRegistryService';
+import { avisosDeAprovacao } from '../utils/moverContratoAprovacoes';
 
 /**
  * Mover o contrato para outra organização, levando tudo (pedido de 25/10/2026,
@@ -194,6 +195,18 @@ export const MoverContratoOrganizacaoModal: React.FC<Props> = ({ open, onClose, 
                                 organização atual — foram emitidos em nome dela, com a numeração dela.
                             </p>
                         )}
+                    </div>
+                )}
+
+                {previa && previa.impedimentos.length === 0 && avisosDeAprovacao(previa).length > 0 && (
+                    <div className="flex gap-3 rounded-[10px] border border-amber-200 bg-amber-50 p-4 text-sm text-amber-800">
+                        <AlertTriangle className="w-4 h-4 shrink-0 mt-0.5" />
+                        <div className="space-y-1">
+                            <p>A aprovação vale na organização em que foi dada. Em {nomeDestino || 'destino'}:</p>
+                            <ul className="list-disc pl-4 space-y-0.5">
+                                {avisosDeAprovacao(previa).map(l => <li key={l}>{l}</li>)}
+                            </ul>
+                        </div>
                     </div>
                 )}
 

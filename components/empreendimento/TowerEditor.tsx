@@ -20,6 +20,7 @@
 import React from 'react';
 import { Plus, Loader2, Building, HardHat, Check, X, MoveHorizontal, MapPin, Home, Mountain, LayoutGrid, Trees, Download, Upload } from 'lucide-react';
 import { TabsBar, type TabsBarItem } from '../ui/TabsBar';
+import { ResumoDoEscopo } from '../ui/ResumoDoEscopo';
 import { pavimentosDaTorre, ORIGEM_DOS_PAVIMENTOS } from '../../utils/empreendimentoPavimentosDaTorre';
 import { usePersistedState } from '../ui/TableUtils';
 import { haPendenciaDeSaida, CONFIRMAR_SAIDA } from '../../lib/guardaDeSaida';
@@ -420,28 +421,21 @@ export const TowerEditor: React.FC<Props> = ({ empreendimentoId, organizationId,
     const daTorre = variasTorres
       ? areasDe(unitsByTower[torreAtual.id] ?? [], areaComumDe(a => a.tower_id === torreAtual.id))
       : geral;
-    const item = (valor: string, rotulo: string, cor: string, title?: string) => (
-      <span className="whitespace-nowrap" title={title}>
-        <span className={`font-semibold tabular-nums ${cor}`}>{valor}</span> <span className="text-gray-600">{rotulo}</span>
-      </span>
-    );
     return (
-      <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-sm" data-testid="resumo-da-torre">
-        {item(String(daTorre.n), daTorre.n === 1 ? 'unidade' : 'unidades', 'text-gray-900')}
-        <span aria-hidden="true" className="text-gray-300">·</span>
-        {item(m2(daTorre.priv), 'privativa', 'text-blue-700')}
-        <span aria-hidden="true" className="text-gray-300">·</span>
-        {item(m2(daTorre.comum), 'comum', 'text-violet-700',
-          variasTorres ? 'Das áreas comuns desta torre (aba Áreas comuns), sem as vendáveis' : 'Das áreas comuns cadastradas (aba Áreas comuns), sem as vendáveis')}
-        <span aria-hidden="true" className="text-gray-300">·</span>
-        {item(m2(daTorre.total), 'total', 'text-emerald-700', 'Área privativa das unidades + área comum da aba Áreas comuns')}
-        {variasTorres && (
-          <span className="text-gray-500 whitespace-nowrap" data-testid="total-geral"
-            title="Todas as torres; a área total inclui as áreas comuns do empreendimento (sem torre)">
-            de {geral.n} unidades e {m2(geral.total)} no total ({towers.length} torres)
-          </span>
+      <ResumoDoEscopo
+        data-testid="resumo-da-torre"
+        itens={[
+          { valor: String(daTorre.n), rotulo: daTorre.n === 1 ? 'unidade' : 'unidades' },
+          { valor: m2(daTorre.priv), rotulo: 'privativa', cor: 'text-blue-700' },
+          { valor: m2(daTorre.comum), rotulo: 'comum', cor: 'text-violet-700',
+            titulo: variasTorres ? 'Das áreas comuns desta torre (aba Áreas comuns), sem as vendáveis' : 'Das áreas comuns cadastradas (aba Áreas comuns), sem as vendáveis' },
+          { valor: m2(daTorre.total), rotulo: 'total', cor: 'text-emerald-700', titulo: 'Área privativa das unidades + área comum da aba Áreas comuns' },
+        ]}
+        complementoTitulo="Todas as torres; a área total inclui as áreas comuns do empreendimento (sem torre)"
+        complemento={variasTorres && (
+          <span data-testid="total-geral">de {geral.n} unidades e {m2(geral.total)} no total ({towers.length} torres)</span>
         )}
-      </div>
+      />
     );
   })();
 
@@ -453,7 +447,7 @@ export const TowerEditor: React.FC<Props> = ({ empreendimentoId, organizationId,
       {/* Terreno — dado do empreendimento (não de uma torre), 1 por empreendimento. Mora em TerrenoSecao desde
           09/11/2026 (a Visão Geral e a aba de unidade única usam a mesma). */}
       {aba === 'terreno' && empreendimento && (
-        <TerrenoSecao empreendimentoId={empreendimentoId} empreendimento={empreendimento} onTerrenoSaved={onTerrenoSaved} somenteLeitura={somenteLeitura} />
+        <TerrenoSecao naSubAba empreendimentoId={empreendimentoId} empreendimento={empreendimento} onTerrenoSaved={onTerrenoSaved} somenteLeitura={somenteLeitura} />
       )}
 
       {/* Unidades — uma torre por vez: com 200 unidades por torre, as tabelas empilhadas viravam uma página sem fim. */}

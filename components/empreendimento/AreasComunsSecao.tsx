@@ -11,12 +11,12 @@
 // pavimento-modelo) vem sozinha; digitar outra grava como manual (`utils/empreendimentoElevacao.ts`). A lista também
 // sobe para o pai (`onAreasChange`): os totais da aba Unidades e do card da torre usam a área comum daqui.
 import React from 'react';
-import { Plus, Loader2, Trees, ArrowLeftRight, ArrowUpDown, Layers, Users, Split, AlertCircle, Download, Upload } from 'lucide-react';
+import { Plus, Loader2, Trees, Split, AlertCircle, Download, Upload } from 'lucide-react';
 import { saveAs } from 'file-saver';
 import StandardTable, { type StandardTableColumn } from '../ui/StandardTable';
 import ActionIconButton from '../ui/ActionIconButton';
 import Button from '../ui/Button';
-import { KpiCard } from '../ui/KpiCard';
+import { ResumoDoEscopo } from '../ui/ResumoDoEscopo';
 import { Sheet, SheetHeader, SheetTitle, SheetDescription, SheetPanel, SheetFooter } from '../ui/sheet';
 import { useConfirm } from '../ui/confirm';
 import { useToast } from '../../hooks/useToast';
@@ -163,6 +163,7 @@ export const AreasComunsSecao: React.FC<Props> = ({ empreendimentoId, towers, fl
   // ── Totais (acima da tabela, guia §6.14) — da escolha do seletor (29/11/2026) ──
   const total = (lista: EmpreendimentoCommonArea[], filtro: (a: EmpreendimentoCommonArea) => boolean = () => true) =>
     lista.filter(a => !a.is_vendavel && filtro(a)).reduce((s, a) => s + areaTotalDaAreaComum(a, pavimentos), 0);
+  const m2 = (v: number) => (v > 0 ? `${fmt(v)} m²` : '—');
   const totalHorizontal = total(areasDoEscopo, a => a.category === 'CIRCULACAO_HORIZONTAL');
   const totalVertical = total(areasDoEscopo, a => a.category === 'CIRCULACAO_VERTICAL');
   const totalOutras = total(areasDoEscopo, a => a.category !== 'CIRCULACAO_HORIZONTAL' && a.category !== 'CIRCULACAO_VERTICAL');
@@ -388,26 +389,30 @@ export const AreasComunsSecao: React.FC<Props> = ({ empreendimentoId, towers, fl
   );
 
   return (
-    <section className="rounded-[10px] border border-gray-200 bg-white p-3 space-y-3" aria-label="Áreas comuns" data-testid="secao-areas-comuns">
-      <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-3">
-        <KpiCard label="Circulação horizontal" value={totalHorizontal > 0 ? `${fmt(totalHorizontal)} m²` : '—'} sub="Hall, corredor" icon={<ArrowLeftRight />} color="sky" />
-        <KpiCard label="Circulação vertical" value={totalVertical > 0 ? `${fmt(totalVertical)} m²` : '—'} sub="Escada, elevador, shaft" icon={<ArrowUpDown />} color="indigo" />
-        <KpiCard label="Demais áreas comuns" value={totalOutras > 0 ? `${fmt(totalOutras)} m²` : '—'} sub="Lazer, técnica, garagem…" icon={<Layers />} color="emerald" />
-        <KpiCard
-          label="Área comum nas unidades"
-          value={totalNasUnidades > 0 ? `${fmt(totalNasUnidades)} m²` : '—'}
-          sub={previstoNasUnidades > 0 && diferenca !== 0 ? `${diferenca > 0 ? 'Faltam' : 'Sobram'} ${fmt(Math.abs(diferenca))} m² do rateio` : escopo === DO_EMPREENDIMENTO ? 'Soma de todas as unidades' : 'Soma das unidades da torre'}
-          icon={<Users />}
-          color={previstoNasUnidades > 0 && diferenca !== 0 ? 'amber' : 'violet'}
+    // Hierarquia das barras (29/11/2026, guia §19.1.1): sem caixa própria (o card é o da aba Torres & Unidades);
+    // seletor de torre PRIMEIRO e o resumo dele na mesma linha, em texto — antes eram 4 cards acima do seletor
+    // (o número antes do controle que o define).
+    <section className="space-y-3" aria-label="Áreas comuns" data-testid="secao-areas-comuns">
+      <div className="flex flex-wrap items-center gap-x-5 gap-y-2" data-testid="escopo-de-areas-comuns">
+        {/* Como em Unidades: só com mais de uma opção. */}
+        {opcoesDeTorre.length > 1 && <SeletorDeTorre opcoes={opcoesDeTorre} valor={escopo} onTrocar={setTorreEscolhida} />}
+        <ResumoDoEscopo
+          data-testid="resumo-de-areas-comuns"
+          itens={[
+            { valor: m2(totalHorizontal), rotulo: 'circulação horizontal', cor: 'text-sky-700', titulo: 'Hall, corredor' },
+            { valor: m2(totalVertical), rotulo: 'circulação vertical', cor: 'text-indigo-700', titulo: 'Escada, elevador, shaft' },
+            { valor: m2(totalOutras), rotulo: 'demais', cor: 'text-emerald-700', titulo: 'Lazer, técnica, garagem…' },
+            { valor: m2(totalNasUnidades), rotulo: 'nas unidades', cor: 'text-violet-700',
+              titulo: escopo === DO_EMPREENDIMENTO ? 'Área comum gravada nas unidades — soma de todas as unidades' : 'Área comum gravada nas unidades — soma das unidades da torre' },
+          ]}
+          aviso={previstoNasUnidades > 0 && diferenca !== 0
+            ? `${diferenca > 0 ? 'Faltam' : 'Sobram'} ${fmt(Math.abs(diferenca))} m² do rateio` : undefined}
         />
       </div>
       <p className="text-xs text-gray-500">
         A área informada é a de um andar do pavimento escolhido e multiplica pelas repetições dele. Área vendável não entra
         nos totais nem no rateio. O rateio é proporcional à área privativa; o oficial de cartório continua sendo o da NBR 12721.
       </p>
-
-      {/* Como em Unidades: só com mais de uma opção. */}
-      {opcoesDeTorre.length > 1 && <SeletorDeTorre opcoes={opcoesDeTorre} valor={escopo} onTrocar={setTorreEscolhida} />}
 
       {erroAoCarregar ? (
         <div role="alert" className="flex items-center gap-2 text-sm text-red-700">

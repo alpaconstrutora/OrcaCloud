@@ -2612,14 +2612,20 @@ diferença visual entre os níveis. As duas barras de abas usavam o mesmo trilho
 borda pareciam botões. O seletor de torre (filtro) era azul sólido, mais forte que as duas barras de navegação.
 Mais 4 bordas aninhadas.
 
-**Em teste nesta tela.** A propagação para o app é decisão do usuário depois de ver o resultado.
+**Onde já vale (29/11/2026, "Propague o mesmo para as demais abas do Empreendimentos"):** as sub-abas de
+Torres & Unidades: **Unidades** e **Áreas comuns** (seletor de torre → `ResumoDoEscopo`; Áreas comuns perdeu os 4
+cards que vinham ANTES do seletor), **Terreno** (`TerrenoSecao naSubAba`: sem caixa e sem o título que a sub-aba já
+mostra; na Visão Geral e na unidade única a seção segue com os dois), **Torres** e **Vista da janela** (sem caixa).
+As outras abas do Empreendimento (Mapa Regulatório, Espelho de Vendas, Documentos, Vinculações, Sincronização,
+Histórico) **não têm segundo nível nem seletor de escopo**: seguem a ANATOMIA (KPIs em grade §4 → tabela), sem
+mudança. Fora do Empreendimento, a propagação é decisão do usuário.
 
 | Papel da faixa | Forma | Componente |
 |---|---|---|
 | Navegação nível 1 | trilho cinza + aba ativa branca, com ícone (§19.1) | `TabsBar` |
 | Navegação nível 2 (aba dentro de aba) | **sublinhado**: linha de base `border-gray-200`, aba ativa `border-b-2` azul, **sem ícone, sem trilho, sem card**; inativa `text-gray-600` (AA) | `TabsBar nivel={2}` |
 | Escopo (qual torre, qual período…) | botões neutros: ativo `border-gray-400 bg-gray-100 text-gray-900 font-semibold`, `aria-pressed`. **Nunca azul sólido**: azul sólido é a ação primária (§17) | `SeletorDeTorre` |
-| Resumo numérico do escopo | **texto** na MESMA linha, DEPOIS do escopo: valor `font-semibold tabular-nums` na cor semântica (tom 700), rótulo `text-gray-600`, separador `·`; o total geral vem por último, em `text-gray-500`, como complemento | inline na tela |
+| Resumo numérico do escopo | **texto** na MESMA linha, DEPOIS do escopo: valor `font-semibold tabular-nums` na cor semântica (tom 700), rótulo `text-gray-600`, separador `·`; `aviso` em âmbar; o total geral vem por último, em `text-gray-500`, como complemento | `ResumoDoEscopo` (`components/ui/ResumoDoEscopo.tsx`) |
 
 - ✅ **O número segue o escopo** (pedido confirmado pelo usuário em 29/11/2026). Com Torre B escolhida, o resumo é
   o da Torre B; "de 41 unidades e 4.952 m² no total (2 torres)" fecha a linha. Com uma torre só, não há seletor nem
@@ -2637,12 +2643,15 @@ Mais 4 bordas aninhadas.
 <TabsBar nivel={2} tabs={abas} value={aba} onChange={setAba} />
 <div className="flex flex-wrap items-center gap-x-5 gap-y-2">
   <SeletorDeTorre … />
-  <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-sm">
-    <span><span className="font-semibold tabular-nums text-gray-900">26</span> <span className="text-gray-600">unidades</span></span>
-    <span aria-hidden="true" className="text-gray-300">·</span>
-    {/* … privativa (blue-700), comum (violet-700), total (emerald-700) */}
-    <span className="text-gray-500">de 41 unidades e 4.952 m² no total (2 torres)</span>
-  </div>
+  <ResumoDoEscopo
+    itens={[
+      { valor: '26', rotulo: 'unidades' },
+      { valor: '2.616 m²', rotulo: 'privativa', cor: 'text-blue-700' },
+      { valor: '2.616 m²', rotulo: 'total', cor: 'text-emerald-700', titulo: 'Privativa + comum' },
+    ]}
+    aviso="Faltam 880 m² do rateio"                          {/* opcional, âmbar */}
+    complemento="de 41 unidades e 4.952 m² no total (2 torres)"  {/* opcional, cinza */}
+  />
 </div>
 ```
 

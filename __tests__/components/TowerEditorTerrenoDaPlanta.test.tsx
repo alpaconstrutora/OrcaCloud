@@ -6,7 +6,7 @@
  * quando não há planta para comparar.
  */
 import React from 'react';
-import { fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { describe, expect, it, vi, beforeEach, onTestFinished } from 'vitest';
 import type { TerrenoDaPlanta } from '../../services/blueprintTerrenoDaPlanta';
 
@@ -122,6 +122,9 @@ describe('Torres & Unidades › Terreno e Torres em sub-abas (28/10/2026 blocos 
     montar();
     const terreno = await screen.findByTestId('secao-terreno');
     expect(terreno).toHaveAttribute('aria-label', 'Terreno');
+    // Na sub-aba (guia §19.1.1): sem caixa própria e sem repetir o título que a sub-aba ativa já mostra.
+    expect(terreno.className).not.toContain('border');
+    expect(within(terreno).queryByRole('heading', { name: 'Terreno' })).not.toBeInTheDocument();
     expect(screen.queryByTestId('secao-torres')).not.toBeInTheDocument();
     abrirAba('Torres');
     const torres = await screen.findByTestId('secao-torres');

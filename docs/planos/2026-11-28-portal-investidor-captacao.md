@@ -142,7 +142,7 @@ Cada achado da avaliação tem item. Nada fica só na conversa.
 
 ## Itens
 
-Status em 29/11/2026 (fim da noite): **23 de 34 fechados** — 2, 3, 4, 6–16, 18–25, 27 (o 27 virou os itens 31–34; até a revisão de 29/11 a contagem dizia 21 com 20 itens na lista).
+Status em 29/11/2026 (fim da noite): **24 de 34 fechados** — 2, 3, 4, 6–16, 18–27 (o 27 virou os itens 31–34; até a revisão de 29/11 a contagem dizia 21 com 20 itens na lista).
 - Decisões de 29/11 no ar: PR #846 (13c458e) — 17, 25 e a caixa alta; PR #848 (5c12f1d) — 21, 26, 28. As duas
   migrations (`aplicar_20271129990000`, `aplicar_20271129991000`) aplicadas com o "sim" do usuário e conferidas no
   banco (colunas, tabela `investor_portal_acessos` com RLS, permissões das funções iguais).
@@ -154,8 +154,8 @@ Status em 29/11/2026 (fim da noite): **23 de 34 fechados** — 2, 3, 4, 6–16, 
   7, 16 e o avanço medido do 23 · investigações (PR #831, bf478e7): 15, 18, 20, 22, 23, 24 — o 15 fechado com a
   Edge publicada e o dado duplicado apagado.
 - Achado no item 30 e corrigido: "Configurar abas visíveis do investidor" (PRs #833, #835, #838 — ver item 30).
-- **Abertos (11):** 1 e 5 (dados do usuário); 17 (texto final do jurídico); 26 (link vencido: falta teste/conferência
-  da tela); 28 (barra "R$ X de R$ Y" depende de cadastrar a SPE do Garden — `spe_entities` vazia); 29 (sessão do
+- **Abertos (10):** 1 e 5 (dados do usuário; o 1.6 investigado em 29/11 — ver o item); 17 (texto final do
+  jurídico); 28 (barra "R$ X de R$ Y" depende de cadastrar a SPE do Garden — `spe_entities` vazia); 29 (sessão do
   tour); 30 (pontos 2 e 3 com o usuário); 31–34 (cada um com plano próprio).
 - **Decisões soltas, fechadas em 29/11:** (a) caixa alta do `StatusPill`/`Th` tirada no kit — todos os portais (item
   10); (b) comunicado 05/2026 f18e9ebb apagado; (c) os dois PDFs no storage apagados.
@@ -178,6 +178,13 @@ Pontos a decidir/corrigir (cada um visto na tela do investidor):
   observação e, havendo, documento no Data Room;
 - 1.6 fase do Garden × obra ligada (avanço 5,4% "Fundação e Subsolo", custo realizado R$ 1.562, status
   "Viabilidade") — a obra ligada é a certa?
+  **Investigado (29/11, conferido no banco):** a obra ligada é a certa — a vitrine usa a "Obra vinculada" do
+  Empreendimento (Empreendimentos › 011 - Garden Cambuhy › Editar › Obra vinculada), que é a OBRA "Garden Cambuhy"
+  (ddcdbec3), a única obra com esse nome (as outras três "Garden" são PLANEJAMENTO, DIARIO e ORCAMENTO). O 5,4% e a
+  fase já saíram (item 23): o avanço mostrado é o medido, 23,8%. **Sobram dois dados do usuário:** (a) o status
+  "Viabilidade" é o campo Status em Oportunidades › Editar — com a obra a 23,8%, trocar se for o caso; (b) o custo
+  realizado (R$ 1.562) é só o conciliado na obra — se o terreno já foi pago, o lançamento não está nessa obra
+  (conferir com o financeiro).
 - 1.7 ticket mínimo — ✅ R$ 500.000, cadastrado pelo usuário em 29/11 (Oportunidades › Editar);
 - 1.8 galeria: "Vista — Torre B" repetida; imagem "NG ARCHITECTS / BATHROOMS / 3 FLOORS" (direito de uso); plantas
   repetidas (Tipo 1/3/4, Tipo 7/8); falta fachada/perspectiva real do Garden;
@@ -635,7 +642,7 @@ título (não quebra). O PDF já usava o nome do estudo ("Garden Cambuhy").
 **Fecho (29/11):** migration aplicada com o "Sim, aplicar" do usuário; no print do link do Tiago a lista mostra
 "Garden Cambuhy". Detalhe, capa e simulador usam a mesma função (teste `PortalInvestidorNomeEAviso.test.tsx`).
 
-### 26. Link do investidor: validade e registro de acesso — 🔧 no ar (PR #848); falta conferir o link vencido
+### 26. Link do investidor: validade e registro de acesso — ✅ feito (PR #848 + teste da entrada, 29/11)
 
 **O que muda:** `investor_portal_tokens` já tem `expires_at` e `last_used_at` (`services/investorPortalTokenService.ts`).
 Decidir: prazo padrão do link de captação, se o investidor vê a validade, e se cada abertura fica registrada (hoje só
@@ -655,6 +662,10 @@ Organização › Investidores › link do portal: "Aberturas do link" (as últi
 16:35); no print do usuário, "válido até 08/02/2027". **Falta:** o critério "link vencido é recusado com mensagem
 clara" — a RPC devolve `reason: 'expired'` e a tela tem a mensagem, mas não há teste da tela nem conferência com um
 link vencido.
+**Fecho (29/11):** a entrada do link saiu do `App.tsx` para `components/investor/portal/InvestorPortalTokenGate.tsx`
+(sem mudar comportamento) e ganhou teste (`__tests__/components/InvestorPortalTokenGate.test.tsx`): vencido → "Este
+link venceu em 20/11/2026"; revogado → "Link inválido ou expirado", sem data; válido → a casca recebe a validade;
+login por e-mail → sem validade, com "Sair". Prova contrária: sem o ramo do vencido, o teste falha (1 de 4).
 
 ### 27. Seções novas de captação — ✅ decidido (29/11): viraram os itens 31–34
 

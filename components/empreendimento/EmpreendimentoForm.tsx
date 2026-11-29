@@ -7,8 +7,8 @@
 //     seções com título, rótulo em cima, campo h-9, um Salvar que não fecha a tela (§25) e Ctrl+S.
 //     Plano: docs/planos/2026-11-21-empreendimento-visao-geral-objetivo.md.
 // Os campos são os mesmos nas duas: um formulário só, para não haver duas portas para o mesmo dado.
-// O terreno da Visão Geral é a `TerrenoSecao` (a mesma da aba Torres), montada pela ficha — é ela
-// que trava o campo que vem da Planta Inteligente.
+// O terreno NÃO está na Visão Geral desde 29/11/2026 ("remover painel terreno, está duplicado na aba Torres e
+// Unidades"): mora na sub-aba Terreno de Torres & Unidades (ou na aba Unidade/Lote da unidade única).
 import React from 'react';
 import { Loader2, Building2, AlertCircle, FileText, Landmark, MapPin, BarChart3, Link2 } from 'lucide-react';
 import { Sheet, SheetHeader, SheetTitle, SheetDescription, SheetPanel, SheetFooter } from '../ui/sheet';
@@ -48,8 +48,6 @@ interface Props {
   duplicateFrom?: Empreendimento | null;
   onClose?: () => void;
   onSaved: (e: Empreendimento) => void;
-  /** Embutido: a seção Terreno (TerrenoSecao), montada pela ficha logo abaixo do Endereço. */
-  terreno?: React.ReactNode;
 }
 
 const STATUS_OPTIONS: { value: EmpreendimentoStatus; label: string }[] = [
@@ -89,7 +87,7 @@ const Campo: React.FC<{ rotulo: string; htmlFor?: string; className?: string; aj
   </div>
 );
 
-export const EmpreendimentoForm: React.FC<Props> = ({ organizationId, modo = 'painel', editing: editingProp, duplicateFrom, onClose, onSaved, terreno }) => {
+export const EmpreendimentoForm: React.FC<Props> = ({ organizationId, modo = 'painel', editing: editingProp, duplicateFrom, onClose, onSaved }) => {
   const embutido = modo === 'embutido';
   // Editar só existe embutido (Visão Geral). O painel é Novo ou Duplicar.
   const editing = embutido ? (editingProp ?? null) : null;
@@ -575,7 +573,6 @@ export const EmpreendimentoForm: React.FC<Props> = ({ organizationId, modo = 'pa
           </div>
           {secoes}
         </form>
-        {terreno}
         {aviso}
       </div>
     );

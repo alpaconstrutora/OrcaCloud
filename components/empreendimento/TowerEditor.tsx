@@ -6,21 +6,22 @@
 //
 // Estrutura em SUB-ABAS desde 25/11/2026 ("tela longa com tabela em cima de tabela" —
 // docs/planos/2026-11-25-torres-unidades-sub-abas.md; antes, docs/planos/2026-10-14-torres-unidades-reorganizacao.md):
-//   Terreno         — <TerrenoSecao> (a mesma da Visão Geral e da aba de unidade única)
-//   Torres          — "Nova torre" + cards (o card abre os Pavimentos) · distância entre torres · total geral
+//   Terreno         — <TerrenoSecao> (a mesma da aba de unidade única; saiu da Visão Geral em 29/11/2026)
+//   Torres          — seletor + resumo da torre (pavimentos, áreas) + ações + "Nova torre" · Pavimentos · distância entre torres
 //   Unidades        — seletor de torre + <UnitEditor> de UMA torre
 //   Áreas comuns    — <AreasComunsSecao>: circulação vertical/horizontal e demais, rateio nas unidades (28/11/2026);
 //                     logo depois de Unidades desde 29/11/2026
 //   Vista da janela — seletor de torre + <VistasDaTorreSecao>
-//   Tipologias      — Plantas por tipologia + Decorado por tipologia
+//   Tipologias      — seletor de torre + Plantas por tipologia
+//   Decorado        — seletor de torre + Decorado por tipologia (sub-aba própria desde 29/11/2026)
 // A área comum dos totais (Total geral, card da torre) é a da aba Áreas comuns, não a soma de `common_area` das
 // unidades (29/11/2026, "a totalização deve considerar os dados desta aba").
 // Sem o empreendimento em mãos (estudos), só Torres e Unidades. Pavimentos e unidades de todas as torres são
 // carregados aqui (antes, só ao abrir a torre): cada aba precisa deles sem passar pelas outras.
 import React from 'react';
-import { Plus, Loader2, Building, HardHat, Check, X, MoveHorizontal, MapPin, Home, Mountain, LayoutGrid, Trees, Download, Upload } from 'lucide-react';
+import { Plus, Loader2, Building, HardHat, Check, X, MoveHorizontal, MapPin, Home, Mountain, LayoutGrid, Sofa, Trees, Download, Upload } from 'lucide-react';
 import { TabsBar, type TabsBarItem } from '../ui/TabsBar';
-import { ResumoDoEscopo } from '../ui/ResumoDoEscopo';
+import { ResumoDoEscopo, type ItemDoResumo } from '../ui/ResumoDoEscopo';
 import { pavimentosDaTorre, ORIGEM_DOS_PAVIMENTOS } from '../../utils/empreendimentoPavimentosDaTorre';
 import { usePersistedState } from '../ui/TableUtils';
 import { haPendenciaDeSaida, CONFIRMAR_SAIDA } from '../../lib/guardaDeSaida';
@@ -52,7 +53,7 @@ import {
 // Os testes e quem mais validava a localização importavam daqui.
 export { problemaDaLocalizacao } from './TerrenoSecao';
 import FloorEditor, { fmtElevacao, lerElevacao, lerPeDireito } from './FloorEditor';
-import { TorreCard, TorreEmpty } from '../torres/TorreCard';
+import { TorreEmpty } from '../torres/TorreCard';
 import { isObra } from '../../utils/projectClassification';
 import { comDistancia, distanciaDoPar, lerDistanciaDigitada, lerDistancias, paresDeTorres, DISTANCIA_MAX_ENTRE_TORRES_M, type DistanciaEntreTorres } from '../../utils/empreendimentoDistanciasEntreTorres';
 
@@ -78,7 +79,7 @@ interface Props {
 // Pé-direito padrão (27/10/2026): metros, opcional — vale para os pavimentos sem pé-direito próprio e para a torre
 // sem cadastro de pavimentos (a massa da Planta lê os dois).
 // Elevação do térreo (27/10/2026): a referência das elevações dos pavimentos (+0,00 ou a cota altimétrica); vazio = 0.
-type SubAba = 'terreno' | 'torres' | 'unidades' | 'vista' | 'tipologias' | 'areas-comuns';
+type SubAba = 'terreno' | 'torres' | 'unidades' | 'vista' | 'tipologias' | 'decorado' | 'areas-comuns';
 
 const emptyTorreForm = () => ({ name: '', floors_count: '', units_per_floor: '', pe_direito_padrao_m: '', elevacao_terreo_m: '' });
 const MSG_PE_DIREITO_TORRE = 'Pé-direito padrão entre 2,00 e 15,00 m (ou vazio).';
@@ -384,6 +385,8 @@ export const TowerEditor: React.FC<Props> = ({ empreendimentoId, organizationId,
     ...(empreendimento && temTorre ? [
       { id: 'vista' as const, label: 'Vista da janela', icon: <Mountain className="w-3.5 h-3.5" /> },
       { id: 'tipologias' as const, label: 'Tipologias', icon: <LayoutGrid className="w-3.5 h-3.5" /> },
+      // Decorado por tipologia saiu de Tipologias para a sua sub-aba (29/11/2026).
+      { id: 'decorado' as const, label: 'Decorado', icon: <Sofa className="w-3.5 h-3.5" /> },
     ] : []),
   ];
   // A escolha fica no navegador; a 1ª visita abre na 1ª aba (Terreno — o que ficava no topo até 25/11/2026).
@@ -402,13 +405,18 @@ export const TowerEditor: React.FC<Props> = ({ empreendimentoId, organizationId,
     <SeletorDeTorre opcoes={towers.map(t => ({ id: t.id, rotulo: t.name, n: unitsByTower[t.id]?.length }))} valor={torreAtual.id} onTrocar={id => void trocarTorre(id)} />
   );
   // A linha do escopo (Unidades e Torres): seletor à esquerda, resumo à direita; `acao` (o botão primário da aba) fecha a linha.
-  const linhaDoEscopo = (testId: string, acao?: React.ReactNode) => (seletorDeTorre || resumoDaTorre || acao) && (
-    <div className="flex flex-wrap items-center gap-x-5 gap-y-2" data-testid={testId}>
-      {seletorDeTorre}
-      {resumoDaTorre}
-      {acao && <div className={resumoDaTorre ? 'shrink-0' : 'ml-auto shrink-0'}>{acao}</div>}
-    </div>
-  );
+  // `antes` (aba Torres, 29/11/2026): o que descreve a torre — pavimentos, un/pav… — no começo do resumo. `inicio`: o
+  // que fica à esquerda quando não há seletor (uma torre só: o nome dela).
+  const linhaDoEscopo = (testId: string, acao?: React.ReactNode, antes?: ItemDoResumo[], inicio?: React.ReactNode) => {
+    const resumo = resumoDaTorre(antes);
+    return (seletorDeTorre || inicio || resumo || acao) && (
+      <div className="flex flex-wrap items-center gap-x-5 gap-y-2" data-testid={testId}>
+        {seletorDeTorre || inicio}
+        {resumo}
+        {acao && <div className={resumo ? 'shrink-0 flex items-center gap-2' : 'ml-auto shrink-0 flex items-center gap-2'}>{acao}</div>}
+      </div>
+    );
+  };
   const carregando = <div className="flex justify-center py-8"><Loader2 className="w-6 h-6 animate-spin text-blue-600" /></div>;
 
   // Resumo da torre escolhida — abas Unidades e Torres (Torres desde 29/11/2026, "aplique o mesmo design da aba unidades
@@ -423,7 +431,8 @@ export const TowerEditor: React.FC<Props> = ({ empreendimentoId, organizationId,
     return { n: us.length, priv, comum, total: priv + comum };
   };
   const m2 = (v: number) => `${fmt(v)} m²`;
-  const resumoDaTorre = todasAsUnidades.length > 0 && torreAtual && (() => {
+  const resumoDaTorre = (antes: ItemDoResumo[] = []) => {
+    if (!torreAtual || (todasAsUnidades.length === 0 && antes.length === 0)) return null;
     const geral = areasDe(todasAsUnidades, areaComumDe(() => true));
     const variasTorres = towers.length > 1;
     const daTorre = variasTorres
@@ -437,13 +446,14 @@ export const TowerEditor: React.FC<Props> = ({ empreendimentoId, organizationId,
     return (
       <ResumoDoEscopo
         data-testid="resumo-da-torre"
+        antes={antes}
         partes={partes}
         total={partes.length > 1 ? { valor: m2(daTorre.total), titulo: 'Área privativa das unidades + área comum da aba Áreas comuns' } : undefined}
         complementoTitulo={`Todas as torres (${geral.n} unidades); inclui as áreas comuns do empreendimento (sem torre)`}
         complemento={variasTorres && geral.total > 0 && <span data-testid="total-geral">empreendimento {m2(geral.total)}</span>}
       />
     );
-  })();
+  };
 
   return (
     <div className="space-y-3">
@@ -494,14 +504,52 @@ export const TowerEditor: React.FC<Props> = ({ empreendimentoId, organizationId,
       {aba === 'torres' && (
       <section className={blocoCls} aria-label="Torres" data-testid="secao-torres">
         {/* O mesmo desenho da aba Unidades (29/11/2026): seletor à esquerda, resumo da torre à direita e "Nova torre"
-            fechando a linha. Saiu o título "Torres · 2 torres" — a sub-aba ativa já diz isso. */}
-        {linhaDoEscopo('escopo-de-torres', (
-          <span title={somenteLeitura}>
-            <Button onClick={abrirNovaTorre} disabled={travado}>
-              <Plus className="w-[15px] h-[15px]" /> Nova torre
-            </Button>
-          </span>
-        ))}
+            fechando a linha. Saiu o título "Torres · 2 torres" — a sub-aba ativa já diz isso. Desde 29/11/2026 ("remova
+            esta linha e mova a quantidade de pavimentos junto com resumo a direita") o cabeçalho do card da torre saiu:
+            pavimentos, un/pav, pé-direito e térreo abrem o resumo; obra vinculada, editar e excluir vão antes de "Nova
+            torre"; editar abre os campos acima dos Pavimentos. Com uma torre só (sem seletor), o nome dela abre a linha. */}
+        {(() => {
+          const tower = !loading ? torreAtual : undefined;
+          const novaTorre = (
+            <span title={somenteLeitura}>
+              <Button onClick={abrirNovaTorre} disabled={travado}>
+                <Plus className="w-[15px] h-[15px]" /> Nova torre
+              </Button>
+            </span>
+          );
+          if (!tower) return linhaDoEscopo('escopo-de-torres', novaTorre);
+          const linkedObra = orgProjects.find(p => p.id === tower.project_id);
+          // Nº de pavimentos da torre vazio → o do cadastro de pavimentos (ou o das unidades), com a origem na dica.
+          const pav = pavimentosDaTorre(tower.floors_count, floorsByTower[tower.id], unitsByTower[tower.id] ?? []);
+          const daTorre: ItemDoResumo[] = [
+            pav
+              ? { valor: String(pav.n), rotulo: 'pav.', titulo: ORIGEM_DOS_PAVIMENTOS[pav.fonte], 'data-testid': 'pavimentos-da-torre' }
+              : { valor: 'sem pavimentos' },
+            ...(tower.units_per_floor ? [{ valor: String(tower.units_per_floor), rotulo: 'un/pav' }] : []),
+            ...(tower.pe_direito_padrao_m != null ? [{ valor: `${Number(tower.pe_direito_padrao_m).toFixed(2).replace('.', ',')} m`, rotulo: 'pé-direito' }] : []),
+            ...(tower.elevacao_terreo_m != null ? [{ valor: `${fmtElevacao(Number(tower.elevacao_terreo_m))} m`, rotulo: 'térreo' }] : []),
+          ];
+          const acoes = (
+            <>
+              {linkedObra ? (
+                <span className="text-xs font-semibold px-2.5 h-9 inline-flex items-center rounded-[6px] bg-emerald-50 text-emerald-600 gap-1.5">
+                  <HardHat className="w-3.5 h-3.5" /> {linkedObra.name}
+                </span>
+              ) : (
+                <span className="text-xs font-medium px-2.5 h-9 inline-flex items-center text-gray-600">
+                  Sem obra — vincule em Editar Empreendimento
+                </span>
+              )}
+              <fieldset disabled={travado} title={somenteLeitura} className="imovib-ro min-w-0 border-0 p-0 m-0 inline-flex items-center gap-1">
+                <ActionIconButton kind="edit" title="Editar torre" onClick={() => startEdit(tower)} />
+                <ActionIconButton kind="delete" onClick={() => handleDelete(tower)} />
+              </fieldset>
+              {novaTorre}
+            </>
+          );
+          const nome = <span className="text-sm font-semibold text-gray-900" data-testid="nome-da-torre">{tower.name}</span>;
+          return linhaDoEscopo('escopo-de-torres', acoes, daTorre, nome);
+        })()}
 
       {loading ? (
         <div className="flex justify-center py-8"><Loader2 className="w-6 h-6 animate-spin text-blue-600" /></div>
@@ -509,26 +557,10 @@ export const TowerEditor: React.FC<Props> = ({ empreendimentoId, organizationId,
         <TorreEmpty icon={Building} text="Nenhuma torre ou bloco cadastrado. Comece por &quot;Nova torre&quot;." />
       ) : (
         // Uma torre por vez (29/11/2026, "inves das torres estarem empilhadas … cada torre em uma subaba própria"):
-        // o mesmo seletor de Unidades; o card da torre fica aberto com os Pavimentos dela.
+        // o mesmo seletor de Unidades; abaixo da linha, os Pavimentos da torre escolhida.
         <div className="space-y-3">
           {torreAtual && [torreAtual].map(tower => {
-            const linkedObra = orgProjects.find(p => p.id === tower.project_id);
             const isEditing = editingId === tower.id;
-            const towerUnits = unitsByTower[tower.id] ?? [];
-
-            // Nº de pavimentos da torre vazio → o do cadastro de pavimentos (ou o das unidades), com a origem na dica.
-            const pav = pavimentosDaTorre(tower.floors_count, floorsByTower[tower.id], towerUnits);
-            const subtitle = (
-              <>
-                {pav
-                  ? <span title={ORIGEM_DOS_PAVIMENTOS[pav.fonte]} data-testid="pavimentos-da-torre">{pav.n} pav.</span>
-                  : 'sem pavimentos'}
-                {tower.units_per_floor ? ` · ${tower.units_per_floor} un/pav` : ''}
-                {tower.pe_direito_padrao_m != null ? ` · pé-direito ${Number(tower.pe_direito_padrao_m).toFixed(2).replace('.', ',')} m` : ''}
-                {tower.elevacao_terreo_m != null ? ` · térreo em ${fmtElevacao(Number(tower.elevacao_terreo_m))} m` : ''}
-                {/* Unidades e áreas saíram daqui (29/11/2026): estão no botão da torre e no resumo da linha de cima. */}
-              </>
-            );
 
             const editHeader = (
               <div className="flex items-center gap-2 flex-1 flex-wrap">
@@ -551,42 +583,16 @@ export const TowerEditor: React.FC<Props> = ({ empreendimentoId, organizationId,
               </div>
             );
 
-            const actions = (
-              <>
-                {linkedObra ? (
-                  <span className="text-xs font-semibold px-2.5 h-9 inline-flex items-center rounded-[6px] bg-emerald-50 text-emerald-600 gap-1.5">
-                    <HardHat className="w-3.5 h-3.5" /> {linkedObra.name}
-                  </span>
-                ) : (
-                  <span className="text-xs font-medium px-2.5 h-9 inline-flex items-center text-gray-400">
-                    Sem obra — vincule em Editar Empreendimento
-                  </span>
-                )}
-                <fieldset disabled={travado} title={somenteLeitura} className="imovib-ro min-w-0 border-0 p-0 m-0 inline-flex items-center gap-1">
-                  <ActionIconButton kind="edit" title="Editar torre" onClick={() => startEdit(tower)} />
-                  <ActionIconButton kind="delete" onClick={() => handleDelete(tower)} />
-                </fieldset>
-              </>
-            );
-
             return (
-              <TorreCard
-                key={tower.id}
-                icon={Building}
-                tint="blue"
-                title={tower.name}
-                subtitle={subtitle}
-                actions={actions}
-                headerOverride={isEditing ? editHeader : undefined}
-                expandable={false}
-              >
-                {/* O card abre só os Pavimentos: Unidades e Vista da janela têm sub-aba própria (25/11/2026). */}
-                <fieldset disabled={travado} title={somenteLeitura} className="imovib-ro min-w-0 border-0 m-0 p-4 space-y-4">
+              <div key={tower.id} className="space-y-3">
+                {isEditing && <div data-testid="editar-torre">{editHeader}</div>}
+                {/* Só os Pavimentos: Unidades e Vista da janela têm sub-aba própria (25/11/2026). */}
+                <fieldset disabled={travado} title={somenteLeitura} className="imovib-ro min-w-0 border-0 m-0 p-0">
                   <section className="rounded-[10px] border border-gray-200 bg-white p-4" aria-label="Pavimentos" data-testid="secao-pavimentos">
                     <FloorEditor tower={tower} onFloorsChange={handleFloorsChange} unidades={unitsByTower[tower.id]} />
                   </section>
                 </fieldset>
-              </TorreCard>
+              </div>
             );
           })}
         </div>
@@ -630,26 +636,37 @@ export const TowerEditor: React.FC<Props> = ({ empreendimentoId, organizationId,
       </section>
       )}
 
-      {/* Tipologias: Plantas por tipologia (Espelho de Vendas 3D, F5) e Decorado por tipologia (F8) — 10/11/2026. */}
-      {aba === 'tipologias' && empreendimento && towers.length > 0 && (
-        <PlantasPorTipologiaSecao
-          empreendimentoId={empreendimentoId}
-          organizationId={organizationId}
-          buildingId={empreendimento.commercial_building_id}
-          somenteLeitura={somenteLeitura}
-          recarga={unitsByTower}
-        />
+      {/* Tipologias: Plantas por tipologia (Espelho de Vendas 3D, F5 — 10/11/2026). Desde 29/11/2026 com o seletor de
+          torre, como as demais sub-abas: a lista mostra as tipologias das unidades da torre escolhida. A planta continua
+          sendo da tipologia no empreendimento (a mesma imagem em toda torre que a usa). */}
+      {aba === 'tipologias' && empreendimento && towers.length > 0 && torreAtual && (
+        <section className="space-y-3" aria-label="Tipologias" data-testid="secao-tipologias">
+          {seletorDeTorre}
+          <PlantasPorTipologiaSecao
+            empreendimentoId={empreendimentoId}
+            organizationId={organizationId}
+            buildingId={empreendimento.commercial_building_id}
+            somenteLeitura={somenteLeitura}
+            recarga={unitsByTower}
+            torreId={seletorDeTorre ? torreAtual.id : null}
+          />
+        </section>
       )}
 
-      {/* Decorado por tipologia: o corte 3D mobiliado e os ambientes. */}
-      {aba === 'tipologias' && empreendimento && towers.length > 0 && (
-        <DecoradoPorTipologiaSecao
-          empreendimentoId={empreendimentoId}
-          organizationId={organizationId}
-          buildingId={empreendimento.commercial_building_id}
-          somenteLeitura={somenteLeitura}
-          recarga={unitsByTower}
-        />
+      {/* Decorado por tipologia (F8): o corte 3D mobiliado e os ambientes. Sub-aba própria desde 29/11/2026 ("crie uma
+          nova aba para o painel Decorado por tipologia"), com o mesmo seletor de torre da aba Tipologias. */}
+      {aba === 'decorado' && empreendimento && towers.length > 0 && torreAtual && (
+        <section className="space-y-3" aria-label="Decorado" data-testid="secao-decorado">
+          {seletorDeTorre}
+          <DecoradoPorTipologiaSecao
+            empreendimentoId={empreendimentoId}
+            organizationId={organizationId}
+            buildingId={empreendimento.commercial_building_id}
+            somenteLeitura={somenteLeitura}
+            recarga={unitsByTower}
+            torreId={seletorDeTorre ? torreAtual.id : null}
+          />
+        </section>
       )}
 
       {/* Painel: Nova torre. O conteúdo só existe aberto — o Sheet fechado mantém os

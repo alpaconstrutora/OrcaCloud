@@ -117,3 +117,37 @@ export function tipologiasDoEmpreendimento(entrada: {
   const porRotulo = (a: TipologiaDoEmpreendimento, b: TipologiaDoEmpreendimento) => a.rotulo.localeCompare(b.rotulo, 'pt-BR', { numeric: true });
   return [...emUso.sort(porRotulo), ...orfas.sort(porRotulo)];
 }
+
+/**
+ * A lista recortada pela TORRE escolhida (29/11/2026, seletor de torre nas sub-abas Tipologias e Decorado): ficam as
+ * tipologias das unidades daquela torre, com a contagem e a área privativa DELA; e, para não sumirem da tela, as que
+ * nenhuma unidade de torre alguma usa (só no estoque, ou órfãs com imagem gravada). A tipologia de outra torre sai.
+ * Sem `torreId` (uma torre só), a lista volta igual. A planta e o decorado seguem sendo da tipologia no empreendimento.
+ */
+export function recortarPelaTorre<T extends { chave: string; unidades: number; areaPrivativa?: { min: number; max: number } | null }>(
+  lista: readonly T[],
+  cadastro: {
+    unidades: readonly (string | null | undefined)[];
+    areasDasUnidades?: readonly (number | null | undefined)[];
+    torresDasUnidades?: readonly (string | null | undefined)[];
+  },
+  torreId: string | null | undefined,
+): T[] {
+  if (!torreId) return [...lista];
+  const daTorre = (i: number) => cadastro.torresDasUnidades?.[i] === torreId;
+  const doRecorte = new Map(
+    tipologiasDoEmpreendimento({
+      unidades: cadastro.unidades.filter((_, i) => daTorre(i)),
+      areasDasUnidades: cadastro.areasDasUnidades?.filter((_, i) => daTorre(i)),
+      imoveis: [],
+      plantas: [],
+    }).map((t) => [t.chave, t]),
+  );
+  const emAlgumaTorre = new Set(cadastro.unidades.map(chaveDaTipologia).filter(Boolean));
+  return lista
+    .filter((t) => doRecorte.has(t.chave) || !emAlgumaTorre.has(t.chave))
+    .map((t) => {
+      const d = doRecorte.get(t.chave);
+      return d ? { ...t, unidades: d.unidades, areaPrivativa: d.areaPrivativa } : t;
+    });
+}

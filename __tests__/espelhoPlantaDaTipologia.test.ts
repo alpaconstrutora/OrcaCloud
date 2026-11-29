@@ -3,7 +3,7 @@
  * planta cadastrada, e a lista do cadastro. Puro. Plano: docs/planos/2026-11-09-espelho-de-vendas-3d.md.
  */
 import { describe, expect, it } from 'vitest';
-import { chaveDaTipologia, plantaDaUnidade, plantasPorChave, textoDaAreaPrivativa, tipologiasDoEmpreendimento, type PlantaDaTipologia } from '../utils/espelhoPlantaDaTipologia';
+import { chaveDaTipologia, plantaDaUnidade, plantasPorChave, recortarPelaTorre, textoDaAreaPrivativa, tipologiasDoEmpreendimento, type PlantaDaTipologia } from '../utils/espelhoPlantaDaTipologia';
 
 const planta = (tipologia: string, url = `https://x/${tipologia}.png`): PlantaDaTipologia => ({ id: `p-${tipologia}`, tipologia, tipologia_chave: chaveDaTipologia(tipologia), imagem_url: url });
 
@@ -94,5 +94,35 @@ describe('tipologiasDoEmpreendimento', () => {
   it('sem as áreas (quem não manda): a lista sai igual, só sem área', () => {
     const r = tipologiasDoEmpreendimento({ unidades: ['Tipo 1'], imoveis: [], plantas: [] });
     expect(r[0].areaPrivativa).toBeNull();
+  });
+});
+
+describe('recortarPelaTorre (29/11/2026: seletor de torre em Tipologias e Decorado)', () => {
+  const cadastro = {
+    unidades: ['Tipo 1', 'Tipo 1', 'Tipo 2', 'Tipo 1'],
+    areasDasUnidades: [50, 55, 80, 70],
+    torresDasUnidades: ['tA', 'tA', 'tA', 'tB'],
+    imoveis: ['Tipo 1', 'Studio'],
+  };
+  const lista = tipologiasDoEmpreendimento({ ...cadastro, plantas: [planta('Antiga')] });
+
+  it('fica a tipologia da torre, com a contagem e a área DELA; a de outra torre sai', () => {
+    const b = recortarPelaTorre(lista, cadastro, 'tB');
+    expect(b.find((t) => t.chave === 'tipo 1')).toMatchObject({ unidades: 1, areaPrivativa: { min: 70, max: 70 } });
+    expect(b.some((t) => t.chave === 'tipo 2')).toBe(false);
+    const a = recortarPelaTorre(lista, cadastro, 'tA');
+    expect(a.find((t) => t.chave === 'tipo 1')).toMatchObject({ unidades: 2, areaPrivativa: { min: 50, max: 55 } });
+    expect(a.some((t) => t.chave === 'tipo 2')).toBe(true);
+  });
+
+  it('a que nenhuma torre usa (só no estoque, ou órfã com imagem) aparece em toda torre', () => {
+    for (const torre of ['tA', 'tB']) {
+      const chaves = recortarPelaTorre(lista, cadastro, torre).map((t) => t.chave);
+      expect(chaves).toEqual(expect.arrayContaining(['studio', 'antiga']));
+    }
+  });
+
+  it('sem torre, a lista volta igual', () => {
+    expect(recortarPelaTorre(lista, cadastro, null)).toEqual(lista);
   });
 });

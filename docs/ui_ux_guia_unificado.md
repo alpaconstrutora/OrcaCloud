@@ -2615,10 +2615,10 @@ Mais 4 bordas aninhadas.
 **Onde já vale (29/11/2026, "Propague o mesmo para as demais abas do Empreendimentos"):** as sub-abas de
 Torres & Unidades: **Unidades** e **Áreas comuns** (seletor de torre → `ResumoDoEscopo`; Áreas comuns perdeu os 4
 cards que vinham ANTES do seletor), **Terreno** (`TerrenoSecao naSubAba`: sem caixa e sem o título que a sub-aba já
-mostra; na Visão Geral e na unidade única a seção segue com os dois), **Torres** e **Vista da janela** (sem caixa).
+mostra; na unidade única a seção segue com os dois — da Visão Geral ela saiu em 29/11/2026, por estar duplicada), **Torres**, **Vista da janela**, **Tipologias** e **Decorado** (sem caixa; as duas últimas ganharam o seletor de torre em 29/11/2026).
 As outras abas do Empreendimento (Mapa Regulatório, Espelho de Vendas, Documentos, Vinculações, Sincronização,
 Histórico) **não têm segundo nível nem seletor de escopo**: seguem a ANATOMIA (KPIs em grade §4 → tabela), sem
-mudança. **Torres** tem o mesmo desenho de Unidades desde 29/11/2026 (seletor, resumo à direita e "Nova torre" no fim).
+mudança. **Torres** tem o mesmo desenho de Unidades desde 29/11/2026 (seletor, resumo à direita e "Nova torre" no fim); sem o cabeçalho do card da torre desde 29/11/2026: o que descreve a torre (pavimentos, un/pav, pé-direito, térreo) abre o resumo pela prop `antes` do `ResumoDoEscopo` (separado por `·`, nunca somado), e obra vinculada + editar/excluir ficam antes de "Nova torre".
 
 **No resto do app (29/11/2026, "levar tambem para o restante do app"** — `docs/planos/2026-11-29-hierarquia-das-barras-no-app.md`):
 sub-abas em `nivel={2}` em Pedido › Recebimento, cotação do Portal do Fornecedor, Contrato › Itens / Financeiro /

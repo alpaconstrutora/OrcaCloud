@@ -13,8 +13,8 @@ import SecaoTitulo from '../ui/SecaoTitulo';
 import ImageDropzone from '../ui/ImageDropzone';
 import { useConfirm } from '../ui/confirm';
 import { useToast } from '../../hooks/useToast';
-import { empreendimentoTipologiaPlantasService } from '../../services/empreendimentoTipologiaPlantasService';
-import { textoDaAreaPrivativa, tipologiasDoEmpreendimento, type PlantaDaTipologia, type TipologiaDoEmpreendimento } from '../../utils/espelhoPlantaDaTipologia';
+import { empreendimentoTipologiaPlantasService, type TipologiasNoCadastro } from '../../services/empreendimentoTipologiaPlantasService';
+import { recortarPelaTorre, textoDaAreaPrivativa, tipologiasDoEmpreendimento, type PlantaDaTipologia, type TipologiaDoEmpreendimento } from '../../utils/espelhoPlantaDaTipologia';
 
 interface Props {
   empreendimentoId: string;
@@ -25,22 +25,27 @@ interface Props {
   somenteLeitura?: string;
   /** Muda quando as unidades mudaram na tela de cima: a lista de tipologias é relida. */
   recarga?: unknown;
+  /** A torre escolhida no seletor (29/11/2026): só as tipologias das unidades dela. Sem torre = o empreendimento todo. */
+  torreId?: string | null;
 }
 
 const plural = (n: number) => (n === 1 ? '1 unidade' : `${n} unidades`);
 
-export const PlantasPorTipologiaSecao: React.FC<Props> = ({ empreendimentoId, organizationId, buildingId, somenteLeitura, recarga }) => {
+export const PlantasPorTipologiaSecao: React.FC<Props> = ({ empreendimentoId, organizationId, buildingId, somenteLeitura, recarga, torreId }) => {
   const { showToast } = useToast();
   const confirm = useConfirm();
   const [tipologias, setTipologias] = React.useState<TipologiaDoEmpreendimento[] | null>(null);
   const [erro, setErro] = React.useState<string | null>(null);
   const [enviando, setEnviando] = React.useState<string | null>(null);
-  const cadastro = React.useRef<{ unidades: (string | null)[]; imoveis: (string | null)[] }>({ unidades: [], imoveis: [] });
+  const cadastro = React.useRef<TipologiasNoCadastro>({ unidades: [], imoveis: [] });
+  const carregado = React.useRef(false);
   const plantas = React.useRef<PlantaDaTipologia[]>([]);
 
   const montar = React.useCallback(() => {
-    setTipologias(tipologiasDoEmpreendimento({ ...cadastro.current, plantas: plantas.current }));
-  }, []);
+    setTipologias(recortarPelaTorre(tipologiasDoEmpreendimento({ ...cadastro.current, plantas: plantas.current }), cadastro.current, torreId));
+  }, [torreId]);
+  // Trocar de torre só recorta de novo o que já veio (sem reler o banco).
+  React.useEffect(() => { if (carregado.current) montar(); }, [montar]);
 
   React.useEffect(() => {
     let vivo = true;
@@ -53,6 +58,7 @@ export const PlantasPorTipologiaSecao: React.FC<Props> = ({ empreendimentoId, or
         if (!vivo) return;
         cadastro.current = doCadastro;
         plantas.current = gravadas;
+        carregado.current = true;
         montar();
       })
       .catch((e: unknown) => {
@@ -61,7 +67,8 @@ export const PlantasPorTipologiaSecao: React.FC<Props> = ({ empreendimentoId, or
         setErro(e instanceof Error ? e.message : 'Não foi possível carregar as plantas por tipologia.');
       });
     return () => { vivo = false; };
-  }, [empreendimentoId, buildingId, recarga, montar]);
+  // eslint-disable-next-line react-hooks/exhaustive-deps -- `montar` muda com a torre, e a troca de torre não relê o banco
+  }, [empreendimentoId, buildingId, recarga]);
 
   const enviar = async (t: TipologiaDoEmpreendimento, arquivo: File) => {
     setEnviando(t.chave);

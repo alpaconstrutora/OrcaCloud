@@ -17,9 +17,9 @@ import ImageDropzone from '../ui/ImageDropzone';
 import TourVirtualDaTipologia from './TourVirtualDaTipologia';
 import { useConfirm } from '../ui/confirm';
 import { useToast } from '../../hooks/useToast';
-import { empreendimentoTipologiaPlantasService } from '../../services/empreendimentoTipologiaPlantasService';
+import { empreendimentoTipologiaPlantasService, type TipologiasNoCadastro } from '../../services/empreendimentoTipologiaPlantasService';
 import { empreendimentoTipologiaDecoradoService } from '../../services/empreendimentoTipologiaDecoradoService';
-import { textoDaAreaPrivativa, tipologiasDoEmpreendimento } from '../../utils/espelhoPlantaDaTipologia';
+import { recortarPelaTorre, textoDaAreaPrivativa, tipologiasDoEmpreendimento } from '../../utils/espelhoPlantaDaTipologia';
 import {
   MAXIMO_DE_AMBIENTES,
   TAMANHO_DO_NOME_DO_AMBIENTE,
@@ -38,6 +38,8 @@ interface Props {
   somenteLeitura?: string;
   /** Muda quando as unidades mudaram na tela de cima: a lista de tipologias é relida. */
   recarga?: unknown;
+  /** A torre escolhida no seletor (29/11/2026): só as tipologias das unidades dela. Sem torre = o empreendimento todo. */
+  torreId?: string | null;
 }
 
 interface TipologiaDoDecorado {
@@ -53,10 +55,11 @@ const rotuloCls = 'text-xs font-semibold text-slate-500';
 const SUGESTOES_DE_AMBIENTE = ['Sala', 'Sala de estar e jantar', 'Cozinha', 'Suíte', 'Dormitório', 'Banheiro', 'Lavabo', 'Varanda', 'Varanda gourmet', 'Área de serviço', 'Escritório'];
 const plural = (n: number, um: string, varios: string) => (n === 1 ? `1 ${um}` : `${n} ${varios}`);
 
-export const DecoradoPorTipologiaSecao: React.FC<Props> = ({ empreendimentoId, organizationId, buildingId, somenteLeitura, recarga }) => {
+export const DecoradoPorTipologiaSecao: React.FC<Props> = ({ empreendimentoId, organizationId, buildingId, somenteLeitura, recarga, torreId }) => {
   const { showToast } = useToast();
   const confirm = useConfirm();
-  const [tipologias, setTipologias] = React.useState<TipologiaDoDecorado[] | null>(null);
+  const [todas, setTodas] = React.useState<TipologiaDoDecorado[] | null>(null);
+  const [cadastro, setCadastro] = React.useState<TipologiasNoCadastro>({ unidades: [], imoveis: [] });
   const [imagens, setImagens] = React.useState<ImagemDoDecorado[]>([]);
   const [erro, setErro] = React.useState<string | null>(null);
   const [escolhida, setEscolhida] = React.useState<string | null>(null);
@@ -81,12 +84,12 @@ export const DecoradoPorTipologiaSecao: React.FC<Props> = ({ empreendimentoId, o
         for (const i of gravadas) if (!conhecidas.has(i.tipologia_chave) && !orfas.has(i.tipologia_chave)) orfas.set(i.tipologia_chave, { chave: i.tipologia_chave, rotulo: i.tipologia, unidades: 0 });
         const lista = [...emUso, ...orfas.values()];
         setImagens(gravadas);
-        setTipologias(lista);
-        setEscolhida((atual) => (atual && lista.some((t) => t.chave === atual) ? atual : lista[0]?.chave ?? null));
+        setCadastro(doCadastro);
+        setTodas(lista);
       })
       .catch((e: unknown) => {
         if (!vivo) return;
-        setTipologias([]);
+        setTodas([]);
         setErro(e instanceof Error ? e.message : 'Não foi possível carregar o decorado por tipologia.');
       });
     return () => { vivo = false; };
@@ -98,13 +101,18 @@ export const DecoradoPorTipologiaSecao: React.FC<Props> = ({ empreendimentoId, o
   // Trocar de tipologia descarta o ambiente que estava sendo montado. No CLIQUE, e não num efeito de `escolhida`: o
   // efeito também rodava na primeira carga e, chegando depois da imagem escolhida, a apagava (teste instável no CI).
   const escolher = (chave: string) => {
-    if (chave === escolhida) return;
+    if (chave === tipologia?.chave) return;
     setEscolhida(chave);
     setArquivo(null);
     setNome('');
   };
 
-  const tipologia = tipologias?.find((t) => t.chave === escolhida) ?? null;
+  // A lista da torre escolhida (29/11/2026); a tipologia escolhida que não está nela cai na 1ª da torre.
+  const tipologias = React.useMemo(() => (todas ? recortarPelaTorre(todas, cadastro, torreId) : null), [todas, cadastro, torreId]);
+  const tipologia = tipologias?.find((t) => t.chave === escolhida) ?? tipologias?.[0] ?? null;
+  // Trocar de torre descarta o ambiente em montagem: a tipologia dele pode não estar na outra torre. Na montagem não
+  // apaga nada (ainda não há imagem escolhida) — o cuidado do comentário de `escolher` acima.
+  React.useEffect(() => { setArquivo(null); setNome(''); }, [torreId]);
   const { corte, ambientes } = tipologia ? decoradoDoCadastro(imagens, tipologia.chave) : { corte: null, ambientes: [] };
   const motivo = problemaDoAmbiente({ temArquivo: !!arquivo, nome, ambientesJaGravados: ambientes.length });
 
@@ -226,14 +234,14 @@ export const DecoradoPorTipologiaSecao: React.FC<Props> = ({ empreendimentoId, o
                 key={t.chave}
                 type="button"
                 role="radio"
-                aria-checked={t.chave === escolhida}
+                aria-checked={t.chave === tipologia?.chave}
                 onClick={() => escolher(t.chave)}
                 data-testid={`decorado-tipologia-${t.chave}`}
-                className={`h-9 px-3 rounded-[6px] border text-sm transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-blue-500/40 ${t.chave === escolhida ? 'border-blue-600 bg-blue-50 text-blue-700 font-medium' : 'border-gray-200 bg-white text-gray-700 hover:border-gray-300'}`}
+                className={`h-9 px-3 rounded-[6px] border text-sm transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-blue-500/40 ${t.chave === tipologia?.chave ? 'border-blue-600 bg-blue-50 text-blue-700 font-medium' : 'border-gray-200 bg-white text-gray-700 hover:border-gray-300'}`}
               >
                 {t.rotulo}
-                {t.areaPrivativa && <span className={`ml-1.5 text-xs ${t.chave === escolhida ? 'text-blue-700' : 'text-gray-600'}`} data-testid={`decorado-area-${t.chave}`}>· {textoDaAreaPrivativa(t.areaPrivativa)}</span>}
-                <span className={`ml-2 text-xs ${t.chave === escolhida ? 'text-blue-600' : 'text-gray-500'}`}>{resumoDe(t)}</span>
+                {t.areaPrivativa && <span className={`ml-1.5 text-xs ${t.chave === tipologia?.chave ? 'text-blue-700' : 'text-gray-600'}`} data-testid={`decorado-area-${t.chave}`}>· {textoDaAreaPrivativa(t.areaPrivativa)}</span>}
+                <span className={`ml-2 text-xs ${t.chave === tipologia?.chave ? 'text-blue-600' : 'text-gray-500'}`}>{resumoDe(t)}</span>
               </button>
             ))}
           </div>

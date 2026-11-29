@@ -1,5 +1,5 @@
 import React from 'react';
-import { Building2, CheckCircle2, ChevronDown, ExternalLink, FolderOpen, LineChart, Send } from 'lucide-react';
+import { Building2, CheckCircle2, ChevronDown, ExternalLink, FolderOpen, LineChart, MessageCircle, Send } from 'lucide-react';
 import PortalOportunidadeDetalhe, { type AbaDoDetalhe } from './PortalOportunidadeDetalhe';
 import { naVitrine, type OportunidadeNaVitrine } from '../../../utils/oportunidadeNumerosDaVersao';
 import {
@@ -9,6 +9,7 @@ import { investorPortalTokenService } from '../../../services/investorPortalToke
 import MoneyCentsInput from '../../ui/MoneyCentsInput';
 import { DetalheVisivel } from '../../ui/DetalheVisivel';
 import { nomeParaOInvestidor } from '../../../utils/nomeParaOInvestidor';
+import { linkDoContato } from '../../../utils/contatoEPrazoDaOportunidade';
 import { Investor } from '../../../services/investorService';
 import {
     CardHeader, DetailField, fmtBRL, fmtBRLCents, PortalCard, PortalEmpty, PrimaryButton, SoftButton,
@@ -272,6 +273,13 @@ const PortalOpportunities: React.FC<Props> = ({ opportunities: recebidas, invest
                                                             <SoftButton className="justify-center" onClick={() => setAberta({ opp: o, aba: 'documentos' })}>
                                                                 <FolderOpen className="w-4 h-4" />
                                                                 Documentos
+                                                            </SoftButton>
+                                                        )}
+                                                        {/* Item 21 (29/11/2026): contato da oportunidade; sem WhatsApp cadastrado, some. */}
+                                                        {linkDoContato(o, nomeParaOInvestidor(o)) && (
+                                                            <SoftButton className="justify-center" onClick={() => window.open(linkDoContato(o, nomeParaOInvestidor(o))!, '_blank', 'noopener')}>
+                                                                <MessageCircle className="w-4 h-4" />
+                                                                Falar no WhatsApp
                                                             </SoftButton>
                                                         )}
                                                         {o.link && (

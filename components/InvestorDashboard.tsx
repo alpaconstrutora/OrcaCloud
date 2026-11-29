@@ -60,6 +60,8 @@ interface InvestorDashboardProps {
      * "Sair". Sem ele é o acesso pelo link (faixa "Acesso via link público", sem sair).
      */
     onLogout?: () => void;
+    /** Até quando o link vale (item 26 do plano 2026-11-28) — só no acesso pelo link; no login por e-mail, nulo. */
+    linkValidoAte?: string | null;
 }
 
 type TabId = 'dashboard' | 'holdings' | 'opportunities' | 'reports' | 'simulator' | 'financeiro' | 'fiscal' | 'comunicados' | 'spe' | 'relatorios' | 'espelho';
@@ -112,7 +114,7 @@ const TAB_TITLES: Record<TabId, string> = {
 
 const InvestorDashboard: React.FC<InvestorDashboardProps> = ({
     activeTab: initialTab, settings, organizationId, profile, investorProfile, onUpdateSettings,
-    isPreview = false, portalToken, overrideEnabledTabIds, onLogout,
+    isPreview = false, portalToken, overrideEnabledTabIds, onLogout, linkValidoAte,
 }) => {
     const [activeTab, setActiveTab] = React.useState<TabId>(initialTab || 'dashboard');
     const [viewMode, setViewMode] = React.useState<'grid' | 'list'>('list');
@@ -542,7 +544,12 @@ const InvestorDashboard: React.FC<InvestorDashboardProps> = ({
                     <div className="flex items-center gap-3">
                     {/* Item 8 do plano 2026-11-28-portal-investidor-captacao: era uma faixa vermelha em caixa alta,
                         "Acesso via link público", no topo — para quem vai aportar, "público" soava como "exposto". */}
-                    {!onLogout && <span className="text-xs text-[#5F6573]">Acesso pelo seu link pessoal</span>}
+                    {!onLogout && (
+                        <span className="text-xs text-[#5F6573]">
+                            Acesso pelo seu link pessoal
+                            {linkValidoAte && <> · válido até {new Date(linkValidoAte).toLocaleDateString('pt-BR')}</>}
+                        </span>
+                    )}
                     <div className="relative" ref={accountMenuRef}>
                         <button
                             type="button"

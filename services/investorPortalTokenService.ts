@@ -84,10 +84,26 @@ export const investorPortalTokenService = {
         if (error) throw error;
     },
 
-    async getPortalData(token: string): Promise<{ valid: boolean; investor?: any; org_id?: string }> {
+    /**
+     * Abre o link. Item 26 do plano 2026-11-28 (29/11/2026): devolve `expires_at` (o portal mostra "válido até") e,
+     * vencido, `reason: 'expired'` com a data; cada abertura válida fica registrada (investor_portal_acessos).
+     */
+    async getPortalData(token: string): Promise<{ valid: boolean; investor?: any; org_id?: string; expires_at?: string; reason?: 'expired' }> {
         const { data, error } = await supabase.rpc('investor_portal_get_data', { p_token: token });
         if (error) throw error;
-        return data as { valid: boolean; investor?: any; org_id?: string };
+        return data as { valid: boolean; investor?: any; org_id?: string; expires_at?: string; reason?: 'expired' };
+    },
+
+    /** Últimas aberturas do link do investidor (gestor) — item 26. */
+    async listarAcessos(investorId: string, limite = 20): Promise<string[]> {
+        const { data, error } = await supabase
+            .from('investor_portal_acessos')
+            .select('acessado_em')
+            .eq('investor_id', investorId)
+            .order('acessado_em', { ascending: false })
+            .limit(limite);
+        if (error) throw error;
+        return ((data ?? []) as { acessado_em: string }[]).map(r => r.acessado_em);
     },
 
     buildPortalUrl(token: string): string {

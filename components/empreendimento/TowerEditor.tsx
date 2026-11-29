@@ -9,9 +9,12 @@
 //   Terreno         — <TerrenoSecao> (a mesma da Visão Geral e da aba de unidade única)
 //   Torres          — "Nova torre" + cards (o card abre os Pavimentos) · distância entre torres · total geral
 //   Unidades        — seletor de torre + <UnitEditor> de UMA torre
+//   Áreas comuns    — <AreasComunsSecao>: circulação vertical/horizontal e demais, rateio nas unidades (28/11/2026);
+//                     logo depois de Unidades desde 29/11/2026
 //   Vista da janela — seletor de torre + <VistasDaTorreSecao>
 //   Tipologias      — Plantas por tipologia + Decorado por tipologia
-//   Áreas comuns    — <AreasComunsSecao>: circulação vertical/horizontal e demais, rateio nas unidades (28/11/2026)
+// A área comum dos totais (Total geral, card da torre) é a da aba Áreas comuns, não a soma de `common_area` das
+// unidades (29/11/2026, "a totalização deve considerar os dados desta aba").
 // Sem o empreendimento em mãos (estudos), só Torres e Unidades. Pavimentos e unidades de todas as torres são
 // carregados aqui (antes, só ao abrir a torre): cada aba precisa deles sem passar pelas outras.
 import React from 'react';
@@ -30,8 +33,9 @@ import { useToast } from '../../hooks/useToast';
 import { useUnsavedChanges } from '../../hooks/useUnsavedChanges';
 import { useStore } from '../../store/useStore';
 import {
-  Empreendimento, EmpreendimentoTower, EmpreendimentoTowerInsert, EmpreendimentoUnit, EmpreendimentoFloor,
+  Empreendimento, EmpreendimentoTower, EmpreendimentoTowerInsert, EmpreendimentoUnit, EmpreendimentoFloor, EmpreendimentoCommonArea,
 } from '../../types';
+import { areaTotalDaAreaComum } from '../../utils/empreendimentoAreasComuns';
 import UnitEditor from './UnitEditor';
 import TerrenoSecao from './TerrenoSecao';
 import PlantasPorTipologiaSecao from './PlantasPorTipologiaSecao';
@@ -91,6 +95,8 @@ export const TowerEditor: React.FC<Props> = ({ empreendimentoId, organizationId,
   const [editForm, setEditForm] = React.useState(emptyTorreForm());
   const [unitsByTower, setUnitsByTower] = React.useState<Record<string, EmpreendimentoUnit[]>>({});
   const [floorsByTower, setFloorsByTower] = React.useState<Record<string, EmpreendimentoFloor[]>>({});
+  // Áreas comuns do empreendimento (29/11/2026): a área comum dos totais. A aba Áreas comuns avisa o que muda.
+  const [areasComuns, setAreasComuns] = React.useState<EmpreendimentoCommonArea[]>([]);
   const { showToast } = useToast();
   const notify = (msg: string, type: 'success' | 'error' = 'success') => showToast(msg, type);
 
@@ -187,24 +193,44 @@ export const TowerEditor: React.FC<Props> = ({ empreendimentoId, organizationId,
       // Falha aqui não derruba as torres: cada editor carrega o seu ao montar e avisa por callback.
       const ids = lista.map(t => t.id);
       // `Promise.resolve().then`: erro síncrono também cai no catch, não no das torres.
-      const [pavimentos, unidades] = await Promise.all([
+      const [pavimentos, unidades, areas] = await Promise.all([
         Promise.resolve().then(() => empreendimentoService.listFloorsDasTorres(ids))
           .catch(err => { console.error('[TowerEditor] pavimentos:', err); return null; }),
         Promise.resolve().then(() => Promise.all(ids.map(id => empreendimentoService.listUnits(id))))
           .catch(err => { console.error('[TowerEditor] unidades:', err); return null; }),
+        // Só com o empreendimento em mãos (nos estudos não há aba Áreas comuns).
+        empreendimento
+          ? Promise.resolve().then(() => empreendimentoService.listCommonAreas(empreendimentoId))
+            .catch(err => { console.error('[TowerEditor] áreas comuns:', err); return null; })
+          : Promise.resolve(null),
       ]);
       if (pavimentos) {
         setFloorsByTower(Object.fromEntries(ids.map(id => [id, pavimentos.filter(f => f.tower_id === id)])));
       }
       if (unidades) setUnitsByTower(Object.fromEntries(ids.map((id, i) => [id, unidades[i]])));
+      if (areas) setAreasComuns(areas);
     } catch (err) {
       console.error('[TowerEditor] erro ao carregar torres:', err);
     } finally {
       setLoading(false);
     }
-  }, [empreendimentoId]);
+    // `empreendimento` só decide SE carrega as áreas: recarregar a cada objeto novo do pai refaria tudo.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [empreendimentoId, !!empreendimento]);
 
   React.useEffect(() => { load(); }, [load]);
+
+  // A área comum que conta nos totais: a da aba Áreas comuns, sem as vendáveis (área × repetições do pavimento).
+  const pavimentosPorId = React.useMemo(
+    () => new Map(Object.values(floorsByTower).flat().map(f => [f.id, f] as const)),
+    [floorsByTower],
+  );
+  const areaComumDe = React.useCallback(
+    (filtro: (a: EmpreendimentoCommonArea) => boolean) => areasComuns
+      .filter(a => !a.is_vendavel && filtro(a))
+      .reduce((s, a) => s + areaTotalDaAreaComum(a, pavimentosPorId), 0),
+    [areasComuns, pavimentosPorId],
+  );
 
   const handleAdd = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -320,6 +346,22 @@ export const TowerEditor: React.FC<Props> = ({ empreendimentoId, organizationId,
   const gravarUnidadeDaPlanilha = (g: GravacaoDeUnidade) => (g.tipo === 'criar'
     ? empreendimentoService.createUnit(g.dados)
     : empreendimentoService.updateUnit(g.unitId, g.dados));
+  // Na barra da tabela de Unidades (29/11/2026): o empreendimento inteiro, todas as torres numa planilha só.
+  // Exportar continua ligado no só leitura (ler não é editar); Importar desliga com o motivo.
+  const acoesDaPlanilhaDeUnidades = (
+    <>
+      <Button type="button" variant="secondary" className="shrink-0" onClick={() => void exportarUnidades()} title="Baixar as unidades de todas as torres numa planilha Excel">
+        <Download className="w-[15px] h-[15px]" />
+        Exportar
+      </Button>
+      <span className="inline-flex shrink-0" title={somenteLeitura ?? 'Cadastrar ou atualizar unidades de todas as torres por planilha Excel'}>
+        <Button type="button" variant="secondary" disabled={travado} onClick={() => setImportandoUnidades(true)}>
+          <Upload className="w-[15px] h-[15px]" />
+          Importar
+        </Button>
+      </span>
+    </>
+  );
 
   // ── Sub-abas (25/11/2026) ──────────────────────────────────────────────────
   // Terreno, Vista e Tipologias só com o empreendimento em mãos (nos estudos ele não vem — a mesma condição de
@@ -333,12 +375,13 @@ export const TowerEditor: React.FC<Props> = ({ empreendimentoId, organizationId,
       id: 'unidades' as const, label: 'Unidades', icon: <Home className="w-3.5 h-3.5" />,
       badge: Object.values(unitsByTower).reduce((s, us) => s + us.length, 0) || undefined, badgeTitulo: 'Unidades de todas as torres',
     }] : []),
+    // Áreas comuns (28/11/2026): do empreendimento ou de uma torre — sem o empreendimento (estudos) não aparece.
+    // Logo depois de Unidades (29/11/2026).
+    ...(empreendimento ? [{ id: 'areas-comuns' as const, label: 'Áreas comuns', icon: <Trees className="w-3.5 h-3.5" /> }] : []),
     ...(empreendimento && temTorre ? [
       { id: 'vista' as const, label: 'Vista da janela', icon: <Mountain className="w-3.5 h-3.5" /> },
       { id: 'tipologias' as const, label: 'Tipologias', icon: <LayoutGrid className="w-3.5 h-3.5" /> },
     ] : []),
-    // Áreas comuns (28/11/2026): do empreendimento ou de uma torre — sem o empreendimento (estudos) não aparece.
-    ...(empreendimento ? [{ id: 'areas-comuns' as const, label: 'Áreas comuns', icon: <Trees className="w-3.5 h-3.5" /> }] : []),
   ];
   // A escolha fica no navegador; a 1ª visita abre na 1ª aba (Terreno — o que ficava no topo até 25/11/2026).
   // Aba gravada que não existe aqui (ex.: Vista num estudo) cai na 1ª disponível.
@@ -383,7 +426,7 @@ export const TowerEditor: React.FC<Props> = ({ empreendimentoId, organizationId,
   const todasAsUnidades = Object.values(unitsByTower).flat();
   const totalGeral = todasAsUnidades.length > 0 && (() => {
     const totalPriv = todasAsUnidades.reduce((s, u) => s + (u.private_area ?? 0), 0);
-    const totalComum = todasAsUnidades.reduce((s, u) => s + (u.common_area ?? 0), 0);
+    const totalComum = areaComumDe(() => true);
     const totalArea = totalPriv + totalComum;
     return (
       <div data-testid="total-geral">
@@ -394,7 +437,9 @@ export const TowerEditor: React.FC<Props> = ({ empreendimentoId, organizationId,
           </div>
           <TorreTotalMetric label="Unidades" value={String(todasAsUnidades.length)} />
           <TorreTotalMetric label="Área privativa" value={totalPriv > 0 ? `${fmt(totalPriv)} m²` : '—'} color="text-blue-600" />
-          <TorreTotalMetric label="Área comum" value={totalComum > 0 ? `${fmt(totalComum)} m²` : '—'} color="text-violet-600" />
+          <span className="contents" title="Das áreas comuns cadastradas (aba Áreas comuns), sem as vendáveis">
+            <TorreTotalMetric label="Área comum" value={totalComum > 0 ? `${fmt(totalComum)} m²` : '—'} color="text-violet-600" />
+          </span>
           {totalArea > 0 && <TorreTotalMetric label="Área total" value={`${fmt(totalArea)} m²`} />}
         </TorreTotais>
       </div>
@@ -416,25 +461,10 @@ export const TowerEditor: React.FC<Props> = ({ empreendimentoId, organizationId,
       {aba === 'unidades' && (loading ? carregando : torreAtual && (
         <section className={blocoCls} aria-label="Unidades" data-testid="secao-unidades">
           {totalGeral}
-          {/* Planilha Excel (28/11/2026): o empreendimento inteiro, todas as torres numa planilha só. */}
-          <div className="flex flex-wrap items-center justify-between gap-2">
-            {seletorDeTorre || <span />}
-            <div className="flex items-center gap-2">
-              <Button type="button" variant="secondary" size="sm" onClick={() => void exportarUnidades()} title="Baixar as unidades de todas as torres numa planilha Excel">
-                <Download className="w-3.5 h-3.5" />
-                Exportar planilha
-              </Button>
-              <span className="inline-flex" title={somenteLeitura ?? 'Cadastrar ou atualizar unidades por planilha Excel'}>
-                <Button type="button" variant="secondary" size="sm" disabled={travado} onClick={() => setImportandoUnidades(true)}>
-                  <Upload className="w-3.5 h-3.5" />
-                  Importar planilha
-                </Button>
-              </span>
-            </div>
-          </div>
-          <fieldset disabled={travado} title={somenteLeitura} className="imovib-ro min-w-0 border-0 m-0 p-0">
-            <UnitEditor key={torreAtual.id} tower={torreAtual} floors={floorsByTower[torreAtual.id]} onUnitsChange={handleUnitsChange} onTowerChange={handleTowerChange} />
-          </fieldset>
+          {seletorDeTorre}
+          {/* Só leitura: a UnitEditor desliga o que edita e deixa buscar, agrupar e exportar (29/11/2026). */}
+          <UnitEditor key={torreAtual.id} tower={torreAtual} floors={floorsByTower[torreAtual.id]} onUnitsChange={handleUnitsChange} onTowerChange={handleTowerChange}
+            acoesDaBarra={acoesDaPlanilhaDeUnidades} somenteLeitura={somenteLeitura} />
         </section>
       ))}
 
@@ -446,6 +476,7 @@ export const TowerEditor: React.FC<Props> = ({ empreendimentoId, organizationId,
           floorsByTower={floorsByTower}
           unitsByTower={unitsByTower}
           onUnidadesAtualizadas={handleUnidadesRateadas}
+          onAreasChange={setAreasComuns}
           somenteLeitura={somenteLeitura}
           nomeDoEmpreendimento={empreendimento.name}
         />
@@ -488,7 +519,7 @@ export const TowerEditor: React.FC<Props> = ({ empreendimentoId, organizationId,
             const isEditing = editingId === tower.id;
             const towerUnits = unitsByTower[tower.id] ?? [];
             const towerPriv = towerUnits.reduce((s, u) => s + (u.private_area ?? 0), 0);
-            const towerComum = towerUnits.reduce((s, u) => s + (u.common_area ?? 0), 0);
+            const towerComum = areaComumDe(a => a.tower_id === tower.id);
 
             // Nº de pavimentos da torre vazio → o do cadastro de pavimentos (ou o das unidades), com a origem na dica.
             const pav = pavimentosDaTorre(tower.floors_count, floorsByTower[tower.id], towerUnits);
@@ -504,9 +535,9 @@ export const TowerEditor: React.FC<Props> = ({ empreendimentoId, organizationId,
                   <>
                     {' · '}<span className="text-gray-500">{towerUnits.length} unid.</span>
                     {towerPriv > 0 && <> · <span className="text-blue-500">{fmt(towerPriv)} m² priv.</span></>}
-                    {towerComum > 0 && <> · <span className="text-violet-500">{fmt(towerComum)} m² comum</span></>}
                   </>
                 )}
+                {towerComum > 0 && <> · <span className="text-violet-500" title="Das áreas comuns desta torre (aba Áreas comuns), sem as vendáveis">{fmt(towerComum)} m² comum</span></>}
               </>
             );
 

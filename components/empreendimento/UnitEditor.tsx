@@ -13,9 +13,14 @@
 //
 // "Gerar a partir dos pavimentos" abre um painel (28/10/2026) com "Numeração começa em" — a 1ª unidade de cada
 // andar (5 → 105, 106…) — e a prévia por andar, com a mesma conta que grava (utils/empreendimentoUnidadesDosPavimentos).
+//
+// Barra única (29/11/2026, docs/planos/2026-11-29-unidades-barra-e-elevacao.md — "botões espalhados em três linhas"):
+// busca, Agrupar, colunas, Ordem na Planta, planilha (do pai), Gerar e Nova unidade numa toolbar acoplada à tabela
+// (guia §5.2, a mesma anatomia da StandardTable). A coluna "Comum m²" saiu: a área comum mora na aba Áreas comuns.
+// Elevação: a do pavimento, ou a digitada na unidade (`utils/empreendimentoElevacao.ts`).
 import React from 'react';
 import {
-  Plus, Loader2, Layers, X, Check, Zap, Home, ListPlus, Hash, Tag,
+  Plus, Loader2, Layers, X, Check, Zap, ListPlus, Hash, Tag, Search, LayoutGrid,
   ChevronDown, ChevronRight, ArrowUp, ArrowDown, ArrowUpDown, MoveHorizontal,
 } from 'lucide-react';
 import ActionIconButton from '../ui/ActionIconButton';
@@ -37,13 +42,18 @@ import {
   RENTAL_STATUS_LABEL,
 } from '../../utils/empreendimentoComercial';
 import { useConfirm } from '../ui/confirm';
-import { andaresDoCadastro, estruturaDaTorre } from '../../utils/blueprintEstruturaDaTorre';
-import { fmtElevacao } from './FloorEditor';
+import { andaresDoCadastro } from '../../utils/blueprintEstruturaDaTorre';
+import {
+  elevacaoDigitavel, elevacaoDoAndar, elevacaoEfetiva, elevacaoParaGravar, fmtElevacao, lerElevacao, pisosDaTorre,
+  textoDaElevacao, MSG_ELEVACAO_DIGITADA, TITULO_DA_ORIGEM,
+} from '../../utils/empreendimentoElevacao';
+import { FilterPopover } from '../ui/FilterPopover';
+import { chaveBusca } from '../../utils/catalogoNome';
 import { faixasPorAndar, lerNumeroInicial, unidadesDosPavimentos as montarUnidadesDosPavimentos, NUMERO_INICIAL_MAX } from '../../utils/empreendimentoUnidadesDosPavimentos';
 import { compararNaOrdemDoEmpreendimento, moverNaOrdem, ordemPorNumero, type NovaOrdem } from '../../utils/empreendimentoOrdemDasUnidades';
 import MoneyCentsInput from '../ui/MoneyCentsInput';
 import { AgruparControles } from '../ui/Agrupamento';
-import { useResizableColumns, useTableColumns, ColumnConfigButton, type ColumnConfig } from '../ui/TableUtils';
+import { useResizableColumns, useTableColumns, ColumnConfigButton, usePersistedState, type ColumnConfig } from '../ui/TableUtils';
 import { useAgrupamento } from '../../hooks/useAgrupamento';
 import { CHAVE_VAZIA } from '../../utils/agruparLinhas';
 import { OPCOES_AGRUPAR_UNIDADE, agruparUnidades, type CampoAgruparUnidade } from '../../utils/unidadesGrupos';
@@ -59,7 +69,7 @@ const FLOOR_TIPO_STYLE: Record<FloorTipo, string> = {
 // §8 Status Badge = texto simples colorido. Reaproveita a cor de texto das
 // paletas acima (bg+text combinados) extraindo só o token `text-*`.
 const textColor = (style?: string) => style?.split(' ').find(c => c.startsWith('text-')) ?? 'text-gray-600';
-type SortCol = 'name' | 'floor' | 'floor_tipo' | 'typology' | 'private_area' | 'common_area' | 'bedrooms' | 'bathrooms' | 'suites' | 'parking_spaces' | 'position_type' | 'view_type' | 'sun_orientation';
+type SortCol = 'name' | 'floor' | 'floor_tipo' | 'elevacao' | 'typology' | 'private_area' | 'bedrooms' | 'bathrooms' | 'suites' | 'parking_spaces' | 'position_type' | 'view_type' | 'sun_orientation';
 
 // Estado da edição inline na tabela — mesmas chaves do formulário do painel.
 const emptyForm = emptyUnitFormValues;
@@ -92,7 +102,7 @@ const unidadesDosPavimentos = (floors: EmpreendimentoFloor[], tower: Empreendime
 // docs/planos/2026-11-25-unidades-grupo-colunas-autofit.md). Soma ~1.700 px: a tabela já rolava na horizontal em
 // 1600 px; o ajuste ao conteúdo (MoveHorizontal) encolhe o que sobra e a folga vai para o espaçador antes de Ações.
 const COL_WIDTHS: Record<string, number> = {
-  name: 140, floor: 80, floor_tipo: 110, elevacao: 120, typology: 110, private_area: 100, common_area: 110,
+  name: 140, floor: 80, floor_tipo: 110, elevacao: 130, typology: 110, private_area: 100,
   bedrooms: 120, bathrooms: 115, suites: 90, parking_spaces: 85, position_type: 100, view_type: 100, sun_orientation: 100,
   actions: 190,
 };
@@ -101,7 +111,7 @@ const COLUNAS_DE_DADO = Object.keys(COL_WIDTHS).filter(k => k !== 'actions');
 const COLUNAS_DA_TABELA: ColumnConfig[] = [
   { key: 'name', label: 'Unidade' }, { key: 'floor', label: 'Pavimento' }, { key: 'floor_tipo', label: 'Tipo do pavimento' },
   { key: 'elevacao', label: 'Elevação' }, { key: 'typology', label: 'Tipologia' }, { key: 'private_area', label: 'Área privativa (m²)' },
-  { key: 'common_area', label: 'Área comum (m²)' }, { key: 'bedrooms', label: 'Dormitórios' }, { key: 'bathrooms', label: 'Banheiros' },
+  { key: 'bedrooms', label: 'Dormitórios' }, { key: 'bathrooms', label: 'Banheiros' },
   { key: 'suites', label: 'Suítes' }, { key: 'parking_spaces', label: 'Vagas' }, { key: 'position_type', label: 'Posição' },
   { key: 'view_type', label: 'Vista' }, { key: 'sun_orientation', label: 'Orientação' },
 ];
@@ -116,6 +126,13 @@ interface Props {
   onUnitsChange?: (towerId: string, units: EmpreendimentoUnit[]) => void;
   /** A torre mudou aqui (28/10/2026: como a Planta arruma as unidades) — o pai atualiza a lista sem recarregar (§22). */
   onTowerChange?: (towerId: string, campos: Partial<EmpreendimentoTower>) => void;
+  /** Botões do pai na barra da tabela (29/11/2026): Exportar/Importar planilha, que cobrem todas as torres. */
+  acoesDaBarra?: React.ReactNode;
+  /**
+   * Motivo do só leitura (Viabilidade sem canEditImovib). Desliga o que edita — gerar, nova, ordem na Planta, a tabela —
+   * e deixa buscar, agrupar, configurar colunas e exportar (29/11/2026; antes um <fieldset> do pai desligava tudo).
+   */
+  somenteLeitura?: string;
 }
 
 // ── Componente principal ─────────────────────────────────────────────────────
@@ -123,7 +140,10 @@ interface Props {
 /** Estável: o padrão `[]` novo a cada render refaria o cálculo da elevação a cada render. */
 const SEM_PAVIMENTOS: EmpreendimentoFloor[] = [];
 
-export const UnitEditor: React.FC<Props> = ({ tower, floors = SEM_PAVIMENTOS, onUnitsChange, onTowerChange }) => {
+const MOTIVO_BUSCA = 'Limpe a busca para mudar a ordem do pavimento';
+
+export const UnitEditor: React.FC<Props> = ({ tower, floors = SEM_PAVIMENTOS, onUnitsChange, onTowerChange, acoesDaBarra, somenteLeitura }) => {
+  const travado = !!somenteLeitura;
   const confirm = useConfirm();
   const [units, setUnits] = React.useState<EmpreendimentoUnit[]>([]);
   const [loading, setLoading] = React.useState(true);
@@ -137,6 +157,7 @@ export const UnitEditor: React.FC<Props> = ({ tower, floors = SEM_PAVIMENTOS, on
   // "Nova unidade"
   const [form, setForm] = React.useState<UnitFormValues>(emptyUnitFormValues());
   const [erroNome, setErroNome] = React.useState<string | undefined>();
+  const [erroElevacao, setErroElevacao] = React.useState<string | undefined>();
   const nova = useUnsavedChanges();
 
   // Inline edit
@@ -155,6 +176,10 @@ export const UnitEditor: React.FC<Props> = ({ tower, floors = SEM_PAVIMENTOS, on
   // Agrupar (§6.12, 25/11/2026): abre por Pavimento, como sempre foi; o usuário troca o campo, a ordem dos
   // grupos e recolhe/expande todos. A escolha fica no navegador e vale para todas as torres.
   const agrupamento = useAgrupamento<CampoAgruparUnidade>('empreendimentoUnidades:agrupar', undefined, 'pavimento');
+  // "Área comum" saiu do seletor (29/11/2026): quem tinha gravado volta para o padrão.
+  React.useEffect(() => {
+    if ((agrupamento.campo as string) === 'common_area') agrupamento.setCampo('pavimento');
+  }, [agrupamento.campo, agrupamento.setCampo]);
 
   // Colunas redimensionáveis + ajuste ao conteúdo (§6.1/§6.1.2), larguras guardadas no navegador.
   const cols = useResizableColumns(COL_WIDTHS, 'empreendimentoUnidadesColWidths');
@@ -163,15 +188,14 @@ export const UnitEditor: React.FC<Props> = ({ tower, floors = SEM_PAVIMENTOS, on
   const vis = (k: string) => k === 'name' || colunas.visibleColumns.includes(k);
   const colunasVisiveis = COLUNAS_DE_DADO.filter(vis);
   const larguraDaTabela = LARGURA_CHECKBOX + colunasVisiveis.reduce((s, k) => s + cols.getWidth(k), 0) + cols.getWidth('actions');
-  // Cabeçalho do grupo e total: o rótulo ocupa as colunas até a 1ª área visível; cada área fica na coluna dela
-  // (Priv. e Comum são vizinhas); o resto, mais o espaçador (e Ações, no total), numa célula só.
-  const posicoesDasAreas = (['private_area', 'common_area'] as const).map(k => colunasVisiveis.indexOf(k)).filter(i => i >= 0);
-  const spanDoRotulo = posicoesDasAreas.length ? Math.min(...posicoesDasAreas) : colunasVisiveis.length;
-  const celulasDasAreas = (priv: number, comum: number, cls: string, alemDoEspacador = 0) => (
+  // Cabeçalho do grupo e total: o rótulo ocupa as colunas até a área privativa (se visível), que fica na coluna dela;
+  // o resto, mais o espaçador (e Ações, no total), numa célula só. A área comum saiu da tabela (29/11/2026).
+  const posicaoDaPrivativa = colunasVisiveis.indexOf('private_area');
+  const spanDoRotulo = posicaoDaPrivativa >= 0 ? posicaoDaPrivativa : colunasVisiveis.length;
+  const celulasDasAreas = (priv: number, cls: string, alemDoEspacador = 0) => (
     <>
       {vis('private_area') && <td className={`${cls} text-blue-600`}>{priv > 0 ? `${fmtArea(priv)} m²` : '—'}</td>}
-      {vis('common_area') && <td className={`${cls} text-teal-600`}>{comum > 0 ? `${fmtArea(comum)} m²` : '—'}</td>}
-      <td colSpan={colunasVisiveis.length - spanDoRotulo - posicoesDasAreas.length + 1 + alemDoEspacador} />
+      <td colSpan={colunasVisiveis.length - spanDoRotulo - (posicaoDaPrivativa >= 0 ? 1 : 0) + 1 + alemDoEspacador} />
     </>
   );
 
@@ -204,15 +228,30 @@ export const UnitEditor: React.FC<Props> = ({ tower, floors = SEM_PAVIMENTOS, on
 
   // ── Sort + Group ────────────────────────────────────────────────────────────
 
+  // A elevação de cada pavimento no cabeçalho do grupo (27/10/2026, "aonde está a coluna elevação?"): a torre sem
+  // pavimentos cadastrados (o Garden) só tem andares pelas unidades, e a tabela de Pavimentos fica vazia. O cálculo é
+  // o mesmo da tabela de Pavimentos e da massa da Planta (`estruturaDaTorre`, via `pisosDaTorre`).
+  const pisos = React.useMemo(
+    () => pisosDaTorre(
+      { id: tower.id, name: tower.name, floors_count: tower.floors_count, pe_direito_padrao_m: tower.pe_direito_padrao_m, elevacao_terreo_m: tower.elevacao_terreo_m, units },
+      floors,
+    ),
+    [tower.id, tower.name, tower.floors_count, tower.pe_direito_padrao_m, tower.elevacao_terreo_m, units, floors],
+  );
+  /** A elevação do pavimento de um andar, em metros — a que os formulários puxam (29/11/2026). */
+  const elevacaoM = React.useCallback((andar: number) => elevacaoDoAndar(pisos, andar), [pisos]);
+  /** A elevação que vale para a unidade: a digitada nela, senão a do pavimento. */
+  const elevacaoDaUnidade = React.useCallback((u: EmpreendimentoUnit) => elevacaoEfetiva(u.elevacao_m, pisos, u.floor), [pisos]);
+
   const sortFn = React.useCallback((a: EmpreendimentoUnit, b: EmpreendimentoUnit) => {
     let va: any, vb: any;
     switch (sortCol) {
       case 'name':          va = a.name;              vb = b.name; break;
       case 'floor':         va = a.floor ?? -999;     vb = b.floor ?? -999; break;
       case 'floor_tipo':    va = a.floor_tipo ?? '';  vb = b.floor_tipo ?? ''; break;
+      case 'elevacao':      va = elevacaoDaUnidade(a)?.m ?? -1e9; vb = elevacaoDaUnidade(b)?.m ?? -1e9; break;
       case 'typology':      va = a.typology ?? '';    vb = b.typology ?? ''; break;
       case 'private_area':  va = a.private_area ?? 0; vb = b.private_area ?? 0; break;
-      case 'common_area':   va = a.common_area ?? 0;  vb = b.common_area ?? 0; break;
       case 'bedrooms':      va = a.bedrooms ?? 0;     vb = b.bedrooms ?? 0; break;
       case 'bathrooms':     va = a.bathrooms ?? 0;    vb = b.bathrooms ?? 0; break;
       case 'suites':        va = a.suites ?? 0;       vb = b.suites ?? 0; break;
@@ -224,32 +263,38 @@ export const UnitEditor: React.FC<Props> = ({ tower, floors = SEM_PAVIMENTOS, on
     if (va < vb) return sortDir === 'asc' ? -1 : 1;
     if (va > vb) return sortDir === 'asc' ? 1 : -1;
     return 0;
-  }, [sortCol, sortDir]);
+  }, [sortCol, sortDir, elevacaoDaUnidade]);
 
-  // A elevação de cada pavimento no cabeçalho do grupo (27/10/2026, "aonde está a coluna elevação?"): a torre sem
-  // pavimentos cadastrados (o Garden) só tem andares pelas unidades, e a tabela de Pavimentos fica vazia. O cálculo é
-  // o mesmo da tabela de Pavimentos e da massa da Planta (`estruturaDaTorre`).
-  const elevacaoDoAndar = React.useMemo(() => {
-    const e = estruturaDaTorre(
-      { id: tower.id, name: tower.name, floors_count: tower.floors_count, pe_direito_padrao_m: tower.pe_direito_padrao_m, elevacao_terreo_m: tower.elevacao_terreo_m, units },
-      floors,
-    );
-    return new Map([...e.garagens, ...e.acima].map(p => [p.numero, p]));
-  }, [tower.id, tower.name, tower.floors_count, tower.pe_direito_padrao_m, tower.elevacao_terreo_m, units, floors]);
+  // Busca da barra (29/11/2026): ignora caixa e acento; procura no que a linha mostra (pavimento pelo nome, rótulos).
+  const [busca, setBusca] = usePersistedState<string>('empreendimentoUnidades:busca', '');
+  const termo = chaveBusca(busca);
+  const buscando = termo !== '';
+  const visiveis = React.useMemo(() => {
+    if (!termo) return units;
+    return units.filter(u => chaveBusca([
+      u.name, u.floor, u.floor != null ? pisos.get(u.floor)?.nome : '', u.floor_tipo ? FLOOR_TIPO_LABEL[u.floor_tipo] : '', u.typology,
+      u.position_type ? POSITION_LABEL[u.position_type] : '', u.view_type ? VIEW_LABEL[u.view_type] : '', u.sun_orientation ? SUN_LABEL[u.sun_orientation] : '',
+    ].filter(x => x != null && x !== '').join(' ')).includes(termo));
+  }, [units, termo, pisos]);
   // Os grupos do Agrupar (`utils/unidadesGrupos.ts`). As unidades entram já ordenadas pela coluna da tabela;
   // no empate (a coluna Pavimento, a padrão), a ordem do pavimento — a que a massa da Planta segue.
   // Sem agrupamento, um grupo só, sem cabeçalho.
   const groups = React.useMemo(() => {
-    const ordenadas = [...units].sort((a, b) => sortFn(a, b) || compararNaOrdemDoEmpreendimento(a, b));
+    const ordenadas = [...visiveis].sort((a, b) => sortFn(a, b) || compararNaOrdemDoEmpreendimento(a, b));
     const grupos = agrupamento.agrupando
       ? agruparUnidades(ordenadas, agrupamento.campo as CampoAgruparUnidade, agrupamento.direcao, {
           // O nome do pavimento como está na seção Pavimentos (28/10/2026: "Pavimento -4" confundia com
           // "Estacionamento 2"); sem cadastro, o nome que a estrutura dá ao andar.
-          nomeDoAndar: andar => elevacaoDoAndar.get(andar)?.nome,
+          nomeDoAndar: andar => pisos.get(andar)?.nome,
           // O mesmo texto da coluna Elevação (`textoDaElevacao`).
           elevacaoDoAndar: andar => {
-            const p = elevacaoDoAndar.get(andar);
+            const p = pisos.get(andar);
             return p ? { mm: p.elevacaoMm, texto: `${fmtElevacao(p.elevacaoMm / 1000)} m${p.elevacaoDigitada ? '' : ' (calc.)'}` } : undefined;
+          },
+          // A da unidade (29/11/2026): a digitada nela agrupa à parte, com "(manual)".
+          elevacaoDaUnidade: u => {
+            const e = elevacaoDaUnidade(u as EmpreendimentoUnit);
+            return e ? { mm: Math.round(e.m * 1000), texto: textoDaElevacao(e) } : undefined;
           },
           tipoDoPavimento: FLOOR_TIPO_LABEL, posicao: POSITION_LABEL, vista: VIEW_LABEL, orientacao: SUN_LABEL,
         })
@@ -259,25 +304,23 @@ export const UnitEditor: React.FC<Props> = ({ tower, floors = SEM_PAVIMENTOS, on
       label: g.label,
       units: g.itens,
       totalPriv: g.itens.reduce((s, u) => s + (u.private_area ?? 0), 0),
-      totalComum: g.itens.reduce((s, u) => s + (u.common_area ?? 0), 0),
     }));
-  }, [units, sortFn, agrupamento.agrupando, agrupamento.campo, agrupamento.direcao, elevacaoDoAndar]);
+  }, [visiveis, sortFn, agrupamento.agrupando, agrupamento.campo, agrupamento.direcao, pisos, elevacaoDaUnidade]);
   const porPavimento = agrupamento.campo === 'pavimento';
 
-  /** A elevação do andar para a coluna da unidade: "+2,70 m", "(calc.)" quando calculada, "—" sem andar. */
-  const textoDaElevacao = (andar: number | null) => {
-    const piso = andar == null || !Number.isFinite(andar) ? undefined : elevacaoDoAndar.get(andar);
-    if (!piso) return '—';
-    return `${fmtElevacao(piso.elevacaoMm / 1000)} m${piso.elevacaoDigitada ? '' : ' (calc.)'}`;
-  };
 
   // ── Seleção ─────────────────────────────────────────────────────────────────
 
-  const allSelected = units.length > 0 && units.every(u => selected.has(u.id));
-  const someSelected = units.some(u => selected.has(u.id)) && !allSelected;
+  // Com a busca, "selecionar todos" marca só as linhas que aparecem.
+  const allSelected = visiveis.length > 0 && visiveis.every(u => selected.has(u.id));
+  const someSelected = visiveis.some(u => selected.has(u.id)) && !allSelected;
 
   const toggleSelectAll = () => {
-    setSelected(allSelected ? new Set() : new Set(units.map(u => u.id)));
+    setSelected(prev => {
+      const next = new Set(prev);
+      visiveis.forEach(u => (allSelected ? next.delete(u.id) : next.add(u.id)));
+      return next;
+    });
   };
   const toggleSelectGroup = (grpUnits: EmpreendimentoUnit[]) => {
     const allInGroup = grpUnits.every(u => selected.has(u.id));
@@ -296,6 +339,7 @@ export const UnitEditor: React.FC<Props> = ({ tower, floors = SEM_PAVIMENTOS, on
   const abrirNova = () => {
     setForm(emptyUnitFormValues());
     setErroNome(undefined);
+    setErroElevacao(undefined);
     nova.markSaved();
     setPainel('nova');
   };
@@ -304,16 +348,18 @@ export const UnitEditor: React.FC<Props> = ({ tower, floors = SEM_PAVIMENTOS, on
   const patchForm = (patch: Partial<UnitFormValues>) => {
     setForm(p => ({ ...p, ...patch }));
     if ('name' in patch) setErroNome(undefined);
+    if ('elevacao_m' in patch) setErroElevacao(undefined);
     nova.markDirty();
   };
 
   const handleCreate = async (e?: React.FormEvent) => {
     e?.preventDefault();
     if (!form.name.trim()) { setErroNome('Informe a identificação da unidade.'); return; }
+    if (lerElevacao(form.elevacao_m) === false) { setErroElevacao(MSG_ELEVACAO_DIGITADA); return; }
     setSaving(true);
     try {
       const saved = await empreendimentoService.createUnit({
-        tower_id: tower.id, ...unitFormToPayload(form),
+        tower_id: tower.id, ...unitFormToPayload(form, elevacaoM),
         status: 'DISPONIVEL', rental_status: 'DISPONIVEL', is_vendavel: true, sort_order: units.length,
       });
       setUnits(prev => [...prev, saved]);   // §22 — sem recarregar a lista
@@ -332,6 +378,8 @@ export const UnitEditor: React.FC<Props> = ({ tower, floors = SEM_PAVIMENTOS, on
       bedrooms: u.bedrooms?.toString() ?? '', bathrooms: u.bathrooms?.toString() ?? '', suites: u.suites?.toString() ?? '',
       parking_spaces: u.parking_spaces?.toString() ?? '', floor_tipo: u.floor_tipo ?? '',
       floor_id: u.floor_id ?? '',
+      // A digitada; sem ela, a do pavimento (o campo mostra o valor que vale).
+      elevacao_m: elevacaoDigitavel(u.elevacao_m ?? (u.floor != null ? elevacaoM(u.floor) : undefined)),
       position_type: u.position_type ?? '', view_type: u.view_type ?? '',
       sun_orientation: u.sun_orientation ?? '',
     });
@@ -339,6 +387,9 @@ export const UnitEditor: React.FC<Props> = ({ tower, floors = SEM_PAVIMENTOS, on
 
   const handleSaveEdit = async (u: EmpreendimentoUnit) => {
     if (!editForm.name.trim()) { notify('Informe o nome da unidade.', 'error'); return; }
+    const andar = editForm.floor ? Number(editForm.floor) : undefined;
+    const elevacao = elevacaoParaGravar(editForm.elevacao_m, andar !== undefined ? elevacaoM(andar) : undefined);
+    if (elevacao === false) { notify(MSG_ELEVACAO_DIGITADA, 'error'); return; }
     try {
       const priv = editForm.private_area ? Number(editForm.private_area) : undefined;
       const common = editForm.common_area ? Number(editForm.common_area) : undefined;
@@ -355,6 +406,7 @@ export const UnitEditor: React.FC<Props> = ({ tower, floors = SEM_PAVIMENTOS, on
         view_type: (editForm.view_type || null) as UnitViewType | null,
         sun_orientation: (editForm.sun_orientation || null) as UnitSunOrientation | null,
         floor_id: editForm.floor_id || null,
+        elevacao_m: elevacao,
       };
       await empreendimentoService.updateUnit(u.id, updated);
       setUnits(prev => prev.map(x => x.id === u.id ? { ...x, ...updated } : x));
@@ -366,7 +418,7 @@ export const UnitEditor: React.FC<Props> = ({ tower, floors = SEM_PAVIMENTOS, on
     try {
       const created = await empreendimentoService.createUnit({
         tower_id: tower.id, name: `${u.name} (cópia)`,
-        floor: u.floor ?? undefined, floor_tipo: u.floor_tipo ?? undefined,
+        floor: u.floor ?? undefined, floor_tipo: u.floor_tipo ?? undefined, elevacao_m: u.elevacao_m ?? null,
         typology: u.typology ?? undefined, private_area: u.private_area ?? undefined,
         common_area: u.common_area ?? undefined, total_area: u.total_area ?? undefined,
         price: u.price ?? undefined, rental_price: u.rental_price ?? undefined,
@@ -440,6 +492,7 @@ export const UnitEditor: React.FC<Props> = ({ tower, floors = SEM_PAVIMENTOS, on
   };
   const motivoSemSetas = (grpUnits: EmpreendimentoUnit[], i: number, passo: -1 | 1): string | null => {
     // A vizinha da seta é a do grupo na tela: só agrupado por Pavimento ela é a vizinha no pavimento (25/11/2026).
+    if (buscando) return MOTIVO_BUSCA;
     if (!porPavimento) return 'Agrupe por Pavimento para mudar a ordem';
     if (!ordemDoPavimentoNaTela) return 'Ordene a tabela pela coluna Pavimento para mudar a ordem';
     if (ordenando) return 'Gravando a ordem…';
@@ -592,63 +645,104 @@ export const UnitEditor: React.FC<Props> = ({ tower, floors = SEM_PAVIMENTOS, on
   const editCls = 'px-2 py-1 border border-blue-200 rounded-[6px] text-sm font-normal outline-none focus:border-blue-400 bg-white w-full';
 
   // Totais gerais
-  const totalPriv = units.reduce((s, u) => s + (u.private_area ?? 0), 0);
-  const totalComum = units.reduce((s, u) => s + (u.common_area ?? 0), 0);
+  // O total acompanha a busca (o que se vê), como na StandardTable.
+  const totalPriv = visiveis.reduce((s, u) => s + (u.private_area ?? 0), 0);
 
   // ── Render ──────────────────────────────────────────────────────────────────
 
   return (
     <div className="space-y-4">
-      <SecaoTitulo
-        icon={Home}
-        titulo="Unidades"
-        resumo={units.length > 0 ? `${units.length} unid.` : undefined}
-        acoes={<>
-          {/* span: botão desabilitado não mostra `title` em todo navegador — o motivo fica no invólucro */}
-          <span title={semPavimentos ? motivoSemPavimentos : 'Substitui as unidades desta torre pelas que os pavimentos descrevem'}>
-            <Button variant="secondary" onClick={abrirGerarDosPavimentos} disabled={semPavimentos || generating}>
-              {generating ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <Zap className="w-[15px] h-[15px]" />}
-              Gerar a partir dos pavimentos{!semPavimentos ? ` (${totalDosPavimentos})` : ''}
-            </Button>
-          </span>
-          <Button variant="secondary" onClick={abrirSerie} title="Acrescenta unidades numeradas em série (ex.: 101 a 1504), sem usar os pavimentos">
-            <ListPlus className="w-[15px] h-[15px]" /> Gerar em série
-          </Button>
-          <Button onClick={abrirNova}>
-            <Plus className="w-[15px] h-[15px]" /> Nova unidade
-          </Button>
-        </>}
-      />
-
-      {/* Como a Planta Inteligente arruma as unidades desta torre no pavimento (28/10/2026). */}
-      <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-xs" data-testid="ordem-na-planta">
-        <span className="font-semibold text-slate-600">Na Planta Inteligente, arrumar as unidades:</span>
-        <div className="flex gap-1" role="group" aria-label="Como a Planta arruma as unidades desta torre">
-          {([['POSICAO', 'Pela posição'], ['SETAS', 'Pelas setas'], ['ARRASTO', 'Arrastado na planta']] as const).map(([ordem, rotulo]) => (
-            <span key={ordem} title={gravandoOrdemNaPlanta ? 'Gravando a escolha…' : undefined}>
+      {/* Barra única acoplada à tabela (29/11/2026, guia §5.2): busca, Agrupar, colunas, Ordem na Planta, planilha,
+          Gerar e Nova unidade numa linha só (quebra em telas estreitas). Aparece também sem unidades: é dela que se gera. */}
+      <div className="bg-white rounded-[10px] border border-gray-100 overflow-hidden" data-testid="tabela-de-unidades">
+        <div className="p-2 border-b border-gray-100 bg-white">
+          <div className="flex flex-wrap gap-2.5 items-center" data-testid="barra-de-unidades">
+            <div className="flex-1 min-w-[220px] relative">
+              <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-gray-400" />
+              <input
+                type="text"
+                placeholder="Buscar unidade, pavimento, tipologia..."
+                aria-label="Buscar unidade, pavimento, tipologia"
+                value={busca}
+                onChange={e => setBusca(e.target.value)}
+                className="w-full h-9 pl-9 pr-4 bg-white border border-gray-200 rounded-[6px] text-sm font-medium focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500 outline-none transition-all"
+              />
+            </div>
+            {/* Agrupar (§6.12, 25/11/2026): campo, ordem dos grupos e recolher/expandir todos. */}
+            <div className="flex items-center gap-2 shrink-0" data-testid="agrupar-unidades">
+              <AgruparControles
+                opcoes={OPCOES_AGRUPAR_UNIDADE}
+                campo={agrupamento.campo}
+                onCampo={agrupamento.setCampo}
+                direcao={agrupamento.direcao}
+                onDirecao={agrupamento.setDirecao}
+                chavesDosGrupos={groups.map(g => g.key)}
+                algumRecolhido={agrupamento.recolhidos.size > 0}
+                onAlternarTodos={agrupamento.alternarTodos}
+                title="Agrupar as unidades"
+              />
+            </div>
+            <div className="hidden md:block w-px h-6 bg-gray-200 shrink-0"></div>
+            {/* Configurar as colunas (§5.1): quais aparecem + ajustar a largura ao conteúdo (§6.1.2, sob comando). */}
+            <div className="flex items-center h-9 bg-white px-1 rounded-[10px] border border-gray-100 gap-1 shrink-0">
+              <ColumnConfigButton
+                columns={COLUNAS_DA_TABELA.filter(c => c.key !== 'name')}
+                visibleColumns={colunas.visibleColumns}
+                showColumnConfig={colunas.showColumnConfig}
+                onToggleShow={() => colunas.setShowColumnConfig(!colunas.showColumnConfig)}
+                onToggleColumn={colunas.toggleColumn}
+                onReset={colunas.resetColumns}
+              />
               <button
                 type="button"
-                aria-pressed={ordemNaPlanta === ordem}
-                disabled={gravandoOrdemNaPlanta}
-                onClick={() => escolherOrdemNaPlanta(ordem)}
-                className={`rounded-[6px] border px-2 py-1 font-medium transition-colors disabled:pointer-events-none ${
-                  ordemNaPlanta === ordem ? 'border-blue-600 bg-blue-600 text-white' : 'border-gray-200 bg-white text-gray-700 hover:border-blue-200 hover:text-blue-600'
-                }`}
+                onClick={() => cols.autoFit()}
+                title="Ajustar largura das colunas ao conteúdo"
+                aria-label="Ajustar largura das colunas ao conteúdo"
+                className="p-1.5 rounded-[6px] text-gray-400 hover:text-gray-600 transition-all"
               >
-                {rotulo}
+                <MoveHorizontal className="w-4 h-4" />
               </button>
+            </div>
+            {acoesDaBarra}
+            {/* O que edita: desligado no só leitura, com o motivo no title. */}
+            <fieldset disabled={travado} title={somenteLeitura} className="flex flex-wrap items-center gap-2.5 min-w-0 border-0 m-0 p-0">
+            {/* Como a Planta Inteligente arruma as unidades desta torre (28/10/2026); na barra desde 29/11/2026. */}
+            <span className="inline-flex shrink-0" data-testid="ordem-na-planta" title={gravandoOrdemNaPlanta ? 'Gravando a escolha…' : `${
+              ordemNaPlanta === 'SETAS'
+                ? 'Na Planta Inteligente, na ordem das setas ↑↓ de cada pavimento: a 1ª metade numa fileira, a 2ª na outra. Posição e Orientação não mudam a Planta.'
+                : ordemNaPlanta === 'ARRASTO'
+                  ? 'Na Planta Inteligente, onde cada unidade foi arrastada na planta baixa; pavimento nunca arrastado, pela posição.'
+                  : 'Na Planta Inteligente, pela Posição e a Orientação de cada unidade; sem elas, pelo número (101, 102…). As setas ↑↓ não mudam a Planta.'
+            } Cada usuário pode trocar só para si, na Planta.`}>
+              <FilterPopover<OrdemDasUnidadesNaPlanta>
+                label="Ordem na Planta"
+                icon={<LayoutGrid className="w-4 h-4" />}
+                value={ordemNaPlanta}
+                allValue="POSICAO"
+                onChange={ordem => { if (!gravandoOrdemNaPlanta) void escolherOrdemNaPlanta(ordem); }}
+                options={[
+                  { value: 'POSICAO', label: 'Pela posição' },
+                  { value: 'SETAS', label: 'Pelas setas' },
+                  { value: 'ARRASTO', label: 'Arrastado na planta' },
+                ]}
+              />
             </span>
-          ))}
+            {/* span: botão desabilitado não mostra `title` em todo navegador — o motivo fica no invólucro */}
+            <span className="inline-flex shrink-0" title={semPavimentos ? motivoSemPavimentos : 'Substitui as unidades desta torre pelas que os pavimentos descrevem'}>
+              <Button variant="secondary" onClick={abrirGerarDosPavimentos} disabled={semPavimentos || generating}>
+                {generating ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <Zap className="w-[15px] h-[15px]" />}
+                Gerar a partir dos pavimentos{!semPavimentos ? ` (${totalDosPavimentos})` : ''}
+              </Button>
+            </span>
+            <Button variant="secondary" className="shrink-0" onClick={abrirSerie} title="Acrescenta unidades numeradas em série (ex.: 101 a 1504), sem usar os pavimentos">
+              <ListPlus className="w-[15px] h-[15px]" /> Gerar em série
+            </Button>
+            <Button className="shrink-0" onClick={abrirNova}>
+              <Plus className="w-[15px] h-[15px]" /> Nova unidade
+            </Button>
+            </fieldset>
+          </div>
         </div>
-        <span className="text-slate-500">
-          {ordemNaPlanta === 'SETAS'
-            ? 'Na ordem das setas ↑↓ de cada pavimento: a 1ª metade numa fileira, a 2ª na outra. Posição e Orientação não mudam a Planta.'
-            : ordemNaPlanta === 'ARRASTO'
-              ? 'Onde cada unidade foi arrastada na planta baixa da Planta Inteligente; pavimento nunca arrastado, pela posição.'
-              : 'Pela Posição e a Orientação de cada unidade; sem elas, pelo número (101, 102…). As setas ↑↓ não mudam a Planta.'}
-          {' '}Cada usuário pode trocar só para si, na Planta.
-        </span>
-      </div>
 
       {/* Tabela */}
       {loading ? (
@@ -657,45 +751,16 @@ export const UnitEditor: React.FC<Props> = ({ tower, floors = SEM_PAVIMENTOS, on
         <div className="text-center py-10 text-gray-400">
           <Layers className="w-8 h-8 mx-auto mb-2 text-gray-300" />
           <p className="text-xs font-semibold">Nenhuma unidade cadastrada nesta torre.</p>
-          <p className="text-xs mt-1">Use os botões acima: gere a partir dos pavimentos, gere em série ou cadastre uma a uma.</p>
+          <p className="text-xs mt-1">Use os botões da barra: gere a partir dos pavimentos, gere em série ou cadastre uma a uma.</p>
+        </div>
+      ) : visiveis.length === 0 ? (
+        <div className="text-center py-10 text-gray-500" data-testid="busca-sem-resultado">
+          <Search className="w-8 h-8 mx-auto mb-2 text-gray-300" />
+          <p className="text-sm">Nenhuma unidade encontrada para “{busca.trim()}”.</p>
+          <button type="button" onClick={() => setBusca('')} className="mt-1 text-sm font-medium text-blue-600 hover:text-blue-800">Limpar a busca</button>
         </div>
       ) : (
-        <>
-        {/* Agrupar (§6.12, 25/11/2026): campo, ordem dos grupos e recolher/expandir todos, logo acima da tabela. */}
-        <div className="flex flex-wrap items-center gap-2" data-testid="agrupar-unidades">
-          <AgruparControles
-            opcoes={OPCOES_AGRUPAR_UNIDADE}
-            campo={agrupamento.campo}
-            onCampo={agrupamento.setCampo}
-            direcao={agrupamento.direcao}
-            onDirecao={agrupamento.setDirecao}
-            chavesDosGrupos={groups.map(g => g.key)}
-            algumRecolhido={agrupamento.recolhidos.size > 0}
-            onAlternarTodos={agrupamento.alternarTodos}
-            title="Agrupar as unidades"
-          />
-          {/* Configurar as colunas (§5.1): quais aparecem + ajustar a largura ao conteúdo (§6.1.2, sob comando). */}
-          <div className="flex items-center h-9 bg-white px-1 rounded-[10px] border border-gray-200 gap-1 shrink-0">
-            <ColumnConfigButton
-              columns={COLUNAS_DA_TABELA.filter(c => c.key !== 'name')}
-              visibleColumns={colunas.visibleColumns}
-              showColumnConfig={colunas.showColumnConfig}
-              onToggleShow={() => colunas.setShowColumnConfig(!colunas.showColumnConfig)}
-              onToggleColumn={colunas.toggleColumn}
-              onReset={colunas.resetColumns}
-            />
-            <button
-              type="button"
-              onClick={() => cols.autoFit()}
-              title="Ajustar largura das colunas ao conteúdo"
-              aria-label="Ajustar largura das colunas ao conteúdo"
-              className="p-1.5 rounded-[6px] text-gray-500 hover:text-gray-700 transition-all"
-            >
-              <MoveHorizontal className="w-4 h-4" />
-            </button>
-          </div>
-        </div>
-        <div className="bg-white rounded-[10px] border border-gray-100 overflow-hidden">
+          <fieldset disabled={travado} title={somenteLeitura} className="imovib-ro min-w-0 border-0 m-0 p-0">
           <div className="overflow-x-auto">
           {/* Nunca w-full com colunas redimensionáveis (§6.1): largura = soma exata, minWidth 100% dá a folga ao espaçador. */}
           <table ref={cols.tableRef} className="text-left text-xs" style={{ tableLayout: 'fixed', width: larguraDaTabela, minWidth: '100%' }}>
@@ -722,10 +787,9 @@ export const UnitEditor: React.FC<Props> = ({ tower, floors = SEM_PAVIMENTOS, on
                 {vis('floor') && <SortableHeader col="floor" current={sortCol} dir={sortDir} onSort={handleSort} resize={<cols.ResizeHandle colKey="floor" />}>Pav.</SortableHeader>}
                 {vis('floor_tipo') && <SortableHeader col="floor_tipo" current={sortCol} dir={sortDir} onSort={handleSort} resize={<cols.ResizeHandle colKey="floor_tipo" />}>Tipo Pav.</SortableHeader>}
                 {/* Elevação do andar da unidade (28/10/2026): a mesma da seção Pavimentos — calculada ou digitada. */}
-                {vis('elevacao') && <th className="relative overflow-hidden py-2.5 px-4 text-table-header font-semibold text-gray-700 whitespace-nowrap border-r border-gray-100">Elevação<cols.ResizeHandle colKey="elevacao" /></th>}
+                {vis('elevacao') && <SortableHeader col="elevacao" current={sortCol} dir={sortDir} onSort={handleSort} resize={<cols.ResizeHandle colKey="elevacao" />}>Elevação</SortableHeader>}
                 {vis('typology') && <SortableHeader col="typology" current={sortCol} dir={sortDir} onSort={handleSort} resize={<cols.ResizeHandle colKey="typology" />}>Tipologia</SortableHeader>}
                 {vis('private_area') && <SortableHeader col="private_area" current={sortCol} dir={sortDir} onSort={handleSort} resize={<cols.ResizeHandle colKey="private_area" />}>Priv. m²</SortableHeader>}
-                {vis('common_area') && <SortableHeader col="common_area" current={sortCol} dir={sortDir} onSort={handleSort} resize={<cols.ResizeHandle colKey="common_area" />}>Comum m²</SortableHeader>}
                 {vis('bedrooms') && <SortableHeader col="bedrooms" current={sortCol} dir={sortDir} onSort={handleSort} resize={<cols.ResizeHandle colKey="bedrooms" />}>Dormitórios</SortableHeader>}
                 {vis('bathrooms') && <SortableHeader col="bathrooms" current={sortCol} dir={sortDir} onSort={handleSort} resize={<cols.ResizeHandle colKey="bathrooms" />}>Banheiros</SortableHeader>}
                 {vis('suites') && <SortableHeader col="suites" current={sortCol} dir={sortDir} onSort={handleSort} resize={<cols.ResizeHandle colKey="suites" />}>Suítes</SortableHeader>}
@@ -778,7 +842,7 @@ export const UnitEditor: React.FC<Props> = ({ tower, floors = SEM_PAVIMENTOS, on
                             {group.units.length}
                           </span>
                           {(() => {
-                            const piso = andarDoGrupo === null ? undefined : elevacaoDoAndar.get(andarDoGrupo);
+                            const piso = andarDoGrupo === null ? undefined : pisos.get(andarDoGrupo);
                             if (!piso) return null;
                             return (
                               <span
@@ -795,13 +859,14 @@ export const UnitEditor: React.FC<Props> = ({ tower, floors = SEM_PAVIMENTOS, on
                         </button>
                       </td>
                       {/* Somatório de áreas do grupo, na coluna de cada área (se visível) */}
-                      {celulasDasAreas(group.totalPriv, group.totalComum, 'py-2.5 px-4 text-sm font-medium')}
+                      {celulasDasAreas(group.totalPriv, 'py-2.5 px-4 text-sm font-medium')}
                       <td className="py-2 px-4 text-center">
                         {/* A ordem é do pavimento: agrupado por outro campo, o botão não se aplica. */}
                         {porPavimento && (() => {
                           const mudancas = andarDoGrupo === null ? [] : ordemPorNumero(group.units);
                           const motivo = andarDoGrupo === null
                             ? 'Unidade sem pavimento não tem ordem no pavimento'
+                            : buscando ? MOTIVO_BUSCA
                             : !ordemDoPavimentoNaTela ? 'Ordene a tabela pela coluna Pavimento para mudar a ordem'
                             : ordenando ? 'Gravando a ordem…'
                             : mudancas.length === 0 ? 'O pavimento já está na ordem pelo número'
@@ -842,7 +907,9 @@ export const UnitEditor: React.FC<Props> = ({ tower, floors = SEM_PAVIMENTOS, on
                           {isEditing ? (
                             <>
                               <td className="border-r border-gray-100 last:border-r-0 py-2 px-3"><input className={editCls} value={editForm.name} onChange={e => setEditForm(p => ({ ...p, name: e.target.value }))} autoFocus /></td>
-                              {vis('floor') && <td className="border-r border-gray-100 last:border-r-0 py-2 px-3"><input className={editCls} type="number" value={editForm.floor} onChange={e => setEditForm(p => ({ ...p, floor: e.target.value }))} /></td>}
+                              {vis('floor') && <td className="border-r border-gray-100 last:border-r-0 py-2 px-3"><input className={editCls} type="number" value={editForm.floor}
+                                // Trocar o andar puxa a elevação do pavimento novo.
+                                onChange={e => setEditForm(p => ({ ...p, floor: e.target.value, elevacao_m: e.target.value === '' ? '' : elevacaoDigitavel(elevacaoM(Number(e.target.value))) }))} /></td>}
                               {vis('floor_tipo') && (
                               <td className="border-r border-gray-100 last:border-r-0 py-2 px-3">
                                 <select value={editForm.floor_tipo} onChange={e => setEditForm(p => ({ ...p, floor_tipo: e.target.value as FloorTipo | '' }))} className={editCls}>
@@ -852,13 +919,13 @@ export const UnitEditor: React.FC<Props> = ({ tower, floors = SEM_PAVIMENTOS, on
                               </td>
                               )}
                               {vis('elevacao') && (
-                              <td className="border-r border-gray-100 last:border-r-0 py-2 px-3 text-sm text-gray-700 whitespace-nowrap" title="A elevação é do pavimento — mude na seção Pavimentos">
-                                {textoDaElevacao(editForm.floor === '' ? null : Number(editForm.floor))}
+                              <td className="border-r border-gray-100 last:border-r-0 py-2 px-3" title="Vazio ou igual à do pavimento: segue o pavimento">
+                                <input className={editCls} inputMode="decimal" aria-label="Elevação (m)" placeholder="ex: +3,00" value={editForm.elevacao_m}
+                                  onChange={e => setEditForm(p => ({ ...p, elevacao_m: e.target.value }))} />
                               </td>
                               )}
                               {vis('typology') && <td className="border-r border-gray-100 last:border-r-0 py-2 px-3"><input className={editCls} value={editForm.typology} onChange={e => setEditForm(p => ({ ...p, typology: e.target.value }))} /></td>}
                               {vis('private_area') && <td className="border-r border-gray-100 last:border-r-0 py-2 px-3"><input className={editCls} type="number" step="0.01" value={editForm.private_area} onChange={e => setEditForm(p => ({ ...p, private_area: e.target.value }))} /></td>}
-                              {vis('common_area') && <td className="border-r border-gray-100 last:border-r-0 py-2 px-3"><input className={editCls} type="number" step="0.01" value={editForm.common_area} onChange={e => setEditForm(p => ({ ...p, common_area: e.target.value }))} /></td>}
                               {vis('bedrooms') && <td className="border-r border-gray-100 last:border-r-0 py-2 px-3"><input className={editCls} type="number" value={editForm.bedrooms} onChange={e => setEditForm(p => ({ ...p, bedrooms: e.target.value }))} /></td>}
                               {vis('bathrooms') && <td className="border-r border-gray-100 last:border-r-0 py-2 px-3"><input className={editCls} type="number" value={editForm.bathrooms} onChange={e => setEditForm(p => ({ ...p, bathrooms: e.target.value }))} /></td>}
                               {vis('suites') && <td className="border-r border-gray-100 last:border-r-0 py-2 px-3"><input className={editCls} type="number" value={editForm.suites} onChange={e => setEditForm(p => ({ ...p, suites: e.target.value }))} /></td>}
@@ -907,13 +974,13 @@ export const UnitEditor: React.FC<Props> = ({ tower, floors = SEM_PAVIMENTOS, on
                               </td>
                               )}
                               {vis('elevacao') && (
-                              <td className="border-r border-gray-100 last:border-r-0 py-2.5 px-4 text-sm font-normal text-gray-600 whitespace-nowrap" data-testid="elevacao-da-unidade">
-                                {textoDaElevacao(u.floor ?? null)}
+                              <td className="border-r border-gray-100 last:border-r-0 py-2.5 px-4 text-sm font-normal text-gray-600 whitespace-nowrap" data-testid="elevacao-da-unidade"
+                                title={(() => { const e = elevacaoDaUnidade(u); return e ? TITULO_DA_ORIGEM[e.origem] : undefined; })()}>
+                                {textoDaElevacao(elevacaoDaUnidade(u))}
                               </td>
                               )}
                               {vis('typology') && <td className="border-r border-gray-100 last:border-r-0 py-2.5 px-4 text-sm font-normal text-gray-600">{u.typology || '—'}</td>}
                               {vis('private_area') && <td className="border-r border-gray-100 last:border-r-0 py-2.5 px-4 text-sm font-normal text-gray-600">{u.private_area != null ? `${u.private_area} m²` : '—'}</td>}
-                              {vis('common_area') && <td className="border-r border-gray-100 last:border-r-0 py-2.5 px-4 text-sm font-normal text-gray-600">{u.common_area != null ? `${u.common_area} m²` : '—'}</td>}
                               {vis('bedrooms') && <td className="border-r border-gray-100 last:border-r-0 py-2.5 px-4 text-sm font-normal text-gray-600">{u.bedrooms ?? '—'}</td>}
                               {vis('bathrooms') && <td className="border-r border-gray-100 last:border-r-0 py-2.5 px-4 text-sm font-normal text-gray-600">{u.bathrooms ?? '—'}</td>}
                               {vis('suites') && <td className="border-r border-gray-100 last:border-r-0 py-2.5 px-4 text-sm font-normal text-gray-600">{u.suites ?? '—'}</td>}
@@ -979,16 +1046,16 @@ export const UnitEditor: React.FC<Props> = ({ tower, floors = SEM_PAVIMENTOS, on
               <tr className="border-t-2 border-gray-200 bg-gray-50/70 text-sm text-gray-700">
                 <td className="py-2.5 px-3" />
                 <td className="py-2.5 px-4" colSpan={spanDoRotulo}>
-                  <span className="text-xs font-semibold text-gray-500">Total ({units.length} unid.)</span>
+                  <span className="text-xs font-semibold text-gray-500">Total ({visiveis.length} unid.)</span>
                 </td>
-                {celulasDasAreas(totalPriv, totalComum, 'py-2.5 px-4 font-medium', 1)}
+                {celulasDasAreas(totalPriv, 'py-2.5 px-4 font-medium', 1)}
               </tr>
             </tfoot>
           </table>
           </div>
-        </div>
-        </>
+          </fieldset>
       )}
+      </div>
 
       {/* Barra de edição em lote */}
       {selected.size > 0 && (
@@ -1002,7 +1069,7 @@ export const UnitEditor: React.FC<Props> = ({ tower, floors = SEM_PAVIMENTOS, on
               <X className="w-4 h-4" />
             </button>
           </div>
-          <p className="text-xs text-gray-500 font-medium -mt-1">Campos em branco não serão alterados. Unidade (o nome) não entra: cada uma tem o seu; Elevação vem do pavimento.</p>
+          <p className="text-xs text-gray-500 font-medium -mt-1">Campos em branco não serão alterados. Unidade (o nome) não entra: cada uma tem o seu; Elevação se ajusta na linha.</p>
           {/* Na ordem das colunas da tabela (27/11/2026, "incluir todas as colunas na edição em lote": faltava Vagas). */}
           <div className="grid grid-cols-2 md:grid-cols-4 xl:grid-cols-8 gap-2">
             <input type="number" aria-label="Pavimento" className={loteCls} placeholder="Pavimento nº" value={bulkForm.floor} onChange={e => setBulkForm(p => ({ ...p, floor: e.target.value }))} />
@@ -1063,7 +1130,8 @@ export const UnitEditor: React.FC<Props> = ({ tower, floors = SEM_PAVIMENTOS, on
         </SheetHeader>
         <form onSubmit={handleCreate} className="flex-1 flex flex-col min-h-0">
           <SheetPanel className="p-6">
-            <UnitFormFields idPrefix={`nova-unidade-${tower.id}`} value={form} onChange={patchForm} erroNome={erroNome} pavimentos={andaresDoCadastro(floors)} />
+            <UnitFormFields idPrefix={`nova-unidade-${tower.id}`} value={form} onChange={patchForm} erroNome={erroNome} pavimentos={andaresDoCadastro(floors)}
+              elevacaoDoAndar={elevacaoM} erroElevacao={erroElevacao} />
           </SheetPanel>
           <SheetFooter>
             <Button type="button" variant="ghost" onClick={pedirFecharNova}>Cancelar</Button>

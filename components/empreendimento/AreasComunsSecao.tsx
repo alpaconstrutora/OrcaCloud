@@ -6,6 +6,10 @@
 // no `common_area` das unidades pela área privativa, com prévia antes → depois; a área comum de cada unidade
 // continua editável à mão na aba Unidades (decisão do usuário: "as duas opções manualmente e rateio automatico").
 // Substitui o CommonAreaEditor, que nunca foi montado em tela nenhuma.
+//
+// Elevação (29/11/2026, docs/planos/2026-11-29-unidades-barra-e-elevacao.md): a do pavimento escolhido (1º andar do
+// pavimento-modelo) vem sozinha; digitar outra grava como manual (`utils/empreendimentoElevacao.ts`). A lista também
+// sobe para o pai (`onAreasChange`): os totais da aba Unidades e do card da torre usam a área comum daqui.
 import React from 'react';
 import { Plus, Loader2, Trees, ArrowLeftRight, ArrowUpDown, Layers, Users, Split, AlertCircle, Download, Upload } from 'lucide-react';
 import { saveAs } from 'file-saver';
@@ -29,6 +33,11 @@ import {
   ATALHOS_DE_AREA_COMUM, CATEGORIAS_DE_AREA_COMUM, areaTotalDaAreaComum, ratearAreasComuns, repeticoesDaAreaComum, rotuloDaCategoria,
   type Rateio,
 } from '../../utils/empreendimentoAreasComuns';
+import {
+  elevacaoDigitavel, elevacaoDoAndar, elevacaoEfetiva, elevacaoParaGravar, pisosDaTorre, textoDaElevacao,
+  MSG_ELEVACAO_DIGITADA, TITULO_DA_ORIGEM,
+} from '../../utils/empreendimentoElevacao';
+import type { PisoDaTorre } from '../../utils/blueprintEstruturaDaTorre';
 import type {
   CommonAreaCategory, EmpreendimentoCommonArea, EmpreendimentoFloor, EmpreendimentoTower, EmpreendimentoUnit,
 } from '../../types';
@@ -40,6 +49,8 @@ interface Props {
   unitsByTower: Record<string, EmpreendimentoUnit[]>;
   /** Unidades gravadas pelo rateio — o pai atualiza a lista (total geral da aba Unidades). */
   onUnidadesAtualizadas: (unidades: EmpreendimentoUnit[]) => void;
+  /** A lista mudou (carregou, criou, editou, excluiu, importou) — o pai soma a área comum nos totais. */
+  onAreasChange?: (areas: EmpreendimentoCommonArea[]) => void;
   somenteLeitura?: string;
   /** Nome do arquivo exportado (o nome do empreendimento). */
   nomeDoEmpreendimento?: string;
@@ -50,6 +61,7 @@ const COLUNAS: StandardTableColumn[] = [
   { key: 'category', label: 'Categoria', sortable: true, width: 170 },
   { key: 'torre', label: 'Torre', sortable: true, width: 140 },
   { key: 'pavimento', label: 'Pavimento', sortable: true, width: 170 },
+  { key: 'elevacao', label: 'Elevação', sortable: true, width: 170 },
   { key: 'area', label: 'Área por andar (m²)', sortable: true, width: 150, align: 'right' },
   { key: 'andares', label: 'Andares', sortable: true, width: 90, align: 'right' },
   { key: 'total', label: 'Área total (m²)', sortable: true, width: 140, align: 'right' },
@@ -61,8 +73,9 @@ const fmt = (v: number) => v.toLocaleString('pt-BR', { minimumFractionDigits: 2,
 const inputCls = 'w-full h-9 px-3 bg-white border border-gray-200 rounded-[6px] text-sm font-normal text-gray-900 outline-none focus:border-blue-500 focus:ring-2 focus:ring-blue-500/20 transition-all disabled:bg-gray-50 disabled:cursor-not-allowed';
 const rotuloCls = 'block text-xs font-semibold text-slate-500';
 
-type Form = { name: string; category: CommonAreaCategory; tower_id: string; floor_id: string; area: string; is_vendavel: boolean; description: string };
-const formVazio = (torreId = SEM_TORRE): Form => ({ name: '', category: 'CIRCULACAO_HORIZONTAL', tower_id: torreId, floor_id: '', area: '', is_vendavel: false, description: '' });
+type Form = { name: string; category: CommonAreaCategory; tower_id: string; floor_id: string; elevacao_m: string; area: string; is_vendavel: boolean; description: string };
+const formVazio = (torreId = SEM_TORRE): Form => ({ name: '', category: 'CIRCULACAO_HORIZONTAL', tower_id: torreId, floor_id: '', elevacao_m: '', area: '', is_vendavel: false, description: '' });
+const SEM_PISOS: ReadonlyMap<number, PisoDaTorre> = new Map();
 const lerArea = (s: string): number | null | false => {
   const t = s.trim().replace(/\./g, '').replace(',', '.');
   if (!t) return null;
@@ -70,7 +83,7 @@ const lerArea = (s: string): number | null | false => {
   return Number.isFinite(n) && n >= 0 ? n : false;
 };
 
-export const AreasComunsSecao: React.FC<Props> = ({ empreendimentoId, towers, floorsByTower, unitsByTower, onUnidadesAtualizadas, somenteLeitura, nomeDoEmpreendimento }) => {
+export const AreasComunsSecao: React.FC<Props> = ({ empreendimentoId, towers, floorsByTower, unitsByTower, onUnidadesAtualizadas, onAreasChange, somenteLeitura, nomeDoEmpreendimento }) => {
   const travado = !!somenteLeitura;
   const confirm = useConfirm();
   const { showToast } = useToast();
@@ -91,11 +104,30 @@ export const AreasComunsSecao: React.FC<Props> = ({ empreendimentoId, towers, fl
     }
   }, [empreendimentoId]);
   React.useEffect(() => { load(); }, [load]);
+  // Só depois de carregar sem erro: a lista vazia do 1º render (ou da falha) zeraria os totais do pai.
+  React.useEffect(() => { if (!loading && !erroAoCarregar) onAreasChange?.(areas); }, [areas, loading, erroAoCarregar, onAreasChange]);
 
   const pavimentos = React.useMemo(
     () => new Map(Object.values(floorsByTower).flat().map(f => [f.id, f] as const)),
     [floorsByTower],
   );
+  // A elevação de cada andar de cada torre — a mesma conta da tabela de Pavimentos (aba Torres).
+  const pisosPorTorre = React.useMemo(
+    () => new Map(towers.map(t => [t.id, pisosDaTorre({ ...t, units: unitsByTower[t.id] ?? t.units }, floorsByTower[t.id] ?? [])] as const)),
+    [towers, unitsByTower, floorsByTower],
+  );
+  /** A elevação do pavimento escolhido (o 1º andar dele), em metros. */
+  const elevacaoDoPavimento = React.useCallback((torreId: string | null | undefined, floorId: string | null | undefined) => {
+    const f = floorId ? pavimentos.get(floorId) : undefined;
+    return f && torreId ? elevacaoDoAndar(pisosPorTorre.get(torreId) ?? SEM_PISOS, f.floor_number) : undefined;
+  }, [pavimentos, pisosPorTorre]);
+  const elevacaoDaArea = React.useCallback((a: EmpreendimentoCommonArea) => {
+    const f = a.floor_id ? pavimentos.get(a.floor_id) : undefined;
+    const pisos = a.tower_id ? pisosPorTorre.get(a.tower_id) ?? SEM_PISOS : SEM_PISOS;
+    const de = f ? f.floor_number : a.floor;
+    const ate = f ? f.floor_number + Math.max(1, f.repeat_count || 1) - 1 : undefined;
+    return elevacaoEfetiva(a.elevacao_m, pisos, de, ate);
+  }, [pavimentos, pisosPorTorre]);
   const nomeDaTorre = React.useCallback((id?: string | null) => (id ? towers.find(t => t.id === id)?.name ?? 'Torre removida' : 'Empreendimento'), [towers]);
   const rotuloDoPavimento = React.useCallback((id?: string | null) => {
     const f = id ? pavimentos.get(id) : undefined;
@@ -119,35 +151,48 @@ export const AreasComunsSecao: React.FC<Props> = ({ empreendimentoId, towers, fl
   const [form, setForm] = React.useState<Form>(formVazio());
   const [erroNome, setErroNome] = React.useState<string>();
   const [erroArea, setErroArea] = React.useState<string>();
+  const [erroElevacao, setErroElevacao] = React.useState<string>();
   const [saving, setSaving] = React.useState(false);
   const pendencia = useUnsavedChanges();
   const abrirNova = () => {
     setForm(formVazio(towers.length === 1 ? towers[0].id : SEM_TORRE));
-    setErroNome(undefined); setErroArea(undefined); pendencia.markSaved(); setEditando('nova');
+    setErroNome(undefined); setErroArea(undefined); setErroElevacao(undefined); pendencia.markSaved(); setEditando('nova');
   };
   const abrirEdicao = (a: EmpreendimentoCommonArea) => {
     setForm({
       name: a.name, category: a.category, tower_id: a.tower_id ?? SEM_TORRE, floor_id: a.floor_id ?? '',
+      // A digitada; sem ela, a do pavimento (o campo mostra o valor que vale).
+      elevacao_m: elevacaoDigitavel(a.elevacao_m ?? elevacaoDoPavimento(a.tower_id, a.floor_id)),
       area: a.area != null ? String(a.area).replace('.', ',') : '', is_vendavel: !!a.is_vendavel, description: a.description ?? '',
     });
-    setErroNome(undefined); setErroArea(undefined); pendencia.markSaved(); setEditando(a);
+    setErroNome(undefined); setErroArea(undefined); setErroElevacao(undefined); pendencia.markSaved(); setEditando(a);
   };
   const fechar = () => { setEditando(null); pendencia.markSaved(); };
   const pedirFechar = async () => { if (await pendencia.confirmDiscard()) fechar(); };
   const patch = (p: Partial<Form>) => {
-    setForm(prev => ({ ...prev, ...p, ...('tower_id' in p && p.tower_id !== prev.tower_id ? { floor_id: '' } : {}) }));
+    setForm(prev => {
+      const next = { ...prev, ...p, ...('tower_id' in p && p.tower_id !== prev.tower_id ? { floor_id: '' } : {}) };
+      // Trocar o pavimento (ou a torre) puxa a elevação do pavimento novo.
+      if (next.floor_id !== prev.floor_id && !('elevacao_m' in p)) next.elevacao_m = elevacaoDigitavel(elevacaoDoPavimento(next.tower_id, next.floor_id));
+      return next;
+    });
     if ('name' in p) setErroNome(undefined);
     if ('area' in p) setErroArea(undefined);
+    if ('elevacao_m' in p || 'floor_id' in p || 'tower_id' in p) setErroElevacao(undefined);
     pendencia.markDirty();
   };
   const pavimentosDaTorreDoForm = form.tower_id ? floorsByTower[form.tower_id] ?? [] : [];
   const areaDoForm = lerArea(form.area);
   const repsDoForm = form.floor_id ? Math.max(1, pavimentos.get(form.floor_id)?.repeat_count || 1) : 1;
+  const elevacaoDoPavimentoDoForm = elevacaoDoPavimento(form.tower_id, form.floor_id);
+  const elevacaoDoFormSegue = elevacaoParaGravar(form.elevacao_m, elevacaoDoPavimentoDoForm) === null;
 
   const salvar = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!form.name.trim()) { setErroNome('Informe o nome da área comum.'); return; }
     if (areaDoForm === false) { setErroArea('Área em m², ex.: 12,50 (ou vazio).'); return; }
+    const elevacao = elevacaoParaGravar(form.elevacao_m, elevacaoDoPavimentoDoForm);
+    if (elevacao === false) { setErroElevacao(MSG_ELEVACAO_DIGITADA); return; }
     const modelo = form.floor_id ? pavimentos.get(form.floor_id) : undefined;
     const dados = {
       name: form.name.trim(),
@@ -156,6 +201,8 @@ export const AreasComunsSecao: React.FC<Props> = ({ empreendimentoId, towers, fl
       floor_id: modelo?.id ?? null,
       // `floor` (inteiro) segue para quem ainda lê por número de andar: o 1º andar do modelo.
       floor: modelo ? modelo.floor_number : undefined,
+      // null = segue o pavimento (igual à dele, ou vazio).
+      elevacao_m: elevacao,
       area: areaDoForm ?? undefined,
       is_vendavel: form.is_vendavel,
       description: form.description.trim() || undefined,
@@ -232,6 +279,7 @@ export const AreasComunsSecao: React.FC<Props> = ({ empreendimentoId, towers, fl
       case 'category': return rotuloDaCategoria(a.category);
       case 'torre': return nomeDaTorre(a.tower_id);
       case 'pavimento': return a.floor_id ? pavimentos.get(a.floor_id)?.floor_number ?? null : null;
+      case 'elevacao': return elevacaoDaArea(a)?.m ?? null;
       case 'area': return a.area ?? null;
       case 'andares': return repeticoesDaAreaComum(a, pavimentos);
       case 'total': return areaTotalDaAreaComum(a, pavimentos);
@@ -246,6 +294,10 @@ export const AreasComunsSecao: React.FC<Props> = ({ empreendimentoId, towers, fl
       case 'category': return <span className={`text-sm font-normal ${cor(a.category)}`}>{rotuloDaCategoria(a.category)}</span>;
       case 'torre': return <span className="block truncate text-sm font-normal text-gray-700">{nomeDaTorre(a.tower_id)}</span>;
       case 'pavimento': return <span className="block truncate text-sm font-normal text-gray-600" title={rotuloDoPavimento(a.floor_id)}>{rotuloDoPavimento(a.floor_id)}</span>;
+      case 'elevacao': {
+        const e = elevacaoDaArea(a);
+        return <span className="block truncate text-sm font-normal text-gray-600" data-testid="elevacao-da-area" title={e ? TITULO_DA_ORIGEM[e.origem] : undefined}>{textoDaElevacao(e)}</span>;
+      }
       case 'area': return <span className="text-sm font-normal text-gray-600">{a.area != null ? fmt(Number(a.area)) : '—'}</span>;
       case 'andares': return <span className="text-sm font-normal text-gray-600">{repeticoesDaAreaComum(a, pavimentos)}</span>;
       case 'total': { const t = areaTotalDaAreaComum(a, pavimentos); return <span className="text-sm font-normal text-gray-700">{t > 0 ? fmt(t) : '—'}</span>; }
@@ -330,7 +382,7 @@ export const AreasComunsSecao: React.FC<Props> = ({ empreendimentoId, towers, fl
           rows={areas}
           rowKey={a => a.id}
           loading={loading}
-          searchText={a => `${a.name} ${rotuloDaCategoria(a.category)} ${nomeDaTorre(a.tower_id)} ${rotuloDoPavimento(a.floor_id)}`}
+          searchText={a => `${a.name} ${rotuloDaCategoria(a.category)} ${nomeDaTorre(a.tower_id)} ${rotuloDoPavimento(a.floor_id)} ${textoDaElevacao(elevacaoDaArea(a))}`}
           searchPlaceholder="Buscar área comum..."
           sortValue={sortValue}
           renderCell={renderCell}
@@ -444,6 +496,20 @@ export const AreasComunsSecao: React.FC<Props> = ({ empreendimentoId, towers, fl
                       {pavimentosDaTorreDoForm.map(f => <option key={f.id} value={f.id}>{rotuloDoPavimento(f.id)}</option>)}
                     </select>
                   </span>
+                </div>
+                <div className="space-y-1.5">
+                  <label htmlFor="area-comum-elevacao" className={rotuloCls}>Elevação (m)</label>
+                  <input id="area-comum-elevacao" className={`${inputCls} ${erroElevacao ? 'border-red-300' : ''}`} inputMode="decimal" placeholder="ex: +3,00"
+                    value={form.elevacao_m} onChange={e => patch({ elevacao_m: e.target.value })}
+                    aria-invalid={!!erroElevacao} aria-describedby="area-comum-elevacao-dica" />
+                  {erroElevacao ? <p id="area-comum-elevacao-dica" className="text-xs text-red-600">{erroElevacao}</p> : (
+                    <p id="area-comum-elevacao-dica" className="text-xs text-gray-500" data-testid="dica-da-elevacao">
+                      {elevacaoDoFormSegue
+                        ? (elevacaoDoPavimentoDoForm !== undefined ? 'A do pavimento' : 'Sem pavimento: vazio ou digitada')
+                        : <>Digitada{elevacaoDoPavimentoDoForm !== undefined && <> · <button type="button" className="font-medium text-blue-600 hover:text-blue-800"
+                            onClick={() => patch({ elevacao_m: elevacaoDigitavel(elevacaoDoPavimentoDoForm) })}>Usar a do pavimento</button></>}</>}
+                    </p>
+                  )}
                 </div>
                 <div className="space-y-1.5">
                   <label htmlFor="area-comum-area" className={rotuloCls}>{form.floor_id ? 'Área por andar (m²)' : 'Área (m²)'}</label>

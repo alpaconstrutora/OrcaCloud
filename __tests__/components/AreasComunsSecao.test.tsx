@@ -107,4 +107,41 @@ describe('Áreas comuns', () => {
     expect(botao).toBeDisabled();
     expect(botao.parentElement).toHaveAttribute('title', expect.stringMatching(/Cadastre áreas comuns/));
   });
+
+  // Sem térreo cadastrado, o andar mais baixo é a referência (+0,00) — a conta da tabela de Pavimentos.
+  it('coluna Elevação: a do pavimento-modelo, do 1º ao último andar (29/11/2026)', async () => {
+    montar();
+    await screen.findByText('Hall');
+    expect(screen.getByTestId('elevacao-da-area')).toHaveTextContent(/^\+0,00 → \+27,00 m \(calc\.\)$/);
+  });
+
+  it('escolher o pavimento puxa a elevação; igual à dele grava null, outra grava como digitada', async () => {
+    svc.createCommonArea.mockImplementation(async (a: object) => ({ id: 'c2', created_at: '', updated_at: '', ...a }));
+    montar();
+    await screen.findByText('Hall');
+    fireEvent.click(screen.getByRole('button', { name: /Nova área comum/ }));
+    fireEvent.change(screen.getByLabelText('Nome *'), { target: { value: 'Corredor' } });
+    fireEvent.change(screen.getByLabelText('Pavimento'), { target: { value: 'tipo' } });
+    expect(screen.getByLabelText('Elevação (m)')).toHaveValue('+0,00');
+    expect(screen.getByTestId('dica-da-elevacao')).toHaveTextContent('A do pavimento');
+    fireEvent.change(screen.getByLabelText('Elevação (m)'), { target: { value: '+3,20' } });
+    expect(screen.getByTestId('dica-da-elevacao')).toHaveTextContent('Digitada');
+    fireEvent.click(screen.getByRole('button', { name: /Salvar área comum/ }));
+    await waitFor(() => expect(svc.createCommonArea).toHaveBeenCalledWith(expect.objectContaining({ name: 'Corredor', elevacao_m: 3.2 })));
+
+    fireEvent.click(screen.getByRole('button', { name: /Nova área comum/ }));
+    fireEvent.change(screen.getByLabelText('Nome *'), { target: { value: 'Escada' } });
+    fireEvent.change(screen.getByLabelText('Pavimento'), { target: { value: 'tipo' } });
+    fireEvent.click(screen.getByRole('button', { name: /Salvar área comum/ }));
+    await waitFor(() => expect(svc.createCommonArea).toHaveBeenLastCalledWith(expect.objectContaining({ name: 'Escada', elevacao_m: null })));
+  });
+
+  it('avisa o pai da lista carregada (os totais da aba Unidades usam a área comum daqui)', async () => {
+    const onAreasChange = vi.fn();
+    render(
+      <AreasComunsSecao empreendimentoId="emp-1" towers={[torre] as never} floorsByTower={{ tA: [tipo] } as never}
+        unitsByTower={{ tA: [] } as never} onUnidadesAtualizadas={vi.fn()} onAreasChange={onAreasChange} />,
+    );
+    await waitFor(() => expect(onAreasChange).toHaveBeenCalledWith([hall]));
+  });
 });

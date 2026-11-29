@@ -25,6 +25,7 @@ import { useConfirm } from '../ui/confirm';
 import { useToast } from '../../hooks/useToast';
 import { EmpreendimentoTower, EmpreendimentoFloor, EmpreendimentoFloorInsert, EmpreendimentoUnit, FloorTipo } from '../../types';
 import { estruturaDaTorre } from '../../utils/blueprintEstruturaDaTorre';
+import { lerElevacao, fmtElevacao } from '../../utils/empreendimentoElevacao';
 
 interface Props {
   tower: EmpreendimentoTower;
@@ -74,15 +75,9 @@ export function lerPeDireito(texto: string): number | null | false {
 const fmtPeDireito = (v: number | null | undefined) => (v == null ? '' : Number(v).toFixed(2).replace('.', ','));
 const MSG_PE_DIREITO = 'Pé-direito entre 2,00 e 15,00 m (ou vazio, para usar o padrão da torre).';
 
-/** "+3,50", "-6" ou "745,30" → metros; vazio → null (calculada); fora de -1000 a 10000 m → `false` (a faixa do banco). */
-export function lerElevacao(texto: string): number | null | false {
-  const t = texto.trim().replace(',', '.').replace(/^\+/, '');
-  if (!t) return null;
-  const v = Math.round(Number(t) * 100) / 100;
-  return Number.isFinite(v) && v >= -1000 && v <= 10000 ? v : false;
-}
-/** Metros com sinal: +0,00, -6,00. */
-export const fmtElevacao = (m: number) => `${m < 0 ? '-' : '+'}${Math.abs(m).toFixed(2).replace('.', ',')}`;
+// lerElevacao / fmtElevacao moram em utils/empreendimentoElevacao.ts desde 29/11/2026 (unidade e área comum usam);
+// ficam reexportados daqui para quem já importava.
+export { lerElevacao, fmtElevacao };
 const fmtElevacaoDigitavel = (v: number | null | undefined) => (v == null ? '' : fmtElevacao(Number(v)));
 const MSG_ELEVACAO = 'Elevação em metros, ex.: +3,00 ou -6,00 (ou vazio, para calcular pelos pés-direitos).';
 

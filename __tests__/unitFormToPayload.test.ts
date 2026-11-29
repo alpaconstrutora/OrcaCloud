@@ -35,13 +35,22 @@ describe('unitFormToPayload', () => {
 
   it('ida e volta registro → form → payload não perde dado', () => {
     const cheio: UnitFormValues = {
-      name: '1502', floor: '15', floor_tipo: 'TIPO', floor_id: 'f-15', typology: '3 quartos',
+      name: '1502', floor: '15', floor_tipo: 'TIPO', floor_id: 'f-15', elevacao_m: '+45,10', typology: '3 quartos',
       private_area: '98.4', common_area: '31.2', bedrooms: '3', bathrooms: '2', suites: '1',
       parking_spaces: '2', position_type: 'FRENTE', view_type: 'PLENA', sun_orientation: 'NORTE',
     };
     const payload = unitFormToPayload(cheio);
     const deVolta = unitFormFromRecord(payload);
     expect(deVolta).toEqual(cheio);
+  });
+
+  it('elevação igual à do pavimento grava null (segue o pavimento); outra grava como digitada (29/11/2026)', () => {
+    const base: UnitFormValues = { ...emptyUnitFormValues(), name: '101', floor: '1' };
+    const doPavimento = (andar: number) => (andar === 1 ? 3 : undefined);
+    expect(unitFormToPayload({ ...base, elevacao_m: '+3,00' }, doPavimento).elevacao_m).toBeNull();
+    expect(unitFormToPayload({ ...base, elevacao_m: '' }, doPavimento).elevacao_m).toBeNull();
+    expect(unitFormToPayload({ ...base, elevacao_m: '3,15' }, doPavimento).elevacao_m).toBe(3.15);
+    expect(unitFormToPayload({ ...base, elevacao_m: 'abc' }, doPavimento).elevacao_m).toBeUndefined();
   });
 
   it('registro sem valores vira formulário vazio', () => {

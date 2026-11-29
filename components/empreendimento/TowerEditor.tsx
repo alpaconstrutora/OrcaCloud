@@ -18,8 +18,7 @@
 // Sem o empreendimento em mãos (estudos), só Torres e Unidades. Pavimentos e unidades de todas as torres são
 // carregados aqui (antes, só ao abrir a torre): cada aba precisa deles sem passar pelas outras.
 import React from 'react';
-import { Plus, Loader2, Building, HardHat, Check, X, MoveHorizontal, MapPin, Home, Mountain, LayoutGrid, Trees, Download, Upload, Ruler, Layers } from 'lucide-react';
-import { KpiCard } from '../ui/KpiCard';
+import { Plus, Loader2, Building, HardHat, Check, X, MoveHorizontal, MapPin, Home, Mountain, LayoutGrid, Trees, Download, Upload } from 'lucide-react';
 import { TabsBar, type TabsBarItem } from '../ui/TabsBar';
 import { pavimentosDaTorre, ORIGEM_DOS_PAVIMENTOS } from '../../utils/empreendimentoPavimentosDaTorre';
 import { usePersistedState } from '../ui/TableUtils';
@@ -330,7 +329,9 @@ export const TowerEditor: React.FC<Props> = ({ empreendimentoId, organizationId,
   // Terreno e Torres em blocos separados (28/10/2026, "separe as sessões Terreno e torres") — o mesmo padrão de
   // Pavimentos e Unidades dentro de cada torre.
   // Compacto (29/11/2026, "compactar espaços verticais"): o mesmo ritmo da barra de abas do empreendimento.
-  const blocoCls = 'rounded-[10px] border border-gray-200 bg-white p-3 space-y-3';
+  // Sem borda própria desde 29/11/2026 (guia §19.1.1): o card é o da aba de cima; caixa dentro de caixa dizia
+  // "começa outra coisa" onde nada começava.
+  const blocoCls = 'space-y-3';
 
   // ── Planilha de unidades (28/11/2026, docs/planos/2026-11-28-planilha-unidades-e-areas-comuns.md) ──
   const [importandoUnidades, setImportandoUnidades] = React.useState(false);
@@ -402,31 +403,52 @@ export const TowerEditor: React.FC<Props> = ({ empreendimentoId, organizationId,
   );
   const carregando = <div className="flex justify-center py-8"><Loader2 className="w-6 h-6 animate-spin text-blue-600" /></div>;
 
-  // Total geral (todas as torres) — mora na aba Unidades desde 27/11/2026 ("a somatória de áreas ficou na aba de torres.
-  // deveria estar na aba unidades"), ACIMA da tabela (guia §6.14: nada abaixo de tabela).
+  // Resumo da aba Unidades, ACIMA da tabela (guia §6.14). Desde 29/11/2026 (hierarquia das barras, guia §19.1.1) ele
+  // SEGUE a torre escolhida e vem DEPOIS do seletor, na mesma linha: o número vem depois do controle que o define
+  // (ANATOMIA do guia). O total geral (todas as torres — o que ficava aqui desde 27/11/2026) é o complemento, em cinza.
+  // Texto, não cards: os cinco cards com borda, ao lado das abas e do seletor, pareciam botões.
+  // Com uma torre só não há seletor nem complemento, e o resumo é o total (inclui as áreas comuns sem torre).
   const todasAsUnidades = Object.values(unitsByTower).flat();
-  const totalGeral = todasAsUnidades.length > 0 && (() => {
-    const totalPriv = todasAsUnidades.reduce((s, u) => s + (u.private_area ?? 0), 0);
-    const totalComum = areaComumDe(() => true);
-    const totalArea = totalPriv + totalComum;
-    // Dashcards compactos (29/11/2026, "transformar em dashcard … cards compactos"): KpiCard xs, guia §4.6.
+  const areasDe = (us: EmpreendimentoUnit[], comum: number) => {
+    const priv = us.reduce((s, u) => s + (u.private_area ?? 0), 0);
+    return { n: us.length, priv, comum, total: priv + comum };
+  };
+  const m2 = (v: number) => (v > 0 ? `${fmt(v)} m²` : '—');
+  const resumoDasUnidades = todasAsUnidades.length > 0 && torreAtual && (() => {
+    const geral = areasDe(todasAsUnidades, areaComumDe(() => true));
+    const variasTorres = towers.length > 1;
+    const daTorre = variasTorres
+      ? areasDe(unitsByTower[torreAtual.id] ?? [], areaComumDe(a => a.tower_id === torreAtual.id))
+      : geral;
+    const item = (valor: string, rotulo: string, cor: string, title?: string) => (
+      <span className="whitespace-nowrap" title={title}>
+        <span className={`font-semibold tabular-nums ${cor}`}>{valor}</span> <span className="text-gray-600">{rotulo}</span>
+      </span>
+    );
     return (
-      <div className="flex flex-wrap items-center gap-2" data-testid="total-geral">
-        <KpiCard size="xs" label="Total geral" value={`${towers.length} ${towers.length === 1 ? 'torre' : 'torres'}`} icon={<Building />} color="gray" />
-        <KpiCard size="xs" label="Unidades" value={todasAsUnidades.length} icon={<Home />} color="blue" />
-        <KpiCard size="xs" label="Área privativa" value={totalPriv > 0 ? `${fmt(totalPriv)} m²` : '—'} icon={<Ruler />} color="blue" />
-        <KpiCard size="xs" label="Área comum" value={totalComum > 0 ? `${fmt(totalComum)} m²` : '—'} icon={<Trees />} color="violet"
-          sub="Da aba Áreas comuns" title="Das áreas comuns cadastradas (aba Áreas comuns), sem as vendáveis" />
-        <KpiCard size="xs" label="Área total" value={totalArea > 0 ? `${fmt(totalArea)} m²` : '—'} icon={<Layers />} color="emerald"
-          sub="Privativa + comum" title="Área privativa das unidades + área comum da aba Áreas comuns" />
+      <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-sm" data-testid="resumo-da-torre">
+        {item(String(daTorre.n), daTorre.n === 1 ? 'unidade' : 'unidades', 'text-gray-900')}
+        <span aria-hidden="true" className="text-gray-300">·</span>
+        {item(m2(daTorre.priv), 'privativa', 'text-blue-700')}
+        <span aria-hidden="true" className="text-gray-300">·</span>
+        {item(m2(daTorre.comum), 'comum', 'text-violet-700',
+          variasTorres ? 'Das áreas comuns desta torre (aba Áreas comuns), sem as vendáveis' : 'Das áreas comuns cadastradas (aba Áreas comuns), sem as vendáveis')}
+        <span aria-hidden="true" className="text-gray-300">·</span>
+        {item(m2(daTorre.total), 'total', 'text-emerald-700', 'Área privativa das unidades + área comum da aba Áreas comuns')}
+        {variasTorres && (
+          <span className="text-gray-500 whitespace-nowrap" data-testid="total-geral"
+            title="Todas as torres; a área total inclui as áreas comuns do empreendimento (sem torre)">
+            de {geral.n} unidades e {m2(geral.total)} no total ({towers.length} torres)
+          </span>
+        )}
       </div>
     );
   })();
 
   return (
     <div className="space-y-3">
-      {/* Trilho só (bare): a aba Torres & Unidades já é um card. */}
-      <TabsBar bare tabs={abas} value={aba} onChange={id => void trocarAba(id)} />
+      {/* Nível 2 (sublinhado, sem ícone — guia §19.1.1): a aba Torres & Unidades, de cima, já usa o trilho. */}
+      <TabsBar nivel={2} tabs={abas} value={aba} onChange={id => void trocarAba(id)} />
 
       {/* Terreno — dado do empreendimento (não de uma torre), 1 por empreendimento. Mora em TerrenoSecao desde
           09/11/2026 (a Visão Geral e a aba de unidade única usam a mesma). */}
@@ -437,8 +459,13 @@ export const TowerEditor: React.FC<Props> = ({ empreendimentoId, organizationId,
       {/* Unidades — uma torre por vez: com 200 unidades por torre, as tabelas empilhadas viravam uma página sem fim. */}
       {aba === 'unidades' && (loading ? carregando : torreAtual && (
         <section className={blocoCls} aria-label="Unidades" data-testid="secao-unidades">
-          {totalGeral}
-          {seletorDeTorre}
+          {/* Escopo e o resumo dele numa linha só: seletor de torre → números da torre → total geral. */}
+          {(seletorDeTorre || resumoDasUnidades) && (
+            <div className="flex flex-wrap items-center gap-x-5 gap-y-2" data-testid="escopo-de-unidades">
+              {seletorDeTorre}
+              {resumoDasUnidades}
+            </div>
+          )}
           {/* Só leitura: a UnitEditor desliga o que edita e deixa buscar, agrupar e exportar (29/11/2026). */}
           <UnitEditor key={torreAtual.id} tower={torreAtual} floors={floorsByTower[torreAtual.id]} onUnitsChange={handleUnitsChange} onTowerChange={handleTowerChange}
             acoesDaBarra={acoesDaPlanilhaDeUnidades} somenteLeitura={somenteLeitura} />

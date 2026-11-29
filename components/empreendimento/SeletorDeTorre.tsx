@@ -15,7 +15,10 @@ export interface OpcaoDeTorre {
 
 export const SeletorDeTorre: React.FC<{ opcoes: OpcaoDeTorre[]; valor: string; onTrocar: (id: string) => void }> = ({ opcoes, valor, onTrocar }) => (
   <div className="flex flex-wrap items-center gap-2" data-testid="seletor-de-torre">
-    <span className="text-sm font-semibold text-slate-600">Torre</span>
+    <span className="text-sm font-medium text-gray-500">Torre</span>
+    {/* Escopo, não ação nem navegação (29/11/2026, guia §19.1.1): torre escolhida em tom NEUTRO. Em azul
+        sólido ela era o elemento mais forte da tela — mais que as duas barras de abas acima e que o
+        botão primário da tabela. */}
     <div className="flex flex-wrap gap-1" role="group" aria-label="Torre exibida">
       {opcoes.map(o => {
         const ativa = o.id === valor;
@@ -25,8 +28,8 @@ export const SeletorDeTorre: React.FC<{ opcoes: OpcaoDeTorre[]; valor: string; o
             type="button"
             aria-pressed={ativa}
             onClick={() => { if (!ativa) onTrocar(o.id); }}
-            className={`h-9 px-3 rounded-[6px] border text-sm font-medium transition-colors ${
-              ativa ? 'border-blue-600 bg-blue-600 text-white' : 'border-gray-200 bg-white text-gray-700 hover:border-blue-200 hover:text-blue-600'
+            className={`h-9 px-3 rounded-[6px] border text-sm transition-colors outline-none focus-visible:ring-2 focus-visible:ring-blue-500 ${
+              ativa ? 'border-gray-400 bg-gray-100 text-gray-900 font-semibold' : 'border-gray-200 bg-white text-gray-600 font-medium hover:bg-gray-50 hover:text-gray-900'
             }`}
           >
             {o.rotulo}{o.n != null ? ` · ${o.n}` : ''}

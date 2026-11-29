@@ -209,7 +209,7 @@ nenhuma com dado longo, então redimensionamento não agrega" basta).
 - [ ] §16 Escala de radius — compacta é o padrão único
 - [ ] §17 Botão primário — variante compacta é a única válida
 - [ ] §18 Não duplicar contexto já visível no shell
-- [ ] §19 Navegação de módulos (+ §19.1 abas canônicas, §19.2 árvore lateral, §19.3 `tabsSlot`, §19.4 `chromeSlot`)
+- [ ] §19 Navegação de módulos (+ §19.1 abas canônicas, §19.1.1 hierarquia: nível 2 sublinhado, escopo neutro, resumo depois do escopo, §19.2 árvore lateral, §19.3 `tabsSlot`, §19.4 `chromeSlot`)
 - [ ] §20 Cabeçalho de tela (título + subtítulo + KPIs)
 - [ ] §20.1 Ritmo de espaçamento do cromo (24px → KPIs, 12px depois)
 - [ ] §20.2 Gutter do container — a raiz da tela NÃO declara `px-*`/`pt-*`; full-bleed usa `-mx-4 md:-mx-6`
@@ -2593,6 +2593,8 @@ tela, não navegação de módulo), esta é a forma canônica. **Referência:
 > A sub-aba escolhida fica no navegador e a troca passa pela mesma guarda de saída (`haPendenciaDeSaida`) da aba
 > de cima. Os dados que mais de uma aba usa (pavimentos e unidades das torres) são carregados no pai — antes só
 > existiam depois de abrir o card da torre.
+> ⚠️ Desde 29/11/2026 esta tela usa `nivel={2}` (§19.1.1), não `bare`: o trilho repetido embaixo do trilho era a
+> causa de a tela "parecer confusa, sem divisão clara e hierarquia".
 >
 > ```tsx
 > <TabsBar tabs={[{ id: 'ciclos', label: 'Ciclos', badge: cycles.length }, { id: 'pdi', label: 'PDI' }]}
@@ -2600,6 +2602,49 @@ tela, não navegação de módulo), esta é a forma canônica. **Referência:
 >   <button className="… h-9 px-3.5 bg-blue-600 …">Novo ciclo</button>
 > </TabsBar>
 > ```
+
+### 19.1.1 Hierarquia das barras: nível 2 sublinhado, escopo neutro, resumo depois do escopo (29/11/2026)
+
+**Onde nasceu:** Empreendimento › Torres & Unidades › Unidades. Pedido do usuário: *"Abaixo do título temos uma
+barra de abas. logo abaixo uma barra de subabas e depois um dashboard, compacto e por fim mais duas subabas. Me
+parece confuso sem divisão clara e hierarquia."* Diagnóstico: seis faixas de cromo antes da tabela e nenhuma
+diferença visual entre os níveis. As duas barras de abas usavam o mesmo trilho, ícone e altura. Os KPIs `xs` com
+borda pareciam botões. O seletor de torre (filtro) era azul sólido, mais forte que as duas barras de navegação.
+Mais 4 bordas aninhadas.
+
+**Em teste nesta tela.** A propagação para o app é decisão do usuário depois de ver o resultado.
+
+| Papel da faixa | Forma | Componente |
+|---|---|---|
+| Navegação nível 1 | trilho cinza + aba ativa branca, com ícone (§19.1) | `TabsBar` |
+| Navegação nível 2 (aba dentro de aba) | **sublinhado**: linha de base `border-gray-200`, aba ativa `border-b-2` azul, **sem ícone, sem trilho, sem card**; inativa `text-gray-600` (AA) | `TabsBar nivel={2}` |
+| Escopo (qual torre, qual período…) | botões neutros: ativo `border-gray-400 bg-gray-100 text-gray-900 font-semibold`, `aria-pressed`. **Nunca azul sólido**: azul sólido é a ação primária (§17) | `SeletorDeTorre` |
+| Resumo numérico do escopo | **texto** na MESMA linha, DEPOIS do escopo: valor `font-semibold tabular-nums` na cor semântica (tom 700), rótulo `text-gray-600`, separador `·`; o total geral vem por último, em `text-gray-500`, como complemento | inline na tela |
+
+- ✅ **O número segue o escopo** (pedido confirmado pelo usuário em 29/11/2026). Com Torre B escolhida, o resumo é
+  o da Torre B; "de 41 unidades e 4.952 m² no total (2 torres)" fecha a linha. Com uma torre só, não há seletor nem
+  complemento, e o resumo é o total.
+- ✅ **Uma caixa por nível.** A aba de nível 1 abre UM card; sub-abas, escopo, toolbar e tabela moram nele sem
+  borda própria (o card da tabela §5.2 é a única caixa interna).
+- ❌ Não usar `KpiCard size="xs"` com borda numa linha que já tem abas ou botões de escopo: lado a lado, tudo tem
+  cara de botão. `xs` continua valendo no ribbon (§4.6).
+- ℹ️ `bare` continua existindo para trilho dentro de barra de escopo (§5.3) ou de toolbar (`toolbarTop`). `nivel={2}`
+  é para **aba dentro de aba**.
+- ⏳ Ainda azul sólido nesta tela: o "Agrupar" ativo (`AgruparControles`, §6.12), usado em ~40 telas. Trocar é
+  propagação, e a decisão fica com o usuário.
+
+```tsx
+<TabsBar nivel={2} tabs={abas} value={aba} onChange={setAba} />
+<div className="flex flex-wrap items-center gap-x-5 gap-y-2">
+  <SeletorDeTorre … />
+  <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-sm">
+    <span><span className="font-semibold tabular-nums text-gray-900">26</span> <span className="text-gray-600">unidades</span></span>
+    <span aria-hidden="true" className="text-gray-300">·</span>
+    {/* … privativa (blue-700), comum (violet-700), total (emerald-700) */}
+    <span className="text-gray-500">de 41 unidades e 4.952 m² no total (2 torres)</span>
+  </div>
+</div>
+```
 
 ### 19.2 Árvore lateral dentro de uma tela (2 níveis, sem tocar no sidebar global)
 

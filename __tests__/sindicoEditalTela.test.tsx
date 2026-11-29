@@ -139,10 +139,13 @@ describe('portal: caixa "Dados do edital" com o editor limitado, no coral', () =
 
     it('Convocar desligado (coral) com o motivo à vista até o edital estar emitido e publicado', async () => {
         montar(opsDoSindico(assembleia(), edital()));
-        const convocar = await screen.findByRole('button', { name: 'Convocar' });
-        await waitFor(() => expect(convocar).toBeDisabled());
+        // O motivo FINAL primeiro: enquanto o edital carrega, o botão já nasce desligado por
+        // "Conferindo o edital…" — esperar só o `disabled` passava antes da hora (mesma falha do
+        // assembleiaEditalTela no CI do main, run #5591, 29/11/2026).
+        expect(await screen.findByText('Emita o edital antes de convocar (seção Edital e ata).')).toBeInTheDocument();
+        const convocar = screen.getByRole('button', { name: 'Convocar' });
+        expect(convocar).toBeDisabled();
         expect(convocar.className).toContain('bg-[#E1553C]');
-        expect(screen.getByText('Emita o edital antes de convocar (seção Edital e ata).')).toBeInTheDocument();
     });
 
     it('antes da 1ª leitura do edital, Convocar já nasce desligado ("Conferindo o edital…")', async () => {

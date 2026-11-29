@@ -105,7 +105,7 @@ import { PortalHelp } from './portal/PortalHelp';
 import { DocumentosParaAssinar } from './assinatura/DocumentosParaAssinar';
 import { signatarioDaUrl } from '../services/assinaturaInternaService';
 import { avisarAcaoDoPortal } from '../utils/portalEventos';
-import { CLIENT_PORTAL_TAB_IDS, type ClientPortalTabId, secoesLiberadas, secaoAtual, destinoDaSecao, abaVisivelDoPortal } from '../utils/clientPortalTabs';
+import { CLIENT_PORTAL_TAB_IDS, type ClientPortalTabId, secoesLiberadas, secaoAtual, destinoDaSecao, abaVisivelDoPortal, abasDoCelularCliente, ROTULO_CURTO_CLIENTE } from '../utils/clientPortalTabs';
 
 /** As abas do portal. Era uma união literal repetida em dois lugares (prop e
  *  `useState`) — aba nova exigia editar as duas, e esquecer uma só aparece como
@@ -301,6 +301,8 @@ export const ClientArea: React.FC<ClientAreaProps> = ({ settings, budget, profil
     // configurado (usa preset/legado do projeto).
     const [clientPortalTabs, setClientPortalTabs] = React.useState<string[] | undefined>(clientProfile?.portalTabs);
     const [isAccountMenuOpen, setIsAccountMenuOpen] = React.useState(false);
+    // Folha de conta do CELULAR (avatar do cabeçalho): Meus dados, Ajuda e Sair.
+    const [showContaCelular, setShowContaCelular] = React.useState(false);
     // Minuta e contrato assinado moram no bucket `documents` (privado). Com token
     // (link ou login do cliente) quem assina é a Edge Function
     // portal-documentos-download, que confere o contrato na mesma RPC do portal;
@@ -581,15 +583,20 @@ export const ClientArea: React.FC<ClientAreaProps> = ({ settings, budget, profil
     // cabeçalho branco porque no dashboard de Locação/Serviços aquele cabeçalho é
     // fundido dentro da faixa de boas-vindas colorida — eram dois cards com a
     // mesma saudação/dados do cliente, um logo abaixo do outro.
-    const renderPortalActions = (variant: 'light' | 'dark' = 'light') => {
-        const escuro = variant === 'dark';
-        return (
-            <div className="flex items-center gap-2 shrink-0">
-                {/* Notification bell — portal real only */}
-                {portalToken && (
-                    <div className="relative">
+    // Sino das notificações — um só, reusado pela linha de título (app/prévia) e
+    // pelo cabeçalho do celular (link). Antes os heros do celular tinham sinos
+    // próprios que só trocavam `showNotifications`: a lista nunca aparecia no link.
+    // `noCabecalho`: no cabeçalho do celular o painel se ancora no próprio cabeçalho
+    // (largura da tela menos o gutter) — preso ao sino, os 320 px passariam da borda.
+    const renderSino = (escuro: boolean, noCabecalho = false) => (
+                    <div className={noCabecalho ? undefined : 'relative'}>
                         <button
-                            onClick={() => setShowNotifications(n => !n)}
+                            type="button"
+                            // stopPropagation: o fechamento por clique fora escuta o `document`, e o
+                            // React 18 liga esse ouvinte ainda durante ESTE clique — sem isto o painel
+                            // abria e fechava no mesmo toque (medido em 29/11/2026, link a 390 px).
+                            onClick={e => { e.stopPropagation(); setShowNotifications(n => !n); }}
+                            aria-expanded={showNotifications}
                             className={escuro
                                 ? 'relative p-2.5 bg-white/15 border border-white/25 rounded-[10px] text-white hover:bg-white/25 transition-all'
                                 : 'relative p-2.5 bg-white border border-gray-100 rounded-[10px] text-gray-400 hover:text-orange-500 hover:border-orange-200 hover:bg-orange-50 transition-all shadow-sm'}
@@ -604,7 +611,7 @@ export const ClientArea: React.FC<ClientAreaProps> = ({ settings, budget, profil
                         </button>
                         {/* Notification dropdown */}
                         {showNotifications && (
-                            <div className="absolute right-0 top-full mt-2 w-80 bg-white rounded-[10px] shadow-sm border border-gray-100 z-50 overflow-hidden" onClick={e => e.stopPropagation()}>
+                            <div className={`absolute top-full mt-2 bg-white rounded-[10px] border border-gray-100 z-50 overflow-hidden ${noCabecalho ? 'inset-x-4 shadow-lg' : 'right-0 w-80 shadow-sm'}`} onClick={e => e.stopPropagation()}>
                                 <div className="flex items-center justify-between px-5 py-4 border-b border-gray-100">
                                     <span className="text-sm font-bold text-gray-900 tracking-tight">Notificações</span>
                                     {unreadCount > 0 && portalToken && (
@@ -652,7 +659,14 @@ export const ClientArea: React.FC<ClientAreaProps> = ({ settings, budget, profil
                             </div>
                         )}
                     </div>
-                )}
+    );
+
+    const renderPortalActions = (variant: 'light' | 'dark' = 'light') => {
+        const escuro = variant === 'dark';
+        return (
+            <div className="flex items-center gap-2 shrink-0">
+                {/* Notification bell — portal real only */}
+                {portalToken && renderSino(escuro)}
                 {/* Ajuda — cliente logado (no link ela mora no header da casca). O
                     gestor espiando não ganha o botão: igual ao Fornecedor. */}
                 {clientProfile && !isAdmin && !isStandalone && (
@@ -735,22 +749,7 @@ export const ClientArea: React.FC<ClientAreaProps> = ({ settings, budget, profil
                 {/* ══ MOBILE ══ */}
                 <div className="md:hidden space-y-0">
                     {/* Hero */}
-                    <div data-tour="dashboard-resumo" className="-mx-4 bg-[#E1553C] px-5 pt-4 pb-10">
-                        <div className="flex items-center justify-between mb-4">
-                            <div className="flex items-center gap-2 bg-white/20 rounded-full px-3 py-1.5">
-                                <span className="text-xs font-black text-white uppercase tracking-widest">Locação</span>
-                            </div>
-                            <div className="flex items-center gap-2">
-                                <button onClick={() => setActiveTab('manutencao')} className="w-8 h-8 bg-white/20 rounded-full flex items-center justify-center text-white"><Wrench className="w-3.5 h-3.5" /></button>
-                                {portalToken && (
-                                    <button onClick={() => setShowNotifications(n => !n)} className="relative w-8 h-8 bg-white/20 rounded-full flex items-center justify-center text-white">
-                                        <Bell className="w-3.5 h-3.5" />
-                                        {unreadCount > 0 && <span className="absolute -top-0.5 -right-0.5 w-3.5 h-3.5 bg-orange-400 text-white text-xs font-black rounded-full flex items-center justify-center">{unreadCount > 9 ? '9+' : unreadCount}</span>}
-                                    </button>
-                                )}
-                                <div className="w-8 h-8 bg-white rounded-full flex items-center justify-center text-blue-600 font-black text-sm shadow">{(clientProfile?.name || '?').charAt(0)}</div>
-                            </div>
-                        </div>
+                    <div data-tour="dashboard-resumo" className="-mx-4 bg-[#E1553C] px-5 pt-5 pb-10">
                         <h2 className="text-2xl font-black text-white leading-tight">Olá, {clientProfile?.name?.split(' ')[0] || 'bem-vindo'}</h2>
                         <p className="text-white/80 text-sm font-medium mt-1">Acompanhe seu imóvel e pagamentos</p>
                         {/* Ações rápidas (topo) */}
@@ -862,14 +861,7 @@ export const ClientArea: React.FC<ClientAreaProps> = ({ settings, budget, profil
                 {/* ══ MOBILE ══ */}
                 <div className="md:hidden space-y-0">
                     {/* Hero */}
-                    <div data-tour="dashboard-resumo" className="-mx-4 bg-[#E1553C] px-5 pt-4 pb-10">
-                        <div className="flex items-center justify-between mb-4">
-                            <div className="flex items-center gap-2"><span className="text-sm font-medium text-white">Serviços</span></div>
-                            <div className="flex items-center gap-2">
-                                {portalToken && (<button onClick={() => setShowNotifications(n => !n)} className="relative w-8 h-8 bg-white/20 rounded-full flex items-center justify-center text-white"><Bell className="w-3.5 h-3.5" />{unreadCount > 0 && <span className="absolute -top-0.5 -right-0.5 w-3.5 h-3.5 bg-orange-400 text-white text-xs font-black rounded-full flex items-center justify-center">{unreadCount > 9 ? '9+' : unreadCount}</span>}</button>)}
-                                <div className="w-8 h-8 bg-white rounded-full flex items-center justify-center text-blue-600 font-black text-sm shadow">{(clientProfile?.name || '?').charAt(0)}</div>
-                            </div>
-                        </div>
+                    <div data-tour="dashboard-resumo" className="-mx-4 bg-[#E1553C] px-5 pt-5 pb-10">
                         <h2 className="text-2xl font-black text-white leading-tight">Olá, {clientProfile?.name?.split(' ')[0] || 'bem-vindo'}</h2>
                         <p className="text-white/80 text-sm font-medium mt-1">Acompanhe seus contratos e serviços</p>
                         {quickTabs.length > 0 && (
@@ -3558,21 +3550,7 @@ export const ClientArea: React.FC<ClientAreaProps> = ({ settings, budget, profil
         return (
             <div className="space-y-0 -mx-4">
                 {/* ── Gradient Hero ── */}
-                <div data-tour="dashboard-resumo" className="bg-gradient-to-br from-indigo-600 via-indigo-500 to-blue-400 px-5 pt-3 pb-10">
-                    <div className="flex items-center justify-between mb-5">
-                        <div className="flex items-center gap-2 bg-white/20 rounded-full px-3 py-1.5 max-w-[180px]">
-                            <span className="text-xs font-black text-white uppercase tracking-widest truncate">{settings.name}</span>
-                        </div>
-                        <div className="flex items-center gap-2">
-                            <button className="w-8 h-8 bg-white/20 rounded-full flex items-center justify-center text-white">
-                                <Bell className="w-3.5 h-3.5" />
-                            </button>
-                            <div className="w-8 h-8 bg-white rounded-full flex items-center justify-center text-indigo-600 font-black text-sm shadow">
-                                {(clientProfile?.name || settings.name).charAt(0)}
-                            </div>
-                        </div>
-                    </div>
-
+                <div data-tour="dashboard-resumo" className="bg-gradient-to-br from-indigo-600 via-indigo-500 to-blue-400 px-5 pt-5 pb-10">
                     <h2 className="text-2xl font-black text-white leading-tight">
                         Olá, {clientProfile?.name?.split(' ')[0] || 'bem-vindo'}
                     </h2>
@@ -4070,6 +4048,11 @@ export const ClientArea: React.FC<ClientAreaProps> = ({ settings, budget, profil
     // portal (banner + header + sidebar), espelhando o Portal do Corretor (isStandalone).
     // No app autenticado a navegação já vem do Layout global — não duplicar.
     const isStandalone = !!portalToken;
+    // Casca de app no CELULAR (cabeçalho + barra inferior sem a Ajuda no "Mais"):
+    // o link do cliente e a prévia do gestor, que precisa mostrar exatamente o que o
+    // cliente vê (plano 2026-11-29-portal-cliente-celular, F1.2/F3.1). O gestor
+    // dentro do app já tem a barra superior do Layout.
+    const cascaCelular = isStandalone || previaDoGestor;
     const clientDisplayName = clientProfile?.name || settings.name || 'Cliente';
     /** Apelido cadastrado em Meus Clientes; vazio, o primeiro nome. É a saudação
      *  do portal — pedido do usuário em 23/09/2026, porque "Área do Cliente" ao
@@ -4171,8 +4154,9 @@ export const ClientArea: React.FC<ClientAreaProps> = ({ settings, budget, profil
     }
 
     return (
-        <div className={isStandalone
-            ? 'portal-mobile-font min-h-screen bg-gray-50/30 pb-24 md:pb-0 space-y-4 md:space-y-0 md:h-screen md:flex md:flex-col md:overflow-hidden'
+        <div data-modo={previaDoGestor ? 'previa' : isStandalone ? 'aparelho' : undefined}
+            className={isStandalone
+            ? 'portal-mobile-font min-h-screen supports-[height:100dvh]:min-h-dvh bg-gray-50/30 pb-24 md:pb-0 space-y-4 md:space-y-0 md:h-screen md:flex md:flex-col md:overflow-hidden'
             : 'portal-mobile-font min-h-screen bg-gray-50/30 pb-24 md:pb-0 space-y-4 md:space-y-6'}>
 
             {/* ══ Casca do portal público — banner + header + sidebar (espelha o Portal do Corretor) ══ */}
@@ -4291,6 +4275,90 @@ export const ClientArea: React.FC<ClientAreaProps> = ({ settings, budget, profil
                     </div>
                     </div>
                 </header>
+            )}
+
+            {/* ══ Cabeçalho do CELULAR — saudação + título da aba, sino, ajuda e conta ══
+                Nos moldes do Portal do Corretor (`BrokerPortalMobile`). Sticky: o
+                documento é quem rola. O hero colorido de cada aba continua abaixo
+                (decisão da F2 do plano). */}
+            {cascaCelular && (
+                <header className={`md:hidden sticky top-0 z-40 bg-white border-b border-gray-100 ${
+                    // Na prévia, a moldura desenha o entalhe por cima do topo: reserva a faixa
+                    // da barra de status, como o aparelho faz pelo safe-area.
+                    previaDoGestor ? 'pt-7' : 'pt-[env(safe-area-inset-top)]'}`}>
+                    <div className="h-14 px-4 flex items-center gap-2">
+                        <div className="min-w-0 flex-1">
+                            {apelidoCliente && (
+                                <p className="text-xs text-gray-500 truncate leading-tight">Olá, {apelidoCliente}</p>
+                            )}
+                            <h1 className="text-base font-semibold text-gray-900 truncate leading-tight">
+                                {activeTab === 'dashboard' ? 'Início' : tabMeta.title}
+                            </h1>
+                        </div>
+                        {portalToken && renderSino(false, true)}
+                        <button
+                            type="button"
+                            onClick={() => setIsHelpOpen(true)}
+                            title="Ajuda"
+                            aria-label="Abrir a ajuda do portal"
+                            data-tour="ajuda"
+                            className="w-11 h-11 flex items-center justify-center rounded-[10px] text-gray-500 active:bg-gray-100 touch-manipulation"
+                        >
+                            <HelpCircle className="w-5 h-5" />
+                        </button>
+                        <button
+                            type="button"
+                            onClick={() => setShowContaCelular(true)}
+                            aria-label="Minha conta"
+                            data-tour="conta"
+                            className="w-11 h-11 flex items-center justify-center touch-manipulation"
+                        >
+                            <span className="flex h-8 w-8 items-center justify-center rounded-full bg-[#E1553C] text-sm font-semibold text-white">
+                                {clientDisplayName.charAt(0).toUpperCase()}
+                            </span>
+                        </button>
+                    </div>
+                </header>
+            )}
+
+            {/* Folha de conta do celular — os itens que funcionam (sem "em breve"). */}
+            {cascaCelular && showContaCelular && (
+                <div className="md:hidden fixed inset-0 z-[200]" onClick={() => setShowContaCelular(false)}>
+                    <div className="absolute inset-0 bg-black/40 animate-in fade-in duration-200" />
+                    <div
+                        role="dialog"
+                        aria-label="Minha conta"
+                        className="absolute bottom-0 inset-x-0 bg-white rounded-t-2xl p-4 pb-[calc(1rem+env(safe-area-inset-bottom))] animate-in slide-in-from-bottom-4 duration-200"
+                        onClick={e => e.stopPropagation()}
+                    >
+                        <div className="w-10 h-1.5 bg-gray-200 rounded-full mx-auto mb-4" />
+                        <div className="flex items-center gap-3 px-1 pb-4 border-b border-gray-100">
+                            <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-[#E1553C] text-sm font-semibold text-white">
+                                {clientDisplayName.charAt(0).toUpperCase()}
+                            </span>
+                            <div className="min-w-0">
+                                <p className="truncate text-sm font-semibold text-gray-900">{clientDisplayName}</p>
+                                {clientProfile?.email && <p className="truncate text-xs text-gray-500">{clientProfile.email}</p>}
+                            </div>
+                        </div>
+                        <div className="pt-2 space-y-1">
+                            <button type="button" onClick={() => { setShowContaCelular(false); setShowMeusDados(true); }}
+                                className="w-full flex items-center gap-3 min-h-11 px-3 rounded-[10px] text-sm text-gray-700 active:bg-gray-50">
+                                <User className="w-4 h-4 text-gray-400" /> Meus dados
+                            </button>
+                            <button type="button" onClick={() => { setShowContaCelular(false); setIsHelpOpen(true); }}
+                                className="w-full flex items-center gap-3 min-h-11 px-3 rounded-[10px] text-sm text-gray-700 active:bg-gray-50">
+                                <HelpCircle className="w-4 h-4 text-gray-400" /> Ajuda
+                            </button>
+                            {onLogout && (
+                                <button type="button" onClick={() => { setShowContaCelular(false); onLogout(); }}
+                                    className="w-full flex items-center gap-3 min-h-11 px-3 rounded-[10px] text-sm text-red-600 active:bg-red-50">
+                                    <LogOut className="w-4 h-4" /> Sair
+                                </button>
+                            )}
+                        </div>
+                    </div>
+                </div>
             )}
 
             <div className={isStandalone ? 'md:flex md:flex-1 md:overflow-hidden md:min-h-0' : ''}>
@@ -4445,115 +4513,93 @@ export const ClientArea: React.FC<ClientAreaProps> = ({ settings, budget, profil
                 </SheetPanel>
             </Sheet>
 
-            {/* Mobile Bottom Navigation — máx. 5 slots; excedente vai pro sheet "Mais".
-                "Mais" é permanente (14/10/2026, como no Portal do Fornecedor): no
-                celular não há header com menu da conta, e é pelo "Mais" que se
-                chega à Ajuda. 4 abas + Mais. */}
+            {/* ══ Barra inferior do CELULAR ══
+                A régua é a dos portais (`utils/barraDoCelular.ts`): até 5 abas
+                cabem todas; acima disso 4 + "Mais", na ordem do celular
+                (`ORDEM_DO_CELULAR_CLIENTE`). Com o cabeçalho do celular a Ajuda
+                mora nele — antes o "Mais" era permanente só para levar à Ajuda, e
+                um condômino com 3 abas via um "Mais" com nada dentro além dela.
+                Fora da casca (cliente/gestor dentro do app) o "Mais" segue
+                levando à Ajuda. Plano 2026-11-29-portal-cliente-celular, F1.3. */}
             {(() => {
-                const MAX_BAR = 5;
-                const hasMore = true;
-                const barTabs = tabs.slice(0, MAX_BAR - 1);
-                const moreTabs = tabs.slice(MAX_BAR - 1);
-                const moreActive = moreTabs.some(t => t.id === activeTab);
+                const { barra, mais } = abasDoCelularCliente(tabs.map(t => t.id));
+                const ajudaNoMais = !cascaCelular;
+                const temMais = mais.length > 0 || ajudaNoMais;
+                const maisAtivo = (mais as string[]).includes(activeTab);
+                const botao = 'relative flex flex-col items-center justify-center gap-1 flex-1 min-w-0 min-h-14 px-1 touch-manipulation [-webkit-tap-highlight-color:transparent] transition-colors';
                 return (
-                    <div className="md:hidden fixed bottom-0 left-0 right-0 z-50 bg-white border-t border-gray-100 shadow-[0_-4px_24px_rgba(0,0,0,0.06)]" data-tour="menu">
+                    <nav aria-label="Seções do portal" data-tour="menu"
+                        className="md:hidden fixed bottom-0 inset-x-0 z-50 bg-white border-t border-gray-100 pb-[env(safe-area-inset-bottom)]">
                         <div className="flex">
-                            {barTabs.map(tab => {
-                                const isActive = activeTab === tab.id;
-                                const isVisible = enabledTabIds.includes(tab.id);
+                            {barra.map(id => {
+                                const ativa = activeTab === id;
                                 return (
-                                    <button
-                                        key={tab.id}
-                                        data-tour={`aba-${tab.id}`}
-                                        onClick={() => setActiveTab(tab.id as typeof activeTab)}
-                                        className={`flex flex-col items-center justify-center gap-1 flex-1 min-w-0 py-3 px-1 transition-all duration-200 relative
-                                            ${isActive ? 'text-blue-600' : isAdmin && !isVisible ? 'text-gray-200' : 'text-gray-400'}
-                                        `}
-                                    >
-                                        {isActive && (
-                                            <span className="absolute top-0 left-1/2 -translate-x-1/2 w-8 h-0.5 bg-blue-600 rounded-full" />
-                                        )}
-                                        <span className={`transition-transform duration-200 ${isActive ? 'scale-110' : ''}`}>
-                                            {tab.icon}
-                                        </span>
-                                        <span className="text-[9px] font-black uppercase tracking-wide leading-none whitespace-nowrap">
-                                            {tab.label.split(' ')[0]}
-                                        </span>
-                                        {isAdmin && !isVisible && <EyeOff className="w-2 h-2 absolute top-2 right-2 text-gray-200" />}
-                                        {tab.id === 'condominio' && seloAvisos('absolute top-1.5 left-1/2 ml-1')}
+                                    <button key={id} type="button" data-tour={`aba-${id}`}
+                                        aria-current={ativa ? 'page' : undefined}
+                                        onClick={() => setActiveTab(id as typeof activeTab)}
+                                        className={`${botao} ${ativa ? 'text-[#C24428]' : 'text-gray-500'}`}>
+                                        {ativa && <span aria-hidden className="absolute top-0 left-1/2 -translate-x-1/2 w-8 h-0.5 bg-[#E1553C] rounded-full" />}
+                                        {TAB_UI[id].icon}
+                                        <span className="text-[11px] font-medium leading-none whitespace-nowrap">{ROTULO_CURTO_CLIENTE[id]}</span>
+                                        {id === 'condominio' && seloAvisos('absolute top-1.5 left-1/2 ml-1')}
                                     </button>
                                 );
                             })}
-                            {hasMore && (
-                                <button
-                                    data-tour="mobile-mais"
+                            {temMais && (
+                                <button type="button" data-tour="mobile-mais" aria-haspopup="dialog"
+                                    aria-current={maisAtivo ? 'page' : undefined}
                                     onClick={() => setShowMoreSheet(true)}
-                                    className={`flex flex-col items-center justify-center gap-1 flex-1 min-w-0 py-3 px-1 transition-all duration-200 relative
-                                        ${moreActive ? 'text-blue-600' : 'text-gray-400'}
-                                    `}
-                                >
-                                    {moreActive && (
-                                        <span className="absolute top-0 left-1/2 -translate-x-1/2 w-8 h-0.5 bg-blue-600 rounded-full" />
-                                    )}
-                                    <span className={`transition-transform duration-200 ${moreActive ? 'scale-110' : ''}`}>
-                                        <MoreHorizontal className="w-4 h-4" />
-                                    </span>
-                                    <span className="text-[9px] font-black uppercase tracking-wide leading-none whitespace-nowrap">
-                                        Mais
-                                    </span>
+                                    className={`${botao} ${maisAtivo ? 'text-[#C24428]' : 'text-gray-500'}`}>
+                                    {maisAtivo && <span aria-hidden className="absolute top-0 left-1/2 -translate-x-1/2 w-8 h-0.5 bg-[#E1553C] rounded-full" />}
+                                    <MoreHorizontal className="w-4 h-4" />
+                                    <span className="text-[11px] font-medium leading-none">Mais</span>
                                     {/* Condomínio escondido no "Mais" leva o selo junto. */}
-                                    {moreTabs.some(t => t.id === 'condominio') && seloAvisos('absolute top-1.5 left-1/2 ml-1')}
+                                    {(mais as string[]).includes('condominio') && seloAvisos('absolute top-1.5 left-1/2 ml-1')}
                                 </button>
                             )}
                         </div>
-                        {/* Safe area for iOS home indicator */}
-                        <div className="h-safe-area-inset-bottom bg-white" style={{ height: 'env(safe-area-inset-bottom)' }} />
-                    </div>
+                    </nav>
                 );
             })()}
 
-            {/* Bottom-sheet "Mais" — abas excedentes (somente mobile) */}
+            {/* Folha "Mais" — as abas que não couberam na barra (só celular) */}
             {showMoreSheet && (() => {
-                const MAX_BAR = 5;
-                const moreTabs = tabs.slice(MAX_BAR - 1);
+                const { mais } = abasDoCelularCliente(tabs.map(t => t.id));
                 return (
                     <div className="md:hidden fixed inset-0 z-[200]" onClick={() => setShowMoreSheet(false)}>
-                        <div className="absolute inset-0 bg-black/40 backdrop-blur-sm animate-in fade-in duration-200" />
-                        <div
-                            className="absolute bottom-0 inset-x-0 bg-white rounded-t-[2rem] shadow-2xl p-4 pb-[calc(1rem+env(safe-area-inset-bottom))] animate-in slide-in-from-bottom duration-200"
+                        <div className="absolute inset-0 bg-black/40 animate-in fade-in duration-200" />
+                        <div role="dialog" aria-label="Mais seções"
+                            className="absolute bottom-0 inset-x-0 bg-white rounded-t-2xl p-4 pb-[calc(1rem+env(safe-area-inset-bottom))] animate-in slide-in-from-bottom-4 duration-200"
                             onClick={e => e.stopPropagation()}
                         >
-                            <div className="w-10 h-1.5 bg-gray-200 rounded-full mx-auto mb-4" />
-                            <p className="text-xs font-black text-gray-400 uppercase tracking-widest text-center mb-4">Mais opções</p>
-                            <div className="space-y-2">
-                                {moreTabs.map(tab => {
-                                    const isActive = activeTab === tab.id;
-                                    const isVisible = enabledTabIds.includes(tab.id);
+                            <div className="w-10 h-1.5 bg-gray-200 rounded-full mx-auto mb-3" />
+                            <p className="text-sm font-semibold text-gray-900 mb-3 px-1">Mais seções</p>
+                            <div className="space-y-1">
+                                {mais.map(id => {
+                                    const ativa = activeTab === id;
                                     return (
-                                        <button
-                                            key={tab.id}
-                                            onClick={() => { setActiveTab(tab.id as typeof activeTab); setShowMoreSheet(false); }}
-                                            className={`w-full flex items-center gap-3 p-4 rounded-2xl border transition-all ${
-                                                isActive
-                                                    ? 'bg-blue-50 border-blue-200 text-blue-700'
-                                                    : 'bg-gray-50 border-gray-100 text-gray-600'
+                                        <button key={id} type="button"
+                                            aria-current={ativa ? 'page' : undefined}
+                                            onClick={() => { setActiveTab(id as typeof activeTab); setShowMoreSheet(false); }}
+                                            className={`w-full flex items-center gap-3 min-h-12 px-3 rounded-[10px] text-sm font-medium touch-manipulation ${
+                                                ativa ? 'bg-[#FDEDE8] text-[#C24428]' : 'text-gray-700 active:bg-gray-50'
                                             }`}
                                         >
-                                            <span className={isActive ? 'text-blue-500' : 'text-gray-400'}>{tab.icon}</span>
-                                            <span className="text-sm font-black uppercase tracking-tight">{tab.label}</span>
-                                            {tab.id === 'condominio' && seloAvisos('ml-auto')}
-                                            {isAdmin && !isVisible && <EyeOff className="w-3.5 h-3.5 ml-auto text-gray-300" />}
+                                            <span className={ativa ? 'text-[#C24428]' : 'text-gray-400'}>{TAB_UI[id].icon}</span>
+                                            <span className="flex-1 text-left">{TAB_UI[id].label}</span>
+                                            {id === 'condominio' && seloAvisos('ml-auto')}
                                         </button>
                                     );
                                 })}
-                                <button
-                                    type="button"
-                                    onClick={() => { setShowMoreSheet(false); setIsHelpOpen(true); }}
-                                    className="w-full flex items-center gap-3 p-4 rounded-2xl border bg-gray-50 border-gray-100 text-gray-600 transition-all"
-                                >
-                                    <HelpCircle className="w-4 h-4 text-gray-400" />
-                                    <span className="text-sm font-black uppercase tracking-tight">Ajuda</span>
-                                </button>
+                                {!cascaCelular && (
+                                    <button type="button"
+                                        onClick={() => { setShowMoreSheet(false); setIsHelpOpen(true); }}
+                                        className="w-full flex items-center gap-3 min-h-12 px-3 rounded-[10px] text-sm font-medium text-gray-700 active:bg-gray-50 touch-manipulation"
+                                    >
+                                        <HelpCircle className="w-4 h-4 text-gray-400" />
+                                        <span className="flex-1 text-left">Ajuda</span>
+                                    </button>
+                                )}
                             </div>
                         </div>
                     </div>
@@ -4901,18 +4947,18 @@ export const ClientArea: React.FC<ClientAreaProps> = ({ settings, budget, profil
                                         <div className="p-7 space-y-4">
                                             <div>
                                                 <label className="block text-xs font-semibold text-slate-500 mb-1.5">Título *</label>
-                                                <input type="text" value={newRequestForm.title} onChange={e => setNewRequestForm(f => ({ ...f, title: e.target.value }))} placeholder="Ex: Torneira com vazamento" className="w-full h-9 px-3 bg-gray-50 border border-gray-200 rounded-[6px] text-sm font-medium text-gray-900 focus:outline-none focus:border-amber-400" />
+                                                <input type="text" value={newRequestForm.title} onChange={e => setNewRequestForm(f => ({ ...f, title: e.target.value }))} placeholder="Ex: Torneira com vazamento" className="w-full h-9 px-3 bg-gray-50 border border-gray-200 rounded-[6px] text-base md:text-sm font-medium text-gray-900 focus:outline-none focus:border-amber-400" />
                                             </div>
                                             <div className="grid grid-cols-2 gap-3">
                                                 <div>
                                                     <label className="block text-xs font-semibold text-slate-500 mb-1.5">Categoria</label>
-                                                    <select value={newRequestForm.category} onChange={e => setNewRequestForm(f => ({ ...f, category: e.target.value }))} className="w-full h-9 px-3 bg-gray-50 border border-gray-200 rounded-[6px] text-sm font-medium text-gray-900 focus:outline-none focus:border-amber-400">
+                                                    <select value={newRequestForm.category} onChange={e => setNewRequestForm(f => ({ ...f, category: e.target.value }))} className="w-full h-9 px-3 bg-gray-50 border border-gray-200 rounded-[6px] text-base md:text-sm font-medium text-gray-900 focus:outline-none focus:border-amber-400">
                                                         {['Elétrica','Hidráulica','Estrutural','Pintura','Serralheria','Geral','Outro'].map(c => <option key={c}>{c}</option>)}
                                                     </select>
                                                 </div>
                                                 <div>
                                                     <label className="block text-xs font-semibold text-slate-500 mb-1.5">Prioridade</label>
-                                                    <select value={newRequestForm.priority} onChange={e => setNewRequestForm(f => ({ ...f, priority: e.target.value }))} className="w-full h-9 px-3 bg-gray-50 border border-gray-200 rounded-[6px] text-sm font-medium text-gray-900 focus:outline-none focus:border-amber-400">
+                                                    <select value={newRequestForm.priority} onChange={e => setNewRequestForm(f => ({ ...f, priority: e.target.value }))} className="w-full h-9 px-3 bg-gray-50 border border-gray-200 rounded-[6px] text-base md:text-sm font-medium text-gray-900 focus:outline-none focus:border-amber-400">
                                                         {['Baixa','Média','Alta','Urgente'].map(p => <option key={p}>{p}</option>)}
                                                     </select>
                                                 </div>
@@ -4926,7 +4972,7 @@ export const ClientArea: React.FC<ClientAreaProps> = ({ settings, budget, profil
                                                     <select
                                                         value={newRequestForm.unitId}
                                                         onChange={e => setNewRequestForm(f => ({ ...f, unitId: e.target.value }))}
-                                                        className="w-full h-9 px-3 bg-gray-50 border border-gray-200 rounded-[10px] text-sm font-medium text-gray-900 focus:outline-none focus:border-amber-400"
+                                                        className="w-full h-9 px-3 bg-gray-50 border border-gray-200 rounded-[10px] text-base md:text-sm font-medium text-gray-900 focus:outline-none focus:border-amber-400"
                                                     >
                                                         <option value="">Não é de uma unidade específica</option>
                                                         {condominio.unidades.map(u => (
@@ -4939,7 +4985,7 @@ export const ClientArea: React.FC<ClientAreaProps> = ({ settings, budget, profil
                                             )}
                                             <div>
                                                 <label className="block text-xs font-semibold text-slate-500 mb-1.5">Descrição</label>
-                                                <textarea value={newRequestForm.description} onChange={e => setNewRequestForm(f => ({ ...f, description: e.target.value }))} placeholder="Descreva o problema com detalhes..." rows={3} className="w-full p-3.5 bg-gray-50 border border-gray-200 rounded-[6px] text-sm font-medium text-gray-900 focus:outline-none focus:border-amber-400 resize-none" />
+                                                <textarea value={newRequestForm.description} onChange={e => setNewRequestForm(f => ({ ...f, description: e.target.value }))} placeholder="Descreva o problema com detalhes..." rows={3} className="w-full p-3.5 bg-gray-50 border border-gray-200 rounded-[6px] text-base md:text-sm font-medium text-gray-900 focus:outline-none focus:border-amber-400 resize-none" />
                                             </div>
                                             <button
                                                 disabled={!newRequestForm.title.trim()}

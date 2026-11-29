@@ -1,3 +1,5 @@
+import { dividirNaBarra } from './barraDoCelular';
+
 /**
  * Ids das abas do Portal do Cliente — fonte única, fora do componente, para que
  * a ajuda (utils/portalHelpDefaults.ts › PORTAL_SECTIONS.cliente) e o portal
@@ -61,3 +63,28 @@ export function abaVisivelDoPortal(atual: string, liberadas: readonly string[], 
   if (ehAdmin || liberadas.length === 0 || liberadas.includes(atual)) return atual;
   return liberadas[0];
 }
+
+/**
+ * Ordem das abas no CELULAR (plano 2026-11-29-portal-cliente-celular, F1.1): o
+ * que o cliente abre no dia a dia primeiro (início, boletos, prédio, obra,
+ * documentos); o resto vai para "Mais". A ordem do menu do computador continua
+ * a de `CLIENT_PORTAL_TAB_IDS`.
+ */
+export const ORDEM_DO_CELULAR_CLIENTE: readonly ClientPortalTabId[] = [
+  'dashboard', 'financeiro', 'condominio', 'obra', 'documentos', 'contratos', 'manutencao', 'suporte',
+  'unidade', 'jornada', 'cronograma-ff', 'diario', 'visual', 'personalizacao',
+];
+
+/** Barra inferior × "Mais" do Portal do Cliente — a régua comum dos portais. */
+export const abasDoCelularCliente = (habilitadas: readonly string[]) =>
+  dividirNaBarra(habilitadas, ORDEM_DO_CELULAR_CLIENTE);
+
+/** Rótulo da barra inferior — uma palavra que caiba em 1/5 de 390 px. O nome
+ *  inteiro da aba segue no cabeçalho e na folha "Mais". Antes era o 1º termo do
+ *  nome (`split(' ')[0]`), que dava "Minha" (Minha Jornada) e "Dados" (Dados da
+ *  Unidade). */
+export const ROTULO_CURTO_CLIENTE: Record<ClientPortalTabId, string> = {
+  dashboard: 'Início', jornada: 'Jornada', unidade: 'Unidade', obra: 'Obra', 'cronograma-ff': 'Cronograma',
+  visual: 'Visual', personalizacao: 'Personalizar', diario: 'Diário', documentos: 'Documentos', contratos: 'Contratos',
+  financeiro: 'Financeiro', suporte: 'Suporte', manutencao: 'Manutenção', condominio: 'Condomínio',
+};

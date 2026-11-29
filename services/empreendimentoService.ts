@@ -122,9 +122,9 @@ const TOWER_COLS = 'id, empreendimento_id, project_id, imovib_block_id, blueprin
 
 const FLOOR_COLS = 'id, tower_id, name, tipo, floor_number, repeat_count, units_per_floor, prefix, pe_direito_m, elevacao_m, sort_order, created_at, updated_at';
 
-const UNIT_COLS = 'id, tower_id, floor_id, floor_tipo, imovib_unit_id, imovib_instance_id, blueprint_lote_uid, blueprint_massa_chave, quadra, lote, testada_m, confrontantes, name, floor, typology, private_area, common_area, total_area, bedrooms, bathrooms, suites, parking_spaces, position_type, sun_orientation, view_type, price, status, rental_price, rental_status, is_vendavel, commercial_property_id, rental_property_id, sort_order, vaga_na_planta, fracao_ideal_decimal, fracao_ideal_thousandths, fracao_ideal_origem, fracao_ideal_fonte, fracao_ideal_transcrita_em, area_real_total_m2, area_engine_synced_at, nbr12721_snapshot_id, blueprint_unidade_chave, created_at, updated_at';
+const UNIT_COLS = 'id, tower_id, floor_id, floor_tipo, imovib_unit_id, imovib_instance_id, blueprint_lote_uid, blueprint_massa_chave, quadra, lote, testada_m, confrontantes, name, floor, elevacao_m, typology, private_area, common_area, total_area, bedrooms, bathrooms, suites, parking_spaces, position_type, sun_orientation, view_type, price, status, rental_price, rental_status, is_vendavel, commercial_property_id, rental_property_id, sort_order, vaga_na_planta, fracao_ideal_decimal, fracao_ideal_thousandths, fracao_ideal_origem, fracao_ideal_fonte, fracao_ideal_transcrita_em, area_real_total_m2, area_engine_synced_at, nbr12721_snapshot_id, blueprint_unidade_chave, created_at, updated_at';
 
-const COMMON_AREA_COLS = 'id, empreendimento_id, tower_id, floor_id, name, category, area, floor, description, is_vendavel, sort_order, created_at, updated_at';
+const COMMON_AREA_COLS = 'id, empreendimento_id, tower_id, floor_id, name, category, area, floor, elevacao_m, description, is_vendavel, sort_order, created_at, updated_at';
 
 const REGULATORY_ZONE_COLS = 'id, empreendimento_id, organization_id, macroarea, zona, ca_minimo, ca_basico, ca_maximo, taxa_ocupacao_maxima, taxa_permeabilidade_minima, gabarito_altura_maxima, uso_permitido, recuo_frente, recuo_fundos, recuo_lateral_direita, recuo_lateral_esquerda, gabarito_pavimentos, regra_vagas, vagas_por_unidade, area_minima_unidade, testada_minima, area_minima_lote, insolacao_minima, afastamento_progressivo, recuo_frente_escalonado, lei_referencia, documento_fonte, nivel_confianca, observacoes, sort_order, aplicavel, created_at, updated_at';
 
@@ -536,6 +536,7 @@ export const empreendimentoService = {
                     floor_tipo: u.floor_tipo,
                     name: u.name,
                     floor: u.floor,
+                    elevacao_m: u.elevacao_m ?? null,
                     typology: u.typology,
                     private_area: u.private_area,
                     common_area: u.common_area,
@@ -573,6 +574,7 @@ export const empreendimentoService = {
                 category: a.category,
                 area: a.area,
                 floor: a.floor,
+                elevacao_m: a.elevacao_m ?? null,
                 description: a.description,
                 is_vendavel: a.is_vendavel,
                 sort_order: a.sort_order,

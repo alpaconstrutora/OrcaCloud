@@ -227,6 +227,8 @@ export interface EmpreendimentoUnit {
     confrontantes?: { papel: string; confrontante: string | null; comprimentoM: number }[] | null;
     name: string;
     floor?: number;
+    /** Elevação DIGITADA na unidade, em metros (29/11/2026); null = segue o pavimento (`utils/empreendimentoElevacao.ts`). */
+    elevacao_m?: number | null;
     typology?: string;
     private_area?: number;
     common_area?: number;
@@ -387,6 +389,8 @@ export interface EmpreendimentoCommonArea {
     category: CommonAreaCategory;
     area?: number;
     floor?: number;
+    /** Elevação DIGITADA, em metros (29/11/2026); null = segue o pavimento (`utils/empreendimentoElevacao.ts`). */
+    elevacao_m?: number | null;
     description?: string;
     is_vendavel?: boolean;
     sort_order?: number;

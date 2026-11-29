@@ -23,6 +23,7 @@ import {
 } from '../../types';
 import { POSITION_LABEL, VIEW_LABEL, SUN_LABEL } from '../../utils/empreendimentoComercial';
 import type { AndarDoCadastro } from '../../utils/blueprintEstruturaDaTorre';
+import { elevacaoDigitavel, elevacaoParaGravar } from '../../utils/empreendimentoElevacao';
 
 /** Rótulo do tipo de pavimento. Antes duplicado em UnitEditor e CaracteristicasAdicionaisTab. */
 export const FLOOR_TIPO_LABEL: Record<FloorTipo, string> = {
@@ -37,6 +38,11 @@ export interface UnitFormValues {
   floor_tipo: FloorTipo | '';
   /** O pavimento cadastrado de onde veio o andar ('' = sem vínculo). */
   floor_id: string;
+  /**
+   * Elevação (29/11/2026): o texto do campo. Quem tem o cadastro de pavimentos preenche com a do pavimento (o campo
+   * mostra um valor, não um placeholder) e grava com `elevacaoParaGravar` — igual à do pavimento = segue o pavimento.
+   */
+  elevacao_m: string;
   typology: string;
   private_area: string;
   common_area: string;
@@ -50,14 +56,15 @@ export interface UnitFormValues {
 }
 
 export const emptyUnitFormValues = (): UnitFormValues => ({
-  name: '', floor: '', floor_tipo: '', floor_id: '', typology: '', private_area: '', common_area: '',
+  name: '', floor: '', floor_tipo: '', floor_id: '', elevacao_m: '', typology: '', private_area: '', common_area: '',
   bedrooms: '', bathrooms: '', suites: '', parking_spaces: '',
   position_type: '', view_type: '', sun_orientation: '',
 });
 
 type UnitFormRecord = Pick<EmpreendimentoUnit,
   'name' | 'floor' | 'floor_tipo' | 'floor_id' | 'typology' | 'private_area' | 'common_area' | 'bedrooms'
-  | 'bathrooms' | 'suites' | 'parking_spaces' | 'position_type' | 'view_type' | 'sun_orientation'>;
+  | 'bathrooms' | 'suites' | 'parking_spaces' | 'position_type' | 'view_type' | 'sun_orientation'>
+  & Partial<Pick<EmpreendimentoUnit, 'elevacao_m'>>;
 
 const str = (n: number | null | undefined) => (n ?? null) === null ? '' : String(n);
 
@@ -67,6 +74,8 @@ export const unitFormFromRecord = (u: UnitFormRecord): UnitFormValues => ({
   floor: str(u.floor),
   floor_tipo: u.floor_tipo ?? '',
   floor_id: u.floor_id ?? '',
+  // Só a DIGITADA; quem mostra o campo preenche com a do pavimento quando não há (ver UnitEditor).
+  elevacao_m: elevacaoDigitavel(u.elevacao_m),
   typology: u.typology ?? '',
   private_area: str(u.private_area),
   common_area: str(u.common_area),
@@ -80,7 +89,7 @@ export const unitFormFromRecord = (u: UnitFormRecord): UnitFormValues => ({
 });
 
 export type UnitFormPayload = Pick<EmpreendimentoUnitInsert,
-  'name' | 'floor' | 'floor_tipo' | 'floor_id' | 'typology' | 'private_area' | 'common_area' | 'total_area'
+  'name' | 'floor' | 'floor_tipo' | 'floor_id' | 'elevacao_m' | 'typology' | 'private_area' | 'common_area' | 'total_area'
   | 'bedrooms' | 'bathrooms' | 'suites' | 'parking_spaces' | 'position_type' | 'view_type' | 'sun_orientation'>;
 
 const num = (s: string): number | undefined => (s.trim() === '' ? undefined : Number(s));
@@ -89,15 +98,20 @@ const num = (s: string): number | undefined => (s.trim() === '' ? undefined : Nu
  * Formulário → payload de `createUnit`/`updateUnit`.
  * Número vazio vira `undefined` (a coluna fica como está); enum vazio vira `null`
  * (limpa a coluna no update — `undefined` não limparia). `total_area` = privativa + comum.
+ * Elevação: vazia ou igual à do pavimento (`elevacaoDoAndar`) → null, segue o pavimento; texto inválido → `undefined`
+ * (não mexe — quem salva valida antes com `lerElevacao`).
  */
-export function unitFormToPayload(v: UnitFormValues): UnitFormPayload {
+export function unitFormToPayload(v: UnitFormValues, elevacaoDoAndar?: (andar: number) => number | undefined): UnitFormPayload {
   const priv = num(v.private_area);
   const common = num(v.common_area);
+  const andar = num(v.floor);
+  const elevacao = elevacaoParaGravar(v.elevacao_m ?? '', andar !== undefined && elevacaoDoAndar ? elevacaoDoAndar(andar) : undefined);
   return {
     name: v.name.trim(),
-    floor: num(v.floor),
+    floor: andar,
     floor_tipo: v.floor_tipo || null,
     floor_id: v.floor_id || null,
+    elevacao_m: elevacao === false ? undefined : elevacao,
     typology: v.typology.trim() || undefined,
     private_area: priv,
     common_area: common,
@@ -150,13 +164,26 @@ interface UnitFormFieldsProps {
   comAndar?: boolean;
   /** Rótulo do campo do nome; padrão "Unidade (ex: 101) *". */
   rotuloDoNome?: string;
+  /**
+   * A elevação de cada andar da torre, em metros (29/11/2026). Informada → aparece o campo "Elevação (m)": escolher o
+   * pavimento o preenche com a dele, e o usuário pode digitar outra.
+   */
+  elevacaoDoAndar?: (andar: number) => number | undefined;
+  /** Erro de validação sob "Elevação (m)". */
+  erroElevacao?: string;
 }
 
 export const UnitFormFields: React.FC<UnitFormFieldsProps> = ({
   value, onChange, towers, towerId, onTowerChange, erroNome, idPrefix = 'unidade', pavimentos = [],
-  semPavimento = false, comAndar = false, rotuloDoNome = 'Unidade (ex: 101) *',
+  semPavimento = false, comAndar = false, rotuloDoNome = 'Unidade (ex: 101) *', elevacaoDoAndar, erroElevacao,
 }) => {
   const id = (k: string) => `${idPrefix}-${k}`;
+  // Trocar o andar puxa a elevação do pavimento novo (a digitada antes era do outro andar).
+  const comElevacao = !semPavimento && !!elevacaoDoAndar;
+  const elevacaoPuxada = (andar: string): Partial<UnitFormValues> =>
+    (comElevacao ? { elevacao_m: andar.trim() === '' ? '' : elevacaoDigitavel(elevacaoDoAndar!(Number(andar))) } : {});
+  const elevacaoDoPavimento = comElevacao && value.floor.trim() !== '' ? elevacaoDoAndar!(Number(value.floor)) : undefined;
+  const elevacaoSegueOPavimento = elevacaoParaGravar(value.elevacao_m, elevacaoDoPavimento) === null;
   const numero = (k: keyof UnitFormValues, rotulo: string, step?: string) => (
     <Campo rotulo={rotulo} htmlFor={id(k)}>
       <input id={id(k)} type="number" step={step} min="0" className={campoCls}
@@ -194,7 +221,9 @@ export const UnitFormFields: React.FC<UnitFormFieldsProps> = ({
             onChange={e => {
               const andar = pavimentos.find(a => String(a.numero) === e.target.value);
               // O tipo e o vínculo vêm do cadastro: escolher o pavimento já diz os dois.
-              onChange(andar ? { floor: String(andar.numero), floor_tipo: andar.tipo, floor_id: andar.floorId } : { floor: '', floor_id: '' });
+              onChange(andar
+                ? { floor: String(andar.numero), floor_tipo: andar.tipo, floor_id: andar.floorId, ...elevacaoPuxada(String(andar.numero)) }
+                : { floor: '', floor_id: '', ...elevacaoPuxada('') });
             }}>
             <option value="">Selecione o pavimento…</option>
             {/* O andar que a unidade já tem e não está no cadastro continua visível (editar não o apaga). */}
@@ -208,7 +237,7 @@ export const UnitFormFields: React.FC<UnitFormFieldsProps> = ({
         <Campo rotulo="Pavimento" htmlFor={id('floor')}>
           <input id={id('floor')} type="number" className={campoCls} value={value.floor}
             // Digitado à mão, o andar deixa de ser o do pavimento cadastrado que estava ligado.
-            onChange={e => onChange({ floor: e.target.value, floor_id: '' })} />
+            onChange={e => onChange({ floor: e.target.value, floor_id: '', ...elevacaoPuxada(e.target.value) })} />
         </Campo>
       )}
       {!semPavimento && (
@@ -218,6 +247,21 @@ export const UnitFormFields: React.FC<UnitFormFieldsProps> = ({
             <option value="">—</option>
             {(Object.keys(FLOOR_TIPO_LABEL) as FloorTipo[]).map(t => <option key={t} value={t}>{FLOOR_TIPO_LABEL[t]}</option>)}
           </select>
+        </Campo>
+      )}
+      {comElevacao && (
+        <Campo rotulo="Elevação (m)" htmlFor={id('elevacao_m')}>
+          <input id={id('elevacao_m')} inputMode="decimal" className={`${campoCls} ${erroElevacao ? 'border-red-300' : ''}`} value={value.elevacao_m}
+            placeholder="ex: +3,00" onChange={e => onChange({ elevacao_m: e.target.value })}
+            aria-invalid={!!erroElevacao} aria-describedby={id('elevacao_m-dica')} />
+          {erroElevacao ? <p id={id('elevacao_m-dica')} className="text-xs text-red-600">{erroElevacao}</p> : (
+            <p id={id('elevacao_m-dica')} className="text-xs text-gray-500" data-testid="dica-da-elevacao">
+              {elevacaoSegueOPavimento
+                ? (elevacaoDoPavimento !== undefined ? 'A do pavimento' : 'Sem pavimento: vazio ou digitada')
+                : <>Digitada{elevacaoDoPavimento !== undefined && <> · <button type="button" className="font-medium text-blue-600 hover:text-blue-800"
+                    onClick={() => onChange({ elevacao_m: elevacaoDigitavel(elevacaoDoPavimento) })}>Usar a do pavimento</button></>}</>}
+            </p>
+          )}
         </Campo>
       )}
       <Campo rotulo="Tipologia" htmlFor={id('typology')}>

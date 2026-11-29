@@ -22,7 +22,8 @@ export const OPCOES_AGRUPAR_UNIDADE: { value: CampoAgruparUnidade; label: string
     { value: 'elevacao', label: 'Elevação' },
     { value: 'typology', label: 'Tipologia' },
     { value: 'private_area', label: 'Área privativa' },
-    { value: 'common_area', label: 'Área comum' },
+    // 'common_area' saiu do seletor em 29/11/2026 com a coluna "Comum m²" (a área comum mora na aba Áreas comuns);
+    // o agrupamento por ela continua aqui para quem chamar.
     { value: 'bedrooms', label: 'Dormitórios' },
     { value: 'bathrooms', label: 'Banheiros' },
     { value: 'suites', label: 'Suítes' },
@@ -35,6 +36,8 @@ export const OPCOES_AGRUPAR_UNIDADE: { value: CampoAgruparUnidade; label: string
 export interface UnidadeAgrupavel {
     floor?: number | null;
     floor_tipo?: string | null;
+    /** Elevação digitada na unidade (29/11/2026); lida por `LeitorDaUnidade.elevacaoDaUnidade`. */
+    elevacao_m?: number | null;
     typology?: string | null;
     private_area?: number | null;
     common_area?: number | null;
@@ -54,6 +57,8 @@ export interface LeitorDaUnidade {
     nomeDoAndar: (andar: number) => string | undefined;
     /** Elevação do andar: milímetros (ordem e chave) e o texto da coluna ("+2,70 m (calc.)"); `undefined` sem andar. */
     elevacaoDoAndar?: (andar: number) => { mm: number; texto: string } | undefined;
+    /** A elevação que vale para a UNIDADE (a digitada nela, senão a do andar) — tem precedência sobre `elevacaoDoAndar`. */
+    elevacaoDaUnidade?: (u: UnidadeAgrupavel) => { mm: number; texto: string } | undefined;
     tipoDoPavimento: Record<string, string>;
     posicao: Record<string, string>;
     vista: Record<string, string>;
@@ -99,7 +104,7 @@ export function chaveDoGrupoUnidade(campo: CampoAgruparUnidade, u: UnidadeAgrupa
             return numero(u.floor) ? { key: String(u.floor), label: leitor.nomeDoAndar(u.floor) ?? `Pavimento ${u.floor}` } : null;
         case 'floor_tipo': return chavePorRotulo(u.floor_tipo, leitor.tipoDoPavimento);
         case 'elevacao': {
-            const e = numero(u.floor) ? leitor.elevacaoDoAndar?.(u.floor) : undefined;
+            const e = leitor.elevacaoDaUnidade ? leitor.elevacaoDaUnidade(u) : numero(u.floor) ? leitor.elevacaoDoAndar?.(u.floor) : undefined;
             return e ? { key: String(e.mm), label: e.texto } : null;
         }
         case 'typology': return chavePorNome(u.typology);

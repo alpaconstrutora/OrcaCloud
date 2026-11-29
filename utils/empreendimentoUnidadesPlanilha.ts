@@ -8,13 +8,16 @@
 //   - Andar → pavimento do cadastro da torre (andaresDoCadastro), como o campo Pavimento do formulário: grava andar,
 //     tipo e vínculo (`floor_id`); andar fora do cadastro grava só o número, sem vínculo;
 //   - área privativa/comum mudando recalcula a área total (privativa + comum), como o formulário;
+//   - Elevação (29/11/2026): sai a que vale (digitada ou a do pavimento); igual à do pavimento grava null (segue o
+//     pavimento), outra grava como digitada (`elevacaoDaPlanilha`);
 //   - Pavimento, Área total e os status são só informativos: saem na exportação e a importação ignora.
 import type {
   EmpreendimentoFloor, EmpreendimentoUnit, EmpreendimentoUnitInsert, EmpreendimentoUnitUpdate,
   UnitPositionType, UnitSunOrientation, UnitViewType,
 } from '../types/empreendimento';
 import { POSITION_LABEL, RENTAL_STATUS_LABEL, SUN_LABEL, UNIT_STATUS_LABEL, VIEW_LABEL } from './empreendimentoComercial';
-import { andaresDoCadastro } from './blueprintEstruturaDaTorre';
+import { andaresDoCadastro, type TorreParaEstrutura } from './blueprintEstruturaDaTorre';
+import { elevacaoDaPlanilha, elevacaoDoAndar, elevacaoEfetiva, pisosDaTorre, textoDaElevacaoGravada } from './empreendimentoElevacao';
 import { chaveBusca } from './catalogoNome';
 import type { ColunaPlanilha } from './planilhaXlsx';
 import { lerNumero } from './planilhaXlsx';
@@ -23,7 +26,7 @@ import { fmtNumero, mapaDeEnum, mapearCabecalho, numeroParaPlanilha, type LinhaP
 export const ABA_UNIDADES = 'Unidades';
 
 type Campo =
-  | 'torre' | 'unidade' | 'andar' | 'pavimento' | 'tipologia' | 'privativa' | 'comum' | 'total'
+  | 'torre' | 'unidade' | 'andar' | 'pavimento' | 'elevacao' | 'tipologia' | 'privativa' | 'comum' | 'total'
   | 'dormitorios' | 'banheiros' | 'suites' | 'vagas' | 'posicao' | 'vista' | 'orientacao' | 'preco' | 'aluguel'
   | 'status' | 'statusLocacao';
 
@@ -32,6 +35,7 @@ export const COLUNAS_UNIDADES: (ColunaPlanilha & { campo: Campo })[] = [
   { campo: 'unidade', titulo: 'Unidade *', largura: 14 },
   { campo: 'andar', titulo: 'Andar', largura: 9 },
   { campo: 'pavimento', titulo: 'Pavimento', largura: 20, informativa: true },
+  { campo: 'elevacao', titulo: 'Elevação (m)', largura: 13 },
   { campo: 'tipologia', titulo: 'Tipologia', largura: 16 },
   { campo: 'privativa', titulo: 'Área privativa (m²)', largura: 18 },
   { campo: 'comum', titulo: 'Área comum (m²)', largura: 17 },
@@ -54,6 +58,7 @@ const APELIDOS: Record<Campo, string[]> = {
   unidade: ['unidade', 'numero', 'nº', 'n', 'apartamento', 'apto', 'identificacao'],
   andar: ['andar', 'pavimento (andar)', 'piso'],
   pavimento: ['pavimento'],
+  elevacao: ['elevacao (m)', 'elevacao', 'cota', 'nivel'],
   tipologia: ['tipologia', 'tipo'],
   privativa: ['area privativa (m²)', 'area privativa', 'privativa', 'area privativa (m2)', 'privativa m²', 'privativa (m²)'],
   comum: ['area comum (m²)', 'area comum', 'comum', 'area comum (m2)', 'comum m²', 'comum (m²)'],
@@ -85,6 +90,7 @@ export const INSTRUCOES_UNIDADES = [
   '• Unidade que já existe na torre é reconhecida pelo número, ignorando maiúsculas e acentos — a linha ATUALIZA em vez de duplicar.',
   '• Célula em branco não apaga nada: só o que estiver preenchido é gravado. A importação nunca exclui unidade.',
   '• Andar: número do andar (0 = térreo, negativo = subsolo). Se a torre tem cadastro de pavimentos, a unidade fica ligada ao pavimento desse andar.',
+  '• Elevação (m): sai a que vale para a unidade. Igual à do pavimento = segue o pavimento (muda junto se ele mudar); outro valor fica digitado na unidade.',
   '• Áreas em m² e preços em R$, com vírgula ou ponto decimal. A área total é recalculada (privativa + comum).',
   `• Posição: ${Object.values(POSITION_LABEL).join(', ')}. Vista: ${Object.values(VIEW_LABEL).join(', ')}. Orientação solar: ${Object.values(SUN_LABEL).join(', ')}.`,
   '• Colunas em cinza (Pavimento, Área total, Status de venda e de locação) são só informativas: a importação as ignora.',
@@ -93,17 +99,19 @@ export const INSTRUCOES_UNIDADES = [
 
 /** Linhas da exportação (todas as torres, na ordem das torres e das unidades). */
 export function linhasDaExportacaoDeUnidades(
-  torres: readonly { id: string; name: string }[],
+  torres: readonly TorreParaEstrutura[],
   unidadesPorTorre: Readonly<Record<string, readonly EmpreendimentoUnit[] | undefined>>,
   pavimentosPorTorre: Readonly<Record<string, readonly EmpreendimentoFloor[] | undefined>>,
 ): Record<Campo, string | number>[] {
   return torres.flatMap(t => {
     const nomeDoAndar = new Map(andaresDoCadastro(pavimentosPorTorre[t.id] ?? []).map(a => [a.numero, a.nome] as const));
+    const pisos = pisosDaTorre({ ...t, units: [...(unidadesPorTorre[t.id] ?? [])] }, [...(pavimentosPorTorre[t.id] ?? [])]);
     return (unidadesPorTorre[t.id] ?? []).map(u => ({
       torre: t.name,
       unidade: u.name,
       andar: numeroParaPlanilha(u.floor),
       pavimento: u.floor != null ? nomeDoAndar.get(u.floor) ?? '' : '',
+      elevacao: numeroParaPlanilha(elevacaoEfetiva(u.elevacao_m, pisos, u.floor)?.m),
       tipologia: u.typology ?? '',
       privativa: numeroParaPlanilha(u.private_area),
       comum: numeroParaPlanilha(u.common_area),
@@ -144,7 +152,7 @@ const ROTULO_COLUNA: Partial<Record<keyof EmpreendimentoUnitUpdate, string>> = {
   floor: 'Andar', floor_id: 'Pavimento', floor_tipo: 'Tipo do pavimento', typology: 'Tipologia', private_area: 'Área privativa',
   common_area: 'Área comum', total_area: 'Área total', bedrooms: 'Dormitórios', bathrooms: 'Banheiros', suites: 'Suítes',
   parking_spaces: 'Vagas', position_type: 'Posição', view_type: 'Vista', sun_orientation: 'Orientação solar',
-  price: 'Preço de venda', rental_price: 'Aluguel',
+  price: 'Preço de venda', rental_price: 'Aluguel', elevacao_m: 'Elevação',
 };
 
 const iguais = (a: unknown, b: unknown) => (a ?? null) === (b ?? null)
@@ -156,7 +164,8 @@ const iguais = (a: unknown, b: unknown) => (a ?? null) === (b ?? null)
  */
 export function planejarUnidades(params: {
   linhas: string[][];
-  torres: readonly { id: string; name: string }[];
+  /** Com os campos da torre (pé-direito, térreo): a elevação do pavimento sai da mesma conta da tela. */
+  torres: readonly TorreParaEstrutura[];
   unidadesPorTorre: Readonly<Record<string, readonly EmpreendimentoUnit[] | undefined>>;
   pavimentosPorTorre: Readonly<Record<string, readonly EmpreendimentoFloor[] | undefined>>;
 }): { plano: LinhaPlanejada<GravacaoDeUnidade>[]; erro?: string } {
@@ -165,6 +174,7 @@ export function planejarUnidades(params: {
   if (erro) return { plano: [], erro };
 
   const torrePorNome = new Map(torres.map(t => [chaveBusca(t.name), t] as const));
+  const pisosPorTorre = new Map(torres.map(t => [t.id, pisosDaTorre({ ...t, units: [...(unidadesPorTorre[t.id] ?? [])] }, [...(pavimentosPorTorre[t.id] ?? [])])] as const));
   const andaresPorTorre = new Map(torres.map(t => [t.id, new Map(andaresDoCadastro(pavimentosPorTorre[t.id] ?? []).map(a => [a.numero, a] as const))] as const));
   const vistos = new Map<string, number>();
   const novasPorTorre = new Map<string, number>();
@@ -176,7 +186,7 @@ export function planejarUnidades(params: {
     const v = (c: Campo) => (indices[c] === undefined ? '' : String(celulas[indices[c]!] ?? '').replace(/\s+/g, ' ').trim());
     const torreTxt = v('torre');
     const unidadeTxt = v('unidade');
-    const editaveis: Campo[] = ['torre', 'unidade', 'andar', 'tipologia', 'privativa', 'comum', 'dormitorios', 'banheiros', 'suites', 'vagas', 'posicao', 'vista', 'orientacao', 'preco', 'aluguel'];
+    const editaveis: Campo[] = ['torre', 'unidade', 'andar', 'elevacao', 'tipologia', 'privativa', 'comum', 'dormitorios', 'banheiros', 'suites', 'vagas', 'posicao', 'vista', 'orientacao', 'preco', 'aluguel'];
     if (editaveis.every(c => !v(c))) return;   // só colunas informativas: ignora
     const identificacao = [torreTxt || '—', unidadeTxt || '—'];
     const erros: string[] = [];
@@ -223,6 +233,15 @@ export function planejarUnidades(params: {
 
     const existente = (unidadesPorTorre[torre.id] ?? []).find(u => chaveBusca(u.name) === chaveBusca(unidadeTxt));
 
+    // Elevação: comparada com a do pavimento do andar que a unidade vai ter (o da planilha, senão o atual).
+    const andarFinal = novos.floor ?? existente?.floor;
+    const elevacao = elevacaoDaPlanilha(v('elevacao'), elevacaoDoAndar(pisosPorTorre.get(torre.id) ?? new Map(), andarFinal));
+    if (elevacao.erro) {
+      plano.push({ numero, identificacao, acao: 'erro', detalhe: elevacao.erro });
+      return;
+    }
+    if (elevacao.valor !== undefined) novos.elevacao_m = elevacao.valor;
+
     // Andar → pavimento do cadastro, só quando o andar MUDA (ou a unidade é nova): unidade que segue no mesmo
     // andar mantém o vínculo que tem — reimportar a própria exportação não pode "religar" o pavimento.
     if (novos.floor !== undefined && existente && iguais(novos.floor, existente.floor)) delete novos.floor;
@@ -259,7 +278,8 @@ export function planejarUnidades(params: {
       .map(k => {
         const de = existente[k as keyof EmpreendimentoUnit];
         const para = mudancas[k];
-        const txt = (x: unknown) => (x === null || x === undefined || x === '' ? '—' : typeof x === 'number' ? fmtNumero(x) : String(x));
+        const txt = (x: unknown) => (k === 'elevacao_m' ? textoDaElevacaoGravada(x as number | null)
+          : x === null || x === undefined || x === '' ? '—' : typeof x === 'number' ? fmtNumero(x) : String(x));
         return `${ROTULO_COLUNA[k] ?? k} ${txt(de)} → ${txt(para)}`;
       });
     if (!Object.keys(mudancas).length) {

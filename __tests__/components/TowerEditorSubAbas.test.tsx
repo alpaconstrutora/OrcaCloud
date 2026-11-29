@@ -58,6 +58,7 @@ describe('Torres & Unidades › sub-abas', () => {
     svc.listTowers.mockResolvedValue([torre('tA', 'Torre A'), torre('tB', 'Torre B')]);
     svc.listFloorsDasTorres.mockResolvedValue([pav('p1', 'tA', 1), pav('p2', 'tA', 2)]);
     svc.listUnits.mockImplementation(async (id: string) => UNIDADES[id] ?? []);
+    svc.listCommonAreas.mockResolvedValue([]);
   });
   afterEach(() => registrarPendencia('teste', false));
 
@@ -133,8 +134,10 @@ describe('Torres & Unidades › sub-abas', () => {
     await waitFor(() => expect(aba(/Unidades/)).toHaveTextContent('4'));
     fireEvent.click(aba(/Unidades/));
     await screen.findByTestId('secao-unidades');
-    expect(screen.getByRole('button', { name: /Exportar planilha/ })).toBeEnabled();
-    fireEvent.click(screen.getByRole('button', { name: /Importar planilha/ }));
+    // Na barra única da tabela desde 29/11/2026.
+    const barra = await screen.findByTestId('barra-de-unidades');
+    expect(within(barra).getByRole('button', { name: /^Exportar$/ })).toBeEnabled();
+    fireEvent.click(within(barra).getByRole('button', { name: /^Importar$/ }));
     expect(await screen.findByText('Importar unidades')).toBeInTheDocument();
   });
 
@@ -158,7 +161,8 @@ describe('Torres & Unidades › sub-abas', () => {
   });
 
   it('Áreas comuns (28/11/2026): sub-aba do empreendimento, com as áreas de todas as torres', async () => {
-    svc.listCommonAreas.mockResolvedValueOnce([
+    // O pai também carrega (totais), então a lista vale para as duas chamadas.
+    svc.listCommonAreas.mockResolvedValue([
       { id: 'c1', empreendimento_id: 'emp-1', tower_id: 'tA', floor_id: 'p1', name: 'Hall', category: 'CIRCULACAO_HORIZONTAL', area: 10, created_at: '', updated_at: '' },
     ]);
     montar();
@@ -167,6 +171,26 @@ describe('Torres & Unidades › sub-abas', () => {
     expect(await screen.findByTestId('secao-areas-comuns')).toBeInTheDocument();
     expect(await screen.findByText('Hall')).toBeInTheDocument();
     expect(svc.listCommonAreas).toHaveBeenCalledWith('emp-1');
+  });
+
+  it('Áreas comuns vem logo depois de Unidades (29/11/2026)', async () => {
+    montar();
+    await waitFor(() => expect(aba(/Tipologias/)).toBeInTheDocument());
+    expect(screen.getAllByRole('tab').map(t => t.textContent?.replace(/\d+$/, ''))).toEqual(
+      ['Terreno', 'Torres', 'Unidades', 'Áreas comuns', 'Vista da janela', 'Tipologias'],
+    );
+  });
+
+  it('Total geral: a área comum é a da aba Áreas comuns, sem as vendáveis (29/11/2026)', async () => {
+    svc.listCommonAreas.mockResolvedValue([
+      { id: 'c1', empreendimento_id: 'emp-1', tower_id: 'tA', floor_id: 'p1', name: 'Hall', category: 'CIRCULACAO_HORIZONTAL', area: 12.5, created_at: '', updated_at: '' },
+      { id: 'c2', empreendimento_id: 'emp-1', tower_id: null, name: 'Piscina', category: 'LAZER', area: 40, created_at: '', updated_at: '' },
+      { id: 'c3', empreendimento_id: 'emp-1', tower_id: null, name: 'Loja', category: 'OUTRO', area: 99, is_vendavel: true, created_at: '', updated_at: '' },
+    ]);
+    montar();
+    await waitFor(() => expect(aba(/Unidades/)).toHaveTextContent('4'));
+    fireEvent.click(aba(/Unidades/));
+    await waitFor(() => expect(screen.getByTestId('total-geral')).toHaveTextContent('52,5 m²'));
   });
 
   it('sem o empreendimento (estudos): só Torres e Unidades', async () => {

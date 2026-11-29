@@ -70,7 +70,7 @@ describe('Torres e Unidades › Agrupar', () => {
     render(<UnitEditor tower={TORRE as never} />);
     await waitFor(() => expect(nomesNaTela()).toHaveLength(3));
     const opcoes = within(screen.getByRole('combobox', { name: 'Agrupar as unidades' })).getAllByRole('option').map(o => o.textContent);
-    expect(opcoes).toEqual(['Agrupar', 'Pavimento', 'Tipo do pavimento', 'Elevação', 'Tipologia', 'Área privativa', 'Área comum',
+    expect(opcoes).toEqual(['Agrupar', 'Pavimento', 'Tipo do pavimento', 'Elevação', 'Tipologia', 'Área privativa',
       'Dormitórios', 'Banheiros', 'Suítes', 'Vagas', 'Posição', 'Vista', 'Orientação']);
     // jsdom não tem layout: o ajuste não mede nada e não pode quebrar (nem zerar as larguras).
     await userEvent.click(screen.getByRole('button', { name: 'Ajustar largura das colunas ao conteúdo' }));
@@ -78,7 +78,8 @@ describe('Torres e Unidades › Agrupar', () => {
     // Cada coluna de dado tem a sua <col> (o ajuste lê por elas) e o espaçador fica antes de Ações.
     const chaves = Array.from(document.querySelectorAll('colgroup col')).map(c => c.getAttribute('data-col-key'));
     expect(chaves.slice(-2)).toEqual([null, 'actions']);
-    expect(chaves.filter(Boolean)).toHaveLength(15);
+    // 14 colunas de dado + Ações ("Comum m²" saiu em 29/11/2026).
+    expect(chaves.filter(Boolean)).toHaveLength(14);
   });
 
   it('edição em lote tem todas as colunas editáveis, inclusive Vagas, e grava o que foi preenchido (27/11/2026)', async () => {
@@ -110,7 +111,9 @@ describe('Torres e Unidades › Agrupar', () => {
     const cabecalhos = screen.getAllByRole('columnheader').map(th => th.textContent ?? '');
     expect(cabecalhos.some(t => t.startsWith('Vagas'))).toBe(false);
     expect(cabecalhos.some(t => t.startsWith('Priv.'))).toBe(false);
-    expect(cabecalhos.some(t => t.startsWith('Comum'))).toBe(true);
+    // "Comum m²" saiu da tabela em 29/11/2026 (a área comum mora na aba Áreas comuns).
+    expect(cabecalhos.some(t => t.startsWith('Comum'))).toBe(false);
+    expect(cabecalhos.some(t => t.startsWith('Dormitórios'))).toBe(true);
     // Cada linha ocupa exatamente as colunas do cabeçalho (o colSpan do rótulo/resto se ajusta).
     const largura = (tr: Element) => Array.from(tr.children).reduce((s, td) => s + Number(td.getAttribute('colspan') ?? 1), 0);
     // Todos os <th>, inclusive o espaçador (aria-hidden, fora do papel columnheader).

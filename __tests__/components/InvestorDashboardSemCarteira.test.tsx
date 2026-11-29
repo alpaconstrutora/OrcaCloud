@@ -2,8 +2,10 @@
 /**
  * Quem ainda não investiu (28/11/2026, avaliação do portal para captação — plano
  * docs/planos/2026-11-28-portal-investidor-captacao.md, item 4): o link abria no Resumo com "Patrimônio R$ 0,00" e
- * "Nenhuma participação registrada". Sem participação, aporte nem sócio de SPE, as abas da carteira saem e o portal
- * abre em Oportunidades. Quem tem carteira, ou quem não tem oportunidade para ver, segue como antes.
+ * "Nenhuma participação registrada". Sem participação, aporte nem sócio de SPE, o portal abre em Oportunidades.
+ * Quem tem carteira, ou quem não tem oportunidade para ver, segue como antes.
+ * 29/11/2026 (usuário: "Marquei todos e só aparecem simulador, oportunidades, documentos, comunicados e relatórios"):
+ * a aba MARCADA no "Configurar abas" aparece — a regra só escolhe a aba em que o portal abre, nunca esconde aba.
  */
 import React from 'react';
 import { render, screen, waitFor } from '@testing-library/react';
@@ -66,14 +68,21 @@ beforeEach(() => {
 });
 
 describe('portal do investidor: quem ainda não investiu', () => {
-    it('sem carteira e com oportunidade: abre em Oportunidades, sem Resumo, Carteira, Financeiro nem Espelho', async () => {
+    it('sem carteira e com oportunidade: abre em Oportunidades', async () => {
         dados.opps = [GARDEN];
         montar();
         expect(await screen.findByText('1 empreendimento aberto para captação')).toBeTruthy();
         expect(screen.queryByText('Nenhuma participação registrada')).toBeNull();
+    });
+
+    it('sem carteira: as abas da carteira MARCADAS continuam na barra (a marcação do gestor manda)', async () => {
+        dados.opps = [GARDEN];
+        montar();
+        expect(await screen.findByText('1 empreendimento aberto para captação')).toBeTruthy();
         const nomes = abas();
-        for (const fora of ['Resumo', 'Carteira', 'Financeiro', 'Espelho de Vendas']) expect(nomes).not.toContain(fora);
-        expect(nomes).toContain('Comunicados');
+        for (const marcada of ['Resumo', 'Carteira', 'Financeiro', 'Comunicados']) expect(nomes).toContain(marcada);
+        // O Espelho nasce desligado (ABAS_QUE_NASCEM_DESLIGADAS) — não marcado, não aparece.
+        expect(nomes).not.toContain('Espelho de Vendas');
     });
 
     it('com aporte registrado: a carteira continua (Resumo e Carteira na barra)', async () => {

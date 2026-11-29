@@ -4,8 +4,8 @@
  * visiveis do investidor não esta funcionando"). Duas causas, as duas conferidas na tela do Tiago:
  * 1. o modal central tinha 1.073 px numa tela de 911 e não rolava: título e fechar fora da tela (num notebook, a
  *    primeira e a última aba também) → painel lateral com rolagem, igual ao do Portal do Cliente;
- * 2. para quem ainda não investiu as abas da carteira não aparecem no link (regra de 28/11), mas o painel dizia
- *    "Visível" → diz "Aparece quando ele tiver participação". A mesma regra decide as duas coisas.
+ * 2. para quem ainda não investiu as abas da carteira não apareciam no link, mesmo marcadas (regra de 28/11).
+ *    Decisão do usuário (29/11, "Marquei todos e só aparecem…"): aba marcada aparece; o painel diz só Visível/Oculta.
  */
 import React from 'react';
 import { render, screen, fireEvent, within, waitFor } from '@testing-library/react';
@@ -76,21 +76,12 @@ describe('gestor › Configurar abas do investidor', () => {
         expect(within(painel).getByText('Cada clique salva na hora.')).toBeTruthy();
     });
 
-    it('sem carteira e com oportunidade publicada: as abas da carteira ligadas avisam que só aparecem com participação', async () => {
+    it('sem carteira e com oportunidade publicada: marcada = "Visível", desmarcada = "Oculta" (sem exceção)', async () => {
         svc.opps = [{ ...GARDEN, is_published: true }];
         const painel = await abrirPainel();
-        await waitFor(() => expect(estado(painel, 'Carteira')).toBe('Aparece quando ele tiver participação'));
-        expect(estado(painel, 'Espelho de Vendas')).toBe('Aparece quando ele tiver participação');
-        expect(estado(painel, 'Resumo')).toBe('Aparece quando ele tiver participação');
-        expect(estado(painel, 'Oportunidades')).toBe(' Visível');
-        expect(estado(painel, 'Comunicados')).toBe(' Visível');
-        expect(estado(painel, 'Financeiro')).toBe(' Oculta');   // desligada continua "Oculta"
-    });
-
-    it('só oportunidade NÃO publicada: o investidor vê a carteira, então o painel diz "Visível"', async () => {
-        svc.opps = [{ ...GARDEN, is_published: false }];
-        const painel = await abrirPainel();
         await waitFor(() => expect(estado(painel, 'Carteira')).toBe(' Visível'));
-        expect(estado(painel, 'Espelho de Vendas')).toBe(' Visível');
+        for (const marcada of ['Resumo', 'Espelho de Vendas', 'Oportunidades', 'Comunicados']) expect(estado(painel, marcada)).toBe(' Visível');
+        expect(estado(painel, 'Financeiro')).toBe(' Oculta');
+        expect(within(painel).queryByText('Aparece quando ele tiver participação')).toBeNull();
     });
 });

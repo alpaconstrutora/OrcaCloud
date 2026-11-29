@@ -25,7 +25,7 @@ A parte 1 (`aplicar_20271118915000_alcada_rpcs.sql`, **no ar**) já liga a marca
 funciona: `PERFORM set_config('orcacloud.alcada_servidor','on',true)` dentro da função, e `'off'`
 depois do UPDATE.
 
-## Estado em 28/11
+## Estado em 28/11 (retrato ANTES da Etapa 1 — o status atual está em "Status final e pendências", no fim)
 
 - No ar: as RPCs da parte 1 (`fn_alcada_enviar/aprovar/rejeitar` & cia.); o front usa as RPCs
   (`approvalService`, `financialApprovalService`).
@@ -337,7 +337,9 @@ da `fn_alcada_guarda`.
   Aceitos (cabeçalho da migration): fornecedor zerando a org do pedido (NULL não envia nem
   aprova); obra com org diferente da da empresa trava pedido nela; corrida aprovar × mover obra em
   requisições simultâneas.
-- [ ] Etapa 2 — autorização do usuário, aplicar, prova direto, PR, merge
+- [x] Etapa 2 — autorização do usuário, aplicar, prova direto, PR, merge (#816, 28/11)
+- [x] Etapa 2 — os três casos menores (#819, abaixo)
+- [x] Policies do dono em projects removidas (#824, abaixo)
 
 ## Etapa 2 — os três casos menores (28/11)
 
@@ -356,11 +358,13 @@ Migration `aplicar_20271128995000_alcada_obra_pedido_organizacao.sql` (aplicada 
   a trazia de volta — agora a obra só vai para org de quem grava, e a trava da obra responde dentro
   do gatilho; auxiliares DEFINER recusam chamada direta; obra sem org = "não".
 - Aceitos: os 5 pedidos de fev/2026 com empresa de outra org não se duplicam; o dono de obra que não
-  é membro da org dela (1 obra) não a salva pela tela se não enxerga a empresa.
-- Pendente de decisão do usuário: remover as 4 policies antigas "Users can … their own projects".
+  é membro da org dela não a salva pela tela se não enxerga a empresa (recontado em 28/11: 0 obras —
+  a "1 obra" contada antes tinha a org só no settings, e o criador é membro).
+- ~~Pendente de decisão do usuário: remover as 4 policies antigas~~ — decidido e feito (#824).
 
 Estado: RED sem a migration (falha em "1 fornecedor zera a organização…", veio ok:1); GREEN 1× e
-2×; prova da Etapa 2 sem e com; financeiro e ofícios com — TUDO OK.
+2×; prova da Etapa 2 sem e com; financeiro e ofícios com — TUDO OK. **Aplicada e no ar (#819,
+28/11)**; as 4 provas rodadas direto no banco depois de aplicada: TUDO OK.
 
 ## Policies do dono em projects (28/11)
 
@@ -383,3 +387,48 @@ select/insert/update/delete their own projects", `auth.uid() = user_id`). Frente
 - Ordem: front no ar ANTES de aplicar a migration.
 - Estado: RED sem a migration ("x não lê a obra que criou na org A", veio ok:1); GREEN 1× e 2×;
   teste do front RED/GREEN; typecheck e check-ui-standard verdes.
+- **Aplicada e no ar (#824, 28/11)**, depois do front: em projects só sobra `projects_org_access`;
+  prova direto no banco: TUDO OK.
+
+## Status final e pendências (28/11)
+
+### No ar (aplicado no banco, mergeado e servido)
+
+| Entrega | PR | Migration | Prova (direto no banco) |
+|---|---|---|---|
+| Ofícios: trava da aprovação | #802 | `aplicar_20271128410000_docgen_aprovacao_trava` | `teste-docgen-aprovacao-trava` |
+| Etapa 1 — títulos: trava, retrato do aprovado, portão do Asaas | #803 | `aplicar_20271128920000_alcada_guarda_financeiro` | `teste-alcada-guarda-financeiro` |
+| Etapa 2 — contratos, pedidos, solicitações, processos, plantas, riscos | #816 | `aplicar_20271128980000_alcada_guarda_tabelas` | `teste-alcada-guarda-tabelas` |
+| Etapa 2 — pedido, obra e empresa na mesma organização | #819 | `aplicar_20271128995000_alcada_obra_pedido_organizacao` (aplicada como 990000) | `teste-alcada-obra-organizacao` |
+| Obras: acesso só pela organização (saem as policies do dono) | #824 | `aplicar_20271128997500_projects_sem_policies_do_dono` | `teste-projects-sem-policies-do-dono` |
+
+Com isso, a F14 (a migration `aplicar_20271118915100` de 18/11, que nunca entrou no banco) está
+coberta em todas as tabelas com `approval_chain`. Não reaplicar a 915100 nem a 410000.
+
+### Pendências
+
+1. **Prévia de "Mover contrato de organização"** (`components/MoverContratoOrganizacaoModal.tsx`):
+   mostra quantos títulos vão junto, mas não avisa que os títulos aprovados (e o contrato e as
+   etapas com aprovação) voltam para aprovação na organização de destino — o banco faz, a tela não
+   conta antes. (Pendência de 18/11, conferida em 28/11.)
+2. **Prova antiga `scripts/teste-alcada-no-servidor.sql`** (18/11, escrita para PGlite, nunca rodada
+   em produção): falha em "sobe dentro da mesma faixa: mantém APROVADO" — com ou sem as migrations
+   novas —, porque a decisão do usuário de 28/11 mudou a regra ("qualquer aumento reabre"). As
+   provas que valem são as 5 da tabela acima. Decidir: atualizar essa prova ou marcá-la como
+   superada.
+3. **Títulos só com o nome do favorecido**: dos títulos abertos aprovados, a maioria não tem
+   `supplier_id`/`employee_id`/`party_id` (561 de 733 em 18/11). Vincular o cadastro a um deles
+   reabre a aprovação (decisão de 18/11: não dá para provar que é o mesmo favorecido). Sem ação;
+   só esperar o efeito.
+4. **Os 46 títulos aprovados abaixo da faixa atual** (18/11): só a lista
+   (`scripts/alcada-titulos-aprovados-abaixo-da-faixa.sql`), decisão do usuário. Sem ação.
+
+### Aceitos (documentados nos cabeçalhos das migrations)
+
+- Os 5 pedidos de fev/2026 com empresa de outra organização (organização = a da obra) não se
+  duplicam: "o pedido fica na organização da obra".
+- Reajuste/aditivo de contrato aprovado reabre a aprovação; em risco aprovado, só o status mantém.
+- Aprovar pedido e mover a obra ao mesmo tempo, com travas em ordem oposta, pode abortar uma das
+  duas transações (deadlock) — o resultado seguro.
+- Baixar e depois subir o valor de contrato/pedido/etapa aprovado reabre na subida, mesmo abaixo do
+  valor aprovado (a comparação é com o valor anterior, não com um retrato, como nos títulos).

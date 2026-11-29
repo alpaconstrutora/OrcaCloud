@@ -95,7 +95,7 @@ describe('leitores do decorado (empreendimento_tipologia_decorado)', () => {
 
   it('a vitrine do banco só pega foto no ar', () => {
     const vitrine = ultimasDefinicoes().get('fn_oportunidade_na_vitrine')!;
-    expect(vitrine.arquivo).toBe('aplicar_20271129991000_portal_investidor_contato_prazo_acessos.sql');
+    expect(vitrine.arquivo).toBe('aplicar_20271129992000_portal_investidor_curva_na_vitrine.sql');
     expect(vitrine.corpo).toMatch(/d\.publicado AND d\.papel IN \('CORTE', 'AMBIENTE'\)/);
   });
 });

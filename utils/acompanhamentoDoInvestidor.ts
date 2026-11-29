@@ -11,7 +11,15 @@ export interface RealizadoDoInvestidor {
     vendido: number;
     unidades: number;
     unidades_vendidas: number;
+    /** Último mês ('AAAA-MM') com entrada ou saída conciliada da obra; ausente/null = sem movimento ou banco antigo. */
+    movimento_ate?: string | null;
 }
+
+/** "11/2026" a partir de "2026-11"; qualquer outra coisa, null (a tela não inventa data). */
+export const mesDoMovimento = (v: string | null | undefined): string | null => {
+    const m = /^(\d{4})-(\d{2})$/.exec(v ?? '');
+    return m ? `${m[2]}/${m[1]}` : null;
+};
 
 export interface LinhaDoAcompanhamento {
     rotulo: string;

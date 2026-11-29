@@ -23,20 +23,63 @@ const fmtBRL = (v: number) => v.toLocaleString('pt-BR', { style: 'currency', cur
 const fmtPct = (v: number) => `${v.toLocaleString('pt-BR', { maximumFractionDigits: 1 })}%`;
 const fmtData = (d: string | null) => (d ? new Date(`${d.slice(0, 10)}T00:00:00`).toLocaleDateString('pt-BR') : '—');
 
-export function textoDaApresentacao(op: OportunidadeNaVitrine): string {
-    const local = [op.cidade, op.uf].filter(Boolean).join(', ');
+/**
+ * Capa da apresentação (item 6 do plano docs/planos/2026-11-28-portal-investidor-captacao.md): imagem de destaque,
+ * uma linha com onde e o quê, e os números principais da versão. Até 28/11 era um parágrafo montado ("Garden 01 está
+ * em fase de viabilidade no formato incorporação. Localização: …") que o investidor lia como texto de máquina.
+ * Só entra número que a versão tem: nenhum "—" na capa.
+ */
+export function numerosDaCapa(op: OportunidadeNaVitrine): { rotulo: string; valor: string; apoio?: string }[] {
     return [
-        `${op.title} está em fase de ${op.status ? OPPORTUNITY_STATUS_LABELS[op.status].toLowerCase() : 'avaliação'}${op.opportunity_type ? ` no formato ${OPPORTUNITY_TYPE_LABELS[op.opportunity_type].toLowerCase()}` : ''}.`,
-        local ? `Localização: ${local}.` : null,
-        op.vgv != null ? `VGV estimado de ${fmtBRL(op.vgv)}.` : null,
-        op.custo_total != null ? `Custo estimado (obra e terreno) de ${fmtBRL(op.custo_total)}.` : null,
-        op.ticket_min != null ? `Ticket mínimo de ${fmtBRL(op.ticket_min)}.` : null,
-        op.prazo_meses ? `Prazo previsto de ${op.prazo_meses} meses.` : null,
-        op.roi_pct != null || op.tir_pct != null
-            ? `Indicadores projetados: ${op.roi_pct != null ? `ROI de ${fmtPct(op.roi_pct)}` : ''}${op.roi_pct != null && op.tir_pct != null ? ' e ' : ''}${op.tir_pct != null ? `TIR de ${fmtPct(op.tir_pct)}` : ''}.`
-            : null,
-    ].filter(Boolean).join(' ');
+        op.vgv != null ? { rotulo: 'VGV', valor: fmtBRL(op.vgv), apoio: 'valor geral de vendas' } : null,
+        op.tir_pct != null ? { rotulo: 'TIR', valor: `${fmtPct(op.tir_pct)} a.a.`, apoio: 'taxa interna de retorno' } : null,
+        op.roi_pct != null ? { rotulo: 'Retorno sobre o capital', valor: fmtPct(op.roi_pct), apoio: op.lucro_liquido != null ? `lucro de ${fmtBRL(op.lucro_liquido)}` : undefined } : null,
+        op.prazo_meses ? { rotulo: 'Prazo', valor: `${op.prazo_meses} meses`, apoio: 'duração do projeto no estudo' } : null,
+    ].filter((x): x is { rotulo: string; valor: string; apoio?: string } => x != null);
 }
+
+/** "Cambuí, MG · Incorporação · Viabilidade · Ticket mínimo R$ 50.000" — só o que existe. */
+export function linhaDaCapa(op: OportunidadeNaVitrine): string {
+    return [
+        [op.cidade, op.uf].filter(Boolean).join(', ') || null,
+        op.opportunity_type ? OPPORTUNITY_TYPE_LABELS[op.opportunity_type] : null,
+        op.status ? OPPORTUNITY_STATUS_LABELS[op.status] : null,
+        op.ticket_min != null ? `Ticket mínimo ${fmtBRL(op.ticket_min)}` : null,
+    ].filter(Boolean).join(' · ');
+}
+
+const CapaDaOportunidade: React.FC<{ op: OportunidadeNaVitrine }> = ({ op }) => {
+    // Capa que não carrega (ex.: o vídeo do passeio virou capa — item 29) some, em vez de mostrar a moldura quebrada.
+    const [semImagem, setSemImagem] = React.useState(false);
+    const numeros = numerosDaCapa(op);
+    const linha = linhaDaCapa(op);
+    return (
+        <section aria-label="Capa" className="rounded-[12px] overflow-hidden border border-[#ECECEF] bg-white">
+            {op.capa && !semImagem && (
+                <div className="relative h-56 sm:h-72 bg-[#F2F2F4]">
+                    <img src={op.capa} alt={`Imagem de destaque de ${op.title}`} onError={() => setSemImagem(true)} className="w-full h-full object-cover" />
+                    {linha && (
+                        <p className="absolute inset-x-0 bottom-0 bg-gradient-to-t from-black/65 to-transparent px-5 pt-10 pb-4 text-sm font-medium text-white">
+                            {linha}
+                        </p>
+                    )}
+                </div>
+            )}
+            {(!op.capa || semImagem) && linha && <p className="px-5 pt-4 text-sm text-[#5F6573]">{linha}</p>}
+            {numeros.length > 0 && (
+                <dl className="grid grid-cols-2 lg:grid-cols-4 divide-x divide-y lg:divide-y-0 divide-[#ECECEF]">
+                    {numeros.map(n => (
+                        <div key={n.rotulo} className="px-5 py-4 min-w-0">
+                            <dt className="text-[13px] text-[#5F6573]">{n.rotulo}</dt>
+                            <dd className="mt-1 text-xl font-bold tracking-tight tabular-nums text-[#1F2430] whitespace-nowrap">{n.valor}</dd>
+                            {n.apoio && <dd className="mt-0.5 text-[12px] text-[#5F6573]">{n.apoio}</dd>}
+                        </div>
+                    ))}
+                </dl>
+            )}
+        </section>
+    );
+};
 
 const Titulo: React.FC<{ icon: React.ReactNode; children: React.ReactNode }> = ({ icon, children }) => (
     <div className="flex items-center gap-2 mb-3">
@@ -59,10 +102,7 @@ const ApresentacaoDaOportunidade: React.FC<{
     const [ampliada, setAmpliada] = React.useState<number | null>(null);
     return (
         <div className="space-y-8">
-            <section className="bg-gray-50/50 rounded-[10px] p-5 border border-gray-100 space-y-2">
-                <h4 className="text-sm font-semibold text-gray-900">Apresentação do empreendimento</h4>
-                <p className="text-sm text-gray-600 leading-relaxed">{textoDaApresentacao(op)}</p>
-            </section>
+            <CapaDaOportunidade op={op} />
 
             {cap.meta != null && (
                 <section aria-label="Captação">

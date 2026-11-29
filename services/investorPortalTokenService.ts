@@ -184,6 +184,21 @@ export const investorPortalTokenService = {
     },
 
     /** Realizado da obra e das vendas da oportunidade, só totais (Fase D1). `null` = sem empreendimento ligado. */
+    /**
+     * Nome e logo da organização que emitiu o link (item 7 do plano 2026-11-28-portal-investidor-captacao). Marca
+     * é enfeite: sem a função no banco, link recusado ou erro de rede, volta `null` e o portal segue sem ela.
+     */
+    async getMarcaByToken(token: string): Promise<{ name: string; logo_url: string | null } | null> {
+        try {
+            const { data, error } = await supabase.rpc('fn_investor_portal_get_marca', { p_token: token });
+            if (error) return null;
+            const r = data as { valid?: boolean; organizacao?: { name?: string | null; logo_url?: string | null } | null } | null;
+            return r?.valid && r.organizacao?.name ? { name: r.organizacao.name, logo_url: r.organizacao.logo_url ?? null } : null;
+        } catch {
+            return null;
+        }
+    },
+
     async getAcompanhamentoByToken(token: string, opportunityId: string): Promise<import('../utils/acompanhamentoDoInvestidor').RealizadoDoInvestidor | null> {
         const { data, error } = await supabase.rpc('fn_investor_portal_get_acompanhamento', { p_token: token, p_opportunity_id: opportunityId });
         if (error) throw error;

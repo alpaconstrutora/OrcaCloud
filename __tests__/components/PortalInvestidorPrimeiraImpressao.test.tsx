@@ -148,3 +148,13 @@ describe('item 14: o comunicado do relatório mensal abre o relatório', () => {
         expect(corpoDoComunicado(antigo.body, false)).toBe(antigo.body);
     });
 });
+
+describe('item 16: de quando são os números do Acompanhamento', () => {
+    it('"2026-11" vira "11/2026"; o que não for mês, nada', async () => {
+        const { mesDoMovimento } = await import('../../utils/acompanhamentoDoInvestidor');
+        expect(mesDoMovimento('2026-11')).toBe('11/2026');
+        expect(mesDoMovimento(null)).toBeNull();
+        expect(mesDoMovimento(undefined)).toBeNull();
+        expect(mesDoMovimento('ontem')).toBeNull();
+    });
+});

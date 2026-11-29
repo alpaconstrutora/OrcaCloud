@@ -1,5 +1,5 @@
 import React from 'react';
-import { linhasDoAcompanhamento, type RealizadoDoInvestidor } from '../../../utils/acompanhamentoDoInvestidor';
+import { linhasDoAcompanhamento, mesDoMovimento, type RealizadoDoInvestidor } from '../../../utils/acompanhamentoDoInvestidor';
 import type { OportunidadeNaVitrine } from '../../../utils/oportunidadeNumerosDaVersao';
 import { fmtBRL, PortalLoading } from '../../portal/PortalKit';
 
@@ -32,7 +32,13 @@ const PortalAcompanhamento: React.FC<{ op: OportunidadeNaVitrine; ler: () => Pro
     const linhas = linhasDoAcompanhamento({ vgv: op.vgv, custo_total: op.custo_total }, dados);
     return (
         <div className="space-y-3">
-            {dados.obra_nome && <p className="text-[13px] text-[#5F6573]">Obra: <span className="text-[#1F2430] font-medium">{dados.obra_nome}</span> · custo e entradas conciliados</p>}
+            {/* Item 16 do plano 2026-11-28: dizer de quando são os números (último mês com lançamento conciliado). */}
+            {dados.obra_nome && (
+                <p className="text-[13px] text-[#5F6573]">
+                    Obra: <span className="text-[#1F2430] font-medium">{dados.obra_nome}</span> · custo e entradas conciliados
+                    {mesDoMovimento(dados.movimento_ate) ? ` até ${mesDoMovimento(dados.movimento_ate)}` : ''}
+                </p>
+            )}
             <ul className="divide-y divide-[#F4F4F6] border border-[#ECECEF] rounded-[10px]" aria-label="Previsto × realizado">
                 {linhas.map(l => (
                     <li key={l.rotulo} className="px-4 py-3 space-y-1.5">

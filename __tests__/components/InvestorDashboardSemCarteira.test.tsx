@@ -31,6 +31,7 @@ vi.mock('../../lib/supabase', () => {
 });
 vi.mock('../../services/investorPortalTokenService', () => ({
     investorPortalTokenService: {
+        getMarcaByToken: () => Promise.resolve(null),
         getSummaryByToken: () => (dados.falha ? Promise.reject(new Error('fora')) : Promise.resolve(dados.summary)),
         getReportsByToken: () => Promise.resolve([]),
         getOpportunitiesByToken: () => Promise.resolve(dados.opps),

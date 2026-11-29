@@ -23,6 +23,7 @@ vi.mock('../../lib/supabase', () => {
 });
 vi.mock('../../services/investorPortalTokenService', () => ({
     investorPortalTokenService: {
+        getMarcaByToken: () => Promise.resolve({ name: 'Alpa Construtora', logo_url: null }),
         getSummaryByToken: () => Promise.resolve({ valid: true, participations: [], contributions: [], projects: [] }),
         getReportsByToken: () => Promise.resolve([]),
         getOpportunitiesByToken: () => Promise.resolve([]),
@@ -65,5 +66,12 @@ describe('casca do investidor: login por e-mail × link', () => {
         expect(screen.getByText('Acesso pelo seu link pessoal').className).not.toMatch(/uppercase|C24428/);
         expect(document.body.textContent).not.toMatch(/link público|Opura Platinum|INVESTIDOR/);
         expect(screen.queryByRole('button', { name: /Sair/ })).toBeNull();
+    });
+
+    it('item 7 do plano 2026-11-28: o nome da incorporadora do link no cabeçalho e na aba do navegador', async () => {
+        montar();
+        expect(await screen.findByRole('heading', { name: 'Alpa Construtora' })).toBeTruthy();
+        expect(document.title).toBe('Portal do Investidor — Alpa Construtora');
+        expect(document.body.textContent).not.toMatch(/Área do Investidor/);
     });
 });

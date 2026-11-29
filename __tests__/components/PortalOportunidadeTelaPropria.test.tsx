@@ -122,3 +122,24 @@ describe('linha aberta no celular e nada abaixo da tabela (28/11/2026)', () => {
         expect(screen.getAllByText('Garden Cambuhy')).toHaveLength(1);
     });
 });
+
+describe('ações sem abrir a linha e celular em coluna (item 11 do plano 2026-11-28)', () => {
+    it('"Ver apresentação →" na própria linha abre a apresentação, sem expandir a linha', async () => {
+        const user = userEvent.setup();
+        render(<PortalOpportunities opportunities={[garden]} portalToken="tok" />);
+        expect(screen.queryByRole('region', { name: 'Detalhes de Garden Cambuhy' })).toBeNull();
+        await user.click(screen.getByRole('button', { name: 'Ver apresentação →' }));
+        const detalhe = await screen.findByRole('region', { name: 'Garden Cambuhy' });
+        expect(within(detalhe).getByRole('region', { name: 'Capa' })).toBeTruthy();
+    });
+
+    it('linha aberta: ações empilhadas no celular (flex-col), lado a lado do sm em diante', async () => {
+        const user = userEvent.setup();
+        render(<PortalOpportunities opportunities={[garden]} portalToken="tok" />);
+        await user.click(screen.getByText('Garden Cambuhy'));
+        const detalhe = screen.getByRole('region', { name: 'Detalhes de Garden Cambuhy' });
+        const interesse = within(detalhe).getByRole('button', { name: /Tenho interesse/ });
+        expect(interesse.className).toMatch(/\bw-full\b/);
+        expect(interesse.closest('div')!.className).toMatch(/\bflex-col\b.*\bsm:flex-row\b/);
+    });
+});

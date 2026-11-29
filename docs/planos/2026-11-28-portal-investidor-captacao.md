@@ -44,6 +44,7 @@ avaliação não estavam em item nenhum. Pedido seguinte:
 |---|---|---|
 | 28/11 | Aprovação do tour virtual antes de publicar (vídeo/imagens do tour) entra aqui? | Não: fica com a sessão do tour, para não misturar assuntos. |
 | 28/11 | "melhor fazer um plano para não ficar nada de fora" → "Posso começar pelo 1º lote?" | "sim" |
+| 28/11 | "Posso fazer o lote 2 (itens 6 e 11)?" e "Posso mexer no banco para os itens 7 e 16? Escrevo o SQL, te mostro e só aplico com o seu ok" | "1. sim 2. sim" |
 
 ## O que a avaliação encontrou (base dos itens)
 
@@ -127,8 +128,8 @@ Cada achado da avaliação tem item. Nada fica só na conversa.
 
 ## Itens
 
-Status em 28/11/2026: **10 feitos de 30** — 2, 3, 4 (PR #815) e, no lote 1, 8, 9, 10, 12, 13, 14 (sem o deploy da
-Edge) e 19. Os itens 3 e 4 têm sobra nos itens 6 e 11; 7 e 16 esperam autorização de migration.
+Status em 28/11/2026: **13 feitos de 30** — 2, 3, 4 (PR #815); no lote 1 (PR #825), 8, 9, 10, 12, 13, 14 e 19;
+no lote 2, 6 e 11. Itens 7 e 16: código pronto, falta aplicar o SQL. Achado novo no item 23 (avanço falso).
 
 Legenda: ✅ feito · 🔧 código, sem depender do usuário · 🔍 investigar antes · ⏳ depende do usuário.
 
@@ -213,7 +214,7 @@ miniatura. Foi para o item 6.
 **Como sei que terminou:** cada decisão 1–8 registrada na tabela "Decisões tomadas com o usuário"; as seções de
 riscos, comparáveis e cenários do Garden com conteúdo.
 
-### 6. Capa da oportunidade — 🔧 código (+ ⏳ o texto da frase de valor)
+### 6. Capa da oportunidade — ✅ feito (lote 2), sem a frase de valor
 
 **O que muda:** `components/investor/ApresentacaoDaOportunidade.tsx` e a entrada da oportunidade em
 `components/investor/portal/PortalOpportunities.tsx`: no topo, imagem de destaque (a capa já calculada para a
@@ -227,7 +228,13 @@ capa sai sem frase.
 o texto "está em fase de"; sem imagem, a capa não mostra moldura vazia. No navegador (computador e 390 px), a capa é
 a primeira coisa da oportunidade.
 
-### 7. Marca da incorporadora e título da aba — 🔧 código + ⏳ autorização de migration
+**Feito:** `CapaDaOportunidade` em `ApresentacaoDaOportunidade.tsx`: imagem de destaque (a `capa` da vitrine) com
+a linha "Cambuí, MG · Incorporação · Viabilidade · Ticket mínimo …" e os números VGV, TIR, Retorno sobre o capital
+(com o lucro) e Prazo — só os que a versão tem. Imagem que não carrega some (o vídeo do passeio que virou capa do
+Garden, item 29). O parágrafo `textoDaApresentacao` saiu. Frase de valor: a oportunidade não tem campo de texto
+livre; a capa saiu sem ela (campo novo só se o usuário quiser). Teste: `__tests__/components/ApresentacaoCapa.test.tsx`.
+
+### 7. Marca da incorporadora e título da aba — ✅ código (lote 2); ⏳ aplicar o SQL (trecho A)
 
 **O que muda:** `App.tsx` (rota `/portal-investidor`) e o cabeçalho de `components/InvestorDashboard.tsx`: a aba do
 navegador passa a dizer "Portal do Investidor — <organização>" (hoje é o `<title>` do `index.html`, "Opura -
@@ -243,6 +250,13 @@ devolve só participações, aportes e projetos; o `organizacao { name, logo_url
 versão (e um investidor pode ser de várias orgs). Precisa de função no banco (nova RPC, ou o resumo devolver a org do
 token) → migration, com autorização. A peça de tela já existe: `CabecalhoDoPortal`/`EmpresaDoPortal` em
 `components/portalColaborador/PortalMarca.tsx`. Fica para depois da autorização.
+
+**Lote 2:** função nova `fn_investor_portal_get_marca(p_token)` (org do token: nome e logo) no arquivo
+`supabase/migrations/aplicar_20271128998000_portal_investidor_marca_e_datas.sql`, trecho A. Na tela:
+`investorPortalTokenService.getMarcaByToken` (sem a função ou com erro, `null` — o portal abre igual), cabeçalho com
+logo + nome da organização e "Portal do Investidor" embaixo; aba do navegador "Portal do Investidor — <org>". Teste:
+`InvestorDashboardSair.test.tsx` (item 7). Conferido no banco: o token do Tiago é da "Alpa Construtora e
+Incorporadora", com logo.
 
 ### 8. Faixa "Acesso via link público" — ✅ feito (lote 1)
 
@@ -290,7 +304,7 @@ texto; teste: "Tiago (investidor)" ou equivalente sem caixa alta.
 caixa alta porque a §24 do guia registra isso como decisão do vocabulário dos portais ("é a âncora visual do desenho de
 referência"). Mudar é decisão do usuário (vale para todos os portais).
 
-### 11. Oportunidade descobrível e ação principal em destaque — 🔧 código
+### 11. Oportunidade descobrível e ação principal em destaque — ✅ feito (lote 2)
 
 **O que muda:** `components/investor/portal/PortalOpportunities.tsx` — "Ver apresentação" acessível sem abrir a
 linha (clique na linha / nome leva à apresentação; a setinha continua para o detalhe); dentro da linha aberta,
@@ -298,6 +312,10 @@ linha (clique na linha / nome leva à apresentação; a setinha continua para o 
 
 **Como sei que terminou:** teste: clicar no nome da oportunidade abre a apresentação sem expandir a linha; na linha
 aberta, a 390 px, ações empilhadas (`flex-col`) e "Tenho interesse" primeiro. No navegador a 390 px em produção.
+
+**Feito:** "Ver apresentação →" na célula do empreendimento, sem abrir a linha (clicar no resto da linha continua
+abrindo o detalhe); na linha aberta, ações em coluna e largura cheia no celular, lado a lado do `sm` em diante;
+"Tenho interesse" é o primeiro. Teste: `PortalOportunidadeTelaPropria.test.tsx` (item 11). Navegador a 390 px: item 30.
 
 ### 12. Motivo do "Tenho interesse" desligado visível — ✅ feito (lote 1)
 
@@ -336,7 +354,7 @@ no vocabulário do Imovib):
 `PortalInvestidorPrimeiraImpressao.test.tsx` (item 13), `ImovibPainelDoInvestidor.test.tsx`,
 `imovibRelatorioDoInvestidor.test.ts`, `ImovibNumerosCongelados.test.tsx`.
 
-### 14. Comunicado mensal aponta para seção que não existe — ✅ feito no app (lote 1); ⏳ rotina do dia 1º depende do deploy da Edge
+### 14. Comunicado mensal aponta para seção que não existe — ✅ feito (lote 1, PR #825; Edge publicada em 28/11)
 
 **O que muda:** `components/investor/MonthlyReportTrigger.tsx:98` ("…está disponível na seção Documentos do seu
 portal") e o texto equivalente da rotina `supabase/functions/investor-monthly-reports/index.ts` — apontar para onde o
@@ -353,6 +371,8 @@ relatório daquele mês e organização (`relatorioDoComunicado`); os comunicado
 leitura (`corpoDoComunicado`). Teste: `PortalInvestidorPrimeiraImpressao.test.tsx` (item 14).
 **Pendente:** a rotina do dia 1º (Edge `investor-monthly-reports`) só passa a gravar o texto novo depois do deploy da
 função (`supabase functions deploy investor-monthly-reports`, que o usuário roda — memória do projeto).
+**Publicada:** 28/11/2026, o usuário rodou o deploy da pasta da frente em origin/main (3acaa7b): "Deployed Functions
+… investor-monthly-reports" (subiram `index.ts`, `utils/relatorioMensalDoInvestidor.ts`, `_shared/auth.ts`).
 
 ### 15. Comunicado mensal duplicado por duas empresas — 🔍 investigar
 
@@ -369,7 +389,7 @@ cada; e qualquer investidor da org lê "o seu relatório está disponível" mesm
 **Como sei que terminou:** causa registrada aqui com a evidência (consulta ao banco); se código, teste que gerar o
 mesmo mês duas vezes não cria dois comunicados.
 
-### 16. Acompanhamento diz de quando são os dados — 🔧 código + ⏳ autorização de migration
+### 16. Acompanhamento diz de quando são os dados — ✅ código (lote 2); ⏳ aplicar o SQL (trecho B)
 
 **O que muda:** `components/investor/portal/PortalAcompanhamento.tsx` (+ `utils/acompanhamentoDoInvestidor.ts`) —
 mostrar a data de referência do avanço físico e do custo realizado (última medição/lançamento), "dados de dd/mm/aaaa".
@@ -380,6 +400,13 @@ inventa ("data não informada").
 **28/11, ao começar:** `fn_investor_portal_get_acompanhamento` devolve obra, avanço, custo, entradas e vendas, sem
 data nenhuma (`RealizadoDoInvestidor`). A data da última medição/lançamento precisa sair da função → migration, com
 autorização. Fica junto com o item 7.
+
+**Lote 2:** trecho B do mesmo SQL — `fn_oportunidade_acompanhamento` (a função interna que o link e a vista do
+gestor chamam) devolve `movimento_ate` = último mês com entrada/saída conciliada (`fn_opura_obra_mensal`, a mesma
+fonte do custo realizado). Na tela: "custo e entradas conciliados até 11/2026" (`mesDoMovimento`); sem o campo, a
+frase sai sem data. A data do AVANÇO não existe: ver item 23. Teste: `PortalInvestidorPrimeiraImpressao.test.tsx`
+(item 16). Conferido no banco: o Garden tem movimento em 10/2026 (R$ 61,65) e 11/2026 (R$ 1.500,00) = o R$ 1.562
+da tela.
 
 ### 17. Aviso de risco completo — 🔧 código (+ ⏳ texto aprovado pelo usuário/jurídico)
 
@@ -448,6 +475,14 @@ custo realizado deixa de fora o terreno ou lançamentos de outra fonte, é códi
 (1.6).
 
 **Como sei que terminou:** origem de cada número registrada aqui; se código, teste do acompanhamento com o caso.
+
+**28/11, achado (ao fazer o item 16):** o avanço "5,4%" e a fase "Fundação e Subsolo" NÃO são medição. São o
+padrão fixo de `constants.ts` ("Portal Defaults": `obraProgress: 5.4`, `obraPhase: 'Fundação e Subsolo'`), gravado
+em toda obra nova; nenhum código atualiza `obraProgress` (só o Portal do Cliente deixa editar a fase, por `prompt`).
+No banco: as 25 obras com o campo têm 5.4 e "Fundação e Subsolo". O custo realizado (R$ 1.562) é real (lançamentos
+conciliados de 10 e 11/2026). Proposta (trecho C do SQL, depende do ok do usuário): o portal do investidor deixa de
+mostrar avanço e fase (vira "Avanço não informado") até existir avanço medido. O mesmo número falso aparece no
+Portal do Cliente (RPCs de planejamento leem `obraProgress`) — fora deste plano, a registrar.
 
 ### 24. Unidades: versão × empreendimento — 🔍 investigar
 

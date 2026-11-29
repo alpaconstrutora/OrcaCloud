@@ -23,6 +23,8 @@
 // em silêncio. O banco já faz assim: `fn_portal_get_contracts` recorta
 // locação com `category ILIKE 'loca%'`.
 
+import { CLIENT_PORTAL_TAB_IDS, type ClientPortalTabId } from './clientPortalTabs';
+
 /** Sem acento, sem caixa, sem espaço nas pontas.
  *  `NFD` separa a letra do acento e a classe remove os combining marks
  *  (U+0300–U+036F) — coberto por `__tests__/clientCategory.test.ts`, que casa
@@ -111,4 +113,27 @@ export function rotuloDaCategoria(category?: string | null): string | null {
         return (category || '').trim();
     }
     return null;
+}
+
+// ── Grupo da compra/locação no menu do portal ────────────────────────────────
+// Pedido de 29/11/2026 (plano docs/planos/2026-11-29-portal-cliente-grupo-minha-compra.md):
+// o cliente "Venda e Condomínio" via Financeiro e Manutenção soltos (os da compra)
+// e outro Financeiro e outra Manutenção dentro do grupo Condomínio — mesmo nome,
+// assuntos diferentes. As abas do NEGÓCIO (o que a pessoa comprou ou alugou)
+// ganham um grupo próprio, como o do prédio. Só quando há condomínio: sem ele
+// não há ambiguidade, e a lista simples continua.
+
+/** As abas que são do negócio (compra/locação), não do prédio. */
+export const ABAS_DO_NEGOCIO = ['contratos', 'financeiro', 'manutencao'] as const;
+
+export type GrupoDoNegocio = { rotulo: 'Minha compra' | 'Minha locação'; abas: ClientPortalTabId[] };
+
+/** `null` = sem grupo (menu como sempre foi). `abas` na ordem do menu, só as liberadas. */
+export function grupoDoNegocio(category: string | null | undefined, liberadas: readonly string[]): GrupoDoNegocio | null {
+    if (!liberadas.includes('condominio')) return null;
+    const rotulo = ehLocacao(category) ? 'Minha locação' : ehVendas(category) ? 'Minha compra' : null;
+    if (!rotulo) return null;
+    const abas = CLIENT_PORTAL_TAB_IDS.filter(id =>
+        (ABAS_DO_NEGOCIO as readonly string[]).includes(id) && liberadas.includes(id));
+    return abas.length > 0 ? { rotulo, abas } : null;
 }

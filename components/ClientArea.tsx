@@ -55,6 +55,7 @@ import {
     ArrowLeft,
     Link2,
     LogOut,
+    KeyRound,
 } from 'lucide-react';
 import { PieChart, Pie, Cell, ResponsiveContainer, Tooltip as RechartsTooltip, AreaChart, Area, XAxis, YAxis, CartesianGrid, Line, ComposedChart, Bar, LabelList, Legend } from 'recharts';
 import { buildPlanningView, type PlanningView, type PlanningScale } from '../utils/portalPlanningUtils';
@@ -70,7 +71,7 @@ import { useStore } from '../store/useStore';
 // Fonte única do que a categoria do cliente significa. Comparação literal
 // (`=== 'Locação'`) quebrava caladamente a cada categoria nova — foi o que
 // aconteceu em 01/09 com "Locação e Condominio" e "Síndico".
-import { ehLocacao, ehServicos, presetDeAbas, rotuloDaCategoria } from '../utils/clientCategory';
+import { ehLocacao, ehServicos, presetDeAbas, rotuloDaCategoria, grupoDoNegocio } from '../utils/clientCategory';
 import { fmtBRL } from '../utils/format';
 import { ProjectSettings, BudgetEntry, DiaryEntry, UserProfile, Client, PaymentInstallment, Contract } from '../types';
 import { temAcessoTotal } from '../lib/acessoTotal';
@@ -253,6 +254,10 @@ export const ClientArea: React.FC<ClientAreaProps> = ({ settings, budget, profil
     // Grupo aberto sempre que a tela é do Condomínio — inclusive quando se chega
     // nela sem clicar no menu (deep-link de Ocupações, botão de outra tela).
     React.useEffect(() => { if (activeTab === 'condominio') setCondominioAberto(true); }, [activeTab]);
+    // Grupo "Minha compra"/"Minha locação" (plano 2026-11-29-portal-cliente-grupo-minha-compra):
+    // mesmo comportamento do grupo Condomínio — só abre e fecha; abre sozinho quando
+    // a aba ativa é dele (efeito logo depois de `grupoNegocio`, mais abaixo).
+    const [negocioAberto, setNegocioAberto] = React.useState(false);
     // Aba "Dados da Unidade" — o imóvel COMPRADO/ALUGADO (vem de commercial_deals).
     // Não confundir com `condominio.unidades`, que é onde a pessoa OCUPA hoje
     // (unit_occupancies): um cliente pode ter as duas, e elas não coincidem.
@@ -4000,6 +4005,15 @@ export const ClientArea: React.FC<ClientAreaProps> = ({ settings, budget, profil
 
     // Ajuda/tour: as subseções do Condomínio são seções próprias.
     const chaveAbas = enabledTabIds.join(',');
+    // Compra/locação agrupadas quando o cliente também é condômino: senão Financeiro e
+    // Manutenção aparecem duas vezes (as do negócio soltas, as do prédio no Condomínio).
+    const grupoNegocio = React.useMemo(() => grupoDoNegocio(clientProfile?.category, enabledTabIds),
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+        [clientProfile?.category, chaveAbas]);
+    const abaNoGrupoNegocio = (id: string) => !!grupoNegocio && (grupoNegocio.abas as string[]).includes(id);
+    React.useEffect(() => { if (abaNoGrupoNegocio(activeTab)) setNegocioAberto(true); },
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+        [activeTab, grupoNegocio]);
     // eslint-disable-next-line react-hooks/exhaustive-deps
     const secoesDaAjuda = React.useMemo(() => secoesLiberadas(enabledTabIds), [chaveAbas]);
 
@@ -4263,7 +4277,9 @@ export const ClientArea: React.FC<ClientAreaProps> = ({ settings, budget, profil
                                 <p className="text-xs text-gray-500 truncate leading-tight">Olá, {apelidoCliente}</p>
                             )}
                             <h1 className="text-base font-semibold text-gray-900 truncate leading-tight">
-                                {activeTab === 'dashboard' ? 'Início' : tabMeta.title}
+                                {activeTab === 'dashboard' ? 'Início'
+                                    : abaNoGrupoNegocio(activeTab) ? `${grupoNegocio!.rotulo} › ${tabMeta.title}`
+                                    : tabMeta.title}
                             </h1>
                         </div>
                         {portalToken && renderSino(false, true)}
@@ -4335,7 +4351,53 @@ export const ClientArea: React.FC<ClientAreaProps> = ({ settings, budget, profil
             <div className={isStandalone ? 'md:flex md:flex-1 md:overflow-hidden md:min-h-0' : ''}>
                 {isStandalone && (
                     <aside className="w-64 border-r border-gray-100 bg-gray-50 p-4 flex-col gap-1 shrink-0 overflow-y-auto hidden md:flex" data-tour="menu">
-                        {desktopNavTabs.map(tab => tab.id === 'condominio' ? (
+                        {desktopNavTabs.map(tab => abaNoGrupoNegocio(tab.id) ? (
+                            /* "Minha compra"/"Minha locação" — GRUPO no mesmo desenho do
+                               Condomínio, no lugar da primeira aba dele; as demais não
+                               aparecem soltas. Os filhos mantêm `aba-<id>` (âncoras do tour). */
+                            tab.id !== grupoNegocio!.abas[0] ? null : (
+                            <div key="grupo-negocio" className="flex flex-col gap-0.5">
+                                <button
+                                    type="button"
+                                    data-tour="grupo-negocio"
+                                    onClick={() => setNegocioAberto(v => !v)}
+                                    aria-expanded={negocioAberto}
+                                    className={`flex items-center gap-3 w-full px-4 py-2.5 rounded-xl text-sm font-medium transition-all duration-150 ${
+                                        abaNoGrupoNegocio(activeTab)
+                                            ? 'text-[#C24428] font-semibold'
+                                            : 'text-gray-500 hover:text-gray-900 hover:bg-white'
+                                    }`}
+                                >
+                                    <KeyRound className="w-4 h-4" />
+                                    <span className="flex-1 text-left">{grupoNegocio!.rotulo}</span>
+                                    <ChevronRight className={`w-4 h-4 transition-transform duration-200 ${negocioAberto ? 'rotate-90' : ''}`} />
+                                </button>
+                                {negocioAberto && (
+                                    <div data-tour="grupo-negocio-secoes" className="ml-6 pl-3 border-l border-gray-200 flex flex-col gap-0.5 mb-1">
+                                        {desktopNavTabs.filter(t => abaNoGrupoNegocio(t.id)).map(sub => {
+                                            const ativo = activeTab === sub.id;
+                                            return (
+                                                <button
+                                                    key={sub.id}
+                                                    type="button"
+                                                    data-tour={`aba-${sub.id}`}
+                                                    onClick={() => setActiveTab(sub.id as typeof activeTab)}
+                                                    aria-current={ativo ? 'page' : undefined}
+                                                    className={`flex items-center gap-2 w-full px-3 py-2 rounded-xl text-sm text-left transition-all duration-150 ${
+                                                        ativo
+                                                            ? 'bg-[#FDEDE8] border border-[#F3D9D1] text-[#C24428] font-semibold'
+                                                            : 'text-gray-500 font-medium hover:text-gray-900 hover:bg-white'
+                                                    }`}
+                                                >
+                                                    <span className="flex-1">{sub.label}</span>
+                                                </button>
+                                            );
+                                        })}
+                                    </div>
+                                )}
+                            </div>
+                            )
+                        ) : tab.id === 'condominio' ? (
                             /* Condomínio é GRUPO: avisos, rateio, manutenção e
                                equipamentos são assuntos diferentes, e cada um é
                                subitem — não aba dentro da tela (guia §19/§19.2,
@@ -4536,6 +4598,27 @@ export const ClientArea: React.FC<ClientAreaProps> = ({ settings, budget, profil
             {/* Folha "Mais" — as abas que não couberam na barra (só celular) */}
             {showMoreSheet && (() => {
                 const { mais } = abasDoCelularCliente(tabs.map(t => t.id));
+                // Com o grupo "Minha compra"/"Minha locação", as abas dele vêm num bloco
+                // com título, depois das soltas — o Financeiro da compra não se confunde
+                // com o do Condomínio (plano 2026-11-29-portal-cliente-grupo-minha-compra).
+                const soltas = mais.filter(id => !abaNoGrupoNegocio(id));
+                const doGrupo = mais.filter(id => abaNoGrupoNegocio(id));
+                const item = (id: typeof mais[number]) => {
+                    const ativa = activeTab === id;
+                    return (
+                        <button key={id} type="button"
+                            aria-current={ativa ? 'page' : undefined}
+                            onClick={() => { setActiveTab(id as typeof activeTab); setShowMoreSheet(false); }}
+                            className={`w-full flex items-center gap-3 min-h-12 px-3 rounded-[10px] text-sm font-medium touch-manipulation ${
+                                ativa ? 'bg-[#FDEDE8] text-[#C24428]' : 'text-gray-700 active:bg-gray-50'
+                            }`}
+                        >
+                            <span className={ativa ? 'text-[#C24428]' : 'text-gray-400'}>{TAB_UI[id].icon}</span>
+                            <span className="flex-1 text-left">{TAB_UI[id].label}</span>
+                            {id === 'condominio' && seloAvisos('ml-auto')}
+                        </button>
+                    );
+                };
                 return (
                     <div className="md:hidden fixed inset-0 z-[200]" onClick={() => setShowMoreSheet(false)}>
                         <div className="absolute inset-0 bg-black/40 animate-in fade-in duration-200" />
@@ -4546,22 +4629,13 @@ export const ClientArea: React.FC<ClientAreaProps> = ({ settings, budget, profil
                             <div className="w-10 h-1.5 bg-gray-200 rounded-full mx-auto mb-3" />
                             <p className="text-sm font-semibold text-gray-900 mb-3 px-1">Mais seções</p>
                             <div className="space-y-1">
-                                {mais.map(id => {
-                                    const ativa = activeTab === id;
-                                    return (
-                                        <button key={id} type="button"
-                                            aria-current={ativa ? 'page' : undefined}
-                                            onClick={() => { setActiveTab(id as typeof activeTab); setShowMoreSheet(false); }}
-                                            className={`w-full flex items-center gap-3 min-h-12 px-3 rounded-[10px] text-sm font-medium touch-manipulation ${
-                                                ativa ? 'bg-[#FDEDE8] text-[#C24428]' : 'text-gray-700 active:bg-gray-50'
-                                            }`}
-                                        >
-                                            <span className={ativa ? 'text-[#C24428]' : 'text-gray-400'}>{TAB_UI[id].icon}</span>
-                                            <span className="flex-1 text-left">{TAB_UI[id].label}</span>
-                                            {id === 'condominio' && seloAvisos('ml-auto')}
-                                        </button>
-                                    );
-                                })}
+                                {soltas.map(item)}
+                                {doGrupo.length > 0 && (
+                                    <div role="group" aria-label={grupoNegocio!.rotulo} className={soltas.length > 0 ? 'pt-3' : undefined}>
+                                        <p className="text-xs font-medium text-gray-500 px-3 pb-1">{grupoNegocio!.rotulo}</p>
+                                        <div className="space-y-1">{doGrupo.map(item)}</div>
+                                    </div>
+                                )}
                                 {!cascaCelular && (
                                     <button type="button"
                                         onClick={() => { setShowMoreSheet(false); setIsHelpOpen(true); }}

@@ -77,7 +77,7 @@ const PortalEspelho: React.FC<Props> = ({ portalToken, investorId }) => {
                     subtitle={
                         !portalToken && !investorId
                             ? 'O espelho mostra as obras de um investidor — abra o portal a partir do cadastro dele.'
-                            : 'O espelho aparece quando uma obra da sua carteira tiver as torres e as unidades cadastradas no empreendimento.'
+                            : 'O espelho de vendas aparece aqui quando uma obra da sua carteira tiver as unidades à venda publicadas.'
                     }
                 />
             </PortalCard>

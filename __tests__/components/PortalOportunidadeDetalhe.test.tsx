@@ -45,7 +45,7 @@ describe('oportunidade pelo link: viabilidade e documentos', () => {
         await user.click(screen.getByText('Garden — conferência'));
         await user.click(screen.getByRole('button', { name: 'Ver viabilidade' }));
         const detalhe = await screen.findByRole('region', { name: 'Garden — conferência' });
-        expect(await within(detalhe).findByText('Versão Conferência do portal · congelada em 16/11/2026')).toBeTruthy();
+        expect(await within(detalhe).findByText('Versão Conferência do portal · números fechados em 16/11/2026')).toBeTruthy();
         expect(svc.versao).toHaveBeenCalledWith('tok', 'op1');
     });
 

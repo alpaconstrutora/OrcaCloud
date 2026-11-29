@@ -17,7 +17,7 @@ import type { ImovibStudy, ImovibScenario } from '../../../types';
 import { useImovibMath } from '../../../hooks/useImovibMath';
 import { calcularIndicadores, textoDoPayback } from '../../../utils/imovibIndicadores';
 import { IMOVIB_DEFAULTS } from '../../../constants/imovibDefaults';
-import { estudoComPrazoDoPortal } from '../../../utils/imovibVariacoes';
+import { estudoComPrazoDoPortal, UNIDADE_DA_VARIAVEL_POR_EXTENSO } from '../../../utils/imovibVariacoes';
 import { indicadoresDoEstudo, graficosDoEstudo } from '../../../utils/imovibCalculoDaVersao';
 import { dadosDoRelatorioDaVersao, snapshotDaVersaoPublicada, type VersaoPublicada } from '../../../utils/imovibVersoes';
 import { nomeDeArquivo } from '../../../utils/nomeDeArquivo';
@@ -155,9 +155,14 @@ interface Props {
      * nome, versão e o botão no próprio cabeçalho (detalhe da oportunidade no portal, 16/11/2026).
      */
     semTitulo?: boolean;
+    /**
+     * Gestor: cartão sem conteúdo aparece com o aviso ("Nenhum cenário salvo"). Investidor (link): some —
+     * item 19 do plano 2026-11-28-portal-investidor-captacao.
+     */
+    vazioVisivel?: boolean;
 }
 
-const ImovibPainelDoInvestidor: React.FC<Props> = ({ versaoPublicada, study, cenarios, accent = 'indigo', aviso, semTitulo = false }) => {
+const ImovibPainelDoInvestidor: React.FC<Props> = ({ versaoPublicada, study, cenarios, accent = 'indigo', aviso, semTitulo = false, vazioVisivel = true }) => {
     const a = ACCENTS[accent];
     const estreita = useTelaEstreita();
     const tma = study.discount_rate ?? IMOVIB_DEFAULTS.discount_rate;
@@ -176,13 +181,20 @@ const ImovibPainelDoInvestidor: React.FC<Props> = ({ versaoPublicada, study, cen
     const sim = useImovibMath(estudoSimulado, { vgvDelta: preco, costDelta: custo });
     const indSim = React.useMemo(() => calcularIndicadores(sim, tma), [sim, tma]);
     const simulando = custo !== 0 || preco !== 0 || prazo !== 0;
+    // Sem cenário salvo, o gráfico só repete o VPL do estudo: para o investidor, o cartão não aparece.
+    const mostraCenarios = cenarios.length > 0 || vazioVisivel;
 
 
     const principais = [
-        { rotulo: 'VPL', valor: brl(ind.vpl), apoio: `a ${num(ind.tma)}% a.a. (taxa mínima)` },
+        { rotulo: 'VPL', valor: brl(ind.vpl), apoio: accent === 'portal' ? `quanto rende acima da taxa mínima de ${num(ind.tma)}% a.a., em valor de hoje` : `a ${num(ind.tma)}% a.a. (taxa mínima)` },
         { rotulo: 'TIR', valor: tir(ind.tirAnual), apoio: 'do capital investido' },
         { rotulo: 'Margem líquida', valor: ind.margemLiquidaPct == null ? '—' : `${num(ind.margemLiquidaPct)}%`, apoio: 'sobre o VGV' },
-        { rotulo: 'Exposição máxima', valor: brl(ind.exposicaoMaxima), apoio: ind.semExposicao ? 'o caixa não fica negativo' : ind.mesDaExposicaoMaxima ? `no mês ${ind.mesDaExposicaoMaxima}` : '' },
+        {
+            // Item 13 do plano 2026-11-28: "exposição máxima" é jargão para quem vai aportar.
+            rotulo: accent === 'portal' ? 'Capital máximo aplicado' : 'Exposição máxima',
+            valor: brl(ind.exposicaoMaxima),
+            apoio: ind.semExposicao ? 'o caixa não fica negativo' : ind.mesDaExposicaoMaxima ? `${accent === 'portal' ? 'o máximo que o projeto exige, ' : ''}no mês ${ind.mesDaExposicaoMaxima}` : '',
+        },
     ];
     const apoio = [
         { rotulo: 'VGV', valor: brl(ind.vgv) },
@@ -211,7 +223,7 @@ const ImovibPainelDoInvestidor: React.FC<Props> = ({ versaoPublicada, study, cen
                     <div className="min-w-0">
                         <h3 className={`text-xl font-semibold tracking-tight ${a.titulo}`}>Viabilidade do empreendimento</h3>
                         <p className={`text-sm mt-1 ${a.secundario}`}>
-                            {versaoPublicada ? linhaDaVersao(versaoPublicada.versao) : 'Estudo atual (sem versão publicada)'}
+                            {versaoPublicada ? linhaDaVersao(versaoPublicada.versao, accent === 'portal' ? 'investidor' : 'interna') : 'Estudo atual (sem versão publicada)'}
                         </p>
                     </div>
                     {versaoPublicada && <BotaoDoRelatorio versaoPublicada={versaoPublicada} accent={accent} />}
@@ -244,18 +256,20 @@ const ImovibPainelDoInvestidor: React.FC<Props> = ({ versaoPublicada, study, cen
                 <Cartao accent={accent} atraso={300} titulo="Caixa e exposição" subtitulo="Caixa do mês e acumulado do acionista, sem desconto" className="lg:col-span-2">
                     <GraficoCurvaS dados={g.curvaS} rotuloBarra="Caixa do mês" rotuloLinha="Acumulado" larguraDoEixo={84} className="h-72 w-full" />
                 </Cartao>
-                <Cartao accent={accent} atraso={340} titulo="De onde vem o dinheiro" subtitulo="Composição do capital calculada pelo motor">
+                <Cartao accent={accent} atraso={340} titulo="De onde vem o dinheiro" subtitulo={accent === 'portal' ? 'Quanto vem de cada fonte de capital' : 'Composição do capital calculada pelo motor'}>
                     {fatias.length ? <GraficoComposicaoDoCapital fatias={fatias} cores={a.capital} className="h-72" /> : <p className={`text-sm ${a.secundario}`}>Sem capital a mostrar.</p>}
                 </Cartao>
             </div>
 
-            <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
-                <Cartao accent={accent} atraso={360} titulo="Cenários" subtitulo={cenarios.length ? 'VPL do estudo e de cada cenário avaliado' : versaoPublicada ? 'Nenhum cenário salvo nesta versão' : 'Nenhum cenário salvo no estudo'}>
-                    <GraficoCenarios linhas={linhasDosCenarios} corPrincipal={a.serie} larguraDosRotulos={estreita ? 84 : 140} className="h-56" />
-                </Cartao>
+            <div className={`grid grid-cols-1 gap-4 ${mostraCenarios ? 'lg:grid-cols-2' : ''}`}>
+                {mostraCenarios && (
+                    <Cartao accent={accent} atraso={360} titulo="Cenários" subtitulo={cenarios.length ? 'VPL do estudo e de cada cenário avaliado' : versaoPublicada ? 'Nenhum cenário salvo nesta versão' : 'Nenhum cenário salvo no estudo'}>
+                        <GraficoCenarios linhas={linhasDosCenarios} corPrincipal={a.serie} larguraDosRotulos={estreita ? 84 : 140} className="h-56" />
+                    </Cartao>
+                )}
                 <Cartao accent={accent} atraso={380} titulo="Sensibilidade do VPL" subtitulo="Quanto cada premissa move o VPL, para cima e para baixo">
                     {barras.length && barras[0].base != null && Number.isFinite(barras[0].base)
-                        ? <GraficoTornado barras={barras} metrica="vpl" choques={g.choques} comLegenda larguraDosRotulos={estreita ? 120 : 200} eixoCompacto={estreita} className="h-[300px]" />
+                        ? <GraficoTornado barras={barras} metrica="vpl" choques={g.choques} unidades={accent === 'portal' ? UNIDADE_DA_VARIAVEL_POR_EXTENSO : undefined} comLegenda larguraDosRotulos={estreita ? 120 : 200} eixoCompacto={estreita} className="h-[300px]" />
                         : <p className={`text-sm ${a.secundario}`}>Sem dados para calcular.</p>}
                 </Cartao>
             </div>

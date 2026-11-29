@@ -84,7 +84,7 @@ describe('números congelados na versão', () => {
         const c = calculoImpossivel();
         c.investidor.capa.subtitulo = 'Versão Versão de 16/11/2026 · congelada em 16/11/2026';
         const pdf = await gerarRelatorioCompleto(dados(), { edicao: 'investidor', versao, congelado: congeladoDaVersao(c, 'investidor') });
-        expect(pdf.output()).toContain('Versão de 16/11/2026 · congelada em 16/11/2026');
+        expect(pdf.output()).toContain('Versão de 16/11/2026 · números fechados em 16/11/2026');
         expect(pdf.output()).not.toContain('Versão Versão');
     });
 

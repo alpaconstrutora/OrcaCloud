@@ -1,5 +1,5 @@
 import React from 'react';
-import { Bell, CheckCircle2, Minus, ThumbsDown, ThumbsUp } from 'lucide-react';
+import { Bell, CheckCircle2, Download, Minus, ThumbsDown, ThumbsUp } from 'lucide-react';
 import {
     investorPortalTokenService,
     RespostaRecusadaError,
@@ -7,6 +7,8 @@ import {
 } from '../../../services/investorPortalTokenService';
 import { ANNOUNCEMENT_TYPE_LABELS, VOTE_LABELS, type AnnouncementType } from '../../../services/announcementsService';
 import { CardHeader, GhostButton, parseDate, PortalCard, PortalEmpty, PrimaryButton, SoftButton, StatusPill } from '../../portal/PortalKit';
+import { abrirDocumentoDoPortal } from '../../../lib/storageAssinado';
+import { corpoDoComunicado, relatorioDoComunicado } from '../../../utils/relatorioMensalDoInvestidor';
 
 /**
  * Comunicados no portal do investidor (pelo link). Aviso/assembleia com pedido de confirmação →
@@ -16,6 +18,8 @@ import { CardHeader, GhostButton, parseDate, PortalCard, PortalEmpty, PrimaryBut
 interface Props {
     announcements: any[];
     portalToken?: string;
+    /** Relatórios do investidor: o comunicado do relatório mensal abre o arquivo dele (item 14 do plano 2026-11-28). */
+    reports?: { name?: string | null; organization_id?: string | null; url?: string | null; category?: string | null }[];
     onAcknowledged: (announcementId: string, resposta: RespostaDoComunicado) => void;
 }
 
@@ -31,7 +35,7 @@ const ICONE_DO_VOTO: Record<Voto, React.ReactNode> = {
 const dataLonga = (valor?: string | null) =>
     parseDate(valor)?.toLocaleDateString('pt-BR', { day: '2-digit', month: 'long', year: 'numeric' }) ?? null;
 
-const PortalAnnouncements: React.FC<Props> = ({ announcements, portalToken, onAcknowledged }) => {
+const PortalAnnouncements: React.FC<Props> = ({ announcements, portalToken, reports = [], onAcknowledged }) => {
     const variasOrgs = new Set(announcements.map(a => a.organization_id).filter(Boolean)).size > 1;
     const [enviando, setEnviando] = React.useState<string | null>(null);
     const [escolha, setEscolha] = React.useState<{ id: string; voto: Voto } | null>(null);
@@ -87,6 +91,7 @@ const PortalAnnouncements: React.FC<Props> = ({ announcements, portalToken, onAc
                         const ocupado = enviando === a.id;
                         const escolhido = escolha && escolha.id === a.id ? escolha.voto : null;
                         const respondidoEm = dataLonga(a.acknowledged_at);
+                        const relatorio = relatorioDoComunicado(a, reports);
                         return (
                             <div key={a.id} className="px-5 py-4">
                                 {/* Celular: situação/botão ABAIXO do texto — ao lado, espremiam título e data (17/11). */}
@@ -101,7 +106,7 @@ const PortalAnnouncements: React.FC<Props> = ({ announcements, portalToken, onAc
                                             {/* parseDate: data pura (YYYY-MM-DD) é lida como UTC pelo
                                                 `new Date` e volta um dia no fuso -03. */}
                                             {dataLonga(a.published_at) && (
-                                                <span className="text-[12px] text-gray-400">{dataLonga(a.published_at)}</span>
+                                                <span className="text-[12px] text-[#5F6573]">{dataLonga(a.published_at)}</span>
                                             )}
                                             {/* Fase D3: investidor de várias organizações vê de quem é cada comunicado. */}
                                             {variasOrgs && a.organization_name && (
@@ -109,7 +114,19 @@ const PortalAnnouncements: React.FC<Props> = ({ announcements, portalToken, onAc
                                             )}
                                         </div>
                                         <p className="text-sm font-semibold text-[#1F2430]">{a.title}</p>
-                                        <p className="text-[13px] text-[#8A8F9A] mt-1 leading-relaxed whitespace-pre-line">{a.body}</p>
+                                        <p className="text-[13px] text-[#5F6573] mt-1 leading-relaxed whitespace-pre-line">{corpoDoComunicado(a.body ?? '', !!relatorio)}</p>
+                                        {relatorio?.url && (
+                                            <SoftButton
+                                                className="mt-3"
+                                                onClick={() => {
+                                                    abrirDocumentoDoPortal({ portal: 'investidor', token: portalToken, referencia: relatorio.url! })
+                                                        .catch(err => console.error('[PortalAnnouncements] abrir relatório:', err));
+                                                }}
+                                            >
+                                                <Download className="w-4 h-4" />
+                                                Abrir relatório
+                                            </SoftButton>
+                                        )}
                                     </div>
                                     {a.acknowledged ? (
                                         <div className="shrink-0 sm:text-right">
@@ -117,7 +134,7 @@ const PortalAnnouncements: React.FC<Props> = ({ announcements, portalToken, onAc
                                                 <CheckCircle2 className="w-4 h-4" />
                                                 {a.vote_option ? `Seu voto: ${VOTE_LABELS[a.vote_option] ?? a.vote_option}` : 'Confirmado'}
                                             </span>
-                                            {respondidoEm && <p className="text-[12px] text-gray-400 mt-0.5">em {respondidoEm}</p>}
+                                            {respondidoEm && <p className="text-[12px] text-[#5F6573] mt-0.5">em {respondidoEm}</p>}
                                         </div>
                                     ) : !ehVotacao && a.requires_acknowledgment && portalToken ? (
                                         <PrimaryButton className="shrink-0 self-start" disabled={ocupado} onClick={() => responder(a.id)}>
@@ -144,7 +161,7 @@ const PortalAnnouncements: React.FC<Props> = ({ announcements, portalToken, onAc
                                         </div>
                                     ) : (
                                         <div className="mt-3 flex flex-wrap items-center gap-2">
-                                            <span className="text-[13px] text-[#8A8F9A] mr-1">Seu voto:</span>
+                                            <span className="text-[13px] text-[#5F6573] mr-1">Seu voto:</span>
                                             {VOTOS.map(v => (
                                                 <SoftButton key={v} onClick={() => { limparErro(a.id); setEscolha({ id: a.id, voto: v }); }}>
                                                     {ICONE_DO_VOTO[v]}

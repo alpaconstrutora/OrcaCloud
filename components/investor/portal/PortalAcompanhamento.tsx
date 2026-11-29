@@ -38,7 +38,7 @@ const PortalAcompanhamento: React.FC<{ op: OportunidadeNaVitrine; ler: () => Pro
                     <li key={l.rotulo} className="px-4 py-3 space-y-1.5">
                         <div className="flex items-center justify-between gap-3 text-sm">
                             <span className="text-[#1F2430] font-medium">{l.rotulo}</span>
-                            <span className="text-[#5F6573] tabular-nums">{fmt(l.realizado, l.formato)} <span className="text-[#8A8F9A]">de {fmt(l.previsto, l.formato)}</span></span>
+                            <span className="text-[#5F6573] tabular-nums">{fmt(l.realizado, l.formato)} <span className="text-[#5F6573]">de {fmt(l.previsto, l.formato)}</span></span>
                         </div>
                         {l.fracao != null && (
                             <div className="h-1.5 bg-[#F4F4F6] rounded-full overflow-hidden" aria-hidden>

@@ -115,9 +115,11 @@ export const GraficoTornado: React.FC<ComumDosGraficos & {
     larguraDosRotulos?: number;
     /** Valores do eixo compactos ("1,3 mi") — no celular "R$ 1.306.511" se atropelava. */
     eixoCompacto?: boolean;
-}> = ({ barras, metrica, choques, comLegenda = false, larguraDosRotulos = 230, eixoCompacto = false, dimensao, animado = true, className = 'h-[360px]' }) => {
+    /** Unidade de cada choque (padrão: "p.p. a.m."; o portal do investidor passa por extenso). */
+    unidades?: Record<VariavelDoEstudo, string>;
+}> = ({ barras, metrica, choques, comLegenda = false, larguraDosRotulos = 230, eixoCompacto = false, unidades, dimensao, animado = true, className = 'h-[360px]' }) => {
     const base = barras[0]?.base ?? NaN;
-    const dados = dadosDoTornado(barras, metrica, choques);
+    const dados = dadosDoTornado(barras, metrica, choques, unidades);
     const cor = (delta: number) => (delta >= 0 ? COR_MELHORA : COR_PIORA);
     const grafico = (
         <Quadro dimensao={dimensao} className={className} rotulo={nomeDoTornado(barras, metrica)}>

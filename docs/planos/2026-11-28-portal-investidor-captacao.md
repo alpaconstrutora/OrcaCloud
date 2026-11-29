@@ -43,6 +43,7 @@ avaliação não estavam em item nenhum. Pedido seguinte:
 | Data | Pergunta | Resposta |
 |---|---|---|
 | 28/11 | Aprovação do tour virtual antes de publicar (vídeo/imagens do tour) entra aqui? | Não: fica com a sessão do tour, para não misturar assuntos. |
+| 28/11 | "melhor fazer um plano para não ficar nada de fora" → "Posso começar pelo 1º lote?" | "sim" |
 
 ## O que a avaliação encontrou (base dos itens)
 
@@ -126,7 +127,8 @@ Cada achado da avaliação tem item. Nada fica só na conversa.
 
 ## Itens
 
-Status em 28/11/2026: **3 feitos de 30** (2, 3 e 4 — e 3 e 4 com sobra, nos itens 6 e 11).
+Status em 28/11/2026: **10 feitos de 30** — 2, 3, 4 (PR #815) e, no lote 1, 8, 9, 10, 12, 13, 14 (sem o deploy da
+Edge) e 19. Os itens 3 e 4 têm sobra nos itens 6 e 11; 7 e 16 esperam autorização de migration.
 
 Legenda: ✅ feito · 🔧 código, sem depender do usuário · 🔍 investigar antes · ⏳ depende do usuário.
 
@@ -225,7 +227,7 @@ capa sai sem frase.
 o texto "está em fase de"; sem imagem, a capa não mostra moldura vazia. No navegador (computador e 390 px), a capa é
 a primeira coisa da oportunidade.
 
-### 7. Marca da incorporadora e título da aba — 🔧 código
+### 7. Marca da incorporadora e título da aba — 🔧 código + ⏳ autorização de migration
 
 **O que muda:** `App.tsx` (rota `/portal-investidor`) e o cabeçalho de `components/InvestorDashboard.tsx`: a aba do
 navegador passa a dizer "Portal do Investidor — <organização>" (hoje é o `<title>` do `index.html`, "Opura -
@@ -236,7 +238,13 @@ Orçamento de Obras Inteligente"); o cabeçalho mostra nome e logo da organizaç
 **Como sei que terminou:** teste: com o link, `document.title` contém o nome da organização; com logo, o `<img>` da
 marca no cabeçalho; sem logo, só o nome. No navegador em produção, a aba mostra o nome da incorporadora.
 
-### 8. Faixa "Acesso via link público" — 🔧 código
+**28/11, ao começar:** o portal NÃO recebe o nome nem o logo da organização do link — `fn_investor_portal_get_summary`
+devolve só participações, aportes e projetos; o `organizacao { name, logo_url }` vem por oportunidade, na leitura da
+versão (e um investidor pode ser de várias orgs). Precisa de função no banco (nova RPC, ou o resumo devolver a org do
+token) → migration, com autorização. A peça de tela já existe: `CabecalhoDoPortal`/`EmpresaDoPortal` em
+`components/portalColaborador/PortalMarca.tsx`. Fica para depois da autorização.
+
+### 8. Faixa "Acesso via link público" — ✅ feito (lote 1)
 
 **O que muda:** `components/InvestorDashboard.tsx:489` — a faixa vermelha em caixa alta vira uma indicação discreta,
 sem cor de alerta e sem caixa alta (o investidor de verdade não deve ler "público" como "exposto"). O texto passa a
@@ -245,7 +253,10 @@ dizer o que é: acesso pelo link pessoal.
 **Como sei que terminou:** teste: com token, sem classe `uppercase` nem `text-[#C24428]` na indicação de acesso; o
 texto não contém "público". `check-ui-standard.sh` limpo no arquivo.
 
-### 9. Contraste e rodapé — 🔧 código
+**Feito:** a faixa saiu; no cabeçalho, ao lado da conta, "Acesso pelo seu link pessoal" em cinza de texto
+(`#5F6573`). Teste: `__tests__/components/InvestorDashboardSair.test.tsx`.
+
+### 9. Contraste e rodapé — ✅ feito (lote 1)
 
 **O que muda:** `components/InvestorDashboard.tsx:981` — o rodapé "Gestão de Ativos Premium • Opura Platinum"
 (`text-gray-400`, caixa alta, `tracking-[0.3em]`) sai ou vira o nome da incorporadora, em cor legível. Rótulos
@@ -255,7 +266,13 @@ rótulo do guia (§24).
 **Como sei que terminou:** grep sem "Opura Platinum" no portal; nenhum rótulo/valor do lado do investidor com
 `text-gray-300`/`text-gray-400`; contraste ≥ 4,5:1 nos rótulos (conferido no navegador).
 
-### 10. Caixa alta no portal — 🔧 código
+**Feito:** o rodapé "Gestão de Ativos Premium • Opura Platinum" saiu (era decorativo, `opacity-30`). Texto em
+`#8A8F9A` (3,3:1), `#A0A4AD` e `text-gray-400` (~2,5:1) passou a `#5F6573` (`P.mutedText`, 5,9:1 — o que a §24.1 do
+guia já mandava para texto) no `PortalKit` (vale para TODOS os portais: cabeçalho de tabela `Th`, rótulo de KPI,
+subtítulos, abas inativas) e nos arquivos de `components/investor/portal/`. Ícones (chevron, ⓘ) ficaram claros.
+Teste: `InvestorDashboardSair.test.tsx` (sem "Opura Platinum"). Contraste no navegador: conferir no item 30.
+
+### 10. Caixa alta no portal — ✅ feito (lote 1), com uma exceção do guia
 
 **O que muda:** tirar `uppercase` de rótulos e títulos do portal (memória do projeto: rótulo sem caixa alta no app):
 `InvestorDashboard.tsx` 509, 523 ("Tiago (INVESTIDOR)"), 622–649, a faixa do item 8, e o status da oportunidade
@@ -264,6 +281,14 @@ rótulo do guia (§24).
 **Como sei que terminou:** grep de `uppercase` nos arquivos do portal do investidor (`InvestorDashboard.tsx`,
 `components/investor/portal/**`, `ApresentacaoDaOportunidade.tsx`, `InvestmentSimulator.tsx`) sem ocorrência em
 texto; teste: "Tiago (investidor)" ou equivalente sem caixa alta.
+
+**Feito:** `InvestorDashboard.tsx` sem nenhum `uppercase` (selo "Portal do Investidor", nome da conta — agora só
+"Tiago", sem "(INVESTIDOR)" —, barra do celular, "Mais opções", janela de abas do gestor). Teste:
+`InvestorDashboardSair.test.tsx`.
+
+**Exceção, NÃO mudada:** o status em pílula ("VIABILIDADE", `StatusPill`) e o cabeçalho de tabela (`Th`) seguem em
+caixa alta porque a §24 do guia registra isso como decisão do vocabulário dos portais ("é a âncora visual do desenho de
+referência"). Mudar é decisão do usuário (vale para todos os portais).
 
 ### 11. Oportunidade descobrível e ação principal em destaque — 🔧 código
 
@@ -274,7 +299,7 @@ linha (clique na linha / nome leva à apresentação; a setinha continua para o 
 **Como sei que terminou:** teste: clicar no nome da oportunidade abre a apresentação sem expandir a linha; na linha
 aberta, a 390 px, ações empilhadas (`flex-col`) e "Tenho interesse" primeiro. No navegador a 390 px em produção.
 
-### 12. Motivo do "Tenho interesse" desligado visível — 🔧 código
+### 12. Motivo do "Tenho interesse" desligado visível — ✅ feito (lote 1)
 
 **O que muda:** `PortalOpportunities.tsx:69` (`motivoDoValor`) — hoje o motivo só vai no `title` (passar o mouse;
 no celular não existe). Passa a aparecer em texto ao lado/abaixo do campo de valor enquanto o botão estiver desligado
@@ -283,7 +308,10 @@ no celular não existe). Passa a aparecer em texto ao lado/abaixo do campo de va
 **Como sei que terminou:** teste: sem valor digitado, o texto do motivo está na tela (`getByText`), não só em
 `title`; com valor válido, some e o botão liga.
 
-### 13. Jargão interno no lado do investidor — 🔧 código
+**Feito:** o motivo vai em texto logo abaixo do campo e do botão. Teste:
+`__tests__/components/PortalInvestidorPrimeiraImpressao.test.tsx` (item 12).
+
+### 13. Jargão interno no lado do investidor — ✅ feito (lote 1)
 
 **O que muda:** trocar por palavra comum, só no que o investidor vê: "motor" (`ImovibPainelDoInvestidor.tsx:247`,
 "Composição do capital calculada pelo motor"), "versão congelada", "TMA" sem explicação, "p.p.a.m." (localizar —
@@ -295,7 +323,20 @@ provavelmente nos rótulos de sensibilidade), "Exposição máxima" → "Capital
 `InvestmentSimulator.tsx` e o PDF do investidor sem "motor", "congelad", "p.p.a.m", "GED", "cadastradas no
 empreendimento"; "TMA" só com a forma por extenso ao lado.
 
-### 14. Comunicado mensal aponta para seção que não existe — 🔧 código
+**Feito** (só na edição do investidor — `accent="portal"` / `edicao: 'investidor'`; o gestor e o PDF interno seguem
+no vocabulário do Imovib):
+- "Versão … · congelada em 16/11" → "· números fechados em 16/11" (`linhaDaVersao(versao, edicao)`); no PDF de
+  versão já publicada, a capa congelada é corrigida na leitura (`subtituloDaCapaCongelada`);
+- "Exposição máxima" → "Capital máximo aplicado" ("o máximo que o projeto exige, no mês 28");
+- VPL: "quanto rende acima da taxa mínima de 12% a.a., em valor de hoje";
+- "Composição do capital calculada pelo motor" → "Quanto vem de cada fonte de capital";
+- sensibilidade: "p.p. a.a./a.m." → "ponto % ao ano/ao mês" (`UNIDADE_DA_VARIAVEL_POR_EXTENSO`);
+- Espelho vazio: sem "cadastradas no empreendimento".
+"GED" não aparece para o investidor (só no `DataRoomPanel` do gestor). Testes:
+`PortalInvestidorPrimeiraImpressao.test.tsx` (item 13), `ImovibPainelDoInvestidor.test.tsx`,
+`imovibRelatorioDoInvestidor.test.ts`, `ImovibNumerosCongelados.test.tsx`.
+
+### 14. Comunicado mensal aponta para seção que não existe — ✅ feito no app (lote 1); ⏳ rotina do dia 1º depende do deploy da Edge
 
 **O que muda:** `components/investor/MonthlyReportTrigger.tsx:98` ("…está disponível na seção Documentos do seu
 portal") e o texto equivalente da rotina `supabase/functions/investor-monthly-reports/index.ts` — apontar para onde o
@@ -304,6 +345,15 @@ relatório realmente está (ou levar um link/botão para ele no próprio comunic
 **Como sei que terminou:** grep sem "seção Documentos do seu portal"; no portal, o comunicado leva ao relatório em
 um clique (teste do comunicado com anexo).
 
+**Feito:** conferido no banco (28/11) que o Tiago tem as abas `financeiro holdings opportunities comunicados
+dashboard espelho fiscal` — nem "Documentos" nem "Relatórios": pelo texto antigo ele não tinha como chegar ao
+relatório. Agora o título e o texto saem de `comunicadoDoRelatorioMensal` (`utils/relatorioMensalDoInvestidor.ts`,
+o mesmo arquivo que a Edge já importa) e o comunicado ganha o botão "Abrir relatório" quando o investidor tem o
+relatório daquele mês e organização (`relatorioDoComunicado`); os comunicados antigos têm o texto corrigido na
+leitura (`corpoDoComunicado`). Teste: `PortalInvestidorPrimeiraImpressao.test.tsx` (item 14).
+**Pendente:** a rotina do dia 1º (Edge `investor-monthly-reports`) só passa a gravar o texto novo depois do deploy da
+função (`supabase functions deploy investor-monthly-reports`, que o usuário roda — memória do projeto).
+
 ### 15. Comunicado mensal duplicado por duas empresas — 🔍 investigar
 
 **O que muda:** descobrir por que "Relatório Mensal — 05/2026" chegou ao Tiago duas vezes, de duas organizações
@@ -311,16 +361,25 @@ um clique (teste do comunicado com anexo).
 investidor existe nas duas orgs e cada uma gerou o seu; o gatilho manual (`MonthlyReportTrigger`) e a rotina do dia 1º
 gerando o mesmo mês. Se for código, corrigir na origem (um relatório por investidor e mês); se for dado, vai para 1.9.
 
+**Achado no código (28/11, item 14):** o comunicado é gravado POR ORGANIZAÇÃO (`investor_announcements` sem
+investidor), não por investidor — tanto no "Gerar Agora" quanto na rotina. Quem é investidor de duas orgs recebe um de
+cada; e qualquer investidor da org lê "o seu relatório está disponível" mesmo sem relatório naquele mês. Desde o item
+14, o botão só aparece para quem tem o relatório. Falta conferir no banco o caso do 05/2026.
+
 **Como sei que terminou:** causa registrada aqui com a evidência (consulta ao banco); se código, teste que gerar o
 mesmo mês duas vezes não cria dois comunicados.
 
-### 16. Acompanhamento diz de quando são os dados — 🔧 código
+### 16. Acompanhamento diz de quando são os dados — 🔧 código + ⏳ autorização de migration
 
 **O que muda:** `components/investor/portal/PortalAcompanhamento.tsx` (+ `utils/acompanhamentoDoInvestidor.ts`) —
 mostrar a data de referência do avanço físico e do custo realizado (última medição/lançamento), "dados de dd/mm/aaaa".
 
 **Como sei que terminou:** teste: com realizado lido, o texto "dados de" + data aparece; sem data conhecida, não
 inventa ("data não informada").
+
+**28/11, ao começar:** `fn_investor_portal_get_acompanhamento` devolve obra, avanço, custo, entradas e vendas, sem
+data nenhuma (`RealizadoDoInvestidor`). A data da última medição/lançamento precisa sair da função → migration, com
+autorização. Fica junto com o item 7.
 
 ### 17. Aviso de risco completo — 🔧 código (+ ⏳ texto aprovado pelo usuário/jurídico)
 
@@ -341,7 +400,7 @@ cálculo tem de entrar no motor e numa versão nova.
 **Como sei que terminou:** teste com os números do Garden: frase "o preço de venda pode cair até X% antes de o
 projeto render menos que a taxa mínima", com X coerente com a sensibilidade (entre 0 e 10%).
 
-### 19. Seção vazia não aparece para o investidor — 🔧 código
+### 19. Seção vazia não aparece para o investidor — ✅ feito (lote 1)
 
 **O que muda:** `components/investor/portal/ListasDaVersao.tsx` (Riscos, Comparáveis, Due diligence: "O estudo não
 registrou…") e o cartão Cenários de `ImovibPainelDoInvestidor.tsx:253` ("Nenhum cenário salvo nesta versão") — no
@@ -350,6 +409,10 @@ do gestor continua mostrando o vazio, para ele saber o que falta.
 
 **Como sei que terminou:** teste: versão sem riscos/comparáveis/cenários → no portal, nenhum "O estudo não
 registrou" nem "Nenhum cenário salvo"; na pré-visualização do gestor, aparecem.
+
+**Feito:** `ListasDaVersao` e `ImovibPainelDoInvestidor` ganharam `vazioVisivel`; o detalhe da oportunidade passa
+`vazioVisivel={ehGestor}`. O gestor lê "O estudo não registrou riscos nesta versão. O investidor não vê esta seção
+enquanto ela estiver vazia." Teste: `PortalInvestidorPrimeiraImpressao.test.tsx` (item 19).
 
 ### 20. Data Room com documento mais novo que a versão — 🔍 investigar
 
@@ -446,8 +509,8 @@ console sem erro desde o carregamento.
 
 ## Ordem proposta
 
-1. **Primeira impressão (código, sem depender de você):** 8, 10, 9, 7, 6 (sem a frase, se ela ainda não tiver
-   fonte), 19, 11, 12, 13, 14, 16.
+1. **Primeira impressão (código, sem depender de você):** lote 1 = 8, 9, 10, 12, 13, 14, 19 ✅; lote 2 = 6 (sem a
+   frase, se ela ainda não tiver fonte) e 11; com migration autorizada: 7 e 16.
 2. **Investigar e registrar a causa:** 15, 23, 22, 24, 18, 20.
 3. **Com as suas respostas:** 1, 5, 25, 21, 26, 28, 17 (texto final), 27.
 4. **Por último:** 30, já com a versão nova publicada.

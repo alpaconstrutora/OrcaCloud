@@ -82,6 +82,20 @@ export const TITULO_DA_ORIGEM: Record<OrigemDaElevacao, string> = {
 export const elevacaoDigitavel = (m: number | null | undefined) => (m == null ? '' : fmtElevacao(Number(m)));
 
 /**
+ * A coluna "Elevação (m)" das planilhas (29/11/2026): em branco = não mexe (`undefined`, a regra da planilha);
+ * igual à do pavimento = segue o pavimento (`null`); outro valor = digitada; inválido = mensagem de erro.
+ * A exportação leva a elevação que vale (a digitada ou a do pavimento), então reimportar não muda nada.
+ */
+export function elevacaoDaPlanilha(texto: string, doPavimento: number | undefined): { valor?: number | null; erro?: string } {
+  if (!texto.trim()) return {};
+  const v = elevacaoParaGravar(texto, doPavimento);
+  return v === false ? { erro: `Elevação: "${texto}" não é elevação em metros (ex.: +3,00 ou -6,00).` } : { valor: v };
+}
+
+/** Texto do antes → depois da prévia: null = "do pavimento". */
+export const textoDaElevacaoGravada = (m: number | null | undefined) => (m == null ? 'do pavimento' : `${fmtElevacao(Number(m))} m`);
+
+/**
  * O que gravar em `elevacao_m` a partir do campo: vazio ou igual à do pavimento → null (segue o pavimento);
  * outro valor → ele (manual); inválido → `false`.
  */

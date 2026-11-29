@@ -8,6 +8,7 @@ import {
 } from '../utils/empreendimentoUnidadesPlanilha';
 import { ABA_AREAS_COMUNS, COLUNAS_AREAS_COMUNS, linhasDaExportacaoDeAreasComuns, planejarAreasComuns } from '../utils/empreendimentoAreasComunsPlanilha';
 import type { EmpreendimentoCommonArea, EmpreendimentoFloor, EmpreendimentoUnit } from '../types/empreendimento';
+import { pisosDaTorre } from '../utils/empreendimentoElevacao';
 
 const torres = [{ id: 'tA', name: 'Torre A' }, { id: 'tB', name: 'Torre B' }];
 const pav = (id: string, tower_id: string, name: string, floor_number: number, repeat_count = 1, tipo = 'TIPO') =>
@@ -94,6 +95,42 @@ describe('Unidades', () => {
   });
 });
 
+describe('Unidades › Elevação (29/11/2026)', () => {
+  // Térreo +0,00 e Tipo (andar 1 a 10) a cada 3,00 m (pé-direito do cálculo).
+  const cab = ['Torre', 'Unidade', 'Andar', 'Elevação (m)'];
+  const comDigitada = { tA: [un('u101', 'tA', '101', { floor: 1, floor_id: 'tipo' }), un('u201', 'tA', '201', { floor: 2, floor_id: 'tipo', elevacao_m: 6.4 })], tB: [] };
+
+  it('exporta a que vale: a do pavimento ou a digitada', () => {
+    const exp = linhasDaExportacaoDeUnidades(torres, comDigitada, pavimentosPorTorre);
+    expect(exp.map(l => l.elevacao)).toEqual([3, 6.4]);
+  });
+
+  it('igual à do pavimento = segue o pavimento (null); outra = digitada; em branco não mexe', () => {
+    const { plano } = planejarUnidades({ linhas: [cab, ['Torre A', '101', '', '3,25'], ['Torre A', '201', '', '+6,00'], ['Torre A', '101', '', '']], torres, unidadesPorTorre: comDigitada, pavimentosPorTorre });
+    expect(plano[0]).toMatchObject({ acao: 'atualiza', gravar: { dados: { elevacao_m: 3.25 } } });
+    expect(plano[0].detalhe).toMatch(/Elevação do pavimento → \+3,25 m/);
+    expect(plano[1]).toMatchObject({ acao: 'atualiza', gravar: { dados: { elevacao_m: null } } });
+    expect(plano[1].detalhe).toMatch(/Elevação \+6,40 m → do pavimento/);
+  });
+
+  it('mudando o andar, compara com a do pavimento novo', () => {
+    const { plano } = planejarUnidades({ linhas: [cab, ['Torre A', '101', '3', '9']], torres, unidadesPorTorre: comDigitada, pavimentosPorTorre });
+    expect((plano[0].gravar as { dados: object }).dados).toMatchObject({ floor: 3 });
+    expect((plano[0].gravar as { dados: object }).dados).not.toHaveProperty('elevacao_m');   // 9 = a do andar 3, e já era null
+  });
+
+  it('elevação inválida é erro da linha', () => {
+    const { plano } = planejarUnidades({ linhas: [cab, ['Torre A', '101', '', 'térreo']], torres, unidadesPorTorre: comDigitada, pavimentosPorTorre });
+    expect(plano[0]).toMatchObject({ acao: 'erro', detalhe: expect.stringMatching(/Elevação: "térreo"/) });
+  });
+
+  it('ida e volta com elevação digitada e do pavimento: sem mudança', async () => {
+    const blob = await gerarPlanilha({ aba: ABA_UNIDADES, colunas: COLUNAS_UNIDADES, linhas: linhasDaExportacaoDeUnidades(torres, comDigitada, pavimentosPorTorre), instrucoes: [] });
+    const { linhas } = await lerPlanilha(await blob.arrayBuffer(), ABA_UNIDADES);
+    expect(planejarUnidades({ linhas, torres, unidadesPorTorre: comDigitada, pavimentosPorTorre }).plano.map(p => p.acao)).toEqual(['sem-mudanca', 'sem-mudanca']);
+  });
+});
+
 describe('Áreas comuns', () => {
   const hall = { id: 'c1', empreendimento_id: 'e1', tower_id: 'tA', floor_id: 'tipo', name: 'Hall', category: 'CIRCULACAO_HORIZONTAL', area: 3, is_vendavel: false, created_at: '', updated_at: '' } as EmpreendimentoCommonArea;
   const base = { empreendimentoId: 'e1', areas: [hall], torres, pavimentosPorTorre };
@@ -125,5 +162,21 @@ describe('Áreas comuns', () => {
     const blob = await gerarPlanilha({ aba: ABA_AREAS_COMUNS, colunas: COLUNAS_AREAS_COMUNS, linhas: exp, instrucoes: [] });
     const { linhas } = await lerPlanilha(await blob.arrayBuffer(), ABA_AREAS_COMUNS);
     expect(planejarAreasComuns({ ...base, linhas }).plano.map(p => p.acao)).toEqual(['sem-mudanca']);
+  });
+
+  it('Elevação (29/11/2026): exporta a do 1º andar do pavimento; digitada grava; igual volta a seguir; ida e volta sem mudança', async () => {
+    const pisosPorTorre = new Map([['tA', pisosDaTorre({ id: 'tA', name: 'Torre A' }, pavimentosPorTorre.tA)]]);
+    const pavimentos = new Map(pavimentosPorTorre.tA.map(f => [f.id, f] as const));
+    const exp = linhasDaExportacaoDeAreasComuns([hall], torres, pavimentos, pisosPorTorre);
+    expect(exp[0].elevacao).toBe(3);
+    const cabE = ['Nome', 'Categoria', 'Torre', 'Pavimento', 'Elevação (m)'];
+    const { plano } = planejarAreasComuns({ ...base, pisosPorTorre, linhas: [cabE, ['Hall', 'Circulação horizontal', 'Torre A', 'Tipo', '3,10']] });
+    expect(plano[0]).toMatchObject({ acao: 'atualiza', gravar: { dados: { elevacao_m: 3.1 } } });
+    const manual = { ...hall, elevacao_m: 3.1 };
+    const volta = planejarAreasComuns({ ...base, areas: [manual], pisosPorTorre, linhas: [cabE, ['Hall', 'Circulação horizontal', 'Torre A', 'Tipo', '3']] });
+    expect(volta.plano[0]).toMatchObject({ acao: 'atualiza', gravar: { dados: { elevacao_m: null } } });
+    const blob = await gerarPlanilha({ aba: ABA_AREAS_COMUNS, colunas: COLUNAS_AREAS_COMUNS, linhas: linhasDaExportacaoDeAreasComuns([manual], torres, pavimentos, pisosPorTorre), instrucoes: [] });
+    const { linhas } = await lerPlanilha(await blob.arrayBuffer(), ABA_AREAS_COMUNS);
+    expect(planejarAreasComuns({ ...base, areas: [manual], pisosPorTorre, linhas }).plano.map(p => p.acao)).toEqual(['sem-mudanca']);
   });
 });

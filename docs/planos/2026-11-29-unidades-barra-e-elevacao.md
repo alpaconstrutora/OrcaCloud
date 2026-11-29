@@ -30,7 +30,8 @@ Respostas do usuário às duas perguntas:
 | Busca ativa desliga as setas e o "Ordenar por número" | a ordem de um subconjunto filtrado gravaria errado |
 | Só leitura: a UnitEditor desliga o que edita e deixa buscar, agrupar, colunas e Exportar | antes o `<fieldset>` do pai desligava tudo, e Exportar estava fora dele |
 | "Área comum" sai também do Agrupar das unidades | o Agrupar segue as colunas da tabela |
-| Fora: coluna de elevação na planilha; a elevação manual não muda a massa da Planta | não pedido; a massa segue os pavimentos |
+| Planilha (2º pedido, mesma frente): coluna "Elevação (m)" editável nas duas planilhas; sai a que vale; igual à do pavimento = null; em branco não mexe | o PR ainda não tinha entrado e os arquivos são os mesmos; reimportar a exportação = sem mudança |
+| Massa da Planta: **não** implementada — decisão pendente do usuário | a massa desenha pisos inteiros (a unidade é uma fatia do piso, sem altura própria) e a área comum entra só como ambiente declarado no nível; elevação por unidade exigiria uma capacidade nova (piso desnivelado) |
 
 ## Plano
 
@@ -43,4 +44,5 @@ Respostas do usuário às duas perguntas:
 
 ## Estado
 
-- Código e testes na frente `unidades-barra-elevacao`.
+- Migration aplicada pelo usuário em 29/11 e conferida (as duas colunas, numeric(10,3)).
+- Conferido no Garden Cambuhy (só leitura, 0 escrita): ordem das abas; barra única; sem Comum m²; Total geral com a área comum da aba (Corredor 30 m²); busca "004" = 1 linha; Nova unidade puxa a elevação do pavimento ("A do pavimento"); Áreas comuns com coluna Elevação e campo puxado; exportar → reimportar = 43 sem mudança.

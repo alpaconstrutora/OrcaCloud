@@ -312,7 +312,7 @@ export const AreasComunsSecao: React.FC<Props> = ({ empreendimentoId, towers, fl
     try {
       const blob = await gerarPlanilha({
         aba: ABA_AREAS_COMUNS, colunas: COLUNAS_AREAS_COMUNS, instrucoes: INSTRUCOES_AREAS_COMUNS,
-        linhas: linhasDaExportacaoDeAreasComuns(areas, towers, pavimentos),
+        linhas: linhasDaExportacaoDeAreasComuns(areas, towers, pavimentos, pisosPorTorre),
       });
       saveAs(blob, `areas-comuns${nomeDoEmpreendimento ? `-${nomeDoEmpreendimento}` : ''}.xlsx`);
     } catch (err: any) {
@@ -434,7 +434,7 @@ export const AreasComunsSecao: React.FC<Props> = ({ empreendimentoId, towers, fl
         planejar={async dados => {
           const { linhas, erro } = await lerPlanilha(dados, ABA_AREAS_COMUNS);
           if (erro) return { plano: [], erro };
-          return planejarAreasComuns({ linhas, empreendimentoId, areas, torres: towers, pavimentosPorTorre: floorsByTower });
+          return planejarAreasComuns({ linhas, empreendimentoId, areas, torres: towers, pavimentosPorTorre: floorsByTower, pisosPorTorre });
         }}
         identificacao={[{ rotulo: 'Torre', largura: 110 }, { rotulo: 'Pavimento', largura: 100 }, { rotulo: 'Nome', largura: 130 }]}
         gravar={gravarDaPlanilha}

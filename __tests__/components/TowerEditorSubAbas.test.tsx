@@ -112,7 +112,7 @@ describe('Torres & Unidades › sub-abas', () => {
     expect(within(secao).queryByText('201')).not.toBeInTheDocument();
   });
 
-  it('Total geral (todas as torres) mora na aba Unidades, acima da tabela — não em Torres (27/11/2026)', async () => {
+  it('Total geral (todas as torres) na aba Unidades, acima da tabela — e, desde 29/11/2026, também em Torres', async () => {
     // Áreas para o resumo (sem área nenhuma ele não aparece): Torre A 3 × 50 m² + Hall 10 m²; Torre B 1 × 80 m².
     svc.listUnits.mockImplementation(async (id: string) =>
       (UNIDADES[id] ?? []).map(u => ({ ...(u as object), private_area: id === 'tA' ? 50 : 80 })));
@@ -123,7 +123,8 @@ describe('Torres & Unidades › sub-abas', () => {
     await waitFor(() => expect(aba(/Unidades/)).toHaveTextContent('4'));
     fireEvent.click(aba(/Torres/));
     await screen.findByTestId('secao-torres');
-    expect(screen.queryByTestId('total-geral')).not.toBeInTheDocument();
+    // Desde 29/11/2026 a aba Torres tem o mesmo resumo (e o total do empreendimento) da aba Unidades.
+    expect(within(screen.getByTestId('escopo-de-torres')).getByTestId('total-geral')).toBeInTheDocument();
     fireEvent.click(aba(/Unidades/));
     // Desde 29/11/2026 (guia §19.1.1) o resumo segue a torre escolhida; o total geral é o complemento.
     // Enxuto desde 29/11/2026: sem a contagem de unidades (já está no botão da torre e na sub-aba).
@@ -149,6 +150,26 @@ describe('Torres & Unidades › sub-abas', () => {
       return t!;
     });
     expect(screen.getByTestId('escopo-de-unidades').compareDocumentPosition(tabela) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+  });
+
+  it('Torres com o desenho de Unidades (29/11/2026): seletor à esquerda, resumo da torre à direita, Nova torre no fim', async () => {
+    svc.listUnits.mockImplementation(async (id: string) =>
+      (UNIDADES[id] ?? []).map(u => ({ ...(u as object), private_area: id === 'tA' ? 50 : 80 })));
+    montar();
+    await waitFor(() => expect(aba(/Unidades/)).toHaveTextContent('4'));
+    fireEvent.click(aba(/Torres/));
+    const linha = await screen.findByTestId('escopo-de-torres');
+    const seletor = within(linha).getByTestId('seletor-de-torre');
+    const resumo = within(linha).getByTestId('resumo-da-torre');
+    const novaTorre = within(linha).getByRole('button', { name: /Nova torre/ });
+    expect(resumo).toHaveTextContent('150 m² privativa');
+    expect(seletor.compareDocumentPosition(resumo) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    expect(resumo.compareDocumentPosition(novaTorre) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    // Sem o título "Torres · 2 torres" (a sub-aba já diz) e sem repetir unidades/áreas no card da torre.
+    expect(screen.queryByRole('heading', { name: 'Torres' })).not.toBeInTheDocument();
+    expect(screen.getByTestId('secao-torres')).not.toHaveTextContent('unid.');
+    fireEvent.click(within(seletor).getByRole('button', { name: /Torre B/ }));
+    await waitFor(() => expect(screen.getByTestId('resumo-da-torre')).toHaveTextContent(/^80 m² privativa/));
   });
 
   it('Unidades: Exportar/Importar planilha do empreendimento inteiro (28/11/2026)', async () => {

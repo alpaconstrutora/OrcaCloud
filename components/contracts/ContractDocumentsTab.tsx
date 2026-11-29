@@ -72,7 +72,7 @@ const ContractDocumentsTab: React.FC<Props> = ({ contract, onNotify, onChanged }
         <div className="space-y-2">
             {/* Só o contrato, sem aditivo: uma aba sozinha não escolhe nada, mas
                 diz de quem são as versões — mesmo lugar em qualquer contrato. */}
-            <TabsBar<string> bare tabs={abas} value={donoEfetivo} onChange={setDono} />
+            <TabsBar<string> nivel={2} tabs={abas} value={donoEfetivo} onChange={setDono} />
             {aditivo && (
                 <div className="flex flex-wrap items-center justify-between gap-x-6 gap-y-1 px-1 text-sm">
                     <span className="text-gray-500">{aditivo.description}</span>

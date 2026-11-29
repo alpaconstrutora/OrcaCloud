@@ -4,6 +4,7 @@ import ActionIconButton from './ui/ActionIconButton';
 import { contractIndexService, ContractIndexValue, IndexName } from '../services/contractIndexService';
 import { useOrgContext, useOrgWriteTarget, forEachTargetOrg, errorMessage } from '../hooks/useOrgContext';
 import { ColumnConfig, useTableColumns, ColumnConfigButton, SortableHeader } from './ui/TableUtils';
+import { SeletorDeEscopo } from './ui/SeletorDeEscopo';
 
 const COLUMNS: ColumnConfig[] = [
     { key: 'reference', label: 'Referência', sortable: true },
@@ -144,16 +145,9 @@ const ContractIndexManager: React.FC = () => {
 
             {/* Seletor de índice */}
             <div className="flex items-center gap-3 flex-wrap">
-                {INDEX_NAMES.map(n => (
-                    <button key={n} onClick={() => setSelectedIndex(n)}
-                        className={`h-9 px-3 rounded-[6px] text-sm font-medium transition-all ${
-                            selectedIndex === n
-                                ? 'bg-blue-600 text-white'
-                                : 'bg-gray-100 text-gray-600 hover:bg-gray-200'
-                        }`}>
-                        {n}
-                    </button>
-                ))}
+                {/* Escopo neutro (guia §19.1.1): o índice escolhido decide a tabela; azul sólido é a ação primária. */}
+                <SeletorDeEscopo rotuloDoGrupo="Índice exibido" valor={selectedIndex} onTrocar={setSelectedIndex}
+                    opcoes={INDEX_NAMES.map(n => ({ id: n, rotulo: n }))} />
                 <div className="ml-auto flex items-center gap-2">
                     <ColumnConfigButton
                         columns={COLUMNS}

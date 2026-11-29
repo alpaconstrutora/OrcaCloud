@@ -330,7 +330,7 @@ const QualidadeModule: React.FC<Props> = ({ acessoTotal }) => {
                                 executoresPorItem={executoresPorItem} orgsNaoContadas={errosInspecoes}
                                 onCarregar={() => void carregarLista()} onNovo={() => void novoItem()}
                                 onAbrir={item => setEdicao({ modo: 'editar', item })}
-                                abas={<TabsBar<TipoItemControlado> tabs={SUB_ABAS} value={tipoEfetivo} onChange={setTipo} bare />} />
+                                abas={<TabsBar<TipoItemControlado> tabs={SUB_ABAS} value={tipoEfetivo} onChange={setTipo} nivel={2} />} />
                         </>
                     )}
                 </div>

@@ -1,5 +1,5 @@
 import React, { useState, useEffect, useCallback } from 'react'
-import { moverEntreAbas } from './ui/abasPeloTeclado';
+import { TabsBar } from './ui/TabsBar';
 import {
   ArrowLeft, Edit2, Loader2, AlertCircle, Clock, CheckCircle2, XCircle,
   Lock, PlayCircle, Eye, TrendingUp, DollarSign, Calendar, Users,
@@ -107,26 +107,6 @@ const InfoItem: React.FC<{ label: string; value: React.ReactNode }> = ({ label, 
     <p className="text-xs font-black text-slate-400 uppercase tracking-widest mb-0.5">{label}</p>
     <p className="text-sm font-bold text-slate-900">{value || '—'}</p>
   </div>
-)
-
-// ── Tab button ────────────────────────────────────────────────────────────────
-const TabBtn: React.FC<{ active: boolean; label: string; badge?: number; onClick: () => void }> = ({
-  active, label, badge, onClick
-}) => (
-  <button
-    type="button"
-    role="tab"
-    aria-selected={active}
-    tabIndex={active ? 0 : -1}
-    onClick={onClick}
-    className={`outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-blue-500 flex items-center gap-1.5 px-4 py-2.5 text-button font-black border-b-2 transition-all whitespace-nowrap
-      ${active ? 'border-blue-600 text-blue-600' : 'border-transparent text-slate-400 hover:text-slate-700'}`}
-  >
-    {label}
-    {badge !== undefined && badge > 0 && (
-      <span className="px-1.5 py-0.5 bg-red-500 text-white rounded text-[9px] font-black">{badge}</span>
-    )}
-  </button>
 )
 
 // ── Transition modal ──────────────────────────────────────────────────────────
@@ -493,14 +473,18 @@ const OperacionalDetail: React.FC<Props> = ({ workOrderId, orgId, onBack, onEdit
 
       {/* Tabs */}
       <div className="bg-white rounded-2xl border border-slate-100 shadow-sm overflow-hidden">
-        <div role="tablist" onKeyDown={moverEntreAbas} className="flex border-b border-slate-100 overflow-x-auto scrollbar-hide">
-          <TabBtn active={activeTab === 'geral'}        label="Geral"        onClick={() => setActiveTab('geral')} />
-          <TabBtn active={activeTab === 'apontamentos'} label="Apontamentos" badge={logCount}     onClick={() => setActiveTab('apontamentos')} />
-          <TabBtn active={activeTab === 'checklist'}    label="Checklist"    badge={checklistTotal - checklistDone} onClick={() => setActiveTab('checklist')} />
-          <TabBtn active={activeTab === 'inspecao'}     label="Inspeção"     onClick={() => setActiveTab('inspecao')} />
-          <TabBtn active={activeTab === 'evidencias'}   label="Evidências"   badge={evidenceCount} onClick={() => setActiveTab('evidencias')} />
-          <TabBtn active={activeTab === 'ncs'}          label="NCs"          badge={openNcs}       onClick={() => setActiveTab('ncs')} />
-          <TabBtn active={activeTab === 'historico'}    label="Histórico"    onClick={() => setActiveTab('historico')} />
+        {/* Sub-abas (nível 2, guia §19.1.1, 29/11/2026): a OE abre dentro do Operacional, que já usa o trilho. O que
+            conta pendência (checklist por fazer, NC aberta) sai em vermelho; contagem comum, no tom da aba. */}
+        <div className="px-5 pt-1">
+          <TabsBar<Tab> nivel={2} value={activeTab} onChange={setActiveTab} tabs={[
+            { id: 'geral', label: 'Geral' },
+            { id: 'apontamentos', label: 'Apontamentos', badge: logCount || undefined },
+            { id: 'checklist', label: 'Checklist', badge: (checklistTotal - checklistDone) || undefined, badgeTom: 'alerta', badgeTitulo: 'Itens do checklist por fazer' },
+            { id: 'inspecao', label: 'Inspeção' },
+            { id: 'evidencias', label: 'Evidências', badge: evidenceCount || undefined },
+            { id: 'ncs', label: 'NCs', badge: openNcs || undefined, badgeTom: 'alerta', badgeTitulo: 'Não conformidades abertas' },
+            { id: 'historico', label: 'Histórico' },
+          ]} />
         </div>
 
         <div className="p-5">

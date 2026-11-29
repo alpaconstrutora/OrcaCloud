@@ -27,7 +27,6 @@ import { haPendenciaDeSaida, CONFIRMAR_SAIDA } from '../../lib/guardaDeSaida';
 import { empreendimentoService } from '../../services/empreendimentoService';
 import ActionIconButton from '../ui/ActionIconButton';
 import Button from '../ui/Button';
-import SecaoTitulo from '../ui/SecaoTitulo';
 import { Sheet, SheetHeader, SheetTitle, SheetDescription, SheetPanel, SheetFooter } from '../ui/sheet';
 import { useConfirm } from '../ui/confirm';
 import { useToast } from '../../hooks/useToast';
@@ -402,9 +401,18 @@ export const TowerEditor: React.FC<Props> = ({ empreendimentoId, organizationId,
   const seletorDeTorre = towers.length > 1 && torreAtual && (
     <SeletorDeTorre opcoes={towers.map(t => ({ id: t.id, rotulo: t.name, n: unitsByTower[t.id]?.length }))} valor={torreAtual.id} onTrocar={id => void trocarTorre(id)} />
   );
+  // A linha do escopo (Unidades e Torres): seletor à esquerda, resumo à direita; `acao` (o botão primário da aba) fecha a linha.
+  const linhaDoEscopo = (testId: string, acao?: React.ReactNode) => (seletorDeTorre || resumoDaTorre || acao) && (
+    <div className="flex flex-wrap items-center gap-x-5 gap-y-2" data-testid={testId}>
+      {seletorDeTorre}
+      {resumoDaTorre}
+      {acao && <div className={resumoDaTorre ? 'shrink-0' : 'ml-auto shrink-0'}>{acao}</div>}
+    </div>
+  );
   const carregando = <div className="flex justify-center py-8"><Loader2 className="w-6 h-6 animate-spin text-blue-600" /></div>;
 
-  // Resumo da aba Unidades, ACIMA da tabela (guia §6.14), na linha do seletor de torre e À DIREITA dele (guia §19.1.1):
+  // Resumo da torre escolhida — abas Unidades e Torres (Torres desde 29/11/2026, "aplique o mesmo design da aba unidades
+  // na aba torres") —, ACIMA da tabela (guia §6.14), na linha do seletor de torre e À DIREITA dele (guia §19.1.1):
   // a área da torre escolhida como soma — "1.456 m² privativa + 880 m² comum = 2.336 m²" — e o total do empreendimento
   // em cinza no fim. Enxuto desde 29/11/2026 ("não ficou poluído e confuso?"): a contagem de unidades saiu (está no
   // botão da torre e na sub-aba), e as quatro cores viraram uma. Parte zerada não entra; uma parte só, sem "=".
@@ -415,7 +423,7 @@ export const TowerEditor: React.FC<Props> = ({ empreendimentoId, organizationId,
     return { n: us.length, priv, comum, total: priv + comum };
   };
   const m2 = (v: number) => `${fmt(v)} m²`;
-  const resumoDasUnidades = todasAsUnidades.length > 0 && torreAtual && (() => {
+  const resumoDaTorre = todasAsUnidades.length > 0 && torreAtual && (() => {
     const geral = areasDe(todasAsUnidades, areaComumDe(() => true));
     const variasTorres = towers.length > 1;
     const daTorre = variasTorres
@@ -452,12 +460,7 @@ export const TowerEditor: React.FC<Props> = ({ empreendimentoId, organizationId,
       {aba === 'unidades' && (loading ? carregando : torreAtual && (
         <section className={blocoCls} aria-label="Unidades" data-testid="secao-unidades">
           {/* Escopo e o resumo dele numa linha só: seletor de torre → números da torre → total geral. */}
-          {(seletorDeTorre || resumoDasUnidades) && (
-            <div className="flex flex-wrap items-center gap-x-5 gap-y-2" data-testid="escopo-de-unidades">
-              {seletorDeTorre}
-              {resumoDasUnidades}
-            </div>
-          )}
+          {linhaDoEscopo('escopo-de-unidades')}
           {/* Só leitura: a UnitEditor desliga o que edita e deixa buscar, agrupar e exportar (29/11/2026). */}
           <UnitEditor key={torreAtual.id} tower={torreAtual} floors={floorsByTower[torreAtual.id]} onUnitsChange={handleUnitsChange} onTowerChange={handleTowerChange}
             acoesDaBarra={acoesDaPlanilhaDeUnidades} somenteLeitura={somenteLeitura} />
@@ -490,18 +493,15 @@ export const TowerEditor: React.FC<Props> = ({ empreendimentoId, organizationId,
 
       {aba === 'torres' && (
       <section className={blocoCls} aria-label="Torres" data-testid="secao-torres">
-        <SecaoTitulo
-          icon={Building}
-          titulo="Torres"
-          resumo={towers.length > 0 ? `${towers.length} ${towers.length === 1 ? 'torre' : 'torres'}` : undefined}
-          acoes={
-            <span title={somenteLeitura}>
-              <Button onClick={abrirNovaTorre} disabled={travado}>
-                <Plus className="w-[15px] h-[15px]" /> Nova torre
-              </Button>
-            </span>
-          }
-        />
+        {/* O mesmo desenho da aba Unidades (29/11/2026): seletor à esquerda, resumo da torre à direita e "Nova torre"
+            fechando a linha. Saiu o título "Torres · 2 torres" — a sub-aba ativa já diz isso. */}
+        {linhaDoEscopo('escopo-de-torres', (
+          <span title={somenteLeitura}>
+            <Button onClick={abrirNovaTorre} disabled={travado}>
+              <Plus className="w-[15px] h-[15px]" /> Nova torre
+            </Button>
+          </span>
+        ))}
 
       {loading ? (
         <div className="flex justify-center py-8"><Loader2 className="w-6 h-6 animate-spin text-blue-600" /></div>
@@ -511,13 +511,10 @@ export const TowerEditor: React.FC<Props> = ({ empreendimentoId, organizationId,
         // Uma torre por vez (29/11/2026, "inves das torres estarem empilhadas … cada torre em uma subaba própria"):
         // o mesmo seletor de Unidades; o card da torre fica aberto com os Pavimentos dela.
         <div className="space-y-3">
-          {seletorDeTorre}
           {torreAtual && [torreAtual].map(tower => {
             const linkedObra = orgProjects.find(p => p.id === tower.project_id);
             const isEditing = editingId === tower.id;
             const towerUnits = unitsByTower[tower.id] ?? [];
-            const towerPriv = towerUnits.reduce((s, u) => s + (u.private_area ?? 0), 0);
-            const towerComum = areaComumDe(a => a.tower_id === tower.id);
 
             // Nº de pavimentos da torre vazio → o do cadastro de pavimentos (ou o das unidades), com a origem na dica.
             const pav = pavimentosDaTorre(tower.floors_count, floorsByTower[tower.id], towerUnits);
@@ -529,13 +526,7 @@ export const TowerEditor: React.FC<Props> = ({ empreendimentoId, organizationId,
                 {tower.units_per_floor ? ` · ${tower.units_per_floor} un/pav` : ''}
                 {tower.pe_direito_padrao_m != null ? ` · pé-direito ${Number(tower.pe_direito_padrao_m).toFixed(2).replace('.', ',')} m` : ''}
                 {tower.elevacao_terreo_m != null ? ` · térreo em ${fmtElevacao(Number(tower.elevacao_terreo_m))} m` : ''}
-                {towerUnits.length > 0 && (
-                  <>
-                    {' · '}<span className="text-gray-500">{towerUnits.length} unid.</span>
-                    {towerPriv > 0 && <> · <span className="text-blue-500">{fmt(towerPriv)} m² priv.</span></>}
-                  </>
-                )}
-                {towerComum > 0 && <> · <span className="text-violet-500" title="Das áreas comuns desta torre (aba Áreas comuns), sem as vendáveis">{fmt(towerComum)} m² comum</span></>}
+                {/* Unidades e áreas saíram daqui (29/11/2026): estão no botão da torre e no resumo da linha de cima. */}
               </>
             );
 

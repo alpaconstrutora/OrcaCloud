@@ -48,8 +48,11 @@ interface TabsBarProps<T extends string> {
     /** Nível da navegação (29/11/2026, guia §19.1.1). `1` (padrão) = o trilho de sempre. `2` = SUB-ABA
      *  de uma aba que já usa o trilho: sublinhado, sem trilho, sem ícone e sem card (`bare` implícito).
      *  Com o mesmo trilho nos dois níveis, nada dizia que uma barra mora dentro da outra (Empreendimento ›
-     *  Torres & Unidades). `children` é ignorado, como no `bare`. */
+     *  Torres & Unidades). `children` vai à direita, na MESMA linha de base (ex.: o filtro de competência
+     *  do Condomínio › Financeiro) — 29/11/2026, ao levar o nível 2 ao resto do app. */
     nivel?: 1 | 2;
+    /** Nome do grupo de abas para leitor de tela (`aria-label` do tablist), quando nada à volta o diz. */
+    rotulo?: string;
     /** 'manual': a seta só move o foco; Enter/Espaço escolhem a aba. Para painéis que
      *  consultam o servidor a cada troca (ver `moverEntreAbas`). Padrão: automática. */
     ativacao?: 'automatica' | 'manual';
@@ -66,15 +69,17 @@ const ACCENTS = {
     portal: { ativa: 'bg-white text-[#C24428] shadow-sm', sublinhada: 'after:bg-[#C24428] text-[#C24428]', contador: 'text-[#C24428]', novo: 'font-semibold text-[#C24428]', anel: 'focus-visible:ring-[#C24428]' },
 };
 
-export function TabsBar<T extends string>({ tabs, value, onChange, children, className = '', bare, accent = 'blue', nivel = 1, ativacao = 'automatica' }: TabsBarProps<T>) {
+export function TabsBar<T extends string>({ tabs, value, onChange, children, className = '', bare, accent = 'blue', nivel = 1, rotulo, ativacao = 'automatica' }: TabsBarProps<T>) {
     const cor = ACCENTS[accent];
     const algumaAtiva = tabs.some(t => t.id === value);
     const sub = nivel === 2;
     const semCard = bare || sub;
     /* flex-wrap, nunca overflow-x-auto — rolagem horizontal esconde aba sem avisar (§19.1).
      * Nível 2: a linha de base (border-b) é a do grupo; a aba ativa a cobre com o traço dela (after:-bottom-px). */
+    // Nível 2 com `children`: a linha de base é da faixa inteira (abas + o que vai à direita), não só do trilho.
+    const comFaixa = sub && !!children;
     const trilhoCls = sub
-        ? 'flex flex-wrap items-center gap-x-5 border-b border-gray-200 max-w-full'
+        ? `flex flex-wrap items-center gap-x-5 max-w-full ${comFaixa ? '' : 'border-b border-gray-200'}`
         : 'flex flex-wrap items-center bg-gray-50 p-1 rounded-[10px] border border-gray-100 gap-1 max-w-full';
     // Nível 2: o sublinhado é um traço próprio (::after), não `border-b` — com borda, a aba não podia ter canto
     // arredondado, e o anel de foco saía um retângulo duro colado no texto (29/11/2026, print do usuário).
@@ -86,7 +91,7 @@ export function TabsBar<T extends string>({ tabs, value, onChange, children, cla
             active ? cor.ativa : 'text-gray-700 hover:text-gray-900'
         }`;
     const trilho = (
-            <div role="tablist" onKeyDown={e => moverEntreAbas(e, ativacao === 'automatica')} className={`${trilhoCls} ${semCard ? className : ''}`}>
+            <div role="tablist" aria-label={rotulo} onKeyDown={e => moverEntreAbas(e, ativacao === 'automatica')} className={`${trilhoCls} ${semCard && !comFaixa ? className : ''}`}>
                 {tabs.map((t, i) => {
                     const active = t.id === value;
                     // Começo de grupo: o nome do grupo (texto, não aba — as setas pulam ele) e, a
@@ -121,6 +126,15 @@ export function TabsBar<T extends string>({ tabs, value, onChange, children, cla
                 })}
             </div>
     );
+    if (comFaixa) {
+        // O trilho encosta embaixo (items-end) para o traço da aba ativa continuar cobrindo a linha de base.
+        return (
+            <div className={`flex flex-wrap items-end justify-between gap-x-4 gap-y-2 border-b border-gray-200 ${className}`}>
+                {trilho}
+                <div className="flex flex-wrap items-center gap-2 pb-1.5 shrink-0">{children}</div>
+            </div>
+        );
+    }
     if (semCard) return trilho;
     return (
         <div className={`flex flex-col lg:flex-row gap-3 items-center justify-between bg-white p-2 rounded-[10px] border border-gray-100 shadow-sm mb-3 ${className}`}>

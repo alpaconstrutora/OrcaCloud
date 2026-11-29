@@ -14,6 +14,7 @@ import {
 import { financialCalendarService } from '../services/financialCalendarService';
 import { KpiCard } from './ui/KpiCard';
 import type { CalendarEvent, CalendarDayTitle } from '../types/financial';
+import { SeletorDeEscopo } from './ui/SeletorDeEscopo';
 
 // ─── helpers ────────────────────────────────────────────────
 const fmt = (n: number) =>
@@ -551,21 +552,9 @@ export default function FinancialCalendar({ organizationId }: Props) {
 
                 {/* Horizon selector */}
                 <div className="flex items-center gap-2 flex-wrap">
-                    <span className="text-xs text-gray-500 font-medium">Horizonte:</span>
-                    {HORIZONS.map(h => (
-                        <button
-                            key={h}
-                            onClick={() => handleHorizonChange(h)}
-                            className={[
-                                'px-3 py-1 rounded-full text-xs font-medium border transition-colors',
-                                horizon === h
-                                    ? 'bg-blue-600 text-white border-blue-600'
-                                    : 'bg-white text-gray-600 border-gray-200 hover:border-blue-300',
-                            ].join(' ')}
-                        >
-                            {h === 7 ? '7 dias' : h === 30 ? '30 dias' : h === 60 ? '60 dias' : h === 90 ? '90 dias' : h === 180 ? '6 meses' : '1 ano'}
-                        </button>
-                    ))}
+                    {/* Escopo neutro (guia §19.1.1): era pílula azul sólida, mais forte que o resto da tela. */}
+                    <SeletorDeEscopo rotulo="Horizonte" valor={horizon} onTrocar={handleHorizonChange}
+                        opcoes={HORIZONS.map(h => ({ id: h, rotulo: h === 7 ? '7 dias' : h === 30 ? '30 dias' : h === 60 ? '60 dias' : h === 90 ? '90 dias' : h === 180 ? '6 meses' : '1 ano' }))} />
                     <span className="text-button text-gray-400 ml-1">
                         {new Date(...(rangeFrom.split('-').map(Number) as [number, number, number])).toLocaleDateString('pt-BR')}
                         {' → '}

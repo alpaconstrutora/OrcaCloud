@@ -23,3 +23,14 @@
 - Vitest: `TowerEditorSubAbas` (card por torre pelo seletor) e `AreasComunsSecao` (filtro, Empreendimento, nova na
   torre escolhida); tsc; `check-ui-standard.sh`.
 - App real, Garden, só leitura: Torres e Áreas comuns com o seletor.
+
+## Ajuste (29/11/2026, PR seguinte)
+
+> faça a troca e aproveite para verificar por que na aba areas comuns aparece uma torre chamanda empreendimento 0
+
+- **Por quê:** "Empreendimento" era a opção das áreas sem torre, posta sempre; o Garden não tem nenhuma (0), e ao
+  lado do rótulo "Torre" parecia uma torre. Agora chama **"Sem torre"** e só aparece quando há alguma; o seletor só
+  aparece com mais de uma opção (como em Unidades). Salvar uma área leva a tabela para a torre onde ela ficou.
+- **A troca:** os cards de categoria somam só a escolha do seletor. "Área comum nas unidades" soma as unidades da
+  torre (Sem torre: todas) e compara com o que o rateio daria a elas (as da torre + a parte das do empreendimento):
+  "Faltam/Sobram X m² do rateio". Planilha e rateio continuam do empreendimento inteiro.

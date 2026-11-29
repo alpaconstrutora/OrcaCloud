@@ -54,7 +54,9 @@ describe('Áreas comuns', () => {
     expect(screen.getAllByText('30,00').length).toBeGreaterThan(0);
     expect(screen.getByText('30,00 m²')).toBeInTheDocument();
     // as unidades somam 1 m² de área comum: o cartão avisa a diferença
-    expect(screen.getByText(/Faltam 29,00 m² do cadastrado/)).toBeInTheDocument();
+    expect(screen.getByText(/Faltam 29,00 m² do rateio/)).toBeInTheDocument();
+    // uma torre e nenhuma área sem torre: nada a escolher, sem seletor
+    expect(screen.queryByTestId('seletor-de-torre')).not.toBeInTheDocument();
   });
 
   it('nova área comum: atalho preenche nome e categoria; grava ligada ao pavimento-modelo', async () => {
@@ -145,7 +147,7 @@ describe('Áreas comuns', () => {
     await waitFor(() => expect(onAreasChange).toHaveBeenCalledWith([hall]));
   });
 
-  it('uma torre por vez (29/11/2026): o seletor filtra a tabela; "Empreendimento" mostra as sem torre; a nova nasce na escolhida', async () => {
+  it('uma torre por vez (29/11/2026): o seletor filtra a tabela e os cards; "Sem torre" mostra as do empreendimento; a nova nasce na escolhida', async () => {
     const torreB = { ...torre, id: 'tB', name: 'Torre B', sort_order: 1 };
     const guarita = { ...hall, id: 'c3', tower_id: null, floor_id: null, name: 'Guarita', category: 'LAZER', area: 12 };
     svc.listCommonAreas.mockResolvedValue([hall, guarita]);
@@ -164,15 +166,30 @@ describe('Áreas comuns', () => {
     expect(seletor.getByRole('button', { name: 'Torre A · 1' })).toHaveAttribute('aria-pressed', 'true');
     expect(seletor.getByRole('button', { name: 'Torre B · 0' })).toBeInTheDocument();
 
-    fireEvent.click(seletor.getByRole('button', { name: 'Empreendimento · 1' }));
+    // Torre A: os cards são só dela (Hall 3 m² × 10)
+    expect(screen.getByText('30,00 m²')).toBeInTheDocument();
+    expect(screen.queryByText('12,00 m²')).not.toBeInTheDocument();
+
+    fireEvent.click(seletor.getByRole('button', { name: 'Sem torre · 1' }));
     expect(await screen.findByText('Guarita')).toBeInTheDocument();
     expect(screen.queryByText('Hall')).not.toBeInTheDocument();
-    // os totais seguem do empreendimento inteiro: 3 m² × 10 + 12 m²
-    expect(screen.getByText('30,00 m²')).toBeInTheDocument();
+    expect(screen.getByText('12,00 m²')).toBeInTheDocument();
+    expect(screen.queryByText('30,00 m²')).not.toBeInTheDocument();
 
     fireEvent.click(seletor.getByRole('button', { name: 'Torre B · 0' }));
     // a torre vazia também mostra o atalho do estado vazio
     fireEvent.click(screen.getAllByRole('button', { name: /Nova área comum/ })[0]);
     expect(screen.getByLabelText('Torre')).toHaveValue('tB');
+  });
+
+  it('"Sem torre" só aparece quando há área sem torre (29/11/2026: "Empreendimento · 0" parecia uma torre)', async () => {
+    const torreB = { ...torre, id: 'tB', name: 'Torre B', sort_order: 1 };
+    render(
+      <AreasComunsSecao empreendimentoId="emp-1" towers={[torre, torreB] as never} floorsByTower={{ tA: [tipo], tB: [] } as never}
+        unitsByTower={{ tA: [], tB: [] } as never} onUnidadesAtualizadas={vi.fn()} />,
+    );
+    await screen.findByText('Hall');
+    const seletor = within(screen.getByTestId('seletor-de-torre'));
+    expect(seletor.getAllByRole('button').map(b => b.textContent)).toEqual(['Torre A · 1', 'Torre B · 0']);
   });
 });

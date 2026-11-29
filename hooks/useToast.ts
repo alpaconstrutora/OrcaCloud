@@ -1,4 +1,4 @@
-import { useState, useCallback, useRef } from 'react';
+import { useState, useCallback, useRef, useEffect } from 'react';
 import { useToastSink } from '../components/ui/toast';
 
 /**
@@ -27,6 +27,9 @@ export const useToast = () => {
   const sink = useToastSink();
   const [localToast, setLocalToast] = useState<{ message: string; type: 'success' | 'error' } | null>(null);
   const toastTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  // O timer não sobrevive ao componente: disparar depois de desmontar atualiza estado de quem já saiu
+  // (num teste, depois do fim do ambiente: "window is not defined" — CI do #852, 29/11/2026).
+  useEffect(() => () => { if (toastTimerRef.current) clearTimeout(toastTimerRef.current); }, []);
 
   const showToast = useCallback((message: string, type: 'success' | 'error' = 'success') => {
     if (sink) { sink(message, type); return; }

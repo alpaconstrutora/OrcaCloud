@@ -140,32 +140,44 @@ export const AreasComunsSecao: React.FC<Props> = ({ empreendimentoId, towers, fl
   }, [pavimentos]);
 
   // ── Uma torre por vez (29/11/2026, "faça o mesmo na aba Áreas comuns") ─────
-  // O seletor da aba Unidades, mais "Empreendimento" para as áreas sem torre. Os totais, a planilha e o rateio
-  // continuam do empreendimento inteiro; a tabela mostra só a torre escolhida (a 1ª até o usuário escolher).
+  // O seletor da aba Unidades, mais "Sem torre" para as áreas do empreendimento — só quando há alguma (29/11/2026:
+  // "Empreendimento · 0" parecia uma torre). A tabela e os cards são da escolhida (a 1ª até o usuário escolher);
+  // a planilha e o rateio continuam do empreendimento inteiro.
   const [torreEscolhida, setTorreEscolhida] = React.useState<string | null>(null);
   const opcoesDeTorre = React.useMemo(() => {
     const idsDasTorres = new Set(towers.map(t => t.id));
     const contar = (f: (a: EmpreendimentoCommonArea) => boolean) => (loading ? undefined : areas.filter(f).length);
+    const semTorre = contar(a => !a.tower_id || !idsDasTorres.has(a.tower_id));
     return [
       ...towers.map(t => ({ id: t.id, rotulo: t.name, n: contar(a => a.tower_id === t.id) })),
-      { id: DO_EMPREENDIMENTO, rotulo: 'Empreendimento', n: contar(a => !a.tower_id || !idsDasTorres.has(a.tower_id)) },
+      ...(semTorre ? [{ id: DO_EMPREENDIMENTO, rotulo: 'Sem torre', n: semTorre }] : []),
     ];
   }, [towers, areas, loading]);
-  const escopo = opcoesDeTorre.some(o => o.id === torreEscolhida) ? torreEscolhida! : opcoesDeTorre[0].id;
+  // Sem torre cadastrada, o seletor não aparece e tudo é do empreendimento.
+  const escopo = opcoesDeTorre.some(o => o.id === torreEscolhida) ? torreEscolhida! : opcoesDeTorre[0]?.id ?? DO_EMPREENDIMENTO;
   const doEscopo = React.useCallback((a: EmpreendimentoCommonArea) => (escopo === DO_EMPREENDIMENTO
     ? !a.tower_id || !towers.some(t => t.id === a.tower_id)
     : a.tower_id === escopo), [escopo, towers]);
   const areasDoEscopo = React.useMemo(() => areas.filter(doEscopo), [areas, doEscopo]);
 
-  // ── Totais (acima da tabela, guia §6.14) ───────────────────────────────────
-  const total = (filtro: (a: EmpreendimentoCommonArea) => boolean) =>
-    areas.filter(a => !a.is_vendavel && filtro(a)).reduce((s, a) => s + areaTotalDaAreaComum(a, pavimentos), 0);
-  const totalHorizontal = total(a => a.category === 'CIRCULACAO_HORIZONTAL');
-  const totalVertical = total(a => a.category === 'CIRCULACAO_VERTICAL');
-  const totalOutras = total(a => a.category !== 'CIRCULACAO_HORIZONTAL' && a.category !== 'CIRCULACAO_VERTICAL');
-  const totalNasUnidades = Object.values(unitsByTower).flat().reduce((s, u) => s + (u.common_area ?? 0), 0);
-  const totalCadastrado = totalHorizontal + totalVertical + totalOutras;
-  const diferenca = Math.round((totalCadastrado - totalNasUnidades) * 100) / 100;
+  // ── Totais (acima da tabela, guia §6.14) — da escolha do seletor (29/11/2026) ──
+  const total = (lista: EmpreendimentoCommonArea[], filtro: (a: EmpreendimentoCommonArea) => boolean = () => true) =>
+    lista.filter(a => !a.is_vendavel && filtro(a)).reduce((s, a) => s + areaTotalDaAreaComum(a, pavimentos), 0);
+  const totalHorizontal = total(areasDoEscopo, a => a.category === 'CIRCULACAO_HORIZONTAL');
+  const totalVertical = total(areasDoEscopo, a => a.category === 'CIRCULACAO_VERTICAL');
+  const totalOutras = total(areasDoEscopo, a => a.category !== 'CIRCULACAO_HORIZONTAL' && a.category !== 'CIRCULACAO_VERTICAL');
+  // Do empreendimento inteiro: o rateio é de todas as torres.
+  const totalCadastrado = total(areas);
+  // "Área comum nas unidades": as unidades da torre escolhida (Sem torre: todas, porque recebem as do empreendimento),
+  // comparadas com o que o rateio daria a elas — a torre recebe as dela e a sua parte das do empreendimento.
+  const unidadesDoEscopo = escopo === DO_EMPREENDIMENTO ? Object.values(unitsByTower).flat() : unitsByTower[escopo] ?? [];
+  const totalNasUnidades = unidadesDoEscopo.reduce((s, u) => s + (u.common_area ?? 0), 0);
+  const previstoNasUnidades = React.useMemo(
+    () => ratearAreasComuns({ areas, torres: towers, unidadesPorTorre: unitsByTower, pavimentos })
+      .linhas.filter(l => escopo === DO_EMPREENDIMENTO || l.torreId === escopo).reduce((s, l) => s + l.depois, 0),
+    [areas, towers, unitsByTower, pavimentos, escopo],
+  );
+  const diferenca = Math.round((previstoNasUnidades - totalNasUnidades) * 100) / 100;
 
   // ── Criar / editar (Sheet) ────────────────────────────────────────────────
   const [editando, setEditando] = React.useState<EmpreendimentoCommonArea | 'nova' | null>(null);
@@ -234,10 +246,13 @@ export const AreasComunsSecao: React.FC<Props> = ({ empreendimentoId, towers, fl
       if (editando === 'nova') {
         const criada = await empreendimentoService.createCommonArea({ empreendimento_id: empreendimentoId, sort_order: areas.length, ...dados });
         setAreas(prev => [...prev, criada]);
+        // A tabela vai para onde a área foi parar (outra torre ou Sem torre).
+        setTorreEscolhida(criada.tower_id && towers.some(t => t.id === criada.tower_id) ? criada.tower_id : DO_EMPREENDIMENTO);
         showToast('Área comum cadastrada.', 'success');
       } else if (editando) {
         const salva = await empreendimentoService.updateCommonArea(editando.id, { ...dados, floor: modelo ? modelo.floor_number : (editando.floor_id ? undefined : editando.floor) });
         setAreas(prev => prev.map(a => (a.id === salva.id ? salva : a)));
+        setTorreEscolhida(salva.tower_id && towers.some(t => t.id === salva.tower_id) ? salva.tower_id : DO_EMPREENDIMENTO);
         showToast('Área comum salva.', 'success');
       }
       fechar();
@@ -381,9 +396,9 @@ export const AreasComunsSecao: React.FC<Props> = ({ empreendimentoId, towers, fl
         <KpiCard
           label="Área comum nas unidades"
           value={totalNasUnidades > 0 ? `${fmt(totalNasUnidades)} m²` : '—'}
-          sub={totalCadastrado > 0 && diferenca !== 0 ? `${diferenca > 0 ? 'Faltam' : 'Sobram'} ${fmt(Math.abs(diferenca))} m² do cadastrado` : 'Soma da área comum de cada unidade'}
+          sub={previstoNasUnidades > 0 && diferenca !== 0 ? `${diferenca > 0 ? 'Faltam' : 'Sobram'} ${fmt(Math.abs(diferenca))} m² do rateio` : escopo === DO_EMPREENDIMENTO ? 'Soma de todas as unidades' : 'Soma das unidades da torre'}
           icon={<Users />}
-          color={totalCadastrado > 0 && diferenca !== 0 ? 'amber' : 'violet'}
+          color={previstoNasUnidades > 0 && diferenca !== 0 ? 'amber' : 'violet'}
         />
       </div>
       <p className="text-xs text-gray-500">
@@ -391,7 +406,8 @@ export const AreasComunsSecao: React.FC<Props> = ({ empreendimentoId, towers, fl
         nos totais nem no rateio. O rateio é proporcional à área privativa; o oficial de cartório continua sendo o da NBR 12721.
       </p>
 
-      {towers.length > 0 && <SeletorDeTorre opcoes={opcoesDeTorre} valor={escopo} onTrocar={setTorreEscolhida} />}
+      {/* Como em Unidades: só com mais de uma opção. */}
+      {opcoesDeTorre.length > 1 && <SeletorDeTorre opcoes={opcoesDeTorre} valor={escopo} onTrocar={setTorreEscolhida} />}
 
       {erroAoCarregar ? (
         <div role="alert" className="flex items-center gap-2 text-sm text-red-700">

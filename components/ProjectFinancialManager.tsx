@@ -80,6 +80,7 @@ import { mergeInstallments, computeProfitabilityByProperty, type MergeInstallmen
 import ProfitabilityDiffPanel, { isProfitabilityDebugOn } from './__validation__/ProfitabilityDiffPanel';
 import { totalEfetivoDoPedido } from '../utils/pedidoItemValor';
 import MoneyCentsInput from './ui/MoneyCentsInput';
+import { SeletorDeEscopo } from './ui/SeletorDeEscopo';
 
 interface ProjectFinancialManagerProps {
     settings: ProjectSettings;
@@ -1587,20 +1588,9 @@ const ProjectFinancialManager: React.FC<ProjectFinancialManagerProps> = ({ setti
 
             {settings.name === 'Gestão Comercial' && (
                 <div className="flex flex-wrap items-center gap-4">
-                    <div className="flex bg-blue-50/50 p-1.5 rounded-[1.5rem] border border-blue-100/50 w-fit">
-                        {(['ALL', 'SALE', 'RENTAL'] as const).map((type) => (
-                            <button
-                                key={type}
-                                onClick={() => setLocalDealTypeFilter(type)}
-                                className={`px-4 py-2 text-sm font-normal uppercase tracking-tighter transition-all ${localDealTypeFilter === type
-                                    ? 'bg-blue-600 text-white shadow-lg shadow-blue-600/20'
-                                    : 'text-blue-400 hover:text-blue-600 hover:bg-white/50'
-                                    }`}
-                            >
-                                {type === 'ALL' ? 'Geral' : type === 'SALE' ? 'Vendas' : 'Locações'}
-                            </button>
-                        ))}
-                    </div>
+                    {/* Escopo neutro (guia §19.1.1) — era azul sólido em caixa alta (#348: rótulo sem caixa alta). */}
+                    <SeletorDeEscopo rotuloDoGrupo="Tipo de negócio" valor={localDealTypeFilter} onTrocar={setLocalDealTypeFilter}
+                        opcoes={[{ id: 'ALL' as const, rotulo: 'Geral' }, { id: 'SALE' as const, rotulo: 'Vendas' }, { id: 'RENTAL' as const, rotulo: 'Locações' }]} />
 
                     <div className="flex items-center gap-3 bg-gray-50/80 p-1.5 rounded-[1.5rem] border border-gray-200/50">
                         <Filter className="w-4 h-4 text-gray-400 ml-2" />

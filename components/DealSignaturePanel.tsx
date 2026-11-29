@@ -1,4 +1,5 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react';
+import { TabsBar } from './ui/TabsBar';
 import { ExternalLink, FileSignature, FileDown, Loader2, RefreshCw, Send, Upload, XCircle } from 'lucide-react';
 import { signatureService, SignatureSigner } from '../services/signatureService';
 import {
@@ -386,23 +387,9 @@ const DealSignaturePanel: React.FC<DealSignaturePanelProps> = ({
                 </div>
             </div>
 
-            {/* Escolha do caminho — trilho §19.1. */}
-            <div role="tablist" aria-label="Como assinar" className="flex flex-wrap items-center bg-gray-50 p-1 rounded-[10px] border border-gray-100 gap-1 w-fit">
-                {MODOS.map(m => (
-                    <button
-                        key={m.id}
-                        type="button"
-                        role="tab"
-                        aria-selected={modo === m.id}
-                        onClick={() => setModo(m.id)}
-                        className={`px-3 h-7 rounded-[6px] text-sm font-medium whitespace-nowrap transition-all ${
-                            modo === m.id ? 'bg-white text-blue-600 shadow-sm' : 'text-gray-700 hover:text-gray-900'
-                        }`}
-                    >
-                        {m.label}
-                    </button>
-                ))}
-            </div>
+            {/* Escolha do caminho — sub-abas (nível 2, guia §19.1.1): o painel mora na aba Contrato da negociação,
+                que já usa o trilho. */}
+            <TabsBar<Modo> nivel={2} rotulo="Como assinar" value={modo} onChange={setModo} tabs={MODOS} />
 
             {modo === 'PORTAL' ? (
                 <AssinaturaNoPortal

@@ -82,7 +82,7 @@ export function CartaoCaixa({ estado, onTentarDeNovo, pontos, periodo, onPeriodo
                             type="button"
                             aria-pressed={periodo === d}
                             onClick={() => onPeriodo(d)}
-                            className={`h-7 px-2.5 rounded-[4px] text-xs font-medium tabular-nums transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-500/40 ${periodo === d ? 'bg-blue-600 text-white' : 'text-gray-600 hover:bg-gray-50'}`}
+                            className={`h-7 px-2.5 rounded-[4px] text-xs font-medium tabular-nums transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-500/40 ${periodo === d ? 'bg-gray-100 text-gray-900 font-semibold' : 'text-gray-600 hover:bg-gray-50'}`}
                         >
                             {d} dias
                         </button>

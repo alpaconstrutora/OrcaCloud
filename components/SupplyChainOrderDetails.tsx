@@ -1953,7 +1953,7 @@ const SupplyChainOrderDetails: React.FC<SupplyChainOrderDetailsProps> = ({ order
                         badge: documentosPedido.length,
                         badgeTitulo: `${documentosPedido.length} documento${documentosPedido.length === 1 ? '' : 's'} anexado${documentosPedido.length === 1 ? '' : 's'}`,
                     });
-                    return <TabsBar<SubAbaRecebimento> tabs={tabs} value={subAbaRecebimento} onChange={setSubAbaRecebimento} accent={accent} />;
+                    return <TabsBar<SubAbaRecebimento> nivel={2} tabs={tabs} value={subAbaRecebimento} onChange={setSubAbaRecebimento} accent={accent} />;
                 })()}
 
                 {/* Rastreamento logístico. Era uma TELA à parte ("Rastreamento

@@ -347,7 +347,7 @@ const TelaDeTranscricao: React.FC<Props> = ({ titulo, versao, organizationId, fi
         <section aria-label="Texto transcrito" className={`flex flex-col bg-white rounded-[10px] border border-gray-200 overflow-hidden ${ALTURA_COLUNA}`}>
           <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-1 min-h-11 px-4 py-1.5 border-b border-gray-100 shrink-0">
             {transcricao && texto === null && !semTexto ? (
-              <TabsBar<Vista> bare value={vista} onChange={setVista} tabs={[
+              <TabsBar<Vista> nivel={2} value={vista} onChange={setVista} tabs={[
                 { id: 'texto', label: 'Texto' },
                 { id: 'partes', label: 'Partes identificadas', badge: partes.length, badgeTitulo: 'Partes encontradas no texto' },
                 { id: 'objetos', label: 'Objetos identificados', badge: objetos.length, badgeTitulo: 'Objetos encontrados no texto' },

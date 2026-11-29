@@ -51,7 +51,7 @@ const ImovibReceitasForm: React.FC<ImovibReceitasFormProps> = ({ study, onDataCh
     // A barra das sub-abas leva, à direita, as ações do espelho (Regenerar, Inteligência de Precificação) — elas e o
     // estado delas moram no ImovibSalesMapTab, que chama `barra(acoes)`.
     const barra = (acoes?: React.ReactNode) => (
-        <TabsBar<SubAbaReceitas> tabs={SUB_ABAS} value={subAba} onChange={onSubAbaChange}>{acoes}</TabsBar>
+        <TabsBar<SubAbaReceitas> nivel={2} tabs={SUB_ABAS} value={subAba} onChange={onSubAbaChange}>{acoes}</TabsBar>
     );
 
     return (

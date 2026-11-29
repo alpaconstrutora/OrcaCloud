@@ -10,7 +10,7 @@
 // PRÉVIA ANTES DE FECHAR: rateio fechado vira base de cobrança, e boleto
 // emitido não se desfaz. Por isso o fluxo é calcular → conferir → salvar
 // rascunho → fechar, e o banco recusa alterar item de rateio já fechado.
-import { moverEntreAbas } from '../ui/abasPeloTeclado';
+import { TabsBar } from '../ui/TabsBar';
 import React from 'react';
 import {
     Calculator, Wallet, Search, RefreshCw, Plus, Lock, AlertTriangle, Building2, AlertCircle, FileText, Loader2, Send, CheckCircle2, MoveHorizontal } from 'lucide-react';
@@ -1389,27 +1389,10 @@ const FinanceiroTab: React.FC<Props> = ({ empreendimento, onAbrirRateio }) => {
                 </div>
             )}
 
-            {/* Sub-abas §19.1 — trilho cinza, aba ativa em branco com o texto
-                azul. Não é o azul sólido do botão primário: aba ativa é estado
-                de navegação, não ação. */}
-            <div className="flex flex-col lg:flex-row gap-3 items-center justify-between bg-white p-2 rounded-[10px] border border-gray-100 shadow-sm mb-3">
-                <div role="tablist" onKeyDown={moverEntreAbas} className="flex flex-wrap items-center bg-gray-50 p-1 rounded-[10px] border border-gray-100 gap-1 max-w-full">
-                    {([
-                        { id: 'rateios' as const, label: 'Rateios', icon: Calculator },
-                        { id: 'despesas' as const, label: 'Despesas', icon: Wallet },
-                    ]).map(t => (
-                        <button type="button" role="tab" aria-selected={subAba === t.id} tabIndex={subAba === t.id ? 0 : -1}
-                            key={t.id}
-                            onClick={() => setSubAba(t.id)}
-                            className={`outline-none focus-visible:ring-2 focus-visible:ring-blue-500 px-3 h-7 rounded-[6px] text-sm font-medium whitespace-nowrap transition-all flex items-center gap-1.5 ${
-                                subAba === t.id ? 'bg-white text-blue-600 shadow-sm' : 'text-gray-700 hover:text-gray-900'
-                            }`}
-                        >
-                            <t.icon className="w-3.5 h-3.5" /> {t.label}
-                        </button>
-                    ))}
-                </div>
-
+            {/* Sub-abas (nível 2, guia §19.1.1): moram dentro da aba Financeiro do condomínio, que já usa o trilho.
+                O filtro de competência vai à direita, na mesma linha de base. */}
+            <TabsBar<'rateios' | 'despesas'> nivel={2} className="mb-3" value={subAba} onChange={setSubAba}
+                tabs={[{ id: 'rateios', label: 'Rateios' }, { id: 'despesas', label: 'Despesas' }]}>
                 {/* Filtro de competência — escopo, não busca (§5.3): decide de
                     QUAL MÊS a tela fala, nas duas sub-abas. */}
                 <div className="flex items-center gap-2 shrink-0">
@@ -1440,7 +1423,7 @@ const FinanceiroTab: React.FC<Props> = ({ empreendimento, onAbrirRateio }) => {
                         </button>
                     )}
                 </div>
-            </div>
+            </TabsBar>
 
             <div className="bg-white rounded-[10px] border border-gray-100 shadow-sm overflow-hidden">
                 <div className="p-2 border-b border-gray-100 bg-white">

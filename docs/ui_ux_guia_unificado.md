@@ -2618,13 +2618,22 @@ cards que vinham ANTES do seletor), **Terreno** (`TerrenoSecao naSubAba`: sem ca
 mostra; na Visão Geral e na unidade única a seção segue com os dois), **Torres** e **Vista da janela** (sem caixa).
 As outras abas do Empreendimento (Mapa Regulatório, Espelho de Vendas, Documentos, Vinculações, Sincronização,
 Histórico) **não têm segundo nível nem seletor de escopo**: seguem a ANATOMIA (KPIs em grade §4 → tabela), sem
-mudança. Fora do Empreendimento, a propagação é decisão do usuário.
+mudança. **Torres** tem o mesmo desenho de Unidades desde 29/11/2026 (seletor, resumo à direita e "Nova torre" no fim).
+
+**No resto do app (29/11/2026, "levar tambem para o restante do app"** — `docs/planos/2026-11-29-hierarquia-das-barras-no-app.md`):
+sub-abas em `nivel={2}` em Pedido › Recebimento, cotação do Portal do Fornecedor, Contrato › Itens / Financeiro /
+Emissão, Condomínio › Financeiro / Manutenção, Vendas › Planos de vendas, Imovib › Receitas, Qualidade › Lista
+controlada, Dados mestres › Geografia, Treinamentos › Painéis, Documentos › transcrição, Operacional › OE e
+Negociação › Como assinar; escopo neutro no cartão Caixa da Central, no Calendário financeiro (horizonte), nos
+Índices de contrato e na Gestão Comercial (Geral | Vendas | Locações). Aba nova dentro de aba nasce `nivel={2}`.
+- `nivel={2}` aceita `children` à direita, na mesma linha de base (ex.: filtro de competência do Condomínio), e
+  `rotulo` (o `aria-label` do tablist, quando nada à volta nomeia as abas).
 
 | Papel da faixa | Forma | Componente |
 |---|---|---|
 | Navegação nível 1 | trilho cinza + aba ativa branca, com ícone (§19.1) | `TabsBar` |
 | Navegação nível 2 (aba dentro de aba) | **sublinhado**: linha de base `border-gray-200`, aba ativa com traço de 2px azul (`::after`, não `border-b` — assim a aba tem canto e o anel de foco sai arredondado e com folga), **sem ícone, sem trilho, sem card**; inativa `text-gray-600` (AA) | `TabsBar nivel={2}` |
-| Escopo (qual torre, qual período…) | botões neutros: ativo `border-gray-400 bg-gray-100 text-gray-900 font-semibold`, `aria-pressed`. **Nunca azul sólido**: azul sólido é a ação primária (§17) | `SeletorDeTorre` |
+| Escopo (qual torre, qual período…) | botões neutros: ativo `border-gray-400 bg-gray-100 text-gray-900 font-semibold`, `aria-pressed`. **Nunca azul sólido**: azul sólido é a ação primária (§17) | `SeletorDeEscopo` (`components/ui`, com `rotulo`); `SeletorDeTorre` é ele com "Torre" |
 | Resumo numérico do escopo | **texto** na MESMA linha do escopo, **alinhado à direita** (seletor à esquerda = o que se clica; resumo à direita = o que se lê). **Enxuto**: só o que não está em outro lugar da tela; **uma cor** nos valores (`text-gray-900`); soma escrita como soma (`partes` com `+`, `total` depois de `=`, em negrito); `aviso` em âmbar; complemento (o total do qual o escopo é parte) em `text-gray-500` depois de um divisor | `ResumoDoEscopo` (`components/ui/ResumoDoEscopo.tsx`) |
 
 - ✅ **O número segue o escopo** (pedido confirmado pelo usuário em 29/11/2026). Com Torre A escolhida:

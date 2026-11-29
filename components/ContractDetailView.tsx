@@ -1517,7 +1517,7 @@ const ContractDetailView: React.FC<ContractDetailViewProps> = ({ contractId, onB
                         <>
                             {/* Sub-abas — trilho `bare` dentro desta barra, como no Financeiro. */}
                             <TabsBar<ItemsSubTab>
-                                bare
+                                nivel={2}
                                 tabs={[
                                     { id: 'itens', label: 'Itens', badge: items.length },
                                     { id: 'fornecimento', label: 'Matriz de fornecimento', badge: supplyMatrixItems.length },
@@ -1593,7 +1593,7 @@ const ContractDetailView: React.FC<ContractDetailViewProps> = ({ contractId, onB
                         §5.3 (§19.1), em vez de um segundo card de abas empilhado. */}
                     {activeTab === 'financeiro' && (
                         <TabsBar<FinanceSubTab>
-                            bare
+                            nivel={2}
                             tabs={[
                                 { id: 'dados', label: 'Dados Gerais' },
                                 { id: 'parcelas', label: 'Parcelas', badge: financialEntries.length },

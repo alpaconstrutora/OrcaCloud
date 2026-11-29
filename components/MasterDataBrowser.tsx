@@ -131,7 +131,7 @@ const GeoPanel: React.FC = () => {
 
   const subTabs = (
     <TabsBar
-      bare
+      nivel={2}
       value={level}
       onChange={setLevel}
       tabs={[

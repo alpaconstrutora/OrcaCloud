@@ -6,7 +6,7 @@
 // agora. Por isso o plano abre ordenado por vencimento (não por cadastro) e o
 // KPI de vencidos é o primeiro. Listar manutenção em ordem alfabética é a
 // forma mais eficiente de um plano de manutenção morrer sem ninguém notar.
-import { moverEntreAbas } from '../ui/abasPeloTeclado';
+import { TabsBar } from '../ui/TabsBar';
 import React from 'react';
 import {
     AlertTriangle, CalendarClock, ClipboardList, Wrench, Search, RefreshCw, Plus, CheckCircle2, AlertCircle, MessageSquare, MoveHorizontal } from 'lucide-react';
@@ -549,21 +549,9 @@ const ManutencaoTab: React.FC<Props> = ({ empreendimento }) => {
             {/* ANATOMIA: abas → KPIs → toolbar. As abas vêm ANTES porque os números
                 dizem respeito à aba ativa — mostrar o dado antes do controle que o
                 define inverte a leitura (§20.1, ordem corrigida em 02/08/2026). */}
-            <div className="flex flex-col lg:flex-row gap-3 items-center justify-between bg-white p-2 rounded-[10px] border border-gray-100 shadow-sm mb-3">
-                <div role="tablist" onKeyDown={moverEntreAbas} className="flex flex-wrap items-center bg-gray-50 p-1 rounded-[10px] border border-gray-100 gap-1 max-w-full">
-                    {([['plano', 'Plano de manutenção'], ['ordens', 'Ordens de serviço'], ['chamados', 'Chamados dos condôminos']] as [Aba, string][]).map(([id, label]) => (
-                        <button type="button" role="tab" aria-selected={aba === id} tabIndex={aba === id ? 0 : -1}
-                            key={id}
-                            onClick={() => setAba(id)}
-                            className={`outline-none focus-visible:ring-2 focus-visible:ring-blue-500 px-3 h-7 rounded-[6px] text-sm font-medium whitespace-nowrap transition-all ${
-                                aba === id ? 'bg-white text-blue-600 shadow-sm' : 'text-gray-700 hover:text-gray-900'
-                            }`}
-                        >
-                            {label}
-                        </button>
-                    ))}
-                </div>
-            </div>
+            {/* Sub-abas (nível 2, guia §19.1.1): dentro da aba Manutenção do condomínio, que já usa o trilho. */}
+            <TabsBar<Aba> nivel={2} className="mb-3" value={aba} onChange={setAba}
+                tabs={[{ id: 'plano', label: 'Plano de manutenção' }, { id: 'ordens', label: 'Ordens de serviço' }, { id: 'chamados', label: 'Chamados dos condôminos' }]} />
 
             <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-4 mb-3">
                 <KpiCard

@@ -144,4 +144,35 @@ describe('Áreas comuns', () => {
     );
     await waitFor(() => expect(onAreasChange).toHaveBeenCalledWith([hall]));
   });
+
+  it('uma torre por vez (29/11/2026): o seletor filtra a tabela; "Empreendimento" mostra as sem torre; a nova nasce na escolhida', async () => {
+    const torreB = { ...torre, id: 'tB', name: 'Torre B', sort_order: 1 };
+    const guarita = { ...hall, id: 'c3', tower_id: null, floor_id: null, name: 'Guarita', category: 'LAZER', area: 12 };
+    svc.listCommonAreas.mockResolvedValue([hall, guarita]);
+    render(
+      <AreasComunsSecao
+        empreendimentoId="emp-1"
+        towers={[torre, torreB] as never}
+        floorsByTower={{ tA: [tipo], tB: [] } as never}
+        unitsByTower={{ tA: [un('101', 50)], tB: [] } as never}
+        onUnidadesAtualizadas={vi.fn()}
+      />,
+    );
+    expect(await screen.findByText('Hall')).toBeInTheDocument();
+    expect(screen.queryByText('Guarita')).not.toBeInTheDocument();
+    const seletor = within(screen.getByTestId('seletor-de-torre'));
+    expect(seletor.getByRole('button', { name: 'Torre A · 1' })).toHaveAttribute('aria-pressed', 'true');
+    expect(seletor.getByRole('button', { name: 'Torre B · 0' })).toBeInTheDocument();
+
+    fireEvent.click(seletor.getByRole('button', { name: 'Empreendimento · 1' }));
+    expect(await screen.findByText('Guarita')).toBeInTheDocument();
+    expect(screen.queryByText('Hall')).not.toBeInTheDocument();
+    // os totais seguem do empreendimento inteiro: 3 m² × 10 + 12 m²
+    expect(screen.getByText('30,00 m²')).toBeInTheDocument();
+
+    fireEvent.click(seletor.getByRole('button', { name: 'Torre B · 0' }));
+    // a torre vazia também mostra o atalho do estado vazio
+    fireEvent.click(screen.getAllByRole('button', { name: /Nova área comum/ })[0]);
+    expect(screen.getByLabelText('Torre')).toHaveValue('tB');
+  });
 });

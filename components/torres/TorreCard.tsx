@@ -31,6 +31,7 @@ interface TorreCardProps {
     actions?: React.ReactNode;
     /** Corpo expansível. Se ausente, o card não expande (útil p/ leitura). */
     children?: React.ReactNode;
+    /** false = o corpo fica sempre aberto, sem a seta (uma torre por vez, 29/11/2026). */
     expandable?: boolean;
     isOpen?: boolean;
     onToggle?: () => void;
@@ -61,7 +62,7 @@ export const TorreCard: React.FC<TorreCardProps> = ({
                 )}
             </div>
 
-            {canExpand && isOpen && (
+            {children && (!expandable || isOpen) && (
                 <div className="border-t border-gray-100 bg-gray-50/40">{children}</div>
             )}
         </div>

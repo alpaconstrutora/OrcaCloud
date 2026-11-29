@@ -43,6 +43,7 @@ import PlantasPorTipologiaSecao from './PlantasPorTipologiaSecao';
 import DecoradoPorTipologiaSecao from './DecoradoPorTipologiaSecao';
 import VistasDaTorreSecao from './VistasDaTorreSecao';
 import AreasComunsSecao from './AreasComunsSecao';
+import { SeletorDeTorre } from './SeletorDeTorre';
 import ImportarPlanilhaSheet from './ImportarPlanilhaSheet';
 import { saveAs } from 'file-saver';
 import { gerarPlanilha, lerPlanilha } from '../../utils/planilhaXlsx';
@@ -91,7 +92,6 @@ export const TowerEditor: React.FC<Props> = ({ empreendimentoId, organizationId,
   const [towers, setTowers] = React.useState<EmpreendimentoTower[]>([]);
   const [loading, setLoading] = React.useState(true);
   const [saving, setSaving] = React.useState(false);
-  const [expandedId, setExpandedId] = React.useState<string | null>(null);
   const [editingId, setEditingId] = React.useState<string | null>(null);
   const [editForm, setEditForm] = React.useState(emptyTorreForm());
   const [unitsByTower, setUnitsByTower] = React.useState<Record<string, EmpreendimentoUnit[]>>({});
@@ -253,8 +253,8 @@ export const TowerEditor: React.FC<Props> = ({ empreendimentoId, organizationId,
       };
       const created = await empreendimentoService.createTower(payload);
       setTowers(prev => [...prev, created]);   // §22 — sem recarregar a lista
-      // Próximo passo natural é cadastrar os pavimentos: a torre nova já abre.
-      setExpandedId(created.id);
+      // Próximo passo natural é cadastrar os pavimentos: a torre nova já fica escolhida.
+      setTorreId(created.id);
       notify(`Torre cadastrada: ${created.name}.`);
       fecharNovaTorre();
     } catch (err: any) {
@@ -398,28 +398,7 @@ export const TowerEditor: React.FC<Props> = ({ empreendimentoId, organizationId,
   const torreAtual = towers.find(t => t.id === torreId) ?? towers[0];
   const trocarTorre = async (id: string) => { if (id !== torreAtual?.id && await podeTrocar()) setTorreId(id); };
   const seletorDeTorre = towers.length > 1 && torreAtual && (
-    <div className="flex flex-wrap items-center gap-2" data-testid="seletor-de-torre">
-      <span className="text-sm font-semibold text-slate-600">Torre</span>
-      <div className="flex flex-wrap gap-1" role="group" aria-label="Torre exibida">
-        {towers.map(t => {
-          const n = unitsByTower[t.id]?.length;
-          const ativa = t.id === torreAtual.id;
-          return (
-            <button
-              key={t.id}
-              type="button"
-              aria-pressed={ativa}
-              onClick={() => void trocarTorre(t.id)}
-              className={`h-9 px-3 rounded-[6px] border text-sm font-medium transition-colors ${
-                ativa ? 'border-blue-600 bg-blue-600 text-white' : 'border-gray-200 bg-white text-gray-700 hover:border-blue-200 hover:text-blue-600'
-              }`}
-            >
-              {t.name}{n != null ? ` · ${n}` : ''}
-            </button>
-          );
-        })}
-      </div>
-    </div>
+    <SeletorDeTorre opcoes={towers.map(t => ({ id: t.id, rotulo: t.name, n: unitsByTower[t.id]?.length }))} valor={torreAtual.id} onTrocar={id => void trocarTorre(id)} />
   );
   const carregando = <div className="flex justify-center py-8"><Loader2 className="w-6 h-6 animate-spin text-blue-600" /></div>;
 
@@ -510,10 +489,12 @@ export const TowerEditor: React.FC<Props> = ({ empreendimentoId, organizationId,
       ) : towers.length === 0 ? (
         <TorreEmpty icon={Building} text="Nenhuma torre ou bloco cadastrado. Comece por &quot;Nova torre&quot;." />
       ) : (
-        <div className="space-y-2.5">
-          {towers.map(tower => {
+        // Uma torre por vez (29/11/2026, "inves das torres estarem empilhadas … cada torre em uma subaba própria"):
+        // o mesmo seletor de Unidades; o card da torre fica aberto com os Pavimentos dela.
+        <div className="space-y-3">
+          {seletorDeTorre}
+          {torreAtual && [torreAtual].map(tower => {
             const linkedObra = orgProjects.find(p => p.id === tower.project_id);
-            const isOpen = expandedId === tower.id;
             const isEditing = editingId === tower.id;
             const towerUnits = unitsByTower[tower.id] ?? [];
             const towerPriv = towerUnits.reduce((s, u) => s + (u.private_area ?? 0), 0);
@@ -587,9 +568,7 @@ export const TowerEditor: React.FC<Props> = ({ empreendimentoId, organizationId,
                 subtitle={subtitle}
                 actions={actions}
                 headerOverride={isEditing ? editHeader : undefined}
-                expandable
-                isOpen={isOpen}
-                onToggle={() => setExpandedId(isOpen ? null : tower.id)}
+                expandable={false}
               >
                 {/* O card abre só os Pavimentos: Unidades e Vista da janela têm sub-aba própria (25/11/2026). */}
                 <fieldset disabled={travado} title={somenteLeitura} className="imovib-ro min-w-0 border-0 m-0 p-4 space-y-4">

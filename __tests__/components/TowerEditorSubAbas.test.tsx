@@ -67,11 +67,15 @@ describe('Torres & Unidades › sub-abas', () => {
     await waitFor(() => expect(aba(/Unidades/)).toHaveTextContent('4'));
     fireEvent.click(aba(/Torres/));
     await screen.findByTestId('secao-torres');
-    const [a, b] = screen.getAllByTestId('pavimentos-da-torre');
+    // Uma torre por vez (29/11/2026): o card da 1ª, aberto; a outra pelo seletor.
+    const a = screen.getByTestId('pavimentos-da-torre');
     expect(a).toHaveTextContent('2 pav.');
     expect(a).toHaveAttribute('title', expect.stringMatching(/cadastro de pavimentos/));
-    expect(b).toHaveTextContent('1 pav.');
+    expect(screen.getByTestId('secao-pavimentos')).toBeInTheDocument();
+    fireEvent.click(within(screen.getByTestId('seletor-de-torre')).getByRole('button', { name: /Torre B/ }));
+    const b = await waitFor(() => { const el = screen.getByTestId('pavimentos-da-torre'); expect(el).toHaveTextContent('1 pav.'); return el; });
     expect(b).toHaveAttribute('title', expect.stringMatching(/andares das unidades/));
+    expect(screen.getAllByTestId('pavimentos-da-torre')).toHaveLength(1);
     expect(screen.queryByText(/sem pavimentos/)).not.toBeInTheDocument();
   });
 

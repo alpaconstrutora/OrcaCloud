@@ -24,6 +24,7 @@ import { useUnsavedChanges } from '../../hooks/useUnsavedChanges';
 import { empreendimentoService } from '../../services/empreendimentoService';
 import { CABECALHO_TABELA } from '../ui/cabecalhoDeTabela';
 import ImportarPlanilhaSheet from './ImportarPlanilhaSheet';
+import { SeletorDeTorre } from './SeletorDeTorre';
 import { gerarPlanilha, lerPlanilha } from '../../utils/planilhaXlsx';
 import {
   ABA_AREAS_COMUNS, COLUNAS_AREAS_COMUNS, INSTRUCOES_AREAS_COMUNS, linhasDaExportacaoDeAreasComuns, planejarAreasComuns,
@@ -69,6 +70,8 @@ const COLUNAS: StandardTableColumn[] = [
 ];
 
 const SEM_TORRE = '';
+/** A opção do seletor para as áreas sem torre (do empreendimento) — e as de torre já removida. */
+const DO_EMPREENDIMENTO = 'empreendimento';
 const fmt = (v: number) => v.toLocaleString('pt-BR', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
 const inputCls = 'w-full h-9 px-3 bg-white border border-gray-200 rounded-[6px] text-sm font-normal text-gray-900 outline-none focus:border-blue-500 focus:ring-2 focus:ring-blue-500/20 transition-all disabled:bg-gray-50 disabled:cursor-not-allowed';
 const rotuloCls = 'block text-xs font-semibold text-slate-500';
@@ -136,6 +139,24 @@ export const AreasComunsSecao: React.FC<Props> = ({ empreendimentoId, towers, fl
     return reps > 1 ? `${f.name} (${f.floor_number}º ao ${f.floor_number + reps - 1}º)` : f.name;
   }, [pavimentos]);
 
+  // ── Uma torre por vez (29/11/2026, "faça o mesmo na aba Áreas comuns") ─────
+  // O seletor da aba Unidades, mais "Empreendimento" para as áreas sem torre. Os totais, a planilha e o rateio
+  // continuam do empreendimento inteiro; a tabela mostra só a torre escolhida (a 1ª até o usuário escolher).
+  const [torreEscolhida, setTorreEscolhida] = React.useState<string | null>(null);
+  const opcoesDeTorre = React.useMemo(() => {
+    const idsDasTorres = new Set(towers.map(t => t.id));
+    const contar = (f: (a: EmpreendimentoCommonArea) => boolean) => (loading ? undefined : areas.filter(f).length);
+    return [
+      ...towers.map(t => ({ id: t.id, rotulo: t.name, n: contar(a => a.tower_id === t.id) })),
+      { id: DO_EMPREENDIMENTO, rotulo: 'Empreendimento', n: contar(a => !a.tower_id || !idsDasTorres.has(a.tower_id)) },
+    ];
+  }, [towers, areas, loading]);
+  const escopo = opcoesDeTorre.some(o => o.id === torreEscolhida) ? torreEscolhida! : opcoesDeTorre[0].id;
+  const doEscopo = React.useCallback((a: EmpreendimentoCommonArea) => (escopo === DO_EMPREENDIMENTO
+    ? !a.tower_id || !towers.some(t => t.id === a.tower_id)
+    : a.tower_id === escopo), [escopo, towers]);
+  const areasDoEscopo = React.useMemo(() => areas.filter(doEscopo), [areas, doEscopo]);
+
   // ── Totais (acima da tabela, guia §6.14) ───────────────────────────────────
   const total = (filtro: (a: EmpreendimentoCommonArea) => boolean) =>
     areas.filter(a => !a.is_vendavel && filtro(a)).reduce((s, a) => s + areaTotalDaAreaComum(a, pavimentos), 0);
@@ -155,7 +176,8 @@ export const AreasComunsSecao: React.FC<Props> = ({ empreendimentoId, towers, fl
   const [saving, setSaving] = React.useState(false);
   const pendencia = useUnsavedChanges();
   const abrirNova = () => {
-    setForm(formVazio(towers.length === 1 ? towers[0].id : SEM_TORRE));
+    // A área nova nasce na torre escolhida no seletor.
+    setForm(formVazio(escopo === DO_EMPREENDIMENTO ? SEM_TORRE : escopo));
     setErroNome(undefined); setErroArea(undefined); setErroElevacao(undefined); pendencia.markSaved(); setEditando('nova');
   };
   const abrirEdicao = (a: EmpreendimentoCommonArea) => {
@@ -369,6 +391,8 @@ export const AreasComunsSecao: React.FC<Props> = ({ empreendimentoId, towers, fl
         nos totais nem no rateio. O rateio é proporcional à área privativa; o oficial de cartório continua sendo o da NBR 12721.
       </p>
 
+      {towers.length > 0 && <SeletorDeTorre opcoes={opcoesDeTorre} valor={escopo} onTrocar={setTorreEscolhida} />}
+
       {erroAoCarregar ? (
         <div role="alert" className="flex items-center gap-2 text-sm text-red-700">
           <AlertCircle className="w-4 h-4" />
@@ -379,7 +403,7 @@ export const AreasComunsSecao: React.FC<Props> = ({ empreendimentoId, towers, fl
         <StandardTable<EmpreendimentoCommonArea>
           storageKey="empreendimento:areasComuns"
           columns={COLUNAS}
-          rows={areas}
+          rows={areasDoEscopo}
           rowKey={a => a.id}
           loading={loading}
           searchText={a => `${a.name} ${rotuloDaCategoria(a.category)} ${nomeDaTorre(a.tower_id)} ${rotuloDoPavimento(a.floor_id)} ${textoDaElevacao(elevacaoDaArea(a))}`}
@@ -391,16 +415,16 @@ export const AreasComunsSecao: React.FC<Props> = ({ empreendimentoId, towers, fl
           toolbarRight={toolbarRight}
           bare
           agrupamento={{
-            opcoes: [{ value: 'torre', label: 'Torre' }, { value: 'pavimento', label: 'Pavimento' }, { value: 'category', label: 'Categoria' }],
-            chave: (campo, a) => campo === 'torre' ? { key: a.tower_id ?? 'empr', label: nomeDaTorre(a.tower_id) }
-              : campo === 'pavimento' ? (a.floor_id ? { key: a.floor_id, label: `${nomeDaTorre(a.tower_id)} · ${rotuloDoPavimento(a.floor_id)}` } : null)
+            // Sem "Torre": a tabela já é de uma torre só (seletor acima).
+            opcoes: [{ value: 'pavimento', label: 'Pavimento' }, { value: 'category', label: 'Categoria' }],
+            chave: (campo, a) => campo === 'pavimento' ? (a.floor_id ? { key: a.floor_id, label: rotuloDoPavimento(a.floor_id) } : null)
               : { key: a.category, label: rotuloDaCategoria(a.category) },
             semRotulo: campo => (campo === 'pavimento' ? 'Sem pavimento' : 'Sem grupo'),
             ordem: campo => (campo === 'category' ? CATEGORIAS_DE_AREA_COMUM.map(c => c.id) : 'rotulo'),
             valor: a => (a.is_vendavel ? 0 : areaTotalDaAreaComum(a, pavimentos)),
             tituloTotal: 'Área total do grupo (m², sem as vendáveis)',
             title: 'Agrupar as áreas comuns',
-            padrao: 'torre',
+            padrao: 'pavimento',
           }}
           actions={{
             width: 90,

@@ -1,6 +1,6 @@
 import React from 'react';
 import { moverEntreAbas } from './ui/abasPeloTeclado';
-import { TrendingUp, PieChart as PieChartIcon, Building2, Boxes, Wallet, Calculator, FileText, Bell, LayoutGrid, RefreshCw, Smartphone, Settings2, Eye, EyeOff, X, XCircle, ChevronDown, HelpCircle, MoreHorizontal, LogOut } from 'lucide-react';
+import { TrendingUp, PieChart as PieChartIcon, Building2, Boxes, Wallet, Calculator, FileText, Bell, LayoutGrid, RefreshCw, Smartphone, Settings2, Eye, EyeOff, XCircle, ChevronDown, HelpCircle, MoreHorizontal, LogOut } from 'lucide-react';
 import { ProjectSettings, BudgetEntry, DiaryEntry } from '../types';
 import { useOrgContext, useOrgWriteTarget } from '../hooks/useOrgContext';
 import { Investor, investorService } from '../services/investorService';
@@ -9,6 +9,7 @@ import { investorPortalService, InvestorReport, InvestorOpportunity, ReportCateg
 import CommunicationCenter from './investor/CommunicationCenter';
 import AnnouncementsManager from './investor/AnnouncementsManager';
 import Button from './ui/Button';
+import { Sheet, SheetHeader, SheetTitle, SheetDescription, SheetPanel, SheetFooter } from './ui/sheet';
 import { useConfirm } from './ui/confirm';
 import MobilePreviewFrame from './MobilePreviewFrame';
 import { investorPortalTokenService } from '../services/investorPortalTokenService';
@@ -269,8 +270,14 @@ const InvestorDashboard: React.FC<InvestorDashboardProps> = ({
     // de SPE, as abas da carteira só mostravam zeros ("Patrimônio R$ 0,00", "Nenhuma participação registrada") —
     // e era a primeira tela do link. Para esse investidor elas saem e o portal abre em Oportunidades. Só depois de
     // carregar SEM erro (falha de leitura não esconde a carteira de quem tem) e só com oportunidade para mostrar.
-    const semCarteira = isPublicExperience && !isAdmin && !dataLoading && !dataError
-        && stats.holdings.length === 0 && investorContributions.length === 0 && portalSpes.length === 0
+    // A MESMA regra decide o portal e o aviso do "Configurar abas" (29/11/2026): o gestor ligava Carteira ou
+    // Espelho para um investidor sem carteira, o painel dizia "Visível" e o link não mostrava — parecia defeito.
+    // No gestor a lista de oportunidades traz também as não publicadas; o investidor só recebe as publicadas.
+    const carteiraVazia = !dataLoading && !dataError
+        && stats.holdings.length === 0 && investorContributions.length === 0 && portalSpes.length === 0;
+    const carteiraSomeParaOInvestidor = carteiraVazia && enabledTabIds.includes('opportunities')
+        && opportunities.some(o => o.is_published);
+    const semCarteira = isPublicExperience && !isAdmin && carteiraVazia
         && opportunities.length > 0 && enabledTabIds.includes('opportunities');
     const navTabs = React.useMemo(
         () => (isAdmin ? [...TABS] : renderableTabs.filter(t =>
@@ -630,69 +637,79 @@ const InvestorDashboard: React.FC<InvestorDashboardProps> = ({
                 </MobilePreviewFrame>
             )}
 
-            {/* Modal de configuração de abas */}
-            {showTabConfig && investorProfile && (
-                <div className="fixed inset-0 z-[300] flex items-center justify-center p-4" onClick={() => setShowTabConfig(false)}>
-                    <div className="absolute inset-0 bg-black/40 backdrop-blur-sm" />
-                    <div className="relative bg-white rounded-[2rem] shadow-2xl w-full max-w-md animate-in zoom-in-95 fade-in duration-200" onClick={e => e.stopPropagation()}>
-                        <div className="flex items-center justify-between p-8 border-b border-gray-100">
-                            <div className="flex items-center gap-3">
-                                <div className="w-10 h-10 bg-blue-50 rounded-xl flex items-center justify-center">
-                                    <Settings2 className="w-5 h-5 text-blue-600" />
-                                </div>
-                                <div>
-                                    <h2 className="text-lg font-bold text-gray-900">Portal do Investidor</h2>
-                                    <p className="text-xs text-gray-500 mt-0.5">Abas visíveis para {investorProfile.name.split(' ')[0]}</p>
-                                </div>
-                            </div>
-                            <Button variant="ghost" size="icon" onClick={() => setShowTabConfig(false)} className="text-gray-400 hover:text-gray-700">
-                                <X className="w-5 h-5" />
-                            </Button>
+            {/* Configurar abas — painel lateral com rolagem, igual ao do Portal do Cliente (ClientArea). O modal
+                central (29/11/2026) tinha 1.073 px numa tela de 911: título e fechar ficavam fora da tela e, num
+                notebook, a primeira e a última aba também. Cada clique já grava (`toggleTabVisibility`), então
+                não há "Salvar". O Sheet fica sempre montado: ele anima a entrada e a saída pelo `open`. */}
+            <Sheet open={showTabConfig && !!investorProfile && isAdmin} onClose={() => setShowTabConfig(false)} size="md">
+                <SheetHeader onClose={() => setShowTabConfig(false)}>
+                    <div className="flex items-center gap-3">
+                        <div className="w-9 h-9 bg-blue-50 rounded-[10px] flex items-center justify-center shrink-0">
+                            <Settings2 className="w-4 h-4 text-blue-600" />
                         </div>
-                        {/* Todas as 10 abas são configuráveis: o portal renderiza
-                            todas, em versão de leitura. */}
-                        <div className="p-8 space-y-3">
-                            {TABS.map(tab => {
-                                const isVisible = enabledTabIds.includes(tab.id);
-                                return (
-                                    <button
-                                        key={tab.id}
-                                        onClick={() => toggleTabVisibility(tab.id)}
-                                        className={`w-full flex items-center justify-between gap-4 p-4 rounded-2xl border transition-all ${
-                                            isVisible
-                                                ? 'bg-blue-50 border-blue-200 text-blue-700'
-                                                : 'bg-gray-50 border-gray-100 text-gray-400'
-                                        }`}
-                                    >
-                                        <div className="flex items-center gap-3">
-                                            <span className={isVisible ? 'text-blue-500' : 'text-gray-300'}>{tab.icon}</span>
-                                            <span className="text-sm font-semibold">{tab.label}</span>
-                                        </div>
-                                        <div className={`flex items-center gap-2 text-xs font-semibold ${isVisible ? 'text-blue-600' : 'text-gray-500'}`}>
-                                            {isVisible ? <><Eye className="w-3.5 h-3.5" /> Visível</> : <><EyeOff className="w-3.5 h-3.5" /> Oculta</>}
-                                        </div>
-                                    </button>
-                                );
-                            })}
-                        </div>
-                        <div className="px-8 pb-8 space-y-4">
-                            <p className="text-xs text-gray-500 text-center">
-                                Clique em cada aba para alternar a visibilidade do investidor
-                            </p>
-                            <div className="rounded-2xl bg-gray-50 border border-gray-100 p-4">
-                                {/* §21 — sentence case; o resto do modal ainda usa o
-                                    estilo antigo em caixa alta (dívida pré-existente). */}
-                                <p className="text-sm font-black text-gray-600 mb-2">O investidor vê em modo leitura</p>
-                                <p className="text-xs text-gray-400 leading-relaxed">
-                                    As mesmas abas do app, sem as ações de gestão: em <strong className="font-bold text-gray-500">SPE</strong> ele
-                                    vê só a participação dele (nunca os outros sócios) e em <strong className="font-bold text-gray-500">Relatórios</strong> ele
-                                    lê os relatórios publicados, sem o gatilho de emissão.
-                                </p>
-                            </div>
+                        <div className="min-w-0">
+                            <SheetTitle>Abas do Portal do Investidor</SheetTitle>
+                            <SheetDescription>
+                                {investorProfile?.name
+                                    ? `O que ${investorProfile.name.split(' ')[0]} vê ao abrir o portal`
+                                    : 'O que o investidor vê ao abrir o portal'}
+                            </SheetDescription>
                         </div>
                     </div>
-                </div>
-            )}
+                </SheetHeader>
+
+                <SheetPanel className="p-4 space-y-2">
+                    {TABS.map(tab => {
+                        const isVisible = enabledTabIds.includes(tab.id);
+                        // Ligada, mas o portal ainda não mostra: quem não investiu não vê as abas da carteira.
+                        const esperaCarteira = isVisible && carteiraSomeParaOInvestidor
+                            && ABAS_DA_CARTEIRA.includes(tab.id as TabId);
+                        return (
+                            <button
+                                type="button"
+                                key={tab.id}
+                                onClick={() => toggleTabVisibility(tab.id)}
+                                aria-pressed={isVisible}
+                                className={`w-full flex items-center justify-between gap-4 p-3 rounded-[10px] border transition-all ${
+                                    isVisible
+                                        ? 'bg-blue-50 border-blue-200 text-blue-700'
+                                        : 'bg-gray-50 border-gray-100 text-gray-500'
+                                }`}
+                            >
+                                <div className="flex items-center gap-3 min-w-0">
+                                    <span className={isVisible ? 'text-blue-500' : 'text-gray-400'}>{tab.icon}</span>
+                                    <span className="text-sm font-medium truncate">{tab.label}</span>
+                                </div>
+                                <span className={`flex items-center gap-1.5 text-sm font-normal shrink-0 text-right ${
+                                    esperaCarteira ? 'text-gray-600' : isVisible ? 'text-blue-600' : 'text-gray-500'
+                                }`}>
+                                    {esperaCarteira
+                                        ? 'Aparece quando ele tiver participação'
+                                        : isVisible ? <><Eye className="w-3.5 h-3.5" /> Visível</> : <><EyeOff className="w-3.5 h-3.5" /> Oculta</>}
+                                </span>
+                            </button>
+                        );
+                    })}
+                    <div className="rounded-[10px] bg-gray-50 border border-gray-100 p-4 mt-4">
+                        <p className="text-sm font-semibold text-gray-700 mb-1">O investidor vê em modo leitura</p>
+                        <p className="text-sm text-gray-600 leading-relaxed">
+                            As mesmas abas do app, sem as ações de gestão: em SPE ele vê só a participação dele (nunca os
+                            outros sócios) e em Relatórios ele lê os relatórios publicados, sem o gatilho de emissão.
+                        </p>
+                    </div>
+                </SheetPanel>
+
+                <SheetFooter className="justify-between">
+                    <p className="text-sm text-gray-500">Cada clique salva na hora.</p>
+                    <button
+                        type="button"
+                        onClick={() => setShowTabConfig(false)}
+                        className="h-9 px-4 bg-blue-600 hover:bg-blue-700 text-white rounded-[6px] text-[13px] font-medium transition-all active:scale-95"
+                    >
+                        Concluir
+                    </button>
+                </SheetFooter>
+            </Sheet>
 
             {/* Header — no portal do investidor a identidade já vem da casca
                 (badge + menu de conta + sidebar), então o bloco de título some

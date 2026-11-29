@@ -51,14 +51,16 @@ describe('C3 — interesse com valor pretendido', () => {
 });
 
 describe('C8 — apresentação pelo link', () => {
-    it('"Ver apresentação" mostra distâncias, equipe, simulador e a obra ao vivo', async () => {
+    // Distâncias e equipe saíram em 29/11/2026 (usuário: "Excluir isto. Sem necessidade"); a vitrine ainda devolve as
+    // chaves (vazias no banco) — o portal não mostra nem com dado.
+    it('"Ver apresentação" mostra simulador e a obra ao vivo; distâncias e equipe não aparecem', async () => {
         const user = userEvent.setup();
         render(<PortalOpportunities opportunities={[comVersao()]} portalToken="tok" />);
         await user.click(screen.getByText('Garden'));
         await user.click(screen.getByRole('button', { name: 'Ver apresentação' }));
         const detalhe = await screen.findByRole('region', { name: 'Garden' });
-        expect(within(detalhe).getByText('Shopping')).toBeTruthy();
-        expect(within(detalhe).getByText('Ana')).toBeTruthy();
+        expect(within(detalhe).queryByText('Shopping')).toBeNull();
+        expect(within(detalhe).queryByText('Ana')).toBeNull();
         expect(within(detalhe).getByRole('region', { name: 'Simulador' })).toBeTruthy();
         const obra = await within(detalhe).findByRole('region', { name: 'Obra ao vivo' });
         expect(obra.textContent).toMatch(/Obra Garden/);

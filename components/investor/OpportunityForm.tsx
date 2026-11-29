@@ -1,5 +1,5 @@
 import React from 'react';
-import { X, Building2, MapPin, Eye, EyeOff, Unlink, Plus, Trash2, Users } from 'lucide-react';
+import { X, Building2, Eye, EyeOff, Unlink } from 'lucide-react';
 import {
     InvestorOpportunity, OpportunityStatus, OpportunityType,
     OPPORTUNITY_STATUS_LABELS, OPPORTUNITY_TYPE_LABELS,
@@ -41,8 +41,6 @@ const OpportunityForm: React.FC<Props> = ({ initial, organizationId, onSave, onC
     }, [organizationId]);
 
     // Sub-estados para gerenciamento de listas dinâmicas no formulário
-    const [newDistance, setNewDistance] = React.useState({ place: '', distance: '' });
-    const [newMember, setNewMember] = React.useState({ name: '', role: '', experience: '' });
     const [form, setForm] = React.useState<Omit<InvestorOpportunity, 'id' | 'created_at'>>({
         organization_id: organizationId,
         title: initial?.title ?? '',
@@ -57,8 +55,6 @@ const OpportunityForm: React.FC<Props> = ({ initial, organizationId, onSave, onC
         is_published: initial?.is_published ?? false,
         imovib_study_id: initial?.imovib_study_id ?? null,
         imovib_version_id: initial?.imovib_version_id ?? null,
-        distances_json: initial?.distances_json ?? [],
-        team_json: initial?.team_json ?? [],
     });
 
     const set = <K extends keyof typeof form>(k: K, v: (typeof form)[K]) =>
@@ -113,11 +109,8 @@ const OpportunityForm: React.FC<Props> = ({ initial, organizationId, onSave, onC
     const handleSubmit = (e: React.FormEvent) => {
         e.preventDefault();
         if (!form.title.trim()) return;
-        const finalForm = { ...form };
-        // Itens digitados e não adicionados com "+" entram também.
-        if (newDistance.place.trim() && newDistance.distance.trim()) finalForm.distances_json = [...(finalForm.distances_json || []), { ...newDistance }];
-        if (newMember.name.trim() && newMember.role.trim()) finalForm.team_json = [...(finalForm.team_json || []), { ...newMember }];
-        onSave(finalForm);
+        // Distâncias e equipe saíram em 29/11/2026 (decisão do usuário: "Excluir isto. Sem necessidade").
+        onSave({ ...form });
     };
 
     return (
@@ -300,129 +293,6 @@ const OpportunityForm: React.FC<Props> = ({ initial, organizationId, onSave, onC
                         )}
                         <p className="text-xs text-slate-500">VGV, TIR, ROI, prazo, custo e ficha técnica vêm da versão escolhida acima.</p>
                     </section>
-                    {/* ── Distâncias de Pontos de Interesse ──────────────── */}
-                    <section>
-                        <div className="flex items-center gap-2 mb-4">
-                            <MapPin className="w-4 h-4 text-blue-600" />
-                            <span className="text-xs font-black text-gray-500 uppercase tracking-widest">Distâncias Inteligentes (Localização)</span>
-                        </div>
-                        <div className="space-y-3">
-                            <div className="flex gap-2">
-                                <input
-                                    type="text"
-                                    value={newDistance.place}
-                                    onChange={e => setNewDistance(prev => ({ ...prev, place: e.target.value }))}
-                                    placeholder="Local (Ex: Shopping Cambuí, Aeroporto, etc.)"
-                                    className="flex-1 px-4 h-9 border border-gray-200 rounded-[6px] text-sm focus:outline-none focus:ring-2 focus:ring-blue-500/30 focus:border-blue-400"
-                                />
-                                <input
-                                    type="text"
-                                    value={newDistance.distance}
-                                    onChange={e => setNewDistance(prev => ({ ...prev, distance: e.target.value }))}
-                                    placeholder="Ex: 500m / 5 min"
-                                    className="w-40 px-4 h-9 border border-gray-200 rounded-[6px] text-sm focus:outline-none focus:ring-2 focus:ring-blue-500/30 focus:border-blue-400"
-                                />
-                                <Button
-                                    size="icon"
-                                    type="button"
-                                    onClick={() => {
-                                        if (newDistance.place.trim() && newDistance.distance.trim()) {
-                                            set('distances_json', [...(form.distances_json || []), { ...newDistance }]);
-                                            setNewDistance({ place: '', distance: '' });
-                                        }
-                                    }}
-                                >
-                                    <Plus className="w-5 h-5" />
-                                </Button>
-                            </div>
-                            {form.distances_json && form.distances_json.length > 0 && (
-                                <div className="flex flex-wrap gap-2 mt-2">
-                                    {form.distances_json.map((item, idx) => (
-                                        <div key={idx} className="flex items-center gap-2 px-3 py-1.5 bg-gray-50 rounded-xl border border-gray-150 text-xs">
-                                            <span className="text-gray-700 font-bold">{item.place}</span>
-                                            <span className="text-gray-400 font-medium">•</span>
-                                            <span className="text-blue-600 font-black">{item.distance}</span>
-                                            <button
-                                                type="button"
-                                                onClick={() => set('distances_json', (form.distances_json || []).filter((_, i) => i !== idx))}
-                                                className="text-red-500 hover:text-red-700 transition-colors font-bold ml-1"
-                                            >
-                                                ×
-                                            </button>
-                                        </div>
-                                    ))}
-                                </div>
-                            )}
-                        </div>
-                    </section>
-
-                    {/* ── Equipe ─────────────────────────────────────────── */}
-                    <section>
-                        <div className="flex items-center gap-2 mb-4">
-                            <Users className="w-4 h-4 text-blue-600" />
-                            <span className="text-xs font-black text-gray-500 uppercase tracking-widest">Equipe / Sócios / Construtora</span>
-                        </div>
-                        <div className="space-y-3">
-                            <div className="grid grid-cols-3 gap-2">
-                                <input
-                                    type="text"
-                                    value={newMember.name}
-                                    onChange={e => setNewMember(prev => ({ ...prev, name: e.target.value }))}
-                                    placeholder="Nome (Ex: Dr. Silva, Alfa Construtora)"
-                                    className="px-4 h-9 border border-gray-200 rounded-[6px] text-sm focus:outline-none focus:ring-2 focus:ring-blue-500/30"
-                                />
-                                <input
-                                    type="text"
-                                    value={newMember.role}
-                                    onChange={e => setNewMember(prev => ({ ...prev, role: e.target.value }))}
-                                    placeholder="Função (Ex: Diretor de RI, Construtora)"
-                                    className="px-4 h-9 border border-gray-200 rounded-[6px] text-sm focus:outline-none focus:ring-2 focus:ring-blue-500/30"
-                                />
-                                <div className="flex gap-2">
-                                    <input
-                                        type="text"
-                                        value={newMember.experience}
-                                        onChange={e => setNewMember(prev => ({ ...prev, experience: e.target.value }))}
-                                        placeholder="Experiência (Ex: 15 anos de mercado)"
-                                        className="flex-1 px-4 h-9 border border-gray-200 rounded-[6px] text-sm focus:outline-none focus:ring-2 focus:ring-blue-500/30"
-                                    />
-                                    <Button
-                                        size="icon"
-                                        type="button"
-                                        onClick={() => {
-                                            if (newMember.name.trim() && newMember.role.trim()) {
-                                                set('team_json', [...(form.team_json || []), { ...newMember }]);
-                                                setNewMember({ name: '', role: '', experience: '' });
-                                            }
-                                        }}
-                                        className="rounded-xl transition-all"
-                                    >
-                                        <Plus className="w-5 h-5" />
-                                    </Button>
-                                </div>
-                            </div>
-                            {form.team_json && form.team_json.length > 0 && (
-                                <div className="grid grid-cols-2 gap-2 mt-2">
-                                    {form.team_json.map((member, idx) => (
-                                        <div key={idx} className="flex items-center justify-between p-3 bg-gray-50 rounded-2xl border border-gray-150 text-xs">
-                                            <div>
-                                                <p className="font-bold text-gray-800">{member.name}</p>
-                                                <p className="text-gray-400 font-semibold">{member.role} {member.experience ? `• ${member.experience}` : ''}</p>
-                                            </div>
-                                            <button
-                                                type="button"
-                                                onClick={() => set('team_json', (form.team_json || []).filter((_, i) => i !== idx))}
-                                                className="p-1.5 text-red-500 hover:bg-red-50 rounded"
-                                            >
-                                                <Trash2 className="w-4 h-4" />
-                                            </button>
-                                        </div>
-                                    ))}
-                                </div>
-                            )}
-                        </div>
-                    </section>
-
 
                     {/* ── Captação: ticket mínimo (regra comercial) e a SPE que recebe o dinheiro (Fase 4) ── */}
                     <section className="grid grid-cols-1 sm:grid-cols-2 gap-4">

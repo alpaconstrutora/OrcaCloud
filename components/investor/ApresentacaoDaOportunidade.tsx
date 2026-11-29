@@ -1,5 +1,5 @@
 import React from 'react';
-import { AlertTriangle, Building2, ExternalLink, HardHat, LayoutGrid, MapPin, MessageCircle, Ruler, Users, ZoomIn } from 'lucide-react';
+import { AlertTriangle, Building2, ExternalLink, HardHat, LayoutGrid, MapPin, MessageCircle, Ruler, ZoomIn } from 'lucide-react';
 import VisualizadorDeImagens from '../ui/VisualizadorDeImagens';
 import type { OportunidadeNaVitrine } from '../../utils/oportunidadeNumerosDaVersao';
 import { nomeParaOInvestidor } from '../../utils/nomeParaOInvestidor';
@@ -222,20 +222,6 @@ const ApresentacaoDaOportunidade: React.FC<{
                 </section>
             )}
 
-            {(op.distances_json?.length ?? 0) > 0 && (
-                <section>
-                    <Titulo icon={<MapPin className="w-4 h-4" />}>Conveniências e distâncias</Titulo>
-                    <ul className="grid grid-cols-1 sm:grid-cols-2 gap-2">
-                        {op.distances_json!.map((item: { place?: string; distance?: string }, idx: number) => (
-                            <li key={idx} className="flex items-center justify-between p-3 bg-gray-50/50 border border-gray-100 rounded-[10px] text-sm">
-                                <span className="text-gray-800">{item.place}</span>
-                                <span className="text-blue-700 tabular-nums">{item.distance}</span>
-                            </li>
-                        ))}
-                    </ul>
-                </section>
-            )}
-
             {(endereco || mapa || construtores.length > 0) && (
                 <section aria-label="Localização e quem constrói">
                     <Titulo icon={<MapPin className="w-4 h-4" />}>Localização e quem constrói</Titulo>
@@ -262,20 +248,6 @@ const ApresentacaoDaOportunidade: React.FC<{
                             </dl>
                         )}
                     </div>
-                </section>
-            )}
-
-            {(op.team_json?.length ?? 0) > 0 && (
-                <section>
-                    <Titulo icon={<Users className="w-4 h-4" />}>Equipe de desenvolvimento e RI</Titulo>
-                    <ul className="grid grid-cols-1 sm:grid-cols-2 gap-2">
-                        {op.team_json!.map((m: { name?: string; role?: string; experience?: string }, idx: number) => (
-                            <li key={idx} className="p-3 bg-gray-50/50 border border-gray-100 rounded-[10px]">
-                                <p className="text-sm font-medium text-gray-800">{m.name}</p>
-                                <p className="text-xs text-gray-500">{[m.role, m.experience].filter(Boolean).join(' · ')}</p>
-                            </li>
-                        ))}
-                    </ul>
                 </section>
             )}
 

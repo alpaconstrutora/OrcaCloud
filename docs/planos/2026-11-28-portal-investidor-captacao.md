@@ -59,6 +59,7 @@ avaliação não estavam em item nenhum. Pedido seguinte:
 | 29/11 | Migration do item 25 (vitrine com o nome do empreendimento): posso aplicar? | "Sim, aplicar" — aplicada em 29/11 depois do merge do #846 |
 | 29/11 | 5.2 / item 32: como o investidor do Garden aporta? (a versão só tem a curva de caixa; nenhuma fonte de investidor) | "Seguir a curva (Recomendado)" — em cada mês, a parte dele do capital novo, na proporção aporte ÷ exposição máxima. Plano: `2026-11-29-portal-investidor-calendario-de-aportes.md` (implementar + migration: "sim") |
 | 29/11 | Apagar o comunicado 05/2026 que sobrou (f18e9ebb)? | "sim" — apagado em 29/11 (cópia guardada antes; sem confirmações de leitura) |
+| 29/11 | Item 34: dados do Garden — Construtora/Incorporadora; coordenada; distâncias e equipe | "Feito" · "Não precisa neste momento" · "Excluir isto. Sem necessidade" → "Tirar do app" |
 | 29/11 | Os dois PDFs dos relatórios apagados, que ficaram só no storage | "excluir" — apagados em 29/11 (`documents/reports/926cf626…/1780836939917_…` e `…/1780837152790_…`) |
 
 ## O que a avaliação encontrou (base dos itens)
@@ -143,7 +144,7 @@ Cada achado da avaliação tem item. Nada fica só na conversa.
 
 ## Itens
 
-Status em 29/11/2026 (fim da noite): **26 de 34 fechados** — 2, 3, 4, 6–16, 18–27, 32, 33 (o 27 virou os itens 31–34; até a revisão de 29/11 a contagem dizia 21 com 20 itens na lista).
+Status em 29/11/2026 (fim da noite): **27 de 34 fechados** — 2, 3, 4, 6–16, 18–27, 32–34 (o 27 virou os itens 31–34; até a revisão de 29/11 a contagem dizia 21 com 20 itens na lista).
 - Decisões de 29/11 no ar: PR #846 (13c458e) — 17, 25 e a caixa alta; PR #848 (5c12f1d) — 21, 26, 28. As duas
   migrations (`aplicar_20271129990000`, `aplicar_20271129991000`) aplicadas com o "sim" do usuário e conferidas no
   banco (colunas, tabela `investor_portal_acessos` com RLS, permissões das funções iguais).
@@ -155,9 +156,9 @@ Status em 29/11/2026 (fim da noite): **26 de 34 fechados** — 2, 3, 4, 6–16, 
   7, 16 e o avanço medido do 23 · investigações (PR #831, bf478e7): 15, 18, 20, 22, 23, 24 — o 15 fechado com a
   Edge publicada e o dado duplicado apagado.
 - Achado no item 30 e corrigido: "Configurar abas visíveis do investidor" (PRs #833, #835, #838 — ver item 30).
-- **Abertos (8):** 1 e 5 (dados do usuário; o 1.6 investigado em 29/11 — ver o item); 17 (texto final do
+- **Abertos (7):** 1 e 5 (dados do usuário; o 1.6 investigado em 29/11 — ver o item); 17 (texto final do
   jurídico); 28 (barra "R$ X de R$ Y" depende de cadastrar a SPE do Garden — `spe_entities` vazia); 29 (sessão do
-  tour); 30 (pontos 2 e 3 com o usuário); 31 e 34 (cada um com plano próprio; o 31 depende do item 5).
+  tour); 30 (pontos 2 e 3 com o usuário); 31 (plano próprio; depende do item 5).
 - **Decisões soltas, fechadas em 29/11:** (a) caixa alta do `StatusPill`/`Th` tirada no kit — todos os portais (item
   10); (b) comunicado 05/2026 f18e9ebb apagado; (c) os dois PDFs no storage apagados.
 - **Fora do plano, registrado:** o padrão `obraProgress: 5.4`/`obraPhase` de `constants.ts` continua sendo gravado em
@@ -775,7 +776,7 @@ versões novas (`graficos.orcamento`): a versão atual do Garden (16/11) não te
 Decisão minha, registrada no plano próprio: não rodar o motor no portal (regra dos números congelados, Fase 6 do
 plano 2026-11-15). Falta o usuário ver no link.
 
-### 34. Seção "Produto e quem constrói" — 🔧 código pronto (29/11, plano `2026-11-29-portal-investidor-produto-e-quem-constroi.md`); ⏳ migration e dados
+### 34. Seção "Produto e quem constrói" — ✅ feito (29/11, plano `2026-11-29-portal-investidor-produto-e-quem-constroi.md`)
 
 **O que muda:** quadro de tipologias e memorial, mapa e entorno, governança e "quem constrói" (a incorporadora e a
 construtora), lidos do Empreendimento e da Organização.
@@ -784,12 +785,13 @@ construtora), lidos do Empreendimento e da Organização.
 a parte some.
 
 **29/11:** "Tipologias" (da versão congelada) e "Localização e quem constrói" (endereço + "Ver no mapa",
-incorporadora e construtora do Empreendimento) na Apresentação. **Falta:** (a) aplicar
-`aplicar_20271129993000_portal_investidor_endereco_e_construtora.sql` (com o "sim" do usuário) — sem ela o link não
-mostra a localização; (b) dados do Garden: Construtora e Incorporadora (Empreendimentos › Editar, hoje vazias), a
-coordenada do terreno (opcional: sem ela o mapa vai pelo endereço), distâncias e equipe (Oportunidades › Editar);
-(c) memorial e governança não têm campo — decisão do usuário; (d) na versão de 16/11 as 26 unidades da Torre B estão
-"Sem tipologia" (aparecem como "Tipologia não definida") — item 1.2.
+incorporadora e construtora do Empreendimento) na Apresentação. **Fecho (29/11):** PR #862 no ar; migration `aplicar_20271129993000` aplicada com o "Autorizado" do usuário (vitrine
+do Garden com o endereço, conferido no banco). Respostas do usuário: Construtora e Incorporadora "Feito" (no banco: a
+incorporadora "Alpa Construtora e Incorporadora"; a **construtora segue vazia** — só a linha da incorporadora aparece);
+coordenada "Não precisa neste momento" (o mapa vai pelo endereço); distâncias e equipe "Excluir isto. Sem
+necessidade" → "Tirar do app": saíram do formulário de Oportunidades, da Apresentação e da leitura (as colunas do banco
+ficam, vazias — nenhuma oportunidade usava). **Fica com o usuário:** memorial e governança (sem campo) e as 26
+unidades da Torre B "Sem tipologia" na versão de 16/11 (item 1.2).
 
 ## Ordem proposta
 

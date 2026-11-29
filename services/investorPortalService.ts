@@ -1,4 +1,5 @@
 import { supabase } from '../lib/supabase';
+import type { MesDaCurva } from '../utils/calendarioDeAportes';
 import type { IndicadoresDoPainel } from '../utils/imovibCalculoDaVersao';
 import type { ResultadosDaVersao } from '../utils/imovibVersoes';
 import type { CaptacaoBruta } from '../utils/oportunidadeCaptacao';
@@ -113,6 +114,9 @@ export interface InvestorOpportunity {
     fotos?: FotoDaVitrine[] | null;
     /** Meta (da versão) e dinheiro real da SPE — Fase 4 (utils/oportunidadeCaptacao.ts). */
     captacao?: CaptacaoBruta | null;
+    /** Caixa acumulado mês a mês da versão (`calculo.investidor.graficos.curvaS`) — calendário de aportes do simulador
+     *  (plano docs/planos/2026-11-29-portal-investidor-calendario-de-aportes.md). Só leitura. */
+    curva_de_exposicao?: MesDaCurva[] | null;
 }
 
 // Mora em empreendimentoMidiaService (o Credit Room usa as mesmas fotos); re-exportado para os importadores antigos.
@@ -184,7 +188,7 @@ const OPP_COLS = [
     'imovib_study_id', 'imovib_version_id', 'spe_entity_id', 'distances_json', 'team_json',
     'created_at',
     // Só leitura: números da versão escolhida (indicadores congelados + resultados do momento).
-    'versao_publicada:imovib_study_versions!imovib_version_id(indicadores:snapshot->calculo->investidor->indicadores, results, fontes:snapshot->funding_sources)',
+    'versao_publicada:imovib_study_versions!imovib_version_id(indicadores:snapshot->calculo->investidor->indicadores, results, fontes:snapshot->funding_sources, curva:snapshot->calculo->investidor->graficos->curvaS)',
 ].join(', ');
 
 type LinhaDaOportunidade = Omit<InvestorOpportunity, 'indicadores_da_versao' | 'resultados_da_versao' | 'local' | 'captacao'> & {
@@ -192,6 +196,7 @@ type LinhaDaOportunidade = Omit<InvestorOpportunity, 'indicadores_da_versao' | '
         indicadores?: Partial<IndicadoresDoPainel> | null;
         results?: Partial<ResultadosDaVersao> | null;
         fontes?: { kind?: string; amount?: number }[] | null;
+        curva?: { name?: string; acc?: number }[] | null;
     } | null;
 };
 /** Linha do select → oportunidade, com o embed da versão achatado. */
@@ -209,11 +214,15 @@ const daLinha = (row: LinhaDaOportunidade): InvestorOpportunity => {
             exposicao_maxima: versao_publicada?.indicadores?.exposicaoMaxima ?? null,
             com_spe: !!o.spe_entity_id,
         },
+        // A mesma forma que a vitrine do link entrega (só nome e acumulado de cada mês).
+        curva_de_exposicao: versao_publicada?.curva?.length
+            ? versao_publicada.curva.map((c, i) => ({ name: c?.name ?? `Mês ${i + 1}`, acc: Number(c?.acc) || 0 }))
+            : null,
     };
 };
 /** Campos só de leitura nunca vão num insert/update (não são colunas). */
-const semCamposDeLeitura = <T extends Partial<InvestorOpportunity>>(o: T): Omit<T, 'indicadores_da_versao' | 'resultados_da_versao' | 'local' | 'fotos' | 'captacao'> => {
-    const { indicadores_da_versao: _i, resultados_da_versao: _r, local: _l, fotos: _f, captacao: _c, ...resto } = o;
+const semCamposDeLeitura = <T extends Partial<InvestorOpportunity>>(o: T): Omit<T, 'indicadores_da_versao' | 'resultados_da_versao' | 'local' | 'fotos' | 'captacao' | 'curva_de_exposicao'> => {
+    const { indicadores_da_versao: _i, resultados_da_versao: _r, local: _l, fotos: _f, captacao: _c, curva_de_exposicao: _cv, ...resto } = o;
     return resto;
 };
 

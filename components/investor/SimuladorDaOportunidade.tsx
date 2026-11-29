@@ -43,7 +43,7 @@ const SimuladorDaOportunidade: React.FC<{ opportunities: InvestorOpportunity[] }
                     </select>
                 </label>
             )}
-            <InvestmentSimulator key={escolhida.id} numeros={escolhida} ticketMinimo={escolhida.ticket_min ?? null} />
+            <InvestmentSimulator key={escolhida.id} numeros={escolhida} ticketMinimo={escolhida.ticket_min ?? null} curva={escolhida.curva_de_exposicao} />
         </div>
     );
 };

@@ -57,6 +57,7 @@ avaliação não estavam em item nenhum. Pedido seguinte:
 | 29/11 | 28: SPE em Oportunidades › Editar › "SPE da captação"; prazo = campo novo na Oportunidade; barra no Portal | "de acordo." — falta qual SPE é a do Garden |
 | 29/11 | Caixa alta em selos e cabeçalhos de tabela (todos os portais) | "corrigir" |
 | 29/11 | Migration do item 25 (vitrine com o nome do empreendimento): posso aplicar? | "Sim, aplicar" — aplicada em 29/11 depois do merge do #846 |
+| 29/11 | 5.2 / item 32: como o investidor do Garden aporta? (a versão só tem a curva de caixa; nenhuma fonte de investidor) | "Seguir a curva (Recomendado)" — em cada mês, a parte dele do capital novo, na proporção aporte ÷ exposição máxima. Plano: `2026-11-29-portal-investidor-calendario-de-aportes.md` (implementar + migration: "sim") |
 | 29/11 | Apagar o comunicado 05/2026 que sobrou (f18e9ebb)? | "sim" — apagado em 29/11 (cópia guardada antes; sem confirmações de leitura) |
 | 29/11 | Os dois PDFs dos relatórios apagados, que ficaram só no storage | "excluir" — apagados em 29/11 (`documents/reports/926cf626…/1780836939917_…` e `…/1780837152790_…`) |
 
@@ -142,7 +143,7 @@ Cada achado da avaliação tem item. Nada fica só na conversa.
 
 ## Itens
 
-Status em 29/11/2026 (fim da noite): **24 de 34 fechados** — 2, 3, 4, 6–16, 18–27 (o 27 virou os itens 31–34; até a revisão de 29/11 a contagem dizia 21 com 20 itens na lista).
+Status em 29/11/2026 (fim da noite): **25 de 34 fechados** — 2, 3, 4, 6–16, 18–27, 32 (o 27 virou os itens 31–34; até a revisão de 29/11 a contagem dizia 21 com 20 itens na lista).
 - Decisões de 29/11 no ar: PR #846 (13c458e) — 17, 25 e a caixa alta; PR #848 (5c12f1d) — 21, 26, 28. As duas
   migrations (`aplicar_20271129990000`, `aplicar_20271129991000`) aplicadas com o "sim" do usuário e conferidas no
   banco (colunas, tabela `investor_portal_acessos` com RLS, permissões das funções iguais).
@@ -154,9 +155,9 @@ Status em 29/11/2026 (fim da noite): **24 de 34 fechados** — 2, 3, 4, 6–16, 
   7, 16 e o avanço medido do 23 · investigações (PR #831, bf478e7): 15, 18, 20, 22, 23, 24 — o 15 fechado com a
   Edge publicada e o dado duplicado apagado.
 - Achado no item 30 e corrigido: "Configurar abas visíveis do investidor" (PRs #833, #835, #838 — ver item 30).
-- **Abertos (10):** 1 e 5 (dados do usuário; o 1.6 investigado em 29/11 — ver o item); 17 (texto final do
+- **Abertos (9):** 1 e 5 (dados do usuário; o 1.6 investigado em 29/11 — ver o item); 17 (texto final do
   jurídico); 28 (barra "R$ X de R$ Y" depende de cadastrar a SPE do Garden — `spe_entities` vazia); 29 (sessão do
-  tour); 30 (pontos 2 e 3 com o usuário); 31–34 (cada um com plano próprio).
+  tour); 30 (pontos 2 e 3 com o usuário); 31, 33, 34 (cada um com plano próprio; o 31 depende do item 5).
 - **Decisões soltas, fechadas em 29/11:** (a) caixa alta do `StatusPill`/`Th` tirada no kit — todos os portais (item
   10); (b) comunicado 05/2026 f18e9ebb apagado; (c) os dois PDFs no storage apagados.
 - **Fora do plano, registrado:** o padrão `obraProgress: 5.4`/`obraPhase` de `constants.ts` continua sendo gravado em
@@ -243,7 +244,7 @@ e `InvestorDashboardConfigurarAbas.test.tsx`.
 
 **O que muda:** decisões de negócio e jurídicas, mais conteúdo do estudo:
 1. instrumento (cota da SPE, SCP…) e % do lucro por real aportado;
-2. chamadas de capital: de uma vez ou em parcelas ao longo da obra;
+2. chamadas de capital: de uma vez ou em parcelas ao longo da obra; — **decidido em 29/11: seguir a curva** (item 32);
 3. distribuição do resultado: retorno preferencial, ordem de pagamento, taxas de administração/performance;
 4. co-investimento da incorporadora;
 5. garantias (patrimônio de afetação, alienação de cotas, seguro de obra);
@@ -736,13 +737,20 @@ item 5.
 **Como sei que terminou:** plano próprio em `docs/planos/` com o pedido; no link do investidor, a seção com os termos
 do Garden preenchidos; sem termo cadastrado, a seção não aparece (item 19).
 
-### 32. Seção "Calendário de aportes" — ⏳ plano próprio (2ª)
+### 32. Seção "Calendário de aportes" — ✅ feito (29/11, plano `2026-11-29-portal-investidor-calendario-de-aportes.md`)
 
 **O que muda:** quando e quanto o investidor aporta, a partir da curva de exposição da versão do estudo (já congelada
 no snapshot), proporcional ao aporte pretendido.
 
 **Como sei que terminou:** plano próprio; teste: aporte de R$ X numa versão com exposição conhecida → parcelas por mês
 que somam X; no link, a seção do Garden.
+
+**Feito (29/11):** regra "Seguir a curva" (decisão do usuário). "Ver o calendário de aportes" dentro do simulador
+(apresentação e aba Simulador, no link e no "Ver" do gestor): uma linha por mês com parcela e o total. Garden, R$
+500.000: Mês 1 R$ 272.521,54 … último no mês 28, soma exata. A vitrine leva a curva (migration
+`aplicar_20271129992000_portal_investidor_curva_na_vitrine.sql`, aplicada com o "sim"; 36 meses conferidos no banco).
+Testes: `calendarioDeAportes.test.ts`, `SimuladorCalendarioDeAportes.test.tsx`, `oportunidadeCurvaDoGestor.test.ts`.
+O calendário no link do Tiago ainda não foi visto em tela.
 
 ### 33. Seção "Premissas e cronograma" — ⏳ plano próprio (3ª)
 

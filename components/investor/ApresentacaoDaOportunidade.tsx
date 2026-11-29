@@ -251,7 +251,7 @@ const ApresentacaoDaOportunidade: React.FC<{
 
             {!semSimulador && podeSimular(op) && (
                 <section aria-label="Simulador">
-                    <InvestmentSimulator numeros={op} ticketMinimo={op.ticket_min ?? null} />
+                    <InvestmentSimulator numeros={op} ticketMinimo={op.ticket_min ?? null} curva={op.curva_de_exposicao} />
                 </section>
             )}
         </div>

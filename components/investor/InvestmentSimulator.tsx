@@ -2,9 +2,11 @@ import React, { useState } from 'react';
 import { TrendingUp } from 'lucide-react';
 import type { NumerosDaVitrine } from '../../utils/oportunidadeNumerosDaVersao';
 import MoneyCentsInput from '../ui/MoneyCentsInput';
+import { calendarioDeAportes, type MesDaCurva } from '../../utils/calendarioDeAportes';
 
 const fmtBRL = (v: number) => new Intl.NumberFormat('pt-BR', { style: 'currency', currency: 'BRL', maximumFractionDigits: 0 }).format(v);
 const fmtPct = (v: number) => `${v.toLocaleString('pt-BR', { maximumFractionDigits: 2 })}%`;
+const fmtBRLCentavos = (v: number) => new Intl.NumberFormat('pt-BR', { style: 'currency', currency: 'BRL' }).format(v);
 
 /**
  * Quanto um aporte renderia NAS PREMISSAS DA VERSÃO congelada do Imovib (plano
@@ -36,10 +38,19 @@ export function simular(aporte: number, n: NumerosDaVitrine) {
     return { participacaoPct, retorno, acimaDaTma };
 }
 
-export const InvestmentSimulator: React.FC<{ numeros: NumerosDaVitrine; ticketMinimo?: number | null; versao?: string | null }> = ({ numeros, ticketMinimo, versao }) => {
+export const InvestmentSimulator: React.FC<{
+    numeros: NumerosDaVitrine;
+    ticketMinimo?: number | null;
+    versao?: string | null;
+    /** Caixa acumulado da versão — calendário de aportes (plano 2026-11-29-portal-investidor-calendario-de-aportes). */
+    curva?: MesDaCurva[] | null;
+}> = ({ numeros, ticketMinimo, versao, curva }) => {
     const [aporte, setAporte] = useState<number>(ticketMinimo && ticketMinimo > 0 ? ticketMinimo : 100_000);
     if (!podeSimular(numeros)) return null;
     const r = simular(aporte, numeros);
+    // Decisão do usuário (29/11/2026): "Seguir a curva" — a parte do aporte no capital novo de cada mês.
+    const parcelas = calendarioDeAportes(curva, numeros.exposicao_maxima, aporte);
+    const totalDasParcelas = parcelas.reduce((a, p) => a + p.valor, 0);
     const abaixoDoTicket = !!ticketMinimo && aporte < ticketMinimo;
 
     return (
@@ -75,6 +86,41 @@ export const InvestmentSimulator: React.FC<{ numeros: NumerosDaVitrine; ticketMi
                     </p>
                 </div>
             </dl>
+            {parcelas.length > 0 && (
+                <details className="rounded-[10px] border border-slate-100">
+                    <summary className="cursor-pointer px-4 py-2.5 text-sm font-medium text-slate-700">Ver o calendário de aportes</summary>
+                    <section aria-label="Calendário de aportes" className="px-4 pb-4 space-y-2">
+                        <p className="text-xs text-slate-500">
+                            Estimativa pela curva de caixa da versão publicada: em cada mês, a sua parte do capital novo que a obra exige.
+                            As chamadas de capital de verdade seguem a SPE.
+                        </p>
+                        <div className="max-h-72 overflow-auto">
+                            <table className="w-full text-sm">
+                                <thead className="sticky top-0 bg-white">
+                                    <tr className="text-left text-xs text-slate-500 border-b border-slate-100">
+                                        <th className="py-1.5 font-medium">Mês</th>
+                                        <th className="py-1.5 font-medium text-right">Aporte</th>
+                                    </tr>
+                                </thead>
+                                <tbody>
+                                    {parcelas.map(p => (
+                                        <tr key={p.mes} className="border-b border-slate-50">
+                                            <td className="py-1.5 text-slate-700">{p.rotulo}</td>
+                                            <td className="py-1.5 text-right tabular-nums text-slate-900">{fmtBRLCentavos(p.valor)}</td>
+                                        </tr>
+                                    ))}
+                                </tbody>
+                                <tfoot>
+                                    <tr>
+                                        <td className="pt-2 font-semibold text-slate-900">Total</td>
+                                        <td className="pt-2 text-right tabular-nums font-semibold text-slate-900">{fmtBRLCentavos(totalDasParcelas)}</td>
+                                    </tr>
+                                </tfoot>
+                            </table>
+                        </div>
+                    </section>
+                </details>
+            )}
             <p className="text-xs text-slate-500">
                 Proporcional aos números {versao ? `da versão "${versao}"` : 'da versão publicada'} do estudo de viabilidade: lucro líquido
                 {' '}{fmtBRL(numeros.lucro_liquido ?? 0)} sobre o capital máximo exigido de {fmtBRL(numeros.exposicao_maxima ?? 0)}.

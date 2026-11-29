@@ -29,13 +29,15 @@ const fmtData = (d: string | null) => (d ? new Date(`${d.slice(0, 10)}T00:00:00`
  * em fase de viabilidade no formato incorporação. Localização: …") que o investidor lia como texto de máquina.
  * Só entra número que a versão tem: nenhum "—" na capa.
  */
-export function numerosDaCapa(op: OportunidadeNaVitrine): { rotulo: string; valor: string; apoio?: string }[] {
-    return [
+export interface NumeroDaCapa { rotulo: string; valor: string; apoio: string | null }
+export function numerosDaCapa(op: OportunidadeNaVitrine): NumeroDaCapa[] {
+    const numeros: (NumeroDaCapa | null)[] = [
         op.vgv != null ? { rotulo: 'VGV', valor: fmtBRL(op.vgv), apoio: 'valor geral de vendas' } : null,
         op.tir_pct != null ? { rotulo: 'TIR', valor: `${fmtPct(op.tir_pct)} a.a.`, apoio: 'taxa interna de retorno' } : null,
-        op.roi_pct != null ? { rotulo: 'Retorno sobre o capital', valor: fmtPct(op.roi_pct), apoio: op.lucro_liquido != null ? `lucro de ${fmtBRL(op.lucro_liquido)}` : undefined } : null,
+        op.roi_pct != null ? { rotulo: 'Retorno sobre o capital', valor: fmtPct(op.roi_pct), apoio: op.lucro_liquido != null ? `lucro de ${fmtBRL(op.lucro_liquido)}` : null } : null,
         op.prazo_meses ? { rotulo: 'Prazo', valor: `${op.prazo_meses} meses`, apoio: 'duração do projeto no estudo' } : null,
-    ].filter((x): x is { rotulo: string; valor: string; apoio?: string } => x != null);
+    ];
+    return numeros.filter((x): x is NumeroDaCapa => x != null);
 }
 
 /** "Cambuí, MG · Incorporação · Viabilidade · Ticket mínimo R$ 50.000" — só o que existe. */

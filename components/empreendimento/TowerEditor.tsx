@@ -18,7 +18,8 @@
 // Sem o empreendimento em mãos (estudos), só Torres e Unidades. Pavimentos e unidades de todas as torres são
 // carregados aqui (antes, só ao abrir a torre): cada aba precisa deles sem passar pelas outras.
 import React from 'react';
-import { Plus, Loader2, Building, HardHat, Check, X, BarChart2, MoveHorizontal, MapPin, Home, Mountain, LayoutGrid, Trees, Download, Upload } from 'lucide-react';
+import { Plus, Loader2, Building, HardHat, Check, X, MoveHorizontal, MapPin, Home, Mountain, LayoutGrid, Trees, Download, Upload, Ruler, Layers } from 'lucide-react';
+import { KpiCard } from '../ui/KpiCard';
 import { TabsBar, type TabsBarItem } from '../ui/TabsBar';
 import { pavimentosDaTorre, ORIGEM_DOS_PAVIMENTOS } from '../../utils/empreendimentoPavimentosDaTorre';
 import { usePersistedState } from '../ui/TableUtils';
@@ -51,7 +52,7 @@ import {
 // Os testes e quem mais validava a localização importavam daqui.
 export { problemaDaLocalizacao } from './TerrenoSecao';
 import FloorEditor, { fmtElevacao, lerElevacao, lerPeDireito } from './FloorEditor';
-import { TorreCard, TorreEmpty, TorreTotais, TorreTotalMetric } from '../torres/TorreCard';
+import { TorreCard, TorreEmpty } from '../torres/TorreCard';
 import { isObra } from '../../utils/projectClassification';
 import { comDistancia, distanciaDoPar, lerDistanciaDigitada, lerDistancias, paresDeTorres, DISTANCIA_MAX_ENTRE_TORRES_M, type DistanciaEntreTorres } from '../../utils/empreendimentoDistanciasEntreTorres';
 
@@ -328,7 +329,8 @@ export const TowerEditor: React.FC<Props> = ({ empreendimentoId, organizationId,
 
   // Terreno e Torres em blocos separados (28/10/2026, "separe as sessões Terreno e torres") — o mesmo padrão de
   // Pavimentos e Unidades dentro de cada torre.
-  const blocoCls = 'rounded-[10px] border border-gray-200 bg-white p-5 space-y-4';
+  // Compacto (29/11/2026, "compactar espaços verticais"): o mesmo ritmo da barra de abas do empreendimento.
+  const blocoCls = 'rounded-[10px] border border-gray-200 bg-white p-3 space-y-3';
 
   // ── Planilha de unidades (28/11/2026, docs/planos/2026-11-28-planilha-unidades-e-areas-comuns.md) ──
   const [importandoUnidades, setImportandoUnidades] = React.useState(false);
@@ -350,14 +352,14 @@ export const TowerEditor: React.FC<Props> = ({ empreendimentoId, organizationId,
   // Exportar continua ligado no só leitura (ler não é editar); Importar desliga com o motivo.
   const acoesDaPlanilhaDeUnidades = (
     <>
-      <Button type="button" variant="secondary" className="shrink-0" onClick={() => void exportarUnidades()} title="Baixar as unidades de todas as torres numa planilha Excel">
+      {/* Só ícone (29/11/2026, "caber em uma linha"): o nome fica no title e no aria-label. */}
+      <Button type="button" variant="secondary" size="icon" className="shrink-0" onClick={() => void exportarUnidades()}
+        title="Exportar planilha — as unidades de todas as torres em Excel" aria-label="Exportar planilha">
         <Download className="w-[15px] h-[15px]" />
-        Exportar
       </Button>
-      <span className="inline-flex shrink-0" title={somenteLeitura ?? 'Cadastrar ou atualizar unidades de todas as torres por planilha Excel'}>
-        <Button type="button" variant="secondary" disabled={travado} onClick={() => setImportandoUnidades(true)}>
+      <span className="inline-flex shrink-0" title={somenteLeitura ?? 'Importar planilha — cadastrar ou atualizar unidades de todas as torres por Excel'}>
+        <Button type="button" variant="secondary" size="icon" disabled={travado} onClick={() => setImportandoUnidades(true)} aria-label="Importar planilha">
           <Upload className="w-[15px] h-[15px]" />
-          Importar
         </Button>
       </span>
     </>
@@ -428,26 +430,22 @@ export const TowerEditor: React.FC<Props> = ({ empreendimentoId, organizationId,
     const totalPriv = todasAsUnidades.reduce((s, u) => s + (u.private_area ?? 0), 0);
     const totalComum = areaComumDe(() => true);
     const totalArea = totalPriv + totalComum;
+    // Dashcards compactos (29/11/2026, "transformar em dashcard … cards compactos"): KpiCard xs, guia §4.6.
     return (
-      <div data-testid="total-geral">
-        <TorreTotais>
-          <div className="flex items-center gap-2 text-gray-700">
-            <BarChart2 className="w-4 h-4 text-gray-500" />
-            <span className="text-sm font-semibold">Total geral{towers.length > 1 ? ` (${towers.length} torres)` : ''}</span>
-          </div>
-          <TorreTotalMetric label="Unidades" value={String(todasAsUnidades.length)} />
-          <TorreTotalMetric label="Área privativa" value={totalPriv > 0 ? `${fmt(totalPriv)} m²` : '—'} color="text-blue-600" />
-          <span className="contents" title="Das áreas comuns cadastradas (aba Áreas comuns), sem as vendáveis">
-            <TorreTotalMetric label="Área comum" value={totalComum > 0 ? `${fmt(totalComum)} m²` : '—'} color="text-violet-600" />
-          </span>
-          {totalArea > 0 && <TorreTotalMetric label="Área total" value={`${fmt(totalArea)} m²`} />}
-        </TorreTotais>
+      <div className="flex flex-wrap items-center gap-2" data-testid="total-geral">
+        <KpiCard size="xs" label="Total geral" value={`${towers.length} ${towers.length === 1 ? 'torre' : 'torres'}`} icon={<Building />} color="gray" />
+        <KpiCard size="xs" label="Unidades" value={todasAsUnidades.length} icon={<Home />} color="blue" />
+        <KpiCard size="xs" label="Área privativa" value={totalPriv > 0 ? `${fmt(totalPriv)} m²` : '—'} icon={<Ruler />} color="blue" />
+        <KpiCard size="xs" label="Área comum" value={totalComum > 0 ? `${fmt(totalComum)} m²` : '—'} icon={<Trees />} color="violet"
+          sub="Da aba Áreas comuns" title="Das áreas comuns cadastradas (aba Áreas comuns), sem as vendáveis" />
+        <KpiCard size="xs" label="Área total" value={totalArea > 0 ? `${fmt(totalArea)} m²` : '—'} icon={<Layers />} color="emerald"
+          sub="Privativa + comum" title="Área privativa das unidades + área comum da aba Áreas comuns" />
       </div>
     );
   })();
 
   return (
-    <div className="space-y-6">
+    <div className="space-y-3">
       {/* Trilho só (bare): a aba Torres & Unidades já é um card. */}
       <TabsBar bare tabs={abas} value={aba} onChange={id => void trocarAba(id)} />
 

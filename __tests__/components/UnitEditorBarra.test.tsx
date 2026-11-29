@@ -38,8 +38,8 @@ describe('Unidades › barra única', () => {
     expect(barra.getByRole('combobox', { name: 'Agrupar as unidades' })).toBeInTheDocument();
     expect(barra.getByRole('button', { name: 'Configurar colunas' })).toBeInTheDocument();
     expect(barra.getByRole('button', { name: 'Ajustar largura das colunas ao conteúdo' })).toBeInTheDocument();
-    expect(barra.getByRole('button', { name: /Ordem na Planta/ })).toBeInTheDocument();
-    for (const nome of [/^Exportar$/, /Gerar a partir dos pavimentos/, /Gerar em série/, /Nova unidade/]) {
+    expect(barra.getByRole('button', { name: /^Planta/ })).toBeInTheDocument();
+    for (const nome of [/^Exportar$/, /Gerar dos pavimentos/, /Gerar em série/, /Nova unidade/]) {
       expect(barra.getByRole('button', { name: nome })).toBeInTheDocument();
     }
     const cabecalhos = screen.getAllByRole('columnheader').map(th => th.textContent ?? '');

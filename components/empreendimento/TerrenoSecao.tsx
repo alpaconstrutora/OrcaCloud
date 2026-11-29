@@ -87,7 +87,7 @@ const inputCls = 'w-full h-9 px-3 bg-white border border-gray-200 rounded-[6px] 
 const selectCls = inputCls.replace(' read-only:bg-gray-50 read-only:cursor-not-allowed', '');
 const MOTIVO_DA_TRAVA = 'Vem da Planta Inteligente — altere no desenho da Planta.';
 const rotuloCls = 'text-xs font-semibold text-slate-500';
-const blocoCls = 'rounded-[10px] border border-gray-200 bg-white p-5 space-y-4';
+const blocoCls = 'rounded-[10px] border border-gray-200 bg-white p-3 space-y-3';
 
 export const TerrenoSecao: React.FC<Props> = ({ empreendimentoId, empreendimento, onTerrenoSaved, onSalvo, somenteLeitura }) => {
   const travado = !!somenteLeitura;

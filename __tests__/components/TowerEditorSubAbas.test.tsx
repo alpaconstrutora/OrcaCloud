@@ -98,7 +98,7 @@ describe('Torres & Unidades › sub-abas', () => {
     fireEvent.click(aba(/Unidades/));
     const secao = await screen.findByTestId('secao-unidades');
     // Os 2 pavimentos da Torre A (4 un. cada) — antes só existiam depois de abrir o card da torre.
-    expect(await within(secao).findByRole('button', { name: /Gerar a partir dos pavimentos \(8\)/ })).not.toBeDisabled();
+    expect(await within(secao).findByRole('button', { name: /Gerar dos pavimentos \(8\)/ })).not.toBeDisabled();
     expect(await within(secao).findByText('201')).toBeInTheDocument();
     const seletor = within(screen.getByTestId('seletor-de-torre'));
     expect(seletor.getByRole('button', { name: 'Torre A · 3' })).toHaveAttribute('aria-pressed', 'true');
@@ -116,7 +116,8 @@ describe('Torres & Unidades › sub-abas', () => {
     expect(screen.queryByTestId('total-geral')).not.toBeInTheDocument();
     fireEvent.click(aba(/Unidades/));
     const total = await screen.findByTestId('total-geral');
-    expect(total).toHaveTextContent('Total geral (2 torres)');
+    // Dashcards compactos desde 29/11/2026 (KpiCard xs: rótulo e valor lado a lado).
+    expect(total).toHaveTextContent('Total geral2 torres');
     expect(total).toHaveTextContent('Unidades4');
     // Acima da tabela de unidades (guia §6.14): vem antes no documento.
     // O total vem do pai (já carregado); a tabela, do UnitEditor, que ainda carrega — esperar por ela (na CI, mais
@@ -136,8 +137,8 @@ describe('Torres & Unidades › sub-abas', () => {
     await screen.findByTestId('secao-unidades');
     // Na barra única da tabela desde 29/11/2026.
     const barra = await screen.findByTestId('barra-de-unidades');
-    expect(within(barra).getByRole('button', { name: /^Exportar$/ })).toBeEnabled();
-    fireEvent.click(within(barra).getByRole('button', { name: /^Importar$/ }));
+    expect(within(barra).getByRole('button', { name: 'Exportar planilha' })).toBeEnabled();
+    fireEvent.click(within(barra).getByRole('button', { name: 'Importar planilha' }));
     expect(await screen.findByText('Importar unidades')).toBeInTheDocument();
   });
 

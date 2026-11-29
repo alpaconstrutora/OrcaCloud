@@ -128,6 +128,16 @@ describe('Torres & Unidades › sub-abas', () => {
     expect(total.compareDocumentPosition(tabela) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
   });
 
+  it('Unidades: Exportar/Importar planilha do empreendimento inteiro (28/11/2026)', async () => {
+    montar();
+    await waitFor(() => expect(aba(/Unidades/)).toHaveTextContent('4'));
+    fireEvent.click(aba(/Unidades/));
+    await screen.findByTestId('secao-unidades');
+    expect(screen.getByRole('button', { name: /Exportar planilha/ })).toBeEnabled();
+    fireEvent.click(screen.getByRole('button', { name: /Importar planilha/ }));
+    expect(await screen.findByText('Importar unidades')).toBeInTheDocument();
+  });
+
   it('Vista da janela segue a torre escolhida', async () => {
     montar();
     await waitFor(() => expect(aba(/Vista da janela/)).toBeInTheDocument());

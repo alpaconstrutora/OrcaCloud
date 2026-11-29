@@ -16,6 +16,8 @@ const svc = vi.hoisted(() => ({
 }));
 vi.mock('../../services/empreendimentoService', () => ({ empreendimentoService: svc }));
 vi.mock('../../components/ui/confirm', () => ({ useConfirm: () => vi.fn(async () => true) }));
+const salvar = vi.hoisted(() => vi.fn());
+vi.mock('file-saver', () => ({ saveAs: salvar }));
 
 import { AreasComunsSecao } from '../../components/empreendimento/AreasComunsSecao';
 
@@ -86,6 +88,15 @@ describe('Áreas comuns', () => {
     expect(svc.updateUnit).toHaveBeenCalledWith('101', { common_area: 15, total_area: 65 });
     expect(svc.updateUnit).toHaveBeenCalledWith('102', { common_area: 15, total_area: 65 });
     await waitFor(() => expect(onUnidades).toHaveBeenCalledWith(expect.arrayContaining([expect.objectContaining({ id: '101', common_area: 15 })])));
+  });
+
+  it('Exportar baixa a planilha das áreas comuns; Importar abre o painel', async () => {
+    montar();
+    await screen.findByText('Hall');
+    fireEvent.click(screen.getByRole('button', { name: /^Exportar$/ }));
+    await waitFor(() => expect(salvar).toHaveBeenCalledWith(expect.any(Blob), 'areas-comuns.xlsx'));
+    fireEvent.click(screen.getByRole('button', { name: /^Importar$/ }));
+    expect(await screen.findByText('Importar áreas comuns')).toBeInTheDocument();
   });
 
   it('sem área com metragem, o rateio fica desligado e diz por quê', async () => {

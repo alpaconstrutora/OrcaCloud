@@ -7,7 +7,8 @@
 // continua editável à mão na aba Unidades (decisão do usuário: "as duas opções manualmente e rateio automatico").
 // Substitui o CommonAreaEditor, que nunca foi montado em tela nenhuma.
 import React from 'react';
-import { Plus, Loader2, Trees, ArrowLeftRight, ArrowUpDown, Layers, Users, Split, AlertCircle } from 'lucide-react';
+import { Plus, Loader2, Trees, ArrowLeftRight, ArrowUpDown, Layers, Users, Split, AlertCircle, Download, Upload } from 'lucide-react';
+import { saveAs } from 'file-saver';
 import StandardTable, { type StandardTableColumn } from '../ui/StandardTable';
 import ActionIconButton from '../ui/ActionIconButton';
 import Button from '../ui/Button';
@@ -18,6 +19,12 @@ import { useToast } from '../../hooks/useToast';
 import { useUnsavedChanges } from '../../hooks/useUnsavedChanges';
 import { empreendimentoService } from '../../services/empreendimentoService';
 import { CABECALHO_TABELA } from '../ui/cabecalhoDeTabela';
+import ImportarPlanilhaSheet from './ImportarPlanilhaSheet';
+import { gerarPlanilha, lerPlanilha } from '../../utils/planilhaXlsx';
+import {
+  ABA_AREAS_COMUNS, COLUNAS_AREAS_COMUNS, INSTRUCOES_AREAS_COMUNS, linhasDaExportacaoDeAreasComuns, planejarAreasComuns,
+  type GravacaoDeAreaComum,
+} from '../../utils/empreendimentoAreasComunsPlanilha';
 import {
   ATALHOS_DE_AREA_COMUM, CATEGORIAS_DE_AREA_COMUM, areaTotalDaAreaComum, ratearAreasComuns, repeticoesDaAreaComum, rotuloDaCategoria,
   type Rateio,
@@ -34,6 +41,8 @@ interface Props {
   /** Unidades gravadas pelo rateio — o pai atualiza a lista (total geral da aba Unidades). */
   onUnidadesAtualizadas: (unidades: EmpreendimentoUnit[]) => void;
   somenteLeitura?: string;
+  /** Nome do arquivo exportado (o nome do empreendimento). */
+  nomeDoEmpreendimento?: string;
 }
 
 const COLUNAS: StandardTableColumn[] = [
@@ -61,7 +70,7 @@ const lerArea = (s: string): number | null | false => {
   return Number.isFinite(n) && n >= 0 ? n : false;
 };
 
-export const AreasComunsSecao: React.FC<Props> = ({ empreendimentoId, towers, floorsByTower, unitsByTower, onUnidadesAtualizadas, somenteLeitura }) => {
+export const AreasComunsSecao: React.FC<Props> = ({ empreendimentoId, towers, floorsByTower, unitsByTower, onUnidadesAtualizadas, somenteLeitura, nomeDoEmpreendimento }) => {
   const travado = !!somenteLeitura;
   const confirm = useConfirm();
   const { showToast } = useToast();
@@ -245,8 +254,35 @@ export const AreasComunsSecao: React.FC<Props> = ({ empreendimentoId, towers, fl
     }
   };
 
+  // ── Planilha Excel (28/11/2026, docs/planos/2026-11-28-planilha-unidades-e-areas-comuns.md) ─────────
+  const [importando, setImportando] = React.useState(false);
+  const exportar = async () => {
+    try {
+      const blob = await gerarPlanilha({
+        aba: ABA_AREAS_COMUNS, colunas: COLUNAS_AREAS_COMUNS, instrucoes: INSTRUCOES_AREAS_COMUNS,
+        linhas: linhasDaExportacaoDeAreasComuns(areas, towers, pavimentos),
+      });
+      saveAs(blob, `areas-comuns${nomeDoEmpreendimento ? `-${nomeDoEmpreendimento}` : ''}.xlsx`);
+    } catch (err: any) {
+      showToast(`Não foi possível exportar: ${err?.message ?? err}`, 'error');
+    }
+  };
+  const gravarDaPlanilha = (g: GravacaoDeAreaComum) => (g.tipo === 'criar'
+    ? empreendimentoService.createCommonArea(g.dados)
+    : empreendimentoService.updateCommonArea(g.areaId, g.dados));
+
   const toolbarRight = (
     <div className="flex items-center gap-2">
+      <Button type="button" variant="secondary" size="sm" onClick={() => void exportar()} title="Baixar as áreas comuns numa planilha Excel">
+        <Download className="w-3.5 h-3.5" />
+        Exportar
+      </Button>
+      <span className="inline-flex" title={somenteLeitura ?? 'Cadastrar ou atualizar áreas comuns por planilha Excel'}>
+        <Button type="button" variant="secondary" size="sm" disabled={travado} onClick={() => setImportando(true)}>
+          <Upload className="w-3.5 h-3.5" />
+          Importar
+        </Button>
+      </span>
       <span className="inline-flex" title={motivoSemRateio}>
         <Button type="button" variant="secondary" size="sm" disabled={!!motivoSemRateio} onClick={abrirRateio}>
           <Split className="w-3.5 h-3.5" />
@@ -335,6 +371,24 @@ export const AreasComunsSecao: React.FC<Props> = ({ empreendimentoId, towers, fl
           }}
         />
       )}
+
+      <ImportarPlanilhaSheet<GravacaoDeAreaComum>
+        open={importando}
+        onClose={() => setImportando(false)}
+        titulo="Importar áreas comuns"
+        descricao="Uma linha por área comum: Torre em branco = empreendimento; Pavimento = nome do pavimento da torre."
+        arquivoModelo="modelo-areas-comuns.xlsx"
+        gerarModelo={() => gerarPlanilha({ aba: ABA_AREAS_COMUNS, colunas: COLUNAS_AREAS_COMUNS, linhas: [], instrucoes: INSTRUCOES_AREAS_COMUNS })}
+        planejar={async dados => {
+          const { linhas, erro } = await lerPlanilha(dados, ABA_AREAS_COMUNS);
+          if (erro) return { plano: [], erro };
+          return planejarAreasComuns({ linhas, empreendimentoId, areas, torres: towers, pavimentosPorTorre: floorsByTower });
+        }}
+        identificacao={[{ rotulo: 'Torre', largura: 110 }, { rotulo: 'Pavimento', largura: 100 }, { rotulo: 'Nome', largura: 130 }]}
+        gravar={gravarDaPlanilha}
+        onImportado={() => void load()}
+        storageKey="empreendimento:areasComuns:importacao"
+      />
 
       {/* Criar / editar */}
       <Sheet open={!!editando} onClose={fechar} size="md" dirty={pendencia.dirty}>

@@ -132,9 +132,18 @@ Cada achado da avaliação tem item. Nada fica só na conversa.
 
 ## Itens
 
-Status em 29/11/2026: **20 de 30 fechados** (2, 3, 4, 6–16, 18–20, 22–24) (em 29/11: 15, 18, 20, 22, 23 e 24; o 15 com deploy da Edge e limpeza pendentes). Antes: 2, 3, 4 (PR #815); no lote 1 (PR #825), 8, 9, 10, 12, 13, 14 e 19;
-no lote 2 (PR #828), 6 e 11; com o SQL aplicado em 28/11, 7 e 16. O item 23 tem a parte do avanço resolvida
-(medido do planejamento); falta a origem das unidades e do status.
+Status em 29/11/2026 (fim do dia): **21 de 30 fechados** — 2, 3, 4, 6–16, 18–20, 22–24.
+- PR #815: 2, 3, 4 · lote 1 (PR #825): 8, 9, 10, 12, 13, 14, 19 · lote 2 (PR #828): 6, 11 · SQL de 28/11 (PR #830):
+  7, 16 e o avanço medido do 23 · investigações (PR #831, bf478e7): 15, 18, 20, 22, 23, 24 — o 15 fechado com a
+  Edge publicada e o dado duplicado apagado.
+- Achado no item 30 e corrigido: "Configurar abas visíveis do investidor" (PRs #833, #835, #838 — ver item 30).
+- **Abertos (9):** 1 e 5 (dados do usuário); 17 (texto do aviso de risco); 21, 25, 26, 27, 28 (decisões); 29 (sessão
+  do tour); 30 (pontos 2 e 3 com o usuário).
+- **Decisões soltas, fora dos itens:** (a) tirar a caixa alta do `StatusPill`/`Th` do portal (§24 do guia — vale para
+  todos os portais); (b) apagar o comunicado 05/2026 que sobrou (f18e9ebb, sem relatório, não mostra botão); (c) os
+  dois PDFs dos relatórios apagados seguem no storage.
+- **Fora do plano, registrado:** o padrão `obraProgress: 5.4`/`obraPhase` de `constants.ts` continua sendo gravado em
+  obra nova e lido pelo Portal do Cliente.
 
 Legenda: ✅ feito · 🔧 código, sem depender do usuário · 🔍 investigar antes · ⏳ depende do usuário.
 
@@ -389,7 +398,7 @@ função (`supabase functions deploy investor-monthly-reports`, que o usuário r
 **Publicada:** 28/11/2026, o usuário rodou o deploy da pasta da frente em origin/main (3acaa7b): "Deployed Functions
 … investor-monthly-reports" (subiram `index.ts`, `utils/relatorioMensalDoInvestidor.ts`, `_shared/auth.ts`).
 
-### 15. Comunicado mensal duplicado — ✅ causa achada e corrigida (29/11); ⏳ deploy da Edge e limpeza do dado antigo
+### 15. Comunicado mensal duplicado — ✅ feito (PR #831 + Edge publicada + dado apagado, 29/11)
 
 **O que muda:** descobrir por que "Relatório Mensal — 05/2026" chegou ao Tiago duas vezes, de duas organizações
 (`PortalAnnouncements.tsx:107` mostra a organização quando há várias). Hipóteses a conferir (não conferidas): o
@@ -414,6 +423,10 @@ comunicado já saiu), usada pelo botão e pela Edge: gerar de novo pula esses in
 o botão diz quantos já tinham. Teste: `__tests__/relatorioMensalDoInvestidor.test.ts` (item 15).
 **Pendente:** (a) deploy da Edge `investor-monthly-reports` (usuário); (b) dado antigo — um dos dois comunicados
 05/2026 da Alpa (e os dois relatórios sem destinatário) só sai com autorização (escrita no banco).
+**Fecho (29/11):** (a) Edge publicada pelo usuário com o código do PR #831 (merge bf478e7, produção conferida);
+(b) com o "sim" do usuário, apagados o comunicado duplicado a4a8d0f6 e os relatórios sem destinatário f272e6b8 e
+647a510e (cópia guardada antes de apagar). Sobra o comunicado 05/2026 f18e9ebb — sem relatório, não mostra botão;
+apagar ou não é decisão do usuário. Os dois PDFs no storage não foram apagados.
 
 ### 16. Acompanhamento diz de quando são os dados — ✅ feito (PR #828 + SQL aplicado em 28/11)
 
@@ -617,13 +630,24 @@ console sem erro desde o carregamento.
 
 **Como sei que terminou:** cada uma das quatro com resultado registrado aqui; o que falhar vira item.
 
+**Andamento (29/11):**
+- ✅ Link do Tiago (telas + "Baixar relatório (PDF)") — conferido pelo usuário ("1. feito").
+- ⏳ "Tenho interesse" com investidor de teste e login por e-mail — o usuário faz ("2 e 3 eu vou fazer").
+- ⏳ Console desde o carregamento no link — não conferido por mim (o token do investidor não fica comigo).
+- **Achado: "Configurar abas visíveis do investidor" não funcionava** (usuário, 29/11). Gravar sempre gravou — o
+  banco batia com o painel. Duas causas: (1) o modal central tinha 1.073 px numa tela de 911 e não rolava → painel
+  lateral com rolagem, igual ao do Portal do Cliente (PR #833; nome da aba inteiro, PR #835); (2) a regra do item 4
+  ESCONDIA as abas da carteira de quem não investiu, por cima da marcação ("Marquei todos e só aparecem simulador,
+  oportunidades, documentos, comunicados e relatórios") → aba marcada aparece; sem carteira só abre em
+  Oportunidades (PR #838, 95f7227, no ar desde 7382b6b). Falta o usuário confirmar no link do Tiago.
+
 ## Ordem proposta
 
 1. **Primeira impressão (código, sem depender de você):** lote 1 = 8, 9, 10, 12, 13, 14, 19 ✅; lote 2 = 6 (sem a
    frase, se ela ainda não tiver fonte) e 11; com migration autorizada: 7 e 16.
 2. **Investigar e registrar a causa:** 15, 23, 22, 24, 18, 20.
 3. **Com as suas respostas:** 1, 5, 25, 21, 26, 28, 17 (texto final), 27.
-4. **Por último:** 30, já com a versão nova publicada.
+4. **Por último:** 30, já com a versão nova publicada. (Em 29/11: 1 de 4 conferido; ver o item.)
 
 ## Verificação
 

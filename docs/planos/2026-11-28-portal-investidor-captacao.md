@@ -142,17 +142,21 @@ Cada achado da avaliação tem item. Nada fica só na conversa.
 
 ## Itens
 
-Status em 29/11/2026 (noite): **21 de 34 fechados** — 2, 3, 4, 6–16, 18–20, 22–24, 27 (o 27 virou os itens 31–34; até aqui a contagem
-dizia 21 com 20 itens na lista — eram 20).
-PR #846 (13c458e): 17 (falta o texto final do jurídico) e 25 (migration aplicada; falta conferir no link). PR das
-respostas de 29/11 à noite: 21, 26 e 28 em código, com migration a aplicar ANTES do merge.
+Status em 29/11/2026 (fim da noite): **23 de 34 fechados** — 2, 3, 4, 6–16, 18–25, 27 (o 27 virou os itens 31–34; até a revisão de 29/11 a contagem dizia 21 com 20 itens na lista).
+- Decisões de 29/11 no ar: PR #846 (13c458e) — 17, 25 e a caixa alta; PR #848 (5c12f1d) — 21, 26, 28. As duas
+  migrations (`aplicar_20271129990000`, `aplicar_20271129991000`) aplicadas com o "sim" do usuário e conferidas no
+  banco (colunas, tabela `investor_portal_acessos` com RLS, permissões das funções iguais).
+- Conferido pelo usuário no link do Tiago (print de 29/11): "Garden Cambuhy" na lista, "válido até 08/02/2027" no
+  topo, selos e cabeçalhos sem caixa alta, e só as três abas marcadas (Resumo, Oportunidades, Comunicados).
+- Dados do Garden preenchidos pelo usuário em 29/11 (conferido no banco): ticket mínimo R$ 500.000, WhatsApp do
+  contato e "Captação até 30/12/2026".
 - PR #815: 2, 3, 4 · lote 1 (PR #825): 8, 9, 10, 12, 13, 14, 19 · lote 2 (PR #828): 6, 11 · SQL de 28/11 (PR #830):
   7, 16 e o avanço medido do 23 · investigações (PR #831, bf478e7): 15, 18, 20, 22, 23, 24 — o 15 fechado com a
   Edge publicada e o dado duplicado apagado.
 - Achado no item 30 e corrigido: "Configurar abas visíveis do investidor" (PRs #833, #835, #838 — ver item 30).
-- **Abertos (13):** 1 e 5 (dados do usuário); 17 (texto final do jurídico); 25 (conferir no link); 21, 26, 28
-  (código pronto, migration e merge pendentes; o 28 precisa de uma SPE cadastrada — não existe nenhuma); 27 → 31–34
-  (cada um com plano próprio); 29 (sessão do tour); 30 (pontos 2 e 3 com o usuário).
+- **Abertos (11):** 1 e 5 (dados do usuário); 17 (texto final do jurídico); 26 (link vencido: falta teste/conferência
+  da tela); 28 (barra "R$ X de R$ Y" depende de cadastrar a SPE do Garden — `spe_entities` vazia); 29 (sessão do
+  tour); 30 (pontos 2 e 3 com o usuário); 31–34 (cada um com plano próprio).
 - **Decisões soltas, fechadas em 29/11:** (a) caixa alta do `StatusPill`/`Th` tirada no kit — todos os portais (item
   10); (b) comunicado 05/2026 f18e9ebb apagado; (c) os dois PDFs no storage apagados.
 - **Fora do plano, registrado:** o padrão `obraProgress: 5.4`/`obraPhase` de `constants.ts` continua sendo gravado em
@@ -174,7 +178,7 @@ Pontos a decidir/corrigir (cada um visto na tela do investidor):
   observação e, havendo, documento no Data Room;
 - 1.6 fase do Garden × obra ligada (avanço 5,4% "Fundação e Subsolo", custo realizado R$ 1.562, status
   "Viabilidade") — a obra ligada é a certa?
-- 1.7 ticket mínimo (hoje "—");
+- 1.7 ticket mínimo — ✅ R$ 500.000, cadastrado pelo usuário em 29/11 (Oportunidades › Editar);
 - 1.8 galeria: "Vista — Torre B" repetida; imagem "NG ARCHITECTS / BATHROOMS / 3 FLOORS" (direito de uso); plantas
   repetidas (Tipo 1/3/4, Tipo 7/8); falta fachada/perspectiva real do Garden;
 - 1.9 comunicados: "Relatório Mensal — 05/2026" duplicado; o mais novo é de 01/07/2026 — quais relatórios faltam;
@@ -530,7 +534,7 @@ versão congelada do estudo. O que confundia era o rótulo: o documento dizia "V
 "enviado em dd/mm/aaaa" e "a revisão mais recente liberada"; o gestor segue vendo "Versão N" e "GED". Teste:
 `DataRoomPanelPortal.test.tsx` (itens 13 e 20).
 
-### 21. Contato humano — ⏳ decisão do usuário + 🔧 código
+### 21. Contato humano — ✅ feito (PR #848 + migration, 29/11)
 
 **O que muda:** botão de contato na oportunidade (WhatsApp, agendar conversa/visita). Decidir: qual contato (do
 gestor da oportunidade? da organização?), qual canal, e onde fica cadastrado. Depois, o botão na apresentação e na
@@ -543,8 +547,9 @@ canal decidido); sem contato, o botão não aparece.
 `aplicar_20271129991000_portal_investidor_contato_prazo_acessos.sql`), campo "WhatsApp do contato" em Oportunidades ›
 Editar, e o botão "Falar no WhatsApp" na Apresentação e na linha aberta (`utils/contatoEPrazoDaOportunidade.ts`:
 número brasileiro ganha o 55; vazio ou curto, sem botão). Teste:
-`__tests__/components/PortalInvestidorContatoPrazoValidade.test.tsx`. **Falta:** aplicar a migration, merge, e
-cadastrar o WhatsApp do Garden.
+`__tests__/components/PortalInvestidorContatoPrazoValidade.test.tsx`. **Fecho (29/11):** migration aplicada, PR #848
+no ar (5c12f1d, produção conferida), WhatsApp do Garden cadastrado pelo usuário. O botão no link não foi visto em print
+— coberto pelo teste.
 
 ### 22. Curva de vendas linear e vendendo depois do repasse — ✅ investigado (29/11): premissa do estudo → item 1
 
@@ -611,7 +616,7 @@ unidades, 38 vendáveis e 5 fora da venda. A Apresentação mostra a versão (co
 o espelho de hoje (realizado, de propósito). Regra proposta: manter — cada aba diz de onde vem; a diferença some com a
 versão nova (item 1.2). Sem mudança de código.
 
-### 25. Dois nomes: "Garden 01" e "Garden Cambuhy" — ⏳ decisão do usuário (+ 🔧 se for regra)
+### 25. Dois nomes: "Garden 01" e "Garden Cambuhy" — ✅ feito (PR #846 + migration, 29/11)
 
 **O que muda:** o título da oportunidade e o nome do empreendimento aparecem misturados. Usuário decide o nome
 comercial; se a regra for "o portal mostra sempre o título da oportunidade", trocar onde o nome do empreendimento
@@ -627,9 +632,10 @@ título, agora rotulado "Título (nome interno)", e o formulário mostra "Nome n
 migration `aplicar_20271129990000_portal_investidor_nome_do_empreendimento.sql` (a `fn_oportunidade_na_vitrine`
 devolve `empreendimento_nome`/`empreendimento_codigo` em `local`). Sem a migration aplicada, o link segue mostrando o
 título (não quebra). O PDF já usava o nome do estudo ("Garden Cambuhy").
-**Falta:** aplicar a migration (autorização do usuário) e conferir no link.
+**Fecho (29/11):** migration aplicada com o "Sim, aplicar" do usuário; no print do link do Tiago a lista mostra
+"Garden Cambuhy". Detalhe, capa e simulador usam a mesma função (teste `PortalInvestidorNomeEAviso.test.tsx`).
 
-### 26. Link do investidor: validade e registro de acesso — ⏳ decisão do usuário + 🔧 código
+### 26. Link do investidor: validade e registro de acesso — 🔧 no ar (PR #848); falta conferir o link vencido
 
 **O que muda:** `investor_portal_tokens` já tem `expires_at` e `last_used_at` (`services/investorPortalTokenService.ts`).
 Decidir: prazo padrão do link de captação, se o investidor vê a validade, e se cada abertura fica registrada (hoje só
@@ -644,8 +650,11 @@ padrão: "90 dias" — é o que o banco já faz (`expires_at` default e `investo
 no login por e-mail não aparece); vencido devolve `reason: 'expired'` e a tela diz "Este link venceu em dd/mm/aaaa —
 peça um novo link a quem enviou este"; cada abertura válida grava uma linha em `investor_portal_acessos` (RLS: lê só
 quem gerencia os links da org, a mesma regra de `investor_portal_tokens`; ninguém escreve pelo cliente). Em
-Organização › Investidores › link do portal: "Aberturas do link" (as últimas 20). **Falta:** aplicar a migration,
-merge, e conferir no banco uma abertura registrada.
+Organização › Investidores › link do portal: "Aberturas do link" (as últimas 20).
+**29/11:** migration aplicada e PR #848 no ar. Conferido no banco: duas aberturas do link do Tiago registradas (16:18 e
+16:35); no print do usuário, "válido até 08/02/2027". **Falta:** o critério "link vencido é recusado com mensagem
+clara" — a RPC devolve `reason: 'expired'` e a tela tem a mensagem, mas não há teste da tela nem conferência com um
+link vencido.
 
 ### 27. Seções novas de captação — ✅ decidido (29/11): viraram os itens 31–34
 
@@ -660,7 +669,7 @@ ordem; cada uma vira item (ou plano próprio, se grande).
 Termos da oferta, Calendário de aportes, Premissas e cronograma, Produto e quem constrói → itens 31 a 34, cada um com
 plano próprio. Este item fecha quando os quatro existirem com critério (existem desde 29/11).
 
-### 28. Prazo da captação e quanto já foi captado — ⏳ decisão do usuário + 🔧 código
+### 28. Prazo da captação e quanto já foi captado — 🔧 prazo no ar (PR #848); ⏳ SPE do Garden
 
 **O que muda:** a barra de captação só aparece quando há SPE ligada (`o.captacaoReal.comSpe`); o Garden tem
 `spe_entity_id` NULL. Decidir: ligar a SPE do Garden (dado) e se a oportunidade ganha data-limite de captação
@@ -674,6 +683,9 @@ em Oportunidades › Editar, e "Captação até dd/mm/aaaa" na seção Captaçã
 com prazo). **Achado:** não existe nenhuma SPE cadastrada (`spe_entities` vazia, conferido em 29/11) — a barra "R$ X
 de R$ Y" depende de cadastrar a SPE do Garden (Investidor › SPEs) e escolhê-la na oportunidade. **Falta:** aplicar a
 migration, merge, cadastrar a SPE e o prazo do Garden.
+**29/11:** migration aplicada, PR #848 no ar, "Captação até 30/12/2026" cadastrado pelo usuário. **Falta:** cadastrar a
+SPE do Garden (Investidor › SPEs) e escolhê-la em Oportunidades › Editar › "SPE da captação" — sem isso não há barra
+"R$ X de R$ Y".
 
 ### 29. Tour e galeria pelo papel da mídia — fora deste plano (sessão do tour)
 
@@ -700,7 +712,8 @@ console sem erro desde o carregamento.
   lateral com rolagem, igual ao do Portal do Cliente (PR #833; nome da aba inteiro, PR #835); (2) a regra do item 4
   ESCONDIA as abas da carteira de quem não investiu, por cima da marcação ("Marquei todos e só aparecem simulador,
   oportunidades, documentos, comunicados e relatórios") → aba marcada aparece; sem carteira só abre em
-  Oportunidades (PR #838, 95f7227, no ar desde 7382b6b). Falta o usuário confirmar no link do Tiago.
+  Oportunidades (PR #838, 95f7227, no ar desde 7382b6b). ✅ Confirmado no print de 29/11: o link mostra exatamente
+  as abas marcadas hoje (Resumo, Oportunidades, Comunicados — conferido no banco).
 
 ### 31. Seção "Termos da oferta" no portal — ⏳ plano próprio (1ª das seções do item 27)
 
@@ -741,7 +754,7 @@ a parte some.
 1. **Primeira impressão (código, sem depender de você):** lote 1 = 8, 9, 10, 12, 13, 14, 19 ✅; lote 2 = 6 (sem a
    frase, se ela ainda não tiver fonte) e 11; com migration autorizada: 7 e 16.
 2. **Investigar e registrar a causa:** 15, 23, 22, 24, 18, 20.
-3. **Com as suas respostas:** 1, 5, 25, 21, 26, 28, 17 (texto final), 27 → 31, 32, 33, 34 (nessa ordem).
+3. **Com as suas respostas:** 1, 5, 25 ✅, 21 ✅, 26, 28, 17 (texto final), 27 ✅ → 31, 32, 33, 34 (nessa ordem).
 4. **Por último:** 30, já com a versão nova publicada. (Em 29/11: 1 de 4 conferido; ver o item.)
 
 ## Verificação

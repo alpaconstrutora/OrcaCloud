@@ -49,6 +49,8 @@ const REGUAS: ReguaCobranca[] = [
         etapas: [etapa({ id: 'c1', days_offset: -7 }), etapa({ id: 'c2', days_offset: 3 })] },
     { id: 'r-tar', organization_id: 'org-a', nome: 'Tarefas atrasadas', alvo: 'tarefa_equipe', ativa: false, destinatarios: [],
         etapas: [etapa({ id: 't1', regua_id: 'r-tar', days_offset: 3, repetir_a_cada_dias: 7 })] },
+    { id: 'r-con', organization_id: 'org-a', nome: 'Boletos de fornecedor', alvo: 'conta_pagar', ativa: true, destinatarios: ['u-ana'],
+        etapas: [etapa({ id: 'p1', regua_id: 'r-con', days_offset: -3 })] },
 ];
 
 function comPapel(role: string, permissions: Record<string, unknown> = {}, activeOrganizationId: string | null = 'org-a') {
@@ -66,7 +68,10 @@ function comPapel(role: string, permissions: Record<string, unknown> = {}, activ
     });
 }
 
-const montar = () => render(<ConfirmProvider><ReguasCobrancaSection /></ConfirmProvider>);
+// 29/11 — decisão do usuário: réguas de TAREFAS em Configurações › Rotinas automáticas; contas a pagar
+// (financeiro) em Financeiro › Cobrança automática. A mesma seção, com o tipo fixo de cada tela.
+const montar = (alvo: 'tarefa_equipe' | 'conta_pagar' = 'tarefa_equipe') =>
+    render(<ConfirmProvider><ReguasCobrancaSection alvo={alvo} /></ConfirmProvider>);
 
 describe('ReguasCobrancaSection', () => {
     beforeEach(() => {
@@ -93,12 +98,21 @@ describe('ReguasCobrancaSection', () => {
 
     // 29/11 (decisão do usuário: "Não quero regra em dois lugares"): esta lista é uma aba de
     // Financeiro › Cobrança automática; a régua de clientes tem a aba própria e não se repete aqui.
-    it('a régua de clientes não aparece nesta lista (tem a aba Clientes)', async () => {
+    it('só as réguas do tipo da tela: em tarefas, nem a de clientes nem a de contas a pagar', async () => {
         comPapel('owner');
-        montar();
+        montar('tarefa_equipe');
         await screen.findByText('Tarefas atrasadas');
         expect(screen.queryByText('Cobrança de clientes')).toBeNull();
-        expect(screen.queryByText(/Editar em Financeiro/)).toBeNull();
+        expect(screen.queryByText('Boletos de fornecedor')).toBeNull();
+        expect(screen.getByText('Réguas de tarefas')).toBeTruthy();
+    });
+
+    it('em contas a pagar: só as de contas a pagar', async () => {
+        comPapel('owner');
+        montar('conta_pagar');
+        await screen.findByText('Boletos de fornecedor');
+        expect(screen.queryByText('Tarefas atrasadas')).toBeNull();
+        expect(screen.queryByText('Cobrança de clientes')).toBeNull();
     });
 
     it('"Nova régua" grava na organização do topo, desligada, com as etapas de exemplo', async () => {
@@ -108,18 +122,15 @@ describe('ReguasCobrancaSection', () => {
         await screen.findByText('Tarefas atrasadas');
         await user.click(screen.getByRole('button', { name: 'Nova régua' }));
         const dialogo = await screen.findByRole('dialog');
-        // o alvo se escolhe no Sheet, ao criar; o nome padrão acompanha
+        // o tipo é o da tela: nada de escolher "Para quem"
+        expect(within(dialogo).queryByRole('combobox', { name: 'Para quem' })).toBeNull();
         expect((within(dialogo).getByLabelText('Nome da régua') as HTMLInputElement).value).toBe('Tarefas de equipe atrasadas');
-        await user.selectOptions(within(dialogo).getByLabelText('Para quem'), 'conta_pagar');
-        expect((within(dialogo).getByLabelText('Nome da régua') as HTMLInputElement).value).toBe('Contas a pagar');
-        // quem cria já vem marcado como destinatário (o app já sabe quem é)
-        expect((within(dialogo).getByRole('checkbox', { name: 'Ana' }) as HTMLInputElement).checked).toBe(true);
         await user.click(within(dialogo).getByRole('button', { name: 'Criar régua' }));
         await waitFor(() => expect(upsertRegua).toHaveBeenCalled());
         expect(upsertRegua.mock.calls[0][0]).toMatchObject({
-            organization_id: 'org-a', alvo: 'conta_pagar', ativa: false, nome: 'Contas a pagar', destinatarios: ['u-ana'],
+            organization_id: 'org-a', alvo: 'tarefa_equipe', ativa: false, nome: 'Tarefas de equipe atrasadas',
         });
-        await waitFor(() => expect(criarEtapasDeExemplo).toHaveBeenCalledWith({ id: 'r-nova', organization_id: 'org-a', alvo: 'conta_pagar' }));
+        await waitFor(() => expect(criarEtapasDeExemplo).toHaveBeenCalledWith({ id: 'r-nova', organization_id: 'org-a', alvo: 'tarefa_equipe' }));
         // continua aberto, agora editando a régua criada, com as etapas
         expect(await within(dialogo).findByText('Vence em 3 dias')).toBeTruthy();
         expect(within(dialogo).getByText('Vence hoje')).toBeTruthy();
@@ -153,11 +164,25 @@ describe('ReguasCobrancaSection', () => {
         expect((within(dialogo).getByRole('button', { name: 'Nova etapa' }) as HTMLButtonElement).disabled).toBe(true);
     });
 
+    it('contas a pagar: "Nova régua" já marca quem cria como destinatário', async () => {
+        comPapel('owner');
+        const user = userEvent.setup();
+        montar('conta_pagar');
+        await screen.findByText('Boletos de fornecedor');
+        await user.click(screen.getByRole('button', { name: 'Nova régua' }));
+        const dialogo = await screen.findByRole('dialog');
+        expect((within(dialogo).getByLabelText('Nome da régua') as HTMLInputElement).value).toBe('Contas a pagar');
+        expect((within(dialogo).getByRole('checkbox', { name: 'Ana' }) as HTMLInputElement).checked).toBe(true);
+        await user.click(within(dialogo).getByRole('button', { name: 'Criar régua' }));
+        await waitFor(() => expect(upsertRegua).toHaveBeenCalled());
+        expect(upsertRegua.mock.calls[0][0]).toMatchObject({ alvo: 'conta_pagar', destinatarios: ['u-ana'] });
+    });
+
     it('topo em "Todas": lê sem filtro e mostra a organização', async () => {
         comPapel('owner', {}, null);
-        listReguas.mockResolvedValue([...REGUAS, { id: 'r-b', organization_id: 'org-b', nome: 'Contas da B', alvo: 'conta_pagar', ativa: true, destinatarios: [], etapas: [] }]);
+        listReguas.mockResolvedValue([...REGUAS, { id: 'r-b', organization_id: 'org-b', nome: 'Tarefas da B', alvo: 'tarefa_equipe', ativa: true, destinatarios: [], etapas: [] }]);
         montar();
-        const linhaB = (await screen.findByText('Contas da B')).closest('tr')!;
+        const linhaB = (await screen.findByText('Tarefas da B')).closest('tr')!;
         expect(listReguas).toHaveBeenCalledWith(null);
         expect(screen.getByRole('columnheader', { name: /Organização/ })).toBeTruthy();
         expect(within(linhaB).getByText('Construtora B')).toBeTruthy();

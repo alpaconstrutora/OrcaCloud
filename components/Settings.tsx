@@ -24,6 +24,7 @@ import PortalHelpSettings from './PortalHelpSettings';
 import BrandsSettings from './settings/BrandsSettings';
 import RotinasAutomaticasSettings from './settings/RotinasAutomaticasSettings';
 import { rotinasAutomaticasService } from '../services/rotinasAutomaticasService';
+import { usePermissaoCobranca } from '../hooks/usePermissaoCobranca';
 
 type SettingsLeafId =
     | 'nomenclatura'
@@ -78,14 +79,17 @@ const SETTINGS_NAV: SettingsNavNode[] = [
 ];
 
 // Rotinas automáticas (16/11/2026) — liga/desliga os jobs do pg_cron para TODAS as
-// organizações; só superadmin vê (o banco recusa as RPCs para os demais).
+// organizações (só superadmin; o banco recusa as RPCs para os demais).
 // docs/planos/2026-11-16-rotinas-automaticas-ligar-desligar.md
+// Desde 29/11/2026 a folha também guarda as RÉGUAS DE TAREFAS (só tarefas de equipe; as financeiras ficam em
+// Financeiro › Cobrança automática — docs/planos/2026-11-29-reguas-cobranca.md): aparece para superadmin OU para quem
+// pode editar as réguas em alguma organização (utils/permissaoCobranca.ts); quem não é superadmin vê só as réguas.
 const NO_ROTINAS_AUTOMATICAS: SettingsNavNode = {
     id: 'rotinas-automaticas', label: 'Rotinas automáticas', icon: Timer, leafId: 'rotinas-automaticas',
 };
 
-function navDasConfiguracoes(ehSuperadmin: boolean): SettingsNavNode[] {
-    if (!ehSuperadmin) return SETTINGS_NAV;
+function navDasConfiguracoes(ehSuperadmin: boolean, podeEditarCobranca: boolean): SettingsNavNode[] {
+    if (!ehSuperadmin && !podeEditarCobranca) return SETTINGS_NAV;
     const depoisDe = SETTINGS_NAV.findIndex(n => n.id === 'database') + 1;
     return [...SETTINGS_NAV.slice(0, depoisDe), NO_ROTINAS_AUTOMATICAS, ...SETTINGS_NAV.slice(depoisDe)];
 }
@@ -134,7 +138,9 @@ const Settings: React.FC = () => {
         rotinasAutomaticasService.souSuperadmin().then(sim => { if (vivo) setEhSuperadmin(sim); });
         return () => { vivo = false; };
     }, []);
-    const nav = React.useMemo(() => navDasConfiguracoes(ehSuperadmin), [ehSuperadmin]);
+    const { algumaOrg: podeEditarCobranca } = usePermissaoCobranca();
+    const veRotinas = ehSuperadmin || podeEditarCobranca;
+    const nav = React.useMemo(() => navDasConfiguracoes(ehSuperadmin, podeEditarCobranca), [ehSuperadmin, podeEditarCobranca]);
     const secaoAtual = React.useMemo(() => {
         for (const node of nav) {
             if (node.leafId === activeLeaf) return node.label;
@@ -465,7 +471,7 @@ const Settings: React.FC = () => {
                 </div>
             )}
 
-            {activeLeaf === 'rotinas-automaticas' && ehSuperadmin && <RotinasAutomaticasSettings />}
+            {activeLeaf === 'rotinas-automaticas' && veRotinas && <RotinasAutomaticasSettings superadmin={ehSuperadmin} />}
             {activeLeaf === 'ajuda-portais' && <PortalHelpSettings />}
             {activeLeaf === 'cat-clientes' && <ClientCategoriesSettings />}
             {activeLeaf === 'cat-fornecedores' && <SupplierCategoriesSettings />}

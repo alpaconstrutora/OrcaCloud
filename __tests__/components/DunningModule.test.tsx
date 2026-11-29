@@ -72,6 +72,8 @@ describe('DunningModule', () => {
             { ...reguaCli, etapas: [etapa()] },
             { id: 'r-tar', organization_id: 'org-a', nome: 'Tarefas atrasadas', alvo: 'tarefa_equipe', ativa: false, destinatarios: [],
                 etapas: [etapa({ id: 't1', regua_id: 'r-tar', days_offset: 3, repetir_a_cada_dias: 7 })] },
+            { id: 'r-con', organization_id: 'org-a', nome: 'Boletos de fornecedor', alvo: 'conta_pagar', ativa: true, destinatarios: ['u1'],
+                etapas: [etapa({ id: 'p1', regua_id: 'r-con', days_offset: -3 })] },
         ]);
         listEvents.mockReset().mockResolvedValue([]);
         upsertRule.mockReset().mockImplementation(async (e: EtapaCobranca) => ({ ...e, id: e.id ?? 'nova' }));
@@ -130,20 +132,21 @@ describe('DunningModule', () => {
         expect(within(linhaMaria).getByText('sem telefone cadastrado')).toBeTruthy();
         expect(within(screen.getByText('Pedro').closest('tr')!).getByText('Na fila do WhatsApp')).toBeTruthy();
         expect(within(screen.getByText('João').closest('tr')!).getByText('E-mail')).toBeTruthy();
-        // Esta tela é o lugar de TODAS as réguas: o histórico não recorta pela de clientes.
-        expect(listEvents).toHaveBeenCalledWith('org-a', expect.not.objectContaining({ alvo: expect.anything() }));
+        // Financeiro: o histórico é das réguas financeiras (clientes e contas a pagar); tarefas não entram.
+        expect(listEvents).toHaveBeenCalledWith('org-a', expect.objectContaining({ alvos: ['titulo_receber', 'conta_pagar'] }));
     });
 
-    // 29/11 — decisão do usuário: "Não quero regra em dois lugares". As réguas de tarefas e de contas a
-    // pagar ficam aqui, numa aba; Configurações › Rotinas automáticas não as mostra mais.
-    it('aba "Tarefas e contas a pagar": lista as outras réguas, sem repetir a de clientes', async () => {
+    // 29/11 — decisão do usuário: o financeiro fica no Financeiro (clientes e contas a pagar); as réguas de
+    // TAREFAS ficam em Configurações › Rotinas automáticas ("Tarefas não tem nenhuma relação com financeiro").
+    it('aba "Contas a pagar": só as réguas de contas a pagar — tarefas não aparecem no Financeiro', async () => {
         comPapel('owner');
         const user = userEvent.setup();
         montar();
         expect(await screen.findByRole('tab', { name: 'Clientes' })).toBeTruthy();
-        await user.click(screen.getByRole('tab', { name: 'Tarefas e contas a pagar' }));
-        const linha = (await screen.findByText('Tarefas atrasadas')).closest('tr')!;
-        expect(within(linha).getByText('Tarefas de equipe')).toBeTruthy();
+        expect(screen.queryByRole('tab', { name: /Tarefas/ })).toBeNull();
+        await user.click(screen.getByRole('tab', { name: 'Contas a pagar' }));
+        expect(await screen.findByText('Boletos de fornecedor')).toBeTruthy();
+        expect(screen.queryByText('Tarefas atrasadas')).toBeNull();
         expect(screen.queryByText('Cobrança de clientes')).toBeNull();
         expect(screen.getByRole('button', { name: /Nova régua/ })).toBeTruthy();
         expect(listReguas).toHaveBeenCalledWith('org-a');

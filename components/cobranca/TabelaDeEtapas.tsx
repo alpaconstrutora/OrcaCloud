@@ -7,8 +7,8 @@ import type { EtapaCobranca } from '../../services/dunningService';
 import { resumoDaEtapa, type AlvoRegua } from '../../utils/reguaCobranca';
 
 /**
- * As etapas de uma régua de cobrança, em ordem de calendário — a mesma tabela nas duas abas de
- * Financeiro › Cobrança automática (Clientes, e o Sheet das réguas de tarefas e contas a pagar).
+ * As etapas de uma régua, em ordem de calendário — a mesma tabela em Financeiro › Cobrança automática
+ * (Clientes e Contas a pagar) e no Sheet das réguas de tarefas em Configurações › Rotinas automáticas.
  * Plano: docs/planos/2026-11-29-reguas-cobranca.md (entrega 3).
  *
  * Clicar na linha abre a etapa (§9.1); sem permissão ela abre só para ler. Excluir e ligar/desligar

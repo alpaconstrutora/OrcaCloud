@@ -1,6 +1,6 @@
 /**
  * Permissão "Cobrança automática · editar" — quem grava as réguas de cobrança e as etapas delas
- * (Financeiro › Cobrança automática, o único lugar delas).
+ * (Financeiro › Cobrança automática: clientes e contas a pagar; Configurações › Rotinas automáticas: tarefas).
  * Plano: docs/planos/2026-11-29-reguas-cobranca.md (entrega 3).
  *
  * É a MESMA conta do banco (`_cobranca_pode_editar`, migration aplicar_20271129981000), que é o

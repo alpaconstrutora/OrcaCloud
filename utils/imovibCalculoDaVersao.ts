@@ -20,6 +20,7 @@ import { IMOVIB_DEFAULTS } from '../constants/imovibDefaults';
 import { tornado, CHOQUES_PADRAO, type BarraDoTornado } from './imovibSensibilidade';
 import type { VariavelDoEstudo } from './imovibVariacoes';
 import { marcosDoEstudo, type MarcoDoEstudo } from './imovibCronograma';
+import { orcamentoPorEtapa, type EtapaDoOrcamento } from './orcamentoPorEtapa';
 import {
     fluxoAnual, dadosDosCenarios, dadosDasVendas, fatiasDoCapital,
     type AnoDoFluxo, type LinhaDoCenario, type MesDeVendas, type FatiaDoCapital,
@@ -55,6 +56,11 @@ export interface DadosDosGraficos {
     marcos: MarcoDoEstudo[];
     vendas: MesDeVendas[];
     capital: FatiaDoCapital[];
+    /**
+     * Orçamento por etapa (plano 2026-11-29-portal-investidor-premissas-orcamento-fluxo, item 2). Congelado desde
+     * 29/11/2026: versões anteriores não têm o campo, e o portal não mostra a parte do orçamento.
+     */
+    orcamento?: EtapaDoOrcamento[];
 }
 
 export interface CalculoDaVersao {
@@ -97,6 +103,7 @@ export function graficosDoEstudo(study: ImovibStudy, cenarios: ImovibScenario[])
         marcos: marcosDoEstudo(study, r),
         vendas: dadosDasVendas(r, Number(study.sales_start_month ?? IMOVIB_DEFAULTS.sales_start_month)),
         capital: fatiasDoCapital(r.capital),
+        orcamento: orcamentoPorEtapa(study.capex_items ?? [], r.capexValorPorRubrica, r.landCost, r.constCostTotal),
     };
 }
 

@@ -43,6 +43,17 @@ describe('cálculo congelado na versão', () => {
         expect(g.tornado.length).toBeGreaterThan(0);
     });
 
+    it('orçamento por etapa congelado: terreno + obra + rubricas do motor (plano 2026-11-29, item 2)', () => {
+        const d = dados();
+        const g = graficosDoEstudo(d.study, cenarios);
+        const r = computeImovibMath(d.study);
+        const rubricas = Object.values(r.capexValorPorRubrica).reduce((a, v) => a + (Number(v) || 0), 0);
+        const total = (g.orcamento ?? []).reduce((a, e) => a + e.valor, 0);
+        expect(g.orcamento!.length).toBeGreaterThan(1);
+        expect(g.orcamento![0].etapa).toBe('Terreno');
+        expect(total).toBeCloseTo(r.landCost + r.constCostTotal + rubricas, 2);
+    });
+
     it('investidor: capa e seções sem parecer; interna à parte, com parecer', () => {
         const c = calculoDaVersao(dados(), versao);
         expect(c.versaoDoCalculo).toBe(VERSAO_DO_CALCULO);

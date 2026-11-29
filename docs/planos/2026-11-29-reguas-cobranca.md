@@ -206,3 +206,13 @@ Depois, sobre a regra da cobrança automática:
   - **Catálogo:** a rotina `dunning-notifier-hourly` passa a se chamar "Réguas de cobrança".
   - **Conferência:** tsc 0; 489 testes (travas de migration, régua e Rotinas) passam.
 
+- 29/11 — **Entrega 3 (telas) pronta na branch `feat/reguas-telas`** (sem push; falta revisão, PR e conferência no navegador).
+  - **`components/cobranca/EtapaForm.tsx`** (extraído do `RuleModal`): quando (antes / no dia / depois + N), hora 0–23, canais, assunto e corpo HTML com prévia sanitizada, texto do WhatsApp (obrigatório quando marcado, com o aviso do número do ÒPURA), botões de `VARIAVEIS[alvo]` que entram no campo em que o usuário está, repetição (a cada N dias, mais X vezes ou enquanto em aberto). Editar não fecha ao salvar; criar fecha (§25).
+  - **`components/cobranca/TabelaDeEtapas.tsx`**: a mesma tabela de etapas no Financeiro e no Sheet da régua.
+  - **`utils/permissaoCobranca.ts`** (`podeEditarCobranca`, `orgsQueEditaCobranca`, `MOTIVO_SEM_EDICAO_COBRANCA`) = a regra de `_cobranca_pode_editar`; **`hooks/usePermissaoCobranca.ts`**.
+  - **`utils/reguaCobranca.ts`**: reexporta o `_shared` e traz `resumoDaEtapa`, `resumoCurtoDasEtapas`, `validarEtapa` (limites das CHECKs).
+  - **`services/dunningService.ts`**: tipos de régua/etapa/evento novos; `listReguas(org|null)`, `upsertRegua`, `deleteRegua`, `listEtapas`, `upsertEtapa`, `deleteEtapa`, `criarEtapasDeExemplo`; `listRules` lê as etapas da régua `titulo_receber`; `listEvents` aceita `null` e `alvo`. `channel` não é mais lido nem gravado.
+  - **Financeiro › Cobrança automática**: organização por `useOrgContext` (o `AppRouter` não passa mais `activeOrganizationId || ''` — catraca 25 → 24); confere a permissão; interruptor da régua de clientes; Histórico em tabela com canal e "Cliente sem contato" / "Na fila do WhatsApp".
+  - **Configurações › Rotinas automáticas**: seção "Réguas de cobrança" no topo (recolhível quando a tabela dos jobs está embaixo); a folha aparece para superadmin ou para quem edita a cobrança em alguma organização; jobs só para superadmin. A régua de clientes só aparece com o atalho para o Financeiro.
+  - **`supabase/config.toml`**: `task-alert-notifier` e `dunning-notifier` com `verify_jwt = false`.
+  - **Conferência:** tsc 0; `check-ui-standard` 0 nos 7 arquivos; 22 arquivos de teste (régua, telas, Rotinas, Settings e as travas) 169/169; build OK. Fora deste trabalho, `sindicoPortalDocumentosEdital.test.ts` falha também sem mudança nos arquivos que ele lê.

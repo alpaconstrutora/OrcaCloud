@@ -1551,9 +1551,8 @@ const AppRouter: React.FC<AppRouterProps> = (props) => {
     case 'dunning':
       return (
         <React.Suspense fallback={<div className="flex items-center justify-center py-20"><div className="w-8 h-8 border-2 border-blue-600 border-t-transparent rounded-full animate-spin" /></div>}>
-          <DunningModule
-            organizationId={activeOrganizationId || ''}
-          />
+          {/* A organização vem de useOrgContext dentro da tela (REGRA #5) — não por prop. */}
+          <DunningModule />
         </React.Suspense>
       );
 

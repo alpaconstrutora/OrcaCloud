@@ -6,12 +6,15 @@ import TableSwitch from '../ui/TableSwitch';
 import { useConfirm } from '../ui/confirm';
 import { rotinasAutomaticasService, RotinaAutomatica } from '../../services/rotinasAutomaticasService';
 import { GRUPOS_ROTINA, quandoRoda, rotinaMeta, statusDaExecucao } from '../../utils/rotinasAutomaticas';
+import ReguasCobrancaSection from './ReguasCobrancaSection';
 
 /**
  * Configurações › Rotinas automáticas — liga/desliga os jobs do pg_cron.
  * Plano: docs/planos/2026-11-16-rotinas-automaticas-ligar-desligar.md
  *
- * Só superadmin chega aqui (a folha some para os demais, e o banco recusa as duas RPCs).
+ * A folha aparece para superadmin OU para quem pode editar a cobrança automática em alguma
+ * organização (Settings.tsx). No topo, a seção "Réguas de cobrança" (docs/planos/2026-11-29-reguas-cobranca.md);
+ * a tabela dos jobs, embaixo, só para superadmin (o banco recusa as duas RPCs para os demais).
  * O interruptor mostra SEMPRE o estado devolvido pelo banco: não vira antes de gravar,
  * para nunca ficar "ligado na tela, desligado no banco". Ligar/desligar vale para todas
  * as organizações — cada rotina é um job único.
@@ -67,7 +70,10 @@ const religadaFora = (r: RotinaAutomatica) => (r.ativa && r.ultimaAlteracao && !
 
 // §6.13: o detalhe acompanha a rolagem horizontal — peça compartilhada em components/ui/DetalheVisivel.tsx.
 
-const RotinasAutomaticasSettings: React.FC = () => {
+const RotinasAutomaticasSettings: React.FC<{
+    /** Vê e liga/desliga os jobs do pg_cron. Sem isso, a folha mostra só as réguas de cobrança. */
+    superadmin: boolean;
+}> = ({ superadmin }) => {
     const confirm = useConfirm();
     const [rotinas, setRotinas] = React.useState<RotinaAutomatica[]>([]);
     const [carregando, setCarregando] = React.useState(true);
@@ -91,6 +97,8 @@ const RotinasAutomaticasSettings: React.FC = () => {
     React.useEffect(() => () => { if (timerDoAviso.current) clearTimeout(timerDoAviso.current); }, []);
 
     const carregar = React.useCallback(async () => {
+        // Os jobs são só do superadmin: para os demais nem se pergunta ao banco (as RPCs recusariam).
+        if (!superadmin) { setCarregando(false); return; }
         setCarregando(true);
         setErroDeCarga(null);
         try {
@@ -100,7 +108,7 @@ const RotinasAutomaticasSettings: React.FC = () => {
         } finally {
             setCarregando(false);
         }
-    }, []);
+    }, [superadmin]);
     React.useEffect(() => { void carregar(); }, [carregar]);
 
     // Depois de um erro ao gravar, relê sem esqueleto: se o banco gravou e só a resposta se
@@ -301,15 +309,20 @@ const RotinasAutomaticasSettings: React.FC = () => {
                 <div>
                     <h2 className="text-lg font-semibold text-gray-800">Rotinas automáticas</h2>
                     <p className="text-sm text-gray-500 mt-1">
-                        {carregando && rotinas.length === 0
-                            ? 'O que o sistema faz sozinho, em horário marcado.'
-                            : `${rotinas.length} ${rotinas.length === 1 ? 'rotina' : 'rotinas'} · ${ligadas} ${ligadas === 1 ? 'ligada' : 'ligadas'}.`}
-                        {' '}Ligar ou desligar vale para todas as organizações. Horários de Brasília.
+                        {!superadmin
+                            ? 'O que o sistema faz sozinho, em horário marcado. Aqui ficam as réguas de cobrança da sua organização.'
+                            : carregando && rotinas.length === 0
+                                ? 'O que o sistema faz sozinho, em horário marcado.'
+                                : `${rotinas.length} ${rotinas.length === 1 ? 'rotina' : 'rotinas'} · ${ligadas} ${ligadas === 1 ? 'ligada' : 'ligadas'}.`}
+                        {superadmin && ' Ligar ou desligar uma rotina vale para todas as organizações. Horários de Brasília.'}
                     </p>
                 </div>
             </div>
 
-            {erroDeCarga && (
+            {/* §6.14: a seção das réguas fica ACIMA da tabela dos jobs (recolhível quando a tabela está embaixo). */}
+            <ReguasCobrancaSection recolhivel={superadmin} />
+
+            {superadmin && erroDeCarga && (
                 <div role="alert" className="flex items-center gap-3 rounded-[10px] border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-700">
                     <AlertCircle className="w-4 h-4 shrink-0" />
                     <span className="flex-1">Não foi possível carregar as rotinas: {erroDeCarga}</span>
@@ -323,31 +336,33 @@ const RotinasAutomaticasSettings: React.FC = () => {
                 </div>
             )}
 
-            <StandardTable<RotinaAutomatica>
-                storageKey="configuracoes:rotinas-automaticas"
-                dense
-                columns={COLUMNS}
-                rows={rotinas}
-                rowKey={chaveDa}
-                loading={carregando}
-                searchText={r => { const m = metaDa(r); return `${m.nome} ${r.jobname ?? ''} ${m.oQueFaz}`; }}
-                searchPlaceholder="Buscar rotina..."
-                sortValue={sortValue}
-                renderCell={renderCell}
-                renderExpanded={renderExpanded}
-                agrupamento={{
-                    opcoes: [{ value: 'grupo', label: 'Grupo' }],
-                    chave: (_campo, r) => {
-                        const g = metaDa(r).grupo;
-                        return { key: g, label: ROTULO_DO_GRUPO[g] ?? g };
-                    },
-                    semRotulo: () => 'Sem grupo',
-                    ordem: () => ORDEM_DOS_GRUPOS,
-                    padrao: 'grupo',
-                    title: 'Agrupar as rotinas',
-                }}
-                empty={{ icon: <Timer className="w-12 h-12 text-gray-300 mx-auto mb-4" />, title: 'Nenhuma rotina encontrada' }}
-            />
+            {superadmin && (
+                <StandardTable<RotinaAutomatica>
+                    storageKey="configuracoes:rotinas-automaticas"
+                    dense
+                    columns={COLUMNS}
+                    rows={rotinas}
+                    rowKey={chaveDa}
+                    loading={carregando}
+                    searchText={r => { const m = metaDa(r); return `${m.nome} ${r.jobname ?? ''} ${m.oQueFaz}`; }}
+                    searchPlaceholder="Buscar rotina..."
+                    sortValue={sortValue}
+                    renderCell={renderCell}
+                    renderExpanded={renderExpanded}
+                    agrupamento={{
+                        opcoes: [{ value: 'grupo', label: 'Grupo' }],
+                        chave: (_campo, r) => {
+                            const g = metaDa(r).grupo;
+                            return { key: g, label: ROTULO_DO_GRUPO[g] ?? g };
+                        },
+                        semRotulo: () => 'Sem grupo',
+                        ordem: () => ORDEM_DOS_GRUPOS,
+                        padrao: 'grupo',
+                        title: 'Agrupar as rotinas',
+                    }}
+                    empty={{ icon: <Timer className="w-12 h-12 text-gray-300 mx-auto mb-4" />, title: 'Nenhuma rotina encontrada' }}
+                />
+            )}
 
             {aviso && (
                 <div

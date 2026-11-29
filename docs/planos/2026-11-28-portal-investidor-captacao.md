@@ -46,6 +46,7 @@ avaliação não estavam em item nenhum. Pedido seguinte:
 | 28/11 | "melhor fazer um plano para não ficar nada de fora" → "Posso começar pelo 1º lote?" | "sim" |
 | 28/11 | "Posso fazer o lote 2 (itens 6 e 11)?" e "Posso mexer no banco para os itens 7 e 16? Escrevo o SQL, te mostro e só aplico com o seu ok" | "1. sim 2. sim" |
 | 28/11 | SQL: trechos A (marca), B (movimento_ate) e C (tirar o avanço 5,4% padrão) — aplico os três ou só A e B? | "A, B e c, porém arrume o código do c para considerar medição" |
+| 29/11 | "Sugiro seguir pelas investigações (15, 22, 24, 18 e 20) … depois o item 30. Posso seguir?" | "sim" |
 
 ## O que a avaliação encontrou (base dos itens)
 
@@ -129,7 +130,7 @@ Cada achado da avaliação tem item. Nada fica só na conversa.
 
 ## Itens
 
-Status em 28/11/2026: **15 feitos de 30** — 2, 3, 4 (PR #815); no lote 1 (PR #825), 8, 9, 10, 12, 13, 14 e 19;
+Status em 29/11/2026: **20 de 30 fechados** (2, 3, 4, 6–16, 18–20, 22–24) (em 29/11: 15, 18, 20, 22, 23 e 24; o 15 com deploy da Edge e limpeza pendentes). Antes: 2, 3, 4 (PR #815); no lote 1 (PR #825), 8, 9, 10, 12, 13, 14 e 19;
 no lote 2 (PR #828), 6 e 11; com o SQL aplicado em 28/11, 7 e 16. O item 23 tem a parte do avanço resolvida
 (medido do planejamento); falta a origem das unidades e do status.
 
@@ -380,7 +381,7 @@ função (`supabase functions deploy investor-monthly-reports`, que o usuário r
 **Publicada:** 28/11/2026, o usuário rodou o deploy da pasta da frente em origin/main (3acaa7b): "Deployed Functions
 … investor-monthly-reports" (subiram `index.ts`, `utils/relatorioMensalDoInvestidor.ts`, `_shared/auth.ts`).
 
-### 15. Comunicado mensal duplicado por duas empresas — 🔍 investigar
+### 15. Comunicado mensal duplicado — ✅ causa achada e corrigida (29/11); ⏳ deploy da Edge e limpeza do dado antigo
 
 **O que muda:** descobrir por que "Relatório Mensal — 05/2026" chegou ao Tiago duas vezes, de duas organizações
 (`PortalAnnouncements.tsx:107` mostra a organização quando há várias). Hipóteses a conferir (não conferidas): o
@@ -394,6 +395,17 @@ cada; e qualquer investidor da org lê "o seu relatório está disponível" mesm
 
 **Como sei que terminou:** causa registrada aqui com a evidência (consulta ao banco); se código, teste que gerar o
 mesmo mês duas vezes não cria dois comunicados.
+
+**Causa (banco, 29/11):** NÃO foram duas empresas. Os dois "Relatório Mensal — 05/2026 disponível" são da MESMA
+org (Alpa), criados em 07/06/2026 às 12:55:38 e 12:59:11 — o "Gerar Agora" rodou duas vezes; há também dois
+`investor_reports` "Relatório Mensal — 05/2026" da Alpa, os dois com `investor_id` NULL (anteriores à Fase A2: o
+portal já não os mostra a ninguém). O 06/2026 é da SPE do Garden. O botão não conferia nada; a rotina do dia 1º
+pulava quem já tinha o relatório mas repetia o comunicado.
+**Correção:** `oQueJaSaiuNoMes` em `utils/relatorioMensalDoInvestidor.ts` (quem já tem o relatório do mês e se o
+comunicado já saiu), usada pelo botão e pela Edge: gerar de novo pula esses investidores e não repete o comunicado;
+o botão diz quantos já tinham. Teste: `__tests__/relatorioMensalDoInvestidor.test.ts` (item 15).
+**Pendente:** (a) deploy da Edge `investor-monthly-reports` (usuário); (b) dado antigo — um dos dois comunicados
+05/2026 da Alpa (e os dois relatórios sem destinatário) só sai com autorização (escrita no banco).
 
 ### 16. Acompanhamento diz de quando são os dados — ✅ feito (PR #828 + SQL aplicado em 28/11)
 
@@ -427,7 +439,7 @@ depende do jurídico (item 5.8).
 **Como sei que terminou:** teste: região "Aviso de risco" na Apresentação; o PDF do investidor contém o aviso
 (teste do gerador). Texto final aprovado registrado em "Decisões".
 
-### 18. Margem de segurança / ponto de equilíbrio — 🔍 investigar + 🔧 código
+### 18. Margem de segurança / ponto de equilíbrio — ✅ feito (29/11)
 
 **O que muda:** a sensibilidade (`ImovibPainelDoInvestidor.tsx:256`) já mostra que, com preço de venda 10% menor, o
 VPL vira –R$ 193 mil, sem explicar. Mostrar em uma frase quanto o preço pode cair (e o custo subir) antes do VPL
@@ -436,6 +448,14 @@ cálculo tem de entrar no motor e numa versão nova.
 
 **Como sei que terminou:** teste com os números do Garden: frase "o preço de venda pode cair até X% antes de o
 projeto render menos que a taxa mínima", com X coerente com a sensibilidade (entre 0 e 10%).
+
+**Feito (29/11):** não precisa de motor nem de versão nova. As barras do tornado congeladas na versão bastam: entre a
+base e o lado que piora, o VPL é reta (Garden: preço +10% → +R$ 844.003; −10% → −R$ 844.002). `margemDeSeguranca`
+(`utils/imovibSensibilidade.ts`) interpola SÓ dentro do choque; fora dele diz que aguenta. No cartão "Sensibilidade
+do VPL": "O preço de venda pode cair cerca de 8,4% antes de o projeto render menos que a taxa mínima." e "Mesmo com o
+custo da obra 10% maior, o projeto ainda rende acima da taxa mínima." (Garden). Teste:
+`PortalInvestidorPrimeiraImpressao.test.tsx` (item 18). A avaliação citou −R$ 193 mil a −10%; a versão congelada diz
+−R$ 137.034 (de onde veio o −193 mil não foi conferido).
 
 ### 19. Seção vazia não aparece para o investidor — ✅ feito (lote 1)
 
@@ -451,13 +471,19 @@ registrou" nem "Nenhum cenário salvo"; na pré-visualização do gestor, aparec
 `vazioVisivel={ehGestor}`. O gestor lê "O estudo não registrou riscos nesta versão. O investidor não vê esta seção
 enquanto ela estiver vazia." Teste: `PortalInvestidorPrimeiraImpressao.test.tsx` (item 19).
 
-### 20. Data Room com documento mais novo que a versão — 🔍 investigar
+### 20. Data Room com documento mais novo que a versão — ✅ feito (29/11)
 
 **O que muda:** o único documento ("Individualização das matrículas", 24/11) é posterior à versão (16/11). Conferir se
 isso confunde o investidor ou é o esperado (Data Room vive fora da versão congelada). Se for o esperado, mostrar a data
 do documento sem sugerir que faz parte da versão; senão, decidir com o usuário.
 
 **Como sei que terminou:** conclusão registrada aqui; se houver mudança de tela, teste correspondente.
+
+**Conclusão (29/11):** é o esperado — o Data Room são documentos do GED compartilhados com a oportunidade, fora da
+versão congelada do estudo. O que confundia era o rótulo: o documento dizia "Versão 1" ao lado da "Versão de
+16/11/2026" do estudo, e o rodapé dizia "versão ativa do GED" (jargão, item 13). Para o investidor: "Revisão N",
+"enviado em dd/mm/aaaa" e "a revisão mais recente liberada"; o gestor segue vendo "Versão N" e "GED". Teste:
+`DataRoomPanelPortal.test.tsx` (itens 13 e 20).
 
 ### 21. Contato humano — ⏳ decisão do usuário + 🔧 código
 
@@ -468,7 +494,7 @@ linha aberta.
 **Como sei que terminou:** decisão registrada; teste: com contato cadastrado, botão com link `https://wa.me/…` (ou o
 canal decidido); sem contato, o botão não aparece.
 
-### 22. Curva de vendas linear e vendendo depois do repasse — 🔍 investigar
+### 22. Curva de vendas linear e vendendo depois do repasse — ✅ investigado (29/11): premissa do estudo → item 1
 
 **O que muda:** a versão do Garden vende 1/36 do VGV por mês, sem pico de lançamento, e continua vendendo depois do
 repasse no mês 29. O motor tem curva `lancamento` e `vso` (`utils/imovibCurvas.ts`, `utils/imovibMotor.ts:769`):
@@ -477,7 +503,13 @@ conferir se é só a escolha do estudo (dado → item 1) ou se o motor permite v
 **Como sei que terminou:** causa registrada; se for motor, teste em `__tests__` do motor: nenhuma venda depois do
 mês de repasse (ou a regra decidida).
 
-### 23. Fase e custo realizado incoerentes — 🔍 investigar
+**Causa (versão fa58dcfb, 29/11):** `sales_curve_type` vazio → o padrão `linear` (`constants/imovibDefaults.ts`);
+vendas do mês 1 ao 36 (`sales_start_month` 1, `sales_duration_months` 36); obra do mês 6 ao 29
+(`construction_start_month` 6, 24 meses) → chaves no 29 (`handoverMonth = início + duração − 1`). Vender estoque
+pronto depois das chaves é premissa válida, não defeito do motor. Ajuste no estudo (item 1): escolher a curva
+`lancamento` (ex.: 30% nos primeiros meses) ou `vso`, e o prazo de vendas que o usuário considera real.
+
+### 23. Fase e custo realizado incoerentes — ✅ investigado (28–29/11): avanço corrigido; status → item 1.6
 
 **O que muda:** status "Viabilidade", obra com 5,4% de avanço, custo realizado R$ 1.562 de R$ 7.518.000, e o estudo
 põe a compra do terreno no mês 1. Conferir de onde vem cada número (`utils/acompanhamentoDoInvestidor.ts`): se o
@@ -509,13 +541,23 @@ Portal do Cliente (RPCs de planejamento leem `obraProgress`) — fora deste plan
 **Fica para depois:** o padrão `obraProgress: 5.4`/`obraPhase` de `constants.ts` continua sendo gravado em obra nova e
 lido pelo Portal do Cliente — fora deste plano.
 
-### 24. Unidades: versão × empreendimento — 🔍 investigar
+**Fecho (29/11):** custo realizado = real (conciliado); avanço = medido (23,8%); o status "Viabilidade" é o campo
+`status` da oportunidade, digitado pelo gestor — com a obra em andamento, é dado a corrigir (item 1.6). O "terreno no
+mês 1" do estudo × custo realizado baixo: o realizado é só o que foi conciliado na obra (R$ 1.561,65 em 10–11/2026);
+se o terreno já foi pago, o lançamento não está conciliado nessa obra — conferir com o financeiro (item 1.6).
+
+### 24. Unidades: versão × empreendimento — ✅ investigado (29/11): versão desatualizada → item 1.2
 
 **O que muda:** a Apresentação lê unidades da versão (41) e o Acompanhamento lê do empreendimento (38). Mesmo após o
 item 1, as duas fontes podem divergir de novo. Decidir a regra: o portal mostra uma fonte só, ou avisa a diferença.
 
 **Como sei que terminou:** regra registrada; teste: versão e empreendimento com contagens diferentes → o portal segue
 a regra.
+
+**Causa (29/11):** a versão (16/11) congelou 41 unidades (`unit_instances`); o espelho do empreendimento tem HOJE 43
+unidades, 38 vendáveis e 5 fora da venda. A Apresentação mostra a versão (congelada, de propósito) e o Acompanhamento
+o espelho de hoje (realizado, de propósito). Regra proposta: manter — cada aba diz de onde vem; a diferença some com a
+versão nova (item 1.2). Sem mudança de código.
 
 ### 25. Dois nomes: "Garden 01" e "Garden Cambuhy" — ⏳ decisão do usuário (+ 🔧 se for regra)
 

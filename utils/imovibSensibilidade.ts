@@ -43,6 +43,34 @@ export interface BarraDoTornado {
     perdeAMetrica: boolean;
 }
 
+/**
+ * Margem de segurança do VPL (item 18 do plano docs/planos/2026-11-28-portal-investidor-captacao.md): quanto uma
+ * premissa pode piorar antes de o VPL zerar, isto é, antes de o projeto render menos que a taxa mínima.
+ * Sai das barras do tornado JÁ CALCULADAS (as congeladas na versão), sem rodar o motor: entre a base e o lado que
+ * piora, o VPL é reta (preço e custo entram somados na receita/custo; no Garden, +10% e −10% do preço movem o VPL
+ * em R$ 844.003 e R$ 844.002). Só interpola DENTRO do choque: se o VPL não zera nele, diz só que aguenta o choque.
+ * - `zera`: zera com `pct` de piora (0 < pct ≤ choque);
+ * - `aguenta`: mesmo com o choque inteiro o VPL segue positivo;
+ * - `ja_negativo`: o VPL da base já é ≤ 0.
+ */
+export type MargemDeSeguranca =
+    | { variavel: VariavelDoEstudo; situacao: 'zera'; pct: number; choque: number; sentido: 'cai' | 'sobe' }
+    | { variavel: VariavelDoEstudo; situacao: 'aguenta'; choque: number; sentido: 'cai' | 'sobe' }
+    | { variavel: VariavelDoEstudo; situacao: 'ja_negativo' };
+
+export function margemDeSeguranca(barras: BarraDoTornado[], choques: Record<VariavelDoEstudo, number>, variavel: VariavelDoEstudo): MargemDeSeguranca | null {
+    const b = barras.find(x => x.variavel === variavel);
+    const choque = choques[variavel];
+    if (!b || !Number.isFinite(b.base) || !Number.isFinite(b.acima) || !Number.isFinite(b.abaixo) || !(choque > 0)) return null;
+    if (b.base <= 0) return { variavel, situacao: 'ja_negativo' };
+    // O lado que piora: o preço piora para baixo, o custo para cima — decide o número, não o nome.
+    const sentido: 'cai' | 'sobe' = b.abaixo <= b.acima ? 'cai' : 'sobe';
+    const pior = Math.min(b.acima, b.abaixo);
+    if (pior >= b.base) return null;   // a premissa não piora o VPL em nenhum lado: nada a dizer
+    if (pior > 0) return { variavel, situacao: 'aguenta', choque, sentido };
+    return { variavel, situacao: 'zera', pct: (choque * b.base) / (b.base - pior), choque, sentido };
+}
+
 /** Uma barra por variável, ordenadas pela amplitude (as sem métrica vão para o fim). */
 export function tornado(study: ImovibStudy, metrica: MetricaDoEstudo, choques: Choques = {}): BarraDoTornado[] {
     const base = medir(study, {}, metrica);

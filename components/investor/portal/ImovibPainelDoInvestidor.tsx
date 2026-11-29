@@ -18,6 +18,7 @@ import { useImovibMath } from '../../../hooks/useImovibMath';
 import { calcularIndicadores, textoDoPayback } from '../../../utils/imovibIndicadores';
 import { IMOVIB_DEFAULTS } from '../../../constants/imovibDefaults';
 import { estudoComPrazoDoPortal, UNIDADE_DA_VARIAVEL_POR_EXTENSO } from '../../../utils/imovibVariacoes';
+import { margemDeSeguranca, type MargemDeSeguranca } from '../../../utils/imovibSensibilidade';
 import { indicadoresDoEstudo, graficosDoEstudo } from '../../../utils/imovibCalculoDaVersao';
 import { dadosDoRelatorioDaVersao, snapshotDaVersaoPublicada, type VersaoPublicada } from '../../../utils/imovibVersoes';
 import { nomeDeArquivo } from '../../../utils/nomeDeArquivo';
@@ -162,6 +163,20 @@ interface Props {
     vazioVisivel?: boolean;
 }
 
+const NOME_DA_MARGEM: Record<string, string> = { preco: 'o preço de venda', custo_obra: 'o custo da obra' };
+const VERBO: Record<'cai' | 'sobe', [string, string]> = { cai: ['cair', 'menor'], sobe: ['subir', 'maior'] };
+/** "O preço de venda pode cair cerca de 8,4% antes de o projeto render menos que a taxa mínima." */
+export function fraseDaMargem(m: MargemDeSeguranca | null): string | null {
+    if (!m || m.situacao === 'ja_negativo') return null;
+    const nome = NOME_DA_MARGEM[m.variavel];
+    if (!nome) return null;
+    const [verbo, comparativo] = VERBO[m.sentido];
+    const Nome = nome.charAt(0).toUpperCase() + nome.slice(1);
+    return m.situacao === 'zera'
+        ? `${Nome} pode ${verbo} cerca de ${num(m.pct, 1)}% antes de o projeto render menos que a taxa mínima.`
+        : `Mesmo com ${nome} ${num(m.choque, 0)}% ${comparativo}, o projeto ainda rende acima da taxa mínima.`;
+}
+
 const ImovibPainelDoInvestidor: React.FC<Props> = ({ versaoPublicada, study, cenarios, accent = 'indigo', aviso, semTitulo = false, vazioVisivel = true }) => {
     const a = ACCENTS[accent];
     const estreita = useTelaEstreita();
@@ -181,6 +196,10 @@ const ImovibPainelDoInvestidor: React.FC<Props> = ({ versaoPublicada, study, cen
     const sim = useImovibMath(estudoSimulado, { vgvDelta: preco, costDelta: custo });
     const indSim = React.useMemo(() => calcularIndicadores(sim, tma), [sim, tma]);
     const simulando = custo !== 0 || preco !== 0 || prazo !== 0;
+    // Item 18 do plano 2026-11-28: a sensibilidade mostrava "−10% no preço → VPL negativo" sem dizer quanto cabe.
+    const margens = (['preco', 'custo_obra'] as const)
+        .map(v => fraseDaMargem(margemDeSeguranca(barras, g.choques, v)))
+        .filter((x): x is string => !!x);
     // Sem cenário salvo, o gráfico só repete o VPL do estudo: para o investidor, o cartão não aparece.
     const mostraCenarios = cenarios.length > 0 || vazioVisivel;
 
@@ -271,6 +290,11 @@ const ImovibPainelDoInvestidor: React.FC<Props> = ({ versaoPublicada, study, cen
                     {barras.length && barras[0].base != null && Number.isFinite(barras[0].base)
                         ? <GraficoTornado barras={barras} metrica="vpl" choques={g.choques} unidades={accent === 'portal' ? UNIDADE_DA_VARIAVEL_POR_EXTENSO : undefined} comLegenda larguraDosRotulos={estreita ? 120 : 200} eixoCompacto={estreita} className="h-[300px]" />
                         : <p className={`text-sm ${a.secundario}`}>Sem dados para calcular.</p>}
+                    {margens.length > 0 && (
+                        <ul aria-label="Margem de segurança" className={`mt-3 space-y-1 text-[13px] ${a.texto}`}>
+                            {margens.map(t => <li key={t}>{t}</li>)}
+                        </ul>
+                    )}
                 </Cartao>
             </div>
 

@@ -3,7 +3,7 @@ import { FileText, RefreshCw, CheckCircle2, Calendar, Download, Loader2 } from '
 import { supabase } from '../../lib/supabase';
 import { investorPortalService, InvestorReport } from '../../services/investorPortalService';
 import { generateMonthlyReportPdf } from '../../services/pdfReportService';
-import { comunicadoDoRelatorioMensal } from '../../utils/relatorioMensalDoInvestidor';
+import { comunicadoDoRelatorioMensal, oQueJaSaiuNoMes } from '../../utils/relatorioMensalDoInvestidor';
 import { investorService } from '../../services/investorService';
 import { useOrgWriteTarget } from '../../hooks/useOrgContext';
 import { abrirArquivoAssinado, BUCKET_DOCUMENTOS } from '../../lib/storageAssinado';
@@ -73,8 +73,12 @@ const MonthlyReportTrigger: React.FC<Props> = ({ organizationId: orgDoTopo }) =>
         try {
             setStep('generating');
             const investidores = await investorService.listInvestors(organizationId);
+            // Item 15 do plano 2026-11-28: clicar de novo não duplica relatório nem comunicado.
+            const jaSaiu = await oQueJaSaiuNoMes(supabase, organizationId, monthLabel);
             let gerados = 0;
+            let jaExistiam = 0;
             for (const inv of investidores as { id: string; name: string }[]) {
+                if (jaSaiu.investidores.has(inv.id)) { jaExistiam++; continue; }
                 setStep('uploading');
                 const caminho = await generateMonthlyReportPdf(organizationId, { id: inv.id, name: inv.name });
                 if (!caminho) continue;   // investidor sem obra nem lançamento nesta org
@@ -92,7 +96,7 @@ const MonthlyReportTrigger: React.FC<Props> = ({ organizationId: orgDoTopo }) =>
                 gerados++;
             }
 
-            if (gerados > 0) {
+            if (gerados > 0 && !jaSaiu.comunicado) {
                 await supabase.from('investor_announcements').insert({
                     organization_id: organizationId,
                     ...comunicadoDoRelatorioMensal(monthLabel),
@@ -103,9 +107,12 @@ const MonthlyReportTrigger: React.FC<Props> = ({ organizationId: orgDoTopo }) =>
             }
 
             setStep('done');
+            const jaTinham = jaExistiam > 0 ? ` ${jaExistiam} investidor(es) já tinham o relatório de ${monthLabel} e ficaram como estavam.` : '';
             setLastMsg(gerados > 0
-                ? `${gerados} relatório(s) gerado(s) em ${now.toLocaleString('pt-BR')}, um por investidor.`
-                : 'Nenhum investidor com obra ou lançamento nesta organização: nenhum relatório gerado.');
+                ? `${gerados} relatório(s) gerado(s) em ${now.toLocaleString('pt-BR')}, um por investidor.${jaTinham}`
+                : jaExistiam > 0
+                    ? `Nada a gerar: o relatório de ${monthLabel} já existe para ${jaExistiam} investidor(es) desta organização.`
+                    : 'Nenhum investidor com obra ou lançamento nesta organização: nenhum relatório gerado.');
             loadRecent();
         } catch (err: any) {
             console.error('Error generating report', err);

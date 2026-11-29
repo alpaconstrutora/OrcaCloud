@@ -24,6 +24,7 @@ import { diferencasDaVersaoPublicada, textoDasDiferencas, type DiferencaDaVersao
 import type { RealizadoDoInvestidor } from '../../../utils/acompanhamentoDoInvestidor';
 import { linhaDaVersao } from '../../../utils/imovibRelatorio';
 import { nomeParaOInvestidor } from '../../../utils/nomeParaOInvestidor';
+import { tipologiasDaVersao } from '../../../utils/tipologiasDaVersao';
 import ImovibPainelDoInvestidor, { BotaoDoRelatorio } from './ImovibPainelDoInvestidor';
 import DataRoomPanel from '../DataRoomPanel';
 import ListasDaVersao from './ListasDaVersao';
@@ -92,6 +93,8 @@ const PortalOportunidadeDetalhe: React.FC<Props> = ({ opportunity, portalToken, 
     const [obra, setObra] = React.useState<ObraAoVivo | null>(null);
     const op = React.useMemo(() => naVitrine(opportunity), [opportunity]);
     const fichaTecnica = (vp?.calculo?.secoes?.find(x => x.id === 'produto')?.tabelas?.[0]?.linhas ?? null) as [string, string][] | null;
+    // Item 34 do plano da captação: tipologias congeladas na versão (os blocos do snapshot).
+    const tipologias = React.useMemo(() => tipologiasDaVersao(vp?.study?.blocks as never), [vp]);
 
     React.useEffect(() => {
         if (!opportunity.id) return;
@@ -140,7 +143,7 @@ const PortalOportunidadeDetalhe: React.FC<Props> = ({ opportunity, portalToken, 
                 <PortalTabs tabs={abas} active={aba} onChange={id => onAba(id as AbaDoDetalhe)} />
                 {/* key: trocar de aba entra o conteúdo novo (portal-troca, index.css). */}
                 <div key={aba} className="p-5 portal-troca">
-                    {aba === 'apresentacao' && <ApresentacaoDaOportunidade op={op} fichaTecnica={fichaTecnica} obra={obra} />}
+                    {aba === 'apresentacao' && <ApresentacaoDaOportunidade op={op} fichaTecnica={fichaTecnica} tipologias={tipologias} obra={obra} />}
                     {aba === 'acompanhamento' && comEstudo && <PortalAcompanhamento op={op} ler={fonte.acompanhamento} />}
                     {aba === 'viabilidade' && comEstudo && (
                         carregando ? <PortalLoading label="Carregando a viabilidade..." />

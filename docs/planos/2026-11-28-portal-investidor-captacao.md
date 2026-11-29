@@ -775,13 +775,21 @@ versões novas (`graficos.orcamento`): a versão atual do Garden (16/11) não te
 Decisão minha, registrada no plano próprio: não rodar o motor no portal (regra dos números congelados, Fase 6 do
 plano 2026-11-15). Falta o usuário ver no link.
 
-### 34. Seção "Produto e quem constrói" — ⏳ plano próprio (4ª)
+### 34. Seção "Produto e quem constrói" — 🔧 código pronto (29/11, plano `2026-11-29-portal-investidor-produto-e-quem-constroi.md`); ⏳ migration e dados
 
 **O que muda:** quadro de tipologias e memorial, mapa e entorno, governança e "quem constrói" (a incorporadora e a
 construtora), lidos do Empreendimento e da Organização.
 
 **Como sei que terminou:** plano próprio; no link, a seção do Garden com tipologias, mapa e quem constrói; sem dado,
 a parte some.
+
+**29/11:** "Tipologias" (da versão congelada) e "Localização e quem constrói" (endereço + "Ver no mapa",
+incorporadora e construtora do Empreendimento) na Apresentação. **Falta:** (a) aplicar
+`aplicar_20271129993000_portal_investidor_endereco_e_construtora.sql` (com o "sim" do usuário) — sem ela o link não
+mostra a localização; (b) dados do Garden: Construtora e Incorporadora (Empreendimentos › Editar, hoje vazias), a
+coordenada do terreno (opcional: sem ela o mapa vai pelo endereço), distâncias e equipe (Oportunidades › Editar);
+(c) memorial e governança não têm campo — decisão do usuário; (d) na versão de 16/11 as 26 unidades da Torre B estão
+"Sem tipologia" (aparecem como "Tipologia não definida") — item 1.2.
 
 ## Ordem proposta
 

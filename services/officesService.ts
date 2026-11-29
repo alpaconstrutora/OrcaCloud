@@ -269,7 +269,12 @@ export const officesService = {
     return data;
   },
 
-  async createProjectFromLead(leadId: string, leadName: string, valorEstimado: number, userId: string): Promise<any> {
+  /**
+   * `organizationId`: a organização do projeto (o seletor do topo, REGRA #5). Antes o projeto nascia
+   * sem organização nenhuma e só existia pela policy antiga "Users can … their own projects" do
+   * criador — removida em 28/11; sem organização a RLS recusa o INSERT.
+   */
+  async createProjectFromLead(leadId: string, leadName: string, valorEstimado: number, userId: string, organizationId: string): Promise<any> {
     const cronogramaPadrao = [
       { id: '1', fase: 'Estudo Preliminar', item: 'Briefing inicial com cliente', completed: true, responsavel: 'Altair' },
       { id: '2', fase: 'Estudo Preliminar', item: 'Levantamento métrico in-loco', completed: true, responsavel: 'Altair' },
@@ -323,7 +328,8 @@ export const officesService = {
       .from('projects')
       .insert({
         name: leadName,
-        settings: settings,
+        organization_id: organizationId,
+        settings: { ...settings, organizationId },
         budget: []
       })
       .select()

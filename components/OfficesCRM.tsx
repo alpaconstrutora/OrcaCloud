@@ -1,5 +1,7 @@
 import React from 'react';
 import { officesService } from '../services/officesService';
+import { useOrgWriteTarget } from '../hooks/useOrgContext';
+import { useConfirm } from './ui/confirm';
 import { OfficesLead, OfficesLeadStatus } from '../types';
 import {
   DndContext, DragOverlay, PointerSensor, useSensor, useSensors,
@@ -84,8 +86,8 @@ const LeadCard: React.FC<LeadCardProps> = ({ lead, onClick, onCriarProjeto, over
       {lead.status === 'CONTRATADO' && (
         <div className="pt-2 border-t border-slate-100 flex justify-end pl-9">
           {lead.briefing?.includes('(Projeto Gerado)') ? (
-            <span className="text-[8px] font-black uppercase tracking-widest text-emerald-600 bg-emerald-50 border border-emerald-100 px-2.5 py-1 rounded-full">
-              Projeto Ativo
+            <span className="text-xs font-semibold text-emerald-700">
+              Projeto ativo
             </span>
           ) : onCriarProjeto ? (
             <button
@@ -153,6 +155,10 @@ const KanbanColumn: React.FC<KanbanColumnProps> = ({ stage, leads, onCardClick, 
 
 // ── Componente principal ──────────────────────────────────────────────────────
 const OfficesCRM: React.FC<OfficesCRMProps> = ({ userId }) => {
+  // O projeto criado a partir do lead pertence a UMA organização (REGRA #5, modo 'single'):
+  // com uma organização no topo usa ela; em "Todas" pergunta.
+  const { resolveWriteOrg, orgTargetModal } = useOrgWriteTarget();
+  const confirm = useConfirm();
   const [loading, setLoading] = React.useState(true);
   const [leads, setLeads] = React.useState<OfficesLead[]>([]);
   const [activeId, setActiveId] = React.useState<string | null>(null);
@@ -203,10 +209,13 @@ const OfficesCRM: React.FC<OfficesCRMProps> = ({ userId }) => {
   };
 
   const handleCriarProjeto = async (lead: OfficesLead) => {
-    if (!confirm(`Criar projeto para "${lead.nome_cliente}"?`)) return;
+    if (!await confirm({ title: 'Criar projeto?', message: `Criar o projeto de "${lead.nome_cliente}" com cronograma e fluxo financeiro.`, confirmLabel: 'Criar projeto' })) return;
+    const alvo = await resolveWriteOrg('single');
+    if (!alvo) { alert('Projeto não criado: escolha a organização do projeto.'); return; }
+    const organizationId = alvo.kind === 'org' ? alvo.orgId : alvo.orgIds[0];
     try {
       setLoading(true);
-      await officesService.createProjectFromLead(lead.id, lead.nome_cliente, lead.valor_estimado, userId);
+      await officesService.createProjectFromLead(lead.id, lead.nome_cliente, lead.valor_estimado, userId, organizationId);
       alert('Projeto criado! Cronograma e fluxo financeiro gerados. Veja na aba "Projetos".');
       loadLeads();
     } catch (err: any) {
@@ -248,7 +257,7 @@ const OfficesCRM: React.FC<OfficesCRMProps> = ({ userId }) => {
   };
 
   const handleDelete = async (id: string) => {
-    if (!confirm('Deletar este lead?')) return;
+    if (!await confirm({ title: 'Excluir lead?', message: 'O lead sai do funil.', variant: 'danger', confirmLabel: 'Excluir' })) return;
     try {
       setLoading(true);
       await officesService.deleteLead(id);
@@ -276,6 +285,7 @@ const OfficesCRM: React.FC<OfficesCRMProps> = ({ userId }) => {
 
   return (
     <div className="flex flex-col h-full bg-[#F3F7F9] min-h-screen pb-24">
+      {orgTargetModal}
 
       {/* ── Cabeçalho ─────────────────────────────────────────────────────── */}
       <div className="px-6 pt-6 pb-4 flex flex-col sm:flex-row sm:items-center justify-between gap-4 shrink-0">

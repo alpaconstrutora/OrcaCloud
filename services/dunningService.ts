@@ -2,7 +2,7 @@ import { supabase } from '../lib/supabase';
 import type { AlvoRegua, CanalRegua } from '../utils/reguaCobranca';
 
 /**
- * Réguas de cobrança (Financeiro › Cobrança automática e Configurações › Rotinas automáticas).
+ * Réguas de cobrança (Financeiro › Cobrança automática — o único lugar delas).
  * Plano: docs/planos/2026-11-29-reguas-cobranca.md.
  *
  * Uma RÉGUA (`dunning_reguas`) por assunto — clientes (`titulo_receber`, UMA por organização, a que o

@@ -35,7 +35,7 @@ vi.mock('../../services/dunningService', async (orig) => {
     };
 });
 
-import ReguasCobrancaSection from '../../components/settings/ReguasCobrancaSection';
+import ReguasCobrancaSection from '../../components/cobranca/ReguasCobrancaSection';
 import { ConfirmProvider } from '../../components/ui/confirm';
 import { useStore } from '../../store/useStore';
 
@@ -66,7 +66,7 @@ function comPapel(role: string, permissions: Record<string, unknown> = {}, activ
     });
 }
 
-const montar = () => render(<ConfirmProvider><ReguasCobrancaSection recolhivel={false} /></ConfirmProvider>);
+const montar = () => render(<ConfirmProvider><ReguasCobrancaSection /></ConfirmProvider>);
 
 describe('ReguasCobrancaSection', () => {
     beforeEach(() => {
@@ -91,17 +91,14 @@ describe('ReguasCobrancaSection', () => {
         expect(screen.queryByRole('columnheader', { name: /Organização/ })).toBeNull();
     });
 
-    it('régua de clientes: atalho para Financeiro, sem Sheet', async () => {
+    // 29/11 (decisão do usuário: "Não quero regra em dois lugares"): esta lista é uma aba de
+    // Financeiro › Cobrança automática; a régua de clientes tem a aba própria e não se repete aqui.
+    it('a régua de clientes não aparece nesta lista (tem a aba Clientes)', async () => {
         comPapel('owner');
-        const user = userEvent.setup();
         montar();
-        const linha = (await screen.findByText('Cobrança de clientes')).closest('tr')!;
-        expect(within(linha).getByText('Clientes (títulos a receber)')).toBeTruthy();
-        expect(within(linha).queryByRole('checkbox')).toBeNull();   // situação só leitura aqui
-        await user.click(within(linha).getByText('Cobrança de clientes'));
-        expect(screen.queryByRole('dialog')).toBeNull();
-        await user.click(within(linha).getByRole('button', { name: /Editar em Financeiro › Cobrança automática/ }));
-        expect(useStore.getState().activeView).toBe('dunning');
+        await screen.findByText('Tarefas atrasadas');
+        expect(screen.queryByText('Cobrança de clientes')).toBeNull();
+        expect(screen.queryByText(/Editar em Financeiro/)).toBeNull();
     });
 
     it('"Nova régua" grava na organização do topo, desligada, com as etapas de exemplo', async () => {

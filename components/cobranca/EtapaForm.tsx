@@ -12,8 +12,8 @@ import {
 } from '../../utils/reguaCobranca';
 
 /**
- * Formulário de UMA etapa de régua de cobrança — o mesmo em Financeiro › Cobrança automática
- * (régua de clientes) e em Configurações › Rotinas automáticas (tarefas de equipe, contas a pagar).
+ * Formulário de UMA etapa de régua de cobrança — Financeiro › Cobrança automática, nas abas
+ * Clientes e Tarefas e contas a pagar (o único lugar das réguas: decisão do usuário em 29/11).
  * Plano: docs/planos/2026-11-29-reguas-cobranca.md (entrega 3). Extraído do antigo `RuleModal`.
  *
  * "Nada fixo": dias antes / no dia / depois, qualquer hora, e-mail e/ou WhatsApp, textos com as

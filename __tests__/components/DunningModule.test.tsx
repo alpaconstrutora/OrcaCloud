@@ -17,6 +17,7 @@ import type { DunningEvent, EtapaCobranca, ReguaCobranca } from '../../services/
 
 const listRules = vi.fn();
 const listReguasDeClientes = vi.fn();
+const listReguas = vi.fn();
 const listEvents = vi.fn();
 const upsertRule = vi.fn();
 const upsertRegua = vi.fn();
@@ -28,6 +29,7 @@ vi.mock('../../services/dunningService', async (orig) => {
         dunningService: {
             listRules: (...a: unknown[]) => listRules(...a),
             listReguasDeClientes: (...a: unknown[]) => listReguasDeClientes(...a),
+            listReguas: (...a: unknown[]) => listReguas(...a),
             listEvents: (...a: unknown[]) => listEvents(...a),
             upsertRule: (...a: unknown[]) => upsertRule(...a),
             upsertRegua: (...a: unknown[]) => upsertRegua(...a),
@@ -66,6 +68,11 @@ describe('DunningModule', () => {
         localStorage.clear();
         listRules.mockReset().mockResolvedValue([etapa()]);
         listReguasDeClientes.mockReset().mockResolvedValue([reguaCli]);
+        listReguas.mockReset().mockResolvedValue([
+            { ...reguaCli, etapas: [etapa()] },
+            { id: 'r-tar', organization_id: 'org-a', nome: 'Tarefas atrasadas', alvo: 'tarefa_equipe', ativa: false, destinatarios: [],
+                etapas: [etapa({ id: 't1', regua_id: 'r-tar', days_offset: 3, repetir_a_cada_dias: 7 })] },
+        ]);
         listEvents.mockReset().mockResolvedValue([]);
         upsertRule.mockReset().mockImplementation(async (e: EtapaCobranca) => ({ ...e, id: e.id ?? 'nova' }));
         upsertRegua.mockReset();
@@ -123,6 +130,22 @@ describe('DunningModule', () => {
         expect(within(linhaMaria).getByText('sem telefone cadastrado')).toBeTruthy();
         expect(within(screen.getByText('Pedro').closest('tr')!).getByText('Na fila do WhatsApp')).toBeTruthy();
         expect(within(screen.getByText('João').closest('tr')!).getByText('E-mail')).toBeTruthy();
-        expect(listEvents).toHaveBeenCalledWith('org-a', expect.objectContaining({ alvo: 'titulo_receber' }));
+        // Esta tela é o lugar de TODAS as réguas: o histórico não recorta pela de clientes.
+        expect(listEvents).toHaveBeenCalledWith('org-a', expect.not.objectContaining({ alvo: expect.anything() }));
+    });
+
+    // 29/11 — decisão do usuário: "Não quero regra em dois lugares". As réguas de tarefas e de contas a
+    // pagar ficam aqui, numa aba; Configurações › Rotinas automáticas não as mostra mais.
+    it('aba "Tarefas e contas a pagar": lista as outras réguas, sem repetir a de clientes', async () => {
+        comPapel('owner');
+        const user = userEvent.setup();
+        montar();
+        expect(await screen.findByRole('tab', { name: 'Clientes' })).toBeTruthy();
+        await user.click(screen.getByRole('tab', { name: 'Tarefas e contas a pagar' }));
+        const linha = (await screen.findByText('Tarefas atrasadas')).closest('tr')!;
+        expect(within(linha).getByText('Tarefas de equipe')).toBeTruthy();
+        expect(screen.queryByText('Cobrança de clientes')).toBeNull();
+        expect(screen.getByRole('button', { name: /Nova régua/ })).toBeTruthy();
+        expect(listReguas).toHaveBeenCalledWith('org-a');
     });
 });

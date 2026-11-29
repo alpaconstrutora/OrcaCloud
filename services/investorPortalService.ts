@@ -132,6 +132,14 @@ export interface LocalDaOportunidade {
     /** Nome e código do empreendimento — o investidor lê o nome (utils/nomeParaOInvestidor.ts, item 25). */
     empreendimento_nome?: string | null;
     empreendimento_codigo?: string | null;
+    /** Endereço, coordenada e quem constrói, do Empreendimento (plano 2026-11-29-portal-investidor-produto-e-quem-constroi). */
+    endereco?: string | null;
+    bairro?: string | null;
+    cep?: string | null;
+    latitude?: number | null;
+    longitude?: number | null;
+    construtora?: string | null;
+    incorporadora?: string | null;
 }
 
 export type InterestRole = 'investidor' | 'arquiteto' | 'engenheiro' | 'projetista' | 'consultor' | 'outro';
@@ -247,23 +255,38 @@ async function comDinheiroDaSpe(ops: InvestorOpportunity[]): Promise<InvestorOpp
     return ops.map(o => (o.spe_entity_id ? { ...o, captacao: { ...(o.captacao ?? {}), ...(soma.get(o.spe_entity_id) ?? { chamado: 0, integralizado: 0 }), com_spe: true } } : o));
 }
 
+/** Colunas de endereço e de quem constrói do Empreendimento — a mesma forma que a vitrine do link põe em `local`. */
+interface LinhaDoEnderecoDoEmpreendimento {
+    endereco_street?: string | null; endereco_number?: string | null; endereco_neighborhood?: string | null; endereco_zip_code?: string | null;
+    terreno_latitude?: number | null; terreno_longitude?: number | null; construtora?: string | null; developer_name?: string | null;
+}
+const enderecoDoEmpreendimento = (e: LinhaDoEnderecoDoEmpreendimento): Partial<LocalDaOportunidade> => ({
+    endereco: [e.endereco_street, e.endereco_number].map(x => (x ?? '').trim()).filter(Boolean).join(', ') || null,
+    bairro: e.endereco_neighborhood ?? null,
+    cep: e.endereco_zip_code ?? null,
+    latitude: e.terreno_latitude ?? null,
+    longitude: e.terreno_longitude ?? null,
+    construtora: e.construtora ?? null,
+    incorporadora: e.developer_name ?? null,
+});
+
 async function comLocal(ops: InvestorOpportunity[]): Promise<InvestorOpportunity[]> {
     const estudos = [...new Set(ops.map(o => o.imovib_study_id).filter((x): x is string => !!x))];
     if (estudos.length === 0) return ops.map(o => ({ ...o, local: null, fotos: [] }));
     const { data, error } = await supabase
         .from('empreendimentos')
-        .select('id, organization_id, imovib_study_id, name, code, endereco_city, endereco_state, project_id, created_at')
+        .select('id, organization_id, imovib_study_id, name, code, endereco_street, endereco_number, endereco_neighborhood, endereco_zip_code, endereco_city, endereco_state, terreno_latitude, terreno_longitude, construtora, developer_name, project_id, created_at')
         .in('imovib_study_id', estudos)
         .order('created_at', { ascending: true });
     if (error) throw error;
-    const linhas = (data ?? []) as { id: string; organization_id: string; imovib_study_id: string; name: string | null; code: string | null; endereco_city: string | null; endereco_state: string | null; project_id: string | null }[];
+    const linhas = (data ?? []) as ({ id: string; organization_id: string; imovib_study_id: string; name: string | null; code: string | null; endereco_city: string | null; endereco_state: string | null; project_id: string | null } & LinhaDoEnderecoDoEmpreendimento)[];
     const escolhido = (o: InvestorOpportunity) => linhas.find(x => x.imovib_study_id === o.imovib_study_id && x.organization_id === o.organization_id);
     const fotos = await fotosDosEmpreendimentos([...new Set(ops.map(escolhido).filter(Boolean).map(e => e!.id))]);
     return ops.map(o => {
         const e = escolhido(o);
         return {
             ...o,
-            local: e ? { cidade: e.endereco_city ?? null, uf: e.endereco_state ?? null, obra_id: e.project_id ?? null, empreendimento_id: e.id, empreendimento_nome: e.name ?? null, empreendimento_codigo: e.code ?? null } : null,
+            local: e ? { cidade: e.endereco_city ?? null, uf: e.endereco_state ?? null, obra_id: e.project_id ?? null, empreendimento_id: e.id, empreendimento_nome: e.name ?? null, empreendimento_codigo: e.code ?? null, ...enderecoDoEmpreendimento(e) } : null,
             fotos: e ? fotos.get(e.id) ?? [] : [],
         };
     });

@@ -1,10 +1,12 @@
 import React from 'react';
-import { AlertTriangle, Building2, HardHat, MapPin, MessageCircle, Ruler, Users, ZoomIn } from 'lucide-react';
+import { AlertTriangle, Building2, ExternalLink, HardHat, LayoutGrid, MapPin, MessageCircle, Ruler, Users, ZoomIn } from 'lucide-react';
 import VisualizadorDeImagens from '../ui/VisualizadorDeImagens';
 import type { OportunidadeNaVitrine } from '../../utils/oportunidadeNumerosDaVersao';
 import { nomeParaOInvestidor } from '../../utils/nomeParaOInvestidor';
 import { AVISO_DE_RISCO } from '../../constants/avisoDeRisco';
 import { linkDoContato, textoDoPrazo } from '../../utils/contatoEPrazoDaOportunidade';
+import { enderecoPorExtenso, linkDoMapa, quemConstroi } from '../../utils/localizacaoDaOportunidade';
+import type { TipologiaDaVersao } from '../../utils/tipologiasDaVersao';
 import { OPPORTUNITY_STATUS_LABELS, OPPORTUNITY_TYPE_LABELS } from '../../services/investorPortalService';
 import { InvestmentSimulator, podeSimular } from './InvestmentSimulator';
 
@@ -97,14 +99,20 @@ const ApresentacaoDaOportunidade: React.FC<{
     op: OportunidadeNaVitrine;
     /** Linhas da seção Produto congelada na versão (ficha técnica). */
     fichaTecnica?: [string, string][] | null;
+    /** Tipologias congeladas na versão (utils/tipologiasDaVersao.ts) — item 34 do plano da captação. */
+    tipologias?: TipologiaDaVersao[] | null;
     /** A obra do empreendimento ao vivo (marcos e avanço); sem obra, a seção some. */
     obra?: ObraAoVivo | null;
     /** O gestor já tem o simulador na aba Viabilidade & Investimento. */
     semSimulador?: boolean;
-}> = ({ op, fichaTecnica, obra, semSimulador }) => {
+}> = ({ op, fichaTecnica, tipologias, obra, semSimulador }) => {
     const cap = op.captacaoReal;
     const contato = linkDoContato(op, nomeParaOInvestidor(op));
     const prazo = textoDoPrazo(op);
+    // Item 34 (29/11/2026): endereço, mapa e quem constrói, do Empreendimento; sem dado, a parte some.
+    const endereco = enderecoPorExtenso(op.local);
+    const mapa = linkDoMapa(op.local);
+    const construtores = quemConstroi(op.local);
     // Imagem ampliada (24/11/2026): clicar numa imagem do empreendimento abre o visualizador nela.
     const [ampliada, setAmpliada] = React.useState<number | null>(null);
     return (
@@ -172,6 +180,21 @@ const ApresentacaoDaOportunidade: React.FC<{
                 </section>
             )}
 
+            {(tipologias?.length ?? 0) > 0 && (
+                <section aria-label="Tipologias">
+                    <Titulo icon={<LayoutGrid className="w-4 h-4" />}>Tipologias</Titulo>
+                    <ul className="grid grid-cols-2 sm:grid-cols-4 gap-3">
+                        {tipologias!.map(t => (
+                            <li key={`${t.tipologia}-${t.areaPrivativa}`} className="bg-gray-50/50 border border-gray-100 rounded-[10px] p-3">
+                                <p className="text-sm font-semibold text-gray-800">{t.tipologia}</p>
+                                <p className="text-sm text-gray-700">{t.areaPrivativa.toLocaleString('pt-BR', { maximumFractionDigits: 1 })} m² privativos</p>
+                                <p className="text-xs text-gray-500">{t.unidades} {t.unidades === 1 ? 'unidade' : 'unidades'}</p>
+                            </li>
+                        ))}
+                    </ul>
+                </section>
+            )}
+
             {(op.fotos?.length ?? 0) > 0 && (
                 <section>
                     <Titulo icon={<Building2 className="w-4 h-4" />}>Imagens do empreendimento</Titulo>
@@ -210,6 +233,35 @@ const ApresentacaoDaOportunidade: React.FC<{
                             </li>
                         ))}
                     </ul>
+                </section>
+            )}
+
+            {(endereco || mapa || construtores.length > 0) && (
+                <section aria-label="Localização e quem constrói">
+                    <Titulo icon={<MapPin className="w-4 h-4" />}>Localização e quem constrói</Titulo>
+                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                        {(endereco || mapa) && (
+                            <div className="p-3 bg-gray-50/50 border border-gray-100 rounded-[10px] space-y-1.5">
+                                <p className="text-xs text-gray-500">Endereço</p>
+                                {endereco && <p className="text-sm text-gray-800">{endereco}</p>}
+                                {mapa && (
+                                    <a href={mapa} target="_blank" rel="noopener noreferrer" className="inline-flex items-center gap-1.5 text-sm font-medium text-blue-700 hover:underline">
+                                        Ver no mapa <ExternalLink className="w-3.5 h-3.5" aria-hidden="true" />
+                                    </a>
+                                )}
+                            </div>
+                        )}
+                        {construtores.length > 0 && (
+                            <dl className="p-3 bg-gray-50/50 border border-gray-100 rounded-[10px] space-y-1.5">
+                                {construtores.map(c => (
+                                    <div key={c.papel}>
+                                        <dt className="text-xs text-gray-500">{c.papel}</dt>
+                                        <dd className="text-sm text-gray-800">{c.nome}</dd>
+                                    </div>
+                                ))}
+                            </dl>
+                        )}
+                    </div>
                 </section>
             )}
 

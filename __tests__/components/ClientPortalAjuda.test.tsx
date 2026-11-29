@@ -80,8 +80,8 @@ import type { Client, ProjectSettings } from '../../types';
 
 const SETTINGS = { name: '', location: '', standard: '', cubRate: 0, area: 0, bdi: 0, ls: 0, database: '', referenceMonth: '', socialChargesMode: '', wbs: [] } as unknown as ProjectSettings;
 
-function montar(tabs: string[], extra: { isPreview?: boolean; portalToken?: string; profile?: { group: string; role: string } } = { portalToken: 'tok-cli', isPreview: true }) {
-  const cliente = { id: 'cli1', name: 'Maria Souza', email: 'maria@x.com', portalTabs: tabs } as unknown as Client;
+function montar(tabs: string[], extra: { isPreview?: boolean; portalToken?: string; profile?: { group: string; role: string }; category?: string } = { portalToken: 'tok-cli', isPreview: true }) {
+  const cliente = { id: 'cli1', name: 'Maria Souza', email: 'maria@x.com', portalTabs: tabs, category: extra.category } as unknown as Client;
   render(
     <ConfirmProvider>
       <ClientArea settings={SETTINGS} budget={[]} profile={extra.profile ?? { group: 'CLIENTE', role: '' }} clientProfile={cliente}
@@ -201,6 +201,49 @@ describe('Portal do Cliente › ajuda', () => {
     await waitFor(() => expect(getMine).toHaveBeenCalledWith('cliente', 'org1'));
     expect(getByToken).not.toHaveBeenCalled();
     expect(await painelAjuda()).toBeInTheDocument();
+  });
+});
+
+// Plano docs/planos/2026-11-29-portal-cliente-grupo-minha-compra.md, passo 5. As 6 abas do caso real.
+describe('Portal do Cliente › grupo "Minha compra" (cliente com condomínio)', () => {
+  // Documentos primeiro: o portal abre na 1ª liberada, e o UnidadeTab precisa de RPC que este mock não tem.
+  const JOSE = ['documentos', 'unidade', 'contratos', 'financeiro', 'manutencao', 'condominio'];
+  const link = (category: string) => ({ portalToken: 'tok-cli', isPreview: true, category });
+  const menu = () => document.querySelector('aside[data-tour="menu"]') as HTMLElement;
+
+  it('Venda e Condomínio: Contratos, Financeiro e Manutenção da compra ficam dentro de "Minha compra"', async () => {
+    const user = userEvent.setup();
+    montar(JOSE, link('Venda e Condomínio'));
+    await screen.findByRole('navigation', { name: 'Seções do portal' });
+    const grupo = within(menu()).getByRole('button', { name: 'Minha compra' });
+    // abre na 1ª liberada (Documentos), que não é do grupo: começa fechado
+    expect(grupo).toHaveAttribute('aria-expanded', 'false');
+    const raiz = Array.from(menu().children).map(el => el.textContent?.trim());
+    expect(raiz).toEqual(['Dados da Unidade', 'Documentos', 'Minha compra', expect.stringMatching(/^Condomínio/)]);
+    await user.click(grupo);
+    const secoes = menu().querySelector('[data-tour="grupo-negocio-secoes"]') as HTMLElement;
+    expect(within(secoes).getAllByRole('button').map(b => b.textContent?.trim())).toEqual(['Contratos', 'Financeiro', 'Manutenção']);
+    await user.click(within(secoes).getByRole('button', { name: 'Financeiro' }));
+    expect(within(secoes).getByRole('button', { name: 'Financeiro' })).toHaveAttribute('aria-current', 'page');
+  });
+
+  it('só Vendas (sem condomínio): lista simples, sem o grupo', async () => {
+    montar(['dashboard', 'contratos', 'financeiro', 'documentos'], link('Vendas'));
+    await screen.findByRole('navigation', { name: 'Seções do portal' });
+    expect(within(menu()).queryByRole('button', { name: 'Minha compra' })).not.toBeInTheDocument();
+    expect(within(menu()).getByRole('button', { name: 'Financeiro' })).toBeInTheDocument();
+  });
+
+  it('celular: a folha "Mais" traz as abas da compra sob o título "Minha compra"', async () => {
+    const user = userEvent.setup();
+    montar(JOSE, link('Venda e Condomínio'));
+    const barra = await screen.findByRole('navigation', { name: 'Seções do portal' });
+    await user.click(within(barra).getByRole('button', { name: 'Mais' }));
+    const folha = screen.getByRole('dialog', { name: 'Mais seções' });
+    const bloco = within(folha).getByRole('group', { name: 'Minha compra' });
+    expect(within(bloco).getAllByRole('button').map(b => b.textContent?.trim())).toEqual(['Manutenção']);
+    await user.click(within(bloco).getByRole('button', { name: 'Manutenção' }));
+    expect(screen.getAllByRole('heading', { level: 1 }).some(h => h.textContent === 'Minha compra › Manutenção')).toBe(true);
   });
 });
 

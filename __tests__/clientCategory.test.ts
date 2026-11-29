@@ -7,7 +7,7 @@
 import { describe, it, expect } from 'vitest';
 import {
     ehLocacao, ehCondominio, ehSindico, ehServicos, ehVendas,
-    presetDeAbas, rotuloDaCategoria,
+    presetDeAbas, rotuloDaCategoria, grupoDoNegocio,
 } from '../utils/clientCategory';
 
 describe('categorias novas de 01/09', () => {
@@ -160,5 +160,38 @@ describe('rotuloDaCategoria', () => {
 
     it('categoria alheia ao portal cai na saudação genérica', () => {
         expect(rotuloDaCategoria('Representante')).toBeNull();
+    });
+});
+
+// Plano docs/planos/2026-11-29-portal-cliente-grupo-minha-compra.md, passo 2.
+describe('grupoDoNegocio — compra/locação agrupada no menu quando há condomínio', () => {
+    // As 6 abas do caso real (José Roberto Gomes, "Venda e Condomínio", 29/11/2026).
+    const JOSE = ['unidade', 'documentos', 'contratos', 'financeiro', 'manutencao', 'condominio'];
+
+    it('Venda e Condomínio: "Minha compra" com contratos, financeiro e manutenção, na ordem do menu', () => {
+        expect(grupoDoNegocio('Venda e Condomínio', JOSE)).toEqual({ rotulo: 'Minha compra', abas: ['contratos', 'financeiro', 'manutencao'] });
+    });
+
+    it('Locação e Condominio (grafia sem acento): "Minha locação"', () => {
+        expect(grupoDoNegocio('Locação e Condominio', presetDeAbas('Locação e Condominio')!))
+            .toEqual({ rotulo: 'Minha locação', abas: ['contratos', 'financeiro', 'manutencao'] });
+    });
+
+    it('só as abas liberadas entram', () => {
+        expect(grupoDoNegocio('Venda e Condomínio', ['financeiro', 'condominio'])).toEqual({ rotulo: 'Minha compra', abas: ['financeiro'] });
+    });
+
+    it('sem condomínio não há ambiguidade: sem grupo', () => {
+        expect(grupoDoNegocio('Vendas', presetDeAbas('Vendas')!)).toBeNull();
+        expect(grupoDoNegocio('Venda e Condomínio', JOSE.filter(a => a !== 'condominio'))).toBeNull();
+    });
+
+    it('condômino puro e síndico não têm negócio de compra/locação: sem grupo', () => {
+        expect(grupoDoNegocio('Condomínio', presetDeAbas('Condomínio')!)).toBeNull();
+        expect(grupoDoNegocio('Síndico', presetDeAbas('Síndico')!)).toBeNull();
+    });
+
+    it('nenhuma aba do negócio liberada: sem grupo', () => {
+        expect(grupoDoNegocio('Venda e Condomínio', ['unidade', 'condominio'])).toBeNull();
     });
 });

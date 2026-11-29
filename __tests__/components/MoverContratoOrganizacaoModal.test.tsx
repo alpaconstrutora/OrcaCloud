@@ -87,6 +87,25 @@ describe('MoverContratoOrganizacaoModal', () => {
         expect(mover).toHaveBeenCalledWith('c1', 'org-alpa', null, null);
     });
 
+    it('com aprovações a recomeçar, avisa o que volta para aprovação no destino e deixa mover', async () => {
+        previa.mockResolvedValue({ ...PREVIA, contrato_reabre: true, titulos_reabrem: 2, etapas_recomecam: 1 });
+        montar();
+        fireEvent.change(destino(), { target: { value: 'org-alpa' } });
+        await screen.findByText(/A aprovação vale na organização em que foi dada. Em Alpa Construtora:/);
+        expect(screen.getByText('O contrato aprovado volta para aprovação.')).toBeTruthy();
+        expect(screen.getByText(/2 títulos aprovados em aberto voltam para aprovação/)).toBeTruthy();
+        expect(screen.getByText(/1 etapa de processo com aprovação em curso recomeça/)).toBeTruthy();
+        await waitFor(() => expect(botaoMover().disabled).toBe(false));
+    });
+
+    it('sem aprovações (ou antes da migration, sem os campos) não há aviso de aprovação', async () => {
+        previa.mockResolvedValue(PREVIA);
+        montar();
+        fireEvent.change(destino(), { target: { value: 'org-alpa' } });
+        await screen.findByText(/73 títulos no financeiro/);
+        expect(screen.queryByText(/A aprovação vale na organização em que foi dada/)).toBeNull();
+    });
+
     it('impedimento do banco desliga o botão com o motivo escrito', async () => {
         const msg = 'Competência fechada em Contas a Pagar: 03/2026. Reabra o fechamento antes de mover.';
         previa.mockResolvedValue({ ...PREVIA, impedimentos: [msg] });

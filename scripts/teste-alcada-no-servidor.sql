@@ -1,4 +1,15 @@
 -- scripts/teste-alcada-no-servidor.sql
+-- ⛔ SUPERADA (28/11/2026) — não usar como prova. Escrita em 18/11 para PGlite, junto da migration
+--    aplicar_20271118915100 (que nunca entrou no banco), e nunca rodada em produção. Espera regras
+--    que mudaram por decisão do usuário em 28/11 (ex.: "sobe dentro da mesma faixa: mantém
+--    APROVADO" — hoje qualquer aumento reabre) e falha por isso, com ou sem as migrations novas.
+--    As provas que valem, rodadas direto no banco depois de aplicadas:
+--      scripts/teste-docgen-aprovacao-trava.sql        (ofícios, #802)
+--      scripts/teste-alcada-guarda-financeiro.sql      (títulos, #803)
+--      scripts/teste-alcada-guarda-tabelas.sql         (demais tabelas, #816)
+--      scripts/teste-alcada-obra-organizacao.sql       (pedido × obra × empresa, #819)
+--      scripts/teste-projects-sem-policies-do-dono.sql (obras pela organização, #824)
+--    Plano: docs/planos/2026-11-28-alcada-guarda-tabelas.md ("Status final e pendências").
 -- Prova: a alçada de aprovação vale no SERVIDOR (F14, F59).
 --   • Gravação direta pela API não aprova: PATCH para APROVADO, INSERT já aprovado, passo forjado,
 --     nível rebaixado — recusados com 42501 ALCADA_NAO_PERMITE.

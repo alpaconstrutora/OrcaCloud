@@ -407,15 +407,16 @@ coberta em todas as tabelas com `approval_chain`. Não reaplicar a 915100 nem a 
 
 ### Pendências
 
-1. **Prévia de "Mover contrato de organização"** (`components/MoverContratoOrganizacaoModal.tsx`):
-   mostra quantos títulos vão junto, mas não avisa que os títulos aprovados (e o contrato e as
-   etapas com aprovação) voltam para aprovação na organização de destino — o banco faz, a tela não
-   conta antes. (Pendência de 18/11, conferida em 28/11.)
-2. **Prova antiga `scripts/teste-alcada-no-servidor.sql`** (18/11, escrita para PGlite, nunca rodada
-   em produção): falha em "sobe dentro da mesma faixa: mantém APROVADO" — com ou sem as migrations
-   novas —, porque a decisão do usuário de 28/11 mudou a regra ("qualquer aumento reabre"). As
-   provas que valem são as 5 da tabela acima. Decidir: atualizar essa prova ou marcá-la como
-   superada.
+1. ~~**Prévia de "Mover contrato de organização"** sem aviso de que o aprovado volta para
+   aprovação~~ — **feito** (frente `mover-contrato-aviso-alcada`): a prévia
+   (`previa_mover_contrato_organizacao`, migration `aplicar_20271128998500_previa_mover_contrato_aprovacoes.sql`,
+   prova `scripts/teste-previa-mover-contrato-aprovacoes.sql`) conta `titulos_reabrem`,
+   `contrato_reabre` e `etapas_recomecam`; o modal mostra o aviso âmbar
+   (`utils/moverContratoAprovacoes.ts`). De passagem, corrigido um bug que estava no ar: com
+   impedimento (org igual, ou quem pede não é administrador) a prévia quebrava com 22P02
+   ("malformed array literal", `v_impede || 'literal'`) em vez de mostrar a frase.
+2. ~~**Prova antiga `scripts/teste-alcada-no-servidor.sql`**~~ — decisão do usuário (28/11):
+   "prova antiga superada". Ganhou cabeçalho ⛔ SUPERADA apontando para as 5 provas da tabela.
 3. **Títulos só com o nome do favorecido**: dos títulos abertos aprovados, a maioria não tem
    `supplier_id`/`employee_id`/`party_id` (561 de 733 em 18/11). Vincular o cadastro a um deles
    reabre a aprovação (decisão de 18/11: não dá para provar que é o mesmo favorecido). Sem ação;

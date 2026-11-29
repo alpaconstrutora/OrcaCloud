@@ -1458,6 +1458,11 @@ export interface PreviaMoverContratoOrganizacao {
     processos: number;
     documentos: number;
     impedimentos: string[];
+    /** 28/11/2026 (aplicar_20271128998500): o que tem aprovação e recomeça no destino — a aprovação
+     *  vale na organização em que foi dada. Ausentes antes da migration (o aviso não aparece). */
+    titulos_reabrem?: number;
+    contrato_reabre?: boolean;
+    etapas_recomecam?: number;
 }
 
 export const contractService = {

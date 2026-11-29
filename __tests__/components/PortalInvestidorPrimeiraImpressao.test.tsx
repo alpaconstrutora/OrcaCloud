@@ -158,3 +158,31 @@ describe('item 16: de quando são os números do Acompanhamento', () => {
         expect(mesDoMovimento('ontem')).toBeNull();
     });
 });
+
+describe('item 18: margem de segurança da sensibilidade', () => {
+    // Barras congeladas da versão do Garden 01 (16/11/2026), choque de 10% no preço e no custo da obra.
+    const barras = [
+        { variavel: 'preco', rotulo: 'Preço', base: 706_968, acima: 1_550_971, abaixo: -137_034, pior: -137_034, melhor: 1_550_971, perdeAMetrica: false },
+        { variavel: 'custo_obra', rotulo: 'Custo da obra', base: 706_968, acima: 266_663, abaixo: 1_147_274, pior: 266_663, melhor: 1_147_274, perdeAMetrica: false },
+    ] as never;
+    const choques = { preco: 10, custo_obra: 10, terreno: 10, velocidade_vendas: 6, prazo_obra: 3, juros_financiamento: 2, indice_obra: 0.2, distrato: 5 };
+
+    it('preço: zera dentro do choque, por interpolação (cerca de 8,4%); custo: aguenta os 10%', async () => {
+        const { margemDeSeguranca } = await import('../../utils/imovibSensibilidade');
+        const { fraseDaMargem } = await import('../../components/investor/portal/ImovibPainelDoInvestidor');
+        const p = margemDeSeguranca(barras, choques, 'preco');
+        expect(p).toMatchObject({ situacao: 'zera', sentido: 'cai' });
+        expect((p as { pct: number }).pct).toBeCloseTo(8.376, 2);
+        expect(fraseDaMargem(p)).toBe('O preço de venda pode cair cerca de 8,4% antes de o projeto render menos que a taxa mínima.');
+        const c = margemDeSeguranca(barras, choques, 'custo_obra');
+        expect(c).toMatchObject({ situacao: 'aguenta', sentido: 'sobe' });
+        expect(fraseDaMargem(c)).toBe('Mesmo com o custo da obra 10% maior, o projeto ainda rende acima da taxa mínima.');
+    });
+
+    it('VPL da base já negativo: nenhuma frase de margem', async () => {
+        const { margemDeSeguranca } = await import('../../utils/imovibSensibilidade');
+        const { fraseDaMargem } = await import('../../components/investor/portal/ImovibPainelDoInvestidor');
+        const ruim = [{ variavel: 'preco', rotulo: 'Preço', base: -5, acima: 10, abaixo: -20, pior: -20, melhor: 10, perdeAMetrica: false }] as never;
+        expect(fraseDaMargem(margemDeSeguranca(ruim, choques, 'preco'))).toBeNull();
+    });
+});

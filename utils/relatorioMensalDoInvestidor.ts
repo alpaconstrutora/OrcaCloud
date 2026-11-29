@@ -98,6 +98,24 @@ export const comunicadoDoRelatorioMensal = (monthLabel: string) => ({
     body: `O seu relatório de evolução física e financeira referente a ${monthLabel} está pronto. Abra pelo botão "Abrir relatório" deste comunicado.`,
 });
 
+/**
+ * Gerar o mês de novo não duplica nada (item 15 do plano 2026-11-28-portal-investidor-captacao): em 07/06/2026 o
+ * "Gerar Agora" rodou duas vezes em 3,5 minutos e a Alpa ganhou dois "Relatório Mensal — 05/2026" (relatório e
+ * comunicado). A rotina do dia 1º já pulava quem tinha o relatório, mas repetia o comunicado; o botão não conferia
+ * nada. `db` = o cliente do Supabase de quem chama (sem import: a Edge importa este arquivo).
+ */
+export async function oQueJaSaiuNoMes(db: any, organizationId: string, monthLabel: string): Promise<{ investidores: Set<string>; comunicado: boolean }> {
+    const nome = nomeDoRelatorioMensal(monthLabel);
+    const [{ data: relatorios }, { data: comunicados }] = await Promise.all([
+        db.from('investor_reports').select('investor_id').eq('organization_id', organizationId).eq('name', nome).not('url', 'is', null),
+        db.from('investor_announcements').select('id').eq('organization_id', organizationId).eq('title', comunicadoDoRelatorioMensal(monthLabel).title).limit(1),
+    ]);
+    return {
+        investidores: new Set(((relatorios ?? []) as { investor_id: string | null }[]).map(r => r.investor_id).filter((x): x is string => !!x)),
+        comunicado: ((comunicados ?? []) as unknown[]).length > 0,
+    };
+}
+
 /** O texto que os comunicados gravados até 28/11/2026 têm, apontando para uma seção que pode não existir. */
 const CORPO_ANTIGO = /está disponível na seção Documentos do seu portal\.$/;
 

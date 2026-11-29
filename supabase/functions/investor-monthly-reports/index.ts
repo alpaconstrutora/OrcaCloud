@@ -9,6 +9,7 @@ import autoTable from "npm:jspdf-autotable@3.8.4"
 import { chamadaDeCron } from "../_shared/auth.ts"
 import {
     caminhoDoRelatorioMensal, comunicadoDoRelatorioMensal, dadosDoRelatorioMensal, desenharRelatorioMensal, mesDoRelatorio, nomeDoRelatorioMensal,
+    oQueJaSaiuNoMes,
 } from "../../../utils/relatorioMensalDoInvestidor.ts"
 
 declare const Deno: { env: { get(key: string): string | undefined } };
@@ -49,9 +50,8 @@ serve(async (req: Request) => {
     const resultado: { organizacao: string; gerados: number; jaExistiam: number; falhas: string[]; bytes?: number[] }[] = [];
     for (const [org, lista] of porOrg) {
         const r = { organizacao: org, gerados: 0, jaExistiam: 0, falhas: [] as string[] };
-        const { data: existentes } = await admin
-            .from('investor_reports').select('investor_id').eq('organization_id', org).eq('name', nome).not('url', 'is', null);
-        const jaTem = new Set(((existentes ?? []) as { investor_id: string | null }[]).map(e => e.investor_id));
+        const jaSaiu = await oQueJaSaiuNoMes(admin, org, monthLabel);
+        const jaTem = jaSaiu.investidores;
         for (const inv of lista) {
             if (jaTem.has(inv.id)) { r.jaExistiam++; continue; }
             try {
@@ -77,8 +77,8 @@ serve(async (req: Request) => {
                 r.falhas.push(inv.id);
             }
         }
-        // O comunicado só sai com arquivo pronto, um por organização e por mês.
-        if (r.gerados > 0 && !ensaio) {
+        // O comunicado só sai com arquivo pronto, UM por organização e por mês (rodar de novo não repete).
+        if (r.gerados > 0 && !ensaio && !jaSaiu.comunicado) {
             await admin.from('investor_announcements').insert({
                 organization_id: org,
                 ...comunicadoDoRelatorioMensal(monthLabel),

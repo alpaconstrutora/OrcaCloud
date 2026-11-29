@@ -221,12 +221,14 @@ const DataRoomPanel: React.FC<Props> = ({ opportunityId, isAdmin, uploadedBy, em
                                             <p className="text-sm font-medium text-gray-900 truncate">{doc.name}</p>
                                             <div className="flex items-center gap-3 mt-0.5 text-xs text-gray-500">
                                                 {doc.description && <span className="truncate">{doc.description}</span>}
-                                                {doc.version_number != null && <span className="flex-shrink-0">Versão {doc.version_number}</span>}
+                                                {/* Item 20 do plano 2026-11-28: "Versão 1" do documento, ao lado da "Versão de 16/11" do estudo, confundia o
+                                                    investidor; para ele é a revisão do arquivo. */}
+                                                {doc.version_number != null && <span className="flex-shrink-0">{gestor ? `Versão ${doc.version_number}` : `Revisão ${doc.version_number}`}</span>}
                                                 {gestor && temVersaoNova(doc) && (
                                                     <span className="flex-shrink-0 text-amber-700">Há a versão {doc.versao_atual} no GED; o investidor ainda vê a {doc.version_number}</span>
                                                 )}
                                                 {doc.file_size ? <span className="flex-shrink-0">{fmtFileSize(doc.file_size)}</span> : null}
-                                                {doc.created_at && <span className="flex-shrink-0">{new Date(doc.created_at).toLocaleDateString('pt-BR')}</span>}
+                                                {doc.created_at && <span className="flex-shrink-0">{gestor ? '' : 'enviado em '}{new Date(doc.created_at).toLocaleDateString('pt-BR')}</span>}
                                             </div>
                                         </div>
                                         <div className="flex items-center gap-1.5 flex-shrink-0">
@@ -268,7 +270,8 @@ const DataRoomPanel: React.FC<Props> = ({ opportunityId, isAdmin, uploadedBy, em
             {docs.length > 0 && (
                 <div className="flex items-center gap-2 text-xs text-gray-500 pt-2 border-t border-gray-100">
                     <CheckCircle2 className="w-3.5 h-3.5 text-emerald-600" />
-                    <span>{docs.length} documento{docs.length !== 1 ? 's' : ''} · versão ativa do GED · link de download válido por 15 minutos</span>
+                    {/* "GED" é vocabulário do gestor (item 13 do plano 2026-11-28). */}
+                    <span>{docs.length} documento{docs.length !== 1 ? 's' : ''} · {gestor ? 'versão ativa do GED' : 'a revisão mais recente liberada'} · link de download válido por 15 minutos</span>
                 </div>
             )}
         </div>

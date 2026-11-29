@@ -30,6 +30,14 @@ beforeEach(() => {
 });
 
 describe('Data Room pelo link do portal', () => {
+    it('itens 13 e 20 do plano 2026-11-28: sem "GED"; o arquivo tem "Revisão" e "enviado em", não "Versão"', async () => {
+        sb.rpc.mockResolvedValue({ data: { valid: true, documents: [{ ...doc, version_number: 2 }] }, error: null });
+        const { container } = render(<DataRoomPanel opportunityId="op1" organizationId="org" isAdmin={false} portalToken="tok" />);
+        expect(await screen.findByText('Revisão 2')).toBeTruthy();
+        expect(screen.getByText(/enviado em 10\/11\/2026/)).toBeTruthy();
+        expect(container.textContent).not.toMatch(/GED|Versão 2/);
+    });
+
     it('lista pela RPC do token e baixa pela função que assina', async () => {
         const user = userEvent.setup();
         const abrir = vi.spyOn(window, 'open').mockImplementation(() => null);

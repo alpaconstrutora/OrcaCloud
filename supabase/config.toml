@@ -537,3 +537,16 @@ verify_jwt = false
 # < 32 caracteres → 503. REGRA #7 pergunta 3: depois de publicar, provar o 401 sem header e com assinatura errada.
 [functions.whatsapp-openwa-webhook]
 verify_jwt = false
+
+# Aviso de tarefa (e-mail na hora + WhatsApp da Diretoria pelo OpenWA — docs/planos/2026-11-29-reguas-cobranca.md):
+# chamada só pelo pg_cron, a cada minuto, com o CRON_SECRET (não é JWT); o gate é `chamadaDeCron` no
+# código (REGRA #7, pergunta 3). Sem esta entrada, um `functions deploy` sem a flag religa o verify_jwt e o
+# cron passa a tomar 401 (aconteceu em 29/11/2026). Depois de publicar, provar o 401 sem header.
+[functions.task-alert-notifier]
+verify_jwt = false
+
+# Réguas de cobrança (mesmo plano): o pg_cron chama de hora em hora com o CRON_SECRET (não é JWT) e o
+# "Executar agora" da tela manda o JWT do usuário — o gate é o código (`chamadaDeCron`, ou getUser +
+# `exigirMembro` da organização do corpo). REGRA #7, pergunta 3: depois de publicar, provar o 401 sem header.
+[functions.dunning-notifier]
+verify_jwt = false

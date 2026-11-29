@@ -18,7 +18,7 @@ import type { EtapaCobranca, ReguaCobranca } from '../../services/dunningService
 
 const listReguas = vi.fn();
 const upsertRegua = vi.fn();
-const criarEtapasDeExemplo = vi.fn();
+const criarEtapas = vi.fn();
 const upsertEtapa = vi.fn();
 vi.mock('../../services/dunningService', async (orig) => {
     const real = await orig<typeof import('../../services/dunningService')>();
@@ -27,7 +27,7 @@ vi.mock('../../services/dunningService', async (orig) => {
         dunningService: {
             listReguas: (...a: unknown[]) => listReguas(...a),
             upsertRegua: (...a: unknown[]) => upsertRegua(...a),
-            criarEtapasDeExemplo: (...a: unknown[]) => criarEtapasDeExemplo(...a),
+            criarEtapas: (...a: unknown[]) => criarEtapas(...a),
             upsertEtapa: (...a: unknown[]) => upsertEtapa(...a),
             deleteEtapa: vi.fn(),
             deleteRegua: vi.fn(),
@@ -78,10 +78,9 @@ describe('ReguasCobrancaSection', () => {
         localStorage.clear();
         listReguas.mockReset().mockResolvedValue(REGUAS.map(r => ({ ...r })));
         upsertRegua.mockReset().mockImplementation(async (r: ReguaCobranca) => ({ ...r, id: r.id ?? 'r-nova', etapas: undefined }));
-        criarEtapasDeExemplo.mockReset().mockImplementation(async ({ id, organization_id }: { id: string; organization_id: string }) => [
-            etapa({ id: 'x1', regua_id: id, organization_id, name: 'Vence em 3 dias', days_offset: -3 }),
-            etapa({ id: 'x2', regua_id: id, organization_id, name: 'Vence hoje', days_offset: 0 }),
-        ]);
+        // Grava as etapas do rascunho como vieram (devolve com id do banco).
+        criarEtapas.mockReset().mockImplementation(async (r: { id: string; organization_id: string }, lista: EtapaCobranca[]) =>
+            lista.map((e, i) => ({ ...e, id: `g${i}`, regua_id: r.id, organization_id: r.organization_id })));
         upsertEtapa.mockReset();
     });
 
@@ -115,7 +114,9 @@ describe('ReguasCobrancaSection', () => {
         expect(screen.queryByText('Cobrança de clientes')).toBeNull();
     });
 
-    it('"Nova régua" grava na organização do topo, desligada, com as etapas de exemplo', async () => {
+    // 29/11 — "Entregue totalmente editável… Para de entregar sistema engessado": na criação a etapa de
+    // exemplo é só um RASCUNHO editável; nada fica para "depois de criar".
+    it('"Nova régua": a etapa de exemplo já vem na lista, editável, e "Nova etapa" funciona antes de gravar', async () => {
         comPapel('owner');
         const user = userEvent.setup();
         montar();
@@ -125,15 +126,52 @@ describe('ReguasCobrancaSection', () => {
         // o tipo é o da tela: nada de escolher "Para quem"
         expect(within(dialogo).queryByRole('combobox', { name: 'Para quem' })).toBeNull();
         expect((within(dialogo).getByLabelText('Nome da régua') as HTMLInputElement).value).toBe('Tarefas de equipe atrasadas');
+        expect(within(dialogo).queryByText(/Depois de criar/)).toBeNull();
+        const linha = (await within(dialogo).findByText('Tarefa atrasada')).closest('tr')!;
+        expect((within(linha).getByRole('button', { name: 'Editar etapa' }) as HTMLButtonElement).disabled).toBe(false);
+        expect((within(linha).getByRole('button', { name: 'Excluir etapa' }) as HTMLButtonElement).disabled).toBe(false);
+        expect((within(dialogo).getByRole('button', { name: 'Nova etapa' }) as HTMLButtonElement).disabled).toBe(false);
+        // abrir a etapa do rascunho mostra o formulário completo
+        await user.click(within(linha).getByRole('button', { name: 'Editar etapa' }));
+        expect(await within(dialogo).findByLabelText('Nome da etapa')).toBeTruthy();
+    });
+
+    it('"Criar régua" grava a régua e as etapas COMO FICARAM no rascunho (aqui: a de exemplo apagada)', async () => {
+        comPapel('owner');
+        const user = userEvent.setup();
+        montar();
+        await screen.findByText('Tarefas atrasadas');
+        await user.click(screen.getByRole('button', { name: 'Nova régua' }));
+        const dialogo = await screen.findByRole('dialog');
+        const linha = (await within(dialogo).findByText('Tarefa atrasada')).closest('tr')!;
+        await user.click(within(linha).getByRole('button', { name: 'Excluir etapa' }));
+        expect(within(dialogo).queryByText('Tarefa atrasada')).toBeNull();
         await user.click(within(dialogo).getByRole('button', { name: 'Criar régua' }));
         await waitFor(() => expect(upsertRegua).toHaveBeenCalled());
         expect(upsertRegua.mock.calls[0][0]).toMatchObject({
             organization_id: 'org-a', alvo: 'tarefa_equipe', ativa: false, nome: 'Tarefas de equipe atrasadas',
         });
-        await waitFor(() => expect(criarEtapasDeExemplo).toHaveBeenCalledWith({ id: 'r-nova', organization_id: 'org-a', alvo: 'tarefa_equipe' }));
-        // continua aberto, agora editando a régua criada, com as etapas
-        expect(await within(dialogo).findByText('Vence em 3 dias')).toBeTruthy();
-        expect(within(dialogo).getByText('Vence hoje')).toBeTruthy();
+        await waitFor(() => expect(criarEtapas).toHaveBeenCalled());
+        expect(criarEtapas.mock.calls[0][0]).toMatchObject({ id: 'r-nova', organization_id: 'org-a' });
+        expect(criarEtapas.mock.calls[0][1]).toEqual([]);
+    });
+
+    it('"Criar régua" sem mexer grava a etapa de exemplo (sem id inventado)', async () => {
+        comPapel('owner');
+        const user = userEvent.setup();
+        montar();
+        await screen.findByText('Tarefas atrasadas');
+        await user.click(screen.getByRole('button', { name: 'Nova régua' }));
+        const dialogo = await screen.findByRole('dialog');
+        await within(dialogo).findByText('Tarefa atrasada');
+        await user.click(within(dialogo).getByRole('button', { name: 'Criar régua' }));
+        await waitFor(() => expect(criarEtapas).toHaveBeenCalled());
+        const [gravadas] = [criarEtapas.mock.calls[0][1] as EtapaCobranca[]];
+        expect(gravadas).toHaveLength(1);
+        expect(gravadas[0]).toMatchObject({ name: 'Tarefa atrasada', days_offset: 3, repetir_a_cada_dias: 7 });
+        expect(gravadas[0].id).toBeUndefined();
+        // continua aberto, agora editando a régua criada, com a etapa gravada
+        expect(await within(dialogo).findByRole('button', { name: 'Salvar alterações' })).toBeTruthy();
     });
 
     it('a linha de outra régua abre o Sheet com as etapas', async () => {

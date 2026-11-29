@@ -18,7 +18,7 @@ import { useStore } from '../../store/useStore';
 import { CONFIRMAR_SAIDA } from '../../lib/guardaDeSaida';
 import { dunningService, EXEMPLOS_DE_ETAPAS, NOME_PADRAO_DA_REGUA, type EtapaCobranca, type ReguaCobranca } from '../../services/dunningService';
 import { MOTIVO_SEM_EDICAO_COBRANCA } from '../../utils/permissaoCobranca';
-import { ROTULO_DO_ALVO, resumoCurtoDasEtapas, resumoDaEtapa, type AlvoRegua } from '../../utils/reguaCobranca';
+import { ROTULO_DO_ALVO, resumoCurtoDasEtapas, type AlvoRegua } from '../../utils/reguaCobranca';
 
 /**
  * Réguas de UM tipo, fixo pela tela (decisão do usuário em 29/11: "Tarefas não tem nenhuma relação com
@@ -328,6 +328,9 @@ function ReguaSheet({ regua, onFechar, podeEditar, nomeDaOrg, onAtualizar, onRem
     const [salvando, setSalvando] = React.useState(false);
     const [savedAt, setSavedAt] = React.useState<number | null>(null);
     const [etapaAberta, setEtapaAberta] = React.useState<EtapaCobranca | null>(null);
+    // Régua NOVA: as etapas são um rascunho editável (o exemplo é só o ponto de partida) e vão para o
+    // banco junto com a régua, em "Criar régua" — nada fica para "depois de criar" (pedido de 29/11).
+    const [rascunho, setRascunho] = React.useState<EtapaCobranca[]>([]);
     const [etapaSuja, setEtapaSuja] = React.useState(false);
     const [gravandoEtapa, setGravandoEtapa] = React.useState<Set<string>>(() => new Set());
     const { dirty, markDirty, markSaved, confirmDiscard } = useUnsavedChanges();
@@ -351,6 +354,9 @@ function ReguaSheet({ regua, onFechar, podeEditar, nomeDaOrg, onAtualizar, onRem
         setDestinatarios(regua.id ? regua.destinatarios : (regua.alvo === 'conta_pagar' && eu ? [eu] : []));
         setErro(null);
         setEtapaAberta(null);
+        setRascunho(regua.id || regua.alvo === 'titulo_receber' ? [] : EXEMPLOS_DE_ETAPAS[regua.alvo].map((m, i) => ({
+            ...m, id: `rascunho:${i}`, organization_id: regua.organization_id, regua_id: null,
+        }) as EtapaCobranca));
         markSaved();
         // eslint-disable-next-line react-hooks/exhaustive-deps
     }, [chaveAberta]);
@@ -358,7 +364,7 @@ function ReguaSheet({ regua, onFechar, podeEditar, nomeDaOrg, onAtualizar, onRem
     if (!regua) return <Sheet open={false} onClose={onFechar}><div /></Sheet>;
 
     const motivo = podeEditar ? null : MOTIVO_SEM_EDICAO_COBRANCA;
-    const etapas = regua.etapas ?? [];
+    const etapas = criando ? rascunho : (regua.etapas ?? []);
     // O tipo é o da tela (fixo na criação e depois): as etapas e as variáveis dos textos dependem dele.
     const alvo: AlvoRegua = regua.alvo;
 
@@ -381,15 +387,19 @@ function ReguaSheet({ regua, onFechar, podeEditar, nomeDaOrg, onAtualizar, onRem
         try {
             const salva = await dunningService.upsertRegua({ ...regua, alvo, nome, ativa, destinatarios });
             if (criando && salva.id && alvo !== 'titulo_receber') {
-                // Nasce com as etapas de exemplo (e desligada, se o usuário não ligou): nada sai antes de ele conferir.
-                let exemplos: EtapaCobranca[] = [];
+                // As etapas do rascunho, como o usuário deixou (sem o id provisório).
+                let gravadas: EtapaCobranca[] = [];
                 try {
-                    exemplos = await dunningService.criarEtapasDeExemplo({ id: salva.id, organization_id: salva.organization_id, alvo: regua.alvo as AlvoNovo });
+                    gravadas = await dunningService.criarEtapas(
+                        { id: salva.id, organization_id: salva.organization_id },
+                        rascunho.map(({ id: _provisorio, ...resto }) => resto as EtapaCobranca));
                 } catch (e) {
-                    avisar(`Régua criada, mas as etapas de exemplo não: ${errorMessage(e, 'erro desconhecido')}. Acrescente as etapas aqui.`, 'erro');
+                    avisar(`Régua criada, mas as etapas não: ${errorMessage(e, 'erro desconhecido')}. Acrescente as etapas aqui.`, 'erro');
                 }
-                onAtualizar({ ...salva, etapas: exemplos });
-                avisar('Régua criada, com etapas de exemplo. Confira os textos e ligue quando estiver pronta.');
+                onAtualizar({ ...salva, etapas: gravadas });
+                avisar(gravadas.length
+                    ? `Régua criada com ${gravadas.length} ${gravadas.length === 1 ? 'etapa' : 'etapas'}.`
+                    : 'Régua criada, ainda sem etapas: acrescente em "Nova etapa".');
             } else {
                 onAtualizar({ ...salva, etapas });
                 avisar('Régua salva.');
@@ -424,6 +434,14 @@ function ReguaSheet({ regua, onFechar, podeEditar, nomeDaOrg, onAtualizar, onRem
     const comEtapas = (lista: EtapaCobranca[]) => onAtualizar({ ...regua, etapas: [...lista].sort((a, b) => a.days_offset - b.days_offset || a.trigger_hour - b.trigger_hour) });
 
     const salvarEtapa = async (e: EtapaCobranca): Promise<EtapaCobranca> => {
+        if (criando) {
+            // Rascunho: fica na tela até "Criar régua".
+            const nova = { ...e, id: e.id ?? `rascunho:${Date.now()}` } as EtapaCobranca;
+            setRascunho(prev => (prev.some(x => x.id === nova.id) ? prev.map(x => (x.id === nova.id ? nova : x)) : [...prev, nova])
+                .sort((a, b) => a.days_offset - b.days_offset || a.trigger_hour - b.trigger_hour));
+            markDirty();
+            return nova;
+        }
         const gravada = await dunningService.upsertEtapa({ ...e, regua_id: reguaId, organization_id: regua.organization_id });
         comEtapas(etapas.some(x => x.id === gravada.id) ? etapas.map(x => (x.id === gravada.id ? gravada : x)) : [...etapas, gravada]);
         avisar(e.id ? 'Etapa salva.' : 'Etapa criada.');
@@ -432,6 +450,7 @@ function ReguaSheet({ regua, onFechar, podeEditar, nomeDaOrg, onAtualizar, onRem
 
     const excluirEtapa = async (e: EtapaCobranca) => {
         if (!e.id) return;
+        if (criando) { setRascunho(prev => prev.filter(x => x.id !== e.id)); markDirty(); return; }
         const ok = await confirm({
             title: `Excluir a etapa "${e.name}"?`,
             message: 'O histórico de envios desta etapa também é apagado. Essa ação não pode ser desfeita.',
@@ -450,6 +469,7 @@ function ReguaSheet({ regua, onFechar, podeEditar, nomeDaOrg, onAtualizar, onRem
 
     const alternarEtapa = async (e: EtapaCobranca) => {
         if (!e.id) return;
+        if (criando) { setRascunho(prev => prev.map(x => (x.id === e.id ? { ...x, is_active: !x.is_active } : x))); markDirty(); return; }
         const chave = e.id;
         setGravandoEtapa(prev => new Set(prev).add(chave));
         try {
@@ -471,7 +491,7 @@ function ReguaSheet({ regua, onFechar, podeEditar, nomeDaOrg, onAtualizar, onRem
         onFechar();
     };
 
-    const motivoNovaEtapa = motivo ?? (criando ? 'Crie a régua primeiro; depois acrescente as etapas.' : null);
+    const motivoNovaEtapa = motivo;
     const alternarDestinatario = (userId: string) => {
         setDestinatarios(prev => (prev.includes(userId) ? prev.filter(x => x !== userId) : [...prev, userId]));
         setErro(null);
@@ -541,13 +561,7 @@ function ReguaSheet({ regua, onFechar, podeEditar, nomeDaOrg, onAtualizar, onRem
                                     Quem recebe: o responsável de cada tarefa de equipe em aberto (o colaborador com login; sem login, quem criou a tarefa). Para quando a tarefa é concluída.
                                 </p>
                             )}
-                            {criando && alvo !== 'titulo_receber' && (
-                                <div className="rounded-[10px] border border-blue-100 bg-blue-50/60 px-3 py-2 text-sm text-blue-900">
-                                    Nasce com {EXEMPLOS_DE_ETAPAS[alvo].length === 1 ? 'a etapa de exemplo' : 'as etapas de exemplo'}:{' '}
-                                    {EXEMPLOS_DE_ETAPAS[alvo].map(m => resumoDaEtapa(m, alvo).toLowerCase()).join('; ')}.
-                                    Depois de criar, mude, apague ou acrescente etapas aqui.
-                                </div>
-                            )}
+
                         </fieldset>
 
                         {alvo === 'conta_pagar' && (
@@ -579,7 +593,7 @@ function ReguaSheet({ regua, onFechar, podeEditar, nomeDaOrg, onAtualizar, onRem
                             <SecaoTitulo
                                 icon={ListChecks}
                                 titulo="Etapas"
-                                resumo={criando ? undefined : resumoCurtoDasEtapas(etapas)}
+                                resumo={resumoCurtoDasEtapas(etapas)}
                                 acoes={(
                                     <span className="inline-flex" title={motivoNovaEtapa ?? undefined}>
                                         <Button variant="secondary" disabled={!!motivoNovaEtapa}
@@ -590,7 +604,12 @@ function ReguaSheet({ regua, onFechar, podeEditar, nomeDaOrg, onAtualizar, onRem
                                     </span>
                                 )}
                             />
-                            {!criando && (
+                            {criando && (
+                                <p className="text-sm text-gray-600">
+                                    Ponto de partida: mude, apague ou acrescente etapas à vontade. Tudo é gravado junto em "Criar régua"; nada é enviado enquanto a régua estiver desligada.
+                                </p>
+                            )}
+                            {(
                                 <TabelaDeEtapas
                                     storageKey={`configuracoes:reguas-cobranca:etapas:${alvo}`}
                                     alvo={alvo}

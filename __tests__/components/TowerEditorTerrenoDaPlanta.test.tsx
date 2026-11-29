@@ -127,7 +127,8 @@ describe('Torres & Unidades › Terreno e Torres em sub-abas (28/10/2026 blocos 
     const torres = await screen.findByTestId('secao-torres');
     expect(torres).toHaveAttribute('aria-label', 'Torres');
     expect(screen.queryByTestId('secao-terreno')).not.toBeInTheDocument();
-    expect(torres.className).toContain('border');
+    // Sem caixa própria desde 29/11/2026 (guia §19.1.1): o card é o da aba de cima.
+    expect(torres.className).not.toContain('border');
   });
 });
 

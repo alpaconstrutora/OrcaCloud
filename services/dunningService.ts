@@ -290,9 +290,10 @@ export const dunningService = {
     },
 
     /** Grava as etapas de exemplo numa régua recém-criada. */
-    async criarEtapasDeExemplo(regua: { id: string; organization_id: string; alvo: Exclude<AlvoRegua, 'titulo_receber'> }): Promise<EtapaCobranca[]> {
-        const rows = EXEMPLOS_DE_ETAPAS[regua.alvo].map(m =>
-            payloadDaEtapa({ ...m, organization_id: regua.organization_id, regua_id: regua.id }));
+    /** Grava, de uma vez, as etapas que o usuário montou no rascunho de uma régua nova (pode ser nenhuma). */
+    async criarEtapas(regua: { id: string; organization_id: string }, etapas: EtapaCobranca[]): Promise<EtapaCobranca[]> {
+        if (etapas.length === 0) return [];
+        const rows = etapas.map(e => payloadDaEtapa({ ...e, organization_id: regua.organization_id, regua_id: regua.id }));
         const { data, error } = await supabase.from('dunning_rules').insert(rows).select(RULE_COLS);
         if (error) throw error;
         return ((data || []) as EtapaCobranca[]).sort(porOffset);

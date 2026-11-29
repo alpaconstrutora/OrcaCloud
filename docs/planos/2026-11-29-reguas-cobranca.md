@@ -229,3 +229,7 @@ Depois, sobre a regra da cobrança automática:
   - A seção recebe o tipo fixo da tela (`alvo`): a escolha "Para quem" saiu, e a lista traz só o tipo da tela.
   - Testes RED → GREEN: 91/91 nos afetados. tsc 0, `check-ui-standard` 0, build OK.
 
+- 29/11 — **Régua editável já na criação.** O usuário: "Entregue totalmente editavel. Como pode ser uma regua se o usuário não consegue editar nada. Para de entregar sistema engessado".
+  - Ao criar, a régua não mostra mais só um texto "Nasce com a etapa de exemplo… depois de criar…". As etapas viram um RASCUNHO editável na lista: abrir, mudar, ligar/desligar, apagar e "Nova etapa" funcionam antes de gravar.
+  - "Criar régua" grava a régua e as etapas como ficaram (pode ser nenhuma), por `dunningService.criarEtapas`, que substitui `criarEtapasDeExemplo`.
+  - Testes RED → GREEN (3 novos). tsc 0, `check-ui-standard` 0, build OK.

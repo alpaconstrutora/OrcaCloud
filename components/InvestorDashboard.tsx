@@ -338,6 +338,23 @@ const InvestorDashboard: React.FC<InvestorDashboardProps> = ({
 
     React.useEffect(() => { if (initialTab) setActiveTab(initialTab); }, [initialTab]);
 
+    // Item 7 do plano 2026-11-28: a marca da incorporadora do link no cabeçalho e na aba do navegador
+    // (antes: "Opura - Orçamento de Obras Inteligente"). À parte do carregamento: sem marca, o portal abre igual.
+    const [marca, setMarca] = React.useState<{ name: string; logo_url: string | null } | null>(null);
+    const [logoFalhou, setLogoFalhou] = React.useState(false);
+    React.useEffect(() => {
+        if (!portalToken) return;
+        let vivo = true;
+        investorPortalTokenService.getMarcaByToken(portalToken).then(m => { if (vivo) setMarca(m); });
+        return () => { vivo = false; };
+    }, [portalToken]);
+    React.useEffect(() => {
+        if (!portalToken) return;
+        const anterior = document.title;
+        document.title = marca ? `Portal do Investidor — ${marca.name}` : 'Portal do Investidor';
+        return () => { document.title = anterior; };
+    }, [portalToken, marca]);
+
     // Carregamento via portalToken (anon) — substitui os effects autenticados
     React.useEffect(() => {
         if (!portalToken) return;
@@ -500,9 +517,14 @@ const InvestorDashboard: React.FC<InvestorDashboardProps> = ({
             )}
             {isStandalone && (
                 <header className="hidden md:flex h-16 border-b border-gray-100 bg-white items-center justify-between px-6 shrink-0">
-                    <div className="flex items-center gap-3">
-                        <div className="px-2.5 py-1 bg-[#E1553C] text-white rounded-lg text-xs font-semibold">Portal do Investidor</div>
-                        <h1 className="text-md font-bold text-gray-900 tracking-tight">Área do Investidor</h1>
+                    <div className="flex items-center gap-3 min-w-0">
+                        {marca?.logo_url && !logoFalhou && (
+                            <img src={marca.logo_url} alt={marca.name} onError={() => setLogoFalhou(true)} className="h-9 w-auto max-w-[160px] object-contain object-left" />
+                        )}
+                        <div className="min-w-0">
+                            <h1 className="text-md font-bold text-gray-900 tracking-tight truncate">{marca?.name ?? 'Área do Investidor'}</h1>
+                            <p className="text-xs text-[#5F6573]">Portal do Investidor</p>
+                        </div>
                     </div>
                     <div className="flex items-center gap-3">
                     {/* Item 8 do plano 2026-11-28-portal-investidor-captacao: era uma faixa vermelha em caixa alta,

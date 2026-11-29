@@ -173,6 +173,17 @@ const PortalOpportunities: React.FC<Props> = ({ opportunities: recebidas, invest
                                                                 {o.cidade ? `${o.cidade}${o.uf ? `/${o.uf}` : ''}` : o.subtitle}
                                                             </span>
                                                         )}
+                                                        {/* Item 11 do plano 2026-11-28: a apresentação só aparecia depois de abrir a linha pela
+                                                            setinha. Agora está na linha; clicar no resto da linha continua abrindo o detalhe. */}
+                                                        {portalToken && o.id && (
+                                                            <button
+                                                                type="button"
+                                                                onClick={e => { e.stopPropagation(); setAberta({ opp: o, aba: 'apresentacao' }); }}
+                                                                className="mt-0.5 text-[12px] font-semibold text-[#C24428] hover:text-[#E1553C] focus-visible:outline-none focus-visible:underline"
+                                                            >
+                                                                Ver apresentação →
+                                                            </button>
+                                                        )}
                                                     </span>
                                                 </span>
                                             </Td>
@@ -208,7 +219,7 @@ const PortalOpportunities: React.FC<Props> = ({ opportunities: recebidas, invest
                                                         </div>
                                                     )}
 
-                                                    <div className="flex flex-wrap items-center gap-2">
+                                                    <div className="flex flex-col items-stretch gap-2 sm:flex-row sm:flex-wrap sm:items-center">
                                                         {portalToken && o.id && (
                                                             sent.includes(o.id) ? (
                                                                 <span className="portal-confirma inline-flex items-center gap-2 h-9 px-4 rounded-[8px] bg-[#E7F6EC] text-[#1F7A3D] text-[13px] font-semibold">
@@ -217,18 +228,19 @@ const PortalOpportunities: React.FC<Props> = ({ opportunities: recebidas, invest
                                                                 </span>
                                                             ) : (
                                                                 <>
-                                                                    <label className="flex items-center gap-2 text-[13px] text-[#5B6070]">
+                                                                    <label className="flex flex-col items-stretch gap-1.5 text-[13px] text-[#5B6070] sm:flex-row sm:items-center sm:gap-2">
                                                                         Quanto pretende investir
                                                                         <MoneyCentsInput
                                                                             aria-label="Valor pretendido"
                                                                             value={valores[o.id] ?? ''}
                                                                             onChange={v => setValores(prev => ({ ...prev, [o.id!]: v === '' ? '' : Number(v) }))}
                                                                             placeholder={o.ticket_min ? `mín. ${fmtBRLCents(Number(o.ticket_min))}` : '0,00'}
-                                                                            className="w-40 h-9 px-3 border border-[#ECECEF] rounded-[6px] text-sm text-[#1F2430]"
+                                                                            className="w-full sm:w-40 h-9 px-3 border border-[#ECECEF] rounded-[6px] text-sm text-[#1F2430]"
                                                                         />
                                                                     </label>
-                                                                    <span className="inline-flex" title={motivoDoValor(o) ?? undefined}>
+                                                                    <span className="flex sm:inline-flex" title={motivoDoValor(o) ?? undefined}>
                                                                         <PrimaryButton
+                                                                            className="w-full justify-center sm:w-auto"
                                                                             disabled={sending === o.id || !!motivoDoValor(o)}
                                                                             onClick={() => submitInterest(o)}
                                                                         >
@@ -244,19 +256,19 @@ const PortalOpportunities: React.FC<Props> = ({ opportunities: recebidas, invest
                                                             )
                                                         )}
                                                         {portalToken && o.id && (
-                                                            <SoftButton onClick={() => setAberta({ opp: o, aba: 'apresentacao' })}>
+                                                            <SoftButton className="justify-center" onClick={() => setAberta({ opp: o, aba: 'apresentacao' })}>
                                                                 <Building2 className="w-4 h-4" />
                                                                 Ver apresentação
                                                             </SoftButton>
                                                         )}
                                                         {portalToken && o.id && o.imovib_study_id && (
-                                                            <SoftButton onClick={() => setAberta({ opp: o, aba: 'viabilidade' })}>
+                                                            <SoftButton className="justify-center" onClick={() => setAberta({ opp: o, aba: 'viabilidade' })}>
                                                                 <LineChart className="w-4 h-4" />
                                                                 Ver viabilidade
                                                             </SoftButton>
                                                         )}
                                                         {portalToken && o.id && (
-                                                            <SoftButton onClick={() => setAberta({ opp: o, aba: 'documentos' })}>
+                                                            <SoftButton className="justify-center" onClick={() => setAberta({ opp: o, aba: 'documentos' })}>
                                                                 <FolderOpen className="w-4 h-4" />
                                                                 Documentos
                                                             </SoftButton>

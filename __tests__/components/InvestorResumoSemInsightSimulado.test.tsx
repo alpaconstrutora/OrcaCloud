@@ -25,6 +25,7 @@ vi.mock('../../lib/supabase', () => {
 });
 vi.mock('../../services/investorPortalTokenService', () => ({
     investorPortalTokenService: {
+        getMarcaByToken: () => Promise.resolve(null),
         getSummaryByToken: () => Promise.resolve({
             valid: true,
             participations: [{ project_id: 'p1', ownership_pct: 10 }, { project_id: 'p2', ownership_pct: 5 }],

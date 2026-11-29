@@ -166,7 +166,12 @@ Em todas: no celular, cartões em vez de `<table>`, gráfico com altura e legend
   - [x] F3.1 Casca na prévia: `cascaCelular = isStandalone || previaDoGestor`.
   - [x] F3.2 `data-modo="previa"/"aparelho"` na raiz, e a faixa da barra de status reservada na prévia (`pt-7`, a moldura desenha o entalhe por cima). O tour automático já era desligado na prévia.
   - [ ] F3.3 Prova visual da prévia logado como gestor: pendente (precisa do login do usuário). As abas da prévia já são as configuradas: na prévia `isAdmin` é falso, então `tabs` = liberadas.
-- **F4: 0 de 4**
+- **F4: F1 publicada; F2 em PR**
+  - [x] F1 no ar pelo PR #851, squash `24197b11`.
+    - CI no SHA do PR: leves, tsc/travas/build e seleção de pesados verdes. A matriz de pesados foi pulada porque a seleção saiu vazia, já que nenhum pesado importa os 7 arquivos.
+    - `conferir-producao.sh "Seções do portal" "Mais seções"`: o domínio serve `24197b1` e os dois textos estão no bundle.
+  - [ ] F2 (heros): PR próprio, CI, merge e conferência em produção.
+  - [ ] F4.4 Os 4 links em produção a 390 px depois da F2.
 
 
 ## Fora de escopo

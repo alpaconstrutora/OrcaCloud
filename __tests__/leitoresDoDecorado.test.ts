@@ -22,6 +22,11 @@ const LEITORES_NO_CODIGO: Record<string, string> = {
   'utils/espelhoDecoradoDaTipologia.ts': 'só no comentário — decoradoDaUnidade (a ficha) pula publicado = false',
 };
 
+/** Funções que citam a tabela SEM mostrar conteúdo a ninguém → por que não precisam olhar `publicado`. */
+const FUNCOES_QUE_NAO_MOSTRAM: Record<string, string> = {
+  fn_tour_arquivos_orfaos: 'só acha arquivo do bucket que NENHUMA linha usa (T8: limpeza), não decide o que vai ao ar',
+};
+
 function arquivos(dir: string, out: string[] = []): string[] {
   for (const nome of readdirSync(dir)) {
     if (FORA.has(nome)) continue;
@@ -83,7 +88,7 @@ describe('leitores do decorado (empreendimento_tipologia_decorado)', () => {
 
   it('toda função SQL cuja última definição cita a tabela também cita publicado', () => {
     const semFiltro = [...ultimasDefinicoes().entries()]
-      .filter(([, d]) => d.corpo.includes(TABELA) && !/\bpublicado\b/.test(d.corpo))
+      .filter(([nome, d]) => d.corpo.includes(TABELA) && !/\bpublicado\b/.test(d.corpo) && !(nome in FUNCOES_QUE_NAO_MOSTRAM))
       .map(([nome, d]) => `${nome} (${d.arquivo})`);
     expect(semFiltro).toEqual([]);
   });

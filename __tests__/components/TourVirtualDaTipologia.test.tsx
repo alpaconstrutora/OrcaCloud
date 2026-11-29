@@ -9,7 +9,7 @@ import { render, screen, fireEvent, waitFor, within } from '@testing-library/rea
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import type { ImagemDoDecorado } from '../../utils/espelhoDecoradoDaTipologia';
 
-const servico = vi.hoisted(() => ({ publicarTour: vi.fn(), listar: vi.fn(), salvarVideoProprio: vi.fn(), remover: vi.fn() }));
+const servico = vi.hoisted(() => ({ publicarTour: vi.fn(), listar: vi.fn(), salvarVideoProprio: vi.fn(), remover: vi.fn(), removerVarios: vi.fn(), limparArquivosOrfaos: vi.fn(), renomearNoTour: vi.fn(), reordenarTour: vi.fn() }));
 vi.mock('../../services/empreendimentoTipologiaDecoradoService', () => ({ empreendimentoTipologiaDecoradoService: servico }));
 const confirmar = vi.hoisted(() => vi.fn());
 vi.mock('../../components/ui/confirm', () => ({ useConfirm: () => confirmar }));
@@ -41,6 +41,7 @@ beforeEach(() => {
   showToast.mockReset();
   aoMudar.mockReset();
   servico.listar.mockResolvedValue([]);
+  servico.limparArquivosOrfaos.mockResolvedValue(0);
 });
 
 describe('TourVirtualDaTipologia', () => {
@@ -109,5 +110,104 @@ describe('TourVirtualDaTipologia', () => {
   it('nenhuma geração: diz que não há tour', () => {
     montar([]);
     expect(screen.getByText('Nenhum tour gerado para esta tipologia.')).toBeTruthy();
+  });
+
+  // T8 (28/11/2026): "ao clicar na imagem ela deveria amplicar … O mesmo acontece para os videis"; Baixar; Excluir.
+  it('clicar na linha amplia: o ambiente abre no visualizador, com a maquete logo depois, e o passeio toca como vídeo', () => {
+    montar(NO_AR);
+    fireEvent.click(screen.getByRole('row', { name: 'Sala: ampliar' }));
+    expect(screen.getByTestId('visualizador-imagem').getAttribute('src')).toBe('https://x/a.jpg');
+    expect(screen.getByTestId('visualizador-posicao').textContent).toContain('2 de 4'); // passeio, Sala, Sala · maquete, Cozinha
+    expect(screen.getByTestId('visualizador-baixar').getAttribute('href')).toBe('https://x/a.jpg?download=Sala.jpg');
+    fireEvent.click(screen.getByRole('tab', { name: 'Passeio (vídeo)' }));
+    expect(screen.getByTestId('visualizador-video').getAttribute('src')).toBe('https://x/P1.mp4');
+    expect(screen.getByTestId('visualizador-baixar').getAttribute('href')).toBe('https://x/P1.mp4?download=Passeio%20(v%C3%ADdeo).mp4');
+  });
+
+  it('Ações: Baixar baixa o arquivo com o nome do ambiente, sem abrir o visualizador', () => {
+    const clicou = vi.spyOn(HTMLAnchorElement.prototype, 'click').mockImplementation(function (this: HTMLAnchorElement) { baixados.push(this.href); });
+    const baixados: string[] = [];
+    montar(NO_AR);
+    fireEvent.click(screen.getByRole('button', { name: 'Baixar Cozinha' }));
+    expect(baixados).toEqual(['https://x/a.jpg?download=Cozinha.jpg']);
+    expect(screen.queryByTestId('visualizador-imagem')).toBeNull();
+    clicou.mockRestore();
+  });
+
+  it('Ações: Excluir confirma (está no ar, maquete junto, sem volta) e exclui o ambiente com a maquete', async () => {
+    confirmar.mockResolvedValue(true);
+    servico.removerVarios.mockResolvedValue(undefined);
+    montar(NO_AR);
+    fireEvent.click(screen.getByRole('button', { name: 'Excluir Sala' }));
+    await waitFor(() => expect(servico.removerVarios).toHaveBeenCalled());
+    const msg = confirmar.mock.calls[0][0].message as string;
+    expect(msg).toContain('sai da ficha das unidades e da vitrine agora');
+    expect(msg).toContain('A maquete deste ambiente é excluída junto');
+    expect(msg).toContain('não tem como desfazer');
+    expect(servico.removerVarios.mock.calls[0][0].map((i: ImagemDoDecorado) => i.id)).toEqual(['P1-sala', 'P1-sala-m']);
+    await waitFor(() => expect(aoMudar).toHaveBeenCalledWith(NO_AR.filter((i) => !['P1-sala', 'P1-sala-m'].includes(i.id!))));
+  });
+
+  it('Excluir sem confirmar não apaga nada; só leitura não tem Excluir, mas amplia e baixa', async () => {
+    confirmar.mockResolvedValue(false);
+    const { unmount } = montar(NO_AR);
+    fireEvent.click(screen.getByRole('button', { name: 'Excluir Cozinha' }));
+    await waitFor(() => expect(confirmar).toHaveBeenCalled());
+    expect(servico.removerVarios).not.toHaveBeenCalled();
+    unmount();
+    montar(NO_AR, 'Sem permissão para editar este empreendimento.');
+    expect(screen.queryByRole('button', { name: 'Excluir Cozinha' })).toBeNull();
+    expect(screen.getByRole('button', { name: 'Baixar Cozinha' })).toBeTruthy();
+  });
+
+  // T8, item 4 (escolhido pelo usuário em 28/11/2026): órfãos, excluir geração, quem publicou, nome e ordem.
+  it('publicar limpa os arquivos que nenhuma linha usa mais', async () => {
+    servico.publicarTour.mockResolvedValue(3);
+    montar(NOVA);
+    fireEvent.click(screen.getByRole('button', { name: 'Publicar' }));
+    await waitFor(() => expect(servico.limparArquivosOrfaos).toHaveBeenCalledWith('e1'));
+  });
+
+  it('Excluir geração: confirma (no ar, sem volta), apaga passeio + ambientes + maquetes e limpa os arquivos', async () => {
+    confirmar.mockResolvedValue(true);
+    servico.removerVarios.mockResolvedValue(undefined);
+    montar(NO_AR);
+    fireEvent.click(screen.getByRole('button', { name: 'Excluir geração' }));
+    await waitFor(() => expect(servico.removerVarios).toHaveBeenCalled());
+    expect(confirmar.mock.calls[0][0].message).toContain('Ela está no ar');
+    expect(servico.removerVarios.mock.calls[0][0].map((i: ImagemDoDecorado) => i.id).sort()).toEqual(['P1-coz', 'P1-p', 'P1-sala', 'P1-sala-m']);
+    await waitFor(() => expect(aoMudar).toHaveBeenCalledWith([]));
+    expect(servico.limparArquivosOrfaos).toHaveBeenCalledWith('e1');
+  });
+
+  it('mostra quem publicou e quando', () => {
+    montar(NO_AR.map((i) => ({ ...i, publicado_alterado_por_nome: 'Ana Souza', publicado_alterado_em: '2026-11-28T19:40:00Z' })));
+    expect(screen.getByTestId('tour-aprovacao').textContent).toMatch(/^Publicado por Ana Souza em 28\/11\/2026/);
+  });
+
+  it('renomear: o ambiente e a maquete juntos, pelo campo da própria linha', async () => {
+    servico.renomearNoTour.mockResolvedValue(undefined);
+    montar(NO_AR);
+    fireEvent.click(screen.getByRole('button', { name: 'Renomear Sala' }));
+    const campo = screen.getByRole('textbox', { name: 'Nome de Sala' });
+    fireEvent.change(campo, { target: { value: '  Sala de estar ' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Salvar' }));
+    await waitFor(() => expect(servico.renomearNoTour).toHaveBeenCalled());
+    expect(servico.renomearNoTour.mock.calls[0][0].map((i: ImagemDoDecorado) => i.id)).toEqual(['P1-sala', 'P1-sala-m']);
+    expect(servico.renomearNoTour.mock.calls[0][1]).toBe('  Sala de estar ');
+    const novas = aoMudar.mock.calls[0][0] as ImagemDoDecorado[];
+    expect(novas.filter((i) => i.legenda === 'Sala de estar').map((i) => i.id)).toEqual(['P1-sala', 'P1-sala-m']);
+  });
+
+  it('ordem: descer a Sala troca de lugar com a Cozinha (cada ambiente com a sua maquete); o primeiro não sobe', async () => {
+    servico.reordenarTour.mockResolvedValue(undefined);
+    montar(NO_AR);
+    expect(screen.getByRole('button', { name: 'Subir Sala' })).toBeDisabled();
+    expect(screen.getByRole('button', { name: 'Descer Cozinha' })).toBeDisabled();
+    fireEvent.click(screen.getByRole('button', { name: 'Descer Sala' }));
+    await waitFor(() => expect(servico.reordenarTour).toHaveBeenCalledWith([
+      { ids: ['P1-coz'], ordem: 1, antes: 2 },
+      { ids: ['P1-sala', 'P1-sala-m'], ordem: 2, antes: 1 },
+    ]));
   });
 });

@@ -23,6 +23,13 @@ por outro caminho e trata tudo como foto — em produção o PASSEIO (.mp4) viro
 mostrou 34 imagens (cada AMBIENTE junto da MAQUETE). Pedido dela: aprovar quais imagens e vídeo vão ao ar, poder enviar
 um vídeo próprio no lugar do gerado, e valer para TODOS os leitores de `empreendimento_tipologia_decorado`.
 
+### Pedido de 28/11/2026 (depois da T7 no ar) — gerenciar as imagens e vídeos do tour
+
+> 1. ao clicar na imagem ela deveria amplicar para visuaizada. hoje eu clico e nada acontede, O mesmo acontece para os videis.
+> 2. Ao abrir criar botão de baixar e também botao baixar e, nova coluna chamada açoes
+> 3. Na coluna acoes citada no item 2, incluir botão excluir
+> 4. avalie o que mais é necessarios para gerenciamento das imagens e videos do Tour
+
 ## Decisões tomadas com o usuário
 
 | Data | Pergunta | Resposta |
@@ -125,7 +132,29 @@ tratava tudo como foto), `services/empreendimentoMidiaService.ts` (vitrine do ge
 | `DecoradoPorTipologiaSecao` (Empreendimento) | bloco "Tour virtual": a geração mais recente com Publicar/Ocultar por item (ambiente + maquete juntos; passeio), "Publicar tour", "Enviar vídeo próprio" | teste de componente; `check-ui-standard.sh` |
 | caso real | regerar o Garden Tipo 3, aprovar no Empreendimento, conferir ficha E vitrine em produção | vitrine sem MP4 na capa; ficha com o passeio |
 
+### T8 — Gerenciar as imagens e vídeos do tour (pedido de 28/11/2026, depois da T7)
+
+| Arquivo | O que muda | Como sei que terminou |
+|---|---|---|
+| `components/ui/VisualizadorDeImagens.tsx` | item pode ser VÍDEO (`<video controls autoPlay>`; miniatura com play); `baixar` opcional = botão "Baixar" (URL pública + `?download=nome`, o Supabase devolve como anexo) — o Portal do Investidor não liga, continua igual | teste do visualizador |
+| `TourVirtualDaTipologia.tsx` | cada geração vira `StandardTable` (Item · Tipo · Situação · Ações); clicar na linha AMPLIA (§9.1) com passeio, ambientes e maquetes; Ações = Baixar + Excluir (ambiente leva a maquete junto; confirmação diz se está no ar e que não tem volta); vídeo próprio ganha Ampliar/Baixar | teste de componente; `check-ui-standard.sh` |
+| `empreendimentoTipologiaDecoradoService.ts` | `removerVarios` (linhas + arquivos; confere que todas saíram) | teste |
+| item 4 | avaliação devolvida ao usuário (sem código até ele escolher) | — |
+
 ## Estado
+
+- [ ] T8 — código pronto (falta PR/CI/merge; sem migration: a exclusão usa as policies que já existem — DELETE do
+  decorado e do bucket para membro da org, conferidas em 28/11). Itens 1–3 do pedido: clicar na linha amplia
+  (passeio toca como vídeo; ambiente seguido da maquete), "Baixar" no visualizador e na coluna Ações, "Excluir" na
+  coluna Ações (ambiente leva a maquete; confirmação diz se está no ar e que não tem volta). Item 4: avaliação
+  devolvida ao usuário, que escolheu as QUATRO (28/11): limpar arquivos órfãos, excluir a geração inteira, quem publicou
+  e quando, nome e ordem dos ambientes. Migration `aplicar_20271128997000_tour_gerenciar.sql` (autorização própria;
+  aplicar ANTES do merge): `publicado_alterado_por/_por_nome/_em`; `fn_tour_publicar` grava só onde a situação muda;
+  `fn_tour_arquivos_orfaos` (INVOKER; fora pedido NA_FILA/GERANDO — o trabalhador sobe antes de gravar as linhas).
+  A tela chama a limpeza depois de publicar e de excluir a geração; renomear/ordem/excluir usam as policies que já
+  existem. No banco em 28/11: 40 órfãos (Tipo 1 · 004 e o 1º Tipo 3 · 101, apagados mais cedo); a geração nova do
+  Tipo 3 (ced25d85) tem as 23 linhas. Testes: `TourVirtualDaTipologia.test.tsx` 15/15, `tourGerenciarMigration` 3/3,
+  `leitoresDoDecorado` com a exceção nomeada; investidor inalterado; `tsc` exit 0.
 - [x] Parte 1 — skill `tour-virtual` (fora do repositório, `C:\D\blender`) — provada em 28/11/2026
 - [x] T0 — andamento (28/11): `planta_para_blend.py`, `cameras_automaticas.py`, `vista_de_cima.py` em
   `C:\D\blender\tour-virtual\scripts`; projeto `projetos/garden-tipo1` (modelo baixado só por leitura). Maquete da 004:

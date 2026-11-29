@@ -113,6 +113,12 @@ describe('Torres & Unidades › sub-abas', () => {
   });
 
   it('Total geral (todas as torres) mora na aba Unidades, acima da tabela — não em Torres (27/11/2026)', async () => {
+    // Áreas para o resumo (sem área nenhuma ele não aparece): Torre A 3 × 50 m² + Hall 10 m²; Torre B 1 × 80 m².
+    svc.listUnits.mockImplementation(async (id: string) =>
+      (UNIDADES[id] ?? []).map(u => ({ ...(u as object), private_area: id === 'tA' ? 50 : 80 })));
+    svc.listCommonAreas.mockResolvedValue([
+      { id: 'c1', empreendimento_id: 'emp-1', tower_id: 'tA', floor_id: 'p1', name: 'Hall', category: 'CIRCULACAO_HORIZONTAL', area: 10, created_at: '', updated_at: '' },
+    ]);
     montar();
     await waitFor(() => expect(aba(/Unidades/)).toHaveTextContent('4'));
     fireEvent.click(aba(/Torres/));
@@ -120,16 +126,20 @@ describe('Torres & Unidades › sub-abas', () => {
     expect(screen.queryByTestId('total-geral')).not.toBeInTheDocument();
     fireEvent.click(aba(/Unidades/));
     // Desde 29/11/2026 (guia §19.1.1) o resumo segue a torre escolhida; o total geral é o complemento.
+    // Enxuto desde 29/11/2026: sem a contagem de unidades (já está no botão da torre e na sub-aba).
     const resumo = await screen.findByTestId('resumo-da-torre');
-    expect(resumo).toHaveTextContent(/^3 unidades/);
-    const total = screen.getByTestId('total-geral');
-    expect(total).toHaveTextContent('de 4 unidades');
-    expect(total).toHaveTextContent('(2 torres)');
+    expect(resumo).not.toHaveTextContent('unidades');
+    expect(screen.getByTestId('seletor-de-torre')).toHaveTextContent('Torre A · 3');
+    // A área da torre como soma, e o total do empreendimento no fim (230 + 10).
+    expect(resumo).toHaveTextContent('150 m² privativa+10 m² comum=160 m²');
+    expect(screen.getByTestId('total-geral')).toHaveTextContent('empreendimento 240 m²');
     // O seletor vem ANTES dos números que ele define (ANATOMIA do guia).
     expect(screen.getByTestId('seletor-de-torre').compareDocumentPosition(resumo) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
     fireEvent.click(within(screen.getByTestId('seletor-de-torre')).getByRole('button', { name: /Torre B/ }));
-    await waitFor(() => expect(screen.getByTestId('resumo-da-torre')).toHaveTextContent(/^1 unidade/));
-    expect(screen.getByTestId('total-geral')).toHaveTextContent('de 4 unidades');
+    // Torre B: só privativa (uma parte, sem "="); o total do empreendimento não muda.
+    await waitFor(() => expect(screen.getByTestId('resumo-da-torre')).toHaveTextContent(/^80 m² privativa/));
+    expect(screen.getByTestId('resumo-da-torre')).not.toHaveTextContent('=');
+    expect(screen.getByTestId('total-geral')).toHaveTextContent('empreendimento 240 m²');
     // Acima da tabela de unidades (guia §6.14): vem antes no documento.
     // O total vem do pai (já carregado); a tabela, do UnitEditor, que ainda carrega — esperar por ela (na CI, mais
     // lenta, o querySelector chegou antes da tabela e deu null).

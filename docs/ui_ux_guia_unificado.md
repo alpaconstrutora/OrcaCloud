@@ -2623,13 +2623,19 @@ mudança. Fora do Empreendimento, a propagação é decisão do usuário.
 | Papel da faixa | Forma | Componente |
 |---|---|---|
 | Navegação nível 1 | trilho cinza + aba ativa branca, com ícone (§19.1) | `TabsBar` |
-| Navegação nível 2 (aba dentro de aba) | **sublinhado**: linha de base `border-gray-200`, aba ativa `border-b-2` azul, **sem ícone, sem trilho, sem card**; inativa `text-gray-600` (AA) | `TabsBar nivel={2}` |
+| Navegação nível 2 (aba dentro de aba) | **sublinhado**: linha de base `border-gray-200`, aba ativa com traço de 2px azul (`::after`, não `border-b` — assim a aba tem canto e o anel de foco sai arredondado e com folga), **sem ícone, sem trilho, sem card**; inativa `text-gray-600` (AA) | `TabsBar nivel={2}` |
 | Escopo (qual torre, qual período…) | botões neutros: ativo `border-gray-400 bg-gray-100 text-gray-900 font-semibold`, `aria-pressed`. **Nunca azul sólido**: azul sólido é a ação primária (§17) | `SeletorDeTorre` |
-| Resumo numérico do escopo | **texto** na MESMA linha, DEPOIS do escopo: valor `font-semibold tabular-nums` na cor semântica (tom 700), rótulo `text-gray-600`, separador `·`; `aviso` em âmbar; o total geral vem por último, em `text-gray-500`, como complemento | `ResumoDoEscopo` (`components/ui/ResumoDoEscopo.tsx`) |
+| Resumo numérico do escopo | **texto** na MESMA linha do escopo, **alinhado à direita** (seletor à esquerda = o que se clica; resumo à direita = o que se lê). **Enxuto**: só o que não está em outro lugar da tela; **uma cor** nos valores (`text-gray-900`); soma escrita como soma (`partes` com `+`, `total` depois de `=`, em negrito); `aviso` em âmbar; complemento (o total do qual o escopo é parte) em `text-gray-500` depois de um divisor | `ResumoDoEscopo` (`components/ui/ResumoDoEscopo.tsx`) |
 
-- ✅ **O número segue o escopo** (pedido confirmado pelo usuário em 29/11/2026). Com Torre B escolhida, o resumo é
-  o da Torre B; "de 41 unidades e 4.952 m² no total (2 torres)" fecha a linha. Com uma torre só, não há seletor nem
-  complemento, e o resumo é o total.
+- ✅ **O número segue o escopo** (pedido confirmado pelo usuário em 29/11/2026). Com Torre A escolhida:
+  `1.456 m² privativa + 880 m² comum = 2.336 m²  │ empreendimento 4.952 m²`. Com uma torre só, não há seletor nem
+  complemento, e o resumo é o do empreendimento.
+- ❌ **Não repetir na linha o que a tela já mostra** (29/11/2026, *"essa informações … na linha das abas das torres
+  não ficou poluído e confuso?"*). A 1ª versão tinha "14 unidades" (já no botão "Torre A · 14"), "de 38 unidades"
+  (já no contador da sub-aba), "(2 torres)" (já no seletor) e quatro cores: dez pedaços de dado com o mesmo peso,
+  que repetiam o problema original em texto. Parte zerada não entra; com uma parte só, não há `=`.
+- ✅ Detalhe que não cabe enxuto vai para o `title` do valor (ex.: Áreas comuns mostra `880,00 m² de áreas comuns`,
+  e a quebra horizontal · vertical · demais e o gravado nas unidades ficam no `title`).
 - ✅ **Uma caixa por nível.** A aba de nível 1 abre UM card; sub-abas, escopo, toolbar e tabela moram nele sem
   borda própria (o card da tabela §5.2 é a única caixa interna).
 - ❌ Não usar `KpiCard size="xs"` com borda numa linha que já tem abas ou botões de escopo: lado a lado, tudo tem
@@ -2643,14 +2649,14 @@ mudança. Fora do Empreendimento, a propagação é decisão do usuário.
 <TabsBar nivel={2} tabs={abas} value={aba} onChange={setAba} />
 <div className="flex flex-wrap items-center gap-x-5 gap-y-2">
   <SeletorDeTorre … />
-  <ResumoDoEscopo
-    itens={[
-      { valor: '26', rotulo: 'unidades' },
-      { valor: '2.616 m²', rotulo: 'privativa', cor: 'text-blue-700' },
-      { valor: '2.616 m²', rotulo: 'total', cor: 'text-emerald-700', titulo: 'Privativa + comum' },
+  <ResumoDoEscopo                                     {/* ml-auto: à direita */}
+    partes={[
+      { valor: '1.456 m²', rotulo: 'privativa' },
+      { valor: '880 m²', rotulo: 'comum', titulo: 'Das áreas comuns desta torre' },
     ]}
-    aviso="Faltam 880 m² do rateio"                          {/* opcional, âmbar */}
-    complemento="de 41 unidades e 4.952 m² no total (2 torres)"  {/* opcional, cinza */}
+    total={{ valor: '2.336 m²' }}                      {/* opcional: liga as partes com + e = */}
+    aviso="Faltam 880 m² do rateio"                    {/* opcional, âmbar */}
+    complemento="empreendimento 4.952 m²"              {/* opcional, cinza, depois de um divisor */}
   />
 </div>
 ```

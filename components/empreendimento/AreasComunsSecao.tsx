@@ -396,15 +396,15 @@ export const AreasComunsSecao: React.FC<Props> = ({ empreendimentoId, towers, fl
       <div className="flex flex-wrap items-center gap-x-5 gap-y-2" data-testid="escopo-de-areas-comuns">
         {/* Como em Unidades: só com mais de uma opção. */}
         {opcoesDeTorre.length > 1 && <SeletorDeTorre opcoes={opcoesDeTorre} valor={escopo} onTrocar={setTorreEscolhida} />}
+        {/* Enxuto (29/11/2026, "não ficou poluído e confuso?"): um número — a área comum da escolha —, à direita;
+            o detalhe por categoria e o que está gravado nas unidades ficam no title. */}
         <ResumoDoEscopo
           data-testid="resumo-de-areas-comuns"
-          itens={[
-            { valor: m2(totalHorizontal), rotulo: 'circulação horizontal', cor: 'text-sky-700', titulo: 'Hall, corredor' },
-            { valor: m2(totalVertical), rotulo: 'circulação vertical', cor: 'text-indigo-700', titulo: 'Escada, elevador, shaft' },
-            { valor: m2(totalOutras), rotulo: 'demais', cor: 'text-emerald-700', titulo: 'Lazer, técnica, garagem…' },
-            { valor: m2(totalNasUnidades), rotulo: 'nas unidades', cor: 'text-violet-700',
-              titulo: escopo === DO_EMPREENDIMENTO ? 'Área comum gravada nas unidades — soma de todas as unidades' : 'Área comum gravada nas unidades — soma das unidades da torre' },
-          ]}
+          partes={[{
+            valor: `${fmt(totalHorizontal + totalVertical + totalOutras)} m²`, rotulo: 'de áreas comuns',
+            titulo: `Circulação horizontal ${m2(totalHorizontal)} · circulação vertical ${m2(totalVertical)} · demais ${m2(totalOutras)} (sem as vendáveis). `
+              + `Gravado nas unidades ${escopo === DO_EMPREENDIMENTO ? '(todas)' : 'da torre'}: ${m2(totalNasUnidades)}.`,
+          }]}
           aviso={previstoNasUnidades > 0 && diferenca !== 0
             ? `${diferenca > 0 ? 'Faltam' : 'Sobram'} ${fmt(Math.abs(diferenca))} m² do rateio` : undefined}
         />

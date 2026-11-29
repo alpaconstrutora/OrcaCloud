@@ -404,37 +404,35 @@ export const TowerEditor: React.FC<Props> = ({ empreendimentoId, organizationId,
   );
   const carregando = <div className="flex justify-center py-8"><Loader2 className="w-6 h-6 animate-spin text-blue-600" /></div>;
 
-  // Resumo da aba Unidades, ACIMA da tabela (guia §6.14). Desde 29/11/2026 (hierarquia das barras, guia §19.1.1) ele
-  // SEGUE a torre escolhida e vem DEPOIS do seletor, na mesma linha: o número vem depois do controle que o define
-  // (ANATOMIA do guia). O total geral (todas as torres — o que ficava aqui desde 27/11/2026) é o complemento, em cinza.
-  // Texto, não cards: os cinco cards com borda, ao lado das abas e do seletor, pareciam botões.
-  // Com uma torre só não há seletor nem complemento, e o resumo é o total (inclui as áreas comuns sem torre).
+  // Resumo da aba Unidades, ACIMA da tabela (guia §6.14), na linha do seletor de torre e À DIREITA dele (guia §19.1.1):
+  // a área da torre escolhida como soma — "1.456 m² privativa + 880 m² comum = 2.336 m²" — e o total do empreendimento
+  // em cinza no fim. Enxuto desde 29/11/2026 ("não ficou poluído e confuso?"): a contagem de unidades saiu (está no
+  // botão da torre e na sub-aba), e as quatro cores viraram uma. Parte zerada não entra; uma parte só, sem "=".
+  // Com uma torre só não há seletor nem complemento, e o resumo é o do empreendimento (inclui as comuns sem torre).
   const todasAsUnidades = Object.values(unitsByTower).flat();
   const areasDe = (us: EmpreendimentoUnit[], comum: number) => {
     const priv = us.reduce((s, u) => s + (u.private_area ?? 0), 0);
     return { n: us.length, priv, comum, total: priv + comum };
   };
-  const m2 = (v: number) => (v > 0 ? `${fmt(v)} m²` : '—');
+  const m2 = (v: number) => `${fmt(v)} m²`;
   const resumoDasUnidades = todasAsUnidades.length > 0 && torreAtual && (() => {
     const geral = areasDe(todasAsUnidades, areaComumDe(() => true));
     const variasTorres = towers.length > 1;
     const daTorre = variasTorres
       ? areasDe(unitsByTower[torreAtual.id] ?? [], areaComumDe(a => a.tower_id === torreAtual.id))
       : geral;
+    const partes = [
+      daTorre.priv > 0 && { valor: m2(daTorre.priv), rotulo: 'privativa', titulo: 'Soma da área privativa das unidades' },
+      daTorre.comum > 0 && { valor: m2(daTorre.comum), rotulo: 'comum',
+        titulo: variasTorres ? 'Das áreas comuns desta torre (aba Áreas comuns), sem as vendáveis' : 'Das áreas comuns cadastradas (aba Áreas comuns), sem as vendáveis' },
+    ].filter(Boolean) as { valor: string; rotulo: string; titulo: string }[];
     return (
       <ResumoDoEscopo
         data-testid="resumo-da-torre"
-        itens={[
-          { valor: String(daTorre.n), rotulo: daTorre.n === 1 ? 'unidade' : 'unidades' },
-          { valor: m2(daTorre.priv), rotulo: 'privativa', cor: 'text-blue-700' },
-          { valor: m2(daTorre.comum), rotulo: 'comum', cor: 'text-violet-700',
-            titulo: variasTorres ? 'Das áreas comuns desta torre (aba Áreas comuns), sem as vendáveis' : 'Das áreas comuns cadastradas (aba Áreas comuns), sem as vendáveis' },
-          { valor: m2(daTorre.total), rotulo: 'total', cor: 'text-emerald-700', titulo: 'Área privativa das unidades + área comum da aba Áreas comuns' },
-        ]}
-        complementoTitulo="Todas as torres; a área total inclui as áreas comuns do empreendimento (sem torre)"
-        complemento={variasTorres && (
-          <span data-testid="total-geral">de {geral.n} unidades e {m2(geral.total)} no total ({towers.length} torres)</span>
-        )}
+        partes={partes}
+        total={partes.length > 1 ? { valor: m2(daTorre.total), titulo: 'Área privativa das unidades + área comum da aba Áreas comuns' } : undefined}
+        complementoTitulo={`Todas as torres (${geral.n} unidades); inclui as áreas comuns do empreendimento (sem torre)`}
+        complemento={variasTorres && geral.total > 0 && <span data-testid="total-geral">empreendimento {m2(geral.total)}</span>}
       />
     );
   })();

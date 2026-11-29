@@ -108,6 +108,8 @@ describe('Unidades › elevação manual (29/11/2026)', () => {
     expect(campo).toHaveValue('+3,00');
     fireEvent.click(within(linha).getAllByRole('button')[0]);
     await waitFor(() => expect(svc.updateUnit).toHaveBeenCalledWith('101', expect.objectContaining({ floor: 2, elevacao_m: null })));
+    // A gravação fecha a edição DEPOIS de responder: reabrir antes disso (CI carregado, 29/11/2026) era fechado por ela.
+    await waitFor(() => expect(screen.queryByRole('textbox', { name: 'Elevação (m)' })).not.toBeInTheDocument());
 
     fireEvent.click(screen.getAllByRole('button', { name: 'Editar' })[0]);
     fireEvent.change(screen.getByRole('textbox', { name: 'Elevação (m)' }), { target: { value: '6,40' } });

@@ -146,9 +146,15 @@ describe('Torres & Unidades › distância entre torres (28/10/2026)', () => {
     abrirAba('Torres');
     const campo = (await screen.findByLabelText('Torre A ↔ Torre B (m)', {}, { timeout: 5000 })) as HTMLInputElement;
     expect(campo.value).toBe('6,00');
-    fireEvent.change(campo, { target: { value: '8,5' } });
+    // O formulário volta ao valor salvo quando a lista de torres chega (efeito de `pares`); no CI carregado isso podia
+    // acontecer DEPOIS de digitar, e o "Salvar" ficava desligado (falhou no CI em 28 e 29/11/2026). Reaplica até valer.
+    await waitFor(() => {
+      const atual = screen.getByLabelText('Torre A ↔ Torre B (m)') as HTMLInputElement;
+      if (atual.value !== '8,5') fireEvent.change(atual, { target: { value: '8,5' } });
+      expect(screen.getByRole('button', { name: /Salvar distâncias/ })).toBeEnabled();
+    }, { timeout: 5000 });
     fireEvent.click(screen.getByRole('button', { name: /Salvar distâncias/ }));
-    await waitFor(() => expect(svc.update).toHaveBeenCalledWith('emp-1', { distancias_entre_torres: [{ torre_a: 'tA', torre_b: 'tB', distancia_m: 8.5 }] }));
+    await waitFor(() => expect(svc.update).toHaveBeenCalledWith('emp-1', { distancias_entre_torres: [{ torre_a: 'tA', torre_b: 'tB', distancia_m: 8.5 }] }), { timeout: 5000 });
   });
 
   it('uma torre só: o bloco de distâncias não aparece', async () => {

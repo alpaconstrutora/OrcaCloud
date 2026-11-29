@@ -189,7 +189,7 @@ Depois, sobre a regra da cobrança automática:
 - 29/11 — **Entrega 1 no ar.** PR #836, merge `84b4bc1`.
   - A 1ª rodada de "testes (leves)" caiu em `UnitEditorBarra.test.tsx` (elevação das unidades, de outra frente). Ele passa isolado, e o `main` estava vermelho no mesmo job por outro teste instável (`ModeloDoEdital`).
   - Na 2ª rodada, todos os jobs ficaram verdes.
-  - Falta publicar a `task-alert-notifier` (pasta `C:\Drentes\publicar-task-alert`, em `84b4bc1`).
+  - Falta publicar a `task-alert-notifier` (pasta `C:/D/frentes/publicar-task-alert`, em `84b4bc1`).
 - 29/11 — **Entrega 2 (banco e motor) pronta.**
   - **Prova `scripts/teste-reguas-cobranca.sql`:**
     - RED sem a migration (`dunning_reguas` não existe); ensaio TUDO OK;

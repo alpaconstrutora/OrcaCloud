@@ -127,7 +127,10 @@ describe('Portal do Cliente › ajuda', () => {
   it('botão "?" do header abre a central, só com as seções liberadas e o contato da construtora', async () => {
     const user = userEvent.setup();
     montar(['dashboard', 'financeiro']);
-    await user.click(await screen.findByRole('button', { name: 'Abrir a ajuda do portal' }));
+    // jsdom não aplica CSS: o "?" do cabeçalho do computador e o do celular estão os dois no DOM.
+    const botoes = await screen.findAllByRole('button', { name: 'Abrir a ajuda do portal' });
+    expect(botoes).toHaveLength(2);
+    await user.click(botoes[0]);
     const painel = await painelAjuda();
     await within(painel).findByRole('button', { name: 'Financeiro' });
     expect(within(painel).getByRole('button', { name: 'Geral' })).toBeInTheDocument();
@@ -145,28 +148,49 @@ describe('Portal do Cliente › ajuda', () => {
     expect(screen.queryByText(/Fale com a construtora responsável/)).not.toBeInTheDocument();
   });
 
-  it('celular: com 5 abas a barra tem 4 abas + "Mais", e o sheet traz a 5ª aba e "Ajuda"', async () => {
-    const user = userEvent.setup();
+  // Régua comum dos portais (utils/barraDoCelular.ts), plano 2026-11-29-portal-cliente-celular F1.3:
+  // até 5 abas, todas na barra e sem "Mais"; a Ajuda do link mora no cabeçalho do celular.
+  it('celular: com 5 abas todas cabem na barra, na ordem do celular, sem "Mais"', async () => {
     montar(['dashboard', 'obra', 'documentos', 'financeiro', 'manutencao']);
-    await screen.findByRole('button', { name: 'Abrir a ajuda do portal' });
-    const b = barra();
-    expect(within(b).getAllByRole('button').map(x => x.textContent?.trim())).toEqual(['Dashboard', 'Obra', 'Documentos', 'Financeiro', 'Mais']);
+    const b = await screen.findByRole('navigation', { name: 'Seções do portal' });
+    expect(within(b).getAllByRole('button').map(x => x.textContent?.trim())).toEqual(['Início', 'Financeiro', 'Obra', 'Documentos', 'Manutenção']);
+    expect(within(b).getByRole('button', { name: 'Início' })).toHaveAttribute('aria-current', 'page');
+  });
+
+  it('celular: com 6 abas a barra tem 4 + "Mais", e a folha traz as outras 2 (sem a Ajuda, que está no cabeçalho)', async () => {
+    const user = userEvent.setup();
+    montar(['dashboard', 'obra', 'documentos', 'financeiro', 'manutencao', 'contratos']);
+    const b = await screen.findByRole('navigation', { name: 'Seções do portal' });
+    expect(within(b).getAllByRole('button').map(x => x.textContent?.trim())).toEqual(['Início', 'Financeiro', 'Obra', 'Documentos', 'Mais']);
     await user.click(within(b).getByRole('button', { name: 'Mais' }));
-    const sheet = screen.getByText('Mais opções').parentElement!;
-    expect(within(sheet).getAllByRole('button').map(x => x.textContent?.trim())).toEqual(['Manutenção', 'Ajuda']);
-    await user.click(within(sheet).getByRole('button', { name: /^Ajuda$/i }));
+    const folha = screen.getByRole('dialog', { name: 'Mais seções' });
+    expect(within(folha).getAllByRole('button').map(x => x.textContent?.trim())).toEqual(['Contratos', 'Manutenção']);
+    await user.click(within(folha).getByRole('button', { name: 'Contratos' }));
+    expect(within(b).getByRole('button', { name: 'Mais' })).toHaveAttribute('aria-current', 'page');
+  });
+
+  it('celular: com 2 abas não há "Mais" — a Ajuda abre pelo cabeçalho e pela folha de conta', async () => {
+    const user = userEvent.setup();
+    montar(['dashboard', 'documentos']);
+    const b = await screen.findByRole('navigation', { name: 'Seções do portal' });
+    expect(within(b).getAllByRole('button').map(x => x.textContent?.trim())).toEqual(['Início', 'Documentos']);
+    await user.click(screen.getByRole('button', { name: 'Minha conta' }));
+    const conta = screen.getByRole('dialog', { name: 'Minha conta' });
+    expect(within(conta).getAllByRole('button').map(x => x.textContent?.trim())).toEqual(['Meus dados', 'Ajuda']);
+    await user.click(within(conta).getByRole('button', { name: 'Ajuda' }));
     expect(await painelAjuda()).toBeInTheDocument();
   });
 
-  it('celular: com 2 abas o "Mais" continua lá, só com "Ajuda" dentro', async () => {
+  it('fora da casca do link (cliente logado no app): o "Mais" continua levando à Ajuda', async () => {
     const user = userEvent.setup();
-    montar(['dashboard', 'documentos']);
-    await screen.findByRole('button', { name: 'Abrir a ajuda do portal' });
-    const b = barra();
-    expect(within(b).getAllByRole('button').map(x => x.textContent?.trim())).toEqual(['Dashboard', 'Documentos', 'Mais']);
+    getMine.mockResolvedValue({ orgs: [{ id: 'org1', name: 'Alpa' }], help: { org_id: 'org1', contact: null, items: [], seen: [{ tour_id: 'geral', status: 'concluido' }] } } as never);
+    montar(['dashboard', 'documentos'], {});
+    const b = await screen.findByRole('navigation', { name: 'Seções do portal' });
+    expect(screen.queryByRole('button', { name: 'Minha conta' })).not.toBeInTheDocument();
+    expect(within(b).getAllByRole('button').map(x => x.textContent?.trim())).toEqual(['Início', 'Documentos', 'Mais']);
     await user.click(within(b).getByRole('button', { name: 'Mais' }));
-    const sheet = screen.getByText('Mais opções').parentElement!;
-    expect(within(sheet).getAllByRole('button').map(x => x.textContent?.trim())).toEqual(['Ajuda']);
+    const folha = screen.getByRole('dialog', { name: 'Mais seções' });
+    expect(within(folha).getAllByRole('button').map(x => x.textContent?.trim())).toEqual(['Ajuda']);
   });
 
   it('cliente logado (sem link): o "?" fica no título e a ajuda é lida pelo e-mail (get_mine), na organização do cliente', async () => {

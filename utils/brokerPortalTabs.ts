@@ -1,3 +1,5 @@
+import { dividirNaBarra } from './barraDoCelular';
+
 /**
  * Ids das abas do Portal do Corretor — fonte única, fora do componente, para
  * que a ajuda (utils/portalHelpDefaults.ts › PORTAL_SECTIONS.corretor) e o
@@ -51,8 +53,9 @@ export const ORDEM_DO_CELULAR: readonly BrokerPortalTabId[] = [
   'empreendimentos', 'estoque', 'propostas', 'comissoes', 'leads', 'chat', 'materiais', 'agenda', 'treinamento', 'ranking', 'analytics',
 ];
 
-/** Quantas abas a barra inferior comporta (4 + "Mais", ou 5 sem "Mais"). */
-export const LUGARES_NA_BARRA = 5;
+/** Quantas abas a barra inferior comporta (4 + "Mais", ou 5 sem "Mais") — a régua é
+ *  a mesma de todos os portais, em `utils/barraDoCelular.ts`. */
+export { LUGARES_NA_BARRA } from './barraDoCelular';
 
 /**
  * Barra inferior × folha "Mais" do celular (D2 + D6 + D8). Só entra o que está
@@ -61,8 +64,4 @@ export const LUGARES_NA_BARRA = 5;
  */
 export const abasDoCelular = (
   habilitadas: readonly string[],
-): { barra: BrokerPortalTabId[]; mais: BrokerPortalTabId[] } => {
-  const todas = ORDEM_DO_CELULAR.filter(id => habilitadas.includes(id));
-  if (todas.length <= LUGARES_NA_BARRA) return { barra: todas, mais: [] };
-  return { barra: todas.slice(0, LUGARES_NA_BARRA - 1), mais: todas.slice(LUGARES_NA_BARRA - 1) };
-};
+): { barra: BrokerPortalTabId[]; mais: BrokerPortalTabId[] } => dividirNaBarra(habilitadas, ORDEM_DO_CELULAR);

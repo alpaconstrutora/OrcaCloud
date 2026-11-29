@@ -390,7 +390,7 @@ select/insert/update/delete their own projects", `auth.uid() = user_id`). Frente
 - **Aplicada e no ar (#824, 28/11)**, depois do front: em projects só sobra `projects_org_access`;
   prova direto no banco: TUDO OK.
 
-## Status final e pendências (28/11)
+## Status final e pendências (atualizado em 29/11)
 
 ### No ar (aplicado no banco, mergeado e servido)
 
@@ -401,11 +401,15 @@ select/insert/update/delete their own projects", `auth.uid() = user_id`). Frente
 | Etapa 2 — contratos, pedidos, solicitações, processos, plantas, riscos | #816 | `aplicar_20271128980000_alcada_guarda_tabelas` | `teste-alcada-guarda-tabelas` |
 | Etapa 2 — pedido, obra e empresa na mesma organização | #819 | `aplicar_20271128995000_alcada_obra_pedido_organizacao` (aplicada como 990000) | `teste-alcada-obra-organizacao` |
 | Obras: acesso só pela organização (saem as policies do dono) | #824 | `aplicar_20271128997500_projects_sem_policies_do_dono` | `teste-projects-sem-policies-do-dono` |
+| Mover contrato: prévia avisa o que volta para aprovação no destino | #829 | `aplicar_20271128998500_previa_mover_contrato_aprovacoes` | `teste-previa-mover-contrato-aprovacoes` |
 
 Com isso, a F14 (a migration `aplicar_20271118915100` de 18/11, que nunca entrou no banco) está
 coberta em todas as tabelas com `approval_chain`. Não reaplicar a 915100 nem a 410000.
 
 ### Pendências
+
+Nenhuma pendência de implementação. Os itens 1 e 2 foram feitos; os 3 e 4 são só acompanhamento
+(decisões de 18/11, sem ação).
 
 1. ~~**Prévia de "Mover contrato de organização"** sem aviso de que o aprovado volta para
    aprovação~~ — **feito** (frente `mover-contrato-aviso-alcada`): a prévia
@@ -414,7 +418,11 @@ coberta em todas as tabelas com `approval_chain`. Não reaplicar a 915100 nem a 
    `contrato_reabre` e `etapas_recomecam`; o modal mostra o aviso âmbar
    (`utils/moverContratoAprovacoes.ts`). De passagem, corrigido um bug que estava no ar: com
    impedimento (org igual, ou quem pede não é administrador) a prévia quebrava com 22P02
-   ("malformed array literal", `v_impede || 'literal'`) em vez de mostrar a frase.
+   ("malformed array literal", `v_impede || 'literal'`) em vez de mostrar a frase. **No ar (#829,
+   aplicada em 28/11 depois do front servido; prova direto no banco: TUDO OK).** A função foi
+   gravada com fim de linha CRLF (arquivo da frente depois do rebase): md5 vivo `b64b2895…`; sem os
+   ``, `aaa35f81…` (o do ensaio). Inofensivo — várias funções do banco já têm ``. Migration
+   futura que recrie esta função confere o md5 **lido do banco**.
 2. ~~**Prova antiga `scripts/teste-alcada-no-servidor.sql`**~~ — decisão do usuário (28/11):
    "prova antiga superada". Ganhou cabeçalho ⛔ SUPERADA apontando para as 5 provas da tabela.
 3. **Títulos só com o nome do favorecido**: dos títulos abertos aprovados, a maioria não tem

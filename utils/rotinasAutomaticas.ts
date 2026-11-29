@@ -78,9 +78,9 @@ const CATALOGO: Record<string, MetaRotina> = {
 
     // ── Dinheiro e sistemas externos (todas sensíveis) ───────────────────────
     'dunning-notifier-hourly': {
-        nome: 'Cobrança de clientes', grupo: 'dinheiro', sensivel: true,
-        oQueFaz: 'Manda por e-mail a régua de cobrança (Financeiro › Cobrança automática) aos clientes com parcela a vencer ou vencida.',
-        aoDesligar: 'Os clientes deixam de receber os e-mails da régua de cobrança.',
+        nome: 'Réguas de cobrança', grupo: 'dinheiro', sensivel: true,
+        oQueFaz: 'De hora em hora, manda as etapas das réguas de cobrança ativas, por e-mail e pelo WhatsApp do ÒPURA: aos clientes (títulos a receber), aos responsáveis (tarefas de equipe) e a quem a régua escolhe (contas a pagar).',
+        aoDesligar: 'Nenhuma régua manda mais nada: clientes, responsáveis e o financeiro deixam de receber os avisos.',
     },
     'asaas-status-sync': {
         nome: 'Situação das cobranças no Asaas', grupo: 'dinheiro', sensivel: true,

@@ -186,3 +186,23 @@ Depois, sobre a regra da cobrança automática:
     - testes da Diretoria 84/84;
     - travas de migration 38/38;
     - tsc 0, `check-ui-standard` 0, build OK.
+- 29/11 — **Entrega 1 no ar.** PR #836, merge `84b4bc1`.
+  - A 1ª rodada de "testes (leves)" caiu em `UnitEditorBarra.test.tsx` (elevação das unidades, de outra frente). Ele passa isolado, e o `main` estava vermelho no mesmo job por outro teste instável (`ModeloDoEdital`).
+  - Na 2ª rodada, todos os jobs ficaram verdes.
+  - Falta publicar a `task-alert-notifier` (pasta `C:/D/frentes/publicar-task-alert`, em `84b4bc1`).
+- 29/11 — **Entrega 2 (banco e motor) pronta.**
+  - **Prova `scripts/teste-reguas-cobranca.sql`:**
+    - RED sem a migration (`dunning_reguas` não existe); ensaio TUDO OK;
+    - **6 sabotagens pegas:** owner/admin sem a permissão padrão, qualquer papel liberado, etapa gravável por membro comum, etapa com régua de outra org, unicidade sem ocorrência e `anon` com privilégio.
+  - **Migration `aplicar_20271129981000_reguas_cobranca.sql`** aplicada. Prova TUDO OK no banco: 1 régua "Cobrança de clientes" (Alpa) com as 6 etapas e os 80 eventos.
+  - **Ruling, a parte B da migration não é necessária.** A function nova grava o item em `entidade_tipo/entidade_id` e deixa `transaction_id` nulo, então a UNIQUE antiga `(transaction_id, rule_id)` não bloqueia repetição nem 2º canal. Ela continua valendo só para a function antiga enquanto esta estiver no ar. Custo se errado: nenhum envio novo é barrado (NULL não colide); tirar a UNIQUE fica para o contract.
+  - **`_shared/reguaCobranca.ts`:** dias do vencimento, etapa devida (offset, repetição, limite), item em aberto, plano de envios, variáveis por alvo e texto. Vitest 21/21, com RED antes.
+  - **`dunning-notifier` reescrita:**
+    - réguas ativas × etapas da hora;
+    - os 3 alvos;
+    - contato do cliente pelo vínculo do título, sem cair na equipe (`sem_contato` no histórico);
+    - e-mail e WhatsApp (fila do OpenWA);
+    - e-mail que falhou é tentado de novo no mesmo dia.
+  - **Catálogo:** a rotina `dunning-notifier-hourly` passa a se chamar "Réguas de cobrança".
+  - **Conferência:** tsc 0; 489 testes (travas de migration, régua e Rotinas) passam.
+

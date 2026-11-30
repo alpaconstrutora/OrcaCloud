@@ -48,12 +48,15 @@ describe('Espelho de Vendas › Agrupar, classificar e ajustar largura', () => {
         expect(nomes()).toEqual(['A2', 'A1']);
         expect(screen.queryByRole('columnheader', { name: /^Torre/ })).toBeNull();
         expect(within(screen.getByRole('combobox', { name: 'Agrupar as unidades do espelho' })).queryByRole('option', { name: 'Torre' })).toBeNull();
-        const disponiveis = () => within(screen.getByTestId('kpis-espelho')).getByText('Disponíveis').closest('[class*="rounded"]') as HTMLElement;
-        expect(disponiveis()).toHaveTextContent('1');
+        // O resumo em texto segue a torre (A2 vendida sem negociação fica fora do VGV).
+        const resumo = () => screen.getByTestId('resumo-do-espelho');
+        expect(resumo()).toHaveTextContent(/R\$\s*100\.000 de VGV\s*·\s*1 disponível\s*·\s*1 vendida/);
         // VGV do empreendimento inteiro fica no complemento da linha do seletor.
         expect(screen.getByTestId('escopo-do-espelho')).toHaveTextContent(/empreendimento R\$\s*300\.000/);
         await user.click(seletor.getByRole('button', { name: 'Torre B · 1' }));
         expect(nomes()).toEqual(['B1']);
+        expect(resumo()).toHaveTextContent(/R\$\s*200\.000 de VGV\s*·\s*1 disponível/);
+        expect(resumo()).not.toHaveTextContent(/vendida/);
     });
 
     it('agrupa (dentro da torre), recolhe/expande todos, e o total do grupo é o preço de tabela', async () => {
@@ -98,13 +101,13 @@ describe('Espelho de Vendas › Agrupar, classificar e ajustar largura', () => {
         for (const td of Array.from(document.querySelectorAll('tbody td[colspan]'))) expect(Number(td.getAttribute('colspan'))).toBe(ths);
     });
 
-    it('status em KpiCards e os botões no espaço do cabeçalho quando a tela dá (28/11/2026)', async () => {
+    it('status em texto na linha das torres, sem KpiCards (30/11/2026), e os botões no espaço do cabeçalho', async () => {
         const topo = document.createElement('div');
         document.body.appendChild(topo);
         render(<ConfirmProvider><EspelhoVendasTab empreendimento={EMP} acoesNoTopo={topo} /></ConfirmProvider>);
         await screen.findByText('A2');
-        const kpis = within(screen.getByTestId('kpis-espelho'));
-        for (const r of ['VGV', 'Disponíveis', 'Reservadas', 'Vendidas', 'Permutadas']) expect(kpis.getByText(r)).toBeInTheDocument();
+        expect(screen.queryByTestId('kpis-espelho')).toBeNull();
+        expect(within(screen.getByTestId('escopo-do-espelho')).getByTestId('resumo-vgv')).toHaveAttribute('title', expect.stringMatching(/^VGV = vendido/));
         expect(within(topo).getByRole('button', { name: /Sync do Comercial/ })).toBeInTheDocument();
         expect(within(topo).getByRole('button', { name: /Publicar/ })).toBeInTheDocument();
         topo.remove();

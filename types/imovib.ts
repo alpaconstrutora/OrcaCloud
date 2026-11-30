@@ -572,6 +572,8 @@ export interface ImovibStudy {
     edicao_versao?: { version_id: string; version_label: string; started_by: string; started_by_name: string | null; started_at: string } | null;
     /** Aba Comitê ligada (aplicar_20271130900000; padrão true). Fica fora das versões congeladas. */
     comite_ativo?: boolean;
+    /** Regra das distribuições (aplicar_20271130910000; padrão 'simples'). Só a simples é calculada (utils/imovibDistribuicao.ts). */
+    distribution_type?: 'simples' | 'preferencial';
     cnpj?: string;
     developer?: string;
     manager?: string;

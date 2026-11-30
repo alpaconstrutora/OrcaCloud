@@ -7,6 +7,10 @@ import { useImovibEdicao } from '../hooks/useImovibEdicao';
 import { KpiCard } from './ui/KpiCard';
 import StandardTable, { type StandardTableColumn } from './ui/StandardTable';
 import ImovibInputRow from './ImovibInputRow';
+import ImovibSelectRow from './ImovibSelectRow';
+import {
+    ROTULO_DA_DISTRIBUICAO, DISTRIBUICAO_INDISPONIVEL, frasesDaRegra, tipoDaDistribuicao, type TipoDeDistribuicao,
+} from '../utils/imovibDistribuicao';
 
 interface ImovibAportesCardProps {
     study: ImovibStudy;
@@ -93,7 +97,17 @@ const ImovibAportesCard: React.FC<ImovibAportesCardProps> = ({ study, resultado,
                         </p>
                     </div>
                 </div>
-                <fieldset disabled={!pode} title={!pode ? motivo : undefined} className="imovib-ro min-w-0 border-0 p-0 m-0 w-full md:w-[26rem]">
+                <fieldset disabled={!pode} title={!pode ? motivo : undefined} className="imovib-ro min-w-0 border-0 p-0 m-0 w-full md:w-[26rem] space-y-3">
+                    {/* Plano 2026-11-30-imovib-tipo-de-distribuicao: a regra de cada distribuição; só a simples é calculada. */}
+                    <ImovibSelectRow<TipoDeDistribuicao>
+                        id="imovib-tipo-de-distribuicao"
+                        label="Tipo de distribuição"
+                        desc={frasesDaRegra(tipoDaDistribuicao(study))}
+                        value={tipoDaDistribuicao(study)}
+                        opcoes={ROTULO_DA_DISTRIBUICAO}
+                        indisponiveis={DISTRIBUICAO_INDISPONIVEL}
+                        onCommit={(v) => onSalvar({ distribution_type: v })}
+                    />
                     <ImovibInputRow
                         label="Caixa mínimo"
                         desc="Reserva que a SPE mantém até o último mês"

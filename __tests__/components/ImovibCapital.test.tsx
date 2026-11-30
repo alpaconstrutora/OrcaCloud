@@ -26,7 +26,13 @@ import { baseStudy } from '../fixtures/imovibEstudos';
 import { computeImovibMath } from '../../utils/imovibMotor';
 
 const estudo = (over: Record<string, unknown> = {}) => ({ ...baseStudy({ funding_debt_percent: 60, ...over }), organization_id: 'org', version: '1.0', created_at: '', updated_at: '' });
-const tela = (opts: { somenteLeitura?: boolean; over?: Record<string, unknown>; onDataChanged?: () => void } = {}) => render(
+// Sub-abas (30/11/2026): o teste abre a que testa (a escolha fica no navegador).
+type SubAbaDeCapital = 'financiamento' | 'fontes' | 'aportes' | 'socios';
+const tela = (opts: { somenteLeitura?: boolean; over?: Record<string, unknown>; onDataChanged?: () => void; subAba?: SubAbaDeCapital } = {}) => {
+    window.localStorage.setItem('imovib:capital:sub-aba', JSON.stringify(opts.subAba ?? 'financiamento'));
+    return montar(opts);
+};
+const montar = (opts: { somenteLeitura?: boolean; over?: Record<string, unknown>; onDataChanged?: () => void } = {}) => render(
     <ConfirmProvider>
         <ImovibEdicaoProvider value={opts.somenteLeitura ? { pode: false, motivo: 'Sem permissão' } : { pode: true, motivo: '' }}>
             <ImovibCapitalForm study={estudo(opts.over) as never} onDataChanged={opts.onDataChanged ?? vi.fn()} />
@@ -43,11 +49,11 @@ describe('Aba Capital', () => {
 
     it('4.2 e 4B.1 — o capital próprio é calculado: cinco fatias (com as vendas durante a obra) que somam 100%, sem o campo digitado', () => {
         tela();
+        // Desde 30/11/2026, uma linha fixa acima das sub-abas (texto + barra), sem os cartões.
         const secao = screen.getByRole('region', { name: 'De onde vem o dinheiro' });
-        // No KPI e na legenda da barra.
-        expect(within(secao).getAllByText('Capital próprio necessário')).toHaveLength(2);
-        expect(within(secao).getAllByText('Vendas durante a obra')).toHaveLength(2);
-        const pcts = within(secao).getAllByText(/% do total$/).map(e => parseFloat(e.textContent!.replace(',', '.')));
+        expect(secao.textContent).toMatch(/Capital próprio necessário/);
+        expect(secao.textContent).toMatch(/Vendas durante a obra/);
+        const pcts = [...secao.textContent!.matchAll(/\((\d+(?:,\d+)?)%\)/g)].map(m => parseFloat(m[1].replace(',', '.')));
         expect(pcts).toHaveLength(5);
         expect(pcts.reduce((a, b) => a + b, 0)).toBeCloseTo(100, 0);
         expect(screen.queryByText('Capital próprio (equity)')).toBeNull();
@@ -64,7 +70,7 @@ describe('Aba Capital', () => {
         const user = userEvent.setup();
         const onDataChanged = vi.fn();
         svc.salvarFonte.mockImplementation(async (f: Record<string, unknown>) => ({ ...f, id: 'f1' }));
-        tela({ onDataChanged });
+        tela({ onDataChanged , subAba: 'fontes' });
         await user.click(screen.getByRole('button', { name: 'Nova fonte' }));
         await user.type(screen.getByLabelText('Nome'), 'Mútuo do sócio');
         const criar = screen.getByRole('button', { name: 'Criar fonte' });
@@ -85,7 +91,7 @@ describe('Aba Capital', () => {
     it('4.4 — carência escondida (BULLET) não trava o botão e grava 0', async () => {
         const user = userEvent.setup();
         svc.salvarFonte.mockImplementation(async (f: Record<string, unknown>) => ({ ...f, id: 'f1' }));
-        tela();
+        tela({ subAba: 'fontes' });
         await user.click(screen.getByRole('button', { name: 'Nova fonte' }));
         await user.type(screen.getByLabelText('Nome'), 'Mútuo');
         await user.type(screen.getByLabelText('Valor (R$)'), '100000');
@@ -104,7 +110,7 @@ describe('Aba Capital', () => {
 
     it('4.4 — por participação, o drawer pede a participação e não os juros', async () => {
         const user = userEvent.setup();
-        tela();
+        tela({ subAba: 'fontes' });
         await user.click(screen.getByRole('button', { name: 'Nova fonte' }));
         await user.selectOptions(screen.getByLabelText('Remuneração'), 'participacao');
         expect(screen.queryByLabelText('Juros (% a.a.)')).toBeNull();
@@ -113,7 +119,7 @@ describe('Aba Capital', () => {
 
     it('4.3 — aportes por ano; clicar no ano abre os meses', async () => {
         const user = userEvent.setup();
-        tela();
+        tela({ subAba: 'aportes' });
         const secao = screen.getByRole('region', { name: 'Aportes e distribuições' });
         expect(within(secao).queryByText('Mês 1')).toBeNull();
         await user.click(within(secao).getByText('Ano 1'));
@@ -124,7 +130,7 @@ describe('Aba Capital', () => {
     it('4.3 + 4.4 — com fonte por participação, o cartão abre a parte das fontes e o lucro do incorporador é o do Resumo', () => {
         const fonte = { id: 'f1', study_id: 'estudo-teste', name: 'SCP', kind: 'scp', amount: 1_000_000, entry_month: 3, remuneration: 'participacao', rate_annual: null, profit_share_percent: 30, amortization: 'BULLET', term_months: null, grace_months: null, sort_order: 0 };
         const over = { funding_sources: [fonte], min_cash_balance: 2_000_000 };
-        tela({ over });
+        tela({ over, subAba: 'aportes' });
         const r = computeImovibMath(estudo(over) as never);
         const lucro = r.monthlyFlows.reduce((a, f) => a + f.net, 0);
         // O Testing Library normaliza o espaço não separável do "R$ " na tela, não no texto procurado.
@@ -135,13 +141,15 @@ describe('Aba Capital', () => {
         expect(within(secao).getByRole('columnheader', { name: /Para as fontes/ })).toBeTruthy();
     });
 
-    it('só leitura: nada grava e os botões dizem por quê', () => {
-        tela({ somenteLeitura: true, over: { funding_sources: [{ id: 'f1', study_id: 'estudo-teste', name: 'CRI', kind: 'cri', amount: 1_000_000, entry_month: 2, remuneration: 'juros', rate_annual: 13, profit_share_percent: null, amortization: 'BULLET', term_months: 12, grace_months: 0, sort_order: 0 }] } });
+    it('só leitura: nada grava e os botões dizem por quê', async () => {
+        const user = userEvent.setup();
+        tela({ somenteLeitura: true, subAba: 'fontes', over: { funding_sources: [{ id: 'f1', study_id: 'estudo-teste', name: 'CRI', kind: 'cri', amount: 1_000_000, entry_month: 2, remuneration: 'juros', rate_annual: 13, profit_share_percent: null, amortization: 'BULLET', term_months: 12, grace_months: 0, sort_order: 0 }] } });
         const nova = screen.getByRole('button', { name: 'Nova fonte' });
         expect(nova.hasAttribute('disabled')).toBe(true);
         expect(nova.getAttribute('title')).toBe('Sem permissão');
-        expect((screen.getByLabelText('Juros na obra') as HTMLSelectElement).closest('fieldset')!.disabled).toBe(true);
         expect(screen.getByText('CRI')).toBeTruthy();
+        await user.click(screen.getByRole('tab', { name: 'Financiamento e permutas' }));
+        expect((screen.getByLabelText('Juros na obra') as HTMLSelectElement).closest('fieldset')!.disabled).toBe(true);
         expect(svc.updateStudy).not.toHaveBeenCalled();
     });
 });

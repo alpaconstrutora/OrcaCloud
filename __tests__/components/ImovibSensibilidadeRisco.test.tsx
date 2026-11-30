@@ -30,7 +30,12 @@ import { ConfirmProvider } from '../../components/ui/confirm';
 import { baseStudy } from '../fixtures/imovibEstudos';
 
 const estudo = () => ({ ...baseStudy(), organization_id: 'org', version: '1.0', created_at: '', updated_at: '' });
-const tela = (somenteLeitura = false) => render(
+// Sub-abas (30/11/2026): o teste abre a que testa (a escolha fica no navegador).
+const tela = (somenteLeitura = false, subAba: 'sensibilidade' | 'estresse' | 'montecarlo' | 'riscos' = 'sensibilidade') => {
+    window.localStorage.setItem('imovib:risco:sub-aba', JSON.stringify(subAba));
+    return montar(somenteLeitura);
+};
+const montar = (somenteLeitura = false) => render(
     <ConfirmProvider>
         <ImovibEdicaoProvider value={somenteLeitura ? { pode: false, motivo: 'Sem permissão' } : { pode: true, motivo: '' }}>
             <ImovibSensitivityForm study={estudo() as never} onDataChanged={vi.fn()} />
@@ -52,7 +57,7 @@ describe('Sensibilidade e Risco', () => {
 
     it('criar cenários padrão grava e a tabela ganha as colunas; com os dois criados, o botão diz por quê está desligado', async () => {
         const user = userEvent.setup();
-        tela();
+        tela(false, 'estresse');
         const botao = await screen.findByRole('button', { name: 'Criar cenários padrão' });
         svc.listarCenarios.mockResolvedValue(PADRAO);
         await user.click(botao);
@@ -65,7 +70,7 @@ describe('Sensibilidade e Risco', () => {
 
     it('teste de estresse: "Obra atrasa 6 meses" estende o prazo; "Restaurar base" volta', async () => {
         const user = userEvent.setup();
-        tela();
+        tela(false, 'estresse');
         const card = screen.getByText('Teste de estresse').closest('div.bg-white') as HTMLElement;
         const prazo = () => within(card).getByText('Prazo').closest('tr')!;
         expect(within(prazo()).getAllByText('29 meses')).toHaveLength(2);
@@ -77,7 +82,7 @@ describe('Sensibilidade e Risco', () => {
 
     it('simulação: o botão roda e mostra a chance de VPL negativo, sem gravar nada', async () => {
         const user = userEvent.setup();
-        tela();
+        tela(false, 'montecarlo');
         const card = screen.getByText('Simulação de Monte Carlo').closest('div.bg-white') as HTMLElement;
         await user.clear(within(card).getByRole('spinbutton', { name: /Sorteios/ }));
         await user.type(within(card).getByRole('spinbutton', { name: /Sorteios/ }), '200');
@@ -90,7 +95,7 @@ describe('Sensibilidade e Risco', () => {
     it('novo risco: grava pelo serviço e aparece na tabela', async () => {
         const user = userEvent.setup();
         svc.salvarRisco.mockImplementation(async (r: Record<string, unknown>) => ({ ...r, id: 'r1' }));
-        tela();
+        tela(false, 'riscos');
         await user.click(screen.getByRole('button', { name: 'Novo risco' }));
         await user.type(screen.getByLabelText('Risco'), 'Passivo ambiental');
         await user.selectOptions(screen.getByLabelText('Impacto'), '5');
@@ -101,13 +106,31 @@ describe('Sensibilidade e Risco', () => {
     });
 
     it('só leitura: criar cenário, novo cenário e novo risco desligados com o motivo; a simulação continua', async () => {
-        tela(true);
-        for (const nome of ['Criar cenários padrão', 'Novo cenário', 'Novo risco']) {
+        const user = userEvent.setup();
+        tela(true, 'estresse');
+        const desligado = async (nome: string) => {
             const b = await screen.findByRole('button', { name: new RegExp(nome) });
             expect(b, nome).toBeDisabled();
             expect(b, nome).toHaveAttribute('title', 'Sem permissão');
-        }
+        };
+        await desligado('Criar cenários padrão');
+        await desligado('Novo cenário');
+        await user.click(screen.getByRole('tab', { name: 'Riscos' }));
+        await desligado('Novo risco');
+        await user.click(screen.getByRole('tab', { name: 'Monte Carlo' }));
         expect(screen.getByRole('button', { name: 'Simular' })).toBeEnabled();
         expect(svc.criarCenariosPadrao).not.toHaveBeenCalled();
+    });
+
+    it('sub-abas: Sensibilidade · Estresse e cenários · Monte Carlo · Riscos; abre em Sensibilidade e guarda a escolha', async () => {
+        const user = userEvent.setup();
+        window.localStorage.clear();
+        montar();
+        expect(screen.getAllByRole('tab').map(t => t.textContent)).toEqual(['Sensibilidade', 'Estresse e cenários', 'Monte Carlo', 'Riscos']);
+        expect(screen.getByRole('tab', { name: 'Sensibilidade' })).toHaveAttribute('aria-selected', 'true');
+        expect(screen.queryByText('Simulação de Monte Carlo')).toBeNull();
+        await user.click(screen.getByRole('tab', { name: 'Riscos' }));
+        expect(screen.getByLabelText('Notas gerais de risco')).toBeInTheDocument();
+        expect(window.localStorage.getItem('imovib:risco:sub-aba')).toBe('"riscos"');
     });
 });

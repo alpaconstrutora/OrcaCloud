@@ -1,7 +1,7 @@
 import React, { useState, useEffect, useRef } from 'react';
 import { ImovibStudy } from '../types';
 import { imovibService } from '../services/imovibService';
-import { FileText, PieChart, Activity, Save, Loader2, CalendarClock, MapPin, BookOpen } from 'lucide-react';
+import { FileText, Activity, Save, Loader2 } from 'lucide-react';
 import ImovibCronogramaTab from './ImovibCronogramaTab';
 import ImovibTerrenoTab from './ImovibTerrenoTab';
 import ImovibZoneamentoCard from './ImovibZoneamentoCard';
@@ -9,6 +9,7 @@ import ImovibEstruturaJuridicaCard from './ImovibEstruturaJuridicaCard';
 import ImovibComparaveisCard from './ImovibComparaveisCard';
 import ImovibMercadoDeOrigemCard from './ImovibMercadoDeOrigemCard';
 import ImovibMemorialTab from './ImovibMemorialTab';
+import { TabsBar, type TabsBarItem } from './ui/TabsBar';
 
 const ORIGEM_DA_VSO: Record<'digitada' | 'comparaveis' | 'market', string> = {
     digitada: 'digitada',
@@ -41,6 +42,13 @@ interface ImovibPremisesFormProps {
 // eles moram na Planta Inteligente (docs/planos/2026-10-19-imovib-premissas-planta-inteligente.md).
 // Cronograma e Terreno entraram na Fase 5 do plano 2026-11-11 (itens 5.1, 5.2 e 5.9); Memorial, no item 10.1.
 type SubAba = ImovibSubAbaDePremissas;
+const SUB_ABAS: TabsBarItem<SubAba>[] = [
+    { id: 'identificacao', label: '0. Identificação' },
+    { id: 'mercado', label: '1. Mercado' },
+    { id: 'cronograma', label: '2. Cronograma' },
+    { id: 'terreno', label: '3. Terreno' },
+    { id: 'memorial', label: '4. Memorial' },
+];
 
 // Item 5.2: CNPJ, incorporadora e gestor são editados nas colunas canônicas
 // (`cnpj`/`developer`/`manager`, as mesmas da criação e da listagem). O valor
@@ -162,29 +170,9 @@ const ImovibPremisesForm: React.FC<ImovibPremisesFormProps> = ({ study, onDataCh
 
     return (
         <div className="space-y-6 pb-10">
-            {/* Header / Tabs */}
-            <div className="bg-white rounded-[10px] p-1.5 border border-slate-100 shadow-sm flex flex-wrap gap-1.5 items-center justify-between">
-                <div className="flex flex-wrap gap-2">
-                {[
-                    { id: 'identificacao', label: '0. Identificação', icon: <FileText className="w-4 h-4" /> },
-                    { id: 'mercado', label: '1. Mercado', icon: <PieChart className="w-4 h-4" /> },
-                    { id: 'cronograma', label: '2. Cronograma', icon: <CalendarClock className="w-4 h-4" /> },
-                    { id: 'terreno', label: '3. Terreno', icon: <MapPin className="w-4 h-4" /> },
-                    { id: 'memorial', label: '4. Memorial', icon: <BookOpen className="w-4 h-4" /> },
-                ].map((tab) => (
-                    <button
-                        key={tab.id}
-                        onClick={() => setActiveTab(tab.id as SubAba)}
-                        className={`flex items-center gap-1.5 h-9 px-3.5 rounded-[6px] font-medium text-[13px] transition-all ${activeTab === tab.id
-                            ? 'bg-indigo-600 text-white'
-                            : 'bg-transparent text-slate-500 hover:bg-slate-50 hover:text-slate-700'
-                            }`}
-                    >
-                        {tab.icon}
-                        {tab.label}
-                    </button>
-                ))}
-                </div>
+            {/* 30/11/2026: trilho de sub-abas no nível 2 (§19.1.1), como Receitas e Orçamento — antes eram botões azuis
+                cheios, mais fortes que a barra de abas do estudo. "Salvar Premissas" segue à direita do trilho. */}
+            <TabsBar<SubAba> nivel={2} tabs={SUB_ABAS} value={activeTab} onChange={setActiveTab}>
                 <button
                     onClick={handleSaveAllForm}
                     disabled={isSaving || !pode || !dirty}
@@ -194,7 +182,7 @@ const ImovibPremisesForm: React.FC<ImovibPremisesFormProps> = ({ study, onDataCh
                     {isSaving ? <Loader2 className="w-4 h-4 animate-spin" /> : <Save className="w-4 h-4" />}
                     {isSaving ? 'Salvando...' : 'Salvar Premissas'}
                 </button>
-            </div>
+            </TabsBar>
 
             {/* TAB: IDENTIFICAÇÃO */}
             {activeTab === 'identificacao' && (

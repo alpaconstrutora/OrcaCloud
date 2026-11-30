@@ -1,5 +1,7 @@
 import React, { useEffect, useState } from 'react';
-import { Activity, ShieldAlert } from 'lucide-react';
+import { ShieldAlert } from 'lucide-react';
+import { TabsBar, type TabsBarItem } from './ui/TabsBar';
+import { usePersistedState } from './ui/TableUtils';
 import { ImovibStudy, ImovibScenario } from '../types';
 import { useImovibMath, ImovibAba, ImovibSubAbaDePremissas } from '../hooks/useImovibMath';
 import ImovibAvisosBanner from './ImovibAvisosBanner';
@@ -14,6 +16,14 @@ import ImovibEstresseCard from './ImovibEstresseCard';
 import ImovibCenariosCard from './ImovibCenariosCard';
 import ImovibMonteCarloCard from './ImovibMonteCarloCard';
 import ImovibRiscosCard from './ImovibRiscosCard';
+
+type SubAbaDeRisco = 'sensibilidade' | 'estresse' | 'montecarlo' | 'riscos';
+const SUB_ABAS: TabsBarItem<SubAbaDeRisco>[] = [
+    { id: 'sensibilidade', label: 'Sensibilidade' },
+    { id: 'estresse', label: 'Estresse e cenários' },
+    { id: 'montecarlo', label: 'Monte Carlo' },
+    { id: 'riscos', label: 'Riscos' },
+];
 
 interface ImovibSensitivityFormProps {
     study: ImovibStudy;
@@ -31,6 +41,7 @@ interface ImovibSensitivityFormProps {
  */
 const ImovibSensitivityForm: React.FC<ImovibSensitivityFormProps> = ({ study, onDataChanged, onIrPara }) => {
     const baseMath = useImovibMath(study);
+    const [subAba, setSubAba] = usePersistedState<SubAbaDeRisco>('imovib:risco:sub-aba', 'sensibilidade');
     const [choques, setChoques] = useState<Record<VariavelDoEstudo, number>>({ ...CHOQUES_PADRAO });
 
     const [cenarios, setCenarios] = useState<ImovibScenario[]>([]);
@@ -73,21 +84,20 @@ const ImovibSensitivityForm: React.FC<ImovibSensitivityFormProps> = ({ study, on
         <div className="space-y-6">
             <ImovibAvisosBanner avisos={baseMath.avisos} onIrPara={onIrPara} />
 
-            <div>
-                <h2 className="text-lg font-semibold text-gray-900 flex items-center gap-2">
-                    <Activity className="w-5 h-5 text-rose-500" />
-                    Sensibilidade e risco
-                </h2>
-                <p className="text-slate-500 text-sm mt-1 max-w-3xl">
-                    Quanto o resultado depende de cada premissa, o que acontece quando várias pioram juntas e o que o número não captura.
-                </p>
-            </div>
+            {/* 30/11/2026 (análise das abas do Imovib): seis cartões empilhados, três com tabela e outros embaixo — viraram
+                sub-abas no nível 2 (§19.1.1). Choques e cenários seguem nesta tela: a grade e o Monte Carlo os leem. */}
+            <TabsBar<SubAbaDeRisco> nivel={2} tabs={SUB_ABAS} value={subAba} onChange={setSubAba} />
 
-            <ImovibTornadoCard study={study} choques={choques} onChoques={setChoques} />
-            <ImovibGradeCruzadaCard study={study} choques={choques} />
-            <ImovibEstresseCard study={study} />
-            <ImovibCenariosCard study={study} cenarios={cenarios} carregando={carregandoCenarios} erro={erroCenarios} onCenarios={setCenarios} />
-            <ImovibMonteCarloCard study={study} cenarios={cenarios} choques={choques} />
+            {subAba === 'sensibilidade' && (<>
+                <ImovibTornadoCard study={study} choques={choques} onChoques={setChoques} />
+                <ImovibGradeCruzadaCard study={study} choques={choques} />
+            </>)}
+            {subAba === 'estresse' && (<>
+                <ImovibEstresseCard study={study} />
+                <ImovibCenariosCard study={study} cenarios={cenarios} carregando={carregandoCenarios} erro={erroCenarios} onCenarios={setCenarios} />
+            </>)}
+            {subAba === 'montecarlo' && <ImovibMonteCarloCard study={study} cenarios={cenarios} choques={choques} />}
+            {subAba === 'riscos' && (<>
             <ImovibRiscosCard study={study} />
 
             <div className="bg-white rounded-[10px] p-4 border border-gray-100 shadow-sm">
@@ -112,6 +122,7 @@ const ImovibSensitivityForm: React.FC<ImovibSensitivityFormProps> = ({ study, on
                     )}
                 </fieldset>
             </div>
+            </>)}
         </div>
     );
 };

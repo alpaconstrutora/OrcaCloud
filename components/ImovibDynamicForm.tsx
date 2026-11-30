@@ -3,7 +3,7 @@ import { ImovibStudy } from '../types';
 import { imovibService } from '../services/imovibService';
 import { Calendar, Percent, Save, TrendingUp } from 'lucide-react';
 import { IMOVIB_DEFAULTS } from '../constants/imovibDefaults';
-import { useImovibMath } from '../hooks/useImovibMath';
+import { useImovibMath, type ImovibAba, type ImovibSubAbaDePremissas } from '../hooks/useImovibMath';
 import { useToast } from '../hooks/useToast';
 import { useImovibEdicao } from '../hooks/useImovibEdicao';
 import ImovibIndiceDeCorrecao from './ImovibIndiceDeCorrecao';
@@ -12,9 +12,19 @@ import type { ImovibStudyUpdate } from '../types';
 interface ImovibDynamicFormProps {
     study: ImovibStudy;
     onDataChanged: () => void;
+    /** Atalho para onde o cronograma se edita (Premissas › 2. Cronograma). */
+    onIrPara?: (aba: ImovibAba, subAba?: ImovibSubAbaDePremissas) => void;
 }
 
-const ImovibDynamicForm: React.FC<ImovibDynamicFormProps> = ({ study, onDataChanged }) => {
+/** Os quatro meses do cronograma — só leitura aqui (editados em Premissas › 2. Cronograma). */
+const CRONOGRAMA = [
+    ['construction_duration_months', 'Duração das obras (meses)'],
+    ['construction_start_month', 'Mês de início das obras'],
+    ['sales_duration_months', 'Duração das vendas (meses)'],
+    ['sales_start_month', 'Mês de início das vendas'],
+] as const;
+
+const ImovibDynamicForm: React.FC<ImovibDynamicFormProps> = ({ study, onDataChanged, onIrPara }) => {
     const [saving, setSaving] = useState(false);
     const { showToast } = useToast();
     const { pode, motivo } = useImovibEdicao();
@@ -29,10 +39,6 @@ const ImovibDynamicForm: React.FC<ImovibDynamicFormProps> = ({ study, onDataChan
     const motivoDeducoesForaDoCalculo = 'No modo Completo do Orçamento (CAPEX), imposto e corretagem vêm das rubricas das categorias 5 e 7. Este campo não entra no cálculo.';
     const initial = (v: number | null | undefined, padrao: number) => String(v ?? padrao);
 
-    const [constructionDurationMonths, setConstructionDurationMonths] = useState(initial(study.construction_duration_months, D.construction_duration_months));
-    const [salesDurationMonths, setSalesDurationMonths] = useState(initial(study.sales_duration_months, D.sales_duration_months));
-    const [constructionStartMonth, setConstructionStartMonth] = useState(initial(study.construction_start_month, D.construction_start_month));
-    const [salesStartMonth, setSalesStartMonth] = useState(initial(study.sales_start_month, D.sales_start_month));
 
     const [inflationRate, setInflationRate] = useState(initial(study.inflation_rate, D.inflation_rate));
     const [discountRate, setDiscountRate] = useState(initial(study.discount_rate, D.discount_rate));
@@ -135,52 +141,24 @@ const ImovibDynamicForm: React.FC<ImovibDynamicFormProps> = ({ study, onDataChan
                     <h4 className="flex items-center gap-2 text-sm font-semibold text-gray-900 border-b border-gray-100 pb-3">
                         <Calendar className="w-4 h-4" /> Cronograma (Meses)
                     </h4>
-                    <div className="grid grid-cols-2 gap-x-6 gap-y-4">
-                        <div>
-                            <label htmlFor="imovib-construction_duration_months" className="block text-xs font-semibold text-slate-500 mb-1.5">Duração Obras (Meses)</label>
-                            <input
-                                type="number"
-                                id="imovib-construction_duration_months"
-                                value={constructionDurationMonths}
-                                onChange={(e) => setConstructionDurationMonths(e.target.value)}
-                                onBlur={() => void salvarNumero('construction_duration_months', constructionDurationMonths, setConstructionDurationMonths)}
-                                className="w-full h-9 px-3 bg-white border border-gray-300 rounded-[6px] focus:border-blue-500 focus:ring-1 focus:ring-blue-500 outline-none text-sm transition-colors enabled:hover:border-gray-400"
-                            />
-                        </div>
-                        <div>
-                            <label htmlFor="imovib-construction_start_month" className="block text-xs font-semibold text-slate-500 mb-1.5">Mês Início Obras</label>
-                            <input
-                                type="number"
-                                id="imovib-construction_start_month"
-                                value={constructionStartMonth}
-                                onChange={(e) => setConstructionStartMonth(e.target.value)}
-                                onBlur={() => void salvarNumero('construction_start_month', constructionStartMonth, setConstructionStartMonth)}
-                                className="w-full h-9 px-3 bg-white border border-gray-300 rounded-[6px] focus:border-blue-500 focus:ring-1 focus:ring-blue-500 outline-none text-sm transition-colors enabled:hover:border-gray-400"
-                            />
-                        </div>
-                        <div>
-                            <label htmlFor="imovib-sales_duration_months" className="block text-xs font-semibold text-slate-500 mb-1.5">Duração Vendas (Meses)</label>
-                            <input
-                                type="number"
-                                id="imovib-sales_duration_months"
-                                value={salesDurationMonths}
-                                onChange={(e) => setSalesDurationMonths(e.target.value)}
-                                onBlur={() => void salvarNumero('sales_duration_months', salesDurationMonths, setSalesDurationMonths)}
-                                className="w-full h-9 px-3 bg-white border border-gray-300 rounded-[6px] focus:border-blue-500 focus:ring-1 focus:ring-blue-500 outline-none text-sm transition-colors enabled:hover:border-gray-400"
-                            />
-                        </div>
-                        <div>
-                            <label htmlFor="imovib-sales_start_month" className="block text-xs font-semibold text-slate-500 mb-1.5">Mês Início Vendas</label>
-                            <input
-                                type="number"
-                                id="imovib-sales_start_month"
-                                value={salesStartMonth}
-                                onChange={(e) => setSalesStartMonth(e.target.value)}
-                                onBlur={() => void salvarNumero('sales_start_month', salesStartMonth, setSalesStartMonth)}
-                                className="w-full h-9 px-3 bg-white border border-gray-300 rounded-[6px] focus:border-blue-500 focus:ring-1 focus:ring-blue-500 outline-none text-sm transition-colors enabled:hover:border-gray-400"
-                            />
-                        </div>
-                    </div>
+                    {/* 30/11/2026: início e duração da obra e das vendas se editam em Premissas › 2. Cronograma (uma operação, um
+                        lugar — guia §18.1). Antes os quatro campos também gravavam aqui. */}
+                    <dl className="grid grid-cols-2 gap-x-6 gap-y-4">
+                        {CRONOGRAMA.map(([campo, rotulo]) => (
+                            <div key={campo}>
+                                <dt className="text-xs font-semibold text-slate-500 mb-1.5">{rotulo}</dt>
+                                <dd className="text-sm font-medium text-slate-900 tabular-nums">
+                                    {study[campo] ?? D[campo]}{study[campo] == null && <span className="font-normal text-slate-600"> (padrão)</span>}
+                                </dd>
+                            </div>
+                        ))}
+                    </dl>
+                    {onIrPara && (
+                        <button type="button" onClick={() => onIrPara('premises', 'cronograma')}
+                            className="text-sm font-medium text-blue-600 hover:underline">
+                            Editar em Premissas › Cronograma
+                        </button>
+                    )}
                 </div>
 
                 {/* Macro Parameters */}

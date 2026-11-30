@@ -43,6 +43,7 @@ const comEdicao = (ui: React.ReactElement, pode = true) => (
 );
 
 beforeEach(() => {
+    window.localStorage.removeItem('imovib:versoes:sub-aba');
     for (const f of Object.values(svc)) f.mockReset();
 });
 
@@ -58,6 +59,9 @@ describe('10.2 — aba Versões', () => {
         svc.listarVersoes.mockResolvedValue([v.linha]);
         svc.snapshotDaVersao.mockResolvedValue(v.snapshot);
         render(comEdicao(<ImovibVersoesTab study={estudo({ discount_rate: 15 }) as never} />));
+        // "Comparar" é sub-aba desde 30/11/2026 (antes ficava embaixo da tabela de versões).
+        expect(screen.queryByRole('region', { name: 'Premissas que mudaram' })).toBeNull();
+        await userEvent.setup().click(await screen.findByRole('tab', { name: 'Comparar' }));
         const mudou = await screen.findByRole('region', { name: 'Premissas que mudaram' });
         expect(await within(mudou).findByText('TMA')).toBeTruthy();
         expect(within(mudou).getByText('12% a.a.')).toBeTruthy();
@@ -72,7 +76,8 @@ describe('10.2 — aba Versões', () => {
 // as demais se editam (pelo estudo), se renomeiam na linha e se excluem. Substitui o teste da D5
 // ("não oferece editar nem apagar"), que a decisão de 19/11 derrubou.
 describe('editar e excluir versão', () => {
-    beforeEach(() => { oportunidades.lista = []; svc.snapshotDaVersao.mockResolvedValue(estudo()); });
+    beforeEach(() => {
+    window.localStorage.removeItem('imovib:versoes:sub-aba'); oportunidades.lista = []; svc.snapshotDaVersao.mockResolvedValue(estudo()); });
 
     it('não publicada: Editar e Excluir ligados', async () => {
         const v = versao('v1', 'Comitê de outubro');

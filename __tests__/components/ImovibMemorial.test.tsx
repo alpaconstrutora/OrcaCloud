@@ -30,7 +30,7 @@ const tela = async (over: Record<string, unknown> = {}, somenteLeitura = false) 
             </ConfirmProvider>
         </ToastProvider>,
     );
-    await user.click(screen.getByRole('button', { name: /4\. Memorial/ }));
+    await user.click(screen.getByRole('tab', { name: /4\. Memorial/ }));
     return user;
 };
 const memorial = () => screen.getByRole('region', { name: 'Memorial de premissas' });

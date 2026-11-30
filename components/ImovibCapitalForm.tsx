@@ -1,5 +1,7 @@
 import React from 'react';
-import { Landmark, PieChart, Wallet } from 'lucide-react';
+import { Landmark, PieChart } from 'lucide-react';
+import { TabsBar, type TabsBarItem } from './ui/TabsBar';
+import { usePersistedState } from './ui/TableUtils';
 import { ImovibStudy, ImovibStudyUpdate } from '../types';
 import { imovibService } from '../services/imovibService';
 import { IMOVIB_DEFAULTS } from '../constants/imovibDefaults';
@@ -11,13 +13,19 @@ import {
     composicaoDoCapital, ROTULO_DO_CAPITAL, ROTULO_DOS_JUROS_NA_OBRA, ROTULO_DA_AMORTIZACAO, COR_DO_CAPITAL,
     ChaveDoCapital, PremissasDoFinanciamento,
 } from '../utils/imovibFinanciamento';
-import { KpiCard } from './ui/KpiCard';
-import { Legend } from './analysis/chartKit';
 import ImovibInputRow from './ImovibInputRow';
 import ImovibSelectRow from './ImovibSelectRow';
 import ImovibFontesCard from './ImovibFontesCard';
 import ImovibAportesCard from './ImovibAportesCard';
 import ImovibSociosCard from './ImovibSociosCard';
+
+type SubAbaDeCapital = 'financiamento' | 'fontes' | 'aportes' | 'socios';
+const SUB_ABAS: TabsBarItem<SubAbaDeCapital>[] = [
+    { id: 'financiamento', label: 'Financiamento e permutas' },
+    { id: 'fontes', label: 'Outras fontes' },
+    { id: 'aportes', label: 'Aportes' },
+    { id: 'socios', label: 'Sócios' },
+];
 
 interface ImovibCapitalFormProps {
     study: ImovibStudy;
@@ -26,9 +34,6 @@ interface ImovibCapitalFormProps {
 
 const fmtBRL = (v: number) => new Intl.NumberFormat('pt-BR', { style: 'currency', currency: 'BRL', maximumFractionDigits: 0 }).format(v);
 const fmtPct = (v: number) => `${v.toLocaleString('pt-BR', { maximumFractionDigits: 1 })}%`;
-const COR_DO_KPI: Record<ChaveDoCapital, 'indigo' | 'cyan' | 'violet' | 'amber' | 'emerald'> = {
-    proprio: 'indigo', divida: 'cyan', vendasNaObra: 'violet', permuta: 'amber', terceiros: 'emerald',
-};
 
 /**
  * Aba Capital do estudo (decisão D7 do plano
@@ -42,6 +47,7 @@ const ImovibCapitalForm: React.FC<ImovibCapitalFormProps> = ({ study, onDataChan
     const { showToast } = useToast();
     const { pode, motivo } = useImovibEdicao();
     const r = useImovibMath(study);
+    const [subAba, setSubAba] = usePersistedState<SubAbaDeCapital>('imovib:capital:sub-aba', 'financiamento');
     const composicao = composicaoDoCapital(r.capital);
     const mesDaExposicao = calcularIndicadores(r, study.discount_rate ?? D.discount_rate).mesDaExposicaoMaxima;
     const taxa = study.financing_rate_annual ?? D.financing_rate_annual;
@@ -58,43 +64,36 @@ const ImovibCapitalForm: React.FC<ImovibCapitalFormProps> = ({ study, onDataChan
 
     return (
         <div className="space-y-6">
-            <section className="bg-white rounded-[10px] p-6 border border-gray-200 space-y-4" aria-labelledby="imovib-capital-composicao">
-                <div className="flex items-center gap-3">
-                    <div className="p-2 bg-indigo-50 text-indigo-600 rounded-[6px]">
-                        <Wallet className="w-5 h-5" />
-                    </div>
-                    <div>
-                        <h2 id="imovib-capital-composicao" className="text-lg font-semibold text-gray-900">De onde vem o dinheiro</h2>
-                        <p className="text-slate-500 text-sm">
-                            Calculado pelo fluxo de caixa. O capital próprio necessário é a maior exposição de caixa do incorporador
-                            {mesDaExposicao != null ? ` (mês ${mesDaExposicao})` : ''}; o resto é o que o banco libera, o que os compradores pagam até as chaves (sem o repasse), a permuta e as outras fontes.
-                        </p>
-                    </div>
-                </div>
-                <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-5 gap-3">
-                    {composicao.map(c => (
-                        <KpiCard
-                            key={c.chave}
-                            label={ROTULO_DO_CAPITAL[c.chave]}
-                            value={fmtBRL(c.valor)}
-                            sub={`${fmtPct(c.pct)} do total`}
-                            color={COR_DO_KPI[c.chave]}
-                        />
+            {/* 30/11/2026 (análise das abas do Imovib): composição + 4 blocos empilhados, três com tabela — viraram sub-abas no
+                nível 2 (§19.1.1). "De onde vem o dinheiro" vira a linha fixa acima do trilho: em texto (aba com sub-abas não usa
+                KpiCard) e a barra, visível em todas as sub-abas. */}
+            <section aria-label="De onde vem o dinheiro" className="space-y-2">
+                <p className="text-sm text-gray-700"
+                    title={`Calculado pelo fluxo de caixa. O capital próprio necessário é a maior exposição de caixa do incorporador${mesDaExposicao != null ? ` (mês ${mesDaExposicao})` : ''}; o resto é o que o banco libera, o que os compradores pagam até as chaves (sem o repasse), a permuta e as outras fontes.`}>
+                    <span className="font-medium text-gray-900">De onde vem o dinheiro:</span>{' '}
+                    {composicao.map((c, i) => (
+                        <React.Fragment key={c.chave}>
+                            {i > 0 && ' · '}
+                            {/* A bolinha liga o texto à cor da barra (a legenda saiu com os cartões). */}
+                            <span aria-hidden="true" className="inline-block w-2 h-2 rounded-full align-middle mr-1" style={{ backgroundColor: COR_DO_CAPITAL[c.chave] }} />
+                            {ROTULO_DO_CAPITAL[c.chave]} <span className="font-semibold text-gray-900 tabular-nums">{fmtBRL(c.valor)}</span>{' '}
+                            <span className="text-slate-600 tabular-nums">({fmtPct(c.pct)})</span>
+                        </React.Fragment>
                     ))}
-                </div>
+                </p>
                 {composicao.some(c => c.pct > 0) && (
-                    <div className="space-y-2">
-                        <div className="flex h-3 w-full overflow-hidden rounded-full bg-slate-100" role="img"
-                            aria-label={composicao.map(c => `${ROTULO_DO_CAPITAL[c.chave]}: ${fmtPct(c.pct)}`).join('; ')}>
-                            {composicao.filter(c => c.pct > 0).map(c => (
-                                <div key={c.chave} style={{ width: `${c.pct}%`, backgroundColor: COR_DO_CAPITAL[c.chave] }} title={`${ROTULO_DO_CAPITAL[c.chave]}: ${fmtPct(c.pct)}`} />
-                            ))}
-                        </div>
-                        <Legend items={composicao.map(c => ({ label: ROTULO_DO_CAPITAL[c.chave], color: COR_DO_CAPITAL[c.chave] }))} />
+                    <div className="flex h-2 w-full overflow-hidden rounded-full bg-slate-100" role="img"
+                        aria-label={composicao.map(c => `${ROTULO_DO_CAPITAL[c.chave]}: ${fmtPct(c.pct)}`).join('; ')}>
+                        {composicao.filter(c => c.pct > 0).map(c => (
+                            <div key={c.chave} style={{ width: `${c.pct}%`, backgroundColor: COR_DO_CAPITAL[c.chave] }} title={`${ROTULO_DO_CAPITAL[c.chave]}: ${fmtPct(c.pct)}`} />
+                        ))}
                     </div>
                 )}
             </section>
 
+            <TabsBar<SubAbaDeCapital> nivel={2} tabs={SUB_ABAS} value={subAba} onChange={setSubAba} />
+
+            {subAba === 'financiamento' && (
             <fieldset disabled={!pode} title={!pode ? motivo : undefined} className="imovib-ro min-w-0 border-0 p-0 m-0 grid grid-cols-1 lg:grid-cols-2 gap-6">
                 <div className="bg-white rounded-[10px] p-6 border border-gray-200 flex flex-col">
                     <div className="mb-6">
@@ -173,10 +172,11 @@ const ImovibCapitalForm: React.FC<ImovibCapitalFormProps> = ({ study, onDataChan
                     </div>
                 </div>
             </fieldset>
+            )}
 
-            <ImovibFontesCard study={study} onDataChanged={onDataChanged} />
-            <ImovibAportesCard study={study} resultado={r} onSalvar={salvar} />
-            <ImovibSociosCard study={study} resultado={r} />
+            {subAba === 'fontes' && <ImovibFontesCard study={study} onDataChanged={onDataChanged} />}
+            {subAba === 'aportes' && <ImovibAportesCard study={study} resultado={r} onSalvar={salvar} />}
+            {subAba === 'socios' && <ImovibSociosCard study={study} resultado={r} />}
         </div>
     );
 };

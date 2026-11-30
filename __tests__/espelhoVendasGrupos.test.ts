@@ -43,7 +43,9 @@ describe('agruparEspelho', () => {
 
     it('opções: Lote troca Torre/Pavimento/Dormitórios/Vagas/Banheiros por Quadra', () => {
         expect(opcoesDeAgruparEspelho(true).map(o => o.value)).toEqual(['publicar', 'vendavel', 'quadra', 'area', 'status', 'statusComercial']);
-        expect(opcoesDeAgruparEspelho(false).map(o => o.value)).toContain('torre');
+        expect(opcoesDeAgruparEspelho(false).map(o => o.value)).toContain('pavimento');
+        // Torre saiu (30/11/2026): a tabela mostra uma torre por vez.
+        expect(opcoesDeAgruparEspelho(false).map(o => o.value)).not.toContain('torre');
     });
 });
 

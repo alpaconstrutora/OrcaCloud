@@ -783,3 +783,33 @@ fieldset.imovib-ro:disabled :is(input, select, textarea, button) {
     from { opacity: 0; transform: translateY(10px); filter: blur(6px); }
     to   { opacity: 1; transform: none; filter: none; }
 }
+
+/* Apresentação da oportunidade (30/11/2026, pedido "/impeccable animate incorporação › oportunidades › Apresentação").
+   O momento da tela é o CAIXA SE DESENHAR NO TEMPO: as colunas do caixa acumulado crescem a partir da linha do zero,
+   da esquerda para a direita (o dinheiro sai, chega ao fundo e volta), e a faixa "capital exposto" corre depois delas.
+   Em apoio, uma vez ao abrir: o arco da TIR varre até o valor, a barra da captação enche e os cartões dos números
+   entram em foco (portal-foco). Na capa, a mídia que entra assenta de leve (troca de imagem/vídeo).
+   - .apresentacao-coluna-cima / -baixo: coluna positiva cresce para cima, negativa para baixo, a partir do zero;
+     atraso por --atraso (ordem dos meses, teto de ~560 ms).
+   - .apresentacao-janela: a faixa da exposição varre da esquerda para a direita depois das colunas.
+   - .portal-arco: o arco do MedidorDoPortal varre de 0 até o valor (--arco = o tamanho do traço, 0–100).
+   - .portal-enche: barra de progresso enche da esquerda.
+   - .apresentacao-midia-assenta: a mídia da capa que fica à vista chega de 104% para 100%.
+   Com `prefers-reduced-motion`, nada cresce, varre nem desliza: tudo só esmaece (200 ms). */
+.apresentacao-coluna-cima, .apresentacao-coluna-baixo, .apresentacao-janela, .portal-arco, .portal-enche {
+    animation: portal-aparece 200ms ease-out backwards;
+    animation-delay: var(--atraso, 0ms);
+}
+@media (prefers-reduced-motion: no-preference) {
+    .apresentacao-coluna-cima { transform-origin: bottom; animation: apresentacao-cresce 640ms cubic-bezier(0.16, 1, 0.3, 1) backwards; animation-delay: var(--atraso, 0ms); }
+    .apresentacao-coluna-baixo { transform-origin: top; animation: apresentacao-cresce 640ms cubic-bezier(0.16, 1, 0.3, 1) backwards; animation-delay: var(--atraso, 0ms); }
+    .apresentacao-janela { animation: apresentacao-varre 620ms cubic-bezier(0.16, 1, 0.3, 1) backwards; animation-delay: var(--atraso, 0ms); }
+    .portal-arco { animation: portal-arco 900ms cubic-bezier(0.16, 1, 0.3, 1) backwards; animation-delay: var(--atraso, 0ms); }
+    .portal-enche { transform-origin: left; animation: portal-enche 800ms cubic-bezier(0.16, 1, 0.3, 1) backwards; animation-delay: var(--atraso, 0ms); }
+    .apresentacao-midia-assenta { animation: apresentacao-midia-assenta 1400ms cubic-bezier(0.16, 1, 0.3, 1) backwards; }
+}
+@keyframes apresentacao-cresce { from { transform: scaleY(0); } to { transform: none; } }
+@keyframes apresentacao-varre { from { clip-path: inset(0 100% 0 0 round 999px); } to { clip-path: inset(0 0 0 0 round 999px); } }
+@keyframes portal-arco { from { stroke-dashoffset: var(--arco, 100); } to { stroke-dashoffset: 0; } }
+@keyframes portal-enche { from { transform: scaleX(0); } to { transform: none; } }
+@keyframes apresentacao-midia-assenta { from { transform: scale(1.04); } to { transform: none; } }

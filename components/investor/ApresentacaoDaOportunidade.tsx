@@ -135,11 +135,12 @@ const ICONE_DO_NUMERO: Record<string, React.ReactNode> = {
 };
 
 /** Um número da versão em cartão — com arco quando o número tem régua. */
-const CartaoDoNumero: React.FC<{ n: NumeroDaCapa; op: OportunidadeNaVitrine }> = ({ n, op }) => {
+const CartaoDoNumero: React.FC<{ n: NumeroDaCapa; op: OportunidadeNaVitrine; ordem?: number }> = ({ n, op, ordem = 0 }) => {
     const regua = n.rotulo === 'TIR' ? reguaDaTir(op.tir_pct, op.tma) : null;
     const apoio = regua && op.tma != null ? `TMA de ${fmtPct(op.tma)} a.a. (traço no arco)` : n.apoio;
     return (
-        <div className="rounded-2xl bg-white border border-[#ECECEF] shadow-[0_1px_2px_rgba(16,24,40,0.04)] px-4 py-3.5 flex flex-col gap-2 min-w-0">
+        <div className="portal-foco rounded-2xl bg-white border border-[#ECECEF] shadow-[0_1px_2px_rgba(16,24,40,0.04)] px-4 py-3.5 flex flex-col gap-2 min-w-0"
+            style={{ '--atraso': `${ordem * 70}ms` } as React.CSSProperties}>
             <div className="flex items-center gap-2.5">
                 <BolhaDoIcone>{ICONE_DO_NUMERO[n.rotulo] ?? <Wallet className="w-4 h-4" />}</BolhaDoIcone>
                 <span className="text-[13px] font-medium text-[#1F2430]">{n.rotulo}</span>
@@ -156,6 +157,8 @@ const CartaoDoNumero: React.FC<{ n: NumeroDaCapa; op: OportunidadeNaVitrine }> =
                         cor={COR_DO_ARCO.tir}
                         rotulo={`TIR de ${fmtPct(op.tir_pct!)} ao ano; a TMA do estudo é ${fmtPct(op.tma!)} ao ano`}
                         className="w-24 shrink-0"
+                        animar
+                        atrasoMs={ordem * 70 + 260}
                     />
                 )}
             </div>
@@ -215,6 +218,7 @@ const MidiasDaCapa: React.FC<{ midias: MidiaDaCapa[]; nome: string; onFalha: (ur
                     return (
                         <div key={`${x.url}-${k}`} aria-hidden={!ativa}
                             className={`absolute inset-0 transition-opacity duration-700 ease-out motion-reduce:transition-none ${ativa ? 'opacity-100' : 'opacity-0'}`}>
+                            {/* A mídia que fica à vista chega de 104% para 100% (a classe volta a cada troca). */}
                             {x.tipo === 'VIDEO' ? (
                                 <video
                                     ref={el => { videos.current[k] = el; }}
@@ -228,10 +232,10 @@ const MidiasDaCapa: React.FC<{ midias: MidiaDaCapa[]; nome: string; onFalha: (ur
                                     onEnded={() => { if (ativa && automatico && tempoNaTela(x) == null) passar(); }}
                                     onError={() => onFalha(x.url)}
                                     aria-label={rotulo}
-                                    className="w-full h-full object-cover"
+                                    className={`w-full h-full object-cover ${ativa ? 'apresentacao-midia-assenta' : ''}`}
                                 />
                             ) : (
-                                <img src={x.url} alt={rotulo} onError={() => onFalha(x.url)} className="w-full h-full object-cover" />
+                                <img src={x.url} alt={rotulo} onError={() => onFalha(x.url)} className={`w-full h-full object-cover ${ativa ? 'apresentacao-midia-assenta' : ''}`} />
                             )}
                         </div>
                     );
@@ -310,7 +314,7 @@ const CapaDaOportunidade: React.FC<{ op: OportunidadeNaVitrine }> = ({ op }) => 
                             <div className="mt-3">
                                 <p className="text-3xl font-semibold tracking-tight tabular-nums text-[#1F2430]">{fmtPct(cap.pctIntegralizado ?? 0)}</p>
                                 <div className="mt-2 h-2 rounded-full bg-[#ECECEF] overflow-hidden">
-                                    <div className="h-full rounded-full" style={{ width: `${Math.min(100, cap.pctIntegralizado ?? 0)}%`, background: P.accent }} />
+                                    <div className="portal-enche h-full rounded-full" style={{ width: `${Math.min(100, cap.pctIntegralizado ?? 0)}%`, background: P.accent, '--atraso': '240ms' } as React.CSSProperties} />
                                 </div>
                                 <p className="mt-1.5 text-[12px] text-[#5F6573]">{fmtBRL(cap.integralizado)} integralizado ({fmtPct(cap.pctIntegralizado ?? 0)})</p>
                             </div>
@@ -320,7 +324,7 @@ const CapaDaOportunidade: React.FC<{ op: OportunidadeNaVitrine }> = ({ op }) => 
             </div>
             {numeros.length > 0 && (
                 <div className="lg:col-span-4 grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-1 gap-3">
-                    {numeros.map(n => <CartaoDoNumero key={n.rotulo} n={n} op={op} />)}
+                    {numeros.map((n, k) => <CartaoDoNumero key={n.rotulo} n={n} op={op} ordem={k} />)}
                 </div>
             )}
         </section>
@@ -541,16 +545,20 @@ const CaixaDoProjeto: React.FC<{ leitura: LeituraDaCurva; exposicaoMaxima: numbe
                 </div>
             )}
             <div role="img" aria-label={resumo} className="flex items-stretch gap-[2px] h-44">
-                {meses.map((m, i) => (
-                    <div key={`${m.rotulo}-${i}`} title={`${m.rotulo}: ${fmtBRL(m.acc)}`} className="flex-1 min-w-0 flex flex-col">
-                        <div className="flex items-end" style={{ height: `${alturaDeCima}%` }}>
-                            {m.acc > 0 && <div className="w-full rounded-t-[3px]" style={{ height: `${(m.acc / (maxPos || 1)) * 100}%`, background: P.chart.tertiary }} />}
+                {meses.map((m, i) => {
+                    // O caixa se desenha no tempo: cada coluna cresce do zero na ordem dos meses (teto de ~560 ms).
+                    const atraso = { '--atraso': `${Math.round((i / Math.max(1, n - 1)) * 560)}ms` } as React.CSSProperties;
+                    return (
+                        <div key={`${m.rotulo}-${i}`} title={`${m.rotulo}: ${fmtBRL(m.acc)}`} className="flex-1 min-w-0 flex flex-col">
+                            <div className="flex items-end" style={{ height: `${alturaDeCima}%` }}>
+                                {m.acc > 0 && <div className="apresentacao-coluna-cima w-full rounded-t-[3px]" style={{ height: `${(m.acc / (maxPos || 1)) * 100}%`, background: P.chart.tertiary, ...atraso }} />}
+                            </div>
+                            <div className="flex-1 flex items-start border-t border-[#C6CAD1]">
+                                {m.acc < 0 && <div className="apresentacao-coluna-baixo w-full rounded-b-[3px]" style={{ height: `${(-m.acc / (maxNeg || 1)) * 100}%`, background: P.accent, opacity: i === fundo ? 1 : 0.78, ...atraso }} />}
+                            </div>
                         </div>
-                        <div className="flex-1 flex items-start border-t border-[#C6CAD1]">
-                            {m.acc < 0 && <div className="w-full rounded-b-[3px]" style={{ height: `${(-m.acc / (maxNeg || 1)) * 100}%`, background: P.accent, opacity: i === fundo ? 1 : 0.78 }} />}
-                        </div>
-                    </div>
-                ))}
+                    );
+                })}
             </div>
             <div aria-hidden="true" className="relative mt-2 h-4 text-[11px] text-[#5F6573] tabular-nums">
                 {[...rotulados].sort((a, b) => a - b).map(i => (
@@ -560,7 +568,8 @@ const CaixaDoProjeto: React.FC<{ leitura: LeituraDaCurva; exposicaoMaxima: numbe
             {exposicao && (
                 <div className="mt-4">
                     <div aria-hidden="true" className="relative h-9 rounded-full bg-[#F2F2F4] overflow-hidden">
-                        <div className="absolute inset-y-1 rounded-full" style={{ left: `calc(${(exposicao.inicio / n) * 100}% + 2px)`, width: `calc(${((exposicao.fim - exposicao.inicio + 1) / n) * 100}% - 4px)`, background: P.accent }} />
+                        {/* Depois das colunas, a faixa da exposição corre da esquerda para a direita. */}
+                        <div className="apresentacao-janela absolute inset-y-1 rounded-full" style={{ left: `calc(${(exposicao.inicio / n) * 100}% + 2px)`, width: `calc(${((exposicao.fim - exposicao.inicio + 1) / n) * 100}% - 4px)`, background: P.accent, '--atraso': '640ms' } as React.CSSProperties} />
                     </div>
                     <p className="mt-2 text-[13px] text-[#5F6573]">
                         Capital exposto de <span className="font-medium text-[#1F2430]">{meses[exposicao.inicio].rotulo}</span> a <span className="font-medium text-[#1F2430]">{meses[exposicao.fim].rotulo}</span>
@@ -583,7 +592,7 @@ export const CartaoDaObraAoVivo: React.FC<{ obra: ObraAoVivo }> = ({ obra }) => 
         <div className="flex flex-col sm:flex-row gap-5">
             <div className="flex sm:flex-col items-center sm:items-start gap-3 shrink-0">
                 {obra.avanco != null && (
-                    <MedidorDoPortal fracao={obra.avanco / 100} cor={COR_DO_ARCO.obra} rotulo={`Avanço da obra: ${fmtPct(obra.avanco)}`} className="w-32" />
+                    <MedidorDoPortal fracao={obra.avanco / 100} cor={COR_DO_ARCO.obra} rotulo={`Avanço da obra: ${fmtPct(obra.avanco)}`} className="w-32" animar atrasoMs={120} />
                 )}
                 <p className="text-sm text-[#5F6573]">
                     {obra.avanco != null ? <>Avanço: <span className="text-2xl font-semibold tracking-tight tabular-nums text-[#1F2430] align-middle">{fmtPct(obra.avanco)}</span></> : 'Avanço não informado'}

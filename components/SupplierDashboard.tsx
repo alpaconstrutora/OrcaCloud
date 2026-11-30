@@ -37,6 +37,8 @@ import {
     MoreHorizontal,
     HandCoins,
     LogOut,
+    ArrowLeft,
+    Link2,
 } from 'lucide-react';
 import { Supplier, UserProfile, PurchaseOrder, Invoice, QuotationRequest } from '../types';
 import { temAcessoTotal } from '../lib/acessoTotal';
@@ -101,6 +103,10 @@ interface SupplierDashboardProps {
     forcarTour?: string | null;
     /** Login por e-mail (16/10/2026): "Sair" no menu de conta. Pelo link não há sessão. */
     onLogout?: () => void;
+    /** Gestão (SupplierPortalManager): seta "Voltar" ao lado do título (guia §23.1). */
+    onBack?: () => void;
+    /** Gestão (SupplierPortalManager): botão "Link de Acesso" ao lado de "Configurar abas". */
+    onOpenAccessLink?: () => void;
 }
 
 const SupplierDashboard: React.FC<SupplierDashboardProps> = ({
@@ -115,6 +121,8 @@ const SupplierDashboard: React.FC<SupplierDashboardProps> = ({
     overrideEnabledTabIds,
     forcarTour = null,
     onLogout,
+    onBack,
+    onOpenAccessLink,
 }) => {
     const { localToast, showToast } = useToast();
 
@@ -1495,8 +1503,20 @@ const SupplierDashboard: React.FC<SupplierDashboardProps> = ({
                 então o bloco de título some e o conteúdo começa pela faixa de KPIs (§24). */}
             <div className={`${isPublicExperience ? 'hidden' : 'flex'} flex-col md:flex-row md:items-center justify-between gap-4`}>
                 <div>
-                    <h1 className="text-3xl font-black text-gray-900 tracking-tight">{TAB_META[activeTab].title}</h1>
-                    <p className="text-gray-400 text-sm mt-1.5 font-medium">{TAB_META[activeTab].subtitle}</p>
+                    <div className="flex items-center gap-3">
+                        {onBack && (
+                            <button
+                                onClick={onBack}
+                                title="Voltar para Fornecedores"
+                                aria-label="Voltar para Fornecedores"
+                                className="flex items-center justify-center h-9 w-9 -ml-2 rounded-[6px] text-gray-500 hover:bg-gray-100 hover:text-gray-900 transition-all shrink-0"
+                            >
+                                <ArrowLeft className="w-5 h-5" />
+                            </button>
+                        )}
+                        <h1 className="text-3xl font-black text-gray-900 tracking-tight">{TAB_META[activeTab].title}</h1>
+                    </div>
+                    <p className={`text-gray-400 text-sm mt-1.5 font-medium ${onBack ? 'ml-12' : ''}`}>{TAB_META[activeTab].subtitle}</p>
                 </div>
                 <div className="flex items-center gap-2">
                     {/* Botão Prévia Mobile — somente admin com fornecedor selecionado */}
@@ -1534,26 +1554,20 @@ const SupplierDashboard: React.FC<SupplierDashboardProps> = ({
                             <Settings2 className="w-4 h-4" />
                         </button>
                     )}
+                    {/* Link de Acesso — ao lado de "Configurar abas", como no Portal do Parceiro */}
+                    {onOpenAccessLink && (
+                        <button
+                            onClick={onOpenAccessLink}
+                            className="flex items-center gap-1.5 h-9 px-3.5 bg-purple-50 text-purple-600 border border-purple-200 rounded-[6px] hover:bg-purple-100 font-medium text-[13px] transition-all active:scale-95 shrink-0"
+                        >
+                            <Link2 className="w-[15px] h-[15px]" />
+                            Link de Acesso
+                        </button>
+                    )}
                 </div>
             </div>
 
-            {/* 2. KPI cards (guia §2) — só a aba Estatísticas tem; mb-3 = ritmo de cromo (§20.1).
-                No portal quem carrega os números é o `KpiStrip` do PortalOverview (§24). */}
-            {activeTab === 'overview' && !isPublicExperience && (
-                <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-4 mb-3">
-                    <KpiCard label="Negociações Ativas" value="12" icon={<Clock className="w-5 h-5" />} color="blue" />
-                    <KpiCard label="Cotações Pendentes" value={quotations.length} icon={<History className="w-5 h-5" />} color="amber" />
-                    <KpiCard label="Pedidos Pendentes" value={orders.filter(o => ['Rascunho', 'Enviado'].includes(o.status)).length} icon={<Package className="w-5 h-5" />} color="violet" />
-                    <KpiCard
-                        label="Volume Faturado"
-                        value={new Intl.NumberFormat('pt-BR', { style: 'currency', currency: 'BRL', maximumFractionDigits: 1 }).format(orders.filter(o => o.status === 'Confirmado').reduce((sum, o) => sum + totalEfetivoDoPedido(o.items), 0) / 1000) + 'k'}
-                        icon={<DollarSign className="w-5 h-5" />}
-                        color="emerald"
-                    />
-                </div>
-            )}
-
-            {/* 3. Toolbar de abas (guia §3) — trilho bg-gray-50, aba ativa bg-white text-blue-600 shadow-sm
+            {/* 2. Toolbar de abas (guia §3) — trilho bg-gray-50, aba ativa bg-white text-blue-600 shadow-sm
                 (não é o azul sólido de botão/toggle — aquilo é ação, isto é navegação).
                 No portal a navegação é a sidebar (desktop) e a barra inferior (mobile). */}
             <div className={`${isPublicExperience ? 'hidden' : 'flex'} flex-col lg:flex-row gap-3 items-center justify-between bg-white p-2 rounded-[10px] border border-gray-100 shadow-sm mb-3`}>
@@ -1580,6 +1594,23 @@ const SupplierDashboard: React.FC<SupplierDashboardProps> = ({
                     })}
                 </div>
             </div>
+
+            {/* 3. KPI cards (guia §2) — abaixo da barra de abas, a pedido do usuário (30/11/2026);
+                só a aba Estatísticas tem; mb-3 = ritmo de cromo (§20.1).
+                No portal quem carrega os números é o `KpiStrip` do PortalOverview (§24). */}
+            {activeTab === 'overview' && !isPublicExperience && (
+                <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-4 mb-3">
+                    <KpiCard label="Negociações Ativas" value="12" icon={<Clock className="w-5 h-5" />} color="blue" />
+                    <KpiCard label="Cotações Pendentes" value={quotations.length} icon={<History className="w-5 h-5" />} color="amber" />
+                    <KpiCard label="Pedidos Pendentes" value={orders.filter(o => ['Rascunho', 'Enviado'].includes(o.status)).length} icon={<Package className="w-5 h-5" />} color="violet" />
+                    <KpiCard
+                        label="Volume Faturado"
+                        value={new Intl.NumberFormat('pt-BR', { style: 'currency', currency: 'BRL', maximumFractionDigits: 1 }).format(orders.filter(o => o.status === 'Confirmado').reduce((sum, o) => sum + totalEfetivoDoPedido(o.items), 0) / 1000) + 'k'}
+                        icon={<DollarSign className="w-5 h-5" />}
+                        color="emerald"
+                    />
+                </div>
+            )}
 
             {/* Conteúdo — no portal (§24) as telas de lista trocam para o vocabulário
                 do PortalKit; as telas de detalhe (pedido, cotação, negociação)

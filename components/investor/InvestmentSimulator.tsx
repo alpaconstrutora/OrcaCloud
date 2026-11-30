@@ -3,6 +3,7 @@ import { TrendingUp } from 'lucide-react';
 import type { NumerosDaVitrine } from '../../utils/oportunidadeNumerosDaVersao';
 import MoneyCentsInput from '../ui/MoneyCentsInput';
 import { calendarioDeAportes, type MesDaCurva } from '../../utils/calendarioDeAportes';
+import { textoDaDistribuicao } from '../../utils/imovibDistribuicao';
 
 const fmtBRL = (v: number) => new Intl.NumberFormat('pt-BR', { style: 'currency', currency: 'BRL', maximumFractionDigits: 0 }).format(v);
 const fmtPct = (v: number) => `${v.toLocaleString('pt-BR', { maximumFractionDigits: 2 })}%`;
@@ -126,6 +127,8 @@ export const InvestmentSimulator: React.FC<{
                 {' '}{fmtBRL(numeros.lucro_liquido ?? 0)} sobre o capital máximo exigido de {fmtBRL(numeros.exposicao_maxima ?? 0)}.
                 Simulação, não promessa de rentabilidade.
             </p>
+            {/* Plano 2026-11-30-imovib-tipo-de-distribuicao: só a simples é calculada, e o simulador reparte na proporção do aporte. */}
+            <p className="text-xs text-slate-500">{textoDaDistribuicao('simples')}</p>
         </section>
     );
 };

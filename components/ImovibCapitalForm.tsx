@@ -14,6 +14,7 @@ import {
 import { KpiCard } from './ui/KpiCard';
 import { Legend } from './analysis/chartKit';
 import ImovibInputRow from './ImovibInputRow';
+import ImovibSelectRow from './ImovibSelectRow';
 import ImovibFontesCard from './ImovibFontesCard';
 import ImovibAportesCard from './ImovibAportesCard';
 import ImovibSociosCard from './ImovibSociosCard';
@@ -28,30 +29,6 @@ const fmtPct = (v: number) => `${v.toLocaleString('pt-BR', { maximumFractionDigi
 const COR_DO_KPI: Record<ChaveDoCapital, 'indigo' | 'cyan' | 'violet' | 'amber' | 'emerald'> = {
     proprio: 'indigo', divida: 'cyan', vendasNaObra: 'violet', permuta: 'amber', terceiros: 'emerald',
 };
-
-/** Linha "rótulo + lista de escolha" no mesmo desenho de ImovibInputRow. */
-function ImovibSelectRow<T extends string>({ id, label, desc, value, opcoes, onCommit }: {
-    id: string; label: string; desc?: string; value: T; opcoes: Record<T, string>; onCommit: (v: T) => void;
-}) {
-    return (
-        <div className="flex items-center justify-between p-4 bg-slate-50 rounded-[10px] border border-slate-100 hover:border-slate-300 transition-colors">
-            <div className="flex-1 pr-4">
-                {/* Mesmo desenho do ImovibInputRow: título da linha em <span>, não rótulo de campo (§21). */}
-                <span id={`${id}-titulo`} className="text-sm font-semibold text-slate-800 block mb-0.5">{label}</span>
-                {desc && <span className="text-xs text-slate-500 block">{desc}</span>}
-            </div>
-            <select
-                id={id}
-                aria-labelledby={`${id}-titulo`}
-                value={value}
-                onChange={e => { if (e.target.value !== value) onCommit(e.target.value as T); }}
-                className="w-48 shrink-0 h-9 px-3 bg-white border border-gray-300 rounded-[6px] text-sm text-slate-800 outline-none focus:border-indigo-500 focus:ring-2 focus:ring-indigo-500/20 cursor-pointer enabled:hover:border-gray-400"
-            >
-                {(Object.keys(opcoes) as T[]).map(k => <option key={k} value={k}>{opcoes[k]}</option>)}
-            </select>
-        </div>
-    );
-}
 
 /**
  * Aba Capital do estudo (decisão D7 do plano

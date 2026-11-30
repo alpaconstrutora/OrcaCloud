@@ -338,6 +338,8 @@ export const CAMPOS_DO_MOTOR = [
     'tax_regime', 'tax_hypotheses',
     // Fase 9
     'patrimonio_afetacao',
+    // Áreas comuns do Empreendimento (migration aplicar_20271129994000, plano 2026-11-29-imovib-areas-comuns-do-empreendimento)
+    'common_area_cost_sqm',
 ] as const satisfies readonly (keyof ImovibStudy)[];
 
 /** Devolução padrão no distrato: com patrimônio de afetação a retenção pode ir a 50% (item 9.1). */
@@ -603,6 +605,14 @@ function montarPremissas(study: ImovibStudy, options?: ImovibMathOptions): Premi
         areaPrivativaDasTipologiasVendaveis += blockVendavelArea;
     });
 
+    // Áreas comuns do Empreendimento (aba Áreas comuns; decisão do usuário em 29/11/2026: "Somar, com custo
+    // próprio"): entram na área comum e na construída; o custo é o digitado no estudo (nulo = só a área).
+    const areaComumDoEmpreendimento = study.estrutura?.origem === 'empreendimento' ? Math.max(0, study.estrutura.area_comum ?? 0) : 0;
+    const custoDaAreaComum = areaComumDoEmpreendimento * Math.max(0, study.common_area_cost_sqm ?? 0);
+    totalCommonArea += areaComumDoEmpreendimento;
+    totalBlockArea += areaComumDoEmpreendimento;
+    baseConstCostTotal += custoDaAreaComum;
+
     if (blocosEspelhoSemVinculo.length > 0) {
         avisos.push({
             codigo: 'espelho_sem_vinculo',
@@ -665,9 +675,10 @@ function montarPremissas(study: ImovibStudy, options?: ImovibMathOptions): Premi
     let constCostTotal: number;
     let areaConstruidaDoCusto = totalBlockArea;
     if (simplificadoAtivo) {
-        const effectiveArea = study.capex_simplified_area_sqm || totalBlockArea;
-        areaConstruidaDoCusto = effectiveArea;
-        constCostTotal = effectiveArea * (study.capex_simplified_cost_sqm || 0) * costDeltaMultiplier;
+        // A área única padrão é a das torres; o comum do Empreendimento entra com o custo próprio.
+        const effectiveArea = study.capex_simplified_area_sqm || (totalBlockArea - areaComumDoEmpreendimento);
+        areaConstruidaDoCusto = effectiveArea + areaComumDoEmpreendimento;
+        constCostTotal = (effectiveArea * (study.capex_simplified_cost_sqm || 0) + custoDaAreaComum) * costDeltaMultiplier;
     } else {
         constCostTotal = baseConstCostTotal * costDeltaMultiplier;
     }

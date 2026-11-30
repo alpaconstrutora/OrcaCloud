@@ -115,6 +115,8 @@ const ImovibCapexForm: React.FC<ImovibCapexFormProps> = ({ study, onDataChanged 
     // Custo e preço por torre, em edição local até sair do campo.
     const [blockCosts, setBlockCosts] = useState<Record<string, number>>({});
     const [blockPrices, setBlockPrices] = useState<Record<string, number>>({});
+    // Áreas comuns do Empreendimento com custo próprio (plano 2026-11-29-imovib-areas-comuns-do-empreendimento).
+    const [custoComum, setCustoComum] = useState<number | null>(null);
     const fmtBRL = (v: number) => v > 0 ? new Intl.NumberFormat('pt-BR', { minimumFractionDigits: 2, maximumFractionDigits: 2 }).format(v) : '';
 
     // Simplified mode local state
@@ -480,6 +482,33 @@ const ImovibCapexForm: React.FC<ImovibCapexFormProps> = ({ study, onDataChanged 
                                     </div>
                                 );
                             })}
+                            {(study.estrutura?.area_comum ?? 0) > 0 && (() => {
+                                const area = study.estrutura!.area_comum!;
+                                const custo = custoComum ?? study.common_area_cost_sqm ?? 0;
+                                return (
+                                    <div className="flex flex-wrap items-center gap-x-4 gap-y-2 pt-3 border-t border-slate-200">
+                                        <span className="text-sm font-medium text-slate-700 min-w-[120px]">Áreas comuns do empreendimento</span>
+                                        <label className="flex text-xs font-semibold text-slate-500 items-center gap-2">
+                                            Custo
+                                            <MoneyCentsInput
+                                                id="imovib-custo-area-comum"
+                                                value={custo}
+                                                onChange={(v) => setCustoComum(v === '' ? 0 : Number(v))}
+                                                onBlur={() => {
+                                                    if (custoComum == null) return;
+                                                    void salvarEstudo({ common_area_cost_sqm: custoComum }).then(ok => { if (ok) setCustoComum(null); });
+                                                }}
+                                                className="w-32 h-9 px-3 bg-white border border-slate-200 rounded-[6px] focus:border-indigo-500 focus:ring-2 focus:ring-indigo-200 outline-none text-sm font-medium text-slate-800 text-right"
+                                            />
+                                            <span className="text-slate-500">/m²</span>
+                                        </label>
+                                        <span className="text-sm text-slate-500">
+                                            {area.toLocaleString('pt-BR', { maximumFractionDigits: 1 })} m² (aba Áreas comuns do Empreendimento) × custo = {(custo * area).toLocaleString('pt-BR', { style: 'currency', currency: 'BRL', maximumFractionDigits: 0 })}
+                                            {custo <= 0 && ' · sem custo, entra só na área construída'}
+                                        </span>
+                                    </div>
+                                );
+                            })()}
                         </fieldset>
                     </div>
                 )}

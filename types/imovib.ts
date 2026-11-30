@@ -637,6 +637,8 @@ export interface ImovibStudy {
     capex_mode?: 'simplified' | 'detailed';
     capex_simplified_cost_sqm?: number;
     capex_simplified_area_sqm?: number;
+    /** Custo por m² das áreas comuns do Empreendimento (aba Áreas comuns); nulo = só área. Plano 2026-11-29. */
+    common_area_cost_sqm?: number | null;
     /** Quando o template de rubricas do CAPEX foi aplicado. Preenchido = nunca reaplicar. */
     capex_seeded_at?: string | null;
     terreno_frente?: number;
@@ -758,6 +760,12 @@ export interface ImovibEstrutura {
     unidades: number;
     /** Nomes dos blocos antigos do estudo que nenhuma torre reivindica — fora do cálculo. */
     blocos_fora_do_calculo: string[];
+    /**
+     * Soma das áreas comuns NÃO vendáveis da aba Áreas comuns do Empreendimento (m²) — plano
+     * docs/planos/2026-11-29-imovib-areas-comuns-do-empreendimento.md. Entra na área construída; o custo é
+     * `common_area_cost_sqm` do estudo.
+     */
+    area_comum?: number;
 }
 
 export type ImovibBlockInsert = Omit<ImovibBlock, 'id' | 'created_at' | 'updated_at' | 'units' | 'tower_id'>;

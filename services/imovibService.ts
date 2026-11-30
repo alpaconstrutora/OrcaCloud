@@ -8,7 +8,7 @@ import {
 } from '../types';
 import { fetchAllPages } from '../lib/supabasePaginate';
 import {
-    derivarEstruturaDoEmpreendimento, blocoSemLinha, TorreDaEstrutura, UnidadeDaEstrutura,
+    derivarEstruturaDoEmpreendimento, blocoSemLinha, TorreDaEstrutura, UnidadeDaEstrutura, type AreaComumDaEstrutura,
     marcarEspelhoDoEmpreendimento,
 } from '../utils/imovibEstrutura';
 import { CAMPOS_DO_MOTOR } from '../utils/imovibMotor';
@@ -79,12 +79,14 @@ export interface VinculoDaEstrutura {
     empreendimento: EmpreendimentoDaEstrutura;
     torres: TorreDaEstrutura[];
     unidades: UnidadeDaEstrutura[];
+    /** Aba Áreas comuns do Empreendimento (plano 2026-11-29-imovib-areas-comuns-do-empreendimento). */
+    areasComuns?: AreaComumDaEstrutura[];
 }
 
 /**
  * Empreendimento vinculado de cada estudo (`empreendimentos.imovib_study_id`), com
  * as torres e unidades — o que a Planta Inteligente envia ao empreendimento.
- * Custo fixo de 3 consultas, qualquer que seja o número de estudos. Falha PROPAGA:
+ * Custo fixo de 4 consultas, qualquer que seja o número de estudos. Falha PROPAGA:
  * cair para a estrutura antiga em silêncio mostraria outro VGV sem aviso.
  *
  * Empreendimento de OUTRA organização não vale como vínculo — a mesma blindagem do
@@ -133,10 +135,19 @@ async function carregarVinculos(studies: { id: string; organization_id?: string 
         unidades = r.data;
     }
 
+    // Aba Áreas comuns (plano 2026-11-29-imovib-areas-comuns-do-empreendimento): a 4ª consulta.
+    const { data: comuns, error: comunsError } = await supabase
+        .from('empreendimento_common_areas')
+        .select('empreendimento_id, area, is_vendavel')
+        .in('empreendimento_id', empIds);
+    if (comunsError) throw new Error(`Failed to fetch empreendimento common areas: ${comunsError.message}`);
+    const comunsDe = (empId: string) => ((comuns ?? []) as (AreaComumDaEstrutura & { empreendimento_id: string })[])
+        .filter(c => c.empreendimento_id === empId);
+
     for (const [studyId, empreendimento] of empPorEstudo) {
         const daObra = torres.filter(t => t.empreendimento_id === empreendimento.id);
         const ids = new Set(daObra.map(t => t.id));
-        out.set(studyId, { empreendimento, torres: daObra, unidades: unidades.filter(u => ids.has(u.tower_id)) });
+        out.set(studyId, { empreendimento, torres: daObra, unidades: unidades.filter(u => ids.has(u.tower_id)), areasComuns: comunsDe(empreendimento.id) });
     }
     return out;
 }
@@ -148,7 +159,7 @@ export function aplicarEstrutura(study: ImovibStudy, blocosDoEstudo: ImovibBlock
         study.estrutura = { origem: 'estudo', torres: 0, unidades: 0, blocos_fora_do_calculo: [] };
         return;
     }
-    const d = derivarEstruturaDoEmpreendimento(study.id, vinculo.torres, vinculo.unidades, blocosDoEstudo);
+    const d = derivarEstruturaDoEmpreendimento(study.id, vinculo.torres, vinculo.unidades, blocosDoEstudo, vinculo.areasComuns ?? []);
     study.blocks = d.blocos;
     study.estrutura = {
         origem: 'empreendimento',
@@ -159,6 +170,7 @@ export function aplicarEstrutura(study: ImovibStudy, blocosDoEstudo: ImovibBlock
         torres: vinculo.torres.length,
         unidades: d.unidades,
         blocos_fora_do_calculo: d.blocosForaDoCalculo.map(b => b.name),
+        area_comum: d.areaComum,
     };
 }
 

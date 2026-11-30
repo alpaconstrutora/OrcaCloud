@@ -44,6 +44,8 @@ export interface UnidadeDaEstrutura {
 
 export interface EstruturaDerivada {
     blocos: ImovibBlock[];
+    /** Áreas comuns não vendáveis da aba Áreas comuns do Empreendimento, somadas (m²). */
+    areaComum: number;
     /** Blocos do estudo que nenhuma torre reivindica — ficam FORA do cálculo (e são avisados). */
     blocosForaDoCalculo: ImovibBlock[];
     unidades: number;
@@ -58,11 +60,18 @@ export const blocoSemLinha = (b: Pick<ImovibBlock, 'id'>): boolean => b.id.start
 
 const positivo = (v: number | null | undefined): number | null => (v != null && v > 0 ? v : null);
 
+/** Área comum da aba Áreas comuns do Empreendimento (o que a função precisa). */
+export interface AreaComumDaEstrutura {
+    area?: number | null;
+    is_vendavel?: boolean | null;
+}
+
 export function derivarEstruturaDoEmpreendimento(
     studyId: string,
     torres: TorreDaEstrutura[],
     unidades: UnidadeDaEstrutura[],
     blocosDoEstudo: ImovibBlock[],
+    areasComuns: AreaComumDaEstrutura[] = [],
 ): EstruturaDerivada {
     const blocoPorId = new Map(blocosDoEstudo.map(b => [b.id, b]));
     const reivindicados = new Set<string>();
@@ -126,6 +135,8 @@ export function derivarEstruturaDoEmpreendimento(
 
     return {
         blocos,
+        // Vendável (loja, vaga vendida) não é área comum: fica fora (o plano 2026-11-29, "Fora do escopo").
+        areaComum: areasComuns.filter(a => a.is_vendavel !== true).reduce((s, a) => s + Math.max(0, Number(a.area) || 0), 0),
         blocosForaDoCalculo: blocosDoEstudo.filter(b => !reivindicados.has(b.id)),
         unidades: unidades.filter(u => torres.some(t => t.id === u.tower_id)).length,
     };

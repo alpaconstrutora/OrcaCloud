@@ -78,7 +78,7 @@ describe('montarPlanilhaImovib — abas do Excel do Resumo Executivo', () => {
         // Número em toda premissa, exceto as que são escolha (texto) e as opcionais sem padrão (vazias).
         const ESCOLHAS = ['Tipo da curva', 'Revender a unidade distratada', 'Juros do financiamento na obra', 'Amortização do financiamento', 'Regime tributário',
             'Pagamento do terreno', 'Modo do CAPEX', 'Curva de desembolso da obra', 'Alíquotas do regime', 'Patrimônio de afetação'];
-        const OPCIONAIS = ['Data-base', 'Aprovação do projeto', 'Registro da incorporação', 'Custo/m² do CAPEX simplificado', 'Área do CAPEX simplificado',
+        const OPCIONAIS = ['Data-base', 'Aprovação do projeto', 'Registro da incorporação', 'Custo/m² do CAPEX simplificado', 'Custo/m² das áreas comuns do empreendimento', 'Área do CAPEX simplificado',
             'Pesos da curva de desembolso', 'Pesos da curva de vendas'];
         for (const l of premissas.slice(1)) {
             if (ESCOLHAS.includes(String(l[1]))) expect(typeof l[2]).toBe('string');

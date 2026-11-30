@@ -60,6 +60,8 @@ avaliação não estavam em item nenhum. Pedido seguinte:
 | 29/11 | 5.2 / item 32: como o investidor do Garden aporta? (a versão só tem a curva de caixa; nenhuma fonte de investidor) | "Seguir a curva (Recomendado)" — em cada mês, a parte dele do capital novo, na proporção aporte ÷ exposição máxima. Plano: `2026-11-29-portal-investidor-calendario-de-aportes.md` (implementar + migration: "sim") |
 | 29/11 | Apagar o comunicado 05/2026 que sobrou (f18e9ebb)? | "sim" — apagado em 29/11 (cópia guardada antes; sem confirmações de leitura) |
 | 29/11 | Item 34: dados do Garden — Construtora/Incorporadora; coordenada; distâncias e equipe | "Feito" · "Não precisa neste momento" · "Excluir isto. Sem necessidade" → "Tirar do app" |
+| 29/11 | Achados do estudo: Torre B com custo e preço 0; preço R$ 8.000/m² acima dos usados de Cambuí-MG | "Custo preenchido" (Torre B R$ 3.000 / R$ 8.000 no estudo, conferido) · "Manter 8000" |
+| 29/11 | Etapa 2: tipologias da Torre B, área comum, due diligence, comparáveis, regime, data-base | tipologias "tem sim" (38 unidades com tipologia no Empreendimento; a versão de 16/11 é que congelou sem) · área comum: o estudo não lia a aba Áreas comuns (880 m²) → "Somar, com custo próprio" (plano `2026-11-29-imovib-areas-comuns-do-empreendimento.md`) · regime "Lucro presumido selecionado" · data-base já preenchida (01/11/2026, em Premissas › 0. Identificação) |
 | 29/11 | Os dois PDFs dos relatórios apagados, que ficaram só no storage | "excluir" — apagados em 29/11 (`documents/reports/926cf626…/1780836939917_…` e `…/1780837152790_…`) |
 
 ## O que a avaliação encontrou (base dos itens)

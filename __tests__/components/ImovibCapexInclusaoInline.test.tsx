@@ -35,6 +35,9 @@ import { ConfirmProvider } from '../../components/ui/confirm';
 import { ToastProvider } from '../../components/ui/toast';
 import { ImovibEdicaoProvider } from '../../hooks/useImovibEdicao';
 
+// CAPEX em sub-abas (30/11/2026): o teste abre a sub-aba que testa (a escolha fica no navegador).
+const subAbaDoCapex = (id: 'obra' | 'rubricas' | 'impostos' | 'posobra') => window.localStorage.setItem('imovib:capex:sub-aba', JSON.stringify(id));
+
 const estudo = { id: 'estudo-1', name: 'Teste', capex_mode: 'detailed', capex_seeded_at: '2026-10-12', blocks: [] } as never;
 
 const montar = (pode = true) =>
@@ -50,6 +53,7 @@ const montar = (pode = true) =>
 
 describe('ImovibCapexForm — inclusão inline de rubrica', () => {
     beforeEach(() => {
+        subAbaDoCapex('rubricas');
         seedCapexTemplate.mockReset().mockResolvedValue(rubricas);
         upsertCapexItems.mockReset().mockImplementation(async (novos: any[]) =>
             novos.map((n, i) => ({ ...n, id: `novo-${i}` })));

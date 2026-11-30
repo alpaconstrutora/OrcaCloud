@@ -58,5 +58,5 @@ não tem a chave).
 
 ## Status
 
-30/11/2026: **itens 2 e 3 com código e teste; item 1 escrito e NÃO aplicado** — falta o "sim" do usuário, e a
-migration vai ao banco antes do merge.
+30/11/2026: **3 de 3 itens feitos.** Migration do item 1 aplicada com o "pode aplicar" do usuário; no banco,
+`comite_ativo boolean NOT NULL DEFAULT true`, 1 estudo, 1 ligado.

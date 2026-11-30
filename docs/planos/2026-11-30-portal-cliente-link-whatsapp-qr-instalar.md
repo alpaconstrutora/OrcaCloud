@@ -127,4 +127,13 @@ O resultado decide o caminho do iPhone, que fica anotado no plano. Se o iPhone u
     - `check-ui-standard` deu 0 em `ClientPortalLinkModal.tsx`;
     - `vitest` passou em 6 arquivos (53 testes): `linkWhatsApp`, `ClientPortalLinkModalWhatsApp`, `docGenEnvio`, `proPainelResumo`, `PortalInvestidorContatoPrazoValidade` e `ClientPortalAjuda`.
   - Falta a conferência em produção, logado.
-- Partes 2 e 3 ainda não começadas.
+- **Parte 2 (QR code)** — implementada no PR 2 (frente `portal-cliente-link-qr`).
+  - Fica ao lado do "Enviar por WhatsApp". O QR é desenhado só quando o gestor pede e é redesenhado quando o link muda.
+  - Revogar tira o QR da janela.
+  - "Baixar imagem" salva `portal-<Nome_sanitizado>.png`.
+  - Local:
+    - `typecheck` deu 0;
+    - `check-ui-standard` deu 0;
+    - `ClientPortalLinkModalQr` passou (2 testes), junto com o do WhatsApp.
+  - Falta a conferência em produção, logado.
+- Parte 3 ainda não começada.

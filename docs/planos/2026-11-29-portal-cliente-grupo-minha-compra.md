@@ -121,4 +121,8 @@ O resultado esperado: a compra ganha um grupo igual, "Minha compra", com Contrat
 - [x] **Passo 5**: `ClientPortalAjuda.test.tsx` ganhou 3 casos (grupo no menu com a ordem e os filhos; só Vendas sem grupo; folha "Mais" com o bloco e o cabeçalho).
   - Suíte do portal: 19 arquivos, 269/269. `npm run typecheck` exit 0; `check-ui-standard.sh ClientArea.tsx` exit 0.
   - No teste, o portal abre em Documentos, porque o `UnidadeTab` precisa de uma RPC que o mock não tem.
-- [ ] **Passo 6**: PR, CI, merge e produção.
+- [x] **Passo 6**: no ar pelo PR #865, squash `c313a397`.
+  - CI verde no SHA `944c7c51`. A matriz de pesados foi pulada porque a seleção saiu vazia.
+  - `conferir-producao.sh "Minha compra" "grupo-negocio-secoes"`: o domínio serve `c313a39` e os dois textos estão no bundle.
+  - Em PRODUÇÃO (`https://orcacloud.vercel.app`): `menu-grupo.js` TUDO OK (José e Gabriela com o grupo; Aline, Tamara e Benedito sem); `mais-grupo.js` TUDO OK; `casca.js` nos 5 links TUDO OK.
+- Ressalva: "Minha locação" (Locação e Condomínio) foi coberto só pelo teste da regra, porque nenhum link ativo é dessa categoria.

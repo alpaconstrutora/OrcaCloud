@@ -39,6 +39,8 @@ import { IMOVIB_DUE_DILIGENCE } from '../../constants/imovibDueDiligence';
 import { baseStudy } from '../fixtures/imovibEstudos';
 
 const estudo = (over: Record<string, unknown> = {}) => ({ ...baseStudy(over), organization_id: 'org', version: '1.0', created_at: '', updated_at: '', capex_seeded_at: '2026-10-12', capex_mode: 'detailed' });
+// CAPEX em sub-abas (30/11/2026): o teste abre a sub-aba que testa (a escolha fica no navegador).
+const subAbaDoCapex = (id: 'obra' | 'rubricas' | 'impostos' | 'posobra') => window.localStorage.setItem('imovib:capex:sub-aba', JSON.stringify(id));
 const envolver = (el: React.ReactElement, somenteLeitura = false) => render(
     <ToastProvider>
         <ConfirmProvider>
@@ -159,6 +161,7 @@ describe('CAPEX: momento das rubricas e pós-obra (5.5 e 5.6)', () => {
         { id: 'r2', study_id: 'estudo-teste', category: '5. Marketing e Vendas', name: 'Comissão', value_type: 'percent', value: 5, base: 'vgv', timing: null },
     ];
     const capex = (somenteLeitura = false) => envolver(<ImovibCapexForm study={estudo() as never} onDataChanged={vi.fn()} />, somenteLeitura);
+    beforeEach(() => { subAbaDoCapex('rubricas'); });
 
     it('"Quando sai" grava o momento; rubrica em % do VGV sai com a receita', async () => {
         const user = userEvent.setup();
@@ -174,6 +177,7 @@ describe('CAPEX: momento das rubricas e pós-obra (5.5 e 5.6)', () => {
     it('curva personalizada: pesos digitados em sequência não se perdem antes de o estudo recarregar', async () => {
         const user = userEvent.setup();
         svc.seedCapexTemplate.mockResolvedValue(rubricas);
+        subAbaDoCapex('obra');
         envolver(<ImovibCapexForm study={estudo({ cost_curve_type: 'custom', construction_duration_months: 4 }) as never} onDataChanged={vi.fn()} />);
         await user.type(await screen.findByLabelText('Mês 6'), '40');
         await user.tab();
@@ -191,13 +195,16 @@ describe('CAPEX: momento das rubricas e pós-obra (5.5 e 5.6)', () => {
             { id: 'p2', study_id: 'estudo-teste', category: '10. Pós-obra', name: 'Manutenção e garantia', value_type: 'currency', value: 0, base: 'obra', timing: 'pos_obra' },
         ];
         svc.adicionarRubricasPosObra.mockResolvedValue([...rubricas, ...posObra]);
+        subAbaDoCapex('posobra');
         capex();
         const botao = await screen.findByRole('button', { name: 'Adicionar rubricas de pós-obra' });
         await user.click(botao);
         expect(svc.adicionarRubricasPosObra).toHaveBeenCalledWith('estudo-teste');
-        expect(await screen.findByText('10. Pós-obra')).toBeTruthy();
-        expect(botao.hasAttribute('disabled')).toBe(true);
+        await waitFor(() => expect(botao.hasAttribute('disabled')).toBe(true));
         expect(botao.getAttribute('title')).toMatch(/já existem/);
+        // As rubricas novas aparecem na sub-aba Rubricas.
+        await user.click(screen.getByRole('tab', { name: 'Rubricas' }));
+        expect(await screen.findByText('10. Pós-obra')).toBeTruthy();
     });
 });
 

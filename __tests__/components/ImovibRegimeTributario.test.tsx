@@ -35,6 +35,8 @@ import { baseStudy } from '../fixtures/imovibEstudos';
 const rubricas = [
     { id: 'r7', study_id: 'estudo-teste', category: '7. Impostos', name: 'RET (Regime Especial)', value_type: 'percent', value: 4, base: 'vgv' },
 ];
+// CAPEX em sub-abas (30/11/2026): o teste abre a sub-aba que testa (a escolha fica no navegador).
+const subAbaDoCapex = (id: 'obra' | 'rubricas' | 'impostos' | 'posobra') => window.localStorage.setItem('imovib:capex:sub-aba', JSON.stringify(id));
 const estudo = (over: Record<string, unknown> = {}) => ({ ...baseStudy(over), organization_id: 'org', version: '1.0', created_at: '', updated_at: '', capex_seeded_at: '2026-10-12', capex_mode: 'detailed', capex_items: rubricas });
 const tela = (over: Record<string, unknown> = {}, somenteLeitura = false) => render(
     <ToastProvider>
@@ -47,6 +49,7 @@ const tela = (over: Record<string, unknown> = {}, somenteLeitura = false) => ren
 );
 
 beforeEach(() => {
+    subAbaDoCapex('impostos');
     for (const f of [...Object.values(svc), ...Object.values(emp), ...Object.values(empresas)]) f.mockReset();
     svc.updateStudy.mockResolvedValue({});
     svc.seedCapexTemplate.mockResolvedValue(rubricas);
@@ -67,15 +70,18 @@ describe('Regime tributário', () => {
     });
 
     it('com RET: a alíquota aparece, a rubrica de imposto fica desligada com o motivo e o aviso de imposto em dobro some', async () => {
+        const user = userEvent.setup();
         tela({ tax_regime: 'ret' });
         const secao = await screen.findByRole('region', { name: 'Regime tributário' });
         expect(within(secao).getByText(/escolhido/).closest('tr')!.textContent).toMatch(/RET \(patrimônio/);
         expect(within(secao).getByText('% da receita')).toBeTruthy();
+        expect(within(secao).getByText('Fora do cálculo neste regime: RET (Regime Especial) (4%).')).toBeTruthy();
+        // A rubrica mora na sub-aba Rubricas.
+        await user.click(screen.getByRole('tab', { name: 'Rubricas' }));
         const linhaDaRubrica = screen.getByDisplayValue('RET (Regime Especial)').closest('tr')!;
         const valor = within(linhaDaRubrica).getByDisplayValue('4') as HTMLInputElement;
         expect(valor.disabled).toBe(true);
         expect(valor.title).toMatch(/regime tributário/);
-        expect(within(secao).getByText('Fora do cálculo neste regime: RET (Regime Especial) (4%).')).toBeTruthy();
         // A rubrica fora do cálculo vale 0 "No cálculo".
         expect(within(linhaDaRubrica).getByText('R$ 0', { normalizer: t => t.replace(/\s/g, ' ').trim() })).toBeTruthy();
     });

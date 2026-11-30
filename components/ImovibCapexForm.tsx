@@ -2,9 +2,10 @@ import MoneyCentsInput from './ui/MoneyCentsInput';
 import React, { useState, useEffect, useMemo } from 'react';
 import { ImovibStudy, ImovibBlock, ImovibCapexItem, ImovibCapexItemInsert, ImovibCapexTiming, ImovibStudyUpdate } from '../types';
 import { imovibService } from '../services/imovibService';
-import { Calculator, ChevronRight, Activity, Plus, LayoutList, Zap } from 'lucide-react';
+import { ChevronRight, Activity, Plus, LayoutList, Zap } from 'lucide-react';
+import { TabsBar, type TabsBarItem } from './ui/TabsBar';
+import { usePersistedState } from './ui/TableUtils';
 import ActionIconButton from './ui/ActionIconButton';
-import { KpiCard } from './ui/KpiCard';
 import { useImovibMath, baseDaRubrica } from '../hooks/useImovibMath';
 import type { ImovibCapexBase } from '../types';
 import { useConfirm } from './ui/confirm';
@@ -23,6 +24,14 @@ interface ImovibCapexFormProps {
     study: ImovibStudy;
     onDataChanged: () => void;
 }
+
+export type SubAbaCapex = 'obra' | 'rubricas' | 'impostos' | 'posobra';
+const SUB_ABAS: TabsBarItem<SubAbaCapex>[] = [
+    { id: 'obra', label: 'Custo de obra' },
+    { id: 'rubricas', label: 'Rubricas' },
+    { id: 'impostos', label: 'Impostos' },
+    { id: 'posobra', label: 'Pós-obra e estoque' },
+];
 
 const DEFAULT_CAPEX_TEMPLATE = [
     // 1. Terreno
@@ -125,6 +134,8 @@ const ImovibCapexForm: React.FC<ImovibCapexFormProps> = ({ study, onDataChanged 
     const [simplifiedAreaSqm, setSimplifiedAreaSqm] = useState<number>(study.capex_simplified_area_sqm || 0);
 
     const math = useImovibMath(study);
+    // Sub-aba escolhida fica no navegador. Rubricas só existe no modo Completo (no Simplificado elas não entram).
+    const [subAba, setSubAba] = usePersistedState<SubAbaCapex>('imovib:capex:sub-aba', 'obra');
 
     // Área construída dos blocos — a MESMA do motor (com pavimentos). Antes esta
     // tela recalculava sem pavimentos e mostrava um total diferente do usado no VPL.
@@ -155,7 +166,7 @@ const ImovibCapexForm: React.FC<ImovibCapexFormProps> = ({ study, onDataChanged 
     const impostosComValor = items.filter(i => i.category.startsWith('7.') && i.value_type === 'percent' && (i.value || 0) > 0);
     // Item 6.3: fora do manual, as rubricas de imposto não entram no cálculo.
     const regimeCalculado = (study.tax_regime ?? 'manual') !== 'manual';
-    const motivoImpostoPeloRegime = 'O imposto vem do regime tributário escolhido abaixo: esta rubrica está fora do cálculo.';
+    const motivoImpostoPeloRegime = 'O imposto vem do regime tributário (sub-aba Impostos): esta rubrica está fora do cálculo.';
     // A mesma regra do motor: só a rubrica 7. em % do VGV sai do cálculo.
     const foraPeloRegime = (i: ImovibCapexItem) => regimeCalculado && i.category.startsWith('7.') && i.value_type === 'percent' && baseDaRubrica(i) === 'vgv';
 
@@ -349,6 +360,18 @@ const ImovibCapexForm: React.FC<ImovibCapexFormProps> = ({ study, onDataChanged 
     const expandAll = () => setExpandedCategories(categories);
     const collapseAll = () => setExpandedCategories([]);
 
+    // A MESMA regra do motor (simplificadoAtivo): o Simplificado só vale com custo/m²; sem ele, o cálculo usa o custo
+    // por torre e as rubricas, como no Completo — a sub-aba Rubricas só some quando as rubricas estão mesmo fora.
+    const simplificadoAtivo = capexMode === 'simplified' && !!study.capex_simplified_cost_sqm;
+    const abas = SUB_ABAS.filter(a => a.id !== 'rubricas' || !simplificadoAtivo);
+    const aba: SubAbaCapex = abas.some(a => a.id === subAba) ? subAba : 'obra';
+    // Linha de resumo (sempre visível): o custo de obra do motor NÃO inclui as rubricas — partes separadas, sem somar duas vezes.
+    const resumo = [
+        { rotulo: 'Obra', valor: math.constCostTotal },
+        ...(math.capexRubricasAtivas ? [{ rotulo: 'Rubricas', valor: math.capexRubricas.total }] : []),
+        { rotulo: 'Terreno', valor: study.land_cost || 0 },
+    ];
+
     if (initializing) {
         return (
             <div className="flex items-center justify-center p-12 bg-white rounded-[10px] border border-gray-200">
@@ -362,21 +385,10 @@ const ImovibCapexForm: React.FC<ImovibCapexFormProps> = ({ study, onDataChanged 
 
     return (
         <div className="space-y-6 pb-10">
-            <div className="bg-white rounded-[10px] p-6 border border-gray-200">
-                {/* Header + mode toggle */}
-                <div className="flex items-start justify-between mb-6 gap-4">
-                    <div>
-                        <h2 className="text-lg font-semibold text-gray-900 flex items-center gap-2">
-                            <Calculator className="w-5 h-5 text-indigo-500" />
-                            Orçamento Mestre (CAPEX)
-                        </h2>
-                        <p className="text-slate-500 text-sm mt-1 max-w-xl">
-                            {capexMode === 'simplified'
-                                ? 'Modo simplificado: custo total calculado por área × preço/m².'
-                                : 'Gerencie as premissas de custos indiretos, marketing, comissões, legais e financeiras.'}
-                        </p>
-                    </div>
-                    {/* Mode toggle */}
+            {/* 30/11/2026 (pedido do usuário: "a tela ficou grande com vários painéis empilhados"): sub-abas no nível 2
+                (§19.1.1), como Receitas. O que se faz junto fica junto; o total fica visível em todas, na linha de resumo. */}
+            <TabsBar<SubAbaCapex> nivel={2} tabs={abas} value={aba} onChange={setSubAba}>
+                {/* Mode toggle */}
                     <fieldset disabled={!pode} title={!pode ? motivo : undefined} className="imovib-ro min-w-0 border-0 p-0 m-0 flex items-center h-9 bg-slate-100 rounded-[6px] p-0.5 gap-0.5 shrink-0">
                         <button
                             onClick={() => saveMode('simplified')}
@@ -401,10 +413,21 @@ const ImovibCapexForm: React.FC<ImovibCapexFormProps> = ({ study, onDataChanged 
                             Completo
                         </button>
                     </fieldset>
-                </div>
+            </TabsBar>
+            <p className="text-sm text-gray-700" data-testid="capex-resumo">
+                {resumo.map((parte, i) => (
+                    <React.Fragment key={parte.rotulo}>
+                        {i > 0 && ' · '}
+                        {parte.rotulo} <span className="font-semibold text-gray-900 tabular-nums">{fmt(parte.valor)}</span>
+                    </React.Fragment>
+                ))}
+                {' '}<span className="text-slate-600">(terreno: editar em Premissas › Terreno)</span>
+            </p>
 
+            {aba === 'obra' && (<>
+                <section aria-label="Custo de obra" className="bg-white rounded-[10px] p-6 border border-gray-200 space-y-4">
                 {/* ── ÁREA CONSTRUÍDA ── a do motor; antes era T.O. × terreno × pavimentos, outra conta. */}
-                <div className="bg-slate-50 border border-slate-200 rounded-[10px] p-4 mb-4">
+                <div className="bg-slate-50 border border-slate-200 rounded-[10px] p-4 ">
                     <label className="block text-xs font-semibold text-slate-500 mb-1.5">
                         Área Construída (m²)
                     </label>
@@ -424,7 +447,7 @@ const ImovibCapexForm: React.FC<ImovibCapexFormProps> = ({ study, onDataChanged 
                 {/* ── CUSTO DE OBRA E PREÇO DE VENDA POR TORRE ── o que o estudo guarda; a
                     área vem do empreendimento. Sem valor no estudo, abre com o da torre. */}
                 {study.blocks && study.blocks.length > 0 && (
-                    <div className="bg-slate-50 border border-slate-200 rounded-[10px] p-4 mb-4">
+                    <div className="bg-slate-50 border border-slate-200 rounded-[10px] p-4">
                         <label className="block text-xs font-semibold text-slate-500 mb-3">
                             Por torre: custo de obra e preço de venda (R$/m²)
                         </label>
@@ -448,7 +471,17 @@ const ImovibCapexForm: React.FC<ImovibCapexFormProps> = ({ study, onDataChanged 
                                             />
                                             <span className="text-slate-500">/m²</span>
                                         </label>
-                                        <label className="flex text-xs font-semibold text-slate-500 items-center gap-2">
+                                        {/* 30/11/2026: com espelho de vendas, o VGV da torre sai dele — o preço/m² não entra no cálculo
+                                            (o motor só o usa em torre sem espelho). Antes o campo seguia editável e nada mudava. */}
+                                        {math.vgvPorBloco[block.id]?.fonte === 'espelho' ? (
+                                            <span className="flex text-xs font-semibold text-slate-500 items-center gap-2"
+                                                title="Fora do cálculo: o VGV desta torre vem do espelho de vendas (aba Receitas). O preço/m² só vale para torre sem espelho.">
+                                                Venda
+                                                <span className="text-sm font-medium text-slate-800 tabular-nums">{fmt(block.sales_price_sqm ?? 0)}/m²</span>
+                                                <span className="font-normal text-slate-600">· fora do cálculo, o VGV vem do espelho</span>
+                                            </span>
+                                        ) : (
+                                            <label className="flex text-xs font-semibold text-slate-500 items-center gap-2">
                                             Venda
                                             <MoneyCentsInput
                                                 value={blockPrices[block.id] ?? block.sales_price_sqm ?? 0}
@@ -457,7 +490,8 @@ const ImovibCapexForm: React.FC<ImovibCapexFormProps> = ({ study, onDataChanged 
                                                 className="w-32 h-9 px-3 bg-white border border-gray-300 rounded-[6px] focus:border-indigo-500 focus:ring-2 focus:ring-indigo-200 outline-none text-sm font-medium text-slate-800 text-right enabled:hover:border-gray-400"
                                             />
                                             <span className="text-slate-500">/m²</span>
-                                        </label>
+                                            </label>
+                                        )}
                                         {/* No simplificado o custo é área única × custo/m² (motor): o da torre não entra — mostrar o produto seria um número fora do cálculo. */}
                                         <span className="text-sm text-slate-500">
                                             {area.toLocaleString('pt-BR', { maximumFractionDigits: 1 })} m²
@@ -512,15 +546,6 @@ const ImovibCapexForm: React.FC<ImovibCapexFormProps> = ({ study, onDataChanged 
                         </fieldset>
                     </div>
                 )}
-
-                {/* ── TERRENO ── editado em Premissas › Terreno (item 5.2); aqui só o resumo. */}
-                <div className="bg-amber-50 border border-amber-200 rounded-[10px] p-4 mb-6 flex flex-wrap items-baseline justify-between gap-2">
-                    <span className="text-sm text-slate-700">
-                        Custo do terreno: <span className="font-medium text-slate-900">{fmt(study.land_cost || 0)}</span>
-                        {(study.land_payment_schedule?.length ?? 0) > 0 ? ` em ${study.land_payment_schedule!.length} parcela(s)` : ' à vista, no mês da aquisição'}
-                    </span>
-                    <span className="text-xs text-slate-600">Editar em Premissas › Terreno</span>
-                </div>
 
                 {/* ── SIMPLIFIED MODE ── */}
                 {capexMode === 'simplified' && (
@@ -580,20 +605,26 @@ const ImovibCapexForm: React.FC<ImovibCapexFormProps> = ({ study, onDataChanged 
                             </div>
                         </fieldset>
 
-                        {/* Total result — §4: KpiCard */}
-                        <KpiCard
-                            label="Custo Total (CAPEX)"
-                            value={fmt(simplifiedTotal)}
-                            sub={effectiveArea > 0
-                                ? `${Math.round(effectiveArea).toLocaleString('pt-BR')} m² × ${fmt(simplifiedCostSqm)}/m²`
-                                : 'Informe a área e o custo/m²'}
-                            icon={<Calculator className="w-4 h-4" />}
-                            color="indigo"
-                            size="lg"
-                        />
+                        {simplifiedCostSqm > 0 ? (
+                            <p className="text-sm text-gray-700">
+                                Custo de obra (simplificado):{' '}
+                                <span className="font-semibold text-gray-900 tabular-nums">{fmt(simplifiedTotal)}</span>
+                                {effectiveArea > 0 ? ` = ${Math.round(effectiveArea).toLocaleString('pt-BR')} m² × ${fmt(simplifiedCostSqm)}/m²` : ' · informe a área'}
+                            </p>
+                        ) : (
+                            <p className="text-sm text-amber-800" role="status">
+                                Sem custo/m² informado, o Simplificado não vale: o cálculo usa o custo por torre e as rubricas, como no modo Completo.
+                            </p>
+                        )}
                     </div>
                 )}
 
+                </section>
+                <ImovibDesembolsoCard study={study} resultado={math} onSalvar={salvarEstudo} />
+            </>)}
+
+            {aba === 'rubricas' && (
+                <section aria-label="Rubricas" className="bg-white rounded-[10px] p-6 border border-gray-200">
                 {/* ── DETAILED MODE ── */}
                 {capexMode === 'detailed' && (
                     <>
@@ -611,7 +642,7 @@ const ImovibCapexForm: React.FC<ImovibCapexFormProps> = ({ study, onDataChanged 
                             <p className="mt-2 text-xs text-slate-500">
                                 {math.capexRubricasAtivas
                                     ? (regimeCalculado
-                                        ? 'No modo Completo, a corretagem vem destas rubricas (categoria 5) e o imposto, do regime tributário escolhido abaixo; os campos da aba Dinâmica não entram no cálculo.'
+                                        ? 'No modo Completo, a corretagem vem destas rubricas (categoria 5) e o imposto, do regime tributário (sub-aba Impostos); os campos da aba Dinâmica não entram no cálculo.'
                                         : 'No modo Completo, imposto e corretagem vêm destas rubricas (categorias 5 e 7); os campos da aba Dinâmica não entram no cálculo.')
                                     : 'Sem rubricas cadastradas: valem imposto e corretagem da aba Dinâmica.'}
                             </p>
@@ -836,11 +867,14 @@ const ImovibCapexForm: React.FC<ImovibCapexFormProps> = ({ study, onDataChanged 
                         </div>
                     </>
                 )}
-            </div>
+                </section>
+            )}
 
-            <ImovibRegimeTributarioCard study={study} onSalvar={salvarEstudo} />
-            <ImovibDesembolsoCard study={study} resultado={math} onSalvar={salvarEstudo} />
-            <ImovibPosObraCard study={study} items={items} simplificado={capexMode === 'simplified'} onItems={(l) => { setItems(l); onDataChanged(); }} onSalvar={salvarEstudo} />
+            {aba === 'impostos' && <ImovibRegimeTributarioCard study={study} onSalvar={salvarEstudo} />}
+
+            {aba === 'posobra' && (
+                <ImovibPosObraCard study={study} items={items} simplificado={capexMode === 'simplified'} onItems={(l) => { setItems(l); onDataChanged(); }} onSalvar={salvarEstudo} />
+            )}
         </div>
     );
 };

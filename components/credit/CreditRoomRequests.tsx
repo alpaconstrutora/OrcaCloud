@@ -143,7 +143,7 @@ const CreditRoomRequests: React.FC<Props> = ({ room, side, accent = 'indigo', ca
                     <select
                         value={filtroStatus}
                         onChange={e => setFiltroStatus(e.target.value as typeof filtroStatus)}
-                        className={`h-9 pl-3 pr-8 bg-gray-50 border border-gray-200 rounded-[6px] text-sm font-medium focus:outline-none transition-all cursor-pointer ${a.ring}`}
+                        className={`h-9 pl-3 pr-8 bg-white border border-gray-300 rounded-[6px] text-sm font-medium focus:outline-none transition-all cursor-pointer ${a.ring} enabled:hover:border-gray-400`}
                     >
                         <option value="abertas">Em aberto</option>
                         <option value="encerradas">Encerradas</option>
@@ -343,7 +343,7 @@ const NovaSolicitacaoSheet: React.FC<{
                 </div>
                 <div className="space-y-1.5">
                     <label className="text-xs font-semibold text-slate-500">Detalhes</label>
-                    <textarea value={description} onChange={e => setDescription(e.target.value)} rows={4} className={`w-full px-3 py-2 bg-white border border-gray-200 rounded-[6px] text-sm font-normal outline-none transition-all ${a.ring}`} />
+                    <textarea value={description} onChange={e => setDescription(e.target.value)} rows={4} className={`w-full px-3 py-2 bg-white border border-gray-300 rounded-[6px] text-sm font-normal outline-none transition-all ${a.ring} enabled:hover:border-gray-400`} />
                 </div>
                 <div className="grid grid-cols-2 gap-3">
                     <div className="space-y-1.5">
@@ -456,14 +456,14 @@ export const CreditRoomCommentsThread: React.FC<{
                         onChange={e => setTexto(e.target.value)}
                         rows={2}
                         placeholder="Escrever comentário..."
-                        className={`w-full px-3 py-2 bg-white border border-gray-200 rounded-[6px] text-sm font-normal outline-none transition-all ${a.ring}`}
+                        className={`w-full px-3 py-2 bg-white border border-gray-300 rounded-[6px] text-sm font-normal outline-none transition-all ${a.ring} enabled:hover:border-gray-400`}
                     />
                     <div className="flex items-center justify-between gap-3">
                         {side === 'TOMADOR' ? (
                             <select
                                 value={visibilidade}
                                 onChange={e => setVisibilidade(e.target.value as CreditRoomCommentVisibility)}
-                                className={`h-9 pl-3 pr-8 bg-gray-50 border border-gray-200 rounded-[6px] text-sm font-medium cursor-pointer outline-none ${a.ring}`}
+                                className={`h-9 pl-3 pr-8 bg-white border border-gray-300 rounded-[6px] text-sm font-medium cursor-pointer outline-none ${a.ring} enabled:hover:border-gray-400`}
                                 title="Comentário interno nunca chega à instituição"
                             >
                                 <option value="COMPARTILHADO">Visível para a instituição</option>

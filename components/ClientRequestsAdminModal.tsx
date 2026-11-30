@@ -276,8 +276,8 @@ const ClientRequestsAdminModal: React.FC<Props> = ({ client, organizationId, onC
                             {showNewReq ? (
                                 <div className="bg-blue-50 border border-blue-100 rounded-2xl p-5 space-y-3">
                                     <p className="text-xs font-black text-blue-600 uppercase tracking-widest">Novo Chamado</p>
-                                    <input className="w-full rounded-[6px] border border-blue-200 px-4 h-9 text-sm font-medium outline-none focus:ring-2 focus:ring-blue-400" placeholder="Título *" value={newReq.title} onChange={e => setNewReq(p => ({ ...p, title: e.target.value }))} />
-                                    <textarea className="w-full rounded-xl border border-blue-200 px-4 py-2.5 text-sm font-medium outline-none focus:ring-2 focus:ring-blue-400 resize-none" rows={2} placeholder="Descrição" value={newReq.description} onChange={e => setNewReq(p => ({ ...p, description: e.target.value }))} />
+                                    <input className="w-full rounded-[6px] border border-blue-200 px-4 h-9 text-sm font-medium outline-none focus:ring-2 focus:ring-blue-400 bg-white" placeholder="Título *" value={newReq.title} onChange={e => setNewReq(p => ({ ...p, title: e.target.value }))} />
+                                    <textarea className="w-full rounded-xl border border-blue-200 px-4 py-2.5 text-sm font-medium outline-none focus:ring-2 focus:ring-blue-400 resize-none bg-white" rows={2} placeholder="Descrição" value={newReq.description} onChange={e => setNewReq(p => ({ ...p, description: e.target.value }))} />
                                     <div className="grid grid-cols-2 gap-3">
                                         <div>
                                             <label className="block text-xs font-semibold text-blue-500 mb-1">Categoria</label>
@@ -335,18 +335,18 @@ const ClientRequestsAdminModal: React.FC<Props> = ({ client, organizationId, onC
                                             <div className="grid grid-cols-2 gap-3">
                                                 <div>
                                                     <label className="block text-xs font-semibold text-slate-500 mb-1">Status</label>
-                                                    <select className="w-full rounded-[6px] border border-gray-200 px-3 h-9 text-sm bg-white outline-none" value={editingReqData.status} onChange={e => setEditingReqData(p => ({ ...p, status: e.target.value as any }))}>
+                                                    <select className="w-full rounded-[6px] border border-gray-300 px-3 h-9 text-sm bg-white outline-none enabled:hover:border-gray-400" value={editingReqData.status} onChange={e => setEditingReqData(p => ({ ...p, status: e.target.value as any }))}>
                                                         {['Aberto','Em Andamento','Aguardando','Resolvido','Cancelado'].map(s => <option key={s}>{s}</option>)}
                                                     </select>
                                                 </div>
                                                 <div>
                                                     <label className="block text-xs font-semibold text-slate-500 mb-1">Responsável</label>
-                                                    <input className="w-full rounded-[6px] border border-gray-200 px-3 h-9 text-sm outline-none focus:ring-2 focus:ring-blue-300" placeholder="Nome" value={editingReqData.assigned_to ?? ''} onChange={e => setEditingReqData(p => ({ ...p, assigned_to: e.target.value }))} />
+                                                    <input className="w-full rounded-[6px] border border-gray-300 px-3 h-9 text-sm outline-none focus:ring-2 focus:ring-blue-300 bg-white enabled:hover:border-gray-400" placeholder="Nome" value={editingReqData.assigned_to ?? ''} onChange={e => setEditingReqData(p => ({ ...p, assigned_to: e.target.value }))} />
                                                 </div>
                                             </div>
                                             <div>
                                                 <label className="block text-xs font-semibold text-slate-500 mb-1">Notas Internas</label>
-                                                <textarea className="w-full rounded-xl border border-gray-200 px-3 py-2 text-sm outline-none focus:ring-2 focus:ring-blue-300 resize-none" rows={2} value={editingReqData.admin_notes ?? ''} onChange={e => setEditingReqData(p => ({ ...p, admin_notes: e.target.value }))} />
+                                                <textarea className="w-full rounded-xl border border-gray-300 px-3 py-2 text-sm outline-none focus:ring-2 focus:ring-blue-300 resize-none bg-white enabled:hover:border-gray-400" rows={2} value={editingReqData.admin_notes ?? ''} onChange={e => setEditingReqData(p => ({ ...p, admin_notes: e.target.value }))} />
                                             </div>
                                             <div className="flex items-center justify-between">
                                                 <label className="flex items-center gap-2 cursor-pointer select-none">
@@ -379,7 +379,7 @@ const ClientRequestsAdminModal: React.FC<Props> = ({ client, organizationId, onC
                                     <div className="grid grid-cols-2 gap-3">
                                         <div>
                                             <label className="block text-xs font-semibold text-indigo-500 mb-1">Número *</label>
-                                            <input className="w-full rounded-[6px] border border-indigo-200 px-4 h-9 text-sm font-medium outline-none focus:ring-2 focus:ring-indigo-400" placeholder="OS-2026-001" value={newOs.number} onChange={e => setNewOs(p => ({ ...p, number: e.target.value }))} />
+                                            <input className="w-full rounded-[6px] border border-indigo-200 px-4 h-9 text-sm font-medium outline-none focus:ring-2 focus:ring-indigo-400 bg-white" placeholder="OS-2026-001" value={newOs.number} onChange={e => setNewOs(p => ({ ...p, number: e.target.value }))} />
                                         </div>
                                         <div>
                                             <label className="block text-xs font-semibold text-indigo-500 mb-1">Prioridade</label>
@@ -388,8 +388,8 @@ const ClientRequestsAdminModal: React.FC<Props> = ({ client, organizationId, onC
                                             </select>
                                         </div>
                                     </div>
-                                    <input className="w-full rounded-[6px] border border-indigo-200 px-4 h-9 text-sm font-medium outline-none focus:ring-2 focus:ring-indigo-400" placeholder="Título *" value={newOs.title} onChange={e => setNewOs(p => ({ ...p, title: e.target.value }))} />
-                                    <textarea className="w-full rounded-xl border border-indigo-200 px-4 py-2.5 text-sm font-medium outline-none focus:ring-2 focus:ring-indigo-400 resize-none" rows={2} placeholder="Descrição" value={newOs.description} onChange={e => setNewOs(p => ({ ...p, description: e.target.value }))} />
+                                    <input className="w-full rounded-[6px] border border-indigo-200 px-4 h-9 text-sm font-medium outline-none focus:ring-2 focus:ring-indigo-400 bg-white" placeholder="Título *" value={newOs.title} onChange={e => setNewOs(p => ({ ...p, title: e.target.value }))} />
+                                    <textarea className="w-full rounded-xl border border-indigo-200 px-4 py-2.5 text-sm font-medium outline-none focus:ring-2 focus:ring-indigo-400 resize-none bg-white" rows={2} placeholder="Descrição" value={newOs.description} onChange={e => setNewOs(p => ({ ...p, description: e.target.value }))} />
                                     <div className="grid grid-cols-2 gap-3">
                                         <div>
                                             <label className="block text-xs font-semibold text-indigo-500 mb-1">Data Agendada</label>
@@ -445,22 +445,22 @@ const ClientRequestsAdminModal: React.FC<Props> = ({ client, organizationId, onC
                                             <div className="grid grid-cols-2 gap-3">
                                                 <div>
                                                     <label className="block text-xs font-semibold text-slate-500 mb-1">Status</label>
-                                                    <select className="w-full rounded-[6px] border border-gray-200 px-3 h-9 text-sm bg-white outline-none" value={editingOsData.status} onChange={e => setEditingOsData(p => ({ ...p, status: e.target.value as any }))}>
+                                                    <select className="w-full rounded-[6px] border border-gray-300 px-3 h-9 text-sm bg-white outline-none enabled:hover:border-gray-400" value={editingOsData.status} onChange={e => setEditingOsData(p => ({ ...p, status: e.target.value as any }))}>
                                                         {['Aberta','Em Execução','Concluída','Cancelada'].map(s => <option key={s}>{s}</option>)}
                                                     </select>
                                                 </div>
                                                 <div>
                                                     <label className="block text-xs font-semibold text-slate-500 mb-1">Responsável</label>
-                                                    <input className="w-full rounded-[6px] border border-gray-200 px-3 h-9 text-sm outline-none focus:ring-2 focus:ring-indigo-300" placeholder="Nome" value={editingOsData.assigned_to ?? ''} onChange={e => setEditingOsData(p => ({ ...p, assigned_to: e.target.value }))} />
+                                                    <input className="w-full rounded-[6px] border border-gray-300 px-3 h-9 text-sm outline-none focus:ring-2 focus:ring-indigo-300 bg-white enabled:hover:border-gray-400" placeholder="Nome" value={editingOsData.assigned_to ?? ''} onChange={e => setEditingOsData(p => ({ ...p, assigned_to: e.target.value }))} />
                                                 </div>
                                             </div>
                                             <div>
                                                 <label className="block text-xs font-semibold text-slate-500 mb-1">Data Agendada</label>
-                                                <input type="date" className="w-full rounded-[6px] border border-gray-200 px-3 h-9 text-sm bg-white outline-none" value={editingOsData.scheduled_date ?? ''} onChange={e => setEditingOsData(p => ({ ...p, scheduled_date: e.target.value }))} />
+                                                <input type="date" className="w-full rounded-[6px] border border-gray-300 px-3 h-9 text-sm bg-white outline-none enabled:hover:border-gray-400" value={editingOsData.scheduled_date ?? ''} onChange={e => setEditingOsData(p => ({ ...p, scheduled_date: e.target.value }))} />
                                             </div>
                                             <div>
                                                 <label className="block text-xs font-semibold text-slate-500 mb-1">Notas Internas</label>
-                                                <textarea className="w-full rounded-xl border border-gray-200 px-3 py-2 text-sm outline-none focus:ring-2 focus:ring-indigo-300 resize-none" rows={2} value={editingOsData.admin_notes ?? ''} onChange={e => setEditingOsData(p => ({ ...p, admin_notes: e.target.value }))} />
+                                                <textarea className="w-full rounded-xl border border-gray-300 px-3 py-2 text-sm outline-none focus:ring-2 focus:ring-indigo-300 resize-none bg-white enabled:hover:border-gray-400" rows={2} value={editingOsData.admin_notes ?? ''} onChange={e => setEditingOsData(p => ({ ...p, admin_notes: e.target.value }))} />
                                             </div>
                                             <div className="flex items-center justify-between">
                                                 <label className="flex items-center gap-2 cursor-pointer select-none">

@@ -107,7 +107,7 @@ function renderCategoryCell(
                     value={editingName}
                     onChange={e => setEditingName(e.target.value)}
                     onKeyDown={handleRenameKeyDown}
-                    className="w-full h-8 px-2 rounded-[6px] border border-gray-200 text-sm font-normal focus:ring-2 focus:ring-indigo-500/20 focus:border-indigo-500 outline-none transition-all"
+                    className="w-full h-8 px-2 rounded-[6px] border border-gray-300 text-sm font-normal focus:ring-2 focus:ring-indigo-500/20 focus:border-indigo-500 outline-none transition-all bg-white enabled:hover:border-gray-400"
                 />
             ) : cat.name;
         default:
@@ -251,7 +251,7 @@ const FinancialCategoriesManager: React.FC = () => {
                             value={newName}
                             onChange={e => setNewName(e.target.value)}
                             placeholder="Nome da categoria..."
-                            className="flex-1 h-9 px-3 rounded-[6px] border border-gray-200 text-sm font-normal focus:ring-2 focus:ring-indigo-500/20 focus:border-indigo-500 outline-none transition-all"
+                            className="flex-1 h-9 px-3 rounded-[6px] border border-gray-300 text-sm font-normal focus:ring-2 focus:ring-indigo-500/20 focus:border-indigo-500 outline-none transition-all bg-white enabled:hover:border-gray-400"
                             onKeyDown={handleAddKeyDown}
                         />
                         <button
@@ -278,7 +278,7 @@ const FinancialCategoriesManager: React.FC = () => {
                                     placeholder="Buscar categoria..."
                                     value={searchTerm}
                                     onChange={(e) => setSearchTerm(e.target.value)}
-                                    className="w-full h-9 pl-9 pr-4 bg-white border border-gray-200 rounded-[6px] text-sm font-medium focus:ring-2 focus:ring-indigo-500/20 focus:border-indigo-500 outline-none transition-all"
+                                    className="w-full h-9 pl-9 pr-4 bg-white border border-gray-300 rounded-[6px] text-sm font-medium focus:ring-2 focus:ring-indigo-500/20 focus:border-indigo-500 outline-none transition-all enabled:hover:border-gray-400"
                                 />
                             </div>
                             <div className="flex items-center h-9 bg-white px-1 rounded-[10px] border border-gray-100 gap-1 shrink-0">

@@ -113,7 +113,7 @@ function AjusteMaxDetalhes({ fonte, desabilitado, onSalvo, onErro }: {
         onChange={(e) => setValor(e.target.value)}
         onBlur={salvar}
         onKeyDown={(e) => { if (e.key === 'Enter') (e.target as HTMLInputElement).blur(); }}
-        className="w-20 h-8 px-2 bg-white border border-slate-200 rounded-[6px] text-xs font-semibold text-slate-700 text-right focus:outline-none focus:ring-1 focus:ring-slate-500 disabled:bg-slate-50"
+        className="w-20 h-8 px-2 bg-white border border-gray-300 rounded-[6px] text-xs font-semibold text-slate-700 text-right focus:outline-none focus:ring-1 focus:ring-slate-500 disabled:bg-slate-50 enabled:hover:border-gray-400"
       />
     </label>
   );
@@ -416,7 +416,7 @@ export default function MarketFeedPanel({ organizationId, cityId, cidade, listin
             onChange={(e) => setLinkAnuncio(e.target.value)}
             onKeyDown={(e) => { if (e.key === 'Enter') lerAnuncio(); }}
             placeholder="https://www.zapimoveis.com.br/imovel/..."
-            className="flex-1 w-full h-9 px-3 bg-white border border-slate-200 rounded-[6px] text-xs font-semibold text-slate-700 focus:outline-none focus:ring-1 focus:ring-slate-500"
+            className="flex-1 w-full h-9 px-3 bg-white border border-gray-300 rounded-[6px] text-xs font-semibold text-slate-700 focus:outline-none focus:ring-1 focus:ring-slate-500 enabled:hover:border-gray-400"
           />
           <button
             onClick={lerAnuncio}
@@ -561,7 +561,7 @@ export default function MarketFeedPanel({ organizationId, cityId, cidade, listin
         <select
           value={novoTipo}
           onChange={(e) => trocarTipo(e.target.value as TipoDeFonteMercado)}
-          className="h-9 px-3 bg-white border border-slate-200 rounded-[6px] text-xs font-semibold text-slate-600 focus:outline-none shrink-0"
+          className="h-9 px-3 bg-white border border-gray-300 rounded-[6px] text-xs font-semibold text-slate-600 focus:outline-none shrink-0 enabled:hover:border-gray-400"
           title="Tipo da fonte"
         >
           {TIPOS_DISPONIVEIS.map((t) => <option key={t} value={t}>{ROTULO_DA_FONTE[t]}</option>)}
@@ -572,7 +572,7 @@ export default function MarketFeedPanel({ organizationId, cityId, cidade, listin
             value={novoLink}
             onChange={(e) => setNovoLink(e.target.value)}
             placeholder={EXEMPLO_DE_LINK[novoTipo]}
-            className="w-full h-9 px-3 bg-slate-50 border border-slate-200 rounded-[6px] text-xs font-semibold text-slate-700 focus:outline-none focus:ring-1 focus:ring-slate-500"
+            className="w-full h-9 px-3 bg-white border border-gray-300 rounded-[6px] text-xs font-semibold text-slate-700 focus:outline-none focus:ring-1 focus:ring-slate-500 enabled:hover:border-gray-400"
           />
         </div>
         <button

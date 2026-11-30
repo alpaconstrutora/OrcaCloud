@@ -76,7 +76,7 @@ export default function TelaTabelas({ model, tabelas, carregando, indisponivel, 
   const sementes = useMemo(() => faltamSementesDeTabela(tabelas), [tabelas]);
   const problemas = rascunho ? validarDefinicao(rascunho) : [];
 
-  const campo = 'h-8 rounded-[6px] border border-slate-300 bg-white px-2 text-xs text-slate-800';
+  const campo = 'h-8 rounded-[6px] border border-gray-300 bg-white px-2 text-xs text-slate-800 enabled:hover:border-gray-400';
 
   const salvar = async () => {
     if (!rascunho) return;
@@ -306,8 +306,8 @@ export default function TelaTabelas({ model, tabelas, carregando, indisponivel, 
                 {rascunho.colunas.map((c) => (
                   <div key={c.chave} className="flex items-center gap-2 rounded-[6px] border border-slate-200 bg-white px-2 py-1 text-xs">
                     <code className="text-slate-700">{c.chave}</code>
-                    <input value={c.rotulo ?? ''} onChange={(e) => mudarColuna(c.chave, { rotulo: e.target.value || undefined })} placeholder="rótulo" aria-label={`Rótulo da coluna ${c.chave}`} className="h-7 w-28 rounded border border-slate-300 px-1.5 text-xs" />
-                    <select value={c.total ?? ''} onChange={(e) => mudarColuna(c.chave, { total: (e.target.value || null) as TotalDaColuna | null })} aria-label={`Total da coluna ${c.chave}`} className="h-7 rounded border border-slate-300 px-1 text-xs">
+                    <input value={c.rotulo ?? ''} onChange={(e) => mudarColuna(c.chave, { rotulo: e.target.value || undefined })} placeholder="rótulo" aria-label={`Rótulo da coluna ${c.chave}`} className="h-7 w-28 rounded border border-gray-300 px-1.5 text-xs bg-white enabled:hover:border-gray-400" />
+                    <select value={c.total ?? ''} onChange={(e) => mudarColuna(c.chave, { total: (e.target.value || null) as TotalDaColuna | null })} aria-label={`Total da coluna ${c.chave}`} className="h-7 rounded border border-gray-300 px-1 text-xs bg-white enabled:hover:border-gray-400">
                       <option value="">sem total</option>
                       {TOTAIS_DA_COLUNA.map((t) => (
                         <option key={t} value={t}>

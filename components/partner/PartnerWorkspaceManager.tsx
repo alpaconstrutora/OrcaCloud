@@ -1638,7 +1638,7 @@ export const PartnerWorkspaceManager: React.FC<PartnerWorkspaceManagerProps> = (
                           value={newMessage}
                           onChange={(e) => setNewMessage(e.target.value)}
                           placeholder={`Responder em #${selectedConversation.name}...`}
-                          className="flex-1 bg-white border border-gray-200 rounded-[6px] px-4 h-9 text-form-input text-gray-900 focus:outline-none focus:border-orange-500"
+                          className="flex-1 bg-white border border-gray-300 rounded-[6px] px-4 h-9 text-form-input text-gray-900 focus:outline-none focus:border-orange-500 enabled:hover:border-gray-400"
                         />
                         <Button type="submit" size="icon" className="bg-orange-500 hover:bg-orange-600 text-white">
                           <Send className="w-4 h-4" />
@@ -2369,7 +2369,7 @@ export const PartnerWorkspaceManager: React.FC<PartnerWorkspaceManagerProps> = (
                   placeholder="Buscar por fornecedor..."
                   value={searchTerm}
                   onChange={(e) => setSearchTerm(e.target.value)}
-                  className="w-full h-9 pl-9 pr-4 bg-white border border-gray-200 rounded-[6px] text-sm font-medium focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500 outline-none transition-all"
+                  className="w-full h-9 pl-9 pr-4 bg-white border border-gray-300 rounded-[6px] text-sm font-medium focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500 outline-none transition-all enabled:hover:border-gray-400"
                 />
               </div>
 
@@ -2526,7 +2526,7 @@ export const PartnerWorkspaceManager: React.FC<PartnerWorkspaceManagerProps> = (
                   required
                   value={newWorkspaceSupplierId}
                   onChange={(e) => setNewWorkspaceSupplierId(e.target.value)}
-                  className="bg-gray-50 border border-gray-200 rounded-[6px] px-3 h-9 text-form-input text-gray-800 focus:outline-none"
+                  className="bg-white border border-gray-300 rounded-[6px] px-3 h-9 text-form-input text-gray-800 focus:outline-none enabled:hover:border-gray-400"
                 >
                   <option value="">Selecione um prestador...</option>
                   {suppliers.map(s => (
@@ -2629,7 +2629,7 @@ export const PartnerWorkspaceManager: React.FC<PartnerWorkspaceManagerProps> = (
                   value={inviteUser.name}
                   onChange={(e) => editarCampoDoConvite('name', e.target.value)}
                   placeholder="Nome do integrante..."
-                  className="w-full px-3 h-9 bg-gray-50 border border-gray-100 rounded-[6px] text-sm text-gray-800 focus:outline-none focus:ring-4 focus:ring-orange-500/10 focus:border-orange-500 disabled:text-gray-500 disabled:cursor-not-allowed"
+                  className="w-full px-3 h-9 bg-white border border-gray-300 rounded-[6px] text-sm text-gray-800 focus:outline-none focus:ring-4 focus:ring-orange-500/10 focus:border-orange-500 disabled:text-gray-500 disabled:cursor-not-allowed enabled:hover:border-gray-400 disabled:bg-gray-50"
                 />
                 {conviteAuto.has('name') && <p className="text-xs text-gray-400">Preenchido automaticamente</p>}
               </div>
@@ -2643,7 +2643,7 @@ export const PartnerWorkspaceManager: React.FC<PartnerWorkspaceManagerProps> = (
                   placeholder="email@parceiro.com"
                   disabled={!!editingPartnerUser}
                   title={editingPartnerUser ? 'O e-mail é o login do integrante. Para trocar, exclua e convide de novo.' : undefined}
-                  className="w-full px-3 h-9 bg-gray-50 border border-gray-100 rounded-[6px] text-sm text-gray-800 focus:outline-none focus:ring-4 focus:ring-orange-500/10 focus:border-orange-500 disabled:text-gray-500 disabled:cursor-not-allowed"
+                  className="w-full px-3 h-9 bg-white border border-gray-300 rounded-[6px] text-sm text-gray-800 focus:outline-none focus:ring-4 focus:ring-orange-500/10 focus:border-orange-500 disabled:text-gray-500 disabled:cursor-not-allowed enabled:hover:border-gray-400 disabled:bg-gray-50"
                 />
                 {conviteAuto.has('email') && <p className="text-xs text-gray-400">Preenchido automaticamente</p>}
               </div>
@@ -2653,7 +2653,7 @@ export const PartnerWorkspaceManager: React.FC<PartnerWorkspaceManagerProps> = (
                   value={inviteUser.phone}
                   onChange={(e) => editarCampoDoConvite('phone', e.target.value)}
                   placeholder="(00) 00000-0000"
-                  className="w-full px-3 h-9 bg-gray-50 border border-gray-100 rounded-[6px] text-sm text-gray-800 focus:outline-none focus:ring-4 focus:ring-orange-500/10 focus:border-orange-500 disabled:text-gray-500 disabled:cursor-not-allowed"
+                  className="w-full px-3 h-9 bg-white border border-gray-300 rounded-[6px] text-sm text-gray-800 focus:outline-none focus:ring-4 focus:ring-orange-500/10 focus:border-orange-500 disabled:text-gray-500 disabled:cursor-not-allowed enabled:hover:border-gray-400 disabled:bg-gray-50"
                 />
                 {conviteAuto.has('phone') && <p className="text-xs text-gray-400">Preenchido automaticamente</p>}
               </div>
@@ -2662,7 +2662,7 @@ export const PartnerWorkspaceManager: React.FC<PartnerWorkspaceManagerProps> = (
                 <select
                   value={inviteUser.role}
                   onChange={(e) => setInviteUser({ ...inviteUser, role: e.target.value as PartnerRole })}
-                  className="w-full px-3 h-9 bg-gray-50 border border-gray-100 rounded-[6px] text-sm text-gray-800 focus:outline-none focus:ring-4 focus:ring-orange-500/10 focus:border-orange-500 disabled:text-gray-500 disabled:cursor-not-allowed cursor-pointer"
+                  className="w-full px-3 h-9 bg-white border border-gray-300 rounded-[6px] text-sm text-gray-800 focus:outline-none focus:ring-4 focus:ring-orange-500/10 focus:border-orange-500 disabled:text-gray-500 disabled:cursor-not-allowed cursor-pointer enabled:hover:border-gray-400 disabled:bg-gray-50"
                 >
                   <option value="ADMINISTRADOR">Administrador (Total)</option>
                   <option value="GESTOR">Gestor (Visualização)</option>
@@ -2696,7 +2696,7 @@ export const PartnerWorkspaceManager: React.FC<PartnerWorkspaceManagerProps> = (
                   required
                   value={docToShareId}
                   onChange={(e) => setDocToShareId(e.target.value)}
-                  className="bg-gray-50 border border-gray-200 rounded-[6px] px-3 h-9 text-form-input text-gray-800 focus:outline-none"
+                  className="bg-white border border-gray-300 rounded-[6px] px-3 h-9 text-form-input text-gray-800 focus:outline-none enabled:hover:border-gray-400"
                 >
                   <option value="">Selecione um documento...</option>
                   {recommendedDocs.length > 0 && (
@@ -2752,7 +2752,7 @@ export const PartnerWorkspaceManager: React.FC<PartnerWorkspaceManagerProps> = (
                   required
                   value={promoteDocName}
                   onChange={(e) => setPromoteDocName(e.target.value)}
-                  className="bg-gray-50 border border-gray-200 rounded-[6px] px-3.5 h-9 text-form-input text-gray-800 focus:outline-none focus:border-orange-500"
+                  className="bg-white border border-gray-300 rounded-[6px] px-3.5 h-9 text-form-input text-gray-800 focus:outline-none focus:border-orange-500 enabled:hover:border-gray-400"
                 />
               </div>
 
@@ -2761,7 +2761,7 @@ export const PartnerWorkspaceManager: React.FC<PartnerWorkspaceManagerProps> = (
                 <select
                   value={promoteDocCategoria}
                   onChange={(e) => setPromoteDocCategoria(e.target.value)}
-                  className="bg-gray-50 border border-gray-200 rounded-[6px] px-3 h-9 text-form-input text-gray-800 focus:outline-none"
+                  className="bg-white border border-gray-300 rounded-[6px] px-3 h-9 text-form-input text-gray-800 focus:outline-none enabled:hover:border-gray-400"
                 >
                   {CATEGORIA_ORDER.map((cat) => (
                     <option key={cat} value={cat}>{CATEGORIA_LABELS[cat]}</option>
@@ -2811,7 +2811,7 @@ export const PartnerWorkspaceManager: React.FC<PartnerWorkspaceManagerProps> = (
                 <select
                   value={tokenOrgOverride}
                   onChange={(e) => setTokenOrgOverride(e.target.value)}
-                  className="bg-gray-50 border border-gray-200 rounded-[6px] px-3 h-9 text-form-input text-gray-800 focus:outline-none"
+                  className="bg-white border border-gray-300 rounded-[6px] px-3 h-9 text-form-input text-gray-800 focus:outline-none enabled:hover:border-gray-400"
                 >
                   <option value="">Selecione a organização...</option>
                   {Object.entries(orgNames).map(([id, name]) => (
@@ -2937,7 +2937,7 @@ export const PartnerWorkspaceManager: React.FC<PartnerWorkspaceManagerProps> = (
               value={rejectReason}
               onChange={(e) => setRejectReason(e.target.value)}
               placeholder="Ex: quantidades não conferem com o diário de obra."
-              className="w-full px-4 py-3 bg-gray-50 border border-gray-100 rounded-[6px] text-sm font-medium focus:outline-none focus:ring-4 focus:ring-blue-500/10 focus:border-blue-500 resize-none"
+              className="w-full px-4 py-3 bg-white border border-gray-300 rounded-[6px] text-sm font-medium focus:outline-none focus:ring-4 focus:ring-blue-500/10 focus:border-blue-500 resize-none enabled:hover:border-gray-400"
             />
           </div>
         </SheetPanel>

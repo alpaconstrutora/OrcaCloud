@@ -14,7 +14,7 @@ interface Props {
     onDone: (texto: string) => void;
 }
 
-const INPUT = 'mt-1.5 w-full h-9 px-3 bg-white border border-gray-200 rounded-[6px] text-sm font-normal text-gray-900 focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500 outline-none transition-all';
+const INPUT = 'mt-1.5 w-full h-9 px-3 bg-white border border-gray-300 rounded-[6px] text-sm font-normal text-gray-900 focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500 outline-none transition-all enabled:hover:border-gray-400';
 
 /** "1.234,56" / "1234.56" / "1234,5" → número; vazio ou inválido → NaN. */
 export function lerValorBR(texto: string): number {

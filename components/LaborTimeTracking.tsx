@@ -149,7 +149,7 @@ const LaborTimeTracking: React.FC<LaborTimeTrackingProps> = ({ employees, projec
     };
 
 
-    const inputCls = "w-full px-3 h-9 bg-slate-50 border border-slate-200 rounded-[6px] text-sm outline-none focus:ring-2 focus:ring-indigo-100 transition-all";
+    const inputCls = "w-full px-3 h-9 bg-white border border-gray-300 rounded-[6px] text-sm outline-none focus:ring-2 focus:ring-indigo-100 transition-all enabled:hover:border-gray-400";
 
     return (
         <div className="space-y-6">
@@ -162,9 +162,9 @@ const LaborTimeTracking: React.FC<LaborTimeTrackingProps> = ({ employees, projec
             {/* Toolbar de botões (§5.3): período (escopo) à esquerda, ação primária (§17) à direita */}
             <div className="flex flex-col lg:flex-row gap-3 items-center justify-between bg-white p-2 rounded-[10px] border border-gray-100 shadow-sm mb-3">
                 <div className="flex flex-wrap items-center gap-2">
-                    <input type="date" value={dateStart} onChange={e => setDateStart(e.target.value)} className="h-9 px-3 bg-gray-50 border border-gray-200 rounded-[6px] text-sm font-medium focus:outline-none focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500 transition-all" />
+                    <input type="date" value={dateStart} onChange={e => setDateStart(e.target.value)} className="h-9 px-3 bg-white border border-gray-300 rounded-[6px] text-sm font-medium focus:outline-none focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500 transition-all enabled:hover:border-gray-400" />
                     <span className="text-gray-400 text-xs font-medium">até</span>
-                    <input type="date" value={dateEnd} onChange={e => setDateEnd(e.target.value)} className="h-9 px-3 bg-gray-50 border border-gray-200 rounded-[6px] text-sm font-medium focus:outline-none focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500 transition-all" />
+                    <input type="date" value={dateEnd} onChange={e => setDateEnd(e.target.value)} className="h-9 px-3 bg-white border border-gray-300 rounded-[6px] text-sm font-medium focus:outline-none focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500 transition-all enabled:hover:border-gray-400" />
                 </div>
                 <button onClick={() => setShowForm(!showForm)} className="flex items-center gap-1.5 h-9 px-3.5 bg-blue-600 text-white rounded-[6px] hover:bg-blue-700 font-medium text-[13px] transition-all active:scale-95 shrink-0">
                     <Plus className="w-[15px] h-[15px]" /> Registrar ponto

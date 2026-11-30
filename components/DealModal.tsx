@@ -294,7 +294,7 @@ export const InstallmentLoteEditModal: React.FC<InstallmentLoteModalProps> = ({ 
         });
     };
 
-    const FIELD = 'w-full h-9 px-3 bg-white border border-gray-200 rounded-[6px] text-sm font-medium text-gray-700 outline-none focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500 transition-all';
+    const FIELD = 'w-full h-9 px-3 bg-white border border-gray-300 rounded-[6px] text-sm font-medium text-gray-700 outline-none focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500 transition-all enabled:hover:border-gray-400';
     const LABEL = 'text-xs font-semibold text-slate-500 mb-1 block';
 
     return (
@@ -579,9 +579,9 @@ const BOTAO_SECUNDARIO = 'flex items-center gap-1.5 h-9 px-3.5 bg-white text-blu
  * (h-9, fundo branco). O `size="sm"` padrão tem fundo cinza — ao lado de campos
  * brancos, lia como campo desligado (guia §32: valor de campo nunca em cinza).
  */
-const CLASSE_SELETOR_DO_FORM = 'h-9 bg-white border border-gray-200 rounded-[6px] pl-3 pr-2';
+const CLASSE_SELETOR_DO_FORM = 'h-9 bg-white border border-gray-300 rounded-[6px] pl-3 pr-2 enabled:hover:border-gray-400';
 
-const CLASSE_CAMPO_DA_LINHA = 'h-8 px-2 bg-white border border-gray-200 rounded-[6px] text-sm font-normal text-gray-900 focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500 outline-none transition-all';
+const CLASSE_CAMPO_DA_LINHA = 'h-8 px-2 bg-white border border-gray-300 rounded-[6px] text-sm font-normal text-gray-900 focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500 outline-none transition-all enabled:hover:border-gray-400';
 
 /**
  * Campo editado NA LINHA da tabela do plano (aba Financeiro). Estado local:
@@ -3420,7 +3420,7 @@ const DealModal: React.FC<DealModalProps> = ({ isOpen, onClose, initialData, onS
                                             readOnly
                                             value={formData.code || ''}
                                             placeholder="Gerado ao salvar"
-                                            className="w-full h-9 pl-3 pr-12 bg-gray-50 border border-gray-200 rounded-[6px] text-sm font-mono text-gray-500 outline-none"
+                                            className="w-full h-9 pl-3 pr-12 bg-white border border-gray-300 rounded-[6px] text-sm font-mono text-gray-500 outline-none enabled:hover:border-gray-400 read-only:bg-gray-50"
                                         />
                                         <div className="absolute right-2 top-1/2 -translate-y-1/2">
                                             <ActionIconButton
@@ -3500,7 +3500,7 @@ const DealModal: React.FC<DealModalProps> = ({ isOpen, onClose, initialData, onS
                                         placeholder={clientsAvailableToAdd.length === 0
                                             ? 'Todos os clientes cadastrados já estão nesta negociação'
                                             : `+ Adicionar ${partyLabel.singular}...`}
-                                        triggerClassName="w-full h-9 bg-white border border-gray-200 rounded-[6px] text-sm font-medium text-gray-700 focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500 outline-none transition-all"
+                                        triggerClassName="w-full h-9 bg-white border border-gray-300 rounded-[6px] text-sm font-medium text-gray-700 focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500 outline-none transition-all enabled:hover:border-gray-400"
                                     />
                                 </div>
                             ) : (
@@ -3518,7 +3518,7 @@ const DealModal: React.FC<DealModalProps> = ({ isOpen, onClose, initialData, onS
                                         icon={null}
                                         title="Selecionar Cliente"
                                         placeholder="Selecione o Cliente..."
-                                        triggerClassName="w-full h-9 bg-white border border-gray-200 rounded-[6px] text-sm font-medium text-gray-700 focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500 outline-none transition-all"
+                                        triggerClassName="w-full h-9 bg-white border border-gray-300 rounded-[6px] text-sm font-medium text-gray-700 focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500 outline-none transition-all enabled:hover:border-gray-400"
                                     />
                                 </div>
                             )}
@@ -3529,7 +3529,7 @@ const DealModal: React.FC<DealModalProps> = ({ isOpen, onClose, initialData, onS
                                 <select
                                     value={formData.origin_channel || ''}
                                     onChange={(e) => setFormData({ ...formData, origin_channel: e.target.value })}
-                                    className="w-full h-9 px-3 bg-white border border-gray-200 rounded-[6px] text-sm font-medium text-gray-700 focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500 outline-none transition-all cursor-pointer"
+                                    className="w-full h-9 px-3 bg-white border border-gray-300 rounded-[6px] text-sm font-medium text-gray-700 focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500 outline-none transition-all cursor-pointer enabled:hover:border-gray-400"
                                 >
                                     <option value="">Não informado</option>
                                     <option value="Direto">Direto</option>
@@ -3550,7 +3550,7 @@ const DealModal: React.FC<DealModalProps> = ({ isOpen, onClose, initialData, onS
                                     <select
                                         value={String(formData.rental_competencia_offset_months ?? 0)}
                                         onChange={(e) => setFormData({ ...formData, rental_competencia_offset_months: parseInt(e.target.value, 10) })}
-                                        className="w-full h-9 px-3 bg-white border border-gray-200 rounded-[6px] text-sm font-medium text-gray-700 focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500 outline-none transition-all cursor-pointer"
+                                        className="w-full h-9 px-3 bg-white border border-gray-300 rounded-[6px] text-sm font-medium text-gray-700 focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500 outline-none transition-all cursor-pointer enabled:hover:border-gray-400"
                                     >
                                         <option value="0">Mesmo mês do vencimento</option>
                                         <option value="1">Vence 1 mês após a competência (postecipado)</option>
@@ -3732,7 +3732,7 @@ const DealModal: React.FC<DealModalProps> = ({ isOpen, onClose, initialData, onS
                                     value=""
                                     onChange={(e) => addUnit(e.target.value)}
                                     disabled={availableToAdd.length === 0}
-                                    className="w-full h-9 px-3 bg-white border border-gray-200 rounded-[6px] text-sm font-medium text-gray-700 focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500 outline-none transition-all cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed"
+                                    className="w-full h-9 px-3 bg-white border border-gray-300 rounded-[6px] text-sm font-medium text-gray-700 focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500 outline-none transition-all cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed enabled:hover:border-gray-400 disabled:bg-gray-50"
                                 >
                                     <option value="">
                                         {availableToAdd.length === 0
@@ -3923,7 +3923,7 @@ const DealModal: React.FC<DealModalProps> = ({ isOpen, onClose, initialData, onS
                                                                 value={u.value || ''}
                                                                 onChange={(v) => setUnitValue(u.property_id, v === '' ? 0 : Number(v))}
                                                                 aria-label={`Valor de ${prop?.name || 'unidade removida'}`}
-                                                                className="w-40 h-9 pl-9 pr-3 bg-white border border-gray-200 focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500 rounded-[6px] outline-none text-sm text-right text-gray-700 transition-all"
+                                                                className="w-40 h-9 pl-9 pr-3 bg-white border border-gray-300 focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500 rounded-[6px] outline-none text-sm text-right text-gray-700 transition-all enabled:hover:border-gray-400"
                                                                 placeholder="0,00"
                                                             />
                                                         </div>
@@ -3961,7 +3961,7 @@ const DealModal: React.FC<DealModalProps> = ({ isOpen, onClose, initialData, onS
                                                     // e o total digitado vira a base da próxima montagem.
                                                     ...editarValorTotal(prev, v === '' ? undefined : Number(v)),
                                                 }))}
-                                                className="w-full h-9 pl-9 pr-3 bg-white border border-gray-200 rounded-[6px] text-sm font-medium text-gray-700 focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500 outline-none transition-all"
+                                                className="w-full h-9 pl-9 pr-3 bg-white border border-gray-300 rounded-[6px] text-sm font-medium text-gray-700 focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500 outline-none transition-all enabled:hover:border-gray-400"
                                                 placeholder="0,00"
                                             />
                                         </div>
@@ -4005,7 +4005,7 @@ const DealModal: React.FC<DealModalProps> = ({ isOpen, onClose, initialData, onS
                                                 installments: method === 'CASH' ? 1 : formData.installments
                                             });
                                         }}
-                                        className="w-full h-9 px-3 bg-white border border-gray-200 rounded-[6px] text-sm font-medium text-gray-700 focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500 outline-none transition-all cursor-pointer"
+                                        className="w-full h-9 px-3 bg-white border border-gray-300 rounded-[6px] text-sm font-medium text-gray-700 focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500 outline-none transition-all cursor-pointer enabled:hover:border-gray-400"
                                     >
                                         <option value="CASH">À vista</option>
                                         <option value="INSTALLMENTS">{formData.type === 'RENTAL' ? 'Mensalidade' : 'Parcelado direto'}</option>
@@ -4028,7 +4028,7 @@ const DealModal: React.FC<DealModalProps> = ({ isOpen, onClose, initialData, onS
                                                 type="date"
                                                 value={formData.date}
                                                 onChange={(e) => setFormData({ ...formData, date: e.target.value })}
-                                                className="w-full h-9 pl-9 pr-3 bg-white border border-gray-200 rounded-[6px] text-sm font-medium text-gray-700 focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500 outline-none transition-all"
+                                                className="w-full h-9 pl-9 pr-3 bg-white border border-gray-300 rounded-[6px] text-sm font-medium text-gray-700 focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500 outline-none transition-all enabled:hover:border-gray-400"
                                             />
                                         </div>
                                     </div>
@@ -4055,7 +4055,7 @@ const DealModal: React.FC<DealModalProps> = ({ isOpen, onClose, initialData, onS
                                                 onChange={(e) => setFormData(prev => ({ ...prev, payment_due_date: e.target.value }))}
                                                 onBlur={() => perguntarRecalculoDatas()}
                                                 onKeyDown={(e) => { if (e.key === 'Enter') { e.preventDefault(); e.currentTarget.blur(); } }}
-                                                className="w-full h-9 pl-9 pr-3 bg-white border border-gray-200 rounded-[6px] text-sm font-medium text-gray-700 focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500 outline-none transition-all"
+                                                className="w-full h-9 pl-9 pr-3 bg-white border border-gray-300 rounded-[6px] text-sm font-medium text-gray-700 focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500 outline-none transition-all enabled:hover:border-gray-400"
                                             />
                                         </div>
                                     </div>
@@ -4109,7 +4109,7 @@ const DealModal: React.FC<DealModalProps> = ({ isOpen, onClose, initialData, onS
                                             icon={null}
                                             title="Selecionar Locador"
                                             placeholder="Locador não informado (empresa)"
-                                            triggerClassName="w-full h-9 bg-white border border-gray-200 rounded-[6px] text-sm font-medium text-gray-700 focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500 outline-none transition-all"
+                                            triggerClassName="w-full h-9 bg-white border border-gray-300 rounded-[6px] text-sm font-medium text-gray-700 focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500 outline-none transition-all enabled:hover:border-gray-400"
                                         />
                                         <p className="text-xs text-gray-500">
                                             {locadorLocacao
@@ -4157,7 +4157,7 @@ const DealModal: React.FC<DealModalProps> = ({ isOpen, onClose, initialData, onS
                                                         type="number" min="0" step="0.01" placeholder="0"
                                                         value={taxaJurosTexto}
                                                         onChange={(e) => mudarJuros('taxa', e.target.value)}
-                                                        className="w-full h-9 px-3 bg-white border border-gray-200 rounded-[6px] text-sm font-medium text-gray-900 placeholder:text-gray-500 focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500 outline-none transition-all"
+                                                        className="w-full h-9 px-3 bg-white border border-gray-300 rounded-[6px] text-sm font-medium text-gray-900 placeholder:text-gray-500 focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500 outline-none transition-all enabled:hover:border-gray-400"
                                                     />
                                                 </div>
                                                 {taxaJuros > 0 && (
@@ -4167,7 +4167,7 @@ const DealModal: React.FC<DealModalProps> = ({ isOpen, onClose, initialData, onS
                                                             id="plano-juros-sistema"
                                                             value={sistemaJuros}
                                                             onChange={(e) => mudarJuros('sistema', e.target.value)}
-                                                            className="w-full h-9 px-3 bg-white border border-gray-200 rounded-[6px] text-sm font-medium text-gray-900 focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500 outline-none transition-all cursor-pointer"
+                                                            className="w-full h-9 px-3 bg-white border border-gray-300 rounded-[6px] text-sm font-medium text-gray-900 focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500 outline-none transition-all cursor-pointer enabled:hover:border-gray-400"
                                                         >
                                                             <option value="PRICE">Price (fixa)</option>
                                                             <option value="SAC">SAC (decrescente)</option>
@@ -4184,7 +4184,7 @@ const DealModal: React.FC<DealModalProps> = ({ isOpen, onClose, initialData, onS
                                                                 placeholder="0,00"
                                                                 value={precoSemJurosExibido}
                                                                 onChange={(v) => mudarJuros('preco', v)}
-                                                                className="w-full h-9 pl-10 pr-3 bg-white border border-gray-200 rounded-[6px] text-sm font-medium text-gray-900 focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500 outline-none transition-all"
+                                                                className="w-full h-9 pl-10 pr-3 bg-white border border-gray-300 rounded-[6px] text-sm font-medium text-gray-900 focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500 outline-none transition-all enabled:hover:border-gray-400"
                                                             />
                                                         </div>
                                                     </div>
@@ -4222,7 +4222,7 @@ const DealModal: React.FC<DealModalProps> = ({ isOpen, onClose, initialData, onS
                                                                         placeholder="0,00"
                                                                         value={planoRapido.entrada}
                                                                         onChange={(v) => setPlanoRapido(prev => ({ ...prev, entrada: v }))}
-                                                                        className="w-full h-9 pl-10 pr-3 bg-white border border-gray-200 rounded-[6px] text-sm font-medium text-gray-900 focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500 outline-none transition-all"
+                                                                        className="w-full h-9 pl-10 pr-3 bg-white border border-gray-300 rounded-[6px] text-sm font-medium text-gray-900 focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500 outline-none transition-all enabled:hover:border-gray-400"
                                                                     />
                                                                 </div>
                                                             </div>
@@ -4234,7 +4234,7 @@ const DealModal: React.FC<DealModalProps> = ({ isOpen, onClose, initialData, onS
                                                                 type="number" min="1" step="1" placeholder="12"
                                                                 value={planoRapido.parcelas}
                                                                 onChange={(e) => setPlanoRapido(prev => ({ ...prev, parcelas: e.target.value }))}
-                                                                className="w-full h-9 px-3 bg-white border border-gray-200 rounded-[6px] text-sm font-medium text-gray-900 focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500 outline-none transition-all"
+                                                                className="w-full h-9 px-3 bg-white border border-gray-300 rounded-[6px] text-sm font-medium text-gray-900 focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500 outline-none transition-all enabled:hover:border-gray-400"
                                                             />
                                                         </div>
                                                         <div className="space-y-1.5">
@@ -4243,7 +4243,7 @@ const DealModal: React.FC<DealModalProps> = ({ isOpen, onClose, initialData, onS
                                                                 id="plano-partida-tipo"
                                                                 value={planoRapido.tipo}
                                                                 onChange={(e) => setPlanoRapido(prev => ({ ...prev, tipo: e.target.value }))}
-                                                                className="w-full h-9 px-3 bg-white border border-gray-200 rounded-[6px] text-sm font-medium text-gray-900 focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500 outline-none transition-all cursor-pointer"
+                                                                className="w-full h-9 px-3 bg-white border border-gray-300 rounded-[6px] text-sm font-medium text-gray-900 focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500 outline-none transition-all cursor-pointer enabled:hover:border-gray-400"
                                                             >
                                                                 {tiposDeSerie.map(t => (
                                                                     <option key={t.id} value={t.code}>{t.name}</option>
@@ -4257,7 +4257,7 @@ const DealModal: React.FC<DealModalProps> = ({ isOpen, onClose, initialData, onS
                                                                 type="date"
                                                                 value={planoRapido.primeiroVencimento || formData.payment_due_date || formData.date || ''}
                                                                 onChange={(e) => setPlanoRapido(prev => ({ ...prev, primeiroVencimento: e.target.value }))}
-                                                                className="w-full h-9 px-3 bg-white border border-gray-200 rounded-[6px] text-sm font-medium text-gray-900 focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500 outline-none transition-all"
+                                                                className="w-full h-9 px-3 bg-white border border-gray-300 rounded-[6px] text-sm font-medium text-gray-900 focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500 outline-none transition-all enabled:hover:border-gray-400"
                                                             />
                                                         </div>
                                                     </div>
@@ -4589,7 +4589,7 @@ const DealModal: React.FC<DealModalProps> = ({ isOpen, onClose, initialData, onS
                         const alvoDaSoma = alvoDasCobrancasLancadas(formData);
                         const bate = alvoDaSoma === null || Math.abs(somaBruta - alvoDaSoma) < 0.01;
                         // Célula editável dentro de TD: mesma tipografia do texto (§7.1).
-                        const CELL = 'w-full text-sm font-normal px-2 py-1 rounded border border-gray-100 bg-gray-50 focus:bg-white focus:border-blue-400 outline-none transition-all';
+                        const CELL = 'w-full text-sm font-normal px-2 py-1 rounded border border-gray-300 bg-white focus:border-blue-400 outline-none transition-all';
                         // Mesma caixa da célula editável, em estado bloqueado: parcela paga
                         // não se altera pela negociação (estorno é no financeiro).
                         const CELL_RO = 'w-full text-sm font-normal px-2 py-1 rounded border border-gray-100 bg-gray-100 text-gray-500 outline-none cursor-not-allowed';
@@ -4623,7 +4623,7 @@ const DealModal: React.FC<DealModalProps> = ({ isOpen, onClose, initialData, onS
                                                 patchContractEntry(e.id, { due_date: rascunho.value });
                                             }}
                                             onKeyDown={(ev) => { if (ev.key === 'Enter') { ev.preventDefault(); ev.currentTarget.blur(); } }}
-                                            className={pago ? CELL_RO : CELL}
+                                            className={`${pago ? CELL_RO : CELL} disabled:bg-gray-50`}
                                         />
                                     );
                                 case 'valor':
@@ -4632,7 +4632,7 @@ const DealModal: React.FC<DealModalProps> = ({ isOpen, onClose, initialData, onS
                                             value={e.original_amount ?? e.amount}
                                             disabled={pago}
                                             onChange={(v) => patchContractEntry(e.id, { amount: v === '' ? 0 : Number(v) })}
-                                            className={pago ? CELL_RO : CELL}
+                                            className={`${pago ? CELL_RO : CELL} disabled:bg-gray-50`}
                                         />
                                     );
                                 // Mesmos dropdowns do plano de pagamento — os campos passaram a
@@ -4648,7 +4648,7 @@ const DealModal: React.FC<DealModalProps> = ({ isOpen, onClose, initialData, onS
                                                     discount_type: ev.target.value || null,
                                                     discount_amount: ev.target.value ? (e.discount_amount ?? 0) : null,
                                                 })}
-                                                className={`${pago ? CELL_RO : CELL} cursor-pointer`}
+                                                className={`${pago ? CELL_RO : CELL} cursor-pointer disabled:bg-gray-50`}
                                             >
                                                 <option value="">Sem desconto</option>
                                                 <option value="VALUE">R$</option>
@@ -4675,7 +4675,7 @@ const DealModal: React.FC<DealModalProps> = ({ isOpen, onClose, initialData, onS
                                                         patchContractEntry(e.id, { discount_amount: novo });
                                                     }}
                                                     onKeyDown={(ev) => { if (ev.key === 'Enter') { ev.preventDefault(); ev.currentTarget.blur(); } }}
-                                                    className={`${pago ? CELL_RO : CELL} w-24`}
+                                                    className={`${pago ? CELL_RO : CELL} w-24 disabled:bg-gray-50`}
                                                 />
                                             )}
                                         </div>
@@ -4698,7 +4698,7 @@ const DealModal: React.FC<DealModalProps> = ({ isOpen, onClose, initialData, onS
                                             value={e.installment_type ?? ''}
                                             disabled={pago}
                                             onChange={(ev) => patchContractEntry(e.id, { installment_type: ev.target.value || null })}
-                                            className={`${pago ? CELL_RO : CELL} cursor-pointer`}
+                                            className={`${pago ? CELL_RO : CELL} cursor-pointer disabled:bg-gray-50`}
                                         >
                                             <option value="">Tipo Pagto.</option>
                                             {installmentTypeOptions.map(t => (
@@ -4712,7 +4712,7 @@ const DealModal: React.FC<DealModalProps> = ({ isOpen, onClose, initialData, onS
                                             value={e.payment_type ?? ''}
                                             disabled={pago}
                                             onChange={(ev) => patchContractEntry(e.id, { payment_type: ev.target.value || null })}
-                                            className={`${pago ? CELL_RO : CELL} cursor-pointer`}
+                                            className={`${pago ? CELL_RO : CELL} cursor-pointer disabled:bg-gray-50`}
                                         >
                                             <option value="">Forma Pagto.</option>
                                             <option value="PIX">PIX</option>
@@ -4773,7 +4773,7 @@ const DealModal: React.FC<DealModalProps> = ({ isOpen, onClose, initialData, onS
                                             disabled={pago}
                                             placeholder="Descrição / observação"
                                             onChange={(ev) => patchContractEntry(e.id, { description: ev.target.value })}
-                                            className={pago ? CELL_RO : CELL}
+                                            className={`${pago ? CELL_RO : CELL} disabled:bg-gray-50`}
                                         />
                                     );
                                 default:
@@ -5036,7 +5036,7 @@ const DealModal: React.FC<DealModalProps> = ({ isOpen, onClose, initialData, onS
                                             broker_commission_value: commissionValue
                                         });
                                     }}
-                                    className="w-full h-9 px-3 bg-white border border-gray-200 rounded-[6px] text-sm font-medium text-gray-700 focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500 outline-none transition-all cursor-pointer"
+                                    className="w-full h-9 px-3 bg-white border border-gray-300 rounded-[6px] text-sm font-medium text-gray-700 focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500 outline-none transition-all cursor-pointer enabled:hover:border-gray-400"
                                 >
                                     <option value="">Sem corretor / Venda direta</option>
                                     {uniqueBrokers.map(b => (
@@ -5101,7 +5101,7 @@ const DealModal: React.FC<DealModalProps> = ({ isOpen, onClose, initialData, onS
                                                             broker_commission_value: recalcCommission(base, pct)
                                                         });
                                                     }}
-                                                    className="w-full h-9 px-3 bg-white border border-gray-200 rounded-[6px] text-sm font-medium text-gray-700 focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500 outline-none transition-all"
+                                                    className="w-full h-9 px-3 bg-white border border-gray-300 rounded-[6px] text-sm font-medium text-gray-700 focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500 outline-none transition-all enabled:hover:border-gray-400"
                                                     placeholder="Ex: 5.00"
                                                 />
                                                 <span className="absolute right-4 top-1/2 -translate-y-1/2 text-sm font-normal text-gray-400">%</span>
@@ -5138,7 +5138,7 @@ const DealModal: React.FC<DealModalProps> = ({ isOpen, onClose, initialData, onS
                                                             broker_commission_pct: 0
                                                         });
                                                     }}
-                                                    className="w-full h-9 pl-9 pr-3 bg-white border border-gray-200 rounded-[6px] text-sm font-medium text-gray-800 focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500 outline-none transition-all"
+                                                    className="w-full h-9 pl-9 pr-3 bg-white border border-gray-300 rounded-[6px] text-sm font-medium text-gray-800 focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500 outline-none transition-all enabled:hover:border-gray-400"
                                                     placeholder="0.00"
                                                 />
                                             </div>
@@ -5150,7 +5150,7 @@ const DealModal: React.FC<DealModalProps> = ({ isOpen, onClose, initialData, onS
                                             <select
                                                 value={formData.broker_payment_method || ''}
                                                 onChange={(e) => setFormData({ ...formData, broker_payment_method: e.target.value || undefined })}
-                                                className="w-full h-9 px-3 bg-white border border-gray-200 rounded-[6px] text-sm font-medium text-gray-700 focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500 outline-none transition-all cursor-pointer"
+                                                className="w-full h-9 px-3 bg-white border border-gray-300 rounded-[6px] text-sm font-medium text-gray-700 focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500 outline-none transition-all cursor-pointer enabled:hover:border-gray-400"
                                             >
                                                 {/* Sem esta opção, campo vazio no banco aparecia como PIX
                                                     (1ª opção) sem nunca ter sido gravado (17/10/2026). */}
@@ -5178,7 +5178,7 @@ const DealModal: React.FC<DealModalProps> = ({ isOpen, onClose, initialData, onS
                                                 type="date"
                                                 value={formData.broker_payment_due_date || formData.date || ''}
                                                 onChange={(e) => setFormData({ ...formData, broker_payment_due_date: e.target.value })}
-                                                className="w-full h-9 px-3 bg-white border border-gray-200 rounded-[6px] text-sm font-medium text-gray-700 focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500 outline-none transition-all"
+                                                className="w-full h-9 px-3 bg-white border border-gray-300 rounded-[6px] text-sm font-medium text-gray-700 focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500 outline-none transition-all enabled:hover:border-gray-400"
                                             />
                                         </div>
                                         )}
@@ -5322,7 +5322,7 @@ const DealModal: React.FC<DealModalProps> = ({ isOpen, onClose, initialData, onS
                                                         type="text"
                                                         readOnly
                                                         value={linkedContract.number ?? ''}
-                                                        className="w-full h-9 pl-9 pr-12 bg-gray-50 border border-gray-200 rounded-[6px] text-sm font-mono text-gray-600 outline-none"
+                                                        className="w-full h-9 pl-9 pr-12 bg-white border border-gray-300 rounded-[6px] text-sm font-mono text-gray-600 outline-none enabled:hover:border-gray-400 read-only:bg-gray-50"
                                                     />
                                                     <div className="absolute right-2 top-1/2 -translate-y-1/2">
                                                         <ActionIconButton
@@ -5339,7 +5339,7 @@ const DealModal: React.FC<DealModalProps> = ({ isOpen, onClose, initialData, onS
                                                     type="text"
                                                     value={formData.contract_number || ''}
                                                     onChange={(e) => setFormData({ ...formData, contract_number: e.target.value })}
-                                                    className="w-full h-9 pl-9 pr-3 bg-white border border-gray-200 rounded-[6px] text-sm font-medium text-gray-700 focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500 outline-none transition-all"
+                                                    className="w-full h-9 pl-9 pr-3 bg-white border border-gray-300 rounded-[6px] text-sm font-medium text-gray-700 focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500 outline-none transition-all enabled:hover:border-gray-400"
                                                     placeholder={formData.type === 'SALE' ? 'Ex: CV-2026-001' : formData.type === 'RENTAL' ? 'Ex: CL-2026-001' : 'Ex: CPS-2026-001'}
                                                 />
                                             )}
@@ -5387,7 +5387,7 @@ const DealModal: React.FC<DealModalProps> = ({ isOpen, onClose, initialData, onS
                                                                 ...(prazo && anoCompleto ? { end_date: fimDaVigencia(novo, prazo) } : {}),
                                                             });
                                                         }}
-                                                        className="w-full h-9 px-3 bg-white border border-gray-200 rounded-[6px] text-sm font-medium text-gray-700 focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500 outline-none transition-all"
+                                                        className="w-full h-9 px-3 bg-white border border-gray-300 rounded-[6px] text-sm font-medium text-gray-700 focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500 outline-none transition-all enabled:hover:border-gray-400"
                                                     />
                                                 </div>
 
@@ -5440,7 +5440,7 @@ const DealModal: React.FC<DealModalProps> = ({ isOpen, onClose, initialData, onS
                                                                             if (meses >= 1) aplicarPrazo(meses);
                                                                         }}
                                                                         onBlur={() => setPrazoVigenciaDraft(null)}
-                                                                        className="w-full h-9 pl-3 pr-14 bg-white border border-gray-200 rounded-[6px] text-sm font-medium text-gray-700 focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500 outline-none transition-all disabled:bg-gray-50 disabled:cursor-not-allowed"
+                                                                        className="w-full h-9 pl-3 pr-14 bg-white border border-gray-300 rounded-[6px] text-sm font-medium text-gray-700 focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500 outline-none transition-all disabled:bg-gray-50 disabled:cursor-not-allowed enabled:hover:border-gray-400"
                                                                     />
                                                                     <span aria-hidden="true" className="absolute right-3 top-1/2 -translate-y-1/2 text-sm text-gray-500 pointer-events-none">meses</span>
                                                                 </div>
@@ -5449,7 +5449,7 @@ const DealModal: React.FC<DealModalProps> = ({ isOpen, onClose, initialData, onS
                                                                     type="date"
                                                                     value={formData.end_date || ''}
                                                                     onChange={(e) => { setPrazoVigenciaDraft(null); setFormData({ ...formData, end_date: e.target.value }); }}
-                                                                    className="flex-1 min-w-0 h-9 px-3 bg-white border border-gray-200 rounded-[6px] text-sm font-medium text-gray-700 focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500 outline-none transition-all"
+                                                                    className="flex-1 min-w-0 h-9 px-3 bg-white border border-gray-300 rounded-[6px] text-sm font-medium text-gray-700 focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500 outline-none transition-all enabled:hover:border-gray-400"
                                                                 />
                                                             </div>
                                                         </div>
@@ -5484,7 +5484,7 @@ const DealModal: React.FC<DealModalProps> = ({ isOpen, onClose, initialData, onS
                                                     <select
                                                         value={formData.billing_cycle || 'Anual'}
                                                         onChange={(e) => setFormData({ ...formData, billing_cycle: e.target.value as PropertyDeal['billing_cycle'] })}
-                                                        className="w-full h-9 px-3 bg-white border border-gray-200 rounded-[6px] text-sm font-medium text-gray-700 focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500 outline-none transition-all cursor-pointer"
+                                                        className="w-full h-9 px-3 bg-white border border-gray-300 rounded-[6px] text-sm font-medium text-gray-700 focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500 outline-none transition-all cursor-pointer enabled:hover:border-gray-400"
                                                     >
                                                         <option value="Mensal">Mensal</option>
                                                         <option value="Bimestral">Bimestral</option>
@@ -5504,7 +5504,7 @@ const DealModal: React.FC<DealModalProps> = ({ isOpen, onClose, initialData, onS
                                                     <select
                                                         value={formData.reajuste_index || 'IGP-M'}
                                                         onChange={(e) => setFormData({ ...formData, reajuste_index: e.target.value })}
-                                                        className="w-full h-9 px-3 bg-white border border-gray-200 rounded-[6px] text-sm font-medium text-gray-700 focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500 outline-none transition-all cursor-pointer"
+                                                        className="w-full h-9 px-3 bg-white border border-gray-300 rounded-[6px] text-sm font-medium text-gray-700 focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500 outline-none transition-all cursor-pointer enabled:hover:border-gray-400"
                                                     >
                                                         <option value="IGP-M">IGP-M</option>
                                                         <option value="IPCA">IPCA</option>
@@ -5557,7 +5557,7 @@ const DealModal: React.FC<DealModalProps> = ({ isOpen, onClose, initialData, onS
                                                                 onChange={(e) => setAvisoReajusteDraft(e.target.value)}
                                                                 onBlur={gravarAviso}
                                                                 onKeyDown={(e) => { if (e.key === 'Enter') (e.target as HTMLInputElement).blur(); }}
-                                                                className="w-full h-9 pl-3 pr-12 bg-white border border-gray-200 rounded-[6px] text-sm font-medium text-gray-700 placeholder:text-gray-400 focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500 outline-none transition-all"
+                                                                className="w-full h-9 pl-3 pr-12 bg-white border border-gray-300 rounded-[6px] text-sm font-medium text-gray-700 placeholder:text-gray-400 focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500 outline-none transition-all enabled:hover:border-gray-400"
                                                             />
                                                             <span aria-hidden="true" className="absolute right-3 top-1/2 -translate-y-1/2 text-sm text-gray-500 pointer-events-none">dias</span>
                                                         </div>
@@ -5598,7 +5598,7 @@ const DealModal: React.FC<DealModalProps> = ({ isOpen, onClose, initialData, onS
                                                                         type="text"
                                                                         readOnly
                                                                         value={linkedContract.number ?? ''}
-                                                                        className="w-full h-9 pl-3 pr-12 bg-white border border-emerald-200 rounded-[6px] text-sm font-mono text-gray-600 outline-none"
+                                                                        className="w-full h-9 pl-3 pr-12 bg-white border border-emerald-200 rounded-[6px] text-sm font-mono text-gray-600 outline-none read-only:bg-gray-50"
                                                                     />
                                                                     <div className="absolute right-2 top-1/2 -translate-y-1/2">
                                                                         <ActionIconButton
@@ -5717,7 +5717,7 @@ const DealModal: React.FC<DealModalProps> = ({ isOpen, onClose, initialData, onS
                                     onChange={(e) => setFormData({ ...formData, notes: e.target.value })}
                                     rows={4}
                                     placeholder="Descreva aqui detalhes das parcelas, garantias, taxas de transferência ou observações gerais do fechamento..."
-                                    className="w-full p-3 bg-white border border-gray-200 rounded-[6px] outline-none text-sm font-normal text-gray-700 focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500 transition-all resize-none leading-relaxed"
+                                    className="w-full p-3 bg-white border border-gray-300 rounded-[6px] outline-none text-sm font-normal text-gray-700 focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500 transition-all resize-none leading-relaxed enabled:hover:border-gray-400"
                                 />
                             </div>
                             </>
@@ -5780,7 +5780,7 @@ const DealModal: React.FC<DealModalProps> = ({ isOpen, onClose, initialData, onS
                                 id="bloco-tipo"
                                 value={blocoForm.tipo}
                                 onChange={(e) => setBlocoForm(prev => ({ ...prev, tipo: e.target.value }))}
-                                className="w-full h-9 px-3 bg-white border border-gray-200 rounded-[6px] text-sm font-normal text-gray-700 outline-none focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500 transition-all cursor-pointer"
+                                className="w-full h-9 px-3 bg-white border border-gray-300 rounded-[6px] text-sm font-normal text-gray-700 outline-none focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500 transition-all cursor-pointer enabled:hover:border-gray-400"
                             >
                                 {tiposDisponiveis.map(t => (
                                     <option key={t.id} value={t.code}>{t.name}</option>
@@ -5828,9 +5828,9 @@ const DealModal: React.FC<DealModalProps> = ({ isOpen, onClose, initialData, onS
                                         readOnly={geraSerie && campoDerivado === 'PARCELA'}
                                         value={blocoForm.valorParcela}
                                         onChange={(v) => setBlocoForm(prev => recalcularBloco({ ...prev, valorParcela: v }, campoDerivado))}
-                                        className={`w-full h-9 pl-9 pr-3 border border-gray-200 rounded-[6px] text-sm font-medium outline-none transition-all ${geraSerie && campoDerivado === 'PARCELA'
-                                            ? 'bg-gray-50 text-gray-800 cursor-default'
-                                            : 'bg-white text-gray-700 focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500'}`}
+                                        className={`w-full h-9 pl-9 pr-3 border border-gray-300 rounded-[6px] text-sm font-medium outline-none transition-all ${geraSerie && campoDerivado === 'PARCELA'
+                                            ? 'bg-white text-gray-800 cursor-default'
+                                            : 'bg-white text-gray-700 focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500'} enabled:hover:border-gray-400 read-only:bg-gray-50`}
                                         placeholder="0,00"
                                     />
                                 </div>
@@ -5848,9 +5848,9 @@ const DealModal: React.FC<DealModalProps> = ({ isOpen, onClose, initialData, onS
                                             readOnly={campoDerivado === 'NUMERO'}
                                             value={blocoForm.quantidade}
                                             onChange={(e) => setBlocoForm(prev => recalcularBloco({ ...prev, quantidade: e.target.value }, campoDerivado))}
-                                            className={`w-full h-9 px-3 border border-gray-200 rounded-[6px] text-sm font-medium outline-none transition-all ${campoDerivado === 'NUMERO'
-                                                ? 'bg-gray-50 text-gray-800 cursor-default'
-                                                : 'bg-white text-gray-700 focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500'}`}
+                                            className={`w-full h-9 px-3 border border-gray-300 rounded-[6px] text-sm font-medium outline-none transition-all ${campoDerivado === 'NUMERO'
+                                                ? 'bg-white text-gray-800 cursor-default'
+                                                : 'bg-white text-gray-700 focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500'} enabled:hover:border-gray-400 read-only:bg-gray-50`}
                                             placeholder="12"
                                         />
                                     </div>
@@ -5863,9 +5863,9 @@ const DealModal: React.FC<DealModalProps> = ({ isOpen, onClose, initialData, onS
                                                 readOnly={campoDerivado === 'SUBTOTAL'}
                                                 value={blocoForm.subtotal}
                                                 onChange={(v) => setBlocoForm(prev => recalcularBloco({ ...prev, subtotal: v }, campoDerivado))}
-                                                className={`w-full h-9 pl-9 pr-3 border border-gray-200 rounded-[6px] text-sm font-medium outline-none transition-all ${campoDerivado === 'SUBTOTAL'
-                                                    ? 'bg-gray-50 text-gray-800 cursor-default'
-                                                    : 'bg-white text-gray-700 focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500'}`}
+                                                className={`w-full h-9 pl-9 pr-3 border border-gray-300 rounded-[6px] text-sm font-medium outline-none transition-all ${campoDerivado === 'SUBTOTAL'
+                                                    ? 'bg-white text-gray-800 cursor-default'
+                                                    : 'bg-white text-gray-700 focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500'} enabled:hover:border-gray-400 read-only:bg-gray-50`}
                                                 placeholder="0,00"
                                             />
                                         </div>
@@ -5901,7 +5901,7 @@ const DealModal: React.FC<DealModalProps> = ({ isOpen, onClose, initialData, onS
                                     type="date"
                                     value={blocoForm.primeiroVencimento}
                                     onChange={(e) => setBlocoForm(prev => ({ ...prev, primeiroVencimento: e.target.value }))}
-                                    className="w-full h-9 px-3 bg-white border border-gray-200 rounded-[6px] text-sm font-medium text-gray-700 focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500 outline-none transition-all"
+                                    className="w-full h-9 px-3 bg-white border border-gray-300 rounded-[6px] text-sm font-medium text-gray-700 focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500 outline-none transition-all enabled:hover:border-gray-400"
                                 />
                             </div>
                         )}
@@ -5913,7 +5913,7 @@ const DealModal: React.FC<DealModalProps> = ({ isOpen, onClose, initialData, onS
                                 id="bloco-forma"
                                 value={blocoForm.paymentType}
                                 onChange={(e) => setBlocoForm(prev => ({ ...prev, paymentType: e.target.value as typeof prev.paymentType }))}
-                                className="w-full h-9 px-3 bg-white border border-gray-200 rounded-[6px] text-sm font-normal text-gray-700 outline-none focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500 transition-all cursor-pointer"
+                                className="w-full h-9 px-3 bg-white border border-gray-300 rounded-[6px] text-sm font-normal text-gray-700 outline-none focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500 transition-all cursor-pointer enabled:hover:border-gray-400"
                             >
                                 <option value="">Não informada</option>
                                 <option value="PIX">PIX</option>
@@ -5931,7 +5931,7 @@ const DealModal: React.FC<DealModalProps> = ({ isOpen, onClose, initialData, onS
                                 type="text"
                                 value={blocoForm.notes}
                                 onChange={(e) => setBlocoForm(prev => ({ ...prev, notes: e.target.value }))}
-                                className="w-full h-9 px-3 bg-white border border-gray-200 rounded-[6px] text-sm font-normal text-gray-700 focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500 outline-none transition-all"
+                                className="w-full h-9 px-3 bg-white border border-gray-300 rounded-[6px] text-sm font-normal text-gray-700 focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500 outline-none transition-all enabled:hover:border-gray-400"
                                 placeholder="Ex: entrada em dinheiro, parcelas em cheque, nas chaves"
                             />
                         </div>
@@ -6048,7 +6048,7 @@ const DealModal: React.FC<DealModalProps> = ({ isOpen, onClose, initialData, onS
                                         <select
                                             value={generateTarget}
                                             onChange={(e) => setGenerateTarget(e.target.value)}
-                                            className="w-full h-9 px-3 bg-white border border-gray-200 rounded-[6px] text-sm font-medium text-gray-700 outline-none focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500 transition-all cursor-pointer"
+                                            className="w-full h-9 px-3 bg-white border border-gray-300 rounded-[6px] text-sm font-medium text-gray-700 outline-none focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500 transition-all cursor-pointer enabled:hover:border-gray-400"
                                         >
                                             {generateTargets.map(t => (
                                                 <option key={t.id} value={t.id}>
@@ -6181,7 +6181,7 @@ const DealModal: React.FC<DealModalProps> = ({ isOpen, onClose, initialData, onS
                                                     type="date"
                                                     value={generateFirstDueDate}
                                                     onChange={(e) => setGenerateFirstDueDate(e.target.value)}
-                                                    className="w-full h-9 px-3 bg-white border border-gray-200 rounded-[6px] text-sm font-medium text-gray-700 outline-none focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500 transition-all"
+                                                    className="w-full h-9 px-3 bg-white border border-gray-300 rounded-[6px] text-sm font-medium text-gray-700 outline-none focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500 transition-all enabled:hover:border-gray-400"
                                                 />
                                                 <p className="text-xs text-gray-400 mt-1">
                                                     Ancora a série: a 1ª parcela cai exatamente neste dia, e o dia do mês das seguintes passa a ser o dela.

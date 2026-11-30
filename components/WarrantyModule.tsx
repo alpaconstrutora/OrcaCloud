@@ -93,11 +93,11 @@ const STATE_FILTER_OPTIONS: { value: ClaimState | ''; label: string }[] = [
 
 // §16 — escala compacta: 6px em input/select, altura h-9. Os campos deste
 // arquivo estavam em `rounded-xl px-3 py-2`, da escala antiga.
-const FIELD_CLASS = 'w-full h-9 px-3 bg-gray-50 border border-gray-200 rounded-[6px] text-sm focus:outline-none focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500 transition-all disabled:bg-gray-50 disabled:text-gray-400';
+const FIELD_CLASS = 'w-full h-9 px-3 bg-white border border-gray-300 rounded-[6px] text-sm focus:outline-none focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500 transition-all disabled:bg-gray-50 disabled:text-gray-400 enabled:hover:border-gray-400';
 const SELECT_CLASS = `${FIELD_CLASS} appearance-none cursor-pointer`;
 /** Select com ícone-âncora à esquerda (vínculos: empreendimento, obra, cliente). */
 const SELECT_WITH_ICON_CLASS = `${SELECT_CLASS} pl-9`;
-const TEXTAREA_CLASS = 'w-full px-3 py-2 bg-gray-50 border border-gray-200 rounded-[6px] text-sm focus:outline-none focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500 transition-all resize-none';
+const TEXTAREA_CLASS = 'w-full px-3 py-2 bg-white border border-gray-300 rounded-[6px] text-sm focus:outline-none focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500 transition-all resize-none enabled:hover:border-gray-400';
 const LABEL_CLASS = 'block text-xs font-semibold text-slate-500 mb-1';
 
 /**
@@ -1047,7 +1047,7 @@ const WarrantyModule: React.FC<WarrantyModuleProps> = ({
                             value={search}
                             onChange={(e) => setSearch(e.target.value)}
                             placeholder="Buscar por sistema, descrição, cliente ou unidade..."
-                            className="w-full h-9 pl-9 pr-4 bg-gray-50 border border-transparent rounded-[6px] text-sm font-medium focus:bg-white focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500 outline-none transition-all"
+                            className="w-full h-9 pl-9 pr-4 bg-white border border-gray-300 rounded-[6px] text-sm font-medium focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500 outline-none transition-all enabled:hover:border-gray-400"
                         />
                     </div>
 

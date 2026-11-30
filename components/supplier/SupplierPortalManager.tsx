@@ -409,7 +409,7 @@ export const SupplierPortalManager: React.FC<SupplierPortalManagerProps> = ({ or
                       placeholder="Buscar por fornecedor ou e-mail..."
                       value={searchTerm}
                       onChange={(e) => setSearchTerm(e.target.value)}
-                      className="w-full h-9 pl-9 pr-4 bg-white border border-gray-200 rounded-[6px] text-sm font-medium focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500 outline-none transition-all"
+                      className="w-full h-9 pl-9 pr-4 bg-white border border-gray-300 rounded-[6px] text-sm font-medium focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500 outline-none transition-all enabled:hover:border-gray-400"
                     />
                   </div>
 
@@ -546,7 +546,7 @@ export const SupplierPortalManager: React.FC<SupplierPortalManagerProps> = ({ or
                     const supplier = suppliers.find((s) => s.id === e.target.value);
                     setEnableEmail(supplier?.email || '');
                   }}
-                  className="bg-gray-50 border border-gray-200 rounded-[6px] px-3 h-9 text-form-input text-gray-800 focus:outline-none"
+                  className="bg-white border border-gray-300 rounded-[6px] px-3 h-9 text-form-input text-gray-800 focus:outline-none enabled:hover:border-gray-400"
                 >
                   <option value="">Selecione um prestador...</option>
                   {suppliers.map((s) => (
@@ -566,7 +566,7 @@ export const SupplierPortalManager: React.FC<SupplierPortalManagerProps> = ({ or
                   value={enableEmail}
                   onChange={(e) => setEnableEmail(e.target.value)}
                   placeholder="email@fornecedor.com"
-                  className="bg-gray-50 border border-gray-200 rounded-[6px] px-3.5 h-9 text-form-input text-gray-800 focus:outline-none focus:border-orange-500"
+                  className="bg-white border border-gray-300 rounded-[6px] px-3.5 h-9 text-form-input text-gray-800 focus:outline-none focus:border-orange-500 enabled:hover:border-gray-400"
                 />
                 <p className="text-xs text-gray-400 pt-1">
                   É este e-mail que o fornecedor usa para entrar no Portal do Fornecedor.
@@ -617,7 +617,7 @@ export const SupplierPortalManager: React.FC<SupplierPortalManagerProps> = ({ or
                 <select
                   value={tokenOrgOverride}
                   onChange={(e) => setTokenOrgOverride(e.target.value)}
-                  className="bg-gray-50 border border-gray-200 rounded-[6px] px-3 h-9 text-form-input text-gray-800 focus:outline-none"
+                  className="bg-white border border-gray-300 rounded-[6px] px-3 h-9 text-form-input text-gray-800 focus:outline-none enabled:hover:border-gray-400"
                 >
                   <option value="">Selecione a organização...</option>
                   {organizations.map((org) => (

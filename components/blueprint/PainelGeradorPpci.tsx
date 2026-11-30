@@ -59,7 +59,7 @@ export default function PainelGeradorPpci({ g, testId = 'gerador-ppci' }: { g: G
         <div className="grid grid-cols-1 gap-1.5 text-xs text-slate-600" data-testid="ppci-arranjo">
           <label className="flex items-center justify-between gap-2">
             <span>Alimentação da rede</span>
-            <select value={g.arranjo.alimentacao} onChange={(e) => g.arranjo!.onMudar({ alimentacao: e.target.value as AlimentacaoDaRede })} aria-label="Alimentação da rede" className="rounded-md border border-slate-300 bg-white px-2 py-1 text-xs">
+            <select value={g.arranjo.alimentacao} onChange={(e) => g.arranjo!.onMudar({ alimentacao: e.target.value as AlimentacaoDaRede })} aria-label="Alimentação da rede" className="rounded-md border border-gray-300 bg-white px-2 py-1 text-xs enabled:hover:border-gray-400">
               {(['BOMBA', 'GRAVIDADE'] as const).map((x) => (
                 <option key={x} value={x}>
                   {ROTULO_DA_ALIMENTACAO[x]}
@@ -69,7 +69,7 @@ export default function PainelGeradorPpci({ g, testId = 'gerador-ppci' }: { g: G
           </label>
           <label className="flex items-center justify-between gap-2">
             <span>Reserva técnica</span>
-            <select value={g.arranjo.reserva} onChange={(e) => g.arranjo!.onMudar({ reserva: e.target.value as ArranjoDaReserva })} aria-label="Reserva técnica" className="rounded-md border border-slate-300 bg-white px-2 py-1 text-xs">
+            <select value={g.arranjo.reserva} onChange={(e) => g.arranjo!.onMudar({ reserva: e.target.value as ArranjoDaReserva })} aria-label="Reserva técnica" className="rounded-md border border-gray-300 bg-white px-2 py-1 text-xs enabled:hover:border-gray-400">
               {(['PROPRIA', 'PARCELA'] as const).map((x) => (
                 <option key={x} value={x}>
                   {ROTULO_DO_ARRANJO[x]}

@@ -218,7 +218,7 @@ const InvestorModal: React.FC<InvestorModalProps> = ({ isOpen, onClose, onSubmit
                                 <label className="block text-xs font-semibold text-slate-500 mb-1">Código</label>
                                 <input
                                     type="text"
-                                    className="w-full rounded-[6px] border border-gray-300 h-9 text-sm px-3 focus:ring-2 focus:ring-purple-500 outline-none"
+                                    className="w-full rounded-[6px] border border-gray-300 h-9 text-sm px-3 focus:ring-2 focus:ring-purple-500 outline-none bg-white enabled:hover:border-gray-400"
                                     value={formData.code ?? ''}
                                     onChange={(e) => update({ code: e.target.value })}
                                     placeholder="001"
@@ -231,7 +231,7 @@ const InvestorModal: React.FC<InvestorModalProps> = ({ isOpen, onClose, onSubmit
                                 <User className="absolute left-3 top-1/2 -translate-y-1/2 w-5 h-5 text-gray-400" />
                                 <input
                                     type="text"
-                                    className="pl-10 w-full rounded-[6px] border border-gray-300 h-9 text-sm px-3 focus:ring-2 focus:ring-purple-500 outline-none"
+                                    className="pl-10 w-full rounded-[6px] border border-gray-300 h-9 text-sm px-3 focus:ring-2 focus:ring-purple-500 outline-none bg-white enabled:hover:border-gray-400"
                                     value={formData.name}
                                     onChange={(e) => update({ name: e.target.value })}
                                     placeholder="Ex: João da Silva"
@@ -246,7 +246,7 @@ const InvestorModal: React.FC<InvestorModalProps> = ({ isOpen, onClose, onSubmit
                                 <Mail className="absolute left-3 top-1/2 -translate-y-1/2 w-5 h-5 text-gray-400" />
                                 <input
                                     type="email"
-                                    className="pl-10 w-full rounded-[6px] border border-gray-300 h-9 text-sm px-3 focus:ring-2 focus:ring-purple-500 outline-none"
+                                    className="pl-10 w-full rounded-[6px] border border-gray-300 h-9 text-sm px-3 focus:ring-2 focus:ring-purple-500 outline-none bg-white enabled:hover:border-gray-400"
                                     value={formData.email}
                                     onChange={(e) => update({ email: e.target.value })}
                                     placeholder="investidor@exemplo.com"
@@ -262,7 +262,7 @@ const InvestorModal: React.FC<InvestorModalProps> = ({ isOpen, onClose, onSubmit
                                     <FileText className="absolute left-3 top-1/2 -translate-y-1/2 w-5 h-5 text-gray-400" />
                                     <input
                                         type="text"
-                                        className="pl-10 w-full rounded-[6px] border border-gray-300 h-9 text-sm px-3 focus:ring-2 focus:ring-purple-500 outline-none"
+                                        className="pl-10 w-full rounded-[6px] border border-gray-300 h-9 text-sm px-3 focus:ring-2 focus:ring-purple-500 outline-none bg-white enabled:hover:border-gray-400"
                                         value={formData.document}
                                         onChange={(e) => update({ document: e.target.value })}
                                         placeholder="000.000.000-00"
@@ -275,7 +275,7 @@ const InvestorModal: React.FC<InvestorModalProps> = ({ isOpen, onClose, onSubmit
                                     <Phone className="absolute left-3 top-1/2 -translate-y-1/2 w-5 h-5 text-gray-400" />
                                     <input
                                         type="text"
-                                        className="pl-10 w-full rounded-[6px] border border-gray-300 h-9 text-sm px-3 focus:ring-2 focus:ring-purple-500 outline-none"
+                                        className="pl-10 w-full rounded-[6px] border border-gray-300 h-9 text-sm px-3 focus:ring-2 focus:ring-purple-500 outline-none bg-white enabled:hover:border-gray-400"
                                         value={formData.phone}
                                         onChange={(e) => update({ phone: e.target.value })}
                                         placeholder="(00) 00000-0000"
@@ -294,7 +294,7 @@ const InvestorModal: React.FC<InvestorModalProps> = ({ isOpen, onClose, onSubmit
                             <div className="relative">
                                 <Building2 className="absolute left-3 top-1/2 -translate-y-1/2 w-5 h-5 text-gray-400" />
                                 <select
-                                    className="pl-10 w-full rounded-[6px] border border-gray-300 h-9 text-sm px-3 bg-white focus:ring-2 focus:ring-purple-500 outline-none"
+                                    className="pl-10 w-full rounded-[6px] border border-gray-300 h-9 text-sm px-3 bg-white focus:ring-2 focus:ring-purple-500 outline-none enabled:hover:border-gray-400"
                                     value={formData.organization_id || ''}
                                     onChange={(e) => update({ organization_id: e.target.value || undefined })}
                                 >
@@ -368,7 +368,7 @@ const InvestorModal: React.FC<InvestorModalProps> = ({ isOpen, onClose, onSubmit
                                                                 type="number" min="0" max="100" step="0.01"
                                                                 value={participations[project.id]?.ownership_pct ?? ''}
                                                                 onChange={(e) => setParticipationField(project.id, 'ownership_pct', parseFloat(e.target.value) || 0)}
-                                                                className="w-24 px-2 py-1 border border-gray-200 rounded-lg text-form-input focus:outline-none focus:ring-2 focus:ring-purple-500"
+                                                                className="w-24 px-2 py-1 border border-gray-300 rounded-lg text-form-input focus:outline-none focus:ring-2 focus:ring-purple-500 bg-white enabled:hover:border-gray-400"
                                                                 placeholder="0"
                                                             />
                                                         </label>
@@ -377,7 +377,7 @@ const InvestorModal: React.FC<InvestorModalProps> = ({ isOpen, onClose, onSubmit
                                                             <MoneyCentsInput
                                                                 value={participations[project.id]?.committed_amount ?? ''}
                                                                 onChange={(v) => setParticipationField(project.id, 'committed_amount', v === '' ? 0 : Number(v))}
-                                                                className="w-40 px-2 py-1 border border-gray-200 rounded-lg text-form-input focus:outline-none focus:ring-2 focus:ring-purple-500"
+                                                                className="w-40 px-2 py-1 border border-gray-300 rounded-lg text-form-input focus:outline-none focus:ring-2 focus:ring-purple-500 bg-white enabled:hover:border-gray-400"
                                                                 placeholder="0,00"
                                                             />
                                                         </label>

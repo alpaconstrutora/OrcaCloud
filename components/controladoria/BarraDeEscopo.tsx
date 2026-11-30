@@ -27,7 +27,7 @@ const ROTULO = 'block text-xs font-semibold text-slate-500';
 const NAO_SE_APLICA = '__nao_se_aplica';
 // h-9 + rounded-[6px] (§16); anel azul sólido no foco (o de 20% de opacidade não
 // chega a 3:1); valor sempre escuro, também desligado (§32).
-const CAMPO = 'h-9 px-3 bg-white border border-gray-200 rounded-[6px] text-sm text-gray-900 ' +
+const CAMPO = 'h-9 px-3 bg-white border border-gray-300 rounded-[6px] text-sm text-gray-900 enabled:hover:border-gray-400' +
     'focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-blue-500 ' +
     'disabled:bg-gray-50 disabled:border-dashed disabled:border-gray-300 disabled:text-gray-900 disabled:cursor-not-allowed';
 /** Motivo do campo desligado, para o leitor de tela (o `title` cobre o mouse). */
@@ -61,7 +61,7 @@ export const BarraDeEscopo: React.FC<{
                         // Posição numa data (WIP): a data inicial das outras abas aqui leria
                         // como se valesse. Mesma largura do campo de data: a barra não pula.
                         <input id={`${id}-de`} type="text" value="Não se aplica" disabled readOnly
-                            aria-describedby={`${id}-motivo-de`} className={`${CAMPO} w-[9.75rem]`} />
+                            aria-describedby={`${id}-motivo-de`} className={`${CAMPO} w-[9.75rem] disabled:bg-gray-50 read-only:bg-gray-50`} />
                     )}
                 </div>
                 <div className="space-y-1.5">
@@ -94,7 +94,7 @@ export const BarraDeEscopo: React.FC<{
                         disabled={aplica.regime !== null}
                         aria-describedby={aplica.regime !== null ? `${id}-motivo-regime` : undefined}
                         onChange={e => escopo.setRegime(e.target.value as RegimeContabil)}
-                        className={`${CAMPO} pr-8`}>
+                        className={`${CAMPO} pr-8 disabled:bg-gray-50`}>
                         <option value="CAIXA">Caixa</option>
                         <option value="COMPETENCIA">Competência</option>
                         {/* Desligado mostra isto, não o regime das outras abas ("Competência" no
@@ -108,7 +108,7 @@ export const BarraDeEscopo: React.FC<{
                     <select id={`${id}-obra`} value={aplica.obra === null ? escopo.obraId : NAO_SE_APLICA} disabled={aplica.obra !== null}
                         aria-describedby={aplica.obra !== null ? `${id}-motivo-obra` : undefined}
                         onChange={e => escopo.setObra(e.target.value)}
-                        className={`${CAMPO} pr-8 w-full sm:w-auto sm:max-w-[220px] truncate`}>
+                        className={`${CAMPO} pr-8 w-full sm:w-auto sm:max-w-[220px] truncate disabled:bg-gray-50`}>
                         <option value="">Todas as obras</option>
                         {aplica.obra !== null && <option value={NAO_SE_APLICA}>Não se aplica</option>}
                         {escopo.obras.map(o => (

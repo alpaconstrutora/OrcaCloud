@@ -82,7 +82,7 @@ const ReportsTab: React.FC<Props> = ({
                             <select
                                 value={uploadCategory}
                                 onChange={e => onUploadCategoryChange(e.target.value as ReportCategory)}
-                                className="px-2 py-1.5 border border-gray-200 rounded-lg text-form-input focus:outline-none focus:ring-2 focus:ring-blue-500"
+                                className="px-2 py-1.5 border border-gray-300 rounded-lg text-form-input focus:outline-none focus:ring-2 focus:ring-blue-500 bg-white enabled:hover:border-gray-400"
                             >
                                 {CATEGORIES.map(([cat, label]) => (
                                     <option key={cat} value={cat}>{label}</option>

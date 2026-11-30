@@ -15,7 +15,7 @@ interface Props {
   onHip: (h: HipotesesDosMateriais) => void;
 }
 
-const campo = 'rounded-md border border-slate-300 bg-white px-2 py-1 text-xs tabular-nums';
+const campo = 'rounded-md border border-gray-300 bg-white px-2 py-1 text-xs tabular-nums enabled:hover:border-gray-400';
 const qtd = (v: number, un: string) => (un === 'un' ? String(Math.round(v)) : v.toLocaleString('pt-BR', { minimumFractionDigits: 2, maximumFractionDigits: 2 }));
 
 const ROTULOS: Record<keyof HipotesesDosMateriais, string> = {

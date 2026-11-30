@@ -444,7 +444,7 @@ const ImovibCapexForm: React.FC<ImovibCapexFormProps> = ({ study, onDataChanged 
                                                 value={custo}
                                                 onChange={(v) => setBlockCosts(prev => ({ ...prev, [block.id]: v === '' ? 0 : Number(v) }))}
                                                 onBlur={() => saveBlockEconomia(block, 'construction_cost_sqm', blockCosts[block.id])}
-                                                className="w-32 h-9 px-3 bg-white border border-slate-200 rounded-[6px] focus:border-indigo-500 focus:ring-2 focus:ring-indigo-200 outline-none text-sm font-medium text-slate-800 text-right"
+                                                className="w-32 h-9 px-3 bg-white border border-gray-300 rounded-[6px] focus:border-indigo-500 focus:ring-2 focus:ring-indigo-200 outline-none text-sm font-medium text-slate-800 text-right enabled:hover:border-gray-400"
                                             />
                                             <span className="text-slate-500">/m²</span>
                                         </label>
@@ -454,7 +454,7 @@ const ImovibCapexForm: React.FC<ImovibCapexFormProps> = ({ study, onDataChanged 
                                                 value={blockPrices[block.id] ?? block.sales_price_sqm ?? 0}
                                                 onChange={(v) => setBlockPrices(prev => ({ ...prev, [block.id]: v === '' ? 0 : Number(v) }))}
                                                 onBlur={() => saveBlockEconomia(block, 'sales_price_sqm', blockPrices[block.id])}
-                                                className="w-32 h-9 px-3 bg-white border border-slate-200 rounded-[6px] focus:border-indigo-500 focus:ring-2 focus:ring-indigo-200 outline-none text-sm font-medium text-slate-800 text-right"
+                                                className="w-32 h-9 px-3 bg-white border border-gray-300 rounded-[6px] focus:border-indigo-500 focus:ring-2 focus:ring-indigo-200 outline-none text-sm font-medium text-slate-800 text-right enabled:hover:border-gray-400"
                                             />
                                             <span className="text-slate-500">/m²</span>
                                         </label>
@@ -498,7 +498,7 @@ const ImovibCapexForm: React.FC<ImovibCapexFormProps> = ({ study, onDataChanged 
                                                     if (custoComum == null) return;
                                                     void salvarEstudo({ common_area_cost_sqm: custoComum }).then(ok => { if (ok) setCustoComum(null); });
                                                 }}
-                                                className="w-32 h-9 px-3 bg-white border border-slate-200 rounded-[6px] focus:border-indigo-500 focus:ring-2 focus:ring-indigo-200 outline-none text-sm font-medium text-slate-800 text-right"
+                                                className="w-32 h-9 px-3 bg-white border border-gray-300 rounded-[6px] focus:border-indigo-500 focus:ring-2 focus:ring-indigo-200 outline-none text-sm font-medium text-slate-800 text-right enabled:hover:border-gray-400"
                                             />
                                             <span className="text-slate-500">/m²</span>
                                         </label>
@@ -543,7 +543,7 @@ const ImovibCapexForm: React.FC<ImovibCapexFormProps> = ({ study, onDataChanged 
                                         value={simplifiedAreaSqm || ''}
                                         onChange={(e) => setSimplifiedAreaSqm(parseFloat(e.target.value) || 0)}
                                         onBlur={() => saveSimplifiedFields(simplifiedCostSqm, simplifiedAreaSqm)}
-                                        className="w-full h-9 bg-white border border-slate-200 focus:border-indigo-500 focus:ring-2 focus:ring-indigo-100 outline-none rounded-[6px] px-3 text-sm font-medium text-slate-800 transition-all pr-14"
+                                        className="w-full h-9 bg-white border border-gray-300 focus:border-indigo-500 focus:ring-2 focus:ring-indigo-100 outline-none rounded-[6px] px-3 text-sm font-medium text-slate-800 transition-all pr-14 enabled:hover:border-gray-400"
                                     />
                                     <span className="absolute right-3 top-1/2 -translate-y-1/2 text-slate-400 font-medium text-sm">m²</span>
                                 </div>
@@ -574,7 +574,7 @@ const ImovibCapexForm: React.FC<ImovibCapexFormProps> = ({ study, onDataChanged 
                                         value={simplifiedCostSqm || ''}
                                         onChange={(v) => setSimplifiedCostSqm(v === '' ? 0 : Number(v))}
                                         onBlur={() => saveSimplifiedFields(simplifiedCostSqm, simplifiedAreaSqm)}
-                                        className="w-full h-9 bg-white border border-slate-200 focus:border-indigo-500 focus:ring-2 focus:ring-indigo-100 outline-none rounded-[6px] pl-9 pr-3 text-sm font-medium text-slate-800 transition-all"
+                                        className="w-full h-9 bg-white border border-gray-300 focus:border-indigo-500 focus:ring-2 focus:ring-indigo-100 outline-none rounded-[6px] pl-9 pr-3 text-sm font-medium text-slate-800 transition-all enabled:hover:border-gray-400"
                                     />
                                 </div>
                             </div>
@@ -807,7 +807,7 @@ const ImovibCapexForm: React.FC<ImovibCapexFormProps> = ({ study, onDataChanged 
                                                         }}
                                                         placeholder="Nome da nova rubrica"
                                                         aria-label={`Nome da nova rubrica em ${category}`}
-                                                        className="h-9 flex-1 min-w-[200px] px-3 bg-white border border-slate-200 rounded-[6px] text-sm text-slate-800 focus:border-indigo-500 focus:ring-2 focus:ring-indigo-100 outline-none"
+                                                        className="h-9 flex-1 min-w-[200px] px-3 bg-white border border-gray-300 rounded-[6px] text-sm text-slate-800 focus:border-indigo-500 focus:ring-2 focus:ring-indigo-100 outline-none enabled:hover:border-gray-400"
                                                     />
                                                     <button
                                                         type="button"

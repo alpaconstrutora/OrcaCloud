@@ -478,7 +478,7 @@ function HistoricoTab() {
                         value={filtroStatus}
                         onChange={e => setFiltroStatus(e.target.value)}
                         aria-label="Filtrar pela situação"
-                        className="h-9 px-3 bg-white border border-gray-200 rounded-[6px] text-sm text-gray-900 focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500 outline-none"
+                        className="h-9 px-3 bg-white border border-gray-300 rounded-[6px] text-sm text-gray-900 focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500 outline-none enabled:hover:border-gray-400"
                     >
                         <option value="">Todas as situações</option>
                         <option value="sent">Enviados</option>

@@ -50,7 +50,7 @@ interface TipologiaDoDecorado {
   areaPrivativa?: { min: number; max: number } | null;
 }
 
-const inputCls = 'w-full h-9 px-3 bg-white border border-gray-200 rounded-[6px] text-sm font-normal text-gray-900 outline-none focus:border-blue-500 focus:ring-2 focus:ring-blue-500/20 transition-all';
+const inputCls = 'w-full h-9 px-3 bg-white border border-gray-300 rounded-[6px] text-sm font-normal text-gray-900 outline-none focus:border-blue-500 focus:ring-2 focus:ring-blue-500/20 transition-all enabled:hover:border-gray-400';
 const rotuloCls = 'text-xs font-semibold text-slate-500';
 const SUGESTOES_DE_AMBIENTE = ['Sala', 'Sala de estar e jantar', 'Cozinha', 'Suíte', 'Dormitório', 'Banheiro', 'Lavabo', 'Varanda', 'Varanda gourmet', 'Área de serviço', 'Escritório'];
 const plural = (n: number, um: string, varios: string) => (n === 1 ? `1 ${um}` : `${n} ${varios}`);

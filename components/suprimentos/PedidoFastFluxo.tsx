@@ -317,7 +317,7 @@ const PedidoFastFluxo: React.FC<Props> = ({ fonte, obras, chaveUltimaObra = 'ped
                                     <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-gray-400" />
                                     <input id="pedido-fast-busca-obra" type="search" value={busca} onChange={e => setBusca(e.target.value)}
                                         placeholder="Nome da obra"
-                                        className="w-full h-11 sm:h-9 pl-9 pr-3 bg-white border border-gray-200 rounded-[6px] text-sm text-gray-900 placeholder:text-gray-400 focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500 outline-none" />
+                                        className="w-full h-11 sm:h-9 pl-9 pr-3 bg-white border border-gray-300 rounded-[6px] text-sm text-gray-900 placeholder:text-gray-400 focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500 outline-none enabled:hover:border-gray-400" />
                                 </div>
                             </div>
                         )}

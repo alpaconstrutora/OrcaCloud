@@ -18,7 +18,7 @@ const ROTULO_STATUS_ORCAMENTO: Record<string, { rotulo: string; cor: string }> =
   RECUSADO: { rotulo: 'Recusado', cor: 'text-red-700' },
 };
 
-const CAMPO = 'w-full h-11 bg-white border border-slate-300 rounded-[6px] px-3 text-form-input text-slate-900 placeholder:text-slate-400 outline-none focus:border-blue-600 focus:ring-blue-600';
+const CAMPO = 'w-full h-11 bg-white border border-gray-300 rounded-[6px] px-3 text-form-input text-slate-900 placeholder:text-slate-400 outline-none focus:border-blue-600 focus:ring-blue-600 enabled:hover:border-gray-400';
 
 const ProClientesLista: React.FC<ProClientesListaProps> = ({ userId, onBack }) => {
   const confirm = useConfirm();
@@ -250,7 +250,7 @@ const ProClientesLista: React.FC<ProClientesListaProps> = ({ userId, onBack }) =
                 placeholder="Ex.: portão azul, cachorro no quintal"
                 value={observacoes}
                 onChange={(e) => setObservacoes(e.target.value)}
-                className="w-full bg-white border border-slate-300 rounded-[6px] px-3 py-2.5 text-form-input text-slate-900 placeholder:text-slate-400 outline-none focus:border-blue-600 focus:ring-blue-600 resize-none"
+                className="w-full bg-white border border-gray-300 rounded-[6px] px-3 py-2.5 text-form-input text-slate-900 placeholder:text-slate-400 outline-none focus:border-blue-600 focus:ring-blue-600 resize-none enabled:hover:border-gray-400"
               />
             </div>
           </div>

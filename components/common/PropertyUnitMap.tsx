@@ -346,7 +346,7 @@ const PropertyUnitMap: React.FC<PropertyUnitMapProps> = ({
                             value={selectedBlock}
                             onChange={e => setSelectedBlock(e.target.value)}
                             aria-label="Torre"
-                            className="flex-1 min-w-0 h-10 px-3 bg-white border border-gray-200 rounded-xl text-sm text-gray-800 focus:outline-none focus:ring-2 focus:ring-indigo-500/20 focus:border-indigo-500"
+                            className="flex-1 min-w-0 h-10 px-3 bg-white border border-gray-300 rounded-xl text-sm text-gray-800 focus:outline-none focus:ring-2 focus:ring-indigo-500/20 focus:border-indigo-500 enabled:hover:border-gray-400"
                         >
                             <option value="all">Todas as torres</option>
                             {blocks.map(b => <option key={b} value={b}>{rotuloTorre(b)}</option>)}

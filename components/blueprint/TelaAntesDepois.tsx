@@ -40,7 +40,7 @@ export default function TelaAntesDepois({ model, quant, levelId, niveis, onSelec
       <div className="flex flex-wrap items-center gap-3 text-sm text-slate-700">
         <label className="flex items-center gap-2 text-xs font-medium text-slate-600">
           Pavimento
-          <select value={nivel ?? ''} onChange={(e) => setNivel(e.target.value || null)} aria-label="Pavimento do antes e depois" className="h-8 rounded-[6px] border border-slate-300 bg-white px-1.5 text-xs text-slate-800">
+          <select value={nivel ?? ''} onChange={(e) => setNivel(e.target.value || null)} aria-label="Pavimento do antes e depois" className="h-8 rounded-[6px] border border-gray-300 bg-white px-1.5 text-xs text-slate-800 enabled:hover:border-gray-400">
             {niveis.map((n) => (
               <option key={n.id} value={n.id}>{n.nome}</option>
             ))}

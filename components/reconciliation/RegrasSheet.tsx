@@ -67,7 +67,7 @@ const VAZIO: Formulario = {
 };
 
 const label = 'text-xs font-semibold text-slate-500';
-const field = 'w-full h-9 px-3 bg-white border border-gray-200 rounded-[6px] text-sm text-gray-900 outline-none focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500 disabled:opacity-50';
+const field = 'w-full h-9 px-3 bg-white border border-gray-300 rounded-[6px] text-sm text-gray-900 outline-none focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500 disabled:opacity-50 enabled:hover:border-gray-400';
 
 const RegrasSheet: React.FC<Props> = ({
     open, onClose, organizationId, selectedAccountId, regras, categories,
@@ -305,7 +305,7 @@ const RegrasSheet: React.FC<Props> = ({
                                     onChange={e => { if (e.target.value) void gravarFiltros(organizationId, { excluded_categories: [...excluidas, e.target.value] }); }}
                                     disabled={gravandoExcluidas}
                                     title={gravandoExcluidas ? 'Salvando a lista…' : undefined}
-                                    className={field.replace('w-full ', 'w-56 ')}
+                                    className={field.replace('w-full ', 'w-56 disabled:bg-gray-50')}
                                 >
                                     <option value="">Adicionar categoria…</option>
                                     {categories.filter(c => !excluidas.some(x => x.toLowerCase() === c.toLowerCase()))
@@ -391,7 +391,7 @@ const RegrasSheet: React.FC<Props> = ({
                                 <div className="space-y-1.5 col-span-2">
                                     <label htmlFor="regra-nome" className={label}>Nome da regra</label>
                                     <input id="regra-nome" value={form.name} onChange={e => setForm({ ...form, name: e.target.value })}
-                                        placeholder="Ex.: Tarifas bancárias" disabled={salvando} className={field} />
+                                        placeholder="Ex.: Tarifas bancárias" disabled={salvando} className={`${field} disabled:bg-gray-50`} />
                                 </div>
                                 {form.avancada ? (
                                     <div className="space-y-1.5 col-span-2">
@@ -404,12 +404,12 @@ const RegrasSheet: React.FC<Props> = ({
                                         <div className="space-y-1.5">
                                             <label htmlFor="regra-contem" className={label}>Descrição contém</label>
                                             <input id="regra-contem" value={form.contem} onChange={e => { setForm({ ...form, contem: e.target.value }); setTeste(null); }}
-                                                placeholder="Ex.: TARIFA, IOF, ENERGISA" disabled={salvando} className={field} />
+                                                placeholder="Ex.: TARIFA, IOF, ENERGISA" disabled={salvando} className={`${field} disabled:bg-gray-50`} />
                                         </div>
                                         <div className="space-y-1.5">
                                             <label htmlFor="regra-direcao" className={label}>Direção</label>
                                             <select id="regra-direcao" value={form.direcao} onChange={e => { setForm({ ...form, direcao: e.target.value as Formulario['direcao'] }); setTeste(null); }}
-                                                disabled={salvando} className={field}>
+                                                disabled={salvando} className={`${field} disabled:bg-gray-50`}>
                                                 <option value="">Entradas e saídas</option>
                                                 <option value="CREDIT">Só entradas</option>
                                                 <option value="DEBIT">Só saídas</option>
@@ -450,7 +450,7 @@ const RegrasSheet: React.FC<Props> = ({
                             <div className="grid grid-cols-2 gap-x-6 gap-y-4">
                                 <div className="space-y-1.5">
                                     <label htmlFor="regra-categoria" className={label}>Categoria</label>
-                                    <select id="regra-categoria" value={form.category} onChange={e => setForm({ ...form, category: e.target.value })} disabled={salvando} className={field}>
+                                    <select id="regra-categoria" value={form.category} onChange={e => setForm({ ...form, category: e.target.value })} disabled={salvando} className={`${field} disabled:bg-gray-50`}>
                                         <option value="">Não definir</option>
                                         {form.category && !categories.includes(form.category) && <option value={form.category}>{form.category}</option>}
                                         {categories.map(c => <option key={c} value={c}>{c}</option>)}

@@ -133,8 +133,8 @@ const escapeHtml = (v: string) => v.replace(/&/g, '&amp;').replace(/</g, '&lt;')
 type CampoDeTexto = 'assunto' | 'corpo' | 'textoWa';
 
 const ROTULO = 'block text-xs font-semibold text-slate-500';
-const CAMPO = 'w-full px-3 h-9 bg-white border border-gray-200 rounded-[6px] text-sm text-gray-900 placeholder:text-gray-400 focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500 outline-none transition-all disabled:bg-slate-50 disabled:cursor-not-allowed';
-const AREA = 'w-full px-3 py-2 bg-white border border-gray-200 rounded-[6px] text-sm text-gray-900 placeholder:text-gray-400 focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500 outline-none transition-all resize-y disabled:bg-slate-50 disabled:cursor-not-allowed';
+const CAMPO = 'w-full px-3 h-9 bg-white border border-gray-300 rounded-[6px] text-sm text-gray-900 placeholder:text-gray-400 focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500 outline-none transition-all disabled:bg-slate-50 disabled:cursor-not-allowed enabled:hover:border-gray-400';
+const AREA = 'w-full px-3 py-2 bg-white border border-gray-300 rounded-[6px] text-sm text-gray-900 placeholder:text-gray-400 focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500 outline-none transition-all resize-y disabled:bg-slate-50 disabled:cursor-not-allowed enabled:hover:border-gray-400';
 const OPCAO = 'inline-flex items-center gap-2 text-sm text-gray-700 cursor-pointer';
 
 const HORAS = Array.from({ length: 24 }, (_, h) => h);

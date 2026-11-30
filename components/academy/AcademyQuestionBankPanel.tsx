@@ -15,9 +15,9 @@ import type {
  * `correta` chegue ao navegador dele.
  */
 
-const inputCls = 'w-full px-3 h-9 bg-white border border-gray-200 rounded-[6px] text-sm font-normal outline-none focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500 transition-all';
+const inputCls = 'w-full px-3 h-9 bg-white border border-gray-300 rounded-[6px] text-sm font-normal outline-none focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500 transition-all enabled:hover:border-gray-400';
 // Área de texto não leva h-9: mantém a altura de várias linhas.
-const inputClsArea = 'w-full px-3 py-2 bg-white border border-gray-200 rounded-[6px] text-sm font-normal outline-none focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500 transition-all';
+const inputClsArea = 'w-full px-3 py-2 bg-white border border-gray-300 rounded-[6px] text-sm font-normal outline-none focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500 transition-all enabled:hover:border-gray-400';
 
 const TIPOS: Array<{ id: AcademyQuestionTipo; label: string }> = [
     { id: 'MULTIPLA_ESCOLHA',  label: 'Múltipla escolha (uma correta)' },
@@ -217,7 +217,7 @@ const AcademyQuestionBankPanel: React.FC<Props> = ({
                             <select
                                 value={provaAtiva ?? ''}
                                 onChange={e => setProvaAtiva(e.target.value)}
-                                className="h-9 px-3 bg-white border border-gray-200 rounded-[6px] text-sm font-normal outline-none"
+                                className="h-9 px-3 bg-white border border-gray-300 rounded-[6px] text-sm font-normal outline-none enabled:hover:border-gray-400"
                             >
                                 {provas.map(p => <option key={p.id} value={p.id}>{p.titulo}</option>)}
                             </select>
@@ -243,7 +243,7 @@ const AcademyQuestionBankPanel: React.FC<Props> = ({
                                 value={prova.titulo}
                                 onChange={e => salvarProva('titulo', e.target.value)}
                                 disabled={somenteLeitura}
-                                className={inputCls}
+                                className={`${inputCls} disabled:bg-gray-50`}
                             />
                         </div>
                         <div className="space-y-1.5">
@@ -253,7 +253,7 @@ const AcademyQuestionBankPanel: React.FC<Props> = ({
                                 value={prova.nota_minima}
                                 onChange={e => salvarProva('nota_minima', parseFloat(e.target.value) || 0)}
                                 disabled={somenteLeitura}
-                                className={inputCls}
+                                className={`${inputCls} disabled:bg-gray-50`}
                             />
                         </div>
                         <div className="space-y-1.5">
@@ -263,7 +263,7 @@ const AcademyQuestionBankPanel: React.FC<Props> = ({
                                 value={prova.tentativas_max}
                                 onChange={e => salvarProva('tentativas_max', parseInt(e.target.value) || 1)}
                                 disabled={somenteLeitura}
-                                className={inputCls}
+                                className={`${inputCls} disabled:bg-gray-50`}
                             />
                         </div>
                         <div className="space-y-1.5">
@@ -274,7 +274,7 @@ const AcademyQuestionBankPanel: React.FC<Props> = ({
                                 placeholder="todas"
                                 onChange={e => salvarProva('qtd_questoes', e.target.value ? parseInt(e.target.value) : undefined)}
                                 disabled={somenteLeitura}
-                                className={inputCls}
+                                className={`${inputCls} disabled:bg-gray-50`}
                             />
                         </div>
                         <div className="space-y-1.5">
@@ -285,7 +285,7 @@ const AcademyQuestionBankPanel: React.FC<Props> = ({
                                 placeholder="sem limite"
                                 onChange={e => salvarProva('tempo_limite_minutos', e.target.value ? parseInt(e.target.value) : undefined)}
                                 disabled={somenteLeitura}
-                                className={inputCls}
+                                className={`${inputCls} disabled:bg-gray-50`}
                             />
                         </div>
                         <div className="md:col-span-2 flex items-end gap-4 pb-2">
@@ -369,7 +369,7 @@ const AcademyQuestionBankPanel: React.FC<Props> = ({
                                         opcoes: p.opcoes.map((x, idx) => idx === i ? { ...x, texto: e.target.value } : x),
                                     }))}
                                     disabled={nova.tipo === 'VERDADEIRO_FALSO'}
-                                    className={inputCls}
+                                    className={`${inputCls} disabled:bg-gray-50`}
                                     placeholder={`Alternativa ${i + 1}`}
                                 />
                                 {nova.tipo !== 'VERDADEIRO_FALSO' && nova.opcoes.length > 2 && (

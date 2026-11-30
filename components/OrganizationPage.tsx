@@ -32,7 +32,7 @@ interface OrganizationPageProps {
 }
 
 // §30 — rótulo 6px acima do campo; campos h-9 na escala compacta (§16).
-const inputCls = 'w-full px-3 h-9 bg-gray-50 border border-gray-100 rounded-[6px] text-sm text-gray-900 focus:bg-white focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500 outline-none transition-all placeholder-gray-400';
+const inputCls = 'w-full px-3 h-9 bg-white border border-gray-300 rounded-[6px] text-sm text-gray-900 focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500 outline-none transition-all placeholder-gray-400 enabled:hover:border-gray-400';
 const labelCls = 'text-xs font-semibold text-slate-500';
 
 const Field: React.FC<{ label: string; className?: string; children: React.ReactNode }> = ({ label, className = '', children }) => (

@@ -22,7 +22,7 @@ interface Props {
 const m = (mm: number) => (mm / 1000).toFixed(2).replace('.', ',');
 
 export default function PainelRodapes({ nomeDoPavimento, pecas, sugestao, hipoteses, onHipoteses, onLancar, onAceitarTodos, onLimparSugeridos, onSelecionar }: Props) {
-  const campo = 'h-8 rounded-[6px] border border-slate-300 bg-white px-2 text-xs text-slate-800';
+  const campo = 'h-8 rounded-[6px] border border-gray-300 bg-white px-2 text-xs text-slate-800 enabled:hover:border-gray-400';
   const porAmbiente = new Map<string, { nome: string; sugestoes: SugestaoDeRodape[]; metros: number }>();
   for (const s of sugestao.sugestoes) {
     const atual = porAmbiente.get(s.spaceId) ?? { nome: s.nomeDoAmbiente, sugestoes: [], metros: 0 };

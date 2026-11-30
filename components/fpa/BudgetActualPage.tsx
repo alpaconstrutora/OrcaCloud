@@ -108,7 +108,7 @@ export const BudgetActualPage: React.FC<BudgetActualPageProps> = ({ organization
           <select 
             value={year}
             onChange={(e) => setYear(Number(e.target.value))}
-            className="border-2 border-slate-200 rounded-lg px-3 py-1.5 text-sm font-bold focus:border-indigo-500 outline-none"
+            className="border-2 border-gray-300 rounded-lg px-3 py-1.5 text-sm font-bold focus:border-indigo-500 outline-none bg-white enabled:hover:border-gray-400"
           >
             {[2024, 2025, 2026, 2027].map(y => (
               <option key={y} value={y}>{y}</option>

@@ -395,7 +395,7 @@ export default function PainelEsquadrias({
                 value={mmParaCm(toleranciaMm)}
                 onChange={(e) => onTolerancia?.(cmParaMm(Number(e.target.value) || 0))}
                 aria-label="Tolerância para unificar tipos (cm)"
-                className="w-16 rounded-md border border-slate-300 px-2 py-1 text-right text-xs text-slate-800"
+                className="w-16 rounded-md border border-gray-300 px-2 py-1 text-right text-xs text-slate-800 bg-white enabled:hover:border-gray-400"
               />
               cm
             </label>
@@ -406,7 +406,7 @@ export default function PainelEsquadrias({
                   value={mirarCatalogo ? 'CATALOGO' : 'DESENHO'}
                   onChange={(e) => onMirarCatalogo(e.target.value === 'CATALOGO')}
                   aria-label="Medida alvo da unificação"
-                  className="rounded-md border border-slate-300 px-2 py-1 text-xs"
+                  className="rounded-md border border-gray-300 px-2 py-1 text-xs bg-white enabled:hover:border-gray-400"
                 >
                   <option value="DESENHO">a medida do desenho</option>
                   <option value="CATALOGO">a medida de catálogo</option>

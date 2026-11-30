@@ -380,14 +380,14 @@ const LaborEmployeeSalaryHistory: React.FC<LaborEmployeeSalaryHistoryProps> = ({
                                 placeholder="Buscar por motivo, cargo, valor ou observação..."
                                 value={searchTerm}
                                 onChange={e => setSearchTerm(e.target.value)}
-                                className="w-full h-9 pl-9 pr-4 bg-white border border-gray-200 rounded-[6px] text-sm font-medium focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500 outline-none transition-all"
+                                className="w-full h-9 pl-9 pr-4 bg-white border border-gray-300 rounded-[6px] text-sm font-medium focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500 outline-none transition-all enabled:hover:border-gray-400"
                             />
                         </div>
 
                         <select
                             value={typeFilter}
                             onChange={e => setTypeFilter(e.target.value)}
-                            className="h-9 text-sm font-normal text-gray-700 bg-white border border-gray-200 rounded-[6px] px-3 outline-none focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500 transition-all"
+                            className="h-9 text-sm font-normal text-gray-700 bg-white border border-gray-300 rounded-[6px] px-3 outline-none focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500 transition-all enabled:hover:border-gray-400"
                         >
                             <option value="all">Todos os motivos</option>
                             {(Object.keys(SALARY_CHANGE_LABELS) as SalaryChangeType[]).map(t => (

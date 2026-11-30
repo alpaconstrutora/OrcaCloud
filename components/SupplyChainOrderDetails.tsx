@@ -1146,7 +1146,7 @@ const SupplyChainOrderDetails: React.FC<SupplyChainOrderDetailsProps> = ({ order
     // `colunasDeDado` em vez de repetir um bloco fixo por coluna, que é o que
     // permite esconder e reordenar coluna sem tocar no JSX.
     // §7: `font-medium` só em valor financeiro; o resto é `font-normal`.
-    const inputDaCelula = 'border border-gray-300 rounded-[6px] px-2 py-1 text-sm outline-none focus:ring-2';
+    const inputDaCelula = 'border border-gray-300 rounded-[6px] px-2 py-1 text-sm outline-none focus:ring-2 bg-white enabled:hover:border-gray-400';
     const renderCelulaDoItem = (key: string, item: PurchaseOrderItem, idx: number): React.ReactNode => {
         // O fornecedor entra em edição também, mas só as células do par cotado
         // viram <input> para ele; as demais continuam texto.
@@ -1444,7 +1444,7 @@ const SupplyChainOrderDetails: React.FC<SupplyChainOrderDetailsProps> = ({ order
                                 <input
                                     type="text"
                                     placeholder="Buscar por código ou descrição..."
-                                    className="w-full h-9 pl-9 pr-4 bg-white border border-gray-200 rounded-[6px] text-sm font-medium focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500 outline-none transition-all"
+                                    className="w-full h-9 pl-9 pr-4 bg-white border border-gray-300 rounded-[6px] text-sm font-medium focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500 outline-none transition-all enabled:hover:border-gray-400"
                                     value={buscaItens}
                                     onChange={e => setBuscaItens(e.target.value)}
                                 />
@@ -2139,7 +2139,7 @@ const SupplyChainOrderDetails: React.FC<SupplyChainOrderDetailsProps> = ({ order
                                                     max={hojeLocal()}
                                                     disabled={!situacao.pode || registrandoRetirada}
                                                     onChange={e => setDataRetirada(e.target.value)}
-                                                    className={`h-9 w-full lg:w-48 rounded-[6px] border border-gray-200 bg-white px-3 text-sm font-normal text-gray-900 outline-none focus:ring-2 disabled:bg-gray-50 ${A.ring}`}
+                                                    className={`h-9 w-full lg:w-48 rounded-[6px] border border-gray-300 bg-white px-3 text-sm font-normal text-gray-900 outline-none focus:ring-2 disabled:bg-gray-50 ${A.ring} enabled:hover:border-gray-400`}
                                                 />
                                             </div>
                                             <button
@@ -2361,7 +2361,7 @@ const SupplyChainOrderDetails: React.FC<SupplyChainOrderDetailsProps> = ({ order
                                                     value={respostasFornecedor[d.id] || ''}
                                                     onChange={e => setRespostasFornecedor(prev => ({ ...prev, [d.id]: e.target.value }))}
                                                     onKeyDown={e => { if (e.key === 'Enter') handleResponderDivergencia(d.id); }}
-                                                    className={`flex-1 h-9 text-sm rounded-[6px] border border-gray-200 px-3 outline-none focus:ring-2 bg-white ${A.ring}`}
+                                                    className={`flex-1 h-9 text-sm rounded-[6px] border border-gray-300 px-3 outline-none focus:ring-2 bg-white ${A.ring} enabled:hover:border-gray-400`}
                                                 />
                                                 <button
                                                     onClick={() => handleResponderDivergencia(d.id)}
@@ -2380,7 +2380,7 @@ const SupplyChainOrderDetails: React.FC<SupplyChainOrderDetailsProps> = ({ order
                                                     placeholder="Observação da resolução (opcional)"
                                                     value={resolutionInputs[d.id] || ''}
                                                     onChange={e => setResolutionInputs(prev => ({ ...prev, [d.id]: e.target.value }))}
-                                                    className="w-full text-form-input rounded-[6px] border border-gray-200 px-3 h-9 outline-none focus:ring-2 focus:ring-amber-300 bg-white"
+                                                    className="w-full text-form-input rounded-[6px] border border-gray-300 px-3 h-9 outline-none focus:ring-2 focus:ring-amber-300 bg-white enabled:hover:border-gray-400"
                                                 />
                                                 <div className="flex gap-2">
                                                     {(['Resolvida', 'Aceita', 'Devolvida'] as DiscrepancyStatus[]).map(s => (

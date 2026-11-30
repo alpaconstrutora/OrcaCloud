@@ -51,7 +51,7 @@ export default function PainelReferenciasExternas({ referencias, onMudar, carreg
           step={chave === 'rotacaoDeg' ? 1 : 100}
           aria-label={`${rotulo} — ${r.nome}`}
           onChange={(e) => mudar(r.arquivoId, { [chave]: Number(e.target.value) || 0 })}
-          className="w-24 rounded-md border border-slate-300 px-2 py-1 text-right text-xs text-slate-800"
+          className="w-24 rounded-md border border-gray-300 px-2 py-1 text-right text-xs text-slate-800 bg-white enabled:hover:border-gray-400"
         />
         <span className="w-6 text-slate-400">{unidade}</span>
       </span>

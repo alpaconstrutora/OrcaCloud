@@ -139,7 +139,7 @@ export default function PainelRoteiroPerimetrico({ roteiro, memorial, onNomear, 
               value={memorial}
               rows={6}
               aria-label="Memorial descritivo convencional"
-              className="w-full rounded-md border border-slate-200 bg-slate-50 px-2 py-1.5 font-mono text-[11px] leading-relaxed text-slate-700"
+              className="w-full rounded-md border border-gray-300 bg-white px-2 py-1.5 font-mono text-[11px] leading-relaxed text-slate-700 enabled:hover:border-gray-400 read-only:bg-gray-50"
             />
           </div>
         </>

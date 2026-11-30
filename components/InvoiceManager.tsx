@@ -77,8 +77,8 @@ function renderInvoiceCell(
                     value={invoice.orderId || ""}
                     onChange={(e) => handleLinkOrder(invoice.id, e.target.value)}
                     className={`text-sm font-normal px-2 py-1 rounded border transition-all appearance-none cursor-pointer ${
-                        linkedOrder ? 'text-gray-900 bg-gray-50 border-gray-100' : 'text-gray-400 bg-white border-dashed border-gray-200'
-                    }`}
+                        linkedOrder ? 'text-gray-900 bg-white border-gray-300' : 'text-gray-400 bg-white border-dashed border-gray-300'
+                    } enabled:hover:border-gray-400`}
                 >
                     <option value="">Sem vínculo</option>
                     {orders.map(order => (
@@ -301,7 +301,7 @@ const InvoiceManager: React.FC<InvoiceManagerProps> = ({ supplier, portalToken }
                     <select
                         value={selectedOrderId}
                         onChange={(e) => setSelectedOrderId(e.target.value)}
-                        className="h-9 bg-gray-50 border border-gray-200 rounded-[6px] px-3 text-sm font-medium text-gray-600 focus:outline-none focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500 cursor-pointer"
+                        className="h-9 bg-white border border-gray-300 rounded-[6px] px-3 text-sm font-medium text-gray-600 focus:outline-none focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500 cursor-pointer enabled:hover:border-gray-400"
                     >
                         <option value="">Nenhum pedido</option>
                         {orders.map(order => (
@@ -351,7 +351,7 @@ const InvoiceManager: React.FC<InvoiceManagerProps> = ({ supplier, portalToken }
                                 placeholder="Buscar por nome do arquivo..."
                                 value={searchTerm}
                                 onChange={(e) => setSearchTerm(e.target.value)}
-                                className="w-full h-9 pl-9 pr-4 bg-white border border-gray-200 rounded-[6px] text-sm font-medium focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500 outline-none transition-all"
+                                className="w-full h-9 pl-9 pr-4 bg-white border border-gray-300 rounded-[6px] text-sm font-medium focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500 outline-none transition-all enabled:hover:border-gray-400"
                             />
                         </div>
 
@@ -470,7 +470,7 @@ const InvoiceManager: React.FC<InvoiceManagerProps> = ({ supplier, portalToken }
                                         <select
                                             value={invoice.orderId || ""}
                                             onChange={(e) => handleLinkOrder(invoice.id, e.target.value)}
-                                            className="text-sm font-normal bg-gray-50 border border-gray-100 rounded px-2 py-1 text-gray-700 cursor-pointer"
+                                            className="text-sm font-normal bg-white border border-gray-300 rounded px-2 py-1 text-gray-700 cursor-pointer enabled:hover:border-gray-400"
                                         >
                                             <option value="">Nenhum</option>
                                             {orders.map(order => (

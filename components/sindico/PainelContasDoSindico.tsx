@@ -19,7 +19,7 @@ import { motivoNaoSalvaConta, type ContaDoCondominio } from '../../utils/finance
  */
 
 const ROTULO = 'text-xs font-semibold text-slate-500';
-const CAMPO = 'w-full h-10 px-3 bg-white border border-gray-200 rounded-[6px] text-sm text-gray-900 placeholder:text-gray-400 focus:outline-none focus:ring-2 focus:ring-[#E1553C]/20 focus:border-[#E1553C]';
+const CAMPO = 'w-full h-10 px-3 bg-white border border-gray-300 rounded-[6px] text-sm text-gray-900 placeholder:text-gray-400 focus:outline-none focus:ring-2 focus:ring-[#E1553C]/20 focus:border-[#E1553C] enabled:hover:border-gray-400';
 const MOTIVO_GATEWAY = 'A conta do Asaas muda pela configuração do Asaas, não por aqui.';
 
 const ROTULO_TIPO: Record<ContaDoCondominio['tipo'], string> = { banco: 'Banco', caixa: 'Caixa', gateway: 'Asaas' };

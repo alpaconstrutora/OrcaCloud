@@ -18,7 +18,7 @@ interface Props {
 }
 
 const ATUAL = 'atual';
-const CAMPO = 'h-9 px-3 bg-white border border-gray-200 rounded-[6px] text-sm text-slate-800 focus:outline-none focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500';
+const CAMPO = 'h-9 px-3 bg-white border border-gray-300 rounded-[6px] text-sm text-slate-800 focus:outline-none focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500 enabled:hover:border-gray-400';
 
 const fmt = (v: number | string | null, unidade: string): string => {
     if (v == null) return '—';

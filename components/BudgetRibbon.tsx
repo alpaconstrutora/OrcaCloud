@@ -302,7 +302,7 @@ export default function BudgetRibbon(p: BudgetRibbonProps) {
                   value={p.bdi}
                   disabled={p.isLocked}
                   onChange={(e) => p.onBdi(Number(e.target.value))}
-                  className="w-16 h-6 rounded-[4px] border border-gray-200 bg-white text-center text-sm font-medium text-gray-900 focus:ring-2 focus:ring-blue-500 outline-none disabled:bg-gray-50 disabled:cursor-not-allowed"
+                  className="w-16 h-6 rounded-[4px] border border-gray-300 bg-white text-center text-sm font-medium text-gray-900 focus:ring-2 focus:ring-blue-500 outline-none disabled:bg-gray-50 disabled:cursor-not-allowed enabled:hover:border-gray-400"
                 />
               </label>
             </GrupoDoRibbon>

@@ -62,7 +62,7 @@ export const InvestmentSimulator: React.FC<{
             <div className="max-w-xs space-y-1.5">
                 <label htmlFor="simulador-aporte" className="block text-xs font-semibold text-slate-500">Valor do aporte (R$)</label>
                 <MoneyCentsInput id="simulador-aporte" value={aporte} onChange={v => setAporte(Number(v) || 0)}
-                    className="w-full px-3 h-9 border border-gray-200 rounded-[6px] text-sm focus:outline-none focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500" />
+                    className="w-full px-3 h-9 border border-gray-300 rounded-[6px] text-sm focus:outline-none focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500 bg-white enabled:hover:border-gray-400" />
                 {abaixoDoTicket && <p className="text-xs text-amber-700">Abaixo do ticket mínimo de {fmtBRL(ticketMinimo!)}.</p>}
             </div>
             <dl className="grid grid-cols-1 sm:grid-cols-3 gap-4 text-sm">

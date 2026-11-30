@@ -15,7 +15,7 @@ interface ImovibCronogramaTabProps {
     setCampo: (campo: keyof ImovibStudy, valor: unknown) => void;
 }
 
-const CAMPO = 'h-9 w-full px-3 bg-white border border-gray-200 rounded-[6px] text-sm font-medium text-slate-700 outline-none focus:border-indigo-500 focus:ring-2 focus:ring-indigo-500/20 transition-all';
+const CAMPO = 'h-9 w-full px-3 bg-white border border-gray-300 rounded-[6px] text-sm font-medium text-slate-700 outline-none focus:border-indigo-500 focus:ring-2 focus:ring-indigo-500/20 transition-all enabled:hover:border-gray-400';
 
 /**
  * Sub-aba Cronograma de Premissas (item 5.1 do plano

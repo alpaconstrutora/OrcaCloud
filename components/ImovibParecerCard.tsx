@@ -18,7 +18,7 @@ interface Props {
     onDataChanged: () => void;
 }
 
-const CAMPO = 'h-9 w-full px-3 bg-white border border-gray-200 rounded-[6px] text-sm text-slate-800 focus:outline-none focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500';
+const CAMPO = 'h-9 w-full px-3 bg-white border border-gray-300 rounded-[6px] text-sm text-slate-800 focus:outline-none focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500 enabled:hover:border-gray-400';
 const fmtBRL = (v: number) => new Intl.NumberFormat('pt-BR', { style: 'currency', currency: 'BRL', maximumFractionDigits: 0 }).format(v);
 const fmt = (v: number | null, unidade: CriterioDoParecer['unidade']) =>
     v == null ? '—' : unidade === 'R$' ? fmtBRL(v) : `${v.toLocaleString('pt-BR', { maximumFractionDigits: 2 })}${unidade}`;
@@ -61,7 +61,7 @@ function CampoDoMinimo({ rotulo, valor, padrao, onCommit, desligado, motivo }: {
                     const novo = texto.trim() === '' ? null : Number(texto);
                     if (novo !== (valor ?? null) && (novo == null || Number.isFinite(novo))) onCommit(novo);
                 }}
-                className={CAMPO}
+                className={`${CAMPO} disabled:bg-gray-50`}
             />
         </div>
     );
@@ -177,7 +177,7 @@ const ImovibParecerCard: React.FC<Props> = ({ study, resultado, indicadores, onD
                 <div className="space-y-1.5">
                     <label htmlFor="imovib-parecer-escolha" className="text-xs font-semibold text-slate-500">Parecer</label>
                     <select id="imovib-parecer-escolha" value={parecer} disabled={!pode} title={!pode ? motivoRo : undefined}
-                        onChange={e => setParecer(e.target.value as Parecer | '')} className={`${CAMPO} cursor-pointer`}>
+                        onChange={e => setParecer(e.target.value as Parecer | '')} className={`${CAMPO} cursor-pointer disabled:bg-gray-50`}>
                         <option value="">Não registrado</option>
                         {(Object.keys(ROTULO_DO_PARECER) as Parecer[]).map(p => <option key={p} value={p}>{ROTULO_DO_PARECER[p]}</option>)}
                     </select>
@@ -186,7 +186,7 @@ const ImovibParecerCard: React.FC<Props> = ({ study, resultado, indicadores, onD
                     <label htmlFor="imovib-parecer-justificativa" className="text-xs font-semibold text-slate-500">Justificativa</label>
                     <textarea id="imovib-parecer-justificativa" rows={2} value={justificativa} disabled={!pode} title={!pode ? motivoRo : undefined}
                         onChange={e => setJustificativa(e.target.value)}
-                        className="w-full px-3 py-2 bg-white border border-gray-200 rounded-[6px] text-sm text-slate-800 focus:outline-none focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500 resize-none" />
+                        className="w-full px-3 py-2 bg-white border border-gray-300 rounded-[6px] text-sm text-slate-800 focus:outline-none focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500 resize-none enabled:hover:border-gray-400 disabled:bg-gray-50" />
                 </div>
                 <div className="md:col-span-3 flex flex-wrap items-center justify-between gap-3">
                     <span className="text-xs text-slate-600">

@@ -57,7 +57,7 @@ const COLUMNS: StandardTableColumn[] = [
     { key: 'assinatura', label: 'Assinatura', sortable: true, width: 170 },
 ];
 
-const inputCls = 'w-full h-9 px-3 bg-gray-50 border border-gray-100 rounded-[6px] text-sm font-medium focus:outline-none focus:ring-2 focus:ring-blue-500/10 focus:border-blue-500 transition-all';
+const inputCls = 'w-full h-9 px-3 bg-white border border-gray-300 rounded-[6px] text-sm font-medium focus:outline-none focus:ring-2 focus:ring-blue-500/10 focus:border-blue-500 transition-all enabled:hover:border-gray-400';
 
 /**
  * Versões de documento de um contrato OU de um aditivo, em TABELA
@@ -385,7 +385,7 @@ const DocumentVersionsPanel: React.FC<Props> = ({
                         <label className="text-xs font-semibold text-slate-500">O que mudou nesta versão</label>
                         <textarea rows={3} value={novaNota} onChange={e => setNovaNota(e.target.value)}
                             placeholder="Opcional"
-                            className="w-full px-3 py-2 bg-gray-50 border border-gray-100 rounded-[6px] text-sm font-medium focus:outline-none focus:ring-2 focus:ring-blue-500/10 focus:border-blue-500 transition-all resize-none" />
+                            className="w-full px-3 py-2 bg-white border border-gray-300 rounded-[6px] text-sm font-medium focus:outline-none focus:ring-2 focus:ring-blue-500/10 focus:border-blue-500 transition-all resize-none enabled:hover:border-gray-400" />
                     </div>
                 </SheetPanel>
                 <SheetFooter>
@@ -419,7 +419,7 @@ const DocumentVersionsPanel: React.FC<Props> = ({
                     <div className="space-y-1.5">
                         <label className="text-xs font-semibold text-slate-500">O que mudou nesta versão</label>
                         <textarea rows={3} value={editNota} onChange={e => setEditNota(e.target.value)}
-                            className="w-full px-3 py-2 bg-gray-50 border border-gray-100 rounded-[6px] text-sm font-medium focus:outline-none focus:ring-2 focus:ring-blue-500/10 focus:border-blue-500 transition-all resize-none" />
+                            className="w-full px-3 py-2 bg-white border border-gray-300 rounded-[6px] text-sm font-medium focus:outline-none focus:ring-2 focus:ring-blue-500/10 focus:border-blue-500 transition-all resize-none enabled:hover:border-gray-400" />
                     </div>
                 </SheetPanel>
                 <SheetFooter>

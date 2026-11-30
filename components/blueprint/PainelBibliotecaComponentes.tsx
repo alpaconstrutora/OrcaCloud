@@ -56,14 +56,14 @@ export default function PainelBibliotecaComponentes({ ativo, onEscolher, semPavi
             onChange={(e) => setBusca(e.target.value)}
             placeholder="Buscar: sofá, cama, pia…"
             aria-label="Buscar na biblioteca de componentes"
-            className="h-8 w-full rounded-[6px] border border-slate-200 bg-white pl-7 pr-2 text-sm text-slate-800 outline-none transition-all focus:border-blue-500 focus:ring-2 focus:ring-blue-500/20"
+            className="h-8 w-full rounded-[6px] border border-gray-300 bg-white pl-7 pr-2 text-sm text-slate-800 outline-none transition-all focus:border-blue-500 focus:ring-2 focus:ring-blue-500/20 enabled:hover:border-gray-400"
           />
         </label>
         <select
           value={familia}
           onChange={(e) => setFamilia(e.target.value as FamiliaDeComponente | 'CONJUNTOS' | '')}
           aria-label="Família"
-          className="h-8 rounded-[6px] border border-slate-200 bg-white px-2 text-sm text-slate-800 outline-none transition-all focus:border-blue-500 focus:ring-2 focus:ring-blue-500/20"
+          className="h-8 rounded-[6px] border border-gray-300 bg-white px-2 text-sm text-slate-800 outline-none transition-all focus:border-blue-500 focus:ring-2 focus:ring-blue-500/20 enabled:hover:border-gray-400"
         >
           <option value="">Todas</option>
           {familias.map((f) => (

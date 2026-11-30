@@ -121,7 +121,7 @@ const ConferenciaForm: React.FC<Props> = ({ fonte, pedido, saldo, onCancelar, on
                                 <label htmlFor={idCampo} className="block text-xs font-semibold text-slate-500">Quantidade recebida</label>
                                 <input id={idCampo} type="text" inputMode="decimal" value={l.recebida}
                                     onChange={e => mudar(i, { recebida: e.target.value })}
-                                    className="w-full h-9 px-3 bg-white border border-gray-200 rounded-[6px] text-sm text-gray-900 tabular-nums placeholder:text-gray-400" />
+                                    className="w-full h-9 px-3 bg-white border border-gray-300 rounded-[6px] text-sm text-gray-900 tabular-nums placeholder:text-gray-400 enabled:hover:border-gray-400" />
                             </div>
                             {falta && (
                                 <fieldset className="space-y-1.5">
@@ -142,7 +142,7 @@ const ConferenciaForm: React.FC<Props> = ({ fonte, pedido, saldo, onCancelar, on
                                     {l.falta !== 'depois' && (
                                         <input type="text" value={l.obs} onChange={e => mudar(i, { obs: e.target.value })} maxLength={500}
                                             aria-label={`Observação do item ${i + 1}`} placeholder="Observação (opcional)"
-                                            className="w-full h-9 px-3 bg-white border border-gray-200 rounded-[6px] text-sm text-gray-900 placeholder:text-gray-400" />
+                                            className="w-full h-9 px-3 bg-white border border-gray-300 rounded-[6px] text-sm text-gray-900 placeholder:text-gray-400 enabled:hover:border-gray-400" />
                                     )}
                                 </fieldset>
                             )}
@@ -174,7 +174,7 @@ const ConferenciaForm: React.FC<Props> = ({ fonte, pedido, saldo, onCancelar, on
                 <div className="space-y-1.5">
                     <label htmlFor="receber-notas" className="block text-xs font-semibold text-slate-500">Observação (opcional)</label>
                     <textarea id="receber-notas" rows={2} value={notas} onChange={e => setNotas(e.target.value)} maxLength={2000}
-                        className="w-full px-3 py-2 bg-white border border-gray-200 rounded-[6px] text-sm text-gray-900 placeholder:text-gray-400 resize-none" />
+                        className="w-full px-3 py-2 bg-white border border-gray-300 rounded-[6px] text-sm text-gray-900 placeholder:text-gray-400 resize-none enabled:hover:border-gray-400" />
                 </div>
             </div>
 

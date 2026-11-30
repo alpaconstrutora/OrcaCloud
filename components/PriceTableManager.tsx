@@ -129,7 +129,7 @@ const PriceInput: React.FC<{ value: number; onCommit: (v: number) => void }> = (
             onFocus={() => { setFocused(true); setDraft(value ? String(value) : ''); }}
             onChange={e => setDraft(e.target.value)}
             onBlur={() => { setFocused(false); onCommit(parsePrice(draft)); }}
-            className="w-36 text-right text-sm font-normal px-2 py-1 rounded border border-gray-200 bg-gray-50 outline-none focus:border-blue-400 focus:bg-white transition-all"
+            className="w-36 text-right text-sm font-normal px-2 py-1 rounded border border-gray-300 bg-white outline-none focus:border-blue-400 transition-all enabled:hover:border-gray-400"
         />
     );
 };
@@ -853,21 +853,21 @@ export const PriceTableManager: React.FC<Props> = ({ organizationId, buildingId,
                                     <input
                                         type="number" step="0.01" placeholder="Ex: 5 ou -3"
                                         value={percent} onChange={e => setPercent(e.target.value)}
-                                        className="px-3 h-9 border border-gray-200 rounded-[6px] text-sm font-bold outline-none focus:border-blue-400 w-40"
+                                        className="px-3 h-9 border border-gray-300 rounded-[6px] text-sm font-bold outline-none focus:border-blue-400 w-40 bg-white enabled:hover:border-gray-400"
                                     />
                                     <span className="text-xs text-gray-400 font-medium">% sobre o preço de cada unidade nesta versão</span>
                                 </div>
                             ) : (
                                 <div className="flex flex-wrap items-center gap-2">
                                     <select value={indexName} onChange={e => setIndexName(e.target.value as IndexName)}
-                                        className="px-3 h-9 border border-gray-200 rounded-[6px] text-sm font-bold outline-none focus:border-blue-400">
+                                        className="px-3 h-9 border border-gray-300 rounded-[6px] text-sm font-bold outline-none focus:border-blue-400 bg-white enabled:hover:border-gray-400">
                                         {INDEX_NAMES.map(n => <option key={n} value={n}>{n}</option>)}
                                     </select>
                                     <input type="month" value={baseMonth} onChange={e => setBaseMonth(e.target.value)}
-                                        className="px-3 h-9 border border-gray-200 rounded-[6px] text-sm font-bold outline-none focus:border-blue-400" />
+                                        className="px-3 h-9 border border-gray-300 rounded-[6px] text-sm font-bold outline-none focus:border-blue-400 bg-white enabled:hover:border-gray-400" />
                                     <span className="text-xs text-gray-400 font-medium">até</span>
                                     <input type="month" value={targetMonth} onChange={e => setTargetMonth(e.target.value)}
-                                        className="px-3 h-9 border border-gray-200 rounded-[6px] text-sm font-bold outline-none focus:border-blue-400" />
+                                        className="px-3 h-9 border border-gray-300 rounded-[6px] text-sm font-bold outline-none focus:border-blue-400 bg-white enabled:hover:border-gray-400" />
                                 </div>
                             )}
 
@@ -900,7 +900,7 @@ export const PriceTableManager: React.FC<Props> = ({ organizationId, buildingId,
                                 placeholder="Buscar por unidade ou status..."
                                 value={searchTerm}
                                 onChange={e => setSearchTerm(e.target.value)}
-                                className="w-full h-9 pl-9 pr-4 bg-white border border-gray-200 rounded-[6px] text-sm font-medium focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500 outline-none transition-all"
+                                className="w-full h-9 pl-9 pr-4 bg-white border border-gray-300 rounded-[6px] text-sm font-medium focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500 outline-none transition-all enabled:hover:border-gray-400"
                             />
                         </div>
                         <div className="flex items-center h-9 bg-white px-1 rounded-[10px] border border-gray-100 gap-1 shrink-0">

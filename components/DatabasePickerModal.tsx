@@ -188,7 +188,7 @@ const DatabasePickerModal: React.FC<DatabasePickerModalProps> = ({ isOpen, onClo
                             <input
                                 type="text"
                                 placeholder="Ex: 98546"
-                                className="w-full rounded-[6px] border border-gray-200 h-9 px-3 text-sm focus:ring-2 focus:ring-blue-500 outline-none transition-all"
+                                className="w-full rounded-[6px] border border-gray-300 h-9 px-3 text-sm focus:ring-2 focus:ring-blue-500 outline-none transition-all bg-white enabled:hover:border-gray-400"
                                 value={searchCode}
                                 onChange={(e) => setSearchCode(e.target.value)}
                             />
@@ -196,7 +196,7 @@ const DatabasePickerModal: React.FC<DatabasePickerModalProps> = ({ isOpen, onClo
                         <div className="col-span-2">
                             <label className="block text-xs font-semibold text-slate-500 mb-1">Tipo</label>
                             <select
-                                className="w-full rounded-[6px] border border-gray-200 h-9 px-3 text-sm focus:ring-2 focus:ring-blue-500 outline-none transition-all bg-white"
+                                className="w-full rounded-[6px] border border-gray-300 h-9 px-3 text-sm focus:ring-2 focus:ring-blue-500 outline-none transition-all bg-white enabled:hover:border-gray-400"
                                 value={searchType}
                                 onChange={(e) => setSearchType(e.target.value)}
                             >
@@ -208,7 +208,7 @@ const DatabasePickerModal: React.FC<DatabasePickerModalProps> = ({ isOpen, onClo
                         <div className="col-span-2">
                             <label className="block text-xs font-semibold text-slate-500 mb-1">Natureza</label>
                             <select
-                                className="w-full rounded-[6px] border border-gray-200 h-9 px-3 text-sm focus:ring-2 focus:ring-blue-500 outline-none transition-all bg-white"
+                                className="w-full rounded-[6px] border border-gray-300 h-9 px-3 text-sm focus:ring-2 focus:ring-blue-500 outline-none transition-all bg-white enabled:hover:border-gray-400"
                                 value={searchNature}
                                 onChange={(e) => setSearchNature(e.target.value)}
                             >
@@ -221,7 +221,7 @@ const DatabasePickerModal: React.FC<DatabasePickerModalProps> = ({ isOpen, onClo
                         <div className="col-span-2">
                             <label className="block text-xs font-semibold text-slate-500 mb-1">Grupo</label>
                             <select
-                                className="w-full rounded-[6px] border border-gray-200 h-9 px-3 text-sm focus:ring-2 focus:ring-blue-500 outline-none transition-all bg-white"
+                                className="w-full rounded-[6px] border border-gray-300 h-9 px-3 text-sm focus:ring-2 focus:ring-blue-500 outline-none transition-all bg-white enabled:hover:border-gray-400"
                                 value={searchGroup}
                                 onChange={(e) => setSearchGroup(e.target.value)}
                             >
@@ -240,13 +240,13 @@ const DatabasePickerModal: React.FC<DatabasePickerModalProps> = ({ isOpen, onClo
                                         autoFocus
                                         type="text"
                                         placeholder="Buscar por descrição..."
-                                        className="w-full pl-9 pr-4 h-9 bg-white border border-gray-200 rounded-[6px] text-sm focus:ring-2 focus:ring-blue-500 outline-none transition-all"
+                                        className="w-full pl-9 pr-4 h-9 bg-white border border-gray-300 rounded-[6px] text-sm focus:ring-2 focus:ring-blue-500 outline-none transition-all enabled:hover:border-gray-400"
                                         value={searchTerm}
                                         onChange={(e) => setSearchTerm(e.target.value)}
                                     />
                                 </div>
                                 <select
-                                    className="rounded-[6px] border border-gray-200 px-3 h-9 text-form-input font-bold focus:ring-2 focus:ring-blue-500 outline-none transition-all bg-gray-50 text-gray-600 cursor-pointer min-w-[100px]"
+                                    className="rounded-[6px] border border-gray-300 px-3 h-9 text-form-input font-bold focus:ring-2 focus:ring-blue-500 outline-none transition-all bg-white text-gray-600 cursor-pointer min-w-[100px] enabled:hover:border-gray-400"
                                     value={searchScope}
                                     onChange={(e) => setSearchScope(e.target.value as any)}
                                 >
@@ -255,7 +255,7 @@ const DatabasePickerModal: React.FC<DatabasePickerModalProps> = ({ isOpen, onClo
                                     <option value="both">Ambos</option>
                                 </select>
                                 <select
-                                    className="rounded-[6px] border border-gray-200 px-3 h-9 text-form-input font-bold focus:ring-2 focus:ring-blue-500 outline-none transition-all bg-blue-50 text-blue-700 border-blue-100 cursor-pointer min-w-[100px]"
+                                    className="rounded-[6px] border border-gray-300 px-3 h-9 text-form-input font-bold focus:ring-2 focus:ring-blue-500 outline-none transition-all bg-blue-50 text-blue-700 border-blue-100 cursor-pointer min-w-[100px]"
                                     value={searchMode}
                                     onChange={(e) => setSearchMode(e.target.value as any)}
                                 >

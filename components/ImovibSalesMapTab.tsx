@@ -553,21 +553,21 @@ const ImovibSalesMapTab: React.FC<ImovibSalesMapTabProps> = ({ study, onDataChan
                             case 'position_type': return (
                                 <select aria-label={`Posição — ${inst.name}`} value={inst.position_type} disabled={!pode} title={!pode ? motivo : undefined}
                                     onChange={e => handleInlineUpdate(inst.id, 'position_type', e.target.value)}
-                                    className="text-sm font-normal bg-gray-50 border border-gray-100 rounded-[6px] px-2 py-1 text-gray-900 focus:outline-none focus:border-blue-400 cursor-pointer disabled:cursor-not-allowed">
+                                    className="text-sm font-normal bg-white border border-gray-300 rounded-[6px] px-2 py-1 text-gray-900 focus:outline-none focus:border-blue-400 cursor-pointer disabled:cursor-not-allowed enabled:hover:border-gray-400 disabled:bg-gray-50">
                                     {POSITION_OPTIONS.map(o => <option key={o} value={o}>{o}</option>)}
                                 </select>
                             );
                             case 'sun_orientation': return (
                                 <select aria-label={`Sol — ${inst.name}`} value={inst.sun_orientation} disabled={!pode} title={!pode ? motivo : undefined}
                                     onChange={e => handleInlineUpdate(inst.id, 'sun_orientation', e.target.value)}
-                                    className="text-sm font-normal bg-gray-50 border border-gray-100 rounded-[6px] px-2 py-1 text-gray-900 focus:outline-none focus:border-blue-400 cursor-pointer disabled:cursor-not-allowed">
+                                    className="text-sm font-normal bg-white border border-gray-300 rounded-[6px] px-2 py-1 text-gray-900 focus:outline-none focus:border-blue-400 cursor-pointer disabled:cursor-not-allowed enabled:hover:border-gray-400 disabled:bg-gray-50">
                                     {SUN_OPTIONS.map(o => <option key={o} value={o}>{o}</option>)}
                                 </select>
                             );
                             case 'status': return (
                                 <select aria-label={`Status — ${inst.name}`} value={inst.status} disabled={!pode} title={!pode ? motivo : undefined}
                                     onChange={e => handleInlineUpdate(inst.id, 'status', e.target.value)}
-                                    className={`text-sm font-normal bg-gray-50 border border-gray-100 rounded-[6px] px-2 py-1 focus:outline-none focus:border-blue-400 cursor-pointer disabled:cursor-not-allowed ${STATUS_COLORS[inst.status] || 'text-gray-700'}`}>
+                                    className={`text-sm font-normal bg-white border border-gray-300 rounded-[6px] px-2 py-1 focus:outline-none focus:border-blue-400 cursor-pointer disabled:cursor-not-allowed ${STATUS_COLORS[inst.status] || 'text-gray-700'} enabled:hover:border-gray-400 disabled:bg-gray-50`}>
                                     {STATUS_OPTIONS.map(o => <option key={o} value={o}>{o}</option>)}
                                 </select>
                             );

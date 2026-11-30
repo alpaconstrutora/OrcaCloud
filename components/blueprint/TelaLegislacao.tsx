@@ -137,13 +137,13 @@ export default function TelaLegislacao({ resultados, regrasDaOrganizacao, nomeDo
           toolbarTop={<TabsBar tabs={abas} value={aba} onChange={(id) => setAba(id as Aba)} bare />}
           filters={
             <>
-              <select value={filtro} onChange={(e) => setFiltro(e.target.value as FiltroDeEstado)} aria-label="Filtrar por estado" className="h-9 rounded-[6px] border border-slate-300 bg-white px-2 text-sm">
+              <select value={filtro} onChange={(e) => setFiltro(e.target.value as FiltroDeEstado)} aria-label="Filtrar por estado" className="h-9 rounded-[6px] border border-gray-300 bg-white px-2 text-sm enabled:hover:border-gray-400">
                 <option value="TODOS">Todos os estados</option>
                 <option value="VIOLADA">Violadas</option>
                 <option value="CONFORME">Conformes</option>
                 <option value="NAO_AVALIADA">Não avaliadas</option>
               </select>
-              <select value={fonte} onChange={(e) => setFonte(e.target.value)} aria-label="Filtrar por fonte" className="h-9 rounded-[6px] border border-slate-300 bg-white px-2 text-sm">
+              <select value={fonte} onChange={(e) => setFonte(e.target.value)} aria-label="Filtrar por fonte" className="h-9 rounded-[6px] border border-gray-300 bg-white px-2 text-sm enabled:hover:border-gray-400">
                 <option value="">Todas as fontes</option>
                 {fontes.map((f) => (
                   <option key={f} value={f}>{f}</option>
@@ -260,7 +260,7 @@ function Regras({
       setSalvando(false);
     }
   };
-  const campo = 'h-9 rounded-[6px] border border-slate-300 bg-white px-2 text-sm';
+  const campo = 'h-9 rounded-[6px] border border-gray-300 bg-white px-2 text-sm enabled:hover:border-gray-400';
   return (
     <>
       <StandardTable<Regra & { semente: boolean }>

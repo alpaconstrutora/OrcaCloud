@@ -105,7 +105,7 @@ const ImovibEstruturaJuridicaCard: React.FC<Props> = ({ study, formData, setCamp
                         id="imovib-veiculo"
                         value={formData.legal_vehicle ?? ''}
                         onChange={(e) => setCampo('legal_vehicle', e.target.value || null)}
-                        className="h-9 w-full px-3 bg-white border border-gray-200 rounded-[6px] text-sm font-medium text-slate-700 outline-none focus:border-indigo-500 focus:ring-2 focus:ring-indigo-500/20 transition-all cursor-pointer"
+                        className="h-9 w-full px-3 bg-white border border-gray-300 rounded-[6px] text-sm font-medium text-slate-700 outline-none focus:border-indigo-500 focus:ring-2 focus:ring-indigo-500/20 transition-all cursor-pointer enabled:hover:border-gray-400"
                     >
                         <option value="">Não informado</option>
                         {VEICULOS.map(v => <option key={v.valor} value={v.valor}>{v.rotulo}</option>)}

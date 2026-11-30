@@ -54,9 +54,9 @@ const ORIGEM_LABELS: Record<CandidateOrigem, string> = {
     CATHO: 'Catho', INFOJOBS: 'InfoJobs', OUTROS: 'Outros',
 };
 
-const inputCls = 'w-full px-3 h-9 bg-slate-50 border border-slate-200 rounded-[6px] text-sm font-medium outline-none focus:ring-2 focus:ring-indigo-100 focus:border-indigo-300 transition-all';
+const inputCls = 'w-full px-3 h-9 bg-white border border-gray-300 rounded-[6px] text-sm font-medium outline-none focus:ring-2 focus:ring-indigo-100 focus:border-indigo-300 transition-all enabled:hover:border-gray-400';
 // Área de texto não leva h-9: mantém a altura de várias linhas.
-const inputClsArea = 'w-full px-3 py-2.5 bg-slate-50 border border-slate-200 rounded-[6px] text-sm font-medium outline-none focus:ring-2 focus:ring-indigo-100 focus:border-indigo-300 transition-all';
+const inputClsArea = 'w-full px-3 py-2.5 bg-white border border-gray-300 rounded-[6px] text-sm font-medium outline-none focus:ring-2 focus:ring-indigo-100 focus:border-indigo-300 transition-all enabled:hover:border-gray-400';
 const InputGroup: React.FC<{ label: string; children: React.ReactNode }> = ({ label, children }) => (
     <div className="space-y-1.5">
         <label className="text-xs font-semibold text-slate-500">{label}</label>
@@ -570,7 +570,7 @@ const CandidatePanel: React.FC<CandidatePanelProps> = ({ candidate, orgId, onClo
                         <p className="text-xs font-black text-slate-400 uppercase tracking-widest">Nova Anotação</p>
                         <textarea value={newNote} onChange={e => setNewNote(e.target.value)} className={inputClsArea + ' resize-none h-20'} placeholder="Registre interação, feedback, observação..." />
                         <div className="flex items-center gap-2">
-                            <input type="number" min="0" max="10" step="0.5" value={newNota ?? ''} onChange={e => setNewNota(parseFloat(e.target.value) || undefined)} className="w-24 px-3 h-9 bg-slate-50 border border-slate-200 rounded-[6px] text-sm text-center outline-none" placeholder="Nota" />
+                            <input type="number" min="0" max="10" step="0.5" value={newNota ?? ''} onChange={e => setNewNota(parseFloat(e.target.value) || undefined)} className="w-24 px-3 h-9 bg-white border border-gray-300 rounded-[6px] text-sm text-center outline-none enabled:hover:border-gray-400" placeholder="Nota" />
                             <button onClick={handleAddNote} disabled={savingNote || !newNote.trim()}
                                 className="flex items-center gap-2 flex-1 justify-center px-4 py-2 bg-indigo-600 text-white rounded-xl font-bold text-sm hover:bg-indigo-700 disabled:opacity-50">
                                 {savingNote ? <Loader2 className="w-4 h-4 animate-spin" /> : <MessageSquare className="w-4 h-4" />}
@@ -737,7 +737,7 @@ const LaborATS: React.FC<LaborATSProps> = ({ orgId, projects = [], organizations
             >
                 {view === 'kanban' && (
                     <select value={selectedJobId} onChange={e => setSelectedJobId(e.target.value)}
-                        className="h-9 pl-3 pr-8 min-w-[180px] bg-gray-50 border border-gray-200 rounded-[6px] text-sm font-medium focus:outline-none focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500 transition-all cursor-pointer">
+                        className="h-9 pl-3 pr-8 min-w-[180px] bg-white border border-gray-300 rounded-[6px] text-sm font-medium focus:outline-none focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500 transition-all cursor-pointer enabled:hover:border-gray-400">
                         <option value="">Todas as vagas</option>
                         {activeJobs.map(j => <option key={j.id} value={j.id}>{j.titulo}</option>)}
                     </select>
@@ -745,7 +745,7 @@ const LaborATS: React.FC<LaborATSProps> = ({ orgId, projects = [], organizations
                 <div className="relative">
                     <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-gray-400" />
                     <input value={search} onChange={e => setSearch(e.target.value)} placeholder="Buscar..."
-                        className="h-9 pl-9 pr-4 w-44 bg-white border border-gray-200 rounded-[6px] text-sm font-medium focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500 outline-none transition-all" />
+                        className="h-9 pl-9 pr-4 w-44 bg-white border border-gray-300 rounded-[6px] text-sm font-medium focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500 outline-none transition-all enabled:hover:border-gray-400" />
                 </div>
                 <button onClick={() => view === 'jobs' ? (setEditingJob(null), setShowJobForm(true)) : setShowAddCandidate(true)}
                     className="flex items-center gap-1.5 h-9 px-3.5 bg-blue-600 text-white rounded-[6px] hover:bg-blue-700 font-medium text-[13px] transition-all active:scale-95 shrink-0">

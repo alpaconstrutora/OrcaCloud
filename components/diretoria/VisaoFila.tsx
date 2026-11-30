@@ -84,7 +84,7 @@ export const VisaoFila: React.FC = () => {
                         <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-gray-400" aria-hidden="true" />
                         <input type="search" value={busca} onChange={e => setBusca(e.target.value)} aria-label="Buscar na fila"
                             placeholder="Buscar por tipo, conta, responsável…"
-                            className="w-full h-9 pl-9 pr-4 bg-white border border-gray-200 rounded-[6px] text-sm font-medium text-gray-900 placeholder:text-gray-400 focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500 outline-none transition-all" />
+                            className="w-full h-9 pl-9 pr-4 bg-white border border-gray-300 rounded-[6px] text-sm font-medium text-gray-900 placeholder:text-gray-400 focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500 outline-none transition-all enabled:hover:border-gray-400" />
                     </div>
                     <FilterPopover<FiltroArea> label="Área" value={area} onChange={setArea} options={OPCOES_AREA} />
                     <FilterPopover<TipoExcecao | ''> label="Tipo" value={tipo} onChange={setTipo} options={opcoesTipo} />

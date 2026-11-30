@@ -237,7 +237,7 @@ const PortalOpportunities: React.FC<Props> = ({ opportunities: recebidas, invest
                                                                             value={valores[o.id] ?? ''}
                                                                             onChange={v => setValores(prev => ({ ...prev, [o.id!]: v === '' ? '' : Number(v) }))}
                                                                             placeholder={o.ticket_min ? `mín. ${fmtBRLCents(Number(o.ticket_min))}` : '0,00'}
-                                                                            className="w-full sm:w-40 h-9 px-3 border border-[#ECECEF] rounded-[6px] text-sm text-[#1F2430]"
+                                                                            className="w-full sm:w-40 h-9 px-3 border border-[#ECECEF] rounded-[6px] text-sm text-[#1F2430] bg-white border-gray-300 enabled:hover:border-gray-400"
                                                                         />
                                                                     </label>
                                                                     <span className="flex sm:inline-flex" title={motivoDoValor(o) ?? undefined}>

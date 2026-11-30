@@ -15,7 +15,7 @@ import {
 } from '../../services/emailCaptureService';
 
 const ROTULO = 'text-xs font-semibold text-slate-500';
-const CAMPO = 'w-full px-3 h-9 bg-gray-50 border border-gray-100 rounded-[6px] text-sm text-gray-900 focus:bg-white focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500 outline-none transition-all disabled:opacity-60';
+const CAMPO = 'w-full px-3 h-9 bg-white border border-gray-300 rounded-[6px] text-sm text-gray-900 focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500 outline-none transition-all disabled:opacity-60 enabled:hover:border-gray-400';
 const HORAS = Array.from({ length: 24 }, (_, h) => h);
 /** Valor do <select> para "desligada" (o select só guarda texto). */
 const DESLIGADA = '';
@@ -90,7 +90,7 @@ const EmailCaptureVarreduraSheet: React.FC<Props> = ({ open, onClose, contas, on
                                     value={horas[c.id] ?? DESLIGADA}
                                     onChange={e => setHoras(prev => ({ ...prev, [c.id]: e.target.value }))}
                                     disabled={salvando}
-                                    className={CAMPO}
+                                    className={`${CAMPO} disabled:bg-gray-50`}
                                 >
                                     <option value={DESLIGADA}>Desligada</option>
                                     {HORAS.map(h => <option key={h} value={String(h)}>{rotuloHoraVarredura(h)}</option>)}

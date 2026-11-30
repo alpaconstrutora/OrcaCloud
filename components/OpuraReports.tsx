@@ -606,7 +606,7 @@ const OpuraReports: React.FC<OpuraReportsProps> = ({ organizationId }) => {
         );
     }
 
-    const scopeControl = 'h-9 px-3 bg-gray-50 border border-gray-200 rounded-[6px] text-sm font-medium focus:outline-none focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500 transition-all';
+    const scopeControl = 'h-9 px-3 bg-white border border-gray-300 rounded-[6px] text-sm font-medium focus:outline-none focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500 transition-all enabled:hover:border-gray-400';
 
     return (
         <div className="space-y-6">

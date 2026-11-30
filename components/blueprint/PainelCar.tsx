@@ -85,7 +85,7 @@ export default function PainelCar({ car, bioma, onBioma, onExportar, estadoDaGra
         <p className="font-medium text-slate-800">Reserva Legal — apoio ao cálculo</p>
         <label className="mt-1 block text-[11px] text-slate-500">
           <span className="block">Localização do imóvel (Código Florestal, art. 12)</span>
-          <select value={bioma} aria-label="Localização do imóvel para a Reserva Legal" onChange={(e) => onBioma(e.target.value as BiomaDaReservaLegal)} className="mt-0.5 w-full rounded-md border border-slate-300 px-2 py-1 text-xs text-slate-800">
+          <select value={bioma} aria-label="Localização do imóvel para a Reserva Legal" onChange={(e) => onBioma(e.target.value as BiomaDaReservaLegal)} className="mt-0.5 w-full rounded-md border border-gray-300 px-2 py-1 text-xs text-slate-800 bg-white enabled:hover:border-gray-400">
             {(Object.keys(BIOMAS_DA_RESERVA_LEGAL) as BiomaDaReservaLegal[]).map((b) => (
               <option key={b} value={b}>
                 {BIOMAS_DA_RESERVA_LEGAL[b].rotulo} — {BIOMAS_DA_RESERVA_LEGAL[b].pct} %

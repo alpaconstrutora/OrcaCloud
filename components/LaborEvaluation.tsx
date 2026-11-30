@@ -157,9 +157,9 @@ const AGRUPAR_PDI = {
     title: 'Agrupar os itens do PDI',
 };
 
-const inputCls = 'w-full px-3 h-9 bg-slate-50 border border-slate-200 rounded-[6px] text-sm font-medium outline-none focus:ring-2 focus:ring-violet-100 focus:border-violet-300 transition-all';
+const inputCls = 'w-full px-3 h-9 bg-white border border-gray-300 rounded-[6px] text-sm font-medium outline-none focus:ring-2 focus:ring-violet-100 focus:border-violet-300 transition-all enabled:hover:border-gray-400';
 // Área de texto não leva h-9: mantém a altura de várias linhas.
-const inputClsArea = 'w-full px-3 py-2.5 bg-slate-50 border border-slate-200 rounded-[6px] text-sm font-medium outline-none focus:ring-2 focus:ring-violet-100 focus:border-violet-300 transition-all';
+const inputClsArea = 'w-full px-3 py-2.5 bg-white border border-gray-300 rounded-[6px] text-sm font-medium outline-none focus:ring-2 focus:ring-violet-100 focus:border-violet-300 transition-all enabled:hover:border-gray-400';
 const FieldLabel: React.FC<{ children: React.ReactNode }> = ({ children }) => (
     <label className="text-xs font-semibold text-slate-500">{children}</label>
 );
@@ -331,7 +331,7 @@ const CycleForm: React.FC<CycleFormProps> = ({ orgId, cycle, onClose, onSaved })
                                     </div>
                                     <div className="flex items-center gap-1 mt-1.5 shrink-0">
                                         <span className="text-xs text-slate-400 font-bold">Peso</span>
-                                        <select className="text-form-input font-bold border border-slate-200 rounded-lg px-1.5 py-1 bg-white outline-none"
+                                        <select className="text-form-input font-bold border border-gray-300 rounded-lg px-1.5 py-1 bg-white outline-none enabled:hover:border-gray-400"
                                             value={c.peso} onChange={e => updateComp(c.id, 'peso', Number(e.target.value))}>
                                             {[1,2,3,4,5].map(n => <option key={n} value={n}>{n}</option>)}
                                         </select>
@@ -449,7 +449,7 @@ const EvalForm: React.FC<EvalFormProps> = ({ response, competencias, onClose, on
                                         </span>
                                     </div>
                                 </div>
-                                <input className="w-full px-3 h-9 bg-white border border-slate-200 rounded-[6px] text-form-input font-medium outline-none focus:ring-1 focus:ring-violet-200 transition-all"
+                                <input className="w-full px-3 h-9 bg-white border border-gray-300 rounded-[6px] text-form-input font-medium outline-none focus:ring-1 focus:ring-violet-200 transition-all enabled:hover:border-gray-400"
                                     placeholder="Comentário sobre esta competência (opcional)"
                                     value={r.comentario || ''}
                                     onChange={e => setRespostas(p => p.map(x => x.competencia_id === comp.id ? { ...x, comentario: e.target.value } : x))} />

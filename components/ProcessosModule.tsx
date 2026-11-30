@@ -87,14 +87,14 @@ function StartInstanceModal({ open, onClose, organizationId, userId, templates, 
                 <div>
                     <label className="text-xs font-semibold text-slate-500">Template</label>
                     <select value={templateId} onChange={e => setTemplateId(e.target.value)}
-                        className="mt-1 w-full h-9 px-3 rounded-xl border border-gray-200 text-sm">
+                        className="mt-1 w-full h-9 px-3 rounded-xl border border-gray-300 text-sm bg-white enabled:hover:border-gray-400">
                         {templates.map(t => <option key={t.id} value={t.id}>{t.name}</option>)}
                     </select>
                 </div>
                 <div>
                     <label className="text-xs font-semibold text-slate-500">Título da instância</label>
                     <input value={title} onChange={e => setTitle(e.target.value)}
-                        className="mt-1 w-full h-9 px-3 rounded-xl border border-gray-200 text-sm" placeholder="Ex.: NF 1045 — Concreto Usinado" />
+                        className="mt-1 w-full h-9 px-3 rounded-xl border border-gray-300 text-sm bg-white enabled:hover:border-gray-400" placeholder="Ex.: NF 1045 — Concreto Usinado" />
                 </div>
             </ModalBody>
             <ModalFooter>
@@ -341,7 +341,7 @@ function InstanceDetail({ open, onClose, instanceId, organizationId, userId, use
                                 <div className="flex gap-2">
                                     <input value={blockReason} onChange={e => setBlockReason(e.target.value)}
                                         onKeyDown={e => e.key === 'Enter' && handleBlock()}
-                                        className="flex-1 h-9 px-3 rounded-[6px] border border-gray-200 text-sm" placeholder="Motivo do bloqueio (obrigatório)" />
+                                        className="flex-1 h-9 px-3 rounded-[6px] border border-gray-300 text-sm bg-white enabled:hover:border-gray-400" placeholder="Motivo do bloqueio (obrigatório)" />
                                     <Button size="sm" onClick={handleBlock} disabled={!blockReason.trim()}
                                         title={!blockReason.trim() ? 'Informe o motivo para bloquear' : undefined}>Bloquear</Button>
                                 </div>
@@ -476,7 +476,7 @@ function InstanceDetail({ open, onClose, instanceId, organizationId, userId, use
                         <div className="flex gap-2">
                             <input value={newComment} onChange={e => setNewComment(e.target.value)}
                                 onKeyDown={e => e.key === 'Enter' && handleComment()}
-                                className="flex-1 h-9 px-3 rounded-xl border border-gray-200 text-sm" placeholder="Adicionar comentário..." />
+                                className="flex-1 h-9 px-3 rounded-xl border border-gray-300 text-sm bg-white enabled:hover:border-gray-400" placeholder="Adicionar comentário..." />
                             <Button size="icon" variant="secondary" onClick={handleComment}><Send className="w-4 h-4" /></Button>
                         </div>
                     </div>
@@ -487,7 +487,7 @@ function InstanceDetail({ open, onClose, instanceId, organizationId, userId, use
                 <ModalHeader title="Reprovar etapa" onClose={() => setRejectStep(null)} />
                 <ModalBody>
                     <textarea value={rejectReason} onChange={e => setRejectReason(e.target.value)}
-                        className="w-full h-24 px-3 py-2 rounded-xl border border-gray-200 text-sm" placeholder="Motivo da reprovação..." />
+                        className="w-full h-24 px-3 py-2 rounded-xl border border-gray-300 text-sm bg-white enabled:hover:border-gray-400" placeholder="Motivo da reprovação..." />
                 </ModalBody>
                 <ModalFooter>
                     <Button variant="secondary" onClick={() => setRejectStep(null)}>Cancelar</Button>

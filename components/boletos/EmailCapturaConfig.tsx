@@ -666,7 +666,7 @@ const EmailCapturaConfig: React.FC<Props> = ({ secao, onAbrirBoleto, onResumoMud
                     <div className="flex flex-col lg:flex-row gap-3 items-center justify-between bg-white p-2 rounded-[10px] border border-gray-100 shadow-sm mb-3">
                         <div className="flex flex-wrap items-center gap-2">
                             <select aria-label="Período" value={atalho} onChange={e => escolherAtalho(e.target.value as AtalhoPeriodo | 'personalizado')}
-                                className="h-9 pl-3 pr-8 bg-gray-50 border border-gray-200 rounded-[6px] text-sm font-medium focus:outline-none focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500 transition-all cursor-pointer">
+                                className="h-9 pl-3 pr-8 bg-white border border-gray-300 rounded-[6px] text-sm font-medium focus:outline-none focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500 transition-all cursor-pointer enabled:hover:border-gray-400">
                                 {(Object.keys(ROTULO_ATALHO_PERIODO) as AtalhoPeriodo[]).map(a => <option key={a} value={a}>{ROTULO_ATALHO_PERIODO[a]}</option>)}
                                 <option value="personalizado">Personalizado</option>
                             </select>

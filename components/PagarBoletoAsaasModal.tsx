@@ -163,7 +163,7 @@ export default function PagarBoletoAsaasModal({ organizationId, boletoId, suppli
                                             min={dataMinima}
                                             max={vencimento ?? undefined}
                                             onChange={e => { setDataEscolhida(e.target.value); setModoData('agendar'); }}
-                                            className="h-9 px-3 bg-white border border-gray-200 rounded-[6px] text-sm text-gray-700 focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500 outline-none"
+                                            className="h-9 px-3 bg-white border border-gray-300 rounded-[6px] text-sm text-gray-700 focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500 outline-none enabled:hover:border-gray-400"
                                         />
                                     </label>
                                     {vencimento && (

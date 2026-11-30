@@ -432,7 +432,7 @@ const TasksList: React.FC<Props> = ({
   }
 
   // Filtros rápidos: <select> de escopo na escala compacta do §16 (h-9, 6px, text-sm).
-  const sel = 'h-9 pl-3 pr-8 bg-gray-50 border border-gray-200 rounded-[6px] text-sm font-medium text-slate-700 focus:outline-none focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500 transition-all cursor-pointer'
+  const sel = 'h-9 pl-3 pr-8 bg-white border border-gray-300 rounded-[6px] text-sm font-medium text-slate-700 focus:outline-none focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500 transition-all cursor-pointer enabled:hover:border-gray-400'
 
   // ── Linha de tarefa ─────────────────────────────────────────────────────────
   function TaskRow({ t, depth = 0 }: { t: TaskRecord; depth?: number }) {
@@ -920,7 +920,7 @@ const TasksList: React.FC<Props> = ({
                 value={search}
                 onChange={(e) => setSearch(e.target.value)}
                 placeholder="Buscar por nome ou descrição da tarefa..."
-                className="w-full h-9 pl-9 pr-8 bg-white border border-gray-200 rounded-[6px] text-sm font-medium focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500 outline-none transition-all"
+                className="w-full h-9 pl-9 pr-8 bg-white border border-gray-300 rounded-[6px] text-sm font-medium focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500 outline-none transition-all enabled:hover:border-gray-400"
               />
               {search && (
                 <button onClick={() => setSearch('')} title="Limpar busca" className="absolute right-2.5 top-1/2 -translate-y-1/2 text-gray-400 hover:text-gray-600">

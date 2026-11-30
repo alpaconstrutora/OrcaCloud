@@ -42,7 +42,7 @@ interface Props {
 }
 
 const CARTAO = 'bg-white rounded-[10px] border border-gray-100 shadow-sm p-6';
-const CAMPO = 'w-full px-3 h-9 bg-white border border-gray-200 rounded-[6px] text-sm text-gray-900 placeholder:text-gray-400 focus:outline-none focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500';
+const CAMPO = 'w-full px-3 h-9 bg-white border border-gray-300 rounded-[6px] text-sm text-gray-900 placeholder:text-gray-400 focus:outline-none focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500 enabled:hover:border-gray-400';
 const ROTULO = 'block text-xs font-semibold text-slate-500';
 const CAMPO_HIPOTESE = (alterada: boolean) =>
   `w-full px-2 h-8 bg-white border rounded-[6px] text-sm text-gray-900 focus:outline-none focus:ring-2 focus:ring-blue-500/20 ${alterada ? 'border-amber-300' : 'border-gray-200'}`;

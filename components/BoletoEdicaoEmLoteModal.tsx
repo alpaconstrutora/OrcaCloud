@@ -335,7 +335,7 @@ const BoletoEdicaoEmLoteModal: React.FC<BoletoEdicaoEmLoteModalProps> = ({
                                     value={novoStatus}
                                     onChange={e => { setNovoStatus(e.target.value as BoletoStatus | ''); setMotivoStatus(''); setResult(null); }}
                                     disabled={saving}
-                                    className="w-full px-3 h-9 bg-white border border-gray-200 rounded-[6px] text-sm text-gray-900 outline-none focus:border-blue-400 disabled:opacity-50"
+                                    className="w-full px-3 h-9 bg-white border border-gray-300 rounded-[6px] text-sm text-gray-900 outline-none focus:border-blue-400 disabled:opacity-50 enabled:hover:border-gray-400 disabled:bg-gray-50"
                                 >
                                     <option value="">— Não alterar —</option>
                                     {STATUS_DO_LOTE.map(s => <option key={s} value={s}>{STATUS_LABELS[s]}</option>)}
@@ -361,7 +361,7 @@ const BoletoEdicaoEmLoteModal: React.FC<BoletoEdicaoEmLoteModalProps> = ({
                                             disabled={saving}
                                             aria-label="Motivo do cancelamento"
                                             placeholder="Motivo do cancelamento (vale para todos)"
-                                            className="w-full px-3 py-2 bg-white border border-gray-200 rounded-xl text-sm text-gray-900 outline-none focus:border-blue-400"
+                                            className="w-full px-3 py-2 bg-white border border-gray-300 rounded-xl text-sm text-gray-900 outline-none focus:border-blue-400 enabled:hover:border-gray-400 disabled:bg-gray-50"
                                         />
                                     )}
                                     <div className="flex justify-end">
@@ -394,7 +394,7 @@ const BoletoEdicaoEmLoteModal: React.FC<BoletoEdicaoEmLoteModalProps> = ({
                                     value={novaOrg}
                                     onChange={e => { setNovaOrg(e.target.value); setResult(null); }}
                                     disabled={saving}
-                                    className="w-full px-3 h-9 bg-white border border-gray-200 rounded-[6px] text-sm text-gray-900 outline-none focus:border-blue-400 disabled:opacity-50"
+                                    className="w-full px-3 h-9 bg-white border border-gray-300 rounded-[6px] text-sm text-gray-900 outline-none focus:border-blue-400 disabled:opacity-50 enabled:hover:border-gray-400 disabled:bg-gray-50"
                                 >
                                     <option value="">— Não alterar —</option>
                                     {orgsGravaveis.map(o => <option key={o.id} value={o.id}>{o.name}</option>)}
@@ -460,7 +460,7 @@ const BoletoEdicaoEmLoteModal: React.FC<BoletoEdicaoEmLoteModalProps> = ({
                                     value={projectId}
                                     onChange={e => setProjectId(e.target.value)}
                                     disabled={saving}
-                                    className="w-full px-3 h-9 bg-white border border-gray-200 rounded-[6px] text-sm text-gray-700 outline-none focus:border-blue-400 disabled:opacity-50"
+                                    className="w-full px-3 h-9 bg-white border border-gray-300 rounded-[6px] text-sm text-gray-700 outline-none focus:border-blue-400 disabled:opacity-50 enabled:hover:border-gray-400 disabled:bg-gray-50"
                                 >
                                     <option value="">— Não alterar —</option>
                                     <option value={SEM_VINCULO}>— Sem vínculo —</option>
@@ -520,7 +520,7 @@ const BoletoEdicaoEmLoteModal: React.FC<BoletoEdicaoEmLoteModalProps> = ({
                                     onChange={e => setDescricao(e.target.value)}
                                     disabled={saving}
                                     placeholder="— Não alterar —"
-                                    className="w-full px-3 h-9 bg-white border border-gray-200 rounded-[6px] text-sm text-gray-700 outline-none focus:border-blue-400 disabled:opacity-50"
+                                    className="w-full px-3 h-9 bg-white border border-gray-300 rounded-[6px] text-sm text-gray-700 outline-none focus:border-blue-400 disabled:opacity-50 enabled:hover:border-gray-400 disabled:bg-gray-50"
                                 />
                             </div>
 

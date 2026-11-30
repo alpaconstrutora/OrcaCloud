@@ -27,7 +27,7 @@ const fmtCur = (n?: number | null) => (n ?? 0).toLocaleString('pt-BR', { style: 
 const fmtPct = (n: number) => `${n >= 0 ? '+' : ''}${n.toLocaleString('pt-BR', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}%`;
 
 const ROTULO = 'block text-xs font-semibold text-slate-500';
-const CAMPO = 'w-full h-9 px-3 bg-white border border-gray-200 rounded-[6px] text-sm font-medium text-gray-700 focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500 outline-none transition-all';
+const CAMPO = 'w-full h-9 px-3 bg-white border border-gray-300 rounded-[6px] text-sm font-medium text-gray-700 focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500 outline-none transition-all enabled:hover:border-gray-400';
 
 type Tipo = DecisaoReajuste['tipo'];
 

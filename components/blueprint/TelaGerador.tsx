@@ -58,7 +58,7 @@ export default function TelaGerador({ gerador, entrada, hipoteses, onHipoteses, 
   const atual = ranqueadas.find((r) => r.semente === escolhida) ?? ranqueadas[0] ?? null;
   const caixa = useMemo(() => (atual ? caixaDosModelos([atual.model]) : null), [atual]);
   const set = (m: Partial<HipotesesDoGerador>) => onHipoteses({ ...hipoteses, ...m });
-  const campo = 'h-8 w-24 rounded-[6px] border border-slate-300 bg-white px-2 text-right text-sm tabular-nums';
+  const campo = 'h-8 w-24 rounded-[6px] border border-gray-300 bg-white px-2 text-right text-sm tabular-nums enabled:hover:border-gray-400';
 
   const rodar = () => {
     setErro(null);

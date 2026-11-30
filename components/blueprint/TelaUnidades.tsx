@@ -290,17 +290,17 @@ export default function TelaUnidades({ model, quadro, onRun, onRunBatch, erro, f
               <>
                 <label className="flex flex-col text-[11px] text-slate-600">
                   ΔX (mm)
-                  <input type="number" step={50} value={dx} onChange={(e) => setDx(e.target.value)} aria-label="Deslocamento X da cópia (mm)" className="h-8 w-24 rounded-[6px] border border-slate-300 px-2 text-xs" />
+                  <input type="number" step={50} value={dx} onChange={(e) => setDx(e.target.value)} aria-label="Deslocamento X da cópia (mm)" className="h-8 w-24 rounded-[6px] border border-gray-300 px-2 text-xs bg-white enabled:hover:border-gray-400" />
                 </label>
                 <label className="flex flex-col text-[11px] text-slate-600">
                   ΔY (mm)
-                  <input type="number" step={50} value={dy} onChange={(e) => setDy(e.target.value)} aria-label="Deslocamento Y da cópia (mm)" className="h-8 w-24 rounded-[6px] border border-slate-300 px-2 text-xs" />
+                  <input type="number" step={50} value={dy} onChange={(e) => setDy(e.target.value)} aria-label="Deslocamento Y da cópia (mm)" className="h-8 w-24 rounded-[6px] border border-gray-300 px-2 text-xs bg-white enabled:hover:border-gray-400" />
                 </label>
               </>
             )}
             <label className="flex flex-col text-[11px] text-slate-600">
               Número da cópia
-              <input value={numeroDaCopia} onChange={(e) => setNumeroDaCopia(e.target.value)} aria-label="Número da unidade copiada" className="h-8 w-28 rounded-[6px] border border-slate-300 px-2 text-xs" />
+              <input value={numeroDaCopia} onChange={(e) => setNumeroDaCopia(e.target.value)} aria-label="Número da unidade copiada" className="h-8 w-28 rounded-[6px] border border-gray-300 px-2 text-xs bg-white enabled:hover:border-gray-400" />
             </label>
             <button type="button" onClick={repetir} className="h-8 rounded-[6px] bg-blue-600 px-3 text-xs font-semibold text-white">
               Repetir
@@ -360,7 +360,7 @@ export default function TelaUnidades({ model, quadro, onRun, onRunBatch, erro, f
               onKeyDown={(e) => e.key === 'Enter' && criar()}
               placeholder="Número (ex.: 101)"
               aria-label="Número da nova unidade"
-              className="h-9 w-40 rounded-[6px] border border-slate-300 px-2 text-sm"
+              className="h-9 w-40 rounded-[6px] border border-gray-300 px-2 text-sm bg-white enabled:hover:border-gray-400"
             />
             <button type="button" onClick={criar} disabled={!novoNumero.trim()} className="inline-flex h-9 items-center gap-1.5 rounded-[6px] bg-blue-600 px-3 text-sm font-medium text-white disabled:bg-slate-300">
               <Plus className="h-4 w-4" /> Nova unidade

@@ -100,9 +100,9 @@ const MOTIVO_SEM_ELEGIVEL = 'Nenhum colaborador ativo ou afastado sem processo d
 
 const checklistFeitos = (t: TerminationRecord) => (t.checklist || []).length;
 
-const inputCls = 'w-full px-3 h-9 bg-slate-50 border border-slate-200 rounded-[6px] text-sm font-medium outline-none focus:ring-2 focus:ring-indigo-100 focus:border-indigo-300 transition-all';
+const inputCls = 'w-full px-3 h-9 bg-white border border-gray-300 rounded-[6px] text-sm font-medium outline-none focus:ring-2 focus:ring-indigo-100 focus:border-indigo-300 transition-all enabled:hover:border-gray-400';
 // Área de texto não leva h-9: mantém a altura de várias linhas.
-const inputClsArea = 'w-full px-3 py-2.5 bg-slate-50 border border-slate-200 rounded-[6px] text-sm font-medium outline-none focus:ring-2 focus:ring-indigo-100 focus:border-indigo-300 transition-all';
+const inputClsArea = 'w-full px-3 py-2.5 bg-white border border-gray-300 rounded-[6px] text-sm font-medium outline-none focus:ring-2 focus:ring-indigo-100 focus:border-indigo-300 transition-all enabled:hover:border-gray-400';
 const InputGroup: React.FC<{ label: string; children: React.ReactNode }> = ({ label, children }) => (
     <div className="space-y-1.5">
         <label className="text-xs font-semibold text-slate-500">{label}</label>
@@ -250,7 +250,7 @@ const TerminationWizard: React.FC<TerminationWizardProps> = ({ orgId, employees,
                                     <select
                                         value={form.employee_id}
                                         onChange={e => set('employee_id', e.target.value)}
-                                        className={inputCls + ' appearance-none pr-8'}
+                                        className={inputCls + ' appearance-none pr-8 disabled:bg-gray-50'}
                                         disabled={isEditing}
                                     >
                                         <option value="">Selecione...</option>

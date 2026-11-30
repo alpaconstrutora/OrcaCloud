@@ -167,7 +167,7 @@ export default function TelaCatalogoDeTipos({ tipos, carregando, indisponivel, u
             case 'nome':
               return editando?.id === t.id ? (
                 <span className="flex items-center gap-1">
-                  <input value={editando.nome} onChange={(e) => setEditando({ id: t.id, nome: e.target.value })} onKeyDown={(e) => { if (e.key === 'Enter') void salvarNome(t); if (e.key === 'Escape') setEditando(null); }} aria-label="Novo nome do tipo" className="h-8 w-48 rounded-[6px] border border-slate-300 bg-white px-2 text-sm text-slate-800" autoFocus />
+                  <input value={editando.nome} onChange={(e) => setEditando({ id: t.id, nome: e.target.value })} onKeyDown={(e) => { if (e.key === 'Enter') void salvarNome(t); if (e.key === 'Escape') setEditando(null); }} aria-label="Novo nome do tipo" className="h-8 w-48 rounded-[6px] border border-gray-300 bg-white px-2 text-sm text-slate-800 enabled:hover:border-gray-400" autoFocus />
                   <button type="button" onClick={() => void salvarNome(t)} className="h-8 rounded-[6px] bg-blue-600 px-2 text-xs font-medium text-white hover:bg-blue-700" data-testid="salvar-nome-do-tipo">Salvar</button>
                   <button type="button" onClick={() => setEditando(null)} className="h-8 rounded-[6px] px-2 text-xs text-slate-600 hover:bg-slate-50">Cancelar</button>
                 </span>
@@ -207,7 +207,7 @@ export default function TelaCatalogoDeTipos({ tipos, carregando, indisponivel, u
                   onChange={(e) => setPropriedades({ ...propriedades, valores: { ...propriedades.valores, [c.chave]: e.target.value }, erro: null })}
                   inputMode="decimal"
                   aria-label={c.rotulo}
-                  className="h-9 w-36 rounded-[6px] border border-slate-300 bg-white px-2 text-right text-sm tabular-nums text-slate-800"
+                  className="h-9 w-36 rounded-[6px] border border-gray-300 bg-white px-2 text-right text-sm tabular-nums text-slate-800 enabled:hover:border-gray-400"
                 />
               </label>
             ))}

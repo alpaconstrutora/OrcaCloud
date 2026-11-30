@@ -79,7 +79,7 @@ const ContractPenaltyModal: React.FC<ContractPenaltyModalProps> = ({ isOpen, onC
                     <select
                         value={kind}
                         onChange={e => setKind(e.target.value as PenaltyKind)}
-                        className="w-full px-4 h-9 bg-gray-50 border border-gray-100 rounded-[6px] text-sm font-medium focus:outline-none focus:ring-4 focus:ring-blue-500/10 focus:border-blue-500"
+                        className="w-full px-4 h-9 bg-white border border-gray-300 rounded-[6px] text-sm font-medium focus:outline-none focus:ring-4 focus:ring-blue-500/10 focus:border-blue-500 enabled:hover:border-gray-400"
                     >
                         {(Object.keys(KIND_LABELS) as PenaltyKind[]).map(k => (
                             <option key={k} value={k}>{KIND_LABELS[k]}</option>
@@ -90,23 +90,23 @@ const ContractPenaltyModal: React.FC<ContractPenaltyModalProps> = ({ isOpen, onC
                     <label className="text-xs font-semibold text-slate-500">Motivo</label>
                     <textarea rows={3} value={reason} onChange={e => setReason(e.target.value)}
                         placeholder="Descreva o fato que motiva a penalidade"
-                        className="w-full px-4 py-3 bg-gray-50 border border-gray-100 rounded-xl text-sm font-medium focus:outline-none focus:ring-4 focus:ring-blue-500/10 focus:border-blue-500 resize-none" />
+                        className="w-full px-4 py-3 bg-white border border-gray-300 rounded-xl text-sm font-medium focus:outline-none focus:ring-4 focus:ring-blue-500/10 focus:border-blue-500 resize-none enabled:hover:border-gray-400" />
                 </div>
                 <div className="grid grid-cols-2 gap-4">
                     <div className="space-y-2">
                         <label className="text-xs font-semibold text-slate-500">Base de Cálculo (R$)</label>
                         <input type="text" placeholder="0,00" value={baseValue} onChange={e => setBaseValue(e.target.value)}
-                            className="w-full px-4 h-9 bg-gray-50 border border-gray-100 rounded-[6px] text-sm font-medium focus:outline-none focus:ring-4 focus:ring-blue-500/10 focus:border-blue-500" />
+                            className="w-full px-4 h-9 bg-white border border-gray-300 rounded-[6px] text-sm font-medium focus:outline-none focus:ring-4 focus:ring-blue-500/10 focus:border-blue-500 enabled:hover:border-gray-400" />
                     </div>
                     <div className="space-y-2">
                         <label className="text-xs font-semibold text-slate-500">Valor da Multa (R$)</label>
                         <input type="text" required placeholder="0,00" value={amount} onChange={e => setAmount(e.target.value)}
-                            className="w-full px-4 h-9 bg-gray-50 border border-gray-100 rounded-[6px] text-sm font-medium focus:outline-none focus:ring-4 focus:ring-blue-500/10 focus:border-blue-500" />
+                            className="w-full px-4 h-9 bg-white border border-gray-300 rounded-[6px] text-sm font-medium focus:outline-none focus:ring-4 focus:ring-blue-500/10 focus:border-blue-500 enabled:hover:border-gray-400" />
                     </div>
                     <div className="space-y-2 col-span-2">
                         <label className="text-xs font-semibold text-slate-500">Prazo de Cura (padrão: 3 dias úteis)</label>
                         <input type="date" value={cureDeadline} onChange={e => setCureDeadline(e.target.value)}
-                            className="w-full px-4 h-9 bg-gray-50 border border-gray-100 rounded-[6px] text-sm font-medium focus:outline-none focus:ring-4 focus:ring-blue-500/10 focus:border-blue-500" />
+                            className="w-full px-4 h-9 bg-white border border-gray-300 rounded-[6px] text-sm font-medium focus:outline-none focus:ring-4 focus:ring-blue-500/10 focus:border-blue-500 enabled:hover:border-gray-400" />
                     </div>
                 </div>
             </SheetPanel>

@@ -619,7 +619,7 @@ const OperacionalChecklist: React.FC<Props> = ({ workOrderId, orgId }) => {
               aria-label="Modelo de checklist"
               value={selectedTemplateId}
               onChange={e => setSelectedTemplateId(e.target.value)}
-              className="flex-1 px-3 h-9 bg-white border border-slate-200 rounded-[6px] text-sm font-medium text-slate-700 focus:outline-none focus:border-blue-400"
+              className="flex-1 px-3 h-9 bg-white border border-gray-300 rounded-[6px] text-sm font-medium text-slate-700 focus:outline-none focus:border-blue-400 enabled:hover:border-gray-400"
             >
               <option value="">Selecione um template...</option>
               {availableTemplates.map(t => (
@@ -686,7 +686,7 @@ const OperacionalChecklist: React.FC<Props> = ({ workOrderId, orgId }) => {
                 aria-label="Modelo de checklist"
                 value={selectedTemplateId}
                 onChange={e => setSelectedTemplateId(e.target.value)}
-                className="flex-1 px-3 h-9 bg-white border border-slate-200 rounded-[6px] text-sm font-medium text-slate-700 focus:outline-none focus:border-blue-400"
+                className="flex-1 px-3 h-9 bg-white border border-gray-300 rounded-[6px] text-sm font-medium text-slate-700 focus:outline-none focus:border-blue-400 enabled:hover:border-gray-400"
               >
                 <option value="">Sem checklist</option>
                 {availableTemplates.map(t => (
@@ -914,7 +914,7 @@ const OperacionalChecklist: React.FC<Props> = ({ workOrderId, orgId }) => {
                               onChange={e => setNaNotas(n => ({ ...n, [item.id]: e.target.value }))}
                               rows={2}
                               placeholder="Por que este item não se aplica a esta OE"
-                              className="w-full px-3 py-2 bg-white border border-slate-200 rounded-xl text-sm text-slate-900 placeholder:text-slate-400 focus:outline-none focus:border-blue-400 resize-none"
+                              className="w-full px-3 py-2 bg-white border border-gray-300 rounded-xl text-sm text-slate-900 placeholder:text-slate-400 focus:outline-none focus:border-blue-400 resize-none enabled:hover:border-gray-400"
                             />
                           </div>
                           <div className="flex items-center gap-2 justify-end">

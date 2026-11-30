@@ -129,7 +129,7 @@ const ImovibPremisesForm: React.FC<ImovibPremisesFormProps> = ({ study, onDataCh
                         const val = type === 'number' ? (e.target.value === '' ? '' : parseFloat(e.target.value)) : e.target.value;
                         setCampo(field, val);
                     }}
-                    className="h-9 w-full px-3 bg-white border border-gray-200 rounded-[6px] text-sm font-medium text-slate-700 outline-none focus:border-indigo-500 focus:ring-2 focus:ring-indigo-500/20 transition-all"
+                    className="h-9 w-full px-3 bg-white border border-gray-300 rounded-[6px] text-sm font-medium text-slate-700 outline-none focus:border-indigo-500 focus:ring-2 focus:ring-indigo-500/20 transition-all enabled:hover:border-gray-400"
                 />
             </div>
         );
@@ -147,7 +147,7 @@ const ImovibPremisesForm: React.FC<ImovibPremisesFormProps> = ({ study, onDataCh
                     placeholder={placeholder}
                     rows={rows}
                     onChange={(e) => setCampo(field, e.target.value)}
-                    className="w-full px-3 py-2 bg-white border border-gray-200 rounded-[6px] text-sm font-medium text-slate-700 outline-none focus:border-indigo-500 focus:ring-2 focus:ring-indigo-500/20 transition-all resize-none"
+                    className="w-full px-3 py-2 bg-white border border-gray-300 rounded-[6px] text-sm font-medium text-slate-700 outline-none focus:border-indigo-500 focus:ring-2 focus:ring-indigo-500/20 transition-all resize-none enabled:hover:border-gray-400"
                 />
             </div>
         );
@@ -212,7 +212,7 @@ const ImovibPremisesForm: React.FC<ImovibPremisesFormProps> = ({ study, onDataCh
                                 <select
                                     value={formData.development_modality ?? ''}
                                     onChange={(e) => setCampo('development_modality', e.target.value)}
-                                    className="h-9 w-full px-3 bg-white border border-gray-200 rounded-[6px] text-sm font-medium text-slate-700 outline-none focus:border-indigo-500 focus:ring-2 focus:ring-indigo-500/20 transition-all cursor-pointer"
+                                    className="h-9 w-full px-3 bg-white border border-gray-300 rounded-[6px] text-sm font-medium text-slate-700 outline-none focus:border-indigo-500 focus:ring-2 focus:ring-indigo-500/20 transition-all cursor-pointer enabled:hover:border-gray-400"
                                 >
                                     <option value="">Selecione...</option>
                                     {opcoesComValorAtual(IMOVIB_MODALIDADES, formData.development_modality).map(o => <option key={o} value={o}>{o}</option>)}
@@ -263,7 +263,7 @@ const ImovibPremisesForm: React.FC<ImovibPremisesFormProps> = ({ study, onDataCh
                                             setCampo('vso_regional_percent', e.target.value === '' ? null : parseFloat(e.target.value));
                                             setCampo('vso_regional_source', 'digitada');
                                         }}
-                                        className="h-9 w-full px-3 bg-white border border-gray-200 rounded-[6px] text-sm font-medium text-slate-700 outline-none focus:border-indigo-500 focus:ring-2 focus:ring-indigo-500/20 transition-all"
+                                        className="h-9 w-full px-3 bg-white border border-gray-300 rounded-[6px] text-sm font-medium text-slate-700 outline-none focus:border-indigo-500 focus:ring-2 focus:ring-indigo-500/20 transition-all enabled:hover:border-gray-400"
                                     />
                                     <p className="text-xs text-slate-600 mt-1">
                                         {formData.vso_regional_percent != null ? `Origem: ${ORIGEM_DA_VSO[formData.vso_regional_source ?? 'digitada']}. ` : ''} É referência; a curva de vendas do tipo VSO (aba Receitas) usa a VSO mensal, que os botões "Usar na curva de vendas" preenchem junto.

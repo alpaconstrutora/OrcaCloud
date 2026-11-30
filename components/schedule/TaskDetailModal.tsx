@@ -89,7 +89,7 @@ const EditField: React.FC<EditFieldProps> = ({ label, type = 'number', value, su
                         if (e.key === 'Enter') { commit(); (e.target as HTMLInputElement).blur(); }
                         if (e.key === 'Escape') { setDraft(String(value ?? '')); (e.target as HTMLInputElement).blur(); }
                     }}
-                    className="w-full text-sm font-semibold text-gray-800 bg-gray-50 border border-gray-200 rounded-lg px-2 py-1.5 outline-none focus:bg-white focus:border-blue-400 focus:ring-2 focus:ring-blue-100 transition-all"
+                    className="w-full text-sm font-semibold text-gray-800 bg-white border border-gray-300 rounded-lg px-2 py-1.5 outline-none focus:border-blue-400 focus:ring-2 focus:ring-blue-100 transition-all enabled:hover:border-gray-400"
                 />
                 {suffix && <span className="text-xs font-medium text-gray-400 shrink-0">{suffix}</span>}
             </div>

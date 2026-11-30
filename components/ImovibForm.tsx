@@ -62,7 +62,7 @@ const camposDoEstudo = (s?: ImovibStudy | null): Campos => ({
 
 // §21 (rótulo) + §30 (malha) + §16 (raio/altura compactos).
 const LABEL = 'text-xs font-semibold text-slate-500';
-const FIELD = 'w-full px-3 h-9 bg-gray-50 border border-gray-200 rounded-[6px] text-sm text-gray-900 focus:outline-none focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500 transition-all';
+const FIELD = 'w-full px-3 h-9 bg-white border border-gray-300 rounded-[6px] text-sm text-gray-900 focus:outline-none focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500 transition-all enabled:hover:border-gray-400';
 
 const ImovibForm: React.FC<ImovibFormProps> = ({ open, study, onClose, onSaved }) => {
     const editando = !!study;

@@ -91,7 +91,7 @@ export default function AssistenteIASheet({ aberto, onClose, organizationId, cam
                     <label className="text-xs font-semibold text-slate-500" htmlFor="ia-instrucao">{acao === 'redigir' ? 'O que o trecho deve dizer *' : 'Orientação (opcional)'}</label>
                     <textarea id="ia-instrucao" rows={4} value={instrucao} onChange={e => setInstrucao(e.target.value)}
                         placeholder={acao === 'redigir' ? 'Ex.: pedir a ligação definitiva de energia do empreendimento, citando o projeto aprovado e o prazo de entrega das unidades.' : 'Ex.: tom mais firme; mencionar o prazo de 15 dias.'}
-                        className="w-full border border-gray-200 rounded-[6px] px-3 py-2 text-sm resize-none focus:outline-none focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500" />
+                        className="w-full border border-gray-300 rounded-[6px] px-3 py-2 text-sm resize-none focus:outline-none focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500 bg-white enabled:hover:border-gray-400" />
                 </div>
                 {erro && (
                     <div className={`flex items-start gap-2 rounded-[10px] px-3 py-2 text-sm border ${erro.naoConfigurada ? 'bg-amber-50 border-amber-200 text-amber-800' : 'bg-red-50 border-red-200 text-red-700'}`}>

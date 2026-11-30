@@ -75,7 +75,7 @@ const TaskSpacesSheet: React.FC<Props> = ({ open, spaces, loading, canCreate, on
               onKeyDown={e => { if (e.key === 'Enter') create() }}
               placeholder="Nome do espaço…"
               disabled={!canCreate || creating}
-              className="flex-1 h-9 px-3 bg-gray-50 border border-gray-200 rounded-[6px] text-sm focus:outline-none focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500 transition-all disabled:opacity-50"
+              className="flex-1 h-9 px-3 bg-white border border-gray-300 rounded-[6px] text-sm focus:outline-none focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500 transition-all disabled:opacity-50 enabled:hover:border-gray-400 disabled:bg-gray-50"
             />
             <button
               onClick={create}

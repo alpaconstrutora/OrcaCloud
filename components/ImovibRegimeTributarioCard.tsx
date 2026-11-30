@@ -177,7 +177,7 @@ const ImovibRegimeTributarioCard: React.FC<ImovibRegimeTributarioCardProps> = ({
                         id="imovib-regime"
                         value={regime}
                         onChange={e => { if (e.target.value !== regime) void onSalvar({ tax_regime: e.target.value as RegimeTributarioDoEstudo }); }}
-                        className="h-9 w-full px-3 bg-white border border-gray-200 rounded-[6px] text-sm text-slate-800 outline-none focus:border-indigo-500 focus:ring-2 focus:ring-indigo-500/20 cursor-pointer"
+                        className="h-9 w-full px-3 bg-white border border-gray-300 rounded-[6px] text-sm text-slate-800 outline-none focus:border-indigo-500 focus:ring-2 focus:ring-indigo-500/20 cursor-pointer enabled:hover:border-gray-400"
                     >
                         {(Object.keys(ROTULO_DO_REGIME) as RegimeTributarioDoEstudo[]).map(r => <option key={r} value={r}>{ROTULO_DO_REGIME[r]}</option>)}
                     </select>

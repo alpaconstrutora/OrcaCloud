@@ -230,7 +230,7 @@ export const RegulatoryMapExcelImportModal: React.FC<Props> = ({ regulatoryMapId
                                         <select
                                             value={mapping[colIdx] ?? 'ignore'}
                                             onChange={e => setMapping(prev => prev.map((m, i) => i === colIdx ? e.target.value as ColumnMapping : m))}
-                                            className="w-full h-9 px-2 bg-white border border-gray-200 rounded-[6px] text-sm font-medium focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500 outline-none"
+                                            className="w-full h-9 px-2 bg-white border border-gray-300 rounded-[6px] text-sm font-medium focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500 outline-none enabled:hover:border-gray-400"
                                         >
                                             {MAPPING_OPTIONS.map(o => <option key={o.value} value={o.value}>{o.label}</option>)}
                                         </select>

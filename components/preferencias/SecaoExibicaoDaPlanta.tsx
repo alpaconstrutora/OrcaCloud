@@ -46,7 +46,7 @@ const OPCOES_DO_AUTOMATICO = [
 ] as const;
 
 const CAMPO =
-  'h-9 min-w-[11rem] max-w-full rounded-[6px] border border-gray-200 bg-white pl-3 pr-8 text-sm text-gray-900 transition-all focus:border-blue-500 focus:outline-none focus:ring-2 focus:ring-blue-500/20 cursor-pointer';
+  'h-9 min-w-[11rem] max-w-full rounded-[6px] border border-gray-300 bg-white pl-3 pr-8 text-sm text-gray-900 transition-all focus:border-blue-500 focus:outline-none focus:ring-2 focus:ring-blue-500/20 cursor-pointer enabled:hover:border-gray-400';
 
 function valorDoAutomatico(valor: ValorDeExibicao): string {
   return valor === null ? 'automatico' : valor ? 'ligado' : 'desligado';

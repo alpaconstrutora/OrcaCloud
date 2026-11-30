@@ -92,7 +92,7 @@ const dataCurta = (iso: string) => (iso ? `${iso.slice(8, 10)}/${iso.slice(5, 7)
 const VALOR_SEM_CUSTO = '__sem-custo__';
 const VALOR_IGNORAR = '__ignorar__';
 
-const campo = 'w-full h-9 rounded-[6px] border border-gray-300 bg-white px-3 text-sm text-gray-900 placeholder:text-gray-500 outline-none focus:ring-2 focus:ring-blue-500';
+const campo = 'w-full h-9 rounded-[6px] border border-gray-300 bg-white px-3 text-sm text-gray-900 placeholder:text-gray-500 outline-none focus:ring-2 focus:ring-blue-500 enabled:hover:border-gray-400';
 const rotulo = 'text-xs font-semibold text-slate-500';
 
 export function ImportarCronogramaSheet(props: Props) {

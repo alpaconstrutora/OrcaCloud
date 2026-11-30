@@ -896,7 +896,7 @@ export default function PainelEletrica({
                 value={quadroFiltro}
                 onChange={(e) => setQuadroFiltro(e.target.value)}
                 aria-label="Filtrar por quadro"
-                className="h-9 rounded-[6px] border border-gray-200 bg-white px-2 text-sm text-gray-700"
+                className="h-9 rounded-[6px] border border-gray-300 bg-white px-2 text-sm text-gray-700 enabled:hover:border-gray-400"
               >
                 <option value="">Todos os quadros</option>
                 {cargas.quadros.map((q) => (
@@ -1003,7 +1003,7 @@ export default function PainelEletrica({
                     value={agrupamento}
                     onChange={(e) => setAgrupamento(e.target.value as CriterioDeAgrupamento)}
                     aria-label="Agrupar os pontos fora de circuito por"
-                    className="rounded border border-slate-300 bg-white px-1 py-0.5 text-xs"
+                    className="rounded border border-gray-300 bg-white px-1 py-0.5 text-xs enabled:hover:border-gray-400"
                   >
                     {CRITERIOS_DE_AGRUPAMENTO.map((c) => (
                       <option key={c} value={c}>
@@ -1060,7 +1060,7 @@ export default function PainelEletrica({
                                 }
                                 for (const s of g.itens) onLigarAoCircuito?.(s.terminalId, e.target.value);
                               }}
-                              className="w-40 shrink-0 rounded border border-slate-300 bg-white px-1 py-0.5 text-sm"
+                              className="w-40 shrink-0 rounded border border-gray-300 bg-white px-1 py-0.5 text-sm enabled:hover:border-gray-400"
                             >
                               <option value="">Ligar todos a…</option>
                               {todosOsCircuitos.map((c) => (
@@ -1124,7 +1124,7 @@ export default function PainelEletrica({
                                 }
                                 onLigarAoCircuito?.(s.terminalId, e.target.value);
                               }}
-                              className="w-40 shrink-0 rounded border border-slate-300 bg-white px-1 py-0.5 text-sm"
+                              className="w-40 shrink-0 rounded border border-gray-300 bg-white px-1 py-0.5 text-sm enabled:hover:border-gray-400"
                             >
                               <option value="">Ligar a…</option>
                               {todosOsCircuitos.map((c) => (
@@ -1370,14 +1370,14 @@ function FormularioNovoCircuito({
         }}
         autoFocus
         aria-label="Nome do circuito a criar"
-        className="min-w-0 flex-1 rounded border border-slate-300 bg-white px-1.5 py-0.5 text-sm"
+        className="min-w-0 flex-1 rounded border border-gray-300 bg-white px-1.5 py-0.5 text-sm enabled:hover:border-gray-400"
       />
       {quadros.length > 1 && (
         <select
           value={quadroId}
           onChange={(e) => setQuadroId(e.target.value)}
           aria-label="Quadro do novo circuito"
-          className="shrink-0 rounded border border-slate-300 bg-white px-1 py-0.5 text-xs"
+          className="shrink-0 rounded border border-gray-300 bg-white px-1 py-0.5 text-xs enabled:hover:border-gray-400"
         >
           {quadros.map((q) => (
             <option key={q.id} value={q.id}>

@@ -150,14 +150,14 @@ export default function PainelComposicoesDePeca({ organizationId, onMudou, onCon
 
       <div className="mt-3 space-y-1.5">
         <div className="flex gap-1.5">
-          <select value={disciplina} onChange={(e) => trocarRede(e.target.value as DisciplinaDeRede)} aria-label="Rede da peça" className="min-w-0 flex-1 rounded-md border border-slate-300 px-2 py-1 text-xs">
+          <select value={disciplina} onChange={(e) => trocarRede(e.target.value as DisciplinaDeRede)} aria-label="Rede da peça" className="min-w-0 flex-1 rounded-md border border-gray-300 px-2 py-1 text-xs bg-white enabled:hover:border-gray-400">
             {REDES.map((d) => (
               <option key={d} value={d}>
                 {ROTULO_DA_DISCIPLINA[d] ?? d}
               </option>
             ))}
           </select>
-          <select value={tipo} onChange={(e) => setTipo(e.target.value as TipoDePontoHidraulico)} aria-label="Tipo da peça" className="min-w-0 flex-1 rounded-md border border-slate-300 px-2 py-1 text-xs">
+          <select value={tipo} onChange={(e) => setTipo(e.target.value as TipoDePontoHidraulico)} aria-label="Tipo da peça" className="min-w-0 flex-1 rounded-md border border-gray-300 px-2 py-1 text-xs bg-white enabled:hover:border-gray-400">
             {tiposDaRede.map((t) => (
               <option key={t} value={t}>
                 {ROTULO_DO_PONTO_HIDRAULICO[t]}
@@ -170,13 +170,13 @@ export default function PainelComposicoesDePeca({ organizationId, onMudou, onCon
           onChange={(e) => setEspecificacao(e.target.value)}
           placeholder="Especificação (opcional) — ex.: PQS_ABC · 4 kg"
           aria-label="Especificação da peça"
-          className="w-full rounded-md border border-slate-300 px-2 py-1 text-xs"
+          className="w-full rounded-md border border-gray-300 px-2 py-1 text-xs bg-white enabled:hover:border-gray-400"
         />
         {itens.map((i, k) => (
           <div key={k} className="flex gap-1.5">
-            <input value={i.codigo} onChange={(e) => mudarItem(k, { codigo: e.target.value })} placeholder="Código" aria-label={`Código do item ${k + 1}`} className="w-24 shrink-0 rounded-md border border-slate-300 px-2 py-1 text-xs" />
-            <input value={i.quantidade} onChange={(e) => mudarItem(k, { quantidade: e.target.value })} inputMode="decimal" aria-label={`Quantidade por peça do item ${k + 1}`} className="w-14 shrink-0 rounded-md border border-slate-300 px-2 py-1 text-xs tabular-nums" />
-            <input value={i.descricao} onChange={(e) => mudarItem(k, { descricao: e.target.value })} placeholder="Descrição (opcional)" aria-label={`Descrição do item ${k + 1}`} className="min-w-0 flex-1 rounded-md border border-slate-300 px-2 py-1 text-xs" />
+            <input value={i.codigo} onChange={(e) => mudarItem(k, { codigo: e.target.value })} placeholder="Código" aria-label={`Código do item ${k + 1}`} className="w-24 shrink-0 rounded-md border border-gray-300 px-2 py-1 text-xs bg-white enabled:hover:border-gray-400" />
+            <input value={i.quantidade} onChange={(e) => mudarItem(k, { quantidade: e.target.value })} inputMode="decimal" aria-label={`Quantidade por peça do item ${k + 1}`} className="w-14 shrink-0 rounded-md border border-gray-300 px-2 py-1 text-xs tabular-nums bg-white enabled:hover:border-gray-400" />
+            <input value={i.descricao} onChange={(e) => mudarItem(k, { descricao: e.target.value })} placeholder="Descrição (opcional)" aria-label={`Descrição do item ${k + 1}`} className="min-w-0 flex-1 rounded-md border border-gray-300 px-2 py-1 text-xs bg-white enabled:hover:border-gray-400" />
           </div>
         ))}
         <div className="flex gap-1.5">

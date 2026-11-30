@@ -342,7 +342,7 @@ export default function PainelCamadasParede({ parede, medidas, aoMudar, materiai
               ? 'Nenhum tipo salvo ainda nesta organização'
               : 'Substitui a composição desta parede pela do tipo escolhido'
           }
-          className="h-8 min-w-0 flex-1 rounded-[6px] border border-slate-200 bg-white px-2 text-sm font-normal text-slate-800 outline-none transition-all focus:border-blue-500 focus:ring-2 focus:ring-blue-500/20 disabled:bg-slate-50 disabled:text-slate-400"
+          className="h-8 min-w-0 flex-1 rounded-[6px] border border-gray-300 bg-white px-2 text-sm font-normal text-slate-800 outline-none transition-all focus:border-blue-500 focus:ring-2 focus:ring-blue-500/20 disabled:bg-slate-50 disabled:text-slate-400 enabled:hover:border-gray-400"
         >
           <option value="">
             {tipos.length === 0 ? 'Nenhum tipo salvo' : 'Aplicar tipo…'}
@@ -375,7 +375,7 @@ export default function PainelCamadasParede({ parede, medidas, aoMudar, materiai
             }}
             aria-label="Nome do tipo de parede"
             placeholder="Externa 190"
-            className="h-8 min-w-0 flex-1 rounded-[6px] border border-slate-200 bg-white px-2 text-sm font-normal text-slate-800 outline-none transition-all focus:border-blue-500 focus:ring-2 focus:ring-blue-500/20"
+            className="h-8 min-w-0 flex-1 rounded-[6px] border border-gray-300 bg-white px-2 text-sm font-normal text-slate-800 outline-none transition-all focus:border-blue-500 focus:ring-2 focus:ring-blue-500/20 enabled:hover:border-gray-400"
           />
           <button
             type="button"
@@ -566,7 +566,7 @@ function LinhaDeCamada({
           value={camada.funcao}
           onChange={(e) => onFuncao(e.target.value as FuncaoCamada)}
           aria-label={`Função da camada ${indice + 1}`}
-          className="h-8 min-w-0 flex-1 rounded-[6px] border border-slate-200 bg-white px-1.5 text-sm font-normal text-slate-800 outline-none transition-all focus:border-blue-500 focus:ring-2 focus:ring-blue-500/20"
+          className="h-8 min-w-0 flex-1 rounded-[6px] border border-gray-300 bg-white px-1.5 text-sm font-normal text-slate-800 outline-none transition-all focus:border-blue-500 focus:ring-2 focus:ring-blue-500/20 enabled:hover:border-gray-400"
         >
           {FUNCOES.map((f) => (
             <option key={f.valor} value={f.valor} title={f.ajuda}>

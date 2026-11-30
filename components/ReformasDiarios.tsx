@@ -274,7 +274,7 @@ const ReformasDiarios: React.FC<ReformasDiariosProps> = ({ userId }) => {
           <textarea
             value={manualNotes}
             onChange={(e) => setManualNotes(e.target.value)}
-            className="w-full h-20 bg-[#070913] border border-white/5 rounded-xl px-3 py-2 text-form-input text-white outline-none focus:border-orange-500 resize-none font-medium"
+            className="w-full h-20 bg-[#070913] border border-white/5 rounded-xl px-3 py-2 text-form-input text-white outline-none focus:border-orange-500 resize-none font-medium border-gray-300 enabled:hover:border-gray-400"
             placeholder="Digite detalhes extras da obra ou impedimentos..."
           />
         </div>

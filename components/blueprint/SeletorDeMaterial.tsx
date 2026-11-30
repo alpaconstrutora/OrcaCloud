@@ -40,7 +40,7 @@ export default function SeletorDeMaterial({ materiais, atual, onEscolher, onCata
           else if (e.target.value === '' && onLimpar) onLimpar();
         }}
         aria-label={ariaLabel}
-        className={`h-7 max-w-[14rem] rounded-[6px] border px-1.5 text-xs ${atual ? 'border-slate-300 bg-white text-slate-800' : 'border-amber-300 bg-amber-50 text-amber-900'}`}
+        className={`h-7 max-w-[14rem] rounded-[6px] border px-1.5 text-xs ${atual ? 'border-gray-300 bg-white text-slate-800' : 'border-amber-300 bg-amber-50 text-amber-900'}`}
         title={atual ? `Código ${atual}` : 'Sem material — não entra no orçamento'}
       >
         <option value="">{lista.length ? 'Material…' : 'Biblioteca vazia'}</option>

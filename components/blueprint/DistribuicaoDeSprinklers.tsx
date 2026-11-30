@@ -65,7 +65,7 @@ export default function DistribuicaoDeSprinklers({ ambientes, spaceId, onSpace, 
             onSpace(e.target.value || null);
           }}
           aria-label="Ambiente a distribuir"
-          className="rounded-md border border-slate-300 bg-white px-2 py-1 text-xs"
+          className="rounded-md border border-gray-300 bg-white px-2 py-1 text-xs enabled:hover:border-gray-400"
         >
           <option value="">Escolha…</option>
           {ambientes.map((a) => (
@@ -106,7 +106,7 @@ export default function DistribuicaoDeSprinklers({ ambientes, spaceId, onSpace, 
       )}
       <label className="mt-2 flex items-center justify-between gap-2 text-xs text-slate-600">
         <span>Tubulação</span>
-        <select value={tracado} onChange={(e) => setTracado(e.target.value as TipoDeTracado | '')} aria-label="Tubulação dos sprinklers" className="rounded-md border border-slate-300 bg-white px-2 py-1 text-xs">
+        <select value={tracado} onChange={(e) => setTracado(e.target.value as TipoDeTracado | '')} aria-label="Tubulação dos sprinklers" className="rounded-md border border-gray-300 bg-white px-2 py-1 text-xs enabled:hover:border-gray-400">
           <option value="">Só os sprinklers</option>
           {(Object.keys(ROTULO_DO_TRACADO) as TipoDeTracado[]).map((t) => (
             <option key={t} value={t}>{ROTULO_DO_TRACADO[t]}</option>

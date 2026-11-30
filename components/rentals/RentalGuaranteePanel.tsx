@@ -39,7 +39,7 @@ const parseNum = (s: string) => {
 
 // §21: rótulo de campo em sentence case, sem uppercase/font-black.
 const LABEL = 'text-xs font-semibold text-slate-500';
-const INPUT = 'w-full h-9 px-3 bg-gray-50 border border-gray-200 rounded-[6px] text-sm font-medium focus:bg-white focus:outline-none focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500 transition-all';
+const INPUT = 'w-full h-9 px-3 bg-white border border-gray-300 rounded-[6px] text-sm font-medium focus:outline-none focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500 transition-all enabled:hover:border-gray-400';
 const TD = 'px-6 py-2.5 border-r border-gray-100 last:border-r-0';
 
 const CAUCAO_LABELS: Record<CaucaoType, string> = {

@@ -315,7 +315,7 @@ const SolicitacaoCompraSheet: React.FC<Props> = ({ requestId, onClose, onEdit, o
                                 </label>
                                 <textarea id="sc-motivo" rows={2} autoFocus value={pergunta.texto}
                                     onChange={e => setPergunta({ ...pergunta, texto: e.target.value })}
-                                    className="w-full px-3 py-2 bg-gray-50 border border-gray-100 rounded-[6px] text-sm font-normal text-gray-900 focus:bg-white focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500 outline-none" />
+                                    className="w-full px-3 py-2 bg-white border border-gray-300 rounded-[6px] text-sm font-normal text-gray-900 focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500 outline-none enabled:hover:border-gray-400" />
                                 <div className="flex items-center justify-end gap-2">
                                     {pergunta.tipo === 'reprovar' && !pergunta.texto.trim() && (
                                         <span className="text-xs text-gray-500 mr-auto">Diga o motivo — o solicitante recebe junto com o aviso.</span>

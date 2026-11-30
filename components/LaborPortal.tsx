@@ -927,7 +927,7 @@ const SeletorDaPrevia: React.FC<{
                         const l = comLink.find(x => x.emp.id === e.target.value);
                         if (l?.tok) onPrevia({ employeeId: l.emp.id, token: l.tok.token, nome: l.emp.name });
                     }}
-                    className="w-full h-9 px-3 bg-white border border-gray-200 rounded-[6px] text-sm font-normal text-gray-900 outline-none focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500 disabled:cursor-not-allowed transition-all"
+                    className="w-full h-9 px-3 bg-white border border-gray-300 rounded-[6px] text-sm font-normal text-gray-900 outline-none focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500 disabled:cursor-not-allowed transition-all enabled:hover:border-gray-400 disabled:bg-gray-50"
                 >
                     <option value="">{isLoading ? 'Carregando colaboradores...' : 'Selecione um colaborador...'}</option>
                     {comLink.length > 0 && (

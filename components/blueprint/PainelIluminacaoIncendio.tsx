@@ -47,7 +47,7 @@ export default function PainelIluminacaoIncendio({ analise: a, hip, onHip, onSel
             if (Number.isFinite(x) && x > 0) onHip({ espacamentoMaximoM: x });
           }}
           aria-label="Espaçamento máximo das luminárias (m)"
-          className="w-20 rounded-md border border-slate-300 bg-white px-2 py-1 text-xs tabular-nums"
+          className="w-20 rounded-md border border-gray-300 bg-white px-2 py-1 text-xs tabular-nums enabled:hover:border-gray-400"
         />
       </label>
       {ok ? (

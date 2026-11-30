@@ -236,7 +236,7 @@ export default function SecaoNbr12721DaVersao({ snapshotId, podeAprovar = true }
                 onChange={(e) => setObservacao(e.target.value)}
                 placeholder="Observação (opcional)"
                 aria-label="Observação da aprovação NBR 12721"
-                className="h-8 w-full rounded-[6px] border border-slate-300 px-2 text-xs"
+                className="h-8 w-full rounded-[6px] border border-gray-300 px-2 text-xs bg-white enabled:hover:border-gray-400"
               />
               <div className="flex gap-2">
                 {(['TECNICA', 'JURIDICA'] as TipoDeAprovacaoNbr12721[]).map((t) => (

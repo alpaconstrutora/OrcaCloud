@@ -33,7 +33,7 @@ const SITUACAO_COR: Record<CovenantSituacao, string> = {
 const Label = ({ children }: { children: React.ReactNode }) => (
     <label className="text-xs font-semibold text-slate-500">{children}</label>
 );
-const campo = 'w-full h-9 px-3 bg-white border border-gray-200 rounded-[6px] text-sm font-normal focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500 outline-none transition-all';
+const campo = 'w-full h-9 px-3 bg-white border border-gray-300 rounded-[6px] text-sm font-normal focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500 outline-none transition-all enabled:hover:border-gray-400';
 const th = 'px-6 py-2 border-r border-gray-100 text-table-header font-semibold text-gray-500';
 const td = 'px-6 py-2.5 border-r border-gray-100 last:border-r-0 text-sm font-normal';
 
@@ -205,13 +205,13 @@ export default function DebtCovenants() {
             <div className="flex flex-col lg:flex-row gap-3 items-center justify-between bg-white p-2 rounded-[10px] border border-gray-100 shadow-sm mb-3">
                 <div className="flex flex-wrap items-center gap-2">
                     <input type="date" value={refDate} onChange={e => setRefDate(e.target.value)}
-                           className="h-9 px-3 bg-gray-50 border border-gray-200 rounded-[6px] text-sm font-medium" />
+                           className="h-9 px-3 bg-white border border-gray-300 rounded-[6px] text-sm font-medium enabled:hover:border-gray-400" />
                     {precisaCaixa && (
                         <div className="flex items-center gap-1.5">
                             <span className="text-xs font-semibold text-slate-500">Caixa e equivalentes</span>
                             <MoneyCentsInput value={caixa}
                                    onChange={v => setCaixa(Number(v) || 0)}
-                                   className="h-9 w-40 px-3 bg-gray-50 border border-gray-200 rounded-[6px] text-sm font-medium" />
+                                   className="h-9 w-40 px-3 bg-white border border-gray-300 rounded-[6px] text-sm font-medium enabled:hover:border-gray-400" />
                         </div>
                     )}
                     <button onClick={() => void apurarTodos()}

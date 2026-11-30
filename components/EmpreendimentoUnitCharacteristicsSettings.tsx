@@ -83,7 +83,7 @@ function renderCharacteristicCell(key: string, item: EmpreendimentoUnitCharacter
                     type="text"
                     value={ctx.editName}
                     onChange={e => ctx.setEditName(e.target.value)}
-                    className="w-full h-8 px-2 rounded-[6px] border border-gray-200 text-sm font-normal focus:ring-2 focus:ring-indigo-500/20 focus:border-indigo-500 outline-none transition-all"
+                    className="w-full h-8 px-2 rounded-[6px] border border-gray-300 text-sm font-normal focus:ring-2 focus:ring-indigo-500/20 focus:border-indigo-500 outline-none transition-all bg-white enabled:hover:border-gray-400"
                     onKeyDown={e => e.key === 'Enter' && ctx.handleUpdate(item.id)}
                 />
             ) : (
@@ -122,7 +122,7 @@ function renderCharacteristicCell(key: string, item: EmpreendimentoUnitCharacter
                             onChange={e => ctx.setEditOptionDraft(e.target.value)}
                             onKeyDown={e => { if (e.key === 'Enter') { e.preventDefault(); ctx.addOption(); } }}
                             placeholder="Nova opção + Enter"
-                            className="h-8 px-2 rounded-[6px] border border-gray-200 text-sm font-normal focus:ring-2 focus:ring-indigo-500/20 focus:border-indigo-500 outline-none transition-all"
+                            className="h-8 px-2 rounded-[6px] border border-gray-300 text-sm font-normal focus:ring-2 focus:ring-indigo-500/20 focus:border-indigo-500 outline-none transition-all bg-white enabled:hover:border-gray-400"
                         />
                     </div>
                 );
@@ -152,7 +152,7 @@ function renderCharacteristicCell(key: string, item: EmpreendimentoUnitCharacter
                                 size={Math.min(5, Math.max(3, ctx.tipos.length))}
                                 value={ctx.editAppliesTo}
                                 onChange={e => ctx.setEditAppliesTo(Array.from(e.target.selectedOptions).map(o => o.value))}
-                                className="px-2 py-1 rounded-[6px] border border-gray-200 text-xs font-normal bg-white focus:ring-2 focus:ring-indigo-500/20 focus:border-indigo-500 outline-none transition-all"
+                                className="px-2 py-1 rounded-[6px] border border-gray-300 text-xs font-normal bg-white focus:ring-2 focus:ring-indigo-500/20 focus:border-indigo-500 outline-none transition-all enabled:hover:border-gray-400"
                             >
                                 {ctx.tipos.map(t => <option key={t.slug} value={t.slug}>{t.name}</option>)}
                             </select>
@@ -336,7 +336,7 @@ const EmpreendimentoUnitCharacteristicsSettings: React.FC = () => {
         setEditAppliesTo([]);
     };
 
-    const selectCls = 'h-8 px-2 rounded-[6px] border border-gray-200 text-sm font-normal bg-white focus:ring-2 focus:ring-indigo-500/20 focus:border-indigo-500 outline-none transition-all';
+    const selectCls = 'h-8 px-2 rounded-[6px] border border-gray-300 text-sm font-normal bg-white focus:ring-2 focus:ring-indigo-500/20 focus:border-indigo-500 outline-none transition-all enabled:hover:border-gray-400';
 
     const filteredCharacteristics = characteristics
         .filter(c => c.name.toLowerCase().includes(searchTerm.toLowerCase()))
@@ -393,7 +393,7 @@ const EmpreendimentoUnitCharacteristicsSettings: React.FC = () => {
                                 value={editName}
                                 onChange={e => setEditName(e.target.value)}
                                 placeholder="Nome da característica..."
-                                className="flex-1 min-w-[10rem] h-9 px-3 rounded-[6px] border border-gray-200 text-sm font-normal focus:ring-2 focus:ring-indigo-500/20 focus:border-indigo-500 outline-none transition-all"
+                                className="flex-1 min-w-[10rem] h-9 px-3 rounded-[6px] border border-gray-300 text-sm font-normal focus:ring-2 focus:ring-indigo-500/20 focus:border-indigo-500 outline-none transition-all bg-white enabled:hover:border-gray-400"
                                 onKeyDown={e => e.key === 'Enter' && handleAdd()}
                             />
                             <select value={editInputType} onChange={e => setEditInputType(e.target.value as UnitCharacteristicInputType)} className={selectCls}>
@@ -426,7 +426,7 @@ const EmpreendimentoUnitCharacteristicsSettings: React.FC = () => {
                                     placeholder="Buscar característica..."
                                     value={searchTerm}
                                     onChange={(e) => setSearchTerm(e.target.value)}
-                                    className="w-full h-9 pl-9 pr-4 bg-white border border-gray-200 rounded-[6px] text-sm font-medium focus:ring-2 focus:ring-indigo-500/20 focus:border-indigo-500 outline-none transition-all"
+                                    className="w-full h-9 pl-9 pr-4 bg-white border border-gray-300 rounded-[6px] text-sm font-medium focus:ring-2 focus:ring-indigo-500/20 focus:border-indigo-500 outline-none transition-all enabled:hover:border-gray-400"
                                 />
                             </div>
                             <div className="flex items-center h-9 bg-white px-1 rounded-[10px] border border-gray-100 gap-1 shrink-0">

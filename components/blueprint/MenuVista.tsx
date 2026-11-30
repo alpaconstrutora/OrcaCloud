@@ -64,7 +64,7 @@ export default function MenuVista({ em3d, configuracaoAtual, templates, carregan
   }, [aberto]);
 
   const ativo = templates.find((t) => mesmaConfiguracao(t.config, configuracaoAtual));
-  const campo = 'h-7 w-full rounded-[6px] border border-slate-300 bg-white px-1.5 text-xs text-slate-800';
+  const campo = 'h-7 w-full rounded-[6px] border border-gray-300 bg-white px-1.5 text-xs text-slate-800 enabled:hover:border-gray-400';
 
   async function salvar() {
     if (nomeNovo === null) return;

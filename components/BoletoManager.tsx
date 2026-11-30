@@ -1172,7 +1172,7 @@ const BoletoManager: React.FC<BoletoManagerProps> = ({
                         placeholder="Buscar por nome do arquivo, beneficiário ou linha digitável..."
                         value={busca}
                         onChange={(e) => setBusca(e.target.value)}
-                        className="w-full h-9 pl-9 pr-4 bg-white border border-gray-200 rounded-[6px] text-sm font-medium focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500 outline-none transition-all"
+                        className="w-full h-9 pl-9 pr-4 bg-white border border-gray-300 rounded-[6px] text-sm font-medium focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500 outline-none transition-all enabled:hover:border-gray-400"
                     />
                 </div>
 
@@ -1310,7 +1310,7 @@ const BoletoManager: React.FC<BoletoManagerProps> = ({
                             <select
                                 value={vencAno}
                                 onChange={(e) => setVencAno(e.target.value)}
-                                className="w-full h-9 px-3 bg-white border border-gray-200 rounded-[6px] text-sm"
+                                className="w-full h-9 px-3 bg-white border border-gray-300 rounded-[6px] text-sm enabled:hover:border-gray-400"
                             >
                                 <option value="">Todos</option>
                                 {anosVencimento.map(a => <option key={a} value={a}>{a}</option>)}
@@ -1322,7 +1322,7 @@ const BoletoManager: React.FC<BoletoManagerProps> = ({
                             <select
                                 value={vencMes}
                                 onChange={(e) => setVencMes(e.target.value)}
-                                className="w-full h-9 px-3 bg-white border border-gray-200 rounded-[6px] text-sm"
+                                className="w-full h-9 px-3 bg-white border border-gray-300 rounded-[6px] text-sm enabled:hover:border-gray-400"
                             >
                                 <option value="">Todos</option>
                                 {MESES_FILTRO.map((nome, i) => (
@@ -1337,7 +1337,7 @@ const BoletoManager: React.FC<BoletoManagerProps> = ({
                                 type="date"
                                 value={vencDe}
                                 onChange={(e) => setVencDe(e.target.value)}
-                                className="w-full h-9 px-3 bg-white border border-gray-200 rounded-[6px] text-sm"
+                                className="w-full h-9 px-3 bg-white border border-gray-300 rounded-[6px] text-sm enabled:hover:border-gray-400"
                             />
                         </div>
                         {/* Vencimento até */}
@@ -1347,7 +1347,7 @@ const BoletoManager: React.FC<BoletoManagerProps> = ({
                                 type="date"
                                 value={vencAte}
                                 onChange={(e) => setVencAte(e.target.value)}
-                                className="w-full h-9 px-3 bg-white border border-gray-200 rounded-[6px] text-sm"
+                                className="w-full h-9 px-3 bg-white border border-gray-300 rounded-[6px] text-sm enabled:hover:border-gray-400"
                             />
                         </div>
                         {/* Valor mínimo */}
@@ -1357,7 +1357,7 @@ const BoletoManager: React.FC<BoletoManagerProps> = ({
                                 placeholder="0,00"
                                 value={valorMin}
                                 onChange={v => setValorMin(v)}
-                                className="w-full h-9 px-3 bg-white border border-gray-200 rounded-[6px] text-sm"
+                                className="w-full h-9 px-3 bg-white border border-gray-300 rounded-[6px] text-sm enabled:hover:border-gray-400"
                             />
                         </div>
                         {/* Valor máximo */}
@@ -1367,7 +1367,7 @@ const BoletoManager: React.FC<BoletoManagerProps> = ({
                                 placeholder="—"
                                 value={valorMax}
                                 onChange={v => setValorMax(v)}
-                                className="w-full h-9 px-3 bg-white border border-gray-200 rounded-[6px] text-sm"
+                                className="w-full h-9 px-3 bg-white border border-gray-300 rounded-[6px] text-sm enabled:hover:border-gray-400"
                             />
                         </div>
                     </div>

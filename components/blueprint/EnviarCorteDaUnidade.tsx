@@ -42,7 +42,7 @@ const ALTURAS: { valor: string; rotulo: string; mm: number | null }[] = [
   { valor: 'inteiras', rotulo: 'Inteiras', mm: null },
 ];
 const LADOS: LadoDaVista[] = ['SUDESTE', 'SUDOESTE', 'NOROESTE', 'NORDESTE'];
-const selectCls = 'h-9 px-3 bg-white border border-gray-200 rounded-[6px] text-sm text-gray-900 outline-none focus:border-blue-500 focus:ring-2 focus:ring-blue-500/20';
+const selectCls = 'h-9 px-3 bg-white border border-gray-300 rounded-[6px] text-sm text-gray-900 outline-none focus:border-blue-500 focus:ring-2 focus:ring-blue-500/20 enabled:hover:border-gray-400';
 const rotuloCls = 'text-xs font-semibold text-slate-500';
 
 export interface Props {

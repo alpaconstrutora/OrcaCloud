@@ -86,7 +86,7 @@ const ImovibPontosDeEquilibrioCard: React.FC<ImovibPontosDeEquilibrioCardProps> 
                             onChange={(e) => setMargemAlvo(e.target.value)}
                             aria-label="Margem-alvo sobre o VGV (%)"
                             title="Hipótese desta tela, não é gravada no estudo."
-                            className="h-9 w-20 px-2 bg-white border border-gray-200 rounded-[6px] text-sm text-slate-700 text-right outline-none focus:border-indigo-500 focus:ring-2 focus:ring-indigo-500/20"
+                            className="h-9 w-20 px-2 bg-white border border-gray-300 rounded-[6px] text-sm text-slate-700 text-right outline-none focus:border-indigo-500 focus:ring-2 focus:ring-indigo-500/20 enabled:hover:border-gray-400"
                         />
                         %
                     </label>

@@ -320,13 +320,13 @@ const ProjectTypeTemplateEditor: React.FC = () => {
                       <div key={i} className="flex items-center gap-2">
                         <GripVertical className="w-4 h-4 text-slate-300 shrink-0" />
                         <input
-                          className="w-16 border border-slate-200 rounded-lg px-2 py-1.5 text-form-input font-mono shrink-0 focus:ring-2 focus:ring-indigo-400 outline-none"
+                          className="w-16 border border-gray-300 rounded-lg px-2 py-1.5 text-form-input font-mono shrink-0 focus:ring-2 focus:ring-indigo-400 outline-none bg-white enabled:hover:border-gray-400"
                           value={phase.code}
                           onChange={e => updateEapPhase(i, 'code', e.target.value)}
                           placeholder="1.0"
                         />
                         <input
-                          className="flex-1 border border-slate-200 rounded-lg px-2 py-1.5 text-form-input focus:ring-2 focus:ring-indigo-400 outline-none"
+                          className="flex-1 border border-gray-300 rounded-lg px-2 py-1.5 text-form-input focus:ring-2 focus:ring-indigo-400 outline-none bg-white enabled:hover:border-gray-400"
                           value={phase.name}
                           onChange={e => updateEapPhase(i, 'name', e.target.value)}
                         />
@@ -336,13 +336,13 @@ const ProjectTypeTemplateEditor: React.FC = () => {
                   </div>
                   <div className="flex items-center gap-2 pt-2 border-t border-slate-50">
                     <input
-                      className="w-16 border border-slate-200 rounded-lg px-2 py-1.5 text-form-input font-mono shrink-0 focus:ring-2 focus:ring-indigo-400 outline-none"
+                      className="w-16 border border-gray-300 rounded-lg px-2 py-1.5 text-form-input font-mono shrink-0 focus:ring-2 focus:ring-indigo-400 outline-none bg-white enabled:hover:border-gray-400"
                       value={newEapCode}
                       onChange={e => setNewEapCode(e.target.value)}
                       placeholder="1.0"
                     />
                     <input
-                      className="flex-1 border border-slate-200 rounded-lg px-2 py-1.5 text-form-input focus:ring-2 focus:ring-indigo-400 outline-none"
+                      className="flex-1 border border-gray-300 rounded-lg px-2 py-1.5 text-form-input focus:ring-2 focus:ring-indigo-400 outline-none bg-white enabled:hover:border-gray-400"
                       value={newEapName}
                       onChange={e => setNewEapName(e.target.value)}
                       placeholder="Nome da fase"
@@ -365,7 +365,7 @@ const ProjectTypeTemplateEditor: React.FC = () => {
                     {draft.required_docs.map((doc, i) => (
                       <div key={i} className="flex items-center gap-2">
                         <input
-                          className="flex-1 border border-slate-200 rounded-lg px-2 py-1.5 text-form-input focus:ring-2 focus:ring-indigo-400 outline-none"
+                          className="flex-1 border border-gray-300 rounded-lg px-2 py-1.5 text-form-input focus:ring-2 focus:ring-indigo-400 outline-none bg-white enabled:hover:border-gray-400"
                           value={doc.name}
                           onChange={e => updateDoc(i, 'name', e.target.value)}
                         />
@@ -384,7 +384,7 @@ const ProjectTypeTemplateEditor: React.FC = () => {
                   </div>
                   <div className="flex items-center gap-2 pt-2 border-t border-slate-50">
                     <input
-                      className="flex-1 border border-slate-200 rounded-lg px-2 py-1.5 text-form-input focus:ring-2 focus:ring-indigo-400 outline-none"
+                      className="flex-1 border border-gray-300 rounded-lg px-2 py-1.5 text-form-input focus:ring-2 focus:ring-indigo-400 outline-none bg-white enabled:hover:border-gray-400"
                       value={newDocName}
                       onChange={e => setNewDocName(e.target.value)}
                       placeholder="Nome do documento"
@@ -411,19 +411,19 @@ const ProjectTypeTemplateEditor: React.FC = () => {
                     {draft.indicators.map((ind, i) => (
                       <div key={i} className="flex items-center gap-2">
                         <input
-                          className="w-28 border border-slate-200 rounded-lg px-2 py-1.5 text-form-input font-mono shrink-0 focus:ring-2 focus:ring-indigo-400 outline-none"
+                          className="w-28 border border-gray-300 rounded-lg px-2 py-1.5 text-form-input font-mono shrink-0 focus:ring-2 focus:ring-indigo-400 outline-none bg-white enabled:hover:border-gray-400"
                           value={ind.key}
                           onChange={e => updateIndicator(i, 'key', e.target.value)}
                           placeholder="chave"
                         />
                         <input
-                          className="flex-1 border border-slate-200 rounded-lg px-2 py-1.5 text-form-input focus:ring-2 focus:ring-indigo-400 outline-none"
+                          className="flex-1 border border-gray-300 rounded-lg px-2 py-1.5 text-form-input focus:ring-2 focus:ring-indigo-400 outline-none bg-white enabled:hover:border-gray-400"
                           value={ind.label}
                           onChange={e => updateIndicator(i, 'label', e.target.value)}
                           placeholder="Rótulo"
                         />
                         <input
-                          className="w-20 border border-slate-200 rounded-lg px-2 py-1.5 text-form-input focus:ring-2 focus:ring-indigo-400 outline-none"
+                          className="w-20 border border-gray-300 rounded-lg px-2 py-1.5 text-form-input focus:ring-2 focus:ring-indigo-400 outline-none bg-white enabled:hover:border-gray-400"
                           value={ind.unit}
                           onChange={e => updateIndicator(i, 'unit', e.target.value)}
                           placeholder="unid."
@@ -434,19 +434,19 @@ const ProjectTypeTemplateEditor: React.FC = () => {
                   </div>
                   <div className="flex items-center gap-2 pt-2 border-t border-slate-50">
                     <input
-                      className="w-28 border border-slate-200 rounded-lg px-2 py-1.5 text-form-input font-mono shrink-0 focus:ring-2 focus:ring-indigo-400 outline-none"
+                      className="w-28 border border-gray-300 rounded-lg px-2 py-1.5 text-form-input font-mono shrink-0 focus:ring-2 focus:ring-indigo-400 outline-none bg-white enabled:hover:border-gray-400"
                       value={newIndKey}
                       onChange={e => setNewIndKey(e.target.value)}
                       placeholder="chave"
                     />
                     <input
-                      className="flex-1 border border-slate-200 rounded-lg px-2 py-1.5 text-form-input focus:ring-2 focus:ring-indigo-400 outline-none"
+                      className="flex-1 border border-gray-300 rounded-lg px-2 py-1.5 text-form-input focus:ring-2 focus:ring-indigo-400 outline-none bg-white enabled:hover:border-gray-400"
                       value={newIndLabel}
                       onChange={e => setNewIndLabel(e.target.value)}
                       placeholder="Rótulo"
                     />
                     <input
-                      className="w-20 border border-slate-200 rounded-lg px-2 py-1.5 text-form-input focus:ring-2 focus:ring-indigo-400 outline-none"
+                      className="w-20 border border-gray-300 rounded-lg px-2 py-1.5 text-form-input focus:ring-2 focus:ring-indigo-400 outline-none bg-white enabled:hover:border-gray-400"
                       value={newIndUnit}
                       onChange={e => setNewIndUnit(e.target.value)}
                       placeholder="unid."
@@ -478,7 +478,7 @@ const ProjectTypeTemplateEditor: React.FC = () => {
                         ))}
                         <div className="flex items-center gap-2">
                           <input
-                            className="flex-1 border border-slate-200 rounded-lg px-2 py-1.5 text-form-input focus:ring-2 focus:ring-indigo-400 outline-none"
+                            className="flex-1 border border-gray-300 rounded-lg px-2 py-1.5 text-form-input focus:ring-2 focus:ring-indigo-400 outline-none bg-white enabled:hover:border-gray-400"
                             value={newChecklistItems[phase] || ''}
                             onChange={e => setNewChecklistItems(prev => ({ ...prev, [phase]: e.target.value }))}
                             placeholder="Adicionar item..."

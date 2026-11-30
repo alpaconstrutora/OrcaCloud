@@ -21,7 +21,7 @@ const COLUNAS: StandardTableColumn[] = [
     { key: 'data', label: 'Data', width: 170 },
 ];
 
-const CAMPO = 'w-full h-9 px-3 bg-white border border-gray-200 rounded-[6px] text-sm text-slate-800 focus:outline-none focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500 disabled:bg-gray-50 disabled:cursor-not-allowed';
+const CAMPO = 'w-full h-9 px-3 bg-white border border-gray-300 rounded-[6px] text-sm text-slate-800 focus:outline-none focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500 disabled:bg-gray-50 disabled:cursor-not-allowed enabled:hover:border-gray-400';
 
 const valorFormatado = (l: LinhaDoMemorial): string => {
     if (l.valor == null) return '—';

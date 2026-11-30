@@ -15,7 +15,7 @@ type CamposConfig = Pick<ContaAsaasConfig, 'ativo' | 'piloto' | 'teto_por_pagame
 const CAMPOS_CONFIG: (keyof CamposConfig)[] = ['ativo', 'piloto', 'teto_por_pagamento', 'teto_por_dia', 'teto_avulso'];
 const mudou = (a: CamposConfig, b: CamposConfig | null) => !b || CAMPOS_CONFIG.some(k => a[k] !== b[k]);
 
-const INPUT = 'mt-1.5 w-full h-9 px-3 bg-white border border-gray-200 rounded-[6px] text-sm font-normal text-gray-700 focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500 outline-none transition-all';
+const INPUT = 'mt-1.5 w-full h-9 px-3 bg-white border border-gray-300 rounded-[6px] text-sm font-normal text-gray-700 focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500 outline-none transition-all enabled:hover:border-gray-400';
 const BOTAO = 'flex items-center justify-center gap-1.5 h-9 px-3.5 rounded-[6px] font-medium text-[13px] transition-all disabled:opacity-50 disabled:cursor-not-allowed';
 
 function dataHora(iso: string | null): string {

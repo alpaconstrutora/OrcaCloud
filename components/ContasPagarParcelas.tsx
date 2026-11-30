@@ -1120,7 +1120,7 @@ export default function ContasPagarParcelas({ rows, organizationId, vencDe, venc
                             value={search}
                             onChange={e => setSearch(e.target.value)}
                             placeholder="Buscar credor, descrição ou obra..."
-                            className="w-full h-9 pl-9 pr-8 bg-white border border-gray-200 rounded-[6px] text-sm font-medium focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500 outline-none transition-all"
+                            className="w-full h-9 pl-9 pr-8 bg-white border border-gray-300 rounded-[6px] text-sm font-medium focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500 outline-none transition-all enabled:hover:border-gray-400"
                         />
                         {search && (
                             <button onClick={() => setSearch('')} className="absolute right-2.5 top-1/2 -translate-y-1/2 text-gray-400 hover:text-gray-600">
@@ -1138,7 +1138,7 @@ export default function ContasPagarParcelas({ rows, organizationId, vencDe, venc
                             value={statusFiltro}
                             onChange={e => setStatusFiltro(e.target.value as StatusFiltro)}
                             title="Filtrar por status"
-                            className="h-9 pl-9 pr-8 bg-gray-50 border border-gray-200 rounded-[6px] text-sm font-medium focus:outline-none focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500 transition-all cursor-pointer appearance-none"
+                            className="h-9 pl-9 pr-8 bg-white border border-gray-300 rounded-[6px] text-sm font-medium focus:outline-none focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500 transition-all cursor-pointer appearance-none enabled:hover:border-gray-400"
                         >
                             {STATUS_FILTROS.map(s => (
                                 <option key={s} value={s}>{s === 'all' ? 'Todos os status' : STATUS_PT[s]}</option>
@@ -1157,7 +1157,7 @@ export default function ContasPagarParcelas({ rows, organizationId, vencDe, venc
                         <select
                             value={origemFiltro}
                             onChange={e => setOrigemFiltro(e.target.value as OrigemFiltro)}
-                            className="h-9 pl-9 pr-8 bg-gray-50 border border-gray-200 rounded-[6px] text-sm font-medium focus:outline-none focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500 transition-all cursor-pointer appearance-none"
+                            className="h-9 pl-9 pr-8 bg-white border border-gray-300 rounded-[6px] text-sm font-medium focus:outline-none focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500 transition-all cursor-pointer appearance-none enabled:hover:border-gray-400"
                         >
                             <option value="all">Todas as origens</option>
                             {origensPresentes.map(o => (
@@ -1573,7 +1573,7 @@ export default function ContasPagarParcelas({ rows, organizationId, vencDe, venc
                             <select
                                 value={pageSize}
                                 onChange={e => setPageSize(Number(e.target.value))}
-                                className="h-8 px-2 rounded-[6px] border border-gray-200 bg-white text-sm text-gray-600"
+                                className="h-8 px-2 rounded-[6px] border border-gray-300 bg-white text-sm text-gray-600 enabled:hover:border-gray-400"
                                 title="Linhas por página"
                             >
                                 {[50, 100, 200, 500].map(n => <option key={n} value={n}>{n} por página</option>)}

@@ -202,7 +202,7 @@ const ComunicacaoTab: React.FC<Props> = ({ empreendimento }) => {
                                 placeholder="Buscar por título ou texto do aviso..."
                                 value={searchTerm}
                                 onChange={e => setSearchTerm(e.target.value)}
-                                className="w-full h-9 pl-9 pr-4 bg-white border border-gray-200 rounded-[6px] text-sm font-medium focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500 outline-none transition-all"
+                                className="w-full h-9 pl-9 pr-4 bg-white border border-gray-300 rounded-[6px] text-sm font-medium focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500 outline-none transition-all enabled:hover:border-gray-400"
                             />
                         </div>
                         <button
@@ -284,7 +284,7 @@ const ComunicacaoTab: React.FC<Props> = ({ empreendimento }) => {
                                 type="text" value={formAviso.titulo}
                                 onChange={e => setFormAviso(f => ({ ...f, titulo: e.target.value }))}
                                 placeholder="Ex: Manutenção do elevador na quinta-feira"
-                                className="mt-1 w-full h-9 px-3 bg-white border border-gray-200 rounded-[6px] text-sm font-normal focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500 outline-none"
+                                className="mt-1 w-full h-9 px-3 bg-white border border-gray-300 rounded-[6px] text-sm font-normal focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500 outline-none enabled:hover:border-gray-400"
                             />
                         </div>
                         <div className="grid grid-cols-2 gap-3">
@@ -293,7 +293,7 @@ const ComunicacaoTab: React.FC<Props> = ({ empreendimento }) => {
                                 <select
                                     value={formAviso.categoria}
                                     onChange={e => setFormAviso(f => ({ ...f, categoria: e.target.value as AvisoCategoria }))}
-                                    className="mt-1 w-full h-9 px-3 bg-white border border-gray-200 rounded-[6px] text-sm font-normal focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500 outline-none"
+                                    className="mt-1 w-full h-9 px-3 bg-white border border-gray-300 rounded-[6px] text-sm font-normal focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500 outline-none enabled:hover:border-gray-400"
                                 >
                                     {(Object.keys(CATEGORIA_AVISO) as AvisoCategoria[]).map(c => (
                                         <option key={c} value={c}>{CATEGORIA_AVISO[c].rotulo}</option>
@@ -305,7 +305,7 @@ const ComunicacaoTab: React.FC<Props> = ({ empreendimento }) => {
                                 <input
                                     type="date" value={formAviso.valido_ate}
                                     onChange={e => setFormAviso(f => ({ ...f, valido_ate: e.target.value }))}
-                                    className="mt-1 w-full h-9 px-3 bg-white border border-gray-200 rounded-[6px] text-sm font-normal focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500 outline-none"
+                                    className="mt-1 w-full h-9 px-3 bg-white border border-gray-300 rounded-[6px] text-sm font-normal focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500 outline-none enabled:hover:border-gray-400"
                                 />
                                 <p className="text-xs text-gray-400 mt-1">Em branco = sem prazo.</p>
                             </div>
@@ -315,7 +315,7 @@ const ComunicacaoTab: React.FC<Props> = ({ empreendimento }) => {
                             <textarea
                                 rows={6} value={formAviso.corpo}
                                 onChange={e => setFormAviso(f => ({ ...f, corpo: e.target.value }))}
-                                className="mt-1 w-full px-3 py-2 bg-white border border-gray-200 rounded-[6px] text-sm font-normal focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500 outline-none"
+                                className="mt-1 w-full px-3 py-2 bg-white border border-gray-300 rounded-[6px] text-sm font-normal focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500 outline-none enabled:hover:border-gray-400"
                             />
                         </div>
                         <p className="text-xs text-gray-400">

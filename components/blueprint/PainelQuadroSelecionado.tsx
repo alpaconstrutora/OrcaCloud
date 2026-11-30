@@ -65,7 +65,7 @@ export default function PainelQuadroSelecionado({
             value={quadro.nome}
             onChange={(e) => onQuadro({ nome: e.target.value })}
             aria-label="Nome do quadro"
-            className="mt-0.5 w-full rounded-md border border-slate-300 px-2 py-1 text-xs"
+            className="mt-0.5 w-full rounded-md border border-gray-300 px-2 py-1 text-xs bg-white enabled:hover:border-gray-400"
           />
         </label>
         <CampoMedida

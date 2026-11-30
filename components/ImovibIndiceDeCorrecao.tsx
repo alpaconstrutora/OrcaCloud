@@ -81,7 +81,7 @@ const ImovibIndiceDeCorrecao: React.FC<ImovibIndiceDeCorrecaoProps> = ({
                         preencherPara.current = e.target.value && taxa == null ? e.target.value : null;
                         salvar({ [campoNome]: e.target.value || null } as ImovibStudyUpdate);
                     }}
-                    className="h-9 w-full px-3 bg-white border border-gray-200 rounded-[6px] text-sm text-slate-700 outline-none focus:border-blue-500 focus:ring-1 focus:ring-blue-500 cursor-pointer"
+                    className="h-9 w-full px-3 bg-white border border-gray-300 rounded-[6px] text-sm text-slate-700 outline-none focus:border-blue-500 focus:ring-1 focus:ring-blue-500 cursor-pointer enabled:hover:border-gray-400"
                 >
                     <option value="">Sem índice próprio</option>
                     {INDICES.map(i => <option key={i} value={i}>{i}</option>)}
@@ -101,7 +101,7 @@ const ImovibIndiceDeCorrecao: React.FC<ImovibIndiceDeCorrecaoProps> = ({
                         const valor = n == null || Number.isNaN(n) ? null : n;
                         if (valor !== (taxa ?? null)) salvar({ [campoTaxa]: valor } as ImovibStudyUpdate);
                     }}
-                    className="w-full h-9 px-3 bg-gray-50 border border-gray-200 rounded-[6px] focus:border-blue-500 focus:ring-1 focus:ring-blue-500 outline-none text-sm"
+                    className="w-full h-9 px-3 bg-white border border-gray-300 rounded-[6px] focus:border-blue-500 focus:ring-1 focus:ring-blue-500 outline-none text-sm enabled:hover:border-gray-400"
                 />
             </div>
             <div className="sm:col-span-2 flex flex-wrap items-center gap-3">

@@ -153,7 +153,7 @@ export default function PainelComentarios({
         rows={2}
         placeholder={membros.length > 0 ? 'O que precisa ser resolvido aqui? Use @nome para mencionar alguém.' : 'O que precisa ser resolvido aqui?'}
         aria-label="Texto do comentário"
-        className="mt-1.5 w-full rounded-md border border-slate-300 px-2 py-1 text-xs text-slate-800"
+        className="mt-1.5 w-full rounded-md border border-gray-300 px-2 py-1 text-xs text-slate-800 bg-white enabled:hover:border-gray-400"
       />
       {/* MENÇÕES (E10.1): sugestões depois de um @ parcial; clicar completa. Quem for mencionado é notificado pelo banco. */}
       {(() => {

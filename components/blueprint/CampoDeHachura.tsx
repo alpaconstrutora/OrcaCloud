@@ -18,7 +18,7 @@ import {
  * (10–1000 %, 0–359°), inteiros: um valor fora dela nunca chega a ser recusado
  * lá — e a camada não some da tela por causa de um 2000 digitado.
  */
-const campo = 'h-7 rounded-[6px] border border-slate-300 bg-white px-1.5 text-xs text-slate-800';
+const campo = 'h-7 rounded-[6px] border border-gray-300 bg-white px-1.5 text-xs text-slate-800 enabled:hover:border-gray-400';
 
 /**
  * A camada com a hachura trocada. Tirar a hachura REMOVE a chave — deixar

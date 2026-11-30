@@ -219,12 +219,12 @@ const ContractTemplateManager: React.FC<Props> = ({ organizationId, open, onClos
                                 <label className="block text-xs font-semibold text-slate-500 mb-1">Nome *</label>
                                 <input value={name} onChange={e => setName(e.target.value)}
                                     placeholder="ex: Contrato de Empreitada Padrão"
-                                    className="w-full rounded-[6px] border border-gray-200 bg-white px-3 h-9 text-sm text-gray-900 focus:outline-none focus:ring-2 focus:ring-blue-500" />
+                                    className="w-full rounded-[6px] border border-gray-300 bg-white px-3 h-9 text-sm text-gray-900 focus:outline-none focus:ring-2 focus:ring-blue-500 enabled:hover:border-gray-400" />
                             </div>
                             <div>
                                 <label className="block text-xs font-semibold text-slate-500 mb-1">Tipo de contrato</label>
                                 <select value={contractType} onChange={e => setContractType(e.target.value)}
-                                    className="w-full rounded-[6px] border border-gray-200 bg-white px-3 h-9 text-sm text-gray-900 focus:outline-none focus:ring-2 focus:ring-blue-500">
+                                    className="w-full rounded-[6px] border border-gray-300 bg-white px-3 h-9 text-sm text-gray-900 focus:outline-none focus:ring-2 focus:ring-blue-500 enabled:hover:border-gray-400">
                                     <option value="">Todos</option>
                                     {['Empreitada Global', 'Preço Unitário', 'Administração', 'Subempreitada', 'Outros'].map(t =>
                                         <option key={t} value={t}>{t}</option>
@@ -236,7 +236,7 @@ const ContractTemplateManager: React.FC<Props> = ({ organizationId, open, onClos
                             <label className="block text-xs font-semibold text-slate-500 mb-1">Descrição</label>
                             <input value={description} onChange={e => setDescription(e.target.value)}
                                 placeholder="Uso interno para identificar o template"
-                                className="w-full rounded-[6px] border border-gray-200 bg-white px-3 h-9 text-sm text-gray-900 focus:outline-none focus:ring-2 focus:ring-blue-500" />
+                                className="w-full rounded-[6px] border border-gray-300 bg-white px-3 h-9 text-sm text-gray-900 focus:outline-none focus:ring-2 focus:ring-blue-500 enabled:hover:border-gray-400" />
                         </div>
 
                         {/* Editor / Preview */}
@@ -257,7 +257,7 @@ const ContractTemplateManager: React.FC<Props> = ({ organizationId, open, onClos
                                     onChange={e => setBodyHtml(e.target.value)}
                                     rows={24}
                                     spellCheck={false}
-                                    className="w-full font-mono text-form-input rounded-xl border border-gray-200 bg-white px-4 py-3 text-gray-800 focus:outline-none focus:ring-2 focus:ring-blue-500 resize-none"
+                                    className="w-full font-mono text-form-input rounded-xl border border-gray-300 bg-white px-4 py-3 text-gray-800 focus:outline-none focus:ring-2 focus:ring-blue-500 resize-none enabled:hover:border-gray-400"
                                 />
                             )}
                         </div>

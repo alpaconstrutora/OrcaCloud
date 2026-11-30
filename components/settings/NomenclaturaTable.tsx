@@ -338,7 +338,7 @@ const NomenclaturaTable: React.FC = () => {
                         max={9}
                         value={shared.seqPadding}
                         onChange={e => setShared(s => ({ ...s, seqPadding: Number(e.target.value) || 1 }))}
-                        className="w-24 h-9 px-3 bg-gray-50 border border-gray-200 rounded-[6px] text-sm font-normal focus:ring-2 focus:ring-indigo-500/20 focus:border-indigo-500 outline-none transition-all"
+                        className="w-24 h-9 px-3 bg-white border border-gray-300 rounded-[6px] text-sm font-normal focus:ring-2 focus:ring-indigo-500/20 focus:border-indigo-500 outline-none transition-all enabled:hover:border-gray-400"
                     />
                 </div>
                 <p className="text-xs text-gray-400 mb-2">Vale para todas as linhas abaixo — não é mais configurável por módulo.</p>

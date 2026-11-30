@@ -594,7 +594,7 @@ const ManutencaoTab: React.FC<Props> = ({ empreendimento }) => {
                                         : 'Buscar por descrição ou sistema...'}
                                 value={searchTerm}
                                 onChange={e => setSearchTerm(e.target.value)}
-                                className="w-full h-9 pl-9 pr-4 bg-white border border-gray-200 rounded-[6px] text-sm font-medium focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500 outline-none transition-all"
+                                className="w-full h-9 pl-9 pr-4 bg-white border border-gray-300 rounded-[6px] text-sm font-medium focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500 outline-none transition-all enabled:hover:border-gray-400"
                             />
                         </div>
                         <button
@@ -1080,7 +1080,7 @@ const ManutencaoTab: React.FC<Props> = ({ empreendimento }) => {
                                 value={formItem.description}
                                 onChange={e => setFormItem(f => ({ ...f, description: e.target.value }))}
                                 placeholder="Ex: Limpeza e desinfecção do reservatório"
-                                className="mt-1 w-full h-9 px-3 bg-white border border-gray-200 rounded-[6px] text-sm font-normal focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500 outline-none"
+                                className="mt-1 w-full h-9 px-3 bg-white border border-gray-300 rounded-[6px] text-sm font-normal focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500 outline-none enabled:hover:border-gray-400"
                             />
                         </div>
 
@@ -1091,7 +1091,7 @@ const ManutencaoTab: React.FC<Props> = ({ empreendimento }) => {
                                     type="number" min={1}
                                     value={formItem.periodicity_value}
                                     onChange={e => setFormItem(f => ({ ...f, periodicity_value: Number(e.target.value) }))}
-                                    className="mt-1 w-full h-9 px-3 bg-white border border-gray-200 rounded-[6px] text-sm font-normal focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500 outline-none"
+                                    className="mt-1 w-full h-9 px-3 bg-white border border-gray-300 rounded-[6px] text-sm font-normal focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500 outline-none enabled:hover:border-gray-400"
                                 />
                             </div>
                             <div>
@@ -1099,7 +1099,7 @@ const ManutencaoTab: React.FC<Props> = ({ empreendimento }) => {
                                 <select
                                     value={formItem.periodicity_unit}
                                     onChange={e => setFormItem(f => ({ ...f, periodicity_unit: e.target.value as PeriodicityUnit }))}
-                                    className="mt-1 w-full h-9 px-3 bg-white border border-gray-200 rounded-[6px] text-sm font-normal focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500 outline-none"
+                                    className="mt-1 w-full h-9 px-3 bg-white border border-gray-300 rounded-[6px] text-sm font-normal focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500 outline-none enabled:hover:border-gray-400"
                                 >
                                     <option value="DIA">Dias</option>
                                     <option value="SEMANA">Semanas</option>
@@ -1114,7 +1114,7 @@ const ManutencaoTab: React.FC<Props> = ({ empreendimento }) => {
                             <select
                                 value={formItem.responsible_type}
                                 onChange={e => setFormItem(f => ({ ...f, responsible_type: e.target.value as MaintenanceResponsibleType }))}
-                                className="mt-1 w-full h-9 px-3 bg-white border border-gray-200 rounded-[6px] text-sm font-normal focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500 outline-none"
+                                className="mt-1 w-full h-9 px-3 bg-white border border-gray-300 rounded-[6px] text-sm font-normal focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500 outline-none enabled:hover:border-gray-400"
                             >
                                 {(Object.keys(RESPONSAVEL_LABELS) as MaintenanceResponsibleType[]).map(r => (
                                     <option key={r} value={r}>{RESPONSAVEL_LABELS[r]}</option>
@@ -1128,7 +1128,7 @@ const ManutencaoTab: React.FC<Props> = ({ empreendimento }) => {
                                 type="date"
                                 value={formItem.next_due_date}
                                 onChange={e => setFormItem(f => ({ ...f, next_due_date: e.target.value }))}
-                                className="mt-1 w-full h-9 px-3 bg-white border border-gray-200 rounded-[6px] text-sm font-normal focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500 outline-none"
+                                className="mt-1 w-full h-9 px-3 bg-white border border-gray-300 rounded-[6px] text-sm font-normal focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500 outline-none enabled:hover:border-gray-400"
                             />
                             <p className="text-xs text-gray-400 mt-1">
                                 Depois disso a data anda sozinha: concluir a ordem recalcula o próximo vencimento pela periodicidade.
@@ -1157,7 +1157,7 @@ const ManutencaoTab: React.FC<Props> = ({ empreendimento }) => {
                             <select
                                 value={formOrdem.type}
                                 onChange={e => setFormOrdem(f => ({ ...f, type: e.target.value as MaintenanceOrderType }))}
-                                className="mt-1 w-full h-9 px-3 bg-white border border-gray-200 rounded-[6px] text-sm font-normal focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500 outline-none"
+                                className="mt-1 w-full h-9 px-3 bg-white border border-gray-300 rounded-[6px] text-sm font-normal focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500 outline-none enabled:hover:border-gray-400"
                             >
                                 <option value="PREVENTIVA">Preventiva</option>
                                 <option value="CORRETIVA">Corretiva</option>
@@ -1190,7 +1190,7 @@ const ManutencaoTab: React.FC<Props> = ({ empreendimento }) => {
                                 value={formOrdem.description}
                                 onChange={e => setFormOrdem(f => ({ ...f, description: e.target.value }))}
                                 rows={3}
-                                className="mt-1 w-full px-3 py-2 bg-white border border-gray-200 rounded-[6px] text-sm font-normal focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500 outline-none"
+                                className="mt-1 w-full px-3 py-2 bg-white border border-gray-300 rounded-[6px] text-sm font-normal focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500 outline-none enabled:hover:border-gray-400"
                             />
                         </div>
 
@@ -1200,7 +1200,7 @@ const ManutencaoTab: React.FC<Props> = ({ empreendimento }) => {
                                 <select
                                     value={formOrdem.priority}
                                     onChange={e => setFormOrdem(f => ({ ...f, priority: e.target.value }))}
-                                    className="mt-1 w-full h-9 px-3 bg-white border border-gray-200 rounded-[6px] text-sm font-normal focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500 outline-none"
+                                    className="mt-1 w-full h-9 px-3 bg-white border border-gray-300 rounded-[6px] text-sm font-normal focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500 outline-none enabled:hover:border-gray-400"
                                 >
                                     <option value="BAIXA">Baixa</option>
                                     <option value="NORMAL">Normal</option>
@@ -1214,7 +1214,7 @@ const ManutencaoTab: React.FC<Props> = ({ empreendimento }) => {
                                     type="date"
                                     value={formOrdem.scheduled_date}
                                     onChange={e => setFormOrdem(f => ({ ...f, scheduled_date: e.target.value }))}
-                                    className="mt-1 w-full h-9 px-3 bg-white border border-gray-200 rounded-[6px] text-sm font-normal focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500 outline-none"
+                                    className="mt-1 w-full h-9 px-3 bg-white border border-gray-300 rounded-[6px] text-sm font-normal focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500 outline-none enabled:hover:border-gray-400"
                                 />
                             </div>
                         </div>

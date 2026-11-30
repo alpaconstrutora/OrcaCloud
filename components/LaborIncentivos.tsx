@@ -168,9 +168,9 @@ const Card: React.FC<{ children: React.ReactNode; className?: string }> = ({ chi
 const Label: React.FC<{ children: React.ReactNode }> = ({ children }) => (
     <label className="block text-xs font-semibold text-slate-500 ml-1 mb-1.5">{children}</label>
 );
-const inputCls = 'w-full px-4 h-9 bg-slate-50 border-none rounded-[6px] text-sm font-bold text-slate-700 focus:ring-2 focus:ring-indigo-500 transition-all outline-none';
+const inputCls = 'w-full px-4 h-9 bg-white border rounded-[6px] text-sm font-bold text-slate-700 focus:ring-2 focus:ring-indigo-500 transition-all outline-none border-gray-300 enabled:hover:border-gray-400';
 // Área de texto não leva h-9: mantém a altura de várias linhas.
-const inputClsArea = 'w-full px-4 py-2.5 bg-slate-50 border-none rounded-[6px] text-sm font-bold text-slate-700 focus:ring-2 focus:ring-indigo-500 transition-all outline-none';
+const inputClsArea = 'w-full px-4 py-2.5 bg-white border rounded-[6px] text-sm font-bold text-slate-700 focus:ring-2 focus:ring-indigo-500 transition-all outline-none border-gray-300 enabled:hover:border-gray-400';
 
 // ════════════════════════════════════════════════════════════
 // 1) LANÇAMENTOS

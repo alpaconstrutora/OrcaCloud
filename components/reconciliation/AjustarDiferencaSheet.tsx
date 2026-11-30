@@ -47,7 +47,7 @@ const OPCOES: Array<{ mode: ModoAjuste; titulo: string; texto: string; icon: Rea
 ];
 
 const label = 'text-xs font-semibold text-slate-500';
-const field = 'w-full h-9 px-3 bg-white border border-gray-200 rounded-[6px] text-sm text-gray-900 outline-none focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500 disabled:opacity-50';
+const field = 'w-full h-9 px-3 bg-white border border-gray-300 rounded-[6px] text-sm text-gray-900 outline-none focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500 disabled:opacity-50 enabled:hover:border-gray-400';
 
 const AjustarDiferencaSheet: React.FC<Props> = ({
     open, resumo, lancamentos, categories, clienteRegistros, credorRegistros, fornecedorIds,
@@ -227,7 +227,7 @@ const AjustarDiferencaSheet: React.FC<Props> = ({
                             <div className="grid grid-cols-2 gap-x-6 gap-y-4">
                                 <div className="space-y-1.5">
                                     <label htmlFor="ajuste-categoria" className={label}>Categoria</label>
-                                    <select id="ajuste-categoria" value={category} onChange={e => setCategory(e.target.value)} disabled={saving} className={field}>
+                                    <select id="ajuste-categoria" value={category} onChange={e => setCategory(e.target.value)} disabled={saving} className={`${field} disabled:bg-gray-50`}>
                                         <option value="">Selecione</option>
                                         {categories.map(c => <option key={c} value={c}>{c}</option>)}
                                     </select>
@@ -246,11 +246,11 @@ const AjustarDiferencaSheet: React.FC<Props> = ({
                                 <div className="space-y-1.5 col-span-2">
                                     <label htmlFor="excedente-descricao" className={label}>Descrição</label>
                                     <input id="excedente-descricao" value={description} onChange={e => setDescription(e.target.value)}
-                                        placeholder="Excedente de conciliação" disabled={saving} className={field} />
+                                        placeholder="Excedente de conciliação" disabled={saving} className={`${field} disabled:bg-gray-50`} />
                                 </div>
                                 <div className="space-y-1.5">
                                     <label htmlFor="excedente-categoria" className={label}>Categoria</label>
-                                    <select id="excedente-categoria" value={category} onChange={e => setCategory(e.target.value)} disabled={saving} className={field}>
+                                    <select id="excedente-categoria" value={category} onChange={e => setCategory(e.target.value)} disabled={saving} className={`${field} disabled:bg-gray-50`}>
                                         <option value="">Selecione</option>
                                         {categories.map(c => <option key={c} value={c}>{c}</option>)}
                                     </select>
@@ -267,7 +267,7 @@ const AjustarDiferencaSheet: React.FC<Props> = ({
                                 </div>
                                 <div className="space-y-1.5">
                                     <label htmlFor="excedente-obra" className={label}>Obra</label>
-                                    <select id="excedente-obra" value={projectId} onChange={e => setProjectId(e.target.value)} disabled={saving} className={field}>
+                                    <select id="excedente-obra" value={projectId} onChange={e => setProjectId(e.target.value)} disabled={saving} className={`${field} disabled:bg-gray-50`}>
                                         <option value="">Nenhuma</option>
                                         {projects.map(p => <option key={p.id} value={p.id}>{p.name}</option>)}
                                     </select>

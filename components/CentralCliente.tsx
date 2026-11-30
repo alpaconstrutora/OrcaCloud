@@ -664,7 +664,7 @@ const CentralCliente: React.FC<CentralClienteProps> = ({ onNavigate }) => {
     const totalAberto = serie.reduce((a, f) => a + f.valor, 0);
     const totalVencido = serie.filter(f => f.faixa !== 'a_vencer').reduce((a, f) => a + f.valor, 0);
 
-    const controle = 'h-9 bg-white border border-gray-200 rounded-[6px] text-sm font-medium text-gray-900 focus:outline-none focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500 transition-all';
+    const controle = 'h-9 bg-white border border-gray-300 rounded-[6px] text-sm font-medium text-gray-900 focus:outline-none focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500 transition-all enabled:hover:border-gray-400';
 
     return (
         <div className="space-y-6">
@@ -715,7 +715,7 @@ const CentralCliente: React.FC<CentralClienteProps> = ({ onNavigate }) => {
                             allOption={{ id: TODOS_CLIENTES, label: tipoAtivo ? `Todos os clientes · ${tipoAtivo}` : 'Todos os clientes' }}
                             disabled={clients.length === 0}
                             placeholder={clients.length === 0 ? 'Nenhum cliente' : 'Selecionar cliente...'}
-                            triggerClassName="w-full h-9 border border-gray-200 rounded-[6px] text-sm bg-white focus:outline-none focus:border-blue-400"
+                            triggerClassName="w-full h-9 border border-gray-300 rounded-[6px] text-sm bg-white focus:outline-none focus:border-blue-400 enabled:hover:border-gray-400"
                         />
                     </div>
                     <div className="flex items-center gap-2">

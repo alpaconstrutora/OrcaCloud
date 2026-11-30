@@ -73,7 +73,7 @@ function CampoNumero({ rotulo, valor, passo, min, sufixo, onMudar, largura = 'w-
             const v = Number(e.target.value);
             if (Number.isFinite(v) && v >= Number(min)) onMudar(v);
           }}
-          className={`${largura} rounded-md border border-slate-300 px-2 py-1 text-right text-xs text-slate-800`}
+          className={`${largura} rounded-md border border-gray-300 px-2 py-1 text-right text-xs text-slate-800 bg-white enabled:hover:border-gray-400`}
         />
         {sufixo && <span className="text-slate-400">{sufixo}</span>}
       </span>
@@ -151,7 +151,7 @@ export default function PainelViasEGreide({ vias, ativaId, onAtiva, onTracar, on
             value={via?.id ?? ''}
             aria-label="Via"
             onChange={(e) => onAtiva(e.target.value || null)}
-            className="mt-0.5 min-w-40 rounded-md border border-slate-300 px-2 py-1 text-xs text-slate-800"
+            className="mt-0.5 min-w-40 rounded-md border border-gray-300 px-2 py-1 text-xs text-slate-800 bg-white enabled:hover:border-gray-400"
           >
             {vias.length === 0 && <option value="">— nenhuma —</option>}
             {vias.map((v) => (
@@ -171,7 +171,7 @@ export default function PainelViasEGreide({ vias, ativaId, onAtiva, onTracar, on
                 disabled={!!ligada?.doLoteamento}
                 title={ligada?.doLoteamento ? 'O nome vem da via desenhada no loteamento — renomeie lá' : undefined}
                 onChange={(e) => onAlterar(via.id, { nome: e.target.value })}
-                className="mt-0.5 w-36 rounded-md border border-slate-300 px-2 py-1 text-xs text-slate-800"
+                className="mt-0.5 w-36 rounded-md border border-gray-300 px-2 py-1 text-xs text-slate-800 bg-white enabled:hover:border-gray-400 disabled:bg-gray-50"
               />
             </label>
             <CampoNumero rotulo="Passo" valor={via.passoM} passo="5" min="1" sufixo="m" onMudar={(v) => onAlterar(via.id, { passoM: Math.min(100, v) })} />

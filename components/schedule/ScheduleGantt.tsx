@@ -519,7 +519,7 @@ export const ScheduleGantt: React.FC<ScheduleGanttProps> = ({
                                             min="0"
                                             disabled={isSimulationMode}
                                             title={isSimulationMode ? 'Arraste a barra no Gantt para alterar a duração' : 'Duração em dias'}
-                                            className={`w-14 bg-white border border-gray-200 rounded text-center text-xs p-0.5 font-medium text-gray-700 ${isSimulationMode ? 'opacity-50 cursor-not-allowed' : ''}`}
+                                            className={`w-14 bg-white border border-gray-300 rounded text-center text-xs p-0.5 font-medium text-gray-700 ${isSimulationMode ? 'opacity-50 cursor-not-allowed' : ''} disabled:bg-gray-50`}
                                             value={itemSchedule?.duration ?? ''}
                                             onChange={(e) => handleUpdateItemSchedule(item.id, 'duration', parseInt(e.target.value, 10) || 0)}
                                         />
@@ -586,11 +586,11 @@ export const ScheduleGantt: React.FC<ScheduleGanttProps> = ({
 
                                         <div className="flex items-center justify-between">
                                             <label className="text-xs font-semibold text-slate-500">Oficiais</label>
-                                            <input type="number" min="0" step="1" className="w-16 border border-gray-200 rounded text-center text-form-input p-0.5" value={itemSchedule?.crewMainWorkers ?? ''} onChange={(e) => handleUpdateCrewField(item.id, 'crewMainWorkers', parseInt(e.target.value, 10) || 0)} placeholder="0" />
+                                            <input type="number" min="0" step="1" className="w-16 border border-gray-300 rounded text-center text-form-input p-0.5 bg-white enabled:hover:border-gray-400" value={itemSchedule?.crewMainWorkers ?? ''} onChange={(e) => handleUpdateCrewField(item.id, 'crewMainWorkers', parseInt(e.target.value, 10) || 0)} placeholder="0" />
                                         </div>
                                         <div className="flex items-center justify-between">
                                             <label className="text-xs font-semibold text-slate-500">Serventes</label>
-                                            <input type="number" min="0" step="1" className="w-16 border border-gray-200 rounded text-center text-form-input p-0.5" value={itemSchedule?.crewHelpers ?? ''} onChange={(e) => handleUpdateCrewField(item.id, 'crewHelpers', parseInt(e.target.value, 10) || 0)} placeholder="0" />
+                                            <input type="number" min="0" step="1" className="w-16 border border-gray-300 rounded text-center text-form-input p-0.5 bg-white enabled:hover:border-gray-400" value={itemSchedule?.crewHelpers ?? ''} onChange={(e) => handleUpdateCrewField(item.id, 'crewHelpers', parseInt(e.target.value, 10) || 0)} placeholder="0" />
                                         </div>
 
                                         {(itemSchedule?.mainWorkerProd || 0) > 0 ? (
@@ -608,11 +608,11 @@ export const ScheduleGantt: React.FC<ScheduleGanttProps> = ({
                                             <>
                                                 <div className="flex items-center justify-between">
                                                     <label className="text-xs font-semibold text-slate-500">HH/unid</label>
-                                                    <input type="number" min="0" step="0.1" className="w-16 border border-gray-200 rounded text-center text-form-input p-0.5" value={itemSchedule?.effortCoefficient ?? ''} onChange={(e) => handleUpdateCrewField(item.id, 'effortCoefficient', parseFloat(e.target.value) || 0)} placeholder="0" />
+                                                    <input type="number" min="0" step="0.1" className="w-16 border border-gray-300 rounded text-center text-form-input p-0.5 bg-white enabled:hover:border-gray-400" value={itemSchedule?.effortCoefficient ?? ''} onChange={(e) => handleUpdateCrewField(item.id, 'effortCoefficient', parseFloat(e.target.value) || 0)} placeholder="0" />
                                                 </div>
                                                 <div className="flex items-center justify-between">
                                                     <label className="text-xs font-semibold text-slate-500">Fator Ajudante</label>
-                                                    <input type="number" min="0" max="1" step="0.1" className="w-16 border border-gray-200 rounded text-center text-form-input p-0.5" value={itemSchedule?.helperFactor ?? 0.5} onChange={(e) => handleUpdateCrewField(item.id, 'helperFactor', parseFloat(e.target.value) || 0.5)} />
+                                                    <input type="number" min="0" max="1" step="0.1" className="w-16 border border-gray-300 rounded text-center text-form-input p-0.5 bg-white enabled:hover:border-gray-400" value={itemSchedule?.helperFactor ?? 0.5} onChange={(e) => handleUpdateCrewField(item.id, 'helperFactor', parseFloat(e.target.value) || 0.5)} />
                                                 </div>
                                             </>
                                         )}
@@ -649,7 +649,7 @@ export const ScheduleGantt: React.FC<ScheduleGanttProps> = ({
 
                                         <div className="flex items-center justify-between">
                                             <label className="text-xs font-semibold text-slate-500">Horas/dia</label>
-                                            <input type="number" min="1" max="24" step="1" className="w-16 border border-gray-200 rounded text-center text-form-input p-0.5" value={itemSchedule?.hoursPerDay ?? 8} onChange={(e) => handleUpdateCrewField(item.id, 'hoursPerDay', parseFloat(e.target.value) || 8)} />
+                                            <input type="number" min="1" max="24" step="1" className="w-16 border border-gray-300 rounded text-center text-form-input p-0.5 bg-white enabled:hover:border-gray-400" value={itemSchedule?.hoursPerDay ?? 8} onChange={(e) => handleUpdateCrewField(item.id, 'hoursPerDay', parseFloat(e.target.value) || 8)} />
                                         </div>
 
                                         <div className="mt-2 pt-2 border-t border-gray-100 text-xs text-gray-500 bg-gray-50/50 p-1.5 rounded-lg">

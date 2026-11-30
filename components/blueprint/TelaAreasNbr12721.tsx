@@ -159,7 +159,7 @@ const TITULO_DA_ABA: Record<Aba, { titulo: string; apoio: string }> = {
 // ── formulário de classificação (drawer) ────────────────────────────────────
 
 const ROTULO = 'block text-xs font-semibold text-slate-500';
-const CAMPO = 'w-full h-9 px-3 bg-gray-50 border border-gray-100 rounded-[6px] text-sm font-normal text-gray-900 placeholder:text-gray-500 focus:outline-none focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500';
+const CAMPO = 'w-full h-9 px-3 bg-white border border-gray-300 rounded-[6px] text-sm font-normal text-gray-900 placeholder:text-gray-500 focus:outline-none focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500 enabled:hover:border-gray-400';
 /** Valor de um campo que difere entre os ambientes do lote: aplicar MANTÉM o de cada um. */
 const MISTO = '__misto';
 
@@ -323,7 +323,7 @@ function DrawerDeClassificacao({
                 <label className={ROTULO} htmlFor="nbr-escopo">Rateio</label>
                 <select
                   id="nbr-escopo"
-                  className={`${CAMPO} disabled:cursor-not-allowed`}
+                  className={`${CAMPO} disabled:cursor-not-allowed disabled:bg-gray-50`}
                   value={form.escopo}
                   onChange={(e) => setForm({ ...form, escopo: e.target.value as FormDaClassificacao['escopo'] })}
                   disabled={form.divisao === 'NAO_PROPORCIONAL'}
@@ -535,9 +535,9 @@ const COLUNAS_ACESSORIOS: StandardTableColumn[] = [
 const ROTULO_DO_TIPO_DE_ACESSORIO: Record<AcessorioParaVincular['tipo'], string> = { VAGA: 'Vaga', AMBIENTE: 'Ambiente', DECLARADO: 'Declarado' };
 /** §7.1: campo editável na célula com a MESMA tipografia do texto da célula. Vazio em gray-500
  *  (não 400: 2,6:1 — crítica 15/11/2026), com a borda tracejada dizendo "vazio". */
-const SELECT_NA_CELULA = 'w-full text-sm font-normal px-2 py-1 rounded border appearance-none cursor-pointer';
+const SELECT_NA_CELULA = 'w-full text-sm font-normal px-2 py-1 rounded border appearance-none cursor-pointer enabled:hover:border-gray-400';
 const SELECT_VAZIO = 'text-gray-500 bg-white border-dashed border-gray-300';
-const SELECT_CHEIO = 'text-gray-900 bg-gray-50 border-gray-100';
+const SELECT_CHEIO = 'text-gray-900 bg-white border-gray-300';
 
 function AbaAcessorios({ model, hipoteses, onRunBatch, somenteLeitura, onAbrirUnidades }: { model: BlueprintModel; hipoteses: HipotesesNbr12721; onRunBatch: (cs: Command[]) => void; somenteLeitura?: string | null; onAbrirUnidades?: () => void }) {
   const { linhas, unidades } = useMemo(() => acessoriosParaVincular(model, hipoteses), [model, hipoteses]);
@@ -588,7 +588,7 @@ function AbaAcessorios({ model, hipoteses, onRunBatch, somenteLeitura, onAbrirUn
                 onChange={(e) => mudar(l, e.target.value || null)}
                 disabled={!!somenteLeitura || semUnidades}
                 title={somenteLeitura ?? (semUnidades ? 'Crie as unidades primeiro (tela Unidades)' : undefined)}
-                className={`${SELECT_NA_CELULA} disabled:cursor-not-allowed ${l.donaChave ? SELECT_CHEIO : SELECT_VAZIO}`}
+                className={`${SELECT_NA_CELULA} disabled:cursor-not-allowed ${l.donaChave ? SELECT_CHEIO : SELECT_VAZIO} disabled:bg-gray-50`}
               >
                 <option value="">Sem dona</option>
                 {unidades.map((u) => (
@@ -635,7 +635,7 @@ const COLUNAS_DECLARADOS: StandardTableColumn[] = [
 const CAMPO_NA_CELULA = 'w-full rounded-[6px] border border-transparent bg-transparent px-1.5 py-0.5 text-sm font-normal text-gray-700 hover:border-slate-200 focus:border-blue-400 focus:bg-white';
 /** "1.234,5" e "12.5" → número (ponto de milhar só some quando há vírgula). */
 const lerM2 = (t: string) => Number((t.includes(',') ? t.replace(/\./g, '') : t).replace(',', '.'));
-const CAMPO_DA_BARRA = 'h-9 rounded-[6px] border border-slate-300 bg-white px-2 text-sm text-gray-900 placeholder:text-gray-500 disabled:cursor-not-allowed disabled:bg-slate-50';
+const CAMPO_DA_BARRA = 'h-9 rounded-[6px] border border-gray-300 bg-white px-2 text-sm text-gray-900 placeholder:text-gray-500 disabled:cursor-not-allowed disabled:bg-slate-50 enabled:hover:border-gray-400';
 
 function AbaDeclarados({ model, onRunBatch, somenteLeitura, onClassificar }: { model: BlueprintModel; onRunBatch: (cs: Command[]) => void; somenteLeitura?: string | null; onClassificar: (declaradoId: string) => void }) {
   const ro = somenteLeitura ?? null;
@@ -754,7 +754,7 @@ function AbaDeclarados({ model, onRunBatch, somenteLeitura, onClassificar }: { m
             );
           case 'pavimento':
             return (
-              <select aria-label={`Pavimento de ${a.nome}`} value={a.levelId} onChange={(e) => onRunBatch([{ type: 'SetAmbienteDeclaradoProps', declaradoId: a.id, levelId: e.target.value }])} disabled={!!ro} title={ro ?? undefined} className={`${SELECT_NA_CELULA} ${SELECT_CHEIO} disabled:cursor-not-allowed`}>
+              <select aria-label={`Pavimento de ${a.nome}`} value={a.levelId} onChange={(e) => onRunBatch([{ type: 'SetAmbienteDeclaradoProps', declaradoId: a.id, levelId: e.target.value }])} disabled={!!ro} title={ro ?? undefined} className={`${SELECT_NA_CELULA} ${SELECT_CHEIO} disabled:cursor-not-allowed disabled:bg-gray-50`}>
                 {model.levels.map((l) => (
                   <option key={l.id} value={l.id}>
                     {l.name}
@@ -787,7 +787,7 @@ function AbaDeclarados({ model, onRunBatch, somenteLeitura, onClassificar }: { m
                 onChange={(e) => onRunBatch([{ type: 'SetAmbienteDeclaradoProps', declaradoId: a.id, unidadeId: e.target.value || null }])}
                 disabled={!!ro}
                 title={ro ?? undefined}
-                className={`${SELECT_NA_CELULA} disabled:cursor-not-allowed ${a.unidadeUid ? SELECT_CHEIO : SELECT_VAZIO}`}
+                className={`${SELECT_NA_CELULA} disabled:cursor-not-allowed ${a.unidadeUid ? SELECT_CHEIO : SELECT_VAZIO} disabled:bg-gray-50`}
               >
                 <option value="">Comum</option>
                 {(model.unidades ?? []).map((u) => (

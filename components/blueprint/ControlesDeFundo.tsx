@@ -90,7 +90,7 @@ export default function ControlesDeFundo({
             // longo por natureza (nome de arquivo de projeto). Sem isto, a
             // única forma de ler o nome inteiro seria abrir o menu.
             title={`${linha?.nome || linha?.nome_arquivo || 'Prancha'} — cada prancha tem a própria aferição, e mostra só as medições traçadas nela`}
-            className="max-w-44 rounded-md border border-slate-300 px-2 py-1 text-xs"
+            className="max-w-44 rounded-md border border-gray-300 px-2 py-1 text-xs bg-white enabled:hover:border-gray-400"
           >
             {linhas.map((l) => (
               <option key={l.id} value={l.id}>
@@ -150,7 +150,7 @@ export default function ControlesDeFundo({
             value={pagina}
             onChange={(e) => setPagina(Number(e.target.value))}
             aria-label="Página do PDF"
-            className="w-14 rounded-md border border-slate-300 px-1 py-1 text-xs"
+            className="w-14 rounded-md border border-gray-300 px-1 py-1 text-xs bg-white enabled:hover:border-gray-400"
           />
           <span className="text-slate-400">de {totalPaginas}</span>
         </label>
@@ -187,7 +187,7 @@ export default function ControlesDeFundo({
             className={`w-16 rounded-md border px-1 py-1 text-xs ${
               linha.escala_desenho
                 ? 'border-emerald-400 bg-emerald-50'
-                : 'border-slate-300'
+                : 'border-gray-300'
             }`}
           />
           {linha.escala_desenho ? (

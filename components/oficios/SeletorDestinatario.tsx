@@ -25,7 +25,7 @@ interface Props {
     onEscolher: (snap: DestinatarioSnapshot) => void;
 }
 
-const INPUT = 'w-full h-9 px-3 bg-white border border-gray-200 rounded-[6px] text-sm font-normal text-gray-900 focus:outline-none focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500 transition-all';
+const INPUT = 'w-full h-9 px-3 bg-white border border-gray-300 rounded-[6px] text-sm font-normal text-gray-900 focus:outline-none focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500 transition-all enabled:hover:border-gray-400';
 const LABEL = 'text-xs font-semibold text-slate-500';
 
 const MANUAL_VAZIO: Record<string, string> = {
@@ -128,7 +128,7 @@ export default function SeletorDestinatario({ open, onClose, organizationId, org
                             <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-gray-400" />
                             <input autoFocus value={busca} onChange={e => setBusca(e.target.value)}
                                 placeholder="Buscar por nome, documento ou cidade..."
-                                className="w-full h-9 pl-9 pr-4 bg-white border border-gray-200 rounded-[6px] text-sm font-medium focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500 outline-none transition-all" />
+                                className="w-full h-9 pl-9 pr-4 bg-white border border-gray-300 rounded-[6px] text-sm font-medium focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500 outline-none transition-all enabled:hover:border-gray-400" />
                         </div>
                         {erro && (
                             <div className="flex items-start gap-2 rounded-[10px] bg-red-50 border border-red-200 px-3 py-2 text-sm text-red-700">

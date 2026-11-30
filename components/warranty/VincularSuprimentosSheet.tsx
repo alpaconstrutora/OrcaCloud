@@ -82,7 +82,7 @@ const VincularSuprimentosSheet: React.FC<Props> = ({ organizationId, projectId, 
                         onChange={e => setBusca(e.target.value)}
                         aria-label="Buscar por número, descrição ou obra"
                         placeholder="Buscar por número, descrição ou obra..."
-                        className="w-full h-9 pl-9 pr-3 rounded-[6px] bg-slate-50 border border-slate-200 outline-none focus:border-slate-300 placeholder-slate-400 text-sm text-slate-700"
+                        className="w-full h-9 pl-9 pr-3 rounded-[6px] bg-white border border-gray-300 outline-none focus:border-slate-300 placeholder-slate-400 text-sm text-slate-700 enabled:hover:border-gray-400"
                     />
                 </div>
                 {projectId && (

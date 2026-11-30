@@ -143,6 +143,7 @@ Ao aplicar o padrão numa nova tela, marque cada item:
 - [ ] **Identificador técnico só-leitura (§27)** — uid/hash/código exibido como rótulo curto + `title` com o valor inteiro + `<ActionIconButton>` de copiar; nunca `<input readOnly>`, nunca o valor de 36 caracteres cru na tela
 - [ ] **Valor de campo (§32)** — valor sempre escuro (`text-gray-900`), inclusive automático/só-leitura; cinza-claro só no `placeholder:`
 - [ ] **`dark:` só por classe (§33)** — sem `dark:` em código novo; conferir a tela com o sistema em modo escuro (tem de ficar igual à do modo claro)
+- [ ] **Fundo do campo (§37)** — campo editável `bg-white border border-gray-300 enabled:hover:border-gray-400`; cinza (`bg-gray-50`) só no campo desabilitado/só-leitura; nunca `bg-gray-50`/`bg-slate-50` nem `border-gray-200`/`border-slate-200` em campo editável
 - [ ] **Malha do formulário (§30)** — rótulo→campo `space-y-1.5`, campos `gap-x-6 gap-y-4`, seção `space-y-4` com título `pb-3`, seções `space-y-8` no card; campo curto (data/select/valor) nunca em coluna única; sem `pb-10` morto
 - [ ] **Cartão de recibo (§34)** — se a lista também aparece como papel: `CartaoRecibo` como alternativa à tabela (alternador persistido, padrão `'list'`), uma busca só para os dois modos
 - [ ] **Animação de entrada (§35)** — modal `animate-in fade-in zoom-in-95 duration-200`, toast `slide-in-from-bottom-4`, menu `slide-in-from-top-2`; nunca `zoom-in` sem número nem classe inventada; nada em laço fora de "carregando"
@@ -229,6 +230,7 @@ nenhuma com dado longo, então redimensionamento não agrega" basta).
 - [ ] §34 Cartão de recibo — se a tela mostra comprovantes como papel: `CartaoRecibo`, só como alternativa à tabela, busca única nos dois modos
 - [ ] §35 Animação de entrada — se a tela tem modal/toast/menu/aba que entra: classes do vocabulário da §35 (`zoom-in-95`, nunca `zoom-in` puro), duração 200–300 ms em código novo, nada em laço fora de "carregando"
 - [ ] §36 Fila de exceções em lista — se a tela é fila de itens heterogêneos (não lista de registros): linha de grupo, separador por gravidade, quadro de cartões e árvore de pessoas conferidos item a item
+- [ ] §37 Fundo do campo — todo campo editável (input/select/textarea/gatilho de seletor) em `bg-white border-gray-300`; cinza só no não editável
 
 **Critério de "auditoria completa" cumprido:** todas as linhas acima aparecem
 na resposta final com veredito. Não é permitido dizer "X% do padrão auditado"
@@ -715,7 +717,7 @@ baixa e leve. Extraído de `components/SupplierList.tsx` (F5).
       placeholder="Buscar por nome, categoria, e-mail ou documento..."
       value={searchTerm}
       onChange={(e) => setSearchTerm(e.target.value)}
-      className="w-full h-9 pl-9 pr-4 bg-white border border-gray-200 rounded-[6px] text-sm font-medium focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500 outline-none transition-all"
+      className="w-full h-9 pl-9 pr-4 bg-white border border-gray-300 enabled:hover:border-gray-400 rounded-[6px] text-sm font-medium focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500 outline-none transition-all"
     />
   </div>
 
@@ -812,10 +814,10 @@ toolbar de busca, porque muda o escopo — não o recorte.
 ```tsx
 <div className="flex flex-col lg:flex-row gap-3 items-center justify-between bg-white p-2 rounded-[10px] border border-gray-100 shadow-sm mb-3">
   <div className="flex flex-wrap items-center gap-2">
-    <select className="h-9 pl-3 pr-8 bg-gray-50 border border-gray-200 rounded-[6px] text-sm font-medium focus:outline-none focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500 transition-all cursor-pointer">
+    <select className="h-9 pl-3 pr-8 bg-white border border-gray-300 enabled:hover:border-gray-400 rounded-[6px] text-sm font-medium focus:outline-none focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500 transition-all cursor-pointer">
       {/* ...conta, competência, período... */}
     </select>
-    <input type="date" className="h-9 px-3 bg-gray-50 border border-gray-200 rounded-[6px] text-sm font-medium" />
+    <input type="date" className="h-9 px-3 bg-white border border-gray-300 enabled:hover:border-gray-400 rounded-[6px] text-sm font-medium" />
   </div>
 
   {/* Ação primária — §17, variante compacta */}
@@ -4388,7 +4390,7 @@ linguagem do **placeholder** — o olho lê "vazio", e o usuário não enxerga o
 > ✅ `<select>` não entra: o cinza do estado vazio dele é o §7.1.
 > ✅ Campo desabilitado também: o `disabled` do navegador já esmaece o texto se não houver
 > cor explícita — declarar `text-gray-900`/`text-slate-800` e marcar o estado pelo fundo
-> (`disabled:bg-slate-50`) e pelo cursor.
+> (`disabled:bg-gray-50`, §37) e pelo cursor.
 > 🔒 **Trava:** `__tests__/valorDeCampoSemCinzaGuard.test.ts` — catraca sobre `<input>`,
 > `<textarea>` e `<MoneyCentsInput>` com `text-{gray|slate|zinc|neutral|stone}-{300|400}` (sem
 > variante, ou `disabled:`/`read-only:`). Os 10 casos de valor real em cinza achados em
@@ -4595,6 +4597,68 @@ própria e ações. Numa tabela, "Valor" ficaria vazio para documento e "Conta" 
 > ❌ Não usar para lista de registros homogêneos (contas a pagar, fornecedores, pedidos): é tabela.
 > ✅ Continua valendo: §9.2 (motivo do desligado no invólucro), §14 (`useConfirm`), §30 nos
 > formulários, §32 (valor escuro), §35 (popover `animate-in fade-in slide-in-from-top-2`).
+
+---
+
+## 37. FUNDO DO CAMPO — branco com borda gray-300; cinza é "não editável"
+
+**Criado em 2026-11-30, a pedido do usuário**, com dois prints lado a lado: em RH ›
+Colaboradores › Editar Colaborador o campo editável era cinza (`bg-slate-50` +
+`border-slate-200`); em Incorporação › Empreendimento era branco (`bg-white` +
+`border-gray-200`). Pergunta: *"Do ponto de vista de UI e UX, qual é a melhor opção para
+padronizarmos no app?"* — resposta aceita: **branco**, com a borda um tom mais forte.
+Plano: `docs/planos/2026-11-30-campo-fundo-branco.md`.
+
+| Estado | Classes |
+|---|---|
+| Editável | `bg-white border border-gray-300` |
+| Mouse em cima | `enabled:hover:border-gray-400` |
+| Foco | `focus:border-blue-500 focus:ring-2 focus:ring-blue-500/20` (cor de destaque do módulo vale) |
+| Desabilitado / só leitura | `disabled:bg-gray-50` · `read-only:bg-gray-50` (só `<input>`/`<textarea>`) — valor continua escuro (§32) |
+
+```tsx
+// ✅ campo editável
+<input className="w-full h-9 px-3 bg-white border border-gray-300 enabled:hover:border-gray-400 rounded-[6px] text-sm
+                  focus:border-blue-500 focus:ring-2 focus:ring-blue-500/20 outline-none disabled:bg-gray-50" />
+
+// ❌ cinza no campo editável — o cinza passa a não dizer nada
+<input className="w-full h-9 px-3 bg-slate-50 border border-slate-200 rounded-[6px] text-sm" />
+```
+
+**Por quê:**
+- **Branco = "pode digitar"; cinza = "não pode".** Com todo campo editável cinza, não sobra
+  sinal visual para o desabilitado/só-leitura. É a convenção dos sistemas de design
+  maduros (Material, Apple, Stripe, shadcn).
+- **Foco aparece mais** — o anel azul sobre branco é a mudança de estado mais nítida.
+- **Borda `gray-300`, não `gray-200`:** com campo branco sobre card branco, só a borda
+  desenha o campo. A `gray-200` dá ~1,2:1 contra o branco e o campo vazio quase some; o
+  cinza `slate-50` dá ~1,05:1. Nenhuma das duas telas de origem chegava perto dos 3:1 da
+  WCAG 1.4.11; a `gray-300` (~1,5:1) com o `hover` `gray-400` (~2,5:1) é o passo que não
+  pesa a tela.
+- **Paleta `gray`, não `slate`** — o primeiro print tinha os dois tons lado a lado no mesmo
+  formulário (Centro de Custo branco, Plano de Contas `gray-50`, o resto `slate-50`).
+
+> ✅ Vale para `<input>`, `<select>`, `<textarea>`, `<MoneyCentsInput>` e o **gatilho** dos
+> seletores de drawer (`HierarchicalSelect` → Centro de Custo/Plano de Contas,
+> `SupplierSelect`, `ClientSelect`, `UnitSelect`, `CreatableCombobox`) — o padrão
+> desses componentes já é o do §37, e o `disabled` deles marca pelo fundo
+> (`disabled:bg-gray-50`), não por `opacity` (que apagava o valor — §32).
+> ✅ Campo sobre fundo cinza (painel de filtro avançado `bg-gray-50`, §5.2) continua branco.
+> ✅ Fica fora: campo dentro de `<td>` (§7.1 — preenchido × vazio pode variar o fundo),
+> edição em linha sem moldura (`bg-transparent`, sublinhado `border-b`), painel escuro e
+> borda colorida de destaque (`border-amber-300` num campo de atenção).
+> ✅ Estilo "não editável" declarado na própria classe (`bg-gray-50 … cursor-not-allowed`)
+> é o certo e continua cinza.
+> ✅ **2026-11-30 — o app inteiro.** Codemod (mesma leitura da trava do §30: tag multi-linha,
+> constantes de classe do arquivo resolvidas) padronizou **3.904 campos em 662 arquivos**:
+> `bg-{gray|slate}-{50|100}` → `bg-white`; `border-{gray|slate}-{100|200|300}` →
+> `border-gray-300`; campo cinza sem borda (`border-none`) ganhou `border`; `focus:bg-white`
+> sobrando saiu; `enabled:hover:border-gray-400` em todos; `disabled:bg-gray-50` /
+> `read-only:bg-gray-50` onde o elemento tem `disabled`/`readOnly`.
+> 🔒 **Trava:** `__tests__/campoFundoBrancoGuard.test.ts` — catraca sobre campo editável
+> com fundo `bg-{gray|slate}-{50|100}` ou borda `border-{gray|slate}-{100|200}`/
+> `border-slate-300`. O `BASELINE` guarda só uma pílula de status (`rounded-full`) e só
+> pode diminuir.
 
 ---
 

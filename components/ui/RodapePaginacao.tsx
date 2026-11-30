@@ -60,7 +60,7 @@ export function RodapePaginacao({
                 <select
                     value={pageSize}
                     onChange={(e) => { setPageSize(Number(e.target.value)); setPage(() => 1); }}
-                    className="h-8 px-2 rounded-[6px] border border-gray-200 bg-white text-sm text-gray-600"
+                    className="h-8 px-2 rounded-[6px] border border-gray-300 bg-white text-sm text-gray-600 enabled:hover:border-gray-400"
                     title={`${rotulo[0].toUpperCase()}${rotulo.slice(1)} por página`}
                 >
                     {pageSizes.map(n => <option key={n} value={n}>{n} por página</option>)}

@@ -113,7 +113,7 @@ function Indicador({
             aoMudarLimite(t === '' || !Number.isFinite(n) ? null : n);
           }}
           onKeyDown={(e) => e.key === 'Enter' && (e.target as HTMLInputElement).blur()}
-          className="w-14 rounded-md border border-slate-300 px-1.5 py-0.5 text-xs text-slate-800"
+          className="w-14 rounded-md border border-gray-300 px-1.5 py-0.5 text-xs text-slate-800 bg-white enabled:hover:border-gray-400"
         />
         {sufixo && <span className="text-slate-500">{sufixo}</span>}
       </span>
@@ -507,7 +507,7 @@ export default function PainelTerreno({
                       if (m !== null) onRecuo(papel, Math.round(m * 1000));
                     }}
                     onKeyDown={(e) => e.key === 'Enter' && (e.target as HTMLInputElement).blur()}
-                    className="w-14 rounded-md border border-slate-300 px-1.5 py-0.5 text-xs text-slate-800"
+                    className="w-14 rounded-md border border-gray-300 px-1.5 py-0.5 text-xs text-slate-800 bg-white enabled:hover:border-gray-400"
                   />
                   m
                 </span>
@@ -805,7 +805,7 @@ export default function PainelTerreno({
                   value={divisaSelecionada.restricao.tipo}
                   onChange={(e) => onRestricao({ tipo: e.target.value as TipoDeRestricaoDoLote })}
                   aria-label="Tipo da faixa restrita"
-                  className="rounded-md border border-slate-300 px-2 py-1 text-xs text-slate-800"
+                  className="rounded-md border border-gray-300 px-2 py-1 text-xs text-slate-800 bg-white enabled:hover:border-gray-400"
                 >
                   {TIPOS_DE_RESTRICAO_DO_LOTE.map((t) => (
                     <option key={t} value={t}>{ROTULO_DA_RESTRICAO_DO_LOTE[t]}</option>
@@ -847,7 +847,7 @@ export default function PainelTerreno({
                 onChange={(e) => onPapel((e.target.value || null) as BoundaryPapel | null)}
                 aria-label="Papel da divisa no lote"
                 title="Qual recuo se aplica a esta divisa. Frente, fundos e laterais são medidas diferentes, e qual é qual não dá para inferir do desenho — a frente é a que dá para a rua."
-                className="rounded-md border border-slate-300 px-2 py-1 text-xs text-slate-800"
+                className="rounded-md border border-gray-300 px-2 py-1 text-xs text-slate-800 bg-white enabled:hover:border-gray-400"
               >
                 {PAPEIS.map((p) => (
                   <option key={p.valor} value={p.valor}>
@@ -899,7 +899,7 @@ function CampoNumero({
             // Vazio é AUSENTE, e não zero. Zero de latitude é o golfo da Guiné.
             onMudar(t === '' ? null : Number(t));
           }}
-          className="w-28 rounded-md border border-slate-300 px-2 py-1 text-right text-xs text-slate-800"
+          className="w-28 rounded-md border border-gray-300 px-2 py-1 text-right text-xs text-slate-800 bg-white enabled:hover:border-gray-400"
         />
         {sufixo && <span className="w-6 text-slate-400">{sufixo}</span>}
       </span>
@@ -1068,7 +1068,7 @@ function Georreferenciar({
                     },
                   })
                 }
-                className="w-44 rounded-md border border-slate-300 px-2 py-1 text-xs text-slate-800"
+                className="w-44 rounded-md border border-gray-300 px-2 py-1 text-xs text-slate-800 bg-white enabled:hover:border-gray-400"
               >
                 <option value="">Escolha o sistema…</option>
                 <optgroup label="SIRGAS 2000 (legal no Brasil)">

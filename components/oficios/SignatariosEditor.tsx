@@ -83,7 +83,7 @@ export default function SignatariosEditor({ signatarios, onChange, membros, nome
             {!somenteLeitura && (
                 <div className="flex flex-wrap items-center gap-2">
                     <select value={escolha} onChange={e => setEscolha(e.target.value)}
-                        className="flex-1 min-w-[260px] h-9 px-3 bg-white border border-gray-200 rounded-[6px] text-sm font-normal text-gray-900 focus:outline-none focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500">
+                        className="flex-1 min-w-[260px] h-9 px-3 bg-white border border-gray-300 rounded-[6px] text-sm font-normal text-gray-900 focus:outline-none focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500 enabled:hover:border-gray-400">
                         <option value="">{disponiveis.length ? '— Escolher usuário da organização —' : '— Todos os usuários já estão na lista —'}</option>
                         {disponiveis.map(m => <option key={m.id} value={m.id}>{m.name}{m.cargo ? ` · ${m.cargo}` : ''}</option>)}
                     </select>

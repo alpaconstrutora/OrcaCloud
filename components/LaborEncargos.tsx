@@ -289,7 +289,7 @@ const LaborEncargos: React.FC<LaborEncargosProps> = ({ orgId, organizations, onR
                     type="month"
                     value={period}
                     onChange={e => { setPeriod(e.target.value); setManualInput(false); }}
-                    className="h-9 px-3 bg-gray-50 border border-gray-200 rounded-[6px] text-sm font-medium focus:outline-none focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500 transition-all"
+                    className="h-9 px-3 bg-white border border-gray-300 rounded-[6px] text-sm font-medium focus:outline-none focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500 transition-all enabled:hover:border-gray-400"
                 />
             </TabsBar>
 
@@ -393,7 +393,7 @@ const LaborEncargos: React.FC<LaborEncargosProps> = ({ orgId, organizations, onR
                                                 value={editValue}
                                                 onChange={e => setEditValue(e.target.value)}
                                                 onKeyDown={e => { if (e.key === 'Enter') handleConfirmEdit(tax.code); if (e.key === 'Escape') setEditing(null); }}
-                                                className="w-20 text-right text-sm font-normal text-gray-900 border border-blue-400 rounded-[6px] px-2 py-1 outline-none focus:ring-2 focus:ring-blue-500/20"
+                                                className="w-20 text-right text-sm font-normal text-gray-900 border border-blue-400 rounded-[6px] px-2 py-1 outline-none focus:ring-2 focus:ring-blue-500/20 bg-white"
                                             />
                                             <span className="text-sm font-normal text-gray-500">%</span>
                                             <button onClick={() => handleConfirmEdit(tax.code)} className="p-1 text-emerald-600 hover:bg-emerald-50 rounded-[6px]" title="Confirmar">
@@ -482,7 +482,7 @@ const LaborEncargos: React.FC<LaborEncargosProps> = ({ orgId, organizations, onR
                                                 value={editValue}
                                                 onChange={e => setEditValue(e.target.value)}
                                                 onKeyDown={e => { if (e.key === 'Enter') handleConfirmEdit(enc.code); if (e.key === 'Escape') setEditing(null); }}
-                                                className="w-24 text-right text-sm font-normal text-gray-900 border border-blue-400 rounded-[6px] px-2 py-1 outline-none focus:ring-2 focus:ring-blue-500/20"
+                                                className="w-24 text-right text-sm font-normal text-gray-900 border border-blue-400 rounded-[6px] px-2 py-1 outline-none focus:ring-2 focus:ring-blue-500/20 bg-white"
                                             />
                                             {enc.code !== 'FAP' && <span className="text-sm font-normal text-gray-500">%</span>}
                                             <button onClick={() => handleConfirmEdit(enc.code)} className="p-1 text-emerald-600 hover:bg-emerald-50 rounded-[6px]" title="Confirmar">
@@ -615,8 +615,8 @@ const LaborEncargos: React.FC<LaborEncargosProps> = ({ orgId, organizations, onR
                                 className={`w-full text-right text-lg font-black border rounded-2xl px-4 py-3 outline-none transition-all
                                     ${payrollSummary && !manualInput
                                         ? 'bg-emerald-50 border-emerald-200 text-emerald-900 cursor-default'
-                                        : 'bg-slate-50 border-slate-200 text-slate-900 focus:ring-2 focus:ring-indigo-400 focus:border-indigo-400'
-                                    }`}
+                                        : 'bg-white border-gray-300 text-slate-900 focus:ring-2 focus:ring-indigo-400 focus:border-indigo-400'
+                                    } read-only:bg-gray-50`}
                             />
                         </div>
 

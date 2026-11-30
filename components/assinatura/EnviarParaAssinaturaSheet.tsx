@@ -17,7 +17,7 @@ import {
  * Plano: docs/planos/2026-11-21-assinatura-eletronica-interna.md (F4/F5).
  */
 
-const inputCls = 'w-full px-3 h-9 bg-white border border-gray-200 rounded-[6px] text-sm text-gray-900 placeholder:text-gray-400 focus:outline-none focus:ring-2 focus:ring-blue-500/30';
+const inputCls = 'w-full px-3 h-9 bg-white border border-gray-300 rounded-[6px] text-sm text-gray-900 placeholder:text-gray-400 focus:outline-none focus:ring-2 focus:ring-blue-500/30 enabled:hover:border-gray-400';
 const soDigitos = (v: string) => v.replace(/\D/g, '');
 const emailOk = (v?: string | null) => !!v && /^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(v.trim());
 
@@ -184,7 +184,7 @@ export function EnviarParaAssinaturaSheet({ aberto, onFechar, origem, titulo, or
                                         <label htmlFor="assinatura-cpf-rep" className="text-xs font-semibold text-slate-500">CPF do representante</label>
                                         {cpfDoRh ? (
                                             <>
-                                                <input id="assinatura-cpf-rep" value={formatarCpf(cpfDoRh)} readOnly className={`${inputCls} bg-gray-50`} />
+                                                <input id="assinatura-cpf-rep" value={formatarCpf(cpfDoRh)} readOnly className={`${inputCls} bg-white read-only:bg-gray-50`} />
                                                 <p className="text-xs text-gray-500">Vem do cadastro no RH.</p>
                                             </>
                                         ) : (

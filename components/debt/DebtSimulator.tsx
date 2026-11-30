@@ -36,7 +36,7 @@ const Label = ({ children }: { children: React.ReactNode }) => (
     <label className="text-xs font-semibold text-slate-500">{children}</label>
 );
 
-const campo = 'w-full h-9 px-3 bg-white border border-gray-200 rounded-[6px] text-sm font-normal focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500 outline-none transition-all';
+const campo = 'w-full h-9 px-3 bg-white border border-gray-300 rounded-[6px] text-sm font-normal focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500 outline-none transition-all enabled:hover:border-gray-400';
 
 const ChartTooltip = ({ active, payload, label }: {
     active?: boolean;
@@ -167,7 +167,7 @@ export default function DebtSimulator() {
                     <select
                         value={eixo}
                         onChange={e => setEixo(e.target.value as Eixo)}
-                        className="h-9 pl-3 pr-8 bg-gray-50 border border-gray-200 rounded-[6px] text-sm font-medium focus:outline-none focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500 transition-all cursor-pointer"
+                        className="h-9 pl-3 pr-8 bg-white border border-gray-300 rounded-[6px] text-sm font-medium focus:outline-none focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500 transition-all cursor-pointer enabled:hover:border-gray-400"
                     >
                         {Object.entries(EIXO_PT).map(([k, v]) => (
                             <option key={k} value={k}>Comparar: {v}</option>

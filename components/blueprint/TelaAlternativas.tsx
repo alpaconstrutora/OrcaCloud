@@ -187,8 +187,8 @@ export default function TelaAlternativas({ ramos, ramoAtualId, model, avaliacaoA
                 {massa.nomeSugerido.split(' — ')[0]}
               </button>
             )}
-            <input value={novoNome} onChange={(e) => setNovoNome(e.target.value)} onKeyDown={(e) => e.key === 'Enter' && void criar()} placeholder="Nome (ex.: Suíte ao norte)" aria-label="Nome da nova alternativa" className="h-9 w-48 rounded-[6px] border border-slate-300 px-2 text-sm" />
-            <input value={novaDescricao} onChange={(e) => setNovaDescricao(e.target.value)} placeholder="O que explora (opcional)" aria-label="Descrição da nova alternativa" className="h-9 w-56 rounded-[6px] border border-slate-300 px-2 text-sm" />
+            <input value={novoNome} onChange={(e) => setNovoNome(e.target.value)} onKeyDown={(e) => e.key === 'Enter' && void criar()} placeholder="Nome (ex.: Suíte ao norte)" aria-label="Nome da nova alternativa" className="h-9 w-48 rounded-[6px] border border-gray-300 px-2 text-sm bg-white enabled:hover:border-gray-400" />
+            <input value={novaDescricao} onChange={(e) => setNovaDescricao(e.target.value)} placeholder="O que explora (opcional)" aria-label="Descrição da nova alternativa" className="h-9 w-56 rounded-[6px] border border-gray-300 px-2 text-sm bg-white enabled:hover:border-gray-400" />
             <button type="button" onClick={() => void criar()} disabled={ocupado || !novoNome.trim()} className="inline-flex h-9 items-center gap-1 rounded-[6px] bg-blue-600 px-3 text-sm font-medium text-white hover:bg-blue-700 disabled:bg-slate-300" data-testid="nova-alternativa" title="Copia o conteúdo editável da alternativa aberta para um ramo novo">
               <Plus className="h-4 w-4" /> Nova a partir desta
             </button>
@@ -363,7 +363,7 @@ export default function TelaAlternativas({ ramos, ramoAtualId, model, avaliacaoA
               {atual?.name ?? 'Atual'} × {ramos.find((r) => r.id === outro.id)?.name ?? 'outra'}
             </p>
             {niveis.length > 1 && (
-              <select value={nivelIdx} onChange={(e) => setNivelIdx(Number(e.target.value))} aria-label="Pavimento comparado" className="h-8 rounded-[6px] border border-slate-300 bg-white px-2 text-xs">
+              <select value={nivelIdx} onChange={(e) => setNivelIdx(Number(e.target.value))} aria-label="Pavimento comparado" className="h-8 rounded-[6px] border border-gray-300 bg-white px-2 text-xs enabled:hover:border-gray-400">
                 {niveis.map((l, i) => (
                   <option key={l.id} value={i}>{l.name}</option>
                 ))}

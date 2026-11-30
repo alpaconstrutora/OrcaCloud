@@ -428,7 +428,7 @@ export const ProcessFlowBoard: React.FC<Props> = ({ config, activeOrganizationId
               <select
                 value={selectedProjectId}
                 onChange={e => { setSelectedProjectId(e.target.value); setOpenStageId(null); }}
-                className="h-9 pl-8 pr-8 bg-gray-50 border border-gray-200 rounded-[6px] text-sm font-medium focus:outline-none focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500 transition-all cursor-pointer max-w-[220px]"
+                className="h-9 pl-8 pr-8 bg-white border border-gray-300 rounded-[6px] text-sm font-medium focus:outline-none focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500 transition-all cursor-pointer max-w-[220px] enabled:hover:border-gray-400"
                 title="Filtrar por obra"
               >
                 <option value="">Todas as obras</option>

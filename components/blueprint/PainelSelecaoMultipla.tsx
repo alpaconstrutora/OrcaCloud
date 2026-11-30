@@ -101,7 +101,7 @@ export default function PainelSelecaoMultipla({
             onChange={(e) => setDx(e.target.value)}
             onKeyDown={(e) => e.key === 'Enter' && aplicar()}
             aria-label="Deslocamento horizontal em metros"
-            className="w-16 rounded-md border border-slate-300 px-2 py-1 text-xs text-slate-800"
+            className="w-16 rounded-md border border-gray-300 px-2 py-1 text-xs text-slate-800 bg-white enabled:hover:border-gray-400"
           />
           m
         </label>
@@ -114,7 +114,7 @@ export default function PainelSelecaoMultipla({
             onChange={(e) => setDy(e.target.value)}
             onKeyDown={(e) => e.key === 'Enter' && aplicar()}
             aria-label="Deslocamento vertical em metros"
-            className="w-16 rounded-md border border-slate-300 px-2 py-1 text-xs text-slate-800"
+            className="w-16 rounded-md border border-gray-300 px-2 py-1 text-xs text-slate-800 bg-white enabled:hover:border-gray-400"
           />
           m
         </label>

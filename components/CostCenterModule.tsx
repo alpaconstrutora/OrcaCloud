@@ -735,7 +735,7 @@ const CostCenterModule: React.FC<CostCenterModuleProps> = () => {
                             placeholder="Pesquisar por código, grupo, centro de custo ou descrição..."
                             value={searchTerm}
                             onChange={(e) => setSearchTerm(e.target.value)}
-                            className="w-full h-9 pl-9 pr-4 bg-white border border-gray-200 rounded-[6px] text-sm font-medium focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500 outline-none transition-all"
+                            className="w-full h-9 pl-9 pr-4 bg-white border border-gray-300 rounded-[6px] text-sm font-medium focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500 outline-none transition-all enabled:hover:border-gray-400"
                         />
                     </div>
 
@@ -965,7 +965,7 @@ const CostCenterModule: React.FC<CostCenterModuleProps> = () => {
                                             payment_account_id: voltou ? (editingItem.payment_account_id || '') : '',
                                         });
                                     }}
-                                    className="mt-1.5 w-full h-9 px-3 bg-white border border-gray-200 rounded-[6px] text-sm font-normal text-gray-700 focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500 outline-none transition-all"
+                                    className="mt-1.5 w-full h-9 px-3 bg-white border border-gray-300 rounded-[6px] text-sm font-normal text-gray-700 focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500 outline-none transition-all enabled:hover:border-gray-400"
                                 >
                                     {organizacoesOrdenadas.map(o => (
                                         <option key={o.id} value={o.id}>{o.name}</option>
@@ -1015,7 +1015,7 @@ const CostCenterModule: React.FC<CostCenterModuleProps> = () => {
                                     required
                                     value={formData.parent_id}
                                     onChange={(e) => setFormData({ ...formData, parent_id: e.target.value })}
-                                    className="mt-1.5 w-full h-9 px-3 bg-white border border-gray-200 rounded-[6px] text-sm font-normal text-gray-700 focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500 outline-none transition-all"
+                                    className="mt-1.5 w-full h-9 px-3 bg-white border border-gray-300 rounded-[6px] text-sm font-normal text-gray-700 focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500 outline-none transition-all enabled:hover:border-gray-400"
                                 >
                                     <option value="" disabled>Selecione um grupo...</option>
                                     {grupoOptions.map(g => (
@@ -1037,7 +1037,7 @@ const CostCenterModule: React.FC<CostCenterModuleProps> = () => {
                                 value={formData.name}
                                 onChange={(e) => setFormData({ ...formData, name: e.target.value })}
                                 placeholder={formData.recordType === 'item' ? 'Ex: Recursos Humanos' : 'Ex: Condomínios'}
-                                className="mt-1.5 w-full h-9 px-3 bg-white border border-gray-200 rounded-[6px] text-sm font-normal text-gray-700 focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500 outline-none transition-all"
+                                className="mt-1.5 w-full h-9 px-3 bg-white border border-gray-300 rounded-[6px] text-sm font-normal text-gray-700 focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500 outline-none transition-all enabled:hover:border-gray-400"
                             />
                         </div>
 
@@ -1049,7 +1049,7 @@ const CostCenterModule: React.FC<CostCenterModuleProps> = () => {
                                         value={formData.project_id}
                                         onChange={(e) => setFormData({ ...formData, project_id: e.target.value })}
                                         disabled={sheetObrasLoading}
-                                        className="mt-1.5 w-full h-9 px-3 bg-white border border-gray-200 rounded-[6px] text-sm font-normal text-gray-700 focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500 outline-none transition-all disabled:opacity-50 disabled:bg-gray-50"
+                                        className="mt-1.5 w-full h-9 px-3 bg-white border border-gray-300 rounded-[6px] text-sm font-normal text-gray-700 focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500 outline-none transition-all disabled:opacity-50 disabled:bg-gray-50 enabled:hover:border-gray-400"
                                     >
                                         <option value="">— Sem obra vinculada —</option>
                                         {sheetObras.map(o => (
@@ -1071,7 +1071,7 @@ const CostCenterModule: React.FC<CostCenterModuleProps> = () => {
                                             value={formData.empreendimento_id}
                                             onChange={(e) => setFormData({ ...formData, empreendimento_id: e.target.value })}
                                             disabled={sheetEmpreendimentosLoading}
-                                            className="mt-1.5 w-full h-9 px-3 bg-white border border-gray-200 rounded-[6px] text-sm font-normal text-gray-700 focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500 outline-none transition-all disabled:opacity-50 disabled:bg-gray-50"
+                                            className="mt-1.5 w-full h-9 px-3 bg-white border border-gray-300 rounded-[6px] text-sm font-normal text-gray-700 focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500 outline-none transition-all disabled:opacity-50 disabled:bg-gray-50 enabled:hover:border-gray-400"
                                         >
                                             <option value="">— Sem empreendimento vinculado —</option>
                                             {sheetEmpreendimentosPorOrg.map(grupo => (
@@ -1100,7 +1100,7 @@ const CostCenterModule: React.FC<CostCenterModuleProps> = () => {
                                         <select
                                             value={formData.payment_account_id}
                                             onChange={(e) => setFormData({ ...formData, payment_account_id: e.target.value })}
-                                            className="mt-1.5 w-full h-9 px-3 bg-white border border-gray-200 rounded-[6px] text-sm font-normal text-gray-700 focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500 outline-none transition-all"
+                                            className="mt-1.5 w-full h-9 px-3 bg-white border border-gray-300 rounded-[6px] text-sm font-normal text-gray-700 focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500 outline-none transition-all enabled:hover:border-gray-400"
                                         >
                                             <option value="">— Sem conta vinculada —</option>
                                             {contasDoFormulario.map(a => (
@@ -1122,7 +1122,7 @@ const CostCenterModule: React.FC<CostCenterModuleProps> = () => {
                                 onChange={(e) => setFormData({ ...formData, description: e.target.value })}
                                 placeholder="Opcional..."
                                 rows={3}
-                                className="mt-1.5 w-full px-3 py-2 bg-white border border-gray-200 rounded-[6px] text-sm font-normal text-gray-700 focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500 outline-none transition-all resize-none"
+                                className="mt-1.5 w-full px-3 py-2 bg-white border border-gray-300 rounded-[6px] text-sm font-normal text-gray-700 focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500 outline-none transition-all resize-none enabled:hover:border-gray-400"
                             />
                         </div>
                     </SheetPanel>

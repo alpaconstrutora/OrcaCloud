@@ -432,9 +432,9 @@ export const SalesPlanManager: React.FC<Props> = ({ organizationId, buildingId, 
     );
 };
 
-const inputCls = 'w-full h-9 px-3 rounded-[6px] border border-gray-200 focus:border-blue-400 focus:ring-2 focus:ring-blue-100 transition-all text-sm font-medium';
+const inputCls = 'w-full h-9 px-3 rounded-[6px] border border-gray-300 focus:border-blue-400 focus:ring-2 focus:ring-blue-100 transition-all text-sm font-medium bg-white enabled:hover:border-gray-400';
 // Área de texto não leva h-9: mantém a altura de várias linhas.
-const inputClsArea = 'w-full p-2.5 rounded-[6px] border border-gray-200 focus:border-blue-400 focus:ring-2 focus:ring-blue-100 transition-all text-sm font-medium';
+const inputClsArea = 'w-full p-2.5 rounded-[6px] border border-gray-300 focus:border-blue-400 focus:ring-2 focus:ring-blue-100 transition-all text-sm font-medium bg-white enabled:hover:border-gray-400';
 
 const Field: React.FC<{ label: string; children: React.ReactNode }> = ({ label, children }) => (
     <div>

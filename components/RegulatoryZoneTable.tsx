@@ -319,7 +319,7 @@ export function RegulatoryZoneTable<T extends ZoneLike>({
                         value={search}
                         onChange={(e) => setSearch(e.target.value)}
                         placeholder="Buscar por macroárea, zona, uso permitido ou lei..."
-                        className="w-full h-9 pl-9 pr-4 bg-white border border-gray-200 rounded-[6px] text-sm font-medium focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500 outline-none transition-all"
+                        className="w-full h-9 pl-9 pr-4 bg-white border border-gray-300 rounded-[6px] text-sm font-medium focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500 outline-none transition-all enabled:hover:border-gray-400"
                     />
                 </div>
                 <AgruparControles

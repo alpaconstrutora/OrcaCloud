@@ -520,7 +520,7 @@ const ProjectionCard: React.FC<{ scope: SalesAnalysisScope }> = ({ scope }) => {
     const [velocidade, setVelocidade] = React.useState(() => String(Math.max(1, Math.round(real))));
     const [ajuste, setAjuste] = React.useState('0');
     const p = projecaoDeEsgotamento(scope, Number(velocidade.replace(',', '.')) || 0, Number(ajuste.replace(',', '.')) || 0);
-    const campo = 'w-full h-9 px-3 bg-white border border-gray-200 rounded-[6px] text-sm text-gray-900 tabular-nums outline-none focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500';
+    const campo = 'w-full h-9 px-3 bg-white border border-gray-300 rounded-[6px] text-sm text-gray-900 tabular-nums outline-none focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500 enabled:hover:border-gray-400';
     return (
         <ChartCard title="Projeção de esgotamento" subtitle="Se vender no ritmo abaixo, quando o estoque acaba e quanto soma. Hipótese, não previsão.">
             {p.estoque === 0 ? (

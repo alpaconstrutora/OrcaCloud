@@ -9,8 +9,8 @@ import { CheckCircle2, ChevronLeft, Mic, Plus, Save, Send, Square } from 'lucide
 import { useToast } from '../hooks/useToast';
 
 // Campo de uma linha no celular: alvo de 44px, valor em slate-900 (§32), foco azul do app.
-const CAMPO = 'w-full h-11 bg-white border border-slate-300 rounded-[6px] px-3 text-form-input text-slate-900 placeholder:text-slate-400 outline-none focus:border-blue-600 focus:ring-blue-600';
-const CAMPO_TEXTO = 'w-full bg-white border border-slate-300 rounded-[6px] px-3 py-2.5 text-form-input text-slate-900 placeholder:text-slate-400 outline-none focus:border-blue-600 focus:ring-blue-600 resize-none';
+const CAMPO = 'w-full h-11 bg-white border border-gray-300 rounded-[6px] px-3 text-form-input text-slate-900 placeholder:text-slate-400 outline-none focus:border-blue-600 focus:ring-blue-600 enabled:hover:border-gray-400';
+const CAMPO_TEXTO = 'w-full bg-white border border-gray-300 rounded-[6px] px-3 py-2.5 text-form-input text-slate-900 placeholder:text-slate-400 outline-none focus:border-blue-600 focus:ring-blue-600 resize-none enabled:hover:border-gray-400';
 
 interface ProOrcamentoFormProps {
   userId: string;
@@ -495,7 +495,7 @@ const ProOrcamentoForm: React.FC<ProOrcamentoFormProps> = ({
                   onChange={(id) => { setIsNovoCliente(false); setClienteId(id); }}
                   placeholder={isNovoCliente ? 'Cliente novo (preencha abaixo)' : 'Escolha um cliente…'}
                   icon={null}
-                  triggerClassName="w-full h-11 bg-white border border-slate-300 rounded-[6px] text-sm focus:outline-none focus:ring-2 focus:ring-blue-500/20 focus:border-blue-600 transition-colors"
+                  triggerClassName="w-full h-11 bg-white border border-gray-300 rounded-[6px] text-sm focus:outline-none focus:ring-2 focus:ring-blue-500/20 focus:border-blue-600 transition-colors enabled:hover:border-gray-400"
                 />
               </div>
               <button
@@ -640,7 +640,7 @@ const ProOrcamentoForm: React.FC<ProOrcamentoFormProps> = ({
                       setValor((qNum * uNum).toFixed(2));
                     }
                   }}
-                  className="w-full h-11 bg-white border border-slate-300 rounded-[6px] px-2.5 text-form-input text-slate-900 placeholder:text-slate-400 outline-none focus:border-blue-600 focus:ring-blue-600 tabular-nums"
+                  className="w-full h-11 bg-white border border-gray-300 rounded-[6px] px-2.5 text-form-input text-slate-900 placeholder:text-slate-400 outline-none focus:border-blue-600 focus:ring-blue-600 tabular-nums enabled:hover:border-gray-400"
                 />
               </div>
             </div>
@@ -661,7 +661,7 @@ const ProOrcamentoForm: React.FC<ProOrcamentoFormProps> = ({
               placeholder="0,00"
               value={valor}
               onChange={(v) => setValor(v)}
-              className="w-full h-11 bg-white border border-slate-300 rounded-[6px] px-3 text-form-input text-slate-900 placeholder:text-slate-400 outline-none focus:border-blue-600 focus:ring-blue-600 tabular-nums"
+              className="w-full h-11 bg-white border border-gray-300 rounded-[6px] px-3 text-form-input text-slate-900 placeholder:text-slate-400 outline-none focus:border-blue-600 focus:ring-blue-600 tabular-nums enabled:hover:border-gray-400"
             />
           </div>
 

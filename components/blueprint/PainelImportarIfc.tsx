@@ -607,7 +607,7 @@ export default function PainelImportarIfc({ model, levelIdAtivo, onImportar }: P
                       setCasamento((c) => ({ ...c, [pav.expressID]: e.target.value }))
                     }
                     aria-label={`Para qual pavimento do desenho vai "${pav.nome}"`}
-                    className="h-7 max-w-36 rounded-[6px] border border-slate-200 px-1.5 text-[11px] text-slate-800"
+                    className="h-7 max-w-36 rounded-[6px] border border-gray-300 px-1.5 text-[11px] text-slate-800 bg-white enabled:hover:border-gray-400"
                   >
                     <option value="">Não importar</option>
                     {pav.elevacaoMm !== null && (
@@ -641,7 +641,7 @@ export default function PainelImportarIfc({ model, levelIdAtivo, onImportar }: P
                 value={ancoragem}
                 onChange={(e) => setAncoragem(e.target.value as AncoragemIfc)}
                 aria-label="Onde ancorar o modelo importado"
-                className="mt-1 h-7 w-full rounded-[6px] border border-slate-200 px-1.5 text-[11px] text-slate-800"
+                className="mt-1 h-7 w-full rounded-[6px] border border-gray-300 px-1.5 text-[11px] text-slate-800 bg-white enabled:hover:border-gray-400"
               >
                 <option value="ARQUIVO">Manter as coordenadas do arquivo</option>
                 <option value="ORIGEM">Encostar na origem do desenho</option>

@@ -23,7 +23,7 @@ interface Props {
   onBack: () => void;
 }
 
-const INPUT = 'w-full rounded-lg border border-gray-300 dark:border-gray-600 bg-white dark:bg-gray-700 px-3 py-2 text-sm text-gray-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-blue-500';
+const INPUT = 'w-full rounded-lg border border-gray-300 dark:border-gray-600 bg-white dark:bg-gray-700 px-3 py-2 text-sm text-gray-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-blue-500 enabled:hover:border-gray-400';
 
 const ServicesVisit: React.FC<Props> = ({ opportunityId, organizationId, onBack }) => {
   const [visit, setVisit] = useState<ServiceVisit | null>(null);
@@ -174,7 +174,7 @@ const ServicesVisit: React.FC<Props> = ({ opportunityId, organizationId, onBack 
               <ActionIconButton kind="delete" size="sm" onClick={() => removeItem(i)} />
             </div>
             <input
-              className="ml-8 w-[calc(100%-2.5rem)] text-form-input rounded border border-gray-200 dark:border-gray-700 bg-transparent px-2 py-1 text-gray-600 dark:text-gray-400"
+              className="ml-8 w-[calc(100%-2.5rem)] text-form-input rounded border border-gray-300 dark:border-gray-700 bg-white px-2 py-1 text-gray-600 dark:text-gray-400 enabled:hover:border-gray-400"
               placeholder="Observação..."
               value={c.note}
               onChange={e => updateNote(i, e.target.value)}
@@ -183,7 +183,7 @@ const ServicesVisit: React.FC<Props> = ({ opportunityId, organizationId, onBack 
         ))}
         <div className="px-4 py-3 flex gap-2">
           <input
-            className="flex-1 text-sm rounded-lg border border-gray-200 dark:border-gray-700 bg-transparent px-3 py-1.5 text-gray-900 dark:text-white"
+            className="flex-1 text-sm rounded-lg border border-gray-300 dark:border-gray-700 bg-white px-3 py-1.5 text-gray-900 dark:text-white enabled:hover:border-gray-400"
             placeholder="Adicionar item..."
             value={newItem}
             onChange={e => setNewItem(e.target.value)}

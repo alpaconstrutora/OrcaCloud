@@ -286,7 +286,7 @@ const PayrollRunList: React.FC<PayrollRunListProps> = ({
                                 placeholder="Buscar por organização ou período..."
                                 value={search}
                                 onChange={e => onSearch(e.target.value)}
-                                className="w-full h-9 pl-9 pr-4 bg-white border border-gray-200 rounded-[6px] text-sm font-medium focus:ring-2 focus:ring-indigo-500/20 focus:border-indigo-500 outline-none transition-all"
+                                className="w-full h-9 pl-9 pr-4 bg-white border border-gray-300 rounded-[6px] text-sm font-medium focus:ring-2 focus:ring-indigo-500/20 focus:border-indigo-500 outline-none transition-all enabled:hover:border-gray-400"
                             />
                         </div>
 
@@ -296,7 +296,7 @@ const PayrollRunList: React.FC<PayrollRunListProps> = ({
                         <select
                             value={typeFilter}
                             onChange={e => onTypeFilter(e.target.value)}
-                            className="h-9 pl-3 pr-8 bg-gray-50 border border-gray-200 rounded-[6px] text-sm font-medium focus:outline-none focus:ring-2 focus:ring-indigo-500/20 focus:border-indigo-500 transition-all cursor-pointer shrink-0"
+                            className="h-9 pl-3 pr-8 bg-white border border-gray-300 rounded-[6px] text-sm font-medium focus:outline-none focus:ring-2 focus:ring-indigo-500/20 focus:border-indigo-500 transition-all cursor-pointer shrink-0 enabled:hover:border-gray-400"
                         >
                             <option value="all">Tipo (todos)</option>
                             {['mensal', 'adiantamento', 'ferias', 'decimo_terceiro', 'rescisao'].map(t => (
@@ -308,7 +308,7 @@ const PayrollRunList: React.FC<PayrollRunListProps> = ({
                         <select
                             value={monthFilter}
                             onChange={e => onMonthFilter(e.target.value)}
-                            className="h-9 pl-3 pr-8 bg-gray-50 border border-gray-200 rounded-[6px] text-sm font-medium focus:outline-none focus:ring-2 focus:ring-indigo-500/20 focus:border-indigo-500 transition-all cursor-pointer shrink-0"
+                            className="h-9 pl-3 pr-8 bg-white border border-gray-300 rounded-[6px] text-sm font-medium focus:outline-none focus:ring-2 focus:ring-indigo-500/20 focus:border-indigo-500 transition-all cursor-pointer shrink-0 enabled:hover:border-gray-400"
                         >
                             <option value="all">Mês (todos)</option>
                             {['Jan', 'Fev', 'Mar', 'Abr', 'Mai', 'Jun', 'Jul', 'Ago', 'Set', 'Out', 'Nov', 'Dez'].map((m, i) => (
@@ -318,7 +318,7 @@ const PayrollRunList: React.FC<PayrollRunListProps> = ({
                         <select
                             value={yearFilter}
                             onChange={e => onYearFilter(e.target.value)}
-                            className="h-9 pl-3 pr-8 bg-gray-50 border border-gray-200 rounded-[6px] text-sm font-medium focus:outline-none focus:ring-2 focus:ring-indigo-500/20 focus:border-indigo-500 transition-all cursor-pointer shrink-0"
+                            className="h-9 pl-3 pr-8 bg-white border border-gray-300 rounded-[6px] text-sm font-medium focus:outline-none focus:ring-2 focus:ring-indigo-500/20 focus:border-indigo-500 transition-all cursor-pointer shrink-0 enabled:hover:border-gray-400"
                         >
                             <option value="all">Ano (todos)</option>
                             <option value="2025">2025</option>

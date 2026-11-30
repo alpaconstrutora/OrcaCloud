@@ -355,7 +355,7 @@ const OfficesCRM: React.FC<OfficesCRMProps> = ({ userId }) => {
                       placeholder={f.placeholder}
                       value={f.value}
                       onChange={e => f.setter(e.target.value)}
-                      className="w-full bg-slate-50 border border-slate-200 rounded-[6px] pl-10 pr-3 h-9 text-form-input text-slate-700 outline-none focus:border-[#D47A55] focus:bg-white transition-colors font-medium"
+                      className="w-full bg-white border border-gray-300 rounded-[6px] pl-10 pr-3 h-9 text-form-input text-slate-700 outline-none focus:border-[#D47A55] transition-colors font-medium enabled:hover:border-gray-400"
                       required={f.required}
                     />
                   </div>
@@ -369,7 +369,7 @@ const OfficesCRM: React.FC<OfficesCRMProps> = ({ userId }) => {
                   <select
                     value={status}
                     onChange={e => setStatus(e.target.value as OfficesLeadStatus)}
-                    className="w-full bg-slate-50 border border-slate-200 rounded-[6px] pl-10 pr-3 h-9 text-form-input text-slate-700 outline-none focus:border-[#D47A55] font-medium"
+                    className="w-full bg-white border border-gray-300 rounded-[6px] pl-10 pr-3 h-9 text-form-input text-slate-700 outline-none focus:border-[#D47A55] font-medium enabled:hover:border-gray-400"
                   >
                     {STAGES.map(s => <option key={s.id} value={s.id}>{s.label}</option>)}
                   </select>
@@ -385,7 +385,7 @@ const OfficesCRM: React.FC<OfficesCRMProps> = ({ userId }) => {
                     placeholder="Descreva o que o cliente busca..."
                     value={briefing}
                     onChange={e => setBriefing(e.target.value)}
-                    className="w-full bg-slate-50 border border-slate-200 rounded-xl pl-10 pr-3 py-2.5 text-form-input text-slate-700 outline-none focus:border-[#D47A55] resize-none font-medium"
+                    className="w-full bg-white border border-gray-300 rounded-xl pl-10 pr-3 py-2.5 text-form-input text-slate-700 outline-none focus:border-[#D47A55] resize-none font-medium enabled:hover:border-gray-400"
                   />
                 </div>
               </div>

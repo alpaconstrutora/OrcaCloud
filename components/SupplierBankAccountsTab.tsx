@@ -16,9 +16,9 @@ import Button from './ui/Button';
 import { useConfirm } from './ui/confirm';
 
 // ─── Estilos reutilizáveis (consistentes com SupplierModal) ───────────────────
-const inputCls = 'w-full rounded-[6px] border border-gray-200 px-3 h-9 text-sm font-medium text-gray-900 placeholder-gray-300 focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500 outline-none transition-all bg-white';
+const inputCls = 'w-full rounded-[6px] border border-gray-300 px-3 h-9 text-sm font-medium text-gray-900 placeholder-gray-300 focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500 outline-none transition-all bg-white enabled:hover:border-gray-400';
 // Área de texto não leva h-9: mantém a altura de várias linhas.
-const inputClsArea = 'w-full rounded-[6px] border border-gray-200 px-3 py-2.5 text-sm font-medium text-gray-900 placeholder-gray-300 focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500 outline-none transition-all bg-white';
+const inputClsArea = 'w-full rounded-[6px] border border-gray-300 px-3 py-2.5 text-sm font-medium text-gray-900 placeholder-gray-300 focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500 outline-none transition-all bg-white enabled:hover:border-gray-400';
 const labelCls = 'block text-xs font-semibold text-slate-500 mb-1';
 
 // ─── Estado inicial do formulário ─────────────────────────────────────────────

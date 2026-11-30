@@ -33,7 +33,7 @@ interface Props {
   persistenciaIndisponivel: boolean;
 }
 
-const campo = 'rounded-md border border-slate-300 bg-white px-2 py-1 text-xs tabular-nums';
+const campo = 'rounded-md border border-gray-300 bg-white px-2 py-1 text-xs tabular-nums enabled:hover:border-gray-400';
 const num = (v: number, casas = 2) => v.toLocaleString('pt-BR', { minimumFractionDigits: casas, maximumFractionDigits: casas });
 
 const ORIGEM: Record<string, string> = {

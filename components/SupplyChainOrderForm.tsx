@@ -104,9 +104,9 @@ const DEFAULT_AVULSO_COL_WIDTHS: Record<string, number> = {
 // mesma de Comercial › Gerenciar Negociação. Os campos eram `p-2.5 rounded-lg`
 // (~46px) e destoavam da Negociação (36px) — pedido do usuário em 10/11/2026.
 const ROTULO = 'block text-xs font-semibold text-slate-500';
-const CAMPO = 'w-full h-9 px-3 bg-white border border-gray-200 rounded-[6px] text-sm font-medium text-gray-900 placeholder:text-gray-400 focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500 outline-none transition-all';
-const AREA_DE_TEXTO = 'w-full px-3 py-2 bg-white border border-gray-200 rounded-[6px] text-sm font-medium text-gray-900 placeholder:text-gray-400 focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500 outline-none transition-all resize-none';
-const SELETOR_DO_FORM = 'h-9 bg-white border border-gray-200 rounded-[6px] pl-3 pr-2';
+const CAMPO = 'w-full h-9 px-3 bg-white border border-gray-300 rounded-[6px] text-sm font-medium text-gray-900 placeholder:text-gray-400 focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500 outline-none transition-all enabled:hover:border-gray-400';
+const AREA_DE_TEXTO = 'w-full px-3 py-2 bg-white border border-gray-300 rounded-[6px] text-sm font-medium text-gray-900 placeholder:text-gray-400 focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500 outline-none transition-all resize-none enabled:hover:border-gray-400';
+const SELETOR_DO_FORM = 'h-9 bg-white border border-gray-300 rounded-[6px] pl-3 pr-2 enabled:hover:border-gray-400';
 
 const CELULA_A_DIREITA = 'text-right';
 const AVULSO_ALIGN: Record<string, string> = {
@@ -1325,7 +1325,7 @@ const SupplyChainOrderForm: React.FC<SupplyChainOrderFormProps> = ({ onBack, onS
                                                     readOnly
                                                     value={orderNumber ?? ''}
                                                     placeholder="Gerado ao salvar"
-                                                    className={`${CAMPO} pr-11 bg-gray-50 font-mono cursor-default`}
+                                                    className={`${CAMPO} pr-11 bg-white font-mono cursor-default read-only:bg-gray-50`}
                                                 />
                                                 <div className="absolute right-1 top-1/2 -translate-y-1/2">
                                                     <ActionIconButton
@@ -1679,7 +1679,7 @@ const SupplyChainOrderForm: React.FC<SupplyChainOrderFormProps> = ({ onBack, onS
                                                 <input
                                                     type="text"
                                                     placeholder="Buscar por código ou descrição..."
-                                                    className="w-full h-9 pl-9 pr-4 bg-white border border-gray-200 rounded-[6px] text-sm font-medium focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500 outline-none transition-all"
+                                                    className="w-full h-9 pl-9 pr-4 bg-white border border-gray-300 rounded-[6px] text-sm font-medium focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500 outline-none transition-all enabled:hover:border-gray-400"
                                                     value={buscaAvulsos}
                                                     onChange={e => setBuscaAvulsos(e.target.value)}
                                                 />
@@ -2005,7 +2005,7 @@ const UnitManagerModal: React.FC<UnitManagerModalProps> = ({ units: init, onClos
                             onChange={e => { setNewUnit(e.target.value); setError(''); }}
                             onKeyDown={e => e.key === 'Enter' && handleAdd()}
                             placeholder="Nova unidade..."
-                            className="flex-1 rounded-[6px] border border-gray-200 px-3 h-9 text-sm focus:ring-2 focus:ring-blue-400 outline-none"
+                            className="flex-1 rounded-[6px] border border-gray-300 px-3 h-9 text-sm focus:ring-2 focus:ring-blue-400 outline-none bg-white enabled:hover:border-gray-400"
                         />
                         <Button onClick={handleAdd} size="sm" className="gap-1.5 whitespace-nowrap">
                             <Plus className="w-3.5 h-3.5" /> Adicionar
@@ -2023,7 +2023,7 @@ const UnitManagerModal: React.FC<UnitManagerModalProps> = ({ units: init, onClos
                                         value={editVal}
                                         onChange={e => setEditVal(e.target.value)}
                                         onKeyDown={e => e.key === 'Enter' && handleEditSave()}
-                                        className="flex-1 text-sm font-bold border border-blue-300 rounded-lg px-2 py-0.5 outline-none focus:ring-2 focus:ring-blue-400"
+                                        className="flex-1 text-sm font-bold border border-blue-300 rounded-lg px-2 py-0.5 outline-none focus:ring-2 focus:ring-blue-400 bg-white"
                                     />
                                 ) : (
                                     <span className="flex-1 text-sm font-bold text-gray-800">{unit}</span>

@@ -48,7 +48,7 @@ export default function ReguaDoTempo({
           value={data}
           onChange={(e) => onData(e.target.value)}
           aria-label="Data da simulação no 3D"
-          className="h-7 rounded-[6px] border border-slate-200 px-1.5 text-[11px] text-slate-800"
+          className="h-7 rounded-[6px] border border-gray-300 px-1.5 text-[11px] text-slate-800 bg-white enabled:hover:border-gray-400"
         />
       </label>
 

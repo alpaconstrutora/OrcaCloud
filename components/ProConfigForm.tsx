@@ -11,9 +11,9 @@ import ProMinhaConta from './pro/ProMinhaConta';
 // Linguagem visual do app (§16/§17/§21/§32): cartão, campo (valor nunca cinza-claro), botões.
 const CARTAO = 'bg-white p-4 border border-slate-200 rounded-[10px] space-y-3.5';
 const TITULO_BLOCO = 'text-sm font-semibold text-slate-900 flex items-center gap-1.5';
-const CAMPO_SEM_BORDA = 'w-full bg-white border rounded-[6px] px-3 h-11 text-form-input text-slate-900 placeholder:text-slate-400 outline-none focus:border-blue-600 focus:ring-blue-600 font-medium';
+const CAMPO_SEM_BORDA = 'w-full bg-white border rounded-[6px] px-3 h-11 text-form-input text-slate-900 placeholder:text-slate-400 outline-none focus:border-blue-600 focus:ring-blue-600 font-medium enabled:hover:border-gray-400';
 const CAMPO = `${CAMPO_SEM_BORDA} border-slate-300`;
-const CAMPO_TEXTO = 'w-full bg-white border border-slate-300 rounded-[6px] px-3 py-2.5 text-form-input text-slate-900 placeholder:text-slate-400 outline-none focus:border-blue-600 focus:ring-blue-600 resize-none font-medium';
+const CAMPO_TEXTO = 'w-full bg-white border border-gray-300 rounded-[6px] px-3 py-2.5 text-form-input text-slate-900 placeholder:text-slate-400 outline-none focus:border-blue-600 focus:ring-blue-600 resize-none font-medium enabled:hover:border-gray-400';
 const BOTAO_SECUNDARIO = 'h-11 px-3 flex items-center justify-center gap-1.5 bg-white hover:bg-slate-50 border border-slate-300 text-slate-800 rounded-[6px] font-medium text-sm transition-colors';
 // Alvo de toque ≥ 44px no celular para os ícones de editar/excluir.
 const ALVO_ICONE = 'w-11 h-11 flex items-center justify-center';
@@ -296,7 +296,7 @@ export const ProConfigForm: React.FC<ProConfigFormProps> = ({ userId, onBack, on
                   setPixKeyType(tipo);
                   if (erroChavePix) conferirChavePix(tipo);
                 }}
-                className={`${CAMPO_SEM_BORDA} border-slate-300`}
+                className={`${CAMPO_SEM_BORDA} border-gray-300`}
               >
                 <option value="CPF">CPF</option>
                 <option value="CNPJ">CNPJ</option>
@@ -317,7 +317,7 @@ export const ProConfigForm: React.FC<ProConfigFormProps> = ({ userId, onBack, on
                 onBlur={() => conferirChavePix()}
                 aria-invalid={!!erroChavePix}
                 aria-describedby={erroChavePix ? 'erro-chave-pix' : undefined}
-                className={`${CAMPO_SEM_BORDA} ${erroChavePix ? 'border-red-400' : 'border-slate-300'}`}
+                className={`${CAMPO_SEM_BORDA} ${erroChavePix ? 'border-red-400' : 'border-gray-300'}`}
               />
               {erroChavePix && (
                 <p id="erro-chave-pix" className="text-xs text-red-600" role="alert">{erroChavePix}</p>

@@ -110,7 +110,7 @@ export function CampoMedida({
           }
         }}
         onBlur={(e) => confirmar(rascunho ?? e.target.value)}
-        className="w-20 rounded-md border border-slate-300 px-2 py-1 text-xs font-normal text-slate-800"
+        className="w-20 rounded-md border border-gray-300 px-2 py-1 text-xs font-normal text-slate-800 bg-white enabled:hover:border-gray-400"
       />
       {sufixo}
     </label>
@@ -348,7 +348,7 @@ export default function PainelParedeSelecionada({
               value={abertura.kind}
               onChange={(e) => onTipoAbertura(e.target.value as TipoDeAbertura)}
               aria-label="Tipo da abertura"
-              className="rounded-md border border-slate-300 px-2 py-1 text-xs"
+              className="rounded-md border border-gray-300 px-2 py-1 text-xs bg-white enabled:hover:border-gray-400"
             >
               <option value="door">Porta</option>
               <option value="sliding">Porta de correr</option>
@@ -364,7 +364,7 @@ export default function PainelParedeSelecionada({
                 value={abertura.embutida ? 'embutida' : 'fora'}
                 onChange={(e) => onTipoAbertura('sliding', e.target.value === 'embutida')}
                 aria-label="Forma da folha de correr"
-                className="rounded-md border border-slate-300 px-2 py-1 text-xs"
+                className="rounded-md border border-gray-300 px-2 py-1 text-xs bg-white enabled:hover:border-gray-400"
               >
                 <option value="fora">Corre por fora</option>
                 <option value="embutida">Embutida na parede</option>
@@ -608,7 +608,7 @@ function ComprimentoEEspessura({
           <select
             value={parede.thicknessMm}
             onChange={(e) => onEspessura(Number(e.target.value))}
-            className="rounded-md border border-slate-300 px-2 py-1 text-xs font-normal text-slate-800"
+            className="rounded-md border border-gray-300 px-2 py-1 text-xs font-normal text-slate-800 bg-white enabled:hover:border-gray-400"
           >
             {[100, 150, 200, 250].map((mm) => (
               <option key={mm} value={mm}>
@@ -703,7 +703,7 @@ function BotaoTexto({
  * levar BRISE numa face (lâminas afastadas; m² e nº de lâminas no quantitativo).
  */
 function SecaoFachada({ parede, onCortina, onBrise }: { parede: Wall; onCortina: (c: CortinaDeVidro | null) => void; onBrise: (b: Brise | null) => void }) {
-  const campo = 'h-7 w-20 rounded border border-slate-300 px-1.5 text-xs text-slate-800';
+  const campo = 'h-7 w-20 rounded border border-gray-300 px-1.5 text-xs text-slate-800 bg-white enabled:hover:border-gray-400';
   const c = parede.cortina ?? null;
   const b = parede.brise ?? null;
   const numero = (valor: number, aoMudar: (v: number) => void, min: number, step = 10) => (
@@ -732,7 +732,7 @@ function SecaoFachada({ parede, onCortina, onBrise }: { parede: Wall; onCortina:
         <div className="mt-1.5 grid grid-cols-3 gap-2 text-[11px] text-slate-600" data-testid="campos-da-cortina">
           <label className="flex flex-col gap-0.5">
             Painel
-            <select value={c.painel} onChange={(e) => onCortina({ ...c, painel: e.target.value as CortinaDeVidro['painel'] })} aria-label="Painel da cortina" className="h-7 rounded border border-slate-300 px-1 text-xs">
+            <select value={c.painel} onChange={(e) => onCortina({ ...c, painel: e.target.value as CortinaDeVidro['painel'] })} aria-label="Painel da cortina" className="h-7 rounded border border-gray-300 px-1 text-xs bg-white enabled:hover:border-gray-400">
               {PAINEIS_DE_CORTINA.map((p) => (
                 <option key={p} value={p}>{ROTULO_DO_PAINEL_DE_CORTINA[p]}</option>
               ))}
@@ -750,7 +750,7 @@ function SecaoFachada({ parede, onCortina, onBrise }: { parede: Wall; onCortina:
         <div className="mt-1.5 grid grid-cols-3 gap-2 text-[11px] text-slate-600" data-testid="campos-do-brise">
           <label className="flex flex-col gap-0.5">
             Lâminas
-            <select value={b.orientacao} onChange={(e) => onBrise({ ...b, orientacao: e.target.value as Brise['orientacao'] })} aria-label="Orientação do brise" className="h-7 rounded border border-slate-300 px-1 text-xs">
+            <select value={b.orientacao} onChange={(e) => onBrise({ ...b, orientacao: e.target.value as Brise['orientacao'] })} aria-label="Orientação do brise" className="h-7 rounded border border-gray-300 px-1 text-xs bg-white enabled:hover:border-gray-400">
               {ORIENTACOES_DE_BRISE.map((o) => (
                 <option key={o} value={o}>{o === 'HORIZONTAL' ? 'Horizontais' : 'Verticais'}</option>
               ))}
@@ -758,7 +758,7 @@ function SecaoFachada({ parede, onCortina, onBrise }: { parede: Wall; onCortina:
           </label>
           <label className="flex flex-col gap-0.5">
             Face
-            <select value={b.lado} onChange={(e) => onBrise({ ...b, lado: e.target.value as Brise['lado'] })} aria-label="Face do brise" className="h-7 rounded border border-slate-300 px-1 text-xs">
+            <select value={b.lado} onChange={(e) => onBrise({ ...b, lado: e.target.value as Brise['lado'] })} aria-label="Face do brise" className="h-7 rounded border border-gray-300 px-1 text-xs bg-white enabled:hover:border-gray-400">
               <option value="DIREITA">Direita (de A para B)</option>
               <option value="ESQUERDA">Esquerda (de A para B)</option>
             </select>

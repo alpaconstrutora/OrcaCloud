@@ -569,7 +569,7 @@ const TaskEditSheet: React.FC<{
           value={title} onChange={e => setTitle(e.target.value)}
           aria-label="Título da tarefa"
           placeholder="Título da tarefa"
-          className="w-full text-sm font-semibold text-slate-800 border-b border-slate-200 pb-2.5 outline-none placeholder:text-slate-500 focus:border-blue-500 transition-colors"
+          className="w-full text-sm font-semibold text-slate-800 border-b border-gray-300 pb-2.5 outline-none placeholder:text-slate-500 focus:border-blue-500 transition-colors bg-white enabled:hover:border-gray-400"
         />
 
         <DatesField start={startDate} due={dueDate} today={today} onStart={setStartDate} onDue={setDueDate} />
@@ -614,7 +614,7 @@ const TaskEditSheet: React.FC<{
               id="tarefa-responsavel"
               value={assigneeId}
               onChange={e => setAssigneeId(e.target.value)}
-              className="w-full h-10 px-3 border border-slate-200 rounded-[6px] text-sm text-slate-800 bg-slate-50 outline-none focus:border-blue-400"
+              className="w-full h-10 px-3 border border-gray-300 rounded-[6px] text-sm text-slate-800 bg-white outline-none focus:border-blue-400 enabled:hover:border-gray-400"
             >
               <option value="">Sem responsável</option>
               {employees.map(emp => (
@@ -635,7 +635,7 @@ const TaskEditSheet: React.FC<{
             onChange={e => setDesc(e.target.value)}
             placeholder="Adicione uma descrição..."
             rows={3}
-            className="w-full px-3 py-2.5 border border-slate-200 rounded-[6px] text-sm text-slate-800 bg-slate-50 outline-none placeholder:text-slate-500 focus:border-blue-400 resize-none"
+            className="w-full px-3 py-2.5 border border-gray-300 rounded-[6px] text-sm text-slate-800 bg-white outline-none placeholder:text-slate-500 focus:border-blue-400 resize-none enabled:hover:border-gray-400"
           />
         </div>
 
@@ -716,7 +716,7 @@ const AddTaskSheet: React.FC<{
           autoFocus value={title} onChange={e => setTitle(e.target.value)}
           aria-label="Nome da tarefa"
           placeholder="Nome da tarefa *"
-          className="w-full text-sm font-semibold text-slate-800 border-b border-slate-200 pb-2.5 outline-none placeholder:text-slate-500 focus:border-blue-500 transition-colors"
+          className="w-full text-sm font-semibold text-slate-800 border-b border-gray-300 pb-2.5 outline-none placeholder:text-slate-500 focus:border-blue-500 transition-colors bg-white enabled:hover:border-gray-400"
         />
         <textarea
           value={desc} onChange={e => setDesc(e.target.value)}

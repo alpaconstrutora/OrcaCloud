@@ -392,7 +392,7 @@ Com base na sua solicitação sobre **"${text}"**, recomendo estruturar os segui
             value={inputValue}
             onChange={(e) => setInputValue(e.target.value)}
             disabled={isTyping}
-            className="flex-1 bg-[#121315] border border-white/5 rounded-[6px] px-3.5 h-9 text-form-input text-white outline-none focus:border-[#D47A55] placeholder-slate-500 disabled:opacity-50"
+            className="flex-1 bg-[#121315] border border-white/5 rounded-[6px] px-3.5 h-9 text-form-input text-white outline-none focus:border-[#D47A55] placeholder-slate-500 disabled:opacity-50 border-gray-300 enabled:hover:border-gray-400 disabled:bg-gray-50"
           />
           <button
             type="submit"

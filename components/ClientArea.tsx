@@ -1776,7 +1776,7 @@ export const ClientArea: React.FC<ClientAreaProps> = ({ settings, budget, profil
                                                 type="date"
                                                 value={genConfig.startDate}
                                                 onChange={(e) => setGenConfig({ ...genConfig, startDate: e.target.value })}
-                                                className="w-full h-9 px-3 bg-white border border-gray-200 rounded-[6px] text-sm font-medium text-gray-900 focus:outline-none focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500 transition-all"
+                                                className="w-full h-9 px-3 bg-white border border-gray-300 rounded-[6px] text-sm font-medium text-gray-900 focus:outline-none focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500 transition-all enabled:hover:border-gray-400"
                                             />
                                         </div>
                                     ) : (
@@ -1786,7 +1786,7 @@ export const ClientArea: React.FC<ClientAreaProps> = ({ settings, budget, profil
                                                 <MoneyCentsInput
                                                     value={genConfig.sinal}
                                                     onChange={(v) => setGenConfig({ ...genConfig, sinal: v === '' ? 0 : Number(v) })}
-                                                    className="w-full h-9 px-3 bg-white border border-gray-200 rounded-[6px] text-sm font-medium text-gray-900 focus:outline-none focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500 transition-all"
+                                                    className="w-full h-9 px-3 bg-white border border-gray-300 rounded-[6px] text-sm font-medium text-gray-900 focus:outline-none focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500 transition-all enabled:hover:border-gray-400"
                                                 />
                                             </div>
                                             <div>
@@ -1794,7 +1794,7 @@ export const ClientArea: React.FC<ClientAreaProps> = ({ settings, budget, profil
                                                 <MoneyCentsInput
                                                     value={genConfig.chaves}
                                                     onChange={(v) => setGenConfig({ ...genConfig, chaves: v === '' ? 0 : Number(v) })}
-                                                    className="w-full h-9 px-3 bg-white border border-gray-200 rounded-[6px] text-sm font-medium text-gray-900 focus:outline-none focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500 transition-all"
+                                                    className="w-full h-9 px-3 bg-white border border-gray-300 rounded-[6px] text-sm font-medium text-gray-900 focus:outline-none focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500 transition-all enabled:hover:border-gray-400"
                                                 />
                                             </div>
                                             <div>
@@ -1803,7 +1803,7 @@ export const ClientArea: React.FC<ClientAreaProps> = ({ settings, budget, profil
                                                     type="number"
                                                     value={genConfig.numMensais}
                                                     onChange={(e) => setGenConfig({ ...genConfig, numMensais: parseInt(e.target.value) || 0 })}
-                                                    className="w-full h-9 px-3 bg-white border border-gray-200 rounded-[6px] text-sm font-medium text-gray-900 focus:outline-none focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500 transition-all"
+                                                    className="w-full h-9 px-3 bg-white border border-gray-300 rounded-[6px] text-sm font-medium text-gray-900 focus:outline-none focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500 transition-all enabled:hover:border-gray-400"
                                                 />
                                             </div>
                                             <div>
@@ -1812,7 +1812,7 @@ export const ClientArea: React.FC<ClientAreaProps> = ({ settings, budget, profil
                                                     type="date"
                                                     value={genConfig.startDate}
                                                     onChange={(e) => setGenConfig({ ...genConfig, startDate: e.target.value })}
-                                                    className="w-full h-9 px-3 bg-white border border-gray-200 rounded-[6px] text-sm font-medium text-gray-900 focus:outline-none focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500 transition-all"
+                                                    className="w-full h-9 px-3 bg-white border border-gray-300 rounded-[6px] text-sm font-medium text-gray-900 focus:outline-none focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500 transition-all enabled:hover:border-gray-400"
                                                 />
                                             </div>
                                             <div>
@@ -1823,13 +1823,13 @@ export const ClientArea: React.FC<ClientAreaProps> = ({ settings, budget, profil
                                                         placeholder="Qtd"
                                                         value={genConfig.numSeme}
                                                         onChange={(e) => setGenConfig({ ...genConfig, numSeme: parseInt(e.target.value) || 0 })}
-                                                        className="w-16 h-9 px-3 bg-white border border-gray-200 rounded-[6px] text-sm font-medium text-gray-900 focus:outline-none focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500 transition-all"
+                                                        className="w-16 h-9 px-3 bg-white border border-gray-300 rounded-[6px] text-sm font-medium text-gray-900 focus:outline-none focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500 transition-all enabled:hover:border-gray-400"
                                                     />
                                                     <MoneyCentsInput
                                                         placeholder="Valor"
                                                         value={genConfig.valSeme}
                                                         onChange={(v) => setGenConfig({ ...genConfig, valSeme: v === '' ? 0 : Number(v) })}
-                                                        className="flex-1 h-9 px-3 bg-white border border-gray-200 rounded-[6px] text-sm font-medium text-gray-900 focus:outline-none focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500 transition-all"
+                                                        className="flex-1 h-9 px-3 bg-white border border-gray-300 rounded-[6px] text-sm font-medium text-gray-900 focus:outline-none focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500 transition-all enabled:hover:border-gray-400"
                                                     />
                                                 </div>
                                             </div>
@@ -1841,13 +1841,13 @@ export const ClientArea: React.FC<ClientAreaProps> = ({ settings, budget, profil
                                                         placeholder="Qtd"
                                                         value={genConfig.numAnual}
                                                         onChange={(e) => setGenConfig({ ...genConfig, numAnual: parseInt(e.target.value) || 0 })}
-                                                        className="w-16 h-9 px-3 bg-white border border-gray-200 rounded-[6px] text-sm font-medium text-gray-900 focus:outline-none focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500 transition-all"
+                                                        className="w-16 h-9 px-3 bg-white border border-gray-300 rounded-[6px] text-sm font-medium text-gray-900 focus:outline-none focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500 transition-all enabled:hover:border-gray-400"
                                                     />
                                                     <MoneyCentsInput
                                                         placeholder="Valor"
                                                         value={genConfig.valAnual}
                                                         onChange={(v) => setGenConfig({ ...genConfig, valAnual: v === '' ? 0 : Number(v) })}
-                                                        className="flex-1 h-9 px-3 bg-white border border-gray-200 rounded-[6px] text-sm font-medium text-gray-900 focus:outline-none focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500 transition-all"
+                                                        className="flex-1 h-9 px-3 bg-white border border-gray-300 rounded-[6px] text-sm font-medium text-gray-900 focus:outline-none focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500 transition-all enabled:hover:border-gray-400"
                                                     />
                                                 </div>
                                             </div>
@@ -5024,7 +5024,7 @@ export const ClientArea: React.FC<ClientAreaProps> = ({ settings, budget, profil
                                                             await clientRequestsService.updateRequest(req.id, { status: newStatus, resolved_at: newStatus === 'Resolvido' ? new Date().toISOString().split('T')[0] : undefined });
                                                             setClientRequests(prev => prev.map(r => r.id === req.id ? { ...r, status: newStatus } : r));
                                                         }}
-                                                        className="text-sm font-normal bg-gray-50 border border-gray-200 rounded-[6px] px-2 py-1 cursor-pointer"
+                                                        className="text-sm font-normal bg-white border border-gray-300 rounded-[6px] px-2 py-1 cursor-pointer enabled:hover:border-gray-400"
                                                         onClick={e => e.stopPropagation()}
                                                     >
                                                         {['Aberto','Em Andamento','Aguardando','Resolvido','Cancelado'].map(s => <option key={s} value={s}>{s}</option>)}
@@ -5048,18 +5048,18 @@ export const ClientArea: React.FC<ClientAreaProps> = ({ settings, budget, profil
                                         <div className="p-7 space-y-4">
                                             <div>
                                                 <label className="block text-xs font-semibold text-slate-500 mb-1.5">Título *</label>
-                                                <input type="text" value={newRequestForm.title} onChange={e => setNewRequestForm(f => ({ ...f, title: e.target.value }))} placeholder="Ex: Torneira com vazamento" className="w-full h-9 px-3 bg-gray-50 border border-gray-200 rounded-[6px] text-base md:text-sm font-medium text-gray-900 focus:outline-none focus:border-amber-400" />
+                                                <input type="text" value={newRequestForm.title} onChange={e => setNewRequestForm(f => ({ ...f, title: e.target.value }))} placeholder="Ex: Torneira com vazamento" className="w-full h-9 px-3 bg-white border border-gray-300 rounded-[6px] text-base md:text-sm font-medium text-gray-900 focus:outline-none focus:border-amber-400 enabled:hover:border-gray-400" />
                                             </div>
                                             <div className="grid grid-cols-2 gap-3">
                                                 <div>
                                                     <label className="block text-xs font-semibold text-slate-500 mb-1.5">Categoria</label>
-                                                    <select value={newRequestForm.category} onChange={e => setNewRequestForm(f => ({ ...f, category: e.target.value }))} className="w-full h-9 px-3 bg-gray-50 border border-gray-200 rounded-[6px] text-base md:text-sm font-medium text-gray-900 focus:outline-none focus:border-amber-400">
+                                                    <select value={newRequestForm.category} onChange={e => setNewRequestForm(f => ({ ...f, category: e.target.value }))} className="w-full h-9 px-3 bg-white border border-gray-300 rounded-[6px] text-base md:text-sm font-medium text-gray-900 focus:outline-none focus:border-amber-400 enabled:hover:border-gray-400">
                                                         {['Elétrica','Hidráulica','Estrutural','Pintura','Serralheria','Geral','Outro'].map(c => <option key={c}>{c}</option>)}
                                                     </select>
                                                 </div>
                                                 <div>
                                                     <label className="block text-xs font-semibold text-slate-500 mb-1.5">Prioridade</label>
-                                                    <select value={newRequestForm.priority} onChange={e => setNewRequestForm(f => ({ ...f, priority: e.target.value }))} className="w-full h-9 px-3 bg-gray-50 border border-gray-200 rounded-[6px] text-base md:text-sm font-medium text-gray-900 focus:outline-none focus:border-amber-400">
+                                                    <select value={newRequestForm.priority} onChange={e => setNewRequestForm(f => ({ ...f, priority: e.target.value }))} className="w-full h-9 px-3 bg-white border border-gray-300 rounded-[6px] text-base md:text-sm font-medium text-gray-900 focus:outline-none focus:border-amber-400 enabled:hover:border-gray-400">
                                                         {['Baixa','Média','Alta','Urgente'].map(p => <option key={p}>{p}</option>)}
                                                     </select>
                                                 </div>
@@ -5073,7 +5073,7 @@ export const ClientArea: React.FC<ClientAreaProps> = ({ settings, budget, profil
                                                     <select
                                                         value={newRequestForm.unitId}
                                                         onChange={e => setNewRequestForm(f => ({ ...f, unitId: e.target.value }))}
-                                                        className="w-full h-9 px-3 bg-gray-50 border border-gray-200 rounded-[10px] text-base md:text-sm font-medium text-gray-900 focus:outline-none focus:border-amber-400"
+                                                        className="w-full h-9 px-3 bg-white border border-gray-300 rounded-[10px] text-base md:text-sm font-medium text-gray-900 focus:outline-none focus:border-amber-400 enabled:hover:border-gray-400"
                                                     >
                                                         <option value="">Não é de uma unidade específica</option>
                                                         {condominio.unidades.map(u => (
@@ -5086,7 +5086,7 @@ export const ClientArea: React.FC<ClientAreaProps> = ({ settings, budget, profil
                                             )}
                                             <div>
                                                 <label className="block text-xs font-semibold text-slate-500 mb-1.5">Descrição</label>
-                                                <textarea value={newRequestForm.description} onChange={e => setNewRequestForm(f => ({ ...f, description: e.target.value }))} placeholder="Descreva o problema com detalhes..." rows={3} className="w-full p-3.5 bg-gray-50 border border-gray-200 rounded-[6px] text-base md:text-sm font-medium text-gray-900 focus:outline-none focus:border-amber-400 resize-none" />
+                                                <textarea value={newRequestForm.description} onChange={e => setNewRequestForm(f => ({ ...f, description: e.target.value }))} placeholder="Descreva o problema com detalhes..." rows={3} className="w-full p-3.5 bg-white border border-gray-300 rounded-[6px] text-base md:text-sm font-medium text-gray-900 focus:outline-none focus:border-amber-400 resize-none enabled:hover:border-gray-400" />
                                             </div>
                                             <button
                                                 disabled={!newRequestForm.title.trim()}

@@ -83,8 +83,8 @@ const ABAS: TabsBarItem<ModoDoLoteDigitado>[] = [
 ];
 
 const ROTULO = 'text-xs font-semibold text-slate-500';
-const CAMPO = 'w-full px-3 h-9 bg-gray-50 border border-gray-100 rounded-[6px] text-sm font-normal text-gray-900 focus:outline-none focus:ring-2 focus:ring-blue-500/20 focus:border-blue-300';
-const CELULA = 'w-full rounded-[6px] border border-gray-100 bg-gray-50 px-2 py-1 text-sm font-normal text-gray-900';
+const CAMPO = 'w-full px-3 h-9 bg-white border border-gray-300 rounded-[6px] text-sm font-normal text-gray-900 focus:outline-none focus:ring-2 focus:ring-blue-500/20 focus:border-blue-300 enabled:hover:border-gray-400';
+const CELULA = 'w-full rounded-[6px] border border-gray-300 bg-white px-2 py-1 text-sm font-normal text-gray-900 enabled:hover:border-gray-400';
 const TH = 'px-3 py-2 border-r border-gray-100';
 const TD = 'px-3 py-2.5 border-r border-gray-100';
 
@@ -594,7 +594,7 @@ export default function PainelLoteDigitado({ rotacaoNorteDeg, georreferencia, te
               onChange={(e) => setCoordenadas(e.target.value)}
               rows={7}
               placeholder={'P1  612345,123  7796543,210\nP2  612357,123  7796543,210\n…'}
-              className="w-full rounded-[6px] border border-gray-100 bg-gray-50 px-3 py-2 text-sm font-normal text-gray-900"
+              className="w-full rounded-[6px] border border-gray-300 bg-white px-3 py-2 text-sm font-normal text-gray-900 enabled:hover:border-gray-400"
             />
             <p className="text-xs text-slate-500">Nome opcional e duas coordenadas, separados por espaço, tabulação ou ponto e vírgula. Vírgula decimal vale.</p>
           </div>
@@ -633,7 +633,7 @@ export default function PainelLoteDigitado({ rotacaoNorteDeg, georreferencia, te
               onChange={(e) => setMemorial(e.target.value)}
               rows={7}
               placeholder="Inicia-se no vértice P1; daí segue com azimute 90°00'00&quot; e distância de 12,00 m até o vértice P2, confrontando com a Rua A; …"
-              className="w-full rounded-[6px] border border-gray-100 bg-gray-50 px-3 py-2 text-sm font-normal text-gray-900"
+              className="w-full rounded-[6px] border border-gray-300 bg-white px-3 py-2 text-sm font-normal text-gray-900 enabled:hover:border-gray-400"
             />
             <p className="text-xs text-slate-500">
               Lê azimute ou rumo, distância, “até o vértice …” e “confrontando com …”, trecho a trecho. O que não der para ler fica listado, não some.

@@ -106,7 +106,7 @@ export default function FontesSheet({ aberto, onClose, organizationId, fontes, e
                         <div className="space-y-1.5 col-span-2">
                             <label className="text-xs font-semibold text-slate-500" htmlFor="fonte-nome">Nome da fonte *</label>
                             <input id="fonte-nome" value={nome} onChange={e => setNome(e.target.value)} placeholder="Ex.: Fonte institucional"
-                                className="w-full h-9 px-3 bg-white border border-gray-200 rounded-[6px] text-sm focus:outline-none focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500" />
+                                className="w-full h-9 px-3 bg-white border border-gray-300 rounded-[6px] text-sm focus:outline-none focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500 enabled:hover:border-gray-400" />
                         </div>
                         {VARIACOES.map(v => (
                             <div key={v.id} className="space-y-1.5">

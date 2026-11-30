@@ -118,7 +118,7 @@ export default function PainelAguaSelecionada({ agua, onProps, onExcluir, onApli
           onChange={(e) => onProps({ beiralIndex: Number(e.target.value) })}
           aria-label="Qual lado do polígono é o beiral — o lado baixo, por onde a água escorre"
           title="O lado BAIXO da água. A seta no desenho aponta o caimento a partir dele."
-          className="rounded-md border border-slate-300 px-2 py-1 text-xs font-normal text-slate-800"
+          className="rounded-md border border-gray-300 px-2 py-1 text-xs font-normal text-slate-800 bg-white enabled:hover:border-gray-400"
         >
           {lados.map((l) => (
             <option key={l.indice} value={l.indice}>
@@ -143,7 +143,7 @@ export default function PainelAguaSelecionada({ agua, onProps, onExcluir, onApli
           }}
           aria-label="Cota da linha do beiral, em metros a partir do piso do pavimento"
           title="Cota da LINHA DO BEIRAL, medida do piso do pavimento. A água sobe a partir dela."
-          className="w-20 rounded-md border border-slate-300 px-2 py-1 text-xs font-normal text-slate-800"
+          className="w-20 rounded-md border border-gray-300 px-2 py-1 text-xs font-normal text-slate-800 bg-white enabled:hover:border-gray-400"
         />
         m
       </label>

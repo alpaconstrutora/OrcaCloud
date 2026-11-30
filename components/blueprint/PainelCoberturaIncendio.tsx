@@ -16,7 +16,7 @@ interface Props {
   proposta: { hidrantes: number; semSolucao: number; onPropor: () => void };
 }
 
-const campo = 'rounded-md border border-slate-300 bg-white px-2 py-1 text-xs tabular-nums';
+const campo = 'rounded-md border border-gray-300 bg-white px-2 py-1 text-xs tabular-nums enabled:hover:border-gray-400';
 const m = (v: number) => v.toLocaleString('pt-BR', { maximumFractionDigits: 1 });
 
 export default function PainelCoberturaIncendio({ hip, onHip, cobertura: c, nomeDoPavimento, proposta }: Props) {

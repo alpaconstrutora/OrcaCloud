@@ -314,7 +314,7 @@ const AddCityModal: React.FC<{
           <select
             value={stateId}
             onChange={e => setStateId(e.target.value)}
-            className="w-full px-3 h-9 border border-slate-300 rounded text-sm"
+            className="w-full px-3 h-9 border border-gray-300 rounded text-sm bg-white enabled:hover:border-gray-400"
             required
           >
             <option value="">— selecione —</option>
@@ -330,7 +330,7 @@ const AddCityModal: React.FC<{
             value={name}
             onChange={e => setName(e.target.value)}
             placeholder="ex: Distrito de Cocais"
-            className="w-full px-3 h-9 border border-slate-300 rounded text-sm"
+            className="w-full px-3 h-9 border border-gray-300 rounded text-sm bg-white enabled:hover:border-gray-400"
             required
             minLength={2}
           />
@@ -344,7 +344,7 @@ const AddCityModal: React.FC<{
             value={ibgeCode}
             onChange={e => setIbgeCode(e.target.value.replace(/\D/g, ''))}
             placeholder="ex: 3550308"
-            className="w-full px-3 h-9 border border-slate-300 rounded text-sm font-mono"
+            className="w-full px-3 h-9 border border-gray-300 rounded text-sm font-mono bg-white enabled:hover:border-gray-400"
             maxLength={7}
           />
         </div>

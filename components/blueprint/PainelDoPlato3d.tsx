@@ -84,7 +84,7 @@ function CampoDeTalude({ rotulo, valor, idPct, onMudar }: { rotulo: string; valo
             const v = lerNumero(e.target.value);
             if (Number.isFinite(v) && v >= 0.1) onMudar(v);
           }}
-          className="h-7 w-16 rounded-[6px] border border-slate-300 px-1.5 text-right text-xs text-slate-800"
+          className="h-7 w-16 rounded-[6px] border border-gray-300 px-1.5 text-right text-xs text-slate-800 bg-white enabled:hover:border-gray-400"
         />
         <span className="tabular-nums text-slate-500" data-testid={idPct}>
           ≈ {Math.round(100 / valor)} %
@@ -212,7 +212,7 @@ export default function PainelDoPlato3d({
               if (e.key === 'Enter') confirmarTexto();
               if (e.key === 'Escape') setTexto(null);
             }}
-            className="h-7 w-20 rounded-[6px] border border-slate-300 px-1.5 text-right text-xs tabular-nums text-slate-800"
+            className="h-7 w-20 rounded-[6px] border border-gray-300 px-1.5 text-right text-xs tabular-nums text-slate-800 bg-white enabled:hover:border-gray-400"
           />
         </div>
         <input

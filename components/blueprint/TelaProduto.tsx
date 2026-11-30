@@ -74,8 +74,8 @@ const UFS = Object.keys(BASE_CUB_RATES).sort();
 const brl = (v: number) => v.toLocaleString('pt-BR', { style: 'currency', currency: 'BRL', maximumFractionDigits: 2 });
 
 /** Campo editável dentro da célula — §7.1: mesma tipografia do TD. */
-const celula = 'h-8 w-full rounded border border-gray-100 bg-gray-50 px-2 text-sm font-normal text-gray-900';
-const campo = 'h-9 w-full rounded-[6px] border border-gray-200 bg-white px-2 text-sm font-normal text-gray-800';
+const celula = 'h-8 w-full rounded border border-gray-300 bg-white px-2 text-sm font-normal text-gray-900 enabled:hover:border-gray-400';
+const campo = 'h-9 w-full rounded-[6px] border border-gray-300 bg-white px-2 text-sm font-normal text-gray-800 enabled:hover:border-gray-400';
 
 function numeroDe(v: string): number | null {
   const n = Number(v.replace(',', '.'));

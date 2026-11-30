@@ -158,7 +158,7 @@ export default function PainelBlocoSelecionado({ bloco, medida, onProps, onExclu
     }
   };
   const dv = pavimentoTipo?.divisao ?? null;
-  const campo = 'rounded-md border border-slate-300 px-2 py-1 text-xs font-normal text-slate-800';
+  const campo = 'rounded-md border border-gray-300 px-2 py-1 text-xs font-normal text-slate-800 bg-white enabled:hover:border-gray-400';
   const foraDoEnvelope = medida?.pisos.filter((p) => p.cabe === false) ?? [];
   const acimaDoGabarito = medida?.pisos.filter((p) => p.acimaDoGabarito) ?? [];
   const nomesDosPisos = empreendimento?.papel?.nomesDosPisos;

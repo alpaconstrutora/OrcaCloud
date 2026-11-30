@@ -147,10 +147,10 @@ const CentralFornecedor: React.FC<CentralFornecedorProps> = ({ organizationId })
                 </div>
                 <div className="flex items-center gap-2">
                     <input type="date" value={dateFrom} onChange={e => setDateFrom(e.target.value)}
-                        className="h-9 border border-gray-200 rounded-[6px] px-3 text-sm font-medium focus:outline-none focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500" />
+                        className="h-9 border border-gray-300 rounded-[6px] px-3 text-sm font-medium focus:outline-none focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500 bg-white enabled:hover:border-gray-400" />
                     <span className="text-gray-400 text-sm">até</span>
                     <input type="date" value={dateTo} onChange={e => setDateTo(e.target.value)}
-                        className="h-9 border border-gray-200 rounded-[6px] px-3 text-sm font-medium focus:outline-none focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500" />
+                        className="h-9 border border-gray-300 rounded-[6px] px-3 text-sm font-medium focus:outline-none focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500 bg-white enabled:hover:border-gray-400" />
                 </div>
                 <button onClick={load} disabled={loading} title="Atualizar"
                     className="h-9 w-9 flex items-center justify-center bg-blue-50 text-blue-600 rounded-[6px] hover:bg-blue-600 hover:text-white transition-all active:scale-95 disabled:opacity-50 shrink-0">

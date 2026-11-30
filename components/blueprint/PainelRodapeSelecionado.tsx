@@ -21,7 +21,7 @@ const m = (mm: number) => (mm / 1000).toFixed(2).replace('.', ',');
 export default function PainelRodapeSelecionado({ rodape: r, onProps, onExcluir, materiais = [] }: Props) {
   if (!r) return null;
   const compMm = comprimentoDoRodape(r);
-  const campo = 'rounded-md border border-slate-300 px-2 py-1 text-xs font-normal text-slate-800';
+  const campo = 'rounded-md border border-gray-300 px-2 py-1 text-xs font-normal text-slate-800 bg-white enabled:hover:border-gray-400';
   // Rodapé é metro linear; acabamentos em m² (porcelanato, cerâmica) também servem. Bloco/concreto/isolamento, não.
   const lineares = materiais.filter((x) => x.unidade === 'm' || (x.unidade === 'm²' && x.funcao === 'ACABAMENTO'));
   return (

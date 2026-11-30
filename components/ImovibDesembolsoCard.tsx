@@ -22,7 +22,7 @@ const ROTULO_DA_CURVA: Record<TipoCurvaDeDesembolso, string> = {
     custom: 'Personalizada (% de cada mês)',
 };
 const fmtBRL = (v: number) => new Intl.NumberFormat('pt-BR', { style: 'currency', currency: 'BRL', maximumFractionDigits: 0 }).format(v);
-const CAMPO = 'h-9 w-full px-2 bg-white border border-gray-200 rounded-[6px] text-sm text-slate-800 text-right outline-none focus:border-indigo-500 focus:ring-2 focus:ring-indigo-500/20';
+const CAMPO = 'h-9 w-full px-2 bg-white border border-gray-300 rounded-[6px] text-sm text-slate-800 text-right outline-none focus:border-indigo-500 focus:ring-2 focus:ring-indigo-500/20 enabled:hover:border-gray-400';
 
 /**
  * Curva de desembolso da obra (itens 5.3 e 5.4 do plano
@@ -133,7 +133,7 @@ const ImovibDesembolsoCard: React.FC<ImovibDesembolsoCardProps> = ({ study, resu
                         id="imovib-curva-desembolso"
                         value={tipo}
                         onChange={e => { if (e.target.value !== tipo) void onSalvar({ cost_curve_type: e.target.value as TipoCurvaDeDesembolso }); }}
-                        className="h-9 w-full px-3 bg-white border border-gray-200 rounded-[6px] text-sm text-slate-800 outline-none focus:border-indigo-500 focus:ring-2 focus:ring-indigo-500/20 cursor-pointer"
+                        className="h-9 w-full px-3 bg-white border border-gray-300 rounded-[6px] text-sm text-slate-800 outline-none focus:border-indigo-500 focus:ring-2 focus:ring-indigo-500/20 cursor-pointer enabled:hover:border-gray-400"
                     >
                         {(Object.keys(ROTULO_DA_CURVA) as TipoCurvaDeDesembolso[]).map(t => <option key={t} value={t}>{ROTULO_DA_CURVA[t]}</option>)}
                     </select>

@@ -147,12 +147,12 @@ function BlocoSheet({ bloco, organizationId, onClose, onSalvo }: {
                     <div className="space-y-1.5">
                         <label className="text-xs font-semibold text-slate-500" htmlFor="bloco-nome">Nome *</label>
                         <input id="bloco-nome" value={nome} onChange={e => { setNome(e.target.value); setMudou(true); }} placeholder="Ex.: Fecho padrão"
-                            className="w-full h-9 px-3 bg-white border border-gray-200 rounded-[6px] text-sm focus:outline-none focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500" />
+                            className="w-full h-9 px-3 bg-white border border-gray-300 rounded-[6px] text-sm focus:outline-none focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500 enabled:hover:border-gray-400" />
                     </div>
                     <div className="space-y-1.5">
                         <label className="text-xs font-semibold text-slate-500" htmlFor="bloco-descricao">Quando usar</label>
                         <input id="bloco-descricao" value={descricao} onChange={e => { setDescricao(e.target.value); setMudou(true); }}
-                            className="w-full h-9 px-3 bg-white border border-gray-200 rounded-[6px] text-sm focus:outline-none focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500" />
+                            className="w-full h-9 px-3 bg-white border border-gray-300 rounded-[6px] text-sm focus:outline-none focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500 enabled:hover:border-gray-400" />
                     </div>
                 </div>
                 <EditorRico value={conteudo} onChange={d => { setConteudo(d); setMudou(true); }} modo="modelo" minHeightClass="min-h-[220px]" />

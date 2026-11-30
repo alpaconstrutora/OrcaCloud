@@ -17,7 +17,7 @@ const m = (mm: number) => (mm / 1000).toFixed(2).replace('.', ',');
 
 export default function PainelVagaSelecionada({ vaga, onProps, onExcluir }: Props) {
   if (!vaga) return null;
-  const campo = 'rounded-md border border-slate-300 px-2 py-1 text-xs font-normal text-slate-800';
+  const campo = 'rounded-md border border-gray-300 px-2 py-1 text-xs font-normal text-slate-800 bg-white enabled:hover:border-gray-400';
   return (
     <div className="border-b border-slate-200 px-4 py-3" data-testid="painel-vaga">
       <div className="flex items-start justify-between gap-2">

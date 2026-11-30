@@ -26,7 +26,7 @@ export interface ReferenciaDeCub {
     sugerido: number | null;
 }
 
-const CAMPO = 'h-9 px-3 bg-white border border-gray-200 rounded-[6px] text-sm text-slate-800 outline-none focus:border-indigo-500 focus:ring-2 focus:ring-indigo-500/20';
+const CAMPO = 'h-9 px-3 bg-white border border-gray-300 rounded-[6px] text-sm text-slate-800 outline-none focus:border-indigo-500 focus:ring-2 focus:ring-indigo-500/20 enabled:hover:border-gray-400';
 
 /** Controles (UF, padrão, acréscimo) e a linha de referência; devolve a referência por `onReferencia`. */
 const ImovibCubReferencia: React.FC<{ study: ImovibStudy; onReferencia: (r: ReferenciaDeCub) => void }> = ({ study, onReferencia }) => {

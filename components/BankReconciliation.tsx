@@ -2940,7 +2940,7 @@ const BankReconciliation: React.FC<BankReconciliationProps> = ({ organizationId,
                                     value={registerEntityModal.name}
                                     onChange={(e) => setRegisterEntityModal(m => m && { ...m, name: e.target.value })}
                                     placeholder="Nome do cliente/credor"
-                                    className="w-full px-4 h-9 bg-gray-50 border border-gray-100 rounded-[6px] text-sm font-bold focus:outline-none focus:ring-2 focus:ring-blue-500/20"
+                                    className="w-full px-4 h-9 bg-white border border-gray-300 rounded-[6px] text-sm font-bold focus:outline-none focus:ring-2 focus:ring-blue-500/20 enabled:hover:border-gray-400"
                                     autoFocus
                                 />
                             </div>
@@ -2959,7 +2959,7 @@ const BankReconciliation: React.FC<BankReconciliationProps> = ({ organizationId,
                                             });
                                         }}
                                         placeholder="Documento do extrato"
-                                        className="w-full px-4 h-9 bg-gray-50 border border-gray-100 rounded-[6px] text-sm font-bold focus:outline-none focus:ring-2 focus:ring-blue-500/20"
+                                        className="w-full px-4 h-9 bg-white border border-gray-300 rounded-[6px] text-sm font-bold focus:outline-none focus:ring-2 focus:ring-blue-500/20 enabled:hover:border-gray-400"
                                     />
                                 </div>
                                 <div className="space-y-2">
@@ -2967,7 +2967,7 @@ const BankReconciliation: React.FC<BankReconciliationProps> = ({ organizationId,
                                     <select
                                         value={registerEntityModal.type}
                                         onChange={(e) => setRegisterEntityModal(m => m && { ...m, type: e.target.value as 'PF' | 'PJ' })}
-                                        className="w-full px-4 h-9 bg-gray-50 border border-gray-100 rounded-[6px] text-sm font-bold focus:outline-none focus:ring-2 focus:ring-blue-500/20 cursor-pointer"
+                                        className="w-full px-4 h-9 bg-white border border-gray-300 rounded-[6px] text-sm font-bold focus:outline-none focus:ring-2 focus:ring-blue-500/20 cursor-pointer enabled:hover:border-gray-400"
                                     >
                                         <option value="PF">Pessoa Física</option>
                                         <option value="PJ">Pessoa Jurídica</option>
@@ -3026,7 +3026,7 @@ const BankReconciliation: React.FC<BankReconciliationProps> = ({ organizationId,
                                         type="date" 
                                         value={newInternalTx.transaction_date}
                                         onChange={(e) => setNewInternalTx({...newInternalTx, transaction_date: e.target.value})}
-                                        className="w-full px-5 h-9 bg-gray-50 border border-gray-100 rounded-[6px] text-sm font-bold focus:outline-none focus:ring-2 focus:ring-blue-500/20 transition-all"
+                                        className="w-full px-5 h-9 bg-white border border-gray-300 rounded-[6px] text-sm font-bold focus:outline-none focus:ring-2 focus:ring-blue-500/20 transition-all enabled:hover:border-gray-400"
                                     />
                                 </div>
                                 <div className="space-y-2">
@@ -3034,7 +3034,7 @@ const BankReconciliation: React.FC<BankReconciliationProps> = ({ organizationId,
                                     <select 
                                         value={newInternalTx.direction}
                                         onChange={(e) => setNewInternalTx({...newInternalTx, direction: e.target.value as 'CREDIT' | 'DEBIT'})}
-                                        className="w-full px-5 h-9 bg-gray-50 border border-gray-100 rounded-[6px] text-sm font-bold focus:outline-none focus:ring-2 focus:ring-blue-500/20 transition-all cursor-pointer"
+                                        className="w-full px-5 h-9 bg-white border border-gray-300 rounded-[6px] text-sm font-bold focus:outline-none focus:ring-2 focus:ring-blue-500/20 transition-all cursor-pointer enabled:hover:border-gray-400"
                                     >
                                         <option value="DEBIT">Saída / Débito</option>
                                         <option value="CREDIT">Entrada / Crédito</option>
@@ -3048,7 +3048,7 @@ const BankReconciliation: React.FC<BankReconciliationProps> = ({ organizationId,
                                     value={newInternalTx.amount}
                                     onChange={(e) => setNewInternalTx({...newInternalTx, amount: e.target.value})}
                                     placeholder="0,00"
-                                    className="w-full px-5 h-9 bg-gray-50 border border-gray-100 rounded-[6px] text-sm font-bold focus:outline-none focus:ring-2 focus:ring-blue-500/20 transition-all"
+                                    className="w-full px-5 h-9 bg-white border border-gray-300 rounded-[6px] text-sm font-bold focus:outline-none focus:ring-2 focus:ring-blue-500/20 transition-all enabled:hover:border-gray-400"
                                 />
                             </div>
                             <div className="space-y-2">
@@ -3058,7 +3058,7 @@ const BankReconciliation: React.FC<BankReconciliationProps> = ({ organizationId,
                                     value={newInternalTx.description}
                                     onChange={(e) => setNewInternalTx({...newInternalTx, description: e.target.value})}
                                     placeholder="Ex: Pagamento Credor X"
-                                    className="w-full px-5 h-9 bg-gray-50 border border-gray-100 rounded-[6px] text-sm font-bold focus:outline-none focus:ring-2 focus:ring-blue-500/20 transition-all"
+                                    className="w-full px-5 h-9 bg-white border border-gray-300 rounded-[6px] text-sm font-bold focus:outline-none focus:ring-2 focus:ring-blue-500/20 transition-all enabled:hover:border-gray-400"
                                 />
                             </div>
                             <div className="space-y-2">
@@ -3068,7 +3068,7 @@ const BankReconciliation: React.FC<BankReconciliationProps> = ({ organizationId,
                                     value={newInternalTx.entity_name}
                                     onChange={(e) => setNewInternalTx({...newInternalTx, entity_name: e.target.value})}
                                     placeholder="Ex: João da Silva / Loja de Ferragens"
-                                    className="w-full px-5 h-9 bg-gray-50 border border-gray-100 rounded-[6px] text-sm font-bold focus:outline-none focus:ring-2 focus:ring-blue-500/20 transition-all"
+                                    className="w-full px-5 h-9 bg-white border border-gray-300 rounded-[6px] text-sm font-bold focus:outline-none focus:ring-2 focus:ring-blue-500/20 transition-all enabled:hover:border-gray-400"
                                 />
                             </div>
                         </div>
@@ -3225,7 +3225,7 @@ const BankReconciliation: React.FC<BankReconciliationProps> = ({ organizationId,
                             value={posicaoEm}
                             max={hojeLocal()}
                             onChange={(e) => { if (e.target.value) setPosicaoEm(e.target.value); }}
-                            className="h-9 px-3 bg-gray-50 border border-gray-200 rounded-[6px] text-sm font-medium text-gray-900 focus:outline-none focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500 transition-all"
+                            className="h-9 px-3 bg-white border border-gray-300 rounded-[6px] text-sm font-medium text-gray-900 focus:outline-none focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500 transition-all enabled:hover:border-gray-400"
                         />
                         <button
                             onClick={() => setRecargaDashboard(n => n + 1)}
@@ -3242,7 +3242,7 @@ const BankReconciliation: React.FC<BankReconciliationProps> = ({ organizationId,
                     <select
                         aria-label="Conta bancária"
                         value={selectedAccountId || ''}
-                        className="h-9 pl-3 pr-8 bg-gray-50 border border-gray-200 rounded-[6px] text-sm font-medium focus:outline-none focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500 transition-all cursor-pointer"
+                        className="h-9 pl-3 pr-8 bg-white border border-gray-300 rounded-[6px] text-sm font-medium focus:outline-none focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500 transition-all cursor-pointer enabled:hover:border-gray-400"
                         onChange={(e) => setSelectedAccountId(e.target.value)}
                     >
                         <option value="">Selecione uma conta...</option>
@@ -3779,7 +3779,7 @@ const BankReconciliation: React.FC<BankReconciliationProps> = ({ organizationId,
                                     placeholder="Buscar por descrição, categoria ou cliente/credor..."
                                     value={bankSearch}
                                     onChange={(e) => setBankSearch(e.target.value)}
-                                    className="w-full h-9 pl-9 pr-8 bg-white border border-gray-200 rounded-[6px] text-sm font-medium focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500 outline-none transition-all"
+                                    className="w-full h-9 pl-9 pr-8 bg-white border border-gray-300 rounded-[6px] text-sm font-medium focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500 outline-none transition-all enabled:hover:border-gray-400"
                                 />
                                 {bankSearch && (
                                     <button
@@ -3958,7 +3958,7 @@ const BankReconciliation: React.FC<BankReconciliationProps> = ({ organizationId,
                                         placeholder="Filtro..."
                                         value={bankSearch}
                                         onChange={(e) => setBankSearch(e.target.value)}
-                                        className="pl-8 pr-8 py-1.5 bg-gray-50 border border-gray-100 rounded-full text-xs font-bold focus:outline-none focus:ring-2 focus:ring-blue-500/10 w-24 focus:w-32 transition-all"
+                                        className="pl-8 pr-8 py-1.5 bg-white border border-gray-300 rounded-full text-xs font-bold focus:outline-none focus:ring-2 focus:ring-blue-500/10 w-24 focus:w-32 transition-all enabled:hover:border-gray-400"
                                     />
                                     {bankSearch && (
                                         <button
@@ -4186,7 +4186,7 @@ const BankReconciliation: React.FC<BankReconciliationProps> = ({ organizationId,
                                                 <select
                                                     value={statementPageSize}
                                                     onChange={(e) => { setStatementPageSize(Number(e.target.value)); setStatementPage(1); }}
-                                                    className="h-8 px-2 rounded-[6px] border border-gray-200 bg-white text-sm text-gray-600"
+                                                    className="h-8 px-2 rounded-[6px] border border-gray-300 bg-white text-sm text-gray-600 enabled:hover:border-gray-400"
                                                     title="Lançamentos por página"
                                                 >
                                                     {[50, 100, 200, 500].map(n => (
@@ -4626,8 +4626,8 @@ const BankReconciliation: React.FC<BankReconciliationProps> = ({ organizationId,
                                             value={internalSearch}
                                             onChange={(e) => setInternalSearch(e.target.value)}
                                             className={internalAcoplada
-                                                ? "h-9 pl-9 pr-8 bg-white border border-gray-200 rounded-[6px] text-sm font-medium focus:ring-2 focus:ring-emerald-500/20 focus:border-emerald-500 outline-none transition-all w-full md:w-64"
-                                                : "pl-8 pr-8 py-1.5 bg-gray-50 border border-gray-100 rounded-full text-xs font-bold focus:outline-none focus:ring-2 focus:ring-emerald-500/10 w-24 focus:w-32 transition-all"}
+                                                ? "h-9 pl-9 pr-8 bg-white border border-gray-300 rounded-[6px] text-sm font-medium focus:ring-2 focus:ring-emerald-500/20 focus:border-emerald-500 outline-none transition-all w-full md:w-64 enabled:hover:border-gray-400"
+                                                : "pl-8 pr-8 py-1.5 bg-white border border-gray-300 rounded-full text-xs font-bold focus:outline-none focus:ring-2 focus:ring-emerald-500/10 w-24 focus:w-32 transition-all"}
                                         />
                                         {internalSearch && (
                                             <button

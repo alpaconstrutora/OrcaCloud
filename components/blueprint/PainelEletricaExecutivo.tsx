@@ -65,7 +65,7 @@ function CampoTexto({ rotulo, valor, onMudar, placeholder }: { rotulo: string; v
         placeholder={placeholder}
         aria-label={rotulo}
         onChange={(e) => onMudar(e.target.value)}
-        className="mt-0.5 w-full rounded-md border border-slate-300 bg-white px-2 py-1.5 text-sm text-slate-800"
+        className="mt-0.5 w-full rounded-md border border-gray-300 bg-white px-2 py-1.5 text-sm text-slate-800 enabled:hover:border-gray-400"
       />
     </label>
   );
@@ -119,7 +119,7 @@ export default function PainelEletricaExecutivo({
                 value={r.conselho}
                 aria-label="Conselho"
                 onChange={(ev) => e.onResponsavel({ conselho: ev.target.value as ResponsavelTecnico['conselho'] })}
-                className="mt-0.5 w-full rounded-md border border-slate-300 bg-white px-2 py-1.5 text-sm text-slate-800"
+                className="mt-0.5 w-full rounded-md border border-gray-300 bg-white px-2 py-1.5 text-sm text-slate-800 enabled:hover:border-gray-400"
               >
                 <option value="CREA">CREA</option>
                 <option value="CAU">CAU</option>
@@ -134,7 +134,7 @@ export default function PainelEletricaExecutivo({
                 value={r.artData}
                 aria-label={`Data da ${sigla}`}
                 onChange={(ev) => e.onResponsavel({ artData: ev.target.value })}
-                className="mt-0.5 w-full rounded-md border border-slate-300 bg-white px-2 py-1.5 text-sm text-slate-800"
+                className="mt-0.5 w-full rounded-md border border-gray-300 bg-white px-2 py-1.5 text-sm text-slate-800 enabled:hover:border-gray-400"
               />
             </label>
           </div>
@@ -236,7 +236,7 @@ export default function PainelEletricaExecutivo({
                       aria-label={`Texto do memorial — ${c.rotulo}`}
                       rows={3}
                       onChange={(ev) => e.onTextosDoMemorial?.({ ...(e.textosDoMemorial ?? {}), [c.chave]: ev.target.value })}
-                      className="mt-0.5 w-full rounded-md border border-slate-300 bg-white px-2 py-1.5 text-sm text-slate-800"
+                      className="mt-0.5 w-full rounded-md border border-gray-300 bg-white px-2 py-1.5 text-sm text-slate-800 enabled:hover:border-gray-400"
                     />
                     <span className="mt-0.5 block text-[11px] text-slate-400">{c.ajuda} Não altera a validade da emissão.</span>
                   </label>

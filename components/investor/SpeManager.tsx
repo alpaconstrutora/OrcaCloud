@@ -192,21 +192,21 @@ const SpeManager: React.FC<Props> = ({ organizationId, isAdmin, userEmail }) => 
                             <span className="text-xs font-bold text-gray-400 uppercase tracking-wider">Nome da SPE</span>
                             <input type="text" value={entityForm.name}
                                 onChange={e => setEntityForm(f => ({ ...f, name: e.target.value }))}
-                                className="px-3 h-9 border border-gray-200 rounded-[6px] text-sm focus:outline-none focus:ring-2 focus:ring-blue-500"
+                                className="px-3 h-9 border border-gray-300 rounded-[6px] text-sm focus:outline-none focus:ring-2 focus:ring-blue-500 bg-white enabled:hover:border-gray-400"
                                 placeholder="Ex: SPE Empreendimento Cambuí I" />
                         </label>
                         <label className="flex flex-col gap-1">
                             <span className="text-xs font-bold text-gray-400 uppercase tracking-wider">CNPJ</span>
                             <input type="text" value={entityForm.cnpj || ''}
                                 onChange={e => setEntityForm(f => ({ ...f, cnpj: e.target.value }))}
-                                className="px-3 h-9 border border-gray-200 rounded-[6px] text-sm focus:outline-none focus:ring-2 focus:ring-blue-500"
+                                className="px-3 h-9 border border-gray-300 rounded-[6px] text-sm focus:outline-none focus:ring-2 focus:ring-blue-500 bg-white enabled:hover:border-gray-400"
                                 placeholder="00.000.000/0001-00" />
                         </label>
                         <label className="flex flex-col gap-1">
                             <span className="text-xs font-semibold text-slate-500">Obra</span>
                             <select value={entityForm.project_id ?? ''}
                                 onChange={e => setEntityForm(f => ({ ...f, project_id: e.target.value || null }))}
-                                className="px-3 h-9 border border-gray-200 rounded-[6px] text-sm bg-white focus:outline-none focus:ring-2 focus:ring-blue-500">
+                                className="px-3 h-9 border border-gray-300 rounded-[6px] text-sm bg-white focus:outline-none focus:ring-2 focus:ring-blue-500 enabled:hover:border-gray-400">
                                 <option value="">Sem obra</option>
                                 {obras.map(o => <option key={o.id} value={o.id}>{o.name}</option>)}
                             </select>
@@ -215,7 +215,7 @@ const SpeManager: React.FC<Props> = ({ organizationId, isAdmin, userEmail }) => 
                             <span className="text-xs font-bold text-gray-400 uppercase tracking-wider">Capital Social (R$)</span>
                             <MoneyCentsInput value={entityForm.capital_social || ''}
                                 onChange={v => setEntityForm(f => ({ ...f, capital_social: v === '' ? 0 : Number(v) }))}
-                                className="px-3 h-9 border border-gray-200 rounded-[6px] text-sm focus:outline-none focus:ring-2 focus:ring-blue-500"
+                                className="px-3 h-9 border border-gray-300 rounded-[6px] text-sm focus:outline-none focus:ring-2 focus:ring-blue-500 bg-white enabled:hover:border-gray-400"
                                 placeholder="0,00" />
                         </label>
                     </div>
@@ -319,7 +319,7 @@ const SpeManager: React.FC<Props> = ({ organizationId, isAdmin, userEmail }) => 
                                                     <select
                                                         value={partnerForm[entity.id!]?.investor_id || ''}
                                                         onChange={e => setPartnerForm(f => ({ ...f, [entity.id!]: { ...f[entity.id!], investor_id: e.target.value } }))}
-                                                        className="px-2 py-1.5 border border-gray-200 rounded-lg text-form-input focus:outline-none focus:ring-2 focus:ring-blue-500 min-w-40"
+                                                        className="px-2 py-1.5 border border-gray-300 rounded-lg text-form-input focus:outline-none focus:ring-2 focus:ring-blue-500 min-w-40 bg-white enabled:hover:border-gray-400"
                                                     >
                                                         <option value="">Selecione...</option>
                                                         {/* Sócio = investidor da org DA SPE (dono ou compartilhado com ela). */}
@@ -331,7 +331,7 @@ const SpeManager: React.FC<Props> = ({ organizationId, isAdmin, userEmail }) => 
                                                     <input type="number" min="0" max="100" step="0.01"
                                                         value={partnerForm[entity.id!]?.ownership_pct || ''}
                                                         onChange={e => setPartnerForm(f => ({ ...f, [entity.id!]: { ...f[entity.id!], ownership_pct: parseFloat(e.target.value) || 0 } }))}
-                                                        className="w-24 px-2 py-1.5 border border-gray-200 rounded-lg text-form-input focus:outline-none focus:ring-2 focus:ring-blue-500"
+                                                        className="w-24 px-2 py-1.5 border border-gray-300 rounded-lg text-form-input focus:outline-none focus:ring-2 focus:ring-blue-500 bg-white enabled:hover:border-gray-400"
                                                         placeholder="0"
                                                     />
                                                 </label>

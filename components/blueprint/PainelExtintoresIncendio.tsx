@@ -19,7 +19,7 @@ interface Props {
 }
 
 const n = (v: number, casas = 1) => v.toLocaleString('pt-BR', { minimumFractionDigits: casas, maximumFractionDigits: casas });
-const campo = 'rounded-md border border-slate-300 bg-white px-2 py-1 text-xs';
+const campo = 'rounded-md border border-gray-300 bg-white px-2 py-1 text-xs enabled:hover:border-gray-400';
 const ROTULO_DO_RISCO = { BAIXO: 'baixo', MEDIO: 'médio', ALTO: 'alto' } as const;
 
 export default function PainelExtintoresIncendio({ analise: a, hip, onHip, onSelecionar, proposta, nomeDe }: Props) {

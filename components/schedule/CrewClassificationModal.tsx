@@ -160,7 +160,7 @@ export const CrewClassificationModal: React.FC<CrewClassificationModalProps> = (
                                             onChange={e => setDrafts(prev => ({ ...prev, [section.key]: e.target.value }))}
                                             onKeyDown={e => { if (e.key === 'Enter') { e.preventDefault(); addTerm(section.key); } }}
                                             placeholder={section.placeholder}
-                                            className="flex-1 px-3 py-1.5 rounded-lg border border-gray-200 text-sm outline-none focus:ring-2 focus:ring-blue-100"
+                                            className="flex-1 px-3 py-1.5 rounded-lg border border-gray-300 text-sm outline-none focus:ring-2 focus:ring-blue-100 bg-white enabled:hover:border-gray-400"
                                         />
                                         <button
                                             onClick={() => addTerm(section.key)}

@@ -269,7 +269,7 @@ const OrderChat: React.FC<OrderChatProps> = ({ orderId, currentUser, perfil, por
                         value={newMessage}
                         onChange={(e) => setNewMessage(e.target.value)}
                         placeholder="Digite sua mensagem..."
-                        className={`flex-1 h-9 bg-white border border-gray-200 rounded-[6px] px-3 text-sm font-normal text-gray-900 outline-none focus:ring-2 transition-all ${A.ring}`}
+                        className={`flex-1 h-9 bg-white border border-gray-300 rounded-[6px] px-3 text-sm font-normal text-gray-900 outline-none focus:ring-2 transition-all ${A.ring} enabled:hover:border-gray-400`}
                     />
                     <button
                         type="submit"

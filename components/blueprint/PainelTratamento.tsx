@@ -110,7 +110,7 @@ export default function PainelTratamento({ plano, dim, unidades, hip, onHip, onS
         </label>
         <label className="flex items-center gap-1.5">
           Padrão
-          <select value={hip.padrao} onChange={(e) => onHip({ ...hip, padrao: e.target.value as PadraoDeResidencia })} aria-label="Padrão da residência" className="rounded-md border border-slate-300 bg-white px-2 py-1 text-xs">
+          <select value={hip.padrao} onChange={(e) => onHip({ ...hip, padrao: e.target.value as PadraoDeResidencia })} aria-label="Padrão da residência" className="rounded-md border border-gray-300 bg-white px-2 py-1 text-xs enabled:hover:border-gray-400">
             {PADROES_DE_RESIDENCIA.map((p) => (
               <option key={p} value={p}>{ROTULO_DO_PADRAO[p]}</option>
             ))}

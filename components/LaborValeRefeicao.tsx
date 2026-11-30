@@ -20,7 +20,7 @@ import { AgruparControles, LinhaDeGrupo } from './ui/Agrupamento';
 
 // ─── Helpers ──────────────────────────────────────────────────────────────────
 
-const inputCls = 'w-full px-3 h-9 bg-slate-50 border border-slate-200 rounded-[6px] text-sm font-medium outline-none focus:ring-2 focus:ring-orange-100 focus:border-orange-300 transition-all';
+const inputCls = 'w-full px-3 h-9 bg-white border border-gray-300 rounded-[6px] text-sm font-medium outline-none focus:ring-2 focus:ring-orange-100 focus:border-orange-300 transition-all enabled:hover:border-gray-400';
 const labelCls = 'text-xs font-semibold text-slate-500';
 
 function mesLabel(iso: string) {
@@ -396,7 +396,7 @@ const AbaRegras: React.FC<{ orgId: string | null; projects: { id: string; name: 
                                 placeholder="Buscar regra..."
                                 value={search}
                                 onChange={e => setSearch(e.target.value)}
-                                className="w-full h-9 pl-9 pr-4 bg-white border border-gray-200 rounded-[6px] text-sm font-medium focus:ring-2 focus:ring-orange-500/20 focus:border-orange-500 outline-none transition-all"
+                                className="w-full h-9 pl-9 pr-4 bg-white border border-gray-300 rounded-[6px] text-sm font-medium focus:ring-2 focus:ring-orange-500/20 focus:border-orange-500 outline-none transition-all enabled:hover:border-gray-400"
                             />
                         </div>
                         <div className="flex items-center h-9 bg-white px-1 rounded-[10px] border border-gray-100 gap-1 shrink-0">
@@ -742,7 +742,7 @@ const AbaCalendario: React.FC<{ orgId: string | null; organizations: { id: strin
                                 placeholder="Buscar feriado..."
                                 value={search}
                                 onChange={e => setSearch(e.target.value)}
-                                className="w-full h-9 pl-9 pr-4 bg-white border border-gray-200 rounded-[6px] text-sm font-medium focus:ring-2 focus:ring-orange-500/20 focus:border-orange-500 outline-none transition-all"
+                                className="w-full h-9 pl-9 pr-4 bg-white border border-gray-300 rounded-[6px] text-sm font-medium focus:ring-2 focus:ring-orange-500/20 focus:border-orange-500 outline-none transition-all enabled:hover:border-gray-400"
                             />
                         </div>
                         {/* Agrupar — guia de UI §6.12 */}
@@ -936,7 +936,7 @@ function renderCalculoCell(key: string, c: VrCalculo, ctx: CalculoCellCtx): Reac
                 <input
                     type="number"
                     min="0"
-                    className="w-16 px-2 py-1 border border-orange-300 rounded-[6px] text-center text-sm font-normal"
+                    className="w-16 px-2 py-1 border border-orange-300 rounded-[6px] text-center text-sm font-normal bg-white"
                     value={ctx.editDias}
                     onChange={e => ctx.setEditDias(parseInt(e.target.value) || 0)}
                 />
@@ -1133,11 +1133,11 @@ const AbaCalculo: React.FC<{ orgId: string | null; employees: Employee[]; projec
                     <span className="px-3 text-sm font-black text-slate-900 min-w-[120px] text-center">{MESES[mes]}/{ano}</span>
                     <button onClick={() => { if (mes === 11) { setMes(0); setAno(a => a + 1); } else setMes(m => m + 1); }} className="h-8 px-3 rounded-[6px] text-sm font-medium text-slate-600 hover:bg-white transition-colors">›</button>
                 </div>
-                <select className="h-9 px-3 bg-white border border-slate-200 rounded-[6px] text-sm font-medium outline-none" value={selectedRegra} onChange={e => setSelectedRegra(e.target.value)}>
+                <select className="h-9 px-3 bg-white border border-gray-300 rounded-[6px] text-sm font-medium outline-none enabled:hover:border-gray-400" value={selectedRegra} onChange={e => setSelectedRegra(e.target.value)}>
                     <option value="">Selecionar regra...</option>
                     {regras.map(r => <option key={r.id} value={r.id}>{r.nome} — R$ {r.valor_diario.toFixed(2)}/dia</option>)}
                 </select>
-                <select className="h-9 px-3 bg-white border border-slate-200 rounded-[6px] text-sm font-medium outline-none" value={selectedProject} onChange={e => setSelectedProject(e.target.value)}>
+                <select className="h-9 px-3 bg-white border border-gray-300 rounded-[6px] text-sm font-medium outline-none enabled:hover:border-gray-400" value={selectedProject} onChange={e => setSelectedProject(e.target.value)}>
                     <option value="">Todas as obras</option>
                     {projects.map(p => <option key={p.id} value={p.id}>{p.name}</option>)}
                 </select>
@@ -1172,7 +1172,7 @@ const AbaCalculo: React.FC<{ orgId: string | null; employees: Employee[]; projec
                                 placeholder="Buscar colaborador ou obra..."
                                 value={search}
                                 onChange={e => setSearch(e.target.value)}
-                                className="w-full h-9 pl-9 pr-4 bg-white border border-gray-200 rounded-[6px] text-sm font-medium focus:ring-2 focus:ring-orange-500/20 focus:border-orange-500 outline-none transition-all"
+                                className="w-full h-9 pl-9 pr-4 bg-white border border-gray-300 rounded-[6px] text-sm font-medium focus:ring-2 focus:ring-orange-500/20 focus:border-orange-500 outline-none transition-all enabled:hover:border-gray-400"
                             />
                         </div>
                         {/* Agrupar — guia de UI §6.12 */}
@@ -1526,7 +1526,7 @@ const AbaAprovados: React.FC<{ orgId: string | null }> = ({ orgId }) => {
                                 placeholder="Buscar colaborador ou obra..."
                                 value={search}
                                 onChange={e => setSearch(e.target.value)}
-                                className="w-full h-9 pl-9 pr-4 bg-white border border-gray-200 rounded-[6px] text-sm font-medium focus:ring-2 focus:ring-orange-500/20 focus:border-orange-500 outline-none transition-all"
+                                className="w-full h-9 pl-9 pr-4 bg-white border border-gray-300 rounded-[6px] text-sm font-medium focus:ring-2 focus:ring-orange-500/20 focus:border-orange-500 outline-none transition-all enabled:hover:border-gray-400"
                             />
                         </div>
                         {/* Agrupar — guia de UI §6.12 */}
@@ -1740,7 +1740,7 @@ const AbaHistorico: React.FC<{ orgId: string | null }> = ({ orgId }) => {
                                 placeholder="Buscar colaborador ou obra..."
                                 value={search}
                                 onChange={e => setSearch(e.target.value)}
-                                className="w-full h-9 pl-9 pr-4 bg-white border border-gray-200 rounded-[6px] text-sm font-medium focus:ring-2 focus:ring-orange-500/20 focus:border-orange-500 outline-none transition-all"
+                                className="w-full h-9 pl-9 pr-4 bg-white border border-gray-300 rounded-[6px] text-sm font-medium focus:ring-2 focus:ring-orange-500/20 focus:border-orange-500 outline-none transition-all enabled:hover:border-gray-400"
                             />
                         </div>
                         {/* Agrupar — guia de UI §6.12 */}

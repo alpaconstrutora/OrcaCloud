@@ -252,7 +252,7 @@ function CenarioSheet({ cenario, study, proximaOrdem, onClose, onSalvo, onExclui
                             value={nome}
                             onChange={e => { setNome(e.target.value); setMudou(true); }}
                             placeholder="Ex.: Juros altos"
-                            className="w-full h-9 px-3 bg-white border border-gray-200 rounded-[6px] text-sm focus:outline-none focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500"
+                            className="w-full h-9 px-3 bg-white border border-gray-300 rounded-[6px] text-sm focus:outline-none focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500 enabled:hover:border-gray-400"
                         />
                         {!novo && <p className="text-xs text-slate-500">Tipo: {ROTULO_DO_TIPO[cenario.kind]}</p>}
                     </div>
@@ -267,7 +267,7 @@ function CenarioSheet({ cenario, study, proximaOrdem, onClose, onSalvo, onExclui
                                     value={choques[v] ?? ''}
                                     placeholder="0"
                                     onChange={e => { setChoques(prev => ({ ...prev, [v]: e.target.value })); setMudou(true); }}
-                                    className="w-full h-9 px-3 bg-white border border-gray-200 rounded-[6px] text-sm text-right focus:outline-none focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500"
+                                    className="w-full h-9 px-3 bg-white border border-gray-300 rounded-[6px] text-sm text-right focus:outline-none focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500 enabled:hover:border-gray-400"
                                 />
                             </div>
                         ))}

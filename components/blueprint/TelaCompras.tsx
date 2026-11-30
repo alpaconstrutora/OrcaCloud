@@ -108,7 +108,7 @@ export default function TelaCompras({ obra, temVersaoPublicada, dataPadrao, onDa
           </div>
           <label className="flex flex-col gap-1 text-xs font-medium text-slate-600">
             Necessário em (quando o cronograma não data a linha)
-            <input type="date" value={dataPadrao} onChange={(e) => onDataPadrao(e.target.value)} aria-label="Data padrão de necessidade" className="h-9 rounded-[6px] border border-slate-300 bg-white px-2 text-sm text-slate-800" />
+            <input type="date" value={dataPadrao} onChange={(e) => onDataPadrao(e.target.value)} aria-label="Data padrão de necessidade" className="h-9 rounded-[6px] border border-gray-300 bg-white px-2 text-sm text-slate-800 enabled:hover:border-gray-400" />
           </label>
           <button type="button" disabled={!podePrever} onClick={() => { setAviso(null); setFalha(null); void onPrever(); }} className="inline-flex h-9 items-center gap-1 rounded-[6px] bg-blue-600 px-3 text-sm font-medium text-white hover:bg-blue-700 disabled:bg-slate-300" data-testid="prever-compras">
             <ShoppingCart className="h-4 w-4" /> {ocupado ? 'Calculando…' : 'Prever compras'}

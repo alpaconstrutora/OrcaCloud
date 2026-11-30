@@ -31,7 +31,7 @@ const m2 = (v: number) => v.toFixed(2).replace('.', ',');
 const pct = (v: number) => v.toFixed(1).replace('.', ',');
 
 export default function PainelDepartamentos({ nomeDoPavimento, ambientes, quadro, sugestoes, onDepartamento, onLancarSugestoes, onAbrirPlanta, emPlanta }: Props) {
-  const campo = 'h-8 rounded-[6px] border border-slate-300 bg-white px-2 text-xs text-slate-800';
+  const campo = 'h-8 rounded-[6px] border border-gray-300 bg-white px-2 text-xs text-slate-800 enabled:hover:border-gray-400';
   const semDepartamento = ambientes.filter((a) => !a.departamento).length;
   return (
     <div className="space-y-4" data-testid="tarefa-departamentos">

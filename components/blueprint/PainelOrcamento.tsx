@@ -274,7 +274,7 @@ export default function PainelOrcamento({
               value={escolhida}
               onChange={(e) => setEscolhida(e.target.value)}
               aria-label="Obra a vincular"
-              className="min-w-0 flex-1 rounded-md border border-amber-300 px-2 py-1 text-xs"
+              className="min-w-0 flex-1 rounded-md border border-amber-300 px-2 py-1 text-xs bg-white"
             >
               <option value="">Selecione…</option>
               {obras.map((o) => (
@@ -365,7 +365,7 @@ export default function PainelOrcamento({
             value={novaMedida}
             onChange={(e) => setNovaMedida(e.target.value)}
             aria-label="Medida"
-            className="w-full rounded-md border border-slate-300 px-2 py-1 text-xs"
+            className="w-full rounded-md border border-gray-300 px-2 py-1 text-xs bg-white enabled:hover:border-gray-400"
           >
             {MEDIDAS.map((m) => (
               <option key={m.id} value={m.id}>
@@ -381,7 +381,7 @@ export default function PainelOrcamento({
               onChange={(e) => setNovoCodigo(e.target.value)}
               placeholder="Código do item"
               aria-label="Código do item no catálogo"
-              className="min-w-0 flex-1 rounded-md border border-slate-300 px-2 py-1 text-xs"
+              className="min-w-0 flex-1 rounded-md border border-gray-300 px-2 py-1 text-xs bg-white enabled:hover:border-gray-400"
             />
             <button
               type="button"

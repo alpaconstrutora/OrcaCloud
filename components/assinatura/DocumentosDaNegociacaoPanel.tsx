@@ -35,7 +35,7 @@ const ASSINATURA: Record<string, { texto: string; cor: string }> = {
 };
 
 const TIPOS = Object.keys(ROTULO_TIPO_DOCUMENTO) as TipoDocumentoNegociacao[];
-const inputCls = 'w-full px-3 h-9 bg-white border border-gray-200 rounded-[6px] text-sm text-gray-900 placeholder:text-gray-400 focus:outline-none focus:ring-2 focus:ring-blue-500/30';
+const inputCls = 'w-full px-3 h-9 bg-white border border-gray-300 rounded-[6px] text-sm text-gray-900 placeholder:text-gray-400 focus:outline-none focus:ring-2 focus:ring-blue-500/30 enabled:hover:border-gray-400';
 const fmtData = (iso?: string | null) => (iso ? new Date(iso).toLocaleDateString('pt-BR') : '');
 const ehPdf = (f: File) => f.type === 'application/pdf' || /\.pdf$/i.test(f.name);
 

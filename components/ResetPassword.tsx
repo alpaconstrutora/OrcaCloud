@@ -136,7 +136,7 @@ const ResetPassword: React.FC<ResetPasswordProps> = ({ onComplete, email, emailD
                                         readOnly
                                         autoComplete="username"
                                         title="O e-mail vem do link que você recebeu"
-                                        className="w-full pl-10 pr-4 py-2 rounded-lg border border-gray-200 bg-gray-50 text-gray-600 cursor-not-allowed outline-none"
+                                        className="w-full pl-10 pr-4 py-2 rounded-lg border border-gray-200 bg-gray-50 text-gray-600 cursor-not-allowed outline-none read-only:bg-gray-50"
                                     />
                                 </div>
                             </div>
@@ -149,7 +149,7 @@ const ResetPassword: React.FC<ResetPasswordProps> = ({ onComplete, email, emailD
                                     type="password"
                                     value={password}
                                     onChange={(e) => setPassword(e.target.value)}
-                                    className="w-full pl-10 pr-4 py-2 rounded-lg border border-gray-300 focus:ring-2 focus:ring-blue-500 outline-none transition-all"
+                                    className="w-full pl-10 pr-4 py-2 rounded-lg border border-gray-300 focus:ring-2 focus:ring-blue-500 outline-none transition-all bg-white enabled:hover:border-gray-400"
                                     placeholder="******"
                                     required
                                     minLength={6}
@@ -164,7 +164,7 @@ const ResetPassword: React.FC<ResetPasswordProps> = ({ onComplete, email, emailD
                                     type="password"
                                     value={confirmPassword}
                                     onChange={(e) => setConfirmPassword(e.target.value)}
-                                    className="w-full pl-10 pr-4 py-2 rounded-lg border border-gray-300 focus:ring-2 focus:ring-blue-500 outline-none transition-all"
+                                    className="w-full pl-10 pr-4 py-2 rounded-lg border border-gray-300 focus:ring-2 focus:ring-blue-500 outline-none transition-all bg-white enabled:hover:border-gray-400"
                                     placeholder="******"
                                     required
                                     minLength={6}

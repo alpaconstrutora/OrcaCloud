@@ -69,7 +69,7 @@ export default function DistribuirTomadas({
             }}
             onBlur={() => setTexto(String(n))}
             aria-label={`Quantidade de tomadas ${escopo}`}
-            className="w-14 rounded-md border border-slate-300 px-2 py-1 text-xs"
+            className="w-14 rounded-md border border-gray-300 px-2 py-1 text-xs bg-white enabled:hover:border-gray-400"
           />
           <span>{n === 1 ? 'tomada' : 'tomadas'} {escopo}</span>
         </label>
@@ -127,7 +127,7 @@ export function TomadasNaParede({
               value={escolhido.spaceId}
               onChange={(e) => setSpaceId(e.target.value)}
               aria-label="Face da parede onde distribuir as tomadas"
-              className="rounded-md border border-slate-300 px-2 py-1 text-xs"
+              className="rounded-md border border-gray-300 px-2 py-1 text-xs bg-white enabled:hover:border-gray-400"
             >
               {lados.map((l) => (
                 <option key={l.spaceId} value={l.spaceId}>

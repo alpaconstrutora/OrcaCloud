@@ -54,7 +54,7 @@ const ROTULO_FUNCAO: Record<FuncaoCamada, string> = { ESTRUTURAL: 'Estrutural', 
 const ROTULO_TIPO: Record<TipoDeAmbiente, string> = { BANHEIRO: 'banheiro', COZINHA_SERVICO: 'cozinha / serviço', VARANDA: 'varanda', SALA_DORMITORIO: 'sala / dormitório', OUTRO: 'outro' };
 const fmt = (n: number) => n.toFixed(2).replace('.', ',');
 const cm = (mm: number) => (mm / 10).toFixed(mm % 10 === 0 ? 0 : 1).replace('.', ',');
-const campo = 'h-7 rounded-[6px] border border-slate-300 bg-white px-1.5 text-xs text-slate-800';
+const campo = 'h-7 rounded-[6px] border border-gray-300 bg-white px-1.5 text-xs text-slate-800 enabled:hover:border-gray-400';
 
 type AlvoDoMaterial = { spaceId: ObjectId; escopo: 'PISO' | 'FORRO' | 'RODAPE'; indice: number };
 
@@ -292,7 +292,7 @@ function EditorDoAmbiente({ ambiente: a, alturaRodapePoliticaMm, iguais, onMudar
           </select>
           <label className="inline-flex items-center gap-1 text-slate-600">
             Rebaixo (cm)
-            <input type="number" key={`${chave}-rb`} min={0} max={MAX_REBAIXO_DE_FORRO_MM / 10} step={1} defaultValue={ac?.forro ? ac.forro.rebaixoMm / 10 : 0} disabled={!ac?.forro} aria-label={`Rebaixo do forro de ${a.rotulo} (cm)`} onBlur={(e) => { const mm = Math.round(Number(e.target.value) * 10); if (Number.isFinite(mm) && mm >= 0 && mm <= MAX_REBAIXO_DE_FORRO_MM) onMudar((atual) => (atual.forro ? { ...atual, forro: { ...atual.forro, rebaixoMm: mm } } : atual)); }} onKeyDown={(e) => e.key === 'Enter' && (e.target as HTMLInputElement).blur()} className={`${campo} w-16 text-right`} />
+            <input type="number" key={`${chave}-rb`} min={0} max={MAX_REBAIXO_DE_FORRO_MM / 10} step={1} defaultValue={ac?.forro ? ac.forro.rebaixoMm / 10 : 0} disabled={!ac?.forro} aria-label={`Rebaixo do forro de ${a.rotulo} (cm)`} onBlur={(e) => { const mm = Math.round(Number(e.target.value) * 10); if (Number.isFinite(mm) && mm >= 0 && mm <= MAX_REBAIXO_DE_FORRO_MM) onMudar((atual) => (atual.forro ? { ...atual, forro: { ...atual.forro, rebaixoMm: mm } } : atual)); }} onKeyDown={(e) => e.key === 'Enter' && (e.target as HTMLInputElement).blur()} className={`${campo} w-16 text-right disabled:bg-gray-50`} />
           </label>
           <button type="button" onClick={() => onMudar((atual) => ({ ...atual, forro: { camadas: [...(atual.forro?.camadas ?? []), { espessuraMm: 13, itemCode: '', descricao: '', funcao: 'ACABAMENTO' }], rebaixoMm: atual.forro?.rebaixoMm ?? 0 } }))} className="inline-flex items-center gap-1 rounded border border-slate-300 px-1.5 py-0.5 text-[11px] text-slate-700 hover:bg-slate-50" aria-label={`Adicionar camada de forro em ${a.rotulo}`}>
             <Plus className="h-3 w-3" /> camada

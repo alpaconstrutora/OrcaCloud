@@ -41,7 +41,7 @@ const num = (s: string) => {
 
 interface Rascunho { id: string; exercicio: string; regime: string; aliquota: string }
 
-const INPUT_CELULA = 'h-8 text-sm font-normal text-gray-900 border border-blue-400 rounded-[6px] px-2 outline-none focus:ring-2 focus:ring-blue-500/20';
+const INPUT_CELULA = 'h-8 text-sm font-normal text-gray-900 border border-blue-400 rounded-[6px] px-2 outline-none focus:ring-2 focus:ring-blue-500/20 bg-white';
 const BOTAO_PRIMARIO = 'flex items-center gap-1.5 h-9 px-3.5 bg-blue-600 text-white rounded-[6px] hover:bg-blue-700 font-medium text-[13px] transition-all active:scale-95 disabled:opacity-50 disabled:cursor-not-allowed';
 
 interface Props {

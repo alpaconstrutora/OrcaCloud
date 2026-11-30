@@ -270,7 +270,7 @@ function sugestaoRetencao(regime: RegimeTributario | ''): RetencaoSugestao | nul
 // Até 19/10/2026 estas abas usavam o vocabulário antigo — rótulo `font-black
 // uppercase tracking-widest`, seção em caixa alta azul, `rounded-xl/3xl` — e,
 // lado a lado na mesma barra de abas, pareciam outro produto.
-const inputCls = "w-full px-3 h-9 bg-gray-50 border border-gray-100 rounded-[6px] text-sm text-gray-900 focus:bg-white focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500 outline-none transition-all placeholder-gray-400";
+const inputCls = "w-full px-3 h-9 bg-white border border-gray-300 rounded-[6px] text-sm text-gray-900 focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500 outline-none transition-all placeholder-gray-400 enabled:hover:border-gray-400";
 const labelCls = "block text-xs font-semibold text-slate-500 mb-1.5";
 const selectCls = inputCls + " cursor-pointer";
 const checkboxRowCls = "flex items-center gap-2 text-sm text-gray-700 cursor-pointer";

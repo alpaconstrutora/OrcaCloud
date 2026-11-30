@@ -32,7 +32,7 @@ export interface Props {
   estadoDaGravacao?: EstadoDaGravacao;
 }
 
-const campo = 'mt-0.5 w-full rounded-md border border-slate-300 px-2 py-1 text-xs text-slate-800';
+const campo = 'mt-0.5 w-full rounded-md border border-gray-300 px-2 py-1 text-xs text-slate-800 bg-white enabled:hover:border-gray-400';
 
 export default function PainelReurb({ model, dados, onDados, ocupantes, onRecarregar, onMemoriais, onListagem, onPranchas, estadoDaGravacao = 'SALVO' }: Props) {
   const lotes = (model.lotes ?? []).filter((l) => l.tipo === 'LOTE');

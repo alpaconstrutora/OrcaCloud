@@ -183,7 +183,7 @@ export const ImportRegulatoryZonesModal: React.FC<Props> = ({ organizationId, em
                                 <select
                                     value={selectedMap?.id ?? ''}
                                     onChange={e => setSelectedMap(maps.find(m => m.id === e.target.value) || null)}
-                                    className="w-full h-9 px-3 bg-white border border-gray-200 rounded-[6px] text-sm font-medium text-gray-900 focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500 outline-none"
+                                    className="w-full h-9 px-3 bg-white border border-gray-300 rounded-[6px] text-sm font-medium text-gray-900 focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500 outline-none enabled:hover:border-gray-400"
                                 >
                                     <option value="">Selecione...</option>
                                     {maps.map(m => <option key={m.id} value={m.id}>{rotuloMapaRegulatorio(m, maps, organizations)}</option>)}
@@ -222,7 +222,7 @@ export const ImportRegulatoryZonesModal: React.FC<Props> = ({ organizationId, em
                                         value={buscaZona}
                                         onChange={e => setBuscaZona(e.target.value)}
                                         placeholder="Buscar zona, macroárea ou uso..."
-                                        className="w-full h-9 pl-9 pr-4 bg-white border border-gray-200 rounded-[6px] text-sm font-medium text-gray-900 placeholder:text-gray-400 focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500 outline-none"
+                                        className="w-full h-9 pl-9 pr-4 bg-white border border-gray-300 rounded-[6px] text-sm font-medium text-gray-900 placeholder:text-gray-400 focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500 outline-none enabled:hover:border-gray-400"
                                     />
                                 </div>
                                 <div className="border border-gray-200 rounded-[6px] divide-y divide-gray-100 max-h-64 overflow-y-auto">

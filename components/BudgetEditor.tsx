@@ -2375,7 +2375,7 @@ const BudgetEditor: React.FC<BudgetEditorProps> = ({
               placeholder="Buscar item por código ou descrição..."
               value={wbsSearch}
               onChange={(e) => setWbsSearch(e.target.value)}
-              className="w-full h-9 pl-9 pr-8 bg-white border border-gray-200 rounded-[6px] text-sm font-medium focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500 outline-none transition-all"
+              className="w-full h-9 pl-9 pr-8 bg-white border border-gray-300 rounded-[6px] text-sm font-medium focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500 outline-none transition-all enabled:hover:border-gray-400"
             />
             {isSearching_wbs && (
               <button
@@ -2405,7 +2405,7 @@ const BudgetEditor: React.FC<BudgetEditorProps> = ({
               className={`h-9 pl-8 pr-3 max-w-[16rem] rounded-[6px] text-[13px] font-medium border appearance-none cursor-pointer transition-all ${
                 effectiveGroupFilter !== ALL_GROUPS
                   ? 'bg-blue-600 text-white border-blue-600 [&>option]:bg-white [&>option]:text-gray-900'
-                  : 'border-gray-200 text-gray-700 bg-white hover:bg-gray-50'
+                  : 'border-gray-300 text-gray-700 bg-white hover:bg-gray-50'
               }`}
             >
               <option value={ALL_GROUPS}>Todos os grupos</option>
@@ -2423,7 +2423,7 @@ const BudgetEditor: React.FC<BudgetEditorProps> = ({
               onChange={(e) => setGroupOrder(e.target.value as GroupOrder)}
               title="Ordem em que os grupos aparecem na tela"
               aria-label="Ordem dos grupos"
-              className="h-9 pl-8 pr-3 rounded-[6px] text-[13px] font-medium border border-gray-200 text-gray-700 bg-white hover:bg-gray-50 appearance-none cursor-pointer transition-all"
+              className="h-9 pl-8 pr-3 rounded-[6px] text-[13px] font-medium border border-gray-300 text-gray-700 bg-white hover:bg-gray-50 appearance-none cursor-pointer transition-all enabled:hover:border-gray-400"
             >
               {GROUP_ORDER_OPTIONS.map(o => <option key={o.value} value={o.value}>{o.label}</option>)}
             </select>
@@ -2485,7 +2485,7 @@ const BudgetEditor: React.FC<BudgetEditorProps> = ({
                             value={editingVersionDescription}
                             onChange={e => setEditingVersionDescription(e.target.value)}
                             onKeyDown={e => { if (e.key === 'Enter') handleRenameVersion(v.id); if (e.key === 'Escape') setEditingVersionId(null); }}
-                            className="flex-1 text-sm border border-blue-300 rounded-[6px] px-2 py-1 focus:outline-none focus:ring-1 focus:ring-blue-400"
+                            className="flex-1 text-sm border border-blue-300 rounded-[6px] px-2 py-1 focus:outline-none focus:ring-1 focus:ring-blue-400 bg-white"
                           />
                           <Button onClick={() => handleRenameVersion(v.id)} size="sm" className="text-button">OK</Button>
                           <button onClick={() => setEditingVersionId(null)} className="px-2 py-1 bg-gray-100 text-gray-600 rounded-[6px] text-button hover:bg-gray-200"><X className="w-3 h-3" /></button>
@@ -3178,7 +3178,7 @@ const BudgetEditor: React.FC<BudgetEditorProps> = ({
               <div className="space-y-4">
                 <div>
                   <label className="block text-xs font-semibold text-slate-500 mb-1">Nome {wbsModal.type === 'PHASE' ? 'da Etapa' : 'da Subetapa'}</label>
-                  <input type="text" autoFocus placeholder={wbsModal.type === 'PHASE' ? "Ex: Instalações Elétricas" : "Ex: Tubulações"} className="w-full rounded-[6px] border border-gray-300 h-9 px-3 text-sm focus:ring-2 focus:ring-blue-500 outline-none" value={wbsModal.value} onChange={(e) => setWbsModal({ ...wbsModal, value: e.target.value })} onKeyDown={(e) => e.key === 'Enter' && handleConfirmWBSAction()} />
+                  <input type="text" autoFocus placeholder={wbsModal.type === 'PHASE' ? "Ex: Instalações Elétricas" : "Ex: Tubulações"} className="w-full rounded-[6px] border border-gray-300 h-9 px-3 text-sm focus:ring-2 focus:ring-blue-500 outline-none bg-white enabled:hover:border-gray-400" value={wbsModal.value} onChange={(e) => setWbsModal({ ...wbsModal, value: e.target.value })} onKeyDown={(e) => e.key === 'Enter' && handleConfirmWBSAction()} />
                 </div>
                 <div className="flex gap-2 pt-2">
                   <button onClick={() => setWbsModal({ ...wbsModal, isOpen: false })} className="flex-1 px-4 py-2 border border-gray-300 rounded-[6px] text-gray-700 hover:bg-gray-50 font-medium transition-colors">Cancelar</button>
@@ -3278,7 +3278,7 @@ const BudgetEditor: React.FC<BudgetEditorProps> = ({
                     <div className="col-span-3">
                       <label className="block text-xs font-semibold text-slate-500 mb-1">Tipo</label>
                       <select
-                        className="w-full rounded-[6px] border border-gray-200 h-9 px-3 text-sm focus:ring-2 focus:ring-blue-500 outline-none bg-white font-medium"
+                        className="w-full rounded-[6px] border border-gray-300 h-9 px-3 text-sm focus:ring-2 focus:ring-blue-500 outline-none bg-white font-medium enabled:hover:border-gray-400"
                         value={newItem.type}
                         onChange={(e) => setNewItem({ ...newItem, type: e.target.value as SinapiType })}
                       >
@@ -3292,7 +3292,7 @@ const BudgetEditor: React.FC<BudgetEditorProps> = ({
                       <input
                         type="text"
                         placeholder="Ex: Cimento Portland CP-III-40 ensacado"
-                        className="w-full rounded-[6px] border border-gray-200 h-9 px-3 text-sm focus:ring-2 focus:ring-blue-500 outline-none font-medium"
+                        className="w-full rounded-[6px] border border-gray-300 h-9 px-3 text-sm focus:ring-2 focus:ring-blue-500 outline-none font-medium bg-white enabled:hover:border-gray-400"
                         value={newItem.description}
                         onChange={(e) => setNewItem({ ...newItem, description: e.target.value })}
                       />
@@ -3302,7 +3302,7 @@ const BudgetEditor: React.FC<BudgetEditorProps> = ({
                       <input
                         type="text"
                         placeholder="kg"
-                        className="w-full rounded-[6px] border border-gray-200 h-9 px-3 text-sm text-center focus:ring-2 focus:ring-blue-500 outline-none font-medium"
+                        className="w-full rounded-[6px] border border-gray-300 h-9 px-3 text-sm text-center focus:ring-2 focus:ring-blue-500 outline-none font-medium bg-white enabled:hover:border-gray-400"
                         value={newItem.unit}
                         onChange={(e) => setNewItem({ ...newItem, unit: e.target.value })}
                       />
@@ -3310,7 +3310,7 @@ const BudgetEditor: React.FC<BudgetEditorProps> = ({
                     <div className="col-span-2">
                       <label className="block text-xs font-semibold text-slate-500 mb-1">Preço Base (R$)</label>
                       <MoneyCentsInput
-                        className="w-full rounded-[6px] border border-gray-200 h-9 px-3 text-sm text-right focus:ring-2 focus:ring-blue-500 outline-none font-medium"
+                        className="w-full rounded-[6px] border border-gray-300 h-9 px-3 text-sm text-right focus:ring-2 focus:ring-blue-500 outline-none font-medium bg-white enabled:hover:border-gray-400"
                         value={newItem.price}
                         onChange={(v) => setNewItem({ ...newItem, price: v === '' ? 0 : Number(v) })}
                       />
@@ -3318,7 +3318,7 @@ const BudgetEditor: React.FC<BudgetEditorProps> = ({
                     <div className="col-span-9">
                       <label className="block text-xs font-semibold text-slate-500 mb-1">Grupo (Categoria)</label>
                       <select
-                        className="w-full rounded-[6px] border border-gray-200 h-9 px-3 text-sm focus:ring-2 focus:ring-blue-500 outline-none bg-white font-medium"
+                        className="w-full rounded-[6px] border border-gray-300 h-9 px-3 text-sm focus:ring-2 focus:ring-blue-500 outline-none bg-white font-medium enabled:hover:border-gray-400"
                         value={newItem.category}
                         onChange={(e) => setNewItem({ ...newItem, category: e.target.value })}
                       >
@@ -3351,7 +3351,7 @@ const BudgetEditor: React.FC<BudgetEditorProps> = ({
                     <input
                       type="text"
                       placeholder="Ex: 98546"
-                      className="w-full rounded-[6px] border border-gray-200 h-9 px-3 text-sm focus:ring-2 focus:ring-blue-500 outline-none transition-all"
+                      className="w-full rounded-[6px] border border-gray-300 h-9 px-3 text-sm focus:ring-2 focus:ring-blue-500 outline-none transition-all bg-white enabled:hover:border-gray-400"
                       value={searchCode}
                       onChange={(e) => setSearchCode(e.target.value)}
                     />
@@ -3359,7 +3359,7 @@ const BudgetEditor: React.FC<BudgetEditorProps> = ({
                   <div className="col-span-2">
                     <label className="block text-xs font-semibold text-slate-500 mb-1">Tipo</label>
                     <select
-                      className="w-full rounded-[6px] border border-gray-200 h-9 px-3 text-sm focus:ring-2 focus:ring-blue-500 outline-none transition-all bg-white"
+                      className="w-full rounded-[6px] border border-gray-300 h-9 px-3 text-sm focus:ring-2 focus:ring-blue-500 outline-none transition-all bg-white enabled:hover:border-gray-400"
                       value={searchType}
                       onChange={(e) => setSearchType(e.target.value)}
                     >
@@ -3371,7 +3371,7 @@ const BudgetEditor: React.FC<BudgetEditorProps> = ({
                   <div className="col-span-3">
                     <label className="block text-xs font-semibold text-slate-500 mb-1">Grupo</label>
                     <select
-                      className="w-full rounded-[6px] border border-gray-200 h-9 px-3 text-sm focus:ring-2 focus:ring-blue-500 outline-none transition-all bg-white"
+                      className="w-full rounded-[6px] border border-gray-300 h-9 px-3 text-sm focus:ring-2 focus:ring-blue-500 outline-none transition-all bg-white enabled:hover:border-gray-400"
                       value={searchGroupFilter}
                       onChange={(e) => setSearchGroupFilter(e.target.value)}
                     >
@@ -3390,13 +3390,13 @@ const BudgetEditor: React.FC<BudgetEditorProps> = ({
                           autoFocus
                           type="text"
                           placeholder="Buscar por descrição..."
-                          className="w-full pl-9 pr-4 h-9 bg-white border border-gray-200 rounded-[6px] text-sm focus:ring-2 focus:ring-blue-500 outline-none transition-all"
+                          className="w-full pl-9 pr-4 h-9 bg-white border border-gray-300 rounded-[6px] text-sm focus:ring-2 focus:ring-blue-500 outline-none transition-all enabled:hover:border-gray-400"
                           value={searchTerm}
                           onChange={(e) => setSearchTerm(e.target.value)}
                         />
                       </div>
                       <select
-                        className="rounded-[6px] border border-gray-200 px-3 h-9 text-form-input font-bold focus:ring-2 focus:ring-blue-500 outline-none transition-all bg-gray-50 text-gray-600 cursor-pointer min-w-[120px]"
+                        className="rounded-[6px] border border-gray-300 px-3 h-9 text-form-input font-bold focus:ring-2 focus:ring-blue-500 outline-none transition-all bg-white text-gray-600 cursor-pointer min-w-[120px] enabled:hover:border-gray-400"
                         value={searchScope}
                         onChange={(e) => setSearchScope(e.target.value as 'description' | 'category' | 'both')}
                         title="Escopo da busca"
@@ -3407,7 +3407,7 @@ const BudgetEditor: React.FC<BudgetEditorProps> = ({
                       </select>
 
                       <select
-                        className="rounded-[6px] border border-gray-200 px-3 h-9 text-form-input font-bold focus:ring-2 focus:ring-blue-500 outline-none transition-all bg-blue-50 text-blue-700 border-blue-100 cursor-pointer min-w-[130px]"
+                        className="rounded-[6px] border border-gray-300 px-3 h-9 text-form-input font-bold focus:ring-2 focus:ring-blue-500 outline-none transition-all bg-blue-50 text-blue-700 border-blue-100 cursor-pointer min-w-[130px]"
                         value={searchMode}
                         onChange={(e) => setSearchMode(e.target.value as 'exact' | 'all-words')}
                         title="Modo da busca"
@@ -3655,7 +3655,7 @@ const BudgetEditor: React.FC<BudgetEditorProps> = ({
                       autoFocus
                       rows={3}
                       placeholder="Ex: Orçamento inicial, Revisão após alteração de acabamentos..."
-                      className="w-full rounded-[6px] border border-gray-300 p-2.5 focus:ring-2 focus:ring-emerald-500 outline-none text-sm resize-none"
+                      className="w-full rounded-[6px] border border-gray-300 p-2.5 focus:ring-2 focus:ring-emerald-500 outline-none text-sm resize-none bg-white enabled:hover:border-gray-400"
                       value={versionDescription}
                       onChange={(e) => setVersionDescription(e.target.value)}
                     />
@@ -3697,7 +3697,7 @@ const BudgetEditor: React.FC<BudgetEditorProps> = ({
                     <select
                       value={selectedDetailsItem.precisionClass || ''}
                       onChange={(e) => setSelectedDetailsItem(prev => prev ? { ...prev, precisionClass: e.target.value ? e.target.value as BudgetEntry['precisionClass'] : undefined } : prev)}
-                      className="w-full rounded-[6px] border border-gray-200 h-9 px-3 text-sm focus:ring-2 focus:ring-blue-500 outline-none bg-white"
+                      className="w-full rounded-[6px] border border-gray-300 h-9 px-3 text-sm focus:ring-2 focus:ring-blue-500 outline-none bg-white enabled:hover:border-gray-400"
                     >
                       <option value="">Não definida</option>
                       <option value="A">A - Projeto executivo</option>
@@ -3712,7 +3712,7 @@ const BudgetEditor: React.FC<BudgetEditorProps> = ({
                     <select
                       value={selectedDetailsItem.status || 'Rascunho'}
                       onChange={(e) => setSelectedDetailsItem(prev => prev ? { ...prev, status: e.target.value as BudgetEntry['status'] } : prev)}
-                      className="w-full rounded-[6px] border border-gray-200 h-9 px-3 text-sm focus:ring-2 focus:ring-blue-500 outline-none bg-white"
+                      className="w-full rounded-[6px] border border-gray-300 h-9 px-3 text-sm focus:ring-2 focus:ring-blue-500 outline-none bg-white enabled:hover:border-gray-400"
                     >
                       {['Rascunho', 'Em revisão', 'Aguardando aprovação', 'Aprovado', 'Congelado', 'Substituído', 'Cancelado'].map(status => <option key={status} value={status}>{status}</option>)}
                     </select>
@@ -3722,7 +3722,7 @@ const BudgetEditor: React.FC<BudgetEditorProps> = ({
                     <input
                       value={selectedDetailsItem.discipline || ''}
                       onChange={(e) => setSelectedDetailsItem(prev => prev ? { ...prev, discipline: e.target.value } : prev)}
-                      className="w-full rounded-[6px] border border-gray-200 h-9 px-3 text-sm focus:ring-2 focus:ring-blue-500 outline-none"
+                      className="w-full rounded-[6px] border border-gray-300 h-9 px-3 text-sm focus:ring-2 focus:ring-blue-500 outline-none bg-white enabled:hover:border-gray-400"
                       placeholder="Ex: Estrutura"
                     />
                   </div>
@@ -3731,7 +3731,7 @@ const BudgetEditor: React.FC<BudgetEditorProps> = ({
                     <input
                       value={selectedDetailsItem.responsible || ''}
                       onChange={(e) => setSelectedDetailsItem(prev => prev ? { ...prev, responsible: e.target.value } : prev)}
-                      className="w-full rounded-[6px] border border-gray-200 h-9 px-3 text-sm focus:ring-2 focus:ring-blue-500 outline-none"
+                      className="w-full rounded-[6px] border border-gray-300 h-9 px-3 text-sm focus:ring-2 focus:ring-blue-500 outline-none bg-white enabled:hover:border-gray-400"
                       placeholder="Nome ou equipe"
                     />
                   </div>
@@ -3749,7 +3749,7 @@ const BudgetEditor: React.FC<BudgetEditorProps> = ({
                       <input
                         value={(selectedDetailsItem.location as any)?.[key] || ''}
                         onChange={(e) => setSelectedDetailsItem(prev => prev ? { ...prev, location: { ...(prev.location || {}), [key]: e.target.value } } : prev)}
-                        className="w-full rounded-[6px] border border-gray-200 h-9 px-3 text-sm focus:ring-2 focus:ring-blue-500 outline-none"
+                        className="w-full rounded-[6px] border border-gray-300 h-9 px-3 text-sm focus:ring-2 focus:ring-blue-500 outline-none bg-white enabled:hover:border-gray-400"
                       />
                     </div>
                   ))}
@@ -3762,7 +3762,7 @@ const BudgetEditor: React.FC<BudgetEditorProps> = ({
                       rows={4}
                       value={selectedDetailsItem.calculationMemory?.formula || ''}
                       onChange={(e) => setSelectedDetailsItem(prev => prev ? { ...prev, calculationMemory: { ...(prev.calculationMemory || {}), formula: e.target.value } } : prev)}
-                      className="w-full rounded-[6px] border border-gray-200 p-3 text-sm focus:ring-2 focus:ring-blue-500 outline-none resize-none font-mono"
+                      className="w-full rounded-[6px] border border-gray-300 p-3 text-sm focus:ring-2 focus:ring-blue-500 outline-none resize-none font-mono bg-white enabled:hover:border-gray-400"
                       placeholder="Ex: (comprimento x altura) - vãos"
                     />
                   </div>
@@ -3773,7 +3773,7 @@ const BudgetEditor: React.FC<BudgetEditorProps> = ({
                       step="0.0001"
                       value={selectedDetailsItem.calculationMemory?.result ?? ''}
                       onChange={(e) => setSelectedDetailsItem(prev => prev ? { ...prev, calculationMemory: { ...(prev.calculationMemory || {}), result: e.target.value === '' ? undefined : Number(e.target.value) } } : prev)}
-                      className="w-full rounded-[6px] border border-gray-200 h-9 px-3 text-sm focus:ring-2 focus:ring-blue-500 outline-none"
+                      className="w-full rounded-[6px] border border-gray-300 h-9 px-3 text-sm focus:ring-2 focus:ring-blue-500 outline-none bg-white enabled:hover:border-gray-400"
                       placeholder="Quantidade auditável"
                     />
                     <label className="mt-4 flex items-center gap-2 text-sm font-bold text-gray-600">
@@ -3794,7 +3794,7 @@ const BudgetEditor: React.FC<BudgetEditorProps> = ({
                     rows={4}
                     value={selectedDetailsItem.calculationMemory?.justification || ''}
                     onChange={(e) => setSelectedDetailsItem(prev => prev ? { ...prev, calculationMemory: { ...(prev.calculationMemory || {}), justification: e.target.value } } : prev)}
-                    className="w-full rounded-[6px] border border-gray-200 p-3 text-sm focus:ring-2 focus:ring-blue-500 outline-none resize-none"
+                    className="w-full rounded-[6px] border border-gray-300 p-3 text-sm focus:ring-2 focus:ring-blue-500 outline-none resize-none bg-white enabled:hover:border-gray-400"
                     placeholder="Explique origem da quantidade, documentos usados, premissas, exclusões ou baixa precisão."
                   />
                 </div>
@@ -3805,7 +3805,7 @@ const BudgetEditor: React.FC<BudgetEditorProps> = ({
                     rows={3}
                     value={selectedDetailsItem.notes || ''}
                     onChange={(e) => setSelectedDetailsItem(prev => prev ? { ...prev, notes: e.target.value } : prev)}
-                    className="w-full rounded-[6px] border border-gray-200 p-3 text-sm focus:ring-2 focus:ring-blue-500 outline-none resize-none"
+                    className="w-full rounded-[6px] border border-gray-300 p-3 text-sm focus:ring-2 focus:ring-blue-500 outline-none resize-none bg-white enabled:hover:border-gray-400"
                   />
                 </div>
               </div>
@@ -3916,7 +3916,7 @@ const BudgetEditor: React.FC<BudgetEditorProps> = ({
                             value={comp.quantity || 0}
                             onChange={(e) => handleUpdateCompositionRascunho(idx, { quantity: Number(e.target.value) })}
                             disabled={isLocked}
-                            className="w-full text-center outline-none bg-white border border-gray-200 rounded-[6px] py-1 text-sm focus:ring-2 focus:ring-blue-500 font-medium"
+                            className="w-full text-center outline-none bg-white border border-gray-300 rounded-[6px] py-1 text-sm focus:ring-2 focus:ring-blue-500 font-medium enabled:hover:border-gray-400 disabled:bg-gray-50"
                           />
                         </div>
                         <div className="col-span-2">

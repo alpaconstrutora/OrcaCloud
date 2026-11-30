@@ -100,13 +100,13 @@ const BudgetPickerModal: React.FC<{
               onChange={e => setSearch(e.target.value)}
               placeholder="Buscar por descrição ou código..."
               autoFocus
-              className="w-full pl-9 pr-3 h-9 bg-slate-50 border border-slate-200 rounded-[6px] text-sm font-medium text-slate-900 focus:outline-none focus:border-blue-400"
+              className="w-full pl-9 pr-3 h-9 bg-white border border-gray-300 rounded-[6px] text-sm font-medium text-slate-900 focus:outline-none focus:border-blue-400 enabled:hover:border-gray-400"
             />
           </div>
           <select
             value={phaseFilter}
             onChange={e => setPhaseFilter(e.target.value)}
-            className="px-3 h-9 bg-slate-50 border border-slate-200 rounded-[6px] text-sm font-medium text-slate-900 focus:outline-none focus:border-blue-400"
+            className="px-3 h-9 bg-white border border-gray-300 rounded-[6px] text-sm font-medium text-slate-900 focus:outline-none focus:border-blue-400 enabled:hover:border-gray-400"
           >
             <option value="">Todas as fases</option>
             {phases.map(p => <option key={p} value={p}>{p}</option>)}
@@ -253,7 +253,7 @@ const PlanningPickerModal: React.FC<{
             <select
               value={selectedProjectId}
               onChange={e => { setSelectedProjectId(e.target.value); setSearch('') }}
-              className="flex-1 px-3 h-9 bg-slate-50 border border-slate-200 rounded-[6px] text-sm font-medium text-slate-900 focus:outline-none focus:border-blue-400"
+              className="flex-1 px-3 h-9 bg-white border border-gray-300 rounded-[6px] text-sm font-medium text-slate-900 focus:outline-none focus:border-blue-400 enabled:hover:border-gray-400"
             >
               <option value="">Selecione o projeto de planejamento...</option>
               {projects.map(p => <option key={p.id} value={p.id}>{p.name}</option>)}
@@ -271,7 +271,7 @@ const PlanningPickerModal: React.FC<{
                 onChange={e => setSearch(e.target.value)}
                 placeholder="Buscar atividade..."
                 autoFocus
-                className="w-full pl-9 pr-3 h-9 bg-slate-50 border border-slate-200 rounded-[6px] text-sm font-medium text-slate-900 focus:outline-none focus:border-blue-400"
+                className="w-full pl-9 pr-3 h-9 bg-white border border-gray-300 rounded-[6px] text-sm font-medium text-slate-900 focus:outline-none focus:border-blue-400 enabled:hover:border-gray-400"
               />
             </div>
           </div>
@@ -660,9 +660,9 @@ const OperacionalForm: React.FC<Props> = ({ workOrderId, projectId, orgId, onSav
     }
   }
 
-  const inputCls = "w-full px-3 h-9 bg-white border border-slate-200 rounded-[6px] text-sm font-medium text-slate-900 focus:outline-none focus:border-blue-400 focus:ring-2 focus:ring-blue-100 transition-all"
+  const inputCls = "w-full px-3 h-9 bg-white border border-gray-300 rounded-[6px] text-sm font-medium text-slate-900 focus:outline-none focus:border-blue-400 focus:ring-2 focus:ring-blue-100 transition-all enabled:hover:border-gray-400"
   // Área de texto não leva h-9: mantém a altura de várias linhas.
-  const inputClsArea = "w-full px-3 py-2.5 bg-white border border-slate-200 rounded-[6px] text-sm font-medium text-slate-900 focus:outline-none focus:border-blue-400 focus:ring-2 focus:ring-blue-100 transition-all"
+  const inputClsArea = "w-full px-3 py-2.5 bg-white border border-gray-300 rounded-[6px] text-sm font-medium text-slate-900 focus:outline-none focus:border-blue-400 focus:ring-2 focus:ring-blue-100 transition-all enabled:hover:border-gray-400"
   const selectCls = inputCls + " appearance-none"
 
   // Serviço controlado: o que o campo mostra e por que pode estar desligado.

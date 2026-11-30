@@ -53,7 +53,7 @@ export default function PainelAnotacaoSelecionada({ anotacao: a, todas = [], onP
   // F7: o que os botoes de ordem gravariam; null = nao ha o que fazer (o botao diz por que).
   const paraFrente = ordemAoMover(todas, a, 'FRENTE');
   const paraTras = ordemAoMover(todas, a, 'TRAS');
-  const campo = 'rounded-md border border-slate-300 px-2 py-1 text-xs font-normal text-slate-800';
+  const campo = 'rounded-md border border-gray-300 px-2 py-1 text-xs font-normal text-slate-800 bg-white enabled:hover:border-gray-400';
   const temTexto = a.tipo === 'TEXTO' || a.tipo === 'LEADER' || a.tipo === 'HACHURA' || a.tipo === 'NUVEM';
   const angulo = anguloDaCota(a);
   return (

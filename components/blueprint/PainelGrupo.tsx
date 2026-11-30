@@ -56,7 +56,7 @@ export default function PainelGrupo({ model, selectedIds, levelId, onRun, onSele
     });
   };
 
-  const campo = 'rounded-md border border-slate-300 bg-white px-2 py-1 text-xs';
+  const campo = 'rounded-md border border-gray-300 bg-white px-2 py-1 text-xs enabled:hover:border-gray-400';
 
   return (
     <div className="space-y-4 text-xs text-slate-700" data-testid="tarefa-grupo">

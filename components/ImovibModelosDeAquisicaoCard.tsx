@@ -17,7 +17,7 @@ import MoneyCentsInput from './ui/MoneyCentsInput';
 
 const fmtBRL = (v: number) => new Intl.NumberFormat('pt-BR', { style: 'currency', currency: 'BRL', maximumFractionDigits: 0 }).format(v);
 const fmtTir = (v: number | null) => (v == null ? 'Sem TIR' : `${v.toLocaleString('pt-BR', { maximumFractionDigits: 1 })}% a.a.`);
-const CAMPO = 'h-9 w-full px-3 bg-white border border-gray-200 rounded-[6px] text-sm text-slate-800 focus:outline-none focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500';
+const CAMPO = 'h-9 w-full px-3 bg-white border border-gray-300 rounded-[6px] text-sm text-slate-800 focus:outline-none focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500 enabled:hover:border-gray-400';
 
 type Campo = { k: keyof PremissasDaAquisicao; rotulo: string; tipo: 'dinheiro' | 'pct' | 'inteiro' };
 /** Premissas de cada modelo (só as do tipo escolhido valem). */
@@ -308,7 +308,7 @@ function ModeloSheet({ modelo, study, proximaOrdem, linha, onUsar, onClose, onSa
                     <div className="space-y-1.5">
                         <label htmlFor="imovib-aquisicao-notas" className="text-xs font-semibold text-slate-500">Observações</label>
                         <textarea id="imovib-aquisicao-notas" rows={3} value={notas} onChange={e => { setNotas(e.target.value); setMudou(true); }}
-                            className="w-full px-3 py-2 bg-white border border-gray-200 rounded-[6px] text-sm text-slate-800 focus:outline-none focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500 resize-none" />
+                            className="w-full px-3 py-2 bg-white border border-gray-300 rounded-[6px] text-sm text-slate-800 focus:outline-none focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500 resize-none enabled:hover:border-gray-400" />
                     </div>
                 </fieldset>
                 {linha && !mudou && (

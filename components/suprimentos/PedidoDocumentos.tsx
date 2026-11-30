@@ -83,7 +83,7 @@ const COLUNAS_NOTAS: StandardTableColumn[] = [
 ];
 
 const ROTULO = 'text-xs font-semibold text-slate-500';
-const CAMPO = 'w-full px-3 h-9 bg-gray-50 border border-gray-100 rounded-[6px] text-sm text-gray-900 placeholder:text-gray-400 outline-none focus:bg-white transition-colors';
+const CAMPO = 'w-full px-3 h-9 bg-white border border-gray-300 rounded-[6px] text-sm text-gray-900 placeholder:text-gray-400 outline-none transition-colors enabled:hover:border-gray-400';
 
 interface PedidoDocumentosProps {
     orderId: string;
@@ -248,7 +248,7 @@ const PedidoDocumentos: React.FC<PedidoDocumentosProps> = ({
                                     placeholder="Buscar documento..."
                                     value={busca}
                                     onChange={e => setBusca(e.target.value)}
-                                    className="w-full h-9 pl-9 pr-4 bg-white border border-gray-200 rounded-[6px] text-sm font-medium text-gray-900 placeholder:text-gray-400 focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500 outline-none transition-all"
+                                    className="w-full h-9 pl-9 pr-4 bg-white border border-gray-300 rounded-[6px] text-sm font-medium text-gray-900 placeholder:text-gray-400 focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500 outline-none transition-all enabled:hover:border-gray-400"
                                 />
                             </div>
                             {controles}

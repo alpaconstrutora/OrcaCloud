@@ -97,7 +97,7 @@ export default function TelaWebhooks({ webhooks, entregas, carregando, indisponi
     }
   }
 
-  const campo = 'h-9 rounded-[6px] border border-slate-300 bg-white px-2 text-sm text-slate-800';
+  const campo = 'h-9 rounded-[6px] border border-gray-300 bg-white px-2 text-sm text-slate-800 enabled:hover:border-gray-400';
 
   return (
     <div className="space-y-4" data-testid="tela-webhooks">
@@ -244,7 +244,7 @@ export default function TelaWebhooks({ webhooks, entregas, carregando, indisponi
       <div className="rounded-[10px] border border-slate-200 bg-white p-4" data-testid="log-de-entregas">
         <div className="mb-2 flex flex-wrap items-center gap-2">
           <p className="text-sm font-semibold text-slate-800">Entregas (últimas {entregas.length})</p>
-          <select value={filtroWebhook} onChange={(e) => setFiltroWebhook(e.target.value)} aria-label="Filtrar entregas por webhook" className="h-8 rounded-[6px] border border-slate-300 bg-white px-1.5 text-xs text-slate-700">
+          <select value={filtroWebhook} onChange={(e) => setFiltroWebhook(e.target.value)} aria-label="Filtrar entregas por webhook" className="h-8 rounded-[6px] border border-gray-300 bg-white px-1.5 text-xs text-slate-700 enabled:hover:border-gray-400">
             <option value="">todos os webhooks</option>
             {webhooks.map((w) => (
               <option key={w.id} value={w.id}>{w.nome}</option>

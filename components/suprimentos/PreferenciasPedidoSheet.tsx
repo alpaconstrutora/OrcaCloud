@@ -31,7 +31,7 @@ import type { CostCenterV2 } from '../../types/financial';
 type Camada = 'empresa' | 'pessoal';
 
 const ROTULO = 'text-xs font-semibold text-slate-500';
-const CAMPO = 'w-full px-3 h-9 bg-gray-50 border border-gray-100 rounded-[6px] text-sm text-gray-900 placeholder:text-gray-400 outline-none focus:bg-white focus:border-blue-600 transition-colors disabled:bg-gray-100 disabled:cursor-not-allowed';
+const CAMPO = 'w-full px-3 h-9 bg-white border border-gray-300 rounded-[6px] text-sm text-gray-900 placeholder:text-gray-400 outline-none focus:border-blue-600 transition-colors disabled:bg-gray-100 disabled:cursor-not-allowed enabled:hover:border-gray-400';
 
 const rotuloEntrega = (v: string) => v.split(' - ')[0];
 
@@ -321,7 +321,7 @@ const PreferenciasPedidoSheet: React.FC<Props> = ({ open, onClose, notify }) => 
                             <div className="space-y-1.5">
                                 <label className={ROTULO} htmlFor="pref-obs">Observações padrão</label>
                                 <textarea id="pref-obs" rows={4} maxLength={LIMITE_OBSERVACAO} disabled={somenteLeitura}
-                                    className="w-full px-3 py-2 bg-gray-50 border border-gray-100 rounded-[6px] text-sm text-gray-900 placeholder:text-gray-400 outline-none focus:bg-white focus:border-blue-600 transition-colors disabled:bg-gray-100 disabled:cursor-not-allowed"
+                                    className="w-full px-3 py-2 bg-white border border-gray-300 rounded-[6px] text-sm text-gray-900 placeholder:text-gray-400 outline-none focus:border-blue-600 transition-colors disabled:bg-gray-100 disabled:cursor-not-allowed enabled:hover:border-gray-400"
                                     value={atual.notes ?? ''}
                                     placeholder={herdado.valores.notes
                                         ? `${camada === 'pessoal' ? 'Seguir a empresa' : 'Padrão'}: ${herdado.valores.notes}`

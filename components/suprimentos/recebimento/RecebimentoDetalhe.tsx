@@ -233,7 +233,7 @@ const RecebimentoDetalhe: React.FC<Props> = ({ fonte, orderId, onVoltar, onMudou
                         <div className="space-y-1.5">
                             <label htmlFor="receber-doc-categoria" className="block text-xs font-semibold text-slate-500">Tipo</label>
                             <select id="receber-doc-categoria" value={categoria} onChange={e => setCategoria(e.target.value as CategoriaDocumentoPedido)}
-                                className="w-full h-9 px-2.5 bg-white border border-gray-200 rounded-[6px] text-sm text-gray-900">
+                                className="w-full h-9 px-2.5 bg-white border border-gray-300 rounded-[6px] text-sm text-gray-900 enabled:hover:border-gray-400">
                                 <option value="NOTA_FISCAL">Nota fiscal</option>
                                 <option value="RECIBO">Recibo</option>
                                 <option value="COMPROVANTE">Comprovante</option>

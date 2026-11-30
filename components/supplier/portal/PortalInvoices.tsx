@@ -164,7 +164,7 @@ const PortalInvoices: React.FC<Props> = ({ supplier, orders, portalToken, onChan
                             data-tour="notas-vincular"
                             value={linkOrderId}
                             onChange={e => setLinkOrderId(e.target.value)}
-                            className="h-8 rounded-[8px] border border-[#ECECEF] bg-white px-2.5 text-[13px] text-[#4A505C] outline-none focus:border-[#E1553C] cursor-pointer"
+                            className="h-8 rounded-[8px] border border-[#ECECEF] bg-white px-2.5 text-[13px] text-[#4A505C] outline-none focus:border-[#E1553C] cursor-pointer border-gray-300 enabled:hover:border-gray-400"
                         >
                             <option value="">Sem pedido vinculado</option>
                             {orders.map(o => (
@@ -261,7 +261,7 @@ const PortalInvoices: React.FC<Props> = ({ supplier, orders, portalToken, onChan
                                                         inv.orderId
                                                             ? 'text-[#1F2430] bg-[#F6F6F8] border-[#ECECEF]'
                                                             : 'text-[#A0A4AD] bg-white border-dashed border-[#ECECEF]'
-                                                    }`}
+                                                    } border-gray-300 enabled:hover:border-gray-400`}
                                                 >
                                                     <option value="">Sem vínculo</option>
                                                     {orders.map(o => (

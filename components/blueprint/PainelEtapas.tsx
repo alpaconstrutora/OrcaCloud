@@ -32,7 +32,7 @@ const m = (v: number) => v.toFixed(2).replace('.', ',');
 export default function PainelEtapas({ etapas, quadro, selecao, semEtapa, etapaEmVista, contagemEmVista, onEtapaEmVista, onCriar, onRenomear, onMover, onApagar, onAtribuir }: Props) {
   const confirmar = useConfirm();
   const [novo, setNovo] = useState('');
-  const campo = 'h-8 rounded-[6px] border border-slate-300 bg-white px-2 text-xs text-slate-800';
+  const campo = 'h-8 rounded-[6px] border border-gray-300 bg-white px-2 text-xs text-slate-800 enabled:hover:border-gray-400';
   const ids = selecao.map((p) => p.id);
   const comum = <K extends 'etapaId' | 'demolidaEmEtapaId'>(k: K): string => {
     const v = new Set(selecao.map((p) => p[k] ?? ''));

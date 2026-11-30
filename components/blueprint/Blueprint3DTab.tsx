@@ -207,7 +207,7 @@ function BarraDaCaptura({
           value={resolucao}
           onChange={(e) => setResolucao(e.target.value as ResolucaoDaCaptura)}
           aria-label="Resolução da imagem"
-          className="h-7 rounded-[6px] border border-slate-200 bg-white px-1.5 text-xs text-slate-800 outline-none focus:border-blue-500"
+          className="h-7 rounded-[6px] border border-gray-300 bg-white px-1.5 text-xs text-slate-800 outline-none focus:border-blue-500 enabled:hover:border-gray-400"
         >
           {RESOLUCOES_DA_CAPTURA.map((r) => (
             <option key={r.id} value={r.id}>{r.rotulo}</option>
@@ -264,7 +264,7 @@ export default function Blueprint3DTab(props: Props) {
                 value={props.pontoDeVistaId ?? ''}
                 onChange={(e) => props.onPontoDeVista?.(e.target.value || null)}
                 aria-label="Ponto de vista do 3D"
-                className="h-7 rounded-[6px] border border-slate-200 bg-white px-1.5 text-xs text-slate-800 outline-none focus:border-blue-500"
+                className="h-7 rounded-[6px] border border-gray-300 bg-white px-1.5 text-xs text-slate-800 outline-none focus:border-blue-500 enabled:hover:border-gray-400"
               >
                 <option value="">Livre (órbita)</option>
                 {props.pontosDeVista.map((v) => (

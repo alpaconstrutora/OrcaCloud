@@ -14,7 +14,7 @@ interface ImovibGradeCruzadaCardProps {
 /** Passos da grade: −2, −1, 0, +1, +2 vezes o choque da variável. */
 const PASSOS = [-2, -1, 0, 1, 2];
 
-const SELECT = 'h-9 px-3 bg-white border border-gray-200 rounded-[6px] text-sm text-slate-700 outline-none focus:border-indigo-500 focus:ring-2 focus:ring-indigo-500/20 cursor-pointer';
+const SELECT = 'h-9 px-3 bg-white border border-gray-300 rounded-[6px] text-sm text-slate-700 outline-none focus:border-indigo-500 focus:ring-2 focus:ring-indigo-500/20 cursor-pointer enabled:hover:border-gray-400';
 
 /**
  * Grade cruzada 5 × 5 de duas premissas (item 3.2 do plano

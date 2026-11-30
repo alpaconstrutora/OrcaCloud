@@ -164,7 +164,7 @@ export default function PainelIa({ turnos, pensando, gerando, temPrograma, iaDis
           placeholder={temPrograma ? 'Ex.: suíte +2 m² e corredor de 1,20 m' : 'Defina o programa antes'}
           disabled={!temPrograma || ocupado}
           aria-label="Pedido em linguagem natural"
-          className="h-9 flex-1 rounded-[6px] border border-slate-300 px-3 text-sm disabled:bg-slate-50"
+          className="h-9 flex-1 rounded-[6px] border border-gray-300 px-3 text-sm disabled:bg-slate-50 bg-white enabled:hover:border-gray-400"
         />
         <button type="button" onClick={enviar} disabled={!texto.trim() || ocupado || !temPrograma} className="inline-flex h-9 items-center gap-1 rounded-[6px] bg-blue-600 px-3 text-sm font-medium text-white hover:bg-blue-700 disabled:bg-slate-300" data-testid="enviar-pedido">
           <Send className="h-4 w-4" /> Pedir

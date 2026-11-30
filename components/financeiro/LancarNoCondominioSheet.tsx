@@ -268,7 +268,7 @@ export default function LancarNoCondominioSheet({ open, onClose, payables, compe
                                     <select
                                         value={form.tipo}
                                         onChange={e => { setForm(f => ({ ...f, tipo: e.target.value as TipoRateio })); setPrevias(new Map()); }}
-                                        className="mt-1 w-full h-9 px-3 bg-white border border-gray-200 rounded-[6px] text-sm font-normal focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500 outline-none"
+                                        className="mt-1 w-full h-9 px-3 bg-white border border-gray-300 rounded-[6px] text-sm font-normal focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500 outline-none enabled:hover:border-gray-400"
                                     >
                                         <option value="ORDINARIO">Ordinário</option>
                                         <option value="EXTRAORDINARIO">Extraordinário</option>
@@ -279,7 +279,7 @@ export default function LancarNoCondominioSheet({ open, onClose, payables, compe
                                     <select
                                         value={form.criterio}
                                         onChange={e => { setForm(f => ({ ...f, criterio: e.target.value as CriterioRateio })); setPrevias(new Map()); }}
-                                        className="mt-1 w-full h-9 px-3 bg-white border border-gray-200 rounded-[6px] text-sm font-normal focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500 outline-none"
+                                        className="mt-1 w-full h-9 px-3 bg-white border border-gray-300 rounded-[6px] text-sm font-normal focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500 outline-none enabled:hover:border-gray-400"
                                     >
                                         {/* GRUPO fica de fora: exige selecionar as unidades do grupo à mão,
                                             e este fluxo lança para vários condomínios de uma vez — sem tela
@@ -299,7 +299,7 @@ export default function LancarNoCondominioSheet({ open, onClose, payables, compe
                                         value={form.valorFixo}
                                         onChange={e => { setForm(f => ({ ...f, valorFixo: e.target.value })); setPrevias(new Map()); }}
                                         placeholder="0,00"
-                                        className="mt-1 w-full h-9 px-3 bg-white border border-gray-200 rounded-[6px] text-sm font-normal focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500 outline-none"
+                                        className="mt-1 w-full h-9 px-3 bg-white border border-gray-300 rounded-[6px] text-sm font-normal focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500 outline-none enabled:hover:border-gray-400"
                                     />
                                 </div>
                             )}

@@ -121,7 +121,7 @@ export default function DebtAccrual({ contract, parcelas, onContratoAlterado }: 
                         value={convencao ?? ''}
                         disabled={salvando}
                         onChange={e => e.target.value && void escolher(e.target.value as DayCountConvention)}
-                        className="h-9 pl-3 pr-8 bg-gray-50 border border-gray-200 rounded-[6px] text-sm font-medium focus:outline-none focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500 transition-all cursor-pointer min-w-[300px]"
+                        className="h-9 pl-3 pr-8 bg-white border border-gray-300 rounded-[6px] text-sm font-medium focus:outline-none focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500 transition-all cursor-pointer min-w-[300px] enabled:hover:border-gray-400 disabled:bg-gray-50"
                     >
                         <option value="">Escolha a convenção de contagem…</option>
                         {(Object.entries(DAY_COUNT_PT) as [DayCountConvention, string][]).map(([k, v]) => (
@@ -131,7 +131,7 @@ export default function DebtAccrual({ contract, parcelas, onContratoAlterado }: 
                     {salvando && <Loader2 className="w-4 h-4 animate-spin text-blue-600" />}
                     <input
                         type="date" value={fechamento} onChange={e => setFechamento(e.target.value)}
-                        className="h-9 px-3 bg-gray-50 border border-gray-200 rounded-[6px] text-sm font-medium"
+                        className="h-9 px-3 bg-white border border-gray-300 rounded-[6px] text-sm font-medium enabled:hover:border-gray-400"
                     />
                 </div>
                 {meses.length > 0 && (

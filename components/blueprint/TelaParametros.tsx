@@ -128,7 +128,7 @@ export default function TelaParametros({ definicoes, carregando, usos, nomeDaOrg
     }
   }
 
-  const campo = 'h-8 rounded-[6px] border border-slate-300 bg-white px-2 text-xs text-slate-800';
+  const campo = 'h-8 rounded-[6px] border border-gray-300 bg-white px-2 text-xs text-slate-800 enabled:hover:border-gray-400';
 
   return (
     <div className="space-y-4" data-testid="tela-parametros">

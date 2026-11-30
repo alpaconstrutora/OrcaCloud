@@ -183,7 +183,7 @@ export const EquivalenciasDoItem: React.FC<Props> = ({ code, unidadeDoItem, pode
                             value={fator}
                             onChange={e => setFator(e.target.value)}
                             placeholder="0,245"
-                            className="h-9 w-32 px-3 bg-white border border-gray-200 rounded-[6px] text-sm text-gray-900 placeholder:text-gray-400 outline-none focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500"
+                            className="h-9 w-32 px-3 bg-white border border-gray-300 rounded-[6px] text-sm text-gray-900 placeholder:text-gray-400 outline-none focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500 enabled:hover:border-gray-400"
                         />
                     </div>
                     <div className="space-y-1.5 flex-1 min-w-[200px]">
@@ -193,7 +193,7 @@ export const EquivalenciasDoItem: React.FC<Props> = ({ code, unidadeDoItem, pode
                             value={observacao}
                             onChange={e => setObservacao(e.target.value)}
                             placeholder="Ex.: massa nominal NBR 7480"
-                            className="h-9 w-full px-3 bg-white border border-gray-200 rounded-[6px] text-sm text-gray-900 placeholder:text-gray-400 outline-none focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500"
+                            className="h-9 w-full px-3 bg-white border border-gray-300 rounded-[6px] text-sm text-gray-900 placeholder:text-gray-400 outline-none focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500 enabled:hover:border-gray-400"
                         />
                     </div>
                     <span className="inline-flex" title={motivoSemSalvar ?? undefined}>

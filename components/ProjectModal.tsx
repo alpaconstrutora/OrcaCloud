@@ -116,7 +116,7 @@ const EmployeeCombobox: React.FC<{
         <input
           type="text"
           placeholder={`Buscar ou digitar ${label.toLowerCase()}`}
-          className="w-full rounded-[6px] border border-gray-300 h-9 px-3 text-sm focus:ring-2 focus:ring-blue-500 outline-none pr-8"
+          className="w-full rounded-[6px] border border-gray-300 h-9 px-3 text-sm focus:ring-2 focus:ring-blue-500 outline-none pr-8 bg-white enabled:hover:border-gray-400"
           value={open ? query : displayValue}
           onFocus={() => { setOpen(true); setQuery(''); }}
           onChange={e => { setQuery(e.target.value); onChange(e.target.value); }}
@@ -1089,7 +1089,7 @@ const ProjectModal: React.FC<ProjectModalProps> = ({ isOpen, onClose, onSubmit, 
                       <input
                         type="text"
                         placeholder="Ex: Prédio Residencial Vista Alegre"
-                        className="pl-10 w-full rounded-[6px] border border-gray-300 h-9 text-sm px-3 focus:ring-2 focus:ring-blue-500 outline-none transition-all"
+                        className="pl-10 w-full rounded-[6px] border border-gray-300 h-9 text-sm px-3 focus:ring-2 focus:ring-blue-500 outline-none transition-all bg-white enabled:hover:border-gray-400"
                         value={formData.name}
                         onChange={(e) => setFormData({ ...formData, name: e.target.value })}
                         autoFocus
@@ -1107,7 +1107,7 @@ const ProjectModal: React.FC<ProjectModalProps> = ({ isOpen, onClose, onSubmit, 
                       <input
                         type="text"
                         placeholder={isFetchingCode ? 'Gerando código…' : 'Ex.: 001'}
-                        className="w-full rounded-[6px] border border-gray-300 bg-white h-9 text-sm px-3 text-gray-900 tabular-nums placeholder:text-gray-500 outline-none transition-all focus:ring-2 focus:ring-blue-500"
+                        className="w-full rounded-[6px] border border-gray-300 bg-white h-9 text-sm px-3 text-gray-900 tabular-nums placeholder:text-gray-500 outline-none transition-all focus:ring-2 focus:ring-blue-500 enabled:hover:border-gray-400"
                         value={projectCode}
                         onChange={(e) => setProjectCode(e.target.value.replace(/\D/g, '').slice(0, 6))}
                         maxLength={6}
@@ -1149,7 +1149,7 @@ const ProjectModal: React.FC<ProjectModalProps> = ({ isOpen, onClose, onSubmit, 
                       <input
                         type="text"
                         placeholder="Ex: João Silva"
-                        className="pl-10 w-full rounded-[6px] border border-gray-300 h-9 text-sm px-3 focus:ring-2 focus:ring-blue-500 outline-none transition-all"
+                        className="pl-10 w-full rounded-[6px] border border-gray-300 h-9 text-sm px-3 focus:ring-2 focus:ring-blue-500 outline-none transition-all bg-white enabled:hover:border-gray-400"
                         value={formData.client}
                         onFocus={() => setIsClientListOpen(true)}
                         onBlur={() => setTimeout(() => setIsClientListOpen(false), 200)}
@@ -1253,7 +1253,7 @@ const ProjectModal: React.FC<ProjectModalProps> = ({ isOpen, onClose, onSubmit, 
                       <input
                         type="text"
                         placeholder="Ex: Investidora ABC"
-                        className="pl-10 w-full rounded-[6px] border border-gray-300 h-9 text-sm px-3 focus:ring-2 focus:ring-purple-500 outline-none transition-all"
+                        className="pl-10 w-full rounded-[6px] border border-gray-300 h-9 text-sm px-3 focus:ring-2 focus:ring-purple-500 outline-none transition-all bg-white enabled:hover:border-gray-400"
                         value={formData.investor || ''}
                         onFocus={() => setIsInvestorListOpen(true)}
                         onBlur={() => setTimeout(() => setIsInvestorListOpen(false), 200)}
@@ -1370,7 +1370,7 @@ const ProjectModal: React.FC<ProjectModalProps> = ({ isOpen, onClose, onSubmit, 
                   <div className="col-span-12 md:col-span-3">
                     <label className="block text-xs font-semibold text-slate-500 mb-1">Regime de Contratação</label>
                     <select
-                      className="w-full rounded-[6px] border border-gray-300 h-9 px-3 focus:ring-2 focus:ring-blue-500 outline-none bg-white font-medium text-sm"
+                      className="w-full rounded-[6px] border border-gray-300 h-9 px-3 focus:ring-2 focus:ring-blue-500 outline-none bg-white font-medium text-sm enabled:hover:border-gray-400"
                       value={formData.regimeObra || ''}
                       onChange={(e) => setFormData({ ...formData, regimeObra: (e.target.value as RegimeObra) || undefined })}
                     >
@@ -1383,7 +1383,7 @@ const ProjectModal: React.FC<ProjectModalProps> = ({ isOpen, onClose, onSubmit, 
                   <div className="col-span-12 md:col-span-3">
                     <label className="block text-xs font-semibold text-slate-500 mb-1">Status da Obra</label>
                     <select
-                      className="w-full rounded-[6px] border border-gray-300 h-9 px-3 focus:ring-2 focus:ring-blue-500 outline-none bg-white font-medium text-sm"
+                      className="w-full rounded-[6px] border border-gray-300 h-9 px-3 focus:ring-2 focus:ring-blue-500 outline-none bg-white font-medium text-sm enabled:hover:border-gray-400"
                       value={formData.obraStatus || 'Não Iniciado'}
                       onChange={(e) => setFormData({ ...formData, obraStatus: e.target.value as any })}
                     >
@@ -1407,7 +1407,7 @@ const ProjectModal: React.FC<ProjectModalProps> = ({ isOpen, onClose, onSubmit, 
                         <div>
                           <label className="block text-xs font-semibold text-slate-500 mb-1">Nº Pavimentos</label>
                           <input type="number" min={1} placeholder="Ex: 12"
-                            className="w-full rounded-[6px] border border-gray-300 h-9 px-3 text-sm focus:ring-2 focus:ring-blue-500 outline-none"
+                            className="w-full rounded-[6px] border border-gray-300 h-9 px-3 text-sm focus:ring-2 focus:ring-blue-500 outline-none bg-white enabled:hover:border-gray-400"
                             value={(formData.technicalConfig as any)?.numeroPavimentos || ''}
                             onChange={(e) => setFormData({ ...formData, technicalConfig: { ...(formData.technicalConfig as any), tipo: 'residencial_multifamiliar', numeroPavimentos: Number(e.target.value) || undefined } })}
                           />
@@ -1415,7 +1415,7 @@ const ProjectModal: React.FC<ProjectModalProps> = ({ isOpen, onClose, onSubmit, 
                         <div>
                           <label className="block text-xs font-semibold text-slate-500 mb-1">Nº Torres</label>
                           <input type="number" min={1} placeholder="Ex: 2"
-                            className="w-full rounded-[6px] border border-gray-300 h-9 px-3 text-sm focus:ring-2 focus:ring-blue-500 outline-none"
+                            className="w-full rounded-[6px] border border-gray-300 h-9 px-3 text-sm focus:ring-2 focus:ring-blue-500 outline-none bg-white enabled:hover:border-gray-400"
                             value={(formData.technicalConfig as any)?.numeroTorres || ''}
                             onChange={(e) => setFormData({ ...formData, technicalConfig: { ...(formData.technicalConfig as any), tipo: 'residencial_multifamiliar', numeroTorres: Number(e.target.value) || undefined } })}
                           />
@@ -1423,7 +1423,7 @@ const ProjectModal: React.FC<ProjectModalProps> = ({ isOpen, onClose, onSubmit, 
                         <div>
                           <label className="block text-xs font-semibold text-slate-500 mb-1">Nº Unidades</label>
                           <input type="number" min={1} placeholder="Ex: 48"
-                            className="w-full rounded-[6px] border border-gray-300 h-9 px-3 text-sm focus:ring-2 focus:ring-blue-500 outline-none"
+                            className="w-full rounded-[6px] border border-gray-300 h-9 px-3 text-sm focus:ring-2 focus:ring-blue-500 outline-none bg-white enabled:hover:border-gray-400"
                             value={(formData.technicalConfig as any)?.numeroUnidades || ''}
                             onChange={(e) => setFormData({ ...formData, technicalConfig: { ...(formData.technicalConfig as any), tipo: 'residencial_multifamiliar', numeroUnidades: Number(e.target.value) || undefined } })}
                           />
@@ -1431,7 +1431,7 @@ const ProjectModal: React.FC<ProjectModalProps> = ({ isOpen, onClose, onSubmit, 
                         <div>
                           <label className="block text-xs font-semibold text-slate-500 mb-1">Área Construída Total (m²)</label>
                           <input type="number" min={0} placeholder="Ex: 4200"
-                            className="w-full rounded-[6px] border border-gray-300 h-9 px-3 text-sm focus:ring-2 focus:ring-blue-500 outline-none"
+                            className="w-full rounded-[6px] border border-gray-300 h-9 px-3 text-sm focus:ring-2 focus:ring-blue-500 outline-none bg-white enabled:hover:border-gray-400"
                             value={(formData.technicalConfig as any)?.areaConstruidaTotal || ''}
                             onChange={(e) => setFormData({ ...formData, technicalConfig: { ...(formData.technicalConfig as any), tipo: 'residencial_multifamiliar', areaConstruidaTotal: Number(e.target.value) || undefined } })}
                           />
@@ -1439,7 +1439,7 @@ const ProjectModal: React.FC<ProjectModalProps> = ({ isOpen, onClose, onSubmit, 
                         <div className="col-span-2">
                           <label className="block text-xs font-semibold text-slate-500 mb-1">Tipo Estrutural</label>
                           <select
-                            className="w-full rounded-[6px] border border-gray-300 h-9 px-3 text-sm focus:ring-2 focus:ring-blue-500 outline-none bg-white"
+                            className="w-full rounded-[6px] border border-gray-300 h-9 px-3 text-sm focus:ring-2 focus:ring-blue-500 outline-none bg-white enabled:hover:border-gray-400"
                             value={(formData.technicalConfig as any)?.tipoEstrutural || ''}
                             onChange={(e) => setFormData({ ...formData, technicalConfig: { ...(formData.technicalConfig as any), tipo: 'residencial_multifamiliar', tipoEstrutural: e.target.value || undefined } })}
                           >
@@ -1456,7 +1456,7 @@ const ProjectModal: React.FC<ProjectModalProps> = ({ isOpen, onClose, onSubmit, 
                         <div>
                           <label className="block text-xs font-semibold text-slate-500 mb-1">Área do Terreno (m²)</label>
                           <input type="number" min={0} placeholder="Ex: 360"
-                            className="w-full rounded-[6px] border border-gray-300 h-9 px-3 text-sm focus:ring-2 focus:ring-blue-500 outline-none"
+                            className="w-full rounded-[6px] border border-gray-300 h-9 px-3 text-sm focus:ring-2 focus:ring-blue-500 outline-none bg-white enabled:hover:border-gray-400"
                             value={(formData.technicalConfig as any)?.areaTerreno || ''}
                             onChange={(e) => setFormData({ ...formData, technicalConfig: { ...(formData.technicalConfig as any), tipo: 'casa', areaTerreno: Number(e.target.value) || undefined } })}
                           />
@@ -1464,7 +1464,7 @@ const ProjectModal: React.FC<ProjectModalProps> = ({ isOpen, onClose, onSubmit, 
                         <div>
                           <label className="block text-xs font-semibold text-slate-500 mb-1">Área Construída (m²)</label>
                           <input type="number" min={0} placeholder="Ex: 180"
-                            className="w-full rounded-[6px] border border-gray-300 h-9 px-3 text-sm focus:ring-2 focus:ring-blue-500 outline-none"
+                            className="w-full rounded-[6px] border border-gray-300 h-9 px-3 text-sm focus:ring-2 focus:ring-blue-500 outline-none bg-white enabled:hover:border-gray-400"
                             value={(formData.technicalConfig as any)?.areaConstruida || ''}
                             onChange={(e) => setFormData({ ...formData, technicalConfig: { ...(formData.technicalConfig as any), tipo: 'casa', areaConstruida: Number(e.target.value) || undefined } })}
                           />
@@ -1472,7 +1472,7 @@ const ProjectModal: React.FC<ProjectModalProps> = ({ isOpen, onClose, onSubmit, 
                         <div>
                           <label className="block text-xs font-semibold text-slate-500 mb-1">Nº Pavimentos</label>
                           <input type="number" min={1} placeholder="Ex: 2"
-                            className="w-full rounded-[6px] border border-gray-300 h-9 px-3 text-sm focus:ring-2 focus:ring-blue-500 outline-none"
+                            className="w-full rounded-[6px] border border-gray-300 h-9 px-3 text-sm focus:ring-2 focus:ring-blue-500 outline-none bg-white enabled:hover:border-gray-400"
                             value={(formData.technicalConfig as any)?.numeroPavimentos || ''}
                             onChange={(e) => setFormData({ ...formData, technicalConfig: { ...(formData.technicalConfig as any), tipo: 'casa', numeroPavimentos: Number(e.target.value) || undefined } })}
                           />
@@ -1510,7 +1510,7 @@ const ProjectModal: React.FC<ProjectModalProps> = ({ isOpen, onClose, onSubmit, 
                         <div>
                           <label className="block text-xs font-semibold text-slate-500 mb-1">Localidade</label>
                           <select
-                            className="w-full rounded-[6px] border border-gray-300 h-9 px-3 text-sm focus:ring-2 focus:ring-blue-500 outline-none bg-white"
+                            className="w-full rounded-[6px] border border-gray-300 h-9 px-3 text-sm focus:ring-2 focus:ring-blue-500 outline-none bg-white enabled:hover:border-gray-400"
                             value={(formData.technicalConfig as any)?.localidade || ''}
                             onChange={(e) => setFormData({ ...formData, technicalConfig: { ...(formData.technicalConfig as any), tipo: 'loja', localidade: e.target.value || undefined } })}
                           >
@@ -1522,7 +1522,7 @@ const ProjectModal: React.FC<ProjectModalProps> = ({ isOpen, onClose, onSubmit, 
                         <div>
                           <label className="block text-xs font-semibold text-slate-500 mb-1">Data de Inauguração</label>
                           <input type="date"
-                            className="w-full rounded-[6px] border border-gray-300 h-9 px-3 text-sm focus:ring-2 focus:ring-blue-500 outline-none"
+                            className="w-full rounded-[6px] border border-gray-300 h-9 px-3 text-sm focus:ring-2 focus:ring-blue-500 outline-none bg-white enabled:hover:border-gray-400"
                             value={(formData.technicalConfig as any)?.dataInauguracao || ''}
                             onChange={(e) => setFormData({ ...formData, technicalConfig: { ...(formData.technicalConfig as any), tipo: 'loja', dataInauguracao: e.target.value || undefined } })}
                           />
@@ -1552,7 +1552,7 @@ const ProjectModal: React.FC<ProjectModalProps> = ({ isOpen, onClose, onSubmit, 
                         <div className="col-span-2">
                           <label className="block text-xs font-semibold text-slate-500 mb-1">Tipo de Ocupação</label>
                           <select
-                            className="w-full rounded-[6px] border border-gray-300 h-9 px-3 text-sm focus:ring-2 focus:ring-blue-500 outline-none bg-white"
+                            className="w-full rounded-[6px] border border-gray-300 h-9 px-3 text-sm focus:ring-2 focus:ring-blue-500 outline-none bg-white enabled:hover:border-gray-400"
                             value={(formData.technicalConfig as any)?.tipoOcupacao || ''}
                             onChange={(e) => setFormData({ ...formData, technicalConfig: { ...(formData.technicalConfig as any), tipo: 'sala', tipoOcupacao: e.target.value || undefined } })}
                           >
@@ -1587,7 +1587,7 @@ const ProjectModal: React.FC<ProjectModalProps> = ({ isOpen, onClose, onSubmit, 
                         <div>
                           <label className="block text-xs font-semibold text-slate-500 mb-1">Área Total (m²)</label>
                           <input type="number" min={0} placeholder="Ex: 5000"
-                            className="w-full rounded-[6px] border border-gray-300 h-9 px-3 text-sm focus:ring-2 focus:ring-blue-500 outline-none"
+                            className="w-full rounded-[6px] border border-gray-300 h-9 px-3 text-sm focus:ring-2 focus:ring-blue-500 outline-none bg-white enabled:hover:border-gray-400"
                             value={(formData.technicalConfig as any)?.areaTotal || ''}
                             onChange={(e) => setFormData({ ...formData, technicalConfig: { ...(formData.technicalConfig as any), tipo: 'galpao', areaTotal: Number(e.target.value) || undefined } })}
                           />
@@ -1595,7 +1595,7 @@ const ProjectModal: React.FC<ProjectModalProps> = ({ isOpen, onClose, onSubmit, 
                         <div>
                           <label className="block text-xs font-semibold text-slate-500 mb-1">Pé Direito (m)</label>
                           <input type="number" min={0} step={0.5} placeholder="Ex: 8"
-                            className="w-full rounded-[6px] border border-gray-300 h-9 px-3 text-sm focus:ring-2 focus:ring-blue-500 outline-none"
+                            className="w-full rounded-[6px] border border-gray-300 h-9 px-3 text-sm focus:ring-2 focus:ring-blue-500 outline-none bg-white enabled:hover:border-gray-400"
                             value={(formData.technicalConfig as any)?.peDireito || ''}
                             onChange={(e) => setFormData({ ...formData, technicalConfig: { ...(formData.technicalConfig as any), tipo: 'galpao', peDireito: Number(e.target.value) || undefined } })}
                           />
@@ -1603,7 +1603,7 @@ const ProjectModal: React.FC<ProjectModalProps> = ({ isOpen, onClose, onSubmit, 
                         <div>
                           <label className="block text-xs font-semibold text-slate-500 mb-1">Tipo de Estrutura</label>
                           <select
-                            className="w-full rounded-[6px] border border-gray-300 h-9 px-3 text-sm focus:ring-2 focus:ring-blue-500 outline-none bg-white"
+                            className="w-full rounded-[6px] border border-gray-300 h-9 px-3 text-sm focus:ring-2 focus:ring-blue-500 outline-none bg-white enabled:hover:border-gray-400"
                             value={(formData.technicalConfig as any)?.tipoEstrutura || ''}
                             onChange={(e) => setFormData({ ...formData, technicalConfig: { ...(formData.technicalConfig as any), tipo: 'galpao', tipoEstrutura: e.target.value || undefined } })}
                           >
@@ -1616,7 +1616,7 @@ const ProjectModal: React.FC<ProjectModalProps> = ({ isOpen, onClose, onSubmit, 
                         <div>
                           <label className="block text-xs font-semibold text-slate-500 mb-1">Nº de Docas</label>
                           <input type="number" min={0} placeholder="Ex: 4"
-                            className="w-full rounded-[6px] border border-gray-300 h-9 px-3 text-sm focus:ring-2 focus:ring-blue-500 outline-none"
+                            className="w-full rounded-[6px] border border-gray-300 h-9 px-3 text-sm focus:ring-2 focus:ring-blue-500 outline-none bg-white enabled:hover:border-gray-400"
                             value={(formData.technicalConfig as any)?.numeroDOcas || ''}
                             onChange={(e) => setFormData({ ...formData, technicalConfig: { ...(formData.technicalConfig as any), tipo: 'galpao', numeroDOcas: Number(e.target.value) || undefined } })}
                           />
@@ -1644,7 +1644,7 @@ const ProjectModal: React.FC<ProjectModalProps> = ({ isOpen, onClose, onSubmit, 
                         <div className="col-span-2">
                           <label className="block text-xs font-semibold text-slate-500 mb-1">Descrição do Escopo</label>
                           <textarea rows={2} placeholder="Descreva o escopo principal da reforma..."
-                            className="w-full rounded-lg border border-gray-300 p-2.5 text-sm focus:ring-2 focus:ring-blue-500 outline-none resize-none"
+                            className="w-full rounded-lg border border-gray-300 p-2.5 text-sm focus:ring-2 focus:ring-blue-500 outline-none resize-none bg-white enabled:hover:border-gray-400"
                             value={(formData.technicalConfig as any)?.descricao || ''}
                             onChange={(e) => setFormData({ ...formData, technicalConfig: { ...(formData.technicalConfig as any), tipo: 'reforma', descricao: e.target.value } })}
                           />
@@ -1664,13 +1664,13 @@ const ProjectModal: React.FC<ProjectModalProps> = ({ isOpen, onClose, onSubmit, 
                   <div className="grid grid-cols-2 md:grid-cols-4 gap-3">
                     <div>
                       <label className="block text-xs font-semibold text-slate-500 mb-1">Início Previsto</label>
-                      <input type="date" className="w-full rounded-[6px] border border-gray-300 h-9 px-3 text-sm focus:ring-2 focus:ring-blue-500 outline-none"
+                      <input type="date" className="w-full rounded-[6px] border border-gray-300 h-9 px-3 text-sm focus:ring-2 focus:ring-blue-500 outline-none bg-white enabled:hover:border-gray-400"
                         value={formData.startDate || ''}
                         onChange={(e) => setFormData({ ...formData, startDate: e.target.value })} />
                     </div>
                     <div>
                       <label className="block text-xs font-semibold text-slate-500 mb-1">Término Previsto</label>
-                      <input type="date" className="w-full rounded-[6px] border border-gray-300 h-9 px-3 text-sm focus:ring-2 focus:ring-blue-500 outline-none"
+                      <input type="date" className="w-full rounded-[6px] border border-gray-300 h-9 px-3 text-sm focus:ring-2 focus:ring-blue-500 outline-none bg-white enabled:hover:border-gray-400"
                         value={formData.endDate || ''}
                         onChange={(e) => setFormData({ ...formData, endDate: e.target.value })} />
                     </div>
@@ -1724,7 +1724,7 @@ const ProjectModal: React.FC<ProjectModalProps> = ({ isOpen, onClose, onSubmit, 
                       <label className="block text-xs font-semibold text-slate-500 mb-1">ART/RRT nº</label>
                       <input
                         type="text" placeholder="Número da ART"
-                        className="w-full rounded-[6px] border border-gray-300 h-9 px-3 text-sm focus:ring-2 focus:ring-blue-500 outline-none"
+                        className="w-full rounded-[6px] border border-gray-300 h-9 px-3 text-sm focus:ring-2 focus:ring-blue-500 outline-none bg-white enabled:hover:border-gray-400"
                         value={formData.artRrt || ''}
                         onChange={(e) => setFormData({ ...formData, artRrt: e.target.value })}
                       />
@@ -1733,7 +1733,7 @@ const ProjectModal: React.FC<ProjectModalProps> = ({ isOpen, onClose, onSubmit, 
                       <label className="block text-xs font-semibold text-slate-500 mb-1">Alvará nº</label>
                       <input
                         type="text" placeholder="Número do Alvará"
-                        className="w-full rounded-[6px] border border-gray-300 h-9 px-3 text-sm focus:ring-2 focus:ring-blue-500 outline-none"
+                        className="w-full rounded-[6px] border border-gray-300 h-9 px-3 text-sm focus:ring-2 focus:ring-blue-500 outline-none bg-white enabled:hover:border-gray-400"
                         value={formData.alvara || ''}
                         onChange={(e) => setFormData({ ...formData, alvara: e.target.value })}
                       />
@@ -1742,7 +1742,7 @@ const ProjectModal: React.FC<ProjectModalProps> = ({ isOpen, onClose, onSubmit, 
                       <label className="block text-xs font-semibold text-slate-500 mb-1">Matrícula CNO</label>
                       <input
                         type="text" placeholder="Número CNO"
-                        className="w-full rounded-[6px] border border-gray-300 h-9 px-3 text-sm focus:ring-2 focus:ring-blue-500 outline-none"
+                        className="w-full rounded-[6px] border border-gray-300 h-9 px-3 text-sm focus:ring-2 focus:ring-blue-500 outline-none bg-white enabled:hover:border-gray-400"
                         value={formData.matriculaCNO || ''}
                         onChange={(e) => setFormData({ ...formData, matriculaCNO: e.target.value })}
                       />
@@ -1780,7 +1780,7 @@ const ProjectModal: React.FC<ProjectModalProps> = ({ isOpen, onClose, onSubmit, 
                   <textarea
                     placeholder="Informações adicionais..."
                     rows={2}
-                    className="w-full rounded-lg border border-gray-300 p-2.5 focus:ring-2 focus:ring-blue-500 outline-none resize-none"
+                    className="w-full rounded-lg border border-gray-300 p-2.5 focus:ring-2 focus:ring-blue-500 outline-none resize-none bg-white enabled:hover:border-gray-400"
                     value={formData.notes}
                     onChange={(e) => setFormData({ ...formData, notes: e.target.value })}
                   ></textarea>
@@ -1852,7 +1852,7 @@ const ProjectModal: React.FC<ProjectModalProps> = ({ isOpen, onClose, onSubmit, 
                       <label className="block text-xs font-semibold text-slate-500 mb-1">Rua / Logradouro</label>
                       <input
                         type="text"
-                        className="w-full rounded-[6px] border border-gray-300 h-9 text-sm px-3 focus:ring-2 focus:ring-blue-500 outline-none"
+                        className="w-full rounded-[6px] border border-gray-300 h-9 text-sm px-3 focus:ring-2 focus:ring-blue-500 outline-none bg-white enabled:hover:border-gray-400"
                         value={formData.street}
                         onChange={(e) => setFormData({ ...formData, street: e.target.value })}
                       />
@@ -1861,7 +1861,7 @@ const ProjectModal: React.FC<ProjectModalProps> = ({ isOpen, onClose, onSubmit, 
                       <label className="block text-xs font-semibold text-slate-500 mb-1">Nº</label>
                       <input
                         type="text"
-                        className="w-full rounded-[6px] border border-gray-300 h-9 text-sm px-3 focus:ring-2 focus:ring-blue-500 outline-none"
+                        className="w-full rounded-[6px] border border-gray-300 h-9 text-sm px-3 focus:ring-2 focus:ring-blue-500 outline-none bg-white enabled:hover:border-gray-400"
                         value={formData.number}
                         onChange={(e) => setFormData({ ...formData, number: e.target.value })}
                       />
@@ -1870,7 +1870,7 @@ const ProjectModal: React.FC<ProjectModalProps> = ({ isOpen, onClose, onSubmit, 
                       <label className="block text-xs font-semibold text-slate-500 mb-1">Bairro</label>
                       <input
                         type="text"
-                        className="w-full rounded-[6px] border border-gray-300 h-9 text-sm px-3 focus:ring-2 focus:ring-blue-500 outline-none"
+                        className="w-full rounded-[6px] border border-gray-300 h-9 text-sm px-3 focus:ring-2 focus:ring-blue-500 outline-none bg-white enabled:hover:border-gray-400"
                         value={formData.neighborhood}
                         onChange={(e) => setFormData({ ...formData, neighborhood: e.target.value })}
                       />
@@ -1906,7 +1906,7 @@ const ProjectModal: React.FC<ProjectModalProps> = ({ isOpen, onClose, onSubmit, 
                     <div>
                       <label className="block text-xs font-semibold text-slate-500 mb-1">Modalidade</label>
                       <select
-                        className="w-full rounded-[6px] border border-gray-300 h-9 px-3 text-sm focus:ring-2 focus:ring-blue-500 outline-none bg-white"
+                        className="w-full rounded-[6px] border border-gray-300 h-9 px-3 text-sm focus:ring-2 focus:ring-blue-500 outline-none bg-white enabled:hover:border-gray-400"
                         value={formData.modalidade || ''}
                         onChange={(e) => setFormData({ ...formData, modalidade: (e.target.value as any) || undefined })}
                       >
@@ -1919,7 +1919,7 @@ const ProjectModal: React.FC<ProjectModalProps> = ({ isOpen, onClose, onSubmit, 
                       <label className="block text-xs font-semibold text-slate-500 mb-1">Margem Alvo (%)</label>
                       <input
                         type="number" min={0} max={100} step={0.5} placeholder="Ex: 18"
-                        className="w-full rounded-[6px] border border-gray-300 h-9 px-3 text-sm focus:ring-2 focus:ring-blue-500 outline-none"
+                        className="w-full rounded-[6px] border border-gray-300 h-9 px-3 text-sm focus:ring-2 focus:ring-blue-500 outline-none bg-white enabled:hover:border-gray-400"
                         value={formData.margemAlvo ?? ''}
                         onChange={(e) => setFormData({ ...formData, margemAlvo: e.target.value ? Number(e.target.value) : undefined })}
                       />
@@ -1928,7 +1928,7 @@ const ProjectModal: React.FC<ProjectModalProps> = ({ isOpen, onClose, onSubmit, 
                       <label className="block text-xs font-semibold text-slate-500 mb-1">Valor Estimado (R$)</label>
                       <MoneyCentsInput
                         placeholder="Ex: 2.500.000,00"
-                        className="w-full rounded-[6px] border border-gray-300 h-9 px-3 text-sm focus:ring-2 focus:ring-blue-500 outline-none"
+                        className="w-full rounded-[6px] border border-gray-300 h-9 px-3 text-sm focus:ring-2 focus:ring-blue-500 outline-none bg-white enabled:hover:border-gray-400"
                         value={formData.valorEstimado}
                         onChange={(v) => setFormData({ ...formData, valorEstimado: v ? Number(v) : undefined })}
                       />
@@ -1937,7 +1937,7 @@ const ProjectModal: React.FC<ProjectModalProps> = ({ isOpen, onClose, onSubmit, 
                       <label className="block text-xs font-semibold text-slate-500 mb-1">Valor Contratado (R$)</label>
                       <MoneyCentsInput
                         placeholder="Ex: 2.350.000,00"
-                        className="w-full rounded-[6px] border border-gray-300 h-9 px-3 text-sm focus:ring-2 focus:ring-blue-500 outline-none"
+                        className="w-full rounded-[6px] border border-gray-300 h-9 px-3 text-sm focus:ring-2 focus:ring-blue-500 outline-none bg-white enabled:hover:border-gray-400"
                         value={formData.valorContratado}
                         onChange={(v) => setFormData({ ...formData, valorContratado: v ? Number(v) : undefined })}
                       />
@@ -2028,7 +2028,7 @@ const ProjectModal: React.FC<ProjectModalProps> = ({ isOpen, onClose, onSubmit, 
                           <input
                             type="text"
                             placeholder="Ex: Obra Vista Alegre — Execução"
-                            className="w-full rounded-[6px] border border-gray-300 h-9 px-3 text-sm outline-none focus:ring-2 focus:ring-blue-500"
+                            className="w-full rounded-[6px] border border-gray-300 h-9 px-3 text-sm outline-none focus:ring-2 focus:ring-blue-500 bg-white enabled:hover:border-gray-400"
                             value={novoCentroNome}
                             onChange={(e) => setNovoCentroNome(e.target.value)}
                           />
@@ -2065,7 +2065,7 @@ const ProjectModal: React.FC<ProjectModalProps> = ({ isOpen, onClose, onSubmit, 
                       <input
                         type="text"
                         placeholder="Buscar obra pelo nome ou cliente..."
-                        className="pl-10 w-full rounded-[6px] border border-gray-300 h-9 text-sm px-3 focus:ring-2 focus:ring-blue-500 outline-none transition-all"
+                        className="pl-10 w-full rounded-[6px] border border-gray-300 h-9 text-sm px-3 focus:ring-2 focus:ring-blue-500 outline-none transition-all bg-white enabled:hover:border-gray-400"
                         value={searchTerm}
                         onChange={(e) => setSearchTerm(e.target.value)}
                       />
@@ -2200,7 +2200,7 @@ const ProjectModal: React.FC<ProjectModalProps> = ({ isOpen, onClose, onSubmit, 
                           <input
                             type="text"
                             placeholder={(formData.classification as string) === 'OBRA' ? "Ex: Modelo de Prédio Residencial" : (formData.classification as string) === 'PLANEJAMENTO' ? "Ex: Cronograma Previsto - Jan/2026" : (formData.classification as string) === 'DIARIO' ? "Ex: Diário da Equipe de Pintura" : "Ex: Residencial Vista Alegre"}
-                            className="pl-10 w-full rounded-[6px] border border-gray-300 h-9 text-sm px-3 placeholder:text-gray-500 focus:ring-2 focus:ring-blue-500 outline-none transition-all"
+                            className="pl-10 w-full rounded-[6px] border border-gray-300 h-9 text-sm px-3 placeholder:text-gray-500 focus:ring-2 focus:ring-blue-500 outline-none transition-all bg-white enabled:hover:border-gray-400"
                             value={formData.name}
                             onChange={(e) => setFormData({ ...formData, name: e.target.value })}
                             autoFocus
@@ -2264,7 +2264,7 @@ const ProjectModal: React.FC<ProjectModalProps> = ({ isOpen, onClose, onSubmit, 
                           <input
                             type="text"
                             placeholder={isFetchingCode ? 'Gerando código…' : 'Ex.: 001'}
-                            className="w-full rounded-[6px] border border-gray-300 bg-white h-9 text-sm px-3 text-gray-900 tabular-nums placeholder:text-gray-500 outline-none transition-all focus:ring-2 focus:ring-blue-500"
+                            className="w-full rounded-[6px] border border-gray-300 bg-white h-9 text-sm px-3 text-gray-900 tabular-nums placeholder:text-gray-500 outline-none transition-all focus:ring-2 focus:ring-blue-500 enabled:hover:border-gray-400"
                             value={projectCode}
                             onChange={(e) => setProjectCode(e.target.value.replace(/\D/g, '').slice(0, 6))}
                             maxLength={6}
@@ -2369,7 +2369,7 @@ const ProjectModal: React.FC<ProjectModalProps> = ({ isOpen, onClose, onSubmit, 
                             className={`pl-10 w-full rounded-[6px] border border-gray-300 h-9 text-sm px-3 outline-none transition-all ${formData.classification === 'ORCAMENTO' || formData.classification === 'PLANEJAMENTO' || formData.classification === 'DIARIO'
                               ? 'bg-gray-50 text-gray-900 placeholder:text-gray-600 cursor-not-allowed border-dashed'
                               : 'focus:ring-2 focus:ring-blue-500'
-                              }`}
+                              } read-only:bg-gray-50`}
                             value={formData.client}
                             onFocus={() => setIsClientListOpen(true)}
                             onBlur={() => setTimeout(() => setIsClientListOpen(false), 200)}
@@ -2438,7 +2438,7 @@ const ProjectModal: React.FC<ProjectModalProps> = ({ isOpen, onClose, onSubmit, 
                         <div>
                           <label className="block text-xs font-semibold text-slate-500 mb-1">Tipo de Orçamento</label>
                           <select
-                            className="w-full rounded-[6px] border border-gray-300 h-9 text-sm px-3 focus:ring-2 focus:ring-blue-500 outline-none bg-white font-medium"
+                            className="w-full rounded-[6px] border border-gray-300 h-9 text-sm px-3 focus:ring-2 focus:ring-blue-500 outline-none bg-white font-medium enabled:hover:border-gray-400"
                             value={formData.budgetType || 'ANALYTIC'}
                             onChange={(e) => setFormData({ ...formData, budgetType: e.target.value as any })}
                           >
@@ -2449,7 +2449,7 @@ const ProjectModal: React.FC<ProjectModalProps> = ({ isOpen, onClose, onSubmit, 
                         <div>
                           <label className="block text-xs font-semibold text-slate-500 mb-1">Base de Dados</label>
                           <select
-                            className="w-full rounded-[6px] border border-gray-300 h-9 text-sm px-3 focus:ring-2 focus:ring-blue-500 outline-none bg-white font-medium"
+                            className="w-full rounded-[6px] border border-gray-300 h-9 text-sm px-3 focus:ring-2 focus:ring-blue-500 outline-none bg-white font-medium enabled:hover:border-gray-400"
                             value={formData.database}
                             onChange={(e) => setFormData({ ...formData, database: e.target.value })}
                           >
@@ -2468,7 +2468,7 @@ const ProjectModal: React.FC<ProjectModalProps> = ({ isOpen, onClose, onSubmit, 
                             <Calendar className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-gray-400" />
                             <input
                               type="date"
-                              className="pl-10 w-full rounded-[6px] border border-gray-300 h-9 px-3 focus:ring-2 focus:ring-blue-500 outline-none transition-all text-sm"
+                              className="pl-10 w-full rounded-[6px] border border-gray-300 h-9 px-3 focus:ring-2 focus:ring-blue-500 outline-none transition-all text-sm bg-white enabled:hover:border-gray-400"
                               value={formData.startDate}
                               onChange={(e) => setFormData({ ...formData, startDate: e.target.value })}
                             />
@@ -2480,7 +2480,7 @@ const ProjectModal: React.FC<ProjectModalProps> = ({ isOpen, onClose, onSubmit, 
                             <Calendar className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-gray-400" />
                             <input
                               type="date"
-                              className="pl-10 w-full rounded-[6px] border border-gray-300 h-9 px-3 focus:ring-2 focus:ring-blue-500 outline-none transition-all text-sm"
+                              className="pl-10 w-full rounded-[6px] border border-gray-300 h-9 px-3 focus:ring-2 focus:ring-blue-500 outline-none transition-all text-sm bg-white enabled:hover:border-gray-400"
                               value={formData.endDate}
                               onChange={(e) => setFormData({ ...formData, endDate: e.target.value })}
                             />
@@ -2493,7 +2493,7 @@ const ProjectModal: React.FC<ProjectModalProps> = ({ isOpen, onClose, onSubmit, 
                             <input
                               type="text"
                               placeholder="Ex: Equipe de Engenharia / Terceiros"
-                              className="pl-10 w-full rounded-[6px] border border-gray-300 h-9 px-3 placeholder:text-gray-500 focus:ring-2 focus:ring-blue-500 outline-none transition-all text-sm"
+                              className="pl-10 w-full rounded-[6px] border border-gray-300 h-9 px-3 placeholder:text-gray-500 focus:ring-2 focus:ring-blue-500 outline-none transition-all text-sm bg-white enabled:hover:border-gray-400"
                               value={formData.responsibleTeam}
                               onChange={(e) => setFormData({ ...formData, responsibleTeam: e.target.value })}
                             />
@@ -2507,7 +2507,7 @@ const ProjectModal: React.FC<ProjectModalProps> = ({ isOpen, onClose, onSubmit, 
                         <div>
                           <label className="block text-xs font-semibold text-slate-500 mb-1">Estado (UF)</label>
                           <select
-                            className="w-full rounded-[6px] border border-gray-300 h-9 text-sm px-3 focus:ring-2 focus:ring-blue-500 outline-none bg-white font-medium"
+                            className="w-full rounded-[6px] border border-gray-300 h-9 text-sm px-3 focus:ring-2 focus:ring-blue-500 outline-none bg-white font-medium enabled:hover:border-gray-400"
                             value={formData.location}
                             onChange={(e) => setFormData({ ...formData, location: e.target.value, state: e.target.value })}
                           >
@@ -2521,7 +2521,7 @@ const ProjectModal: React.FC<ProjectModalProps> = ({ isOpen, onClose, onSubmit, 
                           <div>
                             <label className="block text-xs font-semibold text-slate-500 mb-1">Referência</label>
                             <select
-                              className="w-full rounded-[6px] border border-gray-300 h-9 text-sm px-3 focus:ring-2 focus:ring-blue-500 outline-none bg-white font-medium"
+                              className="w-full rounded-[6px] border border-gray-300 h-9 text-sm px-3 focus:ring-2 focus:ring-blue-500 outline-none bg-white font-medium enabled:hover:border-gray-400"
                               value={formData.referenceMonth}
                               onChange={(e) => setFormData({ ...formData, referenceMonth: e.target.value })}
                             >
@@ -2539,7 +2539,7 @@ const ProjectModal: React.FC<ProjectModalProps> = ({ isOpen, onClose, onSubmit, 
                         <div>
                           <label className="block text-xs font-semibold text-slate-500 mb-1">Encargos Sociais</label>
                           <select
-                            className="w-full rounded-[6px] border border-gray-300 h-9 text-sm px-3 focus:ring-2 focus:ring-blue-500 outline-none bg-white font-medium"
+                            className="w-full rounded-[6px] border border-gray-300 h-9 text-sm px-3 focus:ring-2 focus:ring-blue-500 outline-none bg-white font-medium enabled:hover:border-gray-400"
                             value={formData.socialChargesMode}
                             onChange={(e) => setFormData({ ...formData, socialChargesMode: e.target.value })}
                           >
@@ -2554,7 +2554,7 @@ const ProjectModal: React.FC<ProjectModalProps> = ({ isOpen, onClose, onSubmit, 
                             <input
                               type="number"
                               step="0.01"
-                              className="w-full rounded-[6px] border border-gray-300 h-9 px-3 focus:ring-2 focus:ring-blue-500 outline-none font-medium text-sm"
+                              className="w-full rounded-[6px] border border-gray-300 h-9 px-3 focus:ring-2 focus:ring-blue-500 outline-none font-medium text-sm bg-white enabled:hover:border-gray-400"
                               value={formData.bdi}
                               onChange={(e) => setFormData({ ...formData, bdi: Number(e.target.value) })}
                             />
@@ -2573,7 +2573,7 @@ const ProjectModal: React.FC<ProjectModalProps> = ({ isOpen, onClose, onSubmit, 
                             <input
                               type="number"
                               min="1"
-                              className="pl-10 w-full rounded-[6px] border border-gray-300 h-9 text-sm px-3 focus:ring-2 focus:ring-blue-500 outline-none font-medium"
+                              className="pl-10 w-full rounded-[6px] border border-gray-300 h-9 text-sm px-3 focus:ring-2 focus:ring-blue-500 outline-none font-medium bg-white enabled:hover:border-gray-400"
                               value={formData.area}
                               onChange={(e) => setFormData({ ...formData, area: Number(e.target.value) })}
                             />
@@ -2582,7 +2582,7 @@ const ProjectModal: React.FC<ProjectModalProps> = ({ isOpen, onClose, onSubmit, 
                         <div>
                           <label className="block text-xs font-semibold text-slate-500 mb-1">Padrão (CUB)</label>
                           <select
-                            className="w-full rounded-[6px] border border-gray-300 h-9 px-3 focus:ring-2 focus:ring-blue-500 outline-none bg-white font-medium text-sm"
+                            className="w-full rounded-[6px] border border-gray-300 h-9 px-3 focus:ring-2 focus:ring-blue-500 outline-none bg-white font-medium text-sm enabled:hover:border-gray-400"
                             value={formData.standard}
                             onChange={(e) => setFormData({ ...formData, standard: e.target.value })}
                           >
@@ -2626,7 +2626,7 @@ const ProjectModal: React.FC<ProjectModalProps> = ({ isOpen, onClose, onSubmit, 
                         <input
                           type="text"
                           placeholder="Rua, Avenida..."
-                          className="w-full rounded-[6px] border border-gray-300 h-9 text-sm px-3 focus:ring-2 focus:ring-blue-500 outline-none"
+                          className="w-full rounded-[6px] border border-gray-300 h-9 text-sm px-3 focus:ring-2 focus:ring-blue-500 outline-none bg-white enabled:hover:border-gray-400"
                           value={formData.street}
                           onChange={(e) => setFormData({ ...formData, street: e.target.value })}
                         />
@@ -2636,7 +2636,7 @@ const ProjectModal: React.FC<ProjectModalProps> = ({ isOpen, onClose, onSubmit, 
                         <input
                           type="text"
                           placeholder="Ex: 123"
-                          className="w-full rounded-[6px] border border-gray-300 h-9 text-sm px-3 focus:ring-2 focus:ring-blue-500 outline-none"
+                          className="w-full rounded-[6px] border border-gray-300 h-9 text-sm px-3 focus:ring-2 focus:ring-blue-500 outline-none bg-white enabled:hover:border-gray-400"
                           value={formData.number}
                           onChange={(e) => setFormData({ ...formData, number: e.target.value })}
                         />
@@ -2649,7 +2649,7 @@ const ProjectModal: React.FC<ProjectModalProps> = ({ isOpen, onClose, onSubmit, 
                         <input
                           type="text"
                           placeholder="Apto, Bloco, Sala..."
-                          className="w-full rounded-[6px] border border-gray-300 h-9 text-sm px-3 focus:ring-2 focus:ring-blue-500 outline-none"
+                          className="w-full rounded-[6px] border border-gray-300 h-9 text-sm px-3 focus:ring-2 focus:ring-blue-500 outline-none bg-white enabled:hover:border-gray-400"
                           value={formData.complement}
                           onChange={(e) => setFormData({ ...formData, complement: e.target.value })}
                         />
@@ -2659,7 +2659,7 @@ const ProjectModal: React.FC<ProjectModalProps> = ({ isOpen, onClose, onSubmit, 
                         <input
                           type="text"
                           placeholder="Nome do bairro"
-                          className="w-full rounded-[6px] border border-gray-300 h-9 text-sm px-3 focus:ring-2 focus:ring-blue-500 outline-none"
+                          className="w-full rounded-[6px] border border-gray-300 h-9 text-sm px-3 focus:ring-2 focus:ring-blue-500 outline-none bg-white enabled:hover:border-gray-400"
                           value={formData.neighborhood}
                           onChange={(e) => setFormData({ ...formData, neighborhood: e.target.value })}
                         />
@@ -2672,7 +2672,7 @@ const ProjectModal: React.FC<ProjectModalProps> = ({ isOpen, onClose, onSubmit, 
                         <input
                           type="text"
                           placeholder="Ex: São Paulo"
-                          className="w-full rounded-[6px] border border-gray-300 h-9 text-sm px-3 focus:ring-2 focus:ring-blue-500 outline-none"
+                          className="w-full rounded-[6px] border border-gray-300 h-9 text-sm px-3 focus:ring-2 focus:ring-blue-500 outline-none bg-white enabled:hover:border-gray-400"
                           value={formData.city}
                           onChange={(e) => setFormData({ ...formData, city: e.target.value })}
                         />
@@ -2680,7 +2680,7 @@ const ProjectModal: React.FC<ProjectModalProps> = ({ isOpen, onClose, onSubmit, 
                       <div className="col-span-3">
                         <label className="block text-xs font-semibold text-slate-500 mb-1">Estado (UF)</label>
                         <select
-                          className="w-full rounded-[6px] border border-gray-300 h-9 text-sm px-3 focus:ring-2 focus:ring-blue-500 outline-none bg-white font-medium"
+                          className="w-full rounded-[6px] border border-gray-300 h-9 text-sm px-3 focus:ring-2 focus:ring-blue-500 outline-none bg-white font-medium enabled:hover:border-gray-400"
                           value={formData.state}
                           onChange={(e) => setFormData({ ...formData, state: e.target.value, location: e.target.value })}
                         >
@@ -2695,7 +2695,7 @@ const ProjectModal: React.FC<ProjectModalProps> = ({ isOpen, onClose, onSubmit, 
                         <input
                           type="text"
                           placeholder="00000-000"
-                          className="w-full rounded-[6px] border border-gray-300 h-9 text-sm px-3 focus:ring-2 focus:ring-blue-500 outline-none"
+                          className="w-full rounded-[6px] border border-gray-300 h-9 text-sm px-3 focus:ring-2 focus:ring-blue-500 outline-none bg-white enabled:hover:border-gray-400"
                           value={formData.zipCode}
                           onChange={(e) => setFormData({ ...formData, zipCode: e.target.value })}
                         />
@@ -2707,7 +2707,7 @@ const ProjectModal: React.FC<ProjectModalProps> = ({ isOpen, onClose, onSubmit, 
                         <div>
                           <label className="block text-xs font-semibold text-slate-500 mb-1">Status do Orçamento</label>
                           <select
-                            className="w-full rounded-[6px] border border-gray-300 h-9 px-3 focus:ring-2 focus:ring-blue-500 outline-none bg-white font-medium text-sm"
+                            className="w-full rounded-[6px] border border-gray-300 h-9 px-3 focus:ring-2 focus:ring-blue-500 outline-none bg-white font-medium text-sm enabled:hover:border-gray-400"
                             value={formData.budgetStatus || 'Em Andamento'}
                             onChange={(e) => setFormData({ ...formData, budgetStatus: e.target.value as any })}
                           >
@@ -2719,7 +2719,7 @@ const ProjectModal: React.FC<ProjectModalProps> = ({ isOpen, onClose, onSubmit, 
                       <div className={(formData.classification as string) === 'OBRA' ? 'col-span-2' : ''}>
                         <label className="block text-xs font-semibold text-slate-500 mb-1">Status da Obra</label>
                         <select
-                          className="w-full rounded-[6px] border border-gray-300 h-9 px-3 focus:ring-2 focus:ring-blue-500 outline-none bg-white font-medium text-sm"
+                          className="w-full rounded-[6px] border border-gray-300 h-9 px-3 focus:ring-2 focus:ring-blue-500 outline-none bg-white font-medium text-sm enabled:hover:border-gray-400"
                           value={formData.obraStatus || 'Não Iniciado'}
                           onChange={(e) => setFormData({ ...formData, obraStatus: e.target.value as any })}
                         >
@@ -2735,7 +2735,7 @@ const ProjectModal: React.FC<ProjectModalProps> = ({ isOpen, onClose, onSubmit, 
                       <textarea
                         placeholder="Informações adicionais..."
                         rows={2}
-                        className="w-full rounded-lg border border-gray-300 p-2.5 focus:ring-2 focus:ring-blue-500 outline-none resize-none"
+                        className="w-full rounded-lg border border-gray-300 p-2.5 focus:ring-2 focus:ring-blue-500 outline-none resize-none bg-white enabled:hover:border-gray-400"
                         value={formData.notes}
                         onChange={(e) => setFormData({ ...formData, notes: e.target.value })}
                       ></textarea>

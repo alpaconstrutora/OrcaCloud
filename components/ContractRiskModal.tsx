@@ -128,7 +128,7 @@ const ContractRiskModal: React.FC<ContractRiskModalProps> = ({ isOpen, onClose, 
                 <div className="space-y-2">
                     <label className="text-xs font-semibold text-slate-500">Observações</label>
                     <textarea rows={3} value={notes} onChange={e => setNotes(e.target.value)}
-                        className="w-full px-4 py-3 bg-gray-50 border border-gray-100 rounded-xl text-sm font-medium focus:outline-none focus:ring-4 focus:ring-blue-500/10 focus:border-blue-500 resize-none" />
+                        className="w-full px-4 py-3 bg-white border border-gray-300 rounded-xl text-sm font-medium focus:outline-none focus:ring-4 focus:ring-blue-500/10 focus:border-blue-500 resize-none enabled:hover:border-gray-400" />
                 </div>
             </SheetPanel>
             <SheetFooter>

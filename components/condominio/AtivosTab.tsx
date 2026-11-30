@@ -111,7 +111,7 @@ const LARGURAS_ATIVOS: Record<string, number> = {
     serie: 110, instalacao: 110, garantia: 180, actions: 160,
 };
 
-const CAMPO = 'w-full h-9 px-3 bg-white border border-gray-200 rounded-[6px] text-sm font-normal focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500 outline-none';
+const CAMPO = 'w-full h-9 px-3 bg-white border border-gray-300 rounded-[6px] text-sm font-normal focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500 outline-none enabled:hover:border-gray-400';
 const ROTULO = 'text-xs font-semibold text-slate-500';
 
 interface Props { empreendimento: Empreendimento }
@@ -446,7 +446,7 @@ const AtivosTab: React.FC<Props> = ({ empreendimento }) => {
                                 placeholder="Buscar por equipamento, código, sistema, localização, marca ou série..."
                                 value={searchTerm}
                                 onChange={e => setSearchTerm(e.target.value)}
-                                className="w-full h-9 pl-9 pr-4 bg-white border border-gray-200 rounded-[6px] text-sm font-medium focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500 outline-none transition-all"
+                                className="w-full h-9 pl-9 pr-4 bg-white border border-gray-300 rounded-[6px] text-sm font-medium focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500 outline-none transition-all enabled:hover:border-gray-400"
                             />
                         </div>
                         <button
@@ -690,7 +690,7 @@ const AtivosTab: React.FC<Props> = ({ empreendimento }) => {
                             <textarea
                                 value={form.notes} rows={3}
                                 onChange={e => set('notes', e.target.value)}
-                                className="w-full px-3 py-2 bg-white border border-gray-200 rounded-[6px] text-sm font-normal focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500 outline-none"
+                                className="w-full px-3 py-2 bg-white border border-gray-300 rounded-[6px] text-sm font-normal focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500 outline-none enabled:hover:border-gray-400"
                             />
                         </div>
                     </div>

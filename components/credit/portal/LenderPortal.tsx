@@ -121,7 +121,7 @@ const LenderPortalInner: React.FC<Props> = ({ userEmail, onLogout }) => {
                         <select
                             value={roomId ?? ''}
                             onChange={e => { setRoomId(e.target.value); setAba('visao'); }}
-                            className="h-9 pl-3 pr-8 bg-gray-50 border border-gray-200 rounded-[8px] text-sm font-medium focus:outline-none focus:ring-2 focus:ring-[#E1553C]/25 cursor-pointer max-w-[60vw] truncate"
+                            className="h-9 pl-3 pr-8 bg-white border border-gray-300 rounded-[8px] text-sm font-medium focus:outline-none focus:ring-2 focus:ring-[#E1553C]/25 cursor-pointer max-w-[60vw] truncate enabled:hover:border-gray-400"
                         >
                             {rooms.map(r => <option key={r.room.id} value={r.room.id}>{r.room.code} · {r.room.name}</option>)}
                         </select>

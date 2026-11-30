@@ -198,7 +198,7 @@ const LenderMfaGate: React.FC<Props> = ({ children, onLogout }) => {
                                 maxLength={6}
                                 value={codigo}
                                 onChange={e => setCodigo(e.target.value.replace(/\D/g, ''))}
-                                className="w-full h-11 px-4 bg-white border border-[#ECECEF] rounded-[8px] text-lg tracking-[0.4em] text-center font-semibold text-[#1F2430] focus:outline-none focus:ring-2 focus:ring-[#E1553C]/25 focus:border-[#E1553C]"
+                                className="w-full h-11 px-4 bg-white border border-[#ECECEF] rounded-[8px] text-lg tracking-[0.4em] text-center font-semibold text-[#1F2430] focus:outline-none focus:ring-2 focus:ring-[#E1553C]/25 focus:border-[#E1553C] border-gray-300 enabled:hover:border-gray-400"
                                 placeholder="000000"
                             />
                         </div>

@@ -128,7 +128,7 @@ export function unitFormToPayload(v: UnitFormValues, elevacaoDoAndar?: (andar: n
 
 // ── Componente ───────────────────────────────────────────────────────────────
 
-const campoCls = 'w-full h-9 px-3 bg-white border border-gray-200 rounded-[6px] text-sm font-normal outline-none focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500 transition-all';
+const campoCls = 'w-full h-9 px-3 bg-white border border-gray-300 rounded-[6px] text-sm font-normal outline-none focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500 transition-all enabled:hover:border-gray-400';
 const rotuloCls = 'text-xs font-semibold text-slate-500';
 
 const Campo: React.FC<{ rotulo: string; htmlFor: string; className?: string; children: React.ReactNode }> = ({ rotulo, htmlFor, className = '', children }) => (

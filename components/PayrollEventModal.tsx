@@ -230,7 +230,7 @@ const PayrollEventModal: React.FC<PayrollEventModalProps> = ({
                             <select
                                 value={selectedRubricCode}
                                 onChange={e => setSelectedRubricCode(e.target.value)}
-                                className="w-full px-3 h-9 bg-white border border-slate-200 rounded-[6px] text-form-input font-bold focus:ring-2 focus:ring-indigo-500 outline-none"
+                                className="w-full px-3 h-9 bg-white border border-gray-300 rounded-[6px] text-form-input font-bold focus:ring-2 focus:ring-indigo-500 outline-none enabled:hover:border-gray-400"
                             >
                                 <option value="">Selecione...</option>
                                 {rubrics
@@ -245,7 +245,7 @@ const PayrollEventModal: React.FC<PayrollEventModalProps> = ({
                             <select
                                 value={eventUnit}
                                 onChange={e => setEventUnit(e.target.value as 'fixed' | 'days' | 'hours')}
-                                className="w-full px-3 h-9 bg-white border border-slate-200 rounded-[6px] text-form-input font-bold focus:ring-2 focus:ring-indigo-500 outline-none"
+                                className="w-full px-3 h-9 bg-white border border-gray-300 rounded-[6px] text-form-input font-bold focus:ring-2 focus:ring-indigo-500 outline-none enabled:hover:border-gray-400"
                             >
                                 <option value="fixed">Valor (R$)</option>
                                 <option value="days">Dias</option>
@@ -271,7 +271,7 @@ const PayrollEventModal: React.FC<PayrollEventModalProps> = ({
                                 type="text" placeholder="Obs fixas ou detalhes"
                                 value={eventDescription}
                                 onChange={e => setEventDescription(e.target.value)}
-                                className="w-full px-3 h-9 bg-white border border-slate-200 rounded-[6px] text-form-input font-bold focus:ring-2 focus:ring-indigo-500 outline-none"
+                                className="w-full px-3 h-9 bg-white border border-gray-300 rounded-[6px] text-form-input font-bold focus:ring-2 focus:ring-indigo-500 outline-none enabled:hover:border-gray-400"
                             />
                         </div>
                         <div className="md:col-span-3">
@@ -283,7 +283,7 @@ const PayrollEventModal: React.FC<PayrollEventModalProps> = ({
                                     value={eventAmount}
                                     onChange={v => setEventAmount(v === '' ? 0 : Number(v))}
                                     readOnly={eventUnit !== 'fixed'}
-                                    className={`w-full px-3 h-9 text-sm border border-slate-200 rounded-[6px] text-button font-bold focus:ring-2 focus:ring-indigo-500 outline-none ${eventUnit !== 'fixed' ? 'bg-slate-100 text-slate-500 cursor-not-allowed' : 'bg-white text-slate-900'}`}
+                                    className={`w-full px-3 h-9 text-sm border border-gray-300 rounded-[6px] text-button font-bold focus:ring-2 focus:ring-indigo-500 outline-none ${eventUnit !== 'fixed' ? 'bg-gray-50 text-slate-500 cursor-not-allowed' : 'bg-white text-slate-900 enabled:hover:border-gray-400'} read-only:bg-gray-50`}
                                 />
                                 <button
                                     disabled={isExecuting || !selectedRubricCode}

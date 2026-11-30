@@ -58,8 +58,8 @@ const MOTIVO_NAO_EFICAZ_SEM_MOTIVO = 'Informe o motivo para registrar a correç�
 const fmtDataHora = (d: string | null) =>
   d ? new Date(d).toLocaleString('pt-BR', { day: '2-digit', month: '2-digit', year: '2-digit', hour: '2-digit', minute: '2-digit' }) : '—'
 
-const CAMPO_TEXTO = 'w-full px-3 py-2 bg-white border border-slate-200 rounded-[6px] text-sm font-medium text-slate-900 placeholder:text-slate-400 focus:outline-none focus:border-red-400 resize-none'
-const CAMPO_LINHA = 'w-full px-3 h-9 bg-white border border-slate-200 rounded-[6px] text-sm font-medium text-slate-900 focus:outline-none focus:border-red-400'
+const CAMPO_TEXTO = 'w-full px-3 py-2 bg-white border border-gray-300 rounded-[6px] text-sm font-medium text-slate-900 placeholder:text-slate-400 focus:outline-none focus:border-red-400 resize-none enabled:hover:border-gray-400'
+const CAMPO_LINHA = 'w-full px-3 h-9 bg-white border border-gray-300 rounded-[6px] text-sm font-medium text-slate-900 focus:outline-none focus:border-red-400 enabled:hover:border-gray-400'
 const ROTULO = 'text-xs font-semibold text-slate-500'
 
 const OperacionalNC: React.FC<Props> = ({ workOrderId }) => {

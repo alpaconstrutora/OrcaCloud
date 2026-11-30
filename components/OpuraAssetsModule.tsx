@@ -1876,14 +1876,14 @@ export const OpuraAssetsModule: React.FC<OpuraAssetsModuleProps> = ({
                       value={searchQuery}
                       onChange={(e) => setSearchQuery(e.target.value)}
                       placeholder="Pesquisar por nome, código ou marca..."
-                      className="w-full h-9 pl-9 pr-4 bg-white border border-gray-200 rounded-[6px] text-sm font-medium focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500 outline-none transition-all"
+                      className="w-full h-9 pl-9 pr-4 bg-white border border-gray-300 rounded-[6px] text-sm font-medium focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500 outline-none transition-all enabled:hover:border-gray-400"
                     />
                   </div>
 
                   <select
                     value={filterCategory}
                     onChange={(e) => setFilterCategory(e.target.value)}
-                    className="h-9 pl-3 pr-8 bg-gray-50 border border-gray-200 rounded-[6px] text-sm font-medium text-gray-600 focus:outline-none focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500 transition-all cursor-pointer shrink-0"
+                    className="h-9 pl-3 pr-8 bg-white border border-gray-300 rounded-[6px] text-sm font-medium text-gray-600 focus:outline-none focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500 transition-all cursor-pointer shrink-0 enabled:hover:border-gray-400"
                   >
                     <option value="todos">Todas Categorias</option>
                     {ASSET_CATEGORIES.map(c => <option key={c} value={c}>{ASSET_CATEGORY_LABELS[c]}</option>)}
@@ -1892,7 +1892,7 @@ export const OpuraAssetsModule: React.FC<OpuraAssetsModuleProps> = ({
                   <select
                     value={filterStatus}
                     onChange={(e) => setFilterStatus(e.target.value)}
-                    className="h-9 pl-3 pr-8 bg-gray-50 border border-gray-200 rounded-[6px] text-sm font-medium text-gray-600 focus:outline-none focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500 transition-all cursor-pointer shrink-0"
+                    className="h-9 pl-3 pr-8 bg-white border border-gray-300 rounded-[6px] text-sm font-medium text-gray-600 focus:outline-none focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500 transition-all cursor-pointer shrink-0 enabled:hover:border-gray-400"
                   >
                     <option value="todos">Todos Status</option>
                     {(Object.keys(ASSET_STATUS_LABELS) as (keyof typeof ASSET_STATUS_LABELS)[]).map(s => (
@@ -2152,7 +2152,7 @@ export const OpuraAssetsModule: React.FC<OpuraAssetsModuleProps> = ({
                         value={reservationSearch}
                         onChange={(e) => setReservationSearch(e.target.value)}
                         placeholder="Buscar por ativo, obra ou solicitante..."
-                        className="w-full h-9 pl-9 pr-4 bg-white border border-gray-200 rounded-[6px] text-sm font-medium focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500 outline-none transition-all"
+                        className="w-full h-9 pl-9 pr-4 bg-white border border-gray-300 rounded-[6px] text-sm font-medium focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500 outline-none transition-all enabled:hover:border-gray-400"
                       />
                     </div>
                     {/* Agrupar — guia de UI §6.12. "Recolher todos" recebe as chaves da lista
@@ -2332,7 +2332,7 @@ export const OpuraAssetsModule: React.FC<OpuraAssetsModuleProps> = ({
                       value={maintSearchQuery}
                       onChange={(e) => setMaintSearchQuery(e.target.value)}
                       placeholder="Pesquisar descrição do serviço ou ativo..."
-                      className="w-full h-9 pl-9 pr-4 bg-white border border-gray-200 rounded-[6px] text-sm font-medium focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500 outline-none transition-all"
+                      className="w-full h-9 pl-9 pr-4 bg-white border border-gray-300 rounded-[6px] text-sm font-medium focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500 outline-none transition-all enabled:hover:border-gray-400"
                     />
                   </div>
 
@@ -2340,7 +2340,7 @@ export const OpuraAssetsModule: React.FC<OpuraAssetsModuleProps> = ({
                     <select
                       value={filterMaintType}
                       onChange={(e) => setFilterMaintType(e.target.value)}
-                      className="h-9 px-3 bg-gray-50 border border-gray-200 rounded-[6px] text-sm font-medium focus:outline-none focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500 transition-all cursor-pointer"
+                      className="h-9 px-3 bg-white border border-gray-300 rounded-[6px] text-sm font-medium focus:outline-none focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500 transition-all cursor-pointer enabled:hover:border-gray-400"
                     >
                       <option value="todos">Todos Tipos</option>
                       <option value="preventiva">Preventiva</option>
@@ -2351,7 +2351,7 @@ export const OpuraAssetsModule: React.FC<OpuraAssetsModuleProps> = ({
                     <select
                       value={filterMaintStatus}
                       onChange={(e) => setFilterMaintStatus(e.target.value)}
-                      className="h-9 px-3 bg-gray-50 border border-gray-200 rounded-[6px] text-sm font-medium focus:outline-none focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500 transition-all cursor-pointer"
+                      className="h-9 px-3 bg-white border border-gray-300 rounded-[6px] text-sm font-medium focus:outline-none focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500 transition-all cursor-pointer enabled:hover:border-gray-400"
                     >
                       <option value="todos">Todos Status</option>
                       {(Object.keys(MAINTENANCE_STATUS_LABELS) as (keyof typeof MAINTENANCE_STATUS_LABELS)[]).map(s => (
@@ -2549,14 +2549,14 @@ export const OpuraAssetsModule: React.FC<OpuraAssetsModuleProps> = ({
                     type="date"
                     value={rateioStartDate}
                     onChange={(e) => setRateioStartDate(e.target.value)}
-                    className="h-9 px-3 bg-gray-50 border border-gray-200 rounded-[6px] text-sm font-medium text-gray-600 focus:outline-none focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500 transition-all"
+                    className="h-9 px-3 bg-white border border-gray-300 rounded-[6px] text-sm font-medium text-gray-600 focus:outline-none focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500 transition-all enabled:hover:border-gray-400"
                   />
                   <span className="text-xs text-gray-400">até</span>
                   <input
                     type="date"
                     value={rateioEndDate}
                     onChange={(e) => setRateioEndDate(e.target.value)}
-                    className="h-9 px-3 bg-gray-50 border border-gray-200 rounded-[6px] text-sm font-medium text-gray-600 focus:outline-none focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500 transition-all"
+                    className="h-9 px-3 bg-white border border-gray-300 rounded-[6px] text-sm font-medium text-gray-600 focus:outline-none focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500 transition-all enabled:hover:border-gray-400"
                   />
                   {(rateioStartDate || rateioEndDate) && (
                     <button
@@ -2589,7 +2589,7 @@ export const OpuraAssetsModule: React.FC<OpuraAssetsModuleProps> = ({
                         value={rateioSearch}
                         onChange={(e) => setRateioSearch(e.target.value)}
                         placeholder="Buscar por obra..."
-                        className="w-full h-9 pl-9 pr-4 bg-white border border-gray-200 rounded-[6px] text-sm font-medium focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500 outline-none transition-all"
+                        className="w-full h-9 pl-9 pr-4 bg-white border border-gray-300 rounded-[6px] text-sm font-medium focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500 outline-none transition-all enabled:hover:border-gray-400"
                       />
                     </div>
                     <div className="flex items-center h-9 bg-white px-1 rounded-[10px] border border-gray-100 gap-1 shrink-0">
@@ -2707,7 +2707,7 @@ export const OpuraAssetsModule: React.FC<OpuraAssetsModuleProps> = ({
               onChange={(e) => setGuardarWarehouseId(e.target.value)}
               disabled={almoxarifadosDoAtivo.length === 0}
               title={almoxarifadosDoAtivo.length === 0 ? 'Nenhum almoxarifado ativo na organização deste ativo — cadastre em Suprimentos › Almoxarifado' : undefined}
-              className="w-full h-9 px-3 bg-gray-50 border border-gray-200 rounded-[6px] text-sm font-normal outline-none focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500 disabled:opacity-50"
+              className="w-full h-9 px-3 bg-white border border-gray-300 rounded-[6px] text-sm font-normal outline-none focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500 disabled:opacity-50 enabled:hover:border-gray-400 disabled:bg-gray-50"
             >
               <option value="">Escolha o almoxarifado…</option>
               {almoxarifadosDoAtivo.map(w => <option key={w.id} value={w.id}>{w.name}</option>)}
@@ -2791,7 +2791,7 @@ export const OpuraAssetsModule: React.FC<OpuraAssetsModuleProps> = ({
                     // Catálogo de marcas é por organização: trocar a org desvincula
                     // (o texto fica e será cadastrado na org nova ao salvar).
                     onChange={(e) => setAssetForm(prev => ({ ...prev, organization_id: e.target.value, brand_id: null, model_id: null }))}
-                    className="w-full px-4 h-9 border border-gray-100 rounded-[6px] bg-gray-50 focus:bg-white outline-none focus:border-blue-600 transition-colors text-sm font-semibold"
+                    className="w-full px-4 h-9 border border-gray-300 rounded-[6px] bg-white outline-none focus:border-blue-600 transition-colors text-sm font-semibold enabled:hover:border-gray-400"
                   >
                     <option value="">Selecione a Organização...</option>
                     {organizations.map((org: any) => (
@@ -2808,7 +2808,7 @@ export const OpuraAssetsModule: React.FC<OpuraAssetsModuleProps> = ({
                     required
                     value={assetForm.name}
                     onChange={(e) => setAssetForm(prev => ({ ...prev, name: e.target.value }))}
-                    className="w-full px-4 h-9 border border-gray-100 rounded-[6px] bg-gray-50 focus:bg-white outline-none focus:border-blue-600 transition-colors text-sm font-semibold"
+                    className="w-full px-4 h-9 border border-gray-300 rounded-[6px] bg-white outline-none focus:border-blue-600 transition-colors text-sm font-semibold enabled:hover:border-gray-400"
                     placeholder="Ex: Retroescavadeira JCB"
                   />
                 </div>
@@ -2819,7 +2819,7 @@ export const OpuraAssetsModule: React.FC<OpuraAssetsModuleProps> = ({
                     onChange={(e) => setAssetForm(prev => ({ ...prev, code: e.target.value }))}
                     disabled={codigoTravadoPeloAlmoxarifado}
                     title={codigoTravadoPeloAlmoxarifado ? 'O ativo está vinculado ao Almoxarifado: o código patrimonial é o código do item e não muda' : undefined}
-                    className="w-full px-4 h-9 border border-gray-100 rounded-[6px] bg-gray-50 focus:bg-white outline-none focus:border-blue-600 transition-colors text-sm font-semibold disabled:opacity-60 disabled:cursor-not-allowed"
+                    className="w-full px-4 h-9 border border-gray-300 rounded-[6px] bg-white outline-none focus:border-blue-600 transition-colors text-sm font-semibold disabled:opacity-60 disabled:cursor-not-allowed enabled:hover:border-gray-400 disabled:bg-gray-50"
                     placeholder="Gerado ao salvar (próximo número da série)"
                   />
                 </div>
@@ -2834,7 +2834,7 @@ export const OpuraAssetsModule: React.FC<OpuraAssetsModuleProps> = ({
                       setAssetForm(prev => ({ ...prev, category: e.target.value as AssetCategory }));
                       setOrigemCampos(o => ({ ...o, category: 'manual' }));
                     }}
-                    className="w-full px-4 h-9 border border-gray-100 rounded-[6px] bg-gray-50 focus:bg-white outline-none focus:border-blue-600 transition-colors text-sm font-semibold"
+                    className="w-full px-4 h-9 border border-gray-300 rounded-[6px] bg-white outline-none focus:border-blue-600 transition-colors text-sm font-semibold enabled:hover:border-gray-400"
                   >
                     {ASSET_CATEGORIES.map(c => <option key={c} value={c}>{ASSET_CATEGORY_LABELS[c]}</option>)}
                   </select>
@@ -2844,7 +2844,7 @@ export const OpuraAssetsModule: React.FC<OpuraAssetsModuleProps> = ({
                   <input
                     value={assetForm.subcategory}
                     onChange={(e) => setAssetForm(prev => ({ ...prev, subcategory: e.target.value }))}
-                    className="w-full px-4 h-9 border border-gray-100 rounded-[6px] bg-gray-50 focus:bg-white outline-none focus:border-blue-600 transition-colors text-sm font-semibold"
+                    className="w-full px-4 h-9 border border-gray-300 rounded-[6px] bg-white outline-none focus:border-blue-600 transition-colors text-sm font-semibold enabled:hover:border-gray-400"
                     placeholder="Ex: Escavadeira de Esteira"
                   />
                 </div>
@@ -2870,7 +2870,7 @@ export const OpuraAssetsModule: React.FC<OpuraAssetsModuleProps> = ({
                   <input
                     value={assetForm.serial_number}
                     onChange={(e) => setAssetForm(prev => ({ ...prev, serial_number: e.target.value }))}
-                    className="w-full px-4 h-9 border border-gray-100 rounded-[6px] bg-gray-50 focus:bg-white outline-none focus:border-blue-600 transition-colors text-sm font-semibold"
+                    className="w-full px-4 h-9 border border-gray-300 rounded-[6px] bg-white outline-none focus:border-blue-600 transition-colors text-sm font-semibold enabled:hover:border-gray-400"
                   />
                 </div>
               </div>
@@ -2887,7 +2887,7 @@ export const OpuraAssetsModule: React.FC<OpuraAssetsModuleProps> = ({
                     type="date"
                     value={assetForm.purchase_date}
                     onChange={(e) => setAssetForm(prev => ({ ...prev, purchase_date: e.target.value }))}
-                    className="w-full px-4 h-9 border border-gray-100 rounded-[6px] bg-gray-50 focus:bg-white outline-none focus:border-blue-600 transition-colors text-sm font-semibold"
+                    className="w-full px-4 h-9 border border-gray-300 rounded-[6px] bg-white outline-none focus:border-blue-600 transition-colors text-sm font-semibold enabled:hover:border-gray-400"
                   />
                 </div>
                 <div className="space-y-1">
@@ -2895,7 +2895,7 @@ export const OpuraAssetsModule: React.FC<OpuraAssetsModuleProps> = ({
                   <MoneyCentsInput
                     value={assetForm.purchase_value || ''}
                     onChange={(v) => setAssetForm(prev => ({ ...prev, purchase_value: v === '' ? 0 : Number(v) }))}
-                    className="w-full px-4 h-9 border border-gray-100 rounded-[6px] bg-gray-50 focus:bg-white outline-none focus:border-blue-600 transition-colors text-sm font-semibold"
+                    className="w-full px-4 h-9 border border-gray-300 rounded-[6px] bg-white outline-none focus:border-blue-600 transition-colors text-sm font-semibold enabled:hover:border-gray-400"
                   />
                 </div>
               </div>
@@ -2910,7 +2910,7 @@ export const OpuraAssetsModule: React.FC<OpuraAssetsModuleProps> = ({
                       setAssetForm(prev => ({ ...prev, useful_life_months: parseInt(e.target.value, 10) || 60 }));
                       setOrigemCampos(o => ({ ...o, useful_life_months: 'manual' }));
                     }}
-                    className="w-full px-4 h-9 border border-gray-100 rounded-[6px] bg-gray-50 focus:bg-white outline-none focus:border-blue-600 transition-colors text-sm font-semibold"
+                    className="w-full px-4 h-9 border border-gray-300 rounded-[6px] bg-white outline-none focus:border-blue-600 transition-colors text-sm font-semibold enabled:hover:border-gray-400"
                   />
                 </div>
                 <div className="space-y-1">
@@ -2918,7 +2918,7 @@ export const OpuraAssetsModule: React.FC<OpuraAssetsModuleProps> = ({
                   <MoneyCentsInput
                     value={assetForm.residual_value || ''}
                     onChange={(v) => setAssetForm(prev => ({ ...prev, residual_value: v === '' ? 0 : Number(v) }))}
-                    className="w-full px-4 h-9 border border-gray-100 rounded-[6px] bg-gray-50 focus:bg-white outline-none focus:border-blue-600 transition-colors text-sm font-semibold"
+                    className="w-full px-4 h-9 border border-gray-300 rounded-[6px] bg-white outline-none focus:border-blue-600 transition-colors text-sm font-semibold enabled:hover:border-gray-400"
                   />
                 </div>
               </div>
@@ -2941,7 +2941,7 @@ export const OpuraAssetsModule: React.FC<OpuraAssetsModuleProps> = ({
                 <textarea
                   value={assetForm.notes}
                   onChange={(e) => setAssetForm(prev => ({ ...prev, notes: e.target.value }))}
-                  className="w-full px-4 py-2 border border-gray-100 rounded-xl bg-gray-50 focus:bg-white outline-none focus:border-blue-600 transition-colors text-sm font-semibold h-20 resize-none"
+                  className="w-full px-4 py-2 border border-gray-300 rounded-xl bg-white outline-none focus:border-blue-600 transition-colors text-sm font-semibold h-20 resize-none enabled:hover:border-gray-400"
                   placeholder="Informações adicionais do ativo..."
                 />
               </div>
@@ -3013,7 +3013,7 @@ export const OpuraAssetsModule: React.FC<OpuraAssetsModuleProps> = ({
                 <select
                   value={moveForm.destination_project_id}
                   onChange={(e) => setMoveForm(prev => ({ ...prev, destination_project_id: e.target.value }))}
-                  className="w-full px-4 h-9 border border-gray-100 rounded-[6px] bg-gray-50 focus:bg-white outline-none focus:border-blue-600 transition-colors text-sm font-semibold"
+                  className="w-full px-4 h-9 border border-gray-300 rounded-[6px] bg-white outline-none focus:border-blue-600 transition-colors text-sm font-semibold enabled:hover:border-gray-400"
                 >
                   <option value="">Sede / Central de Equipamentos</option>
                   {projects.map(p => (
@@ -3027,7 +3027,7 @@ export const OpuraAssetsModule: React.FC<OpuraAssetsModuleProps> = ({
                 <textarea
                   value={moveForm.notes}
                   onChange={(e) => setMoveForm(prev => ({ ...prev, notes: e.target.value }))}
-                  className="w-full px-4 py-2 border border-gray-100 rounded-xl bg-gray-50 focus:bg-white outline-none focus:border-blue-600 transition-colors text-sm font-semibold h-20 resize-none"
+                  className="w-full px-4 py-2 border border-gray-300 rounded-xl bg-white outline-none focus:border-blue-600 transition-colors text-sm font-semibold h-20 resize-none enabled:hover:border-gray-400"
                   placeholder="Ex: Enviado via transportadora para início da fase de escavação."
                 />
               </div>
@@ -3076,7 +3076,7 @@ export const OpuraAssetsModule: React.FC<OpuraAssetsModuleProps> = ({
                   required
                   value={reserveForm.project_id}
                   onChange={(e) => setReserveForm(prev => ({ ...prev, project_id: e.target.value }))}
-                  className="w-full px-4 h-9 border border-gray-100 rounded-[6px] bg-gray-50 focus:bg-white outline-none focus:border-blue-600 transition-colors text-sm font-semibold"
+                  className="w-full px-4 h-9 border border-gray-300 rounded-[6px] bg-white outline-none focus:border-blue-600 transition-colors text-sm font-semibold enabled:hover:border-gray-400"
                 >
                   <option value="">Sede / Central de Equipamentos</option>
                   {projects.map(p => (
@@ -3090,7 +3090,7 @@ export const OpuraAssetsModule: React.FC<OpuraAssetsModuleProps> = ({
                 <select
                   value={reserveForm.responsible_employee_id}
                   onChange={(e) => setReserveForm(prev => ({ ...prev, responsible_employee_id: e.target.value }))}
-                  className="w-full px-4 h-9 border border-gray-100 rounded-[6px] bg-gray-50 focus:bg-white outline-none focus:border-blue-600 transition-colors text-sm font-semibold"
+                  className="w-full px-4 h-9 border border-gray-300 rounded-[6px] bg-white outline-none focus:border-blue-600 transition-colors text-sm font-semibold enabled:hover:border-gray-400"
                 >
                   <option value="">Selecione o Responsável...</option>
                   {employees.map(emp => (
@@ -3107,7 +3107,7 @@ export const OpuraAssetsModule: React.FC<OpuraAssetsModuleProps> = ({
                     required
                     value={reserveForm.start_date}
                     onChange={(e) => setReserveForm(prev => ({ ...prev, start_date: e.target.value }))}
-                    className="w-full px-4 h-9 border border-gray-100 rounded-[6px] bg-gray-50 focus:bg-white outline-none focus:border-blue-600 transition-colors text-sm font-semibold"
+                    className="w-full px-4 h-9 border border-gray-300 rounded-[6px] bg-white outline-none focus:border-blue-600 transition-colors text-sm font-semibold enabled:hover:border-gray-400"
                   />
                 </div>
                 <div className="space-y-1">
@@ -3117,7 +3117,7 @@ export const OpuraAssetsModule: React.FC<OpuraAssetsModuleProps> = ({
                     required
                     value={reserveForm.end_date}
                     onChange={(e) => setReserveForm(prev => ({ ...prev, end_date: e.target.value }))}
-                    className="w-full px-4 h-9 border border-gray-100 rounded-[6px] bg-gray-50 focus:bg-white outline-none focus:border-blue-600 transition-colors text-sm font-semibold"
+                    className="w-full px-4 h-9 border border-gray-300 rounded-[6px] bg-white outline-none focus:border-blue-600 transition-colors text-sm font-semibold enabled:hover:border-gray-400"
                   />
                 </div>
               </div>
@@ -3127,7 +3127,7 @@ export const OpuraAssetsModule: React.FC<OpuraAssetsModuleProps> = ({
                 <textarea
                   value={reserveForm.notes}
                   onChange={(e) => setReserveForm(prev => ({ ...prev, notes: e.target.value }))}
-                  className="w-full px-4 py-2 border border-gray-100 rounded-xl bg-gray-50 focus:bg-white outline-none focus:border-blue-600 transition-colors text-sm font-semibold h-20 resize-none"
+                  className="w-full px-4 py-2 border border-gray-300 rounded-xl bg-white outline-none focus:border-blue-600 transition-colors text-sm font-semibold h-20 resize-none enabled:hover:border-gray-400"
                   placeholder="Explique o uso que será dado ao equipamento..."
                 />
               </div>
@@ -3188,9 +3188,9 @@ export const OpuraAssetsModule: React.FC<OpuraAssetsModuleProps> = ({
         const subtitulo = maintModalMode === 'create' ? 'Abra ou agende uma intervenção corretiva ou preventiva em um bem.'
           : maintModalMode === 'edit' ? 'Altere os dados da ordem. Para mudar o status use Iniciar/Concluir/Cancelar na tabela.'
           : 'Ordem em modo de leitura. Use "Editar" para alterar.';
-        const campo = 'w-full px-4 h-9 border border-gray-100 rounded-[6px] bg-gray-50 focus:bg-white outline-none focus:border-blue-600 transition-colors text-sm font-semibold disabled:bg-gray-100 disabled:text-gray-600 disabled:cursor-default';
+        const campo = 'w-full px-4 h-9 border border-gray-300 rounded-[6px] bg-white outline-none focus:border-blue-600 transition-colors text-sm font-semibold disabled:bg-gray-100 disabled:text-gray-600 disabled:cursor-default enabled:hover:border-gray-400';
         // Área de texto não leva h-9: mantém a altura de várias linhas.
-        const campoArea = 'w-full px-4 py-2.5 border border-gray-100 rounded-[6px] bg-gray-50 focus:bg-white outline-none focus:border-blue-600 transition-colors text-sm font-semibold disabled:bg-gray-100 disabled:text-gray-600 disabled:cursor-default';
+        const campoArea = 'w-full px-4 py-2.5 border border-gray-300 rounded-[6px] bg-white outline-none focus:border-blue-600 transition-colors text-sm font-semibold disabled:bg-gray-100 disabled:text-gray-600 disabled:cursor-default enabled:hover:border-gray-400';
         const rotulo = 'text-xs font-semibold text-slate-500';
         return (
         <Sheet
@@ -3404,7 +3404,7 @@ export const OpuraAssetsModule: React.FC<OpuraAssetsModuleProps> = ({
                     required
                     value={finishMaintForm.executed_date}
                     onChange={(e) => setFinishMaintForm(prev => ({ ...prev, executed_date: e.target.value }))}
-                    className="w-full px-4 h-9 border border-gray-100 rounded-[6px] bg-gray-50 focus:bg-white outline-none focus:border-blue-600 transition-colors text-sm font-semibold"
+                    className="w-full px-4 h-9 border border-gray-300 rounded-[6px] bg-white outline-none focus:border-blue-600 transition-colors text-sm font-semibold enabled:hover:border-gray-400"
                   />
                 </div>
 
@@ -3414,7 +3414,7 @@ export const OpuraAssetsModule: React.FC<OpuraAssetsModuleProps> = ({
                     required
                     value={finishMaintForm.cost || ''}
                     onChange={(v) => setFinishMaintForm(prev => ({ ...prev, cost: v === '' ? 0 : Number(v) }))}
-                    className="w-full px-4 h-9 border border-gray-100 rounded-[6px] bg-gray-50 focus:bg-white outline-none focus:border-blue-600 transition-colors text-sm font-semibold"
+                    className="w-full px-4 h-9 border border-gray-300 rounded-[6px] bg-white outline-none focus:border-blue-600 transition-colors text-sm font-semibold enabled:hover:border-gray-400"
                     placeholder="Custo real final do serviço"
                   />
                 </div>
@@ -3427,7 +3427,7 @@ export const OpuraAssetsModule: React.FC<OpuraAssetsModuleProps> = ({
                     type="number"
                     value={finishMaintForm.current_odometer || ''}
                     onChange={(e) => setFinishMaintForm(prev => ({ ...prev, current_odometer: parseInt(e.target.value, 10) || '' }))}
-                    className="w-full px-4 h-9 border border-gray-100 rounded-[6px] bg-gray-50 focus:bg-white outline-none focus:border-blue-600 transition-colors text-sm font-semibold"
+                    className="w-full px-4 h-9 border border-gray-300 rounded-[6px] bg-white outline-none focus:border-blue-600 transition-colors text-sm font-semibold enabled:hover:border-gray-400"
                     placeholder="Opcional"
                   />
                 </div>
@@ -3438,7 +3438,7 @@ export const OpuraAssetsModule: React.FC<OpuraAssetsModuleProps> = ({
                     type="number"
                     value={finishMaintForm.current_hourmeter || ''}
                     onChange={(e) => setFinishMaintForm(prev => ({ ...prev, current_hourmeter: parseInt(e.target.value, 10) || '' }))}
-                    className="w-full px-4 h-9 border border-gray-100 rounded-[6px] bg-gray-50 focus:bg-white outline-none focus:border-blue-600 transition-colors text-sm font-semibold"
+                    className="w-full px-4 h-9 border border-gray-300 rounded-[6px] bg-white outline-none focus:border-blue-600 transition-colors text-sm font-semibold enabled:hover:border-gray-400"
                     placeholder="Opcional"
                   />
                 </div>
@@ -3449,7 +3449,7 @@ export const OpuraAssetsModule: React.FC<OpuraAssetsModuleProps> = ({
                 <textarea
                   value={finishMaintForm.notes}
                   onChange={(e) => setFinishMaintForm(prev => ({ ...prev, notes: e.target.value }))}
-                  className="w-full px-4 py-2 border border-gray-100 rounded-xl bg-gray-50 focus:bg-white outline-none focus:border-blue-600 transition-colors text-sm font-semibold h-20 resize-none"
+                  className="w-full px-4 py-2 border border-gray-300 rounded-xl bg-white outline-none focus:border-blue-600 transition-colors text-sm font-semibold h-20 resize-none enabled:hover:border-gray-400"
                   placeholder="Ex: Peças trocadas, garantia de 3 meses da oficina autorizada..."
                 />
               </div>
@@ -3497,7 +3497,7 @@ export const OpuraAssetsModule: React.FC<OpuraAssetsModuleProps> = ({
                 <select
                   value={docForm.type}
                   onChange={(e) => setDocForm(prev => ({ ...prev, type: e.target.value as AssetDocumentType }))}
-                  className="w-full px-4 h-9 border border-gray-100 rounded-[6px] bg-gray-50 focus:bg-white outline-none focus:border-blue-600 transition-colors text-sm font-semibold"
+                  className="w-full px-4 h-9 border border-gray-300 rounded-[6px] bg-white outline-none focus:border-blue-600 transition-colors text-sm font-semibold enabled:hover:border-gray-400"
                 >
                   <option value="seguro">Apólice de Seguro</option>
                   <option value="licenciamento">IPVA / Licenciamento</option>
@@ -3513,7 +3513,7 @@ export const OpuraAssetsModule: React.FC<OpuraAssetsModuleProps> = ({
                   required
                   value={docForm.name}
                   onChange={(e) => setDocForm(prev => ({ ...prev, name: e.target.value }))}
-                  className="w-full px-4 h-9 border border-gray-100 rounded-[6px] bg-gray-50 focus:bg-white outline-none focus:border-blue-600 transition-colors text-sm font-semibold"
+                  className="w-full px-4 h-9 border border-gray-300 rounded-[6px] bg-white outline-none focus:border-blue-600 transition-colors text-sm font-semibold enabled:hover:border-gray-400"
                   placeholder="Ex: Apólice Porto Seguro 2026"
                 />
               </div>
@@ -3525,7 +3525,7 @@ export const OpuraAssetsModule: React.FC<OpuraAssetsModuleProps> = ({
                     type="text"
                     value={docForm.document_number}
                     onChange={(e) => setDocForm(prev => ({ ...prev, document_number: e.target.value }))}
-                    className="w-full px-4 h-9 border border-gray-100 rounded-[6px] bg-gray-50 focus:bg-white outline-none focus:border-blue-600 transition-colors text-sm font-semibold"
+                    className="w-full px-4 h-9 border border-gray-300 rounded-[6px] bg-white outline-none focus:border-blue-600 transition-colors text-sm font-semibold enabled:hover:border-gray-400"
                     placeholder="Opcional"
                   />
                 </div>
@@ -3536,7 +3536,7 @@ export const OpuraAssetsModule: React.FC<OpuraAssetsModuleProps> = ({
                     type="date"
                     value={docForm.expiration_date}
                     onChange={(e) => setDocForm(prev => ({ ...prev, expiration_date: e.target.value }))}
-                    className="w-full px-4 h-9 border border-gray-100 rounded-[6px] bg-gray-50 focus:bg-white outline-none focus:border-blue-600 transition-colors text-sm font-semibold"
+                    className="w-full px-4 h-9 border border-gray-300 rounded-[6px] bg-white outline-none focus:border-blue-600 transition-colors text-sm font-semibold enabled:hover:border-gray-400"
                   />
                 </div>
               </div>
@@ -3547,7 +3547,7 @@ export const OpuraAssetsModule: React.FC<OpuraAssetsModuleProps> = ({
                   type="url"
                   value={docForm.file_url}
                   onChange={(e) => setDocForm(prev => ({ ...prev, file_url: e.target.value }))}
-                  className="w-full px-4 h-9 border border-gray-100 rounded-[6px] bg-gray-50 focus:bg-white outline-none focus:border-blue-600 transition-colors text-sm font-semibold"
+                  className="w-full px-4 h-9 border border-gray-300 rounded-[6px] bg-white outline-none focus:border-blue-600 transition-colors text-sm font-semibold enabled:hover:border-gray-400"
                   placeholder="Ex: https://drive.google.com/..."
                 />
               </div>

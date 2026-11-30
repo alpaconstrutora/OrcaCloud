@@ -57,7 +57,7 @@ const COLUNAS: StandardTableColumn[] = [
   { key: 'tipo', label: 'Tipo', sortable: false, width: 160 },
   { key: 'situacao', label: 'Situação', sortable: false, width: 130 },
 ];
-const inputCls = 'w-full h-9 px-3 bg-white border border-gray-200 rounded-[6px] text-sm font-normal text-gray-900 outline-none focus:border-blue-500 focus:ring-2 focus:ring-blue-500/20 transition-all';
+const inputCls = 'w-full h-9 px-3 bg-white border border-gray-300 rounded-[6px] text-sm font-normal text-gray-900 outline-none focus:border-blue-500 focus:ring-2 focus:ring-blue-500/20 transition-all enabled:hover:border-gray-400';
 /** A proposta inicial: o que está no ar; numa geração nova (nada no ar), tudo — conferir e clicar em Publicar. */
 const propostaDe = (g: GeracaoDoTour) => (g.noAr ? noArDe(g) : new Set(itensDe(g).filter((i) => i.id).map((i) => i.id!)));
 

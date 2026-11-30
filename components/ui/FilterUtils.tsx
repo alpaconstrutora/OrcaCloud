@@ -327,7 +327,7 @@ const FilterValueCombobox: React.FC<{
           else if (e.key === 'Escape' && open) { e.stopPropagation(); setOpen(false); } // fecha só a lista, não o painel
         }}
         placeholder="Escolha ou digite..."
-        className="w-full border border-gray-200 rounded-lg pl-2 pr-7 py-1.5 text-form-input outline-none focus:border-blue-400"
+        className="w-full border border-gray-300 rounded-lg pl-2 pr-7 py-1.5 text-form-input outline-none focus:border-blue-400 bg-white enabled:hover:border-gray-400"
       />
       <ChevronDown className="w-3.5 h-3.5 text-gray-400 absolute right-2 top-1/2 -translate-y-1/2 pointer-events-none" />
       {open && createPortal(
@@ -514,7 +514,7 @@ export const AdvancedFilterPanel: React.FC<AdvancedFilterPanelProps> = ({ fields
                       title="E = a linha precisa atender a todas as regras · OU = basta atender a uma"
                       value={state.conector}
                       onChange={e => state.setConector(e.target.value as FilterConector)}
-                      className="w-16 shrink-0 border border-gray-200 rounded-lg px-2 py-1.5 text-form-input font-semibold text-blue-700 outline-none focus:border-blue-400"
+                      className="w-16 shrink-0 border border-gray-300 rounded-lg px-2 py-1.5 text-form-input font-semibold text-blue-700 outline-none focus:border-blue-400 bg-white enabled:hover:border-gray-400"
                     >
                       <option value="e">E</option>
                       <option value="ou">OU</option>
@@ -526,7 +526,7 @@ export const AdvancedFilterPanel: React.FC<AdvancedFilterPanelProps> = ({ fields
                       const newField = fieldByKey.get(e.target.value)!;
                       state.updateRule(rule.id, { fieldKey: newField.key, operator: OPERATORS_BY_TYPE[newField.type][0].value, value: undefined });
                     }}
-                    className="border border-gray-200 rounded-lg px-2 py-1.5 text-form-input outline-none focus:border-blue-400 w-32"
+                    className="border border-gray-300 rounded-lg px-2 py-1.5 text-form-input outline-none focus:border-blue-400 w-32 bg-white enabled:hover:border-gray-400"
                   >
                     {fields.map(f => <option key={f.key} value={f.key}>{f.label}</option>)}
                   </select>
@@ -534,7 +534,7 @@ export const AdvancedFilterPanel: React.FC<AdvancedFilterPanelProps> = ({ fields
                   <select
                     value={rule.operator}
                     onChange={e => state.updateRule(rule.id, { operator: e.target.value as FilterOperator, value: undefined })}
-                    className="border border-gray-200 rounded-lg px-2 py-1.5 text-form-input outline-none focus:border-blue-400 w-36"
+                    className="border border-gray-300 rounded-lg px-2 py-1.5 text-form-input outline-none focus:border-blue-400 w-36 bg-white enabled:hover:border-gray-400"
                   >
                     {/* regra salva quando o campo era de outro tipo (ex.: Status era texto
                         com "Contém"): o operador continua valendo — mostra em vez de sumir */}
@@ -550,14 +550,14 @@ export const AdvancedFilterPanel: React.FC<AdvancedFilterPanelProps> = ({ fields
                         type={field.type === 'date' ? 'date' : 'number'}
                         value={(rule.value as any)?.[0] ?? ''}
                         onChange={e => state.updateRule(rule.id, { value: [e.target.value, (rule.value as any)?.[1] ?? ''] })}
-                        className="w-full border border-gray-200 rounded-lg px-2 py-1.5 text-form-input outline-none focus:border-blue-400"
+                        className="w-full border border-gray-300 rounded-lg px-2 py-1.5 text-form-input outline-none focus:border-blue-400 bg-white enabled:hover:border-gray-400"
                       />
                       <span className="text-xs text-gray-400">e</span>
                       <input
                         type={field.type === 'date' ? 'date' : 'number'}
                         value={(rule.value as any)?.[1] ?? ''}
                         onChange={e => state.updateRule(rule.id, { value: [(rule.value as any)?.[0] ?? '', e.target.value] })}
-                        className="w-full border border-gray-200 rounded-lg px-2 py-1.5 text-form-input outline-none focus:border-blue-400"
+                        className="w-full border border-gray-300 rounded-lg px-2 py-1.5 text-form-input outline-none focus:border-blue-400 bg-white enabled:hover:border-gray-400"
                       />
                     </div>
                   ) : needsValue && field.type === 'select' ? (
@@ -565,7 +565,7 @@ export const AdvancedFilterPanel: React.FC<AdvancedFilterPanelProps> = ({ fields
                       // valor digitado antes da lista existir ("concluído") marca a opção certa
                       value={field.options?.find(o => normalizarTexto(o.value) === normalizarTexto(rule.value))?.value ?? (rule.value as string) ?? ''}
                       onChange={e => state.updateRule(rule.id, { value: e.target.value })}
-                      className="flex-1 border border-gray-200 rounded-lg px-2 py-1.5 text-form-input outline-none focus:border-blue-400"
+                      className="flex-1 border border-gray-300 rounded-lg px-2 py-1.5 text-form-input outline-none focus:border-blue-400 bg-white enabled:hover:border-gray-400"
                     >
                       <option value="">Selecione uma opção</option>
                       {field.options?.map(o => <option key={o.value} value={o.value}>{o.label}</option>)}
@@ -582,7 +582,7 @@ export const AdvancedFilterPanel: React.FC<AdvancedFilterPanelProps> = ({ fields
                       value={(rule.value as string | number) ?? ''}
                       onChange={e => state.updateRule(rule.id, { value: e.target.value })}
                       placeholder="Valor..."
-                      className="flex-1 border border-gray-200 rounded-lg px-2 py-1.5 text-form-input outline-none focus:border-blue-400"
+                      className="flex-1 border border-gray-300 rounded-lg px-2 py-1.5 text-form-input outline-none focus:border-blue-400 bg-white enabled:hover:border-gray-400"
                     />
                   ) : (
                     <div className="flex-1" />
@@ -624,7 +624,7 @@ export const AdvancedFilterPanel: React.FC<AdvancedFilterPanelProps> = ({ fields
                     if (e.key === 'Escape') setSavingName(null);
                   }}
                   placeholder="Nome do filtro"
-                  className="border border-gray-200 rounded-lg px-2 py-1 text-xs outline-none focus:border-blue-400 w-32"
+                  className="border border-gray-300 rounded-lg px-2 py-1 text-xs outline-none focus:border-blue-400 w-32 bg-white enabled:hover:border-gray-400"
                 />
                 <button
                   onClick={() => { if (savingName.trim()) { state.saveCurrentAsFilter(savingName); setSavingName(null); } }}

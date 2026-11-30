@@ -246,7 +246,7 @@ export default function PainelEstruturaSelecionada({
           <select
             value={estrutura.kind}
             onChange={(e) => onTipo(e.target.value as StructuralKind)}
-            className="rounded-md border border-slate-300 px-2 py-1 text-xs font-normal text-slate-800"
+            className="rounded-md border border-gray-300 px-2 py-1 text-xs font-normal text-slate-800 bg-white enabled:hover:border-gray-400"
             title="Só os tipos com a mesma forma geométrica: converter um pilar em viga inventaria um eixo que ninguém desenhou."
           >
             {compativeis.map((k) => (
@@ -264,7 +264,7 @@ export default function PainelEstruturaSelecionada({
           <select
             value={estrutura.circular ? 'redonda' : 'retangular'}
             onChange={(e) => onMedidas({ circular: e.target.value === 'redonda' })}
-            className="rounded-md border border-slate-300 px-2 py-1 text-xs font-normal text-slate-800"
+            className="rounded-md border border-gray-300 px-2 py-1 text-xs font-normal text-slate-800 bg-white enabled:hover:border-gray-400"
           >
             <option value="retangular">Retangular</option>
             <option value="redonda">Redonda</option>
@@ -325,7 +325,7 @@ export default function PainelEstruturaSelecionada({
           }}
           aria-label="Cota da face inferior, em metros a partir do piso do pavimento"
           title="Cota da face INFERIOR, medida do piso do pavimento. Negativa em fundação."
-          className="w-20 rounded-md border border-slate-300 px-2 py-1 text-xs font-normal text-slate-800"
+          className="w-20 rounded-md border border-gray-300 px-2 py-1 text-xs font-normal text-slate-800 bg-white enabled:hover:border-gray-400"
         />
         m
       </label>
@@ -353,7 +353,7 @@ export default function PainelEstruturaSelecionada({
           onKeyDown={(e) => {
             if (e.key === 'Enter') (e.target as HTMLInputElement).blur();
           }}
-          className="w-20 rounded-md border border-slate-300 px-2 py-1 text-xs font-normal text-slate-800"
+          className="w-20 rounded-md border border-gray-300 px-2 py-1 text-xs font-normal text-slate-800 bg-white enabled:hover:border-gray-400"
         />
       </label>
 

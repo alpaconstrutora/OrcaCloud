@@ -224,7 +224,7 @@ const SectionTitle: React.FC<{ icon: React.ElementType; label: string; right?: R
     </div>
 );
 
-const INPUT = 'w-full h-11 px-3 bg-slate-50 border border-slate-200 rounded-xl text-sm font-medium text-slate-900 focus:outline-none focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500 transition-all';
+const INPUT = 'w-full h-11 px-3 bg-white border border-gray-300 rounded-xl text-sm font-medium text-slate-900 focus:outline-none focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500 transition-all enabled:hover:border-gray-400';
 
 // ── Cartão de registro ───────────────────────────────────────────────────────
 
@@ -328,7 +328,7 @@ const PickerScreen: React.FC<{
                         value={term}
                         onChange={e => setTerm(e.target.value)}
                         placeholder="Buscar diário ou obra"
-                        className="w-full h-10 pl-9 pr-3 bg-slate-50 border border-slate-200 rounded-xl text-sm font-medium focus:outline-none focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500"
+                        className="w-full h-10 pl-9 pr-3 bg-white border border-gray-300 rounded-xl text-sm font-medium focus:outline-none focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500 enabled:hover:border-gray-400"
                     />
                 </div>
             </div>
@@ -809,7 +809,7 @@ const EntrySheet: React.FC<{
                                                 activities: (p.activities || []).map((x, k) => (k === i ? vincularAtividade(x, vinculo) : x)),
                                             }));
                                         }}
-                                        className={`w-full h-11 px-3 bg-white border rounded-lg text-sm font-medium focus:outline-none focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500 ${a.itemId ? 'border-blue-200 text-blue-700' : 'border-slate-200 text-slate-500'}`}
+                                        className={`w-full h-11 px-3 bg-white border rounded-lg text-sm font-medium focus:outline-none focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500 ${a.itemId ? 'border-blue-200 text-blue-700' : 'border-gray-300 text-slate-500'}`}
                                     >
                                         <option value="">Sem vínculo — escolha o item</option>
                                         {itens.map(({ schedule: it, budget: b }) => (
@@ -823,7 +823,7 @@ const EntrySheet: React.FC<{
                                     value={a.description}
                                     onChange={e => setActivity(i, 'description', e.target.value)}
                                     placeholder="O que foi executado"
-                                    className="flex-1 h-10 px-3 bg-white border border-slate-200 rounded-lg text-sm font-medium focus:outline-none focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500"
+                                    className="flex-1 h-10 px-3 bg-white border border-gray-300 rounded-lg text-sm font-medium focus:outline-none focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500 enabled:hover:border-gray-400"
                                 />
                                 <button
                                     onClick={() => setForm(p => ({ ...p, activities: (p.activities || []).filter((_, k) => k !== i) }))}
@@ -850,7 +850,7 @@ const EntrySheet: React.FC<{
                                 value={a.comment || ''}
                                 onChange={e => setActivity(i, 'comment', e.target.value)}
                                 placeholder="Observação (opcional)"
-                                className="w-full h-10 px-3 bg-white border border-slate-200 rounded-lg text-sm font-medium focus:outline-none focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500"
+                                className="w-full h-10 px-3 bg-white border border-gray-300 rounded-lg text-sm font-medium focus:outline-none focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500 enabled:hover:border-gray-400"
                             />
                             <label className="flex items-center gap-2 min-h-[40px] text-sm text-slate-600 select-none">
                                 <input
@@ -917,13 +917,13 @@ const EntrySheet: React.FC<{
                                     }));
                                 }}
                                 placeholder="Colaborador, equipe ou função"
-                                className="flex-1 min-w-0 h-10 px-3 bg-slate-50 border border-slate-200 rounded-lg text-sm font-medium focus:outline-none focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500"
+                                className="flex-1 min-w-0 h-10 px-3 bg-white border border-gray-300 rounded-lg text-sm font-medium focus:outline-none focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500 enabled:hover:border-gray-400"
                             />
                             <input
                                 type="number" inputMode="numeric" min={0}
                                 value={l.quantity}
                                 onChange={e => setLabor(i, 'quantity', parseInt(e.target.value, 10) || 0)}
-                                className="w-16 h-10 px-2 bg-slate-50 border border-slate-200 rounded-lg text-sm font-medium text-center focus:outline-none focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500"
+                                className="w-16 h-10 px-2 bg-white border border-gray-300 rounded-lg text-sm font-medium text-center focus:outline-none focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500 enabled:hover:border-gray-400"
                             />
                             <button
                                 onClick={() => setForm(p => ({ ...p, labor: (p.labor || []).filter((_, k) => k !== i) }))}
@@ -999,7 +999,7 @@ const EntrySheet: React.FC<{
                             onChange={e => set('description', e.target.value)}
                             rows={4}
                             placeholder="O que aconteceu na obra hoje"
-                            className="w-full px-3 py-2.5 bg-slate-50 border border-slate-200 rounded-xl text-sm font-medium focus:outline-none focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500 resize-none"
+                            className="w-full px-3 py-2.5 bg-white border border-gray-300 rounded-xl text-sm font-medium focus:outline-none focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500 resize-none enabled:hover:border-gray-400"
                         />
                     </Field>
                     <Field label="Impedimentos" hint="Deixe em branco se não houve.">
@@ -1008,7 +1008,7 @@ const EntrySheet: React.FC<{
                             onChange={e => set('impediments', e.target.value)}
                             rows={3}
                             placeholder="Chuva, falta de material, acesso bloqueado…"
-                            className="w-full px-3 py-2.5 bg-slate-50 border border-slate-200 rounded-xl text-sm font-medium focus:outline-none focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500 resize-none"
+                            className="w-full px-3 py-2.5 bg-white border border-gray-300 rounded-xl text-sm font-medium focus:outline-none focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500 resize-none enabled:hover:border-gray-400"
                         />
                     </Field>
                 </div>

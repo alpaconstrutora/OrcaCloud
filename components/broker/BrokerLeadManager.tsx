@@ -195,7 +195,7 @@ const BrokerLeadManager: React.FC<BrokerLeadManagerProps> = ({ brokerEmail, port
                         value={busca}
                         onChange={e => setBusca(e.target.value)}
                         placeholder={ehGestor ? 'Buscar lead ou corretor…' : 'Buscar lead…'}
-                        className="w-full h-10 pl-10 pr-3 rounded-xl border border-gray-200 text-sm focus:outline-none focus:border-indigo-400 focus:ring-2 focus:ring-indigo-100"
+                        className="w-full h-10 pl-10 pr-3 rounded-xl border border-gray-300 text-sm focus:outline-none focus:border-indigo-400 focus:ring-2 focus:ring-indigo-100 bg-white enabled:hover:border-gray-400"
                     />
                 </div>
                 {podeEditar && (
@@ -347,7 +347,7 @@ const BrokerLeadManager: React.FC<BrokerLeadManagerProps> = ({ brokerEmail, port
                                         value={contato.tipo}
                                         onChange={e => setContato(c => ({ ...c, tipo: e.target.value }))}
                                         aria-label="Tipo de contato"
-                                        className="w-full h-10 px-3 bg-white border border-gray-200 rounded-xl text-sm"
+                                        className="w-full h-10 px-3 bg-white border border-gray-300 rounded-xl text-sm enabled:hover:border-gray-400"
                                     >
                                         {TIPOS_CONTATO.map(t => <option key={t.id} value={t.id}>{t.label}</option>)}
                                     </select>
@@ -357,7 +357,7 @@ const BrokerLeadManager: React.FC<BrokerLeadManagerProps> = ({ brokerEmail, port
                                         rows={2}
                                         placeholder="O que foi conversado"
                                         aria-label="Descrição do contato"
-                                        className="w-full p-3 bg-white border border-gray-200 rounded-xl text-sm"
+                                        className="w-full p-3 bg-white border border-gray-300 rounded-xl text-sm enabled:hover:border-gray-400"
                                     />
                                     <button
                                         type="button"
@@ -433,7 +433,7 @@ const BrokerLeadManager: React.FC<BrokerLeadManagerProps> = ({ brokerEmail, port
                                         value={form[campo]}
                                         onChange={e => setForm(f => f && ({ ...f, [campo]: e.target.value }))}
                                         placeholder={ph}
-                                        className="mt-1 w-full h-10 px-3 rounded-xl border border-gray-200 text-sm focus:outline-none focus:border-indigo-400 focus:ring-2 focus:ring-indigo-100"
+                                        className="mt-1 w-full h-10 px-3 rounded-xl border border-gray-300 text-sm focus:outline-none focus:border-indigo-400 focus:ring-2 focus:ring-indigo-100 bg-white enabled:hover:border-gray-400"
                                     />
                                 </label>
                             ))}
@@ -442,7 +442,7 @@ const BrokerLeadManager: React.FC<BrokerLeadManagerProps> = ({ brokerEmail, port
                                 <select
                                     value={form.origin}
                                     onChange={e => setForm(f => f && ({ ...f, origin: e.target.value }))}
-                                    className="mt-1 w-full h-10 px-3 rounded-xl border border-gray-200 text-sm bg-white"
+                                    className="mt-1 w-full h-10 px-3 rounded-xl border border-gray-300 text-sm bg-white enabled:hover:border-gray-400"
                                 >
                                     {Object.entries(ORIGENS).map(([k, v]) => <option key={k} value={k}>{v}</option>)}
                                 </select>
@@ -453,7 +453,7 @@ const BrokerLeadManager: React.FC<BrokerLeadManagerProps> = ({ brokerEmail, port
                                     value={form.notes}
                                     onChange={e => setForm(f => f && ({ ...f, notes: e.target.value }))}
                                     rows={3}
-                                    className="mt-1 w-full p-3 rounded-xl border border-gray-200 text-sm"
+                                    className="mt-1 w-full p-3 rounded-xl border border-gray-300 text-sm bg-white enabled:hover:border-gray-400"
                                 />
                             </label>
                             {erroForm && <p className="text-sm text-red-600">{erroForm}</p>}

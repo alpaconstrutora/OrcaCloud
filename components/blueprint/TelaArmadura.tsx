@@ -90,8 +90,8 @@ interface Props {
   persistenciaIndisponivel?: boolean;
 }
 
-const SELECT = 'rounded-md border border-slate-300 bg-white px-2 py-1 text-xs';
-const INPUT = 'w-16 rounded-md border border-slate-300 bg-white px-2 py-1 text-xs tabular-nums';
+const SELECT = 'rounded-md border border-gray-300 bg-white px-2 py-1 text-xs enabled:hover:border-gray-400';
+const INPUT = 'w-16 rounded-md border border-gray-300 bg-white px-2 py-1 text-xs tabular-nums enabled:hover:border-gray-400';
 
 export default function TelaArmadura({ hipoteses: h, onHipoteses, armadura, onSelecionarPeca, carregando, persistenciaIndisponivel }: Props) {
   const set = (campo: Partial<HipotesesDeArmadura>) => onHipoteses({ ...h, ...campo });
@@ -289,7 +289,7 @@ export default function TelaArmadura({ hipoteses: h, onHipoteses, armadura, onSe
               value={familiaFiltro}
               onChange={(e) => setFamiliaFiltro(e.target.value as typeof familiaFiltro)}
               aria-label="Filtrar por família"
-              className="h-9 rounded-[6px] border border-gray-200 bg-white px-2 text-sm text-gray-700"
+              className="h-9 rounded-[6px] border border-gray-300 bg-white px-2 text-sm text-gray-700 enabled:hover:border-gray-400"
             >
               <option value="">Todas as famílias</option>
               <option value="PILAR">Pilares</option>

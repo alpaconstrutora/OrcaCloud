@@ -168,7 +168,7 @@ export function FiscalRules({ organizationId, writeOrganizationId, onToast, chro
     return a.priority - b.priority; // default: prioridade mais alta primeiro (menor número)
   });
 
-  const inputCls = 'w-full h-9 px-3 bg-white border border-gray-200 rounded-[6px] text-sm font-normal focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500 outline-none transition-all';
+  const inputCls = 'w-full h-9 px-3 bg-white border border-gray-300 rounded-[6px] text-sm font-normal focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500 outline-none transition-all enabled:hover:border-gray-400';
   // §21 — rótulo de campo em sentence case, sem uppercase/tracking
   const labelCls = 'text-xs font-semibold text-slate-500 block mb-1';
 
@@ -187,7 +187,7 @@ export function FiscalRules({ organizationId, writeOrganizationId, onToast, chro
             placeholder="Buscar por valor ou categoria..."
             value={searchTerm}
             onChange={e => setSearchTerm(e.target.value)}
-            className="w-full h-9 pl-9 pr-4 bg-white border border-gray-200 rounded-[6px] text-sm font-medium focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500 outline-none transition-all"
+            className="w-full h-9 pl-9 pr-4 bg-white border border-gray-300 rounded-[6px] text-sm font-medium focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500 outline-none transition-all enabled:hover:border-gray-400"
           />
         </div>
         <div className="hidden md:block w-px h-6 bg-gray-200 shrink-0"></div>

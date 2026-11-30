@@ -89,7 +89,7 @@ const ContractEvaluationModal: React.FC<ContractEvaluationModalProps> = ({ isOpe
                     <div className="space-y-2">
                         <label className="text-xs font-semibold text-slate-500">Período de Referência</label>
                         <input type="month" value={period} onChange={e => setPeriod(e.target.value)}
-                            className="w-full px-4 h-9 bg-gray-50 border border-gray-100 rounded-[6px] text-sm font-medium focus:outline-none focus:ring-4 focus:ring-blue-500/10 focus:border-blue-500" />
+                            className="w-full px-4 h-9 bg-white border border-gray-300 rounded-[6px] text-sm font-medium focus:outline-none focus:ring-4 focus:ring-blue-500/10 focus:border-blue-500 enabled:hover:border-gray-400" />
                     </div>
                     <div className="p-3 bg-gray-50 rounded-xl flex items-center justify-between">
                         <span className="text-xs font-medium text-gray-500">Nota Ponderada</span>
@@ -127,7 +127,7 @@ const ContractEvaluationModal: React.FC<ContractEvaluationModalProps> = ({ isOpe
                 <div className="space-y-2">
                     <label className="text-xs font-semibold text-slate-500">Observações</label>
                     <textarea rows={3} value={notes} onChange={e => setNotes(e.target.value)}
-                        className="w-full px-4 py-3 bg-gray-50 border border-gray-100 rounded-xl text-sm font-medium focus:outline-none focus:ring-4 focus:ring-blue-500/10 focus:border-blue-500 resize-none" />
+                        className="w-full px-4 py-3 bg-white border border-gray-300 rounded-xl text-sm font-medium focus:outline-none focus:ring-4 focus:ring-blue-500/10 focus:border-blue-500 resize-none enabled:hover:border-gray-400" />
                 </div>
             </SheetPanel>
             <SheetFooter>

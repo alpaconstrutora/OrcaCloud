@@ -142,9 +142,9 @@ function rotulosDosNiveis(item: ActionQueueItem, config: FinancialApprovalConfig
 // ─── ApproveRejectModal ──────────────────────────────────────
 // Exportado: `CentralControle.tsx` reaproveita o mesmo modal.
 
-const INPUT_CLASS = 'w-full border border-gray-200 rounded-[6px] px-3 h-9 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500';
+const INPUT_CLASS = 'w-full border border-gray-300 rounded-[6px] px-3 h-9 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500 bg-white enabled:hover:border-gray-400';
 // Área de texto não leva h-9: mantém a altura de várias linhas.
-const INPUT_CLASS_AREA = 'w-full border border-gray-200 rounded-[6px] px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500';
+const INPUT_CLASS_AREA = 'w-full border border-gray-300 rounded-[6px] px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500 bg-white enabled:hover:border-gray-400';
 const LABEL_CLASS = 'block text-xs font-semibold text-slate-500 mb-1';
 
 export interface ApproveRejectModalProps {
@@ -483,7 +483,7 @@ function ApprovalQueue({ organizationId, userEmail, config }: QueueProps) {
                         <select
                             value={entityFilter}
                             onChange={e => setEntityFilter(e.target.value as EntityFilter)}
-                            className="h-9 pl-3 pr-8 bg-gray-50 border border-gray-200 rounded-[6px] text-sm font-medium focus:outline-none focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500 transition-all cursor-pointer"
+                            className="h-9 pl-3 pr-8 bg-white border border-gray-300 rounded-[6px] text-sm font-medium focus:outline-none focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500 transition-all cursor-pointer enabled:hover:border-gray-400"
                         >
                             <option value="all">Todos os tipos</option>
                             {tiposDoFiltro(items, Object.keys(ENTITY_TAG) as ActionQueueItem['entity'][], entityFilter).map(k => (
@@ -494,7 +494,7 @@ function ApprovalQueue({ organizationId, userEmail, config }: QueueProps) {
                             value={origemFilter}
                             onChange={e => setOrigemFilter(e.target.value)}
                             title="Origem do item"
-                            className="h-9 pl-3 pr-8 bg-gray-50 border border-gray-200 rounded-[6px] text-sm font-medium focus:outline-none focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500 transition-all cursor-pointer"
+                            className="h-9 pl-3 pr-8 bg-white border border-gray-300 rounded-[6px] text-sm font-medium focus:outline-none focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500 transition-all cursor-pointer enabled:hover:border-gray-400"
                         >
                             <option value="">Todas as origens</option>
                             {origensDoFiltroLista.map(o => <option key={o} value={o}>{o}</option>)}
@@ -504,7 +504,7 @@ function ApprovalQueue({ organizationId, userEmail, config }: QueueProps) {
                             value={vencAno}
                             onChange={e => setVencAno(e.target.value)}
                             title="Ano do vencimento"
-                            className="h-9 pl-3 pr-8 bg-gray-50 border border-gray-200 rounded-[6px] text-sm font-medium focus:outline-none focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500 transition-all cursor-pointer"
+                            className="h-9 pl-3 pr-8 bg-white border border-gray-300 rounded-[6px] text-sm font-medium focus:outline-none focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500 transition-all cursor-pointer enabled:hover:border-gray-400"
                         >
                             <option value="">Ano</option>
                             {anosVencimento.map(a => <option key={a} value={a}>{a}</option>)}
@@ -513,7 +513,7 @@ function ApprovalQueue({ organizationId, userEmail, config }: QueueProps) {
                             value={vencMes}
                             onChange={e => setVencMes(e.target.value)}
                             title="Mês do vencimento"
-                            className="h-9 pl-3 pr-8 bg-gray-50 border border-gray-200 rounded-[6px] text-sm font-medium focus:outline-none focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500 transition-all cursor-pointer"
+                            className="h-9 pl-3 pr-8 bg-white border border-gray-300 rounded-[6px] text-sm font-medium focus:outline-none focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500 transition-all cursor-pointer enabled:hover:border-gray-400"
                         >
                             <option value="">Mês</option>
                             {MESES.map((nome, i) => (

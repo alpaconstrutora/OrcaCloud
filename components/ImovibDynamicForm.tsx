@@ -144,7 +144,7 @@ const ImovibDynamicForm: React.FC<ImovibDynamicFormProps> = ({ study, onDataChan
                                 value={constructionDurationMonths}
                                 onChange={(e) => setConstructionDurationMonths(e.target.value)}
                                 onBlur={() => void salvarNumero('construction_duration_months', constructionDurationMonths, setConstructionDurationMonths)}
-                                className="w-full h-9 px-3 bg-gray-50 border border-gray-200 rounded-[6px] focus:border-blue-500 focus:ring-1 focus:ring-blue-500 outline-none text-sm transition-colors"
+                                className="w-full h-9 px-3 bg-white border border-gray-300 rounded-[6px] focus:border-blue-500 focus:ring-1 focus:ring-blue-500 outline-none text-sm transition-colors enabled:hover:border-gray-400"
                             />
                         </div>
                         <div>
@@ -155,7 +155,7 @@ const ImovibDynamicForm: React.FC<ImovibDynamicFormProps> = ({ study, onDataChan
                                 value={constructionStartMonth}
                                 onChange={(e) => setConstructionStartMonth(e.target.value)}
                                 onBlur={() => void salvarNumero('construction_start_month', constructionStartMonth, setConstructionStartMonth)}
-                                className="w-full h-9 px-3 bg-gray-50 border border-gray-200 rounded-[6px] focus:border-blue-500 focus:ring-1 focus:ring-blue-500 outline-none text-sm transition-colors"
+                                className="w-full h-9 px-3 bg-white border border-gray-300 rounded-[6px] focus:border-blue-500 focus:ring-1 focus:ring-blue-500 outline-none text-sm transition-colors enabled:hover:border-gray-400"
                             />
                         </div>
                         <div>
@@ -166,7 +166,7 @@ const ImovibDynamicForm: React.FC<ImovibDynamicFormProps> = ({ study, onDataChan
                                 value={salesDurationMonths}
                                 onChange={(e) => setSalesDurationMonths(e.target.value)}
                                 onBlur={() => void salvarNumero('sales_duration_months', salesDurationMonths, setSalesDurationMonths)}
-                                className="w-full h-9 px-3 bg-gray-50 border border-gray-200 rounded-[6px] focus:border-blue-500 focus:ring-1 focus:ring-blue-500 outline-none text-sm transition-colors"
+                                className="w-full h-9 px-3 bg-white border border-gray-300 rounded-[6px] focus:border-blue-500 focus:ring-1 focus:ring-blue-500 outline-none text-sm transition-colors enabled:hover:border-gray-400"
                             />
                         </div>
                         <div>
@@ -177,7 +177,7 @@ const ImovibDynamicForm: React.FC<ImovibDynamicFormProps> = ({ study, onDataChan
                                 value={salesStartMonth}
                                 onChange={(e) => setSalesStartMonth(e.target.value)}
                                 onBlur={() => void salvarNumero('sales_start_month', salesStartMonth, setSalesStartMonth)}
-                                className="w-full h-9 px-3 bg-gray-50 border border-gray-200 rounded-[6px] focus:border-blue-500 focus:ring-1 focus:ring-blue-500 outline-none text-sm transition-colors"
+                                className="w-full h-9 px-3 bg-white border border-gray-300 rounded-[6px] focus:border-blue-500 focus:ring-1 focus:ring-blue-500 outline-none text-sm transition-colors enabled:hover:border-gray-400"
                             />
                         </div>
                     </div>
@@ -198,7 +198,7 @@ const ImovibDynamicForm: React.FC<ImovibDynamicFormProps> = ({ study, onDataChan
                                 value={inflationRate}
                                 onChange={(e) => setInflationRate(e.target.value)}
                                 onBlur={() => void salvarNumero('inflation_rate', inflationRate, setInflationRate)}
-                                className="w-full h-9 px-3 bg-gray-50 border border-gray-200 rounded-[6px] focus:border-blue-500 focus:ring-1 focus:ring-blue-500 outline-none text-sm transition-colors"
+                                className="w-full h-9 px-3 bg-white border border-gray-300 rounded-[6px] focus:border-blue-500 focus:ring-1 focus:ring-blue-500 outline-none text-sm transition-colors enabled:hover:border-gray-400"
                             />
                         </div>
                         <div>
@@ -210,7 +210,7 @@ const ImovibDynamicForm: React.FC<ImovibDynamicFormProps> = ({ study, onDataChan
                                 value={discountRate}
                                 onChange={(e) => setDiscountRate(e.target.value)}
                                 onBlur={() => void salvarNumero('discount_rate', discountRate, setDiscountRate)}
-                                className="w-full h-9 px-3 bg-gray-50 border border-gray-200 rounded-[6px] focus:border-blue-500 focus:ring-1 focus:ring-blue-500 outline-none text-sm transition-colors"
+                                className="w-full h-9 px-3 bg-white border border-gray-300 rounded-[6px] focus:border-blue-500 focus:ring-1 focus:ring-blue-500 outline-none text-sm transition-colors enabled:hover:border-gray-400"
                             />
                         </div>
                         <div className="col-span-2">
@@ -222,7 +222,7 @@ const ImovibDynamicForm: React.FC<ImovibDynamicFormProps> = ({ study, onDataChan
                                 placeholder="Ex.: CDI + 4 p.p., custo de oportunidade dos sócios"
                                 onChange={(e) => setOrigemDaTma(e.target.value)}
                                 onBlur={() => void salvarOrigemDaTma()}
-                                className="w-full h-9 px-3 bg-gray-50 border border-gray-200 rounded-[6px] focus:border-blue-500 focus:ring-1 focus:ring-blue-500 outline-none text-sm transition-colors"
+                                className="w-full h-9 px-3 bg-white border border-gray-300 rounded-[6px] focus:border-blue-500 focus:ring-1 focus:ring-blue-500 outline-none text-sm transition-colors enabled:hover:border-gray-400"
                             />
                         </div>
                     </div>
@@ -276,7 +276,7 @@ const ImovibDynamicForm: React.FC<ImovibDynamicFormProps> = ({ study, onDataChan
                                 onBlur={() => void salvarNumero('tax_rate', taxRate, setTaxRate)}
                                 disabled={capexRubricasAtivas || impostoPeloRegime}
                                 title={impostoPeloRegime ? 'O imposto vem do regime tributário escolhido em Orçamento (CAPEX): este campo não entra no cálculo.' : capexRubricasAtivas ? motivoDeducoesForaDoCalculo : undefined}
-                                className="disabled:opacity-50 disabled:cursor-not-allowed w-full h-9 px-3 bg-gray-50 border border-gray-200 rounded-[6px] focus:border-red-500 focus:ring-1 focus:ring-red-500 outline-none text-sm transition-colors text-red-700"
+                                className="disabled:opacity-50 disabled:cursor-not-allowed w-full h-9 px-3 bg-white border border-gray-300 rounded-[6px] focus:border-red-500 focus:ring-1 focus:ring-red-500 outline-none text-sm transition-colors text-red-700 enabled:hover:border-gray-400 disabled:bg-gray-50"
                             />
                         </div>
                         <div>
@@ -290,7 +290,7 @@ const ImovibDynamicForm: React.FC<ImovibDynamicFormProps> = ({ study, onDataChan
                                 onBlur={() => void salvarNumero('brokerage_fee', brokerageFee, setBrokerageFee)}
                                 disabled={capexRubricasAtivas}
                                 title={capexRubricasAtivas ? motivoDeducoesForaDoCalculo : undefined}
-                                className="disabled:opacity-50 disabled:cursor-not-allowed w-full h-9 px-3 bg-gray-50 border border-gray-200 rounded-[6px] focus:border-red-500 focus:ring-1 focus:ring-red-500 outline-none text-sm transition-colors text-red-700"
+                                className="disabled:opacity-50 disabled:cursor-not-allowed w-full h-9 px-3 bg-white border border-gray-300 rounded-[6px] focus:border-red-500 focus:ring-1 focus:ring-red-500 outline-none text-sm transition-colors text-red-700 enabled:hover:border-gray-400 disabled:bg-gray-50"
                             />
                         </div>
                         <div className={`col-span-2 text-xs ${capexRubricasAtivas ? 'text-amber-700' : 'text-gray-500'}`}>
@@ -325,7 +325,7 @@ const ImovibDynamicForm: React.FC<ImovibDynamicFormProps> = ({ study, onDataChan
                                 value={financingRateAnnual}
                                 onChange={(e) => setFinancingRateAnnual(e.target.value)}
                                 onBlur={() => void salvarNumero('financing_rate_annual', financingRateAnnual, setFinancingRateAnnual)}
-                                className="w-full h-9 px-3 bg-gray-50 border border-gray-200 rounded-[6px] focus:border-red-500 focus:ring-1 focus:ring-red-500 outline-none text-sm transition-colors"
+                                className="w-full h-9 px-3 bg-white border border-gray-300 rounded-[6px] focus:border-red-500 focus:ring-1 focus:ring-red-500 outline-none text-sm transition-colors enabled:hover:border-gray-400"
                             />
                         </div>
                         <div className="col-span-2 text-xs text-gray-500">

@@ -85,7 +85,7 @@ const COR_DA_SITUACAO: Record<SituacaoDoCampo, string> = {
 const metros = (v: number | string) => (typeof v === 'string' ? v : v.toLocaleString('pt-BR', { minimumFractionDigits: 2, maximumFractionDigits: 2 }));
 
 // Campo travado pela Planta: valor escuro (§32), fundo cinza e cursor dizem que não se digita.
-const inputCls = 'w-full h-9 px-3 bg-white border border-gray-200 rounded-[6px] text-sm font-normal text-gray-900 outline-none focus:border-blue-500 focus:ring-2 focus:ring-blue-500/20 read-only:bg-gray-50 read-only:cursor-not-allowed disabled:bg-gray-50 disabled:cursor-not-allowed transition-all';
+const inputCls = 'w-full h-9 px-3 bg-white border border-gray-300 rounded-[6px] text-sm font-normal text-gray-900 outline-none focus:border-blue-500 focus:ring-2 focus:ring-blue-500/20 read-only:bg-gray-50 read-only:cursor-not-allowed disabled:bg-gray-50 disabled:cursor-not-allowed transition-all enabled:hover:border-gray-400';
 // `<select>` casa com :read-only sempre (não é campo de digitação) — leva só o estado disabled.
 const selectCls = inputCls.replace(' read-only:bg-gray-50 read-only:cursor-not-allowed', '');
 const MOTIVO_DA_TRAVA = 'Vem da Planta Inteligente — altere no desenho da Planta.';

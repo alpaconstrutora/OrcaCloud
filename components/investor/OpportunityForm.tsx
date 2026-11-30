@@ -184,7 +184,7 @@ const OpportunityForm: React.FC<Props> = ({ initial, organizationId, onSave, onC
                                     value={form.title}
                                     onChange={e => set('title', e.target.value)}
                                     placeholder="Ex: Residencial Vila Nova"
-                                    className="w-full px-4 h-9 border border-gray-200 rounded-[6px] text-sm focus:outline-none focus:ring-2 focus:ring-blue-500/30 focus:border-blue-400"
+                                    className="w-full px-4 h-9 border border-gray-300 rounded-[6px] text-sm focus:outline-none focus:ring-2 focus:ring-blue-500/30 focus:border-blue-400 bg-white enabled:hover:border-gray-400"
                                 />
                             </div>
                             <div>
@@ -194,7 +194,7 @@ const OpportunityForm: React.FC<Props> = ({ initial, organizationId, onSave, onC
                                     value={form.subtitle ?? ''}
                                     onChange={e => set('subtitle', e.target.value)}
                                     placeholder="Ex: Condomínio fechado alto padrão, 48 unidades"
-                                    className="w-full px-4 h-9 border border-gray-200 rounded-[6px] text-sm focus:outline-none focus:ring-2 focus:ring-blue-500/30 focus:border-blue-400"
+                                    className="w-full px-4 h-9 border border-gray-300 rounded-[6px] text-sm focus:outline-none focus:ring-2 focus:ring-blue-500/30 focus:border-blue-400 bg-white enabled:hover:border-gray-400"
                                 />
                             </div>
                             <div className="grid grid-cols-2 gap-4">
@@ -203,7 +203,7 @@ const OpportunityForm: React.FC<Props> = ({ initial, organizationId, onSave, onC
                                     <select
                                         value={form.status}
                                         onChange={e => set('status', e.target.value as OpportunityStatus)}
-                                        className="w-full px-4 h-9 border border-gray-200 rounded-[6px] text-sm focus:outline-none focus:ring-2 focus:ring-blue-500/30 focus:border-blue-400"
+                                        className="w-full px-4 h-9 border border-gray-300 rounded-[6px] text-sm focus:outline-none focus:ring-2 focus:ring-blue-500/30 focus:border-blue-400 bg-white enabled:hover:border-gray-400"
                                     >
                                         {STATUSES.map(s => <option key={s} value={s}>{OPPORTUNITY_STATUS_LABELS[s]}</option>)}
                                     </select>
@@ -213,7 +213,7 @@ const OpportunityForm: React.FC<Props> = ({ initial, organizationId, onSave, onC
                                     <select
                                         value={form.opportunity_type ?? ''}
                                         onChange={e => set('opportunity_type', (e.target.value || undefined) as OpportunityType | undefined)}
-                                        className="w-full px-4 h-9 border border-gray-200 rounded-[6px] text-sm focus:outline-none focus:ring-2 focus:ring-blue-500/30 focus:border-blue-400"
+                                        className="w-full px-4 h-9 border border-gray-300 rounded-[6px] text-sm focus:outline-none focus:ring-2 focus:ring-blue-500/30 focus:border-blue-400 bg-white enabled:hover:border-gray-400"
                                     >
                                         <option value="">Selecione...</option>
                                         {TYPES.map(t => <option key={t} value={t}>{OPPORTUNITY_TYPE_LABELS[t]}</option>)}
@@ -231,7 +231,7 @@ const OpportunityForm: React.FC<Props> = ({ initial, organizationId, onSave, onC
                                     }}
                                     disabled={!lido?.fotos?.length && !form.thumbnail_url}
                                     title={!lido?.fotos?.length ? 'As imagens vêm do empreendimento do estudo (decorado, plantas, vistas). Sem nenhuma, envie uma imagem abaixo.' : undefined}
-                                    className="w-full px-4 h-9 border border-gray-200 rounded-[6px] text-sm bg-white focus:outline-none focus:ring-2 focus:ring-blue-500/30 focus:border-blue-400 disabled:bg-slate-50"
+                                    className="w-full px-4 h-9 border border-gray-300 rounded-[6px] text-sm bg-white focus:outline-none focus:ring-2 focus:ring-blue-500/30 focus:border-blue-400 disabled:bg-slate-50 enabled:hover:border-gray-400"
                                 >
                                     <option value="">Primeira imagem do empreendimento</option>
                                     {form.thumbnail_url && !lido?.fotos?.some(f => f.url === form.thumbnail_url) && (
@@ -345,7 +345,7 @@ const OpportunityForm: React.FC<Props> = ({ initial, organizationId, onSave, onC
                                 id="oportunidade-spe"
                                 value={form.spe_entity_id ?? ''}
                                 onChange={e => set('spe_entity_id', e.target.value || null)}
-                                className="w-full px-4 h-9 border border-gray-200 rounded-[6px] text-sm bg-white focus:outline-none focus:ring-2 focus:ring-blue-500/30 focus:border-blue-400"
+                                className="w-full px-4 h-9 border border-gray-300 rounded-[6px] text-sm bg-white focus:outline-none focus:ring-2 focus:ring-blue-500/30 focus:border-blue-400 enabled:hover:border-gray-400"
                             >
                                 <option value="">{spes.length ? 'Sem SPE (captação não acompanhada)' : 'Nenhuma SPE nesta organização'}</option>
                                 {spes.map(e => <option key={e.id} value={e.id}>{e.name}</option>)}
@@ -359,7 +359,7 @@ const OpportunityForm: React.FC<Props> = ({ initial, organizationId, onSave, onC
                             value={form.ticket_min}
                             onChange={v => set('ticket_min', v === '' ? null : Number(v))}
                             placeholder="0,00"
-                            className="w-full px-4 h-9 border border-gray-200 rounded-[6px] text-sm focus:outline-none focus:ring-2 focus:ring-blue-500/30 focus:border-blue-400"
+                            className="w-full px-4 h-9 border border-gray-300 rounded-[6px] text-sm focus:outline-none focus:ring-2 focus:ring-blue-500/30 focus:border-blue-400 bg-white enabled:hover:border-gray-400"
                         />
                         </div>
                         {/* Item 28 (29/11/2026): prazo da captação, mostrado ao investidor na apresentação. */}
@@ -370,7 +370,7 @@ const OpportunityForm: React.FC<Props> = ({ initial, organizationId, onSave, onC
                                 type="date"
                                 value={form.captacao_ate ?? ''}
                                 onChange={e => set('captacao_ate', e.target.value || null)}
-                                className="w-full px-4 h-9 border border-gray-200 rounded-[6px] text-sm bg-white focus:outline-none focus:ring-2 focus:ring-blue-500/30 focus:border-blue-400"
+                                className="w-full px-4 h-9 border border-gray-300 rounded-[6px] text-sm bg-white focus:outline-none focus:ring-2 focus:ring-blue-500/30 focus:border-blue-400 enabled:hover:border-gray-400"
                             />
                         </div>
                         {/* Item 21 (29/11/2026): contato humano — "Em cada oportunidade". */}
@@ -383,7 +383,7 @@ const OpportunityForm: React.FC<Props> = ({ initial, organizationId, onSave, onC
                                 value={form.contato_whatsapp ?? ''}
                                 onChange={e => set('contato_whatsapp', e.target.value || null)}
                                 placeholder="(35) 99999-9999"
-                                className="w-full px-4 h-9 border border-gray-200 rounded-[6px] text-sm focus:outline-none focus:ring-2 focus:ring-blue-500/30 focus:border-blue-400"
+                                className="w-full px-4 h-9 border border-gray-300 rounded-[6px] text-sm focus:outline-none focus:ring-2 focus:ring-blue-500/30 focus:border-blue-400 bg-white enabled:hover:border-gray-400"
                             />
                             <p className="text-xs text-slate-500 mt-1">Vazio: o portal não mostra o botão "Falar no WhatsApp".</p>
                         </div>

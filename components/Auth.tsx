@@ -180,7 +180,7 @@ const Auth: React.FC<AuthProps> = ({ group = ProfileGroup.USER, onBack }) => {
                                 type="email"
                                 value={email}
                                 onChange={(e) => setEmail(e.target.value)}
-                                className={`w-full pl-10 pr-4 py-2.5 rounded-xl border border-gray-300 ${theme.ring} outline-none transition-all font-medium`}
+                                className={`w-full pl-10 pr-4 py-2.5 rounded-xl border border-gray-300 ${theme.ring} outline-none transition-all font-medium bg-white enabled:hover:border-gray-400`}
                                 placeholder="seu@email.com"
                                 required
                             />
@@ -211,7 +211,7 @@ const Auth: React.FC<AuthProps> = ({ group = ProfileGroup.USER, onBack }) => {
                                     type="password"
                                     value={password}
                                     onChange={(e) => setPassword(e.target.value)}
-                                    className="w-full pl-10 pr-4 py-2 rounded-lg border border-gray-300 focus:ring-2 focus:ring-blue-500 outline-none transition-all"
+                                    className="w-full pl-10 pr-4 py-2 rounded-lg border border-gray-300 focus:ring-2 focus:ring-blue-500 outline-none transition-all bg-white enabled:hover:border-gray-400"
                                     placeholder="******"
                                     required
                                     minLength={6}

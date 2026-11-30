@@ -37,7 +37,7 @@ export default function PainelConjuntoDePranchas({ modelo, templates, indisponiv
   const [erro, setErro] = useState<string | null>(null);
   const [ocupado, setOcupado] = useState(false);
   const plano = useMemo(() => (modelo ? planejarConjunto(modelo, template) : []), [modelo, template]);
-  const campo = 'h-7 rounded-[6px] border border-slate-300 bg-white px-1.5 text-xs text-slate-800';
+  const campo = 'h-7 rounded-[6px] border border-gray-300 bg-white px-1.5 text-xs text-slate-800 enabled:hover:border-gray-400';
   const escolhido = templates.find((t) => t.id === templateEscolhidoId);
 
   async function salvar() {

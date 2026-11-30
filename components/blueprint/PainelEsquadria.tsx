@@ -94,7 +94,7 @@ function CampoDoVidro({ rotulo, valor, faixa, passo, unidade, onValor, chave }: 
         aria-label={rotulo}
         aria-invalid={invalido}
         title={`Maior que ${faixa.min} e até ${faixa.max}${unidade ? ` ${unidade}` : ''}; vazio = não declarado`}
-        className={`h-8 w-20 rounded-[6px] border px-2 text-sm font-normal text-slate-800 outline-none transition-all focus:border-blue-500 focus:ring-2 focus:ring-blue-500/20 ${invalido ? 'border-red-400' : 'border-slate-200'}`}
+        className={`h-8 w-20 rounded-[6px] border px-2 text-sm font-normal text-slate-800 outline-none transition-all focus:border-blue-500 focus:ring-2 focus:ring-blue-500/20 ${invalido ? 'border-red-400' : 'border-gray-300'} bg-white`}
       />
       {unidade && <span className="text-slate-400">{unidade}</span>}
     </label>
@@ -202,7 +202,7 @@ export default function PainelEsquadria({ abertura, onEsquadria, onAplicarTipo, 
               ? `Nenhum tipo de ${nomeDoTipoDeAbertura(abertura.kind).toLowerCase()} salvo nesta organização`
               : 'Aplica nome, item, largura, altura, peitoril, vidro e folhas do tipo — um passo de desfazer'
           }
-          className="h-8 min-w-0 flex-1 rounded-[6px] border border-slate-200 bg-white px-2 text-sm font-normal text-slate-800 outline-none transition-all focus:border-blue-500 focus:ring-2 focus:ring-blue-500/20 disabled:bg-slate-50 disabled:text-slate-400"
+          className="h-8 min-w-0 flex-1 rounded-[6px] border border-gray-300 bg-white px-2 text-sm font-normal text-slate-800 outline-none transition-all focus:border-blue-500 focus:ring-2 focus:ring-blue-500/20 disabled:bg-slate-50 disabled:text-slate-400 enabled:hover:border-gray-400"
         >
           <option value="">
             {compativeis.length === 0 ? 'Nenhum tipo salvo' : 'Aplicar tipo…'}
@@ -243,7 +243,7 @@ export default function PainelEsquadria({ abertura, onEsquadria, onAplicarTipo, 
           onKeyDown={(e) => {
             if (e.key === 'Enter') (e.target as HTMLInputElement).blur();
           }}
-          className="h-8 w-24 rounded-[6px] border border-slate-200 px-2 text-sm font-normal text-slate-800 outline-none transition-all focus:border-blue-500 focus:ring-2 focus:ring-blue-500/20"
+          className="h-8 w-24 rounded-[6px] border border-gray-300 px-2 text-sm font-normal text-slate-800 outline-none transition-all focus:border-blue-500 focus:ring-2 focus:ring-blue-500/20 bg-white enabled:hover:border-gray-400"
         />
       </label>
 
@@ -319,7 +319,7 @@ export default function PainelEsquadria({ abertura, onEsquadria, onAplicarTipo, 
                     gravar({ protecao, fatorSombreamento: protecao === 'PERSONALIZADA' ? (base.fatorSombreamento ?? (vidro ? fatorDeSombreamento(vidro) : 1)) : base.fatorSombreamento });
                   }}
                   aria-label="Proteção solar da abertura"
-                  className="h-8 rounded-[6px] border border-slate-200 bg-white px-2 text-sm font-normal text-slate-800 outline-none transition-all focus:border-blue-500 focus:ring-2 focus:ring-blue-500/20"
+                  className="h-8 rounded-[6px] border border-gray-300 bg-white px-2 text-sm font-normal text-slate-800 outline-none transition-all focus:border-blue-500 focus:ring-2 focus:ring-blue-500/20 enabled:hover:border-gray-400"
                 >
                   <option value="">não declarada</option>
                   {PROTECOES_SOLARES.map((p) => (

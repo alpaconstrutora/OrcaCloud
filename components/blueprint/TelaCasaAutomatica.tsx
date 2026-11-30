@@ -155,7 +155,7 @@ export function chuvaDaCasa(h: HipotesesPluviais): { texto: string; falta: boole
 }
 
 const rotuloCls = 'text-xs font-semibold text-slate-500';
-const campoCls = 'h-9 w-full rounded-[6px] border border-gray-200 bg-white px-3 text-sm text-gray-900 tabular-nums focus:border-blue-500 focus:outline-none';
+const campoCls = 'h-9 w-full rounded-[6px] border border-gray-300 bg-white px-3 text-sm text-gray-900 tabular-nums focus:border-blue-500 focus:outline-none enabled:hover:border-gray-400';
 
 function Campo({ rotulo, title, children }: { rotulo: string; title?: string; children: React.ReactNode }) {
   return (

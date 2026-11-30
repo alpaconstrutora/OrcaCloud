@@ -55,7 +55,7 @@ export default function PainelMobiliario({ lista, hipoteses, onHipoteses, mostra
         )}
         <label className="inline-flex items-center gap-1">
           Giro da porta (m)
-          <input type="number" min={0.6} step={0.1} value={hipoteses.giroDaPortaMm / 1000} onChange={(e) => Number(e.target.value) >= 0.6 && onHipoteses({ ...hipoteses, giroDaPortaMm: Math.round(Number(e.target.value) * 1000) })} aria-label="Giro reservado à frente da porta (m)" className="h-7 w-16 rounded-[6px] border border-slate-300 bg-white px-1.5 text-right text-xs" />
+          <input type="number" min={0.6} step={0.1} value={hipoteses.giroDaPortaMm / 1000} onChange={(e) => Number(e.target.value) >= 0.6 && onHipoteses({ ...hipoteses, giroDaPortaMm: Math.round(Number(e.target.value) * 1000) })} aria-label="Giro reservado à frente da porta (m)" className="h-7 w-16 rounded-[6px] border border-gray-300 bg-white px-1.5 text-right text-xs enabled:hover:border-gray-400" />
         </label>
       </div>
 

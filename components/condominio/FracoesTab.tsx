@@ -201,7 +201,7 @@ const FracoesTab: React.FC<Props> = ({ empreendimento }) => {
                     value={fonte}
                     onChange={e => setFonte(e.target.value)}
                     placeholder="Ex: Convenção registrada sob nº 12.345, 2º RI de Campinas"
-                    className="mt-1 w-full h-9 px-3 bg-white border border-gray-200 rounded-[6px] text-sm font-normal focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500 outline-none"
+                    className="mt-1 w-full h-9 px-3 bg-white border border-gray-300 rounded-[6px] text-sm font-normal focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500 outline-none enabled:hover:border-gray-400"
                 />
                 <p className="text-xs text-gray-400 mt-1">
                     Esta tela transcreve a convenção registrada — não calcula fração. Uma vez
@@ -219,7 +219,7 @@ const FracoesTab: React.FC<Props> = ({ empreendimento }) => {
                                 placeholder="Buscar por unidade ou torre..."
                                 value={searchTerm}
                                 onChange={e => setSearchTerm(e.target.value)}
-                                className="w-full h-9 pl-9 pr-4 bg-white border border-gray-200 rounded-[6px] text-sm font-medium focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500 outline-none transition-all"
+                                className="w-full h-9 pl-9 pr-4 bg-white border border-gray-300 rounded-[6px] text-sm font-medium focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500 outline-none transition-all enabled:hover:border-gray-400"
                             />
                         </div>
                         <button

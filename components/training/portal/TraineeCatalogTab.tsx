@@ -75,7 +75,7 @@ const TraineeCatalogTab: React.FC<Props> = ({ mostrarOrganizacao, notify, onInsc
                 value={busca}
                 onChange={e => setBusca(e.target.value)}
                 placeholder="Buscar treinamento ou NR..."
-                className={`h-9 ${compacto ? 'w-full' : 'w-56'} pl-9 pr-3 bg-white border border-gray-200 rounded-[6px] text-sm font-medium focus:ring-2 focus:ring-teal-500/20 focus:border-teal-500 outline-none transition-all`}
+                className={`h-9 ${compacto ? 'w-full' : 'w-56'} pl-9 pr-3 bg-white border border-gray-300 rounded-[6px] text-sm font-medium focus:ring-2 focus:ring-teal-500/20 focus:border-teal-500 outline-none transition-all enabled:hover:border-gray-400`}
             />
         </div>
     );

@@ -112,7 +112,7 @@ function renderMemberCell(
                     <select
                         value={member.role}
                         onChange={(e) => ctx.onRoleChange(member.id, e.target.value as OrganizationRole)}
-                        className="w-fit text-sm font-normal text-gray-900 bg-gray-50 border border-gray-100 rounded px-2 py-1 outline-none cursor-pointer appearance-none transition-all"
+                        className="w-fit text-sm font-normal text-gray-900 bg-white border border-gray-300 rounded px-2 py-1 outline-none cursor-pointer appearance-none transition-all enabled:hover:border-gray-400"
                     >
                         {/* Proprietário e admin (e o desenvolvedor) podem promover a proprietário — decisão do usuário,
                             12/11/2026; é o que a RLS (`is_org_manager`) já permitia. Quem JÁ é proprietário sempre tem a
@@ -1333,7 +1333,7 @@ const OrganizationUsers: React.FC<OrganizationUsersProps> = ({
                             placeholder="Buscar módulo ou área..."
                             value={permissionsSearch}
                             onChange={(e) => setPermissionsSearch(e.target.value)}
-                            className="w-full h-9 pl-9 pr-4 bg-white border border-gray-200 rounded-[6px] text-sm font-medium focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500 outline-none transition-all"
+                            className="w-full h-9 pl-9 pr-4 bg-white border border-gray-300 rounded-[6px] text-sm font-medium focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500 outline-none transition-all enabled:hover:border-gray-400"
                         />
                     </div>
                 </div>
@@ -1515,7 +1515,7 @@ const OrganizationUsers: React.FC<OrganizationUsersProps> = ({
                                 placeholder="Buscar por nome, e-mail ou código..."
                                 value={memberSearch}
                                 onChange={(e) => setMemberSearch(e.target.value)}
-                                className="w-full h-9 pl-9 pr-4 bg-white border border-gray-200 rounded-[6px] text-sm font-medium focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500 outline-none transition-all"
+                                className="w-full h-9 pl-9 pr-4 bg-white border border-gray-300 rounded-[6px] text-sm font-medium focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500 outline-none transition-all enabled:hover:border-gray-400"
                             />
                         </div>
                         <AgruparControles
@@ -1837,17 +1837,17 @@ const OrganizationUsers: React.FC<OrganizationUsersProps> = ({
                             <div>
                                 <label className="block text-xs font-semibold text-slate-500 mb-1">Nome</label>
                                 <input type="text" required value={editMemberName} onChange={(e) => setEditMemberName(e.target.value)}
-                                    className="w-full px-3 h-9 text-sm border border-gray-300 rounded-[6px] outline-none focus:ring-2 focus:ring-blue-500" />
+                                    className="w-full px-3 h-9 text-sm border border-gray-300 rounded-[6px] outline-none focus:ring-2 focus:ring-blue-500 bg-white enabled:hover:border-gray-400" />
                             </div>
                             <div>
                                 <label className="block text-xs font-semibold text-slate-500 mb-1">E-mail</label>
                                 <input type="email" required value={editMemberEmail} onChange={(e) => setEditMemberEmail(e.target.value)}
-                                    className="w-full px-3 h-9 text-sm border border-gray-300 rounded-[6px] outline-none focus:ring-2 focus:ring-blue-500" />
+                                    className="w-full px-3 h-9 text-sm border border-gray-300 rounded-[6px] outline-none focus:ring-2 focus:ring-blue-500 bg-white enabled:hover:border-gray-400" />
                             </div>
                             <div>
                                 <label className="block text-xs font-semibold text-slate-500 mb-1">Função</label>
                                 <select value={editMemberRole} onChange={(e) => setEditMemberRole(e.target.value as OrganizationRole)}
-                                    className="w-full px-3 h-9 text-sm border border-gray-300 rounded-[6px] outline-none focus:ring-2 focus:ring-blue-500">
+                                    className="w-full px-3 h-9 text-sm border border-gray-300 rounded-[6px] outline-none focus:ring-2 focus:ring-blue-500 bg-white enabled:hover:border-gray-400">
                                     <option value="admin">Administrador</option>
                                     <option value="member">Membro</option>
                                     <option value="viewer">Visualizador</option>
@@ -1881,12 +1881,12 @@ const OrganizationUsers: React.FC<OrganizationUsersProps> = ({
                                     <div className="space-y-1.5">
                                         <label className="text-xs font-semibold text-slate-500">Cargo</label>
                                         <input value={editCargo} onChange={e => setEditCargo(e.target.value)} placeholder="Ex.: Diretor de Engenharia"
-                                            className="w-full h-9 px-3 bg-white border border-gray-200 rounded-[6px] text-sm font-normal text-gray-900 focus:outline-none focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500" />
+                                            className="w-full h-9 px-3 bg-white border border-gray-300 rounded-[6px] text-sm font-normal text-gray-900 focus:outline-none focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500 enabled:hover:border-gray-400" />
                                     </div>
                                     <div className="space-y-1.5">
                                         <label className="text-xs font-semibold text-slate-500">Departamento</label>
                                         <select value={editDepartmentId} onChange={e => setEditDepartmentId(e.target.value)}
-                                            className="w-full h-9 px-3 bg-white border border-gray-200 rounded-[6px] text-sm font-normal text-gray-900 focus:outline-none focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500">
+                                            className="w-full h-9 px-3 bg-white border border-gray-300 rounded-[6px] text-sm font-normal text-gray-900 focus:outline-none focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500 enabled:hover:border-gray-400">
                                             <option value="">— Sem departamento —</option>
                                             {departamentosDaOrg.map(d => <option key={d.id} value={d.id}>{d.nome}{d.companyNome ? ` · ${d.companyNome}` : ''}</option>)}
                                         </select>
@@ -1894,12 +1894,12 @@ const OrganizationUsers: React.FC<OrganizationUsersProps> = ({
                                     <div className="space-y-1.5">
                                         <label className="text-xs font-semibold text-slate-500">Telefone</label>
                                         <input value={editPhone} onChange={e => setEditPhone(e.target.value)} placeholder="(35) 99999-0000"
-                                            className="w-full h-9 px-3 bg-white border border-gray-200 rounded-[6px] text-sm font-normal text-gray-900 focus:outline-none focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500" />
+                                            className="w-full h-9 px-3 bg-white border border-gray-300 rounded-[6px] text-sm font-normal text-gray-900 focus:outline-none focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500 enabled:hover:border-gray-400" />
                                     </div>
                                     <div className="space-y-1.5">
                                         <label className="text-xs font-semibold text-slate-500">Registro profissional (CREA/CAU/OAB)</label>
                                         <input value={editRegistro} onChange={e => setEditRegistro(e.target.value)} placeholder="Ex.: CREA-MG 123456/D"
-                                            className="w-full h-9 px-3 bg-white border border-gray-200 rounded-[6px] text-sm font-normal text-gray-900 focus:outline-none focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500" />
+                                            className="w-full h-9 px-3 bg-white border border-gray-300 rounded-[6px] text-sm font-normal text-gray-900 focus:outline-none focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500 enabled:hover:border-gray-400" />
                                     </div>
                                     <div className="space-y-1.5 col-span-2">
                                         <label className="text-xs font-semibold text-slate-500">Imagem da assinatura (PNG, JPG ou WebP, até 5 MB)</label>
@@ -2007,7 +2007,7 @@ const OrganizationUsers: React.FC<OrganizationUsersProps> = ({
                                             required
                                             value={newMemberName}
                                             onChange={(e) => setNewMemberName(e.target.value)}
-                                            className="w-full px-3 h-9 text-sm border border-gray-300 rounded-[6px] outline-none focus:ring-2 focus:ring-blue-500"
+                                            className="w-full px-3 h-9 text-sm border border-gray-300 rounded-[6px] outline-none focus:ring-2 focus:ring-blue-500 bg-white enabled:hover:border-gray-400"
                                             placeholder="Nome"
                                         />
                                     </div>
@@ -2018,7 +2018,7 @@ const OrganizationUsers: React.FC<OrganizationUsersProps> = ({
                                             required
                                             value={newMemberEmail}
                                             onChange={(e) => setNewMemberEmail(e.target.value)}
-                                            className="w-full px-3 h-9 text-sm border border-gray-300 rounded-[6px] outline-none focus:ring-2 focus:ring-blue-500"
+                                            className="w-full px-3 h-9 text-sm border border-gray-300 rounded-[6px] outline-none focus:ring-2 focus:ring-blue-500 bg-white enabled:hover:border-gray-400"
                                             placeholder="email@empresa.com"
                                         />
                                         {colaboradorEscolhido && !colaboradorEscolhido.email && (
@@ -2031,7 +2031,7 @@ const OrganizationUsers: React.FC<OrganizationUsersProps> = ({
                                     <div>
                                         <label className="block text-xs font-semibold text-slate-500 mb-1">Função Base</label>
                                         <select value={newMemberRole} onChange={(e) => handleRoleChangeWithDefaults(e.target.value as OrganizationRole)}
-                                            className="w-full px-3 h-9 text-sm border border-gray-300 rounded-[6px] outline-none focus:ring-2 focus:ring-blue-500">
+                                            className="w-full px-3 h-9 text-sm border border-gray-300 rounded-[6px] outline-none focus:ring-2 focus:ring-blue-500 bg-white enabled:hover:border-gray-400">
                                             <option value="member">Membro</option>
                                             <option value="admin">Administrador</option>
                                             <option value="viewer">Visualizador</option>
@@ -2040,7 +2040,7 @@ const OrganizationUsers: React.FC<OrganizationUsersProps> = ({
                                     <div>
                                         <label className="block text-xs font-semibold text-slate-500 mb-1">Cargo Template (Opcional)</label>
                                         <select value={newMemberCustomRoleId} onChange={(e) => handleCustomRoleSelect(e.target.value)}
-                                            className="w-full px-3 h-9 text-sm border border-gray-300 rounded-[6px] outline-none focus:ring-2 focus:ring-blue-500">
+                                            className="w-full px-3 h-9 text-sm border border-gray-300 rounded-[6px] outline-none focus:ring-2 focus:ring-blue-500 bg-white enabled:hover:border-gray-400">
                                             <option value="">Nenhum (Usar Permissões Customizadas)</option>
                                             {customRoles.map(role => (
                                                 <option key={role.id} value={role.id}>{role.name}</option>
@@ -2151,7 +2151,7 @@ const OrganizationUsers: React.FC<OrganizationUsersProps> = ({
                                         required
                                         value={roleFormData.name}
                                         onChange={(e) => setRoleFormData(prev => ({ ...prev, name: e.target.value }))}
-                                        className="w-full px-3 h-9 text-sm border border-gray-300 rounded-[6px] outline-none focus:ring-2 focus:ring-blue-500"
+                                        className="w-full px-3 h-9 text-sm border border-gray-300 rounded-[6px] outline-none focus:ring-2 focus:ring-blue-500 bg-white enabled:hover:border-gray-400"
                                         placeholder="Ex: Engenheiro Junior"
                                     />
                                 </div>

@@ -38,7 +38,7 @@ export const MOTIVO_LIGAR_USO_ANTES = 'Ligue antes "Usar o WhatsApp do ÒPURA ne
 const ROTULO_USO = 'Usar o WhatsApp do ÒPURA nesta organização';
 const ROTULO_AUTO = 'Enviar o pedido automaticamente ao marcar Enviado';
 
-const CAMPO = 'w-full px-3 h-9 bg-gray-50 border border-gray-200 rounded-[6px] text-sm text-gray-900 placeholder:text-gray-400 focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500 outline-none transition-all';
+const CAMPO = 'w-full px-3 h-9 bg-white border border-gray-300 rounded-[6px] text-sm text-gray-900 placeholder:text-gray-400 focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500 outline-none transition-all enabled:hover:border-gray-400';
 const ROTULO = 'block text-xs font-semibold text-slate-500';
 const BOTAO_SECUNDARIO = 'flex items-center gap-1.5 h-9 px-3.5 bg-white border border-gray-200 text-gray-700 rounded-[6px] hover:bg-gray-50 font-medium text-[13px] transition-all active:scale-95 disabled:opacity-50 disabled:cursor-not-allowed';
 const BOTAO_PRIMARIO = 'flex items-center gap-1.5 h-9 px-3.5 bg-blue-600 text-white rounded-[6px] hover:bg-blue-700 font-medium text-[13px] transition-all active:scale-95 disabled:opacity-50 disabled:cursor-not-allowed';

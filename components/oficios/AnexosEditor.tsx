@@ -135,7 +135,7 @@ export default function AnexosEditor({ anexos, onChange, organizationId, categor
                     <div className="flex items-center gap-2 flex-1 min-w-[260px]">
                         <input value={descrito} onChange={e => setDescrito(e.target.value)} onKeyDown={e => { if (e.key === 'Enter') { e.preventDefault(); adicionarDescrito(); } }}
                             placeholder='Ou descreva: "ART nº 1234567"'
-                            className="flex-1 h-9 px-3 bg-white border border-gray-200 rounded-[6px] text-sm focus:outline-none focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500" />
+                            className="flex-1 h-9 px-3 bg-white border border-gray-300 rounded-[6px] text-sm focus:outline-none focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500 enabled:hover:border-gray-400" />
                         <button type="button" onClick={adicionarDescrito} disabled={!descrito.trim()} title={!descrito.trim() ? 'Digite o nome do anexo' : undefined}
                             className="flex items-center gap-1.5 h-9 px-3 bg-white border border-gray-200 text-gray-700 rounded-[6px] hover:bg-gray-50 font-medium text-[13px] disabled:opacity-50 disabled:cursor-not-allowed">
                             <Plus className="w-[15px] h-[15px]" /> Adicionar
@@ -153,7 +153,7 @@ export default function AnexosEditor({ anexos, onChange, organizationId, categor
                     <div className="relative">
                         <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-gray-400" />
                         <input autoFocus value={busca} onChange={e => setBusca(e.target.value)} placeholder="Buscar pelo nome do documento..."
-                            className="w-full h-9 pl-9 pr-4 bg-white border border-gray-200 rounded-[6px] text-sm font-medium focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500 outline-none" />
+                            className="w-full h-9 pl-9 pr-4 bg-white border border-gray-300 rounded-[6px] text-sm font-medium focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500 outline-none enabled:hover:border-gray-400" />
                     </div>
                     {buscando ? (
                         <div className="text-center py-12 text-gray-500"><Loader2 className="w-6 h-6 animate-spin mx-auto mb-2" /><p className="text-sm">Buscando…</p></div>

@@ -48,7 +48,7 @@ export default function EscolherModeloSheet({ open, onClose, modelos: todos, nom
                     <div className="relative">
                         <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-gray-400" />
                         <input autoFocus value={busca} onChange={e => setBusca(e.target.value)} placeholder="Buscar modelo..."
-                            className="w-full h-9 pl-9 pr-4 bg-white border border-gray-200 rounded-[6px] text-sm font-medium focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500 outline-none" />
+                            className="w-full h-9 pl-9 pr-4 bg-white border border-gray-300 rounded-[6px] text-sm font-medium focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500 outline-none enabled:hover:border-gray-400" />
                     </div>
                 )}
                 {filtrados.length === 0 ? (

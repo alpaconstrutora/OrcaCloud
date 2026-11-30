@@ -126,7 +126,7 @@ const ServicesPipelineConfigModal: React.FC<Props> = ({ organizationId, onClose,
                 <input
                   value={r.label}
                   onChange={e => updateRow(r.stage, { label: e.target.value })}
-                  className="flex-1 rounded-[6px] border border-gray-300 dark:border-gray-600 bg-white dark:bg-gray-700 px-3 py-1.5 text-sm font-medium text-gray-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-blue-500"
+                  className="flex-1 rounded-[6px] border border-gray-300 dark:border-gray-600 bg-white dark:bg-gray-700 px-3 py-1.5 text-sm font-medium text-gray-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-blue-500 enabled:hover:border-gray-400"
                 />
                 <span className="text-xs font-normal text-gray-400 w-16 text-right">{r.stage}</span>
               </div>
@@ -140,7 +140,7 @@ const ServicesPipelineConfigModal: React.FC<Props> = ({ organizationId, onClose,
                       value={s}
                       onChange={e => setSubStatus(r.stage, idx, e.target.value)}
                       placeholder="Ex: 1º contato, Em análise…"
-                      className="flex-1 rounded-[6px] border border-gray-200 dark:border-gray-600 bg-white dark:bg-gray-700 px-2.5 py-1 text-form-input text-gray-700 dark:text-gray-200 focus:outline-none focus:ring-1 focus:ring-blue-400"
+                      className="flex-1 rounded-[6px] border border-gray-300 dark:border-gray-600 bg-white dark:bg-gray-700 px-2.5 py-1 text-form-input text-gray-700 dark:text-gray-200 focus:outline-none focus:ring-1 focus:ring-blue-400 enabled:hover:border-gray-400"
                     />
                     <ActionIconButton kind="delete" size="sm" onClick={() => removeSubStatus(r.stage, idx)} />
                   </div>

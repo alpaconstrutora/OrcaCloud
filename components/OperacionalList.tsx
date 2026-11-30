@@ -385,7 +385,7 @@ const OperacionalList: React.FC<Props> = ({ projectId, orgId, onViewDetail, onCr
             placeholder="Buscar por código ou título..."
             value={search}
             onChange={e => setSearch(e.target.value)}
-            className="w-full h-9 pl-9 pr-4 bg-white border border-gray-200 rounded-[6px] text-sm font-medium focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500 outline-none transition-all"
+            className="w-full h-9 pl-9 pr-4 bg-white border border-gray-300 rounded-[6px] text-sm font-medium focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500 outline-none transition-all enabled:hover:border-gray-400"
           />
         </div>
 
@@ -394,7 +394,7 @@ const OperacionalList: React.FC<Props> = ({ projectId, orgId, onViewDetail, onCr
             <select
               value={phaseFilter}
               onChange={e => setPhaseFilter(e.target.value)}
-              className="h-9 px-3 bg-white border border-gray-200 rounded-[6px] text-sm font-medium text-gray-700 focus:outline-none focus:border-blue-500 shadow-sm"
+              className="h-9 px-3 bg-white border border-gray-300 rounded-[6px] text-sm font-medium text-gray-700 focus:outline-none focus:border-blue-500 shadow-sm enabled:hover:border-gray-400"
             >
               <option value="all">Todas as etapas</option>
               {phases.map(p => <option key={p} value={p}>{p}</option>)}

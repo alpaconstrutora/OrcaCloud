@@ -67,7 +67,7 @@ const SEVERITY_OPTIONS = [
   { value: 'major',    label: 'Grave' },
 ] as const
 
-const inputCls = 'w-full px-3 h-9 bg-white border border-slate-200 rounded-[6px] text-sm font-medium text-slate-900 focus:outline-none focus:border-blue-400 transition-colors'
+const inputCls = 'w-full px-3 h-9 bg-white border border-gray-300 rounded-[6px] text-sm font-medium text-slate-900 focus:outline-none focus:border-blue-400 transition-colors enabled:hover:border-gray-400'
 
 // ── Inline editable item row ──────────────────────────────────────────────────
 const ItemRow: React.FC<{
@@ -370,14 +370,14 @@ const TemplateCard: React.FC<{
                 value={draftName}
                 onChange={e => setDraftName(e.target.value)}
                 autoFocus
-                className="flex-1 px-2 py-1 border border-blue-300 rounded-lg text-sm font-bold focus:outline-none"
+                className="flex-1 px-2 py-1 border border-blue-300 rounded-lg text-sm font-bold focus:outline-none bg-white"
               />
               <input
                 type="text"
                 value={draftServiceType}
                 onChange={e => setDraftServiceType(e.target.value)}
                 placeholder="Tipo de serviço"
-                className="w-32 px-2 py-1 border border-blue-300 rounded-lg text-sm focus:outline-none"
+                className="w-32 px-2 py-1 border border-blue-300 rounded-lg text-sm focus:outline-none bg-white"
               />
               <button onClick={handleSaveName} className="p-1 text-blue-600 hover:bg-blue-50 rounded-lg">
                 <Check className="w-4 h-4" />

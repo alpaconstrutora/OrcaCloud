@@ -756,7 +756,7 @@ const ProServicoView: React.FC<ProServicoViewProps> = ({
               type="datetime-local"
               value={dataAgendamento}
               onChange={(e) => setDataAgendamento(e.target.value)}
-              className="w-full h-11 bg-white border border-slate-300 rounded-[6px] px-3 text-form-input text-slate-900 placeholder:text-slate-400 outline-none focus:border-blue-600 focus:ring-blue-600"
+              className="w-full h-11 bg-white border border-gray-300 rounded-[6px] px-3 text-form-input text-slate-900 placeholder:text-slate-400 outline-none focus:border-blue-600 focus:ring-blue-600 enabled:hover:border-gray-400"
             />
           </div>
           <button
@@ -909,7 +909,7 @@ const ProServicoView: React.FC<ProServicoViewProps> = ({
               aria-label="Nome de quem está assinando"
               value={assinaturaNome}
               onChange={(e) => setAssinaturaNome(e.target.value)}
-              className="w-full h-11 bg-white border border-slate-300 rounded-[6px] px-3 text-form-input text-slate-900 placeholder:text-slate-400 outline-none focus:border-blue-600 focus:ring-blue-600"
+              className="w-full h-11 bg-white border border-gray-300 rounded-[6px] px-3 text-form-input text-slate-900 placeholder:text-slate-400 outline-none focus:border-blue-600 focus:ring-blue-600 enabled:hover:border-gray-400"
             />
 
             <canvas
@@ -1016,7 +1016,7 @@ const ProServicoView: React.FC<ProServicoViewProps> = ({
                 id="recorrencia-meses"
                 value={recorrenciaMeses}
                 onChange={(e) => setRecorrenciaMeses(e.target.value)}
-                className="w-full h-11 bg-white border border-slate-300 rounded-[6px] px-3 text-form-input text-slate-900 outline-none focus:border-blue-600 focus:ring-blue-600 mt-1"
+                className="w-full h-11 bg-white border border-gray-300 rounded-[6px] px-3 text-form-input text-slate-900 outline-none focus:border-blue-600 focus:ring-blue-600 mt-1 enabled:hover:border-gray-400"
               >
                 <option value="">Não programar recorrência</option>
                 <option value="1">Daqui a 1 mês (Mensal)</option>
@@ -1133,7 +1133,7 @@ const ProServicoView: React.FC<ProServicoViewProps> = ({
                     value={dataRecebimento}
                     max={hojeISODate()}
                     onChange={(e) => setDataRecebimento(e.target.value)}
-                    className="w-full h-11 bg-white border border-slate-300 rounded-[6px] px-3 text-sm text-slate-900 outline-none focus:border-blue-600"
+                    className="w-full h-11 bg-white border border-gray-300 rounded-[6px] px-3 text-sm text-slate-900 outline-none focus:border-blue-600 enabled:hover:border-gray-400"
                   />
                 </div>
                 <div className="grid grid-cols-2 gap-2">

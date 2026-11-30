@@ -311,7 +311,7 @@ const PainelEstresse: React.FC<{
                             id={`estresse-${f.chave}`} type="number" inputMode="decimal" min={0} max={100} step={1}
                             value={campos[f.chave]} onChange={e => onCampo(f.chave, e.target.value)}
                             disabled={!!motivos[f.chave]} aria-describedby={motivos[f.chave] ? `estresse-${f.chave}-motivo` : undefined}
-                            className={`w-28 h-9 px-3 bg-white border rounded-[6px] text-sm font-normal text-gray-900 outline-none focus:ring-2 transition-all disabled:bg-gray-50 disabled:cursor-not-allowed ${A.campo}`}
+                            className={`w-28 h-9 px-3 bg-white border rounded-[6px] text-sm font-normal text-gray-900 outline-none focus:ring-2 transition-all disabled:bg-gray-50 disabled:cursor-not-allowed ${A.campo} border-gray-300 enabled:hover:border-gray-400`}
                         />
                         {motivos[f.chave] && <p id={`estresse-${f.chave}-motivo`} className={`text-xs ${A.dica}`}>{motivos[f.chave]}</p>}
                     </div>

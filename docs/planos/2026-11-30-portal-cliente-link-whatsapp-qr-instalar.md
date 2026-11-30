@@ -118,22 +118,22 @@ O resultado decide o caminho do iPhone, que fica anotado no plano. Se o iPhone u
   - um script novo que confere o `<link rel="manifest">` do portal e a ausência da troca na prévia.
 - A parte 3 só fecha com o teste do usuário em Android e iPhone reais.
 
-## Estado
-- **Parte 1 (WhatsApp)** — implementada no PR 1 (frente `portal-cliente-link-whatsapp`).
-  - O nome do arquivo mudou de `utils/whatsapp.ts` para **`utils/linkWhatsApp.ts`**, porque já existem `utils/whatsappOpenwa.ts` e `utils/whatsappPedido.ts`, do envio automático.
-  - O botão é um `<a href>` (não `window.open`), para o teste ler o endereço.
-  - Local:
-    - `npm run typecheck` deu 0;
-    - `check-ui-standard` deu 0 em `ClientPortalLinkModal.tsx`;
-    - `vitest` passou em 6 arquivos (53 testes): `linkWhatsApp`, `ClientPortalLinkModalWhatsApp`, `docGenEnvio`, `proPainelResumo`, `PortalInvestidorContatoPrazoValidade` e `ClientPortalAjuda`.
-  - Falta a conferência em produção, logado.
-- **Parte 2 (QR code)** — implementada no PR 2 (frente `portal-cliente-link-qr`).
-  - Fica ao lado do "Enviar por WhatsApp". O QR é desenhado só quando o gestor pede e é redesenhado quando o link muda.
-  - Revogar tira o QR da janela.
-  - "Baixar imagem" salva `portal-<Nome_sanitizado>.png`.
-  - Local:
-    - `typecheck` deu 0;
-    - `check-ui-standard` deu 0;
-    - `ClientPortalLinkModalQr` passou (2 testes), junto com o do WhatsApp.
-  - Falta a conferência em produção, logado.
-- Parte 3 ainda não começada.
+## Estado (30/11/2026)
+- ✅ **Parte 1 — Enviar por WhatsApp:** no ar no **#870** (92ddd81). O domínio serve "Enviar por WhatsApp".
+  - O nome do arquivo mudou para **`utils/linkWhatsApp.ts`** (já existem `whatsappOpenwa.ts` e `whatsappPedido.ts`, do envio automático). As três cópias antigas delegam a ele.
+- ✅ **Parte 2 — QR code:** no ar no **#871** (d02aaad). O domínio serve "Baixar imagem".
+- ✅ **Parte 3 — Instalar no celular:** no ar no **#872** (4250266), mas ⏳ **falta o teste em aparelho real** (Android e iPhone), feito pelo usuário.
+  - **A prova em aparelho (3.0) não foi feita antes do código.** O desenho cobre as duas respostas possíveis:
+    - Android usa o manifest próprio e o link lembrado;
+    - iPhone fica **sem manifest**, e o ícone guarda o endereço com o link, sem depender do armazenamento.
+  - O teste real é o que fecha a parte.
+  - Defeito achado na prova do navegador: com o carregamento rodando duas vezes, a porta trocava "Este acesso expirou" por "Link inválido". Corrigido: "era lembrado?" é lido uma vez, na montagem.
+  - Prova em produção, `C:/tmp/pwtest/portal-cliente-celular/instalar.js` com `BASE=https://orcacloud.vercel.app`, TUDO OK:
+    - Android: o manifest é o `/portal-cliente.webmanifest` (`start_url=/portal-cliente?utm_source=pwa`) e abrir o link não grava nada;
+    - iPhone: a página fica sem manifest, mostra os passos do Safari e não grava nada;
+    - instalado: abre direto no portal do cliente lembrado e mostra "Esquecer este aparelho";
+    - link lembrado que o banco recusa: "Este acesso expirou", apaga a lembrança e o botão leva ao login.
+  - `casca.js` deu 1 falha, que aparece igual em produção sem a parte 3: o José Roberto hoje tem 5 abas no banco (saiu a Manutenção), e a lista local dizia 6. "Sem Mais" é o certo para 5 abas.
+- ⏳ **Pendente com o usuário:**
+  1. Instalar de verdade no Android e no iPhone: abrir pelo ícone, depois "Gerar novo link" no app e ver "Este acesso expirou".
+  2. Conferir o WhatsApp e o QR na janela, logado.

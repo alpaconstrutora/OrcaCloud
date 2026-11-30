@@ -48,6 +48,7 @@ import {
     planoComoSchedule as planoDaNegociacaoComoSchedule,
     atualizacaoDoContratoPeloPlano,
     replanejarSerie,
+    totalCalculadoDoContrato,
     type CamposDoPlano,
     type SerieAlvo,
     type SistemaAmortizacao,
@@ -81,7 +82,11 @@ import DealSignaturePanel from './DealSignaturePanel';
 import SituacaoDaVigencia, { SituacaoRenovacao } from './rentals/SituacaoDaVigencia';
 import RentalGuaranteePanel from './rentals/RentalGuaranteePanel';
 import DocumentVersionsPanel from './contracts/DocumentVersionsPanel';
-import CreditAnalysisPanel from './CreditAnalysisPanel';
+import CreditAnalysisPanel, { ROTULO_DO_RESULTADO_DE_CREDITO } from './CreditAnalysisPanel';
+import type { CreditResult } from '../services/creditAnalysisService';
+import TabsBar, { type TabsBarItem } from './ui/TabsBar';
+import SecaoTitulo from './ui/SecaoTitulo';
+import ResumoDoEscopo from './ui/ResumoDoEscopo';
 import { useConfirm } from './ui/confirm';
 import { useStore } from '../store/useStore';
 import { deveReterIrrfLocacao } from '../utils/retencaoIrrfLocacao';
@@ -768,6 +773,14 @@ const DealModal: React.FC<DealModalProps> = ({ isOpen, onClose, initialData, onS
     const [activeTab, setActiveTab] = useState<TabId>((initialTab as TabId) || 'cliente');
     // Sub-aba de "Contrato e Assinatura" (só locação com contrato gerado).
     const [contratoSubTab, setContratoSubTab] = useState<'dados' | 'documentos'>('dados');
+    // Sub-abas da aba Financeiro (30/11/2026 — docs/planos/2026-11-30-negociacao-
+    // financeiro-subabas.md): condições, plano e análise de crédito eram uma
+    // página só, com tributos e crédito embaixo da tabela do plano (§6.14).
+    const [financeiroSubTab, setFinanceiroSubTab] = useState<'condicoes' | 'plano' | 'credito'>('condicoes');
+    // Status da análise de crédito, para o rótulo da sub-aba (o painel avisa ao ler e ao salvar).
+    const [resultadoDoCredito, setResultadoDoCredito] = useState<CreditResult | null>(null);
+    // "Digitar outro valor" no Valor Total do Contrato calculado (item 3 do plano).
+    const [digitandoTotal, setDigitandoTotal] = useState(false);
     // Contrato já renovado: os campos de vigência daqui viram o período ORIGINAL
     // (a vigência atual é a da renovação). Pedido de 25/11/2026: o CTL-006 mostrava
     // "Fim da Vigência 22/03/2019" logo abaixo de "Vigência até 22/09/2021".
@@ -821,6 +834,9 @@ const DealModal: React.FC<DealModalProps> = ({ isOpen, onClose, initialData, onS
             // 'contrato'); sem isso o modal sempre voltava para 'cliente'.
             setActiveTab((initialTab as TabId) || 'cliente');
             setContratoSubTab('dados');
+            setFinanceiroSubTab('condicoes');
+            setResultadoDoCredito(null);
+            setDigitandoTotal(false);
             setRenovacaoDoContrato(null);
             const inicial: Partial<PropertyDeal> = {
                 type: defaultType || 'SALE',
@@ -2062,6 +2078,53 @@ const DealModal: React.FC<DealModalProps> = ({ isOpen, onClose, initialData, onS
     }, [isOpen, formData.type, formData.contract_total_value, unitsTotal]);
 
     /**
+     * Valor Total do Contrato CALCULADO, com opção de digitar (30/11/2026 —
+     * docs/planos/2026-11-30-negociacao-financeiro-subabas.md, item 3). A conta
+     * mora em `totalCalculadoDoContrato` (testada). Sem coluna nova: gravado igual
+     * ao calculado = automático; diferente = digitado, e o digitado não se toca.
+     */
+    const totalCalculado = useMemo(() => totalCalculadoDoContrato({
+        tipo: formData.type,
+        somaDasUnidades: unitsTotal,
+        seriePrincipal: seriePrincipal ? { parcelas: seriePrincipal.parcelas, subtotal: seriePrincipal.subtotal } : null,
+        totalDoPlano: seriesDaTabela.reduce((t, s) => t + s.subtotal, 0),
+        jurosNoPlano,
+        precoSemJurosGravado: formData.price_before_interest,
+    }), [formData.type, unitsTotal, seriePrincipal, seriesDaTabela, jurosNoPlano, formData.price_before_interest]);
+    const totalGravado = Number(formData.contract_total_value) || 0;
+    const totalEhDigitado = !!totalCalculado && totalGravado > 0 && Math.abs(totalGravado - totalCalculado.valor) >= 0.01;
+
+    /**
+     * Automático acompanha a conta: mudou o valor da unidade ou o nº de parcelas e
+     * o total gravado era o calculado de antes → passa a ser o calculado de agora.
+     * Só dentro da mesma negociação aberta (a 1ª leitura só registra) — abrir não
+     * muda o total. Sem pendência, foi o próprio sistema (plano lido do cofre):
+     * `ajustarDoSistema`, para não acusar "alterações não salvas".
+     */
+    const calculadoAnteriorRef = useRef<{ chave: string; valor: number | null } | null>(null);
+    useEffect(() => {
+        if (!isOpen) { calculadoAnteriorRef.current = null; return; }
+        const chave = String(formData.id ?? 'nova');
+        const agora = totalCalculado?.valor ?? null;
+        const antes = calculadoAnteriorRef.current;
+        calculadoAnteriorRef.current = { chave, valor: agora };
+        const gravado = Number(formData.contract_total_value) || 0;
+        // Total vazio com cálculo possível (ex.: locação com série e total nunca
+        // gravado): passa a valer o calculado, que é o que o campo mostra.
+        if (agora != null && gravado <= 0) {
+            const preencher = (d: Partial<PropertyDeal>) => ((Number(d.contract_total_value) || 0) > 0 ? d : { ...d, contract_total_value: agora });
+            if (dirty) setFormData(preencher); else ajustarDoSistema(preencher);
+            return;
+        }
+        if (!antes || antes.chave !== chave || antes.valor == null || agora == null) return;
+        if (Math.abs(antes.valor - agora) < 0.005) return;
+        if (Math.abs(gravado - antes.valor) >= 0.01) return;
+        const acompanhar = (d: Partial<PropertyDeal>) => ({ ...d, contract_total_value: agora });
+        if (dirty) setFormData(acompanhar); else ajustarDoSistema(acompanhar);
+        // eslint-disable-next-line react-hooks/exhaustive-deps
+    }, [isOpen, formData.id, totalCalculado?.valor]);
+
+    /**
      * Conferência do plano com o Plano de vendas (venda com UM plano ativo e
      * série principal). O SERVIDOR decide (`fn_validate_sales_simulation`) —
      * mesmos campos da Simulação do corretor: entrada %, nº e valor da série,
@@ -2692,7 +2755,7 @@ const DealModal: React.FC<DealModalProps> = ({ isOpen, onClose, initialData, onS
                 setGenerateResult({
                     ok: false,
                     msg: 'Contrato de venda cobra pelo Plano de Pagamento, e ele está vazio. '
-                        + 'Monte o plano na aba Financeiro (Adicionar pagamento) e gere de novo.',
+                        + 'Monte o plano em Financeiro › Plano de pagamento (Adicionar pagamento) e gere de novo.',
                 });
                 return;
             }
@@ -3840,26 +3903,54 @@ const DealModal: React.FC<DealModalProps> = ({ isOpen, onClose, initialData, onS
                     {/* ══════════════════════════════════════════
                         ABA 3 — FORMA DE PAGAMENTO
                     ══════════════════════════════════════════ */}
-                    {activeTab === 'pagamento' && (
+                    {activeTab === 'pagamento' && (() => {
+                        /* Sub-abas (30/11/2026 — docs/planos/2026-11-30-negociacao-financeiro-subabas.md):
+                           Condições · Plano de pagamento · Análise de crédito. Antes era uma página só,
+                           com campos de assuntos diferentes lado a lado e tributos + crédito embaixo da
+                           tabela do plano (§6.14). Os painéis ficam montados (`hidden` nos inativos):
+                           trocar de sub-aba não perde o que está sendo editado no plano, e o status da
+                           análise de crédito chega ao rótulo. */
+                        const temCredito = !!(formData.id && (formData.organization_id || organizationId));
+                        const subAbas: TabsBarItem<'condicoes' | 'plano' | 'credito'>[] = [
+                            { id: 'condicoes', label: 'Condições' },
+                            ...(usaTrioFinanceiro ? [{ id: 'plano' as const, label: 'Plano de pagamento' }] : []),
+                            ...(temCredito ? [{
+                                id: 'credito' as const,
+                                label: 'Análise de crédito',
+                                badge: resultadoDoCredito ? ROTULO_DO_RESULTADO_DE_CREDITO[resultadoDoCredito] : undefined,
+                                badgeTom: resultadoDoCredito === 'REPROVADO' ? 'alerta' as const : undefined,
+                            }] : []),
+                        ];
+                        const comSubAbas = subAbas.length > 1;
+                        const subAtiva = subAbas.some(t => t.id === financeiroSubTab) ? financeiroSubTab : 'condicoes';
+                        const painel = (id: typeof subAtiva, rotulo: string) => (comSubAbas
+                            ? { role: 'tabpanel' as const, 'aria-label': rotulo, hidden: subAtiva !== id }
+                            : {});
+                        const totalDoPlanoNaTela = seriesDaTabela.reduce((t, s) => t + s.subtotal, 0);
+                        return (
                         <div className="space-y-6">
-                            {/* Campos compactos (não precisam de tela cheia) — Tipo, Valor, Datas,
-                                Forma de Pagamento, Entrada. Nº Parcelas mudou para dentro do modal
-                                de Gerar Parcelas (junto com Tipo de Pagamento). O Plano de Pagamento
-                                (abaixo, fora deste container) usa a largura toda: cada parcela +
-                                desconto cabe numa linha só. 4xl (896px), não 3xl: a tabela do
-                                Plano de pagamento tem 7 colunas e em 768px cortava Vencimento
-                                e Ações.
-                                11/10/2026: sem teto — a aba ocupa a largura toda (pedido do
-                                usuário); os campos curtos dividem a linha (§30) em vez de esticar. */}
-                            <div className="space-y-6">
-                                <div className="flex items-center gap-2 border-b border-gray-100 pb-3">
-                                    <DollarSign className="w-4 h-4 text-blue-600" />
-                                    <h3 className="text-sm font-semibold text-gray-900">
-                                        {formData.type === 'SALE' ? 'Condições de Venda' :
-                                            formData.type === 'RENTAL' ? 'Condições de Aluguel' : 'Condições do Acordo'}
-                                    </h3>
-                                </div>
+                            {comSubAbas && (
+                                <TabsBar nivel={2} rotulo="Seções do Financeiro" tabs={subAbas} value={subAtiva} onChange={setFinanceiroSubTab}>
+                                    {/* Resumo à direita, nas três sub-abas (§19.1.1): o total e o plano
+                                        ficam em sub-abas diferentes, e o "excede/faltam" não pode sumir. */}
+                                    {usaTrioFinanceiro && totalGravado > 0 && (
+                                        <ResumoDoEscopo
+                                            data-testid="financeiro-resumo"
+                                            partes={[
+                                                { valor: fmtMoeda(totalGravado), rotulo: 'total do contrato' },
+                                                ...(linhasDoPlano.length > 0 ? [{ valor: fmtMoeda(totalDoPlanoNaTela), rotulo: 'no plano' }] : []),
+                                            ]}
+                                            aviso={linhasDoPlano.length > 0 && Math.abs(saldoPlano) >= 0.01
+                                                ? (saldoPlano > 0 ? `faltam ${fmtMoeda(saldoPlano)}` : `excede em ${fmtMoeda(-saldoPlano)}`)
+                                                : undefined}
+                                        />
+                                    )}
+                                </TabsBar>
+                            )}
 
+                            {/* ── CONDIÇÕES ── três seções por assunto (§30): valor; locador e
+                                tributos; classificação financeira. */}
+                            <div {...painel('condicoes', 'Condições')} className="space-y-8">
                                 {/* Tipo */}
                                 <div className={`flex items-center bg-white p-1 rounded-[10px] border border-gray-200 shadow-sm gap-1 w-fit ${(initialData?.type || defaultType) ? 'hidden' : ''}`}>
                                     {(['SALE', 'RENTAL', 'SERVICE'] as const).map((t) => (
@@ -3874,11 +3965,8 @@ const DealModal: React.FC<DealModalProps> = ({ isOpen, onClose, initialData, onS
                                     ))}
                                 </div>
 
-                                {/* Linha de cima (11/10/2026, "muito espaço perdido"): composição à
-                                    esquerda; à direita, os campos curtos numa grade 2×N — Valor Total |
-                                    Forma, Datas, Centro de Custo | Plano de Contas. Antes cada um ocupava
-                                    uma faixa de 1.276px, e o Valor Total ficava sozinho numa linha. Abaixo,
-                                    "Montar plano" e o Plano de pagamento na largura toda: condições → plano. */}
+                                <div className="space-y-4">
+                                <SecaoTitulo icon={DollarSign} titulo={formData.type === 'RENTAL' ? 'Valor do aluguel' : 'Valor'} />
                                 <div className="grid grid-cols-1 xl:grid-cols-12 gap-x-8 gap-y-6 items-start">
                                 <div className="xl:col-span-5 min-w-0">
                                 {/* Composição do valor — o valor de cada unidade e a soma. Estava na
@@ -3943,50 +4031,73 @@ const DealModal: React.FC<DealModalProps> = ({ isOpen, onClose, initialData, onS
                                 </div>
                                 </div>
                                 <div className="xl:col-span-7 min-w-0 grid grid-cols-2 gap-x-6 gap-y-4">
-                                {/* Valor Total do Contrato — o alvo que o Plano de Pagamento
-                                    precisa fechar. Nasce da composição das unidades (efeito
-                                    acima) e continua editável: o fechamento negociado pode
-                                    divergir da soma de tabela. */}
-                                {usaTrioFinanceiro && (
+                                {/* Valor Total do Contrato — o alvo que o Plano de Pagamento precisa
+                                    fechar. CALCULADO, com opção de digitar (30/11/2026, item 3 de
+                                    docs/planos/2026-11-30-negociacao-financeiro-subabas.md): locação =
+                                    mensal × nº de parcelas da série; venda = soma das unidades (+ juros).
+                                    Automático é só leitura, com a conta embaixo; "Digitar outro valor"
+                                    libera o campo, e o digitado mostra o calculado ao lado para voltar.
+                                    Substitui o aviso âmbar "a composição das unidades soma…". */}
+                                {usaTrioFinanceiro && (() => {
+                                    const editavel = !totalCalculado || totalEhDigitado || digitandoTotal;
+                                    return (
                                     <div className="space-y-1.5">
-                                        <label htmlFor="deal-valor-total" className="text-xs font-semibold text-slate-500">Valor Total do Contrato</label>
+                                        <label htmlFor="deal-valor-total" className="block text-xs font-semibold text-slate-500">Valor Total do Contrato</label>
                                         <div className="relative">
                                             <span aria-hidden="true" className="absolute left-3 top-1/2 -translate-y-1/2 text-sm font-normal text-gray-500">R$</span>
                                             <MoneyCentsInput
                                                 id="deal-valor-total"
-                                                value={formData.contract_total_value ?? ''}
+                                                readOnly={!editavel}
+                                                value={editavel || !totalCalculado ? (formData.contract_total_value ?? '') : totalCalculado.valor}
                                                 onChange={(v) => setFormData(prev => ({
                                                     ...prev,
                                                     // À mão: com juros, o preço sem juros gravado deixa de valer
                                                     // e o total digitado vira a base da próxima montagem.
                                                     ...editarValorTotal(prev, v === '' ? undefined : Number(v)),
                                                 }))}
-                                                className="w-full h-9 pl-9 pr-3 bg-white border border-gray-300 rounded-[6px] text-sm font-medium text-gray-700 focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500 outline-none transition-all enabled:hover:border-gray-400"
+                                                onBlur={() => { if (!totalEhDigitado) setDigitandoTotal(false); }}
+                                                className="w-full h-9 pl-9 pr-3 bg-white read-only:bg-gray-50 border border-gray-300 rounded-[6px] text-sm font-medium text-gray-900 focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500 outline-none transition-all enabled:hover:border-gray-400"
                                                 placeholder="0,00"
                                             />
                                         </div>
-                                        {/* Venda com juros: o total = soma das unidades + juros do plano.
-                                            Essa diferença é esperada e sai em linha neutra; qualquer
-                                            outra continua no aviso âmbar.
-                                            Só venda: em locação a composição é o valor MENSAL e o total
-                                            é mensal × nº de meses — compará-los acusava diferença em todo
-                                            aluguel (mesma razão do efeito que semeia o total). Quem confere
-                                            o total da locação é o "Plano fechado" do plano de pagamento. */}
-                                        {ehVenda && unitsTotal > 0 &&Math.abs((Number(formData.contract_total_value) || 0) - unitsTotal) >= 0.01 && (
-                                            formData.price_before_interest != null && jurosNoPlano > 0
-                                                && Math.abs((Number(formData.contract_total_value) || 0) - unitsTotal - jurosNoPlano) < 0.01
-                                                ? (
-                                                    <span className="block text-xs text-gray-500 px-1">
-                                                        Inclui juros de {fmtMoeda(jurosNoPlano)} sobre a soma das unidades ({fmtMoeda(unitsTotal)}).
-                                                    </span>
+                                        {totalCalculado && (
+                                            <p className="flex flex-wrap items-center gap-x-2 gap-y-0.5 px-1 text-xs text-gray-500">
+                                                {totalEhDigitado ? (
+                                                    <>
+                                                        <span>Digitado. Calculado: {fmtMoeda(totalCalculado.valor)} ({totalCalculado.conta})</span>
+                                                        <button
+                                                            type="button"
+                                                            onClick={() => {
+                                                                setFormData(prev => ({ ...prev, contract_total_value: totalCalculado.valor }));
+                                                                setDigitandoTotal(false);
+                                                            }}
+                                                            className="font-medium text-blue-700 hover:underline"
+                                                        >
+                                                            Usar o calculado
+                                                        </button>
+                                                    </>
                                                 ) : (
-                                                    <span className="block text-xs text-amber-600 px-1">
-                                                        A composição das unidades soma {fmtMoeda(unitsTotal)} — diferença de {fmtMoeda(Math.abs((Number(formData.contract_total_value) || 0) - unitsTotal))}.
-                                                    </span>
-                                                )
+                                                    <>
+                                                        <span>{totalCalculado.conta}</span>
+                                                        {!digitandoTotal && (
+                                                            <button
+                                                                type="button"
+                                                                onClick={() => {
+                                                                    setDigitandoTotal(true);
+                                                                    requestAnimationFrame(() => document.getElementById('deal-valor-total')?.focus());
+                                                                }}
+                                                                className="font-medium text-blue-700 hover:underline"
+                                                            >
+                                                                Digitar outro valor
+                                                            </button>
+                                                        )}
+                                                    </>
+                                                )}
+                                            </p>
                                         )}
                                     </div>
-                                )}
+                                    );
+                                })()}
 
                                 {/* Condição de pagamento — À vista / Parcelado / Financiamento…
                                     Era "Forma de Pagamento", o mesmo nome do campo PIX/TED/Dinheiro
@@ -4060,8 +4171,106 @@ const DealModal: React.FC<DealModalProps> = ({ isOpen, onClose, initialData, onS
                                         </div>
                                     </div>
                                     )}
+                                </div>
+                                </div>
+                                </div>
 
+                                {/* Locador ao lado dos tributos: é ele (pessoa física, com inquilino
+                                    pessoa jurídica) que faz a regra pedir a retenção de IRRF. */}
+                                {formData.type === 'RENTAL' && (
+                                <div className="space-y-4">
+                                    <SecaoTitulo icon={Percent} titulo="Locador e tributos" />
+                                    <div className="grid grid-cols-1 md:grid-cols-2 gap-x-6 gap-y-4 items-start">
+                                {/* Retenção na fonte (commercial_deals.tributos_retidos). Ao salvar,
+                                    taxPayableService.generateForDeal regera os tributos: o retido
+                                    nasce como "Retido pelo cliente" e a parcela passa a conciliar
+                                    pelo valor líquido (valor_esperado). Chaves = as da locação. */}
+                                {formData.type === 'RENTAL' && (
+                                    <div className="space-y-1.5">
+                                        <label className="text-xs font-semibold text-slate-500">Locador</label>
+                                        <ClientSelect
+                                            clients={clients}
+                                            value={locadorId || ''}
+                                            onChange={(v) => setFormData({ ...formData, locador_client_id: v || null })}
+                                            icon={null}
+                                            title="Selecionar Locador"
+                                            placeholder="Locador não informado (empresa)"
+                                            triggerClassName="w-full h-9 bg-white border border-gray-300 rounded-[6px] text-sm font-medium text-gray-700 focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500 outline-none transition-all enabled:hover:border-gray-400"
+                                        />
+                                        <p className="text-xs text-gray-500">
+                                            {locadorLocacao
+                                                ? `${locadorLocacao.type === 'PJ' ? 'Pessoa jurídica' : 'Pessoa física'} (cadastro de Clientes)${formData.locador_client_id === undefined ? ' — sugerido pelo proprietário do imóvel' : ''}.`
+                                                : 'Sem locador pessoa física informado: não há retenção de IRRF.'}
+                                        </p>
+                                    </div>
+                                )}
+                                    <div className="space-y-1.5">
+                                        <label className="block text-xs font-semibold text-slate-500">Tributos retidos pelo cliente</label>
+                                        {/* Pedido de confirmação: a regra pede IRRF e ele não está marcado. */}
+                                        {regraPedeIrrf && !(formData.tributos_retidos ?? []).includes('irrf') && (
+                                            <div className="flex flex-wrap items-center justify-between gap-3 rounded-[6px] border border-amber-200 bg-amber-50 px-3 py-2">
+                                                <p className="text-sm font-normal text-amber-800">
+                                                    Inquilino pessoa jurídica ({inquilinoPj?.name}) e locador pessoa física ({locadorLocacao?.name}):
+                                                    o cliente retém o IRRF e paga a parcela líquida.
+                                                </p>
+                                                <button
+                                                    type="button"
+                                                    onClick={() => setFormData({
+                                                        ...formData,
+                                                        locador_client_id: locadorId,
+                                                        tributos_retidos: [...(formData.tributos_retidos ?? []).filter(k => k !== 'irrf'), 'irrf'],
+                                                    })}
+                                                    className="h-8 px-3 bg-amber-600 text-white rounded-[6px] hover:bg-amber-700 font-medium text-[13px] transition-all"
+                                                >
+                                                    Confirmar retenção de IRRF
+                                                </button>
+                                            </div>
+                                        )}
+                                        {/* Locador PF: só IRRF. PIS/COFINS/INSS não incidem (taxPayableService
+                                            não gera) — saem da tela e a linha de baixo diz por quê, em vez de
+                                            três caixas desligadas (30/11/2026). */}
+                                        <div className="flex flex-wrap items-center gap-x-6 gap-y-2 min-h-9">
+                                            {([['pis', 'PIS'], ['cofins', 'COFINS'], ['inss', 'INSS'], ['irrf', 'IRRF']] as const)
+                                                .filter(([chave]) => !(locadorLocacao?.type === 'PF' && chave !== 'irrf'))
+                                                .map(([chave, rotulo]) => {
+                                                    const retidos = formData.tributos_retidos ?? [];
+                                                    return (
+                                                        <label key={chave} className="flex items-center gap-2 text-sm font-normal text-gray-700 cursor-pointer">
+                                                            <input
+                                                                type="checkbox"
+                                                                className="w-4 h-4 rounded border-gray-300 text-blue-600 focus:ring-blue-500 cursor-pointer"
+                                                                checked={retidos.includes(chave)}
+                                                                onChange={e => setFormData({
+                                                                    ...formData,
+                                                                    tributos_retidos: e.target.checked
+                                                                        ? [...retidos.filter(k => k !== chave), chave]
+                                                                        : retidos.filter(k => k !== chave),
+                                                                })}
+                                                            />
+                                                            {rotulo}
+                                                        </label>
+                                                    );
+                                                })}
+                                        </div>
+                                        <p className="text-xs text-gray-500">
+                                            {locadorLocacao?.type === 'PF'
+                                                && 'Locador pessoa física: só há IRRF, retido quando o inquilino é pessoa jurídica (senão o locador recolhe no Carnê-Leão); PIS, COFINS e INSS são de pessoa jurídica. '}
+                                            Marcado: o cliente desconta o tributo e a parcela concilia pelo valor líquido (&quot;Retido pelo cliente&quot; em Tributos a Pagar). Desmarcado: concilia pelo bruto e o tributo fica a pagar.
+                                        </p>
+                                        {(formData.tributos_retidos ?? []).includes('irrf') && !regraPedeIrrf && (
+                                            <p className="text-xs text-amber-700">
+                                                IRRF marcado, mas pela regra só há retenção com inquilino pessoa jurídica e locador pessoa física —
+                                                confira o Locador e o tipo de pessoa dos inquilinos.
+                                            </p>
+                                        )}
+                                    </div>
+                                    </div>
+                                </div>
+                                )}
 
+                                <div className="space-y-4">
+                                    <SecaoTitulo icon={Layers} titulo="Classificação financeira" />
+                                    <div className="grid grid-cols-1 md:grid-cols-2 gap-x-6 gap-y-4">
                                 {/* Dimensões contábeis do negócio. São DUAS coisas
                                     diferentes: Centro de Custo é `cost_centers_v2`
                                     (Minha Organização > Centro de Custo) e Plano de
@@ -4094,50 +4303,34 @@ const DealModal: React.FC<DealModalProps> = ({ isOpen, onClose, initialData, onS
                                         labelledBy="deal-rotulo-plano-contas"
                                     />
                                 </div>
-
-                                {/* Retenção na fonte (commercial_deals.tributos_retidos). Ao salvar,
-                                    taxPayableService.generateForDeal regera os tributos: o retido
-                                    nasce como "Retido pelo cliente" e a parcela passa a conciliar
-                                    pelo valor líquido (valor_esperado). Chaves = as da locação. */}
-                                {formData.type === 'RENTAL' && (
-                                    <div className="space-y-1.5">
-                                        <label className="text-xs font-semibold text-slate-500">Locador</label>
-                                        <ClientSelect
-                                            clients={clients}
-                                            value={locadorId || ''}
-                                            onChange={(v) => setFormData({ ...formData, locador_client_id: v || null })}
-                                            icon={null}
-                                            title="Selecionar Locador"
-                                            placeholder="Locador não informado (empresa)"
-                                            triggerClassName="w-full h-9 bg-white border border-gray-300 rounded-[6px] text-sm font-medium text-gray-700 focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500 outline-none transition-all enabled:hover:border-gray-400"
-                                        />
-                                        <p className="text-xs text-gray-500">
-                                            {locadorLocacao
-                                                ? `${locadorLocacao.type === 'PJ' ? 'Pessoa jurídica' : 'Pessoa física'} (cadastro de Clientes)${formData.locador_client_id === undefined ? ' — sugerido pelo proprietário do imóvel' : ''}.`
-                                                : 'Sem locador pessoa física informado: não há retenção de IRRF.'}
-                                        </p>
                                     </div>
-                                )}
                                 </div>
-                                </div>
+                            </div>
 
-                                {/* ── PLANO DE PAGAMENTO ──────────────────────────────────
-                                    Uma tabela, um plano (desenho aprovado em 10/11/2026 —
-                                    docs/planos/2026-11-10-negociacao-aba-financeiro.md, item 2).
-                                    O painel "Montar plano" saiu: juros numa faixa acima; uma
-                                    linha por SÉRIE; a série principal se edita na linha (nº,
-                                    periodicidade, 1º vencimento) e FECHA a conta; as demais
-                                    linhas têm o valor editável. Venda sem plano começa por uma
-                                    linha de partida. Persistência: Sinal em `down_payment`, o
-                                    resto expandido em `custom_installments` (utils/paymentPlan.ts). */}
-                                {usaTrioFinanceiro && (
-                                    <div className="space-y-2">
-                                        <div className="flex items-center justify-between">
-                                            <label className="text-xs font-semibold text-slate-500">Plano de pagamento</label>
+                            {/* ── PLANO DE PAGAMENTO ──────────────────────────────────
+                                Uma tabela, um plano (desenho aprovado em 10/11/2026 —
+                                docs/planos/2026-11-10-negociacao-aba-financeiro.md, item 2).
+                                Uma linha por SÉRIE; a série principal se edita na linha (nº,
+                                periodicidade, 1º vencimento) e FECHA a conta; as demais linhas
+                                têm o valor editável. Persistência: Sinal em `down_payment`, o
+                                resto expandido em `custom_installments` (utils/paymentPlan.ts).
+                                Desde 30/11/2026 a tabela é a ÚLTIMA coisa da sub-aba (§6.14): a
+                                explicação da série, a conferência com o Plano de vendas e o
+                                caminho para a aba Parcelas vêm antes dela. */}
+                            {usaTrioFinanceiro && (
+                                <div {...painel('plano', 'Plano de pagamento')} className="space-y-3">
+                                        <div className="flex flex-wrap items-center justify-between gap-3">
+                                            {seriePrincipal && (
+                                                <p className="flex-1 min-w-[16rem] text-xs text-gray-500">
+                                                    {formData.type === 'RENTAL'
+                                                        ? 'A série é o aluguel: o valor vem do contrato, e mudar o nº de parcelas muda o fim.'
+                                                        : `A série "${labelForInstallmentType(paymentTypes, seriePrincipal.tipo) || seriePrincipal.tipo}" (fundo azul) fecha o total: o valor das parcelas é calculado sobre o que sobra do sinal e das demais linhas. Mude o nº, a periodicidade ou o 1º vencimento na própria linha.`}
+                                                </p>
+                                            )}
                                             <button
                                                 type="button"
                                                 onClick={() => abrirNovoBloco()}
-                                                className={BOTAO_SECUNDARIO}
+                                                className={`${BOTAO_SECUNDARIO} ml-auto`}
                                             >
                                                 <Plus className="w-[15px] h-[15px]" />
                                                 Adicionar pagamento
@@ -4197,6 +4390,55 @@ const DealModal: React.FC<DealModalProps> = ({ isOpen, onClose, initialData, onS
                                                             : 'Sem juros: a série divide o saldo em partes iguais.'}
                                                 </p>
                                             </div>
+                                        )}
+
+                                        {linhasDoPlano.length > 0 && (
+                                            <>
+                                            {/* Conferência com o Plano de vendas — o SERVIDOR decide
+                                                (fn_validate_sales_simulation); a tela só mostra. Substitui o
+                                                aviso fixo "Aprovação sistêmica…" que ficava no rodapé. */}
+                                            {politica && politica.checks.length > 0 && planoDeVendas && (
+                                                <div role="status" className={`rounded-[10px] border px-4 py-3 ${COR_DO_VEREDITO[politica.overall]}`}>
+                                                    <p className="flex items-center gap-2 text-sm font-medium">
+                                                        {politica.overall === 'ALLOWED'
+                                                            ? <ShieldCheck className="w-4 h-4 shrink-0" />
+                                                            : <AlertCircle className="w-4 h-4 shrink-0" />}
+                                                        {ROTULO_DO_VEREDITO[politica.overall]} · plano de vendas {planoDeVendas.name}
+                                                    </p>
+                                                    <ul className="mt-1.5 space-y-1">
+                                                        {politica.checks.map((c, k) => (
+                                                            <li key={k} className="flex items-start gap-2 text-sm font-normal">
+                                                                {c.verdict === 'ALLOWED'
+                                                                    ? <Check className="w-3.5 h-3.5 mt-0.5 shrink-0" />
+                                                                    : <AlertCircle className="w-3.5 h-3.5 mt-0.5 shrink-0" />}
+                                                                <span>{textoDaRegra(c)}</span>
+                                                            </li>
+                                                        ))}
+                                                    </ul>
+                                                </div>
+                                            )}
+
+                                        {/* "Lançar no Financeiro" morava aqui e passou a ser a ação da aba
+                                            Parcelas (item 4 do plano): aqui fica só a situação e o caminho.
+                                            Só venda — aluguel é faturado pela série recorrente do contrato
+                                            ("Gerar parcelas"); lançar o plano criaria uma segunda série. */}
+                                        {formData.type === 'SALE' && linhasDoPlano.length > 0 && (
+                                            <p className="flex items-center justify-end gap-2 pt-1 text-xs text-gray-500">
+                                                {contractEntries.length > 0
+                                                    ? (contractEntries.length === 1
+                                                        ? 'Contas a Receber tem 1 cobrança deste plano.'
+                                                        : `Contas a Receber tem ${contractEntries.length} cobranças deste plano.`)
+                                                    : 'Plano ainda não lançado em Contas a Receber.'}
+                                                <button
+                                                    type="button"
+                                                    onClick={() => setActiveTab('parcelas')}
+                                                    className="font-medium text-blue-700 hover:underline"
+                                                >
+                                                    {contractEntries.length > 0 ? 'Ver na aba Parcelas' : 'Lançar pela aba Parcelas'}
+                                                </button>
+                                            </p>
+                                        )}
+                                            </>
                                         )}
 
                                         {linhasDoPlano.length === 0 ? (
@@ -4285,7 +4527,6 @@ const DealModal: React.FC<DealModalProps> = ({ isOpen, onClose, initialData, onS
                                                 </div>
                                             )
                                         ) : (
-                                            <>
                                             <div className="bg-white rounded-[10px] border border-gray-100 overflow-hidden">
                                                 {/* Tabela do plano, como o usuário lê uma proposta (pedido de
                                                     2026-09-21): Parcela / Quantidade / Valor / Tipo / Descrição.
@@ -4426,151 +4667,26 @@ const DealModal: React.FC<DealModalProps> = ({ isOpen, onClose, initialData, onS
                                                     );
                                                 })()}
                                             </div>
-                                            {seriePrincipal && (
-                                                <p className="px-1 text-xs text-gray-500">
-                                                    {formData.type === 'RENTAL'
-                                                        ? 'A série é o aluguel: o valor vem do contrato, e mudar o nº de parcelas muda o fim.'
-                                                        : `A série "${labelForInstallmentType(paymentTypes, seriePrincipal.tipo) || seriePrincipal.tipo}" (fundo azul) fecha o total: o valor das parcelas é calculado sobre o que sobra do sinal e das demais linhas. Mude o nº, a periodicidade ou o 1º vencimento na própria linha.`}
-                                                </p>
-                                            )}
-
-                                            {/* Conferência com o Plano de vendas — o SERVIDOR decide
-                                                (fn_validate_sales_simulation); a tela só mostra. Substitui o
-                                                aviso fixo "Aprovação sistêmica…" que ficava no rodapé. */}
-                                            {politica && politica.checks.length > 0 && planoDeVendas && (
-                                                <div role="status" className={`rounded-[10px] border px-4 py-3 ${COR_DO_VEREDITO[politica.overall]}`}>
-                                                    <p className="flex items-center gap-2 text-sm font-medium">
-                                                        {politica.overall === 'ALLOWED'
-                                                            ? <ShieldCheck className="w-4 h-4 shrink-0" />
-                                                            : <AlertCircle className="w-4 h-4 shrink-0" />}
-                                                        {ROTULO_DO_VEREDITO[politica.overall]} · plano de vendas {planoDeVendas.name}
-                                                    </p>
-                                                    <ul className="mt-1.5 space-y-1">
-                                                        {politica.checks.map((c, k) => (
-                                                            <li key={k} className="flex items-start gap-2 text-sm font-normal">
-                                                                {c.verdict === 'ALLOWED'
-                                                                    ? <Check className="w-3.5 h-3.5 mt-0.5 shrink-0" />
-                                                                    : <AlertCircle className="w-3.5 h-3.5 mt-0.5 shrink-0" />}
-                                                                <span>{textoDaRegra(c)}</span>
-                                                            </li>
-                                                        ))}
-                                                    </ul>
-                                                </div>
-                                            )}
-                                            </>
                                         )}
+                                </div>
+                            )}
 
-                                        {/* "Lançar no Financeiro" morava aqui e passou a ser a ação da aba
-                                            Parcelas (item 4 do plano): aqui fica só a situação e o caminho.
-                                            Só venda — aluguel é faturado pela série recorrente do contrato
-                                            ("Gerar parcelas"); lançar o plano criaria uma segunda série. */}
-                                        {formData.type === 'SALE' && linhasDoPlano.length > 0 && (
-                                            <p className="flex items-center justify-end gap-2 pt-1 text-xs text-gray-500">
-                                                {contractEntries.length > 0
-                                                    ? (contractEntries.length === 1
-                                                        ? 'Contas a Receber tem 1 cobrança deste plano.'
-                                                        : `Contas a Receber tem ${contractEntries.length} cobranças deste plano.`)
-                                                    : 'Plano ainda não lançado em Contas a Receber.'}
-                                                <button
-                                                    type="button"
-                                                    onClick={() => setActiveTab('parcelas')}
-                                                    className="font-medium text-blue-700 hover:underline"
-                                                >
-                                                    {contractEntries.length > 0 ? 'Ver na aba Parcelas' : 'Lançar pela aba Parcelas'}
-                                                </button>
-                                            </p>
-                                        )}
-                                    </div>
-                                )}
-
-                                {formData.type === 'RENTAL' && (
-                                    <div className="space-y-1.5">
-                                        <label className="text-xs font-semibold text-slate-500">Tributos retidos pelo cliente</label>
-                                        {/* Pedido de confirmação: a regra pede IRRF e ele não está marcado. */}
-                                        {regraPedeIrrf && !(formData.tributos_retidos ?? []).includes('irrf') && (
-                                            <div className="flex flex-wrap items-center justify-between gap-3 rounded-[6px] border border-amber-200 bg-amber-50 px-3 py-2">
-                                                <p className="text-sm font-normal text-amber-800">
-                                                    Inquilino pessoa jurídica ({inquilinoPj?.name}) e locador pessoa física ({locadorLocacao?.name}):
-                                                    o cliente retém o IRRF e paga a parcela líquida.
-                                                </p>
-                                                <button
-                                                    type="button"
-                                                    onClick={() => setFormData({
-                                                        ...formData,
-                                                        locador_client_id: locadorId,
-                                                        tributos_retidos: [...(formData.tributos_retidos ?? []).filter(k => k !== 'irrf'), 'irrf'],
-                                                    })}
-                                                    className="h-8 px-3 bg-amber-600 text-white rounded-[6px] hover:bg-amber-700 font-medium text-[13px] transition-all"
-                                                >
-                                                    Confirmar retenção de IRRF
-                                                </button>
-                                            </div>
-                                        )}
-                                        <div className="flex flex-wrap items-center gap-x-6 gap-y-2">
-                                            {([['pis', 'PIS'], ['cofins', 'COFINS'], ['inss', 'INSS'], ['irrf', 'IRRF']] as const).map(([chave, rotulo]) => {
-                                                const retidos = formData.tributos_retidos ?? [];
-                                                // Locador PF: só IRRF — PIS/COFINS/INSS não incidem (taxPayableService
-                                                // não gera); a caixa fica desligada e diz por quê.
-                                                const naoIncide = locadorLocacao?.type === 'PF' && chave !== 'irrf';
-                                                return (
-                                                    <label
-                                                        key={chave}
-                                                        title={naoIncide ? `${rotulo} é tributo de pessoa jurídica — não incide com locador pessoa física.` : undefined}
-                                                        className={`flex items-center gap-2 text-sm font-normal ${naoIncide ? 'text-gray-400 cursor-not-allowed' : 'text-gray-700 cursor-pointer'}`}
-                                                    >
-                                                        <input
-                                                            type="checkbox"
-                                                            disabled={naoIncide}
-                                                            className={`w-4 h-4 rounded border-gray-300 text-blue-600 focus:ring-blue-500 ${naoIncide ? 'cursor-not-allowed' : 'cursor-pointer'}`}
-                                                            checked={!naoIncide && retidos.includes(chave)}
-                                                            onChange={e => setFormData({
-                                                                ...formData,
-                                                                tributos_retidos: e.target.checked
-                                                                    ? [...retidos.filter(k => k !== chave), chave]
-                                                                    : retidos.filter(k => k !== chave),
-                                                            })}
-                                                        />
-                                                        {rotulo}
-                                                    </label>
-                                                );
-                                            })}
-                                        </div>
-                                        <p className="text-xs text-gray-500">
-                                            Marcado: o cliente desconta o tributo do aluguel e o recolhe. A parcela é conciliada
-                                            pelo valor líquido e o tributo aparece como "Retido pelo cliente" em Tributos a Pagar.
-                                            Desmarcado: concilia pelo valor bruto e o tributo fica a pagar. IRRF (tabela progressiva
-                                            sobre a parcela) só existe quando retido: inquilino pessoa jurídica e locador pessoa física.
-                                        </p>
-                                        {locadorLocacao?.type === 'PF' && (
-                                            <p className="text-xs text-gray-500">
-                                                Locador pessoa física: PIS, COFINS e INSS não incidem (são tributos de pessoa jurídica) e não são
-                                                gerados. Sobre o aluguel só há Imposto de Renda — retido na fonte quando o inquilino é pessoa
-                                                jurídica, ou recolhido pelo próprio locador no Carnê-Leão.
-                                            </p>
-                                        )}
-                                        {(formData.tributos_retidos ?? []).includes('irrf') && !regraPedeIrrf && (
-                                            <p className="text-xs text-amber-700">
-                                                IRRF marcado, mas pela regra só há retenção com inquilino pessoa jurídica e locador pessoa física —
-                                                confira o Locador e o tipo de pessoa dos inquilinos.
-                                            </p>
-                                        )}
-                                    </div>
-                                )}
-                            </div>
-
-
-                            {/* Análise de Crédito — veio da aba Contrato: decidir a forma de
-                                pagamento (à vista, parcelado, financiado) depende de saber se
-                                o cliente tem crédito, então os dois moram na mesma aba. */}
-                            {formData.id && (formData.organization_id || organizationId) && (
-                                <CreditAnalysisPanel
-                                    dealId={formData.id}
-                                    organizationId={(formData.organization_id || organizationId) as string}
-                                    clientName={selectedClient?.name}
-                                />
+                            {/* Análise de Crédito — veio da aba Contrato: decidir a condição de
+                                pagamento depende de saber se o cliente tem crédito. Sub-aba própria
+                                desde 30/11/2026: é formulário com decisão e laudo, não consulta. */}
+                            {temCredito && (
+                                <div {...painel('credito', 'Análise de crédito')}>
+                                    <CreditAnalysisPanel
+                                        dealId={formData.id as string}
+                                        organizationId={(formData.organization_id || organizationId) as string}
+                                        clientName={selectedClient?.name}
+                                        onResultado={setResultadoDoCredito}
+                                    />
+                                </div>
                             )}
                         </div>
-                    )}
+                        );
+                    })()}
 
 
                     {/* ══════════════════════════════════════════
@@ -4857,8 +4973,8 @@ const DealModal: React.FC<DealModalProps> = ({ isOpen, onClose, initialData, onS
                                                 <>
                                                     <p className="text-sm text-gray-500">
                                                         {parcelasDoPlano === 1
-                                                            ? 'O plano de pagamento (aba Financeiro) tem 1 parcela, ainda não lançada.'
-                                                            : `O plano de pagamento (aba Financeiro) tem ${parcelasDoPlano} parcelas, ainda não lançadas.`}
+                                                            ? 'O plano (Financeiro › Plano de pagamento) tem 1 parcela, ainda não lançada.'
+                                                            : `O plano (Financeiro › Plano de pagamento) tem ${parcelasDoPlano} parcelas, ainda não lançadas.`}
                                                     </p>
                                                     <div className="mt-4 flex justify-center">{botaoLancar()}</div>
                                                     {!formData.id && (
@@ -6089,8 +6205,8 @@ const DealModal: React.FC<DealModalProps> = ({ isOpen, onClose, initialData, onS
                                             </div>
                                             <p className="text-xs text-gray-400">
                                                 {parcelas.length > 0
-                                                    ? 'Plano de Pagamento da aba Financeiro — altere lá para gerar diferente. Gerar de novo REFAZ as parcelas previstas; as já pagas são mantidas.'
-                                                    : 'O Plano de Pagamento está vazio — monte-o na aba Financeiro (Adicionar pagamento) antes de gerar.'}
+                                                    ? 'Financeiro › Plano de pagamento — altere lá para gerar diferente. Gerar de novo REFAZ as parcelas previstas; as já pagas são mantidas.'
+                                                    : 'O Plano de Pagamento está vazio — monte-o em Financeiro › Plano de pagamento (Adicionar pagamento) antes de gerar.'}
                                             </p>
                                         </div>
                                     );

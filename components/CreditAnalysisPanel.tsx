@@ -1,5 +1,5 @@
 import React, { useEffect, useState } from 'react';
-import { ShieldCheck, ShieldAlert, Shield, Upload, CheckCircle2, Clock, FileText, ChevronDown } from 'lucide-react';
+import { ShieldCheck, ShieldAlert, Shield, Upload, CheckCircle2, Clock, FileText } from 'lucide-react';
 import {
     creditAnalysisService, DealCreditAnalysis, CreditChecklist, CreditResult,
     CHECKLIST_LABELS, CHECKLIST_WEIGHTS, calcScore, suggestResult,
@@ -10,6 +10,8 @@ interface Props {
     dealId: string;
     organizationId: string;
     clientName?: string;
+    /** O resultado lido e o salvo — o rótulo da sub-aba (Negociação › Financeiro) mostra o status. */
+    onResultado?: (r: CreditResult) => void;
 }
 
 const RESULT_CONFIG: Record<CreditResult, { label: string; color: string; bg: string; icon: React.ReactNode }> = {
@@ -19,12 +21,24 @@ const RESULT_CONFIG: Record<CreditResult, { label: string; color: string; bg: st
     REPROVADO:   { label: 'Reprovado',    color: 'text-red-600',    bg: 'bg-red-50',     icon: <ShieldAlert size={16} /> },
 };
 
-export const CreditAnalysisPanel: React.FC<Props> = ({ dealId, organizationId, clientName }) => {
+/** Rótulo de cada resultado, para quem mostra o status fora do painel (sub-aba da negociação). */
+export const ROTULO_DO_RESULTADO_DE_CREDITO: Record<CreditResult, string> = {
+    PENDENTE: RESULT_CONFIG.PENDENTE.label,
+    EM_ANALISE: RESULT_CONFIG.EM_ANALISE.label,
+    APROVADO: RESULT_CONFIG.APROVADO.label,
+    REPROVADO: RESULT_CONFIG.REPROVADO.label,
+};
+
+/**
+ * Análise de crédito da negociação. Desde 30/11/2026 mora numa sub-aba própria
+ * (Negociação › Financeiro › Análise de crédito) e abre direto: o cabeçalho
+ * recolhível era para quando ficava empilhada embaixo do plano de pagamento.
+ */
+export const CreditAnalysisPanel: React.FC<Props> = ({ dealId, organizationId, clientName, onResultado }) => {
     const [analysis, setAnalysis] = useState<DealCreditAnalysis | null>(null);
     const [loading, setLoading] = useState(true);
     const [saving, setSaving] = useState(false);
     const [uploading, setUploading] = useState(false);
-    const [expanded, setExpanded] = useState(false);
 
     const [checklist, setChecklist] = useState<Partial<CreditChecklist>>({});
     const [notes, setNotes] = useState('');
@@ -44,8 +58,10 @@ export const CreditAnalysisPanel: React.FC<Props> = ({ dealId, organizationId, c
                     setNotes(data.notes ?? '');
                     setResult(data.result);
                 }
+                onResultado?.(data?.result ?? 'PENDENTE');
             })
             .finally(() => setLoading(false));
+        // eslint-disable-next-line react-hooks/exhaustive-deps
     }, [dealId]);
 
     const score = calcScore(checklist);
@@ -60,6 +76,7 @@ export const CreditAnalysisPanel: React.FC<Props> = ({ dealId, organizationId, c
                 analyzed_at: new Date().toISOString(),
             });
             setAnalysis(updated);
+            onResultado?.(updated.result);
             notify('Análise salva.');
         } catch (e) {
             notify(`Erro: ${e instanceof Error ? e.message : 'Tente novamente.'}`);
@@ -78,44 +95,20 @@ export const CreditAnalysisPanel: React.FC<Props> = ({ dealId, organizationId, c
         } finally { setUploading(false); }
     };
 
-    const cfg = RESULT_CONFIG[analysis?.result ?? 'PENDENTE'];
-
     return (
-        <div className="border border-gray-100 rounded-[10px] overflow-hidden">
+        <div>
             {notification && (
                 <div className="fixed bottom-6 right-6 z-50 bg-gray-900 text-white px-4 py-3 rounded-xl text-sm shadow-lg">
                     {notification}
                 </div>
             )}
 
-            {/* Header — clicável para expandir */}
-            <button
-                type="button"
-                onClick={() => setExpanded(e => !e)}
-                aria-expanded={expanded}
-                className="w-full flex items-center gap-3 px-5 py-4 bg-white hover:bg-gray-50 transition-colors text-left outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-blue-500"
-            >
-                <div className={`p-2 rounded-xl ${cfg.bg}`}>
-                    <span className={cfg.color}>{cfg.icon}</span>
-                </div>
-                <div className="flex-1">
-                    <h3 className="text-sm font-semibold text-gray-900">Análise de crédito</h3>
-                    {loading ? (
-                        <p className="text-sm text-gray-500">Carregando…</p>
-                    ) : (
-                        <div className="flex items-center gap-2 mt-0.5">
-                            <span className={`text-sm font-semibold ${cfg.color}`}>{cfg.label}</span>
-                            {analysis && (
-                                <span className="text-xs text-gray-500">— Score {analysis.score ?? 0}/100</span>
-                            )}
-                        </div>
-                    )}
-                </div>
-                <ChevronDown aria-hidden="true" className={`w-4 h-4 text-gray-500 shrink-0 transition-transform ${expanded ? 'rotate-180' : ''}`} />
-            </button>
-
-            {expanded && !loading && (
-                <div className="px-5 pb-5 pt-1 space-y-5 bg-gray-50/50">
+            {/* Sem cabeçalho nem moldura: a sub-aba já se chama "Análise de crédito" e mostra o
+                status no rótulo; o parecer escolhido aparece nos botões de Parecer (30/11/2026). */}
+            {loading ? (
+                <p className="text-sm text-gray-500">Carregando…</p>
+            ) : (
+                <div className="space-y-5">
                     {/* Score bar */}
                     <div className="space-y-1.5">
                         <div className="flex justify-between items-center">

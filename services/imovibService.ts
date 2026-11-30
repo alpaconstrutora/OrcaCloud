@@ -723,6 +723,21 @@ export const imovibService = {
         if (error) throw new Error(`Failed to update unit instance: ${error.message}`);
     },
 
+    /**
+     * "Atualizar o estudo pelo Comercial" (Acompanhamento, 30/11/2026): grava status e/ou preço nas unidades escolhidas do
+     * espelho. Confere as linhas que voltaram — gravação barrada pela RLS não dá erro, só não grava.
+     */
+    async atualizarEspelhoPeloComercial(atualizacoes: { id: string; status?: string; price?: number }[]): Promise<void> {
+        const falhas: string[] = [];
+        for (const a of atualizacoes) {
+            const { id, ...campos } = a;
+            const { data, error } = await supabase.from('imovib_unit_instances').update(campos).eq('id', id).select('id');
+            if (error) throw new Error(`Falha ao atualizar o espelho: ${error.message}`);
+            if (!data?.length) falhas.push(id);
+        }
+        if (falhas.length) throw new Error(`${falhas.length} unidade(s) do espelho não foram gravadas (sem permissão neste estudo).`);
+    },
+
     async deleteUnitInstancesByStudy(studyId: string): Promise<void> {
         const { error } = await supabase
             .from('imovib_unit_instances')

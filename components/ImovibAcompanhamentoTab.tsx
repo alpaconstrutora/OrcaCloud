@@ -14,9 +14,12 @@ import {
     ChartCard, Legend, GRID, TICK, TOOLTIP_STYLE, TOOLTIP_CURSOR, INITIAL_DIMENSION, compactAxis, moneyBRL,
 } from './analysis/chartKit';
 import { AvisoEstudoEmEdicao } from './ImovibFaixaEdicaoDeVersao';
+import ImovibEstudoXComercial from './ImovibEstudoXComercial';
 
 interface Props {
     study: ImovibStudy;
+    /** Depois de "Atualizar o estudo pelo Comercial": recarrega o estudo (e com ele o realizado). */
+    onDataChanged?: () => void;
 }
 
 const ATUAL = 'atual';
@@ -45,7 +48,7 @@ const COLUNAS: StandardTableColumn[] = [
  * congelada; o realizado é o financeiro das obras e as vendas reais. Sem
  * data-base, pede a data em vez de alinhar os meses por conta própria.
  */
-const ImovibAcompanhamentoTab: React.FC<Props> = ({ study }) => {
+const ImovibAcompanhamentoTab: React.FC<Props> = ({ study, onDataChanged }) => {
     const [dados, setDados] = useState<RealizadoDoEstudo | null>(null);
     const [erro, setErro] = useState<string | null>(null);
     const [versoes, setVersoes] = useState<ImovibStudyVersion[]>([]);
@@ -190,6 +193,8 @@ const ImovibAcompanhamentoTab: React.FC<Props> = ({ study }) => {
                 </section>
             )}
 
+            {/* 30/11/2026: a sincronia Comercial × Imovib — sempre contra o estudo ATUAL (é nele que se grava). */}
+            <ImovibEstudoXComercial linhas={dados.estudoXComercial ?? []} onAtualizado={() => onDataChanged?.()} />
             <div className={`grid grid-cols-1 ${semObra ? '' : 'xl:grid-cols-2'} gap-4`}>
                 {!semObra && (
                     <ChartCard title="Receita e custo acumulados" subtitle="Previsto (tracejado) e realizado até o mês atual.">

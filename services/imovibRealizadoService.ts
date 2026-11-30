@@ -13,6 +13,7 @@ import { opuraAnalyticsService } from './opuraAnalyticsService';
 import { commercialService } from './commercialService';
 import { supabase } from '../lib/supabase';
 import { vendasPorMesDoEmpreendimento, vendidasSemNegociacao, vgvDoEspelho, type SaleDeal, type SaleProperty, type VgvDoEspelho } from '../lib/salesAnalysis';
+import { compararEstudoComComercial, type InstanciaDoEstudo, type LinhaEstudoXComercial, type UnidadeDoEmpreendimentoLigada } from '../utils/imovibEstudoXComercial';
 
 export interface RealizadoDoEstudo {
     /** Obras do empreendimento na organização do estudo. */
@@ -29,6 +30,8 @@ export interface RealizadoDoEstudo {
     espelho: VgvDoEspelho;
     /** Unidades vendidas sem negociação (sem data): ficam fora das vendas por mês. */
     vendidasSemNegociacao: number;
+    /** Espelho do estudo × Comercial, unidade a unidade (30/11/2026): status e preço de cada lado. */
+    estudoXComercial: LinhaEstudoXComercial[];
 }
 
 export const imovibRealizadoService = {
@@ -83,6 +86,13 @@ export const imovibRealizadoService = {
             vendas: vendasPorMesDoEmpreendimento(entrada, empId),
             vendidasSemNegociacao: vendidasSemNegociacao(entrada, empId),
             espelho: vgvDoEspelho(unidades, entrada.deals, entrada.properties),
+            estudoXComercial: compararEstudoComComercial(
+                (study.unit_instances ?? []) as unknown as InstanciaDoEstudo[],
+                Object.fromEntries((study.blocks ?? []).map(b => [b.id, b.name])),
+                unidades as unknown as UnidadeDoEmpreendimentoLigada[],
+                entrada.deals,
+                entrada.properties,
+            ),
         };
     },
 };

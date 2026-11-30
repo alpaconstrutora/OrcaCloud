@@ -4,11 +4,10 @@
 // em ambas as direções. Roll-up de VGV e status por empreendimento.
 import React from 'react';
 import { createPortal } from 'react-dom';
-import { KpiCard } from '../ui/KpiCard';
 import TableSwitch from '../ui/TableSwitch';
 import {
   Loader2, Unlink, Upload, TrendingUp,
-  AlertCircle, ArrowRightLeft, MoveHorizontal, CheckCircle2, Clock, BadgeCheck, Repeat, ArrowUp, ArrowDown, ArrowUpDown,
+  AlertCircle, ArrowRightLeft, MoveHorizontal, ArrowUp, ArrowDown, ArrowUpDown,
 } from 'lucide-react';
 import { AgruparControles, LinhaDeGrupo } from '../ui/Agrupamento';
 import { useAgrupamento } from '../../hooks/useAgrupamento';
@@ -24,7 +23,7 @@ import { vgvDoEspelho, type SaleDeal, type SaleProperty } from '../../lib/salesA
 import { Empreendimento, EmpreendimentoUnit, UnitStatus } from '../../types';
 import type { EstruturaDoTipo } from '../../utils/empreendimentoTipos';
 import ActionIconButton from '../ui/ActionIconButton';
-import { ResumoDoEscopo } from '../ui/ResumoDoEscopo';
+import { ResumoDoEscopo, type ItemDoResumo } from '../ui/ResumoDoEscopo';
 import { SeletorDeTorre } from './SeletorDeTorre';
 import { useConfirm } from '../ui/confirm';
 import {
@@ -622,7 +621,28 @@ export const EspelhoVendasTab: React.FC<Props> = ({ empreendimento: e, estrutura
     </>
   );
   const aVender = vgv.reservado.value + vgv.disponivel.value;
-  const percentual = (n: number) => (totalUnits > 0 ? `${Math.round((n / totalUnits) * 100)}% das vendáveis` : undefined);
+  const percentual = (n: number) => (totalUnits > 0 ? `${Math.round((n / totalUnits) * 100)}% das vendáveis` : '');
+  // Resumo do escopo em TEXTO na linha das torres, alinhado à direita (30/11/2026: "o padrão que definimos para
+  // empreendimento é que os dash cards fossem movidos para a linha das torres em formato de texto … esses dashs são
+  // tratados no módulo comercial; aqui em empreendimento são informações técnicas"). Era a grade de 5 KpiCards.
+  // Parte zerada não entra; o detalhe (vendido × a vender, % das vendáveis) vai para o title (guia §19.1.1).
+  const contagem = (n: number, um: string, varios: string, extra = '') => ({
+    valor: String(n), rotulo: n === 1 ? um : varios, titulo: [percentual(n), extra].filter(Boolean).join(' · ') || undefined,
+  });
+  const partesDoResumo: ItemDoResumo[] = [
+    ...(vgv.vgvTotal > 0 ? [{
+      valor: fmt(vgv.vgvTotal), rotulo: 'de VGV', 'data-testid': 'resumo-vgv',
+      titulo: 'VGV = vendido (valor negociado) + reservado e disponível (preço de tabela). Fora do VGV: permutadas, não vendáveis e vendidas sem negociação.'
+        + (vgv.vendido.value > 0 ? ` Vendido ${fmt(vgv.vendido.value)} · a vender ${fmt(aVender)}.` : aVender > 0 ? ` A vender (tabela) ${fmt(aVender)}.` : ''),
+    }] : []),
+    ...(byStatus.DISPONIVEL ? [contagem(byStatus.DISPONIVEL, 'disponível', 'disponíveis')] : []),
+    ...(byStatus.RESERVADO ? [contagem(byStatus.RESERVADO, 'reservada', 'reservadas')] : []),
+    ...(byStatus.VENDIDO ? [contagem(byStatus.VENDIDO, 'vendida', 'vendidas',
+      vgv.vendidasSemNegociacao > 0 ? `${vgv.vendidasSemNegociacao} sem negociação registrada` : '')] : []),
+    ...(byStatus.PERMUTADO ? [contagem(byStatus.PERMUTADO, 'permutada', 'permutadas', 'fora do VGV')] : []),
+    // Não vendável (garagem, área comum…) não é alerta: é dado técnico, sem o âmbar do `aviso`.
+    ...(vgv.naoVendaveis > 0 ? [{ valor: String(vgv.naoVendaveis), rotulo: vgv.naoVendaveis === 1 ? 'não vendável' : 'não vendáveis', titulo: 'Fora do VGV e não se publicam' }] : []),
+  ];
 
   if (loading) return (
     <div className="text-center py-12">
@@ -657,48 +677,19 @@ export const EspelhoVendasTab: React.FC<Props> = ({ empreendimento: e, estrutura
           espaço do cabeçalho (outra tela que monte esta aba), ficam no alto da aba. */}
       {acoesNoTopo ? createPortal(botoesDoTopo, acoesNoTopo) : <div className="flex flex-wrap justify-end gap-2">{botoesDoTopo}</div>}
 
-      {/* Torre exibida (antes dos cards: o número segue o escopo, então o controle vem antes do dado — §19.1.1). */}
-      {porTorre && torreAtual && (
+      {/* Linha do escopo (§19.1.1): seletor de torre à esquerda, resumo em texto à direita; com uma torre só (ou no
+          loteamento) não há seletor e o resumo é o do empreendimento. */}
+      {units.length > 0 && (
         <div className="flex flex-wrap items-center gap-x-5 gap-y-2" data-testid="escopo-do-espelho">
-          <SeletorDeTorre opcoes={torres} valor={torreAtual} onTrocar={setTorreEscolhida} />
+          {porTorre && torreAtual && <SeletorDeTorre opcoes={torres} valor={torreAtual} onTrocar={setTorreEscolhida} />}
           <ResumoDoEscopo
-            partes={[]}
-            complemento={`empreendimento ${vgvDoEmpreendimento > 0 ? fmt(vgvDoEmpreendimento) : '—'}`}
+            data-testid="resumo-do-espelho"
+            partes={partesDoResumo}
+            complemento={porTorre ? `empreendimento ${vgvDoEmpreendimento > 0 ? fmt(vgvDoEmpreendimento) : '—'}` : undefined}
             complementoTitulo="VGV do empreendimento (todas as torres)"
           />
         </div>
       )}
-
-      {/* Status das unidades em KpiCard (§4, 28/11/2026: "transformar a barra Status das unidades em dashcard padrão do
-          app. ocupa menos espaço vertical") — a barra empilhada e a linha de VGV viraram as legendas dos cards. */}
-      <div className="grid grid-cols-2 md:grid-cols-3 xl:grid-cols-5 gap-3" data-testid="kpis-espelho">
-        <KpiCard
-          label="VGV"
-          value={vgv.vgvTotal > 0 ? fmt(vgv.vgvTotal) : '—'}
-          sub={vgv.vendido.value > 0 ? `Vendido ${fmt(vgv.vendido.value)} · a vender ${fmt(aVender)}` : aVender > 0 ? `A vender (tabela) ${fmt(aVender)}` : undefined}
-          title="VGV = vendido (valor negociado) + reservado e disponível (preço de tabela). Fora do VGV: permutadas, não vendáveis e vendidas sem negociação."
-          icon={<TrendingUp className="w-4 h-4" />}
-          color="blue"
-        />
-        <KpiCard label="Disponíveis" value={byStatus.DISPONIVEL} sub={percentual(byStatus.DISPONIVEL)} icon={<CheckCircle2 className="w-4 h-4" />} color="emerald" />
-        <KpiCard label="Reservadas" value={byStatus.RESERVADO} sub={percentual(byStatus.RESERVADO)} icon={<Clock className="w-4 h-4" />} color="amber" />
-        <KpiCard
-          label="Vendidas"
-          value={byStatus.VENDIDO}
-          sub={vgv.vendidasSemNegociacao > 0
-            ? `${vgv.vendidasSemNegociacao} sem negociação registrada`
-            : percentual(byStatus.VENDIDO)}
-          icon={<BadgeCheck className="w-4 h-4" />}
-          color="indigo"
-        />
-        <KpiCard
-          label="Permutadas"
-          value={byStatus.PERMUTADO}
-          sub={`Fora do VGV${vgv.naoVendaveis > 0 ? ` · ${vgv.naoVendaveis} não vendáve${vgv.naoVendaveis === 1 ? 'l' : 'is'}` : ''}`}
-          icon={<Repeat className="w-4 h-4" />}
-          color="violet"
-        />
-      </div>
 
       {/* Tabela de unidades */}
       {units.length > 0 && (

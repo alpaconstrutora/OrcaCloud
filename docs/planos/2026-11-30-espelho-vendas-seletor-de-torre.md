@@ -35,4 +35,26 @@
 ## Estado
 - [x] Código e verificação automática
 - [ ] Conferência visual no app (não feita nesta sessão)
+- [x] Publicação (#883)
+
+## 3. Dash cards viram texto na linha das torres (30/11/2026, pedido seguinte)
+
+> O padrão que definimos para empreendimento é que os dash cards fossem movidos para a linha das torres em formato de
+> texto alinha a direita (veja print). apesar de se tratar de espelho de vendas, esses dashs são tratados no modulo
+> comercial. Então aqui em empreendimento são informacoes tecnicas
+
+(Print: Áreas comuns, "Torre [Torre A · 7] [Torre B · 0]" e à direita "882,70 m² de áreas comuns · Faltam … do rateio".)
+
+*O que muda:* os 5 KpiCards (VGV, Disponíveis, Reservadas, Vendidas, Permutadas) saem. Na linha do seletor, à
+direita, o `ResumoDoEscopo` diz "R$ X de VGV · N disponíveis · N reservadas · N vendidas · N permutadas · N não
+vendáveis │ empreendimento R$ Y". Parte zerada não entra; vendido × a vender, % das vendáveis e "sem negociação"
+ficam no `title`. Com uma torre só (ou loteamento) a linha tem só o resumo. Guia §19.1.1: Empreendimento não usa
+`KpiCard`.
+
+*Pronto quando:* Vitest `EspelhoVendasAgrupar` (resumo segue a torre, sem `kpis-espelho`) passa; tsc limpo;
+`check-ui-standard.sh` limpo. ✅
+
+- [x] Código e verificação automática
+- [ ] Conferência visual no app
 - [ ] Publicação
+- ⏳ Fora do pedido: a aba Documentos do Empreendimento ainda tem 4 KpiCards (decisão do usuário).

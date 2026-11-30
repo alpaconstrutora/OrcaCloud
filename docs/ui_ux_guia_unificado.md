@@ -2619,8 +2619,13 @@ Torres & Unidades: **Unidades** e **Áreas comuns** (seletor de torre → `Resum
 cards que vinham ANTES do seletor), **Terreno** (`TerrenoSecao naSubAba`: sem caixa e sem o título que a sub-aba já
 mostra; na unidade única a seção segue com os dois — da Visão Geral ela saiu em 29/11/2026, por estar duplicada), **Torres**, **Vista da janela**, **Tipologias** e **Decorado** (sem caixa; as duas últimas ganharam o seletor de torre em 29/11/2026).
 **Espelho de Vendas** (30/11/2026, *"adotar na tabela … o padrão de botão para cada torre adotado em torres e
-unidades > unidades"*): `SeletorDeTorre` com 2 torres ou mais (fora do loteamento) ANTES dos KpiCards; tabela e cards
-da torre escolhida, sem coluna nem grupo Torre; `ResumoDoEscopo` só com o complemento "empreendimento R$ VGV".
+unidades > unidades"*): `SeletorDeTorre` com 2 torres ou mais (fora do loteamento); tabela da torre escolhida, sem
+coluna nem grupo Torre. **Sem KpiCards** (30/11/2026, *"o padrão que definimos para empreendimento é que os dash cards
+fossem movidos para a linha das torres em formato de texto alinhado à direita … esses dashs são tratados no módulo
+comercial. Então aqui em empreendimento são informações técnicas"*): VGV e contagens por status viram `partes` do
+`ResumoDoEscopo` (zeradas não entram; vendido × a vender e % no `title`), com o complemento "empreendimento R$ VGV".
+Com uma torre só, a linha fica só com o resumo, à direita.
+- ❌ **Empreendimento não usa `KpiCard`**: número de aba do Empreendimento vai em texto na linha do escopo.
 As outras abas do Empreendimento (Mapa Regulatório, Documentos, Vinculações, Sincronização,
 Histórico) **não têm segundo nível nem seletor de escopo**: seguem a ANATOMIA (KPIs em grade §4 → tabela), sem
 mudança. **Torres** tem o mesmo desenho de Unidades desde 29/11/2026 (seletor, resumo à direita e "Nova torre" no fim); sem o cabeçalho do card da torre desde 29/11/2026: o que descreve a torre (pavimentos, un/pav, pé-direito, térreo) abre o resumo pela prop `antes` do `ResumoDoEscopo` (separado por `·`, nunca somado), e obra vinculada + editar/excluir ficam antes de "Nova torre".

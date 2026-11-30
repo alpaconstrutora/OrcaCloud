@@ -432,7 +432,7 @@ export const EmpreendimentoForm: React.FC<Props> = ({ organizationId, modo = 'pa
       <div className="space-y-4">
         <SecaoTitulo icon={Landmark} titulo="SPE" />
         {/* 30/11/2026 (pedido do usuário): a SPE é a Organização acima — fonte única; o banco espelha nome, CNPJ e
-            nome fantasia da matriz (aplicar_20271130920000). Aqui só se lê. */}
+            nome fantasia da matriz (aplicar_20271130930000). Aqui só se lê. */}
         <div className={gradeCls}>
           <Campo rotulo="Razão social" htmlFor="emp-spe-razao" className="md:col-span-2"
             ajuda={speMudaAoSalvar ? 'Muda para a organização escolhida ao salvar.' : 'Vem da Organização acima. Nome e CNPJ se editam em Minha Organização › Organização.'}>

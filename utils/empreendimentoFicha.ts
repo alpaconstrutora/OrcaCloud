@@ -6,7 +6,7 @@
 // docs/planos/2026-11-21-empreendimento-visao-geral-objetivo.md).
 //
 // A seção SPE (spe_razao_social, spe_cnpj, spe_nome_fantasia) NÃO entra na ficha: desde 30/11/2026 ela é espelho da
-// Organização, gravado pelo banco (aplicar_20271130920000; plano 2026-11-30-spe-e-a-organizacao-do-empreendimento).
+// Organização, gravado pelo banco (aplicar_20271130930000; plano 2026-11-30-spe-e-a-organizacao-do-empreendimento).
 import type { Empreendimento, EmpreendimentoInsert, EmpreendimentoObjetivo, EmpreendimentoStatus, EmpreendimentoTipo } from '../types/empreendimento';
 import { objetivoDe } from './empreendimentoObjetivo';
 

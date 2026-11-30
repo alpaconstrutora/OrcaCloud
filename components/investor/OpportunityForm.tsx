@@ -31,7 +31,7 @@ const OpportunityForm: React.FC<Props> = ({ initial, organizationId, onSave, onC
     const [studies, setStudies] = React.useState<ImovibStudy[]>([]);
 
     // Fase 4: a SPE que recebe o dinheiro (chamado e integralizado vêm dos sócios dela). Desde 30/11/2026 é a
-    // Organização (a do Empreendimento do estudo): o banco a põe ao salvar (aplicar_20271130920000) — aqui só se lê.
+    // Organização (a do Empreendimento do estudo): o banco a põe ao salvar (aplicar_20271130930000) — aqui só se lê.
     const [spes, setSpes] = React.useState<SpeEntity[]>([]);
     React.useEffect(() => {
         speService.list(organizationId).then(setSpes).catch(err => console.error('Erro ao carregar as SPEs', err));

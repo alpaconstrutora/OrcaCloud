@@ -21,7 +21,7 @@ interface Props {
 /*
  * 30/11/2026 (pedido do usuário: "Em empreendimento > visão geral > formulario Organização: define qual é a SPE"):
  * a SPE é a Organização — uma por organização, criada pelo banco com o primeiro empreendimento dela, com o nome e o
- * CNPJ da organização (aplicar_20271130920000; plano docs/planos/2026-11-30-spe-e-a-organizacao-do-empreendimento.md).
+ * CNPJ da organização (aplicar_20271130930000; plano docs/planos/2026-11-30-spe-e-a-organizacao-do-empreendimento.md).
  * Aqui não se cria nem se exclui SPE: só a obra, o capital social, os sócios e as chamadas de capital.
  */
 

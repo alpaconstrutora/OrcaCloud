@@ -3,6 +3,10 @@
 -- ==========================================================================
 -- Plano: docs/planos/2026-11-30-spe-e-a-organizacao-do-empreendimento.md, item 1.
 --
+-- ⚠️ NÚMERO ANTIGO: aplicar_20271130920000 (colidiu com aplicar_20271130920000_oportunidade_capa_midias, que
+-- chegou antes ao main). JÁ APLICADA em 30/11/2026 com o nome antigo — NÃO rodar de novo. (Ela é idempotente: rodar
+-- de novo recria os gatilhos e repõe os mesmos espelhos, sem dano.)
+--
 -- Pedido do usuário (30/11/2026): "Em empreendimento > visão geral > formulario Organização: define qual é a
 -- SPE. Essa é a fonte. estudo e oportunidade deve puxar essa informacao". Decisões: a seção SPE do
 -- Empreendimento mostra a Organização; o cadastro de sócios nasce da Organização; vale para todos os

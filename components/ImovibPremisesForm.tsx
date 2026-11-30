@@ -211,7 +211,7 @@ const ImovibPremisesForm: React.FC<ImovibPremisesFormProps> = ({ study, onDataCh
                         <fieldset disabled={!pode} title={!pode ? motivo : undefined} className="imovib-ro min-w-0 border-0 p-0 m-0 grid grid-cols-1 md:grid-cols-2 gap-6">
                             {speDoEmpreendimento ? (
                                 // 30/11/2026 (pedido do usuário): com Empreendimento vinculado, a SPE é a Organização dele —
-                                // o banco espelha o CNPJ (aplicar_20271130920000). Aqui só se lê.
+                                // o banco espelha o CNPJ (aplicar_20271130930000). Aqui só se lê.
                                 <div>
                                     <label htmlFor="imovib-cnpj-da-spe" className="block text-xs font-semibold text-slate-500 mb-1.5">CNPJ da SPE</label>
                                     <input id="imovib-cnpj-da-spe" readOnly value={study.cnpj ?? ''} placeholder="A organização não tem CNPJ"

@@ -37,7 +37,7 @@ documentos, Sala de Crédito, ficha) e as 7 funções que leem `spe_entity_id` s
 
 ### 1. Banco — migration (com autorização)
 
-**O que muda:** `aplicar_20271130920000_spe_e_a_organizacao_do_empreendimento.sql`:
+**O que muda:** `aplicar_20271130930000_spe_e_a_organizacao_do_empreendimento.sql`:
 - `spe_entities`: uma por organização (UNIQUE); nome e CNPJ = os da organização.
 - empreendimento: `spe_razao_social`/`spe_cnpj`/`spe_nome_fantasia` = nome, CNPJ e nome fantasia da matriz da
   Organização; todo empreendimento garante a SPE da sua organização.
@@ -85,3 +85,5 @@ nem excluir; obra e capital gravam).
 do usuário. No banco: 7 gatilhos; 23 de 23 empreendimentos com a razão social e o CNPJ da Organização (`updated_at`
 intacto); 3 SPEs (Garden SPE, Alpa, Altair — esta sem CNPJ); a oportunidade do Garden com a SPE "Construção do Edifício
 Garden Cambuhy SPE"; funções novas só com EXECUTE de postgres/service_role.
+Renomeada de `aplicar_20271130920000_…` para `aplicar_20271130930000_…` depois de aplicada: o número colidiu com
+`aplicar_20271130920000_oportunidade_capa_midias.sql` (#878), que chegou antes ao main (trava `migrationsPrefixo`).

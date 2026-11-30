@@ -44,6 +44,11 @@ describe('versão congelada completa', () => {
         expect(snapshot.name).toBe('Estudo teste');
     });
 
+    it('comitê ligado/desligado não entra na cópia: restaurar a versão não o muda (plano 2026-11-30)', async () => {
+        await imovibService.congelarVersao({ ...(baseStudy() as object), comite_ativo: false } as never, 'Comitê', null);
+        expect('comite_ativo' in (gravado.linha!.snapshot as Record<string, unknown>)).toBe(false);
+    });
+
     it('os dados do relatório da versão: estudo sem as listas penduradas, listas da versão e a data da versão', async () => {
         await imovibService.congelarVersao(baseStudy() as never, 'Comitê', null);
         const snapshot = JSON.parse(JSON.stringify(gravado.linha!.snapshot));

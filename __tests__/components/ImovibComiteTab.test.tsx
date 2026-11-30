@@ -10,7 +10,7 @@ import { vi, describe, it, expect, beforeEach } from 'vitest';
 
 const svc = vi.hoisted(() => ({
     listarDecisoesDoComite: vi.fn(), listarVersoes: vi.fn(), listarDueDiligence: vi.fn(), listarRiscos: vi.fn(),
-    listarModelosDeAquisicao: vi.fn(), salvarDecisaoDoComite: vi.fn(),
+    listarModelosDeAquisicao: vi.fn(), salvarDecisaoDoComite: vi.fn(), updateStudy: vi.fn(),
 }));
 const admin = vi.hoisted(() => ({ eh: true }));
 vi.mock('../../services/imovibService', () => ({ imovibService: svc }));
@@ -27,9 +27,9 @@ import { ImovibEdicaoProvider } from '../../hooks/useImovibEdicao';
 import { baseStudy } from '../fixtures/imovibEstudos';
 
 const estudo = { ...baseStudy(), organization_id: 'org', version: '1.0', created_at: '', updated_at: '' } as never;
-const tela = () => render(
+const tela = (study: unknown = estudo, onDataChanged?: () => void) => render(
     <ToastProvider><ConfirmProvider>
-        <ImovibEdicaoProvider value={{ pode: true, motivo: '' }}><ImovibComiteTab study={estudo} /></ImovibEdicaoProvider>
+        <ImovibEdicaoProvider value={{ pode: true, motivo: '' }}><ImovibComiteTab study={study as never} onDataChanged={onDataChanged} /></ImovibEdicaoProvider>
     </ConfirmProvider></ToastProvider>,
 );
 const versao = { id: 'v1', study_id: 'estudo-teste', label: 'Comitê de novembro', created_at: '2026-11-20T12:00:00Z', results: {} };
@@ -42,6 +42,7 @@ beforeEach(() => {
     svc.listarDueDiligence.mockResolvedValue([]);
     svc.listarRiscos.mockResolvedValue([]);
     svc.listarModelosDeAquisicao.mockResolvedValue([]);
+    svc.updateStudy.mockResolvedValue({});
 });
 
 describe('aba Comitê', () => {
@@ -87,5 +88,42 @@ describe('aba Comitê', () => {
         const registrar = screen.getByRole('button', { name: 'Registrar decisão' }) as HTMLButtonElement;
         expect(registrar.disabled).toBe(true);
         expect(registrar.title).toMatch(/owner ou admin/);
+    });
+});
+
+// Plano docs/planos/2026-11-30-imovib-comite-liga-desliga.md, item 2.
+describe('aba Comitê › ligar e desligar', () => {
+    it('desligar pede confirmação, grava comite_ativo=false e tira os gates da aba', async () => {
+        const user = userEvent.setup();
+        const recarregar = vi.fn();
+        tela(estudo, recarregar);
+        await screen.findAllByRole('button', { name: /Decidir/ });
+        await user.click(screen.getByRole('button', { name: 'Desligar comitê' }));
+        await user.click(await screen.findByRole('button', { name: 'Desligar' }));
+        await waitFor(() => expect(svc.updateStudy).toHaveBeenCalledWith('estudo-teste', { comite_ativo: false }));
+        expect(await screen.findByText(/Ligue quando o porte/)).toBeTruthy();
+        expect(screen.queryByText('Gate 1 — Triagem')).toBeNull();
+        expect(screen.queryByRole('button', { name: /Baixar dossiê/ })).toBeNull();
+        expect(recarregar).toHaveBeenCalled();
+    });
+
+    it('estudo desligado não lê decisões nem riscos; ligar grava true e mostra os gates', async () => {
+        const user = userEvent.setup();
+        tela({ ...(estudo as object), comite_ativo: false });
+        expect(await screen.findByText(/Ligue quando o porte/)).toBeTruthy();
+        expect(svc.listarDecisoesDoComite).not.toHaveBeenCalled();
+        expect(svc.listarRiscos).not.toHaveBeenCalled();
+        await user.click(screen.getByRole('button', { name: 'Ligar comitê' }));
+        await waitFor(() => expect(svc.updateStudy).toHaveBeenCalledWith('estudo-teste', { comite_ativo: true }));
+        expect(await screen.findByText('Gate 1 — Triagem')).toBeTruthy();
+        expect(svc.listarDecisoesDoComite).toHaveBeenCalled();
+    });
+
+    it('quem não é owner/admin não liga nem desliga, e o botão diz por quê', async () => {
+        admin.eh = false;
+        tela({ ...(estudo as object), comite_ativo: false });
+        const ligar = await screen.findByRole('button', { name: 'Ligar comitê' }) as HTMLButtonElement;
+        expect(ligar.disabled).toBe(true);
+        expect(ligar.title).toMatch(/owner ou admin/);
     });
 });

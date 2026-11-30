@@ -337,7 +337,7 @@ const ImovibDetailView: React.FC<ImovibDetailViewProps> = ({ studyId, onBack }) 
                     )}
                     {activeTab === 'comite' && (
                         <ErrorBoundary>
-                            <ImovibComiteTab study={study} />
+                            <ImovibComiteTab study={study} onDataChanged={() => loadStudyDetails(false)} />
                         </ErrorBoundary>
                     )}
                     {activeTab === 'acompanhamento' && study.estrutura?.origem === 'empreendimento' && (

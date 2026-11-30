@@ -6,8 +6,7 @@
  * recusa com 42501 quem não é owner/admin, em vez de não gravar nada calado. Mas
  * o `SpeManager` só fazia `console.error` no catch de "Chamar/Pagar", de excluir
  * SPE e da carga inicial: o botão "não fazia nada", e a carga que falhava
- * mostrava "Nenhuma SPE cadastrada" — mentira sobre os dados. Excluir SPE também
- * apagava sem perguntar (guia §14).
+ * mostrava "Nenhuma SPE cadastrada" — mentira sobre os dados.
  */
 import React from 'react';
 import { render, screen, fireEvent, act, waitFor, within } from '@testing-library/react';
@@ -27,6 +26,8 @@ const investorService = vi.hoisted(() => ({ listInvestors: vi.fn() }));
 vi.mock('../../services/speService', () => ({ speService }));
 vi.mock('../../services/investorService', () => ({ investorService }));
 vi.mock('../../components/investor/CapitalCallPanel', () => ({ default: () => null }));
+const obrasDaOrg = vi.hoisted(() => vi.fn());
+vi.mock('../../services/opportunityProjectService', () => ({ opportunityProjectService: { listForOrg: obrasDaOrg } }));
 
 import SpeManager from '../../components/investor/SpeManager';
 import { ConfirmProvider } from '../../components/ui/confirm';
@@ -57,6 +58,7 @@ beforeEach(() => {
     investorService.listInvestors.mockReset().mockResolvedValue([]);
     speService.list.mockResolvedValue([SPE]);
     speService.listPartners.mockResolvedValue([SOCIO]);
+    obrasDaOrg.mockReset().mockResolvedValue([{ id: 'obra-1', name: 'Obra Garden' }]);
     vi.spyOn(console, 'error').mockImplementation(() => {});
 });
 
@@ -77,31 +79,31 @@ describe('SpeManager — erro na tela', () => {
         montar();
 
         expect(await screen.findByText(/não foi possível carregar as SPEs/i)).toBeTruthy();
-        expect(screen.queryByText('Nenhuma SPE cadastrada.')).toBeNull();
+        expect(screen.queryByText('Nenhuma SPE.')).toBeNull();
 
         fireEvent.click(screen.getByRole('button', { name: /tentar de novo/i }));
         expect(await screen.findByText('SPE Cambuí I')).toBeTruthy();
     });
 
-    it('excluir SPE pergunta antes; cancelar não apaga', async () => {
+    // 30/11/2026 (plano 2026-11-30-spe-e-a-organizacao-do-empreendimento): a SPE é a Organização — o banco a cria com o
+    // primeiro empreendimento; a tela não cria nem exclui.
+    it('não cria nem exclui SPE: a SPE é a Organização', async () => {
         montar();
-        fireEvent.click(await screen.findByTitle('Excluir'));
-
-        fireEvent.click(await screen.findByRole('button', { name: 'Cancelar' }));
-        await waitFor(() => expect(screen.queryByRole('button', { name: 'Cancelar' })).toBeNull());
-        expect(speService.remove).not.toHaveBeenCalled();
-        expect(screen.getByText('SPE Cambuí I')).toBeTruthy();
+        expect(await screen.findByText('SPE Cambuí I')).toBeTruthy();
+        expect(screen.queryByRole('button', { name: /Nova SPE/ })).toBeNull();
+        expect(screen.queryByTitle('Excluir')).toBeNull();
+        expect(screen.getByText(/A SPE é a Organização do empreendimento/)).toBeTruthy();
     });
 
-    it('exclusão que falha mantém a SPE na lista e mostra o erro', async () => {
-        speService.remove.mockRejectedValue({ message: 'new row violates row-level security policy', code: '42501' });
+    it('cartão aberto grava a obra e o capital social da SPE', async () => {
+        speService.save.mockImplementation(async (e: object) => e);
         montar();
-        fireEvent.click(await screen.findByTitle('Excluir'));
-        const confirmar = within(await screen.findByRole('dialog')).getByRole('button', { name: 'Excluir' });
-        await act(async () => { fireEvent.click(confirmar); });
-
-        expect(await screen.findByText(/proprietário ou administrador/i)).toBeTruthy();
-        expect(screen.getByText('SPE Cambuí I')).toBeTruthy();
+        await abrirSpe();
+        const obra = await screen.findByRole('combobox', { name: 'Obra' }) as HTMLSelectElement;
+        await screen.findByRole('option', { name: 'Obra Garden' });
+        fireEvent.change(obra, { target: { value: 'obra-1' } });
+        await act(async () => { fireEvent.click(screen.getByRole('button', { name: 'Salvar' })); });
+        expect(speService.save).toHaveBeenCalledWith(expect.objectContaining({ id: 'spe-1', project_id: 'obra-1', capital_social: 1000 }));
     });
 
     it('falha ao abrir os sócios aparece na tela', async () => {

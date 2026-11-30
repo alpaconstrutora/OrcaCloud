@@ -16,6 +16,7 @@ const ORIGEM_DA_VSO: Record<'digitada' | 'comparaveis' | 'market', string> = {
     market: 'absorção do Ópura Market',
 };
 import { useToast } from '../hooks/useToast';
+import { useStore } from '../store/useStore';
 import ImovibVinculoEmpreendimento from './ImovibVinculoEmpreendimento';
 import { useImovibEdicao } from '../hooks/useImovibEdicao';
 import { useUnsavedChanges } from '../hooks/useUnsavedChanges';
@@ -114,6 +115,12 @@ const ImovibPremisesForm: React.FC<ImovibPremisesFormProps> = ({ study, onDataCh
             setIsSaving(false);
         }
     };
+    // A SPE de estudo com Empreendimento vinculado é a Organização (o vínculo só vale na mesma organização).
+    const nomeDaOrganizacao = useStore(s => s.organizations.find(o => o.id === study.organization_id)?.name);
+    const speDoEmpreendimento = study.estrutura?.origem === 'empreendimento'
+        ? `SPE: ${nomeDaOrganizacao ?? 'a Organização'} — a Organização do Empreendimento${study.estrutura.empreendimento_nome ? ` ${study.estrutura.empreendimento_nome}` : ''}. O CNPJ se edita em Minha Organização › Organização.`
+        : null;
+
     // Helper to render input field
     const renderInput = (label: string, field: keyof ImovibStudy, type: 'text' | 'number' | 'date' = 'text', placeholder: string = "", isPercent: boolean = false) => {
         return (
@@ -202,7 +209,16 @@ const ImovibPremisesForm: React.FC<ImovibPremisesFormProps> = ({ study, onDataCh
                         </div>
 
                         <fieldset disabled={!pode} title={!pode ? motivo : undefined} className="imovib-ro min-w-0 border-0 p-0 m-0 grid grid-cols-1 md:grid-cols-2 gap-6">
-                            {renderInput('CNPJ da SPE', 'cnpj', 'text', 'Ex: 00.000.000/0001-00')}
+                            {speDoEmpreendimento ? (
+                                // 30/11/2026 (pedido do usuário): com Empreendimento vinculado, a SPE é a Organização dele —
+                                // o banco espelha o CNPJ (aplicar_20271130920000). Aqui só se lê.
+                                <div>
+                                    <label htmlFor="imovib-cnpj-da-spe" className="block text-xs font-semibold text-slate-500 mb-1.5">CNPJ da SPE</label>
+                                    <input id="imovib-cnpj-da-spe" readOnly value={study.cnpj ?? ''} placeholder="A organização não tem CNPJ"
+                                        className="h-9 w-full px-3 bg-gray-50 border border-gray-300 rounded-[6px] text-sm font-medium text-slate-800 placeholder:text-gray-400 outline-none cursor-not-allowed" />
+                                    <p className="text-xs text-slate-500 mt-1">{speDoEmpreendimento}</p>
+                                </div>
+                            ) : renderInput('CNPJ da SPE', 'cnpj', 'text', 'Ex: 00.000.000/0001-00')}
                             {renderInput('Incorporadora / Desenvolvedor', 'developer', 'text', 'Nome da Empresa')}
                             {renderInput('Gestor do Projeto', 'manager', 'text', 'Nome do Responsável')}
                             {renderInput('Data-base da Análise', 'base_date', 'date')}

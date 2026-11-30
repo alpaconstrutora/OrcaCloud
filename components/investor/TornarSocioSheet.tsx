@@ -12,7 +12,7 @@ const CAMPO = 'w-full h-9 px-3 bg-white border border-gray-300 rounded-[6px] tex
 /** Por que este interesse não pode virar sócio agora (undefined = pode). */
 export const motivoParaNaoTornarSocio = (i: Pick<OpportunityInterest, 'stage'>, o: Pick<InvestorOpportunity, 'spe_entity_id'> | undefined) =>
     (i.stage ?? 'lead') !== 'fechado' ? 'Só interesse no estágio "Fechado" vira sócio.'
-        : !o?.spe_entity_id ? 'A oportunidade não tem SPE da captação (Editar › SPE da captação).'
+        : !o?.spe_entity_id ? 'A oportunidade ainda não tem SPE: salve-a de novo (a SPE é a Organização do Empreendimento).'
             : undefined;
 
 /**

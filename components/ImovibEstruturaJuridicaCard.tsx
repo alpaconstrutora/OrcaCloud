@@ -1,7 +1,6 @@
 import React, { useEffect, useState } from 'react';
 import { Scale } from 'lucide-react';
 import { ImovibStudy } from '../types';
-import { empreendimentoService } from '../services/empreendimentoService';
 import { companyService } from '../services/companyService';
 import { TIPO_SPE_LABELS, type CompanyIncorporacao, type TipoSPE } from '../types/company';
 import { useImovibEdicao } from '../hooks/useImovibEdicao';
@@ -35,8 +34,13 @@ interface Props {
 /**
  * Estrutura jurídica do estudo (item 9.1 do plano 2026-11-11): veículo e
  * patrimônio de afetação, no formulário de Premissas ("Salvar Premissas" grava).
- * Estudo vinculado a empreendimento com empresa mostra, só leitura, o cadastro de
- * incorporação dela e oferece preenchê-los a partir dele.
+ * Estudo vinculado a empreendimento mostra, só leitura, o cadastro de incorporação da SPE e oferece
+ * preenchê-los a partir dele.
+ *
+ * A SPE é a Organização do Empreendimento (pedido do usuário de 30/11/2026, plano
+ * docs/planos/2026-11-30-spe-e-a-organizacao-do-empreendimento.md); o cadastro de incorporação mora na
+ * MATRIZ dela (companies.is_headquarters). Antes o card lia a Empresa do Empreendimento (company_id, o regime
+ * das Locações) — outra fonte. O vínculo só vale na mesma organização, então é a organização do estudo.
  */
 const ImovibEstruturaJuridicaCard: React.FC<Props> = ({ study, formData, setCampo }) => {
     const { pode, motivo } = useImovibEdicao();
@@ -52,16 +56,16 @@ const ImovibEstruturaJuridicaCard: React.FC<Props> = ({ study, formData, setCamp
         let vivo = true;
         setCarregando(true);
         (async () => {
-            const emp = await empreendimentoService.getById(empId);
-            if (!emp?.company_id) return { empresa: null, incorporacao: null };
-            const [empresa, incorporacao] = await Promise.all([companyService.get(emp.company_id), companyService.getIncorporacao(emp.company_id)]);
-            return { empresa: empresa?.nome_fantasia || empresa?.razao_social || 'A empresa do empreendimento', incorporacao };
+            const matriz = (await companyService.list(study.organization_id)).find(c => c.is_headquarters);
+            if (!matriz) return { empresa: null, incorporacao: null };
+            const incorporacao = await companyService.getIncorporacao(matriz.id);
+            return { empresa: matriz.nome_fantasia || matriz.razao_social || 'A SPE', incorporacao };
         })()
             .then(c => { if (vivo) setCadastro(c); })
-            .catch(e => { if (vivo) setErro(e instanceof Error ? e.message : 'Falha ao ler o cadastro da empresa.'); })
+            .catch(e => { if (vivo) setErro(e instanceof Error ? e.message : 'Falha ao ler o cadastro da SPE.'); })
             .finally(() => { if (vivo) setCarregando(false); });
         return () => { vivo = false; };
-    }, [empId]);
+    }, [empId, study.organization_id]);
 
     const inc = cadastro?.incorporacao ?? null;
     const usarCadastro = () => {
@@ -78,14 +82,14 @@ const ImovibEstruturaJuridicaCard: React.FC<Props> = ({ study, formData, setCamp
         ['Alvará de construção', [inc.alvara_construcao, inc.alvara_validade ? `validade ${dataBR(inc.alvara_validade)}` : ''].filter(Boolean).join(' · ')],
         ['Habite-se', [inc.habite_se, inc.habite_se_data ? dataBR(inc.habite_se_data) : ''].filter(Boolean).join(' · ')],
     ] as [string, string][]).filter(([, v]) => v) : [];
-    const motivoDoBotao = !pode ? motivo : !inc?.tipo_spe ? 'O cadastro de incorporação da empresa não diz o tipo (SPE, patrimônio de afetação ou SCP).' : undefined;
+    const motivoDoBotao = !pode ? motivo : !inc?.tipo_spe ? 'O cadastro de incorporação da SPE não diz o tipo (SPE, patrimônio de afetação ou SCP).' : undefined;
 
     let situacao: React.ReactNode = null;
     if (empId) {
-        if (carregando) situacao = 'Lendo o cadastro da empresa…';
+        if (carregando) situacao = 'Lendo o cadastro da SPE…';
         else if (erro) situacao = erro;
-        else if (cadastro && !cadastro.empresa) situacao = 'O empreendimento vinculado não tem empresa: defina a empresa (SPE) no cadastro do empreendimento para ver a incorporação dela aqui.';
-        else if (cadastro && !inc) situacao = `${cadastro.empresa} não tem os dados de incorporação: preencha a aba Incorporação no cadastro da empresa.`;
+        else if (cadastro && !cadastro.empresa) situacao = 'A SPE é a Organização do Empreendimento, e ela não tem empresa matriz (organização de pessoa física): sem cadastro de incorporação para mostrar.';
+        else if (cadastro && !inc) situacao = `${cadastro.empresa} não tem os dados de incorporação: preencha a aba Incorporação da matriz em Minha Organização › Organização.`;
     }
 
     return (
@@ -132,7 +136,7 @@ const ImovibEstruturaJuridicaCard: React.FC<Props> = ({ study, formData, setCamp
             {empId && (
                 <div className="pt-4 border-t border-slate-100 space-y-3">
                     <div className="flex flex-wrap items-center justify-between gap-2">
-                        <h3 className="text-sm font-semibold text-slate-700">Cadastro da empresa{cadastro?.empresa ? ` — ${cadastro.empresa}` : ''}</h3>
+                        <h3 className="text-sm font-semibold text-slate-700">Cadastro da SPE{cadastro?.empresa ? ` — ${cadastro.empresa}` : ''}</h3>
                         {inc && (
                             <button
                                 type="button"
@@ -141,7 +145,7 @@ const ImovibEstruturaJuridicaCard: React.FC<Props> = ({ study, formData, setCamp
                                 title={motivoDoBotao ?? (inc.tipo_spe === 'patrimonio_afetacao' ? 'Marca o patrimônio de afetação; o veículo continua como está.' : 'Preenche o veículo; o patrimônio de afetação continua como está.')}
                                 className="h-9 px-3.5 rounded-[6px] border border-indigo-200 text-indigo-700 text-[13px] font-medium hover:bg-indigo-50 disabled:opacity-60 disabled:cursor-not-allowed"
                             >
-                                Usar o cadastro da empresa
+                                Usar o cadastro da SPE
                             </button>
                         )}
                     </div>

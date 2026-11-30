@@ -1,5 +1,6 @@
 import React from 'react';
-import { Link2, Copy, Check, RefreshCw, X, Loader2, MessageCircle } from 'lucide-react';
+import { Link2, Copy, Check, RefreshCw, X, Loader2, MessageCircle, QrCode, Download } from 'lucide-react';
+import QRCode from 'qrcode';
 import { Client } from '../../types';
 import { clientPortalService, ClientPortalToken } from '../../services/clientPortalService';
 import { useOrgContext, useOrgWriteTarget, targetOrgIds } from '../../hooks/useOrgContext';
@@ -9,6 +10,7 @@ import ActionIconButton from '../ui/ActionIconButton';
 import ConvitePortalBloco from '../portal/ConvitePortalBloco';
 import { MSG_LINK_PORTAL_SO_GESTOR } from '../../utils/portalLinkPermissao';
 import { linkWhatsApp, numeroDoWhatsApp } from '../../utils/linkWhatsApp';
+import { sanitizeFileName } from '../../utils/storageUtils';
 
 /** Texto do "Enviar por WhatsApp": apelido (ou primeiro nome) e o link. Puro. */
 export function mensagemDoLinkDoPortal(cliente: Pick<Client, 'name' | 'nickname'>, link: string): string {
@@ -47,6 +49,24 @@ const ClientPortalLinkModal: React.FC<ClientPortalLinkModalProps> = ({ client, o
     const [token, setToken] = React.useState<ClientPortalToken | null>(null);
     const [loading, setLoading] = React.useState(true);
     const [copied, setCopied] = React.useState(false);
+    // QR do link (parte 2 do plano 2026-11-30): para o cliente apontar a câmera no
+    // atendimento presencial. Desenhado só quando pedido, e redesenhado quando o
+    // link muda (gerar novo); some quando não há link ativo.
+    const [mostrarQr, setMostrarQr] = React.useState(false);
+    const [qr, setQr] = React.useState<string | null>(null);
+    const [erroQr, setErroQr] = React.useState('');
+    const linkAtivo = token?.is_active ? clientPortalService.buildPortalUrl(token.token) : null;
+
+    React.useEffect(() => {
+        setQr(null);
+        setErroQr('');
+        if (!mostrarQr || !linkAtivo) return;
+        let vivo = true;
+        QRCode.toDataURL(linkAtivo, { errorCorrectionLevel: 'M', margin: 1, width: 480 })
+            .then(url => { if (vivo) setQr(url); })
+            .catch((e: unknown) => { if (vivo) setErroQr(`Não foi possível gerar o QR code: ${(e as Error).message}`); });
+        return () => { vivo = false; };
+    }, [mostrarQr, linkAtivo]);
     // Quantas unidades de condomínio este cliente ocupa. Serve só para AVISAR
     // quem gera o link — sem isso, ninguém descobre que o mesmo link abre a aba
     // Condomínio, e o portal do condômino continua sendo emitido à toa.
@@ -192,19 +212,52 @@ const ClientPortalLinkModal: React.FC<ClientPortalLinkModalProps> = ({ client, o
                         {/* O mesmo link abre a versão de celular — o WhatsApp é por onde
                             ele chega ao cliente. Sem telefone no cadastro, o WhatsApp abre
                             pedindo o contato (`wa.me/?text=`), em vez de travar o botão. */}
-                        <a
-                            href={linkWhatsApp(client.phone, mensagemDoLinkDoPortal(client, clientPortalService.buildPortalUrl(token.token)))}
-                            target="_blank"
-                            rel="noopener noreferrer"
-                            className="w-full flex items-center justify-center gap-1.5 h-9 px-3.5 bg-white text-emerald-700 border border-emerald-200 rounded-[6px] hover:bg-emerald-50 font-medium text-[13px] transition-all active:scale-95"
-                        >
-                            <MessageCircle className="w-4 h-4" />
-                            Enviar por WhatsApp
-                        </a>
+                        <div className="flex gap-2">
+                            <a
+                                href={linkWhatsApp(client.phone, mensagemDoLinkDoPortal(client, clientPortalService.buildPortalUrl(token.token)))}
+                                target="_blank"
+                                rel="noopener noreferrer"
+                                className="flex-1 flex items-center justify-center gap-1.5 h-9 px-3.5 bg-white text-emerald-700 border border-emerald-200 rounded-[6px] hover:bg-emerald-50 font-medium text-[13px] transition-all active:scale-95"
+                            >
+                                <MessageCircle className="w-4 h-4" />
+                                Enviar por WhatsApp
+                            </a>
+                            <button
+                                type="button"
+                                onClick={() => setMostrarQr(v => !v)}
+                                aria-expanded={mostrarQr}
+                                className="flex items-center justify-center gap-1.5 h-9 px-3.5 bg-white text-gray-700 border border-gray-200 rounded-[6px] hover:bg-gray-50 font-medium text-[13px] transition-all active:scale-95"
+                            >
+                                <QrCode className="w-4 h-4" />
+                                QR code
+                            </button>
+                        </div>
                         {!numeroDoWhatsApp(client.phone) && (
                             <p className="text-xs text-gray-500 -mt-2">
                                 Cliente sem telefone no cadastro: escolha o contato no WhatsApp.
                             </p>
+                        )}
+                        {mostrarQr && (
+                            <div className="flex flex-col items-center gap-3 border border-dashed border-gray-300 rounded-[10px] p-4">
+                                {qr ? (
+                                    <img src={qr} alt="QR code do link do portal" className="w-48 h-48" />
+                                ) : erroQr ? (
+                                    <p className="text-xs text-red-600 text-center">{erroQr}</p>
+                                ) : (
+                                    <Loader2 className="w-6 h-6 animate-spin text-emerald-600 my-20" />
+                                )}
+                                <p className="text-xs text-gray-500 text-center">O cliente aponta a câmera do celular e o portal abre.</p>
+                                {qr && (
+                                    <a
+                                        href={qr}
+                                        download={`portal-${sanitizeFileName(client.name || 'cliente')}.png`}
+                                        className="flex items-center justify-center gap-1.5 h-9 px-3.5 bg-white text-gray-700 border border-gray-200 rounded-[6px] hover:bg-gray-50 font-medium text-[13px] transition-all active:scale-95"
+                                    >
+                                        <Download className="w-4 h-4" />
+                                        Baixar imagem
+                                    </a>
+                                )}
+                            </div>
                         )}
                     </div>
                 ) : (

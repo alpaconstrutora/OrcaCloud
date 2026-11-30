@@ -40,6 +40,9 @@ const ImovibEstudoXComercial: React.FC<{ linhas: LinhaEstudoXComercial[]; onAtua
     const nPreco = linhas.filter(l => l.precoDifere).length;
     const atualizavel = React.useCallback((l: LinhaEstudoXComercial) => l.statusDifere || (comPreco && l.precoDifere), [comPreco]);
     const [escolhidas, setEscolhidas] = React.useState<Set<string>>(new Set());
+    // 30/11/2026 (Garden: status igual em todas, só o preço diferente — o botão abria desligado com "escolha ao menos
+    // uma unidade" e o usuário não achava o porquê): quando só o preço difere, a gaveta já abre trazendo o preço.
+    const abrir = () => { setComPreco(nStatus === 0 && nPreco > 0); setAberto(true); };
     // Ao abrir (e ao ligar/desligar o preço), vêm marcadas todas as que mudariam.
     React.useEffect(() => {
         if (aberto) setEscolhidas(new Set(divergentes.filter(atualizavel).map(l => l.instanciaId)));
@@ -47,7 +50,11 @@ const ImovibEstudoXComercial: React.FC<{ linhas: LinhaEstudoXComercial[]; onAtua
 
     if (linhas.length === 0) return null;
     const atualizacoes = atualizacoesDoEstudo(divergentes, escolhidas, comPreco);
-    const motivoDoBotao = !pode ? motivo : atualizacoes.length === 0 ? 'Escolha ao menos uma unidade que mude.' : undefined;
+    const soPreco = !comPreco && nStatus === 0 && nPreco > 0;
+    const motivoDoBotao = !pode ? motivo
+        : atualizacoes.length === 0
+            ? (soPreco ? 'As unidades só diferem no preço: marque "Trazer também o preço".' : 'Marque ao menos uma unidade da lista.')
+            : undefined;
 
     const atualizar = async () => {
         const nS = atualizacoes.filter(a => a.status).length;
@@ -83,7 +90,7 @@ const ImovibEstudoXComercial: React.FC<{ linhas: LinhaEstudoXComercial[]; onAtua
                 </p>
             </div>
             {divergentes.length > 0 && (
-                <button type="button" onClick={() => setAberto(true)}
+                <button type="button" onClick={abrir}
                     className="h-9 px-3.5 inline-flex items-center gap-1.5 rounded-[6px] text-[13px] font-medium text-white bg-blue-600 hover:bg-blue-700">
                     Comparar e atualizar ({divergentes.length})
                 </button>

@@ -19,12 +19,12 @@ import { ArrowLeft, Pencil, Users } from 'lucide-react';
 import { investorPortalService, type InvestorOpportunity } from '../../../services/investorPortalService';
 import { investorPortalTokenService } from '../../../services/investorPortalTokenService';
 import { imovibService } from '../../../services/imovibService';
-import { resultadosDoEstudo, type VersaoPublicada } from '../../../utils/imovibVersoes';
-import { diferencasDaVersaoPublicada, textoDasDiferencas, type DiferencaDaVersao } from '../../../utils/imovibVersaoDesatualizada';
+import type { VersaoPublicada } from '../../../utils/imovibVersoes';
+import { diferencasDaVersaoPublicada, numerosParaComparar, textoDasDiferencas, type DiferencaDaVersao } from '../../../utils/imovibVersaoDesatualizada';
 import type { RealizadoDoInvestidor } from '../../../utils/acompanhamentoDoInvestidor';
 import { linhaDaVersao } from '../../../utils/imovibRelatorio';
 import { nomeParaOInvestidor } from '../../../utils/nomeParaOInvestidor';
-import { tipologiasDasUnidades, tipologiasDaVersao, type UnidadeDoEmpreendimento } from '../../../utils/tipologiasDaVersao';
+import { tipologiasDaVersao } from '../../../utils/tipologiasDaVersao';
 import ImovibPainelDoInvestidor, { BotaoDoRelatorio } from './ImovibPainelDoInvestidor';
 import DataRoomPanel from '../DataRoomPanel';
 import ListasDaVersao from './ListasDaVersao';
@@ -93,22 +93,10 @@ const PortalOportunidadeDetalhe: React.FC<Props> = ({ opportunity, portalToken, 
     const [obra, setObra] = React.useState<ObraAoVivo | null>(null);
     const op = React.useMemo(() => naVitrine(opportunity), [opportunity]);
     const fichaTecnica = (vp?.calculo?.secoes?.find(x => x.id === 'produto')?.tabelas?.[0]?.linhas ?? null) as [string, string][] | null;
-    // Tipologias (30/11/2026): as do Empreendimento — pelo link vêm na vitrine; o gestor lê as unidades. A versão
-    // congelada (item 34) só vale quando o empreendimento ainda não tem unidade: a do Garden (16/11) não tinha a Torre B.
-    const empreendimentoId = op.local?.empreendimento_id ?? null;
-    const [unidadesDoGestor, setUnidadesDoGestor] = React.useState<UnidadeDoEmpreendimento[] | null>(null);
-    React.useEffect(() => {
-        if (portalToken || !empreendimentoId) { setUnidadesDoGestor(null); return; }
-        let vivo = true;
-        investorPortalService.unidadesDoEmpreendimento(empreendimentoId)
-            .then(u => { if (vivo) setUnidadesDoGestor(u); })
-            .catch(err => { console.error('Erro ao ler as unidades do empreendimento', err); if (vivo) setUnidadesDoGestor(null); });
-        return () => { vivo = false; };
-    }, [portalToken, empreendimentoId]);
-    const tipologias = React.useMemo(() => {
-        const doEmpreendimento = tipologiasDasUnidades(portalToken ? opportunity.unidades_do_empreendimento : unidadesDoGestor);
-        return doEmpreendimento.length ? doEmpreendimento : tipologiasDaVersao(vp?.study?.blocks as never);
-    }, [portalToken, opportunity.unidades_do_empreendimento, unidadesDoGestor, vp]);
+    // Tipologias congeladas na versão (item 34), como a ficha técnica e os números: a tela inteira lê UMA fonte.
+    // 30/11/2026: elas chegaram a vir do Empreendimento e a ficha (versão) disse 41 unidades ao lado de painéis que
+    // somavam 38 — versão desatualizada se resolve publicando outra (o aviso da faixa do gestor diz quando).
+    const tipologias = React.useMemo(() => tipologiasDaVersao(vp?.study?.blocks as never), [vp]);
 
     React.useEffect(() => {
         if (!opportunity.id) return;
@@ -199,8 +187,12 @@ const FaixaDoGestor: React.FC<{ opportunity: InvestorOpportunity; vp: VersaoPubl
         const ind = vp?.calculo?.indicadores;
         if (!ind || !opportunity.imovib_study_id) { setDiferencas([]); return; }
         let vivo = true;
+        // A versão: os indicadores congelados (o que o investidor vê); custo de obra e unidades à venda, pelo motor sobre
+        // o estudo congelado (a mesma conta da ficha técnica da versão).
+        const congelado = vp?.study ? numerosParaComparar(vp.study) : null;
+        const versao = { vgv: ind.vgv, vpl: ind.vpl, tirAnual: ind.tirAnual, exposicaoMaxima: ind.exposicaoMaxima, margemLiquidaPct: ind.margemLiquidaPct, custoObra: congelado?.custoObra ?? null, unidades: congelado?.unidades ?? null };
         imovibService.getStudyById(opportunity.imovib_study_id, true)
-            .then(atual => { if (vivo && atual) setDiferencas(diferencasDaVersaoPublicada({ vgv: ind.vgv, vpl: ind.vpl, tirAnual: ind.tirAnual, exposicaoMaxima: ind.exposicaoMaxima }, resultadosDoEstudo(atual))); })
+            .then(atual => { if (vivo && atual) setDiferencas(diferencasDaVersaoPublicada(versao, numerosParaComparar(atual))); })
             .catch(err => console.error('Erro ao comparar a versão com o estudo atual', err));
         return () => { vivo = false; };
     }, [vp, opportunity.imovib_study_id]);

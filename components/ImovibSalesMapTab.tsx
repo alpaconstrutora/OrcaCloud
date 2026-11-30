@@ -101,7 +101,8 @@ const ImovibSalesMapTab: React.FC<ImovibSalesMapTabProps> = ({ study, onDataChan
     // REAIS do empreendimento — as que a Planta Inteligente envia —, não da expansão
     // de tipologias. É o write-back que já existia na Central de Sync: cria o que
     // falta, atualiza só estrutura (nome, pavimento, área, posição, sol), nunca
-    // preço nem status do espelho, e nunca apaga.
+    // preço, e nunca apaga. O STATUS da unidade ligada vem do empreendimento (que o recebe de
+    // Comercial › Venda de Ativos) pelo banco — trg_propagate_unit_status_to_imovib, 30/11/2026.
     const empreendimentoId = study.estrutura?.origem === 'empreendimento' ? study.estrutura.empreendimento_id : undefined;
     const alinharPeloEmpreendimento = async (empId: string) => {
         setGenerating(true);
@@ -114,7 +115,7 @@ const ImovibSalesMapTab: React.FC<ImovibSalesMapTabProps> = ({ study, onDataChan
             const criar = itens.filter(i => i.kind === 'create').length;
             const ok = await confirm({
                 title: 'Alinhar o espelho às unidades do empreendimento?',
-                message: `De "${study.estrutura?.empreendimento_nome}": ${criar} unidade(s) a criar e ${itens.length - criar} a atualizar (nome, pavimento, área, posição ou orientação). Preço e status do espelho são mantidos; nada é apagado.`,
+                message: `De "${study.estrutura?.empreendimento_nome}": ${criar} unidade(s) a criar e ${itens.length - criar} a atualizar (nome, pavimento, área, posição ou orientação). O preço do espelho é mantido; o status vem de Comercial › Venda de Ativos; nada é apagado.`,
                 confirmLabel: 'Alinhar',
             });
             if (!ok) return;
@@ -564,7 +565,14 @@ const ImovibSalesMapTab: React.FC<ImovibSalesMapTabProps> = ({ study, onDataChan
                                     {SUN_OPTIONS.map(o => <option key={o} value={o}>{o}</option>)}
                                 </select>
                             );
-                            case 'status': return (
+                            // 30/11/2026 (decisão do usuário): a fonte do status é Comercial › Venda de Ativos. Unidade ligada ao
+                            // empreendimento mostra o status, sem editar; a sem unidade lá (fora do VGV) segue editável.
+                            case 'status': return empreendimentoId && marcaDe.get(inst.id) !== 'sem_unidade' ? (
+                                <span className={`text-sm font-medium ${STATUS_COLORS[inst.status] || 'text-gray-700'}`}
+                                    title="O status vem de Comercial › Venda de Ativos, pelo empreendimento. Para mudar, altere o imóvel lá.">
+                                    {inst.status}
+                                </span>
+                            ) : (
                                 <select aria-label={`Status — ${inst.name}`} value={inst.status} disabled={!pode} title={!pode ? motivo : undefined}
                                     onChange={e => handleInlineUpdate(inst.id, 'status', e.target.value)}
                                     className={`text-sm font-normal bg-white border border-gray-300 rounded-[6px] px-2 py-1 focus:outline-none focus:border-blue-400 cursor-pointer disabled:cursor-not-allowed ${STATUS_COLORS[inst.status] || 'text-gray-700'} enabled:hover:border-gray-400 disabled:bg-gray-50`}>

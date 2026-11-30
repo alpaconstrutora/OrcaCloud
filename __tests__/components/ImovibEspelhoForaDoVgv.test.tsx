@@ -169,3 +169,16 @@ describe('espelho do estudo — tabela padrão (§6.10/§6.12)', () => {
         expect(screen.getAllByText('Torre A').length).toBeGreaterThan(0);
     });
 });
+
+describe('espelho do estudo vinculado — status vem do Comercial (30/11/2026)', () => {
+    it('unidade ligada ao empreendimento mostra o status sem editar e diz de onde vem; a sem unidade segue editável', async () => {
+        montar();
+        const ok = (await screen.findByText('101')).closest('tr')!;
+        expect(within(ok).queryByRole('combobox', { name: 'Status — 101' })).toBeNull();
+        const status = within(ok).getByText('DISPONÍVEL');
+        expect(status.getAttribute('title')).toMatch(/Comercial › Venda de Ativos/);
+        const sobra = screen.getByText('999').closest('tr')!;
+        expect(within(sobra).getByRole('combobox', { name: 'Status — 999' })).toBeTruthy();
+    });
+});
+

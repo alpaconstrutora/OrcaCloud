@@ -1100,7 +1100,8 @@ export const imovibService = {
                 { label, created_at: agora },
             );
         }
-        const { edicao_versao: _semEdicao, ...semEdicao } = study as ImovibStudy & { edicao_versao?: unknown };
+        // Comitê ligado/desligado é configuração do estudo, não número: fora da cópia, restaurar uma versão não o muda.
+        const { edicao_versao: _semEdicao, comite_ativo: _semComite, ...semEdicao } = study as ImovibStudy & { edicao_versao?: unknown };
         const snapshot = JSON.parse(JSON.stringify({
             ...semEdicao, cenarios, relatorio: { comparaveis, riscos, dueDiligence, socios }, ...(calculo !== undefined ? { calculo } : {}),
         }));

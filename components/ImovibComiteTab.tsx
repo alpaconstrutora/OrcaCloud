@@ -1,9 +1,10 @@
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
-import { Gavel, Loader2, AlertCircle, FileDown, CheckCircle2, XCircle, Circle, RotateCcw, Pause, Archive } from 'lucide-react';
+import { Gavel, Loader2, AlertCircle, FileDown, CheckCircle2, XCircle, Circle, RotateCcw, Pause, Archive, Power } from 'lucide-react';
 import type { ImovibStudy, ImovibRisk, ImovibLandChecklistItem } from '../types';
 import { imovibService, type ModeloDeAquisicaoGravado } from '../services/imovibService';
 import { useImovibEdicao, useImovibEhAdminDaOrg } from '../hooks/useImovibEdicao';
 import { useToast } from '../hooks/useToast';
+import { useConfirm } from './ui/confirm';
 import type { ImovibStudyVersion } from '../utils/imovibVersoes';
 import {
     GATES, ROTULO_DO_GATE, ROTULO_DA_DECISAO, proximoGate, motivoParaNaoAbrir, motivoParaNaoDecidir,
@@ -35,11 +36,20 @@ const ICONE: Record<DecisaoDoComite, React.ReactNode> = {
  * docs/planos/2026-11-21-imovib-oportunidades-consolidacao.md; decisão D5). Antes era aba
  * da Oportunidade. Cada decisão registra a versão congelada avaliada; o Parecer do
  * Resumo Executivo é a recomendação do analista que o comitê lê.
+ *
+ * Liga/desliga por estudo (plano docs/planos/2026-11-30-imovib-comite-liga-desliga.md): o comitê é
+ * acionado conforme o porte do empreendimento ou a necessidade. Desligado, a aba não lê nem mostra
+ * gates e dossiê; as decisões já registradas ficam no banco e voltam ao religar.
  */
-const ImovibComiteTab: React.FC<{ study: ImovibStudy }> = ({ study }) => {
+const ImovibComiteTab: React.FC<{ study: ImovibStudy; onDataChanged?: () => void }> = ({ study, onDataChanged }) => {
     const { pode, motivo: motivoRo } = useImovibEdicao();
     const ehAdmin = useImovibEhAdminDaOrg(study.organization_id);
     const { showToast } = useToast();
+    const confirm = useConfirm();
+    // Coluna ausente (antes da migration) ou true = ligado: o estudo que já existia continua igual.
+    const [ativo, setAtivo] = useState(study.comite_ativo !== false);
+    useEffect(() => { setAtivo(study.comite_ativo !== false); }, [study.comite_ativo]);
+    const [alternando, setAlternando] = useState(false);
     const [decisoes, setDecisoes] = useState<DecisaoDoGate[]>([]);
     const [versoes, setVersoes] = useState<ImovibStudyVersion[]>([]);
     const [dd, setDd] = useState<ImovibLandChecklistItem[]>([]);
@@ -51,6 +61,7 @@ const ImovibComiteTab: React.FC<{ study: ImovibStudy }> = ({ study }) => {
     const [baixando, setBaixando] = useState(false);
 
     const carregar = useCallback(async () => {
+        if (!ativo) { setCarregando(false); return; }
         setCarregando(true);
         try {
             const [d, v, i, r, m] = await Promise.all([
@@ -67,7 +78,7 @@ const ImovibComiteTab: React.FC<{ study: ImovibStudy }> = ({ study }) => {
         } finally {
             setCarregando(false);
         }
-    }, [study.id]);
+    }, [study.id, ativo]);
     useEffect(() => { void carregar(); }, [carregar]);
 
     const bloqueios = useMemo(
@@ -79,6 +90,62 @@ const ImovibComiteTab: React.FC<{ study: ImovibStudy }> = ({ study }) => {
     const versaoPorId = (id: string | null | undefined) => versoes.find(v => v.id === id);
     const podeDecidir = pode && ehAdmin;
     const motivoSemPermissao = !pode ? motivoRo : !ehAdmin ? 'Só owner ou admin da organização decide gates do comitê.' : undefined;
+    const motivoParaNaoAlternar = !pode ? motivoRo : !ehAdmin ? 'Só owner ou admin da organização liga ou desliga o comitê.' : undefined;
+
+    const alternar = async () => {
+        if (motivoParaNaoAlternar) return;
+        const ligar = !ativo;
+        if (!ligar) {
+            const ok = await confirm({
+                title: 'Desligar o comitê deste estudo?',
+                message: 'Os gates e o dossiê saem desta aba. As decisões já registradas ficam guardadas e voltam ao ligar de novo.',
+                variant: 'warning',
+                confirmLabel: 'Desligar',
+            });
+            if (!ok) return;
+        }
+        setAlternando(true);
+        try {
+            await imovibService.updateStudy(study.id, { comite_ativo: ligar });
+            setAtivo(ligar);
+            showToast(ligar ? 'Comitê ligado neste estudo.' : 'Comitê desligado neste estudo.', 'success');
+            onDataChanged?.();
+        } catch (e) {
+            showToast(`Não foi possível ${ligar ? 'ligar' : 'desligar'} o comitê: ${(e as Error).message}`, 'error');
+        } finally {
+            setAlternando(false);
+        }
+    };
+
+    const botaoAlternar = (
+        <button type="button" onClick={() => void alternar()} disabled={alternando || !!motivoParaNaoAlternar} title={motivoParaNaoAlternar ?? (alternando ? 'Gravando…' : undefined)}
+            className={ativo
+                ? 'flex items-center gap-1.5 h-9 px-3.5 border border-gray-200 bg-white text-slate-700 rounded-[6px] hover:bg-slate-50 font-medium text-[13px] disabled:opacity-50 disabled:cursor-not-allowed'
+                : 'flex items-center gap-1.5 h-9 px-3.5 bg-blue-600 text-white rounded-[6px] hover:bg-blue-700 font-medium text-[13px] disabled:opacity-50 disabled:cursor-not-allowed'}>
+            {alternando ? <Loader2 className="w-[15px] h-[15px] animate-spin" /> : <Power className="w-[15px] h-[15px]" />}
+            {ativo ? 'Desligar comitê' : 'Ligar comitê'}
+        </button>
+    );
+
+    if (!ativo) {
+        return (
+            <section className="bg-white rounded-[10px] p-6 border border-slate-100 shadow-sm" aria-labelledby="imovib-comite-titulo">
+                <div className="flex flex-wrap items-start justify-between gap-3">
+                    <div>
+                        <h2 id="imovib-comite-titulo" className="text-lg font-semibold text-slate-900 flex items-center gap-2">
+                            <Gavel className="w-5 h-5 text-slate-400" />
+                            Comitê de investimentos
+                        </h2>
+                        <p className="text-slate-500 text-sm mt-1 max-w-3xl">
+                            Comitê desligado neste estudo. Ligue quando o porte do empreendimento ou a necessidade pedirem decisão
+                            formal por gates (triagem a lançamento). As decisões já registradas ficam guardadas.
+                        </p>
+                    </div>
+                    {botaoAlternar}
+                </div>
+            </section>
+        );
+    }
 
     const baixar = async () => {
         setBaixando(true);
@@ -115,11 +182,14 @@ const ImovibComiteTab: React.FC<{ study: ImovibStudy }> = ({ study }) => {
                             {' '}Parecer do analista: <span className="text-slate-700 font-medium">{study.recommendation ? ROTULO_DO_PARECER[study.recommendation] : 'não registrado (Resumo Executivo)'}</span>.
                         </p>
                     </div>
-                    <button type="button" onClick={() => void baixar()} disabled={carregando || baixando} title={carregando ? 'Carregando…' : undefined}
-                        className="flex items-center gap-1.5 h-9 px-3.5 border border-gray-200 bg-white text-slate-700 rounded-[6px] hover:bg-slate-50 font-medium text-[13px] disabled:opacity-50 disabled:cursor-not-allowed">
-                        {baixando ? <Loader2 className="w-[15px] h-[15px] animate-spin" /> : <FileDown className="w-[15px] h-[15px]" />}
-                        Baixar dossiê
-                    </button>
+                    <div className="flex flex-wrap items-center gap-2">
+                        {botaoAlternar}
+                        <button type="button" onClick={() => void baixar()} disabled={carregando || baixando} title={carregando ? 'Carregando…' : undefined}
+                            className="flex items-center gap-1.5 h-9 px-3.5 border border-gray-200 bg-white text-slate-700 rounded-[6px] hover:bg-slate-50 font-medium text-[13px] disabled:opacity-50 disabled:cursor-not-allowed">
+                            {baixando ? <Loader2 className="w-[15px] h-[15px] animate-spin" /> : <FileDown className="w-[15px] h-[15px]" />}
+                            Baixar dossiê
+                        </button>
+                    </div>
                 </div>
 
                 {erro && (

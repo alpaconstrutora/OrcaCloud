@@ -570,6 +570,8 @@ export interface ImovibStudy {
     name: string;
     /** Edição de versão em aberto (plano 2026-11-19-imovib-versoes-editar-excluir). Só as RPCs imovib_versao_* gravam. */
     edicao_versao?: { version_id: string; version_label: string; started_by: string; started_by_name: string | null; started_at: string } | null;
+    /** Aba Comitê ligada (aplicar_20271130900000; padrão true). Fica fora das versões congeladas. */
+    comite_ativo?: boolean;
     cnpj?: string;
     developer?: string;
     manager?: string;

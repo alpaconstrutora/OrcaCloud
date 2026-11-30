@@ -6,7 +6,7 @@
  * - 17: aviso de risco no topo da apresentação e na capa do PDF do investidor (o PDF interno não leva).
  */
 import React from 'react';
-import { render, screen, within, fireEvent } from '@testing-library/react';
+import { render, screen } from '@testing-library/react';
 import { vi, describe, it, expect, beforeEach } from 'vitest';
 
 vi.mock('html2canvas', () => ({ default: async () => { throw new Error('sem captura no jsdom'); } }));
@@ -45,23 +45,18 @@ describe('item 25 › nome que o investidor lê', () => {
         expect(nomeParaOInvestidor({ title: 'Garden 01', local: { cidade: null, uf: null, obra_id: null, empreendimento_nome: '  ' } })).toBe('Garden 01');
     });
     it('a apresentação usa o nome do empreendimento', () => {
-        render(<ApresentacaoDaOportunidade op={garden({ cidade: 'Cambuí', uf: 'MG', empreendimento_nome: '011 - Garden Cambuhy', empreendimento_codigo: '011' })} semSimulador />);
+        render(<ApresentacaoDaOportunidade op={garden({ cidade: 'Cambuí', uf: 'MG', empreendimento_nome: '011 - Garden Cambuhy', empreendimento_codigo: '011' })} />);
         expect(screen.getByRole('img', { name: 'Imagem de destaque de Garden Cambuhy' })).toBeTruthy();
     });
 });
 
 describe('item 17 › aviso de risco', () => {
-    it('no topo da apresentação: a 1ª frase à vista e o resto em "Ler o aviso completo"', () => {
-        render(<ApresentacaoDaOportunidade op={garden({ cidade: 'Cambuí', uf: 'MG' })} semSimulador />);
-        const aviso = screen.getByRole('region', { name: 'Aviso de risco' });
-        expect(within(aviso).getByText(AVISO_DE_RISCO.paragrafos[0])).toBeTruthy();
-        fireEvent.click(within(aviso).getByText('Ler o aviso completo'));
-        for (const p of AVISO_DE_RISCO.paragrafos.slice(1)) expect(within(aviso).getByText(p)).toBeTruthy();
-        // Vem logo depois da capa, antes de qualquer outra seção.
-        const regioes = screen.getAllByRole('region').map(r => r.getAttribute('aria-label'));
-        expect(regioes.slice(0, 2)).toEqual(['Capa', 'Aviso de risco']);
+    // 30/11/2026 (usuário: "excluir aviso de risco"): saiu da tela de Apresentação; segue na capa do PDF do investidor.
+    it('a apresentação não leva mais o aviso', () => {
+        render(<ApresentacaoDaOportunidade op={garden({ cidade: 'Cambuí', uf: 'MG' })} />);
+        expect(screen.queryByRole('region', { name: 'Aviso de risco' })).toBeNull();
+        expect(screen.queryByText(AVISO_DE_RISCO.paragrafos[0])).toBeNull();
     });
-
     it('o PDF do investidor leva o aviso na capa; o interno, não', async () => {
         const c = calculoDaVersao(dados(), versao);
         const doInvestidor = await gerarRelatorioCompleto(dados(), { edicao: 'investidor', versao, congelado: congeladoDaVersao(c, 'investidor') });

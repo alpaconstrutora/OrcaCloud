@@ -21,7 +21,7 @@ const garden = (extra: Record<string, unknown> = {}) => naVitrine({
 
 describe('capa da oportunidade', () => {
     it('imagem, onde/o quê e os quatro números; sem o parágrafo de máquina', () => {
-        const { container } = render(<ApresentacaoDaOportunidade op={garden()} semSimulador />);
+        const { container } = render(<ApresentacaoDaOportunidade op={garden()} />);
         const capa = screen.getByRole('region', { name: 'Capa' });
         expect(within(capa).getByRole('img', { name: 'Imagem de destaque de Garden 01' })).toBeTruthy();
         expect(within(capa).getByText(/Cambuí, MG · Incorporação · Viabilidade/)).toBeTruthy();
@@ -33,15 +33,15 @@ describe('capa da oportunidade', () => {
     it('só entra número que a versão tem (nenhum "—" na capa)', () => {
         const semVersao = garden({ indicadores_da_versao: null, resultados_da_versao: null });
         expect(numerosDaCapa(semVersao)).toEqual([]);
-        render(<ApresentacaoDaOportunidade op={semVersao} semSimulador />);
+        render(<ApresentacaoDaOportunidade op={semVersao} />);
         expect(within(screen.getByRole('region', { name: 'Capa' })).queryByText('—')).toBeNull();
     });
 
     it('imagem que não carrega some (o vídeo do passeio virou capa no Garden) e a linha vai para o texto', () => {
-        render(<ApresentacaoDaOportunidade op={garden()} semSimulador />);
+        render(<ApresentacaoDaOportunidade op={garden()} />);
         fireEvent.error(screen.getByRole('img', { name: 'Imagem de destaque de Garden 01' }));
         const capa = screen.getByRole('region', { name: 'Capa' });
-        expect(within(capa).queryByRole('img')).toBeNull();
+        expect(within(capa).queryByRole('img', { name: /Imagem de destaque/ })).toBeNull();
         expect(within(capa).getByText(/Cambuí, MG/)).toBeTruthy();
     });
 

@@ -7,7 +7,7 @@ import { createPortal } from 'react-dom';
 import TableSwitch from '../ui/TableSwitch';
 import {
   Loader2, Unlink, Upload, TrendingUp,
-  AlertCircle, ArrowRightLeft, MoveHorizontal, ArrowUp, ArrowDown, ArrowUpDown,
+  AlertCircle, ArrowRightLeft, MoveHorizontal, Search, ArrowUp, ArrowDown, ArrowUpDown,
 } from 'lucide-react';
 import { AgruparControles, LinhaDeGrupo } from '../ui/Agrupamento';
 import { useAgrupamento } from '../../hooks/useAgrupamento';
@@ -97,6 +97,8 @@ export const EspelhoVendasTab: React.FC<Props> = ({ empreendimento: e, estrutura
   const agrupamento = useAgrupamento<CampoAgruparEspelho>('espelhoVendas:agrupar');
   const [ordem, setOrdem] = usePersistedState<{ coluna: ColunaDoEspelho | null; direcao: 'asc' | 'desc' }>('espelhoVendas:ordem', { coluna: null, direcao: 'asc' });
   const cols = useResizableColumns(COL_WIDTHS, 'espelhoVendasColWidths');
+  // Busca da barra acoplada (§5.2, 30/11/2026), persistida (§3). Recorta as linhas da tabela, não o resumo da torre.
+  const [busca, setBusca] = usePersistedState<string>('espelhoVendas:busca', '');
   // §13: toast no lugar de alert() nativo
   const [notification, setNotification] = React.useState<{ message: string; type: 'success' | 'error' } | null>(null);
   const notify = (message: string, type: 'success' | 'error' = 'success') => {
@@ -347,6 +349,17 @@ export const EspelhoVendasTab: React.FC<Props> = ({ empreendimento: e, estrutura
   const porTorre = !ehLote && torres.length > 1;
   const torreAtual = torres.find(t => t.id === torreEscolhida)?.id ?? torres[0]?.id;
   const unidadesDoEscopo = porTorre ? units.filter(u => u.tower_id === torreAtual) : units;
+  const statusComercialDe = (u: UnitWithTower) => {
+    const snap = u.commercial_property_id ? commSnaps[u.commercial_property_id] : null;
+    if (snap) return COMM_STATUS_LABEL[snap.status] || snap.status;
+    return u.commercial_property_id && orphanIds.has(u.commercial_property_id) ? 'Vínculo quebrado' : 'Não publicado';
+  };
+  // Linhas da tabela = a torre recortada pela busca (o resumo da linha da torre não segue a busca).
+  const termo = busca.trim().toLowerCase();
+  const textoDaLinha = (u: UnitWithTower) => [
+    u.name, u.floor, u.quadra, u.lote, u.private_area, UNIT_STATUS_LABEL[u.status], statusComercialDe(u),
+  ].filter(v => v != null && v !== '').join(' ').toLowerCase();
+  const linhasDaBusca = termo ? unidadesDoEscopo.filter(u => textoDaLinha(u).includes(termo)) : unidadesDoEscopo;
   const snapsComerciais = Object.values(commSnaps) as unknown as SaleProperty[];
   const vgvDoEmpreendimento = porTorre ? vgvDoEspelho(units, vendas, snapsComerciais).vgvTotal : 0;
 
@@ -372,8 +385,9 @@ export const EspelhoVendasTab: React.FC<Props> = ({ empreendimento: e, estrutura
   const toHide = units.filter(u => !desiredIds.has(u.id) && isVisible(u));
   const pendingCount = toPublish.length + toHide.length;
   // Não vendável não conta para "todas" (revisão I3: com uma garagem, o cabeçalho nunca ligava).
-  // As caixas "todas" do cabeçalho valem para as linhas da tabela (a torre escolhida), sem mexer nas outras torres.
-  const allDesired = unidadesDoEscopo.some(u => ehVendavel(u)) && unidadesDoEscopo.every(u => desiredIds.has(u.id) || !ehVendavel(u));
+  // As caixas "todas" do cabeçalho valem para as linhas da tabela (a torre escolhida, recortada pela busca), sem mexer
+  // nas outras torres nem nas linhas que a busca escondeu.
+  const allDesired = linhasDaBusca.some(u => ehVendavel(u)) && linhasDaBusca.every(u => desiredIds.has(u.id) || !ehVendavel(u));
   const toggleDesired = (id: string) => setDesiredIds(prev => {
     const next = new Set(prev);
     if (next.has(id)) next.delete(id); else next.add(id);
@@ -382,7 +396,7 @@ export const EspelhoVendasTab: React.FC<Props> = ({ empreendimento: e, estrutura
   // Não vendável não se publica (plano 2026-11-19-espelho-vendavel-vgv): "todas" liga só as vendáveis.
   const toggleAllDesired = () => setDesiredIds(prev => {
     const next = new Set(prev);
-    for (const u of unidadesDoEscopo) {
+    for (const u of linhasDaBusca) {
       if (allDesired) next.delete(u.id); else if (ehVendavel(u)) next.add(u.id);
     }
     return next;
@@ -391,7 +405,7 @@ export const EspelhoVendasTab: React.FC<Props> = ({ empreendimento: e, estrutura
   // ── Coluna "Vendável" (plano 2026-11-19-espelho-vendavel-vgv) ──────────────
   // Grava empreendimento_units.is_vendavel na hora. Desligado = garagem, área comum, estacionamento…:
   // fica fora do VGV do estudo de viabilidade e não se publica. Vazio no banco vale como vendável.
-  const allVendavel = unidadesDoEscopo.length > 0 && unidadesDoEscopo.every(ehVendavel);
+  const allVendavel = linhasDaBusca.length > 0 && linhasDaBusca.every(ehVendavel);
   const gravarVendavel = async (alvo: UnitWithTower[], valor: boolean) => {
     const ids = new Set(alvo.map(u => u.id));
     const antes = new Map(alvo.map(u => [u.id, u.is_vendavel]));
@@ -414,19 +428,14 @@ export const EspelhoVendasTab: React.FC<Props> = ({ empreendimento: e, estrutura
   };
   const alternarTodasVendavel = async () => {
     if (allVendavel && !(await confirm({
-      title: `Desligar "Vendável" de todas as ${unidadesDoEscopo.length} unidades${porTorre ? ` da ${torres.find(t => t.id === torreAtual)?.rotulo}` : ''}?`,
+      title: `Desligar "Vendável" de todas as ${linhasDaBusca.length} unidades${termo ? ' da busca' : porTorre ? ` da ${torres.find(t => t.id === torreAtual)?.rotulo}` : ''}?`,
       message: 'Todas saem do VGV do estudo de viabilidade e deixam de poder ser publicadas.',
       confirmLabel: 'Desligar', variant: 'danger',
     }))) return;
-    await gravarVendavel(unidadesDoEscopo, !allVendavel);
+    await gravarVendavel(linhasDaBusca, !allVendavel);
   };
 
   // ── Agrupar, ordenar e larguras (28/11/2026, docs/planos/2026-11-28-espelho-vendas-agrupar.md) ──────────
-  const statusComercialDe = (u: UnitWithTower) => {
-    const snap = u.commercial_property_id ? commSnaps[u.commercial_property_id] : null;
-    if (snap) return COMM_STATUS_LABEL[snap.status] || snap.status;
-    return u.commercial_property_id && orphanIds.has(u.commercial_property_id) ? 'Vínculo quebrado' : 'Não publicado';
-  };
   const leitor: LeitorDoEspelho = {
     publicar: u => desiredIds.has(u.id),
     statusComercial: u => statusComercialDe(u as UnitWithTower),
@@ -443,7 +452,7 @@ export const EspelhoVendasTab: React.FC<Props> = ({ empreendimento: e, estrutura
   const colunaDeOrdem = ordem.coluna && colunasDaTabela.includes(ordem.coluna) ? ordem.coluna : null;
   const opcoesDeAgrupar = opcoesDeAgruparEspelho(ehLote);
   const agrupando = agrupamento.agrupando && opcoesDeAgrupar.some(o => o.value === agrupamento.campo);
-  const linhasOrdenadas = ordenarEspelho(unidadesDoEscopo, colunaDeOrdem, ordem.direcao, leitor);
+  const linhasOrdenadas = ordenarEspelho(linhasDaBusca, colunaDeOrdem, ordem.direcao, leitor);
   const grupos = agrupando
     ? agruparEspelho(linhasOrdenadas, agrupamento.campo as CampoAgruparEspelho, agrupamento.direcao, leitor)
     : [{ key: '__todas__', label: '', itens: linhasOrdenadas, total: 0 }];
@@ -694,30 +703,51 @@ export const EspelhoVendasTab: React.FC<Props> = ({ empreendimento: e, estrutura
       {/* Tabela de unidades */}
       {units.length > 0 && (
         <>
-        {/* Agrupar (§6.12) + ordem dos grupos + recolher/expandir todos + ajustar largura (§6.1.2) — 28/11/2026. */}
-        <div className="flex flex-wrap items-center gap-2" data-testid="agrupar-espelho">
-          <AgruparControles
-            opcoes={opcoesDeAgrupar}
-            campo={agrupamento.campo}
-            onCampo={agrupamento.setCampo}
-            direcao={agrupamento.direcao}
-            onDirecao={agrupamento.setDirecao}
-            chavesDosGrupos={grupos.map(g => g.key)}
-            algumRecolhido={agrupamento.recolhidos.size > 0}
-            onAlternarTodos={agrupamento.alternarTodos}
-            title="Agrupar as unidades do espelho"
-          />
-          <button
-            type="button"
-            onClick={() => cols.autoFit()}
-            title="Ajustar largura das colunas ao conteúdo"
-            aria-label="Ajustar largura das colunas ao conteúdo"
-            className="h-9 w-9 flex items-center justify-center bg-white border border-gray-200 text-gray-600 rounded-[6px] hover:bg-gray-50 transition-all active:scale-95"
-          >
-            <MoveHorizontal className="w-4 h-4" />
-          </button>
-        </div>
         <div className="bg-white rounded-[10px] border border-gray-100 shadow-sm overflow-hidden">
+          {/* Barra acoplada à tabela (§5.2, 30/11/2026: "aplique a barra de pesquisa acoplada à tabela e mova os filtros
+              grupo + expandir/recolher + ajuste de coluna + classificação para a nova barra"): busca, Agrupar com
+              Crescente/Decrescente e recolher/expandir (§6.12), e o autofit (§6.1.2) no grupo de ferramentas — o mesmo
+              desenho da barra do StandardTable. A única linha entre barra e tabela é o border-b. */}
+          <div className="p-2 border-b border-gray-100 bg-white" data-testid="barra-do-espelho">
+            <div className="flex flex-col md:flex-row gap-2.5 items-center">
+              <div className="flex-1 relative w-full">
+                <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-gray-400" />
+                <input
+                  type="text"
+                  placeholder="Buscar unidade, pavimento, status..."
+                  aria-label="Buscar unidade, pavimento, status"
+                  value={busca}
+                  onChange={ev => setBusca(ev.target.value)}
+                  className="w-full h-9 pl-9 pr-4 bg-white border border-gray-300 rounded-[6px] text-sm font-medium focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500 outline-none transition-all enabled:hover:border-gray-400"
+                />
+              </div>
+              <div className="flex items-center gap-2 shrink-0">
+                <AgruparControles
+                  opcoes={opcoesDeAgrupar}
+                  campo={agrupamento.campo}
+                  onCampo={agrupamento.setCampo}
+                  direcao={agrupamento.direcao}
+                  onDirecao={agrupamento.setDirecao}
+                  chavesDosGrupos={grupos.map(g => g.key)}
+                  algumRecolhido={agrupamento.recolhidos.size > 0}
+                  onAlternarTodos={agrupamento.alternarTodos}
+                  title="Agrupar as unidades do espelho"
+                />
+              </div>
+              <div className="hidden md:block w-px h-6 bg-gray-200 shrink-0"></div>
+              <div className="flex items-center h-9 bg-white px-1 rounded-[10px] border border-gray-100 gap-1 shrink-0">
+                <button
+                  type="button"
+                  onClick={() => cols.autoFit()}
+                  title="Ajustar largura das colunas ao conteúdo"
+                  aria-label="Ajustar largura das colunas ao conteúdo"
+                  className="p-1.5 rounded-[6px] text-gray-400 hover:text-gray-600 transition-all"
+                >
+                  <MoveHorizontal className="w-4 h-4" />
+                </button>
+              </div>
+            </div>
+          </div>
           {/* Nunca w-full com colunas redimensionáveis (§6.1): largura = soma exata; minWidth 100% dá a folga ao espaçador. */}
           <div className="overflow-x-auto">
           <table ref={cols.tableRef} className="text-left" style={{ tableLayout: 'fixed', width: larguraDaTabela, minWidth: '100%' }}>
@@ -790,6 +820,13 @@ export const EspelhoVendasTab: React.FC<Props> = ({ empreendimento: e, estrutura
                   {!agrupamento.recolhidos.has(g.key) && g.itens.map(renderLinha)}
                 </React.Fragment>
               ))}
+              {termo && linhasDaBusca.length === 0 && (
+                <tr>
+                  <td colSpan={colunasDaTabela.length + 2} className="py-12 px-4 text-center text-sm text-gray-500">
+                    Nenhuma unidade encontrada para “{busca.trim()}”.
+                  </td>
+                </tr>
+              )}
             </tbody>
           </table>
           </div>

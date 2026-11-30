@@ -81,5 +81,7 @@ nem excluir; obra e capital gravam).
 
 ## Status
 
-30/11/2026: **itens 2, 3 e 4 com código e teste; item 1 escrito e NÃO aplicado** — falta o "sim" do usuário; a
-migration vai ao banco antes do merge (a tela da oportunidade não grava mais a SPE: sem o gatilho, ela ficaria vazia).
+30/11/2026: **4 de 4 itens feitos.** Migration do item 1 testada com ROLLBACK e aplicada com o "migration autorizada"
+do usuário. No banco: 7 gatilhos; 23 de 23 empreendimentos com a razão social e o CNPJ da Organização (`updated_at`
+intacto); 3 SPEs (Garden SPE, Alpa, Altair — esta sem CNPJ); a oportunidade do Garden com a SPE "Construção do Edifício
+Garden Cambuhy SPE"; funções novas só com EXECUTE de postgres/service_role.

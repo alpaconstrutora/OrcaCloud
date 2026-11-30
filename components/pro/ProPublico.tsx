@@ -2,6 +2,7 @@ import React from 'react';
 import type { Session } from '@supabase/supabase-js';
 import { Loader2 } from 'lucide-react';
 import { supabase } from '../../lib/supabase';
+import { trocarManifesto } from '../../lib/manifestoDaPagina';
 import { proService } from '../../services/proService';
 import { ProModule } from '../ProModule';
 import { ProEntrada } from './ProEntrada';
@@ -60,16 +61,9 @@ export const ProPublico: React.FC = () => {
   };
 
   // Instalável como "ÒPURA Pro" (manifesto próprio), não como o app da construtora.
+  // (Sem desfazer ao sair: o /pro não volta ao app interno sem recarregar.)
   React.useEffect(() => {
-    const link = document.querySelector<HTMLLinkElement>('link[rel="manifest"]');
-    if (!link) {
-      const novo = document.createElement('link');
-      novo.rel = 'manifest';
-      novo.href = MANIFESTO_PRO;
-      document.head.appendChild(novo);
-    } else {
-      link.href = MANIFESTO_PRO;
-    }
+    trocarManifesto(MANIFESTO_PRO);
     document.title = 'ÒPURA Pro';
   }, []);
 

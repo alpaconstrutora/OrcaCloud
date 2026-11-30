@@ -18,7 +18,7 @@
 import React from 'react';
 import { render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import { vi, describe, it, expect, beforeEach } from 'vitest';
+import { vi, describe, it, expect, beforeEach, afterEach } from 'vitest';
 
 const getByToken = vi.fn();
 const getMine = vi.fn(async () => ({ orgs: [], help: null }));
@@ -260,5 +260,76 @@ describe('Portal do Cliente › aba inicial', () => {
     montar(['dashboard', 'condominio']);
     expect(await screen.findByText('Acompanhamento de Obra')).toBeTruthy();
     expect(screen.queryByText('Nenhuma unidade de condomínio')).toBeNull();
+  });
+});
+
+describe('Portal do Cliente › instalar no celular (plano 2026-11-30, parte 3)', () => {
+  const TOKEN = '11111111-2222-3333-4444-555555555555';
+  const CHAVE = 'orca_portal_cliente_acesso';
+  const abrirConta = async (user: ReturnType<typeof userEvent.setup>) => {
+    await screen.findByRole('navigation', { name: 'Seções do portal' });
+    await user.click(screen.getByRole('button', { name: 'Minha conta' }));
+    return screen.getByRole('dialog', { name: 'Minha conta' });
+  };
+  const comoIphone = () => vi.spyOn(navigator, 'userAgent', 'get').mockReturnValue('Mozilla/5.0 (iPhone; CPU iPhone OS 18_0 like Mac OS X) AppleWebKit/605.1.15 Mobile/15E148 Safari/604.1');
+  const pedidoDoAndroid = (outcome: 'accepted' | 'dismissed') => {
+    const e = new Event('beforeinstallprompt') as Event & { prompt: () => Promise<void>; userChoice: Promise<{ outcome: string }> };
+    e.prompt = vi.fn(async () => {});
+    e.userChoice = Promise.resolve({ outcome });
+    window.dispatchEvent(e);
+    return e;
+  };
+  afterEach(() => vi.restoreAllMocks());
+
+  it('iPhone: mostra os passos do Safari e NÃO grava o link (o ícone guarda o endereço)', async () => {
+    comoIphone();
+    const user = userEvent.setup();
+    montar(['dashboard', 'documentos'], { portalToken: TOKEN, isPreview: true });
+    const conta = await abrirConta(user);
+    await user.click(within(conta).getByRole('button', { name: 'Instalar no celular' }));
+    const passos = screen.getByRole('dialog', { name: 'Instalar no celular' });
+    expect(within(passos).getByText('Adicionar à Tela de Início')).toBeInTheDocument();
+    expect(localStorage.getItem(CHAVE)).toBeNull();
+  });
+
+  it('Android: aceita o pedido → o link fica lembrado e "Esquecer este aparelho" aparece', async () => {
+    const user = userEvent.setup();
+    const pedido = pedidoDoAndroid('accepted');
+    montar(['dashboard', 'documentos'], { portalToken: TOKEN, isPreview: true });
+    let conta = await abrirConta(user);
+    await user.click(within(conta).getByRole('button', { name: 'Instalar no celular' }));
+    expect(pedido.prompt).toHaveBeenCalled();
+    await waitFor(() => expect(localStorage.getItem(CHAVE)).toBe(TOKEN));
+    conta = await abrirConta(user);
+    expect(within(conta).getByRole('button', { name: 'Esquecer este aparelho' })).toBeInTheDocument();
+    expect(within(conta).queryByRole('button', { name: 'Instalar no celular' })).toBeNull();
+  });
+
+  it('Android: recusa o pedido → nada fica gravado', async () => {
+    const user = userEvent.setup();
+    pedidoDoAndroid('dismissed');
+    montar(['dashboard', 'documentos'], { portalToken: TOKEN, isPreview: true });
+    const conta = await abrirConta(user);
+    await user.click(within(conta).getByRole('button', { name: 'Instalar no celular' }));
+    await waitFor(() => expect(localStorage.getItem(CHAVE)).toBeNull());
+  });
+
+  it('"Esquecer este aparelho" apaga o link lembrado', async () => {
+    localStorage.setItem(CHAVE, TOKEN);
+    const user = userEvent.setup();
+    montar(['dashboard', 'documentos'], { portalToken: TOKEN, isPreview: true });
+    const conta = await abrirConta(user);
+    await user.click(within(conta).getByRole('button', { name: 'Esquecer este aparelho' })).catch(() => {});
+    expect(localStorage.getItem(CHAVE)).toBeNull();
+  });
+
+  it('prévia do gestor (sem token): nenhum "Instalar no celular", mesmo no iPhone', async () => {
+    comoIphone();
+    const user = userEvent.setup();
+    montar(['dashboard', 'documentos'], { isPreview: true, profile: { group: 'ADMIN', role: 'admin' } });
+    await screen.findByRole('navigation', { name: 'Seções do portal' });
+    await user.click(screen.getByRole('button', { name: 'Minha conta' }));
+    expect(within(screen.getByRole('dialog', { name: 'Minha conta' })).queryByRole('button', { name: 'Instalar no celular' })).toBeNull();
+    expect(localStorage.getItem(CHAVE)).toBeNull();
   });
 });

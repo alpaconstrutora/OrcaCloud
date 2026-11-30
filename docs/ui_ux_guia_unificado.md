@@ -2625,7 +2625,9 @@ fossem movidos para a linha das torres em formato de texto alinhado à direita �
 comercial. Então aqui em empreendimento são informações técnicas"*): VGV e contagens por status viram `partes` do
 `ResumoDoEscopo` (zeradas não entram; vendido × a vender e % no `title`), com o complemento "empreendimento R$ VGV".
 Com uma torre só, a linha fica só com o resumo, à direita.
-- ❌ **Empreendimento não usa `KpiCard`**: número de aba do Empreendimento vai em texto na linha do escopo.
+- ❌ **Aba do Empreendimento COM sub-abas não usa `KpiCard`** — os botões de torre contam como sub-aba: o número
+  vai em texto na linha do escopo. ✅ **Aba SEM sub-abas** (ex.: Documentos) segue a ANATOMIA, com KpiCards em grade
+  (30/11/2026, *"essa regra aplica-se somente quando temos subabas. em documento não temos"*).
 As outras abas do Empreendimento (Mapa Regulatório, Documentos, Vinculações, Sincronização,
 Histórico) **não têm segundo nível nem seletor de escopo**: seguem a ANATOMIA (KPIs em grade §4 → tabela), sem
 mudança. **Torres** tem o mesmo desenho de Unidades desde 29/11/2026 (seletor, resumo à direita e "Nova torre" no fim); sem o cabeçalho do card da torre desde 29/11/2026: o que descreve a torre (pavimentos, un/pav, pé-direito, térreo) abre o resumo pela prop `antes` do `ResumoDoEscopo` (separado por `·`, nunca somado), e obra vinculada + editar/excluir ficam antes de "Nova torre".

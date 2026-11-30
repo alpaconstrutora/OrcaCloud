@@ -8,7 +8,6 @@ import {
   Plus,
   Search,
   RefreshCw,
-  ArrowLeft,
   Building2,
   AlertCircle,
   X,
@@ -370,28 +369,15 @@ export const SupplierPortalManager: React.FC<SupplierPortalManagerProps> = ({ or
       <main className="p-4 md:p-6 flex flex-col gap-6">
         {selectedSupplier ? (
           <>
-            <div className="flex items-center justify-between gap-4">
-              <button
-                onClick={() => setSelectedSupplier(null)}
-                className="flex items-center gap-1.5 text-xs font-bold text-gray-500 hover:text-gray-900 transition-all w-fit"
-              >
-                <ArrowLeft className="w-3.5 h-3.5" />
-                Voltar para Fornecedores
-              </button>
-              <button
-                onClick={() => setTokenModalOpen(true)}
-                className="flex items-center gap-1.5 h-9 px-3.5 bg-purple-50 text-purple-600 border border-purple-200 rounded-[6px] hover:bg-purple-100 font-medium text-[13px] transition-all active:scale-95 shrink-0"
-              >
-                <Link2 className="w-[15px] h-[15px]" />
-                Link de Acesso
-              </button>
-            </div>
-
+            {/* "Voltar" (seta ao lado do título, guia §23.1) e "Link de Acesso" (ao lado de
+                "Configurar abas") moram no cabeçalho do próprio SupplierDashboard. */}
             <Suspense fallback={<div className="text-center py-12 text-sm text-gray-400">Carregando portal...</div>}>
               <SupplierDashboard
                 profile={profile}
                 supplierProfile={selectedSupplier}
                 onNavigate={onNavigate}
+                onBack={() => setSelectedSupplier(null)}
+                onOpenAccessLink={() => setTokenModalOpen(true)}
               />
             </Suspense>
           </>
@@ -410,23 +396,9 @@ export const SupplierPortalManager: React.FC<SupplierPortalManagerProps> = ({ or
               <KpiCard shadow={false} size="sm" label="Globais" value={kpis.globais} icon={<Link2 className="w-4 h-4" />} color="violet" />
             </div>
 
-            {/* Toolbar de botões (ui_ux_guia_unificado.md §5.3) — escopo/contexto à esquerda, ação primária à direita;
-                barra própria, acima da toolbar de busca, porque não é filtro de linha, é ação da tela */}
-            <div className="flex flex-col lg:flex-row gap-3 items-center justify-between bg-white p-2 rounded-[10px] border border-gray-100 shadow-sm mb-3">
-              <span className="text-xs text-gray-400">
-                {organizationId ? 'Fornecedores desta organização e globais.' : 'Visualizando fornecedores de todas as organizações.'}
-              </span>
-              <button
-                onClick={() => openEnableModal()}
-                className="flex items-center gap-1.5 h-9 px-3.5 bg-orange-500 text-white rounded-[6px] hover:bg-orange-600 font-medium text-[13px] transition-all active:scale-95 shrink-0"
-              >
-                <Plus className="w-[15px] h-[15px]" />
-                Novo fornecedor
-              </button>
-            </div>
-
             {/* Tabela com toolbar de busca acoplada (ui_ux_guia_unificado.md §5.2) — um único card,
-                border-b da toolbar é a única linha entre os dois blocos */}
+                border-b da toolbar é a única linha entre os dois blocos. "Novo fornecedor" mora
+                no fim desta barra (pedido do usuário, 30/11/2026: sem barra de botões própria). */}
             <div className="bg-white rounded-[10px] border border-gray-100 shadow-sm overflow-hidden">
               <div className="p-2 border-b border-gray-100 bg-white">
                 <div className="flex flex-col md:flex-row gap-2.5 items-center">
@@ -461,6 +433,14 @@ export const SupplierPortalManager: React.FC<SupplierPortalManagerProps> = ({ or
                       onReset={tableColumns.resetColumns}
                     />
                   </div>
+
+                  <button
+                    onClick={() => openEnableModal()}
+                    className="flex items-center gap-1.5 h-9 px-3.5 bg-orange-500 text-white rounded-[6px] hover:bg-orange-600 font-medium text-[13px] transition-all active:scale-95 shrink-0"
+                  >
+                    <Plus className="w-[15px] h-[15px]" />
+                    Novo fornecedor
+                  </button>
                 </div>
               </div>
 

@@ -13,6 +13,7 @@ vi.mock('../../services/investorPortalTokenService', () => ({
         getVersaoPublicadaByToken: () => Promise.resolve(null),
         submitInterestByToken: svc.interesse,
         getObraDaOportunidadeByToken: svc.obra,
+        getAcompanhamentoByToken: () => Promise.resolve(null),
     },
 }));
 vi.mock('../../lib/supabase', () => ({ supabase: { from: vi.fn(), rpc: vi.fn() } }));
@@ -53,15 +54,19 @@ describe('C3 — interesse com valor pretendido', () => {
 describe('C8 — apresentação pelo link', () => {
     // Distâncias e equipe saíram em 29/11/2026 (usuário: "Excluir isto. Sem necessidade"); a vitrine ainda devolve as
     // chaves (vazias no banco) — o portal não mostra nem com dado.
-    it('"Ver apresentação" mostra simulador e a obra ao vivo; distâncias e equipe não aparecem', async () => {
+    // 30/11/2026 (usuário): o simulador saiu da Apresentação (fica na aba Simulador) e a obra ao vivo foi para a aba
+    // Acompanhamento.
+    it('"Ver apresentação" sem simulador nem obra; a obra ao vivo está em Acompanhamento; distâncias e equipe não aparecem', async () => {
         const user = userEvent.setup();
-        render(<PortalOpportunities opportunities={[comVersao()]} portalToken="tok" />);
+        render(<PortalOpportunities opportunities={[comVersao({ imovib_study_id: 's1', imovib_version_id: 'v1' })]} portalToken="tok" />);
         await user.click(screen.getByText('Garden'));
         await user.click(screen.getByRole('button', { name: 'Ver apresentação' }));
         const detalhe = await screen.findByRole('region', { name: 'Garden' });
         expect(within(detalhe).queryByText('Shopping')).toBeNull();
         expect(within(detalhe).queryByText('Ana')).toBeNull();
-        expect(within(detalhe).getByRole('region', { name: 'Simulador' })).toBeTruthy();
+        expect(within(detalhe).queryByRole('region', { name: 'Simulador' })).toBeNull();
+        expect(within(detalhe).queryByRole('region', { name: 'Obra ao vivo' })).toBeNull();
+        await user.click(within(detalhe).getByRole('button', { name: 'Acompanhamento' }));
         const obra = await within(detalhe).findByRole('region', { name: 'Obra ao vivo' });
         expect(obra.textContent).toMatch(/Obra Garden/);
         expect(obra.textContent).toMatch(/Fundação/);

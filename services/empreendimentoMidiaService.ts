@@ -11,7 +11,12 @@
 
 import { supabase } from '../lib/supabase';
 
-export interface FotoDaVitrine { url: string; legenda: string | null }
+export interface FotoDaVitrine {
+    url: string;
+    legenda: string | null;
+    /** Tipologia da imagem (decorado e plantas; vista não tem) — o carrossel da Apresentação põe o painel dela ao lado. */
+    tipologia?: string | null;
+}
 
 /**
  * Fotos da vitrine = imagens do empreendimento (bucket público empreendimento-midia): decorado, plantas por
@@ -29,8 +34,8 @@ export async function fotosDosEmpreendimentos(ids: string[]): Promise<Map<string
     ]);
     for (const r of [dec, plantas, vistas]) if (r.error) throw r.error;
     const por = (id: string) => { if (!out.has(id)) out.set(id, []); return out.get(id)!; };
-    for (const d of (dec.data ?? []) as { empreendimento_id: string; imagem_url: string; legenda: string | null; tipologia: string }[]) por(d.empreendimento_id).push({ url: d.imagem_url, legenda: d.legenda ?? d.tipologia });
-    for (const p of (plantas.data ?? []) as { empreendimento_id: string; imagem_url: string; tipologia: string }[]) por(p.empreendimento_id).push({ url: p.imagem_url, legenda: `Planta — ${p.tipologia}` });
+    for (const d of (dec.data ?? []) as { empreendimento_id: string; imagem_url: string; legenda: string | null; tipologia: string }[]) por(d.empreendimento_id).push({ url: d.imagem_url, legenda: d.legenda ?? d.tipologia, tipologia: d.tipologia });
+    for (const p of (plantas.data ?? []) as { empreendimento_id: string; imagem_url: string; tipologia: string }[]) por(p.empreendimento_id).push({ url: p.imagem_url, legenda: `Planta — ${p.tipologia}`, tipologia: p.tipologia });
     for (const v of (vistas.data ?? []) as unknown as { imagem_url: string; legenda: string | null; torre: { empreendimento_id: string; name: string } }[]) por(v.torre.empreendimento_id).push({ url: v.imagem_url, legenda: v.legenda ?? `Vista — ${v.torre.name}` });
     return out;
 }

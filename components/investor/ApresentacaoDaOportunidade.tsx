@@ -1,21 +1,26 @@
 import React from 'react';
-import { AlertTriangle, Building2, ExternalLink, HardHat, LayoutGrid, MapPin, MessageCircle, Ruler, ZoomIn } from 'lucide-react';
+import { Building2, CalendarClock, ChevronLeft, ChevronRight, HardHat, Landmark, LayoutGrid, MessageCircle, PiggyBank, Ruler, TrendingUp, Wallet, ZoomIn } from 'lucide-react';
 import VisualizadorDeImagens from '../ui/VisualizadorDeImagens';
 import type { OportunidadeNaVitrine } from '../../utils/oportunidadeNumerosDaVersao';
 import { nomeParaOInvestidor } from '../../utils/nomeParaOInvestidor';
-import { AVISO_DE_RISCO } from '../../constants/avisoDeRisco';
 import { linkDoContato, textoDoPrazo } from '../../utils/contatoEPrazoDaOportunidade';
-import { enderecoPorExtenso, linkDoMapa, quemConstroi } from '../../utils/localizacaoDaOportunidade';
 import type { TipologiaDaVersao } from '../../utils/tipologiasDaVersao';
+import { chaveDaTipologia } from '../../utils/espelhoPlantaDaTipologia';
+import type { FotoDaVitrine } from '../../services/empreendimentoMidiaService';
+import type { MesDaCurva } from '../../utils/calendarioDeAportes';
 import { OPPORTUNITY_STATUS_LABELS, OPPORTUNITY_TYPE_LABELS } from '../../services/investorPortalService';
-import { InvestmentSimulator, podeSimular } from './InvestmentSimulator';
+import { FundoDeVidro, MedidorDoPortal, P, VIDRO } from '../portal/PortalKit';
 
 /**
- * A apresentação da oportunidade — UMA para o gestor (OpportunityDetail › Detalhes) e para o investidor
- * (portal › Apresentação). Fase C8 do plano docs/planos/2026-11-21-portal-do-investidor-consolidacao.md: o
+ * A apresentação da oportunidade — UMA para o gestor (Incorporação › Oportunidades › Apresentação) e para o
+ * investidor (portal › Apresentação). Fase C8 do plano docs/planos/2026-11-21-portal-do-investidor-consolidacao.md: o
  * investidor não via captação, ficha técnica, fotos, distâncias, equipe, simulador nem a obra.
- * Tudo aqui vem da versão publicada (naVitrine) e do empreendimento — nada digitado à parte, além de equipe e
- * distâncias (que não existem no estudo).
+ * Tudo aqui vem da versão publicada (naVitrine) e do empreendimento — nada digitado à parte.
+ *
+ * Desenho (29/11/2026, pedido do usuário com a referência "Smart Construction"): capa grande com o nome sobre a imagem
+ * esmaecida e a captação num cartão de vidro; ao lado, os números da versão em cartões (arco só onde há régua — TIR
+ * sobre a TMA); embaixo, o caixa acumulado em colunas com a janela de exposição marcada, e a ficha técnica em grade.
+ * Vocabulário do portal (§24 do guia de UI): acento coral do kit, tela clara, cartões brancos.
  */
 export interface ObraAoVivo {
     nome: string;
@@ -25,8 +30,12 @@ export interface ObraAoVivo {
 }
 
 const fmtBRL = (v: number) => v.toLocaleString('pt-BR', { style: 'currency', currency: 'BRL', maximumFractionDigits: 0 });
+const fmtBRLCompacto = (v: number) => v.toLocaleString('pt-BR', { style: 'currency', currency: 'BRL', notation: 'compact', maximumFractionDigits: 1 });
 const fmtPct = (v: number) => `${v.toLocaleString('pt-BR', { maximumFractionDigits: 1 })}%`;
 const fmtData = (d: string | null) => (d ? new Date(`${d.slice(0, 10)}T00:00:00`).toLocaleDateString('pt-BR') : '—');
+
+/** Cores de identidade dos arcos — as do kit (P.capital), uma por indicador. */
+const COR_DO_ARCO = { tir: P.accent, obra: P.capital.permuta } as const;
 
 /**
  * Capa da apresentação (item 6 do plano docs/planos/2026-11-28-portal-investidor-captacao.md): imagem de destaque,
@@ -55,228 +64,496 @@ export function linhaDaCapa(op: OportunidadeNaVitrine): string {
     ].filter(Boolean).join(' · ');
 }
 
+/**
+ * Régua do arco da TIR: vai de 0 ao dobro da TMA (ou um pouco além da TIR, se ela passar disso), com o traço na TMA.
+ * Sem TMA não há régua — o cartão mostra só o número.
+ */
+export function reguaDaTir(tir: number | null, tma: number | null): { fracao: number; marca: number } | null {
+    if (tir == null || tma == null || !Number.isFinite(tir) || !Number.isFinite(tma) || tma <= 0) return null;
+    const fim = Math.max(tma * 2, tir * 1.15);
+    return { fracao: Math.max(0, tir) / fim, marca: tma / fim };
+}
+
+/**
+ * Leitura da curva de caixa acumulado da versão (`curva_de_exposicao`, a mesma do calendário de aportes): onde está o
+ * fundo (exposição máxima), a janela em que o caixa fica negativo e o mês em que volta a ficar positivo.
+ * Menos de 3 meses não é gráfico (§28.5) — devolve null.
+ */
+export interface LeituraDaCurva {
+    meses: { rotulo: string; acc: number }[];
+    /** Índice do pior mês (fundo da curva). */
+    fundo: number;
+    /** Valor do fundo (≤ 0). */
+    pior: number;
+    /** Primeiro e último mês com caixa negativo; null se nunca fica negativo. */
+    exposicao: { inicio: number; fim: number } | null;
+    /** Primeiro mês, depois da exposição, com caixa ≥ 0; null se não volta dentro do estudo. */
+    retorno: number | null;
+    final: number;
+}
+export function leituraDaCurva(curva: MesDaCurva[] | null | undefined): LeituraDaCurva | null {
+    const meses = (curva ?? [])
+        .map((m, i) => ({ rotulo: m.name || `Mês ${i + 1}`, acc: Number(m.acc) }))
+        .filter(m => Number.isFinite(m.acc));
+    if (meses.length < 3) return null;
+    let fundo = 0;
+    meses.forEach((m, i) => { if (m.acc < meses[fundo].acc) fundo = i; });
+    const negativos = meses.map((m, i) => (m.acc < 0 ? i : -1)).filter(i => i >= 0);
+    const exposicao = negativos.length ? { inicio: negativos[0], fim: negativos[negativos.length - 1] } : null;
+    const retorno = exposicao && exposicao.fim + 1 < meses.length ? exposicao.fim + 1 : null;
+    return { meses, fundo, pior: Math.min(0, meses[fundo].acc), exposicao, retorno, final: meses[meses.length - 1].acc };
+}
+
+// ── Peças da tela ─────────────────────────────────────────────────────────────
+
+const Cartao: React.FC<React.HTMLAttributes<HTMLElement> & { as?: 'section' | 'div' }> = ({ as: Tag = 'div', className = '', children, ...rest }) => (
+    <Tag {...rest} className={`rounded-2xl bg-white border border-[#ECECEF] shadow-[0_1px_2px_rgba(16,24,40,0.04)] ${className}`}>
+        {children}
+    </Tag>
+);
+
+const BolhaDoIcone: React.FC<{ children: React.ReactNode }> = ({ children }) => (
+    <span className="w-8 h-8 shrink-0 inline-flex items-center justify-center rounded-full bg-[#F2F2F4] text-[#1F2430]" aria-hidden="true">{children}</span>
+);
+
+const Titulo: React.FC<{ icon: React.ReactNode; children: React.ReactNode; apoio?: string | null }> = ({ icon, children, apoio }) => (
+    <div className="flex items-center gap-2.5 mb-4">
+        <BolhaDoIcone>{icon}</BolhaDoIcone>
+        <div className="min-w-0">
+            <h4 className="text-[15px] font-semibold text-[#1F2430] tracking-tight">{children}</h4>
+            {apoio && <p className="text-[12px] text-[#5F6573]">{apoio}</p>}
+        </div>
+    </div>
+);
+
+const ICONE_DO_NUMERO: Record<string, React.ReactNode> = {
+    VGV: <Landmark className="w-4 h-4" />,
+    TIR: <TrendingUp className="w-4 h-4" />,
+    'Retorno sobre o capital': <PiggyBank className="w-4 h-4" />,
+    Prazo: <CalendarClock className="w-4 h-4" />,
+};
+
+/** Um número da versão em cartão — com arco quando o número tem régua. */
+const CartaoDoNumero: React.FC<{ n: NumeroDaCapa; op: OportunidadeNaVitrine }> = ({ n, op }) => {
+    const regua = n.rotulo === 'TIR' ? reguaDaTir(op.tir_pct, op.tma) : null;
+    const apoio = regua && op.tma != null ? `TMA de ${fmtPct(op.tma)} a.a. (traço no arco)` : n.apoio;
+    return (
+        <div className="rounded-2xl bg-white border border-[#ECECEF] shadow-[0_1px_2px_rgba(16,24,40,0.04)] px-4 py-3.5 flex flex-col gap-2 min-w-0">
+            <div className="flex items-center gap-2.5">
+                <BolhaDoIcone>{ICONE_DO_NUMERO[n.rotulo] ?? <Wallet className="w-4 h-4" />}</BolhaDoIcone>
+                <span className="text-[13px] font-medium text-[#1F2430]">{n.rotulo}</span>
+            </div>
+            <div className="flex items-end justify-between gap-3">
+                <div className="min-w-0">
+                    <p className="text-2xl font-semibold tracking-tight tabular-nums text-[#1F2430] whitespace-nowrap">{n.valor}</p>
+                    {apoio && <p className="mt-0.5 text-[12px] text-[#5F6573]">{apoio}</p>}
+                </div>
+                {regua && (
+                    <MedidorDoPortal
+                        fracao={regua.fracao}
+                        marca={regua.marca}
+                        cor={COR_DO_ARCO.tir}
+                        rotulo={`TIR de ${fmtPct(op.tir_pct!)} ao ano; a TMA do estudo é ${fmtPct(op.tma!)} ao ano`}
+                        className="w-24 shrink-0"
+                    />
+                )}
+            </div>
+        </div>
+    );
+};
+
 const CapaDaOportunidade: React.FC<{ op: OportunidadeNaVitrine }> = ({ op }) => {
     // Capa que não carrega (ex.: o vídeo do passeio virou capa — item 29) some, em vez de mostrar a moldura quebrada.
     const [semImagem, setSemImagem] = React.useState(false);
     const numeros = numerosDaCapa(op);
     const linha = linhaDaCapa(op);
+    const nome = nomeParaOInvestidor(op);
+    const comImagem = !!op.capa && !semImagem;
+    const cap = op.captacaoReal;
+    const prazo = textoDoPrazo(op);
+    // Item 21 (29/11/2026): contato humano da oportunidade — sem WhatsApp cadastrado, o botão não aparece.
+    const contato = linkDoContato(op, nome);
     return (
-        <section aria-label="Capa" className="rounded-[12px] overflow-hidden border border-[#ECECEF] bg-white">
-            {op.capa && !semImagem && (
-                <div className="relative h-56 sm:h-72 bg-[#F2F2F4]">
-                    <img src={op.capa} alt={`Imagem de destaque de ${nomeParaOInvestidor(op)}`} onError={() => setSemImagem(true)} className="w-full h-full object-cover" />
-                    {linha && (
-                        <p className="absolute inset-x-0 bottom-0 bg-gradient-to-t from-black/65 to-transparent px-5 pt-10 pb-4 text-sm font-medium text-white">
-                            {linha}
-                        </p>
+        <section aria-label="Capa" className="grid grid-cols-1 lg:grid-cols-12 gap-3">
+            <div className={`relative isolate overflow-hidden rounded-2xl bg-white border border-[#ECECEF] flex flex-col ${numeros.length ? 'lg:col-span-8' : 'lg:col-span-12'} ${comImagem ? 'lg:min-h-[440px]' : ''}`}>
+                {!comImagem && <FundoDeVidro />}
+                {comImagem && (
+                    <div className="relative h-56 sm:h-72 lg:absolute lg:inset-y-0 lg:right-0 lg:left-[30%] lg:h-auto -z-10 bg-[#F2F2F4]">
+                        <img src={op.capa!} alt={`Imagem de destaque de ${nome}`} onError={() => setSemImagem(true)} className="w-full h-full object-cover" />
+                        {/* O nome fica sobre a parte esmaecida da imagem (só na tela larga; no celular ele vem embaixo). */}
+                        <div aria-hidden="true" className="hidden lg:block absolute inset-y-0 left-0 w-3/5 bg-gradient-to-r from-white via-white/70 to-transparent" />
+                    </div>
+                )}
+                <div className={`p-5 sm:p-7 flex flex-col gap-3 ${comImagem ? 'lg:max-w-[50%]' : ''}`}>
+                    <h2 className="text-3xl sm:text-4xl lg:text-[44px] lg:leading-[1.05] font-semibold tracking-tight text-[#1F2430] [text-wrap:balance] break-words">{nome}</h2>
+                    {linha && <p className="text-sm text-[#5F6573] max-w-sm">{linha}</p>}
+                    {contato && (
+                        <a href={contato} target="_blank" rel="noopener noreferrer"
+                            className="mt-1 inline-flex w-fit items-center gap-2 h-9 px-4 rounded-full bg-[#1F2430] text-[13px] font-medium text-white hover:bg-black transition-colors">
+                            <MessageCircle className="w-4 h-4" aria-hidden="true" />
+                            Falar no WhatsApp
+                        </a>
                     )}
                 </div>
-            )}
-            {(!op.capa || semImagem) && linha && <p className="px-5 pt-4 text-sm text-[#5F6573]">{linha}</p>}
-            {numeros.length > 0 && (
-                <dl className="grid grid-cols-2 lg:grid-cols-4 divide-x divide-y lg:divide-y-0 divide-[#ECECEF]">
-                    {numeros.map(n => (
-                        <div key={n.rotulo} className="px-5 py-4 min-w-0">
-                            <dt className="text-[13px] text-[#5F6573]">{n.rotulo}</dt>
-                            <dd className="mt-1 text-xl font-bold tracking-tight tabular-nums text-[#1F2430] whitespace-nowrap">{n.valor}</dd>
-                            {n.apoio && <dd className="mt-0.5 text-[12px] text-[#5F6573]">{n.apoio}</dd>}
+                {(cap.meta != null || prazo) && (
+                    <div role="group" aria-label="Captação"
+                        className={comImagem
+                            ? 'mx-4 mb-4 mt-auto lg:mx-0 lg:mb-0 lg:absolute lg:right-6 lg:bottom-6 lg:w-80 rounded-2xl border border-[#ECECEF] bg-white p-4 lg:border-white/70 lg:bg-white/75 lg:backdrop-blur-xl lg:shadow-[0_1px_2px_rgba(31,36,48,0.06),0_10px_28px_-14px_rgba(31,36,48,0.22)]'
+                            // Sem imagem não há o que desfocar atrás: o cartão fica no fluxo, sobre os brilhos do kit.
+                            : `${VIDRO.card} mx-5 mb-5 sm:mx-7 sm:mb-7 mt-auto sm:max-w-sm p-4`}>
+                        <div className="flex items-center justify-between gap-3">
+                            <p className="text-[15px] font-semibold text-[#1F2430]">Captação</p>
+                            {/* Item 28 (29/11/2026): prazo da captação, campo da oportunidade. */}
+                            {prazo && <p className="text-[12px] text-[#5F6573]">{prazo}</p>}
                         </div>
-                    ))}
-                </dl>
+                        {cap.meta != null && <p className="mt-1 text-[13px] text-[#5F6573]">Meta: <span className="font-semibold text-[#1F2430] tabular-nums">{fmtBRL(cap.meta)}</span></p>}
+                        {cap.comSpe && (
+                            <div className="mt-3">
+                                <p className="text-3xl font-semibold tracking-tight tabular-nums text-[#1F2430]">{fmtPct(cap.pctIntegralizado ?? 0)}</p>
+                                <div className="mt-2 h-2 rounded-full bg-[#ECECEF] overflow-hidden">
+                                    <div className="h-full rounded-full" style={{ width: `${Math.min(100, cap.pctIntegralizado ?? 0)}%`, background: P.accent }} />
+                                </div>
+                                <p className="mt-1.5 text-[12px] text-[#5F6573]">{fmtBRL(cap.integralizado)} integralizado ({fmtPct(cap.pctIntegralizado ?? 0)})</p>
+                            </div>
+                        )}
+                    </div>
+                )}
+            </div>
+            {numeros.length > 0 && (
+                <div className="lg:col-span-4 grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-1 gap-3">
+                    {numeros.map(n => <CartaoDoNumero key={n.rotulo} n={n} op={op} />)}
+                </div>
             )}
         </section>
     );
 };
 
-const Titulo: React.FC<{ icon: React.ReactNode; children: React.ReactNode }> = ({ icon, children }) => (
-    <div className="flex items-center gap-2 mb-3">
-        <span className="text-blue-600">{icon}</span>
-        <h4 className="text-sm font-semibold text-gray-700">{children}</h4>
-    </div>
+/**
+ * Um cartão do carrossel: a imagem, a imagem com o painel da tipologia dela ao lado, ou — tipologia sem imagem — só o
+ * painel. `fotoIdx` é a posição na lista de fotos (o visualizador ampliado abre nela).
+ */
+export interface SlideDoCarrossel {
+    foto: FotoDaVitrine | null;
+    fotoIdx: number | null;
+    /** Linhas da tipologia (a mesma tipologia pode ter mais de uma área privativa). */
+    tipologia: { nome: string; linhas: TipologiaDaVersao[] } | null;
+}
+
+/**
+ * 30/11/2026 (pedido do usuário: "mover os cards Tipologias para o carrossel Imagens do empreendimento, transformando
+ * em painel lateral em seu respectivo tipo"): cada imagem de uma tipologia (planta, decorado) leva o painel dela; a
+ * tipologia que ainda não tem imagem entra no fim, só com o painel. O casamento é pela chave da tipologia (sem acento,
+ * caixa nem espaço — utils/espelhoPlantaDaTipologia.ts). Puro.
+ */
+export function slidesDoCarrossel(fotos: readonly FotoDaVitrine[] | null | undefined, tipologias: readonly TipologiaDaVersao[] | null | undefined): SlideDoCarrossel[] {
+    const porChave = new Map<string, { nome: string; linhas: TipologiaDaVersao[] }>();
+    for (const t of tipologias ?? []) {
+        const chave = chaveDaTipologia(t.tipologia);
+        const g = porChave.get(chave) ?? { nome: t.tipologia, linhas: [] };
+        g.linhas.push(t);
+        porChave.set(chave, g);
+    }
+    const usadas = new Set<string>();
+    const slides: SlideDoCarrossel[] = (fotos ?? []).map((foto, fotoIdx) => {
+        const chave = chaveDaTipologia(foto.tipologia);
+        const tipologia = (chave && porChave.get(chave)) || null;
+        if (tipologia) usadas.add(chave);
+        return { foto, fotoIdx, tipologia };
+    });
+    for (const [chave, tipologia] of porChave) if (!usadas.has(chave)) slides.push({ foto: null, fotoIdx: null, tipologia });
+    return slides;
+}
+
+const fmtArea = (a: number) => `${a.toLocaleString('pt-BR', { maximumFractionDigits: 1 })} m²`;
+
+/** O painel lateral da tipologia: nome, área privativa e unidades (o que era o card Tipologias). */
+const PainelDaTipologia: React.FC<{ tipologia: { nome: string; linhas: TipologiaDaVersao[] }; sozinho?: boolean }> = ({ tipologia, sozinho }) => {
+    const unidades = tipologia.linhas.reduce((s, l) => s + l.unidades, 0);
+    const areas = [...new Set(tipologia.linhas.filter(l => l.areaPrivativa != null).map(l => fmtArea(l.areaPrivativa!)))];
+    return (
+        <div role="group" aria-label={`Tipologia ${tipologia.nome}`}
+            className={`flex flex-col justify-center gap-3 rounded-xl bg-[#F7F7F8] p-4 ${sozinho ? 'h-full' : 'sm:w-48 lg:w-52 shrink-0'}`}>
+            <div className="flex items-center gap-2">
+                <BolhaDoIcone><LayoutGrid className="w-4 h-4" /></BolhaDoIcone>
+                <p className="text-[15px] font-semibold text-[#1F2430] tracking-tight">{tipologia.nome}</p>
+            </div>
+            <dl className="space-y-2.5">
+                {areas.length > 0 && (
+                    <div>
+                        <dt className="text-[12px] text-[#5F6573]">Área privativa</dt>
+                        <dd className="text-sm font-semibold text-[#1F2430] tabular-nums">{areas.join(' · ')}</dd>
+                    </div>
+                )}
+                <div>
+                    <dt className="text-[12px] text-[#5F6573]">Unidades</dt>
+                    <dd className="text-sm font-semibold text-[#1F2430] tabular-nums">{unidades} {unidades === 1 ? 'unidade' : 'unidades'}</dd>
+                </div>
+            </dl>
+        </div>
+    );
+};
+
+/**
+ * Carrossel das imagens do empreendimento (29/11/2026, pedido: "crie um carrossel para as imagens"). A rolagem é a
+ * do navegador (scroll-snap): no celular o dedo arrasta sem código nosso; no computador, setas e pontos. Clicar numa
+ * imagem continua abrindo o visualizador ampliado (24/11/2026). Um cartão só: sem setas nem pontos.
+ * Desde 30/11/2026 leva também as tipologias (painel lateral na imagem dela — `slidesDoCarrossel`).
+ */
+const CarrosselDeImagens: React.FC<{ slides: SlideDoCarrossel[]; onAmpliar: (i: number) => void }> = ({ slides, onAmpliar }) => {
+    const trilho = React.useRef<HTMLDivElement>(null);
+    const [primeira, setPrimeira] = React.useState(0);
+    const [noFim, setNoFim] = React.useState(slides.length <= 1);
+    const varios = slides.length > 1;
+    const nFotos = slides.filter(s => s.foto).length;
+    const nTipologias = slides.filter(s => s.tipologia).length;
+
+    const medir = React.useCallback(() => {
+        const el = trilho.current;
+        if (!el) return;
+        // Cartões de larguras diferentes (imagem, imagem + painel, só painel): o atual é o primeiro que está à vista.
+        const itens = [...el.children] as HTMLElement[];
+        const atual = itens.findIndex(c => c.offsetLeft - el.offsetLeft + c.offsetWidth / 2 >= el.scrollLeft);
+        setPrimeira(Math.max(0, atual));
+        setNoFim(el.scrollLeft + el.clientWidth >= el.scrollWidth - 4);
+    }, []);
+
+    React.useEffect(() => {
+        medir();
+        window.addEventListener('resize', medir);
+        return () => window.removeEventListener('resize', medir);
+    }, [medir]);
+
+    const suave = (): ScrollBehavior =>
+        (typeof window !== 'undefined' && window.matchMedia?.('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth');
+    const irPara = (i: number) => {
+        const slide = trilho.current?.children[i] as HTMLElement | undefined;
+        if (slide && trilho.current) trilho.current.scrollTo?.({ left: slide.offsetLeft - trilho.current.offsetLeft, behavior: suave() });
+    };
+    const passar = (sentido: 1 | -1) => {
+        const el = trilho.current;
+        if (el) el.scrollBy?.({ left: sentido * el.clientWidth * 0.9, behavior: suave() });
+    };
+    const noInicio = primeira === 0;
+    const seta = 'w-9 h-9 inline-flex items-center justify-center rounded-full border border-[#ECECEF] bg-white text-[#1F2430] hover:bg-[#F7F7F8] disabled:opacity-40 disabled:cursor-not-allowed transition-colors';
+    const apoio = [
+        nFotos ? `${nFotos} ${nFotos === 1 ? 'imagem' : 'imagens'}` : null,
+        nTipologias ? `${nTipologias} ${nTipologias === 1 ? 'tipologia' : 'tipologias'}` : null,
+        nFotos ? 'clique para ampliar' : null,
+    ].filter(Boolean).join(' · ');
+    const nomeDoSlide = (s: SlideDoCarrossel, idx: number) => s.foto?.legenda ?? (s.tipologia ? `Tipologia ${s.tipologia.nome}` : `a imagem ${idx + 1}`);
+    // Larguras na tela larga: imagem = 1/3; imagem com o painel = 2/3; só o painel = 1/3.
+    const largura = (s: SlideDoCarrossel) => !varios ? 'w-full'
+        : s.foto && s.tipologia ? 'w-[85%] sm:w-full lg:w-[calc((100%-24px)*2/3+12px)]'
+            : 'w-[85%] sm:w-[calc((100%-12px)/2)] lg:w-[calc((100%-24px)/3)]';
+    const altura = varios ? 'h-56 sm:h-64' : 'h-64 sm:h-80';
+
+    return (
+        <div>
+            <div className="flex items-start justify-between gap-3">
+                <Titulo icon={<Building2 className="w-4 h-4" />} apoio={apoio}>Imagens do empreendimento</Titulo>
+                {varios && (
+                    <div className="flex items-center gap-2 shrink-0">
+                        <button type="button" onClick={() => passar(-1)} disabled={noInicio} aria-label="Ver imagens anteriores"
+                            title={noInicio ? 'Já está na primeira imagem' : 'Ver imagens anteriores'} className={seta}>
+                            <ChevronLeft className="w-4 h-4" aria-hidden="true" />
+                        </button>
+                        <button type="button" onClick={() => passar(1)} disabled={noFim} aria-label="Ver próximas imagens"
+                            title={noFim ? 'Já está na última imagem' : 'Ver próximas imagens'} className={seta}>
+                            <ChevronRight className="w-4 h-4" aria-hidden="true" />
+                        </button>
+                    </div>
+                )}
+            </div>
+            <div ref={trilho} onScroll={medir} role="list" aria-label="Carrossel de imagens"
+                className="flex gap-3 overflow-x-auto snap-x snap-mandatory scroll-smooth motion-reduce:scroll-auto scrollbar-hide -mx-1 px-1 pb-1">
+                {slides.map((s, idx) => {
+                    const f = s.foto;
+                    const comPainel = !!(f && s.tipologia);
+                    return (
+                        <div key={f ? `${f.url}-${s.fotoIdx}` : `tipologia-${s.tipologia!.nome}`} role="listitem" aria-label={`${idx + 1} de ${slides.length}`}
+                            className={`snap-start shrink-0 ${largura(s)} ${comPainel ? 'flex flex-col sm:flex-row gap-3' : ''} ${!f ? altura : ''}`}>
+                            {f && (
+                                <button
+                                    type="button"
+                                    onClick={() => onAmpliar(s.fotoIdx!)}
+                                    aria-label={`Ampliar ${f.legenda ?? `imagem ${(s.fotoIdx ?? 0) + 1}`}`}
+                                    title="Clique para ampliar"
+                                    className={`group relative block w-full min-w-0 rounded-xl overflow-hidden bg-[#F2F2F4] cursor-zoom-in text-left focus:outline-none focus-visible:ring-2 focus-visible:ring-[#E1553C]/40 ${altura} ${comPainel ? 'sm:flex-1' : ''}`}
+                                >
+                                    <img src={f.url} alt={f.legenda ?? `Imagem ${(s.fotoIdx ?? 0) + 1}`} className="w-full h-full object-cover transition-transform duration-300 group-hover:scale-[1.03] motion-reduce:transition-none motion-reduce:group-hover:scale-100" loading="lazy" draggable={false} />
+                                    <span className="absolute top-2 right-2 w-8 h-8 inline-flex items-center justify-center rounded-full bg-black/45 text-white opacity-0 group-hover:opacity-100 group-focus-visible:opacity-100 transition-opacity" aria-hidden="true">
+                                        <ZoomIn className="w-4 h-4" />
+                                    </span>
+                                    {f.legenda && <span className="absolute inset-x-0 bottom-0 bg-gradient-to-t from-black/60 to-transparent p-3 text-sm text-white">{f.legenda}</span>}
+                                </button>
+                            )}
+                            {s.tipologia && <PainelDaTipologia tipologia={s.tipologia} sozinho={!f} />}
+                        </div>
+                    );
+                })}
+            </div>
+            {varios && (
+                <div className="mt-3 flex items-center justify-center gap-1.5">
+                    {slides.map((s, idx) => (
+                        <button key={`ponto-${idx}`} type="button" onClick={() => irPara(idx)}
+                            aria-label={`Ir para ${nomeDoSlide(s, idx)}`} aria-current={idx === primeira ? 'true' : undefined}
+                            className="p-1 -m-0.5 group/ponto">
+                            <span className="block h-1.5 rounded-full transition-[width,background-color] duration-200 motion-reduce:transition-none"
+                                style={{ width: idx === primeira ? 20 : 6, background: idx === primeira ? P.accent : P.chart.tertiary }} />
+                        </button>
+                    ))}
+                </div>
+            )}
+        </div>
+    );
+};
+
+/** Caixa acumulado mês a mês: colunas abaixo do zero (capital exposto, coral) e acima (caixa positivo, cinza). */
+const CaixaDoProjeto: React.FC<{ leitura: LeituraDaCurva; exposicaoMaxima: number | null; className?: string }> = ({ leitura, exposicaoMaxima, className = '' }) => {
+    const { meses, fundo, pior, exposicao, retorno, final } = leitura;
+    const maxPos = Math.max(0, ...meses.map(m => m.acc));
+    const maxNeg = Math.max(0, ...meses.map(m => -m.acc));
+    const total = maxPos + maxNeg || 1;
+    const alturaDeCima = (maxPos / total) * 100;
+    const fundoValor = exposicaoMaxima ?? -pior;
+    const n = meses.length;
+    // Rótulos do eixo: o primeiro, o último e uns 4 no meio — nunca todos (60 meses não cabem).
+    const passo = Math.max(1, Math.round(n / 6));
+    const rotulados = new Set<number>([0, n - 1, ...meses.map((_, i) => i).filter(i => i % passo === 0 && i < n - passo / 2)]);
+    const resumo = [
+        `Caixa acumulado do projeto em ${n} meses`,
+        fundoValor > 0 ? `exposição máxima de ${fmtBRL(fundoValor)} em ${meses[fundo].rotulo}` : 'sem capital exposto',
+        retorno != null ? `volta a ficar positivo em ${meses[retorno].rotulo}` : null,
+        `termina em ${fmtBRL(final)}`,
+    ].filter(Boolean).join('; ');
+    return (
+        <Cartao as="section" aria-label="Caixa acumulado" className={`p-5 ${className}`}>
+            <div className="flex flex-wrap items-start justify-between gap-x-6 gap-y-2">
+                <Titulo icon={<Wallet className="w-4 h-4" />} apoio="Mês a mês, pela versão publicada do estudo.">Caixa acumulado do projeto</Titulo>
+                <div className="flex items-center gap-4 text-xs text-[#5F6573]">
+                    <span className="inline-flex items-center gap-1.5"><span className="w-2.5 h-2.5 rounded-[2px]" style={{ background: P.accent }} />Capital exposto</span>
+                    <span className="inline-flex items-center gap-1.5"><span className="w-2.5 h-2.5 rounded-[2px]" style={{ background: P.chart.tertiary }} />Caixa positivo</span>
+                </div>
+            </div>
+            {fundoValor > 0 && (
+                <div className="-mt-1 mb-4 flex items-baseline gap-2 flex-wrap">
+                    <span className="text-3xl font-semibold tracking-tight tabular-nums text-[#1F2430]">{fmtBRL(fundoValor)}</span>
+                    <span className="text-[13px] text-[#5F6573]">exposição máxima, em {meses[fundo].rotulo}</span>
+                </div>
+            )}
+            <div role="img" aria-label={resumo} className="flex items-stretch gap-[2px] h-44">
+                {meses.map((m, i) => (
+                    <div key={`${m.rotulo}-${i}`} title={`${m.rotulo}: ${fmtBRL(m.acc)}`} className="flex-1 min-w-0 flex flex-col">
+                        <div className="flex items-end" style={{ height: `${alturaDeCima}%` }}>
+                            {m.acc > 0 && <div className="w-full rounded-t-[3px]" style={{ height: `${(m.acc / (maxPos || 1)) * 100}%`, background: P.chart.tertiary }} />}
+                        </div>
+                        <div className="flex-1 flex items-start border-t border-[#C6CAD1]">
+                            {m.acc < 0 && <div className="w-full rounded-b-[3px]" style={{ height: `${(-m.acc / (maxNeg || 1)) * 100}%`, background: P.accent, opacity: i === fundo ? 1 : 0.78 }} />}
+                        </div>
+                    </div>
+                ))}
+            </div>
+            <div aria-hidden="true" className="relative mt-2 h-4 text-[11px] text-[#5F6573] tabular-nums">
+                {[...rotulados].sort((a, b) => a - b).map(i => (
+                    <span key={i} className="absolute -translate-x-1/2 whitespace-nowrap first:translate-x-0 last:-translate-x-full" style={{ left: `${((i + 0.5) / n) * 100}%` }}>{meses[i].rotulo}</span>
+                ))}
+            </div>
+            {exposicao && (
+                <div className="mt-4">
+                    <div aria-hidden="true" className="relative h-9 rounded-full bg-[#F2F2F4] overflow-hidden">
+                        <div className="absolute inset-y-1 rounded-full" style={{ left: `calc(${(exposicao.inicio / n) * 100}% + 2px)`, width: `calc(${((exposicao.fim - exposicao.inicio + 1) / n) * 100}% - 4px)`, background: P.accent }} />
+                    </div>
+                    <p className="mt-2 text-[13px] text-[#5F6573]">
+                        Capital exposto de <span className="font-medium text-[#1F2430]">{meses[exposicao.inicio].rotulo}</span> a <span className="font-medium text-[#1F2430]">{meses[exposicao.fim].rotulo}</span>
+                        {retorno != null ? <> · volta a ficar positivo em <span className="font-medium text-[#1F2430]">{meses[retorno].rotulo}</span></> : ' · não volta a ficar positivo dentro do estudo'}
+                        {' · '}termina em <span className="font-medium text-[#1F2430] tabular-nums">{fmtBRL(final)}</span>
+                    </p>
+                </div>
+            )}
+        </Cartao>
+    );
+};
+
+/**
+ * A obra do empreendimento ao vivo (avanço e marcos). Mora na aba Acompanhamento desde 30/11/2026 (pedido do
+ * usuário: "mover card obra ao vivo para aba acompanhamento"); o tipo e o cartão ficam aqui com o resto do desenho.
+ */
+export const CartaoDaObraAoVivo: React.FC<{ obra: ObraAoVivo }> = ({ obra }) => (
+    <Cartao as="section" aria-label="Obra ao vivo" className="p-5">
+        <Titulo icon={<HardHat className="w-4 h-4" />} apoio={obra.fase ? `Fase: ${obra.fase}` : null}>Obra ao vivo — {obra.nome}</Titulo>
+        <div className="flex flex-col sm:flex-row gap-5">
+            <div className="flex sm:flex-col items-center sm:items-start gap-3 shrink-0">
+                {obra.avanco != null && (
+                    <MedidorDoPortal fracao={obra.avanco / 100} cor={COR_DO_ARCO.obra} rotulo={`Avanço da obra: ${fmtPct(obra.avanco)}`} className="w-32" />
+                )}
+                <p className="text-sm text-[#5F6573]">
+                    {obra.avanco != null ? <>Avanço: <span className="text-2xl font-semibold tracking-tight tabular-nums text-[#1F2430] align-middle">{fmtPct(obra.avanco)}</span></> : 'Avanço não informado'}
+                </p>
+            </div>
+            {obra.marcos.length > 0 && (
+                <ul className="flex-1 min-w-0 divide-y divide-[#ECECEF] rounded-xl border border-[#ECECEF]">
+                    {obra.marcos.map((m, i) => (
+                        <li key={`${m.nome}-${i}`} className="flex items-center justify-between gap-3 px-3 py-2.5 text-sm">
+                            <span className="text-[#1F2430]">{m.nome}</span>
+                            <span className={m.concluido ? 'text-emerald-700' : 'text-[#5F6573]'}>
+                                {m.concluido ? `Concluído em ${fmtData(m.concluido)}` : `Previsto para ${fmtData(m.previsto)}`}
+                            </span>
+                        </li>
+                    ))}
+                </ul>
+            )}
+        </div>
+    </Cartao>
 );
 
 const ApresentacaoDaOportunidade: React.FC<{
     op: OportunidadeNaVitrine;
     /** Linhas da seção Produto congelada na versão (ficha técnica). */
     fichaTecnica?: [string, string][] | null;
-    /** Tipologias congeladas na versão (utils/tipologiasDaVersao.ts) — item 34 do plano da captação. */
+    /** Tipologias do empreendimento (ou, sem unidades lá, as congeladas na versão) — utils/tipologiasDaVersao.ts. */
     tipologias?: TipologiaDaVersao[] | null;
-    /** A obra do empreendimento ao vivo (marcos e avanço); sem obra, a seção some. */
-    obra?: ObraAoVivo | null;
-    /** O gestor já tem o simulador na aba Viabilidade & Investimento. */
-    semSimulador?: boolean;
-}> = ({ op, fichaTecnica, tipologias, obra, semSimulador }) => {
-    const cap = op.captacaoReal;
-    const contato = linkDoContato(op, nomeParaOInvestidor(op));
-    const prazo = textoDoPrazo(op);
-    // Item 34 (29/11/2026): endereço, mapa e quem constrói, do Empreendimento; sem dado, a parte some.
-    const endereco = enderecoPorExtenso(op.local);
-    const mapa = linkDoMapa(op.local);
-    const construtores = quemConstroi(op.local);
+}> = ({ op, fichaTecnica, tipologias }) => {
+    const slides = React.useMemo(() => slidesDoCarrossel(op.fotos, tipologias), [op.fotos, tipologias]);
+    const curva = React.useMemo(() => leituraDaCurva(op.curva_de_exposicao), [op.curva_de_exposicao]);
+    const ficha: [string, string][] = [
+        ...(fichaTecnica ?? []),
+        ...(op.prazo_meses ? [['Prazo do projeto', `${op.prazo_meses} meses`] as [string, string]] : []),
+    ];
     // Imagem ampliada (24/11/2026): clicar numa imagem do empreendimento abre o visualizador nela.
     const [ampliada, setAmpliada] = React.useState<number | null>(null);
+    // 30/11/2026 (pedido do usuário): sem o aviso de risco (segue no PDF do investidor), sem o simulador, sem a obra
+    // (foi para a aba Acompanhamento) e sem Localização e quem constrói; as imagens vão para o fim e levam as
+    // tipologias (painel lateral na imagem de cada uma).
     return (
-        <div className="space-y-8">
+        <div className="space-y-3 rounded-2xl bg-[#F2F2F4] p-2 sm:p-3">
             <CapaDaOportunidade op={op} />
 
-            {/* Item 17 do plano 2026-11-28 (29/11/2026): aviso de risco no topo da apresentação — texto provisório,
-                o final depende do jurídico (constants/avisoDeRisco.ts). A 1ª frase fica à vista; o resto, a um clique. */}
-            <section aria-label={AVISO_DE_RISCO.titulo} className="rounded-[10px] border border-amber-200 bg-amber-50 px-4 py-3 text-sm text-amber-900">
-                <p className="flex items-start gap-2">
-                    <AlertTriangle className="w-4 h-4 mt-0.5 shrink-0" aria-hidden="true" />
-                    <span><span className="font-semibold">{AVISO_DE_RISCO.titulo}.</span> {AVISO_DE_RISCO.paragrafos[0]}</span>
-                </p>
-                <details className="mt-1 pl-6">
-                    <summary className="cursor-pointer w-fit font-medium underline underline-offset-2">Ler o aviso completo</summary>
-                    <div className="mt-2 space-y-2">
-                        {AVISO_DE_RISCO.paragrafos.slice(1).map(p => <p key={p}>{p}</p>)}
-                    </div>
-                </details>
-            </section>
-
-            {/* Item 21 (29/11/2026): contato humano da oportunidade — sem WhatsApp cadastrado, o botão não aparece. */}
-            {contato && (
-                <a href={contato} target="_blank" rel="noopener noreferrer"
-                    className="inline-flex items-center gap-2 h-9 px-4 rounded-[6px] border border-gray-200 bg-white text-sm font-medium text-gray-700 hover:bg-gray-50 transition-colors">
-                    <MessageCircle className="w-4 h-4 text-emerald-600" aria-hidden="true" />
-                    Falar no WhatsApp
-                </a>
-            )}
-
-            {(cap.meta != null || prazo) && (
-                <section aria-label="Captação">
-                    <Titulo icon={<Building2 className="w-4 h-4" />}>Captação</Titulo>
-                    {cap.meta != null && <p className="text-sm text-gray-700">Meta: <span className="font-semibold text-gray-900">{fmtBRL(cap.meta)}</span></p>}
-                    {/* Item 28 (29/11/2026): prazo da captação, campo da oportunidade. */}
-                    {prazo && <p className="text-sm text-gray-700 mt-1">{prazo}</p>}
-                    {cap.comSpe && (
-                        <div className="mt-2 space-y-1">
-                            <div className="h-2 bg-gray-100 rounded-full overflow-hidden">
-                                <div className="h-full bg-emerald-500 rounded-full" style={{ width: `${cap.pctIntegralizado ?? 0}%` }} />
-                            </div>
-                            <p className="text-xs text-gray-500">{fmtBRL(cap.integralizado)} integralizado ({fmtPct(cap.pctIntegralizado ?? 0)})</p>
-                        </div>
-                    )}
-                </section>
-            )}
-
-            {((fichaTecnica?.length ?? 0) > 0 || op.prazo_meses) && (
-                <section>
-                    <Titulo icon={<Ruler className="w-4 h-4" />}>Ficha técnica</Titulo>
-                    <dl className="grid grid-cols-2 sm:grid-cols-4 gap-3">
-                        {(fichaTecnica ?? []).map(([rotulo, valor]) => (
-                            <div key={rotulo} className="bg-gray-50/50 border border-gray-100 rounded-[10px] p-3">
-                                <dt className="text-xs text-gray-500 mb-1">{rotulo}</dt>
-                                <dd className="text-sm font-semibold text-gray-800">{valor}</dd>
-                            </div>
-                        ))}
-                        {op.prazo_meses && (
-                            <div className="bg-gray-50/50 border border-gray-100 rounded-[10px] p-3">
-                                <dt className="text-xs text-gray-500 mb-1">Prazo do projeto</dt>
-                                <dd className="text-sm font-semibold text-gray-800">{op.prazo_meses} meses</dd>
-                            </div>
-                        )}
-                    </dl>
-                </section>
-            )}
-
-            {(tipologias?.length ?? 0) > 0 && (
-                <section aria-label="Tipologias">
-                    <Titulo icon={<LayoutGrid className="w-4 h-4" />}>Tipologias</Titulo>
-                    <ul className="grid grid-cols-2 sm:grid-cols-4 gap-3">
-                        {tipologias!.map(t => (
-                            <li key={`${t.tipologia}-${t.areaPrivativa}`} className="bg-gray-50/50 border border-gray-100 rounded-[10px] p-3">
-                                <p className="text-sm font-semibold text-gray-800">{t.tipologia}</p>
-                                <p className="text-sm text-gray-700">{t.areaPrivativa.toLocaleString('pt-BR', { maximumFractionDigits: 1 })} m² privativos</p>
-                                <p className="text-xs text-gray-500">{t.unidades} {t.unidades === 1 ? 'unidade' : 'unidades'}</p>
-                            </li>
-                        ))}
-                    </ul>
-                </section>
-            )}
-
-            {(op.fotos?.length ?? 0) > 0 && (
-                <section>
-                    <Titulo icon={<Building2 className="w-4 h-4" />}>Imagens do empreendimento</Titulo>
-                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                        {op.fotos!.map((f, idx) => (
-                            <button
-                                key={`${f.url}-${idx}`}
-                                type="button"
-                                onClick={() => setAmpliada(idx)}
-                                aria-label={`Ampliar ${f.legenda ?? `imagem ${idx + 1}`}`}
-                                title="Clique para ampliar"
-                                className="group relative block h-48 w-full rounded-[10px] overflow-hidden border border-gray-100 cursor-zoom-in text-left focus:outline-none focus-visible:ring-2 focus-visible:ring-blue-500/40"
-                            >
-                                <img src={f.url} alt={f.legenda ?? `Imagem ${idx + 1}`} className="w-full h-full object-cover transition-transform duration-300 group-hover:scale-[1.03]" loading="lazy" />
-                                <span className="absolute top-2 right-2 w-8 h-8 inline-flex items-center justify-center rounded-full bg-black/45 text-white opacity-0 group-hover:opacity-100 group-focus-visible:opacity-100 transition-opacity" aria-hidden="true">
-                                    <ZoomIn className="w-4 h-4" />
-                                </span>
-                                {f.legenda && <span className="absolute inset-x-0 bottom-0 bg-gradient-to-t from-black/60 to-transparent p-3 text-sm text-white">{f.legenda}</span>}
-                            </button>
-                        ))}
-                    </div>
-                    {ampliada != null && (
-                        <VisualizadorDeImagens imagens={op.fotos!} inicial={ampliada} onFechar={() => setAmpliada(null)} />
-                    )}
-                </section>
-            )}
-
-            {(endereco || mapa || construtores.length > 0) && (
-                <section aria-label="Localização e quem constrói">
-                    <Titulo icon={<MapPin className="w-4 h-4" />}>Localização e quem constrói</Titulo>
-                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                        {(endereco || mapa) && (
-                            <div className="p-3 bg-gray-50/50 border border-gray-100 rounded-[10px] space-y-1.5">
-                                <p className="text-xs text-gray-500">Endereço</p>
-                                {endereco && <p className="text-sm text-gray-800">{endereco}</p>}
-                                {mapa && (
-                                    <a href={mapa} target="_blank" rel="noopener noreferrer" className="inline-flex items-center gap-1.5 text-sm font-medium text-blue-700 hover:underline">
-                                        Ver no mapa <ExternalLink className="w-3.5 h-3.5" aria-hidden="true" />
-                                    </a>
-                                )}
-                            </div>
-                        )}
-                        {construtores.length > 0 && (
-                            <dl className="p-3 bg-gray-50/50 border border-gray-100 rounded-[10px] space-y-1.5">
-                                {construtores.map(c => (
-                                    <div key={c.papel}>
-                                        <dt className="text-xs text-gray-500">{c.papel}</dt>
-                                        <dd className="text-sm text-gray-800">{c.nome}</dd>
+            {(curva || ficha.length > 0) && (
+                <div className="grid grid-cols-1 lg:grid-cols-12 gap-3">
+                    {curva && <CaixaDoProjeto leitura={curva} exposicaoMaxima={op.exposicao_maxima} className={ficha.length ? 'lg:col-span-8' : 'lg:col-span-12'} />}
+                    {ficha.length > 0 && (
+                        <Cartao as="section" aria-label="Ficha técnica" className={`p-5 ${curva ? 'lg:col-span-4' : 'lg:col-span-12'}`}>
+                            <Titulo icon={<Ruler className="w-4 h-4" />}>Ficha técnica</Titulo>
+                            <dl className={`grid grid-cols-2 gap-x-4 gap-y-3 ${curva ? '' : 'sm:grid-cols-4'}`}>
+                                {ficha.map(([rotulo, valor]) => (
+                                    <div key={rotulo} className="pb-2 border-b-2" style={{ borderColor: `${P.accent}66` }}>
+                                        <dt className="text-[12px] text-[#5F6573]">{rotulo}</dt>
+                                        <dd className="mt-0.5 text-sm font-semibold text-[#1F2430] tabular-nums">{valor}</dd>
                                     </div>
                                 ))}
                             </dl>
-                        )}
-                    </div>
-                </section>
-            )}
-
-            {obra && (
-                <section aria-label="Obra ao vivo">
-                    <Titulo icon={<HardHat className="w-4 h-4" />}>Obra ao vivo — {obra.nome}</Titulo>
-                    <p className="text-sm text-gray-700">
-                        {obra.avanco != null ? <>Avanço: <span className="font-semibold text-gray-900">{fmtPct(obra.avanco)}</span></> : 'Avanço não informado'}
-                        {obra.fase ? ` · Fase: ${obra.fase}` : ''}
-                    </p>
-                    {obra.marcos.length > 0 && (
-                        <ul className="mt-2 divide-y divide-gray-100 border border-gray-100 rounded-[10px]">
-                            {obra.marcos.map((m, i) => (
-                                <li key={`${m.nome}-${i}`} className="flex items-center justify-between gap-3 px-3 py-2 text-sm">
-                                    <span className="text-gray-800">{m.nome}</span>
-                                    <span className={m.concluido ? 'text-emerald-700' : 'text-gray-500'}>
-                                        {m.concluido ? `Concluído em ${fmtData(m.concluido)}` : `Previsto para ${fmtData(m.previsto)}`}
-                                    </span>
-                                </li>
-                            ))}
-                        </ul>
+                        </Cartao>
                     )}
-                </section>
+                </div>
             )}
 
-            {!semSimulador && podeSimular(op) && (
-                <section aria-label="Simulador">
-                    <InvestmentSimulator numeros={op} ticketMinimo={op.ticket_min ?? null} curva={op.curva_de_exposicao} />
-                </section>
+            {slides.length > 0 && (
+                <Cartao as="section" aria-label="Imagens do empreendimento" className="p-5">
+                    <CarrosselDeImagens slides={slides} onAmpliar={setAmpliada} />
+                    {ampliada != null && (op.fotos?.length ?? 0) > 0 && (
+                        <VisualizadorDeImagens imagens={op.fotos!} inicial={ampliada} onFechar={() => setAmpliada(null)} />
+                    )}
+                </Cartao>
             )}
         </div>
     );

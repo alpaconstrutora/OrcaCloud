@@ -3,7 +3,7 @@
  * Garden (16/11).
  */
 import { describe, it, expect } from 'vitest';
-import { tipologiasDaVersao } from '../utils/tipologiasDaVersao';
+import { tipologiasDasUnidades, tipologiasDaVersao } from '../utils/tipologiasDaVersao';
 
 const GARDEN = [
     { units: [{ is_vendavel: true, name: 'Sem tipologia', pavimentos: 1, private_area: 100.61538461538461, quantity: 26 }] },
@@ -38,5 +38,35 @@ describe('tipologias da versão', () => {
     it('sem blocos: lista vazia', () => {
         expect(tipologiasDaVersao(null)).toEqual([]);
         expect(tipologiasDaVersao([{ units: [] }])).toEqual([]);
+    });
+});
+
+/** 30/11/2026 — as unidades do Empreendimento do Garden (Gestão de Unidades), como a vitrine as conta. */
+const UNIDADES_DO_GARDEN = [
+    { typology: 'Tipo 1', private_area: '81', unidades: 3 }, { typology: 'Tipo 2', private_area: '81', unidades: 3 },
+    { typology: 'Tipo 3', private_area: '127', unidades: 3 }, { typology: 'Tipo 4', private_area: '127', unidades: 4 },
+    { typology: 'Tipo 9', private_area: '81', unidades: 1 }, { typology: 'Tipo 10', private_area: '104', unidades: 1 },
+    { typology: 'Tipo 11', private_area: '108', unidades: 1 }, { typology: 'Tipo 5', private_area: '104', unidades: 5 },
+    { typology: 'Tipo 6', private_area: '108', unidades: 5 }, { typology: 'Tipo 7', private_area: '113', unidades: 6 },
+    { typology: 'Tipo 8', private_area: '111', unidades: 6 },
+];
+
+describe('tipologias do empreendimento', () => {
+    it('Garden: as 11 tipologias, em ordem de número (Tipo 10 depois do 9)', () => {
+        const t = tipologiasDasUnidades(UNIDADES_DO_GARDEN);
+        expect(t.map(x => x.tipologia)).toEqual(['Tipo 1', 'Tipo 2', 'Tipo 3', 'Tipo 4', 'Tipo 5', 'Tipo 6', 'Tipo 7', 'Tipo 8', 'Tipo 9', 'Tipo 10', 'Tipo 11']);
+        expect(t.reduce((s, x) => s + x.unidades, 0)).toBe(38);
+        expect(t[6]).toEqual({ tipologia: 'Tipo 7', areaPrivativa: 113, unidades: 6 });
+    });
+
+    it('linha a linha (o gestor) conta 1 por unidade; sem área a tipologia aparece sem o m²; não vendável fica fora', () => {
+        expect(tipologiasDasUnidades([
+            { typology: 'Tipo A', private_area: 70 }, { typology: ' tipo a ', private_area: 70 },
+            { typology: null, private_area: null }, { typology: 'Loja', private_area: 40, is_vendavel: false },
+        ])).toEqual([
+            { tipologia: 'Tipo A', areaPrivativa: 70, unidades: 2 },
+            { tipologia: 'Tipologia não definida', areaPrivativa: null, unidades: 1 },
+        ]);
+        expect(tipologiasDasUnidades(null)).toEqual([]);
     });
 });

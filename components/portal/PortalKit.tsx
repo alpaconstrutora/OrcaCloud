@@ -127,6 +127,40 @@ export const FundoDeVidro: React.FC = () => (
     </div>
 );
 
+// ── Medidor semicircular (§24) — apresentação da oportunidade, 29/11/2026 ─────
+// Pedido do usuário: o desenho de referência "Smart Construction" (cartões com arco ao lado do número).
+// Só para número que TEM régua: fração de 0 a 1 de uma escala que existe (TIR sobre a régua da TMA, % captado,
+// avanço da obra). Número sem escala (VGV, prazo) não ganha arco — arco sem régua é enfeite que mente.
+// A fração vem limitada a [0, 1]; `marca` é um traço fixo na régua (ex.: onde fica a TMA).
+export const MedidorDoPortal: React.FC<{
+    fracao: number;
+    cor: string;
+    /** Posição (0 a 1) de um traço de referência sobre o arco. */
+    marca?: number | null;
+    /** Nome acessível com os números (o arco não é o único lugar onde o valor existe). */
+    rotulo: string;
+    className?: string;
+}> = ({ fracao, cor, marca, rotulo, className = 'w-28' }) => {
+    const f = Math.max(0, Math.min(1, Number.isFinite(fracao) ? fracao : 0));
+    const ponto = (t: number, r: number) => {
+        const a = Math.PI * (1 - t);
+        return { x: 60 + r * Math.cos(a), y: 58 - r * Math.sin(a) };
+    };
+    const m = marca != null && Number.isFinite(marca) ? Math.max(0, Math.min(1, marca)) : null;
+    const dentro = m != null ? ponto(m, 38) : null;
+    const fora = m != null ? ponto(m, 58) : null;
+    return (
+        <svg viewBox="0 0 120 64" role="img" aria-label={rotulo} className={className}>
+            <path d="M 12 58 A 48 48 0 0 1 108 58" fill="none" stroke={P.line} strokeWidth={12} strokeLinecap="round" />
+            {f > 0 && (
+                <path d="M 12 58 A 48 48 0 0 1 108 58" fill="none" stroke={cor} strokeWidth={12} strokeLinecap="round"
+                    pathLength={100} strokeDasharray={`${f * 100} 100`} />
+            )}
+            {dentro && fora && <line x1={dentro.x} y1={dentro.y} x2={fora.x} y2={fora.y} stroke={P.ink} strokeWidth={2} strokeLinecap="round" />}
+        </svg>
+    );
+};
+
 // ── Faixa de KPIs — card único, divisores verticais (§24, substitui o §4) ─────
 export interface KpiItem {
     label: string;

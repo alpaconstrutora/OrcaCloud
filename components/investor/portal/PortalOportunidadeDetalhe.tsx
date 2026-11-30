@@ -24,7 +24,7 @@ import { diferencasDaVersaoPublicada, textoDasDiferencas, type DiferencaDaVersao
 import type { RealizadoDoInvestidor } from '../../../utils/acompanhamentoDoInvestidor';
 import { linhaDaVersao } from '../../../utils/imovibRelatorio';
 import { nomeParaOInvestidor } from '../../../utils/nomeParaOInvestidor';
-import { tipologiasDaVersao } from '../../../utils/tipologiasDaVersao';
+import { tipologiasDasUnidades, tipologiasDaVersao, type UnidadeDoEmpreendimento } from '../../../utils/tipologiasDaVersao';
 import ImovibPainelDoInvestidor, { BotaoDoRelatorio } from './ImovibPainelDoInvestidor';
 import DataRoomPanel from '../DataRoomPanel';
 import ListasDaVersao from './ListasDaVersao';
@@ -93,8 +93,22 @@ const PortalOportunidadeDetalhe: React.FC<Props> = ({ opportunity, portalToken, 
     const [obra, setObra] = React.useState<ObraAoVivo | null>(null);
     const op = React.useMemo(() => naVitrine(opportunity), [opportunity]);
     const fichaTecnica = (vp?.calculo?.secoes?.find(x => x.id === 'produto')?.tabelas?.[0]?.linhas ?? null) as [string, string][] | null;
-    // Item 34 do plano da captação: tipologias congeladas na versão (os blocos do snapshot).
-    const tipologias = React.useMemo(() => tipologiasDaVersao(vp?.study?.blocks as never), [vp]);
+    // Tipologias (30/11/2026): as do Empreendimento — pelo link vêm na vitrine; o gestor lê as unidades. A versão
+    // congelada (item 34) só vale quando o empreendimento ainda não tem unidade: a do Garden (16/11) não tinha a Torre B.
+    const empreendimentoId = op.local?.empreendimento_id ?? null;
+    const [unidadesDoGestor, setUnidadesDoGestor] = React.useState<UnidadeDoEmpreendimento[] | null>(null);
+    React.useEffect(() => {
+        if (portalToken || !empreendimentoId) { setUnidadesDoGestor(null); return; }
+        let vivo = true;
+        investorPortalService.unidadesDoEmpreendimento(empreendimentoId)
+            .then(u => { if (vivo) setUnidadesDoGestor(u); })
+            .catch(err => { console.error('Erro ao ler as unidades do empreendimento', err); if (vivo) setUnidadesDoGestor(null); });
+        return () => { vivo = false; };
+    }, [portalToken, empreendimentoId]);
+    const tipologias = React.useMemo(() => {
+        const doEmpreendimento = tipologiasDasUnidades(portalToken ? opportunity.unidades_do_empreendimento : unidadesDoGestor);
+        return doEmpreendimento.length ? doEmpreendimento : tipologiasDaVersao(vp?.study?.blocks as never);
+    }, [portalToken, opportunity.unidades_do_empreendimento, unidadesDoGestor, vp]);
 
     React.useEffect(() => {
         if (!opportunity.id) return;
@@ -143,8 +157,8 @@ const PortalOportunidadeDetalhe: React.FC<Props> = ({ opportunity, portalToken, 
                 <PortalTabs tabs={abas} active={aba} onChange={id => onAba(id as AbaDoDetalhe)} />
                 {/* key: trocar de aba entra o conteúdo novo (portal-troca, index.css). */}
                 <div key={aba} className="p-5 portal-troca">
-                    {aba === 'apresentacao' && <ApresentacaoDaOportunidade op={op} fichaTecnica={fichaTecnica} tipologias={tipologias} obra={obra} />}
-                    {aba === 'acompanhamento' && comEstudo && <PortalAcompanhamento op={op} ler={fonte.acompanhamento} />}
+                    {aba === 'apresentacao' && <ApresentacaoDaOportunidade op={op} fichaTecnica={fichaTecnica} tipologias={tipologias} />}
+                    {aba === 'acompanhamento' && comEstudo && <PortalAcompanhamento op={op} ler={fonte.acompanhamento} obra={obra} />}
                     {aba === 'viabilidade' && comEstudo && (
                         carregando ? <PortalLoading label="Carregando a viabilidade..." />
                             : erro ? <p role="alert" className="text-sm text-[#5F6573]">{erro}</p>

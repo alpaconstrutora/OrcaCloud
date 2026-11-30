@@ -62,11 +62,11 @@ describe('item 21 › contato da oportunidade', () => {
     });
 
     it('apresentação: com WhatsApp, botão "Falar no WhatsApp" para wa.me; sem, não aparece', () => {
-        const { unmount } = render(<ApresentacaoDaOportunidade op={garden({ contato_whatsapp: '(35) 99999-1234' })} semSimulador />);
+        const { unmount } = render(<ApresentacaoDaOportunidade op={garden({ contato_whatsapp: '(35) 99999-1234' })} />);
         const botao = screen.getByRole('link', { name: 'Falar no WhatsApp' });
         expect(botao.getAttribute('href')).toMatch(/^https:\/\/wa\.me\/5535999991234\?text=.*Garden%20Cambuhy/);
         unmount();
-        render(<ApresentacaoDaOportunidade op={garden()} semSimulador />);
+        render(<ApresentacaoDaOportunidade op={garden()} />);
         expect(screen.queryByRole('link', { name: 'Falar no WhatsApp' })).toBeNull();
     });
 });
@@ -78,8 +78,8 @@ describe('item 28 › prazo da captação', () => {
     });
 
     it('na seção Captação da apresentação', () => {
-        render(<ApresentacaoDaOportunidade op={garden({ captacao_ate: '2027-03-31' })} semSimulador />);
-        expect(within(screen.getByRole('region', { name: 'Captação' })).getByText('Captação até 31/03/2027')).toBeTruthy();
+        render(<ApresentacaoDaOportunidade op={garden({ captacao_ate: '2027-03-31' })} />);
+        expect(within(screen.getByRole('group', { name: 'Captação' })).getByText('Captação até 31/03/2027')).toBeTruthy();
     });
 });
 

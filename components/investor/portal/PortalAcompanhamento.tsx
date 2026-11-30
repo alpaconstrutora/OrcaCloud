@@ -2,6 +2,7 @@ import React from 'react';
 import { linhasDoAcompanhamento, mesDoMovimento, type RealizadoDoInvestidor } from '../../../utils/acompanhamentoDoInvestidor';
 import type { OportunidadeNaVitrine } from '../../../utils/oportunidadeNumerosDaVersao';
 import { fmtBRL, PortalLoading } from '../../portal/PortalKit';
+import { CartaoDaObraAoVivo, type ObraAoVivo } from '../ApresentacaoDaOportunidade';
 
 /**
  * Aba "Acompanhamento" da oportunidade no portal (Fase D1 do plano 2026-11-21-portal-do-investidor-consolidacao):
@@ -11,8 +12,18 @@ import { fmtBRL, PortalLoading } from '../../portal/PortalKit';
 const fmt = (v: number | null, formato: 'moeda' | 'unidades' | 'pct') =>
     v == null ? '—' : formato === 'moeda' ? fmtBRL(v) : formato === 'pct' ? `${v.toLocaleString('pt-BR', { maximumFractionDigits: 1 })}%` : v.toLocaleString('pt-BR');
 
-/** `ler`: pelo link (token) ou pela sessão do gestor — PortalOportunidadeDetalhe decide (F4 do plano 2026-11-25). Estável. */
-const PortalAcompanhamento: React.FC<{ op: OportunidadeNaVitrine; ler: () => Promise<RealizadoDoInvestidor | null> }> = ({ op, ler }) => {
+/**
+ * `ler`: pelo link (token) ou pela sessão do gestor — PortalOportunidadeDetalhe decide (F4 do plano 2026-11-25). Estável.
+ * `obra`: a obra ao vivo (avanço e marcos), em cima — veio da Apresentação em 30/11/2026, a pedido do usuário.
+ */
+const PortalAcompanhamento: React.FC<{ op: OportunidadeNaVitrine; ler: () => Promise<RealizadoDoInvestidor | null>; obra?: ObraAoVivo | null }> = ({ op, ler, obra }) => (
+    <div className="space-y-5">
+        {obra && <CartaoDaObraAoVivo obra={obra} />}
+        <PrevistoRealizado op={op} ler={ler} />
+    </div>
+);
+
+const PrevistoRealizado: React.FC<{ op: OportunidadeNaVitrine; ler: () => Promise<RealizadoDoInvestidor | null> }> = ({ op, ler }) => {
     const [dados, setDados] = React.useState<RealizadoDoInvestidor | null | undefined>(undefined);
     const [erro, setErro] = React.useState<string | null>(null);
 

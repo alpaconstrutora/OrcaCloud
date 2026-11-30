@@ -36,6 +36,8 @@ describe('tipo de distribuição', () => {
     });
 
     it('aba Capital: "Simples" escolhida, com a regra; o preferencial desligado diz por quê', () => {
+        // O campo mora em Capital › Aportes (sub-abas desde 30/11/2026).
+        window.localStorage.setItem('imovib:capital:sub-aba', JSON.stringify('aportes'));
         render(
             <ConfirmProvider>
                 <ImovibEdicaoProvider value={{ pode: true, motivo: '' }}>

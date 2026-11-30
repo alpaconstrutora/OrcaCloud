@@ -40,7 +40,7 @@ const tela = async (over: Record<string, unknown> = {}, somenteLeitura = false) 
             </ConfirmProvider>
         </ToastProvider>,
     );
-    await user.click(screen.getByRole('button', { name: /1\. Mercado/ }));
+    await user.click(screen.getByRole('tab', { name: /1\. Mercado/ }));
     return user;
 };
 // 40 unidades de 70 m² a R$ 10.000/m²: o estudo vende a R$ 10.000/m².

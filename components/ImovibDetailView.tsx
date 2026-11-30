@@ -347,7 +347,7 @@ const ImovibDetailView: React.FC<ImovibDetailViewProps> = ({ studyId, onBack }) 
                     )}
                     {activeTab === 'viability_dynamic' && (
                         <ErrorBoundary>
-                            <ImovibDynamicForm study={study} onDataChanged={() => loadStudyDetails(false)} />
+                            <ImovibDynamicForm study={study} onDataChanged={() => loadStudyDetails(false)} onIrPara={irPara} />
                             <ImovibCashFlow study={study} onIrPara={irPara} />
                         </ErrorBoundary>
                     )}

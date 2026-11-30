@@ -86,14 +86,21 @@ describe('campos numéricos da aba Dinâmica', () => {
         expect(svc.updateStudy).not.toHaveBeenCalled();
     });
 
-    it('mês zero é gravado como veio (o motor avisa), não troca pelo padrão', async () => {
+    // 30/11/2026: o cronograma se edita em Premissas › 2. Cronograma (uma operação, um lugar); aqui é leitura + atalho.
+    it('cronograma só leitura, com o padrão marcado e o atalho para Premissas › Cronograma', async () => {
         const user = userEvent.setup();
-        tela();
-        const campo = screen.getByLabelText('Mês Início Vendas') as HTMLInputElement;
-        await user.clear(campo);
-        await user.type(campo, '0');
-        await user.tab();
-        expect(svc.updateStudy).toHaveBeenCalledWith('estudo-teste', { sales_start_month: 0 });
+        const irPara = vi.fn();
+        render(
+            <ImovibEdicaoProvider value={{ pode: true, motivo: '' }}>
+                <ImovibDynamicForm study={{ ...baseStudy({ sales_start_month: 7, construction_start_month: null }), organization_id: 'org', version: '1.0', created_at: '', updated_at: '' } as never} onDataChanged={vi.fn()} onIrPara={irPara} />
+            </ImovibEdicaoProvider>,
+        );
+        expect(screen.queryByLabelText('Mês Início Vendas')).toBeNull();
+        expect(screen.getByText('Mês de início das vendas').nextElementSibling!.textContent).toBe('7');
+        expect(screen.getByText('Mês de início das obras').nextElementSibling!.textContent).toMatch(/\(padrão\)/);
+        await user.click(screen.getByRole('button', { name: 'Editar em Premissas › Cronograma' }));
+        expect(irPara).toHaveBeenCalledWith('premises', 'cronograma');
+        expect(svc.updateStudy).not.toHaveBeenCalled();
     });
 });
 

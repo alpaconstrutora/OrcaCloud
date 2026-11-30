@@ -7,6 +7,14 @@ import { diferencasDaVersaoPublicada, textoDasDiferencas } from '../utils/imovib
 import { resultadosDoEstudo, diferencaEntreVersoes, dadosDoRelatorioDaVersao, congeladoDaVersao, acoesDaVersao, partesAusentesDaVersao, type AcaoDaVersao, type ImovibStudyVersion, type LadoDaComparacao, type SnapshotDaVersao } from '../utils/imovibVersoes';
 import { nomeDeArquivo } from '../utils/nomeDeArquivo';
 import StandardTable, { type StandardTableColumn } from './ui/StandardTable';
+import { TabsBar, type TabsBarItem } from './ui/TabsBar';
+import { usePersistedState } from './ui/TableUtils';
+
+type SubAbaDeVersoes = 'versoes' | 'comparar';
+const SUB_ABAS: TabsBarItem<SubAbaDeVersoes>[] = [
+    { id: 'versoes', label: 'Versões' },
+    { id: 'comparar', label: 'Comparar' },
+];
 import ActionIconButton from './ui/ActionIconButton';
 import { useConfirm } from './ui/confirm';
 import { useImovibEdicao } from '../hooks/useImovibEdicao';
@@ -47,6 +55,7 @@ const COLUNAS: StandardTableColumn[] = [
 const ImovibVersoesTab: React.FC<Props> = ({ study, onEstudoMudou }) => {
     const pode = useImovibEdicao();
     const confirm = useConfirm();
+    const [subAba, setSubAba] = usePersistedState<SubAbaDeVersoes>('imovib:versoes:sub-aba', 'versoes');
     const [renomeando, setRenomeando] = useState<{ id: string; label: string; notes: string } | null>(null);
     const [ocupado, setOcupado] = useState(false);
     const [versoes, setVersoes] = useState<ImovibStudyVersion[]>([]);
@@ -198,8 +207,15 @@ const ImovibVersoesTab: React.FC<Props> = ({ study, onEstudoMudou }) => {
     const nomeDe = (id: string) => (id === ATUAL ? 'Estudo atual' : versoes.find(v => v.id === id)?.label ?? '');
     const opcoes = [...versoes.map(v => ({ id: v.id, nome: `${v.label} (${dataHora(v.created_at)})` })), { id: ATUAL, nome: 'Estudo atual' }];
 
+    // 30/11/2026 (análise das abas do Imovib): "Comparar" ficava embaixo da tabela de versões (§6.14) — virou sub-aba.
+    const abas = versoes.length > 0 ? SUB_ABAS : SUB_ABAS.filter(a => a.id === 'versoes');
+    const aba: SubAbaDeVersoes = abas.some(a => a.id === subAba) ? subAba : 'versoes';
+
     return (
         <div className="space-y-6">
+            <TabsBar<SubAbaDeVersoes> nivel={2} tabs={abas} value={aba} onChange={setSubAba} />
+
+            {aba === 'versoes' && (
             <section className="bg-white rounded-[10px] p-6 border border-gray-200 space-y-4" aria-labelledby="imovib-versoes-titulo">
                 <div>
                     <h2 id="imovib-versoes-titulo" className="text-lg font-semibold text-gray-900 flex items-center gap-2">
@@ -288,8 +304,9 @@ const ImovibVersoesTab: React.FC<Props> = ({ study, onEstudoMudou }) => {
                     }}
                 />
             </section>
+            )}
 
-            {versoes.length > 0 && (
+            {aba === 'comparar' && (
                 <section className="bg-white rounded-[10px] p-6 border border-gray-200 space-y-4" aria-labelledby="imovib-comparar-titulo">
                     <div className="flex flex-wrap items-end gap-3">
                         <h2 id="imovib-comparar-titulo" className="text-lg font-semibold text-gray-900 mr-auto">Comparar</h2>

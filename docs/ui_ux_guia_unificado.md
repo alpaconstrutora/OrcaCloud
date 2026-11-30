@@ -2636,7 +2636,7 @@ mudança. **Torres** tem o mesmo desenho de Unidades desde 29/11/2026 (seletor, 
 sub-abas em `nivel={2}` em Pedido › Recebimento, cotação do Portal do Fornecedor, Contrato › Itens / Financeiro /
 Emissão, Condomínio › Financeiro / Manutenção, Vendas › Planos de vendas, Imovib › Receitas, Qualidade › Lista
 controlada, Dados mestres › Geografia, Treinamentos › Painéis, Documentos › transcrição, Operacional › OE e
-Negociação › Como assinar; escopo neutro no cartão Caixa da Central, no Calendário financeiro (horizonte), nos
+Negociação › Como assinar, Imovib › Orçamento (CAPEX), Premissas, Sensibilidade e Risco, Capital e Versões (30/11/2026: "Comparar" e os cartões que ficavam embaixo de tabelas viraram sub-aba; a linha de resumo em texto fica acima do trilho); escopo neutro no cartão Caixa da Central, no Calendário financeiro (horizonte), nos
 Índices de contrato e na Gestão Comercial (Geral | Vendas | Locações). Aba nova dentro de aba nasce `nivel={2}`.
 - `nivel={2}` aceita `children` à direita, na mesma linha de base (ex.: filtro de competência do Condomínio), e
   `rotulo` (o `aria-label` do tablist, quando nada à volta nomeia as abas).

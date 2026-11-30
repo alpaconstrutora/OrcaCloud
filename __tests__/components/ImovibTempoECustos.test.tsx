@@ -64,7 +64,7 @@ describe('Premissas › Cronograma (5.1)', () => {
     it('linha do tempo com os marcos; registro depois do lançamento avisa; grava com "Salvar Premissas"', async () => {
         const user = userEvent.setup();
         premissas({ base_date: '2027-01-15' });
-        await user.click(screen.getByRole('button', { name: /2\. Cronograma/ }));
+        await user.click(screen.getByRole('tab', { name: /2\. Cronograma/ }));
         const linha = screen.getByRole('list', { name: 'Linha do tempo dos marcos' });
         expect(within(linha).getByText('Início da obra')).toBeTruthy();
         expect(within(linha).getByText(/jun\/27 \(mês 6\)/)).toBeTruthy();
@@ -79,7 +79,7 @@ describe('Premissas › Cronograma (5.1)', () => {
     it('início e prazo da obra e das vendas se editam no Cronograma; a linha do tempo acompanha; grava com "Salvar Premissas"', async () => {
         const user = userEvent.setup();
         premissas();
-        await user.click(screen.getByRole('button', { name: /2\. Cronograma/ }));
+        await user.click(screen.getByRole('tab', { name: /2\. Cronograma/ }));
         const duracaoObra = screen.getByLabelText('Duração da obra (meses)') as HTMLInputElement;
         expect(duracaoObra.value).toBe('24');
         expect((screen.getByLabelText('Início da obra (mês)') as HTMLInputElement).value).toBe('6');
@@ -107,7 +107,7 @@ describe('Premissas › Cronograma (5.1)', () => {
     it('só leitura: os campos de obra e vendas ficam travados', async () => {
         const user = userEvent.setup();
         premissas({}, true);
-        await user.click(screen.getByRole('button', { name: /2\. Cronograma/ }));
+        await user.click(screen.getByRole('tab', { name: /2\. Cronograma/ }));
         expect(screen.getByLabelText('Duração da obra (meses)')).toBeDisabled();
         expect(screen.getByLabelText('Início das vendas (mês)')).toBeDisabled();
     });
@@ -117,7 +117,7 @@ describe('Premissas › Terreno (5.2 e 5.9)', () => {
     it('parcelas: soma e aviso quando não fecha 100%', async () => {
         const user = userEvent.setup();
         premissas();
-        await user.click(screen.getByRole('button', { name: /3\. Terreno/ }));
+        await user.click(screen.getByRole('tab', { name: /3\. Terreno/ }));
         expect(screen.getByText(/Pagamento à vista/)).toBeTruthy();
         await user.click(screen.getByRole('button', { name: 'Adicionar parcela' }));
         const pct = screen.getByLabelText('% do terreno');
@@ -132,7 +132,7 @@ describe('Premissas › Terreno (5.2 e 5.9)', () => {
         svc.criarDueDiligence.mockResolvedValue(itensDD());
         svc.salvarItemDaDueDiligence.mockImplementation(async (id: string, c: Record<string, unknown>) => ({ ...itensDD().find(i => i.id === id)!, ...c }));
         premissas();
-        await user.click(screen.getByRole('button', { name: /3\. Terreno/ }));
+        await user.click(screen.getByRole('tab', { name: /3\. Terreno/ }));
         await user.click(await screen.findByRole('button', { name: 'Criar checklist' }));
         expect(svc.criarDueDiligence).toHaveBeenCalledWith('estudo-teste', IMOVIB_DUE_DILIGENCE);
         expect(await screen.findByText(/0 de 14 ok/)).toBeTruthy();
@@ -146,7 +146,7 @@ describe('Premissas › Terreno (5.2 e 5.9)', () => {
     it('só leitura: due diligence sem botão habilitado, e nada grava ao abrir', async () => {
         const user = userEvent.setup();
         premissas({}, true);
-        await user.click(screen.getByRole('button', { name: /3\. Terreno/ }));
+        await user.click(screen.getByRole('tab', { name: /3\. Terreno/ }));
         const criar = await screen.findByRole('button', { name: 'Criar checklist' });
         expect(criar.hasAttribute('disabled')).toBe(true);
         expect(criar.getAttribute('title')).toBe('Sem permissão');
@@ -228,7 +228,7 @@ describe('erro ao gravar volta o campo ao que está gravado', () => {
         svc.listarDueDiligence.mockResolvedValue(itensDD().map(i => (i.id === 'dd0' ? { ...i, notes: 'velha' } : i)));
         svc.salvarItemDaDueDiligence.mockRejectedValue(new Error('Sem permissão para editar a due diligence deste estudo.'));
         premissas();
-        await user.click(screen.getByRole('button', { name: /3\. Terreno/ }));
+        await user.click(screen.getByRole('tab', { name: /3\. Terreno/ }));
         const campo = await screen.findByLabelText('Observação de Matrícula atualizada') as HTMLInputElement;
         await user.clear(campo);
         await user.type(campo, 'nova');

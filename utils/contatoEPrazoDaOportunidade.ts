@@ -1,4 +1,5 @@
 import type { InvestorOpportunity } from '../services/investorPortalService';
+import { numeroDoWhatsApp } from './linkWhatsApp';
 
 /**
  * Itens 21 e 28 do plano docs/planos/2026-11-28-portal-investidor-captacao.md (decisões do usuário em 29/11/2026).
@@ -7,12 +8,8 @@ import type { InvestorOpportunity } from '../services/investorPortalService';
  * Puros — o portal e a gestão leem daqui.
  */
 
-/** Só dígitos; número brasileiro sem DDI (10 ou 11 dígitos) ganha o 55. Vazio = sem contato. */
-export function numeroDoWhatsApp(telefone: string | null | undefined): string {
-    const d = (telefone ?? '').replace(/\D/g, '');
-    if (!d) return '';
-    return d.length === 10 || d.length === 11 ? `55${d}` : d;
-}
+/** Só dígitos com DDI; vazio = sem contato. A conta mora em `utils/linkWhatsApp.ts`. */
+export { numeroDoWhatsApp };
 
 /** Link do botão "Falar no WhatsApp"; null quando a oportunidade não tem contato (o botão não aparece). */
 export function linkDoContato(o: Pick<InvestorOpportunity, 'contato_whatsapp'>, nome: string): string | null {

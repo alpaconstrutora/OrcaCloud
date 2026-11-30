@@ -16,19 +16,8 @@ export function urlDeValidacao(documentoId: string, origem: string = typeof wind
     return `${origem.replace(/\/+$/, '')}/publico/validar-documento/${documentoId}`;
 }
 
-/** Só os dígitos, com DDI 55 quando o número é brasileiro sem DDI. Puro. */
-export function telefoneWhatsApp(telefone: string | null | undefined): string {
-    const d = (telefone ?? '').replace(/\D/g, '');
-    if (!d) return '';
-    if (d.length === 10 || d.length === 11) return `55${d}`;
-    return d;
-}
-
-/** Link `wa.me` com o texto pronto. Puro. */
-export function linkWhatsApp(telefone: string | null | undefined, texto: string): string {
-    const numero = telefoneWhatsApp(telefone);
-    return `https://wa.me/${numero}?text=${encodeURIComponent(texto)}`;
-}
+/** Só os dígitos com DDI, e o link `wa.me` — a conta mora em `utils/linkWhatsApp.ts`. */
+export { numeroDoWhatsApp as telefoneWhatsApp, linkWhatsApp } from '../../utils/linkWhatsApp';
 
 /** Texto padrão do envio (e-mail e WhatsApp). Puro. */
 export function textoPadraoDeEnvio(doc: Pick<DocGenDocumento, 'numero' | 'assunto' | 'destinatario_snapshot'>, emitente: string): string {

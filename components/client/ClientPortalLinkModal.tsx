@@ -1,5 +1,5 @@
 import React from 'react';
-import { Link2, Copy, Check, RefreshCw, X, Loader2 } from 'lucide-react';
+import { Link2, Copy, Check, RefreshCw, X, Loader2, MessageCircle } from 'lucide-react';
 import { Client } from '../../types';
 import { clientPortalService, ClientPortalToken } from '../../services/clientPortalService';
 import { useOrgContext, useOrgWriteTarget, targetOrgIds } from '../../hooks/useOrgContext';
@@ -8,6 +8,13 @@ import { useToast } from '../../hooks/useToast';
 import ActionIconButton from '../ui/ActionIconButton';
 import ConvitePortalBloco from '../portal/ConvitePortalBloco';
 import { MSG_LINK_PORTAL_SO_GESTOR } from '../../utils/portalLinkPermissao';
+import { linkWhatsApp, numeroDoWhatsApp } from '../../utils/linkWhatsApp';
+
+/** Texto do "Enviar por WhatsApp": apelido (ou primeiro nome) e o link. Puro. */
+export function mensagemDoLinkDoPortal(cliente: Pick<Client, 'name' | 'nickname'>, link: string): string {
+    const nome = cliente.nickname?.trim() || cliente.name?.trim().split(/\s+/)[0] || '';
+    return `Olá${nome ? `, ${nome}` : ''}! Este é o seu acesso ao Portal do Cliente: ${link}`;
+}
 
 interface ClientPortalLinkModalProps {
     client: Client;
@@ -182,6 +189,23 @@ const ClientPortalLinkModal: React.FC<ClientPortalLinkModalProps> = ({ client, o
                             />
                             <ActionIconButton kind="delete" title="Revogar acesso" onClick={handleRevokeToken} />
                         </div>
+                        {/* O mesmo link abre a versão de celular — o WhatsApp é por onde
+                            ele chega ao cliente. Sem telefone no cadastro, o WhatsApp abre
+                            pedindo o contato (`wa.me/?text=`), em vez de travar o botão. */}
+                        <a
+                            href={linkWhatsApp(client.phone, mensagemDoLinkDoPortal(client, clientPortalService.buildPortalUrl(token.token)))}
+                            target="_blank"
+                            rel="noopener noreferrer"
+                            className="w-full flex items-center justify-center gap-1.5 h-9 px-3.5 bg-white text-emerald-700 border border-emerald-200 rounded-[6px] hover:bg-emerald-50 font-medium text-[13px] transition-all active:scale-95"
+                        >
+                            <MessageCircle className="w-4 h-4" />
+                            Enviar por WhatsApp
+                        </a>
+                        {!numeroDoWhatsApp(client.phone) && (
+                            <p className="text-xs text-gray-500 -mt-2">
+                                Cliente sem telefone no cadastro: escolha o contato no WhatsApp.
+                            </p>
+                        )}
                     </div>
                 ) : (
                     <div className="space-y-4">

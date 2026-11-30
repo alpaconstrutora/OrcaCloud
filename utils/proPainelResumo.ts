@@ -99,8 +99,5 @@ export function mensagemDeCobranca(args: { cliente: string; descricao: string; v
   return linhas.join('\n');
 }
 
-export function linkWhatsApp(telefone: string | null | undefined, mensagem: string) {
-  const digitos = (telefone || '').replace(/\D/g, '');
-  const numero = digitos.length === 10 || digitos.length === 11 ? `55${digitos}` : digitos;
-  return `https://wa.me/${numero}?text=${encodeURIComponent(mensagem)}`;
-}
+/** A conta mora em `utils/linkWhatsApp.ts` (fonte única desde 30/11/2026). */
+export { linkWhatsApp } from './linkWhatsApp';

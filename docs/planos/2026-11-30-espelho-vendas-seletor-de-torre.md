@@ -78,4 +78,22 @@ tsc limpo; `check-ui-standard.sh` limpo. ✅
 
 - [x] Código e verificação automática
 - [ ] Conferência visual no app
+- [x] Publicação (#886)
+
+## 5. Linha da torre acoplada à tabela (30/11/2026, pedido seguinte)
+
+> emprendimento > espelho de vendas: veja no print que os botoes de torre acopla na tabela. Na aba espelho de vendas
+> isso nao esta acontecendo. corrija
+
+(Print: Torres & Unidades › Unidades — sub-abas, linha "Torre [A · 14] [B · 24] … resumo" e a tabela no MESMO card.)
+
+*Por quê:* em Unidades a linha da torre e a tabela estão no card branco da aba (`space-y-3`). No Espelho a linha ficava
+solta no fundo cinza (`space-y-6` da aba), 24 px acima do card da tabela.
+*O que muda:* linha da torre + card da tabela dentro de um card `bg-white p-4 … space-y-3` (`card-do-espelho`); o
+card da tabela é a única caixa interna (§19.1.1). Alerta de órfãos e estado vazio continuam fora.
+*Pronto quando:* Vitest `EspelhoVendasAgrupar` (linha da torre e barra no mesmo card) passa; tsc e
+`check-ui-standard.sh` limpos. ✅
+
+- [x] Código e verificação automática
+- [ ] Conferência visual no app
 - [ ] Publicação

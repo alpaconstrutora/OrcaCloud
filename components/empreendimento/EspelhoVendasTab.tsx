@@ -686,9 +686,14 @@ export const EspelhoVendasTab: React.FC<Props> = ({ empreendimento: e, estrutura
           espaço do cabeçalho (outra tela que monte esta aba), ficam no alto da aba. */}
       {acoesNoTopo ? createPortal(botoesDoTopo, acoesNoTopo) : <div className="flex flex-wrap justify-end gap-2">{botoesDoTopo}</div>}
 
-      {/* Linha do escopo (§19.1.1): seletor de torre à esquerda, resumo em texto à direita; com uma torre só (ou no
-          loteamento) não há seletor e o resumo é o do empreendimento. */}
+      {/* Linha da torre + tabela num card só, como Torres & Unidades › Unidades (30/11/2026: "veja no print que os
+          botões de torre acoplam na tabela. Na aba espelho de vendas isso não está acontecendo"). A linha ficava solta no
+          fundo cinza, a 24 px da tabela; agora é o card da aba (guia §19.1.1, "uma caixa por nível") com 12 px entre a
+          linha e o card da tabela, que é a única caixa interna. */}
       {units.length > 0 && (
+        <div className="bg-white p-4 rounded-[10px] border border-gray-100 shadow-sm space-y-3" data-testid="card-do-espelho">
+        {/* Linha do escopo (§19.1.1): seletor de torre à esquerda, resumo em texto à direita; com uma torre só (ou no
+            loteamento) não há seletor e o resumo é o do empreendimento. */}
         <div className="flex flex-wrap items-center gap-x-5 gap-y-2" data-testid="escopo-do-espelho">
           {porTorre && torreAtual && <SeletorDeTorre opcoes={torres} valor={torreAtual} onTrocar={setTorreEscolhida} />}
           <ResumoDoEscopo
@@ -698,11 +703,8 @@ export const EspelhoVendasTab: React.FC<Props> = ({ empreendimento: e, estrutura
             complementoTitulo="VGV do empreendimento (todas as torres)"
           />
         </div>
-      )}
 
-      {/* Tabela de unidades */}
-      {units.length > 0 && (
-        <>
+        {/* Tabela de unidades */}
         <div className="bg-white rounded-[10px] border border-gray-100 shadow-sm overflow-hidden">
           {/* Barra acoplada à tabela (§5.2, 30/11/2026: "aplique a barra de pesquisa acoplada à tabela e mova os filtros
               grupo + expandir/recolher + ajuste de coluna + classificação para a nova barra"): busca, Agrupar com
@@ -831,7 +833,7 @@ export const EspelhoVendasTab: React.FC<Props> = ({ empreendimento: e, estrutura
           </table>
           </div>
         </div>
-        </>
+        </div>
       )}
 
       {units.length === 0 && (

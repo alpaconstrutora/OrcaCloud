@@ -122,6 +122,10 @@ describe('Espelho de Vendas › Agrupar, classificar e ajustar largura', () => {
         expect(barra.getByRole('button', { name: 'Ajustar largura das colunas ao conteúdo' })).toBeInTheDocument();
         // A barra mora no MESMO card da tabela (§5.2).
         expect(screen.getByTestId('barra-do-espelho').parentElement!.querySelector('table')).not.toBeNull();
+        // A linha da torre e a tabela moram no mesmo card da aba, como em Unidades (30/11/2026).
+        const card = within(screen.getByTestId('card-do-espelho'));
+        expect(card.getByTestId('escopo-do-espelho')).toBeInTheDocument();
+        expect(card.getByTestId('barra-do-espelho')).toBeInTheDocument();
         await user.type(barra.getByRole('textbox', { name: 'Buscar unidade, pavimento, status' }), 'vendid');
         expect(nomes()).toEqual(['A2']);
         // "Vendável — todas" vale só para o que a busca mostra: desliga A2 e não toca A1.

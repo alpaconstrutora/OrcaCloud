@@ -3626,6 +3626,9 @@ As classes vivem em `index.css` (bloco "Portais externos (§24) › movimento"),
 | Detalhe da oportunidade | `portal-entra` | abre abaixo da lista (340 ms) |
 | Depois da ação | `portal-confirma` | "Interesse registrado" assenta no lugar do botão |
 | Menu da conta, gaveta "Mais opções" | `portal-menu`, `portal-veu` + `portal-gaveta` | abrem do canto / sobem do pé |
+| Apresentação da oportunidade — o momento da tela (30/11/2026) | `apresentacao-coluna-cima` / `-baixo` (com `--atraso` pela ordem dos meses), depois `apresentacao-janela` | o caixa acumulado se desenha no tempo: as colunas crescem a partir da linha do zero, da esquerda para a direita (teto de ~560 ms de atraso), e a faixa "capital exposto" corre depois |
+| Apresentação — números | `portal-foco` com `--atraso` nos cartões; `MedidorDoPortal animar` (`portal-arco`); `portal-enche` na barra da captação | os cartões entram em foco em cascata de 70 ms; o arco da TIR (e o do avanço da obra) varre de 0 até o valor; a barra de integralizado enche da esquerda |
+| Capa — troca de mídia | `apresentacao-midia-assenta` na mídia à vista | a imagem/vídeo que entra chega de 104% para 100% (1,4 s) enquanto esmaece por cima da anterior |
 
 - **Curva única:** `cubic-bezier(0.16, 1, 0.3, 1)`. Sem bounce, sem laço, nada em loop.
 - **`backwards`, nunca `both`:** o fim de toda entrada é o estado natural; `both` deixaria o fim da

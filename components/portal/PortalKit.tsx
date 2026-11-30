@@ -140,7 +140,10 @@ export const MedidorDoPortal: React.FC<{
     /** Nome acessível com os números (o arco não é o único lugar onde o valor existe). */
     rotulo: string;
     className?: string;
-}> = ({ fracao, cor, marca, rotulo, className = 'w-28' }) => {
+    /** Varre o arco de 0 até o valor ao aparecer (`.portal-arco`, index.css); `atrasoMs` espera antes. */
+    animar?: boolean;
+    atrasoMs?: number;
+}> = ({ fracao, cor, marca, rotulo, className = 'w-28', animar = false, atrasoMs = 0 }) => {
     const f = Math.max(0, Math.min(1, Number.isFinite(fracao) ? fracao : 0));
     const ponto = (t: number, r: number) => {
         const a = Math.PI * (1 - t);
@@ -154,7 +157,9 @@ export const MedidorDoPortal: React.FC<{
             <path d="M 12 58 A 48 48 0 0 1 108 58" fill="none" stroke={P.line} strokeWidth={12} strokeLinecap="round" />
             {f > 0 && (
                 <path d="M 12 58 A 48 48 0 0 1 108 58" fill="none" stroke={cor} strokeWidth={12} strokeLinecap="round"
-                    pathLength={100} strokeDasharray={`${f * 100} 100`} />
+                    pathLength={100} strokeDasharray={`${f * 100} 100`}
+                    className={animar ? 'portal-arco' : undefined}
+                    style={animar ? ({ '--arco': f * 100, '--atraso': `${atrasoMs}ms` } as React.CSSProperties) : undefined} />
             )}
             {dentro && fora && <line x1={dentro.x} y1={dentro.y} x2={fora.x} y2={fora.y} stroke={P.ink} strokeWidth={2} strokeLinecap="round" />}
         </svg>

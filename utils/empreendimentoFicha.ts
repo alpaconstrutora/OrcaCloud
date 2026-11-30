@@ -4,6 +4,9 @@
 // (`payloadDaFicha` / `mudancasDaFicha`). Um caminho só para os dois lugares que a editam: o
 // painel lateral (Novo / Duplicar) e a aba Visão Geral (editar, desde 21/11/2026 —
 // docs/planos/2026-11-21-empreendimento-visao-geral-objetivo.md).
+//
+// A seção SPE (spe_razao_social, spe_cnpj, spe_nome_fantasia) NÃO entra na ficha: desde 30/11/2026 ela é espelho da
+// Organização, gravado pelo banco (aplicar_20271130930000; plano 2026-11-30-spe-e-a-organizacao-do-empreendimento).
 import type { Empreendimento, EmpreendimentoInsert, EmpreendimentoObjetivo, EmpreendimentoStatus, EmpreendimentoTipo } from '../types/empreendimento';
 import { objetivoDe } from './empreendimentoObjetivo';
 
@@ -28,9 +31,6 @@ export interface FichaDoEmpreendimento {
   endereco_city: string;
   endereco_state: string;
   endereco_zip_code: string;
-  spe_razao_social: string;
-  spe_cnpj: string;
-  spe_nome_fantasia: string;
   developer_name: string;
   manager: string;
   launch_date: string;
@@ -69,9 +69,6 @@ export function fichaDe(base: Empreendimento | null | undefined, opcoes: { dupli
     endereco_city: s(base?.endereco_city),
     endereco_state: s(base?.endereco_state),
     endereco_zip_code: s(base?.endereco_zip_code),
-    spe_razao_social: s(base?.spe_razao_social),
-    spe_cnpj: dup ? '' : s(base?.spe_cnpj),
-    spe_nome_fantasia: s(base?.spe_nome_fantasia),
     developer_name: s(base?.developer_name),
     manager: s(base?.manager),
     launch_date: dup ? '' : s(base?.launch_date),
@@ -111,9 +108,6 @@ export function payloadDaFicha(f: FichaDoEmpreendimento, organizationId: string)
     endereco_city: t(f.endereco_city),
     endereco_state: t(f.endereco_state),
     endereco_zip_code: t(f.endereco_zip_code),
-    spe_razao_social: t(f.spe_razao_social),
-    spe_cnpj: t(f.spe_cnpj),
-    spe_nome_fantasia: t(f.spe_nome_fantasia),
     developer_name: t(f.developer_name),
     manager: t(f.manager),
     launch_date: t(f.launch_date),

@@ -17,7 +17,7 @@ describe('fichaDe', () => {
   });
   it('duplicar limpa identificadores e vínculos e volta ao Planejamento', () => {
     const f = fichaDe(base, { duplicar: true });
-    expect(f).toMatchObject({ name: 'Garden (cópia)', code: '', matricula: '', spe_cnpj: '', status: 'PLANEJAMENTO', imovib_study_id: '', blueprint_study_id: '', project_id: '', launch_date: '' });
+    expect(f).toMatchObject({ name: 'Garden (cópia)', code: '', matricula: '', status: 'PLANEJAMENTO', imovib_study_id: '', blueprint_study_id: '', project_id: '', launch_date: '' });
     expect(f.objetivo).toBe('VENDAS');
   });
   it('registro sem objetivo nasce Misto', () => {

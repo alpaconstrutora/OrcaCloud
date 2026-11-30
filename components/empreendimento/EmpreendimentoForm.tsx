@@ -75,6 +75,8 @@ const REGIME_LABEL: Record<string, string> = {
 
 // Malha do formulário (§30): rótulo→campo 6px, campos gap-x-6/gap-y-4, seção space-y-4, card space-y-8.
 const inputCls = 'w-full h-9 px-3 bg-white border border-gray-300 rounded-[6px] text-sm text-gray-900 placeholder:text-gray-400 outline-none focus:ring-2 focus:ring-blue-500/20 focus:border-blue-400 disabled:bg-gray-50 disabled:cursor-not-allowed transition-all enabled:hover:border-gray-400';
+// Campo só-leitura (seção SPE, espelho da Organização): cinza + cursor-not-allowed (guia §37).
+const somenteLeituraCls = 'w-full h-9 px-3 bg-gray-50 border border-gray-300 rounded-[6px] text-sm text-gray-900 placeholder:text-gray-400 outline-none cursor-not-allowed';
 const labelCls = 'block text-xs font-semibold text-slate-500';
 const ajudaCls = 'text-xs text-gray-500';
 const gradeCls = 'grid grid-cols-1 md:grid-cols-3 gap-x-6 gap-y-4';
@@ -135,6 +137,19 @@ export const EmpreendimentoForm: React.FC<Props> = ({ organizationId, modo = 'pa
     const atual = allOrganizations.find(o => o.id === orgId);
     return atual ? [atual, ...writableOrgs] : writableOrgs;
   }, [writableOrgs, allOrganizations, orgId]);
+
+  // Seção SPE: a Organização escolhida (nome e CNPJ vêm do cadastro dela; o nome fantasia, da matriz — só o gravado,
+  // que o banco atualiza ao salvar com outra organização).
+  const speMudaAoSalvar = !!editing && orgId !== editing.organization_id;
+  const speDaOrganizacao = React.useMemo(() => {
+    const org = allOrganizations.find(o => o.id === orgId) ?? organizations.find(o => o.id === orgId);
+    const doRegistro = !!editing && orgId === editing.organization_id;
+    return {
+      razao: org?.name ?? (doRegistro ? editing?.spe_razao_social ?? '' : ''),
+      cnpj: org?.cnpj ?? (doRegistro ? editing?.spe_cnpj ?? '' : ''),
+      fantasia: doRegistro ? editing?.spe_nome_fantasia ?? '' : '',
+    };
+  }, [allOrganizations, organizations, orgId, editing]);
 
   // Empresas da organização selecionada — fonte do regime tributário usado na
   // geração de Tributos a Pagar das Locações dos imóveis deste empreendimento.
@@ -416,15 +431,18 @@ export const EmpreendimentoForm: React.FC<Props> = ({ organizationId, modo = 'pa
       {/* SPE */}
       <div className="space-y-4">
         <SecaoTitulo icon={Landmark} titulo="SPE" />
+        {/* 30/11/2026 (pedido do usuário): a SPE é a Organização acima — fonte única; o banco espelha nome, CNPJ e
+            nome fantasia da matriz (aplicar_20271130930000). Aqui só se lê. */}
         <div className={gradeCls}>
-          <Campo rotulo="Razão social" htmlFor="emp-spe-razao" className="md:col-span-2">
-            <input id="emp-spe-razao" className={inputCls} value={form.spe_razao_social} onChange={e => set('spe_razao_social', e.target.value)} />
+          <Campo rotulo="Razão social" htmlFor="emp-spe-razao" className="md:col-span-2"
+            ajuda={speMudaAoSalvar ? 'Muda para a organização escolhida ao salvar.' : 'Vem da Organização acima. Nome e CNPJ se editam em Minha Organização › Organização.'}>
+            <input id="emp-spe-razao" readOnly className={somenteLeituraCls} value={speDaOrganizacao.razao} />
           </Campo>
           <Campo rotulo="CNPJ" htmlFor="emp-spe-cnpj">
-            <input id="emp-spe-cnpj" className={inputCls} value={form.spe_cnpj} onChange={e => set('spe_cnpj', e.target.value)} />
+            <input id="emp-spe-cnpj" readOnly className={somenteLeituraCls} value={speDaOrganizacao.cnpj} />
           </Campo>
           <Campo rotulo="Nome fantasia" htmlFor="emp-spe-fantasia">
-            <input id="emp-spe-fantasia" className={inputCls} value={form.spe_nome_fantasia} onChange={e => set('spe_nome_fantasia', e.target.value)} />
+            <input id="emp-spe-fantasia" readOnly className={somenteLeituraCls} value={speDaOrganizacao.fantasia} />
           </Campo>
           <Campo rotulo="Incorporadora" htmlFor="emp-incorporadora">
             <input id="emp-incorporadora" className={inputCls} value={form.developer_name} onChange={e => set('developer_name', e.target.value)} />

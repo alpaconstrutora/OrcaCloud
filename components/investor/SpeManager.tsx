@@ -5,27 +5,25 @@ import { formatCurrency } from '../../utils/financialMath';
 import { speService, SpeEntity, SpePartner } from '../../services/speService';
 import { investorService, Investor, investidorVisivelNaOrg } from '../../services/investorService';
 import Button from '../ui/Button';
-import ActionIconButton from '../ui/ActionIconButton';
 import MoneyCentsInput from '../ui/MoneyCentsInput';
-import { useConfirm } from '../ui/confirm';
 import { useToast } from '../../hooks/useToast';
-import { errorMessage, useOrgWriteTarget } from '../../hooks/useOrgContext';
+import { errorMessage } from '../../hooks/useOrgContext';
 import CapitalCallPanel from './CapitalCallPanel';
 import DistribuirResultadoPanel from './DistribuirResultadoPanel';
 
 interface Props {
-    /** A org do topo; `null` = "Todas" (lista as SPEs de todas; "Nova SPE" pergunta a org). REGRA #5. */
+    /** A org do topo; `null` = "Todas" (lista as SPEs de todas). REGRA #5. */
     organizationId: string | null;
     isAdmin?: boolean;
     userEmail?: string;
 }
 
-const emptyEntity = (orgId: string): Omit<SpeEntity, 'id' | 'created_at'> => ({
-    organization_id: orgId,
-    name: '',
-    cnpj: '',
-    capital_social: 0,
-});
+/*
+ * 30/11/2026 (pedido do usuário: "Em empreendimento > visão geral > formulario Organização: define qual é a SPE"):
+ * a SPE é a Organização — uma por organização, criada pelo banco com o primeiro empreendimento dela, com o nome e o
+ * CNPJ da organização (aplicar_20271130930000; plano docs/planos/2026-11-30-spe-e-a-organizacao-do-empreendimento.md).
+ * Aqui não se cria nem se exclui SPE: só a obra, o capital social, os sócios e as chamadas de capital.
+ */
 
 // A RLS de `spe_entities`/`spe_partners` (e as RPCs de capital, que rodam como
 // quem chama) só deixa owner/admin gravar: 42501 é "você não pode", não "deu pau".
@@ -36,7 +34,6 @@ const motivoDaFalha = (err: unknown, fallback: string): string => {
 };
 
 const SpeManager: React.FC<Props> = ({ organizationId, isAdmin, userEmail }) => {
-    const confirm = useConfirm();
     const { showToast } = useToast();
     const [entities, setEntities] = React.useState<SpeEntity[]>([]);
     const [investors, setInvestors] = React.useState<Investor[]>([]);
@@ -46,19 +43,11 @@ const SpeManager: React.FC<Props> = ({ organizationId, isAdmin, userEmail }) => 
     const [loadError, setLoadError] = React.useState<string | null>(null);
     const [expanded, setExpanded] = React.useState<string | null>(null);
     const [partners, setPartners] = React.useState<Record<string, SpePartner[]>>({});
-    const [showNewEntity, setShowNewEntity] = React.useState(false);
-    const [entityForm, setEntityForm] = React.useState(emptyEntity(organizationId ?? ''));
-    const { resolveWriteOrg, orgTargetModal } = useOrgWriteTarget();
-    // Fase 4 do plano 2026-11-21-imovib-oportunidades-consolidacao: a SPE grava a obra dela (o portal
-    // mostra o nome da obra da SPE; antes o campo existia no banco e a tela nunca o preenchia).
-    // As obras são as da org DA SPE que está sendo criada (com o topo em "Todas", a escolhida no modal).
-    const orgDaNovaSpe = entityForm.organization_id;
-    const [obras, setObras] = React.useState<{ id: string; name: string }[]>([]);
-    React.useEffect(() => {
-        if (!orgDaNovaSpe) { setObras([]); return; }
-        opportunityProjectService.listForOrg(orgDaNovaSpe).then(setObras).catch(err => console.error('Erro ao carregar as obras', err));
-    }, [orgDaNovaSpe]);
-    const [savingEntity, setSavingEntity] = React.useState(false);
+    // Fase 4 do plano 2026-11-21-imovib-oportunidades-consolidacao: a SPE grava a obra dela (o portal mostra o nome
+    // da obra da SPE). As obras são as da organização DA SPE, lidas ao abrir o cartão.
+    const [obras, setObras] = React.useState<Record<string, { id: string; name: string }[]>>({});
+    const [dados, setDados] = React.useState<Record<string, { project_id: string; capital_social: number | '' }>>({});
+    const [savingEntity, setSavingEntity] = React.useState<string | null>(null);
     // partner add form per SPE
     const [partnerForm, setPartnerForm] = React.useState<Record<string, { investor_id: string; ownership_pct: number; capital_calls_total: number }>>({});
 
@@ -90,44 +79,38 @@ const SpeManager: React.FC<Props> = ({ organizationId, isAdmin, userEmail }) => 
         }
     };
 
-    const handleExpand = async (id: string) => {
+    const handleExpand = async (entity: SpeEntity) => {
+        const id = entity.id!;
         const next = expanded === id ? null : id;
         setExpanded(next);
-        if (next) await loadPartners(next);
+        if (!next) return;
+        setDados(d => d[id] ? d : { ...d, [id]: { project_id: entity.project_id ?? '', capital_social: entity.capital_social ?? 0 } });
+        if (!obras[entity.organization_id]) {
+            opportunityProjectService.listForOrg(entity.organization_id)
+                .then(lista => setObras(o => ({ ...o, [entity.organization_id]: lista })))
+                .catch(err => console.error('Erro ao carregar as obras', err));
+        }
+        await loadPartners(id);
     };
 
-    const handleSaveEntity = async () => {
-        if (!entityForm.name.trim()) { showToast('Informe o nome da SPE.', 'error'); return; }
-        setSavingEntity(true);
+    /** Obra e capital social da SPE (nome e CNPJ são os da Organização — o banco repõe). */
+    const handleSaveEntity = async (entity: SpeEntity) => {
+        const d = dados[entity.id!];
+        if (!d) return;
+        setSavingEntity(entity.id!);
         try {
-            const saved = await speService.save(entityForm as SpeEntity);
-            setEntities(prev => [saved, ...prev]);
-            setEntityForm(emptyEntity(organizationId ?? ''));
-            setShowNewEntity(false);
+            const saved = await speService.save({
+                ...entity,
+                project_id: d.project_id || null,
+                capital_social: d.capital_social === '' ? 0 : d.capital_social,
+            });
+            setEntities(prev => prev.map(e => e.id === saved.id ? saved : e));
+            showToast('SPE salva.');
         } catch (err) {
             console.error('Error saving SPE', err);
             showToast(`Erro ao salvar a SPE. ${motivoDaFalha(err, '')}`.trim(), 'error');
         } finally {
-            setSavingEntity(false);
-        }
-    };
-
-    const handleRemoveEntity = async (entity: SpeEntity) => {
-        const ok = await confirm({
-            title: 'Excluir SPE?',
-            // FKs de spe_partners e capital_calls são ON DELETE CASCADE.
-            message: `"${entity.name}", os sócios e as chamadas de capital dela serão excluídos. Essa ação não pode ser desfeita.`,
-            variant: 'danger',
-            confirmLabel: 'Excluir',
-        });
-        if (!ok) return;
-        try {
-            await speService.remove(entity.id!);
-            setEntities(prev => prev.filter(e => e.id !== entity.id));
-            showToast('SPE excluída.');
-        } catch (err) {
-            console.error('Error removing SPE', err);
-            showToast(`Erro ao excluir a SPE. ${motivoDaFalha(err, '')}`.trim(), 'error');
+            setSavingEntity(null);
         }
     };
 
@@ -164,70 +147,13 @@ const SpeManager: React.FC<Props> = ({ organizationId, isAdmin, userEmail }) => 
 
     return (
         <div className="space-y-6">
-            {orgTargetModal}
-            <div className="flex items-center justify-between">
-                <h3 className="text-xl font-bold text-gray-900">Gestão de SPEs</h3>
-                {isAdmin && (
-                    <Button
-                        onClick={async () => {
-                            if (showNewEntity) { setShowNewEntity(false); return; }
-                            // Topo numa org: ela, sem perguntar. Em "Todas": pergunta (a SPE é de UMA org).
-                            const target = await resolveWriteOrg('single');
-                            if (!target || target.kind !== 'org') return;
-                            setEntityForm(emptyEntity(target.orgId));
-                            setShowNewEntity(true);
-                        }}
-                        className="flex items-center gap-2 rounded-xl text-button"
-                    >
-                        <Plus className="w-4 h-4" /> Nova SPE
-                    </Button>
-                )}
+            <div>
+                <h3 className="text-xl font-semibold text-gray-900">Gestão de SPEs</h3>
+                <p className="text-sm text-slate-500 mt-1">
+                    A SPE é a Organização do empreendimento (Empreendimento › Visão geral › Organização): uma por organização, com o
+                    nome e o CNPJ dela. Aqui ficam a obra, o capital social, os sócios e as chamadas de capital.
+                </p>
             </div>
-
-            {/* New SPE form */}
-            {isAdmin && showNewEntity && (
-                <div className="bg-white rounded-2xl border border-gray-100 shadow-sm p-6 space-y-4 animate-in fade-in slide-in-from-top-2 duration-200">
-                    <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
-                        <label className="flex flex-col gap-1 col-span-2 md:col-span-1">
-                            <span className="text-xs font-bold text-gray-400 uppercase tracking-wider">Nome da SPE</span>
-                            <input type="text" value={entityForm.name}
-                                onChange={e => setEntityForm(f => ({ ...f, name: e.target.value }))}
-                                className="px-3 h-9 border border-gray-300 rounded-[6px] text-sm focus:outline-none focus:ring-2 focus:ring-blue-500 bg-white enabled:hover:border-gray-400"
-                                placeholder="Ex: SPE Empreendimento Cambuí I" />
-                        </label>
-                        <label className="flex flex-col gap-1">
-                            <span className="text-xs font-bold text-gray-400 uppercase tracking-wider">CNPJ</span>
-                            <input type="text" value={entityForm.cnpj || ''}
-                                onChange={e => setEntityForm(f => ({ ...f, cnpj: e.target.value }))}
-                                className="px-3 h-9 border border-gray-300 rounded-[6px] text-sm focus:outline-none focus:ring-2 focus:ring-blue-500 bg-white enabled:hover:border-gray-400"
-                                placeholder="00.000.000/0001-00" />
-                        </label>
-                        <label className="flex flex-col gap-1">
-                            <span className="text-xs font-semibold text-slate-500">Obra</span>
-                            <select value={entityForm.project_id ?? ''}
-                                onChange={e => setEntityForm(f => ({ ...f, project_id: e.target.value || null }))}
-                                className="px-3 h-9 border border-gray-300 rounded-[6px] text-sm bg-white focus:outline-none focus:ring-2 focus:ring-blue-500 enabled:hover:border-gray-400">
-                                <option value="">Sem obra</option>
-                                {obras.map(o => <option key={o.id} value={o.id}>{o.name}</option>)}
-                            </select>
-                        </label>
-                        <label className="flex flex-col gap-1">
-                            <span className="text-xs font-bold text-gray-400 uppercase tracking-wider">Capital Social (R$)</span>
-                            <MoneyCentsInput value={entityForm.capital_social || ''}
-                                onChange={v => setEntityForm(f => ({ ...f, capital_social: v === '' ? 0 : Number(v) }))}
-                                className="px-3 h-9 border border-gray-300 rounded-[6px] text-sm focus:outline-none focus:ring-2 focus:ring-blue-500 bg-white enabled:hover:border-gray-400"
-                                placeholder="0,00" />
-                        </label>
-                    </div>
-                    <div className="flex gap-3 justify-end">
-                        <button onClick={() => setShowNewEntity(false)} className="px-4 py-2 text-sm font-bold text-gray-500 hover:text-gray-700">Cancelar</button>
-                        <Button onClick={handleSaveEntity} disabled={savingEntity}
-                            className="rounded-xl">
-                            {savingEntity ? 'Salvando...' : 'Criar SPE'}
-                        </Button>
-                    </div>
-                </div>
-            )}
 
             {loadError ? (
                 <div className="bg-white rounded-2xl border border-gray-100 shadow-sm p-12 text-center">
@@ -241,7 +167,8 @@ const SpeManager: React.FC<Props> = ({ organizationId, isAdmin, userEmail }) => 
             ) : entities.length === 0 ? (
                 <div className="bg-white rounded-2xl border border-gray-100 shadow-sm p-12 text-center">
                     <Building2 className="w-10 h-10 text-gray-200 mx-auto mb-4" />
-                    <p className="text-sm font-bold text-gray-400">Nenhuma SPE cadastrada.</p>
+                    <p className="text-sm font-medium text-gray-700">Nenhuma SPE.</p>
+                    <p className="text-sm text-gray-500 mt-1">A SPE nasce com o primeiro empreendimento da organização.</p>
                 </div>
             ) : (
                 <div className="space-y-3">
@@ -253,7 +180,7 @@ const SpeManager: React.FC<Props> = ({ organizationId, isAdmin, userEmail }) => 
                         return (
                             <div key={entity.id} className="bg-white rounded-2xl border border-gray-100 shadow-sm overflow-hidden">
                                 <div className="p-5 flex items-center gap-4 cursor-pointer hover:bg-gray-50/50"
-                                    onClick={() => handleExpand(entity.id!)}>
+                                    onClick={() => handleExpand(entity)}>
                                     <div className="p-2.5 bg-blue-50 text-blue-600 rounded-xl">
                                         <Building2 className="w-5 h-5" />
                                     </div>
@@ -265,15 +192,36 @@ const SpeManager: React.FC<Props> = ({ organizationId, isAdmin, userEmail }) => 
                                         <span className="text-xs font-bold text-gray-500 flex items-center gap-1">
                                             <Users className="w-3.5 h-3.5" /> {pts.length || '—'} sócios
                                         </span>
-                                        {isAdmin && (
-                                            <ActionIconButton kind="delete" onClick={e => { e.stopPropagation(); handleRemoveEntity(entity); }} />
-                                        )}
                                         {isOpen ? <ChevronUp className="w-4 h-4 text-gray-400" /> : <ChevronDown className="w-4 h-4 text-gray-400" />}
                                     </div>
                                 </div>
 
                                 {isOpen && (
                                     <div className="border-t border-gray-50 p-5 space-y-4 animate-in fade-in duration-150">
+                                        {isAdmin && dados[entity.id!] && (
+                                            <div className="flex flex-wrap gap-3 items-end">
+                                                <label className="flex flex-col gap-1.5">
+                                                    <span className="text-xs font-semibold text-slate-500">Obra</span>
+                                                    <select value={dados[entity.id!].project_id}
+                                                        onChange={e => setDados(d => ({ ...d, [entity.id!]: { ...d[entity.id!], project_id: e.target.value } }))}
+                                                        className="px-3 h-9 border border-gray-300 rounded-[6px] text-sm text-gray-900 bg-white min-w-56 focus:outline-none focus:ring-2 focus:ring-blue-500 enabled:hover:border-gray-400">
+                                                        <option value="">Sem obra</option>
+                                                        {(obras[entity.organization_id] ?? []).map(o => <option key={o.id} value={o.id}>{o.name}</option>)}
+                                                    </select>
+                                                </label>
+                                                <label className="flex flex-col gap-1.5">
+                                                    <span className="text-xs font-semibold text-slate-500">Capital social (R$)</span>
+                                                    <MoneyCentsInput value={dados[entity.id!].capital_social}
+                                                        onChange={v => setDados(d => ({ ...d, [entity.id!]: { ...d[entity.id!], capital_social: v === '' ? '' : Number(v) } }))}
+                                                        className="px-3 h-9 border border-gray-300 rounded-[6px] text-sm text-gray-900 w-40 focus:outline-none focus:ring-2 focus:ring-blue-500 bg-white enabled:hover:border-gray-400"
+                                                        placeholder="0,00" />
+                                                </label>
+                                                <Button size="sm" onClick={() => void handleSaveEntity(entity)} disabled={savingEntity === entity.id}
+                                                    title={savingEntity === entity.id ? 'Salvando…' : undefined} className="rounded-[6px]">
+                                                    {savingEntity === entity.id ? 'Salvando...' : 'Salvar'}
+                                                </Button>
+                                            </div>
+                                        )}
                                         {/* % total warning */}
                                         {pts.length > 0 && Math.abs(pct - 100) > 0.01 && (
                                             <div className="flex items-center gap-2 text-xs text-amber-700 bg-amber-50 p-3 rounded-xl">
@@ -286,7 +234,7 @@ const SpeManager: React.FC<Props> = ({ organizationId, isAdmin, userEmail }) => 
                                         {pts.length > 0 && (
                                             <table className="w-full text-left">
                                                 <thead>
-                                                    <tr className="text-xs font-bold text-gray-400 uppercase tracking-widest">
+                                                    <tr className="text-xs font-medium text-slate-500">
                                                         <th className="pb-2">Sócio</th>
                                                         <th className="pb-2 text-right">%</th>
                                                         <th className="pb-2 text-right">Chamado</th>
@@ -315,7 +263,7 @@ const SpeManager: React.FC<Props> = ({ organizationId, isAdmin, userEmail }) => 
                                         {isAdmin && (
                                             <div className="flex flex-wrap gap-3 items-end pt-2 border-t border-gray-50">
                                                 <label className="flex flex-col gap-1">
-                                                    <span className="text-xs font-bold text-gray-400 uppercase tracking-wider">Investidor</span>
+                                                    <span className="text-xs font-semibold text-slate-500">Investidor</span>
                                                     <select
                                                         value={partnerForm[entity.id!]?.investor_id || ''}
                                                         onChange={e => setPartnerForm(f => ({ ...f, [entity.id!]: { ...f[entity.id!], investor_id: e.target.value } }))}
@@ -327,7 +275,7 @@ const SpeManager: React.FC<Props> = ({ organizationId, isAdmin, userEmail }) => 
                                                     </select>
                                                 </label>
                                                 <label className="flex flex-col gap-1">
-                                                    <span className="text-xs font-bold text-gray-400 uppercase tracking-wider">Participação (%)</span>
+                                                    <span className="text-xs font-semibold text-slate-500">Participação (%)</span>
                                                     <input type="number" min="0" max="100" step="0.01"
                                                         value={partnerForm[entity.id!]?.ownership_pct || ''}
                                                         onChange={e => setPartnerForm(f => ({ ...f, [entity.id!]: { ...f[entity.id!], ownership_pct: parseFloat(e.target.value) || 0 } }))}

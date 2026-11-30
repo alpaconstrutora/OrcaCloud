@@ -30,7 +30,8 @@ const TYPES: OpportunityType[] = ['incorporacao', 'loteamento', 'obra_privada', 
 const OpportunityForm: React.FC<Props> = ({ initial, organizationId, onSave, onClose }) => {
     const [studies, setStudies] = React.useState<ImovibStudy[]>([]);
 
-    // Fase 4: a SPE que recebe o dinheiro (chamado e integralizado vêm dos sócios dela).
+    // Fase 4: a SPE que recebe o dinheiro (chamado e integralizado vêm dos sócios dela). Desde 30/11/2026 é a
+    // Organização (a do Empreendimento do estudo): o banco a põe ao salvar (aplicar_20271130930000) — aqui só se lê.
     const [spes, setSpes] = React.useState<SpeEntity[]>([]);
     React.useEffect(() => {
         speService.list(organizationId).then(setSpes).catch(err => console.error('Erro ao carregar as SPEs', err));
@@ -53,7 +54,6 @@ const OpportunityForm: React.FC<Props> = ({ initial, organizationId, onSave, onC
         ticket_min: initial?.ticket_min ?? null,
         contato_whatsapp: initial?.contato_whatsapp ?? null,
         captacao_ate: initial?.captacao_ate ?? null,
-        spe_entity_id: initial?.spe_entity_id ?? null,
         is_published: initial?.is_published ?? false,
         imovib_study_id: initial?.imovib_study_id ?? null,
         imovib_version_id: initial?.imovib_version_id ?? null,
@@ -294,16 +294,17 @@ const OpportunityForm: React.FC<Props> = ({ initial, organizationId, onSave, onC
                     <section className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                         <div>
                             <label htmlFor="oportunidade-spe" className="block text-xs font-semibold text-slate-500 mb-1.5">SPE da captação</label>
-                            <select
+                            <input
                                 id="oportunidade-spe"
-                                value={form.spe_entity_id ?? ''}
-                                onChange={e => set('spe_entity_id', e.target.value || null)}
-                                className="w-full px-4 h-9 border border-gray-300 rounded-[6px] text-sm bg-white focus:outline-none focus:ring-2 focus:ring-blue-500/30 focus:border-blue-400 enabled:hover:border-gray-400"
-                            >
-                                <option value="">{spes.length ? 'Sem SPE (captação não acompanhada)' : 'Nenhuma SPE nesta organização'}</option>
-                                {spes.map(e => <option key={e.id} value={e.id}>{e.name}</option>)}
-                            </select>
-                            <p className="text-xs text-slate-500 mt-1">A meta vem do estudo; o captado, dos sócios desta SPE (Investidor › SPEs).</p>
+                                readOnly
+                                value={spes.find(e => e.organization_id === organizationId)?.name ?? ''}
+                                placeholder="A Organização, ao salvar"
+                                className="w-full px-4 h-9 border border-gray-300 rounded-[6px] text-sm text-gray-900 placeholder:text-gray-400 bg-gray-50 outline-none cursor-not-allowed"
+                            />
+                            <p className="text-xs text-slate-500 mt-1">
+                                A SPE é a Organização do Empreendimento (Visão geral › Organização). A meta vem do estudo; o captado,
+                                dos sócios da SPE (Portais › Portal do Investidor › um investidor › aba SPE).
+                            </p>
                         </div>
                         <div>
                         <label htmlFor="oportunidade-ticket" className="block text-xs font-semibold text-slate-500 mb-1.5">Ticket mínimo (R$)</label>

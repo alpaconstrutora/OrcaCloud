@@ -106,6 +106,8 @@ import { PortalHelp } from './portal/PortalHelp';
 import { DocumentosParaAssinar } from './assinatura/DocumentosParaAssinar';
 import { signatarioDaUrl } from '../services/assinaturaInternaService';
 import { avisarAcaoDoPortal } from '../utils/portalEventos';
+import { useInstalarPortal } from '../lib/instalarPortal';
+import { acessoLembrado, lembrarAcesso, esquecerAcesso } from '../lib/acessoLembradoPortalCliente';
 import { CLIENT_PORTAL_TAB_IDS, type ClientPortalTabId, secoesLiberadas, secaoAtual, destinoDaSecao, abaVisivelDoPortal, abasDoCelularCliente, ROTULO_CURTO_CLIENTE } from '../utils/clientPortalTabs';
 
 /** As abas do portal. Era uma união literal repetida em dois lugares (prop e
@@ -308,6 +310,24 @@ export const ClientArea: React.FC<ClientAreaProps> = ({ settings, budget, profil
     const [isAccountMenuOpen, setIsAccountMenuOpen] = React.useState(false);
     // Folha de conta do CELULAR (avatar do cabeçalho): Meus dados, Ajuda e Sair.
     const [showContaCelular, setShowContaCelular] = React.useState(false);
+    // "Instalar no celular" (plano 2026-11-30-portal-cliente-link-whatsapp-qr-instalar, parte 3).
+    // Só o cliente de verdade (link ou login) instala — nunca a prévia do gestor.
+    const { jeito: jeitoDeInstalar, pedirInstalacao } = useInstalarPortal();
+    const [showPassosApple, setShowPassosApple] = React.useState(false);
+    const linkLembradoAqui = !!portalToken && !onLogout && acessoLembrado() === portalToken;
+    const instalarNoCelular = async () => {
+        setShowContaCelular(false);
+        if (jeitoDeInstalar === 'passos-apple') { setShowPassosApple(true); return; }
+        // Android: o app instalado abre em /portal-cliente sem o token — lembra
+        // o link ANTES do pedido (quem entrou por senha já tem a sessão).
+        if (portalToken && !onLogout) lembrarAcesso(portalToken);
+        const aceitou = await pedirInstalacao();
+        if (!aceitou && portalToken && !onLogout) esquecerAcesso();
+    };
+    const esquecerEsteAparelho = () => {
+        esquecerAcesso();
+        window.location.replace('/portal-cliente');
+    };
     // Minuta e contrato assinado moram no bucket `documents` (privado). Com token
     // (link ou login do cliente) quem assina é a Edge Function
     // portal-documentos-download, que confere o contrato na mesma RPC do portal;
@@ -4337,6 +4357,18 @@ export const ClientArea: React.FC<ClientAreaProps> = ({ settings, budget, profil
                                 className="w-full flex items-center gap-3 min-h-11 px-3 rounded-[10px] text-sm text-gray-700 active:bg-gray-50">
                                 <HelpCircle className="w-4 h-4 text-gray-400" /> Ajuda
                             </button>
+                            {isStandalone && jeitoDeInstalar !== 'nenhum' && (
+                                <button type="button" onClick={instalarNoCelular}
+                                    className="w-full flex items-center gap-3 min-h-11 px-3 rounded-[10px] text-sm text-gray-700 active:bg-gray-50">
+                                    <Smartphone className="w-4 h-4 text-gray-400" /> Instalar no celular
+                                </button>
+                            )}
+                            {linkLembradoAqui && (
+                                <button type="button" onClick={esquecerEsteAparelho}
+                                    className="w-full flex items-center gap-3 min-h-11 px-3 rounded-[10px] text-sm text-red-600 active:bg-red-50">
+                                    <LogOut className="w-4 h-4" /> Esquecer este aparelho
+                                </button>
+                            )}
                             {onLogout && (
                                 <button type="button" onClick={() => { setShowContaCelular(false); onLogout(); }}
                                     className="w-full flex items-center gap-3 min-h-11 px-3 rounded-[10px] text-sm text-red-600 active:bg-red-50">
@@ -4344,6 +4376,33 @@ export const ClientArea: React.FC<ClientAreaProps> = ({ settings, budget, profil
                                 </button>
                             )}
                         </div>
+                    </div>
+                </div>
+            )}
+
+            {/* iPhone/iPad: não há pedido de instalação — o cliente usa o menu do Safari.
+                Sem manifest na página (ClientPortalTokenGate), o ícone guarda o endereço
+                com o link, e o portal instalado abre direto nele. */}
+            {isStandalone && showPassosApple && (
+                <div className="md:hidden fixed inset-0 z-[200]" onClick={() => setShowPassosApple(false)}>
+                    <div className="absolute inset-0 bg-black/40 animate-in fade-in duration-200" />
+                    <div
+                        role="dialog"
+                        aria-label="Instalar no celular"
+                        className="absolute bottom-0 inset-x-0 bg-white rounded-t-2xl p-4 pb-[calc(1rem+env(safe-area-inset-bottom))] animate-in slide-in-from-bottom-4 duration-200"
+                        onClick={e => e.stopPropagation()}
+                    >
+                        <div className="w-10 h-1.5 bg-gray-200 rounded-full mx-auto mb-4" />
+                        <p className="text-base font-semibold text-gray-900 px-1">Instalar no celular</p>
+                        <ol className="mt-3 space-y-3 px-1 text-sm text-gray-700 list-decimal list-inside">
+                            <li>Toque em <strong>Compartilhar</strong>, o quadrado com a seta para cima, na barra do Safari.</li>
+                            <li>Escolha <strong>Adicionar à Tela de Início</strong>.</li>
+                            <li>Toque em <strong>Adicionar</strong>. O portal passa a abrir pelo ícone, direto na sua conta.</li>
+                        </ol>
+                        <button type="button" onClick={() => setShowPassosApple(false)}
+                            className="mt-4 w-full h-11 rounded-[10px] bg-gray-900 text-white text-sm font-medium active:scale-[0.99]">
+                            Entendi
+                        </button>
                     </div>
                 </div>
             )}

@@ -77,7 +77,19 @@ const PortalTokenGate: React.FC<{ token: string }> = ({ token }) => {
 // `onLogout` só vem no login por e-mail (16/10/2026): a mesma casca do link, com
 // "Sair" no menu de conta. Pelo link não há sessão para encerrar.
 const ClientPortalTokenGate: React.FC<{ token: string; onLogout?: () => void }> = ({ token, onLogout }) => {
-  const [state, setState] = React.useState<'loading' | 'ok' | 'error'>('loading');
+  const [state, setState] = React.useState<'loading' | 'ok' | 'error' | 'expirou-lembrado'>('loading');
+
+  // Instalável como "Portal do Cliente", não como o app interno (manifest do build
+  // abre em "/", o login interno). iPhone/iPad: SEM manifest — o ícone guarda o
+  // endereço da página, com o link. Plano 2026-11-30-portal-cliente-link-whatsapp-qr-instalar, parte 3.
+  React.useEffect(() => {
+    const volta = trocarManifesto(ehAparelhoApple() ? null : '/portal-cliente.webmanifest');
+    // Instalou pelo menu do navegador (sem o botão do portal): lembra o link, senão
+    // o app instalado abre no login. Quem entrou por senha (`onLogout`) já tem sessão.
+    const aoInstalar = () => { if (!onLogout) lembrarAcesso(token); };
+    window.addEventListener('appinstalled', aoInstalar);
+    return () => { volta(); window.removeEventListener('appinstalled', aoInstalar); };
+  }, [token, onLogout]);
   const [clientData, setClientData] = React.useState<any>(null);
   const [projectSettings, setProjectSettings] = React.useState<any>(null);
   const [orgId, setOrgId] = React.useState('');
@@ -86,7 +98,12 @@ const ClientPortalTokenGate: React.FC<{ token: string; onLogout?: () => void }> 
     (async () => {
       try {
         const res = await clientPortalService.getPortalData(token);
-        if (!res.valid || !res.client) { setState('error'); return; }
+        if (!res.valid || !res.client) {
+          // O BANCO recusou (revogado ou link novo gerado): o lembrado não vale mais.
+          // Falha de rede cai no catch e NÃO apaga — sem sinal, o cliente não perde o acesso.
+          if (esquecerSeLembrado(token)) { setState('expirou-lembrado'); return; }
+          setState('error'); return;
+        }
         const cli = res.client;
         setOrgId(cli.organization_id);
         // Mapeia campos snake_case → camelCase que ClientArea espera
@@ -140,6 +157,20 @@ const ClientPortalTokenGate: React.FC<{ token: string; onLogout?: () => void }> 
       <div className="flex flex-col items-center gap-3">
         <div className="w-8 h-8 border-4 border-blue-600 border-t-transparent rounded-full animate-spin" />
         <p className="text-sm font-black text-blue-700 uppercase tracking-widest">Carregando portal...</p>
+      </div>
+    </div>
+  );
+
+  if (state === 'expirou-lembrado') return (
+    <div className="h-screen flex items-center justify-center bg-slate-50">
+      <div className="text-center space-y-3 p-8 max-w-sm">
+        <p className="text-4xl">🔒</p>
+        <p className="text-lg font-semibold text-slate-800">Este acesso expirou</p>
+        <p className="text-sm text-slate-500">Peça um novo link à construtora. Se você tem e-mail e senha do portal, pode entrar por eles.</p>
+        <button type="button" onClick={() => window.location.replace('/portal-cliente')}
+          className="h-11 px-5 rounded-[10px] bg-slate-900 text-white text-sm font-medium">
+          Entrar com e-mail e senha
+        </button>
       </div>
     </div>
   );
@@ -359,6 +390,9 @@ const PublicDocumentoChecker = React.lazy(() => import('./components/public/Publ
 const PublicAssinaturaChecker = React.lazy(() => import('./components/public/PublicAssinaturaChecker').then(m => ({ default: m.PublicAssinaturaChecker })));
 const PublicAssinaturaLink = React.lazy(() => import('./components/public/PublicAssinaturaLink').then(m => ({ default: m.PublicAssinaturaLink })));
 const AssinaturaDoMembroPeloLink = React.lazy(() => import('./components/assinatura/AssinaturaDoMembroPeloLink').then(m => ({ default: m.AssinaturaDoMembroPeloLink })));
+import { trocarManifesto } from './lib/manifestoDaPagina';
+import { ehAparelhoApple } from './lib/instalarPortal';
+import { lembrarAcesso, esquecerSeLembrado, tokenDaEntradaDoPortal } from './lib/acessoLembradoPortalCliente';
 import { PWAInstallPrompt, OfflineIndicator } from './components/PWAInstallPrompt';
 import { useTabRouter } from './hooks/useTabRouter';
 import { syncViewToUrl } from './lib/tabRouter';
@@ -598,12 +632,12 @@ const App: React.FC = () => {
     return null;
   }, []);
 
-  const clientPortalToken = React.useMemo(() => {
-    if (window.location.pathname === '/portal-cliente') {
-      return new URLSearchParams(window.location.search).get('token');
-    }
-    return null;
-  }, []);
+  // O do endereço manda; sem ele, o link lembrado no aparelho (portal instalado na
+  // tela inicial abre em /portal-cliente sem token) — lib/acessoLembradoPortalCliente.ts.
+  const clientPortalToken = React.useMemo(
+    () => tokenDaEntradaDoPortal(window.location.pathname, window.location.search),
+    [],
+  );
 
   const brokerPortalToken = React.useMemo(() => {
     if (window.location.pathname === '/portal-corretor') {

@@ -113,6 +113,28 @@ describe('Espelho de Vendas › Agrupar, classificar e ajustar largura', () => {
         topo.remove();
     });
 
+    it('barra acoplada (30/11/2026): busca + Agrupar/ordem/recolher + ajuste de largura dentro do card da tabela', async () => {
+        const user = userEvent.setup();
+        montar();
+        await screen.findByText('A2');
+        const barra = within(screen.getByTestId('barra-do-espelho'));
+        for (const nome of ['Agrupar as unidades do espelho']) expect(barra.getByRole('combobox', { name: nome })).toBeInTheDocument();
+        expect(barra.getByRole('button', { name: 'Ajustar largura das colunas ao conteúdo' })).toBeInTheDocument();
+        // A barra mora no MESMO card da tabela (§5.2).
+        expect(screen.getByTestId('barra-do-espelho').parentElement!.querySelector('table')).not.toBeNull();
+        await user.type(barra.getByRole('textbox', { name: 'Buscar unidade, pavimento, status' }), 'vendid');
+        expect(nomes()).toEqual(['A2']);
+        // "Vendável — todas" vale só para o que a busca mostra: desliga A2 e não toca A1.
+        svc.updateUnit.mockResolvedValue({});
+        await user.click(screen.getByRole('checkbox', { name: 'Vendável — todas' }));
+        await user.click(await screen.findByRole('button', { name: 'Desligar' }));
+        await waitFor(() => expect(svc.updateUnit).toHaveBeenCalledTimes(1));
+        expect(svc.updateUnit).toHaveBeenCalledWith('u1', { is_vendavel: false });
+        await user.clear(barra.getByRole('textbox', { name: 'Buscar unidade, pavimento, status' }));
+        await user.type(barra.getByRole('textbox', { name: 'Buscar unidade, pavimento, status' }), 'zzz');
+        expect(screen.getByText(/Nenhuma unidade encontrada/)).toBeInTheDocument();
+    });
+
     it('sem o espaço do cabeçalho, os botões ficam no alto da aba', async () => {
         montar();
         await screen.findByText('A2');

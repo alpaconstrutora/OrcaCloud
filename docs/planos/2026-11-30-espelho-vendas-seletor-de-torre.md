@@ -48,15 +48,34 @@
 *O que muda:* os 5 KpiCards (VGV, Disponíveis, Reservadas, Vendidas, Permutadas) saem. Na linha do seletor, à
 direita, o `ResumoDoEscopo` diz "R$ X de VGV · N disponíveis · N reservadas · N vendidas · N permutadas · N não
 vendáveis │ empreendimento R$ Y". Parte zerada não entra; vendido × a vender, % das vendáveis e "sem negociação"
-ficam no `title`. Com uma torre só (ou loteamento) a linha tem só o resumo. Guia §19.1.1: Empreendimento não usa
-`KpiCard`.
+ficam no `title`. Com uma torre só (ou loteamento) a linha tem só o resumo. Guia §19.1.1: aba do Empreendimento com
+sub-abas (torre conta) não usa `KpiCard` (#885).
 
 *Pronto quando:* Vitest `EspelhoVendasAgrupar` (resumo segue a torre, sem `kpis-espelho`) passa; tsc limpo;
 `check-ui-standard.sh` limpo. ✅
 
 - [x] Código e verificação automática
 - [ ] Conferência visual no app
-- [ ] Publicação
 - [x] Publicação (#884)
 - ✅ Documentos mantém os KpiCards: a regra vale só para aba com sub-abas (torre conta como sub-aba), e Documentos
   não tem (usuário, 30/11/2026).
+
+## 4. Barra de pesquisa acoplada à tabela (30/11/2026, pedido seguinte)
+
+> aba espelho de vendas: aplique o barra de pesquisa acoplada a tabela e mova os filtro grupo + axpandir/ecolber  +
+> ajuste de coluna + classicacao para a nova barra acoplada
+
+*O que muda* (`EspelhoVendasTab.tsx`): a linha solta acima da tabela (Agrupar, Crescente/Decrescente, recolher/expandir
+e ajustar largura) sai. Entra a barra §5.2 DENTRO do card da tabela, com o mesmo desenho da barra do `StandardTable`:
+busca persistida (§3, `espelhoVendas:busca`; unidade, pavimento, quadra, lote, área, status e status comercial),
+`AgruparControles` e o autofit no grupo de ferramentas. Sem resultado: linha "Nenhuma unidade encontrada". As caixas
+"todas" (Publicar, Vendável) valem só para as linhas que a busca mostra. O resumo da linha da torre não segue a busca.
+A tabela não migrou para o `StandardTable`: o cabeçalho dele só aceita texto, e as colunas Publicar/Vendável têm a
+caixa "todas" no cabeçalho (o guia §6.10 mantém válida a tabela à mão onde já existe).
+
+*Pronto quando:* Vitest `EspelhoVendasAgrupar` (barra no card da tabela, busca, "todas" só na busca, vazio) passa;
+tsc limpo; `check-ui-standard.sh` limpo. ✅
+
+- [x] Código e verificação automática
+- [ ] Conferência visual no app
+- [ ] Publicação

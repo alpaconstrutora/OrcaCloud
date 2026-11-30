@@ -24,6 +24,8 @@ import { vgvDoEspelho, type SaleDeal, type SaleProperty } from '../../lib/salesA
 import { Empreendimento, EmpreendimentoUnit, UnitStatus } from '../../types';
 import type { EstruturaDoTipo } from '../../utils/empreendimentoTipos';
 import ActionIconButton from '../ui/ActionIconButton';
+import { ResumoDoEscopo } from '../ui/ResumoDoEscopo';
+import { SeletorDeTorre } from './SeletorDeTorre';
 import { useConfirm } from '../ui/confirm';
 import {
   UNMAPPABLE_COMMERCIAL_STATUSES, mapCommercialToEmpr, mapEmprToCommercial,
@@ -64,10 +66,11 @@ interface CommercialSnap {
 
 // Larguras padrão (§6.1); a soma fica perto de 1.400 px — o ajuste ao conteúdo (MoveHorizontal) refaz pelo dado real.
 const COL_WIDTHS: Record<string, number> = {
-  publicar: 120, vendavel: 130, name: 150, torre: 110, floor: 80, quadra: 100, lote: 110, area: 110,
+  publicar: 120, vendavel: 130, name: 150, floor: 80, quadra: 100, lote: 110, area: 110,
   bedrooms: 120, parking: 85, bathrooms: 110, status: 130, statusComercial: 180, actions: 110,
 };
-const COLUNAS_TORRES = ['publicar', 'vendavel', 'name', 'torre', 'floor', 'area', 'bedrooms', 'parking', 'bathrooms', 'status', 'statusComercial'];
+// Sem coluna Torre: a tabela mostra uma torre por vez, escolhida no SeletorDeTorre (30/11/2026).
+const COLUNAS_TORRES = ['publicar', 'vendavel', 'name', 'floor', 'area', 'bedrooms', 'parking', 'bathrooms', 'status', 'statusComercial'];
 const COLUNAS_LOTE = ['publicar', 'vendavel', 'name', 'quadra', 'lote', 'area', 'status', 'statusComercial'];
 
 const fmt = (v: number) => v.toLocaleString('pt-BR', { style: 'currency', currency: 'BRL', maximumFractionDigits: 0 });
@@ -329,14 +332,33 @@ export const EspelhoVendasTab: React.FC<Props> = ({ empreendimento: e, estrutura
   // ── Roll-up ───────────────────────────────────────────────────────────────
   // Regra única do VGV (Fase 7.2, decisão D6 — a da Análise de Vendas): vendido pelo valor negociado,
   // reservado e disponível pela tabela; permutadas e não vendáveis fora do VGV, à parte.
-  const vgv = vgvDoEspelho(units, vendas, Object.values(commSnaps) as unknown as SaleProperty[]);
+  // ── Uma torre por vez (30/11/2026: "adotar na tabela o padrão de botão para cada torre de Torres & Unidades ›
+  // Unidades"). O mesmo SeletorDeTorre, com 2 torres ou mais e fora do loteamento; a 1ª até o usuário escolher.
+  // A tabela e os cards seguem a torre escolhida (guia §19.1.1, "o número segue o escopo"); o VGV do empreendimento
+  // fica no complemento da linha. "Sync do Comercial" e "Publicar" seguem agindo no empreendimento inteiro.
+  const [torreEscolhida, setTorreEscolhida] = React.useState<string | null>(null);
+  const torres = React.useMemo(() => {
+    const porId = new Map<string, { id: string; rotulo: string; n: number }>();
+    for (const u of units) {
+      const t = porId.get(u.tower_id);
+      if (t) t.n += 1; else porId.set(u.tower_id, { id: u.tower_id, rotulo: u._tower_name, n: 1 });
+    }
+    return [...porId.values()];
+  }, [units]);
+  const porTorre = !ehLote && torres.length > 1;
+  const torreAtual = torres.find(t => t.id === torreEscolhida)?.id ?? torres[0]?.id;
+  const unidadesDoEscopo = porTorre ? units.filter(u => u.tower_id === torreAtual) : units;
+  const snapsComerciais = Object.values(commSnaps) as unknown as SaleProperty[];
+  const vgvDoEmpreendimento = porTorre ? vgvDoEspelho(units, vendas, snapsComerciais).vgvTotal : 0;
+
+  const vgv = vgvDoEspelho(unidadesDoEscopo, vendas, snapsComerciais);
   const byStatus = {
     DISPONIVEL: vgv.disponivel.count,
     RESERVADO:  vgv.reservado.count,
     VENDIDO:    vgv.vendido.count + vgv.vendidasSemNegociacao,
     PERMUTADO:  vgv.permutado.count,
   };
-  const totalUnits = units.length - vgv.naoVendaveis;
+  const totalUnits = unidadesDoEscopo.length - vgv.naoVendaveis;
   const linkedCount = units.filter(u => !!u.commercial_property_id).length;
 
   // ── Coluna "Publicar": diferença entre desejado (switch) e real (banco) ────
@@ -351,19 +373,26 @@ export const EspelhoVendasTab: React.FC<Props> = ({ empreendimento: e, estrutura
   const toHide = units.filter(u => !desiredIds.has(u.id) && isVisible(u));
   const pendingCount = toPublish.length + toHide.length;
   // Não vendável não conta para "todas" (revisão I3: com uma garagem, o cabeçalho nunca ligava).
-  const allDesired = units.some(u => ehVendavel(u)) && units.every(u => desiredIds.has(u.id) || !ehVendavel(u));
+  // As caixas "todas" do cabeçalho valem para as linhas da tabela (a torre escolhida), sem mexer nas outras torres.
+  const allDesired = unidadesDoEscopo.some(u => ehVendavel(u)) && unidadesDoEscopo.every(u => desiredIds.has(u.id) || !ehVendavel(u));
   const toggleDesired = (id: string) => setDesiredIds(prev => {
     const next = new Set(prev);
     if (next.has(id)) next.delete(id); else next.add(id);
     return next;
   });
   // Não vendável não se publica (plano 2026-11-19-espelho-vendavel-vgv): "todas" liga só as vendáveis.
-  const toggleAllDesired = () => setDesiredIds(allDesired ? new Set() : new Set(units.filter(ehVendavel).map(u => u.id)));
+  const toggleAllDesired = () => setDesiredIds(prev => {
+    const next = new Set(prev);
+    for (const u of unidadesDoEscopo) {
+      if (allDesired) next.delete(u.id); else if (ehVendavel(u)) next.add(u.id);
+    }
+    return next;
+  });
 
   // ── Coluna "Vendável" (plano 2026-11-19-espelho-vendavel-vgv) ──────────────
   // Grava empreendimento_units.is_vendavel na hora. Desligado = garagem, área comum, estacionamento…:
   // fica fora do VGV do estudo de viabilidade e não se publica. Vazio no banco vale como vendável.
-  const allVendavel = units.length > 0 && units.every(ehVendavel);
+  const allVendavel = unidadesDoEscopo.length > 0 && unidadesDoEscopo.every(ehVendavel);
   const gravarVendavel = async (alvo: UnitWithTower[], valor: boolean) => {
     const ids = new Set(alvo.map(u => u.id));
     const antes = new Map(alvo.map(u => [u.id, u.is_vendavel]));
@@ -386,11 +415,11 @@ export const EspelhoVendasTab: React.FC<Props> = ({ empreendimento: e, estrutura
   };
   const alternarTodasVendavel = async () => {
     if (allVendavel && !(await confirm({
-      title: `Desligar "Vendável" de todas as ${units.length} unidades?`,
+      title: `Desligar "Vendável" de todas as ${unidadesDoEscopo.length} unidades${porTorre ? ` da ${torres.find(t => t.id === torreAtual)?.rotulo}` : ''}?`,
       message: 'Todas saem do VGV do estudo de viabilidade e deixam de poder ser publicadas.',
       confirmLabel: 'Desligar', variant: 'danger',
     }))) return;
-    await gravarVendavel(units, !allVendavel);
+    await gravarVendavel(unidadesDoEscopo, !allVendavel);
   };
 
   // ── Agrupar, ordenar e larguras (28/11/2026, docs/planos/2026-11-28-espelho-vendas-agrupar.md) ──────────
@@ -410,17 +439,21 @@ export const EspelhoVendasTab: React.FC<Props> = ({ empreendimento: e, estrutura
       return snap ? snap.price : u.price;
     },
   };
-  const linhasOrdenadas = ordenarEspelho(units, ordem.coluna, ordem.direcao, leitor);
-  const grupos = agrupamento.agrupando
+  const colunasDaTabela = ehLote ? COLUNAS_LOTE : COLUNAS_TORRES;
+  // Ordem/Agrupar gravados no navegador por uma coluna que saiu (Torre, 30/11/2026) valem como "sem".
+  const colunaDeOrdem = ordem.coluna && colunasDaTabela.includes(ordem.coluna) ? ordem.coluna : null;
+  const opcoesDeAgrupar = opcoesDeAgruparEspelho(ehLote);
+  const agrupando = agrupamento.agrupando && opcoesDeAgrupar.some(o => o.value === agrupamento.campo);
+  const linhasOrdenadas = ordenarEspelho(unidadesDoEscopo, colunaDeOrdem, ordem.direcao, leitor);
+  const grupos = agrupando
     ? agruparEspelho(linhasOrdenadas, agrupamento.campo as CampoAgruparEspelho, agrupamento.direcao, leitor)
     : [{ key: '__todas__', label: '', itens: linhasOrdenadas, total: 0 }];
-  const colunasDaTabela = ehLote ? COLUNAS_LOTE : COLUNAS_TORRES;
   const larguraDaTabela = colunasDaTabela.reduce((s, k) => s + cols.getWidth(k), 0) + cols.getWidth('actions');
   const ordenarPor = (c: ColunaDoEspelho) => setOrdem(o => (o.coluna === c
     ? (o.direcao === 'asc' ? { coluna: c, direcao: 'desc' } : { coluna: null, direcao: 'asc' })   // 3º clique volta à ordem original
     : { coluna: c, direcao: 'asc' }));
   const cabecalho = (c: ColunaDoEspelho, rotulo: string) => {
-    const ativa = ordem.coluna === c;
+    const ativa = colunaDeOrdem === c;
     return (
       <th
         aria-sort={ativa ? (ordem.direcao === 'asc' ? 'ascending' : 'descending') : 'none'}
@@ -490,7 +523,6 @@ export const EspelhoVendasTab: React.FC<Props> = ({ empreendimento: e, estrutura
                   </>
                 ) : (
                   <>
-                    <td className="border-r border-gray-100 last:border-r-0 overflow-hidden py-2.5 px-4 text-sm font-normal text-gray-600">{u._tower_name}</td>
                     <td className="border-r border-gray-100 last:border-r-0 overflow-hidden py-2.5 px-4 text-sm font-normal text-gray-600">{u.floor ?? '—'}</td>
                     <td className="border-r border-gray-100 last:border-r-0 overflow-hidden py-2.5 px-4 text-sm font-normal text-gray-600">{u.private_area != null ? `${u.private_area} m²` : '—'}</td>
                     <td className="border-r border-gray-100 last:border-r-0 overflow-hidden py-2.5 px-4 text-sm font-normal text-gray-600">{u.bedrooms ?? '—'}</td>
@@ -625,6 +657,18 @@ export const EspelhoVendasTab: React.FC<Props> = ({ empreendimento: e, estrutura
           espaço do cabeçalho (outra tela que monte esta aba), ficam no alto da aba. */}
       {acoesNoTopo ? createPortal(botoesDoTopo, acoesNoTopo) : <div className="flex flex-wrap justify-end gap-2">{botoesDoTopo}</div>}
 
+      {/* Torre exibida (antes dos cards: o número segue o escopo, então o controle vem antes do dado — §19.1.1). */}
+      {porTorre && torreAtual && (
+        <div className="flex flex-wrap items-center gap-x-5 gap-y-2" data-testid="escopo-do-espelho">
+          <SeletorDeTorre opcoes={torres} valor={torreAtual} onTrocar={setTorreEscolhida} />
+          <ResumoDoEscopo
+            partes={[]}
+            complemento={`empreendimento ${vgvDoEmpreendimento > 0 ? fmt(vgvDoEmpreendimento) : '—'}`}
+            complementoTitulo="VGV do empreendimento (todas as torres)"
+          />
+        </div>
+      )}
+
       {/* Status das unidades em KpiCard (§4, 28/11/2026: "transformar a barra Status das unidades em dashcard padrão do
           app. ocupa menos espaço vertical") — a barra empilhada e a linha de VGV viraram as legendas dos cards. */}
       <div className="grid grid-cols-2 md:grid-cols-3 xl:grid-cols-5 gap-3" data-testid="kpis-espelho">
@@ -662,7 +706,7 @@ export const EspelhoVendasTab: React.FC<Props> = ({ empreendimento: e, estrutura
         {/* Agrupar (§6.12) + ordem dos grupos + recolher/expandir todos + ajustar largura (§6.1.2) — 28/11/2026. */}
         <div className="flex flex-wrap items-center gap-2" data-testid="agrupar-espelho">
           <AgruparControles
-            opcoes={opcoesDeAgruparEspelho(ehLote)}
+            opcoes={opcoesDeAgrupar}
             campo={agrupamento.campo}
             onCampo={agrupamento.setCampo}
             direcao={agrupamento.direcao}
@@ -732,7 +776,6 @@ export const EspelhoVendasTab: React.FC<Props> = ({ empreendimento: e, estrutura
                   </>
                 ) : (
                   <>
-                    {cabecalho('torre', 'Torre')}
                     {cabecalho('floor', 'Pav.')}
                     {cabecalho('area', 'Área priv.')}
                     {cabecalho('bedrooms', 'Dormitórios')}
@@ -749,7 +792,7 @@ export const EspelhoVendasTab: React.FC<Props> = ({ empreendimento: e, estrutura
             <tbody className="divide-y divide-gray-200">
               {grupos.map(g => (
                 <React.Fragment key={g.key}>
-                  {agrupamento.agrupando && (
+                  {agrupando && (
                     <LinhaDeGrupo grupo={g} recolhido={agrupamento.recolhidos.has(g.key)} colSpan={colunasDaTabela.length + 2}
                       onAlternar={agrupamento.alternar} tituloTotal="Soma do preço de tabela das unidades do grupo (o do Comercial, quando publicada)" />
                   )}

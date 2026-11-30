@@ -7,22 +7,22 @@ import { agruparLinhas, chavePorNome, chavePorRotulo, type ChaveDeGrupo, type Di
  * Mesmo recurso das demais telas (guia §6.12, `agruparLinhas`): recebe a lista já ordenada e devolve os grupos.
  *
  * Só colunas que a tabela MOSTRA, com UM valor por linha (Unidade fica fora: uma por linha). No LOTE a tabela troca
- * Torre/Pav./Dormitórios/Vagas/Banheiros por Quadra/Nº do lote — as opções seguem (Nº do lote também fica fora).
+ * Pav./Dormitórios/Vagas/Banheiros por Quadra/Nº do lote — as opções seguem (Nº do lote também fica fora).
+ * Torre saiu em 30/11/2026: a tabela mostra uma torre por vez (SeletorDeTorre), então não há coluna nem grupo Torre.
  */
 
 export type CampoAgruparEspelho =
-    | 'publicar' | 'vendavel' | 'torre' | 'pavimento' | 'quadra' | 'area' | 'dormitorios' | 'vagas' | 'banheiros'
+    | 'publicar' | 'vendavel' | 'pavimento' | 'quadra' | 'area' | 'dormitorios' | 'vagas' | 'banheiros'
     | 'status' | 'statusComercial';
 
 /** Colunas ordenáveis (cabeçalho clicável). */
 export type ColunaDoEspelho =
-    | 'name' | 'torre' | 'floor' | 'quadra' | 'lote' | 'area' | 'bedrooms' | 'parking' | 'bathrooms' | 'status' | 'statusComercial';
+    | 'name' | 'floor' | 'quadra' | 'lote' | 'area' | 'bedrooms' | 'parking' | 'bathrooms' | 'status' | 'statusComercial';
 
 export interface UnidadeDoEspelho {
     id: string;
     name: string;
     status: string;
-    _tower_name?: string | null;
     floor?: number | null;
     quadra?: string | null;
     lote?: string | null;
@@ -53,7 +53,7 @@ export function opcoesDeAgruparEspelho(ehLote: boolean): { value: CampoAgruparEs
         { value: 'vendavel', label: 'Vendável' },
         ...(ehLote
             ? [{ value: 'quadra' as const, label: 'Quadra' }]
-            : [{ value: 'torre' as const, label: 'Torre' }, { value: 'pavimento' as const, label: 'Pavimento' }]),
+            : [{ value: 'pavimento' as const, label: 'Pavimento' }]),
         { value: 'area', label: 'Área privativa' },
         ...(ehLote ? [] : [
             { value: 'dormitorios' as const, label: 'Dormitórios' },
@@ -67,7 +67,7 @@ export function opcoesDeAgruparEspelho(ehLote: boolean): { value: CampoAgruparEs
 
 const SEM: Record<CampoAgruparEspelho, string> = {
     publicar: '', vendavel: '',
-    torre: 'Sem torre', pavimento: 'Sem pavimento', quadra: 'Sem quadra', area: 'Sem área privativa',
+    pavimento: 'Sem pavimento', quadra: 'Sem quadra', area: 'Sem área privativa',
     dormitorios: 'Sem dormitórios informados', vagas: 'Sem vagas informadas', banheiros: 'Sem banheiros informados',
     status: 'Sem status', statusComercial: 'Sem status',
 };
@@ -82,7 +82,6 @@ export function chaveDoGrupoEspelho(campo: CampoAgruparEspelho, u: UnidadeDoEspe
         case 'publicar': return leitor.publicar(u) ? { key: 'sim', label: 'Publicar' } : { key: 'nao', label: 'Não publicar' };
         // `is_vendavel` vazio vale como vendável (padrão do banco) — o mesmo do switch.
         case 'vendavel': return u.is_vendavel !== false ? { key: 'sim', label: 'Vendável' } : { key: 'nao', label: 'Não vendável' };
-        case 'torre': return chavePorNome(u._tower_name);
         case 'pavimento': return numero(u.floor) ? { key: String(u.floor), label: `Pavimento ${u.floor}` } : null;
         case 'quadra': return chavePorNome(u.quadra);
         case 'area': return numero(u.private_area) ? { key: String(u.private_area), label: m2(u.private_area) } : null;
@@ -124,7 +123,6 @@ export function ordenarEspelho<T extends UnidadeDoEspelho>(
     const valor = (u: T): string | number | null => {
         switch (coluna) {
             case 'name': return u.name;
-            case 'torre': return u._tower_name ?? null;
             case 'floor': return u.floor ?? null;
             case 'quadra': return u.quadra ?? null;
             case 'lote': return u.lote ?? null;

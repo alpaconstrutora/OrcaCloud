@@ -39,19 +39,34 @@ beforeEach(() => {
 });
 
 describe('Espelho de Vendas › Agrupar, classificar e ajustar largura', () => {
-    it('agrupa por Torre, recolhe/expande todos, e o total do grupo é o preço de tabela', async () => {
+    it('uma torre por vez (30/11/2026): seletor de Torres & Unidades, tabela e cards da torre, sem coluna nem grupo Torre', async () => {
         const user = userEvent.setup();
         montar();
         await screen.findByText('A2');
-        expect(nomes()).toEqual(['A2', 'B1', 'A1']);
-        await user.selectOptions(screen.getByRole('combobox', { name: 'Agrupar as unidades do espelho' }), 'torre');
-        expect(nomes()).toEqual(['A2', 'A1', 'B1']);
-        const cabecalhoA = screen.getByRole('button', { name: /Torre A/ });
-        expect(cabecalhoA).toHaveTextContent(/400\.000/);
+        const seletor = within(screen.getByTestId('seletor-de-torre'));
+        expect(seletor.getByRole('button', { name: 'Torre A · 2' })).toHaveAttribute('aria-pressed', 'true');
+        expect(nomes()).toEqual(['A2', 'A1']);
+        expect(screen.queryByRole('columnheader', { name: /^Torre/ })).toBeNull();
+        expect(within(screen.getByRole('combobox', { name: 'Agrupar as unidades do espelho' })).queryByRole('option', { name: 'Torre' })).toBeNull();
+        const disponiveis = () => within(screen.getByTestId('kpis-espelho')).getByText('Disponíveis').closest('[class*="rounded"]') as HTMLElement;
+        expect(disponiveis()).toHaveTextContent('1');
+        // VGV do empreendimento inteiro fica no complemento da linha do seletor.
+        expect(screen.getByTestId('escopo-do-espelho')).toHaveTextContent(/empreendimento R\$\s*300\.000/);
+        await user.click(seletor.getByRole('button', { name: 'Torre B · 1' }));
+        expect(nomes()).toEqual(['B1']);
+    });
+
+    it('agrupa (dentro da torre), recolhe/expande todos, e o total do grupo é o preço de tabela', async () => {
+        const user = userEvent.setup();
+        montar();
+        await screen.findByText('A2');
+        await user.selectOptions(screen.getByRole('combobox', { name: 'Agrupar as unidades do espelho' }), 'status');
+        expect(nomes()).toEqual(['A1', 'A2']);
+        expect(screen.getByRole('button', { name: /Vendid/ })).toHaveTextContent(/300\.000/);
         await user.click(screen.getByRole('button', { name: 'Recolher todos os grupos' }));
         expect(nomes()).toEqual([]);
         await user.click(screen.getByRole('button', { name: 'Expandir todos os grupos' }));
-        expect(nomes()).toHaveLength(3);
+        expect(nomes()).toHaveLength(2);
     });
 
     it('classificação: clicar no cabeçalho ordena, de novo inverte, a 3ª volta à ordem original', async () => {
@@ -60,12 +75,14 @@ describe('Espelho de Vendas › Agrupar, classificar e ajustar largura', () => {
         await screen.findByText('A2');
         const unidadeTh = screen.getByRole('columnheader', { name: /Unidade/ });
         await user.click(unidadeTh);
-        expect(nomes()).toEqual(['A1', 'A2', 'B1']);
+        expect(nomes()).toEqual(['A1', 'A2']);
         expect(unidadeTh).toHaveAttribute('aria-sort', 'ascending');
         await user.click(unidadeTh);
-        expect(nomes()).toEqual(['B1', 'A2', 'A1']);
+        expect(nomes()).toEqual(['A2', 'A1']);
+        expect(unidadeTh).toHaveAttribute('aria-sort', 'descending');
         await user.click(unidadeTh);
-        expect(nomes()).toEqual(['A2', 'B1', 'A1']);
+        expect(nomes()).toEqual(['A2', 'A1']);
+        expect(unidadeTh).toHaveAttribute('aria-sort', 'none');
     });
 
     it('botão de ajustar largura e uma <col> por coluna, com o espaçador antes de Ações; grupo ocupa a linha inteira', async () => {

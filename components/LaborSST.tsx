@@ -59,9 +59,9 @@ const AGRUPAR_CHECKLISTS = {
     title: 'Agrupar os checklists',
 };
 
-const inputCls = 'w-full px-3 h-9 bg-slate-50 border border-slate-200 rounded-[6px] text-sm font-medium outline-none focus:ring-2 focus:ring-indigo-100 focus:border-indigo-300 transition-all';
+const inputCls = 'w-full px-3 h-9 bg-white border border-gray-300 rounded-[6px] text-sm font-medium outline-none focus:ring-2 focus:ring-indigo-100 focus:border-indigo-300 transition-all enabled:hover:border-gray-400';
 // Área de texto não leva h-9: mantém a altura de várias linhas.
-const inputClsArea = 'w-full px-3 py-2.5 bg-slate-50 border border-slate-200 rounded-[6px] text-sm font-medium outline-none focus:ring-2 focus:ring-indigo-100 focus:border-indigo-300 transition-all';
+const inputClsArea = 'w-full px-3 py-2.5 bg-white border border-gray-300 rounded-[6px] text-sm font-medium outline-none focus:ring-2 focus:ring-indigo-100 focus:border-indigo-300 transition-all enabled:hover:border-gray-400';
 const InputGroup: React.FC<{ label: string; children: React.ReactNode }> = ({ label, children }) => (
     <div className="space-y-1.5">
         <label className="text-xs font-semibold text-slate-500">{label}</label>
@@ -543,7 +543,7 @@ const LaborSST: React.FC<LaborSSTProps> = ({ orgId, employees, projects = [], or
                     <div className="relative">
                         <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-gray-400" />
                         <input value={search} onChange={e => setSearch(e.target.value)} placeholder="Buscar..."
-                            className="h-9 pl-9 pr-4 w-48 bg-white border border-gray-200 rounded-[6px] text-sm font-medium focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500 outline-none transition-all" />
+                            className="h-9 pl-9 pr-4 w-48 bg-white border border-gray-300 rounded-[6px] text-sm font-medium focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500 outline-none transition-all enabled:hover:border-gray-400" />
                     </div>
                 )}
                 {view === 'accidents' && (
@@ -555,7 +555,7 @@ const LaborSST: React.FC<LaborSSTProps> = ({ orgId, employees, projects = [], or
                 {view === 'regulatory' && (
                     <>
                         <select value={regFilter} onChange={e => setRegFilter(e.target.value as SSTDocTipo | '')}
-                            className="h-9 pl-3 pr-8 bg-gray-50 border border-gray-200 rounded-[6px] text-sm font-medium focus:outline-none focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500 transition-all cursor-pointer">
+                            className="h-9 pl-3 pr-8 bg-white border border-gray-300 rounded-[6px] text-sm font-medium focus:outline-none focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500 transition-all cursor-pointer enabled:hover:border-gray-400">
                             <option value="">Todos os tipos</option>
                             {(Object.keys(DOC_TIPO_CONFIG) as SSTDocTipo[]).map(k => (
                                 <option key={k} value={k}>{DOC_TIPO_CONFIG[k].label}</option>

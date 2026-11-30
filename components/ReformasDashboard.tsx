@@ -187,7 +187,7 @@ const ReformasDashboard: React.FC<ReformasDashboardProps> = ({ userId, onNavigat
           <select
             value={activeProjectId}
             onChange={(e) => handleSelectProject(e.target.value)}
-            className="w-full bg-[#070913] border border-white/5 rounded-[6px] px-3 h-9 text-form-input text-white outline-none focus:border-orange-500 mt-1.5"
+            className="w-full bg-[#070913] border border-white/5 rounded-[6px] px-3 h-9 text-form-input text-white outline-none focus:border-orange-500 mt-1.5 border-gray-300 enabled:hover:border-gray-400"
           >
             {projetos.map(p => (
               <option key={p.id} value={p.id}>{p.nome_cliente}</option>

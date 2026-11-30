@@ -2836,7 +2836,7 @@ export const OpuraDocsModule: React.FC<OpuraDocsModuleProps> = ({
                 placeholder="Buscar documento por nome, tipo, tag ou código..."
                 value={searchQuery}
                 onChange={(e) => setSearchQuery(e.target.value)}
-                className="w-full h-9 pl-9 pr-4 bg-white border border-gray-200 rounded-[6px] text-sm font-medium focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500 outline-none transition-all"
+                className="w-full h-9 pl-9 pr-4 bg-white border border-gray-300 rounded-[6px] text-sm font-medium focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500 outline-none transition-all enabled:hover:border-gray-400"
               />
             </div>
 
@@ -2848,7 +2848,7 @@ export const OpuraDocsModule: React.FC<OpuraDocsModuleProps> = ({
                 value={currentFolderId ?? ''}
                 onChange={(e) => setCurrentFolderId(e.target.value || null)}
                 title="Filtrar por pasta"
-                className="h-9 w-full md:w-52 pl-3 pr-8 bg-gray-50 border border-gray-200 rounded-[6px] text-sm font-medium focus:outline-none focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500 transition-all cursor-pointer shrink-0"
+                className="h-9 w-full md:w-52 pl-3 pr-8 bg-white border border-gray-300 rounded-[6px] text-sm font-medium focus:outline-none focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500 transition-all cursor-pointer shrink-0 enabled:hover:border-gray-400"
               >
                 <option value="">Todas as pastas</option>
                 {folderSelectOptions.map((f) => (
@@ -2875,7 +2875,7 @@ export const OpuraDocsModule: React.FC<OpuraDocsModuleProps> = ({
                 value={selectedDisciplineCode ?? ''}
                 onChange={(e) => setSelectedDisciplineCode(e.target.value || null)}
                 title="Filtrar por disciplina"
-                className="h-9 w-full md:w-56 pl-3 pr-8 bg-gray-50 border border-gray-200 rounded-[6px] text-sm font-medium focus:outline-none focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500 transition-all cursor-pointer shrink-0"
+                className="h-9 w-full md:w-56 pl-3 pr-8 bg-white border border-gray-300 rounded-[6px] text-sm font-medium focus:outline-none focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500 transition-all cursor-pointer shrink-0 enabled:hover:border-gray-400"
               >
                 <option value="">Todas as disciplinas</option>
                 {disciplineFilterOptions.map((d) => (
@@ -3147,7 +3147,7 @@ export const OpuraDocsModule: React.FC<OpuraDocsModuleProps> = ({
                             placeholder={approvingId === app.id ? "Comentários da aprovação (opcional)..." : "Justificativa da rejeição (obrigatório)..."}
                             value={feedbackText}
                             onChange={(e) => setFeedbackText(e.target.value)}
-                            className="w-full px-3 py-2 border border-slate-200 rounded-[6px] text-form-input font-medium focus:outline-none focus:ring-1 focus:ring-blue-500 bg-slate-50"
+                            className="w-full px-3 py-2 border border-gray-300 rounded-[6px] text-form-input font-medium focus:outline-none focus:ring-1 focus:ring-blue-500 bg-white enabled:hover:border-gray-400"
                             rows={2}
                             autoFocus
                           />
@@ -3357,7 +3357,7 @@ export const OpuraDocsModule: React.FC<OpuraDocsModuleProps> = ({
                     value={newDocOrgId}
                     onChange={(e) => setNewDocOrgId(e.target.value)}
                     required
-                    className="w-full px-4 h-9 bg-slate-50/50 border border-slate-200 rounded-[6px] text-sm font-medium focus:outline-none focus:ring-2 focus:ring-blue-500/25"
+                    className="w-full px-4 h-9 bg-white border border-gray-300 rounded-[6px] text-sm font-medium focus:outline-none focus:ring-2 focus:ring-blue-500/25 enabled:hover:border-gray-400"
                   >
                     <option value="">Selecione uma organização...</option>
                     {organizations.map(org => (
@@ -3406,7 +3406,7 @@ export const OpuraDocsModule: React.FC<OpuraDocsModuleProps> = ({
                       placeholder="ABNT, ISO, MTE (NR)..."
                       value={newDocNormaOrgao}
                       onChange={(e) => setNewDocNormaOrgao(e.target.value)}
-                      className="w-full px-4 h-9 bg-slate-50/50 border border-slate-200 rounded-[6px] text-sm font-medium focus:outline-none focus:ring-2 focus:ring-blue-500/25"
+                      className="w-full px-4 h-9 bg-white border border-gray-300 rounded-[6px] text-sm font-medium focus:outline-none focus:ring-2 focus:ring-blue-500/25 enabled:hover:border-gray-400"
                     />
                   </div>
                   <div className="space-y-1.5">
@@ -3417,7 +3417,7 @@ export const OpuraDocsModule: React.FC<OpuraDocsModuleProps> = ({
                       placeholder="Ex: NBR 15575-1"
                       value={newDocNormaCodigo}
                       onChange={(e) => setNewDocNormaCodigo(e.target.value)}
-                      className="w-full px-4 h-9 bg-slate-50/50 border border-slate-200 rounded-[6px] text-sm font-medium focus:outline-none focus:ring-2 focus:ring-blue-500/25"
+                      className="w-full px-4 h-9 bg-white border border-gray-300 rounded-[6px] text-sm font-medium focus:outline-none focus:ring-2 focus:ring-blue-500/25 enabled:hover:border-gray-400"
                     />
                   </div>
                   <div className="space-y-1.5">
@@ -3425,7 +3425,7 @@ export const OpuraDocsModule: React.FC<OpuraDocsModuleProps> = ({
                     <select
                       value={newDocNormaEdicao}
                       onChange={(e) => setNewDocNormaEdicao(e.target.value)}
-                      className="w-full px-4 h-9 bg-slate-50/50 border border-slate-200 rounded-[6px] text-sm font-medium focus:outline-none focus:ring-2 focus:ring-blue-500/25"
+                      className="w-full px-4 h-9 bg-white border border-gray-300 rounded-[6px] text-sm font-medium focus:outline-none focus:ring-2 focus:ring-blue-500/25 enabled:hover:border-gray-400"
                     >
                       <option value="">Sem edição / ano</option>
                       {opcoesEdicaoNorma(newDocNormaEdicao).map((ed) => (
@@ -3438,7 +3438,7 @@ export const OpuraDocsModule: React.FC<OpuraDocsModuleProps> = ({
                     <select
                       value={newDocNormaSituacao}
                       onChange={(e) => setNewDocNormaSituacao(e.target.value as OpuraNormaSituacao)}
-                      className="w-full px-4 h-9 bg-slate-50/50 border border-slate-200 rounded-[6px] text-sm font-medium focus:outline-none focus:ring-2 focus:ring-blue-500/25"
+                      className="w-full px-4 h-9 bg-white border border-gray-300 rounded-[6px] text-sm font-medium focus:outline-none focus:ring-2 focus:ring-blue-500/25 enabled:hover:border-gray-400"
                     >
                       {Object.entries(NORMA_SITUACOES).map(([value, s]) => (
                         <option key={value} value={value}>{s.label}</option>
@@ -3453,7 +3453,7 @@ export const OpuraDocsModule: React.FC<OpuraDocsModuleProps> = ({
                         placeholder="Ex: ABNT NBR 15575-1:2024"
                         value={newDocNormaSubstituidaPor}
                         onChange={(e) => setNewDocNormaSubstituidaPor(e.target.value)}
-                        className="w-full px-4 h-9 bg-slate-50/50 border border-slate-200 rounded-[6px] text-sm font-medium focus:outline-none focus:ring-2 focus:ring-blue-500/25"
+                        className="w-full px-4 h-9 bg-white border border-gray-300 rounded-[6px] text-sm font-medium focus:outline-none focus:ring-2 focus:ring-blue-500/25 enabled:hover:border-gray-400"
                       />
                     </div>
                   )}
@@ -3470,7 +3470,7 @@ export const OpuraDocsModule: React.FC<OpuraDocsModuleProps> = ({
                     placeholder="Nome simplificado"
                     value={newDocName}
                     onChange={(e) => { setNewDocName(e.target.value); setNewDocNameManual(e.target.value !== ''); }}
-                    className="w-full px-4 h-9 bg-slate-50/50 border border-slate-200 rounded-[6px] text-sm font-medium focus:outline-none focus:ring-2 focus:ring-blue-500/25"
+                    className="w-full px-4 h-9 bg-white border border-gray-300 rounded-[6px] text-sm font-medium focus:outline-none focus:ring-2 focus:ring-blue-500/25 enabled:hover:border-gray-400"
                   />
                 </div>
                 <div className="space-y-1.5">
@@ -3478,7 +3478,7 @@ export const OpuraDocsModule: React.FC<OpuraDocsModuleProps> = ({
                   <select
                       value={newDocType}
                       onChange={(e) => setNewDocType(e.target.value)}
-                      className="w-full px-4 h-9 bg-slate-50/50 border border-slate-200 rounded-[6px] text-sm font-medium text-slate-700 focus:outline-none focus:ring-2 focus:ring-blue-500/25 focus:border-blue-500"
+                      className="w-full px-4 h-9 bg-white border border-gray-300 rounded-[6px] text-sm font-medium text-slate-700 focus:outline-none focus:ring-2 focus:ring-blue-500/25 focus:border-blue-500 enabled:hover:border-gray-400"
                     >
                       <option value="">Nenhum</option>
                       {documentTypes.map((type) => (
@@ -3497,7 +3497,7 @@ export const OpuraDocsModule: React.FC<OpuraDocsModuleProps> = ({
                   <select
                       value={newDocDiscipline}
                       onChange={(e) => setNewDocDiscipline(e.target.value)}
-                      className="w-full px-4 h-9 bg-slate-50/50 border border-slate-200 rounded-[6px] text-sm font-medium text-slate-700 focus:outline-none focus:ring-2 focus:ring-blue-500/25 focus:border-blue-500"
+                      className="w-full px-4 h-9 bg-white border border-gray-300 rounded-[6px] text-sm font-medium text-slate-700 focus:outline-none focus:ring-2 focus:ring-blue-500/25 focus:border-blue-500 enabled:hover:border-gray-400"
                     >
                       <option value="">Nenhuma</option>
                       {disciplines.map((disc) => (
@@ -3517,7 +3517,7 @@ export const OpuraDocsModule: React.FC<OpuraDocsModuleProps> = ({
                   value={newDocDesc}
                   onChange={(e) => setNewDocDesc(e.target.value)}
                   rows={2}
-                  className="w-full px-4 py-2.5 bg-slate-50/50 border border-slate-200 rounded-[6px] text-sm font-medium focus:outline-none focus:ring-2 focus:ring-blue-500/25 resize-none"
+                  className="w-full px-4 py-2.5 bg-white border border-gray-300 rounded-[6px] text-sm font-medium focus:outline-none focus:ring-2 focus:ring-blue-500/25 resize-none enabled:hover:border-gray-400"
                 />
               </div>
                 
@@ -3543,7 +3543,7 @@ export const OpuraDocsModule: React.FC<OpuraDocsModuleProps> = ({
                         setNewDocAutor(suppliers.find((s) => s.id === val)?.name || '');
                       }
                     }}
-                    className="w-full px-4 h-9 bg-slate-50/50 border border-slate-200 rounded-[6px] text-sm font-medium focus:outline-none focus:ring-2 focus:ring-blue-500/25"
+                    className="w-full px-4 h-9 bg-white border border-gray-300 rounded-[6px] text-sm font-medium focus:outline-none focus:ring-2 focus:ring-blue-500/25 enabled:hover:border-gray-400"
                   >
                     <option value="">Nenhum</option>
                     {suppliers.map((s) => (
@@ -3558,7 +3558,7 @@ export const OpuraDocsModule: React.FC<OpuraDocsModuleProps> = ({
                       value={newDocAutor}
                       onChange={(e) => setNewDocAutor(e.target.value)}
                       autoFocus
-                      className="w-full px-4 h-9 bg-slate-50/50 border border-slate-200 rounded-[6px] text-sm font-medium focus:outline-none focus:ring-2 focus:ring-blue-500/25"
+                      className="w-full px-4 h-9 bg-white border border-gray-300 rounded-[6px] text-sm font-medium focus:outline-none focus:ring-2 focus:ring-blue-500/25 enabled:hover:border-gray-400"
                     />
                   )}
                 </div>
@@ -3574,7 +3574,7 @@ export const OpuraDocsModule: React.FC<OpuraDocsModuleProps> = ({
                     placeholder="Código/número dado pelo fornecedor..."
                     value={newDocNumeroFornecedor}
                     onChange={(e) => setNewDocNumeroFornecedor(e.target.value)}
-                    className="w-full px-4 h-9 bg-slate-50/50 border border-slate-200 rounded-[6px] text-sm font-medium focus:outline-none focus:ring-2 focus:ring-blue-500/25"
+                    className="w-full px-4 h-9 bg-white border border-gray-300 rounded-[6px] text-sm font-medium focus:outline-none focus:ring-2 focus:ring-blue-500/25 enabled:hover:border-gray-400"
                   />
                 </div>
                 <div className="space-y-1.5">
@@ -3584,7 +3584,7 @@ export const OpuraDocsModule: React.FC<OpuraDocsModuleProps> = ({
                     placeholder="Ex: Rev. A, 00..."
                     value={newDocRevisao}
                     onChange={(e) => setNewDocRevisao(e.target.value)}
-                    className="w-full px-4 h-9 bg-slate-50/50 border border-slate-200 rounded-[6px] text-sm font-medium focus:outline-none focus:ring-2 focus:ring-blue-500/25"
+                    className="w-full px-4 h-9 bg-white border border-gray-300 rounded-[6px] text-sm font-medium focus:outline-none focus:ring-2 focus:ring-blue-500/25 enabled:hover:border-gray-400"
                   />
                 </div>
               </div>
@@ -3598,7 +3598,7 @@ export const OpuraDocsModule: React.FC<OpuraDocsModuleProps> = ({
                     type="date"
                     value={newDocEmissao}
                     onChange={(e) => setNewDocEmissao(e.target.value)}
-                    className="w-full px-4 h-9 bg-slate-50/50 border border-slate-200 rounded-[6px] text-sm font-medium focus:outline-none focus:ring-2 focus:ring-blue-500/25"
+                    className="w-full px-4 h-9 bg-white border border-gray-300 rounded-[6px] text-sm font-medium focus:outline-none focus:ring-2 focus:ring-blue-500/25 enabled:hover:border-gray-400"
                   />
                 </div>
                 {newDocCategory !== 'normas' && (<>
@@ -3608,7 +3608,7 @@ export const OpuraDocsModule: React.FC<OpuraDocsModuleProps> = ({
                     type="date"
                     value={newDocValidade}
                     onChange={(e) => setNewDocValidade(e.target.value)}
-                    className="w-full px-4 h-9 bg-slate-50/50 border border-slate-200 rounded-[6px] text-sm font-medium focus:outline-none focus:ring-2 focus:ring-blue-500/25"
+                    className="w-full px-4 h-9 bg-white border border-gray-300 rounded-[6px] text-sm font-medium focus:outline-none focus:ring-2 focus:ring-blue-500/25 enabled:hover:border-gray-400"
                   />
                 </div>
                 <div className="space-y-1.5">
@@ -3616,7 +3616,7 @@ export const OpuraDocsModule: React.FC<OpuraDocsModuleProps> = ({
                   <select
                     value={newDocAlertaDias}
                     onChange={(e) => setNewDocAlertaDias(parseInt(e.target.value))}
-                    className="w-full px-4 h-9 bg-slate-50/50 border border-slate-200 rounded-[6px] text-sm font-medium focus:outline-none focus:ring-2 focus:ring-blue-500/25"
+                    className="w-full px-4 h-9 bg-white border border-gray-300 rounded-[6px] text-sm font-medium focus:outline-none focus:ring-2 focus:ring-blue-500/25 enabled:hover:border-gray-400"
                   >
                     <option value={90}>90 dias antes</option>
                     <option value={60}>60 dias antes</option>
@@ -3637,7 +3637,7 @@ export const OpuraDocsModule: React.FC<OpuraDocsModuleProps> = ({
                     placeholder="obra, fundação, AVCB, fiscal"
                     value={newDocTagsInput}
                     onChange={(e) => setNewDocTagsInput(e.target.value)}
-                    className="w-full px-4 h-9 bg-slate-50/50 border border-slate-200 rounded-[6px] text-sm font-medium focus:outline-none focus:ring-2 focus:ring-blue-500/25"
+                    className="w-full px-4 h-9 bg-white border border-gray-300 rounded-[6px] text-sm font-medium focus:outline-none focus:ring-2 focus:ring-blue-500/25 enabled:hover:border-gray-400"
                   />
                 </div>
 
@@ -3648,7 +3648,7 @@ export const OpuraDocsModule: React.FC<OpuraDocsModuleProps> = ({
                     value={selectedProjectId !== 'all' ? selectedProjectId : newDocProjectId}
                     onChange={(e) => setNewDocProjectId(e.target.value)}
                     disabled={selectedProjectId !== 'all'}
-                    className="w-full px-4 h-9 bg-slate-50/50 border border-slate-200 rounded-[6px] text-sm font-medium focus:outline-none focus:ring-2 focus:ring-blue-500/25 disabled:opacity-60"
+                    className="w-full px-4 h-9 bg-white border border-gray-300 rounded-[6px] text-sm font-medium focus:outline-none focus:ring-2 focus:ring-blue-500/25 disabled:opacity-60 enabled:hover:border-gray-400 disabled:bg-gray-50"
                   >
                     <option value="">Nenhum (Geral)</option>
                     {obras.map((o) => (
@@ -3665,7 +3665,7 @@ export const OpuraDocsModule: React.FC<OpuraDocsModuleProps> = ({
                   <select
                     value={newDocCompanyId}
                     onChange={(e) => setNewDocCompanyId(e.target.value)}
-                    className="w-full px-4 h-9 bg-slate-50/50 border border-slate-200 rounded-[6px] text-sm font-medium focus:outline-none focus:ring-2 focus:ring-blue-500/25"
+                    className="w-full px-4 h-9 bg-white border border-gray-300 rounded-[6px] text-sm font-medium focus:outline-none focus:ring-2 focus:ring-blue-500/25 enabled:hover:border-gray-400"
                   >
                     <option value="">Nenhuma</option>
                     {companies.map((c) => (
@@ -3946,7 +3946,7 @@ export const OpuraDocsModule: React.FC<OpuraDocsModuleProps> = ({
                         required
                         value={selectedApproverEmail}
                         onChange={(e) => setSelectedApproverEmail(e.target.value)}
-                        className="w-full px-3 h-9 border border-slate-200 rounded-[6px] text-form-input font-medium bg-white focus:outline-none"
+                        className="w-full px-3 h-9 border border-gray-300 rounded-[6px] text-form-input font-medium bg-white focus:outline-none enabled:hover:border-gray-400"
                       >
                         <option value="">Selecione um Revisor...</option>
                         {orgMembers.map((member) => (
@@ -4098,7 +4098,7 @@ export const OpuraDocsModule: React.FC<OpuraDocsModuleProps> = ({
                     value={createFolderOrgId}
                     onChange={(e) => setCreateFolderOrgId(e.target.value)}
                     required
-                    className="w-full px-4 h-9 bg-slate-50/50 border border-slate-200 rounded-[6px] text-sm font-medium focus:outline-none focus:ring-2 focus:ring-blue-500/25"
+                    className="w-full px-4 h-9 bg-white border border-gray-300 rounded-[6px] text-sm font-medium focus:outline-none focus:ring-2 focus:ring-blue-500/25 enabled:hover:border-gray-400"
                   >
                     <option value="">Selecione uma organização...</option>
                     {organizations.map(org => (
@@ -4115,7 +4115,7 @@ export const OpuraDocsModule: React.FC<OpuraDocsModuleProps> = ({
                   placeholder="Ex: Projetos Executivos, Planilhas de Custos"
                   value={newFolderName}
                   onChange={(e) => setNewFolderName(e.target.value)}
-                  className="w-full px-4 h-9 bg-slate-50/50 border border-slate-200 rounded-[6px] text-sm font-medium focus:outline-none focus:ring-2 focus:ring-blue-500/25"
+                  className="w-full px-4 h-9 bg-white border border-gray-300 rounded-[6px] text-sm font-medium focus:outline-none focus:ring-2 focus:ring-blue-500/25 enabled:hover:border-gray-400"
                   autoFocus
                 />
               </div>
@@ -4135,7 +4135,7 @@ export const OpuraDocsModule: React.FC<OpuraDocsModuleProps> = ({
                       setFolderNamingMask(val);
                     }
                   }}
-                  className="w-full px-4 h-9 bg-slate-50/50 border border-slate-200 rounded-[6px] text-sm font-medium focus:outline-none focus:ring-2 focus:ring-blue-500/25"
+                  className="w-full px-4 h-9 bg-white border border-gray-300 rounded-[6px] text-sm font-medium focus:outline-none focus:ring-2 focus:ring-blue-500/25 enabled:hover:border-gray-400"
                 >
                   <option value="none">Sem padrão (Livre)</option>
                   {namingPatterns.map(pat => (
@@ -4182,7 +4182,7 @@ export const OpuraDocsModule: React.FC<OpuraDocsModuleProps> = ({
                     placeholder="Ex: [OBRA]-PL-[NUMERO]"
                     value={folderNamingMask}
                     onChange={(e) => setFolderNamingMask(e.target.value)}
-                    className="w-full px-4 h-9 bg-slate-50/50 border border-slate-200 rounded-[6px] text-sm font-medium focus:outline-none focus:ring-2 focus:ring-blue-500/25"
+                    className="w-full px-4 h-9 bg-white border border-gray-300 rounded-[6px] text-sm font-medium focus:outline-none focus:ring-2 focus:ring-blue-500/25 enabled:hover:border-gray-400"
                   />
                   <p className="text-xs text-slate-400 font-medium">
                     Use as tags: <span className="text-blue-600">[OBRA]</span>, <span className="text-blue-600">[DISCIPLINA]</span>, <span className="text-blue-600">[NUMERO]</span>, <span className="text-blue-600">[REVISAO]</span>.
@@ -4241,7 +4241,7 @@ export const OpuraDocsModule: React.FC<OpuraDocsModuleProps> = ({
                 <select
                   value={targetFolderId || ''}
                   onChange={(e) => setTargetFolderId(e.target.value || null)}
-                  className="w-full px-4 h-9 bg-slate-50/50 border border-slate-200 rounded-[6px] text-sm font-medium focus:outline-none focus:ring-2 focus:ring-blue-500/25"
+                  className="w-full px-4 h-9 bg-white border border-gray-300 rounded-[6px] text-sm font-medium focus:outline-none focus:ring-2 focus:ring-blue-500/25 enabled:hover:border-gray-400"
                 >
                   <option value="">📁 Diretório Raiz</option>
                   {folders.map((folder) => (
@@ -4423,7 +4423,7 @@ export const OpuraDocsModule: React.FC<OpuraDocsModuleProps> = ({
                     required
                     value={selectedShareWorkspaceId}
                     onChange={(e) => setSelectedShareWorkspaceId(e.target.value)}
-                    className="w-full px-4 h-9 bg-slate-50/50 border border-slate-200 rounded-[6px] text-sm font-medium focus:outline-none focus:ring-2 focus:ring-blue-500/25"
+                    className="w-full px-4 h-9 bg-white border border-gray-300 rounded-[6px] text-sm font-medium focus:outline-none focus:ring-2 focus:ring-blue-500/25 enabled:hover:border-gray-400"
                   >
                     <option value="">Selecione um parceiro...</option>
                     {sortedShareWorkspaces.map((ws) => {
@@ -4512,7 +4512,7 @@ export const OpuraDocsModule: React.FC<OpuraDocsModuleProps> = ({
                         .filter((c) => docAlreadySharedWithPortal.some((s) => s.audience === 'cliente' && s.recipient_id === c.id && s.doc_count >= shareDocIds.length))
                         .map((c) => c.id)}
                       disabledHint="já compartilhado"
-                      triggerClassName="w-full h-10 bg-slate-50/50 border border-slate-200 rounded-[6px] text-sm font-medium focus:outline-none focus:ring-2 focus:ring-blue-500/25"
+                      triggerClassName="w-full h-10 bg-white border border-gray-300 rounded-[6px] text-sm font-medium focus:outline-none focus:ring-2 focus:ring-blue-500/25 enabled:hover:border-gray-400"
                     />
                     {portalShareClients.length === 0 && (
                       <p className="text-xs text-slate-400 pt-1">Nenhum cliente cadastrado nesta organização.</p>
@@ -4525,7 +4525,7 @@ export const OpuraDocsModule: React.FC<OpuraDocsModuleProps> = ({
                       required
                       value={selectedShareCreditRoomId}
                       onChange={(e) => setSelectedShareCreditRoomId(e.target.value)}
-                      className="w-full px-4 h-9 bg-slate-50/50 border border-slate-200 rounded-[6px] text-sm font-medium focus:outline-none focus:ring-2 focus:ring-blue-500/25"
+                      className="w-full px-4 h-9 bg-white border border-gray-300 rounded-[6px] text-sm font-medium focus:outline-none focus:ring-2 focus:ring-blue-500/25 enabled:hover:border-gray-400"
                     >
                       <option value="">Selecione uma operação de crédito...</option>
                       {portalShareCreditRooms.map((r) => {
@@ -4551,7 +4551,7 @@ export const OpuraDocsModule: React.FC<OpuraDocsModuleProps> = ({
                       required
                       value={selectedShareOportunidadeId}
                       onChange={(e) => setSelectedShareOportunidadeId(e.target.value)}
-                      className="w-full px-4 h-9 bg-slate-50/50 border border-slate-200 rounded-[6px] text-sm font-medium focus:outline-none focus:ring-2 focus:ring-blue-500/25"
+                      className="w-full px-4 h-9 bg-white border border-gray-300 rounded-[6px] text-sm font-medium focus:outline-none focus:ring-2 focus:ring-blue-500/25 enabled:hover:border-gray-400"
                     >
                       <option value="">Selecione uma oportunidade...</option>
                       {portalShareOportunidades.map((o) => {
@@ -4576,7 +4576,7 @@ export const OpuraDocsModule: React.FC<OpuraDocsModuleProps> = ({
                       required
                       value={selectedShareEmployeeId}
                       onChange={(e) => setSelectedShareEmployeeId(e.target.value)}
-                      className="w-full px-4 h-9 bg-slate-50/50 border border-slate-200 rounded-[6px] text-sm font-medium focus:outline-none focus:ring-2 focus:ring-blue-500/25"
+                      className="w-full px-4 h-9 bg-white border border-gray-300 rounded-[6px] text-sm font-medium focus:outline-none focus:ring-2 focus:ring-blue-500/25 enabled:hover:border-gray-400"
                     >
                       <option value="">Selecione um colaborador...</option>
                       {portalShareEmployees.map((emp) => {
@@ -4672,7 +4672,7 @@ export const OpuraDocsModule: React.FC<OpuraDocsModuleProps> = ({
                                     required
                                     value={editDocTokens[token] || ''}
                                     onChange={(e) => setEditDocTokens(prev => ({ ...prev, [token]: e.target.value }))}
-                                    className="w-full px-4 h-9 bg-white border border-slate-200 rounded-[6px] text-sm font-medium text-slate-700 focus:outline-none focus:ring-2 focus:ring-blue-500/25"
+                                    className="w-full px-4 h-9 bg-white border border-gray-300 rounded-[6px] text-sm font-medium text-slate-700 focus:outline-none focus:ring-2 focus:ring-blue-500/25 enabled:hover:border-gray-400"
                                   >
                                     <option value="">Selecione uma Obra</option>
                                     {obras.map(o => (
@@ -4691,7 +4691,7 @@ export const OpuraDocsModule: React.FC<OpuraDocsModuleProps> = ({
                                     required
                                     value={editDocTokens[token] || ''}
                                     onChange={(e) => setEditDocTokens(prev => ({ ...prev, [token]: e.target.value }))}
-                                    className="w-full px-4 h-9 bg-white border border-slate-200 rounded-[6px] text-sm font-medium text-slate-700 focus:outline-none focus:ring-2 focus:ring-blue-500/25"
+                                    className="w-full px-4 h-9 bg-white border border-gray-300 rounded-[6px] text-sm font-medium text-slate-700 focus:outline-none focus:ring-2 focus:ring-blue-500/25 enabled:hover:border-gray-400"
                                   >
                                     <option value="">Selecione a Disciplina</option>
                                     {allowedDiscs.map(d => (
@@ -4710,7 +4710,7 @@ export const OpuraDocsModule: React.FC<OpuraDocsModuleProps> = ({
                                   placeholder={`Valor para ${cleanToken}`}
                                   value={editDocTokens[token] || ''}
                                   onChange={(e) => setEditDocTokens(prev => ({ ...prev, [token]: e.target.value.toUpperCase() }))}
-                                  className="w-full px-4 h-9 bg-white border border-slate-200 rounded-[6px] text-sm font-medium text-slate-700 focus:outline-none focus:ring-2 focus:ring-blue-500/25"
+                                  className="w-full px-4 h-9 bg-white border border-gray-300 rounded-[6px] text-sm font-medium text-slate-700 focus:outline-none focus:ring-2 focus:ring-blue-500/25 enabled:hover:border-gray-400"
                                 />
                               </div>
                             );
@@ -4738,7 +4738,7 @@ export const OpuraDocsModule: React.FC<OpuraDocsModuleProps> = ({
                         required
                         value={editDocName}
                         onChange={(e) => setEditDocName(e.target.value)}
-                        className="w-full px-4 h-9 bg-slate-50/50 border border-slate-200 rounded-[6px] text-sm font-medium text-slate-700 focus:outline-none focus:ring-2 focus:ring-blue-500/25 focus:border-blue-500"
+                        className="w-full px-4 h-9 bg-white border border-gray-300 rounded-[6px] text-sm font-medium text-slate-700 focus:outline-none focus:ring-2 focus:ring-blue-500/25 focus:border-blue-500 enabled:hover:border-gray-400"
                       />
                     </div>
                   );
@@ -4751,7 +4751,7 @@ export const OpuraDocsModule: React.FC<OpuraDocsModuleProps> = ({
                   rows={3}
                   value={editDocDesc}
                   onChange={(e) => setEditDocDesc(e.target.value)}
-                  className="w-full px-4 py-2.5 bg-slate-50/50 border border-slate-200 rounded-[6px] text-sm font-medium text-slate-700 focus:outline-none focus:ring-2 focus:ring-blue-500/25 focus:border-blue-500 resize-none"
+                  className="w-full px-4 py-2.5 bg-white border border-gray-300 rounded-[6px] text-sm font-medium text-slate-700 focus:outline-none focus:ring-2 focus:ring-blue-500/25 focus:border-blue-500 resize-none enabled:hover:border-gray-400"
                 />
               </div>
 
@@ -4767,7 +4767,7 @@ export const OpuraDocsModule: React.FC<OpuraDocsModuleProps> = ({
                     <select
                       value={editDocExtensao}
                       onChange={(e) => setEditDocExtensao(e.target.value)}
-                      className="w-full px-4 h-9 bg-slate-50/50 border border-slate-200 rounded-[6px] text-sm font-medium text-slate-700 focus:outline-none focus:ring-2 focus:ring-blue-500/25 focus:border-blue-500"
+                      className="w-full px-4 h-9 bg-white border border-gray-300 rounded-[6px] text-sm font-medium text-slate-700 focus:outline-none focus:ring-2 focus:ring-blue-500/25 focus:border-blue-500 enabled:hover:border-gray-400"
                     >
                       <option value="">— Manter atual —</option>
                       {extensaoOptions.map((o) => (
@@ -4799,7 +4799,7 @@ export const OpuraDocsModule: React.FC<OpuraDocsModuleProps> = ({
                       placeholder="ABNT, ISO, MTE (NR)..."
                       value={editDocNormaOrgao}
                       onChange={(e) => setEditDocNormaOrgao(e.target.value)}
-                      className="w-full px-4 h-9 bg-slate-50/50 border border-slate-200 rounded-[6px] text-sm font-medium text-slate-700 focus:outline-none focus:ring-2 focus:ring-blue-500/25 focus:border-blue-500"
+                      className="w-full px-4 h-9 bg-white border border-gray-300 rounded-[6px] text-sm font-medium text-slate-700 focus:outline-none focus:ring-2 focus:ring-blue-500/25 focus:border-blue-500 enabled:hover:border-gray-400"
                     />
                   </div>
                   <div className="space-y-1.5">
@@ -4809,7 +4809,7 @@ export const OpuraDocsModule: React.FC<OpuraDocsModuleProps> = ({
                       placeholder="Ex: NBR 15575-1"
                       value={editDocNormaCodigo}
                       onChange={(e) => setEditDocNormaCodigo(e.target.value)}
-                      className="w-full px-4 h-9 bg-slate-50/50 border border-slate-200 rounded-[6px] text-sm font-medium text-slate-700 focus:outline-none focus:ring-2 focus:ring-blue-500/25 focus:border-blue-500"
+                      className="w-full px-4 h-9 bg-white border border-gray-300 rounded-[6px] text-sm font-medium text-slate-700 focus:outline-none focus:ring-2 focus:ring-blue-500/25 focus:border-blue-500 enabled:hover:border-gray-400"
                     />
                   </div>
                   <div className="space-y-1.5">
@@ -4817,7 +4817,7 @@ export const OpuraDocsModule: React.FC<OpuraDocsModuleProps> = ({
                     <select
                       value={editDocNormaEdicao}
                       onChange={(e) => setEditDocNormaEdicao(e.target.value)}
-                      className="w-full px-4 h-9 bg-slate-50/50 border border-slate-200 rounded-[6px] text-sm font-medium text-slate-700 focus:outline-none focus:ring-2 focus:ring-blue-500/25 focus:border-blue-500"
+                      className="w-full px-4 h-9 bg-white border border-gray-300 rounded-[6px] text-sm font-medium text-slate-700 focus:outline-none focus:ring-2 focus:ring-blue-500/25 focus:border-blue-500 enabled:hover:border-gray-400"
                     >
                       <option value="">Sem edição / ano</option>
                       {opcoesEdicaoNorma(editDocNormaEdicao).map((ed) => (
@@ -4830,7 +4830,7 @@ export const OpuraDocsModule: React.FC<OpuraDocsModuleProps> = ({
                     <select
                       value={editDocNormaSituacao}
                       onChange={(e) => setEditDocNormaSituacao(e.target.value as OpuraNormaSituacao)}
-                      className="w-full px-4 h-9 bg-slate-50/50 border border-slate-200 rounded-[6px] text-sm font-medium text-slate-700 focus:outline-none focus:ring-2 focus:ring-blue-500/25 focus:border-blue-500"
+                      className="w-full px-4 h-9 bg-white border border-gray-300 rounded-[6px] text-sm font-medium text-slate-700 focus:outline-none focus:ring-2 focus:ring-blue-500/25 focus:border-blue-500 enabled:hover:border-gray-400"
                     >
                       {Object.entries(NORMA_SITUACOES).map(([value, s]) => (
                         <option key={value} value={value}>{s.label}</option>
@@ -4845,7 +4845,7 @@ export const OpuraDocsModule: React.FC<OpuraDocsModuleProps> = ({
                         placeholder="Ex: ABNT NBR 15575-1:2024"
                         value={editDocNormaSubstituidaPor}
                         onChange={(e) => setEditDocNormaSubstituidaPor(e.target.value)}
-                        className="w-full px-4 h-9 bg-slate-50/50 border border-slate-200 rounded-[6px] text-sm font-medium text-slate-700 focus:outline-none focus:ring-2 focus:ring-blue-500/25 focus:border-blue-500"
+                        className="w-full px-4 h-9 bg-white border border-gray-300 rounded-[6px] text-sm font-medium text-slate-700 focus:outline-none focus:ring-2 focus:ring-blue-500/25 focus:border-blue-500 enabled:hover:border-gray-400"
                       />
                     </div>
                   )}
@@ -4874,7 +4874,7 @@ export const OpuraDocsModule: React.FC<OpuraDocsModuleProps> = ({
                         setEditDocAutor(suppliers.find((s) => s.id === val)?.name || '');
                       }
                     }}
-                    className="w-full px-4 h-9 bg-slate-50/50 border border-slate-200 rounded-[6px] text-sm font-medium text-slate-700 focus:outline-none focus:ring-2 focus:ring-blue-500/25 focus:border-blue-500"
+                    className="w-full px-4 h-9 bg-white border border-gray-300 rounded-[6px] text-sm font-medium text-slate-700 focus:outline-none focus:ring-2 focus:ring-blue-500/25 focus:border-blue-500 enabled:hover:border-gray-400"
                   >
                     <option value="">Nenhum</option>
                     {suppliers.map((s) => (
@@ -4889,7 +4889,7 @@ export const OpuraDocsModule: React.FC<OpuraDocsModuleProps> = ({
                       onChange={(e) => setEditDocAutor(e.target.value)}
                       placeholder="Nome do autor ou responsável..."
                       autoFocus
-                      className="w-full px-4 h-9 bg-slate-50/50 border border-slate-200 rounded-[6px] text-sm font-medium text-slate-700 focus:outline-none focus:ring-2 focus:ring-blue-500/25 focus:border-blue-500"
+                      className="w-full px-4 h-9 bg-white border border-gray-300 rounded-[6px] text-sm font-medium text-slate-700 focus:outline-none focus:ring-2 focus:ring-blue-500/25 focus:border-blue-500 enabled:hover:border-gray-400"
                     />
                   )}
                 </div>
@@ -4903,7 +4903,7 @@ export const OpuraDocsModule: React.FC<OpuraDocsModuleProps> = ({
                     placeholder="Código/número dado pelo fornecedor..."
                     value={editDocNumeroFornecedor}
                     onChange={(e) => setEditDocNumeroFornecedor(e.target.value)}
-                    className="w-full px-4 h-9 bg-slate-50/50 border border-slate-200 rounded-[6px] text-sm font-medium text-slate-700 focus:outline-none focus:ring-2 focus:ring-blue-500/25 focus:border-blue-500"
+                    className="w-full px-4 h-9 bg-white border border-gray-300 rounded-[6px] text-sm font-medium text-slate-700 focus:outline-none focus:ring-2 focus:ring-blue-500/25 focus:border-blue-500 enabled:hover:border-gray-400"
                   />
                 </div>
                 <div className="space-y-1.5">
@@ -4913,7 +4913,7 @@ export const OpuraDocsModule: React.FC<OpuraDocsModuleProps> = ({
                     placeholder="Ex: Rev. A, 00..."
                     value={editDocRevisao}
                     onChange={(e) => setEditDocRevisao(e.target.value)}
-                    className="w-full px-4 h-9 bg-slate-50/50 border border-slate-200 rounded-[6px] text-sm font-medium text-slate-700 focus:outline-none focus:ring-2 focus:ring-blue-500/25 focus:border-blue-500"
+                    className="w-full px-4 h-9 bg-white border border-gray-300 rounded-[6px] text-sm font-medium text-slate-700 focus:outline-none focus:ring-2 focus:ring-blue-500/25 focus:border-blue-500 enabled:hover:border-gray-400"
                   />
                 </div>
               </div>
@@ -4927,7 +4927,7 @@ export const OpuraDocsModule: React.FC<OpuraDocsModuleProps> = ({
                       type="date"
                       value={editDocEmissao}
                       onChange={(e) => setEditDocEmissao(e.target.value)}
-                      className="w-full px-4 h-9 bg-slate-50/50 border border-slate-200 rounded-[6px] text-sm font-medium text-slate-700 focus:outline-none focus:ring-2 focus:ring-blue-500/25 focus:border-blue-500"
+                      className="w-full px-4 h-9 bg-white border border-gray-300 rounded-[6px] text-sm font-medium text-slate-700 focus:outline-none focus:ring-2 focus:ring-blue-500/25 focus:border-blue-500 enabled:hover:border-gray-400"
                     />
                   </div>
 
@@ -4939,7 +4939,7 @@ export const OpuraDocsModule: React.FC<OpuraDocsModuleProps> = ({
                           type="date"
                           value={editDocValidade}
                           onChange={(e) => setEditDocValidade(e.target.value)}
-                          className="w-full px-4 h-9 bg-slate-50/50 border border-slate-200 rounded-[6px] text-sm font-medium text-slate-700 focus:outline-none focus:ring-2 focus:ring-blue-500/25 focus:border-blue-500"
+                          className="w-full px-4 h-9 bg-white border border-gray-300 rounded-[6px] text-sm font-medium text-slate-700 focus:outline-none focus:ring-2 focus:ring-blue-500/25 focus:border-blue-500 enabled:hover:border-gray-400"
                         />
                       </div>
 
@@ -4950,7 +4950,7 @@ export const OpuraDocsModule: React.FC<OpuraDocsModuleProps> = ({
                           min={0}
                           value={editDocAlertaDias}
                           onChange={(e) => setEditDocAlertaDias(parseInt(e.target.value, 10) || 0)}
-                          className="w-full px-4 h-9 bg-slate-50/50 border border-slate-200 rounded-[6px] text-sm font-medium text-slate-700 focus:outline-none focus:ring-2 focus:ring-blue-500/25 focus:border-blue-500"
+                          className="w-full px-4 h-9 bg-white border border-gray-300 rounded-[6px] text-sm font-medium text-slate-700 focus:outline-none focus:ring-2 focus:ring-blue-500/25 focus:border-blue-500 enabled:hover:border-gray-400"
                         />
                       </div>
                     </>
@@ -4965,7 +4965,7 @@ export const OpuraDocsModule: React.FC<OpuraDocsModuleProps> = ({
                   placeholder="Estrutural, Revisado, Medição, Alpa"
                   value={editDocTagsInput}
                   onChange={(e) => setEditDocTagsInput(e.target.value)}
-                  className="w-full px-4 h-9 bg-slate-50/50 border border-slate-200 rounded-[6px] text-sm font-medium text-slate-700 focus:outline-none focus:ring-2 focus:ring-blue-500/25 focus:border-blue-500"
+                  className="w-full px-4 h-9 bg-white border border-gray-300 rounded-[6px] text-sm font-medium text-slate-700 focus:outline-none focus:ring-2 focus:ring-blue-500/25 focus:border-blue-500 enabled:hover:border-gray-400"
                 />
               </div>
 
@@ -4975,7 +4975,7 @@ export const OpuraDocsModule: React.FC<OpuraDocsModuleProps> = ({
                     <select
                       value={editDocType}
                       onChange={(e) => setEditDocType(e.target.value)}
-                      className="w-full px-4 h-9 bg-slate-50/50 border border-slate-200 rounded-[6px] text-sm font-medium text-slate-700 focus:outline-none focus:ring-2 focus:ring-blue-500/25 focus:border-blue-500"
+                      className="w-full px-4 h-9 bg-white border border-gray-300 rounded-[6px] text-sm font-medium text-slate-700 focus:outline-none focus:ring-2 focus:ring-blue-500/25 focus:border-blue-500 enabled:hover:border-gray-400"
                     >
                       <option value="">Nenhum (Livre)</option>
                       {documentTypes.map((type) => (
@@ -4991,7 +4991,7 @@ export const OpuraDocsModule: React.FC<OpuraDocsModuleProps> = ({
                     <select
                       value={editDocDiscipline}
                       onChange={(e) => setEditDocDiscipline(e.target.value)}
-                      className="w-full px-4 h-9 bg-slate-50/50 border border-slate-200 rounded-[6px] text-sm font-medium text-slate-700 focus:outline-none focus:ring-2 focus:ring-blue-500/25 focus:border-blue-500"
+                      className="w-full px-4 h-9 bg-white border border-gray-300 rounded-[6px] text-sm font-medium text-slate-700 focus:outline-none focus:ring-2 focus:ring-blue-500/25 focus:border-blue-500 enabled:hover:border-gray-400"
                     >
                       <option value="">Nenhuma</option>
                       {disciplines.map((disc) => (
@@ -5004,7 +5004,7 @@ export const OpuraDocsModule: React.FC<OpuraDocsModuleProps> = ({
                     <select
                       value={editDocProjectId}
                       onChange={(e) => setEditDocProjectId(e.target.value)}
-                      className="w-full px-4 h-9 bg-slate-50/50 border border-slate-200 rounded-[6px] text-sm font-medium text-slate-700 focus:outline-none focus:ring-2 focus:ring-blue-500/25 focus:border-blue-500"
+                      className="w-full px-4 h-9 bg-white border border-gray-300 rounded-[6px] text-sm font-medium text-slate-700 focus:outline-none focus:ring-2 focus:ring-blue-500/25 focus:border-blue-500 enabled:hover:border-gray-400"
                     >
                       <option value="">Nenhuma Obra</option>
                       {projects?.map(p => (
@@ -5017,7 +5017,7 @@ export const OpuraDocsModule: React.FC<OpuraDocsModuleProps> = ({
                     <select
                       value={editDocCompanyId}
                       onChange={(e) => setEditDocCompanyId(e.target.value)}
-                      className="w-full px-4 h-9 bg-slate-50/50 border border-slate-200 rounded-[6px] text-sm font-medium text-slate-700 focus:outline-none focus:ring-2 focus:ring-blue-500/25 focus:border-blue-500"
+                      className="w-full px-4 h-9 bg-white border border-gray-300 rounded-[6px] text-sm font-medium text-slate-700 focus:outline-none focus:ring-2 focus:ring-blue-500/25 focus:border-blue-500 enabled:hover:border-gray-400"
                     >
                       <option value="">Nenhuma Empresa</option>
                       {companies.map((c) => (
@@ -5035,7 +5035,7 @@ export const OpuraDocsModule: React.FC<OpuraDocsModuleProps> = ({
                 <select
                   value={editDocStatus}
                   onChange={(e) => setEditDocStatus(e.target.value as any)}
-                  className="w-full px-4 h-9 bg-slate-50/50 border border-slate-200 rounded-[6px] text-sm font-medium text-slate-700 focus:outline-none focus:ring-2 focus:ring-blue-500/25 focus:border-blue-500"
+                  className="w-full px-4 h-9 bg-white border border-gray-300 rounded-[6px] text-sm font-medium text-slate-700 focus:outline-none focus:ring-2 focus:ring-blue-500/25 focus:border-blue-500 enabled:hover:border-gray-400"
                 >
                   <option value="ativo">✅ Ativo</option>
                   <option value="arquivado">📁 Arquivado</option>
@@ -5088,7 +5088,7 @@ export const OpuraDocsModule: React.FC<OpuraDocsModuleProps> = ({
                   required
                   value={editFolderName}
                   onChange={(e) => setEditFolderName(e.target.value)}
-                  className="w-full px-4 h-9 bg-slate-50/50 border border-slate-200 rounded-[6px] text-sm font-medium focus:outline-none focus:ring-2 focus:ring-blue-500/25"
+                  className="w-full px-4 h-9 bg-white border border-gray-300 rounded-[6px] text-sm font-medium focus:outline-none focus:ring-2 focus:ring-blue-500/25 enabled:hover:border-gray-400"
                 />
               </div>
 
@@ -5122,7 +5122,7 @@ export const OpuraDocsModule: React.FC<OpuraDocsModuleProps> = ({
                       setEditFolderMask(val);
                     }
                   }}
-                  className="w-full px-3 h-9 border border-slate-200 rounded-[6px] text-xs font-medium bg-white focus:outline-none"
+                  className="w-full px-3 h-9 border border-gray-300 rounded-[6px] text-xs font-medium bg-white focus:outline-none enabled:hover:border-gray-400"
                 >
                   <option value="none">Sem validação (Livre)</option>
                   {namingPatterns.map(pat => (
@@ -5168,7 +5168,7 @@ export const OpuraDocsModule: React.FC<OpuraDocsModuleProps> = ({
                     placeholder="Ex: [OBRA]-TXT-[NUMERO]"
                     value={editFolderMask}
                     onChange={(e) => setEditFolderMask(e.target.value)}
-                    className="w-full px-4 h-9 bg-slate-50/50 border border-slate-200 rounded-[6px] text-xs font-medium focus:outline-none focus:ring-2 focus:ring-blue-500/25 mt-2"
+                    className="w-full px-4 h-9 bg-white border border-gray-300 rounded-[6px] text-xs font-medium focus:outline-none focus:ring-2 focus:ring-blue-500/25 mt-2 enabled:hover:border-gray-400"
                   />
                 )}
                 <p className="text-[10px] text-slate-400 font-medium leading-relaxed">
@@ -5292,7 +5292,7 @@ export const OpuraDocsModule: React.FC<OpuraDocsModuleProps> = ({
                             placeholder="Nome"
                             value={newDocTypeName}
                             onChange={(e) => setNewDocTypeName(e.target.value)}
-                            className="w-full px-3 h-9 bg-white border border-slate-200 rounded-[6px] text-xs font-medium focus:outline-none focus:ring-2 focus:ring-blue-500/25"
+                            className="w-full px-3 h-9 bg-white border border-gray-300 rounded-[6px] text-xs font-medium focus:outline-none focus:ring-2 focus:ring-blue-500/25 enabled:hover:border-gray-400"
                           />
                         </div>
                         <button type="submit" className="w-full sm:w-auto px-4 py-1.5 bg-blue-600 text-white text-xs font-medium rounded-[6px] hover:bg-blue-700 transition-colors whitespace-nowrap">
@@ -5375,7 +5375,7 @@ export const OpuraDocsModule: React.FC<OpuraDocsModuleProps> = ({
                             placeholder="ARQ"
                             value={newDiscCode}
                             onChange={(e) => setNewDiscCode(e.target.value.toUpperCase())}
-                            className="w-full px-3 h-9 bg-white border border-slate-200 rounded-[6px] text-xs font-medium focus:outline-none focus:ring-2 focus:ring-blue-500/25"
+                            className="w-full px-3 h-9 bg-white border border-gray-300 rounded-[6px] text-xs font-medium focus:outline-none focus:ring-2 focus:ring-blue-500/25 enabled:hover:border-gray-400"
                           />
                         </div>
                         <div className="space-y-1 sm:col-span-2">
@@ -5387,7 +5387,7 @@ export const OpuraDocsModule: React.FC<OpuraDocsModuleProps> = ({
                               placeholder="Arquitetura e Urbanismo"
                               value={newDiscName}
                               onChange={(e) => setNewDiscName(e.target.value)}
-                              className="w-full px-3 h-9 bg-white border border-slate-200 rounded-[6px] text-xs font-medium focus:outline-none focus:ring-2 focus:ring-blue-500/25"
+                              className="w-full px-3 h-9 bg-white border border-gray-300 rounded-[6px] text-xs font-medium focus:outline-none focus:ring-2 focus:ring-blue-500/25 enabled:hover:border-gray-400"
                             />
                             <button type="submit" className="px-4 py-1.5 bg-blue-600 text-white text-xs font-medium rounded-[6px] hover:bg-blue-700 transition-colors whitespace-nowrap">
                               Adicionar
@@ -5494,7 +5494,7 @@ export const OpuraDocsModule: React.FC<OpuraDocsModuleProps> = ({
                             placeholder="Ex: Padrão ALPA"
                             value={newPatName}
                             onChange={(e) => setNewPatName(e.target.value)}
-                            className="w-full px-3 h-9 bg-white border border-slate-200 rounded-[6px] text-xs font-medium focus:outline-none focus:ring-2 focus:ring-blue-500/25"
+                            className="w-full px-3 h-9 bg-white border border-gray-300 rounded-[6px] text-xs font-medium focus:outline-none focus:ring-2 focus:ring-blue-500/25 enabled:hover:border-gray-400"
                           />
                         </div>
                         <div className="space-y-1">
@@ -5506,7 +5506,7 @@ export const OpuraDocsModule: React.FC<OpuraDocsModuleProps> = ({
                               placeholder="[OBRA]-[DISCIPLINA]-[NUMERO]-R[REVISAO]"
                               value={newPatMask}
                               onChange={(e) => setNewPatMask(e.target.value)}
-                              className="w-full px-3 h-9 bg-white border border-slate-200 rounded-[6px] text-xs font-medium focus:outline-none focus:ring-2 focus:ring-blue-500/25"
+                              className="w-full px-3 h-9 bg-white border border-gray-300 rounded-[6px] text-xs font-medium focus:outline-none focus:ring-2 focus:ring-blue-500/25 enabled:hover:border-gray-400"
                             />
                             <button type="submit" className="px-4 py-1.5 bg-blue-600 text-white text-xs font-medium rounded-[6px] hover:bg-blue-700 transition-colors whitespace-nowrap">
                               Adicionar
@@ -5626,7 +5626,7 @@ export const OpuraDocsModule: React.FC<OpuraDocsModuleProps> = ({
                               setNewExtCode(v);
                               if (!newExtLabel) setNewExtMime(MIME_GUESS[v] || '');
                             }}
-                            className="w-full px-3 h-9 bg-white border border-slate-200 rounded-[6px] text-xs font-medium focus:outline-none focus:ring-2 focus:ring-blue-500/25"
+                            className="w-full px-3 h-9 bg-white border border-gray-300 rounded-[6px] text-xs font-medium focus:outline-none focus:ring-2 focus:ring-blue-500/25 enabled:hover:border-gray-400"
                           />
                         </div>
                         <div className="space-y-1 sm:col-span-3">
@@ -5636,7 +5636,7 @@ export const OpuraDocsModule: React.FC<OpuraDocsModuleProps> = ({
                             placeholder={newExtCode ? newExtCode.toUpperCase() : 'Revit'}
                             value={newExtLabel}
                             onChange={(e) => setNewExtLabel(e.target.value)}
-                            className="w-full px-3 h-9 bg-white border border-slate-200 rounded-[6px] text-xs font-medium focus:outline-none focus:ring-2 focus:ring-blue-500/25"
+                            className="w-full px-3 h-9 bg-white border border-gray-300 rounded-[6px] text-xs font-medium focus:outline-none focus:ring-2 focus:ring-blue-500/25 enabled:hover:border-gray-400"
                           />
                         </div>
                         <div className="space-y-1 sm:col-span-4">
@@ -5646,7 +5646,7 @@ export const OpuraDocsModule: React.FC<OpuraDocsModuleProps> = ({
                             placeholder={MIME_GUESS[newExtCode] || 'application/octet-stream'}
                             value={newExtMime}
                             onChange={(e) => setNewExtMime(e.target.value)}
-                            className="w-full px-3 h-9 bg-white border border-slate-200 rounded-[6px] text-xs font-medium focus:outline-none focus:ring-2 focus:ring-blue-500/25"
+                            className="w-full px-3 h-9 bg-white border border-gray-300 rounded-[6px] text-xs font-medium focus:outline-none focus:ring-2 focus:ring-blue-500/25 enabled:hover:border-gray-400"
                           />
                         </div>
                         <div className="space-y-1 sm:col-span-1">
@@ -5849,7 +5849,7 @@ export const OpuraDocsModule: React.FC<OpuraDocsModuleProps> = ({
                           required
                           value={renameTokens[token] || ''}
                           onChange={(e) => setRenameTokens(prev => ({ ...prev, [token]: e.target.value }))}
-                          className="w-full px-4 h-9 bg-slate-50/50 border border-slate-200 rounded-[6px] text-sm font-medium text-slate-700 focus:outline-none focus:ring-2 focus:ring-blue-500/25"
+                          className="w-full px-4 h-9 bg-white border border-gray-300 rounded-[6px] text-sm font-medium text-slate-700 focus:outline-none focus:ring-2 focus:ring-blue-500/25 enabled:hover:border-gray-400"
                         >
                           <option value="">Selecione uma Obra</option>
                           {projects?.map(p => (
@@ -5871,7 +5871,7 @@ export const OpuraDocsModule: React.FC<OpuraDocsModuleProps> = ({
                           required
                           value={renameTokens[token] || ''}
                           onChange={(e) => setRenameTokens(prev => ({ ...prev, [token]: e.target.value }))}
-                          className="w-full px-4 h-9 bg-slate-50/50 border border-slate-200 rounded-[6px] text-sm font-medium text-slate-700 focus:outline-none focus:ring-2 focus:ring-blue-500/25"
+                          className="w-full px-4 h-9 bg-white border border-gray-300 rounded-[6px] text-sm font-medium text-slate-700 focus:outline-none focus:ring-2 focus:ring-blue-500/25 enabled:hover:border-gray-400"
                         >
                           <option value="">Selecione uma Disciplina</option>
                           {allowedDiscs.map(d => (
@@ -5893,7 +5893,7 @@ export const OpuraDocsModule: React.FC<OpuraDocsModuleProps> = ({
                         placeholder={`Valor para ${cleanToken}`}
                         value={renameTokens[token] || ''}
                         onChange={(e) => setRenameTokens(prev => ({ ...prev, [token]: e.target.value.toUpperCase() }))}
-                        className="w-full px-4 h-9 bg-slate-50/50 border border-slate-200 rounded-[6px] text-sm font-medium text-slate-700 focus:outline-none focus:ring-2 focus:ring-blue-500/25"
+                        className="w-full px-4 h-9 bg-white border border-gray-300 rounded-[6px] text-sm font-medium text-slate-700 focus:outline-none focus:ring-2 focus:ring-blue-500/25 enabled:hover:border-gray-400"
                       />
                     </div>
                   );

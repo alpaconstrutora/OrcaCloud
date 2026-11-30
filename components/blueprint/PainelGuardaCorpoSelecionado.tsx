@@ -35,7 +35,7 @@ const m = (mm: number) => (mm / 1000).toFixed(2).replace('.', ',');
 export default function PainelGuardaCorpoSelecionado({ guardaCorpo: g, onProps, onExcluir, materiais = [] }: Props) {
   const [escolhendoItem, setEscolhendoItem] = useState(false);
   if (!g) return null;
-  const campo = 'rounded-md border border-slate-300 px-2 py-1 text-xs font-normal text-slate-800';
+  const campo = 'rounded-md border border-gray-300 px-2 py-1 text-xs font-normal text-slate-800 bg-white enabled:hover:border-gray-400';
   const compMm = comprimentoDoGuardaCorpo(g);
   const avisos = conferirGuardaCorpo(g);
   return (

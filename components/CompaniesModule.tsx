@@ -175,7 +175,7 @@ const Field: React.FC<{
 );
 
 // Mesma régua da ficha da organização (OrganizationPage.tsx / CompanyDetailPage.tsx): §16/§21/§30.
-const inputCls = "w-full px-3 h-9 bg-gray-50 border border-gray-100 rounded-[6px] text-sm text-gray-900 focus:bg-white focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500 outline-none transition-all placeholder-gray-400";
+const inputCls = "w-full px-3 h-9 bg-white border border-gray-300 rounded-[6px] text-sm text-gray-900 focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500 outline-none transition-all placeholder-gray-400 enabled:hover:border-gray-400";
 const selectCls = inputCls + " cursor-pointer";
 const checkboxRowCls = "flex items-center gap-2 text-sm text-gray-700 cursor-pointer";
 
@@ -662,7 +662,7 @@ const CompaniesModule: React.FC<CompaniesModuleProps> = ({ orgId, embedded = fal
                                     value={search}
                                     onChange={(e) => setSearch(e.target.value)}
                                     placeholder="Buscar por razão social ou CNPJ..."
-                                    className="w-full h-9 pl-9 pr-4 bg-gray-50 border border-transparent rounded-[6px] text-sm font-medium focus:bg-white focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500 outline-none transition-all"
+                                    className="w-full h-9 pl-9 pr-4 bg-white border border-gray-300 rounded-[6px] text-sm font-medium focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500 outline-none transition-all enabled:hover:border-gray-400"
                                 />
                             </div>
                             <div className="flex items-center h-9 bg-white px-1 rounded-[10px] border border-gray-100 gap-1 shrink-0">

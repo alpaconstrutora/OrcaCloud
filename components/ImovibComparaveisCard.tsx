@@ -228,7 +228,7 @@ const ImovibComparaveisCard: React.FC<ImovibComparaveisCardProps> = ({ study, on
     );
 };
 
-const CAMPO = 'w-full h-9 px-3 bg-white border border-gray-200 rounded-[6px] text-sm text-slate-800 focus:outline-none focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500';
+const CAMPO = 'w-full h-9 px-3 bg-white border border-gray-300 rounded-[6px] text-sm text-slate-800 focus:outline-none focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500 enabled:hover:border-gray-400';
 type Formulario = Record<'name' | 'developer' | 'address' | 'distance_km' | 'launch_date' | 'total_units' | 'sold_units' | 'typical_area' | 'price_sqm' | 'ticket' | 'appreciation_pct' | 'source' | 'collected_at' | 'notes', string>;
 const VAZIO: Formulario = { name: '', developer: '', address: '', distance_km: '', launch_date: '', total_units: '', sold_units: '', typical_area: '', price_sqm: '', ticket: '', appreciation_pct: '', source: '', collected_at: '', notes: '' };
 const doRegistro = (c: ImovibComparable): Formulario => Object.fromEntries(
@@ -336,7 +336,7 @@ function ComparavelSheet({ comparavel, study, proximaOrdem, onClose, onSalvo }: 
                     <div className="space-y-1.5">
                         <label htmlFor="imovib-comp-notes" className="text-xs font-semibold text-slate-500">Observações</label>
                         <textarea id="imovib-comp-notes" rows={3} value={form.notes} onChange={e => mudar('notes', e.target.value)}
-                            className="w-full px-3 py-2 bg-white border border-gray-200 rounded-[6px] text-sm text-slate-800 focus:outline-none focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500 resize-none" />
+                            className="w-full px-3 py-2 bg-white border border-gray-300 rounded-[6px] text-sm text-slate-800 focus:outline-none focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500 resize-none enabled:hover:border-gray-400" />
                     </div>
                 </fieldset>
             </SheetPanel>

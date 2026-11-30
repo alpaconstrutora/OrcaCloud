@@ -42,8 +42,8 @@ import {
 export type FornecedorDaOrg = SupplierOption & { organization_id: string | null };
 
 const ROTULO = 'text-xs font-semibold text-slate-500';
-const CAMPO = 'w-full px-3 h-9 bg-gray-50 border border-gray-100 rounded-[6px] text-sm text-gray-900 focus:bg-white focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500 outline-none transition-all disabled:opacity-60';
-const CAMPO_AREA = 'w-full px-3 py-2 bg-gray-50 border border-gray-100 rounded-[6px] text-sm text-gray-900 focus:bg-white focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500 outline-none transition-all';
+const CAMPO = 'w-full px-3 h-9 bg-white border border-gray-300 rounded-[6px] text-sm text-gray-900 focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500 outline-none transition-all disabled:opacity-60 enabled:hover:border-gray-400';
+const CAMPO_AREA = 'w-full px-3 py-2 bg-white border border-gray-300 rounded-[6px] text-sm text-gray-900 focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500 outline-none transition-all enabled:hover:border-gray-400';
 
 const DIAS = Array.from({ length: 31 }, (_, i) => i + 1);
 

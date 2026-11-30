@@ -30,7 +30,7 @@ export type AtivoLotePatch = Partial<Pick<BuildingAsset,
 type Modo = '' | 'set' | 'clear';
 const SEM_SISTEMA = '__sem_sistema__';
 
-const CAMPO = 'w-full h-9 px-3 bg-white border border-gray-200 rounded-[6px] text-sm font-normal focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500 outline-none disabled:opacity-50';
+const CAMPO = 'w-full h-9 px-3 bg-white border border-gray-300 rounded-[6px] text-sm font-normal focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500 outline-none disabled:opacity-50 enabled:hover:border-gray-400';
 const ROTULO = 'text-xs font-semibold text-slate-500';
 
 /** "Não alterar / Definir / Limpar" + o campo, que só aparece em "Definir". */
@@ -54,7 +54,7 @@ const CampoComModo: React.FC<{
             <select
                 id={id} value={modo} disabled={disabled}
                 onChange={e => onModo(e.target.value as Modo)}
-                className={CAMPO}
+                className={`${CAMPO} disabled:bg-gray-50`}
             >
                 <option value="">Não alterar</option>
                 <option value="set">Definir</option>
@@ -64,7 +64,7 @@ const CampoComModo: React.FC<{
                 <input
                     type={tipo} value={valor} placeholder={placeholder} disabled={disabled} autoFocus
                     onChange={e => onValor(e.target.value)}
-                    className={CAMPO}
+                    className={`${CAMPO} disabled:bg-gray-50`}
                 />
             )}
         </div>
@@ -184,7 +184,7 @@ const AtivosEdicaoEmLoteSheet: React.FC<Props> = ({ open, organizationId, ativos
                             <select
                                 id="lote-sistema" value={sistema} disabled={saving}
                                 onChange={e => setSistema(e.target.value)}
-                                className={CAMPO}
+                                className={`${CAMPO} disabled:bg-gray-50`}
                             >
                                 <option value="">Não alterar</option>
                                 <option value={SEM_SISTEMA}>Sem sistema definido</option>
@@ -198,7 +198,7 @@ const AtivosEdicaoEmLoteSheet: React.FC<Props> = ({ open, organizationId, ativos
                                 <select
                                     id="lote-marca-modelo" value={modoMarca} disabled={saving}
                                     onChange={e => setModoMarca(e.target.value as Modo)}
-                                    className={CAMPO}
+                                    className={`${CAMPO} disabled:bg-gray-50`}
                                 >
                                     <option value="">Não alterar</option>
                                     <option value="set">Definir</option>

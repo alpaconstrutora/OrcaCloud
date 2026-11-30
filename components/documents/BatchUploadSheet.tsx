@@ -467,7 +467,7 @@ export function BatchUploadSheet({
             <select
               value={orgId}
               onChange={(e) => setOrgId(e.target.value)}
-              className="w-full px-4 h-9 bg-slate-50/50 border border-slate-200 rounded-[6px] text-sm font-medium focus:outline-none focus:ring-2 focus:ring-blue-500/25"
+              className="w-full px-4 h-9 bg-white border border-gray-300 rounded-[6px] text-sm font-medium focus:outline-none focus:ring-2 focus:ring-blue-500/25 enabled:hover:border-gray-400"
             >
               <option value="">Selecione uma organização...</option>
               {organizations.map((org) => (
@@ -523,7 +523,7 @@ export function BatchUploadSheet({
                     placeholder="Ex: ABNT"
                     value={defaultNormaOrgao}
                     onChange={(e) => setDefaultNormaOrgao(e.target.value)}
-                    className="w-full px-4 h-9 bg-white border border-slate-200 rounded-[6px] text-sm font-medium focus:outline-none focus:ring-2 focus:ring-blue-500/25"
+                    className="w-full px-4 h-9 bg-white border border-gray-300 rounded-[6px] text-sm font-medium focus:outline-none focus:ring-2 focus:ring-blue-500/25 enabled:hover:border-gray-400"
                   />
                   <datalist id="ged-normas-orgaos-lote">
                     {NORMA_ORGAOS_SUGERIDOS.map((o) => <option key={o.value} value={o.value} />)}
@@ -534,7 +534,7 @@ export function BatchUploadSheet({
                   <select
                     value={defaultNormaEdicao}
                     onChange={(e) => setDefaultNormaEdicao(e.target.value)}
-                    className="w-full px-4 h-9 bg-white border border-slate-200 rounded-[6px] text-sm font-medium focus:outline-none focus:ring-2 focus:ring-blue-500/25"
+                    className="w-full px-4 h-9 bg-white border border-gray-300 rounded-[6px] text-sm font-medium focus:outline-none focus:ring-2 focus:ring-blue-500/25 enabled:hover:border-gray-400"
                   >
                     <option value="">Sem edição / ano</option>
                     {opcoesEdicaoNorma(defaultNormaEdicao).map((ed) => (
@@ -547,7 +547,7 @@ export function BatchUploadSheet({
                   <select
                     value={defaultNormaSituacao}
                     onChange={(e) => setDefaultNormaSituacao(e.target.value as OpuraNormaSituacao)}
-                    className="w-full px-4 h-9 bg-white border border-slate-200 rounded-[6px] text-sm font-medium focus:outline-none focus:ring-2 focus:ring-blue-500/25"
+                    className="w-full px-4 h-9 bg-white border border-gray-300 rounded-[6px] text-sm font-medium focus:outline-none focus:ring-2 focus:ring-blue-500/25 enabled:hover:border-gray-400"
                   >
                     {Object.entries(NORMA_SITUACOES).map(([value, s]) => (
                       <option key={value} value={value}>{s.label}</option>
@@ -561,7 +561,7 @@ export function BatchUploadSheet({
               <select
                 value={defaultTipo}
                 onChange={(e) => setDefaultTipo(e.target.value)}
-                className="w-full px-4 h-9 bg-white border border-slate-200 rounded-[6px] text-sm font-medium focus:outline-none focus:ring-2 focus:ring-blue-500/25"
+                className="w-full px-4 h-9 bg-white border border-gray-300 rounded-[6px] text-sm font-medium focus:outline-none focus:ring-2 focus:ring-blue-500/25 enabled:hover:border-gray-400"
               >
                 <option value="">Nenhum</option>
                 {documentTypes.map((type) => (
@@ -574,7 +574,7 @@ export function BatchUploadSheet({
               <select
                 value={defaultDiscipline}
                 onChange={(e) => setDefaultDiscipline(e.target.value)}
-                className="w-full px-4 h-9 bg-white border border-slate-200 rounded-[6px] text-sm font-medium focus:outline-none focus:ring-2 focus:ring-blue-500/25"
+                className="w-full px-4 h-9 bg-white border border-gray-300 rounded-[6px] text-sm font-medium focus:outline-none focus:ring-2 focus:ring-blue-500/25 enabled:hover:border-gray-400"
               >
                 <option value="">Nenhuma</option>
                 {disciplines.map((disc) => (
@@ -588,7 +588,7 @@ export function BatchUploadSheet({
                 value={defaultProjectId}
                 onChange={(e) => setDefaultProjectId(e.target.value)}
                 disabled={selectedProjectId !== 'all'}
-                className="w-full px-4 h-9 bg-white border border-slate-200 rounded-[6px] text-sm font-medium focus:outline-none focus:ring-2 focus:ring-blue-500/25 disabled:opacity-60"
+                className="w-full px-4 h-9 bg-white border border-gray-300 rounded-[6px] text-sm font-medium focus:outline-none focus:ring-2 focus:ring-blue-500/25 disabled:opacity-60 enabled:hover:border-gray-400 disabled:bg-gray-50"
               >
                 <option value="">Nenhum (Geral)</option>
                 {obras.map((o: any) => (
@@ -601,7 +601,7 @@ export function BatchUploadSheet({
               <select
                 value={defaultCompanyId}
                 onChange={(e) => setDefaultCompanyId(e.target.value)}
-                className="w-full px-4 h-9 bg-white border border-slate-200 rounded-[6px] text-sm font-medium focus:outline-none focus:ring-2 focus:ring-blue-500/25"
+                className="w-full px-4 h-9 bg-white border border-gray-300 rounded-[6px] text-sm font-medium focus:outline-none focus:ring-2 focus:ring-blue-500/25 enabled:hover:border-gray-400"
               >
                 <option value="">Nenhuma</option>
                 {companies.map((c) => (
@@ -616,7 +616,7 @@ export function BatchUploadSheet({
                 placeholder="obra, fundação, AVCB, fiscal"
                 value={defaultTagsInput}
                 onChange={(e) => setDefaultTagsInput(e.target.value)}
-                className="w-full px-4 h-9 bg-white border border-slate-200 rounded-[6px] text-sm font-medium focus:outline-none focus:ring-2 focus:ring-blue-500/25"
+                className="w-full px-4 h-9 bg-white border border-gray-300 rounded-[6px] text-sm font-medium focus:outline-none focus:ring-2 focus:ring-blue-500/25 enabled:hover:border-gray-400"
               />
             </div>
             <div className="space-y-1.5">
@@ -625,7 +625,7 @@ export function BatchUploadSheet({
                 type="date"
                 value={defaultEmissao}
                 onChange={(e) => setDefaultEmissao(e.target.value)}
-                className="w-full px-4 h-9 bg-white border border-slate-200 rounded-[6px] text-sm font-medium focus:outline-none focus:ring-2 focus:ring-blue-500/25"
+                className="w-full px-4 h-9 bg-white border border-gray-300 rounded-[6px] text-sm font-medium focus:outline-none focus:ring-2 focus:ring-blue-500/25 enabled:hover:border-gray-400"
               />
             </div>
             {/* Norma não vence por data — é cancelada ou substituída. */}
@@ -636,7 +636,7 @@ export function BatchUploadSheet({
                 type="date"
                 value={defaultValidade}
                 onChange={(e) => setDefaultValidade(e.target.value)}
-                className="w-full px-4 h-9 bg-white border border-slate-200 rounded-[6px] text-sm font-medium focus:outline-none focus:ring-2 focus:ring-blue-500/25"
+                className="w-full px-4 h-9 bg-white border border-gray-300 rounded-[6px] text-sm font-medium focus:outline-none focus:ring-2 focus:ring-blue-500/25 enabled:hover:border-gray-400"
               />
             </div>
             )}
@@ -685,8 +685,8 @@ export function BatchUploadSheet({
                               disabled={!editavel}
                               onChange={(e) => updateOverride(item.key, { norma_codigo: e.target.value })}
                               className={`w-full px-2.5 py-1.5 border rounded-[6px] text-xs font-medium disabled:opacity-70 ${
-                                semCodigoKeys.has(item.key) ? 'bg-red-50 border-red-200' : 'bg-white border-slate-200'
-                              }`}
+                                semCodigoKeys.has(item.key) ? 'bg-red-50 border-red-200' : 'bg-white border-gray-300'
+                              } disabled:bg-gray-50`}
                             />
                           </div>
                           <div className="space-y-1">
@@ -695,7 +695,7 @@ export function BatchUploadSheet({
                               value={norma.edicao}
                               disabled={!editavel}
                               onChange={(e) => updateOverride(item.key, { norma_edicao: e.target.value })}
-                              className="w-full px-2.5 py-1.5 bg-white border border-slate-200 rounded-[6px] text-xs font-medium disabled:opacity-70"
+                              className="w-full px-2.5 py-1.5 bg-white border border-gray-300 rounded-[6px] text-xs font-medium disabled:opacity-70 enabled:hover:border-gray-400 disabled:bg-gray-50"
                             >
                               <option value="">Sem edição / ano</option>
                               {opcoesEdicaoNorma(norma.edicao).map((ed) => (
@@ -743,7 +743,7 @@ export function BatchUploadSheet({
                         <select
                           value={item.overrides.tipo_documento ?? ''}
                           onChange={(e) => updateOverride(item.key, { tipo_documento: e.target.value || undefined })}
-                          className="w-full px-2.5 py-1.5 bg-white border border-slate-200 rounded-[6px] text-xs font-medium"
+                          className="w-full px-2.5 py-1.5 bg-white border border-gray-300 rounded-[6px] text-xs font-medium enabled:hover:border-gray-400"
                         >
                           <option value="">(padrão do lote)</option>
                           {documentTypes.map((type) => (
@@ -756,7 +756,7 @@ export function BatchUploadSheet({
                         <select
                           value={item.overrides.discipline_code ?? ''}
                           onChange={(e) => updateOverride(item.key, { discipline_code: e.target.value || undefined })}
-                          className="w-full px-2.5 py-1.5 bg-white border border-slate-200 rounded-[6px] text-xs font-medium"
+                          className="w-full px-2.5 py-1.5 bg-white border border-gray-300 rounded-[6px] text-xs font-medium enabled:hover:border-gray-400"
                         >
                           <option value="">(padrão do lote)</option>
                           {disciplines.map((disc) => (
@@ -773,7 +773,7 @@ export function BatchUploadSheet({
                               list="ged-normas-orgaos-lote"
                               value={norma.orgao}
                               onChange={(e) => updateOverride(item.key, { norma_orgao: e.target.value })}
-                              className="w-full px-2.5 py-1.5 bg-white border border-slate-200 rounded-[6px] text-xs font-medium"
+                              className="w-full px-2.5 py-1.5 bg-white border border-gray-300 rounded-[6px] text-xs font-medium enabled:hover:border-gray-400"
                             />
                           </div>
                           <div className="space-y-1">
@@ -781,7 +781,7 @@ export function BatchUploadSheet({
                             <select
                               value={norma.situacao}
                               onChange={(e) => updateOverride(item.key, { norma_situacao: e.target.value as OpuraNormaSituacao })}
-                              className="w-full px-2.5 py-1.5 bg-white border border-slate-200 rounded-[6px] text-xs font-medium"
+                              className="w-full px-2.5 py-1.5 bg-white border border-gray-300 rounded-[6px] text-xs font-medium enabled:hover:border-gray-400"
                             >
                               {Object.entries(NORMA_SITUACOES).map(([value, s]) => (
                                 <option key={value} value={value}>{s.label}</option>
@@ -796,7 +796,7 @@ export function BatchUploadSheet({
                                 placeholder="Ex: ABNT NBR 15575-1:2024"
                                 value={item.overrides.norma_substituida_por ?? ''}
                                 onChange={(e) => updateOverride(item.key, { norma_substituida_por: e.target.value })}
-                                className="w-full px-2.5 py-1.5 bg-white border border-slate-200 rounded-[6px] text-xs font-medium"
+                                className="w-full px-2.5 py-1.5 bg-white border border-gray-300 rounded-[6px] text-xs font-medium enabled:hover:border-gray-400"
                               />
                             </div>
                           )}
@@ -808,7 +808,7 @@ export function BatchUploadSheet({
                           type="date"
                           value={item.overrides.data_validade ?? ''}
                           onChange={(e) => updateOverride(item.key, { data_validade: e.target.value || undefined })}
-                          className="w-full px-2.5 py-1.5 bg-white border border-slate-200 rounded-[6px] text-xs font-medium"
+                          className="w-full px-2.5 py-1.5 bg-white border border-gray-300 rounded-[6px] text-xs font-medium enabled:hover:border-gray-400"
                         />
                       </div>
                       )}
@@ -819,7 +819,7 @@ export function BatchUploadSheet({
                           placeholder="(padrão do lote)"
                           value={item.overrides.tagsInput ?? ''}
                           onChange={(e) => updateOverride(item.key, { tagsInput: e.target.value || undefined })}
-                          className="w-full px-2.5 py-1.5 bg-white border border-slate-200 rounded-[6px] text-xs font-medium"
+                          className="w-full px-2.5 py-1.5 bg-white border border-gray-300 rounded-[6px] text-xs font-medium enabled:hover:border-gray-400"
                         />
                       </div>
                     </div>

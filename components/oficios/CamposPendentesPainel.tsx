@@ -93,7 +93,7 @@ export default function CamposPendentesPainel({
                                     <div className="flex flex-wrap items-center gap-2 pl-6">
                                         <input value={valor} onChange={e => setRascunhos(r => ({ ...r, [p.chave]: e.target.value }))}
                                             placeholder={`Valor para ${p.rotulo}`}
-                                            className="flex-1 min-w-[220px] h-9 px-3 bg-white border border-gray-200 rounded-[6px] text-sm font-normal text-gray-900 focus:outline-none focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500" />
+                                            className="flex-1 min-w-[220px] h-9 px-3 bg-white border border-gray-300 rounded-[6px] text-sm font-normal text-gray-900 focus:outline-none focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500 enabled:hover:border-gray-400" />
                                         <button type="button" disabled={!valor.trim()}
                                             title={!valor.trim() ? 'Digite o valor primeiro' : 'Usa o valor só neste documento; o cadastro não muda'}
                                             onClick={() => { onSoNesteDocumento(p.chave, valor.trim()); setRascunhos(r => ({ ...r, [p.chave]: '' })); }}

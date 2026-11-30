@@ -218,7 +218,7 @@ export const ConfigModal: React.FC<ConfigModalProps> = ({ isOpen, onClose, sched
                                                         className={`w-full text-center text-xs font-bold border rounded-[6px] py-1 outline-none focus:ring-2 focus:ring-blue-400 transition-all ${
                                                             isCustom
                                                                 ? 'border-blue-300 bg-blue-50 text-blue-700'
-                                                                : 'border-gray-200 text-gray-500'
+                                                                : 'border-gray-300 text-gray-500'
                                                         }`}
                                                     />
                                                     <span className="absolute right-1.5 text-[9px] text-gray-400 pointer-events-none">h</span>
@@ -263,7 +263,7 @@ export const ConfigModal: React.FC<ConfigModalProps> = ({ isOpen, onClose, sched
                                 type="date"
                                 value={newHoliday}
                                 onChange={(e) => setNewHoliday(e.target.value)}
-                                className="flex-1 text-sm border border-gray-200 rounded-[6px] px-3 py-1.5 outline-none focus:ring-2 focus:ring-blue-400"
+                                className="flex-1 text-sm border border-gray-300 rounded-[6px] px-3 py-1.5 outline-none focus:ring-2 focus:ring-blue-400 bg-white enabled:hover:border-gray-400"
                             />
                             <button
                                 onClick={() => { addHoliday(newHoliday); setNewHoliday(''); }}
@@ -280,7 +280,7 @@ export const ConfigModal: React.FC<ConfigModalProps> = ({ isOpen, onClose, sched
                                 type="number"
                                 value={importYear}
                                 onChange={(e) => setImportYear(Number(e.target.value))}
-                                className="w-24 text-sm border border-gray-200 rounded-[6px] px-3 py-1.5 outline-none focus:ring-2 focus:ring-blue-400"
+                                className="w-24 text-sm border border-gray-300 rounded-[6px] px-3 py-1.5 outline-none focus:ring-2 focus:ring-blue-400 bg-white enabled:hover:border-gray-400"
                             />
                             <button
                                 onClick={() => importBrazilianHolidays(importYear)}

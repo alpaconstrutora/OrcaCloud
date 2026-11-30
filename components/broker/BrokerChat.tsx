@@ -231,7 +231,7 @@ const BrokerChat: React.FC<BrokerChatProps> = ({ brokerEmail, portalToken, organ
                         maxLength={2000}
                         placeholder={ehGestor ? 'Responder como incorporadora…' : 'Escreva sua mensagem…'}
                         aria-label="Mensagem"
-                        className="flex-1 min-w-0 max-h-32 px-3 py-2.5 rounded-xl border border-gray-200 text-sm resize-none focus:outline-none focus:border-indigo-400 focus:ring-2 focus:ring-indigo-100"
+                        className="flex-1 min-w-0 max-h-32 px-3 py-2.5 rounded-xl border border-gray-300 text-sm resize-none focus:outline-none focus:border-indigo-400 focus:ring-2 focus:ring-indigo-100 bg-white enabled:hover:border-gray-400"
                     />
                     <button
                         type="button"

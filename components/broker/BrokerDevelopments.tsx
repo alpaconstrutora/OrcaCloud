@@ -656,7 +656,7 @@ const BrokerDevelopments: React.FC<BrokerDevelopmentsProps> = ({ buildings, unit
                         <select
                             value={`${itemSort.col}:${itemSort.dir}`}
                             onChange={e => { const [col, dir] = e.target.value.split(':'); setItemSort({ col: col as SortKey, dir: dir as 'asc' | 'desc' }); }}
-                            className="h-8 pl-2 pr-7 bg-white border border-gray-200 rounded-lg text-xs text-gray-800 focus:outline-none focus:ring-2 focus:ring-indigo-500/20 focus:border-indigo-500"
+                            className="h-8 pl-2 pr-7 bg-white border border-gray-300 rounded-lg text-xs text-gray-800 focus:outline-none focus:ring-2 focus:ring-indigo-500/20 focus:border-indigo-500 enabled:hover:border-gray-400"
                         >
                             {ORDENS.flatMap(o => [
                                 <option key={`${o.col}:asc`} value={`${o.col}:asc`}>{o.label} ↑</option>,

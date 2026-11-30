@@ -23,7 +23,7 @@ interface Props {
 
 const m2 = (v: number) => `${v.toLocaleString('pt-BR', { minimumFractionDigits: 2, maximumFractionDigits: 2 })} m²`;
 const lmin = (v: number) => `${v.toLocaleString('pt-BR', { maximumFractionDigits: 1 })} L/min`;
-const campo = 'rounded-md border border-slate-300 bg-white px-2 py-1 text-xs tabular-nums';
+const campo = 'rounded-md border border-gray-300 bg-white px-2 py-1 text-xs tabular-nums enabled:hover:border-gray-400';
 
 const ORIGEM: Record<NonNullable<ContribuicaoPluvial['origem']>, string> = {
   INFORMADA: 'informada no estudo',

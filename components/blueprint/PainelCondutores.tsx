@@ -17,7 +17,7 @@ interface Props {
   onSelecionar: (ids: string[]) => void;
 }
 
-const campo = 'w-20 rounded-md border border-slate-300 bg-white px-2 py-1 text-xs tabular-nums';
+const campo = 'w-20 rounded-md border border-gray-300 bg-white px-2 py-1 text-xs tabular-nums enabled:hover:border-gray-400';
 const lmin = (v: number) => `${Math.round(v).toLocaleString('pt-BR')} L/min`;
 
 export default function PainelCondutores({ plano, condutores, hip, onHip, onLancar, onSelecionar }: Props) {

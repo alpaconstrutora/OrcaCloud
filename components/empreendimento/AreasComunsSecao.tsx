@@ -73,7 +73,7 @@ const SEM_TORRE = '';
 /** A opção do seletor para as áreas sem torre (do empreendimento) — e as de torre já removida. */
 const DO_EMPREENDIMENTO = 'empreendimento';
 const fmt = (v: number) => v.toLocaleString('pt-BR', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
-const inputCls = 'w-full h-9 px-3 bg-white border border-gray-200 rounded-[6px] text-sm font-normal text-gray-900 outline-none focus:border-blue-500 focus:ring-2 focus:ring-blue-500/20 transition-all disabled:bg-gray-50 disabled:cursor-not-allowed';
+const inputCls = 'w-full h-9 px-3 bg-white border border-gray-300 rounded-[6px] text-sm font-normal text-gray-900 outline-none focus:border-blue-500 focus:ring-2 focus:ring-blue-500/20 transition-all disabled:bg-gray-50 disabled:cursor-not-allowed enabled:hover:border-gray-400';
 const rotuloCls = 'block text-xs font-semibold text-slate-500';
 
 type Form = { name: string; category: CommonAreaCategory; tower_id: string; floor_id: string; elevacao_m: string; area: string; is_vendavel: boolean; description: string };
@@ -575,7 +575,7 @@ export const AreasComunsSecao: React.FC<Props> = ({ empreendimentoId, towers, fl
                 </label>
                 <div className="col-span-2 space-y-1.5">
                   <label htmlFor="area-comum-descricao" className={rotuloCls}>Descrição</label>
-                  <textarea id="area-comum-descricao" rows={3} className="w-full px-3 py-2 bg-white border border-gray-200 rounded-[6px] text-sm text-gray-900 outline-none focus:border-blue-500 focus:ring-2 focus:ring-blue-500/20"
+                  <textarea id="area-comum-descricao" rows={3} className="w-full px-3 py-2 bg-white border border-gray-300 rounded-[6px] text-sm text-gray-900 outline-none focus:border-blue-500 focus:ring-2 focus:ring-blue-500/20 enabled:hover:border-gray-400"
                     value={form.description} onChange={e => patch({ description: e.target.value })} />
                 </div>
               </div>

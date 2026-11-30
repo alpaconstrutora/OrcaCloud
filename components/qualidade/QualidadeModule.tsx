@@ -412,7 +412,7 @@ const SistemaDaQualidade: React.FC<{
                         <span className="inline-flex" title={motivo}>
                             <select id="qualidade-sgq" value={valor} disabled={gravando}
                                 onChange={e => onDefinir(e.target.value || null)}
-                                className="w-72 max-w-full h-9 px-3 bg-white border border-gray-200 rounded-[6px] text-sm text-gray-900 focus:outline-none focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500 disabled:bg-gray-50 disabled:text-gray-700 disabled:cursor-not-allowed transition-all">
+                                className="w-72 max-w-full h-9 px-3 bg-white border border-gray-300 rounded-[6px] text-sm text-gray-900 focus:outline-none focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500 disabled:bg-gray-50 disabled:text-gray-700 disabled:cursor-not-allowed transition-all enabled:hover:border-gray-400">
                                 <option value="">Usa o próprio sistema da qualidade</option>
                                 {usaOutro && !outras.some(o => o.id === sgq) && <option value={sgq}>Organização fora da lista</option>}
                                 {outras.map(o => <option key={o.id} value={o.id}>{o.name}</option>)}

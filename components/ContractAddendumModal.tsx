@@ -104,7 +104,7 @@ const ContractAddendumModal: React.FC<ContractAddendumModalProps> = ({
                                 value={formData.description}
                                 onChange={e => setFormData({ ...formData, description: e.target.value })}
                                 placeholder="Ex: Acréscimo de escopo na fachada / Reajuste IGPM"
-                                className="w-full pl-14 pr-6 h-9 bg-gray-50 border border-gray-100 rounded-[6px] text-sm font-semibold focus:outline-none focus:ring-4 focus:ring-blue-500/10 focus:border-blue-500 transition-all"
+                                className="w-full pl-14 pr-6 h-9 bg-white border border-gray-300 rounded-[6px] text-sm font-semibold focus:outline-none focus:ring-4 focus:ring-blue-500/10 focus:border-blue-500 transition-all enabled:hover:border-gray-400"
                             />
                         </div>
                     </div>
@@ -132,7 +132,7 @@ const ContractAddendumModal: React.FC<ContractAddendumModalProps> = ({
                                     type="date"
                                     value={formData.new_end_date}
                                     onChange={e => setFormData({ ...formData, new_end_date: e.target.value })}
-                                    className="w-full pl-14 pr-6 h-9 bg-gray-50 border border-gray-100 rounded-[6px] text-sm font-semibold focus:outline-none focus:ring-4 focus:ring-blue-500/10 focus:border-blue-500 transition-all"
+                                    className="w-full pl-14 pr-6 h-9 bg-white border border-gray-300 rounded-[6px] text-sm font-semibold focus:outline-none focus:ring-4 focus:ring-blue-500/10 focus:border-blue-500 transition-all enabled:hover:border-gray-400"
                                 />
                             </div>
                         </div>

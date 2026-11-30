@@ -55,8 +55,8 @@ const formatBRL = (v?: number) => formatMoney(v);
 // usuário em 24/09/2026: mesmo rótulo e mesmo preenchimento cinza; o radius é
 // o da §16, não o `rounded-xl` daquela tela, que é a escala deprecada.
 const ROTULO = 'text-xs font-semibold text-slate-500';
-const CAMPO = 'w-full px-3 h-9 bg-gray-50 border border-gray-100 rounded-[6px] text-sm text-gray-900 outline-none focus:bg-white focus:border-blue-600 transition-colors disabled:bg-gray-100 disabled:text-gray-500 disabled:cursor-not-allowed';
-const CAMPO_AREA = 'w-full px-3 py-2 bg-gray-50 border border-gray-100 rounded-[6px] text-sm text-gray-900 outline-none focus:bg-white focus:border-blue-600 transition-colors';
+const CAMPO = 'w-full px-3 h-9 bg-white border border-gray-300 rounded-[6px] text-sm text-gray-900 outline-none focus:border-blue-600 transition-colors disabled:bg-gray-100 disabled:text-gray-500 disabled:cursor-not-allowed enabled:hover:border-gray-400';
+const CAMPO_AREA = 'w-full px-3 py-2 bg-white border border-gray-300 rounded-[6px] text-sm text-gray-900 outline-none focus:border-blue-600 transition-colors enabled:hover:border-gray-400';
 
 /**
  * Painel — o card do §30: `bg-white p-6 rounded-[10px] border shadow-sm`.

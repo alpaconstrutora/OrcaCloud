@@ -41,7 +41,7 @@ function renderTypeCell(
                         type="text"
                         value={editValue}
                         onChange={e => setEditValue(e.target.value)}
-                        className="flex-1 h-8 px-2 rounded-[6px] border border-gray-200 text-sm font-normal focus:ring-2 focus:ring-indigo-500/20 focus:border-indigo-500 outline-none transition-all"
+                        className="flex-1 h-8 px-2 rounded-[6px] border border-gray-300 text-sm font-normal focus:ring-2 focus:ring-indigo-500/20 focus:border-indigo-500 outline-none transition-all bg-white enabled:hover:border-gray-400"
                         onKeyDown={e => e.key === 'Enter' && handleUpdate(t.id)}
                     />
                     <button onClick={() => handleUpdate(t.id)} className="p-1.5 text-green-600 hover:bg-green-100 rounded-[6px] transition-colors"><Check className="w-4 h-4" /></button>
@@ -246,7 +246,7 @@ const PaymentTypesSettings: React.FC = () => {
                             value={editValue}
                             onChange={e => setEditValue(e.target.value)}
                             placeholder="Nome do tipo de pagamento..."
-                            className="flex-1 h-9 px-3 rounded-[6px] border border-gray-200 text-sm font-normal focus:ring-2 focus:ring-indigo-500/20 focus:border-indigo-500 outline-none transition-all"
+                            className="flex-1 h-9 px-3 rounded-[6px] border border-gray-300 text-sm font-normal focus:ring-2 focus:ring-indigo-500/20 focus:border-indigo-500 outline-none transition-all bg-white enabled:hover:border-gray-400"
                             onKeyDown={e => e.key === 'Enter' && handleAdd()}
                         />
                         <button onClick={handleAdd} className="p-1.5 text-green-600 hover:bg-green-100 rounded-[6px] transition-colors"><Check className="w-5 h-5" /></button>
@@ -265,7 +265,7 @@ const PaymentTypesSettings: React.FC = () => {
                                     placeholder="Buscar tipo de pagamento..."
                                     value={searchTerm}
                                     onChange={(e) => setSearchTerm(e.target.value)}
-                                    className="w-full h-9 pl-9 pr-4 bg-white border border-gray-200 rounded-[6px] text-sm font-medium focus:ring-2 focus:ring-indigo-500/20 focus:border-indigo-500 outline-none transition-all"
+                                    className="w-full h-9 pl-9 pr-4 bg-white border border-gray-300 rounded-[6px] text-sm font-medium focus:ring-2 focus:ring-indigo-500/20 focus:border-indigo-500 outline-none transition-all enabled:hover:border-gray-400"
                                 />
                             </div>
                             <div className="flex items-center h-9 bg-white px-1 rounded-[10px] border border-gray-100 gap-1 shrink-0">

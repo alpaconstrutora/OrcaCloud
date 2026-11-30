@@ -22,7 +22,7 @@ interface Props {
   className?: string;
 }
 
-const CLASSE_PADRAO = 'w-20 rounded-md border border-slate-300 bg-white px-2 py-1 text-xs tabular-nums';
+const CLASSE_PADRAO = 'w-20 rounded-md border border-gray-300 bg-white px-2 py-1 text-xs tabular-nums enabled:hover:border-gray-400';
 
 /** O texto do campo → o número a gravar, ou `null` quando não há número (vazio, "-", lixo). */
 export function interpretarNumero(texto: string, { min, max, casas = 0 }: { min?: number; max?: number; casas?: number }): number | null {

@@ -114,7 +114,7 @@ export default function PainelMedicoes({
             value={camadaAtiva}
             onChange={(e) => onCamadaAtiva(e.target.value || 'Geral')}
             aria-label="Camada em que as novas medições nascem"
-            className="w-32 rounded-md border border-slate-300 px-1.5 py-0.5 text-xs"
+            className="w-32 rounded-md border border-gray-300 px-1.5 py-0.5 text-xs bg-white enabled:hover:border-gray-400"
           />
           <datalist id="camadas-existentes">
             {listaCamadas.map((c) => (
@@ -214,7 +214,7 @@ export default function PainelMedicoes({
                       onChange={(e) => onEditarItem(f.id, { itemCode: e.target.value })}
                       placeholder="Código do item"
                       aria-label={`Item de orçamento da medição ${rotulo}`}
-                      className="w-32 rounded-md border border-slate-300 px-1.5 py-0.5 text-[11px]"
+                      className="w-32 rounded-md border border-gray-300 px-1.5 py-0.5 text-[11px] bg-white enabled:hover:border-gray-400"
                     />
                     <input
                       list="camadas-existentes"
@@ -223,7 +223,7 @@ export default function PainelMedicoes({
                         onEditarItem(f.id, { camada: e.target.value || 'Geral' })
                       }
                       aria-label={`Camada da medição ${rotulo}`}
-                      className="w-24 rounded-md border border-slate-300 px-1.5 py-0.5 text-[11px]"
+                      className="w-24 rounded-md border border-gray-300 px-1.5 py-0.5 text-[11px] bg-white enabled:hover:border-gray-400"
                     />
                     <span className="text-[11px] text-slate-400">
                       {DIMENSAO_POR_TIPO[f.tipo] === 'M2'
@@ -257,7 +257,7 @@ export default function PainelMedicoes({
                         onChange={(e) => onEditarItem(f.id, { itemNome: e.target.value })}
                         placeholder="…ou item avulso"
                         aria-label={`Nome do item avulso da medição ${rotulo}`}
-                        className="min-w-0 flex-1 rounded-md border border-slate-300 px-1.5 py-0.5 text-[11px]"
+                        className="min-w-0 flex-1 rounded-md border border-gray-300 px-1.5 py-0.5 text-[11px] bg-white enabled:hover:border-gray-400"
                       />
                       <MoneyCentsInput
                         value={f.itemPreco}
@@ -268,7 +268,7 @@ export default function PainelMedicoes({
                         }
                         placeholder="R$/un"
                         aria-label={`Preço unitário do item avulso da medição ${rotulo}`}
-                        className="w-20 rounded-md border border-slate-300 px-1.5 py-0.5 text-[11px] tabular-nums"
+                        className="w-20 rounded-md border border-gray-300 px-1.5 py-0.5 text-[11px] tabular-nums bg-white enabled:hover:border-gray-400"
                       />
                     </div>
                   )}

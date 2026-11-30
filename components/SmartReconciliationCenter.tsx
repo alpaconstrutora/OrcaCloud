@@ -908,7 +908,7 @@ const SmartReconciliationCenter: React.FC<SmartReconciliationCenterProps> = ({
                                 <div key={k} className="space-y-1.5">
                                     <label htmlFor={`tol-${k}`} className={label}>{texto}</label>
                                     <input id={`tol-${k}`} type="number" value={settings[k]} onChange={setNum(k)} disabled={savingSettings}
-                                        className="w-full h-9 px-3 bg-white border border-gray-200 rounded-[6px] text-sm text-gray-900 outline-none focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500 disabled:opacity-50" />
+                                        className="w-full h-9 px-3 bg-white border border-gray-300 rounded-[6px] text-sm text-gray-900 outline-none focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500 disabled:opacity-50 enabled:hover:border-gray-400 disabled:bg-gray-50" />
                                 </div>
                             ))}
                         </div>
@@ -925,7 +925,7 @@ const SmartReconciliationCenter: React.FC<SmartReconciliationCenterProps> = ({
                                 <div key={k} className="space-y-1.5">
                                     <label htmlFor={`tol-${k}`} className={label}>{texto}</label>
                                     <input id={`tol-${k}`} type="number" value={settings[k]} onChange={setNum(k)} disabled={savingSettings}
-                                        className="w-full h-9 px-3 bg-white border border-gray-200 rounded-[6px] text-sm text-gray-900 outline-none focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500 disabled:opacity-50" />
+                                        className="w-full h-9 px-3 bg-white border border-gray-300 rounded-[6px] text-sm text-gray-900 outline-none focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500 disabled:opacity-50 enabled:hover:border-gray-400 disabled:bg-gray-50" />
                                 </div>
                             ))}
                         </div>

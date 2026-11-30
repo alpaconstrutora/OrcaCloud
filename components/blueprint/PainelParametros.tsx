@@ -185,18 +185,18 @@ export default function PainelParametros({ familia, pecaId, parametros, onSet, v
             }}
             aria-label="Nome da nova definição de parâmetro"
             placeholder="Nome (ex.: Fabricante)"
-            className="h-8 w-full rounded-[6px] border border-slate-200 bg-white px-2 text-sm text-slate-800 outline-none focus:border-blue-500"
+            className="h-8 w-full rounded-[6px] border border-gray-300 bg-white px-2 text-sm text-slate-800 outline-none focus:border-blue-500 enabled:hover:border-gray-400"
           />
           <div className="grid grid-cols-2 gap-1.5">
-            <select value={nova.tipo} onChange={(e) => setNova({ ...nova, tipo: e.target.value as TipoDeParametro })} aria-label="Tipo da nova definição" className="h-8 rounded-[6px] border border-slate-200 bg-white px-2 text-xs">
+            <select value={nova.tipo} onChange={(e) => setNova({ ...nova, tipo: e.target.value as TipoDeParametro })} aria-label="Tipo da nova definição" className="h-8 rounded-[6px] border border-gray-300 bg-white px-2 text-xs enabled:hover:border-gray-400">
               {(Object.keys(ROTULO_DO_TIPO) as TipoDeParametro[]).map((t) => (
                 <option key={t} value={t}>{ROTULO_DO_TIPO[t]}</option>
               ))}
             </select>
-            <input value={nova.unidade} onChange={(e) => setNova({ ...nova, unidade: e.target.value })} aria-label="Unidade da nova definição" placeholder="Unidade (MPa, m², …)" className="h-8 rounded-[6px] border border-slate-200 bg-white px-2 text-xs" />
+            <input value={nova.unidade} onChange={(e) => setNova({ ...nova, unidade: e.target.value })} aria-label="Unidade da nova definição" placeholder="Unidade (MPa, m², …)" className="h-8 rounded-[6px] border border-gray-300 bg-white px-2 text-xs enabled:hover:border-gray-400" />
           </div>
           {nova.tipo === 'LISTA' && (
-            <input value={nova.opcoes} onChange={(e) => setNova({ ...nova, opcoes: e.target.value })} aria-label="Opções da lista, separadas por ponto e vírgula" placeholder="Opções separadas por ; (ex.: madeira; alumínio; PVC)" className="h-8 w-full rounded-[6px] border border-slate-200 bg-white px-2 text-xs" />
+            <input value={nova.opcoes} onChange={(e) => setNova({ ...nova, opcoes: e.target.value })} aria-label="Opções da lista, separadas por ponto e vírgula" placeholder="Opções separadas por ; (ex.: madeira; alumínio; PVC)" className="h-8 w-full rounded-[6px] border border-gray-300 bg-white px-2 text-xs enabled:hover:border-gray-400" />
           )}
           <label className="flex items-center gap-1.5 text-[11px] text-slate-600">
             <input type="checkbox" checked={nova.todas} onChange={(e) => setNova({ ...nova, todas: e.target.checked })} />
@@ -211,7 +211,7 @@ export default function PainelParametros({ familia, pecaId, parametros, onSet, v
                 onChange={(e) => setNova({ ...nova, formula: e.target.value })}
                 aria-label="Fórmula da nova definição (opcional)"
                 placeholder="Fórmula (opcional) — ex.: area * custo_m2"
-                className={`h-8 w-full rounded-[6px] border bg-white px-2 font-mono text-xs ${erroDaFormula ? 'border-amber-400' : 'border-slate-200'}`}
+                className={`h-8 w-full rounded-[6px] border bg-white px-2 font-mono text-xs ${erroDaFormula ? 'border-amber-400' : 'border-gray-300'}`}
               />
               {erroDaFormula && <p className="mt-0.5 text-[10px] text-amber-700">{erroDaFormula}</p>}
               <button type="button" onClick={() => setMostrarVariaveis((v) => !v)} className="mt-0.5 text-[10px] text-blue-700 underline">
@@ -293,7 +293,7 @@ function CampoDeParametro({ definicao: d, valor, onSet }: { definicao: Definicao
     return (
       <label className="flex items-center justify-between gap-2 text-xs text-slate-700">
         <span className="shrink-0">{rotulo}</span>
-        <select value={valor === undefined ? '' : String(valor)} onChange={(e) => onSet(e.target.value === '' ? null : e.target.value)} aria-label={rotulo} className="h-7 min-w-0 flex-1 rounded-[6px] border border-slate-200 bg-white px-1.5 text-xs">
+        <select value={valor === undefined ? '' : String(valor)} onChange={(e) => onSet(e.target.value === '' ? null : e.target.value)} aria-label={rotulo} className="h-7 min-w-0 flex-1 rounded-[6px] border border-gray-300 bg-white px-1.5 text-xs enabled:hover:border-gray-400">
           <option value="">—</option>
           {d.opcoes.map((o) => (
             <option key={o} value={o}>{o}</option>
@@ -315,7 +315,7 @@ function CampoDeParametro({ definicao: d, valor, onSet }: { definicao: Definicao
           if (e.key === 'Enter') (e.target as HTMLInputElement).blur();
         }}
         aria-label={rotulo}
-        className="h-7 w-36 rounded-[6px] border border-slate-200 bg-white px-1.5 text-right text-xs"
+        className="h-7 w-36 rounded-[6px] border border-gray-300 bg-white px-1.5 text-right text-xs enabled:hover:border-gray-400"
       />
     </label>
   );

@@ -119,7 +119,7 @@ const MODE_OPTIONS: { value: SearchMode; label: string }[] = [
 const UFS = ['AC', 'AL', 'AM', 'AP', 'BA', 'CE', 'DF', 'ES', 'GO', 'MA', 'MG', 'MS', 'MT', 'PA', 'PB', 'PE', 'PI', 'PR', 'RJ', 'RN', 'RO', 'RR', 'RS', 'SC', 'SE', 'SP', 'TO'];
 
 // Controles da barra de escopo (§5.3) e da toolbar acoplada: todos h-9, radius 6px (§16).
-const SCOPE_SELECT_CLASS = 'h-9 pl-3 pr-8 bg-gray-50 border border-gray-200 rounded-[6px] text-sm font-medium focus:outline-none focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500 transition-all cursor-pointer';
+const SCOPE_SELECT_CLASS = 'h-9 pl-3 pr-8 bg-white border border-gray-300 rounded-[6px] text-sm font-medium focus:outline-none focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500 transition-all cursor-pointer enabled:hover:border-gray-400';
 const SECONDARY_BUTTON_CLASS = 'flex items-center gap-1.5 h-9 px-3.5 bg-white border border-gray-200 text-gray-700 rounded-[6px] hover:bg-gray-50 font-medium text-[13px] transition-all active:scale-95 shrink-0';
 const PRIMARY_BUTTON_CLASS = 'flex items-center gap-1.5 h-9 px-3.5 bg-blue-600 text-white rounded-[6px] hover:bg-blue-700 font-medium text-[13px] transition-all active:scale-95 shrink-0';
 
@@ -998,7 +998,7 @@ const DatabaseExplorer: React.FC<DatabaseExplorerProps> = ({ budget, favorites, 
                             placeholder="Código"
                             value={searchCode}
                             onChange={(e) => setSearchCode(e.target.value)}
-                            className="h-9 w-28 px-3 bg-white border border-gray-200 rounded-[6px] text-sm font-medium focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500 outline-none transition-all"
+                            className="h-9 w-28 px-3 bg-white border border-gray-300 rounded-[6px] text-sm font-medium focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500 outline-none transition-all enabled:hover:border-gray-400"
                             title="Filtrar por código"
                         />
                         <FilterPopover<string> label="Tipo" value={searchType} onChange={setSearchType} options={TYPE_FILTER_OPTIONS} />
@@ -1377,7 +1377,7 @@ const DatabaseExplorer: React.FC<DatabaseExplorerProps> = ({ budget, favorites, 
                                                                     step="0.0001"
                                                                     value={comp.quantity || 0}
                                                                     onChange={(e) => handleUpdateComposition({ quantity: Number(e.target.value) }, idx)}
-                                                                    className="w-full text-center outline-none bg-white border border-gray-200 rounded py-1 text-form-input font-bold text-blue-600 focus:ring-2 focus:ring-blue-500"
+                                                                    className="w-full text-center outline-none bg-white border border-gray-300 rounded py-1 text-form-input font-bold text-blue-600 focus:ring-2 focus:ring-blue-500 enabled:hover:border-gray-400"
                                                                 />
                                                             </div>
                                                             <div className="col-span-1">
@@ -1600,7 +1600,7 @@ const GroupManagerModal: React.FC<GroupManagerModalProps> = ({
                             placeholder="Buscar grupo existente..."
                             value={searchTerm}
                             onChange={(e) => setSearchTerm(e.target.value)}
-                            className="w-full pl-9 pr-4 h-9 bg-gray-50 border border-gray-200 rounded-[6px] text-sm focus:ring-2 focus:ring-blue-500 outline-none transition-all"
+                            className="w-full pl-9 pr-4 h-9 bg-white border border-gray-300 rounded-[6px] text-sm focus:ring-2 focus:ring-blue-500 outline-none transition-all enabled:hover:border-gray-400"
                         />
                     </div>
                 </div>
@@ -1619,7 +1619,7 @@ const GroupManagerModal: React.FC<GroupManagerModalProps> = ({
                                                     type="text"
                                                     value={newName}
                                                     onChange={(e) => setNewName(e.target.value)}
-                                                    className="px-2 py-1 text-sm border border-blue-500 rounded outline-none"
+                                                    className="px-2 py-1 text-sm border border-blue-500 rounded outline-none bg-white"
                                                     onKeyDown={(e) => {
                                                         if (e.key === 'Enter') {
                                                             if (!newName.trim()) return;
@@ -1649,7 +1649,7 @@ const GroupManagerModal: React.FC<GroupManagerModalProps> = ({
                                                     placeholder="Nome da cópia..."
                                                     value={duplicateName}
                                                     onChange={(e) => setDuplicateName(e.target.value)}
-                                                    className="px-2 py-1 text-form-input border border-gray-200 rounded outline-none"
+                                                    className="px-2 py-1 text-form-input border border-gray-300 rounded outline-none bg-white enabled:hover:border-gray-400"
                                                 />
                                                 <button
                                                     onClick={() => { if (!duplicateName.trim()) return; onDuplicate(group, duplicateName).then(() => setIsDuplicating(null)); }}

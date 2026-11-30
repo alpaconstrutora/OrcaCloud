@@ -144,12 +144,12 @@ export const OfficesBiblioteca: React.FC<OfficesBibliotecaProps> = ({ userId }) 
             <div className="space-y-1">
               <label className="block text-xs font-semibold text-slate-500">Título</label>
               <input type="text" placeholder="Ex: Nicho de Madeira Iluminado" value={novoTitulo} onChange={e => setNovoTitulo(e.target.value)}
-                className="w-full bg-slate-50 border border-slate-200 rounded-[6px] px-3 h-9 text-form-input text-slate-700 outline-none focus:border-[#D47A55]" required />
+                className="w-full bg-white border border-gray-300 rounded-[6px] px-3 h-9 text-form-input text-slate-700 outline-none focus:border-[#D47A55] enabled:hover:border-gray-400" required />
             </div>
             <div className="space-y-1">
               <label className="block text-xs font-semibold text-slate-500">Categoria</label>
               <select value={novaCat} onChange={e => setNovaCat(e.target.value)}
-                className="w-full bg-slate-50 border border-slate-200 rounded-[6px] px-3 h-9 text-form-input text-slate-700 outline-none focus:border-[#D47A55]">
+                className="w-full bg-white border border-gray-300 rounded-[6px] px-3 h-9 text-form-input text-slate-700 outline-none focus:border-[#D47A55] enabled:hover:border-gray-400">
                 {Object.entries(CAT_LABELS).filter(([k]) => k !== 'TODOS').map(([k, v]) => <option key={k} value={k}>{v}</option>)}
               </select>
             </div>
@@ -157,12 +157,12 @@ export const OfficesBiblioteca: React.FC<OfficesBibliotecaProps> = ({ userId }) 
           <div className="space-y-1">
             <label className="block text-xs font-semibold text-slate-500">Link da Imagem (URL)</label>
             <input type="url" placeholder="https://images.unsplash.com/..." value={novaUrl} onChange={e => setNovaUrl(e.target.value)}
-              className="w-full bg-slate-50 border border-slate-200 rounded-[6px] px-3 h-9 text-form-input text-slate-700 outline-none focus:border-[#D47A55]" required />
+              className="w-full bg-white border border-gray-300 rounded-[6px] px-3 h-9 text-form-input text-slate-700 outline-none focus:border-[#D47A55] enabled:hover:border-gray-400" required />
           </div>
           <div className="space-y-1">
             <label className="block text-xs font-semibold text-slate-500">Descrição / Notas técnicas</label>
             <textarea rows={2} placeholder="Descreva materiais, paleta de cores ou marcenaria..." value={novaDesc} onChange={e => setNovaDesc(e.target.value)}
-              className="w-full bg-slate-50 border border-slate-200 rounded-xl px-3 py-2.5 text-form-input text-slate-700 outline-none focus:border-[#D47A55] resize-none" />
+              className="w-full bg-white border border-gray-300 rounded-xl px-3 py-2.5 text-form-input text-slate-700 outline-none focus:border-[#D47A55] resize-none enabled:hover:border-gray-400" />
           </div>
           <button type="submit" className="w-full py-2.5 bg-gradient-to-tr from-[#D47A55] to-[#C8643C] text-white font-black text-xs uppercase tracking-widest rounded-xl shadow-md active:scale-95 transition-all">
             Salvar na Biblioteca
@@ -194,7 +194,7 @@ export const OfficesBiblioteca: React.FC<OfficesBibliotecaProps> = ({ userId }) 
           <input
             type="text" placeholder="Buscar referência..."
             value={busca} onChange={e => setBusca(e.target.value)}
-            className="bg-white border border-slate-200 rounded-xl pl-9 pr-3 py-1.5 text-xs text-slate-700 outline-none focus:border-[#D47A55] w-48"
+            className="bg-white border border-gray-300 rounded-xl pl-9 pr-3 py-1.5 text-xs text-slate-700 outline-none focus:border-[#D47A55] w-48 enabled:hover:border-gray-400"
           />
         </div>
       </div>
@@ -275,7 +275,7 @@ export const OfficesBiblioteca: React.FC<OfficesBibliotecaProps> = ({ userId }) 
                 <span className="block text-xs text-slate-400 italic">Nenhum projeto cadastrado no banco.</span>
               ) : (
                 <select value={projetoVinculoId} onChange={e => setProjetoVinculoId(e.target.value)}
-                  className="w-full bg-slate-50 border border-slate-200 rounded-[6px] px-3 h-9 text-form-input text-slate-700 outline-none focus:border-[#D47A55]">
+                  className="w-full bg-white border border-gray-300 rounded-[6px] px-3 h-9 text-form-input text-slate-700 outline-none focus:border-[#D47A55] enabled:hover:border-gray-400">
                   {projetos.map(p => <option key={p.id} value={p.id}>{p.name}</option>)}
                 </select>
               )}

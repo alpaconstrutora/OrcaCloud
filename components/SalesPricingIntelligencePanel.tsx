@@ -57,7 +57,7 @@ const SalesPricingIntelligencePanel: React.FC<SalesPricingIntelligencePanelProps
                             id="sales-pricing-vgv"
                             value={config.target_vgv || ''}
                             onChange={v => setConfig({ ...config, target_vgv: v === '' ? 0 : Number(v) })}
-                            className="w-full h-9 pl-10 pr-3 bg-white border border-gray-200 rounded-[6px] text-sm font-medium focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500 outline-none transition-all"
+                            className="w-full h-9 pl-10 pr-3 bg-white border border-gray-300 rounded-[6px] text-sm font-medium focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500 outline-none transition-all enabled:hover:border-gray-400"
                             placeholder="0,00"
                         />
                     </div>

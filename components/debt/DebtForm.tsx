@@ -65,7 +65,7 @@ const Label = ({ children }: { children: React.ReactNode }) => (
     <label className="text-xs font-semibold text-slate-500">{children}</label>
 );
 
-const campo = 'w-full h-9 px-3 bg-white border border-gray-200 rounded-[6px] text-sm font-normal focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500 outline-none transition-all';
+const campo = 'w-full h-9 px-3 bg-white border border-gray-300 rounded-[6px] text-sm font-normal focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500 outline-none transition-all enabled:hover:border-gray-400';
 
 const Secao = ({ titulo, children }: { titulo: string; children: React.ReactNode }) => (
     <section className="space-y-3">
@@ -421,7 +421,7 @@ export default function DebtForm({ open, onClose, contract, draft, companies, su
 
                 <Secao titulo="Observações">
                     <textarea
-                        className="w-full min-h-[80px] px-3 py-2 bg-white border border-gray-200 rounded-[6px] text-sm font-normal focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500 outline-none transition-all"
+                        className="w-full min-h-[80px] px-3 py-2 bg-white border border-gray-300 rounded-[6px] text-sm font-normal focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500 outline-none transition-all enabled:hover:border-gray-400"
                         value={form.notes ?? ''}
                         onChange={e => set('notes', e.target.value)}
                     />

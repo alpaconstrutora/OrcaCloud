@@ -47,7 +47,7 @@ function renderTypeCell(
                     type="text"
                     value={editName}
                     onChange={e => setEditName(e.target.value)}
-                    className="w-full h-8 px-2 rounded-[6px] border border-gray-200 text-sm font-normal focus:ring-2 focus:ring-indigo-500/20 focus:border-indigo-500 outline-none transition-all"
+                    className="w-full h-8 px-2 rounded-[6px] border border-gray-300 text-sm font-normal focus:ring-2 focus:ring-indigo-500/20 focus:border-indigo-500 outline-none transition-all bg-white enabled:hover:border-gray-400"
                     onKeyDown={e => e.key === 'Enter' && handleUpdate(type.id)}
                 />
             ) : (
@@ -65,7 +65,7 @@ function renderTypeCell(
                 <select
                     value={editCategory}
                     onChange={e => setEditCategory(e.target.value as ContractTypeCategory)}
-                    className="h-8 px-2 rounded-[6px] border border-gray-200 text-sm font-normal bg-white focus:ring-2 focus:ring-indigo-500/20 focus:border-indigo-500 outline-none transition-all"
+                    className="h-8 px-2 rounded-[6px] border border-gray-300 text-sm font-normal bg-white focus:ring-2 focus:ring-indigo-500/20 focus:border-indigo-500 outline-none transition-all enabled:hover:border-gray-400"
                 >
                     {CATEGORIES.map(c => <option key={c} value={c}>{c}</option>)}
                 </select>
@@ -267,13 +267,13 @@ const ContractTypesSettings: React.FC = () => {
                             value={editName}
                             onChange={e => setEditName(e.target.value)}
                             placeholder="Nome do tipo de contrato..."
-                            className="flex-1 h-9 px-3 rounded-[6px] border border-gray-200 text-sm font-normal focus:ring-2 focus:ring-indigo-500/20 focus:border-indigo-500 outline-none transition-all"
+                            className="flex-1 h-9 px-3 rounded-[6px] border border-gray-300 text-sm font-normal focus:ring-2 focus:ring-indigo-500/20 focus:border-indigo-500 outline-none transition-all bg-white enabled:hover:border-gray-400"
                             onKeyDown={e => e.key === 'Enter' && handleAdd()}
                         />
                         <select
                             value={editCategory}
                             onChange={e => setEditCategory(e.target.value as ContractTypeCategory)}
-                            className="h-9 px-3 rounded-[6px] border border-gray-200 text-sm font-normal bg-white focus:ring-2 focus:ring-indigo-500/20 focus:border-indigo-500 outline-none transition-all"
+                            className="h-9 px-3 rounded-[6px] border border-gray-300 text-sm font-normal bg-white focus:ring-2 focus:ring-indigo-500/20 focus:border-indigo-500 outline-none transition-all enabled:hover:border-gray-400"
                         >
                             {CATEGORIES.map(c => <option key={c} value={c}>{c}</option>)}
                         </select>
@@ -293,7 +293,7 @@ const ContractTypesSettings: React.FC = () => {
                                     placeholder="Buscar tipo de contrato..."
                                     value={searchTerm}
                                     onChange={(e) => setSearchTerm(e.target.value)}
-                                    className="w-full h-9 pl-9 pr-4 bg-white border border-gray-200 rounded-[6px] text-sm font-medium focus:ring-2 focus:ring-indigo-500/20 focus:border-indigo-500 outline-none transition-all"
+                                    className="w-full h-9 pl-9 pr-4 bg-white border border-gray-300 rounded-[6px] text-sm font-medium focus:ring-2 focus:ring-indigo-500/20 focus:border-indigo-500 outline-none transition-all enabled:hover:border-gray-400"
                                 />
                             </div>
                             <div className="flex items-center h-9 bg-white px-1 rounded-[10px] border border-gray-100 gap-1 shrink-0">

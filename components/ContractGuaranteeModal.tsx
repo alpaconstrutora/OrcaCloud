@@ -120,7 +120,7 @@ const ContractGuaranteeModal: React.FC<ContractGuaranteeModalProps> = ({ isOpen,
                     <select
                         value={kind}
                         onChange={e => setKind(e.target.value as GuaranteeKind)}
-                        className="w-full px-3 h-9 bg-gray-50 border border-gray-100 rounded-[6px] text-sm font-medium focus:outline-none focus:ring-2 focus:ring-blue-500/10 focus:border-blue-500"
+                        className="w-full px-3 h-9 bg-white border border-gray-300 rounded-[6px] text-sm font-medium focus:outline-none focus:ring-2 focus:ring-blue-500/10 focus:border-blue-500 enabled:hover:border-gray-400"
                     >
                         {(Object.keys(KIND_LABELS) as GuaranteeKind[]).map(k => (
                             <option key={k} value={k}>{KIND_LABELS[k]}</option>
@@ -131,32 +131,32 @@ const ContractGuaranteeModal: React.FC<ContractGuaranteeModalProps> = ({ isOpen,
                     <div className="space-y-2">
                         <label className="text-xs font-semibold text-slate-500">Seguradora / Instituição</label>
                         <input type="text" value={insurer} onChange={e => setInsurer(e.target.value)}
-                            className="w-full px-3 h-9 bg-gray-50 border border-gray-100 rounded-[6px] text-sm font-medium focus:outline-none focus:ring-2 focus:ring-blue-500/10 focus:border-blue-500" />
+                            className="w-full px-3 h-9 bg-white border border-gray-300 rounded-[6px] text-sm font-medium focus:outline-none focus:ring-2 focus:ring-blue-500/10 focus:border-blue-500 enabled:hover:border-gray-400" />
                     </div>
                     <div className="space-y-2">
                         <label className="text-xs font-semibold text-slate-500">Nº da Apólice</label>
                         <input type="text" value={policyNumber} onChange={e => setPolicyNumber(e.target.value)}
-                            className="w-full px-3 h-9 bg-gray-50 border border-gray-100 rounded-[6px] text-sm font-medium focus:outline-none focus:ring-2 focus:ring-blue-500/10 focus:border-blue-500" />
+                            className="w-full px-3 h-9 bg-white border border-gray-300 rounded-[6px] text-sm font-medium focus:outline-none focus:ring-2 focus:ring-blue-500/10 focus:border-blue-500 enabled:hover:border-gray-400" />
                     </div>
                     <div className="space-y-2">
                         <label className="text-xs font-semibold text-slate-500">Limite de Cobertura (R$)</label>
                         <input type="text" placeholder="0,00" value={coverageLimit} onChange={e => setCoverageLimit(e.target.value)}
-                            className="w-full px-3 h-9 bg-gray-50 border border-gray-100 rounded-[6px] text-sm font-medium focus:outline-none focus:ring-2 focus:ring-blue-500/10 focus:border-blue-500" />
+                            className="w-full px-3 h-9 bg-white border border-gray-300 rounded-[6px] text-sm font-medium focus:outline-none focus:ring-2 focus:ring-blue-500/10 focus:border-blue-500 enabled:hover:border-gray-400" />
                     </div>
                     <div className="space-y-2">
                         <label className="text-xs font-semibold text-slate-500">Prêmio (R$)</label>
                         <input type="text" placeholder="0,00" value={premium} onChange={e => setPremium(e.target.value)}
-                            className="w-full px-3 h-9 bg-gray-50 border border-gray-100 rounded-[6px] text-sm font-medium focus:outline-none focus:ring-2 focus:ring-blue-500/10 focus:border-blue-500" />
+                            className="w-full px-3 h-9 bg-white border border-gray-300 rounded-[6px] text-sm font-medium focus:outline-none focus:ring-2 focus:ring-blue-500/10 focus:border-blue-500 enabled:hover:border-gray-400" />
                     </div>
                     <div className="space-y-2">
                         <label className="text-xs font-semibold text-slate-500">Vigência — Início</label>
                         <input type="date" value={validFrom} onChange={e => setValidFrom(e.target.value)}
-                            className="w-full px-3 h-9 bg-gray-50 border border-gray-100 rounded-[6px] text-sm font-medium focus:outline-none focus:ring-2 focus:ring-blue-500/10 focus:border-blue-500" />
+                            className="w-full px-3 h-9 bg-white border border-gray-300 rounded-[6px] text-sm font-medium focus:outline-none focus:ring-2 focus:ring-blue-500/10 focus:border-blue-500 enabled:hover:border-gray-400" />
                     </div>
                     <div className="space-y-2">
                         <label className="text-xs font-semibold text-slate-500">Vigência — Fim</label>
                         <input type="date" value={validUntil} onChange={e => setValidUntil(e.target.value)}
-                            className="w-full px-3 h-9 bg-gray-50 border border-gray-100 rounded-[6px] text-sm font-medium focus:outline-none focus:ring-2 focus:ring-blue-500/10 focus:border-blue-500" />
+                            className="w-full px-3 h-9 bg-white border border-gray-300 rounded-[6px] text-sm font-medium focus:outline-none focus:ring-2 focus:ring-blue-500/10 focus:border-blue-500 enabled:hover:border-gray-400" />
                     </div>
                 </div>
                 <div className="space-y-2">
@@ -164,7 +164,7 @@ const ContractGuaranteeModal: React.FC<ContractGuaranteeModalProps> = ({ isOpen,
                     <select
                         value={status}
                         onChange={e => setStatus(e.target.value as GuaranteeStatus)}
-                        className="w-full px-3 h-9 bg-gray-50 border border-gray-100 rounded-[6px] text-sm font-medium focus:outline-none focus:ring-2 focus:ring-blue-500/10 focus:border-blue-500"
+                        className="w-full px-3 h-9 bg-white border border-gray-300 rounded-[6px] text-sm font-medium focus:outline-none focus:ring-2 focus:ring-blue-500/10 focus:border-blue-500 enabled:hover:border-gray-400"
                     >
                         <option value="VIGENTE">Vigente</option>
                         <option value="VENCIDA">Vencida</option>
@@ -175,7 +175,7 @@ const ContractGuaranteeModal: React.FC<ContractGuaranteeModalProps> = ({ isOpen,
                 <div className="space-y-2">
                     <label className="text-xs font-semibold text-slate-500">Observações</label>
                     <textarea rows={3} value={notes} onChange={e => setNotes(e.target.value)}
-                        className="w-full px-3 py-2 bg-gray-50 border border-gray-100 rounded-[6px] text-sm font-medium focus:outline-none focus:ring-2 focus:ring-blue-500/10 focus:border-blue-500 resize-none" />
+                        className="w-full px-3 py-2 bg-white border border-gray-300 rounded-[6px] text-sm font-medium focus:outline-none focus:ring-2 focus:ring-blue-500/10 focus:border-blue-500 resize-none enabled:hover:border-gray-400" />
                 </div>
             </SheetPanel>
             <SheetFooter>

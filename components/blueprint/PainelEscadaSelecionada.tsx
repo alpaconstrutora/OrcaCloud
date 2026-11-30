@@ -105,7 +105,7 @@ export default function PainelEscadaSelecionada({ model, escada, onProps, onExcl
           value={escada.tipo}
           onChange={(e) => onProps({ tipo: e.target.value as TipoCirculacao })}
           aria-label="Escada ou rampa. Trocar não apaga a largura nem o alvo de espelho."
-          className="rounded-md border border-slate-300 px-2 py-1 text-xs font-normal text-slate-800"
+          className="rounded-md border border-gray-300 px-2 py-1 text-xs font-normal text-slate-800 bg-white enabled:hover:border-gray-400"
         >
           <option value="ESCADA">Escada</option>
           <option value="RAMPA">Rampa</option>
@@ -121,7 +121,7 @@ export default function PainelEscadaSelecionada({ model, escada, onProps, onExcl
           value={escada.ateLevelId ?? ''}
           onChange={(e) => onProps({ ateLevelId: e.target.value || null })}
           aria-label="Pavimento de chegada da escada (vazio = o próximo acima)"
-          className="rounded-md border border-slate-300 px-2 py-1 text-xs font-normal text-slate-800"
+          className="rounded-md border border-gray-300 px-2 py-1 text-xs font-normal text-slate-800 bg-white enabled:hover:border-gray-400"
         >
           <option value="">O próximo acima</option>
           {model.levels
@@ -174,7 +174,7 @@ export default function PainelEscadaSelecionada({ model, escada, onProps, onExcl
           onKeyDown={(e) => {
             if (e.key === 'Enter') (e.target as HTMLInputElement).blur();
           }}
-          className="w-32 rounded-md border border-slate-300 px-2 py-1 text-xs font-normal text-slate-800"
+          className="w-32 rounded-md border border-gray-300 px-2 py-1 text-xs font-normal text-slate-800 bg-white enabled:hover:border-gray-400"
         />
       </label>
 

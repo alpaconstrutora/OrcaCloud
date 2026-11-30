@@ -236,7 +236,7 @@ export default function PainelTrechoSelecionado({
               type="text"
               value={terminal.tipo}
               onChange={(e) => onTerminal({ tipo: e.target.value })}
-              className="mt-0.5 w-full rounded-md border border-slate-300 px-2 py-1 text-xs"
+              className="mt-0.5 w-full rounded-md border border-gray-300 px-2 py-1 text-xs bg-white enabled:hover:border-gray-400"
             />
           </label>
           <CampoMedida
@@ -289,7 +289,7 @@ export default function PainelTrechoSelecionado({
                   onTerminal({ tipoEletrico: (e.target.value || null) as TipoDePontoEletrico | null })
                 }
                 aria-label="Tipo do ponto elétrico"
-                className="mt-0.5 w-full rounded-md border border-slate-300 px-2 py-1 text-xs"
+                className="mt-0.5 w-full rounded-md border border-gray-300 px-2 py-1 text-xs bg-white enabled:hover:border-gray-400"
               >
                 <option value="">A classificar</option>
                 {TIPOS_DE_PONTO_ELETRICO.map((t) => (
@@ -316,7 +316,7 @@ export default function PainelTrechoSelecionado({
                     onTerminal({ tipoHidraulico: (e.target.value || null) as TipoDePontoHidraulico | null })
                   }
                   aria-label="Tipo do ponto hidráulico"
-                  className="mt-0.5 w-full rounded-md border border-slate-300 px-2 py-1 text-xs"
+                  className="mt-0.5 w-full rounded-md border border-gray-300 px-2 py-1 text-xs bg-white enabled:hover:border-gray-400"
                 >
                   <option value="">A classificar</option>
                   {tiposHidraulicosDa(terminal.disciplina).map((t) => (
@@ -336,7 +336,7 @@ export default function PainelTrechoSelecionado({
                     value={terminal.volumeL ?? ''}
                     onChange={(e) => onTerminal({ volumeL: e.target.value === '' ? null : Math.max(1, Math.round(Number(e.target.value))) })}
                     aria-label="Volume do reservatório em litros"
-                    className="mt-0.5 w-full rounded-md border border-slate-300 px-2 py-1 text-xs tabular-nums"
+                    className="mt-0.5 w-full rounded-md border border-gray-300 px-2 py-1 text-xs tabular-nums bg-white enabled:hover:border-gray-400"
                   />
                 </label>
               )}
@@ -356,7 +356,7 @@ export default function PainelTrechoSelecionado({
                       onTerminal({ volumeRtiL: e.target.value === '' || !(v > 0) ? null : terminal.volumeL != null ? Math.min(v, terminal.volumeL) : v });
                     }}
                     aria-label="Reserva técnica de incêndio na caixa, em litros"
-                    className="mt-0.5 w-full rounded-md border border-slate-300 px-2 py-1 text-xs tabular-nums"
+                    className="mt-0.5 w-full rounded-md border border-gray-300 px-2 py-1 text-xs tabular-nums bg-white enabled:hover:border-gray-400"
                   />
                 </label>
               )}
@@ -400,7 +400,7 @@ export default function PainelTrechoSelecionado({
                       value={terminal.papelReservatorio ?? 'SUPERIOR'}
                       onChange={(e) => onTerminal({ papelReservatorio: e.target.value === 'SUPERIOR' ? null : (e.target.value as 'INFERIOR') })}
                       aria-label="Papel do reservatório"
-                      className="mt-0.5 w-full rounded-md border border-slate-300 px-2 py-1 text-xs"
+                      className="mt-0.5 w-full rounded-md border border-gray-300 px-2 py-1 text-xs bg-white enabled:hover:border-gray-400"
                     >
                       <option value="SUPERIOR">Superior (distribui)</option>
                       <option value="INFERIOR">Inferior (recalcado)</option>
@@ -412,7 +412,7 @@ export default function PainelTrechoSelecionado({
                       value={terminal.formaReservatorio ?? 'PRISMA'}
                       onChange={(e) => onTerminal({ formaReservatorio: e.target.value === 'PRISMA' ? null : (e.target.value as 'CILINDRO') })}
                       aria-label="Forma do reservatório"
-                      className="mt-0.5 w-full rounded-md border border-slate-300 px-2 py-1 text-xs"
+                      className="mt-0.5 w-full rounded-md border border-gray-300 px-2 py-1 text-xs bg-white enabled:hover:border-gray-400"
                     >
                       <option value="PRISMA">Prismática</option>
                       <option value="CILINDRO">Cilíndrica</option>
@@ -440,7 +440,7 @@ export default function PainelTrechoSelecionado({
                     value={terminal.centralAlarmeId ?? ''}
                     onChange={(e) => onTerminal({ centralAlarmeId: e.target.value || null })}
                     aria-label="Central do laço"
-                    className={`mt-0.5 w-full rounded-md border px-2 py-1 text-xs ${terminal.centralAlarmeId ? 'border-slate-300' : 'border-red-300 text-red-700'}`}
+                    className={`mt-0.5 w-full rounded-md border px-2 py-1 text-xs ${terminal.centralAlarmeId ? 'border-gray-300' : 'border-red-300 text-red-700'} bg-white`}
                   >
                     <option value="">Fora do laço</option>
                     {(centraisDeAlarme ?? []).map((c) => (
@@ -465,7 +465,7 @@ export default function PainelTrechoSelecionado({
                       if (Number.isFinite(x) && x >= 1 && x <= 600) onTerminal({ autonomiaMin: x });
                     }}
                     aria-label="Autonomia da luminária de emergência (min)"
-                    className="mt-0.5 w-full rounded-md border border-slate-300 px-2 py-1 text-xs tabular-nums"
+                    className="mt-0.5 w-full rounded-md border border-gray-300 px-2 py-1 text-xs tabular-nums bg-white enabled:hover:border-gray-400"
                   />
                 </label>
               )}
@@ -520,7 +520,7 @@ export default function PainelTrechoSelecionado({
                     value={terminal.condensadoraId ?? ''}
                     onChange={(e) => onTerminal({ condensadoraId: e.target.value || null })}
                     aria-label="Condensadora desta evaporadora"
-                    className={`mt-0.5 w-full rounded-md border px-2 py-1 text-xs ${terminal.condensadoraId ? 'border-slate-300' : 'border-red-300 text-red-700'}`}
+                    className={`mt-0.5 w-full rounded-md border px-2 py-1 text-xs ${terminal.condensadoraId ? 'border-gray-300' : 'border-red-300 text-red-700'} bg-white`}
                   >
                     <option value="">{(condensadoras ?? []).length ? 'Sem sistema' : 'Sem condensadora no desenho'}</option>
                     {(condensadoras ?? []).filter((c) => c.id !== terminal.id).map((c) => (
@@ -537,7 +537,7 @@ export default function PainelTrechoSelecionado({
                       value={terminal.codigoPlaca ?? ''}
                       onChange={(e) => onTerminal({ codigoPlaca: e.target.value || null })}
                       aria-label="Código da placa"
-                      className="mt-0.5 w-full rounded-md border border-slate-300 px-2 py-1 text-xs"
+                      className="mt-0.5 w-full rounded-md border border-gray-300 px-2 py-1 text-xs bg-white enabled:hover:border-gray-400"
                     >
                       <option value="">A declarar</option>
                       {Object.entries(CATALOGO_DE_PLACAS).map(([cod, p]) => (
@@ -565,7 +565,7 @@ export default function PainelTrechoSelecionado({
                       value={terminal.agenteExtintor ?? ''}
                       onChange={(e) => onTerminal({ agenteExtintor: (e.target.value || null) as AgenteExtintor | null })}
                       aria-label="Agente do extintor"
-                      className="mt-0.5 w-full rounded-md border border-slate-300 px-2 py-1 text-xs"
+                      className="mt-0.5 w-full rounded-md border border-gray-300 px-2 py-1 text-xs bg-white enabled:hover:border-gray-400"
                     >
                       <option value="">A declarar</option>
                       {AGENTES_EXTINTORES.map((x) => (
@@ -586,7 +586,7 @@ export default function PainelTrechoSelecionado({
                         if (Number.isFinite(x) && x > 0) onTerminal({ cargaExtintorKg: x });
                       }}
                       aria-label="Carga do extintor"
-                      className="mt-0.5 w-full rounded-md border border-slate-300 px-2 py-1 text-xs tabular-nums"
+                      className="mt-0.5 w-full rounded-md border border-gray-300 px-2 py-1 text-xs tabular-nums bg-white enabled:hover:border-gray-400"
                     />
                   </label>
                   <label className="block">
@@ -604,7 +604,7 @@ export default function PainelTrechoSelecionado({
                       }}
                       aria-label="Capacidade extintora"
                       title='Como no extintor: "2-A:20-B:C" (A, B, C nessa ordem)'
-                      className="mt-0.5 w-full rounded-md border border-slate-300 px-2 py-1 text-xs"
+                      className="mt-0.5 w-full rounded-md border border-gray-300 px-2 py-1 text-xs bg-white enabled:hover:border-gray-400"
                     />
                   </label>
                 </div>
@@ -617,7 +617,7 @@ export default function PainelTrechoSelecionado({
                       value={terminal.fatorK ?? ''}
                       onChange={(e) => onTerminal({ fatorK: e.target.value === '' ? null : Number(e.target.value) })}
                       aria-label="Fator K do sprinkler"
-                      className="mt-0.5 w-full rounded-md border border-slate-300 px-2 py-1 text-xs"
+                      className="mt-0.5 w-full rounded-md border border-gray-300 px-2 py-1 text-xs bg-white enabled:hover:border-gray-400"
                     >
                       <option value="">Padrão ({FICHA_DO_PONTO_HIDRAULICO.SPRINKLER.fatorK})</option>
                       {FATORES_K_COMERCIAIS.filter((k) => k !== FICHA_DO_PONTO_HIDRAULICO.SPRINKLER.fatorK).map((k) => (
@@ -633,7 +633,7 @@ export default function PainelTrechoSelecionado({
                       value={terminal.posicaoSprinkler ?? 'PENDENTE'}
                       onChange={(e) => onTerminal({ posicaoSprinkler: e.target.value === 'PENDENTE' ? null : (e.target.value as PosicaoDoSprinkler) })}
                       aria-label="Posição do sprinkler"
-                      className="mt-0.5 w-full rounded-md border border-slate-300 px-2 py-1 text-xs"
+                      className="mt-0.5 w-full rounded-md border border-gray-300 px-2 py-1 text-xs bg-white enabled:hover:border-gray-400"
                     >
                       {POSICOES_DO_SPRINKLER.map((p) => (
                         <option key={p} value={p}>
@@ -670,7 +670,7 @@ export default function PainelTrechoSelecionado({
                   value={terminal.quadroId ?? ''}
                   onChange={(e) => onTerminal({ quadroId: e.target.value || null })}
                   aria-label="Quadro da entrada"
-                  className="mt-0.5 w-full rounded-md border border-slate-300 px-2 py-1 text-xs"
+                  className="mt-0.5 w-full rounded-md border border-gray-300 px-2 py-1 text-xs bg-white enabled:hover:border-gray-400"
                 >
                   <option value="">Sem quadro</option>
                   {(quadrosParaEntrada ?? []).map((q) => (
@@ -687,7 +687,7 @@ export default function PainelTrechoSelecionado({
                     value={terminal.unidadeId ?? ''}
                     onChange={(e) => onTerminal({ unidadeId: e.target.value || null })}
                     aria-label="Unidade medida"
-                    className="mt-0.5 w-full rounded-md border border-slate-300 px-2 py-1 text-xs"
+                    className="mt-0.5 w-full rounded-md border border-gray-300 px-2 py-1 text-xs bg-white enabled:hover:border-gray-400"
                   >
                     <option value="">— (medidor geral / serviço)</option>
                     {(unidadesParaMedidor ?? []).map((u) => (
@@ -711,7 +711,7 @@ export default function PainelTrechoSelecionado({
                 <select
                   value={terminal.circuitoId ?? ''}
                   onChange={(e) => onTerminal({ circuitoId: e.target.value || null })}
-                  className="mt-0.5 w-full rounded-md border border-slate-300 px-2 py-1 text-xs"
+                  className="mt-0.5 w-full rounded-md border border-gray-300 px-2 py-1 text-xs bg-white enabled:hover:border-gray-400"
                 >
                   <option value="">Sem circuito</option>
                   {circuitos.map((c) => (
@@ -755,7 +755,7 @@ export default function PainelTrechoSelecionado({
                     onTerminal({ potenciaW: e.target.value === '' ? null : Number(e.target.value) })
                   }
                   placeholder={UNIDADE_DE_POTENCIA}
-                  className="mt-0.5 w-full rounded-md border border-slate-300 px-2 py-1 text-xs"
+                  className="mt-0.5 w-full rounded-md border border-gray-300 px-2 py-1 text-xs bg-white enabled:hover:border-gray-400"
                 />
                 {/* ⚠️ Vazio é DIFERENTE de zero, e a frase existe para isso: em
                     branco o ponto entra na contagem e não na carga, e o quadro
@@ -776,7 +776,7 @@ export default function PainelTrechoSelecionado({
                     value={terminal.interruptor ?? 'UMA_SECAO'}
                     onChange={(e) => onTerminal({ interruptor: e.target.value as TipoDeInterruptor })}
                     aria-label="Variante do interruptor"
-                    className="mt-0.5 w-full rounded-md border border-slate-300 px-2 py-1 text-xs"
+                    className="mt-0.5 w-full rounded-md border border-gray-300 px-2 py-1 text-xs bg-white enabled:hover:border-gray-400"
                   >
                     {TIPOS_DE_INTERRUPTOR.map((v) => (
                       <option key={v} value={v}>
@@ -800,7 +800,7 @@ export default function PainelTrechoSelecionado({
                   onChange={(e) => onTerminal({ comando: e.target.value || null })}
                   placeholder="a"
                   aria-label="Letra do comando"
-                  className="mt-0.5 w-full rounded-md border border-slate-300 px-2 py-1 text-xs"
+                  className="mt-0.5 w-full rounded-md border border-gray-300 px-2 py-1 text-xs bg-white enabled:hover:border-gray-400"
                 />
                 <span className="mt-0.5 block text-[10px] text-slate-500">
                   {terminal.tipoEletrico === 'INTERRUPTOR' && secoesDoInterruptor(terminal) > 1 ? (
@@ -846,7 +846,7 @@ export default function PainelTrechoSelecionado({
               value={terminal.itemCode ?? ''}
               onChange={(e) => onTerminal({ itemCode: e.target.value })}
               placeholder="ex.: 91953"
-              className="mt-0.5 w-full rounded-md border border-slate-300 px-2 py-1 text-xs"
+              className="mt-0.5 w-full rounded-md border border-gray-300 px-2 py-1 text-xs bg-white enabled:hover:border-gray-400"
             />
           </label>
         </div>
@@ -906,7 +906,7 @@ export default function PainelTrechoSelecionado({
           <select
             value={trecho.disciplina}
             onChange={(e) => onTrecho({ disciplina: e.target.value as DisciplinaDeRede })}
-            className="mt-0.5 w-full rounded-md border border-slate-300 px-2 py-1 text-xs"
+            className="mt-0.5 w-full rounded-md border border-gray-300 px-2 py-1 text-xs bg-white enabled:hover:border-gray-400"
           >
             {DISCIPLINAS.map((d) => (
               <option key={d} value={d}>
@@ -927,7 +927,7 @@ export default function PainelTrechoSelecionado({
               disabled={trecho.material === 'DUTO_FLEXIVEL'}
               title={trecho.material === 'DUTO_FLEXIVEL' ? 'duto flexível é sempre redondo — troque o material para fazer retangular' : undefined}
               aria-label="Seção do duto"
-              className="mt-0.5 w-full rounded-md border border-slate-300 px-2 py-1 text-xs disabled:cursor-not-allowed disabled:opacity-50"
+              className="mt-0.5 w-full rounded-md border border-gray-300 px-2 py-1 text-xs disabled:cursor-not-allowed disabled:opacity-50 bg-white enabled:hover:border-gray-400 disabled:bg-gray-50"
             >
               <option value="REDONDA">Redonda</option>
               <option value="RETANGULAR">Retangular</option>
@@ -991,7 +991,7 @@ export default function PainelTrechoSelecionado({
               value={trecho.material ?? ''}
               onChange={(e) => onTrecho({ material: (e.target.value || null) as MaterialDeTubo | null })}
               aria-label="Material do tubo"
-              className="mt-0.5 w-full rounded-md border border-slate-300 px-2 py-1 text-xs"
+              className="mt-0.5 w-full rounded-md border border-gray-300 px-2 py-1 text-xs bg-white enabled:hover:border-gray-400"
             >
               {/* E7.1: o duto tem materiais mas NÃO tem padrão (dar um mudaria a chave de quantitativo dos dutos existentes). */}
               <option value="">{materialPadraoDaDisciplina(trecho.disciplina) ? `Padrão da rede (${FICHA_DO_MATERIAL[materialPadraoDaDisciplina(trecho.disciplina)!].rotulo})` : 'Não declarado'}</option>
@@ -1133,7 +1133,7 @@ export default function PainelTrechoSelecionado({
             value={trecho.itemCode ?? ''}
             onChange={(e) => onTrecho({ itemCode: e.target.value })}
             placeholder="ex.: 91834"
-            className="mt-0.5 w-full rounded-md border border-slate-300 px-2 py-1 text-xs"
+            className="mt-0.5 w-full rounded-md border border-gray-300 px-2 py-1 text-xs bg-white enabled:hover:border-gray-400"
           />
         </label>
 
@@ -1144,7 +1144,7 @@ export default function PainelTrechoSelecionado({
             value={trecho.rotulo ?? ''}
             onChange={(e) => onTrecho({ rotulo: e.target.value })}
             placeholder="ex.: AF-1, Coluna 3"
-            className="mt-0.5 w-full rounded-md border border-slate-300 px-2 py-1 text-xs"
+            className="mt-0.5 w-full rounded-md border border-gray-300 px-2 py-1 text-xs bg-white enabled:hover:border-gray-400"
           />
         </label>
       </div>

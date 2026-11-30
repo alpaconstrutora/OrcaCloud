@@ -401,7 +401,7 @@ const DiaryProjectsList: React.FC<DiaryProjectsListProps> = ({
                                 placeholder="Buscar por diário, obra vinculada ou código..."
                                 value={searchTerm}
                                 onChange={(e) => setSearchTerm(e.target.value)}
-                                className="w-full h-9 pl-9 pr-4 bg-white border border-gray-200 rounded-[6px] text-sm font-medium focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500 outline-none transition-all"
+                                className="w-full h-9 pl-9 pr-4 bg-white border border-gray-300 rounded-[6px] text-sm font-medium focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500 outline-none transition-all enabled:hover:border-gray-400"
                             />
                         </div>
 
@@ -409,7 +409,7 @@ const DiaryProjectsList: React.FC<DiaryProjectsListProps> = ({
                         <select
                             value={situacaoFilter}
                             onChange={(e) => setSituacaoFilter(e.target.value as 'all' | Situacao)}
-                            className="h-9 pl-3 pr-8 bg-gray-50 border border-gray-200 rounded-[6px] text-sm font-medium focus:outline-none focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500 transition-all cursor-pointer shrink-0"
+                            className="h-9 pl-3 pr-8 bg-white border border-gray-300 rounded-[6px] text-sm font-medium focus:outline-none focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500 transition-all cursor-pointer shrink-0 enabled:hover:border-gray-400"
                         >
                             <option value="all">Todas as situações</option>
                             <option value="Em dia">Em dia</option>

@@ -16,7 +16,7 @@ import { ASSET_CATEGORIES, ASSET_CATEGORY_LABELS } from '../../utils/assetToStoc
 import type { AssetCategory } from '../../types/assets';
 import type { StockBalance, StockItem, Warehouse } from '../../types/inventory';
 
-const inputCls = 'w-full h-9 px-3 bg-white border border-gray-200 rounded-[6px] text-sm font-normal outline-none focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500 transition-all disabled:opacity-50';
+const inputCls = 'w-full h-9 px-3 bg-white border border-gray-300 rounded-[6px] text-sm font-normal outline-none focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500 transition-all disabled:opacity-50 enabled:hover:border-gray-400';
 
 const Campo: React.FC<{ label: string; htmlFor: string; ajuda?: string; children: React.ReactNode }> = ({ label, htmlFor, ajuda, children }) => (
     <div className="space-y-1.5">

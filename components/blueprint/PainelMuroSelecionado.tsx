@@ -46,7 +46,7 @@ export function lugarParaPortao(muro: Pick<Muro, 'pontos' | 'portoes'>, larguraM
 
 export default function PainelMuroSelecionado({ model, muro: mu, onProps, onExcluir }: Props) {
   if (!mu) return null;
-  const campo = 'rounded-md border border-slate-300 px-2 py-1 text-xs font-normal text-slate-800';
+  const campo = 'rounded-md border border-gray-300 px-2 py-1 text-xs font-normal text-slate-800 bg-white enabled:hover:border-gray-400';
   const L = comprimentoDoMuro(mu);
   const a = areasDoMuro(model, mu);
   const noTerreno = !!mu.cotasDaBaseMm;

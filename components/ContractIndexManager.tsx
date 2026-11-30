@@ -173,13 +173,13 @@ const ContractIndexManager: React.FC = () => {
                     <div>
                         <label className="block text-xs font-semibold text-slate-500 mb-1.5">Mês de referência</label>
                         <input type="month" value={newMonth} onChange={e => setNewMonth(e.target.value)}
-                            className="h-9 rounded-[6px] border border-gray-200 bg-white px-3 text-sm text-gray-900 focus:outline-none focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500 transition-all" />
+                            className="h-9 rounded-[6px] border border-gray-300 bg-white px-3 text-sm text-gray-900 focus:outline-none focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500 transition-all enabled:hover:border-gray-400" />
                     </div>
                     <div className="flex-1">
                         <label className="block text-xs font-semibold text-slate-500 mb-1.5">Valor do índice</label>
                         <input type="number" step="0.0001" min="0" value={newValue} onChange={e => setNewValue(e.target.value)}
                             placeholder="ex: 3326.33"
-                            className="w-full h-9 rounded-[6px] border border-gray-200 bg-white px-3 text-sm text-gray-900 focus:outline-none focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500 transition-all" />
+                            className="w-full h-9 rounded-[6px] border border-gray-300 bg-white px-3 text-sm text-gray-900 focus:outline-none focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500 transition-all enabled:hover:border-gray-400" />
                     </div>
                     <button
                         onClick={handleAdd}

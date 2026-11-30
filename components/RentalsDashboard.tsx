@@ -95,7 +95,7 @@ export function RentalsDashboard({ selectedBuildingId, organizationId: propOrgan
           <select
             value={periodMonths}
             onChange={(e) => setPeriodMonths(Number(e.target.value))}
-            className="h-9 pl-3 pr-8 bg-gray-50 border border-gray-200 rounded-[6px] text-sm font-medium focus:outline-none focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500 transition-all cursor-pointer"
+            className="h-9 pl-3 pr-8 bg-white border border-gray-300 rounded-[6px] text-sm font-medium focus:outline-none focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500 transition-all cursor-pointer enabled:hover:border-gray-400"
           >
             <option value={6}>6 meses</option>
             <option value={12}>12 meses</option>

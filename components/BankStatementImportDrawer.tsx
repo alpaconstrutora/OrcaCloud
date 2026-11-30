@@ -111,7 +111,7 @@ export default function BankStatementImportDrawer({
                             <select
                                 value={selectedAccountId || ''}
                                 onChange={(e) => onSelectAccount(e.target.value)}
-                                className="h-10 px-3 bg-gray-50 border border-gray-200 rounded-[6px] text-sm text-gray-900 focus:outline-none focus:ring-2 focus:ring-blue-500/20"
+                                className="h-10 px-3 bg-white border border-gray-300 rounded-[6px] text-sm text-gray-900 focus:outline-none focus:ring-2 focus:ring-blue-500/20 enabled:hover:border-gray-400"
                             >
                                 <option value="">Selecione uma conta...</option>
                                 {accounts.map(acc => (
@@ -125,7 +125,7 @@ export default function BankStatementImportDrawer({
                                 <select
                                     value={year}
                                     onChange={(e) => onSelectCompetencia(e.target.value, month || '01')}
-                                    className="h-10 flex-1 px-3 bg-gray-50 border border-gray-200 rounded-[6px] text-sm text-gray-900 focus:outline-none focus:ring-2 focus:ring-blue-500/20"
+                                    className="h-10 flex-1 px-3 bg-white border border-gray-300 rounded-[6px] text-sm text-gray-900 focus:outline-none focus:ring-2 focus:ring-blue-500/20 enabled:hover:border-gray-400"
                                 >
                                     <option value="">Ano</option>
                                     {Array.from({ length: 30 }, (_, i) => new Date().getFullYear() - 25 + i).map(y => (
@@ -135,7 +135,7 @@ export default function BankStatementImportDrawer({
                                 <select
                                     value={month}
                                     onChange={(e) => onSelectCompetencia(year || String(new Date().getFullYear()), e.target.value)}
-                                    className="h-10 flex-1 px-3 bg-gray-50 border border-gray-200 rounded-[6px] text-sm text-gray-900 focus:outline-none focus:ring-2 focus:ring-blue-500/20"
+                                    className="h-10 flex-1 px-3 bg-white border border-gray-300 rounded-[6px] text-sm text-gray-900 focus:outline-none focus:ring-2 focus:ring-blue-500/20 enabled:hover:border-gray-400"
                                 >
                                     <option value="">Mês</option>
                                     {['jan', 'fev', 'mar', 'abr', 'mai', 'jun', 'jul', 'ago', 'set', 'out', 'nov', 'dez'].map((m, i) => (

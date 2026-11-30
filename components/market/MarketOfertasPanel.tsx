@@ -49,7 +49,7 @@ export default function MarketOfertasPanel({
             value={busca}
             onChange={(e) => onBusca(e.target.value)}
             placeholder="🔍 Buscar por endereço, tipo, fonte..."
-            className="w-full h-9 px-3 bg-slate-50 border border-slate-200 rounded-[6px] text-xs font-semibold text-slate-700 focus:outline-none focus:ring-1 focus:ring-slate-500"
+            className="w-full h-9 px-3 bg-white border border-gray-300 rounded-[6px] text-xs font-semibold text-slate-700 focus:outline-none focus:ring-1 focus:ring-slate-500 enabled:hover:border-gray-400"
           />
           <div className="flex gap-2">
             <div className="flex-1">{filtroFonte}</div>

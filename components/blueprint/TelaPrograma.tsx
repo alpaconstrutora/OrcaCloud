@@ -221,7 +221,7 @@ export default function TelaPrograma({ programa, onChange, carregando = false, a
               aria-label="Nome do programa"
               onBlur={(e) => e.target.value.trim() && e.target.value.trim() !== programa.nome && onChange({ ...programa, nome: e.target.value.trim() })}
               onKeyDown={(e) => e.key === 'Enter' && (e.target as HTMLInputElement).blur()}
-              className="h-8 w-64 rounded-[6px] border border-slate-300 px-2 text-sm font-semibold text-gray-900"
+              className="h-8 w-64 rounded-[6px] border border-gray-300 px-2 text-sm font-semibold text-gray-900 bg-white enabled:hover:border-gray-400"
             />
           </label>
           <label className="flex items-center gap-2 text-xs text-slate-600">
@@ -240,7 +240,7 @@ export default function TelaPrograma({ programa, onChange, carregando = false, a
                 else e.target.value = String(programa.circulacaoMaxPct);
               }}
               onKeyDown={(e) => e.key === 'Enter' && (e.target as HTMLInputElement).blur()}
-              className="h-8 w-20 rounded-[6px] border border-slate-300 px-2 text-right text-sm tabular-nums"
+              className="h-8 w-20 rounded-[6px] border border-gray-300 px-2 text-right text-sm tabular-nums bg-white enabled:hover:border-gray-400"
             />
           </label>
           <label className="flex items-center gap-2 text-xs text-slate-600" title="Percurso de qualquer ambiente até a porta de saída, pelo grafo espacial (vazio = não confere)">
@@ -261,12 +261,12 @@ export default function TelaPrograma({ programa, onChange, carregando = false, a
                 } else e.target.value = programa.percursoMaxM == null ? '' : String(programa.percursoMaxM);
               }}
               onKeyDown={(e) => e.key === 'Enter' && (e.target as HTMLInputElement).blur()}
-              className="h-8 w-20 rounded-[6px] border border-slate-300 px-2 text-right text-sm tabular-nums"
+              className="h-8 w-20 rounded-[6px] border border-gray-300 px-2 text-right text-sm tabular-nums bg-white enabled:hover:border-gray-400"
             />
           </label>
           <span className="ml-auto flex items-center gap-2 text-xs text-slate-600">
             Começar de uma semente
-            <select value={tipologia} onChange={(e) => setTipologia(e.target.value as TipologiaSemente)} aria-label="Tipologia da semente" className="h-8 rounded-[6px] border border-slate-300 bg-white px-2 text-sm">
+            <select value={tipologia} onChange={(e) => setTipologia(e.target.value as TipologiaSemente)} aria-label="Tipologia da semente" className="h-8 rounded-[6px] border border-gray-300 bg-white px-2 text-sm enabled:hover:border-gray-400">
               {TIPOLOGIAS_SEMENTE.map((t) => (
                 <option key={t} value={t}>{ROTULO_DA_TIPOLOGIA[t]}</option>
               ))}
@@ -314,7 +314,7 @@ export default function TelaPrograma({ programa, onChange, carregando = false, a
           toolbarTop={<TabsBar tabs={abas} value={aba} onChange={(id) => setAba(id as Aba)} bare />}
           toolbarRight={
             <div className="flex items-center gap-2">
-              <select value={usoNovo} onChange={(e) => setUsoNovo(e.target.value as UsoDoAmbiente)} aria-label="Uso do novo item" className="h-9 rounded-[6px] border border-slate-300 bg-white px-2 text-sm">
+              <select value={usoNovo} onChange={(e) => setUsoNovo(e.target.value as UsoDoAmbiente)} aria-label="Uso do novo item" className="h-9 rounded-[6px] border border-gray-300 bg-white px-2 text-sm enabled:hover:border-gray-400">
                 {USOS_DO_AMBIENTE.map((u) => (
                   <option key={u} value={u}>{FICHA_DO_USO[u].rotulo}</option>
                 ))}

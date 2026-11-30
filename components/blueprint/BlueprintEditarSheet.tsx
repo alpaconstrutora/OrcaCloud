@@ -22,7 +22,7 @@ import type { Empreendimento } from '../../types/empreendimento';
 
 const ROTULO = 'text-xs font-semibold text-slate-500';
 const CAMPO =
-  'w-full h-9 px-3 bg-white border border-gray-200 rounded-[6px] text-sm text-gray-900 placeholder:text-gray-400 focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500 outline-none transition-all disabled:bg-gray-50 disabled:cursor-not-allowed';
+  'w-full h-9 px-3 bg-white border border-gray-300 rounded-[6px] text-sm text-gray-900 placeholder:text-gray-400 focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500 outline-none transition-all disabled:bg-gray-50 disabled:cursor-not-allowed enabled:hover:border-gray-400';
 
 type EmpreendimentoDaLista = Pick<Empreendimento, 'id' | 'name' | 'organization_id' | 'blueprint_study_id'>;
 

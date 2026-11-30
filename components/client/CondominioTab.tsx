@@ -644,7 +644,7 @@ export const PainelFinanceiro: React.FC<{
                     id="portal-competencia"
                     value={atual}
                     onChange={e => setEscolhida(e.target.value)}
-                    className="h-9 px-3 bg-gray-50 border border-gray-200 rounded-[6px] text-sm font-medium focus:outline-none focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500 transition-all"
+                    className="h-9 px-3 bg-white border border-gray-300 rounded-[6px] text-sm font-medium focus:outline-none focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500 transition-all enabled:hover:border-gray-400"
                 >
                     {competencias.map(c => <option key={c} value={c}>{competencia(c)}</option>)}
                 </select>

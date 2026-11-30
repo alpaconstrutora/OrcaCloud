@@ -23,7 +23,7 @@ interface Props {
 }
 
 const label = 'text-xs font-semibold text-slate-500';
-const field = 'w-full h-9 px-3 bg-white border border-gray-200 rounded-[6px] text-sm text-gray-900 placeholder:text-gray-400 outline-none focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500 disabled:opacity-50';
+const field = 'w-full h-9 px-3 bg-white border border-gray-300 rounded-[6px] text-sm text-gray-900 placeholder:text-gray-400 outline-none focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500 disabled:opacity-50 enabled:hover:border-gray-400';
 
 const InformarSaldoBancoSheet: React.FC<Props> = ({ open, conta, dataSugerida, atual, onClose, onSalvar }) => {
     const [data, setData] = useState(dataSugerida);
@@ -84,13 +84,13 @@ const InformarSaldoBancoSheet: React.FC<Props> = ({ open, conta, dataSugerida, a
                     <div className="space-y-1.5">
                         <label htmlFor="saldo-banco-data" className={label}>Data do saldo</label>
                         <input id="saldo-banco-data" type="date" value={data} max={hoje}
-                            onChange={e => setData(e.target.value)} disabled={salvando} className={field} />
+                            onChange={e => setData(e.target.value)} disabled={salvando} className={`${field} disabled:bg-gray-50`} />
                     </div>
                     <div className="space-y-1.5">
                         <label htmlFor="saldo-banco-valor" className={label}>Saldo no extrato</label>
                         <MoneyCentsInput id="saldo-banco-valor" permitirNegativo autoFocus value={saldo} onChange={setSaldo}
                             onKeyDown={e => { if (e.key === 'Enter') { e.preventDefault(); void salvar(); } }}
-                            disabled={salvando} className={`${field} text-right tabular-nums`} />
+                            disabled={salvando} className={`${field} text-right tabular-nums disabled:bg-gray-50`} />
                         <p className="text-xs text-gray-500">Só os números; um “-” deixa negativo.</p>
                     </div>
                 </div>

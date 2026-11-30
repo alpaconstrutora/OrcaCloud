@@ -91,7 +91,7 @@ export default function TelaChavesDeApi({ tokens, carregando, indisponivel, nome
     }
   }
 
-  const campo = 'h-9 rounded-[6px] border border-slate-300 bg-white px-2 text-sm text-slate-800';
+  const campo = 'h-9 rounded-[6px] border border-gray-300 bg-white px-2 text-sm text-slate-800 enabled:hover:border-gray-400';
 
   return (
     <div className="space-y-4" data-testid="tela-chaves-de-api">

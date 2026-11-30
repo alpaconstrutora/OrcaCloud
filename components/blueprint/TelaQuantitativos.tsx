@@ -180,7 +180,7 @@ export default function TelaQuantitativos({ model, quant, armadura, revisao, ofi
         value={pavimentoFiltro}
         onChange={(e) => setPavimentoFiltro(e.target.value)}
         aria-label="Filtrar por pavimento"
-        className="h-9 rounded-[6px] border border-gray-200 bg-white px-2 text-sm text-gray-700"
+        className="h-9 rounded-[6px] border border-gray-300 bg-white px-2 text-sm text-gray-700 enabled:hover:border-gray-400"
       >
         <option value="">Todos os pavimentos</option>
         {pavimentos.map((p) => (
@@ -680,7 +680,7 @@ export default function TelaQuantitativos({ model, quant, armadura, revisao, ofi
                     value={disciplinaFiltro}
                     onChange={(e) => setDisciplinaFiltro(e.target.value as '' | DisciplinaDeRede)}
                     aria-label="Filtrar por disciplina"
-                    className="h-9 rounded-[6px] border border-gray-200 bg-white px-2 text-sm text-gray-700"
+                    className="h-9 rounded-[6px] border border-gray-300 bg-white px-2 text-sm text-gray-700 enabled:hover:border-gray-400"
                   >
                     <option value="">Todas as disciplinas</option>
                     {disciplinasPresentes.map((d) => (

@@ -24,7 +24,7 @@ interface Props {
   resultado: string | null;
 }
 
-const campo = 'rounded-md border border-slate-300 bg-white px-2 py-1 text-xs font-normal text-slate-800';
+const campo = 'rounded-md border border-gray-300 bg-white px-2 py-1 text-xs font-normal text-slate-800 enabled:hover:border-gray-400';
 
 /** Os lados da quadra, para escolher qual dá para a via. */
 function ladosDaQuadra(q: Quadra): { indice: number; rotulo: string }[] {

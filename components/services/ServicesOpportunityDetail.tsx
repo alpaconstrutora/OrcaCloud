@@ -624,14 +624,14 @@ const ServicesOpportunityDetail: React.FC<Props> = ({ opportunityId, organizatio
             onChange={e => setNewTaskTitle(e.target.value)}
             onKeyDown={e => { if (e.key === 'Enter') { e.preventDefault(); handleAddTask(); } }}
             placeholder="Nova tarefa (ex: Ligar para o cliente)…"
-            className="flex-1 rounded-lg border border-gray-200 dark:border-gray-600 bg-white dark:bg-gray-700 px-3 py-1.5 text-sm text-gray-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-blue-500"
+            className="flex-1 rounded-lg border border-gray-300 dark:border-gray-600 bg-white dark:bg-gray-700 px-3 py-1.5 text-sm text-gray-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-blue-500 enabled:hover:border-gray-400"
           />
           <input
             type="date"
             value={newTaskDue}
             onChange={e => setNewTaskDue(e.target.value)}
             title="Vencimento (opcional)"
-            className="rounded-lg border border-gray-200 dark:border-gray-600 bg-white dark:bg-gray-700 px-2 py-1.5 text-sm text-gray-600 dark:text-gray-300 focus:outline-none focus:ring-2 focus:ring-blue-500"
+            className="rounded-lg border border-gray-300 dark:border-gray-600 bg-white dark:bg-gray-700 px-2 py-1.5 text-sm text-gray-600 dark:text-gray-300 focus:outline-none focus:ring-2 focus:ring-blue-500 enabled:hover:border-gray-400"
           />
           <Button size="sm" onClick={handleAddTask} disabled={!newTaskTitle.trim()}>
             <Plus size={14} /> Add
@@ -668,7 +668,7 @@ const ServicesOpportunityDetail: React.FC<Props> = ({ opportunityId, organizatio
             <div>
               <label className="block text-xs font-semibold text-slate-500 mb-1">Motivo da perda *</label>
               <textarea
-                className="w-full rounded-lg border border-gray-300 dark:border-gray-600 bg-white dark:bg-gray-700 px-3 py-2 text-sm text-gray-900 dark:text-white"
+                className="w-full rounded-lg border border-gray-300 dark:border-gray-600 bg-white dark:bg-gray-700 px-3 py-2 text-sm text-gray-900 dark:text-white enabled:hover:border-gray-400"
                 rows={3}
                 value={lostReason}
                 onChange={e => setLostReason(e.target.value)}
@@ -732,7 +732,7 @@ const ServicesOpportunityDetail: React.FC<Props> = ({ opportunityId, organizatio
               <input
                 type="email"
                 autoFocus
-                className="w-full rounded-[6px] border border-gray-300 dark:border-gray-600 bg-white dark:bg-gray-700 px-3 h-9 text-sm text-gray-900 dark:text-white"
+                className="w-full rounded-[6px] border border-gray-300 dark:border-gray-600 bg-white dark:bg-gray-700 px-3 h-9 text-sm text-gray-900 dark:text-white enabled:hover:border-gray-400"
                 value={requestEmail}
                 onChange={e => setRequestEmail(e.target.value)}
                 placeholder="orcamento@empresa.com.br"

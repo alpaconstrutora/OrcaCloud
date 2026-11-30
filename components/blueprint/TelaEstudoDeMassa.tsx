@@ -145,7 +145,7 @@ function Vazio({ icone, titulo, texto, acao }: { icone: React.ReactElement<{ cla
 
 export default function TelaEstudoDeMassa({ medida: r, hipoteses: h, onHipoteses, onSelecionarBloco, onDesenharBloco, produto: pr = null, onAbrirProduto, onLancarNucleo, financeiro: fi = null, envio, insolacao: sol = null, origemDoSol, onAbrirEntorno }: Props) {
   const l = r.legal;
-  const campo = 'h-9 rounded-[6px] border border-gray-200 bg-white px-2 text-sm font-normal text-gray-800';
+  const campo = 'h-9 rounded-[6px] border border-gray-300 bg-white px-2 text-sm font-normal text-gray-800 enabled:hover:border-gray-400';
   const [aba, setAba] = usePersistedState<AbaDaMassa>('blueprint:massa:aba', 'LEI');
   // O que o navegador guardou pode ser de uma versão com outras abas.
   const abaValida: AbaDaMassa = ABAS_DA_MASSA.some((a) => a.id === aba) ? aba : 'LEI';
@@ -549,7 +549,7 @@ export default function TelaEstudoDeMassa({ medida: r, hipoteses: h, onHipoteses
               <div className="flex items-end gap-3">
                 <div className="flex-1 space-y-1.5">
                   <label htmlFor="massa-empreendimento" className="text-xs font-semibold text-slate-500">Empreendimento</label>
-                  <select id="massa-empreendimento" value={envio.alvo} onChange={(e) => envio.onAlvo(e.target.value)} className="h-9 w-full rounded-[6px] border border-gray-200 bg-white px-2 text-sm font-normal text-gray-800">
+                  <select id="massa-empreendimento" value={envio.alvo} onChange={(e) => envio.onAlvo(e.target.value)} className="h-9 w-full rounded-[6px] border border-gray-300 bg-white px-2 text-sm font-normal text-gray-800 enabled:hover:border-gray-400">
                     <option value="">Escolha o empreendimento…</option>
                     {envio.empreendimentos.map((e) => (
                       <option key={e.id} value={e.id}>{e.name}</option>

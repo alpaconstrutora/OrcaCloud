@@ -11,7 +11,7 @@ import { Sheet, SheetHeader, SheetTitle, SheetDescription, SheetPanel, SheetFoot
 import { emailCaptureService, ROTULO_MODO, AJUDA_MODO, MODOS_OFERECIDOS, type ContaCaptura, type ModoCaptura } from '../../services/emailCaptureService';
 
 const ROTULO = 'text-xs font-semibold text-slate-500';
-const CAMPO = 'w-full px-3 h-9 bg-gray-50 border border-gray-100 rounded-[6px] text-sm text-gray-900 focus:bg-white focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500 outline-none transition-all disabled:opacity-60';
+const CAMPO = 'w-full px-3 h-9 bg-white border border-gray-300 rounded-[6px] text-sm text-gray-900 focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500 outline-none transition-all disabled:opacity-60 enabled:hover:border-gray-400';
 
 interface Props {
     open: boolean;
@@ -96,7 +96,7 @@ const EmailCaptureAccountSheet: React.FC<Props> = ({ open, onClose, organization
                                 <Mail className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-gray-400" />
                                 <input id="ecap-usuario" type="email" autoComplete="off" value={usuario}
                                     onChange={e => setUsuario(e.target.value)} disabled={!!reconectar}
-                                    placeholder="financeiro@gmail.com" className={`${CAMPO} pl-9`} />
+                                    placeholder="financeiro@gmail.com" className={`${CAMPO} pl-9 disabled:bg-gray-50`} />
                             </div>
                         </div>
                         <div className="space-y-1.5">

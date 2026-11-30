@@ -18,7 +18,7 @@ import type { Material } from '../../utils/blueprintMateriais';
 
 export const ROTULO_DA_FUNCAO_DE_CAMADA: Record<FuncaoCamada, string> = { ESTRUTURAL: 'Estrutural', VEDACAO: 'Vedação', REVESTIMENTO: 'Revestimento', ISOLAMENTO: 'Isolamento', ACABAMENTO: 'Acabamento', CAMARA_AR: 'Câmara de ar' };
 
-const campo = 'h-7 rounded-[6px] border border-slate-300 bg-white px-1.5 text-xs text-slate-800';
+const campo = 'h-7 rounded-[6px] border border-gray-300 bg-white px-1.5 text-xs text-slate-800 enabled:hover:border-gray-400';
 
 export default function EditorDeCamadas({ chave, camadas, rotuloDaOrdem, onMudar, onEscolherMaterial, materiais }: {
   chave: string;

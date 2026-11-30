@@ -537,7 +537,7 @@ const SupplierDashboard: React.FC<SupplierDashboardProps> = ({
                                     placeholder="Buscar materiais..."
                                     value={searchNegotiations}
                                     onChange={(e) => setSearchNegotiations(e.target.value)}
-                                    className="w-full h-9 pl-9 pr-4 bg-white border border-gray-200 rounded-[6px] text-sm font-medium focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500 outline-none transition-all"
+                                    className="w-full h-9 pl-9 pr-4 bg-white border border-gray-300 rounded-[6px] text-sm font-medium focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500 outline-none transition-all enabled:hover:border-gray-400"
                                 />
                             </div>
                             <div className="flex items-center h-9 bg-white px-1 rounded-[10px] border border-gray-100 gap-1 shrink-0">
@@ -828,7 +828,7 @@ const SupplierDashboard: React.FC<SupplierDashboardProps> = ({
                                         type="date"
                                         value={editingDeliveryDate}
                                         onChange={(e) => setEditingDeliveryDate(e.target.value)}
-                                        className={`w-full h-9 bg-white border rounded-[6px] px-3 text-sm font-medium text-gray-900 focus:outline-none focus:ring-2 ${drillInput}`}
+                                        className={`w-full h-9 bg-white border rounded-[6px] px-3 text-sm font-medium text-gray-900 focus:outline-none focus:ring-2 ${drillInput} border-gray-300 enabled:hover:border-gray-400`}
                                     />
                                 ) : (
                                     <p className="text-sm font-medium text-gray-900">{order?.deliveryDate ? new Date(order.deliveryDate).toLocaleDateString() : 'Não informada'}</p>
@@ -848,7 +848,7 @@ const SupplierDashboard: React.FC<SupplierDashboardProps> = ({
                                     <select
                                         value={editingStatus}
                                         onChange={(e) => setEditingStatus(e.target.value)}
-                                        className={`w-full h-9 bg-white border rounded-[6px] px-3 text-sm font-medium text-gray-900 focus:outline-none focus:ring-2 ${drillInput}`}
+                                        className={`w-full h-9 bg-white border rounded-[6px] px-3 text-sm font-medium text-gray-900 focus:outline-none focus:ring-2 ${drillInput} border-gray-300 enabled:hover:border-gray-400`}
                                     >
                                         <option value="Confirmado">Confirmado</option>
                                         <option value="Separação">Separação</option>
@@ -878,7 +878,7 @@ const SupplierDashboard: React.FC<SupplierDashboardProps> = ({
                                             type="date"
                                             value={editingSeparationDate}
                                             onChange={(e) => setEditingSeparationDate(e.target.value)}
-                                            className={`w-full h-9 bg-white border rounded-[6px] px-3 text-sm font-medium text-gray-900 focus:outline-none focus:ring-2 transition-all ${drillInput}`}
+                                            className={`w-full h-9 bg-white border rounded-[6px] px-3 text-sm font-medium text-gray-900 focus:outline-none focus:ring-2 transition-all ${drillInput} border-gray-300 enabled:hover:border-gray-400`}
                                         />
                                     </div>
                                     <div className="space-y-2">
@@ -887,7 +887,7 @@ const SupplierDashboard: React.FC<SupplierDashboardProps> = ({
                                             type="date"
                                             value={editingShippedDate}
                                             onChange={(e) => setEditingShippedDate(e.target.value)}
-                                            className={`w-full h-9 bg-white border rounded-[6px] px-3 text-sm font-medium text-gray-900 focus:outline-none focus:ring-2 transition-all ${drillInput}`}
+                                            className={`w-full h-9 bg-white border rounded-[6px] px-3 text-sm font-medium text-gray-900 focus:outline-none focus:ring-2 transition-all ${drillInput} border-gray-300 enabled:hover:border-gray-400`}
                                         />
                                     </div>
                                     <div className="space-y-2">
@@ -896,7 +896,7 @@ const SupplierDashboard: React.FC<SupplierDashboardProps> = ({
                                             type="date"
                                             value={editingActualDeliveryDate}
                                             onChange={(e) => setEditingActualDeliveryDate(e.target.value)}
-                                            className={`w-full h-9 bg-white border rounded-[6px] px-3 text-sm font-medium text-gray-900 focus:outline-none focus:ring-2 transition-all ${drillInput}`}
+                                            className={`w-full h-9 bg-white border rounded-[6px] px-3 text-sm font-medium text-gray-900 focus:outline-none focus:ring-2 transition-all ${drillInput} border-gray-300 enabled:hover:border-gray-400`}
                                         />
                                     </div>
                                 </div>
@@ -1128,7 +1128,7 @@ const SupplierDashboard: React.FC<SupplierDashboardProps> = ({
                                     placeholder="Buscar cotação..."
                                     value={searchQueryQuotations}
                                     onChange={(e) => setSearchQueryQuotations(e.target.value)}
-                                    className="w-full h-9 pl-9 pr-4 bg-white border border-gray-200 rounded-[6px] text-sm font-medium focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500 outline-none transition-all"
+                                    className="w-full h-9 pl-9 pr-4 bg-white border border-gray-300 rounded-[6px] text-sm font-medium focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500 outline-none transition-all enabled:hover:border-gray-400"
                                 />
                             </div>
                             <button className="h-9 flex items-center gap-1.5 px-3.5 bg-gray-50 border border-gray-200 rounded-[6px] text-sm font-medium text-gray-500 hover:text-blue-600 transition-all active:scale-95 shrink-0">

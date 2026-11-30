@@ -29,7 +29,7 @@ export default function MarketHipotesesIndicadores({ ind }: { ind: MarketIndicad
                 max={d.max}
                 value={Number.isFinite(hipoteses[d.chave]) ? hipoteses[d.chave] : ''}
                 onChange={(e) => setHipoteses((h) => ({ ...h, [d.chave]: e.target.value === '' ? Number.NaN : Number(e.target.value) }))}
-                className={`w-full px-2 h-8 bg-white border rounded-[6px] text-xs text-slate-700 focus:outline-none focus:ring-1 focus:ring-slate-500 ${hipoteses[d.chave] !== gravadas[d.chave] ? 'border-amber-300' : 'border-slate-200'}`}
+                className={`w-full px-2 h-8 bg-white border rounded-[6px] text-xs text-slate-700 focus:outline-none focus:ring-1 focus:ring-slate-500 ${hipoteses[d.chave] !== gravadas[d.chave] ? 'border-amber-300' : 'border-gray-300'}`}
               />
             </div>
           ))}

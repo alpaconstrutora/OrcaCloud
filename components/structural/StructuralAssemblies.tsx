@@ -66,7 +66,7 @@ const StructuralAssemblies: React.FC<Props> = ({ orgId, projectId, selected, onS
             autoFocus value={nome} onChange={e => setNome(e.target.value)}
             onKeyDown={e => { if (e.key === 'Enter') submit(); if (e.key === 'Escape') cancel() }}
             placeholder="Nome da estrutura"
-            className="flex-1 rounded-lg border border-blue-300 px-2 py-1.5 text-sm focus:outline-none focus:ring-2 focus:ring-blue-300"
+            className="flex-1 rounded-lg border border-blue-300 px-2 py-1.5 text-sm focus:outline-none focus:ring-2 focus:ring-blue-300 bg-white"
           />
           <Button onClick={submit} disabled={upsert.isPending || !nome.trim()}
             variant="primary" size="icon" className="rounded-lg">
@@ -95,7 +95,7 @@ const StructuralAssemblies: React.FC<Props> = ({ orgId, projectId, selected, onS
                 <input
                   autoFocus value={nome} onChange={e => setNome(e.target.value)}
                   onKeyDown={e => { if (e.key === 'Enter') submit(); if (e.key === 'Escape') cancel() }}
-                  className="flex-1 rounded-lg border border-blue-300 px-2 py-1.5 text-sm focus:outline-none"
+                  className="flex-1 rounded-lg border border-blue-300 px-2 py-1.5 text-sm focus:outline-none bg-white"
                 />
                 <Button onClick={submit} disabled={upsert.isPending || !nome.trim()}
                   variant="primary" size="icon" className="rounded-lg">

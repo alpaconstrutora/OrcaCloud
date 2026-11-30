@@ -298,7 +298,7 @@ const DocumentosTab: React.FC<Props> = ({ empreendimento }) => {
                                 placeholder="Buscar por título, categoria, arquivo ou descrição..."
                                 value={searchTerm}
                                 onChange={e => setSearchTerm(e.target.value)}
-                                className="w-full h-9 pl-9 pr-4 bg-white border border-gray-200 rounded-[6px] text-sm font-medium focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500 outline-none transition-all"
+                                className="w-full h-9 pl-9 pr-4 bg-white border border-gray-300 rounded-[6px] text-sm font-medium focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500 outline-none transition-all enabled:hover:border-gray-400"
                             />
                         </div>
                         <button
@@ -494,7 +494,7 @@ const DocumentosTab: React.FC<Props> = ({ empreendimento }) => {
                                     type="text" value={form.url}
                                     onChange={e => setForm(f => ({ ...f, url: e.target.value }))}
                                     placeholder="https://..."
-                                    className="mt-1 w-full h-9 px-3 bg-white border border-gray-200 rounded-[6px] text-sm font-normal focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500 outline-none"
+                                    className="mt-1 w-full h-9 px-3 bg-white border border-gray-300 rounded-[6px] text-sm font-normal focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500 outline-none enabled:hover:border-gray-400"
                                 />
                                 <p className="text-xs text-gray-400 mt-1">
                                     Para arquivo que já mora em outro lugar (ÒPURA Docs, site do cartório).
@@ -509,7 +509,7 @@ const DocumentosTab: React.FC<Props> = ({ empreendimento }) => {
                                 type="text" value={form.titulo}
                                 onChange={e => setForm(f => ({ ...f, titulo: e.target.value }))}
                                 placeholder="Ex: Convenção de condomínio registrada"
-                                className="mt-1 w-full h-9 px-3 bg-white border border-gray-200 rounded-[6px] text-sm font-normal focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500 outline-none"
+                                className="mt-1 w-full h-9 px-3 bg-white border border-gray-300 rounded-[6px] text-sm font-normal focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500 outline-none enabled:hover:border-gray-400"
                             />
                         </div>
 
@@ -518,7 +518,7 @@ const DocumentosTab: React.FC<Props> = ({ empreendimento }) => {
                             <select
                                 value={form.categoria}
                                 onChange={e => setForm(f => ({ ...f, categoria: e.target.value as DocumentoCategoria }))}
-                                className="mt-1 w-full h-9 px-3 bg-white border border-gray-200 rounded-[6px] text-sm font-normal focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500 outline-none"
+                                className="mt-1 w-full h-9 px-3 bg-white border border-gray-300 rounded-[6px] text-sm font-normal focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500 outline-none enabled:hover:border-gray-400"
                             >
                                 {/* Edital só nasce da emissão do edital da assembleia: não se escolhe no envio. */}
                                 {(Object.keys(CATEGORIA_DOC) as DocumentoCategoria[]).filter(c => c !== 'EDITAL' || form.categoria === 'EDITAL').map(c => (
@@ -533,7 +533,7 @@ const DocumentosTab: React.FC<Props> = ({ empreendimento }) => {
                                 type="text" value={form.descricao}
                                 onChange={e => setForm(f => ({ ...f, descricao: e.target.value }))}
                                 placeholder="Ex: registro nº 12.345 no 2º Ofício"
-                                className="mt-1 w-full h-9 px-3 bg-white border border-gray-200 rounded-[6px] text-sm font-normal focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500 outline-none"
+                                className="mt-1 w-full h-9 px-3 bg-white border border-gray-300 rounded-[6px] text-sm font-normal focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500 outline-none enabled:hover:border-gray-400"
                             />
                         </div>
 

@@ -1170,7 +1170,7 @@ const ParametricEstimator: React.FC<ParametricEstimatorProps> = ({
                                   setComparisonData(null);
                                 }
                               }}
-                              className="w-full bg-gray-50 border border-gray-200 rounded-[6px] px-4 h-9 text-sm font-black text-gray-900 focus:outline-none focus:ring-2 focus:ring-emerald-500/20 transition-all"
+                              className="w-full bg-white border border-gray-300 rounded-[6px] px-4 h-9 text-sm font-black text-gray-900 focus:outline-none focus:ring-2 focus:ring-emerald-500/20 transition-all enabled:hover:border-gray-400"
                             >
                               <option value="">Escolha um padrão...</option>
                               {Object.keys(CUB_STANDARDS_DATA).filter(k => k !== settings.standard).map(key => (
@@ -1265,7 +1265,7 @@ const ParametricEstimator: React.FC<ParametricEstimatorProps> = ({
                                           else setRenomeando(null);
                                         }}
                                         onBlur={(e) => { if (!e.currentTarget.dataset.encerrado) confirmarNome(); }}
-                                        className="h-9 w-full max-w-sm px-3 bg-white border border-gray-200 rounded-[6px] text-sm font-medium text-gray-900 focus:outline-none focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500"
+                                        className="h-9 w-full max-w-sm px-3 bg-white border border-gray-300 rounded-[6px] text-sm font-medium text-gray-900 focus:outline-none focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500 enabled:hover:border-gray-400"
                                       />
                                     ) : (
                                       <h4 className="font-black text-gray-900 group-hover:text-orange-700 transition-colors">{cenario.name}</h4>

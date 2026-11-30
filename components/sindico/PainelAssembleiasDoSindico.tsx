@@ -49,7 +49,7 @@ const TOM: Record<StatusAssembleia, PillTone> = {
 };
 
 const ROTULO = 'text-xs font-semibold text-slate-500';
-const CAMPO = 'w-full h-9 px-3 bg-white border border-gray-200 rounded-[6px] text-sm text-gray-900 focus:outline-none focus:ring-2 focus:ring-[#E1553C]/20 focus:border-[#E1553C]';
+const CAMPO = 'w-full h-9 px-3 bg-white border border-gray-300 rounded-[6px] text-sm text-gray-900 focus:outline-none focus:ring-2 focus:ring-[#E1553C]/20 focus:border-[#E1553C] enabled:hover:border-gray-400';
 
 function resultadoDe(a: Assembleia): string | null {
     if (a.status === 'CANCELADA') return a.motivoCancelamento ? `Cancelada: ${a.motivoCancelamento}` : null;

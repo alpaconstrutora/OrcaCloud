@@ -46,7 +46,7 @@ interface Props {
 /** O que o formulário do Lote edita; área e testada vêm do terreno. */
 interface LoteForm { name: string; quadra: string; lote: string }
 
-const inputCls = 'w-full h-9 px-3 bg-white border border-gray-200 rounded-[6px] text-sm font-normal outline-none focus:border-blue-500 focus:ring-2 focus:ring-blue-500/20 transition-all';
+const inputCls = 'w-full h-9 px-3 bg-white border border-gray-300 rounded-[6px] text-sm font-normal outline-none focus:border-blue-500 focus:ring-2 focus:ring-blue-500/20 transition-all enabled:hover:border-gray-400';
 const rotuloCls = 'text-xs font-semibold text-slate-500';
 const blocoCls = 'rounded-[10px] border border-gray-200 bg-white p-5 space-y-4';
 const m = (v: number | null | undefined, sufixo: string) =>

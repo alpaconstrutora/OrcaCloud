@@ -287,7 +287,7 @@ const ServiceContractsAnalysisTab: React.FC<Props> = ({ onOpenContract, onToast 
                         value={scope ? clientId : 'ALL'}
                         onChange={e => setClientId(e.target.value)}
                         disabled={!analysis}
-                        className="h-9 pl-3 pr-8 max-w-full bg-gray-50 border border-gray-200 rounded-[6px] text-sm font-medium focus:outline-none focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500 transition-all cursor-pointer disabled:cursor-wait"
+                        className="h-9 pl-3 pr-8 max-w-full bg-white border border-gray-300 rounded-[6px] text-sm font-medium focus:outline-none focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500 transition-all cursor-pointer disabled:cursor-wait enabled:hover:border-gray-400 disabled:bg-gray-50"
                     >
                         <option value="ALL">Todos os clientes ({analysis
                             ? `${analysis.total.contractsCount} contrato${analysis.total.contractsCount === 1 ? '' : 's'}`
@@ -377,7 +377,7 @@ const ServiceContractsAnalysisTab: React.FC<Props> = ({ onOpenContract, onToast 
                                             aria-label="Buscar cliente"
                                             value={search}
                                             onChange={e => setSearch(e.target.value)}
-                                            className="w-full h-9 pl-9 pr-4 bg-white border border-gray-200 rounded-[6px] text-sm font-medium focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500 outline-none transition-all"
+                                            className="w-full h-9 pl-9 pr-4 bg-white border border-gray-300 rounded-[6px] text-sm font-medium focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500 outline-none transition-all enabled:hover:border-gray-400"
                                         />
                                     </div>
                                     <div className="flex items-center h-9 bg-white px-1 rounded-[10px] border border-gray-100 gap-1 shrink-0">

@@ -128,7 +128,7 @@ const FiscalDeadLetterLoteModal: React.FC<Props> = ({ jobs, action, onClose, onD
                 disabled={running}
                 placeholder="Ex: cliente reenviou os XMLs corrigidos por e-mail, tratados manualmente."
                 rows={2}
-                className="w-full px-3 py-2 bg-white border border-gray-200 rounded-[6px] text-sm font-normal focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500 outline-none transition-all resize-none disabled:opacity-50"
+                className="w-full px-3 py-2 bg-white border border-gray-300 rounded-[6px] text-sm font-normal focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500 outline-none transition-all resize-none disabled:opacity-50 enabled:hover:border-gray-400 disabled:bg-gray-50"
               />
             </div>
           )}

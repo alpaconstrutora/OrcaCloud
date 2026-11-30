@@ -71,7 +71,7 @@ export default function PainelInsolacao({ hipoteses, onHipoteses, latitudeDoEstu
   const resumo = useMemo(() => resumirInsolacao(analise, insolacaoMinimaH), [analise, insolacaoMinimaH]);
   const set = (mudanca: Partial<HipotesesDeInsolacao>) => onHipoteses({ ...hipoteses, ...mudanca });
   const dataDeReferencia = (Object.keys(DATAS_DE_REFERENCIA) as DataDeReferencia[]).find((k) => DATAS_DE_REFERENCIA[k].data === hipoteses.data) ?? '';
-  const campo = 'h-8 rounded-[6px] border border-slate-300 bg-white px-2 text-xs';
+  const campo = 'h-8 rounded-[6px] border border-gray-300 bg-white px-2 text-xs enabled:hover:border-gray-400';
 
   return (
     <div className="space-y-4" data-testid="tarefa-insolacao">

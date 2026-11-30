@@ -103,7 +103,7 @@ const ImovibSensitivityForm: React.FC<ImovibSensitivityFormProps> = ({ study, on
                         onBlur={handleSaveRisks}
                         aria-label="Notas gerais de risco"
                         placeholder="Ex: Terreno com passivo ambiental leve, aguardando laudo da CETESB. Risco de 3 meses de atraso no Alvará de Aprovação..."
-                        className="w-full h-28 px-3 py-2 bg-white border border-slate-200 rounded-[6px] focus:border-amber-400 focus:ring-1 focus:ring-amber-400 outline-none text-sm text-slate-700 resize-none transition-all"
+                        className="w-full h-28 px-3 py-2 bg-white border border-gray-300 rounded-[6px] focus:border-amber-400 focus:ring-1 focus:ring-amber-400 outline-none text-sm text-slate-700 resize-none transition-all enabled:hover:border-gray-400"
                     />
                     {isSaving && (
                         <div className="absolute top-3 right-3">

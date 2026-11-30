@@ -48,7 +48,7 @@ function buildTree(depts: CompanyDepartment[]): DeptNode[] {
 type FormData = { nome: string; sigla: string; descricao: string; responsavel_nome: string; cor: string };
 const EMPTY_FORM: FormData = { nome: '', sigla: '', descricao: '', responsavel_nome: '', cor: '#374151' };
 
-const cls = "w-full px-3 h-9 bg-gray-50 border border-gray-100 rounded-[6px] text-sm text-gray-900 focus:bg-white focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500 outline-none transition-all placeholder-gray-400";
+const cls = "w-full px-3 h-9 bg-white border border-gray-300 rounded-[6px] text-sm text-gray-900 focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500 outline-none transition-all placeholder-gray-400 enabled:hover:border-gray-400";
 
 interface InlineFormProps {
     initial?: FormData;

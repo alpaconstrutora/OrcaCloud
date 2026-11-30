@@ -148,7 +148,7 @@ const ContributionsManager: React.FC<Props> = ({ organizationId, projectId, proj
                             <select
                                 value={form.type}
                                 onChange={e => setForm(f => ({ ...f, type: e.target.value as ContributionType }))}
-                                className="px-2 py-1.5 border border-gray-200 rounded-lg text-form-input focus:outline-none focus:ring-2 focus:ring-blue-500"
+                                className="px-2 py-1.5 border border-gray-300 rounded-lg text-form-input focus:outline-none focus:ring-2 focus:ring-blue-500 bg-white enabled:hover:border-gray-400"
                             >
                                 {TYPE_OPTIONS.map(o => <option key={o.value} value={o.value}>{o.label}</option>)}
                             </select>
@@ -158,7 +158,7 @@ const ContributionsManager: React.FC<Props> = ({ organizationId, projectId, proj
                             <MoneyCentsInput
                                 value={form.amount || ''}
                                 onChange={v => setForm(f => ({ ...f, amount: v === '' ? 0 : Number(v) }))}
-                                className="px-2 py-1.5 border border-gray-200 rounded-lg text-form-input focus:outline-none focus:ring-2 focus:ring-blue-500"
+                                className="px-2 py-1.5 border border-gray-300 rounded-lg text-form-input focus:outline-none focus:ring-2 focus:ring-blue-500 bg-white enabled:hover:border-gray-400"
                                 placeholder="0,00"
                             />
                         </label>
@@ -168,7 +168,7 @@ const ContributionsManager: React.FC<Props> = ({ organizationId, projectId, proj
                                 type="date"
                                 value={form.due_date || ''}
                                 onChange={e => setForm(f => ({ ...f, due_date: e.target.value }))}
-                                className="px-2 py-1.5 border border-gray-200 rounded-lg text-form-input focus:outline-none focus:ring-2 focus:ring-blue-500"
+                                className="px-2 py-1.5 border border-gray-300 rounded-lg text-form-input focus:outline-none focus:ring-2 focus:ring-blue-500 bg-white enabled:hover:border-gray-400"
                             />
                         </label>
                         <label className="flex flex-col gap-1">
@@ -176,7 +176,7 @@ const ContributionsManager: React.FC<Props> = ({ organizationId, projectId, proj
                             <select
                                 value={form.status}
                                 onChange={e => setForm(f => ({ ...f, status: e.target.value as ContributionStatus }))}
-                                className="px-2 py-1.5 border border-gray-200 rounded-lg text-form-input focus:outline-none focus:ring-2 focus:ring-blue-500"
+                                className="px-2 py-1.5 border border-gray-300 rounded-lg text-form-input focus:outline-none focus:ring-2 focus:ring-blue-500 bg-white enabled:hover:border-gray-400"
                             >
                                 {STATUS_OPTIONS.map(o => <option key={o.value} value={o.value}>{o.label}</option>)}
                             </select>
@@ -190,7 +190,7 @@ const ContributionsManager: React.FC<Props> = ({ organizationId, projectId, proj
                                 disabled={form.status !== 'liquidado'}
                                 title={form.status !== 'liquidado' ? 'Só para movimentação liquidada.' : undefined}
                                 onChange={e => setForm(f => ({ ...f, paid_date: e.target.value }))}
-                                className="px-2 h-9 border border-gray-200 rounded-[6px] text-form-input focus:outline-none focus:ring-2 focus:ring-blue-500 disabled:opacity-50"
+                                className="px-2 h-9 border border-gray-300 rounded-[6px] text-form-input focus:outline-none focus:ring-2 focus:ring-blue-500 disabled:opacity-50 bg-white enabled:hover:border-gray-400 disabled:bg-gray-50"
                             />
                         </label>
                         <label className="flex flex-col gap-1">
@@ -199,7 +199,7 @@ const ContributionsManager: React.FC<Props> = ({ organizationId, projectId, proj
                                 aria-label="Forma de pagamento"
                                 value={form.payment_method || ''}
                                 onChange={e => setForm(f => ({ ...f, payment_method: e.target.value }))}
-                                className="px-2 h-9 border border-gray-200 rounded-[6px] text-form-input focus:outline-none focus:ring-2 focus:ring-blue-500"
+                                className="px-2 h-9 border border-gray-300 rounded-[6px] text-form-input focus:outline-none focus:ring-2 focus:ring-blue-500 bg-white enabled:hover:border-gray-400"
                             >
                                 <option value="">—</option>
                                 {FORMAS_DE_PAGAMENTO.map(f => <option key={f} value={f}>{f}</option>)}
@@ -218,7 +218,7 @@ const ContributionsManager: React.FC<Props> = ({ organizationId, projectId, proj
                         type="text"
                         value={form.description || ''}
                         onChange={e => setForm(f => ({ ...f, description: e.target.value }))}
-                        className="mt-3 w-full px-3 py-1.5 border border-gray-200 rounded-lg text-form-input focus:outline-none focus:ring-2 focus:ring-blue-500"
+                        className="mt-3 w-full px-3 py-1.5 border border-gray-300 rounded-lg text-form-input focus:outline-none focus:ring-2 focus:ring-blue-500 bg-white enabled:hover:border-gray-400"
                         placeholder="Descrição (opcional) — ex: Cota de investimento Jan/26"
                     />
                     <label className="mt-3 flex items-center gap-2 text-sm text-gray-600">

@@ -131,7 +131,7 @@ const ImovibFontesCard: React.FC<ImovibFontesCardProps> = ({ study, onDataChange
     );
 };
 
-const CAMPO = 'w-full h-9 px-3 bg-white border border-gray-200 rounded-[6px] text-sm text-slate-800 focus:outline-none focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500';
+const CAMPO = 'w-full h-9 px-3 bg-white border border-gray-300 rounded-[6px] text-sm text-slate-800 focus:outline-none focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500 enabled:hover:border-gray-400';
 
 type Formulario = {
     name: string; kind: ImovibFundingSource['kind']; amount: string; entry_month: string;

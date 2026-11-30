@@ -341,7 +341,7 @@ export const RentalIntelligenceTab: React.FC<Props> = ({
                                 value={search}
                                 onChange={e => setSearch(e.target.value)}
                                 placeholder="Pesquisar por nome, característica ou validação..."
-                                className="w-full h-9 pl-9 pr-4 bg-white border border-gray-200 rounded-[6px] text-sm font-medium focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500 outline-none transition-all"
+                                className="w-full h-9 pl-9 pr-4 bg-white border border-gray-300 rounded-[6px] text-sm font-medium focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500 outline-none transition-all enabled:hover:border-gray-400"
                             />
                         </div>
 
@@ -467,7 +467,7 @@ export const RentalIntelligenceTab: React.FC<Props> = ({
                         <input
                             type="text"
                             placeholder="Ex: Apartamento amplo (acima de 15 m²)"
-                            className="w-full h-9 px-3 border border-gray-200 rounded-[6px] text-sm font-normal outline-none focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500 transition-all"
+                            className="w-full h-9 px-3 border border-gray-300 rounded-[6px] text-sm font-normal outline-none focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500 transition-all bg-white enabled:hover:border-gray-400"
                             value={form.name}
                             onChange={e => setForm(p => ({ ...p, name: e.target.value }))}
                         />
@@ -476,7 +476,7 @@ export const RentalIntelligenceTab: React.FC<Props> = ({
                     <div>
                         <label className="text-xs font-semibold text-slate-500 block mb-1">Característica</label>
                         <select
-                            className="w-full h-9 px-3 border border-gray-200 rounded-[6px] text-sm font-normal outline-none focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500 transition-all"
+                            className="w-full h-9 px-3 border border-gray-300 rounded-[6px] text-sm font-normal outline-none focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500 transition-all bg-white enabled:hover:border-gray-400"
                             value={form.attributeKey}
                             onChange={e => handleAttributeChange(e.target.value)}
                         >
@@ -495,7 +495,7 @@ export const RentalIntelligenceTab: React.FC<Props> = ({
                     <div>
                         <label className="text-xs font-semibold text-slate-500 block mb-1">Validação</label>
                         <select
-                            className="w-full h-9 px-3 border border-gray-200 rounded-[6px] text-sm font-normal outline-none focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500 transition-all"
+                            className="w-full h-9 px-3 border border-gray-300 rounded-[6px] text-sm font-normal outline-none focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500 transition-all bg-white enabled:hover:border-gray-400 disabled:bg-gray-50"
                             value={form.operator}
                             disabled={!selectedAttribute}
                             onChange={e => setForm(p => ({ ...p, operator: e.target.value as RentalPricingRuleOperator, valueNum: '', valueNum2: '', valueText: '' }))}
@@ -508,11 +508,11 @@ export const RentalIntelligenceTab: React.FC<Props> = ({
                         <div className="grid grid-cols-2 gap-3">
                             <div>
                                 <label className="text-xs font-semibold text-slate-500 block mb-1">De{selectedAttribute?.unit ? ` (${selectedAttribute.unit})` : ''}</label>
-                                <input type="number" step="0.01" className="w-full h-9 px-3 border border-gray-200 rounded-[6px] text-sm font-normal outline-none focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500 transition-all" value={form.valueNum} onChange={e => setForm(p => ({ ...p, valueNum: e.target.value }))} />
+                                <input type="number" step="0.01" className="w-full h-9 px-3 border border-gray-300 rounded-[6px] text-sm font-normal outline-none focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500 transition-all bg-white enabled:hover:border-gray-400" value={form.valueNum} onChange={e => setForm(p => ({ ...p, valueNum: e.target.value }))} />
                             </div>
                             <div>
                                 <label className="text-xs font-semibold text-slate-500 block mb-1">Até{selectedAttribute?.unit ? ` (${selectedAttribute.unit})` : ''}</label>
-                                <input type="number" step="0.01" className="w-full h-9 px-3 border border-gray-200 rounded-[6px] text-sm font-normal outline-none focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500 transition-all" value={form.valueNum2} onChange={e => setForm(p => ({ ...p, valueNum2: e.target.value }))} />
+                                <input type="number" step="0.01" className="w-full h-9 px-3 border border-gray-300 rounded-[6px] text-sm font-normal outline-none focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500 transition-all bg-white enabled:hover:border-gray-400" value={form.valueNum2} onChange={e => setForm(p => ({ ...p, valueNum2: e.target.value }))} />
                             </div>
                         </div>
                     )}
@@ -520,7 +520,7 @@ export const RentalIntelligenceTab: React.FC<Props> = ({
                     {isNumericOp && form.operator !== 'between' && (
                         <div>
                             <label className="text-xs font-semibold text-slate-500 block mb-1">Valor{selectedAttribute?.unit ? ` (${selectedAttribute.unit})` : ''}</label>
-                            <input type="number" step="0.01" className="w-full h-9 px-3 border border-gray-200 rounded-[6px] text-sm font-normal outline-none focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500 transition-all" value={form.valueNum} onChange={e => setForm(p => ({ ...p, valueNum: e.target.value }))} />
+                            <input type="number" step="0.01" className="w-full h-9 px-3 border border-gray-300 rounded-[6px] text-sm font-normal outline-none focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500 transition-all bg-white enabled:hover:border-gray-400" value={form.valueNum} onChange={e => setForm(p => ({ ...p, valueNum: e.target.value }))} />
                         </div>
                     )}
 
@@ -528,7 +528,7 @@ export const RentalIntelligenceTab: React.FC<Props> = ({
                         <div>
                             <label className="text-xs font-semibold text-slate-500 block mb-1">Opção</label>
                             <select
-                                className="w-full h-9 px-3 border border-gray-200 rounded-[6px] text-sm font-normal outline-none focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500 transition-all"
+                                className="w-full h-9 px-3 border border-gray-300 rounded-[6px] text-sm font-normal outline-none focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500 transition-all bg-white enabled:hover:border-gray-400"
                                 value={form.valueText}
                                 onChange={e => setForm(p => ({ ...p, valueText: e.target.value }))}
                             >
@@ -541,7 +541,7 @@ export const RentalIntelligenceTab: React.FC<Props> = ({
                     {isFreeTextOp && (
                         <div>
                             <label className="text-xs font-semibold text-slate-500 block mb-1">Valor</label>
-                            <input type="text" className="w-full h-9 px-3 border border-gray-200 rounded-[6px] text-sm font-normal outline-none focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500 transition-all" value={form.valueText} onChange={e => setForm(p => ({ ...p, valueText: e.target.value }))} />
+                            <input type="text" className="w-full h-9 px-3 border border-gray-300 rounded-[6px] text-sm font-normal outline-none focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500 transition-all bg-white enabled:hover:border-gray-400" value={form.valueText} onChange={e => setForm(p => ({ ...p, valueText: e.target.value }))} />
                         </div>
                     )}
 
@@ -550,7 +550,7 @@ export const RentalIntelligenceTab: React.FC<Props> = ({
                         <input
                             type="number" step="0.1"
                             placeholder="Ex: 5 (acréscimo) ou -5 (desconto)"
-                            className="w-full h-9 px-3 border border-gray-200 rounded-[6px] text-sm font-normal outline-none focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500 transition-all"
+                            className="w-full h-9 px-3 border border-gray-300 rounded-[6px] text-sm font-normal outline-none focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500 transition-all bg-white enabled:hover:border-gray-400"
                             value={form.adjustPct}
                             onChange={e => setForm(p => ({ ...p, adjustPct: e.target.value }))}
                         />

@@ -559,7 +559,7 @@ const FiltrosDoEstoque: React.FC<{ h: ReturnType<typeof useBrokerPortal> }> = ({
                 value={h.selectedBuildingId}
                 onChange={e => h.setSelectedBuildingId(e.target.value)}
                 aria-label="Empreendimento"
-                className="w-full h-10 px-3 bg-white border border-gray-200 rounded-xl text-sm text-gray-800 focus:outline-none focus:ring-2 focus:ring-indigo-500/20 focus:border-indigo-500"
+                className="w-full h-10 px-3 bg-white border border-gray-300 rounded-xl text-sm text-gray-800 focus:outline-none focus:ring-2 focus:ring-indigo-500/20 focus:border-indigo-500 enabled:hover:border-gray-400"
             >
                 <option value="all">Todos os empreendimentos</option>
                 {h.buildings.map(b => <option key={b.id} value={b.id}>{b.name}</option>)}

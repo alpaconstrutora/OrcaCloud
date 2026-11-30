@@ -460,7 +460,7 @@ const NotificationsCenter: React.FC<NotificationsCenterProps> = ({ profile, onNa
                                     placeholder="Buscar por título, mensagem ou destinatário..."
                                     value={alertQuery}
                                     onChange={e => setAlertQuery(e.target.value)}
-                                    className="w-full h-9 pl-9 pr-8 bg-white border border-gray-200 rounded-[6px] text-sm font-medium focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500 outline-none transition-all"
+                                    className="w-full h-9 pl-9 pr-8 bg-white border border-gray-300 rounded-[6px] text-sm font-medium focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500 outline-none transition-all enabled:hover:border-gray-400"
                                 />
                                 {alertQuery && (
                                     <button
@@ -672,7 +672,7 @@ const NotificationsCenter: React.FC<NotificationsCenterProps> = ({ profile, onNa
                                     placeholder="Buscar por destinatário ou assunto..."
                                     value={logQuery}
                                     onChange={e => setLogQuery(e.target.value)}
-                                    className="w-full h-9 pl-9 pr-8 bg-white border border-gray-200 rounded-[6px] text-sm font-medium focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500 outline-none transition-all"
+                                    className="w-full h-9 pl-9 pr-8 bg-white border border-gray-300 rounded-[6px] text-sm font-medium focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500 outline-none transition-all enabled:hover:border-gray-400"
                                 />
                                 {logQuery && (
                                     <button
@@ -1065,7 +1065,7 @@ function ToolbarSelect({ value, onChange, options }: { value: string; onChange: 
             <select
                 value={value}
                 onChange={e => onChange(e.target.value)}
-                className="appearance-none h-9 pl-3 pr-8 bg-gray-50 border border-gray-200 rounded-[6px] text-sm font-medium text-gray-700 focus:outline-none focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500 transition-all cursor-pointer"
+                className="appearance-none h-9 pl-3 pr-8 bg-white border border-gray-300 rounded-[6px] text-sm font-medium text-gray-700 focus:outline-none focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500 transition-all cursor-pointer enabled:hover:border-gray-400"
             >
                 {options.map(o => <option key={o.value} value={o.value}>{o.label}</option>)}
             </select>

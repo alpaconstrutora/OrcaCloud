@@ -11576,7 +11576,7 @@ export default function BlueprintEditor({ study, branchId, onBack, onTrocarRamo,
             }
           }}
           aria-label={`Uso do ambiente ${a.rotulo}`}
-          className="rounded-md border border-slate-300 px-2 py-1 text-xs"
+          className="rounded-md border border-gray-300 px-2 py-1 text-xs bg-white enabled:hover:border-gray-400"
         >
           <option value="">A classificar</option>
           {antigo && (
@@ -16937,7 +16937,7 @@ export default function BlueprintEditor({ study, branchId, onBack, onTrocarRamo,
                   onChange={(e) =>
                     setPassoGrade(e.target.value === 'auto' ? null : Number(e.target.value))
                   }
-                  className="rounded-md border border-slate-300 px-2 py-1 text-xs"
+                  className="rounded-md border border-gray-300 px-2 py-1 text-xs bg-white enabled:hover:border-gray-400"
                   title="Passo de encaixe. Em automático, acompanha o zoom."
                 >
                   <option value="auto">Automática ({rotuloPasso(passoEmVigor)})</option>
@@ -16961,7 +16961,7 @@ export default function BlueprintEditor({ study, branchId, onBack, onTrocarRamo,
                   onChange={(e) =>
                     setPassoMover(e.target.value === 'grade' ? 'grade' : Number(e.target.value))
                   }
-                  className="rounded-md border border-slate-300 px-2 py-1 text-xs"
+                  className="rounded-md border border-gray-300 px-2 py-1 text-xs bg-white enabled:hover:border-gray-400"
                   title="De quanto em quanto o que já está desenhado se desloca — arraste, alça de ponta e setas do teclado. Fixando um valor, deixa de depender do zoom."
                 >
                   <option value="grade">Igual à grade ({rotuloPasso(passoEmVigor)})</option>
@@ -17062,7 +17062,7 @@ export default function BlueprintEditor({ study, branchId, onBack, onTrocarRamo,
                       if (e.key === 'Enter') gravar((e.target as HTMLInputElement).value);
                       if (e.key === 'Escape') setAmbienteEmNome(null);
                     }}
-                    className="w-48 rounded-md border border-blue-400 px-1.5 py-0.5 text-xs text-slate-800"
+                    className="w-48 rounded-md border border-blue-400 px-1.5 py-0.5 text-xs text-slate-800 bg-white"
                   />
                   <span className="text-slate-400">
                     {(alvo.areaMm2 / 1e6).toLocaleString('pt-BR', { maximumFractionDigits: 2 })} m² · Enter grava · Esc cancela
@@ -17081,7 +17081,7 @@ export default function BlueprintEditor({ study, branchId, onBack, onTrocarRamo,
                 value={nomeDaQuadra}
                 onChange={(e) => setNomeDaQuadra(e.target.value.slice(0, 30))}
                 aria-label="Nome da próxima quadra"
-                className="w-16 rounded-md border border-slate-300 px-1.5 py-0.5 text-xs text-slate-800"
+                className="w-16 rounded-md border border-gray-300 px-1.5 py-0.5 text-xs text-slate-800 bg-white enabled:hover:border-gray-400"
               />
               <span className="text-slate-400">cliques nos vértices; volte ao 1º para fechar · a próxima segue a sequência</span>
             </label>
@@ -17096,7 +17096,7 @@ export default function BlueprintEditor({ study, branchId, onBack, onTrocarRamo,
                   value={numeroDoLote}
                   onChange={(e) => setNumeroDoLote(e.target.value.slice(0, 30))}
                   aria-label="Número do próximo lote"
-                  className="w-16 rounded-md border border-slate-300 px-1.5 py-0.5 text-xs text-slate-800"
+                  className="w-16 rounded-md border border-gray-300 px-1.5 py-0.5 text-xs text-slate-800 bg-white enabled:hover:border-gray-400"
                 />
               </label>
               <span className="text-slate-400">
@@ -17114,7 +17114,7 @@ export default function BlueprintEditor({ study, branchId, onBack, onTrocarRamo,
                   value={nomeDaVia}
                   onChange={(e) => setNomeDaVia(e.target.value.slice(0, 60))}
                   aria-label="Nome da próxima via"
-                  className="w-24 rounded-md border border-slate-300 px-1.5 py-0.5 text-xs text-slate-800"
+                  className="w-24 rounded-md border border-gray-300 px-1.5 py-0.5 text-xs text-slate-800 bg-white enabled:hover:border-gray-400"
                 />
               </label>
               <label className="flex items-center gap-2">
@@ -17123,7 +17123,7 @@ export default function BlueprintEditor({ study, branchId, onBack, onTrocarRamo,
                   value={larguraDaVia}
                   onChange={(e) => setLarguraDaVia(Number(e.target.value))}
                   aria-label="Largura da caixa da via"
-                  className="rounded-md border border-slate-300 px-2 py-1 text-xs"
+                  className="rounded-md border border-gray-300 px-2 py-1 text-xs bg-white enabled:hover:border-gray-400"
                   title="De alinhamento a alinhamento, passeio incluído. 12 m é o mínimo usual de via local em loteamento."
                 >
                   {[8000, 10000, 12000, 14000, 16000, 20000, 25000, 30000].map((mm) => (
@@ -17139,7 +17139,7 @@ export default function BlueprintEditor({ study, branchId, onBack, onTrocarRamo,
                   value={calcadaDaVia}
                   onChange={(e) => setCalcadaDaVia(Number(e.target.value))}
                   aria-label="Largura do passeio de cada lado"
-                  className="rounded-md border border-slate-300 px-2 py-1 text-xs"
+                  className="rounded-md border border-gray-300 px-2 py-1 text-xs bg-white enabled:hover:border-gray-400"
                   title="De cada lado, DENTRO da caixa. 1,50 m é o mínimo acessível da NBR 9050; 2,00 m é o usual."
                 >
                   {[0, 1500, 2000, 2500, 3000].map((mm) => (
@@ -17159,7 +17159,7 @@ export default function BlueprintEditor({ study, branchId, onBack, onTrocarRamo,
                 value={tipoDeAreaPublica}
                 onChange={(e) => setTipoDeAreaPublica(e.target.value as TipoDeAreaPublica)}
                 aria-label="Tipo da próxima área pública"
-                className="rounded-md border border-slate-300 px-2 py-1 text-xs"
+                className="rounded-md border border-gray-300 px-2 py-1 text-xs bg-white enabled:hover:border-gray-400"
               >
                 {/* A5: os temas do CAR na mesma ferramenta, em grupo próprio — não contam como área pública do loteamento. */}
                 <optgroup label="Loteamento">
@@ -17195,7 +17195,7 @@ export default function BlueprintEditor({ study, branchId, onBack, onTrocarRamo,
                     if (v >= 1 && v <= 200) setPavimentosDoNovoBloco(v);
                   }}
                   aria-label="Pavimentos do próximo bloco"
-                  className="w-16 rounded-md border border-slate-300 px-1.5 py-0.5 text-xs text-slate-800"
+                  className="w-16 rounded-md border border-gray-300 px-1.5 py-0.5 text-xs text-slate-800 bg-white enabled:hover:border-gray-400"
                 />
               </label>
               <label className="flex items-center gap-1">
@@ -17211,12 +17211,12 @@ export default function BlueprintEditor({ study, branchId, onBack, onTrocarRamo,
                     if (mm >= 2000 && mm <= 15000) setPeDireitoDoNovoBloco(mm);
                   }}
                   aria-label="Piso a piso do próximo bloco (m)"
-                  className="w-16 rounded-md border border-slate-300 px-1.5 py-0.5 text-xs text-slate-800"
+                  className="w-16 rounded-md border border-gray-300 px-1.5 py-0.5 text-xs text-slate-800 bg-white enabled:hover:border-gray-400"
                 />
               </label>
               <label className="flex items-center gap-1">
                 Uso
-                <select value={usoDoNovoBloco} onChange={(e) => setUsoDoNovoBloco(e.target.value as UsoDoBloco)} aria-label="Uso do próximo bloco" className="rounded-md border border-slate-300 px-1.5 py-0.5 text-xs text-slate-800">
+                <select value={usoDoNovoBloco} onChange={(e) => setUsoDoNovoBloco(e.target.value as UsoDoBloco)} aria-label="Uso do próximo bloco" className="rounded-md border border-gray-300 px-1.5 py-0.5 text-xs text-slate-800 bg-white enabled:hover:border-gray-400">
                   {USOS_DO_BLOCO.map((u) => (
                     <option key={u} value={u}>
                       {ROTULO_DO_USO_DO_BLOCO[u]}
@@ -17230,7 +17230,7 @@ export default function BlueprintEditor({ study, branchId, onBack, onTrocarRamo,
             /* SUB-REGIÃO DO TERRENO (P2.19): o material da próxima. */
             <label className="flex items-center gap-2 text-xs text-slate-600">
               Material
-              <select value={materialDaSubRegiao} onChange={(e) => setMaterialDaSubRegiao(e.target.value as MaterialDeSubRegiao)} aria-label="Material da próxima sub-região" className="rounded-md border border-slate-300 px-1.5 py-0.5 text-xs text-slate-800">
+              <select value={materialDaSubRegiao} onChange={(e) => setMaterialDaSubRegiao(e.target.value as MaterialDeSubRegiao)} aria-label="Material da próxima sub-região" className="rounded-md border border-gray-300 px-1.5 py-0.5 text-xs text-slate-800 bg-white enabled:hover:border-gray-400">
                 {MATERIAIS_DE_SUB_REGIAO.map((m) => (
                   <option key={m} value={m}>
                     {FICHA_DO_MATERIAL_DE_SUB_REGIAO[m].rotulo}
@@ -17255,7 +17255,7 @@ export default function BlueprintEditor({ study, branchId, onBack, onTrocarRamo,
                     if (Number.isFinite(v) && v >= 1) setNumeroDaRevisaoEscolhido(v);
                   }}
                   aria-label="Número da revisão das próximas nuvens"
-                  className="w-14 rounded-md border border-slate-300 px-1.5 py-0.5 text-xs text-slate-800"
+                  className="w-14 rounded-md border border-gray-300 px-1.5 py-0.5 text-xs text-slate-800 bg-white enabled:hover:border-gray-400"
                 />
               </label>
               <span className="text-slate-400">
@@ -17291,7 +17291,7 @@ export default function BlueprintEditor({ study, branchId, onBack, onTrocarRamo,
                   value={kindDaDivisa}
                   onChange={(e) => setKindDaDivisa(e.target.value as 'DIVISA' | 'RESTRICAO')}
                   aria-label="O que a ferramenta Divisa desenha"
-                  className="rounded-md border border-slate-300 px-2 py-1 text-xs text-slate-800"
+                  className="rounded-md border border-gray-300 px-2 py-1 text-xs text-slate-800 bg-white enabled:hover:border-gray-400"
                 >
                   <option value="DIVISA">Limite solto</option>
                   <option value="RESTRICAO">Faixa restrita do lote</option>
@@ -17304,7 +17304,7 @@ export default function BlueprintEditor({ study, branchId, onBack, onTrocarRamo,
                     value={tipoDeRestricaoDoLote}
                     onChange={(e) => setTipoDeRestricaoDoLote(e.target.value as TipoDeRestricaoDoLote)}
                     aria-label="Tipo da faixa restrita a desenhar"
-                    className="rounded-md border border-slate-300 px-2 py-1 text-xs text-slate-800"
+                    className="rounded-md border border-gray-300 px-2 py-1 text-xs text-slate-800 bg-white enabled:hover:border-gray-400"
                   >
                     {TIPOS_DE_RESTRICAO_DO_LOTE.map((t) => (
                       <option key={t} value={t}>
@@ -17352,7 +17352,7 @@ export default function BlueprintEditor({ study, branchId, onBack, onTrocarRamo,
                       setTipoDaBarra(tiposDeEsquadria.find((t) => t.id === e.target.value) ?? null)
                     }
                     aria-label="Tipo de esquadria salvo para a próxima abertura"
-                    className="rounded-md border border-slate-300 px-2 py-1 text-xs"
+                    className="rounded-md border border-gray-300 px-2 py-1 text-xs bg-white enabled:hover:border-gray-400"
                   >
                     <option value="">Sem tipo</option>
                     {tiposDeEsquadria
@@ -17377,7 +17377,7 @@ export default function BlueprintEditor({ study, branchId, onBack, onTrocarRamo,
                   <select
                     value={correrEmbutida ? 'embutida' : 'fora'}
                     onChange={(e) => setCorrerEmbutida(e.target.value === 'embutida')}
-                    className="rounded-md border border-slate-300 px-2 py-1 text-xs"
+                    className="rounded-md border border-gray-300 px-2 py-1 text-xs bg-white enabled:hover:border-gray-400"
                   >
                     <option value="fora">Corre por fora</option>
                     <option value="embutida">Embutida na parede</option>
@@ -17389,7 +17389,7 @@ export default function BlueprintEditor({ study, branchId, onBack, onTrocarRamo,
                 <select
                   value={larguraAbertura}
                   onChange={(e) => setLarguraAbertura(Number(e.target.value))}
-                  className="rounded-md border border-slate-300 px-2 py-1 text-xs"
+                  className="rounded-md border border-gray-300 px-2 py-1 text-xs bg-white enabled:hover:border-gray-400"
                 >
                   {/* Em CENTÍMETROS (P2.46): a largura de vão se fala em cm
                       ("porta de 80"), e este seletor tem de dizer o mesmo que o
@@ -17410,7 +17410,7 @@ export default function BlueprintEditor({ study, branchId, onBack, onTrocarRamo,
                 <select
                   value={espessura}
                   onChange={(e) => setEspessura(Number(e.target.value))}
-                  className="rounded-md border border-slate-300 px-2 py-1 text-xs"
+                  className="rounded-md border border-gray-300 px-2 py-1 text-xs bg-white enabled:hover:border-gray-400"
                 >
                   {[100, 150, 200, 250].map((mm) => (
                     <option key={mm} value={mm}>
@@ -17428,7 +17428,7 @@ export default function BlueprintEditor({ study, branchId, onBack, onTrocarRamo,
                 <select
                   value={alinhamento}
                   onChange={(e) => setAlinhamento(e.target.value as AlinhamentoParede)}
-                  className="rounded-md border border-slate-300 px-2 py-1 text-xs"
+                  className="rounded-md border border-gray-300 px-2 py-1 text-xs bg-white enabled:hover:border-gray-400"
                   title="Onde o ponto clicado cai na parede. Pela face, o clique é o canto da parede e ela cresce toda para o lado escolhido — contorne no sentido do relógio com 'à direita' para a parede nascer para dentro. A BARRA DE ESPAÇO inverte o lado sem sair do desenho."
                 >
                   <option value="DIREITA">Na face · parede à direita</option>
@@ -17443,7 +17443,7 @@ export default function BlueprintEditor({ study, branchId, onBack, onTrocarRamo,
                   <select
                     value={ladosPoligono}
                     onChange={(e) => setLadosPoligono(Number(e.target.value))}
-                    className="rounded-md border border-slate-300 px-2 py-1 text-xs"
+                    className="rounded-md border border-gray-300 px-2 py-1 text-xs bg-white enabled:hover:border-gray-400"
                     title="Clique no centro e arraste até o MEIO DE UM LADO: o lado nasce perpendicular ao arraste, então com o orto ligado o polígono sai alinhado à planta. Os cantos saem mitrados e o contorno já fecha, derivando o ambiente."
                   >
                     {[3, 4, 5, 6, 8, 10, 12].map((n) => (
@@ -17614,7 +17614,7 @@ export default function BlueprintEditor({ study, branchId, onBack, onTrocarRamo,
               aria-label="Nome da vista dependente"
               onBlur={(e) => e.target.value.trim() && e.target.value.trim() !== vistaDependenteAtual.nome && editor.run({ type: 'SetVistaDependenteProps', vistaId: vistaDependenteAtual.id, nome: e.target.value })}
               onKeyDown={(e) => e.key === 'Enter' && (e.target as HTMLInputElement).blur()}
-              className="h-7 w-40 rounded-md border border-slate-300 px-2 text-xs"
+              className="h-7 w-40 rounded-md border border-gray-300 px-2 text-xs bg-white enabled:hover:border-gray-400"
             />
           </label>
           <label className="flex items-center gap-1 text-xs">
@@ -17623,7 +17623,7 @@ export default function BlueprintEditor({ study, branchId, onBack, onTrocarRamo,
               value={vistaDependenteAtual.denominador}
               onChange={(e) => editor.run({ type: 'SetVistaDependenteProps', vistaId: vistaDependenteAtual.id, denominador: Number(e.target.value) })}
               aria-label="Escala da vista dependente"
-              className="h-7 rounded-md border border-slate-300 px-1 text-xs"
+              className="h-7 rounded-md border border-gray-300 px-1 text-xs bg-white enabled:hover:border-gray-400"
             >
               {ESCALAS.filter((d) => d >= 10).map((d) => (
                 <option key={d} value={d}>
@@ -17808,7 +17808,7 @@ export default function BlueprintEditor({ study, branchId, onBack, onTrocarRamo,
                   }}
                   aria-label="Distância real em metros"
                   placeholder="0,00"
-                  className="w-24 rounded-md border border-slate-300 px-2 py-1 text-sm"
+                  className="w-24 rounded-md border border-gray-300 px-2 py-1 text-sm bg-white enabled:hover:border-gray-400"
                 />
                 <span className="text-xs text-slate-600">metros</span>
 
@@ -18786,7 +18786,7 @@ export default function BlueprintEditor({ study, branchId, onBack, onTrocarRamo,
                           if (e.key === 'Enter') (e.target as HTMLInputElement).blur();
                           if (e.key === 'Escape') setRenomeando(null);
                         }}
-                        className="w-full rounded border border-blue-400 px-1.5 py-0.5 text-sm"
+                        className="w-full rounded border border-blue-400 px-1.5 py-0.5 text-sm bg-white"
                       />
                     ) : (
                       <>
@@ -18830,7 +18830,7 @@ export default function BlueprintEditor({ study, branchId, onBack, onTrocarRamo,
                         editor.run({ type: 'SetUnidadeDoAmbiente', spaceId: a.id, unidadeId: v || null, nome: a.rotulo });
                       }}
                       aria-label={`Unidade do ambiente ${a.rotulo}`}
-                      className="rounded-md border border-slate-300 px-2 py-1 text-xs"
+                      className="rounded-md border border-gray-300 px-2 py-1 text-xs bg-white enabled:hover:border-gray-400"
                     >
                       <option value="">Área comum / sem unidade</option>
                       {quadroDeUnidadesDoModelo.unidades.map((u) => (
@@ -19503,7 +19503,7 @@ export default function BlueprintEditor({ study, branchId, onBack, onTrocarRamo,
                     value={parametrosDaMatriz.quantidade}
                     onChange={(e) => setParametrosDaMatriz({ ...parametrosDaMatriz, quantidade: Math.max(2, Math.min(200, Number(e.target.value) || 2)) })}
                     aria-label="Exemplares da matriz"
-                    className="rounded-md border border-slate-300 bg-white px-2 py-1"
+                    className="rounded-md border border-gray-300 bg-white px-2 py-1 enabled:hover:border-gray-400"
                   />
                 </label>
                 <label className="flex flex-col gap-1">
@@ -19514,7 +19514,7 @@ export default function BlueprintEditor({ study, branchId, onBack, onTrocarRamo,
                     value={parametrosDaMatriz.passoXMm}
                     onChange={(e) => setParametrosDaMatriz({ ...parametrosDaMatriz, passoXMm: Number(e.target.value) || 0 })}
                     aria-label="Passo X da matriz (mm)"
-                    className="rounded-md border border-slate-300 bg-white px-2 py-1"
+                    className="rounded-md border border-gray-300 bg-white px-2 py-1 enabled:hover:border-gray-400"
                   />
                 </label>
                 <label className="flex flex-col gap-1">
@@ -19525,7 +19525,7 @@ export default function BlueprintEditor({ study, branchId, onBack, onTrocarRamo,
                     value={parametrosDaMatriz.passoYMm}
                     onChange={(e) => setParametrosDaMatriz({ ...parametrosDaMatriz, passoYMm: Number(e.target.value) || 0 })}
                     aria-label="Passo Y da matriz (mm)"
-                    className="rounded-md border border-slate-300 bg-white px-2 py-1"
+                    className="rounded-md border border-gray-300 bg-white px-2 py-1 enabled:hover:border-gray-400"
                   />
                 </label>
               </div>
@@ -20244,7 +20244,7 @@ export default function BlueprintEditor({ study, branchId, onBack, onTrocarRamo,
                     }}
                     aria-label="Destino do esgoto"
                     title="Rede pública: ligação na frente do lote e coletor. Tratamento individual (sem rede): tanque séptico, filtro anaeróbio e sumidouro (NBR 7229/13969)."
-                    className="rounded-md border border-slate-300 bg-white px-2 py-1 text-xs"
+                    className="rounded-md border border-gray-300 bg-white px-2 py-1 text-xs enabled:hover:border-gray-400"
                   >
                     <option value="REDE_PUBLICA">Rede pública</option>
                     <option value="TRATAMENTO">Tratamento individual</option>
@@ -20252,13 +20252,13 @@ export default function BlueprintEditor({ study, branchId, onBack, onTrocarRamo,
                 </label>
                 <label className="flex items-center gap-2">
                   Caimento até DN 75
-                  <select value={String(hipotesesDeEsgoto.caimentoPctAte75)} onChange={(e) => setHipDeEsgotoSalvas({ ...hipotesesDeEsgoto, caimentoPctAte75: Number(e.target.value) })} aria-label="Caimento até DN 75" className="rounded-md border border-slate-300 bg-white px-2 py-1 text-xs">
+                  <select value={String(hipotesesDeEsgoto.caimentoPctAte75)} onChange={(e) => setHipDeEsgotoSalvas({ ...hipotesesDeEsgoto, caimentoPctAte75: Number(e.target.value) })} aria-label="Caimento até DN 75" className="rounded-md border border-gray-300 bg-white px-2 py-1 text-xs enabled:hover:border-gray-400">
                     {[1, 1.5, 2, 3].map((v) => <option key={v} value={v}>{String(v).replace('.', ',')} %</option>)}
                   </select>
                 </label>
                 <label className="flex items-center gap-2">
                   Caimento DN 100
-                  <select value={String(hipotesesDeEsgoto.caimentoPctDe100)} onChange={(e) => setHipDeEsgotoSalvas({ ...hipotesesDeEsgoto, caimentoPctDe100: Number(e.target.value) })} aria-label="Caimento DN 100" className="rounded-md border border-slate-300 bg-white px-2 py-1 text-xs">
+                  <select value={String(hipotesesDeEsgoto.caimentoPctDe100)} onChange={(e) => setHipDeEsgotoSalvas({ ...hipotesesDeEsgoto, caimentoPctDe100: Number(e.target.value) })} aria-label="Caimento DN 100" className="rounded-md border border-gray-300 bg-white px-2 py-1 text-xs enabled:hover:border-gray-400">
                     {[1, 1.5, 2].map((v) => <option key={v} value={v}>{String(v).replace('.', ',')} %</option>)}
                   </select>
                 </label>
@@ -20274,7 +20274,7 @@ export default function BlueprintEditor({ study, branchId, onBack, onTrocarRamo,
                     onChange={(e) => setHipDeEsgotoSalvas({ ...hipotesesDeEsgoto, rotaMaximaVezes: e.target.value === '' ? null : Number(e.target.value) })}
                     aria-label="Rota máxima do ramal de esgoto em vezes a linha reta"
                     title="Quanto um ramal pode se desviar: o caminho pela rede até a caixa, dividido pela linha reta"
-                    className="rounded-md border border-slate-300 bg-white px-2 py-1 text-xs"
+                    className="rounded-md border border-gray-300 bg-white px-2 py-1 text-xs enabled:hover:border-gray-400"
                   >
                     {[1.2, 1.5, 2, 3].map((v) => <option key={v} value={v}>{String(v).replace('.', ',')}×</option>)}
                     <option value="">sem limite</option>
@@ -20282,13 +20282,13 @@ export default function BlueprintEditor({ study, branchId, onBack, onTrocarRamo,
                 </label>
                 <label className="flex items-center gap-2">
                   Tubo de queda
-                  <select value={String(hipotesesDeEsgoto.dnTuboQuedaMm)} onChange={(e) => setHipDeEsgotoSalvas({ ...hipotesesDeEsgoto, dnTuboQuedaMm: Number(e.target.value) })} aria-label="DN mínimo do tubo de queda" title="Piso do DN do tubo de queda; a louça que ele leva pode pedir mais (vaso: 100)" className="rounded-md border border-slate-300 bg-white px-2 py-1 text-xs">
+                  <select value={String(hipotesesDeEsgoto.dnTuboQuedaMm)} onChange={(e) => setHipDeEsgotoSalvas({ ...hipotesesDeEsgoto, dnTuboQuedaMm: Number(e.target.value) })} aria-label="DN mínimo do tubo de queda" title="Piso do DN do tubo de queda; a louça que ele leva pode pedir mais (vaso: 100)" className="rounded-md border border-gray-300 bg-white px-2 py-1 text-xs enabled:hover:border-gray-400">
                     {[75, 100, 150].map((v) => <option key={v} value={v}>DN {v}</option>)}
                   </select>
                 </label>
                 <label className="flex items-center gap-2">
                   Ventilação
-                  <select value={String(hipotesesDeEsgoto.dnVentilacaoMm)} onChange={(e) => setHipDeEsgotoSalvas({ ...hipotesesDeEsgoto, dnVentilacaoMm: Number(e.target.value) })} aria-label="DN da coluna de ventilação" className="rounded-md border border-slate-300 bg-white px-2 py-1 text-xs">
+                  <select value={String(hipotesesDeEsgoto.dnVentilacaoMm)} onChange={(e) => setHipDeEsgotoSalvas({ ...hipotesesDeEsgoto, dnVentilacaoMm: Number(e.target.value) })} aria-label="DN da coluna de ventilação" className="rounded-md border border-gray-300 bg-white px-2 py-1 text-xs enabled:hover:border-gray-400">
                     {[40, 50, 75, 100].map((v) => <option key={v} value={v}>DN {v}</option>)}
                   </select>
                 </label>
@@ -20535,7 +20535,7 @@ export default function BlueprintEditor({ study, branchId, onBack, onTrocarRamo,
                     value={String(hipotesesDeAgua.velocidadeMaxMs)}
                     onChange={(e) => setHipDeAguaSalvas({ ...hipotesesDeAgua, velocidadeMaxMs: Number(e.target.value) })}
                     aria-label="Velocidade máxima na tubulação"
-                    className="rounded-md border border-slate-300 bg-white px-2 py-1 text-xs"
+                    className="rounded-md border border-gray-300 bg-white px-2 py-1 text-xs enabled:hover:border-gray-400"
                   >
                     {[1.5, 2, 2.5, 3].map((v) => (
                       <option key={v} value={v}>{String(v).replace('.', ',')} m/s</option>
@@ -20544,13 +20544,13 @@ export default function BlueprintEditor({ study, branchId, onBack, onTrocarRamo,
                 </label>
                 <label className="flex items-center gap-2">
                   DN mín. AF
-                  <select value={hipotesesDeAgua.dnMinimoAguaFriaMm} onChange={(e) => setHipDeAguaSalvas({ ...hipotesesDeAgua, dnMinimoAguaFriaMm: Number(e.target.value) })} aria-label="DN mínimo da água fria" className="rounded-md border border-slate-300 bg-white px-2 py-1 text-xs">
+                  <select value={hipotesesDeAgua.dnMinimoAguaFriaMm} onChange={(e) => setHipDeAguaSalvas({ ...hipotesesDeAgua, dnMinimoAguaFriaMm: Number(e.target.value) })} aria-label="DN mínimo da água fria" className="rounded-md border border-gray-300 bg-white px-2 py-1 text-xs enabled:hover:border-gray-400">
                     {[20, 25, 32].map((v) => <option key={v} value={v}>{v} mm</option>)}
                   </select>
                 </label>
                 <label className="flex items-center gap-2">
                   DN mín. AQ
-                  <select value={hipotesesDeAgua.dnMinimoAguaQuenteMm} onChange={(e) => setHipDeAguaSalvas({ ...hipotesesDeAgua, dnMinimoAguaQuenteMm: Number(e.target.value) })} aria-label="DN mínimo da água quente" className="rounded-md border border-slate-300 bg-white px-2 py-1 text-xs">
+                  <select value={hipotesesDeAgua.dnMinimoAguaQuenteMm} onChange={(e) => setHipDeAguaSalvas({ ...hipotesesDeAgua, dnMinimoAguaQuenteMm: Number(e.target.value) })} aria-label="DN mínimo da água quente" className="rounded-md border border-gray-300 bg-white px-2 py-1 text-xs enabled:hover:border-gray-400">
                     {[15, 22, 28].map((v) => <option key={v} value={v}>{v} mm</option>)}
                   </select>
                 </label>
@@ -20571,7 +20571,7 @@ export default function BlueprintEditor({ study, branchId, onBack, onTrocarRamo,
                     onChange={(e) => setHipDeAguaSalvas({ ...hipotesesDeAgua, rotaMaximaVezes: e.target.value === '' ? null : Number(e.target.value) })}
                     aria-label="Rota máxima do ramal de água em vezes a linha reta"
                     title="Quanto um ramal pode se desviar: o caminho pela rede até a coluna, dividido pela linha reta"
-                    className="rounded-md border border-slate-300 bg-white px-2 py-1 text-xs"
+                    className="rounded-md border border-gray-300 bg-white px-2 py-1 text-xs enabled:hover:border-gray-400"
                   >
                     {[1.2, 1.5, 2, 3].map((v) => <option key={v} value={v}>{String(v).replace('.', ',')}×</option>)}
                     <option value="">sem limite</option>
@@ -20651,7 +20651,7 @@ export default function BlueprintEditor({ study, branchId, onBack, onTrocarRamo,
                       value={hipotesesDePontos.coletorDoBanheiro}
                       onChange={(e) => setHipDePontosSalvas({ ...hipotesesDePontos, coletorDoBanheiro: e.target.value as HipotesesDePontos['coletorDoBanheiro'] })}
                       aria-label="Coletor do banheiro"
-                      className="rounded-md border border-slate-300 bg-white px-2 py-1 text-xs"
+                      className="rounded-md border border-gray-300 bg-white px-2 py-1 text-xs enabled:hover:border-gray-400"
                     >
                       <option value="CAIXA_SIFONADA">Caixa sifonada</option>
                       <option value="RALO_SIFONADO">Ralo sifonado</option>
@@ -20666,7 +20666,7 @@ export default function BlueprintEditor({ study, branchId, onBack, onTrocarRamo,
                       value={hipotesesDePontos.recuoDaParedeMm}
                       onChange={(e) => setHipDePontosSalvas({ ...hipotesesDePontos, recuoDaParedeMm: Math.max(50, Math.round(Number(e.target.value) || 150)) })}
                       aria-label="Recuo da parede em mm"
-                      className="w-20 rounded-md border border-slate-300 bg-white px-2 py-1 text-xs tabular-nums"
+                      className="w-20 rounded-md border border-gray-300 bg-white px-2 py-1 text-xs tabular-nums enabled:hover:border-gray-400"
                     />
                     mm
                   </label>
@@ -20776,7 +20776,7 @@ export default function BlueprintEditor({ study, branchId, onBack, onTrocarRamo,
                     value={bitolaDeEletroduto}
                     onChange={(e) => setBitolaDeEletroduto(Number(e.target.value))}
                     aria-label="Bitola do eletroduto lançado"
-                    className="rounded-md border border-slate-300 bg-white px-2 py-1 text-xs"
+                    className="rounded-md border border-gray-300 bg-white px-2 py-1 text-xs enabled:hover:border-gray-400"
                   >
                     {BITOLAS_DE_ELETRODUTO_MM.map((mm) => (
                       <option key={mm} value={mm}>
@@ -20791,7 +20791,7 @@ export default function BlueprintEditor({ study, branchId, onBack, onTrocarRamo,
                     value={rotaMaxima == null ? 'sem' : String(rotaMaxima)}
                     onChange={(e) => setRotaMaxima(e.target.value === 'sem' ? null : Number(e.target.value))}
                     aria-label="Rota máxima do eletroduto até o quadro"
-                    className="rounded-md border border-slate-300 bg-white px-2 py-1 text-xs"
+                    className="rounded-md border border-gray-300 bg-white px-2 py-1 text-xs enabled:hover:border-gray-400"
                   >
                     {ROTAS_MAXIMAS.map((r) => (
                       <option key={r.rotulo} value={r.valor == null ? 'sem' : String(r.valor)}>
@@ -20806,7 +20806,7 @@ export default function BlueprintEditor({ study, branchId, onBack, onTrocarRamo,
                     value={encaminhamentoDoEletroduto}
                     onChange={(e) => setEncaminhamentoDoEletroduto(e.target.value as EncaminhamentoDoEletroduto)}
                     aria-label="Encaminhamento do eletroduto"
-                    className="rounded-md border border-slate-300 bg-white px-2 py-1 text-xs"
+                    className="rounded-md border border-gray-300 bg-white px-2 py-1 text-xs enabled:hover:border-gray-400"
                   >
                     {ENCAMINHAMENTOS_DO_ELETRODUTO.map((e) => (
                       <option key={e.valor} value={e.valor}>
@@ -21035,7 +21035,7 @@ export default function BlueprintEditor({ study, branchId, onBack, onTrocarRamo,
                       value={hipotesesDeFundacoes.estacasPorBloco}
                       onChange={(e) => setHipDeFundacoesSalvas((h) => ({ ...h, estacasPorBloco: Number(e.target.value) }))}
                       aria-label="Estacas por bloco"
-                      className="rounded-md border border-slate-300 bg-white px-2 py-1 text-xs"
+                      className="rounded-md border border-gray-300 bg-white px-2 py-1 text-xs enabled:hover:border-gray-400"
                     >
                       {ESTACAS_POR_BLOCO.map((n) => (
                         <option key={n} value={n}>
@@ -21050,7 +21050,7 @@ export default function BlueprintEditor({ study, branchId, onBack, onTrocarRamo,
                       value={hipotesesDeFundacoes.diametroDaEstacaMm}
                       onChange={(e) => setHipDeFundacoesSalvas((h) => ({ ...h, diametroDaEstacaMm: Number(e.target.value) }))}
                       aria-label="Diâmetro da estaca"
-                      className="rounded-md border border-slate-300 bg-white px-2 py-1 text-xs"
+                      className="rounded-md border border-gray-300 bg-white px-2 py-1 text-xs enabled:hover:border-gray-400"
                     >
                       {DIAMETROS_DE_ESTACA.map((d) => (
                         <option key={d} value={d}>
@@ -21065,7 +21065,7 @@ export default function BlueprintEditor({ study, branchId, onBack, onTrocarRamo,
                       value={hipotesesDeFundacoes.comprimentoDaEstacaMm}
                       onChange={(e) => setHipDeFundacoesSalvas((h) => ({ ...h, comprimentoDaEstacaMm: Number(e.target.value) }))}
                       aria-label="Comprimento da estaca"
-                      className="rounded-md border border-slate-300 bg-white px-2 py-1 text-xs"
+                      className="rounded-md border border-gray-300 bg-white px-2 py-1 text-xs enabled:hover:border-gray-400"
                     >
                       {COMPRIMENTOS_DE_ESTACA.map((c) => (
                         <option key={c} value={c}>
@@ -21080,7 +21080,7 @@ export default function BlueprintEditor({ study, branchId, onBack, onTrocarRamo,
                       value={hipotesesDeFundacoes.alturaDoBlocoMm}
                       onChange={(e) => setHipDeFundacoesSalvas((h) => ({ ...h, alturaDoBlocoMm: Number(e.target.value) }))}
                       aria-label="Altura do bloco"
-                      className="rounded-md border border-slate-300 bg-white px-2 py-1 text-xs"
+                      className="rounded-md border border-gray-300 bg-white px-2 py-1 text-xs enabled:hover:border-gray-400"
                     >
                       {ALTURAS_DE_BLOCO.map((a) => (
                         <option key={a} value={a}>
@@ -21101,7 +21101,7 @@ export default function BlueprintEditor({ study, branchId, onBack, onTrocarRamo,
                           ? 'Com a baldrame no nível do bloco, o topo do bloco fica no piso — o arrasamento não se aplica'
                           : undefined
                       }
-                      className="rounded-md border border-slate-300 bg-white px-2 py-1 text-xs"
+                      className="rounded-md border border-gray-300 bg-white px-2 py-1 text-xs enabled:hover:border-gray-400 disabled:bg-gray-50"
                     >
                       {ARRASAMENTOS.map((a) => (
                         <option key={a} value={a}>
@@ -21131,7 +21131,7 @@ export default function BlueprintEditor({ study, branchId, onBack, onTrocarRamo,
                           }))
                         }
                         aria-label="Posição da baldrame"
-                        className="rounded-md border border-slate-300 bg-white px-2 py-1 text-xs"
+                        className="rounded-md border border-gray-300 bg-white px-2 py-1 text-xs enabled:hover:border-gray-400"
                       >
                         {POSICOES_DA_BALDRAME.map((p) => (
                           <option key={p} value={p}>
@@ -21148,7 +21148,7 @@ export default function BlueprintEditor({ study, branchId, onBack, onTrocarRamo,
                         value={hipotesesDeFundacoes.alturaDaBaldrameMm}
                         onChange={(e) => setHipDeFundacoesSalvas((h) => ({ ...h, alturaDaBaldrameMm: Number(e.target.value) }))}
                         aria-label="Altura da baldrame"
-                        className="rounded-md border border-slate-300 bg-white px-2 py-1 text-xs"
+                        className="rounded-md border border-gray-300 bg-white px-2 py-1 text-xs enabled:hover:border-gray-400"
                       >
                         {ALTURAS_DE_BALDRAME.map((a) => (
                           <option key={a} value={a}>
@@ -21302,7 +21302,7 @@ export default function BlueprintEditor({ study, branchId, onBack, onTrocarRamo,
                       value={hipotesesDeVigas.divisorDaAltura}
                       onChange={(e) => setHipDeVigasSalvas((h) => ({ ...h, divisorDaAltura: Number(e.target.value) }))}
                       aria-label="Divisor da altura da viga"
-                      className="rounded-md border border-slate-300 bg-white px-2 py-1 text-xs"
+                      className="rounded-md border border-gray-300 bg-white px-2 py-1 text-xs enabled:hover:border-gray-400"
                     >
                       {DIVISORES_DA_ALTURA.map((d) => (
                         <option key={d} value={d}>
@@ -21317,7 +21317,7 @@ export default function BlueprintEditor({ study, branchId, onBack, onTrocarRamo,
                       value={hipotesesDeVigas.alturaMinimaMm}
                       onChange={(e) => setHipDeVigasSalvas((h) => ({ ...h, alturaMinimaMm: Number(e.target.value) }))}
                       aria-label="Altura mínima da viga"
-                      className="rounded-md border border-slate-300 bg-white px-2 py-1 text-xs"
+                      className="rounded-md border border-gray-300 bg-white px-2 py-1 text-xs enabled:hover:border-gray-400"
                     >
                       {ALTURAS_MINIMAS_DE_VIGA.map((a) => (
                         <option key={a} value={a}>
@@ -21450,7 +21450,7 @@ export default function BlueprintEditor({ study, branchId, onBack, onTrocarRamo,
                       value={hipotesesDeLajes.espessuraMm}
                       onChange={(e) => setHipDeLajesSalvas({ espessuraMm: Number(e.target.value) })}
                       aria-label="Espessura da laje"
-                      className="rounded-md border border-slate-300 bg-white px-2 py-1 text-xs"
+                      className="rounded-md border border-gray-300 bg-white px-2 py-1 text-xs enabled:hover:border-gray-400"
                     >
                       {ESPESSURAS_DE_LAJE.map((x) => (
                         <option key={x} value={x}>
@@ -21583,7 +21583,7 @@ export default function BlueprintEditor({ study, branchId, onBack, onTrocarRamo,
                       value={hipotesesDePilares.vaoMaximoMm}
                       onChange={(e) => setHipDePilaresSalvas((h) => ({ ...h, vaoMaximoMm: Number(e.target.value) }))}
                       aria-label="Vão máximo entre pilares"
-                      className="rounded-md border border-slate-300 bg-white px-2 py-1 text-xs"
+                      className="rounded-md border border-gray-300 bg-white px-2 py-1 text-xs enabled:hover:border-gray-400"
                     >
                       {VAOS_MAXIMOS.map((v) => (
                         <option key={v} value={v}>
@@ -21598,7 +21598,7 @@ export default function BlueprintEditor({ study, branchId, onBack, onTrocarRamo,
                       value={secaoDePilarEscolhida}
                       onChange={(e) => setHipDePilaresSalvas((h) => ({ ...h, secao: e.target.value as SecaoSugeridaId }))}
                       aria-label="Seção do pilar"
-                      className="rounded-md border border-slate-300 bg-white px-2 py-1 text-xs"
+                      className="rounded-md border border-gray-300 bg-white px-2 py-1 text-xs enabled:hover:border-gray-400"
                     >
                       {SECOES_SUGERIDAS.map((x) => (
                         <option key={x.id} value={x.id}>
@@ -21763,7 +21763,7 @@ export default function BlueprintEditor({ study, branchId, onBack, onTrocarRamo,
                         value={quadroDosCircuitos?.id ?? ''}
                         onChange={(e) => setQuadroParaCircuitos(e.target.value)}
                         aria-label="Quadro dos circuitos"
-                        className="rounded-md border border-slate-300 bg-white px-2 py-1 text-xs"
+                        className="rounded-md border border-gray-300 bg-white px-2 py-1 text-xs enabled:hover:border-gray-400"
                       >
                         {quadrosDoNivelAtivo.map((q) => (
                           <option key={q.id} value={q.id}>
@@ -21789,7 +21789,7 @@ export default function BlueprintEditor({ study, branchId, onBack, onTrocarRamo,
                         })
                       }
                       aria-label="Critério de divisão dos circuitos"
-                      className="rounded-md border border-slate-300 bg-white px-2 py-1 text-xs"
+                      className="rounded-md border border-gray-300 bg-white px-2 py-1 text-xs enabled:hover:border-gray-400"
                     >
                       {CRITERIOS_DE_CIRCUITO.map((c) => (
                         <option key={c} value={c}>
@@ -21814,7 +21814,7 @@ export default function BlueprintEditor({ study, branchId, onBack, onTrocarRamo,
                         })
                       }
                       aria-label="Carga máxima por circuito"
-                      className="w-20 rounded-md border border-slate-300 bg-white px-2 py-1 text-xs text-slate-800 disabled:bg-slate-100"
+                      className="w-20 rounded-md border border-gray-300 bg-white px-2 py-1 text-xs text-slate-800 disabled:bg-slate-100 enabled:hover:border-gray-400"
                     />
                     VA
                   </label>
@@ -22042,7 +22042,7 @@ export default function BlueprintEditor({ study, branchId, onBack, onTrocarRamo,
                 onChange={(e) => setAreaPorLuminaria(e.target.value === 'uma' ? null : Number(e.target.value))}
                 aria-label="Luz de teto: uma por ambiente ou malha por área"
                 title="Completar pela norma: uma luminária no centro do ambiente, ou uma malha (linhas × colunas) com uma a cada tantos m² — o mínimo da norma (9.5.2.1.2) é dividido entre elas"
-                className="rounded-md border border-slate-300 bg-white px-2 py-1 text-xs"
+                className="rounded-md border border-gray-300 bg-white px-2 py-1 text-xs enabled:hover:border-gray-400"
               >
                 {AREAS_POR_LUMINARIA_M2.map((v) => (
                   <option key={v ?? 'uma'} value={v == null ? 'uma' : String(v)}>
@@ -23137,7 +23137,7 @@ function CampoMm({
           // campo, e não uma regra só para todos.
           onChange(permiteNegativo ? n : Math.max(1, n));
         }}
-        className="w-20 rounded-md border border-slate-300 px-2 py-1 text-xs"
+        className="w-20 rounded-md border border-gray-300 px-2 py-1 text-xs bg-white enabled:hover:border-gray-400"
       />
     </label>
   );
@@ -23181,7 +23181,7 @@ function CamposDaEscada({
             if (Number.isFinite(v)) onLargura(Math.max(1, Math.round(v)));
           }}
           aria-label={`Largura da proxima ${tipo === 'RAMPA' ? 'rampa' : 'escada'}, em milimetros`}
-          className="w-16 rounded-md border border-slate-300 px-1.5 py-0.5 text-xs text-slate-800"
+          className="w-16 rounded-md border border-gray-300 px-1.5 py-0.5 text-xs text-slate-800 bg-white enabled:hover:border-gray-400"
         />
         mm
       </label>
@@ -23201,7 +23201,7 @@ function CamposDaEscada({
             }}
             aria-label="Espelho que se quer, em milimetros. O numero de degraus sai dele e do desnivel."
             title="O espelho que voce QUER. O numero de degraus e o espelho real saem do desnivel ate o pavimento de cima."
-            className="w-14 rounded-md border border-slate-300 px-1.5 py-0.5 text-xs text-slate-800"
+            className="w-14 rounded-md border border-gray-300 px-1.5 py-0.5 text-xs text-slate-800 bg-white enabled:hover:border-gray-400"
           />
           mm
         </label>
@@ -23240,7 +23240,7 @@ function CamposDoTelhado({
             if (Number.isFinite(v)) onInclinacao(v);
           }}
           aria-label="Inclinação da próxima água, em por cento"
-          className="w-14 rounded-md border border-slate-300 px-1.5 py-0.5 text-xs text-slate-800"
+          className="w-14 rounded-md border border-gray-300 px-1.5 py-0.5 text-xs text-slate-800 bg-white enabled:hover:border-gray-400"
         />
         %
       </label>
@@ -23257,7 +23257,7 @@ function CamposDoTelhado({
           }}
           aria-label="Beiral da água gerada do contorno, em milímetros a partir da face da parede"
           title="Só o atalho 'Do contorno' usa o beiral: no traçado à mão, o contorno que você desenha já é a ponta da telha."
-          className="w-16 rounded-md border border-slate-300 px-1.5 py-0.5 text-xs text-slate-800"
+          className="w-16 rounded-md border border-gray-300 px-1.5 py-0.5 text-xs text-slate-800 bg-white enabled:hover:border-gray-400"
         />
         mm
       </label>
@@ -23299,7 +23299,7 @@ function CamposDaExtrusao({
           if (Number.isFinite(v)) onChange({ ...valor, [chave]: Math.max(0, Math.round(v * 1000)) });
         }}
         aria-label={ariaLabel}
-        className="w-16 rounded-md border border-slate-300 px-1.5 py-0.5 text-xs text-slate-800"
+        className="w-16 rounded-md border border-gray-300 px-1.5 py-0.5 text-xs text-slate-800 bg-white enabled:hover:border-gray-400"
       />
       m
     </label>
@@ -23312,7 +23312,7 @@ function CamposDaExtrusao({
           value={valor.tipo}
           onChange={(e) => onChange({ ...valor, tipo: e.target.value as TipoDePerfilDeCobertura })}
           aria-label="Perfil da cobertura por extrusão"
-          className="rounded-md border border-slate-300 px-1.5 py-0.5 text-xs text-slate-800"
+          className="rounded-md border border-gray-300 px-1.5 py-0.5 text-xs text-slate-800 bg-white enabled:hover:border-gray-400"
         >
           {TIPOS_DE_PERFIL_DE_COBERTURA.map((t) => (
             <option key={t} value={t}>
@@ -23340,7 +23340,7 @@ function CamposDaExtrusao({
               if (Number.isFinite(v)) onChange({ ...valor, dentes: Math.max(1, Math.min(20, Math.round(v))) });
             }}
             aria-label="Número de dentes do perfil dente de serra"
-            className="w-12 rounded-md border border-slate-300 px-1.5 py-0.5 text-xs text-slate-800"
+            className="w-12 rounded-md border border-gray-300 px-1.5 py-0.5 text-xs text-slate-800 bg-white enabled:hover:border-gray-400"
           />
         </label>
       )}
@@ -23356,7 +23356,7 @@ function CamposDaExtrusao({
             if (Number.isFinite(v)) onChange({ ...valor, espessuraMm: Math.max(10, Math.round(v)) });
           }}
           aria-label="Espessura do pacote de cobertura, em milímetros"
-          className="w-14 rounded-md border border-slate-300 px-1.5 py-0.5 text-xs text-slate-800"
+          className="w-14 rounded-md border border-gray-300 px-1.5 py-0.5 text-xs text-slate-800 bg-white enabled:hover:border-gray-400"
         />
         mm
       </label>
@@ -23391,7 +23391,7 @@ function CamposDaEstrutura({
           <select
             value={medidas.circular ? 'redonda' : 'retangular'}
             onChange={(e) => mudar({ circular: e.target.value === 'redonda' })}
-            className="rounded-md border border-slate-300 px-2 py-1 text-xs"
+            className="rounded-md border border-gray-300 px-2 py-1 text-xs bg-white enabled:hover:border-gray-400"
           >
             <option value="retangular">Retangular</option>
             <option value="redonda">Redonda</option>
@@ -23452,7 +23452,7 @@ function CamposDaEstrutura({
           value={rotulo}
           onChange={(e) => onRotulo(e.target.value)}
           placeholder={`${prefixoDeRotulo(kind)}1`}
-          className="w-16 rounded-md border border-slate-300 px-2 py-1 text-xs"
+          className="w-16 rounded-md border border-gray-300 px-2 py-1 text-xs bg-white enabled:hover:border-gray-400"
         />
       </label>
     </>

@@ -75,7 +75,7 @@ function ResponsavelSelect({ value, onChange, membros, grupos }: {
     const rotulo = (g: ProcessGroup) => `${g.name}${g.memberUserIds.length === 0 ? ' — ninguém marcado em Equipes' : ` (${g.memberUserIds.length})`}`;
     return (
         <select value={value} onChange={e => onChange(e.target.value)}
-            className="h-9 px-2 rounded-[6px] border border-gray-200 text-sm font-normal min-w-44 max-w-64 truncate">
+            className="h-9 px-2 rounded-[6px] border border-gray-300 text-sm font-normal min-w-44 max-w-64 truncate bg-white enabled:hover:border-gray-400">
             <option value="">Responsável (quem assume)</option>
             <optgroup label="Pessoas">
                 {membros.map(m => (
@@ -113,7 +113,7 @@ function MembroSelect({ value, onChange, membros, placeholder, className = 'min-
 }) {
     return (
         <select value={value} onChange={e => onChange(e.target.value)}
-            className={`h-9 px-2 rounded-[6px] border border-gray-200 text-sm font-normal truncate ${className}`}>
+            className={`h-9 px-2 rounded-[6px] border border-gray-300 text-sm font-normal truncate ${className} bg-white enabled:hover:border-gray-400`}>
             <option value="">{placeholder}</option>
             {membros.map(m => (
                 <option key={m.email} value={m.userId ?? ''} disabled={!m.userId}
@@ -293,17 +293,17 @@ export default function TemplateEditorModal({ open, onClose, organizationId, onS
                     <div className="space-y-1.5">
                         <label className="text-xs font-semibold text-slate-500">Nome</label>
                         <input value={name} onChange={e => setName(e.target.value)}
-                            className="w-full h-9 px-3 rounded-[6px] border border-gray-200 text-sm" placeholder="Ex.: Admissão de funcionário" />
+                            className="w-full h-9 px-3 rounded-[6px] border border-gray-300 text-sm bg-white enabled:hover:border-gray-400" placeholder="Ex.: Admissão de funcionário" />
                     </div>
                     <div className="space-y-1.5">
                         <label className="text-xs font-semibold text-slate-500">Categoria</label>
                         <input value={category} onChange={e => setCategory(e.target.value)}
-                            className="w-full h-9 px-3 rounded-[6px] border border-gray-200 text-sm" placeholder="Ex.: RH" />
+                            className="w-full h-9 px-3 rounded-[6px] border border-gray-300 text-sm bg-white enabled:hover:border-gray-400" placeholder="Ex.: RH" />
                     </div>
                     <div className="space-y-1.5">
                         <label className="text-xs font-semibold text-slate-500">Disparo</label>
                         <select value={triggerType} onChange={e => setTriggerType(e.target.value as ProcessTriggerType)}
-                            className="w-full h-9 px-2 rounded-[6px] border border-gray-200 text-sm font-normal">
+                            className="w-full h-9 px-2 rounded-[6px] border border-gray-300 text-sm font-normal bg-white enabled:hover:border-gray-400">
                             <option value="MANUAL">Manual: alguém inicia</option>
                             <option value="EVENTO">Automático: nasce de um evento</option>
                         </select>
@@ -312,7 +312,7 @@ export default function TemplateEditorModal({ open, onClose, organizationId, onS
                         <div className="space-y-1.5">
                             <label className="text-xs font-semibold text-slate-500">Dispara quando</label>
                             <select value={triggerEventKey} onChange={e => setTriggerEventKey(e.target.value)}
-                                className="w-full h-9 px-2 rounded-[6px] border border-gray-200 text-sm font-normal">
+                                className="w-full h-9 px-2 rounded-[6px] border border-gray-300 text-sm font-normal bg-white enabled:hover:border-gray-400">
                                 <option value="">Escolha o evento…</option>
                                 {EVENT_KEYS.map(k => <option key={k} value={k}>{PROCESS_EVENT_LABEL[k]}</option>)}
                             </select>
@@ -324,7 +324,7 @@ export default function TemplateEditorModal({ open, onClose, organizationId, onS
                             <input
                                 type="number" min="0" step="0.01" inputMode="decimal"
                                 value={minAmount} onChange={e => setMinAmount(e.target.value)}
-                                className="w-full h-9 px-3 rounded-[6px] border border-gray-200 text-sm" placeholder="Vazio = todo evento"
+                                className="w-full h-9 px-3 rounded-[6px] border border-gray-300 text-sm bg-white enabled:hover:border-gray-400" placeholder="Vazio = todo evento"
                             />
                             <p className="text-xs text-gray-500">Vale para eventos com valor (título, boleto, pedido). Abaixo dele, o evento não abre processo.</p>
                         </div>
@@ -346,9 +346,9 @@ export default function TemplateEditorModal({ open, onClose, organizationId, onS
                                 <div className="flex items-center gap-2">
                                     <span className="w-5 text-xs font-black text-gray-400">{idx + 1}.</span>
                                     <input value={s.name} onChange={e => setStep(idx, { name: e.target.value })}
-                                        className="flex-1 h-9 px-3 rounded-[6px] border border-gray-200 text-sm" placeholder="Nome da etapa" />
+                                        className="flex-1 h-9 px-3 rounded-[6px] border border-gray-300 text-sm bg-white enabled:hover:border-gray-400" placeholder="Nome da etapa" />
                                     <select value={s.step_type} onChange={e => setStep(idx, { step_type: e.target.value as ProcessStepType })}
-                                        className="h-9 px-2 rounded-[6px] border border-gray-200 text-sm font-normal">
+                                        className="h-9 px-2 rounded-[6px] border border-gray-300 text-sm font-normal bg-white enabled:hover:border-gray-400">
                                         {(Object.keys(STEP_TYPE_LABEL) as ProcessStepType[]).map(t => (
                                             <option key={t} value={t}>{STEP_TYPE_LABEL[t]}</option>
                                         ))}
@@ -366,7 +366,7 @@ export default function TemplateEditorModal({ open, onClose, organizationId, onS
                                     <label className="flex items-center gap-1.5 text-xs text-gray-500 whitespace-nowrap">
                                         SLA (h)
                                         <input inputMode="decimal" value={s.sla_hours} onChange={e => setStep(idx, { sla_hours: e.target.value })}
-                                            className="h-9 w-20 px-3 rounded-[6px] border border-gray-200 text-sm" placeholder="48" />
+                                            className="h-9 w-20 px-3 rounded-[6px] border border-gray-300 text-sm bg-white enabled:hover:border-gray-400" placeholder="48" />
                                     </label>
                                     <ResponsavelSelect value={s.responsavel} onChange={v => setStep(idx, { responsavel: v })}
                                         membros={membros} grupos={grupos} />
@@ -376,7 +376,7 @@ export default function TemplateEditorModal({ open, onClose, organizationId, onS
                                         <label className="flex items-center gap-1.5 text-xs text-gray-500 whitespace-nowrap">
                                             após (h)
                                             <input inputMode="decimal" value={s.escalation_after_hours} onChange={e => setStep(idx, { escalation_after_hours: e.target.value })}
-                                                className="h-9 w-16 px-3 rounded-[6px] border border-gray-200 text-sm" placeholder="0" />
+                                                className="h-9 w-16 px-3 rounded-[6px] border border-gray-300 text-sm bg-white enabled:hover:border-gray-400" placeholder="0" />
                                         </label>
                                     )}
                                 </div>
@@ -388,7 +388,7 @@ export default function TemplateEditorModal({ open, onClose, organizationId, onS
                                                 const field = e.target.value as ProcessConditionField;
                                                 setStep(idx, { condition: { field, op: CONDITION_OPS_BY_FIELD[field][0], value: '' } });
                                             }}
-                                            className="h-9 px-2 rounded-[6px] border border-gray-200 text-sm font-normal">
+                                            className="h-9 px-2 rounded-[6px] border border-gray-300 text-sm font-normal bg-white enabled:hover:border-gray-400">
                                             {(Object.keys(CONDITION_FIELD_LABEL) as ProcessConditionField[]).map(f => (
                                                 <option key={f} value={f}>{CONDITION_FIELD_LABEL[f]}</option>
                                             ))}
@@ -399,7 +399,7 @@ export default function TemplateEditorModal({ open, onClose, organizationId, onS
                                                 // `in` guarda lista; os outros, um valor só — trocar o operador zera o valor.
                                                 setStep(idx, { condition: { ...s.condition!, op, value: op === 'in' ? [] : '' } });
                                             }}
-                                            className="h-9 px-2 rounded-[6px] border border-gray-200 text-sm font-normal">
+                                            className="h-9 px-2 rounded-[6px] border border-gray-300 text-sm font-normal bg-white enabled:hover:border-gray-400">
                                             {CONDITION_OPS_BY_FIELD[s.condition.field].map(op => (
                                                 <option key={op} value={op}>{CONDITION_OP_LABEL[op]}</option>
                                             ))}
@@ -407,7 +407,7 @@ export default function TemplateEditorModal({ open, onClose, organizationId, onS
                                         {s.condition.field === 'amount' ? (
                                             <input inputMode="decimal" value={s.condition.value as string}
                                                 onChange={e => setStep(idx, { condition: { ...s.condition!, value: e.target.value } })}
-                                                className="h-9 w-36 px-3 rounded-[6px] border border-gray-200 text-sm" placeholder="R$ 30000" />
+                                                className="h-9 w-36 px-3 rounded-[6px] border border-gray-300 text-sm bg-white enabled:hover:border-gray-400" placeholder="R$ 30000" />
                                         ) : s.condition.op === 'in' ? (
                                             <ListaDeMarcacao
                                                 opcoes={s.condition.field === 'project_id'
@@ -418,7 +418,7 @@ export default function TemplateEditorModal({ open, onClose, organizationId, onS
                                         ) : s.condition.field === 'project_id' ? (
                                             <select value={s.condition.value as string}
                                                 onChange={e => setStep(idx, { condition: { ...s.condition!, value: e.target.value } })}
-                                                className="h-9 px-2 rounded-[6px] border border-gray-200 text-sm font-normal min-w-40">
+                                                className="h-9 px-2 rounded-[6px] border border-gray-300 text-sm font-normal min-w-40 bg-white enabled:hover:border-gray-400">
                                                 <option value="">Escolha a obra…</option>
                                                 {obras.map(p => <option key={p.id} value={p.id}>{p.name}</option>)}
                                             </select>

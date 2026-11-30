@@ -134,14 +134,14 @@ const FinancialClosePanel: React.FC<FinancialClosePanelProps> = ({ organizationI
                     <select
                         value={month}
                         onChange={e => setMonth(Number(e.target.value))}
-                        className="px-3 py-1.5 rounded-lg border border-gray-200 text-sm font-semibold text-gray-700 focus:outline-none focus:ring-2 focus:ring-blue-500"
+                        className="px-3 py-1.5 rounded-lg border border-gray-300 text-sm font-semibold text-gray-700 focus:outline-none focus:ring-2 focus:ring-blue-500 bg-white enabled:hover:border-gray-400"
                     >
                         {MONTHS.map((m, i) => <option key={m} value={i + 1}>{m}</option>)}
                     </select>
                     <select
                         value={year}
                         onChange={e => setYear(Number(e.target.value))}
-                        className="px-3 py-1.5 rounded-lg border border-gray-200 text-sm font-semibold text-gray-700 focus:outline-none focus:ring-2 focus:ring-blue-500"
+                        className="px-3 py-1.5 rounded-lg border border-gray-300 text-sm font-semibold text-gray-700 focus:outline-none focus:ring-2 focus:ring-blue-500 bg-white enabled:hover:border-gray-400"
                     >
                         {years.map(y => <option key={y} value={y}>{y}</option>)}
                     </select>

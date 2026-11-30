@@ -7,7 +7,7 @@ import { investorService, type Investor } from '../../services/investorService';
 import { speService } from '../../services/speService';
 
 const fmtBRL = (v: number) => new Intl.NumberFormat('pt-BR', { style: 'currency', currency: 'BRL', maximumFractionDigits: 0 }).format(v);
-const CAMPO = 'w-full h-9 px-3 bg-white border border-gray-200 rounded-[6px] text-sm focus:outline-none focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500';
+const CAMPO = 'w-full h-9 px-3 bg-white border border-gray-300 rounded-[6px] text-sm focus:outline-none focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500 enabled:hover:border-gray-400';
 
 /** Por que este interesse não pode virar sócio agora (undefined = pode). */
 export const motivoParaNaoTornarSocio = (i: Pick<OpportunityInterest, 'stage'>, o: Pick<InvestorOpportunity, 'spe_entity_id'> | undefined) =>

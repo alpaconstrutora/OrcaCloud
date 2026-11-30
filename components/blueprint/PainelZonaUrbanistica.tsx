@@ -210,7 +210,7 @@ export default function PainelZonaUrbanistica({
                 setEscolhida('');
               }}
               aria-label="Empreendimento de onde vem a zona urbanística"
-              className="w-full rounded-md border border-slate-300 px-2 py-1 text-xs text-slate-800"
+              className="w-full rounded-md border border-gray-300 px-2 py-1 text-xs text-slate-800 bg-white enabled:hover:border-gray-400"
             >
               <option value="">Escolha o empreendimento…</option>
               {empreendimentos.map((e) => (
@@ -254,7 +254,7 @@ export default function PainelZonaUrbanistica({
                 }}
                 disabled={carregandoMapas || mapas.length === 0}
                 aria-label="Mapa regulatório da cidade"
-                className="w-full rounded-md border border-slate-300 px-2 py-1 text-xs text-slate-800 disabled:bg-slate-50 disabled:text-slate-400"
+                className="w-full rounded-md border border-gray-300 px-2 py-1 text-xs text-slate-800 disabled:bg-slate-50 disabled:text-slate-400 bg-white enabled:hover:border-gray-400"
               >
                 <option value="">
                   {carregandoMapas
@@ -282,7 +282,7 @@ export default function PainelZonaUrbanistica({
               onChange={(e) => setEscolhida(e.target.value)}
               disabled={carregandoZonas || zonas.length === 0}
               aria-label="Zona urbanística que vale para este lote"
-              className="min-w-0 flex-1 rounded-md border border-slate-300 px-2 py-1 text-xs text-slate-800 disabled:bg-slate-50 disabled:text-slate-400"
+              className="min-w-0 flex-1 rounded-md border border-gray-300 px-2 py-1 text-xs text-slate-800 disabled:bg-slate-50 disabled:text-slate-400 bg-white enabled:hover:border-gray-400"
             >
               <option value="">{carregandoZonas ? 'Carregando…' : 'Escolha a zona…'}</option>
               {zonas.map((z) => (
@@ -474,7 +474,7 @@ function VocabularioComplementar({
   vocabulario: NonNullable<Props['vocabulario']>;
   onVocabulario: NonNullable<Props['onVocabulario']>;
 }) {
-  const campo = 'w-24 rounded-md border border-slate-300 px-2 py-1 text-xs text-slate-800';
+  const campo = 'w-24 rounded-md border border-gray-300 px-2 py-1 text-xs text-slate-800 bg-white enabled:hover:border-gray-400';
   const num = (texto: string): number | null => {
     const t = texto.trim().replace(',', '.');
     if (!t) return null;
@@ -510,16 +510,16 @@ function VocabularioComplementar({
       </div>
       <div className="mt-1.5 flex flex-wrap items-center gap-2 text-xs text-slate-600">
         <span>Afastamento progressivo: acima de</span>
-        <input type="text" inputMode="decimal" key={`ap-h-${ap?.aPartirDeM ?? ''}`} defaultValue={ap ? String(ap.aPartirDeM).replace('.', ',') : ''} placeholder="6" aria-label="Altura a partir da qual vale o afastamento progressivo (m)" onBlur={(e) => { const n = num(e.target.value); if (ap) onVocabulario({ afastamentoProgressivo: { ...ap, aPartirDeM: n ?? 0 } }); }} className="w-12 rounded-md border border-slate-300 px-2 py-1 text-xs text-slate-800" />
+        <input type="text" inputMode="decimal" key={`ap-h-${ap?.aPartirDeM ?? ''}`} defaultValue={ap ? String(ap.aPartirDeM).replace('.', ',') : ''} placeholder="6" aria-label="Altura a partir da qual vale o afastamento progressivo (m)" onBlur={(e) => { const n = num(e.target.value); if (ap) onVocabulario({ afastamentoProgressivo: { ...ap, aPartirDeM: n ?? 0 } }); }} className="w-12 rounded-md border border-gray-300 px-2 py-1 text-xs text-slate-800 bg-white enabled:hover:border-gray-400" />
         <span>m, afastamento (m) =</span>
-        <input type="text" key={`ap-f-${ap?.formula ?? ''}`} defaultValue={ap?.formula ?? ''} placeholder="(h - 6) / 10" aria-label="Fórmula do afastamento progressivo em h (metros)" onBlur={(e) => { const f = e.target.value.trim(); onVocabulario({ afastamentoProgressivo: f ? { aPartirDeM: ap?.aPartirDeM ?? 0, formula: f } : null }); }} className="w-32 rounded-md border border-slate-300 px-2 py-1 font-mono text-xs text-slate-800" />
+        <input type="text" key={`ap-f-${ap?.formula ?? ''}`} defaultValue={ap?.formula ?? ''} placeholder="(h - 6) / 10" aria-label="Fórmula do afastamento progressivo em h (metros)" onBlur={(e) => { const f = e.target.value.trim(); onVocabulario({ afastamentoProgressivo: f ? { aPartirDeM: ap?.aPartirDeM ?? 0, formula: f } : null }); }} className="w-32 rounded-md border border-gray-300 px-2 py-1 font-mono text-xs text-slate-800 bg-white enabled:hover:border-gray-400" />
         {erroFormula && <span className="text-amber-700">fórmula inválida: {erroFormula}</span>}
       </div>
       <div className="mt-1.5 flex flex-wrap items-center gap-2 text-xs text-slate-600" data-testid="recuo-frente-escalonado">
         <span>Recuo de frente escalonado:</span>
-        <input type="text" inputMode="decimal" key={`re-m-${v.recuoFrenteEscalonado?.recuoMm ?? ''}`} defaultValue={v.recuoFrenteEscalonado ? (v.recuoFrenteEscalonado.recuoMm / 1000).toString().replace('.', ',') : ''} placeholder="5" aria-label="Recuo de frente escalonado (m)" onBlur={(e) => { const n = num(e.target.value); const pav = v.recuoFrenteEscalonado?.aPartirDoPavimento ?? 3; onVocabulario({ recuoFrenteEscalonado: n && n > 0 ? { recuoMm: Math.round(n * 1000), aPartirDoPavimento: pav } : null }); }} className="w-12 rounded-md border border-slate-300 px-2 py-1 text-xs text-slate-800" />
+        <input type="text" inputMode="decimal" key={`re-m-${v.recuoFrenteEscalonado?.recuoMm ?? ''}`} defaultValue={v.recuoFrenteEscalonado ? (v.recuoFrenteEscalonado.recuoMm / 1000).toString().replace('.', ',') : ''} placeholder="5" aria-label="Recuo de frente escalonado (m)" onBlur={(e) => { const n = num(e.target.value); const pav = v.recuoFrenteEscalonado?.aPartirDoPavimento ?? 3; onVocabulario({ recuoFrenteEscalonado: n && n > 0 ? { recuoMm: Math.round(n * 1000), aPartirDoPavimento: pav } : null }); }} className="w-12 rounded-md border border-gray-300 px-2 py-1 text-xs text-slate-800 bg-white enabled:hover:border-gray-400" />
         <span>m a partir do</span>
-        <input type="text" inputMode="numeric" key={`re-p-${v.recuoFrenteEscalonado?.aPartirDoPavimento ?? ''}`} defaultValue={v.recuoFrenteEscalonado ? String(v.recuoFrenteEscalonado.aPartirDoPavimento) : ''} placeholder="3" aria-label="Pavimento a partir do qual vale o recuo de frente escalonado" onBlur={(e) => { const n = num(e.target.value); if (v.recuoFrenteEscalonado && n && n >= 1) onVocabulario({ recuoFrenteEscalonado: { ...v.recuoFrenteEscalonado, aPartirDoPavimento: Math.round(n) } }); }} className="w-10 rounded-md border border-slate-300 px-2 py-1 text-xs text-slate-800" />
+        <input type="text" inputMode="numeric" key={`re-p-${v.recuoFrenteEscalonado?.aPartirDoPavimento ?? ''}`} defaultValue={v.recuoFrenteEscalonado ? String(v.recuoFrenteEscalonado.aPartirDoPavimento) : ''} placeholder="3" aria-label="Pavimento a partir do qual vale o recuo de frente escalonado" onBlur={(e) => { const n = num(e.target.value); if (v.recuoFrenteEscalonado && n && n >= 1) onVocabulario({ recuoFrenteEscalonado: { ...v.recuoFrenteEscalonado, aPartirDoPavimento: Math.round(n) } }); }} className="w-10 rounded-md border border-gray-300 px-2 py-1 text-xs text-slate-800 bg-white enabled:hover:border-gray-400" />
         <span>º pavimento</span>
       </div>
       <p className="mt-1 text-[11px] text-slate-400">

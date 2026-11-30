@@ -350,7 +350,7 @@ export function StandardTable<T>({
                                 aria-label={searchPlaceholder.replace(/\.{3}|…$/, '').trim()}
                                 value={search}
                                 onChange={e => setSearch(e.target.value)}
-                                className="w-full h-9 pl-9 pr-4 bg-white border border-gray-200 rounded-[6px] text-sm font-medium focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500 outline-none transition-all"
+                                className="w-full h-9 pl-9 pr-4 bg-white border border-gray-300 rounded-[6px] text-sm font-medium focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500 outline-none transition-all enabled:hover:border-gray-400"
                             />
                         </div>
                     )}
@@ -553,7 +553,7 @@ export function StandardTable<T>({
                         <select
                             value={pageSize}
                             onChange={e => setPageSize(Number(e.target.value))}
-                            className="h-8 px-2 rounded-[6px] border border-gray-200 bg-white text-sm text-gray-600"
+                            className="h-8 px-2 rounded-[6px] border border-gray-300 bg-white text-sm text-gray-600 enabled:hover:border-gray-400"
                             title="Linhas por página"
                         >
                             {pageSizes.map(n => <option key={n} value={n}>{n} por página</option>)}

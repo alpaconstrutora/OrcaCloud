@@ -41,11 +41,11 @@ export default function PainelGuardaCorpos({ nomeDoPavimento, pecas, resumo, sug
         </label>
         <label className="inline-flex items-center gap-1">
           Guarda-corpo (m)
-          <input type="number" min={90} max={200} step={5} value={mmParaCm(hipoteses.alturaGuardaCorpoMm)} onChange={(e) => Number(e.target.value) > 0 && onHipoteses({ ...hipoteses, alturaGuardaCorpoMm: cmParaMm(Number(e.target.value)) })} aria-label="Altura sugerida do guarda-corpo (cm)" className="h-7 w-16 rounded-[6px] border border-slate-300 bg-white px-1.5 text-right text-xs" />
+          <input type="number" min={90} max={200} step={5} value={mmParaCm(hipoteses.alturaGuardaCorpoMm)} onChange={(e) => Number(e.target.value) > 0 && onHipoteses({ ...hipoteses, alturaGuardaCorpoMm: cmParaMm(Number(e.target.value)) })} aria-label="Altura sugerida do guarda-corpo (cm)" className="h-7 w-16 rounded-[6px] border border-gray-300 bg-white px-1.5 text-right text-xs enabled:hover:border-gray-400" />
         </label>
         <label className="inline-flex items-center gap-1">
           Corrimão (m)
-          <input type="number" min={70} max={120} step={1} value={mmParaCm(hipoteses.alturaCorrimaoMm)} onChange={(e) => Number(e.target.value) > 0 && onHipoteses({ ...hipoteses, alturaCorrimaoMm: cmParaMm(Number(e.target.value)) })} aria-label="Altura sugerida do corrimão (cm)" className="h-7 w-16 rounded-[6px] border border-slate-300 bg-white px-1.5 text-right text-xs" />
+          <input type="number" min={70} max={120} step={1} value={mmParaCm(hipoteses.alturaCorrimaoMm)} onChange={(e) => Number(e.target.value) > 0 && onHipoteses({ ...hipoteses, alturaCorrimaoMm: cmParaMm(Number(e.target.value)) })} aria-label="Altura sugerida do corrimão (cm)" className="h-7 w-16 rounded-[6px] border border-gray-300 bg-white px-1.5 text-right text-xs enabled:hover:border-gray-400" />
         </label>
         <button type="button" disabled={sugestao.sugestoes.length === 0} onClick={() => onLancar(sugestao.sugestoes)} data-testid="lancar-guarda-corpos" className="ml-auto inline-flex h-7 items-center gap-1 rounded-[6px] bg-blue-600 px-2 text-xs font-medium text-white hover:bg-blue-700 disabled:bg-slate-300" title="Grava as sugestões como peças sugeridas (tracejadas) — mover ou Aceitar confirma">
           Lançar {sugestao.sugestoes.length} sugestão(ões)

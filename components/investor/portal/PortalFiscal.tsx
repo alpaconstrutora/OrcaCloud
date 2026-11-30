@@ -48,7 +48,7 @@ const PortalFiscal: React.FC<Props> = ({ contributions, projectNames }) => {
                                 aria-label="Ano-calendário"
                                 value={ano}
                                 onChange={e => setAno(Number(e.target.value))}
-                                className="h-9 px-3 bg-white border border-[#ECECEF] rounded-[6px] text-sm text-[#1F2430]"
+                                className="h-9 px-3 bg-white border border-[#ECECEF] rounded-[6px] text-sm text-[#1F2430] border-gray-300 enabled:hover:border-gray-400"
                             >
                                 {anos.map(a => <option key={a} value={a}>{a}</option>)}
                             </select>

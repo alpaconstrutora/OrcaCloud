@@ -322,7 +322,7 @@ export const ImportListingsModal: React.FC<ImportListingsModalProps> = ({
                       <select
                         value={mappings[field.key] || ''}
                         onChange={(e) => handleMappingChange(field.key, e.target.value)}
-                        className="w-full md:w-48 px-2.5 py-1.5 bg-slate-50 border border-slate-200 rounded-lg text-xs font-semibold text-slate-700 focus:outline-none focus:ring-1 focus:ring-slate-500"
+                        className="w-full md:w-48 px-2.5 py-1.5 bg-white border border-gray-300 rounded-lg text-xs font-semibold text-slate-700 focus:outline-none focus:ring-1 focus:ring-slate-500 enabled:hover:border-gray-400"
                       >
                         <option value="">-- Ignorar ou Não Mapeado --</option>
                         {headers.map(h => (

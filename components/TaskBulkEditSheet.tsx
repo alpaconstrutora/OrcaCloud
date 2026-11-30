@@ -94,7 +94,7 @@ const TaskBulkEditSheet: React.FC<Props> = ({ open, tasks, employees, projects, 
     }
   }
 
-  const field = 'w-full h-9 px-3 bg-gray-50 border border-gray-200 rounded-[6px] text-sm text-gray-700 focus:outline-none focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500 transition-all disabled:opacity-50'
+  const field = 'w-full h-9 px-3 bg-white border border-gray-300 rounded-[6px] text-sm text-gray-700 focus:outline-none focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500 transition-all disabled:opacity-50 enabled:hover:border-gray-400'
   const label = 'text-xs font-semibold text-slate-500'
   const n = tasks.length
 
@@ -129,7 +129,7 @@ const TaskBulkEditSheet: React.FC<Props> = ({ open, tasks, employees, projects, 
           <div className="grid grid-cols-2 gap-x-6 gap-y-4">
             <div className="space-y-1.5">
               <label htmlFor="bulk-status" className={label}>Status</label>
-              <select id="bulk-status" value={statusId} onChange={e => setStatusId(e.target.value)} disabled={saving || statuses.length === 0} className={field}>
+              <select id="bulk-status" value={statusId} onChange={e => setStatusId(e.target.value)} disabled={saving || statuses.length === 0} className={`${field} disabled:bg-gray-50`}>
                 <option value="">Não alterar</option>
                 {/* um por nome: quem grava troca pelo status de mesmo nome da org de cada tarefa */}
                 {uniqueStatusesByName(statuses).map(s => <option key={s.id} value={s.id}>{s.name}</option>)}
@@ -137,14 +137,14 @@ const TaskBulkEditSheet: React.FC<Props> = ({ open, tasks, employees, projects, 
             </div>
             <div className="space-y-1.5">
               <label htmlFor="bulk-priority" className={label}>Prioridade</label>
-              <select id="bulk-priority" value={priority} onChange={e => setPriority(e.target.value)} disabled={saving} className={field}>
+              <select id="bulk-priority" value={priority} onChange={e => setPriority(e.target.value)} disabled={saving} className={`${field} disabled:bg-gray-50`}>
                 <option value="">Não alterar</option>
                 {PRIORITIES.map(p => <option key={p.value} value={p.value}>{p.label}</option>)}
               </select>
             </div>
             <div className="space-y-1.5">
               <label htmlFor="bulk-assignee" className={label}>Responsável</label>
-              <select id="bulk-assignee" value={assignee} onChange={e => setAssignee(e.target.value)} disabled={saving} className={field}>
+              <select id="bulk-assignee" value={assignee} onChange={e => setAssignee(e.target.value)} disabled={saving} className={`${field} disabled:bg-gray-50`}>
                 <option value="">Não alterar</option>
                 <option value={CLEAR}>Remover responsável</option>
                 {employees.map(emp => <option key={emp.id} value={emp.id}>{emp.name}</option>)}
@@ -152,7 +152,7 @@ const TaskBulkEditSheet: React.FC<Props> = ({ open, tasks, employees, projects, 
             </div>
             <div className="space-y-1.5">
               <label htmlFor="bulk-project" className={label}>Obra</label>
-              <select id="bulk-project" value={project} onChange={e => setProject(e.target.value)} disabled={saving} className={field}>
+              <select id="bulk-project" value={project} onChange={e => setProject(e.target.value)} disabled={saving} className={`${field} disabled:bg-gray-50`}>
                 <option value="">Não alterar</option>
                 <option value={CLEAR}>Remover obra</option>
                 {projects.map(p => <option key={p.id} value={p.id}>{p.name}</option>)}
@@ -160,7 +160,7 @@ const TaskBulkEditSheet: React.FC<Props> = ({ open, tasks, employees, projects, 
             </div>
             <div className="space-y-1.5">
               <label htmlFor="bulk-space" className={label}>Espaço</label>
-              <select id="bulk-space" value={space} onChange={e => { setSpace(e.target.value); setFolder('') }} disabled={saving} className={field}>
+              <select id="bulk-space" value={space} onChange={e => { setSpace(e.target.value); setFolder('') }} disabled={saving} className={`${field} disabled:bg-gray-50`}>
                 <option value="">Não alterar</option>
                 <option value={CLEAR}>Remover do espaço</option>
                 {spaces.map(s => <option key={s.id} value={s.id}>{s.name}</option>)}
@@ -168,7 +168,7 @@ const TaskBulkEditSheet: React.FC<Props> = ({ open, tasks, employees, projects, 
             </div>
             <div className="space-y-1.5">
               <label htmlFor="bulk-folder" className={label}>Pasta</label>
-              <select id="bulk-folder" value={folder} onChange={e => setFolder(e.target.value)} disabled={saving || !space || space === CLEAR || spaceFolders.length === 0} className={field}>
+              <select id="bulk-folder" value={folder} onChange={e => setFolder(e.target.value)} disabled={saving || !space || space === CLEAR || spaceFolders.length === 0} className={`${field} disabled:bg-gray-50`}>
                 <option value="">{space && space !== CLEAR ? 'Sem pasta' : '—'}</option>
                 {spaceFolders.map(f => <option key={f.id} value={f.id}>{f.name}</option>)}
               </select>
@@ -176,23 +176,23 @@ const TaskBulkEditSheet: React.FC<Props> = ({ open, tasks, employees, projects, 
             <div className="space-y-1.5">
               <label htmlFor="bulk-start" className={label}>Data inicial</label>
               <div className="flex items-center gap-2">
-                <select id="bulk-start" value={startMode} onChange={e => setStartMode(e.target.value as DateMode)} disabled={saving} className={field + ' w-auto shrink-0'}>
+                <select id="bulk-start" value={startMode} onChange={e => setStartMode(e.target.value as DateMode)} disabled={saving} className={field + ' w-auto shrink-0 disabled:bg-gray-50'}>
                   <option value="">Não alterar</option>
                   <option value="set">Definir</option>
                   <option value="clear">Limpar</option>
                 </select>
-                {startMode === 'set' && <input type="date" value={startDate} onChange={e => setStartDate(e.target.value)} disabled={saving} className={field} />}
+                {startMode === 'set' && <input type="date" value={startDate} onChange={e => setStartDate(e.target.value)} disabled={saving} className={`${field} disabled:bg-gray-50`} />}
               </div>
             </div>
             <div className="space-y-1.5">
               <label htmlFor="bulk-due" className={label}>Vencimento</label>
               <div className="flex items-center gap-2">
-                <select id="bulk-due" value={dueMode} onChange={e => setDueMode(e.target.value as DateMode)} disabled={saving} className={field + ' w-auto shrink-0'}>
+                <select id="bulk-due" value={dueMode} onChange={e => setDueMode(e.target.value as DateMode)} disabled={saving} className={field + ' w-auto shrink-0 disabled:bg-gray-50'}>
                   <option value="">Não alterar</option>
                   <option value="set">Definir</option>
                   <option value="clear">Limpar</option>
                 </select>
-                {dueMode === 'set' && <input type="date" value={dueDate} onChange={e => setDueDate(e.target.value)} disabled={saving} className={field} />}
+                {dueMode === 'set' && <input type="date" value={dueDate} onChange={e => setDueDate(e.target.value)} disabled={saving} className={`${field} disabled:bg-gray-50`} />}
               </div>
             </div>
           </div>

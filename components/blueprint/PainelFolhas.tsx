@@ -29,7 +29,7 @@ interface Props {
   onConfiguracao: (c: ConfiguracaoDaEsquadria | null) => void;
 }
 
-const campo = 'h-8 rounded-[6px] border border-slate-200 bg-white px-2 text-sm font-normal text-slate-800 outline-none transition-all focus:border-blue-500 focus:ring-2 focus:ring-blue-500/20';
+const campo = 'h-8 rounded-[6px] border border-gray-300 bg-white px-2 text-sm font-normal text-slate-800 outline-none transition-all focus:border-blue-500 focus:ring-2 focus:ring-blue-500/20 enabled:hover:border-gray-400';
 
 export default function PainelFolhas({ abertura: a, onConfiguracao: gravarConfiguracao }: Props) {
   // O motivo, quando o valor digitado não cabe: o painel não grava e DIZ (some no próximo gesto).
@@ -108,7 +108,7 @@ export default function PainelFolhas({ abertura: a, onConfiguracao: gravarConfig
                 gravar({ folhas: r });
               }}
               onKeyDown={(e) => e.key === 'Enter' && (e.target as HTMLInputElement).blur()}
-              className={`${campo} w-16 disabled:cursor-not-allowed disabled:opacity-50`}
+              className={`${campo} w-16 disabled:cursor-not-allowed disabled:opacity-50 disabled:bg-gray-50`}
             />
             <span className="text-slate-400">%</span>
             <button

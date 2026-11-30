@@ -41,9 +41,9 @@ const EMPTY_FUNCAO: FuncaoForm = { nome: '', descricao: '', department_id: '' };
 const BRL = (v: number | null | undefined) =>
     v != null ? v.toLocaleString('pt-BR', { style: 'currency', currency: 'BRL', minimumFractionDigits: 0 }) : null;
 
-const inputCls = "w-full bg-slate-50 border border-slate-200 rounded-[6px] h-9 px-3 focus:border-indigo-500 focus:ring-0 text-slate-900 outline-none text-sm";
+const inputCls = "w-full bg-white border border-gray-300 rounded-[6px] h-9 px-3 focus:border-indigo-500 focus:ring-0 text-slate-900 outline-none text-sm enabled:hover:border-gray-400";
 // Área de texto não leva h-9: mantém a altura de várias linhas.
-const inputClsArea = "w-full bg-slate-50 border border-slate-200 rounded-[6px] p-3 focus:border-indigo-500 focus:ring-0 text-slate-900 outline-none text-sm";
+const inputClsArea = "w-full bg-white border border-gray-300 rounded-[6px] p-3 focus:border-indigo-500 focus:ring-0 text-slate-900 outline-none text-sm enabled:hover:border-gray-400";
 const labelCls = "text-xs font-semibold text-slate-500";
 
 // ── Org chart tree builder ──────────────────────────────────────────────────

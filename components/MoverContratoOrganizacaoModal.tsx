@@ -29,7 +29,7 @@ interface Props {
     onMovido: (orgDestinoId: string, nomeDestino: string) => void;
 }
 
-const SELETOR_H9 = 'h-9 bg-gray-50 border border-gray-100 rounded-[6px] pl-3 pr-2 hover:border-blue-200';
+const SELETOR_H9 = 'h-9 bg-white border border-gray-300 rounded-[6px] pl-3 pr-2 hover:border-blue-200';
 const ROTULO = 'text-xs font-semibold text-slate-500 ml-1';
 
 /** Motivo de o botão Mover estar desligado — `null` = pode mover. Exportado
@@ -128,7 +128,7 @@ export const MoverContratoOrganizacaoModal: React.FC<Props> = ({ open, onClose, 
                         value={destino}
                         onChange={e => setDestino(e.target.value)}
                         disabled={movendo}
-                        className="w-full h-9 px-3 bg-gray-50 border border-gray-100 rounded-[6px] text-sm text-gray-900 focus:outline-none focus:ring-2 focus:ring-blue-500/10 focus:border-blue-500"
+                        className="w-full h-9 px-3 bg-white border border-gray-300 rounded-[6px] text-sm text-gray-900 focus:outline-none focus:ring-2 focus:ring-blue-500/10 focus:border-blue-500 enabled:hover:border-gray-400 disabled:bg-gray-50"
                     >
                         <option value="">Selecione a organização de destino</option>
                         {destinos.map(o => <option key={o.id} value={o.id}>{o.name}</option>)}

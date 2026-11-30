@@ -100,7 +100,7 @@ function QuotationModal({
                     <div>
                         <label className="block text-xs font-semibold text-slate-500 mb-1">Título da cotação</label>
                         <input
-                            className="w-full border rounded px-3 py-1.5 text-sm"
+                            className="w-full border rounded px-3 py-1.5 text-sm bg-white border-gray-300 enabled:hover:border-gray-400"
                             value={title}
                             onChange={e => setTitle(e.target.value)}
                         />
@@ -109,7 +109,7 @@ function QuotationModal({
                         <label className="block text-xs font-semibold text-slate-500 mb-1">Prazo de resposta</label>
                         <input
                             type="date"
-                            className="w-full border rounded px-3 py-1.5 text-sm"
+                            className="w-full border rounded px-3 py-1.5 text-sm bg-white border-gray-300 enabled:hover:border-gray-400"
                             value={deadline}
                             onChange={e => setDeadline(e.target.value)}
                         />
@@ -181,7 +181,7 @@ function OrderModal({
                         <label className="block text-xs font-semibold text-slate-500 mb-1">Data de entrega</label>
                         <input
                             type="date"
-                            className="w-full border rounded px-3 py-1.5 text-sm"
+                            className="w-full border rounded px-3 py-1.5 text-sm bg-white border-gray-300 enabled:hover:border-gray-400"
                             value={deliveryDate}
                             onChange={e => setDeliveryDate(e.target.value)}
                         />
@@ -189,7 +189,7 @@ function OrderModal({
                     <div>
                         <label className="block text-xs font-semibold text-slate-500 mb-1">Observações</label>
                         <textarea
-                            className="w-full border rounded px-3 py-1.5 text-sm"
+                            className="w-full border rounded px-3 py-1.5 text-sm bg-white border-gray-300 enabled:hover:border-gray-400"
                             rows={2}
                             value={notes}
                             onChange={e => setNotes(e.target.value)}
@@ -512,7 +512,7 @@ export const ProcurementModule: React.FC<Props> = ({ activeOrganizationId, onCha
                 </div>
                 <div className="flex flex-wrap items-center gap-2">
                     <select
-                        className="border rounded px-2 py-1.5 text-sm"
+                        className="border rounded px-2 py-1.5 text-sm bg-white border-gray-300 enabled:hover:border-gray-400"
                         value={selectedProjectId}
                         onChange={e => { setSelectedProjectId(e.target.value); setSelected(new Set()); }}
                     >
@@ -670,7 +670,7 @@ export const ProcurementModule: React.FC<Props> = ({ activeOrganizationId, onCha
                     <div className="flex items-center gap-2 flex-wrap">
                         <ListFilter className="w-4 h-4 text-gray-400" />
                         <select
-                            className="border rounded px-2 py-1 text-sm"
+                            className="border rounded px-2 py-1 text-sm bg-white border-gray-300 enabled:hover:border-gray-400"
                             value={statusFilter}
                             onChange={e => setStatusFilter(e.target.value as ProcurementStatus | '')}
                         >
@@ -1316,11 +1316,11 @@ function QuotationModalConsolidation({
                     </p>
                     <div>
                         <label className="block text-xs font-semibold text-slate-500 mb-1">Título</label>
-                        <input className="w-full border rounded px-3 py-1.5 text-sm" value={title} onChange={e => setTitle(e.target.value)} />
+                        <input className="w-full border rounded px-3 py-1.5 text-sm bg-white border-gray-300 enabled:hover:border-gray-400" value={title} onChange={e => setTitle(e.target.value)} />
                     </div>
                     <div>
                         <label className="block text-xs font-semibold text-slate-500 mb-1">Prazo de resposta</label>
-                        <input type="date" className="w-full border rounded px-3 py-1.5 text-sm" value={deadline} onChange={e => setDeadline(e.target.value)} />
+                        <input type="date" className="w-full border rounded px-3 py-1.5 text-sm bg-white border-gray-300 enabled:hover:border-gray-400" value={deadline} onChange={e => setDeadline(e.target.value)} />
                     </div>
                     {error && <p className="text-red-600 text-sm">{error}</p>}
                 </div>
@@ -1380,11 +1380,11 @@ function OrderModalConsolidation({
                     </div>
                     <div>
                         <label className="block text-xs font-semibold text-slate-500 mb-1">Data de entrega</label>
-                        <input type="date" className="w-full border rounded px-3 py-1.5 text-sm" value={deliveryDate} onChange={e => setDeliveryDate(e.target.value)} />
+                        <input type="date" className="w-full border rounded px-3 py-1.5 text-sm bg-white border-gray-300 enabled:hover:border-gray-400" value={deliveryDate} onChange={e => setDeliveryDate(e.target.value)} />
                     </div>
                     <div>
                         <label className="block text-xs font-semibold text-slate-500 mb-1">Observações</label>
-                        <textarea className="w-full border rounded px-3 py-1.5 text-sm" rows={2} value={notes} onChange={e => setNotes(e.target.value)} />
+                        <textarea className="w-full border rounded px-3 py-1.5 text-sm bg-white border-gray-300 enabled:hover:border-gray-400" rows={2} value={notes} onChange={e => setNotes(e.target.value)} />
                     </div>
                     {error && <p className="text-red-600 text-sm">{error}</p>}
                 </div>

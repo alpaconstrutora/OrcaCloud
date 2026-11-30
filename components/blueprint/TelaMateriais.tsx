@@ -91,7 +91,7 @@ export default function TelaMateriais({ materiais, carregando, indisponivel, uso
     }
   }
 
-  const campo = 'h-9 rounded-[6px] border border-slate-300 bg-white px-2 text-sm';
+  const campo = 'h-9 rounded-[6px] border border-gray-300 bg-white px-2 text-sm enabled:hover:border-gray-400';
   const num = (v: number | null | undefined) => (v == null ? '' : String(v));
 
   return (
@@ -118,7 +118,7 @@ export default function TelaMateriais({ materiais, carregando, indisponivel, uso
           <div className="grid grid-cols-2 gap-3 md:grid-cols-4">
             <label className="flex flex-col gap-1 text-xs font-medium text-slate-600">
               Código
-              <input value={form.codigo} disabled={!!form.id} onChange={(e) => setForm({ ...form, codigo: e.target.value })} aria-label="Código do material" placeholder="87879 ou INT-PORC-60" className={campo} />
+              <input value={form.codigo} disabled={!!form.id} onChange={(e) => setForm({ ...form, codigo: e.target.value })} aria-label="Código do material" placeholder="87879 ou INT-PORC-60" className={`${campo} disabled:bg-gray-50`} />
             </label>
             <label className="col-span-2 flex flex-col gap-1 text-xs font-medium text-slate-600">
               Nome

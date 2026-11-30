@@ -665,7 +665,7 @@ const FichaConteudo: React.FC<Props & { abertura: AberturaFicha }> = ({
                                                 </select>
                                             ) : (
                                                 <>
-                                                    <input id="rf-status" type="text" readOnly className={CAMPO.replace('bg-white', 'bg-gray-50')} value={RISK_ROTULO.status[form.status]} />
+                                                    <input id="rf-status" type="text" readOnly className={CAMPO.replace('bg-white', 'bg-white border border-gray-300 enabled:hover:border-gray-400 read-only:bg-gray-50')} value={RISK_ROTULO.status[form.status]} />
                                                     <p className="text-xs text-gray-600">{form.status === 'encerrado' ? 'Para mudar, reabra o risco.' : 'Mudou ao registrar uma ocorrência que materializou o risco (aba Ocorrências).'}</p>
                                                 </>
                                             )}

@@ -225,7 +225,7 @@ export const OfficesModule: React.FC<OfficesModuleProps> = ({
               <input 
                 type="text" 
                 placeholder="Buscar no escritório..." 
-                className="bg-slate-50 border border-slate-200/80 rounded-xl pl-8 pr-3 py-1.5 text-xs text-slate-700 outline-none focus:border-[#D47A55] font-medium w-48 transition-all"
+                className="bg-white border border-slate-200/80 rounded-xl pl-8 pr-3 py-1.5 text-xs text-slate-700 outline-none focus:border-[#D47A55] font-medium w-48 transition-all enabled:hover:border-gray-400"
               />
               <span className="absolute left-2.5 top-2 text-slate-400 text-xs">🔍</span>
             </div>

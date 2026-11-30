@@ -112,7 +112,7 @@ export default function DiarioReport({ organizationId, escopo }: Props) {
               placeholder="Buscar conta ou descrição…"
               value={search}
               onChange={e => setSearch(e.target.value)}
-              className="w-full h-9 pl-9 pr-3 text-sm text-gray-900 bg-white border border-gray-200 rounded-[6px] placeholder:text-gray-500 focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-blue-500"
+              className="w-full h-9 pl-9 pr-3 text-sm text-gray-900 bg-white border border-gray-300 rounded-[6px] placeholder:text-gray-500 focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-blue-500 enabled:hover:border-gray-400"
             />
           </div>
           <BotaoAutoAjuste onClick={() => cols.autoFit()} />

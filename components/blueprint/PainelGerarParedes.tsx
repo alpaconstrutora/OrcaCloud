@@ -411,7 +411,7 @@ export default function PainelGerarParedes({
               value={pagina}
               onChange={(e) => setPagina(Math.max(1, Number(e.target.value)))}
               aria-label="Página do PDF"
-              className="w-14 rounded-md border border-slate-300 px-1 py-1 text-xs"
+              className="w-14 rounded-md border border-gray-300 px-1 py-1 text-xs bg-white enabled:hover:border-gray-400"
             />
           </label>
         </div>

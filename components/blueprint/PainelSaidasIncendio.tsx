@@ -25,7 +25,7 @@ interface Props {
 
 const n = (v: number, casas = 0) => v.toLocaleString('pt-BR', { minimumFractionDigits: casas, maximumFractionDigits: casas });
 const m = (mm: number) => `${n(mm / 1000, 2)} m`;
-const campo = 'w-20 rounded-md border border-slate-300 bg-white px-2 py-1 text-xs tabular-nums';
+const campo = 'w-20 rounded-md border border-gray-300 bg-white px-2 py-1 text-xs tabular-nums enabled:hover:border-gray-400';
 const ROTULO_DO_TIPO = { ESCADA: 'Escada', CORREDOR: 'Corredor', DESCARGA: 'Descarga' } as const;
 
 export default function PainelSaidasIncendio({ analise: a, hip, onHip, onSelecionar, onProtecao, onCortaFogo, percurso, rotasNaPlanta }: Props) {
@@ -154,7 +154,7 @@ export default function PainelSaidasIncendio({ analise: a, hip, onHip, onSelecio
                     disabled={!onProtecao}
                     onChange={(e) => onProtecao?.(p.escadaId, (e.target.value || null) as ProtecaoDaEscada | null)}
                     aria-label={`Proteção da ${p.rotulo}`}
-                    className="rounded-md border border-slate-300 bg-white px-2 py-1 text-xs"
+                    className="rounded-md border border-gray-300 bg-white px-2 py-1 text-xs enabled:hover:border-gray-400 disabled:bg-gray-50"
                   >
                     <option value="">Não declarada</option>
                     {PROTECOES_DE_ESCADA.map((x) => (

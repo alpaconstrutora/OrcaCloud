@@ -29,7 +29,7 @@ export default function PainelNucleoSelecionado({ model, nucleo, onProps, onExcl
   const caixa = caixaDoNucleo(nucleo);
   const ficha = fichaPorCapacidade(nucleo.capacidade);
   const elevador = nucleo.tipo === 'ELEVADOR';
-  const campo = 'rounded-md border border-slate-300 px-2 py-1 text-xs font-normal text-slate-800';
+  const campo = 'rounded-md border border-gray-300 px-2 py-1 text-xs font-normal text-slate-800 bg-white enabled:hover:border-gray-400';
 
   return (
     <div className="border-b border-slate-200 px-4 py-3" data-testid="painel-nucleo">

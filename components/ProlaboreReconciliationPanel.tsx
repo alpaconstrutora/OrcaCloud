@@ -512,7 +512,7 @@ const ProlaboreReconciliationPanel: React.FC<ProlaboreReconciliationPanelProps> 
                     <label className="text-xs font-semibold text-slate-500">Competência</label>
                     <input type="month" value={competenceMonth.slice(0, 7)}
                         onChange={e => setCompetenceMonth(`${e.target.value}-01`)}
-                        className="h-9 px-3 bg-white border border-gray-200 rounded-[6px] text-sm font-medium focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500 outline-none" />
+                        className="h-9 px-3 bg-white border border-gray-300 rounded-[6px] text-sm font-medium focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500 outline-none enabled:hover:border-gray-400" />
                 </div>
                 {companies.length > 1 && (
                     <div className="flex items-center gap-2 bg-gray-50 px-3 h-9 rounded-[6px] border border-gray-200">
@@ -570,10 +570,10 @@ const ProlaboreReconciliationPanel: React.FC<ProlaboreReconciliationPanelProps> 
                 <span className="text-sm text-gray-500 font-medium whitespace-nowrap">Adicionar lançamento manual</span>
                 <input type="text" value={manualDescription} onChange={e => setManualDescription(e.target.value)}
                     placeholder="Descrição (opcional)"
-                    className="flex-1 min-w-[160px] h-9 px-3 bg-gray-50 border border-gray-200 rounded-[6px] text-sm font-normal focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500 outline-none" />
+                    className="flex-1 min-w-[160px] h-9 px-3 bg-white border border-gray-300 rounded-[6px] text-sm font-normal focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500 outline-none enabled:hover:border-gray-400" />
                 <MoneyCentsInput value={manualAmount} onChange={v => setManualAmount(v)}
                     placeholder="Valor (R$)"
-                    className="w-32 h-9 px-3 bg-gray-50 border border-gray-200 rounded-[6px] text-sm font-normal focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500 outline-none" />
+                    className="w-32 h-9 px-3 bg-white border border-gray-300 rounded-[6px] text-sm font-normal focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500 outline-none enabled:hover:border-gray-400" />
                 <button onClick={handleAddManualEntry} disabled={addingManual}
                     className="flex items-center gap-1.5 h-9 px-3 rounded-[6px] text-sm font-medium bg-gray-900 text-white hover:bg-black transition-all active:scale-95 disabled:opacity-50">
                     {addingManual ? <Loader2 className="w-4 h-4 animate-spin" /> : <Plus className="w-4 h-4" />}
@@ -599,7 +599,7 @@ const ProlaboreReconciliationPanel: React.FC<ProlaboreReconciliationPanelProps> 
                             placeholder="Buscar por descrição, contraparte ou categoria..."
                             value={searchTerm}
                             onChange={(e) => setSearchTerm(e.target.value)}
-                            className="w-full h-9 pl-9 pr-8 bg-white border border-gray-200 rounded-[6px] text-sm font-medium focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500 outline-none transition-all"
+                            className="w-full h-9 pl-9 pr-8 bg-white border border-gray-300 rounded-[6px] text-sm font-medium focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500 outline-none transition-all enabled:hover:border-gray-400"
                         />
                         {searchTerm && (
                             <button

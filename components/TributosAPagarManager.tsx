@@ -341,7 +341,7 @@ function NovoLancamentoModal({ organizationId, tributo, onSave, onClose }: NovoM
                             placeholder={taxes.length ? 'Selecione ou digite o tributo' : 'Ex: IRRF, PIS, COFINS...'}
                             value={form.party_name}
                             onChange={e => setForm(f => ({ ...f, party_name: e.target.value }))}
-                            className="w-full border border-gray-200 rounded-[6px] px-3 h-9 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500"
+                            className="w-full border border-gray-300 rounded-[6px] px-3 h-9 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500 bg-white enabled:hover:border-gray-400"
                         />
                         <datalist id="tributos-pagar-nomes">
                             {taxes.map(n => <option key={n} value={n} />)}
@@ -354,7 +354,7 @@ function NovoLancamentoModal({ organizationId, tributo, onSave, onClose }: NovoM
                             placeholder="Descrição do tributo"
                             value={form.description}
                             onChange={e => setForm(f => ({ ...f, description: e.target.value }))}
-                            className="w-full border border-gray-200 rounded-[6px] px-3 h-9 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500"
+                            className="w-full border border-gray-300 rounded-[6px] px-3 h-9 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500 bg-white enabled:hover:border-gray-400"
                         />
                     </div>
                     <div className="grid grid-cols-2 gap-3">
@@ -364,7 +364,7 @@ function NovoLancamentoModal({ organizationId, tributo, onSave, onClose }: NovoM
                                 placeholder="0,00"
                                 value={form.amount}
                                 onChange={v => setForm(f => ({ ...f, amount: v }))}
-                                className="w-full border border-gray-200 rounded-[6px] px-3 h-9 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500"
+                                className="w-full border border-gray-300 rounded-[6px] px-3 h-9 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500 bg-white enabled:hover:border-gray-400"
                             />
                         </div>
                         <div>
@@ -373,7 +373,7 @@ function NovoLancamentoModal({ organizationId, tributo, onSave, onClose }: NovoM
                                 type="date"
                                 value={form.due_date}
                                 onChange={e => setForm(f => ({ ...f, due_date: e.target.value }))}
-                                className="w-full border border-gray-200 rounded-[6px] px-3 h-9 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500"
+                                className="w-full border border-gray-300 rounded-[6px] px-3 h-9 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500 bg-white enabled:hover:border-gray-400"
                             />
                         </div>
                     </div>
@@ -383,7 +383,7 @@ function NovoLancamentoModal({ organizationId, tributo, onSave, onClose }: NovoM
                             type="month"
                             value={form.competencia}
                             onChange={e => setForm(f => ({ ...f, competencia: e.target.value }))}
-                            className="w-full border border-gray-200 rounded-[6px] px-3 h-9 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500"
+                            className="w-full border border-gray-300 rounded-[6px] px-3 h-9 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500 bg-white enabled:hover:border-gray-400"
                         />
                         <p className="text-[11px] text-slate-400 mt-1">Mês de auferimento (usado no fechamento por competência). Padrão: mês do vencimento.</p>
                     </div>
@@ -394,7 +394,7 @@ function NovoLancamentoModal({ organizationId, tributo, onSave, onClose }: NovoM
                             placeholder="Ex: Venda de Ativo, Locação, Manual..."
                             value={form.category}
                             onChange={e => setForm(f => ({ ...f, category: e.target.value }))}
-                            className="w-full border border-gray-200 rounded-[6px] px-3 h-9 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500"
+                            className="w-full border border-gray-300 rounded-[6px] px-3 h-9 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500 bg-white enabled:hover:border-gray-400"
                         />
                     </div>
                 </div>
@@ -854,7 +854,7 @@ export default function TributosAPagarManager({ organizationId, organizations }:
                                 placeholder="Buscar por tributo, origem, empreendimento ou descrição..."
                                 value={search}
                                 onChange={e => setSearch(e.target.value)}
-                                className="w-full h-9 pl-9 pr-8 bg-white border border-gray-200 rounded-[6px] text-sm font-medium focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500 outline-none transition-all"
+                                className="w-full h-9 pl-9 pr-8 bg-white border border-gray-300 rounded-[6px] text-sm font-medium focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500 outline-none transition-all enabled:hover:border-gray-400"
                             />
                             {search && (
                                 <button onClick={() => setSearch('')} className="absolute right-2.5 top-1/2 -translate-y-1/2 text-gray-400 hover:text-gray-600">
@@ -875,7 +875,7 @@ export default function TributosAPagarManager({ organizationId, organizations }:
                                     type="month"
                                     value={competencia}
                                     onChange={e => setCompetencia(e.target.value)}
-                                    className="h-9 px-3 bg-gray-50 border border-gray-200 rounded-[6px] text-sm font-medium text-gray-700 outline-none focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500 cursor-pointer transition-all"
+                                    className="h-9 px-3 bg-white border border-gray-300 rounded-[6px] text-sm font-medium text-gray-700 outline-none focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500 cursor-pointer transition-all enabled:hover:border-gray-400"
                                 />
                             </div>
                         )}
@@ -1005,12 +1005,12 @@ export default function TributosAPagarManager({ organizationId, organizations }:
                             <div className="flex items-center gap-2">
                                 <span className="text-xs text-gray-500 font-semibold">Venc. de</span>
                                 <input type="date" value={dueFrom} onChange={e => setDueFrom(e.target.value)}
-                                    className="h-9 border border-gray-200 rounded-[6px] px-2.5 text-sm outline-none focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500 transition-all" />
+                                    className="h-9 border border-gray-300 rounded-[6px] px-2.5 text-sm outline-none focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500 transition-all bg-white enabled:hover:border-gray-400" />
                             </div>
                             <div className="flex items-center gap-2">
                                 <span className="text-xs text-gray-500 font-semibold">até</span>
                                 <input type="date" value={dueTo} onChange={e => setDueTo(e.target.value)}
-                                    className="h-9 border border-gray-200 rounded-[6px] px-2.5 text-sm outline-none focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500 transition-all" />
+                                    className="h-9 border border-gray-300 rounded-[6px] px-2.5 text-sm outline-none focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500 transition-all bg-white enabled:hover:border-gray-400" />
                             </div>
                             {(dueFrom || dueTo) && (
                                 <button onClick={() => { setDueFrom(''); setDueTo(''); }}
@@ -1027,7 +1027,7 @@ export default function TributosAPagarManager({ organizationId, organizations }:
                                 <select
                                     value={vencAno}
                                     onChange={e => setVencAno(e.target.value)}
-                                    className="h-9 border border-gray-200 rounded-[6px] px-2.5 text-sm text-gray-700 outline-none focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500 cursor-pointer transition-all"
+                                    className="h-9 border border-gray-300 rounded-[6px] px-2.5 text-sm text-gray-700 outline-none focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500 cursor-pointer transition-all bg-white enabled:hover:border-gray-400"
                                 >
                                     <option value="">Todos</option>
                                     {anosVencimento.map(a => <option key={a} value={a}>{a}</option>)}
@@ -1038,7 +1038,7 @@ export default function TributosAPagarManager({ organizationId, organizations }:
                                 <select
                                     value={vencMes}
                                     onChange={e => setVencMes(e.target.value)}
-                                    className="h-9 border border-gray-200 rounded-[6px] px-2.5 text-sm text-gray-700 outline-none focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500 cursor-pointer transition-all"
+                                    className="h-9 border border-gray-300 rounded-[6px] px-2.5 text-sm text-gray-700 outline-none focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500 cursor-pointer transition-all bg-white enabled:hover:border-gray-400"
                                 >
                                     <option value="">Todos</option>
                                     {MESES.map((nome, i) => (

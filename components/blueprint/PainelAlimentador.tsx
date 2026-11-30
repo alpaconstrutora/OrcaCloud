@@ -106,7 +106,7 @@ export default function PainelAlimentador({ plano, hip, onHip }: Props) {
         </label>
         <label className="flex items-center gap-1.5">
           DN mínimo
-          <select value={hip.dnMinimoMm} onChange={(e) => onHip({ ...hip, dnMinimoMm: Number(e.target.value) })} aria-label="DN mínimo do alimentador" className="rounded-md border border-slate-300 bg-white px-2 py-1 text-xs">
+          <select value={hip.dnMinimoMm} onChange={(e) => onHip({ ...hip, dnMinimoMm: Number(e.target.value) })} aria-label="DN mínimo do alimentador" className="rounded-md border border-gray-300 bg-white px-2 py-1 text-xs enabled:hover:border-gray-400">
             {DN_MINIMOS.map((v) => (
               <option key={v} value={v}>
                 {v} mm

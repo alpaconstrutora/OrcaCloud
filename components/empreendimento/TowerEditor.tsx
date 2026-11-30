@@ -322,9 +322,9 @@ export const TowerEditor: React.FC<Props> = ({ empreendimentoId, organizationId,
     }
   };
 
-  const inputCls = 'w-full h-9 px-3 bg-white border border-gray-200 rounded-[6px] text-sm font-normal outline-none focus:border-blue-500 focus:ring-2 focus:ring-blue-500/20 transition-all';
+  const inputCls = 'w-full h-9 px-3 bg-white border border-gray-300 rounded-[6px] text-sm font-normal outline-none focus:border-blue-500 focus:ring-2 focus:ring-blue-500/20 transition-all enabled:hover:border-gray-400';
   const rotuloCls = 'text-xs font-semibold text-slate-500';
-  const editInputCls = 'h-9 px-2.5 border border-gray-200 rounded-[6px] text-sm font-medium outline-none focus:border-blue-500 bg-white';
+  const editInputCls = 'h-9 px-2.5 border border-gray-300 rounded-[6px] text-sm font-medium outline-none focus:border-blue-500 bg-white enabled:hover:border-gray-400';
   const fmt = (v: number) => v.toLocaleString('pt-BR', { maximumFractionDigits: 2 });
 
   // Terreno e Torres em blocos separados (28/10/2026, "separe as sessões Terreno e torres") — o mesmo padrão de

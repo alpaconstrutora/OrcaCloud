@@ -20,7 +20,7 @@ const COLUMNS: ColumnConfig[] = [
 
 const emptyForm: TaxSettingInput = { nome: '', aliquota: null, base_calculo: '', regra_retencao: '', ativo: true, aplica_venda_ativo: true, aplica_locacao: true };
 
-const inputCls = 'w-full h-8 px-2 rounded-[6px] border border-gray-200 text-sm font-normal focus:ring-2 focus:ring-indigo-500/20 focus:border-indigo-500 outline-none transition-all';
+const inputCls = 'w-full h-8 px-2 rounded-[6px] border border-gray-300 text-sm font-normal focus:ring-2 focus:ring-indigo-500/20 focus:border-indigo-500 outline-none transition-all bg-white enabled:hover:border-gray-400';
 
 // Metadados de header por coluna — usados para renderizar o <thead> a partir de
 // `tableColumns.orderedVisibleColumns` (ordem que o usuário arrasta), em vez de
@@ -322,7 +322,7 @@ const TaxSettingsManager: React.FC = () => {
                                     placeholder="Buscar tributo..."
                                     value={searchTerm}
                                     onChange={(e) => setSearchTerm(e.target.value)}
-                                    className="w-full h-9 pl-9 pr-4 bg-white border border-gray-200 rounded-[6px] text-sm font-medium focus:ring-2 focus:ring-indigo-500/20 focus:border-indigo-500 outline-none transition-all"
+                                    className="w-full h-9 pl-9 pr-4 bg-white border border-gray-300 rounded-[6px] text-sm font-medium focus:ring-2 focus:ring-indigo-500/20 focus:border-indigo-500 outline-none transition-all enabled:hover:border-gray-400"
                                 />
                             </div>
                             <div className="flex items-center h-9 bg-white px-1 rounded-[10px] border border-gray-100 gap-1 shrink-0">

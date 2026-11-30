@@ -840,7 +840,7 @@ export const VinculacoesTab: React.FC<Props> = ({
               value={obraSearch}
               onChange={e => setObraSearch(e.target.value)}
               placeholder="Buscar por nome, código ou organização..."
-              className="w-full h-9 pl-9 pr-4 bg-white border border-gray-200 rounded-[6px] text-sm font-medium focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500 outline-none transition-all"
+              className="w-full h-9 pl-9 pr-4 bg-white border border-gray-300 rounded-[6px] text-sm font-medium focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500 outline-none transition-all enabled:hover:border-gray-400"
             />
           </div>
 
@@ -973,7 +973,7 @@ export const VinculacoesTab: React.FC<Props> = ({
                   value={ccForm.name}
                   onChange={e => setCcForm(f => ({ ...f, name: e.target.value }))}
                   placeholder="Ex.: Residencial Bella Vista"
-                  className="w-full h-9 px-3 bg-white border border-gray-200 rounded-[6px] text-sm font-medium focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500 outline-none transition-all"
+                  className="w-full h-9 px-3 bg-white border border-gray-300 rounded-[6px] text-sm font-medium focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500 outline-none transition-all enabled:hover:border-gray-400"
                 />
               </div>
 
@@ -982,7 +982,7 @@ export const VinculacoesTab: React.FC<Props> = ({
                 <select
                   value={ccForm.parentId}
                   onChange={e => setCcForm(f => ({ ...f, parentId: e.target.value }))}
-                  className="w-full h-9 px-3 bg-white border border-gray-200 rounded-[6px] text-sm font-medium focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500 outline-none transition-all"
+                  className="w-full h-9 px-3 bg-white border border-gray-300 rounded-[6px] text-sm font-medium focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500 outline-none transition-all enabled:hover:border-gray-400"
                 >
                   <option value="">Empreendimentos (criado se não existir)</option>
                   {ccGroups.map(g => (
@@ -1002,7 +1002,7 @@ export const VinculacoesTab: React.FC<Props> = ({
                   value={ccForm.description}
                   onChange={e => setCcForm(f => ({ ...f, description: e.target.value }))}
                   placeholder="Opcional"
-                  className="w-full h-9 px-3 bg-white border border-gray-200 rounded-[6px] text-sm font-medium focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500 outline-none transition-all"
+                  className="w-full h-9 px-3 bg-white border border-gray-300 rounded-[6px] text-sm font-medium focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500 outline-none transition-all enabled:hover:border-gray-400"
                 />
               </div>
 
@@ -1031,7 +1031,7 @@ export const VinculacoesTab: React.FC<Props> = ({
                   value={ccSearch}
                   onChange={e => setCcSearch(e.target.value)}
                   placeholder="Buscar por código, nome ou grupo..."
-                  className="w-full h-9 pl-9 pr-4 bg-white border border-gray-200 rounded-[6px] text-sm font-medium focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500 outline-none transition-all"
+                  className="w-full h-9 pl-9 pr-4 bg-white border border-gray-300 rounded-[6px] text-sm font-medium focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500 outline-none transition-all enabled:hover:border-gray-400"
                 />
               </div>
 

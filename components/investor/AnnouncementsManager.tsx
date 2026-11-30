@@ -42,8 +42,8 @@ const COLUMNS: StandardTableColumn[] = [
 const COLUNA_ORGANIZACAO: StandardTableColumn = { key: 'org', label: 'Organização', sortable: true, width: 200 };
 
 const ROTULO = 'block text-xs font-semibold text-slate-500';
-const CAMPO = 'w-full h-9 px-3 border border-gray-200 rounded-[6px] bg-white text-sm text-gray-900 placeholder:text-gray-400 focus:outline-none focus:ring-2 focus:ring-blue-500 disabled:bg-gray-50 disabled:cursor-not-allowed';
-const AREA_DE_TEXTO = 'w-full px-3 py-2 border border-gray-200 rounded-[6px] bg-white text-sm text-gray-900 placeholder:text-gray-400 leading-relaxed focus:outline-none focus:ring-2 focus:ring-blue-500 resize-y disabled:bg-gray-50 disabled:cursor-not-allowed';
+const CAMPO = 'w-full h-9 px-3 border border-gray-300 rounded-[6px] bg-white text-sm text-gray-900 placeholder:text-gray-400 focus:outline-none focus:ring-2 focus:ring-blue-500 disabled:bg-gray-50 disabled:cursor-not-allowed enabled:hover:border-gray-400';
+const AREA_DE_TEXTO = 'w-full px-3 py-2 border border-gray-300 rounded-[6px] bg-white text-sm text-gray-900 placeholder:text-gray-400 leading-relaxed focus:outline-none focus:ring-2 focus:ring-blue-500 resize-y disabled:bg-gray-50 disabled:cursor-not-allowed enabled:hover:border-gray-400';
 const BOTAO_PRIMARIO = 'flex items-center gap-1.5 h-9 px-3.5 bg-blue-600 text-white rounded-[6px] hover:bg-blue-700 font-medium text-[13px] transition-all active:scale-95 disabled:opacity-50 disabled:cursor-not-allowed disabled:active:scale-100';
 const BOTAO_SECUNDARIO = 'flex items-center gap-1.5 h-9 px-3.5 border border-gray-200 bg-white text-gray-700 rounded-[6px] hover:bg-gray-50 font-medium text-[13px] transition-all disabled:opacity-50 disabled:cursor-not-allowed';
 const BOTAO_SUTIL = 'h-9 px-3.5 text-sm font-medium text-slate-600 hover:bg-slate-100 rounded-[6px] disabled:opacity-50';

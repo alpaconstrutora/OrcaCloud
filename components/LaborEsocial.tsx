@@ -148,7 +148,7 @@ const fmt = {
     dateTime: (iso?: string) => iso ? new Date(iso).toLocaleString('pt-BR') : '–',
 };
 
-const inputCls = 'w-full px-3 h-9 bg-slate-50 border border-slate-200 rounded-[6px] text-sm font-medium outline-none focus:ring-2 focus:ring-orange-100 focus:border-orange-300 transition-all';
+const inputCls = 'w-full px-3 h-9 bg-white border border-gray-300 rounded-[6px] text-sm font-medium outline-none focus:ring-2 focus:ring-orange-100 focus:border-orange-300 transition-all enabled:hover:border-gray-400';
 const Field: React.FC<{ label: string; children: React.ReactNode; hint?: string }> = ({ label, children, hint }) => (
     <div className="space-y-1.5">
         <label className="text-xs font-semibold text-slate-500">{label}</label>
@@ -780,14 +780,14 @@ const LaborEsocial: React.FC<LaborEsocialProps> = ({ orgId, employees, organizat
                     agrupamento={AGRUPAR_EVENTOS}
                     filters={
                         <>
-                            <select className="h-9 pl-3 pr-8 bg-gray-50 border border-gray-200 rounded-[6px] text-sm font-medium focus:outline-none focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500 transition-all cursor-pointer"
+                            <select className="h-9 pl-3 pr-8 bg-white border border-gray-300 rounded-[6px] text-sm font-medium focus:outline-none focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500 transition-all cursor-pointer enabled:hover:border-gray-400"
                                 value={filterStatus} onChange={e => setFilterStatus(e.target.value as EsocialStatus | '')}>
                                 <option value="">Todos os status</option>
                                 {(Object.keys(STATUS_CFG) as EsocialStatus[]).map(k => (
                                     <option key={k} value={k}>{STATUS_CFG[k].label}</option>
                                 ))}
                             </select>
-                            <select className="h-9 pl-3 pr-8 bg-gray-50 border border-gray-200 rounded-[6px] text-sm font-medium focus:outline-none focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500 transition-all cursor-pointer"
+                            <select className="h-9 pl-3 pr-8 bg-white border border-gray-300 rounded-[6px] text-sm font-medium focus:outline-none focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500 transition-all cursor-pointer enabled:hover:border-gray-400"
                                 value={filterGrupo} onChange={e => setFilterGrupo(e.target.value as EsocialGrupo | '')}>
                                 <option value="">Todos os grupos</option>
                                 {(Object.keys(GRUPO_CFG) as EsocialGrupo[]).map(k => (

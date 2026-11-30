@@ -13,7 +13,7 @@ interface Props {
   onBack: () => void;
 }
 
-const INPUT = 'w-full rounded-lg border border-gray-300 dark:border-gray-600 bg-white dark:bg-gray-700 px-2 py-1.5 text-sm text-gray-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-blue-500';
+const INPUT = 'w-full rounded-lg border border-gray-300 dark:border-gray-600 bg-white dark:bg-gray-700 px-2 py-1.5 text-sm text-gray-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-blue-500 enabled:hover:border-gray-400';
 
 const fmt = (n: number) =>
   new Intl.NumberFormat('pt-BR', { style: 'currency', currency: 'BRL' }).format(n);
@@ -138,7 +138,7 @@ const ServicesBudget: React.FC<Props> = ({ opportunityId, organizationId, onBack
             min="0"
             max="100"
             step="0.1"
-            className="w-24 text-right rounded-lg border border-gray-300 dark:border-gray-600 bg-white dark:bg-gray-700 px-2 py-1 text-sm text-gray-900 dark:text-white"
+            className="w-24 text-right rounded-lg border border-gray-300 dark:border-gray-600 bg-white dark:bg-gray-700 px-2 py-1 text-sm text-gray-900 dark:text-white enabled:hover:border-gray-400"
             value={marginPct}
             onChange={e => setMarginPct(parseFloat(e.target.value) || 0)}
           />
@@ -153,7 +153,7 @@ const ServicesBudget: React.FC<Props> = ({ opportunityId, organizationId, onBack
       <div>
         <label className="block text-xs font-semibold text-slate-500 dark:text-gray-400 mb-1">Observações</label>
         <textarea
-          className="w-full rounded-lg border border-gray-300 dark:border-gray-600 bg-white dark:bg-gray-700 px-3 py-2 text-sm text-gray-900 dark:text-white"
+          className="w-full rounded-lg border border-gray-300 dark:border-gray-600 bg-white dark:bg-gray-700 px-3 py-2 text-sm text-gray-900 dark:text-white enabled:hover:border-gray-400"
           rows={3}
           value={notes}
           onChange={e => setNotes(e.target.value)}

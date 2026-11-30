@@ -122,7 +122,7 @@ export default function PainelImportarCollada({ model, levelIdAtivo, onImportar 
     setTexto(null);
   }
 
-  const campo = 'w-20 rounded-md border border-slate-300 px-2 py-1 text-right text-xs text-slate-800';
+  const campo = 'w-20 rounded-md border border-gray-300 px-2 py-1 text-right text-xs text-slate-800 bg-white enabled:hover:border-gray-400';
 
   return (
     <div className="px-4 py-3" data-testid="painel-importar-collada">
@@ -210,7 +210,7 @@ export default function PainelImportarCollada({ model, levelIdAtivo, onImportar 
                   <span>
                     base {m2(pav.elevationMm)} m · {pav.paredes.length} parede(s) · h {m2(pav.alturaMm)} m
                   </span>
-                  <select value={pavimentoDe(i, pav.elevationMm)} onChange={(e) => setParPavimento({ ...parPavimento, [i]: e.target.value })} aria-label={`Pavimento para a cota ${m2(pav.elevationMm)} m`} className="rounded-md border border-slate-300 px-2 py-1 text-xs text-slate-800">
+                  <select value={pavimentoDe(i, pav.elevationMm)} onChange={(e) => setParPavimento({ ...parPavimento, [i]: e.target.value })} aria-label={`Pavimento para a cota ${m2(pav.elevationMm)} m`} className="rounded-md border border-gray-300 px-2 py-1 text-xs text-slate-800 bg-white enabled:hover:border-gray-400">
                     <option value={NOVO_PAVIMENTO}>Criar «{nomeDoNovoPavimento(pav.elevationMm)}»</option>
                     {model.levels.map((l) => (
                       <option key={l.id} value={l.id}>
@@ -226,7 +226,7 @@ export default function PainelImportarCollada({ model, levelIdAtivo, onImportar 
           {/* ── Onde cai ────────────────────────────────────────────────── */}
           <label className="mt-2 block text-[11px] font-semibold text-slate-600">
             Posição
-            <select value={ancoragem} onChange={(e) => setAncoragem(e.target.value as AncoragemIfc)} aria-label="Onde ancorar o modelo importado" className="mt-0.5 block w-full rounded-md border border-slate-300 px-2 py-1 text-xs text-slate-800">
+            <select value={ancoragem} onChange={(e) => setAncoragem(e.target.value as AncoragemIfc)} aria-label="Onde ancorar o modelo importado" className="mt-0.5 block w-full rounded-md border border-gray-300 px-2 py-1 text-xs text-slate-800 bg-white enabled:hover:border-gray-400">
               <option value="ARQUIVO">Manter as coordenadas do arquivo</option>
               <option value="ORIGEM">Encostar na origem</option>
               <option value="DESENHO">Centralizar no desenho</option>

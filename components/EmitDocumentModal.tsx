@@ -352,7 +352,7 @@ const EmitDocumentModal: React.FC<Props> = ({
                                         id="emit-modelo"
                                         value={templateId}
                                         onChange={e => setTemplateId(e.target.value)}
-                                        className="w-full h-9 rounded-[6px] border border-gray-200 bg-white px-3 text-sm font-normal text-gray-900 focus:outline-none focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500 transition-all"
+                                        className="w-full h-9 rounded-[6px] border border-gray-300 bg-white px-3 text-sm font-normal text-gray-900 focus:outline-none focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500 transition-all enabled:hover:border-gray-400"
                                     >
                                         <option value="">Selecione um modelo…</option>
                                         {templates.map(t => <option key={t.id} value={t.id}>{t.name}</option>)}
@@ -381,7 +381,7 @@ const EmitDocumentModal: React.FC<Props> = ({
                                             onChange={setClientId}
                                             icon={null}
                                             placeholder="Sem cliente"
-                                            triggerClassName="w-full h-9 rounded-[6px] border border-gray-200 bg-white text-sm font-normal text-gray-900 focus:outline-none focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500 transition-all"
+                                            triggerClassName="w-full h-9 rounded-[6px] border border-gray-300 bg-white text-sm font-normal text-gray-900 focus:outline-none focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500 transition-all enabled:hover:border-gray-400"
                                         />
                                     </div>
                                 )}

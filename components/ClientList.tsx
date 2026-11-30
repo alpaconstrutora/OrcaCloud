@@ -1033,14 +1033,14 @@ const ClientList: React.FC<ClientListProps> = ({ onClientsChange, onSelectClient
                         placeholder="Buscar por nome, e-mail ou documento..."
                         value={searchTerm}
                         onChange={(e) => setSearchTerm(e.target.value)}
-                        className="w-full h-9 pl-9 pr-4 bg-white border border-gray-200 rounded-[6px] text-sm font-medium focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500 outline-none transition-all"
+                        className="w-full h-9 pl-9 pr-4 bg-white border border-gray-300 rounded-[6px] text-sm font-medium focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500 outline-none transition-all enabled:hover:border-gray-400"
                     />
                 </div>
 
                 <select
                     value={categoryFilter}
                     onChange={(e) => setCategoryFilter(e.target.value)}
-                    className="h-9 text-sm font-normal text-gray-700 bg-white border border-gray-200 rounded-[6px] px-3 outline-none focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500 transition-all"
+                    className="h-9 text-sm font-normal text-gray-700 bg-white border border-gray-300 rounded-[6px] px-3 outline-none focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500 transition-all enabled:hover:border-gray-400"
                 >
                     <option value="all">Todos os Tipos</option>
                     {categories.map(cat => (
@@ -1390,7 +1390,7 @@ const ClientList: React.FC<ClientListProps> = ({ onClientsChange, onSelectClient
                             <div>
                                 <label className="text-xs font-semibold text-slate-500 block mb-1">Título *</label>
                                 <input
-                                    className="w-full rounded-[6px] border border-gray-200 px-4 h-9 text-sm font-medium outline-none focus:ring-2 focus:ring-orange-300"
+                                    className="w-full rounded-[6px] border border-gray-300 px-4 h-9 text-sm font-medium outline-none focus:ring-2 focus:ring-orange-300 bg-white enabled:hover:border-gray-400"
                                     placeholder="Ex: Informação sobre manutenção"
                                     value={comunicadoForm.title}
                                     onChange={e => setComunicadoForm(p => ({ ...p, title: e.target.value }))}
@@ -1400,7 +1400,7 @@ const ClientList: React.FC<ClientListProps> = ({ onClientsChange, onSelectClient
                             <div>
                                 <label className="text-xs font-semibold text-slate-500 block mb-1">Mensagem</label>
                                 <textarea
-                                    className="w-full rounded-[6px] border border-gray-200 px-4 py-2.5 text-sm font-medium outline-none focus:ring-2 focus:ring-orange-300 resize-none"
+                                    className="w-full rounded-[6px] border border-gray-300 px-4 py-2.5 text-sm font-medium outline-none focus:ring-2 focus:ring-orange-300 resize-none bg-white enabled:hover:border-gray-400"
                                     rows={4}
                                     placeholder="Detalhes do comunicado..."
                                     value={comunicadoForm.body}

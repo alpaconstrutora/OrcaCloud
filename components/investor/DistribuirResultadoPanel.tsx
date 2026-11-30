@@ -80,23 +80,23 @@ const DistribuirResultadoPanel: React.FC<{
                     <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
                         <label className="space-y-1.5">
                             <span className="block text-xs font-semibold text-slate-500">Valor total (R$)</span>
-                            <MoneyCentsInput aria-label="Valor total" value={valor} onChange={v => setValor(v === '' ? '' : Number(v))} className="w-full px-3 h-9 border border-gray-200 rounded-[6px] text-sm" />
+                            <MoneyCentsInput aria-label="Valor total" value={valor} onChange={v => setValor(v === '' ? '' : Number(v))} className="w-full px-3 h-9 border border-gray-300 rounded-[6px] text-sm bg-white enabled:hover:border-gray-400" />
                         </label>
                         <label className="space-y-1.5">
                             <span className="block text-xs font-semibold text-slate-500">Tipo</span>
-                            <select aria-label="Tipo" value={tipo} onChange={e => setTipo(e.target.value as 'distribuicao' | 'dividendo')} className="w-full px-3 h-9 border border-gray-200 rounded-[6px] text-sm">
+                            <select aria-label="Tipo" value={tipo} onChange={e => setTipo(e.target.value as 'distribuicao' | 'dividendo')} className="w-full px-3 h-9 border border-gray-300 rounded-[6px] text-sm bg-white enabled:hover:border-gray-400">
                                 <option value="distribuicao">Distribuição de resultado</option>
                                 <option value="dividendo">Dividendos</option>
                             </select>
                         </label>
                         <label className="space-y-1.5">
                             <span className="block text-xs font-semibold text-slate-500">Pago em</span>
-                            <input type="date" aria-label="Pago em" value={data} onChange={e => setData(e.target.value)} className="w-full px-3 h-9 border border-gray-200 rounded-[6px] text-sm" />
+                            <input type="date" aria-label="Pago em" value={data} onChange={e => setData(e.target.value)} className="w-full px-3 h-9 border border-gray-300 rounded-[6px] text-sm bg-white enabled:hover:border-gray-400" />
                         </label>
                     </div>
                     <label className="block space-y-1.5">
                         <span className="block text-xs font-semibold text-slate-500">Descrição (opcional)</span>
-                        <input value={descricao} onChange={e => setDescricao(e.target.value)} placeholder="Ex.: Resultado do 1º semestre" className="w-full px-3 h-9 border border-gray-200 rounded-[6px] text-sm" />
+                        <input value={descricao} onChange={e => setDescricao(e.target.value)} placeholder="Ex.: Resultado do 1º semestre" className="w-full px-3 h-9 border border-gray-300 rounded-[6px] text-sm bg-white enabled:hover:border-gray-400" />
                     </label>
                     {previa.length > 0 && (
                         <table className="w-full text-sm" aria-label="Rateio pelas cotas">

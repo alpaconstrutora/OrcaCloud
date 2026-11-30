@@ -71,9 +71,9 @@ const COLUMNS: StandardTableColumn[] = [
 /** "Aguardando resposta": emitido, ainda em curso (não respondido/encerrado/cancelado) e com prazo. */
 const aguardando = (d: DocGenDocumento) => !!d.resposta_esperada_ate && SITUACOES_EM_CURSO.includes(d.status);
 
-const SEL = 'h-9 pl-3 pr-8 max-w-[240px] bg-gray-50 border border-gray-200 rounded-[6px] text-sm font-medium text-slate-700 focus:outline-none focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500 transition-all cursor-pointer disabled:cursor-not-allowed disabled:opacity-60';
+const SEL = 'h-9 pl-3 pr-8 max-w-[240px] bg-white border border-gray-300 rounded-[6px] text-sm font-medium text-slate-700 focus:outline-none focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500 transition-all cursor-pointer disabled:cursor-not-allowed disabled:opacity-60';
 const SEL_ATIVO = 'h-9 pl-3 pr-8 max-w-[240px] bg-blue-50 border border-blue-300 rounded-[6px] text-sm font-medium text-blue-700 focus:outline-none focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500 transition-all cursor-pointer';
-const DATA = 'h-9 px-3 bg-gray-50 border border-gray-200 rounded-[6px] text-sm font-medium text-slate-700 focus:outline-none focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500 transition-all';
+const DATA = 'h-9 px-3 bg-white border border-gray-300 rounded-[6px] text-sm font-medium text-slate-700 focus:outline-none focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500 transition-all enabled:hover:border-gray-400';
 
 /** Lista de escolha de um filtro; sem nenhum valor nos ofícios, fica desligada e diz por quê. */
 function SelectDeFiltro({ id, todos, vazio, opcoes, value, onChange }: {
@@ -82,7 +82,7 @@ function SelectDeFiltro({ id, todos, vazio, opcoes, value, onChange }: {
     const semOpcao = opcoes.length === 0 && !value;
     return (
         <select id={id} aria-label={todos} value={value} onChange={e => onChange(e.target.value)} disabled={semOpcao}
-            title={semOpcao ? vazio : undefined} className={value ? SEL_ATIVO : SEL}>
+            title={semOpcao ? vazio : undefined} className={`${value ? SEL_ATIVO : SEL} disabled:bg-gray-50`}>
             <option value="">{todos}</option>
             {opcoes.map(o => <option key={o.value} value={o.value}>{o.label}</option>)}
         </select>

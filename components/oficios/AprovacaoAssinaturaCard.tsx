@@ -232,7 +232,7 @@ function DecisaoSheet({ aberto, documento, emailUsuario, onClose, onFeito }: {
                 <label className="text-xs font-semibold text-slate-500" htmlFor="decisao-notas">{aprovar ? 'Observação (opcional)' : 'Motivo da rejeição *'}</label>
                 <textarea id="decisao-notas" rows={4} value={notas} onChange={e => setNotas(e.target.value)}
                     placeholder={aprovar ? 'Ex.: Texto conferido.' : 'O que precisa mudar…'}
-                    className="w-full border border-gray-200 rounded-[6px] px-3 py-2 text-sm resize-none focus:outline-none focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500" />
+                    className="w-full border border-gray-300 rounded-[6px] px-3 py-2 text-sm resize-none focus:outline-none focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500 bg-white enabled:hover:border-gray-400" />
             </SheetPanel>
             <SheetFooter>
                 <button type="button" onClick={onClose} className="h-9 px-3.5 text-sm font-medium text-slate-600 hover:bg-slate-100 rounded-[6px]">Cancelar</button>

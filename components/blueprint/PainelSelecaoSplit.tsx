@@ -32,7 +32,7 @@ interface Props {
   catalogo?: { carregando: boolean; indisponivel: string | null };
 }
 
-const campo = 'rounded-md border border-slate-300 bg-white px-2 py-1 text-xs tabular-nums';
+const campo = 'rounded-md border border-gray-300 bg-white px-2 py-1 text-xs tabular-nums enabled:hover:border-gray-400';
 const botao = 'rounded-md border px-2.5 py-1 text-xs font-medium disabled:cursor-not-allowed disabled:opacity-50';
 const btu = (v: number | null | undefined) => (v == null ? '—' : `${v.toLocaleString('pt-BR')} BTU/h`);
 

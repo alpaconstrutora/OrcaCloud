@@ -85,7 +85,7 @@ interface Props {
     progresso?: string | null;
 }
 
-const inputCls = 'w-full h-9 px-3 bg-white border border-gray-200 rounded-[6px] text-sm font-normal text-gray-700 outline-none focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500 transition-all';
+const inputCls = 'w-full h-9 px-3 bg-white border border-gray-300 rounded-[6px] text-sm font-normal text-gray-700 outline-none focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500 transition-all enabled:hover:border-gray-400';
 
 export default function BaixaRecebivelSheet({
     titulos, tipo = 'receber', emitirReciboPadrao = true, reciboIndisponivel = null, avisoRecibo = null,
@@ -221,7 +221,7 @@ export default function BaixaRecebivelSheet({
                                         value={valorPago}
                                         disabled={salvando}
                                         onChange={setValorPago}
-                                        className={`${inputCls} pl-9`}
+                                        className={`${inputCls} pl-9 disabled:bg-gray-50`}
                                     />
                                 </div>
                                 <p className="text-xs text-gray-500">
@@ -238,7 +238,7 @@ export default function BaixaRecebivelSheet({
                                 max={hoje}
                                 disabled={salvando}
                                 onChange={e => setDataPagamento(e.target.value)}
-                                className={inputCls}
+                                className={`${inputCls} disabled:bg-gray-50`}
                             />
                         </div>
                         <div className="space-y-1.5">
@@ -251,7 +251,7 @@ export default function BaixaRecebivelSheet({
                                     value={forma}
                                     disabled={salvando}
                                     onChange={e => setForma(e.target.value as ReceivablePaymentType | '')}
-                                    className={`${inputCls} appearance-none pr-8 cursor-pointer`}
+                                    className={`${inputCls} appearance-none pr-8 cursor-pointer disabled:bg-gray-50`}
                                 >
                                     <option value="">{vaiEmitirRecibo ? 'Selecione…' : 'Não informada'}</option>
                                     {FORMAS_PAGAMENTO.map(f => <option key={f.value} value={f.value}>{f.label}</option>)}

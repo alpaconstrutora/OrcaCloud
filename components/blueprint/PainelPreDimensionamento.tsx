@@ -150,7 +150,7 @@ export function HipotesesDoPreDimensionamento({
     hipoteses.demanda.FORCA !== 1 ||
     (hipoteses.demanda.MOTOR ?? 1) !== 1;
   const resumo = `${hipoteses.metodoDeInstalacao} · ${hipoteses.temperaturaAmbienteC} °C · ${hipoteses.circuitosAgrupados} circ./eletroduto · ρ ${String(hipoteses.rhoOhmMm2PorM).replace('.', ',')} · ΔV ≤ ${hipoteses.limiteQuedaTerminalPct} % (origem ${hipoteses.limiteQuedaTotalPct} %) · TUE ≥ ${String(hipoteses.secaoMinimaTueMm2).replace('.', ',')} mm²${demandaInformada ? ` · demanda: ${hipoteses.demanda.nome}` : ''}${hipoteses.exposicaoARaios !== 'NAO_AVALIADA' ? ` · descargas: ${hipoteses.exposicaoARaios === 'EXPOSTA' ? 'exposta' : 'não exposta'}` : ''}${hipoteses.origemComTransformador ? ' · trafo próprio (7 %)' : ''}`;
-  const campo = 'w-16 rounded border border-slate-300 px-1 py-0.5 text-sm';
+  const campo = 'w-16 rounded border border-gray-300 px-1 py-0.5 text-sm bg-white enabled:hover:border-gray-400';
   return (
     <div className="rounded-md border border-dashed border-slate-300">
       <button
@@ -224,7 +224,7 @@ export function HipotesesDoPreDimensionamento({
           {/* E4.3: o padrão de entrada — só o genérico existe; um preset real entra com fonte e data. */}
           <label className="flex items-center justify-between gap-2">
             <span>Padrão de entrada (concessionária)</span>
-            <select value={hipoteses.padraoDeEntrada} onChange={(e) => onChange({ ...hipoteses, padraoDeEntrada: e.target.value })} aria-label="Padrão de entrada" title={padraoDeEntrada(hipoteses.padraoDeEntrada).conferir} className="w-40 rounded border border-slate-300 px-1 py-0.5 text-sm">
+            <select value={hipoteses.padraoDeEntrada} onChange={(e) => onChange({ ...hipoteses, padraoDeEntrada: e.target.value })} aria-label="Padrão de entrada" title={padraoDeEntrada(hipoteses.padraoDeEntrada).conferir} className="w-40 rounded border border-gray-300 px-1 py-0.5 text-sm bg-white enabled:hover:border-gray-400">
               {PADROES_DE_ENTRADA.map((p) => (
                 <option key={p.id} value={p.id}>
                   {p.nome}
@@ -235,7 +235,7 @@ export function HipotesesDoPreDimensionamento({
           {/* E4.4: o fator de diversidade do uso coletivo — "sem" (1,00) é o padrão; o genérico é fórmula, hipótese. */}
           <label className="flex items-center justify-between gap-2">
             <span>Fator de diversidade (uso coletivo)</span>
-            <select value={hipoteses.diversidade} onChange={(e) => onChange({ ...hipoteses, diversidade: e.target.value })} aria-label="Fator de diversidade" title={fatorDeDiversidade(hipoteses.diversidade).conferir} className="w-40 rounded border border-slate-300 px-1 py-0.5 text-sm">
+            <select value={hipoteses.diversidade} onChange={(e) => onChange({ ...hipoteses, diversidade: e.target.value })} aria-label="Fator de diversidade" title={fatorDeDiversidade(hipoteses.diversidade).conferir} className="w-40 rounded border border-gray-300 px-1 py-0.5 text-sm bg-white enabled:hover:border-gray-400">
               {FATORES_DE_DIVERSIDADE.map((f) => (
                 <option key={f.id} value={f.id}>
                   {f.nome}
@@ -252,7 +252,7 @@ export function HipotesesDoPreDimensionamento({
               declarada; decide se "quadro sem DPS" é aviso, falta ou dispensa. */}
           <label className="flex items-center justify-between gap-2">
             <span>Exposição a descargas atmosféricas (6.3.5.2)</span>
-            <select value={hipoteses.exposicaoARaios} onChange={(e) => onChange({ ...hipoteses, exposicaoARaios: e.target.value as ExposicaoARaios })} aria-label="Exposição a descargas atmosféricas" className="w-40 rounded border border-slate-300 px-1 py-0.5 text-sm">
+            <select value={hipoteses.exposicaoARaios} onChange={(e) => onChange({ ...hipoteses, exposicaoARaios: e.target.value as ExposicaoARaios })} aria-label="Exposição a descargas atmosféricas" className="w-40 rounded border border-gray-300 px-1 py-0.5 text-sm bg-white enabled:hover:border-gray-400">
               {EXPOSICOES_A_RAIOS.map((x) => (
                 <option key={x} value={x}>
                   {ROTULO_DA_EXPOSICAO[x].split(' (')[0].split(' — ')[0]}
@@ -277,7 +277,7 @@ export function HipotesesDoPreDimensionamento({
                 })
               }
               aria-label="Tabela de demanda"
-              className="w-40 rounded border border-slate-300 px-1 py-0.5 text-sm"
+              className="w-40 rounded border border-gray-300 px-1 py-0.5 text-sm bg-white enabled:hover:border-gray-400"
             >
               <option value="SEM">sem demanda (1,00)</option>
               <option value="INFORMADA">informada (nomear a fonte)</option>
@@ -287,16 +287,16 @@ export function HipotesesDoPreDimensionamento({
             <div className="space-y-1.5 pl-3">
               <label className="flex items-center justify-between gap-2">
                 <span>Nome da tabela</span>
-                <input type="text" value={hipoteses.demanda.nome} onChange={(e) => onChange({ ...hipoteses, demanda: { ...hipoteses.demanda, nome: e.target.value } })} aria-label="Fonte da tabela de demanda" className="w-40 rounded border border-slate-300 px-1 py-0.5 text-sm" />
+                <input type="text" value={hipoteses.demanda.nome} onChange={(e) => onChange({ ...hipoteses, demanda: { ...hipoteses.demanda, nome: e.target.value } })} aria-label="Fonte da tabela de demanda" className="w-40 rounded border border-gray-300 px-1 py-0.5 text-sm bg-white enabled:hover:border-gray-400" />
               </label>
               {/* E4.2: documento e data — o memorial imprime e manda CONFERIR na norma da concessionária. */}
               <label className="flex items-center justify-between gap-2">
                 <span>Documento da concessionária (NT, rev.)</span>
-                <input type="text" value={hipoteses.demanda.fonte ?? ''} onChange={(e) => onChange({ ...hipoteses, demanda: { ...hipoteses.demanda, fonte: e.target.value || null } })} placeholder="ex.: NTD-001 rev. 3" aria-label="Documento da tabela de demanda" className="w-40 rounded border border-slate-300 px-1 py-0.5 text-sm" />
+                <input type="text" value={hipoteses.demanda.fonte ?? ''} onChange={(e) => onChange({ ...hipoteses, demanda: { ...hipoteses.demanda, fonte: e.target.value || null } })} placeholder="ex.: NTD-001 rev. 3" aria-label="Documento da tabela de demanda" className="w-40 rounded border border-gray-300 px-1 py-0.5 text-sm bg-white enabled:hover:border-gray-400" />
               </label>
               <label className="flex items-center justify-between gap-2">
                 <span>Data da tabela</span>
-                <input type="date" value={hipoteses.demanda.dataISO ?? ''} onChange={(e) => onChange({ ...hipoteses, demanda: { ...hipoteses.demanda, dataISO: e.target.value || null } })} aria-label="Data da tabela de demanda" className="w-40 rounded border border-slate-300 px-1 py-0.5 text-sm" />
+                <input type="date" value={hipoteses.demanda.dataISO ?? ''} onChange={(e) => onChange({ ...hipoteses, demanda: { ...hipoteses.demanda, dataISO: e.target.value || null } })} aria-label="Data da tabela de demanda" className="w-40 rounded border border-gray-300 px-1 py-0.5 text-sm bg-white enabled:hover:border-gray-400" />
               </label>
               {(['ILUMINACAO', 'TUG', 'FORCA', 'MOTOR'] as const).map((g) => (
                 <label key={g} className="flex items-center justify-between gap-2">

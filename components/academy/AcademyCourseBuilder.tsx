@@ -35,9 +35,9 @@ const ABAS: Array<{ id: Aba; label: string }> = [
     { id: 'versoes',    label: 'Versões' },
 ];
 
-const inputCls = 'w-full px-3 h-9 bg-white border border-gray-200 rounded-[6px] text-sm font-normal outline-none focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500 transition-all';
+const inputCls = 'w-full px-3 h-9 bg-white border border-gray-300 rounded-[6px] text-sm font-normal outline-none focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500 transition-all enabled:hover:border-gray-400';
 // Área de texto não leva h-9: mantém a altura de várias linhas.
-const inputClsArea = 'w-full px-3 py-2 bg-white border border-gray-200 rounded-[6px] text-sm font-normal outline-none focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500 transition-all';
+const inputClsArea = 'w-full px-3 py-2 bg-white border border-gray-300 rounded-[6px] text-sm font-normal outline-none focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500 transition-all enabled:hover:border-gray-400';
 
 interface Props {
     course: TrainingCourse;
@@ -270,7 +270,7 @@ const AcademyCourseBuilder: React.FC<Props> = ({ course, orgId, podeEditar, onVo
                     <select
                         value={versaoId ?? ''}
                         onChange={e => setVersaoId(e.target.value)}
-                        className="h-9 px-3 bg-white border border-gray-200 rounded-[6px] text-sm font-normal outline-none"
+                        className="h-9 px-3 bg-white border border-gray-300 rounded-[6px] text-sm font-normal outline-none enabled:hover:border-gray-400"
                     >
                         {versoes.map(v => (
                             <option key={v.id} value={v.id}>
@@ -551,7 +551,7 @@ const AcademyCourseBuilder: React.FC<Props> = ({ course, orgId, podeEditar, onVo
                                 value={versao.regra_percentual_minimo}
                                 onChange={e => salvarRegra('regra_percentual_minimo', parseInt(e.target.value) || 0)}
                                 disabled={somenteLeitura}
-                                className={inputCls}
+                                className={`${inputCls} disabled:bg-gray-50`}
                             />
                         </div>
                         <div className="space-y-1.5">
@@ -561,7 +561,7 @@ const AcademyCourseBuilder: React.FC<Props> = ({ course, orgId, podeEditar, onVo
                                 value={versao.regra_nota_minima ?? ''}
                                 onChange={e => salvarRegra('regra_nota_minima', e.target.value ? parseFloat(e.target.value) : undefined)}
                                 disabled={somenteLeitura}
-                                className={inputCls}
+                                className={`${inputCls} disabled:bg-gray-50`}
                             />
                         </div>
                         <div className="space-y-1.5">
@@ -571,7 +571,7 @@ const AcademyCourseBuilder: React.FC<Props> = ({ course, orgId, podeEditar, onVo
                                 value={versao.regra_tentativas_max}
                                 onChange={e => salvarRegra('regra_tentativas_max', parseInt(e.target.value) || 1)}
                                 disabled={somenteLeitura}
-                                className={inputCls}
+                                className={`${inputCls} disabled:bg-gray-50`}
                             />
                         </div>
                         <div className="space-y-1.5">
@@ -581,7 +581,7 @@ const AcademyCourseBuilder: React.FC<Props> = ({ course, orgId, podeEditar, onVo
                                 value={versao.carga_horaria_ead}
                                 onChange={e => salvarRegra('carga_horaria_ead', parseFloat(e.target.value) || 0)}
                                 disabled={somenteLeitura}
-                                className={inputCls}
+                                className={`${inputCls} disabled:bg-gray-50`}
                             />
                         </div>
                     </div>
@@ -596,7 +596,7 @@ const AcademyCourseBuilder: React.FC<Props> = ({ course, orgId, podeEditar, onVo
                             onChange={e => salvarRegra('notas_versao', e.target.value)}
                             disabled={somenteLeitura}
                             placeholder="Ex: incluída a NR-35 revisão 2026 e novo procedimento de ancoragem."
-                            className={inputClsArea + ' resize-none h-20'}
+                            className={inputClsArea + ' resize-none h-20 disabled:bg-gray-50'}
                         />
                         <p className="text-xs text-gray-400">
                             Aparece para quem for fazer a reciclagem e fica no histórico de versões.
@@ -633,7 +633,7 @@ const AcademyCourseBuilder: React.FC<Props> = ({ course, orgId, podeEditar, onVo
                                 onChange={e => salvarRegra('regra_texto_aceite', e.target.value)}
                                 disabled={somenteLeitura}
                                 placeholder="Declaro que participei do treinamento e compreendi o conteúdo apresentado."
-                                className={inputClsArea + ' resize-none h-20'}
+                                className={inputClsArea + ' resize-none h-20 disabled:bg-gray-50'}
                             />
                         </div>
                     )}

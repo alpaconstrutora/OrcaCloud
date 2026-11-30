@@ -167,7 +167,7 @@ function FormNivel({
         value={r.name}
         onChange={(e) => setR({ ...r, name: e.target.value })}
         placeholder="Nome do pavimento"
-        className="mb-1.5 w-full rounded border border-slate-300 px-2 py-1 text-sm"
+        className="mb-1.5 w-full rounded border border-gray-300 px-2 py-1 text-sm bg-white enabled:hover:border-gray-400"
         aria-label="Nome do pavimento"
       />
       <div className="flex gap-1.5">
@@ -178,7 +178,7 @@ function FormNivel({
             step="0.01"
             value={r.elevacaoM}
             onChange={(e) => setR({ ...r, elevacaoM: e.target.value })}
-            className="mt-0.5 w-full rounded border border-slate-300 px-2 py-1 text-sm"
+            className="mt-0.5 w-full rounded border border-gray-300 px-2 py-1 text-sm bg-white enabled:hover:border-gray-400"
           />
         </label>
         <label className="flex-1 text-[11px] text-slate-500">
@@ -189,7 +189,7 @@ function FormNivel({
             min="0"
             value={r.peDireitoM}
             onChange={(e) => setR({ ...r, peDireitoM: e.target.value })}
-            className="mt-0.5 w-full rounded border border-slate-300 px-2 py-1 text-sm"
+            className="mt-0.5 w-full rounded border border-gray-300 px-2 py-1 text-sm bg-white enabled:hover:border-gray-400"
           />
         </label>
       </div>
@@ -391,7 +391,7 @@ export default function PainelPavimentos({
                       }}
                       inputMode="numeric"
                       aria-label={`Quantas cópias de ${l.name}`}
-                      className="h-7 w-14 rounded-[6px] border border-slate-200 bg-white px-2 text-xs"
+                      className="h-7 w-14 rounded-[6px] border border-gray-300 bg-white px-2 text-xs enabled:hover:border-gray-400"
                     />
                     <span className="text-[11px] text-slate-500">cópias vivas acima do topo</span>
                     <button type="button" onClick={() => repetir(l)} className="h-7 rounded-[6px] bg-blue-600 px-2 text-[12px] font-medium text-white">
@@ -409,7 +409,7 @@ export default function PainelPavimentos({
                       defaultValue=""
                       onChange={(e) => e.target.value && vincular(l, e.target.value)}
                       aria-label={`Vincular ${l.name} a um pavimento tipo`}
-                      className="h-7 rounded-[6px] border border-slate-200 bg-white px-2 text-xs"
+                      className="h-7 rounded-[6px] border border-gray-300 bg-white px-2 text-xs enabled:hover:border-gray-400"
                     >
                       <option value="">Vincular a…</option>
                       {model.levels

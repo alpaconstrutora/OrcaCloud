@@ -94,7 +94,7 @@ export function CampoEmMetros({
         }
       }}
       onBlur={(e) => confirmar(rascunho ?? e.target.value)}
-      className={`rounded-md border border-slate-300 px-2 py-1 text-sm font-normal text-slate-800 ${className}`}
+      className={`rounded-md border border-gray-300 px-2 py-1 text-sm font-normal text-slate-800 ${className} bg-white enabled:hover:border-gray-400`}
     />
   );
 }
@@ -149,7 +149,7 @@ export function CampoDeTexto({
         }
       }}
       onBlur={(e) => confirmar(rascunho ?? e.target.value)}
-      className={`rounded-md border border-slate-300 px-2 py-1 text-sm font-normal text-slate-800 ${className}`}
+      className={`rounded-md border border-gray-300 px-2 py-1 text-sm font-normal text-slate-800 ${className} bg-white enabled:hover:border-gray-400`}
     />
   );
 }
@@ -221,7 +221,7 @@ export function CampoInteiro({ valor, chave, aoAplicar, ariaLabel, placeholder, 
         }
       }}
       onBlur={(e) => confirmar(rascunho ?? e.target.value)}
-      className={`rounded-md border border-slate-300 px-2 py-1 text-xs tabular-nums text-slate-800 ${className}`}
+      className={`rounded-md border border-gray-300 px-2 py-1 text-xs tabular-nums text-slate-800 ${className} bg-white enabled:hover:border-gray-400`}
     />
   );
 }

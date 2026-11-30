@@ -361,7 +361,7 @@ const LaborRubrics: React.FC = () => {
                                 placeholder="Buscar por nome ou código..."
                                 value={searchTerm}
                                 onChange={(e) => setSearchTerm(e.target.value)}
-                                className="w-full h-9 pl-9 pr-4 bg-white border border-gray-200 rounded-[6px] text-sm font-medium focus:ring-2 focus:ring-indigo-500/20 focus:border-indigo-500 outline-none transition-all"
+                                className="w-full h-9 pl-9 pr-4 bg-white border border-gray-300 rounded-[6px] text-sm font-medium focus:ring-2 focus:ring-indigo-500/20 focus:border-indigo-500 outline-none transition-all enabled:hover:border-gray-400"
                             />
                         </div>
 
@@ -369,7 +369,7 @@ const LaborRubrics: React.FC = () => {
                             <select
                                 value={filterType}
                                 onChange={(e) => setFilterType(e.target.value)}
-                                className="h-9 px-3 rounded-[6px] text-sm font-medium bg-gray-100 text-gray-600 outline-none border border-transparent"
+                                className="h-9 px-3 rounded-[6px] text-sm font-medium bg-white text-gray-600 outline-none border border-gray-300 enabled:hover:border-gray-400"
                             >
                                 <option value="all">Todos os tipos</option>
                                 <option value="provento">Proventos</option>
@@ -380,7 +380,7 @@ const LaborRubrics: React.FC = () => {
                             <select
                                 value={filterStatus}
                                 onChange={(e) => setFilterStatus(e.target.value as any)}
-                                className="h-9 px-3 rounded-[6px] text-sm font-medium bg-gray-100 text-gray-600 outline-none border border-transparent"
+                                className="h-9 px-3 rounded-[6px] text-sm font-medium bg-white text-gray-600 outline-none border border-gray-300 enabled:hover:border-gray-400"
                             >
                                 <option value="ATIVO">Ativas</option>
                                 <option value="INATIVO">Inativas</option>
@@ -593,7 +593,7 @@ const LaborRubrics: React.FC = () => {
                                                 placeholder="EX: SALARIO"
                                                 value={formData.code}
                                                 onChange={(e) => setFormData({ ...formData, code: e.target.value.toUpperCase() })}
-                                                className="w-full px-5 h-9 bg-slate-50 border-none rounded-[6px] text-sm font-black text-slate-700 focus:ring-2 focus:ring-indigo-500 transition-all disabled:opacity-50 uppercase"
+                                                className="w-full px-5 h-9 bg-white border rounded-[6px] text-sm font-black text-slate-700 focus:ring-2 focus:ring-indigo-500 transition-all disabled:opacity-50 uppercase border-gray-300 enabled:hover:border-gray-400 disabled:bg-gray-50"
                                             />
                                             {editingRubric && <p className="text-[9px] text-slate-400 font-bold ml-1 italic">* Código não pode ser alterado após criação.</p>}
                                         </div>
@@ -604,7 +604,7 @@ const LaborRubrics: React.FC = () => {
                                                 placeholder="EX: Salário Base"
                                                 value={formData.name}
                                                 onChange={(e) => setFormData({ ...formData, name: e.target.value })}
-                                                className="w-full px-5 h-9 bg-slate-50 border-none rounded-[6px] text-sm font-bold text-slate-700 focus:ring-2 focus:ring-indigo-500 transition-all"
+                                                className="w-full px-5 h-9 bg-white border rounded-[6px] text-sm font-bold text-slate-700 focus:ring-2 focus:ring-indigo-500 transition-all border-gray-300 enabled:hover:border-gray-400"
                                             />
                                         </div>
 
@@ -818,7 +818,7 @@ const LaborRubrics: React.FC = () => {
                                                             ...formData,
                                                             calculation_config: { ...formData.calculation_config, amount: v === '' ? 0 : Number(v) }
                                                         })}
-                                                        className="w-full pl-12 pr-4 h-9 bg-slate-50 border-none rounded-[6px] text-sm font-black text-slate-700 focus:ring-2 focus:ring-indigo-500 transition-all"
+                                                        className="w-full pl-12 pr-4 h-9 bg-white border rounded-[6px] text-sm font-black text-slate-700 focus:ring-2 focus:ring-indigo-500 transition-all border-gray-300 enabled:hover:border-gray-400"
                                                     />
                                                 </div>
                                                 <p className="text-xs text-slate-400 font-bold ml-1 italic">Este valor será aplicado automaticamente em todas as folhas.</p>
@@ -835,7 +835,7 @@ const LaborRubrics: React.FC = () => {
                                                             ...formData,
                                                             calculation_config: { ...formData.calculation_config, base: e.target.value }
                                                         })}
-                                                        className="w-full px-5 h-9 bg-slate-50 border-none rounded-[6px] text-sm font-black text-slate-700 focus:ring-2 focus:ring-indigo-500 transition-all appearance-none uppercase"
+                                                        className="w-full px-5 h-9 bg-white border rounded-[6px] text-sm font-black text-slate-700 focus:ring-2 focus:ring-indigo-500 transition-all appearance-none uppercase border-gray-300 enabled:hover:border-gray-400"
                                                     >
                                                         <option value="SALARIO">Salário Base</option>
                                                         <option value="TOTAL_PROVENTOS">Total de Proventos</option>
@@ -854,7 +854,7 @@ const LaborRubrics: React.FC = () => {
                                                                 ...formData,
                                                                 calculation_config: { ...formData.calculation_config, percentage: parseFloat(e.target.value) / 100 }
                                                             })}
-                                                            className="w-full pl-5 pr-12 h-9 bg-slate-50 border-none rounded-[6px] text-sm font-black text-slate-700 focus:ring-2 focus:ring-indigo-500 transition-all"
+                                                            className="w-full pl-5 pr-12 h-9 bg-white border rounded-[6px] text-sm font-black text-slate-700 focus:ring-2 focus:ring-indigo-500 transition-all border-gray-300 enabled:hover:border-gray-400"
                                                         />
                                                         <span className="absolute right-4 top-1/2 -translate-y-1/2 text-slate-400 font-black text-sm">%</span>
                                                     </div>
@@ -870,7 +870,7 @@ const LaborRubrics: React.FC = () => {
                                                         placeholder="Ex: SALARIO * 0.05"
                                                         value={formData.formula || ''}
                                                         onChange={(e) => setFormData({ ...formData, formula: e.target.value })}
-                                                        className="w-full px-5 py-4 bg-slate-50 border-none rounded-[24px] text-sm font-mono font-bold text-slate-700 focus:ring-2 focus:ring-indigo-500 transition-all h-24 resize-none"
+                                                        className="w-full px-5 py-4 bg-white border rounded-[24px] text-sm font-mono font-bold text-slate-700 focus:ring-2 focus:ring-indigo-500 transition-all h-24 resize-none border-gray-300 enabled:hover:border-gray-400"
                                                     />
                                                 </div>
                                                 <div className="bg-amber-50 p-4 rounded-3xl border border-amber-100">

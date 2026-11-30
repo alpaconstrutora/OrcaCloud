@@ -86,7 +86,7 @@ export default function TelaAvaliacao({ avaliacao, hipoteses, onHipoteses, onSel
   };
   const [mostrarHipoteses, setMostrarHipoteses] = useState(false);
   const setPeso = (chave: Indicador['chave'], v: number) => onHipoteses({ ...hipoteses, pesos: { ...hipoteses.pesos, [chave]: Math.max(0, Math.min(10, Math.round(v))) } });
-  const campo = 'h-8 w-24 rounded-[6px] border border-slate-300 bg-white px-2 text-right text-sm tabular-nums';
+  const campo = 'h-8 w-24 rounded-[6px] border border-gray-300 bg-white px-2 text-right text-sm tabular-nums enabled:hover:border-gray-400';
 
   return (
     <div className="space-y-4" data-testid="tela-avaliacao">

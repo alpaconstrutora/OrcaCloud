@@ -19,7 +19,7 @@ interface Props {
 }
 
 const ROTULO_DA_SECAO: Record<SecaoDeCalha, string> = { SEMICIRCULAR: 'Meia-cana', RETANGULAR: 'Retangular' };
-const campo = 'rounded-md border border-slate-300 bg-white px-2 py-1 text-xs tabular-nums';
+const campo = 'rounded-md border border-gray-300 bg-white px-2 py-1 text-xs tabular-nums enabled:hover:border-gray-400';
 const lmin = (v: number) => `${Math.round(v).toLocaleString('pt-BR')} L/min`;
 const pct = (v: number) => `${v.toLocaleString('pt-BR', { minimumFractionDigits: 1, maximumFractionDigits: 2 })} %`;
 export const nomeDaSecao = (s: Secao) => (s.secao === 'SEMICIRCULAR' ? `meia-cana ø${s.larguraMm}` : `retangular ${s.larguraMm}×${s.alturaMm ?? s.larguraMm / 2}`);

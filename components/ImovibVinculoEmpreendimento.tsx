@@ -82,7 +82,7 @@ const ImovibVinculoEmpreendimento: React.FC<Props> = ({ study, onDataChanged }) 
                         disabled={travado}
                         title={porQue}
                         onChange={(e) => trocar(e.target.value)}
-                        className="h-9 w-full md:max-w-md px-3 bg-white border border-gray-200 rounded-[6px] text-sm font-medium text-slate-700 outline-none focus:border-indigo-500 focus:ring-2 focus:ring-indigo-500/20 transition-all cursor-pointer disabled:cursor-not-allowed"
+                        className="h-9 w-full md:max-w-md px-3 bg-white border border-gray-300 rounded-[6px] text-sm font-medium text-slate-700 outline-none focus:border-indigo-500 focus:ring-2 focus:ring-indigo-500/20 transition-all cursor-pointer disabled:cursor-not-allowed enabled:hover:border-gray-400 disabled:bg-gray-50"
                     >
                         <option value="">Nenhum (estrutura antiga do estudo, só leitura)</option>
                         {disponiveis.map(o => <option key={o.id} value={o.id}>{o.name}</option>)}

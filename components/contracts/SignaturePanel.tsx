@@ -129,17 +129,17 @@ const SignaturePanel: React.FC<Props> = ({
                             <input
                                 type="text" placeholder="Nome do signatário" value={s.name}
                                 onChange={(e) => setSigner(i, { name: e.target.value })}
-                                className="flex-1 h-9 px-3 bg-white border border-gray-200 rounded-[6px] text-sm font-medium focus:outline-none focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500"
+                                className="flex-1 h-9 px-3 bg-white border border-gray-300 rounded-[6px] text-sm font-medium focus:outline-none focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500 enabled:hover:border-gray-400"
                             />
                             <input
                                 type="email" placeholder="E-mail" value={s.email}
                                 onChange={(e) => setSigner(i, { email: e.target.value })}
-                                className="flex-1 h-9 px-3 bg-white border border-gray-200 rounded-[6px] text-sm font-medium focus:outline-none focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500"
+                                className="flex-1 h-9 px-3 bg-white border border-gray-300 rounded-[6px] text-sm font-medium focus:outline-none focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500 enabled:hover:border-gray-400"
                             />
                             <input
                                 type="text" placeholder="WhatsApp (opcional)" value={s.phone ?? ''}
                                 onChange={(e) => setSigner(i, { phone: e.target.value })}
-                                className="w-full md:w-44 h-9 px-3 bg-white border border-gray-200 rounded-[6px] text-sm font-medium focus:outline-none focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500"
+                                className="w-full md:w-44 h-9 px-3 bg-white border border-gray-300 rounded-[6px] text-sm font-medium focus:outline-none focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500 enabled:hover:border-gray-400"
                             />
                             {signers.length > 1 && (
                                 <button

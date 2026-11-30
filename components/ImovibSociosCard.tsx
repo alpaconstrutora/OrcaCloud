@@ -226,7 +226,7 @@ const ImovibSociosCard: React.FC<ImovibSociosCardProps> = ({ study, resultado })
     );
 };
 
-const CAMPO = 'w-full h-9 px-3 bg-white border border-gray-200 rounded-[6px] text-sm text-slate-800 focus:outline-none focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500';
+const CAMPO = 'w-full h-9 px-3 bg-white border border-gray-300 rounded-[6px] text-sm text-slate-800 focus:outline-none focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500 enabled:hover:border-gray-400';
 type Formulario = Record<'name' | 'share_percent' | 'capital_percent' | 'notes', string>;
 const VAZIO: Formulario = { name: '', share_percent: '', capital_percent: '', notes: '' };
 
@@ -313,7 +313,7 @@ function SocioSheet({ socio, study, proximaOrdem, onClose, onSalvo }: {
                     <div className="space-y-1.5">
                         <label htmlFor="imovib-socio-notes" className="text-xs font-semibold text-slate-500">Observações</label>
                         <textarea id="imovib-socio-notes" rows={3} value={form.notes} onChange={e => mudar('notes', e.target.value)}
-                            className="w-full px-3 py-2 bg-white border border-gray-200 rounded-[6px] text-sm text-slate-800 focus:outline-none focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500 resize-none" />
+                            className="w-full px-3 py-2 bg-white border border-gray-300 rounded-[6px] text-sm text-slate-800 focus:outline-none focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500 resize-none enabled:hover:border-gray-400" />
                     </div>
                 </fieldset>
             </SheetPanel>

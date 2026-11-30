@@ -41,8 +41,8 @@ interface SupplierFormProps {
 }
 
 const LABEL = 'block text-xs font-semibold text-slate-500 mb-1';
-const INPUT = 'w-full h-9 rounded-[6px] border border-gray-200 px-3 text-sm font-medium outline-none focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500 transition-all';
-const INPUT_ICON = 'w-full h-9 rounded-[6px] border border-gray-200 pl-9 pr-3 text-sm font-medium outline-none focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500 transition-all';
+const INPUT = 'w-full h-9 rounded-[6px] border border-gray-300 px-3 text-sm font-medium outline-none focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500 transition-all bg-white enabled:hover:border-gray-400';
+const INPUT_ICON = 'w-full h-9 rounded-[6px] border border-gray-300 pl-9 pr-3 text-sm font-medium outline-none focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500 transition-all bg-white enabled:hover:border-gray-400';
 const SELECT = `${INPUT} bg-white`;
 
 const DEFAULT_CATEGORIES = DEFAULT_SUPPLIER_CATEGORIES;

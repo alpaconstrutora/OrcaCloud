@@ -62,7 +62,7 @@ export const OutlineNodeModal: React.FC<OutlineNodeModalProps> = ({
                             onChange={e => setName(e.target.value)}
                             onKeyDown={e => { if (e.key === 'Enter') submit(); if (e.key === 'Escape') onCancel(); }}
                             placeholder={`Nome ${mode === 'create' ? 'da nova ' : 'd'}${TYPE_LABEL[nodeType].toLowerCase()}`}
-                            className="mt-1.5 w-full px-3 h-9 text-sm border border-gray-200 rounded-[6px] focus:outline-none focus:ring-2 focus:ring-indigo-200 focus:border-indigo-300"
+                            className="mt-1.5 w-full px-3 h-9 text-sm border border-gray-300 rounded-[6px] focus:outline-none focus:ring-2 focus:ring-indigo-200 focus:border-indigo-300 bg-white enabled:hover:border-gray-400"
                         />
                     </div>
 
@@ -109,8 +109,8 @@ export const OutlineNodeModal: React.FC<OutlineNodeModalProps> = ({
                                     <div>
                                         <label className="text-xs font-semibold text-slate-500">A cada</label>
                                         <div className="flex items-center gap-1">
-                                            <input type="number" min={1} value={interval} onChange={e => setInterval(Math.max(1, parseInt(e.target.value, 10) || 1))} className="w-12 px-2 py-1.5 text-sm border border-gray-200 rounded-lg outline-none focus:ring-2 focus:ring-indigo-200" />
-                                            <select value={frequency} onChange={e => setFrequency(e.target.value as RecurrenceRule['frequency'])} className="flex-1 px-1.5 py-1.5 text-xs border border-gray-200 rounded-lg outline-none focus:ring-2 focus:ring-indigo-200 bg-white">
+                                            <input type="number" min={1} value={interval} onChange={e => setInterval(Math.max(1, parseInt(e.target.value, 10) || 1))} className="w-12 px-2 py-1.5 text-sm border border-gray-300 rounded-lg outline-none focus:ring-2 focus:ring-indigo-200 bg-white enabled:hover:border-gray-400" />
+                                            <select value={frequency} onChange={e => setFrequency(e.target.value as RecurrenceRule['frequency'])} className="flex-1 px-1.5 py-1.5 text-xs border border-gray-300 rounded-lg outline-none focus:ring-2 focus:ring-indigo-200 bg-white enabled:hover:border-gray-400">
                                                 <option value="DAILY">dia(s)</option>
                                                 <option value="WEEKLY">semana(s)</option>
                                                 <option value="MONTHLY">mês(es)</option>
@@ -119,7 +119,7 @@ export const OutlineNodeModal: React.FC<OutlineNodeModalProps> = ({
                                     </div>
                                     <div className="col-span-2">
                                         <label className="text-xs font-semibold text-slate-500">Nº de ocorrências</label>
-                                        <input type="number" min={1} max={365} value={count} onChange={e => setCount(Math.max(1, Math.min(365, parseInt(e.target.value, 10) || 1)))} className="w-full px-2 py-1.5 text-sm border border-gray-200 rounded-lg outline-none focus:ring-2 focus:ring-indigo-200" />
+                                        <input type="number" min={1} max={365} value={count} onChange={e => setCount(Math.max(1, Math.min(365, parseInt(e.target.value, 10) || 1)))} className="w-full px-2 py-1.5 text-sm border border-gray-300 rounded-lg outline-none focus:ring-2 focus:ring-indigo-200 bg-white enabled:hover:border-gray-400" />
                                     </div>
                                     <p className="col-span-3 text-[10px] text-gray-400 leading-tight">
                                         Cria {count} tarefas independentes (1 dia cada), a partir de hoje — cada uma pode ser editada ou removida individualmente depois.

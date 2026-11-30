@@ -79,7 +79,7 @@ const SIDE_PT: Record<CreditRoomSide, string> = { TOMADOR: 'Empresa', CREDOR: 'I
 
 const th = 'px-6 py-2 border-r border-gray-100 text-table-header font-semibold text-gray-500';
 const td = 'px-6 py-2.5 border-r border-gray-100 last:border-r-0 text-sm font-normal';
-const campo = 'w-full h-9 px-3 bg-white border border-gray-200 rounded-[6px] text-sm font-normal focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500 outline-none transition-all';
+const campo = 'w-full h-9 px-3 bg-white border border-gray-300 rounded-[6px] text-sm font-normal focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500 outline-none transition-all enabled:hover:border-gray-400';
 const rotulo = 'text-xs font-semibold text-slate-500';
 
 interface Props {
@@ -394,7 +394,7 @@ export default function CreditRoomDetail({ room, onBack, onEdit, onChanged }: Pr
                     <select
                         value={room.status}
                         onChange={e => void mudarStatus(e.target.value as CreditRoomStatus)}
-                        className="h-9 pl-3 pr-8 bg-gray-50 border border-gray-200 rounded-[6px] text-sm font-medium focus:outline-none focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500 transition-all cursor-pointer"
+                        className="h-9 pl-3 pr-8 bg-white border border-gray-300 rounded-[6px] text-sm font-medium focus:outline-none focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500 transition-all cursor-pointer enabled:hover:border-gray-400"
                     >
                         {(Object.keys(CREDIT_ROOM_STATUS_PT) as CreditRoomStatus[]).map(s => (
                             <option key={s} value={s}>{CREDIT_ROOM_STATUS_PT[s]}</option>
@@ -411,7 +411,7 @@ export default function CreditRoomDetail({ room, onBack, onEdit, onChanged }: Pr
                                 aria-label="Visão exibida"
                                 value={mostrandoPrevia ? ID_DA_PREVIA : visao}
                                 onChange={e => setVisao(e.target.value)}
-                                className="h-9 pl-3 pr-8 bg-gray-50 border border-gray-200 rounded-[6px] text-sm font-medium focus:outline-none focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500 transition-all cursor-pointer"
+                                className="h-9 pl-3 pr-8 bg-white border border-gray-300 rounded-[6px] text-sm font-medium focus:outline-none focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500 transition-all cursor-pointer enabled:hover:border-gray-400"
                             >
                                 <option value={ID_DA_PREVIA}>Prévia (hoje)</option>
                                 {versoes.map(v => (
@@ -1057,11 +1057,11 @@ export const LiberarSheet: React.FC<{
                 </div>
                 <div className="space-y-1.5">
                     <label className={rotulo}>Data-base</label>
-                    <input type="date" value={dataBase} onChange={e => mudarDataBase(e.target.value)} disabled={liberando} title={liberando ? 'Liberando a versão: a data-base não pode mudar agora' : undefined} className={campo} />
+                    <input type="date" value={dataBase} onChange={e => mudarDataBase(e.target.value)} disabled={liberando} title={liberando ? 'Liberando a versão: a data-base não pode mudar agora' : undefined} className={`${campo} disabled:bg-gray-50`} />
                 </div>
                 <div className="space-y-1.5">
                     <label className={rotulo}>Notas</label>
-                    <textarea value={notes} onChange={e => setNotes(e.target.value)} rows={3} className="w-full px-3 py-2 bg-white border border-gray-200 rounded-[6px] text-sm font-normal focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500 outline-none transition-all" />
+                    <textarea value={notes} onChange={e => setNotes(e.target.value)} rows={3} className="w-full px-3 py-2 bg-white border border-gray-300 rounded-[6px] text-sm font-normal focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500 outline-none transition-all enabled:hover:border-gray-400" />
                 </div>
 
                 {erro && <p className="text-sm text-red-600">{erro}</p>}

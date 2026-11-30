@@ -37,7 +37,7 @@ const ORIGEM: Record<PropostaDeEixos['eixos'][number]['origem'], string> = {
 };
 
 export default function PainelEixosAutomaticos({ proposta, hipoteses, onHipotese, onUsarLadosDoLote, onRenumerar, onVerPrevia, resultado, naConvencaoAntiga = 0 }: PainelEixosAutomaticosProps) {
-  const campo = 'w-20 rounded-md border border-slate-300 bg-white px-2 py-1 text-xs';
+  const campo = 'w-20 rounded-md border border-gray-300 bg-white px-2 py-1 text-xs enabled:hover:border-gray-400';
   const numero = (k: DistanciaDosEixos, emMm: number, rotulo: string, unidade: 'm' | 'cm', title: string) => {
     const fator = unidade === 'm' ? 1000 : 10;
     return (

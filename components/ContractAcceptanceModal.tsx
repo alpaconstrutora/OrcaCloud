@@ -87,12 +87,12 @@ const ContractAcceptanceModal: React.FC<ContractAcceptanceModalProps> = ({ isOpe
                                     </button>
                                     <input type="text" placeholder="Descrição da pendência" value={item.description}
                                         onChange={e => updatePendingItem(idx, { description: e.target.value })}
-                                        className="w-full px-3 h-9 bg-white border border-gray-200 rounded-[6px] text-sm" />
+                                        className="w-full px-3 h-9 bg-white border border-gray-300 rounded-[6px] text-sm enabled:hover:border-gray-400" />
                                     <div className="grid grid-cols-2 gap-2">
                                         <input type="date" value={item.deadline || ''} onChange={e => updatePendingItem(idx, { deadline: e.target.value })}
-                                            className="w-full px-3 h-9 bg-white border border-gray-200 rounded-[6px] text-sm" />
+                                            className="w-full px-3 h-9 bg-white border border-gray-300 rounded-[6px] text-sm enabled:hover:border-gray-400" />
                                         <input type="text" placeholder="Responsável" value={item.responsible || ''} onChange={e => updatePendingItem(idx, { responsible: e.target.value })}
-                                            className="w-full px-3 h-9 bg-white border border-gray-200 rounded-[6px] text-sm" />
+                                            className="w-full px-3 h-9 bg-white border border-gray-300 rounded-[6px] text-sm enabled:hover:border-gray-400" />
                                     </div>
                                 </div>
                             ))}
@@ -102,7 +102,7 @@ const ContractAcceptanceModal: React.FC<ContractAcceptanceModalProps> = ({ isOpe
                 <div className="space-y-2">
                     <label className="text-xs font-semibold text-slate-500">Observações</label>
                     <textarea rows={3} value={notes} onChange={e => setNotes(e.target.value)}
-                        className="w-full px-4 py-3 bg-gray-50 border border-gray-100 rounded-xl text-sm font-medium focus:outline-none focus:ring-4 focus:ring-blue-500/10 focus:border-blue-500 resize-none" />
+                        className="w-full px-4 py-3 bg-white border border-gray-300 rounded-xl text-sm font-medium focus:outline-none focus:ring-4 focus:ring-blue-500/10 focus:border-blue-500 resize-none enabled:hover:border-gray-400" />
                 </div>
             </SheetPanel>
             <SheetFooter>

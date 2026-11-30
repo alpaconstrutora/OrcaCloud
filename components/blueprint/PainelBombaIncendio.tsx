@@ -25,7 +25,7 @@ interface Props {
 }
 
 const n = (v: number, casas = 1) => v.toLocaleString('pt-BR', { minimumFractionDigits: casas, maximumFractionDigits: casas });
-const campo = 'w-20 rounded-md border border-slate-300 bg-white px-2 py-1 text-xs tabular-nums';
+const campo = 'w-20 rounded-md border border-gray-300 bg-white px-2 py-1 text-xs tabular-nums enabled:hover:border-gray-400';
 const AZUL = '#3b82f6';
 const CINZA = '#94a3b8';
 const TINTA = '#0f172a';

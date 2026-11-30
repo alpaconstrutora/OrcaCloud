@@ -47,7 +47,7 @@ export default function TelaTravas({ model, travas, carregando, indisponivel, me
   const indice = indiceDePecas(model);
   const uidsSelecionados = [...new Set(selecionados.map((id) => indice.get(id)?.uid ?? null).filter((u): u is string => !!u))];
   const alvos = escopo === 'ELEMENTOS' ? uidsSelecionados : escopo === 'PAVIMENTO' ? (nivelAtivo ? [nivelAtivo.uid] : []) : [disciplina];
-  const campo = 'h-9 rounded-[6px] border border-slate-300 bg-white px-2 text-sm text-slate-800';
+  const campo = 'h-9 rounded-[6px] border border-gray-300 bg-white px-2 text-sm text-slate-800 enabled:hover:border-gray-400';
 
   async function travar() {
     if (alvos.length === 0) return;

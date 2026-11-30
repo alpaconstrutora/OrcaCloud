@@ -961,14 +961,14 @@ export default function ContasPagarManager({ organizations }: Props) {
                                 type="date"
                                 value={vencDe}
                                 onChange={e => handleVencDeChange(e.target.value)}
-                                className="h-9 px-3 bg-gray-50 border border-gray-200 rounded-[6px] text-sm font-medium focus:outline-none focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500 transition-all"
+                                className="h-9 px-3 bg-white border border-gray-300 rounded-[6px] text-sm font-medium focus:outline-none focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500 transition-all enabled:hover:border-gray-400"
                             />
                             <span className="text-sm font-medium text-gray-400">até</span>
                             <input
                                 type="date"
                                 value={vencAte}
                                 onChange={e => handleVencAteChange(e.target.value)}
-                                className="h-9 px-3 bg-gray-50 border border-gray-200 rounded-[6px] text-sm font-medium focus:outline-none focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500 transition-all"
+                                className="h-9 px-3 bg-white border border-gray-300 rounded-[6px] text-sm font-medium focus:outline-none focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500 transition-all enabled:hover:border-gray-400"
                             />
                             {(vencDe || vencAte) && (
                                 <button
@@ -987,7 +987,7 @@ export default function ContasPagarManager({ organizations }: Props) {
                                 value={vencAno}
                                 onChange={e => setVencAno(e.target.value)}
                                 title="Ano do vencimento"
-                                className="h-9 pl-3 pr-8 bg-gray-50 border border-gray-200 rounded-[6px] text-sm font-medium text-gray-700 outline-none focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500 cursor-pointer transition-all"
+                                className="h-9 pl-3 pr-8 bg-white border border-gray-300 rounded-[6px] text-sm font-medium text-gray-700 outline-none focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500 cursor-pointer transition-all enabled:hover:border-gray-400"
                             >
                                 <option value="">Ano</option>
                                 {anosVencimento.map(a => <option key={a} value={a}>{a}</option>)}
@@ -996,7 +996,7 @@ export default function ContasPagarManager({ organizations }: Props) {
                                 value={vencMes}
                                 onChange={e => setVencMes(e.target.value)}
                                 title="Mês do vencimento"
-                                className="h-9 pl-3 pr-8 bg-gray-50 border border-gray-200 rounded-[6px] text-sm font-medium text-gray-700 outline-none focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500 cursor-pointer transition-all"
+                                className="h-9 pl-3 pr-8 bg-white border border-gray-300 rounded-[6px] text-sm font-medium text-gray-700 outline-none focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500 cursor-pointer transition-all enabled:hover:border-gray-400"
                             >
                                 <option value="">Mês</option>
                                 {MESES.map((nome, i) => (
@@ -1121,7 +1121,7 @@ export default function ContasPagarManager({ organizations }: Props) {
                                     value={search}
                                     onChange={e => setSearch(e.target.value)}
                                     placeholder="Buscar fornecedor, arquivo, observação..."
-                                    className="w-full h-9 pl-9 pr-8 bg-white border border-gray-200 rounded-[6px] text-sm font-medium focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500 outline-none transition-all"
+                                    className="w-full h-9 pl-9 pr-8 bg-white border border-gray-300 rounded-[6px] text-sm font-medium focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500 outline-none transition-all enabled:hover:border-gray-400"
                                 />
                                 {search && (
                                     <button onClick={() => setSearch('')} className="absolute right-2.5 top-1/2 -translate-y-1/2 text-gray-400 hover:text-gray-600">

@@ -66,7 +66,7 @@ interface Props {
 
 const mesAtual = () => hojeEmBrasilia().slice(0, 7);
 
-const CAMPO_DO_TOPO = 'h-9 px-3 bg-white border border-[#ECECEF] rounded-[8px] text-sm text-gray-900 focus:outline-none focus:ring-2 focus:ring-[#E1553C]/20 focus:border-[#E1553C]';
+const CAMPO_DO_TOPO = 'h-9 px-3 bg-white border border-[#ECECEF] rounded-[8px] text-sm text-gray-900 focus:outline-none focus:ring-2 focus:ring-[#E1553C]/20 focus:border-[#E1553C] border-gray-300 enabled:hover:border-gray-400';
 
 function rotuloDoMes(mes: string): string {
     const [a, m] = mes.split('-').map(Number);

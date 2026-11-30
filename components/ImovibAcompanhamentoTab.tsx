@@ -22,7 +22,7 @@ interface Props {
 const ATUAL = 'atual';
 const RECEITA = '#3b82f6';
 const CUSTO = '#f97316';
-const CAMPO = 'h-9 px-3 bg-white border border-gray-200 rounded-[6px] text-sm text-slate-800 focus:outline-none focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500';
+const CAMPO = 'h-9 px-3 bg-white border border-gray-300 rounded-[6px] text-sm text-slate-800 focus:outline-none focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500 enabled:hover:border-gray-400';
 const hojeAnoMes = () => { const d = new Date(); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}`; };
 const brl = (v: number | null) => (v == null ? '—' : moneyBRL(v));
 const desvio = (prev: number, real: number | null) => (real == null ? '—' : moneyBRL(real - prev));

@@ -79,7 +79,7 @@ interface Rascunho {
 }
 interface Edicao { tab: FiscalTab; id: string; anoOriginal: string; draft: Rascunho }
 
-const INPUT_CELULA = 'h-8 text-right text-sm font-normal text-gray-900 border border-blue-400 rounded-[6px] px-2 outline-none focus:ring-2 focus:ring-blue-500/20';
+const INPUT_CELULA = 'h-8 text-right text-sm font-normal text-gray-900 border border-blue-400 rounded-[6px] px-2 outline-none focus:ring-2 focus:ring-blue-500/20 bg-white';
 const BOTAO_SECUNDARIO = 'flex items-center gap-1.5 h-9 px-3.5 bg-white border border-gray-200 text-gray-700 rounded-[6px] hover:bg-gray-50 font-medium text-[13px] transition-all active:scale-95 disabled:opacity-50 disabled:cursor-not-allowed';
 const BOTAO_PRIMARIO = 'flex items-center gap-1.5 h-9 px-3.5 bg-blue-600 text-white rounded-[6px] hover:bg-blue-700 font-medium text-[13px] transition-all active:scale-95 disabled:opacity-50 disabled:cursor-not-allowed';
 
@@ -275,7 +275,7 @@ const TabelaFiscalSettings: React.FC<Props> = ({ tabela: activeTab, podeEditar }
                         <select
                             defaultValue={origem.ano}
                             onChange={e => { origem.ano = Number(e.target.value); }}
-                            className="h-9 pl-3 pr-8 bg-gray-50 border border-gray-200 rounded-[6px] text-sm font-medium text-gray-900 focus:outline-none focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500"
+                            className="h-9 pl-3 pr-8 bg-white border border-gray-300 rounded-[6px] text-sm font-medium text-gray-900 focus:outline-none focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500 enabled:hover:border-gray-400"
                         >
                             {years.filter(y => y !== selectedYear).map(y => <option key={y} value={y}>{y}</option>)}
                         </select>
@@ -464,7 +464,7 @@ const TabelaFiscalSettings: React.FC<Props> = ({ tabela: activeTab, podeEditar }
                         id="fiscal-ano"
                         value={selectedYear}
                         onChange={e => setSelectedYear(parseInt(e.target.value))}
-                        className="h-9 pl-3 pr-8 bg-gray-50 border border-gray-200 rounded-[6px] text-sm font-medium text-gray-900 focus:outline-none focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500 transition-all cursor-pointer"
+                        className="h-9 pl-3 pr-8 bg-white border border-gray-300 rounded-[6px] text-sm font-medium text-gray-900 focus:outline-none focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500 transition-all cursor-pointer enabled:hover:border-gray-400"
                     >
                         {years.map(y => <option key={y} value={y}>{y}</option>)}
                     </select>

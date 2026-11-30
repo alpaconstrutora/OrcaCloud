@@ -385,7 +385,7 @@ const BrokerProposalSimulator: React.FC<BrokerProposalSimulatorProps> = ({
                                     <User className="w-3.5 h-3.5 inline mr-1" />Nome Completo *
                                 </label>
                                 <input type="text" value={buyerName} onChange={e => setBuyerName(e.target.value)}
-                                    className="w-full h-9 px-3 rounded-[6px] border border-gray-200 focus:border-indigo-400 focus:ring-2 focus:ring-indigo-100 transition-all text-sm font-medium"
+                                    className="w-full h-9 px-3 rounded-[6px] border border-gray-300 focus:border-indigo-400 focus:ring-2 focus:ring-indigo-100 transition-all text-sm font-medium bg-white enabled:hover:border-gray-400"
                                     placeholder="Nome do comprador" />
                             </div>
                             <div>
@@ -393,7 +393,7 @@ const BrokerProposalSimulator: React.FC<BrokerProposalSimulatorProps> = ({
                                     <CreditCard className="w-3.5 h-3.5 inline mr-1" />CPF *
                                 </label>
                                 <input type="text" value={buyerCpf} onChange={e => setBuyerCpf(formatCpf(e.target.value))}
-                                    className="w-full h-9 px-3 rounded-[6px] border border-gray-200 focus:border-indigo-400 focus:ring-2 focus:ring-indigo-100 transition-all text-sm font-medium"
+                                    className="w-full h-9 px-3 rounded-[6px] border border-gray-300 focus:border-indigo-400 focus:ring-2 focus:ring-indigo-100 transition-all text-sm font-medium bg-white enabled:hover:border-gray-400"
                                     placeholder="000.000.000-00" maxLength={14} />
                             </div>
                             <div>
@@ -401,7 +401,7 @@ const BrokerProposalSimulator: React.FC<BrokerProposalSimulatorProps> = ({
                                     <Mail className="w-3.5 h-3.5 inline mr-1" />E-mail
                                 </label>
                                 <input type="email" value={buyerEmail} onChange={e => setBuyerEmail(e.target.value)}
-                                    className="w-full h-9 px-3 rounded-[6px] border border-gray-200 focus:border-indigo-400 focus:ring-2 focus:ring-indigo-100 transition-all text-sm font-medium"
+                                    className="w-full h-9 px-3 rounded-[6px] border border-gray-300 focus:border-indigo-400 focus:ring-2 focus:ring-indigo-100 transition-all text-sm font-medium bg-white enabled:hover:border-gray-400"
                                     placeholder="email@exemplo.com" />
                             </div>
                             <div>
@@ -409,7 +409,7 @@ const BrokerProposalSimulator: React.FC<BrokerProposalSimulatorProps> = ({
                                     <Phone className="w-3.5 h-3.5 inline mr-1" />Telefone
                                 </label>
                                 <input type="text" value={buyerPhone} onChange={e => setBuyerPhone(formatPhone(e.target.value))}
-                                    className="w-full h-9 px-3 rounded-[6px] border border-gray-200 focus:border-indigo-400 focus:ring-2 focus:ring-indigo-100 transition-all text-sm font-medium"
+                                    className="w-full h-9 px-3 rounded-[6px] border border-gray-300 focus:border-indigo-400 focus:ring-2 focus:ring-indigo-100 transition-all text-sm font-medium bg-white enabled:hover:border-gray-400"
                                     placeholder="(00) 00000-0000" maxLength={15} />
                             </div>
                             <div>
@@ -417,7 +417,7 @@ const BrokerProposalSimulator: React.FC<BrokerProposalSimulatorProps> = ({
                                     <DollarSign className="w-3.5 h-3.5 inline mr-1" />Renda Mensal
                                 </label>
                                 <MoneyCentsInput value={buyerIncome} onChange={v => setBuyerIncome(v === '' ? 0 : Number(v))}
-                                    className="w-full h-9 px-3 rounded-[6px] border border-gray-200 focus:border-indigo-400 focus:ring-2 focus:ring-indigo-100 transition-all text-sm font-medium"
+                                    className="w-full h-9 px-3 rounded-[6px] border border-gray-300 focus:border-indigo-400 focus:ring-2 focus:ring-indigo-100 transition-all text-sm font-medium bg-white enabled:hover:border-gray-400"
                                     placeholder="R$ 0,00" />
                             </div>
                         </div>
@@ -713,7 +713,7 @@ const BrokerProposalSimulator: React.FC<BrokerProposalSimulatorProps> = ({
                                                     ...(prev ?? Object.fromEntries(proRata.map(p => [p.property_id, p.allocated_value]))),
                                                     [a.property_id]: v === '' ? 0 : Number(v),
                                                 }))}
-                                                className="w-40 pl-9 pr-3 h-9 bg-white border border-gray-200 focus:border-indigo-400 rounded-[6px] outline-none text-sm text-right text-gray-700 transition-all"
+                                                className="w-40 pl-9 pr-3 h-9 bg-white border border-gray-300 focus:border-indigo-400 rounded-[6px] outline-none text-sm text-right text-gray-700 transition-all enabled:hover:border-gray-400"
                                                 placeholder="0,00"
                                             />
                                         </div>
@@ -824,7 +824,7 @@ const BrokerProposalSimulator: React.FC<BrokerProposalSimulatorProps> = ({
                         <div>
                             <label className="block text-xs font-semibold text-slate-500 mb-1.5">Observações</label>
                             <textarea value={notes} onChange={e => setNotes(e.target.value)} rows={3}
-                                className="w-full p-3 rounded-xl border border-gray-200 focus:border-indigo-400 focus:ring-2 focus:ring-indigo-100 transition-all text-sm"
+                                className="w-full p-3 rounded-xl border border-gray-300 focus:border-indigo-400 focus:ring-2 focus:ring-indigo-100 transition-all text-sm bg-white enabled:hover:border-gray-400"
                                 placeholder="Notas adicionais para a incorporadora..." />
                         </div>
 

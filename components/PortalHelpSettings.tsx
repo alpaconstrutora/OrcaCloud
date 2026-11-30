@@ -99,7 +99,7 @@ const quando = (iso: string) => {
   return Number.isNaN(d.getTime()) ? '—' : d.toLocaleString('pt-BR', { day: '2-digit', month: '2-digit', year: 'numeric', hour: '2-digit', minute: '2-digit' });
 };
 
-const campo = 'w-full px-3 h-9 bg-gray-50 border border-gray-100 rounded-[6px] text-sm focus:outline-none focus:ring-4 focus:ring-blue-500/10 focus:border-blue-500';
+const campo = 'w-full px-3 h-9 bg-white border border-gray-300 rounded-[6px] text-sm focus:outline-none focus:ring-4 focus:ring-blue-500/10 focus:border-blue-500 enabled:hover:border-gray-400';
 
 const PortalHelpSettings: React.FC = () => {
   const { orgId } = useOrgContext();
@@ -512,7 +512,7 @@ const PortalHelpSettings: React.FC = () => {
             aria-label="Tour"
             value={tourSel}
             onChange={(e) => setTourSel(e.target.value)}
-            className="h-9 pl-3 pr-8 bg-gray-50 border border-gray-200 text-gray-700 text-sm font-medium rounded-[6px] focus:outline-none focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500"
+            className="h-9 pl-3 pr-8 bg-white border border-gray-300 text-gray-700 text-sm font-medium rounded-[6px] focus:outline-none focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500 enabled:hover:border-gray-400"
           >
             {toursDoPortal.map(t => <option key={t} value={t}>{tourLabel(portal, t)}</option>)}
           </select>
@@ -776,7 +776,7 @@ const PortalHelpSettings: React.FC = () => {
                       rows={form.kind === 'tour' ? 4 : 12}
                       value={form.body}
                       onChange={(e) => setForm({ ...form, body: e.target.value })}
-                      className="w-full px-3 py-2 bg-gray-50 border border-gray-100 rounded-[6px] text-sm font-mono focus:outline-none focus:ring-4 focus:ring-blue-500/10 focus:border-blue-500 resize-y"
+                      className="w-full px-3 py-2 bg-white border border-gray-300 rounded-[6px] text-sm font-mono focus:outline-none focus:ring-4 focus:ring-blue-500/10 focus:border-blue-500 resize-y enabled:hover:border-gray-400"
                     />
                   )}
                 </div>
@@ -809,7 +809,7 @@ const PortalHelpSettings: React.FC = () => {
                     value={previaForm.pessoaId}
                     onChange={(e) => setPreviaForm({ ...previaForm, pessoaId: e.target.value })}
                     disabled={!pessoas}
-                    className={campo}
+                    className={`${campo} disabled:bg-gray-50`}
                   >
                     <option value="">{!pessoas ? 'Carregando...' : pessoas.length === 0 ? `Nenhum ${rotuloPessoa.toLowerCase()} nesta organização` : `Escolha o ${rotuloPessoa.toLowerCase()}`}</option>
                     {(pessoas ?? []).map(x => <option key={x.id} value={x.id}>{x.nome}</option>)}

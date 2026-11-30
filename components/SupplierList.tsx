@@ -553,7 +553,7 @@ export const SupplierList: React.FC<SupplierListProps> = ({ organizationId }) =>
                     <input
                         type="text"
                         placeholder="Buscar por nome, categoria, e-mail ou documento..."
-                        className="w-full h-9 pl-9 pr-4 bg-white border border-gray-200 rounded-[6px] text-sm font-medium focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500 outline-none transition-all"
+                        className="w-full h-9 pl-9 pr-4 bg-white border border-gray-300 rounded-[6px] text-sm font-medium focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500 outline-none transition-all enabled:hover:border-gray-400"
                         value={searchTerm}
                         onChange={e => setSearchTerm(e.target.value)}
                     />
@@ -935,7 +935,7 @@ const SupplierBulkCategoryModal: React.FC<SupplierBulkCategoryModalProps> = ({ c
                         onChange={(e) => setCategory(e.target.value)}
                         disabled={saving}
                         placeholder="Digite ou selecione uma categoria"
-                        className="w-full px-4 h-9 bg-gray-50 border border-gray-200 rounded-[6px] text-sm text-gray-700 outline-none focus:bg-white focus:border-blue-400 disabled:opacity-50"
+                        className="w-full px-4 h-9 bg-white border border-gray-300 rounded-[6px] text-sm text-gray-700 outline-none focus:border-blue-400 disabled:opacity-50 enabled:hover:border-gray-400 disabled:bg-gray-50"
                     />
                     <datalist id="supplier-bulk-categories">
                         {categories.map(c => <option key={c} value={c} />)}

@@ -1783,7 +1783,7 @@ const SalesModule: React.FC<SalesModuleProps> = ({ organizationId }) => {
                             id="sales-analysis-emp"
                             value={analysisEmpId}
                             onChange={e => setAnalysisEmpId(e.target.value)}
-                            className="h-9 pl-3 pr-8 bg-gray-50 border border-gray-200 rounded-[6px] text-sm font-medium focus:outline-none focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500 transition-all cursor-pointer"
+                            className="h-9 pl-3 pr-8 bg-white border border-gray-300 rounded-[6px] text-sm font-medium focus:outline-none focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500 transition-all cursor-pointer enabled:hover:border-gray-400"
                         >
                             <option value="ALL">Todos os empreendimentos ({salesAnalysis.total.unitsCount} unidades)</option>
                             {/* Balde sem unidade (só negociação órfã) não é recorte que
@@ -1875,7 +1875,7 @@ const SalesModule: React.FC<SalesModuleProps> = ({ organizationId }) => {
                                     aria-label="Buscar empreendimento"
                                     value={analysisSearch}
                                     onChange={e => setAnalysisSearch(e.target.value)}
-                                    className="w-full h-9 pl-9 pr-4 bg-white border border-gray-200 rounded-[6px] text-sm font-medium focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500 outline-none transition-all"
+                                    className="w-full h-9 pl-9 pr-4 bg-white border border-gray-300 rounded-[6px] text-sm font-medium focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500 outline-none transition-all enabled:hover:border-gray-400"
                                 />
                             </div>
                             <div className="flex items-center h-9 bg-white px-1 rounded-[10px] border border-gray-100 gap-1 shrink-0">
@@ -2026,7 +2026,7 @@ const SalesModule: React.FC<SalesModuleProps> = ({ organizationId }) => {
                                     aria-label="Buscar tipo de cliente"
                                     value={clientTypeSearch}
                                     onChange={e => setClientTypeSearch(e.target.value)}
-                                    className="w-full h-9 pl-9 pr-4 bg-white border border-gray-200 rounded-[6px] text-sm font-medium focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500 outline-none transition-all"
+                                    className="w-full h-9 pl-9 pr-4 bg-white border border-gray-300 rounded-[6px] text-sm font-medium focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500 outline-none transition-all enabled:hover:border-gray-400"
                                 />
                             </div>
                             <div className="flex items-center h-9 bg-white px-1 rounded-[10px] border border-gray-100 gap-1 shrink-0">
@@ -2177,7 +2177,7 @@ const SalesModule: React.FC<SalesModuleProps> = ({ organizationId }) => {
                                 placeholder="Buscar por imóvel, endereço ou referência..."
                                 value={searchTerm}
                                 onChange={(e) => setSearchTerm(e.target.value)}
-                                className="w-full h-9 pl-9 pr-4 bg-white border border-gray-200 rounded-[6px] text-sm font-medium focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500 outline-none transition-all"
+                                className="w-full h-9 pl-9 pr-4 bg-white border border-gray-300 rounded-[6px] text-sm font-medium focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500 outline-none transition-all enabled:hover:border-gray-400"
                             />
                         </div>
                         <button className="flex items-center gap-1.5 h-9 px-3 rounded-[6px] text-sm font-medium bg-gray-50 text-gray-600 hover:bg-gray-100 transition-all whitespace-nowrap">
@@ -2546,7 +2546,7 @@ const SalesModule: React.FC<SalesModuleProps> = ({ organizationId }) => {
                                             value={bulkPriceValue}
                                             onChange={(v) => setBulkPriceValue(v)}
                                             placeholder="Novo preço (R$)"
-                                            className="flex-1 h-9 px-3 bg-white border border-gray-200 rounded-[6px] text-sm font-medium focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500 outline-none transition-all"
+                                            className="flex-1 h-9 px-3 bg-white border border-gray-300 rounded-[6px] text-sm font-medium focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500 outline-none transition-all enabled:hover:border-gray-400"
                                         />
                                         <button
                                             onClick={() => {
@@ -2635,7 +2635,7 @@ const SalesModule: React.FC<SalesModuleProps> = ({ organizationId }) => {
                                             placeholder="Buscar por código, unidade ou cliente..."
                                             value={dealsSearch}
                                             onChange={(e) => setDealsSearch(e.target.value)}
-                                            className="w-full h-9 pl-9 pr-9 bg-white border border-gray-200 rounded-[6px] text-sm font-medium focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500 outline-none transition-all"
+                                            className="w-full h-9 pl-9 pr-9 bg-white border border-gray-300 rounded-[6px] text-sm font-medium focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500 outline-none transition-all enabled:hover:border-gray-400"
                                         />
                                         {dealsSearch && (
                                             <button
@@ -2905,7 +2905,7 @@ const SalesModule: React.FC<SalesModuleProps> = ({ organizationId }) => {
                                     placeholder="Buscar por nome ou e-mail..."
                                     value={searchTerm}
                                     onChange={(e) => setSearchTerm(e.target.value)}
-                                    className="w-full h-9 pl-9 pr-4 bg-white border border-gray-200 rounded-[6px] text-sm font-medium focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500 outline-none transition-all"
+                                    className="w-full h-9 pl-9 pr-4 bg-white border border-gray-300 rounded-[6px] text-sm font-medium focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500 outline-none transition-all enabled:hover:border-gray-400"
                                 />
                             </div>
                             <button onClick={loadData} className="h-9 w-9 flex items-center justify-center bg-blue-50 text-blue-600 rounded-[6px] hover:bg-blue-600 hover:text-white transition-all active:scale-95 shrink-0" title="Atualizar">

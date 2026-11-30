@@ -41,7 +41,7 @@ type Aviso = { mensagem: string; tipo: 'sucesso' | 'erro' };
 const chaveDa = (r: ReguaCobranca) => r.id ?? `${r.organization_id}:${r.alvo}:${r.nome}`;
 
 const ROTULO = 'block text-xs font-semibold text-slate-500';
-const CAMPO = 'w-full px-3 h-9 bg-white border border-gray-200 rounded-[6px] text-sm text-gray-900 placeholder:text-gray-400 focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500 outline-none transition-all disabled:bg-slate-50 disabled:cursor-not-allowed';
+const CAMPO = 'w-full px-3 h-9 bg-white border border-gray-300 rounded-[6px] text-sm text-gray-900 placeholder:text-gray-400 focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500 outline-none transition-all disabled:bg-slate-50 disabled:cursor-not-allowed enabled:hover:border-gray-400';
 
 const COLUNAS_BASE: StandardTableColumn[] = [
     { key: 'regua', label: 'Régua', sortable: true, width: 220 },

@@ -83,7 +83,7 @@ const emptyBulkForm = () => ({
 });
 
 /** Campo da edição em lote: h-9 como todo campo do app. */
-const loteCls = 'h-9 px-2.5 border border-gray-200 rounded-[6px] text-sm font-normal outline-none focus:border-blue-500 focus:ring-2 focus:ring-blue-500/20 bg-white';
+const loteCls = 'h-9 px-2.5 border border-gray-300 rounded-[6px] text-sm font-normal outline-none focus:border-blue-500 focus:ring-2 focus:ring-blue-500/20 bg-white enabled:hover:border-gray-400';
 
 const fmtArea = (v: number) => v.toLocaleString('pt-BR', { maximumFractionDigits: 2 });
 
@@ -638,7 +638,7 @@ export const UnitEditor: React.FC<Props> = ({ tower, floors = SEM_PAVIMENTOS, on
 
   const genTotal = (Number(genForm.floors_count) || 0) * (Number(genForm.units_per_floor) || 0);
 
-  const inputCls = 'w-full h-9 px-3 bg-white border border-gray-200 rounded-[6px] text-sm font-normal outline-none focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500 transition-all';
+  const inputCls = 'w-full h-9 px-3 bg-white border border-gray-300 rounded-[6px] text-sm font-normal outline-none focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500 transition-all enabled:hover:border-gray-400';
   const rotuloCls = 'text-xs font-semibold text-slate-500';
   const semPavimentos = floors.length === 0;
   const motivoSemPavimentos = 'Cadastre os pavimentos desta torre na seção acima para gerar as unidades a partir deles.';
@@ -665,7 +665,7 @@ export const UnitEditor: React.FC<Props> = ({ tower, floors = SEM_PAVIMENTOS, on
                 aria-label="Buscar unidade, pavimento, tipologia"
                 value={busca}
                 onChange={e => setBusca(e.target.value)}
-                className="w-full h-9 pl-9 pr-4 bg-white border border-gray-200 rounded-[6px] text-sm font-medium focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500 outline-none transition-all"
+                className="w-full h-9 pl-9 pr-4 bg-white border border-gray-300 rounded-[6px] text-sm font-medium focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500 outline-none transition-all enabled:hover:border-gray-400"
               />
             </div>
             {/* Agrupar (§6.12, 25/11/2026): campo, ordem dos grupos e recolher/expandir todos. */}

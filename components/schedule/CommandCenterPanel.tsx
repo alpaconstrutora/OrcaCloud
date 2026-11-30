@@ -440,7 +440,7 @@ const DelaySimulator: React.FC<{
                                     <select
                                         value={selectedId}
                                         onChange={e => setSelectedId(e.target.value)}
-                                        className="w-full text-form-input border border-gray-200 rounded-[6px] px-3 h-9 focus:ring-2 focus:ring-purple-500 outline-none bg-white"
+                                        className="w-full text-form-input border border-gray-300 rounded-[6px] px-3 h-9 focus:ring-2 focus:ring-purple-500 outline-none bg-white enabled:hover:border-gray-400"
                                     >
                                         <option value="">Selecione…</option>
                                         {criticalItems.map(item => {
@@ -459,7 +459,7 @@ const DelaySimulator: React.FC<{
                                     <input
                                         type="number" min={1} max={365} value={delayDays}
                                         onChange={e => setDelayDays(Math.max(1, parseInt(e.target.value) || 1))}
-                                        className="w-full text-form-input border border-gray-200 rounded-[6px] px-3 h-9 focus:ring-2 focus:ring-purple-500 outline-none"
+                                        className="w-full text-form-input border border-gray-300 rounded-[6px] px-3 h-9 focus:ring-2 focus:ring-purple-500 outline-none bg-white enabled:hover:border-gray-400"
                                     />
                                 </div>
                             </div>

@@ -209,8 +209,8 @@ export default function TelaGeradorDeMassa({ gerador, model, regua, proximoNumer
   const set = (m: Partial<Configuracao>) => setCfg({ ...c, ...m });
   const setH = (m: Partial<HipotesesDoGeradorDeMassa>) => set({ hipoteses: { ...c.hipoteses, ...m } });
   const setR = (m: Partial<RestricoesDaMassa>) => set({ restricoes: { ...c.restricoes, ...m } });
-  const campo = 'h-8 w-24 rounded-[6px] border border-slate-300 bg-white px-2 text-right text-sm tabular-nums';
-  const lista = 'h-8 rounded-[6px] border border-slate-300 bg-white px-2 text-sm';
+  const campo = 'h-8 w-24 rounded-[6px] border border-gray-300 bg-white px-2 text-right text-sm tabular-nums enabled:hover:border-gray-400';
+  const lista = 'h-8 rounded-[6px] border border-gray-300 bg-white px-2 text-sm enabled:hover:border-gray-400';
   const numeroOuNulo = (v: string) => (v.trim() === '' ? null : Math.max(1, Math.round(Number(v) || 1)));
 
   const rodar = () => {
@@ -311,7 +311,7 @@ export default function TelaGeradorDeMassa({ gerador, model, regua, proximoNumer
             onChange={(e) => setPedido(e.target.value)}
             placeholder={`Peça em linguagem natural — ex.: "${EXEMPLOS_DE_PEDIDO[0]}"`}
             aria-label="Pedido para a massa"
-            className="h-9 min-w-[280px] flex-1 rounded-[6px] border border-slate-300 bg-white px-3 text-sm"
+            className="h-9 min-w-[280px] flex-1 rounded-[6px] border border-gray-300 bg-white px-3 text-sm enabled:hover:border-gray-400"
           />
           <button
             type="submit"
@@ -398,7 +398,7 @@ export default function TelaGeradorDeMassa({ gerador, model, regua, proximoNumer
                 setProfundidadesTexto(listaParaTexto(xs.length ? xs : c.hipoteses.profundidadesM));
               }}
               aria-label="Profundidades da lâmina (m)"
-              className="h-8 w-32 rounded-[6px] border border-slate-300 bg-white px-2 text-sm tabular-nums"
+              className="h-8 w-32 rounded-[6px] border border-gray-300 bg-white px-2 text-sm tabular-nums enabled:hover:border-gray-400"
             />
           </label>
           <label className="flex flex-col gap-1">
@@ -413,7 +413,7 @@ export default function TelaGeradorDeMassa({ gerador, model, regua, proximoNumer
                 setComprimentosTexto(listaParaTexto(xs.length ? xs : c.hipoteses.comprimentosDaTorreM));
               }}
               aria-label="Comprimentos da torre (m)"
-              className="h-8 w-32 rounded-[6px] border border-slate-300 bg-white px-2 text-sm tabular-nums"
+              className="h-8 w-32 rounded-[6px] border border-gray-300 bg-white px-2 text-sm tabular-nums enabled:hover:border-gray-400"
             />
           </label>
           {/* Distância entre torres do Empreendimento (28/10/2026): seguindo, vale a dela — o campo mostra e diz por quê. */}
@@ -426,7 +426,7 @@ export default function TelaGeradorDeMassa({ gerador, model, regua, proximoNumer
                 readOnly
                 aria-label="Afastamento entre blocos (m)"
                 aria-describedby="entre-blocos-do-empreendimento"
-                className={campo}
+                className={`${campo} read-only:bg-gray-50`}
               />
               <span id="entre-blocos-do-empreendimento" className="text-[11px] text-slate-500">do Empreendimento</span>
             </label>
@@ -509,7 +509,7 @@ export default function TelaGeradorDeMassa({ gerador, model, regua, proximoNumer
             {(Object.keys(ROTULO_DO_PESO) as (keyof PesosDoObjetivo)[]).map((k) => (
               <label key={k} className="flex flex-col gap-1">
                 {ROTULO_DO_PESO[k]}
-                <input type="number" min={0} max={10} value={c.pesos[k]} onChange={(e) => set({ pesos: { ...c.pesos, [k]: Math.max(0, Math.min(10, Number(e.target.value) || 0)) } })} aria-label={`Peso: ${ROTULO_DO_PESO[k]}`} className="h-8 w-16 rounded-[6px] border border-slate-300 bg-white px-2 text-right text-sm tabular-nums" />
+                <input type="number" min={0} max={10} value={c.pesos[k]} onChange={(e) => set({ pesos: { ...c.pesos, [k]: Math.max(0, Math.min(10, Number(e.target.value) || 0)) } })} aria-label={`Peso: ${ROTULO_DO_PESO[k]}`} className="h-8 w-16 rounded-[6px] border border-gray-300 bg-white px-2 text-right text-sm tabular-nums enabled:hover:border-gray-400" />
               </label>
             ))}
             <span className="pb-2 text-slate-500">Cada indicador é normalizado entre o pior e o melhor da varredura; peso 0 tira o indicador.</span>

@@ -74,7 +74,7 @@ const REGIME_LABEL: Record<string, string> = {
 };
 
 // Malha do formulário (§30): rótulo→campo 6px, campos gap-x-6/gap-y-4, seção space-y-4, card space-y-8.
-const inputCls = 'w-full h-9 px-3 bg-white border border-gray-200 rounded-[6px] text-sm text-gray-900 placeholder:text-gray-400 outline-none focus:ring-2 focus:ring-blue-500/20 focus:border-blue-400 disabled:bg-gray-50 disabled:cursor-not-allowed transition-all';
+const inputCls = 'w-full h-9 px-3 bg-white border border-gray-300 rounded-[6px] text-sm text-gray-900 placeholder:text-gray-400 outline-none focus:ring-2 focus:ring-blue-500/20 focus:border-blue-400 disabled:bg-gray-50 disabled:cursor-not-allowed transition-all enabled:hover:border-gray-400';
 const labelCls = 'block text-xs font-semibold text-slate-500';
 const ajudaCls = 'text-xs text-gray-500';
 const gradeCls = 'grid grid-cols-1 md:grid-cols-3 gap-x-6 gap-y-4';

@@ -641,7 +641,7 @@ const SupplyChainQuotationComparison: React.FC<SupplyChainQuotationComparisonPro
                                                     type="date"
                                                     value={counterFormData.deliveryDate}
                                                     onChange={(e) => setCounterFormData(prev => ({ ...prev, deliveryDate: e.target.value }))}
-                                                    className="w-full px-5 h-9 bg-gray-50 border border-gray-100 rounded-[6px] text-sm font-bold focus:ring-4 focus:ring-indigo-50 focus:border-indigo-200 outline-none transition-all"
+                                                    className="w-full px-5 h-9 bg-white border border-gray-300 rounded-[6px] text-sm font-bold focus:ring-4 focus:ring-indigo-50 focus:border-indigo-200 outline-none transition-all enabled:hover:border-gray-400"
                                                 />
                                             </div>
                                             <div>
@@ -649,7 +649,7 @@ const SupplyChainQuotationComparison: React.FC<SupplyChainQuotationComparisonPro
                                                 <select
                                                     value={counterFormData.deliveryMethod}
                                                     onChange={(e) => setCounterFormData(prev => ({ ...prev, deliveryMethod: e.target.value }))}
-                                                    className="w-full px-5 h-9 bg-gray-50 border border-gray-100 rounded-[6px] text-sm font-bold focus:ring-4 focus:ring-indigo-50 focus:border-indigo-200 outline-none transition-all"
+                                                    className="w-full px-5 h-9 bg-white border border-gray-300 rounded-[6px] text-sm font-bold focus:ring-4 focus:ring-indigo-50 focus:border-indigo-200 outline-none transition-all enabled:hover:border-gray-400"
                                                 >
                                                     {FORMAS_DE_ENTREGA.map(forma => <option key={forma} value={forma}>{forma}</option>)}
                                                 </select>
@@ -661,7 +661,7 @@ const SupplyChainQuotationComparison: React.FC<SupplyChainQuotationComparisonPro
                                                     value={counterFormData.deliveryLocation}
                                                     onChange={(e) => setCounterFormData(prev => ({ ...prev, deliveryLocation: e.target.value }))}
                                                     placeholder="Ex: Canteiro de Obras"
-                                                    className="w-full px-5 h-9 bg-gray-50 border border-gray-100 rounded-[6px] text-sm font-bold focus:ring-4 focus:ring-indigo-50 focus:border-indigo-200 outline-none transition-all"
+                                                    className="w-full px-5 h-9 bg-white border border-gray-300 rounded-[6px] text-sm font-bold focus:ring-4 focus:ring-indigo-50 focus:border-indigo-200 outline-none transition-all enabled:hover:border-gray-400"
                                                 />
                                             </div>
                                         </div>
@@ -672,7 +672,7 @@ const SupplyChainQuotationComparison: React.FC<SupplyChainQuotationComparisonPro
                                                 <select
                                                     value={counterFormData.paymentMethod}
                                                     onChange={(e) => setCounterFormData(prev => ({ ...prev, paymentMethod: e.target.value }))}
-                                                    className="w-full px-5 h-9 bg-gray-50 border border-gray-100 rounded-[6px] text-sm font-bold focus:ring-4 focus:ring-indigo-50 focus:border-indigo-200 outline-none transition-all"
+                                                    className="w-full px-5 h-9 bg-white border border-gray-300 rounded-[6px] text-sm font-bold focus:ring-4 focus:ring-indigo-50 focus:border-indigo-200 outline-none transition-all enabled:hover:border-gray-400"
                                                 >
                                                     <option value="Boleto">Boleto Bancário</option>
                                                     <option value="Pix">Pix</option>
@@ -688,7 +688,7 @@ const SupplyChainQuotationComparison: React.FC<SupplyChainQuotationComparisonPro
                                                     <select
                                                         value={counterFormData.paymentTermType}
                                                         onChange={(e) => setCounterFormData(prev => ({ ...prev, paymentTermType: e.target.value as 'Vista' | 'Parcelado' }))}
-                                                        className="w-full px-5 h-9 bg-gray-50 border border-gray-100 rounded-[6px] text-sm font-bold focus:ring-4 focus:ring-indigo-50 focus:border-indigo-200 outline-none transition-all"
+                                                        className="w-full px-5 h-9 bg-white border border-gray-300 rounded-[6px] text-sm font-bold focus:ring-4 focus:ring-indigo-50 focus:border-indigo-200 outline-none transition-all enabled:hover:border-gray-400"
                                                     >
                                                         <option value="Vista">À Vista</option>
                                                         <option value="Parcelado">Parcelado</option>
@@ -710,7 +710,7 @@ const SupplyChainQuotationComparison: React.FC<SupplyChainQuotationComparisonPro
                                                                 setCounterFormData(prev => ({ ...prev, paymentInstallments: val }));
                                                             }
                                                         }}
-                                                        className="w-full px-5 h-9 bg-gray-50 border border-gray-100 rounded-[6px] text-sm font-bold focus:ring-4 focus:ring-indigo-50 focus:border-indigo-200 outline-none transition-all"
+                                                        className="w-full px-5 h-9 bg-white border border-gray-300 rounded-[6px] text-sm font-bold focus:ring-4 focus:ring-indigo-50 focus:border-indigo-200 outline-none transition-all enabled:hover:border-gray-400"
                                                     />
                                                 </div>
                                             </div>

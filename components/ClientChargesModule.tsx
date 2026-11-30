@@ -436,7 +436,7 @@ export default function ClientChargesModule({ organizationId }: Props) {
                                 placeholder="Buscar por cliente, descrição ou ID Asaas..."
                                 value={search}
                                 onChange={e => setSearch(e.target.value)}
-                                className="w-full h-9 pl-9 pr-4 bg-white border border-gray-200 rounded-[6px] text-sm font-medium focus:ring-2 focus:ring-emerald-500/20 focus:border-emerald-500 outline-none transition-all"
+                                className="w-full h-9 pl-9 pr-4 bg-white border border-gray-300 rounded-[6px] text-sm font-medium focus:ring-2 focus:ring-emerald-500/20 focus:border-emerald-500 outline-none transition-all enabled:hover:border-gray-400"
                             />
                         </div>
                         <div className="flex items-center gap-1.5 overflow-x-auto scrollbar-hide shrink-0 w-full xl:w-auto">
@@ -476,7 +476,7 @@ export default function ClientChargesModule({ organizationId }: Props) {
                             value={vencAno}
                             onChange={e => setVencAno(e.target.value)}
                             title="Ano do vencimento"
-                            className="h-9 pl-3 pr-8 bg-gray-50 border border-gray-200 rounded-[6px] text-sm font-medium text-gray-700 outline-none focus:ring-2 focus:ring-emerald-500/20 focus:border-emerald-500 cursor-pointer transition-all shrink-0"
+                            className="h-9 pl-3 pr-8 bg-white border border-gray-300 rounded-[6px] text-sm font-medium text-gray-700 outline-none focus:ring-2 focus:ring-emerald-500/20 focus:border-emerald-500 cursor-pointer transition-all shrink-0 enabled:hover:border-gray-400"
                         >
                             <option value="">Ano</option>
                             {anosVencimento.map(a => <option key={a} value={a}>{a}</option>)}
@@ -485,7 +485,7 @@ export default function ClientChargesModule({ organizationId }: Props) {
                             value={vencMes}
                             onChange={e => setVencMes(e.target.value)}
                             title="Mês do vencimento"
-                            className="h-9 pl-3 pr-8 bg-gray-50 border border-gray-200 rounded-[6px] text-sm font-medium text-gray-700 outline-none focus:ring-2 focus:ring-emerald-500/20 focus:border-emerald-500 cursor-pointer transition-all shrink-0"
+                            className="h-9 pl-3 pr-8 bg-white border border-gray-300 rounded-[6px] text-sm font-medium text-gray-700 outline-none focus:ring-2 focus:ring-emerald-500/20 focus:border-emerald-500 cursor-pointer transition-all shrink-0 enabled:hover:border-gray-400"
                         >
                             <option value="">Mês</option>
                             {MESES.map((nome, i) => (

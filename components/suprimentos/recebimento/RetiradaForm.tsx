@@ -68,7 +68,7 @@ const RetiradaForm: React.FC<Props> = ({ fonte, pedido, onCancelar, onGravado })
                 <div className="space-y-1.5">
                     <label htmlFor="retirada-data" className="block text-xs font-semibold text-slate-500">Data da retirada</label>
                     <input id="retirada-data" type="date" value={data} max={hojeLocal()} onChange={e => setData(e.target.value)}
-                        className="w-full h-9 px-3 bg-white border border-gray-200 rounded-[6px] text-sm text-gray-900" />
+                        className="w-full h-9 px-3 bg-white border border-gray-300 rounded-[6px] text-sm text-gray-900 enabled:hover:border-gray-400" />
                 </div>
             </div>
 

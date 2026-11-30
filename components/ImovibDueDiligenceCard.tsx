@@ -35,7 +35,7 @@ const COLUNAS: StandardTableColumn[] = [
 
 type CampoEditavel = Partial<Pick<ImovibLandChecklistItem, 'status' | 'notes' | 'criticidade' | 'responsavel' | 'prazo'>>;
 
-const CAMPO = 'h-9 w-full px-3 bg-white border border-gray-200 rounded-[6px] text-sm text-slate-800 outline-none focus:border-indigo-500 focus:ring-2 focus:ring-indigo-500/20';
+const CAMPO = 'h-9 w-full px-3 bg-white border border-gray-300 rounded-[6px] text-sm text-slate-800 outline-none focus:border-indigo-500 focus:ring-2 focus:ring-indigo-500/20 enabled:hover:border-gray-400';
 
 /**
  * Due diligence do terreno (item 5.9 do plano

@@ -424,7 +424,7 @@ export default function PainelImportarDxf({ model, levelIdAtivo, onImportar, onF
           step={1}
           aria-label={rotulo}
           onChange={(e) => setHip({ ...hipoteses, [chave]: Math.max(min, cmParaMm(Number(e.target.value) || 0)) })}
-          className="w-20 rounded-md border border-slate-300 px-2 py-1 text-right text-xs text-slate-800"
+          className="w-20 rounded-md border border-gray-300 px-2 py-1 text-right text-xs text-slate-800 bg-white enabled:hover:border-gray-400"
         />
         <span className="w-6 text-slate-400">cm</span>
       </span>
@@ -587,7 +587,7 @@ export default function PainelImportarDxf({ model, levelIdAtivo, onImportar, onF
               value={camada}
               onChange={(e) => setCamada(e.target.value)}
               aria-label="Camada que contém as paredes"
-              className="mt-0.5 block w-full rounded-md border border-slate-300 px-2 py-1 text-xs text-slate-800"
+              className="mt-0.5 block w-full rounded-md border border-gray-300 px-2 py-1 text-xs text-slate-800 bg-white enabled:hover:border-gray-400"
             >
               {preparado.porCamada.map((c) => (
                 <option key={c.camada} value={c.camada}>
@@ -604,7 +604,7 @@ export default function PainelImportarDxf({ model, levelIdAtivo, onImportar, onF
               value={mmPorUnidade}
               onChange={(e) => setMmPorUnidade(Number(e.target.value))}
               aria-label="Unidade em que o arquivo foi desenhado"
-              className="mt-0.5 block w-full rounded-md border border-slate-300 px-2 py-1 text-xs text-slate-800"
+              className="mt-0.5 block w-full rounded-md border border-gray-300 px-2 py-1 text-xs text-slate-800 bg-white enabled:hover:border-gray-400"
             >
               {preparado.escalas.map((e) => (
                 <option key={e.mmPorUnidade} value={e.mmPorUnidade}>
@@ -655,7 +655,7 @@ export default function PainelImportarDxf({ model, levelIdAtivo, onImportar, onF
                   min={1}
                   aria-label="Espessura das paredes da camada de eixo"
                   onChange={(e) => setEspessuraMm(Math.max(1, Number(e.target.value) || 0))}
-                  className="w-20 rounded-md border border-slate-300 px-2 py-1 text-right text-xs text-slate-800"
+                  className="w-20 rounded-md border border-gray-300 px-2 py-1 text-right text-xs text-slate-800 bg-white enabled:hover:border-gray-400"
                 />
                 <span className="w-6 text-slate-400">mm</span>
               </span>
@@ -737,7 +737,7 @@ export default function PainelImportarDxf({ model, levelIdAtivo, onImportar, onF
               value={ancoragem}
               onChange={(e) => setAncoragem(e.target.value as AncoragemIfc)}
               aria-label="Onde ancorar o desenho importado"
-              className="mt-0.5 block w-full rounded-md border border-slate-300 px-2 py-1 text-xs text-slate-800"
+              className="mt-0.5 block w-full rounded-md border border-gray-300 px-2 py-1 text-xs text-slate-800 bg-white enabled:hover:border-gray-400"
             >
               <option value="ORIGEM">Encostar na origem</option>
               <option value="DESENHO">Centralizar no desenho</option>

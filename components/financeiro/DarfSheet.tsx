@@ -22,7 +22,7 @@ import type { Darf, TaxPayable } from '../../types/financial';
  */
 
 const ROTULO = 'text-xs font-semibold text-slate-500';
-const CAMPO = 'w-full px-3 h-9 bg-gray-50 border border-gray-100 rounded-[6px] text-sm text-gray-900 placeholder:text-gray-400 outline-none focus:bg-white focus:border-blue-600 transition-colors disabled:bg-gray-100 disabled:cursor-not-allowed';
+const CAMPO = 'w-full px-3 h-9 bg-white border border-gray-300 rounded-[6px] text-sm text-gray-900 placeholder:text-gray-400 outline-none focus:border-blue-600 transition-colors disabled:bg-gray-100 disabled:cursor-not-allowed enabled:hover:border-gray-400';
 const CAMPO_ERRO = 'border-red-300 bg-red-50/40';
 
 /** Teto do bucket `financeiro-anexos` (20 MiB) e os tipos que ele aceita. */
@@ -353,7 +353,7 @@ const DarfSheet: React.FC<Props> = ({ open, onClose, organizationId, organizacao
                                 value={form.observacao}
                                 onChange={e => set('observacao', e.target.value)}
                                 rows={2}
-                                className="w-full px-3 py-2 bg-gray-50 border border-gray-100 rounded-[6px] text-sm text-gray-900 placeholder:text-gray-400 outline-none focus:bg-white focus:border-blue-600 transition-colors resize-none"
+                                className="w-full px-3 py-2 bg-white border border-gray-300 rounded-[6px] text-sm text-gray-900 placeholder:text-gray-400 outline-none focus:border-blue-600 transition-colors resize-none enabled:hover:border-gray-400"
                             />
                         </Campo>
                     </div>

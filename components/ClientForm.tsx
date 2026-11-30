@@ -53,8 +53,8 @@ interface ClientFormProps {
 const CLIENT_FORM_ID = 'client-form';
 
 const LABEL = 'block text-xs font-semibold text-slate-500 mb-1';
-const INPUT = 'w-full h-9 rounded-[6px] border border-gray-200 px-3 text-sm font-medium outline-none focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500 transition-all';
-const INPUT_ICON = 'w-full h-9 rounded-[6px] border border-gray-200 pl-9 pr-3 text-sm font-medium outline-none focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500 transition-all';
+const INPUT = 'w-full h-9 rounded-[6px] border border-gray-300 px-3 text-sm font-medium outline-none focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500 transition-all bg-white enabled:hover:border-gray-400';
+const INPUT_ICON = 'w-full h-9 rounded-[6px] border border-gray-300 pl-9 pr-3 text-sm font-medium outline-none focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500 transition-all bg-white enabled:hover:border-gray-400';
 const SELECT = `${INPUT} bg-white`;
 
 // Abas do cadastro — §19.1 do guia (card branco, aba ativa `bg-white
@@ -783,7 +783,7 @@ const ClientForm: React.FC<ClientFormProps> = ({ initialData, onSubmit, onClose 
                                                     placeholder="Filtrar empreendimentos..."
                                                     value={filtroEmpreendimento}
                                                     onChange={(e) => setFiltroEmpreendimento(e.target.value)}
-                                                    className="w-full h-9 pl-9 pr-3 bg-white border border-gray-200 rounded-[6px] text-sm font-medium outline-none focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500 transition-all"
+                                                    className="w-full h-9 pl-9 pr-3 bg-white border border-gray-300 rounded-[6px] text-sm font-medium outline-none focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500 transition-all enabled:hover:border-gray-400"
                                                 />
                                             </div>
                                             <span className="text-xs font-medium text-gray-400 shrink-0 pr-1">

@@ -33,7 +33,7 @@ import { FONTE_DO_MAPA, motivoDaFonteIndisponivel, urlDaFonte, type FonteDoMapa 
 
 const ROTULO = 'text-xs font-semibold text-slate-500';
 const CAMPO =
-  'w-full px-3 h-9 bg-gray-50 border border-gray-100 rounded-[6px] text-sm font-normal text-gray-900 focus:outline-none focus:ring-2 focus:ring-blue-500/20 focus:border-blue-300';
+  'w-full px-3 h-9 bg-white border border-gray-300 rounded-[6px] text-sm font-normal text-gray-900 focus:outline-none focus:ring-2 focus:ring-blue-500/20 focus:border-blue-300 enabled:hover:border-gray-400';
 const BOTAO_SECUNDARIO =
   'flex items-center gap-1.5 h-9 px-3 rounded-[6px] border border-gray-200 bg-white text-[13px] font-medium text-slate-700 transition-colors hover:bg-slate-50 disabled:cursor-not-allowed disabled:opacity-50';
 

@@ -275,7 +275,7 @@ export default function EditorRico({ value, onChange, modo = 'documento', minHei
                     <label className="text-xs font-semibold text-slate-500 shrink-0">URL do link</label>
                     <input autoFocus value={linkDraft.url} onChange={e => setLinkDraft({ aberto: true, url: e.target.value })}
                         onKeyDown={e => { if (e.key === 'Enter') { e.preventDefault(); aplicarLink(); } if (e.key === 'Escape') setLinkDraft({ aberto: false, url: '' }); }}
-                        className="flex-1 h-8 px-3 rounded-[6px] border border-gray-200 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500" />
+                        className="flex-1 h-8 px-3 rounded-[6px] border border-gray-300 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500 bg-white enabled:hover:border-gray-400" />
                     <button type="button" onClick={aplicarLink} className="h-8 px-3 rounded-[6px] bg-blue-600 text-white text-[13px] font-medium hover:bg-blue-700">Aplicar</button>
                     <button type="button" onClick={() => { editor.chain().focus().extendMarkRange('link').unsetLink().run(); setLinkDraft({ aberto: false, url: '' }); }}
                         className="h-8 px-3 rounded-[6px] text-sm text-gray-600 hover:bg-gray-100">Remover</button>
@@ -287,13 +287,13 @@ export default function EditorRico({ value, onChange, modo = 'documento', minHei
                     <div className="space-y-1.5">
                         <label className="text-xs font-semibold text-slate-500">Nome interno (chave)</label>
                         <input value={novoCampo.nome} onChange={e => setNovoCampo(v => ({ ...v, nome: e.target.value }))} placeholder="conteudo"
-                            className="h-9 w-48 px-3 rounded-[6px] border border-gray-200 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500" />
+                            className="h-9 w-48 px-3 rounded-[6px] border border-gray-300 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500 bg-white enabled:hover:border-gray-400" />
                     </div>
                     <div className="space-y-1.5">
                         <label className="text-xs font-semibold text-slate-500">Rótulo para quem redige</label>
                         <input value={novoCampo.rotulo} onChange={e => setNovoCampo(v => ({ ...v, rotulo: e.target.value }))} placeholder="Conteúdo do ofício"
                             onKeyDown={e => { if (e.key === 'Enter') { e.preventDefault(); inserirCampoLivre(); } }}
-                            className="h-9 w-64 px-3 rounded-[6px] border border-gray-200 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500" />
+                            className="h-9 w-64 px-3 rounded-[6px] border border-gray-300 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500 bg-white enabled:hover:border-gray-400" />
                     </div>
                     <button type="button" onClick={inserirCampoLivre}
                         className="flex items-center gap-1.5 h-9 px-3.5 bg-blue-600 text-white rounded-[6px] hover:bg-blue-700 font-medium text-[13px] transition-all active:scale-95">
@@ -313,7 +313,7 @@ export default function EditorRico({ value, onChange, modo = 'documento', minHei
                             <input id="editor-condicao" autoFocus value={condicao} onChange={e => setCondicao(e.target.value)}
                                 onKeyDown={e => { if (e.key === 'Enter') { e.preventDefault(); aplicarCondicao(); } if (e.key === 'Escape') setPainel(null); }}
                                 placeholder='Ex.: contrato.saldo_a_pagar > 0 e destinatario.cidade = "Cambuí"'
-                                className="w-full h-9 px-3 rounded-[6px] border border-gray-200 text-sm font-mono focus:outline-none focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500" />
+                                className="w-full h-9 px-3 rounded-[6px] border border-gray-300 text-sm font-mono focus:outline-none focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500 bg-white enabled:hover:border-gray-400" />
                         </div>
                         <button type="button" onClick={aplicarCondicao} disabled={!!erroCondicao} title={erroCondicao ?? undefined}
                             className="h-9 px-3.5 bg-violet-600 text-white rounded-[6px] hover:bg-violet-700 font-medium text-[13px] disabled:opacity-50 disabled:cursor-not-allowed">
@@ -369,7 +369,7 @@ export default function EditorRico({ value, onChange, modo = 'documento', minHei
                         <div className="space-y-1.5">
                             <label className="text-xs font-semibold text-slate-500" htmlFor="editor-novo-bloco">Salvar a seleção como bloco</label>
                             <input id="editor-novo-bloco" value={nomeNovoBloco} onChange={e => setNomeNovoBloco(e.target.value)} placeholder="Nome do bloco"
-                                className="h-9 w-64 px-3 rounded-[6px] border border-gray-200 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500" />
+                                className="h-9 w-64 px-3 rounded-[6px] border border-gray-300 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500 bg-white enabled:hover:border-gray-400" />
                         </div>
                         <button type="button" onClick={() => void salvarSelecaoComoBloco()} disabled={salvandoBloco || selecaoVazia || !nomeNovoBloco.trim()}
                             title={selecaoVazia ? 'Selecione no texto o trecho que vai virar bloco' : !nomeNovoBloco.trim() ? 'Dê um nome ao bloco' : undefined}
@@ -391,7 +391,7 @@ export default function EditorRico({ value, onChange, modo = 'documento', minHei
                             <div className="relative flex-1">
                                 <Search className="absolute left-2.5 top-1/2 -translate-y-1/2 w-3.5 h-3.5 text-gray-400" />
                                 <input value={buscaVar} onChange={e => setBuscaVar(e.target.value)} placeholder="Buscar variável…"
-                                    className="w-full h-8 pl-8 pr-2 rounded-[6px] border border-gray-200 bg-white text-sm focus:outline-none focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500" />
+                                    className="w-full h-8 pl-8 pr-2 rounded-[6px] border border-gray-300 bg-white text-sm focus:outline-none focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500 enabled:hover:border-gray-400" />
                             </div>
                             <button type="button" title="Fechar" onClick={() => setPainel(null)} className={BTN}><X className="w-4 h-4" /></button>
                         </div>

@@ -747,7 +747,7 @@ export default function PainelVersoes({
                   value={denominador}
                   onChange={(e) => setDenominador(Number(e.target.value))}
                   aria-label="Escala"
-                  className="mt-0.5 w-full rounded-md border border-slate-300 px-2 py-1 text-xs"
+                  className="mt-0.5 w-full rounded-md border border-gray-300 px-2 py-1 text-xs bg-white enabled:hover:border-gray-400"
                 >
                   {ESCALAS.map((d) => (
                     <option key={d} value={d}>
@@ -763,7 +763,7 @@ export default function PainelVersoes({
                   value={papelId}
                   onChange={(e) => setPapelId(e.target.value)}
                   aria-label="Papel"
-                  className="mt-0.5 w-full rounded-md border border-slate-300 px-2 py-1 text-xs"
+                  className="mt-0.5 w-full rounded-md border border-gray-300 px-2 py-1 text-xs bg-white enabled:hover:border-gray-400"
                 >
                   {PAPEIS.map((p) => (
                     <option key={p.id} value={p.id}>
@@ -857,7 +857,7 @@ export default function PainelVersoes({
                     onChange={(e) => escolherPadraoDaPrancha(e.target.value as 'empresa' | 'estudo')}
                     disabled={trocandoPadrao}
                     aria-label="Padrão da prancha elétrica"
-                    className="mt-0.5 w-full rounded-md border border-slate-300 px-2 py-1 text-xs"
+                    className="mt-0.5 w-full rounded-md border border-gray-300 px-2 py-1 text-xs bg-white enabled:hover:border-gray-400 disabled:bg-gray-50"
                   >
                     <option value="empresa">Padrão da empresa</option>
                     <option value="estudo">Personalizado para esta planta</option>
@@ -1095,7 +1095,7 @@ export default function PainelVersoes({
                 onChange={(e) => setEsquemaIfc(e.target.value as 'IFC4' | 'IFC4X3')}
                 aria-label="Esquema do IFC"
                 title="IFC4: o que todo programa abre (o quadro sai como IfcFlowController). IFC4X3 (IFC 4.3 ADD2): o quadro sai como IfcDistributionBoard — a classe exata, que só existe no 4.3"
-                className="rounded border border-slate-200 px-1.5 py-0.5 text-[11px]"
+                className="rounded border border-gray-300 px-1.5 py-0.5 text-[11px] bg-white enabled:hover:border-gray-400"
               >
                 <option value="IFC4">IFC4 (padrão)</option>
                 <option value="IFC4X3">IFC4X3 — quadro como IfcDistributionBoard</option>
@@ -1180,7 +1180,7 @@ export default function PainelVersoes({
                       disabled={clientes === null}
                       icon={null}
                       placeholder={clientes === null ? 'Carregando…' : 'Selecione o cliente…'}
-                      triggerClassName="w-full h-7 rounded-md border border-slate-300 text-xs bg-white"
+                      triggerClassName="w-full h-7 rounded-md border border-gray-300 text-xs bg-white enabled:hover:border-gray-400"
                     />
                   </div>
                   <button
@@ -1225,7 +1225,7 @@ export default function PainelVersoes({
                   value={compararCom}
                   onChange={(e) => setCompararCom(e.target.value)}
                   aria-label="Versão a comparar"
-                  className="min-w-0 flex-1 rounded-md border border-slate-300 px-2 py-1 text-xs"
+                  className="min-w-0 flex-1 rounded-md border border-gray-300 px-2 py-1 text-xs bg-white enabled:hover:border-gray-400"
                 >
                   <option value="">Selecione…</option>
                   {snapshots

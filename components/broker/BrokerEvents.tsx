@@ -345,37 +345,37 @@ const BrokerEvents: React.FC<BrokerEventsProps> = ({ brokerEmail, portalToken, o
                             <label className="block">
                                 <span className="text-xs font-semibold text-gray-500">Título *</span>
                                 <input value={form.title} onChange={e => setForm(f => f && ({ ...f, title: e.target.value }))} placeholder="Ex.: Plantão de vendas — fim de semana"
-                                    className="mt-1 w-full h-10 px-3 rounded-xl border border-gray-200 text-sm focus:outline-none focus:border-indigo-400 focus:ring-2 focus:ring-indigo-100" />
+                                    className="mt-1 w-full h-10 px-3 rounded-xl border border-gray-300 text-sm focus:outline-none focus:border-indigo-400 focus:ring-2 focus:ring-indigo-100 bg-white enabled:hover:border-gray-400" />
                             </label>
                             <label className="block">
                                 <span className="text-xs font-semibold text-gray-500">Tipo</span>
-                                <select value={form.type} onChange={e => setForm(f => f && ({ ...f, type: e.target.value as TipoEvento }))} className="mt-1 w-full h-10 px-3 rounded-xl border border-gray-200 text-sm bg-white">
+                                <select value={form.type} onChange={e => setForm(f => f && ({ ...f, type: e.target.value as TipoEvento }))} className="mt-1 w-full h-10 px-3 rounded-xl border border-gray-300 text-sm bg-white enabled:hover:border-gray-400">
                                     {Object.entries(TIPOS_EVENTO).map(([k, v]) => <option key={k} value={k}>{v.label}</option>)}
                                 </select>
                             </label>
                             <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                                 <label className="block">
                                     <span className="text-xs font-semibold text-gray-500">Início *</span>
-                                    <input type="datetime-local" value={form.date} onChange={e => setForm(f => f && ({ ...f, date: e.target.value }))} className="mt-1 w-full h-10 px-3 rounded-xl border border-gray-200 text-sm" />
+                                    <input type="datetime-local" value={form.date} onChange={e => setForm(f => f && ({ ...f, date: e.target.value }))} className="mt-1 w-full h-10 px-3 rounded-xl border border-gray-300 text-sm bg-white enabled:hover:border-gray-400" />
                                 </label>
                                 <label className="block">
                                     <span className="text-xs font-semibold text-gray-500">Término</span>
-                                    <input type="datetime-local" value={form.end_date} onChange={e => setForm(f => f && ({ ...f, end_date: e.target.value }))} className="mt-1 w-full h-10 px-3 rounded-xl border border-gray-200 text-sm" />
+                                    <input type="datetime-local" value={form.end_date} onChange={e => setForm(f => f && ({ ...f, end_date: e.target.value }))} className="mt-1 w-full h-10 px-3 rounded-xl border border-gray-300 text-sm bg-white enabled:hover:border-gray-400" />
                                 </label>
                             </div>
                             <label className="block">
                                 <span className="text-xs font-semibold text-gray-500">Local</span>
                                 <input value={form.location} onChange={e => setForm(f => f && ({ ...f, location: e.target.value }))} placeholder="Ex.: Stand de vendas — Rua…"
-                                    className="mt-1 w-full h-10 px-3 rounded-xl border border-gray-200 text-sm" />
+                                    className="mt-1 w-full h-10 px-3 rounded-xl border border-gray-300 text-sm bg-white enabled:hover:border-gray-400" />
                             </label>
                             <label className="block">
                                 <span className="text-xs font-semibold text-gray-500">Vagas</span>
                                 <input type="number" min={1} value={form.max_capacity} onChange={e => setForm(f => f && ({ ...f, max_capacity: e.target.value }))} placeholder="Em branco = sem limite"
-                                    className="mt-1 w-full h-10 px-3 rounded-xl border border-gray-200 text-sm" />
+                                    className="mt-1 w-full h-10 px-3 rounded-xl border border-gray-300 text-sm bg-white enabled:hover:border-gray-400" />
                             </label>
                             <label className="block">
                                 <span className="text-xs font-semibold text-gray-500">Descrição</span>
-                                <textarea value={form.description} onChange={e => setForm(f => f && ({ ...f, description: e.target.value }))} rows={3} className="mt-1 w-full p-3 rounded-xl border border-gray-200 text-sm" />
+                                <textarea value={form.description} onChange={e => setForm(f => f && ({ ...f, description: e.target.value }))} rows={3} className="mt-1 w-full p-3 rounded-xl border border-gray-300 text-sm bg-white enabled:hover:border-gray-400" />
                             </label>
                             {erroForm && <p className="text-sm text-red-600">{erroForm}</p>}
                         </SheetPanel>

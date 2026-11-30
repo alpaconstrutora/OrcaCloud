@@ -604,7 +604,7 @@ const FinancialRegistryManager: React.FC<FinancialRegistryManagerProps> = ({
                             placeholder="Pesquisar nos registros..."
                             value={searchTerm}
                             onChange={(e) => setSearchTerm(e.target.value)}
-                            className="w-full h-9 pl-9 pr-4 bg-white border border-gray-200 rounded-[6px] text-sm font-medium focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500 outline-none transition-all"
+                            className="w-full h-9 pl-9 pr-4 bg-white border border-gray-300 rounded-[6px] text-sm font-medium focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500 outline-none transition-all enabled:hover:border-gray-400"
                         />
                     </div>
 
@@ -818,7 +818,7 @@ const FinancialRegistryManager: React.FC<FinancialRegistryManagerProps> = ({
                                     value={formData.code || ''}
                                     onChange={(e) => setFormData({ ...formData, code: e.target.value })}
                                     placeholder="Ex: 3.01.02"
-                                    className="mt-1.5 w-full h-9 px-3 bg-white border border-gray-200 rounded-[6px] text-sm font-normal text-gray-700 focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500 outline-none transition-all"
+                                    className="mt-1.5 w-full h-9 px-3 bg-white border border-gray-300 rounded-[6px] text-sm font-normal text-gray-700 focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500 outline-none transition-all enabled:hover:border-gray-400"
                                 />
                             </div>
                         )}
@@ -832,7 +832,7 @@ const FinancialRegistryManager: React.FC<FinancialRegistryManagerProps> = ({
                                 value={formData.name || ''}
                                 onChange={(e) => setFormData({ ...formData, name: e.target.value })}
                                 placeholder={showBankDetails ? 'Ex: Banco Itaú' : 'Ex: Despesas administrativas'}
-                                className="mt-1.5 w-full h-9 px-3 bg-white border border-gray-200 rounded-[6px] text-sm font-normal text-gray-700 focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500 outline-none transition-all"
+                                className="mt-1.5 w-full h-9 px-3 bg-white border border-gray-300 rounded-[6px] text-sm font-normal text-gray-700 focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500 outline-none transition-all enabled:hover:border-gray-400"
                             />
                         </div>
 
@@ -842,7 +842,7 @@ const FinancialRegistryManager: React.FC<FinancialRegistryManagerProps> = ({
                                 <select
                                     value={formData.accounting_nature || ''}
                                     onChange={(e) => setFormData({ ...formData, accounting_nature: (e.target.value || undefined) as 'CREDORA' | 'DEVEDORA' | undefined })}
-                                    className="mt-1.5 w-full h-9 px-3 bg-white border border-gray-200 rounded-[6px] text-sm font-normal text-gray-700 focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500 outline-none transition-all"
+                                    className="mt-1.5 w-full h-9 px-3 bg-white border border-gray-300 rounded-[6px] text-sm font-normal text-gray-700 focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500 outline-none transition-all enabled:hover:border-gray-400"
                                 >
                                     <option value="">Selecione…</option>
                                     <option value="CREDORA">Credora</option>
@@ -859,7 +859,7 @@ const FinancialRegistryManager: React.FC<FinancialRegistryManagerProps> = ({
                                     onChange={(e) => setFormData({ ...formData, description: e.target.value })}
                                     placeholder="Opcional..."
                                     rows={3}
-                                    className="mt-1.5 w-full px-3 py-2 bg-white border border-gray-200 rounded-[6px] text-sm font-normal text-gray-700 focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500 outline-none transition-all resize-none"
+                                    className="mt-1.5 w-full px-3 py-2 bg-white border border-gray-300 rounded-[6px] text-sm font-normal text-gray-700 focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500 outline-none transition-all resize-none enabled:hover:border-gray-400"
                                 />
                             </div>
                         )}
@@ -873,7 +873,7 @@ const FinancialRegistryManager: React.FC<FinancialRegistryManagerProps> = ({
                                         value={formData.bank || ''}
                                         onChange={(e) => setFormData({ ...formData, bank: e.target.value })}
                                         placeholder="Ex: Itaú, 341..."
-                                        className="mt-1.5 w-full h-9 px-3 bg-white border border-gray-200 rounded-[6px] text-sm font-normal text-gray-700 focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500 outline-none transition-all"
+                                        className="mt-1.5 w-full h-9 px-3 bg-white border border-gray-300 rounded-[6px] text-sm font-normal text-gray-700 focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500 outline-none transition-all enabled:hover:border-gray-400"
                                     />
                                 </div>
                                 {organizations && organizations.length > 0 && (
@@ -887,7 +887,7 @@ const FinancialRegistryManager: React.FC<FinancialRegistryManagerProps> = ({
                                                 organization_id: e.target.value,
                                                 ...(empresaOptions ? { empresa_id: empresaSugerida(e.target.value) } : {}),
                                             })}
-                                            className="mt-1.5 w-full h-9 px-3 bg-white border border-gray-200 rounded-[6px] text-sm font-normal text-gray-700 focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500 outline-none transition-all"
+                                            className="mt-1.5 w-full h-9 px-3 bg-white border border-gray-300 rounded-[6px] text-sm font-normal text-gray-700 focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500 outline-none transition-all enabled:hover:border-gray-400"
                                         >
                                             <option value="">Selecione uma organização…</option>
                                             {organizations.map(org => (
@@ -915,7 +915,7 @@ const FinancialRegistryManager: React.FC<FinancialRegistryManagerProps> = ({
                                                     id="conta-pagamento-empresa"
                                                     value={formData.empresa_id || ''}
                                                     onChange={(e) => setFormData({ ...formData, empresa_id: e.target.value || null })}
-                                                    className="mt-1.5 w-full h-9 px-3 bg-white border border-gray-200 rounded-[6px] text-sm font-normal text-gray-700 focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500 outline-none transition-all"
+                                                    className="mt-1.5 w-full h-9 px-3 bg-white border border-gray-300 rounded-[6px] text-sm font-normal text-gray-700 focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500 outline-none transition-all enabled:hover:border-gray-400"
                                                 >
                                                     <option value="">Nenhuma</option>
                                                     {empresas.map(e => <option key={e.id} value={e.id}>{e.name}</option>)}
@@ -932,7 +932,7 @@ const FinancialRegistryManager: React.FC<FinancialRegistryManagerProps> = ({
                                             value={formData.branch || ''}
                                             onChange={(e) => setFormData({ ...formData, branch: e.target.value })}
                                             placeholder="0001"
-                                            className="mt-1.5 w-full h-9 px-3 bg-white border border-gray-200 rounded-[6px] text-sm font-normal text-gray-700 focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500 outline-none transition-all"
+                                            className="mt-1.5 w-full h-9 px-3 bg-white border border-gray-300 rounded-[6px] text-sm font-normal text-gray-700 focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500 outline-none transition-all enabled:hover:border-gray-400"
                                         />
                                     </div>
                                     <div>
@@ -942,7 +942,7 @@ const FinancialRegistryManager: React.FC<FinancialRegistryManagerProps> = ({
                                             value={formData.account_number || ''}
                                             onChange={(e) => setFormData({ ...formData, account_number: e.target.value })}
                                             placeholder="12345-6"
-                                            className="mt-1.5 w-full h-9 px-3 bg-white border border-gray-200 rounded-[6px] text-sm font-normal text-gray-700 focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500 outline-none transition-all"
+                                            className="mt-1.5 w-full h-9 px-3 bg-white border border-gray-300 rounded-[6px] text-sm font-normal text-gray-700 focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500 outline-none transition-all enabled:hover:border-gray-400"
                                         />
                                     </div>
                                 </div>
@@ -962,7 +962,7 @@ const FinancialRegistryManager: React.FC<FinancialRegistryManagerProps> = ({
                                                     aria-label="Tipo da chave PIX"
                                                     value={formData.pix_tipo || ''}
                                                     onChange={(e) => setFormData({ ...formData, pix_tipo: (e.target.value || null) as PaymentAccountPixTipo })}
-                                                    className="w-full h-9 px-3 bg-white border border-gray-200 rounded-[6px] text-sm font-normal text-gray-700 focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500 outline-none transition-all"
+                                                    className="w-full h-9 px-3 bg-white border border-gray-300 rounded-[6px] text-sm font-normal text-gray-700 focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500 outline-none transition-all enabled:hover:border-gray-400"
                                                 >
                                                     <option value="">Sem chave</option>
                                                     {TIPOS_CHAVE_PIX.map(t => <option key={t.value} value={t.value}>{t.label}</option>)}
@@ -975,7 +975,7 @@ const FinancialRegistryManager: React.FC<FinancialRegistryManagerProps> = ({
                                                     disabled={!formData.pix_tipo}
                                                     title={!formData.pix_tipo ? 'Escolha o tipo da chave primeiro.' : undefined}
                                                     placeholder={formData.pix_tipo ? 'Chave PIX' : 'Escolha o tipo'}
-                                                    className="w-full h-9 px-3 bg-white border border-gray-200 rounded-[6px] text-sm font-normal text-gray-700 focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500 outline-none transition-all disabled:bg-gray-50 disabled:cursor-not-allowed"
+                                                    className="w-full h-9 px-3 bg-white border border-gray-300 rounded-[6px] text-sm font-normal text-gray-700 focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500 outline-none transition-all disabled:bg-gray-50 disabled:cursor-not-allowed enabled:hover:border-gray-400"
                                                 />
                                             </div>
                                             {v && !v.ok && <p className="mt-1 text-xs text-red-600">{v.motivo}</p>}

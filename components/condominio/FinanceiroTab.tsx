@@ -238,7 +238,7 @@ export const TabelaDespesas: React.FC<{
                                     if (e.key === 'Enter') salvar(d);
                                     if (e.key === 'Escape') setEditando(null);
                                 }}
-                                className="flex-1 h-8 px-2 bg-white border border-gray-200 rounded-[6px] text-sm font-normal focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500 outline-none"
+                                className="flex-1 h-8 px-2 bg-white border border-gray-300 rounded-[6px] text-sm font-normal focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500 outline-none enabled:hover:border-gray-400"
                             />
                             <button
                                 onClick={() => salvar(d)}
@@ -1410,7 +1410,7 @@ const FinanceiroTab: React.FC<Props> = ({ empreendimento, onAbrirRateio }) => {
                         type="month"
                         value={competenciaFiltro}
                         onChange={e => setCompetenciaFiltro(e.target.value)}
-                        className="h-9 px-3 bg-gray-50 border border-gray-200 rounded-[6px] text-sm font-medium focus:outline-none focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500 transition-all"
+                        className="h-9 px-3 bg-white border border-gray-300 rounded-[6px] text-sm font-medium focus:outline-none focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500 transition-all enabled:hover:border-gray-400"
                     />
                     {subAba === 'rateios' && competenciaFiltro && (
                         <button
@@ -1437,7 +1437,7 @@ const FinanceiroTab: React.FC<Props> = ({ empreendimento, onAbrirRateio }) => {
                                     : 'Buscar por código, documento, descrição, fornecedor, origem ou centro de custo...'}
                                 value={searchTerm}
                                 onChange={e => setSearchTerm(e.target.value)}
-                                className="w-full h-9 pl-9 pr-4 bg-white border border-gray-200 rounded-[6px] text-sm font-medium focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500 outline-none transition-all"
+                                className="w-full h-9 pl-9 pr-4 bg-white border border-gray-300 rounded-[6px] text-sm font-medium focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500 outline-none transition-all enabled:hover:border-gray-400"
                             />
                         </div>
                         <button
@@ -1833,7 +1833,7 @@ const FinanceiroTab: React.FC<Props> = ({ empreendimento, onAbrirRateio }) => {
                                         // agosto — sem nada na tela indicando a
                                         // troca. Mesmo motivo do critério, abaixo.
                                         onChange={e => { setForm(f => ({ ...f, competencia: `${e.target.value}-01` })); setPrevia(null); }}
-                                        className="w-full h-9 px-3 bg-white border border-gray-200 rounded-[6px] text-sm font-normal focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500 outline-none"
+                                        className="w-full h-9 px-3 bg-white border border-gray-300 rounded-[6px] text-sm font-normal focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500 outline-none enabled:hover:border-gray-400"
                                     />
                                 </div>
 
@@ -1846,7 +1846,7 @@ const FinanceiroTab: React.FC<Props> = ({ empreendimento, onAbrirRateio }) => {
                                         // prévia calculada como ordinária não pode
                                         // ser salva como extraordinária.
                                         onChange={e => { setForm(f => ({ ...f, tipo: e.target.value as TipoRateio })); setPrevia(null); }}
-                                        className="w-full h-9 px-3 bg-white border border-gray-200 rounded-[6px] text-sm font-normal focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500 outline-none"
+                                        className="w-full h-9 px-3 bg-white border border-gray-300 rounded-[6px] text-sm font-normal focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500 outline-none enabled:hover:border-gray-400"
                                     >
                                         <option value="ORDINARIO">Ordinário</option>
                                         <option value="EXTRAORDINARIO">Extraordinário</option>
@@ -1863,7 +1863,7 @@ const FinanceiroTab: React.FC<Props> = ({ empreendimento, onAbrirRateio }) => {
                                     <select
                                         value={form.criterio}
                                         onChange={e => { setForm(f => ({ ...f, criterio: e.target.value as CriterioRateio })); setPrevia(null); }}
-                                        className="w-full h-9 px-3 bg-white border border-gray-200 rounded-[6px] text-sm font-normal focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500 outline-none"
+                                        className="w-full h-9 px-3 bg-white border border-gray-300 rounded-[6px] text-sm font-normal focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500 outline-none enabled:hover:border-gray-400"
                                     >
                                         {(Object.keys(CRITERIO_LABEL) as CriterioRateio[]).map(c => (
                                             <option key={c} value={c}>{CRITERIO_LABEL[c]}</option>
@@ -1880,7 +1880,7 @@ const FinanceiroTab: React.FC<Props> = ({ empreendimento, onAbrirRateio }) => {
                                             value={form.valorFixo}
                                             onChange={e => setForm(f => ({ ...f, valorFixo: e.target.value }))}
                                             placeholder="0,00"
-                                            className="w-full h-9 px-3 bg-white border border-gray-200 rounded-[6px] text-sm font-normal focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500 outline-none"
+                                            className="w-full h-9 px-3 bg-white border border-gray-300 rounded-[6px] text-sm font-normal focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500 outline-none enabled:hover:border-gray-400"
                                         />
                                         <p className="text-xs text-gray-400">
                                             No valor fixo o total arrecadado é consequência, e pode não bater com a despesa.
@@ -2120,7 +2120,7 @@ const FinanceiroTab: React.FC<Props> = ({ empreendimento, onAbrirRateio }) => {
                                         type="date"
                                         value={vencimento}
                                         onChange={e => setVencimento(e.target.value)}
-                                        className="w-full h-9 px-3 bg-white border border-gray-200 rounded-[6px] text-sm font-normal focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500 outline-none"
+                                        className="w-full h-9 px-3 bg-white border border-gray-300 rounded-[6px] text-sm font-normal focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500 outline-none enabled:hover:border-gray-400"
                                     />
                                     <p className="text-xs text-gray-400">Mesma data para todas as cotas desta competência.</p>
                                 </div>
@@ -2129,7 +2129,7 @@ const FinanceiroTab: React.FC<Props> = ({ empreendimento, onAbrirRateio }) => {
                                     <select
                                         value={pagador}
                                         onChange={e => trocarPagador(e.target.value as PagadorDaCota)}
-                                        className="w-full h-9 px-3 bg-white border border-gray-200 rounded-[6px] text-sm font-normal focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500 outline-none"
+                                        className="w-full h-9 px-3 bg-white border border-gray-300 rounded-[6px] text-sm font-normal focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500 outline-none enabled:hover:border-gray-400"
                                     >
                                         <option value="RESPONSAVEL">Responsável financeiro</option>
                                         <option value="PROPRIETARIO">Proprietário</option>

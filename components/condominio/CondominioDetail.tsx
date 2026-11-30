@@ -425,7 +425,7 @@ const CondominioDetail: React.FC<Props> = ({ empreendimento, abaInicial, onBack,
                                 type="text"
                                 value={ficha.condominio_razao_social}
                                 onChange={ev => setFicha(f => ({ ...f, condominio_razao_social: ev.target.value }))}
-                                className="mt-1 w-full h-9 px-3 bg-white border border-gray-200 rounded-[6px] text-sm font-normal focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500 outline-none"
+                                className="mt-1 w-full h-9 px-3 bg-white border border-gray-300 rounded-[6px] text-sm font-normal focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500 outline-none enabled:hover:border-gray-400"
                             />
                         </div>
                         <div>
@@ -435,7 +435,7 @@ const CondominioDetail: React.FC<Props> = ({ empreendimento, abaInicial, onBack,
                                 value={ficha.condominio_cnpj}
                                 onChange={ev => setFicha(f => ({ ...f, condominio_cnpj: ev.target.value }))}
                                 placeholder="00.000.000/0001-00"
-                                className="mt-1 w-full h-9 px-3 bg-white border border-gray-200 rounded-[6px] text-sm font-normal focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500 outline-none"
+                                className="mt-1 w-full h-9 px-3 bg-white border border-gray-300 rounded-[6px] text-sm font-normal focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500 outline-none enabled:hover:border-gray-400"
                             />
                             {e.spe_cnpj && (
                                 <p className="text-xs text-gray-400 mt-1">SPE incorporadora: {e.spe_cnpj}</p>
@@ -447,7 +447,7 @@ const CondominioDetail: React.FC<Props> = ({ empreendimento, abaInicial, onBack,
                                 type="date"
                                 value={ficha.condominio_instalado_em?.slice(0, 10) || ''}
                                 onChange={ev => setFicha(f => ({ ...f, condominio_instalado_em: ev.target.value }))}
-                                className="mt-1 w-full h-9 px-3 bg-white border border-gray-200 rounded-[6px] text-sm font-normal focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500 outline-none"
+                                className="mt-1 w-full h-9 px-3 bg-white border border-gray-300 rounded-[6px] text-sm font-normal focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500 outline-none enabled:hover:border-gray-400"
                             />
                         </div>
                         <div>
@@ -461,7 +461,7 @@ const CondominioDetail: React.FC<Props> = ({ empreendimento, abaInicial, onBack,
                                     title="Selecionar Síndico"
                                     placeholder="Não definido"
                                     disabled={!ehDaDona}
-                                    triggerClassName="w-full h-9 bg-white border border-gray-200 rounded-[6px] text-sm font-normal focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500 outline-none"
+                                    triggerClassName="w-full h-9 bg-white border border-gray-300 rounded-[6px] text-sm font-normal focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500 outline-none enabled:hover:border-gray-400"
                                 />
                             </div>
                             {!ehDaDona && <p className="text-xs text-gray-500 mt-1">{MOTIVO_SO_DONA}</p>}
@@ -474,7 +474,7 @@ const CondominioDetail: React.FC<Props> = ({ empreendimento, abaInicial, onBack,
                                 onChange={ev => setFicha(f => ({ ...f, sindico_mandato_inicio: ev.target.value }))}
                                 disabled={!ehDaDona}
                                 title={!ehDaDona ? MOTIVO_SO_DONA : undefined}
-                                className="mt-1 w-full h-9 px-3 bg-white border border-gray-200 rounded-[6px] text-sm font-normal text-gray-900 disabled:bg-gray-50 disabled:cursor-not-allowed focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500 outline-none"
+                                className="mt-1 w-full h-9 px-3 bg-white border border-gray-300 rounded-[6px] text-sm font-normal text-gray-900 disabled:bg-gray-50 disabled:cursor-not-allowed focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500 outline-none enabled:hover:border-gray-400"
                             />
                         </div>
                         <div>
@@ -485,7 +485,7 @@ const CondominioDetail: React.FC<Props> = ({ empreendimento, abaInicial, onBack,
                                 onChange={ev => setFicha(f => ({ ...f, sindico_mandato_fim: ev.target.value }))}
                                 disabled={!ehDaDona}
                                 title={!ehDaDona ? MOTIVO_SO_DONA : undefined}
-                                className="mt-1 w-full h-9 px-3 bg-white border border-gray-200 rounded-[6px] text-sm font-normal text-gray-900 disabled:bg-gray-50 disabled:cursor-not-allowed focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500 outline-none"
+                                className="mt-1 w-full h-9 px-3 bg-white border border-gray-300 rounded-[6px] text-sm font-normal text-gray-900 disabled:bg-gray-50 disabled:cursor-not-allowed focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500 outline-none enabled:hover:border-gray-400"
                             />
                             {mandatoVencido && (
                                 <p className="text-xs text-red-600 mt-1">
@@ -606,7 +606,7 @@ const CondominioDetail: React.FC<Props> = ({ empreendimento, abaInicial, onBack,
                                     value={ficha.condominio_payment_account_id}
                                     disabled={!e.condominio_org_id}
                                     onChange={ev => setFicha(f => ({ ...f, condominio_payment_account_id: ev.target.value }))}
-                                    className="mt-1 w-full h-9 px-3 bg-white border border-gray-200 rounded-[6px] text-sm font-normal text-gray-900 focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500 outline-none disabled:bg-gray-50 disabled:cursor-not-allowed"
+                                    className="mt-1 w-full h-9 px-3 bg-white border border-gray-300 rounded-[6px] text-sm font-normal text-gray-900 focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500 outline-none disabled:bg-gray-50 disabled:cursor-not-allowed enabled:hover:border-gray-400"
                                 >
                                     <option value="">Nenhuma</option>
                                     {gruposDeContas(contas, minhasOrgs, ficha.condominio_payment_account_id).map(g => (
@@ -636,7 +636,7 @@ const CondominioDetail: React.FC<Props> = ({ empreendimento, abaInicial, onBack,
                                     value={ficha.cobranca_multa_percent}
                                     onChange={ev => setFicha(f => ({ ...f, cobranca_multa_percent: ev.target.value }))}
                                     placeholder="2"
-                                    className="mt-1 w-full h-9 px-3 bg-white border border-gray-200 rounded-[6px] text-sm font-normal focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500 outline-none"
+                                    className="mt-1 w-full h-9 px-3 bg-white border border-gray-300 rounded-[6px] text-sm font-normal focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500 outline-none enabled:hover:border-gray-400"
                                 />
                             </div>
                             <div>
@@ -646,7 +646,7 @@ const CondominioDetail: React.FC<Props> = ({ empreendimento, abaInicial, onBack,
                                     value={ficha.cobranca_juros_mes_percent}
                                     onChange={ev => setFicha(f => ({ ...f, cobranca_juros_mes_percent: ev.target.value }))}
                                     placeholder="1"
-                                    className="mt-1 w-full h-9 px-3 bg-white border border-gray-200 rounded-[6px] text-sm font-normal focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500 outline-none"
+                                    className="mt-1 w-full h-9 px-3 bg-white border border-gray-300 rounded-[6px] text-sm font-normal focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500 outline-none enabled:hover:border-gray-400"
                                 />
                             </div>
                         </div>

@@ -345,7 +345,7 @@ const LaborEmployeeList: React.FC<LaborEmployeeListProps> = ({ employees, organi
                                 placeholder="Buscar colaborador..."
                                 value={search}
                                 onChange={e => setSearch(e.target.value)}
-                                className="w-full h-9 pl-9 pr-4 bg-white border border-gray-200 rounded-[6px] text-sm font-medium focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500 outline-none transition-all"
+                                className="w-full h-9 pl-9 pr-4 bg-white border border-gray-300 rounded-[6px] text-sm font-medium focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500 outline-none transition-all enabled:hover:border-gray-400"
                             />
                         </div>
 
@@ -353,7 +353,7 @@ const LaborEmployeeList: React.FC<LaborEmployeeListProps> = ({ employees, organi
                             <select
                                 value={filterStatus}
                                 onChange={e => setFilterStatus(e.target.value as any)}
-                                className="h-9 px-3 rounded-[6px] text-sm font-medium bg-gray-100 text-gray-600 outline-none border border-transparent"
+                                className="h-9 px-3 rounded-[6px] text-sm font-medium bg-white text-gray-600 outline-none border border-gray-300 enabled:hover:border-gray-400"
                             >
                                 <option value="ATIVO">Ativo</option>
                                 <option value="INATIVO">Inativo</option>
@@ -363,7 +363,7 @@ const LaborEmployeeList: React.FC<LaborEmployeeListProps> = ({ employees, organi
                             <select
                                 value={filterContract}
                                 onChange={e => setFilterContract(e.target.value as any)}
-                                className="h-9 px-3 rounded-[6px] text-sm font-medium bg-gray-100 text-gray-600 outline-none border border-transparent"
+                                className="h-9 px-3 rounded-[6px] text-sm font-medium bg-white text-gray-600 outline-none border border-gray-300 enabled:hover:border-gray-400"
                             >
                                 <option value="ALL">Todos os vínculos</option>
                                 {Object.entries(CONTRACT_LABELS).map(([k, v]) => <option key={k} value={k}>{v}</option>)}

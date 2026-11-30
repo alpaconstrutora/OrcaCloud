@@ -196,9 +196,9 @@ const FORM_VAZIO: FormDoRisco = {
     category: 'outro', description: '', causa: '', consequencia: '', probability: 3, impact: 3, tendencia: null,
     mitigation: '', contingencia: '', owner: '', prazo: '', status: 'aberto',
 };
-const AREA = 'w-full px-3 py-2 bg-white border border-gray-200 rounded-[6px] text-sm focus:outline-none focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500 resize-none';
+const AREA = 'w-full px-3 py-2 bg-white border border-gray-300 rounded-[6px] text-sm focus:outline-none focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500 resize-none enabled:hover:border-gray-400';
 
-const CAMPO = 'w-full h-9 px-3 bg-white border border-gray-200 rounded-[6px] text-sm focus:outline-none focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500';
+const CAMPO = 'w-full h-9 px-3 bg-white border border-gray-300 rounded-[6px] text-sm focus:outline-none focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500 enabled:hover:border-gray-400';
 
 function RiscoSheet({ risco, study, proximaOrdem, onClose, onSalvo }: {
     risco: ImovibRisk | 'novo' | null;

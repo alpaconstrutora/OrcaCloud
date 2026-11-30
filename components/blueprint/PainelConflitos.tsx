@@ -121,7 +121,7 @@ export default function PainelConflitos({
       <div className="mt-1 rounded-md border border-slate-200 bg-white p-2" data-testid="form-aceite" onClick={(e) => e.stopPropagation()}>
         <label className="block text-[10px] font-medium text-slate-600">
           Por que este conflito é aceito?
-          <textarea value={justificativa} onChange={(e) => setJustificativa(e.target.value)} rows={2} aria-label="Justificativa do aceite" placeholder="Ex.: o pilar será removido na etapa 2; o shaft fica provisório" className="mt-1 w-full rounded-[6px] border border-slate-300 px-2 py-1 text-[11px] text-slate-800" />
+          <textarea value={justificativa} onChange={(e) => setJustificativa(e.target.value)} rows={2} aria-label="Justificativa do aceite" placeholder="Ex.: o pilar será removido na etapa 2; o shaft fica provisório" className="mt-1 w-full rounded-[6px] border border-gray-300 px-2 py-1 text-[11px] text-slate-800 bg-white enabled:hover:border-gray-400" />
         </label>
         {erroDoAceite && <p className="mt-1 text-[10px] text-red-700" data-testid="erro-do-aceite">{erroDoAceite}</p>}
         <div className="mt-1 flex gap-2">
@@ -333,7 +333,7 @@ export default function PainelConflitos({
       {model.levels.length > 1 && (
         <label className="flex items-center gap-1">
           Pavimento
-          <select value={nivelFiltro} onChange={(e) => setNivelFiltro(e.target.value)} aria-label="Filtrar conflitos por pavimento" className="rounded border border-slate-200 px-1 py-0.5 text-[11px]">
+          <select value={nivelFiltro} onChange={(e) => setNivelFiltro(e.target.value)} aria-label="Filtrar conflitos por pavimento" className="rounded border border-gray-300 px-1 py-0.5 text-[11px] bg-white enabled:hover:border-gray-400">
             <option value="">Todos ({todosAbertos.length})</option>
             {model.levels.map((l) => (
               <option key={l.id} value={l.id}>

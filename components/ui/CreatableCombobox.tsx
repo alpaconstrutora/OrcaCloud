@@ -64,9 +64,9 @@ export interface CreatableComboboxProps<T extends { id: string; name: string }> 
 }
 
 const INPUT_PADRAO =
-    'w-full h-9 pl-3 pr-8 bg-gray-50 border border-gray-100 rounded-[6px] text-sm font-normal text-gray-900 ' +
-    'focus:bg-white focus:border-blue-500 focus:ring-2 focus:ring-blue-500/20 outline-none transition-all ' +
-    'disabled:opacity-60 disabled:cursor-not-allowed';
+    'w-full h-9 pl-3 pr-8 bg-white border border-gray-300 enabled:hover:border-gray-400 rounded-[6px] text-sm font-normal text-gray-900 ' +
+    'focus:border-blue-500 focus:ring-2 focus:ring-blue-500/20 outline-none transition-all ' +
+    'disabled:bg-gray-50 disabled:cursor-not-allowed';
 
 export function CreatableCombobox<T extends { id: string; name: string }>({
     value, selectedId, options, onSelect, onTextChange, onCreate, getHint, placeholder,

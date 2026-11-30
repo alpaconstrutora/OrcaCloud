@@ -313,7 +313,7 @@ const NegotiationHub: React.FC<NegotiationHubProps> = ({ order, currentUserEmail
                                     type="date"
                                     value={proposedDate}
                                     onChange={(e) => setProposedDate(e.target.value)}
-                                    className={`w-full bg-gray-50 border border-gray-100 rounded-[6px] px-4 h-9 text-sm font-bold outline-none focus:ring-2 ${A.ring}`}
+                                    className={`w-full bg-white border border-gray-300 rounded-[6px] px-4 h-9 text-sm font-bold outline-none focus:ring-2 ${A.ring} enabled:hover:border-gray-400`}
                                 />
                             </div>
                             <div>
@@ -321,7 +321,7 @@ const NegotiationHub: React.FC<NegotiationHubProps> = ({ order, currentUserEmail
                                 <select
                                     value={proposedPaymentMethod}
                                     onChange={(e) => setProposedPaymentMethod(e.target.value)}
-                                    className={`w-full bg-gray-50 border border-gray-100 rounded-[6px] px-4 h-9 text-sm font-bold outline-none focus:ring-2 ${A.ring}`}
+                                    className={`w-full bg-white border border-gray-300 rounded-[6px] px-4 h-9 text-sm font-bold outline-none focus:ring-2 ${A.ring} enabled:hover:border-gray-400`}
                                 >
                                     <option value="Boleto">Boleto</option>
                                     <option value="PIX">PIX</option>
@@ -337,7 +337,7 @@ const NegotiationHub: React.FC<NegotiationHubProps> = ({ order, currentUserEmail
                                 <select
                                     value={proposedTermType}
                                     onChange={(e) => setProposedTermType(e.target.value as any)}
-                                    className={`w-full bg-gray-50 border border-gray-100 rounded-[6px] px-4 h-9 text-sm font-bold outline-none focus:ring-2 ${A.ring}`}
+                                    className={`w-full bg-white border border-gray-300 rounded-[6px] px-4 h-9 text-sm font-bold outline-none focus:ring-2 ${A.ring} enabled:hover:border-gray-400`}
                                 >
                                     <option value="Vista">À Vista</option>
                                     <option value="Parcelado">Parcelado</option>
@@ -349,7 +349,7 @@ const NegotiationHub: React.FC<NegotiationHubProps> = ({ order, currentUserEmail
                                     type="number"
                                     value={proposedDays}
                                     onChange={(e) => setProposedDays(parseInt(e.target.value) || 0)}
-                                    className={`w-full bg-gray-50 border border-gray-100 rounded-[6px] px-4 h-9 text-sm font-bold outline-none focus:ring-2 ${A.ring}`}
+                                    className={`w-full bg-white border border-gray-300 rounded-[6px] px-4 h-9 text-sm font-bold outline-none focus:ring-2 ${A.ring} enabled:hover:border-gray-400`}
                                 />
                             </div>
                         </div>
@@ -361,7 +361,7 @@ const NegotiationHub: React.FC<NegotiationHubProps> = ({ order, currentUserEmail
                                     type="number"
                                     value={proposedInstallments}
                                     onChange={(e) => setProposedInstallments(parseInt(e.target.value) || 1)}
-                                    className={`w-full bg-gray-50 border border-gray-100 rounded-[6px] px-4 h-9 text-sm font-bold outline-none focus:ring-2 ${A.ring}`}
+                                    className={`w-full bg-white border border-gray-300 rounded-[6px] px-4 h-9 text-sm font-bold outline-none focus:ring-2 ${A.ring} enabled:hover:border-gray-400`}
                                 />
                             </div>
                         )}
@@ -378,7 +378,7 @@ const NegotiationHub: React.FC<NegotiationHubProps> = ({ order, currentUserEmail
                                                 type="number"
                                                 value={unitarioEfetivoDoItem(item)}
                                                 onChange={(e) => handlePriceChange(idx, parseFloat(e.target.value) || 0)}
-                                                className={`w-full bg-white border border-gray-100 rounded-[6px] pl-8 pr-3 h-9 text-form-input font-black outline-none focus:ring-2 ${A.ring}`}
+                                                className={`w-full bg-white border border-gray-300 rounded-[6px] pl-8 pr-3 h-9 text-form-input font-black outline-none focus:ring-2 ${A.ring} enabled:hover:border-gray-400`}
                                             />
                                         </div>
                                         {temCotacao(item) && (
@@ -401,7 +401,7 @@ const NegotiationHub: React.FC<NegotiationHubProps> = ({ order, currentUserEmail
                                 placeholder="Mensagem opcional..."
                                 value={message}
                                 onChange={(e) => setMessage(e.target.value)}
-                                className={`w-full bg-gray-50 border border-gray-100 rounded-xl px-4 py-3 text-form-input font-medium outline-none focus:ring-2 resize-none h-20 mb-4 ${A.ring}`}
+                                className={`w-full bg-white border border-gray-300 rounded-xl px-4 py-3 text-form-input font-medium outline-none focus:ring-2 resize-none h-20 mb-4 ${A.ring} enabled:hover:border-gray-400`}
                             />
 
                             <button

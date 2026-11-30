@@ -67,7 +67,7 @@ const PortalQuotations: React.FC<Props> = ({ quotations, loading, onRespond }) =
                                     value={search}
                                     onChange={e => setSearch(e.target.value)}
                                     placeholder="Buscar cotação"
-                                    className="h-8 w-52 pl-8 pr-3 rounded-[8px] border border-[#ECECEF] bg-white text-[13px] text-[#1F2430] placeholder:text-[#A0A4AD] outline-none focus:border-[#E1553C] transition-colors"
+                                    className="h-8 w-52 pl-8 pr-3 rounded-[8px] border border-[#ECECEF] bg-white text-[13px] text-[#1F2430] placeholder:text-[#A0A4AD] outline-none focus:border-[#E1553C] transition-colors border-gray-300 enabled:hover:border-gray-400"
                                 />
                             </div>
                             <div className="flex items-center gap-1 bg-[#F6F6F8] p-1 rounded-[8px]">
@@ -100,7 +100,7 @@ const PortalQuotations: React.FC<Props> = ({ quotations, loading, onRespond }) =
                             value={search}
                             onChange={e => setSearch(e.target.value)}
                             placeholder="Buscar cotação"
-                            className="h-9 w-full pl-8 pr-3 rounded-[8px] border border-[#ECECEF] bg-white text-[13px] outline-none focus:border-[#E1553C]"
+                            className="h-9 w-full pl-8 pr-3 rounded-[8px] border border-[#ECECEF] bg-white text-[13px] outline-none focus:border-[#E1553C] border-gray-300 enabled:hover:border-gray-400"
                         />
                     </div>
                     <div className="flex items-center gap-1 overflow-x-auto scrollbar-hide">

@@ -139,14 +139,14 @@ export default function PainelGrafoEspacial({ grafo, nomeDoPavimento, onSelecion
       <div className="rounded-[6px] border border-slate-200 px-3 py-2" data-testid="percurso-entre">
         <p className="text-xs font-medium text-slate-700">Percurso entre dois ambientes</p>
         <div className="mt-1 flex flex-wrap items-center gap-2 text-xs">
-          <select value={de} onChange={(e) => setDe(e.target.value)} aria-label="Percurso: de" className="h-8 rounded-[6px] border border-slate-300 bg-white px-2 text-xs">
+          <select value={de} onChange={(e) => setDe(e.target.value)} aria-label="Percurso: de" className="h-8 rounded-[6px] border border-gray-300 bg-white px-2 text-xs enabled:hover:border-gray-400">
             <option value="">De…</option>
             {grafo.nos.map((n) => (
               <option key={n.spaceId} value={n.spaceId}>{n.rotulo}</option>
             ))}
           </select>
           <span className="text-slate-400">→</span>
-          <select value={para} onChange={(e) => setPara(e.target.value)} aria-label="Percurso: para" className="h-8 rounded-[6px] border border-slate-300 bg-white px-2 text-xs">
+          <select value={para} onChange={(e) => setPara(e.target.value)} aria-label="Percurso: para" className="h-8 rounded-[6px] border border-gray-300 bg-white px-2 text-xs enabled:hover:border-gray-400">
             <option value="EXTERIOR">exterior (saída)</option>
             {grafo.nos.map((n) => (
               <option key={n.spaceId} value={n.spaceId}>{n.rotulo}</option>

@@ -37,8 +37,8 @@ import {
  * (REGRA #5, item 5). CC e Plano de Contas são carregados dessa organização.
  */
 
-const INPUT = 'w-full px-3 h-9 bg-gray-50 border border-gray-100 rounded-[6px] text-sm font-normal text-gray-900 focus:bg-white focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500 outline-none transition-all disabled:opacity-60';
-const CELL_INPUT = 'w-full h-8 px-2 bg-gray-50 border border-gray-100 rounded-[6px] text-sm font-normal text-gray-900 focus:bg-white focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500 outline-none transition-all disabled:opacity-60';
+const INPUT = 'w-full px-3 h-9 bg-white border border-gray-300 rounded-[6px] text-sm font-normal text-gray-900 focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500 outline-none transition-all disabled:opacity-60 enabled:hover:border-gray-400';
+const CELL_INPUT = 'w-full h-8 px-2 bg-white border border-gray-300 rounded-[6px] text-sm font-normal text-gray-900 focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500 outline-none transition-all disabled:opacity-60 enabled:hover:border-gray-400';
 const LABEL = 'text-xs font-semibold text-slate-500';
 
 // Grade de EDIÇÃO: nenhuma coluna ordena pelo cabeçalho (§6.3, exceção
@@ -283,7 +283,7 @@ const SolicitacaoCompraForm: React.FC<Props> = ({ editingId, initialDraft, orige
                     <div className="grid grid-cols-1 md:grid-cols-3 gap-x-6 gap-y-4">
                         <div className="space-y-1.5">
                             <label htmlFor="sc-obra" className={LABEL}>Obra</label>
-                            <select id="sc-obra" className={INPUT} value={draft.projectId} disabled={!!bloqueio}
+                            <select id="sc-obra" className={`${INPUT} disabled:bg-gray-50`} value={draft.projectId} disabled={!!bloqueio}
                                 onChange={e => trocarObra(e.target.value)}>
                                 <option value="">Selecione a obra...</option>
                                 {obras.filter(o => o.id).map(o => <option key={o.id} value={o.id}>{o.name}</option>)}
@@ -293,12 +293,12 @@ const SolicitacaoCompraForm: React.FC<Props> = ({ editingId, initialDraft, orige
                         </div>
                         <div className="space-y-1.5">
                             <label htmlFor="sc-necessidade" className={LABEL}>Necessidade</label>
-                            <input id="sc-necessidade" type="date" className={INPUT} value={draft.needDate ?? ''} disabled={!!bloqueio}
+                            <input id="sc-necessidade" type="date" className={`${INPUT} disabled:bg-gray-50`} value={draft.needDate ?? ''} disabled={!!bloqueio}
                                 max="9999-12-31" onChange={e => set('needDate', e.target.value)} />
                         </div>
                         <div className="space-y-1.5">
                             <label htmlFor="sc-prioridade" className={LABEL}>Prioridade</label>
-                            <select id="sc-prioridade" className={INPUT} value={draft.priority} disabled={!!bloqueio}
+                            <select id="sc-prioridade" className={`${INPUT} disabled:bg-gray-50`} value={draft.priority} disabled={!!bloqueio}
                                 onChange={e => set('priority', e.target.value as PurchaseRequestDraft['priority'])}>
                                 <option value="normal">Normal</option>
                                 <option value="urgente">Urgente</option>
@@ -306,14 +306,14 @@ const SolicitacaoCompraForm: React.FC<Props> = ({ editingId, initialDraft, orige
                         </div>
                         <div className="space-y-1.5 md:col-span-3">
                             <label htmlFor="sc-titulo" className={LABEL}>Título</label>
-                            <input id="sc-titulo" className={INPUT} value={draft.title} disabled={!!bloqueio}
+                            <input id="sc-titulo" className={`${INPUT} disabled:bg-gray-50`} value={draft.title} disabled={!!bloqueio}
                                 placeholder="Ex.: Concretagem da laje do 3º pavimento"
                                 onChange={e => set('title', e.target.value)} />
                         </div>
                         <div className="space-y-1.5 md:col-span-3">
                             <label htmlFor="sc-justificativa" className={LABEL}>Justificativa</label>
                             <textarea id="sc-justificativa" rows={2} disabled={!!bloqueio}
-                                className="w-full px-3 py-2 bg-gray-50 border border-gray-100 rounded-[6px] text-sm font-normal text-gray-900 focus:bg-white focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500 outline-none transition-all disabled:opacity-60"
+                                className="w-full px-3 py-2 bg-white border border-gray-300 rounded-[6px] text-sm font-normal text-gray-900 focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500 outline-none transition-all disabled:opacity-60 enabled:hover:border-gray-400 disabled:bg-gray-50"
                                 value={draft.justification ?? ''} onChange={e => set('justification', e.target.value)} />
                         </div>
                     </div>
@@ -384,10 +384,10 @@ const SolicitacaoCompraForm: React.FC<Props> = ({ editingId, initialDraft, orige
                             return <span className="block truncate text-sm font-normal text-gray-600" title={i.budgetRef?.budgetItemDescription ?? undefined}>{ORIGEM_LABEL[i.source]}</span>;
                         case 'code':
                             return i.source === 'avulso'
-                                ? <input className={CELL_INPUT} value={i.inputCode ?? ''} disabled={ro} placeholder="—" onChange={e => setItem(id, { inputCode: e.target.value })} />
+                                ? <input className={`${CELL_INPUT} disabled:bg-gray-50`} value={i.inputCode ?? ''} disabled={ro} placeholder="—" onChange={e => setItem(id, { inputCode: e.target.value })} />
                                 : <span className="text-sm font-normal text-gray-600">{i.inputCode || '—'}</span>;
                         case 'description':
-                            return <input className={CELL_INPUT} value={i.description} disabled={ro} placeholder="Descreva o item" title={i.description}
+                            return <input className={`${CELL_INPUT} disabled:bg-gray-50`} value={i.description} disabled={ro} placeholder="Descreva o item" title={i.description}
                                 onChange={e => setItem(id, { description: e.target.value })} />;
                         case 'unit': {
                             const unidades = unidadesDaLinha(i);
@@ -401,18 +401,18 @@ const SolicitacaoCompraForm: React.FC<Props> = ({ editingId, initialDraft, orige
                                     </select>
                                 );
                             }
-                            return <input className={CELL_INPUT} value={i.unit} disabled={ro} onChange={e => setItem(id, { unit: e.target.value })} />;
+                            return <input className={`${CELL_INPUT} disabled:bg-gray-50`} value={i.unit} disabled={ro} onChange={e => setItem(id, { unit: e.target.value })} />;
                         }
                         case 'quantity':
-                            return <input type="number" min={0} step="any" className={`${CELL_INPUT} text-right`} value={i.quantity} disabled={ro}
+                            return <input type="number" min={0} step="any" className={`${CELL_INPUT} text-right disabled:bg-gray-50`} value={i.quantity} disabled={ro}
                                 onChange={e => setItem(id, { quantity: Number(e.target.value) })} />;
                         case 'price':
-                            return <MoneyCentsInput className={`${CELL_INPUT} text-right`} value={i.estimatedUnitPrice} disabled={ro}
+                            return <MoneyCentsInput className={`${CELL_INPUT} text-right disabled:bg-gray-50`} value={i.estimatedUnitPrice} disabled={ro}
                                 onChange={v => setItem(id, { estimatedUnitPrice: v === '' ? 0 : Number(v) })} />;
                         case 'total':
                             return <span className="text-sm font-medium text-gray-800">{formatMoney(totalDoItem(i))}</span>;
                         case 'needDate':
-                            return <input type="date" max="9999-12-31" className={CELL_INPUT} value={i.needDate ?? ''} disabled={ro}
+                            return <input type="date" max="9999-12-31" className={`${CELL_INPUT} disabled:bg-gray-50`} value={i.needDate ?? ''} disabled={ro}
                                 onChange={e => setItem(id, { needDate: e.target.value || null })} />;
                         default:
                             return null;

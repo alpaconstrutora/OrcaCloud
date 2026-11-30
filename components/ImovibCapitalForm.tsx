@@ -45,7 +45,7 @@ function ImovibSelectRow<T extends string>({ id, label, desc, value, opcoes, onC
                 aria-labelledby={`${id}-titulo`}
                 value={value}
                 onChange={e => { if (e.target.value !== value) onCommit(e.target.value as T); }}
-                className="w-48 shrink-0 h-9 px-3 bg-white border border-gray-200 rounded-[6px] text-sm text-slate-800 outline-none focus:border-indigo-500 focus:ring-2 focus:ring-indigo-500/20 cursor-pointer"
+                className="w-48 shrink-0 h-9 px-3 bg-white border border-gray-300 rounded-[6px] text-sm text-slate-800 outline-none focus:border-indigo-500 focus:ring-2 focus:ring-indigo-500/20 cursor-pointer enabled:hover:border-gray-400"
             >
                 {(Object.keys(opcoes) as T[]).map(k => <option key={k} value={k}>{opcoes[k]}</option>)}
             </select>

@@ -57,7 +57,7 @@ export default function PainelEixoSelecionado({ eixo, onProps, onExcluir, cruzam
           onKeyDown={(e) => {
             if (e.key === 'Enter') (e.target as HTMLInputElement).blur();
           }}
-          className="w-20 rounded-md border border-slate-300 px-2 py-1 text-xs font-normal text-slate-800"
+          className="w-20 rounded-md border border-gray-300 px-2 py-1 text-xs font-normal text-slate-800 bg-white enabled:hover:border-gray-400"
         />
       </label>
       {eixoNaConvencaoAntiga(eixo) && (

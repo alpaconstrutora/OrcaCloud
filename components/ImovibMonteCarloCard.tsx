@@ -79,12 +79,12 @@ const ImovibMonteCarloCard: React.FC<ImovibMonteCarloCardProps> = ({ study, cena
                     <label className="block">
                         <span className="block text-xs font-semibold text-slate-500 mb-1">Sorteios</span>
                         <input type="number" min="100" max="20000" step="100" value={iteracoes} onChange={e => setIteracoes(e.target.value)}
-                            className="h-9 w-24 px-2 bg-white border border-gray-200 rounded-[6px] text-sm text-right outline-none focus:border-indigo-500 focus:ring-2 focus:ring-indigo-500/20" />
+                            className="h-9 w-24 px-2 bg-white border border-gray-300 rounded-[6px] text-sm text-right outline-none focus:border-indigo-500 focus:ring-2 focus:ring-indigo-500/20 enabled:hover:border-gray-400" />
                     </label>
                     <label className="block">
                         <span className="block text-xs font-semibold text-slate-500 mb-1" title="A mesma semente repete o mesmo resultado.">Semente</span>
                         <input type="number" step="1" value={semente} onChange={e => setSemente(e.target.value)}
-                            className="h-9 w-20 px-2 bg-white border border-gray-200 rounded-[6px] text-sm text-right outline-none focus:border-indigo-500 focus:ring-2 focus:ring-indigo-500/20" />
+                            className="h-9 w-20 px-2 bg-white border border-gray-300 rounded-[6px] text-sm text-right outline-none focus:border-indigo-500 focus:ring-2 focus:ring-indigo-500/20 enabled:hover:border-gray-400" />
                     </label>
                     {simulando ? (
                         <button

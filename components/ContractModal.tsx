@@ -103,7 +103,7 @@ interface ContractModalProps {
 // Gatilho dos seletores hierárquicos (Centro de Custo, Conta Financeira, Plano de
 // Contas) no mesmo recorte h-9 dos outros campos do formulário — o tamanho 'md'
 // do HierarchicalSelect é py-4 + rounded-2xl (54px), fora do §16/§30.
-const SELETOR_H9 = 'h-9 bg-gray-50 border border-gray-100 rounded-[6px] pl-3 pr-2 hover:border-blue-200';
+const SELETOR_H9 = 'h-9 bg-white border border-gray-300 rounded-[6px] pl-3 pr-2 hover:border-blue-200';
 
 export const ContractModal: React.FC<ContractModalProps> = ({
     isOpen,
@@ -748,7 +748,7 @@ export const ContractModal: React.FC<ContractModalProps> = ({
                         required
                         value={formData.start_date}
                         onChange={(e) => setFormData({ ...formData, start_date: e.target.value })}
-                        className={`w-full px-3 h-9 ${inline ? 'bg-gray-50 border border-gray-100' : 'bg-white border border-gray-200'} rounded-[6px] text-sm font-semibold focus:outline-none focus:ring-2 focus:ring-blue-500/10 focus:border-blue-500 transition-all hover:border-blue-200`}
+                        className={`w-full px-3 h-9 ${inline ? 'bg-white border border-gray-300' : 'bg-white border border-gray-300'} rounded-[6px] text-sm font-semibold focus:outline-none focus:ring-2 focus:ring-blue-500/10 focus:border-blue-500 transition-all hover:border-blue-200`}
                     />
                 </div>
                 <div className="space-y-1.5">
@@ -760,7 +760,7 @@ export const ContractModal: React.FC<ContractModalProps> = ({
                         required={!formData.is_recurring}
                         value={formData.end_date || ''}
                         onChange={(e) => setFormData({ ...formData, end_date: e.target.value })}
-                        className={`w-full px-3 h-9 ${inline ? 'bg-gray-50 border border-gray-100' : 'bg-white border border-gray-200'} rounded-[6px] text-sm font-semibold focus:outline-none focus:ring-2 focus:ring-blue-500/10 focus:border-blue-500 transition-all hover:border-blue-200`}
+                        className={`w-full px-3 h-9 ${inline ? 'bg-white border border-gray-300' : 'bg-white border border-gray-300'} rounded-[6px] text-sm font-semibold focus:outline-none focus:ring-2 focus:ring-blue-500/10 focus:border-blue-500 transition-all hover:border-blue-200`}
                     />
                 </div>
                 <div className="space-y-1.5">
@@ -768,7 +768,7 @@ export const ContractModal: React.FC<ContractModalProps> = ({
                     <select
                         value={formData.reajuste_index}
                         onChange={(e) => setFormData({ ...formData, reajuste_index: e.target.value })}
-                        className={`w-full px-3 h-9 ${inline ? 'bg-gray-50 border border-gray-100' : 'bg-white border border-gray-200'} rounded-[6px] text-sm font-semibold focus:outline-none focus:ring-2 focus:ring-blue-500/10 focus:border-blue-500 transition-all hover:border-blue-200 select-none`}
+                        className={`w-full px-3 h-9 ${inline ? 'bg-white border border-gray-300' : 'bg-white border border-gray-300'} rounded-[6px] text-sm font-semibold focus:outline-none focus:ring-2 focus:ring-blue-500/10 focus:border-blue-500 transition-all hover:border-blue-200 select-none`}
                     >
                         <option value="INCC">INCC</option>
                         <option value="IPCA">IPCA</option>
@@ -940,7 +940,7 @@ export const ContractModal: React.FC<ContractModalProps> = ({
                                             // Valor sempre escuro, mesmo automático/só-leitura: cinza-claro
                                             // lê como placeholder vazio (guia §32). Quem diz que é
                                             // automático é o botão de regerar e o motivo da trava.
-                                            className={`w-full px-3 h-9 bg-gray-50 border rounded-[6px] text-sm font-semibold font-mono text-gray-900 focus:outline-none focus:ring-2 transition-all ${numberError ? 'border-red-400 focus:ring-red-500/10 focus:border-red-500' : 'border-gray-100 focus:ring-blue-500/10 focus:border-blue-500'}`}
+                                            className={`w-full px-3 h-9 bg-white border rounded-[6px] text-sm font-semibold font-mono text-gray-900 focus:outline-none focus:ring-2 transition-all ${numberError ? 'border-red-400 focus:ring-red-500/10 focus:border-red-500' : 'border-gray-300 focus:ring-blue-500/10 focus:border-blue-500'} read-only:bg-gray-50`}
                                         />
                                         {isCheckingNumber && (
                                             <div className="absolute right-4 top-1/2 -translate-y-1/2">
@@ -980,7 +980,7 @@ export const ContractModal: React.FC<ContractModalProps> = ({
                                         placeholder="Título resumido do contrato"
                                         value={formData.title}
                                         onChange={(e) => setFormData({ ...formData, title: e.target.value })}
-                                        className="w-full px-3 h-9 bg-gray-50 border border-gray-100 rounded-[6px] text-sm font-semibold focus:outline-none focus:ring-2 focus:ring-blue-500/10 focus:border-blue-500 transition-all"
+                                        className="w-full px-3 h-9 bg-white border border-gray-300 rounded-[6px] text-sm font-semibold focus:outline-none focus:ring-2 focus:ring-blue-500/10 focus:border-blue-500 transition-all enabled:hover:border-gray-400"
                                     />
                                 </div>
                                 <div className="col-span-2 space-y-1.5">
@@ -992,7 +992,7 @@ export const ContractModal: React.FC<ContractModalProps> = ({
                                         placeholder={`Número atribuído pelo ${isOutgoing ? 'cliente' : 'fornecedor'} a este contrato, se houver`}
                                         value={formData.client_contract_number || ''}
                                         onChange={(e) => setFormData({ ...formData, client_contract_number: e.target.value })}
-                                        className="w-full px-3 h-9 bg-gray-50 border border-gray-100 rounded-[6px] text-sm font-semibold focus:outline-none focus:ring-2 focus:ring-blue-500/10 focus:border-blue-500 transition-all"
+                                        className="w-full px-3 h-9 bg-white border border-gray-300 rounded-[6px] text-sm font-semibold focus:outline-none focus:ring-2 focus:ring-blue-500/10 focus:border-blue-500 transition-all enabled:hover:border-gray-400"
                                     />
                                 </div>
                                 {isOutgoing ? (
@@ -1048,7 +1048,7 @@ export const ContractModal: React.FC<ContractModalProps> = ({
                                                 value={formData.client_id || ''}
                                                 onChange={(v) => setFormData({ ...formData, client_id: v })}
                                                 placeholder={crmClients.length === 0 ? 'Nenhum cliente — clique em + Novo Cliente' : 'Selecione o cliente'}
-                                                triggerClassName="w-full h-9 bg-gray-50 border border-gray-100 rounded-[6px] text-sm font-semibold focus:outline-none focus:ring-2 focus:ring-blue-500/10 focus:border-blue-500 transition-all"
+                                                triggerClassName="w-full h-9 bg-white border border-gray-300 rounded-[6px] text-sm font-semibold focus:outline-none focus:ring-2 focus:ring-blue-500/10 focus:border-blue-500 transition-all enabled:hover:border-gray-400"
                                             />
                                         )}
                                     </div>
@@ -1076,7 +1076,7 @@ export const ContractModal: React.FC<ContractModalProps> = ({
                                         required
                                         value={formData.contract_type}
                                         onChange={(e) => setFormData({ ...formData, contract_type: e.target.value as ContractType })}
-                                        className="w-full px-3 h-9 bg-gray-50 border border-gray-100 rounded-[6px] text-sm font-semibold focus:outline-none focus:ring-2 focus:ring-blue-500/10 focus:border-blue-500 transition-all appearance-none cursor-pointer"
+                                        className="w-full px-3 h-9 bg-white border border-gray-300 rounded-[6px] text-sm font-semibold focus:outline-none focus:ring-2 focus:ring-blue-500/10 focus:border-blue-500 transition-all appearance-none cursor-pointer enabled:hover:border-gray-400"
                                     >
                                         {isOutgoing && (
                                             <optgroup label="Serviços ao Cliente">
@@ -1103,7 +1103,7 @@ export const ContractModal: React.FC<ContractModalProps> = ({
                                         required
                                         value={formData.nature}
                                         onChange={(e) => setFormData({ ...formData, nature: e.target.value as ContractNature })}
-                                        className="w-full px-3 h-9 bg-gray-50 border border-gray-100 rounded-[6px] text-sm font-semibold focus:outline-none focus:ring-2 focus:ring-blue-500/10 focus:border-blue-500 transition-all appearance-none cursor-pointer"
+                                        className="w-full px-3 h-9 bg-white border border-gray-300 rounded-[6px] text-sm font-semibold focus:outline-none focus:ring-2 focus:ring-blue-500/10 focus:border-blue-500 transition-all appearance-none cursor-pointer enabled:hover:border-gray-400"
                                     >
                                         <option value="Fornecimento">Fornecimento</option>
                                         <option value="Serviço">Serviço</option>
@@ -1140,7 +1140,7 @@ export const ContractModal: React.FC<ContractModalProps> = ({
                                             required
                                             value={formData.status || 'Rascunho'}
                                             onChange={(e) => setFormData({ ...formData, status: e.target.value as ContractStatus })}
-                                            className="w-full px-3 h-9 bg-gray-50 border border-gray-100 rounded-[6px] text-sm font-semibold focus:outline-none focus:ring-2 focus:ring-blue-500/10 focus:border-blue-500 transition-all appearance-none cursor-pointer"
+                                            className="w-full px-3 h-9 bg-white border border-gray-300 rounded-[6px] text-sm font-semibold focus:outline-none focus:ring-2 focus:ring-blue-500/10 focus:border-blue-500 transition-all appearance-none cursor-pointer enabled:hover:border-gray-400"
                                         >
                                             <option value="Rascunho">Rascunho (interno)</option>
                                             <option value="Minuta">Minuta (visível ao cliente)</option>
@@ -1188,7 +1188,7 @@ export const ContractModal: React.FC<ContractModalProps> = ({
                                             placeholder="Descreva o objeto e escopo detalhado dos serviços contratados"
                                             value={formData.description || ''}
                                             onChange={(e) => setFormData({ ...formData, description: e.target.value })}
-                                            className="w-full px-3 py-2 bg-gray-50 border border-gray-100 rounded-[6px] text-sm font-medium focus:outline-none focus:ring-2 focus:ring-blue-500/10 focus:border-blue-500 transition-all resize-none"
+                                            className="w-full px-3 py-2 bg-white border border-gray-300 rounded-[6px] text-sm font-medium focus:outline-none focus:ring-2 focus:ring-blue-500/10 focus:border-blue-500 transition-all resize-none enabled:hover:border-gray-400"
                                         />
                                     </div>
                                     <div className="grid grid-cols-2 gap-x-6 gap-y-4">
@@ -1199,7 +1199,7 @@ export const ContractModal: React.FC<ContractModalProps> = ({
                                                 placeholder="Liste os serviços incluídos no contrato"
                                                 value={formData.services_included || ''}
                                                 onChange={(e) => setFormData({ ...formData, services_included: e.target.value })}
-                                                className="w-full px-3 py-2 bg-gray-50 border border-gray-100 rounded-[6px] text-sm font-medium focus:outline-none focus:ring-2 focus:ring-blue-500/10 focus:border-blue-500 transition-all resize-none"
+                                                className="w-full px-3 py-2 bg-white border border-gray-300 rounded-[6px] text-sm font-medium focus:outline-none focus:ring-2 focus:ring-blue-500/10 focus:border-blue-500 transition-all resize-none enabled:hover:border-gray-400"
                                             />
                                         </div>
                                         <div className="space-y-1.5">
@@ -1209,7 +1209,7 @@ export const ContractModal: React.FC<ContractModalProps> = ({
                                                 placeholder="Liste os serviços NÃO incluídos no contrato"
                                                 value={formData.services_excluded || ''}
                                                 onChange={(e) => setFormData({ ...formData, services_excluded: e.target.value })}
-                                                className="w-full px-3 py-2 bg-gray-50 border border-gray-100 rounded-[6px] text-sm font-medium focus:outline-none focus:ring-2 focus:ring-blue-500/10 focus:border-blue-500 transition-all resize-none"
+                                                className="w-full px-3 py-2 bg-white border border-gray-300 rounded-[6px] text-sm font-medium focus:outline-none focus:ring-2 focus:ring-blue-500/10 focus:border-blue-500 transition-all resize-none enabled:hover:border-gray-400"
                                             />
                                         </div>
                                     </div>
@@ -1231,7 +1231,7 @@ export const ContractModal: React.FC<ContractModalProps> = ({
                                             <select
                                                 value={formData.internal_responsible || ''}
                                                 onChange={e => setFormData({ ...formData, internal_responsible: e.target.value })}
-                                                className="w-full px-3 h-9 bg-gray-50 border border-gray-100 rounded-[6px] text-sm font-semibold focus:outline-none focus:ring-2 focus:ring-blue-500/10 focus:border-blue-500 transition-all appearance-none cursor-pointer"
+                                                className="w-full px-3 h-9 bg-white border border-gray-300 rounded-[6px] text-sm font-semibold focus:outline-none focus:ring-2 focus:ring-blue-500/10 focus:border-blue-500 transition-all appearance-none cursor-pointer enabled:hover:border-gray-400"
                                             >
                                                 <option value="">Selecione o responsável</option>
                                                 {employees.map(e => (
@@ -1246,7 +1246,7 @@ export const ContractModal: React.FC<ContractModalProps> = ({
                                                 placeholder="Nome do responsável pela empresa"
                                                 value={formData.internal_responsible || ''}
                                                 onChange={e => setFormData({ ...formData, internal_responsible: e.target.value })}
-                                                className="w-full px-3 h-9 bg-gray-50 border border-gray-100 rounded-[6px] text-sm font-semibold focus:outline-none focus:ring-2 focus:ring-blue-500/10 focus:border-blue-500 transition-all"
+                                                className="w-full px-3 h-9 bg-white border border-gray-300 rounded-[6px] text-sm font-semibold focus:outline-none focus:ring-2 focus:ring-blue-500/10 focus:border-blue-500 transition-all enabled:hover:border-gray-400"
                                             />
                                         )}
                                     </div>
@@ -1257,7 +1257,7 @@ export const ContractModal: React.FC<ContractModalProps> = ({
                                             placeholder="Nome do responsável no cliente"
                                             value={formData.client_responsible || ''}
                                             onChange={(e) => setFormData({ ...formData, client_responsible: e.target.value })}
-                                            className="w-full px-3 h-9 bg-gray-50 border border-gray-100 rounded-[6px] text-sm font-semibold focus:outline-none focus:ring-2 focus:ring-blue-500/10 focus:border-blue-500 transition-all"
+                                            className="w-full px-3 h-9 bg-white border border-gray-300 rounded-[6px] text-sm font-semibold focus:outline-none focus:ring-2 focus:ring-blue-500/10 focus:border-blue-500 transition-all enabled:hover:border-gray-400"
                                         />
                                     </div>
                                     <div className="col-span-2 space-y-3">
@@ -1271,14 +1271,14 @@ export const ContractModal: React.FC<ContractModalProps> = ({
                                                 placeholder="Logradouro (rua, avenida…)"
                                                 value={formData.execution_street || ''}
                                                 onChange={(e) => setFormData({ ...formData, execution_street: e.target.value })}
-                                                className="w-full px-3 h-9 bg-gray-50 border border-gray-100 rounded-[6px] text-sm font-medium focus:outline-none focus:ring-2 focus:ring-blue-500/10 focus:border-blue-500 transition-all"
+                                                className="w-full px-3 h-9 bg-white border border-gray-300 rounded-[6px] text-sm font-medium focus:outline-none focus:ring-2 focus:ring-blue-500/10 focus:border-blue-500 transition-all enabled:hover:border-gray-400"
                                             />
                                             <input
                                                 type="text"
                                                 placeholder="Número"
                                                 value={formData.execution_number || ''}
                                                 onChange={(e) => setFormData({ ...formData, execution_number: e.target.value })}
-                                                className="w-full px-3 h-9 bg-gray-50 border border-gray-100 rounded-[6px] text-sm font-medium focus:outline-none focus:ring-2 focus:ring-blue-500/10 focus:border-blue-500 transition-all"
+                                                className="w-full px-3 h-9 bg-white border border-gray-300 rounded-[6px] text-sm font-medium focus:outline-none focus:ring-2 focus:ring-blue-500/10 focus:border-blue-500 transition-all enabled:hover:border-gray-400"
                                             />
                                         </div>
                                         <div className="grid grid-cols-[1fr_1fr_80px_100px] gap-3">
@@ -1287,14 +1287,14 @@ export const ContractModal: React.FC<ContractModalProps> = ({
                                                 placeholder="Bairro"
                                                 value={formData.execution_neighborhood || ''}
                                                 onChange={(e) => setFormData({ ...formData, execution_neighborhood: e.target.value })}
-                                                className="w-full px-3 h-9 bg-gray-50 border border-gray-100 rounded-[6px] text-sm font-medium focus:outline-none focus:ring-2 focus:ring-blue-500/10 focus:border-blue-500 transition-all"
+                                                className="w-full px-3 h-9 bg-white border border-gray-300 rounded-[6px] text-sm font-medium focus:outline-none focus:ring-2 focus:ring-blue-500/10 focus:border-blue-500 transition-all enabled:hover:border-gray-400"
                                             />
                                             <input
                                                 type="text"
                                                 placeholder="Cidade"
                                                 value={formData.execution_city || ''}
                                                 onChange={(e) => setFormData({ ...formData, execution_city: e.target.value })}
-                                                className="w-full px-3 h-9 bg-gray-50 border border-gray-100 rounded-[6px] text-sm font-medium focus:outline-none focus:ring-2 focus:ring-blue-500/10 focus:border-blue-500 transition-all"
+                                                className="w-full px-3 h-9 bg-white border border-gray-300 rounded-[6px] text-sm font-medium focus:outline-none focus:ring-2 focus:ring-blue-500/10 focus:border-blue-500 transition-all enabled:hover:border-gray-400"
                                             />
                                             <input
                                                 type="text"
@@ -1302,7 +1302,7 @@ export const ContractModal: React.FC<ContractModalProps> = ({
                                                 maxLength={2}
                                                 value={formData.execution_state || ''}
                                                 onChange={(e) => setFormData({ ...formData, execution_state: e.target.value.toUpperCase() })}
-                                                className="w-full px-3 h-9 bg-gray-50 border border-gray-100 rounded-[6px] text-sm font-medium uppercase focus:outline-none focus:ring-2 focus:ring-blue-500/10 focus:border-blue-500 transition-all"
+                                                className="w-full px-3 h-9 bg-white border border-gray-300 rounded-[6px] text-sm font-medium uppercase focus:outline-none focus:ring-2 focus:ring-blue-500/10 focus:border-blue-500 transition-all enabled:hover:border-gray-400"
                                             />
                                             <input
                                                 type="text"
@@ -1310,7 +1310,7 @@ export const ContractModal: React.FC<ContractModalProps> = ({
                                                 maxLength={9}
                                                 value={formData.execution_zip || ''}
                                                 onChange={(e) => setFormData({ ...formData, execution_zip: e.target.value })}
-                                                className="w-full px-3 h-9 bg-gray-50 border border-gray-100 rounded-[6px] text-sm font-medium focus:outline-none focus:ring-2 focus:ring-blue-500/10 focus:border-blue-500 transition-all"
+                                                className="w-full px-3 h-9 bg-white border border-gray-300 rounded-[6px] text-sm font-medium focus:outline-none focus:ring-2 focus:ring-blue-500/10 focus:border-blue-500 transition-all enabled:hover:border-gray-400"
                                             />
                                         </div>
                                     </div>
@@ -1323,7 +1323,7 @@ export const ContractModal: React.FC<ContractModalProps> = ({
                                                 placeholder="Ex: 2"
                                                 value={formData.sla_days ?? ''}
                                                 onChange={(e) => setFormData({ ...formData, sla_days: parseInt(e.target.value) || undefined })}
-                                                className="w-full px-3 h-9 bg-gray-50 border border-gray-100 rounded-[6px] text-sm font-semibold focus:outline-none focus:ring-2 focus:ring-blue-500/10 focus:border-blue-500 transition-all"
+                                                className="w-full px-3 h-9 bg-white border border-gray-300 rounded-[6px] text-sm font-semibold focus:outline-none focus:ring-2 focus:ring-blue-500/10 focus:border-blue-500 transition-all enabled:hover:border-gray-400"
                                             />
                                             <span className="absolute right-3 top-1/2 -translate-y-1/2 text-xs font-medium text-gray-400">Dias</span>
                                         </div>
@@ -1337,7 +1337,7 @@ export const ContractModal: React.FC<ContractModalProps> = ({
                                                 placeholder="Ex: 12"
                                                 value={formData.warranty_months ?? ''}
                                                 onChange={(e) => setFormData({ ...formData, warranty_months: parseInt(e.target.value) || undefined })}
-                                                className="w-full px-3 h-9 bg-gray-50 border border-gray-100 rounded-[6px] text-sm font-semibold focus:outline-none focus:ring-2 focus:ring-blue-500/10 focus:border-blue-500 transition-all"
+                                                className="w-full px-3 h-9 bg-white border border-gray-300 rounded-[6px] text-sm font-semibold focus:outline-none focus:ring-2 focus:ring-blue-500/10 focus:border-blue-500 transition-all enabled:hover:border-gray-400"
                                             />
                                             <span className="absolute right-3 top-1/2 -translate-y-1/2 text-xs font-medium text-gray-400">Meses</span>
                                         </div>
@@ -1385,7 +1385,7 @@ export const ContractModal: React.FC<ContractModalProps> = ({
                                                 <MoneyCentsInput placeholder="0,00"
                                                     value={formData.labor_value || ''}
                                                     onChange={v => setFormData({ ...formData, labor_value: v === '' ? undefined : Number(v) })}
-                                                    className="w-full pl-9 pr-3 h-9 bg-gray-50 border border-gray-100 rounded-[6px] text-sm font-medium focus:outline-none focus:ring-2 focus:ring-blue-500/10 focus:border-blue-500 transition-all"
+                                                    className="w-full pl-9 pr-3 h-9 bg-white border border-gray-300 rounded-[6px] text-sm font-medium focus:outline-none focus:ring-2 focus:ring-blue-500/10 focus:border-blue-500 transition-all enabled:hover:border-gray-400"
                                                 />
                                             </div>
                                         </div>
@@ -1396,7 +1396,7 @@ export const ContractModal: React.FC<ContractModalProps> = ({
                                                 <MoneyCentsInput placeholder="0,00"
                                                     value={formData.materials_value || ''}
                                                     onChange={v => setFormData({ ...formData, materials_value: v === '' ? undefined : Number(v) })}
-                                                    className="w-full pl-9 pr-3 h-9 bg-gray-50 border border-gray-100 rounded-[6px] text-sm font-medium focus:outline-none focus:ring-2 focus:ring-blue-500/10 focus:border-blue-500 transition-all"
+                                                    className="w-full pl-9 pr-3 h-9 bg-white border border-gray-300 rounded-[6px] text-sm font-medium focus:outline-none focus:ring-2 focus:ring-blue-500/10 focus:border-blue-500 transition-all enabled:hover:border-gray-400"
                                                 />
                                             </div>
                                         </div>
@@ -1415,7 +1415,7 @@ export const ContractModal: React.FC<ContractModalProps> = ({
                                                 const val = e.target.value === '' ? 0 : parseFloat(e.target.value);
                                                 setFormData({ ...formData, retention_rate: val });
                                             }}
-                                            className="w-full px-3 h-9 bg-gray-50 border border-gray-100 rounded-[6px] text-sm font-semibold focus:outline-none focus:ring-2 focus:ring-blue-500/10 focus:border-blue-500 transition-all"
+                                            className="w-full px-3 h-9 bg-white border border-gray-300 rounded-[6px] text-sm font-semibold focus:outline-none focus:ring-2 focus:ring-blue-500/10 focus:border-blue-500 transition-all enabled:hover:border-gray-400"
                                         />
                                         <span className="absolute right-3 top-1/2 -translate-y-1/2 text-xs font-medium text-gray-400">%</span>
                                     </div>
@@ -1499,7 +1499,7 @@ export const ContractModal: React.FC<ContractModalProps> = ({
                                         required
                                         value={formData.payment_method}
                                         onChange={(e) => setFormData({ ...formData, payment_method: e.target.value })}
-                                        className="w-full px-3 h-9 bg-gray-50 border border-gray-100 rounded-[6px] text-sm font-semibold focus:outline-none focus:ring-2 focus:ring-blue-500/10 focus:border-blue-500 transition-all appearance-none cursor-pointer"
+                                        className="w-full px-3 h-9 bg-white border border-gray-300 rounded-[6px] text-sm font-semibold focus:outline-none focus:ring-2 focus:ring-blue-500/10 focus:border-blue-500 transition-all appearance-none cursor-pointer enabled:hover:border-gray-400"
                                     >
                                         <option value="Boleto Bancário">Boleto Bancário</option>
                                         <option value="Pix">Pix</option>
@@ -1516,7 +1516,7 @@ export const ContractModal: React.FC<ContractModalProps> = ({
                                             <select
                                                 value={formData.payment_account_id || ''}
                                                 onChange={(e) => setFormData({ ...formData, payment_account_id: e.target.value || undefined })}
-                                                className="w-full px-3 h-9 bg-gray-50 border border-gray-100 rounded-[6px] text-sm font-semibold focus:outline-none focus:ring-2 focus:ring-blue-500/10 focus:border-blue-500 transition-all appearance-none cursor-pointer"
+                                                className="w-full px-3 h-9 bg-white border border-gray-300 rounded-[6px] text-sm font-semibold focus:outline-none focus:ring-2 focus:ring-blue-500/10 focus:border-blue-500 transition-all appearance-none cursor-pointer enabled:hover:border-gray-400"
                                             >
                                                 <option value="">Selecione a conta da organização</option>
                                                 {paymentAccounts.map(acc => (
@@ -1556,7 +1556,7 @@ export const ContractModal: React.FC<ContractModalProps> = ({
                                             min="0"
                                             value={formData.payment_days ?? ''}
                                             onChange={(e) => setFormData({ ...formData, payment_days: parseInt(e.target.value) || 0 })}
-                                            className="w-full px-3 h-9 bg-gray-50 border border-gray-100 rounded-[6px] text-sm font-semibold focus:outline-none focus:ring-2 focus:ring-blue-500/10 focus:border-blue-500 transition-all"
+                                            className="w-full px-3 h-9 bg-white border border-gray-300 rounded-[6px] text-sm font-semibold focus:outline-none focus:ring-2 focus:ring-blue-500/10 focus:border-blue-500 transition-all enabled:hover:border-gray-400"
                                         />
                                         <span className="absolute right-3 top-1/2 -translate-y-1/2 text-xs font-medium text-gray-400">Dias</span>
                                     </div>
@@ -1571,7 +1571,7 @@ export const ContractModal: React.FC<ContractModalProps> = ({
                                     const fmt = (v: number) => v.toLocaleString('pt-BR', { minimumFractionDigits: 2 });
                                     const rotuloTipo = (tipo?: string | null) =>
                                         tipo === TIPO_ENTRADA ? 'Entrada' : (labelForInstallmentType(DEFAULT_PAYMENT_TYPES, tipo ?? undefined) || '—');
-                                    const campo = 'w-full px-3 h-9 bg-gray-50 border border-gray-100 rounded-[6px] text-sm font-semibold text-gray-900 focus:outline-none focus:ring-2 focus:ring-blue-500/10 focus:border-blue-500 transition-all hover:border-blue-200 disabled:bg-slate-50 disabled:cursor-not-allowed';
+                                    const campo = 'w-full px-3 h-9 bg-white border border-gray-300 rounded-[6px] text-sm font-semibold text-gray-900 focus:outline-none focus:ring-2 focus:ring-blue-500/10 focus:border-blue-500 transition-all hover:border-blue-200 disabled:bg-slate-50 disabled:cursor-not-allowed';
                                     // Venda com juros (Price/SAC): as linhas vêm do "Montar plano" da
                                     // negociação, com juros/principal por parcela. Estes campos regeram
                                     // parcelas IGUAIS e SEM juros — mexer neles apagaria os juros em
@@ -1718,7 +1718,7 @@ export const ContractModal: React.FC<ContractModalProps> = ({
                                                                         updated[i] = { ...updated[i], date: e.target.value };
                                                                         setInstallmentSchedule(updated);
                                                                     }}
-                                                                    className="w-full px-3 py-1.5 bg-white border border-gray-200 rounded-[6px] text-sm focus:outline-none focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500 transition-all"
+                                                                    className="w-full px-3 py-1.5 bg-white border border-gray-300 rounded-[6px] text-sm focus:outline-none focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500 transition-all enabled:hover:border-gray-400"
                                                                 />
                                                                 <MoneyCentsInput
                                                                     value={inst.value}
@@ -1727,7 +1727,7 @@ export const ContractModal: React.FC<ContractModalProps> = ({
                                                                         updated[i] = comNovoValor(updated[i], v === '' ? 0 : Number(v));
                                                                         setInstallmentSchedule(updated);
                                                                     }}
-                                                                    className="w-full px-3 py-1.5 bg-white border border-gray-200 rounded-[6px] text-sm text-right font-semibold focus:outline-none focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500 transition-all"
+                                                                    className="w-full px-3 py-1.5 bg-white border border-gray-300 rounded-[6px] text-sm text-right font-semibold focus:outline-none focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500 transition-all enabled:hover:border-gray-400"
                                                                 />
                                                             </div>
                                                         ))}
@@ -1758,7 +1758,7 @@ export const ContractModal: React.FC<ContractModalProps> = ({
                                                 required
                                                 value={formData.billing_cycle || 'Mensal'}
                                                 onChange={(e) => setFormData({ ...formData, billing_cycle: e.target.value as Contract['billing_cycle'] })}
-                                                className="w-full px-3 h-9 bg-gray-50 border border-gray-100 rounded-[6px] text-sm font-semibold focus:outline-none focus:ring-2 focus:ring-blue-500/10 focus:border-blue-500 transition-all appearance-none cursor-pointer"
+                                                className="w-full px-3 h-9 bg-white border border-gray-300 rounded-[6px] text-sm font-semibold focus:outline-none focus:ring-2 focus:ring-blue-500/10 focus:border-blue-500 transition-all appearance-none cursor-pointer enabled:hover:border-gray-400"
                                             >
                                                 <option value="Mensal">Mensal</option>
                                                 <option value="Bimestral">Bimestral</option>
@@ -1778,7 +1778,7 @@ export const ContractModal: React.FC<ContractModalProps> = ({
                                                     required
                                                     value={formData.due_day}
                                                     onChange={(e) => setFormData({ ...formData, due_day: parseInt(e.target.value) || 10 })}
-                                                    className="w-full px-3 h-9 bg-gray-50 border border-gray-100 rounded-[6px] text-sm font-semibold focus:outline-none focus:ring-2 focus:ring-blue-500/10 focus:border-blue-500 transition-all hover:border-blue-200"
+                                                    className="w-full px-3 h-9 bg-white border border-gray-300 rounded-[6px] text-sm font-semibold focus:outline-none focus:ring-2 focus:ring-blue-500/10 focus:border-blue-500 transition-all hover:border-blue-200"
                                                 />
                                             </div>
                                         </div>
@@ -1830,7 +1830,7 @@ export const ContractModal: React.FC<ContractModalProps> = ({
                                             value={formData.guarantor_name || ''}
                                             onChange={(e) => setFormData({ ...formData, guarantor_name: e.target.value })}
                                             placeholder="Nome do fiador"
-                                            className="w-full px-3 h-9 bg-white border border-gray-200 rounded-[6px] text-sm font-semibold focus:outline-none focus:ring-2 focus:ring-blue-500/10 focus:border-blue-500 transition-all hover:border-blue-200"
+                                            className="w-full px-3 h-9 bg-white border border-gray-300 rounded-[6px] text-sm font-semibold focus:outline-none focus:ring-2 focus:ring-blue-500/10 focus:border-blue-500 transition-all hover:border-blue-200"
                                         />
                                     </div>
                                     <div className="space-y-1.5">
@@ -1842,7 +1842,7 @@ export const ContractModal: React.FC<ContractModalProps> = ({
                                             value={formData.rescission_penalty_months ?? ''}
                                             onChange={(e) => setFormData({ ...formData, rescission_penalty_months: e.target.value === '' ? undefined : parseFloat(e.target.value) })}
                                             placeholder="Ex.: 3"
-                                            className="w-full px-3 h-9 bg-white border border-gray-200 rounded-[6px] text-sm font-semibold focus:outline-none focus:ring-2 focus:ring-blue-500/10 focus:border-blue-500 transition-all hover:border-blue-200"
+                                            className="w-full px-3 h-9 bg-white border border-gray-300 rounded-[6px] text-sm font-semibold focus:outline-none focus:ring-2 focus:ring-blue-500/10 focus:border-blue-500 transition-all hover:border-blue-200"
                                         />
                                     </div>
                                 </div>
@@ -1924,7 +1924,7 @@ export const ContractModal: React.FC<ContractModalProps> = ({
                                         <select
                                             value={formData.empreendimento_id || ''}
                                             onChange={(e) => setFormData({ ...formData, empreendimento_id: e.target.value || null })}
-                                            className="w-full pl-9 pr-3 h-9 bg-gray-50 border border-gray-100 rounded-[6px] text-sm font-semibold focus:outline-none focus:ring-2 focus:ring-blue-500/10 focus:border-blue-500 transition-all appearance-none cursor-pointer"
+                                            className="w-full pl-9 pr-3 h-9 bg-white border border-gray-300 rounded-[6px] text-sm font-semibold focus:outline-none focus:ring-2 focus:ring-blue-500/10 focus:border-blue-500 transition-all appearance-none cursor-pointer enabled:hover:border-gray-400"
                                         >
                                             <option value="">Nenhum empreendimento vinculado</option>
                                             {empreendimentos.map(e => (
@@ -1943,7 +1943,7 @@ export const ContractModal: React.FC<ContractModalProps> = ({
                                         <select
                                             value={formData.project_id || ''}
                                             onChange={(e) => setFormData({ ...formData, project_id: e.target.value })}
-                                            className="w-full pl-9 pr-3 h-9 bg-gray-50 border border-gray-100 rounded-[6px] text-sm font-semibold focus:outline-none focus:ring-2 focus:ring-blue-500/10 focus:border-blue-500 transition-all appearance-none cursor-pointer"
+                                            className="w-full pl-9 pr-3 h-9 bg-white border border-gray-300 rounded-[6px] text-sm font-semibold focus:outline-none focus:ring-2 focus:ring-blue-500/10 focus:border-blue-500 transition-all appearance-none cursor-pointer enabled:hover:border-gray-400"
                                         >
                                             <option value="">Nenhuma (despesa administrativa)</option>
                                             {vinculoObraInvalido && (
@@ -1984,7 +1984,7 @@ export const ContractModal: React.FC<ContractModalProps> = ({
                                         placeholder="Enquadramento indicado ao módulo Fiscal (ex: cessão de mão de obra)"
                                         value={formData.fiscal_classification || ''}
                                         onChange={(e) => setFormData({ ...formData, fiscal_classification: e.target.value })}
-                                        className="w-full px-3 h-9 bg-gray-50 border border-gray-100 rounded-[6px] text-sm font-medium focus:outline-none focus:ring-2 focus:ring-blue-500/10 focus:border-blue-500 transition-all"
+                                        className="w-full px-3 h-9 bg-white border border-gray-300 rounded-[6px] text-sm font-medium focus:outline-none focus:ring-2 focus:ring-blue-500/10 focus:border-blue-500 transition-all enabled:hover:border-gray-400"
                                     />
                                 </div>
                             </div>
@@ -2007,7 +2007,7 @@ export const ContractModal: React.FC<ContractModalProps> = ({
                                         placeholder="Nome do gestor responsável"
                                         value={formData.manager_name || ''}
                                         onChange={(e) => setFormData({ ...formData, manager_name: e.target.value })}
-                                        className="w-full px-3 h-9 bg-gray-50 border border-gray-100 rounded-[6px] text-sm font-medium focus:outline-none focus:ring-2 focus:ring-blue-500/10 focus:border-blue-500 transition-all"
+                                        className="w-full px-3 h-9 bg-white border border-gray-300 rounded-[6px] text-sm font-medium focus:outline-none focus:ring-2 focus:ring-blue-500/10 focus:border-blue-500 transition-all enabled:hover:border-gray-400"
                                     />
                                 </div>
                                 <div className="space-y-1.5">
@@ -2017,7 +2017,7 @@ export const ContractModal: React.FC<ContractModalProps> = ({
                                         placeholder="Nome do fiscal responsável"
                                         value={formData.inspector_name || ''}
                                         onChange={(e) => setFormData({ ...formData, inspector_name: e.target.value })}
-                                        className="w-full px-3 h-9 bg-gray-50 border border-gray-100 rounded-[6px] text-sm font-medium focus:outline-none focus:ring-2 focus:ring-blue-500/10 focus:border-blue-500 transition-all"
+                                        className="w-full px-3 h-9 bg-white border border-gray-300 rounded-[6px] text-sm font-medium focus:outline-none focus:ring-2 focus:ring-blue-500/10 focus:border-blue-500 transition-all enabled:hover:border-gray-400"
                                     />
                                 </div>
                             </div>

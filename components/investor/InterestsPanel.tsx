@@ -146,7 +146,7 @@ const InterestsPanel: React.FC<Props> = ({ organizationId, opportunities }) => {
             disabled={updating === i.id}
             onClick={e => e.stopPropagation()}
             onChange={e => void handleStageChange(i.id!, e.target.value as InterestStage)}
-            className={`h-8 pl-2 pr-7 bg-gray-50 border border-gray-100 rounded-[6px] text-sm font-normal cursor-pointer focus:outline-none focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500 disabled:opacity-50 ${INTEREST_STAGE_COLORS[estagioDe(i)].text} ${classe}`}
+            className={`h-8 pl-2 pr-7 bg-white border border-gray-300 rounded-[6px] text-sm font-normal cursor-pointer focus:outline-none focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500 disabled:opacity-50 ${INTEREST_STAGE_COLORS[estagioDe(i)].text} ${classe} enabled:hover:border-gray-400 disabled:bg-gray-50`}
         >
             {STAGES.map(s => <option key={s} value={s}>{INTEREST_STAGE_LABELS[s]}</option>)}
         </select>
@@ -225,7 +225,7 @@ const InterestsPanel: React.FC<Props> = ({ organizationId, opportunities }) => {
                                 <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-gray-400" />
                                 <input type="text" placeholder="Buscar contato, oportunidade ou mensagem..." value={busca}
                                     onChange={e => setBusca(e.target.value)} aria-label="Buscar interesse"
-                                    className="w-full h-9 pl-9 pr-4 bg-white border border-gray-200 rounded-[6px] text-sm font-medium text-gray-900 placeholder:text-gray-400 focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500 outline-none transition-all" />
+                                    className="w-full h-9 pl-9 pr-4 bg-white border border-gray-300 rounded-[6px] text-sm font-medium text-gray-900 placeholder:text-gray-400 focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500 outline-none transition-all enabled:hover:border-gray-400" />
                             </div>
                             {filtros}
                         </div>

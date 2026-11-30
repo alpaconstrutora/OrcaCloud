@@ -110,9 +110,9 @@ const InputGroup: React.FC<{ label: string; children: React.ReactNode; icon?: Re
     </div>
 );
 
-const inputCls = "w-full px-3 h-9 bg-slate-50 border border-slate-200 rounded-[6px] text-sm font-medium outline-none focus:ring-2 focus:ring-indigo-100 focus:border-indigo-300 transition-all";
+const inputCls = "w-full px-3 h-9 bg-white border border-gray-300 rounded-[6px] text-sm font-medium outline-none focus:ring-2 focus:ring-indigo-100 focus:border-indigo-300 transition-all enabled:hover:border-gray-400";
 // Área de texto não leva h-9: mantém a altura de várias linhas.
-const inputClsArea = "w-full px-3 py-2.5 bg-slate-50 border border-slate-200 rounded-[6px] text-sm font-medium outline-none focus:ring-2 focus:ring-indigo-100 focus:border-indigo-300 transition-all";
+const inputClsArea = "w-full px-3 py-2.5 bg-white border border-gray-300 rounded-[6px] text-sm font-medium outline-none focus:ring-2 focus:ring-indigo-100 focus:border-indigo-300 transition-all enabled:hover:border-gray-400";
 
 const LaborEmployeeForm: React.FC<LaborEmployeeFormProps> = ({ employee, orgId, organizations = [], onClose, onSaved }) => {
     const isEditing = !!employee;
@@ -168,7 +168,7 @@ const LaborEmployeeForm: React.FC<LaborEmployeeFormProps> = ({ employee, orgId, 
                     onChange={e => setValorRecorrente(r.code, { valor_tipo: e.target.value as ValorTipoRecorrente })}
                     title={tipo === 'percentual' ? 'Percentual do salário da competência' : 'Valor em reais por mês'}
                     aria-label={`Tipo do valor de ${r.name}`}
-                    className="h-8 w-[60px] shrink-0 px-2 text-sm font-normal text-gray-900 bg-gray-50 border border-gray-200 rounded-[6px] cursor-pointer outline-none focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500"
+                    className="h-8 w-[60px] shrink-0 px-2 text-sm font-normal text-gray-900 bg-white border border-gray-300 rounded-[6px] cursor-pointer outline-none focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500 enabled:hover:border-gray-400"
                 >
                     <option value="fixo">R$</option>
                     <option value="percentual">%</option>
@@ -182,7 +182,7 @@ const LaborEmployeeForm: React.FC<LaborEmployeeFormProps> = ({ employee, orgId, 
                         ? 'Em aberto: valor variável, lançado a cada mês em Eventos de Folha. Para um valor fixo todo mês, preencha aqui.'
                         : `Cálculo da rubrica: ${daRubrica}. Preencha para usar outro valor para este colaborador.`}
                     placeholder={emAberto || !daRubrica ? 'Em aberto' : daRubrica}
-                    className="h-8 w-full min-w-0 px-2 text-sm font-normal text-gray-900 bg-white border border-gray-200 rounded-[6px] outline-none placeholder:text-gray-400 focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500"
+                    className="h-8 w-full min-w-0 px-2 text-sm font-normal text-gray-900 bg-white border border-gray-300 rounded-[6px] outline-none placeholder:text-gray-400 focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500 enabled:hover:border-gray-400"
                 />
             </div>
         );
@@ -702,7 +702,7 @@ const LaborEmployeeForm: React.FC<LaborEmployeeFormProps> = ({ employee, orgId, 
                                         onChange={e => setField('user_id', e.target.value || null)}
                                         disabled={!!motivoVinculo}
                                         title={motivoVinculo ?? undefined}
-                                        className={inputCls + ' appearance-none pr-8 disabled:cursor-not-allowed disabled:text-slate-900 disabled:opacity-100'}
+                                        className={inputCls + ' appearance-none pr-8 disabled:cursor-not-allowed disabled:text-slate-900 disabled:opacity-100 disabled:bg-gray-50'}
                                     >
                                         <option value="">Sem acesso ao sistema</option>
                                         {orgMembers.map(m => (

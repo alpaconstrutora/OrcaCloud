@@ -55,8 +55,8 @@ interface Props {
   onManual: (spec: ArmaduraManual | null) => void;
 }
 
-const INPUT = 'w-14 rounded-md border border-slate-300 bg-white px-2 py-1 text-xs tabular-nums text-slate-800';
-const SELECT = 'rounded-md border border-slate-300 bg-white px-2 py-1 text-xs text-slate-800';
+const INPUT = 'w-14 rounded-md border border-gray-300 bg-white px-2 py-1 text-xs tabular-nums text-slate-800 enabled:hover:border-gray-400';
+const SELECT = 'rounded-md border border-gray-300 bg-white px-2 py-1 text-xs text-slate-800 enabled:hover:border-gray-400';
 
 export default function ArmaduraManualForm({ estrutura: s, armadura: a, manual, onManual }: Props) {
   const kind = s.kind;

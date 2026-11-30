@@ -18,8 +18,8 @@ import { resultadoDoModelo } from '../utils/imovibModelosDeAquisicao';
 import { baixarDossieDoComite } from '../utils/imovibDossieDoComite';
 import { Sheet, SheetHeader, SheetTitle, SheetDescription, SheetPanel, SheetFooter } from './ui/sheet';
 
-const CAMPO = 'h-9 w-full px-3 bg-white border border-gray-200 rounded-[6px] text-sm text-slate-800 focus:outline-none focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500';
-const AREA = 'w-full px-3 py-2 bg-white border border-gray-200 rounded-[6px] text-sm text-slate-800 focus:outline-none focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500 resize-none';
+const CAMPO = 'h-9 w-full px-3 bg-white border border-gray-300 rounded-[6px] text-sm text-slate-800 focus:outline-none focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500 enabled:hover:border-gray-400';
+const AREA = 'w-full px-3 py-2 bg-white border border-gray-300 rounded-[6px] text-sm text-slate-800 focus:outline-none focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500 resize-none enabled:hover:border-gray-400';
 
 const ICONE: Record<DecisaoDoComite, React.ReactNode> = {
     pendente: <Circle className="w-4 h-4 text-gray-300" />,

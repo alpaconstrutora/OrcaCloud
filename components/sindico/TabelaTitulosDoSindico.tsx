@@ -109,7 +109,7 @@ const TabelaTitulosDoSindico: React.FC<Props> = ({
                         onChange={e => setBusca(e.target.value)}
                         placeholder={tipo === 'pagar' ? 'Buscar por descrição, credor, documento…' : 'Buscar por descrição, pagador…'}
                         aria-label="Buscar"
-                        className="w-full h-9 pl-9 pr-3 bg-white border border-[#ECECEF] rounded-[8px] text-sm text-gray-900 placeholder:text-gray-400 focus:outline-none focus:ring-2 focus:ring-[#E1553C]/20 focus:border-[#E1553C]"
+                        className="w-full h-9 pl-9 pr-3 bg-white border border-[#ECECEF] rounded-[8px] text-sm text-gray-900 placeholder:text-gray-400 focus:outline-none focus:ring-2 focus:ring-[#E1553C]/20 focus:border-[#E1553C] border-gray-300 enabled:hover:border-gray-400"
                     />
                 </div>
             </div>

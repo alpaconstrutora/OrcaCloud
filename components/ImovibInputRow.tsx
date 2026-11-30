@@ -85,7 +85,7 @@ const ImovibInputRow: React.FC<ImovibInputRowProps> = ({ label, desc, value, onC
                     }}
                     step={step}
                     aria-label={label}
-                    className="w-full h-9 pr-14 pl-4 bg-white border border-slate-200 rounded-[6px] text-sm font-medium text-slate-800 focus:border-indigo-500 focus:ring-2 focus:ring-indigo-200 outline-none text-right transition-all"
+                    className="w-full h-9 pr-14 pl-4 bg-white border border-gray-300 rounded-[6px] text-sm font-medium text-slate-800 focus:border-indigo-500 focus:ring-2 focus:ring-indigo-200 outline-none text-right transition-all enabled:hover:border-gray-400"
                 />
                 <span className="absolute right-3 top-1/2 -translate-y-1/2 text-sm font-medium text-slate-400 pointer-events-none">{unidade}</span>
             </div>

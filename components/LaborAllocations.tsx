@@ -581,7 +581,7 @@ const LaborAllocations: React.FC<LaborAllocationsProps> = ({ orgId, employees, o
                         type="month"
                         value={selectedPeriod}
                         onChange={e => setSelectedPeriod(e.target.value)}
-                        className="h-9 px-3 bg-gray-50 border border-gray-200 rounded-[6px] text-sm font-medium focus:outline-none focus:ring-2 focus:ring-indigo-500/20 focus:border-indigo-500 transition-all cursor-pointer"
+                        className="h-9 px-3 bg-white border border-gray-300 rounded-[6px] text-sm font-medium focus:outline-none focus:ring-2 focus:ring-indigo-500/20 focus:border-indigo-500 transition-all cursor-pointer enabled:hover:border-gray-400"
                     />
                 </div>
 
@@ -614,7 +614,7 @@ const LaborAllocations: React.FC<LaborAllocationsProps> = ({ orgId, employees, o
                                 placeholder="Buscar por colaborador ou função..."
                                 value={search}
                                 onChange={e => setSearch(e.target.value)}
-                                className="w-full h-9 pl-9 pr-4 bg-white border border-gray-200 rounded-[6px] text-sm font-medium focus:ring-2 focus:ring-indigo-500/20 focus:border-indigo-500 outline-none transition-all"
+                                className="w-full h-9 pl-9 pr-4 bg-white border border-gray-300 rounded-[6px] text-sm font-medium focus:ring-2 focus:ring-indigo-500/20 focus:border-indigo-500 outline-none transition-all enabled:hover:border-gray-400"
                             />
                         </div>
 
@@ -1068,7 +1068,7 @@ const AllocationSheet: React.FC<AllocationSheetProps> = ({
                                             <select
                                                 value={alloc.project_id}
                                                 onChange={e => updateAllocation(idx, { project_id: e.target.value })}
-                                                className="w-full px-3 h-9 bg-white border border-gray-200 rounded-[6px] text-sm font-medium text-gray-900 outline-none focus:ring-2 focus:ring-indigo-500/20 focus:border-indigo-500"
+                                                className="w-full px-3 h-9 bg-white border border-gray-300 rounded-[6px] text-sm font-medium text-gray-900 outline-none focus:ring-2 focus:ring-indigo-500/20 focus:border-indigo-500 enabled:hover:border-gray-400"
                                             >
                                                 {worksites.map(w => <option key={w.id} value={w.id}>{w.name}</option>)}
                                             </select>
@@ -1079,7 +1079,7 @@ const AllocationSheet: React.FC<AllocationSheetProps> = ({
                                                 type="number" min="0" max="100"
                                                 value={alloc.allocation_percent}
                                                 onChange={e => updateAllocation(idx, { allocation_percent: Math.min(100, Math.max(0, parseInt(e.target.value) || 0)) })}
-                                                className="w-full px-3 h-9 bg-white border border-gray-200 rounded-[6px] text-sm font-medium text-gray-900 outline-none focus:ring-2 focus:ring-indigo-500/20 focus:border-indigo-500"
+                                                className="w-full px-3 h-9 bg-white border border-gray-300 rounded-[6px] text-sm font-medium text-gray-900 outline-none focus:ring-2 focus:ring-indigo-500/20 focus:border-indigo-500 enabled:hover:border-gray-400"
                                             />
                                         </div>
                                         <ActionIconButton kind="delete" className="mt-5" onClick={() => setAllocations(allocations.filter((_, i) => i !== idx))} />
@@ -1153,7 +1153,7 @@ const AllocationSheet: React.FC<AllocationSheetProps> = ({
                                                 type="number" min="0" max="100" step="0.01"
                                                 value={linha.percent}
                                                 onChange={e => setSplits(splits.map((l, i) => i === idx ? { ...l, percent: Math.min(100, Math.max(0, parseFloat(e.target.value) || 0)) } : l))}
-                                                className="w-full px-3 h-9 bg-white border border-gray-200 rounded-[6px] text-sm font-medium text-gray-900 outline-none focus:ring-2 focus:ring-indigo-500/20 focus:border-indigo-500"
+                                                className="w-full px-3 h-9 bg-white border border-gray-300 rounded-[6px] text-sm font-medium text-gray-900 outline-none focus:ring-2 focus:ring-indigo-500/20 focus:border-indigo-500 enabled:hover:border-gray-400"
                                             />
                                         </div>
                                         <ActionIconButton kind="delete" className="mt-5" onClick={() => setSplits(splits.filter((_, i) => i !== idx))} />

@@ -329,7 +329,7 @@ export const PortalHelp: React.FC<PortalHelpProps> = ({
             <select
               value={selectedOrgId ?? ''}
               onChange={(e) => e.target.value && selectOrg(e.target.value)}
-              className={`w-full h-9 px-3 bg-gray-50 border border-gray-200 rounded-[6px] text-sm focus:outline-none focus:ring-4 ${a.ring}`}
+              className={`w-full h-9 px-3 bg-white border border-gray-300 rounded-[6px] text-sm focus:outline-none focus:ring-4 ${a.ring} enabled:hover:border-gray-400`}
             >
               {!selectedOrgId && <option value="">Escolha a construtora</option>}
               {orgs.map(o => <option key={o.id} value={o.id}>{o.name}</option>)}
@@ -349,7 +349,7 @@ export const PortalHelp: React.FC<PortalHelpProps> = ({
                 value={busca}
                 onChange={(e) => setBusca(e.target.value)}
                 placeholder="Buscar na ajuda..."
-                className={`w-full h-9 pl-9 pr-3 bg-white border border-gray-200 rounded-[6px] text-sm focus:outline-none focus:ring-4 ${a.ring}`}
+                className={`w-full h-9 pl-9 pr-3 bg-white border border-gray-300 rounded-[6px] text-sm focus:outline-none focus:ring-4 ${a.ring} enabled:hover:border-gray-400`}
               />
             </div>
 

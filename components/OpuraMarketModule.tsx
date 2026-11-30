@@ -403,7 +403,7 @@ const OpuraMarketModule: React.FC<OpuraMarketModuleProps> = ({ organizationId, o
             <select
               value={selectedCityId}
               onChange={(e) => carregarCidade(e.target.value)}
-              className="px-3 py-1.5 bg-white border border-slate-200 text-slate-700 rounded-xl text-form-input font-bold uppercase tracking-wider shadow-xs focus:outline-none focus:ring-1 focus:ring-slate-500 cursor-pointer"
+              className="px-3 py-1.5 bg-white border border-gray-300 text-slate-700 rounded-xl text-form-input font-bold uppercase tracking-wider shadow-xs focus:outline-none focus:ring-1 focus:ring-slate-500 cursor-pointer enabled:hover:border-gray-400"
             >
               {cities.map(city => <option key={city.id} value={city.id}>📍 {city.name} - {city.state}</option>)}
             </select>

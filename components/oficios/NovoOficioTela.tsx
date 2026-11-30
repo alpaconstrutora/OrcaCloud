@@ -69,7 +69,7 @@ interface Props {
     onRecebidoRegistrado: (r: OficioRecebido) => void;
 }
 
-const INPUT = 'w-full h-9 px-3 bg-white border border-gray-200 rounded-[6px] text-sm font-normal text-gray-900 focus:outline-none focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500 transition-all disabled:bg-gray-50 disabled:text-gray-500';
+const INPUT = 'w-full h-9 px-3 bg-white border border-gray-300 rounded-[6px] text-sm font-normal text-gray-900 focus:outline-none focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500 transition-all disabled:bg-gray-50 disabled:text-gray-500 enabled:hover:border-gray-400';
 const LABEL = 'text-xs font-semibold text-slate-500';
 
 

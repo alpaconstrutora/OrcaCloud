@@ -288,9 +288,9 @@ const TaskForm: React.FC<Props> = ({
       prev.includes(empId) ? prev.filter(id => id !== empId) : [...prev, empId]
     )
 
-  const sel = 'w-full px-3 h-9 border border-slate-200 rounded-[6px] text-sm focus:border-blue-500 focus:ring-2 focus:ring-blue-100 outline-none bg-white'
+  const sel = 'w-full px-3 h-9 border border-gray-300 rounded-[6px] text-sm focus:border-blue-500 focus:ring-2 focus:ring-blue-100 outline-none bg-white enabled:hover:border-gray-400'
   // Área de texto não leva h-9: mantém a altura de várias linhas.
-  const selArea = 'w-full px-3 py-2.5 border border-slate-200 rounded-[6px] text-sm focus:border-blue-500 focus:ring-2 focus:ring-blue-100 outline-none bg-white'
+  const selArea = 'w-full px-3 py-2.5 border border-gray-300 rounded-[6px] text-sm focus:border-blue-500 focus:ring-2 focus:ring-blue-100 outline-none bg-white enabled:hover:border-gray-400'
   const inp = 'mt-1.5 ' + sel
 
   return (

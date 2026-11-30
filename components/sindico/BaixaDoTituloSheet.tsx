@@ -20,7 +20,7 @@ import type { TituloDoCondominio } from '../../utils/financeiroDoSindico';
  */
 
 const ROTULO = 'text-xs font-semibold text-slate-500';
-const CAMPO = 'w-full h-10 px-3 bg-white border border-gray-200 rounded-[6px] text-sm text-gray-900 placeholder:text-gray-400 focus:outline-none focus:ring-2 focus:ring-[#E1553C]/20 focus:border-[#E1553C] disabled:bg-gray-50 disabled:cursor-not-allowed';
+const CAMPO = 'w-full h-10 px-3 bg-white border border-gray-300 rounded-[6px] text-sm text-gray-900 placeholder:text-gray-400 focus:outline-none focus:ring-2 focus:ring-[#E1553C]/20 focus:border-[#E1553C] disabled:bg-gray-50 disabled:cursor-not-allowed enabled:hover:border-gray-400';
 
 const Resumo: React.FC<{ titulo: TituloDoCondominio }> = ({ titulo }) => (
     <div className="rounded-[10px] border border-gray-100 bg-gray-50/60 px-4 py-2">

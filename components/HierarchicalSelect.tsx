@@ -373,10 +373,10 @@ const HierarchicalSelect: React.FC<Props> = ({
             aria-expanded={open}
             id={triggerId}
             aria-labelledby={labelledBy ? `${labelledBy} ${triggerId}` : undefined}
-            className={`w-full flex items-center justify-between gap-2 text-left focus:outline-none focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500 transition-all disabled:opacity-50 disabled:cursor-not-allowed ${
+            className={`w-full flex items-center justify-between gap-2 text-left focus:outline-none focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500 transition-all disabled:bg-gray-50 disabled:cursor-not-allowed ${
                 triggerClassName ?? (size === 'sm'
-                    ? 'h-9 bg-gray-50 border border-gray-200 rounded-[6px] pl-3 pr-2'
-                    : 'h-9 bg-white border border-gray-200 rounded-[6px] pl-3 pr-2')
+                    ? 'h-9 bg-white border border-gray-300 enabled:hover:border-gray-400 rounded-[6px] pl-3 pr-2'
+                    : 'h-9 bg-white border border-gray-300 enabled:hover:border-gray-400 rounded-[6px] pl-3 pr-2')
             }`}
         >
             {selected ? (
@@ -426,7 +426,7 @@ const HierarchicalSelect: React.FC<Props> = ({
                                 onChange={e => setSearch(e.target.value)}
                                 aria-label={searchPlaceholder}
                                 placeholder={searchPlaceholder}
-                                className="w-full h-9 pl-9 pr-3 text-form-input rounded-[6px] bg-slate-50 border border-slate-200 outline-none focus:border-slate-300 placeholder-slate-400 font-medium text-slate-700"
+                                className="w-full h-9 pl-9 pr-3 text-form-input rounded-[6px] bg-white border border-gray-300 outline-none focus:border-slate-300 placeholder-slate-400 font-medium text-slate-700 enabled:hover:border-gray-400"
                             />
                         </div>
                         {hierarquiaExplicita && !filtrando && gruposComFilhos.length > 0 && (
@@ -460,7 +460,7 @@ const HierarchicalSelect: React.FC<Props> = ({
                             value={search}
                             onChange={e => setSearch(e.target.value)}
                             placeholder="Buscar..."
-                            className="w-full text-form-input px-3 h-9 rounded-[6px] bg-slate-50 border border-slate-200 outline-none focus:border-slate-300 placeholder-slate-400 font-medium text-slate-700"
+                            className="w-full text-form-input px-3 h-9 rounded-[6px] bg-white border border-gray-300 outline-none focus:border-slate-300 placeholder-slate-400 font-medium text-slate-700 enabled:hover:border-gray-400"
                         />
                     </div>
                     {listBody}

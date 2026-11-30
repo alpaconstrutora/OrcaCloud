@@ -455,7 +455,7 @@ function CampoAreaEmM2({
         }
       }}
       onBlur={(e) => confirmar(rascunho ?? e.target.value)}
-      className="w-28 rounded-md border border-slate-300 px-2 py-1 text-sm font-normal text-slate-800"
+      className="w-28 rounded-md border border-gray-300 px-2 py-1 text-sm font-normal text-slate-800 bg-white enabled:hover:border-gray-400"
     />
   );
 }

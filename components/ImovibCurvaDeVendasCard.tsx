@@ -93,7 +93,7 @@ const ImovibCurvaDeVendasCard: React.FC<ImovibCurvaDeVendasCardProps> = ({ study
                             id="imovib-curva-tipo"
                             value={tipo}
                             onChange={(e) => salvar({ sales_curve_type: e.target.value as TipoCurvaDeVendas })}
-                            className="h-9 w-full px-3 bg-white border border-gray-200 rounded-[6px] text-sm font-medium text-slate-700 outline-none focus:border-indigo-500 focus:ring-2 focus:ring-indigo-500/20 cursor-pointer"
+                            className="h-9 w-full px-3 bg-white border border-gray-300 rounded-[6px] text-sm font-medium text-slate-700 outline-none focus:border-indigo-500 focus:ring-2 focus:ring-indigo-500/20 cursor-pointer enabled:hover:border-gray-400"
                         >
                             {TIPOS.map(t => <option key={t.id} value={t.id}>{t.rotulo}</option>)}
                         </select>
@@ -142,7 +142,7 @@ const ImovibCurvaDeVendasCard: React.FC<ImovibCurvaDeVendasCardProps> = ({ study
                                                 const novos = pesos.map(x => Math.max(0, parseFloat(x) || 0));
                                                 if (novos.some((n, j) => n !== pesosGravados[j])) salvar({ sales_curve_custom: novos });
                                             }}
-                                            className="h-9 w-full px-2 bg-white border border-gray-200 rounded-[6px] text-sm text-slate-700 text-right outline-none focus:border-indigo-500 focus:ring-2 focus:ring-indigo-500/20"
+                                            className="h-9 w-full px-2 bg-white border border-gray-300 rounded-[6px] text-sm text-slate-700 text-right outline-none focus:border-indigo-500 focus:ring-2 focus:ring-indigo-500/20 enabled:hover:border-gray-400"
                                         />
                                     </label>
                                 ))}

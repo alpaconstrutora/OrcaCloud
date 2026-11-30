@@ -45,7 +45,7 @@ export function DocumentPicker({
       <input
         value={search}
         onChange={(e) => setSearch(e.target.value)}
-        className="w-full h-8 px-2 rounded-[6px] border border-gray-200 text-xs mb-2 outline-none focus:border-blue-500"
+        className="w-full h-8 px-2 rounded-[6px] border border-gray-300 text-xs mb-2 outline-none focus:border-blue-500 bg-white enabled:hover:border-gray-400"
         placeholder="Buscar documento no DMS..."
       />
       {loading ? (

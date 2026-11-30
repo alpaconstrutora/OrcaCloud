@@ -163,7 +163,7 @@ export default function PainelGrupoDeFundacao({
               onBlur={(e) => aplicarQuantidade(e.target.value)}
               onKeyDown={(e) => e.key === 'Enter' && aplicarQuantidade((e.target as HTMLInputElement).value)}
               aria-label="Quantidade de estacas"
-              className="w-14 rounded-md border border-slate-300 px-2 py-1 text-xs text-slate-800"
+              className="w-14 rounded-md border border-gray-300 px-2 py-1 text-xs text-slate-800 bg-white enabled:hover:border-gray-400"
             />
           </label>
         </div>
@@ -192,7 +192,7 @@ export default function PainelGrupoDeFundacao({
             onBlur={(e) => aplicarMedida(e.target.value, diametroMm, onDiametro, 10, 100)}
             onKeyDown={(e) => e.key === 'Enter' && (e.target as HTMLInputElement).blur()}
             aria-label="Diâmetro da estaca, em centímetros"
-            className="w-14 rounded-md border border-slate-300 px-2 py-1 text-xs text-slate-800"
+            className="w-14 rounded-md border border-gray-300 px-2 py-1 text-xs text-slate-800 bg-white enabled:hover:border-gray-400"
           />
           cm
         </label>
@@ -206,7 +206,7 @@ export default function PainelGrupoDeFundacao({
             onBlur={(e) => aplicarMedida(e.target.value, comprimentoMm, onComprimento, 1000, 500)}
             onKeyDown={(e) => e.key === 'Enter' && (e.target as HTMLInputElement).blur()}
             aria-label="Comprimento da estaca, em metros"
-            className="w-16 rounded-md border border-slate-300 px-2 py-1 text-xs text-slate-800"
+            className="w-16 rounded-md border border-gray-300 px-2 py-1 text-xs text-slate-800 bg-white enabled:hover:border-gray-400"
           />
           m
         </label>
@@ -274,7 +274,7 @@ export default function PainelGrupoDeFundacao({
             onChange={(e) => setDx(e.target.value)}
             onKeyDown={(e) => e.key === 'Enter' && mover()}
             aria-label="Deslocamento horizontal do grupo em metros"
-            className="w-16 rounded-md border border-slate-300 px-2 py-1 text-xs text-slate-800"
+            className="w-16 rounded-md border border-gray-300 px-2 py-1 text-xs text-slate-800 bg-white enabled:hover:border-gray-400"
           />
           m
         </label>
@@ -287,7 +287,7 @@ export default function PainelGrupoDeFundacao({
             onChange={(e) => setDy(e.target.value)}
             onKeyDown={(e) => e.key === 'Enter' && mover()}
             aria-label="Deslocamento vertical do grupo em metros"
-            className="w-16 rounded-md border border-slate-300 px-2 py-1 text-xs text-slate-800"
+            className="w-16 rounded-md border border-gray-300 px-2 py-1 text-xs text-slate-800 bg-white enabled:hover:border-gray-400"
           />
           m
         </label>

@@ -121,7 +121,7 @@ export const PainelDoNivel: React.FC<Props> = ({
                                 <span className="inline-flex" title={podeEditar ? 'O nível do SiAC que esta organização persegue' : MOTIVO_SEM_EDICAO_QUALIDADE}>
                                     <select id={idSeletor} value={nivel} disabled={!podeEditar}
                                         onChange={e => onNivel(org, e.target.value as NivelSiac)}
-                                        className="w-32 h-9 px-3 bg-white border border-gray-200 rounded-[6px] text-sm text-gray-900 focus:outline-none focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500 disabled:bg-gray-50 disabled:cursor-not-allowed transition-all">
+                                        className="w-32 h-9 px-3 bg-white border border-gray-300 rounded-[6px] text-sm text-gray-900 focus:outline-none focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500 disabled:bg-gray-50 disabled:cursor-not-allowed transition-all enabled:hover:border-gray-400">
                                         <option value="B">{ROTULO_NIVEL.B}</option>
                                         <option value="A">{ROTULO_NIVEL.A}</option>
                                     </select>

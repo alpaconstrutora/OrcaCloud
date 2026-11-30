@@ -161,7 +161,7 @@ const MappingSelect: React.FC<{
                 size="sm"
                 // Campo que saiu do catálogo: mostra o rótulo gravado em vez de "não mapeado".
                 fallbackLabel={value?.label}
-                triggerClassName="h-9 w-full rounded-[6px] border border-gray-200 bg-white pl-2.5 pr-2 hover:border-blue-300"
+                triggerClassName="h-9 w-full rounded-[6px] border border-gray-300 bg-white pl-2.5 pr-2 hover:border-blue-300"
             />
             {value?.source === 'fixed' && (
                 <input
@@ -546,7 +546,7 @@ const DocxTemplateManager: React.FC<Props> = ({ organizationId, onClose }) => {
                                     value={draft.name}
                                     onChange={e => { setDraft({ ...draft, name: e.target.value }); markDirty(); }}
                                     placeholder="Ex.: Contrato de prestação de serviços"
-                                    className="w-full h-9 rounded-[6px] border border-gray-200 bg-white px-3 text-sm font-normal text-gray-900 focus:outline-none focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500 transition-all"
+                                    className="w-full h-9 rounded-[6px] border border-gray-300 bg-white px-3 text-sm font-normal text-gray-900 focus:outline-none focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500 transition-all enabled:hover:border-gray-400"
                                 />
                             </div>
                             <div className="flex flex-col gap-1">
@@ -555,7 +555,7 @@ const DocxTemplateManager: React.FC<Props> = ({ organizationId, onClose }) => {
                                     value={draft.description}
                                     onChange={e => { setDraft({ ...draft, description: e.target.value }); markDirty(); }}
                                     placeholder="Opcional"
-                                    className="w-full h-9 rounded-[6px] border border-gray-200 bg-white px-3 text-sm font-normal text-gray-900 focus:outline-none focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500 transition-all"
+                                    className="w-full h-9 rounded-[6px] border border-gray-300 bg-white px-3 text-sm font-normal text-gray-900 focus:outline-none focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500 transition-all enabled:hover:border-gray-400"
                                 />
                             </div>
                         </div>
@@ -648,7 +648,7 @@ const DocxTemplateManager: React.FC<Props> = ({ organizationId, onClose }) => {
                                     placeholder="Buscar por nome, descrição ou arquivo..."
                                     value={searchTerm}
                                     onChange={(e) => setSearchTerm(e.target.value)}
-                                    className="w-full h-9 pl-9 pr-4 bg-white border border-gray-200 rounded-[6px] text-sm font-medium focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500 outline-none transition-all"
+                                    className="w-full h-9 pl-9 pr-4 bg-white border border-gray-300 rounded-[6px] text-sm font-medium focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500 outline-none transition-all enabled:hover:border-gray-400"
                                 />
                             </div>
 

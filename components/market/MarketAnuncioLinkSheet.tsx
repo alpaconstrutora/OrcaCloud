@@ -263,7 +263,7 @@ const MarketAnuncioLinkSheet: React.FC<Props> = ({ open, onClose, leitura, organ
 
           <Secao titulo="Descrição">
             <textarea value={c.descricao} onChange={mudar('descricao')} rows={5}
-              className="w-full px-3 py-2 bg-gray-50 border border-gray-100 rounded-[6px] text-sm text-gray-800 outline-none focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500" />
+              className="w-full px-3 py-2 bg-white border border-gray-300 rounded-[6px] text-sm text-gray-800 outline-none focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500 enabled:hover:border-gray-400" />
           </Secao>
 
           {erro && <div className="p-3 rounded-[8px] bg-rose-50 border border-rose-100 text-xs text-rose-700">{erro}</div>}

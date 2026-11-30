@@ -112,7 +112,7 @@ const ProjectSettingsView: React.FC<ProjectSettingsViewProps> = ({ settings, onU
                             <select
                                 value={formData.status || 'Em Andamento'}
                                 onChange={(e) => setFormData({ ...formData, status: e.target.value as any })}
-                                className="w-full bg-gray-50 border border-gray-200 rounded-[6px] h-9 px-3 text-sm font-bold text-gray-700 outline-none focus:ring-2 focus:ring-blue-500 transition-all"
+                                className="w-full bg-white border border-gray-300 rounded-[6px] h-9 px-3 text-sm font-bold text-gray-700 outline-none focus:ring-2 focus:ring-blue-500 transition-all enabled:hover:border-gray-400"
                             >
                                 <option value="Em Andamento">Em Andamento</option>
                                 <option value="Finalizado">Finalizado</option>
@@ -125,7 +125,7 @@ const ProjectSettingsView: React.FC<ProjectSettingsViewProps> = ({ settings, onU
                             <select
                                 value={formData.budgetType || 'ANALYTIC'}
                                 onChange={(e) => setFormData({ ...formData, budgetType: e.target.value as any })}
-                                className="w-full bg-gray-50 border border-gray-200 rounded-[6px] h-9 px-3 text-sm font-bold text-gray-700 outline-none focus:ring-2 focus:ring-blue-500 transition-all"
+                                className="w-full bg-white border border-gray-300 rounded-[6px] h-9 px-3 text-sm font-bold text-gray-700 outline-none focus:ring-2 focus:ring-blue-500 transition-all enabled:hover:border-gray-400"
                             >
                                 <option value="ANALYTIC">Analítico (Detalhado)</option>
                                 <option value="PARAMETRIC">Paramétrico (Estimado)</option>
@@ -136,7 +136,7 @@ const ProjectSettingsView: React.FC<ProjectSettingsViewProps> = ({ settings, onU
                             <select
                                 value={formData.budgetStatus || 'Em Andamento'}
                                 onChange={(e) => setFormData({ ...formData, budgetStatus: e.target.value as any })}
-                                className="w-full bg-gray-50 border border-gray-200 rounded-[6px] h-9 px-3 text-sm font-bold text-gray-700 outline-none focus:ring-2 focus:ring-blue-500 transition-all"
+                                className="w-full bg-white border border-gray-300 rounded-[6px] h-9 px-3 text-sm font-bold text-gray-700 outline-none focus:ring-2 focus:ring-blue-500 transition-all enabled:hover:border-gray-400"
                             >
                                 <option value="Em Andamento">Em Andamento (Aberto)</option>
                                 <option value="Fechado">Fechado (Bloqueado)</option>
@@ -153,7 +153,7 @@ const ProjectSettingsView: React.FC<ProjectSettingsViewProps> = ({ settings, onU
                                     type="number"
                                     value={formData.area}
                                     onChange={(e) => setFormData({ ...formData, area: Number(e.target.value) })}
-                                    className="w-full bg-gray-50 border border-gray-200 rounded-[6px] h-9 px-3 pl-10 text-sm font-bold text-gray-700 outline-none focus:ring-2 focus:ring-blue-500 transition-all"
+                                    className="w-full bg-white border border-gray-300 rounded-[6px] h-9 px-3 pl-10 text-sm font-bold text-gray-700 outline-none focus:ring-2 focus:ring-blue-500 transition-all enabled:hover:border-gray-400"
                                 />
                             </div>
                         </div>
@@ -162,7 +162,7 @@ const ProjectSettingsView: React.FC<ProjectSettingsViewProps> = ({ settings, onU
                             <select
                                 value={formData.standard}
                                 onChange={(e) => setFormData({ ...formData, standard: e.target.value })}
-                                className="w-full bg-gray-50 border border-gray-200 rounded-[6px] h-9 px-3 text-sm font-bold text-gray-700 outline-none focus:ring-2 focus:ring-blue-500 transition-all"
+                                className="w-full bg-white border border-gray-300 rounded-[6px] h-9 px-3 text-sm font-bold text-gray-700 outline-none focus:ring-2 focus:ring-blue-500 transition-all enabled:hover:border-gray-400"
                             >
                                 {Object.entries(CUB_STANDARDS_DATA).map(([key, data]) => (
                                     <option key={key} value={key}>{data.label}</option>
@@ -187,7 +187,7 @@ const ProjectSettingsView: React.FC<ProjectSettingsViewProps> = ({ settings, onU
                             <select
                                 value={formData.database}
                                 onChange={(e) => setFormData({ ...formData, database: e.target.value })}
-                                className="w-full bg-gray-50 border border-gray-200 rounded-[6px] h-9 px-3 text-sm font-bold text-gray-700 outline-none focus:ring-2 focus:ring-blue-500 transition-all"
+                                className="w-full bg-white border border-gray-300 rounded-[6px] h-9 px-3 text-sm font-bold text-gray-700 outline-none focus:ring-2 focus:ring-blue-500 transition-all enabled:hover:border-gray-400"
                             >
                                 <option value="SINAPI">SINAPI</option>
                                 <option value="Própria">Base Própria</option>
@@ -202,7 +202,7 @@ const ProjectSettingsView: React.FC<ProjectSettingsViewProps> = ({ settings, onU
                                     value={formData.referenceMonth}
                                     onChange={(e) => setFormData({ ...formData, referenceMonth: e.target.value })}
                                     placeholder="MM/YYYY"
-                                    className="w-full bg-gray-50 border border-gray-200 rounded-[6px] h-9 px-3 pl-10 text-sm font-bold text-gray-700 outline-none focus:ring-2 focus:ring-blue-500 transition-all"
+                                    className="w-full bg-white border border-gray-300 rounded-[6px] h-9 px-3 pl-10 text-sm font-bold text-gray-700 outline-none focus:ring-2 focus:ring-blue-500 transition-all enabled:hover:border-gray-400"
                                 />
                             </div>
                         </div>
@@ -215,7 +215,7 @@ const ProjectSettingsView: React.FC<ProjectSettingsViewProps> = ({ settings, onU
                             <select
                                 value={formData.location}
                                 onChange={(e) => setFormData({ ...formData, location: e.target.value })}
-                                className="w-full bg-gray-50 border border-gray-200 rounded-[6px] h-9 px-3 pl-10 text-sm font-bold text-gray-700 outline-none focus:ring-2 focus:ring-blue-500 transition-all"
+                                className="w-full bg-white border border-gray-300 rounded-[6px] h-9 px-3 pl-10 text-sm font-bold text-gray-700 outline-none focus:ring-2 focus:ring-blue-500 transition-all enabled:hover:border-gray-400"
                             >
                                 {Object.keys(BASE_CUB_RATES).sort().map(uf => (
                                     <option key={uf} value={uf}>{uf} - Preços e CUB {uf}</option>
@@ -244,7 +244,7 @@ const ProjectSettingsView: React.FC<ProjectSettingsViewProps> = ({ settings, onU
                                     step="0.01"
                                     value={formData.bdi}
                                     onChange={(e) => setFormData({ ...formData, bdi: Number(e.target.value) })}
-                                    className="w-full bg-gray-50 border border-gray-200 rounded-[6px] h-9 px-3 pl-10 text-sm font-bold text-gray-700 outline-none focus:ring-2 focus:ring-blue-500 transition-all"
+                                    className="w-full bg-white border border-gray-300 rounded-[6px] h-9 px-3 pl-10 text-sm font-bold text-gray-700 outline-none focus:ring-2 focus:ring-blue-500 transition-all enabled:hover:border-gray-400"
                                 />
                             </div>
                         </div>
@@ -257,7 +257,7 @@ const ProjectSettingsView: React.FC<ProjectSettingsViewProps> = ({ settings, onU
                                     step="0.01"
                                     value={formData.ls}
                                     onChange={(e) => setFormData({ ...formData, ls: Number(e.target.value) })}
-                                    className="w-full bg-gray-50 border border-gray-200 rounded-[6px] h-9 px-3 pl-10 text-sm font-bold text-gray-700 outline-none focus:ring-2 focus:ring-blue-500 transition-all"
+                                    className="w-full bg-white border border-gray-300 rounded-[6px] h-9 px-3 pl-10 text-sm font-bold text-gray-700 outline-none focus:ring-2 focus:ring-blue-500 transition-all enabled:hover:border-gray-400"
                                 />
                             </div>
                         </div>
@@ -268,7 +268,7 @@ const ProjectSettingsView: React.FC<ProjectSettingsViewProps> = ({ settings, onU
                         <select
                             value={formData.socialChargesMode}
                             onChange={(e) => setFormData({ ...formData, socialChargesMode: e.target.value })}
-                            className="w-full bg-gray-50 border border-gray-200 rounded-[6px] h-9 px-3 text-sm font-bold text-gray-700 outline-none focus:ring-2 focus:ring-blue-500 transition-all"
+                            className="w-full bg-white border border-gray-300 rounded-[6px] h-9 px-3 text-sm font-bold text-gray-700 outline-none focus:ring-2 focus:ring-blue-500 transition-all enabled:hover:border-gray-400"
                         >
                             <option value="Sem Desoneração">Sem Desoneração</option>
                             <option value="Com Desoneração">Com Desoneração</option>
@@ -321,7 +321,7 @@ const ProjectSettingsView: React.FC<ProjectSettingsViewProps> = ({ settings, onU
                                                 bdi: calculateBdi(newComp)
                                             });
                                         }}
-                                        className="w-full bg-gray-50 border border-gray-200 rounded-[6px] h-9 px-3 pl-9 text-form-input font-bold text-gray-700 outline-none focus:ring-2 focus:ring-purple-500 transition-all"
+                                        className="w-full bg-white border border-gray-300 rounded-[6px] h-9 px-3 pl-9 text-form-input font-bold text-gray-700 outline-none focus:ring-2 focus:ring-purple-500 transition-all enabled:hover:border-gray-400"
                                     />
                                 </div>
                             </div>

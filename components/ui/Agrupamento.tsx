@@ -52,7 +52,7 @@ export function AgruparControles<C extends string>({ opcoes, campo, onCampo, dir
                     className={`h-9 pl-8 pr-3 rounded-[6px] text-[13px] font-medium border appearance-none cursor-pointer transition-all ${
                         ativo
                             ? 'bg-blue-600 text-white border-blue-600 [&>option]:bg-white [&>option]:text-gray-900'
-                            : 'border-gray-200 text-gray-700 bg-white hover:bg-gray-50'
+                            : 'border-gray-300 text-gray-700 bg-white hover:bg-gray-50'
                     }`}
                 >
                     <option value="none">Agrupar</option>
@@ -85,7 +85,7 @@ export function AgruparControles<C extends string>({ opcoes, campo, onCampo, dir
                         disabled={!ativo}
                         title={ativo ? 'Ordem dos grupos' : MOTIVO_SEM_ORDEM_DOS_GRUPOS}
                         aria-label="Ordem dos grupos"
-                        className="h-9 pl-8 pr-3 rounded-[6px] text-[13px] font-medium border border-gray-200 text-gray-700 bg-white hover:bg-gray-50 appearance-none cursor-pointer transition-all disabled:opacity-40 disabled:cursor-not-allowed disabled:hover:bg-white"
+                        className="h-9 pl-8 pr-3 rounded-[6px] text-[13px] font-medium border border-gray-300 text-gray-700 bg-white hover:bg-gray-50 appearance-none cursor-pointer transition-all disabled:opacity-40 disabled:cursor-not-allowed disabled:hover:bg-white enabled:hover:border-gray-400 disabled:bg-gray-50"
                     >
                         <option value="asc">Crescente</option>
                         <option value="desc">Decrescente</option>

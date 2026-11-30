@@ -99,7 +99,7 @@ export const RegulatoryMapForm: React.FC<Props> = ({ organizationId, editing, on
                             <select
                                 value={orgId}
                                 onChange={e => setOrgId(e.target.value)}
-                                className="w-full h-9 px-3 bg-white border border-gray-200 rounded-[6px] text-sm font-medium focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500 outline-none"
+                                className="w-full h-9 px-3 bg-white border border-gray-300 rounded-[6px] text-sm font-medium focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500 outline-none enabled:hover:border-gray-400"
                             >
                                 <option value="">Selecione...</option>
                                 {organizations.map(o => <option key={o.id} value={o.id}>{o.name}</option>)}
@@ -118,7 +118,7 @@ export const RegulatoryMapForm: React.FC<Props> = ({ organizationId, editing, on
                             value={name}
                             onChange={e => setName(e.target.value)}
                             placeholder="Ex.: Mapa Regulatório - Cambuí/MG"
-                            className="w-full h-9 px-3 bg-white border border-gray-200 rounded-[6px] text-sm font-medium focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500 outline-none"
+                            className="w-full h-9 px-3 bg-white border border-gray-300 rounded-[6px] text-sm font-medium focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500 outline-none enabled:hover:border-gray-400"
                         />
                     </div>
 
@@ -129,7 +129,7 @@ export const RegulatoryMapForm: React.FC<Props> = ({ organizationId, editing, on
                                 value={leiReferencia}
                                 onChange={e => setLeiReferencia(e.target.value)}
                                 placeholder="Lei nº..."
-                                className="w-full h-9 px-3 bg-white border border-gray-200 rounded-[6px] text-sm font-medium focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500 outline-none"
+                                className="w-full h-9 px-3 bg-white border border-gray-300 rounded-[6px] text-sm font-medium focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500 outline-none enabled:hover:border-gray-400"
                             />
                         </div>
                         <div>
@@ -137,7 +137,7 @@ export const RegulatoryMapForm: React.FC<Props> = ({ organizationId, editing, on
                             <select
                                 value={status}
                                 onChange={e => setStatus(e.target.value as RegulatoryMapStatus)}
-                                className="w-full h-9 px-3 bg-white border border-gray-200 rounded-[6px] text-sm font-medium focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500 outline-none"
+                                className="w-full h-9 px-3 bg-white border border-gray-300 rounded-[6px] text-sm font-medium focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500 outline-none enabled:hover:border-gray-400"
                             >
                                 {STATUS_OPTIONS.map(o => <option key={o.value} value={o.value}>{o.label}</option>)}
                             </select>
@@ -150,7 +150,7 @@ export const RegulatoryMapForm: React.FC<Props> = ({ organizationId, editing, on
                             value={observacoes}
                             onChange={e => setObservacoes(e.target.value)}
                             rows={2}
-                            className="w-full px-3 py-2 bg-white border border-gray-200 rounded-[6px] text-sm font-medium focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500 outline-none resize-none"
+                            className="w-full px-3 py-2 bg-white border border-gray-300 rounded-[6px] text-sm font-medium focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500 outline-none resize-none enabled:hover:border-gray-400"
                         />
                     </div>
                 </div>

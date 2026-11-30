@@ -32,7 +32,7 @@ import Button from '../ui/Button';
 const n1 = (v: number) => v.toFixed(1).replace('.', ',');
 const va = (v: number) => `${Math.round(v).toLocaleString('pt-BR')} VA`;
 /** O controle do §30, na largura da coluna da grade. */
-const CAMPO = 'h-9 w-full rounded-[6px] border border-gray-200 bg-white px-2.5 text-sm text-gray-900';
+const CAMPO = 'h-9 w-full rounded-[6px] border border-gray-300 bg-white px-2.5 text-sm text-gray-900 enabled:hover:border-gray-400';
 
 export default function PainelQuadroAlimentador({
   q,

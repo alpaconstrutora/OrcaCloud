@@ -39,9 +39,9 @@ const CRONOGRAMA_PADRAO = [
 const BRL = (v: number) =>
   new Intl.NumberFormat('pt-BR', { style: 'currency', currency: 'BRL', maximumFractionDigits: 0 }).format(v || 0);
 
-const CHIP = 'bg-slate-50 border border-slate-200 rounded-[6px] px-3 h-9 text-xs text-slate-700 outline-none focus:border-[#D47A55] font-medium';
+const CHIP = 'bg-white border border-gray-300 rounded-[6px] px-3 h-9 text-xs text-slate-700 outline-none focus:border-[#D47A55] font-medium enabled:hover:border-gray-400';
 // Área de texto não leva h-9: mantém a altura de várias linhas.
-const CHIP_AREA = 'bg-slate-50 border border-slate-200 rounded-[6px] px-3 py-2.5 text-xs text-slate-700 outline-none focus:border-[#D47A55] font-medium';
+const CHIP_AREA = 'bg-white border border-gray-300 rounded-[6px] px-3 py-2.5 text-xs text-slate-700 outline-none focus:border-[#D47A55] font-medium enabled:hover:border-gray-400';
 
 export const OfficesEspecificador: React.FC<OfficesEspecificadorProps> = ({ userId }) => {
   const [loading, setLoading] = useState(true);

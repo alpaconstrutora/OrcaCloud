@@ -86,7 +86,7 @@ const PricingIntelligenceModal: React.FC<PricingIntelligenceModalProps> = ({ isO
                                     <MoneyCentsInput
                                         value={config.target_vgv || ''}
                                         onChange={(v) => setConfig({ ...config, target_vgv: v === '' ? 0 : Number(v) })}
-                                        className="w-full pl-12 pr-6 py-4 bg-gray-50 border border-gray-100 focus:bg-white focus:border-blue-500 rounded-2xl outline-none font-black text-2xl text-gray-900 transition-all shadow-inner"
+                                        className="w-full pl-12 pr-6 py-4 bg-white border border-gray-300 focus:border-blue-500 rounded-2xl outline-none font-black text-2xl text-gray-900 transition-all shadow-inner enabled:hover:border-gray-400"
                                         placeholder="0,00"
                                     />
                                 </div>
@@ -135,15 +135,15 @@ const PricingIntelligenceModal: React.FC<PricingIntelligenceModalProps> = ({ isO
                                 <div className="grid grid-cols-2 gap-4">
                                     <div className="space-y-1">
                                         <label className="text-xs font-semibold text-slate-500">Frente</label>
-                                        <input type="number" step="0.01" value={config.position_weights.FRONT} onChange={(e) => setConfig({...config, position_weights: {...config.position_weights, FRONT: parseFloat(e.target.value)}})} className="w-full px-4 h-9 bg-white border border-gray-200 rounded-[6px] font-bold text-sm" />
+                                        <input type="number" step="0.01" value={config.position_weights.FRONT} onChange={(e) => setConfig({...config, position_weights: {...config.position_weights, FRONT: parseFloat(e.target.value)}})} className="w-full px-4 h-9 bg-white border border-gray-300 rounded-[6px] font-bold text-sm enabled:hover:border-gray-400" />
                                     </div>
                                     <div className="space-y-1">
                                         <label className="text-xs font-semibold text-slate-500">Lateral</label>
-                                        <input type="number" step="0.01" value={config.position_weights.LATERAL} onChange={(e) => setConfig({...config, position_weights: {...config.position_weights, LATERAL: parseFloat(e.target.value)}})} className="w-full px-4 h-9 bg-white border border-gray-200 rounded-[6px] font-bold text-sm" />
+                                        <input type="number" step="0.01" value={config.position_weights.LATERAL} onChange={(e) => setConfig({...config, position_weights: {...config.position_weights, LATERAL: parseFloat(e.target.value)}})} className="w-full px-4 h-9 bg-white border border-gray-300 rounded-[6px] font-bold text-sm enabled:hover:border-gray-400" />
                                     </div>
                                     <div className="space-y-1">
                                         <label className="text-xs font-semibold text-slate-500">Fundos</label>
-                                        <input type="number" step="0.01" value={config.position_weights.BACK} onChange={(e) => setConfig({...config, position_weights: {...config.position_weights, BACK: parseFloat(e.target.value)}})} className="w-full px-4 h-9 bg-white border border-gray-200 rounded-[6px] font-bold text-sm" />
+                                        <input type="number" step="0.01" value={config.position_weights.BACK} onChange={(e) => setConfig({...config, position_weights: {...config.position_weights, BACK: parseFloat(e.target.value)}})} className="w-full px-4 h-9 bg-white border border-gray-300 rounded-[6px] font-bold text-sm enabled:hover:border-gray-400" />
                                     </div>
                                 </div>
                             </div>
@@ -154,7 +154,7 @@ const PricingIntelligenceModal: React.FC<PricingIntelligenceModalProps> = ({ isO
                                     {Object.entries(config.orientation_weights).map(([key, val]) => (
                                         <div key={key} className="space-y-1">
                                             <label className="text-xs font-semibold text-slate-500">{key}</label>
-                                            <input type="number" step="0.01" value={val} onChange={(e) => setConfig({...config, orientation_weights: {...config.orientation_weights, [key]: parseFloat(e.target.value)}})} className="w-full px-4 h-9 bg-white border border-gray-200 rounded-[6px] font-bold text-sm" />
+                                            <input type="number" step="0.01" value={val} onChange={(e) => setConfig({...config, orientation_weights: {...config.orientation_weights, [key]: parseFloat(e.target.value)}})} className="w-full px-4 h-9 bg-white border border-gray-300 rounded-[6px] font-bold text-sm enabled:hover:border-gray-400" />
                                         </div>
                                     ))}
                                 </div>

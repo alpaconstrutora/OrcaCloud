@@ -23,7 +23,7 @@ interface Props {
     onEnviado: () => void;
 }
 
-const INPUT = 'w-full h-9 px-3 bg-white border border-gray-200 rounded-[6px] text-sm font-normal text-gray-900 focus:outline-none focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500 transition-all';
+const INPUT = 'w-full h-9 px-3 bg-white border border-gray-300 rounded-[6px] text-sm font-normal text-gray-900 focus:outline-none focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500 transition-all enabled:hover:border-gray-400';
 const LABEL = 'text-xs font-semibold text-slate-500';
 
 export default function EnviarOficioSheet({ canal, documento, emitente, onClose, onEnviado }: Props) {
@@ -122,7 +122,7 @@ export default function EnviarOficioSheet({ canal, documento, emitente, onClose,
                         <div className="space-y-1.5 col-span-2">
                             <label className={LABEL} htmlFor="env-mensagem">Mensagem</label>
                             <textarea id="env-mensagem" rows={7} value={mensagem} onChange={e => setMensagem(e.target.value)}
-                                className="w-full border border-gray-200 rounded-[6px] px-3 py-2 text-sm resize-none focus:outline-none focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500" />
+                                className="w-full border border-gray-300 rounded-[6px] px-3 py-2 text-sm resize-none focus:outline-none focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500 bg-white enabled:hover:border-gray-400" />
                         </div>
                         {temAnexosDoGed && (
                             <label className="col-span-2 flex items-start gap-2 text-sm text-gray-700">
@@ -140,7 +140,7 @@ export default function EnviarOficioSheet({ canal, documento, emitente, onClose,
                         <div className="space-y-1.5 col-span-2">
                             <label className={LABEL} htmlFor="env-texto">Mensagem</label>
                             <textarea id="env-texto" rows={8} value={mensagem} onChange={e => setMensagem(e.target.value)}
-                                className="w-full border border-gray-200 rounded-[6px] px-3 py-2 text-sm resize-none focus:outline-none focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500" />
+                                className="w-full border border-gray-300 rounded-[6px] px-3 py-2 text-sm resize-none focus:outline-none focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500 bg-white enabled:hover:border-gray-400" />
                             <p className="text-[11px] text-gray-400">O PDF não vai pelo link — quem recebe confere o documento pelo endereço de validação.</p>
                         </div>
                     </div>

@@ -294,7 +294,7 @@ const ContractMeasurementModal: React.FC<ContractMeasurementModalProps> = ({
 
     // §21/§30 — rótulo e campo do formulário (mesma régua do ContractModal).
     const rotulo = 'block text-xs font-semibold text-slate-500';
-    const campo = 'w-full px-3 h-9 bg-gray-50 border border-gray-100 rounded-[6px] text-sm font-medium text-gray-900 focus:outline-none focus:ring-2 focus:ring-blue-500/10 focus:border-blue-500 transition-all hover:border-blue-200';
+    const campo = 'w-full px-3 h-9 bg-white border border-gray-300 rounded-[6px] text-sm font-medium text-gray-900 focus:outline-none focus:ring-2 focus:ring-blue-500/10 focus:border-blue-500 transition-all hover:border-blue-200';
     const tituloSecao = (Icone: React.ElementType, texto: string) => (
         <div className="flex items-center gap-2 border-b border-gray-100 pb-3">
             <Icone className="w-4 h-4 text-blue-600" />
@@ -607,7 +607,7 @@ const ContractMeasurementModal: React.FC<ContractMeasurementModalProps> = ({
                             value={notes}
                             onChange={e => setNotes(e.target.value)}
                             placeholder="Ex.: medição parcial conforme cronograma"
-                            className="w-full px-3 py-2 bg-gray-50 border border-gray-100 rounded-[6px] text-sm text-gray-900 focus:outline-none focus:ring-2 focus:ring-blue-500/10 focus:border-blue-500 transition-all hover:border-blue-200 resize-y"
+                            className="w-full px-3 py-2 bg-white border border-gray-300 rounded-[6px] text-sm text-gray-900 focus:outline-none focus:ring-2 focus:ring-blue-500/10 focus:border-blue-500 transition-all hover:border-blue-200 resize-y"
                         />
                     </div>
                 </div>

@@ -644,7 +644,7 @@ const TasksModule: React.FC<Props> = ({ organizations = [], projects = [], onCha
               className={`h-9 pl-8 pr-3 rounded-[6px] text-sm font-medium border appearance-none cursor-pointer transition-all
                 ${groupBy !== 'none'
                   ? 'bg-blue-600 text-white border-blue-600 [&>option]:bg-white [&>option]:text-slate-900'
-                  : 'border-slate-200 text-slate-500 bg-white hover:bg-slate-50'}`}
+                  : 'border-gray-300 text-slate-500 bg-white hover:bg-slate-50'}`}
             >
               <option value="none">Agrupar</option>
               <option value="status">Status</option>

@@ -135,14 +135,14 @@ export default function PainelRestricoes({ model, conferencias, onComando, onSel
                 setReferencia('');
               }}
               aria-label="Tipo da nova restrição"
-              className="h-8 rounded-[6px] border border-slate-200 bg-white px-2 text-xs"
+              className="h-8 rounded-[6px] border border-gray-300 bg-white px-2 text-xs enabled:hover:border-gray-400"
             >
               {tiposAdmitidos.map((t) => (
                 <option key={t} value={t}>{ROTULO_DA_RESTRICAO[t]}</option>
               ))}
             </select>
             {exig.referencia && (
-              <select value={referencia} onChange={(e) => setReferencia(e.target.value)} aria-label="Referência da nova restrição" className="h-8 rounded-[6px] border border-slate-200 bg-white px-2 text-xs">
+              <select value={referencia} onChange={(e) => setReferencia(e.target.value)} aria-label="Referência da nova restrição" className="h-8 rounded-[6px] border border-gray-300 bg-white px-2 text-xs enabled:hover:border-gray-400">
                 <option value="">{opcoesDeReferencia.length === 0 ? (exig.referencia.includes('eixo') && exig.referencia.length === 1 ? 'Desenhe um eixo primeiro' : 'Nenhuma referência disponível') : 'Escolha a referência…'}</option>
                 {opcoesDeReferencia.map((o) => (
                   <option key={o.chave} value={o.chave}>{o.rotulo}</option>
@@ -156,7 +156,7 @@ export default function PainelRestricoes({ model, conferencias, onComando, onSel
                 inputMode="numeric"
                 aria-label={tipo === 'TRAVA_COMPRIMENTO' ? 'Comprimento travado, em mm' : 'Distância ao eixo, em mm'}
                 placeholder={tipo === 'TRAVA_COMPRIMENTO' ? 'Comprimento (mm)' : 'Distância (mm)'}
-                className="h-8 rounded-[6px] border border-slate-200 bg-white px-2 text-xs"
+                className="h-8 rounded-[6px] border border-gray-300 bg-white px-2 text-xs enabled:hover:border-gray-400"
               />
             )}
             <button type="button" onClick={criar} disabled={!podeCriar} className="h-8 rounded-[6px] bg-slate-900 px-3 text-xs font-semibold text-white disabled:opacity-40">

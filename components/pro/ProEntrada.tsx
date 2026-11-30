@@ -12,7 +12,7 @@ import { ENDERECO_PRO, ORIGEM_PRO } from '../../utils/proPublico';
  * dentro. Conta nova criada por aqui nasce com `user_metadata.origem = 'pro'`.
  */
 
-const CAMPO = 'w-full h-12 bg-white border border-slate-300 rounded-[6px] px-3 text-base text-slate-900 placeholder:text-slate-400 caret-blue-600 outline-none focus:border-blue-600 focus:ring-1 focus:ring-blue-600';
+const CAMPO = 'w-full h-12 bg-white border border-gray-300 rounded-[6px] px-3 text-base text-slate-900 placeholder:text-slate-400 caret-blue-600 outline-none focus:border-blue-600 focus:ring-1 focus:ring-blue-600 enabled:hover:border-gray-400';
 const PRIMARIO = 'w-full h-12 flex items-center justify-center gap-2 bg-blue-600 hover:bg-blue-700 text-white rounded-[6px] font-medium text-base transition-colors disabled:opacity-60';
 const SECUNDARIO = 'w-full h-12 flex items-center justify-center gap-2 bg-white hover:bg-slate-50 border border-slate-300 text-slate-800 rounded-[6px] font-medium text-base transition-colors disabled:opacity-60';
 const ESPERA_REENVIO_S = 60;

@@ -30,7 +30,7 @@ const STATUS_COR: Record<string, string> = {
 const Label = ({ children }: { children: React.ReactNode }) => (
     <label className="text-xs font-semibold text-slate-500">{children}</label>
 );
-const campo = 'w-full h-9 px-3 bg-white border border-gray-200 rounded-[6px] text-sm font-normal focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500 outline-none transition-all';
+const campo = 'w-full h-9 px-3 bg-white border border-gray-300 rounded-[6px] text-sm font-normal focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500 outline-none transition-all enabled:hover:border-gray-400';
 const th = 'px-6 py-2 border-r border-gray-100 text-table-header font-semibold text-gray-500';
 const td = 'px-6 py-2.5 border-r border-gray-100 last:border-r-0 text-sm font-normal';
 
@@ -343,7 +343,7 @@ export default function DebtGuarantees({ contract, saldoDevedor }: Props) {
                     <div className="space-y-1">
                         <Label>Observações</Label>
                         <textarea
-                            className="w-full min-h-[70px] px-3 py-2 bg-white border border-gray-200 rounded-[6px] text-sm font-normal focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500 outline-none transition-all"
+                            className="w-full min-h-[70px] px-3 py-2 bg-white border border-gray-300 rounded-[6px] text-sm font-normal focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500 outline-none transition-all enabled:hover:border-gray-400"
                             value={edicao.notes ?? ''}
                             onChange={e => setEdicao({ ...edicao, notes: e.target.value })}
                         />

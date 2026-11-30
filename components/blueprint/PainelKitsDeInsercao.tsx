@@ -151,7 +151,7 @@ export default function PainelKitsDeInsercao({
             onChange={(e) => setNome(e.target.value)}
             placeholder="Nome do kit — ex.: Hidrante + extintor"
             aria-label="Nome do kit"
-            className="min-w-0 flex-1 rounded-md border border-slate-300 px-2 py-1 text-xs"
+            className="min-w-0 flex-1 rounded-md border border-gray-300 px-2 py-1 text-xs bg-white enabled:hover:border-gray-400"
           />
           <button
             type="button"

@@ -41,7 +41,7 @@ const ImovibTornadoCard: React.FC<ImovibTornadoCardProps> = ({ study, choques, o
                         id="imovib-tornado-metrica"
                         value={metrica}
                         onChange={(e) => setMetrica(e.target.value as MetricaDoEstudo)}
-                        className="h-9 px-3 bg-white border border-gray-200 rounded-[6px] text-sm text-slate-700 outline-none focus:border-indigo-500 focus:ring-2 focus:ring-indigo-500/20 cursor-pointer"
+                        className="h-9 px-3 bg-white border border-gray-300 rounded-[6px] text-sm text-slate-700 outline-none focus:border-indigo-500 focus:ring-2 focus:ring-indigo-500/20 cursor-pointer enabled:hover:border-gray-400"
                     >
                         {(Object.keys(ROTULO_DA_METRICA) as MetricaDoEstudo[]).map(m => <option key={m} value={m}>{ROTULO_DA_METRICA[m]}</option>)}
                     </select>
@@ -72,7 +72,7 @@ const ImovibTornadoCard: React.FC<ImovibTornadoCardProps> = ({ study, choques, o
                                     if (Number.isFinite(n) && n !== choques[v]) onChoques({ ...choques, [v]: n });
                                     else e.target.value = String(choques[v]);
                                 }}
-                                className="h-9 w-full px-3 bg-white border border-gray-200 rounded-[6px] text-sm text-slate-700 text-right outline-none focus:border-indigo-500 focus:ring-2 focus:ring-indigo-500/20"
+                                className="h-9 w-full px-3 bg-white border border-gray-300 rounded-[6px] text-sm text-slate-700 text-right outline-none focus:border-indigo-500 focus:ring-2 focus:ring-indigo-500/20 enabled:hover:border-gray-400"
                             />
                         </label>
                     ))}

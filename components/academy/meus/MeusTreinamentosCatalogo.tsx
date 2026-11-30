@@ -72,7 +72,7 @@ const MeusTreinamentosCatalogo: React.FC<Props> = ({ cursos, mostrarOrganizacao,
                             value={busca}
                             onChange={e => setBusca(e.target.value)}
                             placeholder="Buscar treinamento ou NR..."
-                            className="w-full h-9 pl-9 pr-4 bg-white border border-gray-200 rounded-[6px] text-sm font-medium focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500 outline-none transition-all"
+                            className="w-full h-9 pl-9 pr-4 bg-white border border-gray-300 rounded-[6px] text-sm font-medium focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500 outline-none transition-all enabled:hover:border-gray-400"
                         />
                     </div>
                 </div>

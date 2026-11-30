@@ -630,7 +630,7 @@ const QuotationResponseForm: React.FC<QuotationResponseFormProps> = ({
                                     value={formData.notes || ''}
                                     onChange={e => setCampo('notes', e.target.value)}
                                     placeholder="Validade da proposta, marcas, etc."
-                                    className={`w-full h-24 px-3 py-2 bg-gray-50 border border-gray-200 rounded-[6px] text-sm font-normal text-gray-900 outline-none focus:ring-2 resize-none transition-all ${A.ring}`}
+                                    className={`w-full h-24 px-3 py-2 bg-white border border-gray-300 rounded-[6px] text-sm font-normal text-gray-900 outline-none focus:ring-2 resize-none transition-all ${A.ring} enabled:hover:border-gray-400`}
                                 />
                             </div>
                         </div>

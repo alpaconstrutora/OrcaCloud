@@ -17,7 +17,7 @@ const brl = (v: number) => new Intl.NumberFormat('pt-BR', { style: 'currency', c
 // desce no meio da frase; sigla e nome próprio em caixa alta ficam como foram escritos.
 const noMeioDaFrase = (t: string) => (/^[A-ZÀ-Ú][a-zà-ú]/.test(t) ? t.charAt(0).toLowerCase() + t.slice(1) : t);
 const horaAgora = () => new Date().toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' });
-const CAMPO = 'w-full h-11 scroll-mt-36 bg-white border border-slate-300 rounded-[6px] px-3 text-base text-slate-900 placeholder:text-slate-400 caret-blue-600 outline-none focus:border-blue-600 focus:ring-1 focus:ring-blue-600';
+const CAMPO = 'w-full h-11 scroll-mt-36 bg-white border border-gray-300 rounded-[6px] px-3 text-base text-slate-900 placeholder:text-slate-400 caret-blue-600 outline-none focus:border-blue-600 focus:ring-1 focus:ring-blue-600 enabled:hover:border-gray-400';
 const FOCO = 'outline-none focus-visible:ring-2 focus-visible:ring-blue-600 focus-visible:ring-offset-2 focus-visible:ring-offset-slate-50';
 
 // QR de demonstração que NÃO é pagável: aponta para esta página. Um Pix de verdade aqui levaria

@@ -438,13 +438,13 @@ const LaborTrainings: React.FC<LaborTrainingsProps> = ({
                                     value={search}
                                     onChange={e => setSearch(e.target.value)}
                                     placeholder="Buscar colaborador, treinamento ou NR..."
-                                    className="w-full h-9 pl-9 pr-4 bg-white border border-gray-200 rounded-[6px] text-sm font-medium focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500 outline-none transition-all"
+                                    className="w-full h-9 pl-9 pr-4 bg-white border border-gray-300 rounded-[6px] text-sm font-medium focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500 outline-none transition-all enabled:hover:border-gray-400"
                                 />
                             </div>
                             <select
                                 value={filterEmployee}
                                 onChange={e => setFilterEmployee(e.target.value)}
-                                className="h-9 px-3 bg-white border border-gray-200 rounded-[6px] text-sm font-normal outline-none"
+                                className="h-9 px-3 bg-white border border-gray-300 rounded-[6px] text-sm font-normal outline-none enabled:hover:border-gray-400"
                             >
                                 <option value="">Todos os colaboradores</option>
                                 {employees.map(e => <option key={e.id} value={e.id}>{e.name}</option>)}
@@ -452,7 +452,7 @@ const LaborTrainings: React.FC<LaborTrainingsProps> = ({
                             <select
                                 value={filterStatus}
                                 onChange={e => setFilterStatus(e.target.value as EmployeeTraining['status'] | '')}
-                                className="h-9 px-3 bg-white border border-gray-200 rounded-[6px] text-sm font-normal outline-none"
+                                className="h-9 px-3 bg-white border border-gray-300 rounded-[6px] text-sm font-normal outline-none enabled:hover:border-gray-400"
                             >
                                 <option value="">Todos os status</option>
                                 <option value="ATIVO">Ativo</option>

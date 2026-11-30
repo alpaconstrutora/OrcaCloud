@@ -66,7 +66,7 @@ export function descreverUso(u: CatalogUsage): string {
     return partes.join(' · ') || '—';
 }
 
-const INPUT = 'w-full h-9 px-3 bg-gray-50 border border-gray-100 rounded-[6px] text-sm font-normal text-gray-900 focus:bg-white focus:border-blue-500 focus:ring-2 focus:ring-blue-500/20 outline-none transition-all';
+const INPUT = 'w-full h-9 px-3 bg-white border border-gray-300 rounded-[6px] text-sm font-normal text-gray-900 focus:border-blue-500 focus:ring-2 focus:ring-blue-500/20 outline-none transition-all enabled:hover:border-gray-400';
 
 type Rascunho = { id: string | null; name: string; is_active: boolean };
 

@@ -61,7 +61,7 @@ interface Props {
 type ColKey = 'name' | 'document' | 'city';
 const VAZIO = '—';
 
-const TRIGGER_DEFAULT = 'w-full h-9 bg-gray-50 border border-gray-200 rounded-[6px] text-sm focus:outline-none focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500 transition-all';
+const TRIGGER_DEFAULT = 'w-full h-9 bg-white border border-gray-300 enabled:hover:border-gray-400 rounded-[6px] text-sm focus:outline-none focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500 transition-all';
 
 const ClientSelect: React.FC<Props> = ({
     clients, value, onChange, placeholder = 'Selecionar cliente...', disabled = false, icon: Icon = User, triggerClassName = TRIGGER_DEFAULT,
@@ -164,7 +164,7 @@ const ClientSelect: React.FC<Props> = ({
                     onClick={() => setOpen(true)}
                     aria-haspopup="dialog"
                     aria-expanded={open}
-                    className={`${triggerClassName} flex items-center justify-between gap-2 text-left cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed ${compact ? '' : `${Icon ? 'pl-9' : 'pl-3'} pr-2`}`}
+                    className={`${triggerClassName} flex items-center justify-between gap-2 text-left cursor-pointer disabled:bg-gray-50 disabled:cursor-not-allowed ${compact ? '' : `${Icon ? 'pl-9' : 'pl-3'} pr-2`}`}
                 >
                     {allSelected ? (
                         <span className="text-gray-900 truncate flex-1 min-w-0">{allOption.label}</span>
@@ -206,7 +206,7 @@ const ClientSelect: React.FC<Props> = ({
                             onKeyDown={teclado.busca(escolherPrimeiro)}
                             aria-label="Buscar cliente por nome, CPF/CNPJ ou e-mail"
                             placeholder="Buscar por nome, CPF/CNPJ ou e-mail..."
-                            className="w-full h-9 pl-9 pr-3 text-form-input rounded-[6px] bg-slate-50 border border-slate-200 outline-none focus:border-slate-300 placeholder-slate-400 font-medium text-slate-700"
+                            className="w-full h-9 pl-9 pr-3 text-form-input rounded-[6px] bg-white border border-gray-300 outline-none focus:border-slate-300 placeholder-slate-400 font-medium text-slate-700 enabled:hover:border-gray-400"
                         />
                     </div>
                 </div>

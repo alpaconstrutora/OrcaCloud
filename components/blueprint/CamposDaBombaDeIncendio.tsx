@@ -18,7 +18,7 @@ interface Props {
 }
 
 type Linha = { q: string; h: string };
-const campo = 'w-full rounded-md border border-slate-300 px-2 py-1 text-xs tabular-nums';
+const campo = 'w-full rounded-md border border-gray-300 px-2 py-1 text-xs tabular-nums bg-white enabled:hover:border-gray-400';
 const num = (s: string) => Number(s.replace(',', '.'));
 const doTerminal = (t: Terminal): Linha[] =>
   t.curvaBomba?.map((p) => ({ q: String(p.vazaoLmin), h: String(p.alturaMm / 1000).replace('.', ',') })) ?? Array.from({ length: PONTOS_MINIMOS_DA_CURVA }, () => ({ q: '', h: '' }));

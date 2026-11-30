@@ -1391,7 +1391,7 @@ export const PartnerPortal: React.FC<PartnerPortalProps> = ({ userEmail, preview
                         onChange={(e) => setNewMessage(e.target.value)}
                         disabled={isPreview}
                         placeholder={isPreview ? 'Envio de mensagens indisponível no modo de pré-visualização' : `Enviar mensagem em #${selectedConversation.name}...`}
-                        className="flex-1 bg-white border border-gray-200 rounded-[6px] px-4 h-9 text-form-input text-gray-900 focus:outline-none focus:border-orange-500 disabled:opacity-40"
+                        className="flex-1 bg-white border border-gray-300 rounded-[6px] px-4 h-9 text-form-input text-gray-900 focus:outline-none focus:border-orange-500 disabled:opacity-40 enabled:hover:border-gray-400 disabled:bg-gray-50"
                       />
                       <Button type="submit" size="icon" disabled={isPreview} className="bg-orange-500 hover:bg-orange-600 text-white disabled:opacity-40 disabled:cursor-not-allowed">
                         <Send className="w-4 h-4" />
@@ -1464,7 +1464,7 @@ export const PartnerPortal: React.FC<PartnerPortalProps> = ({ userEmail, preview
                               value={sentDocSearch}
                               onChange={(e) => setSentDocSearch(e.target.value)}
                               placeholder="Buscar documento enviado por nome, observação ou status..."
-                              className="w-full h-9 pl-9 pr-4 bg-white border border-gray-200 rounded-[6px] text-sm font-medium focus:ring-2 focus:ring-orange-500/20 focus:border-orange-500 outline-none transition-all"
+                              className="w-full h-9 pl-9 pr-4 bg-white border border-gray-300 rounded-[6px] text-sm font-medium focus:ring-2 focus:ring-orange-500/20 focus:border-orange-500 outline-none transition-all enabled:hover:border-gray-400"
                             />
                           </div>
                           <div className="flex items-center h-9 bg-white px-1 rounded-[10px] border border-gray-100 gap-1 shrink-0">
@@ -1531,7 +1531,7 @@ export const PartnerPortal: React.FC<PartnerPortalProps> = ({ userEmail, preview
                           value={docSearchQuery}
                           onChange={(e) => setDocSearchQuery(e.target.value)}
                           placeholder="Buscar documento por nome, tipo ou código..."
-                          className="w-full h-9 pl-9 pr-4 bg-white border border-gray-200 rounded-[6px] text-sm font-medium focus:ring-2 focus:ring-orange-500/20 focus:border-orange-500 outline-none transition-all"
+                          className="w-full h-9 pl-9 pr-4 bg-white border border-gray-300 rounded-[6px] text-sm font-medium focus:ring-2 focus:ring-orange-500/20 focus:border-orange-500 outline-none transition-all enabled:hover:border-gray-400"
                         />
                       </div>
 
@@ -1542,7 +1542,7 @@ export const PartnerPortal: React.FC<PartnerPortalProps> = ({ userEmail, preview
                           value={selectedFolderId ?? ''}
                           onChange={(e) => setSelectedFolderId(e.target.value || null)}
                           title="Filtrar por pasta"
-                          className="h-9 w-full md:w-52 pl-3 pr-8 bg-gray-50 border border-gray-200 rounded-[6px] text-sm font-medium focus:outline-none focus:ring-2 focus:ring-orange-500/20 focus:border-orange-500 transition-all cursor-pointer shrink-0"
+                          className="h-9 w-full md:w-52 pl-3 pr-8 bg-white border border-gray-300 rounded-[6px] text-sm font-medium focus:outline-none focus:ring-2 focus:ring-orange-500/20 focus:border-orange-500 transition-all cursor-pointer shrink-0 enabled:hover:border-gray-400"
                         >
                           <option value="">Todas as pastas</option>
                           {folderSelectOptions.map((f) => (
@@ -1557,7 +1557,7 @@ export const PartnerPortal: React.FC<PartnerPortalProps> = ({ userEmail, preview
                           value={selectedDisciplineCode ?? ''}
                           onChange={(e) => setSelectedDisciplineCode(e.target.value || null)}
                           title="Filtrar por disciplina"
-                          className="h-9 w-full md:w-56 pl-3 pr-8 bg-gray-50 border border-gray-200 rounded-[6px] text-sm font-medium focus:outline-none focus:ring-2 focus:ring-orange-500/20 focus:border-orange-500 transition-all cursor-pointer shrink-0"
+                          className="h-9 w-full md:w-56 pl-3 pr-8 bg-white border border-gray-300 rounded-[6px] text-sm font-medium focus:outline-none focus:ring-2 focus:ring-orange-500/20 focus:border-orange-500 transition-all cursor-pointer shrink-0 enabled:hover:border-gray-400"
                         >
                           <option value="">Todas as disciplinas</option>
                           {disciplineFilterOptions.map((d) => (
@@ -2205,7 +2205,7 @@ export const PartnerPortal: React.FC<PartnerPortalProps> = ({ userEmail, preview
                   value={newRequest.title}
                   onChange={(e) => setNewRequest({ ...newRequest, title: e.target.value })}
                   placeholder="Ex: Reenvio de projeto executivo de fundação"
-                  className="bg-gray-50 border border-gray-200 rounded-[6px] px-3.5 h-9 text-form-input text-gray-900 focus:outline-none focus:border-orange-500"
+                  className="bg-white border border-gray-300 rounded-[6px] px-3.5 h-9 text-form-input text-gray-900 focus:outline-none focus:border-orange-500 enabled:hover:border-gray-400"
                 />
               </div>
 
@@ -2217,7 +2217,7 @@ export const PartnerPortal: React.FC<PartnerPortalProps> = ({ userEmail, preview
                   value={newRequest.description}
                   onChange={(e) => setNewRequest({ ...newRequest, description: e.target.value })}
                   placeholder="Explique o motivo do seu pedido..."
-                  className="bg-gray-50 border border-gray-200 rounded-xl px-3.5 py-2.5 text-form-input text-gray-900 focus:outline-none focus:border-orange-500"
+                  className="bg-white border border-gray-300 rounded-xl px-3.5 py-2.5 text-form-input text-gray-900 focus:outline-none focus:border-orange-500 enabled:hover:border-gray-400"
                 />
               </div>
 
@@ -2227,7 +2227,7 @@ export const PartnerPortal: React.FC<PartnerPortalProps> = ({ userEmail, preview
                   <select
                     value={newRequest.type}
                     onChange={(e) => setNewRequest({ ...newRequest, type: e.target.value as any })}
-                    className="bg-gray-50 border border-gray-200 rounded-[6px] px-3 h-9 text-form-input text-gray-900 focus:outline-none"
+                    className="bg-white border border-gray-300 rounded-[6px] px-3 h-9 text-form-input text-gray-900 focus:outline-none enabled:hover:border-gray-400"
                   >
                     <option value="TECNICA">Técnica</option>
                     <option value="CONTRATO">Dúvida Contratual</option>
@@ -2242,7 +2242,7 @@ export const PartnerPortal: React.FC<PartnerPortalProps> = ({ userEmail, preview
                   <select
                     value={newRequest.priority}
                     onChange={(e) => setNewRequest({ ...newRequest, priority: e.target.value as any })}
-                    className="bg-gray-50 border border-gray-200 rounded-[6px] px-3 h-9 text-form-input text-gray-900 focus:outline-none"
+                    className="bg-white border border-gray-300 rounded-[6px] px-3 h-9 text-form-input text-gray-900 focus:outline-none enabled:hover:border-gray-400"
                   >
                     <option value="BAIXA">Baixa</option>
                     <option value="MEDIA">Média</option>
@@ -2321,7 +2321,7 @@ export const PartnerPortal: React.FC<PartnerPortalProps> = ({ userEmail, preview
                   value={sendDocNote}
                   onChange={(e) => setSendDocNote(e.target.value)}
                   placeholder="Ex: ART atualizada referente ao contrato nº..."
-                  className="bg-gray-50 border border-gray-200 rounded-xl px-3.5 py-2.5 text-form-input text-gray-900 focus:outline-none focus:border-orange-500"
+                  className="bg-white border border-gray-300 rounded-xl px-3.5 py-2.5 text-form-input text-gray-900 focus:outline-none focus:border-orange-500 enabled:hover:border-gray-400"
                 />
               </div>
 

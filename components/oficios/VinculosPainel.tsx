@@ -104,7 +104,7 @@ export default function VinculosPainel({ documentoId, vinculos, pendentes, docum
                     </button>
                 )}
                 <select value={tipoLivre} onChange={e => setTipoLivre(e.target.value as DocGenVinculoTipo)}
-                    className="h-9 px-3 bg-white border border-gray-200 rounded-[6px] text-sm text-gray-700 focus:outline-none focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500">
+                    className="h-9 px-3 bg-white border border-gray-300 rounded-[6px] text-sm text-gray-700 focus:outline-none focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500 enabled:hover:border-gray-400">
                     {TIPOS_LIVRES.map(t => <option key={t.value} value={t.value}>{t.label}</option>)}
                 </select>
                 <button type="button" onClick={() => setSeletor(tipoLivre)}
@@ -167,7 +167,7 @@ function EscolherDocumentoSheet({ tipo, documentoId, documentos, recebidos, onCl
                 <div className="relative">
                     <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-gray-400" />
                     <input autoFocus value={busca} onChange={e => setBusca(e.target.value)} placeholder="Buscar por número, remetente ou assunto..."
-                        className="w-full h-9 pl-9 pr-4 bg-white border border-gray-200 rounded-[6px] text-sm font-medium focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500 outline-none" />
+                        className="w-full h-9 pl-9 pr-4 bg-white border border-gray-300 rounded-[6px] text-sm font-medium focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500 outline-none enabled:hover:border-gray-400" />
                 </div>
                 {linhas.length === 0 ? (
                     <div className="text-center py-12">

@@ -57,7 +57,7 @@ const STATUS_COR: Record<CreditRoomDisbursementStatus, string> = {
 
 const th = 'px-6 py-2 border-r border-gray-100 text-table-header font-semibold text-gray-500';
 const td = 'px-6 py-2.5 border-r border-gray-100 last:border-r-0 text-sm font-normal';
-const campo = 'w-full h-9 px-3 bg-white border border-gray-200 rounded-[6px] text-sm font-normal outline-none transition-all';
+const campo = 'w-full h-9 px-3 bg-white border border-gray-300 rounded-[6px] text-sm font-normal outline-none transition-all enabled:hover:border-gray-400';
 const rotulo = 'text-xs font-semibold text-slate-500';
 
 const pct = (v?: number) => (v == null ? '—' : `${v.toLocaleString('pt-BR', { maximumFractionDigits: 1 })}%`);
@@ -281,7 +281,7 @@ const NovoDesembolsoSheet: React.FC<{
                 </div>
                 <div className="space-y-1.5">
                     <label className={rotulo}>Observações</label>
-                    <textarea value={notes} onChange={e => setNotes(e.target.value)} rows={3} className={`w-full px-3 py-2 bg-white border border-gray-200 rounded-[6px] text-sm font-normal outline-none transition-all ${a.ring}`} />
+                    <textarea value={notes} onChange={e => setNotes(e.target.value)} rows={3} className={`w-full px-3 py-2 bg-white border border-gray-300 rounded-[6px] text-sm font-normal outline-none transition-all ${a.ring} enabled:hover:border-gray-400`} />
                 </div>
                 {erro && <p className="text-sm text-red-600">{erro}</p>}
             </SheetPanel>
@@ -397,7 +397,7 @@ const DesembolsoSheet: React.FC<{
                             </div>
                             <div className="space-y-1.5">
                                 <label className={rotulo}>Parecer</label>
-                                <textarea value={analise} onChange={e => setAnalise(e.target.value)} rows={3} className={`w-full px-3 py-2 bg-white border border-gray-200 rounded-[6px] text-sm font-normal outline-none transition-all ${a.ring}`} />
+                                <textarea value={analise} onChange={e => setAnalise(e.target.value)} rows={3} className={`w-full px-3 py-2 bg-white border border-gray-300 rounded-[6px] text-sm font-normal outline-none transition-all ${a.ring} enabled:hover:border-gray-400`} />
                             </div>
                             <div className="flex flex-wrap gap-2">
                                 <button

@@ -74,8 +74,8 @@ const CATEGORIAS_GED: OpuraDocumentCategoria[] = ['engenharia', 'juridico', 'com
 // ─── Régua do formulário (§30 / §21) ────────────────────────────────────────
 
 const ROTULO = 'block text-xs font-semibold text-slate-500';
-const CAMPO = 'w-full h-9 px-3 bg-white border border-gray-200 rounded-[6px] text-sm font-normal text-gray-900 placeholder:text-gray-400 focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500 outline-none';
-const AREA = 'w-full px-3 py-2 bg-white border border-gray-200 rounded-[6px] text-sm font-normal text-gray-900 placeholder:text-gray-400 focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500 outline-none';
+const CAMPO = 'w-full h-9 px-3 bg-white border border-gray-300 rounded-[6px] text-sm font-normal text-gray-900 placeholder:text-gray-400 focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500 outline-none enabled:hover:border-gray-400';
+const AREA = 'w-full px-3 py-2 bg-white border border-gray-300 rounded-[6px] text-sm font-normal text-gray-900 placeholder:text-gray-400 focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500 outline-none enabled:hover:border-gray-400';
 const ARQUIVO = 'w-full text-sm font-normal text-gray-700 file:mr-3 file:h-9 file:px-3.5 file:rounded-[6px] file:border-0 file:bg-blue-50 file:text-blue-600 file:text-[13px] file:font-medium hover:file:bg-blue-100 file:cursor-pointer';
 const BOTAO_PRIMARIO = 'flex items-center gap-1.5 h-9 px-3.5 bg-blue-600 text-white rounded-[6px] hover:bg-blue-700 font-medium text-[13px] transition-all active:scale-95 shrink-0 whitespace-nowrap disabled:opacity-50 disabled:pointer-events-none';
 const BOTAO_SECUNDARIO = 'flex items-center gap-1.5 h-9 px-3.5 bg-white border border-gray-200 text-gray-700 rounded-[6px] hover:bg-gray-50 font-medium text-[13px] transition-all active:scale-95 shrink-0 whitespace-nowrap disabled:opacity-50';
@@ -887,7 +887,7 @@ const DocumentosEmpreendimentoTab: React.FC<Props> = ({ empreendimento: e }) => 
                 <div className="space-y-1.5 sm:col-span-2">
                   <label className={ROTULO} htmlFor="doc-tipo">Tipo</label>
                   {editando ? (
-                    <input id="doc-tipo" className={`${CAMPO} bg-gray-50`} value={infoDoTipo(form.tipo).rotulo} readOnly />
+                    <input id="doc-tipo" className={`${CAMPO} bg-white read-only:bg-gray-50`} value={infoDoTipo(form.tipo).rotulo} readOnly />
                   ) : (
                     <select id="doc-tipo" className={CAMPO} value={form.tipo} onChange={ev => trocarTipoDoNovo(ev.target.value as TipoDocumentoLegal)}>
                       {gruposDeTipo.map(g => (

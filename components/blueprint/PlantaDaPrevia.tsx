@@ -138,7 +138,7 @@ export default function PlantaDaPrevia({ modelo, levelId, onLevelId, disciplina,
   return (
     <section className="space-y-3" data-testid="planta-da-previa">
       <div className="flex flex-wrap items-center gap-3">
-        <select aria-label="Pavimento da prévia" value={nivel.id} onChange={(e) => onLevelId(e.target.value)} className="h-9 rounded-[6px] border border-gray-200 bg-white px-3 text-sm text-gray-900 focus:border-blue-500 focus:outline-none">
+        <select aria-label="Pavimento da prévia" value={nivel.id} onChange={(e) => onLevelId(e.target.value)} className="h-9 rounded-[6px] border border-gray-300 bg-white px-3 text-sm text-gray-900 focus:border-blue-500 focus:outline-none enabled:hover:border-gray-400">
           {/* Pela cota (PA3 do prédio: o térreo do bloco nasce depois do tipo, e a lista na ordem de criação o punha no fim). */}
           {[...modelo.levels].sort((a, b) => a.elevationMm - b.elevationMm).map((l) => (
             <option key={l.id} value={l.id}>

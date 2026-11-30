@@ -637,7 +637,7 @@ export function BarraDeOpcoesDaGrade({
                     type="date"
                     value={schedule.startDate ? schedule.startDate.split('T')[0] : ''}
                     onChange={(e) => handleRecalculate(undefined, e.target.value)}
-                    className="h-7 rounded-[6px] border border-slate-200 bg-white px-2 text-xs font-medium text-slate-700 focus:border-blue-500 focus:outline-none focus:ring-2 focus:ring-blue-500/20"
+                    className="h-7 rounded-[6px] border border-gray-300 bg-white px-2 text-xs font-medium text-slate-700 focus:border-blue-500 focus:outline-none focus:ring-2 focus:ring-blue-500/20 enabled:hover:border-gray-400"
                 />
             </label>
             <label className="flex items-center gap-1.5 text-xs text-slate-500">
@@ -649,7 +649,7 @@ export function BarraDeOpcoesDaGrade({
                         const next = { ...schedule, endDate: e.target.value };
                         onUpdateSettings({ ...settings, schedule: next, endDate: e.target.value });
                     }}
-                    className="h-7 rounded-[6px] border border-slate-200 bg-white px-2 text-xs font-medium text-slate-700 focus:border-blue-500 focus:outline-none focus:ring-2 focus:ring-blue-500/20"
+                    className="h-7 rounded-[6px] border border-gray-300 bg-white px-2 text-xs font-medium text-slate-700 focus:border-blue-500 focus:outline-none focus:ring-2 focus:ring-blue-500/20 enabled:hover:border-gray-400"
                 />
             </label>
         </BarraDeOpcoes>

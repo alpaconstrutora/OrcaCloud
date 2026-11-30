@@ -25,7 +25,7 @@ import { ASSET_CATEGORY_LABELS } from '../../utils/assetToStockItemRow';
 import { normalizarNome } from '../../utils/catalogoNome';
 
 const LABEL = 'text-xs font-semibold text-slate-500';
-const INPUT = 'w-full h-9 px-3 bg-gray-50 border border-gray-100 rounded-[6px] text-sm font-normal text-gray-900 focus:bg-white focus:border-blue-500 focus:ring-2 focus:ring-blue-500/20 outline-none transition-all';
+const INPUT = 'w-full h-9 px-3 bg-white border border-gray-300 rounded-[6px] text-sm font-normal text-gray-900 focus:border-blue-500 focus:ring-2 focus:ring-blue-500/20 outline-none transition-all enabled:hover:border-gray-400';
 
 interface Form {
     name: string;
@@ -180,7 +180,7 @@ export const ProductModelForm: React.FC<Props> = ({ brand, model, onBack, onSave
                                 <label htmlFor="modelo-spec" className={LABEL}>Especificação técnica</label>
                                 <textarea id="modelo-spec" rows={5} maxLength={4000} value={form.technical_spec} onChange={e => set('technical_spec', e.target.value)}
                                     placeholder="Potência, tensão, capacidade, dimensões..."
-                                    className="w-full px-3 py-2 bg-gray-50 border border-gray-100 rounded-[6px] text-sm font-normal text-gray-900 focus:bg-white focus:border-blue-500 focus:ring-2 focus:ring-blue-500/20 outline-none transition-all resize-y" />
+                                    className="w-full px-3 py-2 bg-white border border-gray-300 rounded-[6px] text-sm font-normal text-gray-900 focus:border-blue-500 focus:ring-2 focus:ring-blue-500/20 outline-none transition-all resize-y enabled:hover:border-gray-400" />
                             </div>
                         </div>
                         {model && (

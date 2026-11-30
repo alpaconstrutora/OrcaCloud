@@ -15,7 +15,7 @@ const PROFISSOES = [
   { valor: 'PINTOR', rotulo: 'Pintor / acabamentos' },
 ] as const;
 
-const CAMPO = 'w-full h-12 bg-white border border-slate-300 rounded-[6px] px-3 text-base text-slate-900 placeholder:text-slate-400 caret-blue-600 outline-none focus:border-blue-600 focus:ring-1 focus:ring-blue-600';
+const CAMPO = 'w-full h-12 bg-white border border-gray-300 rounded-[6px] px-3 text-base text-slate-900 placeholder:text-slate-400 caret-blue-600 outline-none focus:border-blue-600 focus:ring-1 focus:ring-blue-600 enabled:hover:border-gray-400';
 
 export const ProPrimeiroAcesso: React.FC<{ userId: string; onConcluir: () => void; onSair: () => void }> = ({ userId, onConcluir, onSair }) => {
   const [nome, setNome] = React.useState('');

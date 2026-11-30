@@ -69,7 +69,7 @@ const AvisoReajusteOrgSettings: React.FC = () => {
                             disabled={isAllOrgs || !orgId || carregando}
                             value={dias}
                             onChange={e => setDias(e.target.value)}
-                            className="w-full h-9 pl-3 pr-12 bg-white border border-gray-200 rounded-[6px] text-sm font-medium text-gray-700 placeholder:text-gray-400 focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500 outline-none transition-all disabled:bg-gray-50 disabled:cursor-not-allowed"
+                            className="w-full h-9 pl-3 pr-12 bg-white border border-gray-300 rounded-[6px] text-sm font-medium text-gray-700 placeholder:text-gray-400 focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500 outline-none transition-all disabled:bg-gray-50 disabled:cursor-not-allowed enabled:hover:border-gray-400"
                         />
                         <span aria-hidden="true" className="absolute right-3 top-1/2 -translate-y-1/2 text-sm text-gray-500 pointer-events-none">dias</span>
                     </div>

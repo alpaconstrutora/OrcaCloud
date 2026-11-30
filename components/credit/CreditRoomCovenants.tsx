@@ -50,7 +50,7 @@ type Avaliacao = { apurado: number | null; margemPct: number | null; situacao: C
 
 const th = 'px-6 py-2 border-r border-gray-100 text-table-header font-semibold text-gray-500';
 const td = 'px-6 py-2.5 border-r border-gray-100 last:border-r-0 text-sm font-normal';
-const campo = 'w-full h-9 px-3 bg-white border border-gray-200 rounded-[6px] text-sm font-normal outline-none transition-all';
+const campo = 'w-full h-9 px-3 bg-white border border-gray-300 rounded-[6px] text-sm font-normal outline-none transition-all enabled:hover:border-gray-400';
 const rotulo = 'text-xs font-semibold text-slate-500';
 
 const numeroPt = (v: number | null | undefined, casas = 2) =>

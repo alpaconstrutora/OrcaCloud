@@ -273,7 +273,7 @@ const ESTADO: Record<EstadoDaConferencia, { rotulo: string; cor: string }> = {
   NAO_AVALIADO: { rotulo: 'Não avaliado', cor: 'bg-slate-50 text-slate-600 border-slate-200' },
 };
 
-const campo = 'rounded-md border border-slate-300 bg-white px-2 py-1 text-xs tabular-nums';
+const campo = 'rounded-md border border-gray-300 bg-white px-2 py-1 text-xs tabular-nums enabled:hover:border-gray-400';
 const n = (v: number, casas = 1) => v.toLocaleString('pt-BR', { minimumFractionDigits: casas, maximumFractionDigits: casas });
 
 function Numero({ rotulo, valor, onValor, passo, unidade }: { rotulo: string; valor: number; onValor: (v: number) => void; passo: number; unidade: string }) {

@@ -46,7 +46,7 @@ export interface Props {
   meridianoCentral: number | null;
 }
 
-const campo = 'w-full rounded-md border border-slate-300 px-2 py-1 text-xs text-slate-800';
+const campo = 'w-full rounded-md border border-gray-300 px-2 py-1 text-xs text-slate-800 bg-white enabled:hover:border-gray-400';
 const numeroOuNulo = (t: string): number | null => {
   const v = Number(t.replace(',', '.'));
   return t.trim() === '' || !Number.isFinite(v) ? null : v;
@@ -170,7 +170,7 @@ export default function PainelSigef({ model, sigef, onComandos, onPlanilha, onBa
                       value={inicio[t]}
                       aria-label={`Próximo sequencial ${t}`}
                       onChange={(e) => setInicio({ ...inicio, [t]: e.target.value })}
-                      className="mt-0.5 w-16 rounded-md border border-slate-300 px-1 py-1 text-right text-xs"
+                      className="mt-0.5 w-16 rounded-md border border-gray-300 px-1 py-1 text-right text-xs bg-white enabled:hover:border-gray-400"
                     />
                   </label>
                 ))}

@@ -439,7 +439,7 @@ const StockItemImportModal: React.FC<Props> = ({ isOpen, onClose, organizationId
                             <select
                                 value={selectedProjectId}
                                 onChange={e => loadProjectBudget(e.target.value)}
-                                className="w-full max-w-md h-9 px-3 bg-white border border-gray-200 rounded-[6px] text-sm font-normal focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500 outline-none transition-all"
+                                className="w-full max-w-md h-9 px-3 bg-white border border-gray-300 rounded-[6px] text-sm font-normal focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500 outline-none transition-all enabled:hover:border-gray-400"
                             >
                                 <option value="">Selecione uma obra ou orçamento...</option>
                                 {projectOptions.map(p => <option key={p.id} value={p.id}>{p.name}</option>)}
@@ -518,13 +518,13 @@ const StockItemImportModal: React.FC<Props> = ({ isOpen, onClose, organizationId
                                                 placeholder="Buscar por nome, código, marca ou modelo..."
                                                 value={assetSearch}
                                                 onChange={e => setAssetSearch(e.target.value)}
-                                                className="w-full h-9 pl-9 pr-4 bg-white border border-gray-200 rounded-[6px] text-sm font-medium focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500 outline-none transition-all"
+                                                className="w-full h-9 pl-9 pr-4 bg-white border border-gray-300 rounded-[6px] text-sm font-medium focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500 outline-none transition-all enabled:hover:border-gray-400"
                                             />
                                         </div>
                                         <select
                                             value={assetCategory}
                                             onChange={e => setAssetCategory(e.target.value as AssetCategory | '')}
-                                            className="h-9 pl-3 pr-8 bg-gray-50 border border-gray-200 rounded-[6px] text-sm font-medium text-gray-600 focus:outline-none focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500 transition-all cursor-pointer shrink-0"
+                                            className="h-9 pl-3 pr-8 bg-white border border-gray-300 rounded-[6px] text-sm font-medium text-gray-600 focus:outline-none focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500 transition-all cursor-pointer shrink-0 enabled:hover:border-gray-400"
                                         >
                                             <option value="">Todas as categorias</option>
                                             {(Object.keys(ASSET_CATEGORY_LABELS) as AssetCategory[]).map(c => <option key={c} value={c}>{ASSET_CATEGORY_LABELS[c]}</option>)}
@@ -675,7 +675,7 @@ const StockItemImportModal: React.FC<Props> = ({ isOpen, onClose, organizationId
                             onChange={e => setDestinationWarehouseId(e.target.value)}
                             disabled={orgWarehouses.length === 0}
                             title={orgWarehouses.length === 0 ? 'Nenhum almoxarifado ativo nesta organização' : 'Onde as quantidades importadas dão entrada'}
-                            className="h-9 w-full md:w-64 px-3 bg-white border border-gray-200 rounded-[6px] text-sm font-normal outline-none focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500 disabled:opacity-50"
+                            className="h-9 w-full md:w-64 px-3 bg-white border border-gray-300 rounded-[6px] text-sm font-normal outline-none focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500 disabled:opacity-50 enabled:hover:border-gray-400 disabled:bg-gray-50"
                         >
                             <option value="">Só cadastrar no catálogo (sem saldo)</option>
                             {orgWarehouses.map(w => <option key={w.id} value={w.id}>{w.name}</option>)}

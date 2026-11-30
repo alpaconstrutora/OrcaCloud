@@ -159,7 +159,7 @@ export default function DebtProposals({ onNovaProposta, onAlterou, reloadKey = 0
                     <select
                         value={grupo}
                         onChange={e => setGrupo(e.target.value)}
-                        className="h-9 pl-3 pr-8 bg-gray-50 border border-gray-200 rounded-[6px] text-sm font-medium focus:outline-none focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500 transition-all cursor-pointer min-w-[240px]"
+                        className="h-9 pl-3 pr-8 bg-white border border-gray-300 rounded-[6px] text-sm font-medium focus:outline-none focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500 transition-all cursor-pointer min-w-[240px] enabled:hover:border-gray-400"
                     >
                         <option value="">Selecione a cotação…</option>
                         {grupos.map(g => (

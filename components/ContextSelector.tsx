@@ -354,7 +354,7 @@ const ContextSelector: React.FC<Props> = ({ projectName, className }) => {
                 value={search}
                 onChange={e => setSearch(e.target.value)}
                 placeholder="Buscar organização ou obra"
-                className="h-9 w-full rounded-lg border border-slate-200 bg-white pl-8 pr-3 text-sm text-slate-700 placeholder:text-slate-400 focus:border-slate-300 focus:outline-none"
+                className="h-9 w-full rounded-lg border border-gray-300 bg-white pl-8 pr-3 text-sm text-slate-700 placeholder:text-slate-400 focus:border-slate-300 focus:outline-none enabled:hover:border-gray-400"
               />
             </div>
           </div>

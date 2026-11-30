@@ -156,13 +156,13 @@ export const PredecessorModal: React.FC<PredecessorModalProps> = ({
                                             </div>
                                         </div>
                                         <div className="flex items-center gap-2 opacity-0 group-hover:opacity-100 transition-opacity">
-                                            <select id={`type-${task.id}`} className="text-xs font-bold border rounded px-1 py-0.5 outline-none focus:ring-1 focus:ring-blue-500" defaultValue="FS">
+                                            <select id={`type-${task.id}`} className="text-xs font-bold border rounded px-1 py-0.5 outline-none focus:ring-1 focus:ring-blue-500 bg-white border-gray-300 enabled:hover:border-gray-400" defaultValue="FS">
                                                 <option value="FS">Termina-Início (TI)</option>
                                                 <option value="SS">Início-Início (II)</option>
                                                 <option value="FF">Termina-Termina (TT)</option>
                                                 <option value="SF">Início-Termina (IT)</option>
                                             </select>
-                                            <input id={`lag-${task.id}`} type="number" className="w-12 text-xs font-bold border rounded px-1 py-0.5 outline-none focus:ring-1 focus:ring-blue-500" defaultValue="0" />
+                                            <input id={`lag-${task.id}`} type="number" className="w-12 text-xs font-bold border rounded px-1 py-0.5 outline-none focus:ring-1 focus:ring-blue-500 bg-white border-gray-300 enabled:hover:border-gray-400" defaultValue="0" />
                                             <Button
                                                 onClick={() => {
                                                     const type = (document.getElementById(`type-${task.id}`) as HTMLSelectElement).value as DependencyType;

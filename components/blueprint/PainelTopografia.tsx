@@ -418,7 +418,7 @@ export default function PainelTopografia({
                       const v = Math.floor(Number(e.target.value));
                       if (Number.isFinite(v) && v >= 1) t.setNumeroDeNiveis(Math.min(200, v));
                     }}
-                    className="w-28 rounded-md border border-slate-300 px-2 py-1 text-right text-xs text-slate-800"
+                    className="w-28 rounded-md border border-gray-300 px-2 py-1 text-right text-xs text-slate-800 bg-white enabled:hover:border-gray-400"
                   />
                   <span className="w-6" />
                 </span>
@@ -439,7 +439,7 @@ export default function PainelTopografia({
                     placeholder="380, 400, 420"
                     aria-label="Níveis personalizados (m)"
                     onChange={(e) => t.setNiveisTexto(e.target.value)}
-                    className="w-28 rounded-md border border-slate-300 px-2 py-1 text-right text-xs text-slate-800"
+                    className="w-28 rounded-md border border-gray-300 px-2 py-1 text-right text-xs text-slate-800 bg-white enabled:hover:border-gray-400"
                   />
                   <span className="w-6 text-slate-400">m</span>
                 </span>
@@ -463,7 +463,7 @@ export default function PainelTopografia({
                       const v = e.target.value.trim();
                       t.setEquidistanciaM(v === '' ? null : Number(v));
                     }}
-                    className="w-28 rounded-md border border-slate-300 px-2 py-1 text-right text-xs text-slate-800"
+                    className="w-28 rounded-md border border-gray-300 px-2 py-1 text-right text-xs text-slate-800 bg-white enabled:hover:border-gray-400"
                   />
                   <span className="w-6 text-slate-400">m</span>
                 </span>
@@ -490,7 +490,7 @@ export default function PainelTopografia({
                     const v = e.target.value.trim();
                     t.setEquidistanciaM(v === '' ? null : Number(v));
                   }}
-                  className="w-28 rounded-md border border-slate-300 px-2 py-1 text-right text-xs text-slate-800"
+                  className="w-28 rounded-md border border-gray-300 px-2 py-1 text-right text-xs text-slate-800 bg-white enabled:hover:border-gray-400"
                 />
                 <span className="w-6 text-slate-400">m</span>
               </span>
@@ -508,7 +508,7 @@ export default function PainelTopografia({
                   value={t.areaDasCurvas}
                   onChange={(e) => t.setAreaDasCurvas(e.target.value as 'LOTE' | 'RETANGULO')}
                   aria-label="Área coberta pelas curvas"
-                  className="w-28 rounded-md border border-slate-300 px-2 py-1 text-xs text-slate-800"
+                  className="w-28 rounded-md border border-gray-300 px-2 py-1 text-xs text-slate-800 bg-white enabled:hover:border-gray-400"
                 >
                   <option value="LOTE">Só o lote</option>
                   <option value="RETANGULO">Retângulo inteiro</option>
@@ -523,7 +523,7 @@ export default function PainelTopografia({
                   value={t.qualidade}
                   onChange={(e) => t.setQualidade(e.target.value as QualidadeDaGrade)}
                   aria-label="Densidade da grade de amostragem"
-                  className="w-28 rounded-md border border-slate-300 px-2 py-1 text-xs text-slate-800"
+                  className="w-28 rounded-md border border-gray-300 px-2 py-1 text-xs text-slate-800 bg-white enabled:hover:border-gray-400"
                 >
                   <option value="RAPIDA">Rápida</option>
                   <option value="EQUILIBRADA">Equilibrada</option>
@@ -717,7 +717,7 @@ function CampoTexto({ rotulo, valor, onMudar, placeholder, largura = 'w-full' }:
         placeholder={placeholder}
         aria-label={rotulo}
         onChange={(e) => onMudar(e.target.value)}
-        className={`mt-0.5 ${largura} rounded-md border border-slate-300 bg-white px-1.5 py-1 text-xs text-slate-800`}
+        className={`mt-0.5 ${largura} rounded-md border border-gray-300 bg-white px-1.5 py-1 text-xs text-slate-800 enabled:hover:border-gray-400`}
       />
     </label>
   );
@@ -761,7 +761,7 @@ function SecaoProjetoExecutivo({ e }: { e: ExecutivoNoPainel }) {
                 value={r.conselho}
                 aria-label="Conselho"
                 onChange={(ev) => e.onResponsavel({ conselho: ev.target.value as ResponsavelTecnico['conselho'] })}
-                className="mt-0.5 w-full rounded-md border border-slate-300 bg-white px-1.5 py-1 text-xs text-slate-800"
+                className="mt-0.5 w-full rounded-md border border-gray-300 bg-white px-1.5 py-1 text-xs text-slate-800 enabled:hover:border-gray-400"
               >
                 <option value="CREA">CREA</option>
                 <option value="CAU">CAU</option>
@@ -776,7 +776,7 @@ function SecaoProjetoExecutivo({ e }: { e: ExecutivoNoPainel }) {
                 value={r.artData}
                 aria-label={`Data da ${sigla}`}
                 onChange={(ev) => e.onResponsavel({ artData: ev.target.value })}
-                className="mt-0.5 w-full rounded-md border border-slate-300 bg-white px-1.5 py-1 text-xs text-slate-800"
+                className="mt-0.5 w-full rounded-md border border-gray-300 bg-white px-1.5 py-1 text-xs text-slate-800 enabled:hover:border-gray-400"
               />
             </label>
           </div>
@@ -792,7 +792,7 @@ function SecaoProjetoExecutivo({ e }: { e: ExecutivoNoPainel }) {
                 value={s.furos}
                 aria-label="Furos de sondagem"
                 onChange={(ev) => e.onSondagem({ furos: Math.max(0, Math.floor(Number(ev.target.value)) || 0) })}
-                className="mt-0.5 w-full rounded-md border border-slate-300 bg-white px-1.5 py-1 text-right text-xs text-slate-800"
+                className="mt-0.5 w-full rounded-md border border-gray-300 bg-white px-1.5 py-1 text-right text-xs text-slate-800 enabled:hover:border-gray-400"
               />
             </label>
             <label className="block text-[11px] text-slate-500">
@@ -804,7 +804,7 @@ function SecaoProjetoExecutivo({ e }: { e: ExecutivoNoPainel }) {
                 value={s.nsptMedio ?? ''}
                 aria-label="NSPT médio"
                 onChange={(ev) => e.onSondagem({ nsptMedio: ev.target.value.trim() === '' ? null : Math.max(0, Number(ev.target.value)) })}
-                className="mt-0.5 w-full rounded-md border border-slate-300 bg-white px-1.5 py-1 text-right text-xs text-slate-800"
+                className="mt-0.5 w-full rounded-md border border-gray-300 bg-white px-1.5 py-1 text-right text-xs text-slate-800 enabled:hover:border-gray-400"
               />
             </label>
             <label className="block text-[11px] text-slate-500">
@@ -813,7 +813,7 @@ function SecaoProjetoExecutivo({ e }: { e: ExecutivoNoPainel }) {
                 value={s.tipoDeSolo ?? ''}
                 aria-label="Tipo de solo"
                 onChange={(ev) => e.onSondagem({ tipoDeSolo: (ev.target.value || null) as Sondagem['tipoDeSolo'] })}
-                className="mt-0.5 w-full rounded-md border border-slate-300 bg-white px-1.5 py-1 text-xs text-slate-800"
+                className="mt-0.5 w-full rounded-md border border-gray-300 bg-white px-1.5 py-1 text-xs text-slate-800 enabled:hover:border-gray-400"
               >
                 <option value="">—</option>
                 <option value="ARGILA">Argila</option>
@@ -832,7 +832,7 @@ function SecaoProjetoExecutivo({ e }: { e: ExecutivoNoPainel }) {
                   const v = ev.target.value;
                   e.onSondagem({ nivelDagua: { informado: v !== 'NAO_INFORMADO', encontrado: v === 'ENCONTRADO', profundidadeM: v === 'ENCONTRADO' ? (s.nivelDagua.profundidadeM ?? 0) : null } });
                 }}
-                className="mt-0.5 w-full rounded-md border border-slate-300 bg-white px-1.5 py-1 text-xs text-slate-800"
+                className="mt-0.5 w-full rounded-md border border-gray-300 bg-white px-1.5 py-1 text-xs text-slate-800 enabled:hover:border-gray-400"
               >
                 <option value="NAO_INFORMADO">não informado</option>
                 <option value="NAO_ENCONTRADO">não encontrado</option>
@@ -849,7 +849,7 @@ function SecaoProjetoExecutivo({ e }: { e: ExecutivoNoPainel }) {
                   value={s.nivelDagua.profundidadeM ?? 0}
                   aria-label="Profundidade do nível d'água (m)"
                   onChange={(ev) => e.onSondagem({ nivelDagua: { ...s.nivelDagua, profundidadeM: Math.max(0, Number(ev.target.value) || 0) } })}
-                  className="mt-0.5 w-full rounded-md border border-slate-300 bg-white px-1.5 py-1 text-right text-xs text-slate-800"
+                  className="mt-0.5 w-full rounded-md border border-gray-300 bg-white px-1.5 py-1 text-right text-xs text-slate-800 enabled:hover:border-gray-400"
                 />
               </label>
             )}
@@ -946,7 +946,7 @@ function ListaDePontos({ t }: { t: Topografia }) {
           onChange={(e) => setFiltro(e.target.value)}
           placeholder="Filtrar por nome, código ou descrição"
           aria-label="Filtrar pontos"
-          className="w-full rounded-md border border-slate-300 px-2 py-1 text-xs text-slate-800"
+          className="w-full rounded-md border border-gray-300 px-2 py-1 text-xs text-slate-800 bg-white enabled:hover:border-gray-400"
         />
       )}
       <div className="flex items-center gap-1 text-[11px] text-slate-400">
@@ -968,7 +968,7 @@ function ListaDePontos({ t }: { t: Topografia }) {
               aria-label={`Nome do ponto ${i + 1}`}
               title={dica || undefined}
               onChange={(e) => t.alterarPonto(i, { nome: e.target.value || undefined })}
-              className={`w-11 min-w-0 rounded-md border border-slate-300 px-1 py-1 text-[11px] text-slate-800 ${ficha ? 'border-l-4' : ''}`}
+              className={`w-11 min-w-0 rounded-md border border-gray-300 px-1 py-1 text-[11px] text-slate-800 ${ficha ? 'border-l-4' : ''} bg-white enabled:hover:border-gray-400`}
               style={ficha ? { borderLeftColor: ficha.cor } : undefined}
             />
             <CampoDoPonto rotulo={`X do ponto ${i + 1} (m)`} valor={p.x / 1000} onMudar={(v) => t.alterarPonto(i, { x: Math.round(v * 1000) })} />
@@ -1176,7 +1176,7 @@ function CampoDoPonto({
       }}
       // w-16: "100,60" com o spinner do number cabe em 64 px; em 56 px o
       // último dígito morria atrás do controle — visto no print do harness.
-      className="w-16 min-w-0 rounded-md border border-slate-300 px-1.5 py-1 text-right text-xs text-slate-800"
+      className="w-16 min-w-0 rounded-md border border-gray-300 px-1.5 py-1 text-right text-xs text-slate-800 bg-white enabled:hover:border-gray-400"
     />
   );
 }
@@ -1515,7 +1515,7 @@ function ImportarPontos({
                     value={opcoes.ordem ?? 'AUTO'}
                     aria-label="Ordem das colunas do arquivo"
                     onChange={(e) => mudar({ ordem: e.target.value as OpcoesDeImportacao['ordem'] })}
-                    className="mt-0.5 w-full rounded-md border border-slate-300 bg-white px-1.5 py-1 text-xs text-slate-800"
+                    className="mt-0.5 w-full rounded-md border border-gray-300 bg-white px-1.5 py-1 text-xs text-slate-800 enabled:hover:border-gray-400"
                   >
                     <option value="AUTO">Automática (P, N, E, Z)</option>
                     <option value="NEZ">N, E, Z (PNEZD)</option>
@@ -1530,7 +1530,7 @@ function ImportarPontos({
                     value={opcoes.unidade ?? 'AUTO'}
                     aria-label="Unidade das coordenadas do arquivo"
                     onChange={(e) => mudar({ unidade: e.target.value as OpcoesDeImportacao['unidade'] })}
-                    className="mt-0.5 w-full rounded-md border border-slate-300 bg-white px-1.5 py-1 text-xs text-slate-800"
+                    className="mt-0.5 w-full rounded-md border border-gray-300 bg-white px-1.5 py-1 text-xs text-slate-800 enabled:hover:border-gray-400"
                   >
                     <option value="AUTO">Automática ({resultado ? resultado.detectado.unidade : '…'})</option>
                     <option value="M">metros (local)</option>
@@ -1549,7 +1549,7 @@ function ImportarPontos({
                     value={opcoes.escalaSvgMmPorUnidade ?? 1000}
                     aria-label="Escala do SVG (mm do desenho por unidade)"
                     onChange={(e) => mudar({ escalaSvgMmPorUnidade: Number(e.target.value) })}
-                    className="mt-0.5 w-full rounded-md border border-slate-300 bg-white px-1.5 py-1 text-right text-xs text-slate-800"
+                    className="mt-0.5 w-full rounded-md border border-gray-300 bg-white px-1.5 py-1 text-right text-xs text-slate-800 enabled:hover:border-gray-400"
                   />
                 </label>
               )}
@@ -1560,7 +1560,7 @@ function ImportarPontos({
                     value={opcoes.ancoragem ?? 'AUTO'}
                     aria-label="Ancoragem dos pontos no desenho"
                     onChange={(e) => mudar({ ancoragem: e.target.value as AncoragemDaImportacao })}
-                    className="mt-0.5 w-full rounded-md border border-slate-300 bg-white px-1.5 py-1 text-xs text-slate-800"
+                    className="mt-0.5 w-full rounded-md border border-gray-300 bg-white px-1.5 py-1 text-xs text-slate-800 enabled:hover:border-gray-400"
                   >
                     <option value="AUTO">Automático ({resultado.detectado.ancoragem === 'DIRETO' ? 'direto' : 'centro do lote'})</option>
                     <option value="DIRETO">Direto: já são coordenadas do desenho</option>
@@ -1682,7 +1682,7 @@ function Resultado({
           value={v.id}
           onChange={(e) => t.selecionar(e.target.value)}
           aria-label="Versão da topografia exibida"
-          className="min-w-0 flex-1 rounded-md border border-slate-300 px-2 py-1 text-xs text-slate-800"
+          className="min-w-0 flex-1 rounded-md border border-gray-300 px-2 py-1 text-xs text-slate-800 bg-white enabled:hover:border-gray-400"
         >
           {t.versoes.map((x) => (
             <option key={x.id} value={x.id}>
@@ -1908,7 +1908,7 @@ function SecaoInundacao({ i }: { i: InundacaoNoPainel }) {
               const v = e.target.value.trim();
               i.onCotaM(v === '' ? null : Number(v));
             }}
-            className="w-24 rounded-md border border-slate-300 px-2 py-1 text-right text-xs text-slate-800"
+            className="w-24 rounded-md border border-gray-300 px-2 py-1 text-right text-xs text-slate-800 bg-white enabled:hover:border-gray-400"
           />
           <span className="w-6 text-slate-400">m</span>
         </span>
@@ -2082,7 +2082,7 @@ function SecaoTerraplenagem({ t }: { t: TerraplenagemNoPainel }) {
               const v = e.target.value.trim();
               t.onCotaPlatoM(v === '' ? null : Number(v));
             }}
-            className="w-28 rounded-md border border-slate-300 px-2 py-1 text-right text-xs text-slate-800"
+            className="w-28 rounded-md border border-gray-300 px-2 py-1 text-right text-xs text-slate-800 bg-white enabled:hover:border-gray-400"
           />
           <span className="w-6 text-slate-400">m</span>
         </span>
@@ -2369,7 +2369,7 @@ function SecaoTerraplenagem({ t }: { t: TerraplenagemNoPainel }) {
                     value={t.estrutura.tipo}
                     aria-label="Tipo de muro"
                     onChange={(e) => t.onEstrutura?.({ tipo: e.target.value as TipoDeMuro })}
-                    className="mt-0.5 w-full rounded-md border border-slate-300 px-1.5 py-1 text-xs text-slate-800"
+                    className="mt-0.5 w-full rounded-md border border-gray-300 px-1.5 py-1 text-xs text-slate-800 bg-white enabled:hover:border-gray-400"
                   >
                     <option value="AUTO">Automático (≤ 3 m gravidade)</option>
                     <option value="GRAVIDADE">Gravidade (ciclópico)</option>
@@ -2472,7 +2472,7 @@ function CampoParametro({
             const v = Number(e.target.value);
             if (Number.isFinite(v) && v >= Number(min)) onMudar(v);
           }}
-          className="w-20 rounded-md border border-slate-300 px-2 py-1 text-right text-xs text-slate-800"
+          className="w-20 rounded-md border border-gray-300 px-2 py-1 text-right text-xs text-slate-800 bg-white enabled:hover:border-gray-400"
         />
         {sufixo && <span className="text-slate-400">{sufixo}</span>}
       </span>
@@ -2520,7 +2520,7 @@ function SecaoDrenagem({ d }: { d: DrenagemNoPainel }) {
               const v = Number(e.target.value);
               if (Number.isFinite(v) && v >= 0) d.onCaimentoMin(v);
             }}
-            className="w-28 rounded-md border border-slate-300 px-2 py-1 text-right text-xs text-slate-800"
+            className="w-28 rounded-md border border-gray-300 px-2 py-1 text-right text-xs text-slate-800 bg-white enabled:hover:border-gray-400"
           />
           <span className="w-6 text-slate-400">%</span>
         </span>
@@ -2550,7 +2550,7 @@ function SecaoDrenagem({ d }: { d: DrenagemNoPainel }) {
                 value={d.hidraulica.tempoDeConcentracao}
                 aria-label="Como obter o tempo de concentração"
                 onChange={(e) => d.onHidraulica?.({ tempoDeConcentracao: e.target.value as 'INFORMADO' | 'KIRPICH' })}
-                className="mt-0.5 w-full rounded-md border border-slate-300 px-1.5 py-1 text-xs text-slate-800"
+                className="mt-0.5 w-full rounded-md border border-gray-300 px-1.5 py-1 text-xs text-slate-800 bg-white enabled:hover:border-gray-400"
               >
                 <option value="KIRPICH">Kirpich, por linha (L e S da linha)</option>
                 <option value="INFORMADO">Informado</option>
@@ -2575,7 +2575,7 @@ function SecaoDrenagem({ d }: { d: DrenagemNoPainel }) {
                     const v = e.target.value.trim();
                     d.onHidraulica?.({ intensidadeMmH: v === '' ? null : Number(v) });
                   }}
-                  className="w-full min-w-0 rounded-md border border-slate-300 px-1.5 py-1 text-right text-xs text-slate-800"
+                  className="w-full min-w-0 rounded-md border border-gray-300 px-1.5 py-1 text-right text-xs text-slate-800 bg-white enabled:hover:border-gray-400"
                 />
                 <span className="w-10 shrink-0 text-slate-400">mm/h</span>
               </span>
@@ -2609,14 +2609,14 @@ function SecaoDrenagem({ d }: { d: DrenagemNoPainel }) {
                     aria-label={`Nome da linha de drenagem ${l.nome}`}
                     onFocus={() => d.onAtiva(l.id)}
                     onChange={(e) => d.onAlterar(l.id, { nome: e.target.value })}
-                    className="min-w-0 flex-1 rounded-md border border-slate-300 px-1.5 py-0.5 text-xs text-slate-800"
+                    className="min-w-0 flex-1 rounded-md border border-gray-300 px-1.5 py-0.5 text-xs text-slate-800 bg-white enabled:hover:border-gray-400"
                   />
                   <select
                     value={l.tipo}
                     aria-label={`Tipo da linha de drenagem ${l.nome}`}
                     onFocus={() => d.onAtiva(l.id)}
                     onChange={(e) => d.onAlterar(l.id, { tipo: e.target.value as TipoDeDrenagem })}
-                    className="rounded-md border border-slate-300 px-1 py-0.5 text-xs text-slate-800"
+                    className="rounded-md border border-gray-300 px-1 py-0.5 text-xs text-slate-800 bg-white enabled:hover:border-gray-400"
                   >
                     {TIPOS_DE_DRENAGEM.map((t) => (
                       <option key={t.valor} value={t.valor}>
@@ -2694,7 +2694,7 @@ function SecaoDrenagem({ d }: { d: DrenagemNoPainel }) {
                               const v = e.target.value.trim();
                               d.onAlterar(l.id, { areaContribuinteM2: v === '' ? null : Math.max(0, Number(v)) });
                             }}
-                            className="w-24 rounded-md border border-slate-300 px-1.5 py-0.5 text-right text-xs text-slate-800"
+                            className="w-24 rounded-md border border-gray-300 px-1.5 py-0.5 text-right text-xs text-slate-800 bg-white enabled:hover:border-gray-400"
                           />
                           <span className="w-6 text-slate-400">m²</span>
                         </span>
@@ -2752,7 +2752,7 @@ function CampoDeAresta({
         const v = Number(t);
         if (Number.isFinite(v) && v >= 0.1) onMudar(v);
       }}
-      className="w-full min-w-0 rounded-md border border-slate-300 px-1.5 py-1 text-right text-xs text-slate-800 disabled:bg-slate-100"
+      className="w-full min-w-0 rounded-md border border-gray-300 px-1.5 py-1 text-right text-xs text-slate-800 disabled:bg-slate-100 bg-white enabled:hover:border-gray-400"
     />
   );
 }
@@ -2810,7 +2810,7 @@ function SecaoHipsometria({
                 const v = e.target.value.trim();
                 opcoes.onIntervalo(v === '' ? null : Number(v));
               }}
-              className="w-28 rounded-md border border-slate-300 px-2 py-1 text-right text-xs text-slate-800"
+              className="w-28 rounded-md border border-gray-300 px-2 py-1 text-right text-xs text-slate-800 bg-white enabled:hover:border-gray-400"
             />
             <span className="w-6 text-slate-400">m</span>
           </span>
@@ -2842,7 +2842,7 @@ function SecaoHipsometria({
                   const v = Math.floor(Number(e.target.value));
                   if (Number.isFinite(v)) opcoes.onCasas?.(Math.max(0, Math.min(3, v)));
                 }}
-                className="w-28 rounded-md border border-slate-300 px-2 py-1 text-right text-xs text-slate-800"
+                className="w-28 rounded-md border border-gray-300 px-2 py-1 text-right text-xs text-slate-800 bg-white enabled:hover:border-gray-400"
               />
               <span className="w-6" />
             </span>
@@ -2947,7 +2947,7 @@ function SecaoPerfil({ p }: { p: PerfilNoPainel }) {
             value={p.linhaIndice}
             onChange={(ev) => p.onLinha(Number(ev.target.value))}
             aria-label="Linha desenhada ao longo da qual o perfil é traçado"
-            className="min-w-0 flex-1 rounded-md border border-slate-300 px-2 py-1 text-xs text-slate-800"
+            className="min-w-0 flex-1 rounded-md border border-gray-300 px-2 py-1 text-xs text-slate-800 bg-white enabled:hover:border-gray-400"
           >
             {Array.from({ length: p.linhas }, (_, i) => (
               <option key={i} value={i}>
@@ -2977,7 +2977,7 @@ function SecaoPerfil({ p }: { p: PerfilNoPainel }) {
                 value={p.corteId}
                 onChange={(ev) => p.onCorte(ev.target.value)}
                 aria-label="Corte ao longo do qual o perfil é traçado"
-                className="min-w-0 flex-1 rounded-md border border-slate-300 px-2 py-1 text-xs text-slate-800"
+                className="min-w-0 flex-1 rounded-md border border-gray-300 px-2 py-1 text-xs text-slate-800 bg-white enabled:hover:border-gray-400"
               >
                 {p.cortes.map((c) => (
                   <option key={c.id} value={c.id}>
@@ -3091,7 +3091,7 @@ function SecaoVolumeEntreVersoes({ t }: { t: Topografia }) {
             value={antes?.id ?? ''}
             aria-label="Versão de antes"
             onChange={(e) => setAntesId(e.target.value)}
-            className="mt-0.5 w-full rounded-md border border-slate-300 px-2 py-1 text-xs text-slate-800"
+            className="mt-0.5 w-full rounded-md border border-gray-300 px-2 py-1 text-xs text-slate-800 bg-white enabled:hover:border-gray-400"
           >
             {versoes.map((v) => (
               <option key={v.id} value={v.id}>
@@ -3106,7 +3106,7 @@ function SecaoVolumeEntreVersoes({ t }: { t: Topografia }) {
             value={depois?.id ?? ''}
             aria-label="Versão de depois"
             onChange={(e) => setDepoisId(e.target.value)}
-            className="mt-0.5 w-full rounded-md border border-slate-300 px-2 py-1 text-xs text-slate-800"
+            className="mt-0.5 w-full rounded-md border border-gray-300 px-2 py-1 text-xs text-slate-800 bg-white enabled:hover:border-gray-400"
           >
             {versoes.map((v) => (
               <option key={v.id} value={v.id}>

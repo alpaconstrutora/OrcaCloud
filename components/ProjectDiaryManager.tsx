@@ -860,7 +860,7 @@ const ProjectDiaryManager: React.FC<ProjectDiaryManagerProps> = ({ settings, pro
                                                 }
                                             }}
                                             renderCell={(key, r) => {
-                                                const campo = 'w-full text-sm font-normal px-2 py-1 rounded border transition-all outline-none focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500';
+                                                const campo = 'w-full text-sm font-normal px-2 py-1 rounded border transition-all outline-none focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500 bg-white border-gray-300 enabled:hover:border-gray-400';
                                                 const estado = (v: unknown) => (v !== '' && v !== undefined && v !== null && v !== 0)
                                                     ? 'text-gray-900 bg-gray-50 border-gray-100'
                                                     : 'text-gray-400 bg-white border-dashed border-gray-200';
@@ -1019,7 +1019,7 @@ const ProjectDiaryManager: React.FC<ProjectDiaryManagerProps> = ({ settings, pro
                                                                 placeholder="Descrição da atividade realizada..."
                                                                 value={act.description}
                                                                 onChange={(e) => handleActivityChange(idx, 'description', e.target.value)}
-                                                                className="w-full bg-gray-50 border-none outline-none focus:bg-white focus:ring-1 focus:ring-indigo-100 h-9 px-3 rounded-[6px] text-sm font-medium transition-all"
+                                                                className="w-full bg-white border outline-none focus:ring-1 focus:ring-indigo-100 h-9 px-3 rounded-[6px] text-sm font-medium transition-all border-gray-300 enabled:hover:border-gray-400"
                                                             />
 
                                                             <div className="flex flex-wrap items-center gap-x-3 gap-y-1 ml-1">
@@ -1089,7 +1089,7 @@ const ProjectDiaryManager: React.FC<ProjectDiaryManagerProps> = ({ settings, pro
                                             placeholder="Detalhe o que ocorreu no dia, ocorrências relevantes, visitas técnicas..."
                                             value={formData.description}
                                             onChange={(e) => setFormData({ ...formData, description: e.target.value })}
-                                            className="w-full h-48 p-6 bg-gray-50 border-none outline-none focus:bg-white focus:ring-1 focus:ring-indigo-100 rounded-[2rem] text-sm font-medium leading-relaxed transition-all resize-none shadow-inner"
+                                            className="w-full h-48 p-6 bg-white border outline-none focus:ring-1 focus:ring-indigo-100 rounded-[2rem] text-sm font-medium leading-relaxed transition-all resize-none shadow-inner border-gray-300 enabled:hover:border-gray-400"
                                         />
                                     </section>
 
@@ -1182,7 +1182,7 @@ const ProjectDiaryManager: React.FC<ProjectDiaryManagerProps> = ({ settings, pro
                                     type="date"
                                     value={formData.date}
                                     onChange={(e) => setFormData({ ...formData, date: e.target.value })}
-                                    className="w-full h-9 px-3 bg-white border border-gray-200 rounded-[6px] text-sm font-medium text-gray-900 focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500 outline-none transition-all"
+                                    className="w-full h-9 px-3 bg-white border border-gray-300 rounded-[6px] text-sm font-medium text-gray-900 focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500 outline-none transition-all enabled:hover:border-gray-400"
                                 />
                             </div>
                             {/* Autoria do registro como está no banco — carimbo do servidor; antigo sem carimbo não mostra nada. */}

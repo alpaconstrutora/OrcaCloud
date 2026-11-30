@@ -15,6 +15,10 @@ Decisões do usuário na mesma sessão:
 - Os 7 outros empreendimentos da organização do Garden: "Sim, são dessa SPE".
 - Organização que não é SPE (Alpa, pessoa física): "A Organização, seja qual for (Recomendado)".
 
+Depois do item 4 no ar, sobre o card "Estrutura jurídica" (que ainda lia a SPE pela Empresa do Empreendimento):
+
+> "3. corrigir inconsistencia"
+
 ## O que existe hoje (conferido em 30/11)
 
 - A Organização do Garden é "Construção do Edifício Garden Cambuhy SPE" (CNPJ 60.897.254/0001-86), com 8
@@ -72,16 +76,24 @@ sem caixa alta. Mensagem do "Tornar sócio" sem o caminho que não existe.
 **Como sei que terminou:** `SpeEAOrganizacao.test.tsx` (oportunidade) e `SpeManagerErroNaTela.test.tsx` (sem criar
 nem excluir; obra e capital gravam).
 
+### 5. Card "Estrutura jurídica" lê a SPE pela Organização — 🔧
+
+**O que muda:** o cadastro de incorporação mostrado (e o "Usar o cadastro da SPE") é o da **matriz da Organização**
+do estudo, não mais o da Empresa do Empreendimento (`company_id`, que segue sendo o regime das Locações). Organização
+sem matriz (pessoa física) diz que não há cadastro.
+
+**Como sei que terminou:** `__tests__/components/ImovibEstruturaJuridica.test.tsx` (lê a matriz, não o Empreendimento;
+sem matriz diz por quê).
+
 ## Fora do escopo
 
-- Card "Estrutura jurídica" (Premissas) lê a incorporação da **Empresa** do Empreendimento ("defina a empresa (SPE)
-  no cadastro do empreendimento") — outro conceito; no Garden a Empresa é a matriz da própria Organização.
 - Mover a Gestão de SPEs para fora da tela de um investidor.
 - Apagar as colunas espelhadas.
 
 ## Status
 
-30/11/2026: **4 de 4 itens feitos.** Migration do item 1 testada com ROLLBACK e aplicada com o "migration autorizada"
+30/11/2026: **4 de 5 itens no ar; o item 5 com código e teste** (sem migration).
+Itens 1 a 4: Migration do item 1 testada com ROLLBACK e aplicada com o "migration autorizada"
 do usuário. No banco: 7 gatilhos; 23 de 23 empreendimentos com a razão social e o CNPJ da Organização (`updated_at`
 intacto); 3 SPEs (Garden SPE, Alpa, Altair — esta sem CNPJ); a oportunidade do Garden com a SPE "Construção do Edifício
 Garden Cambuhy SPE"; funções novas só com EXECUTE de postgres/service_role.

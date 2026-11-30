@@ -88,6 +88,8 @@ describe('1.3 — zero é zero', () => {
     it('duração zero não é trocada em silêncio: gera aviso', () => {
         const r = computeImovibMath(baseStudy({ construction_duration_months: 0 }));
         expect(r.avisos.some(a => a.codigo === 'cronograma_invalido')).toBe(true);
+        // Leva a quem edita: Premissas › Cronograma (na Dinâmica o cronograma é só leitura).
+        expect(r.avisos.find(a => a.codigo === 'cronograma_invalido')).toMatchObject({ aba: 'premises', subAba: 'cronograma' });
     });
 });
 

@@ -102,6 +102,22 @@ describe('campos numéricos da aba Dinâmica', () => {
         expect(irPara).toHaveBeenCalledWith('premises', 'cronograma');
         expect(svc.updateStudy).not.toHaveBeenCalled();
     });
+
+    it('financiamento só leitura (juros com o padrão marcado) e o atalho abre Capital › Financiamento e permutas', async () => {
+        const user = userEvent.setup();
+        const irPara = vi.fn();
+        window.localStorage.setItem('imovib:capital:sub-aba', JSON.stringify('socios'));
+        render(
+            <ImovibEdicaoProvider value={{ pode: true, motivo: '' }}>
+                <ImovibDynamicForm study={{ ...baseStudy({ financing_rate_annual: null }), organization_id: 'org', version: '1.0', created_at: '', updated_at: '' } as never} onDataChanged={vi.fn()} onIrPara={irPara} />
+            </ImovibEdicaoProvider>,
+        );
+        expect(document.getElementById('imovib-financing_rate_annual')).toBeNull();
+        expect(screen.getByText('Juros (a.a.)').nextElementSibling!.textContent).toMatch(/\(padrão\)/);
+        await user.click(screen.getByRole('button', { name: 'Editar em Capital › Financiamento e permutas' }));
+        expect(irPara).toHaveBeenCalledWith('capital');
+        expect(window.localStorage.getItem('imovib:capital:sub-aba')).toBe('"financiamento"');
+    });
 });
 
 /** Deixado para depois (M5 da revisão de tela): volta ao valor anterior antes da recarga. */

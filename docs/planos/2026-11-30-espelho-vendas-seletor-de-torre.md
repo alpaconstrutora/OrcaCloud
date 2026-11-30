@@ -57,4 +57,6 @@ ficam no `title`. Com uma torre só (ou loteamento) a linha tem só o resumo. Gu
 - [x] Código e verificação automática
 - [ ] Conferência visual no app
 - [ ] Publicação
-- ⏳ Fora do pedido: a aba Documentos do Empreendimento ainda tem 4 KpiCards (decisão do usuário).
+- [x] Publicação (#884)
+- ✅ Documentos mantém os KpiCards: a regra vale só para aba com sub-abas (torre conta como sub-aba), e Documentos
+  não tem (usuário, 30/11/2026).

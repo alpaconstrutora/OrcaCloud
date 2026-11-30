@@ -1059,30 +1059,54 @@ export interface VgvDoEspelho {
  * Unidade publicada em Venda de Ativos segue o classificador das negociações (`saleUnitClassifier`);
  * a não publicada, o status do próprio cadastro.
  */
-export function vgvDoEspelho(unidades: UnidadeDoEspelho[], deals: SaleDeal[], imoveis: SaleProperty[]): VgvDoEspelho {
+/** Situação de UMA unidade no Comercial, pela regra do `vgvDoEspelho` (D6). */
+export interface UnidadeNoComercial {
+    status: 'sold' | 'reserved' | 'available' | 'exchanged' | 'nao_vendavel';
+    /** Vendida com negociação vendida: o valor negociado da unidade; as outras: o preço de tabela. */
+    valor: number;
+    /** Vendida sem negociação (legado): fica fora do VGV; `valor` é o de tabela. */
+    vendidaSemNegociacao: boolean;
+}
+
+/**
+ * A regra de cada unidade do Espelho de Vendas (D6), para quem precisa dela por unidade — o `vgvDoEspelho` soma, e o
+ * Acompanhamento do Imovib compara unidade a unidade com o espelho do estudo (30/11/2026).
+ */
+export function unidadeNoComercial(deals: SaleDeal[], imoveis: SaleProperty[]): (u: UnidadeDoEspelho) => UnidadeNoComercial {
     const byId = new Map(imoveis.map(p => [key(p.id), p]));
     const classificador = saleUnitClassifier(deals);
-    const r: VgvDoEspelho = {
-        vendido: vazio(), vendidasSemNegociacao: 0, reservado: vazio(), disponivel: vazio(),
-        permutado: vazio(), naoVendaveis: 0, vgvTotal: 0,
-    };
-    for (const u of unidades) {
-        if (u.is_vendavel === false) { r.naoVendaveis++; continue; }
+    return (u) => {
         const imovel = u.commercial_property_id ? byId.get(key(u.commercial_property_id)) : undefined;
         // Preço de tabela: o do Comercial quando publicada (é lá que a Tabela de Preços grava — no Garden nenhuma das 43
         // unidades tinha preço no cadastro e o espelho mostrava "VGV: —", 28/11/2026); senão o da unidade.
         const tabela = imovel && Number(imovel.price) > 0 ? Number(imovel.price) : Number(u.price) || 0;
+        if (u.is_vendavel === false) return { status: 'nao_vendavel', valor: tabela, vendidaSemNegociacao: false };
         const cadastro = statusDoCadastro(u.status);
         const status: SaleUnitStatus = imovel
             ? classificador.statusOf(imovel)
             : cadastro === 'SOLD' ? 'sold' : cadastro === 'RESERVED' ? 'reserved' : cadastro === 'EXCHANGED' ? 'exchanged' : 'available';
         if (status === 'sold') {
             const d = imovel ? classificador.dealOf(imovel.id) : undefined;
-            if (d && saleDealStage(d.status) === 'sold') somar(r.vendido, parteDaUnidadeNaNegociacao(d as SaleDeal, imovel!.id, byId));
-            else r.vendidasSemNegociacao++;
-        } else if (status === 'exchanged') somar(r.permutado, tabela);
-        else if (status === 'reserved') somar(r.reservado, tabela);
-        else somar(r.disponivel, tabela);
+            if (d && saleDealStage(d.status) === 'sold') return { status, valor: parteDaUnidadeNaNegociacao(d as SaleDeal, imovel!.id, byId), vendidaSemNegociacao: false };
+            return { status, valor: tabela, vendidaSemNegociacao: true };
+        }
+        return { status: status === 'exchanged' || status === 'reserved' ? status : 'available', valor: tabela, vendidaSemNegociacao: false };
+    };
+}
+
+export function vgvDoEspelho(unidades: UnidadeDoEspelho[], deals: SaleDeal[], imoveis: SaleProperty[]): VgvDoEspelho {
+    const daUnidade = unidadeNoComercial(deals, imoveis);
+    const r: VgvDoEspelho = {
+        vendido: vazio(), vendidasSemNegociacao: 0, reservado: vazio(), disponivel: vazio(),
+        permutado: vazio(), naoVendaveis: 0, vgvTotal: 0,
+    };
+    for (const u of unidades) {
+        const x = daUnidade(u);
+        if (x.status === 'nao_vendavel') r.naoVendaveis++;
+        else if (x.status === 'sold') { if (x.vendidaSemNegociacao) r.vendidasSemNegociacao++; else somar(r.vendido, x.valor); }
+        else if (x.status === 'exchanged') somar(r.permutado, x.valor);
+        else if (x.status === 'reserved') somar(r.reservado, x.valor);
+        else somar(r.disponivel, x.valor);
     }
     r.vgvTotal = r.vendido.value + r.reservado.value + r.disponivel.value;
     return r;

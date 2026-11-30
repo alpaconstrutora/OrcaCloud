@@ -1,5 +1,4 @@
 import { supabase } from '../lib/supabase';
-import type { UnidadeDoEmpreendimento } from '../utils/tipologiasDaVersao';
 import type { MesDaCurva } from '../utils/calendarioDeAportes';
 import type { IndicadoresDoPainel } from '../utils/imovibCalculoDaVersao';
 import type { ResultadosDaVersao } from '../utils/imovibVersoes';
@@ -124,9 +123,6 @@ export interface InvestorOpportunity {
     /** Caixa acumulado mês a mês da versão (`calculo.investidor.graficos.curvaS`) — calendário de aportes do simulador
      *  (plano docs/planos/2026-11-29-portal-investidor-calendario-de-aportes.md). Só leitura. */
     curva_de_exposicao?: MesDaCurva[] | null;
-    /** Unidades do Empreendimento contadas por tipologia e área (`fn_oportunidade_na_vitrine`, só pelo link) — o
-     *  quadro de Tipologias da Apresentação (utils/tipologiasDaVersao.ts, tipologiasDasUnidades). Só leitura. */
-    unidades_do_empreendimento?: UnidadeDoEmpreendimento[] | null;
 }
 
 // Mora em empreendimentoMidiaService (o Credit Room usa as mesmas fotos); re-exportado para os importadores antigos.
@@ -239,8 +235,8 @@ const daLinha = (row: LinhaDaOportunidade): InvestorOpportunity => {
     };
 };
 /** Campos só de leitura nunca vão num insert/update (não são colunas). */
-const semCamposDeLeitura = <T extends Partial<InvestorOpportunity>>(o: T): Omit<T, 'indicadores_da_versao' | 'resultados_da_versao' | 'local' | 'fotos' | 'captacao' | 'curva_de_exposicao' | 'unidades_do_empreendimento'> => {
-    const { indicadores_da_versao: _i, resultados_da_versao: _r, local: _l, fotos: _f, captacao: _c, curva_de_exposicao: _cv, unidades_do_empreendimento: _u, ...resto } = o;
+const semCamposDeLeitura = <T extends Partial<InvestorOpportunity>>(o: T): Omit<T, 'indicadores_da_versao' | 'resultados_da_versao' | 'local' | 'fotos' | 'captacao' | 'curva_de_exposicao'> => {
+    const { indicadores_da_versao: _i, resultados_da_versao: _r, local: _l, fotos: _f, captacao: _c, curva_de_exposicao: _cv, ...resto } = o;
     return resto;
 };
 
@@ -480,20 +476,6 @@ export const investorPortalService = {
      * acompanhamento — a MESMA conta das RPCs do link (fn_oportunidade_vista_do_gestor chama as mesmas funções
      * internas; plano 2026-11-25-oportunidades-e-portal-do-investidor-sem-marketplace, F4). Rascunho também.
      */
-    /**
-     * Só no app (gestor): as unidades do Empreendimento, para o quadro de Tipologias da Apresentação — pelo link, a
-     * vitrine já as traz contadas (`unidades_do_empreendimento`). A RLS de membro recorta.
-     */
-    async unidadesDoEmpreendimento(empreendimentoId: string): Promise<UnidadeDoEmpreendimento[]> {
-        const { data: tws, error: e1 } = await supabase.from('empreendimento_towers').select('id').eq('empreendimento_id', empreendimentoId);
-        if (e1) throw e1;
-        const torres = ((tws ?? []) as { id: string }[]).map(t => t.id);
-        if (torres.length === 0) return [];
-        const { data, error } = await supabase.from('empreendimento_units').select('typology, private_area, is_vendavel').in('tower_id', torres);
-        if (error) throw error;
-        return (data ?? []) as UnidadeDoEmpreendimento[];
-    },
-
     /** Sobe uma imagem ou um vídeo (MP4) da capa e devolve a URL pública, o caminho no bucket e o tipo. */
     async enviarCapa(organizationId: string, arquivo: File): Promise<{ url: string; path: string; tipo: TipoDaMidia }> {
         const video = arquivo.type.startsWith('video/') || /\.mp4$/i.test(arquivo.name);

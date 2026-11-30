@@ -14,12 +14,14 @@ vi.mock('../../services/imovibService', () => ({ imovibService: svc }));
 vi.mock('../../lib/supabase', () => ({ supabase: { from: vi.fn(), rpc: vi.fn() } }));
 
 import ImovibAcompanhamentoTab from '../../components/ImovibAcompanhamentoTab';
+import { ConfirmProvider } from '../../components/ui/confirm';
 import { baseStudy } from '../fixtures/imovibEstudos';
 import userEvent from '@testing-library/user-event';
 
 const vinculado = { origem: 'empreendimento' as const, empreendimento_id: 'emp-1', empreendimento_nome: 'Residencial', blueprint_study_id: null, torres: 1, unidades: 40, blocos_fora_do_calculo: [] };
 const tela = (over: Record<string, unknown> = {}) =>
-    render(<ImovibAcompanhamentoTab study={{ ...baseStudy({ estrutura: vinculado, ...over }), organization_id: 'org', version: '1.0', created_at: '', updated_at: '' } as never} />);
+    // ConfirmProvider: no app ele fica na raiz; a aba o usa em "Unidades: estudo × Comercial" (30/11/2026).
+    render(<ConfirmProvider><ImovibAcompanhamentoTab study={{ ...baseStudy({ estrutura: vinculado, ...over }), organization_id: 'org', version: '1.0', created_at: '', updated_at: '' } as never} /></ConfirmProvider>);
 
 beforeEach(() => {
     realizado.doEstudo.mockReset();

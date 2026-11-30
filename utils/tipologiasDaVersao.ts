@@ -45,35 +45,3 @@ export function tipologiasDaVersao(blocos: { units?: UnidadeDoBloco[] | null }[]
     }
     return ordenadas(porChave);
 }
-
-/**
- * Unidade do Empreendimento (Gestão de Unidades), já contada por tipologia e área: `fn_oportunidade_na_vitrine`
- * devolve assim para o investidor; o gestor lê as linhas (unidades = 1 cada).
- */
-export interface UnidadeDoEmpreendimento {
-    typology?: string | null;
-    private_area?: number | string | null;
-    is_vendavel?: boolean | null;
-    unidades?: number | null;
-}
-
-/**
- * As tipologias do EMPREENDIMENTO (30/11/2026, "card Tipologias está faltando tipologias"): a versão congela os blocos
- * do estudo no dia em que foi publicada — a do Garden (16/11) não tinha as tipologias da Torre B, que o empreendimento
- * tem hoje (Tipo 1 a 11). O empreendimento é a fonte; a versão fica para quando ele ainda não tem unidade. Puro.
- */
-export function tipologiasDasUnidades(unidades: readonly UnidadeDoEmpreendimento[] | null | undefined): TipologiaDaVersao[] {
-    const porChave = new Map<string, TipologiaDaVersao>();
-    for (const u of unidades ?? []) {
-        if (u.is_vendavel === false) continue;
-        const n = u.unidades == null ? 1 : Number(u.unidades) || 0;
-        if (n <= 0) continue;
-        const area = Number(u.private_area) > 0 ? Number(u.private_area) : null;
-        const nome = nomeDaTipologia(u.typology);
-        const chave = `${nome.toLowerCase()}|${area ?? ''}`;
-        const t = porChave.get(chave) ?? { tipologia: nome, areaPrivativa: area, unidades: 0 };
-        t.unidades += n;
-        porChave.set(chave, t);
-    }
-    return ordenadas(porChave);
-}

@@ -11,7 +11,7 @@ import { vi, describe, it, expect, beforeEach } from 'vitest';
 
 const svc = vi.hoisted(() => ({
     versaoToken: vi.fn(), obraToken: vi.fn(), acompToken: vi.fn(),
-    versaoSessao: vi.fn(), vista: vi.fn(), interesses: vi.fn(), estudo: vi.fn(), unidades: vi.fn(),
+    versaoSessao: vi.fn(), vista: vi.fn(), interesses: vi.fn(), estudo: vi.fn(),
 }));
 vi.mock('../../services/investorPortalTokenService', () => ({
     investorPortalTokenService: {
@@ -22,7 +22,7 @@ vi.mock('../../services/investorPortalTokenService', () => ({
 vi.mock('../../services/imovibService', () => ({ imovibService: { versaoPublicada: svc.versaoSessao, getStudyById: svc.estudo } }));
 vi.mock('../../services/investorPortalService', async (orig) => ({
     ...(await orig<typeof import('../../services/investorPortalService')>()),
-    investorPortalService: { vistaDoGestor: svc.vista, listInterests: svc.interesses, unidadesDoEmpreendimento: svc.unidades },
+    investorPortalService: { vistaDoGestor: svc.vista, listInterests: svc.interesses },
 }));
 vi.mock('../../services/opportunityDocumentsService', async (orig) => ({
     ...(await orig<typeof import('../../services/opportunityDocumentsService')>()),
@@ -37,7 +37,11 @@ import { baseStudy } from '../fixtures/imovibEstudos';
 
 const OBRA = { nome: 'Obra Garden', avanco: 42, fase: 'Estrutura', marcos: [{ nome: 'Fundação', previsto: '2026-01-10', concluido: '2026-02-01', status: 'completed' }] };
 // A versão congelada: só "Tipo 1" — o empreendimento tem mais.
-const estudo = { ...baseStudy(), blocks: [{ units: [{ name: 'Tipo 1', private_area: 81, quantity: 4, pavimentos: 1, is_vendavel: true }] }] };
+// A versão congelada: Tipo 1 (com planta) e Tipo 10 (sem imagem).
+const estudo = { ...baseStudy(), blocks: [{ units: [
+    { name: 'Tipo 1', private_area: 81, quantity: 3, pavimentos: 1, is_vendavel: true },
+    { name: 'Tipo 10', private_area: 104, quantity: 1, pavimentos: 1, is_vendavel: true },
+] }] };
 const vp = {
     study: estudo as never, cenarios: [], relatorio: {}, calculo: null,
     versao: { id: 'v1', label: 'Conferência', created_at: '2026-11-16T03:00:00Z' },
@@ -58,9 +62,6 @@ beforeEach(() => {
     svc.vista.mockResolvedValue({ obra: OBRA, acompanhamento: null });
     svc.interesses.mockResolvedValue([]);
     svc.estudo.mockResolvedValue(null);
-    svc.unidades.mockResolvedValue([
-        { typology: 'Tipo 1', private_area: 81 }, { typology: 'Tipo 10', private_area: 104 }, { typology: 'Tipo 10', private_area: 104 },
-    ]);
 });
 
 type PropsDoDetalhe = React.ComponentProps<typeof PortalOportunidadeDetalhe>;
@@ -95,11 +96,12 @@ describe('tipologias no carrossel (puro)', () => {
     });
 });
 
-describe('tipologias do empreendimento', () => {
-    it('pelo link: as que a vitrine traz do empreendimento (não as da versão), no carrossel', async () => {
-        const op = { ...base, unidades_do_empreendimento: [{ typology: 'Tipo 1', private_area: '81', unidades: 3 }, { typology: 'Tipo 10', private_area: '104', unidades: 1 }] };
+describe('tipologias da versão (uma fonte só, 30/11/2026)', () => {
+    it('pelo link: as da versão, no carrossel — mesmo que a vitrine traga outras unidades', async () => {
+        const op = { ...base, unidades_do_empreendimento: [{ typology: 'Tipo 99', private_area: '50', unidades: 7 }] };
         render(<Detalhe opportunity={op as never} portalToken="tok" />);
         const r = await imagens();
+        await waitFor(() => expect(within(r).getByRole('group', { name: 'Tipologia Tipo 1' })).toBeTruthy());
         // Tipo 1 tem planta: o painel fica ao lado dela.
         const tipo1 = cartaoDa(r, 'Tipo 1');
         expect(within(tipo1).getByRole('button', { name: 'Ampliar Planta — Tipo 1' })).toBeTruthy();
@@ -109,22 +111,14 @@ describe('tipologias do empreendimento', () => {
         const tipo10 = cartaoDa(r, 'Tipo 10');
         expect(within(tipo10).queryByRole('button')).toBeNull();
         expect(within(tipo10).getByText('1 unidade')).toBeTruthy();
-        expect(svc.unidades).not.toHaveBeenCalled();
+        expect(within(r).queryByRole('group', { name: 'Tipologia Tipo 99' })).toBeNull();
     });
 
-    it('pelo link, sem unidades no empreendimento: cai na versão congelada', async () => {
-        render(<Detalhe portalToken="tok" />);
-        const r = await imagens();
-        await waitFor(() => expect(within(r).getByRole('group', { name: 'Tipologia Tipo 1' })).toBeTruthy());
-        expect(within(r).queryByRole('group', { name: 'Tipologia Tipo 10' })).toBeNull();
-    });
-
-    it('o gestor lê as unidades do empreendimento', async () => {
+    it('o gestor vê as mesmas, da versão', async () => {
         render(<Detalhe gestor={{ onEditar: vi.fn(), onVerInteresses: vi.fn() }} />);
         const r = await imagens();
         await waitFor(() => expect(within(r).getByRole('group', { name: 'Tipologia Tipo 10' })).toBeTruthy());
-        expect(within(cartaoDa(r, 'Tipo 10')).getByText('2 unidades')).toBeTruthy();
-        expect(svc.unidades).toHaveBeenCalledWith('emp1');
+        expect(within(cartaoDa(r, 'Tipo 1')).getByText('3 unidades')).toBeTruthy();
     });
 });
 

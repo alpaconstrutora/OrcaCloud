@@ -1,6 +1,9 @@
 /** Versão publicada desatualizada (item 5.1 do plano docs/planos/2026-11-21-imovib-oportunidades-consolidacao.md). */
 import { describe, it, expect } from 'vitest';
-import { diferencasDaVersaoPublicada, textoDasDiferencas } from '../utils/imovibVersaoDesatualizada';
+import { diferencasDaVersaoPublicada, numerosParaComparar, textoDasDiferencas } from '../utils/imovibVersaoDesatualizada';
+import { computeImovibMath } from '../utils/imovibMotor';
+import { resultadosDoEstudo } from '../utils/imovibVersoes';
+import { baseStudy } from './fixtures/imovibEstudos';
 
 const v = { vgv: 11_648_000, vpl: 4_021_968, tirAnual: 19, exposicaoMaxima: 6_059_583 };
 
@@ -17,5 +20,23 @@ describe('diferencasDaVersaoPublicada', () => {
 
     it('TIR que deixou de existir (ou passou a existir) conta como mudança', () => {
         expect(diferencasDaVersaoPublicada(v, { ...v, tirAnual: null }).map(x => x.agora)).toEqual(['sem TIR']);
+    });
+
+    it('custo de obra, margem e unidades à venda também (30/11/2026: Garden 41 × 38)', () => {
+        const antes = { ...v, custoObra: 4_518_000, margemLiquidaPct: 20.41, unidades: 41 };
+        const d = diferencasDaVersaoPublicada(antes, { ...antes, custoObra: 13_976_000, margemLiquidaPct: 1.27, unidades: 38 });
+        expect(d.map(x => x.rotulo)).toEqual(['Custo de obra', 'Margem líquida', 'Unidades à venda']);
+        expect(textoDasDiferencas(d)).toMatch(/Unidades à venda 41 → 38/);
+        // Lado sem o número (versão antiga): não compara.
+        expect(diferencasDaVersaoPublicada(v, { ...v, custoObra: 1, unidades: 38 })).toEqual([]);
+    });
+
+    it('numerosParaComparar: o motor do estudo, com as unidades à venda', () => {
+        const est = baseStudy() as never;
+        const r = resultadosDoEstudo(est);
+        expect(numerosParaComparar(est)).toEqual({
+            vgv: r.vgv, vpl: r.vpl, tirAnual: r.tirAnual, exposicaoMaxima: r.exposicaoMaxima,
+            custoObra: r.custoObra, margemLiquidaPct: r.margemLiquidaPct, unidades: computeImovibMath(est).produto.unidadesVendaveis,
+        });
     });
 });

@@ -78,6 +78,9 @@ const PortalTokenGate: React.FC<{ token: string }> = ({ token }) => {
 // "Sair" no menu de conta. Pelo link não há sessão para encerrar.
 const ClientPortalTokenGate: React.FC<{ token: string; onLogout?: () => void }> = ({ token, onLogout }) => {
   const [state, setState] = React.useState<'loading' | 'ok' | 'error' | 'expirou-lembrado'>('loading');
+  // Lido UMA vez, na montagem: se o carregamento roda de novo (StrictMode, troca de
+  // token), o lembrado já apagado não pode virar "Link inválido" por cima do aviso.
+  const [eraLembrado] = React.useState(() => acessoLembrado() === token);
 
   // Instalável como "Portal do Cliente", não como o app interno (manifest do build
   // abre em "/", o login interno). iPhone/iPad: SEM manifest — o ícone guarda o
@@ -101,7 +104,7 @@ const ClientPortalTokenGate: React.FC<{ token: string; onLogout?: () => void }> 
         if (!res.valid || !res.client) {
           // O BANCO recusou (revogado ou link novo gerado): o lembrado não vale mais.
           // Falha de rede cai no catch e NÃO apaga — sem sinal, o cliente não perde o acesso.
-          if (esquecerSeLembrado(token)) { setState('expirou-lembrado'); return; }
+          if (eraLembrado) { esquecerAcesso(); setState('expirou-lembrado'); return; }
           setState('error'); return;
         }
         const cli = res.client;
@@ -392,7 +395,7 @@ const PublicAssinaturaLink = React.lazy(() => import('./components/public/Public
 const AssinaturaDoMembroPeloLink = React.lazy(() => import('./components/assinatura/AssinaturaDoMembroPeloLink').then(m => ({ default: m.AssinaturaDoMembroPeloLink })));
 import { trocarManifesto } from './lib/manifestoDaPagina';
 import { ehAparelhoApple } from './lib/instalarPortal';
-import { lembrarAcesso, esquecerSeLembrado, tokenDaEntradaDoPortal } from './lib/acessoLembradoPortalCliente';
+import { acessoLembrado, lembrarAcesso, esquecerAcesso, tokenDaEntradaDoPortal } from './lib/acessoLembradoPortalCliente';
 import { PWAInstallPrompt, OfflineIndicator } from './components/PWAInstallPrompt';
 import { useTabRouter } from './hooks/useTabRouter';
 import { syncViewToUrl } from './lib/tabRouter';

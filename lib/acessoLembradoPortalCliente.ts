@@ -48,17 +48,6 @@ export function esquecerAcesso(): void {
 }
 
 /**
- * O banco RECUSOU este token (revogado, ou link novo gerado). Se era o lembrado,
- * apaga e devolve `true` (a porta mostra "Este acesso expirou"). Falha de rede não
- * chega aqui — sem resposta do banco, o lembrado fica.
- */
-export function esquecerSeLembrado(token: string): boolean {
-    if (acessoLembrado() !== token) return false;
-    esquecerAcesso();
-    return true;
-}
-
-/**
  * Qual token abre `/portal-cliente`: o do endereço manda; sem ele, o lembrado;
  * sem os dois, nenhum (a rota abre o login por e-mail e senha). Um link novo
  * aberto no aparelho substitui o lembrado — só se já havia um lembrado.

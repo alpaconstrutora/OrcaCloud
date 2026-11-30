@@ -2,7 +2,7 @@
 /** Link lembrado do Portal do Cliente — plano 2026-11-30-portal-cliente-link-whatsapp-qr-instalar, parte 3. */
 import { describe, it, expect, beforeEach } from 'vitest';
 import {
-    CHAVE_ACESSO_LEMBRADO, acessoLembrado, lembrarAcesso, esquecerAcesso, esquecerSeLembrado, tokenDaEntradaDoPortal,
+    CHAVE_ACESSO_LEMBRADO, acessoLembrado, lembrarAcesso, esquecerAcesso, tokenDaEntradaDoPortal,
 } from '../lib/acessoLembradoPortalCliente';
 
 const A = '11111111-2222-3333-4444-555555555555';
@@ -46,13 +46,5 @@ describe('acessoLembradoPortalCliente', () => {
         lembrarAcesso(A);
         expect(tokenDaEntradaDoPortal('/', '')).toBeNull();
         expect(tokenDaEntradaDoPortal('/portal-corretor', '')).toBeNull();
-    });
-
-    it('token recusado pelo banco: apaga só se era o lembrado', () => {
-        lembrarAcesso(A);
-        expect(esquecerSeLembrado(B)).toBe(false);
-        expect(acessoLembrado()).toBe(A);
-        expect(esquecerSeLembrado(A)).toBe(true);
-        expect(acessoLembrado()).toBeNull();
     });
 });

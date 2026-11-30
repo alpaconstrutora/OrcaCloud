@@ -7,6 +7,7 @@ import { useImovibMath, type ImovibAba, type ImovibSubAbaDePremissas } from '../
 import { useToast } from '../hooks/useToast';
 import { useImovibEdicao } from '../hooks/useImovibEdicao';
 import ImovibIndiceDeCorrecao from './ImovibIndiceDeCorrecao';
+import { abrirCapitalNoFinanciamento } from './ImovibCapitalForm';
 import type { ImovibStudyUpdate } from '../types';
 
 interface ImovibDynamicFormProps {
@@ -68,7 +69,6 @@ const ImovibDynamicForm: React.FC<ImovibDynamicFormProps> = ({ study, onDataChan
     const financiadoOrigem = usaLegado && (study.financing_percent ?? 0) > 0
         ? 'valor legado deste estudo — passe a defini-lo na aba Capital'
         : 'definido na aba Capital';
-    const [financingRateAnnual, setFinancingRateAnnual] = useState(initial(study.financing_rate_annual, D.financing_rate_annual));
 
     // Índices de correção (item 1.7 do plano 2026-11-11): gravam direto, campo a campo.
     const salvarCampos = async (campos: ImovibStudyUpdate) => {
@@ -83,7 +83,7 @@ const ImovibDynamicForm: React.FC<ImovibDynamicFormProps> = ({ study, onDataChan
     const inflacaoGeral = study.inflation_rate ?? D.inflation_rate;
 
     type CampoNumerico = 'construction_duration_months' | 'sales_duration_months' | 'construction_start_month' | 'sales_start_month'
-        | 'inflation_rate' | 'discount_rate' | 'tax_rate' | 'brokerage_fee' | 'financing_rate_annual';
+        | 'inflation_rate' | 'discount_rate' | 'tax_rate' | 'brokerage_fee';
     const INTEIROS: CampoNumerico[] = ['construction_duration_months', 'sales_duration_months', 'construction_start_month', 'sales_start_month'];
 
     /**
@@ -283,33 +283,31 @@ const ImovibDynamicForm: React.FC<ImovibDynamicFormProps> = ({ study, onDataChan
                     <h4 className="flex items-center gap-2 text-sm font-semibold text-gray-900 border-b border-gray-100 pb-3">
                         Financiamento Obra (Plano Empresarial)
                     </h4>
-                    <div className="grid grid-cols-2 gap-x-6 gap-y-4">
+                    {/* 30/11/2026: o financiamento inteiro (quanto, quando, juros, amortização) se edita em Capital › Financiamento e
+                        permutas — aqui é leitura + atalho (uma operação, um lugar, §18.1). Antes os juros se editavam aqui. */}
+                    <dl className="grid grid-cols-2 gap-x-6 gap-y-4">
                         <div>
-                            <span className="block text-xs font-semibold text-slate-500 mb-1.5">% Financiado</span>
-                            <div
-                                title={`Valor usado no cálculo — ${financiadoOrigem}.`}
-                                className="w-full h-9 px-3 flex items-center bg-gray-50 border border-gray-100 rounded-[6px] text-sm text-gray-700"
-                            >
+                            <dt className="text-xs font-semibold text-slate-500 mb-1.5">% Financiado</dt>
+                            <dd className="text-sm font-medium text-slate-900 tabular-nums" title={`Valor usado no cálculo — ${financiadoOrigem}.`}>
                                 {financiadoEfetivo.toLocaleString('pt-BR', { maximumFractionDigits: 2 })}%
-                            </div>
-                            <span className="block text-xs text-gray-500 mt-1.5">{financiadoOrigem}</span>
+                            </dd>
+                            <dd className="text-xs text-slate-600 mt-1">{financiadoOrigem}</dd>
                         </div>
                         <div>
-                            <label className="block text-xs font-semibold text-slate-500 mb-1.5">Juros (a.a %)</label>
-                            <input
-                                type="number"
-                                step="0.1"
-                                id="imovib-financing_rate_annual"
-                                value={financingRateAnnual}
-                                onChange={(e) => setFinancingRateAnnual(e.target.value)}
-                                onBlur={() => void salvarNumero('financing_rate_annual', financingRateAnnual, setFinancingRateAnnual)}
-                                className="w-full h-9 px-3 bg-white border border-gray-300 rounded-[6px] focus:border-red-500 focus:ring-1 focus:ring-red-500 outline-none text-sm transition-colors enabled:hover:border-gray-400"
-                            />
+                            <dt className="text-xs font-semibold text-slate-500 mb-1.5">Juros (a.a.)</dt>
+                            <dd className="text-sm font-medium text-slate-900 tabular-nums">
+                                {(study.financing_rate_annual ?? D.financing_rate_annual).toLocaleString('pt-BR', { maximumFractionDigits: 2 })}%
+                                {study.financing_rate_annual == null && <span className="font-normal text-slate-600"> (padrão)</span>}
+                            </dd>
                         </div>
-                        <div className="col-span-2 text-xs text-gray-500">
-                            O banco assume essa % do custo de obra mensal. Receitas futuras pagam a dívida e juros.
-                        </div>
-                    </div>
+                    </dl>
+                    <p className="text-xs text-slate-600">O banco assume essa % do custo de obra mensal. Receitas futuras pagam a dívida e juros.</p>
+                    {onIrPara && (
+                        <button type="button" onClick={() => { abrirCapitalNoFinanciamento(); onIrPara('capital'); }}
+                            className="text-sm font-medium text-blue-600 hover:underline">
+                            Editar em Capital › Financiamento e permutas
+                        </button>
+                    )}
                 </div>
             </div>
             </fieldset>

@@ -496,7 +496,9 @@ function montarPremissas(study: ImovibStudy, options?: ImovibMathOptions): Premi
         avisos.push({
             codigo: 'cronograma_invalido',
             mensagem: `Cronograma inválido (${cronogramaInvalido.join('; ')}). Foi usado o padrão no cálculo.`,
-            aba: 'viability_dynamic',
+            // O cronograma se edita em Premissas › Cronograma desde 30/11/2026 (na Dinâmica é só leitura).
+            aba: 'premises',
+            subAba: 'cronograma',
         });
     }
 

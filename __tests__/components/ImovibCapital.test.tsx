@@ -152,4 +152,16 @@ describe('Aba Capital', () => {
         expect((screen.getByLabelText('Juros na obra') as HTMLSelectElement).closest('fieldset')!.disabled).toBe(true);
         expect(svc.updateStudy).not.toHaveBeenCalled();
     });
+
+    // 30/11/2026: os juros do financiamento moram aqui (antes, na aba Dinâmica).
+    it('juros do financiamento: em Financiamento e permutas, grava ao sair', async () => {
+        const user = userEvent.setup();
+        tela();
+        const campo = screen.getByLabelText('Juros do financiamento') as HTMLInputElement;
+        await user.clear(campo);
+        await user.type(campo, '13');
+        await user.tab();
+        expect(svc.updateStudy).toHaveBeenCalledWith('estudo-teste', { financing_rate_annual: 13 });
+    });
 });
+

@@ -20,6 +20,11 @@ import ImovibAportesCard from './ImovibAportesCard';
 import ImovibSociosCard from './ImovibSociosCard';
 
 type SubAbaDeCapital = 'financiamento' | 'fontes' | 'aportes' | 'socios';
+const CHAVE_DA_SUB_ABA = 'imovib:capital:sub-aba';
+/** Atalho de outra aba (Dinâmica) para Capital › Financiamento e permutas: grava a sub-aba antes de a Capital montar. */
+export const abrirCapitalNoFinanciamento = () => {
+    try { window.localStorage.setItem(CHAVE_DA_SUB_ABA, JSON.stringify('financiamento')); } catch { /* sem storage: abre na última */ }
+};
 const SUB_ABAS: TabsBarItem<SubAbaDeCapital>[] = [
     { id: 'financiamento', label: 'Financiamento e permutas' },
     { id: 'fontes', label: 'Outras fontes' },
@@ -47,10 +52,9 @@ const ImovibCapitalForm: React.FC<ImovibCapitalFormProps> = ({ study, onDataChan
     const { showToast } = useToast();
     const { pode, motivo } = useImovibEdicao();
     const r = useImovibMath(study);
-    const [subAba, setSubAba] = usePersistedState<SubAbaDeCapital>('imovib:capital:sub-aba', 'financiamento');
+    const [subAba, setSubAba] = usePersistedState<SubAbaDeCapital>(CHAVE_DA_SUB_ABA, 'financiamento');
     const composicao = composicaoDoCapital(r.capital);
     const mesDaExposicao = calcularIndicadores(r, study.discount_rate ?? D.discount_rate).mesDaExposicaoMaxima;
-    const taxa = study.financing_rate_annual ?? D.financing_rate_annual;
 
     const salvar = async (campos: ImovibStudyUpdate) => {
         try {
@@ -104,7 +108,7 @@ const ImovibCapitalForm: React.FC<ImovibCapitalFormProps> = ({ study, onDataChan
                             <h2 className="text-lg font-semibold text-gray-900">Financiamento à produção</h2>
                         </div>
                         <p className="text-slate-500 text-sm">
-                            Plano empresário ou banco. Juros de {taxa.toLocaleString('pt-BR')}% a.a., definidos na aba Dinâmica.
+                            Plano empresário ou banco: quanto o banco financia, quando libera, os juros e como se paga.
                         </p>
                     </div>
                     <div className="space-y-3">
@@ -113,6 +117,14 @@ const ImovibCapitalForm: React.FC<ImovibCapitalFormProps> = ({ study, onDataChan
                             desc="Percentual do custo de obra"
                             value={study.funding_debt_percent ?? D.funding_debt_percent}
                             onCommit={(v) => salvar({ funding_debt_percent: v ?? 0 })}
+                        />
+                        {/* 30/11/2026: os juros moravam na aba Dinâmica — o financiamento inteiro se configura aqui. Vazio grava null = o padrão, como lá. */}
+                        <ImovibInputRow
+                            label="Juros do financiamento"
+                            desc="Taxa ao ano sobre o saldo devedor"
+                            unidade="% a.a." step="0.1"
+                            value={study.financing_rate_annual ?? D.financing_rate_annual} padrao={D.financing_rate_annual}
+                            onCommit={(v) => salvar({ financing_rate_annual: v } as ImovibStudyUpdate)}
                         />
                         <ImovibInputRow
                             label="Defasagem da liberação"

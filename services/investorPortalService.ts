@@ -8,6 +8,7 @@ import { fotosDosEmpreendimentos, type FotoDaVitrine } from './empreendimentoMid
 import { storageService } from './storageService';
 import { validateImageFile } from '../lib/mimeValidation';
 import { sanitizeFileName } from '../utils/storageUtils';
+import type { MidiaDaCapa, TipoDaMidia } from '../utils/capaDaOportunidade';
 
 export type ReportCategory =
     | 'relatorio' | 'contrato' | 'spe' | 'matricula' | 'licenca'
@@ -91,7 +92,11 @@ export interface InvestorOpportunity {
     link?: string;
     status?: OpportunityStatus;
     opportunity_type?: OpportunityType;
+    /** A 1ª IMAGEM da capa (listas e miniaturas mostram num <img>). Ver `capa_midias`. */
     thumbnail_url?: string;
+    /** Mídias da capa da Apresentação, em ordem, com o tempo de cada uma (utils/capaDaOportunidade.ts, 30/11/2026).
+     *  Vazio/null = a capa de antes (thumbnail_url ou a 1ª foto do empreendimento). */
+    capa_midias?: MidiaDaCapa[] | null;
     /** Ticket mínimo: regra comercial da captação, não existe no estudo. */
     ticket_min?: number | null;
     /** WhatsApp do contato da captação (item 21 do plano 2026-11-28); vazio = sem botão de contato no portal. */
@@ -197,7 +202,7 @@ const REPORT_COLS = 'id, organization_id, investor_id, project_id, name, type, c
 
 const OPP_COLS = [
     'id', 'organization_id', 'title', 'subtitle', 'open_date', 'link',
-    'status', 'opportunity_type', 'thumbnail_url', 'ticket_min', 'contato_whatsapp', 'captacao_ate', 'is_published',
+    'status', 'opportunity_type', 'thumbnail_url', 'capa_midias', 'ticket_min', 'contato_whatsapp', 'captacao_ate', 'is_published',
     'imovib_study_id', 'imovib_version_id', 'spe_entity_id',
     'created_at',
     // Só leitura: números da versão escolhida (indicadores congelados + resultados do momento).
@@ -303,6 +308,15 @@ async function comLocal(ops: InvestorOpportunity[]): Promise<InvestorOpportunity
  * mesma regra de pasta (1º nível = organização, policies `empreendimento_midia_membro_*`).
  */
 const BUCKET_DA_CAPA = 'empreendimento-midia';
+/** Vídeo da capa (30/11/2026): só MP4 (o que o bucket aceita), até 50 MB (o limite do bucket subiu na migration
+ *  20271130920000; imagem segue em 5 MB). */
+export const TAMANHO_MAXIMO_DO_VIDEO_DA_CAPA = 50 * 1024 * 1024;
+export function validarVideoDaCapa(arquivo: File): string | null {
+    if (!/\.mp4$/i.test(arquivo.name) || (arquivo.type && arquivo.type !== 'video/mp4')) return 'O vídeo precisa ser MP4.';
+    if (arquivo.size === 0) return 'O arquivo está vazio.';
+    if (arquivo.size > TAMANHO_MAXIMO_DO_VIDEO_DA_CAPA) return 'O vídeo passa de 50 MB.';
+    return null;
+}
 const caminhoDaCapa = (organizationId: string, nome: string) =>
     `${organizationId}/oportunidades/capas/${crypto.randomUUID()}-${sanitizeFileName(nome).slice(0, 60)}`;
 
@@ -480,13 +494,19 @@ export const investorPortalService = {
         return (data ?? []) as UnidadeDoEmpreendimento[];
     },
 
-    /** Sobe a imagem da capa e devolve a URL pública (vai em `thumbnail_url`) e o caminho no bucket. */
-    async enviarCapa(organizationId: string, arquivo: File): Promise<{ url: string; path: string }> {
-        const v = validateImageFile(arquivo);
-        if (!v.valid) throw new Error(v.error);
+    /** Sobe uma imagem ou um vídeo (MP4) da capa e devolve a URL pública, o caminho no bucket e o tipo. */
+    async enviarCapa(organizationId: string, arquivo: File): Promise<{ url: string; path: string; tipo: TipoDaMidia }> {
+        const video = arquivo.type.startsWith('video/') || /\.mp4$/i.test(arquivo.name);
+        if (video) {
+            const erro = validarVideoDaCapa(arquivo);
+            if (erro) throw new Error(erro);
+        } else {
+            const v = validateImageFile(arquivo);
+            if (!v.valid) throw new Error(v.error);
+        }
         const path = caminhoDaCapa(organizationId, arquivo.name);
         await storageService.uploadFile(BUCKET_DA_CAPA, path, arquivo);
-        return { url: storageService.getPublicUrl(BUCKET_DA_CAPA, path), path };
+        return { url: storageService.getPublicUrl(BUCKET_DA_CAPA, path), path, tipo: video ? 'VIDEO' : 'IMAGEM' };
     },
 
     /** Apaga uma capa enviada que não chegou a ser salva (trocada ou removida antes de salvar). */

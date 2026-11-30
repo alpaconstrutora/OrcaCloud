@@ -1,10 +1,10 @@
 // @vitest-environment jsdom
 /**
- * Editar Oportunidade › Capa (30/11/2026, pedido do usuário: "crie campo opcional em editar Oportunidade para upload
- * de imagem para capa"). Além de escolher uma imagem do empreendimento, dá para enviar uma só para a capa.
+ * Editar Oportunidade › Capa (30/11/2026, pedidos do usuário: upload de imagem, depois "permita upload de vídeo" e
+ * "permita mais de uma imagem ou vídeo com transição automática com ajuste de tempo de cada transição").
  */
 import React from 'react';
-import { render, screen, waitFor } from '@testing-library/react';
+import { render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { vi, describe, it, expect, beforeEach } from 'vitest';
 
@@ -22,10 +22,11 @@ vi.mock('../../lib/supabase', () => ({ supabase: { from: vi.fn(), rpc: vi.fn() }
 
 import OpportunityForm from '../../components/investor/OpportunityForm';
 
-const FOTOS = [{ url: 'https://x/fachada.jpg', legenda: 'Fachada' }];
-const arquivo = (nome = 'capa.jpg') => new File(['x'], nome, { type: 'image/jpeg' });
+const FOTOS = [{ url: 'https://x/fachada.jpg', legenda: 'Fachada' }, { url: 'https://x/piscina.jpg', legenda: 'Piscina' }];
 const campoDoArquivo = () => document.querySelector('input[type="file"]') as HTMLInputElement;
-const capa = () => screen.getByLabelText('Capa') as HTMLSelectElement;
+const lista = () => screen.getByRole('list', { name: 'Mídias da capa' });
+const itens = () => within(lista()).getAllByRole('listitem').map(li => li.querySelector('p')!.textContent);
+const salvar = () => screen.getByRole('button', { name: /Salvar alterações|Criar oportunidade/ });
 
 beforeEach(() => {
     Object.values(svc).forEach(f => f.mockReset());
@@ -35,54 +36,94 @@ beforeEach(() => {
     svc.apagarCapaEnviada.mockResolvedValue(undefined);
 });
 
-describe('capa enviada em Editar Oportunidade', () => {
-    it('a imagem enviada vira a capa e é o que se salva', async () => {
+const abrir = (initial: Record<string, unknown> = {}) => {
+    const onSave = vi.fn();
+    render(<OpportunityForm initial={{ id: 'o1', title: 'Garden', imovib_study_id: 'e1', ...initial }} organizationId="org" onSave={onSave} onClose={vi.fn()} />);
+    return onSave;
+};
+
+describe('capa com várias mídias em Editar Oportunidade', () => {
+    it('imagem do empreendimento + vídeo enviado, com tempo e ordem; a 1ª IMAGEM vai em thumbnail_url', async () => {
         const user = userEvent.setup();
-        const onSave = vi.fn();
-        svc.enviarCapa.mockResolvedValue({ url: 'https://bucket/org/oportunidades/capas/1-capa.jpg', path: 'org/oportunidades/capas/1-capa.jpg' });
-        render(<OpportunityForm initial={{ id: 'o1', title: 'Garden', imovib_study_id: 'e1' }} organizationId="org" onSave={onSave} onClose={vi.fn()} />);
-        await screen.findByRole('option', { name: 'Fachada' });
-        expect(screen.getByText('Enviar imagem para a capa (opcional)')).toBeTruthy();
+        svc.enviarCapa.mockResolvedValue({ url: 'https://bucket/drone.mp4', path: 'org/oportunidades/capas/1-drone.mp4', tipo: 'VIDEO' });
+        const onSave = abrir();
+        expect(screen.getByText('Sem mídia escolhida, a capa é a primeira imagem do empreendimento.')).toBeTruthy();
+        await screen.findByRole('option', { name: 'Piscina' });
 
-        await user.upload(campoDoArquivo(), arquivo());
-        expect(svc.enviarCapa).toHaveBeenCalledWith('org', expect.any(File));
-        await waitFor(() => expect(capa().value).toBe('https://bucket/org/oportunidades/capas/1-capa.jpg'));
-        expect(screen.getByRole('option', { name: 'Imagem enviada para a capa' })).toBeTruthy();
-        expect(screen.getByAltText('Prévia da imagem').getAttribute('src')).toBe('https://bucket/org/oportunidades/capas/1-capa.jpg');
+        await user.selectOptions(screen.getByLabelText('Adicionar imagem do empreendimento'), 'https://x/piscina.jpg');
+        await user.upload(campoDoArquivo(), new File(['x'], 'drone.mp4', { type: 'video/mp4' }));
+        await waitFor(() => expect(itens()).toEqual(['Piscina', 'Vídeo 2']));
+        expect(screen.getByText('A capa troca sozinha, na ordem abaixo, pelo tempo de cada mídia.')).toBeTruthy();
+        // A imagem já na capa sai da lista de adicionar.
+        expect(screen.queryByRole('option', { name: 'Piscina' })).toBeNull();
 
-        await user.click(screen.getByRole('button', { name: /Salvar|Criar oportunidade/ }));
-        expect(onSave).toHaveBeenCalledWith(expect.objectContaining({ thumbnail_url: 'https://bucket/org/oportunidades/capas/1-capa.jpg' }));
+        await user.type(screen.getByLabelText('Tempo na tela de Piscina, em segundos'), '4');
+        expect((screen.getByLabelText('Tempo na tela de Vídeo 2, em segundos') as HTMLInputElement).placeholder).toBe('até o fim');
+        await user.click(screen.getByRole('button', { name: 'Subir Vídeo 2' }));
+        expect(itens()).toEqual(['Vídeo 1', 'Piscina']);
+
+        await user.click(salvar());
+        expect(onSave).toHaveBeenCalledWith(expect.objectContaining({
+            capa_midias: [
+                { url: 'https://bucket/drone.mp4', tipo: 'VIDEO', segundos: null },
+                { url: 'https://x/piscina.jpg', tipo: 'IMAGEM', segundos: 4 },
+            ],
+            thumbnail_url: 'https://x/piscina.jpg',
+        }));
     });
 
-    it('trocar a enviada por uma do empreendimento apaga o arquivo desta edição; a do empreendimento não mostra prévia aqui', async () => {
+    it('o tempo fica entre 2 e 60 segundos — e "15" se digita sem virar outro número', async () => {
         const user = userEvent.setup();
-        svc.enviarCapa.mockResolvedValue({ url: 'https://bucket/a.jpg', path: 'org/oportunidades/capas/a.jpg' });
-        render(<OpportunityForm initial={{ id: 'o1', title: 'Garden', imovib_study_id: 'e1' }} organizationId="org" onSave={vi.fn()} onClose={vi.fn()} />);
-        await screen.findByRole('option', { name: 'Fachada' });
-        await user.upload(campoDoArquivo(), arquivo());
-        await waitFor(() => expect(capa().value).toBe('https://bucket/a.jpg'));
+        const onSave = abrir({ capa_midias: [{ url: 'https://x/fachada.jpg', tipo: 'IMAGEM', segundos: null }, { url: 'https://x/piscina.jpg', tipo: 'IMAGEM', segundos: null }] });
+        await screen.findByText('A capa troca sozinha, na ordem abaixo, pelo tempo de cada mídia.');
+        const fachada = screen.getByLabelText('Tempo na tela de Fachada, em segundos') as HTMLInputElement;
+        await user.type(fachada, '15');
+        expect(fachada.value).toBe('15');
+        await user.clear(fachada);
+        await user.type(fachada, '90');
+        expect(fachada.value).toBe('60');
+        const piscina = screen.getByLabelText('Tempo na tela de Piscina, em segundos') as HTMLInputElement;
+        await user.type(piscina, '1');
+        await user.tab();
+        expect(piscina.value).toBe('2');
+        await user.click(salvar());
+        expect(onSave).toHaveBeenCalledWith(expect.objectContaining({ capa_midias: [
+            { url: 'https://x/fachada.jpg', tipo: 'IMAGEM', segundos: 60 }, { url: 'https://x/piscina.jpg', tipo: 'IMAGEM', segundos: 2 },
+        ] }));
+    });
 
-        await user.selectOptions(capa(), 'https://x/fachada.jpg');
+    it('oportunidade de antes (só thumbnail_url) abre com essa imagem na lista', async () => {
+        const onSave = abrir({ thumbnail_url: 'https://x/fachada.jpg' });
+        await screen.findByRole('option', { name: 'Piscina' });
+        expect(itens()).toEqual(['Fachada']);
+        await userEvent.setup().click(salvar());
+        expect(onSave).toHaveBeenCalledWith(expect.objectContaining({ capa_midias: [{ url: 'https://x/fachada.jpg', tipo: 'IMAGEM', segundos: null }], thumbnail_url: 'https://x/fachada.jpg' }));
+    });
+
+    it('tirar o enviado nesta edição apaga o arquivo; o que já estava salvo, não; lista vazia salva sem capa', async () => {
+        const user = userEvent.setup();
+        svc.enviarCapa.mockResolvedValue({ url: 'https://bucket/a.jpg', path: 'org/oportunidades/capas/a.jpg', tipo: 'IMAGEM' });
+        const onSave = abrir({ capa_midias: [{ url: 'https://bucket/salva.jpg', tipo: 'IMAGEM', segundos: null }] });
+        await screen.findByRole('option', { name: 'Piscina' });
+        await user.upload(campoDoArquivo(), new File(['x'], 'a.jpg', { type: 'image/jpeg' }));
+        await waitFor(() => expect(itens()).toHaveLength(2));
+
+        await user.click(screen.getByRole('button', { name: 'Tirar Imagem enviada 2 da capa' }));
         expect(svc.apagarCapaEnviada).toHaveBeenCalledWith('org/oportunidades/capas/a.jpg');
-        expect(screen.queryByAltText('Prévia da imagem')).toBeNull();
+        await user.click(screen.getByRole('button', { name: 'Tirar Imagem enviada 1 da capa' }));
+        expect(svc.apagarCapaEnviada).toHaveBeenCalledTimes(1);
+
+        await user.click(salvar());
+        expect(onSave).toHaveBeenCalledWith(expect.objectContaining({ capa_midias: null, thumbnail_url: '' }));
     });
 
-    it('falha no envio diz o motivo e não mexe na capa', async () => {
+    it('falha no envio diz o motivo e não mexe na lista', async () => {
         const user = userEvent.setup();
-        svc.enviarCapa.mockRejectedValue(new Error('A imagem excede o limite de 5 MB.'));
-        render(<OpportunityForm initial={{ id: 'o1', title: 'Garden', imovib_study_id: 'e1', thumbnail_url: 'https://x/fachada.jpg' }} organizationId="org" onSave={vi.fn()} onClose={vi.fn()} />);
-        await screen.findByRole('option', { name: 'Fachada' });
-        await user.upload(campoDoArquivo(), arquivo());
-        expect((await screen.findByRole('alert')).textContent).toBe('A imagem excede o limite de 5 MB.');
-        expect(capa().value).toBe('https://x/fachada.jpg');
-    });
-
-    it('capa já salva fora do empreendimento: remover volta para a primeira imagem, sem apagar o arquivo salvo', async () => {
-        const user = userEvent.setup();
-        render(<OpportunityForm initial={{ id: 'o1', title: 'Garden', imovib_study_id: 'e1', thumbnail_url: 'https://bucket/salva.jpg' }} organizationId="org" onSave={vi.fn()} onClose={vi.fn()} />);
-        await screen.findByRole('option', { name: 'Fachada' });
-        await user.click(screen.getByTitle('Remover imagem'));
-        expect(capa().value).toBe('');
-        expect(svc.apagarCapaEnviada).not.toHaveBeenCalled();
+        svc.enviarCapa.mockRejectedValue(new Error('O vídeo passa de 50 MB.'));
+        abrir({ capa_midias: [{ url: 'https://x/fachada.jpg', tipo: 'IMAGEM', segundos: null }] });
+        await screen.findByRole('option', { name: 'Piscina' });
+        await user.upload(campoDoArquivo(), new File(['x'], 'grande.mp4', { type: 'video/mp4' }));
+        expect((await screen.findByRole('alert')).textContent).toBe('O vídeo passa de 50 MB.');
+        expect(itens()).toEqual(['Fachada']);
     });
 });

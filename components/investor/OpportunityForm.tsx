@@ -13,7 +13,8 @@ import { ImovibStudy } from '../../types';
 import type { ImovibStudyVersion } from '../../utils/imovibVersoes';
 import Button from '../ui/Button';
 import MoneyCentsInput from '../ui/MoneyCentsInput';
-import ImageDropzone from '../ui/ImageDropzone';
+import CampoDaCapa from './CampoDaCapa';
+import { lerMidiasDaCapa, primeiraImagem, tipoPelaUrl, type MidiaDaCapa } from '../../utils/capaDaOportunidade';
 
 interface Props {
     initial?: Partial<InvestorOpportunity>;
@@ -86,35 +87,14 @@ const OpportunityForm: React.FC<Props> = ({ initial, organizationId, onSave, onC
     // Fase 2: o que a vitrine LÊ do estudo (local, obra, parecer).
     const [lido, setLido] = React.useState<{ local: LocalDaOportunidade | null; parecer: string | null; empreendimento: string | null; fotos: FotoDaVitrine[] } | null>(null);
 
-    // Capa enviada (30/11/2026): opcional, para quando nenhuma imagem do empreendimento serve. Sobe na hora e entra
-    // em `thumbnail_url`; trocada ou removida antes de salvar, o arquivo desta edição é apagado (o já salvo, nunca —
-    // cancelar o formulário mantém a capa de antes).
-    const [enviandoCapa, setEnviandoCapa] = React.useState(false);
-    const [erroDaCapa, setErroDaCapa] = React.useState<string | null>(null);
-    const capaDestaEdicao = React.useRef<{ url: string; path: string } | null>(null);
-    const descartarCapaDestaEdicao = () => {
-        const c = capaDestaEdicao.current;
-        capaDestaEdicao.current = null;
-        if (c) investorPortalService.apagarCapaEnviada(c.path).catch(err => console.warn('Capa enviada não apagada', err));
-    };
-    const enviarCapa = async (arquivo: File) => {
-        setErroDaCapa(null);
-        setEnviandoCapa(true);
-        try {
-            const enviada = await investorPortalService.enviarCapa(organizationId, arquivo);
-            descartarCapaDestaEdicao();
-            capaDestaEdicao.current = enviada;
-            set('thumbnail_url', enviada.url);
-        } catch (err) {
-            setErroDaCapa((err as Error).message || 'Não foi possível enviar a imagem.');
-        } finally {
-            setEnviandoCapa(false);
-        }
-    };
-    const removerCapaEnviada = () => {
-        if (capaDestaEdicao.current?.url === form.thumbnail_url) descartarCapaDestaEdicao();
-        set('thumbnail_url', '');
-    };
+    // Capa (30/11/2026): lista de imagens e vídeos com o tempo de cada um (CampoDaCapa). Oportunidade de antes, sem
+    // lista e com `thumbnail_url`, abre com essa imagem na lista.
+    const [capa, setCapa] = React.useState<MidiaDaCapa[]>(() => {
+        const lista = lerMidiasDaCapa(initial?.capa_midias);
+        if (lista.length) return lista;
+        const url = initial?.thumbnail_url?.trim();
+        return url ? [{ url, tipo: tipoPelaUrl(url), segundos: null }] : [];
+    });
     React.useEffect(() => {
         if (!form.imovib_study_id) { setLido(null); return; }
         let vivo = true;
@@ -141,7 +121,8 @@ const OpportunityForm: React.FC<Props> = ({ initial, organizationId, onSave, onC
         e.preventDefault();
         if (!form.title.trim()) return;
         // Distâncias e equipe saíram em 29/11/2026 (decisão do usuário: "Excluir isto. Sem necessidade").
-        onSave({ ...form });
+        // A 1ª imagem da lista vai em thumbnail_url: as listas e miniaturas mostram a capa num <img>.
+        onSave({ ...form, capa_midias: capa.length ? capa : null, thumbnail_url: primeiraImagem(capa) ?? '' });
     };
 
     return (
@@ -220,35 +201,7 @@ const OpportunityForm: React.FC<Props> = ({ initial, organizationId, onSave, onC
                                     </select>
                                 </div>
                             </div>
-                            <div>
-                                <label htmlFor="oportunidade-capa" className="block text-xs font-semibold text-slate-500 mb-1.5">Capa</label>
-                                <select
-                                    id="oportunidade-capa"
-                                    value={form.thumbnail_url ?? ''}
-                                    onChange={e => {
-                                        if (capaDestaEdicao.current && e.target.value !== capaDestaEdicao.current.url) descartarCapaDestaEdicao();
-                                        set('thumbnail_url', e.target.value);
-                                    }}
-                                    disabled={!lido?.fotos?.length && !form.thumbnail_url}
-                                    title={!lido?.fotos?.length ? 'As imagens vêm do empreendimento do estudo (decorado, plantas, vistas). Sem nenhuma, envie uma imagem abaixo.' : undefined}
-                                    className="w-full px-4 h-9 border border-gray-300 rounded-[6px] text-sm bg-white focus:outline-none focus:ring-2 focus:ring-blue-500/30 focus:border-blue-400 disabled:bg-slate-50 enabled:hover:border-gray-400"
-                                >
-                                    <option value="">Primeira imagem do empreendimento</option>
-                                    {form.thumbnail_url && !lido?.fotos?.some(f => f.url === form.thumbnail_url) && (
-                                        <option value={form.thumbnail_url}>Imagem enviada para a capa</option>
-                                    )}
-                                    {(lido?.fotos ?? []).map((f, i) => <option key={`${f.url}-${i}`} value={f.url}>{f.legenda ?? `Imagem ${i + 1}`}</option>)}
-                                </select>
-                                <p className="mt-3 mb-1.5 text-xs font-semibold text-slate-500">Enviar imagem para a capa (opcional)</p>
-                                <ImageDropzone
-                                    value={form.thumbnail_url && !(lido?.fotos ?? []).some(f => f.url === form.thumbnail_url) ? form.thumbnail_url : null}
-                                    onSelect={enviarCapa}
-                                    onRemove={removerCapaEnviada}
-                                    uploading={enviandoCapa}
-                                    hint="Arraste uma imagem aqui ou clique para selecionar — ela vira a capa"
-                                />
-                                {erroDaCapa && <p role="alert" className="mt-1.5 text-xs text-rose-600">{erroDaCapa}</p>}
-                            </div>
+                            <CampoDaCapa organizationId={organizationId} midias={capa} onChange={setCapa} fotos={lido?.fotos ?? []} />
                         </div>
                     </section>
 

@@ -75,16 +75,23 @@ export function TabsBar<T extends string>({ tabs, value, onChange, children, cla
     const sub = nivel === 2;
     const semCard = bare || sub;
     /* flex-wrap, nunca overflow-x-auto — rolagem horizontal esconde aba sem avisar (§19.1).
-     * Nível 2: a linha de base (border-b) é a do grupo; a aba ativa a cobre com o traço dela (after:-bottom-px). */
-    // Nível 2 com `children`: a linha de base é da faixa inteira (abas + o que vai à direita), não só do trilho.
+     * Nível 2: faixa cinza (sem linha de base desde 30/11/2026); o traço da aba ativa fica no pé da faixa (after:bottom-0). */
+    // Nível 2 com `children`: a faixa cinza é a da linha inteira (abas + o que vai à direita), não só do trilho.
     const comFaixa = sub && !!children;
+    // Nível 2 numa faixa cinza (30/11/2026, "aplique uma cor (cinza) na barra de subabas para melhorar o ux"): sem ela a
+    // barra de sub-abas era só texto sobre o branco do card e não se lia como barra. Cinza claro, não o trilho do nível 1
+    // (que tem borda e aba ativa em pílula branca): os dois níveis continuam diferentes.
+    // Mesmo canto e respiro do trilho do nível 1 (rounded-[10px] nos 4 cantos; texto da 1ª aba a ~24 px da borda do
+    // card). Sem linha de base: com os cantos de baixo arredondados ela entortava nas curvas — o cinza delimita a faixa,
+    // e o traço da aba ativa marca a escolhida.
+    const faixaCinza = 'bg-gray-100 px-4 rounded-[10px]';
     const trilhoCls = sub
-        ? `flex flex-wrap items-center gap-x-5 max-w-full ${comFaixa ? '' : 'border-b border-gray-200'}`
+        ? `flex flex-wrap items-center gap-x-5 max-w-full ${comFaixa ? '' : faixaCinza}`
         : 'flex flex-wrap items-center bg-gray-50 p-1 rounded-[10px] border border-gray-100 gap-1 max-w-full';
     // Nível 2: o sublinhado é um traço próprio (::after), não `border-b` — com borda, a aba não podia ter canto
     // arredondado, e o anel de foco saía um retângulo duro colado no texto (29/11/2026, print do usuário).
     const abaCls = (active: boolean) => sub
-        ? `relative flex items-center gap-1.5 h-9 px-1 rounded-[6px] text-sm font-medium whitespace-nowrap transition-colors outline-none focus-visible:ring-2 focus-visible:ring-offset-1 ${cor.anel} after:absolute after:inset-x-0 after:-bottom-px after:h-0.5 after:rounded-full ${
+        ? `relative flex items-center gap-1.5 h-9 px-1 rounded-[6px] text-sm font-medium whitespace-nowrap transition-colors outline-none focus-visible:ring-2 focus-visible:ring-offset-1 ${cor.anel} after:absolute after:inset-x-0 after:bottom-0 after:h-0.5 after:rounded-full ${
             active ? cor.sublinhada : 'text-gray-600 hover:text-gray-900 after:bg-transparent hover:after:bg-gray-300'
         }`
         : `flex items-center gap-1.5 px-3 h-7 rounded-[6px] text-sm font-medium whitespace-nowrap transition-all outline-none focus-visible:ring-2 ${cor.anel} ${
@@ -129,7 +136,7 @@ export function TabsBar<T extends string>({ tabs, value, onChange, children, cla
     if (comFaixa) {
         // O trilho encosta embaixo (items-end) para o traço da aba ativa continuar cobrindo a linha de base.
         return (
-            <div className={`flex flex-wrap items-end justify-between gap-x-4 gap-y-2 border-b border-gray-200 ${className}`}>
+            <div className={`flex flex-wrap items-end justify-between gap-x-4 gap-y-2 ${faixaCinza} ${className}`}>
                 {trilho}
                 <div className="flex flex-wrap items-center gap-2 pb-1.5 shrink-0">{children}</div>
             </div>

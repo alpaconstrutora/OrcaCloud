@@ -458,7 +458,9 @@ export const TowerEditor: React.FC<Props> = ({ empreendimentoId, organizationId,
   return (
     <div className="space-y-3">
       {/* Nível 2 (sublinhado, sem ícone — guia §19.1.1): a aba Torres & Unidades, de cima, já usa o trilho. */}
-      <TabsBar nivel={2} tabs={abas} value={aba} onChange={id => void trocarAba(id)} />
+      {/* A faixa cinza a 8 px das bordas do card, como o trilho da barra de abas de cima (30/11/2026, "a cor cinza ficou
+          longe dos cantos… seguir o espaçamento da barra de abas"): o card tem px-4 pt-1, daí -mx-2 e mt-1. */}
+      <TabsBar nivel={2} className="-mx-2 mt-1" tabs={abas} value={aba} onChange={id => void trocarAba(id)} />
 
       {/* Terreno — dado do empreendimento (não de uma torre), 1 por empreendimento. Mora em TerrenoSecao desde
           09/11/2026 (a Visão Geral e a aba de unidade única usam a mesma). */}

@@ -62,4 +62,19 @@ describe('Imagens do empreendimento — ampliar', () => {
         expect(screen.queryByRole('button', { name: /^Ir para/ })).toBeNull();
         expect(screen.getByRole('button', { name: 'Ampliar Planta — Tipo 1' })).toBeTruthy();
     });
+
+    it('ampliada, a imagem de uma tipologia mostra o painel com área privativa e unidades; a sem tipologia, não (30/11/2026)', () => {
+        const comTipologia = { ...op, fotos: [
+            { url: 'https://exemplo.test/fachada.jpg', legenda: 'Fachada' },
+            { url: 'https://exemplo.test/planta-1.jpg', legenda: 'Planta — Tipo 1', tipologia: 'Tipo 1' },
+        ] };
+        render(<ApresentacaoDaOportunidade op={comTipologia} tipologias={[{ tipologia: 'Tipo 1', areaPrivativa: 81, unidades: 3 }]} />);
+        fireEvent.click(screen.getByRole('button', { name: 'Ampliar Planta — Tipo 1' }));
+        const lateral = screen.getByTestId('visualizador-lateral');
+        expect(lateral.textContent).toContain('Tipo 1');
+        expect(lateral.textContent).toContain('81 m²');
+        expect(lateral.textContent).toContain('3 unidades');
+        fireEvent.click(screen.getByRole('button', { name: 'Imagem anterior' }));
+        expect(screen.queryByTestId('visualizador-lateral')).toBeNull();
+    });
 });

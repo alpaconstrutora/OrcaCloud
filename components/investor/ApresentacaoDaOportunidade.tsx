@@ -178,13 +178,15 @@ const CapaDaOportunidade: React.FC<{ op: OportunidadeNaVitrine }> = ({ op }) => 
             <div className={`relative isolate overflow-hidden rounded-2xl bg-white border border-[#ECECEF] flex flex-col ${numeros.length ? 'lg:col-span-8' : 'lg:col-span-12'} ${comImagem ? 'lg:min-h-[440px]' : ''}`}>
                 {!comImagem && <FundoDeVidro />}
                 {comImagem && (
-                    <div className="relative h-56 sm:h-72 lg:absolute lg:inset-y-0 lg:right-0 lg:left-[30%] lg:h-auto -z-10 bg-[#F2F2F4]">
+                    <div className="relative h-56 sm:h-72 lg:absolute lg:inset-y-0 lg:right-0 lg:left-[35%] lg:h-auto -z-10 bg-[#F2F2F4]">
                         <img src={op.capa!} alt={`Imagem de destaque de ${nome}`} onError={() => setSemImagem(true)} className="w-full h-full object-cover" />
                         {/* O nome fica sobre a parte esmaecida da imagem (só na tela larga; no celular ele vem embaixo). */}
-                        <div aria-hidden="true" className="hidden lg:block absolute inset-y-0 left-0 w-3/5 bg-gradient-to-r from-white via-white/70 to-transparent" />
+                        {/* 30/11/2026 (usuário: "o gradiente branco está muito forte, suavize bastante"): faixa estreita e
+                            leve, só o bastante para o começo da imagem não cortar seco contra o branco. */}
+                        <div aria-hidden="true" className="hidden lg:block absolute inset-y-0 left-0 w-1/4 bg-gradient-to-r from-white via-white/35 to-transparent" />
                     </div>
                 )}
-                <div className={`p-5 sm:p-7 flex flex-col gap-3 ${comImagem ? 'lg:max-w-[50%]' : ''}`}>
+                <div className={`p-5 sm:p-7 flex flex-col gap-3 ${comImagem ? 'lg:max-w-[45%]' : ''}`}>
                     <h2 className="text-3xl sm:text-4xl lg:text-[44px] lg:leading-[1.05] font-semibold tracking-tight text-[#1F2430] [text-wrap:balance] break-words">{nome}</h2>
                     {linha && <p className="text-sm text-[#5F6573] max-w-sm">{linha}</p>}
                     {contato && (
@@ -551,7 +553,12 @@ const ApresentacaoDaOportunidade: React.FC<{
                 <Cartao as="section" aria-label="Imagens do empreendimento" className="p-5">
                     <CarrosselDeImagens slides={slides} onAmpliar={setAmpliada} />
                     {ampliada != null && (op.fotos?.length ?? 0) > 0 && (
-                        <VisualizadorDeImagens imagens={op.fotos!} inicial={ampliada} onFechar={() => setAmpliada(null)} />
+                        <VisualizadorDeImagens imagens={op.fotos!} inicial={ampliada} onFechar={() => setAmpliada(null)}
+                            // 30/11/2026: a imagem ampliada também mostra a área privativa e as unidades da tipologia dela.
+                            lateral={i => {
+                                const t = slides.find(sl => sl.fotoIdx === i)?.tipologia;
+                                return t ? <PainelDaTipologia tipologia={t} sozinho /> : null;
+                            }} />
                     )}
                 </Cartao>
             )}

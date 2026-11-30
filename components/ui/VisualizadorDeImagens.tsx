@@ -48,7 +48,10 @@ export const VisualizadorDeImagens: React.FC<{
     onFechar: () => void;
     /** Mostra o botão "Baixar" (o arquivo, com a legenda como nome). */
     baixar?: boolean;
-}> = ({ imagens, inicial, onFechar, baixar }) => {
+    /** Painel ao lado da imagem atual (30/11/2026: a tipologia da imagem na Apresentação da oportunidade). Sem retorno,
+     *  a imagem ocupa a largura toda. */
+    lateral?: (indice: number) => React.ReactNode;
+}> = ({ imagens, inicial, onFechar, baixar, lateral }) => {
     const total = imagens.length;
     const [atual, setAtual] = React.useState(() => Math.min(Math.max(inicial, 0), Math.max(total - 1, 0)));
     const ir = React.useCallback((passo: number) => setAtual((i) => (i + passo + total) % total), [total]);
@@ -66,6 +69,7 @@ export const VisualizadorDeImagens: React.FC<{
     const imagem = imagens[atual];
     if (!imagem) return null;
     const titulo = imagem.legenda || `Imagem ${atual + 1}`;
+    const painel = lateral?.(atual) ?? null;
     const seta = 'absolute top-1/2 -translate-y-1/2 w-10 h-10 inline-flex items-center justify-center rounded-full bg-white/90 border border-gray-200 text-gray-700 shadow-sm hover:text-gray-900 hover:bg-white focus:outline-none focus-visible:ring-2 focus-visible:ring-blue-500/40';
 
     return (
@@ -107,7 +111,8 @@ export const VisualizadorDeImagens: React.FC<{
                 </div>
             </div>
             <div className="p-4 overflow-auto bg-white">
-                <figure className="relative">
+                <div className={painel ? 'flex flex-col lg:flex-row gap-4' : ''}>
+                <figure className={`relative ${painel ? 'flex-1 min-w-0' : ''}`}>
                     <div className="relative w-full h-[72vh] min-h-[260px] rounded-[6px] bg-gray-50 overflow-hidden">
                         {imagem.tipo === 'VIDEO'
                             ? <video key={imagem.url} src={imagem.url} controls autoPlay muted playsInline className="absolute inset-0 w-full h-full object-contain bg-gray-900" aria-label={titulo} data-testid="visualizador-video" />
@@ -124,6 +129,8 @@ export const VisualizadorDeImagens: React.FC<{
                         </>
                     )}
                 </figure>
+                {painel && <aside className="lg:w-64 shrink-0" data-testid="visualizador-lateral">{painel}</aside>}
+                </div>
                 {total > 1 && (
                     <div className="mt-3 flex gap-2 overflow-x-auto pb-1 justify-center" role="tablist" aria-label="Imagens">
                         {imagens.map((im, i) => (

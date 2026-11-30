@@ -15,6 +15,7 @@
  * Testes: __tests__/oportunidadeNumerosDaVersao.test.ts.
  */
 import type { InvestorOpportunity } from '../services/investorPortalService';
+import { midiasDaCapa, type MidiaDaCapa } from './capaDaOportunidade';
 import { captacaoDaVitrine, type Captacao } from './oportunidadeCaptacao';
 
 export interface NumerosDaVitrine {
@@ -39,8 +40,10 @@ export interface NumerosDaVitrine {
     obra_id: string | null;
     /** Tem versão com números congelados. */
     comVersao: boolean;
-    /** Capa: a escolhida (thumbnail_url) ou a primeira foto do empreendimento. */
+    /** Capa: a escolhida (thumbnail_url) ou a primeira foto do empreendimento — sempre IMAGEM (listas, miniaturas). */
     capa: string | null;
+    /** As mídias da capa da Apresentação (imagens e vídeos que se alternam) — utils/capaDaOportunidade.ts. */
+    capas: MidiaDaCapa[];
     /** Meta da versão e dinheiro real da SPE (Fase 4). */
     captacaoReal: Captacao;
 }
@@ -49,7 +52,7 @@ export type OportunidadeNaVitrine = InvestorOpportunity & NumerosDaVitrine;
 
 const finito = (v: unknown): number | null => (typeof v === 'number' && Number.isFinite(v) ? v : null);
 
-export function numerosDaVitrine(o: Pick<InvestorOpportunity, 'indicadores_da_versao' | 'resultados_da_versao' | 'local'> & Partial<Pick<InvestorOpportunity, 'thumbnail_url' | 'fotos' | 'captacao'>>): NumerosDaVitrine {
+export function numerosDaVitrine(o: Pick<InvestorOpportunity, 'indicadores_da_versao' | 'resultados_da_versao' | 'local'> & Partial<Pick<InvestorOpportunity, 'thumbnail_url' | 'capa_midias' | 'fotos' | 'captacao'>>): NumerosDaVitrine {
     const ind = o.indicadores_da_versao ?? null;
     const res = o.resultados_da_versao ?? null;
     const lucro = finito(ind?.lucroLiquido);
@@ -74,6 +77,7 @@ export function numerosDaVitrine(o: Pick<InvestorOpportunity, 'indicadores_da_ve
         obra_id: o.local?.obra_id || null,
         comVersao: !!ind,
         capa: o.thumbnail_url?.trim() || o.fotos?.[0]?.url || null,
+        capas: midiasDaCapa(o),
         captacaoReal: captacaoDaVitrine(o.captacao ?? (ind ? { exposicao_maxima: finito(ind.exposicaoMaxima) } : null)),
     };
 }

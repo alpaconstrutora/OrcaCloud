@@ -1,10 +1,11 @@
 import React from 'react';
-import { Building2, CalendarClock, ChevronLeft, ChevronRight, HardHat, Landmark, LayoutGrid, MessageCircle, PiggyBank, Ruler, TrendingUp, Wallet, ZoomIn } from 'lucide-react';
+import { Building2, CalendarClock, ChevronLeft, ChevronRight, HardHat, Landmark, LayoutGrid, MessageCircle, Pause, PiggyBank, Play, Ruler, TrendingUp, Wallet, ZoomIn } from 'lucide-react';
 import VisualizadorDeImagens from '../ui/VisualizadorDeImagens';
 import type { OportunidadeNaVitrine } from '../../utils/oportunidadeNumerosDaVersao';
 import { nomeParaOInvestidor } from '../../utils/nomeParaOInvestidor';
 import { linkDoContato, textoDoPrazo } from '../../utils/contatoEPrazoDaOportunidade';
 import type { TipologiaDaVersao } from '../../utils/tipologiasDaVersao';
+import { tempoNaTela, type MidiaDaCapa } from '../../utils/capaDaOportunidade';
 import { chaveDaTipologia } from '../../utils/espelhoPlantaDaTipologia';
 import type { FotoDaVitrine } from '../../services/empreendimentoMidiaService';
 import type { MesDaCurva } from '../../utils/calendarioDeAportes';
@@ -162,36 +163,132 @@ const CartaoDoNumero: React.FC<{ n: NumeroDaCapa; op: OportunidadeNaVitrine }> =
     );
 };
 
+const prefereMenosMovimento = () =>
+    typeof window !== 'undefined' && !!window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
+
+/**
+ * As mídias da capa (30/11/2026, pedido: "permita mais de uma imagem ou vídeo com transição automática com ajuste de
+ * tempo de cada transição"): imagens e vídeos empilhados, um à vista de cada vez, trocando sozinhos pelo tempo de cada
+ * um (vídeo sem tempo = até o fim). Esmaece de um para o outro. Com mais de uma: pausar e pontos. Quem pede menos
+ * movimento no sistema não tem troca automática — escolhe pelos pontos. Vídeo sempre mudo (autoplay só toca mudo).
+ */
+const MidiasDaCapa: React.FC<{ midias: MidiaDaCapa[]; nome: string; onFalha: (url: string) => void }> = ({ midias, nome, onFalha }) => {
+    const n = midias.length;
+    const varias = n > 1;
+    const [atual, setAtual] = React.useState(0);
+    const [pausado, setPausado] = React.useState(false);
+    const [reduzido] = React.useState(prefereMenosMovimento);
+    const videos = React.useRef<(HTMLVideoElement | null)[]>([]);
+    const i = n ? atual % n : 0;
+    const m = midias[i];
+    const tempo = m ? tempoNaTela(m) : null;
+    const automatico = varias && !pausado && !reduzido;
+    const passar = React.useCallback(() => setAtual(a => (a + 1) % Math.max(1, n)), [n]);
+
+    React.useEffect(() => {
+        if (!automatico || tempo == null) return;
+        const t = window.setTimeout(passar, tempo * 1000);
+        return () => window.clearTimeout(t);
+    }, [i, automatico, tempo, passar]);
+
+    // Só o vídeo à vista toca (do começo); os outros ficam parados.
+    React.useEffect(() => {
+        videos.current.forEach((v, k) => {
+            if (!v) return;
+            if (k === i && !pausado) {
+                try { v.currentTime = 0; } catch { /* sem metadados ainda */ }
+                v.play?.()?.catch?.(() => undefined);
+            } else {
+                v.pause?.();
+            }
+        });
+    }, [i, pausado]);
+
+    if (!m) return null;
+    return (
+        <>
+            <div role="group" aria-roledescription="carrossel" aria-label="Mídias da capa"
+                className="absolute inset-0 -z-10 bg-[#1F2430] overflow-hidden">
+                {midias.map((x, k) => {
+                    const ativa = k === i;
+                    const rotulo = `${x.tipo === 'VIDEO' ? 'Vídeo' : 'Imagem'} de destaque de ${nome}${varias ? ` (${k + 1} de ${n})` : ''}`;
+                    return (
+                        <div key={`${x.url}-${k}`} aria-hidden={!ativa}
+                            className={`absolute inset-0 transition-opacity duration-700 ease-out motion-reduce:transition-none ${ativa ? 'opacity-100' : 'opacity-0'}`}>
+                            {x.tipo === 'VIDEO' ? (
+                                <video
+                                    ref={el => { videos.current[k] = el; }}
+                                    src={x.url}
+                                    muted
+                                    playsInline
+                                    autoPlay={ativa}
+                                    // Com tempo próprio, o vídeo repete até a hora de passar; sem tempo, passa ao terminar.
+                                    loop={!varias || tempoNaTela(x) != null}
+                                    preload={ativa ? 'auto' : 'metadata'}
+                                    onEnded={() => { if (ativa && automatico && tempoNaTela(x) == null) passar(); }}
+                                    onError={() => onFalha(x.url)}
+                                    aria-label={rotulo}
+                                    className="w-full h-full object-cover"
+                                />
+                            ) : (
+                                <img src={x.url} alt={rotulo} onError={() => onFalha(x.url)} className="w-full h-full object-cover" />
+                            )}
+                        </div>
+                    );
+                })}
+            </div>
+            {varias && (
+                <div className="absolute top-3 right-3 lg:top-6 lg:right-6 z-10 flex items-center gap-1.5 rounded-full bg-black/40 backdrop-blur-sm px-2 py-1.5">
+                    {!reduzido && (
+                        <button type="button" onClick={() => setPausado(p => !p)}
+                            aria-label={pausado ? 'Continuar a troca da capa' : 'Pausar a troca da capa'}
+                            title={pausado ? 'Continuar a troca da capa' : 'Pausar a troca da capa'}
+                            className="w-6 h-6 inline-flex items-center justify-center rounded-full text-white hover:bg-white/20 focus:outline-none focus-visible:ring-2 focus-visible:ring-white/70">
+                            {pausado ? <Play className="w-3.5 h-3.5" aria-hidden="true" /> : <Pause className="w-3.5 h-3.5" aria-hidden="true" />}
+                        </button>
+                    )}
+                    {midias.map((x, k) => (
+                        <button key={`ponto-${k}`} type="button" onClick={() => setAtual(k)}
+                            aria-label={`Mostrar a mídia ${k + 1} de ${n}`} aria-current={k === i ? 'true' : undefined}
+                            className="p-1 -m-0.5 focus:outline-none focus-visible:ring-2 focus-visible:ring-white/70 rounded-full">
+                            <span className="block h-1.5 rounded-full transition-[width,background-color] duration-200 motion-reduce:transition-none"
+                                style={{ width: k === i ? 16 : 6, background: k === i ? '#FFFFFF' : 'rgba(255,255,255,0.55)' }} />
+                        </button>
+                    ))}
+                </div>
+            )}
+        </>
+    );
+};
+
 const CapaDaOportunidade: React.FC<{ op: OportunidadeNaVitrine }> = ({ op }) => {
-    // Capa que não carrega (ex.: o vídeo do passeio virou capa — item 29) some, em vez de mostrar a moldura quebrada.
-    const [semImagem, setSemImagem] = React.useState(false);
+    // Mídia que não carrega some da capa, em vez de mostrar a moldura quebrada; sem nenhuma, a capa fica sem imagem.
+    const [falhas, setFalhas] = React.useState<string[]>([]);
+    const midias = React.useMemo(() => (op.capas ?? []).filter(m => !falhas.includes(m.url)), [op.capas, falhas]);
+    const falhou = React.useCallback((url: string) => setFalhas(f => (f.includes(url) ? f : [...f, url])), []);
     const numeros = numerosDaCapa(op);
     const linha = linhaDaCapa(op);
     const nome = nomeParaOInvestidor(op);
-    const comImagem = !!op.capa && !semImagem;
+    const comImagem = midias.length > 0;
     const cap = op.captacaoReal;
     const prazo = textoDoPrazo(op);
     // Item 21 (29/11/2026): contato humano da oportunidade — sem WhatsApp cadastrado, o botão não aparece.
     const contato = linkDoContato(op, nome);
     return (
         <section aria-label="Capa" className="grid grid-cols-1 lg:grid-cols-12 gap-3">
-            <div className={`relative isolate overflow-hidden rounded-2xl bg-white border border-[#ECECEF] flex flex-col ${numeros.length ? 'lg:col-span-8' : 'lg:col-span-12'} ${comImagem ? 'lg:min-h-[440px]' : ''}`}>
+            <div className={`relative isolate overflow-hidden rounded-2xl bg-white border border-[#ECECEF] flex flex-col ${numeros.length ? 'lg:col-span-8' : 'lg:col-span-12'} ${comImagem ? 'min-h-[420px] lg:min-h-[440px]' : ''}`}>
                 {!comImagem && <FundoDeVidro />}
-                {comImagem && (
-                    <div className="relative h-56 sm:h-72 lg:absolute lg:inset-y-0 lg:right-0 lg:left-[35%] lg:h-auto -z-10 bg-[#F2F2F4]">
-                        <img src={op.capa!} alt={`Imagem de destaque de ${nome}`} onError={() => setSemImagem(true)} className="w-full h-full object-cover" />
-                        {/* O nome fica sobre a parte esmaecida da imagem (só na tela larga; no celular ele vem embaixo). */}
-                        {/* 30/11/2026 (usuário: "o gradiente branco está muito forte, suavize bastante"): faixa estreita e
-                            leve, só o bastante para o começo da imagem não cortar seco contra o branco. */}
-                        <div aria-hidden="true" className="hidden lg:block absolute inset-y-0 left-0 w-1/4 bg-gradient-to-r from-white via-white/35 to-transparent" />
-                    </div>
-                )}
-                <div className={`p-5 sm:p-7 flex flex-col gap-3 ${comImagem ? 'lg:max-w-[45%]' : ''}`}>
-                    <h2 className="text-3xl sm:text-4xl lg:text-[44px] lg:leading-[1.05] font-semibold tracking-tight text-[#1F2430] [text-wrap:balance] break-words">{nome}</h2>
-                    {linha && <p className="text-sm text-[#5F6573] max-w-sm">{linha}</p>}
+                {/* 30/11/2026 (usuário): sem o degradê branco ("ficou péssimo") e sem a parte branca ao lado — a mídia
+                    preenche o quadro inteiro, com o nome, a linha e o botão por cima. Texto branco sobre uma sombra escura
+                    leve só no canto do texto, para ler em imagem clara (céu, fachada branca). */}
+                {comImagem && <MidiasDaCapa midias={midias} nome={nome} onFalha={falhou} />}
+                {comImagem && <div aria-hidden="true" className="absolute inset-0 -z-10 pointer-events-none bg-[radial-gradient(130%_100%_at_0%_0%,rgba(0,0,0,0.62)_0%,rgba(0,0,0,0.28)_42%,rgba(0,0,0,0)_78%)]" />}
+                <div className={`p-5 sm:p-7 flex flex-col gap-3 ${comImagem ? `lg:max-w-[60%] ${midias.length > 1 ? 'pr-28 lg:pr-7' : ''}` : ''}`}>
+                    <h2 className={`text-3xl sm:text-4xl lg:text-[44px] lg:leading-[1.05] font-semibold tracking-tight [text-wrap:balance] break-words ${comImagem ? 'text-white [text-shadow:0_1px_12px_rgba(0,0,0,0.35)]' : 'text-[#1F2430]'}`}>{nome}</h2>
+                    {linha && <p className={`text-sm max-w-sm ${comImagem ? 'text-white font-medium [text-shadow:0_1px_6px_rgba(0,0,0,0.55)]' : 'text-[#5F6573]'}`}>{linha}</p>}
                     {contato && (
                         <a href={contato} target="_blank" rel="noopener noreferrer"
-                            className="mt-1 inline-flex w-fit items-center gap-2 h-9 px-4 rounded-full bg-[#1F2430] text-[13px] font-medium text-white hover:bg-black transition-colors">
+                            className={`mt-1 inline-flex w-fit items-center gap-2 h-9 px-4 rounded-full text-[13px] font-medium transition-colors ${comImagem ? 'bg-white text-[#1F2430] hover:bg-[#F2F2F4] shadow-[0_2px_10px_rgba(0,0,0,0.18)]' : 'bg-[#1F2430] text-white hover:bg-black'}`}>
                             <MessageCircle className="w-4 h-4" aria-hidden="true" />
                             Falar no WhatsApp
                         </a>
@@ -200,7 +297,7 @@ const CapaDaOportunidade: React.FC<{ op: OportunidadeNaVitrine }> = ({ op }) => 
                 {(cap.meta != null || prazo) && (
                     <div role="group" aria-label="Captação"
                         className={comImagem
-                            ? 'mx-4 mb-4 mt-auto lg:mx-0 lg:mb-0 lg:absolute lg:right-6 lg:bottom-6 lg:w-80 rounded-2xl border border-[#ECECEF] bg-white p-4 lg:border-white/70 lg:bg-white/75 lg:backdrop-blur-xl lg:shadow-[0_1px_2px_rgba(31,36,48,0.06),0_10px_28px_-14px_rgba(31,36,48,0.22)]'
+                            ? 'mx-4 mb-4 mt-auto lg:mx-0 lg:mb-0 lg:absolute lg:right-6 lg:bottom-6 lg:w-80 rounded-2xl border border-white/70 bg-white/80 backdrop-blur-xl p-4 shadow-[0_1px_2px_rgba(31,36,48,0.06),0_10px_28px_-14px_rgba(31,36,48,0.22)]'
                             // Sem imagem não há o que desfocar atrás: o cartão fica no fluxo, sobre os brilhos do kit.
                             : `${VIDRO.card} mx-5 mb-5 sm:mx-7 sm:mb-7 mt-auto sm:max-w-sm p-4`}>
                         <div className="flex items-center justify-between gap-3">

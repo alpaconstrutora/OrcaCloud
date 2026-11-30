@@ -14,6 +14,10 @@ interface ImageDropzoneProps {
     disabled?: boolean;
     /** Texto abaixo do ícone quando não há imagem. */
     hint?: string;
+    /** Tipos que o seletor aceita (padrão: as imagens). A capa da oportunidade aceita também MP4 (30/11/2026). */
+    accept?: string;
+    /** Linha de formatos e tamanho abaixo do texto (padrão: a das imagens). */
+    formatos?: string;
     className?: string;
 }
 
@@ -30,7 +34,8 @@ interface ImageDropzoneProps {
  */
 const ImageDropzone: React.FC<ImageDropzoneProps> = ({
     value, onSelect, onRemove, uploading = false, disabled = false,
-    hint = 'Arraste uma imagem aqui ou clique para selecionar', className = '',
+    hint = 'Arraste uma imagem aqui ou clique para selecionar', accept = IMAGE_ACCEPT_ATTR,
+    formatos = 'JPG, PNG ou WEBP · até 5 MB', className = '',
 }) => {
     const inputRef = React.useRef<HTMLInputElement>(null);
     const [dragging, setDragging] = React.useState(false);
@@ -97,7 +102,7 @@ const ImageDropzone: React.FC<ImageDropzoneProps> = ({
                     <div className="flex flex-col items-center gap-2 text-gray-400 px-4 text-center">
                         <ImagePlus className="w-7 h-7 text-gray-300" />
                         <span className="text-xs font-medium">{disabled ? 'Nenhuma imagem' : hint}</span>
-                        {!disabled && <span className="text-[11px] text-gray-400">JPG, PNG ou WEBP · até 5 MB</span>}
+                        {!disabled && <span className="text-[11px] text-gray-400">{formatos}</span>}
                     </div>
                 )}
             </div>
@@ -105,7 +110,7 @@ const ImageDropzone: React.FC<ImageDropzoneProps> = ({
             <input
                 ref={inputRef}
                 type="file"
-                accept={IMAGE_ACCEPT_ATTR}
+                accept={accept}
                 className="hidden"
                 onChange={(e) => { escolher(e.target.files?.[0]); e.target.value = ''; }}
             />

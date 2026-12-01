@@ -10,7 +10,9 @@ import type { ImovibCapexBase } from '../types';
 import ImovibAvisosBanner from './ImovibAvisosBanner';
 import ImovibPontosDeEquilibrioCard from './ImovibPontosDeEquilibrioCard';
 import { calcularIndicadores, textoDoPayback, motivoSemPayback } from '../utils/imovibIndicadores';
-import { Activity, Building2, Wallet, PieChart, Coins, Download, FileText, LineChart as LineChartIcon, Loader2, Banknote, ClipboardCheck } from 'lucide-react';
+import { Activity, Building2, Wallet, PieChart, Coins, Download, FileText, LineChart as LineChartIcon, Loader2, Banknote, ClipboardCheck, Target } from 'lucide-react';
+import ImovibCalcularPeloAlvoSheet from './ImovibCalcularPeloAlvoSheet';
+import type { ReferenciasDoAlvo } from '../utils/imovibAlvo';
 import { KpiCard } from './ui/KpiCard';
 import { CABECALHO_TABELA } from './ui/cabecalhoDeTabela';
 import { jsPDF } from 'jspdf';
@@ -33,6 +35,8 @@ interface ImovibExecutiveSummaryProps {
     onIrPara?: IrParaImovib;
     /** Recarrega o estudo depois de gravar o parecer ou os mínimos (item 10.3). */
     onDataChanged?: () => void;
+    /** Média dos comparáveis e CUB sugerido: alertas do "Calcular pelo alvo" (plano 2026-12-01-imovib-auditoria-e-alvo). */
+    referenciasDoAlvo?: ReferenciasDoAlvo;
     /** Contagem da aba Auditoria (null = conferindo) e o atalho para ela (plano 2026-12-01-imovib-auditoria-e-alvo). */
     auditoria?: { contagem: Record<GravidadeDoAchado, number> | null; onAbrir: () => void };
 }
@@ -232,7 +236,8 @@ function ResumoDaAuditoria({ contagem, onAbrir }: NonNullable<ImovibExecutiveSum
     );
 }
 
-const ImovibExecutiveSummary: React.FC<ImovibExecutiveSummaryProps> = ({ study, onIrPara, onDataChanged, auditoria }) => {
+const ImovibExecutiveSummary: React.FC<ImovibExecutiveSummaryProps> = ({ study, onIrPara, onDataChanged, auditoria, referenciasDoAlvo }) => {
+    const [alvoAberto, setAlvoAberto] = useState(false);
     const cashFlowData = useImovibMath(study);
     const printRef = useRef<HTMLDivElement>(null);
     const [isExporting, setIsExporting] = useState(false);
@@ -349,7 +354,17 @@ const ImovibExecutiveSummary: React.FC<ImovibExecutiveSummaryProps> = ({ study, 
                     <p className="text-gray-500 mt-1 text-sm">Os principais indicadores financeiros consolidados.</p>
                 </div>
                 {/* Botões compactos (guia §17): h-9, rounded-[6px], font-medium 13px, sentence case. */}
-                <div className="flex items-center gap-2">
+                <div className="flex flex-wrap items-center gap-2">
+                    {/* Entrega 3 do plano 2026-12-01-imovib-auditoria-e-alvo: fora da área do PDF (só a tela). */}
+                    <button
+                        type="button"
+                        onClick={() => setAlvoAberto(true)}
+                        title="Escolha um indicador e o valor que quer: o sistema mostra quanto mudar cada alavanca para chegar lá"
+                        className="flex items-center gap-1.5 h-9 px-3.5 bg-white text-gray-700 border border-gray-200 hover:bg-gray-50 rounded-[6px] font-medium text-[13px] transition-all active:scale-95"
+                    >
+                        <Target className="w-[15px] h-[15px]" />
+                        Calcular pelo alvo
+                    </button>
                     <button
                         onClick={exportToExcel}
                         className="flex items-center gap-1.5 h-9 px-3.5 bg-emerald-50 text-emerald-700 hover:bg-emerald-100 border border-emerald-200 rounded-[6px] font-medium text-[13px] transition-all active:scale-95"
@@ -378,6 +393,7 @@ const ImovibExecutiveSummary: React.FC<ImovibExecutiveSummaryProps> = ({ study, 
             </div>
 
             <ImovibAvisosBanner avisos={cashFlowData.avisos} onIrPara={onIrPara} />
+            {alvoAberto && <ImovibCalcularPeloAlvoSheet open onClose={() => setAlvoAberto(false)} study={study} referencias={referenciasDoAlvo} onIrPara={onIrPara} />}
 
             {/* Item 10.3: parecer e critérios no topo do Resumo (entra no PDF, que é a captura desta tela). */}
             <ImovibParecerCard study={study} resultado={cashFlowData} indicadores={ind} onDataChanged={() => onDataChanged?.()} />

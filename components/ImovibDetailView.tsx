@@ -325,7 +325,8 @@ const ImovibDetailView: React.FC<ImovibDetailViewProps> = ({ studyId, onBack }) 
                     {activeTab === 'executive_summary' && (
                         <ErrorBoundary>
                             <ImovibExecutiveSummary study={study} onIrPara={irPara} onDataChanged={() => loadStudyDetails(false)}
-                                auditoria={{ contagem: contagemDaAuditoriaAtual, onAbrir: () => void irPara('auditoria') }} />
+                                auditoria={{ contagem: contagemDaAuditoriaAtual, onAbrir: () => void irPara('auditoria') }}
+                                referenciasDoAlvo={auditoria.referencias} />
                         </ErrorBoundary>
                     )}
                     {activeTab === 'auditoria' && (

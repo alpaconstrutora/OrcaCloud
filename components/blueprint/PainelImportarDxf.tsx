@@ -1,23 +1,24 @@
-import React, { useCallback, useEffect, useState } from 'react';
+import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import { AlertTriangle, Check, DoorOpen, Download, FileUp, Loader2, SquareDashedMousePointer, Wand2, X } from 'lucide-react';
 import type { BlueprintModel, Command } from '../../utils/blueprintKernel';
 import { novoUid } from '../../utils/blueprintKernel';
 import {
   aberturasDoDxf,
+  camadasDeParedePeloNome,
   HIPOTESES_ESQUADRIAS_PADRAO,
+  paredesDasCamadas,
   paredesDeEixos,
-  paredesDoDxf,
   prepararDxf,
   tirarDuplicadas,
   type EscalaSugerida,
   type HipotesesDeEsquadrias,
   type ParedeDoDxf,
 } from '../../utils/dxfParaKernel';
-import type { ArcoDxf, InsercaoDxf, RecusaDxf, TextoDxf } from '../../utils/dxfLeitor';
+import { lerDxf, type ArcoDxf, type InsercaoDxf, type RecusaDxf, type TextoDxf } from '../../utils/dxfLeitor';
 import { gerarTemplateOpura, lerPadraoOpura, REGRAS_DO_PADRAO, temPadraoOpura, VERSAO_DO_PADRAO } from '../../utils/dxfPadraoOpura';
 import { planejarFundo, rasterizarDxf } from '../../utils/dxfParaFundo';
 import type { Underlay } from '../../utils/blueprintUnderlay';
-import type { DesenhoDaPrancha } from '../../services/blueprintUnderlayService';
+import { camadasDoDesenho, type DesenhoDaPrancha } from '../../services/blueprintUnderlayService';
 import { comandosDaCorrecao, conferirPortas, type ConferenciaDePortas } from '../../utils/dxfConferirPortas';
 import { usePersistedState } from '../ui/TableUtils';
 import { converterDwgParaDxf } from '../../services/blueprintDwgService';
@@ -34,9 +35,13 @@ import { cmParaMm, mmParaCm } from '../../utils/blueprintMedidaCm';
  *
  * ─── AS DUAS PERGUNTAS QUE A TELA FAZ, E POR QUÊ ─────────────────────────────
  *
- * 1. **Qual camada é parede.** Nenhuma heurística sobre nome resolve: o projeto
+ * 1. **Quais camadas são parede.** Nenhuma heurística sobre nome resolve: o projeto
  *    real da empresa tem `PAREDE`, mas também `ARQ-LAYOUT`, `dc_paisagismo` e
- *    `MÓVEIS` cheias de traço. Quem desenhou sabe; o programa, não.
+ *    `MÓVEIS` cheias de traço. Quem desenhou sabe; o programa, não. ⚠️ São
+ *    VÁRIAS, numa importação só (01/12/2026): projeto separa parede por
+ *    espessura (`Parede 15cm`, `Parede 20cm`), e com uma camada por importação a
+ *    segunda ficava de fora sem ninguém perceber — 412 m de parede numa prancha
+ *    real. O nome só faz o palpite inicial (as que dizem parede já vêm marcadas).
  * 2. **Em que unidade o arquivo está.** ⚠️ E aqui a tela SUGERE MEDINDO, em vez
  *    de acreditar no cabeçalho: medido no projeto aprovado na prefeitura, o
  *    arquivo declara milímetro e está em METRO. Acreditar nele daria uma casa
@@ -125,6 +130,8 @@ interface Props {
   fundoAtivo?: boolean;
   /** P2.38: o desenho guardado na prancha de fundo ativa, para gerar de novo sem o arquivo. */
   onDesenhoGuardado?: () => Promise<DesenhoDaPrancha | null>;
+  /** 01/12/2026: regrava o desenho guardado — para ele lembrar as camadas já geradas. */
+  onRegravarDesenho?: (d: DesenhoDaPrancha) => Promise<boolean>;
   /** P2.38: região marcada no desenho (mm do modelo) — gera só o que está dentro dela. */
   regiao?: { x0: number; y0: number; x1: number; y1: number } | null;
   regiaoArmada?: boolean;
@@ -153,11 +160,19 @@ type Modo = 'FACES' | 'EIXOS';
 
 const m2 = (mm: number) => (mm / 1000).toFixed(2).replace('.', ',');
 
-export default function PainelImportarDxf({ model, levelIdAtivo, onImportar, onFundo, fundoAtivo = false, onDesenhoGuardado, regiao = null, regiaoArmada = false, onArmarRegiao, onLimparRegiao }: Props) {
+/** As camadas que já chegam marcadas: as que o nome diz parede; sem nenhuma, a de mais traço. */
+function palpiteDeCamadas(porCamada: readonly { camada: string }[]): string[] {
+  const peloNome = camadasDeParedePeloNome(porCamada);
+  if (peloNome.length > 0) return peloNome;
+  return porCamada[0] ? [porCamada[0].camada] : [];
+}
+
+export default function PainelImportarDxf({ model, levelIdAtivo, onImportar, onFundo, fundoAtivo = false, onDesenhoGuardado, onRegravarDesenho, regiao = null, regiaoArmada = false, onArmarRegiao, onLimparRegiao }: Props) {
   const [lendo, setLendo] = useState(false);
   const [erro, setErro] = useState<string | null>(null);
   const [preparado, setPreparado] = useState<Preparado | null>(null);
-  const [camada, setCamada] = useState('');
+  /** As camadas de parede marcadas — várias, lidas numa importação só. */
+  const [camadas, setCamadas] = useState<string[]>([]);
   const [mmPorUnidade, setMmPorUnidade] = useState(1000);
   const [modo, setModo] = useState<Modo>('FACES');
   const [espessuraMm, setEspessuraMm] = useState(150);
@@ -197,6 +212,20 @@ export default function PainelImportarDxf({ model, levelIdAtivo, onImportar, onF
     };
   }, [onDesenhoGuardado]);
 
+  /**
+   * As camadas com nome de parede que o desenho guardado tem e que ainda não foram geradas.
+   * Lê só a lista de camadas (`lerDxf`), sem medir escala: é o que o aviso precisa.
+   */
+  const camadasQueFaltam = useMemo(() => {
+    if (!temGuardado) return [];
+    try {
+      const feitas = new Set(camadasDoDesenho(temGuardado));
+      return camadasDeParedePeloNome(lerDxf(temGuardado.texto).porCamada).filter((c) => !feitas.has(c));
+    } catch {
+      return [];
+    }
+  }, [temGuardado]);
+
   const preparar = useCallback(async (arquivo: File) => {
     setLendo(true);
     setErro(null);
@@ -212,8 +241,8 @@ export default function PainelImportarDxf({ model, levelIdAtivo, onImportar, onF
         ...p,
         ...(convertido ? { dwg: { versao: convertido.versao, release: convertido.release, bytes: convertido.bytes, codigoLibredwg: convertido.codigoLibredwg } } : {}),
       });
-      // A camada mais longa é o palpite inicial; quem escolhe é a pessoa.
-      setCamada(p.porCamada[0]?.camada ?? '');
+      // Palpite inicial: as camadas cujo nome diz parede; sem nenhuma, a mais longa. Quem confirma é a pessoa.
+      setCamadas(palpiteDeCamadas(p.porCamada));
       setMmPorUnidade(p.escalas[0]?.mmPorUnidade ?? 1000);
       setModo('FACES');
       setEspessurasFora(new Set());
@@ -228,7 +257,8 @@ export default function PainelImportarDxf({ model, levelIdAtivo, onImportar, onF
 
   const temOpura = preparado ? temPadraoOpura(preparado) : false;
   const pelaOpura = temOpura && usarOpura;
-  const daCamada = preparado && !pelaOpura ? preparado.segmentos.filter((s) => s.camada === camada) : [];
+  const marcadas = new Set(camadas);
+  const daCamada = preparado && !pelaOpura ? preparado.segmentos.filter((s) => marcadas.has(s.camada)) : [];
   // ⚠️ A limpeza vale só para o caminho das FACES: é lá que a mesma parede pode
   // ser pareada duas vezes. Na camada de eixo cada traço é um traço, e remover
   // qualquer coisa seria apagar o que o desenhista desenhou.
@@ -237,7 +267,7 @@ export default function PainelImportarDxf({ model, levelIdAtivo, onImportar, onF
       ? []
       : modo === 'EIXOS'
         ? paredesDeEixos(daCamada, mmPorUnidade, espessuraMm)
-        : paredesDoDxf(daCamada, mmPorUnidade);
+        : paredesDasCamadas(daCamada, camadas, mmPorUnidade);
   const limpo = modo === 'EIXOS' ? { paredes: bruto, removidas: 0 } : tirarDuplicadas(bruto);
   const nivel = model.levels.find((l) => l.id === levelIdAtivo) ?? null;
   // FILTRO DE ESPESSURAS (P2.34): o pareamento de faces acha "parede" em qualquer par de linhas
@@ -261,7 +291,7 @@ export default function PainelImportarDxf({ model, levelIdAtivo, onImportar, onF
   const esquadrias = opura
     ? { paredes: opura.paredes, resumo: opura.resumo }
     : preparado && !pelaOpura
-      ? aberturasDoDxf(filtradas, preparado, mmPorUnidade, camada, nivel?.defaultHeightMm ?? 2800, hipoteses)
+      ? aberturasDoDxf(filtradas, preparado, mmPorUnidade, camadas, nivel?.defaultHeightMm ?? 2800, hipoteses)
       : { paredes: [], resumo: { portas: 0, janelas: 0, vaos: 0, arcosSemParede: 0, tocosDeBatente: 0, encostadas: 0, pontasSoltas: 0, cantosFechados: 0, arcosSemVao: 0, portasNoCanto: 0, janelasPeloSimbolo: 0, simbolosDeJanelaIgnorados: 0, correr: 0, vaosLargosDemais: 0 } };
   // REGIÃO (P2.38): gera só o que está dentro do retângulo marcado no desenho. O critério é o ponto
   // MÉDIO da parede: uma parede que atravessa a borda pertence a quem tem a maior parte dela.
@@ -296,7 +326,7 @@ export default function PainelImportarDxf({ model, levelIdAtivo, onImportar, onF
   const espessuras = [...new Set(paredes.map((p) => p.espessuraMm))].sort((a, b) => a - b);
   const comprimentoTotal = paredes.reduce((s, p) => s + p.comprimentoMm, 0);
   // FUNDO (P2.36): o plano do raster (tamanho e resolução), sem desenhar — só para o relatório.
-  const opcoesDoFundo = preparado ? { mmPorUnidade: pelaOpura ? 1 : mmPorUnidade, dx, dy, camadaDestaque: pelaOpura ? null : camada } : null;
+  const opcoesDoFundo = preparado ? { mmPorUnidade: pelaOpura ? 1 : mmPorUnidade, dx, dy, camadaDestaque: pelaOpura ? null : camadas } : null;
   const planoDoFundo = preparado && opcoesDoFundo && onFundo && guardarFundo && !daPrancha ? planejarFundo(preparado, opcoesDoFundo) : null;
 
   async function importar() {
@@ -309,7 +339,7 @@ export default function PainelImportarDxf({ model, levelIdAtivo, onImportar, onF
         const r = await rasterizarDxf(preparado, opcoesDoFundo);
         if (!r) avisoDoFundo = 'O desenho original não pôde ser rasterizado neste navegador; as paredes entraram sem a planta de fundo.';
         // O DESENHO vai junto (P2.38): é ele que permite gerar de novo sem apontar o arquivo.
-        else if (!(await onFundo(r.blob, preparado.nomeArquivo, r.plano.underlay, r.plano.larguraPx, { v: 1, nomeArquivo: preparado.nomeArquivo, mmPorUnidade, camada, modo, espessuraMm, dx, dy, texto: preparado.texto }))) avisoDoFundo = 'As paredes entraram, mas a planta de fundo não foi guardada — veja o painel Planta de fundo.';
+        else if (!(await onFundo(r.blob, preparado.nomeArquivo, r.plano.underlay, r.plano.larguraPx, { v: 1, nomeArquivo: preparado.nomeArquivo, mmPorUnidade, camada: camadas[0] ?? '', camadas, modo, espessuraMm, dx, dy, texto: preparado.texto }))) avisoDoFundo = 'As paredes entraram, mas a planta de fundo não foi guardada — veja o painel Planta de fundo.';
       } catch (e) {
         avisoDoFundo = `As paredes entraram, mas a planta de fundo não foi guardada: ${e instanceof Error ? e.message : String(e)}`;
       } finally {
@@ -360,18 +390,30 @@ export default function PainelImportarDxf({ model, levelIdAtivo, onImportar, onF
       comandos.push({ type: 'PlaceSpaceLabel', levelId: levelIdAtivo, at: { x: amb.at.x + dx, y: amb.at.y + dy }, name: amb.nome });
     }
     onImportar(comandos);
+    // GERADO DA PRANCHA (01/12/2026): o desenho guardado passa a lembrar estas camadas também — é o
+    // que faz o aviso de "camadas que faltam" sumir depois de gerá-las. Falhar aqui não desfaz nada.
+    if (daPrancha && temGuardado && onRegravarDesenho && !pelaOpura) {
+      const geradas = [...new Set([...camadasDoDesenho(temGuardado), ...camadas])];
+      const novo = { ...temGuardado, camada: geradas[0] ?? '', camadas: geradas };
+      setTemGuardado(novo);
+      void onRegravarDesenho(novo).catch(() => false);
+    }
     setPreparado(null);
     setErro(avisoDoFundo);
   }
 
-  /** P2.38: abre o desenho guardado na prancha de fundo, com os parâmetros da importação que a criou. */
-  function usarODaPrancha() {
+  /**
+   * P2.38: abre o desenho guardado na prancha de fundo, com os parâmetros da importação que a criou.
+   * `soEstas` (01/12/2026): abre com só estas camadas marcadas — "gerar as que faltam", sem repetir
+   * as que já entraram (repetir duplicaria as paredes).
+   */
+  function usarODaPrancha(soEstas?: string[]) {
     if (!temGuardado) return;
     setErro(null);
     try {
       const p = prepararDxf(temGuardado.texto);
       setPreparado({ nomeArquivo: temGuardado.nomeArquivo, texto: temGuardado.texto, ...p });
-      setCamada(temGuardado.camada);
+      setCamadas(soEstas ?? camadasDoDesenho(temGuardado));
       setMmPorUnidade(temGuardado.mmPorUnidade);
       setModo(temGuardado.modo);
       setEspessuraMm(temGuardado.espessuraMm);
@@ -470,13 +512,30 @@ export default function PainelImportarDxf({ model, levelIdAtivo, onImportar, onF
             <div className="mt-3 rounded-md border border-emerald-200 bg-emerald-50/70 px-2 py-1.5" data-testid="desenho-guardado">
               <p className="text-[11px] font-semibold text-emerald-900">O desenho desta planta de fundo está guardado</p>
               <p className="mt-0.5 text-[10px] text-emerald-900/80">
-                {temGuardado.nomeArquivo} · camada {temGuardado.camada} · {temGuardado.mmPorUnidade === 1 ? 'milímetro' : temGuardado.mmPorUnidade === 1000 ? 'metro' : `${temGuardado.mmPorUnidade} mm por unidade`}. Gere de novo com outra
-                camada, outras espessuras ou só de uma região — o que nascer cai em cima da planta de fundo.
+                {temGuardado.nomeArquivo} · {camadasDoDesenho(temGuardado).length > 1 ? 'camadas' : 'camada'} {camadasDoDesenho(temGuardado).join(', ')} · {temGuardado.mmPorUnidade === 1 ? 'milímetro' : temGuardado.mmPorUnidade === 1000 ? 'metro' : `${temGuardado.mmPorUnidade} mm por unidade`}. Gere de novo com outras
+                camadas, outras espessuras ou só de uma região — o que nascer cai em cima da planta de fundo.
               </p>
+              {camadasQueFaltam.length > 0 && (
+                <div className="mt-1.5 rounded-md border border-amber-300 bg-amber-50 px-2 py-1.5" data-testid="camadas-que-faltam">
+                  <p className="flex items-center gap-1 text-[11px] font-semibold text-amber-900">
+                    <AlertTriangle className="h-3 w-3" />
+                    {camadasQueFaltam.length === 1 ? 'Uma camada de parede ainda não foi gerada' : `${camadasQueFaltam.length} camadas de parede ainda não foram geradas`}
+                  </p>
+                  <p className="mt-0.5 text-[10px] text-amber-900/80">{camadasQueFaltam.join(', ')}</p>
+                  <button
+                    type="button"
+                    onClick={() => usarODaPrancha(camadasQueFaltam)}
+                    className="mt-1 inline-flex h-7 items-center gap-1.5 rounded-[6px] bg-amber-600 px-2.5 text-[12px] font-medium text-white transition-colors hover:bg-amber-700"
+                  >
+                    <Wand2 className="h-3.5 w-3.5" />
+                    Gerar {camadasQueFaltam.length === 1 ? 'a que falta' : 'as que faltam'}
+                  </button>
+                </div>
+              )}
               <div className="mt-1.5 flex flex-wrap items-center gap-1.5">
                 <button
                   type="button"
-                  onClick={usarODaPrancha}
+                  onClick={() => usarODaPrancha()}
                   className="inline-flex h-7 items-center gap-1.5 rounded-[6px] border border-emerald-300 bg-white px-2 text-[12px] font-medium text-emerald-800 transition-colors hover:bg-emerald-100"
                 >
                   <Wand2 className="h-3.5 w-3.5" />
@@ -580,22 +639,43 @@ export default function PainelImportarDxf({ model, levelIdAtivo, onImportar, onF
 
           {!pelaOpura && (
             <>
-          {/* ── A camada ─────────────────────────────────────────────────── */}
-          <label className="mt-2 block text-[11px] font-semibold text-slate-600">
-            Camada de parede
-            <select
-              value={camada}
-              onChange={(e) => setCamada(e.target.value)}
-              aria-label="Camada que contém as paredes"
-              className="mt-0.5 block w-full rounded-md border border-gray-300 px-2 py-1 text-xs text-slate-800 bg-white enabled:hover:border-gray-400"
-            >
+          {/* ── As camadas (várias, 01/12/2026) ──────────────────────────── */}
+          <div className="mt-2" role="group" aria-label="Camadas que contêm as paredes" data-testid="camadas-dxf">
+            <div className="flex items-center justify-between">
+              <span className="text-[11px] font-semibold text-slate-600">
+                Camadas de parede · {camadas.length} de {preparado.porCamada.length} marcada{camadas.length === 1 ? '' : 's'}
+              </span>
+              {camadasDeParedePeloNome(preparado.porCamada).length > 0 && (
+                <button
+                  type="button"
+                  onClick={() => setCamadas(camadasDeParedePeloNome(preparado.porCamada))}
+                  className="rounded px-1.5 py-0.5 text-[10px] font-medium text-blue-700 hover:bg-blue-50"
+                >
+                  As que dizem parede
+                </button>
+              )}
+            </div>
+            <div className="mt-0.5 max-h-40 overflow-y-auto rounded-md border border-gray-300 bg-white px-2 py-1">
               {preparado.porCamada.map((c) => (
-                <option key={c.camada} value={c.camada}>
-                  {c.camada} — {c.segmentos} traços{c.arcos > 0 ? ` · ${c.arcos} arcos` : ''}
-                </option>
+                <label key={c.camada} className="flex items-center gap-2 py-0.5 text-xs text-slate-800">
+                  <input
+                    type="checkbox"
+                    checked={marcadas.has(c.camada)}
+                    onChange={(e) => setCamadas(e.target.checked ? [...camadas, c.camada] : camadas.filter((x) => x !== c.camada))}
+                    aria-label={`Camada ${c.camada}`}
+                    className="h-3.5 w-3.5"
+                  />
+                  <span className="min-w-0 flex-1 truncate" title={c.camada}>{c.camada}</span>
+                  <span className="shrink-0 tabular-nums text-[10px] text-slate-500">
+                    {c.segmentos} traços{c.arcos > 0 ? ` · ${c.arcos} arcos` : ''}
+                  </span>
+                </label>
               ))}
-            </select>
-          </label>
+            </div>
+            <p className="mt-0.5 text-[10px] text-slate-400">
+              Marque todas as camadas que têm parede — cada uma é lida à parte e todas entram juntas.
+            </p>
+          </div>
 
           {/* ── A escala ─────────────────────────────────────────────────── */}
           <label className="mt-2 block text-[11px] font-semibold text-slate-600">
@@ -811,7 +891,7 @@ export default function PainelImportarDxf({ model, levelIdAtivo, onImportar, onF
                 {!guardarFundo
                   ? 'Só as paredes entram; o desenho de origem não fica na tela.'
                   : planoDoFundo
-                    ? `Todas as camadas, já aferido: ${planoDoFundo.larguraPx} × ${planoDoFundo.alturaPx} px · ${(planoDoFundo.mmPorPixel >= 10 ? planoDoFundo.mmPorPixel.toFixed(0) : planoDoFundo.mmPorPixel.toFixed(1)).replace('.', ',')} mm/px${!pelaOpura ? ` · camada ${camada} em destaque` : ''}${fundoAtivo ? ' · entra como mais uma prancha de fundo' : ''}. Onde a parede gerada não cobrir o traço, foi o reconhecimento que errou.`
+                    ? `Todas as camadas, já aferido: ${planoDoFundo.larguraPx} × ${planoDoFundo.alturaPx} px · ${(planoDoFundo.mmPorPixel >= 10 ? planoDoFundo.mmPorPixel.toFixed(0) : planoDoFundo.mmPorPixel.toFixed(1)).replace('.', ',')} mm/px${!pelaOpura && camadas.length > 0 ? ` · ${camadas.length > 1 ? 'camadas' : 'camada'} ${camadas.join(', ')} em destaque` : ''}${fundoAtivo ? ' · entra como mais uma prancha de fundo' : ''}. Onde a parede gerada não cobrir o traço, foi o reconhecimento que errou.`
                     : 'Nada para rasterizar.'}
               </p>
             </div>
@@ -822,7 +902,9 @@ export default function PainelImportarDxf({ model, levelIdAtivo, onImportar, onF
             <p className="text-[11px] font-semibold text-slate-600">Relatório de leitura</p>
             <p className="mt-0.5 text-[11px] text-slate-500" data-testid="resumo-dxf">
               {paredes.length === 0
-                ? 'Nenhuma parede reconhecida nesta camada com esta unidade.'
+                ? camadas.length === 0 && !pelaOpura
+                  ? 'Nenhuma camada de parede marcada.'
+                  : 'Nenhuma parede reconhecida nas camadas marcadas com esta unidade.'
                 : `${paredes.length} parede${paredes.length > 1 ? 's' : ''} · ${m2(comprimentoTotal)} m no total · espessuras ${espessuras.join(', ')} mm`}
             </p>
             {paredes.length > 0 && (
@@ -880,6 +962,17 @@ export default function PainelImportarDxf({ model, levelIdAtivo, onImportar, onF
               type="button"
               onClick={() => void importar()}
               disabled={paredes.length === 0 || !levelIdAtivo || importando || (!daPrancha && ancoragem === 'ARQUIVO' && longe)}
+              title={
+                !levelIdAtivo
+                  ? 'Escolha um pavimento antes de importar'
+                  : paredes.length === 0
+                    ? camadas.length === 0 && !pelaOpura
+                      ? 'Marque ao menos uma camada de parede'
+                      : 'Nenhuma parede reconhecida nas camadas marcadas'
+                    : !daPrancha && ancoragem === 'ARQUIVO' && longe
+                      ? 'O desenho está longe demais da origem — escolha outra posição'
+                      : undefined
+              }
               className="inline-flex h-8 flex-1 items-center justify-center gap-1.5 rounded-[6px] bg-blue-600 px-2.5 text-[13px] font-medium text-white transition-all hover:bg-blue-700 active:scale-95 disabled:opacity-40"
             >
               {importando ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <Check className="h-3.5 w-3.5" />}

@@ -393,13 +393,24 @@ export interface DesenhoDaPrancha {
   v: 1;
   nomeArquivo: string;
   mmPorUnidade: number;
+  /** A primeira camada de parede — o único campo até 01/12/2026; segue gravado para quem lê o formato antigo. */
   camada: string;
+  /**
+   * TODAS as camadas de parede já geradas desta prancha (01/12/2026). Ausente no
+   * desenho antigo: aí vale `[camada]` — ver `camadasDoDesenho`.
+   */
+  camadas?: string[];
   modo: 'FACES' | 'EIXOS';
   espessuraMm: number;
   dx: number;
   dy: number;
   /** O DXF cru (um DWG já convertido). */
   texto: string;
+}
+
+/** As camadas de parede já geradas do desenho, no formato novo ou no antigo (uma só). */
+export function camadasDoDesenho(d: Pick<DesenhoDaPrancha, 'camada' | 'camadas'>): string[] {
+  return d.camadas && d.camadas.length > 0 ? d.camadas : d.camada ? [d.camada] : [];
 }
 
 /** O desenho fica ao lado da imagem, como o vetor do PDF; 404 = não tem. */

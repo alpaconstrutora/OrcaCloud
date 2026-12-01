@@ -114,25 +114,73 @@ export function paredesDoDxf(
 ): ParedeDoDxf[] {
   if (segmentos.length === 0) return [];
   const camada = segmentos[0].camada;
-  const eixos = parearFaces(facesDe(segmentos), {
+  return mitrarMantendoACamada(eixosPareados(segmentos, mmPorUnidade).map((p) => ({ ...p, camada })));
+}
+
+/**
+ * As paredes de VÁRIAS camadas, numa importação só.
+ *
+ * ─── POR QUE ISTO EXISTE ────────────────────────────────────────────────────
+ *
+ * Projeto real separa a parede por espessura em camadas (`Parede 15cm`,
+ * `Parede 20cm`). Com uma camada por importação, a pessoa importava uma, achava
+ * que tinha acabado, e as outras ficavam de fora sem aviso — medido em
+ * 30/11/2026: 412 m de parede de 15 cm faltando numa prancha. Ninguém tem como
+ * saber quantas camadas o arquivo tem nem quantas vezes repetir.
+ *
+ * ⚠️ O PAREAMENTO É POR CAMADA; A MITRAGEM, NO CONJUNTO. Face de uma camada não
+ * se pareia com face de outra: a de 15 cm encostada na de 20 cm daria uma
+ * "parede" entre as duas. Mas o canto entre elas existe, e só fecha mitrando as
+ * duas juntas.
+ */
+export function paredesDasCamadas(
+  segmentos: readonly SegmentoDxf[],
+  camadas: readonly string[],
+  mmPorUnidade: number,
+): ParedeDoDxf[] {
+  const brutas = [...new Set(camadas)].flatMap((camada) =>
+    eixosPareados(segmentos.filter((s) => s.camada === camada), mmPorUnidade).map((p) => ({ ...p, camada })),
+  );
+  return mitrarMantendoACamada(brutas);
+}
+
+/** O par de faces vira eixo, em milímetro do kernel — sem mitrar. */
+function eixosPareados(segmentos: readonly SegmentoDxf[], mmPorUnidade: number): ParedeGerada[] {
+  if (segmentos.length === 0) return [];
+  const eixos = parearFaces(facesDe([...segmentos]), {
     mmPorPt: mmPorUnidade,
     espessuraMinMm: ESPESSURA_MIN_MM,
     espessuraMaxMm: ESPESSURA_MAX_MM,
   });
-
-  const emMm: ParedeGerada[] = eixos.map((e) => ({
+  return eixos.map((e) => ({
     a: { x: Math.round(e.a.x * mmPorUnidade), y: Math.round(e.a.y * mmPorUnidade) },
     b: { x: Math.round(e.b.x * mmPorUnidade), y: Math.round(e.b.y * mmPorUnidade) },
     espessuraMm: Math.round(e.espessuraPt * mmPorUnidade),
     comprimentoMm: Math.round(e.comprimentoPt * mmPorUnidade),
   }));
+}
 
-  return mitrarCantos(emMm)
+/** `mitrarCantos` devolve na mesma ordem: a camada volta pelo índice. */
+function mitrarMantendoACamada(paredes: ParedeDoDxf[]): ParedeDoDxf[] {
+  return mitrarCantos(paredes)
+    .map((p, i) => ({ ...p, camada: paredes[i].camada }))
     // Depois de mitrar, um eixo pode ter virado degenerado. O kernel recusaria
     // com `DEGENERATE_WALL` e derrubaria a importação inteira — "ou tudo, ou
     // nada" viraria "nada" por causa de um traço.
-    .filter((p) => p.a.x !== p.b.x || p.a.y !== p.b.y)
-    .map((p) => ({ ...p, camada }));
+    .filter((p) => p.a.x !== p.b.x || p.a.y !== p.b.y);
+}
+
+/**
+ * As camadas que o NOME diz serem de parede — o palpite inicial da tela.
+ *
+ * Só palpite: o projeto real também tem parede em `ARQ-LAYOUT`, e quem confirma
+ * é a pessoa, na lista de marcar. Mas sem ele o palpite era "a camada mais
+ * longa", e a segunda camada de parede ficava desmarcada e esquecida.
+ */
+export const NOME_DE_CAMADA_DE_PAREDE = /parede|alvenaria|wall/i;
+
+export function camadasDeParedePeloNome(porCamada: readonly { camada: string }[]): string[] {
+  return porCamada.map((c) => c.camada).filter((c) => NOME_DE_CAMADA_DE_PAREDE.test(c));
 }
 
 /** A leitura inteira de um arquivo, pronta para a tela. */
@@ -413,10 +461,10 @@ function arcosDePorta(arcos: readonly ArcoDxf[], mm: number): ArcoDePorta[] {
   return saida;
 }
 
-function tracosMm(segmentos: readonly SegmentoDxf[], mm: number, camadaDeParede: string): TracoMm[] {
+function tracosMm(segmentos: readonly SegmentoDxf[], mm: number, camadasDeParede: ReadonlySet<string>): TracoMm[] {
   const saida: TracoMm[] = [];
   for (const s of segmentos) {
-    if (s.camada === camadaDeParede && !s.bloco) continue;
+    if (camadasDeParede.has(s.camada) && !s.bloco) continue;
     const a = { x: s.a.x * mm, y: s.a.y * mm };
     const b = { x: s.b.x * mm, y: s.b.y * mm };
     const L = Math.hypot(b.x - a.x, b.y - a.y);
@@ -439,12 +487,14 @@ export function aberturasDoDxf(
   paredes: readonly ParedeDoDxf[],
   leitura: { segmentos: readonly SegmentoDxf[]; arcos: readonly ArcoDxf[] },
   mmPorUnidade: number,
-  camadaDeParede: string,
+  /** Uma camada ou várias: os traços delas são face de parede, não símbolo. */
+  camadaDeParede: string | readonly string[],
   alturaDaParedeMm: number,
   hip: HipotesesDeEsquadrias = HIPOTESES_ESQUADRIAS_PADRAO,
 ): { paredes: ParedeComAberturas[]; resumo: ResumoDeEsquadrias } {
   const arcos = hip.reconhecerSimbolos ? arcosDePorta(leitura.arcos, mmPorUnidade) : [];
-  const tracos = hip.reconhecerSimbolos ? tracosMm(leitura.segmentos, mmPorUnidade, camadaDeParede) : [];
+  const deParede = new Set(typeof camadaDeParede === 'string' ? [camadaDeParede] : camadaDeParede);
+  const tracos = hip.reconhecerSimbolos ? tracosMm(leitura.segmentos, mmPorUnidade, deParede) : [];
   const resumo: ResumoDeEsquadrias = { portas: 0, janelas: 0, vaos: 0, arcosSemParede: 0, tocosDeBatente: 0, encostadas: 0, pontasSoltas: 0, cantosFechados: 0, arcosSemVao: 0, portasNoCanto: 0, janelasPeloSimbolo: 0, simbolosDeJanelaIgnorados: 0, correr: 0, vaosLargosDemais: 0 };
   const alturaPorta = Math.min(hip.portaAlturaMm, alturaDaParedeMm);
   const janela = (): AberturaLida => {

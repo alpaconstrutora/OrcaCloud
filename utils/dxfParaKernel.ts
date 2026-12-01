@@ -116,9 +116,7 @@ export function paredesDoDxf(
   segmentos: SegmentoDxf[],
   mmPorUnidade: number,
 ): ParedeDoDxf[] {
-  if (segmentos.length === 0) return [];
-  const camada = segmentos[0].camada;
-  return mitrarMantendoACamada(eixosPareados(segmentos, mmPorUnidade).map((p) => ({ ...p, camada })));
+  return mitrarMantendoACamada(eixosPareados(segmentos, mmPorUnidade));
 }
 
 /**
@@ -132,26 +130,36 @@ export function paredesDoDxf(
  * 30/11/2026: 412 m de parede de 15 cm faltando numa prancha. Ninguém tem como
  * saber quantas camadas o arquivo tem nem quantas vezes repetir.
  *
- * ⚠️ O PAREAMENTO É POR CAMADA; A MITRAGEM, NO CONJUNTO. Face de uma camada não
- * se pareia com face de outra: a de 15 cm encostada na de 20 cm daria uma
- * "parede" entre as duas. Mas o canto entre elas existe, e só fecha mitrando as
- * duas juntas.
+ * ⚠️ PRIMEIRO O PAR NA MESMA CAMADA; DEPOIS, ENTRE CAMADAS, SÓ O QUE SOBROU.
+ * Parear tudo em pé de igualdade inventaria uma "parede" entre a de 15 cm e a
+ * de 20 cm encostadas. Mas o desenhista também põe as duas faces da mesma
+ * parede em camadas diferentes (medido: ≈16 m entre `Parede 15cm` e
+ * `Parede 20cm` numa prancha) — e a face que ficou sem par na própria camada
+ * acha o dela na outra. Só entre as camadas MARCADAS: a camada `0` tem de tudo
+ * (mobília, cota), e parear com ela inventaria parede. A mitragem é no
+ * conjunto, para o canto entre camadas fechar.
  */
 export function paredesDasCamadas(
   segmentos: readonly SegmentoDxf[],
   camadas: readonly string[],
   mmPorUnidade: number,
 ): ParedeDoDxf[] {
-  const brutas = [...new Set(camadas)].flatMap((camada) =>
-    eixosPareados(segmentos.filter((s) => s.camada === camada), mmPorUnidade).map((p) => ({ ...p, camada })),
-  );
-  return mitrarMantendoACamada(brutas);
+  const marcadas = new Set(camadas);
+  return mitrarMantendoACamada(eixosPareados(segmentos.filter((s) => marcadas.has(s.camada)), mmPorUnidade));
 }
 
-/** O par de faces vira eixo, em milímetro do kernel — sem mitrar. */
-function eixosPareados(segmentos: readonly SegmentoDxf[], mmPorUnidade: number): ParedeGerada[] {
+/**
+ * O par de faces vira eixo, em milímetro do kernel — sem mitrar. As faces levam
+ * a camada como grupo: `parearFaces` esgota os pares dentro de cada camada antes
+ * de tentar entre camadas.
+ */
+function eixosPareados(segmentos: readonly SegmentoDxf[], mmPorUnidade: number): ParedeDoDxf[] {
   if (segmentos.length === 0) return [];
-  const eixos = parearFaces(facesDe(segmentos, mmPorUnidade), {
+  const camadas = [...new Set(segmentos.map((s) => s.camada))];
+  const faces = camadas.flatMap((camada) =>
+    facesDe(segmentos.filter((s) => s.camada === camada), mmPorUnidade).map((f) => ({ ...f, grupo: camada })),
+  );
+  const eixos = parearFaces(faces, {
     mmPorPt: mmPorUnidade,
     espessuraMinMm: ESPESSURA_MIN_MM,
     espessuraMaxMm: ESPESSURA_MAX_MM,
@@ -161,6 +169,7 @@ function eixosPareados(segmentos: readonly SegmentoDxf[], mmPorUnidade: number):
     b: { x: Math.round(e.b.x * mmPorUnidade), y: Math.round(e.b.y * mmPorUnidade) },
     espessuraMm: Math.round(e.espessuraPt * mmPorUnidade),
     comprimentoMm: Math.round(e.comprimentoPt * mmPorUnidade),
+    camada: e.grupo ?? camadas[0],
   }));
 }
 

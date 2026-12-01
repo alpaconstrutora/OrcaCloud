@@ -98,3 +98,20 @@ sobras 77 → 53 m.
   acidente — 8 tocos de 150–200 mm na prefeitura, ~60 no projeto antigo (grade/telhado); ficam
   abaixo de 4% e saem com "Só as principais". Os ≈53 m restantes: par a mais de 500 mm (face sem
   par, ≈27 m) e par em outra camada/em pedaços (≈26 m) — do desenho.
+
+## Item 7 — par entre camadas (01/12/2026)
+
+Oferecido após o item 6 ("juntar, numa segunda passada, as faces que sobraram sem par mesmo quando
+estão em camadas diferentes"); resposta do usuário: "sim".
+
+*Decisão:* um pareamento só sobre as faces de TODAS as camadas marcadas, cada face com a camada como
+grupo; os candidatos entre grupos vêm DEPOIS de todos os da mesma camada (a regra dos 60% livres
+impede a parede fantasma entre a de 15 e a de 20 encostadas). Só entre camadas MARCADAS: a `0` tem
+de tudo. Entre camadas, o par tem de ser mais comprido que grosso — sem isso, tampas de ponta de
+frente num vão estreito viravam "paredes" de 450 × 150 mm (medido).
+
+*Pronto quando:* prefeitura 424 → 427 paredes, 1.362 → 1.372 m; sobras entre `Parede 15cm` e
+`Parede 20cm` zeram; sobras totais 53 → 37 m; projeto antigo (uma camada) idêntico.
+
+- [x] 7 — feito. Restam: `TOP - MURO` ≈14 m (se a pessoa MARCAR a camada, +22 m, todos 200 mm),
+  camada `0` ≈5 m, linha única ≈16 m, par em pedaço ≈2 m.

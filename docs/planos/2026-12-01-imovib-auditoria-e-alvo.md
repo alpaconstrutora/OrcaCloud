@@ -84,7 +84,7 @@ desconto = alvo, sem calcular TIR a cada tentativa. A TMA não é alavanca (baix
 padrão, 56 sem fonte, TIR 1,43% × 12%, margem 1,06% × 15%, VPL −R$ 1,57 mi. Preço dentro de ±15% dos 9
 comparáveis. CUB e Estudo × Comercial não entraram nessa conferência (precisam de sessão logada).
 
-### Entrega 2 — Parecer da IA sobre a auditoria — 4 de 5 (falta publicar a Edge e provar com chamada real)
+### Entrega 2 — Parecer da IA sobre a auditoria — 4 de 5 (no ar pelo #904; falta a chave da IA no Supabase — decisão do usuário: ligar mais para frente)
 
 Pedido de 01/12/2026 (mesma sessão), depois da Entrega 1 no ar (#900): "sim" (seguir para o parecer da IA).
 
@@ -106,8 +106,23 @@ Pedido de 01/12/2026 (mesma sessão), depois da Entrega 1 no ar (#900): "sim" (s
    motivo quando desligado, aviso "o estudo mudou desde este parecer", pontos com prioridade em texto colorido (§8),
    "Observações da IA (fora das regras)". *Pronto quando:* `imovibParecerIa.test.ts` (6) e
    `ImovibParecerDaIa.test.tsx` (6) verdes, tsc e `check-ui-standard.sh` exit 0. ✅
-5. ⏳ **Publicar a Edge e provar** — `npx supabase functions deploy imovib-auditoria-ia` (o usuário roda: o deploy
-   de função é barrado para o agente); sonda sem Authorization → 401; um parecer real gerado pela tela no Garden.
+5. ⏳ **Publicar a Edge e provar** — feito em parte em 01/12/2026:
+   - ✅ Edge publicada pelo usuário (`npx supabase functions deploy imovib-auditoria-ia`; o deploy de função é
+     barrado para o agente). Sonda sem Authorization → **401**; com a chave anon e sem usuário → **401 "Token inválido"**.
+   - ✅ Front no ar (#904, `conferir-producao.sh "Parecer da IA"` = domínio serve origin/main bc6edee).
+   - ⏳ **Parecer real no Garden.** O 1º clique em produção respondeu `IA_NAO_CONFIGURADA` — **o projeto Supabase não
+     tem o segredo `ANTHROPIC_API_KEY`**. A Edge recusa ANTES da cota e da chamada paga: nada foi gasto. A tela mostra
+     o aviso em âmbar ("IA não configurada: falta a chave…"), não erro. **Decisão do usuário (01/12): ligar a chave
+     mais para frente.** Para ligar (o usuário roda, no PowerShell — a chave nunca passa pelo agente):
+     ```powershell
+     cd C:\D\ORÇACLOUD\orçacloud-saas
+     npx supabase secrets set ANTHROPIC_API_KEY=<chave da Anthropic>
+     ```
+     Não precisa republicar a Edge (segredo vale na próxima chamada). Depois: Imovib › Garden Cambuhy › Auditoria ›
+     "Gerar parecer" → o card mostra texto, pontos e observações; conferir no banco `imovib_studies.auditoria_ia`
+     preenchido e uma linha em `imovib_auditoria_ia_uso`.
+   - ⚠️ As Edges `read-matricula` (leitura de matrícula) e `doc-gen-ia` (assistente dos ofícios) leem o MESMO segredo:
+     enquanto ele não existir, elas também respondem "IA não configurada" (não conferido nelas, só deduzido do código).
 
 ### Entrega 3 — Calcular pelo alvo — 0 de 5
 

@@ -84,17 +84,30 @@ desconto = alvo, sem calcular TIR a cada tentativa. A TMA não é alavanca (baix
 padrão, 56 sem fonte, TIR 1,43% × 12%, margem 1,06% × 15%, VPL −R$ 1,57 mi. Preço dentro de ±15% dos 9
 comparáveis. CUB e Estudo × Comercial não entraram nessa conferência (precisam de sessão logada).
 
-### Entrega 2 — Parecer da IA sobre a auditoria — 0 de 4
+### Entrega 2 — Parecer da IA sobre a auditoria — 4 de 5 (falta publicar a Edge e provar com chamada real)
 
-1. ⏳ Edge `imovib-auditoria-ia` no molde da `read-matricula` (`exigirMembro`, cota diária no banco antes da
-   chamada paga, `ANTHROPIC_API_KEY`). A IA recebe os achados + números-resumo; devolve JSON (parecer curto,
-   pontos que pesam, observações marcadas "observação da IA").
-2. ⏳ Migration: RPC `_imovib_auditoria_cota` (SECURITY DEFINER, REVOKE PUBLIC, GRANT só service_role) e
-   `imovib_studies.auditoria_ia jsonb` (`texto, pontos, observacoes, gerado_em, gerado_por, modelo, assinatura`).
-   Aplicar com `db query -f`, nunca `db push`; conferir grants.
-3. ⏳ Card "Parecer da IA" ACIMA da fila (§6.14), botão "Gerar parecer" com motivo quando desligado; "o estudo
-   mudou desde este parecer" pela `assinatura`.
-4. ⏳ Prova: chamada real pelo app (consome cota); sonda sem Authorization dá 401.
+Pedido de 01/12/2026 (mesma sessão), depois da Entrega 1 no ar (#900): "sim" (seguir para o parecer da IA).
+
+1. ✅ **`supabase/functions/imovib-auditoria-ia/index.ts` (nova)** — molde da `doc-gen-ia` (SDK `npm:@anthropic-ai/sdk`,
+   `claude-opus-5-5`, effort `medium`, saída estruturada, `fallbacks: 'default'`) + cota da `read-matricula`.
+   Portão: `exigirMembro`; estudo da MESMA organização; recusa 409 se OUTRA pessoa edita uma versão (a gravação
+   seria barrada depois da chamada paga); cota antes da chamada; grava em `imovib_studies.auditoria_ia` com o JWT
+   do usuário (RLS + trava valem). Gravação recusada devolve o parecer com `gravado: false` (a chamada já foi paga).
+2. ✅ **Migration `aplicar_20271201900000_imovib_auditoria_ia.sql` (aplicada 01/12)** — coluna `auditoria_ia`;
+   `imovib_auditoria_ia_uso` (RLS sem policy, sem privilégio); `_imovib_auditoria_ia_cota` (40/usuário/dia,
+   150/org/dia; só `service_role`); `fn_investor_portal_get_versao` recriada com `auditoria_ia` entre as chaves
+   internas (corpo conferido igual ao do banco antes), REVOKE/GRANT repetidos.
+   *Conferido no banco:* coluna jsonb; tabela com RLS e zero grants para anon/authenticated; ACL da cota
+   `{postgres, service_role}`; ACL do portal inalterada; a função tira `auditoria_ia`. ✅
+3. ✅ **O parecer é interno** — `CHAVES_INTERNAS_DO_ESTUDO` ganhou `auditoria_ia` (prévia do gestor e o teste que
+   compara a lista com o SQL do portal).
+4. ✅ **Tela** — `utils/imovibParecerIa.ts` (entrada que a IA lê + assinatura SHA-256, a mesma conta da Edge),
+   `imovibService.gerarParecerDaAuditoria`, `components/ImovibParecerDaIaCard.tsx` ACIMA da fila (§6.14): botão com
+   motivo quando desligado, aviso "o estudo mudou desde este parecer", pontos com prioridade em texto colorido (§8),
+   "Observações da IA (fora das regras)". *Pronto quando:* `imovibParecerIa.test.ts` (6) e
+   `ImovibParecerDaIa.test.tsx` (6) verdes, tsc e `check-ui-standard.sh` exit 0. ✅
+5. ⏳ **Publicar a Edge e provar** — `npx supabase functions deploy imovib-auditoria-ia` (o usuário roda: o deploy
+   de função é barrado para o agente); sonda sem Authorization → 401; um parecer real gerado pela tela no Garden.
 
 ### Entrega 3 — Calcular pelo alvo — 0 de 5
 

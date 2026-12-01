@@ -20,6 +20,7 @@ import { diaDeBrasilia } from '../utils/dataDeBrasilia';
 import { atualizacoesDaMatricula, type AchadoDaMatricula } from '../utils/imovibDueDiligenceMatricula';
 import type { ModeloDeAquisicao } from '../utils/imovibModelosDeAquisicao';
 import type { DecisaoDoGate } from '../utils/imovibComite';
+import type { EntradaDoParecer, ParecerDaIa } from '../utils/imovibParecerIa';
 import { motivoParaNaoLevar, riscoParaOModulo } from '../utils/imovibRiscoParaModuloRiscos';
 import { riskService } from './riskService';
 import { resultadosDoEstudo, versaoPublicadaDoSnapshot, type ImovibStudyVersion, type ResultadosDaVersao, type SnapshotDaVersao, type VersaoPublicada } from '../utils/imovibVersoes';
@@ -1332,4 +1333,28 @@ export const imovibService = {
         return { itens: itens.map(i => salvos.get(i.id) ?? i), achados: achados.length, atualizados: atualizacoes.length };
     },
 
+    /**
+     * Parecer da IA sobre a Auditoria (plano 2026-12-01-imovib-auditoria-e-alvo, Entrega 2): a Edge lê a entrada,
+     * gasta uma do limite diário e grava em imovib_studies.auditoria_ia. `gravado: false` = a IA respondeu mas o
+     * estudo não aceitou a gravação (o parecer volta assim mesmo). `naoConfigurada` = falta a chave da IA no servidor.
+     */
+    async gerarParecerDaAuditoria(study: Pick<ImovibStudy, 'id' | 'organization_id'>, entrada: EntradaDoParecer): Promise<{ parecer: ParecerDaIa; gravado: boolean; aviso: string | null }> {
+        const { data, error } = await supabase.functions.invoke('imovib-auditoria-ia', {
+            body: { organization_id: study.organization_id, study_id: study.id, entrada },
+        });
+        if (error) {
+            let corpo: { error?: string; codigo?: string } | null = null;
+            const ctx = (error as { context?: Response }).context;
+            if (ctx && typeof ctx.json === 'function') corpo = await ctx.json().catch(() => null);
+            throw new ErroDoParecerDaIa(corpo?.error || error.message || 'Falha ao falar com a IA.', corpo?.codigo === 'IA_NAO_CONFIGURADA');
+        }
+        if (data?.error) throw new ErroDoParecerDaIa(String(data.error));
+        return { parecer: data.parecer as ParecerDaIa, gravado: !!data.gravado, aviso: data.aviso ?? null };
+    },
+
 };
+
+/** Erro do parecer da IA com o motivo para a tela — `naoConfigurada` vira aviso, não falha. */
+export class ErroDoParecerDaIa extends Error {
+    constructor(message: string, public naoConfigurada = false) { super(message); }
+}

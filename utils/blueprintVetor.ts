@@ -184,6 +184,22 @@ export interface OpcoesPareamento {
  * Não é caso raro: é como toda planta é. Consumo por intervalo levou 42→52
  * eixos e 58%→68% de comprimento emparelhado na prancha real.
  */
+/** O ponto da face na posição `u` da sua direção. */
+function pontoDaFace(f: Face, u: number): { x: number; y: number } {
+  return { x: u * f.ux - f.off * f.uy, y: u * f.uy + f.off * f.ux };
+}
+
+/** Posição do ponto ao longo da direção da face. */
+function posicaoNaFace(f: Face, p: { x: number; y: number }): number {
+  return p.x * f.ux + p.y * f.uy;
+}
+
+/** O pé da perpendicular do ponto na reta da face, e a distância até ela. */
+function peNaFace(f: Face, p: { x: number; y: number }): { q: { x: number; y: number }; dist: number } {
+  const d = -p.x * f.uy + p.y * f.ux - f.off;
+  return { q: { x: p.x + d * f.uy, y: p.y - d * f.ux }, dist: Math.abs(d) };
+}
+
 export function parearFaces(faces: Face[], opcoes: OpcoesPareamento): EixoDerivado[] {
   const {
     mmPorPt,
@@ -202,26 +218,62 @@ export function parearFaces(faces: Face[], opcoes: OpcoesPareamento): EixoDeriva
     i: number;
     j: number;
     dist: number;
+    /** A sobreposição no referencial de A. */
     s0: number;
     s1: number;
+    /** A mesma sobreposição no referencial de B (que pode apontar ao contrário de A). */
+    sj0: number;
+    sj1: number;
     cobertura: number;
   }[] = [];
 
+  // ─── GEOMETRIA, NÃO PARÂMETROS ────────────────────────────────────────────
+  //
+  // ⚠️ Medido em 01/12/2026 no DXF da prefeitura (em METRO, a 1,6 km da
+  // origem), duas armadilhas de comparar `off`/`u` de faces diferentes:
+  //
+  // 1. A direção canônica tem emenda em ±90°. Uma vertical 0,04 mm torta e
+  //    desenhada ao contrário cai do outro lado dela: direção, `off` e `u` de
+  //    B saem com o sinal trocado, faces a 200 mm davam 3,26 km de distância e
+  //    a parede sumia — 133 m de parede numa prancha.
+  // 2. `off` e `u` são medidos a partir da ORIGEM. Longe dela, 0,0006° entre as
+  //    faces vira 7 mm na espessura (200 saía 207) e 9 mm nas pontas.
+  //
+  // Por isso o trecho de B é PROJETADO em A, e a distância é medida pelo pé da
+  // perpendicular, nas pontas do trecho comum. Nada depende do sentido de B nem
+  // de onde está a origem. No PDF (coordenadas pequenas, faces no mesmo sentido)
+  // dá o mesmo resultado que antes.
   for (let i = 0; i < faces.length; i++) {
     for (let j = i + 1; j < faces.length; j++) {
       const A = faces[i];
       const B = faces[j];
       if (Math.abs(A.ux * B.ux + A.uy * B.uy) < cosLimite) continue;
 
-      const dist = Math.abs(B.off - A.off);
-      if (dist < espMinPt || dist > espMaxPt) continue;
-
-      const s0 = Math.max(A.u0, B.u0);
-      const s1 = Math.min(A.u1, B.u1);
+      const tb0 = posicaoNaFace(A, pontoDaFace(B, B.u0));
+      const tb1 = posicaoNaFace(A, pontoDaFace(B, B.u1));
+      const s0 = Math.max(A.u0, Math.min(tb0, tb1));
+      const s1 = Math.min(A.u1, Math.max(tb0, tb1));
       if (s1 - s0 < sobrepMinPt) continue;
 
+      const p0 = peNaFace(B, pontoDaFace(A, s0));
+      const p1 = peNaFace(B, pontoDaFace(A, s1));
+      const dist = (p0.dist + p1.dist) / 2;
+      if (dist < espMinPt || dist > espMaxPt) continue;
+
+      // O mesmo trecho no referencial de B, para o consumo de B ser anotado no dele.
+      const sj0 = posicaoNaFace(B, p0.q);
+      const sj1 = posicaoNaFace(B, p1.q);
       const menor = Math.min(A.u1 - A.u0, B.u1 - B.u0);
-      candidatos.push({ i, j, dist, s0, s1, cobertura: menor > 0 ? (s1 - s0) / menor : 0 });
+      candidatos.push({
+        i,
+        j,
+        dist,
+        s0,
+        s1,
+        sj0: Math.min(sj0, sj1),
+        sj1: Math.max(sj0, sj1),
+        cobertura: menor > 0 ? (s1 - s0) / menor : 0,
+      });
     }
   }
 
@@ -245,9 +297,10 @@ export function parearFaces(faces: Face[], opcoes: OpcoesPareamento): EixoDeriva
   for (const c of candidatos) {
     // 60% livre nas DUAS faces: sem isso o mesmo pedaço de parede sairia duas
     // vezes, com espessuras diferentes.
-    if (fracaoLivre(c.i, c.s0, c.s1) < 0.6 || fracaoLivre(c.j, c.s0, c.s1) < 0.6) continue;
+    // Cada face registra o trecho consumido no SEU referencial (B pode apontar ao contrário de A).
+    if (fracaoLivre(c.i, c.s0, c.s1) < 0.6 || fracaoLivre(c.j, c.sj0, c.sj1) < 0.6) continue;
     consumido[c.i].push([c.s0, c.s1]);
-    consumido[c.j].push([c.s0, c.s1]);
+    consumido[c.j].push([c.sj0, c.sj1]);
 
     // ⚠️ A direção do eixo é a MÉDIA das duas faces, não a de uma delas.
     //
@@ -261,29 +314,20 @@ export function parearFaces(faces: Face[], opcoes: OpcoesPareamento): EixoDeriva
     // qual das duas se herda o ângulo deixa de ser detalhe. A média não
     // conserta o desenho — nada aqui conserta —, mas para de escolher entre as
     // duas por acidente.
+    // As pontas do eixo são os MEIOS entre as duas faces, nas pontas do trecho comum — a direção
+    // sai daí, média das duas sem escolher uma. Somar `off` e direção à parte (a versão anterior)
+    // erra longe da origem e, com B ao contrário, punha o eixo na origem.
     const A = faces[c.i];
     const B = faces[c.j];
-    // O sinal de B pode estar invertido em relação a A (as duas direções são
-    // canônicas, mas em faces quase verticais a emenda de ±90° separa as
-    // duas). Somar sem alinhar devolveria a bissetriz errada.
-    const mesmoSentido = A.ux * B.ux + A.uy * B.uy >= 0;
-    const bx = mesmoSentido ? B.ux : -B.ux;
-    const by = mesmoSentido ? B.uy : -B.uy;
-    const mx = (A.ux + bx) / 2;
-    const my = (A.uy + by) / 2;
-    const mn = Math.hypot(mx, my) || 1;
-    const ux = mx / mn;
-    const uy = my / mn;
-
-    const offMedio = (A.off + B.off) / 2;
-    const pto = (u: number) => ({
-      x: u * ux - offMedio * uy,
-      y: u * uy + offMedio * ux,
-    });
+    const meio = (u: number) => {
+      const p = pontoDaFace(A, u);
+      const { q } = peNaFace(B, p);
+      return { x: (p.x + q.x) / 2, y: (p.y + q.y) / 2 };
+    };
 
     eixos.push({
-      a: pto(c.s0),
-      b: pto(c.s1),
+      a: meio(c.s0),
+      b: meio(c.s1),
       espessuraPt: c.dist,
       comprimentoPt: c.s1 - c.s0,
       cobertura: c.cobertura,

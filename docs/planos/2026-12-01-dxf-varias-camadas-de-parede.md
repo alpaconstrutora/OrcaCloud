@@ -76,3 +76,25 @@ pontas do trecho comum; o eixo nasce dos meios; o consumo de B é anotado no ref
   (`TOP - MURO` ≈14 m; `Parede 20cm`×`Parede 15cm` ≈5 m), par desenhado só em pedaços, linha única.
   No projeto antigo da empresa (a 4 km da origem): 558 → 565 paredes; grade de vaga que saía "100 mm"
   agora sai com a medida real, 50 mm (continua fora pelo filtro "Só as principais").
+
+## Item 6 — "importei novamente. Algumas paredes ainda ficaram de fora. verifique" (01/12/2026)
+
+*Causa medida* na reimportação (estudo 3e3ae870, 412 paredes — bate com a simulação): 52 traços,
+≈77 m, cobertos menos da metade; 50 m deles com o par a 150/200 mm. Não faltavam: saíam ERRADAS.
+`juntarColineares` agrupava retas paralelas por `off.toFixed(1)` — 0,1 UNIDADE do desenho. Em PDF
+(pontos) isso é ≈0,35 mm; no DXF em METRO, 100 mm. Um "pó" de 0,002 mm a 50 mm da face externa
+caía no mesmo grupo e a face herdava a posição dele: parede de 200 saía com 150 (ou 250/263/270),
+25 mm fora do lugar, e as pontas vizinhas não encostavam.
+
+*Correção:* `juntarColineares(segmentos, folga, passoOffsetPt)` — a faixa vem de quem chama; o DXF
+passa 1 mm real (`1 / mmPorUnidade`), inclusive em `sugerirEscala` (faces refeitas por unidade
+candidata). PDF segue no padrão 0,1 pt.
+
+*Pronto quando:* teste com as coordenadas reais (`__tests__/dxfVariasCamadas.test.ts`) falha no
+main (150 ≠ 200) e passa; prefeitura 412 → 424 paredes, 1.334 → 1.362 m, 190 → 203 aberturas,
+sobras 77 → 53 m.
+
+- [x] 6 — feito. Efeito colateral medido: aparecem pares FINOS (50–80 mm) que antes se fundiam por
+  acidente — 8 tocos de 150–200 mm na prefeitura, ~60 no projeto antigo (grade/telhado); ficam
+  abaixo de 4% e saem com "Só as principais". Os ≈53 m restantes: par a mais de 500 mm (face sem
+  par, ≈27 m) e par em outra camada/em pedaços (≈26 m) — do desenho.

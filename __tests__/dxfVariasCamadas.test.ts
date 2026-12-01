@@ -67,3 +67,24 @@ describe('camadasDeParedePeloNome', () => {
     expect(camadasDeParedePeloNome(porCamada)).toEqual(['Parede 15cm', 'PAREDE', 'A-WALL', 'Alvenaria']);
   });
 });
+
+describe('faces agrupadas em milímetro real, qualquer que seja a unidade', () => {
+  it('⚠️ "pó" de desenho 50 mm ao lado da face, em DXF em METRO, não puxa a parede para fora do lugar', () => {
+    // Coordenadas reais da prancha da prefeitura (01/12/2026), em metro, a 1,6 km da origem: a face
+    // externa de 5,40 m, a interna em dois pedaços (cortada pela parede de 15 cm) e um traço de
+    // 0,002 mm a 50 mm da externa. Agrupando retas paralelas em 0,1 UNIDADE (= 100 mm), o pó e a
+    // face externa viravam uma reta só, na posição do pó: a parede saía com 150 mm, 25 mm fora.
+    const c = 'Parede 20cm';
+    const segs = [
+      seg(c, 1647.990871851322, -686.090141530572, 1647.990873528726, -686.090141530572),
+      seg(c, 1647.990873528726, -686.1401415305724, 1653.390871851252, -686.1401415305724),
+      seg(c, 1648.190871851322, -685.9401415305723, 1650.940873530532, -685.9401415305723),
+      seg(c, 1651.090873528726, -685.9401415305723, 1653.190870173723, -685.9401415305723),
+    ];
+    const paredes = paredesDasCamadas(segs, [c], 1000);
+    expect(paredes).toHaveLength(1);
+    expect(paredes[0].espessuraMm).toBe(200);
+    expect(paredes[0].a.y).toBe(-686040);
+    expect(paredes[0].b.y).toBe(-686040);
+  });
+});

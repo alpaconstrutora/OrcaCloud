@@ -1,5 +1,5 @@
 import React from 'react';
-import { Plus, Loader2, CheckCircle2, Clock, Archive, Percent, TrendingUp, AlertTriangle, Info, Search, Image as ImageIcon, Upload, X, MoveHorizontal } from 'lucide-react';
+import { Plus, Loader2, CheckCircle2, Percent, TrendingUp, AlertTriangle, Info, Search, Image as ImageIcon, Upload, X, MoveHorizontal } from 'lucide-react';
 import {
     commercialPriceTableService,
     CommercialPriceTable,
@@ -71,12 +71,6 @@ const MODE_CONFIG: Record<PriceMode, {
 };
 
 const STATUS_LABEL: Record<string, string> = { draft: 'Rascunho', active: 'Ativa', superseded: 'Substituída' };
-// §8 Status Badge — texto simples colorido, sem pílula/fundo/uppercase
-const STATUS_COLOR: Record<string, string> = {
-    draft: 'text-amber-600',
-    active: 'text-emerald-600',
-    superseded: 'text-gray-500',
-};
 const INDEX_NAMES: IndexName[] = ['INCC-M', 'INCC', 'IPCA', 'IGP-M', 'CUB', 'OUTROS'];
 
 // Status da unidade (commercial_properties.status) — labels/cores alinhadas a PropertyUnitMap.tsx
@@ -756,66 +750,111 @@ export const PriceTableManager: React.FC<Props> = ({ organizationId, buildingId,
                 </div>
             )}
 
-            {/* Versões */}
-            <div className="bg-white p-6 rounded-3xl border border-gray-100 shadow-sm">
-                <div className="flex items-center justify-between mb-4">
-                    <div>
-                        <h3 className="font-black text-gray-900 text-sm">{cfg.title} — {buildingName}</h3>
-                        <p className="text-xs text-gray-400 font-medium mt-0.5">Versões com histórico; ativar grava o preço em todas as unidades de uma vez.</p>
-                    </div>
+            {/* Barra da versão — tudo numa linha (pedido de 01/12/2026: o cartão de
+                versões + o cabeçalho "Rascunho vN" + o reajuste em massa ocupavam
+                ~3 blocos). Versões numa lista suspensa; reajuste só em rascunho. */}
+            <div className="bg-white px-4 py-3 rounded-3xl border border-gray-100 shadow-sm flex flex-wrap items-center gap-3">
+                <h3 className="text-sm font-semibold text-gray-900 whitespace-nowrap">{cfg.title} — {buildingName}</h3>
+
+                {tables.length === 0 ? (
+                    <p className="text-xs text-gray-500">Nenhuma versão criada ainda. A primeira versão clona os preços atuais das unidades.</p>
+                ) : (
+                    <select
+                        aria-label="Versão da tabela"
+                        value={selectedTableId ?? ''}
+                        onChange={e => setSelectedTableId(e.target.value)}
+                        className="px-3 h-9 border border-gray-300 rounded-[6px] text-sm font-normal text-gray-900 outline-none focus:border-blue-400 bg-white enabled:hover:border-gray-400"
+                    >
+                        {tables.map(t => (
+                            <option key={t.id} value={t.id}>
+                                {t.version_label} · {STATUS_LABEL[t.status]} · {fmtDate(t.created_at)}
+                            </option>
+                        ))}
+                    </select>
+                )}
+
+                {/* Reajuste em massa — só em rascunho */}
+                {selectedTable && isDraft && (
+                    <>
+                        <div className="h-6 w-px bg-gray-200" aria-hidden />
+                        <div className="flex items-center gap-1 bg-gray-50 p-1 rounded-[6px] border border-gray-100">
+                            <button
+                                onClick={() => setAdjustMode('percent')}
+                                aria-pressed={adjustMode === 'percent'}
+                                className={`flex items-center gap-1 h-7 px-2.5 rounded-[4px] text-xs font-medium ${adjustMode === 'percent' ? 'bg-white text-gray-900 shadow-sm' : 'text-gray-500 hover:text-gray-700'}`}
+                            >
+                                <Percent className="w-3.5 h-3.5" /> Percentual
+                            </button>
+                            <button
+                                onClick={() => setAdjustMode('index')}
+                                aria-pressed={adjustMode === 'index'}
+                                className={`flex items-center gap-1 h-7 px-2.5 rounded-[4px] text-xs font-medium ${adjustMode === 'index' ? 'bg-white text-gray-900 shadow-sm' : 'text-gray-500 hover:text-gray-700'}`}
+                            >
+                                <TrendingUp className="w-3.5 h-3.5" /> Índice
+                            </button>
+                        </div>
+
+                        {adjustMode === 'percent' ? (
+                            <input
+                                type="number" step="0.01" placeholder="Ex: 5 ou -3"
+                                aria-label="% sobre o preço de cada unidade nesta versão"
+                                title="% sobre o preço de cada unidade nesta versão"
+                                value={percent} onChange={e => setPercent(e.target.value)}
+                                className="px-3 h-9 border border-gray-300 rounded-[6px] text-sm font-normal text-gray-900 outline-none focus:border-blue-400 w-28 bg-white enabled:hover:border-gray-400"
+                            />
+                        ) : (
+                            <>
+                                <select value={indexName} onChange={e => setIndexName(e.target.value as IndexName)} aria-label="Índice"
+                                    className="px-3 h-9 border border-gray-300 rounded-[6px] text-sm font-normal text-gray-900 outline-none focus:border-blue-400 bg-white enabled:hover:border-gray-400">
+                                    {INDEX_NAMES.map(n => <option key={n} value={n}>{n}</option>)}
+                                </select>
+                                <input type="month" value={baseMonth} onChange={e => setBaseMonth(e.target.value)} aria-label="Mês base"
+                                    className="px-3 h-9 border border-gray-300 rounded-[6px] text-sm font-normal text-gray-900 outline-none focus:border-blue-400 bg-white enabled:hover:border-gray-400" />
+                                <span className="text-xs text-gray-500">até</span>
+                                <input type="month" value={targetMonth} onChange={e => setTargetMonth(e.target.value)} aria-label="Mês alvo"
+                                    className="px-3 h-9 border border-gray-300 rounded-[6px] text-sm font-normal text-gray-900 outline-none focus:border-blue-400 bg-white enabled:hover:border-gray-400" />
+                            </>
+                        )}
+
+                        <button
+                            onClick={handleApplyAdjustment}
+                            disabled={applyingAdjustment}
+                            title={applyingAdjustment ? 'Aplicando o reajuste…' : 'Aplica o reajuste a todas as unidades desta versão'}
+                            className="flex items-center gap-1.5 h-9 px-3.5 bg-gray-900 hover:bg-gray-800 disabled:opacity-50 text-white rounded-[6px] font-medium text-[13px] transition-all active:scale-95"
+                        >
+                            {applyingAdjustment ? <Loader2 className="w-[15px] h-[15px] animate-spin" /> : null}
+                            Aplicar reajuste
+                        </button>
+                    </>
+                )}
+
+                <div className="ml-auto flex items-center gap-2">
+                    {selectedTable && isDraft && (
+                        <button
+                            onClick={handleActivate}
+                            disabled={activating || items.length === 0}
+                            title={items.length === 0
+                                ? 'Esta versão não tem unidades para ativar'
+                                : 'Ativar grava o preço desta versão em todas as unidades de uma vez'}
+                            className="flex items-center gap-1.5 h-9 px-3.5 bg-emerald-600 hover:bg-emerald-700 disabled:opacity-50 text-white rounded-[6px] font-medium text-[13px] transition-all active:scale-95"
+                        >
+                            {activating ? <Loader2 className="w-[15px] h-[15px] animate-spin" /> : <CheckCircle2 className="w-[15px] h-[15px]" />} Ativar esta versão
+                        </button>
+                    )}
                     <button
                         onClick={handleCreateDraft}
                         disabled={creating}
-                        className="flex items-center gap-1.5 px-4 py-2.5 bg-blue-600 hover:bg-blue-700 disabled:opacity-50 text-white rounded-xl font-black text-xs uppercase tracking-wider"
+                        title="Nova versão a partir dos preços atuais das unidades"
+                        className="flex items-center gap-1.5 h-9 px-3.5 bg-blue-600 hover:bg-blue-700 disabled:opacity-50 text-white rounded-[6px] font-medium text-[13px] transition-all active:scale-95"
                     >
-                        {creating ? <Loader2 className="w-4 h-4 animate-spin" /> : <Plus className="w-4 h-4" />} Nova Versão
+                        {creating ? <Loader2 className="w-[15px] h-[15px] animate-spin" /> : <Plus className="w-[15px] h-[15px]" />} Nova versão
                     </button>
                 </div>
-
-                {tables.length === 0 ? (
-                    <p className="text-xs text-gray-400 font-medium py-6 text-center">Nenhuma versão criada ainda. A primeira versão clona os preços atuais das unidades.</p>
-                ) : (
-                    <div className="flex flex-wrap gap-2">
-                        {tables.map(t => (
-                            <button
-                                key={t.id}
-                                onClick={() => setSelectedTableId(t.id)}
-                                className={`flex items-center gap-2 px-4 py-2.5 rounded-xl border text-xs font-bold transition-all ${
-                                    selectedTableId === t.id ? 'border-blue-400 bg-blue-50 text-blue-700' : 'border-gray-200 text-gray-500 hover:border-gray-300'
-                                }`}
-                            >
-                                {t.status === 'active' ? <CheckCircle2 className="w-3.5 h-3.5 text-emerald-500" />
-                                    : t.status === 'draft' ? <Clock className="w-3.5 h-3.5 text-amber-500" />
-                                    : <Archive className="w-3.5 h-3.5 text-gray-400" />}
-                                {t.version_label}
-                                <span className={`text-xs font-normal ${STATUS_COLOR[t.status]}`}>{STATUS_LABEL[t.status]}</span>
-                                <span className="text-gray-400 font-medium">{fmtDate(t.created_at)}</span>
-                            </button>
-                        ))}
-                    </div>
-                )}
             </div>
 
             {/* Detalhe da versão selecionada */}
             {selectedTable && (
                 <div className="bg-white p-6 rounded-3xl border border-gray-100 shadow-sm space-y-5">
-                    <div className="flex items-center justify-between flex-wrap gap-3">
-                        <div className="flex items-center gap-3">
-                            <span className={`text-sm font-normal ${STATUS_COLOR[selectedTable.status]}`}>
-                                {STATUS_LABEL[selectedTable.status]}
-                            </span>
-                            <span className="text-sm font-black text-gray-800">{selectedTable.version_label}</span>
-                        </div>
-                        {isDraft && (
-                            <button
-                                onClick={handleActivate}
-                                disabled={activating || items.length === 0}
-                                className="flex items-center gap-1.5 px-4 py-2.5 bg-emerald-600 hover:bg-emerald-700 disabled:opacity-50 text-white rounded-xl font-black text-xs uppercase tracking-wider"
-                            >
-                                {activating ? <Loader2 className="w-4 h-4 animate-spin" /> : <CheckCircle2 className="w-4 h-4" />} Ativar esta versão
-                            </button>
-                        )}
-                    </div>
 
                     {/* Aviso: unidades publicadas no Comercial fora desta versão (lista congelada na criação) */}
                     {!loadingItems && missingUnits.length > 0 && (
@@ -835,58 +874,6 @@ export const PriceTableManager: React.FC<Props> = ({ organizationId, buildingId,
                                 className="flex items-center gap-1.5 h-9 px-3.5 bg-blue-600 hover:bg-blue-700 disabled:opacity-50 text-white rounded-[6px] font-medium text-[13px] transition-all active:scale-95 shrink-0"
                             >
                                 {creating ? <Loader2 className="w-4 h-4 animate-spin" /> : <Plus className="w-[15px] h-[15px]" />} Nova versão
-                            </button>
-                        </div>
-                    )}
-
-                    {/* Reajuste em massa — só em rascunho */}
-                    {isDraft && (
-                        <div className="bg-gray-50/60 border border-gray-100 rounded-2xl p-4 space-y-3">
-                            <div className="flex items-center gap-2">
-                                <button
-                                    onClick={() => setAdjustMode('percent')}
-                                    className={`px-3 py-1.5 rounded-lg text-xs font-black uppercase tracking-wider ${adjustMode === 'percent' ? 'bg-blue-600 text-white' : 'bg-white text-gray-500 border border-gray-200'}`}
-                                >
-                                    <Percent className="w-3.5 h-3.5 inline mr-1" /> Percentual
-                                </button>
-                                <button
-                                    onClick={() => setAdjustMode('index')}
-                                    className={`px-3 py-1.5 rounded-lg text-xs font-black uppercase tracking-wider ${adjustMode === 'index' ? 'bg-blue-600 text-white' : 'bg-white text-gray-500 border border-gray-200'}`}
-                                >
-                                    <TrendingUp className="w-3.5 h-3.5 inline mr-1" /> Índice (INCC/IPCA...)
-                                </button>
-                            </div>
-
-                            {adjustMode === 'percent' ? (
-                                <div className="flex items-center gap-2">
-                                    <input
-                                        type="number" step="0.01" placeholder="Ex: 5 ou -3"
-                                        value={percent} onChange={e => setPercent(e.target.value)}
-                                        className="px-3 h-9 border border-gray-300 rounded-[6px] text-sm font-bold outline-none focus:border-blue-400 w-40 bg-white enabled:hover:border-gray-400"
-                                    />
-                                    <span className="text-xs text-gray-400 font-medium">% sobre o preço de cada unidade nesta versão</span>
-                                </div>
-                            ) : (
-                                <div className="flex flex-wrap items-center gap-2">
-                                    <select value={indexName} onChange={e => setIndexName(e.target.value as IndexName)}
-                                        className="px-3 h-9 border border-gray-300 rounded-[6px] text-sm font-bold outline-none focus:border-blue-400 bg-white enabled:hover:border-gray-400">
-                                        {INDEX_NAMES.map(n => <option key={n} value={n}>{n}</option>)}
-                                    </select>
-                                    <input type="month" value={baseMonth} onChange={e => setBaseMonth(e.target.value)}
-                                        className="px-3 h-9 border border-gray-300 rounded-[6px] text-sm font-bold outline-none focus:border-blue-400 bg-white enabled:hover:border-gray-400" />
-                                    <span className="text-xs text-gray-400 font-medium">até</span>
-                                    <input type="month" value={targetMonth} onChange={e => setTargetMonth(e.target.value)}
-                                        className="px-3 h-9 border border-gray-300 rounded-[6px] text-sm font-bold outline-none focus:border-blue-400 bg-white enabled:hover:border-gray-400" />
-                                </div>
-                            )}
-
-                            <button
-                                onClick={handleApplyAdjustment}
-                                disabled={applyingAdjustment}
-                                className="px-4 py-2 bg-gray-900 hover:bg-gray-800 disabled:opacity-50 text-white rounded-xl font-black text-xs uppercase tracking-wider flex items-center gap-2"
-                            >
-                                {applyingAdjustment ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : null}
-                                Aplicar reajuste em massa
                             </button>
                         </div>
                     )}

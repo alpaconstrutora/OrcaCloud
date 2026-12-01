@@ -168,6 +168,8 @@ export interface VersaoPublicada {
 export const CHAVES_INTERNAS_DO_ESTUDO = [
     'premise_notes', 'recommendation', 'recommendation_notes', 'recommended_by', 'recommended_at',
     'hurdle_irr_spread', 'hurdle_margin_percent', 'hurdle_max_exposure', 'recommendation_snapshot', 'recommended_by_user_id',
+    // Parecer da IA sobre a Auditoria (aplicar_20271201900000): fala de riscos e travas internas.
+    'auditoria_ia',
 ] as const;
 
 /** Os campos de cada lista que o relatório e o painel usam — o resto (notas, fonte, responsável,

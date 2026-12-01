@@ -73,5 +73,5 @@ export function useAuditoriaDoImovib(study: ImovibStudy | null) {
         [study, math, listas],
     );
     const recarregar = useCallback(() => setN(x => x + 1), []);
-    return { achados, carregando, recarregar };
+    return { achados, carregando, recarregar, math };
 }

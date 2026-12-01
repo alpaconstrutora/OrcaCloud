@@ -27,7 +27,7 @@ vi.mock('../../components/ImovibAcompanhamentoTab', nada);
 vi.mock('../../components/ImovibCongelarVersao', nada);
 vi.mock('../../hooks/useToast', () => ({ useToast: () => ({ showToast: vi.fn() }) }));
 // A auditoria lê do banco (comparáveis, riscos, Comercial…): aqui o detalhe só precisa da aba existir.
-vi.mock('../../hooks/useAuditoriaDoImovib', () => ({ useAuditoriaDoImovib: () => ({ achados: [], carregando: false, recarregar: () => undefined }) }));
+vi.mock('../../hooks/useAuditoriaDoImovib', () => ({ useAuditoriaDoImovib: () => ({ achados: [], carregando: false, recarregar: () => undefined, math: null }) }));
 vi.mock('../../components/ImovibPreferenciasSheet', () => ({ default: ({ open }: { open: boolean }) => (open ? <div>painel de preferências</div> : null) }));
 
 const svc = vi.hoisted(() => ({ estudo: null as null | Record<string, unknown>, depois: null as null | Record<string, unknown>, salvar: vi.fn(), descartar: vi.fn(), carregou: 0 }));

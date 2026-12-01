@@ -709,6 +709,8 @@ export interface ImovibStudy {
     recommended_by_user_id?: string | null;
     /** Os indicadores que embasaram o parecer: VGV, VPL, TIR, margem, exposição. */
     recommendation_snapshot?: { vgv: number; vpl: number; tirAnual: number | null; margemLiquidaPct: number | null; exposicaoMaxima: number } | null;
+    /** Último parecer da IA sobre a Auditoria (Edge imovib-auditoria-ia, aplicar_20271201900000). Interno: não vai ao investidor. */
+    auditoria_ia?: import('../utils/imovibParecerIa').ParecerDaIa | null;
     /** Mínimos dos critérios do parecer; vazio = padrão do sistema (exposição: sem critério). */
     hurdle_irr_spread?: number | null;
     hurdle_margin_percent?: number | null;

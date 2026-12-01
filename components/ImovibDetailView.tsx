@@ -16,6 +16,7 @@ import ImovibVersoesTab from './ImovibVersoesTab';
 import ImovibAcompanhamentoTab from './ImovibAcompanhamentoTab';
 import ImovibComiteTab from './ImovibComiteTab';
 import ImovibAuditoriaTab from './ImovibAuditoriaTab';
+import ImovibParecerDaIaCard from './ImovibParecerDaIaCard';
 import { useAuditoriaDoImovib } from '../hooks/useAuditoriaDoImovib';
 import { contagemDaAuditoria } from '../utils/imovibAuditoria';
 import ImovibCongelarVersao from './ImovibCongelarVersao';
@@ -329,7 +330,11 @@ const ImovibDetailView: React.FC<ImovibDetailViewProps> = ({ studyId, onBack }) 
                     )}
                     {activeTab === 'auditoria' && (
                         <ErrorBoundary>
-                            <ImovibAuditoriaTab achados={auditoria.achados} carregando={auditoria.carregando} onRecarregar={auditoria.recarregar} onIrPara={irPara} />
+                            <div className="space-y-3">
+                                {/* Entrega 2: parecer da IA ACIMA da fila (§6.14) */}
+                                <ImovibParecerDaIaCard study={study} math={auditoria.math} achados={auditoria.achados} onGerado={() => void loadStudyDetails(false)} />
+                                <ImovibAuditoriaTab achados={auditoria.achados} carregando={auditoria.carregando} onRecarregar={auditoria.recarregar} onIrPara={irPara} />
+                            </div>
                         </ErrorBoundary>
                     )}
                     {activeTab === 'premises' && (

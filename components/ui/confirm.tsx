@@ -32,6 +32,11 @@ export function useConfirm(): ConfirmFn {
   return ctx;
 }
 
+/** Como useConfirm, mas null sem <ConfirmProvider> (tela montada sozinha em teste): quem usa decide o que fazer. */
+export function useConfirmOuNulo(): ConfirmFn | null {
+  return React.useContext(ConfirmContext);
+}
+
 const variantStyles: Record<ConfirmVariant, { icon: React.ReactNode; ring: string; button: string }> = {
   danger: {
     icon: <Trash2 className="w-5 h-5" />,

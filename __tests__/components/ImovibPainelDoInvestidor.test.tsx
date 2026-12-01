@@ -50,8 +50,9 @@ describe('painel de viabilidade do investidor', () => {
         render(<ImovibPainelDoInvestidor versaoPublicada={v} study={v.study} cenarios={v.cenarios} accent="portal" />);
         const kpis = screen.getByRole('region', { name: 'Indicadores da versão' });
         const vplDaVersao = brl(resultadosDoEstudo(v.study).vpl);
-        const simulacao = screen.getByRole('region', { name: 'Simulação' });
-        expect(within(simulacao).getByText('Simulação — não altera a versão publicada')).toBeTruthy();
+        // 30/11/2026: "Simulação" virou "E se…" (perto dos cenários), e ainda diz que não altera a versão.
+        const simulacao = screen.getByRole('region', { name: 'E se…' });
+        expect(within(simulacao).getByText(/Não altera a versão publicada\./)).toBeTruthy();
         fireEvent.change(within(simulacao).getByLabelText('Preço de venda'), { target: { value: '10' } });
         expect(within(kpis).getByText(vplDaVersao)).toBeTruthy();
         expect(within(simulacao).queryByText(vplDaVersao)).toBeNull();

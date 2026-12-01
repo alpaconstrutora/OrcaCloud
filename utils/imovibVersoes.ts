@@ -201,7 +201,8 @@ export function versaoPublicadaDoSnapshot(
         cenarios: so(cenarios, C.cenarios),
         relatorio: {
             comparaveis: so(relatorio?.comparaveis, C.comparaveis),
-            riscos: so(relatorio?.riscos, C.riscos),
+            // "Só uso interno" não vai ao investidor — o mesmo filtro de fn_investor_portal_get_versao.
+            riscos: so(relatorio?.riscos?.filter(r => !r.so_interno), C.riscos),
             dueDiligence: so(relatorio?.dueDiligence, C.dueDiligence),
             socios: so(relatorio?.socios, C.socios),
         },

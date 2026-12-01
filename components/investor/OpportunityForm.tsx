@@ -12,6 +12,8 @@ import { speService, type SpeEntity } from '../../services/speService';
 import { ImovibStudy } from '../../types';
 import type { ImovibStudyVersion } from '../../utils/imovibVersoes';
 import Button from '../ui/Button';
+import { useConfirmOuNulo } from '../ui/confirm';
+import { avisoDeRetornoAbaixoDaTaxa } from '../../utils/oportunidadeNumerosDaVersao';
 import MoneyCentsInput from '../ui/MoneyCentsInput';
 import CampoDaCapa from './CampoDaCapa';
 import { lerMidiasDaCapa, primeiraImagem, tipoPelaUrl, type MidiaDaCapa } from '../../utils/capaDaOportunidade';
@@ -67,6 +69,14 @@ const OpportunityForm: React.FC<Props> = ({ initial, organizationId, onSave, onC
     const [versoes, setVersoes] = React.useState<ImovibStudyVersion[] | null>(null);
     const [erroDasVersoes, setErroDasVersoes] = React.useState<string | null>(null);
     const [voltouParaRascunho, setVoltouParaRascunho] = React.useState(false);
+    const confirmar = useConfirmOuNulo();
+    // 30/11/2026: publicar versão com VPL negativo avisa e deixa publicar.
+    const alternarPublicacao = async () => {
+        const aviso = form.is_published ? null : avisoDeRetornoAbaixoDaTaxa(versoes?.find(v => v.id === form.imovib_version_id)?.results);
+        if (aviso && confirmar && !(await confirmar({ title: 'Publicar com retorno abaixo da taxa mínima?', message: aviso, variant: 'warning', confirmLabel: 'Publicar mesmo assim' }))) return;
+        set('is_published', !form.is_published);
+        setVoltouParaRascunho(false);
+    };
     React.useEffect(() => {
         if (!form.imovib_study_id) { setVersoes(null); return; }
         let vivo = true;
@@ -353,7 +363,7 @@ const OpportunityForm: React.FC<Props> = ({ initial, organizationId, onSave, onC
                         <span title={!form.is_published && motivoSemVersao ? motivoSemVersao : undefined}>
                         <button
                             type="button"
-                            onClick={() => { set('is_published', !form.is_published); setVoltouParaRascunho(false); }}
+                            onClick={() => void alternarPublicacao()}
                             disabled={!form.is_published && !!motivoSemVersao}
                             className={`flex items-center gap-2 px-4 py-2 rounded-xl text-sm font-bold transition-all disabled:opacity-50 disabled:cursor-not-allowed ${form.is_published
                                 ? 'bg-emerald-100 text-emerald-700 hover:bg-emerald-200'

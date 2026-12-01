@@ -20,6 +20,8 @@ interface Props {
     opportunities: InvestorOpportunity[];
     investorProfile?: Investor | null;
     portalToken?: string;
+    /** Abre a aba Simulador do portal nesta oportunidade ("Simular meu aporte" na Viabilidade). */
+    onSimularAporte?: (opportunityId: string) => void;
 }
 
 const STATUS_TONE: Record<OpportunityStatus, PillTone> = {
@@ -48,7 +50,7 @@ function camposDaLinha(o: OportunidadeNaVitrine): { rotulo: string; valor: strin
     return campos.filter((c): c is [string, string] => c[1] != null).map(([rotulo, valor]) => ({ rotulo, valor }));
 }
 
-const PortalOpportunities: React.FC<Props> = ({ opportunities: recebidas, investorProfile, portalToken }) => {
+const PortalOpportunities: React.FC<Props> = ({ opportunities: recebidas, investorProfile, portalToken, onSimularAporte }) => {
     // Todos os números: os da versão do Imovib (utils/oportunidadeNumerosDaVersao.ts, naVitrine).
     const opportunities = React.useMemo(() => recebidas.map(naVitrine), [recebidas]);
     const [expanded, setExpanded] = React.useState<string | null>(null);
@@ -107,6 +109,7 @@ const PortalOpportunities: React.FC<Props> = ({ opportunities: recebidas, invest
                 aba={aberta.aba}
                 onAba={aba => setAberta(a => (a ? { ...a, aba } : a))}
                 onVoltar={voltarParaALista}
+                onSimularAporte={onSimularAporte && aberta.opp.id ? () => onSimularAporte(aberta.opp.id!) : undefined}
             />
         );
     }

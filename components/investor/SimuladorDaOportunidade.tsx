@@ -13,9 +13,13 @@ import type { InvestorOpportunity } from '../../services/investorPortalService';
 export const oportunidadesSimulaveis = (opps: InvestorOpportunity[]) =>
     opps.filter(o => o.is_published !== false).map(o => naVitrine(o)).filter(o => podeSimular(o));
 
-const SimuladorDaOportunidade: React.FC<{ opportunities: InvestorOpportunity[] }> = ({ opportunities }) => {
+const SimuladorDaOportunidade: React.FC<{
+    opportunities: InvestorOpportunity[];
+    /** "Simular meu aporte" na Viabilidade (30/11/2026): abre já nesta oportunidade. */
+    inicial?: string;
+}> = ({ opportunities, inicial }) => {
     const simulaveis = React.useMemo(() => oportunidadesSimulaveis(opportunities), [opportunities]);
-    const [id, setId] = React.useState<string | undefined>(simulaveis[0]?.id);
+    const [id, setId] = React.useState<string | undefined>(inicial ?? simulaveis[0]?.id);
     const escolhida = simulaveis.find(o => o.id === id) ?? simulaveis[0];
 
     if (!escolhida) {

@@ -12,19 +12,19 @@
  *   gestor: `accent="indigo"` (padrão) segue o guia do app; `accent="portal"` é o do link.
  */
 import React from 'react';
-import { Download, Loader2, RotateCcw } from 'lucide-react';
+import { Calculator, Download, Loader2, RotateCcw } from 'lucide-react';
 import type { ImovibStudy, ImovibScenario } from '../../../types';
 import { useImovibMath } from '../../../hooks/useImovibMath';
 import { calcularIndicadores, textoDoPayback } from '../../../utils/imovibIndicadores';
 import { IMOVIB_DEFAULTS } from '../../../constants/imovibDefaults';
 import { estudoComPrazoDoPortal, UNIDADE_DA_VARIAVEL_POR_EXTENSO } from '../../../utils/imovibVariacoes';
 import { margemDeSeguranca, type MargemDeSeguranca } from '../../../utils/imovibSensibilidade';
-import { indicadoresDoEstudo, graficosDoEstudo } from '../../../utils/imovibCalculoDaVersao';
+import { indicadoresDoEstudo, graficosDoEstudo, type IndicadoresDoPainel } from '../../../utils/imovibCalculoDaVersao';
 import { dadosDoRelatorioDaVersao, snapshotDaVersaoPublicada, type VersaoPublicada } from '../../../utils/imovibVersoes';
 import { nomeDeArquivo } from '../../../utils/nomeDeArquivo';
 import { linhaDaVersao } from '../../../utils/imovibRelatorio';
 import {
-    GraficoCurvaS, GraficoComposicaoDoCapital, GraficoCenarios, GraficoTornado, GraficoVendasPorMes, LinhaDoTempoDosMarcos,
+    GraficoCurvaS, GraficoComposicaoDoCapital, GraficoCenarios, GraficoTornado, GraficoVendasPorMes, LinhaDoTempoDosMarcos, escalaPelaLinha,
 } from '../../ImovibGraficos';
 import { SERIE_PRINCIPAL } from '../../analysis/chartKit';
 import { P, VIDRO, FundoDeVidro } from '../../portal/PortalKit';
@@ -84,7 +84,7 @@ function useTelaEstreita(): boolean {
 }
 
 /**
- * Tabela simples do cartão "Premissas, orçamento e fluxo" (plano 2026-11-29-portal-investidor-premissas-orcamento-fluxo,
+ * Tabela simples do detalhamento "Orçamento, fluxo anual e premissas" (plano 2026-11-29-portal-investidor-premissas-orcamento-fluxo,
  * item 3): os números congelados na versão, sem caixa alta, valores à direita.
  */
 const TabelaDaVersao: React.FC<{ accent: Accent; rotulo: string; colunas: string[]; linhas: (string | number)[][]; total?: (string | number)[] }> = ({ accent, rotulo, colunas, linhas, total }) => {
@@ -193,6 +193,8 @@ interface Props {
      * item 19 do plano 2026-11-28-portal-investidor-captacao.
      */
     vazioVisivel?: boolean;
+    /** Só o investidor (link): "Simular meu aporte" no resumo abre a aba Simulador do portal nesta oportunidade. */
+    onSimularAporte?: () => void;
 }
 
 const NOME_DA_MARGEM: Record<string, string> = { preco: 'o preço de venda', custo_obra: 'o custo da obra' };
@@ -209,7 +211,60 @@ export function fraseDaMargem(m: MargemDeSeguranca | null): string | null {
         : `Mesmo com ${nome} ${num(m.choque, 0)}% ${comparativo}, o projeto ainda rende acima da taxa mínima.`;
 }
 
-const ImovibPainelDoInvestidor: React.FC<Props> = ({ versaoPublicada, study, cenarios, accent = 'indigo', aviso, semTitulo = false, vazioVisivel = true }) => {
+/** Tom da régua de cada indicador: o texto diz acima/abaixo; a cor só reforça (nunca é o único sinal). */
+type Tom = 'bom' | 'atencao' | 'neutro';
+const COR_DO_TOM: Record<Tom, string> = { bom: 'text-emerald-700', atencao: 'text-amber-700', neutro: '' };
+
+/** Faixa usual da margem líquida da incorporação sobre o VGV (decisão do usuário, 30/11/2026). */
+export const FAIXA_DA_MARGEM = { min: 15, max: 25 } as const;
+
+export interface ReguaDoIndicador { tom: Tom; texto: string }
+
+/**
+ * A régua de cada indicador do investidor (avaliação da Viabilidade, 30/11/2026): o número sozinho não diz se é bom.
+ * VPL e TIR contra a taxa mínima; margem contra a faixa usual de 15% a 25%; payback "mês X de Y".
+ * `meses` = duração do fluxo (meses da curva de caixa).
+ */
+export function reguaDosIndicadores(ind: IndicadoresDoPainel, meses: number): { vpl: ReguaDoIndicador; tir: ReguaDoIndicador; margem: ReguaDoIndicador; payback: string } {
+    const taxa = `${num(ind.tma)}% a.a.`;
+    const vpl: ReguaDoIndicador = ind.vpl >= 0
+        ? { tom: 'bom', texto: `quanto rende acima da taxa mínima de ${taxa}, em valor de hoje` }
+        : { tom: 'atencao', texto: `quanto falta para render a taxa mínima de ${taxa}, em valor de hoje` };
+    const tirOk = ind.tirAnual != null && Number.isFinite(ind.tirAnual);
+    const tirR: ReguaDoIndicador = !tirOk
+        ? { tom: 'atencao', texto: 'o caixa não volta ao positivo' }
+        : ind.tirAnual! >= ind.tma
+            ? { tom: 'bom', texto: `acima da taxa mínima de ${taxa}` }
+            : { tom: 'atencao', texto: `abaixo da taxa mínima de ${taxa}` };
+    const faixa = `${FAIXA_DA_MARGEM.min}% a ${FAIXA_DA_MARGEM.max}%`;
+    const m = ind.margemLiquidaPct;
+    const margem: ReguaDoIndicador = m == null
+        ? { tom: 'neutro', texto: 'sobre o VGV' }
+        : m < FAIXA_DA_MARGEM.min
+            ? { tom: 'atencao', texto: `abaixo da faixa usual da incorporação (${faixa} do VGV)` }
+            : m <= FAIXA_DA_MARGEM.max
+                ? { tom: 'bom', texto: `na faixa usual da incorporação (${faixa} do VGV)` }
+                : { tom: 'bom', texto: `acima da faixa usual da incorporação (${faixa} do VGV)` };
+    const payback = /^Mês \d+$/.test(ind.payback) && meses > 0 ? `${ind.payback} de ${meses}` : ind.payback;
+    return { vpl, tir: tirR, margem, payback };
+}
+
+/**
+ * A frase do resumo, no topo: o que um investidor quer saber antes dos gráficos — quanto rende frente à taxa mínima,
+ * a margem e quando o capital volta. Neutra: diz "abaixo" quando é abaixo; a decisão é dele.
+ */
+export function fraseDaDecisao(ind: IndicadoresDoPainel, meses: number): string {
+    if (ind.tirAnual == null || !Number.isFinite(ind.tirAnual)) {
+        return 'Nesta versão do estudo, o caixa do projeto não volta ao positivo: não há retorno a calcular.';
+    }
+    const lado = ind.tirAnual >= ind.tma ? 'acima' : 'abaixo';
+    const margem = ind.margemLiquidaPct == null ? '' : `, com margem líquida de ${num(ind.margemLiquidaPct)}% sobre o VGV`;
+    const mes = /^Mês (\d+)$/.exec(ind.payback)?.[1];
+    const volta = ind.semExposicao ? ' e o caixa não fica negativo' : mes ? ` e o capital investido volta no mês ${mes} de ${meses}` : '';
+    return `Nesta versão do estudo, o projeto rende ${num(ind.tirAnual)}% a.a., ${lado} da taxa mínima de ${num(ind.tma)}% a.a.${margem}${volta}.`;
+}
+
+const ImovibPainelDoInvestidor: React.FC<Props> = ({ versaoPublicada, study, cenarios, accent = 'indigo', aviso, semTitulo = false, vazioVisivel = true, onSimularAporte }) => {
     const a = ACCENTS[accent];
     const estreita = useTelaEstreita();
     const tma = study.discount_rate ?? IMOVIB_DEFAULTS.discount_rate;
@@ -219,10 +274,6 @@ const ImovibPainelDoInvestidor: React.FC<Props> = ({ versaoPublicada, study, cen
     const ind = React.useMemo(() => congelado?.indicadores ?? indicadoresDoEstudo(study), [congelado, study]);
     const g = React.useMemo(() => congelado?.graficos ?? graficosDoEstudo(study, cenarios), [congelado, study, cenarios]);
     const { tornado: barras, cenarios: linhasDosCenarios, marcos, vendas, capital: fatias } = g;
-    // Item 33 do plano da captação: premissas, orçamento por etapa e fluxo anual — só da versão publicada (congelados).
-    const premissas = congelado?.secoes.find(s => s.id === 'premissas') ?? null;
-    const orcamento = congelado?.graficos.orcamento ?? [];
-    const fluxoDoAno = congelado?.graficos.fluxoAnual ?? [];
 
     // Simulação: à parte da versão.
     const [custo, setCusto] = React.useState(0);
@@ -240,21 +291,36 @@ const ImovibPainelDoInvestidor: React.FC<Props> = ({ versaoPublicada, study, cen
     const mostraCenarios = cenarios.length > 0 || vazioVisivel;
 
 
-    const principais = [
-        { rotulo: 'VPL', valor: brl(ind.vpl), apoio: accent === 'portal' ? `quanto rende acima da taxa mínima de ${num(ind.tma)}% a.a., em valor de hoje` : `a ${num(ind.tma)}% a.a. (taxa mínima)` },
-        { rotulo: 'TIR', valor: tir(ind.tirAnual), apoio: 'do capital investido' },
-        { rotulo: 'Margem líquida', valor: ind.margemLiquidaPct == null ? '—' : `${num(ind.margemLiquidaPct)}%`, apoio: 'sobre o VGV' },
+    const meses = g.curvaS.length;
+    const regua = reguaDosIndicadores(ind, meses);
+    const portal = accent === 'portal';
+    // A barra do mês do repasse achatava as outras (30/11/2026): no portal, a escala segue a linha e o cartão diz o corte.
+    const cortados = portal ? escalaPelaLinha(g.curvaS).cortados : [];
+    // Sensibilidade: só as 4 premissas que mais mexem no VPL (as barras já vêm da maior para a menor).
+    const barrasPrincipais = portal ? barras.slice(0, 4) : barras;
+
+    const principais: { rotulo: string; valor: string; apoio: string; tom: Tom }[] = [
+        portal
+            ? { rotulo: 'VPL', valor: brl(ind.vpl), apoio: regua.vpl.texto, tom: regua.vpl.tom }
+            : { rotulo: 'VPL', valor: brl(ind.vpl), apoio: `a ${num(ind.tma)}% a.a. (taxa mínima)`, tom: 'neutro' },
+        portal
+            ? { rotulo: 'TIR', valor: tir(ind.tirAnual), apoio: regua.tir.texto, tom: regua.tir.tom }
+            : { rotulo: 'TIR', valor: tir(ind.tirAnual), apoio: 'do capital investido', tom: 'neutro' },
+        portal
+            ? { rotulo: 'Margem líquida', valor: ind.margemLiquidaPct == null ? '—' : `${num(ind.margemLiquidaPct)}%`, apoio: regua.margem.texto, tom: regua.margem.tom }
+            : { rotulo: 'Margem líquida', valor: ind.margemLiquidaPct == null ? '—' : `${num(ind.margemLiquidaPct)}%`, apoio: 'sobre o VGV', tom: 'neutro' },
         {
             // Item 13 do plano 2026-11-28: "exposição máxima" é jargão para quem vai aportar.
-            rotulo: accent === 'portal' ? 'Capital máximo aplicado' : 'Exposição máxima',
+            rotulo: portal ? 'Capital máximo aplicado' : 'Exposição máxima',
             valor: brl(ind.exposicaoMaxima),
-            apoio: ind.semExposicao ? 'o caixa não fica negativo' : ind.mesDaExposicaoMaxima ? `${accent === 'portal' ? 'o máximo que o projeto exige, ' : ''}no mês ${ind.mesDaExposicaoMaxima}` : '',
+            apoio: ind.semExposicao ? 'o caixa não fica negativo' : ind.mesDaExposicaoMaxima ? `${portal ? 'o máximo que o projeto exige, ' : ''}no mês ${ind.mesDaExposicaoMaxima}` : '',
+            tom: 'neutro',
         },
     ];
     const apoio = [
         { rotulo: 'VGV', valor: brl(ind.vgv) },
         { rotulo: 'Lucro líquido', valor: brl(ind.lucroLiquido) },
-        { rotulo: 'Payback', valor: ind.payback },
+        { rotulo: 'Payback', valor: portal ? regua.payback : ind.payback },
         { rotulo: 'Múltiplo do capital', valor: ind.multiplo == null ? '—' : `${num(ind.multiplo)}x` },
     ];
 
@@ -269,6 +335,8 @@ const ImovibPainelDoInvestidor: React.FC<Props> = ({ versaoPublicada, study, cen
         </label>
     );
 
+    // Ordem (avaliação de 30/11/2026, do ponto de vista de quem decide se aporta): resumo e indicadores com régua →
+    // cronograma → caixa e capital → cenários, sensibilidade e "E se…". Riscos e evidências vêm depois, no detalhe.
     return (
         <div className="relative isolate space-y-5">
             {a.fundo && <FundoDeVidro />}
@@ -278,7 +346,7 @@ const ImovibPainelDoInvestidor: React.FC<Props> = ({ versaoPublicada, study, cen
                     <div className="min-w-0">
                         <h3 className={`text-xl font-semibold tracking-tight ${a.titulo}`}>Viabilidade do empreendimento</h3>
                         <p className={`text-sm mt-1 ${a.secundario}`}>
-                            {versaoPublicada ? linhaDaVersao(versaoPublicada.versao, accent === 'portal' ? 'investidor' : 'interna') : 'Estudo atual (sem versão publicada)'}
+                            {versaoPublicada ? linhaDaVersao(versaoPublicada.versao, portal ? 'investidor' : 'interna') : 'Estudo atual (sem versão publicada)'}
                         </p>
                     </div>
                     {versaoPublicada && <BotaoDoRelatorio versaoPublicada={versaoPublicada} accent={accent} />}
@@ -287,13 +355,27 @@ const ImovibPainelDoInvestidor: React.FC<Props> = ({ versaoPublicada, study, cen
             {aviso}
 
             <section aria-label="Indicadores da versão" className="space-y-3">
+                {portal && (
+                    <div style={atrasoDe(40)} className={`${a.card} ${a.assenta} px-5 py-4 flex flex-wrap items-center justify-between gap-x-6 gap-y-3`}>
+                        <div className="min-w-0 max-w-3xl">
+                            <h4 className={`text-[15px] font-semibold tracking-tight ${a.titulo}`}>Resumo</h4>
+                            <p className={`mt-1 text-[15px] leading-relaxed ${a.texto}`}>{fraseDaDecisao(ind, meses)}</p>
+                        </div>
+                        {onSimularAporte && (
+                            <button type="button" onClick={onSimularAporte}
+                                className={`shrink-0 inline-flex items-center gap-2 h-10 px-4 rounded-[10px] border border-black/10 bg-white/80 hover:bg-white text-sm font-semibold shadow-sm transition-colors focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-black/10 ${a.texto}`}>
+                                <Calculator className="w-4 h-4" /> Simular meu aporte
+                            </button>
+                        )}
+                    </div>
+                )}
                 {/* Uma coluna no celular: "R$ 13.272.583" em duas colunas de 390 px cortava. */}
                 <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
                     {principais.map((k, i) => (
                         <div key={k.rotulo} style={atrasoDe(60 + i * 50)} className={`${a.card} ${a.interativo} ${a.foco} px-5 py-4 min-w-0`}>
                             <p className={`text-[13px] ${a.secundario}`}>{k.rotulo}</p>
                             <p className={`mt-1 text-2xl leading-tight font-bold tracking-tight tabular-nums whitespace-nowrap ${a.texto}`}>{k.valor}</p>
-                            {k.apoio && <p className={`mt-1 text-[12px] ${a.secundario}`}>{k.apoio}</p>}
+                            {k.apoio && <p className={`mt-1 text-[12px] ${k.tom === 'neutro' ? a.secundario : `font-medium ${COR_DO_TOM[k.tom]}`}`}>{k.apoio}</p>}
                         </div>
                     ))}
                 </div>
@@ -307,34 +389,7 @@ const ImovibPainelDoInvestidor: React.FC<Props> = ({ versaoPublicada, study, cen
                 </div>
             </section>
 
-            <div className="grid grid-cols-1 lg:grid-cols-3 gap-4">
-                <Cartao accent={accent} atraso={300} titulo="Caixa e exposição" subtitulo="Caixa do mês e acumulado do acionista, sem desconto" className="lg:col-span-2">
-                    <GraficoCurvaS dados={g.curvaS} rotuloBarra="Caixa do mês" rotuloLinha="Acumulado" larguraDoEixo={84} className="h-72 w-full" />
-                </Cartao>
-                <Cartao accent={accent} atraso={340} titulo="De onde vem o dinheiro" subtitulo={accent === 'portal' ? 'Quanto vem de cada fonte de capital' : 'Composição do capital calculada pelo motor'}>
-                    {fatias.length ? <GraficoComposicaoDoCapital fatias={fatias} cores={a.capital} className="h-72" /> : <p className={`text-sm ${a.secundario}`}>Sem capital a mostrar.</p>}
-                </Cartao>
-            </div>
-
-            <div className={`grid grid-cols-1 gap-4 ${mostraCenarios ? 'lg:grid-cols-2' : ''}`}>
-                {mostraCenarios && (
-                    <Cartao accent={accent} atraso={360} titulo="Cenários" subtitulo={cenarios.length ? 'VPL do estudo e de cada cenário avaliado' : versaoPublicada ? 'Nenhum cenário salvo nesta versão' : 'Nenhum cenário salvo no estudo'}>
-                        <GraficoCenarios linhas={linhasDosCenarios} corPrincipal={a.serie} larguraDosRotulos={estreita ? 84 : 140} className="h-56" />
-                    </Cartao>
-                )}
-                <Cartao accent={accent} atraso={380} titulo="Sensibilidade do VPL" subtitulo="Quanto cada premissa move o VPL, para cima e para baixo">
-                    {barras.length && barras[0].base != null && Number.isFinite(barras[0].base)
-                        ? <GraficoTornado barras={barras} metrica="vpl" choques={g.choques} unidades={accent === 'portal' ? UNIDADE_DA_VARIAVEL_POR_EXTENSO : undefined} comLegenda larguraDosRotulos={estreita ? 120 : 200} eixoCompacto={estreita} className="h-[300px]" />
-                        : <p className={`text-sm ${a.secundario}`}>Sem dados para calcular.</p>}
-                    {margens.length > 0 && (
-                        <ul aria-label="Margem de segurança" className={`mt-3 space-y-1 text-[13px] ${a.texto}`}>
-                            {margens.map(t => <li key={t}>{t}</li>)}
-                        </ul>
-                    )}
-                </Cartao>
-            </div>
-
-            <Cartao accent={accent} atraso={400} titulo="Cronograma e vendas" subtitulo="Obra, vendas e marcos; VGV vendido por mês e estoque que resta">
+            <Cartao accent={accent} atraso={300} titulo="Cronograma e vendas" subtitulo="Obra, vendas e marcos; VGV vendido por mês e estoque que resta">
                 <div className="space-y-5">
                     {estreita ? (
                         <ol aria-label="Marcos" className="space-y-1.5">
@@ -352,11 +407,47 @@ const ImovibPainelDoInvestidor: React.FC<Props> = ({ versaoPublicada, study, cen
                 </div>
             </Cartao>
 
-            <section aria-label="Simulação" style={atrasoDe(420)} className={`${a.card} ${a.assenta} p-5`}>
+            <div className="grid grid-cols-1 lg:grid-cols-3 gap-4">
+                <Cartao accent={accent} atraso={340} titulo={portal ? 'Caixa do projeto' : 'Caixa e exposição'}
+                    subtitulo={portal ? 'Quanto entra e sai em cada mês (barras) e o saldo acumulado (linha). Abaixo de zero é o capital aplicado.' : 'Caixa do mês e acumulado do acionista, sem desconto'}
+                    className="lg:col-span-2">
+                    <GraficoCurvaS dados={g.curvaS} rotuloBarra={portal ? 'Entra e sai no mês' : 'Caixa do mês'} rotuloLinha={portal ? 'Saldo acumulado' : 'Acumulado'}
+                        larguraDoEixo={84} pelaLinha={portal} className="h-72 w-full" />
+                    {cortados.length > 0 && (
+                        <p className={`mt-2 text-[12px] ${a.secundario}`}>
+                            {cortados.map(c => `${c.name}: ${brl(c.net)}`).join(' · ')} — {cortados.length === 1 ? 'a barra passa' : 'as barras passam'} da escala, para os outros meses ficarem legíveis.
+                        </p>
+                    )}
+                </Cartao>
+                <Cartao accent={accent} atraso={360} titulo="De onde vem o dinheiro" subtitulo={portal ? 'Quanto vem de cada fonte de capital' : 'Composição do capital calculada pelo motor'}>
+                    {fatias.length ? <GraficoComposicaoDoCapital fatias={fatias} cores={a.capital} className="h-72" /> : <p className={`text-sm ${a.secundario}`}>Sem capital a mostrar.</p>}
+                </Cartao>
+            </div>
+
+            <div className={`grid grid-cols-1 gap-4 ${mostraCenarios ? 'lg:grid-cols-2' : ''}`}>
+                {mostraCenarios && (
+                    <Cartao accent={accent} atraso={380} titulo="Cenários" subtitulo={cenarios.length ? 'VPL do estudo e de cada cenário avaliado' : versaoPublicada ? 'Nenhum cenário salvo nesta versão' : 'Nenhum cenário salvo no estudo'}>
+                        <GraficoCenarios linhas={linhasDosCenarios} corPrincipal={a.serie} larguraDosRotulos={estreita ? 84 : 140} className="h-56" />
+                    </Cartao>
+                )}
+                <Cartao accent={accent} atraso={400} titulo={portal ? 'O que mais mexe no resultado' : 'Sensibilidade do VPL'}
+                    subtitulo={portal ? `As ${barrasPrincipais.length} premissas que mais movem o VPL, para cima e para baixo` : 'Quanto cada premissa move o VPL, para cima e para baixo'}>
+                    {barrasPrincipais.length && barrasPrincipais[0].base != null && Number.isFinite(barrasPrincipais[0].base)
+                        ? <GraficoTornado barras={barrasPrincipais} metrica="vpl" choques={g.choques} unidades={portal ? UNIDADE_DA_VARIAVEL_POR_EXTENSO : undefined} comLegenda larguraDosRotulos={estreita ? 120 : 200} eixoCompacto={estreita} className={portal ? 'h-[240px]' : 'h-[300px]'} />
+                        : <p className={`text-sm ${a.secundario}`}>Sem dados para calcular.</p>}
+                    {margens.length > 0 && (
+                        <ul aria-label="Margem de segurança" className={`mt-3 space-y-1 text-[13px] ${a.texto}`}>
+                            {margens.map(t => <li key={t}>{t}</li>)}
+                        </ul>
+                    )}
+                </Cartao>
+            </div>
+
+            <section aria-label="E se…" style={atrasoDe(420)} className={`${a.card} ${a.assenta} p-5`}>
                 <div className="flex flex-wrap items-start justify-between gap-3">
                     <div>
-                        <h4 className={`text-[15px] font-semibold tracking-tight ${a.titulo}`}>Simulação — não altera a versão publicada</h4>
-                        <p className={`text-[13px] mt-0.5 ${a.secundario}`}>Mova as premissas para ver o efeito nos números.</p>
+                        <h4 className={`text-[15px] font-semibold tracking-tight ${a.titulo}`}>E se…</h4>
+                        <p className={`text-[13px] mt-0.5 ${a.secundario}`}>Mova custo, preço e prazo para ver o efeito nos números. Não altera a versão publicada.</p>
                     </div>
                     {simulando && (
                         <button type="button" onClick={() => { setCusto(0); setPreco(0); setPrazo(0); }}
@@ -384,44 +475,59 @@ const ImovibPainelDoInvestidor: React.FC<Props> = ({ versaoPublicada, study, cen
                     ))}
                 </dl>
             </section>
-
-            {/* Por último, de propósito: o guia (§6.14) não põe nada abaixo de tabela. */}
-            {congelado && (orcamento.length > 0 || fluxoDoAno.length > 0 || (premissas?.tabelas.length ?? 0) > 0) && (
-                <section aria-label="Premissas, orçamento e fluxo" style={atrasoDe(440)} className={`${a.card} ${a.assenta} p-5 space-y-6`}>
-                    <div>
-                        <h4 className={`text-[15px] font-semibold tracking-tight ${a.titulo}`}>Premissas, orçamento e fluxo</h4>
-                        <p className={`text-[13px] mt-0.5 ${a.secundario}`}>Os números fechados nesta versão do estudo.</p>
-                    </div>
-                    {orcamento.length > 0 && (
-                        <div className="space-y-2">
-                            <h5 className={`text-sm font-semibold ${a.titulo}`}>Orçamento por etapa</h5>
-                            <TabelaDaVersao accent={accent} rotulo="Orçamento por etapa" colunas={['Etapa', 'Valor']}
-                                linhas={orcamento.map(e => [e.etapa, brl(e.valor)])}
-                                total={['Total', brl(orcamento.reduce((t, e) => t + e.valor, 0))]} />
-                        </div>
-                    )}
-                    {fluxoDoAno.length > 0 && (
-                        <div className="space-y-2">
-                            <h5 className={`text-sm font-semibold ${a.titulo}`}>Fluxo de caixa anual</h5>
-                            <p className={`text-[13px] ${a.secundario}`}>Caixa do acionista (depois da dívida), sem desconto.</p>
-                            <TabelaDaVersao accent={accent} rotulo="Fluxo de caixa anual" colunas={['Ano', 'Receitas', 'Custos', 'Caixa do ano', 'Acumulado no fim do ano']}
-                                linhas={fluxoDoAno.map(f => [f.name, brl(f.rev), brl(f.cost), brl(f.net), brl(f.acc)])} />
-                        </div>
-                    )}
-                    {premissas && premissas.tabelas.length > 0 && (
-                        <details>
-                            <summary className={`cursor-pointer w-fit text-sm font-medium ${a.texto}`}>Ver as premissas do estudo</summary>
-                            <div className="mt-3 space-y-2">
-                                {premissas.paragrafos.map(p => <p key={p} className={`text-[13px] ${a.secundario}`}>{p}</p>)}
-                                {premissas.tabelas.map((t, i) => (
-                                    <TabelaDaVersao key={i} accent={accent} rotulo={t.titulo ?? 'Premissas do estudo'} colunas={t.colunas} linhas={t.linhas} />
-                                ))}
-                            </div>
-                        </details>
-                    )}
-                </section>
-            )}
         </div>
+    );
+};
+
+/**
+ * Orçamento por etapa, fluxo de caixa anual e premissas da versão (item 33 do plano da captação) — os números fechados
+ * do estudo. Desde 30/11/2026 saiu do fim do painel para as "Evidências do estudo" (ListasDaVersao), recolhidas:
+ * é conferência, não decisão. Só versão publicada (números congelados); sem eles, nada.
+ */
+export const temDetalhamento = (calculo: VersaoPublicada['calculo']): boolean =>
+    !!calculo && ((calculo.graficos.orcamento?.length ?? 0) > 0 || (calculo.graficos.fluxoAnual?.length ?? 0) > 0
+        || (calculo.secoes.find(s => s.id === 'premissas')?.tabelas.length ?? 0) > 0);
+
+export const DetalhamentoDoEstudo: React.FC<{ calculo: VersaoPublicada['calculo']; accent?: Accent }> = ({ calculo, accent = 'portal' }) => {
+    const a = ACCENTS[accent];
+    const premissas = calculo?.secoes.find(s => s.id === 'premissas') ?? null;
+    const orcamento = calculo?.graficos.orcamento ?? [];
+    const fluxoDoAno = calculo?.graficos.fluxoAnual ?? [];
+    if (!temDetalhamento(calculo)) return null;
+    return (
+        <section aria-label="Premissas, orçamento e fluxo" className="space-y-6">
+            <div>
+                <h4 className={`text-[15px] font-semibold tracking-tight ${a.titulo}`}>Orçamento, fluxo anual e premissas</h4>
+                <p className={`text-[13px] mt-0.5 ${a.secundario}`}>Os números fechados nesta versão do estudo.</p>
+            </div>
+            {orcamento.length > 0 && (
+                <div className="space-y-2">
+                    <h5 className={`text-sm font-semibold ${a.titulo}`}>Orçamento por etapa</h5>
+                    <TabelaDaVersao accent={accent} rotulo="Orçamento por etapa" colunas={['Etapa', 'Valor']}
+                        linhas={orcamento.map(e => [e.etapa, brl(e.valor)])}
+                        total={['Total', brl(orcamento.reduce((t, e) => t + e.valor, 0))]} />
+                </div>
+            )}
+            {fluxoDoAno.length > 0 && (
+                <div className="space-y-2">
+                    <h5 className={`text-sm font-semibold ${a.titulo}`}>Fluxo de caixa anual</h5>
+                    <p className={`text-[13px] ${a.secundario}`}>Caixa do acionista (depois da dívida), sem desconto.</p>
+                    <TabelaDaVersao accent={accent} rotulo="Fluxo de caixa anual" colunas={['Ano', 'Receitas', 'Custos', 'Caixa do ano', 'Acumulado no fim do ano']}
+                        linhas={fluxoDoAno.map(f => [f.name, brl(f.rev), brl(f.cost), brl(f.net), brl(f.acc)])} />
+                </div>
+            )}
+            {premissas && premissas.tabelas.length > 0 && (
+                <details>
+                    <summary className={`cursor-pointer w-fit text-sm font-medium ${a.texto}`}>Ver as premissas do estudo</summary>
+                    <div className="mt-3 space-y-2">
+                        {premissas.paragrafos.map(p => <p key={p} className={`text-[13px] ${a.secundario}`}>{p}</p>)}
+                        {premissas.tabelas.map((t, i) => (
+                            <TabelaDaVersao key={i} accent={accent} rotulo={t.titulo ?? 'Premissas do estudo'} colunas={t.colunas} linhas={t.linhas} />
+                        ))}
+                    </div>
+                </details>
+            )}
+        </section>
     );
 };
 

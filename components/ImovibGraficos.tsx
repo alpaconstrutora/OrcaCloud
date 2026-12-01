@@ -72,13 +72,32 @@ const brl = (v: number) => new Intl.NumberFormat('pt-BR', { style: 'currency', c
 
 export interface PontoDaCurvaS { name: string; net: number; acc: number }
 
+/**
+ * Teto da escala pela LINHA do acumulado (portal do investidor, 30/11/2026): no Garden, o mês do repasse (+R$ 12,3 mi)
+ * era 4× a maior saída e achatava as barras dos outros meses. Acima do teto a barra é cortada — quem usa diz quais.
+ */
+export function escalaPelaLinha(dados: PontoDaCurvaS[]): { piso: number; teto: number; cortados: PontoDaCurvaS[] } {
+    const accs = dados.map(d => d.acc);
+    const piso = Math.min(0, ...accs, ...dados.map(d => d.net));
+    const alto = Math.max(0, ...accs);
+    // Arredonda a régua a um passo "redondo" (1, 2 ou 5 × 10^n): domínio fixo não arredonda sozinho.
+    const bruto = (alto - piso || 1) / 5;
+    const ordem = 10 ** Math.floor(Math.log10(bruto));
+    const passo = ([1, 2, 5, 10].find(m => m * ordem >= bruto) ?? 10) * ordem;
+    const teto = Math.ceil((alto + (alto - piso) * 0.08) / passo) * passo;
+    return { piso: Math.floor(piso / passo) * passo, teto, cortados: dados.filter(d => d.net > teto) };
+}
+
 export const GraficoCurvaS: React.FC<ComumDosGraficos & {
     dados: PontoDaCurvaS[];
     rotuloBarra?: string;
     rotuloLinha?: string;
     /** Largura do eixo dos valores (px). No PDF, mais larga para "-3,5 mi" não quebrar em duas linhas. */
     larguraDoEixo?: number;
-}> = ({ dados, rotuloBarra = 'Caixa Líquido no Mês', rotuloLinha = 'Exposição de Caixa (Acumulado)', larguraDoEixo, dimensao, animado = true, className = 'h-[400px] w-full' }) => {
+    /** Escala pela linha do acumulado (escalaPelaLinha): a barra fora da escala é cortada. */
+    pelaLinha?: boolean;
+}> = ({ dados, rotuloBarra = 'Caixa Líquido no Mês', rotuloLinha = 'Exposição de Caixa (Acumulado)', larguraDoEixo, pelaLinha = false, dimensao, animado = true, className = 'h-[400px] w-full' }) => {
+    const escala = pelaLinha ? escalaPelaLinha(dados) : null;
     const minimo = dados.reduce((m, d) => Math.min(m, d.acc), 0);
     const rotulo = `${rotuloLinha}: ${dados.length} períodos, de ${dados[0]?.name ?? ''} a ${dados[dados.length - 1]?.name ?? ''}; exposição máxima ${brl(Math.max(0, -minimo))}; acumulado no fim ${brl(dados[dados.length - 1]?.acc ?? 0)}.`;
     return (
@@ -87,7 +106,8 @@ export const GraficoCurvaS: React.FC<ComumDosGraficos & {
                 <CartesianGrid strokeDasharray="3 3" vertical={false} stroke="#E5E7EB" />
                 <XAxis dataKey="name" tick={{ fontSize: 11, fill: '#64748b', fontWeight: 600 }} tickLine={false} axisLine={false} minTickGap={30} />
                 {/* Régua compacta em pt-BR, como os outros gráficos ("-3,5 mi"); era "R$ -3.5 M" (17/11). */}
-                <YAxis tickFormatter={compactAxis} tick={{ fontSize: 11, fill: '#64748b', fontWeight: 600 }} tickLine={false} axisLine={false} width={larguraDoEixo} />
+                <YAxis tickFormatter={compactAxis} tick={{ fontSize: 11, fill: '#64748b', fontWeight: 600 }} tickLine={false} axisLine={false} width={larguraDoEixo}
+                    {...(escala ? { domain: [escala.piso, escala.teto], allowDataOverflow: true } : {})} />
                 <Tooltip
                     formatter={(value: unknown) => brl(Number(value))}
                     labelStyle={{ fontWeight: 800, color: '#0f172a' }}

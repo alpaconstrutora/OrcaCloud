@@ -25,7 +25,8 @@ import type { RealizadoDoInvestidor } from '../../../utils/acompanhamentoDoInves
 import { linhaDaVersao } from '../../../utils/imovibRelatorio';
 import { nomeParaOInvestidor } from '../../../utils/nomeParaOInvestidor';
 import { tipologiasDaVersao } from '../../../utils/tipologiasDaVersao';
-import ImovibPainelDoInvestidor, { BotaoDoRelatorio } from './ImovibPainelDoInvestidor';
+import ImovibPainelDoInvestidor, { BotaoDoRelatorio, DetalhamentoDoEstudo, temDetalhamento } from './ImovibPainelDoInvestidor';
+import { podeSimular } from '../InvestmentSimulator';
 import DataRoomPanel from '../DataRoomPanel';
 import ListasDaVersao from './ListasDaVersao';
 import PortalAcompanhamento from './PortalAcompanhamento';
@@ -51,6 +52,8 @@ interface Props {
     onAba: (aba: AbaDoDetalhe) => void;
     /** Volta para a lista de oportunidades. */
     onVoltar: () => void;
+    /** Só o investidor: "Simular meu aporte" no resumo da Viabilidade (aparece se a oportunidade é simulável). */
+    onSimularAporte?: () => void;
 }
 
 interface Fonte {
@@ -79,7 +82,7 @@ function fonteDaOportunidade(opportunity: InvestorOpportunity, portalToken?: str
     };
 }
 
-const PortalOportunidadeDetalhe: React.FC<Props> = ({ opportunity, portalToken, gestor, aba, onAba, onVoltar }) => {
+const PortalOportunidadeDetalhe: React.FC<Props> = ({ opportunity, portalToken, gestor, aba, onAba, onVoltar, onSimularAporte }) => {
     const comEstudo = !!opportunity.imovib_study_id;
     const ehGestor = !portalToken && !!gestor;
     const fonte = React.useMemo(() => fonteDaOportunidade(opportunity, portalToken),
@@ -152,9 +155,11 @@ const PortalOportunidadeDetalhe: React.FC<Props> = ({ opportunity, portalToken, 
                             : erro ? <p role="alert" className="text-sm text-[#5F6573]">{erro}</p>
                                 : vp ? (
                                     <div className="space-y-8">
-                                        <ImovibPainelDoInvestidor versaoPublicada={vp} study={vp.study} cenarios={vp.cenarios} accent="portal" semTitulo vazioVisivel={ehGestor} />
-                                        {/* Plano 2026-11-21, item 2.3: as listas da versão também na tela, não só no PDF. */}
-                                        <ListasDaVersao versaoPublicada={vp} vazioVisivel={ehGestor} />
+                                        <ImovibPainelDoInvestidor versaoPublicada={vp} study={vp.study} cenarios={vp.cenarios} accent="portal" semTitulo vazioVisivel={ehGestor}
+                                            onSimularAporte={portalToken && podeSimular(op) ? onSimularAporte : undefined} />
+                                        {/* Plano 2026-11-21, item 2.3: as listas da versão também na tela, não só no PDF. Desde 30/11/2026:
+                                            riscos à vista; comparáveis, due diligence e o detalhamento do estudo recolhidos em "Evidências". */}
+                                        <ListasDaVersao versaoPublicada={vp} vazioVisivel={ehGestor} detalhamento={temDetalhamento(vp.calculo) ? <DetalhamentoDoEstudo calculo={vp.calculo} /> : undefined} />
                                     </div>
                                 )
                                     : null

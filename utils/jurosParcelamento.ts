@@ -280,6 +280,58 @@ export function editarValorTotal(
 }
 
 /**
+ * Valor Total do Contrato CALCULADO (aba Financeiro › Condições, 30/11/2026 —
+ * docs/planos/2026-11-30-negociacao-financeiro-subabas.md, item 3). O usuário
+ * pode digitar outro valor; sem coluna nova, "automático" é o gravado igual a
+ * este cálculo e "digitado" é o diferente.
+ *
+ * - Locação: o valor mensal (soma das unidades) × nº de parcelas da série
+ *   principal + as demais linhas do plano. Sem série não há o que multiplicar.
+ * - Venda: a soma das unidades; com juros gravados (preço sem juros + juros do
+ *   plano), soma das unidades + juros.
+ *
+ * `null` = não há cálculo (sem unidades, ou locação sem série): o campo é só digitado.
+ */
+export interface TotalCalculado {
+    valor: number;
+    /** A conta escrita: "R$ 4.556,00 × 30 parcelas". */
+    conta: string;
+}
+
+export function totalCalculadoDoContrato(p: {
+    tipo: PropertyDeal['type'] | undefined;
+    somaDasUnidades: number;
+    /** Série principal do plano (a que fecha a conta), se houver. */
+    seriePrincipal: { parcelas: number; subtotal: number } | null;
+    /** Soma de todas as linhas do plano (sinal incluso). */
+    totalDoPlano: number;
+    jurosNoPlano: number;
+    precoSemJurosGravado: number | null | undefined;
+}): TotalCalculado | null {
+    const moeda = (n: number) => new Intl.NumberFormat('pt-BR', { style: 'currency', currency: 'BRL' }).format(n);
+    const unidades = dois(Number(p.somaDasUnidades) || 0);
+    if (unidades <= 0) return null;
+    if (p.tipo === 'RENTAL') {
+        if (!p.seriePrincipal || p.seriePrincipal.parcelas < 1) return null;
+        const n = Math.floor(p.seriePrincipal.parcelas);
+        const outras = dois(Math.max(0, (Number(p.totalDoPlano) || 0) - (Number(p.seriePrincipal.subtotal) || 0)));
+        return {
+            valor: dois(unidades * n + outras),
+            conta: `${moeda(unidades)} × ${n} ${n === 1 ? 'parcela' : 'parcelas'}`
+                + (outras > 0 ? ` + ${moeda(outras)} de outros pagamentos` : ''),
+        };
+    }
+    if (p.tipo === 'SALE') {
+        const juros = dois(Number(p.jurosNoPlano) || 0);
+        if (p.precoSemJurosGravado != null && juros > 0) {
+            return { valor: dois(unidades + juros), conta: `Soma das unidades + juros de ${moeda(juros)}` };
+        }
+        return { valor: unidades, conta: 'Soma das unidades' };
+    }
+    return null;
+}
+
+/**
  * Espelho `installment_value`/`installments` da negociação (Nº de Parcelas e Valor
  * Mensal — o contrato nasce com `payment_installments` = este nº).
  *

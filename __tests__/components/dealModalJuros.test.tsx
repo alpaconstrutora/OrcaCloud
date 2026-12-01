@@ -60,8 +60,11 @@ const aguardarPlanoDeVendas = async () => {
 
 const ORG = '00000000-0000-0000-0000-000000000000';
 
-function abrir(tipo: 'SALE' | 'RENTAL' = 'SALE', extra: Record<string, unknown> = {}) {
-    return render(
+/** Abre a aba Financeiro. Desde 30/11/2026 ela tem sub-abas (Condições · Plano de
+ *  pagamento); `subAba` escolhe qual fica visível — os painéis ficam montados, então o
+ *  Valor Total (Condições) continua legível com o Plano aberto. */
+function abrir(tipo: 'SALE' | 'RENTAL' = 'SALE', extra: Record<string, unknown> = {}, subAba: 'Plano de pagamento' | 'Condições' = 'Plano de pagamento') {
+    const r = render(
         <DealModal
             isOpen
             onClose={() => {}}
@@ -82,6 +85,8 @@ function abrir(tipo: 'SALE' | 'RENTAL' = 'SALE', extra: Record<string, unknown> 
             } as never}
         />,
     );
+    fireEvent.click(screen.getByRole('tab', { name: subAba }));
+    return r;
 }
 
 const valorTotal = () =>
@@ -228,7 +233,7 @@ describe('DealModal › Montar plano com juros', () => {
     });
 });
 
-describe('DealModal › Valor Total com juros × composição das unidades', () => {
+describe('DealModal › Valor Total do Contrato calculado, com opção de digitar (30/11/2026)', () => {
     beforeEach(() => { listas.planos = []; listActive.mockClear(); });
 
     const comJuros = () => ({
@@ -240,20 +245,62 @@ describe('DealModal › Valor Total com juros × composição das unidades', () 
             'j',
         ),
     });
+    const texto = (el: HTMLElement) => el.textContent!.replace(/ /g, ' ');
 
-    it('diferença = juros do plano: linha neutra "Inclui juros", sem o aviso âmbar', () => {
-        abrir('SALE', comJuros());
-        const linha = screen.getByText(/^Inclui juros de/);
-        expect(linha.textContent!.replace(/\u00a0/g, ' ')).toBe('Inclui juros de R$ 6.618,53 sobre a soma das unidades (R$ 100.000,00).');
-        expect(linha.className).not.toMatch(/amber/);
-        expect(screen.queryByText(/A composição das unidades soma/)).toBeNull();
+    it('venda com juros: total = soma das unidades + juros, automático e só leitura', () => {
+        abrir('SALE', comJuros(), 'Condições');
+        expect(valorTotal().value).toBe('106.618,53');
+        expect(valorTotal().readOnly).toBe(true);
+        expect(texto(screen.getByText(/^Soma das unidades \+ juros de/))).toBe('Soma das unidades + juros de R$ 6.618,53');
+        expect(screen.getByRole('button', { name: 'Digitar outro valor' })).toBeInTheDocument();
+        expect(screen.queryByText(/^Digitado\./)).toBeNull();
     });
 
-    it('qualquer outra diferença continua com o aviso âmbar', () => {
-        abrir('SALE', { ...comJuros(), contract_total_value: 130000 });
-        const aviso = screen.getByText(/A composição das unidades soma/);
-        expect(aviso.textContent!.replace(/\u00a0/g, ' ')).toBe('A composição das unidades soma R$ 100.000,00 — diferença de R$ 30.000,00.');
-        expect(aviso.className).toMatch(/amber/);
-        expect(screen.queryByText(/^Inclui juros de/)).toBeNull();
+    it('total diferente do calculado = digitado: editável, mostra o calculado e volta a ele', () => {
+        abrir('SALE', { ...comJuros(), contract_total_value: 130000 }, 'Condições');
+        // Abrir não muda o total gravado.
+        expect(valorTotal().value).toBe('130.000,00');
+        expect(valorTotal().readOnly).toBe(false);
+        expect(texto(screen.getByText(/^Digitado\./))).toBe(
+            'Digitado. Calculado: R$ 106.618,53 (Soma das unidades + juros de R$ 6.618,53)',
+        );
+        fireEvent.click(screen.getByRole('button', { name: 'Usar o calculado' }));
+        expect(valorTotal().value).toBe('106.618,53');
+        expect(valorTotal().readOnly).toBe(true);
+    });
+
+    const locacao = (mensal: number) => ({
+        units: [{ property_id: 'u1', value: mensal, is_primary: true }],
+        property_id: 'u1',
+        ...montarPlanoNoNegocio(
+            { type: 'RENTAL', value: mensal, date: '2026-11-10' },
+            { entrada: 0, parcelas: 30, tipo: 'MENSAL', intervaloMeses: 1, primeiroVencimento: '2026-12-10', taxaMensal: 0, sistema: 'PRICE' },
+            'l',
+        ),
+    });
+    const valorDaUnidade = () => screen.getByLabelText('Valor de unidade removida') as HTMLInputElement;
+
+    it('locação: total = mensal × parcelas da série e acompanha o valor da unidade', () => {
+        abrir('RENTAL', locacao(4556), 'Condições');
+        expect(valorTotal().value).toBe('136.680,00');
+        expect(texto(screen.getByText(/× 30 parcelas$/))).toBe('R$ 4.556,00 × 30 parcelas');
+
+        fireEvent.change(valorDaUnidade(), { target: { value: '460000' } });
+        expect(valorTotal().value).toBe('138.000,00');
+        expect(valorTotal().readOnly).toBe(true);
+        // O plano ainda tem a série de 4.556: o resumo da faixa diz quanto falta.
+        expect(texto(screen.getByTestId('financeiro-resumo'))).toMatch(/faltam R\$ 1\.320,00/);
+    });
+
+    it('locação: total digitado não acompanha o valor da unidade', () => {
+        abrir('RENTAL', locacao(4556), 'Condições');
+        fireEvent.click(screen.getByRole('button', { name: 'Digitar outro valor' }));
+        expect(valorTotal().readOnly).toBe(false);
+        fireEvent.change(valorTotal(), { target: { value: '14000000' } });
+        expect(valorTotal().value).toBe('140.000,00');
+
+        fireEvent.change(valorDaUnidade(), { target: { value: '460000' } });
+        expect(valorTotal().value).toBe('140.000,00');
+        expect(screen.getByRole('button', { name: 'Usar o calculado' })).toBeInTheDocument();
     });
 });

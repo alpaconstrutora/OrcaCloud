@@ -1,7 +1,8 @@
 // @vitest-environment jsdom
 /**
  * Item 3 do plano docs/planos/2026-11-29-portal-investidor-premissas-orcamento-fluxo.md: a aba Viabilidade mostra as
- * premissas, o orçamento por etapa e o fluxo anual CONGELADOS na versão (antes, só no PDF).
+ * premissas, o orçamento por etapa e o fluxo anual CONGELADOS na versão (antes, só no PDF). Desde 30/11/2026 o
+ * detalhamento saiu do fim do painel para as "Evidências do estudo" (DetalhamentoDoEstudo, recolhido).
  */
 import React from 'react';
 import { render, screen, within, fireEvent } from '@testing-library/react';
@@ -17,7 +18,7 @@ vi.mock('../../lib/supabase', () => {
 vi.mock('html2canvas', () => ({ default: async () => { throw new Error('sem captura no jsdom'); } }));
 globalThis.ResizeObserver = class { observe() {} unobserve() {} disconnect() {} } as never;
 
-import ImovibPainelDoInvestidor from '../../components/investor/portal/ImovibPainelDoInvestidor';
+import { DetalhamentoDoEstudo } from '../../components/investor/portal/ImovibPainelDoInvestidor';
 import { calculoDaVersao } from '../../utils/imovibCalculoDaVersao';
 import { versaoPublicadaDoSnapshot } from '../../utils/imovibVersoes';
 import { baseStudy } from '../fixtures/imovibEstudos';
@@ -31,9 +32,7 @@ const versaoCom = (mexer?: (c: ReturnType<typeof calculoDaVersao>) => void) => {
     mexer?.(calculo);
     return versaoPublicadaDoSnapshot({ ...(baseStudy() as object), calculo } as never, versao, organizacao);
 };
-const montar = (vp: ReturnType<typeof versaoCom> | null) => render(
-    <ImovibPainelDoInvestidor versaoPublicada={vp ?? undefined} study={(vp?.study ?? baseStudy()) as never} cenarios={[]} accent="portal" />,
-);
+const montar = (vp: ReturnType<typeof versaoCom> | null) => render(<DetalhamentoDoEstudo calculo={vp?.calculo ?? null} />);
 
 beforeEach(() => { vi.spyOn(console, 'error').mockImplementation(() => {}); });
 

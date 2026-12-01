@@ -526,6 +526,8 @@ export interface ImovibRisk {
     /** Data (AAAA-MM-DD) para a resposta ao risco. */
     prazo?: string | null;
     status: 'aberto' | 'em_mitigacao' | 'mitigado' | 'aceito' | 'materializado' | 'encerrado';
+    /** Pendência interna da equipe: não vai ao investidor (aplicar_20271130960000). A versão congela a marca. */
+    so_interno?: boolean;
     sort_order: number;
     created_at?: string;
     /** Risco do Módulo Riscos para onde este foi levado (Fase 7.6); preenchido só por levarRiscoAoModulo. */

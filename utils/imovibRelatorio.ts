@@ -260,11 +260,12 @@ export function secoesDoRelatorio(d: DadosDoRelatorio, opcoes: OpcoesDoRelatorio
             }],
         });
 
-    // 9. Riscos
-    const riscos = d.riscos.length === 0
+    // 9. Riscos — na edição do investidor, sem os marcados "Só uso interno" (30/11/2026).
+    const listaDeRiscos = doInvestidor ? d.riscos.filter(x => !x.so_interno) : d.riscos;
+    const riscos = listaDeRiscos.length === 0
         ? secao('riscos', 'Riscos', { vazio: 'Sem riscos cadastrados na matriz (aba Sensibilidade e Risco).' })
         : secao('riscos', 'Riscos', {
-            tabelas: [{ colunas: ['Categoria', 'Risco', 'Prob.', 'Impacto', 'Mitigação', 'Situação'], linhas: d.riscos.map(x => [rotuloDaCategoria(x.category), x.description, String(x.probability), String(x.impact), x.mitigation ?? '—', rotuloDaSituacao(x.status)]) }],
+            tabelas: [{ colunas: ['Categoria', 'Risco', 'Prob.', 'Impacto', 'Mitigação', 'Situação'], linhas: listaDeRiscos.map(x => [rotuloDaCategoria(x.category), x.description, String(x.probability), String(x.impact), x.mitigation ?? '—', rotuloDaSituacao(x.status)]) }],
         });
 
     // 10. Due diligence

@@ -21,6 +21,8 @@ import Button from '../ui/Button';
 import { usePersistedState } from '../ui/TableUtils';
 import { useOrgWriteTarget } from '../../hooks/useOrgContext';
 import { useToast } from '../../hooks/useToast';
+import { useConfirmOuNulo } from '../ui/confirm';
+import { avisoDeRetornoAbaixoDaTaxa } from '../../utils/oportunidadeNumerosDaVersao';
 
 /**
  * Lista de oportunidades — Incorporação › Oportunidades (gestor, com `titulo`) e, só leitura, a aba Oportunidades
@@ -92,6 +94,7 @@ const OpportunitiesTab: React.FC<Props> = ({
     const [modo, setModo] = usePersistedState<Modo>('oportunidades:modo', 'list');
     const { resolveWriteOrg, orgTargetModal } = useOrgWriteTarget();
     const { showToast } = useToast();
+    const confirmar = useConfirmOuNulo();
     const [createOrgId, setCreateOrgId] = React.useState<string | undefined>(undefined);
 
 
@@ -150,6 +153,9 @@ const OpportunitiesTab: React.FC<Props> = ({
             editar(op);
             return;
         }
+        // 30/11/2026: versão com VPL negativo — avisa e deixa publicar.
+        const aviso = op.is_published ? null : avisoDeRetornoAbaixoDaTaxa(op.indicadores_da_versao);
+        if (aviso && confirmar && !(await confirmar({ title: 'Publicar com retorno abaixo da taxa mínima?', message: aviso, variant: 'warning', confirmLabel: 'Publicar mesmo assim' }))) return;
         try {
             const saved = await investorPortalService.updateOpportunity(op.id, { is_published: !op.is_published });
             onUpdate(saved);

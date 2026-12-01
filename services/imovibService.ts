@@ -49,7 +49,7 @@ const FONTE_COLS = 'id, study_id, name, kind, amount, entry_month, remuneration,
 const COMPARAVEL_COLS = 'id, study_id, name, developer, address, distance_km, launch_date, total_units, sold_units, typical_area, price_sqm, ticket, appreciation_pct, source, collected_at, notes, sort_order, created_at';
 
 // Riscos do estudo (aplicar_20271111910000 + aplicar_20271121950000: causa, consequência, tendência, contingência, prazo).
-const COLUNAS_DO_RISCO = 'id, study_id, category, description, causa, consequencia, probability, impact, tendencia, mitigation, contingencia, owner, prazo, status, sort_order, created_at, project_risk_id';
+const COLUNAS_DO_RISCO = 'id, study_id, category, description, causa, consequencia, probability, impact, tendencia, mitigation, contingencia, owner, prazo, status, so_interno, sort_order, created_at, project_risk_id';
 
 // Comitê & Gates (aplicar_20271121954000).
 const COLUNAS_DO_COMITE = 'id, study_id, version_id, gate, decision, condicionantes, parecer, decided_by, decided_by_nome, decided_at, created_at, updated_at';

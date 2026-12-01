@@ -85,3 +85,14 @@ export function numerosDaVitrine(o: Pick<InvestorOpportunity, 'indicadores_da_ve
 export function naVitrine<T extends InvestorOpportunity>(o: T): T & NumerosDaVitrine {
     return { ...o, ...numerosDaVitrine(o) };
 }
+
+/**
+ * Publicar versão com VPL negativo (TIR abaixo da taxa mínima): o app avisa e deixa publicar (decisão do usuário,
+ * 30/11/2026). Devolve o texto do aviso, ou null quando não há o que avisar.
+ */
+export function avisoDeRetornoAbaixoDaTaxa(r: { vpl?: number | null; tirAnual?: number | null } | null | undefined): string | null {
+    if (r?.vpl == null || !Number.isFinite(r.vpl) || r.vpl >= 0) return null;
+    const vpl = new Intl.NumberFormat('pt-BR', { style: 'currency', currency: 'BRL', maximumFractionDigits: 0 }).format(r.vpl);
+    const tir = r.tirAnual != null && Number.isFinite(r.tirAnual) ? ` e a TIR é ${r.tirAnual.toLocaleString('pt-BR', { maximumFractionDigits: 2 })}% a.a.` : '';
+    return `Nesta versão o VPL é ${vpl}${tir}: o investidor verá um retorno abaixo da taxa mínima. Publicar mesmo assim?`;
+}

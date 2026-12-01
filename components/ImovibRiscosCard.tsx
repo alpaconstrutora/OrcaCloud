@@ -127,6 +127,7 @@ const ImovibRiscosCard: React.FC<ImovibRiscosCardProps> = ({ study }) => {
                                 <span className="block text-sm text-gray-700">
                                     {rotuloDaSituacao(r.status)}
                                     {r.project_risk_id && <span className="block text-xs text-emerald-700">No Módulo Riscos</span>}
+                                    {r.so_interno && <span className="block text-xs text-slate-600" title="Não vai ao investidor (portal e relatório do investidor).">Só uso interno</span>}
                                 </span>
                             );
                             case 'owner': return <span className="text-sm text-gray-600">{r.owner || '—'}</span>;
@@ -194,7 +195,7 @@ const ImovibRiscosCard: React.FC<ImovibRiscosCardProps> = ({ study }) => {
 type FormDoRisco = Omit<ImovibRisk, 'id' | 'study_id' | 'sort_order' | 'created_at'>;
 const FORM_VAZIO: FormDoRisco = {
     category: 'outro', description: '', causa: '', consequencia: '', probability: 3, impact: 3, tendencia: null,
-    mitigation: '', contingencia: '', owner: '', prazo: '', status: 'aberto',
+    mitigation: '', contingencia: '', owner: '', prazo: '', status: 'aberto', so_interno: false,
 };
 const AREA = 'w-full px-3 py-2 bg-white border border-gray-300 rounded-[6px] text-sm focus:outline-none focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500 resize-none enabled:hover:border-gray-400';
 
@@ -221,7 +222,7 @@ function RiscoSheet({ risco, study, proximaOrdem, onClose, onSalvo }: {
                 category: risco.category, description: risco.description, causa: risco.causa ?? '', consequencia: risco.consequencia ?? '',
                 probability: risco.probability, impact: risco.impact, tendencia: risco.tendencia ?? null,
                 mitigation: risco.mitigation ?? '', contingencia: risco.contingencia ?? '', owner: risco.owner ?? '', prazo: risco.prazo ?? '',
-                status: risco.status,
+                status: risco.status, so_interno: !!risco.so_interno,
             });
         setErro(null);
         setMudou(false);
@@ -336,6 +337,14 @@ function RiscoSheet({ risco, study, proximaOrdem, onClose, onSalvo }: {
                         <label htmlFor="imovib-risco-responsavel" className="text-xs font-semibold text-slate-500">Responsável</label>
                         <input id="imovib-risco-responsavel" value={form.owner ?? ''} onChange={e => mudar('owner', e.target.value)} className={CAMPO} />
                     </div>
+                    {/* 30/11/2026: pendência da equipe (ex.: "SPE da captação não cadastrada") não é risco do negócio para quem aporta. */}
+                    <label className="flex items-start gap-2 cursor-pointer">
+                        <input type="checkbox" checked={!!form.so_interno} onChange={e => mudar('so_interno', e.target.checked)} className="mt-0.5 w-4 h-4 rounded border-gray-300" />
+                        <span className="text-sm text-gray-700">
+                            Só uso interno
+                            <span className="block text-xs text-slate-600">O investidor não vê este risco. Vale a partir da próxima versão publicada.</span>
+                        </span>
+                    </label>
                 </fieldset>
             </SheetPanel>
             <SheetFooter>

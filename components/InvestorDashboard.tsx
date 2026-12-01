@@ -117,6 +117,8 @@ const InvestorDashboard: React.FC<InvestorDashboardProps> = ({
     isPreview = false, portalToken, overrideEnabledTabIds, onLogout, linkValidoAte,
 }) => {
     const [activeTab, setActiveTab] = React.useState<TabId>(initialTab || 'dashboard');
+    // "Simular meu aporte" na Viabilidade da oportunidade (30/11/2026): a aba Simulador abre nela.
+    const [simularId, setSimularId] = React.useState<string | undefined>(undefined);
     const [viewMode, setViewMode] = React.useState<'grid' | 'list'>('list');
     const [filterStatus, setFilterStatus] = React.useState('Todos');
     const [realProjects, setRealProjects] = React.useState<ProjectData[]>([]);
@@ -862,7 +864,7 @@ const InvestorDashboard: React.FC<InvestorDashboardProps> = ({
                 )}
                 {activeTab === 'simulator' && (
                     isPublicExperience
-                        ? <div className="bg-white rounded-2xl border border-[#ECECEF] shadow-[0_1px_2px_rgba(16,24,40,0.04)] p-5"><SimuladorDaOportunidade opportunities={opportunities} /></div>
+                        ? <div className="bg-white rounded-2xl border border-[#ECECEF] shadow-[0_1px_2px_rgba(16,24,40,0.04)] p-5"><SimuladorDaOportunidade key={simularId} inicial={simularId} opportunities={opportunities} /></div>
                         : <SimuladorDaOportunidade opportunities={opportunities} />
                 )}
                 {activeTab === 'holdings' && (
@@ -917,6 +919,7 @@ const InvestorDashboard: React.FC<InvestorDashboardProps> = ({
                             opportunities={opportunities}
                             investorProfile={investorProfile}
                             portalToken={portalToken}
+                            onSimularAporte={id => { setSimularId(id); setActiveTab('simulator'); }}
                         />
                     ) : (
                         // F3 do plano 2026-11-25-oportunidades-e-portal-do-investidor-sem-marketplace: aqui o gestor só

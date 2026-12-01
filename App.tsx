@@ -397,6 +397,7 @@ import { trocarManifesto } from './lib/manifestoDaPagina';
 import { ehAparelhoApple } from './lib/instalarPortal';
 import { acessoLembrado, lembrarAcesso, esquecerAcesso, tokenDaEntradaDoPortal } from './lib/acessoLembradoPortalCliente';
 import { PWAInstallPrompt, OfflineIndicator } from './components/PWAInstallPrompt';
+import { AvisoVersaoNova } from './components/AvisoVersaoNova';
 import { useTabRouter } from './hooks/useTabRouter';
 import { syncViewToUrl } from './lib/tabRouter';
 import { useConfirm } from './components/ui/confirm';
@@ -1240,6 +1241,7 @@ const App: React.FC = () => {
       {/* PWA */}
       <OfflineIndicator />
       <PWAInstallPrompt />
+      <AvisoVersaoNova />
 
       {/* Toast global */}
       {localToast && (

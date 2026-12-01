@@ -1,4 +1,4 @@
-import React from 'react';
+import React, { useEffect } from 'react';
 import { Landmark, PieChart } from 'lucide-react';
 import { TabsBar, type TabsBarItem } from './ui/TabsBar';
 import { usePersistedState } from './ui/TableUtils';
@@ -7,7 +7,7 @@ import { imovibService } from '../services/imovibService';
 import { IMOVIB_DEFAULTS } from '../constants/imovibDefaults';
 import { useToast } from '../hooks/useToast';
 import { useImovibEdicao } from '../hooks/useImovibEdicao';
-import { useImovibMath } from '../hooks/useImovibMath';
+import { useImovibMath, type ImovibSubAbaDeCapital } from '../hooks/useImovibMath';
 import { calcularIndicadores } from '../utils/imovibIndicadores';
 import {
     composicaoDoCapital, ROTULO_DO_CAPITAL, ROTULO_DOS_JUROS_NA_OBRA, ROTULO_DA_AMORTIZACAO, COR_DO_CAPITAL,
@@ -19,7 +19,7 @@ import ImovibFontesCard from './ImovibFontesCard';
 import ImovibAportesCard from './ImovibAportesCard';
 import ImovibSociosCard from './ImovibSociosCard';
 
-type SubAbaDeCapital = 'financiamento' | 'fontes' | 'aportes' | 'socios';
+type SubAbaDeCapital = ImovibSubAbaDeCapital;
 const CHAVE_DA_SUB_ABA = 'imovib:capital:sub-aba';
 /** Atalho de outra aba (Dinâmica) para Capital › Financiamento e permutas: grava a sub-aba antes de a Capital montar. */
 export const abrirCapitalNoFinanciamento = () => {
@@ -35,6 +35,8 @@ const SUB_ABAS: TabsBarItem<SubAbaDeCapital>[] = [
 interface ImovibCapitalFormProps {
     study: ImovibStudy;
     onDataChanged: () => void;
+    /** Sub-aba pedida de fora (aviso, auditoria); `n` muda a cada pedido para reabrir a mesma depois de o usuário ter trocado. */
+    subAba?: { sub: SubAbaDeCapital; n: number } | null;
 }
 
 const fmtBRL = (v: number) => new Intl.NumberFormat('pt-BR', { style: 'currency', currency: 'BRL', maximumFractionDigits: 0 }).format(v);
@@ -47,12 +49,13 @@ const fmtPct = (v: number) => `${v.toLocaleString('pt-BR', { maximumFractionDigi
  * permutas, outras fontes (4.4) e aportes e distribuições (4.3). Os campos gravam
  * ao sair; os números vêm do motor.
  */
-const ImovibCapitalForm: React.FC<ImovibCapitalFormProps> = ({ study, onDataChanged }) => {
+const ImovibCapitalForm: React.FC<ImovibCapitalFormProps> = ({ study, onDataChanged, subAba: pedido }) => {
     const D = IMOVIB_DEFAULTS;
     const { showToast } = useToast();
     const { pode, motivo } = useImovibEdicao();
     const r = useImovibMath(study);
     const [subAba, setSubAba] = usePersistedState<SubAbaDeCapital>(CHAVE_DA_SUB_ABA, 'financiamento');
+    useEffect(() => { if (pedido) setSubAba(pedido.sub); }, [pedido?.sub, pedido?.n]); // eslint-disable-line react-hooks/exhaustive-deps
     const composicao = composicaoDoCapital(r.capital);
     const mesDaExposicao = calcularIndicadores(r, study.discount_rate ?? D.discount_rate).mesDaExposicaoMaxima;
 

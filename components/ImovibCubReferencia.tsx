@@ -26,6 +26,22 @@ export interface ReferenciaDeCub {
     sugerido: number | null;
 }
 
+/**
+ * A referência com as hipóteses padrão desta tela (UF do terreno, padrão pela subclassificação, acréscimo de 25%),
+ * fora dela — para a Auditoria (plano 2026-12-01-imovib-auditoria-e-alvo). null = sem UF (estudo sem empreendimento
+ * ou terreno sem UF): não há com o que comparar.
+ */
+export async function referenciaDeCubDoEstudo(study: ImovibStudy): Promise<{ sugerido: number; rotulo: string } | null> {
+    const empId = study.estrutura?.origem === 'empreendimento' ? study.estrutura.empreendimento_id : undefined;
+    if (!empId) return null;
+    const emp = await empreendimentoService.camposDoEmpreendimento(empId, ['terreno_state']);
+    const uf = emp?.terreno_state;
+    if (!uf) return null;
+    const padrao = PADRAO_CUB_DA_SUBCLASSIFICACAO[study.sub_classification ?? ''] ?? 'R8-N';
+    const cub = await cubDoPadrao(uf, padrao);
+    return { sugerido: cub.valorM2 * (1 + ACRESCIMO_PADRAO / 100), rotulo: `CUB ${padrao}/${uf} + ${ACRESCIMO_PADRAO}%` };
+}
+
 const CAMPO = 'h-9 px-3 bg-white border border-gray-300 rounded-[6px] text-sm text-slate-800 outline-none focus:border-indigo-500 focus:ring-2 focus:ring-indigo-500/20 enabled:hover:border-gray-400';
 
 /** Controles (UF, padrão, acréscimo) e a linha de referência; devolve a referência por `onReferencia`. */

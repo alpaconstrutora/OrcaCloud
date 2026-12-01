@@ -1,7 +1,7 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useRef } from 'react';
 import { ImovibStudy } from '../types';
 import { imovibService } from '../services/imovibService';
-import { ArrowLeft, Building2, Calculator, Loader2, AlertCircle, LineChart, Landmark, Pencil, FileBarChart, TrendingUp, History, Lock, Activity, SlidersHorizontal, LayoutGrid, Gavel } from 'lucide-react';
+import { ArrowLeft, Building2, Calculator, Loader2, AlertCircle, LineChart, Landmark, Pencil, FileBarChart, TrendingUp, History, Lock, Activity, SlidersHorizontal, LayoutGrid, Gavel, ClipboardCheck } from 'lucide-react';
 import ImovibPremisesForm from './ImovibPremisesForm';
 import ImovibStaticViability from './ImovibStaticViability';
 import ImovibDynamicForm from './ImovibDynamicForm';
@@ -15,6 +15,9 @@ import ImovibForm from './ImovibForm';
 import ImovibVersoesTab from './ImovibVersoesTab';
 import ImovibAcompanhamentoTab from './ImovibAcompanhamentoTab';
 import ImovibComiteTab from './ImovibComiteTab';
+import ImovibAuditoriaTab from './ImovibAuditoriaTab';
+import { useAuditoriaDoImovib } from '../hooks/useAuditoriaDoImovib';
+import { contagemDaAuditoria } from '../utils/imovibAuditoria';
 import ImovibCongelarVersao from './ImovibCongelarVersao';
 import ImovibFaixaEdicaoDeVersao from './ImovibFaixaEdicaoDeVersao';
 import ImovibPreferenciasSheet from './ImovibPreferenciasSheet';
@@ -24,7 +27,7 @@ import { ErrorBoundary } from './ErrorBoundary';
 import { useToast } from '../hooks/useToast';
 import { useImovibPodeEditar, ImovibEdicaoProvider, travaDaEdicaoDeVersao, useImovibEhAdminDaOrg } from '../hooks/useImovibEdicao';
 import { useUnsavedChanges } from '../hooks/useUnsavedChanges';
-import type { ImovibSubAbaDePremissas } from '../hooks/useImovibMath';
+import type { ImovibSubAba, ImovibSubAbaDePremissas, ImovibSubAbaDeOrcamento, ImovibSubAbaDeCapital, ImovibSubAbaDeReceitas } from '../hooks/useImovibMath';
 import { TabsBar, TabsBarItem } from './ui/TabsBar';
 
 interface ImovibDetailViewProps {
@@ -32,10 +35,12 @@ interface ImovibDetailViewProps {
     onBack: () => void;
 }
 
-type AbaDoEstudo = 'executive_summary' | 'premises' | 'capex' | 'receitas' | 'capital' | 'risk_scenarios' | 'viability_static' | 'viability_dynamic' | 'versoes' | 'comite' | 'acompanhamento';
+type AbaDoEstudo = 'executive_summary' | 'auditoria' | 'premises' | 'capex' | 'receitas' | 'capital' | 'risk_scenarios' | 'viability_static' | 'viability_dynamic' | 'versoes' | 'comite' | 'acompanhamento';
 
 const ABAS_DO_ESTUDO: TabsBarItem<AbaDoEstudo>[] = [
     { id: 'executive_summary', label: 'Resumo Executivo', icon: <FileBarChart className="w-4 h-4" /> },
+    // Plano 2026-12-01-imovib-auditoria-e-alvo: o que falta, o que está errado e o que destoa, num lugar só.
+    { id: 'auditoria', label: 'Auditoria', icon: <ClipboardCheck className="w-4 h-4" /> },
     { id: 'premises', label: 'Premissas', icon: <Building2 className="w-4 h-4" /> },
     { id: 'capex', label: 'Orçamento (CAPEX)', icon: <Calculator className="w-4 h-4" /> },
     // "Receitas e Capital" virou duas abas (decisão D7 do plano 2026-11-11).
@@ -69,6 +74,10 @@ const ImovibDetailView: React.FC<ImovibDetailViewProps> = ({ studyId, onBack }) 
     const edicaoAberta = study?.edicao_versao ?? null;
     const edicao = travaDaEdicaoDeVersao(permissao, edicaoAberta, meuUserId);
     const souEuEditando = !!edicaoAberta && edicaoAberta.started_by === meuUserId;
+    // Auditoria (plano 2026-12-01-imovib-auditoria-e-alvo): a conta segue o estudo em memória; as listas (riscos,
+    // comparáveis, due diligence, Comercial) se editam em outras abas — relê ao voltar para a Auditoria ou o Resumo.
+    const auditoria = useAuditoriaDoImovib(study);
+    const contagemDaAuditoriaAtual = auditoria.achados ? contagemDaAuditoria(auditoria.achados) : null;
     const ehAdmin = useImovibEhAdminDaOrg(study?.organization_id);
     const [salvandoVersao, setSalvandoVersao] = useState(false);
     const confirm = useConfirm();
@@ -97,28 +106,31 @@ const ImovibDetailView: React.FC<ImovibDetailViewProps> = ({ studyId, onBack }) 
         setPremissasKey(k => k + 1);
         return true;
     };
-    // Sub-aba de Premissas pedida por um aviso; `n` muda a cada pedido para reabrir
+    // Sub-aba pedida por um aviso ou pela auditoria; `n` muda a cada pedido para reabrir
     // a mesma sub-aba depois de o usuário ter trocado (pendência da Fase 5).
     const [premissasSubAba, setPremissasSubAba] = useState<{ sub: ImovibSubAbaDePremissas; n: number } | null>(null);
-    // Só vale se a navegação acontece; ir a Premissas sem pedido (aba, recarga) volta
-    // ao comportamento normal (Identificação), sem reabrir um pedido antigo.
-    const pedirSubAba = (subAba?: ImovibSubAbaDePremissas) =>
-        setPremissasSubAba(p => (subAba ? { sub: subAba, n: (p?.n ?? 0) + 1 } : null));
+    const [capexSubAba, setCapexSubAba] = useState<{ sub: ImovibSubAbaDeOrcamento; n: number } | null>(null);
+    const [capitalSubAba, setCapitalSubAba] = useState<{ sub: ImovibSubAbaDeCapital; n: number } | null>(null);
+    // Premissas: sem pedido (aba, recarga) volta ao normal (Identificação), sem reabrir um pedido antigo.
+    // Orçamento e Capital guardam a última sub-aba no navegador: sem pedido, ficam nela.
+    const pedirSubAba = (aba: AbaDoEstudo, subAba?: ImovibSubAba) => {
+        const proximo = <T,>(sub: T) => (p: { sub: T; n: number } | null) => ({ sub, n: (p?.n ?? 0) + 1 });
+        if (aba === 'premises') setPremissasSubAba(p => (subAba ? proximo(subAba as ImovibSubAbaDePremissas)(p) : null));
+        else if (aba === 'capex' && subAba) setCapexSubAba(proximo(subAba as ImovibSubAbaDeOrcamento));
+        else if (aba === 'capital' && subAba) setCapitalSubAba(proximo(subAba as ImovibSubAbaDeCapital));
+        else if (aba === 'receitas' && subAba) setSubAbaReceitas(subAba as ImovibSubAbaDeReceitas);
+    };
     // Sub-aba de Receitas: espelho de vendas ou curva/perfil/distrato. O aviso que aponta o "espelho" cai em Receitas.
-    const [subAbaReceitas, setSubAbaReceitas] = useState<'espelho' | 'curva'>('espelho');
-    const irPara = async (aba: AbaDoEstudo | 'espelho', subAba?: ImovibSubAbaDePremissas) => {
-        if (aba === 'espelho') {
-            if (!(await podeSair())) return;
-            setSubAbaReceitas('espelho');
-            setActiveTab('receitas');
-            return;
-        }
+    const [subAbaReceitas, setSubAbaReceitas] = useState<ImovibSubAbaDeReceitas>('espelho');
+    const irPara = async (destino: AbaDoEstudo | 'espelho', subAbaPedida?: ImovibSubAba) => {
+        const aba: AbaDoEstudo = destino === 'espelho' ? 'receitas' : destino;
+        const subAba: ImovibSubAba | undefined = destino === 'espelho' ? 'espelho' : subAbaPedida;
         if (aba === activeTab) {
-            if (aba === 'premises' && subAba) pedirSubAba(subAba);
+            pedirSubAba(aba, subAba);
             return;
         }
         if (!(await podeSair())) return;
-        pedirSubAba(aba === 'premises' ? subAba : undefined);
+        pedirSubAba(aba, subAba);
         setActiveTab(aba);
     };
     const voltar = async () => {
@@ -188,6 +200,22 @@ const ImovibDetailView: React.FC<ImovibDetailViewProps> = ({ studyId, onBack }) 
             if (showGlobalLoader) setLoading(false);
         }
     };
+
+    // Voltar para a Auditoria ou o Resumo relê as listas (a primeira leitura é a do hook, ao abrir o estudo).
+    const abaAnterior = useRef(activeTab);
+    useEffect(() => {
+        if (abaAnterior.current !== activeTab && (activeTab === 'auditoria' || activeTab === 'executive_summary')) auditoria.recarregar();
+        abaAnterior.current = activeTab;
+    }, [activeTab]); // eslint-disable-line react-hooks/exhaustive-deps
+    const pedemAcao = contagemDaAuditoriaAtual ? contagemDaAuditoriaAtual.trava + contagemDaAuditoriaAtual.atencao : 0;
+    const abasDoEstudo = ABAS_DO_ESTUDO
+        .filter(a => a.id !== 'acompanhamento' || study?.estrutura?.origem === 'empreendimento')
+        .map(a => (a.id === 'auditoria' && pedemAcao > 0
+            ? {
+                ...a, badge: pedemAcao, badgeTom: contagemDaAuditoriaAtual!.trava > 0 ? 'alerta' as const : undefined,
+                badgeTitulo: `${contagemDaAuditoriaAtual!.trava} impedem a decisão, ${contagemDaAuditoriaAtual!.atencao} para conferir`,
+            }
+            : a));
 
     if (loading) {
         return (
@@ -289,13 +317,19 @@ const ImovibDetailView: React.FC<ImovibDetailViewProps> = ({ studyId, onBack }) 
             {/* Abas (§19.1): TabsBar padrão — card branco, trilho cinza, quebra de linha
                 em vez de rolagem lateral. O conteúdo rola com a página (antes ficava numa
                 caixa h-[calc(100vh-14rem)] com rolagem própria dentro da página). */}
-            <TabsBar<AbaDoEstudo> tabs={study.estrutura?.origem === 'empreendimento' ? ABAS_DO_ESTUDO : ABAS_DO_ESTUDO.filter(a => a.id !== 'acompanhamento')} value={activeTab} onChange={irPara} />
+            <TabsBar<AbaDoEstudo> tabs={abasDoEstudo} value={activeTab} onChange={irPara} />
 
             <div key={conteudoKey}>
                   <ImovibEdicaoProvider value={edicao}>
                     {activeTab === 'executive_summary' && (
                         <ErrorBoundary>
-                            <ImovibExecutiveSummary study={study} onIrPara={irPara} onDataChanged={() => loadStudyDetails(false)} />
+                            <ImovibExecutiveSummary study={study} onIrPara={irPara} onDataChanged={() => loadStudyDetails(false)}
+                                auditoria={{ contagem: contagemDaAuditoriaAtual, onAbrir: () => void irPara('auditoria') }} />
+                        </ErrorBoundary>
+                    )}
+                    {activeTab === 'auditoria' && (
+                        <ErrorBoundary>
+                            <ImovibAuditoriaTab achados={auditoria.achados} carregando={auditoria.carregando} onRecarregar={auditoria.recarregar} onIrPara={irPara} />
                         </ErrorBoundary>
                     )}
                     {activeTab === 'premises' && (
@@ -309,7 +343,7 @@ const ImovibDetailView: React.FC<ImovibDetailViewProps> = ({ studyId, onBack }) 
                     )}
                     {activeTab === 'capex' && (
                         <ErrorBoundary>
-                            <ImovibCapexForm study={study} onDataChanged={() => loadStudyDetails(false)} />
+                            <ImovibCapexForm study={study} onDataChanged={() => loadStudyDetails(false)} subAba={capexSubAba} />
                         </ErrorBoundary>
                     )}
                     {activeTab === 'receitas' && (
@@ -319,7 +353,7 @@ const ImovibDetailView: React.FC<ImovibDetailViewProps> = ({ studyId, onBack }) 
                     )}
                     {activeTab === 'capital' && (
                         <ErrorBoundary>
-                            <ImovibCapitalForm study={study} onDataChanged={() => loadStudyDetails(false)} />
+                            <ImovibCapitalForm study={study} onDataChanged={() => loadStudyDetails(false)} subAba={capitalSubAba} />
                         </ErrorBoundary>
                     )}
                     {activeTab === 'risk_scenarios' && (

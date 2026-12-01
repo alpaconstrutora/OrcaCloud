@@ -88,3 +88,30 @@ describe('faces agrupadas em milímetro real, qualquer que seja a unidade', () =
     expect(paredes[0].b.y).toBe(-686040);
   });
 });
+
+describe('par entre camadas marcadas, só com o que sobrou', () => {
+  it('face sem par na própria camada acha o par na outra camada marcada', () => {
+    // A mesma parede de 200 mm desenhada com uma face em cada camada (≈16 m assim na prancha da prefeitura).
+    const segs = [seg('Parede 20cm', 0, 0, 3000, 0), seg('Parede 15cm', 0, 200, 3000, 200)];
+    const paredes = paredesDasCamadas(segs, ['Parede 20cm', 'Parede 15cm'], 1);
+    expect(paredes).toHaveLength(1);
+    expect(paredes[0].espessuraMm).toBe(200);
+    expect(paredes[0].a.y).toBe(100);
+  });
+
+  it('camada NÃO marcada não entra no par (a camada 0 tem de tudo)', () => {
+    const segs = [seg('Parede 20cm', 0, 0, 3000, 0), seg('0', 0, 200, 3000, 200)];
+    expect(paredesDasCamadas(segs, ['Parede 20cm'], 1)).toHaveLength(0);
+  });
+
+  it('⚠️ tampas de ponta de frente num vão estreito NÃO viram parede', () => {
+    // Ponta de uma parede de 15 cm (tampa x=0, 150 de comprimento) de frente para a ponta de
+    // uma de 20 cm (tampa x=450), cada uma na sua camada: 450 de "espessura" × 150 de comprimento.
+    const segs = [
+      seg('Parede 15cm', 0, 0, 0, 150), seg('Parede 15cm', 0, 0, -2000, 0), seg('Parede 15cm', 0, 150, -2000, 150),
+      seg('Parede 20cm', 450, 0, 450, 150), seg('Parede 20cm', 450, -25, 2450, -25), seg('Parede 20cm', 450, 175, 2450, 175),
+    ];
+    const paredes = paredesDasCamadas(segs, ['Parede 15cm', 'Parede 20cm'], 1);
+    expect(paredes.map((p) => p.espessuraMm).sort()).toEqual([150, 200]);
+  });
+});

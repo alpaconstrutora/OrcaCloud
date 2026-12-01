@@ -44,6 +44,11 @@ export interface Face {
   /** Extremos do trecho, projetados na direção. */
   u0: number;
   u1: number;
+  /**
+   * De onde veio a face (no DXF, a camada). Faces de grupos diferentes só se
+   * pareiam DEPOIS de todos os pares dentro do mesmo grupo — ver `parearFaces`.
+   */
+  grupo?: string;
 }
 
 /** O eixo de uma parede, ainda em pt de papel. */
@@ -54,6 +59,8 @@ export interface EixoDerivado {
   comprimentoPt: number;
   /** Quanto da face menor o par cobre. Alto = as duas faces se acompanham. */
   cobertura: number;
+  /** O grupo da primeira face do par (no DXF, a camada). */
+  grupo?: string;
 }
 
 const comp = (s: SegmentoVetor) => Math.hypot(s.b.x - s.a.x, s.b.y - s.a.y);
@@ -232,6 +239,7 @@ export function parearFaces(faces: Face[], opcoes: OpcoesPareamento): EixoDeriva
     sj0: number;
     sj1: number;
     cobertura: number;
+    entreGrupos: boolean;
   }[] = [];
 
   // ─── GEOMETRIA, NÃO PARÂMETROS ────────────────────────────────────────────
@@ -266,6 +274,11 @@ export function parearFaces(faces: Face[], opcoes: OpcoesPareamento): EixoDeriva
       const p1 = peNaFace(B, pontoDaFace(A, s1));
       const dist = (p0.dist + p1.dist) / 2;
       if (dist < espMinPt || dist > espMaxPt) continue;
+      // Entre grupos, o par tem de ser mais comprido que grosso. Medido no DXF da
+      // prefeitura: sem isto, a TAMPA de ponta de uma parede de 15 cm de frente
+      // para a de uma de 20 cm, do outro lado de um vão estreito, virava "parede"
+      // de 450 mm de espessura e 150 mm de comprimento tampando o vão.
+      if (A.grupo !== B.grupo && s1 - s0 < dist) continue;
 
       // O mesmo trecho no referencial de B, para o consumo de B ser anotado no dele.
       const sj0 = posicaoNaFace(B, p0.q);
@@ -280,6 +293,7 @@ export function parearFaces(faces: Face[], opcoes: OpcoesPareamento): EixoDeriva
         sj0: Math.min(sj0, sj1),
         sj1: Math.max(sj0, sj1),
         cobertura: menor > 0 ? (s1 - s0) / menor : 0,
+        entreGrupos: A.grupo !== B.grupo,
       });
     }
   }
@@ -287,7 +301,18 @@ export function parearFaces(faces: Face[], opcoes: OpcoesPareamento): EixoDeriva
   // Melhor explicação primeiro. A DISTÂNCIA desempata porque duas paredes em
   // lados opostos de um corredor também são paralelas e se sobrepõem — o que
   // as separa do par verdadeiro é serem mais distantes.
-  candidatos.sort((a, b) => b.cobertura - a.cobertura || a.dist - b.dist);
+  //
+  // ⚠️ E antes de tudo, o par DENTRO do mesmo grupo (camada). Medido em
+  // 01/12/2026 no DXF da prefeitura: ≈16 m de parede com uma face em
+  // `Parede 15cm` e a outra em `Parede 20cm`, e ≈14 m de muro com a outra face
+  // em `TOP - MURO`. Parear entre camadas em pé de igualdade inventaria parede
+  // entre a de 15 e a de 20 encostadas; por último, só o que SOBROU livre (a
+  // regra dos 60% abaixo) ainda acha par — e as faces encostadas já foram
+  // consumidas pelo par da própria camada.
+  candidatos.sort(
+    (a, b) =>
+      Number(a.entreGrupos) - Number(b.entreGrupos) || b.cobertura - a.cobertura || a.dist - b.dist,
+  );
 
   const consumido: [number, number][][] = faces.map(() => []);
   const fracaoLivre = (k: number, s0: number, s1: number) => {
@@ -338,6 +363,7 @@ export function parearFaces(faces: Face[], opcoes: OpcoesPareamento): EixoDeriva
       espessuraPt: c.dist,
       comprimentoPt: c.s1 - c.s0,
       cobertura: c.cobertura,
+      grupo: A.grupo,
     });
   }
   return eixos;

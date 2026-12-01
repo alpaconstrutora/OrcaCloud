@@ -683,6 +683,15 @@ export const PriceTableManager: React.FC<Props> = ({ organizationId, buildingId,
     const totalCurrent = items.reduce((s, i) => s + (i.current_price ?? i.price), 0);
     const deltaPct = totalCurrent > 0 ? ((totalDraft - totalCurrent) / totalCurrent) * 100 : 0;
 
+    // Venda: o que sobra para vender. Mesma base do "Total Nesta Versão" (price),
+    // descontando pelo status da unidade no Comercial (commercial_properties.status).
+    const permutadas = items.filter(i => i.property_status === 'EXCHANGED');
+    const vendidas = items.filter(i => i.property_status === 'SOLD');
+    const somaPreco = (l: CommercialPriceTableItem[]) => l.reduce((s, i) => s + i.price, 0);
+    const totalSemPermutadas = totalDraft - somaPreco(permutadas);
+    const totalSemPermutadasEVendidas = totalSemPermutadas - somaPreco(vendidas);
+    const qtdUnidades = (n: number, adjetivo: string) => `${n} ${n === 1 ? `unidade ${adjetivo}` : `unidades ${adjetivo}s`}`;
+
     // Unidades publicadas no Comercial que ainda não estão nesta versão (a lista de
     // itens de uma versão é congelada na criação do rascunho — ver createDraftFromActive).
     const missingUnits = React.useMemo(() => {
@@ -884,10 +893,18 @@ export const PriceTableManager: React.FC<Props> = ({ organizationId, buildingId,
 
                     {/* Impacto total */}
                     {items.length > 0 && (
-                        <div className="grid grid-cols-3 gap-3">
+                        <div className={mode === 'sale' ? 'grid grid-cols-2 md:grid-cols-3 lg:grid-cols-5 gap-3' : 'grid grid-cols-3 gap-3'}>
                             <KpiCard shadow={false} size="sm" label={cfg.totalCurrentLabel} value={fmtBRL(totalCurrent)} color="gray" />
                             <KpiCard shadow={false} size="sm" label={cfg.totalVersionLabel} value={fmtBRL(totalDraft)} color="blue" />
                             <KpiCard shadow={false} size="sm" label="Variação" value={`${deltaPct > 0 ? '+' : ''}${deltaPct.toLocaleString('pt-BR', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}%`} color={deltaPct >= 0 ? 'emerald' : 'rose'} />
+                            {mode === 'sale' && (
+                                <>
+                                    <KpiCard shadow={false} size="sm" label="Total sem permutadas" value={fmtBRL(totalSemPermutadas)}
+                                        sub={`− ${qtdUnidades(permutadas.length, 'permutada')}`} color="violet" />
+                                    <KpiCard shadow={false} size="sm" label="Total sem permutadas e vendidas" value={fmtBRL(totalSemPermutadasEVendidas)}
+                                        sub={`− ${qtdUnidades(permutadas.length, 'permutada')}, ${qtdUnidades(vendidas.length, 'vendida')}`} color="indigo" />
+                                </>
+                            )}
                         </div>
                     )}
 

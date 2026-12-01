@@ -80,4 +80,6 @@ BEGIN
 END;
 $function$
 ;
--- CREATE OR REPLACE mantém os grants (anon chama pelo token do portal; a função confere o token).
+-- SECURITY DEFINER recriada: repete o REVOKE de PUBLIC e o GRANT do link do investidor (o token é validado dentro).
+REVOKE EXECUTE ON FUNCTION public.fn_investor_portal_get_versao(TEXT, UUID) FROM PUBLIC;
+GRANT EXECUTE ON FUNCTION public.fn_investor_portal_get_versao(TEXT, UUID) TO anon, authenticated;

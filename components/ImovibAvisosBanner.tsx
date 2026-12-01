@@ -1,6 +1,7 @@
 import React from 'react';
 import { AlertTriangle } from 'lucide-react';
-import type { ImovibAba, ImovibAviso, ImovibSubAbaDePremissas } from '../hooks/useImovibMath';
+import type { ImovibAviso, IrParaImovib } from '../hooks/useImovibMath';
+import { rotuloDoLugar } from '../constants/imovibNavegacao';
 
 /**
  * Avisos do motor de viabilidade (`computeImovibMath().avisos`) acima dos KPIs.
@@ -10,27 +11,10 @@ import type { ImovibAba, ImovibAviso, ImovibSubAbaDePremissas } from '../hooks/u
  * estilo do banner de EAP perdida (`BudgetEditor.tsx`).
  */
 
-const ROTULO_ABA: Record<ImovibAba, string> = {
-    premises: 'Premissas',
-    capex: 'Orçamento (CAPEX)',
-    espelho: 'Espelho de vendas',
-    receitas: 'Receitas',
-    capital: 'Capital',
-    viability_dynamic: 'Dinâmica',
-};
-
-const ROTULO_SUB_ABA: Record<ImovibSubAbaDePremissas, string> = {
-    identificacao: 'Identificação',
-    mercado: 'Mercado',
-    cronograma: 'Cronograma',
-    terreno: 'Terreno',
-    memorial: 'Memorial',
-};
-
 interface ImovibAvisosBannerProps {
     avisos: ImovibAviso[];
     /** Quando presente, cada aviso ganha um botão que abre a aba que corrige. */
-    onIrPara?: (aba: ImovibAba, subAba?: ImovibSubAbaDePremissas) => void;
+    onIrPara?: IrParaImovib;
 }
 
 const ImovibAvisosBanner: React.FC<ImovibAvisosBannerProps> = ({ avisos, onIrPara }) => {
@@ -55,7 +39,7 @@ const ImovibAvisosBanner: React.FC<ImovibAvisosBannerProps> = ({ avisos, onIrPar
                                         onClick={() => onIrPara(a.aba, a.subAba)}
                                         className="px-3 py-1.5 bg-amber-100 hover:bg-amber-200 text-amber-800 rounded text-button font-bold transition-colors whitespace-nowrap"
                                     >
-                                        Corrigir em {ROTULO_ABA[a.aba]}{a.subAba ? ` › ${ROTULO_SUB_ABA[a.subAba]}` : ''}
+                                        Corrigir em {rotuloDoLugar(a.aba, a.subAba)}
                                     </button>
                                 )}
                             </li>

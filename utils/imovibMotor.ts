@@ -95,10 +95,23 @@ export interface ImovibMathOptions {
     semTir?: boolean;
 }
 
-/** Aba do detalhe do estudo onde a premissa de um aviso é corrigida. */
-export type ImovibAba = 'premises' | 'capex' | 'espelho' | 'receitas' | 'capital' | 'viability_dynamic';
+/**
+ * Aba do detalhe do estudo onde algo se corrige (aviso do motor, achado da auditoria).
+ * Rótulos em constants/imovibNavegacao.ts.
+ */
+export type ImovibAba = 'executive_summary' | 'premises' | 'capex' | 'espelho' | 'receitas' | 'capital' | 'viability_dynamic' | 'risk_scenarios' | 'versoes' | 'acompanhamento';
 /** Sub-aba de Premissas (ImovibPremisesForm). */
 export type ImovibSubAbaDePremissas = 'identificacao' | 'mercado' | 'cronograma' | 'terreno' | 'memorial';
+/** Sub-aba de Orçamento (ImovibCapexForm). */
+export type ImovibSubAbaDeOrcamento = 'obra' | 'rubricas' | 'impostos' | 'posobra';
+/** Sub-aba de Capital (ImovibCapitalForm). */
+export type ImovibSubAbaDeCapital = 'financiamento' | 'fontes' | 'aportes' | 'socios';
+/** Sub-aba de Receitas (ImovibReceitasForm). */
+export type ImovibSubAbaDeReceitas = 'espelho' | 'curva';
+/** Sub-aba de qualquer aba que tem sub-abas (plano 2026-12-01-imovib-auditoria-e-alvo: a auditoria leva até ela). */
+export type ImovibSubAba = ImovibSubAbaDePremissas | ImovibSubAbaDeOrcamento | ImovibSubAbaDeCapital | ImovibSubAbaDeReceitas;
+/** Lugar do estudo que corrige um aviso ou achado. */
+export type IrParaImovib = (aba: ImovibAba, subAba?: ImovibSubAba) => void;
 
 /**
  * Premissa que o motor não consegue usar como está. O motor calcula assim mesmo
@@ -110,8 +123,8 @@ export interface ImovibAviso {
         | 'impostos_pelo_regime' | 'ret_sem_afetacao' | 'premissa_ajustada' | 'premissa_ajustada_capital' | 'distrato_sem_revenda' | 'custo_de_obra_negativo' | 'pre_obra_sem_meses';
     mensagem: string;
     aba: ImovibAba;
-    /** Em Premissas, a sub-aba que corrige (pendência da Fase 5: antes abria sempre em Identificação). */
-    subAba?: ImovibSubAbaDePremissas;
+    /** A sub-aba que corrige (pendência da Fase 5: antes abria sempre na primeira). */
+    subAba?: ImovibSubAba;
 }
 
 export interface IndicadoresDeProduto {
@@ -640,12 +653,14 @@ function montarPremissas(study: ImovibStudy, options?: ImovibMathOptions): Premi
             codigo: 'sem_preco',
             mensagem: 'Nenhum bloco tem preço de venda por m²: o VGV fica zerado. Informe em Orçamento › Por torre.',
             aba: 'capex',
+            subAba: 'obra',
         });
     } else if (blocosSemPreco.length > 0) {
         avisos.push({
             codigo: 'bloco_sem_preco',
             mensagem: `Sem preço de venda por m², fora do VGV: ${blocosSemPreco.join(', ')}. Informe em Orçamento › Por torre.`,
             aba: 'capex',
+            subAba: 'obra',
         });
     }
     if (estrutura?.origem === 'estudo' && totalBlockArea > 0) {
@@ -767,6 +782,7 @@ function montarPremissas(study: ImovibStudy, options?: ImovibMathOptions): Premi
             codigo: 'permuta_em_dobro',
             mensagem: `O espelho de vendas já tem unidades permutadas (fora do VGV) e a Permuta Física de ${Number((swapPhysical * 100).toFixed(2)).toLocaleString('pt-BR')}% também está preenchida: a permuta pode estar sendo descontada duas vezes.`,
             aba: 'capital',
+            subAba: 'financiamento',
         });
     }
     const marketedVgv = vgvTotal * (1 - swapPhysical);
@@ -796,6 +812,7 @@ function montarPremissas(study: ImovibStudy, options?: ImovibMathOptions): Premi
             codigo: 'estoque_nao_vendido',
             mensagem: `A curva de vendas não vende tudo no prazo: ${pctBR(estoqueNaoVendidoPct)}% do VGV vendável (${fmtBRL(vgvVendavel * estoqueNaoVendidoPct)}) fica em estoque, fora da receita.`,
             aba: 'receitas',
+            subAba: 'curva',
         });
     }
     // Premissas fora da faixa: o cálculo segue como dá, e o aviso diz o que ajustou
@@ -840,6 +857,7 @@ function montarPremissas(study: ImovibStudy, options?: ImovibMathOptions): Premi
             codigo: 'premissa_ajustada',
             mensagem: `O cálculo ajustou premissas fora da faixa: ${ajustes.join('; ')}. Corrija os campos para o número ser o que você quer.`,
             aba: 'receitas',
+            subAba: 'curva',
         });
     }
     if (ajustesDoCapital.length) {
@@ -847,6 +865,7 @@ function montarPremissas(study: ImovibStudy, options?: ImovibMathOptions): Premi
             codigo: 'premissa_ajustada_capital',
             mensagem: `O cálculo ajustou premissas do financiamento fora da faixa: ${ajustesDoCapital.join('; ')}. Corrija o campo na aba Capital.`,
             aba: 'capital',
+            subAba: 'financiamento',
         });
     }
     if (constCostTotal < 0) {
@@ -854,6 +873,7 @@ function montarPremissas(study: ImovibStudy, options?: ImovibMathOptions): Premi
             codigo: 'custo_de_obra_negativo',
             mensagem: `O custo de obra está negativo (${fmtBRL(constCostTotal)}): confira o custo/m² das torres. O financiamento não libera nada sobre custo negativo.`,
             aba: 'capex',
+            subAba: 'obra',
         });
     }
 
@@ -874,6 +894,7 @@ function montarPremissas(study: ImovibStudy, options?: ImovibMathOptions): Premi
             codigo: 'recebimento_nao_soma_100',
             mensagem: `O perfil de recebimento soma ${Number(revenueSum.toFixed(2)).toLocaleString('pt-BR')}% (sinal + parcelas de obra + intermediárias + repasse + pós-chaves deveria ser 100%). O cálculo usa os valores como estão.`,
             aba: 'receitas',
+            subAba: 'curva',
         });
     }
     if (posChavesPct > 0 && !(posChavesMeses > 0)) {
@@ -881,6 +902,7 @@ function montarPremissas(study: ImovibStudy, options?: ImovibMathOptions): Premi
             codigo: 'pos_chaves_sem_prazo',
             mensagem: `O pós-chaves tem ${pctBR(posChavesPct / 100)}% do valor, mas prazo de 0 meses: o valor foi recebido inteiro nas chaves.`,
             aba: 'receitas',
+            subAba: 'curva',
         });
     }
 
@@ -916,6 +938,7 @@ function montarPremissas(study: ImovibStudy, options?: ImovibMathOptions): Premi
             codigo: 'distrato_sem_revenda',
             mensagem: `Sem revenda, a unidade distratada (${pctBR(taxaDistrato / 100)}% das vendas antes das chaves) sai do estoque e não é vendida de novo: o VGV dela fica fora da receita.`,
             aba: 'receitas',
+            subAba: 'curva',
         });
     }
     if (taxaDistrato > 0 && vendidoTotal > 0 && vendidoNasChavesOuDepois > 0) {
@@ -923,6 +946,7 @@ function montarPremissas(study: ImovibStudy, options?: ImovibMathOptions): Premi
             codigo: 'distrato_parcial',
             mensagem: `${pctBR(vendidoNasChavesOuDepois / vendidoTotal)}% do VGV é vendido nas chaves (mês ${handoverMonth}) ou depois e não distrata: o distrato de ${pctBR(taxaDistrato / 100)}% vale só para as vendas anteriores.`,
             aba: 'receitas',
+            subAba: 'curva',
         });
     }
 
@@ -985,6 +1009,7 @@ function montarPremissas(study: ImovibStudy, options?: ImovibMathOptions): Premi
                     ? 'A curva de desembolso personalizada está vazia: o custo de obra foi distribuído em partes iguais.'
                     : `A curva de desembolso personalizada soma ${Number(c.somaInformada.toFixed(2)).toLocaleString('pt-BR')}%: o custo de obra foi distribuído na proporção dos pesos.`,
                 aba: 'capex',
+                subAba: 'obra',
             });
         }
     }
@@ -1050,12 +1075,14 @@ function montarPremissas(study: ImovibStudy, options?: ImovibMathOptions): Premi
             codigo: 'receita_liquida_negativa',
             mensagem: `${causas.join('; ')} e sai do caixa.`,
             aba: vgvVendavel < 0 ? 'capital' : 'receitas',
+            subAba: vgvVendavel < 0 ? 'financiamento' : 'curva',
         });
     } else if (deducaoReceitaPct > 1) {
         avisos.push({
             codigo: 'receita_liquida_negativa',
             mensagem: `As deduções sobre a receita somam ${pctBR(deducaoReceitaPct)}%: passam da receita e a diferença sai do caixa.`,
             aba: capexRubricasAtivas ? 'capex' : 'viability_dynamic',
+            ...(capexRubricasAtivas ? { subAba: 'rubricas' as const } : {}),
         });
     }
 
@@ -1396,6 +1423,7 @@ function aplicarFinanciamento(P: Premissas, S: Series): FluxoDoAcionista {
             codigo: 'divida_quitada_no_fim',
             mensagem: `As receitas não amortizaram todo o financiamento: ${fmtBRL(D.quitacaoNoFim)} de saldo devedor são quitados com capital próprio no mês ${mesDaQuitacao + 1}.`,
             aba: 'capital',
+            subAba: 'financiamento',
         });
     }
     if (D.naoLiberado > 0.005) {
@@ -1408,9 +1436,10 @@ function aplicarFinanciamento(P: Premissas, S: Series): FluxoDoAcionista {
             codigo: 'financiamento_nao_liberado',
             mensagem: `${fmtBRL(D.naoLiberado)} do financiamento à produção não são liberados: ${motivos.join('; ')}. Esse custo sai do capital próprio.`,
             aba: 'capital',
+            subAba: 'financiamento',
         });
     }
-    T?.avisos.forEach(mensagem => P.avisos.push({ codigo: 'fontes_de_capital', mensagem, aba: 'capital' }));
+    T?.avisos.forEach(mensagem => P.avisos.push({ codigo: 'fontes_de_capital', mensagem, aba: 'capital', subAba: 'fontes' }));
     // Item 4B.2: fonte que entra depois do pico de exposição não financia a obra.
     if (mesDaExposicao > 0) {
         for (const f of fontes) {
@@ -1423,6 +1452,7 @@ function aplicarFinanciamento(P: Premissas, S: Series): FluxoDoAcionista {
                 codigo: 'fontes_de_capital',
                 mensagem: `"${f.name}" entra no mês ${entrada}, depois do pico de exposição do incorporador (mês ${mesDaExposicao}): o dinheiro não financia a obra ${custo}.`,
                 aba: 'capital',
+                subAba: 'fontes',
             });
         }
     }

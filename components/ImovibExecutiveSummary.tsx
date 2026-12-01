@@ -2,8 +2,9 @@ import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { ImovibStudy, ImovibLandChecklistItem } from '../types';
 import { imovibService } from '../services/imovibService';
 import { resumoDaDueDiligence } from './ImovibDueDiligenceCard';
-import { useImovibMath, ImovibAba, ImovibSubAbaDePremissas, baseDaRubrica } from '../hooks/useImovibMath';
+import { useImovibMath, type IrParaImovib, baseDaRubrica } from '../hooks/useImovibMath';
 import type { ImovibMathResult } from '../hooks/useImovibMath';
+import type { GravidadeDoAchado } from '../utils/imovibAuditoria';
 import { IMOVIB_DEFAULTS } from '../constants/imovibDefaults';
 import type { ImovibCapexBase } from '../types';
 import ImovibAvisosBanner from './ImovibAvisosBanner';
@@ -29,9 +30,11 @@ import { GraficoCurvaS } from './ImovibGraficos';
 interface ImovibExecutiveSummaryProps {
     study: ImovibStudy;
     /** Abre a aba que corrige a premissa de um aviso do motor. */
-    onIrPara?: (aba: ImovibAba, subAba?: ImovibSubAbaDePremissas) => void;
+    onIrPara?: IrParaImovib;
     /** Recarrega o estudo depois de gravar o parecer ou os mínimos (item 10.3). */
     onDataChanged?: () => void;
+    /** Contagem da aba Auditoria (null = conferindo) e o atalho para ela (plano 2026-12-01-imovib-auditoria-e-alvo). */
+    auditoria?: { contagem: Record<GravidadeDoAchado, number> | null; onAbrir: () => void };
 }
 
 const formatCurrency = (value: number) => {
@@ -182,7 +185,7 @@ const abaDoExcel = (linhas: Linha[], larguras: number[]) => {
  * "Due diligence: x de 14 ok, y com problema" (item 5.9 do plano 2026-11-11). Só
  * lê; item com problema aparece em destaque. Sem checklist, diz onde criar.
  */
-function ResumoDaDueDiligence({ studyId, onIrPara }: { studyId: string; onIrPara?: (aba: ImovibAba, subAba?: ImovibSubAbaDePremissas) => void }) {
+function ResumoDaDueDiligence({ studyId, onIrPara }: { studyId: string; onIrPara?: IrParaImovib }) {
     const [itens, setItens] = useState<ImovibLandChecklistItem[] | null>(null);
     useEffect(() => {
         let vivo = true;
@@ -208,7 +211,28 @@ function ResumoDaDueDiligence({ studyId, onIrPara }: { studyId: string; onIrPara
     );
 }
 
-const ImovibExecutiveSummary: React.FC<ImovibExecutiveSummaryProps> = ({ study, onIrPara, onDataChanged }) => {
+/** Atalho só-leitura para a aba Auditoria (§18.1: corrigir é na aba de origem). */
+function ResumoDaAuditoria({ contagem, onAbrir }: NonNullable<ImovibExecutiveSummaryProps['auditoria']>) {
+    const trava = contagem?.trava ?? 0;
+    const atencao = contagem?.atencao ?? 0;
+    return (
+        <button
+            type="button"
+            onClick={onAbrir}
+            className={`w-full text-left flex flex-wrap items-center gap-x-3 gap-y-1 px-4 py-3 rounded-[10px] border text-sm ${trava ? 'bg-rose-50 border-rose-200 text-rose-800' : 'bg-white border-gray-100 text-slate-700'} hover:border-slate-300`}
+            title="Abrir a aba Auditoria"
+        >
+            <ClipboardCheck className="w-4 h-4 shrink-0" aria-hidden="true" />
+            {contagem == null
+                ? <span>Auditoria: conferindo o estudo…</span>
+                : trava + atencao === 0
+                    ? <span>Auditoria: nada que impeça a decisão nem para conferir.</span>
+                    : <span>Auditoria: {trava ? `${trava} ${trava === 1 ? 'impede' : 'impedem'} a decisão` : ''}{trava && atencao ? ', ' : ''}{atencao ? `${atencao} para conferir` : ''}.</span>}
+        </button>
+    );
+}
+
+const ImovibExecutiveSummary: React.FC<ImovibExecutiveSummaryProps> = ({ study, onIrPara, onDataChanged, auditoria }) => {
     const cashFlowData = useImovibMath(study);
     const printRef = useRef<HTMLDivElement>(null);
     const [isExporting, setIsExporting] = useState(false);
@@ -358,6 +382,7 @@ const ImovibExecutiveSummary: React.FC<ImovibExecutiveSummaryProps> = ({ study, 
             {/* Item 10.3: parecer e critérios no topo do Resumo (entra no PDF, que é a captura desta tela). */}
             <ImovibParecerCard study={study} resultado={cashFlowData} indicadores={ind} onDataChanged={() => onDataChanged?.()} />
             <ResumoDaDueDiligence studyId={study.id} onIrPara={onIrPara} />
+            {auditoria && <ResumoDaAuditoria {...auditoria} />}
 
             {/* Printable Container — capturado pelo html2canvas no PDF: nada de backdrop-filter aqui.
                 Na tela é só uma coluna (sem fundo nem padding): ocupa a largura toda e os KPIs alinham com

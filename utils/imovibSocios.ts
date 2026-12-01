@@ -59,15 +59,20 @@ const tirAnual = (fluxo: number[]): number => {
 
 const pctBR = (v: number) => v.toLocaleString('pt-BR', { maximumFractionDigits: 2 });
 
+/** Participações que não somam 100% (resultado e aportes). Sem sócios, nada a conferir. Também usado pela auditoria. */
+export function avisosDasParticipacoes(socios: readonly Pick<SocioDoEstudo, 'share_percent' | 'capital_percent'>[]): string[] {
+    const avisos: string[] = [];
+    if (!socios.length) return avisos;
+    const somaResultado = socios.reduce((a, s) => a + (s.share_percent || 0), 0);
+    const somaAportes = socios.reduce((a, s) => a + (s.capital_percent || 0), 0);
+    if (Math.abs(somaResultado - 100) > 0.01) avisos.push(`A participação no resultado soma ${pctBR(somaResultado)}%, não 100%: o resultado por sócio foi calculado como está.`);
+    if (Math.abs(somaAportes - 100) > 0.01) avisos.push(`A participação nos aportes soma ${pctBR(somaAportes)}%, não 100%: o resultado por sócio foi calculado como está.`);
+    return avisos;
+}
+
 export function resultadoPorSocio(linhas: readonly LinhaDeAporte[], socios: readonly SocioDoEstudo[]): ResultadoPorSocio {
     const doIncorporador = linhas.map(l => l.distribuicao - l.paraTerceiros - l.aporte);
-    const avisos: string[] = [];
-    if (socios.length) {
-        const somaResultado = socios.reduce((a, s) => a + (s.share_percent || 0), 0);
-        const somaAportes = socios.reduce((a, s) => a + (s.capital_percent || 0), 0);
-        if (Math.abs(somaResultado - 100) > 0.01) avisos.push(`A participação no resultado soma ${pctBR(somaResultado)}%, não 100%: o resultado por sócio foi calculado como está.`);
-        if (Math.abs(somaAportes - 100) > 0.01) avisos.push(`A participação nos aportes soma ${pctBR(somaAportes)}%, não 100%: o resultado por sócio foi calculado como está.`);
-    }
+    const avisos = avisosDasParticipacoes(socios);
 
     const emAberto = socios.map(() => 0);
     /** Capital do incorporador inteiro ainda não devolvido (inclusive a parte sem dono). */

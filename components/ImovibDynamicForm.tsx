@@ -3,7 +3,7 @@ import { ImovibStudy } from '../types';
 import { imovibService } from '../services/imovibService';
 import { Calendar, Percent, Save, TrendingUp } from 'lucide-react';
 import { IMOVIB_DEFAULTS } from '../constants/imovibDefaults';
-import { useImovibMath, type ImovibAba, type ImovibSubAbaDePremissas } from '../hooks/useImovibMath';
+import { useImovibMath, type IrParaImovib } from '../hooks/useImovibMath';
 import { useToast } from '../hooks/useToast';
 import { useImovibEdicao } from '../hooks/useImovibEdicao';
 import ImovibIndiceDeCorrecao from './ImovibIndiceDeCorrecao';
@@ -14,7 +14,7 @@ interface ImovibDynamicFormProps {
     study: ImovibStudy;
     onDataChanged: () => void;
     /** Atalho para onde o cronograma se edita (Premissas › 2. Cronograma). */
-    onIrPara?: (aba: ImovibAba, subAba?: ImovibSubAbaDePremissas) => void;
+    onIrPara?: IrParaImovib;
 }
 
 /** Os quatro meses do cronograma — só leitura aqui (editados em Premissas › 2. Cronograma). */

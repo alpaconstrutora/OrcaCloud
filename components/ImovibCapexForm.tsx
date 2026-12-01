@@ -6,7 +6,7 @@ import { ChevronRight, Activity, Plus, LayoutList, Zap } from 'lucide-react';
 import { TabsBar, type TabsBarItem } from './ui/TabsBar';
 import { usePersistedState } from './ui/TableUtils';
 import ActionIconButton from './ui/ActionIconButton';
-import { useImovibMath, baseDaRubrica } from '../hooks/useImovibMath';
+import { useImovibMath, baseDaRubrica, type ImovibSubAbaDeOrcamento } from '../hooks/useImovibMath';
 import type { ImovibCapexBase } from '../types';
 import { useConfirm } from './ui/confirm';
 import { useToast } from '../hooks/useToast';
@@ -23,9 +23,11 @@ const areaDoBloco = (b: ImovibBlock): number =>
 interface ImovibCapexFormProps {
     study: ImovibStudy;
     onDataChanged: () => void;
+    /** Sub-aba pedida de fora (aviso, auditoria); `n` muda a cada pedido para reabrir a mesma depois de o usuário ter trocado. */
+    subAba?: { sub: SubAbaCapex; n: number } | null;
 }
 
-export type SubAbaCapex = 'obra' | 'rubricas' | 'impostos' | 'posobra';
+export type SubAbaCapex = ImovibSubAbaDeOrcamento;
 const SUB_ABAS: TabsBarItem<SubAbaCapex>[] = [
     { id: 'obra', label: 'Custo de obra' },
     { id: 'rubricas', label: 'Rubricas' },
@@ -108,7 +110,7 @@ const ROTULO_DO_MOMENTO: Record<ImovibCapexTiming, string> = {
 const fmt = (v: number) =>
     new Intl.NumberFormat('pt-BR', { style: 'currency', currency: 'BRL', maximumFractionDigits: 0 }).format(v);
 
-const ImovibCapexForm: React.FC<ImovibCapexFormProps> = ({ study, onDataChanged }) => {
+const ImovibCapexForm: React.FC<ImovibCapexFormProps> = ({ study, onDataChanged, subAba: pedido }) => {
     const [items, setItems] = useState<ImovibCapexItem[]>([]);
     const [expandedCategories, setExpandedCategories] = useState<string[]>([]);
     const [isSaving, setIsSaving] = useState(false);
@@ -136,6 +138,7 @@ const ImovibCapexForm: React.FC<ImovibCapexFormProps> = ({ study, onDataChanged 
     const math = useImovibMath(study);
     // Sub-aba escolhida fica no navegador. Rubricas só existe no modo Completo (no Simplificado elas não entram).
     const [subAba, setSubAba] = usePersistedState<SubAbaCapex>('imovib:capex:sub-aba', 'obra');
+    useEffect(() => { if (pedido) setSubAba(pedido.sub); }, [pedido?.sub, pedido?.n]); // eslint-disable-line react-hooks/exhaustive-deps
 
     // Área construída dos blocos — a MESMA do motor (com pavimentos). Antes esta
     // tela recalculava sem pavimentos e mostrava um total diferente do usado no VPL.

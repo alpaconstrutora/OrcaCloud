@@ -147,6 +147,20 @@ describe('buildApplicationRows — o que vai para o banco', () => {
         expect(b.rules).toEqual([]);
         expect(b.total_amount).toBe(-238);
     });
+
+    it('toda linha leva applied_at = agora — o upsert não renova o DEFAULT NOW() do insert (01/12/2026)', () => {
+        // Sem isto, reaplicar a inteligência regravava preço e regras mas a data
+        // ficava a da PRIMEIRA aplicação daquela unidade.
+        const antes = Date.now();
+        const rows = buildApplicationRows({
+            organizationId: 'org', buildingPropertyId: 'b1', purpose: 'SALE',
+            breakdownByProperty: breakdown, splitByPropertyId: split,
+        });
+        for (const r of rows) {
+            expect(r.applied_at).toBeDefined();
+            expect(Date.parse(r.applied_at!)).toBeGreaterThanOrEqual(antes - 1000);
+        }
+    });
 });
 
 const aplicacao = (over: Partial<PricingRuleApplication>): PricingRuleApplication => ({

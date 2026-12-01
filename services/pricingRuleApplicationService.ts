@@ -70,6 +70,9 @@ export function buildApplicationRows(params: {
     appliedBy?: string | null;
 }): PricingRuleApplicationInsert[] {
     const { organizationId, buildingPropertyId, purpose, breakdownByProperty, splitByPropertyId, appliedBy } = params;
+    // Explícito: o DEFAULT NOW() da coluna só vale no INSERT. No upsert de uma
+    // unidade já aplicada antes, a data ficava a da primeira aplicação.
+    const appliedAt = new Date().toISOString();
     return Object.entries(splitByPropertyId).map(([propertyId, split]) => {
         const applied = breakdownByProperty[propertyId]?.applied ?? [];
         const amounts = allocateAmountByRules(split.total, applied);
@@ -93,6 +96,7 @@ export function buildApplicationRows(params: {
             total_amount: split.total,
             total_pct: split.totalPct,
             rules,
+            applied_at: appliedAt,
             applied_by: appliedBy ?? null,
         };
     });

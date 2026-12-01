@@ -1,0 +1,51 @@
+# Importar do DXF: várias camadas de parede numa importação só
+
+## Pedido original
+
+Sessão de 30/11–01/12/2026 (Claude Code, VS Code). Depois do diagnóstico da planta
+"Planta 30/11/2026" (fundo `AR_PREFEITURA_R15 - COMUNICADO 09 - 22-04-26 limpa.dxf`),
+em que só a camada `Parede 20cm` tinha sido importada e as 1.241 linhas de
+`Parede 15cm` (≈412 m de parede) ficaram de fora:
+
+> o usuario tem que importar tantas vezes quanto forem as larguras das paredes?
+
+> ficou muito ruim. impossivel o usuario saber quantas camadas existem e quantas vezes ele tem que importar
+
+## Causa
+
+`PainelImportarDxf` tinha **um** `<select>` de camada: cada importação lia uma
+camada só. Nada na tela dizia que existiam outras camadas de parede, nem depois
+de importar. O desenho guardado (P2.38) lembrava uma camada só.
+
+## Itens
+
+1. **Várias camadas numa importação** — o campo "Camada de parede" vira lista de
+   marcar. Pareamento de faces POR camada (faces de camadas diferentes não se
+   pareiam), duplicadas tiradas no conjunto, símbolos de esquadria procurados
+   fora de TODAS as camadas de parede, destaque no fundo para todas.
+   *Pronto quando:* teste com DXF de duas camadas de parede gera as paredes das
+   duas num `Importar` só.
+2. **Palpite inicial** — já marcadas as camadas cujo nome diz parede
+   (`parede`, `alvenaria`, `wall`); sem nenhuma, a de mais traço (o palpite antigo).
+   *Pronto quando:* teste de `camadasDeParedePeloNome` + no DXF real as duas
+   camadas `Parede 15cm`/`Parede 20cm` chegam marcadas.
+3. **Desenho guardado lembra as camadas** — `DesenhoDaPrancha.camadas` (o
+   `camada` antigo segue lido); gerar de novo a partir da prancha regrava a lista
+   com as camadas já geradas.
+   *Pronto quando:* teste do panel/serviço + regravação chamada após importar da prancha.
+4. **Prancha já importada avisa o que falta** — o aviso verde lista as camadas
+   com nome de parede que ainda não foram geradas e oferece "Gerar as que faltam"
+   (abre com só essas marcadas, para não duplicar as que já entraram).
+   *Pronto quando:* teste do painel com desenho guardado de `Parede 20cm` mostra
+   `Parede 15cm` faltando e o botão abre com ela marcada.
+
+## Andamento
+
+- [x] 1 · [x] 2 · [x] 3 · [x] 4 — `__tests__/dxfVariasCamadas.test.ts` (5) e
+  `__tests__/components/PainelImportarDxf.test.tsx` (2 novos, 3 ajustados ao campo novo).
+- Prova no DXF real da prancha (desenho guardado baixado do storage, mesmo código do painel):
+  `Parede 20cm` sozinha → 178 paredes / 93 aberturas (idêntico ao que está salvo no estudo);
+  palpite marca `Parede 20cm` + `Parede 15cm`; a prancha antiga aponta `Parede 15cm` como faltando;
+  as duas juntas → 401 paredes, 1.227 m, 174 aberturas; pontas soltas 324 (eram 219 + 280 = 499
+  em duas importações separadas — os cantos entre camadas agora fecham).
+- Não conferido em tela (Chrome desconectado na sessão).

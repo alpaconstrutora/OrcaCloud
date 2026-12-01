@@ -21988,6 +21988,7 @@ export default function BlueprintEditor({ study, branchId, onBack, onTrocarRamo,
               fundoAtivo={!!fundo.linha}
               // GERAR DE NOVO (P2.38): o desenho guardado na prancha, e a mesma região do "Do PDF".
               onDesenhoGuardado={fundo.desenhoDaPranchaAtiva}
+              onRegravarDesenho={fundo.regravarDesenho}
               regiao={regiao}
               regiaoArmada={regiaoArmada}
               onArmarRegiao={() => {

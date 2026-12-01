@@ -314,6 +314,17 @@ export function useBlueprintUnderlay(
     return carregarDesenho(linha.storage_path);
   }, [linha]);
 
+  /**
+   * Regrava o desenho da prancha ativa — hoje, para lembrar as camadas que já
+   * foram geradas a partir dele (01/12/2026). Sem isto, gerar a camada que
+   * faltava a partir da prancha não ficaria registrado, e o aviso de "camadas
+   * que faltam" seguiria apontando a mesma camada para sempre.
+   */
+  const regravarDesenho = useCallback(async (d: DesenhoDaPrancha): Promise<boolean> => {
+    if (!linha) return false;
+    return salvarDesenho(linha.storage_path, d);
+  }, [linha]);
+
   const aplicarCalibracao = useCallback(
     async (
       p1: PontoPx,
@@ -566,6 +577,7 @@ export function useBlueprintUnderlay(
     importar,
     importarRaster,
     desenhoDaPranchaAtiva,
+    regravarDesenho,
     aplicarCalibracao,
     declararEscala,
     declararMmPorPixel,

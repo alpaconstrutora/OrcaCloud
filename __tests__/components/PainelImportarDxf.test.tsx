@@ -90,12 +90,13 @@ async function abrirComArquivo(texto: string) {
 }
 
 describe('importar DXF · as escolhas', () => {
-  it('oferece as camadas do arquivo, com a contagem de traços', async () => {
+  it('oferece as camadas do arquivo, com a contagem de traços — a que diz parede já marcada', async () => {
     await abrirComArquivo(dxfDeUmaParede());
-    const select = screen.getByLabelText('Camada que contém as paredes') as HTMLSelectElement;
-    const rotulos = [...select.options].map((o) => o.textContent);
-    expect(rotulos.some((r) => r?.includes('PAREDE'))).toBe(true);
-    expect(rotulos.some((r) => r?.includes('COTAS'))).toBe(true);
+    const grupo = screen.getByRole('group', { name: 'Camadas que contêm as paredes' });
+    expect(grupo.textContent).toMatch(/PAREDE\s*2 traços/);
+    expect(grupo.textContent).toMatch(/COTAS\s*1 traços/);
+    expect((screen.getByLabelText('Camada PAREDE') as HTMLInputElement).checked).toBe(true);
+    expect((screen.getByLabelText('Camada COTAS') as HTMLInputElement).checked).toBe(false);
   });
 
   it('SUGERE a unidade medindo, e mostra quantas paredes cada uma daria', async () => {
@@ -151,11 +152,14 @@ describe('importar DXF · o que entra', () => {
     // O botão desabilitado é a resposta certa: importar zero parede e dizer que
     // deu certo seria pior que dizer que não deu.
     await abrirComArquivo(dxfDeUmaParede());
-    fireEvent.change(screen.getByLabelText('Camada que contém as paredes'), {
-      target: { value: 'COTAS' },
-    });
+    fireEvent.click(screen.getByLabelText('Camada PAREDE'));
+    fireEvent.click(screen.getByLabelText('Camada COTAS'));
     expect(screen.getByText(/Nenhuma parede reconhecida/)).toBeTruthy();
     expect(screen.getByRole('button', { name: /Importar/ })).toHaveProperty('disabled', true);
+    // E o botão diz por quê.
+    fireEvent.click(screen.getByLabelText('Camada COTAS'));
+    expect(screen.getByText('Nenhuma camada de parede marcada.')).toBeTruthy();
+    expect(screen.getByRole('button', { name: /Importar/ }).getAttribute('title')).toBe('Marque ao menos uma camada de parede');
   });
 });
 
@@ -269,7 +273,7 @@ describe('importar DXF · Padrão ÒPURA (P2.35)', () => {
     expect(screen.getByTestId('aviso-opura').textContent).toMatch(/Arquivo no Padrão ÒPURA/);
     expect(screen.getByTestId('resumo-opura').textContent).toBe('4 parede(s) de 150 mm · 1 porta(s) · 1 janela(s) · 0 de correr · 0 vão(s) · 1 ambiente(s)');
     // As perguntas que o padrão já respondeu não aparecem.
-    expect(screen.queryByLabelText('Camada que contém as paredes')).toBeNull();
+    expect(screen.queryByRole('group', { name: 'Camadas que contêm as paredes' })).toBeNull();
     expect(screen.queryByLabelText('Unidade em que o arquivo foi desenhado')).toBeNull();
     expect(screen.getByTestId('resumo-juncoes').textContent).toBe('Todas as pontas de parede encostam em outra.');
     expect(screen.getByRole('button', { name: /Importar/ }).textContent).toMatch(/Importar 4 \+ 3/);
@@ -284,7 +288,7 @@ describe('importar DXF · Padrão ÒPURA (P2.35)', () => {
   it('desligar "Ler pelo Padrão ÒPURA" volta ao caminho comum (camada e unidade reaparecem)', async () => {
     await abrirComArquivo(gerarTemplateOpura());
     fireEvent.click(screen.getByLabelText('Ler pelo Padrão ÒPURA'));
-    expect(screen.getByLabelText('Camada que contém as paredes')).toBeTruthy();
+    expect(screen.getByRole('group', { name: 'Camadas que contêm as paredes' })).toBeTruthy();
   });
 
   it('antes de escolher arquivo, o painel oferece o template e as regras', () => {
@@ -345,7 +349,7 @@ describe('importar DXF · o desenho original como planta de fundo (P2.36)', () =
       expect(onFundo).toHaveBeenCalledTimes(1);
       const [blob, nome, underlay, larguraPx, desenho] = onFundo.mock.calls[0] as unknown as [Blob, string, { origemXMm: number; origemYMm: number; mmPorPixel: number; rotacaoMrad: number }, number, { v: number; camada: string; mmPorUnidade: number; texto: string; dx: number; dy: number }];
       // P2.38: o desenho de origem vai junto, com os parâmetros da importação — é o que permite gerar de novo.
-      expect(desenho).toMatchObject({ v: 1, nomeArquivo: 'planta.dxf', camada: 'PAREDE', mmPorUnidade: 1, modo: 'FACES' });
+      expect(desenho).toMatchObject({ v: 1, nomeArquivo: 'planta.dxf', camada: 'PAREDE', camadas: ['PAREDE'], mmPorUnidade: 1, modo: 'FACES' });
       expect(desenho.texto).toContain('PAREDE');
       expect(blob.type).toBe('image/png');
       expect(nome).toBe('planta.dxf');
@@ -406,6 +410,62 @@ describe('importar DXF · o desenho original como planta de fundo (P2.36)', () =
       expect(screen.getByText(/As paredes entraram, mas a planta de fundo não foi guardada/)).toBeTruthy();
     } finally {
       restaurar2();
+    }
+  });
+});
+
+/**
+ * VÁRIAS CAMADAS (01/12/2026): o projeto real separa parede por espessura em
+ * camadas. Com uma camada por importação, a segunda ficava de fora sem aviso —
+ * 412 m de parede de 15 cm numa prancha real.
+ */
+function dxfDeDuasCamadas(): string {
+  const L = (camada: string, x1: number, y1: number, x2: number, y2: number) => ['0', 'LINE', '8', camada, '10', String(x1), '20', String(y1), '11', String(x2), '21', String(y2)];
+  return [
+    '0', 'SECTION', '2', 'ENTITIES',
+    // Parede de 200 mm em y 0–200 e parede de 150 mm em y 3000–3150, cada uma na sua camada.
+    ...L('Parede 20cm', 0, 0, 4000, 0), ...L('Parede 20cm', 0, 200, 4000, 200),
+    ...L('Parede 15cm', 0, 3000, 4000, 3000), ...L('Parede 15cm', 0, 3150, 4000, 3150),
+    ...L('COTAS', 0, -500, 4000, -500),
+    '0', 'ENDSEC', '0', 'EOF',
+  ].join('\n');
+}
+
+describe('importar DXF · várias camadas numa importação só', () => {
+  it('as duas camadas de parede chegam marcadas e entram juntas, cada uma com a sua espessura', async () => {
+    const { onImportar } = await abrirComArquivo(dxfDeDuasCamadas());
+    expect((screen.getByLabelText('Camada Parede 20cm') as HTMLInputElement).checked).toBe(true);
+    expect((screen.getByLabelText('Camada Parede 15cm') as HTMLInputElement).checked).toBe(true);
+    expect((screen.getByLabelText('Camada COTAS') as HTMLInputElement).checked).toBe(false);
+    fireEvent.click(screen.getByRole('button', { name: /Importar/ }));
+    const paredes = (onImportar.mock.calls[0][0] as Array<{ type: string; thicknessMm: number }>).filter((c) => c.type === 'AddWall');
+    expect(paredes.map((p) => p.thicknessMm).sort()).toEqual([150, 200]);
+  });
+
+  it('a prancha que só gerou uma camada AVISA a que falta, e gera só ela (sem duplicar a que já entrou)', async () => {
+    const restaurar = comCanvasFalso();
+    try {
+      const onImportar = vi.fn();
+      const onRegravarDesenho = vi.fn(async () => true);
+      const { model, levelId } = comNivel();
+      const antigo = { v: 1 as const, nomeArquivo: 'planta.dxf', mmPorUnidade: 1, camada: 'Parede 20cm', modo: 'FACES' as const, espessuraMm: 150, dx: 0, dy: 0, texto: dxfDeDuasCamadas() };
+      render(<PainelImportarDxf model={model} levelIdAtivo={levelId} onImportar={onImportar} onDesenhoGuardado={async () => antigo} onRegravarDesenho={onRegravarDesenho} />);
+      await waitFor(() => expect(screen.getByTestId('camadas-que-faltam')).toBeTruthy());
+      expect(screen.getByTestId('camadas-que-faltam').textContent).toMatch(/Uma camada de parede ainda não foi gerada\s*Parede 15cm/);
+      fireEvent.click(screen.getByRole('button', { name: /Gerar a que falta/ }));
+      await waitFor(() => expect(screen.getByText('planta.dxf')).toBeTruthy());
+      expect((screen.getByLabelText('Camada Parede 15cm') as HTMLInputElement).checked).toBe(true);
+      expect((screen.getByLabelText('Camada Parede 20cm') as HTMLInputElement).checked).toBe(false);
+      fireEvent.click(screen.getByRole('button', { name: /Importar/ }));
+      await waitFor(() => expect(onImportar).toHaveBeenCalledTimes(1));
+      const paredes = (onImportar.mock.calls[0][0] as Array<{ type: string; thicknessMm: number }>).filter((c) => c.type === 'AddWall');
+      expect(paredes.map((p) => p.thicknessMm)).toEqual([150]);
+      // O desenho guardado passa a lembrar as duas — e o aviso some.
+      expect(onRegravarDesenho).toHaveBeenCalledWith(expect.objectContaining({ camada: 'Parede 20cm', camadas: ['Parede 20cm', 'Parede 15cm'] }));
+      expect(screen.queryByTestId('camadas-que-faltam')).toBeNull();
+      expect(screen.getByTestId('desenho-guardado').textContent).toMatch(/camadas Parede 20cm, Parede 15cm/);
+    } finally {
+      restaurar();
     }
   });
 });

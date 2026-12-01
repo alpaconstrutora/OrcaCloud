@@ -49,8 +49,8 @@ export interface OpcoesDoFundo {
   dy: number;
   /** Camadas a desenhar; omitido = todas. */
   camadas?: ReadonlySet<string> | null;
-  /** Camada de parede escolhida — sai mais escura, para o olho achar o que foi lido. */
-  camadaDestaque?: string | null;
+  /** Camada(s) de parede escolhida(s) — saem mais escuras, para o olho achar o que foi lido. */
+  camadaDestaque?: string | readonly string[] | null;
   ladoMaxPx?: number;
   /**
    * E10.4c (fundo VETORIAL): espessura do traço comum em pixels do PLANO, fixa —
@@ -127,7 +127,7 @@ export function desenharFundo(ctx: ContextoDeTraco, plano: PlanoDoFundo, leitura
   const px = (x: number) => (x * mm + o.dx - u.origemXMm) / u.mmPorPixel;
   const py = (y: number) => (u.origemYMm - (y * mm + o.dy)) / u.mmPorPixel;
   const passa = (camada: string) => !o.camadas || o.camadas.has(camada);
-  const destaque = o.camadaDestaque ?? null;
+  const destaque = o.camadaDestaque == null ? null : new Set(typeof o.camadaDestaque === 'string' ? [o.camadaDestaque] : o.camadaDestaque);
   let segmentos = 0;
   let arcos = 0;
   ctx.lineCap = 'round';
@@ -149,8 +149,9 @@ export function desenharFundo(ctx: ContextoDeTraco, plano: PlanoDoFundo, leitura
     }
     ctx.stroke();
   };
-  const comuns = leitura.segmentos.filter((s) => passa(s.camada) && s.camada !== destaque);
-  const comunsArcos = leitura.arcos.filter((a) => passa(a.camada) && a.camada !== destaque);
+  const emDestaque = (camada: string) => !!destaque && destaque.has(camada);
+  const comuns = leitura.segmentos.filter((s) => passa(s.camada) && !emDestaque(s.camada));
+  const comunsArcos = leitura.arcos.filter((a) => passa(a.camada) && !emDestaque(a.camada));
   // ⚠️ ESPESSURA EM MILÍMETROS DO MODELO, não em pixels. Um traço de 1 px numa imagem a 3,7 mm/px vira
   // 0,3 px na tela quando a planta inteira cabe no canvas — invisível, e foi o que a primeira prova
   // mostrou. 20 mm (30 na camada em destaque) é o traço de caneta 0,4 mm numa planta 1:50: se vê
@@ -158,8 +159,8 @@ export function desenharFundo(ctx: ContextoDeTraco, plano: PlanoDoFundo, leitura
   const largura = (mmDeTraco: number, minPx: number) => Math.max(minPx, mmDeTraco / u.mmPorPixel);
   const fixa = o.larguraFixaPx;
   tracar(comuns, comunsArcos, COR_DO_FUNDO, fixa ?? largura(20, 1.5));
-  if (destaque) {
-    tracar(leitura.segmentos.filter((s) => s.camada === destaque && passa(s.camada)), leitura.arcos.filter((a) => a.camada === destaque && passa(a.camada)), COR_DO_DESTAQUE, fixa !== undefined ? fixa * 1.5 : largura(30, 2));
+  if (destaque && destaque.size > 0) {
+    tracar(leitura.segmentos.filter((s) => emDestaque(s.camada) && passa(s.camada)), leitura.arcos.filter((a) => emDestaque(a.camada) && passa(a.camada)), COR_DO_DESTAQUE, fixa !== undefined ? fixa * 1.5 : largura(30, 2));
   }
   return { segmentos, arcos };
 }

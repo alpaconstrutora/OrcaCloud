@@ -92,7 +92,14 @@ const INVENTORY_COLUMNS: (ColumnConfig & { context: 'all' | 'building' })[] = [
     { key: 'price_per_m2', label: 'Vlr/m²', sortable: true, context: 'all' },
     // "Peso pos." e "Peso sol" saíram em 14/11/2026 (pedido do usuário): os
     // coeficientes de posição e orientação já são a aba Inteligência.
-    { key: 'floor', label: 'Andar', sortable: true, context: 'building' },
+    // "Pavimento" (era "Andar") e as colunas de tipologia — pedido de 01/12/2026. Mesmos
+    // nomes da Tabela de Preços (PriceTableManager.tsx); valores lidos por `unitSpecsOf`.
+    { key: 'floor', label: 'Pavimento', sortable: true, context: 'building' },
+    { key: 'bedrooms', label: 'Dormitórios', sortable: true, context: 'building' },
+    { key: 'parking', label: 'Vagas', sortable: true, context: 'building' },
+    { key: 'bathrooms', label: 'Banheiros', sortable: true, context: 'building' },
+    { key: 'suites', label: 'Suítes', sortable: true, context: 'building' },
+    { key: 'position', label: 'Posição', sortable: true, context: 'building' },
     { key: 'status', label: 'Status', sortable: true, context: 'all' },
     { key: 'actions', label: 'Ações', sortable: false, context: 'all' },
 ];
@@ -130,7 +137,7 @@ const BROKERS_COLUMNS: ColumnConfig[] = [
 // Larguras padrão de coluna — redimensionável via useResizableColumns (§6.1).
 const DEFAULT_INVENTORY_COL_WIDTHS: Record<string, number> = {
     name: 200, empreendimento: 184, address: 220, block: 107, private_area: 117, price: 140, price_per_m2: 130,
-    floor: 110, status: 130, actions: 200,
+    floor: 130, bedrooms: 148, parking: 111, bathrooms: 137, suites: 110, position: 123, status: 130, actions: 200,
 };
 const DEFAULT_DEALS_COL_WIDTHS: Record<string, number> = {
     code: 118, property: 200, client: 220, empreendimento: 184, block: 107, private_area: 117, price_base: 145, price_per_m2_base: 149,
@@ -151,9 +158,34 @@ const INVENTORY_COLUMN_HEADERS: Record<string, { label: string; sortable?: boole
     private_area: { label: 'Á. priv.', className: 'px-6 py-2 border-r border-gray-100 whitespace-nowrap overflow-hidden' },
     price: { label: 'Preço', className: 'px-6 py-2 border-r border-gray-100 whitespace-nowrap overflow-hidden' },
     price_per_m2: { label: 'Vlr/m²', className: 'px-6 py-2 border-r border-gray-100 whitespace-nowrap overflow-hidden' },
-    floor: { label: 'Andar', className: 'px-6 py-2 border-r border-gray-100 overflow-hidden' },
+    floor: { label: 'Pavimento', className: 'px-6 py-2 border-r border-gray-100 overflow-hidden' },
+    bedrooms: { label: 'Dormitórios', className: 'px-6 py-2 border-r border-gray-100 whitespace-nowrap overflow-hidden' },
+    parking: { label: 'Vagas', className: 'px-6 py-2 border-r border-gray-100 whitespace-nowrap overflow-hidden' },
+    bathrooms: { label: 'Banheiros', className: 'px-6 py-2 border-r border-gray-100 whitespace-nowrap overflow-hidden' },
+    suites: { label: 'Suítes', className: 'px-6 py-2 border-r border-gray-100 whitespace-nowrap overflow-hidden' },
+    position: { label: 'Posição', className: 'px-6 py-2 border-r border-gray-100 whitespace-nowrap overflow-hidden' },
     status: { label: 'Status', className: 'px-6 py-2 border-r border-gray-100 overflow-hidden' },
 };
+
+// position_type (commercial_properties) — mesmas labels de PriceTableManager.tsx/PropertyModal.tsx.
+const POSITION_LABEL: Record<string, string> = { FRONT: 'Frente', LATERAL: 'Lateral', BACK: 'Fundos' };
+
+/**
+ * Tipologia da unidade para as colunas de Unidades do edifício. Dormitórios, banheiros,
+ * suítes e vagas moram em `specs` — as colunas homônimas de commercial_properties
+ * (bedrooms/bathrooms/parking_spaces) estão todas em 0 no banco (conferido em
+ * 01/12/2026, 115 de 115 unidades), por isso não servem de fonte; é a mesma leitura da
+ * Tabela de Preços e do Portal do Corretor. Pavimento e posição são colunas da tabela.
+ */
+function unitSpecsOf(p: Property) {
+    return {
+        bedrooms: p.specs?.bedrooms ?? null,
+        parking: p.specs?.parkingSpaces ?? null,
+        bathrooms: p.specs?.bathrooms ?? null,
+        suites: p.specs?.suites ?? null,
+        position: p.position_type ? (POSITION_LABEL[p.position_type] || p.position_type) : null,
+    };
+}
 
 const DEALS_COLUMN_HEADERS: Record<string, { label: string; sortable?: boolean; className: string }> = {
     code: { label: 'Código', className: 'px-6 py-2 border-r border-gray-100 whitespace-nowrap overflow-hidden' },
@@ -222,6 +254,14 @@ function renderInventoryDetailCell(
             return <span className="text-sm font-medium text-gray-600">{new Intl.NumberFormat('pt-BR', { style: 'currency', currency: 'BRL', maximumFractionDigits: 0 }).format((property.price || 0) / (property.private_area || property.area || 1))}</span>;
         case 'floor':
             return <span className="text-sm font-normal text-gray-600">{property.floor ? `${property.floor}º` : 'Térreo'}</span>;
+        case 'bedrooms':
+        case 'parking':
+        case 'bathrooms':
+        case 'suites':
+        case 'position': {
+            const v = unitSpecsOf(property)[key];
+            return <span className="text-sm font-normal text-gray-600">{v ?? '—'}</span>;
+        }
         case 'status':
             return <span className={`text-sm font-normal ${ctx.unitStatus(property).color}`}>{ctx.unitStatus(property).label}</span>;
         default:
@@ -1146,6 +1186,9 @@ const SalesModule: React.FC<SalesModuleProps> = ({ organizationId }) => {
             case 'price': return p.price || 0;
             case 'price_per_m2': return (p.price || 0) / (p.private_area || p.area || 1);
             case 'floor': return p.floor ?? -1;
+            case 'bedrooms': case 'parking': case 'bathrooms': case 'suites':
+                return unitSpecsOf(p)[key] ?? -1;
+            case 'position': return (unitSpecsOf(p).position || '').toLowerCase();
             case 'status': return getUnitStatusDisplay(p).label;
             default: return '';
         }

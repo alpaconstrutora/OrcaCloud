@@ -15,7 +15,7 @@ export type CampoAgruparUnidadeVenda = 'bloco' | 'andar' | 'status';
 
 export const OPCOES_AGRUPAR_UNIDADE_VENDA: { value: CampoAgruparUnidadeVenda; label: string }[] = [
     { value: 'bloco', label: 'Bloco' },
-    { value: 'andar', label: 'Andar' },
+    { value: 'andar', label: 'Pavimento' },
     { value: 'status', label: 'Status' },
 ];
 

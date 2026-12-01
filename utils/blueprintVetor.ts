@@ -89,9 +89,8 @@ export function histogramaEspessura(
     .sort((a, b) => b.comprimentoTotalPt - a.comprimentoTotalPt);
 }
 
-/** Casas decimais ao agrupar retas. Grosso demais junta paredes vizinhas. */
+/** Casas decimais do ângulo ao agrupar retas. Grosso demais junta paredes vizinhas. */
 const CASAS_ANGULO = 1;
-const CASAS_OFFSET = 1;
 
 /**
  * Junta pedaços colineares E ENCOSTADOS da mesma face.
@@ -100,8 +99,16 @@ const CASAS_OFFSET = 1;
  * folga generosa atravessaria o vão da porta e devolveria parede onde há
  * passagem — o mesmo erro que a rodada 3 do Spike C cometeu por outro caminho,
  * e que custou duas tentativas reprovadas.
+ *
+ * ⚠️ `passoOffsetPt` é a largura da faixa em que duas retas paralelas contam
+ * como A MESMA reta, na unidade do desenho. O padrão (0,1) serve ao PDF, em
+ * pontos (≈ 0,35 mm). Quem lê arquivo em outra unidade passa o equivalente a
+ * 1 mm real: medido em 01/12/2026 num DXF em METRO, 0,1 unidade era 100 mm, um
+ * "pó" de desenho de 0,002 mm 50 mm ao lado da face externa a absorveu e
+ * herdou a posição dele, e a parede de 200 saía com 150, fora do lugar
+ * (≈ 50 m de parede numa prancha).
  */
-export function juntarColineares(segmentos: SegmentoVetor[], folgaPt = 0.5): Face[] {
+export function juntarColineares(segmentos: SegmentoVetor[], folgaPt = 0.5, passoOffsetPt = 0.1): Face[] {
   const grupos = new Map<string, { ux: number; uy: number; itens: { u0: number; u1: number; off: number }[] }>();
 
   for (const s of segmentos) {
@@ -132,7 +139,7 @@ export function juntarColineares(segmentos: SegmentoVetor[], folgaPt = 0.5): Fac
     const ang = Math.atan2(uy, ux);
     const off = -s.a.x * uy + s.a.y * ux;
 
-    const chave = `${((ang * 180) / Math.PI).toFixed(CASAS_ANGULO)}|${off.toFixed(CASAS_OFFSET)}`;
+    const chave = `${((ang * 180) / Math.PI).toFixed(CASAS_ANGULO)}|${Math.round(off / passoOffsetPt)}`;
     if (!grupos.has(chave)) grupos.set(chave, { ux, uy, itens: [] });
     const g = grupos.get(chave)!;
     const ua = s.a.x * ux + s.a.y * uy;

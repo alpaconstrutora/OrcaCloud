@@ -43,11 +43,16 @@ export interface EscalaSugerida {
   espessuraMedianaMm: number | null;
 }
 
-/** Faces a partir dos segmentos de uma camada. */
-function facesDe(segmentos: SegmentoDxf[]) {
+/**
+ * Faces a partir dos segmentos de uma camada. Retas paralelas a menos de 1 mm
+ * REAL contam como a mesma — a faixa depende da unidade do arquivo (ver
+ * `juntarColineares`).
+ */
+function facesDe(segmentos: readonly SegmentoDxf[], mmPorUnidade: number) {
   return juntarColineares(
     segmentos.map((s) => ({ a: s.a, b: s.b, larguraPt: 0 })),
     0.5,
+    1 / mmPorUnidade,
   );
 }
 
@@ -75,9 +80,8 @@ function facesDe(segmentos: SegmentoDxf[]) {
  * sabe confirmar.
  */
 export function sugerirEscala(segmentos: SegmentoDxf[]): EscalaSugerida[] {
-  const faces = facesDe(segmentos);
   return UNIDADES.map(({ rotulo, mmPorUnidade }) => {
-    const eixos = parearFaces(faces, {
+    const eixos = parearFaces(facesDe(segmentos, mmPorUnidade), {
       mmPorPt: mmPorUnidade,
       espessuraMinMm: ESPESSURA_MIN_MM,
       espessuraMaxMm: ESPESSURA_MAX_MM,
@@ -147,7 +151,7 @@ export function paredesDasCamadas(
 /** O par de faces vira eixo, em milímetro do kernel — sem mitrar. */
 function eixosPareados(segmentos: readonly SegmentoDxf[], mmPorUnidade: number): ParedeGerada[] {
   if (segmentos.length === 0) return [];
-  const eixos = parearFaces(facesDe([...segmentos]), {
+  const eixos = parearFaces(facesDe(segmentos, mmPorUnidade), {
     mmPorPt: mmPorUnidade,
     espessuraMinMm: ESPESSURA_MIN_MM,
     espessuraMaxMm: ESPESSURA_MAX_MM,

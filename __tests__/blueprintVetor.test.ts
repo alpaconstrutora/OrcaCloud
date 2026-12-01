@@ -87,6 +87,41 @@ describe('parearFaces', () => {
     expect(eixos[0].a.y).toBeCloseTo(4.25 / 2, 5);
   });
 
+  it('⚠️ VERTICAL QUASE EXATA desenhada ao contrário ainda pareia, no lugar certo', () => {
+    // Medido em 01/12/2026 no DXF da prefeitura (em METRO): a face de fora de uma parede de 20 cm
+    // estava 0,04 mm torta e desenhada de cima para baixo. Ela cai do outro lado da emenda de ±90°
+    // da direção canônica, e o `off` sai com o sinal trocado: o par a 0,2 m parecia estar a 3,26 km
+    // e a parede sumia (199 m de parede numa prancha). Coordenadas reais do arquivo.
+    const faces = juntarColineares([
+      seg(1629.490914189792, -684.6901461171927, 1629.490871851321, -680.8101415305724, 0),
+      seg(1629.690871851321, -684.4901415305724, 1629.690871851321, -680.9601415305723, 0),
+    ], 0.5);
+    expect(faces[0].ux * faces[1].ux + faces[0].uy * faces[1].uy).toBeLessThan(0); // o caso: sentidos opostos
+    const eixos = parearFaces(faces, { mmPorPt: 1000, espessuraMaxMm: 500 });
+    expect(eixos).toHaveLength(1);
+    expect(eixos[0].espessuraPt * 1000).toBeCloseTo(200, 0);
+    expect(eixos[0].comprimentoPt * 1000).toBeCloseTo(3530, 0);
+    // O eixo no meio das duas faces — e não perto da origem, que é onde a média de `off` com sinais
+    // trocados o punha.
+    expect(eixos[0].a.x).toBeCloseTo(1629.59, 2);
+    expect(eixos[0].b.x).toBeCloseTo(1629.59, 2);
+    expect(Math.min(eixos[0].a.y, eixos[0].b.y)).toBeCloseTo(-684.49, 2);
+  });
+
+  it('face ao contrário consome o trecho no SEU referencial: a segunda parede interna não some', () => {
+    // Fachada vertical desenhada para baixo e 0,04 mm torta; duas paredes internas encostadas nela,
+    // em trechos diferentes. Se o consumo da fachada fosse anotado no referencial da outra face, os
+    // trechos sairiam espelhados e o segundo par seria recusado (ou o primeiro aceito duas vezes).
+    const faces = juntarColineares([
+      seg(10.00004, 10, 10, 0, 0), // fachada, de cima para baixo, quase vertical
+      seg(10.2, 0, 10.2, 4, 0),
+      seg(10.2, 6, 10.2, 10, 0),
+    ], 0.005);
+    const eixos = parearFaces(faces, { mmPorPt: 1000, espessuraMaxMm: 500 });
+    expect(eixos).toHaveLength(2);
+    expect(eixos.map((e) => Math.round(e.comprimentoPt * 1000)).sort()).toEqual([4000, 4000]);
+  });
+
   it('recusa par mais distante que uma parede plausível', () => {
     // Duas paredes em lados opostos de um cômodo de 3 m são paralelas e se
     // sobrepõem. Só a distância as separa do par verdadeiro.

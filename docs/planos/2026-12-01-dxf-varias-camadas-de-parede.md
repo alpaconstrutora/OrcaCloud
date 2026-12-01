@@ -11,6 +11,10 @@ em que só a camada `Parede 20cm` tinha sido importada e as 1.241 linhas de
 
 > ficou muito ruim. impossivel o usuario saber quantas camadas existem e quantas vezes ele tem que importar
 
+Pedido seguinte, 01/12/2026 (mesma sessão), depois de gerar as duas camadas na "Planta 01/12/2026":
+
+> Ficaram poucas paredes de fora, Verifique o motivo
+
 ## Causa
 
 `PainelImportarDxf` tinha **um** `<select>` de camada: cada importação lia uma
@@ -49,3 +53,26 @@ de importar. O desenho guardado (P2.38) lembrava uma camada só.
   as duas juntas → 401 paredes, 1.227 m, 174 aberturas; pontas soltas 324 (eram 219 + 280 = 499
   em duas importações separadas — os cantos entre camadas agora fecham).
 - Não conferido em tela (Chrome desconectado na sessão).
+
+## Item 5 — paredes com o par certo que não viravam parede (01/12/2026)
+
+*Causa medida* (cruzando cada traço das camadas de parede com as paredes geradas): 112 traços,
+≈199 m, sem parede nenhuma. Dois defeitos de `parearFaces`, ambos de comparar `off`/`u` de faces
+diferentes em vez de geometria:
+
+1. **Emenda de ±90°.** Vertical 0,04 mm torta desenhada ao contrário cai do outro lado da direção
+   canônica: `off` e intervalo com sinal trocado; par a 200 mm parecia a 3,26 km.
+2. **Origem distante.** O DXF está a 1,6 km da origem: 0,0006° entre faces vira 7 mm na espessura
+   (200 → 207) e 9 mm nas pontas.
+
+*Correção:* o trecho de B é projetado em A e a distância é medida pelo pé da perpendicular, nas
+pontas do trecho comum; o eixo nasce dos meios; o consumo de B é anotado no referencial de B.
+
+*Pronto quando:* teste com as coordenadas reais do arquivo falha no main e passa
+(`__tests__/blueprintVetor.test.ts`); no DXF da prefeitura as duas camadas dão 412 paredes /
+1.334 m / 190 aberturas (eram 401 / 1.227 m / 174); ausentes caem de ≈199 m para ≈59 m.
+
+- [x] 5 — feito. Os ≈59 m restantes são do DESENHO, não do leitor: face com o par em outra camada
+  (`TOP - MURO` ≈14 m; `Parede 20cm`×`Parede 15cm` ≈5 m), par desenhado só em pedaços, linha única.
+  No projeto antigo da empresa (a 4 km da origem): 558 → 565 paredes; grade de vaga que saía "100 mm"
+  agora sai com a medida real, 50 mm (continua fora pelo filtro "Só as principais").

@@ -55,9 +55,23 @@ describe('venda: só área e regras entram no cálculo (2026-09-12)', () => {
     it('unidade permutada só entra no VGV com include_exchanged — o toggle continua mandando', () => {
         const unidades = [u({ id: 'a' }), u({ id: 'x', status: 'EXCHANGED', price: 1234 })];
         const fora = pricingService.calculatePrices(unidades, { ...cfg, include_exchanged: false });
-        expect(fora.map(p => p.price)).toEqual([10000, 1234]);   // permutada mantém o preço que tinha
+        expect(fora.map(p => p.price)).toEqual([10000, 0]);
         const dentro = pricingService.calculatePrices(unidades, { ...cfg, include_exchanged: true });
         expect(dentro.map(p => p.price)).toEqual([5000, 5000]);
+    });
+
+    it('desmarcado, a permutada NÃO fica com preço: o de uma aplicação antiga é zerado (01/12/2026)', () => {
+        // Antes ela "mantinha o preço que tinha" — e o preço de uma aplicação antiga
+        // (com o toggle ligado, ou de antes da permuta) seguia na Tabela de Preços.
+        const { properties, splitByPropertyId } = pricingService.calculatePricesWithSplit(
+            [u({ id: 'a' }), u({ id: 'x', status: 'EXCHANGED', price: 870340 })], cfg, { x: 10 },
+        );
+        expect(properties.find(p => p.id === 'x')).toMatchObject({ price: 0, initial_price: 0, table_price: 0 });
+        // O registro da aplicação também é sobrescrito: senão a coluna "Regras da
+        // Inteligência" seguiria explicando o preço antigo.
+        expect(splitByPropertyId.x).toMatchObject({ price: 0, base: 0, total: 0, totalPct: 0 });
+        expect(pricingService.entraNoVgv(u({ status: 'EXCHANGED' }), cfg)).toBe(false);
+        expect(pricingService.entraNoVgv(u({ status: 'SOLD' }), cfg)).toBe(true);
     });
 
     it('área privativa manda; sem ela cai em `area`; sem nenhuma, a unidade não é precificada', () => {

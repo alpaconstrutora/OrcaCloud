@@ -980,7 +980,10 @@ const SalesModule: React.FC<SalesModuleProps> = ({ organizationId }) => {
             let breakdownByProperty: Record<string, AdjustmentBreakdown> = {};
             try {
                 const rules = await rentalPricingRuleService.list(selectedBuildingId);
-                const attrs = await rentalPricingRuleService.resolveUnitAttributes(units, effectiveOrganizationId, 'SALE');
+                // Só quem entra no VGV: a permutada fora dele fica sem preço, e o
+                // registro dela não deve listar regra nenhuma.
+                const attrs = await rentalPricingRuleService.resolveUnitAttributes(
+                    units.filter(u => pricingService.entraNoVgv(u, config)), effectiveOrganizationId, 'SALE');
                 breakdownByProperty = computeAdjustmentBreakdown(attrs, rules);
                 adjustPctByPropertyId = Object.fromEntries(
                     Object.entries(breakdownByProperty)
@@ -1020,7 +1023,10 @@ const SalesModule: React.FC<SalesModuleProps> = ({ organizationId }) => {
             const rulesNote = Object.keys(adjustPctByPropertyId).length > 0
                 ? ` (${Object.keys(adjustPctByPropertyId).length} com ajuste da aba Inteligência)`
                 : '';
-            notify(`${updatedUnits.length} unidades precificadas${rulesNote} com sucesso — área × regras da aba Inteligência.`);
+            const precificadas = updatedUnits.filter(u => pricingService.entraNoVgv(u, config)).length;
+            const semPreco = updatedUnits.length - precificadas;
+            const permutadasNote = semPreco > 0 ? ` ${semPreco} permutada${semPreco === 1 ? '' : 's'} ficou${semPreco === 1 ? '' : 'aram'} sem preço.` : '';
+            notify(`${precificadas} unidades precificadas${rulesNote} com sucesso — área × regras da aba Inteligência.${permutadasNote}`);
             loadData();
         } catch (err: unknown) {
             const error = err instanceof Error ? err : new Error(String(err));

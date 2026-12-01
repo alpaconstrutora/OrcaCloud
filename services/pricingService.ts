@@ -23,6 +23,14 @@ export const pricingService = {
    * preenchida. Unidade sem nenhuma das duas tem score 0 e não recebe preço —
    * era assim antes também, porque a área sempre multiplicou todos os fatores.
    */
+  /**
+   * A unidade entra na divisão do VGV-alvo? Fora: o master BUILDING e, com o
+   * checkbox "Incluir unidades permutadas no VGV" desmarcado, a permutada.
+   */
+  entraNoVgv(property: Property, config: SalesPricingConfig): boolean {
+    return property.type !== 'BUILDING' && (!!config.include_exchanged || property.status !== 'EXCHANGED');
+  },
+
   calculateUnitScore(property: Property, adjustPct: number = 0): number {
     const areaScore = property.private_area || property.area || 0;
     const ruleFactor = 1 + (adjustPct || 0) / 100;
@@ -65,7 +73,15 @@ export const pricingService = {
   ): { properties: Property[]; splitByPropertyId: Record<string, PricingSplit> } {
     // Filtrar apenas unidades que compõem o VGV (eliminando o 'BUILDING' master; unidades permutadas
     // entram ou não conforme o toggle include_exchanged do usuário)
-    const units = properties.filter(p => p.type !== 'BUILDING' && (config.include_exchanged || p.status !== 'EXCHANGED'));
+    const units = properties.filter(p => this.entraNoVgv(p, config));
+
+    // Permutada fora do VGV NÃO tem preço (pedido do usuário, 01/12/2026). Até
+    // então ela "mantinha o preço que tinha" — e o preço de uma aplicação antiga
+    // (com o toggle ligado, ou de antes da permuta) seguia para a Tabela de
+    // Preços. O split zerado sobrescreve também o registro da aplicação.
+    const semPreco = (p: Property): Property => ({ ...p, price: 0, initial_price: 0, table_price: 0 });
+    const splitSemPreco: PricingSplit = { price: 0, base: 0, total: 0, totalPct: 0, mode: 'TARGET_VGV' };
+    const ficaSemPreco = (p: Property) => p.type !== 'BUILDING' && !this.entraNoVgv(p, config);
 
     // 1. Calcular scores individuais e total (com regras e, em paralelo, sem elas)
     const unitScores = units.map(u => ({
@@ -76,18 +92,20 @@ export const pricingService = {
 
     const totalScore = unitScores.reduce((sum, item) => sum + item.score, 0);
 
-    if (totalScore === 0) return { properties, splitByPropertyId: {} };
-
     const totalBaseScore = unitScores.reduce((sum, item) => sum + item.baseScore, 0);
     const splitByPropertyId: Record<string, PricingSplit> = {};
 
     // 2. Distribuir VGV proporcionalmente
     // Preço_i = (Config_VGV * Score_i) / Score_Total
     const out = properties.map(p => {
-      if (p.type === 'BUILDING') return p;
+      if (ficaSemPreco(p)) {
+        splitByPropertyId[p.id] = splitSemPreco;
+        return semPreco(p);
+      }
+      if (p.type === 'BUILDING' || totalScore === 0) return p;
 
       const scoreEntry = unitScores.find(s => s.id === p.id);
-      if (!scoreEntry) return p; // fora do cálculo (ex.: permutado com include_exchanged=false) — preço mantido
+      if (!scoreEntry) return p;
 
       const finalPrice = Math.round((config.target_vgv * scoreEntry.score) / totalScore);
       const base = totalBaseScore > 0

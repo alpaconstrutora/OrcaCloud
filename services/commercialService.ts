@@ -249,12 +249,17 @@ export const commercialService = {
         // Itens sem 'id' passados no upsert geram null no payload JSON → viola NOT NULL.
         const toUpdate: any[] = [];
         const toInsert: any[] = [];
+        // commercial_properties não tem gatilho de updated_at, e o objeto vindo da
+        // leitura traz o updated_at ANTIGO — reenviá-lo deixava a data parada
+        // (ex.: Aplicar inteligência regravava o preço sem mudar a data).
+        const agora = new Date().toISOString();
 
         for (const p of properties) {
             const { id, block, ...rest } = p;
             const entry: any = {
                 ...rest,
-                block: block ? block.toUpperCase() : block
+                block: block ? block.toUpperCase() : block,
+                updated_at: agora,
             };
 
             if (id) {

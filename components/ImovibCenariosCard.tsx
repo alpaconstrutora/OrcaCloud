@@ -76,6 +76,7 @@ const ImovibCenariosCard: React.FC<ImovibCenariosCardProps> = ({ study, cenarios
         { rotulo: 'VPL', valor: c => formatarMetrica('vpl', c.r.vpl) },
         { rotulo: 'TIR', valor: c => formatarMetrica('tir', c.r.annualIrr) },
         { rotulo: 'Margem líquida', valor: c => (c.ind.margemLiquidaSobreVgv == null ? '—' : formatarMetrica('margem', c.ind.margemLiquidaSobreVgv)) },
+        { rotulo: 'ROI', valor: c => (c.ind.margemSobreCusto == null ? '—' : formatarMetrica('margem', c.ind.margemSobreCusto)) },
         { rotulo: 'Exposição máxima', valor: c => formatarMetrica('exposicao', c.r.maxExposure) },
         { rotulo: 'Payback', valor: c => textoDoPayback(c.ind) },
     ];

@@ -1,6 +1,7 @@
 import { describe, it, expect } from 'vitest';
 import { createHash } from 'node:crypto';
 import { computeImovibMath } from '../utils/imovibMotor';
+import { calcularIndicadores } from '../utils/imovibIndicadores';
 import { auditarEstudo } from '../utils/imovibAuditoria';
 import { assinaturaDaEntrada, entradaDoParecer } from '../utils/imovibParecerIa';
 import { versaoPublicadaDoSnapshot } from '../utils/imovibVersoes';
@@ -21,6 +22,12 @@ describe('entrada do parecer: o que a IA lê', () => {
         expect(e.estudo.nome).toBe('Estudo teste');
         expect(e.indicadores.vgv).toBe(computeImovibMath(baseStudy()).vgvTotal);
         expect(e.indicadores.tma_anual_pct).toBe(12);
+        // ROI (sobre o custo) e retorno sobre o capital vão com nomes que não se confundem.
+        const ind = calcularIndicadores(computeImovibMath(baseStudy()), 12);
+        expect(e.indicadores.roi_lucro_sobre_custo_total_pct).toBeCloseTo((ind.margemSobreCusto ?? NaN) * 100, 1);
+        expect(e.indicadores.custo_total).toBe(Math.round(ind.custoTotal));
+        expect(e.indicadores).toHaveProperty('retorno_sobre_capital_pct');
+        expect(e.indicadores).toHaveProperty('indice_de_lucratividade');
         expect(e.premissas.some(p => p.premissa === 'Custo do terreno' && !p.padrao)).toBe(true);
         expect(e.achados.length).toBeGreaterThan(0);
         for (const a of e.achados) {

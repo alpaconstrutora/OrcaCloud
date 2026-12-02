@@ -61,12 +61,13 @@ const OPCOES_DE_STATUS: { value: OpportunityStatus | ''; label: string }[] = [
     ...ORDEM_DO_STATUS.map(s => ({ value: s, label: OPPORTUNITY_STATUS_LABELS[s] })),
 ];
 
-// §6.3: ROI e TIR eram uma célula só ("39,2% / 19,0%"), que não ordenava — agora uma coluna cada.
+// §6.3: retorno e TIR eram uma célula só ("39,2% / 19,0%"), que não ordenava — agora uma coluna cada. A chave 'roi'
+// ficou (as colunas salvas no navegador usam ela); o número é o retorno sobre o capital, não o ROI do Imovib.
 const COLUNAS: StandardTableColumn[] = [
     { key: 'oportunidade', label: 'Oportunidade', sortable: true, width: 300 },
     { key: 'status', label: 'Status', sortable: true, width: 170 },
     { key: 'vgv', label: 'VGV', sortable: true, width: 130, align: 'right' },
-    { key: 'roi', label: 'ROI', sortable: true, width: 100, align: 'right' },
+    { key: 'roi', label: 'Retorno sobre o capital', sortable: true, width: 220, align: 'right' },
     { key: 'tir', label: 'TIR', sortable: true, width: 100, align: 'right' },
     { key: 'local', label: 'Local', sortable: true, width: 180 },
 ];
@@ -382,7 +383,7 @@ const OpportunitiesTab: React.FC<Props> = ({
                                                     {op.opportunity_type && <span className="text-gray-600"> · {OPPORTUNITY_TYPE_LABELS[op.opportunity_type]}</span>}
                                                 </p>
                                                 <dl className="grid grid-cols-3 gap-3">
-                                                    {([['VGV', fmtBRL(op.vgv)], ['ROI', op.roi_pct != null ? fmtPct(op.roi_pct) : null], ['TIR', op.tir_pct != null ? fmtPct(op.tir_pct) : null]] as const).map(([rotulo, valor]) => (
+                                                    {([['VGV', fmtBRL(op.vgv)], ['Retorno sobre o capital', op.retorno_capital_pct != null ? fmtPct(op.retorno_capital_pct) : null], ['TIR', op.tir_pct != null ? fmtPct(op.tir_pct) : null]] as const).map(([rotulo, valor]) => (
                                                         <div key={rotulo}>
                                                             <dt className="text-xs text-gray-500">{rotulo}</dt>
                                                             <dd className="text-sm font-medium text-gray-800 tabular-nums">{valor ?? '—'}</dd>
@@ -420,7 +421,7 @@ const OpportunitiesTab: React.FC<Props> = ({
                                     case 'oportunidade': return op.title;
                                     case 'status': return op.status ? ORDEM_DO_STATUS.indexOf(op.status) : null;
                                     case 'vgv': return op.vgv;
-                                    case 'roi': return op.roi_pct;
+                                    case 'roi': return op.retorno_capital_pct;
                                     case 'tir': return op.tir_pct;
                                     case 'local': return localDe(op);
                                     default: return null;
@@ -436,7 +437,7 @@ const OpportunitiesTab: React.FC<Props> = ({
                                     );
                                     case 'status': return status(op);
                                     case 'vgv': return <span className="text-sm font-medium text-gray-800">{fmtBRL(op.vgv) ?? '—'}</span>;
-                                    case 'roi': return <span className="text-sm font-normal text-gray-700">{op.roi_pct != null ? fmtPct(op.roi_pct) : '—'}</span>;
+                                    case 'roi': return <span className="text-sm font-normal text-gray-700">{op.retorno_capital_pct != null ? fmtPct(op.retorno_capital_pct) : '—'}</span>;
                                     case 'tir': return <span className="text-sm font-normal text-gray-700">{op.tir_pct != null ? fmtPct(op.tir_pct) : '—'}</span>;
                                     case 'local': return <span className="block truncate text-sm font-normal text-gray-700" title={localDe(op) || undefined}>{localDe(op) || '—'}</span>;
                                     default: return null;

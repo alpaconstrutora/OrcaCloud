@@ -52,10 +52,10 @@ describe('Oportunidades no padrão do app', () => {
         expect(document.querySelector('[class*="0B1727"]')).toBeNull();
     });
 
-    it('tabela: ROI e TIR em colunas próprias, status em texto com "Rascunho", ações à vista', () => {
+    it('tabela: retorno sobre o capital e TIR em colunas próprias, status em texto com "Rascunho", ações à vista', () => {
         render(<Tela titulo="Oportunidades" />);
         const tabela = screen.getByRole('table');
-        expect(within(tabela).getByRole('columnheader', { name: /ROI/ })).toBeTruthy();
+        expect(within(tabela).getByRole('columnheader', { name: /Retorno sobre o capital/ })).toBeTruthy();
         expect(within(tabela).getByRole('columnheader', { name: /TIR/ })).toBeTruthy();
         const linha = within(tabela).getByText('Garden 01').closest('tr')!;
         expect(within(linha).getByText('39,2%')).toBeTruthy();

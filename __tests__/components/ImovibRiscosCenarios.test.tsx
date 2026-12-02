@@ -31,6 +31,12 @@ const cenario = (id: string, name: string, kind: 'pessimista' | 'otimista' | 'pe
 beforeEach(() => { for (const f of Object.values(svc)) f.mockReset(); });
 
 describe('cenários padrão pelo tipo, não pelo nome', () => {
+    it('a tabela dos cenários mostra o ROI (lucro ÷ custo total) ao lado da margem — verificação de 02/12/2026', () => {
+        render(comEdicao(<ImovibCenariosCard study={estudo} cenarios={[cenario('a', 'Pior caso', 'pessimista')]} carregando={false} erro={null} onCenarios={vi.fn()} />));
+        const linha = screen.getByRole('cell', { name: 'ROI' }).closest('tr')!;
+        expect(within(linha).getAllByRole('cell').slice(1).every(c => /%$/.test(c.textContent ?? ''))).toBe(true);
+    });
+
     it('Pessimista renomeado continua contando: o botão não oferece criar outro', () => {
         render(comEdicao(<ImovibCenariosCard study={estudo} cenarios={[cenario('a', 'Pior caso', 'pessimista'), cenario('b', 'Otimista', 'otimista')]} carregando={false} erro={null} onCenarios={vi.fn()} />));
         const botao = screen.getByRole('button', { name: /cenários padrão/i }) as HTMLButtonElement;

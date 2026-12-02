@@ -32,7 +32,9 @@ const fmt = (v: number | string | null, unidade: string): string => {
     if (v == null) return '—';
     if (typeof v === 'string') return v;
     if (unidade === 'R$') return new Intl.NumberFormat('pt-BR', { style: 'currency', currency: 'BRL', maximumFractionDigits: 0 }).format(v);
+    if (unidade === 'R$/m²') return `${new Intl.NumberFormat('pt-BR', { style: 'currency', currency: 'BRL', maximumFractionDigits: 2 }).format(v)}/m²`;
     const n = v.toLocaleString('pt-BR', { maximumFractionDigits: 2 });
+    if (unidade === 'x') return `${n}×`;
     return unidade.startsWith('%') ? `${n}${unidade}` : `${n} ${unidade}`.trim();
 };
 const juntar = (l: string[]) => (l.length < 2 ? l.join('') : `${l.slice(0, -1).join(', ')} e ${l[l.length - 1]}`);

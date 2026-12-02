@@ -45,6 +45,22 @@ export interface IndicadoresDoPainel {
     /** Já em texto ("Mês 29", "Sem exposição"...). */
     payback: string;
     multiplo: number | null;
+    // Congelados desde 02/12/2026 (#927). Versão anterior não tem: o painel não mostra ROI nem IL, e o retorno sobre
+    // o capital sai do lucro e da exposição que ela guardou (`retornoCapitalDoPainel`).
+    /** Lucro ÷ exposição máxima, em %; null = sem exposição. */
+    retornoCapitalPct?: number | null;
+    /** ROI = lucro ÷ custo total, em %. */
+    roiPct?: number | null;
+    /** VP das entradas ÷ VP das saídas, à TMA. */
+    indiceDeLucratividade?: number | null;
+}
+
+/** Retorno sobre o capital da versão — a de antes de 02/12/2026 não guardava: lucro ÷ a exposição dela. */
+export function retornoCapitalDoPainel(ind: IndicadoresDoPainel): number | null {
+    if (ind.retornoCapitalPct !== undefined) return ind.retornoCapitalPct;
+    if (ind.semExposicao || !(ind.exposicaoMaxima > 0)) return null;
+    const v = (ind.lucroLiquido / ind.exposicaoMaxima) * 100;
+    return Number.isFinite(v) ? v : null;
 }
 
 export interface DadosDosGraficos {
@@ -89,6 +105,9 @@ export function indicadoresDoEstudo(study: ImovibStudy): IndicadoresDoPainel {
         lucroLiquido: ind.lucroLiquido,
         payback: textoDoPayback(ind),
         multiplo: finito(ind.multiploDoCapital),
+        retornoCapitalPct: ind.retornoSobreCapital == null ? null : finito(ind.retornoSobreCapital * 100),
+        roiPct: ind.margemSobreCusto == null ? null : finito(ind.margemSobreCusto * 100),
+        indiceDeLucratividade: finito(ind.indiceDeLucratividade),
     };
 }
 

@@ -19,7 +19,7 @@ import { calcularIndicadores, textoDoPayback } from '../../../utils/imovibIndica
 import { IMOVIB_DEFAULTS } from '../../../constants/imovibDefaults';
 import { estudoComPrazoDoPortal, UNIDADE_DA_VARIAVEL_POR_EXTENSO } from '../../../utils/imovibVariacoes';
 import { margemDeSeguranca, type MargemDeSeguranca } from '../../../utils/imovibSensibilidade';
-import { indicadoresDoEstudo, graficosDoEstudo, type IndicadoresDoPainel } from '../../../utils/imovibCalculoDaVersao';
+import { indicadoresDoEstudo, graficosDoEstudo, retornoCapitalDoPainel, type IndicadoresDoPainel } from '../../../utils/imovibCalculoDaVersao';
 import { dadosDoRelatorioDaVersao, snapshotDaVersaoPublicada, type VersaoPublicada } from '../../../utils/imovibVersoes';
 import { nomeDeArquivo } from '../../../utils/nomeDeArquivo';
 import { linhaDaVersao } from '../../../utils/imovibRelatorio';
@@ -323,6 +323,14 @@ const ImovibPainelDoInvestidor: React.FC<Props> = ({ versaoPublicada, study, cen
         { rotulo: 'Payback', valor: portal ? regua.payback : ind.payback },
         { rotulo: 'Múltiplo do capital', valor: ind.multiplo == null ? '—' : `${num(ind.multiplo)}x` },
     ];
+    // Rentabilidade (02/12/2026): os mesmos nomes e contas do Imovib e da lista de oportunidades. ROI e IL só nas
+    // versões congeladas a partir de 02/12/2026 — na anterior o cartão não aparece (sem "—").
+    const retornoCapital = retornoCapitalDoPainel(ind);
+    const rentabilidade: { rotulo: string; valor: string; conta: string }[] = [
+        ...(retornoCapital != null ? [{ rotulo: 'Retorno sobre o capital', valor: `${num(retornoCapital)}%`, conta: `lucro líquido ÷ ${portal ? 'capital máximo aplicado' : 'exposição máxima'}` }] : []),
+        ...(ind.roiPct != null ? [{ rotulo: 'ROI', valor: `${num(ind.roiPct)}%`, conta: 'lucro líquido ÷ custo total' }] : []),
+        ...(ind.indiceDeLucratividade != null ? [{ rotulo: 'Índice de lucratividade', valor: `${num(ind.indiceDeLucratividade)}x`, conta: `entradas ÷ saídas, em valor de hoje à taxa mínima de ${num(ind.tma)}% a.a.` }] : []),
+    ];
 
     const controle = (rotulo: string, valor: number, set: (n: number) => void, min: number, max: number, passo: number, unidade: string) => (
         <label className="block space-y-1.5">
@@ -387,6 +395,18 @@ const ImovibPainelDoInvestidor: React.FC<Props> = ({ versaoPublicada, study, cen
                         </div>
                     ))}
                 </div>
+                {rentabilidade.length > 0 && (
+                    <div role="group" aria-label="Rentabilidade" style={atrasoDe(280)}
+                        className={`${a.card} ${a.assenta} grid grid-cols-1 ${rentabilidade.length > 1 ? 'sm:grid-cols-2' : ''} ${rentabilidade.length > 2 ? 'lg:grid-cols-3' : ''} divide-y sm:divide-y-0 sm:divide-x divide-black/5 overflow-hidden`}>
+                        {rentabilidade.map(k => (
+                            <div key={k.rotulo} className="px-5 py-3 min-w-0">
+                                <p className={`text-[13px] ${a.secundario}`}>{k.rotulo}</p>
+                                <p className={`mt-0.5 text-base font-semibold tabular-nums truncate ${a.texto}`}>{k.valor}</p>
+                                <p className={`mt-0.5 text-[12px] ${a.secundario}`}>{k.conta}</p>
+                            </div>
+                        ))}
+                    </div>
+                )}
             </section>
 
             <Cartao accent={accent} atraso={300} titulo="Cronograma e vendas" subtitulo="Obra, vendas e marcos; VGV vendido por mês e estoque que resta">

@@ -75,3 +75,30 @@ describe('o caixilho que virava parede ("colunetes")', () => {
     expect(paredes[0].aberturas.map((a) => a.kind)).toEqual(['window']);
   });
 });
+
+describe('hierarquia, item 18 (02/12/2026): a lista da prancha do tipo v2', () => {
+  const PAPEIS_V2 = { janela: ['JANELAS'], porta: ['PORTAS', 'PORTA DE CORRER'] };
+  const gerar = (segmentos: SegmentoDxf[]) => {
+    const { paredes } = aberturasDoDxf([parede(0, 0, 2000, 0), parede(3200, 0, 6000, 0)], { segmentos, arcos: [] }, 1, 'Parede 15cm', 2800, undefined, PAPEIS_V2);
+    return paredes.flatMap((p) => p.aberturas.map((a) => ((a as { correr?: boolean }).correr ? 'correr' : a.kind)));
+  };
+
+  it('"correr" no nome da CAMADA vence "porta" no nome do bloco ("PORTA - P1" na camada "PORTA DE CORRER")', () => {
+    expect(gerar([traco('PORTA DE CORRER', 2000, 40, 3200, 40, 'PORTA - P1'), traco('PORTA DE CORRER', 2000, -40, 3200, -40, 'PORTA - P1')])).toEqual(['correr']);
+  });
+
+  it('porta de correr escrita com UMA linha só cobrindo o vão', () => {
+    expect(gerar([traco('PORTA DE CORRER', 2000, 0, 3200, 0)])).toEqual(['correr']);
+  });
+
+  it('⚠️ um traço solto de bloco de janela (vizinha) não faz janela: tem de cobrir metade do vão', () => {
+    expect(gerar([traco('JANELAS', 2000, 40, 2300, 40, 'JANELA J8')])).toEqual(['passage']);
+  });
+
+  it('⚠️ folha de bloco de porta encostando na ponta do vão, mas do tamanho de OUTRA porta, não faz porta', () => {
+    // Perpendicular, saindo do batente (x=2000), com 400 mm — o vão tem 1200.
+    expect(gerar([traco('PORTAS', 2000, 0, 2000, 400, 'PORTA - P7 (2)')])).toEqual(['passage']);
+    // Com o tamanho do vão, é a folha aberta desta porta.
+    expect(gerar([traco('PORTAS', 2000, 0, 2000, 1200, 'PORTA-120')])).toEqual(['door']);
+  });
+});

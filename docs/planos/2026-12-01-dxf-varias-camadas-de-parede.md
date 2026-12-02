@@ -342,3 +342,36 @@ janelas (guarda-corpo, escada e emprestadas), pontas soltas 118 → 108; projeto
 PORTA, decisão do usuário), 23 janelas, 34 portas de abrir. Régua das plantas reais atualizada.
 
 - [x] 17 — feito.
+
+## Item 18 — a lista do tipo v2 (camada "PORTA DE CORRER" criada pelo usuário, 02/12/2026)
+
+Pedido (prints da prancha com a camada nova): "1. Verificar colunete [...] 2. Não gerou colunete: PT36
+3. Janela não gerada: ao lado da J26, J41, J61 4. Janela J75 gerado onde é vão 5. Porta gerada onde é vão:
+P12 e PT10 6. Porta de correr não gerada ao lado da porta PT2 7. Porta não gerada: Ao lado da PT30 /
+entender os erros e salvar aprendizado no app". (Rótulos = ordem da importação; simulação = 286 paredes.)
+
+*Causas e decisões (`utils/dxfParaKernel.ts`):*
+- "PORTA - P1" movida para a camada "PORTA DE CORRER": "porta" no bloco vencia → "correr" no nome do
+  bloco OU da camada vence "porta" (janela escrita continua janela).
+- PT12/PT10: a folha perpendicular do bloco de uma porta VIZINHA encostava na ponta do vão → a folha
+  aberta só vale com o tamanho do vão (80–125%).
+- J75: um traço solto do bloco "J8 - Janela" vizinho → janela por nome exige os traços do bloco cobrindo
+  ≥ 50% do vão.
+- Porta de correr desenhada com UMA linha (na camada/bloco "correr"): basta cobrir ≥ 60%.
+- Ao lado da PT30: a porta no canto escolhia a parede errada (200 mm, sem batente) e desistia; o batente
+  certo era a parede que a própria PT30 estica. → todas as candidatas em ordem de custo; PASSADAS até não
+  nascer porta; batente aceito a meia espessura além da folga (o canto fecha depois).
+- J26/J41/J61 (janela até a parede): com símbolo, toco curto vale; ponta em canto em L vale (sem parede na
+  mesma reta); destino pode ser parede ALINHADA de outra espessura ou PONTA solta parada na face; a parede
+  do próprio canto não é obstáculo.
+- Item 6 (ao lado da PT2): o vão VL4 não tem nada desenhado; as linhas ao lado são do bloco "ESCADA - 19
+  ES" — perguntado ao usuário. Itens 1–2 (colunetes): portas e bonecas conferem com o desenho — perguntado
+  o que está errado.
+
+*Aprendizado salvo:* a prancha vira a 4ª planta de referência (`referencias-dxf/tipo-limpa-v2-camadas-
+renomeadas.dxf`) com os casos da lista na régua; 4 testes novos (falham no código antigo).
+
+*Medido:* tipo v2 286 paredes, 66 portas, 26 de correr, 76 janelas, 29 vãos; prefeitura 123 janelas; tipo
+51 janelas; projeto antigo inalterado.
+
+- [x] 18 — feito (itens 3, 4, 5, 7 e a camada de correr); 1, 2 e 6 aguardam o usuário.

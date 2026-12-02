@@ -30,6 +30,8 @@ import {
 const PASTA = process.env.DXF_REFERENCIAS ?? 'C:/D/ORÇACLOUD/referencias-dxf';
 const PREFEITURA = `${PASTA}/prefeitura-r15-comunicado09.dxf`;
 const TIPO = `${PASTA}/tipo-limpa.dxf`;
+/** O mesmo tipo depois que o usuário criou a camada "PORTA DE CORRER" e moveu para ela as portas de correr. */
+const TIPO_V2 = `${PASTA}/tipo-limpa-v2-camadas-renomeadas.dxf`;
 const EMPRESA =
   process.env.DXF_REAL ??
   'C:/D/ALPA/0 - PROJETOS/1 - PROJETOS/1 - PROJETO ARQUITETÔNICO/APROVADO/EMITIDO/projeto_de_Altair_Prefeitura_e_retificado_para_plotar - 20-02-17 - Cópia.dxf';
@@ -163,5 +165,33 @@ describe.skipIf(!existsSync(EMPRESA))('planta real · projeto antigo da empresa 
     expect(r.janelas).toBeGreaterThanOrEqual(22);
     expect(r.vaos).toBeGreaterThanOrEqual(70);
     expect(r.vaos).toBeLessThanOrEqual(90);
+  });
+});
+
+describe.skipIf(!existsSync(TIPO_V2))('planta real · tipo v2 (camada "PORTA DE CORRER" criada pelo usuário, item 18)', () => {
+  const g = existsSync(TIPO_V2) ? gerar(TIPO_V2, ['Parede 15cm', 'Parede 20cm']) : null;
+
+  it('régua de 02/12/2026: 286 paredes, 66 portas de abrir, 26 de correr, 76 janelas, 29 vãos', () => {
+    const r = g!;
+    expect(r.paredes.length).toBeGreaterThanOrEqual(275);
+    expect(r.paredes.length).toBeLessThanOrEqual(295);
+    expect(r.portas).toBeGreaterThanOrEqual(64);
+    expect(r.correr).toBeGreaterThanOrEqual(24);
+    expect(r.janelas).toBeGreaterThanOrEqual(74);
+  });
+
+  it('a lista do usuário (prints de 02/12/2026)', () => {
+    const r = g!;
+    // PT12 e PT10: o bloco de uma porta VIZINHA encostava na ponta do vão — é vão.
+    expect(aberturasEm(r.paredes, 2343325, 967828, 300)).toEqual(['passage']);
+    expect(aberturasEm(r.paredes, 2343325, 960618, 300)).toEqual(['passage']);
+    // J75: um traço solto do bloco de uma janela vizinha — é vão.
+    expect(aberturasEm(r.paredes, 2339424, 972745, 300)).toEqual(['passage']);
+    // Ao lado da PT30: a porta no canto cujo batente é a parede que a PT30 estica (passadas).
+    expect(aberturasEm(r.paredes, 2296596, 965100, 700)).toEqual(['door']);
+    // Ao lado da J26, J41 e J61: janela que sai de um toco, de um canto em L, e até parede alinhada.
+    expect(aberturasEm(r.paredes, 2290915, 956314, 900)).toContain('window');
+    expect(aberturasEm(r.paredes, 2340531, 956540, 900)).toContain('window');
+    expect(aberturasEm(r.paredes, 2315889, 957716, 900)).toContain('window');
   });
 });

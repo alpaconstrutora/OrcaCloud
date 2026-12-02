@@ -826,12 +826,16 @@ export function aberturasDoDxf(
    */
   const esquadriaDoTraco = (s: { camada: string; bloco?: string }): 'correr' | 'porta' | 'janela' | null => {
     if (s.bloco) {
-      if (NOME_DE_CORRER.test(s.bloco)) return 'correr';
-      if (BLOCO_DE_PORTA.test(s.bloco)) return 'porta';
+      // Janela escrita é janela, mesmo "de correr" ou numa camada de correr.
       if (BLOCO_DE_JANELA.test(s.bloco)) return 'janela';
       // O nome diz o que a peça NÃO é ("escada2" na camada PORTAS virava porta de correr): não é esquadria.
       if (NOME_QUE_NAO_E_ESQUADRIA.test(s.bloco)) return null;
+      // "Correr" é o nome mais ESPECÍFICO, no bloco ou na camada: o usuário moveu os blocos "PORTA - P1"
+      // para a camada "PORTA DE CORRER" justamente para dizer que são de correr (02/12/2026).
+      if (NOME_DE_CORRER.test(s.bloco) || NOME_DE_CORRER.test(s.camada)) return 'correr';
+      if (BLOCO_DE_PORTA.test(s.bloco)) return 'porta';
     }
+    if (NOME_DE_CORRER.test(s.camada)) return 'correr';
     if (!papeis) return 'janela';
     if (camadaDeJanela(s.camada)) return NOME_DE_CORRER.test(s.camada) ? 'correr' : 'janela';
     if (camadaDePorta(s.camada)) return 'correr';
@@ -986,6 +990,8 @@ export function aberturasDoDxf(
       // uma parede a 0,7 m dali e fazia "janela" de 4,3 m em cima de uma bancada (prancha do tipo).
       const faixa = v.espessuraMm / 2 + 50;
       const nomes = new Set<'correr' | 'porta' | 'janela'>();
+      const janelaPeloNome: [number, number][] = [];
+      let correrEscrito = false;
       const cobre: Record<'correr' | 'porta' | 'janela', [number, number][]> = { correr: [], porta: [], janela: [] };
       for (const s of tracos) {
         const la = local(s.a);
@@ -1001,12 +1007,21 @@ export function aberturasDoDxf(
         // 0,7 m fazia "janela" de 4,3 m em cima de uma bancada).
         // A folha aberta sai do BATENTE: a ponta dentro da parede tem de estar numa ponta do vão (o bloco da
         // "PORTA - P4" vizinha encostava no MEIO de um vão de 4,3 m e o fazia porta de correr).
-        const naPontaDoVao = (l: { t: number; n: number }) => Math.abs(l.n) <= faixa && (Math.abs(l.t) <= meia + 50 || Math.abs(l.t - v.larguraMm) <= meia + 50);
+        // ...e a folha aberta tem o tamanho do vão (o traço do bloco de uma porta VIZINHA que encosta na
+        // ponta deste vão não tem: "PORTA - P7 (2)" fazia porta onde é vão, 02/12/2026).
+        const comprimento = Math.hypot(s.b.x - s.a.x, s.b.y - s.a.y);
+        const folhaDoTamanho = comprimento >= 0.8 * v.larguraMm && comprimento <= 1.25 * v.larguraMm;
+        const naPontaDoVao = (l: { t: number; n: number }) => folhaDoTamanho && Math.abs(l.n) <= faixa && (Math.abs(l.t) <= meia + 50 || Math.abs(l.t - v.larguraMm) <= meia + 50);
         // Ou a folha corre AO LONGO do vão, cobrindo parte dele — não um tracinho de tampa de 10 cm.
         const aoLongo = asDuasNaFaixa && Math.abs(s.ux * v.ux + s.uy * v.uy) >= 0.99985 && Math.abs(lb.t - la.t) >= 0.3 * v.larguraMm;
         const daPorta = aoLongo || naPontaDoVao(la) || naPontaDoVao(lb);
         if (s.bloco && (BLOCO_DE_PORTA.test(s.bloco) || NOME_DE_CORRER.test(s.bloco)) && tipo !== 'janela' && daPorta) nomes.add(tipo);
-        if (s.bloco && BLOCO_DE_JANELA.test(s.bloco) && tipo === 'janela' && asDuasNaFaixa) nomes.add(tipo);
+        // Janela pelo nome: os traços do bloco, paralelos e dentro da parede, têm de COBRIR o vão (≥ 50%) —
+        // um traço solto do bloco de uma janela vizinha fazia "janela" de 2,1 m onde é vão (J75, 02/12/2026).
+        if (s.bloco && BLOCO_DE_JANELA.test(s.bloco) && tipo === 'janela' && asDuasNaFaixa && Math.abs(s.ux * v.ux + s.uy * v.uy) >= 0.99985) {
+          janelaPeloNome.push([Math.max(0, Math.min(la.t, lb.t)), Math.min(v.larguraMm, Math.max(la.t, lb.t))]);
+        }
+        if (NOME_DE_CORRER.test(s.camada) || (s.bloco && NOME_DE_CORRER.test(s.bloco))) correrEscrito = true;
         if (!asDuasNaFaixa) continue;
         if (Math.abs(s.ux * v.ux + s.uy * v.uy) < 0.99985) continue; // ±1°
         const t0 = Math.max(0, Math.min(la.t, lb.t));
@@ -1032,6 +1047,7 @@ export function aberturasDoDxf(
         }
         return { kind: 'door', offsetMm: 0, widthMm: 0, heightMm: alturaPorta, sillMm: 0 };
       };
+      if (cobertura(janelaPeloNome) >= 0.5 * v.larguraMm) nomes.add('janela');
       // 1. O nome escrito.
       if (nomes.has('correr')) return correr();
       if (nomes.has('porta') && !nomes.has('janela')) return porta();
@@ -1046,6 +1062,9 @@ export function aberturasDoDxf(
         return janela();
       }
       if (cobreBem([...cobre.correr, ...cobre.porta])) return correr();
+      // "Correr" escrito (na camada ou no bloco): uma linha só cobrindo o vão basta — a porta de correr ao
+      // lado da PT2, na prancha do tipo, é desenhada com uma linha na camada "PORTA DE CORRER".
+      if (correrEscrito && cobre.correr.length >= 1 && cobertura(cobre.correr) >= 0.6 * v.larguraMm) return correr();
 
       // Porta de CORRER (P2.42): sem arco e sem vidro, mas com a folha desenhada rente à parede.
       // Vem DEPOIS da janela de propósito: um vão com vidro dentro é janela, mesmo que passe por ali
@@ -1080,9 +1099,23 @@ export function aberturasDoDxf(
   // desenho, entre a ponta da parede e a perpendicular. É esse vão que se abre,
   // e só quando a perpendicular está lá: sem ela, não há batente, e sem batente
   // não há vão.
+  // ⚠️ EM PASSADAS (02/12/2026): o batente de uma porta no canto pode ser a parede que OUTRA porta no canto
+  // ainda vai esticar — a porta ao lado da PT30 (prancha do tipo) tinha como batente a parede da própria
+  // PT30, que só chegava ao canto depois. Repete enquanto alguma porta nova nascer; os contadores de
+  // "arco sem vão/sem parede" valem só os da última passada.
+  const semVaoAntes = resumo.arcosSemVao;
+  const semParedeAntes = resumo.arcosSemParede;
+  for (let passada = 0, nasceu = true; nasceu && passada < 4; passada++) {
+  nasceu = false;
+  resumo.arcosSemVao = semVaoAntes;
+  resumo.arcosSemParede = semParedeAntes;
   for (const arco of arcos) {
     if (arco.usado || arco.varredura > 120) continue;
-    let hospedeira: { p: ParedeComAberturas; tC: number; tE: number; n: number; L: number; custo: number } | null = null;
+    // ⚠️ TODAS as candidatas, em ordem de custo: a melhor pode não ter batente e a segunda ter — duas
+    // paredes alinhadas de espessuras diferentes (200 em cima, 150 embaixo), com a porta entre elas:
+    // escolhia a de 200, sem batente, e desistia (02/12/2026, a porta ao lado da PT30).
+    type Candidata = { p: ParedeComAberturas; tC: number; tE: number; n: number; L: number; custo: number };
+    const candidatas: Candidata[] = [];
     /** Alguma parede passa pelo centro do arco? Distingue "longe de tudo" de "em parede sem vão". */
     let emAlgumaParede = false;
     for (const p of emendadas) {
@@ -1119,12 +1152,44 @@ export function aberturasDoDxf(
       const nMeio = (arco.meio.x - p.a.x) * nx + (arco.meio.y - p.a.y) * ny;
       // A leitura clássica (folha fechando na ponta) vence sempre; a da dobradiça na ponta só sem ela.
       const custo = (saiPorA ? -t0 : t1 - L) + Math.abs(nC) + (folhaNaPonta ? 0 : 1e6);
-      if (custo < (hospedeira?.custo ?? Infinity)) hospedeira = { p, tC, tE, n: nMeio, L, custo };
+      candidatas.push({ p, tC, tE, n: nMeio, L, custo });
     }
-    if (!hospedeira) {
+    if (!candidatas.length) {
       // Em cima de uma parede, mas sem vão ali; ou longe de qualquer parede (paisagismo, carimbo).
       if (emAlgumaParede) resumo.arcosSemVao++;
       else resumo.arcosSemParede++;
+      continue;
+    }
+    /** O BATENTE: uma parede que cruza a reta no fim do vão. Sem ela, o vão não existe — e a porta não nasce. */
+    const temBatente = (h: Candidata) => {
+      const t0 = Math.min(h.tC, h.tE);
+      const t1 = Math.max(h.tC, h.tE);
+      const ext0 = t0 < 0 ? Math.round(-t0) : 0;
+      const ext1 = t1 > h.L ? Math.round(t1 - h.L) : 0;
+      const ux = (h.p.b.x - h.p.a.x) / h.L;
+      const uy = (h.p.b.y - h.p.a.y) / h.L;
+      const pontaDoVao = ext0
+        ? { x: h.p.a.x - ux * ext0, y: h.p.a.y - uy * ext0 }
+        : { x: h.p.b.x + ux * ext1, y: h.p.b.y + uy * ext1 };
+      return emendadas.some((o) => {
+        if (o === h.p) return false;
+        const Lo = Math.hypot(o.b.x - o.a.x, o.b.y - o.a.y) || 1;
+        const ox = (o.b.x - o.a.x) / Lo;
+        const oy = (o.b.y - o.a.y) / Lo;
+        // Perpendicular (ou pelo menos não paralela) e passando pela ponta do vão.
+        if (Math.abs(ox * ux + oy * uy) > 0.5) return false;
+        const t = (pontaDoVao.x - o.a.x) * ox + (pontaDoVao.y - o.a.y) * oy;
+        const n = Math.abs((pontaDoVao.x - o.a.x) * -oy + (pontaDoVao.y - o.a.y) * ox);
+        // A perpendicular pode ainda terminar um pouco antes da reta desta parede: o canto entre elas só
+        // fecha depois (`acabarJuncoes`). Meia espessura desta parede além da folga (a parede da PT30 parava
+        // 16,8 cm antes, na prancha do tipo).
+        const alcance = FOLGA_DOBRADICA_MM + h.p.espessuraMm / 2;
+        return t >= -alcance && t <= Lo + alcance && n <= o.espessuraMm / 2 + FOLGA_DOBRADICA_MM;
+      });
+    };
+    const hospedeira = candidatas.sort((x, y) => x.custo - y.custo).find(temBatente);
+    if (!hospedeira) {
+      resumo.arcosSemVao++;
       continue;
     }
     const { p, L, tC, tE } = hospedeira;
@@ -1134,25 +1199,6 @@ export function aberturasDoDxf(
     const ext1 = t1 > L ? Math.round(t1 - L) : 0;
     const ux = (p.b.x - p.a.x) / L;
     const uy = (p.b.y - p.a.y) / L;
-    // O BATENTE: uma parede que cruza a reta no fim do vão. Sem ela, o vão não existe — e a porta não nasce.
-    const pontaDoVao = ext0
-      ? { x: p.a.x - ux * ext0, y: p.a.y - uy * ext0 }
-      : { x: p.b.x + ux * ext1, y: p.b.y + uy * ext1 };
-    const temBatente = emendadas.some((o) => {
-      if (o === p) return false;
-      const Lo = Math.hypot(o.b.x - o.a.x, o.b.y - o.a.y) || 1;
-      const ox = (o.b.x - o.a.x) / Lo;
-      const oy = (o.b.y - o.a.y) / Lo;
-      // Perpendicular (ou pelo menos não paralela) e passando pela ponta do vão.
-      if (Math.abs(ox * ux + oy * uy) > 0.5) return false;
-      const t = (pontaDoVao.x - o.a.x) * ox + (pontaDoVao.y - o.a.y) * oy;
-      const n = Math.abs((pontaDoVao.x - o.a.x) * -oy + (pontaDoVao.y - o.a.y) * ox);
-      return t >= -FOLGA_DOBRADICA_MM && t <= Lo + FOLGA_DOBRADICA_MM && n <= o.espessuraMm / 2 + FOLGA_DOBRADICA_MM;
-    });
-    if (!temBatente) {
-      resumo.arcosSemVao++;
-      continue;
-    }
     const novoL = Math.round(L) + ext0 + ext1;
     const offsetMm = Math.max(0, Math.round(t0) + ext0);
     const widthMm = Math.min(Math.round(arco.raio), novoL - offsetMm);
@@ -1167,8 +1213,10 @@ export function aberturasDoDxf(
     arco.usado = true;
     resumo.portas++;
     resumo.portasNoCanto++;
+    nasceu = true;
     p.aberturas.push({ kind: 'door', offsetMm, widthMm, heightMm: alturaPorta, sillMm: 0, hingeAtStart: tC <= tE, swingReversed: hospedeira.n < 0 });
     p.aberturas.sort((x, y) => x.offsetMm - y.offsetMm);
+  }
   }
 
   // ── Tocos de batente atravessados na parede ──────────────────────────────
@@ -1368,14 +1416,28 @@ export function vaosNoCanto(
     for (const lado of ['a', 'b'] as const) {
       if (usadas.has(`${i}${lado}`)) continue;
       const E = p[lado];
-      if (!solta(i, E)) continue;
       const ep = eixo(p);
-      // Parede de verdade antes do vão: um toco de canto esticado viraria "parede" que é só vão,
-      // ligando duas paredes paralelas num dente de fachada (medido: 4 casos assim na prefeitura).
-      if (ep.L < Math.max(VAO_NO_CANTO_MIN_MM, 3 * p.espessuraMm)) continue;
       // Para FORA da parede, a partir da ponta.
       const ux = lado === 'b' ? ep.ux : -ep.ux;
       const uy = lado === 'b' ? ep.uy : -ep.uy;
+      const pontaSolta = solta(i, E);
+      // Com SÍMBOLO no buraco (o modo de baixo) a ponta pode estar num canto em L — a janela J61 da
+      // prancha do tipo sai do canto onde uma parede vertical desce — desde que a parede não CONTINUE
+      // na mesma reta além da ponta (aí não há buraco nenhum).
+      const continuaNaReta = saida.some((o, k) => {
+        if (k === i) return false;
+        const eo = eixo(o);
+        if (Math.abs(eo.ux * ux + eo.uy * uy) < 0.999) return false;
+        const pt = { x: E.x + ux * 60, y: E.y + uy * 60 };
+        return distSeg(pt, o.a, o.b) < o.espessuraMm / 2;
+      });
+      if (!pontaSolta && (!simbolo || continuaNaReta)) continue;
+      // Parede de verdade antes do vão: um toco de canto esticado viraria "parede" que é só vão,
+      // ligando duas paredes paralelas num dente de fachada (medido: 4 casos assim na prefeitura).
+      // Com símbolo cobrindo o buraco a evidência é outra, e o toco curto vale (J26 e J41 do tipo: tocos
+      // de 32 e 20 cm na ponta da janela).
+      const paredeDeVerdade = ep.L >= Math.max(VAO_NO_CANTO_MIN_MM, 3 * p.espessuraMm);
+      if (!paredeDeVerdade && !simbolo) continue;
       let melhor: { j: number; ladoQ: 'a' | 'b' | null; C: Ponto; tc: number; largura: number; tipo?: 'janela' | 'correr' } | null = null;
       for (let j = 0; j < saida.length; j++) {
         const q = saida[j];
@@ -1383,6 +1445,7 @@ export function vaosNoCanto(
         const eq = eixo(q);
         const seno = ux * eq.uy - uy * eq.ux;
         if (Math.abs(seno) < 0.9) continue; // só canto (quase) reto
+        if (!pontaSolta || !paredeDeVerdade) continue;
         for (const ladoQ of ['a', 'b'] as const) {
           if (usadas.has(`${j}${ladoQ}`)) continue;
           const F = q[ladoQ];
@@ -1402,19 +1465,45 @@ export function vaosNoCanto(
       }
       // Sem a outra ponta na face: a perpendicular que PASSA à frente (o corpo dela), com o buraco coberto
       // de símbolo — dois ou mais traços paralelos dentro da faixa da parede, em ≥ 60% do buraco.
-      if (!melhor && simbolo) {
+      if (!melhor && simbolo && ep.L >= 100) {
         for (let j = 0; j < saida.length; j++) {
           const q = saida[j];
           if (j === i) continue;
           const eq = eixo(q);
           const seno = ux * eq.uy - uy * eq.ux;
-          if (Math.abs(seno) < 0.9) continue;
-          const tc = ((q.a.x - E.x) * eq.uy - (q.a.y - E.y) * eq.ux) / seno;
-          const largura = tc - q.espessuraMm / 2 / Math.abs(seno);
+          let tc: number;
+          let largura: number;
+          let pontaDeQ: 'a' | 'b' | null = null;
+          if (Math.abs(seno) >= 0.9) {
+            // A perpendicular que passa à frente: até o eixo dela.
+            tc = ((q.a.x - E.x) * eq.uy - (q.a.y - E.y) * eq.ux) / seno;
+            largura = tc - q.espessuraMm / 2 / Math.abs(seno);
+            const Cq = { x: E.x + ux * tc, y: E.y + uy * tc };
+            const tq = (Cq.x - q.a.x) * eq.ux + (Cq.y - q.a.y) * eq.uy;
+            if (tq < -q.espessuraMm / 2 || tq > eq.L + q.espessuraMm / 2) {
+              // Não passa ali — mas uma ponta SOLTA dela pode estar parada na face desta parede (a J61 do
+              // tipo chega numa parede vertical interrompida bem na linha da janela): fecha o canto nela.
+              const naFace = (['a', 'b'] as const).find((lq) => {
+                if (usadas.has(`${j}${lq}`) || !solta(j, q[lq])) return false;
+                const s = -(q[lq].x - E.x) * uy + (q[lq].y - E.y) * ux;
+                return Math.abs(Math.abs(s) - p.espessuraMm / 2) <= NA_FACE_MM;
+              });
+              if (!naFace) continue;
+              pontaDeQ = naFace;
+            }
+          } else if (Math.abs(eq.ux * ux + eq.uy * uy) >= 0.999) {
+            // ALINHADA à frente, de outra espessura (a emenda comum exige a mesma): até a ponta dela. A J41
+            // do tipo fica entre um toco de 24,6 cm e o trecho de cima, na mesma reta.
+            const off = Math.abs(-(q.a.x - E.x) * uy + (q.a.y - E.y) * ux);
+            if (off > (p.espessuraMm + q.espessuraMm) / 4 + 5) continue;
+            const ta = (q.a.x - E.x) * ux + (q.a.y - E.y) * uy;
+            const tb = (q.b.x - E.x) * ux + (q.b.y - E.y) * uy;
+            if (Math.min(ta, tb) <= 0) continue;
+            tc = Math.min(ta, tb);
+            largura = tc;
+          } else continue;
           if (largura < VAO_NO_CANTO_MIN_MM || largura > JANELA_ATE_A_PAREDE_MAX_MM) continue;
           const C = { x: E.x + ux * tc, y: E.y + uy * tc };
-          const tq = (C.x - q.a.x) * eq.ux + (C.y - q.a.y) * eq.uy;
-          if (tq < -q.espessuraMm / 2 || tq > eq.L + q.espessuraMm / 2) continue;
           if (melhor && largura >= melhor.largura) continue;
           const faixa = p.espessuraMm / 2 + 50;
           // Os traços de esquadria paralelos, dentro da faixa da parede, cobrindo o buraco.
@@ -1436,7 +1525,7 @@ export function vaosNoCanto(
           // "PORTA - P4" (2 m, camada PORTAS) virava janela neste caso, na prancha do tipo.
           const pelo = (k: string) => declarados.has(`nome:${k}`) || (!['nome:correr', 'nome:porta', 'nome:janela'].some((x) => declarados.has(x)) && declarados.has(`camada:${k}`));
           const tipo: 'janela' | 'correr' = pelo('correr') || pelo('porta') ? 'correr' : 'janela';
-          melhor = { j, ladoQ: null, C, tc, largura, tipo };
+          melhor = { j, ladoQ: pontaDeQ, C, tc, largura, tipo };
         }
       }
       if (!melhor) continue;
@@ -1446,6 +1535,8 @@ export function vaosNoCanto(
       const passos = Math.ceil(melhor.largura / 50);
       const bloqueado = saida.some((o, k) => {
         if (k === i || k === achado.j) return false;
+        // A parede que encosta na própria ponta é a parceira do CANTO de onde a janela sai, não obstáculo.
+        if (distSeg(E, o.a, o.b) <= o.espessuraMm / 2 + 5) return false;
         for (let n = 1; n < passos; n++) {
           const f = n / passos;
           const pt = { x: E.x + (fimLivre.x - E.x) * f, y: E.y + (fimLivre.y - E.y) * f };
@@ -1457,7 +1548,7 @@ export function vaosNoCanto(
       const q = saida[melhor.j];
       const Lantes = eixo(p).L;
       moverPonta(p, lado, melhor.C);
-      const vao: AberturaLida = melhor.ladoQ === null && simbolo
+      const vao: AberturaLida = melhor.tipo && simbolo
         ? melhor.tipo === 'correr'
           ? ({ kind: 'door', offsetMm: 0, widthMm: Math.round(melhor.largura), heightMm: simbolo.alturaPorta ?? alturaMm, sillMm: 0, correr: true } as AberturaLida & { correr: true })
           : { ...simbolo.janela(), widthMm: Math.round(melhor.largura) }
@@ -1470,13 +1561,15 @@ export function vaosNoCanto(
         // A perpendicular passa: ela não se move; só esta ponta deixa de estar solta.
         if (melhor.tipo === 'correr') resumo.correr++;
         else resumo.janelas++;
-        resumo.pontasSoltas = Math.max(0, resumo.pontasSoltas - 1);
+        if (pontaSolta) resumo.pontasSoltas = Math.max(0, resumo.pontasSoltas - 1);
         continue;
       }
       moverPonta(q, melhor.ladoQ, melhor.C);
       usadas.add(`${melhor.j}${melhor.ladoQ}`);
-      resumo.vaos++;
-      resumo.pontasSoltas = Math.max(0, resumo.pontasSoltas - 2);
+      if (melhor.tipo === 'correr') resumo.correr++;
+      else if (melhor.tipo === 'janela') resumo.janelas++;
+      else resumo.vaos++;
+      resumo.pontasSoltas = Math.max(0, resumo.pontasSoltas - (pontaSolta ? 2 : 1));
     }
   });
   return saida.filter((p) => p.comprimentoMm > 0);

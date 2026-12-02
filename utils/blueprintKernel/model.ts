@@ -5559,9 +5559,16 @@ const AVANCO_MAX = 4;
  * ─── ONDE ELA NÃO SE APLICA ─────────────────────────────────────────────────
  *
  * Só há canto quando DUAS paredes se encontram na ponta. Junção em X (três ou
- * mais) não tem um canto único para mitrar, e junção em T (a ponta morre no
- * meio da outra) não tem vértice compartilhado. Nos dois casos fica meia
- * espessura, que é o comportamento já verificado em uso.
+ * mais) não tem um canto único para mitrar: fica meia espessura. Junção em T (a
+ * ponta morre no meio da outra) não tem vértice compartilhado: meia espessura,
+ * mas nunca além da face de trás da hospedeira (02/12/2026).
+ *
+ * ─── ESPESSURAS DIFERENTES (02/12/2026) ─────────────────────────────────────
+ *
+ * No canto, o avanço é pela metade da VIZINHA (em 90°): a de 200 encontrando uma
+ * de 150 avança 75, e a de 150 avança 100. Pela própria, uma passava 25 mm da
+ * face da outra e a outra deixava degrau — a "saliência" do relato. É a mesma
+ * face externa que `mitraDaPonta` (3D) já calculava; as réguas voltam a bater.
  *
  * Vive no kernel, e não em cada renderizador, porque é GEOMETRIA. A regra
  * estava COPIADA na tela e na exportação, com a mesma conta errada nas duas —
@@ -5579,6 +5586,13 @@ export function extensaoDeCanto(walls: Wall[], wall: Wall, end: 'a' | 'b'): numb
       o.id !== wall.id &&
       ((o.a.x === p.x && o.a.y === p.y) || (o.b.x === p.x && o.b.y === p.y)),
   );
+  // T: a ponta morre no corpo da hospedeira. Meia espessura PRÓPRIA passa da face de trás
+  // dela quando esta parede é mais grossa (200 chegando numa de 150 saía 25 mm do outro lado,
+  // 02/12/2026); o avanço para na face de trás — a distância é a mesma do recuo até a face.
+  if (vizinhas.length === 0) {
+    const ateAFace = recuoAteFace(walls, wall, end);
+    return ateAFace > 0 ? Math.min(meia, ateAFace) : meia;
+  }
   if (vizinhas.length !== 1) return meia;
 
   /** Direção que sai do vértice ao longo do eixo. */
@@ -5595,9 +5609,20 @@ export function extensaoDeCanto(walls: Wall[], wall: Wall, end: 'a' | 'b'): numb
   if (!u1 || !u2) return meia;
 
   const cos = Math.max(-1, Math.min(1, u1.x * u2.x + u1.y * u2.y));
-  const tg = Math.tan(Math.acos(cos) / 2);
-  if (!Number.isFinite(tg) || tg <= 1e-9) return meia * AVANCO_MAX;
-  return Math.min(meia / tg, meia * AVANCO_MAX);
+  const meiaVizinha = vizinhas[0].thicknessMm / 2;
+  const teto = Math.max(meia, meiaVizinha) * AVANCO_MAX;
+  if (meiaVizinha === meia) {
+    const tg = Math.tan(Math.acos(cos) / 2);
+    if (!Number.isFinite(tg) || tg <= 1e-9) return teto;
+    return Math.min(meia / tg, teto);
+  }
+  // Espessuras DIFERENTES: a tampa passa pelo cruzamento das duas faces externas, que fica a
+  // `(t_vizinha/2 + t_própria/2 · cos θ) / sen θ` do vértice — em 90°, metade DA VIZINHA. Com
+  // espessura igual é a mesma `(t/2)/tg(θ/2)` de cima. Negativo (obtuso com a própria bem mais
+  // grossa) fica em zero: sobrepor nunca abre buraco.
+  const sen = Math.sqrt(Math.max(0, 1 - cos * cos));
+  if (sen <= 1e-9) return cos > 0 ? teto : 0;
+  return Math.min(Math.max(0, (meiaVizinha + meia * cos) / sen), teto);
 }
 
 /**

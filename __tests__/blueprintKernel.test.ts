@@ -3945,3 +3945,37 @@ describe('alinhamento da parede · manter a face traçada', () => {
     expect(devolta.walls.map((w) => w.alinhamento)).toEqual(['ESQUERDA', undefined]);
   });
 });
+
+describe('extensaoDeCanto · espessuras diferentes (02/12/2026, a "saliência de 2,5 cm")', () => {
+  const W = (id: string, ax: number, ay: number, bx: number, by: number, t: number): Wall => ({
+    id, levelId: 'lvl_0001', a: point(ax, ay), b: point(bx, by), thicknessMm: t, heightMm: H,
+  });
+
+  it('T: parede de 200 chegando numa de 150 para na face de trás dela, não passa 25 mm', () => {
+    const hosp = W('wal_0001', 0, 0, 6000, 0, 150);
+    const chega = W('wal_0002', 3000, -2500, 3000, 0, 200);
+    expect(extensaoDeCanto([hosp, chega], chega, 'b')).toBeCloseTo(75, 6);
+  });
+
+  it('T: a mais fina chegando na mais grossa continua com a meia espessura própria', () => {
+    const hosp = W('wal_0001', 0, 0, 6000, 0, 200);
+    const chega = W('wal_0002', 3000, -2500, 3000, 0, 150);
+    expect(extensaoDeCanto([hosp, chega], chega, 'b')).toBeCloseTo(75, 6);
+  });
+
+  it('L reto 200 × 150: cada uma avança metade da OUTRA e o canto externo fecha num ponto só', () => {
+    const grossa = W('wal_0001', 0, 0, 4000, 0, 200);
+    const fina = W('wal_0002', 0, 0, 0, 3000, 150);
+    expect(extensaoDeCanto([grossa, fina], grossa, 'a')).toBeCloseTo(75, 6);
+    expect(extensaoDeCanto([grossa, fina], fina, 'a')).toBeCloseTo(100, 6);
+  });
+
+  it('L em 120° com espessuras diferentes: a tampa passa pelo cruzamento das faces externas', () => {
+    const rad = (120 * Math.PI) / 180;
+    const a = W('wal_0001', 0, 0, 4000, 0, 200);
+    const b = W('wal_0002', 0, 0, Math.round(4000 * Math.cos(rad)), Math.round(4000 * Math.sin(rad)), 100);
+    // Face externa de `a`: y = −100. Face externa de `b`: q·(−sen θ, cos θ) = 50.
+    const x = -(50 + 100 * Math.cos(rad)) / Math.sin(rad);
+    expect(extensaoDeCanto([a, b], a, 'a')).toBeCloseTo(Math.max(0, -x), 0);
+  });
+});

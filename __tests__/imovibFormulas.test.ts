@@ -86,3 +86,19 @@ describe('variáveis', () => {
         expect(tma).toMatchObject({ tipo: 'campo', campo: 'discount_rate', valor: 12, padrao: 12, onde: { aba: 'viability_dynamic' } });
     });
 });
+
+describe('grupos do fluxo abertos nas linhas (pedido de 02/12/2026)', () => {
+    it('cada grupo lista as linhas com valor e a conta cita cada uma; as linhas fora são só as zeradas', () => {
+        const s = ESTUDOS_DE_REGRESSAO.completo();
+        const { math, blocos } = montar(s);
+        const termos = bloco(blocos, 'fluxo').termos;
+        for (const g of GRUPOS_DO_FLUXO) {
+            const t = termos.find(x => x.rotulo === g.rotulo)!;
+            const comValor = g.linhas.filter(l => Math.abs(soma(math.monthlyFlows.map(f => f.linhas[l.chave]))) >= 0.5);
+            expect(t.partes!.map(p => p.rotulo)).toEqual(comValor.map(l => l.rotulo));
+            for (const l of comValor) expect(t.formula!.toLowerCase()).toContain(l.rotulo.toLowerCase());
+        }
+        const receitas = termos.find(x => x.rotulo === 'Receitas e deduções')!;
+        expect(receitas.formula).toMatch(/ − impostos/);
+    });
+});

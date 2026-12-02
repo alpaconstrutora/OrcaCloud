@@ -20,7 +20,12 @@ export type IdDaFormula = 'vgv' | 'custo_obra' | 'terreno' | 'lucro' | 'margem' 
 export type LugarDoEstudo = { aba: ImovibAba; subAba?: ImovibSubAba };
 
 /** Parcela que fecha a conta; `para` leva a outro bloco desta aba, `onde` a outra tela. */
-export interface TermoDaFormula { rotulo: string; valor: string; para?: IdDaFormula; onde?: LugarDoEstudo }
+export interface TermoDaFormula {
+    rotulo: string; valor: string; para?: IdDaFormula; onde?: LugarDoEstudo;
+    /** A conta da própria parcela (grupo do fluxo: a soma das linhas) e as linhas dela, com o valor de cada uma. */
+    formula?: string;
+    partes?: { rotulo: string; valor: string }[];
+}
 
 export type VariavelDaFormula =
     | {
@@ -75,6 +80,22 @@ export function situacaoDoPrecoDaTorre(study: ImovibStudy, math: ImovibMathResul
 /** Soma, no horizonte, das linhas de um grupo do fluxo (Receitas e deduções, Custos, Financiamento). */
 const totalDasLinhas = (math: ImovibMathResult, chaves: (keyof LinhasDoMes)[]) =>
     soma(math.monthlyFlows.map(f => soma(chaves.map(k => f.linhas[k]))));
+
+/**
+ * Um grupo do fluxo (Receitas e deduções, Custos, Financiamento) aberto nas linhas — as mesmas da tabela do Fluxo de
+ * caixa. Deduções e custos entram negativos; linha zerada no horizonte fica de fora.
+ */
+function termoDoGrupo(math: ImovibMathResult, g: (typeof GRUPOS_DO_FLUXO)[number]): TermoDaFormula {
+    const linhas = g.linhas.map(l => ({ rotulo: l.rotulo, total: totalDasLinhas(math, [l.chave]) })).filter(l => Math.abs(l.total) >= 0.5);
+    const total = totalDasLinhas(math, g.linhas.map(l => l.chave));
+    return {
+        rotulo: g.rotulo, valor: brl(total),
+        formula: linhas.length
+            ? `${g.rotulo} = ${linhas.map((l, i) => `${i === 0 ? (l.total < 0 ? '− ' : '') : l.total < 0 ? ' − ' : ' + '}${l.rotulo.toLowerCase()}`).join('')}`
+            : `${g.rotulo}: nenhuma linha com valor neste estudo`,
+        partes: linhas.map(l => ({ rotulo: l.rotulo, valor: brl(l.total) })),
+    };
+}
 
 export function formulasDoEstudo(study: ImovibStudy, math: ImovibMathResult, ind: IndicadoresDoEstudo): BlocoDaFormula[] {
     const memorial = new Map(memorialDePremissas(study).map(l => [l.campo, l]));
@@ -168,7 +189,7 @@ export function formulasDoEstudo(study: ImovibStudy, math: ImovibMathResult, ind
         id: 'lucro', nome: 'Lucro líquido', valor: brl(lucro),
         formula: `Σ do fluxo do acionista = ${GRUPOS_DO_FLUXO.map(g => g.rotulo.toLowerCase()).join(' + ')} = ${brl(lucro)}`,
         termos: [
-            ...GRUPOS_DO_FLUXO.map(g => ({ rotulo: g.rotulo, valor: brl(totalDasLinhas(math, g.linhas.map(l => l.chave))) })),
+            ...GRUPOS_DO_FLUXO.map(g => termoDoGrupo(math, g)),
             comFluxo,
         ],
         variaveis: [
@@ -192,7 +213,7 @@ export function formulasDoEstudo(study: ImovibStudy, math: ImovibMathResult, ind
     const fluxo: BlocoDaFormula = {
         id: 'fluxo', nome: 'Fluxo do acionista', valor: `${math.monthlyFlows.length} meses`,
         formula: 'Caixa do mês = receitas − deduções − custos + liberação da dívida − pagamento da dívida ± terceiros. Base do VPL, da TIR, do payback, da exposição e do múltiplo.',
-        termos: GRUPOS_DO_FLUXO.map(g => ({ rotulo: g.rotulo, valor: brl(totalDasLinhas(math, g.linhas.map(l => l.chave))) })),
+        termos: GRUPOS_DO_FLUXO.map(g => termoDoGrupo(math, g)),
         variaveis: [
             campo('construction_start_month'), campo('construction_duration_months'),
             campo('sales_start_month'), campo('sales_duration_months'),

@@ -113,13 +113,27 @@ const CartaoDaFormula: React.FC<{
             {b.termos.length > 0 && (
                 <ul className="divide-y divide-gray-100 border-y border-gray-100" aria-label={`Parcelas de ${b.nome}`}>
                     {b.termos.map(t => (
-                        <li key={t.rotulo} className="flex flex-wrap items-center justify-between gap-2 px-1 py-1.5 text-sm">
-                            <span className="text-slate-700">{t.rotulo}</span>
-                            <span className="flex items-center gap-1">
-                                <span className="font-medium text-slate-900 tabular-nums">{t.valor}</span>
-                                {t.para && <button type="button" onClick={() => irParaBloco(t.para!)} className={LINK}>Ver a conta <ArrowRight className="w-3.5 h-3.5" aria-hidden="true" /></button>}
-                                {t.onde && <button type="button" onClick={() => irPara(t.onde!)} className={LINK}>{rotuloDoLugar(t.onde.aba, t.onde.subAba)} <ArrowRight className="w-3.5 h-3.5" aria-hidden="true" /></button>}
-                            </span>
+                        <li key={t.rotulo} className="px-1 py-1.5 text-sm">
+                            <div className="flex flex-wrap items-center justify-between gap-2">
+                                <span className="text-slate-700">{t.rotulo}</span>
+                                <span className="flex items-center gap-1">
+                                    <span className="font-medium text-slate-900 tabular-nums">{t.valor}</span>
+                                    {t.para && <button type="button" onClick={() => irParaBloco(t.para!)} className={LINK}>Ver a conta <ArrowRight className="w-3.5 h-3.5" aria-hidden="true" /></button>}
+                                    {t.onde && <button type="button" onClick={() => irPara(t.onde!)} className={LINK}>{rotuloDoLugar(t.onde.aba, t.onde.subAba)} <ArrowRight className="w-3.5 h-3.5" aria-hidden="true" /></button>}
+                                </span>
+                            </div>
+                            {/* Pedido de 02/12/2026: a conta do grupo do fluxo, linha a linha. */}
+                            {t.formula && <p className="mt-1 ml-4 text-xs text-slate-600">{t.formula}</p>}
+                            {t.partes && t.partes.length > 0 && (
+                                <ul className="mt-1 ml-4 border-l border-slate-200 pl-3" aria-label={`Linhas de ${t.rotulo}`}>
+                                    {t.partes.map(p => (
+                                        <li key={p.rotulo} className="flex justify-between gap-2 py-0.5 text-xs">
+                                            <span className="text-slate-600">{p.rotulo}</span>
+                                            <span className="text-slate-800 tabular-nums">{p.valor}</span>
+                                        </li>
+                                    ))}
+                                </ul>
+                            )}
                         </li>
                     ))}
                 </ul>

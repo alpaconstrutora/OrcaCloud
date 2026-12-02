@@ -845,6 +845,16 @@ export function aberturasDoDxf(
   const arcos = hip.reconhecerSimbolos ? arcosDePorta(leitura.arcos, mmPorUnidade) : [];
   const deParede = new Set(typeof camadaDeParede === 'string' ? [camadaDeParede] : camadaDeParede);
   const tracos = hip.reconhecerSimbolos ? tracosMm(leitura.segmentos, mmPorUnidade, deParede) : [];
+  /** Traços CURTOS das camadas de parede: as tampas de um colunete desenhado dentro do buraco da porta. */
+  const tampas = hip.reconhecerSimbolos
+    ? leitura.segmentos.flatMap((s) => {
+        if (!deParede.has(s.camada)) return [];
+        const a = { x: s.a.x * mmPorUnidade, y: s.a.y * mmPorUnidade };
+        const b = { x: s.b.x * mmPorUnidade, y: s.b.y * mmPorUnidade };
+        const L = Math.hypot(b.x - a.x, b.y - a.y);
+        return L >= 30 && L <= ESPESSURA_MAX_MM + 50 ? [{ a, b, ux: (b.x - a.x) / L, uy: (b.y - a.y) / L, L }] : [];
+      })
+    : [];
   const resumo: ResumoDeEsquadrias = { portas: 0, janelas: 0, vaos: 0, arcosSemParede: 0, tocosDeBatente: 0, encostadas: 0, pontasSoltas: 0, cantosFechados: 0, arcosSemVao: 0, portasNoCanto: 0, janelasPeloSimbolo: 0, simbolosDeJanelaIgnorados: 0, correr: 0, vaosLargosDemais: 0 };
   const alturaPorta = Math.min(hip.portaAlturaMm, alturaDaParedeMm);
   const janela = (): AberturaLida => {
@@ -928,7 +938,9 @@ export function aberturasDoDxf(
         melhor.arco.usado = true;
         const abreParaOLadoNegativo = local(melhor.arco.meio).n < 0;
         resumo.portas++;
-        return { kind: 'door', offsetMm: 0, widthMm: 0, heightMm: alturaPorta, sillMm: 0, hingeAtStart: melhor.hingeAtStart, swingReversed: abreParaOLadoNegativo };
+        const porta: AberturaLida = { kind: 'door', offsetMm: 0, widthMm: 0, heightMm: alturaPorta, sillMm: 0, hingeAtStart: melhor.hingeAtStart, swingReversed: abreParaOLadoNegativo };
+        const [ini, fim] = aparadaNosColunetes(tampas, v.inicio, v.ux, v.uy, v.espessuraMm, 0, v.larguraMm);
+        return ini > 0 || fim < v.larguraMm ? [{ ...porta, offsetMm: Math.round(ini), widthMm: Math.round(fim - ini) }] : porta;
       }
       // Porta de DUAS FOLHAS: um arco em cada ponta do buraco, cada raio ≈ metade da largura.
       const meiaFolha = (ponta: Ponto) => arcos.find((a) => !a.usado && a.varredura <= 120 && dist(a.c, ponta) <= meia && Math.abs(2 * a.raio - v.larguraMm) <= Math.max(150, 0.15 * v.larguraMm));
@@ -1200,8 +1212,12 @@ export function aberturasDoDxf(
     const ux = (p.b.x - p.a.x) / L;
     const uy = (p.b.y - p.a.y) / L;
     const novoL = Math.round(L) + ext0 + ext1;
-    const offsetMm = Math.max(0, Math.round(t0) + ext0);
-    const widthMm = Math.min(Math.round(arco.raio), novoL - offsetMm);
+    const offsetBruto = Math.max(0, Math.round(t0) + ext0);
+    // O colunete entre a folha e a perpendicular (PT51 do tipo: a dobradiça desenhada na face da
+    // parede, por cima do colunete de 5 cm) — a porta para na tampa dele.
+    const [iniP, fimP] = aparadaNosColunetes(tampas, p.a, ux, uy, p.espessuraMm, offsetBruto - ext0, offsetBruto - ext0 + Math.min(Math.round(arco.raio), novoL - offsetBruto));
+    const offsetMm = Math.round(iniP) + ext0;
+    const widthMm = Math.round(fimP - iniP);
     if (widthMm < hip.vaoMinMm) continue;
     if (p.aberturas.some((ab) => ab.offsetMm + ext0 < offsetMm + widthMm && offsetMm < ab.offsetMm + ext0 + ab.widthMm)) continue;
     if (ext0) {
@@ -1334,7 +1350,125 @@ export function aberturasDoDxf(
     janela,
     alturaPorta,
   });
-  return { paredes: portasEntreParedes(acabadas, arcos, alturaPorta, resumo), resumo };
+  return { paredes: colunetesNasPontas(portasEntreParedes(acabadas, arcos, alturaPorta, resumo), resumo), resumo };
+}
+
+// ── COLUNETE NA PONTA DA PORTA (02/12/2026) ──────────────────────────────────
+//
+// Porta encostada numa parede que passa, com um colunete de 2 a 10 cm entre o batente e a face dela.
+// O colunete é curto demais para parear: a parede da porta terminava no batente — com a porta
+// encostada na ponta, a 5 a 18 cm da perpendicular — e o canto ficava aberto (PT54, PT53, PT15, PT59
+// e PT41 do tipo: "colunete não conectado" / "não gerado"). Quando o colunete chega a parear, vira um
+// toco solto de 10 × 10 cm fora do lugar (PT9: "colunete com dimensões erradas").
+//
+// Evidência estreita: a ponta está SOLTA, uma abertura ENCOSTA nela (abertura terminando na ponta de
+// uma parede não existe — há sempre um batente), e há uma perpendicular passando logo à frente (até a
+// meia espessura dela + `COLUNETE_MAX_MM`). A ponta vai ao eixo da perpendicular — o trecho a mais é
+// o colunete. E o toco miúdo inteiro dentro do corpo de outra parede (o colunete pareado de través) sai.
+const COLUNETE_MAX_MM = 200;
+/** O colunete mais largo que se apara de dentro de uma porta. */
+const COLUNETE_LARGURA_MAX_MM = 150;
+
+/**
+ * COLUNETE DENTRO DA PORTA (02/12/2026). O colunete do lado da fechadura ou da dobradiça é um retângulo
+ * de uns centímetros na camada de parede, fino demais para parear: a porta ia da face de uma parede à
+ * outra e comia o colunete (PT51 do tipo: porta de 74,6 cm, a dobradiça desenhada por cima do colunete
+ * de 5 cm — o vão é de 70). A TAMPA do colunete é um traço da camada de parede atravessando a espessura
+ * dentro do vão, a até `COLUNETE_LARGURA_MAX_MM` de uma ponta dele: a porta para ali, o resto é parede.
+ * `t0`/`t1` e o resultado são medidos de `origem` ao longo de (`ux`, `uy`).
+ */
+function aparadaNosColunetes(
+  tampas: readonly { a: Ponto; b: Ponto; ux: number; uy: number }[],
+  origem: Ponto,
+  ux: number,
+  uy: number,
+  espessuraMm: number,
+  t0: number,
+  t1: number,
+): [number, number] {
+  let ini = t0;
+  let fim = t1;
+  for (const s of tampas) {
+    if (Math.abs(s.ux * ux + s.uy * uy) > 0.02) continue;
+    const na = -(s.a.x - origem.x) * uy + (s.a.y - origem.y) * ux;
+    const nb = -(s.b.x - origem.x) * uy + (s.b.y - origem.y) * ux;
+    if (Math.max(Math.abs(na), Math.abs(nb)) > espessuraMm / 2 + 5 || Math.abs(na - nb) < 0.8 * espessuraMm) continue;
+    const t = ((s.a.x + s.b.x) / 2 - origem.x) * ux + ((s.a.y + s.b.y) / 2 - origem.y) * uy;
+    if (t <= t0 + 15 || t >= t1 - 15) continue;
+    if (t - t0 <= COLUNETE_LARGURA_MAX_MM) ini = Math.max(ini, t);
+    else if (t1 - t <= COLUNETE_LARGURA_MAX_MM) fim = Math.min(fim, t);
+  }
+  return [ini, fim];
+}
+/** Toco que é só um colunete pareado: as duas medidas de colunete. */
+const TOCO_DE_COLUNETE_MAX_MM = 250;
+
+function colunetesNasPontas(paredes: ParedeComAberturas[], resumo: Pick<ResumoDeEsquadrias, 'pontasSoltas'>): ParedeComAberturas[] {
+  const saida = paredes.map((p) => ({ ...p, a: { ...p.a }, b: { ...p.b }, aberturas: p.aberturas.map((ab) => ({ ...ab })) }));
+  const eixo = (p: ParedeComAberturas) => {
+    const L = Math.hypot(p.b.x - p.a.x, p.b.y - p.a.y) || 1;
+    return { ux: (p.b.x - p.a.x) / L, uy: (p.b.y - p.a.y) / L, L };
+  };
+  const distSeg = (q: Ponto, a: Ponto, b: Ponto) => {
+    const dx = b.x - a.x;
+    const dy = b.y - a.y;
+    const l2 = dx * dx + dy * dy;
+    const t = l2 ? Math.max(0, Math.min(1, ((q.x - a.x) * dx + (q.y - a.y) * dy) / l2)) : 0;
+    return Math.hypot(q.x - (a.x + t * dx), q.y - (a.y + t * dy));
+  };
+  const miuda = (p: ParedeComAberturas) => eixo(p).L <= TOCO_DE_COLUNETE_MAX_MM && p.espessuraMm <= TOCO_DE_COLUNETE_MAX_MM;
+  // O toco miúdo não conta: é justamente o colunete que ficou de fora.
+  const solta = (i: number, q: Ponto) => saida.every((o, j) => j === i || miuda(o) || distSeg(q, o.a, o.b) > o.espessuraMm / 2 + 5);
+  saida.forEach((p, i) => {
+    if (miuda(p) || !p.aberturas.length) return;
+    for (const lado of ['a', 'b'] as const) {
+      const { ux, uy, L } = eixo(p);
+      const encosta = lado === 'a' ? p.aberturas.some((ab) => ab.offsetMm <= 15) : p.aberturas.some((ab) => ab.offsetMm + ab.widthMm >= L - 15);
+      const E = p[lado];
+      if (!encosta || !solta(i, E)) continue;
+      const dx = lado === 'b' ? ux : -ux;
+      const dy = lado === 'b' ? uy : -uy;
+      let tc = Infinity;
+      saida.forEach((q, j) => {
+        if (j === i || miuda(q)) return;
+        const eq = eixo(q);
+        const seno = dx * eq.uy - dy * eq.ux;
+        if (Math.abs(seno) < 0.9) return;
+        const t = ((q.a.x - E.x) * eq.uy - (q.a.y - E.y) * eq.ux) / seno;
+        if (t <= 0 || t > q.espessuraMm / 2 / Math.abs(seno) + COLUNETE_MAX_MM) return;
+        const tq = (E.x + dx * t - q.a.x) * eq.ux + (E.y + dy * t - q.a.y) * eq.uy;
+        if (tq < -q.espessuraMm / 2 || tq > eq.L + q.espessuraMm / 2) return;
+        tc = Math.min(tc, t);
+      });
+      if (!Number.isFinite(tc)) continue;
+      const antes = { ...p.a };
+      p[lado] = { x: Math.round(E.x + dx * tc), y: Math.round(E.y + dy * tc) };
+      const novo = eixo(p);
+      if (lado === 'a') {
+        const desloc = (p.a.x - antes.x) * novo.ux + (p.a.y - antes.y) * novo.uy;
+        p.aberturas = p.aberturas.map((ab) => ({ ...ab, offsetMm: Math.round(ab.offsetMm - desloc) }));
+      }
+      p.comprimentoMm = Math.round(novo.L);
+      resumo.pontasSoltas = Math.max(0, resumo.pontasSoltas - 1);
+    }
+  });
+  // O toco miúdo, sem abertura, INTEIRO dentro do corpo de outra parede (até 3 cm além da face) é o
+  // próprio colunete pareado de través (PT9 do tipo: 10 × 10 cm saindo 2,5 cm da face da parede
+  // contínua). Toco que passa da ponta da outra é batente de verdade, e fica.
+  const dentro = (t: ParedeComAberturas, o: ParedeComAberturas) => {
+    const et = eixo(t);
+    const eo = eixo(o);
+    const m = t.espessuraMm / 2;
+    return [t.a, t.b].every((q) =>
+      [-1, 1].every((s) => {
+        const c = { x: q.x - et.uy * m * s, y: q.y + et.ux * m * s };
+        const tt = (c.x - o.a.x) * eo.ux + (c.y - o.a.y) * eo.uy;
+        const n = Math.abs(-(c.x - o.a.x) * eo.uy + (c.y - o.a.y) * eo.ux);
+        return tt >= -5 && tt <= eo.L + 5 && n <= o.espessuraMm / 2 + 30;
+      }),
+    );
+  };
+  return saida.filter((t) => !miuda(t) || t.aberturas.length > 0 || !saida.some((o) => o !== t && !miuda(o) && dentro(t, o)));
 }
 // ── VÃO NO CANTO SEM ARCO (02/12/2026) ───────────────────────────────────────
 //

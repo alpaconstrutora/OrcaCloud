@@ -194,4 +194,25 @@ describe.skipIf(!existsSync(TIPO_V2))('planta real · tipo v2 (camada "PORTA DE 
     expect(aberturasEm(r.paredes, 2340531, 956540, 900)).toContain('window');
     expect(aberturasEm(r.paredes, 2315889, 957716, 900)).toContain('window');
   });
+
+  it('colunetes da lista do usuário (02/12/2026, item 19)', () => {
+    const r = g!;
+    // PT54, PT15, PT59, PT41: a parede da porta chega ao EIXO da que passa (o trecho a mais é o colunete).
+    expect(pontasEm(r.paredes, 2322086, 964888).length).toBeGreaterThanOrEqual(1);
+    expect(pontasEm(r.paredes, 2312196, 957726).length).toBeGreaterThanOrEqual(1);
+    expect(pontasEm(r.paredes, 2328847, 963710).length).toBeGreaterThanOrEqual(1);
+    expect(pontasEm(r.paredes, 2311046, 957726).length).toBeGreaterThanOrEqual(1);
+    // PT51 e PT19: a porta para na tampa do colunete (70 e 80 cm, não 74,6 e 85).
+    const larguraEm = (x: number, y: number) => r.paredes.flatMap((w) => {
+      const L = Math.hypot(w.b.x - w.a.x, w.b.y - w.a.y);
+      return w.aberturas.filter((a) => {
+        const m = a.offsetMm + a.widthMm / 2;
+        return Math.hypot(w.a.x + ((w.b.x - w.a.x) / L) * m - x, w.a.y + ((w.b.y - w.a.y) / L) * m - y) < 100;
+      }).map((a) => a.widthMm);
+    });
+    expect(larguraEm(2293321, 966786)).toEqual([700]);
+    expect(larguraEm(2292396, 966261)).toEqual([800]);
+    // PT9: o colunete pareado de través (toco de 10 × 10 cm) sumiu.
+    expect(r.paredes.filter((w) => Math.hypot(w.b.x - w.a.x, w.b.y - w.a.y) <= 250 && Math.hypot((w.a.x + w.b.x) / 2 - 2296546, (w.a.y + w.b.y) / 2 - 961011) < 200)).toEqual([]);
+  });
 });

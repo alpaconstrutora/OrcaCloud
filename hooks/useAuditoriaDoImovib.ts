@@ -6,6 +6,8 @@ import { imovibRealizadoService } from '../services/imovibRealizadoService';
 import { investorPortalService } from '../services/investorPortalService';
 import { referenciaDeCubDoEstudo } from '../components/ImovibCubReferencia';
 import { hojeLocal } from '../utils/baixaRecebivel';
+import { resumoDosComparaveis } from '../utils/imovibMercado';
+import type { ReferenciasDoAlvo } from '../utils/imovibAlvo';
 import { auditarEstudo, type AchadoDaAuditoria, type DadosDaAuditoria, type Leitura, type VersaoPublicadaDoEstudo } from '../utils/imovibAuditoria';
 
 type Listas = Omit<DadosDaAuditoria, 'study' | 'math' | 'hoje'>;
@@ -72,6 +74,11 @@ export function useAuditoriaDoImovib(study: ImovibStudy | null) {
         () => (study && listas ? auditarEstudo({ study, math, hoje: hojeLocal(), ...listas }) : null),
         [study, math, listas],
     );
+    // Média dos comparáveis e CUB sugerido: os alertas do "Calcular pelo alvo" (as mesmas leituras da auditoria).
+    const referencias = useMemo<ReferenciasDoAlvo>(() => ({
+        precoM2DoMercado: listas?.comparaveis.ok ? resumoDosComparaveis(listas.comparaveis.dados, hojeLocal()).precoM2Medio : null,
+        cubSugerido: listas?.cub.ok ? listas.cub.dados?.sugerido ?? null : null,
+    }), [listas]);
     const recarregar = useCallback(() => setN(x => x + 1), []);
-    return { achados, carregando, recarregar, math };
+    return { achados, carregando, recarregar, math, referencias };
 }

@@ -3,24 +3,15 @@ import { Zap } from 'lucide-react';
 import { ImovibStudy } from '../types';
 import { computeImovibMath } from '../utils/imovibMotor';
 import { aplicarChoques, Choques, VARIAVEIS_DO_ESTUDO, ROTULO_DA_VARIAVEL, UNIDADE_DA_VARIAVEL, VariavelDoEstudo } from '../utils/imovibVariacoes';
-import { IMOVIB_DEFAULTS } from '../constants/imovibDefaults';
+import { IMOVIB_DEFAULTS, IMOVIB_FAIXA_DAS_VARIAVEIS } from '../constants/imovibDefaults';
 import { formatarMetrica } from './ImovibTornadoCard';
 
 interface ImovibEstresseCardProps {
     study: ImovibStudy;
 }
 
-/** Faixa e passo do controle de cada variável. */
-const FAIXA: Record<VariavelDoEstudo, { min: number; max: number; passo: number }> = {
-    preco: { min: -30, max: 30, passo: 1 },
-    custo_obra: { min: -30, max: 30, passo: 1 },
-    terreno: { min: -30, max: 30, passo: 1 },
-    velocidade_vendas: { min: -24, max: 36, passo: 1 },
-    prazo_obra: { min: -12, max: 24, passo: 1 },
-    juros_financiamento: { min: -6, max: 6, passo: 0.5 },
-    indice_obra: { min: -0.6, max: 0.6, passo: 0.05 },
-    distrato: { min: -20, max: 20, passo: 1 },
-};
+/** Faixa e passo do controle de cada variável — a mesma faixa em que o "Calcular pelo alvo" procura. */
+const FAIXA = IMOVIB_FAIXA_DAS_VARIAVEIS;
 
 /**
  * Teste de estresse (item 3.6 do plano

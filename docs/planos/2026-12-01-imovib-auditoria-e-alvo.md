@@ -124,14 +124,35 @@ Pedido de 01/12/2026 (mesma sessão), depois da Entrega 1 no ar (#900): "sim" (s
    - ⚠️ As Edges `read-matricula` (leitura de matrícula) e `doc-gen-ia` (assistente dos ofícios) leem o MESMO segredo:
      enquanto ele não existir, elas também respondem "IA não configurada" (não conferido nelas, só deduzido do código).
 
-### Entrega 3 — Calcular pelo alvo — 0 de 5
+### Entrega 3 — Calcular pelo alvo — 5 de 5
 
-1. ⏳ `utils/imovibAlvo.ts`: `sugestoesParaAlvo(study, indicador, alvo)` — uma linha por alavanca (δ, valor atual →
-   novo, os 6 indicadores depois, plausibilidade pelas regras de discrepância da Entrega 1, onde edita), ordenada
-   por esforço relativo; sem solução diz o melhor alcançável.
-2. ⏳ Solver comum `resolverNaFaixa` (varredura + bissecção); `utils/imovibEquilibrio.ts` passa a usá-lo (testes
-   atuais verdes).
-3. ⏳ Alavanca nova "% na entrega das chaves" em `aplicarVariacao` (rebalanceia mensais/obra para somar 100);
-   `FAIXA` do `ImovibEstresseCard` vai para `constants/imovibDefaults.ts`.
-4. ⏳ Sheet "Calcular pelo alvo" no Resumo Executivo; não grava; "Ir para …" por linha.
-5. ⏳ Testes: aplicar a solução e recalcular devolve o alvo; atalho da TIR = TIR direta; < 1 s no Garden.
+Pedido de 01/12/2026 (mesma sessão): o usuário perguntou se esta parte "não foi feita ou não foi bem entendida" —
+resposta: entendida e ainda não feita (era a Entrega 3, depois da Auditoria por escolha dele); "sim" para começar.
+
+1. ✅ **`utils/imovibAlvo.ts` (novo)** — `sugestoesParaAlvo(study, indicador, alvo, referencias)`: uma linha por
+   alavanca que mexe no indicador (VGV só preço; margem e lucro sem prazos nem % nas chaves), com a mudança, o valor
+   hoje → com a mudança, os seis indicadores depois, alerta (preço fora da média dos comparáveis, custo longe do CUB —
+   os limites da Auditoria — ou no limite da faixa) e onde editar; ordenadas pelo menor esforço (|δ| ÷ faixa).
+   "Chegar ao alvo" = indicador ≥ alvo (payback ≤ alvo). Sem solução: "Não chega lá entre X e Y" + o ponto mais
+   perto, marcado "(o mais perto)".
+2. ✅ **Busca** — `resolverAlavanca`: varre a faixa (inteiros nos meses, 24 trechos nas contínuas) e refina por
+   bissecção a fronteira mais perto de zero, devolvendo o ponto do lado bom (serve ao payback, que anda em degraus).
+   TIR pelo VPL descontado ao alvo (a TMA só entra no desconto — `imovibMotor`); sem solução na TIR, o "mais perto"
+   se mede pela TIR real (fluxo com mais de uma troca de sinal faz o VPL e a TIR discordarem — visto no Garden).
+   **Decisão ao fazer:** `utils/imovibEquilibrio.ts` NÃO passou a usar esta busca — a dele procura sem limite de
+   faixa (terreno máximo dobra o passo até achar) e devolve o ponto médio; forçar as duas numa só pioraria as duas.
+   Os testes provam que dão o mesmo resultado (VPL zero pelo preço = `precoMinimo`; pelo custo = `custoMaximoDeObra`).
+3. ✅ **Alavanca "% recebido na entrega das chaves"** — `aplicarEntregaDasChaves` (o que sai das chaves vai para as
+   mensais, perfil segue em 100%). **Decisão ao fazer:** fica SÓ no cálculo pelo alvo, não em `VariavelDoEstudo` —
+   aquela lista alimenta cenários gravados no banco, Monte Carlo, grade cruzada, tornado e o simulador do portal.
+   `FAIXA` do estresse → `IMOVIB_FAIXA_DAS_VARIAVEIS` (`constants/imovibDefaults.ts`), uma faixa para os dois.
+4. ✅ **Tela** — botão "Calcular pelo alvo" no cabeçalho do Painel de Viabilidade (fora da área do PDF) →
+   `components/ImovibCalcularPeloAlvoSheet.tsx` (`Sheet` 4xl, tabela §6.9): indicador + valor (abre com o de hoje),
+   "Calcular" com motivo quando desligado, "Ir para" fecha o painel e abre a aba/sub-aba que edita. Não grava nada.
+   Referências (média dos comparáveis, CUB) vêm do `useAuditoriaDoImovib` (as mesmas leituras da Auditoria).
+5. ✅ **Testes e prova** — `__tests__/imovibAlvo.test.ts` (23: cada indicador × alavanca aplicada e recalculada chega
+   ao alvo e 3% menos de mudança não chega; = Pontos de equilíbrio; TIR = TMA ⇔ VPL zero; chaves somam 100; sem
+   solução; ordem; alerta; tempo) e `__tests__/components/ImovibCalcularPeloAlvo.test.tsx` (5). **Garden real**
+   (snapshot da versão 8, harness): TIR 12% → preço +10,2% ou custo de obra −11,6% ou prazo de vendas +18 meses
+   (vende o estoque que a curva deixava); terreno, prazo da obra, % nas chaves e juros não chegam na faixa.
+   Payback no mês 30 → preço +6% ou custo −6,8%. Tempo: 168–296 ms para as 7 alavancas da TIR.

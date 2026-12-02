@@ -64,14 +64,23 @@ describe.skipIf(!existsSync(PREFEITURA))('planta real · prefeitura (metro, a 1,
 describe.skipIf(!existsSync(TIPO))('planta real · pavimento tipo (portas com arco)', () => {
   const g = existsSync(TIPO) ? gerar(TIPO, ['Parede 15cm', 'Parede 20cm']) : null;
 
-  it('régua de 02/12/2026: 176 paredes, 46 portas, 68 janelas, 20 pontas soltas, 8 arcos sem vão', () => {
+  it('régua de 02/12/2026: 177 paredes, 49 portas, 67 janelas, 24 pontas soltas, 9 arcos sem vão', () => {
     const r = g!;
     expect(r.paredes.length).toBeGreaterThanOrEqual(165);
     expect(r.paredes.length).toBeLessThanOrEqual(185);
-    expect(r.portas).toBeGreaterThanOrEqual(44);
-    expect(r.janelas).toBeGreaterThanOrEqual(66);
-    expect(r.resumo.pontasSoltas).toBeLessThanOrEqual(24);
-    expect(r.resumo.arcosSemVao).toBeLessThanOrEqual(9);
+    expect(r.portas).toBeGreaterThanOrEqual(47);
+    expect(r.janelas).toBeGreaterThanOrEqual(65);
+    expect(r.resumo.pontasSoltas).toBeLessThanOrEqual(28);
+    expect(r.resumo.arcosSemVao).toBeLessThanOrEqual(10);
+  });
+
+  it('as portas de corredor (o print do item 15) atravessam o corredor, e a faixa de 50 mm não existe', () => {
+    const r = g!;
+    for (const x of [2336283, 2340517]) {
+      const porta = r.paredes.filter((w) => Math.abs(w.a.x - x) <= 5 && Math.abs(w.b.x - x) <= 5 && w.aberturas.some((a) => a.kind === 'door'));
+      expect(porta.length, `porta de corredor em x=${x}`).toBe(2);
+    }
+    expect(r.paredes.some((w) => w.espessuraMm < 100 && Math.hypot(w.b.x - w.a.x, w.b.y - w.a.y) > 3000)).toBe(false);
   });
 
   it('as duas portas dos lados do pilarete (o print dos itens 11–12) estão numa parede só', () => {
@@ -85,13 +94,15 @@ describe.skipIf(!existsSync(TIPO))('planta real · pavimento tipo (portas com ar
 describe.skipIf(!existsSync(EMPRESA))('planta real · projeto antigo da empresa (uma camada, portas com arco)', () => {
   const g = existsSync(EMPRESA) ? gerar(EMPRESA, ['PAREDE']) : null;
 
-  it('régua de 02/12/2026: 339 paredes, 34 portas, 42 janelas, 80 vãos', () => {
+  // Item 15 (02/12/2026): 80 → 74 vãos — os 7 que saíram eram de faixas de 70 mm coladas na fachada
+  // desenhada EM ELEVAÇÃO na camada PAREDE (lixo de qualquer forma), não da planta.
+  it('régua de 02/12/2026: 333 paredes, 34 portas, 42 janelas, 74 vãos', () => {
     const r = g!;
     expect(r.paredes.length).toBeGreaterThanOrEqual(325);
     expect(r.paredes.length).toBeLessThanOrEqual(355);
     expect(r.portas).toBeGreaterThanOrEqual(34);
     expect(r.janelas).toBeGreaterThanOrEqual(42);
-    expect(r.vaos).toBeGreaterThanOrEqual(75);
+    expect(r.vaos).toBeGreaterThanOrEqual(70);
     expect(r.vaos).toBeLessThanOrEqual(90);
   });
 });

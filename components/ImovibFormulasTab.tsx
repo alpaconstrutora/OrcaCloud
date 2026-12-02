@@ -35,10 +35,10 @@ const CampoEmReais: React.FC<{ id: string; rotulo: string; detalhe?: string; val
     return (
         <div className="flex items-center justify-between gap-4 p-4 bg-slate-50 rounded-[10px] border border-slate-100">
             <div className="flex-1 min-w-0">
-                <label htmlFor={id} className="text-sm font-semibold text-slate-800 block mb-0.5">{rotulo}</label>
+                <span className="text-sm font-semibold text-slate-800 block mb-0.5">{rotulo}</span>
                 {detalhe && <span className="text-xs text-slate-600 block">{detalhe}</span>}
             </div>
-            <MoneyCentsInput id={id} value={rascunho ?? valor} className={CAMPO_R$}
+            <MoneyCentsInput id={id} aria-label={rotulo} value={rascunho ?? valor} className={CAMPO_R$}
                 onChange={v => setRascunho(v === '' ? 0 : Number(v))}
                 onBlur={async () => {
                     if (rascunho == null || rascunho === valor) { setRascunho(null); return; }

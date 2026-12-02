@@ -286,3 +286,26 @@ somem; prefeitura a mesma faixa com a "janela" de 3,85 m some; projeto antigo 7 
 faixas de 70 mm na fachada em ELEVAÇÃO. Régua das plantas reais atualizada no mesmo PR.
 
 - [x] 15 — feito.
+
+## Item 16 — duas portas num buraco e janela até a parede que passa (02/12/2026)
+
+Pedido (7 prints do tipo): "1. 3 janelas nao foram geradas 2. porta gerada no lugaer errado 3. duas colunete
+4. mesmo problema de duas portas virou uma so". Atendidos aqui o 1 e o 4; o 2 e o 3 dependem de o usuário
+dizer o que está errado (os rótulos da tela não batem com a ordem gravada — não deu para localizar com
+certeza).
+
+*Causas:* (4) duas portas de larguras diferentes (875 e 658) lado a lado, com pilarete que não virou peça:
+nenhum arco tem a largura do buraco (1,85 m) nem a metade — caía nos traços das folhas e virava "janela";
+(1) a esquadria de correr em linha dupla entre a ponta de uma parede e o CORPO de uma perpendicular (T): o
+vão no canto (item 10) só fecha contra a PONTA da outra.
+
+*Decisão:* (4) no classificador do buraco, depois da porta de duas folhas: ≥ 2 arcos com dobradiça e folha
+fechada na reta do buraco, sem sobrepor, cobrindo ≥ 70% → uma porta por arco (raio a partir da dobradiça);
+(1) `vaosNoCanto` com símbolo: a ponta solta que aponta para o corpo de uma perpendicular a 400–3000 mm,
+com ≥ 2 traços paralelos dentro da faixa cobrindo ≥ 60%, vai até o eixo dela com janela.
+
+*Pronto quando:* tipo janelas 67 → 73 (as 3 dos prints e outras 4 iguais, entre elas a esquadria de 2,9 m
+da varanda), portas 49 → 51, pontas soltas 24 → 17; prefeitura igual; projeto antigo +1 janela no corte.
+Régua das plantas reais atualizada.
+
+- [x] 16 — feito (itens 1 e 4 do pedido).

@@ -64,14 +64,29 @@ describe.skipIf(!existsSync(PREFEITURA))('planta real · prefeitura (metro, a 1,
 describe.skipIf(!existsSync(TIPO))('planta real · pavimento tipo (portas com arco)', () => {
   const g = existsSync(TIPO) ? gerar(TIPO, ['Parede 15cm', 'Parede 20cm']) : null;
 
-  it('régua de 02/12/2026: 177 paredes, 49 portas, 67 janelas, 24 pontas soltas, 9 arcos sem vão', () => {
+  it('régua de 02/12/2026: 177 paredes, 51 portas, 73 janelas, 17 pontas soltas, 7 arcos sem vão', () => {
     const r = g!;
     expect(r.paredes.length).toBeGreaterThanOrEqual(165);
     expect(r.paredes.length).toBeLessThanOrEqual(185);
-    expect(r.portas).toBeGreaterThanOrEqual(47);
-    expect(r.janelas).toBeGreaterThanOrEqual(65);
-    expect(r.resumo.pontasSoltas).toBeLessThanOrEqual(28);
-    expect(r.resumo.arcosSemVao).toBeLessThanOrEqual(10);
+    expect(r.portas).toBeGreaterThanOrEqual(49);
+    expect(r.janelas).toBeGreaterThanOrEqual(71);
+    expect(r.resumo.pontasSoltas).toBeLessThanOrEqual(20);
+    expect(r.resumo.arcosSemVao).toBeLessThanOrEqual(8);
+  });
+
+  it('duas portas no mesmo buraco (item 16) e as janelas até a parede que passa', () => {
+    const r = g!;
+    const corredor = r.paredes.find((w) => Math.abs(w.a.y - 959468) <= 5 && Math.abs(w.b.y - 959468) <= 5 && Math.min(w.a.x, w.b.x) < 2338000 && Math.max(w.a.x, w.b.x) > 2338000)!;
+    expect(corredor.aberturas.map((a) => a.kind)).toEqual(['door', 'door']);
+    for (const [x, y] of [[2325285, 969300], [2325286, 958300], [2339900, 970903]]) {
+      const tem = r.paredes.some((w) => w.aberturas.some((a) => {
+        if (a.kind !== 'window') return false;
+        const L = Math.hypot(w.b.x - w.a.x, w.b.y - w.a.y);
+        const m = a.offsetMm + a.widthMm / 2;
+        return Math.hypot(w.a.x + ((w.b.x - w.a.x) / L) * m - x, w.a.y + ((w.b.y - w.a.y) / L) * m - y) < 600;
+      }));
+      expect(tem, `janela perto de (${x}, ${y})`).toBe(true);
+    }
   });
 
   it('as portas de corredor (o print do item 15) atravessam o corredor, e a faixa de 50 mm não existe', () => {

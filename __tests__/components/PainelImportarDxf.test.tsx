@@ -95,8 +95,8 @@ describe('importar DXF · as escolhas', () => {
     const grupo = screen.getByRole('group', { name: 'Camadas que contêm as paredes' });
     expect(grupo.textContent).toMatch(/PAREDE\s*2 traços/);
     expect(grupo.textContent).toMatch(/COTAS\s*1 traços/);
-    expect((screen.getByLabelText('Camada PAREDE') as HTMLInputElement).checked).toBe(true);
-    expect((screen.getByLabelText('Camada COTAS') as HTMLInputElement).checked).toBe(false);
+    expect((screen.getByLabelText('Camada PAREDE') as HTMLSelectElement).value).toBe('PAREDE');
+    expect((screen.getByLabelText('Camada COTAS') as HTMLSelectElement).value).not.toBe('PAREDE');
   });
 
   it('SUGERE a unidade medindo, e mostra quantas paredes cada uma daria', async () => {
@@ -152,12 +152,12 @@ describe('importar DXF · o que entra', () => {
     // O botão desabilitado é a resposta certa: importar zero parede e dizer que
     // deu certo seria pior que dizer que não deu.
     await abrirComArquivo(dxfDeUmaParede());
-    fireEvent.click(screen.getByLabelText('Camada PAREDE'));
-    fireEvent.click(screen.getByLabelText('Camada COTAS'));
+    fireEvent.change(screen.getByLabelText('Camada PAREDE'), { target: { value: '' } });
+    fireEvent.change(screen.getByLabelText('Camada COTAS'), { target: { value: 'PAREDE' } });
     expect(screen.getByText(/Nenhuma parede reconhecida/)).toBeTruthy();
     expect(screen.getByRole('button', { name: /Importar/ })).toHaveProperty('disabled', true);
     // E o botão diz por quê.
-    fireEvent.click(screen.getByLabelText('Camada COTAS'));
+    fireEvent.change(screen.getByLabelText('Camada COTAS'), { target: { value: '' } });
     expect(screen.getByText('Nenhuma camada de parede marcada.')).toBeTruthy();
     expect(screen.getByRole('button', { name: /Importar/ }).getAttribute('title')).toBe('Marque ao menos uma camada de parede');
   });
@@ -434,9 +434,9 @@ function dxfDeDuasCamadas(): string {
 describe('importar DXF · várias camadas numa importação só', () => {
   it('as duas camadas de parede chegam marcadas e entram juntas, cada uma com a sua espessura', async () => {
     const { onImportar } = await abrirComArquivo(dxfDeDuasCamadas());
-    expect((screen.getByLabelText('Camada Parede 20cm') as HTMLInputElement).checked).toBe(true);
-    expect((screen.getByLabelText('Camada Parede 15cm') as HTMLInputElement).checked).toBe(true);
-    expect((screen.getByLabelText('Camada COTAS') as HTMLInputElement).checked).toBe(false);
+    expect((screen.getByLabelText('Camada Parede 20cm') as HTMLSelectElement).value).toBe('PAREDE');
+    expect((screen.getByLabelText('Camada Parede 15cm') as HTMLSelectElement).value).toBe('PAREDE');
+    expect((screen.getByLabelText('Camada COTAS') as HTMLSelectElement).value).not.toBe('PAREDE');
     fireEvent.click(screen.getByRole('button', { name: /Importar/ }));
     const paredes = (onImportar.mock.calls[0][0] as Array<{ type: string; thicknessMm: number }>).filter((c) => c.type === 'AddWall');
     expect(paredes.map((p) => p.thicknessMm).sort()).toEqual([150, 200]);
@@ -454,8 +454,8 @@ describe('importar DXF · várias camadas numa importação só', () => {
       expect(screen.getByTestId('camadas-que-faltam').textContent).toMatch(/Uma camada de parede ainda não foi gerada\s*Parede 15cm/);
       fireEvent.click(screen.getByRole('button', { name: /Gerar a que falta/ }));
       await waitFor(() => expect(screen.getByText('planta.dxf')).toBeTruthy());
-      expect((screen.getByLabelText('Camada Parede 15cm') as HTMLInputElement).checked).toBe(true);
-      expect((screen.getByLabelText('Camada Parede 20cm') as HTMLInputElement).checked).toBe(false);
+      expect((screen.getByLabelText('Camada Parede 15cm') as HTMLSelectElement).value).toBe('PAREDE');
+      expect((screen.getByLabelText('Camada Parede 20cm') as HTMLSelectElement).value).not.toBe('PAREDE');
       fireEvent.click(screen.getByRole('button', { name: /Importar/ }));
       await waitFor(() => expect(onImportar).toHaveBeenCalledTimes(1));
       const paredes = (onImportar.mock.calls[0][0] as Array<{ type: string; thicknessMm: number }>).filter((c) => c.type === 'AddWall');
@@ -648,5 +648,48 @@ describe('importar DWG (E9.1) · pela Edge Function, no pipeline do DXF', () => 
     fireEvent.change(input, { target: { files: [new File([new Uint8Array(10)], 'quebrado.dwg')] } });
     await waitFor(() => expect(screen.getByText(/código 256/)).toBeTruthy());
     expect(screen.queryByRole('button', { name: /Importar/ })).toBeNull();
+  });
+});
+
+describe('importar DXF · o papel de cada camada (02/12/2026)', () => {
+  function dxfComGuardaCorpoEMuro(): string {
+    const L = (camada: string, x1: number, y1: number, x2: number, y2: number) => ['0', 'LINE', '8', camada, '10', String(x1), '20', String(y1), '11', String(x2), '21', String(y2)];
+    return [
+      '0', 'SECTION', '2', 'ENTITIES',
+      ...L('Parede 15cm', 0, 0, 4000, 0), ...L('Parede 15cm', 0, 150, 4000, 150),
+      // Guarda-corpo em par (40 mm) e muro em linha simples, como na prancha da prefeitura.
+      ...L('GUARDA CORPO', 0, 2000, 3000, 2000), ...L('GUARDA CORPO', 0, 2040, 3000, 2040),
+      ...L('TOP - MURO', -1000, -1000, 6000, -1000),
+      '0', 'ENDSEC', '0', 'EOF',
+    ].join('\n');
+  }
+
+  it('guarda-corpo e muro chegam com o papel pelo nome e entram no mesmo lote das paredes', async () => {
+    const { onImportar } = await abrirComArquivo(dxfComGuardaCorpoEMuro());
+    expect((screen.getByLabelText('Camada GUARDA CORPO') as HTMLSelectElement).value).toBe('GUARDA_CORPO');
+    expect((screen.getByLabelText('Camada TOP - MURO') as HTMLSelectElement).value).toBe('MURO');
+    expect(screen.getByTestId('resumo-outros-elementos').textContent).toBe('1 guarda-corpo(s) · 1 trecho(s) de muro');
+    fireEvent.click(screen.getByRole('button', { name: /Importar 1 \+ 2/ }));
+    const lote = onImportar.mock.calls[0][0] as Array<{ type: string }>;
+    expect(lote.map((c) => c.type).sort()).toEqual(['AddGuardaCorpo', 'AddMuro', 'AddWall']);
+    const gc = lote.find((c) => c.type === 'AddGuardaCorpo') as unknown as { tipo: string; pontos: { x: number; y: number }[] };
+    expect(gc.tipo).toBe('GUARDA_CORPO');
+    expect(Math.abs(gc.pontos[1].x - gc.pontos[0].x)).toBe(3000);
+  });
+
+  it('camada posta em "—" não gera nada', async () => {
+    const { onImportar } = await abrirComArquivo(dxfComGuardaCorpoEMuro());
+    fireEvent.change(screen.getByLabelText('Camada GUARDA CORPO'), { target: { value: '' } });
+    fireEvent.change(screen.getByLabelText('Camada TOP - MURO'), { target: { value: '' } });
+    expect(screen.queryByTestId('resumo-outros-elementos')).toBeNull();
+    fireEvent.click(screen.getByRole('button', { name: /Importar/ }));
+    expect((onImportar.mock.calls[0][0] as Array<{ type: string }>).map((c) => c.type)).toEqual(['AddWall']);
+  });
+
+  it('uma camada pode virar parede pelo seletor (e deixa de ter o outro papel)', async () => {
+    await abrirComArquivo(dxfComGuardaCorpoEMuro());
+    fireEvent.change(screen.getByLabelText('Camada TOP - MURO'), { target: { value: 'PAREDE' } });
+    expect((screen.getByLabelText('Camada TOP - MURO') as HTMLSelectElement).value).toBe('PAREDE');
+    expect(screen.getByTestId('resumo-outros-elementos').textContent).toBe('1 guarda-corpo(s)');
   });
 });

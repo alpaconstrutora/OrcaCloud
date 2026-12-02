@@ -153,7 +153,7 @@ export function paredesDasCamadas(
  * a camada como grupo: `parearFaces` esgota os pares dentro de cada camada antes
  * de tentar entre camadas.
  */
-function eixosPareados(segmentos: readonly SegmentoDxf[], mmPorUnidade: number): ParedeDoDxf[] {
+function eixosPareados(segmentos: readonly SegmentoDxf[], mmPorUnidade: number, espessuraMinMm = ESPESSURA_MIN_MM, espessuraMaxMm = ESPESSURA_MAX_MM): ParedeDoDxf[] {
   if (segmentos.length === 0) return [];
   const camadas = [...new Set(segmentos.map((s) => s.camada))];
   const faces = camadas.flatMap((camada) =>
@@ -161,8 +161,8 @@ function eixosPareados(segmentos: readonly SegmentoDxf[], mmPorUnidade: number):
   );
   const eixos = parearFaces(faces, {
     mmPorPt: mmPorUnidade,
-    espessuraMinMm: ESPESSURA_MIN_MM,
-    espessuraMaxMm: ESPESSURA_MAX_MM,
+    espessuraMinMm,
+    espessuraMaxMm,
   });
   return eixos.map((e) => ({
     a: { x: Math.round(e.a.x * mmPorUnidade), y: Math.round(e.a.y * mmPorUnidade) },
@@ -171,6 +171,61 @@ function eixosPareados(segmentos: readonly SegmentoDxf[], mmPorUnidade: number):
     comprimentoMm: Math.round(e.comprimentoPt * mmPorUnidade),
     camada: e.grupo ?? camadas[0],
   }));
+}
+
+/** Um trecho reto lido de uma camada que não é de parede: eixo em mm do kernel; espessura só quando veio de um par de faces. */
+export interface TrechoDaCamada {
+  a: Ponto;
+  b: Ponto;
+  espessuraMm: number | null;
+  camada: string;
+}
+
+/** Abaixo disto, traço solto não é guarda-corpo nem muro: é tampa, batente, risco. */
+const TRECHO_MIN_MM = 300;
+
+/**
+ * GUARDA-CORPO E MURO PELA CAMADA (02/12/2026).
+ *
+ * Mesma leitura das paredes, com a faixa de espessura do elemento: o par de faces vira o EIXO, com a
+ * espessura medida; o traço que ficou sem par vira o eixo pela PRÓPRIA linha (o muro do contorno do
+ * lote é desenhado assim — 72 de 79 traços de `TOP - MURO` na prancha da prefeitura). Medido lá: o
+ * guarda-corpo vem todo em par, de 30 a 90 mm entre as linhas.
+ */
+export function trechosDasCamadas(
+  segmentos: readonly SegmentoDxf[],
+  camadas: readonly string[],
+  mmPorUnidade: number,
+  faixa: { espessuraMinMm: number; espessuraMaxMm: number },
+): TrechoDaCamada[] {
+  const saida: TrechoDaCamada[] = [];
+  for (const camada of camadas) {
+    const daCamada = segmentos.filter((s) => s.camada === camada);
+    if (daCamada.length === 0) continue;
+    const pares = eixosPareados(daCamada, mmPorUnidade, faixa.espessuraMinMm, faixa.espessuraMaxMm);
+    for (const e of pares) saida.push({ a: e.a, b: e.b, espessuraMm: e.espessuraMm, camada });
+    // A face que nenhum par cobre (na maior parte do comprimento) vira trecho pela própria linha.
+    for (const f of facesDe(daCamada, mmPorUnidade)) {
+      const a = { x: Math.round((f.u0 * f.ux - f.off * f.uy) * mmPorUnidade), y: Math.round((f.u0 * f.uy + f.off * f.ux) * mmPorUnidade) };
+      const b = { x: Math.round((f.u1 * f.ux - f.off * f.uy) * mmPorUnidade), y: Math.round((f.u1 * f.uy + f.off * f.ux) * mmPorUnidade) };
+      const L = Math.hypot(b.x - a.x, b.y - a.y);
+      if (L < TRECHO_MIN_MM) continue;
+      const coberta = pares.some((e) => {
+        const Le = Math.hypot(e.b.x - e.a.x, e.b.y - e.a.y) || 1;
+        const ux = (e.b.x - e.a.x) / Le;
+        const uy = (e.b.y - e.a.y) / Le;
+        if (Math.abs(ux * f.ux + uy * f.uy) < 0.999) return false;
+        const n = (q: Ponto) => Math.abs((q.x - e.a.x) * -uy + (q.y - e.a.y) * ux);
+        if (Math.max(n(a), n(b)) > e.espessuraMm / 2 + 5) return false;
+        const t = (q: Ponto) => (q.x - e.a.x) * ux + (q.y - e.a.y) * uy;
+        const t0 = Math.min(t(a), t(b));
+        const t1 = Math.max(t(a), t(b));
+        return Math.min(t1, Le) - Math.max(t0, 0) > 0.5 * L;
+      });
+      if (!coberta) saida.push({ a, b, espessuraMm: null, camada });
+    }
+  }
+  return saida;
 }
 
 /** `mitrarCantos` devolve na mesma ordem: a camada volta pelo índice. */
@@ -496,6 +551,16 @@ const dist = (p: Ponto, q: Ponto) => Math.hypot(p.x - q.x, p.y - q.y);
  * cabeçalho da seção. `alturaDaParedeMm` é o pé-direito: vão livre vai de piso
  * a teto, e porta/janela não passam dele.
  */
+/** Camadas marcadas como janela e como porta no painel; cada lista omitida = decide o nome. */
+export interface PapeisDeEsquadria {
+  janela?: readonly string[];
+  porta?: readonly string[];
+}
+
+/** O nome da camada declara janela / porta — o palpite do papel no painel. */
+export const camadaTemNomeDeJanela = (camada: string) => NOME_DE_JANELA.test(camada);
+export const camadaTemNomeDePorta = (camada: string) => NOME_DE_PORTA.test(camada);
+
 export function aberturasDoDxf(
   paredes: readonly ParedeDoDxf[],
   leitura: { segmentos: readonly SegmentoDxf[]; arcos: readonly ArcoDxf[] },
@@ -504,7 +569,14 @@ export function aberturasDoDxf(
   camadaDeParede: string | readonly string[],
   alturaDaParedeMm: number,
   hip: HipotesesDeEsquadrias = HIPOTESES_ESQUADRIAS_PADRAO,
+  /**
+   * As camadas que a PESSOA marcou como janela e como porta (02/12/2026). Omitido = o nome da camada
+   * decide (`NOME_DE_JANELA`/`NOME_DE_PORTA`), como sempre foi. O nome do BLOCO vale nos dois casos.
+   */
+  papeis?: PapeisDeEsquadria,
 ): { paredes: ParedeComAberturas[]; resumo: ResumoDeEsquadrias } {
+  const camadaDeJanela = papeis?.janela ? ((c: string) => papeis.janela!.includes(c)) : (c: string) => NOME_DE_JANELA.test(c);
+  const camadaDePorta = papeis?.porta ? ((c: string) => papeis.porta!.includes(c)) : (c: string) => NOME_DE_PORTA.test(c);
   const arcos = hip.reconhecerSimbolos ? arcosDePorta(leitura.arcos, mmPorUnidade) : [];
   const deParede = new Set(typeof camadaDeParede === 'string' ? [camadaDeParede] : camadaDeParede);
   const tracos = hip.reconhecerSimbolos ? tracosMm(leitura.segmentos, mmPorUnidade, deParede) : [];
@@ -542,7 +614,7 @@ export function aberturasDoDxf(
         // separa de uma linha de piso que passa ali por acaso.
         let cobertura = 0;
         for (const s of tracos) {
-          if (!NOME_DE_PORTA.test(s.camada) && !(s.bloco && NOME_DE_PORTA.test(s.bloco))) continue;
+          if (!camadaDePorta(s.camada) && !(s.bloco && NOME_DE_PORTA.test(s.bloco))) continue;
           if (Math.abs(s.ux * v.ux + s.uy * v.uy) < 0.99985) continue;
           const la = local(s.a);
           const lb = local(s.b);
@@ -838,7 +910,7 @@ export function aberturasDoDxf(
       const faixa = p.espessuraMm / 2 + 50;
       const intervalos: [number, number][] = [];
       for (const t of tracos) {
-        if (!NOME_DE_JANELA.test(t.camada) && !(t.bloco && NOME_DE_JANELA.test(t.bloco))) continue;
+        if (!camadaDeJanela(t.camada) && !(t.bloco && NOME_DE_JANELA.test(t.bloco))) continue;
         if (Math.abs(t.ux * ux + t.uy * uy) < 0.99985) continue;
         const na = (t.a.x - p.a.x) * nx + (t.a.y - p.a.y) * ny;
         const nb = (t.b.x - p.a.x) * nx + (t.b.y - p.a.y) * ny;

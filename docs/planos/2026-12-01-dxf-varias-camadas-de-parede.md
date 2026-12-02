@@ -181,3 +181,25 @@ imagem: porta ao lado de canto, com o quadrado do batente); o caso do print fech
 idêntico (34 portas, 42 janelas, 80 vãos).
 
 - [x] 10 — feito.
+
+## Item 11 — toco girado junto à porta (02/12/2026)
+
+Pedido (prancha "tipo limpa.dwg"): "funcionou muito bem! Apenas quando pequenos pedacos de parede
+proximo as portas que ficaram separados. veja print".
+
+*Causa:* o pedaço de parede entre a porta e o batente (250 mm de uma parede de 200) é mais curto do que
+a parede é grossa; o pareamento acha as tampas da ponta mais perto do que as faces e lê o pedaço
+ATRAVESSADO (espessura 250 × comprimento 200). Sem ficar colinear com nada, a porta não emenda: 17
+arcos "sem vão" e 82 pontas soltas na prancha.
+
+*Decisão:* `desvirarTocos` (antes da emenda): desvira quando, girado, o pedaço cai na reta de outra
+parede da mesma espessura (±5 mm) a até 1,5 m (uma porta). Não desvira se girado cai EM CIMA de peça
+existente (o par das tampas do pilarete entre duas portas — duplicava o pilarete). Medido: com o teto
+de 6 m, o quadrado de canto de uma caixa de escada emendava com a fachada do outro lado de um poço
+("janela" de 4,3 m no vazio).
+
+*Pronto quando:* tipo 193 → 179 paredes, portas 33 → 37, janelas 59 → 67, pontas soltas 82 → 27;
+prefeitura 461 → 430 paredes, janelas 120 → 141 (faixas de janela da fachada que não tinham parede;
+conferidas em imagem); projeto antigo idêntico (339 paredes, 34 portas, 42 janelas, 80 vãos).
+
+- [x] 11 — feito.

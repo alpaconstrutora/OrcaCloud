@@ -885,7 +885,121 @@ export function aberturasDoDxf(
   }
 
   const limpas = emendadas.filter((p) => !tocos.has(p));
-  return { paredes: acabarJuncoes(limpas, resumo), resumo };
+  return { paredes: vaosNoCanto(acabarJuncoes(limpas, resumo), alturaDaParedeMm, resumo), resumo };
+}
+// ── VÃO NO CANTO SEM ARCO (02/12/2026) ───────────────────────────────────────
+//
+// Porta encostada num canto, numa prancha que não desenha a folha (a da prefeitura não tem camada
+// de porta nem arco nenhum): a parede para no batente, e do outro lado do vão sobra só o "quadrado"
+// do batente do canto — curto demais para parear. Fica a ponta da parede solta, e a parede
+// perpendicular parada exatamente na FACE dela, a uma porta de distância. Sem arco, a P2.40
+// (`portasNoCanto`) não age, e o canto ficava aberto — três vezes, uma por pavimento.
+//
+// A evidência é geométrica e estreita: as DUAS pontas soltas; a perpendicular parada na face (±25 mm)
+// da reta da parede; o buraco até a face dela do tamanho de uma porta; nada atravessando o caminho.
+// Fecha o canto no cruzamento dos eixos e deixa vão livre no buraco.
+const VAO_NO_CANTO_MIN_MM = 400;
+const VAO_NO_CANTO_MAX_MM = 1500;
+const NA_FACE_MM = 25;
+
+export function vaosNoCanto(
+  paredes: ParedeComAberturas[],
+  alturaMm: number,
+  resumo: Pick<ResumoDeEsquadrias, 'vaos' | 'pontasSoltas'>,
+): ParedeComAberturas[] {
+  const saida = paredes.map((p) => ({ ...p, a: { ...p.a }, b: { ...p.b }, aberturas: p.aberturas.map((ab) => ({ ...ab })) }));
+  const eixo = (p: ParedeComAberturas) => {
+    const L = Math.hypot(p.b.x - p.a.x, p.b.y - p.a.y) || 1;
+    return { ux: (p.b.x - p.a.x) / L, uy: (p.b.y - p.a.y) / L, L };
+  };
+  const distSeg = (q: Ponto, a: Ponto, b: Ponto) => {
+    const dx = b.x - a.x;
+    const dy = b.y - a.y;
+    const l2 = dx * dx + dy * dy;
+    const t = l2 ? Math.max(0, Math.min(1, ((q.x - a.x) * dx + (q.y - a.y) * dy) / l2)) : 0;
+    return Math.hypot(q.x - (a.x + t * dx), q.y - (a.y + t * dy));
+  };
+  const solta = (i: number, q: Ponto) => saida.every((o, j) => j === i || distSeg(q, o.a, o.b) > o.espessuraMm / 2 + 5);
+  const usadas = new Set<string>();
+  /** A ponta `lado` de `p` vai para `alvo`, ao longo do próprio eixo; aberturas acompanham a ponta `a`. */
+  const moverPonta = (p: ParedeComAberturas, lado: 'a' | 'b', alvo: Ponto) => {
+    const antes = { ...p.a };
+    p[lado] = { x: Math.round(alvo.x), y: Math.round(alvo.y) };
+    const { ux, uy, L } = eixo(p);
+    if (lado === 'a') {
+      const desloc = (p.a.x - antes.x) * ux + (p.a.y - antes.y) * uy;
+      p.aberturas = p.aberturas.map((ab) => ({ ...ab, offsetMm: Math.round(ab.offsetMm - desloc) }));
+    }
+    p.comprimentoMm = Math.round(L);
+    p.aberturas = p.aberturas.filter((ab) => ab.offsetMm >= 0 && ab.offsetMm + ab.widthMm <= p.comprimentoMm);
+  };
+
+  saida.forEach((p, i) => {
+    for (const lado of ['a', 'b'] as const) {
+      if (usadas.has(`${i}${lado}`)) continue;
+      const E = p[lado];
+      if (!solta(i, E)) continue;
+      const ep = eixo(p);
+      // Parede de verdade antes do vão: um toco de canto esticado viraria "parede" que é só vão,
+      // ligando duas paredes paralelas num dente de fachada (medido: 4 casos assim na prefeitura).
+      if (ep.L < Math.max(VAO_NO_CANTO_MIN_MM, 3 * p.espessuraMm)) continue;
+      // Para FORA da parede, a partir da ponta.
+      const ux = lado === 'b' ? ep.ux : -ep.ux;
+      const uy = lado === 'b' ? ep.uy : -ep.uy;
+      let melhor: { j: number; ladoQ: 'a' | 'b'; C: Ponto; tc: number; largura: number } | null = null;
+      for (let j = 0; j < saida.length; j++) {
+        const q = saida[j];
+        if (j === i) continue;
+        const eq = eixo(q);
+        const seno = ux * eq.uy - uy * eq.ux;
+        if (Math.abs(seno) < 0.9) continue; // só canto (quase) reto
+        for (const ladoQ of ['a', 'b'] as const) {
+          if (usadas.has(`${j}${ladoQ}`)) continue;
+          const F = q[ladoQ];
+          const s = -(F.x - E.x) * uy + (F.y - E.y) * ux; // afastamento de F da reta da parede
+          if (Math.abs(Math.abs(s) - p.espessuraMm / 2) > NA_FACE_MM) continue;
+          if (!solta(j, F)) continue;
+          // Cruzamento do eixo de `q` com a reta de `p`, medido da ponta E.
+          const tc = ((q.a.x - E.x) * eq.uy - (q.a.y - E.y) * eq.ux) / seno;
+          const largura = tc - q.espessuraMm / 2 / Math.abs(seno);
+          if (largura < VAO_NO_CANTO_MIN_MM || largura > VAO_NO_CANTO_MAX_MM) continue;
+          // `q` não pode morar dentro da faixa de `p` (é ela que vai até o eixo, não o contrário).
+          const G = q[ladoQ === 'a' ? 'b' : 'a'];
+          const sG = -(G.x - E.x) * uy + (G.y - E.y) * ux;
+          if (Math.abs(sG) <= p.espessuraMm / 2 + 5 && Math.sign(sG) === Math.sign(s)) continue;
+          if (!melhor || largura < melhor.largura) melhor = { j, ladoQ, C: { x: E.x + ux * tc, y: E.y + uy * tc }, tc, largura };
+        }
+      }
+      if (!melhor) continue;
+      const achado = melhor;
+      // Nada atravessando o caminho da ponta até a face de `q` (o próprio vão).
+      const fimLivre = { x: E.x + ux * (melhor.largura - 1), y: E.y + uy * (melhor.largura - 1) };
+      const passos = Math.ceil(melhor.largura / 50);
+      const bloqueado = saida.some((o, k) => {
+        if (k === i || k === achado.j) return false;
+        for (let n = 1; n < passos; n++) {
+          const f = n / passos;
+          const pt = { x: E.x + (fimLivre.x - E.x) * f, y: E.y + (fimLivre.y - E.y) * f };
+          if (distSeg(pt, o.a, o.b) < o.espessuraMm / 2) return true;
+        }
+        return false;
+      });
+      if (bloqueado) continue;
+      const q = saida[melhor.j];
+      const Lantes = eixo(p).L;
+      moverPonta(p, lado, melhor.C);
+      const vao: AberturaLida = { kind: 'passage', offsetMm: 0, widthMm: Math.round(melhor.largura), heightMm: alturaMm, sillMm: 0 };
+      // Em `b`, o vão começa onde a parede acabava; em `a`, termina lá (a ponta andou `tc` para trás).
+      vao.offsetMm = lado === 'b' ? Math.round(Lantes) : Math.round(melhor.tc - melhor.largura);
+      p.aberturas = [...p.aberturas, vao].sort((x, y) => x.offsetMm - y.offsetMm);
+      moverPonta(q, melhor.ladoQ, melhor.C);
+      usadas.add(`${i}${lado}`);
+      usadas.add(`${melhor.j}${melhor.ladoQ}`);
+      resumo.vaos++;
+      resumo.pontasSoltas = Math.max(0, resumo.pontasSoltas - 2);
+    }
+  });
+  return saida.filter((p) => p.comprimentoMm > 0);
 }
 
 /**

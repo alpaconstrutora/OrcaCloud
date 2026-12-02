@@ -150,15 +150,14 @@ const ImovibPrecoDeVendaTab: React.FC<Props> = ({ study, math, onDataChanged }) 
                                 área privativa média {areaMedia.toLocaleString('pt-BR', { maximumFractionDigits: 2 })} m²
                             </span>
                         )}
-                    </div>
-                    <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
+                        {/* Na mesma linha dos campos (pedido de 02/12/2026). */}
                         {simplificado ? (
-                            <span className="text-sm text-slate-700 tabular-nums">
+                            <span className="text-sm text-slate-700 pb-2 tabular-nums">
                                 {unidades.toLocaleString('pt-BR')} × {brl2(precoGravado)} = <span className="font-semibold text-slate-900">{brl(math.vgvTotal)}</span>
                             </span>
                         ) : (
                             // §8: aviso só quando muda o cálculo — sem preço o motor segue o Completo.
-                            <span className="text-sm text-amber-700">Sem o preço médio, o VGV segue o Completo.</span>
+                            <span className="text-sm text-amber-700 pb-2">Sem o preço médio, o VGV segue o Completo.</span>
                         )}
                     </div>
                     {/* Permutadas não entram: a parte do terrenista sai das unidades à venda (motor). */}

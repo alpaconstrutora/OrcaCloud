@@ -375,3 +375,31 @@ renomeadas.dxf`) com os casos da lista na régua; 4 testes novos (falham no cód
 51 janelas; projeto antigo inalterado.
 
 - [x] 18 — feito (itens 3, 4, 5, 7 e a camada de correr); 1, 2 e 6 aguardam o usuário.
+
+## Item 19 — colunetes (02/12/2026)
+
+*Pedido do usuário:* "Itens 1 e 2 (colunetes): colunete da P54 e P53 nao estao conectados na parede; P51 e
+P19 com colunete com dimensões erradas. veja print do P19; P15, P59 e P41 nao foi gerado colunete; Item 6.
+Corrigindo a porta foi gerado sim" ("P" = "PT", os rótulos do editor).
+
+*Causas e decisões (`utils/dxfParaKernel.ts`):*
+- O colunete é um retângulo de 2 a 10 cm na camada de parede, entre a porta e a parede que passa — fino
+  demais para parear. A porta no canto (P2.40) esticava a parede da porta até a ponta da folha, e a ponta
+  ficava ali, solta, a 12,5–18 cm do eixo da perpendicular (PT54/53, PT15, PT59, PT41). → `colunetesNasPontas`:
+  ponta SOLTA com abertura ENCOSTADA nela e perpendicular passando à frente (até meia espessura + 20 cm)
+  vai ao eixo da perpendicular; o trecho a mais é o colunete.
+- PT51 e PT19: a porta ia da face de uma parede à outra e comia o colunete (74,6 e 85 cm em vez de 70 e 80).
+  → `aparadaNosColunetes`: a TAMPA do colunete (traço da camada de parede atravessando a espessura dentro
+  do vão, a até 15 cm de uma ponta) é onde a porta para — no buraco entre paredes e na porta no canto.
+- PT9: o colunete pareava de través num toco de 10 × 10 cm saindo 2,5 cm da face. → toco miúdo (≤ 25 cm
+  nas duas medidas), sem abertura, INTEIRO dentro do corpo de outra parede (até 3 cm além da face) sai; o
+  que passa da ponta da outra é batente de verdade e fica.
+- Item 6: resolvido pelo usuário no desenho.
+
+*Aprendizado salvo:* `__tests__/dxfColunete.test.ts` (4 testes; os da ponta e do buraco falham no código
+antigo) e os casos da lista na régua local do tipo v2.
+
+*Medido:* tipo v2 286 → 285 paredes, 7 pontas a menos soltas (16 → 9), 5 portas aparadas no colunete;
+prefeitura e projeto da empresa idênticos; tipo antigo com as mesmas correções.
+
+- [x] 19 — feito.

@@ -1,7 +1,7 @@
 import { describe, it, expect } from 'vitest';
 import { computeImovibMath, CAMPOS_DO_MOTOR } from '../utils/imovibMotor';
 import { calcularIndicadores } from '../utils/imovibIndicadores';
-import { formulasDoEstudo, ponteDoVgvAReceita, areaDaTorre, type BlocoDaFormula, type IdDaFormula } from '../utils/imovibFormulas';
+import { formulasDoEstudo, ponteDoVgvAReceita, areaDaTorre, GRUPOS_DAS_FORMULAS, INDICADORES_DO_CAIXA, type BlocoDaFormula, type IdDaFormula } from '../utils/imovibFormulas';
 import { GRUPOS_DO_FLUXO } from '../utils/imovibVisaoDoFluxo';
 import { ONDE_SE_EDITA } from '../constants/imovibNavegacao';
 import { ESTUDOS_DE_REGRESSAO, baseStudy } from './fixtures/imovibEstudos';
@@ -27,7 +27,7 @@ describe('as parcelas fecham com o valor do motor', () => {
             if (ind.margemLiquidaSobreVgv != null) expect(ind.margemLiquidaSobreVgv).toBeCloseTo(ind.lucroLiquido / math.vgvTotal, 10);
             if (ind.retornoSobreCapital != null) expect(ind.retornoSobreCapital).toBeCloseTo(ind.lucroLiquido / -math.maxExposure, 10);
             // Um bloco por indicador, na ordem da tela; cada um mostra o valor.
-            expect(blocos.map(b => b.id)).toEqual(['vgv', 'receitas', 'custo_obra', 'terreno', 'lucro', 'margem', 'fluxo', 'vpl', 'tir', 'payback', 'exposicao', 'retorno', 'multiplo']);
+            expect(blocos.map(b => b.id)).toEqual(['vgv', 'receitas', 'custo_obra', 'terreno', 'lucro', 'margem', 'retorno', 'fluxo', 'vpl', 'tir', 'payback', 'exposicao', 'multiplo']);
             for (const b of blocos) expect(b.valor, b.id).not.toBe('');
         });
     }
@@ -91,7 +91,7 @@ describe('grupos do fluxo abertos nas linhas (pedido de 02/12/2026)', () => {
     it('cada grupo lista as linhas com valor e a conta cita cada uma; as linhas fora são só as zeradas', () => {
         const s = ESTUDOS_DE_REGRESSAO.completo();
         const { math, blocos } = montar(s);
-        const termos = bloco(blocos, 'fluxo').termos;
+        const termos = bloco(blocos, 'lucro').termos;
         for (const g of GRUPOS_DO_FLUXO) {
             const t = termos.find(x => x.rotulo === g.rotulo)!;
             const comValor = g.linhas.filter(l => Math.abs(soma(math.monthlyFlows.map(f => f.linhas[l.chave]))) >= 0.5);
@@ -123,5 +123,25 @@ describe('do VGV à receita (pedido de 02/12/2026)', () => {
         const ponte = ponteDoVgvAReceita(s, computeImovibMath(s));
         expect(ponte.some(p => p.rotulo.startsWith('− Estoque não vendido'))).toBe(true);
         expect(ponte.some(p => p.rotulo.startsWith('− Distrato'))).toBe(false);
+    });
+});
+
+describe('sub-abas (pedido de 02/12/2026: a página única ficou longa)', () => {
+    it('cada bloco está em uma sub-aba só, na ordem da tela; os indicadores do caixa vêm depois do fluxo', () => {
+        const { blocos } = montar(baseStudy());
+        expect(GRUPOS_DAS_FORMULAS.flatMap(g => g.blocos)).toEqual(blocos.map(b => b.id));
+        const caixa = GRUPOS_DAS_FORMULAS.find(g => g.id === 'caixa')!.blocos;
+        expect(caixa[0]).toBe('fluxo');
+        expect(caixa.slice(1)).toEqual(INDICADORES_DO_CAIXA);
+    });
+
+    it('a abertura do fluxo por grupo aparece só no Lucro; o Fluxo leva a ela e ao mês a mês', () => {
+        const { blocos } = montar(ESTUDOS_DE_REGRESSAO.completo());
+        const comPartes = blocos.filter(b => b.termos.some(t => t.partes && t.partes.length > 0)).map(b => b.id);
+        expect(comPartes).toEqual(['lucro']);
+        const fluxo = bloco(blocos, 'fluxo').termos;
+        expect(fluxo.map(t => t.para ?? t.onde?.aba)).toEqual(['lucro', 'viability_dynamic']);
+        // Os indicadores do caixa não repetem o atalho para o fluxo (ele está logo acima).
+        for (const id of INDICADORES_DO_CAIXA) expect(bloco(blocos, id).termos.some(t => t.para === 'fluxo'), id).toBe(false);
     });
 });

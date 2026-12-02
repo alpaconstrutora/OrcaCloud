@@ -4,7 +4,7 @@
  * aba, exceção ao §18.1 — o valor segue editável também na tela de origem, que o "Editar em …" abre). Puro.
  *
  * Cada variável aparece numa fórmula só: a base comum de VPL, TIR, payback, exposição e múltiplo é o bloco "Fluxo do
- * acionista", e os outros blocos apontam para ele. Rótulo e unidade vêm do memorial (utils/imovibMemorial.ts); o
+ * acionista", logo acima deles na sub-aba Caixa. A abertura do fluxo por grupo e linha mora SÓ no Lucro líquido. Rótulo e unidade vêm do memorial (utils/imovibMemorial.ts); o
  * lugar, do mapa único ONDE_SE_EDITA (constants/imovibNavegacao.ts). Os números são do motor — o teste prova que as
  * parcelas fecham com o valor do indicador (__tests__/imovibFormulas.test.ts).
  */
@@ -18,6 +18,21 @@ import { ONDE_SE_EDITA } from '../constants/imovibNavegacao';
 
 export type IdDaFormula = 'vgv' | 'receitas' | 'custo_obra' | 'terreno' | 'lucro' | 'margem' | 'fluxo' | 'vpl' | 'tir' | 'payback' | 'exposicao' | 'retorno' | 'multiplo';
 export type LugarDoEstudo = { aba: ImovibAba; subAba?: ImovibSubAba };
+
+/**
+ * Sub-abas da aba Fórmulas (pedido de 02/12/2026: "a tela ficou longa" — 13 cartões, ~6 telas). Cada uma responde a
+ * uma pergunta; a ordem dos blocos de `formulasDoEstudo` segue esta. Em Caixa, os indicadores depois do fluxo vão
+ * num cartão só (`INDICADORES_DO_CAIXA`): são uma conta sobre o fluxo que está logo acima.
+ */
+export type GrupoDaFormula = 'receita' | 'custos' | 'resultado' | 'caixa';
+export const GRUPOS_DAS_FORMULAS: { id: GrupoDaFormula; rotulo: string; blocos: IdDaFormula[] }[] = [
+    { id: 'receita', rotulo: 'Receita', blocos: ['vgv', 'receitas'] },
+    { id: 'custos', rotulo: 'Custos', blocos: ['custo_obra', 'terreno'] },
+    { id: 'resultado', rotulo: 'Resultado', blocos: ['lucro', 'margem', 'retorno'] },
+    { id: 'caixa', rotulo: 'Caixa', blocos: ['fluxo', 'vpl', 'tir', 'payback', 'exposicao', 'multiplo'] },
+];
+export const INDICADORES_DO_CAIXA: IdDaFormula[] = ['vpl', 'tir', 'payback', 'exposicao', 'multiplo'];
+export const grupoDoBloco = (id: IdDaFormula): GrupoDaFormula => GRUPOS_DAS_FORMULAS.find(g => g.blocos.includes(id))!.id;
 
 /** Parcela que fecha a conta; `para` leva a outro bloco desta aba, `onde` a outra tela. */
 export interface TermoDaFormula {
@@ -264,7 +279,11 @@ export function formulasDoEstudo(study: ImovibStudy, math: ImovibMathResult, ind
     const fluxo: BlocoDaFormula = {
         id: 'fluxo', nome: 'Fluxo do acionista', valor: `${math.monthlyFlows.length} meses`,
         formula: 'Caixa do mês = receitas − deduções − custos + liberação da dívida − pagamento da dívida ± terceiros. Base do VPL, da TIR, do payback, da exposição e do múltiplo.',
-        termos: GRUPOS_DO_FLUXO.map(g => termoDoGrupo(math, g)),
+        // A abertura por grupo e linha está no Lucro líquido (antes saía repetida aqui — pedido de 02/12/2026).
+        termos: [
+            { rotulo: 'Soma de todos os meses = lucro líquido', valor: brl(lucro), para: 'lucro' },
+            { rotulo: 'Caixa mês a mês', valor: `${math.monthlyFlows.length} meses`, onde: { aba: 'viability_dynamic' } },
+        ],
         variaveis: [
             campo('construction_start_month'), campo('construction_duration_months'),
             campo('sales_start_month'), campo('sales_duration_months'),
@@ -277,28 +296,28 @@ export function formulasDoEstudo(study: ImovibStudy, math: ImovibMathResult, ind
     const vpl: BlocoDaFormula = {
         id: 'vpl', nome: 'VPL', valor: brl(math.vpl),
         formula: `Σ caixa do mês m ÷ (1 + ${n(tmaMensal, 4)}%)^m = ${brl(math.vpl)} (TMA de ${n(tma)}% a.a. = ${n(tmaMensal, 4)}% a.m.)`,
-        termos: [comFluxo],
+        termos: [],
         variaveis: [campo('discount_rate')],
     };
 
     const tir: BlocoDaFormula = {
         id: 'tir', nome: 'TIR', valor: pct(Number.isFinite(math.annualIrr) ? math.annualIrr : null, '% a.a.'),
         formula: 'A taxa mensal i que zera Σ caixa do mês m ÷ (1 + i)^m; ao ano: (1 + i)^12 − 1',
-        termos: [comFluxo, { rotulo: 'TMA (para comparar)', valor: `${n(tma)}% a.a.`, para: 'vpl' }],
+        termos: [{ rotulo: 'TMA (para comparar)', valor: `${n(tma)}% a.a.`, para: 'vpl' }],
         variaveis: [],
     };
 
     const payback: BlocoDaFormula = {
         id: 'payback', nome: 'Payback', valor: ind.semExposicao ? 'sem exposição' : ind.paybackSimplesMes == null ? 'não se paga' : mes(ind.paybackSimplesMes),
         formula: 'O primeiro mês em que o caixa acumulado fica ≥ 0 e não volta a ficar negativo',
-        termos: [comFluxo, { rotulo: 'Descontado à TMA', valor: mes(ind.paybackDescontadoMes) }],
+        termos: [{ rotulo: 'Descontado à TMA', valor: mes(ind.paybackDescontadoMes) }],
         variaveis: [],
     };
 
     const exposicaoBloco: BlocoDaFormula = {
         id: 'exposicao', nome: 'Exposição máxima de caixa', valor: brl(exposicao),
         formula: `O menor saldo do caixa acumulado = ${brl(-exposicao)}${ind.mesDaExposicaoMaxima ? `, no ${mes(ind.mesDaExposicaoMaxima)}` : ''}`,
-        termos: [comFluxo],
+        termos: [],
         variaveis: [],
     };
 
@@ -312,9 +331,10 @@ export function formulasDoEstudo(study: ImovibStudy, math: ImovibMathResult, ind
     const multiplo: BlocoDaFormula = {
         id: 'multiplo', nome: 'Múltiplo do capital', valor: ind.multiploDoCapital == null ? '—' : `${n(ind.multiploDoCapital)}×`,
         formula: `Σ dos meses com caixa positivo ÷ Σ dos meses com caixa negativo = ${brl(entradas)} ÷ ${brl(saidas)}`,
-        termos: [comFluxo],
+        termos: [],
         variaveis: [],
     };
 
-    return [vgv, receitas, custoObra, terreno, lucroBloco, margem, fluxo, vpl, tir, payback, exposicaoBloco, retorno, multiplo];
+    // Na ordem das sub-abas (GRUPOS_DAS_FORMULAS).
+    return [vgv, receitas, custoObra, terreno, lucroBloco, margem, retorno, fluxo, vpl, tir, payback, exposicaoBloco, multiplo];
 }

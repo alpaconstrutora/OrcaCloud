@@ -580,14 +580,60 @@ const TOCO_GIRADO_ATE_MM = 1500;
 const TOCO_CURTO_MM = 400;
 
 function desvirarTocos<T extends ParedeDoDxf>(paredes: readonly T[]): T[] {
+  /** A peça pode estar girada? (mais larga que comprida, ou curta nas duas medidas) — e como fica desvirada. */
+  const girada = (p: T): { p: T; maisLargoQueComprido: boolean } | null => {
+    const L = Math.hypot(p.b.x - p.a.x, p.b.y - p.a.y);
+    if (!(L > 0)) return null;
+    const maisLargoQueComprido = L < p.espessuraMm - 20;
+    // BATENTE CURTO (02/12/2026): 50 mm de uma parede de 150 é lido deitado (150 × 50) — mais
+    // comprido que largo, então só "mais largo que comprido" não o via.
+    if (!maisLargoQueComprido && Math.max(L, p.espessuraMm) > TOCO_CURTO_MM) return null;
+    const c = { x: (p.a.x + p.b.x) / 2, y: (p.a.y + p.b.y) / 2 };
+    const nx = -(p.b.y - p.a.y) / L;
+    const ny = (p.b.x - p.a.x) / L;
+    const meio = p.espessuraMm / 2;
+    return {
+      maisLargoQueComprido,
+      p: {
+        ...p,
+        a: { x: Math.round(c.x - nx * meio), y: Math.round(c.y - ny * meio) },
+        b: { x: Math.round(c.x + nx * meio), y: Math.round(c.y + ny * meio) },
+        espessuraMm: Math.round(L),
+        comprimentoMm: Math.round(p.espessuraMm),
+      },
+    };
+  };
+  // A espessura desvirada tem de ser de PAREDE deste desenho: a de alguma peça comprida (≥ 1 m). Sem
+  // isso, dois traços de 400 × 100 a uma porta um do outro (shaft, pilar) viravam "paredes" de 400
+  // de espessura, um apoiando o outro (medido no tipo e na prefeitura, 02/12/2026).
+  const espessurasDeParede = paredes.filter((p) => Math.hypot(p.b.x - p.a.x, p.b.y - p.a.y) >= 1000).map((p) => p.espessuraMm);
+  const giradas = paredes.map((p) => {
+    const g = girada(p);
+    return g && espessurasDeParede.some((e) => Math.abs(e - g.p.espessuraMm) <= 5) ? g : null;
+  });
   /**
-   * Há parede de espessura `esp` na reta (centro `c`, direção `d`) de uma peça de meio comprimento
-   * `meio`? 'em_cima' = já existe peça cobrindo o centro; 'perto' = começa a até uma porta da ponta.
+   * Há parede de espessura `esp` na reta da peça `q` (centro, direção, meio comprimento)? 'em_cima' =
+   * já existe peça cobrindo o centro; 'perto' = começa a até uma porta da ponta. Vale como vizinha a
+   * peça LIDA e também a DESVIRADA de outro toco: os dois batentes de uma porta num trecho curto de
+   * parede (banheiro entre duas paredes, prancha do tipo) saem os dois girados, e cada um só tem o
+   * outro como evidência (02/12/2026).
    */
-  const apoio = (self: T, c: Ponto, dx: number, dy: number, esp: number, meio: number): 'em_cima' | 'perto' | null => {
+  const apoio = (i: number, q: T): 'em_cima' | 'perto' | null => {
+    const Lq = Math.hypot(q.b.x - q.a.x, q.b.y - q.a.y);
+    const dx = (q.b.x - q.a.x) / Lq;
+    const dy = (q.b.y - q.a.y) / Lq;
+    const c = { x: (q.a.x + q.b.x) / 2, y: (q.a.y + q.b.y) / 2 };
+    const meio = Lq / 2;
     let perto = false;
-    for (const o of paredes) {
-      if (o === self || Math.abs(o.espessuraMm - esp) > 5) continue;
+    const vizinhas: T[] = [];
+    paredes.forEach((o, j) => {
+      if (j === i) return;
+      vizinhas.push(o);
+      const g = giradas[j];
+      if (g) vizinhas.push(g.p);
+    });
+    for (const o of vizinhas) {
+      if (Math.abs(o.espessuraMm - q.espessuraMm) > 5) continue;
       const Lo = Math.hypot(o.b.x - o.a.x, o.b.y - o.a.y);
       if (!(Lo > 0)) continue;
       const ox = (o.b.x - o.a.x) / Lo;
@@ -603,30 +649,13 @@ function desvirarTocos<T extends ParedeDoDxf>(paredes: readonly T[]): T[] {
     }
     return perto ? 'perto' : null;
   };
-  return paredes.map((p) => {
-    const L = Math.hypot(p.b.x - p.a.x, p.b.y - p.a.y);
-    if (!(L > 0)) return p;
-    const maisLargoQueComprido = L < p.espessuraMm - 20;
-    // BATENTE CURTO (02/12/2026): 50 mm de uma parede de 150 é lido deitado (150 × 50) — mais
-    // comprido que largo, então a regra de cima não o via. Curto nas duas medidas, desvira só se a
-    // leitura girada tem vizinho e a lida não tem.
-    const curto = Math.max(L, p.espessuraMm) <= TOCO_CURTO_MM;
-    if (!maisLargoQueComprido && !curto) return p;
-    const ux = (p.b.x - p.a.x) / L;
-    const uy = (p.b.y - p.a.y) / L;
-    const c = { x: (p.a.x + p.b.x) / 2, y: (p.a.y + p.b.y) / 2 };
-    const nx = -uy;
-    const ny = ux;
-    const meio = p.espessuraMm / 2;
-    if (apoio(p, c, nx, ny, L, meio) !== 'perto') return p;
-    if (!maisLargoQueComprido && apoio(p, c, ux, uy, p.espessuraMm, L / 2) !== null) return p;
-    return {
-      ...p,
-      a: { x: Math.round(c.x - nx * meio), y: Math.round(c.y - ny * meio) },
-      b: { x: Math.round(c.x + nx * meio), y: Math.round(c.y + ny * meio) },
-      espessuraMm: Math.round(L),
-      comprimentoMm: Math.round(p.espessuraMm),
-    };
+  return paredes.map((p, i) => {
+    const g = giradas[i];
+    if (!g) return p;
+    if (apoio(i, g.p) !== 'perto') return p;
+    // Curto nas duas medidas: desvira só se a leitura girada tem vizinho e a lida NÃO tem.
+    if (!g.maisLargoQueComprido && apoio(i, p) !== null) return p;
+    return g.p;
   });
 }
 

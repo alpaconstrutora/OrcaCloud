@@ -225,3 +225,24 @@ uma parede de 2,225 m com as duas portas; prefeitura +5 janelas laterais de dent
 símbolo); projeto antigo idêntico (339 paredes, 34 portas, 42 janelas, 80 vãos).
 
 - [x] 12 — feito.
+
+## Item 14 — os dois batentes girados de uma porta num trecho curto (02/12/2026)
+
+Pedido (validação na tela, tipo regerado — 176 paredes, 18 guarda-corpos = a simulação): "guarda corpos
+aparecem / ainda alguns casos de portas junto aos pilaretes para corrigir" (print: porta de banheiro).
+
+*Causa:* a porta fica num trecho curto de parede entre duas paredes paralelas; o desenho só tem os dois
+batentes, e os DOIS saem girados — cada um só teria o outro como evidência, e o item 11/12 só aceitava
+parede LIDA na reta.
+
+*Decisão:* a leitura desvirada de outro toco também vale como vizinha. ⚠️ Medido na primeira versão: dois
+traços de 400 × 100 a uma porta um do outro (shaft/pilar) viraram "paredes" de 400 de espessura, um
+apoiando o outro — por isso a espessura desvirada tem de ser a de alguma parede comprida (≥ 1 m) do
+desenho.
+
+*Pronto quando:* tipo portas 46 → 47, pontas soltas 20 → 14 (o banheiro do print: trecho de 150 com
+porta de 700 entre as duas paredes); prefeitura o mesmo caso (+1 vão de 700), pontas soltas 132 → 124;
+projeto antigo: portas/janelas iguais, 1 vão a mais no CORTE (elevação desenhada na camada PAREDE).
+Plantas reais (régua do item 13) verdes.
+
+- [x] 14 — feito.

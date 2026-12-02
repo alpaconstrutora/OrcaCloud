@@ -659,6 +659,133 @@ function desvirarTocos<T extends ParedeDoDxf>(paredes: readonly T[]): T[] {
   });
 }
 
+/**
+ * FAIXA COLADA (02/12/2026). Um par de linhas a 5 cm, na camada de parede, encostado na FACE de uma
+ * parede mais grossa — revestimento, soleira, o detalhe da face — pareia como "parede" de 50 mm ao longo
+ * dela. Na prancha do tipo, uma dessas (6,2 m no corredor) recebeu as duas portas de corredor, deitadas,
+ * e uma "janela" de 3,85 m entre elas. Sai a peça fina (< 100 mm) cuja face coincide (±5 mm) com a face
+ * de uma parede paralela mais grossa ao longo de pelo menos metade do comprimento.
+ */
+function descartarFaixasColadas<T extends ParedeDoDxf>(paredes: readonly T[]): T[] {
+  return paredes.filter((p) => {
+    if (p.espessuraMm >= 100) return true;
+    const L = Math.hypot(p.b.x - p.a.x, p.b.y - p.a.y);
+    if (!(L > 0)) return true;
+    const ux = (p.b.x - p.a.x) / L;
+    const uy = (p.b.y - p.a.y) / L;
+    return !paredes.some((o) => {
+      if (o === p || o.espessuraMm < p.espessuraMm + 20) return false;
+      const Lo = Math.hypot(o.b.x - o.a.x, o.b.y - o.a.y);
+      if (!(Lo > 0)) return false;
+      const ox = (o.b.x - o.a.x) / Lo;
+      const oy = (o.b.y - o.a.y) / Lo;
+      if (Math.abs(ux * ox + uy * oy) < 0.999) return false;
+      const dist = Math.abs((p.a.x - o.a.x) * -oy + (p.a.y - o.a.y) * ox);
+      if (Math.abs(dist - (o.espessuraMm + p.espessuraMm) / 2) > 5) return false;
+      const t = (q: Ponto) => (q.x - o.a.x) * ox + (q.y - o.a.y) * oy;
+      const t0 = Math.min(t(p.a), t(p.b));
+      const t1 = Math.max(t(p.a), t(p.b));
+      return Math.min(t1, Lo) - Math.max(t0, 0) >= 0.5 * L;
+    });
+  });
+}
+
+/**
+ * PORTA DE CORREDOR (02/12/2026). A folha FECHADA atravessa o corredor de uma parede à outra, e não há
+ * parede nenhuma no plano dela — o desenho só tem o arco (e a folha aberta, deitada ao longo do
+ * corredor). Sem hospedeira, o arco sobrava; pior, na prancha do tipo ele caía numa faixa de 50 mm ao
+ * longo do corredor e a porta saía deitada.
+ *
+ * Para cada arco de um quarto de volta que não virou porta: uma das pontas é a folha fechada. Na reta
+ * dobradiça → ponta, atrás da dobradiça e além da ponta, a até `FOLGA_DOBRADICA_MM` da face, há duas
+ * paredes paralelas entre si e perpendiculares à folha. Nasce a parede de eixo a eixo entre elas,
+ * com a espessura da mais fina, e a porta no lugar da folha.
+ */
+function portasEntreParedes(
+  paredes: ParedeComAberturas[],
+  arcos: ArcoDePorta[],
+  alturaPorta: number,
+  resumo: Pick<ResumoDeEsquadrias, 'portas'>,
+): ParedeComAberturas[] {
+  const saida = [...paredes];
+  for (const arco of arcos) {
+    if (arco.usado || arco.varredura > 120) continue;
+    type Achado = { A: ParedeComAberturas; B: ParedeComAberturas; pA: Ponto; pB: Ponto; d: Ponto; folga: number };
+    let melhor: Achado | null = null;
+    /** A parede perpendicular que a reta (c, d) cruza mais perto, para trás (sinal −1) ou para frente (+1). */
+    const cruza = (d: Ponto, sinal: 1 | -1): { w: ParedeComAberturas; p: Ponto; folga: number } | null => {
+        let achado: { w: ParedeComAberturas; p: Ponto; folga: number } | null = null;
+        for (const w of saida) {
+          const Lw = Math.hypot(w.b.x - w.a.x, w.b.y - w.a.y);
+          if (!(Lw > 0)) continue;
+          const wx = (w.b.x - w.a.x) / Lw;
+          const wy = (w.b.y - w.a.y) / Lw;
+          if (Math.abs(wx * d.x + wy * d.y) > 0.1) continue;
+          const seno = d.x * wy - d.y * wx;
+          // Onde a reta da folha corta o eixo de `w`, medido da dobradiça ao longo de d.
+          const s = ((w.a.x - arco.c.x) * wy - (w.a.y - arco.c.y) * wx) / seno;
+          const p = { x: arco.c.x + d.x * s, y: arco.c.y + d.y * s };
+          const tw = (p.x - w.a.x) * wx + (p.y - w.a.y) * wy;
+          if (tw < -w.espessuraMm / 2 || tw > Lw + w.espessuraMm / 2) continue;
+          // Distância da dobradiça (para trás) ou da ponta (para frente) até a FACE de `w`.
+          const folga = sinal < 0 ? -s - w.espessuraMm / 2 : s - arco.raio - w.espessuraMm / 2;
+          if (folga < -5 || folga > FOLGA_DOBRADICA_MM) continue;
+          if (!achado || folga < achado.folga) achado = { w, p, folga };
+        }
+        return achado;
+    };
+    for (const E of arco.pontas) {
+      const d0 = { x: (E.x - arco.c.x) / arco.raio, y: (E.y - arco.c.y) / arco.raio };
+      const tras0 = cruza(d0, -1);
+      if (!tras0) continue;
+      // A folha desenhada sai com o ângulo do arco (88°, 92°…): a parede da porta segue a PERPENDICULAR
+      // exata da parede de trás, senão nasce torta (33 mm em 1,3 m, medido).
+      const LA = Math.hypot(tras0.w.b.x - tras0.w.a.x, tras0.w.b.y - tras0.w.a.y);
+      const perp = { x: -(tras0.w.b.y - tras0.w.a.y) / LA, y: (tras0.w.b.x - tras0.w.a.x) / LA };
+      const d = perp.x * d0.x + perp.y * d0.y >= 0 ? perp : { x: -perp.x, y: -perp.y };
+      const tras = cruza(d, -1);
+      const frente = cruza(d, 1);
+      if (!tras || !frente || tras.w === frente.w) continue;
+      const folga = tras.folga + frente.folga;
+      if (!melhor || folga < melhor.folga) melhor = { A: tras.w, B: frente.w, pA: tras.p, pB: frente.p, d, folga };
+    }
+    if (!melhor) continue;
+    const L = Math.hypot(melhor.pB.x - melhor.pA.x, melhor.pB.y - melhor.pA.y);
+    // ⚠️ Já existe parede nesse plano (contínua, sem vão desenhado): é o "arco sem vão" da P2.40 — o arco
+    // não cria o vão. Criar outra aqui duplicava a parede (medido na prancha do tipo).
+    const espessura = Math.min(melhor.A.espessuraMm, melhor.B.espessuraMm);
+    const jaTemParede = saida.some((w) => {
+      const Lw = Math.hypot(w.b.x - w.a.x, w.b.y - w.a.y);
+      if (!(Lw > 0)) return false;
+      const wx = (w.b.x - w.a.x) / Lw;
+      const wy = (w.b.y - w.a.y) / Lw;
+      if (Math.abs(wx * melhor!.d.x + wy * melhor!.d.y) < 0.99) return false;
+      if (Math.abs((melhor!.pA.x - w.a.x) * -wy + (melhor!.pA.y - w.a.y) * wx) > (w.espessuraMm + espessura) / 2) return false;
+      const t = (q: Ponto) => (q.x - w.a.x) * wx + (q.y - w.a.y) * wy;
+      const t0 = Math.min(t(melhor!.pA), t(melhor!.pB));
+      const t1 = Math.max(t(melhor!.pA), t(melhor!.pB));
+      return Math.min(t1, Lw) - Math.max(t0, 0) > 0.3 * L;
+    });
+    if (jaTemParede) continue;
+    const offsetMm = Math.round(Math.hypot(arco.c.x - melhor.pA.x, arco.c.y - melhor.pA.y));
+    const widthMm = Math.min(Math.round(arco.raio), Math.round(L) - offsetMm);
+    if (widthMm < 400) continue;
+    const n = { x: -melhor.d.y, y: melhor.d.x };
+    const abreParaONegativo = (arco.meio.x - arco.c.x) * n.x + (arco.meio.y - arco.c.y) * n.y < 0;
+    arco.usado = true;
+    resumo.portas++;
+    saida.push({
+      ...melhor.A,
+      a: { x: Math.round(melhor.pA.x), y: Math.round(melhor.pA.y) },
+      b: { x: Math.round(melhor.pB.x), y: Math.round(melhor.pB.y) },
+      espessuraMm: espessura,
+      comprimentoMm: Math.round(L),
+      aberturas: [{ kind: 'door', offsetMm, widthMm, heightMm: alturaPorta, sillMm: 0, hingeAtStart: true, swingReversed: abreParaONegativo }],
+    });
+  }
+  return saida;
+}
+
 export function aberturasDoDxf(
   paredes: readonly ParedeDoDxf[],
   leitura: { segmentos: readonly SegmentoDxf[]; arcos: readonly ArcoDxf[] },
@@ -685,7 +812,7 @@ export function aberturasDoDxf(
     return { kind: 'window', offsetMm: 0, widthMm: 0, heightMm: Math.max(1, Math.min(hip.janelaAlturaMm, alturaDaParedeMm - sill)), sillMm: sill };
   };
 
-  const comAberturas: ParedeComAberturas[] = desvirarTocos(paredes).map((p) => ({ ...p, aberturas: [] }));
+  const comAberturas: ParedeComAberturas[] = descartarFaixasColadas(desvirarTocos(paredes)).map((p) => ({ ...p, aberturas: [] }));
 
   const emendadas = emendarColineares(comAberturas, {
     vaoMinMm: hip.vaoMinMm,
@@ -1058,7 +1185,8 @@ export function aberturasDoDxf(
   }
 
   const limpas = emendadas.filter((p) => !tocos.has(p));
-  return { paredes: vaosNoCanto(acabarJuncoes(limpas, resumo), alturaDaParedeMm, resumo), resumo };
+  const acabadas = vaosNoCanto(acabarJuncoes(limpas, resumo), alturaDaParedeMm, resumo);
+  return { paredes: portasEntreParedes(acabadas, arcos, alturaPorta, resumo), resumo };
 }
 // ── VÃO NO CANTO SEM ARCO (02/12/2026) ───────────────────────────────────────
 //

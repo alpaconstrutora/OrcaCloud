@@ -262,3 +262,27 @@ projeto antigo: portas/janelas iguais, 1 vão a mais no CORTE (elevação desenh
 Plantas reais (régua do item 13) verdes.
 
 - [x] 14 — feito.
+
+## Item 15 — portas de corredor e a faixa de 50 mm (02/12/2026)
+
+Pedido (print do tipo, corredor PT39 · J68 · VL6 · PT40): "1. Porta gerada no sentido errado. 2. no
+lugar de duas portas parece ter sido criado uma janela".
+
+*Causa:* um par de linhas a 50 mm na camada de parede, colado na face da parede do corredor (revestimento),
+virou "parede" de 50 mm com 6,2 m; os arcos das duas portas de corredor caíram nela — porta deitada ao
+longo do corredor — e o buraco entre elas virou "janela" de 3,85 m. No desenho, a folha FECHADA atravessa
+o corredor (a desenhada é a aberta, deitada) e não há parede nenhuma no plano dela.
+
+*Decisão:* (1) `descartarFaixasColadas`: peça < 100 mm com a face coincidindo (±5 mm) com a de parede
+paralela mais grossa, em ≥ metade do comprimento, sai; (2) `portasEntreParedes`: arco de um quarto que
+não virou porta, com parede perpendicular atrás da dobradiça e à frente da ponta (até 150 mm das faces)
+→ parede de eixo a eixo, perpendicular exata à de trás (a folha desenhada sai a 88°/92° — a primeira
+versão nasceu torta, 33 mm em 1,3 m), com a espessura da mais fina e a porta no lugar da folha. Não cria
+onde já existe parede no plano (arco sobre parede contínua continua "sem vão" — a primeira versão
+duplicou uma parede).
+
+*Pronto quando:* tipo as 4 portas de corredor (as 2 do print e o par da outra ala), a faixa e a "janela"
+somem; prefeitura a mesma faixa com a "janela" de 3,85 m some; projeto antigo 7 vãos a menos, todos de
+faixas de 70 mm na fachada em ELEVAÇÃO. Régua das plantas reais atualizada no mesmo PR.
+
+- [x] 15 — feito.

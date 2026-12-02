@@ -6,6 +6,7 @@ import { useToast } from '../hooks/useToast';
 import { useImovibEdicao } from '../hooks/useImovibEdicao';
 import type { ImovibMathResult } from '../hooks/useImovibMath';
 import { vgvSimplificadoAtivo } from '../utils/imovibMotor';
+import { situacaoDoPrecoDaTorre } from '../utils/imovibFormulas';
 import type { ImovibBlock, ImovibStudy, ImovibStudyUpdate } from '../types';
 
 /**
@@ -171,14 +172,7 @@ const ImovibPrecoDeVendaTab: React.FC<Props> = ({ study, math, onDataChanged }) 
                     <fieldset disabled={!pode} title={!pode ? motivo : undefined} className="imovib-ro min-w-0 border-0 p-0 m-0 divide-y divide-gray-100 border-y border-gray-100">
                         {blocos.map(block => {
                             const v = math.vgvPorBloco[block.id];
-                            // Unidades do espelho à venda sem preço: o motor as avalia por área × preço/m² da torre.
-                            const semPreco = v?.fonte === 'espelho'
-                                ? (study.unit_instances ?? []).filter(i => i.block_id === block.id && !i.fora_do_vgv && i.status !== 'PERMUTADO' && !((i.price ?? 0) > 0)).length
-                                : 0;
-                            const quandoConta = v?.fonte === 'preco_m2' ? 'Entra no VGV: área privativa vendável × preço/m²'
-                                : v?.fonte === 'preco_medio' ? 'Fora do cálculo: no Simplificado o VGV é unidades × preço médio'
-                                    : semPreco > 0 ? `VGV pelo espelho; o preço/m² vale para ${semPreco === 1 ? 'a unidade' : `as ${semPreco} unidades`} sem preço`
-                                        : 'VGV pelo espelho: todas as unidades têm preço, o preço/m² fica fora do cálculo';
+                            const { texto: quandoConta, conta } = situacaoDoPrecoDaTorre(study, math, block.id);
                             return (
                                 <div key={block.id} className="flex flex-wrap items-center gap-x-4 gap-y-2 py-2.5">
                                     <span className="text-sm font-medium text-slate-700 min-w-[120px]">{block.name}</span>
@@ -190,7 +184,7 @@ const ImovibPrecoDeVendaTab: React.FC<Props> = ({ study, math, onDataChanged }) 
                                             onBlur={() => void gravarPrecoDaTorre(block)} className={CAMPO} />
                                         <span className="text-slate-500">/m²</span>
                                     </label>
-                                    <span className={`text-sm ${semPreco > 0 || v?.fonte === 'preco_m2' ? 'text-slate-700' : 'text-slate-600'}`}>{quandoConta}</span>
+                                    <span className={`text-sm ${conta ? 'text-slate-700' : 'text-slate-600'}`}>{quandoConta}</span>
                                     <span className="ml-auto text-sm text-slate-700">VGV da torre <span className="font-semibold text-slate-900 tabular-nums">{v && v.vgv > 0 ? brl(v.vgv) : '—'}</span></span>
                                 </div>
                             );

@@ -14,6 +14,7 @@ import type { ImovibStudy, ImovibRisk, ImovibLandChecklistItem } from '../types'
 import type { ImovibAba, ImovibAviso, ImovibMathResult, ImovibSubAba } from './imovibMotor';
 import { IMOVIB_DEFAULTS } from '../constants/imovibDefaults';
 import { LIMITES_DA_AUDITORIA as L } from '../constants/imovibAuditoria';
+import { ONDE_SE_EDITA } from '../constants/imovibNavegacao';
 import { riscoQueTrava, riscoEmAberto, nivelDoRiscoDoEstudo, rotuloDaSituacao } from '../constants/imovibRiscos';
 import { calcularIndicadores } from './imovibIndicadores';
 import { criteriosDoParecer } from './imovibParecer';
@@ -165,17 +166,10 @@ const TITULO_DO_AVISO: Record<ImovibAviso['codigo'], string> = {
  * Premissas que pesam no resultado e quase nunca são as do padrão: cada uma vira um achado próprio
  * quando ainda está no padrão. As demais entram numa linha só ("N premissas no padrão").
  */
-const PREMISSAS_CHAVE: Partial<Record<keyof ImovibStudy, { aba: ImovibAba; subAba?: ImovibSubAba }>> = {
-    land_cost: { aba: 'premises', subAba: 'terreno' },
-    sales_start_month: { aba: 'premises', subAba: 'cronograma' },
-    sales_duration_months: { aba: 'premises', subAba: 'cronograma' },
-    construction_start_month: { aba: 'premises', subAba: 'cronograma' },
-    construction_duration_months: { aba: 'premises', subAba: 'cronograma' },
-    revenue_handover_percent: { aba: 'receitas', subAba: 'curva' },
-    discount_rate: { aba: 'viability_dynamic' },
-    inflation_rate: { aba: 'viability_dynamic' },
-    tax_regime: { aba: 'capex', subAba: 'impostos' },
-};
+const PREMISSAS_CHAVE: ReadonlySet<keyof ImovibStudy> = new Set<keyof ImovibStudy>([
+    'land_cost', 'sales_start_month', 'sales_duration_months', 'construction_start_month', 'construction_duration_months',
+    'revenue_handover_percent', 'discount_rate', 'inflation_rate', 'tax_regime',
+]);
 
 const pct = (x: number, casas = 1) => `${x.toLocaleString('pt-BR', { maximumFractionDigits: casas })}%`;
 const brl = (x: number) => x.toLocaleString('pt-BR', { style: 'currency', currency: 'BRL', maximumFractionDigits: 0 });
@@ -203,7 +197,8 @@ export function auditarEstudo(d: DadosDaAuditoria): AchadoDaAuditoria[] {
     const outrasNoPadrao: string[] = [];
     for (const l of memorial) {
         if (!l.ehPadrao) continue;
-        const onde = PREMISSAS_CHAVE[l.campo];
+        // O lugar vem do mapa único (constants/imovibNavegacao.ts), o mesmo da aba Fórmulas.
+        const onde = PREMISSAS_CHAVE.has(l.campo) ? ONDE_SE_EDITA[l.campo] : undefined;
         if (onde) {
             add({
                 codigo: 'premissa_no_padrao', chave: String(l.campo), tipo: 'falta', gravidade: 'atencao',

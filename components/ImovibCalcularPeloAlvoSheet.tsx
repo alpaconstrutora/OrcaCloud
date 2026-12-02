@@ -1,9 +1,10 @@
-import React, { useEffect, useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { ArrowRight, Calculator, Loader2 } from 'lucide-react';
 import { Sheet, SheetHeader, SheetTitle, SheetDescription, SheetPanel } from './ui/sheet';
 import type { ImovibStudy } from '../types';
 import type { IrParaImovib } from '../hooks/useImovibMath';
 import { rotuloDoLugar } from '../constants/imovibNavegacao';
+import type { AlvoDoAchado } from '../utils/imovibAuditoria';
 import {
     INDICADORES_DO_ALVO, sugestoesParaAlvo, valorAtualDoIndicador,
     type IndicadoresDoAlvo, type IndicadorAlvo, type ReferenciasDoAlvo, type SugestaoDoAlvo,
@@ -54,16 +55,24 @@ interface Props {
     study: ImovibStudy;
     referencias?: ReferenciasDoAlvo;
     onIrPara?: IrParaImovib;
+    /** Abre já com este indicador e valor (atalho de um critério da Auditoria); sem ele, TIR com o valor de hoje. */
+    inicial?: AlvoDoAchado;
 }
 
-const ImovibCalcularPeloAlvoSheet: React.FC<Props> = ({ open, onClose, study, referencias, onIrPara }) => {
-    const [indicador, setIndicador] = useState<IndicadorAlvo>('tir');
+const ImovibCalcularPeloAlvoSheet: React.FC<Props> = ({ open, onClose, study, referencias, onIrPara, inicial }) => {
+    const [indicador, setIndicador] = useState<IndicadorAlvo>(inicial?.indicador ?? 'tir');
     const hoje = useMemo(() => (open ? valorAtualDoIndicador(study, indicador) : null), [open, study, indicador]);
     const [alvo, setAlvo] = useState('');
     const [linhas, setLinhas] = useState<{ indicador: IndicadorAlvo; alvo: number; sugestoes: SugestaoDoAlvo[] } | null>(null);
     const [calculando, setCalculando] = useState(false);
     // Trocar o indicador (ou o estudo mudar) recomeça do valor de hoje e limpa o resultado anterior.
-    useEffect(() => { setAlvo(valorInicial(hoje, indicador)); setLinhas(null); }, [hoje]); // eslint-disable-line react-hooks/exhaustive-deps
+    // Só a 1ª vez, se veio de um critério da Auditoria, abre com o mínimo exigido em vez do valor de hoje.
+    const usarInicial = useRef(!!inicial);
+    useEffect(() => {
+        const valor = usarInicial.current && inicial ? inicial.valor : hoje;
+        usarInicial.current = false;
+        setAlvo(valorInicial(valor, indicador)); setLinhas(null);
+    }, [hoje]); // eslint-disable-line react-hooks/exhaustive-deps
 
     const def = INDICADORES_DO_ALVO.find(i => i.id === indicador)!;
     const alvoNum = Number(alvo.replace(/\./g, '').replace(',', '.'));

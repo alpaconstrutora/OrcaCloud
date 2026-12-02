@@ -907,6 +907,43 @@ export function aberturasDoDxf(
         ];
       }
 
+      // VÁRIAS PORTAS NO MESMO BURACO (02/12/2026): duas portas de larguras diferentes lado a lado, com
+      // um pilarete entre elas que não virou peça — 800 + 700 num buraco de 1,85 m na prancha do tipo.
+      // Nenhum arco tem a largura do buraco nem a metade dela; sem isto o buraco caía nos traços das
+      // folhas e virava "janela". Cada arco com a dobradiça e a folha fechada na reta do buraco vira a
+      // sua porta, no lugar da folha; vale quando as folhas cobrem a maior parte do buraco.
+      {
+        const folhas = arcos
+          .filter((a) => !a.usado && a.varredura <= 120 && a.raio < v.larguraMm)
+          .map((a) => {
+            const c = local(a.c);
+            if (Math.abs(c.n) > meia || c.t < -meia || c.t > v.larguraMm + meia) return null;
+            const fechada = a.pontas.map(local).find((q) => Math.abs(q.n) <= meia + 50 && q.t >= -meia && q.t <= v.larguraMm + meia);
+            if (!fechada) return null;
+            // A folha mede o RAIO a partir da dobradiça; a ponta do arco só diz para que lado ela fecha.
+            const paraFrente = c.t <= fechada.t;
+            const ini = paraFrente ? c.t : c.t - a.raio;
+            return { a, t0: Math.max(0, ini), t1: Math.min(v.larguraMm, ini + a.raio), hingeAtStart: paraFrente };
+          })
+          .filter((f): f is NonNullable<typeof f> => !!f)
+          .sort((x, y) => x.t0 - y.t0);
+        const separadas = folhas.every((f, i) => i === 0 || f.t0 >= folhas[i - 1].t1 - 50);
+        const cobertura = folhas.reduce((s, f) => s + (f.t1 - f.t0), 0);
+        if (folhas.length >= 2 && separadas && cobertura >= 0.7 * v.larguraMm) {
+          for (const f of folhas) f.a.usado = true;
+          resumo.portas += folhas.length;
+          return folhas.map((f) => ({
+            kind: 'door' as const,
+            offsetMm: Math.round(f.t0),
+            widthMm: Math.round(f.t1 - f.t0),
+            heightMm: alturaPorta,
+            sillMm: 0,
+            hingeAtStart: f.hingeAtStart,
+            swingReversed: local(f.a.meio).n < 0,
+          }));
+        }
+      }
+
       // ── Símbolo dentro do buraco: traços paralelos (janela) ou nome de bloco ──
       let paralelos = 0;
       let coberto = 0;
@@ -1185,7 +1222,7 @@ export function aberturasDoDxf(
   }
 
   const limpas = emendadas.filter((p) => !tocos.has(p));
-  const acabadas = vaosNoCanto(acabarJuncoes(limpas, resumo), alturaDaParedeMm, resumo);
+  const acabadas = vaosNoCanto(acabarJuncoes(limpas, resumo), alturaDaParedeMm, resumo, { tracos, janela });
   return { paredes: portasEntreParedes(acabadas, arcos, alturaPorta, resumo), resumo };
 }
 // ── VÃO NO CANTO SEM ARCO (02/12/2026) ───────────────────────────────────────
@@ -1201,12 +1238,21 @@ export function aberturasDoDxf(
 // Fecha o canto no cruzamento dos eixos e deixa vão livre no buraco.
 const VAO_NO_CANTO_MIN_MM = 400;
 const VAO_NO_CANTO_MAX_MM = 1500;
+/** Janela até a parede que passa: até a largura de uma esquadria de varanda (2,98 m na prancha do tipo). */
+const JANELA_ATE_A_PAREDE_MAX_MM = 3000;
 const NA_FACE_MM = 25;
 
 export function vaosNoCanto(
   paredes: ParedeComAberturas[],
   alturaMm: number,
-  resumo: Pick<ResumoDeEsquadrias, 'vaos' | 'pontasSoltas'>,
+  resumo: Pick<ResumoDeEsquadrias, 'vaos' | 'pontasSoltas' | 'janelas'>,
+  /**
+   * JANELA ATÉ A PAREDE QUE PASSA (02/12/2026): os traços de símbolo (camadas que não são de parede) e
+   * a janela de hipótese. Com eles, a ponta solta que aponta para o CORPO de uma perpendicular (um T, a
+   * outra parede não termina ali) fecha com janela quando o buraco está coberto por símbolo — a
+   * esquadria de correr desenhada em linha dupla dentro da parede, na prancha do tipo.
+   */
+  simbolo?: { tracos: readonly TracoMm[]; janela: () => AberturaLida },
 ): ParedeComAberturas[] {
   const saida = paredes.map((p) => ({ ...p, a: { ...p.a }, b: { ...p.b }, aberturas: p.aberturas.map((ab) => ({ ...ab })) }));
   const eixo = (p: ParedeComAberturas) => {
@@ -1247,7 +1293,7 @@ export function vaosNoCanto(
       // Para FORA da parede, a partir da ponta.
       const ux = lado === 'b' ? ep.ux : -ep.ux;
       const uy = lado === 'b' ? ep.uy : -ep.uy;
-      let melhor: { j: number; ladoQ: 'a' | 'b'; C: Ponto; tc: number; largura: number } | null = null;
+      let melhor: { j: number; ladoQ: 'a' | 'b' | null; C: Ponto; tc: number; largura: number } | null = null;
       for (let j = 0; j < saida.length; j++) {
         const q = saida[j];
         if (j === i) continue;
@@ -1271,6 +1317,48 @@ export function vaosNoCanto(
           if (!melhor || largura < melhor.largura) melhor = { j, ladoQ, C: { x: E.x + ux * tc, y: E.y + uy * tc }, tc, largura };
         }
       }
+      // Sem a outra ponta na face: a perpendicular que PASSA à frente (o corpo dela), com o buraco coberto
+      // de símbolo — dois ou mais traços paralelos dentro da faixa da parede, em ≥ 60% do buraco.
+      if (!melhor && simbolo) {
+        for (let j = 0; j < saida.length; j++) {
+          const q = saida[j];
+          if (j === i) continue;
+          const eq = eixo(q);
+          const seno = ux * eq.uy - uy * eq.ux;
+          if (Math.abs(seno) < 0.9) continue;
+          const tc = ((q.a.x - E.x) * eq.uy - (q.a.y - E.y) * eq.ux) / seno;
+          const largura = tc - q.espessuraMm / 2 / Math.abs(seno);
+          if (largura < VAO_NO_CANTO_MIN_MM || largura > JANELA_ATE_A_PAREDE_MAX_MM) continue;
+          const C = { x: E.x + ux * tc, y: E.y + uy * tc };
+          const tq = (C.x - q.a.x) * eq.ux + (C.y - q.a.y) * eq.uy;
+          if (tq < -q.espessuraMm / 2 || tq > eq.L + q.espessuraMm / 2) continue;
+          if (melhor && largura >= melhor.largura) continue;
+          const faixa = p.espessuraMm / 2 + 50;
+          const intervalos: [number, number][] = [];
+          for (const s of simbolo.tracos) {
+            if (Math.abs(s.ux * ux + s.uy * uy) < 0.99985) continue;
+            const n = (q2: Ponto) => -(q2.x - E.x) * uy + (q2.y - E.y) * ux;
+            if (Math.abs(n(s.a)) > faixa || Math.abs(n(s.b)) > faixa) continue;
+            const tt = (q2: Ponto) => (q2.x - E.x) * ux + (q2.y - E.y) * uy;
+            const t0 = Math.max(0, Math.min(tt(s.a), tt(s.b)));
+            const t1 = Math.min(largura, Math.max(tt(s.a), tt(s.b)));
+            if (t1 - t0 >= 50) intervalos.push([t0, t1]);
+          }
+          if (intervalos.length < 2) continue;
+          intervalos.sort((x, y) => x[0] - y[0]);
+          let coberto = 0;
+          let [ini, fim] = intervalos[0];
+          for (const [x0, x1] of intervalos.slice(1)) {
+            if (x0 > fim) {
+              coberto += fim - ini;
+              [ini, fim] = [x0, x1];
+            } else fim = Math.max(fim, x1);
+          }
+          coberto += fim - ini;
+          if (coberto < 0.6 * largura) continue;
+          melhor = { j, ladoQ: null, C, tc, largura };
+        }
+      }
       if (!melhor) continue;
       const achado = melhor;
       // Nada atravessando o caminho da ponta até a face de `q` (o próprio vão).
@@ -1289,12 +1377,20 @@ export function vaosNoCanto(
       const q = saida[melhor.j];
       const Lantes = eixo(p).L;
       moverPonta(p, lado, melhor.C);
-      const vao: AberturaLida = { kind: 'passage', offsetMm: 0, widthMm: Math.round(melhor.largura), heightMm: alturaMm, sillMm: 0 };
+      const vao: AberturaLida = melhor.ladoQ === null && simbolo
+        ? { ...simbolo.janela(), widthMm: Math.round(melhor.largura) }
+        : { kind: 'passage', offsetMm: 0, widthMm: Math.round(melhor.largura), heightMm: alturaMm, sillMm: 0 };
       // Em `b`, o vão começa onde a parede acabava; em `a`, termina lá (a ponta andou `tc` para trás).
       vao.offsetMm = lado === 'b' ? Math.round(Lantes) : Math.round(melhor.tc - melhor.largura);
       p.aberturas = [...p.aberturas, vao].sort((x, y) => x.offsetMm - y.offsetMm);
-      moverPonta(q, melhor.ladoQ, melhor.C);
       usadas.add(`${i}${lado}`);
+      if (melhor.ladoQ === null) {
+        // A perpendicular passa: ela não se move; só esta ponta deixa de estar solta.
+        resumo.janelas++;
+        resumo.pontasSoltas = Math.max(0, resumo.pontasSoltas - 1);
+        continue;
+      }
+      moverPonta(q, melhor.ladoQ, melhor.C);
       usadas.add(`${melhor.j}${melhor.ladoQ}`);
       resumo.vaos++;
       resumo.pontasSoltas = Math.max(0, resumo.pontasSoltas - 2);

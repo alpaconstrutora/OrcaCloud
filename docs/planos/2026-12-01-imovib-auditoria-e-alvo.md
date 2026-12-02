@@ -49,6 +49,9 @@ Sessão 3bc02eac · 01/12/2026. Plano aprovado no plan mode no mesmo dia.
 | VPL | Σ caixa descontado à TMA | sim | todas, inclusive prazos e % na entrega das chaves |
 | TIR | taxa com VPL = 0 — "TIR ≥ x" ⇔ "VPL à taxa x ≥ 0" | sim | as do VPL |
 | Payback | 1º mês com acumulado ≥ 0 (inteiro, degraus) | sim | % na entrega, sinal/obra, prazos |
+| Exposição máxima | o fundo do caixa acumulado (teto: quanto menor, melhor) | sim | % na entrega, financiamento à produção, prazos, custo |
+| Retorno sobre o capital | lucro ÷ exposição máxima | sim | todas — preço e custo no lucro; recebimento e financiamento na exposição |
+| Múltiplo do capital | entradas ÷ saídas de caixa | sim | todas |
 
 TIR = TMA é o mesmo que VPL = 0 (já existe em Pontos de equilíbrio). Alvo de TIR sai barato: VPL = 0 com a taxa de
 desconto = alvo, sem calcular TIR a cada tentativa. A TMA não é alavanca (baixar a régua não melhora o projeto).
@@ -156,3 +159,17 @@ resposta: entendida e ainda não feita (era a Entrega 3, depois da Auditoria por
    (snapshot da versão 8, harness): TIR 12% → preço +10,2% ou custo de obra −11,6% ou prazo de vendas +18 meses
    (vende o estoque que a curva deixava); terreno, prazo da obra, % nas chaves e juros não chegam na faixa.
    Payback no mês 30 → preço +6% ou custo −6,8%. Tempo: 168–296 ms para as 7 alavancas da TIR.
+
+### Depois da Entrega 3 — atalho na Auditoria (#908) e mais três indicadores (02/12)
+
+- **#908:** botão "Calcular pelo alvo" no topo da aba Auditoria; critério não atendido abre o painel já no indicador e
+  com o mínimo exigido.
+- **Pedido do usuário (02/12): "implemente esse indicador" (exposição máxima) e avaliar os que faltam.** Entraram os
+  três cartões do Resumo que o painel não perseguia: **exposição máxima de caixa** (teto — o critério do parecer
+  agora tem atalho), **retorno sobre o capital** e **múltiplo do capital** (estes dois só como coluna quando são o
+  alvo). Alavanca nova **financiamento à produção** (`funding_debt_percent`, teto 80% da obra) — a que mais mexe na
+  exposição. **Alavanca inerte some** (juros sem financiamento, payback parado num degrau): a linha só diria
+  "não chega lá".
+- **Ficaram de fora, de propósito:** payback descontado e TIR modificada (variações do payback e da TIR, que já são
+  alvo); margem sobre o custo (anda junto com a margem sobre o VGV); mês da exposição máxima (consequência, não meta);
+  terreno/VGV e obra/VGV (são premissas, não resultado).

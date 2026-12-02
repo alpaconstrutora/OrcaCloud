@@ -12,6 +12,10 @@
  *   - "TIR ≥ x" ⇔ "VPL descontado a x ≥ 0" (a TMA só entra no desconto do VPL — imovibMotor): o alvo de TIR se
  *     resolve pelo VPL com `discount_rate = x`, sem calcular a TIR a cada tentativa (cara).
  *   - A TMA não é alavanca: baixar a régua não melhora o projeto.
+ *   - Exposição máxima, retorno sobre o capital (lucro ÷ exposição) e múltiplo (entradas ÷ saídas) dependem de
+ *     QUANTO o caixa afunda: recebimento na obra, prazos e financiamento à produção pesam tanto quanto preço e custo.
+ *   - Alavanca que não mexe no indicador neste estudo (juros sem financiamento, payback parado num degrau) não
+ *     aparece: a linha só diria "não chega lá".
  *
  * "Chegar ao alvo" = ficar no lado bom da fronteira: indicador ≥ alvo (payback: mês ≤ alvo). A busca varre a faixa
  * da alavanca (IMOVIB_FAIXA_DAS_VARIAVEIS, a do teste de estresse) e refina a troca de sinal mais perto de zero —
@@ -25,10 +29,10 @@ import { calcularIndicadores } from './imovibIndicadores';
 import { IMOVIB_DEFAULTS, IMOVIB_FAIXA_DAS_VARIAVEIS } from '../constants/imovibDefaults';
 import { LIMITES_DA_AUDITORIA } from '../constants/imovibAuditoria';
 
-export type IndicadorAlvo = 'vgv' | 'vpl' | 'tir' | 'margem' | 'lucro' | 'payback';
+export type IndicadorAlvo = 'vgv' | 'vpl' | 'tir' | 'margem' | 'lucro' | 'payback' | 'exposicao' | 'retorno_capital' | 'multiplo';
 
 /** As alavancas que a pessoa controla. Índice da obra e distrato ficam fora: são mercado, não decisão. */
-export type Alavanca = Extract<VariavelDoEstudo, 'preco' | 'custo_obra' | 'terreno' | 'velocidade_vendas' | 'prazo_obra' | 'juros_financiamento'> | 'entrega_chaves';
+export type Alavanca = Extract<VariavelDoEstudo, 'preco' | 'custo_obra' | 'terreno' | 'velocidade_vendas' | 'prazo_obra' | 'juros_financiamento'> | 'entrega_chaves' | 'financiamento';
 
 export const INDICADORES_DO_ALVO: { id: IndicadorAlvo; rotulo: string; unidade: string }[] = [
     { id: 'tir', rotulo: 'TIR', unidade: '% a.a.' },
@@ -37,9 +41,15 @@ export const INDICADORES_DO_ALVO: { id: IndicadorAlvo; rotulo: string; unidade: 
     { id: 'lucro', rotulo: 'Lucro líquido', unidade: 'R$' },
     { id: 'vgv', rotulo: 'VGV', unidade: 'R$' },
     { id: 'payback', rotulo: 'Payback', unidade: 'mês' },
+    { id: 'exposicao', rotulo: 'Exposição máxima de caixa', unidade: 'R$' },
+    { id: 'retorno_capital', rotulo: 'Retorno sobre o capital', unidade: '%' },
+    { id: 'multiplo', rotulo: 'Múltiplo do capital', unidade: '×' },
 ];
 
-/** Os seis indicadores do Resumo depois de uma mudança. */
+/** Quanto menor, melhor: o alvo é um teto ("no máximo"), não um piso. */
+export const ALVO_E_TETO: ReadonlySet<IndicadorAlvo> = new Set<IndicadorAlvo>(['payback', 'exposicao']);
+
+/** Os indicadores do Resumo depois de uma mudança. */
 export interface IndicadoresDoAlvo {
     vgv: number;
     vpl: number;
@@ -50,6 +60,12 @@ export interface IndicadoresDoAlvo {
     lucro: number;
     /** Mês; null = não se paga no prazo; 0 = o caixa nunca fica negativo. */
     payback: number | null;
+    /** R$ que o caixa acumulado chega a ficar negativo (positivo; 0 = nunca fica). */
+    exposicao: number;
+    /** Lucro ÷ exposição máxima, %; null = sem exposição. */
+    retornoCapital: number | null;
+    /** Entradas ÷ saídas de caixa (×); null = sem saídas. */
+    multiplo: number | null;
 }
 
 export interface SugestaoDoAlvo {
@@ -103,6 +119,16 @@ export function aplicarEntregaDasChaves(study: ImovibStudy, delta: number): { st
     return { study: { ...study, revenue_handover_percent: chaves + d, revenue_construction_percent: mensais - d }, options: {} };
 }
 
+/**
+ * Financiamento à produção, % do custo de obra (`funding_debt_percent`; vazio = o "% Financiado" antigo — a mesma
+ * leitura do motor). Teto de 80%: o plano empresário raramente passa disso.
+ */
+const TETO_DO_FINANCIAMENTO_PCT = 80;
+const financiamentoAtual = (s: ImovibStudy) => num(s.funding_debt_percent, num(s.financing_percent, D.financing_percent));
+export function aplicarFinanciamento(study: ImovibStudy, delta: number): { study: ImovibStudy; options: ImovibMathOptions } {
+    return { study: { ...study, funding_debt_percent: Math.max(0, financiamentoAtual(study) + delta) }, options: {} };
+}
+
 const ALAVANCAS: Record<Alavanca, DefinicaoDaAlavanca> = {
     preco: { inteira: false, faixa: () => F.preco, aplicar: pela('preco'), onde: { aba: 'capex', subAba: 'obra' }, unidade: '%' },
     custo_obra: { inteira: false, faixa: () => F.custo_obra, aplicar: pela('custo_obra'), onde: { aba: 'capex', subAba: 'obra' }, unidade: '%' },
@@ -124,6 +150,10 @@ const ALAVANCAS: Record<Alavanca, DefinicaoDaAlavanca> = {
         inteira: false, aplicar: aplicarEntregaDasChaves, onde: { aba: 'receitas', subAba: 'curva' }, unidade: 'p.p.',
         faixa: s => ({ min: -num(s.revenue_handover_percent, D.revenue_handover_percent), max: num(s.revenue_construction_percent, D.revenue_construction_percent) }),
     },
+    financiamento: {
+        inteira: false, aplicar: aplicarFinanciamento, onde: { aba: 'capital', subAba: 'financiamento' }, unidade: 'p.p.',
+        faixa: s => ({ min: -financiamentoAtual(s), max: Math.max(0, TETO_DO_FINANCIAMENTO_PCT - financiamentoAtual(s)) }),
+    },
 };
 
 export const ROTULO_DA_ALAVANCA: Record<Alavanca, string> = {
@@ -134,16 +164,24 @@ export const ROTULO_DA_ALAVANCA: Record<Alavanca, string> = {
     prazo_obra: ROTULO_DA_VARIAVEL.prazo_obra,
     juros_financiamento: ROTULO_DA_VARIAVEL.juros_financiamento,
     entrega_chaves: '% recebido na entrega das chaves',
+    financiamento: 'Financiamento à produção (% da obra)',
 };
 
-/** Quais alavancas mexem em cada indicador (VGV só pelo preço; o financiamento não muda VGV nem prazo). */
+/**
+ * Quais alavancas mexem em cada indicador (VGV só pelo preço). Lucro e margem são nominais: prazo e recebimento
+ * ficam fora; o financiamento entra pelos juros que custa.
+ */
+const TODAS: Alavanca[] = ['preco', 'custo_obra', 'terreno', 'velocidade_vendas', 'prazo_obra', 'entrega_chaves', 'financiamento', 'juros_financiamento'];
 const ALAVANCAS_DO_INDICADOR: Record<IndicadorAlvo, Alavanca[]> = {
     vgv: ['preco'],
-    vpl: ['preco', 'custo_obra', 'terreno', 'velocidade_vendas', 'prazo_obra', 'entrega_chaves', 'juros_financiamento'],
-    tir: ['preco', 'custo_obra', 'terreno', 'velocidade_vendas', 'prazo_obra', 'entrega_chaves', 'juros_financiamento'],
-    margem: ['preco', 'custo_obra', 'terreno', 'juros_financiamento'],
-    lucro: ['preco', 'custo_obra', 'terreno', 'juros_financiamento'],
-    payback: ['preco', 'custo_obra', 'terreno', 'velocidade_vendas', 'prazo_obra', 'entrega_chaves', 'juros_financiamento'],
+    vpl: TODAS,
+    tir: TODAS,
+    margem: ['preco', 'custo_obra', 'terreno', 'financiamento', 'juros_financiamento'],
+    lucro: ['preco', 'custo_obra', 'terreno', 'financiamento', 'juros_financiamento'],
+    payback: TODAS,
+    exposicao: TODAS,
+    retorno_capital: TODAS,
+    multiplo: TODAS,
 };
 
 const tmaDe = (s: ImovibStudy) => num(s.discount_rate, D.discount_rate);
@@ -153,17 +191,23 @@ const paybackDe = (r: ImovibMathResult, tma: number): number | null => {
     return ind.semExposicao ? 0 : ind.paybackSimplesMes;
 };
 
-/** Os seis indicadores do Resumo para um estudo (com a TIR — uma conta cara, só para mostrar). */
+const exposicaoDe = (r: ImovibMathResult) => Math.max(0, -r.maxExposure);
+
+/** Os indicadores do Resumo para um estudo (com a TIR — uma conta cara, só para mostrar). */
 export function indicadoresDoAlvo(study: ImovibStudy, options: ImovibMathOptions = {}): IndicadoresDoAlvo {
     const r = computeImovibMath(study, options);
     const lucro = lucroDe(r);
+    const ind = calcularIndicadores(r, tmaDe(study));
     return {
         vgv: r.vgvTotal,
         vpl: r.vpl,
         tir: Number.isFinite(r.annualIrr) ? r.annualIrr : null,
         margem: r.vgvTotal > 0 ? (lucro / r.vgvTotal) * 100 : null,
         lucro,
-        payback: paybackDe(r, tmaDe(study)),
+        payback: ind.semExposicao ? 0 : ind.paybackSimplesMes,
+        exposicao: exposicaoDe(r),
+        retornoCapital: ind.retornoSobreCapital == null ? null : ind.retornoSobreCapital * 100,
+        multiplo: ind.multiploDoCapital,
     };
 }
 
@@ -182,6 +226,13 @@ function folga(indicador: IndicadorAlvo, alvo: number, study: ImovibStudy, optio
         case 'payback': {
             const p = paybackDe(r, tmaDe(study));
             return p == null ? -Infinity : alvo - p;
+        }
+        case 'exposicao': return alvo - exposicaoDe(r);
+        // Sem exposição (o caixa nunca fica negativo) o retorno é ilimitado: bom se houver lucro.
+        case 'retorno_capital': return r.maxExposure < 0 ? (lucroDe(r) / -r.maxExposure) * 100 - alvo : lucroDe(r) >= 0 ? Infinity : -Infinity;
+        case 'multiplo': {
+            const m = calcularIndicadores(r, tmaDe(study)).multiploDoCapital;
+            return m != null ? m - alvo : lucroDe(r) > 0 ? Infinity : -Infinity;
         }
     }
 }
@@ -203,7 +254,7 @@ function fronteira(g: (d: number) => number, ruim: number, bom: number, inteira:
  * bom, é a maior piora que ele aguenta antes de sair (a fronteira mais perto de zero, nos dois sentidos).
  * null = nenhum ponto da faixa chega; `melhor` = o ponto da faixa que mais se aproxima.
  */
-export function resolverAlavanca(study: ImovibStudy, indicador: IndicadorAlvo, alvo: number, alavanca: Alavanca): { delta: number | null; melhor: number } {
+export function resolverAlavanca(study: ImovibStudy, indicador: IndicadorAlvo, alvo: number, alavanca: Alavanca): { delta: number | null; melhor: number; inerte: boolean } {
     const def = ALAVANCAS[alavanca];
     const { min, max } = def.faixa(study);
     const g = (d: number) => { const x = def.aplicar(study, d); return folga(indicador, alvo, x.study, x.options); };
@@ -214,6 +265,8 @@ export function resolverAlavanca(study: ImovibStudy, indicador: IndicadorAlvo, a
     pontos.add(max);
     const xs = [...pontos].filter(d => d >= min - 1e-9 && d <= max + 1e-9).sort((a, b) => a - b);
     const ys = xs.map(g);
+    // A alavanca não mexe no indicador em nenhum ponto da faixa (juros sem financiamento, faixa vazia).
+    const inerte = ys.every(y => y === ys[0] || Math.abs(y - ys[0]) <= 1e-9 * Math.max(1, Math.abs(ys[0])));
 
     let melhorDelta: number | null = null;
     for (let i = 0; i < xs.length - 1; i++) {
@@ -232,7 +285,7 @@ export function resolverAlavanca(study: ImovibStudy, indicador: IndicadorAlvo, a
         ? xs.map(d => { const x = def.aplicar(study, d); const t = computeImovibMath(x.study, x.options).annualIrr; return Number.isFinite(t) ? t : -Infinity; })
         : ys;
     const iMelhor = notas.reduce((m, y, i) => (y > notas[m] || (y === notas[m] && Math.abs(xs[i]) < Math.abs(xs[m])) ? i : m), 0);
-    return { delta: melhorDelta, melhor: xs[iMelhor] };
+    return { delta: melhorDelta, melhor: xs[iMelhor], inerte };
 }
 
 const brl = (x: number) => x.toLocaleString('pt-BR', { style: 'currency', currency: 'BRL', maximumFractionDigits: 0 });
@@ -263,6 +316,10 @@ function antesEDepois(alavanca: Alavanca, study: ImovibStudy, base: ImovibMathRe
         case 'velocidade_vendas': { const m = num(study.sales_duration_months, D.sales_duration_months); return { antes: `${m} meses`, depois: `${Math.max(1, Math.round(m + d))} meses` }; }
         case 'prazo_obra': { const m = num(study.construction_duration_months, D.construction_duration_months); return { antes: `${m} meses`, depois: `${Math.max(1, Math.round(m + d))} meses` }; }
         case 'juros_financiamento': { const j = num(study.financing_rate_annual, D.financing_rate_annual); return { antes: `${n1(j)}% a.a.`, depois: `${n1(j + d)}% a.a.` }; }
+        case 'financiamento': {
+            const f = financiamentoAtual(study);
+            return { antes: `${n1(f)}% da obra`, depois: `${n1(Math.max(0, f + d))}% da obra` };
+        }
         case 'entrega_chaves': {
             const x = aplicarEntregaDasChaves(study, d).study;
             return {
@@ -300,14 +357,15 @@ function alertaDe(alavanca: Alavanca, d: number, base: ImovibMathResult, study: 
  */
 export function sugestoesParaAlvo(study: ImovibStudy, indicador: IndicadorAlvo, alvo: number, ref: ReferenciasDoAlvo = {}): SugestaoDoAlvo[] {
     const base = computeImovibMath(study, { semTir: true });
-    const linhas = ALAVANCAS_DO_INDICADOR[indicador].map((alavanca): SugestaoDoAlvo => {
+    const linhas = ALAVANCAS_DO_INDICADOR[indicador].flatMap((alavanca): SugestaoDoAlvo[] => {
         const def = ALAVANCAS[alavanca];
-        const { delta, melhor } = resolverAlavanca(study, indicador, alvo, alavanca);
+        const { delta, melhor, inerte } = resolverAlavanca(study, indicador, alvo, alavanca);
+        if (inerte) return [];
         const d = delta ?? melhor;
         const x = def.aplicar(study, d);
         const { min, max } = def.faixa(study);
         const { antes, depois } = antesEDepois(alavanca, study, base, d);
-        return {
+        return [{
             alavanca,
             rotulo: ROTULO_DA_ALAVANCA[alavanca],
             delta,
@@ -320,7 +378,7 @@ export function sugestoesParaAlvo(study: ImovibStudy, indicador: IndicadorAlvo, 
             alerta: delta == null || textoDaMudanca(alavanca, delta) === 'Nenhuma' ? null : alertaDe(alavanca, delta, base, study, ref),
             esforco: delta == null ? Infinity : max > min ? Math.abs(delta) / (max - min) : 0,
             onde: def.onde,
-        };
+        }];
     });
     return linhas.sort((a, b) => a.esforco - b.esforco);
 }
@@ -328,5 +386,9 @@ export function sugestoesParaAlvo(study: ImovibStudy, indicador: IndicadorAlvo, 
 /** O valor de hoje do indicador (ponto de partida do campo do alvo). */
 export function valorAtualDoIndicador(study: ImovibStudy, indicador: IndicadorAlvo): number | null {
     const i = indicadoresDoAlvo(study);
-    return indicador === 'vgv' ? i.vgv : indicador === 'vpl' ? i.vpl : indicador === 'tir' ? i.tir : indicador === 'margem' ? i.margem : indicador === 'lucro' ? i.lucro : i.payback;
+    const valor: Record<IndicadorAlvo, number | null> = {
+        vgv: i.vgv, vpl: i.vpl, tir: i.tir, margem: i.margem, lucro: i.lucro, payback: i.payback,
+        exposicao: i.exposicao, retorno_capital: i.retornoCapital, multiplo: i.multiplo,
+    };
+    return valor[indicador];
 }

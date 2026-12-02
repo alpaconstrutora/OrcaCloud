@@ -89,3 +89,19 @@ describe('Calcular pelo alvo aberto por um critério da Auditoria', () => {
         expect(campoDoValor().value).toBe('15');
     });
 });
+
+describe('Calcular pelo alvo — exposição máxima', () => {
+    it('aceita o valor com o sinal do Resumo e diz "ficar em no máximo"', async () => {
+        const s = estudo();
+        const { user } = tela(s);
+        await user.selectOptions(screen.getByLabelText('Indicador'), 'exposicao');
+        const hoje = indicadoresDoAlvo(s).exposicao;
+        await user.clear(campoDoValor());
+        await user.type(campoDoValor(), `-${Math.round(hoje * 0.9)}`);
+        await user.click(botao());
+        expect(await screen.findByText(/a exposição máxima de caixa ficar em no máximo/)).toBeTruthy();
+        const tabela = screen.getByRole('table');
+        expect(within(tabela).getByText('Exposição')).toBeTruthy();
+        expect(within(tabela).queryByText('Múltiplo')).toBeNull();
+    });
+});

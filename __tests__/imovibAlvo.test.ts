@@ -3,7 +3,7 @@ import { computeImovibMath } from '../utils/imovibMotor';
 import { aplicarVariacao } from '../utils/imovibVariacoes';
 import { precoMinimo, custoMaximoDeObra } from '../utils/imovibEquilibrio';
 import {
-    aplicarEntregaDasChaves, indicadoresDoAlvo, resolverAlavanca, sugestoesParaAlvo, valorAtualDoIndicador,
+    aplicarEntregaDasChaves, aplicarFinanciamento, indicadoresDoAlvo, resolverAlavanca, sugestoesParaAlvo, valorAtualDoIndicador,
     type Alavanca, type IndicadorAlvo,
 } from '../utils/imovibAlvo';
 import { baseStudy } from './fixtures/imovibEstudos';
@@ -11,7 +11,7 @@ import { baseStudy } from './fixtures/imovibEstudos';
 /** Calcular pelo alvo (plano docs/planos/2026-12-01-imovib-auditoria-e-alvo.md, Entrega 3). */
 
 const aplicar = (s: any, alavanca: Alavanca, d: number) =>
-    alavanca === 'entrega_chaves' ? aplicarEntregaDasChaves(s, d) : aplicarVariacao(s, alavanca, d);
+    alavanca === 'entrega_chaves' ? aplicarEntregaDasChaves(s, d) : alavanca === 'financiamento' ? aplicarFinanciamento(s, d) : aplicarVariacao(s, alavanca, d);
 
 const atinge = (indicador: IndicadorAlvo, alvo: number, s: any, alavanca: Alavanca, d: number) => {
     const x = aplicar(s, alavanca, d);
@@ -23,6 +23,9 @@ const atinge = (indicador: IndicadorAlvo, alvo: number, s: any, alavanca: Alavan
         case 'lucro': return i.lucro >= alvo - 1;
         case 'vgv': return i.vgv >= alvo - 1;
         case 'payback': return i.payback != null && i.payback <= alvo;
+        case 'exposicao': return i.exposicao <= alvo + 1;
+        case 'retorno_capital': return i.retornoCapital == null || i.retornoCapital >= alvo - 0.001;
+        case 'multiplo': return i.multiplo == null || i.multiplo >= alvo - 1e-4;
     }
 };
 
@@ -35,6 +38,9 @@ describe('a solução, aplicada e recalculada, chega ao alvo', () => {
         ['margem', (atual.margem ?? 0) + 3, ['preco', 'custo_obra', 'terreno']],
         ['lucro', atual.lucro + 1_000_000, ['preco', 'custo_obra']],
         ['vgv', atual.vgv * 1.1, ['preco']],
+        ['exposicao', atual.exposicao * 0.8, ['entrega_chaves', 'financiamento', 'custo_obra']],
+        ['retorno_capital', (atual.retornoCapital ?? 0) + 5, ['preco', 'financiamento']],
+        ['multiplo', (atual.multiplo ?? 1) + 0.05, ['preco', 'custo_obra']],
     ];
     for (const [indicador, alvo, alavancas] of casos) {
         for (const alavanca of alavancas) {
@@ -126,5 +132,35 @@ describe('alavancas e limites', () => {
         const t0 = performance.now();
         sugestoesParaAlvo(baseStudy(), 'tir', 20);
         expect(performance.now() - t0).toBeLessThan(3000);
+    });
+});
+
+describe('exposição, retorno sobre o capital e múltiplo', () => {
+    it('os valores de hoje batem com os cartões do Resumo (calcularIndicadores)', () => {
+        const s = baseStudy();
+        const r = computeImovibMath(s);
+        const i = indicadoresDoAlvo(s);
+        expect(i.exposicao).toBeCloseTo(Math.max(0, -r.maxExposure), 2);
+        expect(valorAtualDoIndicador(s, 'exposicao')).toBe(i.exposicao);
+        expect(i.retornoCapital).toBeCloseTo((i.lucro / i.exposicao) * 100, 6);
+    });
+
+    it('mais financiamento à produção reduz a exposição', () => {
+        const s = baseStudy();
+        const antes = indicadoresDoAlvo(s).exposicao;
+        const x = aplicarFinanciamento(s, 50);
+        expect(x.study.funding_debt_percent).toBe(50);
+        expect(indicadoresDoAlvo(x.study, x.options).exposicao).toBeLessThan(antes);
+    });
+});
+
+describe('alavanca que não mexe no indicador não aparece', () => {
+    it('juros sem financiamento somem; com financiamento, aparecem', () => {
+        const semDivida = baseStudy();
+        const vpl = indicadoresDoAlvo(semDivida).vpl;
+        expect(sugestoesParaAlvo(semDivida, 'vpl', vpl + 1_000_000).map(l => l.alavanca)).not.toContain('juros_financiamento');
+        const comDivida = baseStudy({ funding_debt_percent: 60, financing_rate_annual: 14 });
+        const vpl2 = indicadoresDoAlvo(comDivida).vpl;
+        expect(sugestoesParaAlvo(comDivida, 'vpl', vpl2 + 1_000_000).map(l => l.alavanca)).toContain('juros_financiamento');
     });
 });

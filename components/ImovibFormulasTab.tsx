@@ -1,13 +1,17 @@
-import React, { useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
 import { ArrowRight } from 'lucide-react';
 import ImovibInputRow from './ImovibInputRow';
 import MoneyCentsInput from './ui/MoneyCentsInput';
+import { TabsBar, type TabsBarItem } from './ui/TabsBar';
 import { imovibService } from '../services/imovibService';
 import { useToast } from '../hooks/useToast';
 import { useImovibEdicao } from '../hooks/useImovibEdicao';
 import { useImovibMath, type IrParaImovib } from '../hooks/useImovibMath';
 import { calcularIndicadores } from '../utils/imovibIndicadores';
-import { formulasDoEstudo, type BlocoDaFormula, type IdDaFormula, type LugarDoEstudo, type VariavelDaFormula } from '../utils/imovibFormulas';
+import {
+    formulasDoEstudo, grupoDoBloco, GRUPOS_DAS_FORMULAS, INDICADORES_DO_CAIXA,
+    type BlocoDaFormula, type GrupoDaFormula, type IdDaFormula, type LugarDoEstudo, type VariavelDaFormula,
+} from '../utils/imovibFormulas';
 import { rotuloDoLugar } from '../constants/imovibNavegacao';
 import { IMOVIB_DEFAULTS } from '../constants/imovibDefaults';
 import type { ImovibStudy, ImovibStudyUpdate } from '../types';
@@ -17,7 +21,12 @@ import type { ImovibStudy, ImovibStudyUpdate } from '../types';
  * as variáveis. DECISÃO DO USUÁRIO: as variáveis se editam AQUI (grava no estudo e tudo recalcula) — exceção
  * consciente ao §18.1 (uma operação, um lugar): o mesmo valor segue editável na tela de origem, que o "Editar em …"
  * abre. Catálogo puro em utils/imovibFormulas.ts.
+ *
+ * Sub-abas Receita · Custos · Resultado · Caixa (pedido de 02/12/2026: a página única tinha ~6 telas). A linha de
+ * indicadores no topo é o índice: clicar abre a sub-aba do bloco e rola até ele — os "Ver a conta" também.
  */
+
+const SUB_ABAS: TabsBarItem<GrupoDaFormula>[] = GRUPOS_DAS_FORMULAS.map(g => ({ id: g.id, label: g.rotulo }));
 
 const LINK = 'inline-flex items-center gap-1 h-8 px-2 rounded-[6px] text-sm font-medium text-blue-600 hover:text-blue-800 hover:bg-blue-50 whitespace-nowrap focus:outline-none focus-visible:ring-2 focus-visible:ring-blue-500';
 const CAMPO_R$ = 'w-40 h-9 px-3 bg-white border border-gray-300 rounded-[6px] focus:border-indigo-500 focus:ring-2 focus:ring-indigo-200 outline-none text-sm font-medium text-slate-800 text-right enabled:hover:border-gray-400';
@@ -152,6 +161,44 @@ const CartaoDaFormula: React.FC<{
     );
 };
 
+type PropsDoCartao = { irParaBloco: (id: IdDaFormula) => void } & Omit<React.ComponentProps<typeof LinhaDaVariavel>, 'v'>;
+
+/** VPL, TIR, payback, exposição e múltiplo: cada um é uma conta sobre o fluxo do acionista, que está logo acima. */
+const IndicadoresDoCaixa: React.FC<{ blocos: BlocoDaFormula[] } & PropsDoCartao> = ({ blocos, irParaBloco, irPara, ...salvar }) => (
+    <section aria-labelledby="imovib-formula-titulo-indicadores-do-caixa" className="bg-white rounded-[10px] border border-gray-200 p-5 space-y-3">
+        <div>
+            <h2 id="imovib-formula-titulo-indicadores-do-caixa" className="text-lg font-semibold text-gray-900">Indicadores do caixa</h2>
+            <p className="text-sm text-slate-600">Todos calculados sobre o fluxo do acionista, acima.</p>
+        </div>
+        <ul className="divide-y divide-gray-100 border-y border-gray-100">
+            {blocos.map(b => (
+                <li key={b.id}>
+                    <section id={`imovib-formula-${b.id}`} aria-labelledby={`imovib-formula-titulo-${b.id}`} className="scroll-mt-4 py-3 space-y-1.5">
+                        <div className="flex flex-wrap items-baseline justify-between gap-2">
+                            <h3 id={`imovib-formula-titulo-${b.id}`} className="text-sm font-semibold text-gray-900">{b.nome}</h3>
+                            <span className="text-sm font-semibold text-gray-900 tabular-nums">{b.valor}</span>
+                        </div>
+                        <p className="text-sm text-slate-700 tabular-nums">{b.formula}</p>
+                        {b.termos.map(t => (
+                            <p key={t.rotulo} className="flex flex-wrap items-center gap-x-1 text-sm text-slate-600">
+                                {t.rotulo}: <span className="font-medium text-slate-900 tabular-nums">{t.valor}</span>
+                                {t.para && <button type="button" onClick={() => irParaBloco(t.para!)} className={LINK}>Ver a conta <ArrowRight className="w-3.5 h-3.5" aria-hidden="true" /></button>}
+                            </p>
+                        ))}
+                        {b.variaveis.length > 0 && (
+                            <ul className="space-y-2 pt-1">
+                                {b.variaveis.map(v => (
+                                    <LinhaDaVariavel key={v.tipo === 'campo' ? String(v.campo) : v.rotulo} v={v} irPara={irPara} {...salvar} />
+                                ))}
+                            </ul>
+                        )}
+                    </section>
+                </li>
+            ))}
+        </ul>
+    </section>
+);
+
 interface Props {
     study: ImovibStudy;
     onDataChanged: () => void;
@@ -191,23 +238,35 @@ const ImovibFormulasTab: React.FC<Props> = ({ study, onDataChanged, onIrPara }) 
             return false;
         }
     };
-    const irParaBloco = (id: IdDaFormula) => document.getElementById(`imovib-formula-${id}`)?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+    const [grupo, setGrupo] = useState<GrupoDaFormula>('receita');
+    // Bloco pedido (resumo do topo, "Ver a conta"): troca a sub-aba e rola até ele DEPOIS de ela aparecer.
+    const [alvo, setAlvo] = useState<IdDaFormula | null>(null);
+    useEffect(() => {
+        if (!alvo) return;
+        document.getElementById(`imovib-formula-${alvo}`)?.scrollIntoView?.({ behavior: 'smooth', block: 'start' });
+        setAlvo(null);
+    }, [alvo, grupo]);
+    const irParaBloco = (id: IdDaFormula) => { setGrupo(grupoDoBloco(id)); setAlvo(id); };
     const irPara = (onde: LugarDoEstudo) => onIrPara(onde.aba, onde.subAba);
+    const props: PropsDoCartao = {
+        irParaBloco, irPara, salvarCampo, salvarTorre,
+        bloqueio: pode ? undefined : motivo ?? 'Sem permissão para editar este estudo.',
+    };
+    const daSubAba = blocos.filter(b => grupoDoBloco(b.id) === grupo);
 
     return (
         <div className="space-y-4">
             <nav aria-label="Indicadores" className="bg-white rounded-[10px] border border-gray-200 p-3 flex flex-wrap gap-1.5">
                 {blocos.map(b => (
-                    <button key={b.id} type="button" onClick={() => irParaBloco(b.id)}
+                    <button key={b.id} type="button" onClick={() => irParaBloco(b.id)} title={`Abre ${GRUPOS_DAS_FORMULAS.find(g => g.id === grupoDoBloco(b.id))!.rotulo}`}
                         className="h-8 px-2.5 rounded-[6px] border border-gray-200 bg-white text-[13px] font-medium text-slate-700 hover:bg-gray-50">
                         {b.nome} <span className="text-slate-500 tabular-nums">{b.valor}</span>
                     </button>
                 ))}
             </nav>
-            {blocos.map(b => (
-                <CartaoDaFormula key={b.id} b={b} irParaBloco={irParaBloco} irPara={irPara} salvarCampo={salvarCampo} salvarTorre={salvarTorre}
-                    bloqueio={pode ? undefined : motivo ?? 'Sem permissão para editar este estudo.'} />
-            ))}
+            <TabsBar<GrupoDaFormula> nivel={2} tabs={SUB_ABAS} value={grupo} onChange={setGrupo} />
+            {daSubAba.filter(b => !INDICADORES_DO_CAIXA.includes(b.id)).map(b => <CartaoDaFormula key={b.id} b={b} {...props} />)}
+            {grupo === 'caixa' && <IndicadoresDoCaixa blocos={daSubAba.filter(b => INDICADORES_DO_CAIXA.includes(b.id))} {...props} />}
         </div>
     );
 };

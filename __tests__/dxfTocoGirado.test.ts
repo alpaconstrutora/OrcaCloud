@@ -49,4 +49,25 @@ describe('toco girado', () => {
     );
     expect(paredes.some((p) => p.espessuraMm === 150 && Math.max(p.a.y, p.b.y) === 3900)).toBe(false);
   });
+  it('OS DOIS BATENTES girados (02/12/2026): porta num trecho curto de parede, cada batente é a evidência do outro', () => {
+    // Banheiro da prancha do tipo: o trecho de 150 entre duas paredes tem só os batentes — de x=0 a 200
+    // (lido de pé: 150 × 200) e de x=900 a 950 (lido de pé: 150 × 50). Uma parede comprida de 150
+    // em outro lugar diz que 150 é espessura de parede deste desenho.
+    const { paredes } = aberturasDoDxf(
+      [parede(100, -75, 100, 75, 200), parede(925, -75, 925, 75, 50), parede(0, 5000, 4000, 5000, 150)],
+      SEM_SIMBOLOS, 1, 'Parede 20cm', 2800,
+    );
+    const trecho = paredes.find((p) => Math.abs(p.a.y) <= 1 && Math.abs(p.b.y) <= 1)!;
+    expect(trecho).toMatchObject({ espessuraMm: 150 });
+    expect([trecho.a.x, trecho.b.x].sort((x, y) => x - y)).toEqual([0, 950]);
+    expect(trecho.aberturas.map((o) => [o.kind, o.widthMm])).toEqual([['passage', 700]]);
+  });
+
+  it('⚠️ espessura que nenhuma parede comprida tem não é desvirada (shaft de 400 × 100 virava parede de 400)', () => {
+    const { paredes } = aberturasDoDxf(
+      [parede(0, 0, 400, 0, 100), parede(0, 1250, 400, 1250, 100), parede(0, 5000, 4000, 5000, 150)],
+      SEM_SIMBOLOS, 1, 'Parede 20cm', 2800,
+    );
+    expect(paredes.some((p) => p.espessuraMm === 400)).toBe(false);
+  });
 });

@@ -115,3 +115,31 @@ frente num vão estreito viravam "paredes" de 450 × 150 mm (medido).
 
 - [x] 7 — feito. Restam: `TOP - MURO` ≈14 m (se a pessoa MARCAR a camada, +22 m, todos 200 mm),
   camada `0` ≈5 m, linha única ≈16 m, par em pedaço ≈2 m.
+
+## Item 8 — continuidade nos encontros: vão de face a face e parede atravessada (02/12/2026)
+
+Pedido (com a camada `0` marcada, 455 paredes conferidas): "Perfeito. verifique esses problemas de
+continuidade, principalmente nos cantos" — print do corredor do pavimento com o "Vão 1 · 0,90 m".
+
+*Causa medida* (`utils/emendaDeParedes.ts`, comum a DXF e COLLADA):
+1. O buraco entre duas peças colineares era medido de EIXO a EIXO — as peças param no eixo da
+   parede que chega. O vão invadia meia espessura dela e a planta o pintava por cima do canto: a
+   parede do corredor aparecia cortada em todo encontro. E o vão que passava da ponta da parede
+   encostada era DESCARTADO em `acabarJuncoes`: 1,55 m de vão do desenho viraram parede cheia.
+2. O montante de um lado do corredor e o do outro lado viravam UMA parede com "vão" no meio,
+   atravessando as duas paredes do corredor.
+
+*Decisão:* o vão vai de face a face (recorta a meia espessura, ao longo da reta, de quem encosta
+na ponta do buraco e sai do corpo da parede; toco de batente não conta). Buraco atravessado por parede
+que passa dos DOIS lados (`atravessada`) não vira vão livre — no DXF e no COLLADA; janela entre as
+paredes da caixa de escada continua janela (era o falso positivo da primeira versão: 4 janelas a
+menos). Sobrou só a espessura de quem cruza: não emenda.
+
+*Pronto quando:* prefeitura (3 camadas) 455 → 461 paredes, janelas 120 = 120, vãos livres 102 → 96;
+projeto antigo: portas 34 = 34, janelas 42 = 42, vãos 94 → 80 (os 14 a menos são todos do corte,
+"vãos" atravessando laje e caixa de escada); pontas soltas 249 → 256, as novas todas no corte.
+
+- [x] 8 — feito.
+- [ ] Pendente (editor, não importador): a pincelada 2D avança `t/2` da PRÓPRIA espessura no T
+  (`extensaoDeCanto`) — parede de 200 chegando numa de 150 passa 25 mm da face. Já registrado em
+  `blueprintKernel/juncoes.ts` como pendência do plano de 03/09/2026.

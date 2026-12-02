@@ -74,3 +74,60 @@ describe('emendarColineares · a peça virada mantém a porta no mesmo lado do m
     expect(janela).toEqual({ kind: 'window', offsetMm: 7800, widthMm: 1200, heightMm: 1200, sillMm: 1000 });
   });
 });
+
+describe('emendarColineares · vão de face a face e parede atravessada (02/12/2026)', () => {
+  const JANELA: AberturaLida = { kind: 'window', offsetMm: 0, widthMm: 0, heightMm: 1200, sillMm: 1000 };
+  // Livre quando NÃO atravessada — o que o classificador do DXF faz com o vão sem símbolo.
+  const livre = (v: { atravessada: boolean }) => (v.atravessada ? null : PASSAGEM);
+
+  it('⚠️ corredor: a parede de um lado e a do outro NÃO viram uma parede com vão no meio', () => {
+    // Montante de cima (y 1200→3000) e de baixo (y −3000→0) em x=0; corredor de 1,2 m entre
+    // as paredes y=0 e y=1200, que passam dos dois lados. Antes: uma parede só, com um "vão"
+    // cobrindo o corredor e pintado por cima das duas paredes dele.
+    const cima = parede(0, 1200, 0, 3000);
+    const baixo = parede(0, -3000, 0, 0);
+    const corredor = [parede(-5000, 0, 5000, 0), parede(-5000, 1200, 5000, 1200)];
+    const saida = emendarColineares([baixo, cima, ...corredor], { vaoMinMm: 300, vaoMaxMm: 3000, classificar: livre });
+    expect(saida).toHaveLength(4);
+    expect(saida.every((p) => p.aberturas.length === 0)).toBe(true);
+  });
+
+  it('janela entre as duas paredes da escada que cruzam a fachada continua, de face a face', () => {
+    // Fachada y=0 com buraco de x=2000 a x=4600; as paredes da caixa de escada (200 mm)
+    // cruzam a fachada no eixo das duas pontas do buraco.
+    const esq = parede(0, 0, 2000, 0);
+    const dir = parede(4600, 0, 8000, 0);
+    const caixa = [{ ...parede(2000, -3000, 2000, 2000), espessuraMm: 200 }, { ...parede(4600, -3000, 4600, 2000), espessuraMm: 200 }];
+    const [fachada] = emendarColineares([esq, dir, ...caixa], { vaoMinMm: 300, vaoMaxMm: 3000, classificar: () => JANELA });
+    expect(fachada.b).toEqual({ x: 8000, y: 0 });
+    // De face a face: 2100 a 4500, e não de eixo a eixo (2000 a 4600).
+    expect(fachada.aberturas).toEqual([{ ...JANELA, offsetMm: 2100, widthMm: 2400 }]);
+  });
+
+  it('vão livre na boca do corredor começa e termina na FACE das paredes que chegam', () => {
+    // Montante x=0 com buraco de y=0 a y=1200; as paredes do corredor chegam pela direita e
+    // param no eixo do montante. O vão era de 0 a 1200 e invadia meia espessura delas (o
+    // canto "quebrado"); agora vai de 75 a 1125.
+    const baixo = parede(0, -3000, 0, 0);
+    const cima = parede(0, 1200, 0, 3000);
+    const corredor = [parede(0, 0, 5000, 0), parede(0, 1200, 5000, 1200)];
+    const saida = emendarColineares([baixo, cima, ...corredor], { vaoMinMm: 300, vaoMaxMm: 3000, classificar: livre });
+    const montante = saida.find((p) => p.a.x === 0 && p.b.x === 0)!;
+    expect(montante.aberturas).toEqual([{ ...PASSAGEM, offsetMm: 3075, widthMm: 1050 }]);
+  });
+
+  it('buraco que é só a espessura de quem cruza não emenda: duas paredes encostadas nela', () => {
+    const esq = parede(0, 0, 2000, 0);
+    const dir = parede(2400, 0, 5000, 0);
+    const cruza = { ...parede(2200, -2000, 2200, 2000), espessuraMm: 400 };
+    expect(emendarColineares([esq, dir, cruza], { vaoMinMm: 300, vaoMaxMm: 3000, classificar: () => JANELA })).toHaveLength(3);
+  });
+
+  it('toco de batente atravessado na ponta (não sai do corpo da parede) não encolhe a porta', () => {
+    const esq = parede(0, 0, 2000, 0);
+    const dir = parede(2900, 0, 5000, 0);
+    const toco = { ...parede(2000, -75, 2000, 75), espessuraMm: 50 };
+    const [p] = emendarColineares([esq, dir, toco], { vaoMinMm: 300, vaoMaxMm: 3000, classificar: () => PASSAGEM }).filter((w) => w.espessuraMm === 150);
+    expect(p.aberturas).toEqual([{ ...PASSAGEM, offsetMm: 2000, widthMm: 900 }]);
+  });
+});

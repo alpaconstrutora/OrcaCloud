@@ -61,6 +61,12 @@ export interface VaoEntreParedes<T extends ParedeEmendavel> {
   espessuraMm: number;
   /** Desde a ponta `a` da parede emendada até o começo do buraco. */
   offsetMm: number;
+  /**
+   * Outra parede ATRAVESSA o buraco (passa dos dois lados da reta): as duas peças
+   * estão em lados opostos dela — a parede do outro lado do corredor. Janela entre
+   * as duas paredes da caixa de escada ainda é janela; vão livre aí não é vão.
+   */
+  atravessada: boolean;
 }
 
 export interface OpcoesDeEmenda<T extends ParedeEmendavel> {
@@ -124,6 +130,44 @@ function noSentido<T extends ParedeEmendavel>(p: T, ux: number, uy: number): T {
       ...(ab.swingReversed !== undefined ? { swingReversed: !ab.swingReversed } : {}),
     })),
   };
+}
+
+/**
+ * As paredes NÃO paralelas que encostam na reta do buraco, de `gIni` a `gFim`
+ * (posições ao longo do eixo de `p`, com folga de meia espessura de quem cruza).
+ * `t` é onde o eixo dela corta a reta; `meia`, a meia espessura medida AO LONGO da
+ * reta; `neg`/`pos`, se ela passa além da face de `p` de cada lado. Toco de
+ * batente (não sai do corpo da parede) não entra: ele some depois e não é batente.
+ */
+function paredesQueCruzam<T extends ParedeEmendavel>(
+  p: T,
+  e: { ux: number; uy: number },
+  gIni: number,
+  gFim: number,
+  q: T,
+  outras: readonly T[],
+): { t: number; meia: number; neg: boolean; pos: boolean }[] {
+  const encosta = p.espessuraMm / 2 + 5;
+  const alem = p.espessuraMm / 2 + 50;
+  const achadas: { t: number; meia: number; neg: boolean; pos: boolean }[] = [];
+  for (const r of outras) {
+    if (r === q) continue;
+    const er = eixoDe(r);
+    const seno = e.ux * er.uy - e.uy * er.ux;
+    if (Math.abs(seno) < 0.5) continue;
+    const t = ((r.a.x - p.a.x) * er.uy - (r.a.y - p.a.y) * er.ux) / seno;
+    const meia = r.espessuraMm / 2 / Math.abs(seno);
+    if (t < gIni - meia - 5 || t > gFim + meia + 5) continue;
+    // Pontas de `r` medidas do cruzamento, ao longo de `r`.
+    const s = (p.a.x - r.a.x) * er.ux + (p.a.y - r.a.y) * er.uy + t * (e.ux * er.ux + e.uy * er.uy);
+    const ra = -s;
+    const rb = er.L - s;
+    if (ra > encosta || rb < -encosta) continue;
+    const neg = ra < -alem;
+    const pos = rb > alem;
+    if (neg || pos) achadas.push({ t, meia, neg, pos });
+  }
+  return achadas;
 }
 
 /**
@@ -193,6 +237,7 @@ export function emendarColineares<T extends ParedeEmendavel>(paredes: readonly T
           return Math.min(Math.max(ra, rb), gFim) - Math.max(Math.min(ra, rb), gIni) > 1;
         });
         if (temPecaNoMeio) continue;
+        const cruzam = largura > 0 ? paredesQueCruzam(p, e, gIni, gFim, q, [...restantes, ...saida]) : [];
         // ⚠️ A direção é a de `antes` (a peça que fica na frente da parede emendada).
         ({ ux, uy } = eixoDe(antes));
         const La = eixoDe(antes).L;
@@ -200,11 +245,28 @@ export function emendarColineares<T extends ParedeEmendavel>(paredes: readonly T
         let novas: AberturaLida[];
         if (fresta) novas = [];
         else {
-          const abertura = o.classificar({ antes, depois, inicio: antes.b, fim: depois.a, ux, uy, larguraMm: largura, espessuraMm: antes.espessuraMm, offsetMm: La });
+          const atravessada = cruzam.some((c) => (c.neg && c.pos) || cruzam.some((d) => c.neg && d.pos && Math.abs(d.t - c.t) <= p.espessuraMm));
+          const abertura = o.classificar({ antes, depois, inicio: antes.b, fim: depois.a, ux, uy, larguraMm: largura, espessuraMm: antes.espessuraMm, offsetMm: La, atravessada });
           if (!abertura) continue;
           novas = Array.isArray(abertura)
             ? abertura.map((ab) => ({ ...ab, offsetMm: Math.round(La + ab.offsetMm), widthMm: Math.round(ab.widthMm) }))
             : [{ ...abertura, offsetMm: Math.round(La), widthMm: Math.round(largura) }];
+          // ⚠️ O VÃO VAI DE FACE A FACE. As peças param no EIXO da parede que chega na ponta do
+          // buraco; medido dali, o vão invadia meia espessura dela — a planta pintava o vão por
+          // cima do canto (parede "quebrada" em todo encontro), e o vão que passava da ponta da
+          // parede encostada depois era descartado inteiro: um vão de 1,55 m do desenho virou
+          // parede cheia na prancha da prefeitura (02/12/2026).
+          const ini = Math.max(gIni, ...cruzam.filter((c) => c.t - c.meia <= gIni + 5).map((c) => c.t + c.meia)) - gIni;
+          const fim = largura - (gFim - Math.min(gFim, ...cruzam.filter((c) => c.t + c.meia >= gFim - 5).map((c) => c.t - c.meia)));
+          if (ini > 0 || fim < largura) {
+            novas = novas.flatMap((ab) => {
+              const a0 = Math.max(ab.offsetMm, La + ini);
+              const a1 = Math.min(ab.offsetMm + ab.widthMm, La + fim);
+              return a1 - a0 < o.vaoMinMm ? [] : [{ ...ab, offsetMm: Math.round(a0), widthMm: Math.round(a1 - a0) }];
+            });
+            // Sobrou só a espessura de quem cruza: não há vão, são duas paredes encostadas nela.
+            if (!novas.length) continue;
+          }
         }
         const Ld = eixoDe(depois).L;
         const inicioDepois = La + largura;

@@ -160,3 +160,24 @@ metade da VIZINHA, a mesma face externa de `mitraDaPonta` (3D). Espessura igual:
 de antes (nada muda no acervo ortogonal de espessura única).
 
 - [x] 9 — feito.
+
+## Item 10 — vão no canto sem arco (02/12/2026)
+
+Pedido, depois do item 9 ("funcionou. apenas um que ficou sem gerar veja print"): parede parada no
+batente de uma porta encostada num canto; a perpendicular parada na face dela, o canto aberto.
+
+*Causa:* a prancha não desenha porta nenhuma (sem camada de porta, sem arco: 0 portas no resumo).
+Do outro lado do vão sobra só o quadrado do batente do canto, curto demais para parear; e a porta no
+canto (P2.40) só existe com ARCO. Repetia nos 3 pavimentos.
+
+*Decisão:* `vaosNoCanto` (`utils/dxfParaKernel.ts`), depois de `acabarJuncoes`: ponta solta de parede
+de verdade (≥ 3× a espessura e ≥ 400 mm), perpendicular (±25°) com ponta solta parada na FACE dela
+(±25 mm), buraco até a face da perpendicular entre 400 e 1500 mm e nada no caminho → canto fechado
+no cruzamento dos eixos e vão livre no buraco. Sem a trava de comprimento, 13 tocos de canto viravam
+"paredes" que eram só vão ligando paredes paralelas em dentes de fachada (medido).
+
+*Pronto quando:* prefeitura 461 paredes, vãos livres 96 → 116 (os 20 novos conferidos um a um em
+imagem: porta ao lado de canto, com o quadrado do batente); o caso do print fechado; projeto antigo
+idêntico (34 portas, 42 janelas, 80 vãos).
+
+- [x] 10 — feito.

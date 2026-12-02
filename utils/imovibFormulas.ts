@@ -9,14 +9,14 @@
  * parcelas fecham com o valor do indicador (__tests__/imovibFormulas.test.ts).
  */
 import type { ImovibBlock, ImovibStudy } from '../types';
-import { vgvSimplificadoAtivo, type ImovibAba, type ImovibMathResult, type ImovibSubAba, type LinhasDoMes } from './imovibMotor';
+import { computeImovibMath, vgvSimplificadoAtivo, type ImovibAba, type ImovibMathResult, type ImovibSubAba, type LinhasDoMes } from './imovibMotor';
 import type { IndicadoresDoEstudo } from './imovibIndicadores';
 import { memorialDePremissas } from './imovibMemorial';
 import { GRUPOS_DO_FLUXO } from './imovibVisaoDoFluxo';
 import { IMOVIB_DEFAULTS } from '../constants/imovibDefaults';
 import { ONDE_SE_EDITA } from '../constants/imovibNavegacao';
 
-export type IdDaFormula = 'vgv' | 'custo_obra' | 'terreno' | 'lucro' | 'margem' | 'fluxo' | 'vpl' | 'tir' | 'payback' | 'exposicao' | 'retorno' | 'multiplo';
+export type IdDaFormula = 'vgv' | 'receitas' | 'custo_obra' | 'terreno' | 'lucro' | 'margem' | 'fluxo' | 'vpl' | 'tir' | 'payback' | 'exposicao' | 'retorno' | 'multiplo';
 export type LugarDoEstudo = { aba: ImovibAba; subAba?: ImovibSubAba };
 
 /** Parcela que fecha a conta; `para` leva a outro bloco desta aba, `onde` a outra tela. */
@@ -89,12 +89,49 @@ function termoDoGrupo(math: ImovibMathResult, g: (typeof GRUPOS_DO_FLUXO)[number
     const linhas = g.linhas.map(l => ({ rotulo: l.rotulo, total: totalDasLinhas(math, [l.chave]) })).filter(l => Math.abs(l.total) >= 0.5);
     const total = totalDasLinhas(math, g.linhas.map(l => l.chave));
     return {
-        rotulo: g.rotulo, valor: brl(total),
+        rotulo: g.rotulo, valor: brl(total), ...(g.id === 'receitas' ? { para: 'receitas' as IdDaFormula } : {}),
         formula: linhas.length
             ? `${g.rotulo} = ${linhas.map((l, i) => `${i === 0 ? (l.total < 0 ? '− ' : '') : l.total < 0 ? ' − ' : ' + '}${l.rotulo.toLowerCase()}`).join('')}`
             : `${g.rotulo}: nenhuma linha com valor neste estudo`,
         partes: linhas.map(l => ({ rotulo: l.rotulo, valor: brl(l.total) })),
     };
+}
+
+const RECEBIMENTOS: (keyof LinhasDoMes)[] = ['receitaSinal', 'receitaParcelasObra', 'receitaIntermediarias', 'receitaRepasse', 'receitaPosChaves'];
+
+/**
+ * Do VGV ao que entra no caixa (pedido de 02/12/2026: "as receitas ficam abaixo do VGV — verifique"). Cada passo é
+ * medido rodando o motor de novo SEM aquele fator (sem índice; sem distrato; sem inadimplência), em sequência — a
+ * soma dos passos fecha exatamente com as receitas do motor, por construção. O que sobra entre o vendido e o
+ * recebido sem índice, inadimplência nem distrato aparece como "recebido fora do prazo / outros" (só se houver).
+ */
+export function ponteDoVgvAReceita(study: ImovibStudy, math: ImovibMathResult): { rotulo: string; valor: number }[] {
+    const recebido = (r: ImovibMathResult) => totalDasLinhas(r, RECEBIMENTOS);
+    const sem = (campos: Partial<ImovibStudy>) => computeImovibMath({ ...study, ...campos }, { semTir: true });
+    const semIndice = { inflation_rate: 0, sales_index_rate_monthly: 0 };
+    const r1 = sem({ ...semIndice, cancellation_rate_percent: 0, default_rate_percent: 0 });
+    const r2 = sem({ ...semIndice, cancellation_rate_percent: 0 });
+    const r3 = sem(semIndice);
+    const vendido = soma(math.vendasPorMes);
+    const estoquePct = math.estoqueNaoVendidoPct;
+    const vgvVendavel = estoquePct < 1 ? vendido / (1 - estoquePct) : math.vgvTotal;
+    const passos = [
+        { rotulo: 'VGV', valor: math.vgvTotal },
+        { rotulo: '− Permutas física e financeira', valor: vgvVendavel - math.vgvTotal },
+        { rotulo: `− Estoque não vendido no prazo (${n(estoquePct * 100, estoquePct < 0.01 ? 2 : 1)}% do VGV vendável)`, valor: -(vgvVendavel - vendido) },
+        { rotulo: '= Vendido no prazo', valor: vendido, subtotal: true },
+        { rotulo: '± Recebido fora do prazo / outros', valor: recebido(r1) - vendido },
+        { rotulo: '− Inadimplência', valor: recebido(r2) - recebido(r1) },
+        { rotulo: '− Distrato (parcelas que deixam de entrar)', valor: recebido(r3) - recebido(r2) },
+        { rotulo: '+ Correção das parcelas pelo índice', valor: recebido(math) - recebido(r3) },
+        { rotulo: '= Recebido', valor: recebido(math), subtotal: true },
+        { rotulo: '− Devolução de distrato', valor: totalDasLinhas(math, ['devolucaoDistrato']) },
+        { rotulo: '− Impostos', valor: totalDasLinhas(math, ['impostos']) },
+        { rotulo: '− Comercial (corretagem)', valor: totalDasLinhas(math, ['comercial']) },
+        { rotulo: '− Outras deduções', valor: totalDasLinhas(math, ['outrasDeducoes']) },
+    ];
+    // Passo zerado some (o VGV e os subtotais ficam sempre).
+    return passos.filter(p => p.subtotal || p.rotulo === 'VGV' || Math.abs(p.valor) >= 0.5).map(({ rotulo, valor }) => ({ rotulo, valor }));
 }
 
 export function formulasDoEstudo(study: ImovibStudy, math: ImovibMathResult, ind: IndicadoresDoEstudo): BlocoDaFormula[] {
@@ -142,6 +179,24 @@ export function formulasDoEstudo(study: ImovibStudy, math: ImovibMathResult, ind
                 tipo: 'torre', blockId: b.id, chave: 'sales_price_sqm', rotulo: `Preço de venda/m² — ${b.name}`, valor: b.sales_price_sqm ?? 0,
                 onde: { aba: 'receitas', subAba: 'preco' }, observacao: situacaoDoPrecoDaTorre(study, math, b.id).texto,
             })),
+        ],
+    };
+
+    // ── Do VGV à receita ─────────────────────────────────────────────────────
+    const ponte = ponteDoVgvAReceita(study, math);
+    const receitasEDeducoes = totalDasLinhas(math, GRUPOS_DO_FLUXO.find(g => g.id === 'receitas')!.linhas.map(l => l.chave));
+    const ehVso = (study.sales_curve_type ?? D.sales_curve_type) === 'vso';
+    const receitas: BlocoDaFormula = {
+        id: 'receitas', nome: 'Do VGV à receita', valor: brl(receitasEDeducoes),
+        formula: `VGV − permutas − estoque não vendido = vendido; − inadimplência − distrato + correção pelo índice = recebido; − devolução − impostos − corretagem = receitas e deduções (${brl(receitasEDeducoes)})`,
+        termos: ponte.map(p => ({ rotulo: p.rotulo, valor: brl(p.valor) })),
+        variaveis: [
+            leitura('sales_curve_type'),
+            ...(ehVso ? [campo('sales_vso_percent')] : []),
+            campo('cancellation_rate_percent'),
+            campo('default_rate_percent'),
+            campo('swap_physical_percent'),
+            campo('swap_financial_percent'),
         ],
     };
 
@@ -196,10 +251,6 @@ export function formulasDoEstudo(study: ImovibStudy, math: ImovibMathResult, ind
             campo('tax_rate', impostoPeloRegime ? 'O imposto vem do regime tributário escolhido em Orçamento (CAPEX): este campo não entra no cálculo.' : deducoesPelasRubricas,
                 impostoPeloRegime ? { aba: 'capex', subAba: 'impostos' } : { aba: 'capex', subAba: 'rubricas' }),
             campo('brokerage_fee', deducoesPelasRubricas, { aba: 'capex', subAba: 'rubricas' }),
-            campo('cancellation_rate_percent'),
-            campo('default_rate_percent'),
-            campo('swap_physical_percent'),
-            campo('swap_financial_percent'),
         ],
     };
 
@@ -265,5 +316,5 @@ export function formulasDoEstudo(study: ImovibStudy, math: ImovibMathResult, ind
         variaveis: [],
     };
 
-    return [vgv, custoObra, terreno, lucroBloco, margem, fluxo, vpl, tir, payback, exposicaoBloco, retorno, multiplo];
+    return [vgv, receitas, custoObra, terreno, lucroBloco, margem, fluxo, vpl, tir, payback, exposicaoBloco, retorno, multiplo];
 }

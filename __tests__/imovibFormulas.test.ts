@@ -1,7 +1,7 @@
 import { describe, it, expect } from 'vitest';
 import { computeImovibMath, CAMPOS_DO_MOTOR } from '../utils/imovibMotor';
 import { calcularIndicadores } from '../utils/imovibIndicadores';
-import { formulasDoEstudo, areaDaTorre, type BlocoDaFormula, type IdDaFormula } from '../utils/imovibFormulas';
+import { formulasDoEstudo, ponteDoVgvAReceita, areaDaTorre, type BlocoDaFormula, type IdDaFormula } from '../utils/imovibFormulas';
 import { GRUPOS_DO_FLUXO } from '../utils/imovibVisaoDoFluxo';
 import { ONDE_SE_EDITA } from '../constants/imovibNavegacao';
 import { ESTUDOS_DE_REGRESSAO, baseStudy } from './fixtures/imovibEstudos';
@@ -27,7 +27,7 @@ describe('as parcelas fecham com o valor do motor', () => {
             if (ind.margemLiquidaSobreVgv != null) expect(ind.margemLiquidaSobreVgv).toBeCloseTo(ind.lucroLiquido / math.vgvTotal, 10);
             if (ind.retornoSobreCapital != null) expect(ind.retornoSobreCapital).toBeCloseTo(ind.lucroLiquido / -math.maxExposure, 10);
             // Um bloco por indicador, na ordem da tela; cada um mostra o valor.
-            expect(blocos.map(b => b.id)).toEqual(['vgv', 'custo_obra', 'terreno', 'lucro', 'margem', 'fluxo', 'vpl', 'tir', 'payback', 'exposicao', 'retorno', 'multiplo']);
+            expect(blocos.map(b => b.id)).toEqual(['vgv', 'receitas', 'custo_obra', 'terreno', 'lucro', 'margem', 'fluxo', 'vpl', 'tir', 'payback', 'exposicao', 'retorno', 'multiplo']);
             for (const b of blocos) expect(b.valor, b.id).not.toBe('');
         });
     }
@@ -100,5 +100,28 @@ describe('grupos do fluxo abertos nas linhas (pedido de 02/12/2026)', () => {
         }
         const receitas = termos.find(x => x.rotulo === 'Receitas e deduções')!;
         expect(receitas.formula).toMatch(/ − impostos/);
+    });
+});
+
+describe('do VGV à receita (pedido de 02/12/2026)', () => {
+    for (const [nome, estudo] of Object.entries(ESTUDOS_DE_REGRESSAO)) {
+        it(`${nome}: os passos somam as receitas e deduções do motor; o vendido = Σ vendas`, () => {
+            const s = estudo();
+            const math = computeImovibMath(s);
+            const ponte = ponteDoVgvAReceita(s, math);
+            const valor = (rotulo: string) => ponte.find(p => p.rotulo.startsWith(rotulo))?.valor ?? 0;
+            const receitas = soma(math.monthlyFlows.map(f => soma(GRUPOS_DO_FLUXO[0].linhas.map(l => f.linhas[l.chave]))));
+            const passos = ponte.filter(p => !p.rotulo.startsWith('=') && p.rotulo !== 'VGV');
+            // VGV + passos até o vendido = vendido; vendido + passos depois = receitas.
+            expect(valor('= Vendido')).toBeCloseTo(soma(math.vendasPorMes), 2);
+            expect(math.vgvTotal + soma(passos.map(p => p.valor))).toBeCloseTo(receitas, 2);
+        });
+    }
+
+    it('curva VSO deixa estoque: o passo do estoque aparece; distrato zerado não aparece', () => {
+        const s = baseStudy({ sales_curve_type: 'vso', sales_vso_percent: 5, cancellation_rate_percent: 0 });
+        const ponte = ponteDoVgvAReceita(s, computeImovibMath(s));
+        expect(ponte.some(p => p.rotulo.startsWith('− Estoque não vendido'))).toBe(true);
+        expect(ponte.some(p => p.rotulo.startsWith('− Distrato'))).toBe(false);
     });
 });

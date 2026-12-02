@@ -49,8 +49,8 @@ export interface AchadoDaAuditoria {
 
 export type AlvoDoAchado = { indicador: IndicadorAlvo; valor: number };
 
-/** Critério do parecer → indicador do "Calcular pelo alvo". Exposição máxima não é indicador do alvo. */
-const INDICADOR_DO_CRITERIO: Partial<Record<string, IndicadorAlvo>> = { tir_acima_da_tma: 'tir', margem_minima: 'margem', vpl_positivo: 'vpl' };
+/** Critério do parecer → indicador do "Calcular pelo alvo". */
+const INDICADOR_DO_CRITERIO: Partial<Record<string, IndicadorAlvo>> = { tir_acima_da_tma: 'tir', margem_minima: 'margem', vpl_positivo: 'vpl', exposicao_maxima: 'exposicao' };
 
 /** Lista lida do banco: os dados, ou o erro da leitura. */
 export type Leitura<T> = { ok: true; dados: T } | { ok: false; erro: string };

@@ -27,7 +27,11 @@ const mi = (x: number) => (Math.abs(x) >= 1e6
 const pct = (x: number | null, suf = '%') => (x == null ? '—' : `${x.toLocaleString('pt-BR', { maximumFractionDigits: 1 })}${suf}`);
 const mes = (x: number | null) => (x == null ? 'não se paga' : x === 0 ? 'sem exposição' : `mês ${x}`);
 
-// VGV só muda com o preço: a coluna aparece quando o alvo é o VGV (a linha do preço já mostra o R$/m² novo).
+const vezes = (x: number | null) => (x == null ? '—' : `${x.toLocaleString('pt-BR', { maximumFractionDigits: 2 })}×`);
+
+// Sempre à vista: os da primeira linha de cartões do Resumo + payback. VGV (só muda com o preço), retorno sobre o
+// capital e múltiplo aparecem quando são o alvo.
+const SO_QUANDO_ALVO: ReadonlySet<IndicadorAlvo> = new Set<IndicadorAlvo>(['vgv', 'retorno_capital', 'multiplo']);
 const COLUNAS: { id: IndicadorAlvo; rotulo: string; fmt: (i: IndicadoresDoAlvo) => string }[] = [
     { id: 'vgv', rotulo: 'VGV', fmt: i => mi(i.vgv) },
     { id: 'vpl', rotulo: 'VPL', fmt: i => mi(i.vpl) },
@@ -35,18 +39,26 @@ const COLUNAS: { id: IndicadorAlvo; rotulo: string; fmt: (i: IndicadoresDoAlvo) 
     { id: 'margem', rotulo: 'Margem', fmt: i => pct(i.margem) },
     { id: 'lucro', rotulo: 'Lucro', fmt: i => mi(i.lucro) },
     { id: 'payback', rotulo: 'Payback', fmt: i => mes(i.payback) },
+    { id: 'exposicao', rotulo: 'Exposição', fmt: i => (i.exposicao === 0 ? 'nenhuma' : mi(i.exposicao)) },
+    { id: 'retorno_capital', rotulo: 'Retorno s/ capital', fmt: i => pct(i.retornoCapital) },
+    { id: 'multiplo', rotulo: 'Múltiplo', fmt: i => vezes(i.multiplo) },
 ];
 
 /** O indicador no meio da frase ("Para a TIR de pelo menos…"). */
 const NA_FRASE: Record<IndicadorAlvo, string> = {
     tir: 'a TIR', vpl: 'o VPL', margem: 'a margem líquida', lucro: 'o lucro líquido', vgv: 'o VGV', payback: 'o payback',
+    exposicao: 'a exposição máxima de caixa', retorno_capital: 'o retorno sobre o capital', multiplo: 'o múltiplo do capital',
 };
 
-/** Valor de hoje no campo: TIR e margem com 1 casa; R$ e payback inteiros. */
+/** "chegar a pelo menos 15%" · "chegar até o mês 30" · "ficar em no máximo R$ 5 mi". */
+const VERBO: Partial<Record<IndicadorAlvo, string>> = { payback: 'chegar até o', exposicao: 'ficar em no máximo' };
+
+/** Valor de hoje no campo: percentuais com 1 casa, múltiplo com 2; R$ e payback inteiros. */
+const CASAS: Record<IndicadorAlvo, number> = { tir: 1, margem: 1, retorno_capital: 1, multiplo: 2, vgv: 0, vpl: 0, lucro: 0, payback: 0, exposicao: 0 };
 const valorInicial = (x: number | null, indicador: IndicadorAlvo) => {
     if (x == null) return '';
-    const inteiro = indicador !== 'tir' && indicador !== 'margem';
-    return String(inteiro ? Math.round(x) : Math.round(x * 10) / 10).replace('.', ',');
+    const f = 10 ** CASAS[indicador];
+    return String(Math.round(x * f) / f).replace('.', ',');
 };
 
 interface Props {
@@ -75,10 +87,13 @@ const ImovibCalcularPeloAlvoSheet: React.FC<Props> = ({ open, onClose, study, re
     }, [hoje]); // eslint-disable-line react-hooks/exhaustive-deps
 
     const def = INDICADORES_DO_ALVO.find(i => i.id === indicador)!;
-    const alvoNum = Number(alvo.replace(/\./g, '').replace(',', '.'));
+    // A exposição aparece negativa no Resumo ("−R$ 5 mi"): com ou sem o sinal, é o quanto o caixa pode afundar.
+    const digitado = Number(alvo.replace(/\./g, '').replace(',', '.'));
+    const alvoNum = indicador === 'exposicao' ? Math.abs(digitado) : digitado;
     const motivo = !alvo.trim() || !Number.isFinite(alvoNum) ? 'Digite o valor que quer para o indicador.'
         : indicador === 'payback' && (!Number.isInteger(alvoNum) || alvoNum < 1) ? 'O payback é um mês: digite um número inteiro a partir de 1.'
             : indicador === 'vgv' && alvoNum <= 0 ? 'O VGV precisa ser maior que zero.'
+                : indicador === 'multiplo' && alvoNum <= 0 ? 'O múltiplo precisa ser maior que zero.'
                 : calculando ? 'Calculando…' : undefined;
 
     const calcular = () => {
@@ -92,8 +107,8 @@ const ImovibCalcularPeloAlvoSheet: React.FC<Props> = ({ open, onClose, study, re
     };
 
     // "12% a.a.", "15%", "R$ 1,5 mi", "mês 30" — sem espaço antes do %.
-    const colunas = COLUNAS.filter(c => c.id !== 'vgv' || linhas?.indicador === 'vgv');
-    const fmtAlvo = (x: number) => (indicador === 'payback' ? `mês ${x}` : def.unidade === 'R$' ? mi(x) : pct(x, def.unidade));
+    const colunas = COLUNAS.filter(c => !SO_QUANDO_ALVO.has(c.id) || linhas?.indicador === c.id);
+    const fmtAlvo = (x: number) => (indicador === 'payback' ? `mês ${x}` : indicador === 'multiplo' ? vezes(x) : def.unidade === 'R$' ? mi(x) : pct(x, def.unidade));
 
     return (
         <Sheet open={open} onClose={onClose} size="4xl">
@@ -128,8 +143,12 @@ const ImovibCalcularPeloAlvoSheet: React.FC<Props> = ({ open, onClose, study, re
                 {linhas && (
                     <section aria-labelledby="imovib-alvo-resultado" className="space-y-2">
                         <h3 id="imovib-alvo-resultado" className="text-sm font-semibold text-gray-900">
-                            Para {NA_FRASE[linhas.indicador]} {linhas.indicador === 'payback' ? 'chegar até o' : 'chegar a pelo menos'} {fmtAlvo(linhas.alvo)}, mudando uma alavanca de cada vez
+                            Para {NA_FRASE[linhas.indicador]} {VERBO[linhas.indicador] ?? 'chegar a pelo menos'} {fmtAlvo(linhas.alvo)}, mudando uma alavanca de cada vez
                         </h3>
+                        {/* Toda alavanca inerte (ex.: VGV sem área vendável): nada a sugerir. */}
+                        {linhas.sugestoes.length === 0 ? (
+                            <p className="text-sm text-gray-600">Nenhuma alavanca muda {NA_FRASE[linhas.indicador]} neste estudo.</p>
+                        ) : (<>
                         <div className="overflow-x-auto rounded-[10px] border border-gray-100">
                             <table className="w-full text-left border-collapse">
                                 <thead>
@@ -171,8 +190,9 @@ const ImovibCalcularPeloAlvoSheet: React.FC<Props> = ({ open, onClose, study, re
                         </div>
                         <p className="text-xs text-gray-600">
                             Ordenado do que pede menos mudança ao que pede mais, dentro da faixa do teste de estresse. Cada linha muda só uma
-                            alavanca; combinar duas pede menos de cada uma.
+                            alavanca; combinar duas pede menos de cada uma. Alavanca que não mexe neste indicador não aparece.
                         </p>
+                        </>)}
                     </section>
                 )}
             </SheetPanel>

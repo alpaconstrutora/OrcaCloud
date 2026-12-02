@@ -674,6 +674,8 @@ export function aberturasDoDxf(
       }
 
       // ── Nada em cima: vão livre até o teto de hipótese ────────────────────
+      // Parede atravessada no buraco (o outro lado do corredor): não há vão nenhum, são duas paredes.
+      if (v.atravessada) return null;
       if (hip.vaoLivreMaxMm > 0 && v.larguraMm <= hip.vaoLivreMaxMm) {
         resumo.vaos++;
         return { kind: 'passage', offsetMm: 0, widthMm: 0, heightMm: alturaDaParedeMm, sillMm: 0 };

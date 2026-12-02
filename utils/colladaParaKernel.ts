@@ -523,7 +523,8 @@ export function emendarVaosLivres(paredes: ParedeLida[], o: OpcoesDeReconhecimen
     vaoMinMm: o.vaoMinMm,
     vaoMaxMm: o.vaoLivreMaxMm,
     compativeis: (p, q) => Math.abs(q.baseMm - p.baseMm) <= 30 && Math.abs(q.alturaMm - p.alturaMm) <= 30,
-    classificar: (v) => ({ kind: 'passage', offsetMm: v.offsetMm, widthMm: v.larguraMm, heightMm: v.antes.alturaMm, sillMm: 0 }),
+    // Parede atravessada no buraco (o outro lado do corredor): duas paredes, não um vão.
+    classificar: (v) => (v.atravessada ? null : { kind: 'passage', offsetMm: v.offsetMm, widthMm: v.larguraMm, heightMm: v.antes.alturaMm, sillMm: 0 }),
     fundir: (antes, depois) => ({ origem: antes.origem ?? depois.origem }),
   });
 }

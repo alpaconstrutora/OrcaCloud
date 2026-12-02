@@ -156,7 +156,10 @@ describe.skipIf(!TEM)('DXF real · esquadrias (P2.33)', () => {
     }
     m = applyBatch(m, lote).model;
     const soltas = pontasSoltasDoNivel(m, m.levels[0]);
-    expect(soltas.length).toBeLessThan(250);
+    // 02/12/2026: 249 → 256. As pontas novas são todas do CORTE desenhado na mesma camada (traços de 50 mm
+    // de fachada em elevação), que antes eram emendados POR CIMA das lajes como "vão": parede atravessada
+    // no buraco não vira mais vão livre (`emendaDeParedes`, o caso do corredor).
+    expect(soltas.length).toBeLessThan(260);
     expect(m.spaces.length).toBeGreaterThan(110);
     const areas = m.spaces.map((s) => s.areaMm2 / 1e6).sort((a, b) => b - a);
     expect(areas[0]).toBeGreaterThan(40);

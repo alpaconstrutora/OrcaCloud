@@ -39,6 +39,14 @@ const ImovibPrecoDeVendaTab: React.FC<Props> = ({ study, math, onDataChanged }) 
     const unidades = math.produto.unidadesVendaveis;
     const ticket = math.produto.ticketMedio;
     const precoGravado = study.revenue_simplified_unit_price ?? 0;
+    // Equivalente por m² (pedido de 02/12/2026): preço por unidade ÷ área privativa média das unidades à venda com área
+    // (as sem área ficam fora da média, como no R$/m² do motor). Os dois campos andam juntos; grava-se o por unidade.
+    const [precoM2, setPrecoM2] = useState<number | null>(null);
+    const unidadesComArea = unidades - math.produto.unidadesSemArea;
+    const areaMedia = unidadesComArea > 0 && math.areaPrivativaVendavel > 0 ? math.areaPrivativaVendavel / unidadesComArea : null;
+    const centavos = (x: number) => Math.round(x * 100) / 100;
+    const precoNaTela = precoMedio ?? precoGravado;
+    const m2NaTela = precoM2 ?? (areaMedia && precoNaTela > 0 ? centavos(precoNaTela / areaMedia) : 0);
 
     const salvar = async (campos: ImovibStudyUpdate, erro: string): Promise<boolean> => {
         try {
@@ -63,10 +71,17 @@ const ImovibPrecoDeVendaTab: React.FC<Props> = ({ study, math, onDataChanged }) 
         if (!(await salvar(campos, 'Erro ao salvar o modo do VGV'))) setModo(anterior);
     };
 
-    const gravarPrecoMedio = async () => {
-        if (precoMedio == null || precoMedio === precoGravado) { setPrecoMedio(null); return; }
-        await salvar({ revenue_simplified_unit_price: precoMedio || null }, 'Erro ao salvar o preço médio por unidade');
+    const gravarPrecoMedio = async (valor = precoMedio) => {
+        setPrecoM2(null);
+        if (valor == null || valor === precoGravado) { setPrecoMedio(null); return; }
+        await salvar({ revenue_simplified_unit_price: valor || null }, 'Erro ao salvar o preço médio por unidade');
         setPrecoMedio(null);
+    };
+
+    // Digitar o R$/m² recalcula o por unidade na hora (o que vai ao banco).
+    const mudarPrecoM2 = (m2: number) => {
+        setPrecoM2(m2);
+        if (areaMedia) setPrecoMedio(centavos(m2 * areaMedia));
     };
 
     // Só grava o que mudou: sair do campo sem editar não cria a linha do bloco (imovibService.salvarEconomiaDoBloco).
@@ -117,10 +132,26 @@ const ImovibPrecoDeVendaTab: React.FC<Props> = ({ study, math, onDataChanged }) 
 
             {modo === 'simplified' && (
                 <fieldset disabled={!pode} title={!pode ? motivo : undefined} className="imovib-ro min-w-0 border-0 p-0 m-0 bg-slate-50 border border-slate-200 rounded-[10px] p-4 space-y-2">
-                    <label htmlFor="imovib-preco-medio" className="block text-xs font-semibold text-slate-500">Preço médio de venda por unidade (R$)</label>
+                    <div className="flex flex-wrap items-end gap-x-4 gap-y-2">
+                        <div className="space-y-1.5">
+                            <label htmlFor="imovib-preco-medio" className="block text-xs font-semibold text-slate-500">Preço médio de venda por unidade (R$)</label>
+                            <MoneyCentsInput id="imovib-preco-medio" value={precoNaTela}
+                                onChange={v => { setPrecoM2(null); setPrecoMedio(v === '' ? 0 : Number(v)); }} onBlur={() => void gravarPrecoMedio()} className={CAMPO} />
+                        </div>
+                        <div className="space-y-1.5">
+                            <label htmlFor="imovib-preco-medio-m2" className="block text-xs font-semibold text-slate-500">Equivalente por m² privativo (R$/m²)</label>
+                            <span className="inline-flex" title={areaMedia ? undefined : 'Sem área privativa nas unidades à venda: não há m² para converter.'}>
+                                <MoneyCentsInput id="imovib-preco-medio-m2" value={m2NaTela} disabled={!areaMedia}
+                                    onChange={v => mudarPrecoM2(v === '' ? 0 : Number(v))} onBlur={() => void gravarPrecoMedio()} className={CAMPO} />
+                            </span>
+                        </div>
+                        {areaMedia && (
+                            <span className="text-sm text-slate-600 pb-2 tabular-nums">
+                                área privativa média {areaMedia.toLocaleString('pt-BR', { maximumFractionDigits: 2 })} m²
+                            </span>
+                        )}
+                    </div>
                     <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
-                        <MoneyCentsInput id="imovib-preco-medio" value={precoMedio ?? precoGravado}
-                            onChange={v => setPrecoMedio(v === '' ? 0 : Number(v))} onBlur={() => void gravarPrecoMedio()} className={CAMPO} />
                         {simplificado ? (
                             <span className="text-sm text-slate-700 tabular-nums">
                                 {unidades.toLocaleString('pt-BR')} × {brl2(precoGravado)} = <span className="font-semibold text-slate-900">{brl(math.vgvTotal)}</span>

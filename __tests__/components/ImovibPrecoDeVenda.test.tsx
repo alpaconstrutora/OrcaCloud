@@ -76,6 +76,18 @@ describe('Receitas › Preço e VGV', () => {
         expect(screen.getByText('VGV pelo espelho; o preço/m² vale para a unidade sem preço')).toBeTruthy();
     });
 
+    it('Simplificado: o equivalente por m² sai da área privativa média; digitar o R$/m² grava o preço por unidade', async () => {
+        const { study, user } = tela({ revenue_mode: 'simplified', revenue_simplified_unit_price: 800_000 });
+        const r = computeImovibMath(study);
+        const area = r.areaPrivativaVendavel / (r.produto.unidadesVendaveis - r.produto.unidadesSemArea);
+        const m2 = screen.getByLabelText('Equivalente por m² privativo (R$/m²)') as HTMLInputElement;
+        expect(m2.value).toBe((Math.round(800_000 / area * 100) / 100).toLocaleString('pt-BR', { minimumFractionDigits: 2, maximumFractionDigits: 2 }));
+        await user.clear(m2);
+        await user.type(m2, '1000000'); // MoneyCentsInput: os dois últimos dígitos são os centavos → R$ 10.000,00
+        await user.tab();
+        expect(updateStudy).toHaveBeenCalledWith('estudo-1', { revenue_simplified_unit_price: Math.round(10_000 * area * 100) / 100 });
+    });
+
     it('Simplificado sem preço avisa que o cálculo segue o Completo', () => {
         tela({ revenue_mode: 'simplified', revenue_simplified_unit_price: null });
         expect(screen.getByText('Sem o preço médio, o VGV segue o Completo.')).toBeTruthy();

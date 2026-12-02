@@ -1,7 +1,7 @@
 import React, { useState, useEffect, useRef } from 'react';
 import { ImovibStudy } from '../types';
 import { imovibService } from '../services/imovibService';
-import { ArrowLeft, Building2, Calculator, Loader2, AlertCircle, LineChart, Landmark, Pencil, FileBarChart, TrendingUp, History, Lock, Activity, SlidersHorizontal, LayoutGrid, Gavel, ClipboardCheck } from 'lucide-react';
+import { ArrowLeft, Building2, Calculator, Loader2, AlertCircle, LineChart, Landmark, Pencil, FileBarChart, TrendingUp, History, Lock, Activity, SlidersHorizontal, LayoutGrid, Gavel, ClipboardCheck, Sigma } from 'lucide-react';
 import ImovibPremisesForm from './ImovibPremisesForm';
 import ImovibStaticViability from './ImovibStaticViability';
 import ImovibDynamicForm from './ImovibDynamicForm';
@@ -16,6 +16,7 @@ import ImovibVersoesTab from './ImovibVersoesTab';
 import ImovibAcompanhamentoTab from './ImovibAcompanhamentoTab';
 import ImovibComiteTab from './ImovibComiteTab';
 import ImovibAuditoriaTab from './ImovibAuditoriaTab';
+import ImovibFormulasTab from './ImovibFormulasTab';
 import ImovibCalcularPeloAlvoSheet from './ImovibCalcularPeloAlvoSheet';
 import ImovibParecerDaIaCard from './ImovibParecerDaIaCard';
 import { useAuditoriaDoImovib } from '../hooks/useAuditoriaDoImovib';
@@ -37,12 +38,14 @@ interface ImovibDetailViewProps {
     onBack: () => void;
 }
 
-type AbaDoEstudo = 'executive_summary' | 'auditoria' | 'premises' | 'capex' | 'receitas' | 'capital' | 'risk_scenarios' | 'viability_static' | 'viability_dynamic' | 'versoes' | 'comite' | 'acompanhamento';
+type AbaDoEstudo = 'executive_summary' | 'auditoria' | 'formulas' | 'premises' | 'capex' | 'receitas' | 'capital' | 'risk_scenarios' | 'viability_static' | 'viability_dynamic' | 'versoes' | 'comite' | 'acompanhamento';
 
 const ABAS_DO_ESTUDO: TabsBarItem<AbaDoEstudo>[] = [
     { id: 'executive_summary', label: 'Resumo Executivo', icon: <FileBarChart className="w-4 h-4" /> },
     // Plano 2026-12-01-imovib-auditoria-e-alvo: o que falta, o que está errado e o que destoa, num lugar só.
     { id: 'auditoria', label: 'Auditoria', icon: <ClipboardCheck className="w-4 h-4" /> },
+    // Pedido de 02/12/2026: a conta de cada indicador, com as variáveis editáveis e o atalho para a tela de origem.
+    { id: 'formulas', label: 'Fórmulas', icon: <Sigma className="w-4 h-4" /> },
     { id: 'premises', label: 'Premissas', icon: <Building2 className="w-4 h-4" /> },
     { id: 'capex', label: 'Orçamento (CAPEX)', icon: <Calculator className="w-4 h-4" /> },
     // "Receitas e Capital" virou duas abas (decisão D7 do plano 2026-11-11).
@@ -344,6 +347,11 @@ const ImovibDetailView: React.FC<ImovibDetailViewProps> = ({ studyId, onBack }) 
                                         referencias={auditoria.referencias} onIrPara={irPara} />
                                 )}
                             </div>
+                        </ErrorBoundary>
+                    )}
+                    {activeTab === 'formulas' && (
+                        <ErrorBoundary>
+                            <ImovibFormulasTab study={study} onDataChanged={() => loadStudyDetails(false)} onIrPara={irPara} />
                         </ErrorBoundary>
                     )}
                     {activeTab === 'premises' && (

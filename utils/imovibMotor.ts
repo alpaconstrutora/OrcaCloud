@@ -107,7 +107,7 @@ export type ImovibSubAbaDeOrcamento = 'obra' | 'rubricas' | 'impostos' | 'posobr
 /** Sub-aba de Capital (ImovibCapitalForm). */
 export type ImovibSubAbaDeCapital = 'financiamento' | 'fontes' | 'aportes' | 'socios';
 /** Sub-aba de Receitas (ImovibReceitasForm). */
-export type ImovibSubAbaDeReceitas = 'espelho' | 'curva';
+export type ImovibSubAbaDeReceitas = 'preco' | 'espelho' | 'curva';
 /** Sub-aba de qualquer aba que tem sub-abas (plano 2026-12-01-imovib-auditoria-e-alvo: a auditoria leva até ela). */
 export type ImovibSubAba = ImovibSubAbaDePremissas | ImovibSubAbaDeOrcamento | ImovibSubAbaDeCapital | ImovibSubAbaDeReceitas;
 /** Lugar do estudo que corrige um aviso ou achado. */
@@ -146,6 +146,16 @@ export interface IndicadoresDeProduto {
     /** Custo de obra ÷ área privativa das tipologias vendáveis. */
     custoObraPorM2Privativo: number | null;
 }
+
+/**
+ * De onde veio o VGV da torre: 'espelho' (preço de cada unidade), 'preco_m2' (área vendável × preço/m² da torre) ou
+ * 'preco_medio' (VGV simplificado: unidades à venda × preço médio por unidade — revenue_mode).
+ */
+export type FonteDoVgvDoBloco = 'espelho' | 'preco_m2' | 'preco_medio';
+
+/** A mesma regra do CAPEX simplificado: o modo só vale com o preço preenchido; sem ele, o cálculo segue o detalhado. */
+export const vgvSimplificadoAtivo = (s: Pick<ImovibStudy, 'revenue_mode' | 'revenue_simplified_unit_price'>): boolean =>
+    s.revenue_mode === 'simplified' && (s.revenue_simplified_unit_price ?? 0) > 0;
 
 export interface ImovibMathResult {
     monthlyFlows: MonthlyFlow[];
@@ -194,7 +204,7 @@ export interface ImovibMathResult {
      * de vendas; unidade ainda sem preço vale área × preço/m²) ou 'preco_m2'
      * (área privativa VENDÁVEL × preço/m² do bloco).
      */
-    vgvPorBloco: Record<string, { vgv: number; fonte: 'espelho' | 'preco_m2' }>;
+    vgvPorBloco: Record<string, { vgv: number; fonte: FonteDoVgvDoBloco }>;
     /** Saldo devedor que as receitas não amortizaram e o investidor quita no último mês. */
     debtPayoffAtEnd: number;
     /**
@@ -330,6 +340,7 @@ export const calcularTirMensal = (cashFlows: number[]): { taxa: number; raizes: 
 export const CAMPOS_DO_MOTOR = [
     'land_cost',
     'capex_mode', 'capex_simplified_cost_sqm', 'capex_simplified_area_sqm',
+    'revenue_mode', 'revenue_simplified_unit_price',
     'construction_duration_months', 'sales_duration_months', 'construction_start_month', 'sales_start_month',
     'inflation_rate', 'discount_rate', 'tax_rate', 'brokerage_fee',
     'financing_percent', 'financing_rate_annual', 'funding_debt_percent',
@@ -557,6 +568,9 @@ function montarPremissas(study: ImovibStudy, options?: ImovibMathOptions): Premi
     let unidadesSemArea = 0;
     let unidadesSemEspelho = 0;
     const blocosSemPreco: string[] = [];
+    // VGV simplificado (pedido de 02/12/2026): cada unidade à venda vale o preço médio — a do espelho e a da tipologia.
+    const simplificadoNoVgv = vgvSimplificadoAtivo(study);
+    const precoMedio = simplificadoNoVgv ? study.revenue_simplified_unit_price! : 0;
     /** Torres cujo espelho inteiro está "sem unidade no empreendimento" (nunca alinhado) — revisão C1. */
     const blocosEspelhoSemVinculo: string[] = [];
 
@@ -586,13 +600,13 @@ function montarPremissas(study: ImovibStudy, options?: ImovibMathOptions): Premi
         let blockVgv: number;
         if (blocoTemEspelho) {
             if (doBloco.some(i => i.status === 'PERMUTADO')) espelhoTemPermutada = true;
-            const precoDa = (i: typeof doBloco[number]) => ((i.price || 0) > 0 ? i.price : (i.private_area || 0) * precoM2);
+            const precoDa = (i: typeof doBloco[number]) => (simplificadoNoVgv ? precoMedio : (i.price || 0) > 0 ? i.price : (i.private_area || 0) * precoM2);
             blockVgv = doBloco
                 .filter(i => i.status !== 'PERMUTADO')
                 .reduce((acc, i) => acc + precoDa(i), 0);
             // Fora do VGV, mas é capital do terrenista: entra na fatia da permuta (item 4.2).
             permutaDoEspelho += doBloco.filter(i => i.status === 'PERMUTADO').reduce((acc, i) => acc + precoDa(i), 0);
-            vgvPorBloco[block.id] = { vgv: blockVgv, fonte: 'espelho' };
+            vgvPorBloco[block.id] = { vgv: blockVgv, fonte: simplificadoNoVgv ? 'preco_medio' : 'espelho' };
             unidadesDoEspelho += doBloco.filter(i => i.status !== 'PERMUTADO').length;
             areaPrivativaVendavel += doBloco.filter(i => i.status !== 'PERMUTADO').reduce((acc, i) => acc + (i.private_area || 0), 0);
             for (const i of doBloco) {
@@ -601,8 +615,8 @@ function montarPremissas(study: ImovibStudy, options?: ImovibMathOptions): Premi
                 unidadesSemArea++;
             }
         } else {
-            blockVgv = blockVendavelArea * precoM2;
-            vgvPorBloco[block.id] = { vgv: blockVgv, fonte: 'preco_m2' };
+            blockVgv = simplificadoNoVgv ? blockUnidadesVendaveis * precoMedio : blockVendavelArea * precoM2;
+            vgvPorBloco[block.id] = { vgv: blockVgv, fonte: simplificadoNoVgv ? 'preco_medio' : 'preco_m2' };
             unidadesSemEspelho += blockUnidadesVendaveis;
             areaPrivativaVendavel += blockVendavelArea;
         }
@@ -651,16 +665,16 @@ function montarPremissas(study: ImovibStudy, options?: ImovibMathOptions): Premi
     } else if (baseVgvTotal <= 0 && blocosEspelhoSemVinculo.length === 0) {
         avisos.push({
             codigo: 'sem_preco',
-            mensagem: 'Nenhum bloco tem preço de venda por m²: o VGV fica zerado. Informe em Orçamento › Por torre.',
-            aba: 'capex',
-            subAba: 'obra',
+            mensagem: 'Nenhum bloco tem preço de venda por m²: o VGV fica zerado. Informe em Receitas › Preço e VGV.',
+            aba: 'receitas',
+            subAba: 'preco',
         });
     } else if (blocosSemPreco.length > 0) {
         avisos.push({
             codigo: 'bloco_sem_preco',
-            mensagem: `Sem preço de venda por m², fora do VGV: ${blocosSemPreco.join(', ')}. Informe em Orçamento › Por torre.`,
-            aba: 'capex',
-            subAba: 'obra',
+            mensagem: `Sem preço de venda por m², fora do VGV: ${blocosSemPreco.join(', ')}. Informe em Receitas › Preço e VGV.`,
+            aba: 'receitas',
+            subAba: 'preco',
         });
     }
     if (estrutura?.origem === 'estudo' && totalBlockArea > 0) {

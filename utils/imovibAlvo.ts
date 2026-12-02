@@ -23,7 +23,7 @@
  * Testes: __tests__/imovibAlvo.test.ts.
  */
 import type { ImovibStudy } from '../types';
-import { computeImovibMath, type ImovibAba, type ImovibMathOptions, type ImovibMathResult, type ImovibSubAba } from './imovibMotor';
+import { computeImovibMath, vgvSimplificadoAtivo, type ImovibAba, type ImovibMathOptions, type ImovibMathResult, type ImovibSubAba } from './imovibMotor';
 import { aplicarVariacao, ROTULO_DA_VARIAVEL, type VariavelDoEstudo } from './imovibVariacoes';
 import { calcularIndicadores } from './imovibIndicadores';
 import { IMOVIB_DEFAULTS, IMOVIB_FAIXA_DAS_VARIAVEIS } from '../constants/imovibDefaults';
@@ -130,7 +130,7 @@ export function aplicarFinanciamento(study: ImovibStudy, delta: number): { study
 }
 
 const ALAVANCAS: Record<Alavanca, DefinicaoDaAlavanca> = {
-    preco: { inteira: false, faixa: () => F.preco, aplicar: pela('preco'), onde: { aba: 'capex', subAba: 'obra' }, unidade: '%' },
+    preco: { inteira: false, faixa: () => F.preco, aplicar: pela('preco'), onde: { aba: 'receitas', subAba: 'preco' }, unidade: '%' },
     custo_obra: { inteira: false, faixa: () => F.custo_obra, aplicar: pela('custo_obra'), onde: { aba: 'capex', subAba: 'obra' }, unidade: '%' },
     terreno: { inteira: false, faixa: () => F.terreno, aplicar: pela('terreno'), onde: { aba: 'premises', subAba: 'terreno' }, unidade: '%' },
     velocidade_vendas: {
@@ -306,6 +306,11 @@ function textoDaMudanca(alavanca: Alavanca, d: number, limite = false): string {
 function antesEDepois(alavanca: Alavanca, study: ImovibStudy, base: ImovibMathResult, d: number): { antes: string; depois: string } {
     switch (alavanca) {
         case 'preco': {
+            // VGV simplificado: o que se edita é o preço médio por unidade.
+            if (vgvSimplificadoAtivo(study)) {
+                const p = study.revenue_simplified_unit_price!;
+                return { antes: `${brl(p)} por unidade`, depois: `${brl(p * (1 + d / 100))} por unidade` };
+            }
             const m2 = base.produto.vgvPorM2Privativo;
             return m2
                 ? { antes: `${brl(m2)}/m²`, depois: `${brl(m2 * (1 + d / 100))}/m²` }

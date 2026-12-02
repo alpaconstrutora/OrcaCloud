@@ -125,7 +125,7 @@ const ImovibDetailView: React.FC<ImovibDetailViewProps> = ({ studyId, onBack }) 
         else if (aba === 'receitas' && subAba) setSubAbaReceitas(subAba as ImovibSubAbaDeReceitas);
     };
     // Sub-aba de Receitas: espelho de vendas ou curva/perfil/distrato. O aviso que aponta o "espelho" cai em Receitas.
-    const [subAbaReceitas, setSubAbaReceitas] = useState<ImovibSubAbaDeReceitas>('espelho');
+    const [subAbaReceitas, setSubAbaReceitas] = useState<ImovibSubAbaDeReceitas>('preco');
     const irPara = async (destino: AbaDoEstudo | 'espelho', subAbaPedida?: ImovibSubAba) => {
         const aba: AbaDoEstudo = destino === 'espelho' ? 'receitas' : destino;
         const subAba: ImovibSubAba | undefined = destino === 'espelho' ? 'espelho' : subAbaPedida;
@@ -357,7 +357,7 @@ const ImovibDetailView: React.FC<ImovibDetailViewProps> = ({ studyId, onBack }) 
                     )}
                     {activeTab === 'capex' && (
                         <ErrorBoundary>
-                            <ImovibCapexForm study={study} onDataChanged={() => loadStudyDetails(false)} subAba={capexSubAba} />
+                            <ImovibCapexForm study={study} onDataChanged={() => loadStudyDetails(false)} subAba={capexSubAba} onIrPara={irPara} />
                         </ErrorBoundary>
                     )}
                     {activeTab === 'receitas' && (

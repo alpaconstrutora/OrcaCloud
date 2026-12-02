@@ -74,11 +74,11 @@ describe('montarPlanilhaImovib — abas do Excel do Resumo Executivo', () => {
         expect(linha(premissas, 'Repasse bancário / chaves', 1)[2]).toBe(70);
         expect(linha(premissas, 'Financiamento à produção / dívida', 1)[2]).toBe(60);
         const grupos = new Set(premissas.slice(1).map(l => l[0]));
-        expect([...grupos]).toEqual(['Cronograma', 'Terreno', 'Custos', 'Taxas', 'Curva de vendas', 'Perfil de recebimento', 'Distrato', 'Índices', 'Financiamento', 'Jurídico']);
+        expect([...grupos]).toEqual(['Cronograma', 'Terreno', 'Custos', 'Taxas', 'Preço de venda', 'Curva de vendas', 'Perfil de recebimento', 'Distrato', 'Índices', 'Financiamento', 'Jurídico']);
         // Número em toda premissa, exceto as que são escolha (texto) e as opcionais sem padrão (vazias).
         const ESCOLHAS = ['Tipo da curva', 'Revender a unidade distratada', 'Juros do financiamento na obra', 'Amortização do financiamento', 'Regime tributário',
-            'Pagamento do terreno', 'Modo do CAPEX', 'Curva de desembolso da obra', 'Alíquotas do regime', 'Patrimônio de afetação'];
-        const OPCIONAIS = ['Data-base', 'Aprovação do projeto', 'Registro da incorporação', 'Custo/m² do CAPEX simplificado', 'Custo/m² das áreas comuns do empreendimento', 'Área do CAPEX simplificado',
+            'Pagamento do terreno', 'Modo do CAPEX', 'Modo do VGV', 'Curva de desembolso da obra', 'Alíquotas do regime', 'Patrimônio de afetação'];
+        const OPCIONAIS = ['Data-base', 'Aprovação do projeto', 'Registro da incorporação', 'Custo/m² do CAPEX simplificado', 'Preço médio por unidade (VGV simplificado)', 'Custo/m² das áreas comuns do empreendimento', 'Área do CAPEX simplificado',
             'Pesos da curva de desembolso', 'Pesos da curva de vendas'];
         for (const l of premissas.slice(1)) {
             if (ESCOLHAS.includes(String(l[1]))) expect(typeof l[2]).toBe('string');

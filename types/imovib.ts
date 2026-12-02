@@ -643,6 +643,13 @@ export interface ImovibStudy {
     capex_mode?: 'simplified' | 'detailed';
     capex_simplified_cost_sqm?: number;
     capex_simplified_area_sqm?: number;
+    /**
+     * VGV: 'detailed' (padrão — espelho de vendas ou área × preço/m² da torre) ou 'simplified' (unidades à venda ×
+     * revenue_simplified_unit_price). Migration aplicar_20271202900000. Simplificado sem preço = o detalhado (motor).
+     */
+    revenue_mode?: 'simplified' | 'detailed' | null;
+    /** Preço médio de venda por unidade (R$) do VGV simplificado. */
+    revenue_simplified_unit_price?: number | null;
     /** Custo por m² das áreas comuns do Empreendimento (aba Áreas comuns); nulo = só área. Plano 2026-11-29. */
     common_area_cost_sqm?: number | null;
     /** Quando o template de rubricas do CAPEX foi aplicado. Preenchido = nunca reaplicar. */

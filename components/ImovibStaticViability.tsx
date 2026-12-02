@@ -52,7 +52,9 @@ const ImovibStaticViability: React.FC<ImovibStaticViabilityProps> = ({ study, on
     const blocosPeloEspelho = blocos.filter(b => b.fonte === 'espelho').length;
     const origemVgv = blocos.length === 0
         ? 'Sem blocos cadastrados'
-        : blocosPeloEspelho === blocos.length
+        : blocos.every(b => b.fonte === 'preco_medio')
+            ? 'Simplificado: unidades à venda × preço médio'
+            : blocosPeloEspelho === blocos.length
             ? 'Pelo espelho de vendas'
             : blocosPeloEspelho === 0
                 ? 'Área privativa vendável × preço/m²'

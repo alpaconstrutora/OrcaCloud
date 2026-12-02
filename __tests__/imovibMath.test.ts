@@ -469,3 +469,44 @@ describe('8.1 — indicadores de produto', () => {
         expect(p.custoObraPorM2Privativo).toBeNull();
     });
 });
+
+describe('VGV simplificado (02/12/2026): unidades à venda × preço médio por unidade', () => {
+    const comEspelho = () => {
+        const s: any = baseStudy();
+        const b = s.blocks[0].id;
+        s.unit_instances = [
+            { id: 'u1', block_id: b, name: '101', price: 500_000, private_area: 50, status: 'DISPONÍVEL' },
+            { id: 'u2', block_id: b, name: '102', price: 900_000, private_area: 80, status: 'VENDIDO' },
+            { id: 'u3', block_id: b, name: '103', price: 700_000, private_area: 60, status: 'PERMUTADO' },
+        ];
+        return s;
+    };
+
+    it('troca o espelho pelo preço médio; a permutada fica fora do VGV e entra na permuta ao preço médio', () => {
+        const s = { ...comEspelho(), revenue_mode: 'simplified', revenue_simplified_unit_price: 600_000 };
+        const r = computeImovibMath(s);
+        expect(r.vgvTotal).toBe(2 * 600_000);
+        expect(Object.values(r.vgvPorBloco)[0].fonte).toBe('preco_medio');
+        expect(r.produto.ticketMedio).toBe(600_000);
+        expect(r.capital.permuta).toBe(600_000);
+    });
+
+    it('sem espelho: unidades das tipologias vendáveis × preço médio', () => {
+        const base = computeImovibMath(baseStudy());
+        const r = computeImovibMath(baseStudy({ revenue_mode: 'simplified', revenue_simplified_unit_price: 1_000_000 }));
+        expect(r.produto.unidadesVendaveis).toBe(base.produto.unidadesVendaveis);
+        expect(r.vgvTotal).toBe(base.produto.unidadesVendaveis * 1_000_000);
+    });
+
+    it('simplificado sem preço = o cálculo de hoje (mesma regra do CAPEX)', () => {
+        const hoje = computeImovibMath(comEspelho());
+        const semPreco = computeImovibMath({ ...comEspelho(), revenue_mode: 'simplified', revenue_simplified_unit_price: null });
+        expect(semPreco.vgvTotal).toBe(hoje.vgvTotal);
+        expect(hoje.vgvTotal).toBe(1_400_000); // a permutada fora
+    });
+
+    it('a sensibilidade do preço vale no simplificado', () => {
+        const s = { ...comEspelho(), revenue_mode: 'simplified', revenue_simplified_unit_price: 600_000 };
+        expect(computeImovibMath(s, { vgvDelta: 10 }).vgvTotal).toBeCloseTo(1_320_000, 6);
+    });
+});

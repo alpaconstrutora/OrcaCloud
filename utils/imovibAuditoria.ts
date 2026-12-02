@@ -250,7 +250,7 @@ export function auditarEstudo(d: DadosDaAuditoria): AchadoDaAuditoria[] {
                 titulo: `Preço ${pct(Math.abs(posicao), 0)} ${posicao > 0 ? 'acima' : 'abaixo'} da média dos comparáveis`,
                 detalhe: `Fora da faixa de ±${L.precoVersusComparaveisPct}% em volta da média de ${resumo.n} comparável(is).`,
                 valor: `${brl(precoDoEstudo)}/m²`, referencia: `${brl(resumo.precoM2Medio!)}/m²`,
-                onde: { aba: 'capex', subAba: 'obra' },
+                onde: { aba: 'receitas', subAba: 'preco' },
             });
         }
         // VSO: só quando a curva é VSO (nas outras curvas a velocidade sobre o estoque não é constante).

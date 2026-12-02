@@ -111,7 +111,7 @@ describe('alavancas e limites', () => {
         const linhas = sugestoesParaAlvo(s, 'tir', (indicadoresDoAlvo(s).tir ?? 0) + 3);
         for (let i = 1; i < linhas.length; i++) expect(linhas[i].esforco).toBeGreaterThanOrEqual(linhas[i - 1].esforco);
         const preco = linhas.find(l => l.alavanca === 'preco')!;
-        expect(preco.onde).toEqual({ aba: 'capex', subAba: 'obra' });
+        expect(preco.onde).toEqual({ aba: 'receitas', subAba: 'preco' });
         expect(preco.indicadores.vgv).toBeGreaterThan(indicadoresDoAlvo(s).vgv);
         expect(preco.antes).toMatch(/\/m²$/);
     });

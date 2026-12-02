@@ -561,6 +561,70 @@ export interface PapeisDeEsquadria {
 export const camadaTemNomeDeJanela = (camada: string) => NOME_DE_JANELA.test(camada);
 export const camadaTemNomeDePorta = (camada: string) => NOME_DE_PORTA.test(camada);
 
+/**
+ * TOCO GIRADO (02/12/2026). O pedaço de parede entre a porta e o batente do canto (250 mm de uma
+ * parede de 200, por exemplo) é mais CURTO do que a parede é grossa: o pareamento acha as duas tampas
+ * da ponta mais perto uma da outra do que as faces, e lê o pedaço atravessado — "parede" de 250 de
+ * espessura por 200 de comprimento, perpendicular à parede de verdade. Assim ele não é colinear com
+ * nada, a emenda não atravessa a porta e o arco fica "sem vão" (17 arcos na prancha do tipo).
+ *
+ * Desvira quando a leitura girada encaixa: mesmo centro, comprimento = a espessura lida, espessura = o
+ * comprimento lido — e existe outra parede da MESMA espessura (±5 mm) na mesma reta (±5 mm), a até
+ * uma PORTA da ponta dele (`TOCO_GIRADO_ATE_MM`). Sem essa parede não há evidência de qual leitura
+ * é a certa. ⚠️ Com o teto de um buraco qualquer (6 m), o quadrado do canto de uma caixa de escada
+ * desvirava e emendava com a fachada do outro lado de um poço: "janela" de 4,3 m no vazio (medido).
+ */
+const TOCO_GIRADO_ATE_MM = 1500;
+
+function desvirarTocos<T extends ParedeDoDxf>(paredes: readonly T[]): T[] {
+  return paredes.map((p, i) => {
+    const L = Math.hypot(p.b.x - p.a.x, p.b.y - p.a.y);
+    if (!(L > 0) || L >= p.espessuraMm - 20) return p;
+    const ux = (p.b.x - p.a.x) / L;
+    const uy = (p.b.y - p.a.y) / L;
+    // A reta girada: pelo centro, na direção da normal.
+    const c = { x: (p.a.x + p.b.x) / 2, y: (p.a.y + p.b.y) / 2 };
+    const nx = -uy;
+    const ny = ux;
+    const meio = p.espessuraMm / 2;
+    /** Posição do centro na reta de `o`, se `o` tem a espessura da leitura girada e está na mesma reta. */
+    const naReta = (o: T): { tc: number; Lo: number } | null => {
+      if (o === p || Math.abs(o.espessuraMm - L) > 5) return null;
+      const Lo = Math.hypot(o.b.x - o.a.x, o.b.y - o.a.y);
+      if (!(Lo > 0)) return null;
+      const ox = (o.b.x - o.a.x) / Lo;
+      const oy = (o.b.y - o.a.y) / Lo;
+      if (Math.abs(ox * nx + oy * ny) < 0.999) return null;
+      if (Math.abs((c.x - o.a.x) * -oy + (c.y - o.a.y) * ox) > 5) return null;
+      return { tc: (c.x - o.a.x) * ox + (c.y - o.a.y) * oy, Lo };
+    };
+    // ⚠️ Girado, ele cai EM CIMA de uma peça que já existe: é o par das tampas dela (o toco de batente
+    // do pilarete entre duas portas), não uma peça faltando — desvirar duplicava o pilarete.
+    if (paredes.some((o) => { const r = naReta(o); return !!r && r.tc > -meio + 1 && r.tc < r.Lo + meio - 1; })) return p;
+    const encaixa = paredes.some((o, j) => {
+      if (j === i || Math.abs(o.espessuraMm - L) > 5) return false;
+      const Lo = Math.hypot(o.b.x - o.a.x, o.b.y - o.a.y);
+      if (!(Lo > 0)) return false;
+      const ox = (o.b.x - o.a.x) / Lo;
+      const oy = (o.b.y - o.a.y) / Lo;
+      if (Math.abs(ox * nx + oy * ny) < 0.999) return false;
+      if (Math.abs((c.x - o.a.x) * -oy + (c.y - o.a.y) * ox) > 5) return false;
+      // Distância, ao longo da reta, entre o toco girado e a outra parede.
+      const tc = (c.x - o.a.x) * ox + (c.y - o.a.y) * oy;
+      const folga = tc < 0 ? -tc - meio : tc > Lo ? tc - Lo - meio : -1;
+      return folga >= 0 && folga <= TOCO_GIRADO_ATE_MM;
+    });
+    if (!encaixa) return p;
+    return {
+      ...p,
+      a: { x: Math.round(c.x - nx * meio), y: Math.round(c.y - ny * meio) },
+      b: { x: Math.round(c.x + nx * meio), y: Math.round(c.y + ny * meio) },
+      espessuraMm: Math.round(L),
+      comprimentoMm: Math.round(p.espessuraMm),
+    };
+  });
+}
+
 export function aberturasDoDxf(
   paredes: readonly ParedeDoDxf[],
   leitura: { segmentos: readonly SegmentoDxf[]; arcos: readonly ArcoDxf[] },
@@ -587,7 +651,7 @@ export function aberturasDoDxf(
     return { kind: 'window', offsetMm: 0, widthMm: 0, heightMm: Math.max(1, Math.min(hip.janelaAlturaMm, alturaDaParedeMm - sill)), sillMm: sill };
   };
 
-  const comAberturas: ParedeComAberturas[] = paredes.map((p) => ({ ...p, aberturas: [] }));
+  const comAberturas: ParedeComAberturas[] = desvirarTocos(paredes).map((p) => ({ ...p, aberturas: [] }));
 
   const emendadas = emendarColineares(comAberturas, {
     vaoMinMm: hip.vaoMinMm,

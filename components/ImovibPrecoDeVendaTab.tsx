@@ -141,24 +141,26 @@ const ImovibPrecoDeVendaTab: React.FC<Props> = ({ study, math, onDataChanged }) 
                     <fieldset disabled={!pode} title={!pode ? motivo : undefined} className="imovib-ro min-w-0 border-0 p-0 m-0 divide-y divide-gray-100 border-y border-gray-100">
                         {blocos.map(block => {
                             const v = math.vgvPorBloco[block.id];
+                            // Unidades do espelho à venda sem preço: o motor as avalia por área × preço/m² da torre.
+                            const semPreco = v?.fonte === 'espelho'
+                                ? (study.unit_instances ?? []).filter(i => i.block_id === block.id && !i.fora_do_vgv && i.status !== 'PERMUTADO' && !((i.price ?? 0) > 0)).length
+                                : 0;
+                            const quandoConta = v?.fonte === 'preco_m2' ? 'Entra no VGV: área privativa vendável × preço/m²'
+                                : v?.fonte === 'preco_medio' ? 'Fora do cálculo: no Simplificado o VGV é unidades × preço médio'
+                                    : semPreco > 0 ? `VGV pelo espelho; o preço/m² vale para ${semPreco === 1 ? 'a unidade' : `as ${semPreco} unidades`} sem preço`
+                                        : 'VGV pelo espelho: todas as unidades têm preço, o preço/m² fica fora do cálculo';
                             return (
                                 <div key={block.id} className="flex flex-wrap items-center gap-x-4 gap-y-2 py-2.5">
                                     <span className="text-sm font-medium text-slate-700 min-w-[120px]">{block.name}</span>
-                                    {v?.fonte === 'preco_m2' ? (
-                                        <label className="flex text-xs font-semibold text-slate-500 items-center gap-2">
-                                            Preço de venda
-                                            <MoneyCentsInput id={`imovib-preco-torre-${block.id}`} value={precosDaTorre[block.id] ?? block.sales_price_sqm ?? 0}
-                                                onChange={x => setPrecosDaTorre(prev => ({ ...prev, [block.id]: x === '' ? 0 : Number(x) }))}
-                                                onBlur={() => void gravarPrecoDaTorre(block)} className={CAMPO} />
-                                            <span className="text-slate-500">/m²</span>
-                                        </label>
-                                    ) : (
-                                        // Fora do cálculo: o valor fica visível (e editável) só onde ele conta.
-                                        <span className="text-sm text-slate-600">
-                                            {v?.fonte === 'espelho' ? 'Preço de cada unidade do espelho de vendas' : 'Unidades à venda × preço médio'}
-                                            {(block.sales_price_sqm ?? 0) > 0 && <> · preço/m² da torre ({brl2(block.sales_price_sqm!)}) fora do cálculo</>}
-                                        </span>
-                                    )}
+                                    {/* Pedido de 02/12/2026: editável sempre, aqui; ao lado, quando o valor entra no cálculo. */}
+                                    <label className="flex text-xs font-semibold text-slate-500 items-center gap-2">
+                                        Preço de venda
+                                        <MoneyCentsInput id={`imovib-preco-torre-${block.id}`} value={precosDaTorre[block.id] ?? block.sales_price_sqm ?? 0}
+                                            onChange={x => setPrecosDaTorre(prev => ({ ...prev, [block.id]: x === '' ? 0 : Number(x) }))}
+                                            onBlur={() => void gravarPrecoDaTorre(block)} className={CAMPO} />
+                                        <span className="text-slate-500">/m²</span>
+                                    </label>
+                                    <span className={`text-sm ${semPreco > 0 || v?.fonte === 'preco_m2' ? 'text-slate-700' : 'text-slate-600'}`}>{quandoConta}</span>
                                     <span className="ml-auto text-sm text-slate-700">VGV da torre <span className="font-semibold text-slate-900 tabular-nums">{v && v.vgv > 0 ? brl(v.vgv) : '—'}</span></span>
                                 </div>
                             );

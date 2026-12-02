@@ -58,11 +58,22 @@ describe('Receitas › Preço e VGV', () => {
         expect(updateStudy).toHaveBeenCalledWith('estudo-1', { revenue_mode: 'simplified', revenue_simplified_unit_price: Math.round(ticket * 100) / 100 });
     });
 
-    it('Simplificado com preço: mostra a conta e esconde o campo de preço/m² da torre', () => {
+    it('Simplificado com preço: mostra a conta; o preço/m² da torre segue editável e diz que está fora do cálculo', () => {
         tela({ revenue_mode: 'simplified', revenue_simplified_unit_price: 800_000 });
         expect(screen.getByLabelText('Preço médio de venda por unidade (R$)')).toBeTruthy();
-        expect(screen.queryByLabelText(/^Preço de venda/)).toBeNull();
-        expect(screen.getByText(/Unidades à venda × preço médio/)).toBeTruthy();
+        expect(screen.getByLabelText(/^Preço de venda/)).toBeTruthy();
+        expect(screen.getByText('Fora do cálculo: no Simplificado o VGV é unidades × preço médio')).toBeTruthy();
+    });
+
+    it('torre com espelho: o preço/m² segue editável e diz para quantas unidades sem preço ele vale', () => {
+        const s: any = baseStudy();
+        const b = s.blocks[0].id;
+        tela({ unit_instances: [
+            { id: 'u1', block_id: b, name: '101', price: 500_000, private_area: 50, status: 'DISPONÍVEL' },
+            { id: 'u2', block_id: b, name: '102', price: 0, private_area: 80, status: 'DISPONÍVEL' },
+        ] });
+        expect(screen.getByLabelText(/^Preço de venda/)).toBeTruthy();
+        expect(screen.getByText('VGV pelo espelho; o preço/m² vale para a unidade sem preço')).toBeTruthy();
     });
 
     it('Simplificado sem preço avisa que o cálculo segue o Completo', () => {

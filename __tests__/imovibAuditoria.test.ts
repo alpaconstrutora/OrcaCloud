@@ -142,3 +142,16 @@ describe('auditoria — leitura que falha e ordem', () => {
         expect(new Set(lista.map(a => a.id)).size).toBe(lista.length);
     });
 });
+
+describe('auditoria — critério não atendido leva ao "Calcular pelo alvo"', () => {
+    it('TIR, margem e VPL carregam o indicador e o mínimo; exposição não é indicador do alvo', () => {
+        const s = baseStudy({ hurdle_margin_percent: 99, discount_rate: 500, hurdle_irr_spread: 0, hurdle_max_exposure: 1 });
+        const criterios = auditar(s).filter(a => a.codigo === 'criterio_nao_atendido');
+        const porId = (fragmento: string) => criterios.find(a => a.titulo.includes(fragmento));
+        expect(porId('Margem')?.alvo).toEqual({ indicador: 'margem', valor: 99 });
+        expect(porId('TIR')?.alvo).toEqual({ indicador: 'tir', valor: 500 });
+        expect(porId('VPL')?.alvo).toEqual({ indicador: 'vpl', valor: 0 });
+        expect(porId('Exposição')).toBeDefined();
+        expect(porId('Exposição')!.alvo).toBeUndefined();
+    });
+});

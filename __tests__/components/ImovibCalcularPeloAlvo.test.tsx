@@ -81,3 +81,11 @@ describe('Calcular pelo alvo', () => {
         expect(within(tabela).getAllByText(/Não chega lá entre/).length).toBeGreaterThan(0);
     });
 });
+
+describe('Calcular pelo alvo aberto por um critério da Auditoria', () => {
+    it('abre no indicador do critério com o mínimo exigido no campo', () => {
+        render(<ConfirmProvider><ImovibCalcularPeloAlvoSheet open onClose={vi.fn()} study={estudo()} inicial={{ indicador: 'margem', valor: 15 }} /></ConfirmProvider>);
+        expect((screen.getByLabelText('Indicador') as HTMLSelectElement).value).toBe('margem');
+        expect(campoDoValor().value).toBe('15');
+    });
+});

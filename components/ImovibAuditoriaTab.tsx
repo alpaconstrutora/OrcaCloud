@@ -1,5 +1,5 @@
 import React, { useMemo } from 'react';
-import { ArrowRight, CheckCircle2, Inbox, Loader2, RefreshCw } from 'lucide-react';
+import { ArrowRight, CheckCircle2, Inbox, Loader2, RefreshCw, Target } from 'lucide-react';
 import ActionIconButton from './ui/ActionIconButton';
 import { FilterPopover, type FilterPopoverOption } from './ui/FilterPopover';
 import { usePersistedState } from './ui/TableUtils';
@@ -7,7 +7,7 @@ import type { IrParaImovib } from '../hooks/useImovibMath';
 import { rotuloDoLugar } from '../constants/imovibNavegacao';
 import {
     ROTULO_DA_GRAVIDADE, ROTULO_DO_TIPO, contagemDaAuditoria,
-    type AchadoDaAuditoria, type GravidadeDoAchado, type TipoDoAchado,
+    type AchadoDaAuditoria, type AlvoDoAchado, type GravidadeDoAchado, type TipoDoAchado,
 } from '../utils/imovibAuditoria';
 
 /**
@@ -42,7 +42,7 @@ const Bolinha: React.FC<{ g: GravidadeDoAchado; className?: string }> = ({ g, cl
     </>
 );
 
-const LinhaDoAchado: React.FC<{ a: AchadoDaAuditoria; onIrPara: IrParaImovib }> = ({ a, onIrPara }) => {
+const LinhaDoAchado: React.FC<{ a: AchadoDaAuditoria; onIrPara: IrParaImovib; onCalcularPeloAlvo?: (alvo?: AlvoDoAchado) => void }> = ({ a, onIrPara, onCalcularPeloAlvo }) => {
     const idTitulo = React.useId();
     return (
         <li aria-labelledby={idTitulo} className="px-4 py-3">
@@ -62,11 +62,20 @@ const LinhaDoAchado: React.FC<{ a: AchadoDaAuditoria; onIrPara: IrParaImovib }> 
                             )}
                         </p>
                     </div>
-                    {/* Resultado não se corrige no lugar: se vê (e se muda nas premissas que o produzem). */}
-                    <button type="button" onClick={() => onIrPara(a.onde.aba, a.onde.subAba)} className={LINK_ACAO}
-                        title={`Abre ${rotuloDoLugar(a.onde.aba, a.onde.subAba)}`}>
-                        {a.tipo === 'resultado' ? 'Ver em' : 'Corrigir em'} {rotuloDoLugar(a.onde.aba, a.onde.subAba)} <ArrowRight className="w-3.5 h-3.5" aria-hidden="true" />
-                    </button>
+                    <div className="flex flex-wrap items-center gap-1">
+                        {/* Critério de TIR, margem ou VPL: o painel já abre com o mínimo exigido. */}
+                        {a.alvo && onCalcularPeloAlvo && (
+                            <button type="button" onClick={() => onCalcularPeloAlvo(a.alvo)} className={LINK_ACAO}
+                                title="Mostra quanto mudar cada alavanca (preço, custo, terreno, prazos) para atender este critério">
+                                <Target className="w-3.5 h-3.5" aria-hidden="true" /> Calcular o que mudar
+                            </button>
+                        )}
+                        {/* Resultado não se corrige no lugar: se vê (e se muda nas premissas que o produzem). */}
+                        <button type="button" onClick={() => onIrPara(a.onde.aba, a.onde.subAba)} className={LINK_ACAO}
+                            title={`Abre ${rotuloDoLugar(a.onde.aba, a.onde.subAba)}`}>
+                            {a.tipo === 'resultado' ? 'Ver em' : 'Corrigir em'} {rotuloDoLugar(a.onde.aba, a.onde.subAba)} <ArrowRight className="w-3.5 h-3.5" aria-hidden="true" />
+                        </button>
+                    </div>
                 </div>
             </div>
         </li>
@@ -78,9 +87,11 @@ interface ImovibAuditoriaTabProps {
     carregando: boolean;
     onRecarregar: () => void;
     onIrPara: IrParaImovib;
+    /** Abre o "Calcular pelo alvo" (o mesmo do Resumo Executivo); com `alvo`, já preenchido. */
+    onCalcularPeloAlvo?: (alvo?: AlvoDoAchado) => void;
 }
 
-const ImovibAuditoriaTab: React.FC<ImovibAuditoriaTabProps> = ({ achados, carregando, onRecarregar, onIrPara }) => {
+const ImovibAuditoriaTab: React.FC<ImovibAuditoriaTabProps> = ({ achados, carregando, onRecarregar, onIrPara, onCalcularPeloAlvo }) => {
     const [tipoSalvo, setTipo] = usePersistedState<FiltroTipo>('imovib:auditoria:tipo', '');
     const tipo: FiltroTipo = OPCOES_TIPO.some(o => o.value === tipoSalvo) ? tipoSalvo : '';
     const lista = useMemo(() => (achados ?? []).filter(a => !tipo || a.tipo === tipo), [achados, tipo]);
@@ -106,6 +117,13 @@ const ImovibAuditoriaTab: React.FC<ImovibAuditoriaTabProps> = ({ achados, carreg
                     )}
                 </p>
                 <div className="ml-auto flex items-center gap-2">
+                    {onCalcularPeloAlvo && (
+                        <button type="button" onClick={() => onCalcularPeloAlvo()}
+                            title="Escolha um indicador e o valor que quer: o sistema mostra quanto mudar cada alavanca para chegar lá"
+                            className="flex items-center gap-1.5 h-9 px-3.5 bg-white text-gray-700 border border-gray-200 hover:bg-gray-50 rounded-[6px] font-medium text-[13px] transition-all active:scale-95">
+                            <Target className="w-[15px] h-[15px]" aria-hidden="true" /> Calcular pelo alvo
+                        </button>
+                    )}
                     <FilterPopover<FiltroTipo> label="Tipo" value={tipo} onChange={setTipo} options={OPCOES_TIPO} />
                     <ActionIconButton kind="edit" icon={carregando ? <Loader2 className="w-4 h-4 animate-spin" /> : <RefreshCw className="w-4 h-4" />}
                         title={carregando ? 'Conferindo…' : 'Conferir de novo (relê riscos, comparáveis, due diligence e o Comercial)'}
@@ -145,7 +163,7 @@ const ImovibAuditoriaTab: React.FC<ImovibAuditoriaTabProps> = ({ achados, carreg
                                     <span className="text-xs font-medium bg-slate-200 text-slate-700 rounded-[6px] px-1.5 tabular-nums">{grupo.length}</span>
                                 </h2>
                                 <ul className="divide-y divide-gray-100">
-                                    {grupo.map(a => <LinhaDoAchado key={a.id} a={a} onIrPara={onIrPara} />)}
+                                    {grupo.map(a => <LinhaDoAchado key={a.id} a={a} onIrPara={onIrPara} onCalcularPeloAlvo={onCalcularPeloAlvo} />)}
                                 </ul>
                             </section>
                         );

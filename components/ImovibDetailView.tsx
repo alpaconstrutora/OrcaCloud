@@ -16,9 +16,10 @@ import ImovibVersoesTab from './ImovibVersoesTab';
 import ImovibAcompanhamentoTab from './ImovibAcompanhamentoTab';
 import ImovibComiteTab from './ImovibComiteTab';
 import ImovibAuditoriaTab from './ImovibAuditoriaTab';
+import ImovibCalcularPeloAlvoSheet from './ImovibCalcularPeloAlvoSheet';
 import ImovibParecerDaIaCard from './ImovibParecerDaIaCard';
 import { useAuditoriaDoImovib } from '../hooks/useAuditoriaDoImovib';
-import { contagemDaAuditoria } from '../utils/imovibAuditoria';
+import { contagemDaAuditoria, type AlvoDoAchado } from '../utils/imovibAuditoria';
 import ImovibCongelarVersao from './ImovibCongelarVersao';
 import ImovibFaixaEdicaoDeVersao from './ImovibFaixaEdicaoDeVersao';
 import ImovibPreferenciasSheet from './ImovibPreferenciasSheet';
@@ -79,6 +80,8 @@ const ImovibDetailView: React.FC<ImovibDetailViewProps> = ({ studyId, onBack }) 
     // comparáveis, due diligence, Comercial) se editam em outras abas — relê ao voltar para a Auditoria ou o Resumo.
     const auditoria = useAuditoriaDoImovib(study);
     const contagemDaAuditoriaAtual = auditoria.achados ? contagemDaAuditoria(auditoria.achados) : null;
+    // "Calcular pelo alvo" aberto pela Auditoria (botão do topo ou critério não atendido, que já vem preenchido).
+    const [alvoDaAuditoria, setAlvoDaAuditoria] = useState<{ inicial?: AlvoDoAchado } | null>(null);
     const ehAdmin = useImovibEhAdminDaOrg(study?.organization_id);
     const [salvandoVersao, setSalvandoVersao] = useState(false);
     const confirm = useConfirm();
@@ -334,7 +337,12 @@ const ImovibDetailView: React.FC<ImovibDetailViewProps> = ({ studyId, onBack }) 
                             <div className="space-y-3">
                                 {/* Entrega 2: parecer da IA ACIMA da fila (§6.14) */}
                                 <ImovibParecerDaIaCard study={study} math={auditoria.math} achados={auditoria.achados} onGerado={() => void loadStudyDetails(false)} />
-                                <ImovibAuditoriaTab achados={auditoria.achados} carregando={auditoria.carregando} onRecarregar={auditoria.recarregar} onIrPara={irPara} />
+                                <ImovibAuditoriaTab achados={auditoria.achados} carregando={auditoria.carregando} onRecarregar={auditoria.recarregar} onIrPara={irPara}
+                                    onCalcularPeloAlvo={alvo => setAlvoDaAuditoria({ inicial: alvo })} />
+                                {alvoDaAuditoria && (
+                                    <ImovibCalcularPeloAlvoSheet open onClose={() => setAlvoDaAuditoria(null)} study={study} inicial={alvoDaAuditoria.inicial}
+                                        referencias={auditoria.referencias} onIrPara={irPara} />
+                                )}
                             </div>
                         </ErrorBoundary>
                     )}

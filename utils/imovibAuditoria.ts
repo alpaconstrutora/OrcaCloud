@@ -23,6 +23,7 @@ import { avisosDasParticipacoes, type ImovibPartner } from './imovibSocios';
 import { itemDaDueDiligenceQueTrava } from './imovibDueDiligenceMatricula';
 import type { LinhaEstudoXComercial } from './imovibEstudoXComercial';
 import { diferencasDaVersaoPublicada, numerosParaComparar, textoDasDiferencas, type NumerosComparados } from './imovibVersaoDesatualizada';
+import type { IndicadorAlvo } from './imovibAlvo';
 
 /** O que falta preencher · valor que o cálculo não consegue usar · valor fora do que se espera · resultado abaixo dos mínimos. */
 export type TipoDoAchado = 'falta' | 'erro' | 'discrepancia' | 'resultado';
@@ -42,7 +43,14 @@ export interface AchadoDaAuditoria {
     valor?: string;
     referencia?: string;
     onde: { aba: ImovibAba; subAba?: ImovibSubAba };
+    /** Critério que o "Calcular pelo alvo" sabe perseguir: o indicador e o mínimo exigido (abre o painel já preenchido). */
+    alvo?: AlvoDoAchado;
 }
+
+export type AlvoDoAchado = { indicador: IndicadorAlvo; valor: number };
+
+/** Critério do parecer → indicador do "Calcular pelo alvo". Exposição máxima não é indicador do alvo. */
+const INDICADOR_DO_CRITERIO: Partial<Record<string, IndicadorAlvo>> = { tir_acima_da_tma: 'tir', margem_minima: 'margem', vpl_positivo: 'vpl' };
 
 /** Lista lida do banco: os dados, ou o erro da leitura. */
 export type Leitura<T> = { ok: true; dados: T } | { ok: false; erro: string };
@@ -386,7 +394,11 @@ export function auditarEstudo(d: DadosDaAuditoria): AchadoDaAuditoria[] {
     for (const c of criteriosDoParecer(study, math, ind)) {
         if (c.atende !== false) continue;
         const fmt = (x: number | null) => (x == null ? '—' : c.unidade === 'R$' ? brl(x) : `${x.toLocaleString('pt-BR', { maximumFractionDigits: 2 })}${c.unidade === '%' ? '%' : '% a.a.'}`);
-        add({ codigo: 'criterio_nao_atendido', chave: c.id, tipo: 'resultado', gravidade: 'info', titulo: `${c.rotulo}: não atende`, valor: fmt(c.valor), referencia: fmt(c.minimo), onde: { aba: 'executive_summary' } });
+        const indicador = INDICADOR_DO_CRITERIO[c.id];
+        add({
+            codigo: 'criterio_nao_atendido', chave: c.id, tipo: 'resultado', gravidade: 'info', titulo: `${c.rotulo}: não atende`, valor: fmt(c.valor), referencia: fmt(c.minimo), onde: { aba: 'executive_summary' },
+            ...(indicador && c.minimo != null ? { alvo: { indicador, valor: c.minimo } } : {}),
+        });
     }
 
     return achados.sort((a, b) =>

@@ -107,7 +107,9 @@ const ImovibCalcularPeloAlvoSheet: React.FC<Props> = ({ open, onClose, study, re
     };
 
     // "12% a.a.", "15%", "R$ 1,5 mi", "mês 30" — sem espaço antes do %.
-    const colunas = COLUNAS.filter(c => !SO_QUANDO_ALVO.has(c.id) || linhas?.indicador === c.id);
+    // O indicador pedido vem primeiro: com 7 colunas a tabela rola de lado, e o alvo nunca fica escondido na borda.
+    const colunas = COLUNAS.filter(c => !SO_QUANDO_ALVO.has(c.id) || linhas?.indicador === c.id)
+        .sort((a, b) => Number(b.id === linhas?.indicador) - Number(a.id === linhas?.indicador));
     const fmtAlvo = (x: number) => (indicador === 'payback' ? `mês ${x}` : indicador === 'multiplo' ? vezes(x) : def.unidade === 'R$' ? mi(x) : pct(x, def.unidade));
 
     return (
@@ -149,49 +151,47 @@ const ImovibCalcularPeloAlvoSheet: React.FC<Props> = ({ open, onClose, study, re
                         {linhas.sugestoes.length === 0 ? (
                             <p className="text-sm text-gray-600">Nenhuma alavanca muda {NA_FRASE[linhas.indicador]} neste estudo.</p>
                         ) : (<>
-                        <div className="overflow-x-auto rounded-[10px] border border-gray-100">
-                            <table className="w-full text-left border-collapse">
-                                <thead>
-                                    <tr className="bg-white text-gray-700 font-semibold text-xs border-b border-gray-200">
-                                        <th className="px-4 py-2 border-r border-gray-100">Alavanca e mudança</th>
-                                        {colunas.map(c => (
-                                            <th key={c.id} className={`${TH} ${c.id === linhas.indicador ? 'text-blue-700' : ''}`}>{c.rotulo}</th>
-                                        ))}
-                                        <th className="px-3 py-2"><span className="sr-only">Ações</span></th>
-                                    </tr>
-                                </thead>
-                                <tbody className="divide-y divide-gray-200">
-                                    {linhas.sugestoes.map(s => (
-                                        <tr key={s.alavanca} className="align-top">
-                                            <td className="px-4 py-2.5 border-r border-gray-100 text-sm font-normal text-gray-800 min-w-[13rem]">
-                                                <p className="font-medium text-gray-900">{s.rotulo}</p>
-                                                <p className={s.delta == null ? 'text-amber-700' : 'text-gray-900'}>
-                                                    {s.textoDaMudanca}
-                                                </p>
-                                                <p className="text-xs text-gray-600">{s.antes} → {s.depois}</p>
-                                                {s.alerta && <p className="text-xs text-amber-700 mt-0.5">{s.alerta}</p>}
-                                            </td>
+                            <div className="overflow-x-auto rounded-[10px] border border-gray-100">
+                                <table className="w-full text-left border-collapse">
+                                    <thead>
+                                        <tr className="bg-white text-gray-700 font-semibold text-xs border-b border-gray-200">
+                                            <th className="px-4 py-2 border-r border-gray-100">Alavanca e mudança</th>
                                             {colunas.map(c => (
-                                                <td key={c.id} className={`${TD} ${c.id === linhas.indicador ? 'text-blue-700' : ''}`}>{c.fmt(s.indicadores)}</td>
+                                                <th key={c.id} className={`${TH} ${c.id === linhas.indicador ? 'text-blue-700' : ''}`}>{c.rotulo}</th>
                                             ))}
-                                            <td className="px-3 py-2.5 text-right">
-                                                {onIrPara && (
-                                                    <button type="button" onClick={() => { onClose(); onIrPara(s.onde.aba, s.onde.subAba); }}
-                                                        title={`Abre ${rotuloDoLugar(s.onde.aba, s.onde.subAba)}, onde este valor se edita`}
-                                                        className="inline-flex items-center gap-1 h-8 px-2 rounded-[6px] text-sm font-medium text-blue-600 hover:text-blue-800 hover:bg-blue-50 whitespace-nowrap">
-                                                        Ir para <ArrowRight className="w-3.5 h-3.5" aria-hidden="true" />
-                                                    </button>
-                                                )}
-                                            </td>
                                         </tr>
-                                    ))}
-                                </tbody>
-                            </table>
-                        </div>
-                        <p className="text-xs text-gray-600">
-                            Ordenado do que pede menos mudança ao que pede mais, dentro da faixa do teste de estresse. Cada linha muda só uma
-                            alavanca; combinar duas pede menos de cada uma. Alavanca que não mexe neste indicador não aparece.
-                        </p>
+                                    </thead>
+                                    <tbody className="divide-y divide-gray-200">
+                                        {linhas.sugestoes.map(s => (
+                                            <tr key={s.alavanca} className="align-top">
+                                                <td className="px-4 py-2.5 border-r border-gray-100 text-sm font-normal text-gray-800 min-w-[13rem]">
+                                                    <p className="font-medium text-gray-900">{s.rotulo}</p>
+                                                    <p className={s.delta == null ? 'text-amber-700' : 'text-gray-900'}>
+                                                        {s.textoDaMudanca}
+                                                    </p>
+                                                    <p className="text-xs text-gray-600">{s.antes} → {s.depois}</p>
+                                                    {s.alerta && <p className="text-xs text-amber-700 mt-0.5">{s.alerta}</p>}
+                                                    {/* Dentro da célula, não numa coluna no fim: a tabela larga escondia o atalho. */}
+                                                    {onIrPara && (
+                                                        <button type="button" onClick={() => { onClose(); onIrPara(s.onde.aba, s.onde.subAba); }}
+                                                            title={`Abre ${rotuloDoLugar(s.onde.aba, s.onde.subAba)}, onde este valor se edita`}
+                                                            className="-ml-2 mt-1 inline-flex items-center gap-1 h-8 px-2 rounded-[6px] text-sm font-medium text-blue-600 hover:text-blue-800 hover:bg-blue-50 whitespace-nowrap">
+                                                            Ir para {rotuloDoLugar(s.onde.aba, s.onde.subAba)} <ArrowRight className="w-3.5 h-3.5" aria-hidden="true" />
+                                                        </button>
+                                                    )}
+                                                </td>
+                                                {colunas.map(c => (
+                                                    <td key={c.id} className={`${TD} ${c.id === linhas.indicador ? 'text-blue-700' : ''}`}>{c.fmt(s.indicadores)}</td>
+                                                ))}
+                                            </tr>
+                                        ))}
+                                    </tbody>
+                                </table>
+                            </div>
+                            <p className="text-xs text-gray-600">
+                                Ordenado do que pede menos mudança ao que pede mais, dentro da faixa do teste de estresse. Cada linha muda só uma
+                                alavanca; combinar duas pede menos de cada uma. Alavanca que não mexe neste indicador não aparece.
+                            </p>
                         </>)}
                     </section>
                 )}

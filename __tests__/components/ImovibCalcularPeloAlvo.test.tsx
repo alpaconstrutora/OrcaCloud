@@ -103,5 +103,7 @@ describe('Calcular pelo alvo — exposição máxima', () => {
         const tabela = screen.getByRole('table');
         expect(within(tabela).getByText('Exposição')).toBeTruthy();
         expect(within(tabela).queryByText('Múltiplo')).toBeNull();
+        // O indicador pedido é a primeira coluna depois da alavanca (a tabela larga não o esconde na borda).
+        expect(within(tabela).getAllByRole('columnheader').map(h => h.textContent)[1]).toBe('Exposição');
     });
 });

@@ -17,7 +17,15 @@
 import { existsSync, readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import { lerDxf } from '../utils/dxfLeitor';
-import { aberturasDoDxf, HIPOTESES_ESQUADRIAS_PADRAO, paredesDasCamadas, tirarDuplicadas, type ParedeComAberturas } from '../utils/dxfParaKernel';
+import {
+  aberturasDoDxf,
+  camadaTemNomeDeJanela,
+  camadaTemNomeDePorta,
+  HIPOTESES_ESQUADRIAS_PADRAO,
+  paredesDasCamadas,
+  tirarDuplicadas,
+  type ParedeComAberturas,
+} from '../utils/dxfParaKernel';
 
 const PASTA = process.env.DXF_REFERENCIAS ?? 'C:/D/ORÇACLOUD/referencias-dxf';
 const PREFEITURA = `${PASTA}/prefeitura-r15-comunicado09.dxf`;
@@ -26,14 +34,30 @@ const EMPRESA =
   process.env.DXF_REAL ??
   'C:/D/ALPA/0 - PROJETOS/1 - PROJETOS/1 - PROJETO ARQUITETÔNICO/APROVADO/EMITIDO/projeto_de_Altair_Prefeitura_e_retificado_para_plotar - 20-02-17 - Cópia.dxf';
 
+/** Como o painel gera: os papéis de janela e de porta pré-preenchidos pelo nome da camada (item 17). */
 function gerar(arquivo: string, camadas: string[]) {
   const leitura = lerDxf(readFileSync(arquivo, 'utf8'));
   const paredes = tirarDuplicadas(paredesDasCamadas(leitura.segmentos, camadas, 1000)).paredes;
-  const r = aberturasDoDxf(paredes, leitura, 1000, camadas, 2800, HIPOTESES_ESQUADRIAS_PADRAO);
+  const outras = leitura.porCamada.map((c) => c.camada).filter((c) => !camadas.includes(c) && !/guarda.?corpo|parapeito|corrim/i.test(c));
+  const papeis = { janela: outras.filter(camadaTemNomeDeJanela), porta: outras.filter((c) => !camadaTemNomeDeJanela(c) && camadaTemNomeDePorta(c)) };
+  const r = aberturasDoDxf(paredes, leitura, 1000, camadas, 2800, HIPOTESES_ESQUADRIAS_PADRAO, papeis);
   const conta = (kind: string) => r.paredes.reduce((s, p) => s + p.aberturas.filter((a) => a.kind === kind).length, 0);
+  const correr = r.paredes.reduce((s, p) => s + p.aberturas.filter((a) => (a as { correr?: boolean }).correr).length, 0);
   const metros = r.paredes.reduce((s, p) => s + Math.hypot(p.b.x - p.a.x, p.b.y - p.a.y), 0) / 1000;
-  return { paredes: r.paredes, resumo: r.resumo, portas: conta('door'), janelas: conta('window'), vaos: conta('passage'), metros };
+  return { paredes: r.paredes, resumo: r.resumo, portas: conta('door') - correr, correr, janelas: conta('window'), vaos: conta('passage'), metros };
 }
+
+/** As aberturas (tipo, com "correr" à parte) cujo centro fica a até `raio` do ponto. */
+const aberturasEm = (paredes: ParedeComAberturas[], x: number, y: number, raio = 700) =>
+  paredes.flatMap((w) => {
+    const L = Math.hypot(w.b.x - w.a.x, w.b.y - w.a.y);
+    return w.aberturas
+      .filter((a) => {
+        const m = a.offsetMm + a.widthMm / 2;
+        return Math.hypot(w.a.x + ((w.b.x - w.a.x) / L) * m - x, w.a.y + ((w.b.y - w.a.y) / L) * m - y) < raio;
+      })
+      .map((a) => ((a as { correr?: boolean }).correr ? 'correr' : a.kind));
+  });
 
 /** Paredes com uma ponta a até 5 mm do ponto. */
 const pontasEm = (paredes: ParedeComAberturas[], x: number, y: number) =>
@@ -42,14 +66,17 @@ const pontasEm = (paredes: ParedeComAberturas[], x: number, y: number) =>
 describe.skipIf(!existsSync(PREFEITURA))('planta real · prefeitura (metro, a 1,6 km da origem, sem porta desenhada)', () => {
   const g = existsSync(PREFEITURA) ? gerar(PREFEITURA, ['Parede 20cm', 'Parede 15cm', '0']) : null;
 
-  it('régua de 02/12/2026: 422 paredes, 1.604 m, 146 janelas, 121 vãos, 132 pontas soltas', () => {
+  // Item 17 (02/12/2026): 146 → 121 janelas — as que saíram eram linhas de GUARDA-CORPO de varanda (11), de
+  // ESCADA (2) e janelas "emprestadas" de blocos vizinhos fora do vão; a esquadria agora vem do nome/camada.
+  it('régua de 02/12/2026: 428 paredes, 121 janelas, 123 vãos, 108 pontas soltas', () => {
     const r = g!;
     expect(r.paredes.length).toBeGreaterThanOrEqual(400);
     expect(r.paredes.length).toBeLessThanOrEqual(440);
-    expect(r.metros).toBeGreaterThan(1570);
-    expect(r.janelas).toBeGreaterThanOrEqual(143);
+    // 1.604 → 1.517 m: os trechos de "parede com janela" por cima de vão de varanda/escada/bancada sumiram.
+    expect(r.metros).toBeGreaterThan(1490);
+    expect(r.janelas).toBeGreaterThanOrEqual(118);
     expect(r.vaos).toBeGreaterThanOrEqual(115);
-    expect(r.resumo.pontasSoltas).toBeLessThanOrEqual(140);
+    expect(r.resumo.pontasSoltas).toBeLessThanOrEqual(115);
   });
 
   it('a porta encostada no canto (o print do item 10) fecha o canto nos três pavimentos', () => {
@@ -64,21 +91,35 @@ describe.skipIf(!existsSync(PREFEITURA))('planta real · prefeitura (metro, a 1,
 describe.skipIf(!existsSync(TIPO))('planta real · pavimento tipo (portas com arco)', () => {
   const g = existsSync(TIPO) ? gerar(TIPO, ['Parede 15cm', 'Parede 20cm']) : null;
 
-  it('régua de 02/12/2026: 177 paredes, 51 portas, 73 janelas, 17 pontas soltas, 7 arcos sem vão', () => {
+  it('régua de 02/12/2026: 180 paredes, 47 portas de abrir, 17 de correr, 49 janelas, 11 pontas soltas', () => {
     const r = g!;
     expect(r.paredes.length).toBeGreaterThanOrEqual(165);
     expect(r.paredes.length).toBeLessThanOrEqual(185);
-    expect(r.portas).toBeGreaterThanOrEqual(49);
-    expect(r.janelas).toBeGreaterThanOrEqual(71);
-    expect(r.resumo.pontasSoltas).toBeLessThanOrEqual(20);
-    expect(r.resumo.arcosSemVao).toBeLessThanOrEqual(8);
+    expect(r.portas).toBeGreaterThanOrEqual(45);
+    expect(r.correr).toBeGreaterThanOrEqual(15);
+    expect(r.janelas).toBeGreaterThanOrEqual(47);
+    expect(r.resumo.pontasSoltas).toBeLessThanOrEqual(14);
+    expect(r.resumo.arcosSemVao).toBeLessThanOrEqual(9);
+  });
+
+  it('a hierarquia do nome (item 17): o que o usuário apontou nos prints', () => {
+    const r = g!;
+    // J2 e J3: bloco "P12 - Porta" de 4 m na camada MOBILIARIO → porta de correr, não janela.
+    expect(aberturasEm(r.paredes, 2285751, 958481)).toEqual(['correr']);
+    expect(aberturasEm(r.paredes, 2285751, 968049)).toEqual(['correr']);
+    // "PORTA - P4" (2 m, camada PORTAS) entre a ponta de uma parede e o corpo de outra → porta de correr.
+    expect(aberturasEm(r.paredes, 2325285, 969300)).toEqual(['correr']);
+    // J16: 4,3 m em cima de uma bancada (mobiliário), sem esquadria nenhuma → nada.
+    expect(aberturasEm(r.paredes, 2326068, 968558, 400)).toEqual([]);
+    // J63: a parede inteira com a janela, sem as duas "colunetes" de 60 mm do caixilho por cima.
+    expect(r.paredes.some((w) => w.espessuraMm < 100)).toBe(false);
   });
 
   it('duas portas no mesmo buraco (item 16) e as janelas até a parede que passa', () => {
     const r = g!;
     const corredor = r.paredes.find((w) => Math.abs(w.a.y - 959468) <= 5 && Math.abs(w.b.y - 959468) <= 5 && Math.min(w.a.x, w.b.x) < 2338000 && Math.max(w.a.x, w.b.x) > 2338000)!;
     expect(corredor.aberturas.map((a) => a.kind)).toEqual(['door', 'door']);
-    for (const [x, y] of [[2325285, 969300], [2325286, 958300], [2339900, 970903]]) {
+    for (const [x, y] of [[2339900, 970903]]) {
       const tem = r.paredes.some((w) => w.aberturas.some((a) => {
         if (a.kind !== 'window') return false;
         const L = Math.hypot(w.b.x - w.a.x, w.b.y - w.a.y);
@@ -111,12 +152,15 @@ describe.skipIf(!existsSync(EMPRESA))('planta real · projeto antigo da empresa 
 
   // Item 15 (02/12/2026): 80 → 74 vãos — os 7 que saíram eram de faixas de 70 mm coladas na fachada
   // desenhada EM ELEVAÇÃO na camada PAREDE (lixo de qualquer forma), não da planta.
-  it('régua de 02/12/2026: 333 paredes, 34 portas, 42 janelas, 74 vãos', () => {
+  // Item 17 (02/12/2026): 19 das 42 "janelas" são linhas duplas na camada PORTA/PORTAS, sem bloco — pela
+  // hierarquia (decisão do usuário: o nome da camada diz porta), portas de correr.
+  it('régua de 02/12/2026: 329 paredes, 34 portas de abrir, 18 de correr, 23 janelas, 76 vãos', () => {
     const r = g!;
     expect(r.paredes.length).toBeGreaterThanOrEqual(325);
     expect(r.paredes.length).toBeLessThanOrEqual(355);
     expect(r.portas).toBeGreaterThanOrEqual(34);
-    expect(r.janelas).toBeGreaterThanOrEqual(42);
+    expect(r.correr).toBeGreaterThanOrEqual(16);
+    expect(r.janelas).toBeGreaterThanOrEqual(22);
     expect(r.vaos).toBeGreaterThanOrEqual(70);
     expect(r.vaos).toBeLessThanOrEqual(90);
   });

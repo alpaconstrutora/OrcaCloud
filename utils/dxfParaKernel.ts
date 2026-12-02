@@ -432,6 +432,10 @@ const BLOCO_DE_JANELA = /janela|window|\bjan\b/i;
 const NOME_DE_JANELA = /janela|window|esquadr|\bjan\b/i;
 /** Camada (ou bloco) que declara porta: a evidência para ler a folha rente à parede como de CORRER (P2.42). */
 const NOME_DE_PORTA = /porta|door|correr|sliding/i;
+/** O nome (bloco ou camada) que declara porta DE CORRER — o desenhista escreve e o motor obedece (02/12/2026). */
+const NOME_DE_CORRER = /correr|sliding|desliz/i;
+/** Bloco cujo nome diz outra coisa — escada, mobília, louça, guarda-corpo, pilar: nunca é esquadria. */
+const NOME_QUE_NAO_E_ESQUADRIA = /escada|degrau|mobil|guarda|corrim|sanit|lou[cç]a|bancada|pilar|cama|mesa|sof[aá]/i;
 /** Largura plausível de uma janela em planta, em mm. */
 const JANELA_MIN_MM = 400;
 const JANELA_MAX_MM = 4000;
@@ -681,7 +685,12 @@ function descartarFaixasColadas<T extends ParedeDoDxf>(paredes: readonly T[]): T
       const oy = (o.b.y - o.a.y) / Lo;
       if (Math.abs(ux * ox + uy * oy) < 0.999) return false;
       const dist = Math.abs((p.a.x - o.a.x) * -oy + (p.a.y - o.a.y) * ox);
-      if (Math.abs(dist - (o.espessuraMm + p.espessuraMm) / 2) > 5) return false;
+      // Colada na face (revestimento) OU inteira DENTRO do corpo dela: os dois traços do caixilho de
+      // uma janela viravam duas "paredes" de 60 mm por cima da parede de 150, com janela própria e
+      // as pontas soltas (as "colunetes" do print, 02/12/2026).
+      const colada = Math.abs(dist - (o.espessuraMm + p.espessuraMm) / 2) <= 5;
+      const dentro = dist + p.espessuraMm / 2 <= o.espessuraMm / 2 + 5;
+      if (!colada && !dentro) return false;
       const t = (q: Ponto) => (q.x - o.a.x) * ox + (q.y - o.a.y) * oy;
       const t0 = Math.min(t(p.a), t(p.b));
       const t1 = Math.max(t(p.a), t(p.b));
@@ -802,6 +811,33 @@ export function aberturasDoDxf(
 ): { paredes: ParedeComAberturas[]; resumo: ResumoDeEsquadrias } {
   const camadaDeJanela = papeis?.janela ? ((c: string) => papeis.janela!.includes(c)) : (c: string) => NOME_DE_JANELA.test(c);
   const camadaDePorta = papeis?.porta ? ((c: string) => papeis.porta!.includes(c)) : (c: string) => NOME_DE_PORTA.test(c);
+  /**
+   * A HIERARQUIA DA ESQUADRIA (02/12/2026, decisão do usuário: "considerar o nome que vem da importação.
+   * Se vier escrito o motor fará uma porta. Caso não veja nada, então o motor criará").
+   *
+   *   1. NOME DO BLOCO — "correr" → porta de correr; "porta" → porta; "janela" → janela. Bloco com outro
+   *      nome (escada, mobília) não decide nada e cai para a camada.
+   *   2. PAPEL DA CAMADA (o seletor "vira" do painel) — Janela → janela; Porta → porta de correr (linha
+   *      dupla na camada de porta, sem bloco: decisão do usuário). Camada sem papel de esquadria
+   *      (mobiliário, escada, guarda-corpo) não é símbolo — viravam 9 "janelas" na prancha do tipo.
+   *   3. GEOMETRIA — sem papéis (outro chamador), todo traço conta como vidro, o de sempre.
+   *
+   * O arco de porta continua sendo lido antes (ele diz a porta E o lado de abrir).
+   */
+  const esquadriaDoTraco = (s: { camada: string; bloco?: string }): 'correr' | 'porta' | 'janela' | null => {
+    if (s.bloco) {
+      if (NOME_DE_CORRER.test(s.bloco)) return 'correr';
+      if (BLOCO_DE_PORTA.test(s.bloco)) return 'porta';
+      if (BLOCO_DE_JANELA.test(s.bloco)) return 'janela';
+      // O nome diz o que a peça NÃO é ("escada2" na camada PORTAS virava porta de correr): não é esquadria.
+      if (NOME_QUE_NAO_E_ESQUADRIA.test(s.bloco)) return null;
+    }
+    if (!papeis) return 'janela';
+    if (camadaDeJanela(s.camada)) return NOME_DE_CORRER.test(s.camada) ? 'correr' : 'janela';
+    if (camadaDePorta(s.camada)) return 'correr';
+    return null;
+  };
+  const papelDoTraco = (s: { camada: string; bloco?: string }) => esquadriaDoTraco(s) !== null;
   const arcos = hip.reconhecerSimbolos ? arcosDePorta(leitura.arcos, mmPorUnidade) : [];
   const deParede = new Set(typeof camadaDeParede === 'string' ? [camadaDeParede] : camadaDeParede);
   const tracos = hip.reconhecerSimbolos ? tracosMm(leitura.segmentos, mmPorUnidade, deParede) : [];
@@ -944,60 +980,72 @@ export function aberturasDoDxf(
         }
       }
 
-      // ── Símbolo dentro do buraco: traços paralelos (janela) ou nome de bloco ──
-      let paralelos = 0;
-      let coberto = 0;
-      const intervalos: [number, number][] = [];
-      let blocoDePorta = false;
-      let blocoDeJanela = false;
+      // ── Símbolo dentro do buraco, pela HIERARQUIA (ver `esquadriaDoTraco`) ──────
+      // 1º o NOME de um bloco dentro da faixa da parede; 2º a camada dos traços paralelos que cobrem o
+      // buraco. ⚠️ Só vale o que está DENTRO da faixa: a caixa larga de antes pegava o bloco de janela de
+      // uma parede a 0,7 m dali e fazia "janela" de 4,3 m em cima de uma bancada (prancha do tipo).
       const faixa = v.espessuraMm / 2 + 50;
+      const nomes = new Set<'correr' | 'porta' | 'janela'>();
+      const cobre: Record<'correr' | 'porta' | 'janela', [number, number][]> = { correr: [], porta: [], janela: [] };
       for (const s of tracos) {
         const la = local(s.a);
         const lb = local(s.b);
-        // Está na caixa do buraco (com folga para símbolo que sai um pouco da parede)?
-        const dentro = (l: { t: number; n: number }) => l.t >= -50 && l.t <= v.larguraMm + 50 && Math.abs(l.n) <= Math.max(faixa, v.larguraMm + 100);
-        if (s.bloco && (dentro(la) || dentro(lb))) {
-          if (BLOCO_DE_PORTA.test(s.bloco)) blocoDePorta = true;
-          if (BLOCO_DE_JANELA.test(s.bloco)) blocoDeJanela = true;
-        }
+        if (Math.max(la.t, lb.t) < -50 || Math.min(la.t, lb.t) > v.larguraMm + 50) continue;
+        const umaNaFaixa = Math.abs(la.n) <= faixa || Math.abs(lb.n) <= faixa;
+        const asDuasNaFaixa = Math.abs(la.n) <= faixa && Math.abs(lb.n) <= faixa;
+        if (!umaNaFaixa) continue;
+        const tipo = esquadriaDoTraco(s);
+        if (!tipo) continue;
+        // O nome do bloco: a PORTA basta uma ponta dentro da parede (a folha desenhada aberta sai dela, a
+        // partir do batente); a JANELA, o traço inteiro dentro (o bloco de janela de uma parede vizinha a
+        // 0,7 m fazia "janela" de 4,3 m em cima de uma bancada).
+        // A folha aberta sai do BATENTE: a ponta dentro da parede tem de estar numa ponta do vão (o bloco da
+        // "PORTA - P4" vizinha encostava no MEIO de um vão de 4,3 m e o fazia porta de correr).
+        const naPontaDoVao = (l: { t: number; n: number }) => Math.abs(l.n) <= faixa && (Math.abs(l.t) <= meia + 50 || Math.abs(l.t - v.larguraMm) <= meia + 50);
+        // Ou a folha corre AO LONGO do vão, cobrindo parte dele — não um tracinho de tampa de 10 cm.
+        const aoLongo = asDuasNaFaixa && Math.abs(s.ux * v.ux + s.uy * v.uy) >= 0.99985 && Math.abs(lb.t - la.t) >= 0.3 * v.larguraMm;
+        const daPorta = aoLongo || naPontaDoVao(la) || naPontaDoVao(lb);
+        if (s.bloco && (BLOCO_DE_PORTA.test(s.bloco) || NOME_DE_CORRER.test(s.bloco)) && tipo !== 'janela' && daPorta) nomes.add(tipo);
+        if (s.bloco && BLOCO_DE_JANELA.test(s.bloco) && tipo === 'janela' && asDuasNaFaixa) nomes.add(tipo);
+        if (!asDuasNaFaixa) continue;
         if (Math.abs(s.ux * v.ux + s.uy * v.uy) < 0.99985) continue; // ±1°
-        if (Math.abs(la.n) > faixa || Math.abs(lb.n) > faixa) continue;
         const t0 = Math.max(0, Math.min(la.t, lb.t));
         const t1 = Math.min(v.larguraMm, Math.max(la.t, lb.t));
-        if (t1 - t0 < 50) continue;
-        paralelos++;
-        intervalos.push([t0, t1]);
+        if (t1 - t0 >= 50) cobre[tipo].push([t0, t1]);
       }
-      if (intervalos.length) {
-        intervalos.sort((x, y) => x[0] - y[0]);
-        let [ini, fim] = intervalos[0];
-        for (const [a, b] of intervalos.slice(1)) {
-          if (a > fim) {
-            coberto += fim - ini;
-            [ini, fim] = [a, b];
-          } else fim = Math.max(fim, b);
+      const correr = (): AberturaLida => {
+        resumo.correr++;
+        return { kind: 'door', offsetMm: 0, widthMm: 0, heightMm: alturaPorta, sillMm: 0, correr: true } as AberturaLida & { correr: true };
+      };
+      const porta = (): AberturaLida => {
+        // Porta escrita, mas larga demais para uma folha de abrir: é de correr (a "P12 - Porta" de 4 m).
+        if (v.larguraMm > PORTA_ABRIR_MAX_MM * 1.2) {
+          resumo.vaosLargosDemais++;
+          return correr();
         }
-        coberto += fim - ini;
-      }
-      if (blocoDePorta && !blocoDeJanela && v.larguraMm > PORTA_ABRIR_MAX_MM * 1.2) {
-        // Bloco com nome de porta num vão largo: sem saber o tipo, o vão livre é a leitura honesta.
-        resumo.vaosLargosDemais++;
-      } else if (blocoDePorta && !blocoDeJanela) {
         resumo.portas++;
-        // O bloco de porta quase sempre traz o arco do giro dentro dele. Se houver um com o centro
-        // numa ponta do vão, ele diz a dobradiça e o lado — sem isso a porta entrava com o padrão
-        // (dobradiça no início, abrindo para +n), que acerta por acaso em metade dos casos.
+        // O bloco de porta quase sempre traz o arco do giro dentro dele: dobradiça e lado.
         const doBloco = arcos.find((a) => !a.usado && (dist(a.c, v.inicio) <= meia || dist(a.c, v.fim) <= meia));
         if (doBloco) {
           doBloco.usado = true;
           return { kind: 'door', offsetMm: 0, widthMm: 0, heightMm: alturaPorta, sillMm: 0, hingeAtStart: dist(doBloco.c, v.inicio) <= dist(doBloco.c, v.fim), swingReversed: local(doBloco.meio).n < 0 };
         }
         return { kind: 'door', offsetMm: 0, widthMm: 0, heightMm: alturaPorta, sillMm: 0 };
-      }
-      if (blocoDeJanela || (paralelos >= 2 && coberto >= 0.6 * v.larguraMm)) {
+      };
+      // 1. O nome escrito.
+      if (nomes.has('correr')) return correr();
+      if (nomes.has('porta') && !nomes.has('janela')) return porta();
+      if (nomes.has('janela')) {
         resumo.janelas++;
         return janela();
       }
+      // 2. A camada (ou, sem papéis, a geometria): traços paralelos cobrindo o buraco.
+      const cobreBem = (lista: [number, number][]) => lista.length >= 2 && cobertura(lista) >= 0.6 * v.larguraMm;
+      if (cobreBem(cobre.janela)) {
+        resumo.janelas++;
+        return janela();
+      }
+      if (cobreBem([...cobre.correr, ...cobre.porta])) return correr();
 
       // Porta de CORRER (P2.42): sem arco e sem vidro, mas com a folha desenhada rente à parede.
       // Vem DEPOIS da janela de propósito: um vão com vidro dentro é janela, mesmo que passe por ali
@@ -1221,8 +1269,23 @@ export function aberturasDoDxf(
     }
   }
 
-  const limpas = emendadas.filter((p) => !tocos.has(p));
-  const acabadas = vaosNoCanto(acabarJuncoes(limpas, resumo), alturaDaParedeMm, resumo, { tracos, janela });
+  // ⚠️ PEÇA FINA DENTRO DO CORPO de outra, já emendada (02/12/2026): os dois traços do caixilho de uma
+  // janela desenhada como bloco NA camada de parede pareiam em duas "paredes" de 60 mm por cima da
+  // parede da janela — com janela própria e as pontas soltas, as "colunetes" do print. Antes da emenda
+  // a parede da janela ainda está em dois pedaços (um de cada lado do vão) e não cobre a peça; agora cobre.
+  // (Tirar os traços do bloco do pareamento não serve: na prefeitura o mesmo bloco desenha as faces
+  // de verdade dos trechos ao lado da janela, e a parede sumia junto.)
+  const limpas = descartarFaixasColadas(emendadas.filter((p) => !tocos.has(p)));
+  const acabadas = vaosNoCanto(acabarJuncoes(limpas, resumo), alturaDaParedeMm, resumo, {
+    tracos: tracos.flatMap((s) => {
+      const esq = esquadriaDoTraco(s);
+      if (!esq) return [];
+      const peloNome = !!s.bloco && (BLOCO_DE_PORTA.test(s.bloco) || BLOCO_DE_JANELA.test(s.bloco) || NOME_DE_CORRER.test(s.bloco));
+      return [{ ...s, esq, peloNome }];
+    }),
+    janela,
+    alturaPorta,
+  });
   return { paredes: portasEntreParedes(acabadas, arcos, alturaPorta, resumo), resumo };
 }
 // ── VÃO NO CANTO SEM ARCO (02/12/2026) ───────────────────────────────────────
@@ -1238,6 +1301,21 @@ export function aberturasDoDxf(
 // Fecha o canto no cruzamento dos eixos e deixa vão livre no buraco.
 const VAO_NO_CANTO_MIN_MM = 400;
 const VAO_NO_CANTO_MAX_MM = 1500;
+
+/** Quanto de um trecho os intervalos cobrem, sem contar duas vezes onde se sobrepõem. */
+function cobertura(intervalos: readonly [number, number][]): number {
+  if (!intervalos.length) return 0;
+  const ord = [...intervalos].sort((x, y) => x[0] - y[0]);
+  let total = 0;
+  let [ini, fim] = ord[0];
+  for (const [a, b] of ord.slice(1)) {
+    if (a > fim) {
+      total += fim - ini;
+      [ini, fim] = [a, b];
+    } else fim = Math.max(fim, b);
+  }
+  return total + (fim - ini);
+}
 /** Janela até a parede que passa: até a largura de uma esquadria de varanda (2,98 m na prancha do tipo). */
 const JANELA_ATE_A_PAREDE_MAX_MM = 3000;
 const NA_FACE_MM = 25;
@@ -1245,14 +1323,19 @@ const NA_FACE_MM = 25;
 export function vaosNoCanto(
   paredes: ParedeComAberturas[],
   alturaMm: number,
-  resumo: Pick<ResumoDeEsquadrias, 'vaos' | 'pontasSoltas' | 'janelas'>,
+  resumo: Pick<ResumoDeEsquadrias, 'vaos' | 'pontasSoltas' | 'janelas' | 'correr'>,
   /**
    * JANELA ATÉ A PAREDE QUE PASSA (02/12/2026): os traços de símbolo (camadas que não são de parede) e
    * a janela de hipótese. Com eles, a ponta solta que aponta para o CORPO de uma perpendicular (um T, a
    * outra parede não termina ali) fecha com janela quando o buraco está coberto por símbolo — a
    * esquadria de correr desenhada em linha dupla dentro da parede, na prancha do tipo.
    */
-  simbolo?: { tracos: readonly TracoMm[]; janela: () => AberturaLida },
+  simbolo?: {
+    /** Os traços de esquadria, cada um com o que declara (`esq`) e se foi pelo NOME de um bloco. */
+    tracos: readonly (TracoMm & { esq: 'correr' | 'porta' | 'janela'; peloNome: boolean })[];
+    janela: () => AberturaLida;
+    alturaPorta?: number;
+  },
 ): ParedeComAberturas[] {
   const saida = paredes.map((p) => ({ ...p, a: { ...p.a }, b: { ...p.b }, aberturas: p.aberturas.map((ab) => ({ ...ab })) }));
   const eixo = (p: ParedeComAberturas) => {
@@ -1293,7 +1376,7 @@ export function vaosNoCanto(
       // Para FORA da parede, a partir da ponta.
       const ux = lado === 'b' ? ep.ux : -ep.ux;
       const uy = lado === 'b' ? ep.uy : -ep.uy;
-      let melhor: { j: number; ladoQ: 'a' | 'b' | null; C: Ponto; tc: number; largura: number } | null = null;
+      let melhor: { j: number; ladoQ: 'a' | 'b' | null; C: Ponto; tc: number; largura: number; tipo?: 'janela' | 'correr' } | null = null;
       for (let j = 0; j < saida.length; j++) {
         const q = saida[j];
         if (j === i) continue;
@@ -1334,7 +1417,9 @@ export function vaosNoCanto(
           if (tq < -q.espessuraMm / 2 || tq > eq.L + q.espessuraMm / 2) continue;
           if (melhor && largura >= melhor.largura) continue;
           const faixa = p.espessuraMm / 2 + 50;
+          // Os traços de esquadria paralelos, dentro da faixa da parede, cobrindo o buraco.
           const intervalos: [number, number][] = [];
+          const declarados = new Set<string>();
           for (const s of simbolo.tracos) {
             if (Math.abs(s.ux * ux + s.uy * uy) < 0.99985) continue;
             const n = (q2: Ponto) => -(q2.x - E.x) * uy + (q2.y - E.y) * ux;
@@ -1342,21 +1427,16 @@ export function vaosNoCanto(
             const tt = (q2: Ponto) => (q2.x - E.x) * ux + (q2.y - E.y) * uy;
             const t0 = Math.max(0, Math.min(tt(s.a), tt(s.b)));
             const t1 = Math.min(largura, Math.max(tt(s.a), tt(s.b)));
-            if (t1 - t0 >= 50) intervalos.push([t0, t1]);
+            if (t1 - t0 < 50) continue;
+            intervalos.push([t0, t1]);
+            declarados.add(`${s.peloNome ? 'nome' : 'camada'}:${s.esq}`);
           }
-          if (intervalos.length < 2) continue;
-          intervalos.sort((x, y) => x[0] - y[0]);
-          let coberto = 0;
-          let [ini, fim] = intervalos[0];
-          for (const [x0, x1] of intervalos.slice(1)) {
-            if (x0 > fim) {
-              coberto += fim - ini;
-              [ini, fim] = [x0, x1];
-            } else fim = Math.max(fim, x1);
-          }
-          coberto += fim - ini;
-          if (coberto < 0.6 * largura) continue;
-          melhor = { j, ladoQ: null, C, tc, largura };
+          if (intervalos.length < 2 || cobertura(intervalos) < 0.6 * largura) continue;
+          // A HIERARQUIA (ver `esquadriaDoTraco` em `aberturasDoDxf`): o nome escrito vence a camada.
+          // "PORTA - P4" (2 m, camada PORTAS) virava janela neste caso, na prancha do tipo.
+          const pelo = (k: string) => declarados.has(`nome:${k}`) || (!['nome:correr', 'nome:porta', 'nome:janela'].some((x) => declarados.has(x)) && declarados.has(`camada:${k}`));
+          const tipo: 'janela' | 'correr' = pelo('correr') || pelo('porta') ? 'correr' : 'janela';
+          melhor = { j, ladoQ: null, C, tc, largura, tipo };
         }
       }
       if (!melhor) continue;
@@ -1378,7 +1458,9 @@ export function vaosNoCanto(
       const Lantes = eixo(p).L;
       moverPonta(p, lado, melhor.C);
       const vao: AberturaLida = melhor.ladoQ === null && simbolo
-        ? { ...simbolo.janela(), widthMm: Math.round(melhor.largura) }
+        ? melhor.tipo === 'correr'
+          ? ({ kind: 'door', offsetMm: 0, widthMm: Math.round(melhor.largura), heightMm: simbolo.alturaPorta ?? alturaMm, sillMm: 0, correr: true } as AberturaLida & { correr: true })
+          : { ...simbolo.janela(), widthMm: Math.round(melhor.largura) }
         : { kind: 'passage', offsetMm: 0, widthMm: Math.round(melhor.largura), heightMm: alturaMm, sillMm: 0 };
       // Em `b`, o vão começa onde a parede acabava; em `a`, termina lá (a ponta andou `tc` para trás).
       vao.offsetMm = lado === 'b' ? Math.round(Lantes) : Math.round(melhor.tc - melhor.largura);
@@ -1386,7 +1468,8 @@ export function vaosNoCanto(
       usadas.add(`${i}${lado}`);
       if (melhor.ladoQ === null) {
         // A perpendicular passa: ela não se move; só esta ponta deixa de estar solta.
-        resumo.janelas++;
+        if (melhor.tipo === 'correr') resumo.correr++;
+        else resumo.janelas++;
         resumo.pontasSoltas = Math.max(0, resumo.pontasSoltas - 1);
         continue;
       }

@@ -309,3 +309,36 @@ da varanda), portas 49 → 51, pontas soltas 24 → 17; prefeitura igual; projet
 Régua das plantas reais atualizada.
 
 - [x] 16 — feito (itens 1 e 4 do pedido).
+
+## Item 17 — a hierarquia da esquadria: o nome escrito manda (02/12/2026)
+
+Pedido (prints do tipo, depois do item 16): "Voce criou uma janela J25 onde era para ser duas portas.
+Tambem a Janela J16 onde era para ser uma porta / J63 é uma janela. Verifique as portas PT37, PT38, PT17,
+PT27, PT11, PT41 / J2 e J3 são portas. por que foi criado janelas? / 3 Janelas e 1 porta nao criadas".
+E, no meio: "precisamos ter uma hierarquia. [...] considerar o nome que vem da importação. Se vier escrito o
+motor fará uma porta. Caso nao veja nada, então o motor criará". Pergunta sobre a linha dupla na camada de
+porta sem bloco → "Seguir nome. Porem para não dar margem a dúvida vou renomear no desenho todas as portas
+que são de correr. Prepare o app para isso".
+
+*Medido:* QUALQUER traço que não fosse de parede contava como vidro — mobiliário, guarda-corpo e escada
+viravam janela (J2/J3 eram o bloco "P12 - Porta" de 4 m na camada MOBILIARIO; J16, 4,3 m em cima de uma
+bancada, "emprestada" do bloco de janela de uma parede a 0,7 m); bloco "Porta" largo demais virava janela;
+o caixilho do bloco "J4 - Janela 15cm" desenhado na camada de parede pareava em duas "paredes" de 60 mm
+(as "colunetes" da J63); gerar pela prancha guardada não pré-preenchia os papéis das camadas (#916).
+As 6 portas citadas conferem com o arco do desenho (largura, dobradiça e lado — conferido porta a porta);
+J25 era o item 16.
+
+*Decisão (`esquadriaDoTraco`):* 1. nome do BLOCO ("correr" → correr; "porta" → porta, de correr se larga
+demais para uma folha; "janela" → janela; nome que diz outra coisa — escada, mobília, louça — barra);
+2. PAPEL da camada (Janela → janela; Porta → porta de correr; sem papel de esquadria → nada); 3. sem
+papéis, a geometria de sempre. "correr"/"sliding"/"desliz" no nome do bloco ou da camada → porta de
+correr. Só vale símbolo dentro da faixa da parede: janela por bloco, o traço inteiro dentro; porta por
+bloco, a folha saindo de uma PONTA do vão ou correndo ao longo dele (≥ 30%). Peça fina inteira dentro do
+corpo da parede já emendada sai. Gerar pela prancha pré-preenche os papéis.
+
+*Pronto quando:* tipo — J2/J3 de correr 4 m, P4 de correr 2 m, J16 some, J63 sem colunetes, 49 janelas
+(todas de bloco "JANELA…"), 47 portas de abrir, 17 de correr, pontas soltas 17 → 11; prefeitura 145 → 121
+janelas (guarda-corpo, escada e emprestadas), pontas soltas 118 → 108; projeto antigo 18 de correr (camada
+PORTA, decisão do usuário), 23 janelas, 34 portas de abrir. Régua das plantas reais atualizada.
+
+- [x] 17 — feito.

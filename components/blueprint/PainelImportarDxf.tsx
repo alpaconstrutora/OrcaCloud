@@ -464,7 +464,11 @@ export default function PainelImportarDxf({ model, levelIdAtivo, onImportar, onF
     try {
       const p = prepararDxf(temGuardado.texto);
       setPreparado({ nomeArquivo: temGuardado.nomeArquivo, texto: temGuardado.texto, ...p });
-      setCamadas(soEstas ?? camadasDoDesenho(temGuardado));
+      const deParede = soEstas ?? camadasDoDesenho(temGuardado);
+      setCamadas(deParede);
+      // O papel das outras camadas também nasce do nome aqui — sem isto, gerar pela prancha guardada não
+      // fazia guarda-corpo nem muro, e (com a esquadria pelo papel) nem janela (02/12/2026).
+      setPapeis(palpiteDePapeis(p.porCamada, [...new Set([...camadasDoDesenho(temGuardado), ...deParede])]));
       setMmPorUnidade(temGuardado.mmPorUnidade);
       setModo(temGuardado.modo);
       setEspessuraMm(temGuardado.espessuraMm);

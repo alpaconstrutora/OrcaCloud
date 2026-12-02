@@ -88,15 +88,17 @@ describe('CAPEX em sub-abas', () => {
         expect(screen.getByTestId('capex-resumo')).toBeTruthy();
     });
 
-    it('preço de venda/m²: torre com espelho fica só leitura e diz por quê; sem espelho, editável', async () => {
+    // 02/12/2026: o preço de venda se edita em Receitas › Preço e VGV (§18.1); aqui só se mostra.
+    it('preço de venda: só leitura nos dois casos (espelho e preço/m²); nenhum campo de venda no Orçamento', async () => {
         const { unmount } = montar({ unit_instances: [instancia('i1', 'b1', 700_000)] });
         const custo = await screen.findByRole('region', { name: 'Custo de obra' });
-        expect(within(custo).getByText('· fora do cálculo, o VGV vem do espelho')).toBeTruthy();
+        expect(within(custo).getByText('pelo espelho')).toBeTruthy();
         expect(within(custo).queryByLabelText(/^Venda/)).toBeNull();
         unmount();
         montar({ unit_instances: [] });
         const semEspelho = await screen.findByRole('region', { name: 'Custo de obra' });
-        expect(within(semEspelho).getByLabelText(/^Venda/)).toBeTruthy();
-        expect(within(semEspelho).queryByText('· fora do cálculo, o VGV vem do espelho')).toBeNull();
+        expect(within(semEspelho).queryByLabelText(/^Venda/)).toBeNull();
+        expect(within(semEspelho).queryByText('pelo espelho')).toBeNull();
+        expect(within(semEspelho).getAllByText(/R\$\s?[\d.,]+\/m²$/).length).toBeGreaterThan(0);
     });
 });

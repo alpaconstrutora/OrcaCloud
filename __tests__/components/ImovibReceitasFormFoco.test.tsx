@@ -142,12 +142,12 @@ describe('ImovibReceitasForm — sub-abas', () => {
         expect(screen.getByRole('tab', { name: 'Espelho de vendas' })).toBeTruthy();
         expect(screen.getByRole('tab', { name: 'Curva, perfil e distrato' })).toBeTruthy();
     });
-    it('sub-aba Curva: sem a tabela do espelho; o link do VGV pede a sub-aba do espelho', async () => {
+    it('sub-aba Curva: sem a tabela do espelho; o link do VGV pede a sub-aba Preço e VGV', async () => {
         const user = userEvent.setup();
         const mudar = vi.fn();
         render(<ImovibReceitasForm study={estudo} onDataChanged={vi.fn()} subAba="curva" onSubAbaChange={mudar} />);
         expect(screen.queryByRole('combobox', { name: /Agrupar/ })).toBeNull();
-        await user.click(screen.getByRole('button', { name: 'Espelho de vendas' }));
-        expect(mudar).toHaveBeenCalledWith('espelho');
+        await user.click(screen.getByRole('button', { name: 'Preço e VGV' }));
+        expect(mudar).toHaveBeenCalledWith('preco');
     });
 });

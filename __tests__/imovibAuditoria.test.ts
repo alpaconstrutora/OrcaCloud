@@ -32,11 +32,11 @@ function auditar(study: any, listas: Partial<Omit<DadosDaAuditoria, 'study' | 'm
 const codigos = (study: any, listas?: Parameters<typeof auditar>[1]) => auditar(study, listas).map(a => a.codigo);
 
 describe('auditoria — avisos do motor', () => {
-    it('sem preço de venda: aviso do motor vira achado que impede a decisão, apontando Orçamento › Custo de obra', () => {
+    it('sem preço de venda: aviso do motor vira achado que impede a decisão, apontando Receitas › Preço e VGV', () => {
         const s = baseStudy();
         s.blocks = [{ ...s.blocks[0], sales_price_sqm: 0 }];
         const a = auditar(s).find(x => x.codigo === 'motor:sem_preco');
-        expect(a).toMatchObject({ tipo: 'falta', gravidade: 'trava', onde: { aba: 'capex', subAba: 'obra' } });
+        expect(a).toMatchObject({ tipo: 'falta', gravidade: 'trava', onde: { aba: 'receitas', subAba: 'preco' } });
         expect(a!.detalhe).toBe(computeImovibMath(s).avisos.find(x => x.codigo === 'sem_preco')!.mensagem);
     });
 

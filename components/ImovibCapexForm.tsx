@@ -6,7 +6,7 @@ import { ChevronRight, Activity, Plus, LayoutList, Zap } from 'lucide-react';
 import { TabsBar, type TabsBarItem } from './ui/TabsBar';
 import { usePersistedState } from './ui/TableUtils';
 import ActionIconButton from './ui/ActionIconButton';
-import { useImovibMath, baseDaRubrica, type ImovibSubAbaDeOrcamento } from '../hooks/useImovibMath';
+import { useImovibMath, baseDaRubrica, type ImovibSubAbaDeOrcamento, type IrParaImovib } from '../hooks/useImovibMath';
 import type { ImovibCapexBase } from '../types';
 import { useConfirm } from './ui/confirm';
 import { useToast } from '../hooks/useToast';
@@ -25,6 +25,8 @@ interface ImovibCapexFormProps {
     onDataChanged: () => void;
     /** Sub-aba pedida de fora (aviso, auditoria); `n` muda a cada pedido para reabrir a mesma depois de o usuário ter trocado. */
     subAba?: { sub: SubAbaCapex; n: number } | null;
+    /** Atalho para onde o preço de venda se edita (Receitas › Preço e VGV). */
+    onIrPara?: IrParaImovib;
 }
 
 export type SubAbaCapex = ImovibSubAbaDeOrcamento;
@@ -110,7 +112,7 @@ const ROTULO_DO_MOMENTO: Record<ImovibCapexTiming, string> = {
 const fmt = (v: number) =>
     new Intl.NumberFormat('pt-BR', { style: 'currency', currency: 'BRL', maximumFractionDigits: 0 }).format(v);
 
-const ImovibCapexForm: React.FC<ImovibCapexFormProps> = ({ study, onDataChanged, subAba: pedido }) => {
+const ImovibCapexForm: React.FC<ImovibCapexFormProps> = ({ study, onDataChanged, subAba: pedido, onIrPara }) => {
     const [items, setItems] = useState<ImovibCapexItem[]>([]);
     const [expandedCategories, setExpandedCategories] = useState<string[]>([]);
     const [isSaving, setIsSaving] = useState(false);
@@ -125,7 +127,6 @@ const ImovibCapexForm: React.FC<ImovibCapexFormProps> = ({ study, onDataChanged,
     const [cub, setCub] = useState<ReferenciaDeCub | null>(null);
     // Custo e preço por torre, em edição local até sair do campo.
     const [blockCosts, setBlockCosts] = useState<Record<string, number>>({});
-    const [blockPrices, setBlockPrices] = useState<Record<string, number>>({});
     // Áreas comuns do Empreendimento com custo próprio (plano 2026-11-29-imovib-areas-comuns-do-empreendimento).
     const [custoComum, setCustoComum] = useState<number | null>(null);
     const fmtBRL = (v: number) => v > 0 ? new Intl.NumberFormat('pt-BR', { minimumFractionDigits: 2, maximumFractionDigits: 2 }).format(v) : '';
@@ -209,17 +210,16 @@ const ImovibCapexForm: React.FC<ImovibCapexFormProps> = ({ study, onDataChanged,
 
     // Só grava o que mudou: sair do campo sem editar não pode criar a linha do bloco
     // de uma torre que ainda não tem (imovibService.salvarEconomiaDoBloco).
-    const saveBlockEconomia = async (block: ImovibBlock, campo: 'construction_cost_sqm' | 'sales_price_sqm', value: number | undefined) => {
+    const saveBlockEconomia = async (block: ImovibBlock, campo: 'construction_cost_sqm', value: number | undefined) => {
         if (value == null || value === (block[campo] || 0)) return;
         try {
             await imovibService.salvarEconomiaDoBloco(block, { [campo]: value });
             onDataChanged();
         } catch (e) {
             console.error(`Failed to save ${campo}`, e);
-            showToast(`Erro ao salvar o ${campo === 'construction_cost_sqm' ? 'custo de obra' : 'preço de venda'} de ${block.name}: ${(e as Error).message}`, 'error');
+            showToast(`Erro ao salvar o custo de obra de ${block.name}: ${(e as Error).message}`, 'error');
         } finally {
-            const limpa = (prev: Record<string, number>) => { const n = { ...prev }; delete n[block.id]; return n; };
-            if (campo === 'construction_cost_sqm') setBlockCosts(limpa); else setBlockPrices(limpa);
+            setBlockCosts(prev => { const n = { ...prev }; delete n[block.id]; return n; });
         }
     };
 
@@ -452,7 +452,7 @@ const ImovibCapexForm: React.FC<ImovibCapexFormProps> = ({ study, onDataChanged,
                 {study.blocks && study.blocks.length > 0 && (
                     <div className="bg-slate-50 border border-slate-200 rounded-[10px] p-4">
                         <label className="block text-xs font-semibold text-slate-500 mb-3">
-                            Por torre: custo de obra e preço de venda (R$/m²)
+                            Por torre: custo de obra (R$/m²) e preço de venda
                         </label>
                         <ImovibCubReferencia study={study} onReferencia={setCub} />
                         <fieldset disabled={!pode} title={!pode ? motivo : undefined} className="imovib-ro min-w-0 border-0 p-0 m-0 space-y-3">
@@ -474,27 +474,20 @@ const ImovibCapexForm: React.FC<ImovibCapexFormProps> = ({ study, onDataChanged,
                                             />
                                             <span className="text-slate-500">/m²</span>
                                         </label>
-                                        {/* 30/11/2026: com espelho de vendas, o VGV da torre sai dele — o preço/m² não entra no cálculo
-                                            (o motor só o usa em torre sem espelho). Antes o campo seguia editável e nada mudava. */}
-                                        {math.vgvPorBloco[block.id]?.fonte === 'espelho' ? (
-                                            <span className="flex text-xs font-semibold text-slate-500 items-center gap-2"
-                                                title="Fora do cálculo: o VGV desta torre vem do espelho de vendas (aba Receitas). O preço/m² só vale para torre sem espelho.">
-                                                Venda
-                                                <span className="text-sm font-medium text-slate-800 tabular-nums">{fmt(block.sales_price_sqm ?? 0)}/m²</span>
-                                                <span className="font-normal text-slate-600">· fora do cálculo, o VGV vem do espelho</span>
-                                            </span>
-                                        ) : (
-                                            <label className="flex text-xs font-semibold text-slate-500 items-center gap-2">
+                                        {/* 02/12/2026 (pedido do usuário): o preço de venda é receita — edita-se em Receitas › Preço e VGV
+                                            (§18.1, uma operação um lugar). Aqui só se mostra, com o atalho. */}
+                                        <span className="flex flex-wrap text-xs font-semibold text-slate-500 items-center gap-x-2">
                                             Venda
-                                            <MoneyCentsInput
-                                                value={blockPrices[block.id] ?? block.sales_price_sqm ?? 0}
-                                                onChange={(v) => setBlockPrices(prev => ({ ...prev, [block.id]: v === '' ? 0 : Number(v) }))}
-                                                onBlur={() => saveBlockEconomia(block, 'sales_price_sqm', blockPrices[block.id])}
-                                                className="w-32 h-9 px-3 bg-white border border-gray-300 rounded-[6px] focus:border-indigo-500 focus:ring-2 focus:ring-indigo-200 outline-none text-sm font-medium text-slate-800 text-right enabled:hover:border-gray-400"
-                                            />
-                                            <span className="text-slate-500">/m²</span>
-                                            </label>
-                                        )}
+                                            <span className="text-sm font-medium text-slate-800 tabular-nums">
+                                                {math.vgvPorBloco[block.id]?.fonte === 'preco_m2' ? `${fmt(block.sales_price_sqm ?? 0)}/m²` : math.vgvPorBloco[block.id]?.fonte === 'espelho' ? 'pelo espelho' : 'pelo preço médio'}
+                                            </span>
+                                            {onIrPara && (
+                                                <button type="button" onClick={() => onIrPara('receitas', 'preco')} title="O preço de venda se edita em Receitas › Preço e VGV"
+                                                    className="h-8 px-2 rounded-[6px] text-sm font-medium text-blue-600 hover:text-blue-800 hover:bg-blue-50">
+                                                    Editar em Receitas
+                                                </button>
+                                            )}
+                                        </span>
                                         {/* No simplificado o custo é área única × custo/m² (motor): o da torre não entra — mostrar o produto seria um número fora do cálculo. */}
                                         <span className="text-sm text-slate-500">
                                             {area.toLocaleString('pt-BR', { maximumFractionDigits: 1 })} m²

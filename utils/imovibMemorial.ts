@@ -12,7 +12,7 @@
  */
 import type { ImovibStudy } from '../types';
 import { IMOVIB_DEFAULTS } from '../constants/imovibDefaults';
-import { devolucaoPadraoDoDistrato } from './imovibMotor';
+import { devolucaoPadraoDoDistrato, vgvSimplificadoAtivo } from './imovibMotor';
 import { ROTULO_DOS_JUROS_NA_OBRA, ROTULO_DA_AMORTIZACAO } from './imovibFinanciamento';
 import { ROTULO_DO_REGIME, type RegimeTributarioDoEstudo, hipotesesDoEstudo } from './imovibTributos';
 
@@ -110,6 +110,9 @@ const DESCRITORES: Descritor[] = [
     { grupo: 'Taxas', premissa: 'Corretagem', campo: 'brokerage_fee', unidade: '%', valor: s => num(s.brokerage_fee, D.brokerage_fee), observacao: (_s, o) => naoEntraPelasRubricas(o) },
     { grupo: 'Taxas', premissa: 'Inadimplência', campo: 'default_rate_percent', unidade: '%', valor: s => num(s.default_rate_percent, D.default_rate_percent), observacao: () => 'Sobre parcelas de obra, intermediárias e pós-chaves' },
     // Curva de vendas
+    // Preço de venda (02/12/2026): VGV completo (espelho / preço/m² da torre) ou simplificado (unidades × preço médio).
+    { grupo: 'Preço de venda', premissa: 'Modo do VGV', campo: 'revenue_mode', valor: s => (vgvSimplificadoAtivo(s) ? 'Simplificado (unidades à venda × preço médio)' : 'Completo (espelho de vendas ou preço/m² da torre)'), observacao: s => (s.revenue_mode === 'simplified' && !vgvSimplificadoAtivo(s) ? 'Simplificado sem preço médio: o cálculo usa o Completo' : null) },
+    { grupo: 'Preço de venda', premissa: 'Preço médio por unidade (VGV simplificado)', campo: 'revenue_simplified_unit_price', unidade: 'R$', valor: s => s.revenue_simplified_unit_price ?? null, observacao: s => (vgvSimplificadoAtivo(s) ? null : 'Só no VGV simplificado') },
     { grupo: 'Curva de vendas', premissa: 'Tipo da curva', campo: 'sales_curve_type', valor: s => ROTULO_CURVA_VENDAS[s.sales_curve_type ?? D.sales_curve_type] ?? String(s.sales_curve_type) },
     { grupo: 'Curva de vendas', premissa: 'Vendido no lançamento', campo: 'sales_launch_percent', unidade: '%', valor: s => num(s.sales_launch_percent, D.sales_launch_percent), observacao: soNaCurva('lancamento', 'de lançamento') },
     { grupo: 'Curva de vendas', premissa: 'Meses do lançamento', campo: 'sales_launch_months', unidade: 'meses', valor: s => num(s.sales_launch_months, D.sales_launch_months), observacao: soNaCurva('lancamento', 'de lançamento') },

@@ -1,10 +1,11 @@
 import React, { useState, useEffect, useCallback, useMemo } from 'react';
-import { RefreshCw, BrainCircuit, BarChart3, Home, TrendingUp, AlertCircle, AlertTriangle } from 'lucide-react';
+import { RefreshCw, BrainCircuit, BarChart3, Home, TrendingUp, AlertCircle, AlertTriangle, Tag } from 'lucide-react';
 import { ImovibStudy, ImovibUnitInstance, ImovibUnitInstanceInsert, HedonicPricingConfig, Property, PropertyStatus } from '../types';
 import { imovibService } from '../services/imovibService';
 import { pricingService } from '../services/pricingService';
 import PricingIntelligenceModal from './PricingIntelligenceModal';
 import { useImovibMath } from '../hooks/useImovibMath';
+import { vgvSimplificadoAtivo } from '../utils/imovibMotor';
 import { useConfirm } from './ui/confirm';
 import { planejarRegeneracao } from '../utils/imovibEspelho';
 import { previewWriteBackImovib, applyWriteBackImovib } from '../services/sync/writeBackImovib';
@@ -393,10 +394,11 @@ const ImovibSalesMapTab: React.FC<ImovibSalesMapTabProps> = ({ study, onDataChan
         <div className="bg-white rounded-[10px] border border-gray-200 overflow-hidden">
             {/* KPIs — §4: KpiCard */}
             {!loadError && instances.length > 0 && (
-                <div className="grid grid-cols-1 md:grid-cols-3 gap-3 p-4 border-b border-gray-100">
+                <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-3 p-4 border-b border-gray-100">
                     <KpiCard
                         label="VGV Total"
                         value={vgvTotal > 0 ? formatBRL(vgvTotal) : '—'}
+                        sub={vgvSimplificadoAtivo(study) ? 'Simplificado: preços do espelho fora do cálculo' : undefined}
                         icon={<BarChart3 className="w-4 h-4" />}
                         color="blue"
                     />
@@ -412,6 +414,14 @@ const ImovibSalesMapTab: React.FC<ImovibSalesMapTabProps> = ({ study, onDataChan
                         value={soldUnits}
                         icon={<TrendingUp className="w-4 h-4" />}
                         color="amber"
+                    />
+                    {/* Pedido de 02/12/2026: o preço médio do VGV do cálculo (VGV ÷ unidades à venda, sem as permutadas). */}
+                    <KpiCard
+                        label="Preço médio de venda"
+                        value={math.produto.ticketMedio != null ? formatBRL(math.produto.ticketMedio) : '—'}
+                        sub={math.produto.vgvPorM2Privativo != null ? `Por unidade · ${formatBRL(math.produto.vgvPorM2Privativo)}/m² privativo` : 'Por unidade à venda'}
+                        icon={<Tag className="w-4 h-4" />}
+                        color="indigo"
                     />
                 </div>
             )}

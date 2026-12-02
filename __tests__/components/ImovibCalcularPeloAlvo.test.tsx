@@ -59,7 +59,7 @@ describe('Calcular pelo alvo', () => {
         expect(preco.textContent).toContain('/m²');
         await user.click(within(preco).getByRole('button', { name: /Ir para/ }));
         expect(onClose).toHaveBeenCalled();
-        expect(onIrPara).toHaveBeenCalledWith('capex', 'obra');
+        expect(onIrPara).toHaveBeenCalledWith('receitas', 'preco');
     });
 
     it('VGV: só o preço', async () => {

@@ -31,6 +31,7 @@ export const ROTULO_DA_SUB_ABA: Record<ImovibSubAba, string> = {
     fontes: 'Outras fontes',
     aportes: 'Aportes',
     socios: 'Sócios',
+    preco: 'Preço e VGV',
     espelho: 'Espelho de vendas',
     curva: 'Curva, perfil e distrato',
 };

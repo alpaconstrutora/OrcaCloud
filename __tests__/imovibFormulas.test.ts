@@ -1,7 +1,7 @@
 import { describe, it, expect } from 'vitest';
 import { computeImovibMath, CAMPOS_DO_MOTOR } from '../utils/imovibMotor';
 import { calcularIndicadores } from '../utils/imovibIndicadores';
-import { formulasDoEstudo, ponteDoVgvAReceita, areaDaTorre, GRUPOS_DAS_FORMULAS, INDICADORES_DO_CAIXA, type BlocoDaFormula, type IdDaFormula } from '../utils/imovibFormulas';
+import { formulasDoEstudo, ponteDoVgvAReceita, areaDaTorre, GRUPOS_DAS_FORMULAS, TEMAS_DOS_INDICADORES, type BlocoDaFormula, type IdDaFormula } from '../utils/imovibFormulas';
 import { GRUPOS_DO_FLUXO } from '../utils/imovibVisaoDoFluxo';
 import { ONDE_SE_EDITA } from '../constants/imovibNavegacao';
 import { ESTUDOS_DE_REGRESSAO, baseStudy } from './fixtures/imovibEstudos';
@@ -27,7 +27,10 @@ describe('as parcelas fecham com o valor do motor', () => {
             if (ind.margemLiquidaSobreVgv != null) expect(ind.margemLiquidaSobreVgv).toBeCloseTo(ind.lucroLiquido / math.vgvTotal, 10);
             if (ind.retornoSobreCapital != null) expect(ind.retornoSobreCapital).toBeCloseTo(ind.lucroLiquido / -math.maxExposure, 10);
             // Um bloco por indicador, na ordem da tela; cada um mostra o valor.
-            expect(blocos.map(b => b.id)).toEqual(['vgv', 'receitas', 'custo_obra', 'terreno', 'lucro', 'margem', 'retorno', 'fluxo', 'vpl', 'tir', 'payback', 'exposicao', 'multiplo']);
+            expect(blocos.map(b => b.id)).toEqual([
+                'vgv', 'receitas', 'custo_obra', 'terreno', 'lucro', 'fluxo',
+                'margem', 'roi', 'retorno', 'multiplo', 'vpl', 'tir', 'tirm', 'il', 'vpl_projeto', 'tir_projeto', 'payback', 'exposicao', 'custo_m2',
+            ]);
             for (const b of blocos) expect(b.valor, b.id).not.toBe('');
         });
     }
@@ -127,12 +130,13 @@ describe('do VGV à receita (pedido de 02/12/2026)', () => {
 });
 
 describe('sub-abas (pedido de 02/12/2026: a página única ficou longa)', () => {
-    it('cada bloco está em uma sub-aba só, na ordem da tela; os indicadores do caixa vêm depois do fluxo', () => {
+    it('cada bloco está em uma sub-aba só, na ordem da tela; TODOS os indicadores na sub-aba Indicadores (pedido de 02/12/2026)', () => {
         const { blocos } = montar(baseStudy());
         expect(GRUPOS_DAS_FORMULAS.flatMap(g => g.blocos)).toEqual(blocos.map(b => b.id));
-        const caixa = GRUPOS_DAS_FORMULAS.find(g => g.id === 'caixa')!.blocos;
-        expect(caixa[0]).toBe('fluxo');
-        expect(caixa.slice(1)).toEqual(INDICADORES_DO_CAIXA);
+        const indicadores = GRUPOS_DAS_FORMULAS.find(g => g.id === 'indicadores')!.blocos;
+        expect(indicadores).toEqual(TEMAS_DOS_INDICADORES.flatMap(t => t.blocos));
+        // As bases ficam fora: VGV, ponte, custos, lucro e fluxo.
+        for (const base of ['vgv', 'receitas', 'custo_obra', 'terreno', 'lucro', 'fluxo'] as IdDaFormula[]) expect(indicadores).not.toContain(base);
     });
 
     it('a abertura do fluxo por grupo aparece só no Lucro; o Fluxo leva a ela e ao mês a mês', () => {
@@ -141,7 +145,28 @@ describe('sub-abas (pedido de 02/12/2026: a página única ficou longa)', () => 
         expect(comPartes).toEqual(['lucro']);
         const fluxo = bloco(blocos, 'fluxo').termos;
         expect(fluxo.map(t => t.para ?? t.onde?.aba)).toEqual(['lucro', 'viability_dynamic']);
-        // Os indicadores do caixa não repetem o atalho para o fluxo (ele está logo acima).
-        for (const id of INDICADORES_DO_CAIXA) expect(bloco(blocos, id).termos.some(t => t.para === 'fluxo'), id).toBe(false);
+        // Os indicadores sobre o fluxo não repetem o atalho em cada linha: o cartão do tema leva a ele.
+        for (const t of TEMAS_DOS_INDICADORES.filter(x => x.base === 'fluxo')) {
+            for (const id of t.blocos) expect(bloco(blocos, id).termos.some(x => x.para === 'fluxo'), id).toBe(false);
+        }
     });
+});
+
+describe('ROI, custo total por m², índice de lucratividade (pedido de 02/12/2026)', () => {
+    for (const [nome, estudo] of Object.entries(ESTUDOS_DE_REGRESSAO)) {
+        it(`${nome}: o custo total do ROI é o grupo Custos do lucro; o índice fecha com o VPL; o custo/m² com a área`, () => {
+            const s = estudo();
+            const { math, ind } = montar(s);
+            const custos = GRUPOS_DO_FLUXO.find(g => g.id === 'custos')!;
+            const grupo = -soma(math.monthlyFlows.map(f => soma(custos.linhas.map(l => f.linhas[l.chave]))));
+            expect(ind.custoTotal).toBeCloseTo(grupo, 2);
+            if (ind.margemSobreCusto != null) expect(ind.margemSobreCusto).toBeCloseTo(ind.lucroLiquido / ind.custoTotal, 10);
+            const { vpEntradas, vpSaidas } = ind.valoresATma;
+            expect(vpEntradas - vpSaidas).toBeCloseTo(math.vpl, 2);
+            if (ind.indiceDeLucratividade != null) expect(ind.indiceDeLucratividade).toBeCloseTo(vpEntradas / vpSaidas, 10);
+            if (math.produto.custoTotalPorM2Privativo != null) {
+                expect(math.produto.custoTotalPorM2Privativo * math.produto.areaPrivativaDoCusto).toBeCloseTo(ind.custoTotal, 2);
+            }
+        });
+    }
 });

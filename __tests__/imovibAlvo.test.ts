@@ -20,6 +20,7 @@ const atinge = (indicador: IndicadorAlvo, alvo: number, s: any, alavanca: Alavan
         case 'tir': return i.tir! >= alvo - 0.01;
         case 'vpl': return i.vpl >= alvo - 1;
         case 'margem': return i.margem! >= alvo - 0.001;
+        case 'roi': return i.roi! >= alvo - 0.001;
         case 'lucro': return i.lucro >= alvo - 1;
         case 'vgv': return i.vgv >= alvo - 1;
         case 'payback': return i.payback != null && i.payback <= alvo;
@@ -36,6 +37,7 @@ describe('a solução, aplicada e recalculada, chega ao alvo', () => {
         ['tir', (atual.tir ?? 0) + 5, ['preco', 'custo_obra', 'terreno', 'entrega_chaves']],
         ['vpl', atual.vpl + 1_000_000, ['preco', 'custo_obra', 'terreno']],
         ['margem', (atual.margem ?? 0) + 3, ['preco', 'custo_obra', 'terreno']],
+        ['roi', (atual.roi ?? 0) + 5, ['preco', 'custo_obra', 'terreno']],
         ['lucro', atual.lucro + 1_000_000, ['preco', 'custo_obra']],
         ['vgv', atual.vgv * 1.1, ['preco']],
         ['exposicao', atual.exposicao * 0.8, ['entrega_chaves', 'financiamento', 'custo_obra']],

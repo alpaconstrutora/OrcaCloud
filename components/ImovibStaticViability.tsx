@@ -192,11 +192,12 @@ const ImovibStaticViability: React.FC<ImovibStaticViabilityProps> = ({ study, on
                     icon={<Building2 className="w-4 h-4" />}
                     color="teal"
                 />
+                {/* Pedido de 02/12/2026: o custo TOTAL por m² ao lado do VGV por m²; o da obra segue no sub. */}
                 <KpiCard
-                    label="Obra por m² privativo"
-                    value={formatM2(produto.custoObraPorM2Privativo)}
-                    sub={produto.custoObraPorM2Privativo == null ? (constructionCost > 0 ? 'Sem área privativa' : 'Sem custo de obra') : 'Custo de obra ÷ privativa'}
-                    title="Custo de obra ÷ área privativa das tipologias vendáveis (com as permutadas)"
+                    label="Custo total por m² privativo"
+                    value={formatM2(produto.custoTotalPorM2Privativo)}
+                    sub={produto.custoTotalPorM2Privativo == null ? 'Sem área privativa ou sem custo' : `Só a obra: ${formatM2(produto.custoObraPorM2Privativo)}`}
+                    title="Custo total (terreno, obra, rubricas) ÷ área privativa das tipologias vendáveis (com as permutadas)"
                     icon={<HardHat className="w-4 h-4" />}
                     color="orange"
                 />

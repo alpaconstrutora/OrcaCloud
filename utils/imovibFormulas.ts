@@ -16,22 +16,30 @@ import { GRUPOS_DO_FLUXO } from './imovibVisaoDoFluxo';
 import { IMOVIB_DEFAULTS } from '../constants/imovibDefaults';
 import { ONDE_SE_EDITA } from '../constants/imovibNavegacao';
 
-export type IdDaFormula = 'vgv' | 'receitas' | 'custo_obra' | 'terreno' | 'lucro' | 'margem' | 'fluxo' | 'vpl' | 'tir' | 'payback' | 'exposicao' | 'retorno' | 'multiplo';
+export type IdDaFormula =
+    | 'vgv' | 'receitas' | 'custo_obra' | 'terreno' | 'custo_m2' | 'lucro' | 'margem' | 'roi' | 'retorno'
+    | 'fluxo' | 'vpl' | 'tir' | 'tirm' | 'il' | 'payback' | 'exposicao' | 'multiplo' | 'vpl_projeto' | 'tir_projeto';
 export type LugarDoEstudo = { aba: ImovibAba; subAba?: ImovibSubAba };
 
 /**
- * Sub-abas da aba Fórmulas (pedido de 02/12/2026: "a tela ficou longa" — 13 cartões, ~6 telas). Cada uma responde a
- * uma pergunta; a ordem dos blocos de `formulasDoEstudo` segue esta. Em Caixa, os indicadores depois do fluxo vão
- * num cartão só (`INDICADORES_DO_CAIXA`): são uma conta sobre o fluxo que está logo acima.
+ * Sub-abas da aba Fórmulas (pedidos de 02/12/2026: "a tela ficou longa"; depois "todos os indicadores num só local").
+ * As três primeiras são as BASES (de onde vêm os números); a última, TODOS os indicadores, em cartões por tema
+ * (`TEMAS_DOS_INDICADORES`), uma linha por indicador com a conta e o "Ver a conta" para a base. A ordem dos blocos
+ * de `formulasDoEstudo` segue esta (o teste exige).
  */
-export type GrupoDaFormula = 'receita' | 'custos' | 'resultado' | 'caixa';
+export type GrupoDaFormula = 'receita' | 'custos' | 'lucro_caixa' | 'indicadores';
+export const TEMAS_DOS_INDICADORES: { id: string; rotulo: string; descricao: string; base?: IdDaFormula; blocos: IdDaFormula[] }[] = [
+    { id: 'rentabilidade', rotulo: 'Rentabilidade', descricao: 'Quanto o projeto rende sobre o VGV, sobre o custo e sobre o capital.', blocos: ['margem', 'roi', 'retorno', 'multiplo'] },
+    { id: 'valor_no_tempo', rotulo: 'Valor no tempo', descricao: 'O caixa do acionista mês a mês, descontado à TMA.', base: 'fluxo', blocos: ['vpl', 'tir', 'tirm', 'il', 'vpl_projeto', 'tir_projeto'] },
+    { id: 'prazo_e_caixa', rotulo: 'Prazo e caixa', descricao: 'Quando o dinheiro volta e quanto o projeto chega a pedir.', base: 'fluxo', blocos: ['payback', 'exposicao'] },
+    { id: 'produto', rotulo: 'Produto', descricao: 'O custo por m² ao lado do preço por m².', blocos: ['custo_m2'] },
+];
 export const GRUPOS_DAS_FORMULAS: { id: GrupoDaFormula; rotulo: string; blocos: IdDaFormula[] }[] = [
     { id: 'receita', rotulo: 'Receita', blocos: ['vgv', 'receitas'] },
     { id: 'custos', rotulo: 'Custos', blocos: ['custo_obra', 'terreno'] },
-    { id: 'resultado', rotulo: 'Resultado', blocos: ['lucro', 'margem', 'retorno'] },
-    { id: 'caixa', rotulo: 'Caixa', blocos: ['fluxo', 'vpl', 'tir', 'payback', 'exposicao', 'multiplo'] },
+    { id: 'lucro_caixa', rotulo: 'Lucro e caixa', blocos: ['lucro', 'fluxo'] },
+    { id: 'indicadores', rotulo: 'Indicadores', blocos: TEMAS_DOS_INDICADORES.flatMap(t => t.blocos) },
 ];
-export const INDICADORES_DO_CAIXA: IdDaFormula[] = ['vpl', 'tir', 'payback', 'exposicao', 'multiplo'];
 export const grupoDoBloco = (id: IdDaFormula): GrupoDaFormula => GRUPOS_DAS_FORMULAS.find(g => g.blocos.includes(id))!.id;
 
 /** Parcela que fecha a conta; `para` leva a outro bloco desta aba, `onde` a outra tela. */
@@ -250,6 +258,21 @@ export function formulasDoEstudo(study: ImovibStudy, math: ImovibMathResult, ind
         variaveis: [campo('land_cost'), campo('acquisition_month')],
     };
 
+    // ── Custo total por m² privativo (pedido de 02/12/2026) ──────────────────
+    const produto = math.produto;
+    const custoTotal = ind.custoTotal;
+    const m2 = (x: number | null) => (x == null ? '—' : `${brl2(x)}/m²`);
+    const custoM2: BlocoDaFormula = {
+        id: 'custo_m2', nome: 'Custo total por m² privativo', valor: m2(produto.custoTotalPorM2Privativo),
+        formula: `Custo total ÷ área privativa vendável (com as permutadas) = ${brl(custoTotal)} ÷ ${n(produto.areaPrivativaDoCusto, 1)} m²`,
+        termos: [
+            { rotulo: 'Custo total (terreno, obra, rubricas e demais custos)', valor: brl(custoTotal), para: 'lucro' },
+            { rotulo: 'Só a obra, por m² privativo', valor: m2(produto.custoObraPorM2Privativo), para: 'custo_obra' },
+            { rotulo: 'Preço de venda por m² privativo (VGV ÷ área à venda)', valor: m2(produto.vgvPorM2Privativo), para: 'vgv' },
+        ],
+        variaveis: [],
+    };
+
     // ── Lucro ────────────────────────────────────────────────────────────────
     const impostoPeloRegime = (study.tax_regime ?? 'manual') !== 'manual';
     const deducoesPelasRubricas = math.capexRubricasAtivas
@@ -273,6 +296,17 @@ export function formulasDoEstudo(study: ImovibStudy, math: ImovibMathResult, ind
         id: 'margem', nome: 'Margem líquida', valor: pct(ind.margemLiquidaSobreVgv == null ? null : ind.margemLiquidaSobreVgv * 100),
         formula: `Lucro líquido ÷ VGV = ${brl(lucro)} ÷ ${brl(math.vgvTotal)}`,
         termos: [{ rotulo: 'Lucro líquido', valor: brl(lucro), para: 'lucro' }, { rotulo: 'VGV', valor: brl(math.vgvTotal), para: 'vgv' }],
+        variaveis: [],
+    };
+
+    // ROI (pedido de 02/12/2026): o nome do mercado para o que a tela chamava de "margem sobre o custo".
+    const roi: BlocoDaFormula = {
+        id: 'roi', nome: 'ROI', valor: pct(ind.margemSobreCusto == null ? null : ind.margemSobreCusto * 100),
+        formula: `Lucro líquido ÷ custo total = ${brl(lucro)} ÷ ${brl(custoTotal)}: o retorno sobre tudo o que o projeto custa (o retorno sobre o capital, abaixo, mede só o capital próprio)`,
+        termos: [
+            { rotulo: 'Lucro líquido', valor: brl(lucro), para: 'lucro' },
+            { rotulo: 'Custo total: o grupo Custos do lucro líquido', valor: brl(custoTotal), para: 'lucro' },
+        ],
         variaveis: [],
     };
 
@@ -307,6 +341,37 @@ export function formulasDoEstudo(study: ImovibStudy, math: ImovibMathResult, ind
         variaveis: [],
     };
 
+    const { vpSaidas, vpEntradas, vfEntradas } = ind.valoresATma;
+    const meses = math.monthlyFlows.length;
+    const tirm: BlocoDaFormula = {
+        id: 'tirm', nome: 'TIR modificada', valor: pct(ind.tirModificadaAnual, '% a.a.'),
+        formula: `(VF das entradas ÷ VP das saídas)^(1/${Math.max(1, meses - 1)}) − 1 ao mês, levada ao ano. VF das entradas = ${brl(vfEntradas)} (reinvestidas à TMA até o último mês); VP das saídas = ${brl(vpSaidas)} (trazidas a hoje à TMA)`,
+        termos: [{ rotulo: 'TMA', valor: `${n(tma)}% a.a.`, para: 'vpl' }],
+        variaveis: [],
+    };
+    const il: BlocoDaFormula = {
+        id: 'il', nome: 'Índice de lucratividade', valor: ind.indiceDeLucratividade == null ? '—' : n(ind.indiceDeLucratividade),
+        formula: `VP das entradas ÷ VP das saídas, à TMA = ${brl(vpEntradas)} ÷ ${brl(vpSaidas)}. Acima de 1 o projeto cria valor; a diferença é o VPL`,
+        termos: [{ rotulo: 'VPL (VP das entradas − VP das saídas)', valor: brl(math.vpl), para: 'vpl' }],
+        variaveis: [],
+    };
+    const tirProjetoOk = Number.isFinite(math.annualIrrProjeto);
+    const vplProjeto: BlocoDaFormula = {
+        id: 'vpl_projeto', nome: 'VPL do projeto (sem financiamento)', valor: brl(math.vplProjeto),
+        formula: `A mesma conta do VPL sobre o caixa do projeto, sem a dívida nem terceiros = ${brl(math.vplProjeto)}`,
+        termos: [
+            { rotulo: 'VPL do acionista', valor: brl(math.vpl), para: 'vpl' },
+            { rotulo: 'Efeito do financiamento (acionista − projeto)', valor: brl(math.vpl - math.vplProjeto) },
+        ],
+        variaveis: [],
+    };
+    const tirProjeto: BlocoDaFormula = {
+        id: 'tir_projeto', nome: 'TIR do projeto (sem financiamento)', valor: tirProjetoOk ? pct(math.annualIrrProjeto, '% a.a.') : 'sem TIR',
+        formula: 'A taxa mensal i que zera o VPL do projeto; ao ano: (1 + i)^12 − 1',
+        termos: [{ rotulo: 'TIR do acionista', valor: pct(Number.isFinite(math.annualIrr) ? math.annualIrr : null, '% a.a.'), para: 'tir' }],
+        variaveis: [],
+    };
+
     const payback: BlocoDaFormula = {
         id: 'payback', nome: 'Payback', valor: ind.semExposicao ? 'sem exposição' : ind.paybackSimplesMes == null ? 'não se paga' : mes(ind.paybackSimplesMes),
         formula: 'O primeiro mês em que o caixa acumulado fica ≥ 0 e não volta a ficar negativo',
@@ -323,7 +388,7 @@ export function formulasDoEstudo(study: ImovibStudy, math: ImovibMathResult, ind
 
     const retorno: BlocoDaFormula = {
         id: 'retorno', nome: 'Retorno sobre o capital', valor: pct(ind.retornoSobreCapital == null ? null : ind.retornoSobreCapital * 100),
-        formula: `Lucro líquido ÷ exposição máxima = ${brl(lucro)} ÷ ${brl(exposicao)}`,
+        formula: `Lucro líquido ÷ exposição máxima = ${brl(lucro)} ÷ ${brl(exposicao)}: o ROI sobre o capital próprio, o que o sócio chegou a pôr no pior mês`,
         termos: [{ rotulo: 'Lucro líquido', valor: brl(lucro), para: 'lucro' }, { rotulo: 'Exposição máxima', valor: brl(exposicao), para: 'exposicao' }],
         variaveis: [],
     };
@@ -335,6 +400,9 @@ export function formulasDoEstudo(study: ImovibStudy, math: ImovibMathResult, ind
         variaveis: [],
     };
 
-    // Na ordem das sub-abas (GRUPOS_DAS_FORMULAS).
-    return [vgv, receitas, custoObra, terreno, lucroBloco, margem, retorno, fluxo, vpl, tir, payback, exposicaoBloco, multiplo];
+    // Na ordem das sub-abas e dos temas (GRUPOS_DAS_FORMULAS, TEMAS_DOS_INDICADORES).
+    return [
+        vgv, receitas, custoObra, terreno, lucroBloco, fluxo,
+        margem, roi, retorno, multiplo, vpl, tir, tirm, il, vplProjeto, tirProjeto, payback, exposicaoBloco, custoM2,
+    ];
 }

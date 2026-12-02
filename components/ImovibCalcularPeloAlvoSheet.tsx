@@ -29,14 +29,15 @@ const mes = (x: number | null) => (x == null ? 'não se paga' : x === 0 ? 'sem e
 
 const vezes = (x: number | null) => (x == null ? '—' : `${x.toLocaleString('pt-BR', { maximumFractionDigits: 2 })}×`);
 
-// Sempre à vista: os da primeira linha de cartões do Resumo + payback. VGV (só muda com o preço), retorno sobre o
-// capital e múltiplo aparecem quando são o alvo.
-const SO_QUANDO_ALVO: ReadonlySet<IndicadorAlvo> = new Set<IndicadorAlvo>(['vgv', 'retorno_capital', 'multiplo']);
+// Sempre à vista: os da primeira linha de cartões do Resumo + payback. VGV (só muda com o preço), ROI, retorno sobre
+// o capital e múltiplo aparecem quando são o alvo.
+const SO_QUANDO_ALVO: ReadonlySet<IndicadorAlvo> = new Set<IndicadorAlvo>(['vgv', 'roi', 'retorno_capital', 'multiplo']);
 const COLUNAS: { id: IndicadorAlvo; rotulo: string; fmt: (i: IndicadoresDoAlvo) => string }[] = [
     { id: 'vgv', rotulo: 'VGV', fmt: i => mi(i.vgv) },
     { id: 'vpl', rotulo: 'VPL', fmt: i => mi(i.vpl) },
     { id: 'tir', rotulo: 'TIR a.a.', fmt: i => pct(i.tir) },
     { id: 'margem', rotulo: 'Margem', fmt: i => pct(i.margem) },
+    { id: 'roi', rotulo: 'ROI', fmt: i => pct(i.roi) },
     { id: 'lucro', rotulo: 'Lucro', fmt: i => mi(i.lucro) },
     { id: 'payback', rotulo: 'Payback', fmt: i => mes(i.payback) },
     { id: 'exposicao', rotulo: 'Exposição', fmt: i => (i.exposicao === 0 ? 'nenhuma' : mi(i.exposicao)) },
@@ -46,7 +47,7 @@ const COLUNAS: { id: IndicadorAlvo; rotulo: string; fmt: (i: IndicadoresDoAlvo) 
 
 /** O indicador no meio da frase ("Para a TIR de pelo menos…"). */
 const NA_FRASE: Record<IndicadorAlvo, string> = {
-    tir: 'a TIR', vpl: 'o VPL', margem: 'a margem líquida', lucro: 'o lucro líquido', vgv: 'o VGV', payback: 'o payback',
+    tir: 'a TIR', vpl: 'o VPL', margem: 'a margem líquida', roi: 'o ROI', lucro: 'o lucro líquido', vgv: 'o VGV', payback: 'o payback',
     exposicao: 'a exposição máxima de caixa', retorno_capital: 'o retorno sobre o capital', multiplo: 'o múltiplo do capital',
 };
 
@@ -54,7 +55,7 @@ const NA_FRASE: Record<IndicadorAlvo, string> = {
 const VERBO: Partial<Record<IndicadorAlvo, string>> = { payback: 'chegar até o', exposicao: 'ficar em no máximo' };
 
 /** Valor de hoje no campo: percentuais com 1 casa, múltiplo com 2; R$ e payback inteiros. */
-const CASAS: Record<IndicadorAlvo, number> = { tir: 1, margem: 1, retorno_capital: 1, multiplo: 2, vgv: 0, vpl: 0, lucro: 0, payback: 0, exposicao: 0 };
+const CASAS: Record<IndicadorAlvo, number> = { tir: 1, margem: 1, roi: 1, retorno_capital: 1, multiplo: 2, vgv: 0, vpl: 0, lucro: 0, payback: 0, exposicao: 0 };
 const valorInicial = (x: number | null, indicador: IndicadorAlvo) => {
     if (x == null) return '';
     const f = 10 ** CASAS[indicador];

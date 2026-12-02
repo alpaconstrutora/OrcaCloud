@@ -42,29 +42,35 @@ const subAba = (user: ReturnType<typeof userEvent.setup>, nome: string) => user.
 describe('Aba Fórmulas', () => {
     beforeEach(() => { updateStudy.mockClear(); salvarEconomiaDoBloco.mockClear(); });
 
-    it('abre em Receita; cada sub-aba mostra só os blocos dela', async () => {
+    it('abre em Receita; cada sub-aba mostra só os blocos dela; Indicadores tem todos, por tema', async () => {
         const { user } = tela();
         expect(cartao('VGV')).toBeTruthy();
         expect(screen.queryByRole('region', { name: 'Fluxo do acionista' })).toBeNull();
-        await subAba(user, 'Caixa');
+        await subAba(user, 'Lucro e caixa');
+        expect(cartao('Lucro líquido')).toBeTruthy();
         expect(cartao('Fluxo do acionista')).toBeTruthy();
-        expect(within(cartao('Indicadores do caixa')).getAllByRole('region').map(r => r.getAttribute('aria-labelledby'))).toHaveLength(5);
+        await subAba(user, 'Indicadores');
+        const porTema = ['Rentabilidade', 'Valor no tempo', 'Prazo e caixa', 'Produto'].map(t => within(cartao(t)).getAllByRole('region').length);
+        expect(porTema).toEqual([4, 6, 2, 1]);
         expect(screen.queryByRole('region', { name: 'VGV' })).toBeNull();
     });
 
     it('o resumo do topo e o "Ver a conta" levam à sub-aba do bloco', async () => {
         const { user } = tela();
-        await user.click(within(screen.getByRole('navigation', { name: 'Indicadores' })).getByRole('button', { name: /^Payback/ }));
+        await user.click(within(screen.getByRole('navigation', { name: 'Resumo das contas' })).getByRole('button', { name: /^Payback/ }));
         expect(cartao('Payback')).toBeTruthy();
-        await subAba(user, 'Resultado');
-        // Retorno sobre o capital → exposição máxima, que mora em Caixa.
-        await user.click(within(cartao('Retorno sobre o capital')).getAllByRole('button', { name: /Ver a conta/ })[1]);
-        expect(cartao('Exposição máxima de caixa')).toBeTruthy();
+        // ROI → lucro líquido, que mora em Lucro e caixa.
+        await user.click(within(cartao('ROI')).getAllByRole('button', { name: /Ver a conta/ })[0]);
+        expect(cartao('Lucro líquido')).toBeTruthy();
+        // O cartão do tema leva ao fluxo.
+        await subAba(user, 'Indicadores');
+        await user.click(within(cartao('Valor no tempo')).getByRole('button', { name: /Ver o fluxo do acionista/ }));
+        expect(cartao('Fluxo do acionista')).toBeTruthy();
     });
 
     it('mudar a TMA no VPL grava o campo do estudo e pede a recarga', async () => {
         const { user, onDataChanged } = tela();
-        await subAba(user, 'Caixa');
+        await subAba(user, 'Indicadores');
         const campo = within(cartao('VPL')).getByRole('spinbutton') as HTMLInputElement;
         await user.clear(campo);
         await user.type(campo, '15');
@@ -75,7 +81,7 @@ describe('Aba Fórmulas', () => {
 
     it('mês arredonda para inteiro a partir de 1', async () => {
         const { user } = tela();
-        await subAba(user, 'Caixa');
+        await subAba(user, 'Lucro e caixa');
         const fluxo = cartao('Fluxo do acionista');
         const duracao = within(fluxo).getAllByRole('spinbutton')[1] as HTMLInputElement; // duração da obra
         await user.clear(duracao);
@@ -98,16 +104,15 @@ describe('Aba Fórmulas', () => {
 
     it('"Editar em …" leva à tela de origem; "Ver a conta" fica na aba', async () => {
         const { user, onIrPara } = tela();
-        await subAba(user, 'Caixa');
+        await subAba(user, 'Indicadores');
         await user.click(within(cartao('VPL')).getByRole('button', { name: /Editar em Dinâmica/ }));
         expect(onIrPara).toHaveBeenCalledWith('viability_dynamic', undefined);
-        await subAba(user, 'Resultado');
         expect(within(cartao('Margem líquida')).getAllByRole('button', { name: /Ver a conta/ })).toHaveLength(2);
     });
 
     it('sem permissão: campos desligados com o motivo, atalhos seguem valendo', async () => {
         const { user, onIrPara } = tela(false);
-        await subAba(user, 'Caixa');
+        await subAba(user, 'Indicadores');
         const campo = within(cartao('VPL')).getByRole('spinbutton') as HTMLInputElement;
         expect(campo.matches(':disabled')).toBe(true);
         expect(campo.closest('fieldset')!.getAttribute('title')).toBe('Fulano está editando a versão 2');

@@ -193,9 +193,9 @@ describe('mitraDaPonta — canto de duas paredes', () => {
     const b = mitraDaPonta(m.walls, m.walls[0], 'b');
     expect(Math.max(b.esquerdaMm, b.direitaMm)).toBeCloseTo(150, 6);
     expect(Math.min(b.esquerdaMm, b.direitaMm)).toBeCloseTo(-150, 6);
-    // É AQUI que a régua nova e a antiga legitimamente discordam: a antiga
-    // avança a própria meia espessura (50) e deixa entalhe de 100 mm na face.
-    expect(extensaoDeCanto(m.walls, m.walls[0], 'b')).toBeCloseTo(50, 6);
+    // A régua do 2D avançava a própria meia espessura (50) e deixava entalhe de 100 mm
+    // na face; desde 02/12/2026 a face externa dela bate com a do 3D.
+    expect(extensaoDeCanto(m.walls, m.walls[0], 'b')).toBeCloseTo(150, 6);
   });
 
   it('continuação colinear não avança nada', () => {

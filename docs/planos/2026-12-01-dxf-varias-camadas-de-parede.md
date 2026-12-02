@@ -140,6 +140,23 @@ projeto antigo: portas 34 = 34, janelas 42 = 42, vãos 94 → 80 (os 14 a menos 
 "vãos" atravessando laje e caixa de escada); pontas soltas 249 → 256, as novas todas no corte.
 
 - [x] 8 — feito.
-- [ ] Pendente (editor, não importador): a pincelada 2D avança `t/2` da PRÓPRIA espessura no T
+- [x] (item 9) Pendente (editor, não importador): a pincelada 2D avança `t/2` da PRÓPRIA espessura no T
   (`extensaoDeCanto`) — parede de 200 chegando numa de 150 passa 25 mm da face. Já registrado em
   `blueprintKernel/juncoes.ts` como pendência do plano de 03/09/2026.
+
+## Item 9 — saliência no encontro de espessuras diferentes (02/12/2026)
+
+Pedido, depois do item 8 ("Funcionou."): "Saliência de 2,5 cm: corrigir" — a pendência deixada no
+item 8: parede de 200 chegando numa de 150 passava 25 mm da face de trás dela.
+
+*Causa:* `extensaoDeCanto` (`utils/blueprintKernel/model.ts`), a régua do avanço da pincelada usada
+pela tela, PDF, elevação, corte, IFC, humanizada e encaixe, avançava a meia espessura PRÓPRIA. No T
+isso passa da face de trás da hospedeira quando a que chega é mais grossa; no L com espessuras
+diferentes uma passa da face da outra e a outra deixa degrau.
+
+*Decisão:* no T, meia espessura própria limitada à face de trás da hospedeira (`recuoAteFace`); no L,
+a tampa passa pelo cruzamento das faces externas — `(t_viz/2 + t_própria/2 · cos θ) / sen θ`, em 90°
+metade da VIZINHA, a mesma face externa de `mitraDaPonta` (3D). Espessura igual: fórmula idêntica à
+de antes (nada muda no acervo ortogonal de espessura única).
+
+- [x] 9 — feito.

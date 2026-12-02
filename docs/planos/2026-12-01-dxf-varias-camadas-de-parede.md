@@ -226,6 +226,22 @@ símbolo); projeto antigo idêntico (339 paredes, 34 portas, 42 janelas, 80 vão
 
 - [x] 12 — feito.
 
+## Item 13 — as três plantas reais como régua de regressão (02/12/2026)
+
+Pedido: "todas essas correções estão se transformado em aprendizado skill para ser usado em outra planta
+qualquer?" → proposta de prender prefeitura e tipo como plantas de referência, aceita ("Sim").
+
+*Decisão do usuário:* o repositório é PÚBLICO; as plantas não são publicadas. O teste
+`__tests__/dxfPlantasReais.test.ts` lê `C:\D\ORÇACLOUD\referencias-dxf\` (prefeitura e tipo, salvos do
+desenho guardado no app) e o DXF do projeto antigo da empresa em `C:\D\ALPA\...`; sem os arquivos (CI),
+é pulado. Rodar antes de publicar qualquer mudança no importador.
+
+*Régua:* prefeitura 422 paredes / 146 janelas / 121 vãos / 132 pontas soltas + os 3 cantos do item 10;
+tipo 176 / 46 portas / 68 janelas / 20 soltas / 8 arcos sem vão + a parede das duas portas dos itens 11–12;
+empresa 339 / 34 portas / 42 janelas / 80 vãos. Provado que pega: com o código de antes do item 11,
+3 de 5 falham; de antes do item 10, 4 de 5.
+
+- [x] 13 — feito.
 ## Item 14 — os dois batentes girados de uma porta num trecho curto (02/12/2026)
 
 Pedido (validação na tela, tipo regerado — 176 paredes, 18 guarda-corpos = a simulação): "guarda corpos

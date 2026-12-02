@@ -576,45 +576,50 @@ export const camadaTemNomeDePorta = (camada: string) => NOME_DE_PORTA.test(camad
  */
 const TOCO_GIRADO_ATE_MM = 1500;
 
+/** Peça curta nas duas medidas: aí as duas leituras (de pé e deitada) são plausíveis e quem decide é o vizinho. */
+const TOCO_CURTO_MM = 400;
+
 function desvirarTocos<T extends ParedeDoDxf>(paredes: readonly T[]): T[] {
-  return paredes.map((p, i) => {
+  /**
+   * Há parede de espessura `esp` na reta (centro `c`, direção `d`) de uma peça de meio comprimento
+   * `meio`? 'em_cima' = já existe peça cobrindo o centro; 'perto' = começa a até uma porta da ponta.
+   */
+  const apoio = (self: T, c: Ponto, dx: number, dy: number, esp: number, meio: number): 'em_cima' | 'perto' | null => {
+    let perto = false;
+    for (const o of paredes) {
+      if (o === self || Math.abs(o.espessuraMm - esp) > 5) continue;
+      const Lo = Math.hypot(o.b.x - o.a.x, o.b.y - o.a.y);
+      if (!(Lo > 0)) continue;
+      const ox = (o.b.x - o.a.x) / Lo;
+      const oy = (o.b.y - o.a.y) / Lo;
+      if (Math.abs(ox * dx + oy * dy) < 0.999) continue;
+      if (Math.abs((c.x - o.a.x) * -oy + (c.y - o.a.y) * ox) > 5) continue;
+      const tc = (c.x - o.a.x) * ox + (c.y - o.a.y) * oy;
+      // ⚠️ Em cima de uma peça que já existe: é o par das TAMPAS dela (o toco de batente do pilarete
+      // entre duas portas), não uma peça faltando — desvirar duplicava o pilarete.
+      if (tc > -meio + 1 && tc < Lo + meio - 1) return 'em_cima';
+      const folga = tc < 0 ? -tc - meio : tc - Lo - meio;
+      if (folga >= 0 && folga <= TOCO_GIRADO_ATE_MM) perto = true;
+    }
+    return perto ? 'perto' : null;
+  };
+  return paredes.map((p) => {
     const L = Math.hypot(p.b.x - p.a.x, p.b.y - p.a.y);
-    if (!(L > 0) || L >= p.espessuraMm - 20) return p;
+    if (!(L > 0)) return p;
+    const maisLargoQueComprido = L < p.espessuraMm - 20;
+    // BATENTE CURTO (02/12/2026): 50 mm de uma parede de 150 é lido deitado (150 × 50) — mais
+    // comprido que largo, então a regra de cima não o via. Curto nas duas medidas, desvira só se a
+    // leitura girada tem vizinho e a lida não tem.
+    const curto = Math.max(L, p.espessuraMm) <= TOCO_CURTO_MM;
+    if (!maisLargoQueComprido && !curto) return p;
     const ux = (p.b.x - p.a.x) / L;
     const uy = (p.b.y - p.a.y) / L;
-    // A reta girada: pelo centro, na direção da normal.
     const c = { x: (p.a.x + p.b.x) / 2, y: (p.a.y + p.b.y) / 2 };
     const nx = -uy;
     const ny = ux;
     const meio = p.espessuraMm / 2;
-    /** Posição do centro na reta de `o`, se `o` tem a espessura da leitura girada e está na mesma reta. */
-    const naReta = (o: T): { tc: number; Lo: number } | null => {
-      if (o === p || Math.abs(o.espessuraMm - L) > 5) return null;
-      const Lo = Math.hypot(o.b.x - o.a.x, o.b.y - o.a.y);
-      if (!(Lo > 0)) return null;
-      const ox = (o.b.x - o.a.x) / Lo;
-      const oy = (o.b.y - o.a.y) / Lo;
-      if (Math.abs(ox * nx + oy * ny) < 0.999) return null;
-      if (Math.abs((c.x - o.a.x) * -oy + (c.y - o.a.y) * ox) > 5) return null;
-      return { tc: (c.x - o.a.x) * ox + (c.y - o.a.y) * oy, Lo };
-    };
-    // ⚠️ Girado, ele cai EM CIMA de uma peça que já existe: é o par das tampas dela (o toco de batente
-    // do pilarete entre duas portas), não uma peça faltando — desvirar duplicava o pilarete.
-    if (paredes.some((o) => { const r = naReta(o); return !!r && r.tc > -meio + 1 && r.tc < r.Lo + meio - 1; })) return p;
-    const encaixa = paredes.some((o, j) => {
-      if (j === i || Math.abs(o.espessuraMm - L) > 5) return false;
-      const Lo = Math.hypot(o.b.x - o.a.x, o.b.y - o.a.y);
-      if (!(Lo > 0)) return false;
-      const ox = (o.b.x - o.a.x) / Lo;
-      const oy = (o.b.y - o.a.y) / Lo;
-      if (Math.abs(ox * nx + oy * ny) < 0.999) return false;
-      if (Math.abs((c.x - o.a.x) * -oy + (c.y - o.a.y) * ox) > 5) return false;
-      // Distância, ao longo da reta, entre o toco girado e a outra parede.
-      const tc = (c.x - o.a.x) * ox + (c.y - o.a.y) * oy;
-      const folga = tc < 0 ? -tc - meio : tc > Lo ? tc - Lo - meio : -1;
-      return folga >= 0 && folga <= TOCO_GIRADO_ATE_MM;
-    });
-    if (!encaixa) return p;
+    if (apoio(p, c, nx, ny, L, meio) !== 'perto') return p;
+    if (!maisLargoQueComprido && apoio(p, c, ux, uy, p.espessuraMm, L / 2) !== null) return p;
     return {
       ...p,
       a: { x: Math.round(c.x - nx * meio), y: Math.round(c.y - ny * meio) },
@@ -836,7 +841,7 @@ export function aberturasDoDxf(
   // não há vão.
   for (const arco of arcos) {
     if (arco.usado || arco.varredura > 120) continue;
-    let hospedeira: { p: ParedeComAberturas; tC: number; tE: number; n: number; L: number } | null = null;
+    let hospedeira: { p: ParedeComAberturas; tC: number; tE: number; n: number; L: number; custo: number } | null = null;
     /** Alguma parede passa pelo centro do arco? Distingue "longe de tudo" de "em parede sem vão". */
     let emAlgumaParede = false;
     for (const p of emendadas) {
@@ -864,13 +869,16 @@ export function aberturasDoDxf(
       const saiPorA = t0 < -50 && t1 <= L + 50 && t0 >= -folga;
       const saiPorB = t1 > L + 50 && t0 >= -50 && t1 <= L + folga;
       if (!saiPorA && !saiPorB) continue;
-      // E a folha fechada tem de terminar na ponta da parede — é o outro batente do vão.
-      if (saiPorA && Math.abs(tE) > 50) continue;
-      if (saiPorB && Math.abs(tE - L) > 50) continue;
+      // E uma ponta do arco (a folha fechada OU a dobradiça) tem de estar na ponta da parede — é o outro
+      // batente do vão. A dobradiça do lado da parede, com a folha fechando contra a perpendicular,
+      // ficava de fora (02/12/2026, prancha do tipo: as portas dos dois lados de um pilarete).
+      const folhaNaPonta = saiPorA ? Math.abs(tE) <= 50 : Math.abs(tE - L) <= 50;
+      const dobradicaNaPonta = saiPorA ? Math.abs(tC) <= 50 : Math.abs(tC - L) <= 50;
+      if (!folhaNaPonta && !dobradicaNaPonta) continue;
       const nMeio = (arco.meio.x - p.a.x) * nx + (arco.meio.y - p.a.y) * ny;
-      const custo = (saiPorA ? -t0 : t1 - L) + Math.abs(nC);
-      const custoAtual = hospedeira ? Math.abs(hospedeira.n) + Math.max(-Math.min(hospedeira.tC, hospedeira.tE), Math.max(hospedeira.tC, hospedeira.tE) - hospedeira.L) : Infinity;
-      if (custo < custoAtual) hospedeira = { p, tC, tE, n: nMeio, L };
+      // A leitura clássica (folha fechando na ponta) vence sempre; a da dobradiça na ponta só sem ela.
+      const custo = (saiPorA ? -t0 : t1 - L) + Math.abs(nC) + (folhaNaPonta ? 0 : 1e6);
+      if (custo < (hospedeira?.custo ?? Infinity)) hospedeira = { p, tC, tE, n: nMeio, L, custo };
     }
     if (!hospedeira) {
       // Em cima de uma parede, mas sem vão ali; ou longe de qualquer parede (paisagismo, carimbo).

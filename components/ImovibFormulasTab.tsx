@@ -22,6 +22,12 @@ import type { ImovibStudy, ImovibStudyUpdate } from '../types';
 const LINK = 'inline-flex items-center gap-1 h-8 px-2 rounded-[6px] text-sm font-medium text-blue-600 hover:text-blue-800 hover:bg-blue-50 whitespace-nowrap focus:outline-none focus-visible:ring-2 focus-visible:ring-blue-500';
 const CAMPO_R$ = 'w-40 h-9 px-3 bg-white border border-gray-300 rounded-[6px] focus:border-indigo-500 focus:ring-2 focus:ring-indigo-200 outline-none text-sm font-medium text-slate-800 text-right enabled:hover:border-gray-400';
 const ehMes = (unidade: string) => unidade === 'mês' || unidade === 'meses';
+/** O campo tem lugar para "%", "% a.a.", "meses"; o resto da unidade ("de cada safra") vai para baixo do rótulo. */
+const partesDaUnidade = (u: string): { curta: string; resto?: string } => {
+    const m = /^(% a\.[am]\.|%|meses|mês)\s*(.*)$/.exec(u);
+    return m ? { curta: m[1], resto: m[2] || undefined } : { curta: u };
+};
+const fmtValor = (v: number, unidade: string) => `${v.toLocaleString('pt-BR', { maximumFractionDigits: 2 })} ${unidade}`.trim();
 
 /** Campo em R$ (fora do render: declarado dentro, cada tecla remontava o <input> e o foco caía). */
 const CampoEmReais: React.FC<{ id: string; rotulo: string; detalhe?: string; valor: number; onCommit: (v: number) => Promise<boolean> }> = ({ id, rotulo, detalhe, valor, onCommit }) => {
@@ -64,16 +70,29 @@ const LinhaDaVariavel: React.FC<{
             </li>
         );
     }
+    // Fora do cálculo agora (imposto vindo das rubricas…): valor e motivo À VISTA, sem campo apagado em cinza.
+    if (v.tipo === 'campo' && v.indisponivel) {
+        return (
+            <li className="flex flex-wrap items-center justify-between gap-2 px-4 py-2">
+                <span className="text-sm text-slate-700">
+                    {v.rotulo}: <span className="font-medium text-slate-900">{v.dinheiro ? v.valor.toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' }) : fmtValor(v.valor, v.unidade)}</span>
+                    <span className="block text-xs text-slate-600">{v.indisponivel}</span>
+                </span>
+                {editar}
+            </li>
+        );
+    }
+    const unidade = v.tipo === 'campo' ? partesDaUnidade(v.unidade) : null;
     const campo = v.tipo === 'campo'
         ? v.dinheiro
             ? <CampoEmReais id={`imovib-formula-${v.campo}`} rotulo={v.rotulo} valor={v.valor} onCommit={x => salvarCampo(v.campo, x || null)} />
-            : <ImovibInputRow label={v.rotulo} value={v.valor} unidade={v.unidade} padrao={v.padrao} step={ehMes(v.unidade) ? '1' : '0.01'}
+            : <ImovibInputRow label={v.rotulo} desc={unidade!.resto} value={v.valor} unidade={unidade!.curta} padrao={v.padrao} step={ehMes(v.unidade) ? '1' : '0.01'}
                 onCommit={x => salvarCampo(v.campo, x == null ? null : ehMes(v.unidade) ? Math.max(1, Math.round(x)) : x)} />
         : <CampoEmReais id={`imovib-formula-${v.blockId}-${v.chave}`} rotulo={v.rotulo} detalhe={v.observacao} valor={v.valor} onCommit={x => salvarTorre(v.blockId, v.chave, x)} />;
     return (
         <li className="flex flex-wrap items-center gap-2">
-            {/* Desligado com o motivo no title quando o valor não entra no cálculo agora (regra do campo de origem). */}
-            <fieldset disabled={!!(bloqueio ?? v.indisponivel)} title={bloqueio ?? v.indisponivel} className="imovib-ro flex-1 min-w-[18rem] border-0 p-0 m-0">{campo}</fieldset>
+            {/* Sem permissão: desligado, com o motivo no title (o padrão das abas do estudo). */}
+            <fieldset disabled={!!bloqueio} title={bloqueio} className="imovib-ro flex-1 min-w-[18rem] border-0 p-0 m-0">{campo}</fieldset>
             {editar}
         </li>
     );

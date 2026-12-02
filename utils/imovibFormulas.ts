@@ -78,7 +78,7 @@ const totalDasLinhas = (math: ImovibMathResult, chaves: (keyof LinhasDoMes)[]) =
 
 export function formulasDoEstudo(study: ImovibStudy, math: ImovibMathResult, ind: IndicadoresDoEstudo): BlocoDaFormula[] {
     const memorial = new Map(memorialDePremissas(study).map(l => [l.campo, l]));
-    const campo = (c: keyof ImovibStudy, indisponivel?: string): VariavelDaFormula => {
+    const campo = (c: keyof ImovibStudy, indisponivel?: string, ondeDoMotivo?: LugarDoEstudo): VariavelDaFormula => {
         const l = memorial.get(c);
         const padrao = (D as Record<string, unknown>)[c as string];
         const unidade = l?.unidade ?? '';
@@ -86,7 +86,8 @@ export function formulasDoEstudo(study: ImovibStudy, math: ImovibMathResult, ind
             tipo: 'campo', campo: c, rotulo: l?.premissa ?? String(c), unidade,
             valor: typeof l?.valor === 'number' ? l.valor : Number(study[c] ?? 0) || 0,
             padrao: typeof padrao === 'number' ? padrao : undefined,
-            dinheiro: unidade.startsWith('R$'), onde: ONDE_SE_EDITA[c] ?? { aba: 'premises', subAba: 'memorial' },
+            // Fora do cálculo, o atalho leva a quem manda no valor agora (regime, rubricas).
+            dinheiro: unidade.startsWith('R$'), onde: (indisponivel && ondeDoMotivo) || ONDE_SE_EDITA[c] || { aba: 'premises', subAba: 'memorial' },
             ...(indisponivel ? { indisponivel } : {}),
         };
     };
@@ -171,8 +172,9 @@ export function formulasDoEstudo(study: ImovibStudy, math: ImovibMathResult, ind
             comFluxo,
         ],
         variaveis: [
-            campo('tax_rate', impostoPeloRegime ? 'O imposto vem do regime tributário escolhido em Orçamento (CAPEX): este campo não entra no cálculo.' : deducoesPelasRubricas),
-            campo('brokerage_fee', deducoesPelasRubricas),
+            campo('tax_rate', impostoPeloRegime ? 'O imposto vem do regime tributário escolhido em Orçamento (CAPEX): este campo não entra no cálculo.' : deducoesPelasRubricas,
+                impostoPeloRegime ? { aba: 'capex', subAba: 'impostos' } : { aba: 'capex', subAba: 'rubricas' }),
+            campo('brokerage_fee', deducoesPelasRubricas, { aba: 'capex', subAba: 'rubricas' }),
             campo('cancellation_rate_percent'),
             campo('default_rate_percent'),
             campo('swap_physical_percent'),
@@ -202,7 +204,7 @@ export function formulasDoEstudo(study: ImovibStudy, math: ImovibMathResult, ind
 
     const vpl: BlocoDaFormula = {
         id: 'vpl', nome: 'VPL', valor: brl(math.vpl),
-        formula: `Σ caixa do mês m ÷ (1 + ${n(tmaMensal, 4)}%)^m — TMA de ${n(tma)}% a.a. = ${n(tmaMensal, 4)}% a.m. — = ${brl(math.vpl)}`,
+        formula: `Σ caixa do mês m ÷ (1 + ${n(tmaMensal, 4)}%)^m = ${brl(math.vpl)} (TMA de ${n(tma)}% a.a. = ${n(tmaMensal, 4)}% a.m.)`,
         termos: [comFluxo],
         variaveis: [campo('discount_rate')],
     };

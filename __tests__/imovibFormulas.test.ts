@@ -75,6 +75,8 @@ describe('variáveis', () => {
         const vs = bloco(blocos, 'lucro').variaveis;
         const imposto = vs.find(v => v.tipo === 'campo' && v.campo === 'tax_rate');
         expect(imposto && imposto.tipo === 'campo' && imposto.indisponivel).toMatch(/rubricas/);
+        // Fora do cálculo, o atalho leva a quem manda no valor agora.
+        expect(imposto!.onde).toEqual({ aba: 'capex', subAba: 'rubricas' });
         const semRubricas = bloco(montar(baseStudy()).blocos, 'lucro').variaveis.find(v => v.tipo === 'campo' && v.campo === 'tax_rate');
         expect(semRubricas && semRubricas.tipo === 'campo' && semRubricas.indisponivel).toBeFalsy();
     });

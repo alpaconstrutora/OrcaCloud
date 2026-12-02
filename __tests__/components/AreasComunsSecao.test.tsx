@@ -75,7 +75,10 @@ describe('Áreas comuns', () => {
     await waitFor(() => expect(svc.createCommonArea).toHaveBeenCalledWith(expect.objectContaining({
       empreendimento_id: 'emp-1', name: 'Escada', category: 'CIRCULACAO_VERTICAL', tower_id: 'tA', floor_id: 'tipo', floor: 1, area: 8.5,
     })));
-    expect(await screen.findByText('Escada')).toBeInTheDocument();
+    // Espera o formulário FECHAR antes de procurar "Escada": com ele aberto, o único "Escada" na tela é o botão de
+    // atalho, que o findByText pegava e que sumia logo depois (falhou no CI da main, #5747, 02/12/2026).
+    await waitFor(() => expect(screen.queryByRole('group', { name: 'Atalhos de área comum' })).not.toBeInTheDocument());
+    expect(screen.getByText('Escada')).toBeInTheDocument();
   });
 
   it('ratear: prévia antes → depois e grava common_area e total_area de quem muda', async () => {

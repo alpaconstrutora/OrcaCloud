@@ -26,6 +26,7 @@ describe('2.1 — calcularIndicadores', () => {
         expect(i.retornoSobreCapital).toBeCloseTo(50 / 150, 12);
         expect(i.margemLiquidaSobreVgv).toBeCloseTo(50 / 1000, 12);
         expect(i.margemSobreCusto).toBeCloseTo(50 / 150, 12);
+        expect(i.custoTotal).toBeCloseTo(150, 12);
     });
 
     it('payback descontado nunca vem antes do simples', () => {

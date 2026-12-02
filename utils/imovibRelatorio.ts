@@ -165,6 +165,8 @@ export function secoesDoRelatorio(d: DadosDoRelatorio, opcoes: OpcoesDoRelatorio
                     ['TMA', `${num(tma)}% a.a.`],
                     ['Lucro líquido', brl(ind.lucroLiquido)],
                     ['Margem líquida sobre o VGV', ind.margemLiquidaSobreVgv == null ? '—' : pct(ind.margemLiquidaSobreVgv * 100)],
+                    ['ROI (lucro ÷ custo total)', ind.margemSobreCusto == null ? '—' : pct(ind.margemSobreCusto * 100)],
+                    ['Índice de lucratividade', ind.indiceDeLucratividade == null ? '—' : num(ind.indiceDeLucratividade)],
                     ['Exposição máxima de caixa', brl(Math.max(0, -r.maxExposure))],
                     ['Payback simples', textoDoPayback(ind)],
                     ['Múltiplo do capital', ind.multiploDoCapital == null ? '—' : `${num(ind.multiploDoCapital)}x`],
@@ -233,6 +235,7 @@ export function secoesDoRelatorio(d: DadosDoRelatorio, opcoes: OpcoesDoRelatorio
                 ['Tíquete médio', brl(p.ticketMedio)],
                 ['VGV por m² privativo', p.vgvPorM2Privativo == null ? '—' : `${brl(p.vgvPorM2Privativo)}/m²`],
                 ['Custo de obra por m² privativo', p.custoObraPorM2Privativo == null ? '—' : `${brl(p.custoObraPorM2Privativo)}/m²`],
+                ['Custo total por m² privativo', p.custoTotalPorM2Privativo == null ? '—' : `${brl(p.custoTotalPorM2Privativo)}/m²`],
             ],
         }],
     });

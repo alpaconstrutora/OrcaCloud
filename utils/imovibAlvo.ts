@@ -29,7 +29,7 @@ import { calcularIndicadores } from './imovibIndicadores';
 import { IMOVIB_DEFAULTS, IMOVIB_FAIXA_DAS_VARIAVEIS } from '../constants/imovibDefaults';
 import { LIMITES_DA_AUDITORIA } from '../constants/imovibAuditoria';
 
-export type IndicadorAlvo = 'vgv' | 'vpl' | 'tir' | 'margem' | 'lucro' | 'payback' | 'exposicao' | 'retorno_capital' | 'multiplo';
+export type IndicadorAlvo = 'vgv' | 'vpl' | 'tir' | 'margem' | 'roi' | 'lucro' | 'payback' | 'exposicao' | 'retorno_capital' | 'multiplo';
 
 /** As alavancas que a pessoa controla. Índice da obra e distrato ficam fora: são mercado, não decisão. */
 export type Alavanca = Extract<VariavelDoEstudo, 'preco' | 'custo_obra' | 'terreno' | 'velocidade_vendas' | 'prazo_obra' | 'juros_financiamento'> | 'entrega_chaves' | 'financiamento';
@@ -38,6 +38,7 @@ export const INDICADORES_DO_ALVO: { id: IndicadorAlvo; rotulo: string; unidade: 
     { id: 'tir', rotulo: 'TIR', unidade: '% a.a.' },
     { id: 'vpl', rotulo: 'VPL', unidade: 'R$' },
     { id: 'margem', rotulo: 'Margem líquida sobre o VGV', unidade: '%' },
+    { id: 'roi', rotulo: 'ROI (lucro ÷ custo total)', unidade: '%' },
     { id: 'lucro', rotulo: 'Lucro líquido', unidade: 'R$' },
     { id: 'vgv', rotulo: 'VGV', unidade: 'R$' },
     { id: 'payback', rotulo: 'Payback', unidade: 'mês' },
@@ -57,6 +58,8 @@ export interface IndicadoresDoAlvo {
     tir: number | null;
     /** % sobre o VGV; null sem VGV. */
     margem: number | null;
+    /** Lucro ÷ custo total, %; null sem custo. */
+    roi: number | null;
     lucro: number;
     /** Mês; null = não se paga no prazo; 0 = o caixa nunca fica negativo. */
     payback: number | null;
@@ -177,6 +180,7 @@ const ALAVANCAS_DO_INDICADOR: Record<IndicadorAlvo, Alavanca[]> = {
     vpl: TODAS,
     tir: TODAS,
     margem: ['preco', 'custo_obra', 'terreno', 'financiamento', 'juros_financiamento'],
+    roi: ['preco', 'custo_obra', 'terreno', 'financiamento', 'juros_financiamento'],
     lucro: ['preco', 'custo_obra', 'terreno', 'financiamento', 'juros_financiamento'],
     payback: TODAS,
     exposicao: TODAS,
@@ -192,6 +196,8 @@ const paybackDe = (r: ImovibMathResult, tma: number): number | null => {
 };
 
 const exposicaoDe = (r: ImovibMathResult) => Math.max(0, -r.maxExposure);
+/** O custo total do ROI (o mesmo de `calcularIndicadores`). */
+const custoDe = (r: ImovibMathResult) => r.monthlyFlows.reduce((a, f) => a + f.cost, 0);
 
 /** Os indicadores do Resumo para um estudo (com a TIR — uma conta cara, só para mostrar). */
 export function indicadoresDoAlvo(study: ImovibStudy, options: ImovibMathOptions = {}): IndicadoresDoAlvo {
@@ -203,6 +209,7 @@ export function indicadoresDoAlvo(study: ImovibStudy, options: ImovibMathOptions
         vpl: r.vpl,
         tir: Number.isFinite(r.annualIrr) ? r.annualIrr : null,
         margem: r.vgvTotal > 0 ? (lucro / r.vgvTotal) * 100 : null,
+        roi: ind.margemSobreCusto == null ? null : ind.margemSobreCusto * 100,
         lucro,
         payback: ind.semExposicao ? 0 : ind.paybackSimplesMes,
         exposicao: exposicaoDe(r),
@@ -223,6 +230,7 @@ function folga(indicador: IndicadorAlvo, alvo: number, study: ImovibStudy, optio
         case 'vpl': return r.vpl - alvo;
         case 'lucro': return lucroDe(r) - alvo;
         case 'margem': return r.vgvTotal > 0 ? (lucroDe(r) / r.vgvTotal) * 100 - alvo : -Infinity;
+        case 'roi': return custoDe(r) > 0 ? (lucroDe(r) / custoDe(r)) * 100 - alvo : -Infinity;
         case 'payback': {
             const p = paybackDe(r, tmaDe(study));
             return p == null ? -Infinity : alvo - p;
@@ -392,7 +400,7 @@ export function sugestoesParaAlvo(study: ImovibStudy, indicador: IndicadorAlvo, 
 export function valorAtualDoIndicador(study: ImovibStudy, indicador: IndicadorAlvo): number | null {
     const i = indicadoresDoAlvo(study);
     const valor: Record<IndicadorAlvo, number | null> = {
-        vgv: i.vgv, vpl: i.vpl, tir: i.tir, margem: i.margem, lucro: i.lucro, payback: i.payback,
+        vgv: i.vgv, vpl: i.vpl, tir: i.tir, margem: i.margem, roi: i.roi, lucro: i.lucro, payback: i.payback,
         exposicao: i.exposicao, retorno_capital: i.retornoCapital, multiplo: i.multiplo,
     };
     return valor[indicador];

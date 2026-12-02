@@ -10,7 +10,7 @@ import type { ImovibCapexBase } from '../types';
 import ImovibAvisosBanner from './ImovibAvisosBanner';
 import ImovibPontosDeEquilibrioCard from './ImovibPontosDeEquilibrioCard';
 import { calcularIndicadores, textoDoPayback, motivoSemPayback } from '../utils/imovibIndicadores';
-import { Activity, Building2, Wallet, PieChart, Coins, Download, FileText, LineChart as LineChartIcon, Loader2, Banknote, ClipboardCheck, Target } from 'lucide-react';
+import { Activity, Building2, Wallet, PieChart, Coins, Percent, Download, FileText, LineChart as LineChartIcon, Loader2, Banknote, ClipboardCheck, Target } from 'lucide-react';
 import ImovibCalcularPeloAlvoSheet from './ImovibCalcularPeloAlvoSheet';
 import type { ReferenciasDoAlvo } from '../utils/imovibAlvo';
 import { KpiCard } from './ui/KpiCard';
@@ -116,7 +116,9 @@ export function montarPlanilhaImovib(study: ImovibStudy, m: ImovibMathResult, op
         ['TIR modificada', ind.tirModificadaAnual, '% a.a.', vazio(ind.tirModificadaAnual, 'Sem entrada ou sem saída de caixa') ?? 'Saídas e entradas à TMA'],
         ['Lucro líquido', ind.lucroLiquido, 'R$', 'Soma do caixa do acionista'],
         ['Margem líquida sobre o VGV', ind.margemLiquidaSobreVgv == null ? null : ind.margemLiquidaSobreVgv * 100, '%', vazio(ind.margemLiquidaSobreVgv, 'Sem VGV')],
-        ['Margem sobre o custo', ind.margemSobreCusto == null ? null : ind.margemSobreCusto * 100, '%', vazio(ind.margemSobreCusto, 'Sem custo')],
+        ['ROI', ind.margemSobreCusto == null ? null : ind.margemSobreCusto * 100, '%', vazio(ind.margemSobreCusto, 'Sem custo') ?? 'Lucro ÷ custo total (terreno, obra, rubricas)'],
+        ['Índice de lucratividade', ind.indiceDeLucratividade, 'x', vazio(ind.indiceDeLucratividade, 'Sem saída de caixa') ?? 'VP das entradas ÷ VP das saídas, à TMA'],
+        ['Custo total por m² privativo', m.produto.custoTotalPorM2Privativo, 'R$/m²', m.produto.custoTotalPorM2Privativo == null ? 'Sem área privativa ou sem custo' : 'Custo total ÷ área privativa vendável'],
         ['Payback simples', ind.paybackSimplesMes, 'mês', vazio(ind.paybackSimplesMes, motivoSemPayback(ind))],
         ['Payback descontado', ind.paybackDescontadoMes, 'mês', vazio(ind.paybackDescontadoMes, motivoSemPayback(ind, true))],
         ['Múltiplo do capital', ind.multiploDoCapital, 'x', vazio(ind.multiploDoCapital, 'Sem saída de caixa') ?? 'Entradas ÷ saídas'],
@@ -456,7 +458,7 @@ const ImovibExecutiveSummary: React.FC<ImovibExecutiveSummaryProps> = ({ study, 
                     <KpiCard
                         label="Exposição Máxima de Caixa"
                         value={formatCurrency(cashFlowData.maxExposure)}
-                        sub="Fundo de caixa ou cheque máximo necessário"
+                        sub={ind.mesDaExposicaoMaxima == null ? 'O caixa nunca fica negativo' : `Fundo do caixa no ${mesDoEstudo(ind.mesDaExposicaoMaxima).toLowerCase()}`}
                         icon={<Wallet className="w-4 h-4" />}
                         color="red"
                     />
@@ -478,19 +480,20 @@ const ImovibExecutiveSummary: React.FC<ImovibExecutiveSummaryProps> = ({ study, 
                         icon={<Coins className="w-4 h-4" />}
                         color="indigo"
                     />
+                    {/* ROI no lugar do "Mês da exposição máxima", que foi para o cartão da exposição (02/12/2026). */}
+                    <KpiCard
+                        label="ROI"
+                        value={ind.margemSobreCusto == null ? '—' : formatPercent(ind.margemSobreCusto * 100)}
+                        sub="Lucro ÷ custo total"
+                        icon={<Percent className="w-4 h-4" />}
+                        color="teal"
+                    />
                     <KpiCard
                         label="Retorno sobre o capital"
                         value={ind.retornoSobreCapital == null ? '—' : formatPercent(ind.retornoSobreCapital * 100)}
-                        sub="Lucro ÷ exposição máxima"
+                        sub="Lucro ÷ exposição máxima (capital próprio)"
                         icon={<Wallet className="w-4 h-4" />}
                         color="violet"
-                    />
-                    <KpiCard
-                        label="Mês da exposição máxima"
-                        value={mesDoEstudo(ind.mesDaExposicaoMaxima)}
-                        sub="Quando o caixa chega ao fundo"
-                        icon={<Wallet className="w-4 h-4" />}
-                        color="red"
                     />
                 </div>
 

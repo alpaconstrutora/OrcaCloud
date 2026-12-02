@@ -145,6 +145,13 @@ export interface IndicadoresDeProduto {
     unidadesSemArea: number;
     /** Custo de obra ÷ área privativa das tipologias vendáveis. */
     custoObraPorM2Privativo: number | null;
+    /**
+     * Custo total (terreno, obra, rubricas e demais custos do fluxo — os mesmos do ROI) ÷ a mesma área privativa
+     * (pedido de 02/12/2026: comparar com o preço de venda por m²).
+     */
+    custoTotalPorM2Privativo: number | null;
+    /** Área privativa das tipologias vendáveis (com as permutadas): a base dos custos por m². */
+    areaPrivativaDoCusto: number;
 }
 
 /**
@@ -394,7 +401,7 @@ const EMPTY_RESULT: ImovibMathResult = {
     totalBlockArea: 0,
     totalPrivateArea: 0,
     areaPrivativaVendavel: 0,
-    produto: { eficiencia: null, custoSemAreaComum: false, unidadesVendaveis: 0, ticketMedio: null, vgvPorM2Privativo: null, unidadesSemArea: 0, custoObraPorM2Privativo: null },
+    produto: { eficiencia: null, custoSemAreaComum: false, unidadesVendaveis: 0, ticketMedio: null, vgvPorM2Privativo: null, unidadesSemArea: 0, custoObraPorM2Privativo: null, custoTotalPorM2Privativo: null, areaPrivativaDoCusto: 0 },
     totalCommonArea: 0,
     vgvBase: 0,
     vgvPorBloco: {},
@@ -1483,7 +1490,7 @@ function aplicarFinanciamento(P: Premissas, S: Series): FluxoDoAcionista {
 /** a ÷ b, ou null quando não há base. */
 const razao = (a: number, b: number): number | null => (b > 0 ? a / b : null);
 
-function indicadoresDeProduto(P: Premissas): IndicadoresDeProduto {
+function indicadoresDeProduto(P: Premissas, custoTotal: number): IndicadoresDeProduto {
     // A área do custo vem das tipologias quando não há área digitada no CAPEX simplificado.
     const areaDasTipologias = P.areaConstruidaDoCusto === P.totalBlockArea;
     const custoSemAreaComum = areaDasTipologias && P.totalBlockArea > 0 && P.totalCommonArea <= 0;
@@ -1496,6 +1503,8 @@ function indicadoresDeProduto(P: Premissas): IndicadoresDeProduto {
         vgvPorM2Privativo: razao(P.baseVgvTotal > 0 ? P.vgvTotal * (1 - P.vgvSemArea / P.baseVgvTotal) : 0, P.areaPrivativaVendavel),
         unidadesSemArea: P.unidadesSemArea,
         custoObraPorM2Privativo: P.constCostTotal > 0 ? razao(P.constCostTotal, P.areaPrivativaDasTipologiasVendaveis) : null,
+        custoTotalPorM2Privativo: custoTotal > 0 ? razao(custoTotal, P.areaPrivativaDasTipologiasVendaveis) : null,
+        areaPrivativaDoCusto: P.areaPrivativaDasTipologiasVendaveis,
     };
 }
 
@@ -1557,7 +1566,7 @@ function calcularResultado(P: Premissas, S: Series, F: FluxoDoAcionista, semTir 
         totalPrivateArea: P.totalPrivateArea,
         areaPrivativaVendavel: P.areaPrivativaVendavel,
         totalCommonArea: P.totalCommonArea,
-        produto: indicadoresDeProduto(P),
+        produto: indicadoresDeProduto(P, S.custoProprio.reduce((a, c, i) => a + c + S.custoObra[i], 0)),
         vgvBase: P.baseVgvTotal,
         vgvPorBloco: P.vgvPorBloco,
         debtPayoffAtEnd: F.debtPayoffAtEnd,

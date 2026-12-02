@@ -234,16 +234,33 @@ describe('Portal do Cliente › grupo "Minha compra" (cliente com condomínio)',
     expect(within(menu()).getByRole('button', { name: 'Financeiro' })).toBeInTheDocument();
   });
 
-  it('celular: a folha "Mais" traz as abas da compra sob o título "Minha compra"', async () => {
+  // Plano 2026-12-02-portal-cliente-minha-compra-celular: até então o grupo só aparecia na
+  // folha "Mais" — e com 5 abas ou menos não há "Mais", então ele sumia no celular.
+  it('celular: "Minha compra" é UM item da barra e as abas dele viram sub-abas no topo', async () => {
     const user = userEvent.setup();
     montar(JOSE, link('Venda e Condomínio'));
     const barra = await screen.findByRole('navigation', { name: 'Seções do portal' });
-    await user.click(within(barra).getByRole('button', { name: 'Mais' }));
-    const folha = screen.getByRole('dialog', { name: 'Mais seções' });
-    const bloco = within(folha).getByRole('group', { name: 'Minha compra' });
-    expect(within(bloco).getAllByRole('button').map(b => b.textContent?.trim())).toEqual(['Manutenção']);
-    await user.click(within(bloco).getByRole('button', { name: 'Manutenção' }));
-    expect(screen.getAllByRole('heading', { level: 1 }).some(h => h.textContent === 'Minha compra › Manutenção')).toBe(true);
+    // 6 abas, 3 delas no grupo: cabem 4 itens, sem "Mais"
+    expect(within(barra).getAllByRole('button').map(b => b.textContent?.trim()))
+      .toEqual(['Minha compra', expect.stringMatching(/^Condomínio/), 'Documentos', 'Unidade']);
+    await user.click(within(barra).getByRole('button', { name: 'Minha compra' }));
+    expect(within(barra).getByRole('button', { name: 'Minha compra' })).toHaveAttribute('aria-current', 'page');
+    expect(screen.getAllByRole('heading', { level: 1 }).some(h => h.textContent === 'Minha compra')).toBe(true);
+    const subAbas = document.querySelector('.min-h-\\[500px\\] [data-tour="grupo-negocio-secoes"]') as HTMLElement;
+    expect(within(subAbas).getAllByRole('button').map(b => b.textContent?.trim())).toEqual(['Contratos', 'Financeiro', 'Manutenção']);
+    await user.click(within(subAbas).getByRole('button', { name: 'Manutenção' }));
+    expect(await screen.findByRole('button', { name: /Abrir Chamado/ })).toBeInTheDocument();
+    // sai do grupo e volta: reabre na última aba do grupo vista
+    await user.click(within(barra).getByRole('button', { name: 'Documentos' }));
+    await user.click(within(barra).getByRole('button', { name: 'Minha compra' }));
+    expect(await screen.findByRole('button', { name: /Abrir Chamado/ })).toBeInTheDocument();
+  });
+
+  it('celular com a barra cheia (5 botões): o grupo aparece como "Compra", que cabe em 1/5 da tela', async () => {
+    montar(['documentos', 'dashboard', 'unidade', 'contratos', 'financeiro', 'condominio'], link('Venda e Condomínio'));
+    const barra = await screen.findByRole('navigation', { name: 'Seções do portal' });
+    expect(within(barra).getAllByRole('button').map(b => b.textContent?.trim()))
+      .toEqual(['Início', 'Compra', expect.stringMatching(/^Condomínio/), 'Documentos', 'Unidade']);
   });
 });
 

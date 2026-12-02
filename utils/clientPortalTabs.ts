@@ -75,9 +75,26 @@ export const ORDEM_DO_CELULAR_CLIENTE: readonly ClientPortalTabId[] = [
   'unidade', 'jornada', 'cronograma-ff', 'diario', 'visual', 'personalizacao',
 ];
 
-/** Barra inferior × "Mais" do Portal do Cliente — a régua comum dos portais. */
-export const abasDoCelularCliente = (habilitadas: readonly string[]) =>
-  dividirNaBarra(habilitadas, ORDEM_DO_CELULAR_CLIENTE);
+/** O grupo "Minha compra"/"Minha locação" (`grupoDoNegocio`) como UM item do celular. */
+export const GRUPO_NEGOCIO = 'grupo-negocio' as const;
+export type ItemDoCelularCliente = ClientPortalTabId | typeof GRUPO_NEGOCIO;
+
+/**
+ * Barra inferior × "Mais" do Portal do Cliente — a régua comum dos portais.
+ *
+ * `grupo` = as abas do grupo do negócio (vazio = sem grupo). Elas viram UM item,
+ * no lugar do primeiro membro na ordem do celular — como o Condomínio, que é um
+ * item só com as seções dentro. Até 02/12/2026 a barra listava as abas do grupo
+ * soltas: com 5 abas ou menos não há "Mais", e o grupo sumia no celular
+ * (plano 2026-12-02-portal-cliente-minha-compra-celular).
+ */
+export const abasDoCelularCliente = (habilitadas: readonly string[], grupo: readonly string[] = []) => {
+  const doGrupo = (id: string) => grupo.includes(id) && habilitadas.includes(id);
+  const primeiro = ORDEM_DO_CELULAR_CLIENTE.find(doGrupo);
+  const ordem: ItemDoCelularCliente[] = ORDEM_DO_CELULAR_CLIENTE.flatMap((id): ItemDoCelularCliente[] =>
+    id === primeiro ? [GRUPO_NEGOCIO] : doGrupo(id) ? [] : [id]);
+  return dividirNaBarra(primeiro ? [...habilitadas, GRUPO_NEGOCIO] : habilitadas, ordem);
+};
 
 /** Rótulo da barra inferior — uma palavra que caiba em 1/5 de 390 px. O nome
  *  inteiro da aba segue no cabeçalho e na folha "Mais". Antes era o 1º termo do

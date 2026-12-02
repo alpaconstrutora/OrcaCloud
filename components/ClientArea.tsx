@@ -108,7 +108,8 @@ import { signatarioDaUrl } from '../services/assinaturaInternaService';
 import { avisarAcaoDoPortal } from '../utils/portalEventos';
 import { useInstalarPortal } from '../lib/instalarPortal';
 import { acessoLembrado, lembrarAcesso, esquecerAcesso } from '../lib/acessoLembradoPortalCliente';
-import { CLIENT_PORTAL_TAB_IDS, type ClientPortalTabId, secoesLiberadas, secaoAtual, destinoDaSecao, abaVisivelDoPortal, abasDoCelularCliente, ROTULO_CURTO_CLIENTE } from '../utils/clientPortalTabs';
+import { CLIENT_PORTAL_TAB_IDS, type ClientPortalTabId, secoesLiberadas, secaoAtual, destinoDaSecao, abaVisivelDoPortal, abasDoCelularCliente, ROTULO_CURTO_CLIENTE, GRUPO_NEGOCIO, type ItemDoCelularCliente } from '../utils/clientPortalTabs';
+import { PortalTabs } from './portal/PortalKit';
 
 /** As abas do portal. Era uma união literal repetida em dois lugares (prop e
  *  `useState`) — aba nova exigia editar as duas, e esquecer uma só aparece como
@@ -260,6 +261,9 @@ export const ClientArea: React.FC<ClientAreaProps> = ({ settings, budget, profil
     // mesmo comportamento do grupo Condomínio — só abre e fecha; abre sozinho quando
     // a aba ativa é dele (efeito logo depois de `grupoNegocio`, mais abaixo).
     const [negocioAberto, setNegocioAberto] = React.useState(false);
+    // No celular o grupo é UM item da barra: tocar nele volta à última aba do grupo
+    // vista (plano 2026-12-02-portal-cliente-minha-compra-celular).
+    const [ultimaDoNegocio, setUltimaDoNegocio] = React.useState<string | null>(null);
     // Aba "Dados da Unidade" — o imóvel COMPRADO/ALUGADO (vem de commercial_deals).
     // Não confundir com `condominio.unidades`, que é onde a pessoa OCUPA hoje
     // (unit_occupancies): um cliente pode ter as duas, e elas não coincidem.
@@ -1215,8 +1219,27 @@ export const ClientArea: React.FC<ClientAreaProps> = ({ settings, budget, profil
                                         <p className="text-sm font-semibold text-gray-900 truncate">{contract.title}</p>
                                         <div className="flex items-center gap-2 mt-0.5 flex-wrap">
                                             <span className="text-xs font-bold text-gray-400 tabular-nums">R$ {(contract.current_value || contract.original_value || 0).toLocaleString('pt-BR', { minimumFractionDigits: 0 })}</span>
-                                            {reajusteAlerta && <span className="text-xs font-semibold text-amber-600 bg-amber-50 px-2 py-0.5 rounded-full">Reajuste próximo</span>}
+                                            {/* §8: texto colorido, sem pílula — como na lista do computador. */}
+                                            {reajusteAlerta && <span className="text-xs font-semibold text-amber-600">Reajuste próximo</span>}
                                         </div>
+                                        {/* Os dados da lista do computador, numa linha (plano
+                                            2026-12-02-portal-cliente-minha-compra-celular, item 5). */}
+                                        {(() => {
+                                            const dia = (d: string) => new Date(d + 'T12:00:00').toLocaleDateString('pt-BR');
+                                            const vigencia = contract.start_date && contract.end_date ? `${dia(contract.start_date)} a ${dia(contract.end_date)}`
+                                                : contract.end_date ? `até ${dia(contract.end_date)}`
+                                                : contract.start_date ? `desde ${dia(contract.start_date)}` : null;
+                                            const dados = [
+                                                contract.number ? `Nº ${contract.number}` : null,
+                                                contract.contract_type || null,
+                                                vigencia,
+                                                isLocacao && contract.billing_cycle ? `${contract.billing_cycle}${contract.due_day ? ` · dia ${contract.due_day}` : ''}` : null,
+                                                isLocacao && contract.reajuste_index ? contract.reajuste_index : null,
+                                                isServicos && contract.sla_days != null ? `SLA ${contract.sla_days}d` : null,
+                                                isServicos && contract.warranty_months != null ? `Garantia ${contract.warranty_months}m` : null,
+                                            ].filter(Boolean);
+                                            return dados.length > 0 && <p className="text-xs text-gray-500 mt-1">{dados.join(' · ')}</p>;
+                                        })()}
                                     </div>
                                     <div className="flex items-center gap-2 shrink-0">
                                         <span className={`text-sm font-normal ${isSigned ? 'text-emerald-700' : contract.status === 'Ativo' ? 'text-blue-700' : contract.status === 'Minuta' ? 'text-purple-700' : 'text-amber-600'}`}>
@@ -2191,13 +2214,15 @@ export const ClientArea: React.FC<ClientAreaProps> = ({ settings, budget, profil
                 <div className="md:hidden -mx-4">
                     <div data-tour="financeiro-resumo" className="px-4 pb-2 grid grid-cols-3 gap-2 mb-2">
                         {[
-                            { label: 'Vencimento', value: nextDue ? `R$ ${nextDue.value.toLocaleString('pt-BR', { minimumFractionDigits: 0 })}` : 'Em dia', color: 'text-amber-600' },
+                            { label: 'Vencimento', value: nextDue ? `R$ ${nextDue.value.toLocaleString('pt-BR', { minimumFractionDigits: 0 })}` : 'Em dia', color: 'text-amber-600',
+                              sub: nextDue ? new Date(nextDue.dueDate + 'T12:00:00').toLocaleDateString('pt-BR') : undefined },
                             { label: 'Pago', value: `R$ ${totalPaid.toLocaleString('pt-BR', { minimumFractionDigits: 0 })}`, color: 'text-emerald-600' },
                             { label: 'Pendente', value: `R$ ${totalPending.toLocaleString('pt-BR', { minimumFractionDigits: 0 })}`, color: 'text-gray-900' },
                         ].map((k, i) => (
                             <div key={i} className="bg-white rounded-[10px] p-3 shadow-sm border border-gray-100 text-center">
                                 <p className="text-xs font-semibold text-gray-400 mb-1">{k.label}</p>
                                 <p className={`text-table-body font-semibold ${k.color} tabular-nums`}>{k.value}</p>
+                                {k.sub && <p className="text-xs text-gray-500 tabular-nums mt-0.5">{k.sub}</p>}
                             </div>
                         ))}
                     </div>
@@ -2225,6 +2250,11 @@ export const ClientArea: React.FC<ClientAreaProps> = ({ settings, budget, profil
                                                 {charge.status === 'PAID' ? 'Pago' : overdue ? 'Vencido' : 'Pendente'}
                                             </span>
                                         </div>
+                                        {/* Recibo para o inquilino, como na tabela do computador. */}
+                                        {charge.status === 'PAID' && (
+                                            <ActionIconButton kind="download" className="shrink-0" title={tituloRecibo(charge)}
+                                                icon={<FileDown className="w-4 h-4" />} onClick={() => void baixarRecibo(charge)} />
+                                        )}
                                     </div>
                                 );
                             })
@@ -2421,6 +2451,11 @@ export const ClientArea: React.FC<ClientAreaProps> = ({ settings, budget, profil
                                             {med.status === 'PAID' ? 'Aprovada' : 'Pendente'}
                                         </span>
                                     </div>
+                                    {/* Recibo da medição paga, como na tabela do computador. */}
+                                    {med.status === 'PAID' && (
+                                        <ActionIconButton kind="download" className="shrink-0" title={tituloRecibo(med)}
+                                            icon={<FileDown className="w-4 h-4" />} onClick={() => void baixarRecibo(med)} />
+                                    )}
                                 </div>
                             ))
                         )}
@@ -3878,6 +3913,22 @@ export const ClientArea: React.FC<ClientAreaProps> = ({ settings, budget, profil
                                                     {isPaid ? 'Pago' : isOverdue ? 'Vencido' : 'Pendente'}
                                                 </span>
                                             </div>
+                                            {/* Os mesmos botões da lista do computador: comprovante
+                                                anexado e recibo da parcela paga (§9.2). */}
+                                            {(inst.receiptUrl || isPaid) && (
+                                                <div className="flex items-center gap-1.5 shrink-0">
+                                                    {inst.receiptUrl && (
+                                                        <ActionIconButton kind="view" title="Ver comprovante anexado"
+                                                            icon={<FileText className="w-4 h-4" />}
+                                                            onClick={() => window.open(inst.receiptUrl, '_blank')} />
+                                                    )}
+                                                    {isPaid && (
+                                                        <ActionIconButton kind="download" title={tituloRecibo(inst)}
+                                                            icon={<FileDown className="w-4 h-4" />}
+                                                            onClick={() => void baixarRecibo(inst)} />
+                                                    )}
+                                                </div>
+                                            )}
                                         </div>
                                     );
                                 })}
@@ -4031,7 +4082,7 @@ export const ClientArea: React.FC<ClientAreaProps> = ({ settings, budget, profil
     // eslint-disable-next-line react-hooks/exhaustive-deps
         [clientProfile?.category, chaveAbas]);
     const abaNoGrupoNegocio = (id: string) => !!grupoNegocio && (grupoNegocio.abas as string[]).includes(id);
-    React.useEffect(() => { if (abaNoGrupoNegocio(activeTab)) setNegocioAberto(true); },
+    React.useEffect(() => { if (abaNoGrupoNegocio(activeTab)) { setNegocioAberto(true); setUltimaDoNegocio(activeTab); } },
     // eslint-disable-next-line react-hooks/exhaustive-deps
         [activeTab, grupoNegocio]);
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -4049,6 +4100,18 @@ export const ClientArea: React.FC<ClientAreaProps> = ({ settings, budget, profil
     const tabs = ALL_TABS.filter(t => enabledTabIds.includes(t.id));
     // admin vê todas no desktop para poder configurar; cliente vê só as habilitadas
     const desktopNavTabs = isAdmin ? ALL_TABS : tabs;
+    // Itens do CELULAR (barra + "Mais"): as abas, com o grupo do negócio como UM
+    // item — o mesmo desenho do menu lateral do computador.
+    const itensDoCelular = abasDoCelularCliente(tabs.map(t => t.id), grupoNegocio?.abas ?? []);
+    const itemAtivo = (id: ItemDoCelularCliente) =>
+        id === GRUPO_NEGOCIO ? abaNoGrupoNegocio(activeTab) : activeTab === id;
+    const abrirItem = (id: ItemDoCelularCliente) => setActiveTab((id !== GRUPO_NEGOCIO ? id
+        : ultimaDoNegocio && abaNoGrupoNegocio(ultimaDoNegocio) ? ultimaDoNegocio
+        : grupoNegocio!.abas[0]) as ClientAreaTabId);
+    const iconeDoItem = (id: ItemDoCelularCliente) =>
+        id === GRUPO_NEGOCIO ? <KeyRound className="w-4 h-4" /> : TAB_UI[id].icon;
+    const rotuloDoItem = (id: ItemDoCelularCliente, curto: boolean) =>
+        id === GRUPO_NEGOCIO ? grupoNegocio!.rotulo : curto ? ROTULO_CURTO_CLIENTE[id] : TAB_UI[id].label;
     // Modo link público (portalToken) — só nele renderizamos a casca própria do
     // portal (banner + header + sidebar), espelhando o Portal do Corretor (isStandalone).
     // No app autenticado a navegação já vem do Layout global — não duplicar.
@@ -4298,7 +4361,8 @@ export const ClientArea: React.FC<ClientAreaProps> = ({ settings, budget, profil
                             )}
                             <h1 className="text-base font-semibold text-gray-900 truncate leading-tight">
                                 {activeTab === 'dashboard' ? 'Início'
-                                    : abaNoGrupoNegocio(activeTab) ? `${grupoNegocio!.rotulo} › ${tabMeta.title}`
+                                    // A seção do grupo aparece nas sub-abas logo abaixo.
+                                    : abaNoGrupoNegocio(activeTab) ? grupoNegocio!.rotulo
                                     : tabMeta.title}
                             </h1>
                         </div>
@@ -4612,27 +4676,36 @@ export const ClientArea: React.FC<ClientAreaProps> = ({ settings, budget, profil
                 mora nele — antes o "Mais" era permanente só para levar à Ajuda, e
                 um condômino com 3 abas via um "Mais" com nada dentro além dela.
                 Fora da casca (cliente/gestor dentro do app) o "Mais" segue
-                levando à Ajuda. Plano 2026-11-29-portal-cliente-celular, F1.3. */}
+                levando à Ajuda. Plano 2026-11-29-portal-cliente-celular, F1.3.
+                O grupo "Minha compra"/"Minha locação" é UM item (plano
+                2026-12-02-portal-cliente-minha-compra-celular). */}
             {(() => {
-                const { barra, mais } = abasDoCelularCliente(tabs.map(t => t.id));
+                const { barra, mais } = itensDoCelular;
                 const ajudaNoMais = !cascaCelular;
                 const temMais = mais.length > 0 || ajudaNoMais;
-                const maisAtivo = (mais as string[]).includes(activeTab);
+                const maisAtivo = mais.some(itemAtivo);
                 const botao = 'relative flex flex-col items-center justify-center gap-1 flex-1 min-w-0 min-h-14 px-1 touch-manipulation [-webkit-tap-highlight-color:transparent] transition-colors';
                 return (
                     <nav aria-label="Seções do portal" data-tour="menu"
                         className="md:hidden fixed bottom-0 inset-x-0 z-50 bg-white border-t border-gray-100 pb-[env(safe-area-inset-bottom)]">
                         <div className="flex">
                             {barra.map(id => {
-                                const ativa = activeTab === id;
+                                const ativa = itemAtivo(id);
                                 return (
-                                    <button key={id} type="button" data-tour={`aba-${id}`}
+                                    <button key={id} type="button" data-tour={id === GRUPO_NEGOCIO ? 'grupo-negocio' : `aba-${id}`}
                                         aria-current={ativa ? 'page' : undefined}
-                                        onClick={() => setActiveTab(id as typeof activeTab)}
+                                        onClick={() => abrirItem(id)}
                                         className={`${botao} ${ativa ? 'text-[#C24428]' : 'text-gray-500'}`}>
                                         {ativa && <span aria-hidden className="absolute top-0 left-1/2 -translate-x-1/2 w-8 h-0.5 bg-[#E1553C] rounded-full" />}
-                                        {TAB_UI[id].icon}
-                                        <span className="text-[11px] font-medium leading-none whitespace-nowrap">{ROTULO_CURTO_CLIENTE[id]}</span>
+                                        {iconeDoItem(id)}
+                                        <span className="text-[11px] font-medium leading-none whitespace-nowrap">
+                                            {/* "Minha compra" mede ~75 px: cabe em 4 botões (~98 px cada),
+                                                não em 5 (~78 px). Barra cheia → só "Compra"/"Locação";
+                                                o nome inteiro segue no cabeçalho. */}
+                                            {id === GRUPO_NEGOCIO && barra.length + (temMais ? 1 : 0) >= 5
+                                                ? grupoNegocio!.rotulo === 'Minha locação' ? 'Locação' : 'Compra'
+                                                : rotuloDoItem(id, true)}
+                                        </span>
                                         {id === 'condominio' && seloAvisos('absolute top-1.5 left-1/2 ml-1')}
                                     </button>
                                 );
@@ -4656,24 +4729,21 @@ export const ClientArea: React.FC<ClientAreaProps> = ({ settings, budget, profil
 
             {/* Folha "Mais" — as abas que não couberam na barra (só celular) */}
             {showMoreSheet && (() => {
-                const { mais } = abasDoCelularCliente(tabs.map(t => t.id));
-                // Com o grupo "Minha compra"/"Minha locação", as abas dele vêm num bloco
-                // com título, depois das soltas — o Financeiro da compra não se confunde
-                // com o do Condomínio (plano 2026-11-29-portal-cliente-grupo-minha-compra).
-                const soltas = mais.filter(id => !abaNoGrupoNegocio(id));
-                const doGrupo = mais.filter(id => abaNoGrupoNegocio(id));
+                // O grupo "Minha compra"/"Minha locação" é um item só, como na barra;
+                // as abas dele aparecem como sub-abas no topo da tela.
+                const { mais } = itensDoCelular;
                 const item = (id: typeof mais[number]) => {
-                    const ativa = activeTab === id;
+                    const ativa = itemAtivo(id);
                     return (
                         <button key={id} type="button"
                             aria-current={ativa ? 'page' : undefined}
-                            onClick={() => { setActiveTab(id as typeof activeTab); setShowMoreSheet(false); }}
+                            onClick={() => { abrirItem(id); setShowMoreSheet(false); }}
                             className={`w-full flex items-center gap-3 min-h-12 px-3 rounded-[10px] text-sm font-medium touch-manipulation ${
                                 ativa ? 'bg-[#FDEDE8] text-[#C24428]' : 'text-gray-700 active:bg-gray-50'
                             }`}
                         >
-                            <span className={ativa ? 'text-[#C24428]' : 'text-gray-400'}>{TAB_UI[id].icon}</span>
-                            <span className="flex-1 text-left">{TAB_UI[id].label}</span>
+                            <span className={ativa ? 'text-[#C24428]' : 'text-gray-400'}>{iconeDoItem(id)}</span>
+                            <span className="flex-1 text-left">{rotuloDoItem(id, false)}</span>
                             {id === 'condominio' && seloAvisos('ml-auto')}
                         </button>
                     );
@@ -4688,13 +4758,7 @@ export const ClientArea: React.FC<ClientAreaProps> = ({ settings, budget, profil
                             <div className="w-10 h-1.5 bg-gray-200 rounded-full mx-auto mb-3" />
                             <p className="text-sm font-semibold text-gray-900 mb-3 px-1">Mais seções</p>
                             <div className="space-y-1">
-                                {soltas.map(item)}
-                                {doGrupo.length > 0 && (
-                                    <div role="group" aria-label={grupoNegocio!.rotulo} className={soltas.length > 0 ? 'pt-3' : undefined}>
-                                        <p className="text-xs font-medium text-gray-500 px-3 pb-1">{grupoNegocio!.rotulo}</p>
-                                        <div className="space-y-1">{doGrupo.map(item)}</div>
-                                    </div>
-                                )}
+                                {mais.map(item)}
                                 {!cascaCelular && (
                                     <button type="button"
                                         onClick={() => { setShowMoreSheet(false); setIsHelpOpen(true); }}
@@ -4781,6 +4845,20 @@ export const ClientArea: React.FC<ClientAreaProps> = ({ settings, budget, profil
 
             {/* Tab Content */}
             <div className="min-h-[500px] px-4 md:px-0">
+                {/* Sub-abas do grupo "Minha compra"/"Minha locação" no CELULAR — o
+                    mesmo `PortalTabs` das seções do Condomínio. No computador quem
+                    faz esse papel é o menu lateral (plano
+                    2026-12-02-portal-cliente-minha-compra-celular, item 2). */}
+                {grupoNegocio && abaNoGrupoNegocio(activeTab) && grupoNegocio.abas.length > 1 && (
+                    <div data-tour="grupo-negocio-secoes" className="md:hidden -mx-4 mb-4">
+                        <PortalTabs
+                            tabs={grupoNegocio.abas.map(id => ({ id, label: TAB_UI[id].label }))}
+                            active={activeTab}
+                            onChange={id => setActiveTab(id as ClientAreaTabId)}
+                            dataTourPrefix="aba-"
+                        />
+                    </div>
+                )}
                 {/* Encaixe do cartão "Primeiros passos" (PortalHelp desenha dentro):
                     topo da primeira aba liberada; o gestor espiando não vê. */}
                 {!isAdmin && activeTab === tabs[0]?.id && <div ref={setSlotChecklist} className="empty:hidden mb-6" />}

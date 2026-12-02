@@ -1,6 +1,6 @@
 import { describe, it, expect } from 'vitest';
 import { dividirNaBarra, LUGARES_NA_BARRA } from '../utils/barraDoCelular';
-import { abasDoCelularCliente, ORDEM_DO_CELULAR_CLIENTE, ROTULO_CURTO_CLIENTE, CLIENT_PORTAL_TAB_IDS } from '../utils/clientPortalTabs';
+import { abasDoCelularCliente, ORDEM_DO_CELULAR_CLIENTE, ROTULO_CURTO_CLIENTE, CLIENT_PORTAL_TAB_IDS, GRUPO_NEGOCIO } from '../utils/clientPortalTabs';
 
 // Plano docs/planos/2026-11-29-portal-cliente-celular.md, F1.1.
 describe('dividirNaBarra — régua comum dos portais no celular', () => {
@@ -38,6 +38,25 @@ describe('Portal do Cliente no celular', () => {
     const r = abasDoCelularCliente(['dashboard', 'unidade', 'jornada', 'obra', 'visual', 'personalizacao', 'diario', 'documentos', 'contratos', 'financeiro', 'suporte', 'condominio']);
     expect(r.barra).toEqual(['dashboard', 'financeiro', 'condominio', 'obra']);
     expect(r.mais).toEqual(['documentos', 'contratos', 'suporte', 'unidade', 'jornada', 'diario', 'visual', 'personalizacao']);
+  });
+
+  // Plano 2026-12-02-portal-cliente-minha-compra-celular, item 1.
+  it('grupo "Minha compra" (caso real do José Roberto, 02/12): um item só, no lugar do Financeiro, sem "Mais"', () => {
+    expect(abasDoCelularCliente(['condominio', 'financeiro', 'documentos', 'unidade', 'contratos'], ['contratos', 'financeiro']))
+      .toEqual({ barra: [GRUPO_NEGOCIO, 'condominio', 'documentos', 'unidade'], mais: [] });
+  });
+
+  it('grupo com o preset de Vendas + condomínio (12 abas): Contratos e Financeiro saem soltos e o grupo entra', () => {
+    const r = abasDoCelularCliente(
+      ['dashboard', 'unidade', 'jornada', 'obra', 'visual', 'personalizacao', 'diario', 'documentos', 'contratos', 'financeiro', 'suporte', 'condominio'],
+      ['contratos', 'financeiro']);
+    expect(r.barra).toEqual(['dashboard', GRUPO_NEGOCIO, 'condominio', 'obra']);
+    expect(r.mais).toEqual(['documentos', 'suporte', 'unidade', 'jornada', 'diario', 'visual', 'personalizacao']);
+  });
+
+  it('grupo cujas abas não estão liberadas não cria item', () => {
+    expect(abasDoCelularCliente(['condominio', 'documentos'], ['financeiro']))
+      .toEqual({ barra: ['condominio', 'documentos'], mais: [] });
   });
 
   it('todo rótulo curto é uma palavra, sem caixa alta', () => {

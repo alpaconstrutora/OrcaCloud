@@ -203,3 +203,25 @@ prefeitura 461 → 430 paredes, janelas 120 → 141 (faixas de janela da fachada
 conferidas em imagem); projeto antigo idêntico (339 paredes, 34 portas, 42 janelas, 80 vãos).
 
 - [x] 11 — feito.
+
+## Item 12 — batente curto e dobradiça do lado da parede (02/12/2026)
+
+Pedido (depois do item 11, mesmo print): "ainda nao resolveu".
+
+*Conferido antes:* a planta do print foi gerada com o código do item 11 (179 paredes = a simulação).
+O caso: duas portas numa parede de 150, dos dois lados de um pilarete que cruza uma parede de 200, com
+batente de 50 mm encostado nas paredes de cima e de baixo.
+
+*Causas:* (1) o batente de 50 × 150 sai deitado (150 de comprimento × 50 de espessura) — mais COMPRIDO que
+largo, então o item 11 não o via; (2) a porta de cima tem a dobradiça na ponta da parede e a folha fecha
+contra a perpendicular; a porta no canto (P2.40) só aceitava a folha fechando na ponta.
+
+*Decisão:* (1) peça curta nas duas medidas (≤ 400 mm) desvira quando a leitura girada tem vizinho na reta
+e a lida não tem; (2) P2.40 aceita a dobradiça na ponta, mas a leitura clássica vence sempre (custo
+guardado junto da candidata — o custo da atual era recalculado com o meio do arco no lugar do centro).
+
+*Pronto quando:* tipo portas 37 → 42, pontas soltas 27 → 20, arcos sem vão 13 → 8; o caso do print vira
+uma parede de 2,225 m com as duas portas; prefeitura +5 janelas laterais de dente de fachada (com
+símbolo); projeto antigo idêntico (339 paredes, 34 portas, 42 janelas, 80 vãos).
+
+- [x] 12 — feito.

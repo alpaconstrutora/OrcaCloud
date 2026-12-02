@@ -488,3 +488,17 @@ describe('janela e porta pela camada ESCOLHIDA (02/12/2026)', () => {
     expect(aberturasDoDxf(paredes, leitura, 1, 'PAREDE', 2800).resumo).toMatchObject({ janelas: 1 });
   });
 });
+
+describe('porta no canto com a dobradiça do lado da PAREDE (02/12/2026)', () => {
+  it('a folha fecha contra a perpendicular: o vão nasce igual, entre a ponta e o batente', () => {
+    // A mesma porta no canto da P2.40, com a dobradiça em x=800 (ponta da parede) e a folha fechada
+    // chegando em x=0 (a perpendicular). Antes só valia a dobradiça do lado da perpendicular.
+    const t = dxfTexto([...paredeH(0, 150, 800, 4000, []), ...LINE(0, 0, 0, -3000), ...LINE(-150, 0, -150, -3000), ...ARC(800, 0, 800, 90, 180)]);
+    const { paredes, resumo } = reconhecer(t);
+    expect(resumo).toMatchObject({ portas: 1, portasNoCanto: 1 });
+    const p = paredes.find((q) => Math.abs(q.a.y - 75) <= 1)!;
+    expect(Math.min(p.a.x, p.b.x)).toBe(-75);
+    expect(p.aberturas).toHaveLength(1);
+    expect(p.aberturas[0]).toMatchObject({ kind: 'door', widthMm: 800 });
+  });
+});

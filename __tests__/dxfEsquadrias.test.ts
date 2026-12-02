@@ -462,3 +462,29 @@ describe('esquadrias no DXF · porta, janela e vão', () => {
     expect(m.openings.map((o) => o.kind).sort()).toEqual(['door', 'passage', 'window']);
   });
 });
+
+describe('janela e porta pela camada ESCOLHIDA (02/12/2026)', () => {
+  const leituraCom = (camada: string) => {
+    const t = dxfTexto([...paredeH(0, 150, 0, 6000, []), ...LINE(2000, 50, 3200, 50, camada), ...LINE(2000, 100, 3200, 100, camada)]);
+    const leitura = lerDxf(t);
+    const paredes = tirarDuplicadas(paredesDoDxf(leitura.segmentos.filter((s) => s.camada === 'PAREDE'), 1)).paredes;
+    return { leitura, paredes };
+  };
+
+  it('camada sem nome de esquadria MARCADA como janela: o símbolo dela vira janela', () => {
+    const { leitura, paredes } = leituraCom('ESQ-ARQ');
+    const { resumo } = aberturasDoDxf(paredes, leitura, 1, 'PAREDE', 2800, HIPOTESES_ESQUADRIAS_PADRAO, { janela: ['ESQ-ARQ'] });
+    expect(resumo).toMatchObject({ janelas: 1, janelasPeloSimbolo: 1 });
+  });
+
+  it('camada JANELAS desmarcada (lista sem ela): o nome não decide mais', () => {
+    const { leitura, paredes } = leituraCom('JANELAS');
+    const { resumo } = aberturasDoDxf(paredes, leitura, 1, 'PAREDE', 2800, HIPOTESES_ESQUADRIAS_PADRAO, { janela: [] });
+    expect(resumo).toMatchObject({ janelas: 0, janelasPeloSimbolo: 0 });
+  });
+
+  it('sem papéis, o nome decide como sempre', () => {
+    const { leitura, paredes } = leituraCom('JANELAS');
+    expect(aberturasDoDxf(paredes, leitura, 1, 'PAREDE', 2800).resumo).toMatchObject({ janelas: 1 });
+  });
+});

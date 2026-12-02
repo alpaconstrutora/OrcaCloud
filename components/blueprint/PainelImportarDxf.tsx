@@ -4,12 +4,15 @@ import type { BlueprintModel, Command } from '../../utils/blueprintKernel';
 import { novoUid } from '../../utils/blueprintKernel';
 import {
   aberturasDoDxf,
+  camadaTemNomeDeJanela,
+  camadaTemNomeDePorta,
   camadasDeParedePeloNome,
   HIPOTESES_ESQUADRIAS_PADRAO,
   paredesDasCamadas,
   paredesDeEixos,
   prepararDxf,
   tirarDuplicadas,
+  trechosDasCamadas,
   type EscalaSugerida,
   type HipotesesDeEsquadrias,
   type ParedeDoDxf,
@@ -167,12 +170,47 @@ function palpiteDeCamadas(porCamada: readonly { camada: string }[]): string[] {
   return porCamada[0] ? [porCamada[0].camada] : [];
 }
 
+/**
+ * O PAPEL DE CADA CAMADA (02/12/2026). Parede é a lista `camadas` (a de sempre: vai para o desenho
+ * guardado e para o aviso de "camadas que faltam"); os outros papéis moram aqui. Janela e porta mudam
+ * a EVIDÊNCIA das esquadrias (`aberturasDoDxf`); guarda-corpo e muro geram o elemento pela linha.
+ */
+type PapelDaCamada = 'JANELA' | 'PORTA' | 'GUARDA_CORPO' | 'MURO';
+const ROTULO_DO_PAPEL: Record<PapelDaCamada | 'PAREDE' | '', string> = {
+  '': '—',
+  PAREDE: 'Parede',
+  JANELA: 'Janela',
+  PORTA: 'Porta',
+  GUARDA_CORPO: 'Guarda-corpo',
+  MURO: 'Muro',
+};
+const NOME_DE_GUARDA_CORPO = /guarda.?corpo|parapeito|corrim/i;
+const NOME_DE_MURO = /muro/i;
+/** Guarda-corpo desenhado em par: 30–90 mm entre as linhas na prancha real; muro: a faixa da parede. */
+const FAIXA_DO_GUARDA_CORPO = { espessuraMinMm: 20, espessuraMaxMm: 200 };
+const FAIXA_DO_MURO = { espessuraMinMm: 50, espessuraMaxMm: 500 };
+
+/** O palpite dos papéis pelo nome — só das camadas que não são de parede. */
+function palpiteDePapeis(porCamada: readonly { camada: string }[], deParede: readonly string[]): Record<string, PapelDaCamada> {
+  const saida: Record<string, PapelDaCamada> = {};
+  for (const { camada } of porCamada) {
+    if (deParede.includes(camada)) continue;
+    if (NOME_DE_GUARDA_CORPO.test(camada)) saida[camada] = 'GUARDA_CORPO';
+    else if (camadaTemNomeDeJanela(camada)) saida[camada] = 'JANELA';
+    else if (camadaTemNomeDePorta(camada)) saida[camada] = 'PORTA';
+    else if (NOME_DE_MURO.test(camada)) saida[camada] = 'MURO';
+  }
+  return saida;
+}
+
 export default function PainelImportarDxf({ model, levelIdAtivo, onImportar, onFundo, fundoAtivo = false, onDesenhoGuardado, onRegravarDesenho, regiao = null, regiaoArmada = false, onArmarRegiao, onLimparRegiao }: Props) {
   const [lendo, setLendo] = useState(false);
   const [erro, setErro] = useState<string | null>(null);
   const [preparado, setPreparado] = useState<Preparado | null>(null);
   /** As camadas de parede marcadas — várias, lidas numa importação só. */
   const [camadas, setCamadas] = useState<string[]>([]);
+  /** Os outros papéis (janela, porta, guarda-corpo, muro), por camada; parede manda sobre eles. */
+  const [papeis, setPapeis] = useState<Record<string, PapelDaCamada>>({});
   const [mmPorUnidade, setMmPorUnidade] = useState(1000);
   const [modo, setModo] = useState<Modo>('FACES');
   const [espessuraMm, setEspessuraMm] = useState(150);
@@ -242,7 +280,9 @@ export default function PainelImportarDxf({ model, levelIdAtivo, onImportar, onF
         ...(convertido ? { dwg: { versao: convertido.versao, release: convertido.release, bytes: convertido.bytes, codigoLibredwg: convertido.codigoLibredwg } } : {}),
       });
       // Palpite inicial: as camadas cujo nome diz parede; sem nenhuma, a mais longa. Quem confirma é a pessoa.
-      setCamadas(palpiteDeCamadas(p.porCamada));
+      const deParede = palpiteDeCamadas(p.porCamada);
+      setCamadas(deParede);
+      setPapeis(palpiteDePapeis(p.porCamada, deParede));
       setMmPorUnidade(p.escalas[0]?.mmPorUnidade ?? 1000);
       setModo('FACES');
       setEspessurasFora(new Set());
@@ -258,6 +298,7 @@ export default function PainelImportarDxf({ model, levelIdAtivo, onImportar, onF
   const temOpura = preparado ? temPadraoOpura(preparado) : false;
   const pelaOpura = temOpura && usarOpura;
   const marcadas = new Set(camadas);
+  const camadasDoPapel = (papel: PapelDaCamada) => Object.keys(papeis).filter((c) => papeis[c] === papel && !marcadas.has(c));
   const daCamada = preparado && !pelaOpura ? preparado.segmentos.filter((s) => marcadas.has(s.camada)) : [];
   // ⚠️ A limpeza vale só para o caminho das FACES: é lá que a mesma parede pode
   // ser pareada duas vezes. Na camada de eixo cada traço é um traço, e remover
@@ -291,7 +332,7 @@ export default function PainelImportarDxf({ model, levelIdAtivo, onImportar, onF
   const esquadrias = opura
     ? { paredes: opura.paredes, resumo: opura.resumo }
     : preparado && !pelaOpura
-      ? aberturasDoDxf(filtradas, preparado, mmPorUnidade, camadas, nivel?.defaultHeightMm ?? 2800, hipoteses)
+      ? aberturasDoDxf(filtradas, preparado, mmPorUnidade, camadas, nivel?.defaultHeightMm ?? 2800, hipoteses, { janela: camadasDoPapel('JANELA'), porta: camadasDoPapel('PORTA') })
       : { paredes: [], resumo: { portas: 0, janelas: 0, vaos: 0, arcosSemParede: 0, tocosDeBatente: 0, encostadas: 0, pontasSoltas: 0, cantosFechados: 0, arcosSemVao: 0, portasNoCanto: 0, janelasPeloSimbolo: 0, simbolosDeJanelaIgnorados: 0, correr: 0, vaosLargosDemais: 0 } };
   // REGIÃO (P2.38): gera só o que está dentro do retângulo marcado no desenho. O critério é o ponto
   // MÉDIO da parede: uma parede que atravessa a borda pertence a quem tem a maior parte dela.
@@ -302,6 +343,10 @@ export default function PainelImportarDxf({ model, levelIdAtivo, onImportar, onF
     return mx >= Math.min(regiao.x0, regiao.x1) && mx <= Math.max(regiao.x0, regiao.x1) && my >= Math.min(regiao.y0, regiao.y1) && my <= Math.max(regiao.y0, regiao.y1);
   };
   const paredes = esquadrias.paredes.filter(dentroDaRegiao);
+  // GUARDA-CORPO E MURO (02/12/2026): pela linha da camada, no mesmo lote e com a mesma região.
+  const guardaCorpos = preparado && !pelaOpura ? trechosDasCamadas(preparado.segmentos, camadasDoPapel('GUARDA_CORPO'), mmPorUnidade, FAIXA_DO_GUARDA_CORPO).filter(dentroDaRegiao) : [];
+  const muros = preparado && !pelaOpura ? trechosDasCamadas(preparado.segmentos, camadasDoPapel('MURO'), mmPorUnidade, FAIXA_DO_MURO).filter(dentroDaRegiao) : [];
+  const outrosElementos = guardaCorpos.length + muros.length;
   const foraDaRegiao = esquadrias.paredes.length - paredes.length;
   // ⚠️ Os contadores vêm do que VAI ENTRAR, não do que foi reconhecido: com uma região marcada, as
   // esquadrias das paredes de fora não entram, e anunciá-las prometeria o que não vai acontecer.
@@ -314,7 +359,7 @@ export default function PainelImportarDxf({ model, levelIdAtivo, onImportar, onF
   };
   const totalDeAberturas = aberturasQueEntram.length;
 
-  const pegada = caixaDePontos(paredes.flatMap((p) => [p.a, p.b]));
+  const pegada = caixaDePontos([...paredes, ...guardaCorpos, ...muros].flatMap((p) => [p.a, p.b]));
   const desloc = deslocamentoDaImportacao(ancoragem, pegada, caixaDoDesenho(model));
   // P2.38: o desenho da prancha entra onde a planta de fundo está — é o que faz o gerado cair em cima dela.
   const { dx, dy } = daPrancha ?? desloc;
@@ -330,7 +375,7 @@ export default function PainelImportarDxf({ model, levelIdAtivo, onImportar, onF
   const planoDoFundo = preparado && opcoesDoFundo && onFundo && guardarFundo && !daPrancha ? planejarFundo(preparado, opcoesDoFundo) : null;
 
   async function importar() {
-    if (!levelIdAtivo || paredes.length === 0 || !nivel || importando) return;
+    if (!levelIdAtivo || paredes.length + outrosElementos === 0 || !nivel || importando) return;
     // FUNDO (P2.36) primeiro: se o raster falhar, as paredes entram do mesmo jeito, com o aviso.
     let avisoDoFundo: string | null = null;
     if (preparado && opcoesDoFundo && onFundo && guardarFundo && !daPrancha) {
@@ -384,6 +429,12 @@ export default function PainelImportarDxf({ model, levelIdAtivo, onImportar, onF
           ...(opuraAb.tipo && ab.kind !== 'passage' ? { esquadria: { nome: opuraAb.tipo, itemCode: '', descricao: '' } } : {}),
         });
       }
+    }
+    for (const g of guardaCorpos) {
+      comandos.push({ type: 'AddGuardaCorpo', levelId: levelIdAtivo, tipo: 'GUARDA_CORPO', pontos: [{ x: g.a.x + dx, y: g.a.y + dy }, { x: g.b.x + dx, y: g.b.y + dy }] });
+    }
+    for (const m of muros) {
+      comandos.push({ type: 'AddMuro', levelId: levelIdAtivo, tipo: 'ALVENARIA', pontos: [{ x: m.a.x + dx, y: m.a.y + dy }, { x: m.b.x + dx, y: m.b.y + dy }], ...(m.espessuraMm ? { espessuraMm: m.espessuraMm } : {}) });
     }
     // PADRÃO ÒPURA (P2.35): o nome do ambiente nasce no ponto do texto, no mesmo lote das paredes.
     for (const amb of opura?.ambientes ?? []) {
@@ -656,24 +707,37 @@ export default function PainelImportarDxf({ model, levelIdAtivo, onImportar, onF
               )}
             </div>
             <div className="mt-0.5 max-h-40 overflow-y-auto rounded-md border border-gray-300 bg-white px-2 py-1">
-              {preparado.porCamada.map((c) => (
-                <label key={c.camada} className="flex items-center gap-2 py-0.5 text-xs text-slate-800">
-                  <input
-                    type="checkbox"
-                    checked={marcadas.has(c.camada)}
-                    onChange={(e) => setCamadas(e.target.checked ? [...camadas, c.camada] : camadas.filter((x) => x !== c.camada))}
-                    aria-label={`Camada ${c.camada}`}
-                    className="h-3.5 w-3.5"
-                  />
-                  <span className="min-w-0 flex-1 truncate" title={c.camada}>{c.camada}</span>
-                  <span className="shrink-0 tabular-nums text-[10px] text-slate-500">
-                    {c.segmentos} traços{c.arcos > 0 ? ` · ${c.arcos} arcos` : ''}
-                  </span>
-                </label>
-              ))}
+              {preparado.porCamada.map((c) => {
+                const papel = marcadas.has(c.camada) ? 'PAREDE' : (papeis[c.camada] ?? '');
+                return (
+                  <div key={c.camada} className="flex items-center gap-2 py-0.5 text-xs text-slate-800">
+                    <span className="min-w-0 flex-1 truncate" title={c.camada}>{c.camada}</span>
+                    <span className="shrink-0 tabular-nums text-[10px] text-slate-500">
+                      {c.segmentos} traços{c.arcos > 0 ? ` · ${c.arcos} arcos` : ''}
+                    </span>
+                    <select
+                      value={papel}
+                      onChange={(e) => {
+                        const novo = e.target.value as PapelDaCamada | 'PAREDE' | '';
+                        setCamadas(novo === 'PAREDE' ? (marcadas.has(c.camada) ? camadas : [...camadas, c.camada]) : camadas.filter((x) => x !== c.camada));
+                        setPapeis((atual) => {
+                          const { [c.camada]: _antigo, ...resto } = atual;
+                          return novo === 'PAREDE' || novo === '' ? resto : { ...resto, [c.camada]: novo };
+                        });
+                      }}
+                      aria-label={`Camada ${c.camada}`}
+                      className="h-9 w-32 shrink-0 rounded-[6px] border border-gray-300 bg-white px-2 text-sm text-slate-800 enabled:hover:border-gray-400"
+                    >
+                      {(['', 'PAREDE', 'JANELA', 'PORTA', 'GUARDA_CORPO', 'MURO'] as const).map((v) => (
+                        <option key={v} value={v}>{ROTULO_DO_PAPEL[v]}</option>
+                      ))}
+                    </select>
+                  </div>
+                );
+              })}
             </div>
             <p className="mt-0.5 text-[10px] text-slate-400">
-              Marque todas as camadas que têm parede — cada uma é lida à parte e todas entram juntas.
+              Diga o que cada camada vira. Parede: cada uma é lida à parte e todas entram juntas. Janela e porta: os símbolos da camada viram esquadria. Guarda-corpo e muro: a linha (ou o par de linhas) vira o elemento.
             </p>
           </div>
 
@@ -917,6 +981,14 @@ export default function PainelImportarDxf({ model, levelIdAtivo, onImportar, onF
                 {opura && opura.resumo.ambientes > 0 ? ` · ${opura.resumo.ambientes} nome(s) de ambiente` : ''}
               </p>
             )}
+            {outrosElementos > 0 && (
+              <p className="mt-0.5 text-[11px] text-slate-500" data-testid="resumo-outros-elementos">
+                {[
+                  guardaCorpos.length > 0 ? `${guardaCorpos.length} guarda-corpo(s)` : '',
+                  muros.length > 0 ? `${muros.length} trecho(s) de muro` : '',
+                ].filter(Boolean).join(' · ')}
+              </p>
+            )}
             {paredes.length > 0 && (
               <p className="mt-0.5 text-[11px] text-slate-500" data-testid="resumo-juncoes">
                 {esquadrias.resumo.pontasSoltas === 0
@@ -961,11 +1033,11 @@ export default function PainelImportarDxf({ model, levelIdAtivo, onImportar, onF
             <button
               type="button"
               onClick={() => void importar()}
-              disabled={paredes.length === 0 || !levelIdAtivo || importando || (!daPrancha && ancoragem === 'ARQUIVO' && longe)}
+              disabled={paredes.length + outrosElementos === 0 || !levelIdAtivo || importando || (!daPrancha && ancoragem === 'ARQUIVO' && longe)}
               title={
                 !levelIdAtivo
                   ? 'Escolha um pavimento antes de importar'
-                  : paredes.length === 0
+                  : paredes.length + outrosElementos === 0
                     ? camadas.length === 0 && !pelaOpura
                       ? 'Marque ao menos uma camada de parede'
                       : 'Nenhuma parede reconhecida nas camadas marcadas'
@@ -976,7 +1048,7 @@ export default function PainelImportarDxf({ model, levelIdAtivo, onImportar, onF
               className="inline-flex h-8 flex-1 items-center justify-center gap-1.5 rounded-[6px] bg-blue-600 px-2.5 text-[13px] font-medium text-white transition-all hover:bg-blue-700 active:scale-95 disabled:opacity-40"
             >
               {importando ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <Check className="h-3.5 w-3.5" />}
-              Importar {paredes.length}{totalDeAberturas + (opura?.resumo.ambientes ?? 0) > 0 ? ` + ${totalDeAberturas + (opura?.resumo.ambientes ?? 0)}` : ''}
+              Importar {paredes.length}{totalDeAberturas + (opura?.resumo.ambientes ?? 0) > 0 ? ` + ${totalDeAberturas + (opura?.resumo.ambientes ?? 0)}` : ''}{outrosElementos > 0 ? ` + ${outrosElementos}` : ''}
             </button>
             <button
               type="button"

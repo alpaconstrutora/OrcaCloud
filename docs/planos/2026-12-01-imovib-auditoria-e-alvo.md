@@ -173,3 +173,36 @@ resposta: entendida e ainda não feita (era a Entrega 3, depois da Auditoria por
 - **Ficaram de fora, de propósito:** payback descontado e TIR modificada (variações do payback e da TIR, que já são
   alvo); margem sobre o custo (anda junto com a margem sobre o VGV); mês da exposição máxima (consequência, não meta);
   terreno/VGV e obra/VGV (são premissas, não resultado).
+
+### Depois do alvo — o que entrou de 02 a 03/12 (todos no ar)
+
+- **#912:** "Calcular pelo alvo" com a coluna do indicador-alvo primeiro e o "Ir para" dentro da célula.
+- **#915 — Receitas › Preço e VGV:** modo do VGV Completo/Simplificado (unidades à venda × preço médio por unidade);
+  o preço/m² da torre se edita só em Receitas.
+- **#919 / #924 / #927 — aba Fórmulas:** a conta de cada indicador com as variáveis editáveis ali mesmo (exceção ao
+  §18.1 pedida pelo usuário) e o atalho "Editar em …"; mapa único campo → tela `ONDE_SE_EDITA`, que a Auditoria
+  também lê; sub-abas Receita · Custos · Lucro e caixa · Indicadores; ROI, custo total/m², índice de lucratividade,
+  TIRM e VPL/TIR do projeto.
+- **#931 — um nome, um número:** ROI = lucro ÷ custo total; lucro ÷ exposição = "Retorno sobre o capital" no Imovib,
+  na oportunidade e no painel do investidor.
+- **#932 / #933 — auditoria das fórmulas:** erros de conta e telas que divergiam (sem exposição = sem TIR, dívida não
+  libera depois da quitação, juros abatem IRPJ/CSLL no lucro real, Estática = DRE do fluxo, exposição exibida
+  positiva, oportunidade com o custo total da versão — migration `aplicar_20271203900000`); depois, adicional de IRPJ
+  no presumido, unidades congeladas na versão, rubrica negativa sobre o VGV e painel do investidor sem TIR.
+
+### Pendências (conferidas em 03/12/2026)
+
+1. ⏳ **Congelar uma versão nova do Garden e escolhê-la na oportunidade** — ação do usuário (combinado em 03/12).
+   Hoje a oportunidade aponta para a versão de 02/12 (`99df0eb1…`): já tem o custo total, mas é anterior ao #932/#933
+   (sem as unidades congeladas e com a conta antiga do imposto). A Auditoria já avisa a diferença.
+2. ⏳ **Chave da IA** (`ANTHROPIC_API_KEY` no Supabase) para o parecer da Auditoria — decisão do usuário: ligar mais
+   para frente (passo a passo no item 5 da Entrega 2).
+3. ⏳ **Vendas e permutas do Garden no Comercial** — ação do usuário; depois, sincronizar o espelho em
+   Acompanhamento › "Unidades: estudo × Comercial" (o espelho do estudo não recebe o Comercial sozinho).
+4. 💬 **Oferta sem resposta:** frases da régua (margem 15–25%) também no Resumo do Imovib, como na Viabilidade da
+   oportunidade. Não começar sem o "sim".
+5. ⚠️ **Teste instável** `__tests__/components/InvestorDashboardSair.test.tsx:74` (título da aba do Portal do
+   Investidor) segue sem correção desde 29/11; o dono é a frente do Portal do Investidor. Quando falhar no CI:
+   rodar de novo só os jobs que falharam.
+6. ✅ Riscos "Só uso interno" do Garden marcados (SPE da captação, registro da incorporação e mais três) — saem do
+   portal a partir da versão que o item 1 publicar.

@@ -231,8 +231,12 @@ export function reguaDosIndicadores(ind: IndicadoresDoPainel, meses: number): { 
         ? { tom: 'bom', texto: `quanto rende acima da taxa mínima de ${taxa}, em valor de hoje` }
         : { tom: 'atencao', texto: `quanto falta para render a taxa mínima de ${taxa}, em valor de hoje` };
     const tirOk = ind.tirAnual != null && Number.isFinite(ind.tirAnual);
+    // Sem TIR nem sempre é ruim (auditoria de 03/12/2026): sem exposição o motor não calcula TIR, e fluxo sem raiz com
+    // VPL positivo rende acima de qualquer taxa. Antes toda falta de TIR virava "o caixa não volta ao positivo".
     const tirR: ReguaDoIndicador = !tirOk
-        ? { tom: 'atencao', texto: 'o caixa não volta ao positivo' }
+        ? ind.semExposicao ? { tom: 'bom', texto: 'o caixa nunca fica negativo: não há capital a remunerar' }
+            : ind.vpl > 0 ? { tom: 'bom', texto: 'rende acima de qualquer taxa' }
+                : { tom: 'atencao', texto: 'o caixa não volta ao positivo' }
         : ind.tirAnual! >= ind.tma
             ? { tom: 'bom', texto: `acima da taxa mínima de ${taxa}` }
             : { tom: 'atencao', texto: `abaixo da taxa mínima de ${taxa}` };
@@ -254,11 +258,13 @@ export function reguaDosIndicadores(ind: IndicadoresDoPainel, meses: number): { 
  * a margem e quando o capital volta. Neutra: diz "abaixo" quando é abaixo; a decisão é dele.
  */
 export function fraseDaDecisao(ind: IndicadoresDoPainel, meses: number): string {
+    const margem = ind.margemLiquidaPct == null ? '' : `, com margem líquida de ${num(ind.margemLiquidaPct)}% sobre o VGV`;
     if (ind.tirAnual == null || !Number.isFinite(ind.tirAnual)) {
+        if (ind.semExposicao) return `Nesta versão do estudo, as vendas pagam a obra e o caixa nunca fica negativo${margem}: não há capital investido para calcular a TIR.`;
+        if (ind.vpl > 0) return `Nesta versão do estudo, o projeto rende acima de qualquer taxa — o VPL é positivo a qualquer desconto${margem}.`;
         return 'Nesta versão do estudo, o caixa do projeto não volta ao positivo: não há retorno a calcular.';
     }
     const lado = ind.tirAnual >= ind.tma ? 'acima' : 'abaixo';
-    const margem = ind.margemLiquidaPct == null ? '' : `, com margem líquida de ${num(ind.margemLiquidaPct)}% sobre o VGV`;
     const mes = /^Mês (\d+)$/.exec(ind.payback)?.[1];
     const volta = ind.semExposicao ? ' e o caixa não fica negativo' : mes ? ` e o capital investido volta no mês ${mes} de ${meses}` : '';
     return `Nesta versão do estudo, o projeto rende ${num(ind.tirAnual)}% a.a., ${lado} da taxa mínima de ${num(ind.tma)}% a.a.${margem}${volta}.`;

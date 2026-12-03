@@ -67,7 +67,7 @@ const aliquotasDoRegime = (s: ImovibStudy): string => {
     const h = hipotesesDoEstudo(s);
     return r === 'ret' ? `${pctBR(h.retPct)} da receita`
         : r === 'ret_his' ? `${pctBR(h.retHisPct)} da receita`
-            : r === 'presumido' ? `${pctBR(h.presumidoPct)} da receita`
+            : r === 'presumido' ? `${pctBR(h.presumidoPct)} da receita${h.presumidoAdicionalPct > 0 ? `, com ${pctBR(h.presumidoAdicionalPct)} de adicional de IRPJ isento até R$ 60 mil de base por trimestre` : ''}`
                 : r === 'real' ? `PIS/Cofins ${pctBR(h.realPisCofinsPct)} da receita, crédito de ${pctBR(h.realCreditoSobreCustoPct)} do custo, IRPJ/CSLL ${pctBR(h.realIrCsPct)} do lucro do ano (estimativa)`
                     : 'Não usadas: regime manual';
 };

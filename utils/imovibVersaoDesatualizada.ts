@@ -9,7 +9,6 @@
  * números. Os opcionais só comparam quando os dois lados têm.
  */
 import type { ImovibStudy } from '../types';
-import { computeImovibMath } from './imovibMotor';
 import { resultadosDoEstudo } from './imovibVersoes';
 
 export interface NumerosComparados {
@@ -66,8 +65,7 @@ export function numerosParaComparar(study: ImovibStudy): NumerosComparados {
     const r = resultadosDoEstudo(study);
     return {
         vgv: r.vgv, vpl: r.vpl, tirAnual: r.tirAnual, exposicaoMaxima: r.exposicaoMaxima,
-        custoObra: r.custoObra, margemLiquidaPct: r.margemLiquidaPct,
-        unidades: computeImovibMath(study).produto.unidadesVendaveis,
+        custoObra: r.custoObra, margemLiquidaPct: r.margemLiquidaPct, unidades: r.unidades ?? null,
     };
 }
 

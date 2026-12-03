@@ -144,6 +144,9 @@ export const HIPOTESES_TRIBUTARIAS = {
     retPct: 4, // RET da incorporação, % da receita
     retHisPct: 1, // RET de interesse social, % da receita
     presumidoPct: 6.73, // IRPJ + CSLL + PIS + Cofins no lucro presumido, % da receita
+    // Parte de `presumidoPct` que é o adicional de IRPJ (10% × presunção de 8% = 0,8% da receita). O adicional só incide
+    // sobre a base acima de R$ 60 mil no trimestre: o motor devolve a parte isenta. 0 = a alíquota não tem adicional.
+    presumidoAdicionalPct: 0.8,
     realPisCofinsPct: 9.25, // lucro real: PIS + Cofins não cumulativos, % da receita
     realCreditoSobreCustoPct: 9.25, // lucro real: crédito de PIS/Cofins, % do custo
     realIrCsPct: 34, // lucro real: IRPJ + CSLL, % do lucro de cada ano

@@ -2,10 +2,12 @@ import React, { useEffect, useState } from 'react';
 import { RefreshCw, X } from 'lucide-react';
 import Button from './ui/Button';
 import { bundleNovoNoAr, recarregarNaVersaoNova } from '../lib/versaoNoAr';
+import { criarChecagemEspacada } from '../lib/checagemEspacada';
 
 /** Quando perguntar ao servidor: logo depois de abrir, de tempos em tempos e ao voltar para a aba. */
 const PRIMEIRA_CHECAGEM_MS = 15 * 1000;
 const INTERVALO_MS = 10 * 60 * 1000;
+const INTERVALO_MINIMO_MS = 5 * 60 * 1000;
 const DISPENSADO_KEY = 'orca_versao_nova_dispensada';
 
 /**
@@ -20,21 +22,20 @@ export const AvisoVersaoNova: React.FC = () => {
 
   useEffect(() => {
     let vivo = true;
-    const checar = async () => {
+    // Aba escondida não pergunta; trocar de aba não pergunta de novo antes de
+    // INTERVALO_MINIMO_MS (ver lib/checagemEspacada.ts).
+    const checar = criarChecagemEspacada(async () => {
       const b = await bundleNovoNoAr();
       if (vivo && b && sessionStorage.getItem(DISPENSADO_KEY) !== b) setNovo(b);
-    };
-    const aoVoltar = () => {
-      if (document.visibilityState === 'visible') void checar();
-    };
+    }, INTERVALO_MINIMO_MS);
     const primeira = window.setTimeout(checar, PRIMEIRA_CHECAGEM_MS);
     const periodica = window.setInterval(checar, INTERVALO_MS);
-    document.addEventListener('visibilitychange', aoVoltar);
+    document.addEventListener('visibilitychange', checar);
     return () => {
       vivo = false;
       window.clearTimeout(primeira);
       window.clearInterval(periodica);
-      document.removeEventListener('visibilitychange', aoVoltar);
+      document.removeEventListener('visibilitychange', checar);
     };
   }, []);
 

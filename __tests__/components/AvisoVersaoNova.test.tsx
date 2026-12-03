@@ -93,6 +93,23 @@ describe('AvisoVersaoNova', () => {
     expect(screen.queryByTestId('aviso-versao-nova')).toBeNull();
   });
 
+  it('voltar para a aba logo depois de perguntar NÃO pergunta de novo (cota de requisições, 03/12)', async () => {
+    vi.useFakeTimers();
+    carregarBundle('/assets/index-IGUAL.js');
+    const f = servidorResponde(html('/assets/index-IGUAL.js'));
+    render(<AvisoVersaoNova />);
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(15_000);
+    });
+    expect(f).toHaveBeenCalledTimes(1);
+    await act(async () => {
+      document.dispatchEvent(new Event('visibilitychange'));
+      await vi.advanceTimersByTimeAsync(60_000);
+      document.dispatchEvent(new Event('visibilitychange'));
+    });
+    expect(f).toHaveBeenCalledTimes(1);
+  });
+
   it('não aparece quando a aba já está na versão do ar', async () => {
     vi.useFakeTimers();
     carregarBundle('/assets/index-IGUAL.js');

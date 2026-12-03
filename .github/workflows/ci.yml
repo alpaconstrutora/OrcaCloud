@@ -1,21 +1,21 @@
-# ⚠️ NÃO EXISTE workflow de deploy nesta pasta — e a ausência dele NÃO significa
-# que o projeto não publica sozinho.
+# ⚠️ A PUBLICAÇÃO MORA AQUI: job `publicar`, no fim deste arquivo (03/12/2026).
 #
-# A publicação é a integração nativa do Vercel com o GitHub: um webhook do lado
-# do Vercel, que não aparece em `.github/` nenhum. Push em `main` dispara build
-# de PRODUÇÃO; push em qualquer outra branch não dispara build nenhum
-# (`git.deploymentEnabled` no vercel.json). Não há comando de deploy no fluxo
-# normal.
+# Até 03/12/2026 quem publicava era a integração nativa do Vercel (webhook do
+# lado dele, invisível em `.github/`). A conta Hobby estourou 1 milhão de CDN
+# Requests no mês e o Vercel PAUSOU o site — ver `vercel.json` (mantido só para
+# um eventual retorno). Desde então o site é estático na Cloudflare Pages:
 #
-# Isto está escrito aqui porque foi aqui que alguém procurou: em 06/09/2026 uma
-# sessão viu só este arquivo, concluiu "chegar na main não publica nada", parou
-# o trabalho numa branch sem PR e propôs `vercel deploy --prod` de uma pasta 151
-# commits atrasada. Medido no mesmo dia, desmentindo a conclusão: 19:20 push em
-# main, 19:32 o domínio servindo o commit novo, sem ninguém rodar deploy.
+#   push em `main` → `verificacoes` (tsc, travas, build) e `testes` (leves)
+#   passam → `publicar` envia o `dist/` JÁ COMPILADO aqui (Direct Upload).
 #
-# Este CI roda EM PARALELO com o build do Vercel, não antes dele — ele não é
-# portão de publicação. Quem barra o build é `vercel.json` → `buildCommand` →
-# `npm run verificar:build`. Ver scripts/publicar-producao.sh e REGRA #8.
+# Por que enviar o build pronto e não conectar o repositório na Cloudflare: lá
+# cada build conta no teto de 500/mês do plano gratuito (novembro teve ~750
+# publicações), e o build seria uma segunda compilação, sem as travas daqui.
+# Daqui, o que vai ao ar é exatamente o que o CI compilou e aprovou — PR não
+# publica nada (o job só roda em push em `main`).
+#
+# Os testes PESADOS não seguram a publicação (rodam todos em push em `main`,
+# ~25 min); o merge só acontece com eles verdes no PR.
 
 name: CI
 
@@ -33,6 +33,10 @@ on:
 env:
   VITE_SUPABASE_URL: ${{ secrets.VITE_SUPABASE_URL }}
   VITE_SUPABASE_ANON_KEY: ${{ secrets.VITE_SUPABASE_ANON_KEY }}
+  # Opcionais (variáveis do repositório; vazias = desligado/padrão do código):
+  # `/pro` público (utils/proPublico.ts) e o template de pedido do WhatsApp.
+  VITE_PRO_PUBLICO: ${{ vars.VITE_PRO_PUBLICO }}
+  VITE_WA_TEMPLATE_ORDER_SENT: ${{ vars.VITE_WA_TEMPLATE_ORDER_SENT }}
   # 29/09/2026 (E4.3): o `tsc` do projeto passou de 4 GB de heap — com o padrão
   # do Node o processo caía (0xC0000005 no Windows, sem "heap out of memory").
   # Um teto explícito aqui e no script `typecheck`; o runner tem 7 GB.
@@ -67,6 +71,16 @@ jobs:
 
       - name: Build
         run: npx vite build
+
+      # Só push em `main` publica; o `dist/` daqui é o que vai ao ar (o commit
+      # fica carimbado no bundle pelo `git rev-parse HEAD` do vite.config.ts).
+      - name: Guardar o build para publicar
+        if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+        uses: actions/upload-artifact@v4
+        with:
+          name: dist
+          path: dist
+          retention-days: 3
 
   testes:
     name: testes (leves)
@@ -170,3 +184,35 @@ jobs:
         env:
           ARQUIVO: ${{ matrix.arquivo }}
         run: npx vitest run --project pesados "$ARQUIVO"
+
+  publicar:
+    name: publicar (Cloudflare Pages)
+    needs: [verificacoes, testes]
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    # Uma publicação por vez, na ordem: cancelar a do meio deixaria o site num
+    # commit antigo se a última falhasse.
+    concurrency:
+      group: publicar-producao
+      cancel-in-progress: false
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: dist
+          path: dist
+
+      # `project create` só tem efeito na primeira vez; depois falha com
+      # "já existe", e o `|| true` ignora — o deploy logo abaixo é que decide.
+      - name: Publicar
+        id: deploy
+        uses: cloudflare/wrangler-action@v3
+        with:
+          apiToken: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          accountId: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+          preCommands: wrangler pages project create orcacloud --production-branch=main || true
+          command: pages deploy dist --project-name=orcacloud --branch=main --commit-hash=${{ github.sha }} --commit-dirty=true
+
+      - name: Endereço publicado
+        env:
+          URL: ${{ steps.deploy.outputs.deployment-url }}
+        run: echo "Publicado ${GITHUB_SHA::7} em $URL" | tee -a "$GITHUB_STEP_SUMMARY"

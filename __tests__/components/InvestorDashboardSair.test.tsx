@@ -4,7 +4,7 @@
  * 16/11/2026): a mesma casca do link, com "Sair". Pelo link (sem onLogout) segue a indicação "Acesso pelo seu link pessoal" (até 28/11, uma faixa vermelha "Acesso via link público").
  */
 import React from 'react';
-import { render, screen } from '@testing-library/react';
+import { render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { vi, describe, it, expect } from 'vitest';
 
@@ -71,7 +71,9 @@ describe('casca do investidor: login por e-mail × link', () => {
     it('item 7 do plano 2026-11-28: o nome da incorporadora do link no cabeçalho e na aba do navegador', async () => {
         montar();
         expect(await screen.findByRole('heading', { name: 'Alpa Construtora' })).toBeTruthy();
-        expect(document.title).toBe('Portal do Investidor — Alpa Construtora');
+        // O título sai de um efeito passivo, que roda DEPOIS do DOM mostrar o cabeçalho: sob carga a conferência
+        // imediata pegava o título antigo (CI 29–30/11; reproduzido atrasando o setImmediate do scheduler).
+        await waitFor(() => expect(document.title).toBe('Portal do Investidor — Alpa Construtora'));
         expect(document.body.textContent).not.toMatch(/Área do Investidor/);
     });
 });

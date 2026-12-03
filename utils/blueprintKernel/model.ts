@@ -617,6 +617,20 @@ export interface ConfiguracaoDaEsquadria {
   folhas: FolhaDaEsquadria[];
   bandeira?: BandeiraDaEsquadria;
 }
+/**
+ * OS TRÊS MODELOS DE PORTA DE CORRER (03/12/2026, kernel 0.110.0). Todos são `sliding`; o modelo é
+ * DERIVADO, não guardado: `embutida` → a folha entra num bolso na parede; `configuracao` → as folhas
+ * correm DENTRO do vão, em trilhos paralelos (a "de correr de duas folhas" do catálogo); nada → uma
+ * folha correndo POR FORA, numa face (a "de deslizar" — a "corre por fora" de sempre, só renomeada).
+ * Guardar um terceiro campo exigiria converter todo payload salvo, sem nada que ele dissesse a mais.
+ */
+export type ModeloDeCorrer = 'correr' | 'deslizar' | 'embutida';
+/** As folhas que a porta de correr aceita: a de correr e a fixa (folha fixa + folha de correr é comum). */
+export const MECANISMOS_DE_CORRER = ['CORRER', 'FIXA'] as const satisfies readonly MecanismoDeFolha[];
+export function modeloDeCorrer(o: { embutida: boolean; configuracao?: ConfiguracaoDaEsquadria }): ModeloDeCorrer {
+  if (o.embutida) return 'embutida';
+  return o.configuracao ? 'correr' : 'deslizar';
+}
 /** Folhas iguais (a última leva o resto do arredondamento). */
 export function folhasIguais(n: number, mecanismo: MecanismoDeFolha): FolhaDaEsquadria[] {
   const k = Math.max(1, Math.min(MAX_FOLHAS_DA_ESQUADRIA, Math.round(n)));
@@ -630,7 +644,7 @@ export function folhasIguais(n: number, mecanismo: MecanismoDeFolha): FolhaDaEsq
  */
 export function normalizarConfiguracao(c: ConfiguracaoDaEsquadria, kind: string, heightMm: number, onde: string): ConfiguracaoDaEsquadria {
   const erro = (m: string) => new KernelError('BAD_CONFIGURACAO', `${m} em ${onde}`);
-  if (kind !== 'door' && kind !== 'window') throw erro(`Só porta e janela têm folhas configuráveis (${kind})`);
+  if (kind !== 'door' && kind !== 'window' && kind !== 'sliding') throw erro(`Só porta, janela e porta de correr têm folhas configuráveis (${kind})`);
   if (!Array.isArray(c.folhas) || c.folhas.length < 1 || c.folhas.length > MAX_FOLHAS_DA_ESQUADRIA) throw erro(`De 1 a ${MAX_FOLHAS_DA_ESQUADRIA} folhas`);
   let soma = 0;
   for (const f of c.folhas) {
@@ -639,6 +653,11 @@ export function normalizarConfiguracao(c: ConfiguracaoDaEsquadria, kind: string,
     soma += f.larguraPct;
   }
   if (soma !== 100) throw erro(`As folhas somam ${soma} %, não 100 %`);
+  if (kind === 'sliding') {
+    const fora = c.folhas.find((f) => !(MECANISMOS_DE_CORRER as readonly string[]).includes(f.mecanismo));
+    if (fora) throw erro(`Folha ${ROTULO_DO_MECANISMO[fora.mecanismo].toLowerCase()} não cabe em porta de correr (só de correr e fixa)`);
+    if (!c.folhas.some((f) => f.mecanismo === 'CORRER')) throw erro('Porta de correr precisa de ao menos uma folha de correr');
+  }
   const saida: ConfiguracaoDaEsquadria = { folhas: c.folhas.map((f) => ({ mecanismo: f.mecanismo, larguraPct: f.larguraPct })) };
   if (c.bandeira) {
     const b = c.bandeira;
@@ -791,7 +810,7 @@ export interface Opening {
   emergencia?: MarcaDeEmergencia[];
   /** VIDRO (0.91.0): fator solar, U e proteção solar declarados. Ausente = não declarado. Omitido no canônico quando ausente. */
   vidro?: VidroDaAbertura;
-  /** ESQUADRIA CONFIGURÁVEL (0.98.0): folhas e bandeira. Só porta e janela. Ausente = o desenho de sempre. Ver `ConfiguracaoDaEsquadria`. */
+  /** ESQUADRIA CONFIGURÁVEL (0.98.0): folhas e bandeira. Porta, janela e — desde 0.110.0 — a porta de correr (CORRER/FIXA, nunca com `embutida`; ver `ModeloDeCorrer`). Ausente = o desenho de sempre. Ver `ConfiguracaoDaEsquadria`. */
   configuracao?: ConfiguracaoDaEsquadria;
 }
 
@@ -827,14 +846,17 @@ function escaparNaChave(valor: string): string {
   return valor.replace(/[\\\|]/g, (c) => '\\' + c);
 }
 
-export function assinaturaDaEsquadria(o: Pick<Opening, 'kind' | 'widthMm' | 'heightMm' | 'esquadria'> & { configuracao?: ConfiguracaoDaEsquadria }): string {
+export function assinaturaDaEsquadria(o: Pick<Opening, 'kind' | 'widthMm' | 'heightMm' | 'esquadria'> & { configuracao?: ConfiguracaoDaEsquadria; embutida?: boolean }): string {
   const nome = escaparNaChave(o.esquadria?.nome ?? '');
   const item = escaparNaChave(o.esquadria?.itemCode ?? '');
   // CONFIGURAÇÃO (0.98.0): sufixo SÓ quando há — sem ela, a chave é a de antes, byte a byte (é id de
   // linha de orçamento persistido). Sem texto livre: mecanismos e números não precisam de escape.
   const c = o.configuracao;
   const cfg = c ? `|cfg:${c.folhas.map((f) => `${f.mecanismo}${f.larguraPct}`).join('+')}${c.bandeira ? `/B${c.bandeira.alturaMm}${c.bandeira.mecanismo}` : ''}` : '';
-  return `${o.kind}|${o.widthMm}|${o.heightMm}|${nome}|${item}${cfg}`;
+  // EMBUTIDA (0.110.0): a de bolso e a de deslizar da mesma medida são compras diferentes (a embutida
+  // leva o kit do bolso). Sufixo só nela — a de deslizar fica com a chave de antes, byte a byte.
+  const emb = o.kind === 'sliding' && o.embutida ? '|emb' : '';
+  return `${o.kind}|${o.widthMm}|${o.heightMm}|${nome}|${item}${cfg}${emb}`;
 }
 
 /**
@@ -850,9 +872,9 @@ export function assinaturaDaEsquadria(o: Pick<Opening, 'kind' | 'widthMm' | 'hei
  * abrir essa porta por um formatador seria caro. `blueprintMedidaCm.test.ts`
  * trava as duas contas uma contra a outra.
  */
-export function nomeDaEsquadria(o: Pick<Opening, 'kind' | 'widthMm' | 'heightMm' | 'esquadria' | 'embutida'>): string {
+export function nomeDaEsquadria(o: Pick<Opening, 'kind' | 'widthMm' | 'heightMm' | 'esquadria' | 'embutida'> & { configuracao?: ConfiguracaoDaEsquadria }): string {
   const cm = (mm: number) => (mm / 10).toFixed(Math.round(mm) % 10 === 0 ? 0 : 1).replace('.', ',');
-  return o.esquadria?.nome || `${nomeDoTipoDeAbertura(o.kind, o.embutida)} ${cm(o.widthMm)}×${cm(o.heightMm)}`;
+  return o.esquadria?.nome || `${nomeDaAbertura(o)} ${cm(o.widthMm)}×${cm(o.heightMm)}`;
 }
 
 /**
@@ -864,11 +886,17 @@ export function nomeDaEsquadria(o: Pick<Opening, 'kind' | 'widthMm' | 'heightMm'
  * em cada um deles. Um ternário de dois ramos não sobrevive a um tipo novo, e
  * quatro cópias dele são quatro lugares para esquecer.
  */
-export function nomeDoTipoDeAbertura(kind: Opening['kind'], embutida = false): string {
+export function nomeDoTipoDeAbertura(kind: Opening['kind'], modelo?: ModeloDeCorrer): string {
   if (kind === 'door') return 'Porta';
   if (kind === 'window') return 'Janela';
-  if (kind === 'sliding') return embutida ? 'Porta de correr embutida' : 'Porta de correr';
+  // Sem modelo, o nome da FAMÍLIA (o seletor de tipo, o catálogo).
+  if (kind === 'sliding') return modelo === 'deslizar' ? 'Porta de deslizar' : modelo === 'embutida' ? 'Porta de correr embutida' : 'Porta de correr';
   return 'Vão livre';
+}
+
+/** O nome de UMA abertura: na de correr, o do modelo dela (0.110.0). */
+export function nomeDaAbertura(o: Pick<Opening, 'kind' | 'embutida'> & { configuracao?: ConfiguracaoDaEsquadria }): string {
+  return nomeDoTipoDeAbertura(o.kind, o.kind === 'sliding' ? modeloDeCorrer(o) : undefined);
 }
 
 /**
@@ -6392,6 +6420,9 @@ export function assertModelInvariants(model: BlueprintModel): void {
     }
     // CONFIGURAÇÃO (0.98.0): só porta/janela, folhas somando 100 %, bandeira cabendo no vão.
     if (opening.configuracao) normalizarConfiguracao(opening.configuracao, opening.kind, opening.heightMm, opening.id);
+    if (opening.configuracao && opening.kind === 'sliding' && opening.embutida) {
+      throw new KernelError('BAD_CONFIGURACAO', `Porta de correr embutida ${opening.id} não tem folhas configuradas (0.110.0)`);
+    }
   }
 
   // Duas aberturas não podem ocupar o mesmo trecho da mesma parede.

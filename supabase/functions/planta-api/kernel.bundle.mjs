@@ -1,7 +1,7 @@
 // GERADO por scripts/build-planta-api-kernel.mjs — não editar. Reexporta o kernel da Planta Inteligente para a Edge Function planta-api.
 
 // utils/blueprintKernel/units.ts
-var KERNEL_VERSION = "blueprint-kernel-ts-0.109.0";
+var KERNEL_VERSION = "blueprint-kernel-ts-0.110.0";
 var DEFAULT_TOLERANCE_MM = 5;
 var MAX_COORD_MM = 1e6;
 var KernelError = class extends Error {
@@ -496,6 +496,10 @@ var ROTULO_DO_MECANISMO = {
   PIVOTANTE: "Pivotante",
   CAMARAO: "Camar\xE3o"
 };
+function modeloDeCorrer(o) {
+  if (o.embutida) return "embutida";
+  return o.configuracao ? "correr" : "deslizar";
+}
 function descricaoDaConfiguracao(c) {
   if (!c) return "";
   const folhas = c.folhas.map((f) => ROTULO_DO_MECANISMO[f.mecanismo].toLowerCase()).join(" \xB7 ");
@@ -510,17 +514,21 @@ function assinaturaDaEsquadria(o) {
   const item = escaparNaChave(o.esquadria?.itemCode ?? "");
   const c = o.configuracao;
   const cfg = c ? `|cfg:${c.folhas.map((f) => `${f.mecanismo}${f.larguraPct}`).join("+")}${c.bandeira ? `/B${c.bandeira.alturaMm}${c.bandeira.mecanismo}` : ""}` : "";
-  return `${o.kind}|${o.widthMm}|${o.heightMm}|${nome}|${item}${cfg}`;
+  const emb = o.kind === "sliding" && o.embutida ? "|emb" : "";
+  return `${o.kind}|${o.widthMm}|${o.heightMm}|${nome}|${item}${cfg}${emb}`;
 }
 function nomeDaEsquadria(o) {
   const cm = (mm) => (mm / 10).toFixed(Math.round(mm) % 10 === 0 ? 0 : 1).replace(".", ",");
-  return o.esquadria?.nome || `${nomeDoTipoDeAbertura(o.kind, o.embutida)} ${cm(o.widthMm)}\xD7${cm(o.heightMm)}`;
+  return o.esquadria?.nome || `${nomeDaAbertura(o)} ${cm(o.widthMm)}\xD7${cm(o.heightMm)}`;
 }
-function nomeDoTipoDeAbertura(kind, embutida = false) {
+function nomeDoTipoDeAbertura(kind, modelo) {
   if (kind === "door") return "Porta";
   if (kind === "window") return "Janela";
-  if (kind === "sliding") return embutida ? "Porta de correr embutida" : "Porta de correr";
+  if (kind === "sliding") return modelo === "deslizar" ? "Porta de deslizar" : modelo === "embutida" ? "Porta de correr embutida" : "Porta de correr";
   return "V\xE3o livre";
+}
+function nomeDaAbertura(o) {
+  return nomeDoTipoDeAbertura(o.kind, o.kind === "sliding" ? modeloDeCorrer(o) : void 0);
 }
 function acabamentosDoAmbiente(model, space) {
   if (!space.labelUid) return void 0;
@@ -1003,6 +1011,10 @@ function extensaoDeCanto(walls, wall, end) {
   const vizinhas = walls.filter(
     (o) => o.id !== wall.id && (o.a.x === p.x && o.a.y === p.y || o.b.x === p.x && o.b.y === p.y)
   );
+  if (vizinhas.length === 0) {
+    const ateAFace = recuoAteFace(walls, wall, end);
+    return ateAFace > 0 ? Math.min(meia, ateAFace) : meia;
+  }
   if (vizinhas.length !== 1) return meia;
   const versor = (w) => {
     const longe = w.a.x === p.x && w.a.y === p.y ? w.b : w.a;
@@ -1015,9 +1027,48 @@ function extensaoDeCanto(walls, wall, end) {
   const u2 = versor(vizinhas[0]);
   if (!u1 || !u2) return meia;
   const cos = Math.max(-1, Math.min(1, u1.x * u2.x + u1.y * u2.y));
-  const tg = Math.tan(Math.acos(cos) / 2);
-  if (!Number.isFinite(tg) || tg <= 1e-9) return meia * AVANCO_MAX;
-  return Math.min(meia / tg, meia * AVANCO_MAX);
+  const meiaVizinha = vizinhas[0].thicknessMm / 2;
+  const teto = Math.max(meia, meiaVizinha) * AVANCO_MAX;
+  if (meiaVizinha === meia) {
+    const tg = Math.tan(Math.acos(cos) / 2);
+    if (!Number.isFinite(tg) || tg <= 1e-9) return teto;
+    return Math.min(meia / tg, teto);
+  }
+  const sen = Math.sqrt(Math.max(0, 1 - cos * cos));
+  if (sen <= 1e-9) return cos > 0 ? teto : 0;
+  return Math.min(Math.max(0, (meiaVizinha + meia * cos) / sen), teto);
+}
+var SENO_MINIMO_MITRA = 0.14;
+function recuoAteFace(walls, wall, end) {
+  const p = wall[end];
+  if (isFreeWallEnd(walls, p, wall.id)) return 0;
+  const longe = end === "a" ? wall.b : wall.a;
+  const dx = longe.x - p.x;
+  const dy = longe.y - p.y;
+  const comp = Math.hypot(dx, dy);
+  if (comp === 0) return 0;
+  const ux = dx / comp;
+  const uy = dy / comp;
+  let maior = 0;
+  for (const o of walls) {
+    if (o.id === wall.id) continue;
+    const compartilhaVertice = o.a.x === p.x && o.a.y === p.y || o.b.x === p.x && o.b.y === p.y;
+    const odx = o.b.x - o.a.x;
+    const ody = o.b.y - o.a.y;
+    const ocomp2 = odx * odx + ody * ody;
+    if (ocomp2 === 0) continue;
+    let t = ((p.x - o.a.x) * odx + (p.y - o.a.y) * ody) / ocomp2;
+    t = Math.max(0, Math.min(1, t));
+    const dist = Math.hypot(o.a.x + t * odx - p.x, o.a.y + t * ody - p.y);
+    const noCorpo = dist <= o.thicknessMm / 2;
+    if (!compartilhaVertice && !noCorpo) continue;
+    const ocomp = Math.sqrt(ocomp2);
+    const sen = Math.abs(ux * (ody / ocomp) - uy * (odx / ocomp));
+    if (sen < SENO_MINIMO_MITRA) continue;
+    const recuo = o.thicknessMm / 2 / sen;
+    if (recuo > maior) maior = recuo;
+  }
+  return maior;
 }
 
 // utils/blueprintKernel/muro.ts
@@ -3716,6 +3767,141 @@ function furosDoNucleo(model) {
   return saida;
 }
 
+// utils/blueprintKernel/grafoDeRede.ts
+function pegadasDosPavimentos(model) {
+  const p = /* @__PURE__ */ new Map();
+  for (const w of model.walls) {
+    const r = p.get(w.levelId) ?? { x0: Infinity, y0: Infinity, x1: -Infinity, y1: -Infinity };
+    p.set(w.levelId, { x0: Math.min(r.x0, w.a.x, w.b.x), y0: Math.min(r.y0, w.a.y, w.b.y), x1: Math.max(r.x1, w.a.x, w.b.x), y1: Math.max(r.y1, w.a.y, w.b.y) });
+  }
+  return p;
+}
+var TOLERANCIA_DA_PEGADA_MM = 100;
+function descerPelaCota(niveis, pegadas) {
+  const ordenados = [...niveis].sort((a, b) => a.elevationMm - b.elevationMm);
+  const abaixoDe = /* @__PURE__ */ new Map();
+  const acimaDe = /* @__PURE__ */ new Map();
+  const porId = new Map(ordenados.map((l) => [l.id, l]));
+  const vizinhosDeBaixo = /* @__PURE__ */ new Map();
+  const vizinhosDeCima = /* @__PURE__ */ new Map();
+  ordenados.forEach((l) => {
+    let abaixo = null;
+    for (const x of ordenados) if (x.elevationMm < l.elevationMm) abaixo = x;
+    abaixoDe.set(l.id, abaixo);
+    acimaDe.set(l.id, ordenados.find((x) => x.elevationMm > l.elevationMm) ?? null);
+    vizinhosDeBaixo.set(l.id, ordenados.filter((x) => x.elevationMm < l.elevationMm && x.elevationMm + x.defaultHeightMm >= l.elevationMm));
+    vizinhosDeCima.set(l.id, ordenados.filter((x) => x.elevationMm > l.elevationMm && x.elevationMm <= l.elevationMm + l.defaultHeightMm));
+  });
+  const contem = (id, x, y) => {
+    const r = pegadas?.get(id);
+    return !!r && x >= r.x0 - TOLERANCIA_DA_PEGADA_MM && x <= r.x1 + TOLERANCIA_DA_PEGADA_MM && y >= r.y0 - TOLERANCIA_DA_PEGADA_MM && y <= r.y1 + TOLERANCIA_DA_PEGADA_MM;
+  };
+  const deBaixo = (id, x, y) => {
+    if (pegadas && x !== void 0 && y !== void 0) {
+      const daTorre = (vizinhosDeBaixo.get(id) ?? []).filter((v) => contem(v.id, x, y));
+      if (daTorre.length) return daTorre[daTorre.length - 1];
+    }
+    return abaixoDe.get(id) ?? null;
+  };
+  const deCima = (id, x, y) => {
+    if (pegadas && x !== void 0 && y !== void 0) {
+      const daTorre = (vizinhosDeCima.get(id) ?? []).filter((v) => contem(v.id, x, y));
+      if (daTorre.length) return daTorre[0];
+    }
+    return acimaDe.get(id) ?? null;
+  };
+  return (levelId, cota, x, y) => {
+    let nivelId = levelId;
+    let c = cota;
+    for (let abaixo = deBaixo(nivelId, x, y); c <= 0 && abaixo; abaixo = deBaixo(nivelId, x, y)) {
+      c += abaixo.defaultHeightMm;
+      nivelId = abaixo.id;
+    }
+    for (let acima = deCima(nivelId, x, y); acima && c > (porId.get(nivelId)?.defaultHeightMm ?? Infinity); acima = deCima(nivelId, x, y)) {
+      c -= porId.get(nivelId).defaultHeightMm;
+      nivelId = acima.id;
+    }
+    return { levelId: nivelId, cotaMm: c };
+  };
+}
+function chaveDoLugar(niveis) {
+  const cota = new Map(niveis.map((l) => [l.id, l.elevationMm]));
+  return (levelId, x, y, cotaMm) => `${cota.get(levelId) ?? levelId}|${x},${y}|${cotaMm}`;
+}
+function fazerChave(niveis, pegadas) {
+  const descer = descerPelaCota(niveis, pegadas);
+  const lugar = chaveDoLugar(niveis);
+  return (levelId, x, y, cota) => {
+    const d = descer(levelId, cota, x, y);
+    return lugar(d.levelId, x, y, d.cotaMm);
+  };
+}
+var comprimentoMm = (t) => Math.hypot(t.b.x - t.a.x, t.b.y - t.a.y, t.cotaBMm - t.cotaAMm);
+function distanciasDesde(origem, arestas) {
+  const viz = /* @__PURE__ */ new Map();
+  for (const a of arestas) {
+    viz.set(a.de, [...viz.get(a.de) ?? [], { para: a.para, mm: a.mm }]);
+    viz.set(a.para, [...viz.get(a.para) ?? [], { para: a.de, mm: a.mm }]);
+  }
+  const dist = /* @__PURE__ */ new Map([[origem, 0]]);
+  const abertos = /* @__PURE__ */ new Set([origem]);
+  while (abertos.size > 0) {
+    let atual = null;
+    for (const n4 of abertos) if (atual == null || (dist.get(n4) ?? Infinity) < (dist.get(atual) ?? Infinity)) atual = n4;
+    if (atual == null) break;
+    abertos.delete(atual);
+    const dAtual = dist.get(atual) ?? Infinity;
+    for (const v of viz.get(atual) ?? []) {
+      const nova = dAtual + v.mm;
+      if (nova < (dist.get(v.para) ?? Infinity)) {
+        dist.set(v.para, nova);
+        abertos.add(v.para);
+      }
+    }
+  }
+  return dist;
+}
+var VIZINHOS_DAS_ARESTAS = /* @__PURE__ */ new WeakMap();
+function vizinhosDasArestas(arestas) {
+  const guardado = VIZINHOS_DAS_ARESTAS.get(arestas);
+  if (guardado && guardado.tamanho === arestas.length) return guardado.vizinhos;
+  const vizinhos = /* @__PURE__ */ new Map();
+  const em = (n4) => {
+    let l = vizinhos.get(n4);
+    if (!l) vizinhos.set(n4, l = []);
+    return l;
+  };
+  arestas.forEach((ar, i) => {
+    em(ar.de).push({ para: ar.para, aresta: i });
+    em(ar.para).push({ para: ar.de, aresta: i });
+  });
+  VIZINHOS_DAS_ARESTAS.set(arestas, { tamanho: arestas.length, vizinhos });
+  return vizinhos;
+}
+function caminhoEntre(origem, destino, arestas) {
+  const vizinhos = vizinhosDasArestas(arestas);
+  const anterior = /* @__PURE__ */ new Map([[origem, null]]);
+  const fila = [origem];
+  for (let k = 0; k < fila.length; k++) {
+    const n4 = fila[k];
+    if (n4 === destino) {
+      const caminho = [];
+      let atual = n4;
+      for (let passo = anterior.get(atual); passo; passo = anterior.get(atual)) {
+        caminho.push(passo.aresta);
+        atual = passo.de;
+      }
+      return caminho;
+    }
+    for (const v of vizinhos.get(n4) ?? []) {
+      if (anterior.has(v.para)) continue;
+      anterior.set(v.para, { de: n4, aresta: v.aresta });
+      fila.push(v.para);
+    }
+  }
+  return null;
+}
+
 // utils/blueprintKernel/conexoes.ts
 var ROTULO_DA_CONEXAO = {
   JOELHO_90: "Joelho 90\xB0",
@@ -3774,16 +3960,12 @@ function extensaoVerticalDaCaixa(t) {
 }
 var HIDRAULICAS = ["AGUA_FRIA", "AGUA_QUENTE", "ESGOTO", "PLUVIAL", "INCENDIO", "FRIGORIGENA", "DRENO_AC", "MECANICA"];
 var POR_GRAVIDADE = ["ESGOTO", "PLUVIAL"];
-function fazerChave(niveis) {
-  const ordenados = [...niveis].sort((a, b) => a.elevationMm - b.elevationMm);
-  const abaixoDe = /* @__PURE__ */ new Map();
-  ordenados.forEach((l, i) => abaixoDe.set(l.id, i > 0 ? ordenados[i - 1] : null));
+function fazerChave2(niveis, pegadas) {
+  const descer = descerPelaCota(niveis, pegadas);
+  const lugar = chaveDoLugar(niveis);
   return (levelId, disciplina, x, y, cota) => {
-    if (cota <= 0) {
-      const abaixo = abaixoDe.get(levelId);
-      if (abaixo) return { chave: `${disciplina}|${abaixo.id}|${x},${y}|${abaixo.defaultHeightMm + cota}`, levelId: abaixo.id, cotaMm: abaixo.defaultHeightMm + cota };
-    }
-    return { chave: `${disciplina}|${levelId}|${x},${y}|${cota}`, levelId, cotaMm: cota };
+    const d = descer(levelId, cota, x, y);
+    return { chave: `${disciplina}|${lugar(d.levelId, x, y, d.cotaMm)}`, levelId: d.levelId, cotaMm: d.cotaMm };
   };
 }
 function unitario(de, para) {
@@ -3798,7 +3980,7 @@ function anguloGraus(a, b) {
   return Math.acos(cos) * 180 / Math.PI;
 }
 function conexoesDerivadas(model) {
-  const chave = fazerChave(model.levels);
+  const chave = fazerChave2(model.levels, pegadasDosPavimentos(model));
   const nos = /* @__PURE__ */ new Map();
   const trechos = [...model.trechos ?? []].filter((t) => HIDRAULICAS.includes(t.disciplina)).sort((x, y) => x.id.localeCompare(y.id));
   for (const t of trechos) {
@@ -3933,85 +4115,6 @@ function conexoesDerivadas(model) {
   return { conexoes, pontasAbertas };
 }
 
-// utils/blueprintKernel/grafoDeRede.ts
-function fazerChave2(niveis) {
-  const ordenados = [...niveis].sort((a, b) => a.elevationMm - b.elevationMm);
-  const abaixoDe = /* @__PURE__ */ new Map();
-  ordenados.forEach((l, i) => abaixoDe.set(l.id, i > 0 ? ordenados[i - 1] : null));
-  return (levelId, x, y, cota) => {
-    if (cota <= 0) {
-      const abaixo = abaixoDe.get(levelId);
-      if (abaixo) return `${abaixo.id}|${x},${y}|${abaixo.defaultHeightMm + cota}`;
-    }
-    return `${levelId}|${x},${y}|${cota}`;
-  };
-}
-var comprimentoMm = (t) => Math.hypot(t.b.x - t.a.x, t.b.y - t.a.y, t.cotaBMm - t.cotaAMm);
-function distanciasDesde(origem, arestas) {
-  const viz = /* @__PURE__ */ new Map();
-  for (const a of arestas) {
-    viz.set(a.de, [...viz.get(a.de) ?? [], { para: a.para, mm: a.mm }]);
-    viz.set(a.para, [...viz.get(a.para) ?? [], { para: a.de, mm: a.mm }]);
-  }
-  const dist = /* @__PURE__ */ new Map([[origem, 0]]);
-  const abertos = /* @__PURE__ */ new Set([origem]);
-  while (abertos.size > 0) {
-    let atual = null;
-    for (const n4 of abertos) if (atual == null || (dist.get(n4) ?? Infinity) < (dist.get(atual) ?? Infinity)) atual = n4;
-    if (atual == null) break;
-    abertos.delete(atual);
-    const dAtual = dist.get(atual) ?? Infinity;
-    for (const v of viz.get(atual) ?? []) {
-      const nova = dAtual + v.mm;
-      if (nova < (dist.get(v.para) ?? Infinity)) {
-        dist.set(v.para, nova);
-        abertos.add(v.para);
-      }
-    }
-  }
-  return dist;
-}
-var VIZINHOS_DAS_ARESTAS = /* @__PURE__ */ new WeakMap();
-function vizinhosDasArestas(arestas) {
-  const guardado = VIZINHOS_DAS_ARESTAS.get(arestas);
-  if (guardado && guardado.tamanho === arestas.length) return guardado.vizinhos;
-  const vizinhos = /* @__PURE__ */ new Map();
-  const em = (n4) => {
-    let l = vizinhos.get(n4);
-    if (!l) vizinhos.set(n4, l = []);
-    return l;
-  };
-  arestas.forEach((ar, i) => {
-    em(ar.de).push({ para: ar.para, aresta: i });
-    em(ar.para).push({ para: ar.de, aresta: i });
-  });
-  VIZINHOS_DAS_ARESTAS.set(arestas, { tamanho: arestas.length, vizinhos });
-  return vizinhos;
-}
-function caminhoEntre(origem, destino, arestas) {
-  const vizinhos = vizinhosDasArestas(arestas);
-  const anterior = /* @__PURE__ */ new Map([[origem, null]]);
-  const fila = [origem];
-  for (let k = 0; k < fila.length; k++) {
-    const n4 = fila[k];
-    if (n4 === destino) {
-      const caminho = [];
-      let atual = n4;
-      for (let passo = anterior.get(atual); passo; passo = anterior.get(atual)) {
-        caminho.push(passo.aresta);
-        atual = passo.de;
-      }
-      return caminho;
-    }
-    for (const v of vizinhos.get(n4) ?? []) {
-      if (anterior.has(v.para)) continue;
-      anterior.set(v.para, { de: n4, aresta: v.aresta });
-      fila.push(v.para);
-    }
-  }
-  return null;
-}
-
 // utils/blueprintKernel/comandos.ts
 var letrasDe = (t) => (t.comando ?? "").trim().toLowerCase().split("").filter((c) => c !== " ");
 var ehLuz = (t) => t.tipoEletrico?.startsWith("ILUMINACAO") ?? false;
@@ -4140,7 +4243,7 @@ function comporARede(model) {
   const trechos = (model.trechos ?? []).filter((t) => t.disciplina === "ELETRICA");
   const circuitos = new Map((model.circuitos ?? []).map((c) => [c.id, c]));
   const quadros = new Map((model.quadros ?? []).map((q) => [q.id, q]));
-  const chave = fazerChave2(model.levels);
+  const chave = fazerChave(model.levels);
   const arestas = trechos.map((t) => ({
     ref: { existente: t.id },
     de: chave(t.levelId, t.a.x, t.a.y, t.cotaAMm),
@@ -5415,20 +5518,27 @@ function ordinalDoPavimento(levels, levelId) {
 }
 
 // utils/blueprintUnidadesDoPredio.ts
-var prefixoDoAndar = (ordinal) => ordinal - 1 <= 0 ? "T" : String(ordinal - 1);
-function numeroNoAndar(numeroDaOrigem, ordinalDaOrigem, ordinalDaCopia) {
-  const p = prefixoDoAndar(ordinalDaOrigem);
+function andarDoPavimento(levels, levelId) {
+  const l = levelId ? levels.find((x) => x.id === levelId) : void 0;
+  if (!l) return 0;
+  if (l.elevationMm >= 0) return ordinalDoPavimento(levels, l.id) - 1;
+  return -new Set(levels.filter((x) => x.elevationMm < 0 && x.elevationMm >= l.elevationMm).map((x) => x.elevationMm)).size;
+}
+var prefixoPeloAndar = (andar, terreo = "T") => andar < 0 ? `SS${-andar}` : andar === 0 ? terreo : String(andar);
+function numeroPeloAndar(numeroDaOrigem, andarDaOrigem, andarDaCopia) {
+  const estilo = andarDaOrigem === 0 && numeroDaOrigem.startsWith("TR") ? "TR" : "T";
+  const p = prefixoPeloAndar(andarDaOrigem, estilo);
   if (!numeroDaOrigem.startsWith(p)) return null;
   const posicao = numeroDaOrigem.slice(p.length);
   if (!/^\d{2,}$/.test(posicao)) return null;
-  return `${prefixoDoAndar(ordinalDaCopia)}${posicao}`;
+  return `${prefixoPeloAndar(andarDaCopia, estilo)}${posicao}`;
 }
 function unidadeNoPavimento(model, unidadeId, levelId) {
   const u = (model.unidades ?? []).find((x) => x.id === unidadeId);
   if (!u) return null;
   const nivel = levelId ? model.levels.find((l) => l.id === levelId) : void 0;
   if (!nivel || nivel.tipoDeId === void 0 || !pavimentosDaUnidade(model, u).has(nivel.tipoDeId)) return { chave: u.uid, numero: u.numero };
-  const numero = numeroNoAndar(u.numero, ordinalDoPavimento(model.levels, nivel.tipoDeId), ordinalDoPavimento(model.levels, nivel.id)) ?? `${nivel.name} \xB7 ${u.numero}`;
+  const numero = numeroPeloAndar(u.numero, andarDoPavimento(model.levels, nivel.tipoDeId), andarDoPavimento(model.levels, nivel.id)) ?? `${nivel.name} \xB7 ${u.numero}`;
   return { chave: `${u.uid}:${nivel.uid}`, numero };
 }
 function pavimentosDaUnidade(model, u) {
@@ -7127,7 +7237,7 @@ function emitirParede(w, ctx, localNivel, paredesDoNivel) {
 }
 function emitirAbertura(o, w, parede, ctx, extras) {
   const { emitir, guid, guidDe, historico, dirZ, dirX, subContexto } = ctx;
-  const nome = nomeDoTipoDeAbertura(o.kind, o.embutida);
+  const nome = nomeDaAbertura(o);
   const rotulo = o.uid ? rotuloCurto(o.uid, "opening") : void 0;
   const xVao = -parede.comp / 2 + parede.avA + o.offsetMm + o.widthMm / 2;
   const pontoVao = emitir(`IFCCARTESIANPOINT((${n(xVao)},0.,${n(o.sillMm)}))`);

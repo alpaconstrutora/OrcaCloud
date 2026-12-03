@@ -1,7 +1,7 @@
 import React from 'react';
 import { AlertTriangle, CheckCircle2, Layers, Share2, ShieldCheck, Undo2 } from 'lucide-react';
 import { rotuloCurto, type BlueprintModel, type Conflito, type ConflitoArquitetonico } from '../../utils/blueprintKernel';
-import { CATALOGO_DE_COMPONENTES, nomeDoTipoDeAbertura } from '../../utils/blueprintKernel';
+import { CATALOGO_DE_COMPONENTES, nomeDaAbertura } from '../../utils/blueprintKernel';
 import { ROTULO_DA_DISCIPLINA } from '../../utils/blueprintRede';
 import { classificarArq, classificarMep, validarJustificativa, type AceiteDeConflito, type ConflitoComStatus } from '../../utils/blueprintConflitoStatus';
 
@@ -208,7 +208,7 @@ export default function PainelConflitos({
   const nomeDaPeca = (c: ConflitoArquitetonico) => {
     if (c.familia === 'opening') {
       const o = model.openings.find((x) => x.id === c.pecaId);
-      return o ? `${nomeDoTipoDeAbertura(o.kind)} ${rotuloCurto(o.uid, 'opening')}` : c.pecaId;
+      return o ? `${nomeDaAbertura(o)} ${rotuloCurto(o.uid, 'opening')}` : c.pecaId;
     }
     if (c.familia === 'nucleo') {
       const n = (model.nucleos ?? []).find((x) => x.id === c.pecaId);
@@ -237,7 +237,7 @@ export default function PainelConflitos({
     }
     if (familia === 'opening') {
       const o = model.openings.find((x) => x.id === id);
-      return o ? `${nomeDoTipoDeAbertura(o.kind)} ${rotuloCurto(o.uid, 'opening')}` : id;
+      return o ? `${nomeDaAbertura(o)} ${rotuloCurto(o.uid, 'opening')}` : id;
     }
     if (familia === 'wall') {
       const w = model.walls.find((x) => x.id === id);
@@ -289,7 +289,7 @@ export default function PainelConflitos({
     if (c.classe === 'REDE') return nomeDoTrecho(c.outroId);
     if (c.classe === 'ABERTURA') {
       const o = model.openings.find((x) => x.id === c.outroId);
-      return o ? `${nomeDoTipoDeAbertura(o.kind)} ${rotuloCurto(o.uid, 'opening')}` : c.outroId;
+      return o ? `${nomeDaAbertura(o)} ${rotuloCurto(o.uid, 'opening')}` : c.outroId;
     }
     if (c.classe === 'PAREDE_ESTRUTURAL') {
       const w = model.walls.find((x) => x.id === c.outroId);

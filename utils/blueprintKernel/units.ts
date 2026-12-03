@@ -754,7 +754,18 @@
  * (separadora de água e óleo, cota do TUBO como o tanque séptico) e `POCO_DE_RECALQUE` (o poço das bombas de drenagem,
  * cota do FUNDO). Vocabulário novo, forma igual — desenho antigo só muda pela string.
  */
-export const KERNEL_VERSION = 'blueprint-kernel-ts-0.109.0';
+/**
+ * ─── 0.109.0 → 0.110.0 (03/12/2026) — OS TRÊS MODELOS DE PORTA DE CORRER ──────
+ *
+ * Pedido do usuário (`docs/superpowers/specs/2026-12-02-modelos-de-porta-de-correr-design.md`): porta de correr
+ * de duas folhas, de deslizar e embutida. A `sliding` passa a aceitar `configuracao` — só folhas CORRER e FIXA, ao
+ * menos uma CORRER — e `configuracao` com `embutida` é recusado (comando e invariante). O modelo é DERIVADO
+ * (`modeloDeCorrer`): embutida, de correr (com folhas) ou de deslizar (a "corre por fora" de sempre, renomeada).
+ * A assinatura da esquadria ganha `|emb` só na embutida. Vocabulário novo, forma igual — desenho antigo só muda
+ * pela string. Provado antes do bump: com a string em 0.109.0, goldens, marcos e os 495 testes de kernel/esquadria
+ * passaram.
+ */
+export const KERNEL_VERSION = 'blueprint-kernel-ts-0.110.0';
 
 /**
  * Tolerância de junção/snap em milímetros.

@@ -5254,11 +5254,10 @@ function aplicarSemHash(
       next.openings = next.openings.map((o) =>
         o.id === opening.id
           ? {
-              ...semConfiguracaoSeNaoCabe(o, command.kind),
+              ...semConfiguracaoSeNaoCabe(o, command.kind, command.kind === 'sliding' ? (command.embutida ?? o.embutida) : false),
               kind: command.kind,
               embutida: command.kind === 'sliding' ? (command.embutida ?? o.embutida) : false,
-              // CONFIGURAÇÃO (0.98.0): folhas são de porta e janela. Virar correr ou vão livre
-              // as descarta — guardá-las seria uma afirmação sobre folhas num vão que não tem.
+              // CONFIGURAÇÃO (0.98.0, 0.110.0): fica se couber no tipo novo — ver `semConfiguracaoSeNaoCabe`.
             }
           : o,
       );
@@ -5322,7 +5321,11 @@ function aplicarSemHash(
       if (!opening) throw new KernelError('OPENING_NOT_FOUND', `Abertura inexistente: ${command.openingId}`);
       // Cópia validada — o painel passa o próprio objeto de estado.
       if (command.configuracao === null) delete opening.configuracao;
-      else opening.configuracao = normalizarConfiguracao(command.configuracao, opening.kind, opening.heightMm, opening.id);
+      else {
+        opening.configuracao = normalizarConfiguracao(command.configuracao, opening.kind, opening.heightMm, opening.id);
+        // Folhas no vão numa embutida a tornam "de correr" (0.110.0): bolso e folhas configuradas não convivem.
+        if (opening.kind === 'sliding') opening.embutida = false;
+      }
       diff.updated.push(opening.id);
       break;
     }
@@ -6292,11 +6295,23 @@ function adicionarParede(next: BlueprintModel, diff: Diff, command: ComandoAddWa
 }
 
 /**
- * CONFIGURAÇÃO (0.98.0): folhas são de porta e janela. Virar correr ou vão livre as
- * descarta — guardá-las seria uma afirmação sobre folhas num vão que não tem.
+ * CONFIGURAÇÃO (0.98.0, 0.110.0): ao trocar o tipo, as folhas ficam se COUBEREM no tipo novo
+ * (`normalizarConfiguracao` aceita) — a janela de 2 de correr vira porta de correr de 2 folhas; a
+ * porta de abrir que vira de correr perde a folha de abrir. Vão livre e a embutida não têm folhas
+ * configuradas: guardá-las seria uma afirmação sobre folhas num vão que não tem.
  */
-function semConfiguracaoSeNaoCabe(o: Opening, kind: Opening['kind']): Opening {
-  if (!o.configuracao || kind === 'door' || kind === 'window') return o;
+function semConfiguracaoSeNaoCabe(o: Opening, kind: Opening['kind'], embutida: boolean): Opening {
+  if (!o.configuracao) return o;
+  let cabe = !(kind === 'sliding' && embutida);
+  if (cabe) {
+    try {
+      normalizarConfiguracao(o.configuracao, kind, o.heightMm, o.id);
+    } catch (e) {
+      if (!(e instanceof KernelError)) throw e;
+      cabe = false;
+    }
+  }
+  if (cabe) return o;
   const { configuracao: _descartada, ...resto } = o;
   return resto;
 }
@@ -6315,6 +6330,9 @@ function adicionarAbertura(next: BlueprintModel, diff: Diff, command: ComandoAdd
       'OPENING_OUT_OF_BOUNDS',
       `Abertura ${command.offsetMm}+${command.widthMm} não cabe em ${limit} mm`,
     );
+  }
+  if (command.kind === 'sliding' && command.embutida && command.configuracao) {
+    throw new KernelError('BAD_CONFIGURACAO', 'Porta de correr embutida não tem folhas configuradas: escolha embutida ou as folhas');
   }
   const id = nextId(next, 'opn');
   next.openings.push({

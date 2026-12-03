@@ -75,7 +75,7 @@ import {
   medirEscada,
   baseDaEscadaMm,
   fatiasDaEscada,
-  nomeDoTipoDeAbertura,
+  nomeDaAbertura,
   nomeDoTipoEstrutural,
   normalDaAgua,
   paredeEhExterna,
@@ -2035,7 +2035,7 @@ function emitirAbertura(
   },
 ): string | null {
   const { emitir, guid, guidDe, historico, dirZ, dirX, subContexto } = ctx;
-  const nome = nomeDoTipoDeAbertura(o.kind, o.embutida);
+  const nome = nomeDaAbertura(o);
   const rotulo = o.uid ? rotuloCurto(o.uid, 'opening') : undefined;
 
   // ── O vão ─────────────────────────────────────────────────────────────────

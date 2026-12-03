@@ -2,7 +2,7 @@ import React, { useRef, useState } from 'react';
 import { Scissors, Combine, FlipHorizontal, FlipVertical, MoveRight } from 'lucide-react';
 import {
   mmToMeters,
-  nomeDoTipoDeAbertura,
+  nomeDaAbertura,
   wallLength,
   type Opening,
   type Wall,
@@ -336,7 +336,7 @@ export default function PainelParedeSelecionada({
             {/* Vírgula, não ponto: é a convenção do país e a mesma do campo de
                 comprimento logo acima — duas grafias de decimal na mesma caixa
                 fazem parecer que uma delas é de outro sistema. */}
-            {nomeDoTipoDeAbertura(abertura.kind, abertura.embutida)} a{' '}
+            {nomeDaAbertura(abertura)} a{' '}
             {(abertura.offsetMm / 1000).toFixed(2).replace('.', ',')} m do início da parede.
           </p>
 

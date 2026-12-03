@@ -831,6 +831,7 @@ import {
   FORMA_ESTRUTURAL,
   nomeDoTipoEstrutural,
   nomeDoTipoDeAbertura,
+  nomeDaAbertura,
   pontasEncurtadasPorEstrutura,
   sobreposicoesDe,
   prefixoDeRotulo,
@@ -16151,7 +16152,7 @@ export default function BlueprintEditor({ study, branchId, onBack, onTrocarRamo,
             )}
 
             {aberturaSel && (aberturaSel.kind === 'door' || aberturaSel.kind === 'sliding') && (
-              <GrupoDoRibbon rotulo={nomeDoTipoDeAbertura(aberturaSel.kind)}>
+              <GrupoDoRibbon rotulo={nomeDaAbertura(aberturaSel)}>
                 <BotaoDoRibbon
                   icone={FlipHorizontal2}
                   rotulo="Girar"

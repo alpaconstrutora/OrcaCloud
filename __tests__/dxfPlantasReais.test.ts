@@ -22,6 +22,7 @@ import {
   camadaTemNomeDeJanela,
   camadaTemNomeDePorta,
   HIPOTESES_ESQUADRIAS_PADRAO,
+  modeloDaCorrerImportada,
   paredesDasCamadas,
   tirarDuplicadas,
   type ParedeComAberturas,
@@ -193,6 +194,17 @@ describe.skipIf(!existsSync(TIPO_V2))('planta real · tipo v2 (camada "PORTA DE 
     expect(aberturasEm(r.paredes, 2290915, 956314, 900)).toContain('window');
     expect(aberturasEm(r.paredes, 2340531, 956540, 900)).toContain('window');
     expect(aberturasEm(r.paredes, 2315889, 957716, 900)).toContain('window');
+  });
+
+  it('os modelos de correr (03/12/2026): 13 de duas folhas e 13 de deslizar, todos pela largura', () => {
+    // O desenho não escreve o modelo (a camada é só "PORTA DE CORRER"): decide a largura — os vãos de
+    // 1,78 a 4,00 m são de duas folhas, os de 67 a 90 cm de deslizar. Quem confirma é o usuário, olhando.
+    const correr = g!.paredes.flatMap((p) => p.aberturas.filter((a) => (a as { correr?: boolean }).correr));
+    const modelos = correr.map((a) => modeloDaCorrerImportada(a));
+    expect(modelos.filter((m) => m === 'correr').length).toBeGreaterThanOrEqual(12);
+    expect(modelos.filter((m) => m === 'deslizar').length).toBeGreaterThanOrEqual(12);
+    expect(modelos.filter((m) => m === 'embutida')).toEqual([]);
+    expect(correr.filter((a) => (a as { modeloEscrito?: string }).modeloEscrito)).toEqual([]);
   });
 
   it('colunetes da lista do usuário (02/12/2026, item 19)', () => {

@@ -31,7 +31,7 @@ export interface IndicadoresDoEstudo {
     /** TIR modificada (saídas financiadas e entradas reinvestidas à TMA), % a.a. */
     tirModificadaAnual: number | null;
     /**
-     * Índice de lucratividade: VP das entradas ÷ VP das saídas do caixa do acionista, à TMA (mês 0 sem desconto,
+     * Índice de lucratividade: VP das entradas ÷ VP das saídas do caixa do acionista, à TMA (o mês 1 sem desconto,
      * como o VPL). > 1 cria valor; VP entradas − VP saídas = VPL. null sem saída.
      */
     indiceDeLucratividade: number | null;

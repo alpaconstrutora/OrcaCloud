@@ -29,8 +29,12 @@ export interface NumerosDaVitrine {
     exposicao_maxima: number | null;
     /** Meses do primeiro ao último fluxo do estudo. */
     prazo_meses: number | null;
-    /** Obra + terreno, como na versão. */
+    /**
+     * Custo total da versão (terreno, obra, rubricas — o mesmo do ROI). Versão congelada antes de 02/12/2026 não o
+     * guardava: aí é obra + terreno, e `custo_so_obra_e_terreno` avisa o rótulo (auditoria de 03/12/2026).
+     */
     custo_total: number | null;
+    custo_so_obra_e_terreno: boolean;
     /** TMA do estudo, % a.a. — a régua do simulador. */
     tma: number | null;
     /** VPL da versão à TMA: quanto o projeto rende ACIMA da TMA, a valor presente. */
@@ -61,6 +65,7 @@ export function numerosDaVitrine(o: Pick<InvestorOpportunity, 'indicadores_da_ve
     const retorno = lucro != null && exposicao != null && exposicao > 0 && !ind?.semExposicao ? (lucro / exposicao) * 100 : null;
     const obra = finito(res?.custoObra);
     const terreno = finito(res?.terreno);
+    const custoTotal = finito(res?.custoTotal);
     const prazo = finito(res?.duracao);
     return {
         vgv: finito(ind?.vgv),
@@ -69,7 +74,8 @@ export function numerosDaVitrine(o: Pick<InvestorOpportunity, 'indicadores_da_ve
         lucro_liquido: lucro,
         exposicao_maxima: exposicao,
         prazo_meses: prazo != null && prazo > 0 ? prazo : null,
-        custo_total: obra != null || terreno != null ? (obra ?? 0) + (terreno ?? 0) : null,
+        custo_total: custoTotal ?? (obra != null || terreno != null ? (obra ?? 0) + (terreno ?? 0) : null),
+        custo_so_obra_e_terreno: custoTotal == null,
         tma: finito(ind?.tma),
         vpl: finito(ind?.vpl),
         multiplo: finito(ind?.multiplo),

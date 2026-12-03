@@ -70,3 +70,16 @@ describe('capa da vitrine (Fase 3: fotos do empreendimento)', () => {
         expect(naVitrine({ ...base, fotos: [] }).capa).toBeNull();
     });
 });
+
+describe('custo previsto da oportunidade (auditoria de 03/12/2026)', () => {
+    it('versão com custo total congelado usa o custo total; a antiga cai em obra + terreno e o rótulo diz', async () => {
+        const { linhasDoAcompanhamento } = await import('../utils/acompanhamentoDoInvestidor');
+        const nova = numerosDaVitrine({ indicadores_da_versao: null, resultados_da_versao: { custoObra: 10, terreno: 5, custoTotal: 20 }, local: null });
+        const antiga = numerosDaVitrine({ indicadores_da_versao: null, resultados_da_versao: { custoObra: 10, terreno: 5 }, local: null });
+        expect(nova).toMatchObject({ custo_total: 20, custo_so_obra_e_terreno: false });
+        expect(antiga).toMatchObject({ custo_total: 15, custo_so_obra_e_terreno: true });
+        const realizado = { vendido: 0, unidades: 0, unidades_vendidas: 0, custo_realizado: 10, avanco: null } as never;
+        expect(linhasDoAcompanhamento({ vgv: 1, ...nova }, realizado)[2].rotulo).toBe('Custo total');
+        expect(linhasDoAcompanhamento({ vgv: 1, ...antiga }, realizado)[2].rotulo).toBe('Custo (obra e terreno)');
+    });
+});

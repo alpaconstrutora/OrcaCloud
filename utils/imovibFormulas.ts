@@ -9,8 +9,8 @@
  * parcelas fecham com o valor do indicador (__tests__/imovibFormulas.test.ts).
  */
 import type { ImovibBlock, ImovibStudy } from '../types';
-import { computeImovibMath, vgvSimplificadoAtivo, type ImovibAba, type ImovibMathResult, type ImovibSubAba, type LinhasDoMes } from './imovibMotor';
-import type { IndicadoresDoEstudo } from './imovibIndicadores';
+import { computeImovibMath, motivoSemTir, vgvSimplificadoAtivo, type ImovibAba, type ImovibMathResult, type ImovibSubAba, type LinhasDoMes } from './imovibMotor';
+import { motivoSemPayback, type IndicadoresDoEstudo } from './imovibIndicadores';
 import { memorialDePremissas } from './imovibMemorial';
 import { GRUPOS_DO_FLUXO } from './imovibVisaoDoFluxo';
 import { IMOVIB_DEFAULTS } from '../constants/imovibDefaults';
@@ -321,7 +321,10 @@ export function formulasDoEstudo(study: ImovibStudy, math: ImovibMathResult, ind
         variaveis: [
             campo('construction_start_month'), campo('construction_duration_months'),
             campo('sales_start_month'), campo('sales_duration_months'),
-            campo('revenue_downpayment_percent'), campo('revenue_construction_percent'), campo('revenue_handover_percent'),
+            // As cinco parcelas do perfil (somam 100%): sem intermediárias e pós-chaves, mexer só nas outras três
+            // deixava a soma fora de 100% sem mostrar as parcelas que faltavam (auditoria de 03/12/2026).
+            campo('revenue_downpayment_percent'), campo('revenue_construction_percent'), campo('revenue_intermediate_percent'),
+            campo('revenue_handover_percent'), campo('revenue_post_handover_percent'),
             campo('funding_debt_percent'), campo('financing_rate_annual'),
             campo('inflation_rate'),
         ],
@@ -329,14 +332,14 @@ export function formulasDoEstudo(study: ImovibStudy, math: ImovibMathResult, ind
 
     const vpl: BlocoDaFormula = {
         id: 'vpl', nome: 'VPL', valor: brl(math.vpl),
-        formula: `Σ caixa do mês m ÷ (1 + ${n(tmaMensal, 4)}%)^m = ${brl(math.vpl)} (TMA de ${n(tma)}% a.a. = ${n(tmaMensal, 4)}% a.m.)`,
+        formula: `Σ caixa do mês m ÷ (1 + ${n(tmaMensal, 4)}%)^(m − 1) = ${brl(math.vpl)} (TMA de ${n(tma)}% a.a. = ${n(tmaMensal, 4)}% a.m.; o mês 1 não é descontado)`,
         termos: [],
         variaveis: [campo('discount_rate')],
     };
 
     const tir: BlocoDaFormula = {
         id: 'tir', nome: 'TIR', valor: pct(Number.isFinite(math.annualIrr) ? math.annualIrr : null, '% a.a.'),
-        formula: 'A taxa mensal i que zera Σ caixa do mês m ÷ (1 + i)^m; ao ano: (1 + i)^12 − 1',
+        formula: `A taxa mensal i que zera Σ caixa do mês m ÷ (1 + i)^(m − 1); ao ano: (1 + i)^12 − 1${Number.isFinite(math.annualIrr) ? '' : `. ${motivoSemTir(math.monthlyFlows.map(f => f.net))}`}`,
         termos: [{ rotulo: 'TMA (para comparar)', valor: `${n(tma)}% a.a.`, para: 'vpl' }],
         variaveis: [],
     };
@@ -373,9 +376,10 @@ export function formulasDoEstudo(study: ImovibStudy, math: ImovibMathResult, ind
     };
 
     const payback: BlocoDaFormula = {
-        id: 'payback', nome: 'Payback', valor: ind.semExposicao ? 'sem exposição' : ind.paybackSimplesMes == null ? 'não se paga' : mes(ind.paybackSimplesMes),
+        // Os mesmos textos do Resumo (textoDoPayback / motivoSemPayback): estudo vazio é "—", não "não se paga".
+        id: 'payback', nome: 'Payback', valor: !math.monthlyFlows.some(f => f.net !== 0) ? '—' : ind.semExposicao ? 'sem exposição' : ind.paybackSimplesMes == null ? 'não se paga' : mes(ind.paybackSimplesMes),
         formula: 'O primeiro mês em que o caixa acumulado fica ≥ 0 e não volta a ficar negativo',
-        termos: [{ rotulo: 'Descontado à TMA', valor: mes(ind.paybackDescontadoMes) }],
+        termos: [{ rotulo: 'Descontado à TMA', valor: ind.paybackDescontadoMes == null && math.monthlyFlows.some(f => f.net !== 0) ? motivoSemPayback(ind, true) : mes(ind.paybackDescontadoMes) }],
         variaveis: [],
     };
 
@@ -388,7 +392,7 @@ export function formulasDoEstudo(study: ImovibStudy, math: ImovibMathResult, ind
 
     const retorno: BlocoDaFormula = {
         id: 'retorno', nome: 'Retorno sobre o capital', valor: pct(ind.retornoSobreCapital == null ? null : ind.retornoSobreCapital * 100),
-        formula: `Lucro líquido ÷ exposição máxima = ${brl(lucro)} ÷ ${brl(exposicao)}: o ROI sobre o capital próprio, o que o sócio chegou a pôr no pior mês`,
+        formula: `Lucro líquido ÷ exposição máxima = ${brl(lucro)} ÷ ${brl(exposicao)}: o lucro sobre o capital próprio, o que o sócio chegou a pôr no pior mês (o ROI é sobre o custo total)`,
         termos: [{ rotulo: 'Lucro líquido', valor: brl(lucro), para: 'lucro' }, { rotulo: 'Exposição máxima', valor: brl(exposicao), para: 'exposicao' }],
         variaveis: [],
     };

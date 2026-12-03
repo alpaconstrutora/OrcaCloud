@@ -55,7 +55,7 @@ describe('montarPlanilhaImovib — abas do Excel do Resumo Executivo', () => {
         expect(linha(indicadores, 'Terreno')[1]).toBe(5_000_000);
         expect(linha(indicadores, 'VPL')[1]).toBe(m.vpl);
         expect(linha(indicadores, 'TIR')[1]).toBe(m.annualIrr);
-        expect(linha(indicadores, 'Exposição máxima de caixa')[1]).toBe(m.maxExposure);
+        expect(linha(indicadores, 'Exposição máxima de caixa')[1]).toBe(Math.abs(m.maxExposure));
         expect(linha(indicadores, 'TMA')[1]).toBe(15);
         expect(linha(indicadores, 'Duração')[1]).toBe(m.duration);
         // Nenhum valor vira texto formatado ("R$ 1.234") dentro da célula.

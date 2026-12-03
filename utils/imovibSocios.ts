@@ -14,7 +14,7 @@
  * Soma diferente de 100% gera aviso e calcula como veio.
  */
 import type { LinhaDeAporte } from './imovibAportes';
-import { calcularTirMensal } from './imovibMotor';
+import { tirDoFluxo } from './imovibMotor';
 
 export interface SocioDoEstudo {
     name: string;
@@ -53,7 +53,7 @@ export interface ResultadoPorSocio {
 }
 
 const tirAnual = (fluxo: number[]): number => {
-    const { taxa } = calcularTirMensal(fluxo);
+    const { taxa } = tirDoFluxo(fluxo);
     return Number.isFinite(taxa) ? (Math.pow(1 + taxa, 12) - 1) * 100 : NaN;
 };
 

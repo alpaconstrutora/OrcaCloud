@@ -36,7 +36,7 @@ export interface FluxoDaDivida {
     quitacaoNoFim: number;
     /** Custo financiável que o banco nunca liberou (exigência de vendas não cumprida a tempo, ou defasagem). */
     naoLiberado: number;
-    /** A parte de `naoLiberado` cuja liberação cairia depois do fim do estudo, pela defasagem. */
+    /** A parte de `naoLiberado` cuja liberação cairia depois do mês da quitação, pela defasagem. */
     naoLiberadoPelaDefasagem: number;
 }
 
@@ -90,7 +90,10 @@ export function fluxoDaDivida(
     const defasagem = Math.max(0, Math.round(p.defasagemDaLiberacao));
 
     // Quando cada custo poderia ser liberado, só pela defasagem. Custo cuja
-    // liberação cairia depois do horizonte não é financiado.
+    // liberação cairia depois do mês da quitação não é financiado: liberado ali,
+    // ninguém mais o amortizaria — ficava em aberto e inflava o lucro do
+    // acionista (auditoria de 03/12/2026: pós-obra ou parcela de terreno estendem
+    // o fluxo além das receitas).
     const agendado = new Array<number>(n).fill(0);
     let ultimoMesDeObra = -1;
     let naoLiberadoPelaDefasagem = 0;
@@ -100,7 +103,7 @@ export function fluxoDaDivida(
         // negativa — o motor de antes lançava; nenhum estudo real tem esse caso.
         if (!(financiado > 0)) continue;
         ultimoMesDeObra = i;
-        if (i + defasagem < n) agendado[i + defasagem] += financiado;
+        if (i + defasagem <= quitacao) agendado[i + defasagem] += financiado;
         else naoLiberadoPelaDefasagem += financiado;
     }
     let naoLiberado = naoLiberadoPelaDefasagem;
@@ -108,7 +111,7 @@ export function fluxoDaDivida(
     // Exigência de vendas: o banco só libera depois que a venda acumulada chega
     // ao mínimo, e então libera tudo o que estava retido. Depois do fim da obra
     // (mais a defasagem) não há mais medição a liberar.
-    const limite = ultimoMesDeObra + defasagem;
+    const limite = Math.min(ultimoMesDeObra + defasagem, quitacao);
     const liberacao = new Array<number>(n).fill(0);
     let retido = 0;
     for (let i = 0; i < n; i++) {

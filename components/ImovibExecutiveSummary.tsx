@@ -10,6 +10,7 @@ import type { ImovibCapexBase } from '../types';
 import ImovibAvisosBanner from './ImovibAvisosBanner';
 import ImovibPontosDeEquilibrioCard from './ImovibPontosDeEquilibrioCard';
 import { calcularIndicadores, textoDoPayback, motivoSemPayback } from '../utils/imovibIndicadores';
+import { motivoSemTir } from '../utils/imovibMotor';
 import { Activity, Building2, Wallet, PieChart, Coins, Percent, Download, FileText, LineChart as LineChartIcon, Loader2, Banknote, ClipboardCheck, Target } from 'lucide-react';
 import ImovibCalcularPeloAlvoSheet from './ImovibCalcularPeloAlvoSheet';
 import type { ReferenciasDoAlvo } from '../utils/imovibAlvo';
@@ -110,20 +111,20 @@ export function montarPlanilhaImovib(study: ImovibStudy, m: ImovibMathResult, op
         ['Rubricas do CAPEX no cálculo — sobre o VGV', m.capexRubricas.vgv, 'R$', rubricas ? null : 'Sem rubricas no cálculo'],
         ['Rubricas do CAPEX no cálculo — total', m.capexRubricas.total, 'R$', rubricas ? null : 'Sem rubricas no cálculo'],
         ['VPL', m.vpl, 'R$', `Do acionista, descontado à TMA de ${tma.toLocaleString('pt-BR')}% a.a.`],
-        ['TIR', tirDefinida ? m.annualIrr : null, '% a.a.', tirDefinida ? 'Do acionista' : 'Sem TIR: o fluxo não troca de sinal'],
+        ['TIR', tirDefinida ? m.annualIrr : null, '% a.a.', tirDefinida ? 'Do acionista' : motivoSemTir(m.monthlyFlows.map(f => f.net))],
         ['VPL do projeto', m.vplProjeto, 'R$', 'Sem o financiamento'],
-        ['TIR do projeto', tirProjetoDefinida ? m.annualIrrProjeto : null, '% a.a.', tirProjetoDefinida ? 'Sem o financiamento' : 'Sem TIR: o fluxo não troca de sinal'],
+        ['TIR do projeto', tirProjetoDefinida ? m.annualIrrProjeto : null, '% a.a.', tirProjetoDefinida ? 'Sem o financiamento' : motivoSemTir(m.monthlyFlows.map(f => f.netProjeto))],
         ['TIR modificada', ind.tirModificadaAnual, '% a.a.', vazio(ind.tirModificadaAnual, 'Sem entrada ou sem saída de caixa') ?? 'Saídas e entradas à TMA'],
         ['Lucro líquido', ind.lucroLiquido, 'R$', 'Soma do caixa do acionista'],
         ['Margem líquida sobre o VGV', ind.margemLiquidaSobreVgv == null ? null : ind.margemLiquidaSobreVgv * 100, '%', vazio(ind.margemLiquidaSobreVgv, 'Sem VGV')],
-        ['ROI', ind.margemSobreCusto == null ? null : ind.margemSobreCusto * 100, '%', vazio(ind.margemSobreCusto, 'Sem custo') ?? 'Lucro ÷ custo total (terreno, obra, rubricas)'],
+        ['ROI', ind.margemSobreCusto == null ? null : ind.margemSobreCusto * 100, '%', vazio(ind.margemSobreCusto, 'Sem custo') ?? 'Lucro ÷ custo total (terreno, obra e rubricas de custo; as deduções sobre a receita ficam fora)'],
         ['Índice de lucratividade', ind.indiceDeLucratividade, 'x', vazio(ind.indiceDeLucratividade, 'Sem saída de caixa') ?? 'VP das entradas ÷ VP das saídas, à TMA'],
-        ['Custo total por m² privativo', m.produto.custoTotalPorM2Privativo, 'R$/m²', m.produto.custoTotalPorM2Privativo == null ? 'Sem área privativa ou sem custo' : 'Custo total ÷ área privativa vendável'],
+        ['Custo total por m² privativo', m.produto.custoTotalPorM2Privativo, 'R$/m²', m.produto.custoTotalPorM2Privativo == null ? 'Sem área privativa ou sem custo' : 'Custo total ÷ área privativa das tipologias vendáveis (com as permutadas)'],
         ['Payback simples', ind.paybackSimplesMes, 'mês', vazio(ind.paybackSimplesMes, motivoSemPayback(ind))],
         ['Payback descontado', ind.paybackDescontadoMes, 'mês', vazio(ind.paybackDescontadoMes, motivoSemPayback(ind, true))],
         ['Múltiplo do capital', ind.multiploDoCapital, 'x', vazio(ind.multiploDoCapital, 'Sem saída de caixa') ?? 'Entradas ÷ saídas'],
         ['Retorno sobre o capital', ind.retornoSobreCapital == null ? null : ind.retornoSobreCapital * 100, '%', vazio(ind.retornoSobreCapital, 'Sem exposição de caixa') ?? 'Lucro ÷ exposição máxima'],
-        ['Exposição máxima de caixa', m.maxExposure, 'R$', null],
+        ['Exposição máxima de caixa', Math.abs(m.maxExposure), 'R$', 'O capital no pior mês do caixa acumulado'],
         ['Mês da exposição máxima', ind.mesDaExposicaoMaxima, 'mês', vazio(ind.mesDaExposicaoMaxima, 'O caixa nunca fica negativo')],
         // Fase 4 (D2): o capital próprio é calculado, não digitado.
         ['Capital próprio necessário', m.capital.proprio, 'R$', 'Módulo da exposição máxima de caixa'],
@@ -446,18 +447,16 @@ const ImovibExecutiveSummary: React.FC<ImovibExecutiveSummaryProps> = ({ study, 
                     />
                     <KpiCard
                         label="TIR (Taxa Int. Retorno)"
-                        value={`${isNaN(cashFlowData.annualIrr) || !isFinite(cashFlowData.annualIrr)
-                            ? 'N/A'
-                            : cashFlowData.annualIrr > 999
-                                ? '> 999'
-                                : cashFlowData.annualIrr.toFixed(2)}% a.a.`}
-                        sub="Do acionista, ao ano"
+                        value={!Number.isFinite(cashFlowData.annualIrr)
+                            ? 'Sem TIR'
+                            : `${cashFlowData.annualIrr > 999 ? '> 999' : cashFlowData.annualIrr.toFixed(2)}% a.a.`}
+                        sub={Number.isFinite(cashFlowData.annualIrr) ? 'Do acionista, ao ano' : motivoSemTir(cashFlowData.monthlyFlows.map(f => f.net))}
                         icon={<Activity className="w-4 h-4" />}
                         color="blue"
                     />
                     <KpiCard
                         label="Exposição Máxima de Caixa"
-                        value={formatCurrency(cashFlowData.maxExposure)}
+                        value={formatCurrency(Math.abs(cashFlowData.maxExposure))}
                         sub={ind.mesDaExposicaoMaxima == null ? 'O caixa nunca fica negativo' : `Fundo do caixa no ${mesDoEstudo(ind.mesDaExposicaoMaxima).toLowerCase()}`}
                         icon={<Wallet className="w-4 h-4" />}
                         color="red"

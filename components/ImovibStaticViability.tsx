@@ -2,6 +2,7 @@ import React from 'react';
 import { ImovibStudy } from '../types';
 import { Calculator, TrendingUp, DollarSign, Activity, Percent, Home, Tag, Building2, HardHat } from 'lucide-react';
 import { useImovibMath, type IrParaImovib } from '../hooks/useImovibMath';
+import type { LinhasDoMes } from '../utils/imovibMotor';
 import ImovibAvisosBanner from './ImovibAvisosBanner';
 import { KpiCard } from './ui/KpiCard';
 import ImovibAreaEquivalenteCard from './ImovibAreaEquivalenteCard';
@@ -30,6 +31,12 @@ const pctDoVgv = (valor: number, vgv: number) =>
  * listagem e do Espelho. Antes esta aba tinha fórmulas próprias: o custo de obra
  * era T.O. × área do terreno × pavimentos (zerava sem Mapa Regulatório, e o lucro
  * ficava igual ao VGV) e o VGV vinha do espelho por outra conta.
+ *
+ * Custo total e deduções são as linhas do fluxo somadas (auditoria de 03/12/2026): o
+ * custo total é o MESMO do ROI, da lista de estudos e do custo/m² — com o índice da
+ * obra, sem as deduções sobre a receita. Antes a Estática somava a obra sem índice e
+ * as rubricas sobre o VGV como custo, e deixava de fora o imposto e a corretagem da
+ * Dinâmica (a margem saía ~9% do VGV acima).
  */
 const ImovibStaticViability: React.FC<ImovibStaticViabilityProps> = ({ study, onIrPara }) => {
     const math = useImovibMath(study);
@@ -37,16 +44,17 @@ const ImovibStaticViability: React.FC<ImovibStaticViabilityProps> = ({ study, on
 
     // O mesmo VGV do Resumo, do Espelho e da listagem.
     const vgv = math.vgvTotal;
-    const landCost = math.landCost;
     const constructionCost = math.constCostTotal;
-    const rubricas = math.capexRubricasAtivas ? math.capexRubricas.total : 0;
-    // Item 6.2: com regime tributário o imposto não é rubrica — entra em linha própria.
-    const impostoDoRegime = (study.tax_regime ?? 'manual') !== 'manual'
-        ? -math.monthlyFlows.reduce((a, f) => a + f.linhas.impostos, 0)
-        : 0;
-    const totalCost = landCost + constructionCost + rubricas + impostoDoRegime;
-    const grossProfit = vgv - totalCost;
+    const total = (...chaves: (keyof LinhasDoMes)[]) => -math.monthlyFlows.reduce((a, f) => a + chaves.reduce((b, k) => b + f.linhas[k], 0), 0);
+    const impostos = total('impostos');
+    const comercial = total('comercial');
+    const outrasDeducoes = total('outrasDeducoes');
+    const deducoes = impostos + comercial + outrasDeducoes;
+    // O custo total do ROI (ind.custoTotal = Σ custo do fluxo).
+    const totalCost = math.monthlyFlows.reduce((a, f) => a + f.cost, 0);
+    const grossProfit = vgv - deducoes - totalCost;
     const margin = vgv > 0 ? (grossProfit / vgv) * 100 : 0;
+    const regime = (study.tax_regime ?? 'manual') !== 'manual';
 
     const blocos = Object.values(math.vgvPorBloco);
     const blocosPeloEspelho = blocos.filter(b => b.fonte === 'espelho').length;
@@ -60,16 +68,19 @@ const ImovibStaticViability: React.FC<ImovibStaticViabilityProps> = ({ study, on
                 ? 'Área privativa vendável × preço/m²'
                 : `Espelho em ${blocosPeloEspelho} de ${blocos.length} blocos; demais por área × preço/m²`;
 
-    const linhas: { rotulo: string; valor: number; detalhe?: string }[] = [
-        { rotulo: '(−) Aquisição do terreno', valor: -landCost },
-        { rotulo: '(−) Custo de construção', valor: -constructionCost, detalhe: study.capex_mode === 'simplified' ? 'CAPEX simplificado: área × custo/m²' : 'Área construída × custo/m² de cada bloco' },
-    ];
-    if (math.capexRubricasAtivas) {
-        linhas.push({ rotulo: '(−) Rubricas do CAPEX', valor: -rubricas, detalhe: 'Terreno, obra e deduções sobre o VGV (aba Orçamento)' });
-    }
-    if (impostoDoRegime) {
-        linhas.push({ rotulo: '(−) Impostos do regime tributário', valor: -impostoDoRegime, detalhe: 'Calculados pelo regime escolhido em Orçamento' });
-    }
+    type Linha = { rotulo: string; valor: number; detalhe?: string };
+    const soSeHouver = (l: Linha[]) => l.filter(x => Math.abs(x.valor) >= 0.5);
+    const linhasDeducoes: Linha[] = soSeHouver([
+        { rotulo: '(−) Impostos', valor: -impostos, detalhe: regime ? 'Pelo regime tributário escolhido em Orçamento' : math.capexRubricasAtivas ? 'Rubricas de impostos sobre o VGV' : 'Alíquota da Dinâmica' },
+        { rotulo: '(−) Comercial (corretagem)', valor: -comercial, detalhe: math.capexRubricasAtivas ? 'Rubricas comerciais sobre o VGV' : 'Corretagem da Dinâmica' },
+        { rotulo: '(−) Outras deduções sobre a receita', valor: -outrasDeducoes },
+    ]);
+    const linhasCustos: Linha[] = soSeHouver([
+        { rotulo: '(−) Terreno', valor: -total('terreno', 'rubricasTerreno'), detalhe: math.capexRubricasAtivas ? 'Aquisição e rubricas do terreno' : undefined },
+        { rotulo: '(−) Obra', valor: -total('obra', 'rubricasObra'), detalhe: `${study.capex_mode === 'simplified' ? 'Área × custo/m²' : 'Área construída × custo/m² de cada bloco'}${math.capexRubricasAtivas ? ' e rubricas da obra' : ''}, com o índice de custo do mês` },
+        { rotulo: '(−) Rubricas de vendas', valor: -total('rubricasVendas'), detalhe: 'Rubricas em R$ sobre o VGV' },
+        { rotulo: '(−) Estoque (condomínio, IPTU)', valor: -total('carregamentoDoEstoque') },
+    ]);
 
     return (
         <div className="space-y-6 pb-10">
@@ -86,16 +97,16 @@ const ImovibStaticViability: React.FC<ImovibStaticViabilityProps> = ({ study, on
                     color="blue"
                 />
                 <KpiCard
-                    label="Custo Total Estimado"
+                    label="Custo total"
                     value={formatCurrency(totalCost)}
-                    sub={`Terreno + Construção${math.capexRubricasAtivas ? ' + Rubricas do CAPEX' : ''}`}
+                    sub="Terreno, obra e rubricas — o mesmo do ROI"
                     icon={<DollarSign className="w-4 h-4" />}
                     color="red"
                 />
                 <KpiCard
                     label="Lucro Bruto (Margem)"
                     value={formatCurrency(grossProfit)}
-                    sub={vgv > 0 ? `${margin.toLocaleString('pt-BR', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}% de margem bruta` : 'Sem VGV para calcular a margem'}
+                    sub={vgv > 0 ? `${margin.toLocaleString('pt-BR', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}% do VGV, depois das deduções e do custo total` : 'Sem VGV para calcular a margem'}
                     icon={<Activity className="w-4 h-4" />}
                     color="emerald"
                 />
@@ -119,18 +130,27 @@ const ImovibStaticViability: React.FC<ImovibStaticViabilityProps> = ({ study, on
                             <td className="px-6 py-2.5 border-r border-gray-100 last:border-r-0 text-right text-sm font-medium text-gray-800">{formatCurrency(vgv)}</td>
                             <td className="px-6 py-2.5 border-r border-gray-100 last:border-r-0 text-right text-sm font-normal text-gray-600 w-32">{vgv > 0 ? '100,00%' : '—'}</td>
                         </tr>
-                        {linhas.map(l => (
-                            <tr key={l.rotulo}>
-                                <td className="px-6 py-2.5 pl-12 border-r border-gray-100 last:border-r-0 text-sm font-normal text-gray-700">
-                                    {l.rotulo}
-                                    {l.detalhe && <span className="block text-xs text-gray-500">{l.detalhe}</span>}
-                                </td>
-                                <td className="px-6 py-2.5 border-r border-gray-100 last:border-r-0 text-right text-sm font-medium text-red-600">{formatCurrency(l.valor)}</td>
-                                <td className="px-6 py-2.5 border-r border-gray-100 last:border-r-0 text-right text-sm font-normal text-gray-600">{pctDoVgv(l.valor, vgv)}</td>
-                            </tr>
+                        {[...linhasDeducoes, ...linhasCustos].map(l => (
+                            <React.Fragment key={l.rotulo}>
+                                <tr>
+                                    <td className="px-6 py-2.5 pl-12 border-r border-gray-100 last:border-r-0 text-sm font-normal text-gray-700">
+                                        {l.rotulo}
+                                        {l.detalhe && <span className="block text-xs text-gray-500">{l.detalhe}</span>}
+                                    </td>
+                                    <td className="px-6 py-2.5 border-r border-gray-100 last:border-r-0 text-right text-sm font-medium text-red-600">{formatCurrency(l.valor)}</td>
+                                    <td className="px-6 py-2.5 border-r border-gray-100 last:border-r-0 text-right text-sm font-normal text-gray-600">{pctDoVgv(l.valor, vgv)}</td>
+                                </tr>
+                                {l === linhasDeducoes[linhasDeducoes.length - 1] && (
+                                    <tr className="bg-gray-50">
+                                        <td className="px-6 py-2.5 border-r border-gray-100 last:border-r-0 text-sm font-normal text-gray-700">Total de deduções</td>
+                                        <td className="px-6 py-2.5 border-r border-gray-100 last:border-r-0 text-right text-sm font-medium text-gray-800">{formatCurrency(-deducoes)}</td>
+                                        <td className="px-6 py-2.5 border-r border-gray-100 last:border-r-0 text-right text-sm font-normal text-gray-600">{pctDoVgv(-deducoes, vgv)}</td>
+                                    </tr>
+                                )}
+                            </React.Fragment>
                         ))}
                         <tr className="bg-gray-50">
-                            <td className="px-6 py-2.5 border-r border-gray-100 last:border-r-0 text-sm font-normal text-gray-700">Total de custos</td>
+                            <td className="px-6 py-2.5 border-r border-gray-100 last:border-r-0 text-sm font-normal text-gray-700">Custo total</td>
                             <td className="px-6 py-2.5 border-r border-gray-100 last:border-r-0 text-right text-sm font-medium text-gray-800">{formatCurrency(-totalCost)}</td>
                             <td className="px-6 py-2.5 border-r border-gray-100 last:border-r-0 text-right text-sm font-normal text-gray-600">{pctDoVgv(-totalCost, vgv)}</td>
                         </tr>

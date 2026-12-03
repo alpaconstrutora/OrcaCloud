@@ -165,7 +165,7 @@ const ImovibParecerCard: React.FC<Props> = ({ study, resultado, indicadores, onD
                 <CampoDoMinimo rotulo="Margem mínima (%)" valor={study.hurdle_margin_percent} padrao={`Padrão: ${IMOVIB_DEFAULTS.hurdle_margin_percent}`} desligado={!pode} motivo={motivoRo}
                     onCommit={v => void gravar({ hurdle_margin_percent: v })} />
                 <CampoDoMinimo rotulo="Exposição máxima aceita (R$)" valor={study.hurdle_max_exposure} padrao="Sem limite" desligado={!pode} motivo={motivoRo}
-                    onCommit={v => void gravar({ hurdle_max_exposure: v })} />
+                    onCommit={v => void gravar({ hurdle_max_exposure: v == null ? null : Math.abs(v) })} />
             </div>
 
             <p className="text-sm text-slate-700">

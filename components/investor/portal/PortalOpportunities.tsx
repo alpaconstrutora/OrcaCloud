@@ -42,7 +42,7 @@ const pct = (v?: number | null) =>
  */
 function camposDaLinha(o: OportunidadeNaVitrine): { rotulo: string; valor: string }[] {
     const campos: [string, string | null][] = [
-        ['Custo (obra e terreno)', o.custo_total ? fmtBRL(o.custo_total) : null],
+        [o.custo_so_obra_e_terreno ? 'Custo (obra e terreno)' : 'Custo total', o.custo_total ? fmtBRL(o.custo_total) : null],
         ['Prazo', o.prazo_meses ? `${o.prazo_meses} meses` : null],
         ['Lucro líquido projetado', o.lucro_liquido != null ? fmtBRL(o.lucro_liquido) : null],
         ['Capital máximo exigido', o.exposicao_maxima ? fmtBRL(o.exposicao_maxima) : null],

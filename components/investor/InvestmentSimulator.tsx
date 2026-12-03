@@ -34,7 +34,7 @@ export function simular(aporte: number, n: NumerosDaVitrine) {
     const base = n.captacaoReal?.meta ?? exposicao;
     const participacaoPct = base > 0 ? (aporte / base) * 100 : 0;
     const retorno = exposicao > 0 ? aporte * (lucro / exposicao) : 0;
-    // Mesma proporção do lucro: a parte do aporte no VPL do projeto (VPL > 0 ⇔ TIR acima da TMA).
+    // Mesma proporção do lucro: a parte do aporte no VPL do incorporador, depois do financiamento (VPL > 0 ⇔ TIR acima da TMA).
     const acimaDaTma = n.tma != null && n.vpl != null && exposicao > 0 ? aporte * (n.vpl / exposicao) : null;
     return { participacaoPct, retorno, acimaDaTma };
 }
@@ -83,7 +83,7 @@ export const InvestmentSimulator: React.FC<{
                         {r.acimaDaTma == null ? '—' : fmtBRL(Math.abs(r.acimaDaTma))}
                     </dd>
                     <p className="text-xs text-slate-500 mt-1">
-                        A valor presente{numeros.tir_pct != null ? ` · TIR do projeto ${fmtPct(Math.round(numeros.tir_pct * 10) / 10)} a.a.` : ''}
+                        A valor presente{numeros.tir_pct != null ? ` · TIR ${fmtPct(Math.round(numeros.tir_pct * 10) / 10)} a.a.` : ''}
                     </p>
                 </div>
             </dl>

@@ -77,10 +77,14 @@ const ImovibInputRow: React.FC<ImovibInputRowProps> = ({ label, desc, value, onC
                         const n = parseFloat(texto) || 0;
                         setTexto(String(n));
                         onChange?.(n);
-                        // `false` = o pai recusou o valor (ex.: alíquota negativa): o campo volta.
-                        if (n !== valorAoFocar.current && onCommit(n) === false) {
-                            setTexto(String(valorAoFocar.current));
-                            onChange?.(valorAoFocar.current);
+                        // `false` = o pai recusou o valor (ex.: alíquota negativa): o campo volta. Também quando a
+                        // gravação é assíncrona e falha (Promise de `false` — aba Fórmulas; auditoria de 03/12/2026).
+                        if (n !== valorAoFocar.current) {
+                            const anterior = valorAoFocar.current;
+                            const volta = () => { setTexto(String(anterior)); onChange?.(anterior); };
+                            const r = onCommit(n);
+                            if (r === false) volta();
+                            else if (r instanceof Promise) void r.then(ok => { if (ok === false) volta(); }, () => volta());
                         }
                     }}
                     step={step}

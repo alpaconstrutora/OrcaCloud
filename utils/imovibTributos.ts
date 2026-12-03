@@ -49,6 +49,8 @@ export function impostoPorMes(
     custoPorMes: number[],
     h: HipotesesTributarias,
     deducoesPorMes: number[] = [],
+    /** Juros do mês (lucro real): abatem o IRPJ/CSLL — despesa financeira, RIR/2018 art. 311 —, sem crédito de PIS/Cofins. */
+    despesaFinanceiraPorMes: number[] = [],
 ): number[] {
     const n = receitaPorMes.length;
     const pct = (x: number) => x / 100;
@@ -70,7 +72,7 @@ export function impostoPorMes(
     for (let ini = 0; ini < n; ini += 12) {
         const fim = Math.min(n, ini + 12) - 1;
         let lucro = 0;
-        for (let i = ini; i <= fim; i++) lucro += (receitaPorMes[i] ?? 0) - (custoPorMes[i] ?? 0) - (deducoesPorMes[i] ?? 0) - imposto[i];
+        for (let i = ini; i <= fim; i++) lucro += (receitaPorMes[i] ?? 0) - (custoPorMes[i] ?? 0) - (deducoesPorMes[i] ?? 0) - (despesaFinanceiraPorMes[i] ?? 0) - imposto[i];
         if (lucro <= 0) { prejuizo -= lucro; continue; }
         const compensado = Math.min(prejuizo, lucro);
         prejuizo -= compensado;

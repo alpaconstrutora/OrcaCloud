@@ -113,7 +113,7 @@ export interface InvestorOpportunity {
     /** `snapshot.calculo.investidor.indicadores` da versão escolhida (null sem versão). */
     indicadores_da_versao?: Partial<IndicadoresDoPainel> | null;
     /** `results` da versão escolhida: prazo e custos do momento do congelamento. */
-    resultados_da_versao?: Partial<Pick<ResultadosDaVersao, 'duracao' | 'custoObra' | 'terreno'>> | null;
+    resultados_da_versao?: Partial<Pick<ResultadosDaVersao, 'duracao' | 'custoObra' | 'terreno' | 'custoTotal'>> | null;
     /** Do empreendimento ligado ao estudo (o mais antigo da mesma organização). */
     local?: LocalDaOportunidade | null;
     /** Imagens do empreendimento (decorado, plantas, vistas) — Fase 3: a galeria própria saiu. */
@@ -222,7 +222,7 @@ const daLinha = (row: LinhaDaOportunidade): InvestorOpportunity => {
     return {
         ...o,
         indicadores_da_versao: versao_publicada?.indicadores ?? null,
-        resultados_da_versao: r ? { duracao: r.duracao, custoObra: r.custoObra, terreno: r.terreno } : null,
+        resultados_da_versao: r ? { duracao: r.duracao, custoObra: r.custoObra, terreno: r.terreno, custoTotal: r.custoTotal } : null,
         captacao: {
             fontes_de_investidor: fontes.length ? fontes.reduce((a, f) => a + (Number(f.amount) || 0), 0) : null,
             exposicao_maxima: versao_publicada?.indicadores?.exposicaoMaxima ?? null,

@@ -40,7 +40,7 @@ const PrevistoRealizado: React.FC<{ op: OportunidadeNaVitrine; ler: () => Promis
     if (erro) return <p role="alert" className="text-sm text-[#5F6573]">{erro}</p>;
     if (!dados) return <p className="text-sm text-[#5F6573]">Esta oportunidade ainda não tem empreendimento vinculado para acompanhar.</p>;
 
-    const linhas = linhasDoAcompanhamento({ vgv: op.vgv, custo_total: op.custo_total }, dados);
+    const linhas = linhasDoAcompanhamento({ vgv: op.vgv, custo_total: op.custo_total, custo_so_obra_e_terreno: op.custo_so_obra_e_terreno }, dados);
     return (
         <div className="space-y-3">
             {/* Item 16 do plano 2026-11-28: dizer de quando são os números (último mês com lançamento conciliado). */}

@@ -1,4 +1,4 @@
-import { calcularTirMensal } from './imovibMotor';
+import { tirDoFluxo } from './imovibMotor';
 import type { ImovibMathResult, LinhasDoMes } from './imovibMotor';
 
 /**
@@ -117,7 +117,7 @@ export function montarVisaoDoFluxo(r: ImovibMathResult, o: OpcoesDaVisao): Visao
     const linhasComValor = (mensal[0] ? (Object.keys(mensal[0].linhas) as (keyof LinhasDoMes)[]) : [])
         .filter(l => mensal.some(m => Math.abs(m.linhas[l]) > 0.005));
 
-    const tir = calcularTirMensal(mensal.map(m => m.net)).taxa;
+    const tir = tirDoFluxo(mensal.map(m => m.net)).taxa;
     let acumulado = 0;
     let exposicaoMaxima = 0;
     for (const m of mensal) { acumulado += m.net; if (acumulado < exposicaoMaxima) exposicaoMaxima = acumulado; }

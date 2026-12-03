@@ -19,7 +19,7 @@
  * Puro. Testes: __tests__/imovibModelosDeAquisicao.test.ts.
  */
 import type { ImovibStudy, ImovibParcelaDoTerreno } from '../types';
-import { computeImovibMath, calcularTirMensal, type ImovibMathResult } from './imovibMotor';
+import { computeImovibMath, tirDoFluxo, type ImovibMathResult } from './imovibMotor';
 import { calcularIndicadores } from './imovibIndicadores';
 import { IMOVIB_DEFAULTS } from '../constants/imovibDefaults';
 
@@ -165,7 +165,7 @@ export function resultadoDoModelo(study: ImovibStudy, m: ModeloDeAquisicao, base
         };
     }
     const { fluxo, parteDoProprietario } = fluxoNaSociedade(r.monthlyFlows.map(f => f.net), n(m.premises_json?.participacao_pct));
-    const mensal = calcularTirMensal(fluxo).taxa;
+    const mensal = tirDoFluxo(fluxo).taxa;
     return {
         premissas,
         vpl: vplMensal(Math.pow(1 + tma / 100, 1 / 12) - 1, fluxo),

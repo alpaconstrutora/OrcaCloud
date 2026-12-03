@@ -100,7 +100,7 @@ function folhasNaFachada(
   elevacaoDoNivelMm: number,
 ): Pick<AberturaElevacao, 'folhas' | 'bandeira'> {
   const c = o.configuracao;
-  if (!c || (o.kind !== 'door' && o.kind !== 'window')) return {};
+  if (!c || o.kind === 'passage') return {};
   const origem = o.hingeAtStart ? o.offsetMm : o.offsetMm + o.widthMm;
   const sentido = o.hingeAtStart ? 1 : -1;
   const u = (s: number) => projU({ x: a.x + eixo.x * (origem + sentido * s), y: a.y + eixo.y * (origem + sentido * s) } as Point);

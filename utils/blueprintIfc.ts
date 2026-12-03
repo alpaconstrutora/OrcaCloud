@@ -381,6 +381,8 @@ export function uidDeIfcGuid(guid: string): string | null {
  * abre; o eixo não gira, e "esquerda" é a ponta para onde a folha recolhe.
  */
 export function operacaoIfcDaAbertura(o: Opening): string {
+  // A de correr de duas folhas (0.110.0): 2+ folhas de CORRER = as duas correm — porta dupla de correr.
+  if (o.kind === 'sliding' && (o.configuracao?.folhas.filter((f) => f.mecanismo === 'CORRER').length ?? 0) >= 2) return '.DOUBLE_DOOR_SLIDING.';
   if (o.kind === 'sliding') return o.hingeAtStart ? '.SLIDING_TO_LEFT.' : '.SLIDING_TO_RIGHT.';
   return o.hingeAtStart !== o.swingReversed ? '.SINGLE_SWING_LEFT.' : '.SINGLE_SWING_RIGHT.';
 }

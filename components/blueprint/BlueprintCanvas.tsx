@@ -4618,9 +4618,10 @@ export default function BlueprintCanvas({
       if (larguraTela < 4) continue;
 
       // 3. simbolo
-      if (o.configuracao && (o.kind === 'door' || o.kind === 'window')) {
+      if (o.configuracao && o.kind !== 'passage') {
         // ESQUADRIA CONFIGURÁVEL (F8, 0.98.0): as folhas declaradas — a mesma geometria do PDF e do
-        // DXF (`simboloDasFolhas`). Sem configuração, os ramos abaixo, como sempre.
+        // DXF (`simboloDasFolhas`); desde 0.110.0 também a porta de correr de folhas. Sem configuração,
+        // os ramos abaixo, como sempre (a de deslizar e a embutida ficam no ramo da `sliding`).
         for (const sg of simboloDasFolhas(o, w, offsetMm)) {
           const p = paraTela(sg.a as Point);
           const q = paraTela(sg.b as Point);

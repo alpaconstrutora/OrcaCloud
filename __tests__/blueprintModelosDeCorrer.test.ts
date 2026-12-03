@@ -1,6 +1,10 @@
 import { describe, expect, it } from 'vitest';
+import { comandosDoModeloDeCorrer, pecas3dDasFolhas, simboloDasFolhas } from '../utils/blueprintFolhas';
+import { projetarElevacao } from '../utils/blueprintElevation';
+import { operacaoIfcDaAbertura } from '../utils/blueprintIfc';
 import {
   KernelError,
+  applyBatch,
   applyCommand,
   assinaturaDaEsquadria,
   canonicalPayload,
@@ -105,5 +109,67 @@ describe('modelos de porta de correr · quadro e desenho antigo', () => {
     const o = JSON.parse(canonicalPayload(m)).openings[0];
     expect('configuracao' in o).toBe(false);
     expect(nomeDaAbertura(m.openings[0])).toBe('Porta de deslizar');
+  });
+});
+
+describe('modelos de porta de correr · saídas', () => {
+  const correr = () => abertura(comParede(), { configuracao: DUAS });
+
+  it('símbolo da de correr: duas folhas em trilhos alternados, passando da divisão', () => {
+    const m = correr();
+    // As folhas correm ao longo da parede (y constante); o traço que atravessa o eixo é o montante entre elas.
+    const todos = simboloDasFolhas(m.openings[0], m.walls[0]);
+    const segs = todos.filter((s) => Math.abs(s.a.y - s.b.y) < 1);
+    expect(segs).toHaveLength(2);
+    expect(todos).toHaveLength(3);
+    // Trilhos a ±0,3 da meia espessura (150/2 × 0,3 = 22,5 mm), um de cada lado do eixo.
+    const ys = segs.map((s) => s.a.y).sort((a, b) => a - b);
+    expect(ys[0]).toBeCloseTo(-22.5);
+    expect(ys[1]).toBeCloseTo(22.5);
+    const xs = segs.map((s) => [Math.min(s.a.x, s.b.x), Math.max(s.a.x, s.b.x)]);
+    expect(xs.some(([, b]) => b > 1800)).toBe(true);
+    expect(xs.some(([a]) => a < 1800)).toBe(true);
+  });
+
+  it('deslizar e embutida não têm símbolo de folhas', () => {
+    for (const extra of [{}, { embutida: true }]) {
+      const m = abertura(comParede(), extra);
+      expect(simboloDasFolhas(m.openings[0], m.walls[0])).toEqual([]);
+    }
+  });
+
+  it('3D da de correr: as duas folhas opacas', () => {
+    const m = correr();
+    expect(pecas3dDasFolhas(m.openings[0], m.walls[0]).filter((p) => p.material === 'FOLHA')).toHaveLength(2);
+  });
+
+  it('fachada da de correr leva as duas folhas', () => {
+    const [a] = projetarElevacao(correr(), { direcao: 'FRENTE' }).aberturas;
+    expect(a.folhas).toHaveLength(2);
+  });
+
+  it('IFC: duas folhas de correr = DOUBLE_DOOR_SLIDING; fixa + correr e deslizar seguem SLIDING_TO_*', () => {
+    expect(operacaoIfcDaAbertura(correr().openings[0])).toBe('.DOUBLE_DOOR_SLIDING.');
+    expect(operacaoIfcDaAbertura(abertura(comParede(), { configuracao: FIXA_E_CORRER }).openings[0])).toMatch(/^\.SLIDING_TO_(LEFT|RIGHT)\.$/);
+    expect(operacaoIfcDaAbertura(abertura(comParede()).openings[0])).toMatch(/^\.SLIDING_TO_(LEFT|RIGHT)\.$/);
+  });
+
+  it('trocar o modelo: os comandos levam a cada um dos três', () => {
+    const aplicar = (m: BlueprintModel, modelo: 'correr' | 'deslizar' | 'embutida') => applyBatch(m, comandosDoModeloDeCorrer(m.openings[0], modelo)).model;
+    const deslizar = abertura(comParede());
+    const virouCorrer = aplicar(deslizar, 'correr');
+    expect(virouCorrer.openings[0].configuracao?.folhas.map((f) => f.mecanismo)).toEqual(['CORRER', 'CORRER']);
+    const virouEmbutida = aplicar(virouCorrer, 'embutida');
+    expect(virouEmbutida.openings[0].embutida).toBe(true);
+    expect(virouEmbutida.openings[0].configuracao).toBeUndefined();
+    const virouDeslizar = aplicar(virouEmbutida, 'deslizar');
+    expect(virouDeslizar.openings[0].embutida).toBe(false);
+    expect(virouDeslizar.openings[0].configuracao).toBeUndefined();
+    // De correr com folha fixa: trocar para "de correr" de novo mantém as folhas dela.
+    const fixa = abertura(comParede(), { configuracao: FIXA_E_CORRER });
+    expect(aplicar(fixa, 'correr').openings[0].configuracao?.folhas.map((f) => f.mecanismo)).toEqual(['FIXA', 'CORRER']);
+    // Uma porta de abrir que vira "de deslizar" vira sliding.
+    const porta = applyCommand(comParede(), { type: 'AddOpening', wallId: comParede().walls[0].id, kind: 'door', offsetMm: 1000, widthMm: 900, heightMm: 2100, sillMm: 0 } as Command).model;
+    expect(aplicar(porta, 'deslizar').openings[0].kind).toBe('sliding');
   });
 });

@@ -29,8 +29,8 @@
  * A bandeira fica acima do plano de corte e não aparece na planta (como no
  * papel); aparece no 3D e no quadro de esquadrias.
  */
-import { MAX_FOLHAS_DA_ESQUADRIA, MIN_ALTURA_DA_BANDEIRA_MM, MIN_ALTURA_SOB_A_BANDEIRA_MM, MIN_LARGURA_DA_FOLHA_PCT, folhasIguais } from './blueprintKernel';
-import type { BandeiraDaEsquadria, ConfiguracaoDaEsquadria, FolhaDaEsquadria, Opening, Point, Wall } from './blueprintKernel';
+import { MAX_FOLHAS_DA_ESQUADRIA, MIN_ALTURA_DA_BANDEIRA_MM, MIN_ALTURA_SOB_A_BANDEIRA_MM, MIN_LARGURA_DA_FOLHA_PCT, folhasIguais, modeloDeCorrer } from './blueprintKernel';
+import type { BandeiraDaEsquadria, Command, ConfiguracaoDaEsquadria, FolhaDaEsquadria, ModeloDeCorrer, Opening, Point, Wall } from './blueprintKernel';
 
 export interface SegmentoDaFolha {
   a: { x: number; y: number };
@@ -73,7 +73,8 @@ function referencial(w: ParedeDaAbertura, o: AberturaComFolhas, offsetMm: number
 /** O SÍMBOLO de planta das folhas, em segmentos no mm do modelo. `[]` sem configuração. */
 export function simboloDasFolhas(o: AberturaComFolhas, w: ParedeDaAbertura, offsetMm = o.offsetMm): SegmentoDaFolha[] {
   const c = o.configuracao;
-  if (!c || (o.kind !== 'door' && o.kind !== 'window')) return [];
+  // Porta, janela e — desde 0.110.0 — a porta de correr de folhas (as duas no vão, em trilhos).
+  if (!c || o.kind === 'passage') return [];
   const r = referencial(w, o, offsetMm);
   if (!r) return [];
   const { P, lado, meia } = r;
@@ -176,7 +177,7 @@ export const MEDIDAS_DO_CAIXILHO = { perfilMm: 50, montanteMm: 40, travessaMm: 7
  */
 export function pecas3dDasFolhas(o: AberturaComFolhas, w: ParedeDaAbertura): PecaDaEsquadria3D[] {
   const c = o.configuracao;
-  if (!c || (o.kind !== 'door' && o.kind !== 'window')) return [];
+  if (!c || o.kind === 'passage') return [];
   const r = referencial(w, o, o.offsetMm);
   if (!r) return [];
   const { P, giro } = r;
@@ -219,11 +220,28 @@ export function pecas3dDasFolhas(o: AberturaComFolhas, w: ParedeDaAbertura): Pec
 
 // ─── EDIÇÃO (o painel só chama isto) ─────────────────────────────────────────
 
-/** A configuração com que "Configurar folhas" começa: porta de 1 folha de abrir; janela de 2 de correr. */
+/** A configuração com que "Configurar folhas" começa: porta de 1 folha de abrir; janela e porta de correr de 2 de correr. */
 export function configuracaoPadrao(kind: Opening['kind']): ConfiguracaoDaEsquadria | null {
   if (kind === 'door') return { folhas: folhasIguais(1, 'ABRIR') };
-  if (kind === 'window') return { folhas: folhasIguais(2, 'CORRER') };
+  if (kind === 'window' || kind === 'sliding') return { folhas: folhasIguais(2, 'CORRER') };
   return null;
+}
+
+/**
+ * TROCAR O MODELO da porta de correr (0.110.0) — a barra e o painel rodam isto num lote só (um Ctrl+Z).
+ * De correr: as folhas que ela já tem, ou 2 de correr; de deslizar: sem folhas, por fora; embutida: no
+ * bolso (o `SetOpeningKind` com `embutida` já tira as folhas). A abertura pode vir de outro tipo.
+ */
+export function comandosDoModeloDeCorrer(
+  o: Pick<Opening, 'id' | 'kind' | 'embutida'> & { configuracao?: ConfiguracaoDaEsquadria },
+  modelo: ModeloDeCorrer,
+): Command[] {
+  const comandos: Command[] = [{ type: 'SetOpeningKind', openingId: o.id, kind: 'sliding', embutida: modelo === 'embutida' }];
+  const jaEDeCorrer = o.kind === 'sliding' && modeloDeCorrer(o) === 'correr';
+  if (modelo === 'correr' && !jaEDeCorrer) comandos.push({ type: 'SetOpeningConfiguracao', openingId: o.id, configuracao: configuracaoPadrao('sliding') });
+  // Da janela de correr para a de deslizar, as folhas que couberam no SetOpeningKind têm de sair.
+  if (modelo === 'deslizar' && o.configuracao) comandos.push({ type: 'SetOpeningConfiguracao', openingId: o.id, configuracao: null });
+  return comandos;
 }
 
 /**

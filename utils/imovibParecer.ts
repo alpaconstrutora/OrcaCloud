@@ -8,7 +8,7 @@
  * Testes: __tests__/imovibParecer.test.ts.
  */
 import type { ImovibStudy } from '../types';
-import type { ImovibMathResult } from './imovibMotor';
+import { fluxoSemTirAtinge, type ImovibMathResult } from './imovibMotor';
 import type { IndicadoresDoEstudo } from './imovibIndicadores';
 import { IMOVIB_DEFAULTS } from '../constants/imovibDefaults';
 
@@ -35,17 +35,12 @@ const compara = (valor: number | null, minimo: number | null, ok: (v: number, m:
     valor == null || minimo == null ? null : ok(valor, minimo);
 
 /**
- * Sem TIR, o fluxo de um lado só ainda diz algo: só saída de caixa nunca recupera
- * (não atende); só entrada é retorno sem capital (atende). Fluxo misto sem TIR
- * calculável continua "sem como avaliar" (pendência da Fase 10).
+ * Sem TIR, o VPL à taxa mínima ainda responde: sem raiz, ele tem o mesmo sinal a
+ * qualquer taxa (só saída nunca recupera; sem exposição é retorno sem capital; fluxo
+ * misto sem raiz também — antes ficava "sem como avaliar"). Auditoria de 03/12/2026.
  */
-const tirDeUmLadoSo = (r: ImovibMathResult): boolean | null => {
-    const net = r.monthlyFlows.map(f => f.net);
-    if (net.length === 0) return null;
-    if (net.every(v => v <= 0) && net.some(v => v < 0)) return false;
-    if (net.every(v => v >= 0) && net.some(v => v > 0)) return true;
-    return null;
-};
+const tirDeUmLadoSo = (r: ImovibMathResult, minimoTir: number): boolean | null =>
+    fluxoSemTirAtinge(r.monthlyFlows.map(f => f.net), minimoTir);
 
 export function criteriosDoParecer(study: ImovibStudy, r: ImovibMathResult, ind: IndicadoresDoEstudo): CriterioDoParecer[] {
     const tma = study.discount_rate ?? IMOVIB_DEFAULTS.discount_rate;
@@ -54,9 +49,11 @@ export function criteriosDoParecer(study: ImovibStudy, r: ImovibMathResult, ind:
     const margem = ind.margemLiquidaSobreVgv == null ? null : ind.margemLiquidaSobreVgv * 100;
     const minimoMargem = study.hurdle_margin_percent ?? IMOVIB_DEFAULTS.hurdle_margin_percent;
     const exposicao = Math.max(0, -r.maxExposure);
-    const limiteExposicao = study.hurdle_max_exposure ?? null;
+    // O Resumo mostrava a exposição negativa, e quem digitava o limite assim reprovava
+    // sempre (o "Calcular pelo alvo" já usava o módulo). Auditoria de 03/12/2026.
+    const limiteExposicao = study.hurdle_max_exposure == null ? null : Math.abs(study.hurdle_max_exposure);
     return [
-        { id: 'tir_acima_da_tma', rotulo: 'TIR acima da TMA', valor: tir, minimo: minimoTir, unidade: '% a.a.', atende: tir != null ? tir >= minimoTir : tirDeUmLadoSo(r) },
+        { id: 'tir_acima_da_tma', rotulo: 'TIR acima da TMA', valor: tir, minimo: minimoTir, unidade: '% a.a.', atende: tir != null ? tir >= minimoTir : tirDeUmLadoSo(r, minimoTir) },
         { id: 'margem_minima', rotulo: 'Margem líquida sobre o VGV', valor: margem, minimo: minimoMargem, unidade: '%', atende: compara(margem, minimoMargem, (v, m) => v >= m) },
         { id: 'exposicao_maxima', rotulo: 'Exposição máxima de caixa', valor: exposicao, minimo: limiteExposicao, unidade: 'R$', atende: compara(exposicao, limiteExposicao, (v, m) => v <= m) },
         { id: 'vpl_positivo', rotulo: 'VPL positivo', valor: finito(r.vpl), minimo: 0, unidade: 'R$', atende: compara(finito(r.vpl), 0, (v) => v > 0) },

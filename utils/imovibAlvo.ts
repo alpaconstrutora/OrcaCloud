@@ -134,7 +134,10 @@ export function aplicarFinanciamento(study: ImovibStudy, delta: number): { study
 
 const ALAVANCAS: Record<Alavanca, DefinicaoDaAlavanca> = {
     preco: { inteira: false, faixa: () => F.preco, aplicar: pela('preco'), onde: { aba: 'receitas', subAba: 'preco' }, unidade: '%' },
-    custo_obra: { inteira: false, faixa: () => F.custo_obra, aplicar: pela('custo_obra'), onde: { aba: 'capex', subAba: 'obra' }, unidade: '%' },
+    custo_obra: {
+        inteira: false, faixa: () => F.custo_obra,
+        // Só o custo/m² (o que se edita em Orçamento › Obra), não as rubricas fixas de base obra.
+        aplicar: (s, d) => { const x = aplicarVariacao(s, 'custo_obra', d); return { study: x.study, options: { ...x.options, costDeltaSemRubricasFixas: true } }; }, onde: { aba: 'capex', subAba: 'obra' }, unidade: '%' },
     terreno: { inteira: false, faixa: () => F.terreno, aplicar: pela('terreno'), onde: { aba: 'premises', subAba: 'terreno' }, unidade: '%' },
     velocidade_vendas: {
         inteira: true, aplicar: pela('velocidade_vendas'), onde: { aba: 'premises', subAba: 'cronograma' }, unidade: 'meses',

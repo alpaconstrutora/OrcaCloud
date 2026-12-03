@@ -1,5 +1,5 @@
 import type { ImovibStudy } from '../types';
-import { computeImovibMath, ImovibMathOptions } from './imovibMotor';
+import { computeImovibMath, fluxoSemTirAtinge, ImovibMathOptions } from './imovibMotor';
 
 /**
  * Pontos de equilíbrio do estudo, achados rodando o motor de novo sobre cópias
@@ -73,10 +73,10 @@ export function terrenoMaximo(study: ImovibStudy, alvo: AlvoDoTerreno): PontoDeE
             case 'margem': return r.monthlyFlows.reduce((a, f) => a + f.net, 0) / r.vgvTotal - alvo.pct / 100;
             case 'tir': {
                 if (Number.isFinite(r.annualIrr)) return r.annualIrr - alvo.pctAnual;
-                // Sem TIR porque o caixa nunca fica negativo = retorno sem capital: acima de
-                // qualquer alvo (antes virava −∞ e a busca desistia com "sem raiz").
-                const net = r.monthlyFlows.map(f => f.net);
-                return net.some(v => v > 0) && net.every(v => v >= 0) ? Infinity : -Infinity;
+                // Sem TIR (sem exposição, ou VPL de um sinal só a qualquer taxa): o VPL à
+                // taxa do alvo diz de que lado está (antes, fluxo misto virava −∞ e a busca
+                // desistia com "sem raiz" — auditoria de 03/12/2026).
+                return fluxoSemTirAtinge(r.monthlyFlows.map(f => f.net), alvo.pctAnual) === true ? Infinity : -Infinity;
             }
         }
     };

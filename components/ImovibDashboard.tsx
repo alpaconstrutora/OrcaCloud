@@ -202,7 +202,7 @@ const ImovibDashboard: React.FC<ImovibDashboardProps> = ({ onNewStudy, onViewStu
                 case 'irr': return num(ra.m.annualIrr, rb.m.annualIrr);
                 case 'margin': return num(ra.margin, rb.margin);
                 case 'roi': return num(ra.ind.margemSobreCusto ?? NaN, rb.ind.margemSobreCusto ?? NaN);
-                case 'exposure': return num(ra.m.maxExposure, rb.m.maxExposure);
+                case 'exposure': return num(-ra.m.maxExposure, -rb.m.maxExposure);
                 // "Sem exposição" (caixa nunca negativo) ordena antes do Mês 1; "—" (nunca recupera) por último.
                 case 'payback': return num(ra.ind.semExposicao ? 0 : ra.ind.paybackSimplesMes ?? NaN, rb.ind.semExposicao ? 0 : rb.ind.paybackSimplesMes ?? NaN);
                 case 'multiple': return num(ra.ind.multiploDoCapital ?? NaN, rb.ind.multiploDoCapital ?? NaN);
@@ -463,7 +463,7 @@ const ImovibDashboard: React.FC<ImovibDashboardProps> = ({ onNewStudy, onViewStu
                                         )}
                                         {visible.includes('exposure') && (
                                             <td className="px-6 py-2.5 border-r border-gray-100 last:border-r-0 text-right text-sm font-medium text-gray-800">
-                                                {formatMoney(m.maxExposure)}
+                                                {formatMoney(Math.abs(m.maxExposure))}
                                             </td>
                                         )}
                                         {visible.includes('payback') && (

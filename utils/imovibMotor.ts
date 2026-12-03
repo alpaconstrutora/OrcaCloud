@@ -88,6 +88,12 @@ export interface ImovibMathOptions {
     vgvDelta?: number; // percentage (-10 to 10)
     costDelta?: number; // percentage (-10 to 10)
     /**
+     * O `costDelta` NÃO escala as rubricas em R$ de base obra — só o que se edita em
+     * Orçamento › Obra (custo/m²). O "Calcular pelo alvo" manda a pessoa para lá: escalando
+     * também as rubricas, quem seguia a sugestão ficava abaixo do alvo (auditoria de 03/12/2026).
+     */
+    costDeltaSemRubricasFixas?: boolean;
+    /**
      * Não calcula as TIRs (ficam NaN, sem o aviso `tir_multipla`). Para as buscas que
      * rodam o motor dezenas de vezes e só olham VPL, lucro ou margem (pontos de
      * equilíbrio): a varredura da TIR é o grosso do tempo de cada chamada.
@@ -249,6 +255,49 @@ export interface ImovibMathResult {
 const calculateNPV = (rate: number, cashFlows: number[]): number => {
     return cashFlows.reduce((acc, val, i) => acc + val / Math.pow(1 + rate, i), 0);
 };
+
+/** VPL do fluxo a uma taxa em % a.a. (mesma convenção do VPL do motor: o 1º mês não é descontado). */
+export const vplATaxaAnual = (net: number[], taxaAnualPct: number): number =>
+    calculateNPV(Math.pow(1 + taxaAnualPct / 100, 1 / 12) - 1, net);
+
+/**
+ * Sem exposição: há caixa e o acumulado nunca fica negativo — nenhum capital chegou a
+ * ser aplicado. A mesma regra de `semExposicao` dos indicadores.
+ */
+export function fluxoSemExposicao(net: number[]): boolean {
+    if (!net.some(v => v !== 0)) return false;
+    let acumulado = 0;
+    return net.every(v => (acumulado += v) >= 0);
+}
+
+/**
+ * Fluxo SEM TIR: bate a taxa (% a.a.)? Sem raiz, o VPL tem o mesmo sinal a qualquer
+ * taxa; sem exposição, é ≥ 0 a qualquer taxa positiva. Então o VPL à própria taxa
+ * responde — e não "sem como avaliar" nem "pior caso" (auditoria de 03/12/2026: o
+ * equilíbrio desistia com "sem raiz" e o parecer ficava sem resposta). null = fluxo vazio.
+ */
+export function fluxoSemTirAtinge(net: number[], taxaAnualPct: number): boolean | null {
+    if (!net.some(v => v !== 0)) return null;
+    const v = vplATaxaAnual(net, taxaAnualPct);
+    return v > 0 ? true : v < 0 ? false : null;
+}
+
+/** Por que o fluxo não tem TIR — o texto que a tela mostra no lugar do número. */
+export function motivoSemTir(net: number[]): string {
+    if (!net.some(v => v !== 0)) return 'Sem TIR: não há caixa';
+    if (!net.some(v => v > 0)) return 'Sem TIR: o caixa só sai';
+    if (fluxoSemExposicao(net)) return 'Sem TIR: o caixa acumulado nunca fica negativo — não há capital aplicado';
+    return vplATaxaAnual(net, 0) > 0 ? 'Sem TIR: o VPL é positivo a qualquer taxa' : 'Sem TIR: o VPL é negativo a qualquer taxa';
+}
+
+/**
+ * TIR mensal de um fluxo do estudo. Sem exposição não há TIR: o fluxo "recebe antes e
+ * paga depois" (sinal das vendas antes da obra, terreno por permuta) tem raiz, mas ela é
+ * o custo de um empréstimo, não retorno — saía −20% a.a. num estudo com VPL de
+ * R$ 14 mi, e o Monte Carlo dizia "100% abaixo da TMA" (auditoria de 03/12/2026).
+ */
+export const tirDoFluxo = (net: number[]): { taxa: number; raizes: number } =>
+    fluxoSemExposicao(net) ? { taxa: NaN, raizes: 0 } : calcularTirMensal(net);
 
 /**
  * O mesmo VPL com o fator de desconto acumulado mês a mês, sem potência por
@@ -456,7 +505,8 @@ interface Premissas {
     deducaoReceitaPct: number;
     /** `deducaoReceitaPct` aberto nas três linhas de dedução (a soma é ele). */
     deducaoPct: { impostos: number; comercial: number; outras: number };
-    costDeltaMultiplier: number;
+    /** Fator do `costDelta` sobre as rubricas em R$ de base obra. */
+    multRubricasFixasDeObra: number;
     vgvTotal: number;
     /** VGV depois das permutas: a base das vendas e da exigência de vendas do financiamento. */
     vgvVendavel: number;
@@ -704,6 +754,7 @@ function montarPremissas(study: ImovibStudy, options?: ImovibMathOptions): Premi
     // Apply Sensitivity Deltas
     const vgvDeltaMultiplier = 1 + (options?.vgvDelta || 0) / 100;
     const costDeltaMultiplier = 1 + (options?.costDelta || 0) / 100;
+    const multRubricasFixasDeObra = options?.costDeltaSemRubricasFixas ? 1 : costDeltaMultiplier;
 
     const vgvTotal = baseVgvTotal * vgvDeltaMultiplier;
 
@@ -755,10 +806,18 @@ function montarPremissas(study: ImovibStudy, options?: ImovibMathOptions): Premi
         const v = Number(item.value) || 0;
         const pct = item.value_type === 'percent';
         const base = baseDaRubrica(item);
+        // Com regime, TODA rubrica da categoria 7 fica fora — em %, em R$ ou com momento.
+        // Só a em % saía; a em R$ (toda rubrica nova nasce assim) somava ao imposto do
+        // regime e o contava em dobro (auditoria de 03/12/2026).
+        if (pePeloRegime && (item.category || '').startsWith('7.')) {
+            rubricasForaPeloRegime.add(item.id);
+            if (v !== 0) impostosForaDoCalculo.push(`${item.name} (${pct ? `${v.toLocaleString('pt-BR')}%` : fmtBRL(v)})`);
+            return;
+        }
         // % do VGV é dedução sobre a receita de cada mês: o momento não se aplica.
         if (item.timing && !(base === 'vgv' && pct)) {
             const valor = base === 'terreno' ? (pct ? landCost * v / 100 : v)
-                : base === 'obra' ? (pct ? constCostTotal * v / 100 : v * costDeltaMultiplier)
+                : base === 'obra' ? (pct ? constCostTotal * v / 100 : v * multRubricasFixasDeObra)
                     : v;
             // Valor 0 (o botão de pós-obra cria assim) não entra no calendário nem estende o fluxo.
             if (valor !== 0) rubricasComMomento.push({ id: item.id, nome: item.name, base, valor, timing: item.timing, meses: item.timing_months ?? null });
@@ -769,16 +828,11 @@ function montarPremissas(study: ImovibStudy, options?: ImovibMathOptions): Premi
                 rubricaTerreno += pct ? landCost * v / 100 : v;
                 break;
             case 'obra':
-                rubricaObra += pct ? constCostTotal * v / 100 : v * costDeltaMultiplier;
+                rubricaObra += pct ? constCostTotal * v / 100 : v * multRubricasFixasDeObra;
                 break;
             case 'vgv':
                 if (pct) {
                     const cat = item.category || '';
-                    if (pePeloRegime && cat.startsWith('7.')) {
-                        rubricasForaPeloRegime.add(item.id);
-                        if (v !== 0) impostosForaDoCalculo.push(`${item.name} (${v.toLocaleString('pt-BR')}%)`);
-                        break;
-                    }
                     rubricaVgvPct += v / 100;
                     const linha = cat.startsWith('7.') ? 'impostos' : cat.startsWith('5.') ? 'comercial' : 'outras';
                     rubricaPct[linha] += v / 100;
@@ -1146,7 +1200,7 @@ function montarPremissas(study: ImovibStudy, options?: ImovibMathOptions): Premi
         rubricaVgvFixo,
         deducaoReceitaPct,
         deducaoPct,
-        costDeltaMultiplier,
+        multRubricasFixasDeObra,
         vgvTotal,
         vgvVendavel,
         permutaDoEspelho,
@@ -1309,17 +1363,24 @@ function montarSeries(P: Premissas): Series {
         S.linhas.push(linhas);
     }
 
-    // Imposto pelo regime (item 6.2): sobre a receita bruta do mês; no lucro real,
-    // o crédito e o lucro usam o custo do mês (próprio + obra).
-    if (P.regimeTributario !== 'manual') {
-        const custo = S.custoProprio.map((c, i) => c + S.custoObra[i]);
-        const deducoes = S.linhas.map(l => -(l.comercial + l.outrasDeducoes + l.devolucaoDistrato));
-        impostoPorMes(P.regimeTributario, S.receitaBruta, custo, P.hipotesesTributarias, deducoes).forEach((imposto, i) => {
-            S.linhas[i].impostos = -imposto;
-            S.deducaoReceita[i] += imposto;
-        });
-    }
+    aplicarImpostoDoRegime(P, S);
     return S;
+}
+
+/**
+ * Imposto pelo regime (item 6.2): sobre a receita bruta do mês; no lucro real, o
+ * crédito e o lucro usam o custo do mês (próprio + obra) e o lucro também abate os
+ * juros (`jurosPorMes`). Chamada de novo troca o imposto anterior pelo novo.
+ */
+function aplicarImpostoDoRegime(P: Premissas, S: Series, jurosPorMes: number[] = []): void {
+    if (P.regimeTributario === 'manual') return;
+    const custo = S.custoProprio.map((c, i) => c + S.custoObra[i]);
+    const deducoes = S.linhas.map(l => -(l.comercial + l.outrasDeducoes + l.devolucaoDistrato));
+    impostoPorMes(P.regimeTributario, S.receitaBruta, custo, P.hipotesesTributarias, deducoes, jurosPorMes).forEach((imposto, i) => {
+        // `impostos` é ≤ 0: somar tira da dedução o imposto da chamada anterior.
+        S.deducaoReceita[i] += imposto + S.linhas[i].impostos;
+        S.linhas[i].impostos = -imposto;
+    });
 }
 
 const linhasZeradas = (): LinhasDoMes => ({
@@ -1352,16 +1413,31 @@ interface FluxoDoAcionista {
  */
 function aplicarFinanciamento(P: Premissas, S: Series): FluxoDoAcionista {
     const n = P.duration;
-    const netRevDoMes: number[] = [];
     const vendasAcumuladasPct: number[] = [];
     let vendido = 0;
     for (let i = 0; i < n; i++) {
-        netRevDoMes.push(S.receitaBruta[i] - S.deducaoReceita[i] + S.devolucao[i]);
         vendido += P.vendasPorMes[i] ?? 0;
         vendasAcumuladasPct.push(P.vgvVendavel > 0 ? (vendido / P.vgvVendavel) * 100 : 0);
     }
     const mesDaQuitacao = Math.min(n, P.horizonteDasReceitas) - 1;
-    const D = fluxoDaDivida(S.custoObra, netRevDoMes, S.linhas.map(l => l.receitaRepasse), vendasAcumuladasPct, P.financiamento, mesDaQuitacao);
+    const receitaLiquida = () => S.receitaBruta.map((r, i) => r - S.deducaoReceita[i] + S.devolucao[i]);
+    const divida = (netRev: number[]) =>
+        fluxoDaDivida(S.custoObra, netRev, S.linhas.map(l => l.receitaRepasse), vendasAcumuladasPct, P.financiamento, mesDaQuitacao);
+    let netRevDoMes = receitaLiquida();
+    let D = divida(netRevDoMes);
+    // Lucro real: os juros abatem o IRPJ/CSLL, mas só se conhecem depois da dívida — que
+    // amortiza com a receita líquida DO imposto. Recalcula até o imposto parar de mudar
+    // (2 passadas bastam: o efeito dos juros na amortização é de segunda ordem). Antes o
+    // imposto ignorava os juros (auditoria de 03/12/2026).
+    if (P.regimeTributario === 'real') {
+        for (let k = 0; k < 3 && D.juros.some(j => j > 0); k++) {
+            const antes = S.linhas.reduce((a, l) => a + l.impostos, 0);
+            aplicarImpostoDoRegime(P, S, D.juros);
+            netRevDoMes = receitaLiquida();
+            D = divida(netRevDoMes);
+            if (Math.abs(S.linhas.reduce((a, l) => a + l.impostos, 0) - antes) < 0.01) break;
+        }
+    }
     const fontes = P.study.funding_sources ?? [];
     const T = fontes.length ? fluxoDasFontes(fontes, mesDaQuitacao + 1, n) : null;
 
@@ -1452,7 +1528,7 @@ function aplicarFinanciamento(P: Premissas, S: Series): FluxoDoAcionista {
         const porVendas = D.naoLiberado - D.naoLiberadoPelaDefasagem;
         const motivos: string[] = [];
         if (porVendas > 0.005) motivos.push(`${fmtBRL(porVendas)} porque a venda acumulada não chega a ${Number(vendasMinimasPct.toFixed(2)).toLocaleString('pt-BR')}% do VGV vendável até o fim da obra${defasagemDaLiberacao > 0 ? ' e da defasagem' : ''}`);
-        if (D.naoLiberadoPelaDefasagem > 0.005) motivos.push(`${fmtBRL(D.naoLiberadoPelaDefasagem)} porque a defasagem de ${defasagemDaLiberacao} meses joga a liberação para depois do fim do estudo`);
+        if (D.naoLiberadoPelaDefasagem > 0.005) motivos.push(`${fmtBRL(D.naoLiberadoPelaDefasagem)} porque a defasagem de ${defasagemDaLiberacao} meses joga a liberação para depois do último mês de receitas, quando a dívida é quitada`);
         P.avisos.push({
             codigo: 'financiamento_nao_liberado',
             mensagem: `${fmtBRL(D.naoLiberado)} do financiamento à produção não são liberados: ${motivos.join('; ')}. Esse custo sai do capital próprio.`,
@@ -1512,13 +1588,18 @@ function calcularResultado(P: Premissas, S: Series, F: FluxoDoAcionista, semTir 
     // Valor de cada rubrica no cálculo — mesma regra de montarPremissas, item a item.
     const capexValorPorRubrica: Record<string, number> = {};
     const fatorVendas = P.salesDur > 0 ? S.somaInflacaoVendas / P.salesDur : 1;
+    // Rubrica de obra sem momento sai junto com a obra, com o índice de custo do mês: o
+    // valor exibido leva o mesmo fator (antes a tela mostrava sem índice e o fluxo pagava
+    // com — auditoria de 03/12/2026).
+    const desembolsoRubricasObra = -S.linhas.reduce((a, l) => a + l.rubricasObra, 0);
+    const fatorObra = P.rubricaObra !== 0 ? desembolsoRubricasObra / P.rubricaObra : 1;
     P.rubricas.forEach(item => {
         const v = Number(item.value) || 0;
         const pct = item.value_type === 'percent';
         let valor = 0;
         switch (baseDaRubrica(item)) {
             case 'terreno': valor = pct ? P.landCost * v / 100 : v; break;
-            case 'obra': valor = pct ? P.constCostTotal * v / 100 : v * P.costDeltaMultiplier; break;
+            case 'obra': valor = (pct ? P.constCostTotal * v / 100 : v * P.multRubricasFixasDeObra) * fatorObra; break;
             case 'vgv': valor = pct ? S.totalGrossRev * v / 100 : v * fatorVendas; break;
         }
         // Com momento próprio (item 5.5): o que saiu de fato, com o índice do mês.
@@ -1531,19 +1612,19 @@ function calcularResultado(P: Premissas, S: Series, F: FluxoDoAcionista, semTir 
     const vpl = calculateNPV(P.monthlyDiscount, F.net); // Using monthly discount rate
 
     // IRR is returned as a monthly rate. Convert to annual.
-    const tir = semTir ? { taxa: NaN, raizes: 0 } : calcularTirMensal(F.net);
+    const tir = semTir ? { taxa: NaN, raizes: 0 } : tirDoFluxo(F.net);
     const monthlyIrr = tir.taxa;
     let annualIrr = NaN;
     if (!isNaN(monthlyIrr) && isFinite(monthlyIrr)) {
         annualIrr = (Math.pow(1 + monthlyIrr, 12) - 1) * 100;
     }
     const vplProjeto = calculateNPV(P.monthlyDiscount, F.netProjeto);
-    const tirProjeto = semTir ? NaN : calcularTirMensal(F.netProjeto).taxa;
+    const tirProjeto = semTir ? NaN : tirDoFluxo(F.netProjeto).taxa;
     const annualIrrProjeto = Number.isFinite(tirProjeto) ? (Math.pow(1 + tirProjeto, 12) - 1) * 100 : NaN;
     if (tir.raizes > 1) {
         P.avisos.push({
             codigo: 'tir_multipla',
-            mensagem: `O fluxo troca de sinal mais de uma vez e tem ${tir.raizes} TIRs; a exibida (${annualIrr.toLocaleString('pt-BR', { maximumFractionDigits: 1 })}% a.a.) é a de menor valor. Para decidir, use o VPL.`,
+            mensagem: `O fluxo troca de sinal mais de uma vez e tem ${tir.raizes} TIRs; a exibida (${annualIrr.toLocaleString('pt-BR', { maximumFractionDigits: 1 })}% a.a.) é a mais perto de zero. Para decidir, use o VPL.`,
             aba: 'viability_dynamic',
         });
     }
@@ -1584,9 +1665,9 @@ function calcularResultado(P: Premissas, S: Series, F: FluxoDoAcionista, semTir 
         capexRubricasAtivas: P.capexRubricasAtivas,
         capexRubricas: {
             terreno: P.rubricaTerreno + comMomento.terreno,
-            obra: P.rubricaObra + comMomento.obra,
+            obra: desembolsoRubricasObra + comMomento.obra,
             vgv: S.rubricaVgvTotal + comMomento.vgv,
-            total: (P.rubricaTerreno + comMomento.terreno) + (P.rubricaObra + comMomento.obra) + (S.rubricaVgvTotal + comMomento.vgv),
+            total: (P.rubricaTerreno + comMomento.terreno) + (desembolsoRubricasObra + comMomento.obra) + (S.rubricaVgvTotal + comMomento.vgv),
         },
         capexValorPorRubrica,
         impostosForaDoCalculo: P.impostosForaDoCalculo,

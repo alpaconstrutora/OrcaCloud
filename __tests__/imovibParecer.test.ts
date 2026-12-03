@@ -21,8 +21,8 @@ describe('10.3 — critérios do parecer', () => {
         expect(criterios().map(c => c.id)).toEqual(['tir_acima_da_tma', 'margem_minima', 'exposicao_maxima', 'vpl_positivo']);
     });
 
-    it('TIR NaN deixa o critério da TIR com atende nulo, e não falso', () => {
-        const c = de(criterios({}, { annualIrr: NaN }), 'tir_acima_da_tma');
+    it('TIR NaN sem caixa nenhum deixa o critério da TIR com atende nulo, e não falso', () => {
+        const c = de(criterios({}, { annualIrr: NaN, monthlyFlows: [] }), 'tir_acima_da_tma');
         expect(c.valor).toBeNull();
         expect(c.atende).toBeNull();
     });
@@ -58,7 +58,12 @@ describe('pendência da Fase 10 — TIR inexistente porque o fluxo é de um lado
     it('só entrada de caixa (retorno sem capital): atende', () => {
         expect(de(criterios({}, fluxo([10, 20, 30])), 'tir_acima_da_tma').atende).toBe(true);
     });
-    it('fluxo misto sem TIR calculável continua sem como avaliar', () => {
-        expect(de(criterios({}, fluxo([-100, 300, -250])), 'tir_acima_da_tma').atende).toBeNull();
+    // Auditoria de 03/12/2026: sem raiz, o VPL tem o mesmo sinal a qualquer taxa — o VPL à taxa mínima responde.
+    it('fluxo misto sem TIR: VPL negativo a qualquer taxa não atende; positivo a qualquer taxa atende', () => {
+        expect(de(criterios({}, fluxo([-100, 300, -250])), 'tir_acima_da_tma').atende).toBe(false);
+        expect(de(criterios({}, fluxo([30, 30, 30, -40, -40, -40, -40, -40, -40, 90, 90, 90])), 'tir_acima_da_tma').atende).toBe(true);
+    });
+    it('limite de exposição digitado negativo vale pelo módulo (o Resumo mostrava a exposição negativa)', () => {
+        expect(de(criterios({ hurdle_max_exposure: -50_000_000 }, { maxExposure: -13_000_000 }), 'exposicao_maxima')).toMatchObject({ minimo: 50_000_000, atende: true });
     });
 });

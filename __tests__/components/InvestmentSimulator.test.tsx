@@ -44,7 +44,7 @@ describe('simulador de aporte', () => {
         expect(r.acimaDaTma).toBeCloseTo(11_666.9, 0);
         render(<InvestmentSimulator numeros={garden} />);
         expect(screen.getByText(/Acima da taxa mínima de 12% a\.a\./)).toBeTruthy();
-        expect(screen.getByText(/TIR do projeto 19% a\.a\./)).toBeTruthy();
+        expect(screen.getByText(/TIR 19% a\.a\./)).toBeTruthy();
         expect(screen.queryByText(/O mesmo valor à TMA/)).toBeNull();
     });
 

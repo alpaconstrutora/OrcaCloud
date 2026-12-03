@@ -33,13 +33,13 @@ export interface LinhaDoAcompanhamento {
 const fracao = (r: number | null, p: number | null) => (r != null && p != null && p > 0 ? r / p : null);
 
 export function linhasDoAcompanhamento(
-    previsto: { vgv: number | null; custo_total: number | null },
+    previsto: { vgv: number | null; custo_total: number | null; custo_so_obra_e_terreno?: boolean },
     realizado: RealizadoDoInvestidor,
 ): LinhaDoAcompanhamento[] {
     return [
         { rotulo: 'Vendas (VGV)', previsto: previsto.vgv, realizado: realizado.vendido, fracao: fracao(realizado.vendido, previsto.vgv), formato: 'moeda' },
         { rotulo: 'Unidades vendidas', previsto: realizado.unidades || null, realizado: realizado.unidades_vendidas, fracao: fracao(realizado.unidades_vendidas, realizado.unidades || null), formato: 'unidades' },
-        { rotulo: 'Custo (obra e terreno)', previsto: previsto.custo_total, realizado: realizado.custo_realizado, fracao: fracao(realizado.custo_realizado, previsto.custo_total), formato: 'moeda' },
+        { rotulo: previsto.custo_so_obra_e_terreno === false ? 'Custo total' : 'Custo (obra e terreno)', previsto: previsto.custo_total, realizado: realizado.custo_realizado, fracao: fracao(realizado.custo_realizado, previsto.custo_total), formato: 'moeda' },
         { rotulo: 'Avanço físico da obra', previsto: 100, realizado: realizado.avanco, fracao: realizado.avanco != null ? realizado.avanco / 100 : null, formato: 'pct' },
     ];
 }

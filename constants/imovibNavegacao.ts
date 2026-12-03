@@ -65,6 +65,8 @@ export const ONDE_SE_EDITA: Partial<Record<keyof ImovibStudy, { aba: ImovibAba; 
     revenue_downpayment_percent: { aba: 'receitas', subAba: 'curva' },
     revenue_construction_percent: { aba: 'receitas', subAba: 'curva' },
     revenue_handover_percent: { aba: 'receitas', subAba: 'curva' },
+    revenue_intermediate_percent: { aba: 'receitas', subAba: 'curva' },
+    revenue_post_handover_percent: { aba: 'receitas', subAba: 'curva' },
     cancellation_rate_percent: { aba: 'receitas', subAba: 'curva' },
     sales_curve_type: { aba: 'receitas', subAba: 'curva' },
     sales_vso_percent: { aba: 'receitas', subAba: 'curva' },

@@ -104,7 +104,7 @@ const ImovibCashFlow: React.FC<ImovibCashFlowProps> = ({ study, onIrPara }) => {
                 />
                 <KpiCard
                     label="Exposição máxima"
-                    value={formatCurrency(v.exposicaoMaxima)}
+                    value={formatCurrency(Math.abs(v.exposicaoMaxima))}
                     sub="Menor caixa acumulado"
                     icon={<AlertCircle className="w-4 h-4" />}
                     color="red"

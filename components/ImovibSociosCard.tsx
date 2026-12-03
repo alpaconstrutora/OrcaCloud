@@ -186,7 +186,7 @@ const ImovibSociosCard: React.FC<ImovibSociosCardProps> = ({ study, resultado })
                         case 'aportes': return <span className="text-sm text-gray-700">{r ? fmtBRL(r.aportes) : '—'}</span>;
                         case 'distribuicoes': return <span className="text-sm text-gray-700">{r ? fmtBRL(r.distribuicoes) : '—'}</span>;
                         case 'lucro': return <span className={`text-sm ${r && r.lucro < 0 ? 'text-red-600' : 'text-gray-700'}`}>{r ? fmtBRL(r.lucro) : '—'}</span>;
-                        case 'tir': return <span className="text-sm text-gray-700" title={r && Number.isNaN(r.tirAnual) ? 'Sem TIR: o sócio só aporta ou só recebe.' : undefined}>{r && !Number.isNaN(r.tirAnual) ? `${r.tirAnual.toLocaleString('pt-BR', { maximumFractionDigits: 1 })}% a.a.` : '—'}</span>;
+                        case 'tir': return <span className="text-sm text-gray-700" title={r && Number.isNaN(r.tirAnual) ? 'Sem TIR: o sócio só aporta, só recebe ou recebe antes de aportar.' : undefined}>{r && !Number.isNaN(r.tirAnual) ? `${r.tirAnual.toLocaleString('pt-BR', { maximumFractionDigits: 1 })}% a.a.` : '—'}</span>;
                         default: return null;
                     }
                 }}

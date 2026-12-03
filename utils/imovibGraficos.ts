@@ -41,6 +41,9 @@ export const formatarMetrica = (m: MetricaDoEstudo, v: number): string => {
     if (!Number.isFinite(v)) return '—';
     if (m === 'tir') return `${v.toLocaleString('pt-BR', { maximumFractionDigits: 2 })}% a.a.`;
     if (m === 'margem') return `${(v * 100).toLocaleString('pt-BR', { maximumFractionDigits: 2 })}%`;
+    // Exposição máxima: o motor a guarda negativa (o fundo do caixa acumulado); a tela mostra o capital, positivo — o
+    // mesmo sinal do Relatório, das Versões, do Parecer e do portal (auditoria de 03/12/2026).
+    if (m === 'exposicao') v = Math.abs(v);
     return new Intl.NumberFormat('pt-BR', { style: 'currency', currency: 'BRL', maximumFractionDigits: 0 }).format(v);
 };
 

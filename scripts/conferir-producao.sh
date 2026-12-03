@@ -24,7 +24,7 @@
 set -uo pipefail
 cd "$(dirname "$0")/.." || exit 1
 
-DOMINIO="${DOMINIO:-https://orcacloud.vercel.app}"
+DOMINIO="${DOMINIO:-https://orcacloud.pages.dev}"
 TMP=$(mktemp -d)
 trap 'rm -rf "$TMP"' EXIT
 

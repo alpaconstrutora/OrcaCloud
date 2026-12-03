@@ -19,6 +19,7 @@ import { ToastProvider } from './components/ui/toast';
 import { reloadOnceForChunkError } from './utils/chunkLoadError';
 import { CACHE_STORAGE_LEGADO, limparDoCachePublicoOsBucketsPrivados } from './lib/cacheDoStorage';
 import { CACHE_NAVEGACAO_LEGADO } from './lib/cacheDeNavegacao';
+import { criarChecagemEspacada } from './lib/checagemEspacada';
 
 // Chunk de um deploy anterior sumiu do servidor (aba aberta durante a publicação):
 // o Vite avisa por este evento em QUALQUER import dinâmico — inclusive os que não
@@ -100,15 +101,14 @@ if ('serviceWorker' in navigator) {
   }
   // Tabs abertas por muito tempo: checa atualização do SW periodicamente (e ao voltar o foco).
   navigator.serviceWorker.ready.then((reg) => {
-    const check = () => { reg.update().catch(() => {}); };
+    // Só com a aba visível e no máximo 1× a cada 5 min — ver lib/checagemEspacada.ts.
+    const check = criarChecagemEspacada(() => reg.update().catch(() => {}), 5 * 60 * 1000);
     /* 30 min, não 60s. A cada checagem que encontra SW novo o controle troca e
        a aba recarrega — a cada minuto isso transforma qualquer sequência de
        deploys em recarga contínua. A checagem por `visibilitychange` abaixo já
        cobre o caso real (usuário volta para a aba depois de um tempo). */
     setInterval(check, 30 * 60 * 1000);
-    document.addEventListener('visibilitychange', () => {
-      if (document.visibilityState === 'visible') check();
-    });
+    document.addEventListener('visibilitychange', check);
   }).catch(() => {});
 }
 /* Carimbo do build — ver o comentário em `vite.config.ts`.

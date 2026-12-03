@@ -19,7 +19,7 @@ import { calcularIndicadores, textoDoPayback } from '../../../utils/imovibIndica
 import { IMOVIB_DEFAULTS } from '../../../constants/imovibDefaults';
 import { estudoComPrazoDoPortal, UNIDADE_DA_VARIAVEL_POR_EXTENSO } from '../../../utils/imovibVariacoes';
 import { margemDeSeguranca, type MargemDeSeguranca } from '../../../utils/imovibSensibilidade';
-import { indicadoresDoEstudo, graficosDoEstudo, retornoCapitalDoPainel, type IndicadoresDoPainel } from '../../../utils/imovibCalculoDaVersao';
+import { indicadoresDoEstudo, graficosDoEstudo, retornoCapitalDoPainel, reguaDosIndicadores, type IndicadoresDoPainel, type TomDaRegua } from '../../../utils/imovibCalculoDaVersao';
 import { dadosDoRelatorioDaVersao, snapshotDaVersaoPublicada, type VersaoPublicada } from '../../../utils/imovibVersoes';
 import { nomeDeArquivo } from '../../../utils/nomeDeArquivo';
 import { linhaDaVersao } from '../../../utils/imovibRelatorio';
@@ -211,47 +211,9 @@ export function fraseDaMargem(m: MargemDeSeguranca | null): string | null {
         : `Mesmo com ${nome} ${num(m.choque, 0)}% ${comparativo}, o projeto ainda rende acima da taxa mínima.`;
 }
 
-/** Tom da régua de cada indicador: o texto diz acima/abaixo; a cor só reforça (nunca é o único sinal). */
-type Tom = 'bom' | 'atencao' | 'neutro';
+/** A cor só reforça o texto da régua (nunca é o único sinal). A régua mora em `utils/imovibCalculoDaVersao`. */
+type Tom = TomDaRegua;
 const COR_DO_TOM: Record<Tom, string> = { bom: 'text-emerald-700', atencao: 'text-amber-700', neutro: '' };
-
-/** Faixa usual da margem líquida da incorporação sobre o VGV (decisão do usuário, 30/11/2026). */
-export const FAIXA_DA_MARGEM = { min: 15, max: 25 } as const;
-
-export interface ReguaDoIndicador { tom: Tom; texto: string }
-
-/**
- * A régua de cada indicador do investidor (avaliação da Viabilidade, 30/11/2026): o número sozinho não diz se é bom.
- * VPL e TIR contra a taxa mínima; margem contra a faixa usual de 15% a 25%; payback "mês X de Y".
- * `meses` = duração do fluxo (meses da curva de caixa).
- */
-export function reguaDosIndicadores(ind: IndicadoresDoPainel, meses: number): { vpl: ReguaDoIndicador; tir: ReguaDoIndicador; margem: ReguaDoIndicador; payback: string } {
-    const taxa = `${num(ind.tma)}% a.a.`;
-    const vpl: ReguaDoIndicador = ind.vpl >= 0
-        ? { tom: 'bom', texto: `quanto rende acima da taxa mínima de ${taxa}, em valor de hoje` }
-        : { tom: 'atencao', texto: `quanto falta para render a taxa mínima de ${taxa}, em valor de hoje` };
-    const tirOk = ind.tirAnual != null && Number.isFinite(ind.tirAnual);
-    // Sem TIR nem sempre é ruim (auditoria de 03/12/2026): sem exposição o motor não calcula TIR, e fluxo sem raiz com
-    // VPL positivo rende acima de qualquer taxa. Antes toda falta de TIR virava "o caixa não volta ao positivo".
-    const tirR: ReguaDoIndicador = !tirOk
-        ? ind.semExposicao ? { tom: 'bom', texto: 'o caixa nunca fica negativo: não há capital a remunerar' }
-            : ind.vpl > 0 ? { tom: 'bom', texto: 'rende acima de qualquer taxa' }
-                : { tom: 'atencao', texto: 'o caixa não volta ao positivo' }
-        : ind.tirAnual! >= ind.tma
-            ? { tom: 'bom', texto: `acima da taxa mínima de ${taxa}` }
-            : { tom: 'atencao', texto: `abaixo da taxa mínima de ${taxa}` };
-    const faixa = `${FAIXA_DA_MARGEM.min}% a ${FAIXA_DA_MARGEM.max}%`;
-    const m = ind.margemLiquidaPct;
-    const margem: ReguaDoIndicador = m == null
-        ? { tom: 'neutro', texto: 'sobre o VGV' }
-        : m < FAIXA_DA_MARGEM.min
-            ? { tom: 'atencao', texto: `abaixo da faixa usual da incorporação (${faixa} do VGV)` }
-            : m <= FAIXA_DA_MARGEM.max
-                ? { tom: 'bom', texto: `na faixa usual da incorporação (${faixa} do VGV)` }
-                : { tom: 'bom', texto: `acima da faixa usual da incorporação (${faixa} do VGV)` };
-    const payback = /^Mês \d+$/.test(ind.payback) && meses > 0 ? `${ind.payback} de ${meses}` : ind.payback;
-    return { vpl, tir: tirR, margem, payback };
-}
 
 /**
  * A frase do resumo, no topo: o que um investidor quer saber antes dos gráficos — quanto rende frente à taxa mínima,

@@ -9,8 +9,9 @@ import { IMOVIB_DEFAULTS } from '../constants/imovibDefaults';
 import type { ImovibCapexBase } from '../types';
 import ImovibAvisosBanner from './ImovibAvisosBanner';
 import ImovibPontosDeEquilibrioCard from './ImovibPontosDeEquilibrioCard';
-import { calcularIndicadores, textoDoPayback, motivoSemPayback } from '../utils/imovibIndicadores';
+import { calcularIndicadores, motivoSemPayback } from '../utils/imovibIndicadores';
 import { motivoSemTir } from '../utils/imovibMotor';
+import { indicadoresDoResultado, reguaDosIndicadores } from '../utils/imovibCalculoDaVersao';
 import { Activity, Building2, Wallet, PieChart, Coins, Percent, Download, FileText, LineChart as LineChartIcon, Loader2, Banknote, ClipboardCheck, Target } from 'lucide-react';
 import ImovibCalcularPeloAlvoSheet from './ImovibCalcularPeloAlvoSheet';
 import type { ReferenciasDoAlvo } from '../utils/imovibAlvo';
@@ -29,6 +30,9 @@ import { criteriosDoParecer, ROTULO_DO_PARECER } from '../utils/imovibParecer';
 import ImovibParecerCard from './ImovibParecerCard';
 import { nomeDeArquivo } from '../utils/nomeDeArquivo';
 import { GraficoCurvaS } from './ImovibGraficos';
+
+/** A régua vem em minúscula (vai no meio da frase no portal); no subtítulo do cartão abre a frase. */
+const maiuscula = (s: string) => s.charAt(0).toUpperCase() + s.slice(1);
 
 interface ImovibExecutiveSummaryProps {
     study: ImovibStudy;
@@ -252,6 +256,9 @@ const ImovibExecutiveSummary: React.FC<ImovibExecutiveSummaryProps> = ({ study, 
     // cartões separados — antes o cartão "Lucro Líquido (VPL)" misturava os dois.
     const tma = premissa(study.discount_rate, IMOVIB_DEFAULTS.discount_rate);
     const ind = useMemo(() => calcularIndicadores(cashFlowData, tma), [cashFlowData, tma]);
+    // A mesma régua da Viabilidade do investidor (#894): VPL e TIR contra a TMA, margem contra a faixa usual de
+    // 15% a 25% do VGV, payback "mês X de Y" — o número sozinho não diz se é bom (pedido de 03/12/2026).
+    const regua = useMemo(() => reguaDosIndicadores(indicadoresDoResultado(cashFlowData, tma), cashFlowData.monthlyFlows.length), [cashFlowData, tma]);
     const mesDoEstudo = (m: number | null) => (m == null ? '—' : `Mês ${m}`);
 
     const exportToExcel = () => {
@@ -434,14 +441,14 @@ const ImovibExecutiveSummary: React.FC<ImovibExecutiveSummaryProps> = ({ study, 
                     <KpiCard
                         label="VPL"
                         value={formatCurrency(cashFlowData.vpl)}
-                        sub={`Descontado à TMA de ${tma.toLocaleString('pt-BR')}% a.a.`}
+                        sub={maiuscula(regua.vpl.texto)}
                         icon={<Coins className="w-4 h-4" />}
                         color="emerald"
                     />
                     <KpiCard
                         label="Lucro líquido"
                         value={formatCurrency(ind.lucroLiquido)}
-                        sub={ind.margemLiquidaSobreVgv == null ? 'Sem VGV para calcular a margem' : `Margem de ${formatPercent(ind.margemLiquidaSobreVgv * 100)} sobre o VGV`}
+                        sub={ind.margemLiquidaSobreVgv == null ? 'Sem VGV para calcular a margem' : `Margem de ${formatPercent(ind.margemLiquidaSobreVgv * 100)}: ${regua.margem.texto}`}
                         icon={<Coins className="w-4 h-4" />}
                         color="teal"
                     />
@@ -450,7 +457,7 @@ const ImovibExecutiveSummary: React.FC<ImovibExecutiveSummaryProps> = ({ study, 
                         value={!Number.isFinite(cashFlowData.annualIrr)
                             ? 'Sem TIR'
                             : `${cashFlowData.annualIrr > 999 ? '> 999' : cashFlowData.annualIrr.toFixed(2)}% a.a.`}
-                        sub={Number.isFinite(cashFlowData.annualIrr) ? 'Do acionista, ao ano' : motivoSemTir(cashFlowData.monthlyFlows.map(f => f.net))}
+                        sub={Number.isFinite(cashFlowData.annualIrr) ? `Do acionista, ${regua.tir.texto}` : motivoSemTir(cashFlowData.monthlyFlows.map(f => f.net))}
                         icon={<Activity className="w-4 h-4" />}
                         color="blue"
                     />
@@ -467,7 +474,7 @@ const ImovibExecutiveSummary: React.FC<ImovibExecutiveSummaryProps> = ({ study, 
                 <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-3">
                     <KpiCard
                         label="Payback"
-                        value={textoDoPayback(ind)}
+                        value={regua.payback}
                         sub={ind.paybackSimplesMes == null ? motivoSemPayback(ind) : `Descontado: ${mesDoEstudo(ind.paybackDescontadoMes)}`}
                         icon={<Activity className="w-4 h-4" />}
                         color="blue"

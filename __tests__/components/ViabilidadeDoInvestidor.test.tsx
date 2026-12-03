@@ -13,7 +13,8 @@ import { vi, describe, it, expect } from 'vitest';
 vi.mock('../../lib/supabase', () => ({ supabase: { from: vi.fn(), rpc: vi.fn() } }));
 globalThis.ResizeObserver = class { observe() {} unobserve() {} disconnect() {} } as never;
 
-import ImovibPainelDoInvestidor, { reguaDosIndicadores, fraseDaDecisao } from '../../components/investor/portal/ImovibPainelDoInvestidor';
+import ImovibPainelDoInvestidor, { fraseDaDecisao } from '../../components/investor/portal/ImovibPainelDoInvestidor';
+import { reguaDosIndicadores } from '../../utils/imovibCalculoDaVersao';
 import ListasDaVersao from '../../components/investor/portal/ListasDaVersao';
 import { escalaPelaLinha } from '../../components/ImovibGraficos';
 import { versaoPublicadaDoSnapshot, type VersaoPublicada } from '../../utils/imovibVersoes';

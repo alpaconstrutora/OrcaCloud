@@ -113,3 +113,13 @@ describe('Calcular pelo alvo: custo de obra', () => {
         expect(computeImovibMath(aplicado).annualIrr).toBeGreaterThanOrEqual(alvo - 0.05);
     });
 });
+
+describe('rubrica em R$ sobre o VGV com valor negativo', () => {
+    it('o fluxo usa o mesmo valor que a tela de rubricas mostra', () => {
+        const r = computeImovibMath(baseStudy({ capex_items: [rubrica('8. Outros', 'Crédito', 'currency', -100_000, 'vgv')] }));
+        const fluxo = -soma(r.monthlyFlows.map(f => f.linhas.rubricasVendas));
+        expect(fluxo).toBeCloseTo(-100_000, 2);
+        expect(r.capexValorPorRubrica['Crédito']).toBeCloseTo(fluxo, 2);
+        expect(r.capexRubricas.vgv).toBeCloseTo(fluxo, 2);
+    });
+});

@@ -11,10 +11,10 @@ const soma = (xs: number[]) => xs.reduce((a, b) => a + b, 0);
 const H = HIPOTESES_TRIBUTARIAS;
 
 describe('6.1 — impostoPorMes', () => {
-    it('RET e presumido são % da receita do mês: 1.000.000 dá 40.000 e 67.300', () => {
+    it('RET e presumido são % da receita do mês: 1.000.000 dá 40.000 e 67.300 − R$ 6.000 de isenção do adicional', () => {
         const receita = [400_000, 600_000];
         expect(soma(impostoPorMes('ret', receita, [0, 0], H))).toBeCloseTo(40_000, 6);
-        expect(soma(impostoPorMes('presumido', receita, [0, 0], H))).toBeCloseTo(67_300, 6);
+        expect(soma(impostoPorMes('presumido', receita, [0, 0], H))).toBeCloseTo(61_300, 6);
         expect(soma(impostoPorMes('ret_his', receita, [0, 0], H))).toBeCloseTo(10_000, 6);
     });
 
@@ -101,7 +101,7 @@ describe('6.2 — regime no motor', () => {
     });
 
     it('sem rubricas: o regime substitui o imposto da Dinâmica; a corretagem continua', () => {
-        const r = computeImovibMath(baseStudy({ tax_regime: 'presumido' }));
+        const r = computeImovibMath(baseStudy({ tax_regime: 'presumido', tax_hypotheses: { presumidoAdicionalPct: 0 } }));
         expect(impostos(r) / receita(r)).toBeCloseTo(0.0673, 9);
         expect(-soma(r.monthlyFlows.map(f => f.linhas.comercial)) / receita(r)).toBeCloseTo(0.05, 9);
     });
@@ -135,5 +135,20 @@ describe('6.3 — comparação dos regimes', () => {
         expect(ret.aliquotaEfetiva).toBeCloseTo(0.04, 9);
         expect(ret.impostoTotal).toBeLessThan(presumido.impostoTotal);
         expect(ret.vpl).toBeGreaterThan(presumido.vpl);
+    });
+});
+
+describe('lucro presumido: isenção do adicional de IRPJ por trimestre (03/12/2026)', () => {
+    it('trimestre com base presumida abaixo de R$ 60 mil não paga adicional; acima, paga só sobre o excedente', () => {
+        // 3 meses de R$ 200 mil: base presumida 8% × 600 mil = 48 mil < 60 mil → sem adicional (0,8% × 600 mil = 4.800).
+        const baixo = impostoPorMes('presumido', [200_000, 200_000, 200_000], [0, 0, 0], H);
+        expect(soma(baixo)).toBeCloseTo(600_000 * (H.presumidoPct - H.presumidoAdicionalPct) / 100, 6);
+        // 3 meses de R$ 1 mi: base 240 mil → adicional 10% × 180 mil = 18 mil (a alíquota cheia dá 24 mil).
+        const alto = impostoPorMes('presumido', [1e6, 1e6, 1e6], [0, 0, 0], H);
+        expect(soma(alto)).toBeCloseTo(3e6 * (H.presumidoPct - H.presumidoAdicionalPct) / 100 + 18_000, 6);
+        expect(alto.every(v => v >= 0) && baixo.every(v => v >= 0)).toBe(true);
+    });
+    it('adicional 0 = a alíquota informada vale cheia', () => {
+        expect(soma(impostoPorMes('presumido', [200_000], [0], { ...H, presumidoAdicionalPct: 0 }))).toBeCloseTo(200_000 * H.presumidoPct / 100, 6);
     });
 });

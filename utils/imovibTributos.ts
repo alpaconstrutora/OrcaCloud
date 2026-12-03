@@ -40,6 +40,34 @@ export function hipotesesDoEstudo(study: Pick<ImovibStudy, 'tax_hypotheses'>): H
 }
 
 /**
+ * Isenção do adicional de IRPJ por trimestre: 10% sobre os primeiros R$ 60 mil de base presumida (Lei 9.249/95,
+ * art. 3º, §1º; apuração trimestral, Lei 9.430/96, art. 1º) = R$ 6.000.
+ */
+export const ISENCAO_DO_ADICIONAL_POR_TRIMESTRE = 6_000;
+
+/**
+ * Lucro presumido: a alíquota cheia sobre a receita, menos a isenção do adicional de IRPJ em cada trimestre do
+ * estudo (blocos de 3 meses a partir do mês 1 — o estudo não tem calendário fiscal). A isenção é repartida entre os
+ * meses do trimestre pela receita, para nenhum mês ficar negativo. Antes o adicional saía sobre toda a receita
+ * (auditoria de 03/12/2026: até R$ 24 mil por ano a mais, pesando em trimestres de receita baixa).
+ */
+function presumido(receitaPorMes: number[], h: HipotesesTributarias): number[] {
+    const n = receitaPorMes.length;
+    const imposto = receitaPorMes.map(r => (Math.max(0, r) * h.presumidoPct) / 100);
+    const adicionalPct = Math.min(h.presumidoAdicionalPct, h.presumidoPct);
+    if (!(adicionalPct > 0)) return imposto;
+    for (let ini = 0; ini < n; ini += 3) {
+        const fim = Math.min(n, ini + 3);
+        let receita = 0;
+        for (let i = ini; i < fim; i++) receita += Math.max(0, receitaPorMes[i]);
+        if (!(receita > 0)) continue;
+        const isento = Math.min((receita * adicionalPct) / 100, ISENCAO_DO_ADICIONAL_POR_TRIMESTRE);
+        for (let i = ini; i < fim; i++) imposto[i] -= isento * (Math.max(0, receitaPorMes[i]) / receita);
+    }
+    return imposto;
+}
+
+/**
  * Imposto de cada mês (≥ 0, índice 0 = mês 1). `custoPorMes` e `deducoesPorMes`
  * (corretagem, outras deduções, devolução de distrato; ≥ 0) só valem no lucro real.
  */
@@ -56,7 +84,7 @@ export function impostoPorMes(
     const pct = (x: number) => x / 100;
     if (regime === 'ret') return receitaPorMes.map(r => Math.max(0, r) * pct(h.retPct));
     if (regime === 'ret_his') return receitaPorMes.map(r => Math.max(0, r) * pct(h.retHisPct));
-    if (regime === 'presumido') return receitaPorMes.map(r => Math.max(0, r) * pct(h.presumidoPct));
+    if (regime === 'presumido') return presumido(receitaPorMes, h);
 
     // Lucro real (estimativa).
     const imposto = new Array<number>(n).fill(0);

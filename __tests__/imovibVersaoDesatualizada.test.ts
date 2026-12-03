@@ -40,3 +40,16 @@ describe('diferencasDaVersaoPublicada', () => {
         });
     });
 });
+
+describe('unidades à venda congeladas na versão (03/12/2026)', () => {
+    it('a versão nova guarda as unidades; mudar só a contagem acusa a diferença na aba Versões e na Auditoria', async () => {
+        const { resultadosDoEstudo } = await import('../utils/imovibVersoes');
+        const { baseStudy } = await import('./fixtures/imovibEstudos');
+        const versao = resultadosDoEstudo(baseStudy());
+        expect(versao.unidades).toBe(40);
+        const dif = diferencasDaVersaoPublicada(versao, { ...versao, unidades: 38 });
+        expect(dif).toEqual([{ rotulo: 'Unidades à venda', antes: '40', agora: '38' }]);
+        const { unidades: _u, ...antiga } = versao;
+        expect(diferencasDaVersaoPublicada(antiga, { ...versao, unidades: 38 })).toEqual([]);
+    });
+});

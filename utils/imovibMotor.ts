@@ -1311,7 +1311,9 @@ function montarSeries(P: Premissas): Series {
             linhas.terreno = -terrenoDoMes;
             linhas.rubricasTerreno = -rubricaTerrenoDoMes;
         }
-        if (monthlyVgvFixo > 0 && emVendas) {
+        // Valor negativo (um crédito) também entra, como nas rubricas de terreno e de obra: antes a tela de rubricas
+        // mostrava −R$ e o fluxo o ignorava (auditoria de 03/12/2026).
+        if (monthlyVgvFixo !== 0 && emVendas) {
             const fixo = monthlyVgvFixo * multVendas;
             proprio += fixo;
             S.rubricaVgvTotal += fixo;

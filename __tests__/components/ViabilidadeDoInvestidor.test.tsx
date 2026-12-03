@@ -52,7 +52,17 @@ describe('régua dos indicadores e resumo', () => {
 
     it('a frase do resumo diz o retorno contra a taxa mínima, a margem e quando o capital volta', () => {
         expect(fraseDaDecisao(garden, 36)).toBe('Nesta versão do estudo, o projeto rende 1,67% a.a., abaixo da taxa mínima de 12% a.a., com margem líquida de 1,24% sobre o VGV e o capital investido volta no mês 35 de 36.');
-        expect(fraseDaDecisao({ ...garden, tirAnual: null }, 36)).toMatch(/não volta ao positivo/);
+        expect(fraseDaDecisao({ ...garden, tirAnual: null, vpl: -1 }, 36)).toMatch(/não volta ao positivo/);
+    });
+
+    it('sem TIR não é sempre ruim: sem exposição ou VPL positivo a qualquer taxa (auditoria de 03/12/2026)', () => {
+        const semExposicao = { ...garden, tirAnual: null, vpl: 5_000_000, semExposicao: true };
+        expect(fraseDaDecisao(semExposicao, 36)).toMatch(/caixa nunca fica negativo/);
+        expect(reguaDosIndicadores(semExposicao, 36).tir).toEqual({ tom: 'bom', texto: 'o caixa nunca fica negativo: não há capital a remunerar' });
+        const qualquerTaxa = { ...garden, tirAnual: null, vpl: 5_000_000, semExposicao: false };
+        expect(fraseDaDecisao(qualquerTaxa, 36)).toMatch(/acima de qualquer taxa/);
+        expect(reguaDosIndicadores(qualquerTaxa, 36).tir.tom).toBe('bom');
+        expect(reguaDosIndicadores({ ...garden, tirAnual: null, vpl: -1, semExposicao: false }, 36).tir.texto).toBe('o caixa não volta ao positivo');
     });
 
     it('no portal: resumo no topo, "Simular meu aporte" só com o atalho, "E se…" no lugar de "Simulação"', () => {

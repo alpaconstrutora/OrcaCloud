@@ -23,6 +23,7 @@ const ROTULO_DA_HIPOTESE: Record<ChaveDaHipotese, [string, string]> = {
     retPct: ['RET', '% da receita'],
     retHisPct: ['RET de interesse social', '% da receita'],
     presumidoPct: ['Lucro presumido', 'IRPJ + CSLL + PIS + Cofins, % da receita'],
+    presumidoAdicionalPct: ['Lucro presumido: adicional de IRPJ incluído', '% da receita; isento até R$ 60 mil de base por trimestre'],
     realPisCofinsPct: ['Lucro real: PIS e Cofins', '% da receita'],
     realCreditoSobreCustoPct: ['Lucro real: crédito de PIS e Cofins', '% do custo'],
     realIrCsPct: ['Lucro real: IRPJ e CSLL', '% do lucro de cada ano'],
@@ -121,7 +122,7 @@ const ImovibRegimeTributarioCard: React.FC<ImovibRegimeTributarioCardProps> = ({
     // As alíquotas do regime escolhido (no manual, nenhuma); "Ajustar as alíquotas dos
     // outros regimes" mostra as demais, que entram na tabela de comparação, sem trocar o regime.
     const [todasAsAliquotas, setTodasAsAliquotas] = useState(false);
-    const doRegime: ChaveDaHipotese[] = regime === 'ret' ? ['retPct'] : regime === 'ret_his' ? ['retHisPct'] : regime === 'presumido' ? ['presumidoPct']
+    const doRegime: ChaveDaHipotese[] = regime === 'ret' ? ['retPct'] : regime === 'ret_his' ? ['retHisPct'] : regime === 'presumido' ? ['presumidoPct', 'presumidoAdicionalPct']
         : regime === 'real' ? ['realPisCofinsPct', 'realCreditoSobreCustoPct', 'realIrCsPct'] : [];
     const visiveis: ChaveDaHipotese[] = todasAsAliquotas ? (Object.keys(ROTULO_DA_HIPOTESE) as ChaveDaHipotese[]) : doRegime;
 

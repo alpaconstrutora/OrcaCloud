@@ -46,6 +46,12 @@ export interface ResultadosDaVersao {
     /** % a.a. */
     tirmAnual?: number | null;
     custoTotalPorM2Privativo?: number | null;
+    /**
+     * Unidades à venda (sem as permutadas). Congelado desde 03/12/2026: o aviso de versão publicada desatualizada
+     * (utils/imovibVersaoDesatualizada.ts) compara quando os dois lados têm — antes nunca comparava na aba Versões
+     * nem na Auditoria, porque a versão não guardava.
+     */
+    unidades?: number | null;
 }
 
 export const INDICADORES_DA_VERSAO: { chave: keyof ResultadosDaVersao; rotulo: string; unidade: string }[] = [
@@ -99,6 +105,7 @@ export function resultadosDoEstudo(study: ImovibStudy): ResultadosDaVersao {
         indiceDeLucratividade: finito(ind.indiceDeLucratividade),
         tirmAnual: finito(ind.tirModificadaAnual),
         custoTotalPorM2Privativo: finito(r.produto.custoTotalPorM2Privativo),
+        unidades: r.produto.unidadesVendaveis,
     };
 }
 

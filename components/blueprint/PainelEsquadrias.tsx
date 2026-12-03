@@ -61,6 +61,12 @@ interface Props {
   /** F8: as folhas de uma abertura do desenho — para "Salvar no catálogo" levar as do grupo. */
   configuracaoDe?: (openingId: string) => ConfiguracaoDaEsquadria | null | undefined;
   /**
+   * O nome do TIPO de uma abertura (0.110.0): na porta de correr, o do modelo dela — de correr, de
+   * deslizar ou embutida. O grupo tem uma assinatura só, então a 1ª abertura fala por ele (a mesma
+   * leitura de `configuracaoDe`). Ausente = o nome da família.
+   */
+  rotuloDoTipoDe?: (openingId: string) => string;
+  /**
    * UNIFICAR TIPOS PRÓXIMOS (P2.50). A proposta chega pronta porque depende do
    * MODELO (saber se a medida nova cabe na parede), e este painel só conhece o
    * quadro. `toleranciaMm` sobe para quem calcula.
@@ -86,6 +92,7 @@ export default function PainelEsquadrias({
   onAplicar,
   onSelecionar,
   configuracaoDe,
+  rotuloDoTipoDe,
   unificacoes = [],
   toleranciaMm = TOLERANCIA_PADRAO_MM,
   onTolerancia,
@@ -484,7 +491,7 @@ export default function PainelEsquadrias({
                     title="Selecionar estas esquadrias no desenho"
                     className="text-left text-slate-700 hover:text-blue-700 hover:underline"
                   >
-                    {nomeDoTipoDeAbertura(g.tipo)}
+                    {rotuloDoTipoDe?.(g.openingIds[0]) || nomeDoTipoDeAbertura(g.tipo)}
                   </button>
                   {/* F8 (quant-1.28.0): mesma medida com folhas diferentes é OUTRA linha — e diz por quê. */}
                   {g.configuracao && <div className="text-[11px] text-slate-500">{g.configuracao}</div>}

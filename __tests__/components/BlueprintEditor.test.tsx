@@ -541,7 +541,7 @@ async function abrirAba(nome: RegExp, abrirMenus = true) {
  * seletor casa com qualquer um dos nomes possíveis.
  */
 const NOMES_DO_BOTAO =
-  /^(Componentes|Elementos|Parede|Parede curva|Parede em retângulo|Parede em polígono|Cobertura por extrusão|Rodapé (trecho)|Porta|Porta de correr|Janela|Vão livre|Pilar|Viga|Laje|Estaca|Bloco de coroamento|Viga de fundação|Shaft|Elevador|Vaga|Vaga PCD|Vaga idoso|Vaga de moto|Guarda-corpo|Corrimão)$/;
+  /^(Componentes|Elementos|Parede|Parede curva|Parede em retângulo|Parede em polígono|Cobertura por extrusão|Rodapé (trecho)|Porta|Porta de correr|Porta de deslizar|Porta de correr embutida|Janela|Vão livre|Pilar|Viga|Laje|Estaca|Bloco de coroamento|Viga de fundação|Shaft|Elevador|Vaga|Vaga PCD|Vaga idoso|Vaga de moto|Guarda-corpo|Corrimão)$/;
 
 /**
  * O botão do menu.
@@ -851,6 +851,9 @@ describe('BlueprintEditor · regressões relatadas em uso', () => {
     // que as duas saídas existentes erravam de formas opostas: vão livre some
     // do quantitativo de esquadrias, porta de abrir desenha um arco que não há.
     expect(screen.getByRole('menuitemradio', { name: 'Porta de correr' })).toBeInTheDocument();
+    // Os três modelos de correr (03/12/2026, imagem do catálogo do usuário): duas folhas, deslizar, embutida.
+    expect(screen.getByRole('menuitemradio', { name: 'Porta de deslizar' })).toBeInTheDocument();
+    expect(screen.getByRole('menuitemradio', { name: 'Porta de correr embutida' })).toBeInTheDocument();
   });
 
   it('o vão encontrado oferece TODOS os tipos, não só porta e parede', async () => {
@@ -874,21 +877,21 @@ describe('BlueprintEditor · regressões relatadas em uso', () => {
     }
   });
 
-  it('a forma da folha só aparece com porta de correr escolhida', async () => {
+  it('o modelo de correr só aparece com porta de correr escolhida, e o item do menu o escolhe', async () => {
     // Um controle sempre visível que não faz nada em três dos quatro tipos
     // ensina o usuário a ignorá-lo.
     await montar();
 
     await escolherComponente(/^Janela$/);
-    expect(screen.queryByRole('combobox', { name: /folha/i })).not.toBeInTheDocument();
+    expect(screen.queryByRole('combobox', { name: /modelo da porta de correr/i })).not.toBeInTheDocument();
 
+    const modelo = () => screen.getByRole('combobox', { name: /modelo da porta de correr/i }) as HTMLSelectElement;
+    await escolherComponente(/^Porta de deslizar$/);
+    expect(modelo().value).toBe('deslizar');
+    await escolherComponente(/^Porta de correr embutida$/);
+    expect(modelo().value).toBe('embutida');
     await escolherComponente(/^Porta de correr$/);
-    const folha = screen.getByRole('combobox', { name: /folha/i });
-    expect(folha).toBeInTheDocument();
-    // Nasce POR FORA: bolso exige parede preparada, e o padrão não pode
-    // inventar uma parede oca que ninguém construiu.
-    expect((folha as HTMLSelectElement).value).toBe('fora');
-    expect(screen.getByRole('option', { name: /embutida/i })).toBeInTheDocument();
+    expect(modelo().value).toBe('correr');
   });
 
   it('o menu explica o que o vão livre faz no orçamento', async () => {

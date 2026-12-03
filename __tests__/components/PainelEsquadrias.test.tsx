@@ -85,6 +85,24 @@ function montar(grupos: QuantidadePorEsquadria[]) {
 
 beforeEach(() => vi.clearAllMocks());
 
+describe('PainelEsquadrias · o nome do modelo de correr (03/12/2026)', () => {
+  it('a coluna de tipo diz o modelo de cada grupo de porta de correr', () => {
+    render(
+      <PainelEsquadrias
+        grupos={[
+          grupo({ assinatura: 'sliding|800|2100||', tipo: 'sliding', nome: 'Porta de deslizar 80×210', openingIds: ['d1'] }),
+          grupo({ assinatura: 'sliding|800|2100|||emb', tipo: 'sliding', nome: 'Porta de correr embutida 80×210', openingIds: ['e1'] }),
+        ]}
+        onAplicar={vi.fn()}
+        onSelecionar={vi.fn()}
+        rotuloDoTipoDe={(id) => (id === 'd1' ? 'Porta de deslizar' : 'Porta de correr embutida')}
+      />,
+    );
+    expect(screen.getAllByText('Porta de deslizar')).toHaveLength(1);
+    expect(screen.getAllByText('Porta de correr embutida')).toHaveLength(1);
+  });
+});
+
 describe('PainelEsquadrias · o quadro em lote', () => {
   it('anuncia quantas PEÇAS estão fora do orçamento, não quantos tipos', () => {
     montar([

@@ -3,6 +3,8 @@ import { Scissors, Combine, FlipHorizontal, FlipVertical, MoveRight } from 'luci
 import {
   mmToMeters,
   nomeDaAbertura,
+  modeloDeCorrer,
+  type ModeloDeCorrer,
   wallLength,
   type Opening,
   type Wall,
@@ -215,6 +217,11 @@ interface Props {
    */
   onTipoAbertura: (kind: TipoDeAbertura, embutida?: boolean) => void;
   /**
+   * Troca o MODELO da porta de correr (0.110.0): de correr (folhas no vão), de deslizar (por fora) ou
+   * embutida (no bolso). Quem chama roda o lote de `comandosDoModeloDeCorrer` — um Ctrl+Z.
+   */
+  onModeloCorrer?: (modelo: ModeloDeCorrer) => void;
+  /**
    * O painel do TIPO DE ESQUADRIA, montado por quem tem o catálogo e o lote
    * de comandos em mãos (`PainelEsquadria`). Slot pela razão de `camadasSlot`.
    */
@@ -263,6 +270,7 @@ export default function PainelParedeSelecionada({
   onFlipAbertura,
   onTamanhoAbertura,
   onTipoAbertura,
+  onModeloCorrer,
   esquadriaSlot,
   tomadasSlot,
   livreMm = null,
@@ -359,15 +367,16 @@ export default function PainelParedeSelecionada({
 
           {abertura.kind === 'sliding' && (
             <label className="mt-2 flex items-center gap-2 text-xs text-slate-600">
-              Folha
+              Modelo
               <select
-                value={abertura.embutida ? 'embutida' : 'fora'}
-                onChange={(e) => onTipoAbertura('sliding', e.target.value === 'embutida')}
-                aria-label="Forma da folha de correr"
+                value={modeloDeCorrer(abertura)}
+                onChange={(e) => onModeloCorrer?.(e.target.value as ModeloDeCorrer)}
+                aria-label="Modelo da porta de correr"
                 className="rounded-md border border-gray-300 px-2 py-1 text-xs bg-white enabled:hover:border-gray-400"
               >
-                <option value="fora">Corre por fora</option>
-                <option value="embutida">Embutida na parede</option>
+                <option value="correr">De correr (folhas)</option>
+                <option value="deslizar">De deslizar</option>
+                <option value="embutida">Embutida</option>
               </select>
             </label>
           )}
@@ -436,7 +445,8 @@ export default function PainelParedeSelecionada({
                   eixo — `swingReversed` não muda um pixel do desenho. Um botão
                   que não faz nada ensina a ignorar o botão, e é a mesma razão
                   pela qual o seletor de folha só aparece com "de correr". */}
-              {!(abertura.kind === 'sliding' && abertura.embutida) && (
+              {/* Na de correr de FOLHAS (0.110.0) elas correm no vão, em trilhos: também não há face. */}
+              {!(abertura.kind === 'sliding' && modeloDeCorrer(abertura) !== 'deslizar') && (
                 <BotaoTexto
                   icone={FlipVertical}
                   rotulo="Espelhar"

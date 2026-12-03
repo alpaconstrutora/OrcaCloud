@@ -74,6 +74,52 @@ function campo() {
   return screen.getByRole('textbox', { name: /comprimento da parede/i }) as HTMLInputElement;
 }
 
+describe('PainelParedeSelecionada · modelos de porta de correr (03/12/2026)', () => {
+  const comAbertura = (abertura: Opening, onModeloCorrer = vi.fn()) => {
+    render(
+      <PainelParedeSelecionada
+        parede={null}
+        abertura={abertura}
+        pontaQueAnda={null}
+        arrastaCanto={false}
+        onComprimento={vi.fn()}
+        onEspessura={vi.fn()}
+        podeUnir={false}
+        onDividir={vi.fn()}
+        onUnir={vi.fn()}
+        onFlipAbertura={vi.fn()}
+        onTamanhoAbertura={vi.fn()}
+        onModeloCorrer={onModeloCorrer}
+      />,
+    );
+    return onModeloCorrer;
+  };
+  const modelo = () => screen.queryByRole('combobox', { name: 'Modelo da porta de correr' }) as HTMLSelectElement | null;
+
+  it('a porta de correr mostra o modelo dela, pelo nome e no seletor', () => {
+    comAbertura(porta({ kind: 'sliding', embutida: false }));
+    expect(modelo()!.value).toBe('deslizar');
+    expect(screen.getByText(/Porta de deslizar a/)).toBeInTheDocument();
+    cleanup();
+    comAbertura(porta({ kind: 'sliding', embutida: false, configuracao: { folhas: [{ mecanismo: 'CORRER', larguraPct: 50 }, { mecanismo: 'CORRER', larguraPct: 50 }] } }));
+    expect(modelo()!.value).toBe('correr');
+    cleanup();
+    comAbertura(porta({ kind: 'sliding', embutida: true }));
+    expect(modelo()!.value).toBe('embutida');
+  });
+
+  it('trocar o modelo pede o modelo novo', async () => {
+    const onModeloCorrer = comAbertura(porta({ kind: 'sliding', embutida: false }));
+    await userEvent.setup().selectOptions(modelo()!, 'correr');
+    expect(onModeloCorrer).toHaveBeenCalledWith('correr');
+  });
+
+  it('porta de abrir não tem seletor de modelo de correr', () => {
+    comAbertura(porta());
+    expect(modelo()).toBeNull();
+  });
+});
+
 describe('PainelParedeSelecionada · sem seleção', () => {
   it('sem parede nem abertura, não renderiza a caixa', () => {
     const { container } = render(

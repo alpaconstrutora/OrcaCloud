@@ -228,6 +228,16 @@ export function configuracaoPadrao(kind: Opening['kind']): ConfiguracaoDaEsquadr
 }
 
 /**
+ * Com que campos cada MODELO de porta de correr nasce (0.110.0) — a barra ao inserir e a importação do
+ * DXF. De correr: 2 folhas de correr no vão; de deslizar: por fora, sem folhas; embutida: no bolso.
+ */
+export function camposDoModeloDeCorrer(modelo: ModeloDeCorrer): { embutida: boolean; configuracao?: ConfiguracaoDaEsquadria } {
+  if (modelo === 'embutida') return { embutida: true };
+  if (modelo === 'deslizar') return { embutida: false };
+  return { embutida: false, configuracao: configuracaoPadrao('sliding')! };
+}
+
+/**
  * TROCAR O MODELO da porta de correr (0.110.0) — a barra e o painel rodam isto num lote só (um Ctrl+Z).
  * De correr: as folhas que ela já tem, ou 2 de correr; de deslizar: sem folhas, por fora; embutida: no
  * bolso (o `SetOpeningKind` com `embutida` já tira as folhas). A abertura pode vir de outro tipo.

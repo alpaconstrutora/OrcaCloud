@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { comandosDoModeloDeCorrer, pecas3dDasFolhas, simboloDasFolhas } from '../utils/blueprintFolhas';
+import { camposDoModeloDeCorrer, comandosDoModeloDeCorrer, pecas3dDasFolhas, simboloDasFolhas } from '../utils/blueprintFolhas';
 import { projetarElevacao } from '../utils/blueprintElevation';
 import { operacaoIfcDaAbertura } from '../utils/blueprintIfc';
 import {
@@ -152,6 +152,16 @@ describe('modelos de porta de correr · saídas', () => {
     expect(operacaoIfcDaAbertura(correr().openings[0])).toBe('.DOUBLE_DOOR_SLIDING.');
     expect(operacaoIfcDaAbertura(abertura(comParede(), { configuracao: FIXA_E_CORRER }).openings[0])).toMatch(/^\.SLIDING_TO_(LEFT|RIGHT)\.$/);
     expect(operacaoIfcDaAbertura(abertura(comParede()).openings[0])).toMatch(/^\.SLIDING_TO_(LEFT|RIGHT)\.$/);
+  });
+
+  it('os campos com que cada modelo nasce (barra e importação)', () => {
+    expect(camposDoModeloDeCorrer('correr')).toEqual({ embutida: false, configuracao: { folhas: folhasIguais(2, 'CORRER') } });
+    expect(camposDoModeloDeCorrer('deslizar')).toEqual({ embutida: false });
+    expect(camposDoModeloDeCorrer('embutida')).toEqual({ embutida: true });
+    for (const modelo of ['correr', 'deslizar', 'embutida'] as const) {
+      const m = abertura(comParede(), camposDoModeloDeCorrer(modelo));
+      expect(modeloDeCorrer(m.openings[0])).toBe(modelo);
+    }
   });
 
   it('trocar o modelo: os comandos levam a cada um dos três', () => {

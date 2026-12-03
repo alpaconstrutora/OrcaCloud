@@ -1,0 +1,9 @@
+# Cabeçalhos da Cloudflare Pages (copiado para dist/ pelo Vite).
+#
+# /assets/ só tem arquivo com hash no nome (o build troca o nome quando o
+# conteúdo muda): pode ficar no navegador "para sempre". Sem isto, cada abertura
+# do app revalidava centenas de chunks — no Vercel isso estourou a cota de
+# requisições do plano gratuito em 03/12/2026. O index.html e o sw.js ficam com o
+# padrão da Pages (revalida sempre), que é o que garante a versão nova.
+/assets/*
+  Cache-Control: public, max-age=31536000, immutable

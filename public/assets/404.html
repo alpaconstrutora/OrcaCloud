@@ -1,0 +1,12 @@
+<!doctype html>
+<meta charset="utf-8">
+<title>Arquivo não encontrado</title>
+<!--
+  Existe só para a Cloudflare Pages responder 404 a chunk inexistente em
+  /assets/. Sem ele, o modo SPA da Pages (sem 404.html na raiz) devolve o
+  index.html com status 200 — e com o Cache-Control "immutable" do _headers,
+  o navegador guardaria HTML no lugar do JS para sempre. Com o 404, o import
+  dinâmico falha limpo e utils/chunkLoadError.ts recarrega a versão nova.
+  NÃO criar 404.html na raiz: isso desliga o modo SPA e as rotas sem # quebram.
+-->
+<p>Arquivo não encontrado.</p>

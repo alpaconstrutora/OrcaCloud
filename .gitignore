@@ -60,3 +60,6 @@ scratch/
 # OpenWA na máquina do escritório: segredos e dados da sessão nunca vão para o git
 infra/openwa/.env
 infra/openwa/dados/
+
+# estado local do `wrangler pages dev` (simulador da Cloudflare)
+.wrangler/

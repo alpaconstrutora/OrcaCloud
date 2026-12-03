@@ -46,7 +46,7 @@
  * Puro: modelo → string XML. O download e a cobertura ficam no serviço.
  */
 import type { Agua, BlueprintModel, Opening, Point, Structural, Wall } from './blueprintKernel';
-import { cantosDaParede, contornoDaAguaEm3d, contornoEmPlanta, ehConjunto, FORMA_ESTRUTURAL, nomeDoTipoEstrutural, normalDaAgua, signedArea } from './blueprintKernel';
+import { cantosDaParede, contornoDaAguaEm3d, contornoEmPlanta, ehConjunto, FORMA_ESTRUTURAL, nomeDaAbertura, nomeDoTipoEstrutural, normalDaAgua, signedArea } from './blueprintKernel';
 import { giroDaPeca, medidasDoQuadro, medidasDoTerminal, segmentosDoEletroduto } from './blueprintRede';
 
 export interface OpcoesCollada {
@@ -356,7 +356,7 @@ export function malhasDoModelo(model: BlueprintModel, incluir: { instalacoes?: b
       const p = prisma(anel, z + o.sillMm, z + Math.min(w.heightMm, o.sillMm + o.heightMm));
       if (p.triangulos.length === 0) continue;
       const janela = o.kind === 'window';
-      malhas.push({ id: `vao-${o.uid}`, nome: `${janela ? 'Janela' : o.kind === 'door' ? 'Porta' : o.kind === 'sliding' ? 'Porta de correr' : 'Vão'} ${o.uid}`, levelId: w.levelId, grupo: 'Arquitetura', material: janela || o.kind === 'passage' ? MATERIAIS_COLLADA.vidro.id : MATERIAIS_COLLADA.porta.id, ...p });
+      malhas.push({ id: `vao-${o.uid}`, nome: `${o.kind === 'passage' ? 'Vão' : nomeDaAbertura(o)} ${o.uid}`, levelId: w.levelId, grupo: 'Arquitetura', material: janela || o.kind === 'passage' ? MATERIAIS_COLLADA.vidro.id : MATERIAIS_COLLADA.porta.id, ...p });
       resumo.esquadrias++;
     }
   }

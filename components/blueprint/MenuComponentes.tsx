@@ -12,6 +12,8 @@ import {
   Fence,
   BrickWall,
   MoveHorizontal,
+  ArrowLeftRight,
+  FoldHorizontal,
   RectangleHorizontal,
   RectangleVertical,
   SeparatorHorizontal,
@@ -68,6 +70,7 @@ import { type TipoDeGuardaCorpo,
   TIPOS_DE_PONTO_ELETRICO,
   nomeDoTipoDeAbertura,
   nomeDoTipoEstrutural,
+  type ModeloDeCorrer,
   type Opening,
   type DisciplinaDeRede,
   type StructuralKind,
@@ -139,7 +142,7 @@ import { letraDoAtalho } from '../../utils/blueprintAtalhos';
 /** Ferramenta + subtipo. É o par que define um componente. */
 export type EscolhaComponente =
   | { tool: 'parede' | 'parede-curva' | 'retangulo' | 'poligono' }
-  | { tool: 'abertura'; abertura: Opening['kind'] }
+  | { tool: 'abertura'; abertura: Opening['kind']; /** Só `sliding` (0.110.0): qual dos três modelos. */ modeloCorrer?: ModeloDeCorrer }
   | { tool: 'estrutural'; estrutural: StructuralKind }
   | { tool: 'telhado' | 'cobertura-extrusao' }
   | { tool: 'escada'; circulacao: TipoCirculacao }
@@ -474,12 +477,27 @@ const GRUPOS: { titulo: string; itens: ItemComponente[] }[] = [
         ajuda: 'Clique sobre a parede. Nasce com peitoril zero e interrompe o rodapé.',
         escolha: { tool: 'abertura', abertura: 'door' },
       },
+      // OS TRÊS MODELOS DE CORRER (03/12/2026, imagem do catálogo do usuário) — ver `ModeloDeCorrer`.
       {
         chave: 'sliding',
-        rotulo: nomeDoTipoDeAbertura('sliding'),
+        rotulo: nomeDoTipoDeAbertura('sliding', 'correr'),
         icone: MoveHorizontal,
-        ajuda: 'A folha corre sobre a face ou dentro da parede — escolha na barra.',
-        escolha: { tool: 'abertura', abertura: 'sliding' },
+        ajuda: 'Duas folhas correndo dentro do vão, em trilhos paralelos.',
+        escolha: { tool: 'abertura', abertura: 'sliding', modeloCorrer: 'correr' },
+      },
+      {
+        chave: 'sliding-deslizar',
+        rotulo: nomeDoTipoDeAbertura('sliding', 'deslizar'),
+        icone: ArrowLeftRight,
+        ajuda: 'Uma folha correndo por fora, encostada numa face da parede — essa faixa de parede fica livre de armário, quadro e interruptor.',
+        escolha: { tool: 'abertura', abertura: 'sliding', modeloCorrer: 'deslizar' },
+      },
+      {
+        chave: 'sliding-embutida',
+        rotulo: nomeDoTipoDeAbertura('sliding', 'embutida'),
+        icone: FoldHorizontal,
+        ajuda: 'A folha entra num bolso dentro da parede — exige parede preparada.',
+        escolha: { tool: 'abertura', abertura: 'sliding', modeloCorrer: 'embutida' },
       },
       {
         chave: 'window',
@@ -984,6 +1002,8 @@ interface Props {
   tipoEstrutural: StructuralKind;
   /** Opcional pela razão de `aguas` no painel: chamadas antigas não a conhecem. */
   tipoCirculacao?: TipoCirculacao;
+  /** O modelo da porta de correr ativo (0.110.0): acende o item certo dos três. Ausente = "de correr". */
+  modeloCorrer?: ModeloDeCorrer;
   /** O núcleo vertical ativo (E2.4). */
   tipoDeNucleo?: TipoDeNucleo;
   /** A disciplina do shaft ativo (E11.1): `MECANICA` acende "Shaft mecânico" em vez de "Shaft". */
@@ -1013,7 +1033,10 @@ interface Props {
 function chaveAtiva(p: Props): string | null {
   const { tool } = p;
   if (!TOOLS_DE_COMPONENTE.includes(tool)) return null;
-  if (tool === 'abertura') return p.tipoAbertura;
+  if (tool === 'abertura') {
+    if (p.tipoAbertura === 'sliding' && p.modeloCorrer && p.modeloCorrer !== 'correr') return `sliding-${p.modeloCorrer}`;
+    return p.tipoAbertura;
+  }
   if (tool === 'estrutural') return p.tipoEstrutural;
   if (tool === 'escada') return p.tipoCirculacao ?? 'ESCADA';
   if (tool === 'nucleo') return (p.tipoDeNucleo ?? 'SHAFT') === 'SHAFT' && p.disciplinaDoNucleo === 'MECANICA' ? 'SHAFT_MECANICO' : p.tipoDeNucleo ?? 'SHAFT';

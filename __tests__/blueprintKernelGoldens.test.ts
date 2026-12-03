@@ -856,17 +856,17 @@ const CASES: Record<string, { walls: Wall[]; spaces: number; hash: string }> = {
   grid3: {
     walls: grid(3),
     spaces: 9,
-    hash: 'c466cfd1e3f344596344e5c460944870145840c7df87b3f4631853635ce22bed',
+    hash: 'd34dac6dfd97e46da40d5f312341e1c13ab0e49563ab40e2920a6005cc2340b9',
   },
   grid7: {
     walls: grid(7),
     spaces: 49,
-    hash: '504fb934ca880472b763c81a90cec2fdcbf6ac510617b2ed3f93171d854a613a',
+    hash: '8f72279b596b3d057c0aee57236a63ecbc4db21da3c1ab7c9163c51d49565dbf',
   },
   grid12: {
     walls: grid(12),
     spaces: 144,
-    hash: 'b583adf16bf8348da39fc92eb0a1b95b64d54a3963c71fc219be03f13eeb0dbd',
+    hash: 'd855bec3dd5f7747feb38bbbb4ef48171f263dec8b168e8273bbf7e2a4851042',
   },
 
   // Três anéis encaixados sem se tocarem: exercita contenção entre componentes
@@ -874,7 +874,7 @@ const CASES: Record<string, { walls: Wall[]; spaces: number; hash: string }> = {
   ilhaAninhada: {
     walls: [...grid(1, 24000), ...grid(1, 12000, 6000, 6000), ...grid(1, 4000, 10000, 10000)],
     spaces: 3,
-    hash: 'a74d372f499c6b6d5db7218efca8ac75bdb15658d29492992e60646d236e524c',
+    hash: 'c176acdb47a63f2171a188c2ad0d54f16c0245f0f8b19260d04e453ef45f2767',
   },
 
   // 14 retas oblíquas em posição geral. O deslocamento quadrático na ponta superior
@@ -884,7 +884,7 @@ const CASES: Record<string, { walls: Wall[]; spaces: number; hash: string }> = {
   obliquos: {
     walls: Array.from({ length: 14 }, (_, i) => line(i * 700, 0, 9000 - i * i * 40, 9000)),
     spaces: 78,
-    hash: 'b7cc5f949547f083d08273d0ce5aaf0cf3b3c7558898b28c7ad8f7799e49b58b',
+    hash: '8a7ab929e636ed55a2212645c30c850c29a665c5dc72425947e80938c7746d0d',
   },
 
   // Verticais a 0 / 4000 / 4003 / 8000 / 8004 mm: pares dentro e fora da tolerância
@@ -895,7 +895,7 @@ const CASES: Record<string, { walls: Wall[]; spaces: number; hash: string }> = {
       ...[0, 3000, 6000].map((y) => line(0, y, 8004, y)),
     ],
     spaces: 4,
-    hash: '53f617575ef72badbfc9df93f601753f7747fce56cbb6452ef5aa3cce5d9d141',
+    hash: '912fcd9e25a7946f06e35791a12cd5b8b8e097ff0a9ba66f1af78bc0ab330dd9',
   },
 };
 

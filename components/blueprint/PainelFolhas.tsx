@@ -13,6 +13,7 @@ import { Plus, X } from 'lucide-react';
 import {
   MAX_FOLHAS_DA_ESQUADRIA,
   MECANISMOS_DA_BANDEIRA,
+  MECANISMOS_DE_CORRER,
   MECANISMOS_DE_FOLHA,
   ROTULO_DO_MECANISMO,
   descricaoDaConfiguracao,
@@ -39,8 +40,12 @@ export default function PainelFolhas({ abertura: a, onConfiguracao: gravarConfig
     setAviso(null);
     gravarConfiguracao(x);
   };
-  if (a.kind !== 'door' && a.kind !== 'window') return null;
+  if (a.kind === 'passage') return null;
   const c = a.configuracao;
+  // PORTA DE CORRER (0.110.0): as folhas são o modelo "de correr"; entrar e sair dele é o seletor
+  // "Modelo" do painel da abertura. Sem folhas (deslizar, embutida), aqui não há o que mostrar.
+  const correr = a.kind === 'sliding';
+  if (correr && !c) return null;
   const faixa = faixaDaBandeira(a.heightMm);
 
   if (!c) {
@@ -67,9 +72,11 @@ export default function PainelFolhas({ abertura: a, onConfiguracao: gravarConfig
     <div className="mt-3 border-t border-slate-100 pt-3" data-testid="folhas-da-esquadria">
       <div className="flex items-center justify-between">
         <h4 className="text-xs font-semibold text-slate-700">Folhas</h4>
-        <button type="button" onClick={() => onConfiguracao(null)} className="text-[11px] font-medium text-slate-500 underline-offset-2 hover:text-slate-700 hover:underline">
-          Desenho padrão
-        </button>
+        {!correr && (
+          <button type="button" onClick={() => onConfiguracao(null)} className="text-[11px] font-medium text-slate-500 underline-offset-2 hover:text-slate-700 hover:underline">
+            Desenho padrão
+          </button>
+        )}
       </div>
       <p className="mt-1 text-[11px] text-slate-500">{descricaoDaConfiguracao(c)}</p>
 
@@ -83,7 +90,7 @@ export default function PainelFolhas({ abertura: a, onConfiguracao: gravarConfig
               aria-label={`Mecanismo da folha ${i + 1}`}
               className={`${campo} min-w-0 flex-1`}
             >
-              {MECANISMOS_DE_FOLHA.map((m) => (
+              {(correr ? MECANISMOS_DE_CORRER : MECANISMOS_DE_FOLHA).map((m) => (
                 <option key={m} value={m}>{ROTULO_DO_MECANISMO[m]}</option>
               ))}
             </select>

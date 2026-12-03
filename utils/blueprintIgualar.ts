@@ -32,6 +32,7 @@ import {
   assinaturaDasCamadas,
   clonarCamadas,
   deslocamentoParaManterFace,
+  modeloDeCorrer,
   somaDasCamadas,
   type BlueprintModel,
   type Command,
@@ -39,6 +40,7 @@ import {
   type Opening,
   type Wall,
 } from './blueprintKernel';
+import { comandosDoModeloDeCorrer } from './blueprintFolhas';
 
 export type PropriedadeDaParede = 'composicao' | 'altura';
 export type PropriedadeDaAbertura = 'tipo' | 'tamanho' | 'esquadria';
@@ -97,8 +99,16 @@ function comandosDaParede(ref: Wall, alvo: Wall, quais: readonly PropriedadeDaPa
 
 function comandosDaAbertura(ref: Opening, alvo: Opening, quais: readonly PropriedadeDaAbertura[]): Command[] {
   const cmds: Command[] = [];
-  if (quais.includes('tipo') && (ref.kind !== alvo.kind || !!ref.embutida !== !!alvo.embutida)) {
-    cmds.push({ type: 'SetOpeningKind', openingId: alvo.id, kind: ref.kind, ...(ref.kind === 'sliding' ? { embutida: !!ref.embutida } : {}) });
+  if (quais.includes('tipo')) {
+    // PORTA DE CORRER (0.110.0): o "tipo" inclui o MODELO — de correr (folhas), de deslizar ou embutida.
+    // `comandosDoModeloDeCorrer` troca tipo, bolso e folhas juntos; com "Esquadria" marcada, as folhas
+    // da referência vêm depois (abaixo) e substituem as padrão.
+    if (ref.kind === 'sliding') {
+      const modelo = modeloDeCorrer(ref);
+      if (alvo.kind !== 'sliding' || modeloDeCorrer(alvo) !== modelo) cmds.push(...comandosDoModeloDeCorrer(alvo, modelo));
+    } else if (ref.kind !== alvo.kind) {
+      cmds.push({ type: 'SetOpeningKind', openingId: alvo.id, kind: ref.kind });
+    }
   }
   if (quais.includes('tamanho') && (ref.widthMm !== alvo.widthMm || ref.heightMm !== alvo.heightMm || ref.sillMm !== alvo.sillMm)) {
     cmds.push({ type: 'SetOpeningSize', openingId: alvo.id, widthMm: ref.widthMm, heightMm: ref.heightMm, sillMm: ref.sillMm });

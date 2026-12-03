@@ -3,7 +3,7 @@ import {
   medirAgua,
   medirEscada,
   medirEstrutura,
-  nomeDoTipoDeAbertura,
+  nomeDaAbertura,
   nomeDoTipoEstrutural,
   prefixoDeRotulo,
   wallLength,
@@ -173,7 +173,7 @@ export function linhasDeComponentes(
   const linhasDeAbertura: LinhaDeComponente[] = aberturas.map((o) => ({
     id: o.id,
     chave: o.kind,
-    rotulo: `${nomeDoTipoDeAbertura(o.kind)} ${etiquetas.get(o.id)?.numero ?? numero(o.kind)}`,
+    rotulo: `${nomeDaAbertura(o)} ${etiquetas.get(o.id)?.numero ?? numero(o.kind)}`,
     // Esquadria em CENTIMETRO (P2.46), como o painel, a barra e o quadro.
     medida: `${textoEmCm(o.widthMm)} × ${textoEmCm(o.heightMm)} cm`,
     // A parede hospedeira é o que localiza a esquadria: sem ela, "Janela 4" não

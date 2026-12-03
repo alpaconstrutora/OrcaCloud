@@ -64,7 +64,7 @@ describe('porta de correr · modelo', () => {
 
   it('tem nome próprio para cada forma', () => {
     expect(nomeDoTipoDeAbertura('sliding')).toBe('Porta de correr');
-    expect(nomeDoTipoDeAbertura('sliding', true)).toBe('Porta de correr embutida');
+    expect(nomeDoTipoDeAbertura('sliding', 'embutida')).toBe('Porta de correr embutida');
     expect(nomeDoTipoDeAbertura('door')).toBe('Porta');
   });
 });

@@ -32,7 +32,7 @@ import {
   medirAgua,
   medirEscada,
   medirEstrutura,
-  nomeDoTipoDeAbertura,
+  nomeDaAbertura,
   nomeDoTipoEstrutural,
   rotuloCurto,
   wallLength,
@@ -339,7 +339,7 @@ export function diffSnapshots(antes: BlueprintModel, depois: BlueprintModel): Di
   );
 
   const nomeAbertura = (o: Opening) =>
-    `${nomeDoTipoDeAbertura(o.kind)} de ${metros(o.widthMm)} m`;
+    `${nomeDaAbertura(o)} de ${metros(o.widthMm)} m`;
   const vaoM2 = (o: Opening) => (o.widthMm * o.heightMm) / M2;
 
   for (const o of aberturas.soDepois) {
@@ -392,10 +392,10 @@ export function diffSnapshots(antes: BlueprintModel, depois: BlueprintModel): Di
       alteracoes.push({
         tipo: 'ABERTURA_ALTERADA',
         descricao:
-          `${nomeDoTipoDeAbertura(oAntes.kind)}${rotulo(oDepois.uid, 'opening')}: ` +
+          `${nomeDaAbertura(oAntes)}${rotulo(oDepois.uid, 'opening')}: ` +
           `${metros(oAntes.widthMm)}×${metros(oAntes.heightMm)} → ` +
           `${metros(oDepois.widthMm)}×${metros(oDepois.heightMm)} m` +
-          (oAntes.kind !== oDepois.kind ? ` (${nomeDoTipoDeAbertura(oDepois.kind)})` : ''),
+          (nomeDaAbertura(oAntes) !== nomeDaAbertura(oDepois) ? ` (${nomeDaAbertura(oDepois)})` : ''),
         pesoM2: Math.abs(vaoM2(oDepois) - vaoM2(oAntes)),
         uid: oDepois.uid,
       });
@@ -411,7 +411,7 @@ export function diffSnapshots(antes: BlueprintModel, depois: BlueprintModel): Di
       const rot = (t: typeof tA) => (t ? `${t.nome}${t.itemCode ? ` (${t.itemCode})` : ''}` : 'sem tipo');
       alteracoes.push({
         tipo: 'ABERTURA_TIPO',
-        descricao: `${nomeDoTipoDeAbertura(oDepois.kind)}${rotulo(oDepois.uid, 'opening')}: tipo ${rot(tA)} → ${rot(tD)}`,
+        descricao: `${nomeDaAbertura(oDepois)}${rotulo(oDepois.uid, 'opening')}: tipo ${rot(tA)} → ${rot(tD)}`,
         // Peso pelo vão: o que mudou foi o que se compra para ele inteiro.
         pesoM2: vaoM2(oDepois),
         uid: oDepois.uid,

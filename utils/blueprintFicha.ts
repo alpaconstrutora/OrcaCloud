@@ -15,7 +15,7 @@
  * amostragem local fica de reserva para porta em parede solta.
  */
 import type { BlueprintModel, Opening, Point, Space, Structural, Wall } from './blueprintKernel';
-import { FORMA_ESTRUTURAL, nomeDoTipoDeAbertura, nomeDoTipoEstrutural, pointInPolygon, rotuloCurto, wallLength } from './blueprintKernel';
+import { FORMA_ESTRUTURAL, nomeDaAbertura, nomeDoTipoEstrutural, pointInPolygon, rotuloCurto, wallLength } from './blueprintKernel';
 import { avaliarDefinicoes, formatarValor, variaveisDaPeca, type DefinicaoComFamilia, type Peca } from './blueprintFormulas';
 import { assinaturaDoTipo, propriedadesDaEscada, propriedadesDaEstrutura, propriedadesDoTelhado, propriedadesDoTerminal, resumoDoTipo } from './blueprintTipos';
 import { ROTULO_DA_RESTRICAO, type Conferencia } from './blueprintRestricoes';
@@ -100,13 +100,13 @@ export function fichaDoElemento(model: BlueprintModel, id: string, ctx: Contexto
       geo.push({ rotulo: 'Área (uma face, bruta)', valor: `${(vars.area as number).toFixed(2).replace('.', ',')} m²` });
       if (w.camadas?.length) geo.push({ rotulo: 'Composição', valor: w.camadas.map((c) => `${c.espessuraMm} ${c.descricao || c.funcao.toLowerCase()}`).join(' + ') });
       const aberturas = model.openings.filter((o) => o.wallId === w.id);
-      if (aberturas.length) geo.push({ rotulo: 'Vãos', valor: aberturas.map((o) => `${nomeDoTipoDeAbertura(o.kind)} ${o.widthMm}×${o.heightMm}`).join(', ') });
+      if (aberturas.length) geo.push({ rotulo: 'Vãos', valor: aberturas.map((o) => `${nomeDaAbertura(o)} ${o.widthMm}×${o.heightMm}`).join(', ') });
       break;
     }
     case 'opening': {
       const o = alvo.peca as Opening;
       const w = model.walls.find((x) => x.id === o.wallId);
-      titulo = `${nomeDoTipoDeAbertura(o.kind)} ${o.esquadria?.nome || rc(o.uid, 'opening')}`;
+      titulo = `${nomeDaAbertura(o)} ${o.esquadria?.nome || rc(o.uid, 'opening')}`;
       geo.push({ rotulo: 'Largura × altura', valor: `${o.widthMm} × ${o.heightMm} mm` });
       if (o.sillMm > 0) geo.push({ rotulo: 'Peitoril', valor: `${o.sillMm} mm` });
       if (w) {

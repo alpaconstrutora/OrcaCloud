@@ -19,7 +19,7 @@
  *   5. clicar no tipo seleciona as aberturas dele no desenho.
  */
 import React from 'react';
-import { render, screen } from '@testing-library/react';
+import { render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 import PainelEsquadrias from '../../components/blueprint/PainelEsquadrias';
@@ -84,6 +84,46 @@ function montar(grupos: QuantidadePorEsquadria[]) {
 }
 
 beforeEach(() => vi.clearAllMocks());
+
+describe('PainelEsquadrias · salvar a embutida no catálogo (revisão de 03/12/2026)', () => {
+  it('a linha da porta de correr embutida vira um tipo embutido, não de deslizar', async () => {
+    const { forEachTargetOrg } = await import('../../hooks/useOrgContext');
+    const { saveOpeningType } = await import('../../services/blueprintOpeningTypeService');
+    vi.mocked(forEachTargetOrg).mockImplementationOnce(async (_alvo: unknown, fn: (org: string) => Promise<unknown>) => {
+      await fn('org_1');
+      return { ok: 1, failed: [] };
+    });
+    render(
+      <PainelEsquadrias
+        grupos={[grupo({ assinatura: 'sliding|800|2100|PE1||emb', tipo: 'sliding', nome: 'PE1', declarada: true, openingIds: ['e1'] })]}
+        onAplicar={vi.fn()}
+        onSelecionar={vi.fn()}
+        embutidaDe={(id) => id === 'e1'}
+      />,
+    );
+    await userEvent.setup().click(screen.getByRole('button', { name: /Salvar no catálogo/ }));
+    await waitFor(() => expect(saveOpeningType).toHaveBeenCalled());
+    expect(vi.mocked(saveOpeningType).mock.calls[0][1]).toMatchObject({ kind: 'sliding', embutida: true });
+  });
+});
+
+describe('PainelEsquadrias · o nome do modelo de correr (03/12/2026)', () => {
+  it('a coluna de tipo diz o modelo de cada grupo de porta de correr', () => {
+    render(
+      <PainelEsquadrias
+        grupos={[
+          grupo({ assinatura: 'sliding|800|2100||', tipo: 'sliding', nome: 'Porta de deslizar 80×210', openingIds: ['d1'] }),
+          grupo({ assinatura: 'sliding|800|2100|||emb', tipo: 'sliding', nome: 'Porta de correr embutida 80×210', openingIds: ['e1'] }),
+        ]}
+        onAplicar={vi.fn()}
+        onSelecionar={vi.fn()}
+        rotuloDoTipoDe={(id) => (id === 'd1' ? 'Porta de deslizar' : 'Porta de correr embutida')}
+      />,
+    );
+    expect(screen.getAllByText('Porta de deslizar')).toHaveLength(1);
+    expect(screen.getAllByText('Porta de correr embutida')).toHaveLength(1);
+  });
+});
 
 describe('PainelEsquadrias · o quadro em lote', () => {
   it('anuncia quantas PEÇAS estão fora do orçamento, não quantos tipos', () => {

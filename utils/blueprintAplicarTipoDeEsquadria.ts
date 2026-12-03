@@ -1,0 +1,27 @@
+/**
+ * APLICAR UM TIPO DO CATÁLOGO a uma abertura — kind, medidas, esquadria, vidro e folhas — num LOTE: um passo
+ * de desfazer. Aplicar só a esquadria e deixar a porta em 90×210 quando o tipo diz 80×210 produziria uma P1
+ * que não é P1; e "aplicar o tipo é aplicá-lo inteiro" (uma J1 não é J1 com outro vidro).
+ *
+ * Saiu de `BlueprintEditor` (03/12/2026) para ser testável: as folhas só iam em porta e janela, e o tipo de
+ * PORTA DE CORRER de duas folhas (kernel 0.110.0) chegava sem elas — a "PC1" aplicada virava de deslizar,
+ * com outra assinatura, noutra linha do quadro (achado da revisão).
+ */
+import type { Command, ObjectId } from './blueprintKernel';
+import type { TipoDeEsquadria } from '../services/blueprintOpeningTypeService';
+
+export function comandosParaAplicarTipo(
+  openingId: ObjectId,
+  tipo: Pick<TipoDeEsquadria, 'nome' | 'kind' | 'widthMm' | 'heightMm' | 'sillMm' | 'embutida' | 'itemCode' | 'descricao' | 'vidro' | 'configuracao'>,
+): Command[] {
+  return [
+    { type: 'SetOpeningKind', openingId, kind: tipo.kind, embutida: tipo.embutida },
+    { type: 'SetOpeningSize', openingId, widthMm: tipo.widthMm, heightMm: tipo.heightMm, sillMm: tipo.sillMm },
+    { type: 'SetOpeningEsquadria', openingId, esquadria: { nome: tipo.nome, itemCode: tipo.itemCode, descricao: tipo.descricao } },
+    // E1.1 da climatização: o tipo leva o vidro junto — e um tipo SEM vidro limpa o da abertura.
+    { type: 'SetOpeningVidro', openingId, vidro: tipo.vidro ?? null },
+    // F8 / 0.110.0: as folhas idem — tipo sem folhas volta ao desenho padrão (na de correr, a de deslizar).
+    // Todo tipo do catálogo tem caixilho (vão livre não entra no catálogo).
+    { type: 'SetOpeningConfiguracao', openingId, configuracao: tipo.configuracao ?? null },
+  ];
+}

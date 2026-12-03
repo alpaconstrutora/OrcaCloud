@@ -30,7 +30,7 @@
  */
 import type { BlueprintModel, ObjectId, Opening, Space, Structural, Terminal, Trecho, Wall } from './blueprintKernel';
 import type { ArmaduraDaPeca, ArmaduraManual } from './blueprintArmadura';
-import { acabamentosDoAmbiente, nomeDoTipoDeAbertura, nomeDoTipoEstrutural, rotuloCurto } from './blueprintKernel';
+import { acabamentosDoAmbiente, nomeDaAbertura, nomeDoTipoEstrutural, rotuloCurto } from './blueprintKernel';
 import { etiquetaDoAmbiente } from './blueprintDistribuicao';
 
 /** Rotulo curto pelo uid; modelos antigos/fixtures sem uid caem no id. */
@@ -153,7 +153,7 @@ export function lodDosElementos(model: BlueprintModel, levelId?: ObjectId | null
   for (const w of model.walls) if (noNivel(w.levelId)) saida.push({ familia: 'parede', id: w.id, uid: w.uid, levelId: w.levelId, rotulo: `Parede ${curto(w.uid, 'wall', w.id)}`, ...lodDaParede(w) });
   for (const o of model.openings) {
     const lv = nivelDaParede.get(o.wallId) ?? null;
-    if (noNivel(lv)) saida.push({ familia: 'abertura', id: o.id, uid: o.uid, levelId: lv, rotulo: `${nomeDoTipoDeAbertura(o.kind)} ${curto(o.uid, 'opening', o.id)}`, ...lodDaAbertura(o) });
+    if (noNivel(lv)) saida.push({ familia: 'abertura', id: o.id, uid: o.uid, levelId: lv, rotulo: `${nomeDaAbertura(o)} ${curto(o.uid, 'opening', o.id)}`, ...lodDaAbertura(o) });
   }
   for (const s of model.structures ?? []) if (noNivel(s.levelId)) saida.push({ familia: 'estrutura', id: s.id, uid: s.uid, levelId: s.levelId, rotulo: `${nomeDoTipoEstrutural(s.kind)} ${s.rotulo?.trim() || curto(s.uid, 'structural', s.id)}`, ...lodDaEstrutura(s, contexto.armaduraPorUid?.get(s.uid), contexto.manualPorUid?.[s.uid] ?? null) });
   for (const a of model.roofs ?? []) if (noNivel(a.levelId)) saida.push({ familia: 'telhado', id: a.id, uid: a.uid, levelId: a.levelId, rotulo: `Água ${curto(a.uid, 'roof', a.id)}`, lod: a.inclinacaoPct > 0 && a.espessuraMm > 0 ? 300 : 200, falta: a.inclinacaoPct > 0 && a.espessuraMm > 0 ? [] : ['declarar inclinação e espessura'] });

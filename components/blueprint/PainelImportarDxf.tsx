@@ -1,6 +1,6 @@
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import { AlertTriangle, Check, DoorOpen, Download, FileUp, Loader2, SquareDashedMousePointer, Wand2, X } from 'lucide-react';
-import type { BlueprintModel, Command } from '../../utils/blueprintKernel';
+import type { BlueprintModel, Command, ModeloDeCorrer } from '../../utils/blueprintKernel';
 import { novoUid } from '../../utils/blueprintKernel';
 import {
   aberturasDoDxf,
@@ -8,6 +8,7 @@ import {
   camadaTemNomeDePorta,
   camadasDeParedePeloNome,
   HIPOTESES_ESQUADRIAS_PADRAO,
+  modeloDaCorrerImportada,
   paredesDasCamadas,
   paredesDeEixos,
   prepararDxf,
@@ -17,6 +18,7 @@ import {
   type HipotesesDeEsquadrias,
   type ParedeDoDxf,
 } from '../../utils/dxfParaKernel';
+import { camposDoModeloDeCorrer } from '../../utils/blueprintFolhas';
 import { lerDxf, type ArcoDxf, type InsercaoDxf, type RecusaDxf, type TextoDxf } from '../../utils/dxfLeitor';
 import { gerarTemplateOpura, lerPadraoOpura, REGRAS_DO_PADRAO, temPadraoOpura, VERSAO_DO_PADRAO } from '../../utils/dxfPadraoOpura';
 import { planejarFundo, rasterizarDxf } from '../../utils/dxfParaFundo';
@@ -414,12 +416,15 @@ export default function PainelImportarDxf({ model, levelIdAtivo, onImportar, onF
         if (ab.offsetMm < 0 || ab.offsetMm + ab.widthMm > L) continue;
         const sillMm = Math.max(0, Math.min(ab.sillMm, heightMm - 1));
         // PADRÃO ÒPURA (P2.35): porta de correr e o TIPO do bloco viram `sliding` e `esquadria.nome`.
-        const opuraAb = ab as typeof ab & { correr?: boolean; tipo?: string };
+        const opuraAb = ab as typeof ab & { correr?: boolean; tipo?: string; modeloEscrito?: ModeloDeCorrer };
         comandos.push({
           type: 'AddOpening',
           wallId: '',
           wallUid: uid,
           kind: opuraAb.correr ? 'sliding' : ab.kind,
+          // O MODELO (0.110.0): o nome escrito (bloco, depois camada); sem ele, a largura — acima de 1,20 m,
+          // duas folhas; até lá, de deslizar. O padrão ÒPURA (`OPURA-CORRER`) não escreve modelo: largura.
+          ...(opuraAb.correr ? camposDoModeloDeCorrer(modeloDaCorrerImportada(opuraAb)) : {}),
           offsetMm: ab.offsetMm,
           widthMm: ab.widthMm,
           heightMm: Math.max(1, Math.min(ab.heightMm, heightMm - sillMm)),

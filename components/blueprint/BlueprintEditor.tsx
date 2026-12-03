@@ -146,7 +146,7 @@ import {
   pontosCorrigidos,
   MAX_ENCOSTO_MM,
 } from '../../utils/blueprintGuardaCorpoEncosto';
-import type { TipoDePontoEletrico, AcabamentosDoAmbiente, ObjectId, TipoDeAreaPublica, TipoDeLote } from '../../utils/blueprintKernel';
+import type { TipoDePontoEletrico, AcabamentosDoAmbiente, ObjectId, TipoDeAreaPublica, TipoDeLote, ModeloDeCorrer } from '../../utils/blueprintKernel';
 import { pontoEletricoDoComponente, TIPOS_DE_CONDENSADORA, TIPOS_DE_CLIMATIZACAO, TIPOS_DE_EVAPORADORA, PARAMETRO_COTA_DA_REDE } from '../../utils/blueprintKernel';
 import { TIPOS_DE_AREA_PUBLICA, TIPOS_DE_AREA_DO_LOTEAMENTO, TIPOS_AMBIENTAIS, FICHA_DA_AREA_PUBLICA, TIPOS_DE_LOTE } from '../../utils/blueprintKernel';
 import {
@@ -360,6 +360,8 @@ import { comandosDeAceite as aceitarVagas, comandosDeLimpeza as limparVagas, HIP
 import { nucleosDoNivel } from '../../utils/blueprintNucleoVertical';
 import PainelEsquadria from './PainelEsquadria';
 import PainelFolhas from './PainelFolhas';
+import { camposDoModeloDeCorrer, comandosDoModeloDeCorrer } from '../../utils/blueprintFolhas';
+import { comandosParaAplicarTipo } from '../../utils/blueprintAplicarTipoDeEsquadria';
 import PainelCameraSelecionada from './PainelCameraSelecionada';
 import { cameraNoMundo3d, topicoDaCamera } from '../../utils/blueprintCamera';
 import PainelBibliotecaComponentes from './PainelBibliotecaComponentes';
@@ -831,6 +833,7 @@ import {
   FORMA_ESTRUTURAL,
   nomeDoTipoEstrutural,
   nomeDoTipoDeAbertura,
+  nomeDaAbertura,
   pontasEncurtadasPorEstrutura,
   sobreposicoesDe,
   prefixoDeRotulo,
@@ -2574,14 +2577,15 @@ export default function BlueprintEditor({ study, branchId, onBack, onTrocarRamo,
    */
   const [vaoEmDestaque, setVaoEmDestaque] = useState<number | null>(null);
   /**
-   * Só vale para porta de correr: a folha entra na parede (bolso) ou corre
-   * sobre a face.
+   * Só vale para porta de correr: QUAL dos três modelos (03/12/2026, kernel 0.110.0) — de correr (duas
+   * folhas no vão), de deslizar (a folha corre sobre a face) ou embutida (a folha entra num bolso).
+   * O item do menu escolhe; o seletor "Modelo" da barra troca.
    *
    * Nasce em POR FORA porque é a forma comum, e porque bolso exige parede
    * preparada — quem tem bolso sabe que tem; quem não pensou no assunto não
    * tem, e o padrão não pode inventar uma parede oca que ninguém construiu.
    */
-  const [correrEmbutida, setCorrerEmbutida] = useState(false);
+  const [modeloCorrer, setModeloCorrer] = useState<ModeloDeCorrer>('deslizar');
 
   /**
    * Que peça o menu Estrutural está apontando, e com que medidas ela nasce.
@@ -6699,7 +6703,12 @@ export default function BlueprintEditor({ study, branchId, onBack, onTrocarRamo,
       type: 'AddOpening',
       wallId,
       kind: tipoAbertura,
-      embutida: tipoAbertura === 'sliding' ? (t ? t.embutida : correrEmbutida) : undefined,
+      // Porta de correr (0.110.0): o tipo da barra traz embutida e folhas; sem tipo, o modelo escolhido.
+      ...(tipoAbertura === 'sliding'
+        ? t
+          ? { embutida: t.embutida, ...(t.configuracao && !t.embutida ? { configuracao: t.configuracao } : {}) }
+          : camposDoModeloDeCorrer(modeloCorrer)
+        : {}),
       offsetMm,
       widthMm: t ? t.widthMm : larguraAbertura,
       heightMm: t ? t.heightMm : comoPorta ? 2100 : 1200,
@@ -6747,28 +6756,7 @@ export default function BlueprintEditor({ study, branchId, onBack, onTrocarRamo,
    * 90×210 quando o tipo diz 80×210 produziria uma P1 que não é P1.
    */
   function aplicarTipoDeEsquadria(abertura: Opening, tipo: TipoDeEsquadria) {
-    editor.runBatch([
-      { type: 'SetOpeningKind', openingId: abertura.id, kind: tipo.kind, embutida: tipo.embutida },
-      {
-        type: 'SetOpeningSize',
-        openingId: abertura.id,
-        widthMm: tipo.widthMm,
-        heightMm: tipo.heightMm,
-        sillMm: tipo.sillMm,
-      },
-      {
-        type: 'SetOpeningEsquadria',
-        openingId: abertura.id,
-        esquadria: { nome: tipo.nome, itemCode: tipo.itemCode, descricao: tipo.descricao },
-      },
-      // E1.1 da climatização: o tipo leva o vidro junto — e um tipo SEM vidro limpa o da abertura,
-      // porque "aplicar o tipo" é aplicá-lo inteiro (uma J1 não é J1 com outro vidro).
-      { type: 'SetOpeningVidro', openingId: abertura.id, vidro: tipo.vidro ?? null },
-      // F8: as folhas idem — tipo sem folhas volta a abertura ao desenho padrão. Só porta/janela as têm.
-      ...(tipo.kind === 'door' || tipo.kind === 'window'
-        ? [{ type: 'SetOpeningConfiguracao' as const, openingId: abertura.id, configuracao: tipo.configuracao ?? null }]
-        : []),
-    ]);
+    editor.runBatch(comandosParaAplicarTipo(abertura.id, tipo));
   }
 
   /**
@@ -9090,7 +9078,10 @@ export default function BlueprintEditor({ study, branchId, onBack, onTrocarRamo,
    */
   const escolherComponente = (e: EscolhaComponente) => {
     editor.setTool(e.tool);
-    if (e.tool === 'abertura') setTipoAbertura(e.abertura);
+    if (e.tool === 'abertura') {
+      setTipoAbertura(e.abertura);
+      if (e.modeloCorrer) setModeloCorrer(e.modeloCorrer);
+    }
     if (e.tool === 'escada') setTipoCirculacao(e.circulacao);
     if (e.tool === 'nucleo') {
       setTipoDeNucleo(e.nucleo);
@@ -12685,6 +12676,10 @@ export default function BlueprintEditor({ study, branchId, onBack, onTrocarRamo,
             embutida,
           });
         }}
+        onModeloCorrer={(modelo) => {
+          // Um lote: tipo, bolso e folhas mudam juntos — um Ctrl+Z volta o modelo inteiro.
+          if (aberturaSel) editor.runBatch(comandosDoModeloDeCorrer(aberturaSel, modelo));
+        }}
         tomadasSlot={
           paredeSel && levelId ? (
             <TomadasNaParede
@@ -14612,6 +14607,7 @@ export default function BlueprintEditor({ study, branchId, onBack, onTrocarRamo,
               <MenuComponentes
                 tool={editor.tool}
                 tipoAbertura={tipoAbertura}
+                modeloCorrer={modeloCorrer}
                 tipoEstrutural={tipoEstrutural}
                 tipoCirculacao={tipoCirculacao}
                 tipoDeNucleo={tipoDeNucleo}
@@ -14626,6 +14622,7 @@ export default function BlueprintEditor({ study, branchId, onBack, onTrocarRamo,
               <MenuComponentes
                 tool={editor.tool}
                 tipoAbertura={tipoAbertura}
+                modeloCorrer={modeloCorrer}
                 tipoEstrutural={tipoEstrutural}
                 tipoDeComponente={tipoDeComponente}
                 familia="MOBILIARIO"
@@ -14856,6 +14853,7 @@ export default function BlueprintEditor({ study, branchId, onBack, onTrocarRamo,
               <MenuComponentes
                 tool={editor.tool}
                 tipoAbertura={tipoAbertura}
+                modeloCorrer={modeloCorrer}
                 tipoEstrutural={tipoEstrutural}
                 tipoCirculacao={tipoCirculacao}
                 tipoDeNucleo={tipoDeNucleo}
@@ -15251,6 +15249,7 @@ export default function BlueprintEditor({ study, branchId, onBack, onTrocarRamo,
               <MenuComponentes
                 tool={editor.tool}
                 tipoAbertura={tipoAbertura}
+                modeloCorrer={modeloCorrer}
                 tipoEstrutural={tipoEstrutural}
                 tipoCirculacao={tipoCirculacao}
                 tipoDeNucleo={tipoDeNucleo}
@@ -15345,6 +15344,7 @@ export default function BlueprintEditor({ study, branchId, onBack, onTrocarRamo,
               <MenuComponentes
                 tool={editor.tool}
                 tipoAbertura={tipoAbertura}
+                modeloCorrer={modeloCorrer}
                 tipoEstrutural={tipoEstrutural}
                 tipoCirculacao={tipoCirculacao}
                 tipoDeNucleo={tipoDeNucleo}
@@ -15441,6 +15441,7 @@ export default function BlueprintEditor({ study, branchId, onBack, onTrocarRamo,
               <MenuComponentes
                 tool={editor.tool}
                 tipoAbertura={tipoAbertura}
+                modeloCorrer={modeloCorrer}
                 tipoEstrutural={tipoEstrutural}
                 tipoCirculacao={tipoCirculacao}
                 tipoDeNucleo={tipoDeNucleo}
@@ -15553,6 +15554,7 @@ export default function BlueprintEditor({ study, branchId, onBack, onTrocarRamo,
                 <MenuComponentes
                   tool={editor.tool}
                   tipoAbertura={tipoAbertura}
+                modeloCorrer={modeloCorrer}
                   tipoEstrutural={tipoEstrutural}
                   tipoCirculacao={tipoCirculacao}
                   tipoDeNucleo={tipoDeNucleo}
@@ -16151,7 +16153,7 @@ export default function BlueprintEditor({ study, branchId, onBack, onTrocarRamo,
             )}
 
             {aberturaSel && (aberturaSel.kind === 'door' || aberturaSel.kind === 'sliding') && (
-              <GrupoDoRibbon rotulo={nomeDoTipoDeAbertura(aberturaSel.kind)}>
+              <GrupoDoRibbon rotulo={nomeDaAbertura(aberturaSel)}>
                 <BotaoDoRibbon
                   icone={FlipHorizontal2}
                   rotulo="Girar"
@@ -17371,16 +17373,18 @@ export default function BlueprintEditor({ study, branchId, onBack, onTrocarRamo,
               {tipoAbertura === 'sliding' && (
                 <label
                   className="flex items-center gap-2 text-xs text-slate-600"
-                  title="Embutida: a folha entra num vão dentro da parede — exige parede preparada. Por fora: a folha corre sobre a face, e essa faixa de parede precisa ficar livre de armário, quadro e interruptor."
+                  title="De correr: duas folhas correm dentro do vão, em trilhos paralelos. De deslizar: a folha corre sobre a face, e essa faixa de parede precisa ficar livre de armário, quadro e interruptor. Embutida: a folha entra num bolso dentro da parede — exige parede preparada."
                 >
-                  Folha
+                  Modelo
                   <select
-                    value={correrEmbutida ? 'embutida' : 'fora'}
-                    onChange={(e) => setCorrerEmbutida(e.target.value === 'embutida')}
+                    value={modeloCorrer}
+                    onChange={(e) => setModeloCorrer(e.target.value as ModeloDeCorrer)}
+                    aria-label="Modelo da porta de correr"
                     className="rounded-md border border-gray-300 px-2 py-1 text-xs bg-white enabled:hover:border-gray-400"
                   >
-                    <option value="fora">Corre por fora</option>
-                    <option value="embutida">Embutida na parede</option>
+                    <option value="correr">De correr (folhas)</option>
+                    <option value="deslizar">De deslizar</option>
+                    <option value="embutida">Embutida</option>
                   </select>
                 </label>
               )}
@@ -19276,6 +19280,11 @@ export default function BlueprintEditor({ study, branchId, onBack, onTrocarRamo,
             <PainelEsquadrias
               grupos={quant.totais.porEsquadria ?? []}
               configuracaoDe={(id) => editor.model.openings.find((o) => o.id === id)?.configuracao}
+              embutidaDe={(id) => !!editor.model.openings.find((o) => o.id === id)?.embutida}
+              rotuloDoTipoDe={(id) => {
+                const o = editor.model.openings.find((x) => x.id === id);
+                return o ? nomeDaAbertura(o) : '';
+              }}
               onAplicar={(mudancas) => {
                 // UM lote para tudo: um passo de desfazer para o quadro inteiro.
                 const cmds: Command[] = mudancas.flatMap((m) =>

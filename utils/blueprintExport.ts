@@ -874,7 +874,7 @@ export function desenharAberturas(d: Desenhista, model: BlueprintModel, px: (x: 
     // 3. símbolo.
     if (o.kind === 'passage') continue;
     // ESQUADRIA CONFIGURÁVEL (F8, 0.98.0): as folhas declaradas — a geometria do canvas.
-    if (o.configuracao && (o.kind === 'door' || o.kind === 'window')) {
+    if (o.configuracao) {
       for (const sg of simboloDasFolhas(o, w)) {
         const A = P(sg.a);
         const B = P(sg.b);

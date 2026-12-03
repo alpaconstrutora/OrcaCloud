@@ -152,8 +152,8 @@ export async function saveOpeningType(
         item_code: dados.itemCode.trim(),
         descricao: dados.descricao,
         vidro: dados.vidro ?? null,
-        // Folhas só em porta e janela (o kernel recusa nos outros tipos ao aplicar).
-        configuracao: dados.kind === 'door' || dados.kind === 'window' ? (dados.configuracao ?? null) : null,
+        // Folhas em porta, janela e porta de correr de folhas (0.110.0); nunca com embutida — o kernel recusa.
+        configuracao: dados.kind === 'door' || dados.kind === 'window' || (dados.kind === 'sliding' && !dados.embutida) ? (dados.configuracao ?? null) : null,
         active: true,
         updated_at: new Date().toISOString(),
       },

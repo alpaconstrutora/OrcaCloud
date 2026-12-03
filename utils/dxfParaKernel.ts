@@ -21,6 +21,7 @@ import {
 } from './blueprintVetor';
 import { emendarColineares, type AberturaLida } from './emendaDeParedes';
 import { encostarNasFaces } from './ifcEncostarParedes';
+import type { ModeloDeCorrer } from './blueprintKernel';
 
 /** Espessura plausível de parede, em milímetros. Fora disto não é parede. */
 export const ESPESSURA_MIN_MM = 50;
@@ -434,6 +435,45 @@ const NOME_DE_JANELA = /janela|window|esquadr|\bjan\b/i;
 const NOME_DE_PORTA = /porta|door|correr|sliding/i;
 /** O nome (bloco ou camada) que declara porta DE CORRER — o desenhista escreve e o motor obedece (02/12/2026). */
 const NOME_DE_CORRER = /correr|sliding|desliz/i;
+
+/**
+ * O MODELO DA PORTA DE CORRER pelo nome (03/12/2026, kernel 0.110.0). Em cada nome: bolso → embutida;
+ * deslizar/aparente/celeiro → deslizar; duas folhas → de correr. ⚠️ "interna" sozinho NÃO é bolso: em
+ * CAD, "portas internas" é só porta de dentro de casa — vale "correr interna".
+ */
+const NOME_DE_EMBUTIDA = /embut|bolso|pocket|correr interna/i;
+const NOME_DE_DESLIZAR = /desliz|aparente|celeiro|barn/i;
+const NOME_DE_DUAS_FOLHAS = /2 folhas|duas folhas|dupla/i;
+/** O vão acima disto, sem nome que diga o modelo, é de duas folhas; até ele, de deslizar (decisão do usuário). */
+export const CORRER_DUAS_FOLHAS_ACIMA_DE_MM = 1200;
+
+/**
+ * A HIERARQUIA do modelo: os nomes de BLOCO decidem antes dos de CAMADA (a mesma ordem de
+ * `esquadriaDoTraco`). `null` = nenhum nome diz o modelo — decide a largura (`modeloDaCorrerImportada`).
+ */
+export function modeloDeCorrerPeloNome(nomes: readonly { camada: string; bloco?: string }[]): ModeloDeCorrer | null {
+  const doNome = (n: string): ModeloDeCorrer | null =>
+    NOME_DE_EMBUTIDA.test(n) ? 'embutida' : NOME_DE_DESLIZAR.test(n) ? 'deslizar' : NOME_DE_DUAS_FOLHAS.test(n) ? 'correr' : null;
+  for (const s of nomes) {
+    const m = s.bloco ? doNome(s.bloco) : null;
+    if (m) return m;
+  }
+  for (const s of nomes) {
+    const m = doNome(s.camada);
+    if (m) return m;
+  }
+  return null;
+}
+
+/** O modelo de uma porta de correr lida: o nome escrito; sem ele, a largura. */
+export function modeloDaCorrerImportada(ab: { widthMm: number; modeloEscrito?: ModeloDeCorrer }): ModeloDeCorrer {
+  return ab.modeloEscrito ?? (ab.widthMm > CORRER_DUAS_FOLHAS_ACIMA_DE_MM ? 'correr' : 'deslizar');
+}
+/** O modelo escrito, como campo da abertura lida (omitido quando nenhum nome o diz). */
+const comModeloEscrito = (nomes: readonly { camada: string; bloco?: string }[]) => {
+  const m = modeloDeCorrerPeloNome(nomes);
+  return m ? { modeloEscrito: m } : {};
+};
 /** Bloco cujo nome diz outra coisa — escada, mobília, louça, guarda-corpo, pilar: nunca é esquadria. */
 const NOME_QUE_NAO_E_ESQUADRIA = /escada|degrau|mobil|guarda|corrim|sanit|lou[cç]a|bancada|pilar|cama|mesa|sof[aá]/i;
 /** Largura plausível de uma janela em planta, em mm. */
@@ -1005,6 +1045,8 @@ export function aberturasDoDxf(
       const janelaPeloNome: [number, number][] = [];
       let correrEscrito = false;
       const cobre: Record<'correr' | 'porta' | 'janela', [number, number][]> = { correr: [], porta: [], janela: [] };
+      // Os nomes dos traços de CORRER do vão — de onde sai o modelo (embutida, deslizar, duas folhas).
+      const nomesDeCorrer: { camada: string; bloco?: string }[] = [];
       for (const s of tracos) {
         const la = local(s.a);
         const lb = local(s.b);
@@ -1027,7 +1069,11 @@ export function aberturasDoDxf(
         // Ou a folha corre AO LONGO do vão, cobrindo parte dele — não um tracinho de tampa de 10 cm.
         const aoLongo = asDuasNaFaixa && Math.abs(s.ux * v.ux + s.uy * v.uy) >= 0.99985 && Math.abs(lb.t - la.t) >= 0.3 * v.larguraMm;
         const daPorta = aoLongo || naPontaDoVao(la) || naPontaDoVao(lb);
-        if (s.bloco && (BLOCO_DE_PORTA.test(s.bloco) || NOME_DE_CORRER.test(s.bloco)) && tipo !== 'janela' && daPorta) nomes.add(tipo);
+        if (s.bloco && (BLOCO_DE_PORTA.test(s.bloco) || NOME_DE_CORRER.test(s.bloco)) && tipo !== 'janela' && daPorta) {
+          nomes.add(tipo);
+          // O MODELO (0.110.0) sai só de traço DESTE vão: o bloco da porta ao lado que encosta na ponta não conta.
+          if (tipo === 'correr') nomesDeCorrer.push({ camada: s.camada, bloco: s.bloco });
+        }
         // Janela pelo nome: os traços do bloco, paralelos e dentro da parede, têm de COBRIR o vão (≥ 50%) —
         // um traço solto do bloco de uma janela vizinha fazia "janela" de 2,1 m onde é vão (J75, 02/12/2026).
         if (s.bloco && BLOCO_DE_JANELA.test(s.bloco) && tipo === 'janela' && asDuasNaFaixa && Math.abs(s.ux * v.ux + s.uy * v.uy) >= 0.99985) {
@@ -1038,11 +1084,14 @@ export function aberturasDoDxf(
         if (Math.abs(s.ux * v.ux + s.uy * v.uy) < 0.99985) continue; // ±1°
         const t0 = Math.max(0, Math.min(la.t, lb.t));
         const t1 = Math.min(v.larguraMm, Math.max(la.t, lb.t));
-        if (t1 - t0 >= 50) cobre[tipo].push([t0, t1]);
+        if (t1 - t0 >= 50) {
+          cobre[tipo].push([t0, t1]);
+          if (tipo === 'correr') nomesDeCorrer.push({ camada: s.camada, ...(s.bloco ? { bloco: s.bloco } : {}) });
+        }
       }
       const correr = (): AberturaLida => {
         resumo.correr++;
-        return { kind: 'door', offsetMm: 0, widthMm: 0, heightMm: alturaPorta, sillMm: 0, correr: true } as AberturaLida & { correr: true };
+        return { kind: 'door', offsetMm: 0, widthMm: 0, heightMm: alturaPorta, sillMm: 0, correr: true, ...comModeloEscrito(nomesDeCorrer) } as AberturaLida & { correr: true };
       };
       const porta = (): AberturaLida => {
         // Porta escrita, mas larga demais para uma folha de abrir: é de correr (a "P12 - Porta" de 4 m).
@@ -1081,10 +1130,7 @@ export function aberturasDoDxf(
       // Porta de CORRER (P2.42): sem arco e sem vidro, mas com a folha desenhada rente à parede.
       // Vem DEPOIS da janela de propósito: um vão com vidro dentro é janela, mesmo que passe por ali
       // alguma linha da camada de portas — foi o que tirou 4 janelas do projeto real na primeira versão.
-      if (deCorrer()) {
-        resumo.correr++;
-        return { kind: 'door', offsetMm: 0, widthMm: 0, heightMm: alturaPorta, sillMm: 0, correr: true } as AberturaLida & { correr: true };
-      }
+      if (deCorrer()) return correr();
 
       // ── Nada em cima: vão livre até o teto de hipótese ────────────────────
       // Parede atravessada no buraco (o outro lado do corredor): não há vão nenhum, são duas paredes.
@@ -1572,7 +1618,7 @@ export function vaosNoCanto(
       // de 32 e 20 cm na ponta da janela).
       const paredeDeVerdade = ep.L >= Math.max(VAO_NO_CANTO_MIN_MM, 3 * p.espessuraMm);
       if (!paredeDeVerdade && !simbolo) continue;
-      let melhor: { j: number; ladoQ: 'a' | 'b' | null; C: Ponto; tc: number; largura: number; tipo?: 'janela' | 'correr' } | null = null;
+      let melhor: { j: number; ladoQ: 'a' | 'b' | null; C: Ponto; tc: number; largura: number; tipo?: 'janela' | 'correr'; nomesDeCorrer?: { camada: string; bloco?: string }[] } | null = null;
       for (let j = 0; j < saida.length; j++) {
         const q = saida[j];
         if (j === i) continue;
@@ -1643,6 +1689,7 @@ export function vaosNoCanto(
           // Os traços de esquadria paralelos, dentro da faixa da parede, cobrindo o buraco.
           const intervalos: [number, number][] = [];
           const declarados = new Set<string>();
+          const nomesDeCorrer: { camada: string; bloco?: string }[] = [];
           for (const s of simbolo.tracos) {
             if (Math.abs(s.ux * ux + s.uy * uy) < 0.99985) continue;
             const n = (q2: Ponto) => -(q2.x - E.x) * uy + (q2.y - E.y) * ux;
@@ -1653,13 +1700,14 @@ export function vaosNoCanto(
             if (t1 - t0 < 50) continue;
             intervalos.push([t0, t1]);
             declarados.add(`${s.peloNome ? 'nome' : 'camada'}:${s.esq}`);
+            if (s.esq === 'correr') nomesDeCorrer.push({ camada: s.camada, ...(s.bloco ? { bloco: s.bloco } : {}) });
           }
           if (intervalos.length < 2 || cobertura(intervalos) < 0.6 * largura) continue;
           // A HIERARQUIA (ver `esquadriaDoTraco` em `aberturasDoDxf`): o nome escrito vence a camada.
           // "PORTA - P4" (2 m, camada PORTAS) virava janela neste caso, na prancha do tipo.
           const pelo = (k: string) => declarados.has(`nome:${k}`) || (!['nome:correr', 'nome:porta', 'nome:janela'].some((x) => declarados.has(x)) && declarados.has(`camada:${k}`));
           const tipo: 'janela' | 'correr' = pelo('correr') || pelo('porta') ? 'correr' : 'janela';
-          melhor = { j, ladoQ: pontaDeQ, C, tc, largura, tipo };
+          melhor = { j, ladoQ: pontaDeQ, C, tc, largura, tipo, nomesDeCorrer };
         }
       }
       if (!melhor) continue;
@@ -1684,7 +1732,7 @@ export function vaosNoCanto(
       moverPonta(p, lado, melhor.C);
       const vao: AberturaLida = melhor.tipo && simbolo
         ? melhor.tipo === 'correr'
-          ? ({ kind: 'door', offsetMm: 0, widthMm: Math.round(melhor.largura), heightMm: simbolo.alturaPorta ?? alturaMm, sillMm: 0, correr: true } as AberturaLida & { correr: true })
+          ? ({ kind: 'door', offsetMm: 0, widthMm: Math.round(melhor.largura), heightMm: simbolo.alturaPorta ?? alturaMm, sillMm: 0, correr: true, ...comModeloEscrito(melhor.nomesDeCorrer ?? []) } as AberturaLida & { correr: true })
           : { ...simbolo.janela(), widthMm: Math.round(melhor.largura) }
         : { kind: 'passage', offsetMm: 0, widthMm: Math.round(melhor.largura), heightMm: alturaMm, sillMm: 0 };
       // Em `b`, o vão começa onde a parede acabava; em `a`, termina lá (a ponta andou `tc` para trás).

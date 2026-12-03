@@ -27,7 +27,7 @@ describe('naVitrine', () => {
         const o = naVitrine({ ...base, indicadores_da_versao: GARDEN });
         expect(o.vgv).toBe(11648000);
         expect(o.tir_pct).toBe(GARDEN.tirAnual);
-        expect(o.roi_pct).toBeCloseTo((2377356.900154821 / 6059583.317888486) * 100, 6);
+        expect(o.retorno_capital_pct).toBeCloseTo((2377356.900154821 / 6059583.317888486) * 100, 6);
         expect(o.lucro_liquido).toBe(GARDEN.lucroLiquido);
         expect(o.exposicao_maxima).toBe(GARDEN.exposicaoMaxima);
         expect(o.tma).toBe(12);
@@ -49,14 +49,14 @@ describe('naVitrine', () => {
 
     it('sem versão: nenhum número (rascunho não mostra número digitado nem inventado)', () => {
         const n = numerosDaVitrine({ indicadores_da_versao: null, resultados_da_versao: null, local: null });
-        expect(n).toMatchObject({ vgv: null, tir_pct: null, roi_pct: null, prazo_meses: null, custo_total: null, comVersao: false, cidade: null });
+        expect(n).toMatchObject({ vgv: null, tir_pct: null, retorno_capital_pct: null, prazo_meses: null, custo_total: null, comVersao: false, cidade: null });
     });
 
     it('TIR inexistente e exposição zero viram null, nunca NaN nem divisão por zero', () => {
         const semTir = naVitrine({ ...base, indicadores_da_versao: { ...GARDEN, tirAnual: null } });
         expect(semTir.tir_pct).toBeNull();
         const semExposicao = naVitrine({ ...base, indicadores_da_versao: { ...GARDEN, exposicaoMaxima: 0, semExposicao: true } });
-        expect(semExposicao.roi_pct).toBeNull();
+        expect(semExposicao.retorno_capital_pct).toBeNull();
         const prazoZero = naVitrine({ ...base, indicadores_da_versao: GARDEN, resultados_da_versao: { duracao: 0 } });
         expect(prazoZero.prazo_meses).toBeNull();
     });

@@ -28,9 +28,11 @@ const DICA_DA_COLUNA: Partial<Record<string, string>> = {
     netVgv: TITULO_VGV_LIQUIDO,
     payback: 'Mês em que o caixa acumulado do acionista volta ao positivo',
     multiple: 'Entradas ÷ saídas de caixa do acionista',
+    cost: 'Terreno, obra, rubricas e demais custos do fluxo — o mesmo custo do ROI',
+    roi: 'Lucro líquido ÷ custo total',
 };
 
-// Todas as colunas disponíveis (18) — passadas ao ColumnConfigButton e ao loop de render.
+// Todas as colunas disponíveis (19) — passadas ao ColumnConfigButton e ao loop de render.
 const IMOVIB_COLUMNS: ColumnConfig[] = [
     { key: 'name', label: 'Estudo', sortable: true },
     { key: 'developer', label: 'Incorporadora', sortable: true },
@@ -45,6 +47,7 @@ const IMOVIB_COLUMNS: ColumnConfig[] = [
     { key: 'vpl', label: 'VPL', sortable: true },
     { key: 'irr', label: 'TIR (a.a.)', sortable: true },
     { key: 'margin', label: 'Margem', sortable: true },
+    { key: 'roi', label: 'ROI', sortable: true },
     { key: 'exposure', label: 'Exposição máx.', sortable: true },
     // Item 2.5 do plano 2026-11-11: ocultas por padrão.
     { key: 'payback', label: 'Payback', sortable: true },
@@ -63,7 +66,7 @@ const DEFAULT_COLUMNS = IMOVIB_COLUMNS.filter(c => DEFAULT_VISIBLE_KEYS.includes
 const IMOVIB_COL_WIDTHS: Record<string, number> = {
     name: 220, developer: 180, segment: 140, phase: 130, development_modality: 150,
     zoning: 140, version: 90, vgv: 140, netVgv: 140, cost: 140, vpl: 130, irr: 110,
-    margin: 110, exposure: 140, payback: 110, multiple: 110, created_at: 130, updated_at: 130, actions: 60,
+    margin: 110, roi: 110, exposure: 140, payback: 110, multiple: 110, created_at: 130, updated_at: 130, actions: 60,
 };
 
 // Cores das fases que o formulário grava (IMOVIB_FASES em
@@ -159,7 +162,8 @@ const ImovibDashboard: React.FC<ImovibDashboardProps> = ({ onNewStudy, onViewStu
         // Só indicadores do próprio fluxo — ponto de equilíbrio (que roda o motor
         // dezenas de vezes) não entra na listagem.
         const ind = calcularIndicadores(m, study.discount_rate ?? IMOVIB_DEFAULTS.discount_rate);
-        return { study, m, cost: m.constCostTotal + m.landCost, margin, ind };
+        // Custo total = o do ROI e do custo/m² (terreno, obra, rubricas e demais custos), não só obra + terreno.
+        return { study, m, cost: ind.custoTotal, margin, ind };
     }), [studies]);
 
     const filteredRows = useMemo(() => {
@@ -197,6 +201,7 @@ const ImovibDashboard: React.FC<ImovibDashboardProps> = ({ onNewStudy, onViewStu
                 case 'vpl': return num(ra.m.vpl, rb.m.vpl);
                 case 'irr': return num(ra.m.annualIrr, rb.m.annualIrr);
                 case 'margin': return num(ra.margin, rb.margin);
+                case 'roi': return num(ra.ind.margemSobreCusto ?? NaN, rb.ind.margemSobreCusto ?? NaN);
                 case 'exposure': return num(ra.m.maxExposure, rb.m.maxExposure);
                 // "Sem exposição" (caixa nunca negativo) ordena antes do Mês 1; "—" (nunca recupera) por último.
                 case 'payback': return num(ra.ind.semExposicao ? 0 : ra.ind.paybackSimplesMes ?? NaN, rb.ind.semExposicao ? 0 : rb.ind.paybackSimplesMes ?? NaN);
@@ -449,6 +454,11 @@ const ImovibDashboard: React.FC<ImovibDashboardProps> = ({ onNewStudy, onViewStu
                                         {visible.includes('margin') && (
                                             <td className="px-6 py-2.5 border-r border-gray-100 last:border-r-0 text-right text-sm font-medium text-gray-800">
                                                 {Number.isNaN(margin) ? '—' : formatPercent(margin, { asPoints: true, decimals: 1 })}
+                                            </td>
+                                        )}
+                                        {visible.includes('roi') && (
+                                            <td className="px-6 py-2.5 border-r border-gray-100 last:border-r-0 text-right text-sm font-medium text-gray-800" title="Lucro líquido ÷ custo total">
+                                                {ind.margemSobreCusto == null ? '—' : formatPercent(ind.margemSobreCusto * 100, { asPoints: true, decimals: 1 })}
                                             </td>
                                         )}
                                         {visible.includes('exposure') && (

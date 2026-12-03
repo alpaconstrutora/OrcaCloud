@@ -33,6 +33,19 @@ export interface ResultadosDaVersao {
     multiplo: number | null;
     /** Caixa acumulado nunca negativo: não há payback. Versões antigas não têm o campo (ver `semExposicaoDa`). */
     semExposicao?: boolean;
+    // Congelados desde 02/12/2026 (#927: ROI, índice de lucratividade, custo/m²). Versões anteriores não têm: a
+    // comparação mostra "—", menos o retorno sobre o capital, que sai do lucro e da exposição (`retornoCapitalDa`).
+    /** Terreno, obra, rubricas e demais custos do fluxo — o divisor do ROI. */
+    custoTotal?: number;
+    /** ROI = lucro ÷ custo total, em %. */
+    roiPct?: number | null;
+    /** Lucro ÷ exposição máxima, em %; null = sem exposição. */
+    retornoCapitalPct?: number | null;
+    /** VP das entradas ÷ VP das saídas, à TMA. */
+    indiceDeLucratividade?: number | null;
+    /** % a.a. */
+    tirmAnual?: number | null;
+    custoTotalPorM2Privativo?: number | null;
 }
 
 export const INDICADORES_DA_VERSAO: { chave: keyof ResultadosDaVersao; rotulo: string; unidade: string }[] = [
@@ -40,16 +53,22 @@ export const INDICADORES_DA_VERSAO: { chave: keyof ResultadosDaVersao; rotulo: s
     { chave: 'vgvLiquido', rotulo: 'VGV líquido', unidade: 'R$' },
     { chave: 'custoObra', rotulo: 'Custo de obra', unidade: 'R$' },
     { chave: 'terreno', rotulo: 'Terreno', unidade: 'R$' },
+    { chave: 'custoTotal', rotulo: 'Custo total', unidade: 'R$' },
     { chave: 'vpl', rotulo: 'VPL', unidade: 'R$' },
     { chave: 'tirAnual', rotulo: 'TIR', unidade: '% a.a.' },
     { chave: 'vplProjeto', rotulo: 'VPL do projeto', unidade: 'R$' },
     { chave: 'tirProjetoAnual', rotulo: 'TIR do projeto', unidade: '% a.a.' },
+    { chave: 'tirmAnual', rotulo: 'TIRM', unidade: '% a.a.' },
+    { chave: 'indiceDeLucratividade', rotulo: 'Índice de lucratividade', unidade: 'x' },
     { chave: 'exposicaoMaxima', rotulo: 'Exposição máxima', unidade: 'R$' },
     { chave: 'lucroLiquido', rotulo: 'Lucro líquido', unidade: 'R$' },
     { chave: 'margemLiquidaPct', rotulo: 'Margem líquida sobre o VGV', unidade: '%' },
+    { chave: 'roiPct', rotulo: 'ROI', unidade: '%' },
+    { chave: 'retornoCapitalPct', rotulo: 'Retorno sobre o capital', unidade: '%' },
     { chave: 'paybackMes', rotulo: 'Payback simples', unidade: 'mês' },
     { chave: 'multiplo', rotulo: 'Múltiplo do capital', unidade: 'x' },
     { chave: 'duracao', rotulo: 'Duração', unidade: 'meses' },
+    { chave: 'custoTotalPorM2Privativo', rotulo: 'Custo total por m² privativo', unidade: 'R$/m²' },
 ];
 
 const finito = (x: number | null | undefined): number | null => (x == null || !Number.isFinite(x) ? null : x);
@@ -74,6 +93,12 @@ export function resultadosDoEstudo(study: ImovibStudy): ResultadosDaVersao {
         paybackMes: ind.paybackSimplesMes,
         multiplo: finito(ind.multiploDoCapital),
         semExposicao: ind.semExposicao,
+        custoTotal: ind.custoTotal,
+        roiPct: ind.margemSobreCusto == null ? null : finito(ind.margemSobreCusto * 100),
+        retornoCapitalPct: ind.retornoSobreCapital == null ? null : finito(ind.retornoSobreCapital * 100),
+        indiceDeLucratividade: finito(ind.indiceDeLucratividade),
+        tirmAnual: finito(ind.tirModificadaAnual),
+        custoTotalPorM2Privativo: finito(r.produto.custoTotalPorM2Privativo),
     };
 }
 
@@ -228,6 +253,10 @@ export function congeladoDaVersao(calculo: CalculoDaVersao | null | undefined, e
 /** Versão antiga não guardava `semExposicao`: exposição máxima zero quer dizer o mesmo. */
 export const semExposicaoDa = (r: ResultadosDaVersao): boolean => r.semExposicao ?? r.exposicaoMaxima <= 0;
 
+/** Versão antiga não guardava o retorno sobre o capital: é o lucro ÷ a exposição que ela guardou. */
+export const retornoCapitalDa = (r: ResultadosDaVersao): number | null =>
+    r.retornoCapitalPct !== undefined ? r.retornoCapitalPct : semExposicaoDa(r) ? null : finito((r.lucroLiquido / r.exposicaoMaxima) * 100);
+
 export function diferencaEntreVersoes(a: LadoDaComparacao, b: LadoDaComparacao): DiferencaEntreVersoes {
     const ma = memorialDePremissas(a.snapshot);
     const mb = new Map(memorialDePremissas(b.snapshot).map(l => [String(l.campo), l]));
@@ -261,6 +290,7 @@ export function diferencaEntreVersoes(a: LadoDaComparacao, b: LadoDaComparacao):
                 ...(sb ? { textoB: 'Sem exposição' } : {}),
             };
         }
+        if (i.chave === 'retornoCapitalPct') return { ...i, a: retornoCapitalDa(a.results), b: retornoCapitalDa(b.results) };
         return { ...i, a: (a.results[i.chave] as number | null | undefined) ?? null, b: (b.results[i.chave] as number | null | undefined) ?? null };
     });
     return { premissas, indicadores };

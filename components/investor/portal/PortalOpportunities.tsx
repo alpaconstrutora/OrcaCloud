@@ -135,7 +135,7 @@ const PortalOpportunities: React.FC<Props> = ({ opportunities: recebidas, invest
                                 <Th>Empreendimento</Th>
                                 <Th>Tipo</Th>
                                 <Th>VGV</Th>
-                                <Th>ROI</Th>
+                                <Th>Retorno sobre o capital</Th>
                                 <Th>TIR</Th>
                                 <Th>Ticket mínimo</Th>
                                 <Th>Status</Th>
@@ -194,7 +194,7 @@ const PortalOpportunities: React.FC<Props> = ({ opportunities: recebidas, invest
                                             </Td>
                                             <Td>{o.opportunity_type ? <TagChip>{OPPORTUNITY_TYPE_LABELS[o.opportunity_type]}</TagChip> : '—'}</Td>
                                             <Td className="tabular-nums">{o.vgv ? fmtBRL(o.vgv) : '—'}</Td>
-                                            <Td className={`tabular-nums ${(o.roi_pct ?? 0) > 0 ? 'text-emerald-600' : ''}`}>{pct(o.roi_pct)}</Td>
+                                            <Td className={`tabular-nums ${(o.retorno_capital_pct ?? 0) > 0 ? 'text-emerald-600' : ''}`}>{pct(o.retorno_capital_pct)}</Td>
                                             <Td className="tabular-nums">{pct(o.tir_pct)}</Td>
                                             <Td className="tabular-nums">{o.ticket_min ? fmtBRL(o.ticket_min) : '—'}</Td>
                                             <Td><StatusPill tone={STATUS_TONE[status]}>{OPPORTUNITY_STATUS_LABELS[status]}</StatusPill></Td>

@@ -1,5 +1,7 @@
 import { describe, it, expect } from 'vitest';
-import { resultadosDoEstudo, diferencaEntreVersoes, INDICADORES_DA_VERSAO } from '../utils/imovibVersoes';
+import { resultadosDoEstudo, diferencaEntreVersoes, INDICADORES_DA_VERSAO, type ResultadosDaVersao } from '../utils/imovibVersoes';
+import { computeImovibMath } from '../utils/imovibMotor';
+import { calcularIndicadores } from '../utils/imovibIndicadores';
 import { baseStudy, withCost } from './fixtures/imovibEstudos';
 
 /**
@@ -89,5 +91,37 @@ describe('payback de estudo sem exposição', () => {
         const linha = diferencaEntreVersoes(versao(baseStudy()), versao(baseStudy())).indicadores.find(i => i.chave === 'paybackMes')!;
         expect(linha.textoA).toBeUndefined();
         expect(typeof linha.a).toBe('number');
+    });
+});
+
+describe('indicadores do #927 na versão (verificação de 02/12/2026)', () => {
+    const estudo = () => withCost(14_000, { funding_debt_percent: 60, financing_rate_annual: 14 });
+
+    it('a versão congela ROI, retorno sobre o capital, IL, TIRM e custo/m² — os mesmos números do Imovib', () => {
+        const s = estudo();
+        const m = computeImovibMath(s);
+        const ind = calcularIndicadores(m, s.discount_rate ?? 12);
+        const r = resultadosDoEstudo(s);
+        expect(r.custoTotal).toBeCloseTo(ind.custoTotal, 6);
+        expect(r.roiPct).toBeCloseTo((r.lucroLiquido / r.custoTotal!) * 100, 6);
+        expect(r.retornoCapitalPct).toBeCloseTo((r.lucroLiquido / r.exposicaoMaxima) * 100, 6);
+        expect(r.indiceDeLucratividade).toBeCloseTo(ind.indiceDeLucratividade!, 9);
+        expect(r.tirmAnual).toBeCloseTo(ind.tirModificadaAnual!, 9);
+        expect(r.custoTotalPorM2Privativo).toBeCloseTo(m.produto.custoTotalPorM2Privativo!, 6);
+        for (const c of ['custoTotal', 'roiPct', 'retornoCapitalPct', 'indiceDeLucratividade', 'tirmAnual', 'custoTotalPorM2Privativo']) {
+            expect(INDICADORES_DA_VERSAO.map(i => i.chave), c).toContain(c);
+        }
+    });
+
+    it('versão antiga (sem os campos novos) × nova: ROI sai "—"; o retorno sobre o capital sai do lucro e da exposição dela', () => {
+        const nova = resultadosDoEstudo(estudo());
+        const { custoTotal, roiPct, retornoCapitalPct, indiceDeLucratividade, tirmAnual, custoTotalPorM2Privativo, ...antiga } = nova;
+        void custoTotal; void roiPct; void indiceDeLucratividade; void tirmAnual; void custoTotalPorM2Privativo;
+        const d = diferencaEntreVersoes({ snapshot: estudo(), results: antiga as ResultadosDaVersao }, { snapshot: estudo(), results: nova });
+        const linha = (c: string) => d.indicadores.find(i => i.chave === c)!;
+        expect(linha('roiPct').a).toBeNull();
+        expect(linha('roiPct').b).toBeCloseTo(nova.roiPct!, 9);
+        expect(linha('retornoCapitalPct').a).toBeCloseTo(retornoCapitalPct!, 9);
+        expect(linha('retornoCapitalPct').b).toBeCloseTo(retornoCapitalPct!, 9);
     });
 });

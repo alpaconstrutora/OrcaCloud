@@ -70,6 +70,35 @@ describe('números congelados na versão', () => {
         expect(within(kpis).getByText('R$ 123.456')).toBeTruthy();
     });
 
+    it('rentabilidade (02/12/2026): versão nova mostra retorno sobre o capital, ROI e IL congelados', () => {
+        const c = calculoDaVersao(dados(), versao);
+        const ind = c.investidor.indicadores;
+        const vp = versaoPublicadaDoSnapshot({ ...(baseStudy() as object), calculo: c } as never, versao, organizacao);
+        render(<ImovibPainelDoInvestidor versaoPublicada={vp} study={vp.study} cenarios={[]} accent="portal" />);
+        const grupo = screen.getByRole('group', { name: 'Rentabilidade' });
+        const num = (v: number) => v.toLocaleString('pt-BR', { maximumFractionDigits: 2 });
+        expect(within(grupo).getByText('Retorno sobre o capital')).toBeTruthy();
+        expect(within(grupo).getByText(`${num(ind.retornoCapitalPct!)}%`)).toBeTruthy();
+        expect(within(grupo).getByText(`${num(ind.roiPct!)}%`)).toBeTruthy();
+        expect(within(grupo).getByText(`${num(ind.indiceDeLucratividade!)}x`)).toBeTruthy();
+        expect(ind.retornoCapitalPct).toBeCloseTo((ind.lucroLiquido / ind.exposicaoMaxima) * 100, 9);
+    });
+
+    it('versão de antes de 02/12/2026 (sem os campos): retorno sobre o capital pelo lucro ÷ exposição dela; sem ROI nem IL, e sem "—"', () => {
+        const c = calculoImpossivel();
+        const { retornoCapitalPct, roiPct, indiceDeLucratividade, ...antigo } = c.investidor.indicadores;
+        void retornoCapitalPct; void roiPct; void indiceDeLucratividade;
+        c.investidor.indicadores = antigo;
+        const vp = versaoPublicadaDoSnapshot({ ...(baseStudy() as object), calculo: c } as never, versao, organizacao);
+        render(<ImovibPainelDoInvestidor versaoPublicada={vp} study={vp.study} cenarios={[]} accent="portal" />);
+        const grupo = screen.getByRole('group', { name: 'Rentabilidade' });
+        const esperado = (antigo.lucroLiquido / antigo.exposicaoMaxima) * 100;
+        expect(within(grupo).getByText(`${esperado.toLocaleString('pt-BR', { maximumFractionDigits: 2 })}%`)).toBeTruthy();
+        expect(within(grupo).queryByText('ROI')).toBeNull();
+        expect(within(grupo).queryByText('Índice de lucratividade')).toBeNull();
+        expect(within(grupo).queryByText('—')).toBeNull();
+    });
+
     it('o PDF usa as seções congeladas da edição pedida', async () => {
         const c = calculoImpossivel();
         const doInvestidor = await gerarRelatorioCompleto(dados(), { edicao: 'investidor', versao, congelado: congeladoDaVersao(c, 'investidor') });

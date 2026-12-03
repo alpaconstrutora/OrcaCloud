@@ -223,7 +223,7 @@ const OpportunityForm: React.FC<Props> = ({ initial, organizationId, onSave, onC
                             <span className="text-xs text-blue-400 ml-1">(opcional)</span>
                         </div>
                         <p className="text-xs text-blue-500 mb-3 leading-relaxed">
-                            O investidor vê os números da versão congelada do estudo — VGV, TIR, ROI, prazo, custo,
+                            O investidor vê os números da versão congelada do estudo — VGV, TIR, retorno sobre o capital, prazo, custo,
                             fluxo de caixa, cenários e ficha técnica. Nada disso se digita aqui.
                         </p>
                         <div className="flex items-center gap-2">
@@ -297,7 +297,7 @@ const OpportunityForm: React.FC<Props> = ({ initial, organizationId, onSave, onC
                                 <dt className="text-slate-500">Parecer do analista</dt><dd className="text-slate-900">{lido.parecer ? (ROTULO_DO_PARECER as Record<string, string>)[lido.parecer] ?? lido.parecer : 'Não registrado'}</dd>
                             </dl>
                         )}
-                        <p className="text-xs text-slate-500">VGV, TIR, ROI, prazo, custo e ficha técnica vêm da versão escolhida acima.</p>
+                        <p className="text-xs text-slate-500">VGV, TIR, retorno sobre o capital, prazo, custo e ficha técnica vêm da versão escolhida acima.</p>
                     </section>
 
                     {/* ── Captação: ticket mínimo (regra comercial) e a SPE que recebe o dinheiro (Fase 4) ── */}

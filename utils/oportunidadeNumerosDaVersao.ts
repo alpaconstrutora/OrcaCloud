@@ -2,15 +2,16 @@
  * A VITRINE da oportunidade: todos os números vêm da versão congelada do Imovib, e o local e a obra, do
  * empreendimento do estudo. Nada é digitado na oportunidade (decisões D1/D2 do plano
  * docs/planos/2026-11-21-imovib-oportunidades-consolidacao.md, Fase 2; antes, desde 16/11/2026, só
- * VGV/ROI/TIR vinham da versão e o resto do formulário).
+ * VGV/retorno/TIR vinham da versão e o resto do formulário).
  *
  * Fontes (as mesmas na lista do gestor e na do portal):
  *  - `indicadores_da_versao` = `snapshot.calculo.investidor.indicadores` (utils/imovibCalculoDaVersao.ts);
  *  - `resultados_da_versao`  = `results` da versão (prazo e custos do congelamento, utils/imovibVersoes.ts);
  *  - `local`                 = empreendimento ligado ao estudo.
  *
- * ROI = "Retorno sobre o capital" do Imovib: lucro líquido ÷ exposição máxima (a conta de
- * `retornoSobreCapital` em utils/imovibIndicadores.ts). Sem exposição, não há ROI.
+ * Retorno sobre o capital = o do Imovib: lucro líquido ÷ exposição máxima (a conta de `retornoSobreCapital` em
+ * utils/imovibIndicadores.ts). Sem exposição, não há retorno. Até 02/12/2026 se chamava "ROI" aqui; no Imovib, ROI
+ * é lucro ÷ custo total (#927) — o mesmo nome com dois números confundia o investidor.
  * Sem versão: todos os números são null ("—"); rascunho sem versão não mostra número nenhum.
  * Testes: __tests__/oportunidadeNumerosDaVersao.test.ts.
  */
@@ -22,8 +23,8 @@ export interface NumerosDaVitrine {
     vgv: number | null;
     /** % a.a.; null = sem TIR. */
     tir_pct: number | null;
-    /** % sobre a exposição máxima. */
-    roi_pct: number | null;
+    /** Retorno sobre o capital: % do lucro sobre a exposição máxima (não é o ROI, que é sobre o custo total). */
+    retorno_capital_pct: number | null;
     lucro_liquido: number | null;
     exposicao_maxima: number | null;
     /** Meses do primeiro ao último fluxo do estudo. */
@@ -57,14 +58,14 @@ export function numerosDaVitrine(o: Pick<InvestorOpportunity, 'indicadores_da_ve
     const res = o.resultados_da_versao ?? null;
     const lucro = finito(ind?.lucroLiquido);
     const exposicao = finito(ind?.exposicaoMaxima);
-    const roi = lucro != null && exposicao != null && exposicao > 0 && !ind?.semExposicao ? (lucro / exposicao) * 100 : null;
+    const retorno = lucro != null && exposicao != null && exposicao > 0 && !ind?.semExposicao ? (lucro / exposicao) * 100 : null;
     const obra = finito(res?.custoObra);
     const terreno = finito(res?.terreno);
     const prazo = finito(res?.duracao);
     return {
         vgv: finito(ind?.vgv),
         tir_pct: finito(ind?.tirAnual),
-        roi_pct: roi,
+        retorno_capital_pct: retorno,
         lucro_liquido: lucro,
         exposicao_maxima: exposicao,
         prazo_meses: prazo != null && prazo > 0 ? prazo : null,

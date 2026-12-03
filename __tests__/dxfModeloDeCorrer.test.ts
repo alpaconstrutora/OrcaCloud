@@ -61,3 +61,17 @@ describe('o modelo na importação, ponta a ponta', () => {
     expect(modelo('PORTAS INTERNAS', 900)).toEqual(['deslizar']);
   });
 });
+
+describe('o modelo não vaza do vizinho (revisão de 03/12/2026)', () => {
+  it('⚠️ o bloco de uma porta embutida VIZINHA, encostado na ponta do vão, não passa o modelo dela', () => {
+    // Vão de 800 com a folha na camada de correr (deslizar pela largura); da ponta x=2800 sai, perpendicular,
+    // um traço de 400 mm do bloco da porta ao lado — do tamanho de OUTRA porta, não deste vão.
+    const segmentos = [
+      traco('PORTA DE CORRER', 2000, 40, 2800, 40), traco('PORTA DE CORRER', 2000, -40, 2800, -40),
+      traco('PORTAS', 2800, 0, 2800, 400, 'PORTA CORRER EMBUTIDA P9'),
+    ];
+    const { paredes } = aberturasDoDxf([parede(0, 0, 2000, 0), parede(2800, 0, 5800, 0)], { segmentos, arcos: [] }, 1, 'Parede 15cm', 2800, undefined, PAPEIS);
+    const correr = paredes.flatMap((p) => p.aberturas.filter((a) => (a as { correr?: boolean }).correr));
+    expect(correr.map((a) => modeloDaCorrerImportada(a))).toEqual(['deslizar']);
+  });
+});

@@ -1056,7 +1056,6 @@ export function aberturasDoDxf(
         if (!umaNaFaixa) continue;
         const tipo = esquadriaDoTraco(s);
         if (!tipo) continue;
-        if (tipo === 'correr') nomesDeCorrer.push({ camada: s.camada, ...(s.bloco ? { bloco: s.bloco } : {}) });
         // O nome do bloco: a PORTA basta uma ponta dentro da parede (a folha desenhada aberta sai dela, a
         // partir do batente); a JANELA, o traço inteiro dentro (o bloco de janela de uma parede vizinha a
         // 0,7 m fazia "janela" de 4,3 m em cima de uma bancada).
@@ -1070,7 +1069,11 @@ export function aberturasDoDxf(
         // Ou a folha corre AO LONGO do vão, cobrindo parte dele — não um tracinho de tampa de 10 cm.
         const aoLongo = asDuasNaFaixa && Math.abs(s.ux * v.ux + s.uy * v.uy) >= 0.99985 && Math.abs(lb.t - la.t) >= 0.3 * v.larguraMm;
         const daPorta = aoLongo || naPontaDoVao(la) || naPontaDoVao(lb);
-        if (s.bloco && (BLOCO_DE_PORTA.test(s.bloco) || NOME_DE_CORRER.test(s.bloco)) && tipo !== 'janela' && daPorta) nomes.add(tipo);
+        if (s.bloco && (BLOCO_DE_PORTA.test(s.bloco) || NOME_DE_CORRER.test(s.bloco)) && tipo !== 'janela' && daPorta) {
+          nomes.add(tipo);
+          // O MODELO (0.110.0) sai só de traço DESTE vão: o bloco da porta ao lado que encosta na ponta não conta.
+          if (tipo === 'correr') nomesDeCorrer.push({ camada: s.camada, bloco: s.bloco });
+        }
         // Janela pelo nome: os traços do bloco, paralelos e dentro da parede, têm de COBRIR o vão (≥ 50%) —
         // um traço solto do bloco de uma janela vizinha fazia "janela" de 2,1 m onde é vão (J75, 02/12/2026).
         if (s.bloco && BLOCO_DE_JANELA.test(s.bloco) && tipo === 'janela' && asDuasNaFaixa && Math.abs(s.ux * v.ux + s.uy * v.uy) >= 0.99985) {
@@ -1081,7 +1084,10 @@ export function aberturasDoDxf(
         if (Math.abs(s.ux * v.ux + s.uy * v.uy) < 0.99985) continue; // ±1°
         const t0 = Math.max(0, Math.min(la.t, lb.t));
         const t1 = Math.min(v.larguraMm, Math.max(la.t, lb.t));
-        if (t1 - t0 >= 50) cobre[tipo].push([t0, t1]);
+        if (t1 - t0 >= 50) {
+          cobre[tipo].push([t0, t1]);
+          if (tipo === 'correr') nomesDeCorrer.push({ camada: s.camada, ...(s.bloco ? { bloco: s.bloco } : {}) });
+        }
       }
       const correr = (): AberturaLida => {
         resumo.correr++;

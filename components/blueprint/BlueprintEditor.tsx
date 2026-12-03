@@ -361,6 +361,7 @@ import { nucleosDoNivel } from '../../utils/blueprintNucleoVertical';
 import PainelEsquadria from './PainelEsquadria';
 import PainelFolhas from './PainelFolhas';
 import { camposDoModeloDeCorrer, comandosDoModeloDeCorrer } from '../../utils/blueprintFolhas';
+import { comandosParaAplicarTipo } from '../../utils/blueprintAplicarTipoDeEsquadria';
 import PainelCameraSelecionada from './PainelCameraSelecionada';
 import { cameraNoMundo3d, topicoDaCamera } from '../../utils/blueprintCamera';
 import PainelBibliotecaComponentes from './PainelBibliotecaComponentes';
@@ -6755,28 +6756,7 @@ export default function BlueprintEditor({ study, branchId, onBack, onTrocarRamo,
    * 90×210 quando o tipo diz 80×210 produziria uma P1 que não é P1.
    */
   function aplicarTipoDeEsquadria(abertura: Opening, tipo: TipoDeEsquadria) {
-    editor.runBatch([
-      { type: 'SetOpeningKind', openingId: abertura.id, kind: tipo.kind, embutida: tipo.embutida },
-      {
-        type: 'SetOpeningSize',
-        openingId: abertura.id,
-        widthMm: tipo.widthMm,
-        heightMm: tipo.heightMm,
-        sillMm: tipo.sillMm,
-      },
-      {
-        type: 'SetOpeningEsquadria',
-        openingId: abertura.id,
-        esquadria: { nome: tipo.nome, itemCode: tipo.itemCode, descricao: tipo.descricao },
-      },
-      // E1.1 da climatização: o tipo leva o vidro junto — e um tipo SEM vidro limpa o da abertura,
-      // porque "aplicar o tipo" é aplicá-lo inteiro (uma J1 não é J1 com outro vidro).
-      { type: 'SetOpeningVidro', openingId: abertura.id, vidro: tipo.vidro ?? null },
-      // F8: as folhas idem — tipo sem folhas volta a abertura ao desenho padrão. Só porta/janela as têm.
-      ...(tipo.kind === 'door' || tipo.kind === 'window'
-        ? [{ type: 'SetOpeningConfiguracao' as const, openingId: abertura.id, configuracao: tipo.configuracao ?? null }]
-        : []),
-    ]);
+    editor.runBatch(comandosParaAplicarTipo(abertura.id, tipo));
   }
 
   /**
@@ -19300,6 +19280,7 @@ export default function BlueprintEditor({ study, branchId, onBack, onTrocarRamo,
             <PainelEsquadrias
               grupos={quant.totais.porEsquadria ?? []}
               configuracaoDe={(id) => editor.model.openings.find((o) => o.id === id)?.configuracao}
+              embutidaDe={(id) => !!editor.model.openings.find((o) => o.id === id)?.embutida}
               rotuloDoTipoDe={(id) => {
                 const o = editor.model.openings.find((x) => x.id === id);
                 return o ? nomeDaAbertura(o) : '';

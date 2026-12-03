@@ -2,6 +2,8 @@ import { describe, expect, it } from 'vitest';
 import { camposDoModeloDeCorrer, comandosDoModeloDeCorrer, pecas3dDasFolhas, simboloDasFolhas } from '../utils/blueprintFolhas';
 import { projetarElevacao } from '../utils/blueprintElevation';
 import { operacaoIfcDaAbertura } from '../utils/blueprintIfc';
+import { comandosParaAplicarTipo } from '../utils/blueprintAplicarTipoDeEsquadria';
+import { comandosParaIgualar } from '../utils/blueprintIgualar';
 import {
   KernelError,
   applyBatch,
@@ -181,5 +183,40 @@ describe('modelos de porta de correr · saídas', () => {
     // Uma porta de abrir que vira "de deslizar" vira sliding.
     const porta = applyCommand(comParede(), { type: 'AddOpening', wallId: comParede().walls[0].id, kind: 'door', offsetMm: 1000, widthMm: 900, heightMm: 2100, sillMm: 0 } as Command).model;
     expect(aplicar(porta, 'deslizar').openings[0].kind).toBe('sliding');
+  });
+});
+
+describe('modelos de porta de correr · tipo do catálogo e Igualar (revisão de 03/12/2026)', () => {
+  const tipo = (extra: Record<string, unknown>) => ({
+    nome: 'PC1', kind: 'sliding' as const, widthMm: 1600, heightMm: 2100, sillMm: 0, embutida: false, itemCode: '', descricao: '', vidro: null, configuracao: null, ...extra,
+  });
+  const porta = () => applyCommand(comParede(), { type: 'AddOpening', wallId: comParede().walls[0].id, kind: 'door', offsetMm: 1000, widthMm: 900, heightMm: 2100, sillMm: 0 } as Command).model;
+
+  it('aplicar um tipo "de correr" leva as folhas: a porta vira de correr, com a assinatura do tipo', () => {
+    const m = porta();
+    const o = applyBatch(m, comandosParaAplicarTipo(m.openings[0].id, tipo({ configuracao: DUAS }))).model.openings[0];
+    expect(modeloDeCorrer(o)).toBe('correr');
+    expect(assinaturaDaEsquadria(o)).toBe('sliding|1600|2100|PC1||cfg:CORRER50+CORRER50');
+  });
+
+  it('aplicar um tipo de deslizar numa de correr tira as folhas; um de embutida põe no bolso', () => {
+    const m = abertura(comParede(), { configuracao: DUAS });
+    expect(modeloDeCorrer(applyBatch(m, comandosParaAplicarTipo(m.openings[0].id, tipo({}))).model.openings[0])).toBe('deslizar');
+    expect(modeloDeCorrer(applyBatch(m, comandosParaAplicarTipo(m.openings[0].id, tipo({ embutida: true }))).model.openings[0])).toBe('embutida');
+  });
+
+  it('Igualar só o "tipo": a de deslizar vira de correr como a referência', () => {
+    let m = comParede();
+    m = applyBatch(m, [
+      { type: 'AddOpening', wallId: m.walls[0].id, kind: 'sliding', offsetMm: 200, widthMm: 1600, heightMm: 2100, sillMm: 0, configuracao: DUAS },
+      { type: 'AddOpening', wallId: m.walls[0].id, kind: 'sliding', offsetMm: 2500, widthMm: 1600, heightMm: 2100, sillMm: 0 },
+    ] as Command[]).model;
+    const [ref, alvo] = m.openings.map((o) => o.id);
+    const r = comandosParaIgualar(m, ref, [alvo], { parede: [], abertura: ['tipo'] });
+    expect(r.aplicados).toEqual([alvo]);
+    expect(modeloDeCorrer(applyBatch(m, r.comandos).model.openings.find((o) => o.id === alvo)!)).toBe('correr');
+    // E o contrário: a referência de deslizar tira as folhas do destino.
+    const volta = comandosParaIgualar(m, alvo, [ref], { parede: [], abertura: ['tipo'] });
+    expect(modeloDeCorrer(applyBatch(m, volta.comandos).model.openings.find((o) => o.id === ref)!)).toBe('deslizar');
   });
 });

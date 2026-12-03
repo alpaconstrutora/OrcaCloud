@@ -66,6 +66,8 @@ interface Props {
    * leitura de `configuracaoDe`). Ausente = o nome da família.
    */
   rotuloDoTipoDe?: (openingId: string) => string;
+  /** A embutida (0.110.0) tem linha própria no quadro (`|emb`): "Salvar no catálogo" a guarda como embutida. */
+  embutidaDe?: (openingId: string) => boolean;
   /**
    * UNIFICAR TIPOS PRÓXIMOS (P2.50). A proposta chega pronta porque depende do
    * MODELO (saber se a medida nova cabe na parede), e este painel só conhece o
@@ -93,6 +95,7 @@ export default function PainelEsquadrias({
   onSelecionar,
   configuracaoDe,
   rotuloDoTipoDe,
+  embutidaDe,
   unificacoes = [],
   toleranciaMm = TOLERANCIA_PADRAO_MM,
   onTolerancia,
@@ -297,7 +300,8 @@ export default function PainelEsquadrias({
           // O peitoril não vem no quadro (não distingue tipo); o catálogo aceita 0
           // e o painel do selecionado ajusta quando importar.
           sillMm: 0,
-          embutida: false,
+          // A assinatura separa a embutida (`|emb`), então o grupo inteiro é ou não é — lê da 1ª abertura.
+          embutida: g.tipo === 'sliding' && !!embutidaDe?.(g.openingIds[0]),
           itemCode: v.itemCode,
           descricao: v.descricao,
           // O quadro de esquadrias agrupa por kind × medidas × nome — não carrega o vidro

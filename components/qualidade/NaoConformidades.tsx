@@ -10,7 +10,7 @@ import { useToast } from '../../hooks/useToast';
 import { useStore } from '../../store/useStore';
 import { temAcessoTotal } from '../../lib/acessoTotal';
 import { vinculosDoUsuario } from '../../utils/modulosPermitidos';
-import { MOTIVO_SEM_LIBERACAO, podeLiberarQualidade } from '../../utils/permissaoQualidadeSiac';
+import { motivoSemDecidirRetido, podeLiberarQualidade } from '../../utils/permissaoQualidadeSiac';
 import Button from '../ui/Button';
 import { useConfirm } from '../ui/confirm';
 import { Sheet, SheetDescription, SheetFooter, SheetHeader, SheetPanel, SheetTitle } from '../ui/sheet';
@@ -138,8 +138,10 @@ export const NaoConformidades: React.FC<Props> = ({ sgqs, itens, nomesDasOrgs })
         const pode = !!membro && podeLiberarQualidade({
             permissoes: membro.permissions as unknown as Record<string, unknown>, papel: membro.role ?? null, acessoTotal: false,
         });
-        return pode ? null : MOTIVO_SEM_LIBERACAO;
-    }, [acessoTotal, vinculos, itens, nomeOrg]);
+        if (pode) return null;
+        const nomeDoSgq = nomesDasOrgs[orgDoMaterial] ?? vinculos.find(v => v.org.id === orgDoMaterial)?.org.name ?? 'a organização do sistema da qualidade';
+        return motivoSemDecidirRetido(nomeDoSgq);
+    }, [acessoTotal, vinculos, itens, nomeOrg, nomesDasOrgs]);
 
     // ── Decidir o retido ──
     const [decidindo, setDecidindo] = React.useState<NcLinha | null>(null);
@@ -183,19 +185,33 @@ export const NaoConformidades: React.FC<Props> = ({ sgqs, itens, nomesDasOrgs })
             setDecidindo(null);
 
             let aviso = destino === 'devolvido' ? 'Material devolvido.' : 'Material aceito com restrição.';
+            // Falha depois da decisão gravada (não desfaz nada) — mas o aviso sai como erro, nunca verde.
+            let tipo: 'success' | 'error' = 'success';
+            const conferirEmCompras = 'confira em Compras os efeitos do pedido (aviso ao fornecedor, parcelas a pagar, processo).';
             try {
                 const depois = await qualidadeSiacService.pedidoDoLote(qualityId);
+                const doPedido = depois?.number ? ` ${depois.number}` : '';
                 if (antes?.status === 'Entregue' && depois?.status === 'Recebido') {
                     const r = await orderService.aplicarEfeitosDoStatus(depois, 'Recebido');
-                    aviso += depois.number ? ` O pedido ${depois.number} passou a Recebido.` : ' O pedido passou a Recebido.';
-                    if (r.financeiro && 'falhou' in r.financeiro) aviso += ` Parcelas a pagar não geradas: ${r.financeiro.falhou}`;
+                    aviso += ` O pedido${doPedido} passou a Recebido.`;
+                    if (r.financeiro && 'falhou' in r.financeiro) {
+                        aviso += ` Parcelas a pagar não geradas: ${r.financeiro.falhou}`;
+                        tipo = 'error';
+                    }
+                } else if (!antes && depois?.status === 'Recebido') {
+                    // Sem o status de antes não dá para saber se foi ESTA decisão que fechou o pedido: os
+                    // efeitos não rodam (nunca em dobro) — e o usuário fica sabendo.
+                    aviso += ` Não foi possível conferir o status do pedido${doPedido} antes da decisão: ${conferirEmCompras}`;
+                    tipo = 'error';
                 } else if (!depois) {
-                    aviso += ' Não foi possível conferir o status do pedido.';
+                    aviso += ` Não foi possível conferir o status do pedido: ${conferirEmCompras}`;
+                    tipo = 'error';
                 }
             } catch (e) {
-                aviso += ` Não foi possível conferir o status do pedido: ${errorMessage(e, 'erro desconhecido')}`;
+                aviso += ` Não foi possível conferir o status do pedido (${errorMessage(e, 'erro desconhecido')}): ${conferirEmCompras}`;
+                tipo = 'error';
             }
-            showToast(aviso, 'success');
+            showToast(aviso, tipo);
             await carregar(true);
         } catch (e) {
             showToast(`Não foi possível decidir: ${errorMessage(e, 'erro desconhecido')}`, 'error');

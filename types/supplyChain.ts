@@ -137,7 +137,7 @@ export interface PurchaseOrder {
     discrepancyReport?: {
         code: string;
         description: string;
-        issue: 'quebrado' | 'faltando';
+        issue: 'quebrado' | 'faltando' | 'reprovado';
         quantity: number;
         notes?: string;
         }[];

@@ -30,7 +30,7 @@ import { ThreeWayMatchPanel } from './ThreeWayMatchPanel';
 import OrderLifeline, { OrderStatus } from './OrderLifeline';
 import OrderChat from './OrderChat';
 import OrderReceiptModal from './OrderReceiptModal';
-import { podeReceber } from '../lib/recebimento';
+import { podeReceber, rotuloDoProblema } from '../lib/recebimento';
 import { criarFonteRecebimento, fraseDoFinanceiro } from '../services/recebimentoFonte';
 import { ehFob, rotuloStatusLogistico, situacaoDaRetirada } from '../utils/formaEntrega';
 import { hojeLocal } from '../utils/baixaRecebivel';
@@ -2373,7 +2373,7 @@ const SupplyChainOrderDetails: React.FC<SupplyChainOrderDetailsProps> = ({ order
                                                 <p className="text-xs font-bold text-gray-900 leading-snug">{d.description}</p>
                                                 <p className="text-xs text-gray-500 mt-0.5">
                                                     {d.quantity} {d.unit} —{' '}
-                                                    <span className="font-bold text-amber-600 uppercase">{d.issue}</span>
+                                                    <span className="font-medium text-amber-600">{rotuloDoProblema(d.issue)}</span>
                                                 </p>
                                             </div>
                                             <span className={`shrink-0 px-2 py-0.5 rounded-lg text-[9px] font-black uppercase tracking-widest border ${statusColors[d.status]}`}>

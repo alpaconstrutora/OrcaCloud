@@ -3,7 +3,7 @@ import { AlertCircle, CheckCircle2, Loader2 } from 'lucide-react';
 import { PurchaseOrder } from '../types';
 import { Modal, ModalHeader, ModalBody } from './ui/modal';
 import { anterioresDoPedido, criarFonteRecebimento, type PedidoAberto, type ResultadoDaConferencia } from '../services/recebimentoFonte';
-import { motivoParaNaoReceber, podeReceber, saldoPorItem } from '../lib/recebimento';
+import { aguardandoDecisaoDoRetido, motivoParaNaoReceber, podeReceber, saldoPorItem, MOTIVO_AGUARDANDO_RETIDO } from '../lib/recebimento';
 import ConferenciaForm from './suprimentos/recebimento/ConferenciaForm';
 
 /**
@@ -42,7 +42,10 @@ const OrderReceiptModal: React.FC<OrderReceiptModalProps> = ({ order, onClose, o
     }, [fonte, order.id]);
 
     // Com os lotes da FVM: o devolvido volta ao saldo; o retido sem decisão não.
-    const saldo = React.useMemo(() => (pedido ? saldoPorItem(pedido.itens, anterioresDoPedido(pedido)) : []), [pedido]);
+    const anteriores = React.useMemo(() => (pedido ? anterioresDoPedido(pedido) : []), [pedido]);
+    const saldo = React.useMemo(() => (pedido ? saldoPorItem(pedido.itens, anteriores) : []), [pedido, anteriores]);
+    // Sem saldo e só retido sem decisão: não há o que conferir — espera a qualidade (não abre o formulário vazio).
+    const aguardaRetido = pedido ? aguardandoDecisaoDoRetido(saldo, anteriores) : false;
 
     const motivo = pedido ? motivoParaNaoReceber(pedido.status, pedido.fob) : null;
 
@@ -71,6 +74,8 @@ const OrderReceiptModal: React.FC<OrderReceiptModalProps> = ({ order, onClose, o
                     </div>
                 ) : !podeReceber(pedido.status, pedido.fob) ? (
                     <p className="text-sm text-gray-700 py-6 text-center">{motivo}</p>
+                ) : aguardaRetido ? (
+                    <p className="text-sm text-gray-700 py-6 text-center">{MOTIVO_AGUARDANDO_RETIDO}</p>
                 ) : (
                     <ConferenciaForm
                         fonte={fonte}

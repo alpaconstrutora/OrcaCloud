@@ -6,11 +6,11 @@ import { Sheet, SheetDescription, SheetFooter, SheetHeader, SheetPanel, SheetTit
 import {
     montarLinhas, statusDoRecebimento, rotuloDoConfirmar, ErroDeRecebimento, motivosDaFvm, fichaMaterialCompleta, rotuloDoItem,
     MOTIVO_SO_APP_LOGADO, MOTIVO_SEM_NOTA_FISCAL, MOTIVO_SEM_NOTA_SEM_JUSTIFICATIVA, MOTIVO_FICHA_NAO_VEIO,
-    motivoMaterialForaDoSgq, divergenciasDe,
-    type EntradaDoItem, type LinhaDoRecebimento, type ItemDaFicha, type NotaDoRecibo, type OrigemDoRecebimento, type Problema,
+    motivoMaterialForaDoSgq, divergenciasDe, haRetidoPendente,
+    type ContextoDoRecebimento, type EntradaDoItem, type LinhaDoRecebimento, type ItemDaFicha, type NotaDoRecibo, type OrigemDoRecebimento, type Problema,
     type QualidadeDoLote, type StatusDoRecebimento,
 } from '../../../lib/recebimento';
-import type { FonteRecebimento, ItemDaFichaDoMaterial, MaterialDoSgq, PedidoAberto, ResultadoDaConferencia } from '../../../services/recebimentoFonte';
+import { anterioresDoPedido, type FonteRecebimento, type ItemDaFichaDoMaterial, type MaterialDoSgq, type PedidoAberto, type ResultadoDaConferencia } from '../../../services/recebimentoFonte';
 import { qualidadeSiacService } from '../../../services/qualidadeSiacService';
 import type { MarcaAnterior } from '../../../types/qualidadeSiac';
 import { sugerirMaterial } from '../../../utils/qualidadeSiac';
@@ -38,6 +38,9 @@ import FichaMaterial, { loteParaEnvio, loteSemFicha, loteVazio, numeroDoCampo, t
  *     Pelo link, item com ficha não se confere (MOTIVO_SO_APP_LOGADO); quem não é membro do SGQ
  *     vê "Conferir" desligado com o motivo (`ficha_bloqueada`).
  *   • Sem nenhum material controlado, o corpo enviado é exatamente o de antes da fase 3a.
+ *   • Retido sem decisão (nesta conferência ou numa anterior do pedido) ⇒ recebimento parcial, e o
+ *     devolvido fica como saldo do pedido: a opção "Sem reposição" some (senão o devolvido ficaria
+ *     aberto em dobro — saldo + divergência). Mesma regra da Edge (lib/recebimento.ts).
  */
 
 type Falta = 'faltando' | 'quebrado' | 'depois';
@@ -82,23 +85,31 @@ const LINK = 'inline-flex items-center gap-1 min-h-9 text-[13px] font-medium tex
 const reprovadaCom = (l: LinhaDoRecebimento, destino: 'devolvido' | 'retido') =>
     l.qualidade.some(q => q.destino === destino && (Number(q.quantidadeReprovada) || 0) > 0);
 
+/** Linha que explica por que o devolvido não tem "Sem reposição" com retido pendente. */
+export const TEXTO_DEVOLVIDO_VIRA_SALDO = 'Com material retido aguardando decisão, o devolvido fica como saldo do pedido.';
+
 /**
  * Texto do "registrar parcial/divergência?" pelo que a conferência tem. Sem material controlado sai
- * o texto de sempre; devolvido e retido acrescentam o que acontece com eles.
+ * o texto de sempre; devolvido e retido (desta conferência ou de uma anterior) acrescentam o que
+ * acontece com eles.
  */
-export function textoDaConfirmacao(st: StatusDoRecebimento, linhas: LinhaDoRecebimento[]): string {
+export function textoDaConfirmacao(st: StatusDoRecebimento, linhas: LinhaDoRecebimento[], ctx: ContextoDoRecebimento = {}): string {
     if (st === 'Parcial') {
-        const retido = linhas.some(l => reprovadaCom(l, 'retido'));
-        const devolvidoVolta = linhas.some(l => l.restoDepois && reprovadaCom(l, 'devolvido'));
+        const retidoAqui = linhas.some(l => reprovadaCom(l, 'retido'));
+        const retido = retidoAqui || !!ctx.retidoAnterior;
+        // Com retido pendente o devolvido volta SEMPRE ao saldo (lib: divergenciasDe não abre 'reprovado').
+        const devolvidoVolta = linhas.some(l => reprovadaCom(l, 'devolvido') && (l.restoDepois || retido));
         const faltaVolta = linhas.some(l => l.restoDepois && l.recebida < l.pedida - 1e-9);
         const saldo = devolvidoVolta
             ? `o que ${faltaVolta ? 'falta ou ' : ''}foi devolvido fica como saldo para a próxima conferência`
             : faltaVolta || !retido ? 'o que falta fica como saldo para a próxima conferência' : null;
         if (!retido) return `O pedido continua a receber: ${saldo}.`;
-        const doRetido = 'o material retido fica aguardando a decisão da qualidade (fora do saldo)';
+        const doRetido = retidoAqui
+            ? 'o material retido fica aguardando a decisão da qualidade (fora do saldo)'
+            : 'há material retido numa conferência anterior aguardando a decisão da qualidade';
         return saldo ? `O pedido continua a receber: ${saldo}; ${doRetido}.` : `O pedido continua aberto: ${doRetido}.`;
     }
-    return divergenciasDe(linhas).some(d => d.issue === 'reprovado')
+    return divergenciasDe(linhas, ctx).some(d => d.issue === 'reprovado')
         ? 'O que faltou, chegou quebrado ou foi devolvido vira divergência para o comprador resolver com o fornecedor.'
         : 'O que faltou ou chegou quebrado vira divergência para o comprador resolver com o fornecedor.';
 }
@@ -123,6 +134,8 @@ const ConferenciaForm: React.FC<Props> = ({ fonte, pedido, saldo, onCancelar, on
     const [anteriores, setAnteriores] = React.useState<MarcaAnterior[]>([]);
 
     const origem: OrigemDoRecebimento = fonte.modo === 'link' ? 'LINK' : 'APP';
+    // Retido sem decisão numa conferência ANTERIOR: esta fica Parcial (o pedido não fecha antes da decisão).
+    const retidoAnterior = React.useMemo(() => haRetidoPendente(anterioresDoPedido({ conferencias: pedido.conferencias ?? [] })), [pedido.conferencias]);
     const materiais = React.useMemo(() => pedido.materiais_do_sgq ?? [], [pedido.materiais_do_sgq]);
     const listaDeMateriais = React.useMemo(() => ({ materiais, carregando: false, erro: null }), [materiais]);
 
@@ -193,7 +206,7 @@ const ConferenciaForm: React.FC<Props> = ({ fonte, pedido, saldo, onCancelar, on
     const devolvidaDe: Record<number, number> = {};
     /** Itens com ficha que não se preenche daqui (link/bloqueio): o motivo é o do bloqueio, só ele. */
     const bloqueados = new Set<number>();
-    const entradas: EntradaDoItem[] = indices.map(i => {
+    const entradasDigitadas: EntradaDoItem[] = indices.map(i => {
         const l = linhas[i];
         const recebida = numero(l.recebida);
         const falta = Number.isFinite(recebida) && recebida < saldo[i];
@@ -224,6 +237,14 @@ const ConferenciaForm: React.FC<Props> = ({ fonte, pedido, saldo, onCancelar, on
         };
         return qualidade.length > 0 ? { ...entrada, qualidade } : entrada;
     });
+    // Retido pendente (desta conferência ou de uma anterior): o devolvido é "reposição vem depois" —
+    // vira saldo, nunca divergência (a opção "Sem reposição" some da tela).
+    const retidoPendente = retidoAnterior
+        || entradasDigitadas.some(e => (e.qualidade ?? []).some(q => q.destino === 'retido' && (Number(q.quantidadeReprovada) || 0) > 0));
+    const entradas: EntradaDoItem[] = retidoPendente
+        ? entradasDigitadas.map(e => ((devolvidaDe[e.indice] ?? 0) > 0 && !e.problema ? { ...e, restoDepois: true } : e))
+        : entradasDigitadas;
+    const ctx: ContextoDoRecebimento = { retidoAnterior };
 
     // NF do recibo: só com material com ficha que RECEBEU algo — a mesma condição que gera os lotes
     // (sem lote com ficha, a Edge recusa a nota) — e nunca pelo link, que não confere ficha.
@@ -238,7 +259,7 @@ const ConferenciaForm: React.FC<Props> = ({ fonte, pedido, saldo, onCancelar, on
     const motivos: string[] = [];
     try {
         const ls = montarLinhas(pedido.itens, saldo, entradas);
-        previa = statusDoRecebimento(ls);
+        previa = statusDoRecebimento(ls, ctx);
         linhasDaPrevia = ls;
         // Item bloqueado já tem o motivo do bloqueio; o "confira com a ficha" dele seria redundante.
         motivos.push(...motivosProprios, ...motivosDaFvm(ls.filter(l => !bloqueados.has(l.indice)), fichas, nota, origem));
@@ -256,7 +277,7 @@ const ConferenciaForm: React.FC<Props> = ({ fonte, pedido, saldo, onCancelar, on
         if (previa !== 'Recebido') {
             const ok = await confirm({
                 title: previa === 'Parcial' ? 'Registrar recebimento parcial?' : 'Registrar com divergência?',
-                message: textoDaConfirmacao(previa, linhasDaPrevia),
+                message: textoDaConfirmacao(previa, linhasDaPrevia, ctx),
                 variant: 'warning',
                 confirmLabel: previa === 'Parcial' ? 'Registrar parcial' : 'Registrar divergência',
             });
@@ -455,9 +476,12 @@ const ConferenciaForm: React.FC<Props> = ({ fonte, pedido, saldo, onCancelar, on
                                     <legend className="block text-xs font-semibold text-slate-500 mb-1.5">
                                         {[falta ? `Faltaram ${qtd(saldo[i] - recebida)} ${it.unit || ''}` : null,
                                           devolvida > 0 ? `${falta ? 'e vão' : 'Vão'} ser devolvidos ${qtd(devolvida)} ${it.unit || ''}` : null]
-                                            .filter(Boolean).join(' ')}. O que aconteceu?
+                                            .filter(Boolean).join(' ')}.{falta || !retidoPendente ? ' O que aconteceu?' : ''}
                                     </legend>
-                                    {(falta
+                                    {devolvida > 0 && retidoPendente && (
+                                        <p className="text-sm text-gray-700">{TEXTO_DEVOLVIDO_VIRA_SALDO}</p>
+                                    )}
+                                    {(falta || !retidoPendente) && (falta
                                         ? ([
                                             ['depois', 'O resto vem depois'],
                                             ['faltando', 'Faltou (divergência)'],

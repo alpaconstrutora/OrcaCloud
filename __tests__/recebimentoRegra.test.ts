@@ -6,7 +6,7 @@ import { describe, it, expect } from 'vitest';
 import {
     podeReceber, motivoParaNaoReceber, saldoPorItem, montarLinhas, statusDoRecebimento,
     statusDoPedidoApos, divergenciasDe, relatorioLegado, caminhoDoComprovante, ErroDeRecebimento,
-    quantidadeQueConta, fichaMaterialCompleta, motivosDaFvm, resultadoDaFicha,
+    quantidadeQueConta, fichaMaterialCompleta, motivosDaFvm, resultadoDaFicha, haRetidoPendente, aguardandoDecisaoDoRetido, MOTIVO_AGUARDANDO_RETIDO, rotuloDoProblema,
     type QualidadeDoLote, type NotaDoRecibo, type EntradaDoItem,
 } from '../lib/recebimento';
 
@@ -125,6 +125,12 @@ describe('montarLinhas recusa entrada inválida', () => {
     });
 });
 
+it('rótulo do problema da divergência: minúsculo, no meio da frase (inclui "reprovado" da FVM)', () => {
+    expect(['faltando', 'quebrado', 'reprovado'].map(rotuloDoProblema)).toEqual(['faltou', 'quebrado', 'reprovado']);
+    expect(rotuloDoProblema('outro')).toBe('outro');
+    expect(rotuloDoProblema(null)).toBe('');
+});
+
 it('caminho do comprovante: pasta = pedido (política do bucket receipts)', () => {
     expect(caminhoDoComprovante('po1', 'r1')).toBe('po1/receipt_r1.jpg');
 });
@@ -213,14 +219,67 @@ describe('FVM no recebimento', () => {
             expect(divergenciasDe(linhas)).toEqual([]);
         });
 
-        it('devolvido sem reposição + retido em outro item → Parcial, e a divergência "reprovado" vai junto', () => {
+        it('devolvido sem reposição + retido em outro item → Parcial, e o devolvido vira SALDO (sem "reprovado" — senão ficaria aberto em dobro)', () => {
             const dois = [...CIM, { code: 'B1', description: 'Bloco', unit: 'un', quantity: 100, controlledItemId: MAT }];
             const linhas = montarLinhas(dois, [200, 100], [
                 { indice: 0, recebida: 200, qualidade: [reprovado('devolvido', 20)] },
                 { indice: 1, recebida: 100, qualidade: [reprovado('retido', 5, { quantidade: 100 })] },
             ]);
             expect(statusDoRecebimento(linhas)).toBe('Parcial');
-            expect(divergenciasDe(linhas)).toEqual([expect.objectContaining({ orderItemCode: 'C1', issue: 'reprovado', quantity: 20 })]);
+            expect(divergenciasDe(linhas)).toEqual([]);
+            expect(relatorioLegado(linhas)).toBeNull();
+            // Gravada Parcial, o devolvido volta ao saldo (o núcleo soma igual em _recebimento_saldo_do_pedido).
+            expect(saldoPorItem(dois, [{ status: 'Parcial', itens: [
+                { indice: 0, code: 'C1', quantidadeRecebida: 200, lotes: [{ destino: 'devolvido', quantidadeReprovada: 20 }] },
+                { indice: 1, code: 'B1', quantidadeRecebida: 100, lotes: [{ destino: 'retido', quantidadeReprovada: 5 }] },
+            ] }])).toEqual([20, 0]);
+        });
+
+        describe('retido pendente de conferência ANTERIOR segura o pedido aberto', () => {
+            const conf1 = [{ status: 'Parcial', itens: [{ indice: 0, code: 'C1', quantidadeRecebida: 100, lotes: [{ destino: 'retido' as const, quantidadeReprovada: 10 }] }] }];
+
+            it('haRetidoPendente: só retido sem decisão conta (decidido ou devolvido não)', () => {
+                expect(haRetidoPendente(conf1)).toBe(true);
+                expect(haRetidoPendente([])).toBe(false);
+                expect(haRetidoPendente([{ status: 'Parcial', itens: [{ indice: 0, quantidadeRecebida: 100, lotes: [{ destino: 'aceito_restricao', quantidadeReprovada: 10 }] }] }])).toBe(false);
+                expect(haRetidoPendente([{ status: 'Parcial', itens: [{ indice: 0, quantidadeRecebida: 100, lotes: [{ destino: 'devolvido', quantidadeReprovada: 10 }] }] }])).toBe(false);
+                expect(haRetidoPendente([{ status: 'Parcial', itens: [{ indice: 0, quantidadeRecebida: 100 }] }])).toBe(false);
+            });
+
+            it('conf. 1: 100 de 200 com "o resto vem depois" e 10 retidos; conf. 2 recebe os 100 restantes ok → Parcial (não Recebido)', () => {
+                const saldo = saldoPorItem(CIM, conf1);
+                expect(saldo).toEqual([100]);
+                const linhas = montarLinhas(CIM, saldo, [{ indice: 0, recebida: 100, qualidade: [lote({ quantidade: 100 })] }]);
+                expect(statusDoRecebimento(linhas)).toBe('Recebido');
+                expect(statusDoRecebimento(linhas, { retidoAnterior: true })).toBe('Parcial');
+                expect(statusDoPedidoApos(statusDoRecebimento(linhas, { retidoAnterior: true }))).toBe('Entregue');
+                expect(divergenciasDe(linhas, { retidoAnterior: true })).toEqual([]);
+            });
+
+            it('sem saldo e só retido pendente: aguardando a decisão da qualidade (não há o que conferir)', () => {
+                const tudo = [{ status: 'Parcial', itens: [{ indice: 0, code: 'C1', quantidadeRecebida: 200, lotes: [{ destino: 'retido' as const, quantidadeReprovada: 10 }] }] }];
+                expect(saldoPorItem(CIM, tudo)).toEqual([0]);
+                expect(aguardandoDecisaoDoRetido(saldoPorItem(CIM, tudo), tudo)).toBe(true);
+                expect(MOTIVO_AGUARDANDO_RETIDO).toBe('Aguardando a decisão da qualidade sobre o material retido.');
+                // Com saldo, confere normalmente; sem retido pendente, não é este caso.
+                expect(aguardandoDecisaoDoRetido(saldoPorItem(CIM, conf1), conf1)).toBe(false);
+                expect(aguardandoDecisaoDoRetido([0], [])).toBe(false);
+            });
+
+            it('retido anterior também vence a divergência (como o retido desta conferência)', () => {
+                const linhas = montarLinhas(CIM, [100], [{ indice: 0, recebida: 60 }]);
+                expect(statusDoRecebimento(linhas)).toBe('Divergência');
+                expect(statusDoRecebimento(linhas, { retidoAnterior: true })).toBe('Parcial');
+                expect(divergenciasDe(linhas, { retidoAnterior: true }).map(d => d.issue)).toEqual(['faltando']);
+            });
+
+            it('devolvido sem reposição com retido anterior → Parcial, devolvido como saldo, sem "reprovado"', () => {
+                const linhas = montarLinhas(CIM, [100], [{ indice: 0, recebida: 100, qualidade: [reprovado('devolvido', 20, { quantidade: 100 })] }]);
+                expect(statusDoRecebimento(linhas)).toBe('Divergência');
+                expect(statusDoRecebimento(linhas, { retidoAnterior: true })).toBe('Parcial');
+                expect(divergenciasDe(linhas, { retidoAnterior: true })).toEqual([]);
+                expect(relatorioLegado(linhas, { retidoAnterior: true })).toBeNull();
+            });
         });
 
         it('devolvido "com reposição" numa conferência que FECHA (Divergência por outro item) → a reposição não vem: "reprovado" do item', () => {

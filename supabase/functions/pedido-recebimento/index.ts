@@ -10,7 +10,7 @@ import {
 } from "./regras.ts"
 import {
     saldoPorItem, montarLinhas, statusDoRecebimento, statusDoPedidoApos, divergenciasDe, relatorioLegado,
-    caminhoDoComprovante, motivosDaFvm, ErroDeRecebimento,
+    caminhoDoComprovante, motivosDaFvm, haRetidoPendente, ErroDeRecebimento,
     type ItemDoPedido, type RecebimentoAnterior, type ItemDaFicha, type LinhaDoRecebimento,
 } from "../../../lib/recebimento.ts"
 import { criarFinanceiroDoPedido } from "../../../services/pedidoFinanceiroMotor.ts"
@@ -206,7 +206,10 @@ async function acaoReceber(admin: Admin, userId: string, orgDoPedido: string, p:
     }
 
     const linhas = montarLinhas(itensDoPedido, saldoPorItem(itensDoPedido, anteriores), p.itens);
-    const status = statusDoRecebimento(linhas);
+    // Retido sem decisão numa conferência ANTERIOR também segura o pedido aberto (Parcial) — e,
+    // com ele, o devolvido desta conferência vira saldo (sem 'reprovado'). Mesma regra da tela.
+    const ctx = { retidoAnterior: haRetidoPendente(anteriores) };
+    const status = statusDoRecebimento(linhas, ctx);
 
     // FVM (Qualidade SiAC fase 3a): a mesma regra que a tela mostra e que o núcleo reconfere —
     // recusa cedo, com o texto que o núcleo daria. Pedido sem marca e sem lotes: nenhuma leitura a mais.
@@ -234,11 +237,11 @@ async function acaoReceber(admin: Admin, userId: string, orgDoPedido: string, p:
                 quantity_ordered: l.pedida, quantity_received: l.recebida, issue: l.problema, notes: l.obs,
                 ...(l.qualidade.length > 0 ? { qualidade: l.qualidade.map(loteParaNucleo) } : {}),
             })),
-            p_divergencias: divergenciasDe(linhas).map(d => ({
+            p_divergencias: divergenciasDe(linhas, ctx).map(d => ({
                 order_item_code: d.orderItemCode, description: d.description, unit: d.unit,
                 issue: d.issue, quantity: d.quantity, notes: d.notes,
             })),
-            p_relatorio: relatorioLegado(linhas),
+            p_relatorio: relatorioLegado(linhas, ctx),
             p_origem: origem,
             ...(p.nota ? { p_nota: notaParaNucleo(p.nota) } : {}),
         });
@@ -264,6 +267,9 @@ async function fichasDosMateriais(admin: Admin, orgDoPedido: string, linhas: Lin
     if (ids.length === 0) return {};
     // SGQ da organização do pedido = a mesma conta de _qualidade_sgq_da_org (chamada sem
     // usuário, como o núcleo): quality_settings.sgq_organization_id, senão a própria org.
+    // ⚠️ CÓPIA da regra do banco (a função é da fase 2; o núcleo a chama em
+    // supabase/migrations/aplicar_20271204910000_qualidade_fase3a_nucleo.sql, com o aviso de volta
+    // para cá). Mudou lá, muda aqui.
     const { data: cfg, error: cfgErr } = await admin.from('quality_settings')
         .select('sgq_organization_id').eq('organization_id', orgDoPedido).maybeSingle();
     if (cfgErr) throw cfgErr;

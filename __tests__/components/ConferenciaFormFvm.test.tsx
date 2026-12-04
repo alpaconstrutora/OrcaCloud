@@ -177,6 +177,8 @@ describe('ConferenciaForm — ficha do material (FVM)', () => {
         });
         // Sem a marca: devolvido sem reposição = divergência.
         expect(confirmar()).toHaveTextContent('Registrar com divergências');
+        expect(screen.getByLabelText('Sem reposição (divergência)')).toBeTruthy();
+        expect(screen.queryByText(/o devolvido fica como saldo do pedido/)).toBeNull();
         fireEvent.click(screen.getByLabelText('O resto vem depois'));
         expect(confirmar()).toHaveTextContent('Registrar recebimento parcial');
         fireEvent.click(confirmar());
@@ -358,6 +360,70 @@ describe('ConferenciaForm — ficha do material (FVM)', () => {
         fireEvent.click(screen.getByLabelText('O resto vem depois'));
         fireEvent.click(confirmar());
         expect(await screen.findByRole('dialog')).toHaveTextContent('O pedido continua a receber: o que falta fica como saldo para a próxima conferência.');
+    });
+
+    describe('retido pendente (desta conferência ou de uma anterior) segura o pedido e o devolvido vira saldo', () => {
+        /** Conferência anterior Parcial: 100 de 200 do cimento, 10 retidos sem decisão. */
+        const comRetidoAnterior = (destino: 'retido' | 'aceito_restricao' = 'retido') => comCimento({
+            nota_sugerida: '55',
+            conferencias: [{
+                id: 'c1', status: 'Parcial', recebido_em: '2026-12-01T10:00:00Z', notas: null, foto: null, origem: 'APP', recebido_por: null,
+                itens: [{
+                    indice: 0, code: 'C1', description: 'Cimento', unit: 'sc', pedida: 200, recebida: 100, problema: null, obs: null,
+                    lotes: [{
+                        id: 'q1', controlled_item_id: 'mat-cim', material: 'Cimento Portland', lote: 'L-1', sem_lote: false, validade: null,
+                        quantidade: 100, ficha_resultado: 'reprovado', quantidade_reprovada: 10, destino, problema: 'Umidade',
+                        restricao: null, decidido_em: null,
+                    }],
+                }],
+            }],
+        }, 200);
+
+        it('conf. 2 recebe os 100 restantes ok → recebimento parcial (não total), e o diálogo diz por quê', async () => {
+            const f = montar(comRetidoAnterior(), fonte(), { saldo: [100, 4] });
+            preencherFicha({ lote: 'L-2', respostas: { 'Embalagem íntegra': 'Conforme', 'Validade': 'Conforme' } });
+            expect(confirmar()).toHaveTextContent('Registrar recebimento parcial');
+            fireEvent.click(confirmar());
+            const dialogo = await screen.findByRole('dialog');
+            expect(dialogo).toHaveTextContent('O pedido continua aberto: há material retido numa conferência anterior aguardando a decisão da qualidade.');
+            fireEvent.click(within(dialogo).getByRole('button', { name: 'Registrar parcial' }));
+            await vi.waitFor(() => expect(f.receber).toHaveBeenCalledTimes(1));
+        });
+
+        it('retido já decidido na conferência anterior: volta a ser recebimento total', () => {
+            montar(comRetidoAnterior('aceito_restricao'), fonte(), { saldo: [100, 4] });
+            preencherFicha({ lote: 'L-2', respostas: { 'Embalagem íntegra': 'Conforme', 'Validade': 'Conforme' } });
+            expect(confirmar()).toHaveTextContent('Confirmar recebimento total');
+        });
+
+        it('devolvido com retido anterior: sem "Sem reposição", com a linha que explica; parcial e corpo com "reposição vem depois"', async () => {
+            const f = montar(comRetidoAnterior(), fonte(), { saldo: [100, 4] });
+            preencherFicha({
+                lote: 'L-2', respostas: { 'Embalagem íntegra': 'Não conforme', 'Validade': 'Conforme' },
+                reprovada: '20', destino: 'Devolvido', problema: 'Sacos rasgados',
+            });
+            expect(screen.queryByLabelText('Sem reposição (divergência)')).toBeNull();
+            expect(screen.getByText('Com material retido aguardando decisão, o devolvido fica como saldo do pedido.')).toBeTruthy();
+            expect(confirmar()).toHaveTextContent('Registrar recebimento parcial');
+            fireEvent.click(confirmar());
+            const dialogo = await screen.findByRole('dialog');
+            expect(dialogo).toHaveTextContent('O pedido continua a receber: o que foi devolvido fica como saldo para a próxima conferência; há material retido numa conferência anterior aguardando a decisão da qualidade.');
+            fireEvent.click(within(dialogo).getByRole('button', { name: 'Registrar parcial' }));
+            await vi.waitFor(() => expect(f.receber).toHaveBeenCalledTimes(1));
+            expect(f.receber.mock.calls[0][0].itens[0]).toMatchObject({ indice: 0, recebida: 100, problema: null, restoDepois: true });
+        });
+
+        it('retido e devolvido na MESMA conferência (dois lotes): sem "Sem reposição", parcial', () => {
+            montar(comCimento({ nota_sugerida: '55' }, 200));
+            fireEvent.click(screen.getByRole('button', { name: '+ outro lote' }));
+            fireEvent.change(screen.getByLabelText('Quantidade do lote 1 do item 1'), { target: { value: '100' } });
+            fireEvent.change(screen.getByLabelText('Quantidade do lote 2 do item 1'), { target: { value: '100' } });
+            preencherFicha({ lote: 'L-1', respostas: { 'Embalagem íntegra': 'Não conforme', 'Validade': 'Conforme' }, reprovada: '10', destino: 'Retido aguardando decisão', problema: 'Umidade' }, 0);
+            preencherFicha({ lote: 'L-2', respostas: { 'Embalagem íntegra': 'Não conforme', 'Validade': 'Conforme' }, reprovada: '20', destino: 'Devolvido', problema: 'Rasgados' }, 1);
+            expect(screen.queryByLabelText('Sem reposição (divergência)')).toBeNull();
+            expect(screen.getByText('Com material retido aguardando decisão, o devolvido fica como saldo do pedido.')).toBeTruthy();
+            expect(confirmar()).toHaveTextContent('Registrar recebimento parcial');
+        });
     });
 
     it('avisa o pai só com a ficha à vista; "Conferir" e "Quantidade do lote" com nome próprio por lote', () => {

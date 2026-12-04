@@ -18,7 +18,7 @@ import { render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { vi, describe, it, expect, beforeEach } from 'vitest';
 import type { ItemControlado, NcDaQualidade } from '../../types/qualidadeSiac';
-import { MOTIVO_SEM_LIBERACAO } from '../../utils/permissaoQualidadeSiac';
+import { motivoSemDecidirRetido } from '../../utils/permissaoQualidadeSiac';
 
 vi.mock('../../lib/supabase', () => ({ supabase: {} }));
 
@@ -145,7 +145,9 @@ describe('Qualidade — aba Não conformidades (fase 3a)', () => {
         const bloco = await screen.findByRole('region', { name: 'Retido aguardando decisão' });
         const decidir = within(bloco).getByRole('button', { name: /Decidir/ }) as HTMLButtonElement;
         expect(decidir.disabled).toBe(true);
-        expect(motivo(decidir)).toBe(MOTIVO_SEM_LIBERACAO);
+        // Motivo próprio do retido (não o da inspeção de serviço), com a organização dona do SGQ.
+        expect(motivo(decidir)).toBe(motivoSemDecidirRetido('Construtora A'));
+        expect(motivo(decidir)).toBe('Sem permissão para decidir o material retido: peça a permissão "Qualidade — aprovar inspeção" em Construtora A a um administrador.');
         await userEvent.click(decidir);
         expect(screen.queryByRole('dialog')).toBeNull();
     });
@@ -214,6 +216,46 @@ describe('Qualidade — aba Não conformidades (fase 3a)', () => {
         await waitFor(() => expect(decidirRetido).toHaveBeenCalled());
         await waitFor(() => expect(pedidoDoLote).toHaveBeenCalledTimes(2));
         expect(aplicarEfeitosDoStatus).not.toHaveBeenCalled();
+    });
+
+    /** Decide "Devolver" no retido da lista e devolve o elemento do aviso (toast) que aparecer. */
+    const devolverEVerAviso = async (texto: RegExp) => {
+        ncsDaQualidade.mockResolvedValue([ncRecebimento({ destino: 'retido' })]);
+        montar();
+        const bloco = await screen.findByRole('region', { name: 'Retido aguardando decisão' });
+        await userEvent.click(within(bloco).getByRole('button', { name: /Decidir/ }));
+        const sheet = await screen.findByRole('dialog', { name: /Decidir o material retido/ });
+        await userEvent.click(within(sheet).getByRole('button', { name: 'Devolver' }));
+        await userEvent.click(await screen.findByRole('button', { name: 'Devolver o material' }));
+        return screen.findByText(texto);
+    };
+
+    it('(d) leitura de ANTES falhou e o pedido está Recebido depois: avisa (erro) para conferir os efeitos em Compras, sem aplicá-los', async () => {
+        pedidoDoLote
+            .mockRejectedValueOnce(new Error('rede'))
+            .mockResolvedValueOnce({ ...PEDIDO, status: 'Recebido' });
+        const aviso = await devolverEVerAviso(/Material devolvido\./);
+        expect(aviso.textContent).toContain('Não foi possível conferir o status do pedido PC-01-0007 antes da decisão');
+        expect(aviso.textContent).toContain('confira em Compras os efeitos do pedido (aviso ao fornecedor, parcelas a pagar, processo)');
+        expect(aviso.className).toContain('bg-red-600');
+        expect(aplicarEfeitosDoStatus).not.toHaveBeenCalled();
+    });
+
+    it('(d) parcelas a pagar falharam ao fechar o pedido: aviso de erro (não verde)', async () => {
+        pedidoDoLote
+            .mockResolvedValueOnce({ ...PEDIDO, status: 'Entregue' })
+            .mockResolvedValueOnce({ ...PEDIDO, status: 'Recebido' });
+        aplicarEfeitosDoStatus.mockResolvedValue({ financeiro: { falhou: 'sem condição de pagamento' } });
+        const aviso = await devolverEVerAviso(/Parcelas a pagar não geradas: sem condição de pagamento/);
+        expect(aviso.className).toContain('bg-red-600');
+    });
+
+    it('(d) fechou o pedido e tudo certo: aviso verde', async () => {
+        pedidoDoLote
+            .mockResolvedValueOnce({ ...PEDIDO, status: 'Entregue' })
+            .mockResolvedValueOnce({ ...PEDIDO, status: 'Recebido' });
+        const aviso = await devolverEVerAviso(/O pedido PC-01-0007 passou a Recebido\./);
+        expect(aviso.className).toContain('bg-emerald-600');
     });
 
     it('(e) NC de recebimento: encerra no Sheet sem foto (aviso no lugar) e registra a eficácia', async () => {

@@ -70,6 +70,16 @@ describe('respostaDoErro', () => {
     ])('%o → %s', (erro, status, msg, logar) => {
         expect(respostaDoErro(erro)).toEqual({ status, corpo: { error: msg }, logar });
     });
+
+    it('23514 de CHECK de tabela (mensagem crua do Postgres, em inglês) não vai à tela: texto padrão, e vai ao log', () => {
+        for (const message of [
+            'new row for relation "purchase_receipt_item_quality" violates check constraint "purchase_receipt_item_quality_quantidade_check"',
+            'value for domain x violates check constraint "x_check"',
+            'new row violates row-level security policy',
+        ]) {
+            expect(respostaDoErro({ code: '23514', message })).toEqual({ status: 400, corpo: { error: 'Conferência recusada.' }, logar: true });
+        }
+    });
 });
 
 it('pathDoDocumento: pasta = pedido', () => {

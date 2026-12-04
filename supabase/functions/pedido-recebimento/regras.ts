@@ -242,17 +242,27 @@ export function acaoDaCota(acao: PedidoDaEdge['acao']): 'receber' | 'retirada' |
 }
 
 /**
+ * 23514 que NÃO é do núcleo: CHECK de tabela/domínio — a mensagem é a crua do Postgres, em inglês
+ * ("new row for relation … violates check constraint …"). Não vai à tela.
+ */
+const mensagemCruaDoPostgres = (msg: string) => /^new row /i.test(msg) || /violates check constraint/i.test(msg);
+
+/**
  * Erro do banco → resposta HTTP. 42501 → 403 (a tela do link reconhece a recusa
  * do token pela mensagem); 22023 e 23514 (FVM recusada pelo núcleo — a mensagem é o
- * motivo, em português) → 400; 40001 → 409 (versão); 54000 → 429; o resto → 500, e
- * só ele vai para o log.
+ * motivo, em português) → 400; 23514 de CHECK de tabela (mensagem crua, em inglês) →
+ * 400 com o texto padrão, e vai ao log; 40001 → 409 (versão); 54000 → 429; o resto →
+ * 500, e vai para o log.
  */
 export function respostaDoErro(erro: { code?: string; message?: string } | null | undefined): { status: number; corpo: { error: string }; logar: boolean } {
     const code = erro?.code;
     const msg = (erro?.message ?? '').trim();
     if (code === '42501') return { status: 403, corpo: { error: msg || MENSAGEM_LINK_RECUSADO }, logar: false };
     if (code === '22023') return { status: 400, corpo: { error: msg || 'Pedido inválido.' }, logar: false };
-    if (code === '23514') return { status: 400, corpo: { error: msg || 'Conferência recusada.' }, logar: false };
+    if (code === '23514') {
+        if (mensagemCruaDoPostgres(msg)) return { status: 400, corpo: { error: 'Conferência recusada.' }, logar: true };
+        return { status: 400, corpo: { error: msg || 'Conferência recusada.' }, logar: false };
+    }
     if (code === '40001' || msg.startsWith('CONFLICT')) return { status: 409, corpo: { error: MENSAGEM_CONFLITO }, logar: false };
     if (code === '54000') return { status: 429, corpo: { error: msg || 'Limite de uso do link atingido — tente de novo na próxima hora.' }, logar: false };
     return { status: 500, corpo: { error: 'Falha ao registrar o recebimento. Tente de novo.' }, logar: true };

@@ -264,6 +264,10 @@ BEGIN
     --   (c) pelo LINK, material com ficha é recusado;
     --   (d) o material tem de ser do SGQ da organização do pedido (42501).
     -- Material marcado SEM ficha: grava a marca (lote 'sem_ficha'), não pede nada.
+    -- ⚠️ CÓPIA da regra do SGQ fora do banco: a Edge supabase/functions/pedido-recebimento/index.ts
+    -- (`fichasDosMateriais`) refaz _qualidade_sgq_da_org como service-role (quality_settings
+    -- .sgq_organization_id, senão a própria org) para dar o motivo antes de chamar este núcleo.
+    -- Mudou a regra de qual é o SGQ da organização: muda lá também.
     v_sgq      := public._qualidade_sgq_da_org(v_org);
     v_nota     := nullif(btrim(coalesce(p_nota ->> 'nota_fiscal', '')), '');
     v_sem_nota := coalesce((p_nota ->> 'sem_nota')::boolean, false);

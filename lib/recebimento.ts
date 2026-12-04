@@ -22,8 +22,12 @@
  *   • Quantidade que conta = recebida − devolvida − retida sem decisão (aceito com
  *     restrição conta). Saldo = pedida − (recebida − devolvida): o devolvido volta a ser
  *     saldo; o retido pendente fica fora do saldo e do que conta.
- *   • Retido pendente ⇒ conferência Parcial (vence qualquer divergência). Devolvido com
- *     "a reposição vem depois" ⇒ Parcial; sem ⇒ divergência "reprovado" do item.
+ *   • Retido pendente — NESTA conferência ou numa ANTERIOR (`haRetidoPendente`) ⇒ conferência
+ *     Parcial (vence qualquer divergência): o pedido não fecha com material sem decisão. Com
+ *     retido pendente, o devolvido é sempre "reposição vem depois" (vira saldo, sem 'reprovado'
+ *     — senão ficaria aberto em dobro: saldo + divergência).
+ *   • Sem retido pendente: devolvido com "a reposição vem depois" ⇒ Parcial; sem ⇒ divergência
+ *     "reprovado" do item.
  *   ⚠️ REGRA IRMÃ em SQL: supabase/migrations/aplicar_20271204910000_qualidade_fase3a_nucleo.sql
  *     (`_recebimento_registrar_core` reconfere a ficha e o status × destino;
  *     `_recebimento_saldo_do_pedido` repete o saldo). Os motivos daqui são os MESMOS textos
@@ -171,6 +175,34 @@ export function saldoPorItem(itens: ItemDoPedido[], anteriores: RecebimentoAnter
 }
 
 /**
+ * Há material RETIDO sem decisão em alguma conferência já gravada do pedido? (lote com
+ * destino 'retido' — decidido, ele vira 'devolvido' ou 'aceito_restricao'.) Com ele, a
+ * conferência nova fica Parcial: o pedido só fecha depois da decisão da qualidade
+ * (`quality_decidir_retido` fecha 'Entregue' → 'Recebido' quando o saldo zera).
+ */
+export function haRetidoPendente(anteriores: RecebimentoAnterior[]): boolean {
+    return anteriores.some(r => (r.itens ?? []).some(it => reprovadaPara(it.lotes, 'retido') > 0));
+}
+
+/** Texto do pedido sem saldo a receber que só espera a decisão do retido (telas de conferir). */
+export const MOTIVO_AGUARDANDO_RETIDO = 'Aguardando a decisão da qualidade sobre o material retido.';
+
+/**
+ * Pedido sem saldo a receber e com retido sem decisão: não há o que conferir (a Edge recusaria com
+ * "Não há saldo a receber") — a tela mostra `MOTIVO_AGUARDANDO_RETIDO` no lugar de "Conferir e receber".
+ * A decisão (`quality_decidir_retido`) fecha o pedido ou devolve saldo.
+ */
+export function aguardandoDecisaoDoRetido(saldo: number[], anteriores: RecebimentoAnterior[]): boolean {
+    return saldo.every(s => !(s > 0)) && haRetidoPendente(anteriores);
+}
+
+/** O que a regra precisa saber das conferências anteriores. */
+export interface ContextoDoRecebimento {
+    /** Há retido sem decisão numa conferência anterior (`haRetidoPendente(anteriores)`). */
+    retidoAnterior?: boolean;
+}
+
+/**
  * As linhas da conferência: uma por item com saldo > 0, cada uma com a entrada
  * do mesmo índice. Lança `ErroDeRecebimento` em entrada inválida.
  */
@@ -225,13 +257,18 @@ const faltaDiverge = (l: LinhaDoRecebimento) => !!l.problema || (faltaNaLinha(l)
 const devolvidoDiverge = (l: LinhaDoRecebimento) => devolvidaNaLinha(l) > 0 && !l.restoDepois;
 const divergeNaLinha = (l: LinhaDoRecebimento) => faltaDiverge(l) || devolvidoDiverge(l);
 
+/** Retido sem decisão nesta conferência ou numa anterior. */
+export function retidoPendenteNa(linhas: LinhaDoRecebimento[], ctx: ContextoDoRecebimento = {}): boolean {
+    return !!ctx.retidoAnterior || linhas.some(l => retidaNaLinha(l) > 0);
+}
+
 /**
- * Retido pendente ⇒ Parcial, e VENCE as divergências (o núcleo recusa retido fora de
- * Parcial; as divergências vão junto). Depois: divergência ⇒ Divergência; a menor ou
- * devolvido com "o resto vem depois" ⇒ Parcial.
+ * Retido pendente (nesta conferência ou numa anterior) ⇒ Parcial, e VENCE as divergências
+ * (o núcleo recusa retido fora de Parcial; as divergências vão junto). Depois: divergência
+ * ⇒ Divergência; a menor ou devolvido com "o resto vem depois" ⇒ Parcial.
  */
-export function statusDoRecebimento(linhas: LinhaDoRecebimento[]): StatusDoRecebimento {
-    if (linhas.some(l => retidaNaLinha(l) > 0)) return 'Parcial';
+export function statusDoRecebimento(linhas: LinhaDoRecebimento[], ctx: ContextoDoRecebimento = {}): StatusDoRecebimento {
+    if (retidoPendenteNa(linhas, ctx)) return 'Parcial';
     if (linhas.some(divergeNaLinha)) return 'Divergência';
     if (linhas.some(l => l.restoDepois && (faltaNaLinha(l) || devolvidaNaLinha(l) > 0))) return 'Parcial';
     return 'Recebido';
@@ -247,15 +284,16 @@ export interface DivergenciaDoRecebimento {
 }
 
 /**
- * Divergências a abrir (`purchase_discrepancies`): só as linhas que divergem. Devolvido
- * sem reposição abre SEMPRE a 'reprovado' do item (com o código do item — o núcleo casa
- * por ele), também quando a conferência fica Parcial por causa de um retido. Devolvido
- * "com reposição" numa conferência que FECHA (não Parcial — outro item diverge) também:
- * com o pedido fechado a reposição não vem (o núcleo recusa devolvido fora de Parcial
- * sem a 'reprovado' do item).
+ * Divergências a abrir (`purchase_discrepancies`): só as linhas que divergem. O devolvido
+ * abre a 'reprovado' do item (com o código do item — o núcleo casa por ele) quando a
+ * conferência FECHA (não Parcial): sem reposição, ou "com reposição" mas outro item diverge
+ * — com o pedido fechado a reposição não vem (o núcleo recusa devolvido fora de Parcial sem
+ * a 'reprovado' do item). Conferência Parcial (inclusive por retido pendente, desta ou de
+ * conferência anterior) ⇒ o devolvido vira saldo e NÃO abre 'reprovado' — senão ficaria
+ * aberto em dobro (saldo + divergência).
  */
-export function divergenciasDe(linhas: LinhaDoRecebimento[]): DivergenciaDoRecebimento[] {
-    const fecha = statusDoRecebimento(linhas) !== 'Parcial';
+export function divergenciasDe(linhas: LinhaDoRecebimento[], ctx: ContextoDoRecebimento = {}): DivergenciaDoRecebimento[] {
+    const fecha = statusDoRecebimento(linhas, ctx) !== 'Parcial';
     return linhas.flatMap(l => {
         const out: DivergenciaDoRecebimento[] = [];
         if (faltaDiverge(l)) {
@@ -266,7 +304,7 @@ export function divergenciasDe(linhas: LinhaDoRecebimento[]): DivergenciaDoReceb
                 notes: l.obs,
             });
         }
-        if (devolvidaNaLinha(l) > 0 && (!l.restoDepois || fecha)) {
+        if (devolvidaNaLinha(l) > 0 && fecha) {
             const problemas = l.qualidade
                 .filter(q => q.destino === 'devolvido' && typeof q.problema === 'string' && q.problema.trim())
                 .map(q => (q.problema as string).trim());
@@ -281,9 +319,19 @@ export function divergenciasDe(linhas: LinhaDoRecebimento[]): DivergenciaDoReceb
     });
 }
 
+/**
+ * Rótulo do problema da divergência (`purchase_discrepancies.issue`), minúsculo — cabe no meio da
+ * frase ("3 sc faltou", "20 sc reprovado"). Valor desconhecido sai como veio.
+ */
+export const ROTULO_DO_PROBLEMA: Record<Problema, string> = { faltando: 'faltou', quebrado: 'quebrado', reprovado: 'reprovado' };
+export function rotuloDoProblema(issue: string | null | undefined): string {
+    if (!issue) return '';
+    return Object.prototype.hasOwnProperty.call(ROTULO_DO_PROBLEMA, issue) ? ROTULO_DO_PROBLEMA[issue as Problema] : issue;
+}
+
 /** Campo legado `purchase_orders.discrepancy_report` (exibição antiga). */
-export function relatorioLegado(linhas: LinhaDoRecebimento[]) {
-    const r = divergenciasDe(linhas).map(d => ({ code: d.orderItemCode, description: d.description, issue: d.issue, quantity: d.quantity }));
+export function relatorioLegado(linhas: LinhaDoRecebimento[], ctx: ContextoDoRecebimento = {}) {
+    const r = divergenciasDe(linhas, ctx).map(d => ({ code: d.orderItemCode, description: d.description, issue: d.issue, quantity: d.quantity }));
     return r.length > 0 ? r : null;
 }
 

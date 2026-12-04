@@ -1,7 +1,8 @@
 import { supabase } from '../lib/supabase';
 
 export type DiscrepancyStatus = 'Pendente' | 'Resolvida' | 'Aceita' | 'Devolvida';
-export type DiscrepancyIssue = 'quebrado' | 'faltando';
+/** 'reprovado' = material devolvido na FVM do recebimento (Qualidade SiAC fase 3a). */
+export type DiscrepancyIssue = 'quebrado' | 'faltando' | 'reprovado';
 
 export interface PurchaseDiscrepancy {
     id: string;

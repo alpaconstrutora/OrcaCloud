@@ -635,6 +635,8 @@ describe('Qualidade (SiAC) — fase 2: SGQ da organização e painel com número
         sgqDaOrganizacao.mockResolvedValue('org-b');
         montar();
         expect(await screen.findByText('Esta organização usa o sistema da qualidade de Construtora B.')).toBeTruthy();
+        // teste real 04/12: os recebimentos de material (fase 3a) também contam no painel de lá
+        expect(screen.getByText(/as OEs e os recebimentos de material das obras daqui contam no painel de lá\./)).toBeTruthy();
         expect(sgqDaOrganizacao).toHaveBeenCalledWith('org-a');
         expect(screen.queryByRole('table')).toBeNull();
         expect(screen.queryByRole('region', { name: /Quanto falta para o nível/ })).toBeNull();

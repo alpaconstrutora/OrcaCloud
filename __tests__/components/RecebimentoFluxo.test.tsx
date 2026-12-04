@@ -147,5 +147,34 @@ describe('RecebimentoFluxo', () => {
         expect(await screen.findByText('Aguardando a decisão da qualidade sobre o material retido.')).toBeTruthy();
         expect(screen.queryByRole('button', { name: /Conferir e receber/ })).toBeNull();
     });
+
+    it('FVM: item com lote retido sem decisão NÃO aparece como "recebido" — nem na lista de itens, nem no histórico (teste real 04/12)', async () => {
+        const pedido: PedidoAberto = {
+            ...PEDIDO, status: 'Entregue',
+            itens: [{ ...PEDIDO.itens[0], controlledItemId: 'mat-cimento' }, PEDIDO.itens[1]],
+            conferencias: [{
+                id: 'r1', status: 'Parcial', recebido_em: '2026-12-04T10:00:00Z', notas: null, foto: null, origem: 'APP',
+                recebido_por: 'Ana', nota_fiscal: '123', sem_nota: false, sem_nota_justificativa: null,
+                itens: [
+                    { indice: 0, code: 'C1', description: 'Cimento', unit: 'sc', pedida: 10, recebida: 10, problema: null, obs: null,
+                      lotes: [{ id: 'q1', controlled_item_id: 'mat-cimento', material: 'Cimento Portland', lote: 'L-1', sem_lote: false,
+                          validade: null, quantidade: 10, ficha_resultado: 'reprovado', quantidade_reprovada: 2, destino: 'retido',
+                          problema: 'umidade', restricao: null, decidido_em: null }] },
+                    { indice: 1, code: 'A1', description: 'Areia', unit: 'm3', pedida: 4, recebida: 4, problema: null, obs: null },
+                ],
+            }],
+        };
+        montar(fonte({ abrir: vi.fn(async () => pedido) }));
+        fireEvent.click(await screen.findByText(/PC-001 · Casa do Cimento/));
+        const itens = within((await screen.findByRole('heading', { name: 'Itens' })).closest('section') as HTMLElement);
+        const cimento = itens.getByText('Cimento').closest('li') as HTMLElement;
+        expect(within(cimento).getByText('retido aguardando decisão: 2')).toBeTruthy();
+        expect(within(cimento).queryByText('recebido')).toBeNull();
+        // a Areia, sem lote, segue "recebido"
+        expect(within(itens.getByText('Areia').closest('li') as HTMLElement).getByText('recebido')).toBeTruthy();
+        // histórico: a linha do Cimento diz quanto ficou retido
+        const historico = within(screen.getByRole('heading', { name: 'Conferências' }).closest('section') as HTMLElement);
+        expect(historico.getByText(/2 sc retido aguardando decisão/)).toBeTruthy();
+    });
 });
 

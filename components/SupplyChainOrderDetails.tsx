@@ -9,7 +9,7 @@ import { ColumnConfig, useTableColumns, ColumnConfigButton, SortableHeader, useP
 import { PurchaseOrder, PurchaseOrderComprador, PurchaseOrderItem, PedidoFinanceiro } from '../types';
 import { orderService } from '../services/orderService';
 import { getOrderNumberLockReason, regenerateOrderNumber } from '../services/orderNumberRegenService';
-import { receiptService, PurchaseReceipt } from '../services/receiptService';
+import { receiptService, PurchaseReceipt, anterioresDosRecibos } from '../services/receiptService';
 import { whatsappService } from '../services/whatsappService';
 import { whatsappOpenwaService, ErroWhatsappOpenwa, type SituacaoOpenwa } from '../services/whatsappOpenwaService';
 import {
@@ -30,7 +30,8 @@ import { ThreeWayMatchPanel } from './ThreeWayMatchPanel';
 import OrderLifeline, { OrderStatus } from './OrderLifeline';
 import OrderChat from './OrderChat';
 import OrderReceiptModal from './OrderReceiptModal';
-import { podeReceber, rotuloDoProblema } from '../lib/recebimento';
+import { aguardandoDecisaoDoRetido, podeReceber, rotuloDoProblema, saldoPorItem } from '../lib/recebimento';
+import BotaoReceberPedido from './suprimentos/BotaoReceberPedido';
 import { criarFonteRecebimento, fraseDoFinanceiro } from '../services/recebimentoFonte';
 import { ehFob, rotuloStatusLogistico, situacaoDaRetirada } from '../utils/formaEntrega';
 import { hojeLocal } from '../utils/baixaRecebivel';
@@ -1113,6 +1114,11 @@ const SupplyChainOrderDetails: React.FC<SupplyChainOrderDetailsProps> = ({ order
 
     // Frete FOB muda como o rastreamento e o status se leem (utils/formaEntrega).
     const pedidoFob = ehFob(order.deliveryMethod);
+    // Sem saldo e só retido sem decisão: o "Receber" não teria o que conferir — fica desligado com
+    // o motivo, pela MESMA regra do celular (lib/recebimento.ts). Os recibos (com os lotes) já vêm
+    // de `carregarAnexosDoPedido`; nenhuma leitura nova.
+    const recebidosAntes = anterioresDosRecibos(receipts);
+    const aguardaRetido = aguardandoDecisaoDoRetido(saldoPorItem(order.items, recebidosAntes), recebidosAntes);
     // 3-way match é só do comprador: se a escolha for ela e quem vê é o
     // fornecedor, cai na Conferência.
     const subAbaRecebimento: SubAbaRecebimento =
@@ -1319,13 +1325,7 @@ const SupplyChainOrderDetails: React.FC<SupplyChainOrderDetailsProps> = ({ order
 
                     {/* Mesma regra do celular (lib/recebimento.ts): CIF já "Em Trânsito"; FOB depois da retirada. */}
                     {ehComprador && podeReceber(order.status, ehFob(order.deliveryMethod)) && currentUser?.email !== supplierEmail && (
-                        <button
-                            onClick={() => setShowReceiptModal(true)}
-                            className="flex items-center gap-1.5 h-9 px-3.5 bg-emerald-600 text-white rounded-[6px] text-[13px] font-medium hover:bg-emerald-700 transition-all active:scale-95"
-                        >
-                            <CheckCircle2 className="w-[15px] h-[15px]" />
-                            Receber
-                        </button>
+                        <BotaoReceberPedido aguardaRetido={aguardaRetido} onReceber={() => setShowReceiptModal(true)} />
                     )}
 
                     {/* "Salvar alterações" do formulário embutido, por portal — só nas

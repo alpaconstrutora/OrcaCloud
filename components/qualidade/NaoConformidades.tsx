@@ -64,6 +64,8 @@ const MOTIVO_SEM_RESTRICAO = 'Escreva a restrição para aceitar o material.';
 const MOTIVO_GRAVANDO = 'Gravando a decisão…';
 
 const fmtQtd = (n: number | null) => (n === null ? '—' : n.toLocaleString('pt-BR', { maximumFractionDigits: 4 }));
+/** Quantidade abaixo de 2 concorda no singular ("1 de cimento passa"); 2 ou mais, no plural. */
+const noSingular = (n: number | null) => n !== null && Math.abs(n) < 2;
 const fmtData = (d: string | null) => (d ? new Date(d).toLocaleDateString('pt-BR') : '—');
 
 const statusDaNc = (s: string) => (s in STATUS_CONFIG ? STATUS_CONFIG[s as keyof typeof STATUS_CONFIG] : { label: s, cls: 'text-gray-700' });
@@ -167,12 +169,12 @@ export const NaoConformidades: React.FC<Props> = ({ sgqs, itens, nomesDasOrgs })
         const ok = await confirm(destino === 'devolvido'
             ? {
                 title: 'Devolver o material?',
-                message: `${fmtQtd(nc.quantidade_reprovada)} de ${nc.item_nome ?? 'material'} voltam ao fornecedor e viram saldo do pedido (se ele já fechou, nasce uma divergência pendente). A decisão não muda depois.`,
+                message: `${fmtQtd(nc.quantidade_reprovada)} de ${nc.item_nome ?? 'material'} ${noSingular(nc.quantidade_reprovada) ? 'volta ao fornecedor e vira' : 'voltam ao fornecedor e viram'} saldo do pedido (se ele já fechou, nasce uma divergência pendente). A decisão não muda depois.`,
                 variant: 'warning', confirmLabel: 'Devolver o material', cancelLabel: 'Voltar',
             }
             : {
                 title: 'Aceitar com restrição?',
-                message: `${fmtQtd(nc.quantidade_reprovada)} de ${nc.item_nome ?? 'material'} passam a contar como recebidos, com a restrição registrada. A decisão não muda depois.`,
+                message: `${fmtQtd(nc.quantidade_reprovada)} de ${nc.item_nome ?? 'material'} ${noSingular(nc.quantidade_reprovada) ? 'passa a contar como recebido' : 'passam a contar como recebidos'}, com a restrição registrada. A decisão não muda depois.`,
                 variant: 'warning', confirmLabel: 'Aceitar o material', cancelLabel: 'Voltar',
             });
         if (!ok) return;

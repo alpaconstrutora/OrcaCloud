@@ -7,6 +7,7 @@ import {
     podeReceber, motivoParaNaoReceber, saldoPorItem, montarLinhas, statusDoRecebimento,
     statusDoPedidoApos, divergenciasDe, relatorioLegado, caminhoDoComprovante, ErroDeRecebimento,
     quantidadeQueConta, fichaMaterialCompleta, motivosDaFvm, resultadoDaFicha, haRetidoPendente, aguardandoDecisaoDoRetido, MOTIVO_AGUARDANDO_RETIDO, rotuloDoProblema,
+    retidoSemDecisao, retidoPendentePorItem,
     type QualidadeDoLote, type NotaDoRecibo, type EntradaDoItem,
 } from '../lib/recebimento';
 
@@ -275,6 +276,23 @@ describe('FVM no recebimento', () => {
                 // Com saldo, confere normalmente; sem retido pendente, não é este caso.
                 expect(aguardandoDecisaoDoRetido(saldoPorItem(CIM, conf1), conf1)).toBe(false);
                 expect(aguardandoDecisaoDoRetido([0], [])).toBe(false);
+            });
+
+            it('retidoSemDecisao (lotes de um item) e retidoPendentePorItem: só o retido sem decisão, por item do pedido (teste real 04/12)', () => {
+                expect(retidoSemDecisao([{ destino: 'retido', quantidadeReprovada: 2 }, { destino: 'devolvido', quantidadeReprovada: 3 }, { destino: 'retido', quantidadeReprovada: 1 }])).toBe(3);
+                expect(retidoSemDecisao([{ destino: 'aceito_restricao', quantidadeReprovada: 2 }])).toBe(0);
+                expect(retidoSemDecisao(null)).toBe(0);
+                const DOIS = [...CIM, { code: 'B1', description: 'Brita', unit: 'm3', quantity: 10 }];
+                const confs = [
+                    { status: 'Parcial', itens: [
+                        { indice: 0, code: 'C1', quantidadeRecebida: 100, lotes: [{ destino: 'retido' as const, quantidadeReprovada: 10 }] },
+                        { indice: 1, code: 'B1', quantidadeRecebida: 10, lotes: [{ destino: 'aceito_restricao' as const, quantidadeReprovada: 4 }] },
+                    ] },
+                    // conferência antiga sem índice casa pelo código, como no saldo
+                    { status: 'Parcial', itens: [{ code: 'C1', quantidadeRecebida: 100, lotes: [{ destino: 'retido' as const, quantidadeReprovada: 5 }] }] },
+                ];
+                expect(retidoPendentePorItem(DOIS, confs)).toEqual([15, 0]);
+                expect(retidoPendentePorItem(DOIS, [])).toEqual([0, 0]);
             });
 
             it('retido anterior também vence a divergência: falta e quebra viram saldo, sem divergência', () => {

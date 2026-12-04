@@ -432,7 +432,7 @@ const SistemaDaQualidade: React.FC<{
                     <Info className="w-4 h-4 mt-0.5 shrink-0" aria-hidden="true" />
                     <div>
                         <p className="font-medium">Esta organização usa o sistema da qualidade de {nomesDasOrgs[sgq] ?? 'outra organização'}.</p>
-                        <p>A lista controlada, a ficha, o procedimento e os treinados são os de lá; as OEs das obras daqui contam no painel de lá.</p>
+                        <p>A lista controlada, a ficha, o procedimento e os treinados são os de lá; as OEs e os recebimentos de material das obras daqui contam no painel de lá.</p>
                     </div>
                 </div>
             )}

@@ -162,16 +162,40 @@ export function saldoPorItem(itens: ItemDoPedido[], anteriores: RecebimentoAnter
     const recebido = itens.map(() => 0);
     for (const r of anteriores) {
         if (r.status !== 'Parcial') continue;
-        const usados = new Set<number>();
-        for (const it of r.itens) {
-            let i = typeof it.indice === 'number' && it.indice >= 0 && it.indice < itens.length ? it.indice : -1;
-            if (i < 0) i = itens.findIndex((p, k) => !usados.has(k) && (p.code ?? '') === (it.code ?? ''));
-            if (i < 0) continue;
-            usados.add(i);
-            recebido[i] += (Number(it.quantidadeRecebida) || 0) - reprovadaPara(it.lotes, 'devolvido');
-        }
+        porItemDoPedido(itens, r, (i, it) => { recebido[i] += (Number(it.quantidadeRecebida) || 0) - reprovadaPara(it.lotes, 'devolvido'); });
     }
     return itens.map((p, i) => Math.max(0, arred((Number(p.quantity) || 0) - recebido[i])));
+}
+
+/**
+ * Casa cada item de uma conferência gravada com o item do pedido (pelo índice; conferência antiga
+ * sem índice casa pelo código, na ordem) — o mesmo casamento para o saldo e para o retido.
+ */
+function porItemDoPedido(itens: ItemDoPedido[], r: RecebimentoAnterior, fazer: (indice: number, it: ItemRecebidoAntes) => void): void {
+    const usados = new Set<number>();
+    for (const it of r.itens ?? []) {
+        let i = typeof it.indice === 'number' && it.indice >= 0 && it.indice < itens.length ? it.indice : -1;
+        if (i < 0) i = itens.findIndex((p, k) => !usados.has(k) && (p.code ?? '') === (it.code ?? ''));
+        if (i < 0) continue;
+        usados.add(i);
+        fazer(i, it);
+    }
+}
+
+/**
+ * Quantidade RETIDA sem decisão nos lotes de um item já conferido (decidido, o lote vira
+ * 'devolvido' ou 'aceito_restricao' e sai daqui). As telas mostram "retido aguardando decisão"
+ * com ela, nunca "recebido".
+ */
+export function retidoSemDecisao(lotes: Partial<LoteQueConta>[] | null | undefined): number {
+    return reprovadaPara(lotes, 'retido');
+}
+
+/** Retido sem decisão de cada item do pedido (mesma ordem de `itens`), somando todas as conferências. */
+export function retidoPendentePorItem(itens: ItemDoPedido[], anteriores: RecebimentoAnterior[]): number[] {
+    const retido = itens.map(() => 0);
+    for (const r of anteriores) porItemDoPedido(itens, r, (i, it) => { retido[i] += retidoSemDecisao(it.lotes); });
+    return retido.map(arred);
 }
 
 /**
@@ -181,7 +205,7 @@ export function saldoPorItem(itens: ItemDoPedido[], anteriores: RecebimentoAnter
  * (`quality_decidir_retido` fecha 'Entregue' → 'Recebido' quando o saldo zera).
  */
 export function haRetidoPendente(anteriores: RecebimentoAnterior[]): boolean {
-    return anteriores.some(r => (r.itens ?? []).some(it => reprovadaPara(it.lotes, 'retido') > 0));
+    return anteriores.some(r => (r.itens ?? []).some(it => retidoSemDecisao(it.lotes) > 0));
 }
 
 /** Texto do pedido sem saldo a receber que só espera a decisão do retido (telas de conferir). */

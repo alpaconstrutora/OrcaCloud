@@ -1,4 +1,5 @@
 import { supabase } from '../lib/supabase';
+import type { LoteQueConta, RecebimentoAnterior } from '../lib/recebimento';
 
 export interface PurchaseReceiptItem {
     id: string;
@@ -10,6 +11,10 @@ export interface PurchaseReceiptItem {
     quantityReceived: number;
     issue?: 'quebrado' | 'faltando';
     notes?: string;
+    /** Posição do item no pedido (`order_item_index`); conferência antiga não tem. */
+    orderItemIndex?: number | null;
+    /** Lotes da FVM (destino e quantidade reprovada). Vazio quando não há, ou quando não se leem. */
+    lotes: LoteQueConta[];
 }
 
 export interface PurchaseReceipt {
@@ -32,7 +37,7 @@ export const receiptService = {
     async listByOrder(orderId: string): Promise<PurchaseReceipt[]> {
         const { data, error } = await supabase
             .from('purchase_receipts')
-            .select('*, purchase_receipt_items(*)')
+            .select('*, purchase_receipt_items(*, purchase_receipt_item_quality(destino, quantidade_reprovada))')
             .eq('order_id', orderId)
             .order('created_at', { ascending: false });
 
@@ -69,6 +74,28 @@ export const receiptService = {
             quantityReceived: Number(i.quantity_received),
             issue: i.issue as PurchaseReceiptItem['issue'] ?? undefined,
             notes: i.notes as string | undefined ?? undefined,
+            orderItemIndex: typeof i.order_item_index === 'number' ? i.order_item_index : null,
+            // RLS de `purchase_receipt_item_quality` = membro da org do pedido: quem não a lê (o
+            // fornecedor) recebe a lista vazia; a RPC do portal nem traz a chave.
+            lotes: ((i.purchase_receipt_item_quality as { destino: LoteQueConta['destino'] | null; quantidade_reprovada: unknown }[] | null | undefined) ?? [])
+                .map(q => ({ destino: q.destino as LoteQueConta['destino'], quantidadeReprovada: Number(q.quantidade_reprovada) || 0 })),
         };
     },
 };
+
+/**
+ * Os recibos do pedido no formato da regra (lib/recebimento.ts), para a tela do computador decidir
+ * com a MESMA função do celular (`aguardandoDecisaoDoRetido`). Par de `anterioresDoPedido`
+ * (services/recebimentoFonte.ts), que faz o mesmo com o que a RPC do celular devolve.
+ */
+export function anterioresDosRecibos(receipts: PurchaseReceipt[]): RecebimentoAnterior[] {
+    return receipts.map(r => ({
+        status: r.status,
+        itens: r.items.map(i => ({
+            indice: i.orderItemIndex ?? null,
+            code: i.orderItemCode,
+            quantidadeRecebida: i.quantityReceived,
+            lotes: i.lotes,
+        })),
+    }));
+}

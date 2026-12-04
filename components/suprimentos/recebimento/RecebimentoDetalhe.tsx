@@ -2,7 +2,7 @@ import React from 'react';
 import { AlertCircle, ArrowLeft, Camera, CheckCircle2, ExternalLink, FileText, Loader2, PackageCheck, Paperclip, RefreshCw } from 'lucide-react';
 import Button from '../../ui/Button';
 import { rotuloStatusLogistico, situacaoDaRetirada } from '../../../utils/formaEntrega';
-import { aguardandoDecisaoDoRetido, motivoParaNaoReceber, podeReceber, rotuloDoProblema, saldoPorItem, MOTIVO_AGUARDANDO_RETIDO } from '../../../lib/recebimento';
+import { aguardandoDecisaoDoRetido, motivoParaNaoReceber, podeReceber, retidoPendentePorItem, retidoSemDecisao, rotuloDoProblema, saldoPorItem, MOTIVO_AGUARDANDO_RETIDO } from '../../../lib/recebimento';
 import { ACCEPT_DOCUMENTO_PEDIDO, erroDoArquivoDocumento, rotuloCategoriaDocumento, type CategoriaDocumentoPedido } from '../../../lib/pedidoDocumentos';
 import { anterioresDoPedido, fraseDoFinanceiro, type FonteRecebimento, type PedidoAberto } from '../../../services/recebimentoFonte';
 import ConferenciaForm from './ConferenciaForm';
@@ -110,6 +110,8 @@ const RecebimentoDetalhe: React.FC<Props> = ({ fonte, orderId, onVoltar, onMudou
     const saldo = saldoPorItem(pedido.itens, anteriores);
     // Sem saldo e só retido sem decisão: não há o que conferir — espera a qualidade.
     const aguardaRetido = aguardandoDecisaoDoRetido(saldo, anteriores);
+    // Retido sem decisão de cada item: nunca aparece como "recebido" (teste real 04/12).
+    const retido = retidoPendentePorItem(pedido.itens, anteriores);
     const recebe = podeReceber(pedido.status, pedido.fob) && !aguardaRetido;
     const retirada = situacaoDaRetirada(pedido.status);
     const retira = pedido.fob && retirada.pode;
@@ -219,8 +221,10 @@ const RecebimentoDetalhe: React.FC<Props> = ({ fonte, orderId, onVoltar, onMudou
                                 <span className="block text-sm text-gray-900">{it.description || it.code || `Item ${i + 1}`}</span>
                                 <span className="block text-xs text-gray-500">Pedido: {qtd(it.quantity)} {it.unit || ''}</span>
                             </span>
-                            <span className={`text-sm font-normal whitespace-nowrap ${saldo[i] > 0 ? 'text-amber-800' : 'text-green-800'}`}>
-                                {saldo[i] > 0 ? `a receber ${qtd(saldo[i])}` : 'recebido'}
+                            <span className="flex flex-col items-end text-sm font-normal text-right">
+                                {saldo[i] > 0 && <span className="whitespace-nowrap text-amber-800">a receber {qtd(saldo[i])}</span>}
+                                {retido[i] > 0 && <span className="whitespace-nowrap text-amber-800">retido aguardando decisão: {qtd(retido[i])}</span>}
+                                {!(saldo[i] > 0) && !(retido[i] > 0) && <span className="whitespace-nowrap text-green-800">recebido</span>}
                             </span>
                         </li>
                     ))}
@@ -296,6 +300,9 @@ const RecebimentoDetalhe: React.FC<Props> = ({ fonte, orderId, onVoltar, onMudou
                                         <li key={k}>
                                             {i.description || i.code}: {qtd(Number(i.recebida))} de {qtd(Number(i.pedida))} {i.unit || ''}
                                             {i.problema ? <span className="text-red-600"> · {rotuloDoProblema(i.problema)}</span> : null}
+                                            {retidoSemDecisao(anteriores[n]?.itens[k]?.lotes) > 0 ? (
+                                                <span className="text-amber-800">{` · ${qtd(retidoSemDecisao(anteriores[n]?.itens[k]?.lotes))}${i.unit ? ` ${i.unit}` : ''} retido aguardando decisão`}</span>
+                                            ) : null}
                                         </li>
                                     ))}
                                 </ul>

@@ -188,6 +188,35 @@ describe('Qualidade — aba Não conformidades (fase 3a)', () => {
         await waitFor(() => expect(decidirRetido).toHaveBeenCalledWith('q-1', 'aceito_restricao', 'Usar só em contrapiso'));
     });
 
+    /** Abre a confirmação da decisão (sem confirmar) e devolve o texto dela. */
+    const textoDaConfirmacao = async (quantidade: number, botao: 'Devolver' | 'Aceitar com restrição') => {
+        ncsDaQualidade.mockResolvedValue([ncRecebimento({ destino: 'retido', quantidade_reprovada: quantidade })]);
+        montar();
+        const bloco = await screen.findByRole('region', { name: 'Retido aguardando decisão' });
+        await userEvent.click(within(bloco).getByRole('button', { name: /Decidir/ }));
+        const sheet = await screen.findByRole('dialog', { name: /Decidir o material retido/ });
+        if (botao === 'Aceitar com restrição') await userEvent.type(within(sheet).getByLabelText(/^Restrição/), 'Usar só em contrapiso');
+        await userEvent.click(within(sheet).getByRole('button', { name: botao }));
+        const confirmar = await screen.findByRole('button', { name: botao === 'Devolver' ? 'Devolver o material' : 'Aceitar o material' });
+        return (confirmar.closest('[role="dialog"], [role="alertdialog"]') ?? document.body).textContent ?? '';
+    };
+
+    it('(c) confirmação de aceitar concorda com a quantidade: 1 no singular (teste real 04/12)', async () => {
+        expect(await textoDaConfirmacao(1, 'Aceitar com restrição')).toContain('1 de Cimento CP-II passa a contar como recebido, com a restrição registrada.');
+    });
+
+    it('(c) confirmação de aceitar no plural com mais de 1', async () => {
+        expect(await textoDaConfirmacao(20, 'Aceitar com restrição')).toContain('20 de Cimento CP-II passam a contar como recebidos, com a restrição registrada.');
+    });
+
+    it('(c) confirmação de devolver também concorda: 1 volta e vira saldo', async () => {
+        expect(await textoDaConfirmacao(1, 'Devolver')).toContain('1 de Cimento CP-II volta ao fornecedor e vira saldo do pedido');
+    });
+
+    it('(c) confirmação de devolver no plural', async () => {
+        expect(await textoDaConfirmacao(20, 'Devolver')).toContain('20 de Cimento CP-II voltam ao fornecedor e viram saldo do pedido');
+    });
+
     it('(d) a decisão fechou o pedido (Entregue → Recebido): aplica os efeitos do status "Recebido"', async () => {
         ncsDaQualidade.mockResolvedValue([ncRecebimento({ destino: 'retido' })]);
         pedidoDoLote

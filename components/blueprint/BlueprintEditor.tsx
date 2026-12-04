@@ -616,8 +616,10 @@ import { blueprintWebhookService, type EntregaDeWebhook, type Webhook as Webhook
 import { blueprintApiTokenService, urlBaseDaApi, type TokenDaApi } from '../../services/blueprintApiTokenService';
 import type { UsoDeMaterial } from '../../utils/blueprintMateriais';
 import { empreendimentoService } from '../../services/empreendimentoService';
-import { espelhoDeVendasService, type ContornoGravado } from '../../services/espelhoDeVendasService';
+import { espelhoDeVendasService, type ContornoGravado, type EntornoGravado } from '../../services/espelhoDeVendasService';
 import { contornosDasTorres, mesmoContorno } from '../../utils/espelhoContornoDaTorre';
+import { entornoParaGravar, mesmoEntorno } from '../../utils/espelhoEntorno';
+import type { EntornoNoEspelho } from './PainelInsolacao';
 import TelaCasaAutomatica, { type UnidadeParaOPrograma } from './TelaCasaAutomatica';
 import TelaPredioAutomatico from './TelaPredioAutomatico';
 import TelaRelatorioDoLote from './TelaRelatorioDoLote';
@@ -9819,6 +9821,61 @@ export default function BlueprintEditor({ study, branchId, onBack, onTrocarRamo,
       onRecarregar: () => setRecargaDoDecorado((n) => n + 1),
     };
   }, [empreendimentoDoDecorado, decoradoNoBanco, study.id]);
+  /**
+   * O SOL E OS VIZINHOS NO ESPELHO DE VENDAS 3D (E4, 04/12/2026 — docs/planos/2026-12-02-espelho-publico-do-comprador.md).
+   * Como o contorno (F1b): os portais não abrem o estudo, então a gaveta de Insolação ENVIA ao Empreendimento ligado
+   * (o mesmo encadeamento do decorado) a latitude, o norte e os vizinhos já em prismas — os mesmos do sol da massa.
+   * Sem norte ou sem latitude de verdade não envia: a suposição da Planta não vale para quem compra.
+   */
+  const entornoParaOEspelho = useMemo(
+    () => (latitudeDoEstudo != null && norteDoDesenho != null ? entornoParaGravar({ latitude: latitudeDoEstudo, norteDeg: norteDoDesenho, prismas: solDaMassa.entorno ?? [] }) : null),
+    [latitudeDoEstudo, norteDoDesenho, solDaMassa.entorno],
+  );
+  const [entornoNoBanco, setEntornoNoBanco] = useState<{ empreendimentoId: string; gravado: EntornoGravado | null } | null>(null);
+  const empreendimentoDoEntornoId = tarefaAberta === 'insolacao' ? empreendimentoDoDecorado?.id ?? null : null;
+  useEffect(() => {
+    if (!empreendimentoDoEntornoId) return;
+    let vivo = true;
+    espelhoDeVendasService
+      .entornosGravados([empreendimentoDoEntornoId])
+      .then((m) => vivo && setEntornoNoBanco({ empreendimentoId: empreendimentoDoEntornoId, gravado: m.get(empreendimentoDoEntornoId) ?? null }))
+      .catch((e) => {
+        console.warn('[planta] entorno do Espelho de Vendas 3D indisponível:', e);
+        if (vivo) setEntornoNoBanco({ empreendimentoId: empreendimentoDoEntornoId, gravado: null });
+      });
+    return () => {
+      vivo = false;
+    };
+  }, [empreendimentoDoEntornoId]);
+  const entornoNoEspelho = useMemo<EntornoNoEspelho>(() => {
+    const e = empreendimentoDoDecorado;
+    const lido = e && entornoNoBanco?.empreendimentoId === e.id ? entornoNoBanco : null;
+    const motivo = !e
+      ? 'Ligue o estudo a um Empreendimento (Estudo de massa) para enviar o entorno.'
+      : norteDoDesenho == null
+        ? 'Defina o norte do desenho (georreferência do estudo): sem ele o sol do espelho sairia do lado errado.'
+        : latitudeDoEstudo == null
+          ? 'Georreferencie o estudo: a latitude suposta serve à Planta, não a quem compra.'
+          : entornoDoEstudo.carregando || !lido
+            ? 'Carregando…'
+            : null;
+    return {
+      empreendimento: e?.name ?? null,
+      motivo,
+      situacao: !lido ? 'CARREGANDO' : !lido.gravado ? 'NUNCA' : mesmoEntorno(lido.gravado.entorno, entornoParaOEspelho) ? 'EM_DIA' : 'MUDOU',
+      enviadoEm: lido?.gravado?.atualizadoEm ?? null,
+      vizinhos: entornoParaOEspelho?.vizinhos.length ?? 0,
+      onEnviar: async () => {
+        if (!e || !entornoParaOEspelho) throw new Error('Nada a enviar.');
+        await espelhoDeVendasService.gravarEntorno(e.id, entornoParaOEspelho);
+        // Relê do banco: "enviado" é o que ficou gravado, não o que eu mandei.
+        const m = await espelhoDeVendasService.entornosGravados([e.id]);
+        setEntornoNoBanco({ empreendimentoId: e.id, gravado: m.get(e.id) ?? null });
+        const n = entornoParaOEspelho.vizinhos.length;
+        return `Entorno enviado ao "${e.name}": o sol do lugar${n > 0 ? ` e ${n === 1 ? 'o vizinho' : `os ${n} vizinhos`}` : ''} no Espelho de Vendas 3D dos portais.`;
+      },
+    };
+  }, [empreendimentoDoDecorado, entornoNoBanco, norteDoDesenho, latitudeDoEstudo, entornoDoEstudo.carregando, entornoParaOEspelho]);
   /**
    * O PAVIMENTO `indice` (1 = o de baixo) do bloco, arrumado: as unidades, as fatias (a k é a unidade k) e a vaga de
    * cada uma. O 3D, a planta baixa e o arrasto usam o mesmo — o que se arrasta é o que se vê.
@@ -19418,6 +19475,7 @@ export default function BlueprintEditor({ study, branchId, onBack, onTrocarRamo,
               }}
               latitudeDoEstudo={latitudeDoEstudo}
               norteGraus={norteDoDesenho}
+              espelho={entornoNoEspelho}
               analise={insolacaoDoNivel}
               insolacaoMinimaH={zona.insolacaoMinimaH}
               temLote={temTerreno}

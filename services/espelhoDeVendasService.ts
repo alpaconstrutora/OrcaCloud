@@ -9,6 +9,7 @@ import { empreendimentoTowerVistasService } from './empreendimentoTowerVistasSer
 import { empreendimentoTipologiaDecoradoService } from './empreendimentoTipologiaDecoradoService';
 import type { ImagemDoDecorado } from '../utils/espelhoDecoradoDaTipologia';
 import type { VistaDaTorre } from '../utils/espelhoVistaDaJanela';
+import { entornoDaColuna, type EntornoDoEspelho } from '../utils/espelhoEntorno';
 
 /**
  * ESPELHO DE VENDAS 3D (F3, 09/11/2026) — a estrutura das torres do Empreendimento
@@ -30,9 +31,15 @@ const UNIT_COLS = 'id, tower_id, name, floor, floor_tipo, private_area, position
 
 type LinhaDaTorre = Omit<TorreDaEstrutura, 'commercial_building_id' | 'distancias_entre_torres' | 'floors' | 'units' | 'vistas' | 'contorno_na_planta' | 'contorno_frente' | 'contorno_norte_deg'> & { empreendimento_id: string };
 
-/** Coluna que ainda não existe no banco (a migration do contorno não foi aplicada). */
+/** Coluna que ainda não existe no banco (a migration do contorno, ou a do entorno, não foi aplicada). */
 const colunaAusente = (e: { code?: string; message?: string } | null) =>
-    !!e && (e.code === '42703' || e.code === 'PGRST204' || /contorno_/.test(e.message ?? ''));
+    !!e && (e.code === '42703' || e.code === 'PGRST204' || /contorno_|espelho_entorno/.test(e.message ?? ''));
+
+/** O sol e os vizinhos (E4) que o empreendimento tem gravados, e quando foram enviados. */
+export interface EntornoGravado {
+    entorno: EntornoDoEspelho;
+    atualizadoEm: string | null;
+}
 
 export interface ContornoGravado {
     contorno: Required<ContornoDaTorre>;
@@ -92,13 +99,15 @@ export const espelhoDeVendasService = {
         if (torres.length === 0) return [];
         const ids = torres.map(t => t.id);
 
-        const [floorsRes, unitsRes, contornos, vistas] = await Promise.all([
+        const [floorsRes, unitsRes, contornos, vistas, entornos] = await Promise.all([
             supabase.from('empreendimento_floors').select(FLOOR_COLS).in('tower_id', ids).order('sort_order'),
             supabase.from('empreendimento_units').select(UNIT_COLS).in('tower_id', ids).order('sort_order'),
             // Sem contorno (ou sem a coluna) a torre sai esquemática — nunca derruba o desenho.
             this.contornosGravados(ids).catch(() => new Map<string, ContornoGravado>()),
             // Sem vista (ou sem a tabela) a ficha só não fala em vista — nunca derruba o desenho.
             empreendimentoTowerVistasService.dasTorres(ids).catch(() => new Map<string, VistaDaTorre[]>()),
+            // Sem entorno (ou sem a coluna) o espelho só não oferece o sol do lugar (E4).
+            this.entornosGravados(empreendimentos.map(e => e.id)).catch(() => new Map<string, EntornoGravado>()),
         ]);
         if (floorsRes.error) throw floorsRes.error;
         if (unitsRes.error) throw unitsRes.error;
@@ -113,10 +122,47 @@ export const espelhoDeVendasService = {
             contorno_norte_deg: contornos.get(t.id)?.contorno.rotacaoNorteDeg ?? null,
             commercial_building_id: doEmpreendimento.get(empreendimento_id)?.commercial_building_id ?? null,
             distancias_entre_torres: doEmpreendimento.get(empreendimento_id)?.distancias_entre_torres ?? null,
+            espelho_entorno: entornos.get(empreendimento_id)?.entorno ?? null,
             floors: floors.filter(f => f.tower_id === t.id),
             vistas: vistas.get(t.id) ?? [],
             units: units.filter(u => u.tower_id === t.id).map(({ tower_id: _torre, commercial_property_id, ...u }) => ({ ...u, property_id: commercial_property_id })),
         }));
+    },
+
+    /**
+     * O entorno (E4: latitude, norte e vizinhos) que cada empreendimento tem gravado, e quando foi enviado. Sem
+     * entorno não entra no mapa. Antes da migration (coluna ausente) = mapa vazio.
+     */
+    async entornosGravados(empreendimentoIds: readonly string[]): Promise<Map<string, EntornoGravado>> {
+        const out = new Map<string, EntornoGravado>();
+        if (empreendimentoIds.length === 0) return out;
+        const { data, error } = await supabase.from('empreendimentos').select('id, espelho_entorno, espelho_entorno_em').in('id', [...empreendimentoIds]);
+        if (error) {
+            if (colunaAusente(error)) return out;
+            throw error;
+        }
+        for (const linha of (data ?? []) as unknown as { id: string; espelho_entorno: unknown; espelho_entorno_em: string | null }[]) {
+            const entorno = entornoDaColuna(linha.espelho_entorno);
+            if (entorno) out.set(linha.id, { entorno, atualizadoEm: linha.espelho_entorno_em ?? null });
+        }
+        return out;
+    },
+
+    /**
+     * Grava no Empreendimento o entorno que a Planta resolveu (E4). ⚠️ Confere a linha que voltou: UPDATE barrado pela
+     * RLS não dá erro, só não muda nada.
+     */
+    async gravarEntorno(empreendimentoId: string, entorno: EntornoDoEspelho): Promise<void> {
+        const { data, error } = await supabase
+            .from('empreendimentos')
+            .update({ espelho_entorno: entorno, espelho_entorno_em: new Date().toISOString() })
+            .eq('id', empreendimentoId)
+            .select('id');
+        if (error) {
+            if (colunaAusente(error)) throw new Error('O banco ainda não tem a coluna do entorno do espelho — falta aplicar a migration do sol e vizinhos no Espelho 3D.');
+            throw new Error(`Não foi possível gravar o entorno: ${error.message}`);
+        }
+        if (!data || data.length === 0) throw new Error('O entorno não foi gravado — você não tem permissão para alterar este empreendimento.');
     },
 
     /**

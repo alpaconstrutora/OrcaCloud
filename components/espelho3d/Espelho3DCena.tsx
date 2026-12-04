@@ -22,6 +22,7 @@ import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js
 import type { SaleUnitStatus } from '../../lib/salesAnalysis';
 import { ehClique } from '../../utils/blueprint3dSelecao';
 import type { CenaDoEspelho, PrismaDoEspelho } from '../../utils/espelhoDeVendas3d';
+import type { VizinhoNoEspelho } from '../../utils/espelhoEntorno';
 import {
   COR_DA_UNIDADE_APAGADA,
   COR_DO_PISO_SEM_UNIDADE,
@@ -43,13 +44,23 @@ export interface Espelho3DCenaProps {
   onSelecionar: (unitId: string | null) => void;
   /** A luz do dia (F7): sol, ambiente, chão, arestas e, à noite, as unidades acesas. Ausente = dia. */
   luz?: PresetDeLuz;
+  /**
+   * O sol do lugar (E4): de onde a luz vem, unitária, nos eixos da cena. Com ele o sol do preset sai desta direção e
+   * faz sombra (no chão, nas torres e a dos vizinhos). null/ausente = a luz F7 de sempre, sem sombra.
+   */
+  sol?: [number, number, number] | null;
+  /** Os prédios vizinhos (E4), em cinza, no referencial do desenho das torres. null/ausente = não desenha. */
+  vizinhos?: readonly VizinhoNoEspelho[] | null;
 }
+
+/** O cinza dos vizinhos: neutro, para não competir com a cor do status. */
+const COR_DO_VIZINHO = '#b8bec8';
 
 /** mm do modelo → metros da cena. */
 const M = 1 / 1000;
 
 /** O prisma em metros, com o centro da cena na origem: planta (x, y) → chão (x, −z); a altura sobe em y. */
-function geometriaDoPrisma(p: PrismaDoEspelho, cx: number, cy: number): THREE.BufferGeometry {
+function geometriaDoPrisma(p: Pick<PrismaDoEspelho, 'anel' | 'baseMm' | 'topoMm'>, cx: number, cy: number): THREE.BufferGeometry {
   const forma = new THREE.Shape(p.anel.map((q) => new THREE.Vector2((q.x - cx) * M, (q.y - cy) * M)));
   const g = new THREE.ExtrudeGeometry(forma, { depth: (p.topoMm - p.baseMm) * M, bevelEnabled: false });
   g.rotateX(-Math.PI / 2);
@@ -97,7 +108,7 @@ interface MalhaDoGrupo {
   inicios: number[];
 }
 
-const Espelho3DCena: React.FC<Espelho3DCenaProps> = ({ cena, paleta, destaque, selecionada, onSelecionar, luz = LUZES_DO_DIA[LUZ_PADRAO] }) => {
+const Espelho3DCena: React.FC<Espelho3DCenaProps> = ({ cena, paleta, destaque, selecionada, onSelecionar, luz = LUZES_DO_DIA[LUZ_PADRAO], sol = null, vizinhos = null }) => {
   const fracaoAcesa = luz.janelas.fracao;
   const cx = (cena.caixa.minX + cena.caixa.maxX) / 2;
   const cy = (cena.caixa.minY + cena.caixa.maxY) / 2;
@@ -112,6 +123,23 @@ const Espelho3DCena: React.FC<Espelho3DCenaProps> = ({ cena, paleta, destaque, s
   /** A esfera que envolve as torres inteiras, com o subsolo — é ela que a câmera enquadra. */
   const raioDaCena = Math.max(Math.hypot(largura, profundidade, altura) / 2, 5);
   const alvo = useMemo<[number, number, number]>(() => [0, (fundo + topo) / 2, 0], [fundo, topo]);
+
+  // Os vizinhos (E4): um prisma cinza cada, do chão à altura dele. O chão cresce para caber o mais longe.
+  const doEntorno = useMemo(() => {
+    if (!vizinhos || vizinhos.length === 0) return null;
+    const partes = vizinhos.map((v) => geometriaDoPrisma({ anel: v.anel, baseMm: 0, topoMm: v.alturaMm }, cx, cy));
+    const geometria = mergeGeometries(partes, false);
+    for (const parte of partes) parte.dispose();
+    const alcance = Math.max(...vizinhos.flatMap((v) => v.anel.map((q) => Math.hypot((q.x - cx) * M, (q.y - cy) * M))));
+    return geometria ? { geometria, alcance } : null;
+  }, [vizinhos, cx, cy]);
+  useEffect(() => () => doEntorno?.geometria.dispose(), [doEntorno]);
+  const raioDoChao = Math.max(raio * 1.6, (doEntorno?.alcance ?? 0) * 1.15);
+  // A sombra cobre o chão inteiro: a câmera da luz é um quadrado do tamanho do chão, olhando a origem.
+  const comSombra = !!sol;
+  const posicaoDoSol: [number, number, number] = sol
+    ? [sol[0] * raioDoChao * 2, sol[1] * raioDoChao * 2, sol[2] * raioDoChao * 2]
+    : [raio * luz.sol.direcao[0], raio * luz.sol.direcao[1], raio * luz.sol.direcao[2]];
 
   const { malhas, arestas } = useMemo(() => {
     const ms: MalhaDoGrupo[] = [];
@@ -163,6 +191,7 @@ const Espelho3DCena: React.FC<Espelho3DCenaProps> = ({ cena, paleta, destaque, s
     // `flat`: sem o mapa de tons do three, que escurecia as cores — a cor do prédio tem de ser a da legenda.
     <Canvas
       flat
+      shadows={!!cena.entorno}
       frameloop="demand"
       dpr={[1, 1.5]}
       camera={{ position: [raio, raio, raio * 2], fov: 40, near: 0.1, far: raio * 40 }}
@@ -172,20 +201,51 @@ const Espelho3DCena: React.FC<Espelho3DCenaProps> = ({ cena, paleta, destaque, s
       <Enquadrar alvo={alvo} raioDaCena={raioDaCena} />
       {/* A luz do dia (F7): os números moram em `utils/espelhoDeVendas3dLuz.ts`, com a trava de que o status segue legível. */}
       <ambientLight color={luz.ambiente.cor} intensity={luz.ambiente.intensidade} />
-      <directionalLight color={luz.sol.cor} position={[raio * luz.sol.direcao[0], raio * luz.sol.direcao[1], raio * luz.sol.direcao[2]]} intensity={luz.sol.intensidade} />
-      <directionalLight color={luz.contraluz.cor} position={[-raio * luz.sol.direcao[0], raio, -raio * luz.sol.direcao[2]]} intensity={luz.contraluz.intensidade} />
+      {/* `key`: ligar/desligar a sombra recria a luz, para o three refazer o mapa de sombra do zero. */}
+      <directionalLight
+        key={comSombra ? 'sol-do-lugar' : 'sol-f7'}
+        color={luz.sol.cor}
+        position={posicaoDoSol}
+        intensity={luz.sol.intensidade}
+        castShadow={comSombra}
+        shadow-mapSize={[2048, 2048]}
+        shadow-bias={-0.0005}
+        shadow-normalBias={0.02}
+        shadow-camera-left={-raioDoChao}
+        shadow-camera-right={raioDoChao}
+        shadow-camera-top={raioDoChao}
+        shadow-camera-bottom={-raioDoChao}
+        shadow-camera-near={0.1}
+        shadow-camera-far={raioDoChao * 5}
+      />
+      <directionalLight color={luz.contraluz.cor} position={sol ? [-posicaoDoSol[0], raioDoChao, -posicaoDoSol[2]] : [-raio * luz.sol.direcao[0], raio, -raio * luz.sol.direcao[2]]} intensity={luz.contraluz.intensidade} />
 
       {/* O chão: a referência de onde a torre pousa. Com subsolo ele fica translúcido (e não grava profundidade), para o
           que está abaixo do térreo aparecer através — como um corte do terreno. Desenhado depois dos prédios. */}
       <mesh rotation={[-Math.PI / 2, 0, 0]} position={[0, -0.02, 0]} renderOrder={temSubsolo ? 2 : 0}>
-        <circleGeometry args={[raio * 1.6, 64]} />
+        <circleGeometry args={[raioDoChao, 64]} />
         <meshBasicMaterial color={luz.chao} transparent={temSubsolo} opacity={temSubsolo ? 0.35 : 1} depthWrite={!temSubsolo} />
       </mesh>
+      {/* A sombra no chão (E4): uma película só de sombra sobre o chão de sempre, que não recebe luz. */}
+      {comSombra && (
+        <mesh rotation={[-Math.PI / 2, 0, 0]} position={[0, -0.01, 0]} receiveShadow renderOrder={temSubsolo ? 3 : 1}>
+          <circleGeometry args={[raioDoChao, 64]} />
+          <shadowMaterial transparent opacity={0.28} depthWrite={false} />
+        </mesh>
+      )}
+
+      {doEntorno && (
+        <mesh geometry={doEntorno.geometria} castShadow receiveShadow raycast={() => null}>
+          <meshStandardMaterial color={COR_DO_VIZINHO} roughness={0.95} metalness={0} />
+        </mesh>
+      )}
 
       {malhas.map((m) => (
         <mesh
           key={`${m.chave}:${m.acesa ? 'acesa' : 'apagada'}`}
           geometry={m.geometria}
+          castShadow={!apagado(m.chave)}
+          receiveShadow
           onPointerDown={(e) => {
             inicioDoToque.current = { x: e.clientX, y: e.clientY };
           }}

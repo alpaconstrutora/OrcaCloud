@@ -13,10 +13,10 @@ import type { DadosDaUnidade } from '../../components/espelho3d/FichaDaUnidade';
 const webgl = vi.hoisted(() => ({ disponivel: true, cenaQuebra: false }));
 vi.mock('../../components/espelho3d/webglDisponivel', () => ({ webglDisponivel: () => webgl.disponivel, reduzMovimento: () => true }));
 vi.mock('../../components/espelho3d/Espelho3DCena', () => ({
-    default: (p: { destaque: string | null; selecionada: string | null; onSelecionar: (id: string | null) => void; luz?: { chave: string; janelas: { fracao: number } } }) => {
+    default: (p: { destaque: string | null; selecionada: string | null; onSelecionar: (id: string | null) => void; luz?: { chave: string; janelas: { fracao: number } }; sol?: number[] | null; vizinhos?: unknown[] | null }) => {
         if (webgl.cenaQuebra) throw new Error('contexto WebGL perdido');
         return (
-            <button type="button" data-testid="cena" data-destaque={p.destaque ?? ''} data-selecionada={p.selecionada ?? ''} data-luz={p.luz?.chave ?? ''} data-janelas={p.luz?.janelas.fracao ?? ''} onClick={() => p.onSelecionar('A-1-2')}>
+            <button type="button" data-testid="cena" data-destaque={p.destaque ?? ''} data-selecionada={p.selecionada ?? ''} data-luz={p.luz?.chave ?? ''} data-janelas={p.luz?.janelas.fracao ?? ''} data-sol={p.sol ? 'sim' : ''} data-vizinhos={p.vizinhos?.length ?? 0} onClick={() => p.onSelecionar('A-1-2')}>
                 desenho
             </button>
         );
@@ -363,5 +363,61 @@ describe('Espelho3D — sem 3D', () => {
     it('cena sem unidade nenhuma: a frase, não um card vazio', () => {
         render(<Espelho3D cena={montarCenaDoEspelho({ torres: [{ ...TORRE, units: [] }] })} />);
         expect(screen.getByText(/Nenhuma unidade para mostrar no espelho\./)).toBeTruthy();
+    });
+});
+
+describe('Espelho3D — sol do lugar e vizinhos (E4)', () => {
+    const QUADRADO = [{ x: 0, y: 0 }, { x: 10_000, y: 0 }, { x: 10_000, y: 10_000 }, { x: 0, y: 10_000 }];
+    const ENTORNO = { versao: 1 as const, latitude: -22.9, norteDeg: 0, vizinhos: [{ rotulo: 'Fundos · 9 m', anel: QUADRADO.map((q) => ({ x: q.x, y: q.y + 12_000 })), alturaMm: 9000 }] };
+    const daPlanta = { ...TORRE, contorno: { anel: QUADRADO, frenteParaFora: { x: 0, y: -1 }, rotacaoNorteDeg: 0 } };
+
+    it('sem entorno: "Sol do lugar" desligado, com o motivo escrito; a luz do dia segue', async () => {
+        montar();
+        expect(screen.getByRole('button', { name: /Sol do lugar/ })).toBeDisabled();
+        expect(screen.getByTestId('motivo-sem-sol').textContent).toBe('O sol do lugar precisa da forma real do prédio, que ainda não foi cadastrada.');
+        expect(screen.queryByRole('button', { name: /Vizinhos/ })).toBeNull();
+        expect(screen.getByRole('radiogroup', { name: 'Luz do dia no desenho' })).toBeTruthy();
+        expect((await screen.findByTestId('cena')).getAttribute('data-sol')).toBe('');
+    });
+
+    it('torre da Planta sem entorno enviado: o motivo fala do cadastro', () => {
+        montar({ cena: montarCenaDoEspelho({ torres: [daPlanta] }) });
+        expect(screen.getByTestId('motivo-sem-sol').textContent).toBe('O sol e os vizinhos deste empreendimento ainda não foram cadastrados.');
+    });
+
+    it('com entorno: liga o sol (e os vizinhos junto), troca a luz F7 pela data e hora, e escreve a frase', async () => {
+        montar({ cena: montarCenaDoEspelho({ torres: [daPlanta], entorno: ENTORNO }) });
+        const vizinhos = screen.getByRole('button', { name: /Vizinhos 1/ });
+        expect(vizinhos.getAttribute('aria-pressed')).toBe('false');
+        expect((await screen.findByTestId('cena')).getAttribute('data-vizinhos')).toBe('0');
+
+        fireEvent.click(screen.getByRole('button', { name: /Sol do lugar/ }));
+        expect(screen.getByRole('button', { name: /Sol do lugar/ }).getAttribute('aria-pressed')).toBe('true');
+        expect(vizinhos.getAttribute('aria-pressed')).toBe('true');
+        expect(screen.queryByRole('radiogroup', { name: 'Luz do dia no desenho' })).toBeNull();
+        const cenaNaTela = screen.getByTestId('cena');
+        expect(cenaNaTela.getAttribute('data-sol')).toBe('sim');
+        expect(cenaNaTela.getAttribute('data-vizinhos')).toBe('1');
+        expect(screen.getByTestId('frase-do-sol').textContent).toMatch(/^21\/06 às 9h: sol vindo do nordeste/);
+
+        fireEvent.click(within(screen.getByRole('radiogroup', { name: 'Data do sol' })).getByRole('radio', { name: '21/12' }));
+        fireEvent.change(screen.getByLabelText(/Hora solar/), { target: { value: '12' } });
+        expect(screen.getByTestId('frase-do-sol').textContent).toContain('21/12 às 12h: sol quase a pino');
+
+        // Antes do nascer: o desenho vai para a luz da noite, sem direção de sol.
+        fireEvent.click(within(screen.getByRole('radiogroup', { name: 'Data do sol' })).getByRole('radio', { name: '21/06' }));
+        fireEvent.change(screen.getByLabelText(/Hora solar/), { target: { value: '6' } });
+        expect(screen.getByTestId('cena').getAttribute('data-sol')).toBe('');
+        expect(screen.getByTestId('cena').getAttribute('data-luz')).toBe('noite');
+
+        fireEvent.click(vizinhos);
+        expect(screen.getByTestId('cena').getAttribute('data-vizinhos')).toBe('0');
+    });
+
+    it('entorno sem vizinhos: o botão Vizinhos fica desligado e diz por quê', () => {
+        montar({ cena: montarCenaDoEspelho({ torres: [daPlanta], entorno: { ...ENTORNO, vizinhos: [] } }) });
+        const b = screen.getByRole('button', { name: /Vizinhos 0/ });
+        expect(b).toBeDisabled();
+        expect(b.getAttribute('title')).toBe('Nenhum prédio vizinho foi cadastrado para este empreendimento.');
     });
 });

@@ -2345,7 +2345,7 @@ const RentalsModule: React.FC<RentalsModuleProps> = ({ organizationId }) => {
                         </div>
                     ) : (
                         <div className="overflow-auto max-h-[70vh]">
-                            <table ref={analysisCols.tableRef} className="text-left border-collapse" style={{ tableLayout: 'fixed', width: analysisTableTotalWidth, minWidth: '100%' }}>
+                            <table ref={analysisCols.tableRef} data-fixas={1} className={`text-left ${analysisCols.transborda ? 'tabela-fixa' : 'border-collapse'}`} style={{ tableLayout: 'fixed', width: analysisTableTotalWidth, minWidth: '100%' }}>
                                 <caption className="sr-only">Análise por empreendimento — escolha um empreendimento para recortar a aba</caption>
                                 <colgroup>
                                     {ANALYSIS_COLUMNS.filter(c => analysisTableColumns.visibleColumns.includes(c.key)).map(c => (
@@ -2501,7 +2501,7 @@ const RentalsModule: React.FC<RentalsModuleProps> = ({ organizationId }) => {
                         </div>
                     ) : (
                         <div className="overflow-auto max-h-[70vh]">
-                            <table ref={clientTypeCols.tableRef} className="text-left border-collapse" style={{ tableLayout: 'fixed', width: clientTypeTableTotalWidth, minWidth: '100%' }}>
+                            <table ref={clientTypeCols.tableRef} data-fixas={1} className={`text-left ${clientTypeCols.transborda ? 'tabela-fixa' : 'border-collapse'}`} style={{ tableLayout: 'fixed', width: clientTypeTableTotalWidth, minWidth: '100%' }}>
                                 <caption className="sr-only">Análise por tipo de cliente</caption>
                                 <colgroup>
                                     {CLIENT_TYPE_COLUMNS.filter(c => clientTypeTableColumns.visibleColumns.includes(c.key)).map(c => (
@@ -2735,7 +2735,7 @@ const RentalsModule: React.FC<RentalsModuleProps> = ({ organizationId }) => {
 
                             {viewMode === 'list' && (
                                 <div className="overflow-auto max-h-[70vh]">
-                                    <table ref={unitsCols.tableRef} className="text-left border-collapse" style={{ tableLayout: 'fixed', width: unitsTableTotalWidth, minWidth: '100%' }}>
+                                    <table ref={unitsCols.tableRef} data-fixas={1} className={`text-left ${unitsCols.transborda ? 'tabela-fixa' : 'border-collapse'}`} style={{ tableLayout: 'fixed', width: unitsTableTotalWidth, minWidth: '100%' }}>
                                         <colgroup>
                                             {unitsTableColumns.orderedVisibleColumns.filter(key => (unitsModeColumnKeys as readonly string[]).includes(key)).map(key => (
                                                 <col key={key} data-col-key={key} style={{ width: `${unitsCols.getWidth(key)}px` }} />
@@ -3117,7 +3117,7 @@ const RentalsModule: React.FC<RentalsModuleProps> = ({ organizationId }) => {
                             ) : (
                             <>
                                 <div className="overflow-auto max-h-[70vh]">
-                                <table ref={dealCols.tableRef} className="text-left border-collapse" style={{ tableLayout: 'fixed', width: dealsTableTotalWidth, minWidth: '100%' }}>
+                                <table ref={dealCols.tableRef} data-fixas={1} className={`text-left ${dealCols.transborda ? 'tabela-fixa' : 'border-collapse'}`} style={{ tableLayout: 'fixed', width: dealsTableTotalWidth, minWidth: '100%' }}>
                                     <colgroup>
                                         {dealTableColumns.orderedVisibleColumns.filter(key => key !== 'actions').map(key => (
                                             <col key={key} data-col-key={key} style={{ width: `${dealCols.getWidth(key)}px` }} />
@@ -3282,7 +3282,7 @@ const RentalsModule: React.FC<RentalsModuleProps> = ({ organizationId }) => {
 
                     {sortedBrokers.length > 0 ? (
                             <div className="overflow-auto max-h-[70vh]">
-                            <table ref={brokerCols.tableRef} className="text-left border-collapse" style={{ tableLayout: 'fixed', width: brokersTableTotalWidth }}>
+                            <table ref={brokerCols.tableRef} data-fixas={1} className={`text-left ${brokerCols.transborda ? 'tabela-fixa' : 'border-collapse'}`} style={{ tableLayout: 'fixed', width: brokersTableTotalWidth }}>
                                 <colgroup>
                                     {brokerTableColumns.orderedVisibleColumns.map(key => (
                                         <col key={key} data-col-key={key} style={{ width: `${brokerCols.getWidth(key)}px` }} />

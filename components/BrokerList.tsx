@@ -410,7 +410,7 @@ const BrokerList: React.FC<BrokerListProps> = ({ organizationId, onSelectBroker 
                     </div>
                 ) : (
                     <div className="overflow-auto max-h-[70vh]">
-                    <table ref={cols.tableRef} className="text-left border-collapse" style={{ tableLayout: 'fixed', width: tableTotalWidth, minWidth: '100%' }}>
+                    <table ref={cols.tableRef} data-fixas={1} className={`text-left ${cols.transborda ? 'tabela-fixa' : 'border-collapse'}`} style={{ tableLayout: 'fixed', width: tableTotalWidth, minWidth: '100%' }}>
                         <colgroup>
                             {tableColumns.orderedVisibleColumns.map(key => (
                                 <col key={key} data-col-key={key} style={{ width: `${cols.getWidth(key)}px` }} />

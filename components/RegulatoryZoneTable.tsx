@@ -371,13 +371,14 @@ export function RegulatoryZoneTable<T extends ZoneLike>({
                 <div className="overflow-auto max-h-[70vh]">
                     <table
                         ref={cols.tableRef}
-                        className="text-left border-collapse"
+                        data-fixas={aplicavel ? 2 : 1}
+                        className={`text-left ${cols.transborda ? 'tabela-fixa' : 'border-collapse'}`}
                         style={{
-                            tableLayout: 'fixed',
+                            tableLayout: 'fixed', '--fixa-esq-2': `${LARGURA_APLICAVEL}px`,
                             width: (aplicavel ? LARGURA_APLICAVEL : 0)
                                 + visibleColumnDefs.reduce((soma, c) => soma + cols.getWidth(c.key), 0) + cols.getWidth('actions'),
                             minWidth: '100%',
-                        }}
+                        } as React.CSSProperties}
                     >
                         <colgroup>
                             {aplicavel && <col style={{ width: `${LARGURA_APLICAVEL}px` }} />}

@@ -635,6 +635,10 @@ export const SortableHeader: React.FC<SortableHeaderProps> = ({
  *         <cols.ResizeHandle colKey="nome" />
  *       </SortableHeader>
  *     </tr></thead>
+ *
+ * `transborda` (04/12/2026, tablet): a tabela é mais larga que a área que a rola? A tabela escrita
+ * à mão usa para fixar a 1ª coluna (§6.13.1, §15.1):
+ *   <table ref={cols.tableRef} data-fixas={1} className={`… ${cols.transborda ? 'tabela-fixa' : 'border-collapse'}`}>
  */
 export function useResizableColumns(
   defaultWidths: Record<string, number>,
@@ -654,6 +658,7 @@ export function useResizableColumns(
   });
   const resizeRef = React.useRef<{ colKey: string; startX: number; startW: number } | null>(null);
   const tableRef = React.useRef<HTMLTableElement>(null);
+  const transborda = useTabelaTransborda(tableRef);
 
   const getWidth = React.useCallback(
     (key: string) => widths[key] ?? defaultWidths[key] ?? 150,
@@ -911,5 +916,36 @@ export function useResizableColumns(
     });
   }, [min, max, storageKey, getWidth]);
 
-  return { tableRef, getWidth, ResizeHandle, autoFit };
+  return { tableRef, getWidth, ResizeHandle, autoFit, transborda };
+}
+
+/** A área que rola a tabela (o ancestral mais próximo com `overflow-x` auto/scroll; sem estilo
+ *  calculado — jsdom —, o pai) é mais estreita que a tabela? Observa área e tabela: girar o
+ *  tablet e arrastar coluna também contam. A tabela costuma aparecer depois do carregamento, então
+ *  o efeito confere a cada render se o elemento mudou (barato: compara uma referência). */
+export function useTabelaTransborda(tableRef: React.RefObject<HTMLTableElement | null>): boolean {
+  const [sim, setSim] = React.useState(false);
+  const observado = React.useRef<{ tabela: HTMLTableElement; ro: ResizeObserver } | null>(null);
+  React.useEffect(() => {
+    const tabela = tableRef.current;
+    if (observado.current?.tabela === tabela) return;
+    observado.current?.ro.disconnect();
+    observado.current = null;
+    if (!tabela || typeof ResizeObserver === 'undefined') { setSim(false); return; }
+    let area: HTMLElement | null = tabela.parentElement;
+    for (let p = area; p && p !== document.body; p = p.parentElement) {
+      const ox = getComputedStyle(p).overflowX;
+      if (ox === 'auto' || ox === 'scroll') { area = p; break; }
+    }
+    if (!area) { setSim(false); return; }
+    const alvo = area;
+    const medir = () => setSim(alvo.scrollWidth > alvo.clientWidth + 1);
+    const ro = new ResizeObserver(medir);
+    ro.observe(alvo);
+    ro.observe(tabela);
+    observado.current = { tabela, ro };
+    medir();
+  });
+  React.useEffect(() => () => observado.current?.ro.disconnect(), []);
+  return sim;
 }

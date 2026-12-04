@@ -412,7 +412,7 @@ export function FiscalJobs({ organizationId, onToast, chromeSlot }: Props) {
               // borda direita, senão sobra uma faixa branca sob a toolbar. A folga é
               // absorvida pelo <col /> espaçador antes de "Ação" (§6.1.1).
               return (
-            <table ref={cols.tableRef} className="text-left border-collapse" style={{ tableLayout: 'fixed', width: jobsTableWidth, minWidth: '100%' }}>
+            <table ref={cols.tableRef} data-fixas={2} className={`text-left ${cols.transborda ? 'tabela-fixa' : 'border-collapse'}`} style={{ tableLayout: 'fixed', width: jobsTableWidth, minWidth: '100%' }}>
               <colgroup>
                 <col style={{ width: '40px' }} />
                 {visibleJ.map(key => <col key={key} data-col-key={key} style={{ width: `${cols.getWidth(key)}px` }} />)}

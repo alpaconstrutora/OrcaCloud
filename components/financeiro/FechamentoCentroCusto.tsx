@@ -719,7 +719,7 @@ export default function FechamentoCentroCusto({
                     /* §6.5 — o consolidado pode ter dezenas de centros de custo:
                        container rola em altura própria e o thead fica fixo. */
                     <div className="overflow-auto max-h-[70vh]">
-                        <table ref={cols.tableRef} className="text-sm text-left border-collapse" style={{ tableLayout: 'fixed', width: tableTotalWidth, minWidth: '100%' }}>
+                        <table ref={cols.tableRef} data-fixas={1} className={`text-sm text-left ${cols.transborda ? 'tabela-fixa' : 'border-collapse'}`} style={{ tableLayout: 'fixed', width: tableTotalWidth, minWidth: '100%' }}>
                             <colgroup>
                                 {tableColumns.orderedVisibleColumns.map(key => (
                                     <col key={key} data-col-key={key} style={{ width: `${cols.getWidth(key)}px` }} />

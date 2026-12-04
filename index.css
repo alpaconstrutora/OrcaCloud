@@ -820,3 +820,65 @@ fieldset.imovib-ro:disabled :is(input, select, textarea, button) {
 @keyframes portal-arco { from { stroke-dashoffset: var(--arco, 100); } to { stroke-dashoffset: 0; } }
 @keyframes portal-enche { from { transform: scaleX(0); } to { transform: none; } }
 @keyframes apresentacao-midia-assenta { from { transform: scale(1.04); } to { transform: none; } }
+
+/* Tabela escrita à mão com a(s) 1ª(s) coluna(s) fixa(s) — §6.13.1 / §15.1, 04/12/2026.
+   `useResizableColumns` mede se a tabela transborda a área (`cols.transborda`); a tabela troca
+   `border-collapse` por `tabela-fixa` e diz em `data-fixas` quantas células da esquerda ficam
+   presas (2 = caixa de seleção + identificação). Deslocamento da 2ª/3ª/4ª: `--fixa-esq-N` (a 2ª
+   assume 40 px, a largura da coluna de caixa). FORA de @layer de propósito: vence o `relative`
+   do SortableHeader e o fundo das células. Célula com colspan (linha de grupo, detalhe) não fixa.
+   Fundo da célula fixa: branco opaco (o resto da linha rola por baixo) — o tom da linha
+   (selecionada, vencida) aparece nas demais células. Teste: __tests__/tabelaFixaManual.test.tsx */
+.tabela-fixa { border-collapse: separate; border-spacing: 0; }
+/* com `separate`, a borda do <tr> não é desenhada: a divisória vai para as células */
+.tabela-fixa > :is(thead, tbody) > tr > :is(th, td) { border-bottom: 1px solid var(--color-gray-200); }
+.tabela-fixa > tbody > tr:last-child > td { border-bottom-width: 0; }
+.tabela-fixa[data-fixas="1"] > :is(thead, tbody) > tr > :first-child:not([colspan]),
+.tabela-fixa[data-fixas="2"] > :is(thead, tbody) > tr > :first-child:not([colspan]),
+.tabela-fixa[data-fixas="2"] > :is(thead, tbody) > tr:not(:has(> [colspan])) > :nth-child(2),
+.tabela-fixa[data-fixas="3"] > :is(thead, tbody) > tr > :first-child:not([colspan]),
+.tabela-fixa[data-fixas="3"] > :is(thead, tbody) > tr:not(:has(> [colspan])) > :nth-child(2),
+.tabela-fixa[data-fixas="3"] > :is(thead, tbody) > tr:not(:has(> [colspan])) > :nth-child(3),
+.tabela-fixa[data-fixas="4"] > :is(thead, tbody) > tr > :first-child:not([colspan]),
+.tabela-fixa[data-fixas="4"] > :is(thead, tbody) > tr:not(:has(> [colspan])) > :nth-child(2),
+.tabela-fixa[data-fixas="4"] > :is(thead, tbody) > tr:not(:has(> [colspan])) > :nth-child(3),
+.tabela-fixa[data-fixas="4"] > :is(thead, tbody) > tr:not(:has(> [colspan])) > :nth-child(4) {
+    position: sticky;
+    z-index: 1;
+    background-color: #fff;
+    box-shadow: inset -1px 0 0 var(--color-gray-100);
+}
+.tabela-fixa[data-fixas="1"] > :is(thead, tbody) > tr > :first-child:not([colspan]), .tabela-fixa[data-fixas="2"] > :is(thead, tbody) > tr > :first-child:not([colspan]), .tabela-fixa[data-fixas="3"] > :is(thead, tbody) > tr > :first-child:not([colspan]), .tabela-fixa[data-fixas="4"] > :is(thead, tbody) > tr > :first-child:not([colspan]) { left: 0; }
+.tabela-fixa[data-fixas="2"] > :is(thead, tbody) > tr:not(:has(> [colspan])) > :nth-child(2), .tabela-fixa[data-fixas="3"] > :is(thead, tbody) > tr:not(:has(> [colspan])) > :nth-child(2), .tabela-fixa[data-fixas="4"] > :is(thead, tbody) > tr:not(:has(> [colspan])) > :nth-child(2) { left: var(--fixa-esq-2, 40px); }
+.tabela-fixa[data-fixas="3"] > :is(thead, tbody) > tr:not(:has(> [colspan])) > :nth-child(3), .tabela-fixa[data-fixas="4"] > :is(thead, tbody) > tr:not(:has(> [colspan])) > :nth-child(3) { left: var(--fixa-esq-3, 80px); }
+.tabela-fixa[data-fixas="4"] > :is(thead, tbody) > tr:not(:has(> [colspan])) > :nth-child(4) { left: var(--fixa-esq-4, 120px); }
+/* cabeçalho fixo acima da alça de redimensionar (z-20) das colunas que rolam por baixo */
+.tabela-fixa[data-fixas="1"] > :is(thead) > tr > :first-child:not([colspan]),
+.tabela-fixa[data-fixas="2"] > :is(thead) > tr > :first-child:not([colspan]),
+.tabela-fixa[data-fixas="2"] > :is(thead) > tr:not(:has(> [colspan])) > :nth-child(2),
+.tabela-fixa[data-fixas="3"] > :is(thead) > tr > :first-child:not([colspan]),
+.tabela-fixa[data-fixas="3"] > :is(thead) > tr:not(:has(> [colspan])) > :nth-child(2),
+.tabela-fixa[data-fixas="3"] > :is(thead) > tr:not(:has(> [colspan])) > :nth-child(3),
+.tabela-fixa[data-fixas="4"] > :is(thead) > tr > :first-child:not([colspan]),
+.tabela-fixa[data-fixas="4"] > :is(thead) > tr:not(:has(> [colspan])) > :nth-child(2),
+.tabela-fixa[data-fixas="4"] > :is(thead) > tr:not(:has(> [colspan])) > :nth-child(3),
+.tabela-fixa[data-fixas="4"] > :is(thead) > tr:not(:has(> [colspan])) > :nth-child(4) { z-index: 30; }
+/* última fixa: borda + sombra curta dizendo que há conteúdo rolando por baixo */
+.tabela-fixa[data-fixas="1"] > :is(thead, tbody) > tr > :first-child:not([colspan]),
+.tabela-fixa[data-fixas="2"] > :is(thead, tbody) > tr:not(:has(> [colspan])) > :nth-child(2),
+.tabela-fixa[data-fixas="3"] > :is(thead, tbody) > tr:not(:has(> [colspan])) > :nth-child(3),
+.tabela-fixa[data-fixas="4"] > :is(thead, tbody) > tr:not(:has(> [colspan])) > :nth-child(4) {
+    box-shadow: inset -1px 0 0 var(--color-gray-100), 6px 0 8px -6px rgb(15 23 42 / 0.14);
+}
+@media (hover: hover) {
+    .tabela-fixa[data-fixas="1"] > tbody > tr:hover > :first-child:not([colspan]),
+    .tabela-fixa[data-fixas="2"] > tbody > tr:hover > :first-child:not([colspan]),
+    .tabela-fixa[data-fixas="2"] > tbody > tr:not(:has(> [colspan])):hover > :nth-child(2),
+    .tabela-fixa[data-fixas="3"] > tbody > tr:hover > :first-child:not([colspan]),
+    .tabela-fixa[data-fixas="3"] > tbody > tr:not(:has(> [colspan])):hover > :nth-child(2),
+    .tabela-fixa[data-fixas="3"] > tbody > tr:not(:has(> [colspan])):hover > :nth-child(3),
+    .tabela-fixa[data-fixas="4"] > tbody > tr:hover > :first-child:not([colspan]),
+    .tabela-fixa[data-fixas="4"] > tbody > tr:not(:has(> [colspan])):hover > :nth-child(2),
+    .tabela-fixa[data-fixas="4"] > tbody > tr:not(:has(> [colspan])):hover > :nth-child(3),
+    .tabela-fixa[data-fixas="4"] > tbody > tr:not(:has(> [colspan])):hover > :nth-child(4) { background-color: #f7fbff; }
+}

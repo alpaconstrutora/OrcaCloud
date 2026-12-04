@@ -1,7 +1,7 @@
 import React from 'react';
 import { moverEntreAbas } from '../ui/abasPeloTeclado';
 import { AlertCircle, Landmark, Percent, Plus, RefreshCw, Search, TrendingDown, Wallet } from 'lucide-react';
-import { ColumnConfig, useTableColumns, ColumnConfigButton, SortableHeader, usePersistedState } from '../ui/TableUtils';
+import { ColumnConfig, useTableColumns, ColumnConfigButton, SortableHeader, usePersistedState, useTabelaTransborda } from '../ui/TableUtils';
 import { KpiCardCompact } from '../ui/KpiCardCompact';
 import { formatMoney, formatDateBR } from '../ui/Format';
 import { useConfirm } from '../ui/confirm';
@@ -127,6 +127,9 @@ export default function DebtModule() {
 
     const [searchTerm, setSearchTerm] = usePersistedState<string>('dividas:search', '');
     const tableColumns = useTableColumns(COLUMNS, 'dividasColumns');
+    // Tablet (§6.13.1/§15.1): transbordando, a 1ª coluna (o contrato) fica presa à esquerda.
+    const tabelaRef = React.useRef<HTMLTableElement>(null);
+    const tabelaTransborda = useTabelaTransborda(tabelaRef);
 
     const [moduleView, setModuleView] = usePersistedState<ModuleView>('dividas:view', 'contratos');
     const [formAberto, setFormAberto] = React.useState(false);
@@ -432,7 +435,7 @@ export default function DebtModule() {
                     </div>
                 ) : (
                     <div className="overflow-auto max-h-[70vh]">
-                        <table className="w-full text-left border-collapse">
+                        <table ref={tabelaRef} data-fixas={1} className={`w-full text-left ${tabelaTransborda ? 'tabela-fixa' : 'border-collapse'}`}>
                             <thead>
                                 <tr className="sticky top-0 z-10 bg-white text-gray-700 font-semibold text-xs border-b border-gray-200">
                                     {tableColumns.visibleColumns.includes('numero') && (

@@ -1245,7 +1245,7 @@ export default function ContasPagarParcelas({ rows, organizationId, vencDe, venc
                     <>
                     {/* §6.5 — lista longa: container rola em altura própria, thead fixo */}
                     <div ref={tableScrollRef} className="overflow-auto max-h-[70vh]">
-                        <table ref={cols.tableRef} className="text-sm text-left border-collapse" style={{ tableLayout: 'fixed', width: tableTotalWidth, minWidth: '100%' }}>
+                        <table ref={cols.tableRef} data-fixas={2} className={`text-sm text-left ${cols.transborda ? 'tabela-fixa' : 'border-collapse'}`} style={{ tableLayout: 'fixed', width: tableTotalWidth, minWidth: '100%' }}>
                             <colgroup>
                                 {/* checkbox — largura fixa, fora do redimensionamento. O comentário
                                     fica ACIMA do <col>: na mesma linha ele vira nó de texto dentro

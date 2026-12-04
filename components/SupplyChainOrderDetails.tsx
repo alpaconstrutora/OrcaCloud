@@ -1509,7 +1509,8 @@ const SupplyChainOrderDetails: React.FC<SupplyChainOrderDetailsProps> = ({ order
                             quando a soma é menor que o container. */}
                         <table
                             ref={colsItens.tableRef}
-                            className="text-left border-collapse"
+                            data-fixas={1}
+                            className={`text-left ${colsItens.transborda ? 'tabela-fixa' : 'border-collapse'}`}
                             style={{ tableLayout: 'fixed', width: larguraTotalItens, minWidth: '100%' }}
                         >
                             <colgroup>

@@ -281,7 +281,8 @@ const FracoesTab: React.FC<Props> = ({ empreendimento }) => {
                     <div className="overflow-auto max-h-[70vh]">
                         <table
                                 ref={cols.tableRef}
-                                className="text-left border-collapse"
+                                data-fixas={1}
+                                className={`text-left ${cols.transborda ? 'tabela-fixa' : 'border-collapse'}`}
                                 style={{ tableLayout: 'fixed', width: larguraTabela(cols, ['torre', 'unidade', 'area', 'origem', 'fracao'], v), minWidth: '100%' }}
                             >
                             <colgroup>

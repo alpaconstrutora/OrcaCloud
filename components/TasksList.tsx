@@ -1055,7 +1055,16 @@ const TasksList: React.FC<Props> = ({
         <>
         {/* ── Desktop: tabela ─────────────────────────────────────────────── */}
         <div className="hidden md:block overflow-auto max-h-[70vh]">
-            <table ref={cols.tableRef} className="text-left border-collapse" style={{ tableLayout: 'fixed', width: tableTotalWidth, minWidth: '100%' }}>
+            {/* Tablet (§6.13.1/§15.1): transbordando, alça + seleção + concluir + a 1ª coluna (o nome)
+                ficam presas à esquerda; cada uma desloca pela soma das larguras das anteriores. */}
+            <table ref={cols.tableRef} data-fixas={bulk ? 4 : 3}
+              className={`text-left ${cols.transborda ? 'tabela-fixa' : 'border-collapse'}`}
+              style={{
+                tableLayout: 'fixed', width: tableTotalWidth, minWidth: '100%',
+                '--fixa-esq-2': `${GRIP_COL_WIDTH}px`,
+                '--fixa-esq-3': `${GRIP_COL_WIDTH + (bulk ? SELECT_COL_WIDTH : CHECK_COL_WIDTH)}px`,
+                '--fixa-esq-4': `${GRIP_COL_WIDTH + SELECT_COL_WIDTH + CHECK_COL_WIDTH}px`,
+              } as React.CSSProperties}>
               <colgroup>
                 {/* grip e checkbox: estruturais, largura fixa, sem data-col-key */}
                 <col style={{ width: `${GRIP_COL_WIDTH}px` }} />

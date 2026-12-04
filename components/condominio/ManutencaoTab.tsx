@@ -692,7 +692,8 @@ const ManutencaoTab: React.FC<Props> = ({ empreendimento }) => {
                         <div className="overflow-auto max-h-[70vh]">
                             <table
                                 ref={colsChamados.tableRef}
-                                className="text-left border-collapse"
+                                data-fixas={1}
+                                className={`text-left ${colsChamados.transborda ? 'tabela-fixa' : 'border-collapse'}`}
                                 style={{ tableLayout: 'fixed', width: larguraTabela(colsChamados, ['unidade', 'pessoa', 'titulo', 'categoria', 'prioridade', 'aberto', 'situacao', 'ultima'], cv), minWidth: '100%' }}
                             >
                                 <colgroup>
@@ -805,7 +806,8 @@ const ManutencaoTab: React.FC<Props> = ({ empreendimento }) => {
                         <div className="overflow-auto max-h-[70vh]">
                             <table
                                 ref={colsItens.tableRef}
-                                className="text-left border-collapse"
+                                data-fixas={1}
+                                className={`text-left ${colsItens.transborda ? 'tabela-fixa' : 'border-collapse'}`}
                                 style={{ tableLayout: 'fixed', width: larguraTabela(colsItens, ['sistema', 'servico', 'periodicidade', 'responsavel', 'ultima', 'proxima', 'actions'], iv), minWidth: '100%' }}
                             >
                                 <colgroup>
@@ -887,7 +889,8 @@ const ManutencaoTab: React.FC<Props> = ({ empreendimento }) => {
                     <div className="overflow-auto max-h-[70vh]">
                         <table
                                 ref={colsOrdens.tableRef}
-                                className="text-left border-collapse"
+                                data-fixas={1}
+                                className={`text-left ${colsOrdens.transborda ? 'tabela-fixa' : 'border-collapse'}`}
                                 style={{ tableLayout: 'fixed', width: larguraTabela(colsOrdens, ['sistema', 'descricao', 'tipo', 'prioridade', 'agendada', 'executada', 'situacao', 'actions'], ov), minWidth: '100%' }}
                             >
                             <colgroup>

@@ -550,7 +550,8 @@ const NotificationsCenter: React.FC<NotificationsCenterProps> = ({ profile, onNa
                         <div className="overflow-auto max-h-[70vh]">
                             <table
                                 ref={alertCols.tableRef}
-                                className="text-sm text-left border-collapse"
+                                data-fixas={2}
+                                className={`text-sm text-left ${alertCols.transborda ? 'tabela-fixa' : 'border-collapse'}`}
                                 style={{ tableLayout: 'fixed', width: alertTotalWidth, minWidth: '100%' }}
                             >
                                 <colgroup>
@@ -751,7 +752,8 @@ const NotificationsCenter: React.FC<NotificationsCenterProps> = ({ profile, onNa
                         <div className="overflow-auto max-h-[70vh]">
                             <table
                                 ref={logCols.tableRef}
-                                className="text-sm text-left border-collapse"
+                                data-fixas={1}
+                                className={`text-sm text-left ${logCols.transborda ? 'tabela-fixa' : 'border-collapse'}`}
                                 style={{ tableLayout: 'fixed', width: logTotalWidth, minWidth: '100%' }}
                             >
                                 <colgroup>

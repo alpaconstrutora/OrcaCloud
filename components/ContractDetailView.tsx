@@ -3372,7 +3372,8 @@ const ContractDetailView: React.FC<ContractDetailViewProps> = ({ contractId, onB
                                 <div className="overflow-auto max-h-[70vh]">
                                     <table
                                         ref={financeWidths.tableRef}
-                                        className="text-left border-collapse"
+                                        data-fixas={1}
+                                        className={`text-left ${financeWidths.transborda ? 'tabela-fixa' : 'border-collapse'}`}
                                         style={{
                                             tableLayout: 'fixed',
                                             width: FINANCE_DATA_COLUMNS.filter(c => visibleFinCols.includes(c.key)).reduce((t, c) => t + financeWidths.getWidth(c.key), 0)

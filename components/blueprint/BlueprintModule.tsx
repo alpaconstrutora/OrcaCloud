@@ -474,7 +474,8 @@ export default function BlueprintModule({ podeVerMapaRegulatorio = true }: { pod
               <div className="overflow-x-auto">
                 <table
                   ref={cols.tableRef}
-                  className="text-left border-collapse"
+                  data-fixas={1}
+                  className={`text-left ${cols.transborda ? 'tabela-fixa' : 'border-collapse'}`}
                   style={{ tableLayout: 'fixed', width: tableTotalWidth, minWidth: '100%' }}
                 >
                   <colgroup>

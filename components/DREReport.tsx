@@ -285,7 +285,7 @@ function ProjectComparisonTable({ projects, onSelect }: { projects: DREProjectSu
                 <BotaoAutoAjuste onClick={() => cols.autoFit()} />
             </div>
             <div className="overflow-x-auto">
-            <table ref={cols.tableRef} className="text-left border-collapse" style={{ tableLayout: 'fixed', width: tableWidth, minWidth: '100%' }}>
+            <table ref={cols.tableRef} data-fixas={1} className={`text-left ${cols.transborda ? 'tabela-fixa' : 'border-collapse'}`} style={{ tableLayout: 'fixed', width: tableWidth, minWidth: '100%' }}>
                 <colgroup>
                     <col data-col-key="obra" style={{ width: `${cols.getWidth('obra')}px` }} />
                     <col data-col-key="receita" style={{ width: `${cols.getWidth('receita')}px` }} />
@@ -556,7 +556,7 @@ const DREReport: React.FC<DREReportProps> = ({ organizationId, escopo }) => {
                             <BotaoAutoAjuste onClick={() => dreCols.autoFit()} />
                         </div>
                         <div className="overflow-x-auto">
-                        <table ref={dreCols.tableRef} className="text-left border-collapse"
+                        <table ref={dreCols.tableRef} data-fixas={1} className={`text-left ${dreCols.transborda ? 'tabela-fixa' : 'border-collapse'}`}
                             style={estreito ? { tableLayout: 'auto', width: '100%' } : {
                                 tableLayout: 'fixed', minWidth: '100%',
                                 width: dreCols.getWidth('linha') + dreCols.getWidth('realizado') + (comPrevisto ? dreCols.getWidth('previsto') : 0) + (comAnterior ? dreCols.getWidth('anterior') : 0),

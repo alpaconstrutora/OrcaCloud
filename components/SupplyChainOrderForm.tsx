@@ -1758,7 +1758,8 @@ const SupplyChainOrderForm: React.FC<SupplyChainOrderFormProps> = ({ onBack, onS
                                                 arraste mexe na coluna vizinha errada. */}
                                             <table
                                                 ref={larguraAvulsos.tableRef}
-                                                className="text-left border-collapse"
+                                                data-fixas={1}
+                                                className={`text-left ${larguraAvulsos.transborda ? 'tabela-fixa' : 'border-collapse'}`}
                                                 style={{ tableLayout: 'fixed', width: totalLarguraAvulsos, minWidth: '100%' }}
                                             >
                                                 <colgroup>

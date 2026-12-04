@@ -511,7 +511,7 @@ const OperacionalList: React.FC<Props> = ({ projectId, orgId, onViewDetail, onCr
             {/* §6.1 — largura explícita (soma das colunas), nunca w-full: com
                 table-layout:fixed em 100% o navegador redistribui a sobra e o arraste
                 passa a redimensionar a coluna vizinha errada. */}
-            <table ref={cols.tableRef} className="text-left border-collapse" style={{ tableLayout: 'fixed', width: tableTotalWidth, minWidth: '100%' }}>
+            <table ref={cols.tableRef} data-fixas={1} className={`text-left ${cols.transborda ? 'tabela-fixa' : 'border-collapse'}`} style={{ tableLayout: 'fixed', width: tableTotalWidth, minWidth: '100%' }}>
               <colgroup>
                 {tableColumns.orderedVisibleColumns.filter(key => key !== 'actions').map(key => (
                   <col key={key} data-col-key={key} style={{ width: `${cols.getWidth(key)}px` }} />

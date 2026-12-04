@@ -77,7 +77,8 @@ describe('capa com várias mídias em Editar Oportunidade', () => {
         const user = userEvent.setup();
         const onSave = abrir({ capa_midias: [{ url: 'https://x/fachada.jpg', tipo: 'IMAGEM', segundos: null }, { url: 'https://x/piscina.jpg', tipo: 'IMAGEM', segundos: null }] });
         await screen.findByText('A capa troca sozinha, na ordem abaixo, pelo tempo de cada mídia.');
-        const fachada = screen.getByLabelText('Tempo na tela de Fachada, em segundos') as HTMLInputElement;
+        // O nome "Fachada" vem da leitura do estudo (assíncrona): esperar por ele, não só pela lista.
+        const fachada = (await screen.findByLabelText('Tempo na tela de Fachada, em segundos')) as HTMLInputElement;
         await user.type(fachada, '15');
         expect(fachada.value).toBe('15');
         await user.clear(fachada);

@@ -156,4 +156,30 @@ describe('LandingDaOportunidade', () => {
         montar(dados());
         expect(document.querySelector('[data-testid="midia-da-abertura"]')?.className ?? '').not.toContain('landing-aproxima');
     });
+    it('E2: com vistas, "Escolha a vista" vem depois das frases e antes de "Onde fica"', () => {
+        const d = dados();
+        d.oportunidade = {
+            ...d.oportunidade,
+            landing: {
+                frases: ['Idealizamos o morar.'],
+                vistas: [
+                    { id: 'v1', nome: 'Vista aérea', imagem_url: 'https://x/aerea.jpg', pontos: [{ area_id: 'p', x: 0.2, y: 0.3 }] },
+                    { id: 'v2', nome: 'Fachada', imagem_url: 'https://x/fachada.jpg', pontos: [] },
+                ],
+            },
+            areas_de_lazer: [{ id: 'p', nome: 'Piscina', descricao: null, area: null }],
+        };
+        montar(d);
+        const vistas = screen.getByRole('region', { name: 'Vistas' });
+        const proposta = screen.getByRole('region', { name: 'A proposta' });
+        const local = screen.getByRole('region', { name: 'Onde fica' });
+        expect(proposta.compareDocumentPosition(vistas) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+        expect(vistas.compareDocumentPosition(local) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+        expect(within(vistas).getByRole('button', { name: 'Piscina' })).toBeTruthy();
+    });
+
+    it('E2: sem vistas, sem a seção', () => {
+        montar(dados());
+        expect(screen.queryByRole('region', { name: 'Vistas' })).toBeNull();
+    });
 });

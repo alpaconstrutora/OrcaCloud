@@ -38,7 +38,30 @@
 }
 .landing .landing-frase[data-visivel='false'] { opacity: 0; transform: translateY(18px); filter: blur(6px); }
 
+/* E2 — Escolha a vista: a vista que entra aproxima devagar; a que sai se funde por cima; o ponto de lazer pulsa. */
+@keyframes landing-vista-aproxima {
+    from { transform: scale(1); }
+    to { transform: scale(1.04); }
+}
+.landing .landing-vista-aproxima {
+    animation: landing-vista-aproxima 20s cubic-bezier(0.16, 1, 0.3, 1) both;
+    transform-origin: 50% 50%;
+}
+@keyframes landing-vista-sai {
+    from { opacity: 1; }
+    to { opacity: 0; }
+}
+.landing .landing-vista-sai { animation: landing-vista-sai 0.9s cubic-bezier(0.16, 1, 0.3, 1) both; }
+@keyframes landing-ponto-pulso {
+    from { transform: scale(1); opacity: 0.6; }
+    to { transform: scale(3); opacity: 0; }
+}
+.landing .landing-ponto-pulso { animation: landing-ponto-pulso 2.4s cubic-bezier(0.16, 1, 0.3, 1) infinite; }
+
 @media (prefers-reduced-motion: reduce) {
-    .landing .landing-aproxima { animation: none; }
+    .landing .landing-aproxima,
+    .landing .landing-vista-aproxima,
+    .landing .landing-vista-sai,
+    .landing .landing-ponto-pulso { animation: none; }
     .landing .landing-frase { transition: none; }
 }

@@ -1,10 +1,11 @@
 import React from 'react';
 import './landing.css';
 import type { DadosDaLanding } from '../../services/landingDaOportunidadeService';
-import { frasesDaLanding } from '../../utils/landingDaOportunidade';
+import { frasesDaLanding, vistasDaLanding } from '../../utils/landingDaOportunidade';
 import LandingAbertura from './LandingAbertura';
 import LandingFrases from './LandingFrases';
 import LandingLocal from './LandingLocal';
+import LandingVistas from './LandingVistas';
 import LandingNumeros from './LandingNumeros';
 import LandingCronograma from './LandingCronograma';
 import LandingRiscos from './LandingRiscos';
@@ -22,18 +23,20 @@ function useForaDosBuscadores() {
 
 /**
  * LANDING DA OPORTUNIDADE (E1, docs/planos/2026-12-04-oportunidade-landing-design.md): a peça de venda, na ordem do
- * desenho — abertura, frases, onde fica, os números, cronograma, riscos — e o `rodape` (o "Tenho interesse").
+ * desenho — abertura, frases, vistas (E2), onde fica, os números, cronograma, riscos — e o `rodape` (o "Tenho interesse").
  * Números, cronograma e riscos vêm da versão publicada; sem versão, a página fica com abertura, frases e local.
  */
 const LandingDaOportunidade: React.FC<{ dados: Extract<DadosDaLanding, { estado: 'ativa' }>; rodape: React.ReactNode }> = ({ dados, rodape }) => {
     useForaDosBuscadores();
     const { oportunidade: op, versao } = dados;
     const frases = frasesDaLanding(op);
+    const vistas = vistasDaLanding(op);
 
     return (
         <main className="landing min-h-screen">
             <LandingAbertura op={op} />
             {frases.length > 0 && <LandingFrases frases={frases} />}
+            {vistas.length > 0 && <LandingVistas vistas={vistas} areas={op.areas_de_lazer ?? []} />}
             <LandingLocal local={op.local} />
             {versao && (
                 <>

@@ -3,7 +3,9 @@ import type { InvestorOpportunity, LocalDaOportunidade } from './investorPortalS
 import type { IndicadoresDaRegua } from '../utils/imovibCalculoDaVersao';
 import type { MarcoDoEstudo } from '../utils/imovibCronograma';
 import type { ImovibRisk } from '../types/imovib';
-import type { LandingDaOportunidadeConfig } from '../utils/landingDaOportunidade';
+import type { AreaDeLazer, LandingDaOportunidadeConfig } from '../utils/landingDaOportunidade';
+
+export type { AreaDeLazer };
 
 /**
  * LANDING DA OPORTUNIDADE (E1, docs/planos/2026-12-04-oportunidade-landing-plano.md).
@@ -22,6 +24,8 @@ export type OportunidadeDaLanding = Pick<InvestorOpportunity,
     'id' | 'title' | 'subtitle' | 'opportunity_type' | 'capa_midias' | 'thumbnail_url' | 'ticket_min' | 'contato_whatsapp' | 'captacao_ate'> & {
     local?: Pick<LocalDaOportunidade, 'cidade' | 'uf' | 'endereco' | 'bairro' | 'latitude' | 'longitude' | 'empreendimento_nome' | 'empreendimento_codigo'> | null;
     landing?: LandingDaOportunidadeConfig | null;
+    /** E2: os cartões dos pontos de lazer (só as áreas que algum ponto usa). */
+    areas_de_lazer?: AreaDeLazer[];
 };
 
 /** O recorte da versão publicada que a página mostra (régua, marcos, quantos meses, riscos, rótulo). */

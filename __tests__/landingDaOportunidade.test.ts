@@ -8,7 +8,7 @@ const rpc = vi.fn();
 vi.mock('../lib/supabase', () => ({ supabase: { rpc: (...a: unknown[]) => rpc(...a) } }));
 
 import {
-    frasesDaLanding, linkDoWhatsappDaLanding, mensagemDeInteresse, motivoDoTelefone, motivoDoValorDaLanding, origemDoInteresse, tokenDaLanding,
+    frasesDaLanding, linkDoWhatsappDaLanding, motivoDasVistas, pontosComArea, vistasDaLanding, mensagemDeInteresse, motivoDoTelefone, motivoDoValorDaLanding, origemDoInteresse, tokenDaLanding,
     urlDaLanding,
 } from '../utils/landingDaOportunidade';
 import { landingService } from '../services/landingDaOportunidadeService';
@@ -108,5 +108,48 @@ describe('landingService', () => {
         await expect(landingService.registrarInteresse(T, { nome: 'A', telefone: '19999990000', valor: 1 }))
             .rejects.toThrow('Valor abaixo do mínimo');
         expect(rpc).toHaveBeenCalledWith('fn_landing_interesse', { p_token: T, p_nome: 'A', p_telefone: '19999990000', p_valor: 1 });
+    });
+});
+
+describe('vistas da landing (E2)', () => {
+    const vista = (o: Record<string, unknown> = {}) => ({ id: 'v1', nome: 'Aérea', imagem_url: 'https://x/a.jpg', pontos: [], ...o });
+
+    it('lê o jsonb com tolerância: só vistas com imagem, na ordem', () => {
+        expect(vistasDaLanding({})).toEqual([]);
+        expect(vistasDaLanding({ landing: null })).toEqual([]);
+        expect(vistasDaLanding({ landing: { vistas: 'x' } })).toEqual([]);
+        const r = vistasDaLanding({ landing: { vistas: [vista({ id: 'a' }), 7, vista({ id: 'b', imagem_url: '  ' }), vista({ id: 'c', nome: '' })] } });
+        expect(r.map(v => v.id)).toEqual(['a', 'c']);
+        expect(r[1].nome).toBe('Vista 2');
+    });
+
+    it('pontos: presos a 0–1, sem área ou sem número saem', () => {
+        const [v] = vistasDaLanding({ landing: { vistas: [vista({ pontos: [
+            { area_id: 'p', x: 1.4, y: -0.2 },
+            { area_id: '', x: 0.5, y: 0.5 },
+            { area_id: 'q', x: 'a', y: 0.5 },
+            { area_id: 'r', x: 0.25, y: 0.4 },
+            null,
+        ] })] } });
+        expect(v.pontos).toEqual([{ area_id: 'p', x: 1, y: 0 }, { area_id: 'r', x: 0.25, y: 0.4 }]);
+    });
+
+    it('video_url vazio vira null', () => {
+        expect(vistasDaLanding({ landing: { vistas: [vista({ video_url: ' ' })] } })[0].video_url).toBeNull();
+        expect(vistasDaLanding({ landing: { vistas: [vista({ video_url: 'https://x/v.mp4' })] } })[0].video_url).toBe('https://x/v.mp4');
+    });
+
+    it('pontosComArea: só os pontos cuja área chegou, com a área junto', () => {
+        const piscina = { id: 'p', nome: 'Piscina', descricao: null, area: 120 };
+        const v = { id: 'v', nome: 'A', imagem_url: 'u', pontos: [{ area_id: 'p', x: 0.1, y: 0.2 }, { area_id: 'sumiu', x: 0.3, y: 0.3 }] };
+        expect(pontosComArea(v, [piscina])).toEqual([{ ponto: { area_id: 'p', x: 0.1, y: 0.2 }, area: piscina }]);
+    });
+
+    it('motivoDasVistas: imagem e área de cada ponto', () => {
+        expect(motivoDasVistas([])).toBeNull();
+        expect(motivoDasVistas([vista(), vista({ imagem_url: '' })])).toBe('Escolha a imagem da vista 2.');
+        expect(motivoDasVistas([vista({ nome: 'Aérea', pontos: [{ area_id: '', x: 0.1, y: 0.1 }] })]))
+            .toBe('Escolha a área de lazer de cada ponto da vista "Aérea".');
+        expect(motivoDasVistas([vista({ pontos: [{ area_id: 'p', x: 0.1, y: 0.1 }] })])).toBeNull();
     });
 });

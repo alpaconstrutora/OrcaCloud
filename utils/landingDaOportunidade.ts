@@ -11,6 +11,90 @@ import { linkWhatsApp, numeroDoWhatsApp } from './linkWhatsApp';
 export interface LandingDaOportunidadeConfig {
     /** As frases de impacto, uma por tela, na ordem. */
     frases?: string[];
+    /** E2: as vistas da seção "Escolha a vista", na ordem. */
+    vistas?: VistaDaLanding[];
+}
+
+/** E2: ponto de lazer marcado à mão sobre a vista — posição em fração (0–1) da imagem inteira, e a área comum. */
+export interface PontoDeLazer {
+    area_id: string;
+    x: number;
+    y: number;
+}
+
+/** E2: uma vista (render, vídeo opcional com o mesmo enquadramento) e os seus pontos de lazer. */
+export interface VistaDaLanding {
+    id: string;
+    nome: string;
+    imagem_url: string;
+    video_url?: string | null;
+    pontos: PontoDeLazer[];
+}
+
+/**
+ * E2: o cartão do ponto — a área LAZER de Empreendimento › Áreas comuns (fn_landing_resposta → areas_de_lazer).
+ * Nome e descrição se editam só lá (decisão do usuário, 04/12: "opção 1").
+ */
+export interface AreaDeLazer {
+    id: string;
+    nome: string;
+    descricao: string | null;
+    area: number | null;
+}
+
+const objeto = (v: unknown): v is Record<string, unknown> => typeof v === 'object' && v !== null && !Array.isArray(v);
+const texto = (v: unknown) => (typeof v === 'string' ? v.trim() : '');
+const fracao = (v: unknown): number | null => {
+    const n = typeof v === 'number' ? v : typeof v === 'string' && v.trim() !== '' ? Number(v) : NaN;
+    return Number.isFinite(n) ? Math.min(1, Math.max(0, n)) : null;
+};
+
+function pontoDaLanding(bruto: unknown): PontoDeLazer | null {
+    if (!objeto(bruto)) return null;
+    const area_id = texto(bruto.area_id);
+    const x = fracao(bruto.x);
+    const y = fracao(bruto.y);
+    return area_id && x != null && y != null ? { area_id, x, y } : null;
+}
+
+/**
+ * As vistas gravadas em `landing.vistas`, lidas com tolerância (o jsonb é escrito pelo app, mas pode ser antigo ou
+ * mexido à mão): sem imagem, a vista não existe; nome vazio vira "Vista N"; ponto inválido sai, fora de 0–1 é preso.
+ */
+export function vistasDaLanding(op: { landing?: unknown }): VistaDaLanding[] {
+    const lista = objeto(op.landing) ? op.landing.vistas : null;
+    if (!Array.isArray(lista)) return [];
+    const vistas: VistaDaLanding[] = [];
+    for (const bruto of lista) {
+        if (!objeto(bruto)) continue;
+        const imagem_url = texto(bruto.imagem_url);
+        if (!imagem_url) continue;
+        vistas.push({
+            id: texto(bruto.id) || `vista-${vistas.length + 1}`,
+            nome: texto(bruto.nome) || `Vista ${vistas.length + 1}`,
+            imagem_url,
+            video_url: texto(bruto.video_url) || null,
+            pontos: (Array.isArray(bruto.pontos) ? bruto.pontos : []).map(pontoDaLanding).filter((p): p is PontoDeLazer => p != null),
+        });
+    }
+    return vistas;
+}
+
+/** Os pontos que têm cartão: a área chegou do servidor (apagada ou tirada do Lazer → o ponto some). */
+export function pontosComArea(vista: VistaDaLanding, areas: readonly AreaDeLazer[]): { ponto: PontoDeLazer; area: AreaDeLazer }[] {
+    return vista.pontos.flatMap(ponto => {
+        const area = areas.find(a => a.id === ponto.area_id);
+        return area ? [{ ponto, area }] : [];
+    });
+}
+
+/** Por que as vistas do editor ainda não podem ser salvas. null = podem. */
+export function motivoDasVistas(vistas: readonly VistaDaLanding[]): string | null {
+    for (const [i, v] of vistas.entries()) {
+        if (!texto(v.imagem_url)) return `Escolha a imagem da vista ${i + 1}.`;
+        if (v.pontos.some(p => !texto(p.area_id))) return `Escolha a área de lazer de cada ponto da vista "${texto(v.nome) || `Vista ${i + 1}`}".`;
+    }
+    return null;
 }
 
 /** `/apresentacao/<64 hex>` → o token; qualquer outra coisa → null. */

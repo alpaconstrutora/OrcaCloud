@@ -723,6 +723,49 @@ const TOCO_GIRADO_ATE_MM = 1500;
 /** Peça curta nas duas medidas: aí as duas leituras (de pé e deitada) são plausíveis e quem decide é o vizinho. */
 const TOCO_CURTO_MM = 400;
 
+/**
+ * BLOCO DE CANTO (04/12/2026): o quadrado da quina pareia com a linha do peitoril de uma janela e vira uma
+ * "parede" curta de espessura estranha (200 × 246, 200 × 295 no tipo v3) — mais grossa que a parede comprida
+ * que ela continua, com uma face em comum, encostada ou por cima dela, e numa espessura que nenhuma parede de
+ * mais de 1 m tem. Não é parede: o canto é das reais. (Sem as duas travas, batentes e trechos de 14 cm saíam
+ * junto e as janelas vizinhas esticavam — medido nas plantas tipo.)
+ */
+function semBlocosDeCanto<T extends ParedeDoDxf>(paredes: readonly T[]): T[] {
+  // As espessuras de verdade da planta: as das paredes de mais de 1 m. O bloco tem uma que não existe nelas.
+  const reais = paredes.filter((p) => Math.hypot(p.b.x - p.a.x, p.b.y - p.a.y) > 1000).map((p) => p.espessuraMm);
+  const bloco = (p: T) => {
+    const L = Math.hypot(p.b.x - p.a.x, p.b.y - p.a.y);
+    if (L > BLOCO_DE_CANTO_MAX_MM || L < 1) return false;
+    // O quadrado da quina mede, ao longo da parede, a espessura da perpendicular que chega — menos que a
+    // própria "espessura" (que soma a parede e o peitoril/ressalto). Mais comprido que grosso é PILAR na ponta
+    // da parede (250 × 300 na prefeitura): tirá-lo deixava o vão engolir o pilar.
+    if (L > p.espessuraMm) return false;
+    if (reais.some((e) => Math.abs(e - p.espessuraMm) <= 10)) return false;
+    const ux = (p.b.x - p.a.x) / L;
+    const uy = (p.b.y - p.a.y) / L;
+    return paredes.some((q) => {
+      // O quadrado da quina é MAIS GROSSO que a parede que ele continua (cobre as duas).
+      if (q === p || p.espessuraMm - q.espessuraMm < 20) return false;
+      const Lq = Math.hypot(q.b.x - q.a.x, q.b.y - q.a.y);
+      if (Lq < 2 * L || Math.abs(((q.b.x - q.a.x) * ux + (q.b.y - q.a.y) * uy) / Lq) < 0.999) return false;
+      // Uma face em comum: o eixo de q, afastado da meia espessura dele, cai numa face de p.
+      const n = (q.a.x - p.a.x) * -uy + (q.a.y - p.a.y) * ux;
+      const faceComum = [-1, 1].some((sq) => [-1, 1].some((sp) => Math.abs(n + (sq * q.espessuraMm) / 2 - (sp * p.espessuraMm) / 2) <= 5));
+      if (!faceComum) return false;
+      // E a faixa de q DENTRO da de p: o quadrado cobre a parede que continua. O toco ao LADO dela, que só
+      // encosta na face, é outra coisa (a peça entre a porta e a vertical de 15 cm do tipo, porta de 700).
+      if (Math.abs(n) + q.espessuraMm / 2 > p.espessuraMm / 2 + 5) return false;
+      // Ao longo do eixo: encostada (até 5 mm) ou por cima.
+      const t = (x: Ponto) => (x.x - p.a.x) * ux + (x.y - p.a.y) * uy;
+      const t0 = Math.min(t(q.a), t(q.b));
+      const t1 = Math.max(t(q.a), t(q.b));
+      return t0 <= L + 5 && t1 >= -5;
+    });
+  };
+  return paredes.filter((p) => !bloco(p));
+}
+const BLOCO_DE_CANTO_MAX_MM = 300;
+
 function desvirarTocos<T extends ParedeDoDxf>(paredes: readonly T[]): T[] {
   /** A peça pode estar girada? (mais larga que comprida, ou curta nas duas medidas) — e como fica desvirada. */
   const girada = (p: T): { p: T; maisLargoQueComprido: boolean } | null => {
@@ -1002,7 +1045,7 @@ export function aberturasDoDxf(
     return { kind: 'window', offsetMm: 0, widthMm: 0, heightMm: Math.max(1, Math.min(hip.janelaAlturaMm, alturaDaParedeMm - sill)), sillMm: sill };
   };
 
-  const comAberturas: ParedeComAberturas[] = descartarFaixasColadas(desvirarTocos(paredes)).map((p) => ({ ...p, aberturas: [] }));
+  const comAberturas: ParedeComAberturas[] = descartarFaixasColadas(semBlocosDeCanto(desvirarTocos(paredes))).map((p) => ({ ...p, aberturas: [] }));
 
   const emendadas = emendarColineares(comAberturas, {
     vaoMinMm: hip.vaoMinMm,
@@ -1653,7 +1696,7 @@ export function aberturasDoDxf(
   // (Tirar os traços do bloco do pareamento não serve: na prefeitura o mesmo bloco desenha as faces
   // de verdade dos trechos ao lado da janela, e a parede sumia junto.)
   const limpas = descartarFaixasColadas(emendadas.filter((p) => !tocos.has(p)));
-  const acabadas = vaosNoCanto(acabarJuncoes(limpas, resumo), alturaDaParedeMm, resumo, {
+  const nosCantos = vaosNoCanto(acabarJuncoes(limpas, resumo), alturaDaParedeMm, resumo, {
     tracos: tracos.flatMap((s) => {
       const esq = esquadriaDoTraco(s);
       if (!esq) return [];
@@ -1662,7 +1705,22 @@ export function aberturasDoDxf(
     }),
     janela,
     alturaPorta,
+    tampas,
   });
+  // As paredes que `vaosNoCanto` cria (a da janela até a parede, 04/12/2026: J67 do tipo v3) chegam DEPOIS do
+  // fechamento de cantos: as pontas que param na face delas ficavam soltas. Segunda passada, depois de cortar
+  // o lado aberto dos recuos (que só se reconhece com as paredes das janelas já de pé).
+  // Duas vezes: fechar um canto pode transformar a ponta vizinha num T na face (a horizontal da J67, esticada
+  // até a vertical de 14 cm, passa a ter a de 20 cm encostada na face) — e o encosto roda antes do canto.
+  let acabadas = cortarLadosAbertos(nosCantos, resumo);
+  for (let passada = 0; passada < 2; passada++) {
+    const r = { encostadas: 0, pontasSoltas: 0, cantosFechados: 0 };
+    acabadas = acabarJuncoes(acabadas, r);
+    resumo.encostadas += r.encostadas;
+    resumo.cantosFechados += r.cantosFechados;
+    // O contador do resumo é o acumulado das etapas (ver `vaosNoCanto`): desconta só o que esta passada resolveu.
+    resumo.pontasSoltas = Math.max(0, resumo.pontasSoltas - r.encostadas - 2 * r.cantosFechados);
+  }
   return { paredes: aplicarLarguraDoNome(colunetesNasPontas(portasEntreParedes(acabadas, arcos, alturaPorta, resumo), resumo), resumo), resumo };
 }
 
@@ -1832,6 +1890,8 @@ export function vaosNoCanto(
     tracos: readonly (TracoMm & { esq: 'correr' | 'porta' | 'janela'; peloNome: boolean })[];
     janela: () => AberturaLida;
     alturaPorta?: number;
+    /** As tampas da camada de parede (ver `aparadaNosColunetes`): a esquadria para nelas. */
+    tampas?: readonly { a: Ponto; b: Ponto; ux: number; uy: number }[];
   },
 ): ParedeComAberturas[] {
   const saida = paredes.map((p) => ({ ...p, a: { ...p.a }, b: { ...p.b }, aberturas: p.aberturas.map((ab) => ({ ...ab })) }));
@@ -2001,14 +2061,18 @@ export function vaosNoCanto(
       if (bloqueado) continue;
       const q = saida[melhor.j];
       const Lantes = eixo(p).L;
+      // A esquadria para na TAMPA de um colunete ou do peitoril desenhada na camada de parede (04/12/2026,
+      // tipo v3): a correr PC17 comia o colunete de 5 cm (750 em vez de 700) e a J15 ia até a face da
+      // horizontal (1547) em vez do peitoril (1500). O que sobra entre a tampa e a face é parede.
+      const [ini, fim] = melhor.tipo && simbolo?.tampas ? aparadaNosColunetes(simbolo.tampas, E, ux, uy, p.espessuraMm, 0, melhor.largura) : [0, melhor.largura];
       moverPonta(p, lado, melhor.C);
       const vao: AberturaLida = melhor.tipo && simbolo
         ? melhor.tipo === 'correr'
-          ? ({ kind: 'door', offsetMm: 0, widthMm: Math.round(melhor.largura), heightMm: simbolo.alturaPorta ?? alturaMm, sillMm: 0, correr: true, ...comModeloEscrito(melhor.nomesDeCorrer ?? []), nomesDaLargura: melhor.nomesDeCorrer ?? [] } as ComNomes & { correr: true })
-          : { ...simbolo.janela(), widthMm: Math.round(melhor.largura) }
+          ? ({ kind: 'door', offsetMm: 0, widthMm: Math.round(fim - ini), heightMm: simbolo.alturaPorta ?? alturaMm, sillMm: 0, correr: true, ...comModeloEscrito(melhor.nomesDeCorrer ?? []), nomesDaLargura: melhor.nomesDeCorrer ?? [] } as ComNomes & { correr: true })
+          : { ...simbolo.janela(), widthMm: Math.round(fim - ini) }
         : { kind: 'passage', offsetMm: 0, widthMm: Math.round(melhor.largura), heightMm: alturaMm, sillMm: 0 };
       // Em `b`, o vão começa onde a parede acabava; em `a`, termina lá (a ponta andou `tc` para trás).
-      vao.offsetMm = lado === 'b' ? Math.round(Lantes) : Math.round(melhor.tc - melhor.largura);
+      vao.offsetMm = lado === 'b' ? Math.round(Lantes + ini) : Math.round(melhor.tc - fim);
       p.aberturas = [...p.aberturas, vao].sort((x, y) => x.offsetMm - y.offsetMm);
       usadas.add(`${i}${lado}`);
       if (melhor.ladoQ === null) {
@@ -2035,6 +2099,69 @@ export function vaosNoCanto(
  * das faces (`aberturasDoDxf`) e o do Padrão ÒPURA (P2.35). Preenche
  * `encostadas`, `pontasSoltas` e `cantosFechados` no resumo.
  */
+/**
+ * LADO ABERTO DE UM RECUO (04/12/2026, decisão do usuário: "fica sem nada"). Um vão livre que ocupa a parede
+ * de quina a quina — nas duas bordas uma parede perpendicular COM JANELA termina nesta, as duas indo para o
+ * mesmo lado — não é passagem: é o lado aberto do recuo de fachada (no tipo v3, entre a J12 e a J10). A parede é cortada
+ * ali; as pontas que sobram fecham em L na passada de junções seguinte.
+ */
+function cortarLadosAbertos(paredes: ParedeComAberturas[], resumo: Pick<ResumoDeEsquadrias, 'vaos'>): ParedeComAberturas[] {
+  const saida: ParedeComAberturas[] = [];
+  for (const w of paredes) {
+    const L = Math.hypot(w.b.x - w.a.x, w.b.y - w.a.y);
+    const ux = (w.b.x - w.a.x) / (L || 1);
+    const uy = (w.b.y - w.a.y) / (L || 1);
+    /** Lado (±1) para onde vai a perpendicular que termina nesta parede com a face na borda `t`; 0 = nenhuma. */
+    const quina = (t: number): number => {
+      for (const p of paredes) {
+        if (p === w) continue;
+        const Lp = Math.hypot(p.b.x - p.a.x, p.b.y - p.a.y);
+        if (Lp < 1 || Math.abs(((p.b.x - p.a.x) * ux + (p.b.y - p.a.y) * uy) / Lp) > 0.05) continue;
+        for (const [ponta, outra] of [[p.a, p.b], [p.b, p.a]] as const) {
+          const n = (ponta.x - w.a.x) * -uy + (ponta.y - w.a.y) * ux;
+          if (Math.abs(n) > w.espessuraMm / 2 + 15) continue; // a perpendicular termina NESTA parede
+          const tp = (ponta.x - w.a.x) * ux + (ponta.y - w.a.y) * uy;
+          if (Math.abs(Math.abs(tp - t) - p.espessuraMm / 2) > 15) continue; // a face dela na borda do vão
+          // Recuo de FACHADA: a lateral tem janela. Sem isso é a entrada de um corredor (mesma geometria,
+          // laterais com portas — 8 vãos legítimos das plantas tipo saíam na primeira versão).
+          if (!p.aberturas.some((ab) => ab.kind === 'window')) continue;
+          const lado = Math.sign((outra.x - w.a.x) * -uy + (outra.y - w.a.y) * ux);
+          if (lado !== 0) return lado;
+        }
+      }
+      return 0;
+    };
+    const abertos = w.aberturas.filter((ab) => {
+      if (ab.kind !== 'passage') return false;
+      const l0 = quina(ab.offsetMm);
+      return l0 !== 0 && l0 === quina(ab.offsetMm + ab.widthMm);
+    });
+    if (abertos.length === 0) {
+      saida.push(w);
+      continue;
+    }
+    resumo.vaos -= abertos.length;
+    // Os pedaços entre os lados abertos, cada um com as suas aberturas (offsets medidos do novo começo).
+    const cortes = [...abertos].sort((m, n) => m.offsetMm - n.offsetMm);
+    let ini = 0;
+    for (const fim of [...cortes.map((c) => c.offsetMm), L]) {
+      if (fim - ini >= 1) {
+        const ponto = (t: number) => ({ x: Math.round(w.a.x + ux * t), y: Math.round(w.a.y + uy * t) });
+        saida.push({
+          ...w,
+          a: ponto(ini),
+          b: ponto(fim),
+          comprimentoMm: Math.round(fim - ini),
+          aberturas: w.aberturas.filter((ab) => !abertos.includes(ab) && ab.offsetMm >= ini && ab.offsetMm + ab.widthMm <= fim).map((ab) => ({ ...ab, offsetMm: ab.offsetMm - Math.round(ini) })),
+        });
+      }
+      const corte = cortes.find((c) => c.offsetMm === fim);
+      if (corte) ini = corte.offsetMm + corte.widthMm;
+    }
+  }
+  return saida;
+}
+
 export function acabarJuncoes(limpas: ParedeComAberturas[], resumo: Pick<ResumoDeEsquadrias, 'encostadas' | 'pontasSoltas' | 'cantosFechados'>): ParedeComAberturas[] {
   // ── Encostar a ponta que parou na FACE da parede que cruza (P2.34) ───────
   //

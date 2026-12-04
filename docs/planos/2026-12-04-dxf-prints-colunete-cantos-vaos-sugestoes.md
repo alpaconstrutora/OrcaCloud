@@ -87,7 +87,14 @@ rótulos da tela são a ordem dos comandos da importação.
 
 ## Estado
 
-- [ ] 1–7
+- [x] 1. Blocos de canto (`semBlocosDeCanto`: mais curto que grosso, mais grosso que a parede que continua, cobre a
+  faixa dela, espessura que nenhuma parede > 1 m tem) + lado aberto de recuo (`cortarLadosAbertos`: vão com janela
+  nas duas laterais). Conferido nas 5 plantas: saem VL29 e 5 recuos iguais (tipo v2/v3, prefeitura); pilar 250 × 300
+  da prefeitura e toco 500 × 150 do tipo ficam (régua).
+- [x] 2. Duas passadas de `acabarJuncoes` depois de `vaosNoCanto` (J67).
+- [x] 4. Janela/correr até a parede param na tampa (`aparadaNosColunetes` em `vaosNoCanto`): PC17 750→700, J15 1500,
+  e janelas 1365/1230/950 → 1200/1200/900 no tipo e na prefeitura (= símbolo entre as tampas, conferido).
+- [ ] 3, 5, 6, 7
 
 ## Verificação
 

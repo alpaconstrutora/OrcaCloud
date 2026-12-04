@@ -6,7 +6,8 @@
  * distância — o canto ficava aberto, um por pavimento. `vaosNoCanto` fecha o canto e deixa o vão.
  */
 import { describe, expect, it } from 'vitest';
-import { vaosNoCanto, type ParedeComAberturas } from '../utils/dxfParaKernel';
+import type { SegmentoDxf } from '../utils/dxfLeitor';
+import { aberturasDoDxf, vaosNoCanto, type ParedeComAberturas, type ParedeDoDxf } from '../utils/dxfParaKernel';
 
 const parede = (ax: number, ay: number, bx: number, by: number, e = 150): ParedeComAberturas =>
   ({ a: { x: ax, y: ay }, b: { x: bx, y: by }, espessuraMm: e, comprimentoMm: Math.round(Math.hypot(bx - ax, by - ay)), aberturas: [], camada: 'Parede 15cm' }) as ParedeComAberturas;
@@ -51,5 +52,21 @@ describe('vaosNoCanto', () => {
   it('buraco largo demais (maior que porta) fica como está', () => {
     const out = vaosNoCanto([parede(0, 0, 3000, 0), parede(5000, -75, 5000, -3000)], 2800, resumo());
     expect(out[0].b).toEqual({ x: 3000, y: 0 });
+  });
+});
+
+describe('porta de correr com a folha encostada FORA da face, na ponta da parede (ao lado da PT1, tipo v2 — 04/12/2026)', () => {
+  const pd = (ax: number, ay: number, bx: number, by: number, e: number): ParedeDoDxf => ({
+    a: { x: ax, y: ay }, b: { x: bx, y: by }, espessuraMm: e, comprimentoMm: Math.round(Math.hypot(bx - ax, by - ay)), camada: 'Parede 15cm',
+  });
+  const traco = (ax: number, ay: number, bx: number, by: number) => ({ camada: 'PORTA DE CORRER', a: { x: ax, y: ay }, b: { x: bx, y: by } }) as SegmentoDxf;
+  it('a folha de 5 cm por fora da face (a linha de fora 1 mm além, imprecisão do CAD) ainda é o símbolo: nasce a porta', () => {
+    // Parede de 15 cm (faces y=25 e y=175) parando em x=350; a de 20 cm passa em x=−500 (face em −400): vão de 750.
+    // A folha de 700 × 50 encostada na face de baixo, fora da parede: y=25 e y=−26.
+    const segmentos = [traco(-350, 25, 350, 25), traco(-350, -26, 350, -26), traco(-350, 25, -350, -26), traco(350, 25, 350, -26)];
+    const papeis = { janela: [], porta: ['PORTA DE CORRER'] };
+    const { paredes } = aberturasDoDxf([pd(350, 100, 3000, 100, 150), pd(-500, -3000, -500, 3000, 200)], { segmentos, arcos: [] }, 1, 'Parede 15cm', 2800, undefined, papeis);
+    const correr = paredes.flatMap((p) => p.aberturas.filter((a) => (a as { correr?: boolean }).correr));
+    expect(correr.map((a) => a.widthMm)).toEqual([750]);
   });
 });

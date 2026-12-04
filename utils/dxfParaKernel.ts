@@ -1691,7 +1691,10 @@ export function vaosNoCanto(
           if (largura < VAO_NO_CANTO_MIN_MM || largura > JANELA_ATE_A_PAREDE_MAX_MM) continue;
           const C = { x: E.x + ux * tc, y: E.y + uy * tc };
           if (melhor && largura >= melhor.largura) continue;
-          const faixa = p.espessuraMm / 2 + 50;
+          // A folha de correr pode estar desenhada FORA da parede, encostada na face (5 cm de folha): a linha de
+          // fora fica a meia espessura + 50 — exatamente o limite, e a imprecisão do CAD a tirava (a porta ao
+          // lado da PT1 do tipo v2, 04/12/2026). A folga de "na face" cobre isso.
+          const faixa = p.espessuraMm / 2 + 50 + NA_FACE_MM;
           // Os traços de esquadria paralelos, dentro da faixa da parede, cobrindo o buraco.
           const intervalos: [number, number][] = [];
           const declarados = new Set<string>();

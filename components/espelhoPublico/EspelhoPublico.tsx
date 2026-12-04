@@ -1,6 +1,7 @@
 import React from 'react';
 import { Building2, Loader2 } from 'lucide-react';
 import Espelho3D from '../espelho3d/Espelho3D';
+import ChamarCorretor from './ChamarCorretor';
 import { espelhoPublicoService, type EspelhoPublico as DadosDoEspelhoPublico } from '../../services/espelhoPublicoService';
 import { PALETA_DO_CORRETOR } from '../../utils/espelhoDoEstoque';
 import { montarEspelhoPublico, resumoDoComprador } from '../../utils/espelhoPublico';
@@ -9,8 +10,8 @@ import { montarEspelhoPublico, resumoDoComprador } from '../../utils/espelhoPubl
  * A PÁGINA DO COMPRADOR: `/espelho/<token>`, sem login (E2 de docs/planos/2026-12-02-espelho-publico-do-comprador.md).
  *
  * O link é do corretor, por empreendimento. Mostra o prédio em 3D colorido pela situação (Disponível, Reservada,
- * Vendida), a ficha com preço de tabela e a condição do Plano de vendas, planta, vista e decorado. Só lê: nada aqui
- * grava (o "Chamar corretor" é a E3). Sem WebGL, o próprio `Espelho3D` mostra a lista por andar.
+ * Vendida), a ficha com preço de tabela e a condição do Plano de vendas, planta, vista e decorado, e o "Chamar corretor"
+ * (E3: vira lead do corretor dono do link). Sem WebGL, o próprio `Espelho3D` mostra a lista por andar.
  */
 
 type Estado =
@@ -96,7 +97,23 @@ export const EspelhoPublico: React.FC<{ token: string }> = ({ token }) => {
                         As unidades deste empreendimento ainda não têm andar cadastrado, então não há como desenhar o prédio. Fale com o seu corretor.
                     </p>
                 ) : (
-                    <Espelho3D cena={espelho.cena} dados={espelho.dados} paleta={PALETA_DO_CORRETOR} mostrarPreco textoSemPreco="Consulte o corretor" />
+                    <Espelho3D
+                        cena={espelho.cena}
+                        dados={espelho.dados}
+                        paleta={PALETA_DO_CORRETOR}
+                        mostrarPreco
+                        textoSemPreco="Consulte o corretor"
+                        acoesDaFicha={(prisma) => (
+                            <ChamarCorretor
+                                key={prisma.unitId ?? prisma.chave}
+                                token={token}
+                                corretor={corretor}
+                                empreendimento={empreendimento.nome}
+                                propertyId={prisma.unitId}
+                                unidade={prisma.rotulo ?? null}
+                            />
+                        )}
+                    />
                 )}
 
                 <p className="text-xs text-gray-500">

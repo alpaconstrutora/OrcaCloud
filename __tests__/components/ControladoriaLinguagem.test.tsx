@@ -54,8 +54,9 @@ describe('indicadores — cor só por limiar com nome', () => {
     it('DRE: Resultado negativo vem com o aviso que não depende de cor', async () => {
         svc.getDRESummary.mockResolvedValue(resumo(-5021.18));
         render(<ControladoriaModule />);
-        // o valor do card (o mesmo número também está na linha da tabela)
-        const valor = await screen.findByText('-R$ 5.021,18', { selector: 'span.truncate' });
+        // o valor do card (o mesmo número também está na linha da tabela). `break-words`, não
+        // `truncate`, desde 04/12/2026: o valor do KPI quebra em vez de cortar.
+        const valor = await screen.findByText('-R$ 5.021,18', { selector: 'span.break-words' });
         expect(valor.parentElement?.textContent).toContain('(alerta)');
         // quatro indicadores, não cinco: a receita bruta mora na legenda da líquida
         expect(screen.getByText(/Receita bruta R\$/)).toBeTruthy();

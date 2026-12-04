@@ -252,7 +252,7 @@ const TaskStatusManager: React.FC<Props> = ({ orgId, onClose, onChanged }) => {
                           </span>
                         )}
                       </div>
-                      <div className="flex items-center gap-0.5 opacity-0 group-hover:opacity-100 transition-opacity">
+                      <div className="flex items-center gap-0.5 opacity-0 group-hover:opacity-100 sem-mouse:opacity-100 transition-opacity">
                         <button
                           onClick={() => setEditing({ id: s.id, name: s.name, color: s.color, is_default: s.is_default, is_done: s.is_done, position: s.position })}
                           className="p-1.5 rounded-lg text-slate-400 hover:text-blue-600 hover:bg-blue-50 text-button font-black"

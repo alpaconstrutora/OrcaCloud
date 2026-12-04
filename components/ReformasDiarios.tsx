@@ -295,7 +295,7 @@ const ReformasDiarios: React.FC<ReformasDiariosProps> = ({ userId }) => {
                 <button
                   type="button"
                   onClick={() => removePhoto(idx)}
-                  className="absolute inset-0 bg-black/60 flex items-center justify-center text-white opacity-0 group-hover:opacity-100 transition-opacity"
+                  className="absolute inset-0 bg-black/60 flex items-center justify-center text-white opacity-0 group-hover:opacity-100 sem-mouse:opacity-100 sem-mouse:bg-black/30 transition-opacity"
                 >
                   <Trash2 className="w-4 h-4 text-rose-500" />
                 </button>

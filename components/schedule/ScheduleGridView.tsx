@@ -321,12 +321,12 @@ const ScheduleGridView: React.FC<ScheduleGridViewProps> = ({
                                                     </div>
                                                 )}
                                                 {outlineActions && (
-                                                    <div className="ml-auto opacity-0 group-hover:opacity-100 transition-opacity">
+                                                    <div className="ml-auto opacity-0 group-hover:opacity-100 sem-mouse:opacity-100 transition-opacity">
                                                         <OutlineRowMenu node={node} actions={outlineActions} />
                                                     </div>
                                                 )}
                                             </div>
-                                            <div className="flex items-center gap-2 mt-1 opacity-0 group-hover:opacity-100 transition-opacity">
+                                            <div className="flex items-center gap-2 mt-1 opacity-0 group-hover:opacity-100 sem-mouse:opacity-100 transition-opacity">
                                                 <button onClick={() => handleDistributeEvenly(item.id)} className="text-button text-blue-500 hover:underline cursor-pointer flex items-center gap-1">Distribuir Igual</button>
                                                 <span className="text-gray-300">|</span>
                                                 <button onClick={() => handleClearItem(item.id)} className="text-button text-red-400 hover:text-red-500 hover:underline cursor-pointer">Limpar</button>
@@ -345,7 +345,7 @@ const ScheduleGridView: React.FC<ScheduleGridViewProps> = ({
                                                     +{itemSchedule.predecessors!.length - 1}
                                                 </span>
                                             )}
-                                            <button onClick={() => setPredecessorModalTask(item.id)} className="absolute right-0 opacity-0 group-hover/pred:opacity-100 p-0.5 text-blue-500 hover:bg-blue-50 rounded transition-opacity">
+                                            <button onClick={() => setPredecessorModalTask(item.id)} className="absolute right-0 opacity-0 group-hover/pred:opacity-100 sem-mouse:opacity-100 p-0.5 text-blue-500 hover:bg-blue-50 rounded transition-opacity">
                                                 <Link2 className="w-3 h-3" />
                                             </button>
                                         </td>
@@ -435,7 +435,7 @@ const ScheduleGridView: React.FC<ScheduleGridViewProps> = ({
                                                         </span>
                                                     );
                                                 })}
-                                                {(itemSchedule.allocations?.length || 0) === 0 && <span className="text-xs text-gray-300 font-medium opacity-0 group-hover/res:opacity-100 transition-opacity">+ Alocar</span>}
+                                                {(itemSchedule.allocations?.length || 0) === 0 && <span className="text-xs text-gray-300 font-medium opacity-0 group-hover/res:opacity-100 sem-mouse:opacity-100 transition-opacity">+ Alocar</span>}
                                             </div>
                                         </td>
                                         <td className="px-4 py-2 border-l border-gray-100">
@@ -573,7 +573,7 @@ const ScheduleGridView: React.FC<ScheduleGridViewProps> = ({
                                                     +{nodeSchedule!.predecessors!.length - 1}
                                                 </span>
                                             )}
-                                            <button onClick={() => setPredecessorModalTask(node.id)} className="absolute right-0 opacity-0 group-hover/pred:opacity-100 p-0.5 text-blue-500 hover:bg-blue-50 rounded transition-opacity">
+                                            <button onClick={() => setPredecessorModalTask(node.id)} className="absolute right-0 opacity-0 group-hover/pred:opacity-100 sem-mouse:opacity-100 p-0.5 text-blue-500 hover:bg-blue-50 rounded transition-opacity">
                                                 <Link2 className="w-3 h-3" />
                                             </button>
                                         </td>

@@ -108,6 +108,16 @@ interface KpiCardProps {
 
 export type KpiTom = 'neutro' | 'atencao' | 'alerta';
 
+/**
+ * Deixa o valor quebrar entre a moeda e o número (04/12/2026). `Intl.NumberFormat` em pt-BR
+ * separa "R$" do número com espaço INQUEBRÁVEL (U+00A0): o valor inteiro vira uma palavra só e,
+ * sem largura, o `break-words` partia o número ("R$ 2.122.362" / ",98"). Com espaço comum a
+ * quebra cai no lugar certo ("R$" / "2.122.362,98"). Só muda o desenho, não o dado.
+ */
+export function valorQuebravel(v: string | number): string | number {
+    return typeof v === 'string' ? v.replace(/[\u00A0\u202F]/g, ' ') : v;
+}
+
 /** Variação do indicador de destaque em relação ao mês anterior. */
 export interface KpiTendencia {
     /** Já com sinal: "+0,4%", "−20,0%" ou "+R$ 8 mil" (base zero/negativa). */
@@ -264,7 +274,7 @@ export function KpiCard({
                 </div>
                 <p className={`mt-1.5 flex items-center gap-1.5 text-2xl font-semibold leading-tight tabular-nums ${cheio ? 'text-white' : TOM_VALOR[tom]}`}>
                     {tom !== 'neutro' && <AlertTriangle className="w-5 h-5 shrink-0" aria-hidden="true" />}
-                    <span className="truncate">{valorContado ?? value}</span>
+                    <span className="min-w-0 break-words">{valorQuebravel(valorContado ?? value)}</span>
                     {tom !== 'neutro' && <span className="sr-only">{tom === 'alerta' ? '(alerta)' : '(atenção)'}</span>}
                 </p>
                 {serie && <Sparkline serie={serie} cor={cheio ? '#ffffff' : COR_SERIE} />}
@@ -335,10 +345,15 @@ export function KpiCard({
             )}
             <div className="min-w-0">
                 <p className="text-xs text-gray-500 font-medium">{label}</p>
-                <p className={`${size === 'lg' ? 'text-base' : 'text-sm'} font-bold ${c.value} truncate`}>{value}</p>
+                {/* O valor QUEBRA, nunca corta (04/12/2026): com 4 cartões numa tela de tablet o
+                    `truncate` mostrava "R$ 2.122.3…" — o número era justamente o que sumia, e no
+                    toque não há `title` para recuperar. `break-words` quebra no espaço primeiro
+                    ("R$" / "2.122.362,98"); só parte o número se nem ele couber sozinho. */}
+                <p className={`${size === 'lg' ? 'text-base' : 'text-sm'} font-bold ${c.value} break-words`}>{valorQuebravel(value)}</p>
                 {/* gray-500 em 12px: o gray-400 em 11px dava 2,6:1 sobre branco
-                    (abaixo dos 4,5:1), medido na aba Análise de Locações (26/10/2026). */}
-                {sub && <p className="text-xs text-gray-500 truncate">{sub}</p>}
+                    (abaixo dos 4,5:1), medido na aba Análise de Locações (26/10/2026).
+                    Quebra pelo mesmo motivo do valor: é a base do número ("422 contas em aberto"). */}
+                {sub && <p className="text-xs text-gray-500 [text-wrap:pretty]">{sub}</p>}
             </div>
         </Casca>
     );

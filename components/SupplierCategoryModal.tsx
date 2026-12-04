@@ -186,7 +186,7 @@ export const SupplierCategoryModal: React.FC<SupplierCategoryModalProps> = ({ is
                                                 Padrão
                                             </span>
                                         ) : (
-                                            <div className="flex gap-1.5 opacity-0 group-hover:opacity-100 transition-opacity">
+                                            <div className="flex gap-1.5 opacity-0 group-hover:opacity-100 sem-mouse:opacity-100 transition-opacity">
                                                 <ActionIconButton kind="edit" onClick={() => { setEditingId(category.id); setFormData({ name: category.name }); setIsAdding(false); }} />
                                                 <ActionIconButton kind="duplicate" onClick={() => handleDuplicate(category)} />
                                                 <ActionIconButton kind="delete" onClick={() => handleDelete(category.id)} />

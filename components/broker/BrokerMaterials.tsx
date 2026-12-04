@@ -252,10 +252,10 @@ const BrokerMaterials: React.FC<BrokerMaterialsProps> = ({ organizationId, porta
                                     <div className="absolute top-3 right-3 px-2 py-1 rounded-lg bg-black/30 backdrop-blur-sm text-white text-xs font-bold">
                                         v{mat.version}
                                     </div>
-                                    <div className="absolute inset-0 bg-black/0 group-hover:bg-black/20 transition-colors flex items-center justify-center opacity-0 group-hover:opacity-100">
+                                    <div className="absolute inset-0 bg-black/0 group-hover:bg-black/20 transition-colors flex items-center justify-center opacity-0 group-hover:opacity-100 sem-mouse:opacity-100">
                                         <button 
                                             onClick={() => handleMaterialClick(mat)}
-                                            className="p-3 bg-white rounded-xl shadow-lg transform scale-75 group-hover:scale-100 transition-all cursor-pointer z-10">
+                                            className="p-3 bg-white rounded-xl shadow-lg transform scale-75 group-hover:scale-100 sem-mouse:scale-100 transition-all cursor-pointer z-10">
                                             <ExternalLink className="w-5 h-5 text-gray-900" />
                                         </button>
                                     </div>

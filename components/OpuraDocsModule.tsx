@@ -2589,9 +2589,11 @@ export const OpuraDocsModule: React.FC<OpuraDocsModuleProps> = ({
           o seletor de contexto do topo é a autoridade (REGRA #5) — e uma barra só
           com ações, sem escopo, não tem razão de existir (§5.3: "se a tela não tem
           controles de escopo, ela simplesmente não tem esta barra"). */}
-      <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-3">
-        <div className="flex items-center gap-2">
-          <span className="p-2 bg-blue-50 text-blue-600 rounded-[10px]">
+      {/* §20.0.1: os botões descem quando não cabem; o título nunca é espremido (no tablet
+          deitado ele quebrava em "Gestão de / Documentos" — 04/12/2026). 24rem = ícone + título. */}
+      <div className="flex flex-wrap items-center gap-x-6 gap-y-3">
+        <div className="flex items-center gap-2 min-w-0 flex-[1_1_24rem]">
+          <span className="p-2 bg-blue-50 text-blue-600 rounded-[10px] shrink-0">
             <FolderOpen className="w-6 h-6" />
           </span>
           <div>
@@ -2603,7 +2605,7 @@ export const OpuraDocsModule: React.FC<OpuraDocsModuleProps> = ({
         </div>
 
         {canAccessTab(activeTab) && (
-          <div className="flex flex-wrap items-center gap-2 shrink-0">
+          <div className="flex flex-wrap items-center gap-2 ml-auto">
             <button
               onClick={() => setCreateFolderModalOpen(true)}
               className="flex items-center gap-1.5 h-9 px-3.5 bg-white border border-gray-200 text-gray-700 hover:bg-gray-50 rounded-[6px] font-medium text-[13px] transition-all active:scale-95"
@@ -2828,8 +2830,8 @@ export const OpuraDocsModule: React.FC<OpuraDocsModuleProps> = ({
           <div className="bg-white rounded-[10px] border border-gray-100 shadow-sm overflow-hidden flex flex-col">
         {/* Barra de Busca e Toolbar (Variante desaninhada) */}
         <div className="p-2 border-b border-gray-100 bg-white space-y-3">
-          <div className="flex flex-col md:flex-row gap-2.5 items-center">
-            <div className="flex-1 relative w-full">
+          <div className="flex flex-wrap gap-2.5 items-center">
+            <div className="relative flex-[1_1_16rem] min-w-0">
               <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-gray-400" />
               <input
                 type="text"

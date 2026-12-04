@@ -189,7 +189,7 @@ const ProjectGallery: React.FC<ProjectGalleryProps> = ({
                                     />
                                     <div className="absolute inset-0 bg-gradient-to-t from-black/40 to-transparent opacity-0 group-hover/main:opacity-100 transition-opacity" />
 
-                                    <div className="absolute bottom-4 left-4 right-4 flex justify-between items-center opacity-0 group-hover/main:opacity-100 transition-opacity">
+                                    <div className="absolute bottom-4 left-4 right-4 flex justify-between items-center opacity-0 group-hover/main:opacity-100 sem-mouse:opacity-100 transition-opacity">
                                         <button className="p-2 bg-white/20 backdrop-blur-md rounded-full text-white hover:bg-white/40">
                                             <Maximize2 className="w-4 h-4" />
                                         </button>

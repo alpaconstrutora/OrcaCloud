@@ -352,7 +352,7 @@ const ConstraintRow: React.FC<{
                     )}
                 </div>
             </div>
-            <div className="shrink-0 opacity-0 group-hover:opacity-100 transition-opacity flex items-center gap-1">
+            <div className="shrink-0 opacity-0 group-hover:opacity-100 sem-mouse:opacity-100 transition-opacity flex items-center gap-1">
                 {removed ? (
                     <button
                         onClick={() => onReopen(c.id)}

@@ -13,6 +13,7 @@ import { taskService, filtroMinhasTarefas, minhaIdentidadeDeTarefas } from '../s
 import { academyService } from '../services/academyService';
 import { viewUrl } from '../lib/tabRouter';
 import { podeAcessarMarket } from '../utils/acessoAoMarket';
+import { useLarguraMinima } from '../hooks/useLarguraMinima';
 import { MODULO_DO_ITEM_DE_BUSCA, modulosPermitidosNoContexto } from '../utils/modulosPermitidos';
 import { temAcessoTotal } from '../lib/acessoTotal';
 
@@ -383,7 +384,14 @@ const Layout: React.FC<LayoutProps> = ({
     moonIcon: 'text-gray-400',
   };
   const t = resolvedThemeMode === 'light' ? sidebarLight : resolvedThemeMode === 'midnight' ? sidebarMidnight : sidebarDark;
-  const [isCollapsed, setIsCollapsed] = React.useState(false);
+  const [recolhidoPreferido, setIsCollapsed] = React.useState(false);
+  // Abaixo de `lg` (celular e tablet) o menu é GAVETA, não barra fixa (04/12/2026): em pé, num
+  // tablet de 768, a barra de 260 px comia um terço da tela e espremia título, cartões e filtros.
+  // A gaveta é ESTE mesmo menu (havia uma lista própria do celular, sem Financeiro, Comercial nem
+  // Engenharia) e abre sempre por inteiro: "recolher" só existe na barra fixa.
+  const telaLarga = useLarguraMinima(1024);
+  const isCollapsed = recolhidoPreferido && telaLarga;
+  React.useEffect(() => { if (telaLarga) setIsMobileMenuOpen(false); }, [telaLarga]);
   // `labor-portal` (Portal do Colaborador) mora em Portais desde 24/10/2026, mas o id
   // segue com prefixo `labor-` (rota e permissão do RH) — por isso o RH o exclui abaixo.
   const portaisViews = ['client-properties','investor-portal','supplier-area','partner-workspaces-admin','broker-area','condomino-portal','treinamentos','labor-portal'];
@@ -757,8 +765,12 @@ const Layout: React.FC<LayoutProps> = ({
     {/* `h-dvh` onde houver: no Safari/Chrome do celular `100vh` é a altura com a barra do navegador
         RECOLHIDA — com ela à vista, o rodapé das telas mobile (Diário, Tarefas) ficava escondido atrás dela. */}
     <div className={`flex h-screen supports-[height:100dvh]:h-dvh overflow-hidden font-sans relative ${w.shell}`}>
-      {/* Sidebar - Desktop */}
-      <aside className={`hidden md:flex flex-col border-r shadow-2xl relative z-20 transition-all duration-300 ease-in-out ${t.shell} ${isCollapsed ? 'w-[68px]' : 'w-[260px]'}`}>
+      {/* Menu — UM só (04/12/2026). A partir de `lg` é a barra fixa à esquerda; abaixo
+          (celular e tablet) a MESMA barra vira gaveta, aberta pelo botão do topo. */}
+      {isMobileMenuOpen && (
+        <div className="fixed inset-0 z-40 bg-black/60 backdrop-blur-sm lg:hidden" onClick={() => setIsMobileMenuOpen(false)} aria-hidden="true" />
+      )}
+      <aside className={`flex-col border-r shadow-2xl transition-all duration-300 ease-in-out ${t.shell} ${isMobileMenuOpen ? 'flex fixed inset-y-0 left-0 z-50 w-[280px] max-w-[85vw] animate-in slide-in-from-left duration-300' : 'hidden'} lg:flex lg:relative lg:z-20 lg:max-w-none ${isCollapsed ? 'lg:w-[68px]' : 'lg:w-[260px]'}`}>
         {/* Header Logo + Collapse Toggle */}
         <div className={`flex items-center h-[60px] relative overflow-hidden ${isCollapsed ? 'flex-col justify-center gap-2 py-2' : 'justify-between px-4'}`}>
           {isCollapsed ? (
@@ -773,13 +785,24 @@ const Layout: React.FC<LayoutProps> = ({
               style={isDarkMode ? { filter: 'brightness(0) invert(1)' } : undefined}
             />
           )}
-          <button
-            onClick={() => setIsCollapsed(!isCollapsed)}
-            className={`w-7 h-7 rounded-md flex items-center justify-center transition-colors shrink-0 ${t.itemText} ${t.itemHover}`}
-            title={isCollapsed ? 'Expandir menu' : 'Recolher menu'}
-          >
-            <Columns3 className="w-4 h-4" strokeWidth={2} />
-          </button>
+          {telaLarga ? (
+            <button
+              onClick={() => setIsCollapsed(!isCollapsed)}
+              className={`w-7 h-7 rounded-md flex items-center justify-center transition-colors shrink-0 ${t.itemText} ${t.itemHover}`}
+              title={isCollapsed ? 'Expandir menu' : 'Recolher menu'}
+            >
+              <Columns3 className="w-4 h-4" strokeWidth={2} />
+            </button>
+          ) : (
+            <button
+              onClick={() => setIsMobileMenuOpen(false)}
+              className={`w-10 h-10 rounded-md flex items-center justify-center transition-colors shrink-0 ${t.itemText} ${t.itemHover}`}
+              title="Fechar menu"
+              aria-label="Fechar menu"
+            >
+              <X className="w-5 h-5" strokeWidth={2} />
+            </button>
+          )}
         </div>
 
         {/* Global Search */}
@@ -1286,116 +1309,18 @@ const Layout: React.FC<LayoutProps> = ({
         </div>
       </aside>
 
-      {/* Sidebar - Mobile Overlay */}
-      {isMobileMenuOpen && (
-        <div className="fixed inset-0 z-50 flex md:hidden">
-          <div className="fixed inset-0 bg-black/60 backdrop-blur-sm transition-opacity" onClick={() => setIsMobileMenuOpen(false)}></div>
-          <aside className={`relative flex flex-col w-[280px] h-full shadow-2xl animate-in slide-in-from-left duration-300 ${t.shell}`}>
-            <div className={`flex items-center justify-between h-[60px] px-4 border-b ${t.footerBorder}`}>
-              <div className="flex items-center">
-                <img
-                  src="/opura-logo.svg"
-                  alt="Opura"
-                  className="h-9 w-auto"
-                  style={isDarkMode ? { filter: 'brightness(0) invert(1)' } : undefined}
-                />
-              </div>
-              <button
-                onClick={() => setIsMobileMenuOpen(false)}
-                className={`p-2 transition-colors ${t.signOut}`}
-                aria-label="Fechar menu"
-              >
-                <X className="w-6 h-6" />
-              </button>
-            </div>
-            <nav className="flex-1 py-6 px-4 overflow-y-auto">
-              <NavItem id="dashboard" icon={LayoutDashboard} label="Dashboard" forceFull />
-
-              <div className="space-y-1 mb-4">
-                <div className="px-4 py-2 text-xs font-black text-gray-500 uppercase tracking-widest">Especialidades</div>
-                {mod.pro && <NavItem id="pro-dashboard"      icon={Briefcase} label="ÒPURA Pro"      forceFull />}
-                {mod.offices && <NavItem id="offices-dashboard"  icon={Palette}   label="ÒPURA Offices"  forceFull />}
-                {mod.reformas && <NavItem id="reformas-dashboard" icon={Hammer}    label="ÒPURA Reformas" forceFull />}
-                {mod.ecommerce && <NavItem id="opura-cno" icon={Calculator} label="ÒPURA CNO e Previdência" forceFull />}
-                {mod.ecommerce && <NavItem id="ecommerce-dashboard" icon={Shield} label="ÒPURA E-commerce" forceFull />}
-              </div>
-
-              {mod.diretoria && <NavItem id="diretoria" icon={Gavel} label="Diretoria" forceFull />}
-              <NavItem id="tarefas" icon={CheckSquare} label="Minhas Tarefas" badge={openTaskCount || undefined} forceFull />
-              <NavItem id="meus-treinamentos" icon={GraduationCap} label="Meus Treinamentos" badge={pendingTrainingCount || undefined} forceFull />
-              <NavItem id="notifications-center" icon={Bell} label="Notificações" badge={unreadCount > 0 ? unreadCount : undefined} forceFull />
-              {canManageOrganization ? (
-                <div className="space-y-1 mb-4">
-                  <div className="px-4 py-2 text-xs font-black text-gray-500 uppercase tracking-widest">Portais</div>
-                  <NavItem id="client-properties" icon={Building2} label="Meus Imóveis" forceFull />
-                  <NavItem id="supplier-area" icon={Truck} label="Portal do Fornecedor" forceFull />
-                  <NavItem id="broker-area" icon={Briefcase} label="Portal do Corretor" forceFull />
-                  <NavItem id="partner-workspaces-admin" icon={Users} label="Portal de Parceiros" forceFull />
-                  {mod.treinamentos && (
-                    <NavItem id="treinamentos" icon={GraduationCap} label="Portal de Treinamentos" forceFull />
-                  )}
-                  {mod.rh && (
-                    <NavItem id="labor-portal" icon={Smartphone} label="Portal do Colaborador" forceFull />
-                  )}
-                </div>
-              ) : (
-                <>
-                  <NavItem id="client-area" icon={User} label="Área do Cliente" forceFull />
-                  {mod.treinamentos && (
-                    <NavItem id="treinamentos" icon={GraduationCap} label="Portal de Treinamentos" forceFull />
-                  )}
-                  {mod.rh && (
-                    <NavItem id="labor-portal" icon={Smartphone} label="Portal do Colaborador" forceFull />
-                  )}
-                </>
-              )}
-
-              <NavGroup label="Inteligência de Negócios" />
-              <NavItem id="imovib" icon={TrendingUp} label="Estudos de Viabilidade" forceFull />
-              <NavItem id="blueprint" icon={PencilRuler} label="Planta Inteligente" forceFull />
-              <NavItem id="bim-viewer" icon={Boxes} label="Modelo 3D (IFC)" forceFull />
-              {/* Só administrador e usuário interno (D5 do plano Market); o menu do computador já filtra. */}
-              {podeAcessarMarket(profile.group, isDevEmail) && (
-                <NavItem id="opura-market" icon={Search} label="ÒPURA Market" forceFull />
-              )}
-
-              <NavItem id="pos-obra" icon={Shield} label="Pós-Obra & Garantia" forceFull />
-              {mod.riscos && <NavItem id="riscos" icon={ShieldAlert} label="Riscos" forceFull />}
-              {mod.qualidade_siac && <NavItem id="qualidade-siac" icon={BadgeCheck} label="Qualidade" forceFull />}
-
-              {mod.ecommerce && (
-                <NavItem id="opura-governance" icon={Shield} label="Governança Corporativa" forceFull />
-              )}
-              <NavItem id="opura-assets" icon={Package} label="Gestão de Ativos" forceFull />
-              <NavItem id="opura-docs" icon={FolderOpen} label="Gestão de Documentos" forceFull />
-              <NavItem id="opura-oficios" icon={FileText} label="Ofícios" forceFull />
-
-              <NavGroup label="Suprimentos" />
-              <NavItem id="fluxo-p2p" icon={Workflow} label="Fluxo Integrado (P2P)" forceFull />
-              <NavItem id="plano-aquisicoes" icon={ClipboardList} label="Plano de Aquisições" forceFull />
-              <NavItem id="supplies-solicitacoes" icon={ClipboardPen} label="Solicitações" forceFull />
-              <NavItem id="supplies-orders" icon={Package} label="Pedidos" forceFull />
-              <NavItem id="supplies-receipts" icon={Truck} label="Recebimento" forceFull />
-              <NavItem id="almoxarifado" icon={Warehouse} label="Almoxarifado" forceFull />
-              <NavItem id="planning-list" icon={Calendar} label="Planejamento" forceFull />
-              <NavItem id="projects" icon={FolderOpen} label="Orçamentos" forceFull />
-              <NavItem id="reports" icon={FileText} label="Relatórios" forceFull />
-              <NavItem id="project-settings" icon={Calculator} label="Dados Técnicos" forceFull />
-              <NavItem id="settings" icon={Settings} label="Configurações" forceFull />
-            </nav>
-          </aside>
-        </div>
-      )}
-
       {/* Main Content */}
       <div className="flex-1 flex flex-col min-w-0 overflow-hidden">
         {/* Utility Header */}
         <header className={`flex h-[60px] border-b items-center gap-3 px-4 md:px-6 shrink-0 sticky top-0 z-30 ${w.header}`}>
-          <button className="md:hidden rounded-lg p-2 hover:bg-slate-100" onClick={() => setIsMobileMenuOpen(true)} title="Abrir menu">
+          <button className="lg:hidden rounded-lg p-2 hover:bg-slate-100" onClick={() => setIsMobileMenuOpen(true)} title="Abrir menu" aria-label="Abrir menu">
             <Menu className={`w-5 h-5 ${w.headerIcon}`} />
           </button>
 
-          <div className="flex min-w-0 flex-1 items-center gap-3">
+          {/* `min-w-[180px]` = a largura mínima do seletor de contexto. Era `min-w-0`: com pouco espaço
+              (tablet em pé, 04/12/2026) o bloco encolhia abaixo do seletor e ele ficava POR CIMA da
+              busca. Agora quem cede é a busca (`min-w-0` nela), que encurta o texto. */}
+          <div className="flex min-w-[180px] flex-1 items-center gap-3">
             {/* Só renderiza quando há um título de página real (activeCommand).
                 Sem isso, os fallbacks ('Opura' + profile.role) duplicavam a
                 logo e o cargo já mostrados no chip de perfil à direita — ver
@@ -1420,7 +1345,7 @@ const Layout: React.FC<LayoutProps> = ({
           <button
             type="button"
             onClick={openCommandPalette}
-            className="hidden h-10 w-[280px] items-center gap-2 rounded-lg border border-slate-200 bg-slate-50 px-3 text-left text-sm text-slate-500 hover:border-slate-300 hover:bg-white md:flex xl:w-[360px]"
+            className="hidden h-10 w-[280px] min-w-0 items-center gap-2 rounded-lg border border-slate-200 bg-slate-50 px-3 text-left text-sm text-slate-500 hover:border-slate-300 hover:bg-white md:flex xl:w-[360px]"
             title="Busca global (Ctrl/Cmd+K)"
           >
             <Search className="h-4 w-4 text-slate-400" />

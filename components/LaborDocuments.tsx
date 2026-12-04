@@ -220,8 +220,8 @@ const LaborDocuments: React.FC<LaborDocumentsProps> = ({ employees, orgId, onRef
             {/* Filters & Actions */}
             {/* Controles compartilhados — categoria, toggle cards/lista (§5.1) e ação primária (§17) */}
             {viewMode === 'cards' && (
-                <div className="flex flex-col md:flex-row gap-2.5 items-center">
-                    <div className="flex-1 relative w-full">
+                <div className="flex flex-wrap gap-2.5 items-center">
+                    <div className="relative flex-[1_1_16rem] min-w-0">
                         <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-gray-400" />
                         <input
                             type="text"

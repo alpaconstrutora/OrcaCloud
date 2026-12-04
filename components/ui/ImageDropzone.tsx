@@ -76,7 +76,7 @@ const ImageDropzone: React.FC<ImageDropzoneProps> = ({
                     <>
                         <img src={value} alt="Prévia da imagem" className="max-h-full max-w-full object-contain" />
                         {!disabled && (
-                            <div className="absolute inset-0 bg-black/50 opacity-0 group-hover:opacity-100 transition-opacity flex items-center justify-center gap-2">
+                            <div className="absolute inset-0 bg-black/50 opacity-0 group-hover:opacity-100 sem-mouse:opacity-100 sem-mouse:bg-transparent transition-opacity flex items-center justify-center gap-2">
                                 <button
                                     type="button"
                                     onClick={(e) => { e.stopPropagation(); inputRef.current?.click(); }}

@@ -3459,7 +3459,7 @@ export const ClientArea: React.FC<ClientAreaProps> = ({ settings, budget, profil
                                         className="group flex flex-col items-center p-6 rounded-[10px] border border-gray-50 bg-gray-50/30 hover:bg-white hover:border-indigo-100 hover:shadow-sm hover: transition-all cursor-pointer relative"
                                     >
                                         {isAdmin && doc.shareId && (
-                                            <div className="absolute top-4 right-4 opacity-0 group-hover:opacity-100 transition-all z-20">
+                                            <div className="absolute top-4 right-4 opacity-0 group-hover:opacity-100 sem-mouse:opacity-100 transition-all z-20">
                                                 <ActionIconButton
                                                     kind="delete"
                                                     icon={<X className="w-3.5 h-3.5" />}

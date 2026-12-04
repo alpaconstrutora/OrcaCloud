@@ -832,12 +832,12 @@ export default function ContasPagarManager({ organizations }: Props) {
             {/* Cabeçalho de tela — ui_ux_guia_unificado.md §20. Export (PDF/Excel) e a
                 ação primária (§17) moram na linha do título, à direita — mesmo
                 `flex … justify-between` do AppRouter (Gestão de Planejamento). */}
-            <div className="flex flex-col md:flex-row md:items-center justify-between gap-4">
-                <div>
+            <div className="flex flex-wrap items-center gap-x-6 gap-y-3">
+                <div className="min-w-0 flex-[1_1_20rem]">
                     <h1 className="text-3xl font-black text-gray-900 tracking-tight">{header.titulo}</h1>
                     <p className="text-gray-400 text-sm mt-1.5 font-medium">{header.subtitulo}</p>
                 </div>
-                <div className="flex flex-wrap items-center gap-2 shrink-0">
+                <div className="flex flex-wrap items-center gap-2 ml-auto">
                     {exportButtons}
                     {/* Só na visão de títulos: nota fiscal e fechamento não se criam à mão. */}
                     {visao === 'parcelas' && (
@@ -1114,8 +1114,8 @@ export default function ContasPagarManager({ organizations }: Props) {
                        pai); a costura visível entre os dois é o border-b da toolbar. */
                     <div className="bg-white rounded-[10px] border border-gray-100 shadow-sm overflow-hidden">
                     <div className="p-2 border-b border-gray-100 bg-white space-y-3">
-                        <div className="flex flex-col md:flex-row gap-2.5 items-center">
-                            <div className="flex-1 relative w-full">
+                        <div className="flex flex-wrap gap-2.5 items-center">
+                            <div className="relative flex-[1_1_16rem] min-w-0">
                                 <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-gray-400" />
                                 <input
                                     value={search}

@@ -164,7 +164,7 @@ const DeptNode: React.FC<NodeProps> = ({
                 </div>
 
                 {/* Ações — visíveis no hover */}
-                <div className="flex items-center gap-0.5 opacity-0 group-hover:opacity-100 transition-opacity flex-shrink-0">
+                <div className="flex items-center gap-0.5 opacity-0 group-hover:opacity-100 sem-mouse:opacity-100 transition-opacity flex-shrink-0">
                     <button onClick={() => onAddChild(node.id)} title="Adicionar subdepartamento"
                         className="p-1.5 text-gray-400 hover:text-blue-600 hover:bg-blue-50 rounded-[6px] transition-colors">
                         <Plus className="w-3.5 h-3.5" />

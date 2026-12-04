@@ -1040,8 +1040,10 @@ const BoletoManager: React.FC<BoletoManagerProps> = ({
         <div className="space-y-6">
             {/* 1. Título + ações (§1) — os botões vivem na mesma linha do título,
                 alinhados à direita; não há mais toolbar de botões separada. */}
-            <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-3">
-                <div>
+            {/* §20.0.1: os botões descem quando não cabem; o título nunca é espremido (no tablet
+                deitado ele quebrava em "Boletos / a Pagar" — 04/12/2026). */}
+            <div className="flex flex-wrap items-center gap-x-6 gap-y-3">
+                <div className="min-w-0 flex-[1_1_20rem]">
                     <h1 className="text-3xl font-black text-gray-900 tracking-tight">{CABECALHO_DA_ABA[aba].titulo}</h1>
                     <p className="text-gray-400 text-sm mt-1.5 font-medium">
                         {CABECALHO_DA_ABA[aba].subtitulo}
@@ -1049,7 +1051,7 @@ const BoletoManager: React.FC<BoletoManagerProps> = ({
                 </div>
 
                 {aba === 'boletos' && (
-                <div className="flex flex-wrap items-center gap-2 lg:justify-end shrink-0">
+                <div className="flex flex-wrap items-center gap-2 ml-auto">
                     {/* Exports — só fazem sentido com lista carregada */}
                     {filtered.length > 0 && (
                         <>
@@ -1162,10 +1164,10 @@ const BoletoManager: React.FC<BoletoManagerProps> = ({
                 visível entre os dois é o border-b da toolbar, sem bordas duplicadas. */}
             <div className="bg-white rounded-[10px] border border-gray-100 shadow-sm overflow-hidden">
             <div className="p-2 border-b border-gray-100 bg-white space-y-3">
-            <div className="flex flex-col md:flex-row gap-2.5 items-center">
+            <div className="flex flex-wrap gap-2.5 items-center">
                 {/* min-w-0: sem isso o flex-1 não encolhe abaixo do tamanho do
                     placeholder e a linha estoura quando os demais grupos entram ao lado. */}
-                <div className="flex-1 min-w-0 relative w-full">
+                <div className="relative flex-[1_1_16rem] min-w-0">
                     <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-gray-400" />
                     <input
                         type="text"

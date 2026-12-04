@@ -113,7 +113,7 @@ const StructuralAssemblies: React.FC<Props> = ({ orgId, projectId, selected, onS
               >
                 <FolderOpen className="w-4 h-4 flex-shrink-0 opacity-60" />
                 <span className="flex-1 text-sm font-bold truncate">{a.nome}</span>
-                <div className={`flex items-center gap-0.5 opacity-0 group-hover:opacity-100 transition-opacity
+                <div className={`flex items-center gap-0.5 opacity-0 group-hover:opacity-100 sem-mouse:opacity-100 transition-opacity
                   ${selected?.id === a.id ? 'text-white/70' : 'text-slate-400'}`}>
                   <button onClick={e => { e.stopPropagation(); startEdit(a) }}
                     className="p-1 rounded hover:bg-black/10"><Pencil className="w-3 h-3" /></button>

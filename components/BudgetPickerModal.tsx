@@ -499,7 +499,7 @@ const ImportBtn: React.FC<ImportBtnProps> = ({ label, onClick, color }) => (
         className={`
             flex-shrink-0 flex items-center gap-1 px-2.5 py-1 rounded-lg border
             text-[9px] font-black uppercase tracking-widest
-            transition-all opacity-0 group-hover/row:opacity-100
+            transition-all opacity-0 group-hover/row:opacity-100 sem-mouse:opacity-100
             ${colorMap[color]}
         `}
     >

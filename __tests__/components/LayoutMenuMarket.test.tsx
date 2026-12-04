@@ -6,6 +6,10 @@
  * para qualquer perfil; o do computador já ficava dentro do bloco de usuário
  * interno. A regra passou para `utils/acessoAoMarket.ts` e este teste monta o
  * Layout de verdade, abre o menu do celular e confere o item por grupo.
+ *
+ * Desde 04/12/2026 o celular (e o tablet) usa o MESMO menu do computador, em gaveta —
+ * a lista própria do celular saiu. O Market mora em Inteligência de Negócios ›
+ * Análises e Dados, que só existe no bloco de usuário interno.
  */
 import React from 'react';
 import { render, screen, fireEvent } from '@testing-library/react';
@@ -55,6 +59,8 @@ function montar(group: string, email = 'pessoa@exemplo.com.br') {
     </Layout>,
   );
   fireEvent.click(screen.getByTitle('Abrir menu'));
+  const grupo = screen.queryByText('Análises e Dados');
+  if (grupo) fireEvent.click(grupo);
 }
 
 describe('menu do celular — item ÒPURA Market', () => {

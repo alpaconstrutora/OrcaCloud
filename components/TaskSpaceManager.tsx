@@ -310,7 +310,7 @@ const TaskSpaceManager: React.FC<Props> = ({ space, orgId, onClose, onChanged, o
                 )}
 
                 {/* botões no hover */}
-                <div className="opacity-0 group-hover:opacity-100 flex items-center gap-1 transition-all">
+                <div className="opacity-0 group-hover:opacity-100 sem-mouse:opacity-100 flex items-center gap-1 transition-all">
                   {editingFolderId !== f.id && (
                     <ActionIconButton kind="edit" size="sm" title="Renomear" onClick={() => startEdit(f)} />
                   )}
@@ -384,7 +384,7 @@ const TaskSpaceManager: React.FC<Props> = ({ space, orgId, onClose, onChanged, o
                         <button
                           onClick={() => removeMember(m.user_id)}
                           title="Remover membro"
-                          className="opacity-0 group-hover:opacity-100 p-1 rounded-lg text-slate-300 hover:text-red-500 hover:bg-red-50 transition-all"
+                          className="opacity-0 group-hover:opacity-100 sem-mouse:opacity-100 p-1 rounded-lg text-slate-300 hover:text-red-500 hover:bg-red-50 transition-all"
                         >
                           <UserMinus className="w-4 h-4" />
                         </button>

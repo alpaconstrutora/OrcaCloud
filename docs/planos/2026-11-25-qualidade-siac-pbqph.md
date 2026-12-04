@@ -37,6 +37,9 @@ As "frentes" são as 4 lacunas apontadas na avaliação do Regimento contra o ap
 | 26/11 | (3a) Caminho: A recebimento numa operação só no banco + NC da fase 2 generalizada · B ficha à parte · C divergência de compras | "opção A" |
 | 26/11 | (3a, revisão do construtor) Material controlado comprado sem nota fecha o recebimento? 1 "sem nota fiscal" com justificativa · 2 nota obrigatória | "1" |
 | 26/11 | (3a) Desenho da fase 3a | "aprovado" · plano `docs/planos/2026-11-26-qualidade-siac-fase3a-implementacao.md` |
+| 04/12 | (3a, revisão) Pedido: "antes de iniciar o plano, verifique novamente pois outras sessoes fizeram inumeras alterações" — o recebimento foi refeito em 27–28/11 (#797/#799/#801/#804). Devolvido segue a mesma escolha da falta ("o resto vem depois" × Divergência)? | "Mesma escolha da falta" |
+| 04/12 | (3a, revisão) Retido aguardando decisão: o pedido fica aberto ou fecha? | "Fica aberto" |
+| 04/12 | (3a, revisão) Link do celular (sem login) confere item com ficha? | "Não: só app logado" — pelo link, item com ficha é recusado com "confira pelo app logado ou no computador"; o celular logado preenche igual ao computador |
 
 ## Por que existe
 
@@ -543,6 +546,37 @@ segundo o guia, e como reaproveitar `closeNonConformance` (`services/workOrderSe
 que já grava ação corretiva e evidência mas não é usado pela tela.
 
 ## Fase 3a — desenho (FVM no recebimento + NF e lote)
+
+> **Revisão de 04/12 — prevalece sobre o texto abaixo onde conflitar.** Entre 27 e 28/11 o
+> recebimento foi refeito (`docs/planos/2026-11-27-recebimento-mobile.md`): uma regra pura
+> (`lib/recebimento.ts`), uma tela de conferência para computador, celular logado e link
+> (`components/suprimentos/recebimento/ConferenciaForm.tsx`), e **uma gravação só** — Edge
+> `pedido-recebimento` → núcleo `_recebimento_registrar_core` (atômico, versão/CONFLICT, reenvio sem
+> duplicar); `authenticated` não grava mais em `purchase_receipts`/`_items` (`aplicar_20271128500000`).
+> Já existem: `order_item_index`, `received_by` (quem recebeu), conferência **Parcial** ("o resto vem
+> depois" = pedido segue aberto, saldo) × **Divergência** (fecha); "Editar Checkout" foi removido.
+> Com isso:
+> - **Onde a ficha entra:** na regra (`lib/recebimento.ts`), na validação da Edge e **no núcleo** —
+>   não numa RPC nova. A trava vale onde o núcleo grava; insert direto já é recusado por privilégio.
+> - **Telas:** "Conferir", nota fiscal, marca e "+ outro lote" entram na `ConferenciaForm` — o
+>   computador e o **celular logado** ganham juntos (no celular, a ficha em tela cheia). Pelo **link**
+>   do celular, item com ficha é recusado: "confira pelo app logado ou no computador" (decisão 04/12).
+>   O não objetivo "celular próprio para a obra" fica superado: o celular já existe.
+> - **Devolvido** segue a escolha que já existe para a falta: "a reposição vem depois" → conferência
+>   Parcial, o devolvido vira saldo; senão → Divergência (fecha). Divergência de reprovado com
+>   problema novo (`reprovado`) e status `Pendente`.
+> - **Retido** mantém o pedido aberto (conferência Parcial) e **não entra no saldo** enquanto não se
+>   decide. Decidir **devolver** → a quantidade vira saldo (reposição pelo mesmo pedido; se ele já
+>   fechou, nasce divergência `Pendente`); **aceitar com restrição** → passa a contar. Decisão que zera
+>   o saldo e não deixa retido pendente **fecha o pedido como Recebido** com os efeitos de sempre
+>   (substitui a chamada de 26/11 "a decisão não muda o status").
+> - **Quantidade que conta** = recebida − devolvida − retida sem decisão: **uma função pura** em
+>   `lib/recebimento.ts`, usada pelo saldo do recebimento e pelo 3-Way Match (`utils/recebidoPorItem.ts`).
+> - **"+ outro lote"** = várias fichas (linhas de qualidade) para o mesmo item do recibo — o índice do
+>   item não se repete na conferência.
+> - **Autoria:** o núcleo grava com o ator explícito (a Edge roda como service_role; `auth.uid()` é
+>   nulo ali). A NC de recebimento nasce **só pelo núcleo**; a tela só a trata.
+> - A marca no jsonb do item usa a mesma grafia das outras chaves: `controlledItemId`.
 
 ### Por que e para quem
 O SiAC pede que material controlado seja **inspecionado no recebimento** contra critérios escritos,

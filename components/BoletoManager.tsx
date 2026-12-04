@@ -1040,8 +1040,10 @@ const BoletoManager: React.FC<BoletoManagerProps> = ({
         <div className="space-y-6">
             {/* 1. Título + ações (§1) — os botões vivem na mesma linha do título,
                 alinhados à direita; não há mais toolbar de botões separada. */}
-            <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-3">
-                <div>
+            {/* §20.0.1: os botões descem quando não cabem; o título nunca é espremido (no tablet
+                deitado ele quebrava em "Boletos / a Pagar" — 04/12/2026). */}
+            <div className="flex flex-wrap items-center gap-x-6 gap-y-3">
+                <div className="min-w-0 flex-[1_1_20rem]">
                     <h1 className="text-3xl font-black text-gray-900 tracking-tight">{CABECALHO_DA_ABA[aba].titulo}</h1>
                     <p className="text-gray-400 text-sm mt-1.5 font-medium">
                         {CABECALHO_DA_ABA[aba].subtitulo}
@@ -1049,7 +1051,7 @@ const BoletoManager: React.FC<BoletoManagerProps> = ({
                 </div>
 
                 {aba === 'boletos' && (
-                <div className="flex flex-wrap items-center gap-2 lg:justify-end shrink-0">
+                <div className="flex flex-wrap items-center gap-2 ml-auto">
                     {/* Exports — só fazem sentido com lista carregada */}
                     {filtered.length > 0 && (
                         <>

@@ -1358,15 +1358,15 @@ const ProjectList: React.FC<ProjectListProps> = ({
     return (
         <div className="space-y-6">
             {!hideHeader && (
-                <div className="flex flex-col md:flex-row md:items-center justify-between gap-4">
-                    <div>
+                <div className="flex flex-wrap items-center gap-x-6 gap-y-3">
+                    <div className="min-w-0 flex-[1_1_20rem]">
                         <h1 className="text-3xl font-black text-gray-900 tracking-tight">
                             {isObraContext ? 'Obras' : (isPlanejamentoContext ? 'Planejamentos' : (isDiarioContext ? 'Gestão de Diário de Obras' : 'Orçamentos'))}
                         </h1>
                         <p className="text-gray-500 text-sm mt-1.5 font-medium">{textos.subtitulo}</p>
                     </div>
                     {/* Variante compacta do CTA primário (ui_ux_guia_unificado.md §17) */}
-                    <div className="flex items-center gap-2">
+                    <div className="flex flex-wrap items-center gap-2 ml-auto">
                         {/* Planejamento sem "Importar Excel" (o modal lê a ficha de um ORÇAMENTO — PR #449)
                             e sem "Importar cronograma" separado: importar é uma das origens do
                             "Novo planejamento" (2ª crítica, publicação 2). */}

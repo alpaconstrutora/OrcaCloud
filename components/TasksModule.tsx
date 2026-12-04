@@ -591,8 +591,8 @@ const TasksModule: React.FC<Props> = ({ organizations = [], projects = [], onCha
       )}
 
       {/* Header */}
-      <div className="flex flex-col md:flex-row md:items-center justify-between gap-4">
-        <div>
+      <div className="flex flex-wrap items-center gap-x-6 gap-y-3">
+        <div className="min-w-0 flex-[1_1_20rem]">
           <h1 className="text-3xl font-black text-slate-900 tracking-tight">Tarefas</h1>
           <p className="text-gray-500 text-sm mt-1.5 font-medium">
             {viewMode === 'dashboard'
@@ -600,7 +600,7 @@ const TasksModule: React.FC<Props> = ({ organizations = [], projects = [], onCha
               : 'Sua agenda pessoal de pendências'}
           </p>
         </div>
-        <div className="flex items-center gap-2 flex-wrap">
+        <div className="flex items-center gap-2 flex-wrap ml-auto">
           {/* Toggle List / Board */}
           <div className="flex items-center h-9 border border-slate-200 rounded-[6px] overflow-hidden bg-white">
             <button

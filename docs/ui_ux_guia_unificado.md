@@ -373,6 +373,11 @@ Snippet de referência (o que `KpiCard.tsx` renderiza — só para entender, nã
 > ❌ Nunca reimplementar o card manualmente numa tela nova — foi assim que o
 > valor de um KPI apareceu com `font-normal` em vez de `font-bold` em
 > `ProjectFinancialManager.tsx`. Use o componente.
+> ✅ **O valor e a legenda QUEBRAM, nunca cortam (04/12/2026).** Eram `truncate`: num tablet, com
+> quatro cartões lado a lado, Contas a Pagar mostrava "R$ 2.122.3…" — o número era justamente o
+> que sumia, e no toque não há `title` para recuperá-lo. O componente usa `break-words` no valor
+> (quebra no espaço primeiro: "R$" / "2.122.362,98") e `[text-wrap:pretty]` na legenda. Vale para
+> todo `KpiCard`; não reponha `truncate` numa tela. Teste: `__tests__/components/KpiCardValorNaoCorta.test.tsx`.
 > ℹ️ **Cartão com `onClick` é `<button>` desde 15/11/2026** (era `<div onClick>` sem papel nem foco — o
 > teclado não chegava nele). Passe `title` dizendo para onde ele leva. Sem `onClick`, segue `<div>`.
 
@@ -2407,6 +2412,11 @@ async function handleDelete(id: string) {
 
 ## 15. RESPONSIVIDADE
 
+> ℹ️ **Menu lateral fixo só a partir de `lg` (1024 px), desde 04/12/2026.** Abaixo disso (celular e
+> tablet) o MESMO menu do computador abre em gaveta pelo botão do topo — a lista própria do celular
+> saiu. Por isso, entre 768 e 1023 px a tela tem a largura inteira da janela. Teste:
+> `__tests__/components/LayoutMenuGaveta.test.tsx`.
+
 - **KPI Cards:** `grid-cols-1 md:grid-cols-2 lg:grid-cols-4`
 - **Toolbar:** `flex-col md:flex-row`
 - **Tabela:** envolver em `overflow-x-auto` se necessário (ou `overflow-auto` no container quando usa sticky header, §6.5)
@@ -3019,6 +3029,29 @@ Referência: `SupplierList.tsx`, `ClientList.tsx`, `InvestorList.tsx`.
 > restante do app. Parece que esta dentro de um card"* — saíram o card branco, o
 > ícone-bolha e o `h1 text-2xl`; ficou seta §23.1 + `h1 text-3xl` + subtítulo
 > `ml-12`, status/tipo na linha do título, ações à direita).
+
+### 20.0.1 Título com botões à direita — os botões descem, o título nunca é espremido (04/12/2026)
+
+Quando a linha do título também leva botões (exportar, ação primária §17), **quem cede é a fila de
+botões**: ela desce para baixo do título quando não cabe. O título nunca encolhe abaixo da própria
+largura.
+
+```tsx
+<div className="flex flex-wrap items-center gap-x-6 gap-y-3">
+  <div className="min-w-0 flex-[1_1_20rem]">
+    <h1 className="text-3xl font-black text-gray-900 tracking-tight">Contas a Pagar</h1>
+    <p className="text-gray-500 text-sm mt-1.5 font-medium">…</p>
+  </div>
+  <div className="flex flex-wrap items-center gap-2 ml-auto">{/* botões */}</div>
+</div>
+```
+
+> ❌ **Não use `flex flex-col md:flex-row … justify-between`** em linha nova. Entre 768 e ~1100 px
+> (tablet) o bloco do título encolhia até a palavra mais longa e o `<h1>` quebrava palavra por
+> palavra ("Contas / a / Pagar", "Pedidos / de / Compra"). Corrigido em Contas a Pagar, Pedidos,
+> Obras, Tarefas, Boletos a Pagar e Gestão de Documentos; as demais telas migram quando forem tocadas.
+> ℹ️ `flex-[1_1_20rem]`: o título pede 20rem (320 px, cabe um `<h1>` de três palavras) e cresce com
+> o que sobrar. `ml-auto` mantém os botões à direita mesmo quando descem para a linha de baixo.
 
 ### 20.1 Ritmo de espaçamento do cromo — 24px até as abas, 12px depois
 

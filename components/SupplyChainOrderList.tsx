@@ -549,12 +549,15 @@ const SupplyChainOrderList: React.FC<SupplyChainOrderListProps> = ({ onCreateNew
     return (
         <>
         <div className="space-y-6">
-            <div className="flex flex-col md:flex-row md:items-center justify-between gap-4">
-                <div>
+            {/* Título e botões: os botões descem para baixo do título quando não cabem (§20 — título
+                nunca espremido). Era `flex-col md:flex-row`: entre 768 e ~1100 px o título quebrava
+                palavra por palavra ("Pedidos / de / Compra") para caber ao lado dos botões. */}
+            <div className="flex flex-wrap items-center gap-x-6 gap-y-3">
+                <div className="min-w-0 flex-[1_1_20rem]">
                     <h1 className="text-3xl font-black text-gray-900 tracking-tight">Pedidos de Compra</h1>
                     <p className="text-gray-400 text-sm mt-1.5 font-medium">Gerencie suas cotações e pedidos de materiais com precisão executiva.</p>
                 </div>
-                <div className="flex items-center gap-3">
+                <div className="flex flex-wrap items-center gap-3 ml-auto">
                     <button
                         type="button"
                         onClick={() => setPreferenciasAbertas(true)}

@@ -39,6 +39,9 @@ import { formatCurrency } from '../utils/financialMath';
 import { temCotacao, totalEfetivoDoPedido, totalReferenciaDoPedido, valorEfetivoDoItem } from '../utils/pedidoItemValor';
 import { FORMA_ENTREGA_PADRAO, FORMAS_DE_ENTREGA } from '../utils/formaEntrega';
 import { pedidoPreferenciasService } from '../services/pedidoPreferenciasService';
+import { useMateriaisControlados, type MateriaisControlados } from '../hooks/useMateriaisControlados';
+import MaterialControladoCampo, { SeloControlado, nomeDoMaterial } from './suprimentos/MaterialControladoCampo';
+import { comMarca, marcaAoSalvar, sugerirMaterial } from '../utils/qualidadeSiac';
 import { FORMAS_PAGAMENTO_PEDIDO, PADROES_DO_SISTEMA, ROTULO_ORIGEM, camposAPreencher, dataPrevistaDeEntrega, resolverPadroes, vazio, type CampoPadrao, type OrigemDoPadrao, type PadroesDoPedido } from '../lib/pedidoPreferencias';
 
 interface AvulsoItem {
@@ -61,6 +64,12 @@ interface AvulsoItem {
      */
     quotedUnitPrice?: number | null;
     quotedTotal?: number | null;
+    /**
+     * Material controlado (Qualidade SiAC fase 3a) — id em `quality_controlled_items` do SGQ da
+     * organização do pedido. `undefined` = nunca decidido (o campo sugere); `null` = desmarcado de
+     * propósito. Viaja intacto no salvar: reabrir e salvar não apaga a marca.
+     */
+    controlledItemId?: string | null;
 }
 
 // §2 — colunas das duas tabelas desta aba, definidas FORA do componente.
@@ -181,12 +190,15 @@ interface SupplyChainOrderFormProps {
     /** Embutido: a tela "Itens do orçamento da obra" abriu/fechou — o detalhe
      *  esconde a tabela "Itens do pedido" enquanto ela está aberta. */
     onTelaOrcamento?: (aberta: boolean) => void;
+    /** Embutido: a lista de materiais controlados que o detalhe já leu (mesma organização, a do
+     *  pedido) — evita ler duas vezes. Sem ela, o formulário lê a própria. */
+    materiaisDoDetalhe?: MateriaisControlados;
 }
 
 /** Item como está gravado em `purchase_orders.items`. */
-type PedidoItemGravado = { code: string; description: string; unit: string; quantity: number; unitPrice: number; total?: number; quotedUnitPrice?: number | null; quotedTotal?: number | null; avulso?: boolean };
+type PedidoItemGravado = { code: string; description: string; unit: string; quantity: number; unitPrice: number; total?: number; quotedUnitPrice?: number | null; quotedTotal?: number | null; avulso?: boolean; controlledItemId?: string | null };
 
-const SupplyChainOrderForm: React.FC<SupplyChainOrderFormProps> = ({ onBack, onSave, editingOrderId, embedded = false, painel = 'dados', barraDeAcoes, barraItens, itensGravados, versaoGravada, onTelaOrcamento }) => {
+const SupplyChainOrderForm: React.FC<SupplyChainOrderFormProps> = ({ onBack, onSave, editingOrderId, embedded = false, painel = 'dados', barraDeAcoes, barraItens, itensGravados, versaoGravada, onTelaOrcamento, materiaisDoDetalhe }) => {
     const { orgId: contextOrgId } = useOrgContext();
     const isEditing = !!editingOrderId;
     const [loading, setLoading] = React.useState(true);
@@ -278,6 +290,10 @@ const SupplyChainOrderForm: React.FC<SupplyChainOrderFormProps> = ({ onBack, onS
     // cotado na própria linha (`AvulsoItem.quotedUnitPrice`).
     const [quotedPrices, setQuotedPrices] = React.useState<Map<string, number | null>>(new Map());
     const [selectedMaterialsData, setSelectedMaterialsData] = React.useState<Map<string, SinapiItem>>(new Map());
+    // Material controlado por código, para os itens do orçamento/insumos (avulso carrega na própria
+    // linha). Só tem entrada o item com marca DECIDIDA (`string` ou `null`) — sem entrada, o item
+    // vai gravado sem a chave, como sempre foi. Restaurado do pedido em `aplicarItensGravados`.
+    const [controlados, setControlados] = React.useState<Map<string, string | null>>(new Map());
 
     // "+ Item do orçamento" — tela própria com o orçamento da obra, no lugar da
     // lista de itens (pedidos de 10/11/2026: primeiro a tabela "Seleção de
@@ -340,6 +356,11 @@ const SupplyChainOrderForm: React.FC<SupplyChainOrderFormProps> = ({ onBack, onS
 
     // Organização do pedido novo = a da obra escolhida; sem obra, a do topo.
     const orgDoPedido = projects.find(p => p.id === selectedProjectId)?.organization_id ?? contextOrgId ?? null;
+    // Pedido existente: a organização é a DELE (REGRA #5 — a do registro, nunca a do topo).
+    const [orgGravada, setOrgGravada] = React.useState<string | null>(null);
+    // Materiais controlados do SGQ da organização do pedido — campo "Material controlado" do item.
+    const materiaisProprios = useMateriaisControlados(materiaisDoDetalhe ? null : isEditing ? (orgGravada ?? orgDoPedido) : orgDoPedido);
+    const materiaisControlados = materiaisDoDetalhe ?? materiaisProprios;
 
     React.useEffect(() => {
         if (isEditing || loading || !orgDoPedido) return;
@@ -425,15 +446,19 @@ const SupplyChainOrderForm: React.FC<SupplyChainOrderFormProps> = ({ onBack, onS
         const prices = new Map<string, number>();
         const quoted = new Map<string, number | null>();
         const unidades = new Map<string, string>();
+        const marcas = new Map<string, string | null>();
         items.forEach((i) => {
             // Sem isto, um pedido gravado em BR reabria em KG com a quantidade de BR.
             if (i.unit) unidades.set(i.code, i.unit);
+            // Sem isto, reabrir e salvar apagava a marca de material controlado do item.
+            if (i.controlledItemId !== undefined) marcas.set(i.code, i.controlledItemId);
             if (i.quantity !== undefined) quantities.set(i.code, i.quantity);
             if (i.unitPrice !== undefined) prices.set(i.code, i.unitPrice);
             if (i.quotedUnitPrice !== undefined) quoted.set(i.code, i.quotedUnitPrice);
         });
         setCustomQuantities(prev => new Map([...prev, ...quantities]));
         setCustomUnits(prev => new Map([...prev, ...unidades]));
+        setControlados(prev => new Map([...prev, ...marcas]));
         setQuotedPrices(prev => new Map([...prev, ...quoted]));
         setCustomPrices(prev => {
             const next = new Map(prev);
@@ -457,6 +482,7 @@ const SupplyChainOrderForm: React.FC<SupplyChainOrderFormProps> = ({ onBack, onS
                 const existingOrder = allOrders.find(o => o.id === editingOrderId);
                 if (existingOrder) {
                     setOrderNumber(existingOrder.number ?? null);
+                    setOrgGravada(existingOrder.organizationId ?? null);
                     setSelectedSupplierId(existingOrder.supplierId || '');
                     setSelectedProjectId(existingOrder.projectId || '');
                     setObraSalva(existingOrder.projectId || '');
@@ -554,12 +580,12 @@ const SupplyChainOrderForm: React.FC<SupplyChainOrderFormProps> = ({ onBack, onS
     // como editar e excluir na tabela "Itens do pedido" — a linha aparece lá na
     // hora. Lê o pedido do servidor para não regravar itens com a lista deste
     // formulário.
-    const acrescentarAoPedido = async (novos: { code: string; description: string; unit: string; quantity: number; unitPrice: number; quotedUnitPrice?: number | null; avulso?: true }[]): Promise<string | null> => {
+    const acrescentarAoPedido = async (novos: { code: string; description: string; unit: string; quantity: number; unitPrice: number; quotedUnitPrice?: number | null; avulso?: true; controlledItemId?: string | null }[]): Promise<string | null> => {
         if (!editingOrderId) return 'Pedido não encontrado.';
         try {
             const atual = await orderService.getOrderById(editingOrderId);
             if (!atual) return 'Não foi possível ler o pedido. Tente de novo.';
-            const itens = novos.map(item => ({
+            const itens = novos.map(item => comMarca({
                 code: item.code,
                 description: item.description,
                 unit: item.unit,
@@ -569,7 +595,7 @@ const SupplyChainOrderForm: React.FC<SupplyChainOrderFormProps> = ({ onBack, onS
                 quotedUnitPrice: item.quotedUnitPrice ?? null,
                 quotedTotal: item.quotedUnitPrice == null ? null : round2(item.quantity * item.quotedUnitPrice),
                 ...(item.avulso ? { avulso: true as const } : {}),
-            }));
+            }, item.controlledItemId));
             await orderService.updateOrder(editingOrderId, { items: [...atual.items, ...itens] }, atual.version);
             // "Qtd comprada" do painel conta este pedido também.
             if (selectedProjectId) {
@@ -775,7 +801,7 @@ const SupplyChainOrderForm: React.FC<SupplyChainOrderFormProps> = ({ onBack, onS
             if (!marcadoAvulso && codigosDoOrcamento.has(item.code)) {
                 doOrcamento.push(item.code);
             } else {
-                avulsos.push({
+                avulsos.push(comMarca({
                     code: item.code,
                     description: item.description,
                     unit: item.unit,
@@ -785,7 +811,7 @@ const SupplyChainOrderForm: React.FC<SupplyChainOrderFormProps> = ({ onBack, onS
                     total: item.total,
                     quotedUnitPrice: item.quotedUnitPrice ?? null,
                     quotedTotal: item.quotedTotal ?? null,
-                });
+                }, item.controlledItemId));
             }
         });
 
@@ -805,7 +831,7 @@ const SupplyChainOrderForm: React.FC<SupplyChainOrderFormProps> = ({ onBack, onS
             const qty = Number(customQuantities.get(code) ?? item.quantity);
             const price = customPrices.get(code) ?? Number(item.sinapiItem!.price || 0);
             const cotado = quotedPrices.get(code) ?? null;
-            return {
+            return comMarca({
                 code: code,
                 description: item.sinapiItem!.description,
                 unit: customUnits.get(code) ?? item.sinapiItem!.unit,
@@ -816,7 +842,7 @@ const SupplyChainOrderForm: React.FC<SupplyChainOrderFormProps> = ({ onBack, onS
                 total: round2(qty * price),
                 quotedUnitPrice: cotado,
                 quotedTotal: cotado === null ? null : round2(qty * cotado),
-            };
+            }, controlados.get(code));
         }) || [];
 
         // 2. Get items from materials data (compositions)
@@ -827,7 +853,7 @@ const SupplyChainOrderForm: React.FC<SupplyChainOrderFormProps> = ({ onBack, onS
                 const qty = Number(customQuantities.get(code) || 0);
                 const price = customPrices.get(code) ?? Number(insumo.price || 0);
                 const cotado = quotedPrices.get(code) ?? null;
-                return {
+                return comMarca({
                     code: code,
                     description: insumo.description,
                     unit: customUnits.get(code) ?? insumo.unit,
@@ -836,11 +862,11 @@ const SupplyChainOrderForm: React.FC<SupplyChainOrderFormProps> = ({ onBack, onS
                     total: round2(qty * price),
                     quotedUnitPrice: cotado,
                     quotedTotal: cotado === null ? null : round2(qty * cotado),
-                };
+                }, controlados.get(code));
             });
 
         // 3. Get avulso items
-        const avulsoOrderItems = avulsoItems.map(item => ({
+        const avulsoOrderItems = avulsoItems.map(item => comMarca({
             code: item.code,
             description: item.description,
             unit: item.unit,
@@ -852,10 +878,10 @@ const SupplyChainOrderForm: React.FC<SupplyChainOrderFormProps> = ({ onBack, onS
             quotedUnitPrice: item.quotedUnitPrice ?? null,
             quotedTotal: item.quotedTotal ?? (item.quotedUnitPrice == null ? null : round2(item.quantity * item.quotedUnitPrice)),
             avulso: true as const,
-        }));
+        }, item.controlledItemId));
 
         return [...budgetItems, ...compositionItems, ...avulsoOrderItems];
-    }, [projectData, selectedItems, customQuantities, selectedMaterialsData, customPrices, avulsoItems, customUnits, quotedPrices]);
+    }, [projectData, selectedItems, customQuantities, selectedMaterialsData, customPrices, avulsoItems, customUnits, quotedPrices, controlados]);
 
     const totalOrderValue = React.useMemo(() => {
         // Cotado quando houver, senão referência — utils/pedidoItemValor.
@@ -904,6 +930,8 @@ const SupplyChainOrderForm: React.FC<SupplyChainOrderFormProps> = ({ onBack, onS
         setQuotedPrices(prev => new Map(prev).set(code, item.quotedUnitPrice == null ? null : Math.max(0, item.quotedUnitPrice)));
         // A unidade só muda pelo modal quando há equivalência (o modal converte quantidade e preços juntos).
         if (item.unit) setCustomUnits(prev => new Map(prev).set(code, item.unit));
+        const marca = item.controlledItemId;
+        if (marca !== undefined) setControlados(prev => new Map(prev).set(code, marca));
     };
 
     const removerDoOrcamento = (code: string) => {
@@ -911,6 +939,7 @@ const SupplyChainOrderForm: React.FC<SupplyChainOrderFormProps> = ({ onBack, onS
         setCustomQuantities(prev => { const next = new Map(prev); next.delete(code); return next; });
         setQuotedPrices(prev => { const next = new Map(prev); next.delete(code); return next; });
         setCustomUnits(prev => { const next = new Map(prev); next.delete(code); return next; });
+        setControlados(prev => { const next = new Map(prev); next.delete(code); return next; });
     };
 
     const handleSaveOrder = async () => {
@@ -1153,7 +1182,7 @@ const SupplyChainOrderForm: React.FC<SupplyChainOrderFormProps> = ({ onBack, onS
         ...orderItems
             .filter(i => !('avulso' in i))
             .map(i => ({
-                item: { code: i.code, description: i.description, unit: i.unit, quantity: i.quantity, unitPrice: i.unitPrice, quotedUnitPrice: i.quotedUnitPrice ?? null },
+                item: comMarca({ code: i.code, description: i.description, unit: i.unit, quantity: i.quantity, unitPrice: i.unitPrice, quotedUnitPrice: i.quotedUnitPrice ?? null }, i.controlledItemId),
                 idx: null,
                 origem: 'Orçamento',
             })),
@@ -1195,7 +1224,12 @@ const SupplyChainOrderForm: React.FC<SupplyChainOrderFormProps> = ({ onBack, onS
     const renderCelulaAvulso = (key: string, item: AvulsoItem): React.ReactNode => {
         switch (key) {
             case 'code': return <span className="text-sm font-normal text-gray-600">{item.code || '—'}</span>;
-            case 'description': return <span className="text-sm font-normal text-gray-700">{item.description}</span>;
+            case 'description': return (
+                <span className="text-sm font-normal text-gray-700">
+                    {item.description}
+                    {item.controlledItemId && <SeloControlado nome={nomeDoMaterial(materiaisControlados, item.controlledItemId)} />}
+                </span>
+            );
             case 'unit': return <span className="text-sm font-normal text-gray-600">{item.unit}</span>;
             case 'quantity': return <span className="text-sm font-normal text-gray-600">{item.quantity}</span>;
             case 'unitPrice': return <span className="text-sm font-medium text-gray-800">{formatCurrency(item.unitPrice)}</span>;
@@ -1906,6 +1940,7 @@ const SupplyChainOrderForm: React.FC<SupplyChainOrderFormProps> = ({ onBack, onS
                         projectData={projectData}
                         initial={avulsoModalConfig.initial}
                         doOrcamento={!!avulsoModalConfig.codigoOrcamento}
+                        materiaisControlados={materiaisControlados}
                         onConfirm={async (item) => {
                             const { editingIndex } = avulsoModalConfig;
                             if (avulsoModalConfig.codigoOrcamento) {
@@ -1949,6 +1984,8 @@ interface AvulsoItemModalProps {
     /** Devolve a mensagem de erro (o modal continua aberto e a mostra) ou nada. */
     onConfirm: (item: AvulsoItem) => void | Promise<string | null | void>;
     onClose: () => void;
+    /** Lista do campo "Material controlado" (SGQ da organização do pedido). */
+    materiaisControlados: MateriaisControlados;
 }
 
 const EMPTY_FORM: AvulsoItem = { code: '', description: '', unit: '', quantity: 1, unitPrice: 0, quotedUnitPrice: null };
@@ -2059,7 +2096,7 @@ const displayCurrencyDigits = (digits: string) => {
     return (num / 100).toLocaleString('pt-BR', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
 };
 
-const AvulsoItemModal: React.FC<AvulsoItemModalProps> = ({ projectData, initial, doOrcamento = false, onConfirm, onClose }) => {
+const AvulsoItemModal: React.FC<AvulsoItemModalProps> = ({ projectData, initial, doOrcamento = false, onConfirm, onClose, materiaisControlados }) => {
     const isEditing = initial !== null;
     const [form, setForm] = React.useState<AvulsoItem>(initial ?? EMPTY_FORM);
     const [priceDigits, setPriceDigits] = React.useState(() =>
@@ -2073,6 +2110,17 @@ const AvulsoItemModal: React.FC<AvulsoItemModalProps> = ({ projectData, initial,
     const [showUnitManager, setShowUnitManager] = React.useState(false);
     const [pickerOpen, setPickerOpen] = React.useState(false);
     const [formError, setFormError] = React.useState<string | null>(null);
+
+    // MATERIAL CONTROLADO (Qualidade SiAC fase 3a): `marca` é a decisão do comprador — `undefined`
+    // enquanto o item nunca foi marcado nem o campo tocado; aí o campo mostra a SUGESTÃO (código do
+    // item, depois recebimentos anteriores), que só vale ao confirmar o item.
+    const [marca, setMarca] = React.useState<string | null | undefined>(initial?.controlledItemId);
+    const sugestaoDeMaterial = React.useMemo(
+        () => marca === undefined
+            ? sugerirMaterial({ code: form.code, description: form.description }, materiaisControlados.materiais, materiaisControlados.anteriores)
+            : null,
+        [marca, form.code, form.description, materiaisControlados.materiais, materiaisControlados.anteriores],
+    );
 
     // EQUIVALÊNCIA DE UNIDADES (21/11/2026): item com código e equivalência cadastrada troca de
     // unidade convertendo quantidade, preço de referência e cotado juntos — vale também para o
@@ -2108,7 +2156,7 @@ const AvulsoItemModal: React.FC<AvulsoItemModalProps> = ({ projectData, initial,
         setFormError(null);
         setSalvando(true);
         try {
-            const erro = await onConfirm({ ...form });
+            const erro = await onConfirm(comMarca({ ...form }, marcaAoSalvar(marca, sugestaoDeMaterial)));
             if (erro) setFormError(erro);
         } finally {
             setSalvando(false);
@@ -2268,6 +2316,17 @@ const AvulsoItemModal: React.FC<AvulsoItemModalProps> = ({ projectData, initial,
                         </div>
                         <p className="text-xs text-gray-400 mt-1">Valor de referência acima; o cotado é o que o fornecedor cobra.</p>
                     </div>
+
+                    {/* Ausente quando o SGQ da organização do pedido não tem material controlado. */}
+                    <MaterialControladoCampo
+                        lista={materiaisControlados}
+                        valor={marca !== undefined ? marca : (sugestaoDeMaterial?.id ?? null)}
+                        sugerido={marca === undefined && sugestaoDeMaterial !== null}
+                        onChange={setMarca}
+                        rotuloClassName={ROTULO}
+                        className="space-y-1.5"
+                        inputClassName={`${CAMPO} pr-8`}
+                    />
 
                     {formError && (
                         <p className="text-xs text-red-600 flex items-center gap-1.5 bg-red-50 px-3 py-2 rounded-lg">

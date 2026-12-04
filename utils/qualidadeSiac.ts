@@ -370,3 +370,27 @@ export function contarMateriais(
   return { aplicados: aplicados.size, emObra: emObra.size };
 }
 
+
+/**
+ * Marca de material controlado que a edição do item do pedido grava (Task 5): a decidida no campo
+ * (`string` = marcado, `null` = desmarcado de propósito) vale como está; sem decisão (`undefined` —
+ * o campo nem foi tocado e o item nunca teve marca), vale a sugestão mostrada no campo; sem
+ * sugestão, `undefined` = a chave nem entra no item.
+ */
+export function marcaAoSalvar(
+  decidida: string | null | undefined,
+  sugerida: { id: string } | null,
+): string | null | undefined {
+  if (decidida !== undefined) return decidida;
+  return sugerida ? sugerida.id : undefined;
+}
+
+/**
+ * O item com a marca `controlledItemId`. `undefined` devolve o PRÓPRIO item: salvar de novo um item
+ * cuja marca ninguém mexeu nunca apaga nem acrescenta a chave (o jsonb de `purchase_orders.items`
+ * fica como estava). `null` grava o desmarcar explícito — e a sugestão não volta a aparecer.
+ */
+export function comMarca<T extends object>(item: T, marca: string | null | undefined): T & { controlledItemId?: string | null } {
+  if (marca === undefined) return item;
+  return { ...item, controlledItemId: marca };
+}

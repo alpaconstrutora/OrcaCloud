@@ -502,6 +502,17 @@ export const qualidadeSiacService = {
   // ─── Fase 3a: material controlado no recebimento (FVM) ─────────────────────
 
   /**
+   * Materiais ATIVOS do SGQ da organização DO PEDIDO — a lista do campo "Material controlado" do
+   * item do pedido (mesma resolução de `servicosParaOE`). SGQ de outra organização que o usuário
+   * não lê = lista vazia pela RLS (o campo some, como "SGQ sem materiais").
+   */
+  async materiaisParaPedido(orgDoPedido: string): Promise<ItemControlado[]> {
+    const sgq = await qualidadeSiacService.sgqDaOrganizacao(orgDoPedido);
+    const itens = await qualidadeSiacService.listarItens(sgq);
+    return itens.filter((i) => i.tipo === 'MATERIAL' && i.situacao === 'ATIVO');
+  },
+
+  /**
    * Marcas de material controlado nos recebimentos anteriores da organização DO PEDIDO (não do topo:
    * a sugestão é do pedido que se confere) — código e descrição do item do recibo + o material, mais
    * recentes primeiro. Base de `sugerirMaterial` (utils/qualidadeSiac). Leitura pela RLS de

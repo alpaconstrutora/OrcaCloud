@@ -56,6 +56,9 @@ import { ehCompradorDoPedido } from '../utils/pedidoPerfil';
 import { round2 } from '../utils/financialMath';
 import { fornecedorPodeCotar, temCotacao, totalEfetivoDoPedido, totalReferenciaDoPedido, valorEfetivoDoItem } from '../utils/pedidoItemValor';
 import MoneyCentsInput from './ui/MoneyCentsInput';
+import { useMateriaisControlados } from '../hooks/useMateriaisControlados';
+import MaterialControladoCampo, { SeloControlado, nomeDoMaterial } from './suprimentos/MaterialControladoCampo';
+import { comMarca, marcaAoSalvar, sugerirMaterial } from '../utils/qualidadeSiac';
 
 interface SupplyChainOrderDetailsProps {
     orderId: string;
@@ -347,6 +350,9 @@ const SupplyChainOrderDetails: React.FC<SupplyChainOrderDetailsProps> = ({ order
     const [editUnit, setEditUnit] = React.useState<string>('');
     // `null` = sem cotação (campo esvaziado).
     const [editQuotedPrice, setEditQuotedPrice] = React.useState<number | null>(null);
+    // Material controlado do item em edição (Qualidade SiAC fase 3a): `undefined` = nunca decidido
+    // (o campo mostra a sugestão, que só vale ao salvar o item); `null` = desmarcado de propósito.
+    const [editMarca, setEditMarca] = React.useState<string | null | undefined>(undefined);
     const [receipts, setReceipts] = React.useState<PurchaseReceipt[]>([]);
     // Bucket 'receipts' é privado: photo_path guarda o PATH; resolvemos signed URL
     // (15min) por path para exibir a foto do comprovante. (Fase 1 privatização storage.)
@@ -377,6 +383,14 @@ const SupplyChainOrderDetails: React.FC<SupplyChainOrderDetailsProps> = ({ order
     // o pedido já tem dono). Só o comprador consulta: o botão e a caixa do chat são dele.
     const [situacaoOpenwa, setSituacaoOpenwa] = React.useState<SituacaoOpenwa | null>(null);
     const orgDoPedido = order?.organizationId ?? null;
+    // Materiais controlados do SGQ da organização DO PEDIDO (REGRA #5: o pedido já tem dono). Só o
+    // comprador marca — o fornecedor não lê a lista nem vê o campo.
+    const materiaisControlados = useMateriaisControlados(ehComprador ? orgDoPedido : null);
+    /** Sugestão para o item em edição: só enquanto a marca não foi decidida. */
+    const sugestaoDaEdicao = (item: PurchaseOrderItem | undefined, descricao: string) =>
+        item && editMarca === undefined
+            ? sugerirMaterial({ code: item.code, description: descricao }, materiaisControlados.materiais, materiaisControlados.anteriores)
+            : null;
     React.useEffect(() => {
         if (!ehComprador || !orgDoPedido) { setSituacaoOpenwa(null); return; }
         let vivo = true;
@@ -622,6 +636,7 @@ const SupplyChainOrderDetails: React.FC<SupplyChainOrderDetailsProps> = ({ order
         setEditDescription(item.description || '');
         setEditUnit(item.unit || '');
         setEditQuotedPrice(item.quotedUnitPrice ?? null);
+        setEditMarca(item.controlledItemId);
     };
 
     // §22 — depois de editar ou excluir UM item, atualizar o array local em vez de
@@ -668,7 +683,10 @@ const SupplyChainOrderDetails: React.FC<SupplyChainOrderDetailsProps> = ({ order
             const freshOrder = await orderService.getOrderById(orderId);
             if (!freshOrder) { notify("Erro ao carregar pedido.", "error"); return; }
             const newItems = [...freshOrder.items];
-            newItems[idx] = {
+            // A marca vai junto com o resto do item: decidida no campo, ou a sugestão que o campo
+            // mostrava; sem as duas, o item fica como estava (a chave nem entra).
+            const marca = marcaAoSalvar(editMarca, sugestaoDaEdicao(order.items[idx], editDescription));
+            newItems[idx] = comMarca({
                 ...newItems[idx],
                 description: editDescription,
                 unit: editUnit,
@@ -681,7 +699,7 @@ const SupplyChainOrderDetails: React.FC<SupplyChainOrderDetailsProps> = ({ order
                 // Par cotado: quantidade nova × unitário cotado; vazio = sem cotação.
                 quotedUnitPrice: editQuotedPrice,
                 quotedTotal: editQuotedPrice == null ? null : round2(editQty * editQuotedPrice),
-            };
+            }, marca);
             const salvo = await orderService.updateOrder(orderId, { items: newItems }, freshOrder.version);
             setEditingIndex(null);
             aplicarItensSalvos(salvo);
@@ -1156,13 +1174,31 @@ const SupplyChainOrderDetails: React.FC<SupplyChainOrderDetailsProps> = ({ order
         switch (key) {
             case 'code':
                 return <span className="text-sm font-normal text-gray-600">{item.code}</span>;
-            case 'description':
-                return editando ? (
-                    <input type="text" value={editDescription} onChange={(e) => setEditDescription(e.target.value)}
-                        className={`w-full ${inputDaCelula} ${A.ring}`} />
-                ) : (
-                    <span className="text-sm font-normal text-gray-700">{item.description}</span>
+            case 'description': {
+                if (editando) {
+                    // O campo "Material controlado" mora na edição do item que já existe — a
+                    // descrição é a célula que identifica o item. Some sem materiais no SGQ.
+                    const sugestao = sugestaoDaEdicao(item, editDescription);
+                    return (
+                        <div className="space-y-1.5">
+                            <input type="text" value={editDescription} onChange={(e) => setEditDescription(e.target.value)}
+                                aria-label="Descrição" className={`w-full ${inputDaCelula} ${A.ring}`} />
+                            <MaterialControladoCampo
+                                lista={materiaisControlados}
+                                valor={editMarca !== undefined ? editMarca : (sugestao?.id ?? null)}
+                                sugerido={editMarca === undefined && sugestao !== null}
+                                onChange={setEditMarca}
+                            />
+                        </div>
+                    );
+                }
+                return (
+                    <span className="text-sm font-normal text-gray-700">
+                        {item.description}
+                        {ehComprador && item.controlledItemId && <SeloControlado nome={nomeDoMaterial(materiaisControlados, item.controlledItemId)} />}
+                    </span>
                 );
+            }
             case 'quantity':
                 return editando ? (
                     <input type="number" value={editQty} onChange={(e) => setEditQty(parseFloat(e.target.value) || 0)}
@@ -1663,6 +1699,7 @@ const SupplyChainOrderDetails: React.FC<SupplyChainOrderDetailsProps> = ({ order
                             itensGravados={order.items}
                             versaoGravada={order.version}
                             onTelaOrcamento={setTelaOrcamentoAberta}
+                            materiaisDoDetalhe={materiaisControlados}
                         />
                     </div>
                 )}

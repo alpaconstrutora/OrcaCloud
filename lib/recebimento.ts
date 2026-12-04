@@ -15,15 +15,73 @@
  *     é sempre divergência.
  *   • Descrição, unidade e quantidade vêm do PEDIDO no banco; de quem confere
  *     chegam só, por índice, a quantidade recebida, o problema, a marca e a obs.
+ *
+ * Qualidade SiAC fase 3a — FVM no recebimento (docs/planos/2026-11-26-qualidade-siac-fase3a-implementacao.md):
+ *   • Item marcado no pedido (`controlledItemId`) chega com a ficha do material, um
+ *     LOTE por entrada ("+ outro lote"); os lotes somam exatamente a quantidade recebida.
+ *   • Quantidade que conta = recebida − devolvida − retida sem decisão (aceito com
+ *     restrição conta). Saldo = pedida − (recebida − devolvida): o devolvido volta a ser
+ *     saldo; o retido pendente fica fora do saldo e do que conta.
+ *   • Retido pendente ⇒ conferência Parcial (vence qualquer divergência). Devolvido com
+ *     "a reposição vem depois" ⇒ Parcial; sem ⇒ divergência "reprovado" do item.
+ *   ⚠️ REGRA IRMÃ em SQL: supabase/migrations/aplicar_20271204910000_qualidade_fase3a_nucleo.sql
+ *     (`_recebimento_registrar_core` reconfere a ficha e o status × destino;
+ *     `_recebimento_saldo_do_pedido` repete o saldo). Os motivos daqui são os MESMOS textos
+ *     do núcleo — mudou lá, muda aqui (e vice-versa).
  */
 
-export type Problema = 'faltando' | 'quebrado';
+export type Problema = 'faltando' | 'quebrado' | 'reprovado';
 export type StatusDoRecebimento = 'Recebido' | 'Divergência' | 'Parcial';
 
-export interface ItemDoPedido { code?: string | null; description?: string | null; unit?: string | null; quantity: number }
+/** Resultado da ficha de um lote; `sem_ficha` = material marcado cuja ficha não existe (só a marca). */
+export type ResultadoDaFicha = 'aprovado' | 'reprovado' | 'sem_ficha';
+/** Destino do reprovado. `aceito_restricao` só nasce da decisão do retido (`quality_decidir_retido`). */
+export type DestinoDoLote = 'devolvido' | 'retido' | 'aceito_restricao';
+export type RespostaDaFicha = 'conforme' | 'nao_conforme' | 'nao_aplicavel';
+export type OrigemDoRecebimento = 'APP' | 'LINK';
 
-/** Item de uma conferência já gravada (`purchase_receipt_items`). */
-export interface ItemRecebidoAntes { indice?: number | null; code?: string | null; quantidadeRecebida: number }
+/** Resposta a um item ATIVO da ficha do material (`oe_checklist_items`). */
+export interface RespostaDoItemDaFicha {
+    checklistItemId: string;
+    responseStatus: RespostaDaFicha | null;
+    notes: string | null;
+}
+
+/**
+ * Um lote conferido de um item (uma linha de `purchase_receipt_item_quality`). Mesmas
+ * chaves do núcleo em camelCase (`controlled_item_id` → `controlledItemId` …).
+ */
+export interface QualidadeDoLote {
+    controlledItemId: string;
+    lote: string | null;
+    semLote: boolean;
+    /** 'AAAA-MM-DD' */
+    validade: string | null;
+    quantidade: number;
+    fichaResultado: ResultadoDaFicha | null;
+    quantidadeReprovada: number;
+    destino: DestinoDoLote | null;
+    problema: string | null;
+    respostas: RespostaDoItemDaFicha[];
+}
+
+/** NF do recibo — pedida quando há material com ficha. */
+export interface NotaDoRecibo { notaFiscal: string | null; semNota: boolean; semNotaJustificativa: string | null }
+
+/** Item ATIVO da ficha do material (só o id importa para a regra). */
+export interface ItemDaFicha { id: string }
+
+export interface ItemDoPedido {
+    code?: string | null; description?: string | null; unit?: string | null; quantity: number;
+    /** Marca do comprador no item do pedido (`purchase_orders.items[].controlledItemId`). */
+    controlledItemId?: string | null;
+}
+
+/** O que o saldo precisa de um lote já gravado. */
+export type LoteQueConta = Pick<QualidadeDoLote, 'destino' | 'quantidadeReprovada'>;
+
+/** Item de uma conferência já gravada (`purchase_receipt_items`) e os lotes dele. */
+export interface ItemRecebidoAntes { indice?: number | null; code?: string | null; quantidadeRecebida: number; lotes?: Partial<LoteQueConta>[] | null }
 export interface RecebimentoAnterior { status: string; itens: ItemRecebidoAntes[] }
 
 /** O que chega de quem confere, por item. */
@@ -31,8 +89,11 @@ export interface EntradaDoItem {
     indice: number;
     recebida: number;
     problema?: Problema | null;
+    /** "O resto vem depois" (falta) / "a reposição vem depois" (devolvido). */
     restoDepois?: boolean;
     obs?: string | null;
+    /** Os lotes conferidos (FVM). Sem a chave = item sem material controlado. */
+    qualidade?: QualidadeDoLote[];
 }
 
 export interface LinhaDoRecebimento {
@@ -46,6 +107,9 @@ export interface LinhaDoRecebimento {
     problema: Problema | null;
     restoDepois: boolean;
     obs: string | null;
+    /** Marca do pedido (por índice — o código repete). */
+    controlledItemId: string | null;
+    qualidade: QualidadeDoLote[];
 }
 
 /** Erro de entrada (vira 400 na Edge). */
@@ -70,10 +134,25 @@ export function motivoParaNaoReceber(status: string | null | undefined, ehFob: b
 
 const arred = (n: number) => Math.round(n * 1e6) / 1e6;
 
+const reprovadaPara = (lotes: Partial<LoteQueConta>[] | null | undefined, destino: DestinoDoLote) =>
+    arred((lotes ?? []).reduce((s, l) => s + (l?.destino === destino ? (Number(l.quantidadeReprovada) || 0) : 0), 0));
+
+/**
+ * Quantidade que CONTA como recebida = recebida − devolvida − retida sem decisão
+ * (aceito com restrição conta). Uma função só: o saldo daqui e o 3-Way Match
+ * (`utils/recebidoPorItem.ts`) usam ela. Espelho SQL: `_recebimento_saldo_do_pedido.conta`.
+ */
+export function quantidadeQueConta(recebida: number, lotes: Partial<LoteQueConta>[] | null | undefined): number {
+    return Math.max(0, arred((Number(recebida) || 0) - reprovadaPara(lotes, 'devolvido') - reprovadaPara(lotes, 'retido')));
+}
+
 /**
  * Saldo a receber de cada item (mesma ordem de `itens`): pedido − o que já
  * chegou em conferências PARCIAIS (só elas deixam o pedido aberto). Item de
  * conferência antiga sem índice casa pelo código, na ordem.
+ * FVM: o devolvido volta a ser saldo (reposição pelo mesmo pedido); o retido sem
+ * decisão NÃO volta (fica fora do saldo até decidir). Espelho SQL:
+ * `_recebimento_saldo_do_pedido.saldo` = pedida − (recebida − devolvida).
  */
 export function saldoPorItem(itens: ItemDoPedido[], anteriores: RecebimentoAnterior[]): number[] {
     const recebido = itens.map(() => 0);
@@ -85,7 +164,7 @@ export function saldoPorItem(itens: ItemDoPedido[], anteriores: RecebimentoAnter
             if (i < 0) i = itens.findIndex((p, k) => !usados.has(k) && (p.code ?? '') === (it.code ?? ''));
             if (i < 0) continue;
             usados.add(i);
-            recebido[i] += Number(it.quantidadeRecebida) || 0;
+            recebido[i] += (Number(it.quantidadeRecebida) || 0) - reprovadaPara(it.lotes, 'devolvido');
         }
     }
     return itens.map((p, i) => Math.max(0, arred((Number(p.quantity) || 0) - recebido[i])));
@@ -116,15 +195,21 @@ export function montarLinhas(itens: ItemDoPedido[], saldo: number[], entradas: E
         if (!Number.isFinite(recebida) || recebida < 0) throw new ErroDeRecebimento(`Quantidade inválida no item ${i + 1}.`);
         if (recebida > pedida + 1e-9) throw new ErroDeRecebimento(`O item ${i + 1} recebeu mais do que o saldo (${pedida}).`);
         const falta = recebida < pedida - 1e-9;
+        // 'reprovado' é problema da divergência (vem da ficha), nunca de quem confere.
         const problema = e.problema === 'faltando' || e.problema === 'quebrado' ? e.problema : null;
         if (e.problema != null && !problema) throw new ErroDeRecebimento(`Problema inválido no item ${i + 1}.`);
+        const qualidade = Array.isArray(e.qualidade) ? e.qualidade : [];
         const restoDepois = !!e.restoDepois;
-        if (restoDepois && !falta) throw new ErroDeRecebimento(`"O resto vem depois" só vale para item recebido a menor (item ${i + 1}).`);
+        if (restoDepois && !falta && reprovadaPara(qualidade, 'devolvido') <= 0) {
+            throw new ErroDeRecebimento(`"O resto vem depois" só vale para item recebido a menor ou devolvido (item ${i + 1}).`);
+        }
         if (restoDepois && problema) throw new ErroDeRecebimento(`Item ${i + 1}: marque problema OU "o resto vem depois", não os dois.`);
         const obs = typeof e.obs === 'string' && e.obs.trim() ? e.obs.trim().slice(0, 500) : null;
         linhas.push({
             indice: i, code: p.code ?? '', description: p.description ?? '', unit: p.unit ?? '',
             pedida, recebida, problema, restoDepois, obs,
+            controlledItemId: typeof p.controlledItemId === 'string' && p.controlledItemId ? p.controlledItemId : null,
+            qualidade,
         });
     });
     if (linhas.length === 0) throw new ErroDeRecebimento('Não há saldo a receber neste pedido.');
@@ -132,11 +217,23 @@ export function montarLinhas(itens: ItemDoPedido[], saldo: number[], entradas: E
 }
 
 const faltaNaLinha = (l: LinhaDoRecebimento) => l.recebida < l.pedida - 1e-9;
-const divergeNaLinha = (l: LinhaDoRecebimento) => !!l.problema || (faltaNaLinha(l) && !l.restoDepois);
+const devolvidaNaLinha = (l: LinhaDoRecebimento) => reprovadaPara(l.qualidade, 'devolvido');
+const retidaNaLinha = (l: LinhaDoRecebimento) => reprovadaPara(l.qualidade, 'retido');
+/** Falta (problema ou a menor sem "o resto vem depois") — divergência faltando/quebrado. */
+const faltaDiverge = (l: LinhaDoRecebimento) => !!l.problema || (faltaNaLinha(l) && !l.restoDepois);
+/** Devolvido sem "a reposição vem depois" — divergência 'reprovado'. */
+const devolvidoDiverge = (l: LinhaDoRecebimento) => devolvidaNaLinha(l) > 0 && !l.restoDepois;
+const divergeNaLinha = (l: LinhaDoRecebimento) => faltaDiverge(l) || devolvidoDiverge(l);
 
+/**
+ * Retido pendente ⇒ Parcial, e VENCE as divergências (o núcleo recusa retido fora de
+ * Parcial; as divergências vão junto). Depois: divergência ⇒ Divergência; a menor ou
+ * devolvido com "o resto vem depois" ⇒ Parcial.
+ */
 export function statusDoRecebimento(linhas: LinhaDoRecebimento[]): StatusDoRecebimento {
+    if (linhas.some(l => retidaNaLinha(l) > 0)) return 'Parcial';
     if (linhas.some(divergeNaLinha)) return 'Divergência';
-    if (linhas.some(l => faltaNaLinha(l) && l.restoDepois)) return 'Parcial';
+    if (linhas.some(l => l.restoDepois && (faltaNaLinha(l) || devolvidaNaLinha(l) > 0))) return 'Parcial';
     return 'Recebido';
 }
 
@@ -145,25 +242,196 @@ export function statusDoPedidoApos(st: StatusDoRecebimento): 'Entregue' | 'Receb
     return st === 'Parcial' ? 'Entregue' : st;
 }
 
-/** Divergências a abrir (`purchase_discrepancies`): só as linhas que divergem. */
-export function divergenciasDe(linhas: LinhaDoRecebimento[]) {
-    return linhas.filter(divergeNaLinha).map(l => ({
-        orderItemCode: l.code,
-        description: l.description,
-        unit: l.unit,
-        issue: (l.problema ?? 'faltando') as Problema,
-        quantity: Math.max(0, arred(l.pedida - l.recebida)),
-        notes: l.obs,
-    }));
+export interface DivergenciaDoRecebimento {
+    orderItemCode: string; description: string; unit: string; issue: Problema; quantity: number; notes: string | null;
+}
+
+/**
+ * Divergências a abrir (`purchase_discrepancies`): só as linhas que divergem. Devolvido
+ * sem reposição abre SEMPRE a 'reprovado' do item (com o código do item — o núcleo casa
+ * por ele), também quando a conferência fica Parcial por causa de um retido.
+ */
+export function divergenciasDe(linhas: LinhaDoRecebimento[]): DivergenciaDoRecebimento[] {
+    return linhas.flatMap(l => {
+        const out: DivergenciaDoRecebimento[] = [];
+        if (faltaDiverge(l)) {
+            out.push({
+                orderItemCode: l.code, description: l.description, unit: l.unit,
+                issue: l.problema ?? 'faltando',
+                quantity: Math.max(0, arred(l.pedida - l.recebida)),
+                notes: l.obs,
+            });
+        }
+        if (devolvidoDiverge(l)) {
+            const problemas = l.qualidade
+                .filter(q => q.destino === 'devolvido' && typeof q.problema === 'string' && q.problema.trim())
+                .map(q => (q.problema as string).trim());
+            out.push({
+                orderItemCode: l.code, description: l.description, unit: l.unit,
+                issue: 'reprovado',
+                quantity: devolvidaNaLinha(l),
+                notes: problemas.length > 0 ? problemas.join('; ').slice(0, 500) : l.obs,
+            });
+        }
+        return out;
+    });
 }
 
 /** Campo legado `purchase_orders.discrepancy_report` (exibição antiga). */
 export function relatorioLegado(linhas: LinhaDoRecebimento[]) {
-    const r = linhas.filter(divergeNaLinha).map(l => ({
-        code: l.code, description: l.description, issue: (l.problema ?? 'faltando') as Problema,
-        quantity: arred(l.pedida - l.recebida),
-    }));
+    const r = divergenciasDe(linhas).map(d => ({ code: d.orderItemCode, description: d.description, issue: d.issue, quantity: d.quantity }));
     return r.length > 0 ? r : null;
+}
+
+// ── FVM: a ficha do material (motivos = os textos do núcleo) ─────────────────────
+
+export const MOTIVO_SO_APP_LOGADO = 'Confira este material pelo app logado ou no computador';
+export const MOTIVO_SEM_NOTA_SEM_JUSTIFICATIVA = 'Sem nota fiscal: escreva a justificativa.';
+export const MOTIVO_SEM_NOTA_FISCAL = 'Informe o número da nota fiscal ou marque "Sem nota fiscal" com a justificativa.';
+const MOTIVOS_DA_NOTA = [MOTIVO_SEM_NOTA_SEM_JUSTIFICATIVA, MOTIVO_SEM_NOTA_FISCAL];
+
+const preenchido = (v: unknown) => typeof v === 'string' && v.trim() !== '';
+const mesmoId = (a: string | null | undefined, b: string | null | undefined) =>
+    (a ?? '').toLowerCase() === (b ?? '').toLowerCase();
+
+/** "item 3 (Cimento)" — o mesmo rótulo do núcleo nas mensagens. */
+export function rotuloDoItem(indice: number, description?: string | null): string {
+    const d = (description ?? '').trim();
+    return `item ${indice + 1}${d ? ` (${d})` : ''}`;
+}
+
+/** Resultado da ficha pelas respostas: algum "não conforme" ⇒ reprovado. */
+export function resultadoDaFicha(respostas: RespostaDoItemDaFicha[]): 'aprovado' | 'reprovado' {
+    return respostas.some(r => r.responseStatus === 'nao_conforme') ? 'reprovado' : 'aprovado';
+}
+
+/** Motivos da NF do recibo (pedida quando há material com ficha). */
+function motivosDaNota(nota: NotaDoRecibo | null | undefined): string[] {
+    if (nota?.semNota) return preenchido(nota.semNotaJustificativa) ? [] : [MOTIVO_SEM_NOTA_SEM_JUSTIFICATIVA];
+    return preenchido(nota?.notaFiscal) ? [] : [MOTIVO_SEM_NOTA_FISCAL];
+}
+
+/**
+ * A ficha de UM lote está completa? Devolve os motivos (em português, os textos do
+ * núcleo, na ordem em que ele confere); vazio = ok.
+ *   • `itensDaFicha` = os itens ATIVOS da ficha do material; `null` = material SEM ficha
+ *     (nada pedido — só não pode chegar ficha preenchida).
+ *   • `lote` null = ficha ainda não aberta.
+ *   • Pelo LINK, material com ficha é recusado com o motivo exato (o celular sem login
+ *     nunca manda a ficha).
+ *   • `rotulo` (opcional): "item 3 (Cimento)", para a mensagem sair igual à do núcleo.
+ */
+export function fichaMaterialCompleta(
+    itensDaFicha: ItemDaFicha[] | null,
+    lote: QualidadeDoLote | null,
+    notaDoRecibo: NotaDoRecibo | null,
+    origem: OrigemDoRecebimento,
+    rotulo = 'item',
+): string[] {
+    if (itensDaFicha === null) {
+        if (!lote) return [];
+        const preenchida = (lote.fichaResultado ?? 'sem_ficha') !== 'sem_ficha'
+            || (lote.respostas?.length ?? 0) > 0 || lote.destino != null || (Number(lote.quantidadeReprovada) || 0) !== 0;
+        return preenchida ? [`O material do ${rotulo} não tem ficha de verificação — recarregue a conferência.`] : [];
+    }
+    if (origem === 'LINK') return [MOTIVO_SO_APP_LOGADO];
+
+    const motivos: string[] = [];
+    if (!lote) return [`Preencha a ficha de verificação do ${rotulo}.`, ...motivosDaNota(notaDoRecibo)];
+
+    const resultado = lote.fichaResultado;
+    if (resultado !== 'aprovado' && resultado !== 'reprovado') motivos.push(`Preencha a ficha de verificação do ${rotulo}.`);
+    if (!lote.semLote && !preenchido(lote.lote)) motivos.push(`Informe o lote do ${rotulo} ou marque "A granel, sem lote".`);
+
+    const respostas = Array.isArray(lote.respostas) ? lote.respostas : [];
+    const validas = respostas.filter(r => r.responseStatus === 'conforme' || r.responseStatus === 'nao_conforme' || r.responseStatus === 'nao_aplicavel');
+    const ids = validas.map(r => (r.checklistItemId ?? '').toLowerCase());
+    const ativos = new Set(itensDaFicha.map(i => i.id.toLowerCase()));
+    if (ids.length !== new Set(ids).size || ids.some(id => !ativos.has(id)) || [...ativos].some(id => !ids.includes(id))) {
+        motivos.push(`Responda todos os itens da ficha de verificação do ${rotulo}.`);
+    }
+    if (validas.some(r => r.responseStatus === 'nao_aplicavel' && !preenchido(r.notes))) {
+        motivos.push(`Ficha do ${rotulo}: "não se aplica" exige observação.`);
+    }
+    if (resultado === 'aprovado' || resultado === 'reprovado') {
+        if (validas.some(r => r.responseStatus === 'nao_conforme') !== (resultado === 'reprovado')) {
+            motivos.push(`O resultado da ficha do ${rotulo} não confere com as respostas.`);
+        }
+        const reprovada = Number(lote.quantidadeReprovada) || 0;
+        if (resultado === 'reprovado' && (
+            reprovada <= 0 || reprovada > (Number(lote.quantidade) || 0)
+            || (lote.destino !== 'devolvido' && lote.destino !== 'retido')
+            || !preenchido(lote.problema))) {
+            motivos.push(`Item não conforme no ${rotulo}: informe a quantidade reprovada (até a do lote), o destino (Devolvido ou Retido aguardando decisão) e o problema.`);
+        }
+        if (resultado === 'aprovado' && (lote.destino != null || reprovada !== 0)) {
+            motivos.push(`Ficha aprovada no ${rotulo} não tem quantidade reprovada nem destino.`);
+        }
+    }
+    return [...motivos, ...motivosDaNota(notaDoRecibo)];
+}
+
+/**
+ * A FVM da conferência inteira: motivos na ordem em que o núcleo confere (item a item;
+ * a NF por último, uma vez). Vazio = ok. A tela mostra todos (botão desligado); a Edge
+ * recusa com o primeiro — o mesmo texto que o núcleo daria.
+ *   • `fichas`: material → itens ATIVOS da ficha (`null` = material sem ficha). Material
+ *     fora do mapa: quem responde é o núcleo (material de outro SGQ → 42501).
+ */
+export function motivosDaFvm(
+    linhas: LinhaDoRecebimento[],
+    fichas: Record<string, ItemDaFicha[] | null>,
+    nota: NotaDoRecibo | null,
+    origem: OrigemDoRecebimento,
+): string[] {
+    const fichaDe = (id: string): ItemDaFicha[] | null | undefined => {
+        const k = Object.keys(fichas).find(x => mesmoId(x, id));
+        return k === undefined ? undefined : fichas[k];
+    };
+    const motivos: string[] = [];
+    const daNota = new Set<string>();
+    for (const l of linhas) {
+        const rot = rotuloDoItem(l.indice, l.description);
+        const lotes = l.qualidade;
+        if (lotes.length === 0) {
+            if (l.controlledItemId && l.recebida > 0) {
+                motivos.push(origem === 'LINK' && Array.isArray(fichaDe(l.controlledItemId))
+                    ? MOTIVO_SO_APP_LOGADO
+                    : `Item marcado como material controlado no pedido: confira o ${rot} com a ficha do material.`);
+            }
+            continue;
+        }
+        const material = lotes[0].controlledItemId;
+        if (lotes.some(q => !mesmoId(q.controlledItemId, material))) {
+            motivos.push(`Os lotes do ${rot} têm de ser de um material controlado só.`);
+            continue;
+        }
+        if (l.controlledItemId && !mesmoId(material, l.controlledItemId)) {
+            motivos.push(`Item marcado como material controlado no pedido: o material conferido no ${rot} não é o do pedido.`);
+            continue;
+        }
+        if (lotes.some(q => !((Number(q.quantidade) || 0) > 0))) {
+            motivos.push(`Quantidade de lote inválida no ${rot}.`);
+            continue;
+        }
+        const soma = arred(lotes.reduce((s, q) => s + Number(q.quantidade), 0));
+        if (soma !== arred(l.recebida)) {
+            motivos.push(l.controlledItemId
+                ? `Item marcado como material controlado no pedido: a ficha tem de cobrir toda a quantidade recebida do ${rot} (${soma} de ${arred(l.recebida)}).`
+                : `Os lotes do ${rot} têm de somar a quantidade recebida (${soma} de ${arred(l.recebida)}).`);
+            continue;
+        }
+        const ficha = fichaDe(material);
+        if (ficha === undefined) continue;
+        for (const q of lotes) {
+            for (const m of fichaMaterialCompleta(ficha, q, nota, origem, rot)) {
+                if (MOTIVOS_DA_NOTA.includes(m)) daNota.add(m);
+                else motivos.push(m);
+            }
+            if (ficha !== null && origem === 'LINK') break;
+        }
+    }
+    return [...motivos, ...daNota];
 }
 
 /** Caminho fixo da foto do comprovante no bucket `receipts` (pasta = pedido). */

@@ -3,7 +3,7 @@
  * docs/planos/2026-11-27-recebimento-mobile.md, Fase 3.
  */
 import { describe, it, expect } from 'vitest';
-import { validarPedido, acaoDaCota, respostaDoErro, pathDoDocumento, MENSAGEM_CONFLITO } from '../supabase/functions/pedido-recebimento/regras';
+import { validarPedido, acaoDaCota, respostaDoErro, pathDoDocumento, MENSAGEM_CONFLITO, loteParaNucleo, notaParaNucleo, marcaDoItemDoPedido } from '../supabase/functions/pedido-recebimento/regras';
 
 const PEDIDO = '0a1b2c3d-1111-4222-8333-444455556666';
 const REC = '9f8e7d6c-1111-4222-8333-444455556666';
@@ -13,7 +13,7 @@ describe('validarPedido', () => {
     it('receber válido (com e sem token); itens normalizados', () => {
         const r = validarPedido({ acao: 'receber', orderId: PEDIDO, receiptId: REC, versao: 3, notas: '  ok  ',
             itens: [{ indice: 0, recebida: 6, restoDepois: true }, { indice: 1, recebida: 4, problema: 'quebrado', obs: ' 1 ' }] });
-        expect(r).toEqual({ ok: true, pedido: { acao: 'receber', token: null, orderId: PEDIDO, receiptId: REC, versao: 3, notas: 'ok', foto: null,
+        expect(r).toEqual({ ok: true, pedido: { acao: 'receber', token: null, orderId: PEDIDO, receiptId: REC, versao: 3, notas: 'ok', foto: null, nota: null,
             itens: [{ indice: 0, recebida: 6, problema: null, restoDepois: true, obs: null }, { indice: 1, recebida: 4, problema: 'quebrado', restoDepois: false, obs: '1' }] } });
         const t = validarPedido({ acao: 'receber', token: TOKEN, orderId: PEDIDO, receiptId: REC, versao: 0, itens: [{ indice: 0, recebida: 1 }], foto: `${PEDIDO}/receipt_${REC}.jpg` });
         expect(t.ok && t.pedido.token).toBe(TOKEN);
@@ -65,6 +65,7 @@ describe('respostaDoErro', () => {
         [{ code: '22023', message: 'O item 2 recebeu mais do que o saldo (4).' }, 400, 'O item 2 recebeu mais do que o saldo (4).', false],
         [{ code: '40001', message: 'CONFLICT: x' }, 409, MENSAGEM_CONFLITO, false],
         [{ code: '54000', message: 'Limite' }, 429, 'Limite', false],
+        [{ code: '23514', message: 'Confira este material pelo app logado ou no computador' }, 400, 'Confira este material pelo app logado ou no computador', false],
         [{ code: 'XX000', message: 'boom' }, 500, 'Falha ao registrar o recebimento. Tente de novo.', true],
     ])('%o → %s', (erro, status, msg, logar) => {
         expect(respostaDoErro(erro)).toEqual({ status, corpo: { error: msg }, logar });
@@ -73,4 +74,90 @@ describe('respostaDoErro', () => {
 
 it('pathDoDocumento: pasta = pedido', () => {
     expect(pathDoDocumento(PEDIDO, 'u', 'nf.pdf')).toBe(`${PEDIDO}/u_nf.pdf`);
+});
+
+// ── Qualidade SiAC fase 3a: ficha do material (lotes) e nota fiscal no corpo do receber ──
+describe('validarPedido — qualidade e nota (fase 3a)', () => {
+    const MAT = '11111111-1111-4111-8111-111111111111';
+    const CK = '22222222-2222-4222-8222-222222222221';
+    const LOTE = {
+        controlledItemId: MAT.toUpperCase(), lote: ' L-778 ', semLote: false, validade: '2027-01-31', quantidade: 200,
+        fichaResultado: 'reprovado', quantidadeReprovada: 20, destino: 'devolvido', problema: ' Sacos úmidos ',
+        respostas: [{ checklistItemId: CK, responseStatus: 'nao_conforme', notes: ' molhado ' }],
+    };
+    const receber = (item: Record<string, unknown>, extra: Record<string, unknown> = {}) =>
+        validarPedido({ acao: 'receber', orderId: PEDIDO, receiptId: REC, versao: 1, itens: [{ indice: 0, recebida: 200, ...item }], ...extra });
+
+    it('aceita a qualidade, normalizada (uuid minúsculo, textos aparados)', () => {
+        const r = receber({ qualidade: [LOTE] }, { nota: { notaFiscal: ' 000123 ', semNota: false } });
+        expect(r.ok).toBe(true);
+        if (!r.ok || r.pedido.acao !== 'receber') return;
+        expect(r.pedido.itens[0].qualidade).toEqual([{
+            controlledItemId: MAT, lote: 'L-778', semLote: false, validade: '2027-01-31', quantidade: 200,
+            fichaResultado: 'reprovado', quantidadeReprovada: 20, destino: 'devolvido', problema: 'Sacos úmidos',
+            respostas: [{ checklistItemId: CK, responseStatus: 'nao_conforme', notes: 'molhado' }],
+        }]);
+        expect(r.pedido.nota).toEqual({ notaFiscal: '000123', semNota: false, semNotaJustificativa: null });
+    });
+
+    it('lote de material sem ficha: só a marca (campos omitidos viram o padrão)', () => {
+        const r = receber({ qualidade: [{ controlledItemId: MAT, quantidade: 200, fichaResultado: 'sem_ficha' }] });
+        expect(r.ok && r.pedido.acao === 'receber' && r.pedido.itens[0].qualidade).toEqual([{
+            controlledItemId: MAT, lote: null, semLote: false, validade: null, quantidade: 200,
+            fichaResultado: 'sem_ficha', quantidadeReprovada: 0, destino: null, problema: null, respostas: [],
+        }]);
+    });
+
+    it('item sem qualidade continua sem a chave (corpo de hoje, igual)', () => {
+        const r = receber({});
+        expect(r.ok && r.pedido.acao === 'receber' && 'qualidade' in r.pedido.itens[0]).toBe(false);
+    });
+
+    it.each([
+        ['qualidade não é lista', { qualidade: 'x' }],
+        ['material não-uuid', { qualidade: [{ ...LOTE, controlledItemId: 'abc' }] }],
+        ['quantidade texto', { qualidade: [{ ...LOTE, quantidade: '200' }] }],
+        ['resultado estranho', { qualidade: [{ ...LOTE, fichaResultado: 'talvez' }] }],
+        ['destino aceito com restrição (só pela decisão)', { qualidade: [{ ...LOTE, destino: 'aceito_restricao' }] }],
+        ['validade fora do formato', { qualidade: [{ ...LOTE, validade: '31/01/2027' }] }],
+        ['semLote texto', { qualidade: [{ ...LOTE, semLote: 'sim' }] }],
+        ['resposta com status estranho', { qualidade: [{ ...LOTE, respostas: [{ checklistItemId: CK, responseStatus: 'ok' }] }] }],
+        ['resposta sem item da ficha', { qualidade: [{ ...LOTE, respostas: [{ responseStatus: 'conforme' }] }] }],
+        ['lotes demais', { qualidade: Array.from({ length: 51 }, () => LOTE) }],
+    ])('recusa qualidade: %s', (_n, item) => {
+        expect(receber(item)).toEqual({ ok: false, erro: 'Itens da conferência inválidos.' });
+    });
+
+    it.each([
+        ['nota não é objeto', 'NF 1', 'Nota fiscal inválida.'],
+        ['semNota texto', { semNota: 'sim' }, 'Nota fiscal inválida.'],
+        ['número da nota não é texto', { notaFiscal: 123 }, 'Nota fiscal inválida.'],
+        ['sem nota sem justificativa', { semNota: true, semNotaJustificativa: '  ' }, 'Sem nota fiscal: escreva a justificativa.'],
+    ])('recusa nota: %s', (_n, nota, erro) => {
+        expect(receber({}, { nota })).toEqual({ ok: false, erro });
+    });
+
+    it('nota vazia = sem nota informada (null)', () => {
+        const r = receber({}, { nota: { notaFiscal: ' ', semNota: false } });
+        expect(r.ok && r.pedido.acao === 'receber' && r.pedido.nota).toBeNull();
+    });
+
+    it('serializa para as chaves que o núcleo lê', () => {
+        const r = receber({ qualidade: [LOTE] });
+        if (!r.ok || r.pedido.acao !== 'receber') throw new Error('esperava ok');
+        expect(loteParaNucleo(r.pedido.itens[0].qualidade![0])).toEqual({
+            controlled_item_id: MAT, lote: 'L-778', sem_lote: false, validade: '2027-01-31', quantidade: 200,
+            ficha_resultado: 'reprovado', quantidade_reprovada: 20, destino: 'devolvido', problema: 'Sacos úmidos',
+            respostas: [{ checklist_item_id: CK, response_status: 'nao_conforme', notes: 'molhado' }],
+        });
+        expect(notaParaNucleo({ notaFiscal: null, semNota: true, semNotaJustificativa: 'Remessa' }))
+            .toEqual({ nota_fiscal: null, sem_nota: true, sem_nota_justificativa: 'Remessa' });
+    });
+});
+
+it('marcaDoItemDoPedido: só uuid vale como marca (como o núcleo lê)', () => {
+    expect(marcaDoItemDoPedido({ code: 'C1', controlledItemId: '11111111-1111-4111-8111-11111111111A' })).toBe('11111111-1111-4111-8111-11111111111a');
+    expect(marcaDoItemDoPedido({ code: 'C1', controlledItemId: 'cimento' })).toBeNull();
+    expect(marcaDoItemDoPedido({ code: 'C1' })).toBeNull();
+    expect(marcaDoItemDoPedido(null)).toBeNull();
 });

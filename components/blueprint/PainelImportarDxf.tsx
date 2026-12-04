@@ -205,6 +205,19 @@ function palpiteDePapeis(porCamada: readonly { camada: string }[], deParede: rea
   return saida;
 }
 
+/** "2 portas com a largura do nome diferente do vão — ficou o vão: 'Porta de abrir 90 cm': vão de 70 e 75 cm". */
+function textoDaLarguraDivergente(lista: readonly { nome: string; declaradaMm: number; medidaMm: number }[]): string {
+  const cm = (mm: number) => String(Math.round(mm / 5) / 2).replace('.', ',');
+  const porNome = new Map<string, number[]>();
+  for (const d of lista) porNome.set(d.nome, [...(porNome.get(d.nome) ?? []), d.medidaMm]);
+  const grupos = [...porNome].map(([nome, medidas]) => {
+    const unicas = [...new Set(medidas.map(cm))];
+    const juntas = unicas.length > 1 ? `${unicas.slice(0, -1).join(', ')} e ${unicas[unicas.length - 1]}` : unicas[0];
+    return `'${nome}': vão de ${juntas} cm`;
+  });
+  return `${lista.length} ${lista.length === 1 ? 'porta' : 'portas'} com a largura do nome diferente do vão — ficou o vão: ${grupos.join('; ')}`;
+}
+
 export default function PainelImportarDxf({ model, levelIdAtivo, onImportar, onFundo, fundoAtivo = false, onDesenhoGuardado, onRegravarDesenho, regiao = null, regiaoArmada = false, onArmarRegiao, onLimparRegiao }: Props) {
   const [lendo, setLendo] = useState(false);
   const [erro, setErro] = useState<string | null>(null);
@@ -335,7 +348,7 @@ export default function PainelImportarDxf({ model, levelIdAtivo, onImportar, onF
     ? { paredes: opura.paredes, resumo: opura.resumo }
     : preparado && !pelaOpura
       ? aberturasDoDxf(filtradas, preparado, mmPorUnidade, camadas, nivel?.defaultHeightMm ?? 2800, hipoteses, { janela: camadasDoPapel('JANELA'), porta: camadasDoPapel('PORTA') })
-      : { paredes: [], resumo: { portas: 0, janelas: 0, vaos: 0, arcosSemParede: 0, tocosDeBatente: 0, encostadas: 0, pontasSoltas: 0, cantosFechados: 0, arcosSemVao: 0, portasNoCanto: 0, janelasPeloSimbolo: 0, simbolosDeJanelaIgnorados: 0, correr: 0, vaosLargosDemais: 0 } };
+      : { paredes: [], resumo: { portas: 0, janelas: 0, vaos: 0, arcosSemParede: 0, tocosDeBatente: 0, encostadas: 0, pontasSoltas: 0, cantosFechados: 0, arcosSemVao: 0, portasNoCanto: 0, janelasPeloSimbolo: 0, simbolosDeJanelaIgnorados: 0, correr: 0, vaosLargosDemais: 0, larguraDivergente: [] } };
   // REGIÃO (P2.38): gera só o que está dentro do retângulo marcado no desenho. O critério é o ponto
   // MÉDIO da parede: uma parede que atravessa a borda pertence a quem tem a maior parte dela.
   const dentroDaRegiao = (p: { a: { x: number; y: number }; b: { x: number; y: number } }) => {
@@ -1018,6 +1031,12 @@ export default function PainelImportarDxf({ model, levelIdAtivo, onImportar, onF
                   esquadrias.resumo.arcosSemParede > 0 ? `${esquadrias.resumo.arcosSemParede} arco(s) de porta longe de parede, ignorado(s)` : '',
                   preparado.blocosExpandidos > 0 ? `${preparado.blocosExpandidos} bloco(s) expandido(s)` : '',
                 ].filter(Boolean).join(' · ')}
+              </p>
+            )}
+            {esquadrias.resumo.larguraDivergente.length > 0 && (
+              // LARGURA PELO NOME (04/12/2026): o nome diz uma largura e o vão mede outra (mais de 5 cm) — ficou o vão.
+              <p className="mt-0.5 text-[10px] text-amber-700" data-testid="resumo-largura-divergente">
+                {textoDaLarguraDivergente(esquadrias.resumo.larguraDivergente)}
               </p>
             )}
           </div>

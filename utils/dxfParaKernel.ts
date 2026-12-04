@@ -450,6 +450,81 @@ const NOME_DE_DUAS_FOLHAS = /2 folhas|duas folhas|dupla/i;
  * basta: "LUMINÁRIA EMBUTIDA", "ARMÁRIO EMBUTIDO" não são porta.
  */
 const nomeDeCorrer = (nome: string) => NOME_DE_CORRER.test(nome) || (BLOCO_DE_PORTA.test(nome) && NOME_DE_EMBUTIDA.test(nome));
+
+// ── LARGURA PELO NOME (04/12/2026) ──────────────────────────────────────────
+//
+// Pedido do usuário: "Primeiro o app verifica a dimensão da aberta e confere com a camada. Vou nomear as
+// camadas da seguinte forma. Porta de abrir 90 cm, Porta de abrir 80cm. Ao importar fazer o pareamento. Se
+// não houver camada nomeada. Seguir a dimensão do vão." Decisão: até `LARGURA_DO_NOME_FOLGA_MM` de diferença
+// vale o NOME (a medida exata do tipo); acima vale o VÃO — uma porta de 70 posta na camada de 90 abriria um
+// buraco de 90 onde cabem 70 — e a porta vai para o resumo (`larguraDivergente`).
+export const LARGURA_DO_NOME_FOLGA_MM = 50;
+const LARGURA_ESCRITA_MIN_MM = 300;
+const LARGURA_ESCRITA_MAX_MM = 6000;
+
+/**
+ * A largura escrita num nome, em mm: número COM unidade ("90 cm", "90cm", "900 mm", "0,90 m") ou a forma
+ * largura × altura ("90x210" em cm, "900x2100" em mm). ⚠️ Número solto é CÓDIGO, não medida: "PORTA - P1",
+ * "P90", "P12 - Porta" não têm largura.
+ */
+export function larguraDoNome(nome: string): number | null {
+  const num = (t: string) => Number(t.replace(',', '.'));
+  const plausivel = (mm: number) => (mm >= LARGURA_ESCRITA_MIN_MM && mm <= LARGURA_ESCRITA_MAX_MM ? Math.round(mm) : null);
+  const lxa = /(\d+(?:[.,]\d+)?)\s*[xX×]\s*\d+(?:[.,]\d+)?/.exec(nome);
+  if (lxa) {
+    const l = num(lxa[1]);
+    return plausivel(l < 400 ? l * 10 : l);
+  }
+  const comUnidade = /(\d+(?:[.,]\d+)?)\s*(mm|cm|m)(?![a-zà-ú])/i.exec(nome);
+  if (!comUnidade) return null;
+  const fator = { mm: 1, cm: 10, m: 1000 }[comUnidade[2].toLowerCase() as 'mm' | 'cm' | 'm'];
+  return plausivel(num(comUnidade[1]) * fator);
+}
+
+/** Os nomes que declararam a porta (bloco e camada do arco ou dos traços do símbolo). Interno: sai no fim. */
+type NomeDaPorta = { camada: string; bloco?: string };
+type ComNomes = AberturaLida & { nomesDaLargura?: NomeDaPorta[] };
+
+const nomeDoArco = (a: { camada: string; bloco?: string }): NomeDaPorta => ({ camada: a.camada, ...(a.bloco ? { bloco: a.bloco } : {}) });
+
+/** A primeira largura escrita: os BLOCOS antes das CAMADAS, a mesma hierarquia do tipo. */
+function larguraEscrita(nomes: readonly NomeDaPorta[]): { nome: string; mm: number } | null {
+  for (const nome of [...nomes.flatMap((n) => (n.bloco ? [n.bloco] : [])), ...nomes.map((n) => n.camada)]) {
+    const mm = larguraDoNome(nome);
+    if (mm !== null) return { nome, mm };
+  }
+  return null;
+}
+
+/**
+ * O PAREAMENTO: cada porta com nome que traz largura. Dentro da folga, a porta toma a largura do nome — a de
+ * abrir mantém a DOBRADIÇA no batente (cresce/encolhe pelo lado da fechadura), a de correr fica centrada — desde
+ * que caiba na parede sem invadir a abertura vizinha. Fora da folga fica o vão e o resumo aponta.
+ */
+function aplicarLarguraDoNome(paredes: ParedeComAberturas[], resumo: Pick<ResumoDeEsquadrias, 'larguraDivergente'>): ParedeComAberturas[] {
+  return paredes.map((p) => ({
+    ...p,
+    aberturas: p.aberturas.map((ab, i) => {
+      const { nomesDaLargura, ...limpa } = ab as ComNomes;
+      const escrita = nomesDaLargura ? larguraEscrita(nomesDaLargura) : null;
+      if (!escrita || escrita.mm === limpa.widthMm) return limpa;
+      if (Math.abs(escrita.mm - limpa.widthMm) > LARGURA_DO_NOME_FOLGA_MM) {
+        resumo.larguraDivergente.push({ nome: escrita.nome, declaradaMm: escrita.mm, medidaMm: limpa.widthMm });
+        return limpa;
+      }
+      const correr = !!(limpa as { correr?: boolean }).correr;
+      const ini = correr
+        ? limpa.offsetMm + (limpa.widthMm - escrita.mm) / 2
+        : limpa.hingeAtStart === false
+          ? limpa.offsetMm + limpa.widthMm - escrita.mm
+          : limpa.offsetMm;
+      const fim = ini + escrita.mm;
+      const invade = p.aberturas.some((o, j) => j !== i && o.offsetMm < fim && ini < o.offsetMm + o.widthMm);
+      if (ini < 0 || fim > p.comprimentoMm || invade) return limpa;
+      return { ...limpa, offsetMm: Math.round(ini), widthMm: escrita.mm };
+    }),
+  }));
+}
 /** O vão acima disto, sem nome que diga o modelo, é de duas folhas; até ele, de deslizar (decisão do usuário). */
 export const CORRER_DUAS_FOLHAS_ACIMA_DE_MM = 1200;
 
@@ -505,6 +580,8 @@ export interface ResumoDeEsquadrias {
   portas: number;
   janelas: number;
   vaos: number;
+  /** LARGURA PELO NOME (04/12/2026): portas cujo nome diz uma largura a mais de 5 cm do vão — ficou o vão. */
+  larguraDivergente: { nome: string; declaradaMm: number; medidaMm: number }[];
   /** Arcos com cara de porta (varredura e raio) que não encontraram parede nem buraco. */
   arcosSemParede: number;
   /** Tocos de batente (mais largos que compridos) descartados de dentro dos vãos. */
@@ -543,6 +620,8 @@ interface ArcoDePorta {
   meio: Ponto;
   /** As duas pontas: uma delas é a folha fechada, encostada na parede. */
   pontas: [Ponto, Ponto];
+  /** A camada do arco: o nome pode trazer a largura ("Porta de abrir 90 cm", 04/12/2026). */
+  camada: string;
   bloco?: string;
   usado: boolean;
 }
@@ -574,7 +653,7 @@ function arcosDePorta(arcos: readonly ArcoDxf[], mm: number): ArcoDePorta[] {
     if (!quarto && !meia) continue;
     const c = { x: a.centro.x * mm, y: a.centro.y * mm };
     const ponto = (g: number) => ({ x: c.x + raio * Math.cos(graus(g)), y: c.y + raio * Math.sin(graus(g)) });
-    saida.push({ c, raio, varredura, meio: ponto(a.anguloInicial + varredura / 2), pontas: [ponto(a.anguloInicial), ponto(a.anguloFinal)], ...(a.bloco ? { bloco: a.bloco } : {}), usado: false });
+    saida.push({ c, raio, varredura, meio: ponto(a.anguloInicial + varredura / 2), pontas: [ponto(a.anguloInicial), ponto(a.anguloFinal)], camada: a.camada, ...(a.bloco ? { bloco: a.bloco } : {}), usado: false });
   }
   return saida;
 }
@@ -835,7 +914,7 @@ function portasEntreParedes(
       b: { x: Math.round(melhor.pB.x), y: Math.round(melhor.pB.y) },
       espessuraMm: espessura,
       comprimentoMm: Math.round(L),
-      aberturas: [{ kind: 'door', offsetMm, widthMm, heightMm: alturaPorta, sillMm: 0, hingeAtStart: true, swingReversed: abreParaONegativo }],
+      aberturas: [{ kind: 'door', offsetMm, widthMm, heightMm: alturaPorta, sillMm: 0, hingeAtStart: true, swingReversed: abreParaONegativo, nomesDaLargura: [nomeDoArco(arco)] } as ComNomes],
     });
   }
   return saida;
@@ -901,7 +980,7 @@ export function aberturasDoDxf(
         return L >= 30 && L <= ESPESSURA_MAX_MM + 50 ? [{ a, b, ux: (b.x - a.x) / L, uy: (b.y - a.y) / L, L }] : [];
       })
     : [];
-  const resumo: ResumoDeEsquadrias = { portas: 0, janelas: 0, vaos: 0, arcosSemParede: 0, tocosDeBatente: 0, encostadas: 0, pontasSoltas: 0, cantosFechados: 0, arcosSemVao: 0, portasNoCanto: 0, janelasPeloSimbolo: 0, simbolosDeJanelaIgnorados: 0, correr: 0, vaosLargosDemais: 0 };
+  const resumo: ResumoDeEsquadrias = { portas: 0, janelas: 0, vaos: 0, arcosSemParede: 0, tocosDeBatente: 0, encostadas: 0, pontasSoltas: 0, cantosFechados: 0, arcosSemVao: 0, portasNoCanto: 0, janelasPeloSimbolo: 0, simbolosDeJanelaIgnorados: 0, correr: 0, vaosLargosDemais: 0, larguraDivergente: [] };
   const alturaPorta = Math.min(hip.portaAlturaMm, alturaDaParedeMm);
   const janela = (): AberturaLida => {
     const sill = Math.min(hip.janelaPeitorilMm, Math.max(0, alturaDaParedeMm - 1));
@@ -984,7 +1063,7 @@ export function aberturasDoDxf(
         melhor.arco.usado = true;
         const abreParaOLadoNegativo = local(melhor.arco.meio).n < 0;
         resumo.portas++;
-        const porta: AberturaLida = { kind: 'door', offsetMm: 0, widthMm: 0, heightMm: alturaPorta, sillMm: 0, hingeAtStart: melhor.hingeAtStart, swingReversed: abreParaOLadoNegativo };
+        const porta: ComNomes = { kind: 'door', offsetMm: 0, widthMm: 0, heightMm: alturaPorta, sillMm: 0, hingeAtStart: melhor.hingeAtStart, swingReversed: abreParaOLadoNegativo, nomesDaLargura: [nomeDoArco(melhor.arco)] };
         const [ini, fim] = aparadaNosColunetes(tampas, v.inicio, v.ux, v.uy, v.espessuraMm, 0, v.larguraMm);
         return ini > 0 || fim < v.larguraMm ? [{ ...porta, offsetMm: Math.round(ini), widthMm: Math.round(fim - ini) }] : porta;
       }
@@ -1053,6 +1132,8 @@ export function aberturasDoDxf(
       const cobre: Record<'correr' | 'porta' | 'janela', [number, number][]> = { correr: [], porta: [], janela: [] };
       // Os nomes dos traços de CORRER do vão — de onde sai o modelo (embutida, deslizar, duas folhas).
       const nomesDeCorrer: { camada: string; bloco?: string }[] = [];
+      // Os nomes dos traços de PORTA (de abrir ou de correr) do vão — de onde sai a largura escrita (04/12/2026).
+      const nomesDaPorta: NomeDaPorta[] = [];
       for (const s of tracos) {
         const la = local(s.a);
         const lb = local(s.b);
@@ -1079,6 +1160,7 @@ export function aberturasDoDxf(
           nomes.add(tipo);
           // O MODELO (0.110.0) sai só de traço DESTE vão: o bloco da porta ao lado que encosta na ponta não conta.
           if (tipo === 'correr') nomesDeCorrer.push({ camada: s.camada, bloco: s.bloco });
+          nomesDaPorta.push({ camada: s.camada, bloco: s.bloco });
         }
         // Janela pelo nome: os traços do bloco, paralelos e dentro da parede, têm de COBRIR o vão (≥ 50%) —
         // um traço solto do bloco de uma janela vizinha fazia "janela" de 2,1 m onde é vão (J75, 02/12/2026).
@@ -1093,11 +1175,12 @@ export function aberturasDoDxf(
         if (t1 - t0 >= 50) {
           cobre[tipo].push([t0, t1]);
           if (tipo === 'correr') nomesDeCorrer.push({ camada: s.camada, ...(s.bloco ? { bloco: s.bloco } : {}) });
+          if (tipo !== 'janela') nomesDaPorta.push({ camada: s.camada, ...(s.bloco ? { bloco: s.bloco } : {}) });
         }
       }
       const correr = (): AberturaLida => {
         resumo.correr++;
-        return { kind: 'door', offsetMm: 0, widthMm: 0, heightMm: alturaPorta, sillMm: 0, correr: true, ...comModeloEscrito(nomesDeCorrer) } as AberturaLida & { correr: true };
+        return { kind: 'door', offsetMm: 0, widthMm: 0, heightMm: alturaPorta, sillMm: 0, correr: true, ...comModeloEscrito(nomesDeCorrer), nomesDaLargura: nomesDaPorta } as ComNomes & { correr: true };
       };
       const porta = (): AberturaLida => {
         // Porta escrita, mas larga demais para uma folha de abrir: é de correr (a "P12 - Porta" de 4 m).
@@ -1110,9 +1193,9 @@ export function aberturasDoDxf(
         const doBloco = arcos.find((a) => !a.usado && (dist(a.c, v.inicio) <= meia || dist(a.c, v.fim) <= meia));
         if (doBloco) {
           doBloco.usado = true;
-          return { kind: 'door', offsetMm: 0, widthMm: 0, heightMm: alturaPorta, sillMm: 0, hingeAtStart: dist(doBloco.c, v.inicio) <= dist(doBloco.c, v.fim), swingReversed: local(doBloco.meio).n < 0 };
+          return { kind: 'door', offsetMm: 0, widthMm: 0, heightMm: alturaPorta, sillMm: 0, hingeAtStart: dist(doBloco.c, v.inicio) <= dist(doBloco.c, v.fim), swingReversed: local(doBloco.meio).n < 0, nomesDaLargura: [...nomesDaPorta, nomeDoArco(doBloco)] } as ComNomes;
         }
-        return { kind: 'door', offsetMm: 0, widthMm: 0, heightMm: alturaPorta, sillMm: 0 };
+        return { kind: 'door', offsetMm: 0, widthMm: 0, heightMm: alturaPorta, sillMm: 0, nomesDaLargura: nomesDaPorta } as ComNomes;
       };
       if (cobertura(janelaPeloNome) >= 0.5 * v.larguraMm) nomes.add('janela');
       // 1. O nome escrito.
@@ -1282,7 +1365,7 @@ export function aberturasDoDxf(
     resumo.portas++;
     resumo.portasNoCanto++;
     nasceu = true;
-    p.aberturas.push({ kind: 'door', offsetMm, widthMm, heightMm: alturaPorta, sillMm: 0, hingeAtStart: tC <= tE, swingReversed: hospedeira.n < 0 });
+    p.aberturas.push({ kind: 'door', offsetMm, widthMm, heightMm: alturaPorta, sillMm: 0, hingeAtStart: tC <= tE, swingReversed: hospedeira.n < 0, nomesDaLargura: [nomeDoArco(arco)] } as ComNomes);
     p.aberturas.sort((x, y) => x.offsetMm - y.offsetMm);
   }
   }
@@ -1402,7 +1485,7 @@ export function aberturasDoDxf(
     janela,
     alturaPorta,
   });
-  return { paredes: colunetesNasPontas(portasEntreParedes(acabadas, arcos, alturaPorta, resumo), resumo), resumo };
+  return { paredes: aplicarLarguraDoNome(colunetesNasPontas(portasEntreParedes(acabadas, arcos, alturaPorta, resumo), resumo), resumo), resumo };
 }
 
 // ── COLUNETE NA PONTA DA PORTA (02/12/2026) ──────────────────────────────────
@@ -1741,7 +1824,7 @@ export function vaosNoCanto(
       moverPonta(p, lado, melhor.C);
       const vao: AberturaLida = melhor.tipo && simbolo
         ? melhor.tipo === 'correr'
-          ? ({ kind: 'door', offsetMm: 0, widthMm: Math.round(melhor.largura), heightMm: simbolo.alturaPorta ?? alturaMm, sillMm: 0, correr: true, ...comModeloEscrito(melhor.nomesDeCorrer ?? []) } as AberturaLida & { correr: true })
+          ? ({ kind: 'door', offsetMm: 0, widthMm: Math.round(melhor.largura), heightMm: simbolo.alturaPorta ?? alturaMm, sillMm: 0, correr: true, ...comModeloEscrito(melhor.nomesDeCorrer ?? []), nomesDaLargura: melhor.nomesDeCorrer ?? [] } as ComNomes & { correr: true })
           : { ...simbolo.janela(), widthMm: Math.round(melhor.largura) }
         : { kind: 'passage', offsetMm: 0, widthMm: Math.round(melhor.largura), heightMm: alturaMm, sillMm: 0 };
       // Em `b`, o vão começa onde a parede acabava; em `a`, termina lá (a ponta andou `tc` para trás).

@@ -208,7 +208,7 @@ BEGIN
     PERFORM set_config('qualidade.ator', '', true);
     SELECT format('org=%s forn=%s mat=%s oe=%s', organization_id = org, supplier_id = forn, controlled_item_id = mat, work_order_id IS NULL)
       INTO v FROM public.non_conformances WHERE id = nc;
-    PERFORM pg_temp.caso(30, 'NC de recebimento: org, fornecedor e material vêm da linha de qualidade', v = 'org=true forn=true mat=true oe=true', v);
+    PERFORM pg_temp.caso(30, 'NC de recebimento: org, fornecedor e material vêm da linha de qualidade', v = 'org=t forn=t mat=t oe=t', v);
 
     INSERT INTO public.work_orders (org_id, project_id, title) VALUES (org, obra, 'TQ3A OE') RETURNING id INTO oe;
     v := pg_temp.direto(format(

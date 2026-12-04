@@ -182,7 +182,12 @@ autorização). Plano marcado [x] e frente fechada.
   (`condicao=null`); decorado 0 (o tour do Tipo 3 ainda não publicado); o geraldo não tem telefone nem CRECI.
 - 04/12/2026: **E2 no ar** (#942 mesclado pelo usuário, 6f71c02, `conferir-producao.sh` ✅).
 - 04/12/2026: E3 com o código pronto na branch `feat/espelho-publico-e3` (A1 = 30 dias, A2 = pede o celular). Migration
-  `aplicar_20271204181711_espelho_publico_contato.sql` **não aplicada** — pede autorização própria.
+  `aplicar_20271204181711_espelho_publico_contato.sql` **não aplicada** — pede autorização própria. PR #944.
+- 04/12/2026: migration da E3 **APLICADA** (usuário: "Ensaiar e aplicar"); ensaio em BEGIN…ROLLBACK limpo. Conferida
+  com o Garden numa transação desfeita (portal do geraldo renovado e WhatsApp de teste só ali; nada ficou): sem
+  autorização e celular fixo recusados com o motivo; o válido devolve só o `wa.me`; o mesmo celular 3× = 1 lead
+  (origem Espelho 3D, "Garden · Unidade x", 30 dias, 3 interações) que aparece em `fn_broker_portal_leads` do corretor;
+  o 4º pedido em 1 h é barrado; link inexistente recusado.
 
 ### Decisões tomadas ao implementar a E3 (04/12/2026, para o usuário corrigir se discordar)
 

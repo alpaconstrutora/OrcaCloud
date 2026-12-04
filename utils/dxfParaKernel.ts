@@ -1250,6 +1250,156 @@ export function aberturasDoDxf(
   // ainda vai esticar — a porta ao lado da PT30 (prancha do tipo) tinha como batente a parede da própria
   // PT30, que só chegava ao canto depois. Repete enquanto alguma porta nova nascer; os contadores de
   // "arco sem vão/sem parede" valem só os da última passada.
+  /**
+   * A folha da porta desenhada a partir da dobradiça (um traço da camada/bloco de porta com uma ponta a até 10 cm
+   * do centro do arco e o comprimento de uma folha desse raio): o comprimento dela, ou `null`.
+   */
+  const folhaDesenhada = (arco: ArcoDePorta): number | null => {
+    let maior: number | null = null;
+    for (const s of tracos) {
+      if (!camadaDePorta(s.camada) && !(s.bloco && BLOCO_DE_PORTA.test(s.bloco))) continue;
+      if (Math.min(dist(s.a, arco.c), dist(s.b, arco.c)) > 100) continue;
+      const comp = dist(s.a, s.b);
+      if (comp < arco.raio - 20 || comp - arco.raio > FOLHA_ALEM_DO_RAIO_MAX_MM) continue;
+      if (maior === null || comp > maior) maior = comp;
+    }
+    return maior === null ? null : Math.round(maior);
+  };
+
+  // ── PORTA ENTRE DOIS COLUNETES (04/12/2026) ────────────────────────────────
+  //
+  // A porta desenhada numa linha SÓ DE COLUNETES: dois retângulos de uns centímetros, um encostado em cada parede
+  // perpendicular, e a folha entre eles — sem parede própria naquela linha (curtos demais para parear). Na prancha
+  // do tipo v2 a parede de 20 cm de cima terminava a 5 cm de onde a folha fecha (um lado do colunete estava na
+  // camada dela): a porta no canto a tomava como a parede da porta, esticava-a até a de baixo — 17,5 cm fora da
+  // linha, com 20 cm de espessura — e a largura saía do raio do arco (85,8 cm) em vez do vão (90).
+  //
+  // Evidência estreita: as duas TAMPAS (o lado do colunete virado para a porta) paralelas, do mesmo tamanho e
+  // alinhadas; cada uma com uma parede logo atrás (até `COLUNETE_MAX_MM` + meia espessura); a distância entre
+  // elas ≈ o raio do arco; a dobradiça numa e a folha fechada na outra; nenhuma parede já naquela linha. Nasce a
+  // parede na linha dos colunetes, de eixo a eixo das paredes de trás, com a espessura deles e a porta de tampa
+  // a tampa — o vão, como o usuário pediu: "Se não houver camada nomeada. Seguir a dimensão do vão."
+  for (const arco of arcos) {
+    if (arco.usado || arco.varredura > 120) continue;
+    const distSegP = (q: Ponto, t: { a: Ponto; b: Ponto }) => {
+      const dx = t.b.x - t.a.x;
+      const dy = t.b.y - t.a.y;
+      const l2 = dx * dx + dy * dy || 1;
+      const k = Math.max(0, Math.min(1, ((q.x - t.a.x) * dx + (q.y - t.a.y) * dy) / l2));
+      return Math.hypot(q.x - (t.a.x + k * dx), q.y - (t.a.y + k * dy));
+    };
+    const perto = tampas.filter((t) => t.L >= ESPESSURA_MIN_MM && t.L <= 300 && distSegP(arco.c, t) <= arco.raio * 1.3);
+    type Achado = { A: (typeof tampas)[number]; d: Ponto; s: number; eA: Ponto; eB: Ponto; qA: ParedeComAberturas; erro: number };
+    let melhor: Achado | null = null;
+    /** A parede atrás da tampa: paralela a ela, cruzando a reta `m + d·t` a até COLUNETE_MAX_MM + meia espessura. */
+    const atras = (m: Ponto, d: Ponto): { q: ParedeComAberturas; e: Ponto } | null => {
+      let achado: { q: ParedeComAberturas; e: Ponto; t: number } | null = null;
+      for (const q of emendadas) {
+        const Lq = Math.hypot(q.b.x - q.a.x, q.b.y - q.a.y) || 1;
+        const qx = (q.b.x - q.a.x) / Lq;
+        const qy = (q.b.y - q.a.y) / Lq;
+        if (Math.abs(qx * d.x + qy * d.y) > 0.1) continue;
+        const seno = d.x * qy - d.y * qx;
+        const t = ((q.a.x - m.x) * qy - (q.a.y - m.y) * qx) / seno;
+        if (t <= 0 || t > COLUNETE_MAX_MM + q.espessuraMm / 2 + 5) continue;
+        const e = { x: m.x + d.x * t, y: m.y + d.y * t };
+        const tq = (e.x - q.a.x) * qx + (e.y - q.a.y) * qy;
+        if (tq < -q.espessuraMm / 2 || tq > Lq + q.espessuraMm / 2) continue;
+        if (!achado || t < achado.t) achado = { q, e, t };
+      }
+      return achado;
+    };
+    for (const A of perto) {
+      for (const B of perto) {
+        if (A === B || Math.abs(A.ux * B.ux + A.uy * B.uy) < 0.999 || Math.abs(A.L - B.L) > 10) continue;
+        // B alinhada com A (as pontas dela caem sobre a extensão de A) e do lado de lá, a `s`.
+        const tB = [B.a, B.b].map((q) => (q.x - A.a.x) * A.ux + (q.y - A.a.y) * A.uy);
+        if (Math.min(...tB) < -10 || Math.max(...tB) > A.L + 10) continue;
+        const sAssinado = (B.a.x - A.a.x) * -A.uy + (B.a.y - A.a.y) * A.ux;
+        const s = Math.abs(sAssinado);
+        if (Math.abs(s - arco.raio) > Math.max(150, 0.15 * arco.raio)) continue;
+        const d = sAssinado > 0 ? { x: -A.uy, y: A.ux } : { x: A.uy, y: -A.ux };
+        // A dobradiça numa tampa, a folha fechada na outra.
+        const dobA = distSegP(arco.c, A);
+        if (dobA > FOLGA_DOBRADICA_MM) continue;
+        if (!arco.pontas.some((q) => distSegP(q, B) <= FOLGA_DOBRADICA_MM)) continue;
+        const mA = { x: (A.a.x + A.b.x) / 2, y: (A.a.y + A.b.y) / 2 };
+        const mB = { x: mA.x + d.x * s, y: mA.y + d.y * s };
+        const trasA = atras(mA, { x: -d.x, y: -d.y });
+        const trasB = atras(mB, d);
+        if (!trasA || !trasB || trasA.q === trasB.q) continue;
+        const erro = Math.abs(s - arco.raio) + dobA;
+        if (!melhor || erro < melhor.erro) melhor = { A, d, s, eA: trasA.e, eB: trasB.e, qA: trasA.q, erro };
+      }
+    }
+    if (!melhor) continue;
+    const { A, d, s, eA, eB, qA } = melhor;
+    const espessura = Math.round(A.L);
+    const L = Math.hypot(eB.x - eA.x, eB.y - eA.y);
+    // Já existe parede nessa linha: o vão é de outro caminho (buraco entre trechos), não daqui.
+    const jaTem = emendadas.some((w) => {
+      const Lw = Math.hypot(w.b.x - w.a.x, w.b.y - w.a.y) || 1;
+      const wx = (w.b.x - w.a.x) / Lw;
+      const wy = (w.b.y - w.a.y) / Lw;
+      if (Math.abs(wx * d.x + wy * d.y) < 0.99) return false;
+      if (Math.abs((eA.x - w.a.x) * -wy + (eA.y - w.a.y) * wx) >= (w.espessuraMm + espessura) / 2 - 10) return false;
+      const t = (q: Ponto) => (q.x - w.a.x) * wx + (q.y - w.a.y) * wy;
+      return Math.min(Math.max(t(eA), t(eB)), Lw) - Math.max(Math.min(t(eA), t(eB)), 0) > 0.3 * L;
+    });
+    if (jaTem) continue;
+    const offsetMm = Math.round((A.a.x + A.b.x) / 2 * d.x + (A.a.y + A.b.y) / 2 * d.y - (eA.x * d.x + eA.y * d.y));
+    arco.usado = true;
+    resumo.portas++;
+    // A porta, em coordenadas do plano: começa na tampa A e vai `s` no sentido d.
+    const ini = { x: eA.x + d.x * offsetMm, y: eA.y + d.y * offsetMm };
+    const fim = { x: ini.x + d.x * s, y: ini.y + d.y * s };
+    /** A porta numa parede `w`: offset/dobradiça/lado medidos no sentido de `w` (a dobradiça está na tampa A = `ini`). */
+    const portaEm = (w: { a: Ponto; b: Ponto }): ComNomes => {
+      const Lw = Math.hypot(w.b.x - w.a.x, w.b.y - w.a.y) || 1;
+      const wx = (w.b.x - w.a.x) / Lw;
+      const wy = (w.b.y - w.a.y) / Lw;
+      const t = (q: Ponto) => (q.x - w.a.x) * wx + (q.y - w.a.y) * wy;
+      const lado = (arco.meio.x - arco.c.x) * -wy + (arco.meio.y - arco.c.y) * wx < 0;
+      return { kind: 'door', offsetMm: Math.round(Math.min(t(ini), t(fim))), widthMm: Math.round(s), heightMm: alturaPorta, sillMm: 0, hingeAtStart: t(ini) <= t(fim), swingReversed: lado, nomesDaLargura: [nomeDoArco(arco)] };
+    };
+    // Já há parede da MESMA espessura nessa linha encostando no trecho (a porta do outro lado de um pilarete ou de
+    // uma parede que cruza — o print dos itens 11–12 do tipo): é uma parede só, com as duas portas. Estica a que
+    // existe em vez de nascer outra por cima.
+    const irma = emendadas.find((w) => {
+      const Lw = Math.hypot(w.b.x - w.a.x, w.b.y - w.a.y) || 1;
+      const wx = (w.b.x - w.a.x) / Lw;
+      const wy = (w.b.y - w.a.y) / Lw;
+      if (Math.abs(w.espessuraMm - espessura) > 10) return false;
+      if (Math.abs(wx * d.x + wy * d.y) < 0.999 || Math.abs((eA.x - w.a.x) * -wy + (eA.y - w.a.y) * wx) > 5) return false;
+      const t = (q: Ponto) => (q.x - w.a.x) * wx + (q.y - w.a.y) * wy;
+      return Math.max(t(eA), t(eB)) >= -5 && Math.min(t(eA), t(eB)) <= Lw + 5;
+    });
+    if (irma) {
+      const Lw = Math.hypot(irma.b.x - irma.a.x, irma.b.y - irma.a.y) || 1;
+      const wx = (irma.b.x - irma.a.x) / Lw;
+      const wy = (irma.b.y - irma.a.y) / Lw;
+      const t = (q: Ponto) => (q.x - irma.a.x) * wx + (q.y - irma.a.y) * wy;
+      const t0 = Math.min(0, t(eA), t(eB));
+      const t1 = Math.max(Lw, t(eA), t(eB));
+      const a0 = { ...irma.a };
+      irma.a = { x: Math.round(a0.x + wx * t0), y: Math.round(a0.y + wy * t0) };
+      irma.b = { x: Math.round(a0.x + wx * t1), y: Math.round(a0.y + wy * t1) };
+      irma.comprimentoMm = Math.round(t1 - t0);
+      irma.aberturas = [...irma.aberturas.map((ab) => ({ ...ab, offsetMm: Math.round(ab.offsetMm - t0) })), portaEm(irma)].sort((x, y) => x.offsetMm - y.offsetMm);
+      continue;
+    }
+    const nova: ParedeComAberturas = {
+      ...qA,
+      a: { x: Math.round(eA.x), y: Math.round(eA.y) },
+      b: { x: Math.round(eB.x), y: Math.round(eB.y) },
+      espessuraMm: espessura,
+      comprimentoMm: Math.round(L),
+      aberturas: [],
+    };
+    nova.aberturas = [portaEm(nova)];
+    emendadas.push(nova);
+  }
+
   const semVaoAntes = resumo.arcosSemVao;
   const semParedeAntes = resumo.arcosSemParede;
   for (let passada = 0, nasceu = true; nasceu && passada < 4; passada++) {
@@ -1340,8 +1490,16 @@ export function aberturasDoDxf(
       continue;
     }
     const { p, L, tC, tE } = hospedeira;
-    const t0 = Math.min(tC, tE);
-    const t1 = Math.max(tC, tE);
+    // A FOLHA DESENHADA (04/12/2026): a família de bloco do tipo v2 desenha a folha de 90 e o arco de 85,8 com o
+    // centro 4 cm fora da quina — a folha (e o vão) é a medida, o arco não. Vale a folha que sai da dobradiça,
+    // até `FOLHA_ALEM_DO_RAIO_MAX_MM` além do raio; sem folha desenhada, o raio, como sempre.
+    const folha = folhaDesenhada(arco);
+    let t0 = Math.min(tC, tE);
+    let t1 = Math.max(tC, tE);
+    if (folha !== null && folha > t1 - t0) {
+      if (t1 > L) t1 = t0 + folha;
+      else if (t0 < 0) t0 = t1 - folha;
+    }
     const ext0 = t0 < 0 ? Math.round(-t0) : 0;
     const ext1 = t1 > L ? Math.round(t1 - L) : 0;
     const ux = (p.b.x - p.a.x) / L;
@@ -1350,7 +1508,7 @@ export function aberturasDoDxf(
     const offsetBruto = Math.max(0, Math.round(t0) + ext0);
     // O colunete entre a folha e a perpendicular (PT51 do tipo: a dobradiça desenhada na face da
     // parede, por cima do colunete de 5 cm) — a porta para na tampa dele.
-    const [iniP, fimP] = aparadaNosColunetes(tampas, p.a, ux, uy, p.espessuraMm, offsetBruto - ext0, offsetBruto - ext0 + Math.min(Math.round(arco.raio), novoL - offsetBruto));
+    const [iniP, fimP] = aparadaNosColunetes(tampas, p.a, ux, uy, p.espessuraMm, offsetBruto - ext0, offsetBruto - ext0 + Math.min(Math.round(folha ?? arco.raio), novoL - offsetBruto));
     const offsetMm = Math.round(iniP) + ext0;
     const widthMm = Math.round(fimP - iniP);
     if (widthMm < hip.vaoMinMm) continue;
@@ -1501,6 +1659,8 @@ export function aberturasDoDxf(
 // meia espessura dela + `COLUNETE_MAX_MM`). A ponta vai ao eixo da perpendicular — o trecho a mais é
 // o colunete. E o toco miúdo inteiro dentro do corpo de outra parede (o colunete pareado de través) sai.
 const COLUNETE_MAX_MM = 200;
+/** A folha desenhada vale até isto além do raio do arco (o bloco do tipo v2: 4,2 cm). Mais que isso não é a folha. */
+const FOLHA_ALEM_DO_RAIO_MAX_MM = 100;
 /** O colunete mais largo que se apara de dentro de uma porta. */
 const COLUNETE_LARGURA_MAX_MM = 150;
 

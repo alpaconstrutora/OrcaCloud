@@ -135,7 +135,10 @@ describe.skipIf(!existsSync(TIPO))('planta real · pavimento tipo (portas com ar
 
   it('as portas de corredor (o print do item 15) atravessam o corredor, e a faixa de 50 mm não existe', () => {
     const r = g!;
-    for (const x of [2336283, 2340517]) {
+    // 04/12/2026: na linha dos COLUNETES (x = …400), não mais no eixo da dobradiça do arco (…283/…517) — o bloco
+    // dessas portas tem o arco 4 cm fora da quina; a porta entre colunetes (pedido "seguir a dimensão do vão") a
+    // põe de colunete a colunete, com os 90 cm do vão em vez dos 85,8 do raio.
+    for (const x of [2336400, 2340400]) {
       const porta = r.paredes.filter((w) => Math.abs(w.a.x - x) <= 5 && Math.abs(w.b.x - x) <= 5 && w.aberturas.some((a) => a.kind === 'door'));
       expect(porta.length, `porta de corredor em x=${x}`).toBe(2);
     }

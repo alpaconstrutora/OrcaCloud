@@ -211,11 +211,14 @@ decisão: `.superpowers/sdd/2026-11-26-qualidade-siac-fase3a-implementacao/progr
 - [x] **Task 7 — Qualidade: ficha, painel, Não conformidades e retidos** (`0ce89852b`). Ficou de fora:
   membro só da SPE vê a faixa vermelha em vez da informativa da fase 2 (hoje 0 usuários); o painel não
   recarrega depois de decidir; o aviso do superadmin não lista os efeitos que ficaram de fora.
-- [ ] **Task 8 — verificação na tela e publicação** — **em andamento**. Revisão final da frente feita
-  (04/12) e a leva de correções dela aplicada (retido anterior segura o pedido; devolvido como saldo com
-  retido pendente; motivo do "Decidir" com a organização do SGQ; avisos de erro depois de decidir;
-  "aguardando a decisão" no lugar de "Conferir e receber"; 23514 cru fora da tela; rótulo `reprovado`).
-  Faltam: publicar a Edge, sondar, conferir na tela, limpar dados de teste, PR/merge.
+- [x] **Task 8 — verificação na tela e publicação** (04/12, PR #947). Revisão final da frente feita e a
+  leva de correções dela aplicada (retido anterior segura o pedido; devolvido como saldo com retido
+  pendente; motivo do "Decidir" com a organização do SGQ; avisos de erro depois de decidir; "aguardando a
+  decisão" no lugar de "Conferir e receber"; 23514 cru fora da tela; rótulo `reprovado`). Edge publicada
+  pelo usuário e sondada (401/401/403). Tela (Alpa + Garden, 1600 px e 390 px): 8 critérios ok, 2 sem
+  como testar (nenhuma obra de org com SGQ sem materiais; portal do fornecedor exige e-mail); 0 erros de
+  console; dados de teste apagados com ok do usuário. Ficou de fora: `SupplyChainReceiptManager` ainda
+  mostra "Conferir e receber" quando só resta o retido.
 
 ### Decisões tomadas na execução (04/12)
 

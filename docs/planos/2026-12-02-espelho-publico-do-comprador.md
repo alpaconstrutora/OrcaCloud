@@ -1,0 +1,178 @@
+# Espelho de Vendas 3D para o comprador (link público do corretor)
+
+## Pedido original
+
+01/12/2026: o usuário mandou um reel patrocinado (@adlancamentos, "Tabela de vendas interativa em 3D para
+construtoras", o Atenas da Baumac no celular) e pediu "assista esse video". Assisti pelo Chrome dele, quadro a quadro,
+sem áudio. O vídeo mostra:
+
+1. um link mandado pelo WhatsApp, que o comprador abre no celular sem login;
+2. o prédio em 3D colorido pela situação das unidades ("37,5% vendido · 19 livres"), com os botões Noite, Lazer,
+   Vizinhos, Livres, Girar e Tour;
+3. os vizinhos em massa cinza e o sol pela hora e pela estação, com uma frase do tipo "neste horário a fachada
+   principal está na sombra; o sol bate nos fundos e na lateral";
+4. o lazer como implantação vista de cima, com pinos numerados; o pino abre a foto do espaço;
+5. a ficha da unidade, com área, vagas, andar, valor de tabela e a **condição de pagamento** (sinal 13%, 7 mensais de
+   12%, 2 trimestrais de 10%, 65% nas chaves; INCC até as chaves, depois IGP-M + 1%). A ficha tem os botões Ver planta 3D,
+   Ver a vista, Tour virtual 360° e **Chamar corretor**;
+6. a planta humanizada com um pino por cômodo, que abre o render do ambiente;
+7. a vista da janela gerada pelo Google 3D com textura por IA;
+8. um tour 360° por cômodo que gira ao mover o celular.
+
+Comparei com o Espelho de Vendas 3D que já está no ar (`docs/planos/2026-11-09-espelho-de-vendas-3d.md`) e propus
+levar o que falta. O usuário respondeu **"todos"** (02/12/2026). A vista do Google 3D ficou de fora por recomendação
+minha: as imagens do Google têm licença própria, e a nossa foto real da vista é mais honesta com o comprador.
+
+## Decisões tomadas com o usuário
+
+| Data | Pergunta | Resposta |
+|---|---|---|
+| 01/12/2026 | Quais itens do vídeo entram? | **Todos** os propostos: link público com "Chamar corretor", sol e entorno, condições de pagamento, mapa do lazer, planta com pinos por cômodo, 360° com giroscópio. |
+| 02/12/2026 | Quem gera o link público e para onde vai o "Chamar corretor"? | **Link do corretor.** Cada corretor gera o próprio link no Portal do Corretor. "Chamar corretor" abre o WhatsApp **dele** e grava o comprador como lead **dele**, com proteção. Corretor sem telefone: o botão fica desligado e diz o motivo. |
+| 02/12/2026 | O comprador anônimo vê preço e condições? | **Sim, preço e condições.** Vêm da tabela de preços ATIVA e do Plano de vendas ATIVO. Unidade sem preço mostra "consulte o corretor". |
+| 02/12/2026 | Onde se cadastra a condição de pagamento? | **No Plano de vendas** (Comercial). Primeiro respondeu "na tabela de preços", porque eu tinha dito que não existia cadastro de pagamento. Corrigi: o Plano de vendas existe, com os limites da política. O usuário refez a escolha: o plano ganha a "condição de tabela", conferida contra os limites dele. |
+| 02/12/2026 | De onde vêm o mapa do lazer, os pinos da planta e o 360°? | **Imagem enviada + pinos à mão.** No Empreendimento: sobe a imagem e clica para pôr os pinos, cada um com uma foto. O mesmo componente serve ao lazer e à planta por cômodo. O 360° é um panorama **enviado** (render do arquiteto), com giroscópio no celular. Vale para qualquer empreendimento, com ou sem Planta. |
+
+**Assumido, para o usuário corrigir se discordar:**
+- O comprador vê só três situações: **Disponível**, **Reservada** e **Vendida**. Permutada aparece como vendida. Os
+  outros estados ficam neutros, como "indisponível". Nunca aparece o nome de comprador nem negociação em andamento.
+- O link só mostra os imóveis que o corretor já vê no portal dele (`broker_property_access`), como o 3D do corretor.
+- O selo "Imagem ilustrativa" continua sempre ligado (regra da F8, CDC 30/37).
+
+## Decisões em aberto (perguntar antes da fase que depende delas)
+
+| # | Pergunta | Fase |
+|---|---|---|
+| A1 | Prazo de proteção do lead que chega pelo link. Não há prazo padrão no código: `BrokerLeadManager` só exibe `protection_until`. | E3 |
+| A2 | O formulário do "Chamar corretor" pede nome e telefone (vira lead) antes de abrir o WhatsApp? Ou abre o WhatsApp direto e registra só o clique? A decisão de 02/12 diz "grava como lead", o que pede o telefone. Confirmar o texto de consentimento (LGPD) com o usuário. | E3 |
+| A3 | Prévia do link no WhatsApp (imagem e título do empreendimento). O app é SPA no Vercel, sem meta por rota. A prévia hoje é a genérica do domínio, e ter uma por empreendimento pede uma função no servidor. Fica fora até o usuário pedir. | — |
+
+## O que já existe (conferido em 02/12/2026 no `origin/main` eae6f3f06 e no banco)
+
+- **3D, ficha, planta, vista, decorado e tour:** `components/espelho3d/` (`Espelho3D`, `Espelho3DCena`, `FichaDaUnidade`,
+  `DecoradoDaUnidade`). A ficha já tem planta (F5), vista (F6), decorado (F8) e passeio do tour (T5), este filtrado por
+  `publicado` (T7). Luz do dia F7: `utils/espelhoDeVendas3dLuz.ts`, só como predefinições de iluminação, sem a posição
+  real do sol.
+- **Link com token, precedentes:** o Portal do Corretor (`/portal-corretor?token=`, `broker_portal_tokens`,
+  `fn_broker_portal_get_espelho(p_token)` DEFINER para anon) e as páginas públicas por UUID na URL em `App.tsx`
+  (`/pedido/…`, `/proposta/…`, `/publico/validar-…`).
+- **Corretor:** `broker_profiles.phone`. **Só 8 dos 41 corretores ativos têm telefone.** Leads em `broker_portal_leads`
+  (`broker_email`, `phone`, `origin`, `protection_until`), hoje com 0 linhas.
+- **Preço:** `commercial_price_tables` + `_items`, preço por imóvel, uma tabela `active` por prédio. O Garden tem a v8
+  ativa, com 38 itens.
+- **Plano de vendas:** `sales_plans` (`price_table_id`, `min_down_payment_pct`, `max_installments`,
+  `max_intermediary_count`, `keys_pct`, `index_name`, `interest_rate_monthly`, `status`). Tela `components/SalesPlanManager.tsx`.
+  Motor `salesPlanService.simulatePayment`, usado por `components/broker/BrokerProposalSimulator.tsx`. **Só 1 plano ativo**
+  (022 - Lote Vale do Sol). **O Garden não tem plano de vendas.**
+- **Sol e entorno:** a Planta já calcula, em `utils/blueprintInsolacao.ts` (`posicaoSolar(lat, dia, horaSolar)`,
+  `orientacaoDoSol`, `VizinhoDoEntorno` por divisa do lote) e na gaveta `components/blueprint/PainelInsolacao.tsx`. Os vizinhos
+  ficam em `blueprint_study_entorno.vizinhos` (**0 linhas no banco**). A torre já guarda `contorno_norte_deg` (F1b), mas
+  **está NULL nas Torres A e B do Garden**. O Empreendimento tem `terreno_latitude/longitude`, **vazios no Garden**.
+- **Andar de lazer no 3D:** sai como contorno neutro, sem status (`utils/espelhoDeVendas3d.ts`).
+- **Cadastro por tipologia no Empreendimento:** `components/empreendimento/TowerEditor.tsx`, com as seções `PlantasPorTipologiaSecao`,
+  `VistasDaTorreSecao`, `DecoradoPorTipologiaSecao` e o bucket público `empreendimento-midia`.
+
+## Regras que valem para todas as fases
+
+- Uma fase por PR. Cada migration tem autorização própria e é aplicada com `db query -f` antes do merge, **nunca**
+  `db push`. O prefixo é conferido na hora contra `main` **e contra os PRs abertos**.
+- **Leitura anônima só por RPC** `SECURITY DEFINER`, com o token validado dentro dela. O `REVOKE` de PUBLIC e o `GRANT` explícito
+  ficam no mesmo arquivo. Nada de tabela lida direto pelo anon (memória: portal lendo tabela devolve `[]` calado).
+- Toda função nova que lê `empreendimento_tipologia_decorado` entra em `__tests__/leitoresDoDecorado.test.ts` e filtra
+  `publicado`.
+- Valor novo em enum (ex.: papel `PANORAMA`): antes de mesclar, procurar quem **estreita** o valor (`=== 'X' ?`), não só quem grava.
+- Uma operação, um lugar: tudo o que se cadastra fica em UMA tela (Empreendimento ou Comercial). O portal e a página
+  pública só leem.
+- Botão desligado sempre diz o motivo. Nada abaixo de tabela. Campo editável `bg-white` + `border-gray-300`, h-9.
+- Pronto = o **caso real** (Garden, pelo link do corretor "geraldo", aberto num celular), não o harness.
+
+## Plano
+
+### E1 — Condição de tabela no Plano de vendas
+
+| Arquivo | O que muda | Como sei que terminou |
+|---|---|---|
+| `supabase/migrations/aplicar_20271204143726_plano_de_vendas_condicao.sql` (novo) | `sales_plans.condicao_tabela jsonb` = `{etapas: [{rotulo, percentual, parcelas, periodicidade: ATO\|MENSAL\|TRIMESTRAL\|SEMESTRAL\|ANUAL\|CHAVES}], observacao}`; NULL = não publica. CHECK por `fn_condicao_de_tabela_valida(jsonb)` (pura, INVOKER, REVOKE de PUBLIC/anon): forma, 1–12 etapas, ATO/CHAVES com 1 parcela e no máximo uma de cada, soma = 100. Conferência embutida com o exemplo do vídeo e 9 casos recusados. O índice e os juros continuam nas colunas que o plano já tem; o "depois das chaves" vai na observação. | Aplicada; `segurancaMigrations` e `migrationsPrefixo` verdes. |
+| `utils/condicaoDeTabela.ts` (novo, puro) | `problemasDaCondicao(condicao, limites)` (forma + soma + entrada ≥ mínima, mensais ≤ prazo, intermediárias ≤ máximo; `keys_pct` NÃO entra: é parâmetro do simulador, não limite), `valoresDaCondicao(condicao, preco)` (em centavos; a última etapa fecha no preço), `textoDaEtapa`, `resumoDaCondicao`, `etapaNova`. | `__tests__/condicaoDeTabela.test.ts` 11/11, com os valores do vídeo ao centavo (182.436,75 · 7 × 24.057,59 · 2 × 70.167,98 · 912.183,77). |
+| `services/salesPlanService.ts` | `SalesPlan.condicao_tabela` e a coluna em `PLAN_COLS`. | `tsc` exit 0. |
+| `components/SalesPlanManager.tsx` | Na lista: "Condição: 13% no ato · 7 mensais · …" ou "Sem condição de tabela". No formulário: seção "Condição de tabela" (`SecaoTitulo`): Publicar/Não publicar, uma linha por etapa (nome, quando, parcelas, %), Incluir/Excluir etapa, soma ao vivo, lista do que falta, observação. Salvar fica desligado com o motivo escrito enquanto houver problema. | `__tests__/components/SalesPlanCondicao.test.tsx` 4/4; `check-ui-standard.sh` sem violação; travas de campo (altura, fundo, rótulo, cinza) verdes. |
+
+Mostrar a condição na ficha passou para a **E2** (02/12/2026, ao implementar): quem a exibe é a página do comprador, pela
+RPC pública; levar ao Portal do Investidor não foi pedido e reescreveria `fn_espelho_de_vendas_das_obras` à toa.
+
+### E2 — Link público do corretor e página `/espelho/<token>` (só leitura)
+
+| Arquivo | O que muda | Como sei que terminou |
+|---|---|---|
+| `components/espelho3d/FichaDaUnidade.tsx` | Com preço e condição no dado da unidade, mostra as etapas em R$ (`valoresDaCondicao` + `textoDaEtapa`) e a observação. | Teste da ficha. |
+| `supabase/migrations/aplicar_<prefixo>_espelho_publico.sql` (novo) | Tabela `espelho_links_publicos` (`token` aleatório de 32 bytes, `broker_id`, `empreendimento_id`, `organization_id`, `ativo`, `criado_em`, `revogado_em`), sem policy para anon. RPCs do corretor (pelo token do portal): `fn_broker_espelho_link_gerar`, `_listar` e `_revogar`. `fn_espelho_publico_get(p_token)` DEFINER para anon devolve: torres, pavimentos e unidades **dos imóveis que o corretor vê**, situação pública (3 valores), preço da tabela ativa, condição do plano ativo, planta, vista, decorado e passeio **publicados**, e o corretor (nome, CRECI, se tem telefone). | Aplicada; token inexistente ou revogado devolve `valid=false`; a nova função entra em `leitoresDoDecorado`; trava de texto: nenhuma chave de comprador nem de negociação. |
+| `App.tsx` | Rota `/espelho/<token>` antes do login, como `/proposta/…`. | Abre sem sessão. |
+| `components/espelhoPublico/EspelhoPublico.tsx` (novo) | Casca do celular: cabeçalho (empreendimento, incorporadora), `Espelho3D` com rodapé "% vendido · N livres", filtro "Só disponíveis" e ficha. Sem WebGL, mostra a lista por andar. | Teste de componente; passeio no harness em 390×844. |
+| `components/broker/EstoqueEm3D.tsx` | "Meu link para o cliente": gerar, copiar, abrir no WhatsApp, QR e revogar. | Teste de componente; link do geraldo gerado e aberto num celular. |
+
+### E3 — "Chamar corretor" (lead do corretor + WhatsApp)
+
+Depende de A1 e A2.
+
+| Arquivo | O que muda | Como sei que terminou |
+|---|---|---|
+| `supabase/migrations/aplicar_<prefixo>_espelho_publico_contato.sql` (novo) | `fn_espelho_publico_contato(p_token, nome, telefone, unidade, consentimento)` DEFINER para anon: valida o token, o consentimento e o telefone, e limita por token e telefone por hora. Insere ou atualiza em `broker_portal_leads` (`origin = 'ESPELHO_PUBLICO'`, `broker_email` do dono do link, `protection_until` conforme A1, interesse = unidade). Devolve só o `wa.me` do corretor. | Aplicada; teste de abuso (limite estourado) e de token revogado. |
+| `components/espelhoPublico/ChamarCorretor.tsx` (novo) | Formulário curto (nome, telefone, consentimento) que grava e depois abre o WhatsApp com a mensagem "Olá, vi a unidade 801 do …". Corretor sem telefone: desligado, com o motivo. | Teste; lead aparece em Leads do geraldo com a proteção. |
+
+### E4 — Sol e entorno no 3D
+
+| Arquivo | O que muda | Como sei que terminou |
+|---|---|---|
+| `supabase/migrations/aplicar_<prefixo>_espelho_entorno.sql` (novo) | `empreendimentos.espelho_entorno jsonb` (vizinhos já resolvidos em prismas, no referencial do desenho, mais o norte e a latitude usados) e `espelho_entorno_em`. As funções do espelho (corretor, investidor e pública) passam a devolver esses dados. | Aplicada; trava de texto das chaves. |
+| `utils/espelhoEntorno.ts` (novo, puro) | Da Planta para o banco: vizinhos por divisa transformados em prismas. Do banco para a cena: luz direcional por `posicaoSolar`. Frase por face ("fachada X na sombra; o sol bate em …"). | Teste com latitude de Campinas e as 3 datas de referência. |
+| `components/blueprint/PainelInsolacao.tsx` | "Enviar entorno ao Espelho 3D", com situação (nunca enviado / em dia / desenho mudou), como o contorno da F1b. Desligado, com o motivo, sem norte ou sem latitude. | Teste; envio do Garden conferido no banco. |
+| `components/espelho3d/Espelho3D.tsx`, `Espelho3DCena.tsx` | Botão "Vizinhos" (massa cinza), estação (21/06, 21/03, 21/12) + régua de hora, e a frase. Sem entorno gravado, o botão fica desligado com o motivo e a luz F7 continua. | Passeio no harness; Garden no celular. |
+
+**Pré-requisito do caso real:** o usuário define o norte e a latitude no estudo do Garden e cadastra os vizinhos na
+gaveta de Insolação. Hoje os dois estão vazios.
+
+### E5 — Imagem com pinos e mapa do lazer
+
+| Arquivo | O que muda | Como sei que terminou |
+|---|---|---|
+| `supabase/migrations/aplicar_<prefixo>_empreendimento_mapas.sql` (novo) | `empreendimento_mapas` (`tipo` LAZER\|TIPOLOGIA, `tipologia_chave`, `imagem_path`) e `empreendimento_mapa_pinos` (`x`, `y` em fração 0–1, `numero`, `rotulo`, `imagem_path`, `ordem`), com RLS por organização. As funções do espelho devolvem os mapas. | Aplicada; trava de texto. |
+| `components/ui/ImagemComPinos.tsx` (novo) | Só leitura: pinos numerados sobre a imagem, toque abre a foto (`VisualizadorDeImagens`). Edição: clique põe o pino, arrastar move, lista ao lado com nome, foto, ordem e excluir. | Teste de componente (pôr, mover, renomear, excluir). |
+| `components/empreendimento/MapaDoLazerSecao.tsx` (novo, no `TowerEditor`) | Sobe a implantação e põe os pinos do lazer. | Garden cadastrado pelo usuário e conferido no banco. |
+| `components/espelho3d/Espelho3D.tsx` | Botão "Lazer" abre o mapa. Sem mapa: desligado, com o motivo. | Teste; celular. |
+
+### E6 — Planta com pinos por cômodo
+
+| Arquivo | O que muda | Como sei que terminou |
+|---|---|---|
+| `components/empreendimento/PlantasPorTipologiaSecao.tsx` | Na planta da tipologia (F5): pôr pinos (mapa `TIPOLOGIA`), cada um ligado a um **ambiente do decorado publicado** (pela legenda) ou a uma foto própria. | Teste; Tipo 3 do Garden com pinos. |
+| `components/espelho3d/FichaDaUnidade.tsx` | "Ver planta" mostra os pinos; o pino abre o ambiente. | Teste; celular. |
+
+### E7 — 360° com giroscópio
+
+| Arquivo | O que muda | Como sei que terminou |
+|---|---|---|
+| `supabase/migrations/aplicar_<prefixo>_decorado_panorama.sql` (novo) | Papel `PANORAMA` no decorado (origem ENVIADA), um por ambiente por tipologia, `publicado` como os outros. As funções que estreitam o papel são revistas (inventário por `pg_proc.prosrc` + grep). | Aplicada; `leitoresDoDecorado` verde; inventário anexado ao PR. |
+| `components/ui/Visualizador360.tsx` (novo, lazy) | Esfera do three por dentro. Arrastar no computador; no celular, `DeviceOrientationEvent` (o iPhone pede permissão num toque: botão "Mover o celular"). Abas por ambiente. | Teste do fallback; conferido em Android e iPhone reais. |
+| `components/empreendimento/DecoradoPorTipologiaSecao.tsx` | Enviar panorama por ambiente (equirretangular 2:1, limite do bucket). | Teste; Garden. |
+
+### E8 — Caso real completo
+
+Link do geraldo para o Garden, aberto num celular real, passando por todos os botões: Vizinhos, Lazer, ficha com
+condição, planta com pinos, decorado, passeio, 360° e Chamar corretor (lead conferido no banco e apagado depois, com
+autorização). Plano marcado [x] e frente fechada.
+
+## Estado
+
+- 02/12/2026: plano escrito e decisões registradas; nenhuma fase iniciada. A1 e A2 abertas, a perguntar antes da E3.
+- 04/12/2026: E1 com o código pronto no PR #910 (usuário: "pode iniciar"). Migration **não aplicada** — pede
+  autorização própria. Falta: aplicar, mesclar e o usuário criar o Plano de vendas do Garden com a condição.
+
+## Riscos conhecidos
+
+- **Dados do Garden faltando:** Plano de vendas (E1), norte, latitude e vizinhos (E4), implantação do lazer (E5),
+  panoramas (E7) e telefone do corretor (E3: só 8 de 41 têm). Cada fase depende do usuário cadastrar.
+- **Escrita anônima (E3)** é o primeiro ponto em que o público grava no banco. Por isso tem limite de frequência,
+  validação no SQL e devolve só o `wa.me`.
+- **Funções do espelho reescritas de novo** (E2, E4, E5) e frentes paralelas mexendo nelas. Gerar a partir da última
+  definição no `origin/main` na hora, nunca da cópia da frente.
+- **Telefone do corretor fica público no link dele** (`wa.me`). É inerente ao "Chamar corretor".

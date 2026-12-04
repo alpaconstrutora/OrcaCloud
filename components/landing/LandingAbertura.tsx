@@ -9,7 +9,7 @@ import { useMovimentoReduzido } from './useMovimentoReduzido';
 function midiaDaAbertura(op: OportunidadeNaVitrine): MidiaDaCapa | null {
     const primeira = op.capa_midias?.[0];
     if (primeira?.url) return primeira;
-    return op.thumbnail_url ? { url: op.thumbnail_url, tipo: 'imagem', segundos: null } : null;
+    return op.thumbnail_url ? { url: op.thumbnail_url, tipo: 'IMAGEM', segundos: null } : null;
 }
 
 /** Tela cheia: o render (ou vídeo) aproximando devagar, com o nome, o tipo e a cidade por cima. */
@@ -24,7 +24,7 @@ const LandingAbertura: React.FC<{ op: OportunidadeNaVitrine }> = ({ op }) => {
 
     return (
         <section aria-label="Abertura" className="relative flex min-h-[100svh] items-end overflow-hidden">
-            {midia && (midia.tipo === 'video' ? (
+            {midia && (midia.tipo === 'VIDEO' ? (
                 <video data-testid="midia-da-abertura" className={classeDaMidia} src={midia.url}
                     autoPlay={!reduz} muted loop playsInline aria-hidden="true" />
             ) : (

@@ -39,7 +39,7 @@ function dados(over: Partial<Ativa> = {}, local: Record<string, unknown> | null 
         estado: 'ativa',
         oportunidade: naVitrine({
             id: 'o1', organization_id: 'g1', title: 'Garden Cambuhy', subtitle: 'S', opportunity_type: 'incorporacao',
-            capa_midias: [{ url: 'https://x/render.jpg', tipo: 'imagem', segundos: null }],
+            capa_midias: [{ url: 'https://x/render.jpg', tipo: 'IMAGEM', segundos: null }],
             local: local as never,
             landing: { frases: ['Idealizamos o morar.', 'Construímos o legado.'] },
         }),
@@ -86,6 +86,13 @@ describe('LandingDaOportunidade', () => {
         expect(abertura.textContent).toContain('Campinas, SP');
         expect(abertura.textContent).toContain('Incorporação');
         expect(screen.getByText('rodapé')).toBeTruthy();
+    });
+
+    it('capa em vídeo abre como vídeo', () => {
+        const d = dados();
+        d.oportunidade = { ...d.oportunidade, capa_midias: [{ url: 'https://x/voo.mp4', tipo: 'VIDEO', segundos: null }] };
+        montar(d);
+        expect(document.querySelector('[data-testid="midia-da-abertura"]')?.tagName).toBe('VIDEO');
     });
 
     it('mostra as frases do gestor', () => {

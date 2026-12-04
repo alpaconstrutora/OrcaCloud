@@ -458,7 +458,8 @@ export const investorPortalService = {
             .select(INTEREST_COLS)
             .single();
         if (error) throw error;
-        const saved = data as OpportunityInterest;
+        // `link_da_landing` é embed muitos-para-um: o PostgREST devolve objeto (o tipo inferido diz array).
+        const saved = data as unknown as OpportunityInterest;
 
         /* A notificação por e-mail NÃO é mais disparada daqui. Quem dispara é a
            trigger `trg_notify_opportunity_interest` no INSERT em
@@ -529,7 +530,7 @@ export const investorPortalService = {
 
         const { data, error } = await query;
         if (error) throw error;
-        return (data ?? []) as OpportunityInterest[];
+        return (data ?? []) as unknown as OpportunityInterest[];
     },
 
     /** "Tornar sócio" (Fase 4): o interesse passa a apontar para o investidor que virou sócio da SPE. */

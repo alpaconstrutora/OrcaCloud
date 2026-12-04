@@ -444,6 +444,12 @@ const NOME_DE_CORRER = /correr|sliding|desliz/i;
 const NOME_DE_EMBUTIDA = /embut|bolso|pocket|correr interna/i;
 const NOME_DE_DESLIZAR = /desliz|aparente|celeiro|barn/i;
 const NOME_DE_DUAS_FOLHAS = /2 folhas|duas folhas|dupla/i;
+/**
+ * O nome declara porta DE CORRER: "correr/deslizar" escrito, ou o nome de bolso (embutida/pocket) JUNTO com
+ * porta — o bloco "PORTA EMBUTIDA" na camada PORTAS virava porta de abrir (03/12/2026). ⚠️ Bolso sozinho não
+ * basta: "LUMINÁRIA EMBUTIDA", "ARMÁRIO EMBUTIDO" não são porta.
+ */
+const nomeDeCorrer = (nome: string) => NOME_DE_CORRER.test(nome) || (BLOCO_DE_PORTA.test(nome) && NOME_DE_EMBUTIDA.test(nome));
 /** O vão acima disto, sem nome que diga o modelo, é de duas folhas; até ele, de deslizar (decisão do usuário). */
 export const CORRER_DUAS_FOLHAS_ACIMA_DE_MM = 1200;
 
@@ -872,12 +878,12 @@ export function aberturasDoDxf(
       if (NOME_QUE_NAO_E_ESQUADRIA.test(s.bloco)) return null;
       // "Correr" é o nome mais ESPECÍFICO, no bloco ou na camada: o usuário moveu os blocos "PORTA - P1"
       // para a camada "PORTA DE CORRER" justamente para dizer que são de correr (02/12/2026).
-      if (NOME_DE_CORRER.test(s.bloco) || NOME_DE_CORRER.test(s.camada)) return 'correr';
+      if (nomeDeCorrer(s.bloco) || nomeDeCorrer(s.camada)) return 'correr';
       if (BLOCO_DE_PORTA.test(s.bloco)) return 'porta';
     }
-    if (NOME_DE_CORRER.test(s.camada)) return 'correr';
+    if (nomeDeCorrer(s.camada)) return 'correr';
     if (!papeis) return 'janela';
-    if (camadaDeJanela(s.camada)) return NOME_DE_CORRER.test(s.camada) ? 'correr' : 'janela';
+    if (camadaDeJanela(s.camada)) return nomeDeCorrer(s.camada) ? 'correr' : 'janela';
     if (camadaDePorta(s.camada)) return 'correr';
     return null;
   };
@@ -1069,7 +1075,7 @@ export function aberturasDoDxf(
         // Ou a folha corre AO LONGO do vão, cobrindo parte dele — não um tracinho de tampa de 10 cm.
         const aoLongo = asDuasNaFaixa && Math.abs(s.ux * v.ux + s.uy * v.uy) >= 0.99985 && Math.abs(lb.t - la.t) >= 0.3 * v.larguraMm;
         const daPorta = aoLongo || naPontaDoVao(la) || naPontaDoVao(lb);
-        if (s.bloco && (BLOCO_DE_PORTA.test(s.bloco) || NOME_DE_CORRER.test(s.bloco)) && tipo !== 'janela' && daPorta) {
+        if (s.bloco && (BLOCO_DE_PORTA.test(s.bloco) || nomeDeCorrer(s.bloco)) && tipo !== 'janela' && daPorta) {
           nomes.add(tipo);
           // O MODELO (0.110.0) sai só de traço DESTE vão: o bloco da porta ao lado que encosta na ponta não conta.
           if (tipo === 'correr') nomesDeCorrer.push({ camada: s.camada, bloco: s.bloco });
@@ -1079,7 +1085,7 @@ export function aberturasDoDxf(
         if (s.bloco && BLOCO_DE_JANELA.test(s.bloco) && tipo === 'janela' && asDuasNaFaixa && Math.abs(s.ux * v.ux + s.uy * v.uy) >= 0.99985) {
           janelaPeloNome.push([Math.max(0, Math.min(la.t, lb.t)), Math.min(v.larguraMm, Math.max(la.t, lb.t))]);
         }
-        if (NOME_DE_CORRER.test(s.camada) || (s.bloco && NOME_DE_CORRER.test(s.bloco))) correrEscrito = true;
+        if (nomeDeCorrer(s.camada) || (s.bloco && nomeDeCorrer(s.bloco))) correrEscrito = true;
         if (!asDuasNaFaixa) continue;
         if (Math.abs(s.ux * v.ux + s.uy * v.uy) < 0.99985) continue; // ±1°
         const t0 = Math.max(0, Math.min(la.t, lb.t));
@@ -1390,7 +1396,7 @@ export function aberturasDoDxf(
     tracos: tracos.flatMap((s) => {
       const esq = esquadriaDoTraco(s);
       if (!esq) return [];
-      const peloNome = !!s.bloco && (BLOCO_DE_PORTA.test(s.bloco) || BLOCO_DE_JANELA.test(s.bloco) || NOME_DE_CORRER.test(s.bloco));
+      const peloNome = !!s.bloco && (BLOCO_DE_PORTA.test(s.bloco) || BLOCO_DE_JANELA.test(s.bloco) || nomeDeCorrer(s.bloco));
       return [{ ...s, esq, peloNome }];
     }),
     janela,

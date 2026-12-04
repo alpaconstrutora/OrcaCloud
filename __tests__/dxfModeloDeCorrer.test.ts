@@ -60,6 +60,18 @@ describe('o modelo na importação, ponta a ponta', () => {
   it('⚠️ "PORTAS INTERNAS" é porta de dentro de casa, não bolso: decide a largura', () => {
     expect(modelo('PORTAS INTERNAS', 900)).toEqual(['deslizar']);
   });
+
+  it('bloco "PORTA EMBUTIDA" / "POCKET DOOR" numa camada PORTAS é porta de correr embutida, não de abrir', () => {
+    // Pedido de 03/12/2026: o nome de bolso, quando também diz porta, declara porta de correr.
+    expect(modelo('PORTAS', 800, 'PORTA EMBUTIDA')).toEqual(['embutida']);
+    expect(modelo('PORTAS', 800, 'POCKET DOOR 80')).toEqual(['embutida']);
+    expect(modelo('PORTAS', 800, 'PORTA BOLSO')).toEqual(['embutida']);
+  });
+
+  it('⚠️ "embutida" sem porta no nome não vira porta (luminária, armário embutido)', () => {
+    expect(modelo('ILUMINACAO', 800, 'LUMINARIA EMBUTIDA')).toEqual([]);
+    expect(modelo('MARCENARIA', 800, 'ARMARIO EMBUTIDO')).toEqual([]);
+  });
 });
 
 describe('o modelo não vaza do vizinho (revisão de 03/12/2026)', () => {

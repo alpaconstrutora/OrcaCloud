@@ -84,6 +84,70 @@ export interface InspecaoAprovada {
   executores_treinados: number;
 }
 
+// ─── Fase 3a: material controlado no recebimento (FVM) ──────────────────────
+
+/**
+ * Lote conferido com ficha de material (`purchase_receipt_item_quality`, sem `sem_ficha`) no formato
+ * de CONTAGEM da RPC `quality_recebimentos_conferidos_do_sgq` (migration aplicar_20271204910000):
+ * sem nome, sem id de pedido nem de recibo.
+ */
+export interface RecebimentoConferido {
+  controlled_item_id: string;
+  /** `purchase_receipts.received_at`. */
+  conferido_em: string;
+  /** Pedido de obra com `projects.settings->>'obraStatus' = 'Em andamento'`. */
+  obra_em_andamento: boolean;
+  /** Ficha aprovada, ou retido aceito com restrição. Devolvido e retido pendente = false. */
+  aceito: boolean;
+}
+
+/**
+ * Marca de material controlado num recebimento anterior (linha de `purchase_receipt_item_quality`
+ * com o código/descrição do item do recibo) — base da sugestão "marcar?" (`sugerirMaterial`).
+ */
+export interface MarcaAnterior {
+  code: string | null;
+  description: string | null;
+  controlledItemId: string;
+  /** Quando foi marcada (`created_at`) — a mais recente vence. */
+  em: string | null;
+}
+
+/** Decisão do material retido (`quality_decidir_retido`): "Devolver" ou "Aceitar com restrição". */
+export type DestinoDaDecisao = 'devolvido' | 'aceito_restricao';
+
+export type OrigemDaNc = 'OE' | 'RECEBIMENTO';
+
+/**
+ * NC da aba "Não conformidades" da Qualidade — uma linha da RPC `quality_ncs_do_sgq` (NC de OE e de
+ * recebimento das organizações cujo SGQ atual é o pedido). NC de OE: `work_order_id`, sem
+ * fornecedor/pedido/destino. NC de recebimento: `receipt_quality_id`, com fornecedor, pedido e o
+ * destino do lote (`retido` = aguardando decisão).
+ */
+export interface NcDaQualidade {
+  id: string;
+  origem: OrigemDaNc;
+  work_order_id: string | null;
+  receipt_quality_id: string | null;
+  organization_id: string | null;
+  organizacao: string | null;
+  controlled_item_id: string | null;
+  item_nome: string | null;
+  item_tipo: TipoItemControlado | null;
+  fornecedor: string | null;
+  obra: string | null;
+  pedido_numero: string | null;
+  description: string;
+  severity: string | null;
+  status: string;
+  eficacia: string | null;
+  created_at: string;
+  closed_at: string | null;
+  destino: 'devolvido' | 'retido' | 'aceito_restricao' | null;
+  quantidade_reprovada: number | null;
+  restricao: string | null;
+}
+
 export interface MetaDoNivel {
   comProcedimento: number;
   aplicadosComRegistro: number;

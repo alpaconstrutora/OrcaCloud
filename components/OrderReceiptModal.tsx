@@ -2,7 +2,7 @@ import React from 'react';
 import { AlertCircle, CheckCircle2, Loader2 } from 'lucide-react';
 import { PurchaseOrder } from '../types';
 import { Modal, ModalHeader, ModalBody } from './ui/modal';
-import { criarFonteRecebimento, type PedidoAberto, type ResultadoDaConferencia } from '../services/recebimentoFonte';
+import { anterioresDoPedido, criarFonteRecebimento, type PedidoAberto, type ResultadoDaConferencia } from '../services/recebimentoFonte';
 import { motivoParaNaoReceber, podeReceber, saldoPorItem } from '../lib/recebimento';
 import ConferenciaForm from './suprimentos/recebimento/ConferenciaForm';
 
@@ -38,12 +38,8 @@ const OrderReceiptModal: React.FC<OrderReceiptModalProps> = ({ order, onClose, o
         return () => { cancelado = true; };
     }, [fonte, order.id]);
 
-    const saldo = React.useMemo(() => (pedido
-        ? saldoPorItem(pedido.itens, pedido.conferencias.map(c => ({
-            status: c.status,
-            itens: c.itens.map(i => ({ indice: i.indice, code: i.code, quantidadeRecebida: Number(i.recebida) })),
-        })))
-        : []), [pedido]);
+    // Com os lotes da FVM: o devolvido volta ao saldo; o retido sem decisão não.
+    const saldo = React.useMemo(() => (pedido ? saldoPorItem(pedido.itens, anterioresDoPedido(pedido)) : []), [pedido]);
 
     const motivo = pedido ? motivoParaNaoReceber(pedido.status, pedido.fob) : null;
 

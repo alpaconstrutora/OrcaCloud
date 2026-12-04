@@ -1,11 +1,16 @@
 import { supabase } from '../lib/supabase';
 import type {
+  DestinoDaDecisao,
   ExecutorDaInspecao,
   InspecaoAprovada,
   ItemControlado,
+  MarcaAnterior,
+  NcDaQualidade,
   NivelSiac,
   ProcedimentoResumo,
+  RecebimentoConferido,
   RegistroTreinamento,
+  TipoItemControlado,
 } from '../types/qualidadeSiac';
 import { ANEXO4_SERVICOS, SUGESTAO_MATERIAIS } from '../utils/qualidadeSiac';
 
@@ -35,6 +40,19 @@ function listaDe<T>(v: T | T[] | null | undefined): T[] {
   if (Array.isArray(v)) return v;
   return v ? [v] : [];
 }
+
+type ErroRpc = { message: string; code?: string } | null;
+
+/**
+ * A PRÓPRIA RPC `nome` não existe no banco (app publicado antes da migration): PGRST202 (cache do
+ * PostgREST), ou 42883 citando o nome dela. Um 42883 de função chamada por DENTRO dela que sumiu
+ * não é "RPC ausente" — sobe, nunca vira lista menor calada (padrão da #775).
+ */
+function rpcAusente(error: NonNullable<ErroRpc>, nome: string): boolean {
+  return error.code === 'PGRST202' || (error.code === '42883' && (error.message ?? '').includes(nome));
+}
+
+const numeroOuNulo = (v: unknown): number | null => (v === null || v === undefined || v === '' ? null : Number(v));
 
 const COLUNAS_ITEM =
   'id, organization_id, tipo, nome, etapa, origem, anexo4_numero, chave_padrao, substitui_item_id, situacao, justificativa, procedure_document_id, training_course_id, checklist_template_id, ordem, codigos:quality_controlled_item_codes(item_code)';
@@ -423,11 +441,9 @@ export const qualidadeSiacService = {
       error: { message: string; code?: string } | null;
     };
     if (error) {
-      // Só "a PRÓPRIA RPC não existe": PGRST202 (cache do PostgREST), ou 42883 citando o nome dela.
-      // Um 42883 de função chamada por DENTRO dela que sumiu sobe — não vira contagem menor calada.
-      const rpcAusente = error.code === 'PGRST202'
-        || (error.code === '42883' && (error.message ?? '').includes('quality_inspecoes_aprovadas_do_sgq'));
-      if (rpcAusente) return qualidadeSiacService._inspecoesAprovadasPelaRls(sgqOrgId);
+      // Só "a PRÓPRIA RPC não existe" (rpcAusente): um 42883 de função chamada por DENTRO dela que
+      // sumiu sobe — não vira contagem menor calada.
+      if (rpcAusente(error, 'quality_inspecoes_aprovadas_do_sgq')) return qualidadeSiacService._inspecoesAprovadasPelaRls(sgqOrgId);
       throw new Error(error.message);
     }
     return (data ?? []).map((r) => ({
@@ -481,6 +497,142 @@ export const qualidadeSiacService = {
       });
     }
     return lista;
+  },
+
+  // ─── Fase 3a: material controlado no recebimento (FVM) ─────────────────────
+
+  /**
+   * Marcas de material controlado nos recebimentos anteriores da organização DO PEDIDO (não do topo:
+   * a sugestão é do pedido que se confere) — código e descrição do item do recibo + o material, mais
+   * recentes primeiro. Base de `sugerirMaterial` (utils/qualidadeSiac). Leitura pela RLS de
+   * `purchase_receipt_item_quality` (membro da org do pedido; o fornecedor não lê) — não há RPC.
+   */
+  async sugestoesDeRecebimentos(orgDoPedido: string): Promise<MarcaAnterior[]> {
+    type Item = { order_item_code: string | null; description: string | null };
+    const data = ok(
+      await supabase
+        .from('purchase_receipt_item_quality')
+        .select('controlled_item_id, created_at, purchase_receipt_items!inner(order_item_code, description)')
+        .eq('organization_id', orgDoPedido)
+        .order('created_at', { ascending: false })
+        .limit(1000) as unknown as {
+        data: Array<{ controlled_item_id: string; created_at: string | null; purchase_receipt_items: Item | Item[] | null }> | null;
+        error: ErroSupabase;
+      },
+    );
+    const marcas: MarcaAnterior[] = [];
+    for (const q of data ?? []) {
+      const it = umOuNulo(q.purchase_receipt_items);
+      if (!it) continue;
+      marcas.push({ code: it.order_item_code ?? null, description: it.description ?? null, controlledItemId: q.controlled_item_id, em: q.created_at ?? null });
+    }
+    return marcas;
+  },
+
+  /**
+   * Lotes conferidos com ficha de material do SGQ `sgqOrgId` (da própria e das organizações que
+   * apontam para ele HOJE) — só o que se conta (material, data, obra em andamento, aceito). RPC
+   * `quality_recebimentos_conferidos_do_sgq` (DEFINER, migration aplicar_20271204910000); não membro
+   * → 42501 (sobe). RPC ausente (PGRST202/42883 citando ela): nenhum lote — sem a 910000 nada grava
+   * `purchase_receipt_item_quality` (só o núcleo dela), então a lista vazia é a verdade, não um corte.
+   */
+  async recebimentosConferidos(sgqOrgId: string): Promise<RecebimentoConferido[]> {
+    const nome = 'quality_recebimentos_conferidos_do_sgq';
+    const { data, error } = await supabase.rpc(nome, { p_sgq: sgqOrgId }) as {
+      data: Array<{ controlled_item_id: string; conferido_em: string; obra_em_andamento: boolean | null; aceito: boolean | null }> | null;
+      error: ErroRpc;
+    };
+    if (error) {
+      if (rpcAusente(error, nome)) return [];
+      throw new Error(error.message);
+    }
+    return (data ?? []).map((r) => ({
+      controlled_item_id: r.controlled_item_id,
+      conferido_em: r.conferido_em,
+      obra_em_andamento: r.obra_em_andamento === true,
+      aceito: r.aceito === true,
+    }));
+  },
+
+  /**
+   * NC de OE e de recebimento das organizações cujo SGQ atual é `sgqOrgId` — a aba "Não
+   * conformidades". RPC `quality_ncs_do_sgq` (DEFINER: a obra vem dela — o cliente não lê `projects`
+   * de outra org); não membro → 42501 (sobe). RPC ausente (PGRST202/42883 citando ela): as NC das
+   * OEs pela RLS de quem olha (`_ncsDaQualidadePelaRls`) — sem a 910000 não existe NC de recebimento.
+   */
+  async ncsDaQualidade(sgqOrgId: string): Promise<NcDaQualidade[]> {
+    const nome = 'quality_ncs_do_sgq';
+    const { data, error } = await supabase.rpc(nome, { p_sgq: sgqOrgId }) as {
+      data: Array<Omit<NcDaQualidade, 'quantidade_reprovada'> & { quantidade_reprovada: number | string | null }> | null;
+      error: ErroRpc;
+    };
+    if (error) {
+      if (rpcAusente(error, nome)) return qualidadeSiacService._ncsDaQualidadePelaRls(sgqOrgId);
+      throw new Error(error.message);
+    }
+    return (data ?? []).map((r) => ({ ...r, quantidade_reprovada: numeroOuNulo(r.quantidade_reprovada) }));
+  },
+
+  /**
+   * Leitura antiga, pela RLS de quem olha — só para o banco sem a RPC da 910000: NC das OEs das
+   * organizações que apontam para o SGQ (as que a RLS de `quality_settings` mostra) e do próprio.
+   * Mesmo formato da RPC; organização sem nome (a RPC é quem lê o nome).
+   */
+  async _ncsDaQualidadePelaRls(sgqOrgId: string): Promise<NcDaQualidade[]> {
+    const apontam = ok(
+      await supabase.from('quality_settings').select('organization_id').eq('sgq_organization_id', sgqOrgId) as unknown as {
+        data: Array<{ organization_id: string }> | null;
+        error: ErroSupabase;
+      },
+    );
+    const orgs = [...new Set([sgqOrgId, ...(apontam ?? []).map((a) => a.organization_id)])];
+    type Obra = { name: string | null };
+    type OE = { org_id: string | null; project: Obra | Obra[] | null };
+    type Item = { nome: string | null; tipo: TipoItemControlado | null };
+    const data = ok(
+      await supabase
+        .from('non_conformances')
+        .select('id, work_order_id, controlled_item_id, description, severity, status, eficacia, created_at, closed_at, '
+          + 'work_order:work_orders!inner(org_id, project:projects(name)), item:quality_controlled_items(nome, tipo)')
+        .in('work_order.org_id', orgs)
+        .order('created_at', { ascending: false }) as unknown as {
+        data: Array<{
+          id: string; work_order_id: string; controlled_item_id: string | null; description: string;
+          severity: string | null; status: string; eficacia: string | null; created_at: string; closed_at: string | null;
+          work_order: OE | OE[] | null; item: Item | Item[] | null;
+        }> | null;
+        error: ErroSupabase;
+      },
+    );
+    return (data ?? []).map((nc) => {
+      const oe = umOuNulo(nc.work_order);
+      const item = umOuNulo(nc.item);
+      return {
+        id: nc.id, origem: 'OE', work_order_id: nc.work_order_id, receipt_quality_id: null,
+        organization_id: oe?.org_id ?? null, organizacao: null,
+        controlled_item_id: nc.controlled_item_id, item_nome: item?.nome ?? null, item_tipo: item?.tipo ?? null,
+        fornecedor: null, obra: umOuNulo(oe?.project)?.name ?? null, pedido_numero: null,
+        description: nc.description, severity: nc.severity, status: nc.status, eficacia: nc.eficacia,
+        created_at: nc.created_at, closed_at: nc.closed_at, destino: null, quantidade_reprovada: null, restricao: null,
+      };
+    });
+  },
+
+  /**
+   * Decide o material retido no recebimento — "Devolver" (`devolvido`) ou "Aceitar com restrição"
+   * (`aceito_restricao`, restrição obrigatória), uma vez. RPC `quality_decidir_retido` (RETURNS void):
+   * `canReleaseQualitySystem` na org DONA do material (42501), já decidido (22023), restrição vazia
+   * (23514) — tudo sobe como Error. A decisão pode fechar o pedido como Recebido: quem chama relê o
+   * status do pedido e aplica os efeitos (services/pedidoStatusEfeitos.ts). Sem fallback: é escrita.
+   */
+  async decidirRetido(qualityId: string, destino: DestinoDaDecisao, restricao?: string | null): Promise<void> {
+    ok(
+      await supabase.rpc('quality_decidir_retido', {
+        p_quality_id: qualityId,
+        p_destino: destino,
+        p_restricao: restricao?.trim() || null,
+      }) as unknown as { data: null; error: ErroSupabase },
+    );
   },
 
   /** A RPC confere a org, normaliza o CPF e recusa lista final de pessoas vazia (22023). */

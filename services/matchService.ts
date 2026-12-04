@@ -2,6 +2,7 @@ import { supabase } from '../lib/supabase';
 import type { PurchaseOrderItem } from '../types/supplyChain';
 import { unitarioEfetivoDoItem, valorEfetivoDoItem } from '../utils/pedidoItemValor';
 import { recebidoPorItem } from '../utils/recebidoPorItem';
+import type { LoteQueConta } from '../lib/recebimento';
 
 // ── Tipos do 3-Way Match ──────────────────────────────────────────────────────
 
@@ -89,10 +90,13 @@ export const matchService = {
       .eq('id', order.supplier_id)
       .maybeSingle<{ name: string }>();
 
-    // 2. Recebimentos
+    // 2. Recebimentos — com os lotes da FVM de cada item (Qualidade SiAC fase 3a): o devolvido e
+    // o retido sem decisão não contam como recebidos (utils/recebidoPorItem → quantidadeQueConta).
+    // A RLS de `purchase_receipt_item_quality` é de membro da org do pedido; quem não a lê recebe
+    // a lista de lotes vazia (= a quantidade recebida inteira, como antes).
     const { data: receipts } = await supabase
       .from('purchase_receipts')
-      .select('id, status, purchase_receipt_items(order_item_code, description, unit, quantity_received)')
+      .select('id, status, purchase_receipt_items(order_item_code, description, unit, quantity_received, purchase_receipt_item_quality(destino, quantidade_reprovada))')
       .eq('order_id', orderId);
 
     // 3. NF-es vinculadas a este pedido
@@ -107,13 +111,20 @@ export const matchService = {
     // Por código E, sem código, por descrição + unidade (utils/recebidoPorItem).
     // Só por código, todo item avulso (code '') caía na mesma chave e cada
     // linha mostrava a soma do pedido inteiro — PCO-011-017-0002, 19/10/2026.
-    type LinhaRecebida = { order_item_code: string | null; description: string | null; unit: string | null; quantity_received: number };
+    type LoteRecebido = { destino: LoteQueConta['destino'] | null; quantidade_reprovada: number | string | null };
+    type LinhaRecebida = {
+      order_item_code: string | null; description: string | null; unit: string | null; quantity_received: number;
+      purchase_receipt_item_quality?: LoteRecebido[] | null;
+    };
     const recebidos = (receipts ?? []).flatMap(r =>
       ((r.purchase_receipt_items as LinhaRecebida[] | null) ?? []).map(i => ({
         code: i.order_item_code,
         description: i.description,
         unit: i.unit,
         quantityReceived: Number(i.quantity_received),
+        lotes: (i.purchase_receipt_item_quality ?? []).map(q => ({
+          destino: q.destino, quantidadeReprovada: Number(q.quantidade_reprovada) || 0,
+        })),
       })),
     );
     const recebidoDoItem = recebidoPorItem(orderItems, recebidos);

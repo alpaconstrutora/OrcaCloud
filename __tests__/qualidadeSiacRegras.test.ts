@@ -13,8 +13,12 @@ import {
   sugerirServico,
   contarAplicados,
   hojeLocal,
+  sugerirMaterial,
+  contarMateriais,
 } from '../utils/qualidadeSiac';
-import type { InspecaoAprovada, ItemControlado, ProcedimentoResumo, RegistroTreinamento } from '../types/qualidadeSiac';
+import type {
+  InspecaoAprovada, ItemControlado, MarcaAnterior, ProcedimentoResumo, RecebimentoConferido, RegistroTreinamento,
+} from '../types/qualidadeSiac';
 
 describe('listas fixas do Anexo 4', () => {
   it('traz os 27 serviços, numerados de 1 a 27 sem buraco', () => {
@@ -273,3 +277,77 @@ describe('contarAplicados — inspeção aprovada com TODOS os executores treina
     expect(r.porItem).toEqual({ forma: { treinados: 0, executores: 0 } });
   });
 });
+
+// ─── Fase 3a: material controlado no pedido/recebimento e no painel ──────────
+
+describe('sugerirMaterial — pelo código do material, depois pelos recebimentos anteriores (código, descrição)', () => {
+  const cimento = item('cimento', ['C-50', '88309'], { tipo: 'MATERIAL', nome: 'Cimento Portland' });
+  const areia = item('areia', [], { tipo: 'MATERIAL', nome: 'Areia' });
+  const tinta = item('tinta', ['T1'], { tipo: 'MATERIAL', situacao: 'ARQUIVADO' });
+  const forma = item('forma', ['C-50']);   // serviço com o mesmo código: nunca sugerido como material
+  const materiais = [forma, cimento, areia, tinta];
+  const marca = (code: string | null, description: string | null, controlledItemId: string, em: string): MarcaAnterior =>
+    ({ code, description, controlledItemId, em });
+
+  it('pelo código do material (aparado); serviço com o mesmo código não conta', () => {
+    expect(sugerirMaterial({ code: ' C-50 ', description: 'qualquer' }, materiais, [])?.id).toBe('cimento');
+    expect(sugerirMaterial({ code: '88309' }, materiais, [])?.id).toBe('cimento');
+  });
+
+  it('pelo mesmo código já marcado num recebimento anterior', () => {
+    const anteriores = [marca('X9', 'Areia lavada', 'areia', '2026-11-30T10:00:00Z')];
+    expect(sugerirMaterial({ code: 'X9', description: 'outra coisa' }, materiais, anteriores)?.id).toBe('areia');
+  });
+
+  it('pela mesma descrição já marcada (caixa e espaços normalizados), a marca mais recente', () => {
+    const anteriores = [
+      marca('', 'Areia  média', 'cimento', '2026-11-01T10:00:00Z'),
+      marca(null, 'areia média', 'areia', '2026-11-20T10:00:00Z'),
+    ];
+    expect(sugerirMaterial({ code: '', description: ' AREIA MÉDIA ' }, materiais, anteriores)?.id).toBe('areia');
+  });
+
+  it('o código do material vem antes do recebimento anterior', () => {
+    const anteriores = [marca('C-50', 'Cimento', 'areia', '2026-11-30T10:00:00Z')];
+    expect(sugerirMaterial({ code: 'C-50' }, materiais, anteriores)?.id).toBe('cimento');
+  });
+
+  it('material arquivado ou fora da lista não é sugerido; sem código nem descrição → null', () => {
+    expect(sugerirMaterial({ code: 'T1' }, materiais, [])).toBeNull();
+    expect(sugerirMaterial({ code: 'Z', description: 'Prego' }, materiais,
+      [marca('Z', 'Prego', 'outro-sgq', '2026-11-30T10:00:00Z'), marca(null, 'Prego', 'tinta', '2026-11-29T10:00:00Z')])).toBeNull();
+    expect(sugerirMaterial({ code: '', description: '' }, materiais, [marca('', '', 'areia', '2026-11-30T10:00:00Z')])).toBeNull();
+    expect(sugerirMaterial({}, materiais, [])).toBeNull();
+  });
+
+  it('aceita a lista do recebimento_abrir (materiais_do_sgq: ativo/codigos, sem tipo)', () => {
+    const doSgq = [
+      { id: 'm1', nome: 'Brita', ativo: true, tem_ficha: false, codigos: ['B1'], ficha: null },
+      { id: 'm2', nome: 'Cal', ativo: false, tem_ficha: false, codigos: ['K1'], ficha: null },
+    ];
+    expect(sugerirMaterial({ code: 'B1' }, doSgq, [])?.nome).toBe('Brita');
+    expect(sugerirMaterial({ code: 'K1' }, doSgq, [])).toBeNull();
+  });
+});
+
+describe('contarMateriais — recebimento com ficha aceito (aprovado ou aceito com restrição)', () => {
+  const conf = (controlled_item_id: string, aceito: boolean, obra_em_andamento: boolean): RecebimentoConferido =>
+    ({ controlled_item_id, conferido_em: '2026-12-01T10:00:00Z', obra_em_andamento, aceito });
+  const itens = [item('cimento', [], { tipo: 'MATERIAL' }), item('areia', [], { tipo: 'MATERIAL' }), item('brita', [], { tipo: 'MATERIAL' })];
+
+  it('conta materiais distintos; em obra só com o MESMO recebimento aceito e em andamento', () => {
+    const r = contarMateriais([
+      conf('cimento', true, true),
+      conf('cimento', true, false),
+      conf('areia', true, false),
+      conf('brita', false, true),          // reprovado (devolvido/retido) não conta
+    ], itens);
+    expect(r).toEqual({ aplicados: 2, emObra: 1 });
+  });
+
+  it('material fora da lista (sem procedimento que conta, de outro SGQ) não conta; vazio = 0', () => {
+    expect(contarMateriais([conf('outro', true, true)], itens)).toEqual({ aplicados: 0, emObra: 0 });
+    expect(contarMateriais([], itens)).toEqual({ aplicados: 0, emObra: 0 });
+  });
+});
+

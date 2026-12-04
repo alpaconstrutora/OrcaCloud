@@ -20,7 +20,8 @@ vi.mock('../lib/supabase', () => ({
 }));
 vi.mock('../utils/comprimirFoto', () => ({ comprimirFoto: async (f: File) => f }));
 
-import { criarFonteRecebimento, fraseDoFinanceiro, ErroDoRecebimento } from '../services/recebimentoFonte';
+import { criarFonteRecebimento, fraseDoFinanceiro, ErroDoRecebimento, anterioresDoPedido, type PedidoAberto } from '../services/recebimentoFonte';
+import { saldoPorItem, type QualidadeDoLote } from '../lib/recebimento';
 
 const TOKEN = 'abcDEF_123-xyzxyzxyzxyzxyzxyzxyzxyzxyzxyz';
 const ok = (data: unknown) => ({ data, error: null });
@@ -86,6 +87,27 @@ describe('gravação pela Edge pedido-recebimento', () => {
         expect(r.status).toBe('Recebido');
     });
 
+    it('FVM: leva a nota do recibo e os lotes (itens[].qualidade) no corpo, como a Edge lê', async () => {
+        m.invoke.mockResolvedValue(ok({ receiptId: 'r1', status: 'Parcial', statusPedido: 'Entregue', versao: 4, jaExistia: false, financeiro: null }));
+        const lote: QualidadeDoLote = {
+            controlledItemId: 'mat-cimento', lote: 'L-778', semLote: false, validade: '2027-03-01', quantidade: 200,
+            fichaResultado: 'reprovado', quantidadeReprovada: 20, destino: 'devolvido', problema: 'Sacos rasgados',
+            respostas: [{ checklistItemId: 'ci1', responseStatus: 'nao_conforme', notes: 'rasgado' }],
+        };
+        const itensFvm = [{ indice: 0, recebida: 200, restoDepois: true, qualidade: [lote] }];
+        const nota = { notaFiscal: '000123456', semNota: false, semNotaJustificativa: null };
+        await criarFonteRecebimento({ orgId: null }).receber({ orderId: 'po1', receiptId: 'r1', versao: 3, itens: itensFvm, notas: null, foto: null, nota });
+        expect(m.invoke).toHaveBeenCalledWith('pedido-recebimento', {
+            body: { acao: 'receber', orderId: 'po1', receiptId: 'r1', versao: 3, itens: itensFvm, notas: null, foto: null, nota },
+        });
+    });
+
+    it('FVM: sem nota (null) não manda a chave — a Edge antiga e o pedido sem material seguem iguais', async () => {
+        m.invoke.mockResolvedValue(ok({ receiptId: 'r1', status: 'Recebido', statusPedido: 'Recebido', versao: 4, jaExistia: false, financeiro: null }));
+        await criarFonteRecebimento({ orgId: null }).receber({ orderId: 'po1', receiptId: 'r1', versao: 3, itens, notas: null, foto: null, nota: null });
+        expect(Object.keys(m.invoke.mock.calls[0][1].body)).not.toContain('nota');
+    });
+
     it('link, com foto: sobe por URL assinada no bucket receipts e manda o path; token no corpo', async () => {
         m.invoke
             .mockResolvedValueOnce(ok({ path: 'po1/receipt_r1.jpg', token: 'tk-envio' }))
@@ -138,3 +160,47 @@ it('fraseDoFinanceiro', () => {
     expect(fraseDoFinanceiro({ falhou: 'boom' })).toMatch(/não foram geradas agora/);
     expect(fraseDoFinanceiro({ pulou: 'status', motivo: 'x' })).toBeNull();
 });
+
+describe('anterioresDoPedido — as conferências gravadas no formato do saldo (com os lotes)', () => {
+    const pedido = (conferencias: PedidoAberto['conferencias']): PedidoAberto => ({
+        id: 'po1', numero: 'PC-001', org_id: 'o1', org_nome: 'Alpa', obra: 'Garden', fornecedor: 'Casa do Cimento',
+        status: 'Entregue', fob: false, previsao: null, versao: 5, notas_recebimento: null, data_retirada: null, retirado_por: null,
+        itens: [
+            { indice: 0, code: 'C1', description: 'Cimento', unit: 'sc', quantity: 200, controlledItemId: 'mat-cimento' },
+            { indice: 1, code: 'P1', description: 'Prego', unit: 'kg', quantity: 10 },
+        ],
+        colaboradores: [], conferencias, divergencias: [], documentos: [],
+    });
+    const lote = (destino: string | null, reprovada: number) => ({
+        id: `q-${destino}`, controlled_item_id: 'mat-cimento', material: 'Cimento Portland', lote: 'L-1', sem_lote: false,
+        validade: null, quantidade: 100, ficha_resultado: destino ? 'reprovado' : 'aprovado', quantidade_reprovada: reprovada,
+        destino, problema: destino ? 'rasgado' : null, restricao: null, decidido_em: null,
+    });
+    const conferencia = (itens: PedidoAberto['conferencias'][number]['itens']) => ({
+        id: 'r1', status: 'Parcial', recebido_em: '2026-12-04T10:00:00Z', notas: null, foto: null, origem: 'APP' as const,
+        recebido_por: 'Ana', nota_fiscal: '123', sem_nota: false, sem_nota_justificativa: null, itens,
+    });
+
+    it('converte os lotes (snake_case do banco) e o devolvido volta ao saldo; retido pendente não', () => {
+        const p = pedido([conferencia([
+            { indice: 0, code: 'C1', description: 'Cimento', unit: 'sc', pedida: 200, recebida: 200, problema: null, obs: null,
+              lotes: [lote('devolvido', 20), lote('retido', 10)] },
+            { indice: 1, code: 'P1', description: 'Prego', unit: 'kg', pedida: 10, recebida: 10, problema: null, obs: null },
+        ])]);
+        const anteriores = anterioresDoPedido(p);
+        expect(anteriores[0].itens[0]).toEqual({
+            indice: 0, code: 'C1', quantidadeRecebida: 200,
+            lotes: [{ destino: 'devolvido', quantidadeReprovada: 20 }, { destino: 'retido', quantidadeReprovada: 10 }],
+        });
+        expect(anteriores[0].itens[1].lotes).toEqual([]);
+        expect(saldoPorItem(p.itens, anteriores)).toEqual([20, 0]);
+    });
+
+    it('banco sem a 910000 (conferência sem lotes): igual a antes', () => {
+        const p = pedido([conferencia([
+            { indice: 0, code: 'C1', description: 'Cimento', unit: 'sc', pedida: 200, recebida: 150, problema: null, obs: null },
+        ])]);
+        expect(saldoPorItem(p.itens, anterioresDoPedido(p))).toEqual([50, 10]);
+    });
+});
+

@@ -10,6 +10,7 @@ import type {
   TransitionValidationResult,
   NonConformanceHistoryRow,
   OeChecklistResponseHistoryRow,
+  SiteDiarySnapshot,
 } from '../types/operational-control'
 import { ALLOWED_TRANSITIONS } from '../types/operational-control'
 
@@ -737,6 +738,24 @@ export const workOrderService = {
     return data
   },
 
+  /**
+   * NC abertas (ou em tratamento) das OEs da obra — o que o snapshot do Diário lista. Filtra pela
+   * OE (`work_orders!inner` + `project_id`): desde a Qualidade SiAC fase 3a `non_conformances`
+   * também guarda NC de RECEBIMENTO (sem OE, tratada na Qualidade) — ela nunca aparece nem conta
+   * dentro de uma OE/obra. Antes a leitura nem filtrava a obra (vinham NC de todas as obras que a
+   * RLS mostrava). Erro sobe. Usada pelo `reviewDiary` e pelo `OperacionalDiary`.
+   */
+  async ncsAbertasDaObra(projectId: string): Promise<SiteDiarySnapshot['nonConformances']> {
+    const { data, error } = await supabase
+      .from('non_conformances')
+      .select('id, description, severity, status, work_order:work_orders!inner(project_id)')
+      .eq('work_order.project_id', projectId)
+      .in('status', ['open', 'in_treatment'])
+    if (error) throw erroDoBanco(error)
+    return ((data ?? []) as SiteDiarySnapshot['nonConformances'])
+      .map(nc => ({ id: nc.id, description: nc.description, severity: nc.severity, status: nc.status }))
+  },
+
   async reviewDiary(diaryId: string, options: {
     weather?: string
     fieldCondition?: string
@@ -750,16 +769,13 @@ export const workOrderService = {
       .eq('id', diaryId)
       .single()
 
-    const [{ data: workOrders }, { data: ncs }] = await Promise.all([
+    const [{ data: workOrders }, ncs] = await Promise.all([
       supabase
         .from('work_orders')
         .select('id, code, title, status, completion_pct')
         .eq('project_id', current!.project_id)
         .in('status', ['in_progress', 'pending_inspection', 'released']),
-      supabase
-        .from('non_conformances')
-        .select('id, description, severity, status')
-        .in('status', ['open', 'in_treatment']),
+      workOrderService.ncsAbertasDaObra(current!.project_id),
     ])
 
     const snapshot = {

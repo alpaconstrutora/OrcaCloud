@@ -4,6 +4,7 @@ import {
   Users, Loader2, AlertCircle, ChevronLeft, ChevronRight, Save
 } from 'lucide-react'
 import { supabase } from '../lib/supabase'
+import { workOrderService } from '../services/workOrderService'
 import Button from './ui/Button'
 import type { WeatherCondition, FieldCondition, SiteDiarySnapshot } from '../types/operational-control'
 
@@ -104,7 +105,8 @@ const OperacionalDiary: React.FC<Props> = ({ projectId, orgId }) => {
       const [woRes, logsRes, ncsRes] = await Promise.all([
         supabase.from('work_orders').select('id, code, title, status, completion_pct').eq('project_id', projectId).in('status', ['in_progress', 'pending_inspection', 'released']),
         supabase.from('work_logs').select('team_id, hours_worked, quantity_executed, team:labor_teams(name)').eq('work_order_id', projectId),
-        supabase.from('non_conformances').select('id, description, severity, status').in('status', ['open', 'in_treatment']),
+        // Só NC das OEs desta obra (NC de recebimento — fase 3a — não tem OE e fica na Qualidade).
+        workOrderService.ncsAbertasDaObra(projectId),
       ])
 
       const snapshot: SiteDiarySnapshot = {
@@ -115,7 +117,7 @@ const OperacionalDiary: React.FC<Props> = ({ projectId, orgId }) => {
         workLogs: (logsRes.data ?? []).map((l: any) => ({
           teamId: l.team_id, teamName: Array.isArray(l.team) ? (l.team[0]?.name ?? null) : (l.team?.name ?? null), hoursWorked: l.hours_worked, quantityExecuted: l.quantity_executed,
         })),
-        nonConformances: (ncsRes.data ?? []).map(nc => ({
+        nonConformances: ncsRes.map(nc => ({
           id: nc.id, description: nc.description, severity: nc.severity, status: nc.status,
         })),
         snapshotAt: new Date().toISOString(),

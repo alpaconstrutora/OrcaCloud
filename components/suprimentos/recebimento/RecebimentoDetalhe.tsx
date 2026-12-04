@@ -4,7 +4,7 @@ import Button from '../../ui/Button';
 import { rotuloStatusLogistico, situacaoDaRetirada } from '../../../utils/formaEntrega';
 import { motivoParaNaoReceber, podeReceber, saldoPorItem } from '../../../lib/recebimento';
 import { ACCEPT_DOCUMENTO_PEDIDO, erroDoArquivoDocumento, rotuloCategoriaDocumento, type CategoriaDocumentoPedido } from '../../../lib/pedidoDocumentos';
-import { fraseDoFinanceiro, type FonteRecebimento, type PedidoAberto } from '../../../services/recebimentoFonte';
+import { anterioresDoPedido, fraseDoFinanceiro, type FonteRecebimento, type PedidoAberto } from '../../../services/recebimentoFonte';
 import ConferenciaForm from './ConferenciaForm';
 import RetiradaForm from './RetiradaForm';
 
@@ -29,7 +29,7 @@ const COR_DO_STATUS: Record<string, string> = {
     'Parcial': 'text-amber-800', 'Pendente': 'text-red-600', 'Resolvida': 'text-green-800', 'Aceita': 'text-gray-800', 'Devolvida': 'text-gray-800',
     'Enviado': 'text-blue-600',
 };
-const ROTULO_PROBLEMA: Record<string, string> = { faltando: 'faltou', quebrado: 'quebrado' };
+const ROTULO_PROBLEMA: Record<string, string> = { faltando: 'faltou', quebrado: 'quebrado', reprovado: 'Reprovado' };
 const dataCurta = (iso: string | null) => (iso ? new Date(iso.length === 10 ? `${iso}T12:00:00` : iso).toLocaleDateString('pt-BR') : '—');
 const dataHora = (iso: string) => new Date(iso).toLocaleString('pt-BR', { dateStyle: 'short', timeStyle: 'short' });
 const qtd = (n: number) => n.toLocaleString('pt-BR', { maximumFractionDigits: 3 });
@@ -106,11 +106,8 @@ const RecebimentoDetalhe: React.FC<Props> = ({ fonte, orderId, onVoltar, onMudou
         );
     }
 
-    const anteriores = pedido.conferencias.map(c => ({
-        status: c.status,
-        itens: c.itens.map(i => ({ indice: i.indice, code: i.code, quantidadeRecebida: Number(i.recebida) })),
-    }));
-    const saldo = saldoPorItem(pedido.itens, anteriores);
+    // Com os lotes da FVM: o devolvido volta ao saldo; o retido sem decisão não.
+    const saldo = saldoPorItem(pedido.itens, anterioresDoPedido(pedido));
     const recebe = podeReceber(pedido.status, pedido.fob);
     const retirada = situacaoDaRetirada(pedido.status);
     const retira = pedido.fob && retirada.pode;

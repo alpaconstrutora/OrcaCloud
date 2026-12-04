@@ -118,4 +118,21 @@ describe('CampoDasVistas', () => {
         fireEvent.change(screen.getByLabelText('Imagem da vista 1'), { target: { value: 'https://x/fachada.jpg' } });
         expect(svc.apagarCapaEnviada).toHaveBeenCalledWith('org/oportunidades/capas/1-aerea.webp');
     });
+    it('revisão final: envio demorado não desfaz o que foi digitado nem traz de volta vista tirada', async () => {
+        let terminar!: (r: unknown) => void;
+        svc.enviarCapa.mockImplementation(() => new Promise(r => { terminar = r; }));
+        const { container } = render(<Montado inicial={[{ id: 'v1', nome: '', imagem_url: '', pontos: [] }, { id: 'v2', nome: 'B', imagem_url: '', pontos: [] }]} />);
+        const arquivos = () => container.querySelectorAll('input[type="file"][accept*=".webp"]');
+        fireEvent.change(arquivos()[0], { target: { files: [new File(['x'], 'a.webp', { type: 'image/webp' })] } });
+        fireEvent.change(screen.getAllByLabelText('Nome da vista')[0], { target: { value: 'Vista aérea' } });
+        terminar({ url: 'https://bucket/a.webp', path: 'org/a.webp', tipo: 'IMAGEM' });
+        await waitFor(() => expect(atual[0].imagem_url).toBe('https://bucket/a.webp'));
+        expect(atual[0].nome).toBe('Vista aérea');
+
+        fireEvent.change(arquivos()[1], { target: { files: [new File(['x'], 'b.webp', { type: 'image/webp' })] } });
+        fireEvent.click(screen.getByRole('button', { name: 'Tirar vista 2' }));
+        terminar({ url: 'https://bucket/b.webp', path: 'org/b.webp', tipo: 'IMAGEM' });
+        await waitFor(() => expect(svc.apagarCapaEnviada).toHaveBeenCalledWith('org/b.webp'));
+        expect(atual.map(v => v.id)).toEqual(['v1']);
+    });
 });

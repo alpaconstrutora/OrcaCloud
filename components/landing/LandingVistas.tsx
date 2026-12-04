@@ -34,6 +34,19 @@ const LandingVistas: React.FC<{ vistas: VistaDaLanding[]; areas: AreaDeLazer[] }
     const [saindo, setSaindo] = React.useState<VistaDaLanding | null>(null);
     const [aberto, setAberto] = React.useState<string | null>(null);
     const quemAbriu = React.useRef<HTMLButtonElement | null>(null);
+    // Os pontos foram marcados sobre a IMAGEM: vídeo com outra proporção (o object-cover recorta) desloca os pontos,
+    // então ele não aparece e fica a imagem (revisão final da E2).
+    const [videoFora, setVideoFora] = React.useState<ReadonlySet<string>>(() => new Set());
+    const imagemRef = React.useRef<HTMLImageElement | null>(null);
+    const videoRef = React.useRef<HTMLVideoElement | null>(null);
+    const conferirVideo = (id: string) => {
+        const img = imagemRef.current;
+        const video = videoRef.current;
+        if (!img || !video || !(img.naturalWidth > 0) || !(img.naturalHeight > 0) || !(video.videoWidth > 0) || !(video.videoHeight > 0)) return;
+        const ri = img.naturalWidth / img.naturalHeight;
+        const rv = video.videoWidth / video.videoHeight;
+        if (Math.abs(ri - rv) / ri > 0.01) setVideoFora(f => new Set(f).add(id));
+    };
 
     // A fusão dura ~0,9 s; a camada de quem sai some depois disso (não depende do animationend).
     React.useEffect(() => {
@@ -97,10 +110,11 @@ const LandingVistas: React.FC<{ vistas: VistaDaLanding[]; areas: AreaDeLazer[] }
                     <div className="relative">
                         <div className="relative overflow-hidden">
                             <div key={ativa.id} data-testid="vista-ativa" className={`relative ${reduz ? '' : 'landing-vista-aproxima'}`}>
-                                <img src={ativa.imagem_url} alt={ativa.nome} className="block h-auto w-full" onError={() => falhou(ativa)} />
-                                {ativa.video_url && !reduz && (
-                                    <video className="absolute inset-0 h-full w-full object-cover" src={ativa.video_url} poster={ativa.imagem_url}
-                                        autoPlay muted loop playsInline aria-hidden="true" />
+                                <img ref={imagemRef} src={ativa.imagem_url} alt={ativa.nome} className="block h-auto w-full"
+                                    onLoad={() => conferirVideo(ativa.id)} onError={() => falhou(ativa)} />
+                                {ativa.video_url && !reduz && !videoFora.has(ativa.id) && (
+                                    <video ref={videoRef} className="absolute inset-0 h-full w-full object-cover" src={ativa.video_url} poster={ativa.imagem_url}
+                                        onLoadedMetadata={() => conferirVideo(ativa.id)} autoPlay muted loop playsInline aria-hidden="true" />
                                 )}
                                 {pontos.map(({ ponto, area }, i) => (
                                     <button key={`${area.id}-${i}`} type="button" data-ponto="" aria-label={area.nome}

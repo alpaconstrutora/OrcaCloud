@@ -248,7 +248,8 @@ const OpportunityForm: React.FC<Props> = ({ initial, organizationId, onSave, onC
                                     </select>
                                 </div>
                             </div>
-                            <CampoDaCapa organizationId={organizationId} midias={capa} onChange={setCapa} fotos={lido?.fotos ?? []} />
+                            <CampoDaCapa organizationId={organizationId} midias={capa} onChange={setCapa} fotos={lido?.fotos ?? []}
+                                emUso={url => vistas.some(v => v.imagem_url === url || v.video_url === url)} />
                             <CampoDasVistas
                                 organizationId={organizationId}
                                 empreendimentoId={lido?.local?.empreendimento_id ?? null}

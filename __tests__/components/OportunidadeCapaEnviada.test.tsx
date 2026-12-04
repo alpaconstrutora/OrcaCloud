@@ -154,4 +154,16 @@ describe('capa com várias mídias em Editar Oportunidade', () => {
         await user.click(salvar());
         expect(onSave.mock.calls[0][0].landing).toEqual({ frases: ['F'] });
     });
+    it('revisão final: tirar da capa a imagem enviada que uma vista usa não a apaga do bucket', async () => {
+        const user = userEvent.setup();
+        svc.enviarCapa.mockResolvedValue({ url: 'https://bucket/render.jpg', path: 'org/oportunidades/capas/render.jpg', tipo: 'IMAGEM' });
+        abrir();
+        await screen.findAllByRole('option', { name: 'Piscina' });
+        await user.upload(campoDoArquivo(), new File(['x'], 'render.jpg', { type: 'image/jpeg' }));
+        await waitFor(() => expect(itens()).toEqual(['Imagem enviada 1']));
+        await user.click(screen.getByRole('button', { name: 'Adicionar vista' }));
+        await user.selectOptions(screen.getByLabelText('Imagem da vista 1'), 'https://bucket/render.jpg');
+        await user.click(screen.getByRole('button', { name: 'Tirar Imagem enviada 1 da capa' }));
+        expect(svc.apagarCapaEnviada).not.toHaveBeenCalled();
+    });
 });

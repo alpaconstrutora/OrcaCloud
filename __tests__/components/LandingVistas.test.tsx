@@ -103,4 +103,29 @@ describe('LandingVistas', () => {
         fireEvent.error(imagemAtiva());
         expect(container.firstChild).toBeNull();
     });
+    it('revisão final: vídeo com proporção diferente da imagem não aparece (os pontos foram marcados na imagem)', () => {
+        const { container } = render(<LandingVistas vistas={[aerea]} areas={[piscina]} />);
+        const img = imagemAtiva();
+        Object.defineProperty(img, 'naturalWidth', { value: 1920, configurable: true });
+        Object.defineProperty(img, 'naturalHeight', { value: 1200, configurable: true });
+        fireEvent.load(img);
+        const video = container.querySelector('video') as HTMLVideoElement;
+        Object.defineProperty(video, 'videoWidth', { value: 1920, configurable: true });
+        Object.defineProperty(video, 'videoHeight', { value: 1080, configurable: true });
+        fireEvent.loadedMetadata(video);
+        expect(container.querySelector('video')).toBeNull();
+    });
+
+    it('revisão final: vídeo com a mesma proporção continua', () => {
+        const { container } = render(<LandingVistas vistas={[aerea]} areas={[piscina]} />);
+        const video = container.querySelector('video') as HTMLVideoElement;
+        Object.defineProperty(video, 'videoWidth', { value: 1280, configurable: true });
+        Object.defineProperty(video, 'videoHeight', { value: 800, configurable: true });
+        fireEvent.loadedMetadata(video);
+        const img = imagemAtiva();
+        Object.defineProperty(img, 'naturalWidth', { value: 1920, configurable: true });
+        Object.defineProperty(img, 'naturalHeight', { value: 1200, configurable: true });
+        fireEvent.load(img);
+        expect(container.querySelector('video')).not.toBeNull();
+    });
 });

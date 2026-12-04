@@ -106,7 +106,7 @@ const CampoDasVistas: React.FC<{
     const [areas, setAreas] = React.useState<Area[] | null>(null);
     const [erroDasAreas, setErroDasAreas] = React.useState<string | null>(null);
     const [marcando, setMarcando] = React.useState<string | null>(null);
-    const [enviando, setEnviando] = React.useState<string | null>(null);
+    const [enviando, setEnviando] = React.useState<ReadonlySet<string>>(() => new Set());
     const [erro, setErro] = React.useState<string | null>(null);
     const enviadas = React.useRef(new Map<string, string>());
 
@@ -128,43 +128,54 @@ const CampoDasVistas: React.FC<{
         enviadas.current.delete(url);
         investorPortalService.apagarCapaEnviada(path).catch(err => console.warn('Arquivo da vista não apagado', err));
     };
-    const mudar = (id: string, parte: Partial<VistaDaLanding>) => onChange(vistas.map(v => (v.id === id ? { ...v, ...parte } : v)));
-    const trocarImagem = (v: VistaDaLanding, url: string) => {
-        if (url === v.imagem_url) return;
+    // A lista de agora, não a do render em que o envio começou: um envio demorado termina depois de outras edições
+    // (nome digitado, vista tirada) e não pode gravar por cima delas (revisão final da E2).
+    const atual = React.useRef(vistas);
+    atual.current = vistas;
+    const gravar = (nova: VistaDaLanding[]) => { atual.current = nova; onChange(nova); };
+    const mudar = (id: string, parte: Partial<VistaDaLanding>) => gravar(atual.current.map(v => (v.id === id ? { ...v, ...parte } : v)));
+    const trocarImagem = (id: string, url: string) => {
+        const v = atual.current.find(x => x.id === id);
+        if (!v || url === v.imagem_url) return;
         soltar(v.imagem_url);
-        mudar(v.id, { imagem_url: url });
+        mudar(id, { imagem_url: url });
     };
-    const trocarVideo = (v: VistaDaLanding, url: string | null) => {
+    const trocarVideo = (id: string, url: string | null) => {
+        const v = atual.current.find(x => x.id === id);
+        if (!v) return;
         soltar(v.video_url);
-        mudar(v.id, { video_url: url });
+        mudar(id, { video_url: url });
     };
     const tirar = (v: VistaDaLanding) => {
         soltar(v.imagem_url);
         soltar(v.video_url);
         if (marcando === v.id) setMarcando(null);
-        onChange(vistas.filter(x => x.id !== v.id));
+        gravar(atual.current.filter(x => x.id !== v.id));
     };
     const mover = (k: number, passo: -1 | 1) => {
         const j = k + passo;
-        if (j < 0 || j >= vistas.length) return;
-        const nova = [...vistas];
+        if (j < 0 || j >= atual.current.length) return;
+        const nova = [...atual.current];
         [nova[k], nova[j]] = [nova[j], nova[k]];
-        onChange(nova);
+        gravar(nova);
     };
-    const enviar = async (v: VistaDaLanding, arquivo: File, tipo: 'imagem' | 'video') => {
+    const enviar = async (id: string, arquivo: File, tipo: 'imagem' | 'video') => {
+        const chave = `${id}-${tipo}`;
         setErro(null);
-        setEnviando(`${v.id}-${tipo}`);
+        setEnviando(s => new Set(s).add(chave));
         try {
             const r = await investorPortalService.enviarCapa(organizationId, arquivo);
             enviadas.current.set(r.url, r.path);
-            if (tipo === 'imagem') trocarImagem(v, r.url); else trocarVideo(v, r.url);
+            // A vista foi tirada enquanto o arquivo subia: o arquivo não serve a ninguém.
+            if (!atual.current.some(x => x.id === id)) { soltar(r.url); return; }
+            if (tipo === 'imagem') trocarImagem(id, r.url); else trocarVideo(id, r.url);
         } catch (err) {
             setErro((err as Error).message || 'Não foi possível enviar o arquivo.');
         } finally {
-            setEnviando(null);
+            setEnviando(s => { const n = new Set(s); n.delete(chave); return n; });
         }
     };
-    const adicionar = () => onChange([...vistas, { id: crypto.randomUUID(), nome: '', imagem_url: '', video_url: null, pontos: [] }]);
+    const adicionar = () => gravar([...atual.current, { id: crypto.randomUUID(), nome: '', imagem_url: '', video_url: null, pontos: [] }]);
 
     /** Por que ainda não dá para marcar o lazer nesta vista. null = dá. */
     const motivoDeMarcar = (v: VistaDaLanding): string | null => {
@@ -218,7 +229,7 @@ const CampoDasVistas: React.FC<{
                                     <div>
                                         <label htmlFor={`vista-imagem-${v.id}`} className={rotulo}>Imagem da vista {n}</label>
                                         <select id={`vista-imagem-${v.id}`} value={naLista ? v.imagem_url : ''}
-                                            onChange={e => { if (e.target.value) trocarImagem(v, e.target.value); }} className={campo}
+                                            onChange={e => { if (e.target.value) trocarImagem(v.id, e.target.value); }} className={campo}
                                             disabled={imagens.length === 0}
                                             title={imagens.length === 0 ? 'Sem imagens do empreendimento nem da capa: envie abaixo.' : undefined}>
                                             <option value="">{v.imagem_url && !naLista ? 'Imagem enviada' : 'Escolha uma imagem...'}</option>
@@ -227,7 +238,7 @@ const CampoDasVistas: React.FC<{
                                     </div>
                                     <div>
                                         <p className={rotulo}>Enviar imagem</p>
-                                        <ImageDropzone value={null} onSelect={f => enviar(v, f, 'imagem')} uploading={enviando === `${v.id}-imagem`}
+                                        <ImageDropzone value={null} onSelect={f => enviar(v.id, f, 'imagem')} uploading={enviando.has(`${v.id}-imagem`)}
                                             accept=".jpg,.jpeg,.png,.webp" formatos="JPG, PNG ou WEBP até 5 MB" hint="Arraste aqui ou clique para selecionar" />
                                     </div>
                                     <div>
@@ -235,13 +246,13 @@ const CampoDasVistas: React.FC<{
                                         {v.video_url ? (
                                             <div className="flex items-center gap-2 h-9 px-3 rounded-[6px] border border-gray-300 bg-white text-sm text-slate-800">
                                                 <span className="flex-1 truncate">Vídeo enviado</span>
-                                                <button type="button" onClick={() => trocarVideo(v, null)} aria-label={`Tirar vídeo da vista ${n}`} title="Tirar vídeo"
+                                                <button type="button" onClick={() => trocarVideo(v.id, null)} aria-label={`Tirar vídeo da vista ${n}`} title="Tirar vídeo"
                                                     className={botaoIcone}>
                                                     <X className="w-4 h-4" />
                                                 </button>
                                             </div>
                                         ) : (
-                                            <ImageDropzone value={null} onSelect={f => enviar(v, f, 'video')} uploading={enviando === `${v.id}-video`}
+                                            <ImageDropzone value={null} onSelect={f => enviar(v.id, f, 'video')} uploading={enviando.has(`${v.id}-video`)}
                                                 accept=".mp4" formatos="MP4 até 50 MB · mesmo enquadramento da imagem" hint="Arraste aqui ou clique para selecionar" />
                                         )}
                                     </div>

@@ -1,7 +1,7 @@
 import React from 'react';
 import { Info, Lock } from 'lucide-react';
 import type {
-    InspecaoAprovada, ItemControlado, NivelSiac, ProcedimentoResumo, RegistroTreinamento, TipoItemControlado,
+    InspecaoAprovada, ItemControlado, NivelSiac, ProcedimentoResumo, RecebimentoConferido, RegistroTreinamento, TipoItemControlado,
 } from '../../types/qualidadeSiac';
 import { qualidadeSiacService } from '../../services/qualidadeSiacService';
 import {
@@ -20,6 +20,7 @@ import { ListaControlada } from './ListaControlada';
 import { PorObra } from './PorObra';
 import { EditorDaFichaSheet, ItemControladoSheet, type EdicaoDoItem } from './ItemControladoSheet';
 import { RegistrarTreinamentoSheet } from './RegistrarTreinamentoSheet';
+import { NaoConformidades } from './NaoConformidades';
 
 /**
  * Módulo Qualidade (SiAC/PBQP-H), fase 1 — casca da tela
@@ -41,12 +42,18 @@ import { RegistrarTreinamentoSheet } from './RegistrarTreinamentoSheet';
  * nada disso aparece (o SGQ é por organização). O painel conta pelas inspeções aprovadas
  * (`inspecoesAprovadas` de cada organização do painel, que é o SGQ dos próprios itens — pela RPC
  * `quality_inspecoes_aprovadas_do_sgq`, a mesma conta para qualquer membro do SGQ).
+ *
+ * Fase 3a — materiais no painel pelos recebimentos conferidos com ficha (`recebimentosConferidos`, pela
+ * RPC `quality_recebimentos_conferidos_do_sgq`, por organização do painel como as inspeções) e a aba
+ * "Não conformidades" (`NaoConformidades`): NC das OEs e dos recebimentos do SGQ da organização do topo
+ * (em "Todas", de cada organização do usuário), com o material retido aguardando decisão no topo.
  */
-type Aba = 'lista' | 'por-obra';
+type Aba = 'lista' | 'por-obra' | 'ncs';
 
 const ABAS: { id: Aba; label: string }[] = [
     { id: 'lista', label: 'Lista controlada' },
     { id: 'por-obra', label: 'Por obra' },
+    { id: 'ncs', label: 'Não conformidades' },
 ];
 
 const SUB_ABAS: { id: TipoItemControlado; label: string }[] = [
@@ -63,6 +70,10 @@ const CABECALHO: Record<Aba, { titulo: string; subtitulo: string }> = {
     'por-obra': {
         titulo: 'Qualidade por obra',
         subtitulo: 'O que se aplica em cada obra: todos os itens ativos aplicam, salvo a exceção registrada com motivo.',
+    },
+    ncs: {
+        titulo: 'Não conformidades',
+        subtitulo: 'Das OEs e dos recebimentos de material controlado: o material retido espera a decisão; a NC de recebimento se trata aqui, a de OE na própria OE.',
     },
 };
 
@@ -106,6 +117,9 @@ const QualidadeModule: React.FC<Props> = ({ acessoTotal }) => {
     const [inspecoes, setInspecoes] = React.useState<InspecaoAprovada[]>([]);
     /** Organização do painel → por que as inspeções dela não puderam ser lidas (as demais seguem contadas). */
     const [errosInspecoes, setErrosInspecoes] = React.useState<Record<string, string>>({});
+    /** Recebimentos conferidos com ficha (materiais no painel) e, por organização do painel, por que não foram lidos. */
+    const [conferidos, setConferidos] = React.useState<RecebimentoConferido[]>([]);
+    const [errosConferidos, setErrosConferidos] = React.useState<Record<string, string>>({});
     /** SGQ da organização do topo, com a organização a que se refere (`null` em "Todas"): troca de topo não usa o da anterior. */
     const [sgqDoTopo, setSgqDoTopo] = React.useState<{ org: string; sgq: string } | null>(null);
     const [gravandoSgq, setGravandoSgq] = React.useState(false);
@@ -134,28 +148,31 @@ const QualidadeModule: React.FC<Props> = ({ acessoTotal }) => {
             // Cada organização do painel é o SGQ dos próprios itens: as inspeções contam as OEs dela e das
             // SPEs que apontam para ela. Falha aqui não derruba a lista: o painel diz que não contou.
             const orgsDoPainel = [...new Set([...(orgId ? [orgId] : []), ...lista.map(i => i.organization_id)])];
-            const [procs, treinos, insp] = await Promise.all([
+            /** Por organização: um 42501 (ou timeout) numa não derruba a conta das outras. */
+            const porOrganizacao = <T,>(ler: (org: string) => Promise<T[]>) =>
+                Promise.allSettled(orgsDoPainel.map(ler)).then(resultados => {
+                    const lista: T[] = [];
+                    const erros: Record<string, string> = {};
+                    resultados.forEach((r, i) => {
+                        if (r.status === 'fulfilled') lista.push(...r.value);
+                        else erros[orgsDoPainel[i]] = errorMessage(r.reason, 'erro desconhecido');
+                    });
+                    return { lista, erros };
+                });
+            const [procs, treinos, insp, conf] = await Promise.all([
                 qualidadeSiacService.resumirProcedimentos(docs),
                 qualidadeSiacService.listarTreinamentos(cursos),
-                // Por organização: um 42501 (ou timeout) numa não derruba a conta das outras.
-                Promise.allSettled(orgsDoPainel.map(o => qualidadeSiacService.inspecoesAprovadas(o)))
-                    .then(resultados => {
-                        const lista: InspecaoAprovada[] = [];
-                        const erros: Record<string, string> = {};
-                        resultados.forEach((r, i) => {
-                            if (r.status === 'fulfilled') lista.push(...r.value);
-                            else erros[orgsDoPainel[i]] = errorMessage(r.reason, 'erro desconhecido');
-                        });
-                        return { lista, erros };
-                    }),
+                porOrganizacao(o => qualidadeSiacService.inspecoesAprovadas(o)),
+                porOrganizacao(o => qualidadeSiacService.recebimentosConferidos(o)),
             ]);
             if (minha !== seq.current) return;
             setItens(lista); setNiveisGravados(niveis); setProcedimentos(procs); setTreinamentos(treinos);
-            setInspecoes(insp.lista); setErrosInspecoes(insp.erros); setSgqDoTopo(orgId && sgqLido ? { org: orgId, sgq: sgqLido } : null);
+            setInspecoes(insp.lista); setErrosInspecoes(insp.erros);
+            setConferidos(conf.lista); setErrosConferidos(conf.erros); setSgqDoTopo(orgId && sgqLido ? { org: orgId, sgq: sgqLido } : null);
         } catch (e) {
             if (minha !== seq.current) return;
             setItens([]); setNiveisGravados({}); setProcedimentos({}); setTreinamentos({});
-            setInspecoes([]); setErrosInspecoes({}); setSgqDoTopo(null);
+            setInspecoes([]); setErrosInspecoes({}); setConferidos([]); setErrosConferidos({}); setSgqDoTopo(null);
             setErro(errorMessage(e, 'erro desconhecido'));
         } finally {
             if (minha === seq.current) setCarregando(false);
@@ -192,6 +209,14 @@ const QualidadeModule: React.FC<Props> = ({ acessoTotal }) => {
     /** Topo numa organização cujo SGQ é outra: lista e painel são os de lá. */
     const sgq = sgqDoTopo && sgqDoTopo.org === orgId ? sgqDoTopo.sgq : null;
     const usaOutroSgq = !!orgId && !isAllOrgs && sgq !== null && sgq !== orgId;
+
+    /**
+     * SGQs da aba "Não conformidades": o da organização do topo (o de lá, se ela usa o de outra); em
+     * "Todas", cada organização do usuário (a de uma SPE que aponta para outra não traz nada — as NCs
+     * dela vêm no SGQ dono). Chave estável: a aba só recarrega quando o conjunto muda.
+     */
+    const chaveSgqs = orgId && !isAllOrgs ? (sgq ?? orgId) : organizations.map(o => o.id).join(',');
+    const sgqsDasNcs = React.useMemo(() => (chaveSgqs ? chaveSgqs.split(',') : []), [chaveSgqs]);
 
     // ── Gravações (recarregam a lista: o painel conta pelo que está no banco) ──
     const carregarLista = async () => {
@@ -322,6 +347,7 @@ const QualidadeModule: React.FC<Props> = ({ acessoTotal }) => {
                             {!carregando && (
                                 <PainelDoNivel itens={itens} niveis={niveis} procedimentos={procedimentos} nomesDasOrgs={nomesDasOrgs}
                                     inspecoes={inspecoes} errosInspecoes={errosInspecoes}
+                                    conferidos={conferidos} errosConferidos={errosConferidos}
                                     podeEditar={podeEditar} onNivel={(org, n) => void definirNivel(org, n)} />
                             )}
                             {/* `key` por sub-aba: "Mostrar arquivados" de Serviços não vaza para Materiais. */}
@@ -339,6 +365,11 @@ const QualidadeModule: React.FC<Props> = ({ acessoTotal }) => {
             {/* Por obra: itens ativos da organização de cada obra, com a exceção "não se aplica" e o motivo.
                 Só aparece com a lista carregada: sem ela a tabela mostraria "nenhum item ativo" por engano. */}
             {abaEfetiva === 'por-obra' && !erro && !carregando && <PorObra itens={itens} podeEditar={podeEditar} />}
+
+            {/* Não conformidades: depois da carga (o SGQ do topo vem dela). */}
+            {abaEfetiva === 'ncs' && !erro && !carregando && (
+                <NaoConformidades sgqs={sgqsDasNcs} itens={itens} nomesDasOrgs={nomesDasOrgs} />
+            )}
 
             <ItemControladoSheet edicao={edicaoAtual}
                 itensDaOrg={itemAberto ? itens.filter(i => i.organization_id === itemAberto.organization_id) : []}

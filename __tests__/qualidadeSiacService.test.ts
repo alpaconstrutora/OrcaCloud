@@ -535,6 +535,34 @@ describe('qualidadeSiacService', () => {
     await expect(qualidadeSiacService.decidirRetido('q1', 'devolvido')).rejects.toThrow('já foi decidido');
   });
 
+  it('pedidoDoLote: lê o pedido do lote pela RLS (lote → item do recibo → recibo → pedido), com status', async () => {
+    resposta = {
+      data: {
+        item: { recibo: { pedido: {
+          id: 'po-7', number: 'PC-7', status: 'Recebido', supplier_id: 's1', organization_id: 'org-a', empresa_id: null, project_id: 'p1',
+        } } },
+      },
+      error: null,
+    };
+    const p = await qualidadeSiacService.pedidoDoLote('q-1');
+    expect(achar('from')[0].args).toEqual(['purchase_receipt_item_quality']);
+    expect(achar('eq')[0].args).toEqual(['id', 'q-1']);
+    const sel = String(achar('select')[0].args[0]);
+    expect(sel).toMatch(/purchase_receipt_items/);
+    expect(sel).toMatch(/purchase_receipts/);
+    expect(sel).toMatch(/purchase_orders\(id, number, status, supplier_id, organization_id, empresa_id, project_id\)/);
+    expect(p).toEqual({ id: 'po-7', number: 'PC-7', status: 'Recebido', supplier_id: 's1', organization_id: 'org-a', empresa_id: null, project_id: 'p1' });
+  });
+
+  it('pedidoDoLote: embeds como lista (PostgREST antigo) também servem; sem linha visível → null; erro sobe', async () => {
+    resposta = { data: { item: [{ recibo: [{ pedido: [{ id: 'po-1', number: 'PC-1', status: 'Entregue' }] }] }] }, error: null };
+    expect((await qualidadeSiacService.pedidoDoLote('q-1'))?.status).toBe('Entregue');
+    resposta = { data: null, error: null };
+    expect(await qualidadeSiacService.pedidoDoLote('q-1')).toBeNull();
+    resposta = { data: null, error: { message: 'permission denied' } };
+    await expect(qualidadeSiacService.pedidoDoLote('q-1')).rejects.toThrow('permission denied');
+  });
+
   it('erro do supabase vira Error com a mensagem', async () => {
     resposta = { data: null, error: { message: 'permission denied' } };
     await expect(qualidadeSiacService.listarItens('o1')).rejects.toThrow('permission denied');

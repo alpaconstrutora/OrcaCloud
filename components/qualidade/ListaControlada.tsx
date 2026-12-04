@@ -19,6 +19,8 @@ import StandardTable, { type StandardTableColumn } from '../ui/StandardTable';
  *  - Executores treinados (serviços, fase 2) é a fração "x de y" da inspeção aprovada MAIS RECENTE do
  *    serviço (executores congelados na aprovação, `contarAplicados().porItem`); "—" sem inspeção.
  *  - Lista vazia: o vazio orienta com a carga (Anexo 4 para serviços, sugestão para materiais).
+ *  - Ficha (materiais, fase 3a): "Com ficha" = o recebimento desse material trava até a ficha, a nota e
+ *    o lote; "Sem ficha" = só grava a marca (a trava liga material por material, quando a ficha é criada).
  *  - Clicar na linha abre o item (`onAbrir`).
  */
 export const ROTULO_ORIGEM: Record<OrigemItem, string> = {
@@ -140,6 +142,7 @@ export const ListaControlada: React.FC<Props> = ({
         { key: 'procedimento', label: 'Procedimento', sortable: true, width: 260 },
         { key: 'treinados', label: 'Treinados (rev. vigente)', sortable: true, width: 220 },
         ...(tipo === 'SERVICO' ? [{ key: 'executores', label: 'Executores treinados', sortable: true, width: 170 }] : []),
+        ...(tipo === 'MATERIAL' ? [{ key: 'ficha', label: 'Ficha', sortable: true, width: 120 }] : []),
         { key: 'codigos', label: 'Códigos', sortable: true, width: 100, align: 'right' },
     ], [texto.nome, mostrarOrg, tipo]);
 
@@ -187,6 +190,7 @@ export const ListaControlada: React.FC<Props> = ({
                     case 'treinados': { const c = contagem(i); return c ? c.proprios + c.empreiteira : -1; }
                     case 'executores': { const e = naoContado(i) ? undefined : executoresPorItem?.[i.id]; return e ? e.treinados / Math.max(e.executores, 1) : -1; }
                     case 'codigos': return i.codigos.length;
+                    case 'ficha': return i.checklist_template_id ? 1 : 0;
                     default: return i.nome;
                 }
             }}
@@ -212,6 +216,12 @@ export const ListaControlada: React.FC<Props> = ({
                         return <span className="text-sm font-normal text-gray-700" title={naoContado(i) ? 'Não foi possível ler as inspeções aprovadas: os executores treinados não foram contados' : t === '—' ? 'Nenhuma inspeção aprovada deste serviço' : 'Executores treinados na inspeção aprovada mais recente'}>{t}</span>;
                     }
                     case 'codigos': return <span className="text-sm font-normal text-gray-700">{i.codigos.length}</span>;
+                    case 'ficha': return (
+                        <span className="text-sm font-normal text-gray-700"
+                            title={i.checklist_template_id ? 'O recebimento deste material pede a ficha, a nota fiscal e o lote' : 'Sem ficha: o recebimento só grava a marca de material controlado'}>
+                            {i.checklist_template_id ? 'Com ficha' : 'Sem ficha'}
+                        </span>
+                    );
                     default: return null;
                 }
             }}

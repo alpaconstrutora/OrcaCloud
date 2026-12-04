@@ -623,8 +623,26 @@ export const workOrderService = {
   },
 
   /**
+   * A NC inteira pelo id — o que o tratamento (encerrar, eficácia, histórico) mostra. Serve às duas
+   * origens: NC de OE (policy pela OE) e NC de recebimento, sem OE (Qualidade SiAC fase 3a, policy
+   * `non_conformances_recebimento_select`: membro da organização do pedido). `null` = a RLS não mostra.
+   */
+  async lerNC(ncId: string): Promise<Record<string, unknown> | null> {
+    const { data, error } = await supabase
+      .from('non_conformances')
+      .select('*')
+      .eq('id', ncId)
+      .maybeSingle()
+    if (error) throw erroDoBanco(error)
+    return (data ?? null) as Record<string, unknown> | null
+  },
+
+  /**
    * Encerra a NC: causa e ação corretiva obrigatórias (o banco também exige — CHECK), foto da
    * correção opcional. A eficácia fica pendente de verificação.
+   * Vale também para NC de recebimento, sem OE (fase 3a): o UPDATE passa pela policy
+   * `non_conformances_recebimento_update` e os gatilhos da fase 2 gravam o histórico com
+   * `receipt_quality_id`. A foto é só de NC de OE (`evidence_files.work_order_id` é obrigatório).
    */
   async encerrarNC(ncId: string, input: { causa: string; acaoCorretiva: string; evidenciaId?: string }): Promise<void> {
     const causa = input.causa.trim()
@@ -656,6 +674,7 @@ export const workOrderService = {
    * encerramento anterior). Quem/quando verificou é o banco que grava.
    * `motivo` (não eficaz) vai em `eficacia_motivo` — coluna própria, copiada para o histórico
    * (aplicar_20271126120000). A descrição da NC nunca é tocada. Eficaz limpa o motivo.
+   * Vale também para NC de recebimento (sem OE), pela mesma policy de UPDATE do `encerrarNC`.
    */
   async registrarEficacia(ncId: string, eficaz: boolean, motivo?: string): Promise<void> {
     const patch = eficaz
@@ -665,7 +684,10 @@ export const workOrderService = {
     if (error) throw erroDoBanco(error)
   },
 
-  /** Cada mudança da NC (o estado novo), em ordem cronológica — só leitura. */
+  /**
+   * Cada mudança da NC (o estado novo), em ordem cronológica — só leitura. NC de recebimento: o
+   * histórico tem `receipt_quality_id` (policy `non_conformance_history_recebimento_select`).
+   */
   async listarHistoricoNC(ncId: string): Promise<NonConformanceHistoryRow[]> {
     const { data, error } = await supabase
       .from('non_conformance_history')

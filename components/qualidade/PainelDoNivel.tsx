@@ -1,6 +1,8 @@
 import React from 'react';
-import type { InspecaoAprovada, ItemControlado, NivelSiac, ProcedimentoResumo, TipoItemControlado } from '../../types/qualidadeSiac';
-import { MINIMO_MATERIAIS, contarAplicados, metaDoNivel, procedimentoConta } from '../../utils/qualidadeSiac';
+import type {
+    InspecaoAprovada, ItemControlado, NivelSiac, ProcedimentoResumo, RecebimentoConferido, TipoItemControlado,
+} from '../../types/qualidadeSiac';
+import { MINIMO_MATERIAIS, contarAplicados, contarMateriais, metaDoNivel, procedimentoConta } from '../../utils/qualidadeSiac';
 import { MOTIVO_SEM_EDICAO_QUALIDADE } from '../../utils/permissaoQualidadeSiac';
 
 /**
@@ -13,7 +15,9 @@ import { MOTIVO_SEM_EDICAO_QUALIDADE } from '../../utils/permissaoQualidadeSiac'
  *  - serviços (fase 2): "aplicados com registro" e "em obra em andamento" contam pelas inspeções aprovadas
  *    (`contarAplicados`) dos serviços ativos com procedimento que conta — "N (meta M)". Inspeções que não
  *    puderam ser lidas não viram zero: a linha diz que não contou (o contador que mente);
- *  - materiais: ainda não há o que contar — aparecem com a META e "começa na fase 3", nunca com zero;
+ *  - materiais (fase 3a): "com registro" e "em obra em andamento" contam pelos recebimentos conferidos
+ *    com ficha (`contarMateriais`: aprovado ou aceito com restrição; devolvido e retido não) dos materiais
+ *    ativos com procedimento que conta — "N (meta M)". Leitura que falhou: "não contado", nunca zero;
  *  - materiais com menos de 20 ativos mostram o aviso do mínimo do Anexo 4.
  *
  * Nível alvo é POR ORGANIZAÇÃO (REGRA #5): com o topo em "Todas", uma linha por organização, com o
@@ -21,8 +25,6 @@ import { MOTIVO_SEM_EDICAO_QUALIDADE } from '../../utils/permissaoQualidadeSiac'
  */
 export const ROTULO_NIVEL: Record<NivelSiac, string> = { B: 'Nível B', A: 'Nível A' };
 
-/** Fase em que materiais passam a contar "aplicados" e "em obra" (serviços já contam desde a fase 2). */
-const FASE_DOS_MATERIAIS = 3;
 const NOME_DO_TIPO: Record<TipoItemControlado, string> = { SERVICO: 'Serviços', MATERIAL: 'Materiais' };
 
 interface Props {
@@ -39,6 +41,13 @@ interface Props {
     inspecoes: InspecaoAprovada[];
     /** A leitura das inspeções falhou: a linha de serviços não conta (nunca um zero que mente). */
     errosInspecoes: Record<string, string>;
+    /**
+     * Recebimentos conferidos com ficha dos SGQs das organizações do painel (`recebimentosConferidos`,
+     * RPC `quality_recebimentos_conferidos_do_sgq` — só contagem); `contarMateriais` casa pelo material.
+     */
+    conferidos: RecebimentoConferido[];
+    /** A leitura dos recebimentos conferidos falhou: a linha de materiais não conta. */
+    errosConferidos: Record<string, string>;
     podeEditar: boolean;
     onNivel(orgId: string, nivel: NivelSiac): void;
 }
@@ -46,7 +55,7 @@ interface Props {
 /** A linha de um tipo (serviços ou materiais) para uma organização. */
 function linhaDoTipo(
     itens: ItemControlado[], tipo: TipoItemControlado, nivel: NivelSiac, procedimentos: Record<string, ProcedimentoResumo>,
-    inspecoes: InspecaoAprovada[] | null,
+    inspecoes: InspecaoAprovada[] | null, conferidos: RecebimentoConferido[] | null,
 ): { texto: string; abaixoDoMinimo: string | null } {
     const ativos = itens.filter(i => i.tipo === tipo && i.situacao === 'ATIVO');
     const n = ativos.length;
@@ -55,9 +64,15 @@ function linhaDoTipo(
         procedimentoConta(i.procedure_document_id ? procedimentos[i.procedure_document_id] ?? null : null));
     let aplicacao: string;
     if (tipo === 'MATERIAL') {
-        // A META das colunas futuras aparece; a contagem não (ainda não há o que contar — nunca zero).
-        aplicacao = ` · aplicados com registro: meta ${meta.aplicadosComRegistro} — começa na fase ${FASE_DOS_MATERIAIS}`
-            + ` · em obra em andamento: meta ${meta.emObraEmAndamento} — começa na fase ${FASE_DOS_MATERIAIS}`;
+        if (conferidos === null) {
+            aplicacao = ` · com registro: não contado (meta ${meta.aplicadosComRegistro})`
+                + ` · em obra em andamento: não contado (meta ${meta.emObraEmAndamento})`;
+        } else {
+            // Só conta material ativo com procedimento que conta (mesma regra dos serviços).
+            const c = contarMateriais(conferidos, comProcedimentoQueConta);
+            aplicacao = ` · com registro: ${c.aplicados} (meta ${meta.aplicadosComRegistro})`
+                + ` · em obra em andamento: ${c.emObra} (meta ${meta.emObraEmAndamento})`;
+        }
     } else if (inspecoes === null) {
         aplicacao = ` · aplicados com registro: não contado (meta ${meta.aplicadosComRegistro})`
             + ` · em obra em andamento: não contado (meta ${meta.emObraEmAndamento})`;
@@ -75,7 +90,7 @@ function linhaDoTipo(
 }
 
 export const PainelDoNivel: React.FC<Props> = ({
-    itens, niveis, procedimentos, nomesDasOrgs, inspecoes, errosInspecoes, podeEditar, onNivel,
+    itens, niveis, procedimentos, nomesDasOrgs, inspecoes, errosInspecoes, conferidos, errosConferidos, podeEditar, onNivel,
 }) => {
     const orgs = React.useMemo(() => {
         const ids = new Set<string>([...Object.keys(niveis), ...itens.map(i => i.organization_id)]);
@@ -96,13 +111,18 @@ export const PainelDoNivel: React.FC<Props> = ({
                     Não foi possível contar as inspeções aprovadas{variasOrgs ? ` de ${nomesDasOrgs[org] ?? 'Organização fora da lista'}` : ''}: {errosInspecoes[org]}
                 </p>
             ))}
+            {orgs.filter(org => errosConferidos[org]).map(org => (
+                <p key={`conferidos-${org}`} className="mt-2 text-sm text-red-700">
+                    Não foi possível contar os recebimentos conferidos{variasOrgs ? ` de ${nomesDasOrgs[org] ?? 'Organização fora da lista'}` : ''}: {errosConferidos[org]}
+                </p>
+            ))}
             <ul className="mt-3 divide-y divide-gray-100">
                 {orgs.map(org => {
                     const nivel = niveis[org] ?? 'B';
                     const doOrg = itens.filter(i => i.organization_id === org);
                     const nome = nomesDasOrgs[org] ?? 'Organização fora da lista';
-                    const servicos = linhaDoTipo(doOrg, 'SERVICO', nivel, procedimentos, errosInspecoes[org] ? null : inspecoes);
-                    const materiais = linhaDoTipo(doOrg, 'MATERIAL', nivel, procedimentos, null);
+                    const servicos = linhaDoTipo(doOrg, 'SERVICO', nivel, procedimentos, errosInspecoes[org] ? null : inspecoes, null);
+                    const materiais = linhaDoTipo(doOrg, 'MATERIAL', nivel, procedimentos, null, errosConferidos[org] ? null : conferidos);
                     const idSeletor = `qualidade-nivel-${org}`;
                     return (
                         <li key={org} className="flex flex-col md:flex-row md:items-start gap-3 py-3 first:pt-0 last:pb-0">

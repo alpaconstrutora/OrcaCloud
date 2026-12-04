@@ -65,3 +65,20 @@ describe('NC abertas da obra (snapshot do diário)', () => {
       .toEqual([{ id: 'nc1', description: 'Fôrma torta', severity: 'major', status: 'open' }]);
   });
 });
+
+describe('NC de recebimento (sem OE) — tratada na Qualidade', () => {
+  it('lerNC: a NC inteira pelo id (vale para NC sem OE: a RLS de recebimento recorta); sem linha → null', async () => {
+    respostaPorTabela.non_conformances = { data: { id: 'nc-r', work_order_id: null, receipt_quality_id: 'q-1', status: 'open' }, error: null };
+    const nc = await workOrderService.lerNC('nc-r');
+    expect(doNc('select')[0].args[0]).toBe('*');
+    expect(doNc('eq').map((c) => c.args)).toEqual([['id', 'nc-r']]);
+    expect(nc).toMatchObject({ id: 'nc-r', work_order_id: null });
+    respostaPorTabela.non_conformances = { data: null, error: null };
+    expect(await workOrderService.lerNC('nc-r')).toBeNull();
+  });
+
+  it('lerNC: erro sobe', async () => {
+    respostaPorTabela.non_conformances = { data: null, error: { message: 'permission denied' } };
+    await expect(workOrderService.lerNC('nc-r')).rejects.toMatchObject({ message: 'permission denied' });
+  });
+});

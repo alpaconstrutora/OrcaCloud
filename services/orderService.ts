@@ -3,7 +3,7 @@ import { PurchaseOrder, PurchaseOrderItem, FinancialTransaction } from '../types
 import { notificationService } from './notificationService';
 import { supplierService, getSupplierDisplayName } from './supplierService';
 import { financialService } from './financialService';
-import { criarEfeitosDoStatus } from './pedidoStatusEfeitos';
+import { criarEfeitosDoStatus, type PedidoDosEfeitos, type ResultadoDosEfeitos } from './pedidoStatusEfeitos';
 import { sanitizeFileName } from '../utils/storageUtils';
 import { notificationLogService } from './notificationLogService';
 import { whatsappService } from './whatsappService';
@@ -61,6 +61,16 @@ function efeitosDoStatusNoNavegador() {
 }
 
 export const orderService = {
+    /**
+     * Efeitos de uma mudança de status que o BANCO já gravou (aviso ao fornecedor, parcelas a pagar,
+     * processos) — os mesmos de `updateOrder`. Hoje: a decisão do material retido
+     * (`quality_decidir_retido`) fecha o pedido 'Entregue' como 'Recebido' dentro da RPC, e a tela
+     * aplica os efeitos depois (Qualidade SiAC fase 3a). Best-effort, como sempre: nunca lança.
+     */
+    async aplicarEfeitosDoStatus(pedido: PedidoDosEfeitos, status: string): Promise<ResultadoDosEfeitos> {
+        return efeitosDoStatusNoNavegador().aplicar(pedido, status);
+    },
+
     async createOrder(order: Omit<PurchaseOrder, 'id' | 'created_at' | 'updated_at'>) {
         // Nomenclatura PC-{empreendimento}-{obra}-{seq} (Configurações › Nomenclatura).
         // Lança MissingCodeError — com mensagem pronta para a tela — quando a obra

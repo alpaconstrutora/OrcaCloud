@@ -36,6 +36,22 @@ function umOuNulo<T>(v: T | T[] | null | undefined): T | null {
   return v ?? null;
 }
 
+type Um<T> = T | T[] | null | undefined;
+
+/**
+ * O pedido de um lote conferido, como `pedidoDoLote` o relê: o status e o que os efeitos da mudança de
+ * status usam (`PedidoDosEfeitos` de services/pedidoStatusEfeitos.ts).
+ */
+export interface PedidoDoLote {
+  id: string;
+  number: string | null;
+  status: string;
+  supplier_id?: string | null;
+  organization_id?: string | null;
+  empresa_id?: string | null;
+  project_id?: string | null;
+}
+
 function listaDe<T>(v: T | T[] | null | undefined): T[] {
   if (Array.isArray(v)) return v;
   return v ? [v] : [];
@@ -644,6 +660,24 @@ export const qualidadeSiacService = {
         p_restricao: restricao?.trim() || null,
       }) as unknown as { data: null; error: ErroSupabase },
     );
+  },
+
+  /**
+   * O pedido do lote (linha de `purchase_receipt_item_quality`), com o status — para reler o pedido
+   * depois de `decidirRetido` (a RPC é void e pode fechar o pedido 'Entregue' como 'Recebido'). Leitura
+   * pela RLS: lote (membro da org do pedido) → item do recibo → recibo → pedido; sem SQL novo.
+   * `null` = a RLS não mostrou a cadeia (quem chama avisa que não conferiu). Erro sobe.
+   */
+  async pedidoDoLote(qualityId: string): Promise<PedidoDoLote | null> {
+    type Linha = { item?: Um<{ recibo?: Um<{ pedido?: Um<PedidoDoLote> }> }> } | null;
+    const data = ok(
+      await supabase
+        .from('purchase_receipt_item_quality')
+        .select('item:purchase_receipt_items(recibo:purchase_receipts(pedido:purchase_orders(id, number, status, supplier_id, organization_id, empresa_id, project_id)))')
+        .eq('id', qualityId)
+        .maybeSingle() as unknown as { data: Linha; error: ErroSupabase },
+    );
+    return umOuNulo(umOuNulo(umOuNulo(data?.item)?.recibo)?.pedido) ?? null;
   },
 
   /** A RPC confere a org, normaliza o CPF e recusa lista final de pessoas vazia (22023). */

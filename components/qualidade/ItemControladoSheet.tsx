@@ -52,8 +52,9 @@ const OperacionalTemplateManager = React.lazy(() => import('../OperacionalTempla
  *    item do Anexo 4 do N sem explicação) e o texto é GUARDADO — só voltar a Ativo o limpa.
  *  - O banco recusa DISPENSADO sem justificativa (CHECK; ARQUIVADO é só pela tela) e referência de outra organização (42501):
  *    o erro sobe no toast, com a mensagem do banco.
- *  - Ficha de verificação (fase 2, só serviço): "Criar ficha" cria o modelo de checklist do Controle
- *    Operacional na organização do item, com o nome do serviço, e grava `checklist_template_id` — é um
+ *  - Ficha de verificação (fase 2 para serviço; fase 3a também para material — o mesmo editor): "Criar
+ *    ficha" cria o modelo de checklist do Controle Operacional na organização do item, com o nome dele, e
+ *    grava `checklist_template_id` — é um
  *    vínculo como os outros (grava na hora). Se só o vínculo falha, o id criado fica guardado e o botão
  *    vira "Vincular ficha criada" (tentar de novo não cria um 2º modelo). "Editar ficha" pede ao módulo
  *    (`onEditarFicha`) o `EditorDaFichaSheet`, IRMÃO deste Sheet: Sheet dentro do painel de outro fica
@@ -434,10 +435,8 @@ const SheetDoItem: React.FC<PropsInternas> = ({
                         <>
                             <SecaoProcedimento item={atual} procedimento={resumo} podeEditar={podeEditar} ocupado={ocupado}
                                 emailUsuario={emailUsuario} vincular={vincular} aplicar={aplicar} />
-                            {atual.tipo === 'SERVICO' && (
-                                <SecaoFicha item={atual} podeEditar={podeEditar} ocupado={ocupado} vincular={vincular} aplicar={aplicar}
-                                    onEditarFicha={onEditarFicha} />
-                            )}
+                            <SecaoFicha item={atual} podeEditar={podeEditar} ocupado={ocupado} vincular={vincular} aplicar={aplicar}
+                                onEditarFicha={onEditarFicha} />
                             <SecaoTreinamento item={atual} treinamentos={registros} versaoAtivaEm={resumo?.versao_ativa_em ?? null}
                                 podeEditar={podeEditar} ocupado={ocupado} vincular={vincular} aplicar={aplicar}
                                 onRegistrarTreinamento={onRegistrarTreinamento} />
@@ -559,6 +558,15 @@ const SecaoProcedimento: React.FC<{
 };
 
 // ── Ficha de verificação (modelo de checklist do Controle Operacional) ─────
+/** Textos da ficha que mudam com o tipo: o serviço aplica na OE; o material, no recebimento (fase 3a). */
+const TEXTO_DA_FICHA: Record<TipoItemControlado, { nome: string; uso: string }> = {
+    SERVICO: { nome: 'serviço', uso: 'Escolher este serviço numa OE aplica a ficha dele. Criar grava na hora.' },
+    MATERIAL: {
+        nome: 'material',
+        uso: 'Com ficha, o recebimento deste material só fecha com a ficha preenchida, a nota fiscal e o lote. Criar grava na hora.',
+    },
+};
+
 const SecaoFicha: React.FC<{
     item: ItemControlado;
     podeEditar: boolean;
@@ -568,6 +576,7 @@ const SecaoFicha: React.FC<{
     onEditarFicha: (item: ItemControlado, templateId: string) => void;
 }> = ({ item, podeEditar, ocupado, vincular, aplicar, onEditarFicha }) => {
     const fichaId = item.checklist_template_id ?? null;
+    const textoFicha = TEXTO_DA_FICHA[item.tipo];
     // Modelo já criado cujo vínculo falhou: tentar de novo só vincula (não cria um 2º modelo órfão).
     const [criadaSemVinculo, setCriadaSemVinculo] = React.useState<string | null>(null);
     const motivo = !podeEditar ? MOTIVO_SEM_EDICAO_QUALIDADE : ocupado ? MOTIVO_OCUPADO : undefined;
@@ -583,8 +592,8 @@ const SecaoFicha: React.FC<{
             await qualidadeSiacService.atualizarItem(item.id, { checklist_template_id: criada });
             aplicar({ checklist_template_id: criada });
             setCriadaSemVinculo(null);
-        }, criadaSemVinculo ? 'Ficha vinculada ao serviço.' : 'Ficha de verificação criada. Inclua os itens em "Editar ficha".', m => (criada
-            ? `A ficha foi criada no Controle Operacional, mas não foi possível vinculá-la ao serviço (${m}). Use "Vincular ficha criada".`
+        }, criadaSemVinculo ? `Ficha vinculada ao ${textoFicha.nome}.` : 'Ficha de verificação criada. Inclua os itens em "Editar ficha".', m => (criada
+            ? `A ficha foi criada no Controle Operacional, mas não foi possível vinculá-la ao ${textoFicha.nome} (${m}). Use "Vincular ficha criada".`
             : `Não foi possível criar a ficha: ${m}`));
     };
 
@@ -597,21 +606,21 @@ const SecaoFicha: React.FC<{
                 </button>
             ) : (
                 <button type="button" className={BOTAO_SECUNDARIO} disabled={!!motivo}
-                    title={motivo ?? (criadaSemVinculo ? 'A ficha já foi criada: grava o vínculo dela com este serviço' : 'Cria a ficha com o nome do serviço no Controle Operacional')}
+                    title={motivo ?? (criadaSemVinculo ? `A ficha já foi criada: grava o vínculo dela com este ${textoFicha.nome}` : `Cria a ficha com o nome do ${textoFicha.nome} no Controle Operacional`)}
                     onClick={() => void criar()}>
                     <Plus className="w-[15px] h-[15px]" aria-hidden="true" /> {criadaSemVinculo ? 'Vincular ficha criada' : 'Criar ficha'}
                 </button>
             )} />
             <p className="text-sm text-gray-700">
-                {fichaId ? 'Ficha de verificação vinculada.' : criadaSemVinculo ? 'Ficha criada, ainda não vinculada a este serviço.' : 'Sem ficha de verificação.'}
+                {fichaId ? 'Ficha de verificação vinculada.' : criadaSemVinculo ? `Ficha criada, ainda não vinculada a este ${textoFicha.nome}.` : 'Sem ficha de verificação.'}
             </p>
-            <p className="text-xs text-gray-600">Escolher este serviço numa OE aplica a ficha dele. Criar grava na hora.</p>
+            <p className="text-xs text-gray-600">{textoFicha.uso}</p>
         </div>
     );
 };
 
 /**
- * Editor da ficha modelo de um serviço — aberto pelo MÓDULO, irmão do Sheet do item (nunca dentro do
+ * Editor da ficha modelo de um serviço ou material — aberto pelo MÓDULO, irmão do Sheet do item (nunca dentro do
  * painel dele). Edita só o modelo `templateId` (`OperacionalTemplateManager somenteTemplateId`).
  */
 export const EditorDaFichaSheet: React.FC<{ item: ItemControlado; templateId: string; onClose(): void }> = ({ item, templateId, onClose }) => (

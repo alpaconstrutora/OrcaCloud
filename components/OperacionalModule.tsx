@@ -17,6 +17,8 @@ import OperacionalKanban from './OperacionalKanban'
 import OperacionalTemplateManager from './OperacionalTemplateManager'
 import ProjectList from './ProjectList'
 import { supabase } from '../lib/supabase'
+import { workOrderService } from '../services/workOrderService'
+import { useStore } from '../store/useStore'
 import { BudgetEntry, ProjectSettings } from '../types'
 
 type OpsView = 'list' | 'detail' | 'form' | 'dashboard' | 'diary' | 'kanban' | 'templates'
@@ -379,6 +381,32 @@ const OperacionalModule: React.FC<Props> = ({
   const [abaDaOE, setAbaDaOE] = useState<AbaDaOE | undefined>(undefined)
   const [editingWorkOrderId, setEditingWorkOrderId] = useState<string | null>(null)
   const [orgId, setOrgId] = useState<string | null>(activeOrganizationId ?? null)
+
+  /**
+   * Deep-link da Qualidade (aba "Não conformidades", fase 3a): a NC de OE só se trata na OE. O foco
+   * `QUALIDADE_NC` traz o id da OE; abre a obra dela e a OE na aba "ncs" — e limpa o foco (uma vez).
+   * A obra vem da própria OE (a RLS dela decide se o usuário a vê), não do seletor de obra.
+   */
+  const viewFocus = useStore(s => s.viewFocus)
+  const setViewFocus = useStore(s => s.setViewFocus)
+  // Montado: limpar o foco re-renderiza (e re-roda o efeito) antes da OE chegar — a resposta não
+  // pode ser descartada por isso, só pela saída da tela.
+  const montado = React.useRef(true)
+  useEffect(() => { montado.current = true; return () => { montado.current = false } }, [])
+  useEffect(() => {
+    if (viewFocus?.source !== 'QUALIDADE_NC' || !viewFocus.ref) return
+    const oe = viewFocus.ref
+    setViewFocus(null)
+    workOrderService.getById(oe)
+      .then(wo => {
+        if (!montado.current || !wo?.project_id) return
+        setSelectedProjectId(wo.project_id)
+        setSelectedWorkOrderId(oe)
+        setAbaDaOE('ncs')
+        setView('detail')
+      })
+      .catch(e => console.error('[Controle Operacional] OE da não conformidade não abriu:', e))
+  }, [viewFocus, setViewFocus])
 
   // Sincronizar seção ativa com a view
   useEffect(() => {

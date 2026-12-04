@@ -72,6 +72,19 @@ export const espelhoPublicoService = {
         return { token: res.token, building_id: res.building_id, criado_em: res.criado_em };
     },
 
+    /**
+     * "Chamar corretor" (E3): grava o comprador como lead do corretor dono do link (30 dias de proteção) e devolve o
+     * `wa.me` dele. Recusa (link morto, celular inválido, limite) volta como `motivo`, pronto para a tela.
+     */
+    async chamarCorretor(token: string, pedido: { celular: string; nome: string; propertyId: string | null; consentimento: string }): Promise<{ ok: true; whatsapp: string } | { ok: false; motivo: string }> {
+        const { data, error } = await supabase.rpc('fn_espelho_publico_contato', {
+            p_token: token, p_celular: pedido.celular, p_nome: pedido.nome, p_property_id: pedido.propertyId, p_consentimento: pedido.consentimento,
+        });
+        if (error) throw error;
+        const res = data as { ok?: boolean; whatsapp?: string; motivo?: string } | null;
+        return res?.ok && res.whatsapp ? { ok: true, whatsapp: res.whatsapp } : { ok: false, motivo: res?.motivo || 'Não foi possível chamar o corretor. Tente de novo.' };
+    },
+
     /** Desliga o link: quem tiver o endereço passa a ver "link desativado". */
     async revogarLink(portalToken: string, linkToken: string): Promise<void> {
         const { data, error } = await supabase.rpc('fn_broker_espelho_link_revogar', { p_token: portalToken, p_link_token: linkToken });

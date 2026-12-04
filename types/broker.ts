@@ -116,7 +116,7 @@ export interface BrokerLead {
     cpf?: string;
     email?: string;
     phone?: string;
-    origin: 'SITE' | 'INDICACAO' | 'PLANTAO' | 'REDES_SOCIAIS' | 'IMOBILIARIA' | 'OUTRO';
+    origin: 'SITE' | 'INDICACAO' | 'PLANTAO' | 'REDES_SOCIAIS' | 'IMOBILIARIA' | 'OUTRO' | 'ESPELHO_PUBLICO';
     stage: BrokerLeadStage;
     interest_typology?: string;
     interest_block?: string;

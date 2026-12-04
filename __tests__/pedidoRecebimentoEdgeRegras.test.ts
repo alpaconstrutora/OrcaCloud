@@ -100,6 +100,10 @@ describe('validarPedido — qualidade e nota (fase 3a)', () => {
         expect(r.pedido.nota).toEqual({ notaFiscal: '000123', semNota: false, semNotaJustificativa: null });
     });
 
+    it('validade real em ano bissexto passa', () => {
+        expect(receber({ qualidade: [{ ...LOTE, validade: '2028-02-29' }] }).ok).toBe(true);
+    });
+
     it('lote de material sem ficha: só a marca (campos omitidos viram o padrão)', () => {
         const r = receber({ qualidade: [{ controlledItemId: MAT, quantidade: 200, fichaResultado: 'sem_ficha' }] });
         expect(r.ok && r.pedido.acao === 'receber' && r.pedido.itens[0].qualidade).toEqual([{
@@ -120,6 +124,8 @@ describe('validarPedido — qualidade e nota (fase 3a)', () => {
         ['resultado estranho', { qualidade: [{ ...LOTE, fichaResultado: 'talvez' }] }],
         ['destino aceito com restrição (só pela decisão)', { qualidade: [{ ...LOTE, destino: 'aceito_restricao' }] }],
         ['validade fora do formato', { qualidade: [{ ...LOTE, validade: '31/01/2027' }] }],
+        ['validade impossível (mês 13)', { qualidade: [{ ...LOTE, validade: '2026-13-45' }] }],
+        ['validade impossível (31/02)', { qualidade: [{ ...LOTE, validade: '2027-02-31' }] }],
         ['semLote texto', { qualidade: [{ ...LOTE, semLote: 'sim' }] }],
         ['resposta com status estranho', { qualidade: [{ ...LOTE, respostas: [{ checklistItemId: CK, responseStatus: 'ok' }] }] }],
         ['resposta sem item da ficha', { qualidade: [{ ...LOTE, respostas: [{ responseStatus: 'conforme' }] }] }],

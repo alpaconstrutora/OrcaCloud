@@ -223,6 +223,32 @@ describe('FVM no recebimento', () => {
             expect(divergenciasDe(linhas)).toEqual([expect.objectContaining({ orderItemCode: 'C1', issue: 'reprovado', quantity: 20 })]);
         });
 
+        it('devolvido "com reposição" numa conferência que FECHA (Divergência por outro item) → a reposição não vem: "reprovado" do item', () => {
+            const dois = [...CIM, { code: 'A1', description: 'Areia', unit: 'm3', quantity: 4 }];
+            const linhas = montarLinhas(dois, [200, 4], [
+                { indice: 0, recebida: 200, restoDepois: true, qualidade: [reprovado('devolvido', 20)] },
+                { indice: 1, recebida: 4, problema: 'quebrado' },
+            ]);
+            expect(statusDoRecebimento(linhas)).toBe('Divergência');
+            expect(divergenciasDe(linhas).map(d => [d.orderItemCode, d.issue, d.quantity])).toEqual([['C1', 'reprovado', 20], ['A1', 'quebrado', 0]]);
+            const aMenor = montarLinhas(dois, [200, 4], [
+                { indice: 0, recebida: 200, restoDepois: true, qualidade: [reprovado('devolvido', 20)] },
+                { indice: 1, recebida: 1 },
+            ]);
+            expect(statusDoRecebimento(aMenor)).toBe('Divergência');
+            expect(divergenciasDe(aMenor).map(d => [d.orderItemCode, d.issue])).toEqual([['C1', 'reprovado'], ['A1', 'faltando']]);
+        });
+
+        it('espelho: só o devolvido com reposição (o resto recebido) → Parcial, sem "reprovado"', () => {
+            const dois = [...CIM, { code: 'A1', description: 'Areia', unit: 'm3', quantity: 4 }];
+            const linhas = montarLinhas(dois, [200, 4], [
+                { indice: 0, recebida: 200, restoDepois: true, qualidade: [reprovado('devolvido', 20)] },
+                { indice: 1, recebida: 4 },
+            ]);
+            expect(statusDoRecebimento(linhas)).toBe('Parcial');
+            expect(divergenciasDe(linhas)).toEqual([]);
+        });
+
         it('a linha leva a marca do pedido e os lotes', () => {
             const [l] = montarLinhas(CIM, [200], [{ indice: 0, recebida: 200, qualidade: [lote()] }]);
             expect(l.controlledItemId).toBe(MAT);
@@ -326,9 +352,16 @@ describe('FVM no recebimento', () => {
                 'Informe o número da nota fiscal ou marque "Sem nota fiscal" com a justificativa.',
             ]);
         });
-        it('material desconhecido (fora do mapa) fica para o núcleo responder', () => {
+        it('material desconhecido (fora do mapa: outro SGQ, serviço) fica para o núcleo responder — com lotes ou marcado sem lotes', () => {
             const x = '44444444-4444-4444-8444-444444444444';
             expect(motivosDaFvm(linhasCom({ qualidade: [lote({ controlledItemId: x })] }, [{ ...CIM[0], controlledItemId: null }]), FICHAS, null, 'APP')).toEqual([]);
+            expect(motivosDaFvm(linhasCom({}, [{ ...CIM[0], controlledItemId: x }]), FICHAS, null, 'LINK')).toEqual([]);
+        });
+        it('material sem ficha com vários lotes preenchidos: o motivo aparece uma vez', () => {
+            const itens = [{ ...CIM[0], controlledItemId: OUTRO }];
+            const doisLotes = [lote({ controlledItemId: OUTRO, quantidade: 120 }), lote({ controlledItemId: OUTRO, quantidade: 80 })];
+            expect(motivosDaFvm(linhasCom({ qualidade: doisLotes }, itens), FICHAS, null, 'APP'))
+                .toEqual(['O material do item 1 (Cimento) não tem ficha de verificação — recarregue a conferência.']);
         });
     });
 });

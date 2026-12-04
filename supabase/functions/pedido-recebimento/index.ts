@@ -110,10 +110,11 @@ serve(async (req: Request) => {
         }
 
         // Todo pedido: o ator pode conferir ESTE pedido (org dele, Compras, não é o fornecedor).
-        await rpc(admin, '_recebimento_autoriza_de', { p_user: userId, p_order: pedido.orderId });
+        // Devolve a organização do pedido (a FVM lê os materiais do SGQ dela).
+        const orgDoPedido = await rpc<string>(admin, '_recebimento_autoriza_de', { p_user: userId, p_order: pedido.orderId });
 
         switch (pedido.acao) {
-            case 'receber': return await acaoReceber(admin, userId, pedido);
+            case 'receber': return await acaoReceber(admin, userId, orgDoPedido, pedido);
             case 'retirada': return await acaoRetirada(admin, userId, pedido);
             case 'comprovante_subir': return await subirAssinado(admin, BUCKET_COMPROVANTE, caminhoDoComprovante(pedido.orderId, pedido.receiptId), true);
             case 'documento_subir':
@@ -162,7 +163,7 @@ async function aplicarEfeitos(admin: Admin, orderId: string, status: string, jaE
 }
 
 // ── receber ──────────────────────────────────────────────────────────────────
-async function acaoReceber(admin: Admin, userId: string, p: Extract<PedidoDaEdge, { acao: 'receber' }>) {
+async function acaoReceber(admin: Admin, userId: string, orgDoPedido: string, p: Extract<PedidoDaEdge, { acao: 'receber' }>) {
     const { data: po, error } = await admin.from('purchase_orders').select('id, items').eq('id', p.orderId).single();
     if (error || !po) return json({ error: 'pedido não encontrado ou sem permissão' }, 403);
 
@@ -210,7 +211,7 @@ async function acaoReceber(admin: Admin, userId: string, p: Extract<PedidoDaEdge
     // FVM (Qualidade SiAC fase 3a): a mesma regra que a tela mostra e que o núcleo reconfere —
     // recusa cedo, com o texto que o núcleo daria. Pedido sem marca e sem lotes: nenhuma leitura a mais.
     const origem = p.token ? 'LINK' : 'APP';
-    const fichas = await fichasDosMateriais(admin, linhas);
+    const fichas = await fichasDosMateriais(admin, orgDoPedido, linhas);
     const motivo = motivosDaFvm(linhas, fichas, p.nota, origem)[0];
     if (motivo) return json({ error: motivo }, 400);
 
@@ -251,17 +252,24 @@ async function acaoReceber(admin: Admin, userId: string, p: Extract<PedidoDaEdge
 
 /**
  * A ficha de cada material da conferência (marcado no pedido ou nos lotes): material →
- * itens ATIVOS da ficha (`null` = material sem ficha). Material que não existe fica fora
- * do mapa — o núcleo responde (42501).
+ * itens ATIVOS da ficha (`null` = material sem ficha). Só MATERIAL do SGQ da organização
+ * do pedido — o resto (não existe, outro SGQ, serviço) fica FORA do mapa e quem responde é
+ * o núcleo (42501 → 403).
  */
-async function fichasDosMateriais(admin: Admin, linhas: LinhaDoRecebimento[]): Promise<Record<string, ItemDaFicha[] | null>> {
+async function fichasDosMateriais(admin: Admin, orgDoPedido: string, linhas: LinhaDoRecebimento[]): Promise<Record<string, ItemDaFicha[] | null>> {
     const ids = [...new Set(linhas.flatMap(l => [
         ...(l.controlledItemId ? [l.controlledItemId] : []),
         ...l.qualidade.map(q => q.controlledItemId),
     ]).map(id => id.toLowerCase()))];
     if (ids.length === 0) return {};
+    // SGQ da organização do pedido = a mesma conta de _qualidade_sgq_da_org (chamada sem
+    // usuário, como o núcleo): quality_settings.sgq_organization_id, senão a própria org.
+    const { data: cfg, error: cfgErr } = await admin.from('quality_settings')
+        .select('sgq_organization_id').eq('organization_id', orgDoPedido).maybeSingle();
+    if (cfgErr) throw cfgErr;
+    const sgq = (cfg?.sgq_organization_id as string | null | undefined) ?? orgDoPedido;
     const { data: mats, error } = await admin.from('quality_controlled_items')
-        .select('id, checklist_template_id').in('id', ids);
+        .select('id, checklist_template_id').in('id', ids).eq('tipo', 'MATERIAL').eq('organization_id', sgq);
     if (error) throw error;
     const materiais = (mats ?? []) as { id: string; checklist_template_id: string | null }[];
     const modelos = [...new Set(materiais.map(m => m.checklist_template_id).filter((t): t is string => !!t))];

@@ -249,9 +249,13 @@ export interface DivergenciaDoRecebimento {
 /**
  * Divergências a abrir (`purchase_discrepancies`): só as linhas que divergem. Devolvido
  * sem reposição abre SEMPRE a 'reprovado' do item (com o código do item — o núcleo casa
- * por ele), também quando a conferência fica Parcial por causa de um retido.
+ * por ele), também quando a conferência fica Parcial por causa de um retido. Devolvido
+ * "com reposição" numa conferência que FECHA (não Parcial — outro item diverge) também:
+ * com o pedido fechado a reposição não vem (o núcleo recusa devolvido fora de Parcial
+ * sem a 'reprovado' do item).
  */
 export function divergenciasDe(linhas: LinhaDoRecebimento[]): DivergenciaDoRecebimento[] {
+    const fecha = statusDoRecebimento(linhas) !== 'Parcial';
     return linhas.flatMap(l => {
         const out: DivergenciaDoRecebimento[] = [];
         if (faltaDiverge(l)) {
@@ -262,7 +266,7 @@ export function divergenciasDe(linhas: LinhaDoRecebimento[]): DivergenciaDoReceb
                 notes: l.obs,
             });
         }
-        if (devolvidoDiverge(l)) {
+        if (devolvidaNaLinha(l) > 0 && (!l.restoDepois || fecha)) {
             const problemas = l.qualidade
                 .filter(q => q.destino === 'devolvido' && typeof q.problema === 'string' && q.problema.trim())
                 .map(q => (q.problema as string).trim());
@@ -395,7 +399,10 @@ export function motivosDaFvm(
         const lotes = l.qualidade;
         if (lotes.length === 0) {
             if (l.controlledItemId && l.recebida > 0) {
-                motivos.push(origem === 'LINK' && Array.isArray(fichaDe(l.controlledItemId))
+                const ficha = fichaDe(l.controlledItemId);
+                // Material fora do mapa (outro SGQ, não MATERIAL): o núcleo responde.
+                if (ficha === undefined) continue;
+                motivos.push(origem === 'LINK' && Array.isArray(ficha)
                     ? MOTIVO_SO_APP_LOGADO
                     : `Item marcado como material controlado no pedido: confira o ${rot} com a ficha do material.`);
             }
@@ -431,7 +438,8 @@ export function motivosDaFvm(
             if (ficha !== null && origem === 'LINK') break;
         }
     }
-    return [...motivos, ...daNota];
+    // Sem repetição (material sem ficha com vários lotes daria o mesmo motivo por lote).
+    return [...new Set(motivos), ...daNota];
 }
 
 /** Caminho fixo da foto do comprovante no bucket `receipts` (pasta = pedido). */

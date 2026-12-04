@@ -37,6 +37,13 @@ type Validacao = { ok: true; pedido: PedidoDaEdge } | { ok: false; erro: string 
 const texto = (v: unknown, max: number): string | null =>
     typeof v === 'string' && v.trim() ? v.trim().slice(0, max) : null;
 
+/** 'AAAA-MM-DD' que existe no calendário ("2026-13-45" passaria na regex e viraria 500 no ::date). */
+const dataReal = (v: string): boolean => {
+    if (!DATA.test(v)) return false;
+    const [a, m, d] = v.split('-').map(Number);
+    const t = new Date(Date.UTC(a, m - 1, d));
+    return t.getUTCFullYear() === a && t.getUTCMonth() === m - 1 && t.getUTCDate() === d;
+};
 const numero = (v: unknown): v is number => typeof v === 'number' && Number.isFinite(v);
 const umDe = <T extends string>(v: unknown, valores: readonly T[]): v is T => typeof v === 'string' && (valores as readonly string[]).includes(v);
 
@@ -62,7 +69,7 @@ function loteDaFicha(raw: unknown): QualidadeDoLote | null {
     if (!numero(r.quantidade)) return null;
     if (r.lote != null && typeof r.lote !== 'string') return null;
     if (r.semLote != null && typeof r.semLote !== 'boolean') return null;
-    if (r.validade != null && (typeof r.validade !== 'string' || !DATA.test(r.validade))) return null;
+    if (r.validade != null && (typeof r.validade !== 'string' || !dataReal(r.validade))) return null;
     if (r.fichaResultado != null && !umDe(r.fichaResultado, ['aprovado', 'reprovado', 'sem_ficha'] as const)) return null;
     if (r.quantidadeReprovada != null && !numero(r.quantidadeReprovada)) return null;
     if (r.destino != null && !umDe(r.destino, ['devolvido', 'retido'] as const)) return null;

@@ -94,7 +94,11 @@ rótulos da tela são a ordem dos comandos da importação.
 - [x] 2. Duas passadas de `acabarJuncoes` depois de `vaosNoCanto` (J67).
 - [x] 4. Janela/correr até a parede param na tampa (`aparadaNosColunetes` em `vaosNoCanto`): PC17 750→700, J15 1500,
   e janelas 1365/1230/950 → 1200/1200/900 no tipo e na prefeitura (= símbolo entre as tampas, conferido).
-- [ ] 3, 5, 6, 7
+- [x] 3. Vão livre na face (`vaosNoCanto`, ramo da perpendicular que passa, sem nenhum traço de esquadria): ponta solta
+  TAMPADA, parede de verdade, 60–150 cm e dentro do teto `vaoLivreMaxMm`. Mínimo de 60 cm (decisão minha: 47 cm
+  entre peças na empresa não é passagem). Efeito: tipo/v2/v3 +4 (as duas do print + 2 iguais na área de serviço),
+  empresa +2, prefeitura +45 (planta SEM porta desenhada: os buracos de porta entre ponta e face; pontas 127→75).
+- [ ] 5, 6, 7
 
 ## Verificação
 

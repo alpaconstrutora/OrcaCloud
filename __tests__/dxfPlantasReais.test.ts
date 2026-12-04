@@ -303,6 +303,14 @@ describe.skipIf(!existsSync(TIPO_V3))('planta real · tipo v3 (o arquivo importa
     expect(Math.abs(w - 1500)).toBeLessThanOrEqual(5);
   });
 
+  it('"Vão 1 · 2,10 m": a parede de 15 cm tampada a 95 cm de cada face da de 20 — dois vãos livres (decisão do usuário)', () => {
+    for (const y of [962720, 963870]) {
+      expect(aberturasEm(g!.paredes, 2312200, y, 100), `y=${y}`).toEqual(['passage']);
+      expect(larguraEm(g!.paredes, 2312200, y), `y=${y}`).toEqual([950]);
+    }
+    expect(soltasPerto(g!.paredes, 2312200, 963290, 1200)).toEqual([]);
+  });
+
   it('VL29 e os outros lados abertos de recuo de fachada: nem vão, nem parede (decisão do usuário)', () => {
     for (const [x, y] of [[2339424, 972745], [2339425, 955699], [2386370, 958440], [2416560, 948770]]) {
       expect(aberturasEm(g!.paredes, x, y, 300), `(${x}, ${y})`).toEqual([]);

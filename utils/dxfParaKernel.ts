@@ -1706,6 +1706,7 @@ export function aberturasDoDxf(
     janela,
     alturaPorta,
     tampas,
+    vaoLivreMaxMm: hip.vaoLivreMaxMm,
   });
   // As paredes que `vaosNoCanto` cria (a da janela até a parede, 04/12/2026: J67 do tipo v3) chegam DEPOIS do
   // fechamento de cantos: as pontas que param na face delas ficavam soltas. Segunda passada, depois de cortar
@@ -1856,6 +1857,8 @@ function colunetesNasPontas(paredes: ParedeComAberturas[], resumo: Pick<ResumoDe
 // Fecha o canto no cruzamento dos eixos e deixa vão livre no buraco.
 const VAO_NO_CANTO_MIN_MM = 400;
 const VAO_NO_CANTO_MAX_MM = 1500;
+/** Vão livre entre a ponta e a face da que passa: abaixo disso ninguém passa (47 cm entre peças, na empresa). */
+const VAO_LIVRE_NA_FACE_MIN_MM = 600;
 
 /** Quanto de um trecho os intervalos cobrem, sem contar duas vezes onde se sobrepõem. */
 function cobertura(intervalos: readonly [number, number][]): number {
@@ -1892,6 +1895,8 @@ export function vaosNoCanto(
     alturaPorta?: number;
     /** As tampas da camada de parede (ver `aparadaNosColunetes`): a esquadria para nelas. */
     tampas?: readonly { a: Ponto; b: Ponto; ux: number; uy: number }[];
+    /** O teto de vão livre das hipóteses (0 = não cria vão livre nenhum). */
+    vaoLivreMaxMm?: number;
   },
 ): ParedeComAberturas[] {
   const saida = paredes.map((p) => ({ ...p, a: { ...p.a }, b: { ...p.b }, aberturas: p.aberturas.map((ab) => ({ ...ab })) }));
@@ -1907,6 +1912,15 @@ export function vaosNoCanto(
     return Math.hypot(q.x - (a.x + t * dx), q.y - (a.y + t * dy));
   };
   const solta = (i: number, q: Ponto) => saida.every((o, j) => j === i || distSeg(q, o.a, o.b) > o.espessuraMm / 2 + 5);
+  /** A ponta `E` tem TAMPA: um traço da camada de parede atravessando a espessura ali (a parede termina no desenho). */
+  const tampada = (E: Ponto, ux: number, uy: number, espessura: number) =>
+    (simbolo?.tampas ?? []).some((s) => {
+      if (Math.abs(s.ux * ux + s.uy * uy) > 0.02) return false;
+      const t = ((s.a.x + s.b.x) / 2 - E.x) * ux + ((s.a.y + s.b.y) / 2 - E.y) * uy;
+      const na = -(s.a.x - E.x) * uy + (s.a.y - E.y) * ux;
+      const nb = -(s.b.x - E.x) * uy + (s.b.y - E.y) * ux;
+      return Math.abs(t) <= 10 && Math.max(Math.abs(na), Math.abs(nb)) <= espessura / 2 + 5 && Math.abs(na - nb) >= 0.8 * espessura;
+    });
   const usadas = new Set<string>();
   /** A ponta `lado` de `p` vai para `alvo`, ao longo do próprio eixo; aberturas acompanham a ponta `a`. */
   const moverPonta = (p: ParedeComAberturas, lado: 'a' | 'b', alvo: Ponto) => {
@@ -2034,6 +2048,13 @@ export function vaosNoCanto(
             declarados.add(`${s.peloNome ? 'nome' : 'camada'}:${s.esq}`);
             if (s.esq === 'correr') nomesDeCorrer.push({ camada: s.camada, ...(s.bloco ? { bloco: s.bloco } : {}) });
           }
+          if (intervalos.length === 0) {
+            // VÃO LIVRE NA FACE (04/12/2026, decisão do usuário — as duas de 95 cm do tipo v3): sem símbolo nenhum,
+            // a parede que TERMINA (ponta tampada no desenho) de frente para o corpo de uma perpendicular que passa
+            // deixa um vão livre. Sem a tampa a ponta não é fim de parede desenhado, e nada se inventa.
+            if (pontaDeQ === null && pontaSolta && paredeDeVerdade && largura >= VAO_LIVRE_NA_FACE_MIN_MM && largura <= Math.min(VAO_NO_CANTO_MAX_MM, simbolo.vaoLivreMaxMm ?? Infinity) && tampada(E, ux, uy, p.espessuraMm)) melhor = { j, ladoQ: null, C, tc, largura };
+            continue;
+          }
           if (intervalos.length < 2 || cobertura(intervalos) < 0.6 * largura) continue;
           // A HIERARQUIA (ver `esquadriaDoTraco` em `aberturasDoDxf`): o nome escrito vence a camada.
           // "PORTA - P4" (2 m, camada PORTAS) virava janela neste caso, na prancha do tipo.
@@ -2078,7 +2099,8 @@ export function vaosNoCanto(
       if (melhor.ladoQ === null) {
         // A perpendicular passa: ela não se move; só esta ponta deixa de estar solta.
         if (melhor.tipo === 'correr') resumo.correr++;
-        else resumo.janelas++;
+        else if (melhor.tipo === 'janela') resumo.janelas++;
+        else resumo.vaos++;
         if (pontaSolta) resumo.pontasSoltas = Math.max(0, resumo.pontasSoltas - 1);
         continue;
       }

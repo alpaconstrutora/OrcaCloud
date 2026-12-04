@@ -35,7 +35,7 @@ Pedidos posteriores que mudaram o rumo (mesma sessão, 02–03/12/2026):
 - [x] Importação DXF: nome (bloco › camada), senão largura (> 1,20 m = duas folhas) — `f71a65d5b`
 - [x] Ajustes da revisão final (aplicar tipo, embutida no catálogo, Igualar, vizinho no DXF) — `4ef9ce0e4`
 - [ ] Usuário confirmar na importação real a contagem do tipo v2 (13 de duas folhas, 13 de deslizar)
-- [ ] Pergunta em aberto: bloco "PORTA EMBUTIDA"/"POCKET" numa camada PORTAS hoje vira porta de abrir
+- [x] Bloco "PORTA EMBUTIDA"/"POCKET DOOR" numa camada PORTAS vira porta de correr embutida (usuário: "1 e 2 sim", 03/12/2026) — bolso só conta junto com porta/door
 
 ## Verificação
 

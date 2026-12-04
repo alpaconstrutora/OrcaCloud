@@ -7,18 +7,22 @@
 --      Problema 'reprovado' aceito no item do recibo e na divergência.
 --   B. CHECKs da FVM: reprovado sem destino, aceito com restrição sem restrição, sem_ficha com
 --      destino, ficha sem lote nem "a granel", reprovada > lote, aprovado com reprovada → 23514;
---      sem_ficha sem lote passa; resposta repetida (mesmo item da ficha) → 23505.
+--      sem_ficha sem lote passa; resposta repetida (mesmo item da ficha) → 23505;
+--      organization_id da linha vem do pedido (o que o INSERT manda é ignorado); "aceito com
+--      restrição" direto no INSERT (sem decisão) → 23514.
 --   C. NC de recebimento: material, organização e fornecedor vêm da linha de qualidade (o que o
---      INSERT manda é ignorado); NC com OE E qualidade → 23514.
+--      INSERT manda é ignorado); NC com OE E qualidade → 23514; NC sem origem → 23514; lote
+--      inexistente → 23503; NC de OE fica com organização e fornecedor NULL.
 --   D. Leitura: o FORNECEDOR do pedido lê o recibo (controle) mas não lê linha de qualidade,
---      resposta, NC de recebimento nem o histórico dela; o comprador (membro da org) lê tudo;
---      anon não tem SELECT.
+--      resposta, NC de recebimento nem o histórico dela, nem filtrando pela organização; o
+--      comprador (membro da org) lê tudo, com a organização na linha; anon não tem SELECT;
+--      o fornecedor não altera a NC de recebimento.
 --   E. Escrita: authenticated não insere/altera/apaga linha de qualidade nem resposta (42501),
 --      não cria NC de recebimento (42501) e o DELETE dela não alcança a linha; trata a NC
 --      (UPDATE de status) e o histórico grava receipt_quality_id e o autor; sem sessão, o
 --      autor é qualidade.ator; a NC não muda de origem (lote, OE) e o material não se apaga.
 --   F. Imutabilidade: NC de recebimento não se apaga (nem como postgres); recibo e item com
---      ficha não se apagam nem mudam de pedido (recibo sem ficha se apaga — controle); linha de
+--      ficha não se apagam nem mudam de pedido / de recibo (recibo sem ficha se apaga — controle); linha de
 --      qualidade só muda pela decisão do retido com qualidade.via_rpc, uma vez, com autor;
 --      resposta e linha não se apagam.
 --   G. Fase 2 não regride: NC de OE criada, tratada (histórico com work_order_id) e apagada
@@ -82,7 +86,7 @@ DO $$
 DECLARE
     org uuid; org2 uuid; m uuid; f uuid;
     obra uuid; forn uuid; po uuid; po2 uuid; tpl uuid; ci uuid; mat uuid;
-    rec uuid; ri uuid; q1 uuid; q2 uuid; nc uuid; oe uuid; nc_oe uuid;
+    rec uuid; rec3 uuid; ri uuid; q1 uuid; q2 uuid; nc uuid; oe uuid; nc_oe uuid;
     v text; n int;
     itens CONSTANT jsonb := '[{"code": "C1", "description": "Cimento", "unit": "sc", "quantity": 10}]';
 BEGIN
@@ -122,6 +126,8 @@ BEGIN
 
     INSERT INTO public.purchase_receipts (order_id, status, received_by, origem, nota_fiscal)
     VALUES (po, 'Divergência', m, 'APP', '000.123.456') RETURNING id INTO rec;
+    INSERT INTO public.purchase_receipts (order_id, status, received_by, origem, nota_fiscal)
+    VALUES (po, 'Recebido', m, 'APP', '000.123.457') RETURNING id INTO rec3;
 
     -- ── A. NF e problema 'reprovado' ─────────────────────────────────────────
     v := pg_temp.direto(format(
@@ -180,9 +186,9 @@ BEGIN
          VALUES (%L, %L, ''L-3'', 5, ''aprovado'', 1, %L) RETURNING id::text', ri, mat, m));
     PERFORM pg_temp.caso(25, 'aprovado com quantidade reprovada → 23514', v LIKE '23514:%', v);
     v := pg_temp.direto(format(
-        'INSERT INTO public.purchase_receipt_item_quality (receipt_item_id, controlled_item_id, sem_lote, quantidade, ficha_resultado, respondido_por)
-         VALUES (%L, %L, true, 5, ''aprovado'', %L) RETURNING id::text', ri, mat, m));
-    PERFORM pg_temp.caso(26, 'aprovado "a granel, sem lote" passa', v LIKE 'ok:%', v);
+        'INSERT INTO public.purchase_receipt_item_quality (receipt_item_id, controlled_item_id, sem_lote, quantidade, ficha_resultado, respondido_por, organization_id)
+         VALUES (%L, %L, true, 5, ''aprovado'', %L, %L) RETURNING organization_id::text', ri, mat, m, org2));
+    PERFORM pg_temp.caso(26, 'aprovado "a granel, sem lote" passa; organization_id vem do pedido (org mandada ignorada)', v = 'ok:' || org::text, v);
     v := pg_temp.direto(format(
         'INSERT INTO public.purchase_receipt_item_quality (receipt_item_id, controlled_item_id, quantidade, ficha_resultado, respondido_por)
          VALUES (%L, %L, 5, ''sem_ficha'', %L) RETURNING id::text', ri, mat, m));
@@ -190,6 +196,10 @@ BEGIN
     v := pg_temp.direto(format(
         'INSERT INTO public.purchase_receipt_item_checks (quality_id, checklist_item_id, response_status) VALUES (%L, %L, ''conforme'') RETURNING id::text', q2, ci));
     PERFORM pg_temp.caso(28, 'resposta repetida para o mesmo item da ficha → 23505', v LIKE '23505:%', v);
+    v := pg_temp.direto(format(
+        'INSERT INTO public.purchase_receipt_item_quality (receipt_item_id, controlled_item_id, lote, quantidade, ficha_resultado, quantidade_reprovada, destino, problema, restricao, decidido_por, decidido_em, respondido_por)
+         VALUES (%L, %L, ''L-4'', 5, ''reprovado'', 1, ''aceito_restricao'', ''Rasgado'', ''Só contrapiso'', %L, now(), %L) RETURNING id::text', ri, mat, m, m));
+    PERFORM pg_temp.caso(29, 'aceito com restrição direto no INSERT (sem decisão) → 23514', v LIKE '23514:%', v);
 
     -- ── C. NC de recebimento (nasce como postgres = o núcleo) ────────────────
     PERFORM set_config('qualidade.ator', m::text, true);
@@ -206,6 +216,13 @@ BEGIN
     PERFORM pg_temp.caso(31, 'NC com OE e qualidade → 23514', v LIKE '23514:%', v);
     v := pg_temp.direto('INSERT INTO public.non_conformances (description) VALUES (''sem origem'') RETURNING id::text');
     PERFORM pg_temp.caso(32, 'NC sem origem → 23514', v LIKE '23514:%', v);
+    v := pg_temp.direto(format(
+        'INSERT INTO public.non_conformances (description, receipt_quality_id) VALUES (''x'', %L) RETURNING id::text', gen_random_uuid()));
+    PERFORM pg_temp.caso(33, 'NC com lote inexistente → 23503', v LIKE '23503:%', v);
+    v := pg_temp.direto(format(
+        'INSERT INTO public.non_conformances (description, work_order_id, organization_id, supplier_id) VALUES (''x'', %L, %L, %L)
+         RETURNING (organization_id IS NULL AND supplier_id IS NULL)::text', oe, org, forn));
+    PERFORM pg_temp.caso(34, 'NC de OE fica com organização e fornecedor NULL', v = 'ok:true', v);
 
     -- ── E. Escrita pela API ─────────────────────────────────────────────────
     v := pg_temp.como(m, 'authenticated', format(
@@ -256,6 +273,10 @@ BEGIN
     v := pg_temp.como(m, 'authenticated', format(
         'UPDATE public.non_conformances SET controlled_item_id = NULL, description = ''Sacos úmidos (2)'' WHERE id = %L RETURNING coalesce(controlled_item_id::text, ''nulo'')', nc));
     PERFORM pg_temp.caso(52, 'NC de recebimento não perde o material', v = 'ok:' || mat::text, v);
+    v := pg_temp.como(f, 'authenticated', format(
+        'WITH u AS (UPDATE public.non_conformances SET status = ''closed'', causa = ''x'', corrective_action = ''x'' WHERE id = %L RETURNING 1) SELECT count(*)::text FROM u', nc));
+    PERFORM pg_temp.caso(53, 'fornecedor não altera a NC de recebimento',
+        v = 'ok:0' AND (SELECT status FROM public.non_conformances WHERE id = nc) = 'in_treatment', v);
 
     -- ── D. Leitura ──────────────────────────────────────────────────────────
     v := pg_temp.como(f, 'authenticated', format('SELECT count(*)::text FROM public.purchase_receipts WHERE id = %L', rec));
@@ -276,6 +297,10 @@ BEGIN
     PERFORM pg_temp.caso(67, 'comprador lê a NC de recebimento', v = 'ok:1', v);
     v := pg_temp.como(m, 'authenticated', format('SELECT (count(*) >= 2)::text FROM public.non_conformance_history WHERE receipt_quality_id = %L', q1));
     PERFORM pg_temp.caso(68, 'comprador lê o histórico da NC de recebimento', v = 'ok:true', v);
+    v := pg_temp.como(m, 'authenticated', format('SELECT organization_id::text FROM public.purchase_receipt_item_quality WHERE id = %L', q1));
+    PERFORM pg_temp.caso(69, 'comprador (membro) lê a organização na linha de qualidade', v = 'ok:' || org::text, v);
+    v := pg_temp.como(f, 'authenticated', format('SELECT count(*)::text FROM public.purchase_receipt_item_quality WHERE organization_id = %L', org));
+    PERFORM pg_temp.caso(59, 'não membro não lê linha de qualidade nem filtrando pela organização', v = 'ok:0', v);
 
     -- ── F. Imutabilidade (como postgres) ──────────────────────────────────────
     v := pg_temp.direto(format('DELETE FROM public.non_conformances WHERE id = %L RETURNING id::text', nc));
@@ -284,6 +309,8 @@ BEGIN
     PERFORM pg_temp.caso(71, 'recibo com ficha não se apaga → 42501', v LIKE '42501:%', v);
     v := pg_temp.direto(format('DELETE FROM public.purchase_receipt_items WHERE id = %L RETURNING id::text', ri));
     PERFORM pg_temp.caso(72, 'item do recibo com ficha não se apaga → 42501', v LIKE '42501:%', v);
+    v := pg_temp.direto(format('UPDATE public.purchase_receipt_items SET receipt_id = %L WHERE id = %L RETURNING id::text', rec3, ri));
+    PERFORM pg_temp.caso(79, 'item do recibo com ficha não muda de recibo → 42501', v LIKE '42501:%', v);
     v := pg_temp.direto(format('UPDATE public.purchase_receipts SET order_id = %L WHERE id = %L RETURNING id::text', po2, rec));
     PERFORM pg_temp.caso(73, 'recibo com ficha não muda de pedido → 42501', v LIKE '42501:%', v);
     v := pg_temp.direto(format('UPDATE public.purchase_receipts SET notes = ''obs'' WHERE id = %L RETURNING notes', rec));
@@ -353,28 +380,33 @@ BEGIN
         AND NOT has_table_privilege('anon', 'public.purchase_receipt_item_checks', 'SELECT')
         AND has_table_privilege('authenticated', 'public.purchase_receipt_item_quality', 'SELECT')
         AND has_table_privilege('authenticated', 'public.purchase_receipt_item_checks', 'SELECT'), NULL);
-    PERFORM pg_temp.caso(102, '_recebimento_item_da_minha_org: DEFINER, search_path fixo, só authenticated',
-        (SELECT p.prosecdef AND 'search_path=public, pg_temp' = ANY (p.proconfig)
-                AND has_function_privilege('authenticated', p.oid, 'EXECUTE')
-                AND NOT has_function_privilege('anon', p.oid, 'EXECUTE')
-                AND NOT EXISTS (SELECT 1 FROM aclexplode(coalesce(p.proacl, acldefault('f', p.proowner))) x
-                                 WHERE x.grantee = 0 AND x.privilege_type = 'EXECUTE')
-           FROM pg_proc p WHERE p.oid = 'public._recebimento_item_da_minha_org(uuid)'::regprocedure), NULL);
+    PERFORM pg_temp.caso(102, 'policies da FVM, respostas e histórico por conjunto (organization_id IN minhas_orgs_membro), sem função por linha',
+        (SELECT count(*) FROM pg_policies pp
+          WHERE pp.schemaname = 'public'
+            AND pp.policyname IN ('purchase_receipt_item_quality_select', 'purchase_receipt_item_checks_select',
+                                  'non_conformance_history_recebimento_select')
+            AND pp.qual LIKE '%organization_id IN ( SELECT minhas_orgs_membro()%'
+            AND pp.qual NOT LIKE '%_recebimento_item%') = 3
+        AND to_regprocedure('public._recebimento_item_da_minha_org(uuid)') IS NULL
+        AND (SELECT a.attnotnull FROM pg_attribute a
+              WHERE a.attrelid = 'public.purchase_receipt_item_quality'::regclass AND a.attname = 'organization_id'), NULL);
     PERFORM pg_temp.caso(103, 'funções de gatilho fora de PUBLIC/anon/authenticated, search_path fixo',
         (SELECT bool_and(NOT has_function_privilege('anon', p.oid, 'EXECUTE')
                      AND NOT has_function_privilege('authenticated', p.oid, 'EXECUTE')
                      AND NOT EXISTS (SELECT 1 FROM aclexplode(coalesce(p.proacl, acldefault('f', p.proowner))) x
                                       WHERE x.grantee = 0 AND x.privilege_type = 'EXECUTE')
-                     AND 'search_path=public, pg_temp' = ANY (p.proconfig)) AND count(*) = 5
+                     AND 'search_path=public, pg_temp' = ANY (p.proconfig)) AND count(*) = 6
            FROM pg_proc p
           WHERE p.pronamespace = 'public'::regnamespace
-            AND p.proname IN ('purchase_receipt_item_quality_imutavel', 'purchase_receipts_qualidade_bloqueia',
+            AND p.proname IN ('purchase_receipt_item_quality_org_do_pedido',
+                              'purchase_receipt_item_quality_imutavel', 'purchase_receipts_qualidade_bloqueia',
                               'non_conformances_servico_controlado', 'non_conformances_grava_historico',
                               'qualidade_bloqueia_exclusao_direta')), NULL);
-    PERFORM pg_temp.caso(104, 'gatilhos novos no lugar (4) e os da fase 2 na NC (5)',
+    PERFORM pg_temp.caso(104, 'gatilhos novos no lugar (5) e os da fase 2 na NC (5)',
         (SELECT count(*) FROM pg_trigger t WHERE NOT t.tgisinternal
-            AND t.tgname IN ('trg_purchase_receipt_item_quality_imutavel', 'trg_purchase_receipt_item_checks_imutavel',
-                             'trg_purchase_receipts_qualidade_bloqueia', 'trg_purchase_receipt_items_qualidade_bloqueia')) = 4
+            AND t.tgname IN ('trg_purchase_receipt_item_quality_org_do_pedido',
+                             'trg_purchase_receipt_item_quality_imutavel', 'trg_purchase_receipt_item_checks_imutavel',
+                             'trg_purchase_receipts_qualidade_bloqueia', 'trg_purchase_receipt_items_qualidade_bloqueia')) = 5
         AND (SELECT count(*) FROM pg_trigger t WHERE NOT t.tgisinternal
             AND t.tgrelid = 'public.non_conformances'::regclass AND t.tgname LIKE 'trg_non_conformances_%') = 5, NULL);
 END $$;

@@ -15,12 +15,14 @@
 --     POR LOTE do item do recibo ("+ outro lote" = outra linha): material controlado, lote
 --     (ou "a granel, sem lote"), validade, quantidade do lote, resultado, quantidade
 --     reprovada, destino (devolvido / retido / aceito com restrição), problema, restrição,
---     decisão do retido, revisão do procedimento, quem respondeu.
+--     decisão do retido, revisão do procedimento, quem respondeu, e organization_id (a do
+--     pedido, gravada pelo banco — base da RLS por conjunto).
 --   • purchase_receipt_item_checks — as respostas da ficha, com a cópia congelada do item
 --     verificado (descrição, critério, método).
 --   • Imutável: as duas tabelas não se apagam; a resposta não muda; a linha de qualidade só
 --     muda pela decisão do retido (retido → devolvido / aceito com restrição, UMA vez, com
---     a variável de transação qualidade.via_rpc = 'on', ligada só pela RPC da decisão).
+--     a variável de transação qualidade.via_rpc = 'on', ligada só pela RPC da decisão;
+--     "aceito com restrição" só existe com decisão — não nasce direto no INSERT).
 --     Recibo / item de recibo com ficha não se apaga nem muda de pedido / de recibo.
 --   • non_conformances: work_order_id passa a NULL; + receipt_quality_id (origem
 --     recebimento), organization_id (do pedido) e supplier_id (fornecedor do pedido —
@@ -28,8 +30,9 @@
 --     fase 2 valem para as duas origens:
 --       – non_conformances_servico_controlado: NC de recebimento copia material,
 --         organização e fornecedor da linha de qualidade (o que vier no INSERT é
---         ignorado); nenhuma NC muda de origem (OE, linha de qualidade, organização,
---         fornecedor) num UPDATE direto;
+--         ignorado; linha de qualidade inexistente → 23503; pela API → 42501); NC de OE
+--         fica com organização e fornecedor NULL; nenhuma NC muda de origem (OE, linha de
+--         qualidade, organização, fornecedor) num UPDATE direto;
 --       – non_conformances_grava_historico (alteração e exclusão): grava receipt_quality_id
 --         e o autor por coalesce(auth.uid(), qualidade.ator) — o núcleo roda pela Edge como
 --         service_role (auth.uid() nulo) e liga qualidade.ator com o ator explícito;
@@ -37,35 +40,39 @@
 --   • non_conformance_history: work_order_id passa a NULL; + receipt_quality_id.
 --
 -- REGRA #7:
---   Pergunta 1 — policies novas (todas TO authenticated, sem OR):
---     · purchase_receipt_item_quality_select: _recebimento_item_da_minha_org(receipt_item_id)
---       = sou MEMBRO da organização do pedido (_pedido_org) — o fornecedor do pedido
+--   Pergunta 1 — policies novas (todas TO authenticated, sem OR, todas POR CONJUNTO — nenhuma
+--   função por linha):
+--     · purchase_receipt_item_quality_select: organization_id IN minhas_orgs_membro().
+--       organization_id é a organização do pedido (_pedido_org), DESNORMALIZADA na linha pelo
+--       gatilho BEFORE INSERT (o que vier é ignorado) e imutável. O fornecedor do pedido
 --       (purchase_order_is_supplier) NÃO lê;
---     · purchase_receipt_item_checks_select: quality_id IN (linhas de qualidade que a RLS
---       acima me deixa ver);
+--     · purchase_receipt_item_checks_select: quality_id IN (linhas de qualidade com
+--       organization_id IN minhas_orgs_membro());
 --     · non_conformances_recebimento_select / _update: receipt_quality_id IS NOT NULL AND
 --       organization_id IN minhas_orgs_membro(). A policy da OE (non_conformances_access,
 --       FOR ALL pela OE) fica como está: para NC de recebimento (work_order_id NULL) o
---       EXISTS dela é falso. Sem policy de INSERT/DELETE para NC de recebimento: o membro
---       que tenta criar recebe 42501 (nasce só pelo núcleo) e o DELETE não alcança a linha;
+--       EXISTS dela é falso. Sem policy de INSERT/DELETE para NC de recebimento: quem tenta
+--       criar pela API recebe 42501 (o gatilho recusa; nasce só pelo núcleo) e o DELETE não
+--       alcança a linha;
 --     · non_conformance_history_recebimento_select: receipt_quality_id IN (linhas de
---       qualidade visíveis) — mesma pessoa que lê a NC (a organização da NC é a do pedido).
---   Pergunta 2 — funções:
---     · _recebimento_item_da_minha_org(uuid) — NOVA, SECURITY DEFINER (precisa de
---       _pedido_org, que authenticated não executa). Responde só "o usuário que chama é
---       membro da organização do pedido deste item de recibo" (minhas_orgs_membro() —
---       da própria sessão); não devolve organização, pedido nem nada da linha.
---       REVOKE FROM PUBLIC, anon + GRANT authenticated (é chamada pela policy).
---     · purchase_receipt_item_quality_imutavel() — NOVA, função de gatilho, INVOKER (não lê
---       tabela). purchase_receipts_qualidade_bloqueia() — NOVA, função de gatilho, DEFINER
---       (o EXISTS nas linhas de qualidade não pode depender da RLS de quem apaga).
---       Funções de gatilho não são chamáveis por RPC ("trigger functions can only be
---       called as triggers"); REVOKE FROM PUBLIC, anon, authenticated, sem GRANT.
---     · Recriadas (CREATE OR REPLACE, mesma assinatura — trigger functions):
---       non_conformances_servico_controlado (INVOKER), non_conformances_grava_historico
---       (DEFINER, só copia a própria linha para o histórico), qualidade_bloqueia_exclusao_direta
---       (INVOKER). REVOKE FROM PUBLIC, anon, authenticated, sem GRANT (gatilho dispara
---       sem EXECUTE de quem grava).
+--       qualidade com organization_id IN minhas_orgs_membro()) — mesma pessoa que lê a NC
+--       (a organização da NC é a da linha de qualidade).
+--   Pergunta 2 — funções (todas de gatilho; nenhuma RPC nova):
+--     · purchase_receipt_item_quality_org_do_pedido() — NOVA, INVOKER: só roda no INSERT,
+--       que só o núcleo (DEFINER, dono postgres) faz — authenticated não tem INSERT.
+--     · purchase_receipt_item_quality_imutavel() — NOVA, INVOKER (não lê tabela).
+--     · purchase_receipts_qualidade_bloqueia() — NOVA, DEFINER (o EXISTS nas linhas de
+--       qualidade não pode depender da RLS de quem apaga).
+--     · Recriadas com CREATE OR REPLACE — não DROP + CREATE: função de gatilho tem assinatura
+--       fixa `() RETURNS trigger`, que não muda aqui, e os gatilhos da fase 2 dependem dela
+--       (DROP exigiria CASCADE e recriar os gatilhos); a regra "DROP da assinatura antiga"
+--       vale para função cuja assinatura muda. São: non_conformances_servico_controlado
+--       (INVOKER), non_conformances_grava_historico (DEFINER, só copia a própria linha para o
+--       histórico), qualidade_bloqueia_exclusao_direta (INVOKER).
+--     Funções de gatilho não são chamáveis por RPC ("trigger functions can only be called
+--     as triggers") e disparam sem EXECUTE de quem grava: REVOKE FROM PUBLIC, anon,
+--     authenticated, sem GRANT. (No banco vivo, 04/12, a fase 2 dava EXECUTE a authenticated
+--     nas três recriadas — este REVOKE tira.)
 --   Tabelas novas: RLS ligada; REVOKE ALL de PUBLIC, anon, authenticated; GRANT SELECT a
 --   authenticated. Ninguém da API escreve nelas — só o núcleo (SECURITY DEFINER).
 --
@@ -149,6 +156,7 @@ CREATE TABLE IF NOT EXISTS public.purchase_receipt_item_quality (
     decidido_em           timestamptz,
     procedimento_revisao  text,
     respondido_por        uuid        NOT NULL,
+    organization_id       uuid        NOT NULL REFERENCES public.organizations(id) ON DELETE RESTRICT,
     created_at            timestamptz NOT NULL DEFAULT now()
 );
 
@@ -187,6 +195,12 @@ ALTER TABLE public.purchase_receipt_item_quality DROP CONSTRAINT IF EXISTS purch
 ALTER TABLE public.purchase_receipt_item_quality ADD CONSTRAINT purchase_receipt_item_quality_restricao
     CHECK (destino IS DISTINCT FROM 'aceito_restricao' OR btrim(coalesce(restricao, '')) <> '');
 
+-- aceito com restrição só existe com decisão (o gatilho de INSERT zera decidido_por/em; no
+-- UPDATE da decisão o gatilho BEFORE grava decidido_por antes de o CHECK ser avaliado)
+ALTER TABLE public.purchase_receipt_item_quality DROP CONSTRAINT IF EXISTS purchase_receipt_item_quality_aceito_so_por_decisao;
+ALTER TABLE public.purchase_receipt_item_quality ADD CONSTRAINT purchase_receipt_item_quality_aceito_so_por_decisao
+    CHECK (destino IS DISTINCT FROM 'aceito_restricao' OR decidido_por IS NOT NULL);
+
 -- com ficha (aprovado/reprovado): lote ou "a granel, sem lote"
 ALTER TABLE public.purchase_receipt_item_quality DROP CONSTRAINT IF EXISTS purchase_receipt_item_quality_lote;
 ALTER TABLE public.purchase_receipt_item_quality ADD CONSTRAINT purchase_receipt_item_quality_lote
@@ -203,6 +217,8 @@ CREATE INDEX IF NOT EXISTS idx_purchase_receipt_item_quality_material
     ON public.purchase_receipt_item_quality (controlled_item_id);
 CREATE INDEX IF NOT EXISTS idx_purchase_receipt_item_quality_retido
     ON public.purchase_receipt_item_quality (destino) WHERE destino = 'retido';
+CREATE INDEX IF NOT EXISTS idx_purchase_receipt_item_quality_org
+    ON public.purchase_receipt_item_quality (organization_id);
 
 COMMENT ON TABLE public.purchase_receipt_item_quality IS
     'Ficha de verificação de material (FVM) no recebimento — uma linha por LOTE do item do recibo. '
@@ -214,6 +230,9 @@ COMMENT ON COLUMN public.purchase_receipt_item_quality.quantidade_reprovada IS
     'Parte do lote reprovada (≤ quantidade); o destino vale só para ela, o resto do lote é aceito.';
 COMMENT ON COLUMN public.purchase_receipt_item_quality.destino IS
     'Destino da quantidade reprovada: devolvido | retido (aguardando decisão) | aceito_restricao (só pela decisão do retido).';
+COMMENT ON COLUMN public.purchase_receipt_item_quality.organization_id IS
+    'Organização do pedido (_pedido_org), gravada pelo banco no INSERT (o que vier é ignorado) e imutável — '
+    'base da RLS por conjunto da FVM, das respostas e do histórico da NC de recebimento.';
 COMMENT ON COLUMN public.purchase_receipt_item_quality.decidido_por IS
     'Quem decidiu o retido — gravado pelo banco: coalesce(auth.uid(), qualidade.ator).';
 
@@ -251,8 +270,10 @@ ALTER TABLE public.non_conformances ALTER COLUMN work_order_id DROP NOT NULL;
 ALTER TABLE public.non_conformances
     ADD COLUMN IF NOT EXISTS receipt_quality_id uuid
         REFERENCES public.purchase_receipt_item_quality(id) ON DELETE RESTRICT,
+    -- RESTRICT (não CASCADE): a NC de recebimento não se apaga (gatilho), então a cascata
+    -- só trocaria a mensagem; o registro da qualidade segura a organização.
     ADD COLUMN IF NOT EXISTS organization_id uuid
-        REFERENCES public.organizations(id) ON DELETE CASCADE,
+        REFERENCES public.organizations(id) ON DELETE RESTRICT,
     ADD COLUMN IF NOT EXISTS supplier_id uuid
         REFERENCES public.suppliers(id) ON DELETE SET NULL;
 
@@ -295,9 +316,9 @@ COMMENT ON COLUMN public.non_conformance_history.receipt_quality_id IS
 -- ── 6. Gatilhos da fase 2, adaptados às duas origens ─────────────────────────
 
 -- 6.1 Material/organização/fornecedor vêm da origem; a NC não muda de origem.
--- INVOKER (como na fase 2): a NC de OE é gravada por quem enxerga a OE; a NC de
--- recebimento só nasce pelo núcleo (DEFINER, dono postgres) — authenticated não tem
--- policy de INSERT para ela.
+-- INVOKER (como na fase 2): a NC de OE é gravada por quem enxerga a OE. A NC de
+-- recebimento só nasce pelo núcleo (DEFINER, dono postgres): pela API (authenticated /
+-- anon) o INSERT é recusado aqui com 42501, antes de qualquer leitura.
 CREATE OR REPLACE FUNCTION public.non_conformances_servico_controlado()
 RETURNS trigger
 LANGUAGE plpgsql
@@ -322,24 +343,37 @@ BEGIN
     END IF;
 
     IF NEW.receipt_quality_id IS NOT NULL THEN
-        -- Recebimento: tudo vem da linha de qualidade → item → recibo → pedido.
+        -- Recebimento: material e organização da linha de qualidade; fornecedor do pedido.
         IF TG_OP = 'INSERT' OR NEW.receipt_quality_id IS DISTINCT FROM OLD.receipt_quality_id THEN
-            SELECT q.controlled_item_id, public._pedido_org(r.order_id), po.supplier_id
+            IF current_user IN ('authenticated', 'anon') THEN
+                RAISE EXCEPTION 'A não conformidade de recebimento nasce só pela conferência do recebimento.'
+                    USING ERRCODE = '42501';
+            END IF;
+            SELECT q.controlled_item_id, q.organization_id, po.supplier_id
               INTO NEW.controlled_item_id, NEW.organization_id, NEW.supplier_id
               FROM public.purchase_receipt_item_quality q
               JOIN public.purchase_receipt_items i ON i.id = q.receipt_item_id
               JOIN public.purchase_receipts r      ON r.id = i.receipt_id
               LEFT JOIN public.purchase_orders po  ON po.id = r.order_id
              WHERE q.id = NEW.receipt_quality_id;
+            IF NOT FOUND THEN
+                RAISE EXCEPTION 'A linha de qualidade (lote) da não conformidade não existe.'
+                    USING ERRCODE = '23503';
+            END IF;
         ELSIF pg_trigger_depth() = 1 THEN
             NEW.controlled_item_id := OLD.controlled_item_id;
         END IF;
-    ELSIF TG_OP = 'INSERT' OR NEW.work_order_id IS DISTINCT FROM OLD.work_order_id THEN
-        SELECT wo.controlled_item_id INTO NEW.controlled_item_id
-          FROM public.work_orders wo
-         WHERE wo.id = NEW.work_order_id;
-    ELSIF pg_trigger_depth() = 1 THEN
-        NEW.controlled_item_id := OLD.controlled_item_id;
+    ELSE
+        -- OE: organização e fornecedor são do recebimento — ficam NULL (a OE diz a organização).
+        NEW.organization_id := NULL;
+        NEW.supplier_id     := NULL;
+        IF TG_OP = 'INSERT' OR NEW.work_order_id IS DISTINCT FROM OLD.work_order_id THEN
+            SELECT wo.controlled_item_id INTO NEW.controlled_item_id
+              FROM public.work_orders wo
+             WHERE wo.id = NEW.work_order_id;
+        ELSIF pg_trigger_depth() = 1 THEN
+            NEW.controlled_item_id := OLD.controlled_item_id;
+        END IF;
     END IF;
     RETURN NEW;
 END;
@@ -420,6 +454,37 @@ $$;
 
 -- ── 7. Imutabilidade da FVM ──────────────────────────────────────────────────
 
+-- 7.0 INSERT da linha de qualidade: organization_id = organização do pedido (_pedido_org),
+-- o que vier é ignorado (base da RLS por conjunto); decisão não nasce no INSERT
+-- (decidido_por/em NULL — "aceito com restrição" direto esbarra no CHECK
+-- purchase_receipt_item_quality_aceito_so_por_decisao). INVOKER: só o núcleo (DEFINER,
+-- dono postgres) insere — authenticated/anon não têm INSERT; service_role executa _pedido_org.
+CREATE OR REPLACE FUNCTION public.purchase_receipt_item_quality_org_do_pedido()
+RETURNS trigger
+LANGUAGE plpgsql
+SECURITY INVOKER
+SET search_path = public, pg_temp
+AS $$
+BEGIN
+    SELECT public._pedido_org(r.order_id) INTO NEW.organization_id
+      FROM public.purchase_receipt_items i
+      JOIN public.purchase_receipts r ON r.id = i.receipt_id
+     WHERE i.id = NEW.receipt_item_id;
+    IF NEW.organization_id IS NULL THEN
+        RAISE EXCEPTION 'O pedido deste recebimento não tem organização — a ficha do material não pode ser gravada.'
+            USING ERRCODE = '23502';
+    END IF;
+    NEW.decidido_por := NULL;
+    NEW.decidido_em  := NULL;
+    RETURN NEW;
+END;
+$$;
+
+DROP TRIGGER IF EXISTS trg_purchase_receipt_item_quality_org_do_pedido ON public.purchase_receipt_item_quality;
+CREATE TRIGGER trg_purchase_receipt_item_quality_org_do_pedido
+    BEFORE INSERT ON public.purchase_receipt_item_quality
+    FOR EACH ROW EXECUTE FUNCTION public.purchase_receipt_item_quality_org_do_pedido();
+
 -- 7.1 Linhas de qualidade e respostas: não se apagam; resposta não muda; a linha de
 -- qualidade só muda pela decisão do retido (qualidade.via_rpc = 'on', ligada só pela
 -- RPC da decisão): destino retido → devolvido | aceito_restricao, uma vez; o resto da
@@ -450,11 +515,11 @@ BEGIN
        OR NEW.destino NOT IN ('devolvido', 'aceito_restricao')
        OR (NEW.id, NEW.receipt_item_id, NEW.controlled_item_id, NEW.lote, NEW.sem_lote, NEW.validade,
            NEW.quantidade, NEW.ficha_resultado, NEW.quantidade_reprovada, NEW.problema,
-           NEW.procedimento_revisao, NEW.respondido_por, NEW.created_at)
+           NEW.procedimento_revisao, NEW.respondido_por, NEW.organization_id, NEW.created_at)
           IS DISTINCT FROM
           (OLD.id, OLD.receipt_item_id, OLD.controlled_item_id, OLD.lote, OLD.sem_lote, OLD.validade,
            OLD.quantidade, OLD.ficha_resultado, OLD.quantidade_reprovada, OLD.problema,
-           OLD.procedimento_revisao, OLD.respondido_por, OLD.created_at) THEN
+           OLD.procedimento_revisao, OLD.respondido_por, OLD.organization_id, OLD.created_at) THEN
         RAISE EXCEPTION 'A ficha de verificação do material não muda depois de gravada — só a decisão do material retido, uma vez, pela Qualidade.'
             USING ERRCODE = '42501';
     END IF;
@@ -533,40 +598,21 @@ CREATE TRIGGER trg_purchase_receipt_items_qualidade_bloqueia
 
 -- ── 8. RLS ───────────────────────────────────────────────────────────────────
 
--- 8.1 "Sou membro da organização do pedido deste item de recibo?" — para as policies.
--- DEFINER porque _pedido_org não é executável por authenticated (só service_role).
--- Responde só sobre quem chama (minhas_orgs_membro()); sem linha → false.
-CREATE OR REPLACE FUNCTION public._recebimento_item_da_minha_org(p_receipt_item_id uuid)
-RETURNS boolean
-LANGUAGE sql
-STABLE
-SECURITY DEFINER
-SET search_path = public, pg_temp
-AS $$
-    SELECT COALESCE((
-        SELECT public._pedido_org(r.order_id) IN (SELECT public.minhas_orgs_membro())
-          FROM public.purchase_receipt_items i
-          JOIN public.purchase_receipts r ON r.id = i.receipt_id
-         WHERE i.id = p_receipt_item_id
-    ), false)
-$$;
-
-COMMENT ON FUNCTION public._recebimento_item_da_minha_org(uuid) IS
-    'RLS da FVM (Qualidade SiAC, fase 3a): true se quem chama é membro da organização do pedido '
-    '(_pedido_org) do item de recibo. Não devolve nada da linha. Migration aplicar_20271204900000.';
-
+-- 8.1 FVM e respostas: membro da organização do pedido (organization_id desnormalizada na
+-- linha de qualidade), POR CONJUNTO — sem função por linha.
 ALTER TABLE public.purchase_receipt_item_quality ENABLE ROW LEVEL SECURITY;
 ALTER TABLE public.purchase_receipt_item_checks  ENABLE ROW LEVEL SECURITY;
 
 DROP POLICY IF EXISTS purchase_receipt_item_quality_select ON public.purchase_receipt_item_quality;
 CREATE POLICY purchase_receipt_item_quality_select ON public.purchase_receipt_item_quality
     FOR SELECT TO authenticated
-    USING (public._recebimento_item_da_minha_org(receipt_item_id));
+    USING (organization_id IN (SELECT public.minhas_orgs_membro()));
 
 DROP POLICY IF EXISTS purchase_receipt_item_checks_select ON public.purchase_receipt_item_checks;
 CREATE POLICY purchase_receipt_item_checks_select ON public.purchase_receipt_item_checks
     FOR SELECT TO authenticated
-    USING (quality_id IN (SELECT q.id FROM public.purchase_receipt_item_quality q));
+    USING (quality_id IN (SELECT q.id FROM public.purchase_receipt_item_quality q
+                           WHERE q.organization_id IN (SELECT public.minhas_orgs_membro())));
 
 REVOKE ALL ON TABLE public.purchase_receipt_item_quality, public.purchase_receipt_item_checks
     FROM PUBLIC, anon, authenticated;
@@ -595,13 +641,15 @@ DROP POLICY IF EXISTS non_conformance_history_recebimento_select ON public.non_c
 CREATE POLICY non_conformance_history_recebimento_select ON public.non_conformance_history
     FOR SELECT TO authenticated
     USING (receipt_quality_id IS NOT NULL
-           AND receipt_quality_id IN (SELECT q.id FROM public.purchase_receipt_item_quality q));
+           AND receipt_quality_id IN (SELECT q.id FROM public.purchase_receipt_item_quality q
+                                       WHERE q.organization_id IN (SELECT public.minhas_orgs_membro())));
 
 -- ── 9. Privilégios das funções ───────────────────────────────────────────────
-REVOKE EXECUTE ON FUNCTION public._recebimento_item_da_minha_org(uuid) FROM PUBLIC, anon;
-GRANT  EXECUTE ON FUNCTION public._recebimento_item_da_minha_org(uuid) TO authenticated;
-
--- Funções de gatilho: ninguém da API chama (o gatilho dispara sem EXECUTE de quem grava).
+-- Funções de gatilho: não são chamáveis por RPC e o gatilho dispara sem EXECUTE de quem
+-- grava. No banco vivo (ACL conferida em 04/12) a fase 2 dava EXECUTE a authenticated nas
+-- três recriadas abaixo — este REVOKE tira. As três novas nascem com o EXECUTE padrão do
+-- Postgres para PUBLIC — o REVOKE tira também.
+REVOKE EXECUTE ON FUNCTION public.purchase_receipt_item_quality_org_do_pedido() FROM PUBLIC, anon, authenticated;
 REVOKE EXECUTE ON FUNCTION public.purchase_receipt_item_quality_imutavel() FROM PUBLIC, anon, authenticated;
 REVOKE EXECUTE ON FUNCTION public.purchase_receipts_qualidade_bloqueia()   FROM PUBLIC, anon, authenticated;
 REVOKE EXECUTE ON FUNCTION public.non_conformances_servico_controlado()     FROM PUBLIC, anon, authenticated;

@@ -70,6 +70,8 @@ describe('um detalhe só: investidor pelo link e gestor no app', () => {
         expect(svc.acompToken).toHaveBeenCalledWith('tok', 'op1');
         expect(svc.vista).not.toHaveBeenCalled();
         expect(screen.queryByRole('region', { name: 'Só para o gestor' })).toBeNull();
+        // Landing (E1): o investidor abre a apresentação de dentro do portal.
+        expect(screen.getAllByRole('button', { name: /Ver apresentação/ })).toHaveLength(1);
     });
 
     it('gestor (sem token): as MESMAS abas, lidas pela sessão, com a faixa (Interesses e Editar)', async () => {
@@ -80,6 +82,9 @@ describe('um detalhe só: investidor pelo link e gestor no app', () => {
         for (const aba of ['Apresentação', 'Acompanhamento', 'Viabilidade', 'Documentos']) expect(screen.getByRole('button', { name: aba })).toBeTruthy();
         const faixa = screen.getByRole('region', { name: 'Só para o gestor' });
         expect(await within(faixa).findByRole('button', { name: /Interesses \(2\)/ })).toBeTruthy();
+        // Landing (E1): o gestor tem os links e a prévia na faixa; o botão do investidor não aparece para ele.
+        expect(within(faixa).getByRole('button', { name: /Links da apresentação/ })).toBeTruthy();
+        expect(screen.getAllByRole('button', { name: /Ver apresentação/ }).every(b => faixa.contains(b))).toBe(true);
         await user.click(within(faixa).getByRole('button', { name: /Editar/ }));
         expect(onEditar).toHaveBeenCalled();
         await user.click(screen.getByRole('button', { name: 'Acompanhamento' }));

@@ -15,7 +15,7 @@
  * - Documentos: DataRoomPanel — pelo token, só leitura; o gestor escolhe o que entra (isAdmin).
  */
 import React from 'react';
-import { ArrowLeft, ExternalLink, Link2, Pencil, Users } from 'lucide-react';
+import { ArrowLeft, ExternalLink, Link2, Pencil, Play, Users } from 'lucide-react';
 import { investorPortalService, type InvestorOpportunity } from '../../../services/investorPortalService';
 import { investorPortalTokenService } from '../../../services/investorPortalTokenService';
 import { imovibService } from '../../../services/imovibService';
@@ -32,8 +32,10 @@ import ListasDaVersao from './ListasDaVersao';
 import PortalAcompanhamento from './PortalAcompanhamento';
 import ApresentacaoDaOportunidade, { type ObraAoVivo } from '../ApresentacaoDaOportunidade';
 import { naVitrine } from '../../../utils/oportunidadeNumerosDaVersao';
-import { PortalCard, PortalTabs, PortalLoading, GhostButton } from '../../portal/PortalKit';
+import { PortalCard, PortalTabs, PortalLoading, GhostButton, SoftButton } from '../../portal/PortalKit';
 import LinksDaLandingSheet from '../LinksDaLandingSheet';
+// A apresentação (landing) só carrega quando o investidor abre: o portal não paga o peso dela.
+const LandingNoPortal = React.lazy(() => import('../../landing/LandingNoPortal'));
 import { landingService } from '../../../services/landingDaOportunidadeService';
 import { urlDaLanding } from '../../../utils/landingDaOportunidade';
 
@@ -88,6 +90,7 @@ function fonteDaOportunidade(opportunity: InvestorOpportunity, portalToken?: str
 const PortalOportunidadeDetalhe: React.FC<Props> = ({ opportunity, portalToken, gestor, aba, onAba, onVoltar, onSimularAporte }) => {
     const comEstudo = !!opportunity.imovib_study_id;
     const ehGestor = !portalToken && !!gestor;
+    const [apresentacao, setApresentacao] = React.useState(false);
     const fonte = React.useMemo(() => fonteDaOportunidade(opportunity, portalToken),
         // eslint-disable-next-line react-hooks/exhaustive-deps
         [opportunity.id, opportunity.imovib_version_id, portalToken]);
@@ -140,13 +143,23 @@ const PortalOportunidadeDetalhe: React.FC<Props> = ({ opportunity, portalToken, 
                 <ArrowLeft className="w-4 h-4" /> Oportunidades
             </GhostButton>
             {ehGestor && <FaixaDoGestor opportunity={opportunity} vp={vp} gestor={gestor!} />}
+            {apresentacao && portalToken && opportunity.id && (
+                <React.Suspense fallback={<div className="fixed inset-0 z-50 bg-[#0e0d0b]" />}>
+                    <LandingNoPortal portalToken={portalToken} opportunityId={opportunity.id} onVoltar={() => setApresentacao(false)} />
+                </React.Suspense>
+            )}
             <PortalCard className="overflow-hidden">
                 <div className="flex flex-wrap items-start justify-between gap-x-4 gap-y-3 px-5 pt-4 pb-3">
                     <div className="min-w-0">
                         <h3 className="text-lg font-semibold text-[#1F2430] tracking-tight [text-wrap:balance]">{nomeParaOInvestidor(opportunity)}</h3>
                         {vp && <p className="text-[13px] text-[#5F6573] mt-0.5">{linhaDaVersao(vp.versao, 'investidor')}</p>}
                     </div>
-                    {vp && <BotaoDoRelatorio versaoPublicada={vp} accent="portal" />}
+                    <div className="flex flex-wrap items-start gap-2">
+                        {portalToken && !gestor && opportunity.id && (
+                            <SoftButton onClick={() => setApresentacao(true)}><Play className="w-4 h-4" /> Ver apresentação</SoftButton>
+                        )}
+                        {vp && <BotaoDoRelatorio versaoPublicada={vp} accent="portal" />}
+                    </div>
                 </div>
                 <PortalTabs tabs={abas} active={aba} onChange={id => onAba(id as AbaDoDetalhe)} />
                 {/* key: trocar de aba entra o conteúdo novo (portal-troca, index.css). */}

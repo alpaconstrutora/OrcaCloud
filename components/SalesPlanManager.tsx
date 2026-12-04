@@ -2,8 +2,15 @@ import React from 'react';
 import { TabsBar } from './ui/TabsBar';
 import {
     Plus, Loader2, AlertTriangle, CheckCircle2, Clock, Archive, Pause,
-    Trash2, Save, X, Pencil, TrendingUp, Lock,
+    Trash2, Save, X, Pencil, TrendingUp, Lock, Receipt,
 } from 'lucide-react';
+import ActionIconButton from './ui/ActionIconButton';
+import Button from './ui/Button';
+import SecaoTitulo from './ui/SecaoTitulo';
+import {
+    etapaNova, PERIODICIDADES, problemasDaCondicao, resumoDaCondicao, somaDosPercentuais,
+    type CondicaoDeTabela, type EtapaDaCondicao, type PeriodicidadeDaEtapa,
+} from '../utils/condicaoDeTabela';
 import {
     salesPlanService, simulatePayment, computeRentability,
     type SalesPlan, type SalesPlanStatus, type UnitCostBasis,
@@ -93,9 +100,19 @@ export const SalesPlanManager: React.FC<Props> = ({ organizationId, buildingId, 
             setError('Informe um nome para o plano.');
             return;
         }
+        if (problemasDaCondicaoEmEdicao.length > 0) {
+            setError('Corrija a condição de tabela antes de salvar.');
+            return;
+        }
+        const condicao = editing.condicao_tabela
+            ? {
+                etapas: editing.condicao_tabela.etapas.map(e => ({ ...e, rotulo: e.rotulo.trim() })),
+                observacao: editing.condicao_tabela.observacao?.trim() || null,
+            }
+            : null;
         setSaving(true);
         try {
-            await salesPlanService.save(editing);
+            await salesPlanService.save({ ...editing, condicao_tabela: condicao });
             setEditing(null);
             await reload();
         } catch (e: any) {
@@ -125,6 +142,46 @@ export const SalesPlanManager: React.FC<Props> = ({ organizationId, buildingId, 
 
     const setField = <K extends keyof SalesPlan>(k: K, v: SalesPlan[K]) =>
         setEditing(prev => (prev ? { ...prev, [k]: v } : prev));
+
+    // ── Condição de tabela (E1, docs/planos/2026-12-02-espelho-publico-do-comprador.md) ──
+    // O que o comprador vê na ficha; tem de caber nos limites do próprio plano, editados no mesmo formulário.
+    const problemasDaCondicaoEmEdicao = React.useMemo(() => (
+        editing?.condicao_tabela
+            ? problemasDaCondicao(editing.condicao_tabela, {
+                min_down_payment_pct: editing.min_down_payment_pct ?? 0,
+                max_installments: editing.max_installments ?? 0,
+                max_intermediary_count: editing.max_intermediary_count ?? 0,
+            })
+            : []
+    ), [editing]);
+    const setCondicao = (c: CondicaoDeTabela | null) => setField('condicao_tabela', c);
+    const publicarCondicao = () => {
+        const entrada = Math.min(100, Math.max(0, editing?.min_down_payment_pct ?? 0));
+        setCondicao({
+            etapas: entrada > 0
+                ? [{ ...etapaNova('ATO'), percentual: entrada }, { ...etapaNova('CHAVES'), percentual: 100 - entrada }]
+                : [{ ...etapaNova('CHAVES'), percentual: 100 }],
+            observacao: null,
+        });
+    };
+    const patchEtapa = (i: number, patch: Partial<EtapaDaCondicao>) => {
+        const c = editing?.condicao_tabela;
+        if (!c) return;
+        setCondicao({ ...c, etapas: c.etapas.map((e, k) => {
+            if (k !== i) return e;
+            const nova = { ...e, ...patch };
+            // No ato e nas chaves é uma parcela só (a mesma regra do CHECK do banco).
+            return nova.periodicidade === 'ATO' || nova.periodicidade === 'CHAVES' ? { ...nova, parcelas: 1 } : nova;
+        }) });
+    };
+    const incluirEtapa = () => {
+        const c = editing?.condicao_tabela;
+        if (c) setCondicao({ ...c, etapas: [...c.etapas, etapaNova('MENSAL')] });
+    };
+    const excluirEtapa = (i: number) => {
+        const c = editing?.condicao_tabela;
+        if (c) setCondicao({ ...c, etapas: c.etapas.filter((_, k) => k !== i) });
+    };
 
     // ── Rentabilidade + Cenários + Alçadas (F2 + F3) ────────────────────────
     const [units, setUnits] = React.useState<Property[]>([]);
@@ -254,6 +311,9 @@ export const SalesPlanManager: React.FC<Props> = ({ organizationId, buildingId, 
                                 <span className="text-[11px] text-gray-400 font-medium">
                                     {fmtDate(p.effective_start)}{p.effective_end ? ` → ${fmtDate(p.effective_end)}` : ''}
                                 </span>
+                                <span className="text-[11px] text-gray-500 font-medium" data-testid="plano-condicao-resumo">
+                                    {resumoDaCondicao(p.condicao_tabela) ? `Condição: ${resumoDaCondicao(p.condicao_tabela)}` : 'Sem condição de tabela'}
+                                </span>
                                 <div className="ml-auto flex items-center gap-1.5">
                                     <button onClick={() => setEditing(p)} title="Editar" className="p-1.5 rounded-lg text-gray-400 hover:bg-gray-100 hover:text-gray-700">
                                         <Pencil className="w-3.5 h-3.5" />
@@ -332,13 +392,40 @@ export const SalesPlanManager: React.FC<Props> = ({ organizationId, buildingId, 
                         Custo de capital é a taxa de desconto do VPL — revela o desconto econômico de uma proposta parcelada. Se vazio, o simulador usa 1% a.m.
                     </p>
 
+                    <div className="space-y-4" data-testid="condicao-de-tabela">
+                        <SecaoTitulo
+                            icon={Receipt}
+                            titulo="Condição de tabela"
+                            resumo="o que o comprador vê na ficha da unidade, calculado pelo preço de cada uma"
+                            acoes={editing.condicao_tabela
+                                ? <Button type="button" variant="secondary" size="sm" onClick={() => setCondicao(null)}>Não publicar condição</Button>
+                                : <Button type="button" variant="secondary" size="sm" onClick={publicarCondicao}>Publicar uma condição</Button>}
+                        />
+                        {!editing.condicao_tabela ? (
+                            <p className="text-sm text-gray-500">Este plano não publica condição: a ficha mostra só o preço de tabela.</p>
+                        ) : (
+                            <CondicaoDeTabelaEditor
+                                condicao={editing.condicao_tabela}
+                                problemas={problemasDaCondicaoEmEdicao}
+                                onEtapa={patchEtapa}
+                                onIncluir={incluirEtapa}
+                                onExcluir={excluirEtapa}
+                                onObservacao={o => setCondicao({ ...editing.condicao_tabela!, observacao: o })}
+                            />
+                        )}
+                    </div>
+
                     <Field label="Descrição (opcional)">
                         <textarea value={editing.description ?? ''} onChange={e => setField('description', e.target.value)} rows={2} className={inputClsArea} />
                     </Field>
 
                     <div className="flex justify-end gap-3">
                         <button onClick={() => setEditing(null)} className="px-5 py-2.5 rounded-xl font-black text-xs uppercase tracking-wider bg-gray-100 text-gray-600 hover:bg-gray-200">Cancelar</button>
-                        <button onClick={handleSave} disabled={saving} className="flex items-center gap-1.5 px-5 py-2.5 rounded-xl font-black text-xs uppercase tracking-wider bg-blue-600 hover:bg-blue-700 disabled:opacity-50 text-white">
+                        {problemasDaCondicaoEmEdicao.length > 0 && (
+                            <span className="self-center text-xs text-amber-700" data-testid="salvar-motivo">Corrija a condição de tabela para salvar.</span>
+                        )}
+                        <button onClick={handleSave} disabled={saving || problemasDaCondicaoEmEdicao.length > 0}
+                            title={problemasDaCondicaoEmEdicao.length > 0 ? 'Corrija a condição de tabela para salvar.' : undefined} className="flex items-center gap-1.5 px-5 py-2.5 rounded-xl font-black text-xs uppercase tracking-wider bg-blue-600 hover:bg-blue-700 disabled:opacity-50 text-white">
                             {saving ? <Loader2 className="w-4 h-4 animate-spin" /> : <Save className="w-4 h-4" />} Salvar
                         </button>
                     </div>
@@ -529,6 +616,73 @@ const ScenarioCard: React.FC<{
                     <div className="pt-1"><ApprovalLine approval={approval} /></div>
                 </div>
             )}
+        </div>
+    );
+};
+
+const ROTULO_COND = 'block text-xs font-semibold text-slate-500';
+
+/** As etapas da condição de tabela: uma linha por etapa (nome, periodicidade, parcelas, %), soma e o que falta. */
+const CondicaoDeTabelaEditor: React.FC<{
+    condicao: CondicaoDeTabela;
+    problemas: string[];
+    onEtapa: (i: number, patch: Partial<EtapaDaCondicao>) => void;
+    onIncluir: () => void;
+    onExcluir: (i: number) => void;
+    onObservacao: (o: string) => void;
+}> = ({ condicao, problemas, onEtapa, onIncluir, onExcluir, onObservacao }) => {
+    const soma = somaDosPercentuais(condicao.etapas);
+    return (
+        <div className="space-y-4">
+            <div className="space-y-2">
+                <div className="hidden md:grid grid-cols-[minmax(0,1fr)_160px_110px_110px_36px] gap-x-3">
+                    <span className={ROTULO_COND}>Etapa</span>
+                    <span className={ROTULO_COND}>Quando</span>
+                    <span className={ROTULO_COND}>Parcelas</span>
+                    <span className={ROTULO_COND}>% do preço</span>
+                    <span />
+                </div>
+                {condicao.etapas.map((e, i) => {
+                    const unica = e.periodicidade === 'ATO' || e.periodicidade === 'CHAVES';
+                    const nome = e.rotulo.trim() || `etapa ${i + 1}`;
+                    return (
+                        <div key={i} className="grid grid-cols-2 md:grid-cols-[minmax(0,1fr)_160px_110px_110px_36px] gap-x-3 gap-y-2 items-center" data-testid="condicao-etapa">
+                            <input type="text" value={e.rotulo} maxLength={60} aria-label={`Nome da ${nome}`}
+                                onChange={ev => onEtapa(i, { rotulo: ev.target.value })} className={`${inputCls} col-span-2 md:col-span-1 text-gray-900`} placeholder="Ex.: Sinal" />
+                            <select value={e.periodicidade} aria-label={`Quando se paga a ${nome}`}
+                                onChange={ev => onEtapa(i, { periodicidade: ev.target.value as PeriodicidadeDaEtapa })} className={`${inputCls} text-gray-900`}>
+                                {PERIODICIDADES.map(p => <option key={p.valor} value={p.valor}>{p.rotulo}</option>)}
+                            </select>
+                            <input type="number" min={1} step={1} value={e.parcelas} disabled={unica} aria-label={`Parcelas da ${nome}`}
+                                title={unica ? 'No ato e nas chaves é uma parcela só.' : undefined}
+                                onChange={ev => onEtapa(i, { parcelas: Number(ev.target.value) })} className={`${inputCls} text-gray-900 disabled:bg-gray-50 disabled:cursor-not-allowed`} />
+                            <input type="number" min={0} max={100} step={0.01} value={e.percentual} aria-label={`Percentual da ${nome}`}
+                                onChange={ev => onEtapa(i, { percentual: Number(ev.target.value) })} className={`${inputCls} text-gray-900`} />
+                            <ActionIconButton kind="delete" title={`Excluir a ${nome}`} aria-label={`Excluir a ${nome}`} onClick={() => onExcluir(i)} />
+                        </div>
+                    );
+                })}
+                <div className="flex flex-wrap items-center justify-between gap-3 pt-1">
+                    <Button type="button" variant="secondary" size="sm" onClick={onIncluir} disabled={condicao.etapas.length >= 12}
+                        title={condicao.etapas.length >= 12 ? 'No máximo 12 etapas.' : undefined}>
+                        <Plus className="w-[15px] h-[15px]" /> Incluir etapa
+                    </Button>
+                    <span className={`text-sm ${Math.round(soma * 100) === 10000 ? 'text-emerald-700' : 'text-amber-700'}`} data-testid="condicao-soma">
+                        Soma: {soma.toLocaleString('pt-BR', { maximumFractionDigits: 2 })}% de 100%
+                    </span>
+                </div>
+            </div>
+            {problemas.length > 0 && (
+                <ul className="bg-amber-50 border border-amber-200 rounded-[10px] px-4 py-3 text-sm text-amber-800 space-y-1" data-testid="condicao-problemas">
+                    {problemas.map(p => <li key={p} className="flex items-start gap-2"><AlertTriangle className="w-4 h-4 shrink-0 mt-0.5" />{p}</li>)}
+                </ul>
+            )}
+            <div className="space-y-1.5">
+                <label className={ROTULO_COND} htmlFor="condicao-observacao">Observação na ficha (opcional)</label>
+                <textarea id="condicao-observacao" rows={2} maxLength={500} value={condicao.observacao ?? ''}
+                    onChange={ev => onObservacao(ev.target.value)} className={`${inputClsArea} text-gray-900`}
+                    placeholder="Ex.: INCC até as chaves; depois IGP-M + 1% a.m." />
+            </div>
         </div>
     );
 };

@@ -92,15 +92,19 @@ minha: as imagens do Google têm licença própria, e a nossa foto real da vista
 
 | Arquivo | O que muda | Como sei que terminou |
 |---|---|---|
-| `supabase/migrations/aplicar_<prefixo>_plano_de_vendas_condicao.sql` (novo) | `sales_plans.condicao_tabela jsonb`: etapas `{rotulo, percentual, parcelas, periodicidade: UNICA\|MENSAL\|BIMESTRAL\|TRIMESTRAL\|SEMESTRAL\|ANUAL\|CHAVES}` + `indice_pos_chaves`, `juros_pos_chaves_pct`, `observacao`. CHECK: é lista e a soma dos percentuais é 100. | Aplicada; `segurancaMigrations` e `migrationsPrefixo` verdes. |
-| `utils/condicaoDeTabela.ts` (novo, puro) | `validarCondicao(condicao, limitesDoPlano)` (entrada ≥ mínima, nº de intermediárias ≤ máximo, chaves = `keys_pct` quando o plano fixa), `valoresDaCondicao(condicao, preco)` (R$ por etapa e por parcela, centavos fechando no total) e `textoDaCondicao`. | `__tests__/condicaoDeTabela.test.ts` verde, incluindo o exemplo do vídeo (13/12/10/65 sobre R$ 1.403.359,64). |
-| `components/SalesPlanManager.tsx` | Seção "Condição de tabela": etapas editáveis, soma ao vivo e aviso de cada limite violado. Salvar fica desligado, com o motivo, enquanto a soma ≠ 100 ou um limite for violado. | Teste de componente; plano do Garden criado pelo usuário e conferido no banco. |
-| `components/espelho3d/FichaDaUnidade.tsx` | Onde o preço aparece (`mostrarPreco`), aparece a condição calculada pelo preço da unidade. | Teste da ficha; Portal do Investidor do Garden mostra a condição. |
+| `supabase/migrations/aplicar_20271204143726_plano_de_vendas_condicao.sql` (novo) | `sales_plans.condicao_tabela jsonb` = `{etapas: [{rotulo, percentual, parcelas, periodicidade: ATO\|MENSAL\|TRIMESTRAL\|SEMESTRAL\|ANUAL\|CHAVES}], observacao}`; NULL = não publica. CHECK por `fn_condicao_de_tabela_valida(jsonb)` (pura, INVOKER, REVOKE de PUBLIC/anon): forma, 1–12 etapas, ATO/CHAVES com 1 parcela e no máximo uma de cada, soma = 100. Conferência embutida com o exemplo do vídeo e 9 casos recusados. O índice e os juros continuam nas colunas que o plano já tem; o "depois das chaves" vai na observação. | Aplicada; `segurancaMigrations` e `migrationsPrefixo` verdes. |
+| `utils/condicaoDeTabela.ts` (novo, puro) | `problemasDaCondicao(condicao, limites)` (forma + soma + entrada ≥ mínima, mensais ≤ prazo, intermediárias ≤ máximo; `keys_pct` NÃO entra: é parâmetro do simulador, não limite), `valoresDaCondicao(condicao, preco)` (em centavos; a última etapa fecha no preço), `textoDaEtapa`, `resumoDaCondicao`, `etapaNova`. | `__tests__/condicaoDeTabela.test.ts` 11/11, com os valores do vídeo ao centavo (182.436,75 · 7 × 24.057,59 · 2 × 70.167,98 · 912.183,77). |
+| `services/salesPlanService.ts` | `SalesPlan.condicao_tabela` e a coluna em `PLAN_COLS`. | `tsc` exit 0. |
+| `components/SalesPlanManager.tsx` | Na lista: "Condição: 13% no ato · 7 mensais · …" ou "Sem condição de tabela". No formulário: seção "Condição de tabela" (`SecaoTitulo`): Publicar/Não publicar, uma linha por etapa (nome, quando, parcelas, %), Incluir/Excluir etapa, soma ao vivo, lista do que falta, observação. Salvar fica desligado com o motivo escrito enquanto houver problema. | `__tests__/components/SalesPlanCondicao.test.tsx` 4/4; `check-ui-standard.sh` sem violação; travas de campo (altura, fundo, rótulo, cinza) verdes. |
+
+Mostrar a condição na ficha passou para a **E2** (02/12/2026, ao implementar): quem a exibe é a página do comprador, pela
+RPC pública; levar ao Portal do Investidor não foi pedido e reescreveria `fn_espelho_de_vendas_das_obras` à toa.
 
 ### E2 — Link público do corretor e página `/espelho/<token>` (só leitura)
 
 | Arquivo | O que muda | Como sei que terminou |
 |---|---|---|
+| `components/espelho3d/FichaDaUnidade.tsx` | Com preço e condição no dado da unidade, mostra as etapas em R$ (`valoresDaCondicao` + `textoDaEtapa`) e a observação. | Teste da ficha. |
 | `supabase/migrations/aplicar_<prefixo>_espelho_publico.sql` (novo) | Tabela `espelho_links_publicos` (`token` aleatório de 32 bytes, `broker_id`, `empreendimento_id`, `organization_id`, `ativo`, `criado_em`, `revogado_em`), sem policy para anon. RPCs do corretor (pelo token do portal): `fn_broker_espelho_link_gerar`, `_listar` e `_revogar`. `fn_espelho_publico_get(p_token)` DEFINER para anon devolve: torres, pavimentos e unidades **dos imóveis que o corretor vê**, situação pública (3 valores), preço da tabela ativa, condição do plano ativo, planta, vista, decorado e passeio **publicados**, e o corretor (nome, CRECI, se tem telefone). | Aplicada; token inexistente ou revogado devolve `valid=false`; a nova função entra em `leitoresDoDecorado`; trava de texto: nenhuma chave de comprador nem de negociação. |
 | `App.tsx` | Rota `/espelho/<token>` antes do login, como `/proposta/…`. | Abre sem sessão. |
 | `components/espelhoPublico/EspelhoPublico.tsx` (novo) | Casca do celular: cabeçalho (empreendimento, incorporadora), `Espelho3D` com rodapé "% vendido · N livres", filtro "Só disponíveis" e ficha. Sem WebGL, mostra a lista por andar. | Teste de componente; passeio no harness em 390×844. |
@@ -160,6 +164,8 @@ autorização). Plano marcado [x] e frente fechada.
 ## Estado
 
 - 02/12/2026: plano escrito e decisões registradas; nenhuma fase iniciada. A1 e A2 abertas, a perguntar antes da E3.
+- 04/12/2026: E1 com o código pronto no PR #910 (usuário: "pode iniciar"). Migration **não aplicada** — pede
+  autorização própria. Falta: aplicar, mesclar e o usuário criar o Plano de vendas do Garden com a condição.
 
 ## Riscos conhecidos
 

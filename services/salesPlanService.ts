@@ -1,6 +1,7 @@
 import { supabase } from '../lib/supabase';
 import { calculateNPV, round2 } from '../utils/financialMath';
 import type { IndexName } from './contractIndexService';
+import type { CondicaoDeTabela } from '../utils/condicaoDeTabela';
 
 // ==========================================================================
 // Plano de Vendas e Propostas (PV) — F1
@@ -33,6 +34,8 @@ export interface SalesPlan {
     interest_rate_monthly: number;         // % ao mes cobrado do comprador
     opportunity_rate_monthly?: number | null; // % ao mes — custo de capital (desconto do VPL)
     commission_pct: number;
+    /** Condição publicada ao comprador (E1, 02/12/2026). NULL = o plano não publica condição. */
+    condicao_tabela?: CondicaoDeTabela | null;
     status: SalesPlanStatus;
     created_at?: string;
     updated_at?: string;
@@ -41,7 +44,7 @@ export interface SalesPlan {
 const PLAN_COLS =
     'id, organization_id, building_id, price_table_id, name, description, effective_start, effective_end, ' +
     'min_down_payment_pct, max_installments, max_discount_pct, min_installment_value, max_intermediary_count, ' +
-    'keys_pct, index_name, interest_rate_monthly, opportunity_rate_monthly, commission_pct, status, created_at, updated_at';
+    'keys_pct, index_name, interest_rate_monthly, opportunity_rate_monthly, commission_pct, condicao_tabela, status, created_at, updated_at';
 
 // Custo de capital assumido quando o plano nao define opportunity_rate_monthly.
 // 1% a.m. e' uma referencia conservadora de incorporadora; a UI deve deixar explicito.

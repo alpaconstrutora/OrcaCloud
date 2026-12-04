@@ -136,7 +136,7 @@ export const OfficesFinanceiro: React.FC = () => {
             const isLast = i === chartData.length - 1;
             return (
               <div key={i} className="flex flex-col items-center gap-2 w-1/6 group">
-                <span className="text-[8.5px] font-black text-[#D47A55] opacity-0 group-hover:opacity-100 transition-opacity">
+                <span className="text-[8.5px] font-black text-[#D47A55] opacity-0 group-hover:opacity-100 sem-mouse:opacity-100 transition-opacity">
                   {Math.round(d.valor / 1000)}k
                 </span>
                 <div className="w-7 md:w-9 bg-slate-100 rounded-xl overflow-hidden h-28 flex flex-col justify-end">

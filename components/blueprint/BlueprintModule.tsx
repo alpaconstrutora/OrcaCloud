@@ -431,8 +431,8 @@ export default function BlueprintModule({ podeVerMapaRegulatorio = true }: { pod
       ) : (
         <div>
           {/* Toolbar desaninhada (§5.1) — só busca + configuração de colunas: a tela não tem grid/lista nem filtros de escopo. */}
-          <div className="flex flex-col md:flex-row gap-2.5 items-center mb-3">
-            <div className="flex-1 relative w-full">
+          <div className="flex flex-wrap gap-2.5 items-center mb-3">
+            <div className="relative flex-[1_1_16rem] min-w-0">
               <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-gray-400" />
               <input
                 type="text"

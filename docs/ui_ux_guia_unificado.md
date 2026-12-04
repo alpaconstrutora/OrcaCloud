@@ -714,8 +714,8 @@ baixa e leve. Extraído de `components/SupplierList.tsx` (F5).
 
 ```tsx
 {/* Sem card externo — controles direto sobre o fundo, todos com h-9 (36px) */}
-<div className="flex flex-col md:flex-row gap-2.5 items-center">
-  <div className="flex-1 relative w-full">
+<div className="flex flex-wrap gap-2.5 items-center">
+  <div className="relative flex-[1_1_16rem] min-w-0">
     <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-gray-400" />
     <input
       type="text"
@@ -778,7 +778,7 @@ toolbar. Extraído de `components/OpuraDocsModule.tsx` e `components/BoletoManag
 ```tsx
 <div className="bg-white rounded-[10px] border border-gray-100 shadow-sm overflow-hidden">
   <div className="p-2 border-b border-gray-100 bg-white space-y-3">
-    <div className="flex flex-col md:flex-row gap-2.5 items-center">
+    <div className="flex flex-wrap gap-2.5 items-center">
       {/* ...busca, filtros, ColumnConfigButton, toggle grid/lista — conteúdo do §5.1... */}
     </div>
     {showFiltros && (
@@ -1741,6 +1741,10 @@ aparecia.
 
 ### 6.13.1 Coluna de identificação fixa à esquerda — quando a tabela é mais larga que a tela
 
+> ℹ️ **No `StandardTable` é automática desde 04/12/2026 (§15.1, item 4):** sem a prop `colunaFixa`,
+> a 1ª coluna de dado fica fixa só quando a tabela transborda a área. A receita abaixo é a que o
+> componente aplica — e a que tabela escrita à mão deve copiar.
+
 **Criado em 2026-11-14 (Engenharia › Orçamentos, `ProjectList.tsx`; crítica `/impeccable critique`
 20/40).** A tabela tinha 1777px numa área de 1122px: quem rolava até Status/Bloqueio/Ações perdia o
 nome da linha. Código e Orçamento passaram a ficar fixos (`position: sticky; left`), só quando a
@@ -2259,6 +2263,8 @@ import ActionIconButton from './ui/ActionIconButton';
 > (colaborador disponibilizado por outra organização: "Disponibilizado por X: só
 > quem é membro de X altera este colaborador").
 > ℹ️ `gap-1.5` (não `gap-2`/`gap-3`) entre os botões da coluna de ações.
+> ℹ️ **No dedo o botão cresce** (`pointer-coarse:p-2`, 04/12/2026, §15.1): 34 px no `md`, 32 px no
+>  `sm`. Não fixe `w-*`/`h-*`/`p-*` no `className` dele — isso desfaz o tamanho do toque.
 > ℹ️ Esta seção define só o **estilo/componente**. A **estrutura** continua a da
 > §9 (texto azul para a ação dominante, 1-2 ícones secundários, `InlineDisclosureMenu`
 > para o resto) — não transformar toda ação terciária em botão solto.
@@ -2418,8 +2424,35 @@ async function handleDelete(id: string) {
 > `__tests__/components/LayoutMenuGaveta.test.tsx`.
 
 - **KPI Cards:** `grid-cols-1 md:grid-cols-2 lg:grid-cols-4`
-- **Toolbar:** `flex-col md:flex-row`
+- **Toolbar:** `flex flex-wrap` + busca `relative flex-[1_1_16rem] min-w-0` (§15.1) — não mais `flex-col md:flex-row`
 - **Tabela:** envolver em `overflow-x-auto` se necessário (ou `overflow-auto` no container quando usa sticky header, §6.5)
+
+### 15.1 Tablet e toque — quatro regras (04/12/2026)
+
+Medição em 768×1024 e 1024×768 com toque ligado (plano `docs/planos/2026-12-04-tablet-responsivo.md`):
+barras de filtro vazando, tabelas de 1.250–2.450 px em 720 px úteis, 71 de 113 alvos < 32 px numa
+tela, 17 ações invisíveis em Minhas tarefas. Cada regra abaixo veio de um desses números.
+
+1. **Barra de filtros quebra linha, não empilha nem esmaga.** Container `flex flex-wrap gap-2.5
+   items-center`; a busca `relative flex-[1_1_16rem] min-w-0` (cresce, cede até 16rem, depois desce
+   para a linha de baixo). ❌ `flex-col md:flex-row` — em 768 px o `md:` já é linha única, e os
+   botões passavam da borda por cima da busca. (`md:flex-nowrap` explícito = escolha da tela, fica.)
+2. **Ação que só aparece ao passar o mouse leva `sem-mouse:`.** No Tailwind v4, `hover:` e
+   `group-hover:` só existem sob `@media (hover: hover)`: `opacity-0 group-hover:opacity-100` fica
+   invisível para sempre no toque — e segue recebendo o toque (Diário de Reformas: tocar a foto a
+   apagava). Escreva `opacity-0 group-hover:opacity-100 sem-mouse:opacity-100` (variante em
+   `index.css`). Camada escura sobre foto: os botões aparecem, o escurecimento não
+   (`sem-mouse:bg-transparent`). Catraca: `__tests__/acaoSoNoHover.test.ts` — enfeite (dica
+   flutuante, ícone de ampliar sobre a foto que já é o botão) entra na lista `DECORATIVO` com motivo.
+3. **Alvo de toque ≥ 32 px no dedo.** `ActionIconButton` já cresce sozinho (`pointer-coarse:p-2`:
+   34 px no `md`, 32 px no `sm`; com mouse continua 30/24 px). Botão-ícone escrito à mão em linha
+   de tabela: mesma receita (`pointer-coarse:`), ou troque pelo componente (§9.2).
+   `hover: none` (`sem-mouse:`) decide o que APARECE; `pointer: coarse` (`pointer-coarse:`) decide o
+   TAMANHO — há aparelho com mouse impreciso e sem hover, e vice-versa.
+4. **Tabela larga fixa a 1ª coluna sozinha.** O `StandardTable` sem a prop `colunaFixa` mede a área
+   de rolagem: tabela mais larga que a área → 1ª coluna de dado fixa (receita do §6.13.1); cabe →
+   nada muda. `colunaFixa` / `colunaFixa={false}` forçam. Tabela à mão (ex. `ProjectList` em Obras)
+   não ganha isso — siga o §6.13.1 quando a tocar. Teste: `StandardTableColunaFixaAuto.test.tsx`.
 
 ---
 

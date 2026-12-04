@@ -815,7 +815,7 @@ const ImovibCapexForm: React.FC<ImovibCapexFormProps> = ({ study, onDataChanged,
                                                                 {fmt(valorNoCalculo[item.id] || 0)}
                                                             </td>
                                                             <td className="px-6 py-2.5 text-right">
-                                                                <ActionIconButton kind="delete" className="opacity-0 group-hover:opacity-100" title="Excluir item" onClick={() => handleDeleteItem(item.id)} />
+                                                                <ActionIconButton kind="delete" className="opacity-0 group-hover:opacity-100 sem-mouse:opacity-100" title="Excluir item" onClick={() => handleDeleteItem(item.id)} />
                                                             </td>
                                                         </tr>
                                                     ))}

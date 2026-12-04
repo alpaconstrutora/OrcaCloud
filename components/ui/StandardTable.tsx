@@ -39,6 +39,23 @@ import { AgruparControles, LinhaDeGrupo } from './Agrupamento';
  */
 /** Borda direita da célula fixa: com a tabela em `border-separate`, por sombra (§6.13.1). */
 const BORDA_FIXA = 'inset -1px 0 0 #f3f4f6';
+
+/** A área de rolagem é mais estreita que a tabela? Observa a área e a tabela (largura de coluna
+ *  arrastada também conta). Sem `ResizeObserver` (jsdom antigo), responde `false`. */
+function useTransborda(el: HTMLDivElement | null): boolean {
+    const [sim, setSim] = useState(false);
+    useEffect(() => {
+        if (!el) { setSim(false); return; }
+        const medir = () => setSim(el.scrollWidth > el.clientWidth + 1);
+        medir();
+        if (typeof ResizeObserver === 'undefined') return;
+        const ro = new ResizeObserver(medir);
+        ro.observe(el);
+        if (el.firstElementChild) ro.observe(el.firstElementChild);
+        return () => ro.disconnect();
+    }, [el]);
+    return sim;
+}
 /** Última coluna fixa: a borda + sombra curta dizendo que há conteúdo rolando por baixo. */
 const BORDA_FIXA_ULTIMA = `${BORDA_FIXA}, 6px 0 8px -6px rgba(15, 23, 42, 0.14)`;
 /** Anel de foco da linha clicável, desenhado nas células (o Chrome não desenha anel no `<tr>`);
@@ -140,7 +157,9 @@ interface StandardTableProps<T> {
     gruposDeColunas?: { rotulo: string; colunas: string[] }[];
     /** 1ª coluna de dado fixa à esquerda ao rolar na horizontal (§6.13.1) — junto com a caixa
      *  de seleção, se houver. Troca `border-collapse` por `border-separate` (a costura entre
-     *  células fixas vaza texto no Chrome com collapse). */
+     *  células fixas vaza texto no Chrome com collapse). Sem a prop: AUTOMÁTICA — liga quando a
+     *  tabela é mais larga que a área (tablet, coluna alargada), desliga quando cabe.
+     *  `true` fixa sempre; `false` nunca. */
     colunaFixa?: boolean;
     /** "Agrupar" §6.12 (opt-in). O campo escolhido persiste em `${storageKey}:groupBy`. */
     agrupamento?: {
@@ -166,7 +185,7 @@ export function StandardTable<T>({
     columns, storageKey, rows, rowKey, renderCell, sortValue, searchText, searchPlaceholder = 'Buscar...',
     search: controlledSearch, onSearchChange, searchScope, actions, onRowClick, rowLabel, rowClassName, loading, empty, dense, filters, toolbarRight, filtersPanel, toolbarTop,
     footer, renderTotals, totaisPorColuna, renderExpanded, maxHeight = '70vh', defaultSort, bare, selection, pagination, agrupamento: agrupar,
-    gruposDeColunas, colunaFixa,
+    gruposDeColunas, colunaFixa: fixarPedido,
 }: StandardTableProps<T>) {
     const allColumns: ColumnConfig[] = useMemo(
         () => (actions ? [...columns, { key: 'actions', label: actions.label ?? 'Ações', sortable: false }] : columns),
@@ -181,6 +200,11 @@ export function StandardTable<T>({
 
     const tableColumns = useTableColumns(allColumns, `${storageKey}:columns`, defaultSort);
     const cols = useResizableColumns(defaultWidths, `${storageKey}:widths`);
+    // Coluna fixa automática (§6.13.1, tablet 04/12/2026): liga só quando a tabela transborda a
+    // área — no computador, onde cabe, nada muda. `colunaFixa` true/false força um dos dois.
+    const [rolagem, setRolagem] = useState<HTMLDivElement | null>(null);
+    const transborda = useTransborda(fixarPedido === undefined ? rolagem : null);
+    const colunaFixa = fixarPedido ?? transborda;
 
     // Busca persistida (§3). Escopada quando a tabela vive dentro de um registro.
     const [plainSearch, setPlainSearch] = usePersistedState<string>(`${storageKey}:search`, '');
@@ -338,9 +362,9 @@ export function StandardTable<T>({
             {/* Toolbar acoplada (§5.2) — sem moldura própria; a única linha é o border-b */}
             <div className="p-2 border-b border-gray-100 bg-white space-y-3">
                 {toolbarTop}
-                <div className="flex flex-col md:flex-row gap-2.5 items-center">
+                <div className="flex flex-wrap gap-2.5 items-center">
                     {(searchText || controlledSearch !== undefined) && (
-                        <div className="flex-1 relative w-full">
+                        <div className="relative flex-[1_1_16rem] min-w-0">
                             <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-gray-400" />
                             <input
                                 type="text"
@@ -414,7 +438,7 @@ export function StandardTable<T>({
                     )}
                 </div>
             ) : (
-                <div className="overflow-auto" style={{ maxHeight }}>
+                <div ref={setRolagem} className="overflow-auto" style={{ maxHeight }}>
                     <table ref={cols.tableRef} className={`text-left ${colunaFixa ? 'border-separate border-spacing-0' : 'border-collapse'}`} style={{ tableLayout: 'fixed', width: tableTotalWidth + (selection ? 40 : 0), minWidth: '100%' }}>
                         <colgroup>
                             {selection && <col style={{ width: '40px' }} />}

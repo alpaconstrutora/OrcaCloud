@@ -209,7 +209,7 @@ export const OfficesBiblioteca: React.FC<OfficesBibliotecaProps> = ({ userId }) 
             <div className="relative overflow-hidden w-full bg-slate-100">
               <img src={r.url} alt={r.titulo} className="w-full h-auto object-cover transition-transform duration-500 group-hover:scale-[1.03]" loading="lazy" />
               {/* Overlay hover com ações */}
-              <div className="absolute inset-0 bg-gradient-to-t from-black/60 via-transparent to-transparent opacity-0 group-hover:opacity-100 transition-opacity duration-300 flex items-end p-3">
+              <div className="absolute inset-0 bg-gradient-to-t from-black/60 via-transparent to-transparent opacity-0 group-hover:opacity-100 sem-mouse:opacity-100 transition-opacity duration-300 flex items-end p-3">
                 <div className="w-full flex justify-between items-center">
                   <button
                     onClick={() => setImagemSelecionada(r)}

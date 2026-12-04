@@ -110,7 +110,7 @@ const ObraTimeline: React.FC<Props> = ({ projectId, organizationId, isAdmin }) =
                                     </p>
                                 </div>
                                 {isAdmin && (
-                                    <div className="flex items-center gap-1 opacity-0 group-hover:opacity-100 transition-opacity">
+                                    <div className="flex items-center gap-1 opacity-0 group-hover:opacity-100 sem-mouse:opacity-100 transition-opacity">
                                         <button
                                             onClick={() => cycleStatus(m)}
                                             className="p-1.5 text-gray-400 hover:text-blue-600 hover:bg-blue-50 rounded-lg transition-all"

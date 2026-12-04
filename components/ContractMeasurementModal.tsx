@@ -570,7 +570,7 @@ const ContractMeasurementModal: React.FC<ContractMeasurementModalProps> = ({
                                                                                     return n;
                                                                                 });
                                                                             }}
-                                                                            className="absolute -top-1.5 -right-1.5 w-4 h-4 bg-white border border-gray-200 text-gray-500 hover:text-red-600 hover:border-red-200 rounded-full flex items-center justify-center opacity-0 group-hover/thumb:opacity-100 transition-opacity"
+                                                                            className="absolute -top-1.5 -right-1.5 w-4 h-4 bg-white border border-gray-200 text-gray-500 hover:text-red-600 hover:border-red-200 rounded-full flex items-center justify-center opacity-0 group-hover/thumb:opacity-100 sem-mouse:opacity-100 transition-opacity"
                                                                         >
                                                                             <X className="w-2.5 h-2.5" />
                                                                         </button>

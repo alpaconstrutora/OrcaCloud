@@ -115,7 +115,7 @@ export default function MarketOfertasPanel({
                 {privado && (
                   <button
                     onClick={(e) => { e.stopPropagation(); onExcluir(l); }}
-                    className="absolute right-3 top-3 w-6 h-6 rounded-lg bg-white border border-slate-200 text-rose-500 hidden group-hover:flex items-center justify-center text-xs active:scale-90 shadow-sm transition-all"
+                    className="absolute right-3 top-3 w-6 h-6 rounded-lg bg-white border border-slate-200 text-rose-500 hidden group-hover:flex sem-mouse:flex items-center justify-center text-xs active:scale-90 shadow-sm transition-all"
                     title="Excluir ocorrência"
                   >
                     🗑️

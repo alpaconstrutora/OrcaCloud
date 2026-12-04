@@ -135,7 +135,7 @@ const CentralFornecedor: React.FC<CentralFornecedorProps> = ({ organizationId })
             </div>
 
             {/* Filtro (régua compacta, §5.1/§16) — obrigatório definir fornecedor/período antes dos KPIs */}
-            <div className="flex flex-col md:flex-row gap-2.5 items-center">
+            <div className="flex flex-wrap gap-2.5 items-center">
                 <div className="w-full md:w-[320px]">
                     <SupplierSelect
                         suppliers={suppliers}

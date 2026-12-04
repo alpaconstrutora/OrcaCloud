@@ -711,8 +711,8 @@ export const EspelhoVendasTab: React.FC<Props> = ({ empreendimento: e, estrutura
               Crescente/Decrescente e recolher/expandir (§6.12), e o autofit (§6.1.2) no grupo de ferramentas — o mesmo
               desenho da barra do StandardTable. A única linha entre barra e tabela é o border-b. */}
           <div className="p-2 border-b border-gray-100 bg-white" data-testid="barra-do-espelho">
-            <div className="flex flex-col md:flex-row gap-2.5 items-center">
-              <div className="flex-1 relative w-full">
+            <div className="flex flex-wrap gap-2.5 items-center">
+              <div className="relative flex-[1_1_16rem] min-w-0">
                 <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-gray-400" />
                 <input
                   type="text"

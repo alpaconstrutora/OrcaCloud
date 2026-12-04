@@ -248,7 +248,7 @@ const CandidateCardInner: React.FC<{
                     <p className="text-xs text-slate-400">{candidate.experiencia_anos} ano{candidate.experiencia_anos > 1 ? 's' : ''} de experiência</p>
                 )}
             </div>
-            <div className="flex items-center gap-2 pt-2 border-t border-slate-50 opacity-0 group-hover:opacity-100 transition-opacity" onClick={e => e.stopPropagation()}>
+            <div className="flex items-center gap-2 pt-2 border-t border-slate-50 opacity-0 group-hover:opacity-100 sem-mouse:opacity-100 transition-opacity" onClick={e => e.stopPropagation()}>
                 {nextStage && (
                     <button onClick={() => onStageChange(nextStage.id)}
                         className="flex-1 flex items-center justify-center gap-1 px-2 py-1.5 bg-indigo-100 hover:bg-indigo-200 text-indigo-700 rounded-lg text-xs font-black transition-all">

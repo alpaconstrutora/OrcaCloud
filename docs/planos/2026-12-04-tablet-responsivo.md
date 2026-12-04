@@ -77,12 +77,40 @@ Detalhado depois da medição da publicação 1 (as larguras mudam com o menu em
 | 6 | tabelas largas | a decidir com a medição (§6.13.1 coluna de identificação fixa) |
 | 7 | toque: ações só-no-hover visíveis sem mouse; alvos pequenos | `acoesSoNoHover` visíveis com `hover: none`; alvos < 32 px reduzidos |
 
+### O que a publicação 2 fez (frente `tablet-toque`)
+
+| Item | Mudança | Prova |
+|---|---|---|
+| 5 | Barra de filtros `flex flex-col md:flex-row gap-2.5 items-center` → `flex flex-wrap …`, busca `relative flex-[1_1_16rem] min-w-0` — **84 arquivos** de uma vez (script; inclui a toolbar do `StandardTable`). Ficaram de fora as 2 barras com `md:flex-nowrap` explícito (`LaborEmployeeList`, `LaborRubrics`). Decisão minha: trocar todas, não só as 3 medidas — é o mesmo defeito em toda barra com esse desenho, e com `flex-wrap` nada muda onde cabe. | medição 768/1024: nenhum controle cortado |
+| 6 | `StandardTable`: coluna fixa **automática** — sem a prop `colunaFixa`, a 1ª coluna de dado fica fixa só quando a tabela transborda a área (`ResizeObserver`). No computador, onde cabe, nada muda. Tabelas escritas à mão (Obras) ficam como estão. Decisão minha: automática em vez de ligar tela a tela — são 139 telas com `StandardTable`. | `StandardTableColunaFixaAuto.test.tsx` (reprova no antigo: 2 falhas); medição: `colunaFixa: true` nas tabelas que rolam |
+| 7a | Variante `sem-mouse:` (`@media (hover: none)`) em `index.css`; `sem-mouse:opacity-100` em **54 ações em 39 arquivos** que só apareciam com o mouse (Minhas tarefas: 17 por tela). Camada escura sobre foto: botões aparecem, escurecimento não. 10 enfeites ficam só no mouse, cada um justificado. | catraca `acaoSoNoHover.test.ts` (reprova no `TasksList` antigo); medição com `hover: none` emulado: ações invisíveis = 0 |
+| 7b | `ActionIconButton` cresce no dedo: `pointer-coarse:p-2` (34 px `md`, 32 px `sm`; no mouse, 30/24 px como antes). Cabeçalho de ordenação contava como alvo pequeno, mas o `<th>` inteiro recebe o toque — falso positivo da medição. | medição: alvos < 32 px caem |
+| guia | §15.1 (quatro regras de tablet/toque), notas em §6.13.1 e §9.2, snippets §5.1/§5.2 com a barra que quebra | seções presentes |
+
 ## Estado
 
 - [x] Publicação 1 — código e testes na frente `tablet-responsivo`
-- [ ] Publicação 1 — medição em 768/1024 contra o build local
-- [ ] Publicação 1 — publicada
-- [ ] Publicação 2 — itens 5 a 7
+- [x] Publicação 1 — medição em 768/1024 contra o build local
+- [x] Publicação 1 — publicada (#943, `1b4e25e`; a 1ª CI do main caiu num teste instável — `TelaDeAssinatura`, 9/9 local — e passou na reexecução)
+- [x] Publicação 2 — itens 5 a 7: código, testes e guia na frente `tablet-toque`
+- [x] Publicação 2 — medição contra o build local (abaixo)
+- [ ] Publicação 2 — publicada
+- [ ] Publicação 3 — coluna fixa nas tabelas escritas à mão (item 6, resto)
+
+### Medição da publicação 2 (build local, 04/12/2026, 21 telas × 768/1024, `hover: none` e `pointer: coarse` emulados)
+
+- Ações invisíveis no toque: Minhas tarefas 17 → **0**; todas as telas 0.
+- Alvos < 32 px: Empreendimentos 70 → 22 (em pé), Documentos 61 → 33, Contas a Receber 46 → 29,
+  Pedidos 43 → 26, Obras 30 → 14. O que sobra: caixas de seleção (16 px, a célula inteira não
+  recebe o toque), cabeçalhos de ordenação (o `<th>` inteiro recebe — falso positivo) e
+  botões-ícone escritos à mão.
+- Controles cortados: iguais à publicação 1 em todas as telas; os exemplos são gavetas fechadas
+  fora da tela ("Fechar painel", "Cancelar"), não barras de filtro. Barras conferidas nas capturas.
+- **Coluna fixa: só em 3 telas** (Orçamentos, Planejamento, Cadastros). As tabelas que mais rolam —
+  Contas a Pagar/Receber (2.190–2.452 px), Pedidos, Boletos, Documentos, Tarefas, Empreendimentos,
+  Contratos, Dívidas, Imovib, Vendas, Obras — são escritas à mão, sem `StandardTable`.
+  → **Publicação 3:** extrair a receita do §6.13.1 (hoje duplicada em `StandardTable` e
+  `ProjectList`) numa peça só, automática como a do `StandardTable`, e ligá-la nessas tabelas.
 
 ## Verificação
 

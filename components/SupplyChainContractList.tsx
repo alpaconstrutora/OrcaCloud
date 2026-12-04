@@ -470,8 +470,8 @@ const SupplyChainContractList: React.FC<SupplyChainContractListProps> = ({
                 a ação primária e as extras foram para a linha do título; o toggle de
                 escopo "esta obra × todos" ficou junto dos filtros. */}
             <div className="bg-white rounded-[10px] border border-gray-100 shadow-sm overflow-hidden">
-            <div className="flex flex-col md:flex-row gap-2.5 items-center p-2 border-b border-gray-100 bg-white">
-                <div className="flex-1 relative w-full">
+            <div className="flex flex-wrap gap-2.5 items-center p-2 border-b border-gray-100 bg-white">
+                <div className="relative flex-[1_1_16rem] min-w-0">
                     <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-gray-400" />
                     <input
                         type="text"

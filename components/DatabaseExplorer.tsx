@@ -1302,7 +1302,7 @@ const DatabaseExplorer: React.FC<DatabaseExplorerProps> = ({ budget, favorites, 
                                                                         {auxiliaryItems.has(comp.code) && (
                                                                             <button
                                                                                 onClick={() => handleDrillDown(auxiliaryItems.get(comp.code)!)}
-                                                                                className="opacity-0 group-hover/code:opacity-100 text-blue-500 hover:text-blue-700 transition-all p-0.5 rounded hover:bg-blue-50"
+                                                                                className="opacity-0 group-hover/code:opacity-100 sem-mouse:opacity-100 text-blue-500 hover:text-blue-700 transition-all p-0.5 rounded hover:bg-blue-50"
                                                                                 title="Navegar para este item"
                                                                             >
                                                                                 <Maximize2 className="w-3 h-3" />
@@ -1640,7 +1640,7 @@ const GroupManagerModal: React.FC<GroupManagerModalProps> = ({
                                         )}
                                     </div>
 
-                                    <div className="flex items-center gap-1 opacity-0 group-hover:opacity-100 transition-opacity">
+                                    <div className="flex items-center gap-1 opacity-0 group-hover:opacity-100 sem-mouse:opacity-100 transition-opacity">
                                         {isDuplicating === group ? (
                                             <div className="flex items-center gap-2 bg-white p-1 rounded-lg border border-blue-200 shadow-sm">
                                                 <input

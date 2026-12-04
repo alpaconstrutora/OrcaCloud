@@ -110,7 +110,7 @@ export const WBSTemplateModal: React.FC<WBSTemplateModalProps> = ({
                                                 <h4 className="font-semibold text-gray-800">{template.name}</h4>
                                                 <p className="text-xs text-gray-400">{new Date(template.createdAt).toLocaleDateString()}</p>
                                             </div>
-                                            <div className="flex items-center gap-1 opacity-0 group-hover:opacity-100 transition-opacity">
+                                            <div className="flex items-center gap-1 opacity-0 group-hover:opacity-100 sem-mouse:opacity-100 transition-opacity">
                                                 <ActionIconButton kind="download" title="Carregar Modelo" onClick={() => handleLoad(template)} />
                                                 <ActionIconButton kind="delete" title="Excluir Modelo" onClick={() => handleDeleteTemplate(template.id)} />
                                             </div>

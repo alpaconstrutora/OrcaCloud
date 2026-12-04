@@ -4630,7 +4630,7 @@ export const FinancialSchedule: React.FC<FinancialScheduleProps> = ({
                                 {viewingTaskPhotos.photos.map((photo, idx) => (
                                     <div key={idx} className="group relative aspect-[4/3] bg-white rounded-3xl overflow-hidden shadow-sm border border-gray-100 hover:shadow-2xl hover:-translate-y-1 transition-all duration-500">
                                         <img src={photo} alt={`Progresso ${idx + 1} `} className="w-full h-full object-cover transition-transform duration-700 group-hover:scale-110" />
-                                        <div className="absolute inset-x-0 bottom-0 p-6 bg-gradient-to-t from-black/80 via-black/20 to-transparent opacity-0 group-hover:opacity-100 transition-all duration-500 flex justify-between items-end">
+                                        <div className="absolute inset-x-0 bottom-0 p-6 bg-gradient-to-t from-black/80 via-black/20 to-transparent opacity-0 group-hover:opacity-100 sem-mouse:opacity-100 transition-all duration-500 flex justify-between items-end">
                                             <button
                                                 onClick={(e) => {
                                                     e.stopPropagation();

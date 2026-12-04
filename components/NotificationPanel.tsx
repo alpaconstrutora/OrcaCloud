@@ -179,7 +179,7 @@ const NotificationPanel: React.FC<NotificationPanelProps> = ({ email, onClose, o
                                             )}
                                         </div>
                                     </div>
-                                    <div className="flex flex-col gap-2 opacity-0 group-hover:opacity-100 transition-opacity">
+                                    <div className="flex flex-col gap-2 opacity-0 group-hover:opacity-100 sem-mouse:opacity-100 transition-opacity">
                                         {!n.isRead && (
                                             <button
                                                 onClick={() => handleMarkAsRead(n.id)}

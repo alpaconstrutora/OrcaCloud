@@ -402,7 +402,7 @@ const PayrollEventModal: React.FC<PayrollEventModalProps> = ({
                                                     {ev.type === 'provento' ? '+' : ev.type === 'desconto' ? '-' : ' '} {formatMoney(ev.amount)}
                                                 </p>
                                                 {run.status !== 'FECHADO' && (
-                                                    <div className="flex items-center gap-1 opacity-0 group-hover:opacity-100 transition-all">
+                                                    <div className="flex items-center gap-1 opacity-0 group-hover:opacity-100 sem-mouse:opacity-100 transition-all">
                                                         <ActionIconButton kind="edit" size="sm" title="Editar Lançamento" onClick={() => startEditing(ev)} />
                                                         <ActionIconButton
                                                             kind="delete"

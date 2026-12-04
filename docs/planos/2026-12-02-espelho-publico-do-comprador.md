@@ -169,7 +169,15 @@ autorização). Plano marcado [x] e frente fechada.
 - 04/12/2026: **E1 no ar** — migration aplicada (autorizada), #910 mesclado (e89f435), `conferir-producao.sh
   "Publicar uma condição"` ✅. Falta o usuário criar e ativar o Plano de vendas do Garden com a condição.
 - 04/12/2026: E2 com o código pronto na branch `feat/espelho-publico-e2` (tsc 0 erro; 160 testes do espelho + 40 das
-  travas verdes). Migration `aplicar_20271204154449_espelho_publico.sql` **não aplicada** — pede autorização própria.
+  travas verdes). PR #942.
+- 04/12/2026: migration `aplicar_20271204154449_espelho_publico.sql` **APLICADA** (usuário: "Ensaiar e aplicar"):
+  ensaio em BEGIN…ROLLBACK limpo, depois aplicada; 4 funções DEFINER, tabela com RLS e sem GRANT a anon/authenticated.
+  Conferida com os dados do Garden numa transação desfeita (nada ficou: 0 links, token do geraldo intacto): link de
+  64 hex; 38 imóveis (26 disponíveis, 4 reservados, 8 vendidos), 2 torres, 8 plantas; preço só nos 26 disponíveis; só as
+  chaves escolhidas; nenhum imóvel de outro prédio; gerar 2× devolve o mesmo link; revogado e portal vencido = `valid=false`.
+  **Para o caso real faltam dados do usuário:** o portal do geraldo VENCEU em 26/10/2026 (nenhum corretor com acesso ao
+  Garden tem portal ativo hoje: renovar em Comercial › Corretores); o Garden não tem Plano de vendas com condição
+  (`condicao=null`); decorado 0 (o tour do Tipo 3 ainda não publicado); o geraldo não tem telefone nem CRECI.
 
 ### Decisões tomadas ao implementar a E2 (04/12/2026, para o usuário corrigir se discordar)
 

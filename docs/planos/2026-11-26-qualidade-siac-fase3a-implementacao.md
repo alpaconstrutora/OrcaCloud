@@ -229,6 +229,11 @@ decisão: `.superpowers/sdd/2026-11-26-qualidade-siac-fase3a-implementacao/progr
   devolvido sem reposição ⇒ Parcial com a divergência `reprovado` junto", que deixava o devolvido
   aberto em dobro. Pedido sem saldo e só com retido pendente: "Aguardando a decisão da qualidade sobre o
   material retido." no lugar de "Conferir e receber".
+- **Com retido pendente, falta e quebra também viram saldo** (decisão do usuário, 04/12): nenhuma
+  divergência (`faltando`/`quebrado`/`reprovado`) numa conferência Parcial por retido; a tela esconde
+  "Faltou" e "Chegou quebrado" e explica ("Com material retido aguardando decisão, o que faltou, chegou
+  quebrado ou foi devolvido fica como saldo do pedido."). O núcleo 910000 já aceita Parcial sem
+  divergência e devolve a falta ao saldo — sem migration. Sem retido pendente, nada muda.
 - **Publicação: a Edge `pedido-recebimento` vai ao ar ANTES do merge** (o usuário publica; sondar
   401/401/403); só então PR e merge (o CI publica a tela). Tela nova com a Edge antiga gravaria sem a
   FVM, calada. Substitui "Edge junto da tela".

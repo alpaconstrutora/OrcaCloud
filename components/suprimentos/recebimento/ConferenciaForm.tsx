@@ -38,9 +38,10 @@ import FichaMaterial, { loteParaEnvio, loteSemFicha, loteVazio, numeroDoCampo, t
  *     Pelo link, item com ficha não se confere (MOTIVO_SO_APP_LOGADO); quem não é membro do SGQ
  *     vê "Conferir" desligado com o motivo (`ficha_bloqueada`).
  *   • Sem nenhum material controlado, o corpo enviado é exatamente o de antes da fase 3a.
- *   • Retido sem decisão (nesta conferência ou numa anterior do pedido) ⇒ recebimento parcial, e o
- *     devolvido fica como saldo do pedido: a opção "Sem reposição" some (senão o devolvido ficaria
- *     aberto em dobro — saldo + divergência). Mesma regra da Edge (lib/recebimento.ts).
+ *   • Retido sem decisão (nesta conferência ou numa anterior do pedido) ⇒ recebimento parcial, e o que
+ *     faltou, chegou quebrado ou foi devolvido fica como saldo do pedido: as opções de divergência
+ *     ("Faltou", "Chegou quebrado", "Sem reposição") somem e uma linha explica (senão ficaria aberto em
+ *     dobro — saldo + divergência). Mesma regra da Edge (lib/recebimento.ts).
  */
 
 type Falta = 'faltando' | 'quebrado' | 'depois';
@@ -85,8 +86,8 @@ const LINK = 'inline-flex items-center gap-1 min-h-9 text-[13px] font-medium tex
 const reprovadaCom = (l: LinhaDoRecebimento, destino: 'devolvido' | 'retido') =>
     l.qualidade.some(q => q.destino === destino && (Number(q.quantidadeReprovada) || 0) > 0);
 
-/** Linha que explica por que o devolvido não tem "Sem reposição" com retido pendente. */
-export const TEXTO_DEVOLVIDO_VIRA_SALDO = 'Com material retido aguardando decisão, o devolvido fica como saldo do pedido.';
+/** Linha que explica por que, com retido pendente, falta/quebra/devolvido não têm opção de divergência. */
+export const TEXTO_SALDO_COM_RETIDO = 'Com material retido aguardando decisão, o que faltou, chegou quebrado ou foi devolvido fica como saldo do pedido.';
 
 /**
  * Texto do "registrar parcial/divergência?" pelo que a conferência tem. Sem material controlado sai
@@ -99,7 +100,7 @@ export function textoDaConfirmacao(st: StatusDoRecebimento, linhas: LinhaDoReceb
         const retido = retidoAqui || !!ctx.retidoAnterior;
         // Com retido pendente o devolvido volta SEMPRE ao saldo (lib: divergenciasDe não abre 'reprovado').
         const devolvidoVolta = linhas.some(l => reprovadaCom(l, 'devolvido') && (l.restoDepois || retido));
-        const faltaVolta = linhas.some(l => l.restoDepois && l.recebida < l.pedida - 1e-9);
+        const faltaVolta = linhas.some(l => (l.restoDepois || retido) && l.recebida < l.pedida - 1e-9);
         const saldo = devolvidoVolta
             ? `o que ${faltaVolta ? 'falta ou ' : ''}foi devolvido fica como saldo para a próxima conferência`
             : faltaVolta || !retido ? 'o que falta fica como saldo para a próxima conferência' : null;
@@ -237,12 +238,15 @@ const ConferenciaForm: React.FC<Props> = ({ fonte, pedido, saldo, onCancelar, on
         };
         return qualidade.length > 0 ? { ...entrada, qualidade } : entrada;
     });
-    // Retido pendente (desta conferência ou de uma anterior): o devolvido é "reposição vem depois" —
-    // vira saldo, nunca divergência (a opção "Sem reposição" some da tela).
+    // Retido pendente (desta conferência ou de uma anterior): falta, quebra e devolvido são "o resto vem
+    // depois" — viram saldo, nunca divergência (as opções de divergência somem da tela).
     const retidoPendente = retidoAnterior
         || entradasDigitadas.some(e => (e.qualidade ?? []).some(q => q.destino === 'retido' && (Number(q.quantidadeReprovada) || 0) > 0));
     const entradas: EntradaDoItem[] = retidoPendente
-        ? entradasDigitadas.map(e => ((devolvidaDe[e.indice] ?? 0) > 0 && !e.problema ? { ...e, restoDepois: true } : e))
+        ? entradasDigitadas.map(e => {
+            const faltou = Number.isFinite(e.recebida) && e.recebida < (saldo[e.indice] ?? 0);
+            return faltou || (devolvidaDe[e.indice] ?? 0) > 0 ? { ...e, problema: null, restoDepois: true } : e;
+        })
         : entradasDigitadas;
     const ctx: ContextoDoRecebimento = { retidoAnterior };
 
@@ -476,12 +480,12 @@ const ConferenciaForm: React.FC<Props> = ({ fonte, pedido, saldo, onCancelar, on
                                     <legend className="block text-xs font-semibold text-slate-500 mb-1.5">
                                         {[falta ? `Faltaram ${qtd(saldo[i] - recebida)} ${it.unit || ''}` : null,
                                           devolvida > 0 ? `${falta ? 'e vão' : 'Vão'} ser devolvidos ${qtd(devolvida)} ${it.unit || ''}` : null]
-                                            .filter(Boolean).join(' ')}.{falta || !retidoPendente ? ' O que aconteceu?' : ''}
+                                            .filter(Boolean).join(' ')}.{retidoPendente ? '' : ' O que aconteceu?'}
                                     </legend>
-                                    {devolvida > 0 && retidoPendente && (
-                                        <p className="text-sm text-gray-700">{TEXTO_DEVOLVIDO_VIRA_SALDO}</p>
+                                    {retidoPendente && (
+                                        <p className="text-sm text-gray-700">{TEXTO_SALDO_COM_RETIDO}</p>
                                     )}
-                                    {(falta || !retidoPendente) && (falta
+                                    {!retidoPendente && (falta
                                         ? ([
                                             ['depois', 'O resto vem depois'],
                                             ['faltando', 'Faltou (divergência)'],
@@ -500,7 +504,7 @@ const ConferenciaForm: React.FC<Props> = ({ fonte, pedido, saldo, onCancelar, on
                                             {rot}
                                         </label>
                                     ))}
-                                    {l.falta !== 'depois' && falta && (
+                                    {!retidoPendente && l.falta !== 'depois' && falta && (
                                         <input type="text" value={l.obs} onChange={e => mudar(i, { obs: e.target.value })} maxLength={500}
                                             aria-label={`Observação do item ${i + 1}`} placeholder="Observação (opcional)"
                                             className={CAMPO} />

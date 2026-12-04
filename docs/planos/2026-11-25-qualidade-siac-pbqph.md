@@ -589,8 +589,12 @@ que já grava ação corretiva e evidência mas não é usado pela tela.
 >   tela esconde "Sem reposição" e explica ("Com material retido aguardando decisão, o devolvido fica
 >   como saldo do pedido."). Motivo: senão o devolvido ficaria aberto em dobro (saldo + divergência).
 >   Quem quiser encerrar o devolvido faz, depois da decisão do retido, uma conferência "não vem mais".
+>   **Falta e quebra também** (decisão do usuário, 04/12): com retido pendente, o que faltou ou
+>   chegou quebrado conta como "o resto vem depois" — vira saldo, sem divergência `faltando`/`quebrado`
+>   (as opções "Faltou" e "Chegou quebrado" somem da tela; a linha passa a ser "Com material retido
+>   aguardando decisão, o que faltou, chegou quebrado ou foi devolvido fica como saldo do pedido.").
 >   Sem retido pendente, vale o texto acima (devolvido sem reposição numa conferência que fecha ⇒
->   `reprovado`). Pedido sem saldo e só com retido pendente mostra "Aguardando a decisão da qualidade
+>   `reprovado`; falta sem "o resto vem depois" ⇒ divergência). Pedido sem saldo e só com retido pendente mostra "Aguardando a decisão da qualidade
 >   sobre o material retido." no lugar de "Conferir e receber". Sem migration: o núcleo já aceita
 >   Parcial sem motivo e devolve ao saldo todo devolvido de conferência Parcial.
 

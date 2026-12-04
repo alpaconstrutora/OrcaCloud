@@ -24,8 +24,8 @@
  *     saldo; o retido pendente fica fora do saldo e do que conta.
  *   • Retido pendente — NESTA conferência ou numa ANTERIOR (`haRetidoPendente`) ⇒ conferência
  *     Parcial (vence qualquer divergência): o pedido não fecha com material sem decisão. Com
- *     retido pendente, o devolvido é sempre "reposição vem depois" (vira saldo, sem 'reprovado'
- *     — senão ficaria aberto em dobro: saldo + divergência).
+ *     retido pendente, falta, quebra e devolvido são sempre "o resto vem depois" (viram saldo,
+ *     SEM divergência — senão ficariam abertos em dobro: saldo + divergência).
  *   • Sem retido pendente: devolvido com "a reposição vem depois" ⇒ Parcial; sem ⇒ divergência
  *     "reprovado" do item.
  *   ⚠️ REGRA IRMÃ em SQL: supabase/migrations/aplicar_20271204910000_qualidade_fase3a_nucleo.sql
@@ -284,7 +284,10 @@ export interface DivergenciaDoRecebimento {
 }
 
 /**
- * Divergências a abrir (`purchase_discrepancies`): só as linhas que divergem. O devolvido
+ * Divergências a abrir (`purchase_discrepancies`): só as linhas que divergem. Com retido
+ * pendente (desta conferência ou de anterior) NENHUMA: a conferência é Parcial e o núcleo
+ * devolve ao saldo o que faltou, chegou quebrado ou foi devolvido — com a divergência junto
+ * ficaria aberto em dobro (decisão do usuário, 04/12). O devolvido
  * abre a 'reprovado' do item (com o código do item — o núcleo casa por ele) quando a
  * conferência FECHA (não Parcial): sem reposição, ou "com reposição" mas outro item diverge
  * — com o pedido fechado a reposição não vem (o núcleo recusa devolvido fora de Parcial sem
@@ -293,6 +296,7 @@ export interface DivergenciaDoRecebimento {
  * aberto em dobro (saldo + divergência).
  */
 export function divergenciasDe(linhas: LinhaDoRecebimento[], ctx: ContextoDoRecebimento = {}): DivergenciaDoRecebimento[] {
+    if (retidoPendenteNa(linhas, ctx)) return [];
     const fecha = statusDoRecebimento(linhas, ctx) !== 'Parcial';
     return linhas.flatMap(l => {
         const out: DivergenciaDoRecebimento[] = [];

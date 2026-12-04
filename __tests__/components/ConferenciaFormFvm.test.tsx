@@ -178,7 +178,7 @@ describe('ConferenciaForm — ficha do material (FVM)', () => {
         // Sem a marca: devolvido sem reposição = divergência.
         expect(confirmar()).toHaveTextContent('Registrar com divergências');
         expect(screen.getByLabelText('Sem reposição (divergência)')).toBeTruthy();
-        expect(screen.queryByText(/o devolvido fica como saldo do pedido/)).toBeNull();
+        expect(screen.queryByText(/fica como saldo do pedido/)).toBeNull();
         fireEvent.click(screen.getByLabelText('O resto vem depois'));
         expect(confirmar()).toHaveTextContent('Registrar recebimento parcial');
         fireEvent.click(confirmar());
@@ -403,7 +403,7 @@ describe('ConferenciaForm — ficha do material (FVM)', () => {
                 reprovada: '20', destino: 'Devolvido', problema: 'Sacos rasgados',
             });
             expect(screen.queryByLabelText('Sem reposição (divergência)')).toBeNull();
-            expect(screen.getByText('Com material retido aguardando decisão, o devolvido fica como saldo do pedido.')).toBeTruthy();
+            expect(screen.getByText('Com material retido aguardando decisão, o que faltou, chegou quebrado ou foi devolvido fica como saldo do pedido.')).toBeTruthy();
             expect(confirmar()).toHaveTextContent('Registrar recebimento parcial');
             fireEvent.click(confirmar());
             const dialogo = await screen.findByRole('dialog');
@@ -411,6 +411,33 @@ describe('ConferenciaForm — ficha do material (FVM)', () => {
             fireEvent.click(within(dialogo).getByRole('button', { name: 'Registrar parcial' }));
             await vi.waitFor(() => expect(f.receber).toHaveBeenCalledTimes(1));
             expect(f.receber.mock.calls[0][0].itens[0]).toMatchObject({ indice: 0, recebida: 100, problema: null, restoDepois: true });
+        });
+
+        it('falta com retido anterior: sem "Faltou"/"Chegou quebrado", com a linha que explica; parcial e corpo como saldo', async () => {
+            const f = montar(comRetidoAnterior(), fonte(), { saldo: [100, 4] });
+            fireEvent.change(screen.getByLabelText('Quantidade recebida', { selector: '#receber-qtd-0' }), { target: { value: '60' } });
+            preencherFicha({ lote: 'L-2', respostas: { 'Embalagem íntegra': 'Conforme', 'Validade': 'Conforme' } });
+            expect(screen.queryByLabelText('Faltou (divergência)')).toBeNull();
+            expect(screen.queryByLabelText('Chegou quebrado (divergência)')).toBeNull();
+            expect(screen.queryByLabelText('O resto vem depois')).toBeNull();
+            expect(screen.getByText('Com material retido aguardando decisão, o que faltou, chegou quebrado ou foi devolvido fica como saldo do pedido.')).toBeTruthy();
+            expect(confirmar()).toHaveTextContent('Registrar recebimento parcial');
+            fireEvent.click(confirmar());
+            const dialogo = await screen.findByRole('dialog');
+            expect(dialogo).toHaveTextContent('O pedido continua a receber: o que falta fica como saldo para a próxima conferência; há material retido numa conferência anterior aguardando a decisão da qualidade.');
+            fireEvent.click(within(dialogo).getByRole('button', { name: 'Registrar parcial' }));
+            await vi.waitFor(() => expect(f.receber).toHaveBeenCalledTimes(1));
+            expect(f.receber.mock.calls[0][0].itens[0]).toMatchObject({ indice: 0, recebida: 60, problema: null, restoDepois: true });
+        });
+
+        it('regressão — sem retido pendente, a falta continua com "Faltou"/"Chegou quebrado" (divergência)', () => {
+            montar(comCimento({ nota_sugerida: '55' }, 200));
+            fireEvent.change(screen.getByLabelText('Quantidade recebida', { selector: '#receber-qtd-0' }), { target: { value: '150' } });
+            preencherFicha({ lote: 'L-2', respostas: { 'Embalagem íntegra': 'Conforme', 'Validade': 'Conforme' } });
+            expect(screen.getByLabelText('Faltou (divergência)')).toBeTruthy();
+            expect(screen.getByLabelText('Chegou quebrado (divergência)')).toBeTruthy();
+            expect(screen.queryByText(/fica como saldo do pedido/)).toBeNull();
+            expect(confirmar()).toHaveTextContent('Registrar com divergências');
         });
 
         it('retido e devolvido na MESMA conferência (dois lotes): sem "Sem reposição", parcial', () => {
@@ -421,7 +448,7 @@ describe('ConferenciaForm — ficha do material (FVM)', () => {
             preencherFicha({ lote: 'L-1', respostas: { 'Embalagem íntegra': 'Não conforme', 'Validade': 'Conforme' }, reprovada: '10', destino: 'Retido aguardando decisão', problema: 'Umidade' }, 0);
             preencherFicha({ lote: 'L-2', respostas: { 'Embalagem íntegra': 'Não conforme', 'Validade': 'Conforme' }, reprovada: '20', destino: 'Devolvido', problema: 'Rasgados' }, 1);
             expect(screen.queryByLabelText('Sem reposição (divergência)')).toBeNull();
-            expect(screen.getByText('Com material retido aguardando decisão, o devolvido fica como saldo do pedido.')).toBeTruthy();
+            expect(screen.getByText('Com material retido aguardando decisão, o que faltou, chegou quebrado ou foi devolvido fica como saldo do pedido.')).toBeTruthy();
             expect(confirmar()).toHaveTextContent('Registrar recebimento parcial');
         });
     });

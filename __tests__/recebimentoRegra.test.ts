@@ -199,11 +199,22 @@ describe('FVM no recebimento', () => {
             expect(divergenciasDe(linhas)).toEqual([]);
         });
 
-        it('retido pendente VENCE a divergência de outro item (o núcleo recusa retido fora de Parcial)', () => {
+        it('retido pendente VENCE a divergência de outro item, e a falta/quebra vira saldo (sem divergência)', () => {
             const dois = [...CIM, { code: 'A1', description: 'Areia', unit: 'm3', quantity: 4 }];
             const linhas = montarLinhas(dois, [200, 4], [{ indice: 0, recebida: 200, qualidade: [reprovado('retido', 10)] }, { indice: 1, recebida: 1 }]);
             expect(statusDoRecebimento(linhas)).toBe('Parcial');
-            expect(divergenciasDe(linhas).map(d => [d.orderItemCode, d.issue])).toEqual([['A1', 'faltando']]);
+            expect(divergenciasDe(linhas)).toEqual([]);
+            const quebrado = montarLinhas(dois, [200, 4], [{ indice: 0, recebida: 200, qualidade: [reprovado('retido', 10)] }, { indice: 1, recebida: 1, problema: 'quebrado' }]);
+            expect(statusDoRecebimento(quebrado)).toBe('Parcial');
+            expect(divergenciasDe(quebrado)).toEqual([]);
+            expect(relatorioLegado(quebrado)).toBeNull();
+        });
+
+        it('regressão — sem retido pendente, falta e quebra seguem divergência', () => {
+            const dois = [...CIM, { code: 'A1', description: 'Areia', unit: 'm3', quantity: 4 }];
+            const linhas = montarLinhas(dois, [200, 4], [{ indice: 0, recebida: 200, qualidade: [lote()] }, { indice: 1, recebida: 1, problema: 'quebrado' }]);
+            expect(statusDoRecebimento(linhas, { retidoAnterior: false })).toBe('Divergência');
+            expect(divergenciasDe(linhas, { retidoAnterior: false }).map(d => [d.orderItemCode, d.issue, d.quantity])).toEqual([['A1', 'quebrado', 3]]);
         });
 
         it('devolvido SEM reposição → Divergência "reprovado" com a quantidade devolvida e o código do item', () => {
@@ -266,11 +277,15 @@ describe('FVM no recebimento', () => {
                 expect(aguardandoDecisaoDoRetido([0], [])).toBe(false);
             });
 
-            it('retido anterior também vence a divergência (como o retido desta conferência)', () => {
+            it('retido anterior também vence a divergência: falta e quebra viram saldo, sem divergência', () => {
                 const linhas = montarLinhas(CIM, [100], [{ indice: 0, recebida: 60 }]);
                 expect(statusDoRecebimento(linhas)).toBe('Divergência');
+                expect(divergenciasDe(linhas).map(d => d.issue)).toEqual(['faltando']);
                 expect(statusDoRecebimento(linhas, { retidoAnterior: true })).toBe('Parcial');
-                expect(divergenciasDe(linhas, { retidoAnterior: true }).map(d => d.issue)).toEqual(['faltando']);
+                expect(divergenciasDe(linhas, { retidoAnterior: true })).toEqual([]);
+                const quebrado = montarLinhas(CIM, [100], [{ indice: 0, recebida: 60, problema: 'quebrado' }]);
+                expect(divergenciasDe(quebrado, { retidoAnterior: true })).toEqual([]);
+                expect(relatorioLegado(quebrado, { retidoAnterior: true })).toBeNull();
             });
 
             it('devolvido sem reposição com retido anterior → Parcial, devolvido como saldo, sem "reprovado"', () => {

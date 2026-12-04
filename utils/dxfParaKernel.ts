@@ -2056,6 +2056,8 @@ export function acabarJuncoes(limpas: ParedeComAberturas[], resumo: Pick<ResumoD
 }
 
 const MAX_CANTO_MM = 300;
+/** Pedaço além da face de fora da parede que encosta, a partir do qual é parede de verdade (ver `fecharCantos`). */
+const RABICHO_MIN_MM = 80;
 
 function fecharCantos(paredes: ParedeComAberturas[]): { paredes: ParedeComAberturas[]; fechados: number } {
   const saida = paredes.map((p) => ({ ...p, a: { ...p.a }, b: { ...p.b }, aberturas: p.aberturas.map((ab) => ({ ...ab })) }));
@@ -2105,6 +2107,15 @@ function fecharCantos(paredes: ParedeComAberturas[]): { paredes: ParedeComAbertu
       const da = Math.hypot(ponto.x - qa.x, ponto.y - qa.y);
       const db = Math.hypot(ponto.x - qb.x, ponto.y - qb.y);
       if (da > MAX_CANTO_MM || db > MAX_CANTO_MM) continue;
+      // T com rabicho (tipo v2, 04/12/2026): a ponta B já encostou no MEIO desta peça (não está solta) e
+      // a ponta A segue além da face de fora de B por um pedaço real — a horizontal que passa 10 cm da
+      // vertical. Recuar A até o eixo apagaria parede que existe. Folga menor que isso é traço do desenho
+      // (o canto em L que avançou até a face de fora, com sobra de 5 cm) e continua fechando no eixo.
+      if (!solta(B.i, qb)) {
+        const outra = A.lado === 'a' ? pa.b : pa.a;
+        const recuo = ((ponto.x - qa.x) * (outra.x - qa.x) + (ponto.y - qa.y) * (outra.y - qa.y)) / (Math.hypot(outra.x - qa.x, outra.y - qa.y) || 1);
+        if (recuo - pb.espessuraMm / 2 >= RABICHO_MIN_MM) continue;
+      }
       // O cruzamento tem de ficar do lado da ponta (não no meio da peça): a ponta anda para fora ou recua pouco.
       const custo = da + db;
       if (!melhor || custo < melhor.custo) melhor = { B, ponto, custo };

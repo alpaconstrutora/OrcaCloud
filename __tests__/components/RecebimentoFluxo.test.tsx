@@ -99,7 +99,7 @@ describe('RecebimentoFluxo', () => {
         expect(await screen.findByText('Nada para receber')).toBeTruthy();
     });
 
-    it('FVM: o devolvido da conferência parcial volta ao saldo (retido pendente não); divergência "Reprovado"', async () => {
+    it('FVM: o devolvido da conferência parcial volta ao saldo (retido pendente não); divergência "reprovado"', async () => {
         const lote = (destino: string, reprovada: number) => ({
             id: `q-${destino}`, controlled_item_id: 'mat-cimento', material: 'Cimento Portland', lote: 'L-1', sem_lote: false,
             validade: null, quantidade: 5, ficha_resultado: 'reprovado', quantidade_reprovada: reprovada, destino,
@@ -123,7 +123,7 @@ describe('RecebimentoFluxo', () => {
         montar(fonte({ abrir: vi.fn(async () => pedido) }));
         fireEvent.click(await screen.findByText(/PC-001 · Casa do Cimento/));
         expect(await screen.findByText('a receber 3')).toBeTruthy();
-        expect(screen.getByText(/3 sc Reprovado/)).toBeTruthy();
+        expect(screen.getByText(/3 sc reprovado/)).toBeTruthy();
     });
 });
 

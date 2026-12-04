@@ -62,4 +62,9 @@ describe('matchService.getThreeWayMatch — FVM', () => {
     expect(r?.lines.map((l) => l.receivedQty)).toEqual([175, 10]);
     expect(r?.lines.map((l) => l.qtyStatus)).toEqual(['partial', 'ok']);
   });
+
+  it('erro na leitura dos recibos sobe — não vira "recebido 0" calado', async () => {
+    respostaPorTabela.purchase_receipts = { data: null, error: { message: 'Could not find a relationship', code: 'PGRST200' } };
+    await expect(matchService.getThreeWayMatch('po1')).rejects.toMatchObject({ message: 'Could not find a relationship' });
+  });
 });

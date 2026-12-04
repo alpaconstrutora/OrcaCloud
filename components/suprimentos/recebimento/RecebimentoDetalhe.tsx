@@ -29,7 +29,7 @@ const COR_DO_STATUS: Record<string, string> = {
     'Parcial': 'text-amber-800', 'Pendente': 'text-red-600', 'Resolvida': 'text-green-800', 'Aceita': 'text-gray-800', 'Devolvida': 'text-gray-800',
     'Enviado': 'text-blue-600',
 };
-const ROTULO_PROBLEMA: Record<string, string> = { faltando: 'faltou', quebrado: 'quebrado', reprovado: 'Reprovado' };
+const ROTULO_PROBLEMA: Record<string, string> = { faltando: 'faltou', quebrado: 'quebrado', reprovado: 'reprovado' };
 const dataCurta = (iso: string | null) => (iso ? new Date(iso.length === 10 ? `${iso}T12:00:00` : iso).toLocaleDateString('pt-BR') : '—');
 const dataHora = (iso: string) => new Date(iso).toLocaleString('pt-BR', { dateStyle: 'short', timeStyle: 'short' });
 const qtd = (n: number) => n.toLocaleString('pt-BR', { maximumFractionDigits: 3 });

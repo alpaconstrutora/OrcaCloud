@@ -94,10 +94,12 @@ export const matchService = {
     // o retido sem decisão não contam como recebidos (utils/recebidoPorItem → quantidadeQueConta).
     // A RLS de `purchase_receipt_item_quality` é de membro da org do pedido; quem não a lê recebe
     // a lista de lotes vazia (= a quantidade recebida inteira, como antes).
-    const { data: receipts } = await supabase
+    const { data: receipts, error: receiptsErr } = await supabase
       .from('purchase_receipts')
       .select('id, status, purchase_receipt_items(order_item_code, description, unit, quantity_received, purchase_receipt_item_quality(destino, quantidade_reprovada))')
       .eq('order_id', orderId);
+    // Falha na leitura dos recibos (ex.: o embed dos lotes) sobe — calada, viraria "recebido 0".
+    if (receiptsErr) throw receiptsErr;
 
     // 3. NF-es vinculadas a este pedido
     const { data: invoices } = await supabase

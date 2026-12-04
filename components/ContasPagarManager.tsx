@@ -832,12 +832,12 @@ export default function ContasPagarManager({ organizations }: Props) {
             {/* Cabeçalho de tela — ui_ux_guia_unificado.md §20. Export (PDF/Excel) e a
                 ação primária (§17) moram na linha do título, à direita — mesmo
                 `flex … justify-between` do AppRouter (Gestão de Planejamento). */}
-            <div className="flex flex-col md:flex-row md:items-center justify-between gap-4">
-                <div>
+            <div className="flex flex-wrap items-center gap-x-6 gap-y-3">
+                <div className="min-w-0 flex-[1_1_20rem]">
                     <h1 className="text-3xl font-black text-gray-900 tracking-tight">{header.titulo}</h1>
                     <p className="text-gray-400 text-sm mt-1.5 font-medium">{header.subtitulo}</p>
                 </div>
-                <div className="flex flex-wrap items-center gap-2 shrink-0">
+                <div className="flex flex-wrap items-center gap-2 ml-auto">
                     {exportButtons}
                     {/* Só na visão de títulos: nota fiscal e fechamento não se criam à mão. */}
                     {visao === 'parcelas' && (

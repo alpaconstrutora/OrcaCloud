@@ -10,6 +10,7 @@ import MoneyCentsInput from '../../ui/MoneyCentsInput';
 import { DetalheVisivel } from '../../ui/DetalheVisivel';
 import { nomeParaOInvestidor } from '../../../utils/nomeParaOInvestidor';
 import { linkDoContato } from '../../../utils/contatoEPrazoDaOportunidade';
+import { motivoDoValorDaLanding } from '../../../utils/landingDaOportunidade';
 import { Investor } from '../../../services/investorService';
 import {
     CardHeader, DetailField, fmtBRL, fmtBRLCents, PortalCard, PortalEmpty, PrimaryButton, SoftButton,
@@ -72,9 +73,7 @@ const PortalOpportunities: React.FC<Props> = ({ opportunities: recebidas, invest
     const [valores, setValores] = React.useState<Record<string, number | ''>>({});
     const motivoDoValor = (opp: InvestorOpportunity): string | null => {
         const v = valores[opp.id!];
-        if (v === '' || v == null || !(Number(v) > 0)) return 'Informe quanto você pretende investir.';
-        if (opp.ticket_min && Number(v) < Number(opp.ticket_min)) return `O ticket mínimo é ${fmtBRLCents(Number(opp.ticket_min))}.`;
-        return null;
+        return motivoDoValorDaLanding(v === '' ? null : v, opp.ticket_min);
     };
 
     const submitInterest = async (opp: InvestorOpportunity) => {

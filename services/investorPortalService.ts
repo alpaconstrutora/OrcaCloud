@@ -8,6 +8,7 @@ import { storageService } from './storageService';
 import { validateImageFile } from '../lib/mimeValidation';
 import { sanitizeFileName } from '../utils/storageUtils';
 import type { MidiaDaCapa, TipoDaMidia } from '../utils/capaDaOportunidade';
+import type { LandingDaOportunidadeConfig } from '../utils/landingDaOportunidade';
 
 export type ReportCategory =
     | 'relatorio' | 'contrato' | 'spe' | 'matricula' | 'licenca'
@@ -108,6 +109,8 @@ export interface InvestorOpportunity {
     imovib_version_id?: string | null;
     /** SPE que recebe o dinheiro da captação (Fase 4): chamado e integralizado vêm dos sócios dela. */
     spe_entity_id?: string | null;
+    /** Textos da landing da oportunidade (`/apresentacao/<token>`): as frases de impacto. */
+    landing?: LandingDaOportunidadeConfig | null;
     created_at?: string;
     // ── Só leitura (nunca vão num insert/update) ──
     /** `snapshot.calculo.investidor.indicadores` da versão escolhida (null sem versão). */
@@ -199,7 +202,7 @@ const REPORT_COLS = 'id, organization_id, investor_id, project_id, name, type, c
 const OPP_COLS = [
     'id', 'organization_id', 'title', 'subtitle', 'open_date', 'link',
     'status', 'opportunity_type', 'thumbnail_url', 'capa_midias', 'ticket_min', 'contato_whatsapp', 'captacao_ate', 'is_published',
-    'imovib_study_id', 'imovib_version_id', 'spe_entity_id',
+    'imovib_study_id', 'imovib_version_id', 'spe_entity_id', 'landing',
     'created_at',
     // Só leitura: números da versão escolhida (indicadores congelados + resultados do momento).
     'versao_publicada:imovib_study_versions!imovib_version_id(indicadores:snapshot->calculo->investidor->indicadores, results, fontes:snapshot->funding_sources, curva:snapshot->calculo->investidor->graficos->curvaS)',

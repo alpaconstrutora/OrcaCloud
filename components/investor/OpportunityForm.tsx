@@ -64,6 +64,15 @@ const OpportunityForm: React.FC<Props> = ({ initial, organizationId, onSave, onC
     const set = <K extends keyof typeof form>(k: K, v: (typeof form)[K]) =>
         setForm(prev => ({ ...prev, [k]: v }));
 
+    // Frases da landing (`/apresentacao/<token>`), uma por linha. O resto de `landing` (vistas, E2) é preservado.
+    const [frases, setFrases] = React.useState(() => (initial?.landing?.frases ?? []).join('\n'));
+    const landingParaSalvar = () => {
+        const lista = frases.split('\n').map(f => f.trim()).filter(Boolean);
+        const { frases: _antigas, ...resto } = initial?.landing ?? {};
+        const landing = lista.length ? { ...resto, frases: lista } : resto;
+        return Object.keys(landing).length ? landing : null;
+    };
+
     // Plano docs/planos/2026-11-15-imovib-investidor-relatorio-e-dashboard.md, Fase 2: com estudo do
     // Imovib, o investidor vê uma VERSÃO congelada; publicar sem ela o banco recusa.
     const [versoes, setVersoes] = React.useState<ImovibStudyVersion[] | null>(null);
@@ -132,7 +141,7 @@ const OpportunityForm: React.FC<Props> = ({ initial, organizationId, onSave, onC
         if (!form.title.trim()) return;
         // Distâncias e equipe saíram em 29/11/2026 (decisão do usuário: "Excluir isto. Sem necessidade").
         // A 1ª imagem da lista vai em thumbnail_url: as listas e miniaturas mostram a capa num <img>.
-        onSave({ ...form, capa_midias: capa.length ? capa : null, thumbnail_url: primeiraImagem(capa) ?? '' });
+        onSave({ ...form, landing: landingParaSalvar(), capa_midias: capa.length ? capa : null, thumbnail_url: primeiraImagem(capa) ?? '' });
     };
 
     return (
@@ -187,6 +196,18 @@ const OpportunityForm: React.FC<Props> = ({ initial, organizationId, onSave, onC
                                     placeholder="Ex: Condomínio fechado alto padrão, 48 unidades"
                                     className="w-full px-4 h-9 border border-gray-300 rounded-[6px] text-sm focus:outline-none focus:ring-2 focus:ring-blue-500/30 focus:border-blue-400 bg-white enabled:hover:border-gray-400"
                                 />
+                            </div>
+                            <div>
+                                <label htmlFor="oportunidade-frases" className="block text-xs font-semibold text-slate-500 mb-1.5">Frases da apresentação</label>
+                                <textarea
+                                    id="oportunidade-frases"
+                                    rows={3}
+                                    value={frases}
+                                    onChange={e => setFrases(e.target.value)}
+                                    placeholder={'Uma por linha. Ex:\nIdealizamos o morar no Cambuí.'}
+                                    className="w-full px-4 py-2 border border-gray-300 rounded-[6px] text-sm focus:outline-none focus:ring-2 focus:ring-blue-500/30 focus:border-blue-400 bg-white enabled:hover:border-gray-400"
+                                />
+                                <p className="mt-1 text-xs text-slate-500">Aparecem uma a uma na apresentação (link pessoal). Sem frases, vale o subtítulo.</p>
                             </div>
                             <div className="grid grid-cols-2 gap-4">
                                 <div>

@@ -8,7 +8,7 @@ const rpc = vi.fn();
 vi.mock('../lib/supabase', () => ({ supabase: { rpc: (...a: unknown[]) => rpc(...a) } }));
 
 import {
-    frasesDaLanding, linkDoWhatsappDaLanding, mensagemDeInteresse, motivoDoTelefone, motivoDoValorDaLanding, tokenDaLanding,
+    frasesDaLanding, linkDoWhatsappDaLanding, mensagemDeInteresse, motivoDoTelefone, motivoDoValorDaLanding, origemDoInteresse, tokenDaLanding,
     urlDaLanding,
 } from '../utils/landingDaOportunidade';
 import { landingService } from '../services/landingDaOportunidadeService';
@@ -59,6 +59,14 @@ describe('WhatsApp', () => {
     it('a mensagem leva nome, título e valor', () => {
         const m = mensagemDeInteresse({ nome: 'Ana', titulo: 'Garden', valor: 150000 }).replace(/\s/g, ' ');
         expect(m).toBe('Olá! Sou Ana e tenho interesse em "Garden", com aporte de R$ 150.000,00.');
+    });
+});
+
+describe('origemDoInteresse', () => {
+    it('só interesse pelo link tem origem; sem o nome (RLS), o genérico', () => {
+        expect(origemDoInteresse({})).toBeNull();
+        expect(origemDoInteresse({ landing_link_id: 'l', link_da_landing: { nome: 'Maria' } })).toBe('via link de Maria');
+        expect(origemDoInteresse({ landing_link_id: 'l', link_da_landing: null })).toBe('via link da apresentação');
     });
 });
 

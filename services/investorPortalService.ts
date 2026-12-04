@@ -195,6 +195,9 @@ export interface OpportunityInterest {
     investor_id?: string | null;
     valor_pretendido?: number | null;
     created_at?: string;
+    /** Veio pelo link da apresentação (`/apresentacao/<token>`); `link_da_landing` é só leitura (embed). */
+    landing_link_id?: string | null;
+    link_da_landing?: { nome: string } | null;
 }
 
 const REPORT_COLS = 'id, organization_id, investor_id, project_id, name, type, category, url, report_date, created_at';
@@ -319,7 +322,7 @@ export function validarVideoDaCapa(arquivo: File): string | null {
 const caminhoDaCapa = (organizationId: string, nome: string) =>
     `${organizationId}/oportunidades/capas/${crypto.randomUUID()}-${sanitizeFileName(nome).slice(0, 60)}`;
 
-const INTEREST_COLS = 'id, organization_id, opportunity_id, investor_id, valor_pretendido, contact_name, contact_email, contact_phone, role, message, stage, created_at';
+const INTEREST_COLS = 'id, organization_id, opportunity_id, investor_id, valor_pretendido, contact_name, contact_email, contact_phone, role, message, stage, created_at, landing_link_id, link_da_landing:oportunidade_landing_links(nome)';
 
 
 export const investorPortalService = {

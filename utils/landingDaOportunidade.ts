@@ -51,6 +51,13 @@ export function motivoDoTelefone(telefone: string): string | null {
 export const mensagemDeInteresse = ({ nome, titulo, valor }: { nome: string; titulo: string; valor: number }) =>
     `Olá! Sou ${nome} e tenho interesse em "${titulo}", com aporte de ${reais(valor)}.`;
 
+/** De onde veio o interesse, para o painel do gestor: "via link de <nome>"; null = não veio pela apresentação. */
+export function origemDoInteresse(i: { landing_link_id?: string | null; link_da_landing?: { nome: string } | null }): string | null {
+    if (!i.landing_link_id) return null;
+    const nome = i.link_da_landing?.nome?.trim();
+    return nome ? `via link de ${nome}` : 'via link da apresentação';
+}
+
 /** A conversa com o contato da captação; sem número cadastrado, não há para onde mandar (null). */
 export function linkDoWhatsappDaLanding(contato: string | null | undefined, texto: string): string | null {
     return numeroDoWhatsApp(contato) ? linkWhatsApp(contato, texto) : null;

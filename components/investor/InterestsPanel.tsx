@@ -12,6 +12,7 @@ import { FilterPopover } from '../ui/FilterPopover';
 import { normalizarTexto } from '../ui/FilterUtils';
 import { usePersistedState } from '../ui/TableUtils';
 import { useToast } from '../../hooks/useToast';
+import { origemDoInteresse } from '../../utils/landingDaOportunidade';
 
 /**
  * Aba Interesses de Incorporação › Oportunidades — no padrão do app (docs/ui_ux_guia_unificado.md; 25/11/2026,
@@ -259,7 +260,7 @@ const InterestsPanel: React.FC<Props> = ({ organizationId, opportunities }) => {
                                                 <div>
                                                     <p className="text-sm font-medium text-gray-900">{i.contact_name}</p>
                                                     <p className="text-sm text-gray-600">
-                                                        {INTEREST_ROLE_LABELS[i.role]}{!filtroOportunidade && <> · <span title={oppTitle(i)}>{oppTitle(i)}</span></>}
+                                                        {[INTEREST_ROLE_LABELS[i.role], origemDoInteresse(i)].filter(Boolean).join(' · ')}{!filtroOportunidade && <> · <span title={oppTitle(i)}>{oppTitle(i)}</span></>}
                                                     </p>
                                                 </div>
                                                 {meios(i)}
@@ -310,7 +311,7 @@ const InterestsPanel: React.FC<Props> = ({ organizationId, opportunities }) => {
                             case 'contato': return (
                                 <div className="min-w-0">
                                     <span className="block truncate text-sm font-normal text-gray-700" title={i.contact_name}>{i.contact_name}</span>
-                                    <span className="block text-sm font-normal text-gray-600">{INTEREST_ROLE_LABELS[i.role]}</span>
+                                    <span className="block text-sm font-normal text-gray-600">{[INTEREST_ROLE_LABELS[i.role], origemDoInteresse(i)].filter(Boolean).join(' · ')}</span>
                                 </div>
                             );
                             case 'oportunidade': return <span className="block truncate text-sm font-normal text-gray-700" title={oppTitle(i)}>{oppTitle(i)}</span>;

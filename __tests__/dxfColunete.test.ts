@@ -73,3 +73,92 @@ describe('colunete', () => {
     expect(paredes[0].espessuraMm).toBe(150);
   });
 });
+
+
+describe('porta ENTRE DOIS COLUNETES, fora da linha da parede de cima (a porta de 86 cm do tipo v2, 04/12/2026)', () => {
+  // As paredes que a prancha do tipo v2 produz ali (medidas no recorte, origem no meio da porta): a de 20 cm desce
+  // até y=499 (um lado do colunete de cima está na camada dela), a de cima (15 cm, eixo y=574), a de baixo (15 cm,
+  // eixo y=−576) e uma vertical à direita. A porta fica na linha x=−71…79 (15 cm), entre dois colunetes de 5 cm —
+  // um pendurado na de cima (y=449…499), outro em pé na de baixo (y=−501…−451): vão de 90 cm. O arco do bloco tem
+  // raio 858 e o centro deslocado 4 cm da quina. A ponta da de 20 cm (y=499) fica a 5 cm de onde a folha fecha
+  // (y=450): a porta no canto a tomava como a parede da porta e a esticava até a de baixo.
+  const camadas = ['Parede 15cm', 'Parede 20cm'];
+  const pd = (ax: number, ay: number, bx: number, by: number, e: number): ParedeDoDxf => ({
+    a: { x: ax, y: ay }, b: { x: bx, y: by }, espessuraMm: e, comprimentoMm: Math.round(Math.hypot(bx - ax, by - ay)), camada: e === 200 ? 'Parede 20cm' : 'Parede 15cm',
+  });
+  const seg = (x1: number, y1: number, x2: number, y2: number, camada = 'Parede 15cm') => ({ camada, a: { x: x1, y: y1 }, b: { x: x2, y: y2 } });
+  const importar = () =>
+    aberturasDoDxf(
+      [pd(179, 499, 179, 2694, 200), pd(-271, -576, 1204, -576, 150), pd(-1271, 574, 179, 574, 150), pd(1204, -576, 1204, 799, 150)],
+      {
+        segmentos: [
+          seg(-71, 449, 79, 449), seg(-71, 449, -71, 499), seg(79, 449, 79, 499, 'Parede 20cm'),
+          seg(-71, -451, 79, -451), seg(-71, -501, -71, -451), seg(79, -501, 79, -451),
+        ],
+        arcos: [{ camada: 'PORTAS', centro: { x: 121, y: -408 }, raio: 858, anguloInicial: 0, anguloFinal: 90 }],
+      },
+      1,
+      camadas,
+      2800,
+      HIPOTESES_ESQUADRIAS_PADRAO,
+    );
+
+  it('nasce a parede de 15 cm na linha dos colunetes, com a porta de 90 cm de colunete a colunete', () => {
+    const { paredes } = importar();
+    const comPorta = paredes.filter((p) => p.aberturas.some((a) => a.kind === 'door'));
+    expect(comPorta).toHaveLength(1);
+    const w = comPorta[0];
+    expect([Math.round(w.a.x), Math.round(w.b.x), w.espessuraMm]).toEqual([4, 4, 150]);
+    expect([Math.min(w.a.y, w.b.y), Math.max(w.a.y, w.b.y)]).toEqual([-576, 574]);
+    const ab = w.aberturas[0];
+    const ini = w.a.y < w.b.y ? w.a.y + ab.offsetMm : w.a.y - ab.offsetMm - ab.widthMm;
+    expect([ini, ab.widthMm]).toEqual([-451, 900]);
+  });
+
+  it('a parede de 20 cm de cima NÃO é esticada até a de baixo', () => {
+    const { paredes } = importar();
+    const vinte = paredes.find((p) => p.espessuraMm === 200)!;
+    expect(Math.min(vinte.a.y, vinte.b.y)).toBeGreaterThanOrEqual(499);
+  });
+});
+
+describe('porta no canto com a FOLHA desenhada: a largura é a da folha (o vão), não a do arco (tipo v2, 04/12/2026)', () => {
+  // A mesma família de bloco: folha de 90 cm desenhada aberta (retângulo de 900 × 50), arco de raio 858 com o centro
+  // 4 cm fora da quina. Parede vertical (eixo x=0, 15 cm) parando no batente em y=−429; a de 20 cm passa em cima
+  // (faces y=471/671): vão de 90 cm até a face. A porta no canto tirava a largura do raio (85,7).
+  const pd = (ax: number, ay: number, bx: number, by: number, e: number): ParedeDoDxf => ({
+    a: { x: ax, y: ay }, b: { x: bx, y: by }, espessuraMm: e, comprimentoMm: Math.round(Math.hypot(bx - ax, by - ay)), camada: e === 200 ? 'Parede 20cm' : 'Parede 15cm',
+  });
+  const seg = (x1: number, y1: number, x2: number, y2: number, camada = 'PORTAS') => ({ camada, a: { x: x1, y: y1 }, b: { x: x2, y: y2 } });
+  const importar = (folha: 'desta' | 'nenhuma' | 'da vizinha') =>
+    aberturasDoDxf(
+      [pd(0, -3999, 0, -429, 150), pd(-1150, 571, 4445, 571, 200)],
+      {
+        segmentos: [
+          seg(75, -429, -75, -429, 'Parede 15cm'),
+          ...(folha === 'desta' ? [seg(75, 421, 975, 421), seg(975, 421, 975, 471), seg(975, 471, 75, 471), seg(75, 471, 75, 421)] : []),
+          // A folha de 90 de OUTRA porta, com a dobradiça a 4 cm desta, aberta para o outro lado (revisão de 04/12).
+          ...(folha === 'da vizinha' ? [seg(75, 421, -825, 421), seg(-825, 421, -825, 471), seg(-825, 471, 75, 471), seg(75, 471, 75, 421)] : []),
+        ],
+        arcos: [{ camada: 'PORTAS', centro: { x: 117, y: 428 }, raio: 858, anguloInicial: 270, anguloFinal: 360 }],
+      },
+      1,
+      ['Parede 15cm', 'Parede 20cm'],
+      2800,
+      HIPOTESES_ESQUADRIAS_PADRAO,
+      { janela: [], porta: ['PORTAS'] },
+    );
+  const portaVertical = (r: ReturnType<typeof importar>) => r.paredes.find((p) => Math.abs(p.a.x) <= 1 && Math.abs(p.b.x) <= 1)!.aberturas.find((a) => a.kind === 'door')!;
+
+  it('folha de 90 desenhada, vão de 90: a porta tem 90', () => {
+    expect(portaVertical(importar('desta')).widthMm).toBe(900);
+  });
+
+  it('sem a folha desenhada, o arco (como sempre)', () => {
+    expect(portaVertical(importar('nenhuma')).widthMm).toBe(858);
+  });
+
+  it('a folha de OUTRA porta perto da dobradiça, para o outro lado, não vale: o arco', () => {
+    expect(portaVertical(importar('da vizinha')).widthMm).toBe(858);
+  });
+});

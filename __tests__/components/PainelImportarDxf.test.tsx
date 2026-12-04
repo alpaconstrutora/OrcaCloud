@@ -167,14 +167,14 @@ describe('importar DXF · o que entra', () => {
  * ESQUADRIAS (P2.33): parede de 6 m (faces y=0/150) com porta de 900 em [2000, 2900] (arco de folha
  * com dobradiça em x=2000, na camada PORTAS) e janela de 1200 em [4000, 5200] (duas linhas em JANELAS).
  */
-function dxfComEsquadrias(): string {
+function dxfComEsquadrias(camadaDaPorta = 'PORTAS'): string {
   const L = (x1: number, y1: number, x2: number, y2: number, camada = 'PAREDE'): [string, string][] => [['0', 'LINE'], ['8', camada], ['10', String(x1)], ['20', String(y1)], ['11', String(x2)], ['21', String(y2)]];
   const pares: [string, string][] = [
     ['0', 'SECTION'], ['2', 'HEADER'], ['9', '$INSUNITS'], ['70', '4'], ['0', 'ENDSEC'],
     ['0', 'SECTION'], ['2', 'ENTITIES'],
     ...L(0, 0, 2000, 0), ...L(0, 150, 2000, 150), ...L(2900, 0, 4000, 0), ...L(2900, 150, 4000, 150), ...L(5200, 0, 6000, 0), ...L(5200, 150, 6000, 150),
     ...L(2000, 0, 2000, 150), ...L(2900, 0, 2900, 150), ...L(4000, 0, 4000, 150), ...L(5200, 0, 5200, 150),
-    ['0', 'ARC'], ['8', 'PORTAS'], ['10', '2000'], ['20', '0'], ['40', '900'], ['50', '0'], ['51', '90'],
+    ['0', 'ARC'], ['8', camadaDaPorta], ['10', '2000'], ['20', '0'], ['40', '900'], ['50', '0'], ['51', '90'],
     ...L(4000, 50, 5200, 50, 'JANELAS'), ...L(4000, 100, 5200, 100, 'JANELAS'),
     ['0', 'ENDSEC'], ['0', 'EOF'],
   ];
@@ -199,6 +199,18 @@ describe('importar DXF · esquadrias (P2.33)', () => {
     expect(typeof porta.hingeAtStart).toBe('boolean');
     expect(typeof porta.swingReversed).toBe('boolean');
     expect(janela).toMatchObject({ wallUid: parede.uid, widthMm: 1200, heightMm: 1200, sillMm: 1000 });
+  });
+
+  it('LARGURA PELO NOME (04/12/2026): a camada diz 70 cm e o vão mede 90 — fica o vão e o resumo aponta, por camada', async () => {
+    await abrirComArquivo(dxfComEsquadrias('Porta de abrir 70 cm'));
+    expect(screen.getByTestId('resumo-largura-divergente').textContent).toBe(
+      "1 porta com a largura do nome diferente do vão — ficou o vão: 'Porta de abrir 70 cm': vão de 90 cm",
+    );
+  });
+
+  it('a camada diz 90 cm e o vão mede 90: nenhum aviso', async () => {
+    await abrirComArquivo(dxfComEsquadrias('Porta de abrir 90 cm'));
+    expect(screen.queryByTestId('resumo-largura-divergente')).toBeNull();
   });
 
   it('as hipóteses editadas entram nas aberturas e ficam persistidas por tela', async () => {

@@ -292,6 +292,18 @@ export function relatorioLegado(linhas: LinhaDoRecebimento[]) {
 export const MOTIVO_SO_APP_LOGADO = 'Confira este material pelo app logado ou no computador';
 export const MOTIVO_SEM_NOTA_SEM_JUSTIFICATIVA = 'Sem nota fiscal: escreva a justificativa.';
 export const MOTIVO_SEM_NOTA_FISCAL = 'Informe o número da nota fiscal ou marque "Sem nota fiscal" com a justificativa.';
+/**
+ * Só da tela (o núcleo não tem estes casos com texto próprio): material com ficha cujos itens não
+ * vieram no `recebimento_abrir` sem o motivo do bloqueio (não deveria acontecer).
+ */
+export const MOTIVO_FICHA_NAO_VEIO = 'A ficha deste material não veio na conferência — feche e abra de novo.';
+/**
+ * Só da tela: item marcado com um material que o `recebimento_abrir` não devolveu (de outro SGQ,
+ * não MATERIAL, apagado) — o núcleo recusaria (42501) sem pista do que fazer.
+ */
+export function motivoMaterialForaDoSgq(rotulo: string): string {
+    return `O material controlado do ${rotulo} não está no sistema da qualidade desta organização — peça ao comprador para corrigir a marca no pedido.`;
+}
 const MOTIVOS_DA_NOTA = [MOTIVO_SEM_NOTA_SEM_JUSTIFICATIVA, MOTIVO_SEM_NOTA_FISCAL];
 
 const preenchido = (v: unknown) => typeof v === 'string' && v.trim() !== '';

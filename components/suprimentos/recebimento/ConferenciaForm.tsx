@@ -5,8 +5,9 @@ import { useConfirm } from '../../ui/confirm';
 import { Sheet, SheetDescription, SheetFooter, SheetHeader, SheetPanel, SheetTitle } from '../../ui/sheet';
 import {
     montarLinhas, statusDoRecebimento, rotuloDoConfirmar, ErroDeRecebimento, motivosDaFvm, fichaMaterialCompleta, rotuloDoItem,
-    MOTIVO_SO_APP_LOGADO, MOTIVO_SEM_NOTA_FISCAL, MOTIVO_SEM_NOTA_SEM_JUSTIFICATIVA,
-    type EntradaDoItem, type ItemDaFicha, type NotaDoRecibo, type OrigemDoRecebimento, type Problema,
+    MOTIVO_SO_APP_LOGADO, MOTIVO_SEM_NOTA_FISCAL, MOTIVO_SEM_NOTA_SEM_JUSTIFICATIVA, MOTIVO_FICHA_NAO_VEIO,
+    motivoMaterialForaDoSgq, divergenciasDe,
+    type EntradaDoItem, type LinhaDoRecebimento, type ItemDaFicha, type NotaDoRecibo, type OrigemDoRecebimento, type Problema,
     type QualidadeDoLote, type StatusDoRecebimento,
 } from '../../../lib/recebimento';
 import type { FonteRecebimento, ItemDaFichaDoMaterial, MaterialDoSgq, PedidoAberto, ResultadoDaConferencia } from '../../../services/recebimentoFonte';
@@ -25,8 +26,9 @@ import FichaMaterial, { loteParaEnvio, loteSemFicha, loteVazio, numeroDoCampo, t
  *
  * Qualidade SiAC fase 3a (FVM — docs/planos/2026-11-26-qualidade-siac-fase3a-implementacao.md):
  *   • Item marcado pelo comprador (`controlledItemId` string) mostra o selo "Material controlado" e
- *     NÃO se desmarca daqui. Marca nunca decidida (`undefined`) traz a sugestão "marcar?"
- *     (`sugerirMaterial`); desmarcado de propósito (`null`) não sugere, mas o recebedor ainda marca.
+ *     NÃO se desmarca daqui. Item sem marca (`controlledItemId` nulo ou ausente — o `recebimento_abrir`
+ *     devolve a chave sempre, nula sem marca) traz a sugestão "marcar?" (`sugerirMaterial`), e o
+ *     recebedor pode marcar qualquer item sem marca.
  *     A marca viaja nos lotes (`qualidade[].controlledItemId`) — o núcleo grava por eles.
  *   • Material com ficha: "Conferir" abre a ficha de cada lote (painel lateral no computador, tela
  *     cheia no celular); "+ outro lote" divide a quantidade. Material sem ficha: um lote
@@ -77,6 +79,30 @@ const CAMPO = `w-full ${CAMPO_BASE}`;
 const BOTAO_SECUNDARIO = 'inline-flex items-center justify-center gap-1.5 h-9 px-3 bg-white border border-gray-200 text-gray-700 rounded-[6px] hover:bg-gray-50 font-medium text-[13px] disabled:opacity-50 disabled:pointer-events-none';
 const LINK = 'inline-flex items-center gap-1 min-h-9 text-[13px] font-medium text-blue-600 hover:text-blue-700';
 
+const reprovadaCom = (l: LinhaDoRecebimento, destino: 'devolvido' | 'retido') =>
+    l.qualidade.some(q => q.destino === destino && (Number(q.quantidadeReprovada) || 0) > 0);
+
+/**
+ * Texto do "registrar parcial/divergência?" pelo que a conferência tem. Sem material controlado sai
+ * o texto de sempre; devolvido e retido acrescentam o que acontece com eles.
+ */
+export function textoDaConfirmacao(st: StatusDoRecebimento, linhas: LinhaDoRecebimento[]): string {
+    if (st === 'Parcial') {
+        const retido = linhas.some(l => reprovadaCom(l, 'retido'));
+        const devolvidoVolta = linhas.some(l => l.restoDepois && reprovadaCom(l, 'devolvido'));
+        const faltaVolta = linhas.some(l => l.restoDepois && l.recebida < l.pedida - 1e-9);
+        const saldo = devolvidoVolta
+            ? `o que ${faltaVolta ? 'falta ou ' : ''}foi devolvido fica como saldo para a próxima conferência`
+            : faltaVolta || !retido ? 'o que falta fica como saldo para a próxima conferência' : null;
+        if (!retido) return `O pedido continua a receber: ${saldo}.`;
+        const doRetido = 'o material retido fica aguardando a decisão da qualidade (fora do saldo)';
+        return saldo ? `O pedido continua a receber: ${saldo}; ${doRetido}.` : `O pedido continua aberto: ${doRetido}.`;
+    }
+    return divergenciasDe(linhas).some(d => d.issue === 'reprovado')
+        ? 'O que faltou, chegou quebrado ou foi devolvido vira divergência para o comprador resolver com o fornecedor.'
+        : 'O que faltou ou chegou quebrado vira divergência para o comprador resolver com o fornecedor.';
+}
+
 const ConferenciaForm: React.FC<Props> = ({ fonte, pedido, saldo, onCancelar, onGravado, semCabecalho = false, onFichaAberta }) => {
     const confirm = useConfirm();
     const [receiptId] = React.useState(() => crypto.randomUUID());
@@ -102,17 +128,15 @@ const ConferenciaForm: React.FC<Props> = ({ fonte, pedido, saldo, onCancelar, on
 
     // Sugestão pelos recebimentos anteriores (só logado: a leitura é pela RLS da sessão). Best-effort:
     // sem ela, a sugestão pelo código continua.
-    const temMarcaNuncaDecidida = pedido.itens.some(it => it.controlledItemId === undefined);
+    const temItemSemMarca = pedido.itens.some(it => !(typeof it.controlledItemId === 'string' && it.controlledItemId));
     React.useEffect(() => {
-        if (fonte.modo !== 'logado' || materiais.length === 0 || !temMarcaNuncaDecidida) return;
+        if (fonte.modo !== 'logado' || materiais.length === 0 || !temItemSemMarca) return;
         let vivo = true;
         qualidadeSiacService.sugestoesDeRecebimentos(pedido.org_id)
             .then(a => { if (vivo) setAnteriores(a); })
             .catch((e: unknown) => console.warn('[ConferenciaForm] marcas anteriores (só a sugestão por recebimentos fica de fora):', e));
         return () => { vivo = false; };
-    }, [fonte.modo, materiais.length, temMarcaNuncaDecidida, pedido.org_id]);
-
-    React.useEffect(() => { onFichaAberta?.(fichaAberta !== null); }, [fichaAberta, onFichaAberta]);
+    }, [fonte.modo, materiais.length, temItemSemMarca, pedido.org_id]);
 
     const mudar = (i: number, patch: Partial<Linha>) => setLinhas(prev => ({ ...prev, [i]: { ...prev[i], ...patch } }));
 
@@ -132,7 +156,7 @@ const ConferenciaForm: React.FC<Props> = ({ fonte, pedido, saldo, onCancelar, on
         if (origem === 'LINK') return { tipo: 'bloqueada', material, motivo: MOTIVO_SO_APP_LOGADO };
         if (Array.isArray(material.ficha)) return { tipo: 'ficha', material, itens: material.ficha };
         const bloqueio = (marcaDoComprador(i) === id ? pedido.itens[i].ficha_bloqueada : null) ?? pedido.ficha_bloqueada;
-        return { tipo: 'bloqueada', material, motivo: bloqueio || 'A ficha deste material não veio na conferência — feche e abra de novo.' };
+        return { tipo: 'bloqueada', material, motivo: bloqueio || MOTIVO_FICHA_NAO_VEIO };
     };
 
     const lotesDe = (i: number): LoteEmEdicao[] => lotes[i] ?? [loteVazio()];
@@ -167,6 +191,8 @@ const ConferenciaForm: React.FC<Props> = ({ fonte, pedido, saldo, onCancelar, on
     const fichas: Record<string, ItemDaFicha[] | null> = {};
     const motivosProprios: string[] = [];
     const devolvidaDe: Record<number, number> = {};
+    /** Itens com ficha que não se preenche daqui (link/bloqueio): o motivo é o do bloqueio, só ele. */
+    const bloqueados = new Set<number>();
     const entradas: EntradaDoItem[] = indices.map(i => {
         const l = linhas[i];
         const recebida = numero(l.recebida);
@@ -183,9 +209,9 @@ const ConferenciaForm: React.FC<Props> = ({ fonte, pedido, saldo, onCancelar, on
         } else if (sit.tipo === 'bloqueada') {
             // Tem ficha, só não dá para preencher daqui: nunca entra no mapa como "sem ficha".
             fichas[sit.material.id] = sit.material.ficha ?? [];
-            if (recebeu) motivosProprios.push(sit.motivo);
+            if (recebeu) { motivosProprios.push(sit.motivo); bloqueados.add(i); }
         } else if (sit.tipo === 'desconhecido' && recebeu) {
-            motivosProprios.push(`O material controlado do ${rotuloDoItem(i, pedido.itens[i].description)} não está no sistema da qualidade desta organização — peça ao comprador para corrigir a marca no pedido.`);
+            motivosProprios.push(motivoMaterialForaDoSgq(rotuloDoItem(i, pedido.itens[i].description)));
         }
         const devolvida = qualidade.reduce((s, q) => s + (q.destino === 'devolvido' ? (Number(q.quantidadeReprovada) || 0) : 0), 0);
         devolvidaDe[i] = devolvida;
@@ -199,19 +225,23 @@ const ConferenciaForm: React.FC<Props> = ({ fonte, pedido, saldo, onCancelar, on
         return qualidade.length > 0 ? { ...entrada, qualidade } : entrada;
     });
 
-    // NF do recibo: só com material com ficha (e nunca pelo link, que não confere ficha).
-    const pedeNota = origem === 'APP' && indices.some(i => situacao(i).tipo === 'ficha');
+    // NF do recibo: só com material com ficha que RECEBEU algo — a mesma condição que gera os lotes
+    // (sem lote com ficha, a Edge recusa a nota) — e nunca pelo link, que não confere ficha.
+    const pedeNota = origem === 'APP' && indices.some(i => situacao(i).tipo === 'ficha' && numero(linhas[i].recebida) > 0);
     const nota: NotaDoRecibo | null = pedeNota
         ? { notaFiscal: nf.sem ? null : (nf.numero.trim() || null), semNota: nf.sem, semNotaJustificativa: nf.sem ? (nf.justificativa.trim() || null) : null }
         : null;
 
     // Prévia pela MESMA regra da Edge; entrada inválida e ficha incompleta viram o motivo do botão desligado.
     let previa: StatusDoRecebimento | null = null;
+    let linhasDaPrevia: LinhaDoRecebimento[] = [];
     const motivos: string[] = [];
     try {
         const ls = montarLinhas(pedido.itens, saldo, entradas);
         previa = statusDoRecebimento(ls);
-        motivos.push(...motivosProprios, ...motivosDaFvm(ls, fichas, nota, origem));
+        linhasDaPrevia = ls;
+        // Item bloqueado já tem o motivo do bloqueio; o "confira com a ficha" dele seria redundante.
+        motivos.push(...motivosProprios, ...motivosDaFvm(ls.filter(l => !bloqueados.has(l.indice)), fichas, nota, origem));
     } catch (e) {
         motivos.push(e instanceof ErroDeRecebimento ? e.message : 'Confira as quantidades.');
     }
@@ -226,9 +256,7 @@ const ConferenciaForm: React.FC<Props> = ({ fonte, pedido, saldo, onCancelar, on
         if (previa !== 'Recebido') {
             const ok = await confirm({
                 title: previa === 'Parcial' ? 'Registrar recebimento parcial?' : 'Registrar com divergência?',
-                message: previa === 'Parcial'
-                    ? 'O pedido continua a receber: o que falta fica como saldo para a próxima conferência.'
-                    : 'O que faltou ou chegou quebrado vira divergência para o comprador resolver com o fornecedor.',
+                message: textoDaConfirmacao(previa, linhasDaPrevia),
                 variant: 'warning',
                 confirmLabel: previa === 'Parcial' ? 'Registrar parcial' : 'Registrar divergência',
             });
@@ -279,6 +307,9 @@ const ConferenciaForm: React.FC<Props> = ({ fonte, pedido, saldo, onCancelar, on
         };
     })();
     const fecharFicha = () => setFichaAberta(null);
+    // Avisa pelo que está À VISTA (a ficha pedida pode não abrir: item sem ficha, lote tirado).
+    const fichaVisivel = fichaAtual !== null;
+    React.useEffect(() => { onFichaAberta?.(fichaVisivel); }, [fichaVisivel, onFichaAberta]);
     const botaoConcluir = (
         <button type="button" onClick={fecharFicha}
             className="w-full sm:w-auto flex items-center justify-center gap-2 h-11 sm:h-9 px-3.5 bg-blue-600 text-white rounded-[6px] hover:bg-blue-700 font-medium text-sm active:scale-[0.99] transition-all">
@@ -312,7 +343,8 @@ const ConferenciaForm: React.FC<Props> = ({ fonte, pedido, saldo, onCancelar, on
                     const idCampo = `receber-qtd-${i}`;
                     const sit = situacao(i);
                     const doComprador = marcaDoComprador(i) !== null;
-                    const sugestao = !doComprador && it.controlledItemId === undefined && marcas[i] === undefined
+                    // Sem marca do comprador (nula ou ausente) e o recebedor ainda não decidiu: sugere.
+                    const sugestao = !doComprador && marcas[i] === undefined
                         ? sugerirMaterial({ code: it.code, description: it.description }, materiais, anteriores)
                         : null;
                     const podeMarcar = !doComprador && materiais.length > 0;
@@ -369,7 +401,7 @@ const ConferenciaForm: React.FC<Props> = ({ fonte, pedido, saldo, onCancelar, on
                                         <div className="flex items-center justify-between gap-3">
                                             <p className="text-xs text-gray-600 min-w-0">{sit.motivo}</p>
                                             <span className="shrink-0" title={sit.motivo}>
-                                                <button type="button" disabled className={BOTAO_SECUNDARIO}>Conferir</button>
+                                                <button type="button" disabled aria-label={`Conferir o item ${i + 1}`} className={BOTAO_SECUNDARIO}>Conferir</button>
                                             </span>
                                         </div>
                                     ) : (
@@ -383,19 +415,26 @@ const ConferenciaForm: React.FC<Props> = ({ fonte, pedido, saldo, onCancelar, on
                                                         : 'aprovado',
                                                     lt.semLote ? 'a granel' : `lote ${lt.lote.trim()}`].join(' · ');
                                                 return (
-                                                    <div key={k} className="flex flex-wrap items-center gap-x-3 gap-y-1.5">
+                                                    <div key={k} className="flex flex-wrap items-end gap-x-3 gap-y-1.5">
                                                         {todos.length > 1 && (
-                                                            <input type="text" inputMode="decimal" value={lt.quantidade}
-                                                                onChange={e => mudarLote(i, k, { quantidade: e.target.value })}
-                                                                aria-label={`Quantidade do lote ${k + 1} do item ${i + 1}`}
-                                                                className={`${CAMPO_BASE} w-24 tabular-nums`} />
+                                                            <div className="space-y-1.5">
+                                                                <label htmlFor={`receber-lote-${i}-${k}`} className="block text-xs font-semibold text-slate-500">
+                                                                    Quantidade do lote {k + 1}<span className="sr-only"> do item {i + 1}</span>
+                                                                </label>
+                                                                <input id={`receber-lote-${i}-${k}`} type="text" inputMode="decimal" value={lt.quantidade}
+                                                                    onChange={e => mudarLote(i, k, { quantidade: e.target.value })}
+                                                                    className={`${CAMPO_BASE} w-28 tabular-nums`} />
+                                                            </div>
                                                         )}
-                                                        <p className={`min-w-0 flex-1 text-sm ${pend.length > 0 ? 'text-amber-800' : envio?.fichaResultado === 'reprovado' ? 'text-red-600' : 'text-green-800'}`}>
+                                                        <p className={`min-w-0 flex-1 min-h-9 flex items-center text-sm ${pend.length > 0 ? 'text-amber-800' : envio?.fichaResultado === 'reprovado' ? 'text-red-600' : 'text-green-800'}`}>
                                                             {todos.length > 1 ? `Lote ${k + 1}: ` : ''}{resumo}
                                                         </p>
-                                                        <button type="button" onClick={() => setFichaAberta({ item: i, lote: k })} className={BOTAO_SECUNDARIO}>Conferir</button>
+                                                        <button type="button" onClick={() => setFichaAberta({ item: i, lote: k })} className={BOTAO_SECUNDARIO}
+                                                            aria-label={todos.length > 1 ? `Conferir o lote ${k + 1} do item ${i + 1}` : `Conferir o item ${i + 1}`}>
+                                                            Conferir
+                                                        </button>
                                                         {todos.length > 1 && (
-                                                            <button type="button" onClick={() => tirarLote(i, k)} title={`Tirar o lote ${k + 1}`} aria-label={`Tirar o lote ${k + 1}`}
+                                                            <button type="button" onClick={() => tirarLote(i, k)} title={`Tirar o lote ${k + 1}`} aria-label={`Tirar o lote ${k + 1} do item ${i + 1}`}
                                                                 className="flex items-center justify-center h-9 w-9 rounded-[6px] text-gray-500 hover:bg-gray-100">
                                                                 <X className="w-4 h-4" />
                                                             </button>

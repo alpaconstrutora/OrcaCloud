@@ -31,9 +31,10 @@ const BASE: PedidoAberto = {
     id: 'po1', numero: 'PC-001', org_id: 'o1', org_nome: 'Alpa', obra: 'Garden', fornecedor: 'Casa do Cimento',
     status: 'Em Trânsito', fob: false, previsao: null, versao: 3, notas_recebimento: null, data_retirada: null,
     retirado_por: null,
+    // Formato real do `recebimento_abrir` (910000): `controlledItemId` vem SEMPRE, nulo sem marca.
     itens: [
-        { indice: 0, code: 'C1', description: 'Cimento', unit: 'sc', quantity: 10 },
-        { indice: 1, code: 'A1', description: 'Areia', unit: 'm3', quantity: 4 },
+        { indice: 0, code: 'C1', description: 'Cimento', unit: 'sc', quantity: 10, controlledItemId: null, material: null, ficha_bloqueada: null, so_app_logado: false },
+        { indice: 1, code: 'A1', description: 'Areia', unit: 'm3', quantity: 4, controlledItemId: null, material: null, ficha_bloqueada: null, so_app_logado: false },
     ],
     colaboradores: [], conferencias: [], divergencias: [], documentos: [],
 };
@@ -44,7 +45,7 @@ const comCimento = (over: Partial<PedidoAberto> = {}, quantidade = 10): PedidoAb
     sgq_id: 'o1', ficha_bloqueada: null, nota_sugerida: null, materiais_do_sgq: [CIMENTO, AREIA],
     itens: [
         { ...BASE.itens[0], quantity: quantidade, controlledItemId: 'mat-cim', material: CIMENTO, ficha_bloqueada: null, so_app_logado: false },
-        { ...BASE.itens[1], controlledItemId: null, material: null, ficha_bloqueada: null, so_app_logado: false },
+        BASE.itens[1],
     ],
     ...over,
 });
@@ -74,7 +75,7 @@ const motivoDoConfirmar = () => confirmar().parentElement?.getAttribute('title')
 
 /** Abre a ficha (celular: tela cheia), preenche e volta. */
 function preencherFicha(opts: { lote?: string; granel?: boolean; respostas: Record<string, 'Conforme' | 'Não conforme' | 'Não se aplica'>; reprovada?: string; destino?: 'Devolvido' | 'Retido aguardando decisão'; problema?: string }, qual = 0) {
-    fireEvent.click(screen.getAllByRole('button', { name: 'Conferir' })[qual]);
+    fireEvent.click(screen.getAllByRole('button', { name: /^Conferir/ })[qual]);
     if (opts.granel) fireEvent.click(screen.getByLabelText('A granel, sem lote'));
     if (opts.lote) fireEvent.change(screen.getByLabelText('Lote'), { target: { value: opts.lote } });
     for (const [descricao, resposta] of Object.entries(opts.respostas)) {
@@ -92,9 +93,10 @@ beforeEach(() => { sugestoes.mockReset(); sugestoes.mockResolvedValue([]); });
 describe('ConferenciaForm — ficha do material (FVM)', () => {
     it('sem item marcado: igual a hoje — sem "Conferir", sem nota fiscal, corpo sem qualidade nem nota', async () => {
         const f = montar(BASE);
-        expect(screen.queryByRole('button', { name: 'Conferir' })).toBeNull();
+        expect(screen.queryByRole('button', { name: /^Conferir/ })).toBeNull();
         expect(screen.queryByLabelText('Nota fiscal')).toBeNull();
         expect(screen.queryByText('Material controlado')).toBeNull();
+        expect(screen.queryByText(/marcar\?/)).toBeNull();
         fireEvent.click(screen.getByRole('button', { name: 'Confirmar recebimento total' }));
         await vi.waitFor(() => expect(f.receber).toHaveBeenCalledTimes(1));
         const corpo = f.receber.mock.calls[0][0];
@@ -106,7 +108,8 @@ describe('ConferenciaForm — ficha do material (FVM)', () => {
     });
 
     it('SGQ com materiais mas nada marcado: o corpo continua o de hoje', async () => {
-        const f = montar({ ...BASE, materiais_do_sgq: [CIMENTO, AREIA], itens: BASE.itens.map(i => ({ ...i, controlledItemId: null })) });
+        const f = montar({ ...BASE, materiais_do_sgq: [CIMENTO, AREIA] });
+        expect(screen.getAllByText(/é material controlado — marcar\?/)).toHaveLength(2);
         fireEvent.click(screen.getByRole('button', { name: 'Confirmar recebimento total' }));
         await vi.waitFor(() => expect(f.receber).toHaveBeenCalledTimes(1));
         const corpo = f.receber.mock.calls[0][0];
@@ -226,7 +229,7 @@ describe('ConferenciaForm — ficha do material (FVM)', () => {
         montar(pedido, fonte('link'));
         expect(confirmar()).toBeDisabled();
         expect(motivoDoConfirmar()).toBe(MOTIVO_SO_APP_LOGADO);
-        const conferir = screen.getByRole('button', { name: 'Conferir' });
+        const conferir = screen.getByRole('button', { name: 'Conferir o item 1' });
         expect(conferir).toBeDisabled();
         expect(conferir.parentElement?.getAttribute('title')).toBe(MOTIVO_SO_APP_LOGADO);
         expect(screen.queryByLabelText('Nota fiscal')).toBeNull();
@@ -237,11 +240,12 @@ describe('ConferenciaForm — ficha do material (FVM)', () => {
         const pedido = comCimento({ ficha_bloqueada: bloqueio });
         pedido.itens[0] = { ...pedido.itens[0], material: { ...CIMENTO, ficha: null }, ficha_bloqueada: bloqueio };
         montar(pedido);
-        const conferir = screen.getByRole('button', { name: 'Conferir' });
+        const conferir = screen.getByRole('button', { name: 'Conferir o item 1' });
         expect(conferir).toBeDisabled();
         expect(conferir.parentElement?.getAttribute('title')).toBe(bloqueio);
         expect(confirmar()).toBeDisabled();
-        expect(motivoDoConfirmar()).toMatch(bloqueio);
+        // Só o motivo do bloqueio — sem o "confira o item 1 com a ficha do material", redundante.
+        expect(motivoDoConfirmar()).toBe(bloqueio);
     });
 
     it('item marcado pelo comprador não se desmarca; material sem ficha vai como lote "sem_ficha", sem nota fiscal', async () => {
@@ -250,9 +254,14 @@ describe('ConferenciaForm — ficha do material (FVM)', () => {
         const f = montar(pedido);
         expect(screen.getByText('Material controlado')).toBeTruthy();
         expect(screen.getByText('Areia média')).toBeTruthy();
-        // Só o item 2 (sem marca) oferece marcar; o 1 não tem campo nem botão de tirar a marca.
-        expect(screen.getAllByRole('button', { name: 'Marcar como material controlado' })).toHaveLength(1);
-        expect(screen.queryByRole('button', { name: 'Conferir' })).toBeNull();
+        // O item 1 (marcado pelo comprador) não tem campo, sugestão nem botão para tirar a marca.
+        const item1 = screen.getByText('Cimento').closest('li')!;
+        expect(within(item1).queryByRole('button', { name: /Marcar/ })).toBeNull();
+        expect(within(item1).queryByRole('combobox')).toBeNull();
+        expect(within(item1).queryByText(/marcar\?/)).toBeNull();
+        // O item 2 (sem marca) recebe a sugestão.
+        expect(within(screen.getByText('Areia').closest('li')!).getByText(/“Areia média” é material controlado — marcar\?/)).toBeTruthy();
+        expect(screen.queryByRole('button', { name: /^Conferir/ })).toBeNull();
         expect(screen.queryByLabelText('Nota fiscal')).toBeNull();
         fireEvent.click(screen.getByRole('button', { name: 'Confirmar recebimento total' }));
         await vi.waitFor(() => expect(f.receber).toHaveBeenCalledTimes(1));
@@ -263,7 +272,7 @@ describe('ConferenciaForm — ficha do material (FVM)', () => {
         expect(f.receber.mock.calls[0][0]).not.toHaveProperty('nota');
     });
 
-    it('sugestão "marcar?" pelo código (marca nunca decidida); marcar manda o lote do material', async () => {
+    it('sugestão "marcar?" pelo código para item sem marca (chave nula, como o abrir devolve); marcar manda o lote', async () => {
         const pedido: PedidoAberto = { ...BASE, materiais_do_sgq: [CIMENTO, AREIA] };
         const f = montar(pedido);
         // item 1 (C1) e item 2 (A1) batem pelo código.
@@ -277,15 +286,18 @@ describe('ConferenciaForm — ficha do material (FVM)', () => {
         expect(corpo.itens[1].qualidade).toEqual([expect.objectContaining({ controlledItemId: 'mat-areia', quantidade: 4, fichaResultado: 'sem_ficha' })]);
     });
 
-    it('comprador desmarcou de propósito (null): sem sugestão, mas o recebedor ainda pode marcar', () => {
-        const pedido: PedidoAberto = { ...BASE, materiais_do_sgq: [CIMENTO, AREIA], itens: BASE.itens.map(i => ({ ...i, controlledItemId: null })) };
-        montar(pedido);
-        expect(screen.queryByText(/é material controlado — marcar\?/)).toBeNull();
+    it('chave ausente (banco antigo) também sugere; sem código que bata, o recebedor marca pelo campo', () => {
+        const semChave: PedidoAberto = { ...BASE, materiais_do_sgq: [CIMENTO, AREIA], itens: BASE.itens.map(({ controlledItemId: _c, ...i }) => i) };
+        const { unmount } = render(<ConfirmProvider><ConferenciaForm fonte={fonte()} pedido={semChave} saldo={[10, 4]} onCancelar={() => {}} onGravado={() => {}} /></ConfirmProvider>);
+        expect(screen.getAllByText(/é material controlado — marcar\?/)).toHaveLength(2);
+        unmount();
+        montar({ ...BASE, materiais_do_sgq: [{ ...CIMENTO, codigos: [] }, { ...AREIA, codigos: [] }] });
+        expect(screen.queryByText(/marcar\?/)).toBeNull();
         expect(screen.getAllByRole('button', { name: 'Marcar como material controlado' })).toHaveLength(2);
     });
 
     it('recebedor marca material com ficha: a ficha passa a ser exigida', () => {
-        const pedido: PedidoAberto = { ...BASE, materiais_do_sgq: [CIMENTO, AREIA], itens: BASE.itens.map(i => ({ ...i, controlledItemId: null })) };
+        const pedido: PedidoAberto = { ...BASE, materiais_do_sgq: [{ ...CIMENTO, codigos: [] }, { ...AREIA, codigos: [] }] };
         montar(pedido);
         fireEvent.click(screen.getAllByRole('button', { name: 'Marcar como material controlado' })[0]);
         const campo = screen.getByRole('combobox', { name: 'Material controlado' });
@@ -294,18 +306,71 @@ describe('ConferenciaForm — ficha do material (FVM)', () => {
         fireEvent.click(screen.getByRole('option', { name: /Cimento Portland/ }));
         expect(confirmar()).toBeDisabled();
         expect(motivoDoConfirmar()).toMatch('Preencha a ficha de verificação do item 1 (Cimento).');
-        expect(screen.getByRole('button', { name: 'Conferir' })).toBeEnabled();
+        expect(screen.getByRole('button', { name: 'Conferir o item 1' })).toBeEnabled();
     });
 
     it('no computador a ficha abre num painel lateral (Sheet) fora do modal, e avisa quem abriu', () => {
         const aberta = vi.fn();
         montar(comCimento(), fonte(), { semCabecalho: true, onFichaAberta: aberta });
-        fireEvent.click(screen.getByRole('button', { name: 'Conferir' }));
+        fireEvent.click(screen.getByRole('button', { name: 'Conferir o item 1' }));
         const painel = screen.getByRole('dialog', { name: 'Ficha de verificação' });
         expect(painel.closest('[data-conferencia-form]')).toBeNull();
         expect(within(painel).getByLabelText('Lote')).toBeTruthy();
         expect(aberta).toHaveBeenLastCalledWith(true);
         // O formulário continua montado atrás (não troca de tela como no celular).
         expect(screen.getByLabelText('Nota fiscal')).toBeTruthy();
+    });
+    it('único item com ficha e recebida 0: sem "Nota fiscal" e sem nota no corpo', async () => {
+        const f = montar(comCimento());
+        fireEvent.change(screen.getByLabelText('Quantidade recebida', { selector: '#receber-qtd-0' }), { target: { value: '0' } });
+        expect(screen.queryByLabelText('Nota fiscal')).toBeNull();
+        expect(screen.queryByLabelText('Sem nota fiscal')).toBeNull();
+        expect(confirmar()).toBeEnabled();
+        fireEvent.click(confirmar());
+        fireEvent.click(within(await screen.findByRole('dialog')).getByRole('button', { name: 'Registrar divergência' }));
+        await vi.waitFor(() => expect(f.receber).toHaveBeenCalledTimes(1));
+        const corpo = f.receber.mock.calls[0][0];
+        expect(corpo).not.toHaveProperty('nota');
+        expect(corpo.itens[0]).not.toHaveProperty('qualidade');
+    });
+
+    it('confirmação: retido diz que fica aguardando decisão; devolvido sem reposição entra na divergência', async () => {
+        montar(comCimento({ nota_sugerida: '55' }, 200));
+        preencherFicha({
+            lote: 'L-9', respostas: { 'Embalagem íntegra': 'Não conforme', 'Validade': 'Conforme' },
+            reprovada: '20', destino: 'Retido aguardando decisão', problema: 'Umidade',
+        });
+        fireEvent.click(confirmar());
+        let dialogo = await screen.findByRole('dialog');
+        expect(dialogo).toHaveTextContent('O pedido continua aberto: o material retido fica aguardando a decisão da qualidade (fora do saldo).');
+        fireEvent.click(within(dialogo).getByRole('button', { name: /Cancelar/ }));
+        await vi.waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+
+        preencherFicha({ respostas: {}, destino: 'Devolvido' });
+        fireEvent.click(confirmar());
+        dialogo = await screen.findByRole('dialog');
+        expect(dialogo).toHaveTextContent('O que faltou, chegou quebrado ou foi devolvido vira divergência');
+    });
+
+    it('confirmação sem material controlado: o texto de sempre', async () => {
+        montar(BASE);
+        fireEvent.change(screen.getByLabelText('Quantidade recebida', { selector: '#receber-qtd-0' }), { target: { value: '6' } });
+        fireEvent.click(screen.getByLabelText('O resto vem depois'));
+        fireEvent.click(confirmar());
+        expect(await screen.findByRole('dialog')).toHaveTextContent('O pedido continua a receber: o que falta fica como saldo para a próxima conferência.');
+    });
+
+    it('avisa o pai só com a ficha à vista; "Conferir" e "Quantidade do lote" com nome próprio por lote', () => {
+        const aberta = vi.fn();
+        montar(comCimento(), fonte(), { semCabecalho: true, onFichaAberta: aberta });
+        fireEvent.click(screen.getByRole('button', { name: '+ outro lote' }));
+        expect(screen.getByRole('button', { name: 'Conferir o lote 1 do item 1' })).toBeTruthy();
+        expect(screen.getByRole('button', { name: 'Conferir o lote 2 do item 1' })).toBeTruthy();
+        expect(screen.getByText('Quantidade do lote 2', { exact: false }).tagName).toBe('LABEL');
+        fireEvent.click(screen.getByRole('button', { name: 'Conferir o lote 2 do item 1' }));
+        expect(aberta).toHaveBeenLastCalledWith(true);
+        // Fechar a ficha: o pai volta a saber que nada está à vista.
+        fireEvent.click(screen.getByRole('button', { name: 'Fechar painel' }));
+        expect(aberta).toHaveBeenLastCalledWith(false);
     });
 });

@@ -577,6 +577,22 @@ que já grava ação corretiva e evidência mas não é usado pela tela.
 > - **Autoria:** o núcleo grava com o ator explícito (a Edge roda como service_role; `auth.uid()` é
 >   nulo ali). A NC de recebimento nasce **só pelo núcleo**; a tela só a trata.
 > - A marca no jsonb do item usa a mesma grafia das outras chaves: `controlledItemId`.
+>
+> **Acréscimos da execução (04/12)** — também prevalecem sobre o texto abaixo:
+> - **NC de recebimento sem foto na 3a.** A foto da correção mora em `evidence_files`, que exige OE
+>   (`work_order_id` NOT NULL, policy por OE): a NC de recebimento encerra com causa, ação corretiva e
+>   eficácia, sem foto, e a tela diz que a foto vale para NC de OE. A foto da NC de recebimento entra
+>   na **3b** (laudos e anexos do material recebido) — sem migration agora.
+> - **Retido × devolvido.** Havendo material **retido aguardando decisão** — nesta conferência **ou em
+>   uma anterior** do mesmo pedido — a conferência é **Parcial** (o pedido não fecha antes da decisão)
+>   e o **devolvido conta como "a reposição vem depois"**: vira saldo, sem divergência `reprovado`. A
+>   tela esconde "Sem reposição" e explica ("Com material retido aguardando decisão, o devolvido fica
+>   como saldo do pedido."). Motivo: senão o devolvido ficaria aberto em dobro (saldo + divergência).
+>   Quem quiser encerrar o devolvido faz, depois da decisão do retido, uma conferência "não vem mais".
+>   Sem retido pendente, vale o texto acima (devolvido sem reposição numa conferência que fecha ⇒
+>   `reprovado`). Pedido sem saldo e só com retido pendente mostra "Aguardando a decisão da qualidade
+>   sobre o material retido." no lugar de "Conferir e receber". Sem migration: o núcleo já aceita
+>   Parcial sem motivo e devolve ao saldo todo devolvido de conferência Parcial.
 
 ### Por que e para quem
 O SiAC pede que material controlado seja **inspecionado no recebimento** contra critérios escritos,

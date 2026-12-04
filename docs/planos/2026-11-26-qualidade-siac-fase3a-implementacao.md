@@ -188,4 +188,47 @@ devolvido ou retido com NC; a Qualidade trata a NC de recebimento, decide o reti
 
 ## Estado
 
-- [ ] Task 1 · [ ] Task 2 · [ ] Task 3 · [ ] Task 4 · [ ] Task 5 · [ ] Task 6 · [ ] Task 7 · [ ] Task 8
+Atualizado em 04/12/2026 (frente `feat/qualidade-fase3a`). Registro detalhado de cada task, revisão e
+decisão: `.superpowers/sdd/2026-11-26-qualidade-siac-fase3a-implementacao/progress.md`.
+
+- [x] **Task 1 — estrutura** (`6bf84482d`, RLS por conjunto `1470dfa67`, prova `c2b61c35a`). Migration
+  `aplicar_20271204900000` **aplicada** pelo usuário em 04/12; prova 71/71. Ficou de fora: a justificativa
+  de "sem nota" continua visível ao fornecedor (é sobre a nota dele).
+- [x] **Task 2 — núcleo** (`7ff18c9b6`, revisão `908a15ece`, prova `e34b8905b`). Migration
+  `aplicar_20271204910000` **aplicada** em 04/12; prova `teste-recebimento-fvm.sql` 53/53 e regressões do
+  recebimento ok. Ficou de fora: `quality_decidir_retido` devolve `void` (a tela relê o pedido); a
+  divergência `reprovado` casa pelo código do item (código repetido/vazio aceita uma divergência por dois).
+- [x] **Task 3 — regra pura e Edge** (`57211dba3`, `19c06b958`). A Edge lê o SGQ como service-role (cópia
+  de `_qualidade_sgq_da_org`, com aviso nos dois lados). Ficou de fora: falta com "o resto vem depois"
+  numa conferência que fecha segue sem divergência `faltando` (comportamento anterior à 3a).
+- [x] **Task 4 — services e tipos** (`9a07cf7b9`, `011bd2970`). Ficou de fora: 3-Way Match de superadmin
+  não membro lê lotes vazios pela RLS; `OperacionalDiary.tsx:99` filtra apontamentos com o id da obra
+  como id de OE (defeito anterior, fora do escopo — relatar ao usuário).
+- [x] **Task 5 — pedido marca material controlado** (`213a92ed5`, `592b35f43`). Ficou de fora: o mapa por
+  código empresta a marca a item avulso de mesmo código (defeito antigo de `customQuantities`).
+- [x] **Task 6 — conferência** (`a1a8decae`, `9be0bc914`). Pendente de tela (Task 8): ficha no painel
+  lateral sobre o modal; tela cheia no celular.
+- [x] **Task 7 — Qualidade: ficha, painel, Não conformidades e retidos** (`0ce89852b`). Ficou de fora:
+  membro só da SPE vê a faixa vermelha em vez da informativa da fase 2 (hoje 0 usuários); o painel não
+  recarrega depois de decidir; o aviso do superadmin não lista os efeitos que ficaram de fora.
+- [ ] **Task 8 — verificação na tela e publicação** — **em andamento**. Revisão final da frente feita
+  (04/12) e a leva de correções dela aplicada (retido anterior segura o pedido; devolvido como saldo com
+  retido pendente; motivo do "Decidir" com a organização do SGQ; avisos de erro depois de decidir;
+  "aguardando a decisão" no lugar de "Conferir e receber"; 23514 cru fora da tela; rótulo `reprovado`).
+  Faltam: publicar a Edge, sondar, conferir na tela, limpar dados de teste, PR/merge.
+
+### Decisões tomadas na execução (04/12)
+
+- **NC de recebimento sem foto** na 3a: `evidence_files` exige OE; a foto entra na 3b. Registrado no
+  desenho (`2026-11-25-qualidade-siac-pbqph.md`, "Fase 3a — desenho", acréscimos da execução).
+- **Sugestão "marcar?" no recebimento para todo item sem marca** (nulo ou ausente): o
+  `recebimento_abrir` devolve a chave sempre, então "nunca decidido" e "desmarcado pelo comprador"
+  chegam iguais; quem recebe decide. A distinção nulo × ausente continua só no formulário do pedido.
+- **Retido pendente (nesta conferência ou numa anterior) ⇒ Parcial, e o devolvido vira saldo** (sem
+  `reprovado`; a tela esconde "Sem reposição" e explica). Substitui a decisão anterior "retido +
+  devolvido sem reposição ⇒ Parcial com a divergência `reprovado` junto", que deixava o devolvido
+  aberto em dobro. Pedido sem saldo e só com retido pendente: "Aguardando a decisão da qualidade sobre o
+  material retido." no lugar de "Conferir e receber".
+- **Publicação: a Edge `pedido-recebimento` vai ao ar ANTES do merge** (o usuário publica; sondar
+  401/401/403); só então PR e merge (o CI publica a tela). Tela nova com a Edge antiga gravaria sem a
+  FVM, calada. Substitui "Edge junto da tela".

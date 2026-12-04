@@ -1,6 +1,7 @@
 import React from 'react';
 import { Clock, MapPin, ShoppingBasket } from 'lucide-react';
 import Espelho3D from '../espelho3d/Espelho3D';
+import LinkDoComprador from './LinkDoComprador';
 import type { PrismaDoEspelho } from '../../utils/espelhoDeVendas3d';
 import { PALETA_DO_CORRETOR } from '../../utils/espelhoDoEstoque';
 import type { BrokerPortalState } from './useBrokerPortal';
@@ -16,7 +17,9 @@ import type { BrokerPortalState } from './useBrokerPortal';
 export type EstoqueEm3DState = Pick<
     BrokerPortalState,
     'visaoDoEstoque' | 'setVisaoDoEstoque' | 'motivoSem3d' | 'estoqueEm3d' | 'espelhoDoEstoque' | 'visibleUnits' | 'cart' | 'handleMakeProposal' | 'handleReserve' | 'handleToggleCart'
->;
+> &
+    // O link do comprador (E2 do espelho público): sem o prédio, o cartão não aparece; sem o token, aparece desligado.
+    Partial<Pick<BrokerPortalState, 'portalToken' | 'predioDoEspelho' | 'buildings'>>;
 
 /** "2D | 3D" — o 3D fica desligado, com o motivo, quando não há um prédio só para desenhar. */
 export const SeletorDaVisaoDoEstoque: React.FC<{ h: EstoqueEm3DState; className?: string }> = ({ h, className = '' }) => (
@@ -80,8 +83,13 @@ export const EstoqueEm3D: React.FC<{ h: EstoqueEm3DState }> = ({ h }) => {
         );
     };
 
+    const predio = h.predioDoEspelho ? h.buildings?.find(b => b.id === h.predioDoEspelho) : undefined;
+
     return (
         <div className="space-y-3">
+            {!semTorre && h.predioDoEspelho && (
+                <LinkDoComprador portalToken={h.portalToken} buildingId={h.predioDoEspelho} buildingName={predio?.name || 'empreendimento'} />
+            )}
             {semTorre ? (
                 <p className="bg-white rounded-[10px] border border-gray-100 shadow-sm p-4 min-h-[160px] flex items-center justify-center text-sm text-gray-600 text-center">
                     As unidades deste empreendimento não têm andar cadastrado, então o 3D não tem como empilhá-las. Elas continuam no espelho 2D.

@@ -5,6 +5,7 @@ import { Modal } from '../ui/modal';
 import DecoradoDaUnidade from './DecoradoDaUnidade';
 import type { PrismaDoEspelho } from '../../utils/espelhoDeVendas3d';
 import type { DadosDaUnidade, PaletaDoEspelho } from '../../utils/espelhoDeVendas3dMalha';
+import { textoDaEtapa, valoresDaCondicao } from '../../utils/condicaoDeTabela';
 
 /**
  * A ficha da unidade tocada no Espelho de Vendas 3D (09/11/2026). Plano:
@@ -33,9 +34,11 @@ export const FichaDaUnidade: React.FC<{
     dados?: DadosDaUnidade;
     paleta: PaletaDoEspelho;
     mostrarPreco?: boolean;
+    /** O que aparece no lugar do preço quando a unidade não tem (padrão "—"; o comprador lê "Consulte o corretor"). */
+    textoSemPreco?: string;
     acoes?: React.ReactNode;
     onFechar: () => void;
-}> = ({ prisma, dados, paleta, mostrarPreco, acoes, onFechar }) => {
+}> = ({ prisma, dados, paleta, mostrarPreco, textoSemPreco = '—', acoes, onFechar }) => {
     const status = prisma.status ? paleta[prisma.status] : null;
     // A planta (F5) e a vista da janela (F6) ampliadas: um diálogo no centro, nunca tela cheia. Trocar de unidade fecha.
     // O decorado (F8) abre o seu próprio diálogo, com as imagens uma a uma.
@@ -45,6 +48,9 @@ export const FichaDaUnidade: React.FC<{
     const vista = dados?.vista;
     const SEM_VISTA = 'Não há foto de vista cadastrada para o andar desta unidade.';
     const decorado = dados?.decorado;
+    // A condição do Plano de vendas (E2 do espelho público) em R$ do preço desta unidade; sem preço, não aparece.
+    const condicao = mostrarPreco && dados?.condicao && temNumero(dados.preco) ? dados.condicao : null;
+    const etapas = condicao && temNumero(dados?.preco) ? valoresDaCondicao(condicao, dados.preco) : [];
     const semDecorado = dados?.tipologia
         ? `A tipologia ${dados.tipologia} ainda não tem decorado cadastrado.`
         : 'Esta unidade não tem tipologia no cadastro: o decorado é escolhido pela tipologia.';
@@ -89,8 +95,23 @@ export const FichaDaUnidade: React.FC<{
                 {temNumero(dados?.dormitorios) && <Linha rotulo="Dormitórios">{dados.dormitorios}</Linha>}
                 {temNumero(dados?.banheiros) && <Linha rotulo="Banheiros">{dados.banheiros}</Linha>}
                 {temNumero(dados?.vagas) && <Linha rotulo="Vagas">{dados.vagas}</Linha>}
-                {mostrarPreco && <Linha rotulo="Preço de tabela">{temNumero(dados?.preco) ? brl(dados.preco) : '—'}</Linha>}
+                {mostrarPreco && <Linha rotulo="Preço de tabela">{temNumero(dados?.preco) ? brl(dados.preco) : textoSemPreco}</Linha>}
             </dl>
+
+            {condicao && etapas.length > 0 && (
+                <div className="mt-3" data-testid="ficha-condicao">
+                    <p className="text-[13px] text-gray-500">Condição de pagamento</p>
+                    <ul className="mt-1">
+                        {etapas.map((v, i) => (
+                            <li key={i} className="py-1.5 border-b border-gray-100 last:border-b-0 text-sm text-gray-900 tabular-nums">
+                                {textoDaEtapa(v.etapa, v)}
+                            </li>
+                        ))}
+                    </ul>
+                    {condicao.observacao && <p className="mt-1.5 text-xs text-gray-600">{condicao.observacao}</p>}
+                    <p className="mt-1 text-xs text-gray-500">Condição de tabela, sujeita a alteração sem aviso.</p>
+                </div>
+            )}
 
             {dados?.plantaUrl && (
                 <div className="mt-3">

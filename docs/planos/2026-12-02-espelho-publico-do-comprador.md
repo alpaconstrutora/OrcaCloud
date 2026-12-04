@@ -166,6 +166,27 @@ autorização). Plano marcado [x] e frente fechada.
 - 02/12/2026: plano escrito e decisões registradas; nenhuma fase iniciada. A1 e A2 abertas, a perguntar antes da E3.
 - 04/12/2026: E1 com o código pronto no PR #910 (usuário: "pode iniciar"). Migration **não aplicada** — pede
   autorização própria. Falta: aplicar, mesclar e o usuário criar o Plano de vendas do Garden com a condição.
+- 04/12/2026: **E1 no ar** — migration aplicada (autorizada), #910 mesclado (e89f435), `conferir-producao.sh
+  "Publicar uma condição"` ✅. Falta o usuário criar e ativar o Plano de vendas do Garden com a condição.
+- 04/12/2026: E2 com o código pronto na branch `feat/espelho-publico-e2` (tsc 0 erro; 160 testes do espelho + 40 das
+  travas verdes). Migration `aplicar_20271204154449_espelho_publico.sql` **não aplicada** — pede autorização própria.
+
+### Decisões tomadas ao implementar a E2 (04/12/2026, para o usuário corrigir se discordar)
+
+- **O link é por PRÉDIO do estoque** (`building_id` = `commercial_properties` BUILDING), não por `empreendimento_id`
+  como a tabela da E2 dizia: preço, Plano de vendas e o seletor do 3D do corretor são todos pelo prédio.
+- **Visibilidade sem cópia:** `fn_espelho_publico_get` chama `fn_broker_portal_get_units` e
+  `fn_broker_portal_get_espelho` com o token do portal do corretor dono do link e recorta o prédio. Corretor inativo,
+  portal vencido/desligado ou sem unidade do prédio = link morto (`valid=false`), sem passo a mais.
+- **Colunas escolhidas uma a uma** (a `get_units` devolve a linha inteira); de `specs` só floor/typology/bedrooms/
+  bathrooms/parkingSpaces. Situação: AVAILABLE, RESERVED, SOLD (permutada = vendida), o resto UNAVAILABLE (neutro).
+  É a do CADASTRO: proposta em andamento não aparece ao comprador.
+- **Preço só da unidade disponível** e com "Exibir preço" ligado (o mesmo `current_price ?? price` do 3D do corretor);
+  sem preço, a ficha diz "Consulte o corretor". A condição vem do plano `active`, vigente na data, com condição.
+- **O telefone do corretor NÃO sai na E2** (só `tem_telefone`): o contato fica para o "Chamar corretor" (E3).
+- **Só pelo portal por token:** dentro do app (equipe abrindo o portal) o "Gerar link" fica desligado e diz por quê —
+  não há corretor dono do link ali.
+- Um link ativo por corretor e prédio ("gerar" devolve o que existe); "Desativar" pede confirmação na própria linha.
 
 ## Riscos conhecidos
 

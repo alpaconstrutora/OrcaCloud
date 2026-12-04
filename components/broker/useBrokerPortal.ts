@@ -525,7 +525,9 @@ export function useBrokerPortal({ profile, activeTab = 'analytics', organization
         currentTab, setCurrentTab, irParaAba,
         selectedPurpose, setSelectedPurpose, selectedBuildingId, setSelectedBuildingId,
         units, loading, proposals, myProposals, visibleUnits, buildings, displayUnits, dealsDoMapa, stats,
-        visaoDoEstoque, setVisaoDoEstoque, motivoSem3d, estoqueEm3d, espelhoDoEstoque,
+        visaoDoEstoque, setVisaoDoEstoque, motivoSem3d, estoqueEm3d, espelhoDoEstoque, predioDoEspelho,
+        // O link do comprador (E2 do espelho público) é gerado pelo token do portal.
+        portalToken: portalToken ?? null,
         cart, cartTotal, cartWarning, setCartWarning, handleToggleCart, limparCesta,
         showSimulator, setShowSimulator, abrirSimulador: abrirSimuladorDaCesta, cancelarSimulador, handleMakeProposal, handleSubmitProposal, handleReserve,
         effectiveBroker, effectiveBrokerEmail, brokerDisplayName,

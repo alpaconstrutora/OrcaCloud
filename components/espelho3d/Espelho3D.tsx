@@ -30,6 +30,8 @@ export interface Espelho3DProps {
     /** As cores e os nomes de cada status; ausente = a paleta da Análise de Vendas. */
     paleta?: PaletaDoEspelho;
     mostrarPreco?: boolean;
+    /** No lugar do preço da unidade sem preço (padrão "—"). */
+    textoSemPreco?: string;
     /** Os botões da ficha (Proposta, cesta…); quem não age (o investidor) não passa. */
     acoesDaFicha?: (prisma: PrismaDoEspelho) => React.ReactNode;
     onSelecionar?: (unitId: string | null) => void;
@@ -73,7 +75,7 @@ function torresDaLista(cena: CenaDoEspelho): TorreDaLista[] {
 const frase = (p: PrismaDoEspelho, paleta: PaletaDoEspelho) =>
     `Unidade ${p.rotulo}, ${p.torre}, ${p.nomeDoAndar}${p.status ? `, ${paleta[p.status].rotulo}` : ''}`;
 
-export const Espelho3D: React.FC<Espelho3DProps> = ({ cena, dados, paleta = PALETA_PADRAO_DO_ESPELHO, mostrarPreco, acoesDaFicha, onSelecionar, moldura = true }) => {
+export const Espelho3D: React.FC<Espelho3DProps> = ({ cena, dados, paleta = PALETA_PADRAO_DO_ESPELHO, mostrarPreco, textoSemPreco, acoesDaFicha, onSelecionar, moldura = true }) => {
     const card = moldura ? 'bg-white rounded-[10px] border border-gray-100 shadow-sm p-4' : '';
     const [destaque, setDestaque] = React.useState<SaleUnitStatus | null>(null);
     const [selecionada, setSelecionada] = React.useState<string | null>(null);
@@ -224,6 +226,7 @@ export const Espelho3D: React.FC<Espelho3DProps> = ({ cena, dados, paleta = PALE
                             dados={dados?.get(prismaSelecionado.unitId!)}
                             paleta={paleta}
                             mostrarPreco={mostrarPreco}
+                            textoSemPreco={textoSemPreco}
                             acoes={acoesDaFicha?.(prismaSelecionado)}
                             onFechar={() => selecionar(null)}
                         />

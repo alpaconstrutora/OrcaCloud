@@ -1,19 +1,19 @@
 import React from 'react';
 import { OPPORTUNITY_TYPE_LABELS } from '../../services/investorPortalService';
-import type { OportunidadeNaVitrine } from '../../utils/oportunidadeNumerosDaVersao';
+import type { OportunidadeDaLanding } from '../../services/landingDaOportunidadeService';
 import { nomeParaOInvestidor } from '../../utils/nomeParaOInvestidor';
 import type { MidiaDaCapa } from '../../utils/capaDaOportunidade';
 import { useMovimentoReduzido } from './useMovimentoReduzido';
 
 /** A 1ª mídia da capa; sem capa, a imagem escolhida (thumbnail); sem nada, null (fundo liso). */
-function midiaDaAbertura(op: OportunidadeNaVitrine): MidiaDaCapa | null {
+function midiaDaAbertura(op: OportunidadeDaLanding): MidiaDaCapa | null {
     const primeira = op.capa_midias?.[0];
     if (primeira?.url) return primeira;
     return op.thumbnail_url ? { url: op.thumbnail_url, tipo: 'IMAGEM', segundos: null } : null;
 }
 
 /** Tela cheia: o render (ou vídeo) aproximando devagar, com o nome, o tipo e a cidade por cima. */
-const LandingAbertura: React.FC<{ op: OportunidadeNaVitrine }> = ({ op }) => {
+const LandingAbertura: React.FC<{ op: OportunidadeDaLanding }> = ({ op }) => {
     const reduz = useMovimentoReduzido();
     const midia = midiaDaAbertura(op);
     const nome = nomeParaOInvestidor(op);

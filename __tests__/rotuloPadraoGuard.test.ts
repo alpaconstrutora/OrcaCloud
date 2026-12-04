@@ -37,6 +37,9 @@ const FORA = [
     'components/supplier/portal/',
     'components/sindico/',
     'components/portal/',
+    // Landing da oportunidade (04/12/2026): peça de venda com linguagem visual própria, fora do guia do app
+    // (docs/planos/2026-12-04-oportunidade-landing-design.md, "Restrições").
+    'components/landing/',
     'components/p2p/',
     'components/partner/PartnerPortalFinanceiro.tsx',
     'components/broker/BrokerCommissions.tsx',

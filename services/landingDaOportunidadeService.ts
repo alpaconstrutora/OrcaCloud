@@ -1,7 +1,8 @@
 import { supabase } from '../lib/supabase';
-import type { InvestorOpportunity } from './investorPortalService';
-import { naVitrine, type OportunidadeNaVitrine } from '../utils/oportunidadeNumerosDaVersao';
-import type { VersaoPublicada } from '../utils/imovibVersoes';
+import type { InvestorOpportunity, LocalDaOportunidade } from './investorPortalService';
+import type { IndicadoresDaRegua } from '../utils/imovibCalculoDaVersao';
+import type { MarcoDoEstudo } from '../utils/imovibCronograma';
+import type { ImovibRisk } from '../types/imovib';
 import type { LandingDaOportunidadeConfig } from '../utils/landingDaOportunidade';
 
 /**
@@ -13,11 +14,28 @@ import type { LandingDaOportunidadeConfig } from '../utils/landingDaOportunidade
  * Migration: supabase/migrations/aplicar_20271204200000_landing_da_oportunidade.sql.
  */
 
+/**
+ * O que a landing recebe da oportunidade — lista explícita de chaves no banco (fn_landing_resposta,
+ * aplicar_20271204210000): o link circula, então nada de ids internos, custos ou captação.
+ */
+export type OportunidadeDaLanding = Pick<InvestorOpportunity,
+    'id' | 'title' | 'subtitle' | 'opportunity_type' | 'capa_midias' | 'thumbnail_url' | 'ticket_min' | 'contato_whatsapp' | 'captacao_ate'> & {
+    local?: Pick<LocalDaOportunidade, 'cidade' | 'uf' | 'endereco' | 'bairro' | 'latitude' | 'longitude' | 'empreendimento_nome' | 'empreendimento_codigo'> | null;
+    landing?: LandingDaOportunidadeConfig | null;
+};
+
+/** O recorte da versão publicada que a página mostra (régua, marcos, quantos meses, riscos, rótulo). */
+export interface VersaoDaLanding {
+    versao: { label: string };
+    calculo: { indicadores: IndicadoresDaRegua & { vgv: number; lucroLiquido: number }; graficos: { marcos: MarcoDoEstudo[]; curvaS: { name: string }[] } } | null;
+    relatorio: { riscos: ImovibRisk[] };
+}
+
 export type DadosDaLanding =
     | {
         estado: 'ativa';
-        oportunidade: OportunidadeNaVitrine & { landing?: LandingDaOportunidadeConfig | null };
-        versao: VersaoPublicada | null;
+        oportunidade: OportunidadeDaLanding;
+        versao: VersaoDaLanding | null;
         /** Para quem o link foi gerado: preenche o formulário (editável — o link pode ser encaminhado). */
         destinatario: { nome: string; telefone: string | null } | null;
     }
@@ -38,7 +56,7 @@ export interface LinkDaLanding {
 
 type Resposta<T> = ({ valid: true } & T) | { valid: false; motivo?: string } | null;
 type RespostaDaLanding = Resposta<
-    | { estado: 'ativa'; oportunidade: InvestorOpportunity & { landing?: LandingDaOportunidadeConfig | null }; versao?: VersaoPublicada | null; destinatario?: { nome: string; telefone: string | null } | null }
+    | { estado: 'ativa'; oportunidade: OportunidadeDaLanding; versao?: VersaoDaLanding | null; destinatario?: { nome: string; telefone: string | null } | null }
     | { estado: 'encerrada'; oportunidade: { title: string; contato_whatsapp: string | null } }
 >;
 
@@ -51,7 +69,7 @@ function daResposta(data: unknown): DadosDaLanding | null {
     if (res.estado === 'encerrada') return { estado: 'encerrada', oportunidade: res.oportunidade };
     return {
         estado: 'ativa',
-        oportunidade: naVitrine(res.oportunidade),
+        oportunidade: res.oportunidade,
         versao: res.versao ?? null,
         destinatario: res.destinatario ?? null,
     };

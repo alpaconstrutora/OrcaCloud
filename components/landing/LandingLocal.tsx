@@ -1,5 +1,5 @@
 import React from 'react';
-import type { LocalDaOportunidade } from '../../services/investorPortalService';
+import type { OportunidadeDaLanding } from '../../services/landingDaOportunidadeService';
 
 /** O mapa só carrega o Leaflet quando há coordenada (fora do pacote inicial da página). */
 const Mapa: React.FC<{ lat: number; lng: number; rotulo: string }> = ({ lat, lng, rotulo }) => {
@@ -24,7 +24,7 @@ const Mapa: React.FC<{ lat: number; lng: number; rotulo: string }> = ({ lat, lng
 };
 
 /** Onde fica: mapa (com coordenada) e endereço. Sem endereço nem cidade, a seção não existe. */
-const LandingLocal: React.FC<{ local: LocalDaOportunidade | null | undefined }> = ({ local }) => {
+const LandingLocal: React.FC<{ local: OportunidadeDaLanding['local'] }> = ({ local }) => {
     const cidade = [local?.cidade, local?.uf].filter(Boolean).join(', ');
     const endereco = local?.endereco?.trim() || '';
     if (!endereco && !cidade) return null;

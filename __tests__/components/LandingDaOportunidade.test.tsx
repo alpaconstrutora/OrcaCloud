@@ -11,7 +11,6 @@ vi.mock('leaflet', () => ({ default: {} }));
 
 import LandingDaOportunidade from '../../components/landing/LandingDaOportunidade';
 import type { DadosDaLanding } from '../../services/landingDaOportunidadeService';
-import { naVitrine } from '../../utils/oportunidadeNumerosDaVersao';
 
 type Ativa = Extract<DadosDaLanding, { estado: 'ativa' }>;
 
@@ -32,36 +31,29 @@ beforeEach(() => {
 });
 afterEach(() => { document.head.querySelectorAll('meta[name="robots"]').forEach(m => m.remove()); });
 
-const curvaS = Array.from({ length: 60 }, (_, i) => ({ name: `Mês ${i + 1}`, net: 0, acc: 0 }));
+const curvaS = Array.from({ length: 60 }, (_, i) => ({ name: `Mês ${i + 1}` }));
 
-function dados(over: Partial<Ativa> = {}, local: Record<string, unknown> | null = { cidade: 'Campinas', uf: 'SP', obra_id: null, endereco: 'Rua das Flores, 100', bairro: 'Cambuí' }): Ativa {
+function dados(over: Partial<Ativa> = {}, local: Record<string, unknown> | null = { cidade: 'Campinas', uf: 'SP', endereco: 'Rua das Flores, 100', bairro: 'Cambuí' }): Ativa {
     return {
         estado: 'ativa',
-        oportunidade: naVitrine({
-            id: 'o1', organization_id: 'g1', title: 'Garden Cambuhy', subtitle: 'S', opportunity_type: 'incorporacao',
+        oportunidade: {
+            id: 'o1', title: 'Garden Cambuhy', subtitle: 'S', opportunity_type: 'incorporacao',
             capa_midias: [{ url: 'https://x/render.jpg', tipo: 'IMAGEM', segundos: null }],
             local: local as never,
             landing: { frases: ['Idealizamos o morar.', 'Construímos o legado.'] },
-        }),
+        },
         versao: {
-            study: {} as never, cenarios: [],
             relatorio: {
-                comparaveis: [], dueDiligence: [], socios: [],
                 riscos: [
                     { id: 'r1', category: 'mercado', description: 'Velocidade de vendas', probability: 2, impact: 2, mitigation: 'Tabela flexível', status: 'aberto' },
                     { id: 'r2', category: 'prazo', description: 'Atraso na aprovação', probability: 4, impact: 5, mitigation: 'Protocolo antecipado', status: 'aberto' },
                 ] as never,
-            } as never,
-            versao: { id: 'v', label: 'V1', created_at: '2026-12-03' },
-            organizacao: { name: 'Alpa', logo_url: null },
+            },
+            versao: { label: 'V1' },
             calculo: {
-                capa: {} as never, secoes: [],
-                indicadores: {
-                    tma: 12, vpl: 4883252, tirAnual: 22, margemLiquidaPct: 18, exposicaoMaxima: 9000000, mesDaExposicaoMaxima: 20,
-                    semExposicao: false, vgv: 60000000, lucroLiquido: 10800000, payback: 'Mês 29', multiplo: 1.8,
-                },
+                indicadores: { tma: 12, vpl: 4883252, tirAnual: 22, margemLiquidaPct: 18, semExposicao: false, vgv: 60000000, lucroLiquido: 10800000, payback: 'Mês 29' },
                 graficos: {
-                    curvaS, fluxoAnual: [], tornado: [], choques: {} as never, cenarios: [], vendas: [], capital: [],
+                    curvaS,
                     marcos: [
                         { id: 'lancamento', rotulo: 'Lançamento', mes: 6, data: '2027-06' },
                         { id: 'aquisicao', rotulo: 'Aquisição do terreno', mes: 1, data: '2027-01' },

@@ -84,7 +84,7 @@ describe('landingService', () => {
         await expect(landingService.ler(T)).resolves.toEqual({ estado: 'encerrada', oportunidade: { title: 'G', contato_whatsapp: null } });
     });
 
-    it('ativa chega com os números da vitrine calculados', async () => {
+    it('ativa chega com a oportunidade, a versão e o destinatário', async () => {
         rpc.mockResolvedValue({ data: {
             valid: true, estado: 'ativa', versao: null, destinatario: { nome: 'Ana', telefone: null },
             oportunidade: { id: 'o', organization_id: 'g', title: 'G', indicadores_da_versao: { tir: 0.2 }, landing: { frases: ['F'] } },
@@ -93,7 +93,7 @@ describe('landingService', () => {
         expect(d?.estado).toBe('ativa');
         if (d?.estado !== 'ativa') return;
         expect(d.oportunidade.landing).toEqual({ frases: ['F'] });
-        expect(d.oportunidade.comVersao).toBe(true);
+        expect(d.oportunidade.title).toBe('G');
         expect(d.destinatario).toEqual({ nome: 'Ana', telefone: null });
     });
 

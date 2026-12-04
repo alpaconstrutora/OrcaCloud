@@ -1,5 +1,5 @@
 import React from 'react';
-import type { VersaoPublicada } from '../../utils/imovibVersoes';
+import type { VersaoDaLanding } from '../../services/landingDaOportunidadeService';
 import { reguaDosIndicadores } from '../../utils/imovibCalculoDaVersao';
 import { fmtBRL, fmtPct } from '../../utils/format';
 
@@ -7,7 +7,7 @@ import { fmtBRL, fmtPct } from '../../utils/format';
  * Os números da versão publicada, com a mesma régua do Portal e do Resumo do Imovib (VPL/TIR contra a taxa mínima,
  * margem contra a faixa usual, payback "mês X de Y"). Nada é recalculado aqui.
  */
-const LandingNumeros: React.FC<{ versao: VersaoPublicada }> = ({ versao }) => {
+const LandingNumeros: React.FC<{ versao: VersaoDaLanding }> = ({ versao }) => {
     const ind = versao.calculo?.indicadores;
     if (!ind) return null;
     const meses = versao.calculo?.graficos?.curvaS?.length ?? 0;

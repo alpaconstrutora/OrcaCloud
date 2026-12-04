@@ -1,7 +1,6 @@
 import React from 'react';
 import './landing.css';
 import type { DadosDaLanding } from '../../services/landingDaOportunidadeService';
-import type { ImovibRisk } from '../../types/imovib';
 import { frasesDaLanding } from '../../utils/landingDaOportunidade';
 import LandingAbertura from './LandingAbertura';
 import LandingFrases from './LandingFrases';
@@ -40,7 +39,7 @@ const LandingDaOportunidade: React.FC<{ dados: Extract<DadosDaLanding, { estado:
                 <>
                     <LandingNumeros versao={versao} />
                     <LandingCronograma marcos={versao.calculo?.graficos?.marcos} />
-                    <LandingRiscos riscos={versao.relatorio?.riscos as ImovibRisk[] | undefined} />
+                    <LandingRiscos riscos={versao.relatorio?.riscos} />
                 </>
             )}
             {rodape}

@@ -15,7 +15,6 @@ vi.mock('../../services/landingDaOportunidadeService', () => ({
 }));
 
 import LandingPublica from '../../components/landing/LandingPublica';
-import { naVitrine } from '../../utils/oportunidadeNumerosDaVersao';
 
 const T = 'b'.repeat(64);
 const abrir = vi.fn();
@@ -29,7 +28,7 @@ afterEach(cleanup);
 
 const ativa = (contato: string | null = '(19) 99999-0000') => ({
     estado: 'ativa' as const,
-    oportunidade: naVitrine({ id: 'o1', organization_id: 'g', title: 'Garden Cambuhy', ticket_min: 100000, contato_whatsapp: contato }),
+    oportunidade: { id: 'o1', organization_id: 'g', title: 'Garden Cambuhy', ticket_min: 100000, contato_whatsapp: contato },
     versao: null,
     destinatario: { nome: 'Ana Souza', telefone: '(19) 98888-7777' },
 });

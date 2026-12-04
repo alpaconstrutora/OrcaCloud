@@ -19,7 +19,6 @@ vi.mock('../../services/investorPortalTokenService', () => ({
 }));
 
 import LandingNoPortal from '../../components/landing/LandingNoPortal';
-import { naVitrine } from '../../utils/oportunidadeNumerosDaVersao';
 
 const TOKEN = 'tok-secreto-9f3';
 
@@ -32,7 +31,7 @@ afterEach(cleanup);
 
 const ativa = {
     estado: 'ativa' as const,
-    oportunidade: naVitrine({ id: 'opp1', organization_id: 'g', title: 'Garden Cambuhy', ticket_min: 100000, contato_whatsapp: '(19) 99999-0000' }),
+    oportunidade: { id: 'opp1', organization_id: 'g', title: 'Garden Cambuhy', ticket_min: 100000, contato_whatsapp: '(19) 99999-0000' },
     versao: null,
     destinatario: { nome: 'Carlos Investidor', telefone: '(19) 97777-6666' },
 };

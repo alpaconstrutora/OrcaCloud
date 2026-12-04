@@ -60,6 +60,8 @@ const ETAPA_BY_ID = Object.fromEntries(ETAPAS.map(e => [e.id, e])) as Record<Eta
 
 export const ORIGENS: Record<string, string> = {
     DIRETO: 'Contato direto', SITE: 'Site', INDICACAO: 'Indicação', PLANTAO: 'Plantão', REDES_SOCIAIS: 'Redes sociais', OUTRO: 'Outro',
+    // Gravada só pelo "Chamar corretor" do link público (E3 do espelho do comprador); o select só a mostra no lead que já é dela.
+    ESPELHO_PUBLICO: 'Espelho 3D (link)',
 };
 
 const TIPOS_CONTATO: { id: string; label: string; icon: React.ElementType }[] = [
@@ -444,7 +446,7 @@ const BrokerLeadManager: React.FC<BrokerLeadManagerProps> = ({ brokerEmail, port
                                     onChange={e => setForm(f => f && ({ ...f, origin: e.target.value }))}
                                     className="mt-1 w-full h-10 px-3 rounded-xl border border-gray-300 text-sm bg-white enabled:hover:border-gray-400"
                                 >
-                                    {Object.entries(ORIGENS).map(([k, v]) => <option key={k} value={k}>{v}</option>)}
+                                    {Object.entries(ORIGENS).filter(([k]) => k !== 'ESPELHO_PUBLICO' || form.origin === k).map(([k, v]) => <option key={k} value={k}>{v}</option>)}
                                 </select>
                             </label>
                             <label className="block">

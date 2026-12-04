@@ -32,6 +32,8 @@ minha: as imagens do Google têm licença própria, e a nossa foto real da vista
 | 02/12/2026 | O comprador anônimo vê preço e condições? | **Sim, preço e condições.** Vêm da tabela de preços ATIVA e do Plano de vendas ATIVO. Unidade sem preço mostra "consulte o corretor". |
 | 02/12/2026 | Onde se cadastra a condição de pagamento? | **No Plano de vendas** (Comercial). Primeiro respondeu "na tabela de preços", porque eu tinha dito que não existia cadastro de pagamento. Corrigi: o Plano de vendas existe, com os limites da política. O usuário refez a escolha: o plano ganha a "condição de tabela", conferida contra os limites dele. |
 | 02/12/2026 | De onde vêm o mapa do lazer, os pinos da planta e o 360°? | **Imagem enviada + pinos à mão.** No Empreendimento: sobe a imagem e clica para pôr os pinos, cada um com uma foto. O mesmo componente serve ao lazer e à planta por cômodo. O 360° é um panorama **enviado** (render do arquiteto), com giroscópio no celular. Vale para qualquer empreendimento, com ou sem Planta. |
+| 04/12/2026 | A1: prazo de proteção do lead que chega pelo link? | **30 dias.** O mesmo celular de novo renova para 30 dias a partir do novo pedido. |
+| 04/12/2026 | A2: o "Chamar corretor" pede dados antes de abrir o WhatsApp? | **Pede o número do celular** (obrigatório). Nome opcional; autorização de contato marcada, com o texto gravado junto do pedido. |
 
 **Assumido, para o usuário corrigir se discordar:**
 - O comprador vê só três situações: **Disponível**, **Reservada** e **Vendida**. Permutada aparece como vendida. Os
@@ -43,8 +45,8 @@ minha: as imagens do Google têm licença própria, e a nossa foto real da vista
 
 | # | Pergunta | Fase |
 |---|---|---|
-| A1 | Prazo de proteção do lead que chega pelo link. Não há prazo padrão no código: `BrokerLeadManager` só exibe `protection_until`. | E3 |
-| A2 | O formulário do "Chamar corretor" pede nome e telefone (vira lead) antes de abrir o WhatsApp? Ou abre o WhatsApp direto e registra só o clique? A decisão de 02/12 diz "grava como lead", o que pede o telefone. Confirmar o texto de consentimento (LGPD) com o usuário. | E3 |
+| A1 | ~~Prazo de proteção do lead~~ — respondida em 04/12/2026: 30 dias. | E3 |
+| A2 | ~~Formulário antes do WhatsApp~~ — respondida em 04/12/2026: pede o celular. O texto da autorização (LGPD) foi proposto por mim na E3; o usuário pode trocar. | E3 |
 | A3 | Prévia do link no WhatsApp (imagem e título do empreendimento). O app é SPA no Vercel, sem meta por rota. A prévia hoje é a genérica do domínio, e ter uma por empreendimento pede uma função no servidor. Fica fora até o usuário pedir. | — |
 
 ## O que já existe (conferido em 02/12/2026 no `origin/main` eae6f3f06 e no banco)
@@ -178,6 +180,29 @@ autorização). Plano marcado [x] e frente fechada.
   **Para o caso real faltam dados do usuário:** o portal do geraldo VENCEU em 26/10/2026 (nenhum corretor com acesso ao
   Garden tem portal ativo hoje: renovar em Comercial › Corretores); o Garden não tem Plano de vendas com condição
   (`condicao=null`); decorado 0 (o tour do Tipo 3 ainda não publicado); o geraldo não tem telefone nem CRECI.
+- 04/12/2026: **E2 no ar** (#942 mesclado pelo usuário, 6f71c02, `conferir-producao.sh` ✅).
+- 04/12/2026: E3 com o código pronto na branch `feat/espelho-publico-e3` (A1 = 30 dias, A2 = pede o celular). Migration
+  `aplicar_20271204181711_espelho_publico_contato.sql` **não aplicada** — pede autorização própria. PR #944.
+- 04/12/2026: migration da E3 **APLICADA** (usuário: "Ensaiar e aplicar"); ensaio em BEGIN…ROLLBACK limpo. Conferida
+  com o Garden numa transação desfeita (portal do geraldo renovado e WhatsApp de teste só ali; nada ficou): sem
+  autorização e celular fixo recusados com o motivo; o válido devolve só o `wa.me`; o mesmo celular 3× = 1 lead
+  (origem Espelho 3D, "Garden · Unidade x", 30 dias, 3 interações) que aparece em `fn_broker_portal_leads` do corretor;
+  o 4º pedido em 1 h é barrado; link inexistente recusado.
+
+### Decisões tomadas ao implementar a E3 (04/12/2026, para o usuário corrigir se discordar)
+
+- **O lead nasce na organização do TOKEN DO PORTAL do corretor**, com o e-mail dele: é assim que a tela de Leads do
+  portal lê (`fn_broker_portal_leads`). Na organização do prédio o corretor não o veria.
+- **Mesmo celular, mesmo lead:** o lead que o corretor já tem com aquele celular (nesta organização) ganha uma interação
+  "Pediu contato pelo espelho 3D — <empreendimento> · Unidade <x>" e a proteção vai a 30 dias do novo pedido; não se cria
+  outro. Lead novo: nome digitado, ou "Comprador (11) 9…" quando o comprador não informa.
+- **Limite:** 30 pedidos por link por hora e 3 por celular no mesmo link por hora. Os pedidos ficam em
+  `espelho_publico_contatos` (sem leitura direta), com o texto de autorização aceito: é a prova do consentimento.
+- **Texto da autorização** (proposto por mim): "Autorizo o corretor <nome> a me contatar por WhatsApp e telefone sobre o
+  <empreendimento>, usando o celular que informei só para este atendimento."
+- O WhatsApp abre por um botão que o comprador toca depois do "Pronto!" (abrir sozinho depois de esperar o servidor é
+  bloqueado no celular), com a mensagem "Olá! Vi a unidade 302 do <empreendimento> no espelho 3D e quero saber mais."
+- Origem nova `ESPELHO_PUBLICO` ("Espelho 3D (link)") no CHECK; no formulário do corretor ela só aparece no lead que já é dela.
 
 ### Decisões tomadas ao implementar a E2 (04/12/2026, para o usuário corrigir se discordar)
 

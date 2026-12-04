@@ -6,7 +6,7 @@
 import { describe, expect, it } from 'vitest';
 import { readFileSync } from 'node:fs';
 import path from 'node:path';
-import { montarEspelhoPublico, resumoDoComprador } from '../utils/espelhoPublico';
+import { celularValido, digitosDoCelular, mascaraDoCelular, mensagemParaOCorretor, montarEspelhoPublico, resumoDoComprador, textoDoConsentimento } from '../utils/espelhoPublico';
 import { tokenDoEspelhoPublico, urlDoEspelhoPublico } from '../services/espelhoPublicoService';
 import type { ImovelDoEstoque } from '../utils/espelhoDoEstoque';
 import type { CondicaoDeTabela } from '../utils/condicaoDeTabela';
@@ -94,5 +94,53 @@ describe('migration do espelho público (trava de texto)', () => {
 
   it('só o dono revoga o próprio link', () => {
     expect(corpo('fn_broker_espelho_link_revogar')).toContain('broker_id = v_tok.broker_id');
+  });
+});
+
+describe('"Chamar corretor" (E3): celular, consentimento e mensagem', () => {
+  it('celular brasileiro: DDD + 9 + 8 dígitos, com ou sem o 55', () => {
+    expect(celularValido('(11) 98765-4321')).toBe(true);
+    expect(celularValido('+55 11 98765-4321')).toBe(true);
+    expect(digitosDoCelular('+55 (11) 98765-4321')).toBe('11987654321');
+    expect(celularValido('(11) 3456-7890')).toBe(false); // fixo
+    expect(celularValido('(01) 98765-4321')).toBe(false); // DDD inválido
+    expect(celularValido('98765-4321')).toBe(false); // sem DDD
+  });
+  it('máscara enquanto digita', () => {
+    expect(mascaraDoCelular('1')).toBe('(1');
+    expect(mascaraDoCelular('1198')).toBe('(11) 98');
+    expect(mascaraDoCelular('11987654321')).toBe('(11) 98765-4321');
+    expect(mascaraDoCelular('119876543219999')).toBe('(11) 98765-4321');
+    expect(mascaraDoCelular('')).toBe('');
+  });
+  it('texto do consentimento e primeira mensagem', () => {
+    expect(textoDoConsentimento('Geraldo', 'Garden')).toBe('Autorizo o corretor Geraldo a me contatar por WhatsApp e telefone sobre o Garden, usando o celular que informei só para este atendimento.');
+    expect(mensagemParaOCorretor('Garden', '302')).toBe('Olá! Vi a unidade 302 do Garden no espelho 3D e quero saber mais.');
+    expect(mensagemParaOCorretor('Garden', null)).toBe('Olá! Vi o Garden no espelho 3D e quero saber mais.');
+  });
+});
+
+describe('migration do "Chamar corretor" (trava de texto)', () => {
+  const sql = readFileSync(path.join(process.cwd(), 'supabase/migrations/aplicar_20271204181711_espelho_publico_contato.sql'), 'utf8');
+  const corpo = sql.slice(sql.indexOf('FUNCTION public.fn_espelho_publico_contato('), sql.indexOf('$F$;'));
+
+  it('decisões do usuário: 30 dias de proteção, celular obrigatório, lead do corretor na organização do portal dele', () => {
+    expect(corpo).toContain("now() + interval '30 days'");
+    expect(corpo).toContain(String.raw`'^[1-9][1-9]9\d{8}$'`);
+    expect(corpo).toContain('v_portal.org_id');
+    expect(corpo).toContain("'ESPELHO_PUBLICO'");
+    expect(sql).toMatch(/broker_portal_leads_origin_check[\s\S]*'ESPELHO_PUBLICO'/);
+  });
+  it('link vivo pela mesma régua da leitura; limite por link e por celular; prova do consentimento', () => {
+    expect(corpo).toContain('public.fn_espelho_publico_get(p_token)');
+    expect(corpo).toMatch(/>= 30\s/);
+    expect(corpo).toMatch(/>= 3 THEN/);
+    expect(corpo).toContain('consentimento_texto');
+  });
+  it('devolve só o wa.me — nada do lead nem do telefone cru', () => {
+    expect(corpo).toContain("jsonb_build_object('ok', TRUE, 'whatsapp', 'https://wa.me/' || v_tel_cor)");
+    expect(corpo).not.toMatch(/to_jsonb\s*\(|row_to_json\s*\(/i);
+    expect(sql).toContain('REVOKE ALL ON FUNCTION public.fn_espelho_publico_contato(text, text, text, uuid, text) FROM PUBLIC;');
+    expect(sql).toContain('REVOKE ALL ON TABLE public.espelho_publico_contatos FROM PUBLIC, anon, authenticated;');
   });
 });

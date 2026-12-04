@@ -10,6 +10,7 @@
 import { SALE_STATUS_COLORS, type SaleUnitStatus } from '../lib/salesAnalysis';
 import { contagemPorStatus, type PrismaDoEspelho } from './espelhoDeVendas3d';
 import type { DecoradoDaFicha } from './espelhoDecoradoDaTipologia';
+import type { CondicaoDeTabela } from './condicaoDeTabela';
 
 export type { DecoradoDaFicha };
 
@@ -46,6 +47,8 @@ export interface DadosDaUnidade {
    * decorado (a ficha nem fala nisso); `null` = tem, mas não desta tipologia (botão desligado, com o motivo).
    */
   decorado?: DecoradoDaFicha | null;
+  /** A condição de tabela do Plano de vendas (E1/E2 do espelho público): a ficha mostra as etapas em R$ do preço. */
+  condicao?: CondicaoDeTabela | null;
 }
 
 export interface VistaDaFicha {

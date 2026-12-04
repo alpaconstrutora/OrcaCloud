@@ -69,3 +69,36 @@ describe('o nome manda dentro de 5 cm; acima, o vão — e o resumo aponta', () 
     expect(portas.map((p) => [p.offsetMm, p.hingeAtStart])).toEqual([[2000, true]]);
   });
 });
+
+describe('o nome não empurra a porta para dentro de parede nem de outra porta (revisão de 04/12/2026)', () => {
+  const pd = (ax: number, ay: number, bx: number, by: number, e = 150): ParedeDoDxf => ({
+    a: { x: ax, y: ay }, b: { x: bx, y: by }, espessuraMm: e, comprimentoMm: Math.round(Math.hypot(bx - ax, by - ay)), camada: 'Parede 15cm',
+  });
+  type Arco = { camada: string; centro: { x: number; y: number }; raio: number; anguloInicial: number; anguloFinal: number };
+  const importar = (paredes: ParedeDoDxf[], arcos: Arco[]) => {
+    const r = aberturasDoDxf(paredes, { segmentos: [] as SegmentoDxf[], arcos }, 1, 'Parede 15cm', 2800, undefined, { janela: [], porta: arcos.map((a) => a.camada) });
+    return { r, portas: r.paredes.flatMap((p) => p.aberturas.filter((a) => a.kind === 'door')) };
+  };
+  const NOME = 'Porta de abrir 90 cm';
+
+  it('dobradiça no FIM do buraco: a porta cresce para o começo e continua terminando na dobradiça', () => {
+    const { r, portas } = importar([pd(0, 0, 2000, 0), pd(2897, 0, 6000, 0)], [{ camada: NOME, centro: { x: 2897, y: 75 }, raio: 897, anguloInicial: 90, anguloFinal: 180 }]);
+    expect(portas.map((p) => [p.offsetMm, p.widthMm, p.hingeAtStart])).toEqual([[1997, 900, false]]);
+    expect(r.paredes.flatMap((p) => p.aberturas).some((a) => 'nomesDaLargura' in a)).toBe(false);
+  });
+
+  it('no canto, crescer entraria no corpo da parede perpendicular: fica o vão, e o resumo aponta', () => {
+    const { r, portas } = importar([pd(0, -3000, 0, 75), pd(945, 0, 4000, 0)], [{ camada: NOME, centro: { x: 945, y: 0 }, raio: 870, anguloInicial: 90, anguloFinal: 180 }]);
+    expect(portas.map((p) => [p.offsetMm, p.widthMm])).toEqual([[75, 870]]);
+    expect(r.resumo.larguraDivergente).toEqual([{ nome: NOME, declaradaMm: 900, medidaMm: 870 }]);
+  });
+
+  it('duas portas dos lados de um pilarete não crescem as duas para o mesmo pilarete', () => {
+    const { portas } = importar([pd(0, 0, 2000, 0), pd(2870, 0, 2900, 0), pd(3770, 0, 6000, 0)], [
+      { camada: NOME, centro: { x: 2000, y: 0 }, raio: 870, anguloInicial: 0, anguloFinal: 90 },
+      { camada: NOME, centro: { x: 3770, y: 0 }, raio: 870, anguloInicial: 90, anguloFinal: 180 },
+    ]);
+    const iv = portas.map((p) => [p.offsetMm, p.offsetMm + p.widthMm]).sort((a, b) => a[0] - b[0]);
+    expect(iv[0][1]).toBeLessThanOrEqual(iv[1][0]);
+  });
+});

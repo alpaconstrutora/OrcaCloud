@@ -1,153 +1,78 @@
 /**
-
  * COLUNETE (02/12/2026): o retângulo de uns centímetros na camada de parede entre a porta e a parede
-
  * que passa, fino demais para parear. Itens da lista do usuário na prancha do tipo: "colunete da PT54 e
-
  * PT53 não estão conectados na parede; PT51 e PT19 com colunete com dimensões erradas; PT15, PT59 e PT41
-
  * não foi gerado colunete" — e o toco solto da PT9.
-
  */
-
 import { describe, expect, it } from 'vitest';
-
 import { lerDxf } from '../utils/dxfLeitor';
-
 import { aberturasDoDxf, HIPOTESES_ESQUADRIAS_PADRAO, paredesDoDxf, tirarDuplicadas, type ParedeDoDxf } from '../utils/dxfParaKernel';
 
-
-
 type Par = [string, string];
-
 const LINE = (x1: number, y1: number, x2: number, y2: number, camada = 'PAREDE'): Par[] => [['0', 'LINE'], ['8', camada], ['10', String(x1)], ['20', String(y1)], ['11', String(x2)], ['21', String(y2)]];
-
 const ARC = (cx: number, cy: number, r: number, a0: number, a1: number, camada = 'PORTAS'): Par[] => [['0', 'ARC'], ['8', camada], ['10', String(cx)], ['20', String(cy)], ['40', String(r)], ['50', String(a0)], ['51', String(a1)]];
-
 function dxfTexto(entidades: Par[]): string {
-
   const pares: Par[] = [['0', 'SECTION'], ['2', 'HEADER'], ['9', '$INSUNITS'], ['70', '4'], ['0', 'ENDSEC'], ['0', 'SECTION'], ['2', 'ENTITIES'], ...entidades, ['0', 'ENDSEC'], ['0', 'EOF']];
-
   return pares.flatMap(([c, v]) => [c, v]).join('\n');
-
 }
-
 function reconhecer(entidades: Par[]) {
-
   const leitura = lerDxf(dxfTexto(entidades));
-
   const paredes = tirarDuplicadas(paredesDoDxf(leitura.segmentos.filter((s) => s.camada === 'PAREDE'), 1)).paredes;
-
   return aberturasDoDxf(paredes, leitura, 1, 'PAREDE', 2800, HIPOTESES_ESQUADRIAS_PADRAO);
-
 }
-
 /** Parede horizontal de eixo y=0, 150 de espessura, de x=−2000 a 3000. */
-
 const PASSANTE = [...LINE(-2000, -75, 3000, -75), ...LINE(-2000, 75, 3000, 75)];
-
 /** Parede vertical de eixo x=1000, do batente da porta (y=925) para cima. */
-
 const DA_PORTA = [...LINE(925, 925, 925, 3000), ...LINE(1075, 925, 1075, 3000)];
-
 const vertical = (paredes: { a: { x: number; y: number }; b: { x: number; y: number } }[]) => paredes.find((p) => Math.abs(p.a.x - 1000) <= 1 && Math.abs(p.b.x - 1000) <= 1)!;
-
 const parede = (ax: number, ay: number, bx: number, by: number, e: number): ParedeDoDxf => ({
-
   a: { x: ax, y: ay }, b: { x: bx, y: by }, espessuraMm: e, comprimentoMm: Math.round(Math.hypot(bx - ax, by - ay)), camada: 'PAREDE',
-
 });
-
-
 
 describe('colunete', () => {
-
   it('NA PONTA: a porta encosta no colunete e a parede dela vai até o eixo da que passa (PT54, PT15, PT59, PT41)', () => {
-
     // Dobradiça no batente (1000, 925), folha fechando para baixo até y=125: entre ela e a face da
-
     // passante (y=75) fica o colunete de 5 cm, que não pareia. A porta no canto (P2.40) estica a parede
-
     // até a folha — e a ponta ficava ali, solta, a 12,5 cm do eixo.
-
     const { paredes } = reconhecer([...PASSANTE, ...DA_PORTA, ...ARC(1000, 925, 800, 270, 360)]);
-
     const v = vertical(paredes);
-
     expect(Math.min(v.a.y, v.b.y)).toBe(0);
-
     expect(Math.max(v.a.y, v.b.y)).toBe(3000);
-
     // A porta continua onde estava: de y=125 a 925 — os 12,5 cm até o eixo são o colunete.
-
     expect(v.aberturas).toHaveLength(1);
-
     const ab = v.aberturas[0];
-
     const ini = v.a.y < v.b.y ? v.a.y + ab.offsetMm : v.a.y - ab.offsetMm - ab.widthMm;
-
     expect([ab.kind, ini, ab.widthMm]).toEqual(['door', 125, 800]);
-
   });
-
-
 
   it('sem abertura encostada, a ponta solta perto da perpendicular NÃO estica', () => {
-
     const { paredes } = aberturasDoDxf([parede(-2000, 0, 3000, 0, 150), parede(1000, 125, 1000, 3000, 150)], { segmentos: [], arcos: [] }, 1, 'PAREDE', 2800);
-
     expect(Math.min(vertical(paredes).a.y, vertical(paredes).b.y)).toBe(125);
-
   });
-
-
 
   it('DENTRO DO BURACO: a porta para na tampa do colunete em vez de comê-lo (PT51, PT19)', () => {
-
     // Parede horizontal com buraco de x=1000 a 1850; colunete de 5 cm de 1800 a 1850; folha de 800 com
-
     // dobradiça em x=1000.
-
     const { paredes } = reconhecer([
-
       ...LINE(0, -75, 1000, -75), ...LINE(0, 75, 1000, 75), ...LINE(1000, -75, 1000, 75),
-
       ...LINE(1850, -75, 4000, -75), ...LINE(1850, 75, 4000, 75), ...LINE(1850, -75, 1850, 75),
-
       ...LINE(1800, -75, 1800, 75),
-
       ...ARC(1000, 0, 800, 0, 90),
-
     ]);
-
     const h = paredes.find((p) => Math.abs(p.a.y) <= 1 && Math.abs(p.b.y) <= 1)!;
-
     expect(h.comprimentoMm).toBe(4000);
-
     expect(h.aberturas).toHaveLength(1);
-
     const ab = h.aberturas[0];
-
     const ini = h.a.x < h.b.x ? h.a.x + ab.offsetMm : h.a.x - ab.offsetMm - ab.widthMm;
-
     expect([ab.kind, ini, ab.widthMm]).toEqual(['door', 1000, 800]);
-
   });
-
-
 
   it('o toco miúdo inteiro dentro do corpo de outra parede sai (PT9: 10 × 10 cm saindo 2,5 cm da face)', () => {
-
     const { paredes } = aberturasDoDxf([parede(0, -3000, 0, 3000, 150), parede(-100, 0, 0, 0, 100)], { segmentos: [], arcos: [] }, 1, 'PAREDE', 2800);
-
     expect(paredes).toHaveLength(1);
-
     expect(paredes[0].espessuraMm).toBe(150);
-
   });
-
 });
-
 
 
 describe('porta ENTRE DOIS COLUNETES, fora da linha da parede de cima (a porta de 86 cm do tipo v2, 04/12/2026)', () => {
@@ -205,13 +130,15 @@ describe('porta no canto com a FOLHA desenhada: a largura é a da folha (o vão)
     a: { x: ax, y: ay }, b: { x: bx, y: by }, espessuraMm: e, comprimentoMm: Math.round(Math.hypot(bx - ax, by - ay)), camada: e === 200 ? 'Parede 20cm' : 'Parede 15cm',
   });
   const seg = (x1: number, y1: number, x2: number, y2: number, camada = 'PORTAS') => ({ camada, a: { x: x1, y: y1 }, b: { x: x2, y: y2 } });
-  const importar = (comFolha: boolean) =>
+  const importar = (folha: 'desta' | 'nenhuma' | 'da vizinha') =>
     aberturasDoDxf(
       [pd(0, -3999, 0, -429, 150), pd(-1150, 571, 4445, 571, 200)],
       {
         segmentos: [
           seg(75, -429, -75, -429, 'Parede 15cm'),
-          ...(comFolha ? [seg(75, 421, 975, 421), seg(975, 421, 975, 471), seg(975, 471, 75, 471), seg(75, 471, 75, 421)] : []),
+          ...(folha === 'desta' ? [seg(75, 421, 975, 421), seg(975, 421, 975, 471), seg(975, 471, 75, 471), seg(75, 471, 75, 421)] : []),
+          // A folha de 90 de OUTRA porta, com a dobradiça a 4 cm desta, aberta para o outro lado (revisão de 04/12).
+          ...(folha === 'da vizinha' ? [seg(75, 421, -825, 421), seg(-825, 421, -825, 471), seg(-825, 471, 75, 471), seg(75, 471, 75, 421)] : []),
         ],
         arcos: [{ camada: 'PORTAS', centro: { x: 117, y: 428 }, raio: 858, anguloInicial: 270, anguloFinal: 360 }],
       },
@@ -224,10 +151,14 @@ describe('porta no canto com a FOLHA desenhada: a largura é a da folha (o vão)
   const portaVertical = (r: ReturnType<typeof importar>) => r.paredes.find((p) => Math.abs(p.a.x) <= 1 && Math.abs(p.b.x) <= 1)!.aberturas.find((a) => a.kind === 'door')!;
 
   it('folha de 90 desenhada, vão de 90: a porta tem 90', () => {
-    expect(portaVertical(importar(true)).widthMm).toBe(900);
+    expect(portaVertical(importar('desta')).widthMm).toBe(900);
   });
 
   it('sem a folha desenhada, o arco (como sempre)', () => {
-    expect(portaVertical(importar(false)).widthMm).toBe(858);
+    expect(portaVertical(importar('nenhuma')).widthMm).toBe(858);
+  });
+
+  it('a folha de OUTRA porta perto da dobradiça, para o outro lado, não vale: o arco', () => {
+    expect(portaVertical(importar('da vizinha')).widthMm).toBe(858);
   });
 });

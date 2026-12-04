@@ -502,16 +502,29 @@ function larguraEscrita(nomes: readonly NomeDaPorta[]): { nome: string; mm: numb
  * que caiba na parede sem invadir a abertura vizinha. Fora da folga fica o vão e o resumo aponta.
  */
 function aplicarLarguraDoNome(paredes: ParedeComAberturas[], resumo: Pick<ResumoDeEsquadrias, 'larguraDivergente'>): ParedeComAberturas[] {
-  return paredes.map((p) => ({
-    ...p,
-    aberturas: p.aberturas.map((ab, i) => {
-      const { nomesDaLargura, ...limpa } = ab as ComNomes;
-      const escrita = nomesDaLargura ? larguraEscrita(nomesDaLargura) : null;
-      if (!escrita || escrita.mm === limpa.widthMm) return limpa;
-      if (Math.abs(escrita.mm - limpa.widthMm) > LARGURA_DO_NOME_FOLGA_MM) {
-        resumo.larguraDivergente.push({ nome: escrita.nome, declaradaMm: escrita.mm, medidaMm: limpa.widthMm });
-        return limpa;
-      }
+  /** O ponto cai no CORPO de uma parede que não é paralela a `p` (a perpendicular do canto, por exemplo)? */
+  const noCorpoDeOutra = (p: ParedeComAberturas, q: Ponto) => {
+    const L = Math.hypot(p.b.x - p.a.x, p.b.y - p.a.y) || 1;
+    return paredes.some((o) => {
+      if (o === p) return false;
+      const Lo = Math.hypot(o.b.x - o.a.x, o.b.y - o.a.y) || 1;
+      if (Math.abs(((p.b.x - p.a.x) * (o.b.x - o.a.x) + (p.b.y - p.a.y) * (o.b.y - o.a.y)) / (L * Lo)) > 0.99) return false;
+      const t = Math.max(0, Math.min(1, ((q.x - o.a.x) * (o.b.x - o.a.x) + (q.y - o.a.y) * (o.b.y - o.a.y)) / (Lo * Lo)));
+      return Math.hypot(q.x - o.a.x - t * (o.b.x - o.a.x), q.y - o.a.y - t * (o.b.y - o.a.y)) < o.espessuraMm / 2 - 2;
+    });
+  };
+  return paredes.map((p) => {
+    const L = Math.hypot(p.b.x - p.a.x, p.b.y - p.a.y) || 1;
+    const noEixo = (t: number): Ponto => ({ x: p.a.x + ((p.b.x - p.a.x) * t) / L, y: p.a.y + ((p.b.y - p.a.y) * t) / L });
+    // Em sequência: a porta já ajustada é o obstáculo da seguinte (duas não crescem para o mesmo pilarete).
+    const aberturas: AberturaLida[] = p.aberturas.map((ab) => { const { nomesDaLargura: _, ...limpa } = ab as ComNomes; return limpa; });
+    p.aberturas.forEach((ab, i) => {
+      const nomes = (ab as ComNomes).nomesDaLargura;
+      const limpa = aberturas[i];
+      const escrita = nomes ? larguraEscrita(nomes) : null;
+      if (!escrita || escrita.mm === limpa.widthMm) return;
+      const divergiu = () => resumo.larguraDivergente.push({ nome: escrita.nome, declaradaMm: escrita.mm, medidaMm: limpa.widthMm });
+      if (Math.abs(escrita.mm - limpa.widthMm) > LARGURA_DO_NOME_FOLGA_MM) return divergiu();
       const correr = !!(limpa as { correr?: boolean }).correr;
       const ini = correr
         ? limpa.offsetMm + (limpa.widthMm - escrita.mm) / 2
@@ -519,11 +532,13 @@ function aplicarLarguraDoNome(paredes: ParedeComAberturas[], resumo: Pick<Resumo
           ? limpa.offsetMm + limpa.widthMm - escrita.mm
           : limpa.offsetMm;
       const fim = ini + escrita.mm;
-      const invade = p.aberturas.some((o, j) => j !== i && o.offsetMm < fim && ini < o.offsetMm + o.widthMm);
-      if (ini < 0 || fim > p.comprimentoMm || invade) return limpa;
-      return { ...limpa, offsetMm: Math.round(ini), widthMm: escrita.mm };
-    }),
-  }));
+      const invade = aberturas.some((o, j) => j !== i && o.offsetMm < fim && ini < o.offsetMm + o.widthMm);
+      // Não cabe (passa da parede, entra noutra porta ou no corpo da parede do canto): fica o vão, com aviso.
+      if (ini < 0 || fim > p.comprimentoMm || invade || noCorpoDeOutra(p, noEixo(ini)) || noCorpoDeOutra(p, noEixo(fim))) return divergiu();
+      aberturas[i] = { ...limpa, offsetMm: Math.round(ini), widthMm: escrita.mm };
+    });
+    return { ...p, aberturas };
+  });
 }
 /** O vão acima disto, sem nome que diga o modelo, é de duas folhas; até ele, de deslizar (decisão do usuário). */
 export const CORRER_DUAS_FOLHAS_ACIMA_DE_MM = 1200;
@@ -1261,6 +1276,11 @@ export function aberturasDoDxf(
       if (Math.min(dist(s.a, arco.c), dist(s.b, arco.c)) > 100) continue;
       const comp = dist(s.a, s.b);
       if (comp < arco.raio - 20 || comp - arco.raio > FOLHA_ALEM_DO_RAIO_MAX_MM) continue;
+      // A folha sai da dobradiça na direção de uma PONTA do arco (a folha aberta ou a fechada): a de uma porta
+      // vizinha, com a dobradiça perto mas aberta para outro lado, não conta.
+      const [perto, longe] = dist(s.a, arco.c) <= dist(s.b, arco.c) ? [s.a, s.b] : [s.b, s.a];
+      const alinhada = arco.pontas.some((q) => ((longe.x - perto.x) * (q.x - arco.c.x) + (longe.y - perto.y) * (q.y - arco.c.y)) / (comp * arco.raio || 1) >= 0.995);
+      if (!alinhada) continue;
       if (maior === null || comp > maior) maior = comp;
     }
     return maior === null ? null : Math.round(maior);

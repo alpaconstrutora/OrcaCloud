@@ -481,7 +481,7 @@ export const ScheduleGantt: React.FC<ScheduleGanttProps> = ({
                                 </div>
                             )}
                             {outlineActions && (
-                                <div className="shrink-0 opacity-0 group-hover:opacity-100 transition-opacity" onClick={(e) => e.stopPropagation()}>
+                                <div className="shrink-0 opacity-0 group-hover:opacity-100 sem-mouse:opacity-100 transition-opacity" onClick={(e) => e.stopPropagation()}>
                                     <OutlineRowMenu node={node} actions={outlineActions} />
                                 </div>
                             )}
@@ -531,7 +531,7 @@ export const ScheduleGantt: React.FC<ScheduleGanttProps> = ({
                                             setCrewPopoverPos({ top: rect.bottom + 4, left: rect.left - 180 });
                                             setCrewPopoverItem(item.id);
                                         }}
-                                        className="opacity-0 group-hover/gdur:opacity-100 flex items-center justify-center w-4 h-4 rounded bg-blue-50 border border-blue-200 text-blue-500 hover:bg-blue-100 transition-all"
+                                        className="opacity-0 group-hover/gdur:opacity-100 sem-mouse:opacity-100 flex items-center justify-center w-4 h-4 rounded bg-blue-50 border border-blue-200 text-blue-500 hover:bg-blue-100 transition-all"
                                         title="Calcular pela equipe"
                                     >
                                         <svg className="w-2.5 h-2.5" fill="none" viewBox="0 0 24 24" strokeWidth={2} stroke="currentColor"><path strokeLinecap="round" strokeLinejoin="round" d="M15.75 6a3.75 3.75 0 1 1-7.5 0 3.75 3.75 0 0 1 7.5 0ZM4.501 20.118a7.5 7.5 0 0 1 14.998 0" /></svg>
@@ -851,7 +851,7 @@ export const ScheduleGantt: React.FC<ScheduleGanttProps> = ({
                                         />
                                     )}
 
-                                    <div className="absolute inset-y-0 left-[-20px] w-[20px] flex items-center justify-center opacity-0 group-hover/task-container:opacity-100 transition-opacity">
+                                    <div className="absolute inset-y-0 left-[-20px] w-[20px] flex items-center justify-center opacity-0 group-hover/task-container:opacity-100 sem-mouse:opacity-100 transition-opacity">
                                         {getPhotosForItem(item.id).length > 0 && (
                                             <Camera
                                                 className="w-3 h-3 text-indigo-500 cursor-pointer hover:scale-110 transition-transform"
@@ -928,7 +928,7 @@ export const ScheduleGantt: React.FC<ScheduleGanttProps> = ({
                                             // dentro dele ocupava 32px e a BARRA encolhia para caber — toda barra
                                             // saía 32px mais curta que a duração e o traço da dependência ficava
                                             // solto dela (medido em produção, 11/10/2026).
-                                            className="pointer-events-auto opacity-0 group-hover/task-container:opacity-100 transition-opacity flex items-center gap-0.5 px-1.5 py-0.5 rounded-md text-xs font-bold text-blue-400 hover:text-blue-600 hover:bg-blue-50 border border-transparent hover:border-blue-200 shrink-0"
+                                            className="pointer-events-auto opacity-0 group-hover/task-container:opacity-100 sem-mouse:opacity-100 transition-opacity flex items-center gap-0.5 px-1.5 py-0.5 rounded-md text-xs font-bold text-blue-400 hover:text-blue-600 hover:bg-blue-50 border border-transparent hover:border-blue-200 shrink-0"
                                         >
                                             <ArrowRightToLine className="w-3 h-3" />
                                         </button>

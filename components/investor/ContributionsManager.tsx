@@ -272,7 +272,7 @@ const ContributionsManager: React.FC<Props> = ({ organizationId, projectId, proj
                                             {item.receipt_url && (
                                                 <ActionIconButton kind="download" title="Baixar comprovante" onClick={() => void abrirArquivoAssinado(BUCKET_DOCUMENTOS, item.receipt_url)} />
                                             )}
-                                            <ActionIconButton kind="delete" className="opacity-0 group-hover:opacity-100" onClick={() => handleDelete(item.id!)} />
+                                            <ActionIconButton kind="delete" className="opacity-0 group-hover:opacity-100 sem-mouse:opacity-100" onClick={() => handleDelete(item.id!)} />
                                         </td>
                                     </tr>
                                 ))}

@@ -125,7 +125,7 @@ const ReportsTab: React.FC<Props> = ({
                                 {isAdmin && (
                                     <button
                                         onClick={(e) => { e.stopPropagation(); openConfirm('Remover este documento?', () => onDelete(doc.id!)); }}
-                                        className="p-2 text-red-400 hover:text-red-600 opacity-0 group-hover:opacity-100 transition-opacity"
+                                        className="p-2 text-red-400 hover:text-red-600 opacity-0 group-hover:opacity-100 sem-mouse:opacity-100 transition-opacity"
                                     >
                                         <X className="w-5 h-5" />
                                     </button>
@@ -150,7 +150,7 @@ const ReportsTab: React.FC<Props> = ({
                             {isAdmin && (
                                 <button
                                     onClick={(e) => { e.stopPropagation(); openConfirm('Remover este documento?', () => onDelete(doc.id!)); }}
-                                    className="absolute top-2 right-2 p-1.5 text-red-400 hover:text-red-600 opacity-0 group-hover:opacity-100 transition-opacity"
+                                    className="absolute top-2 right-2 p-1.5 text-red-400 hover:text-red-600 opacity-0 group-hover:opacity-100 sem-mouse:opacity-100 transition-opacity"
                                 >
                                     <X className="w-4 h-4" />
                                 </button>

@@ -657,7 +657,7 @@ const TasksList: React.FC<Props> = ({
                   setDraggingId(t.id)
                 })
               }}
-              className="opacity-0 group-hover:opacity-100 transition-opacity cursor-grab active:cursor-grabbing text-slate-300 hover:text-slate-500 flex items-center py-2.5"
+              className="opacity-0 group-hover:opacity-100 sem-mouse:opacity-100 transition-opacity cursor-grab active:cursor-grabbing text-slate-300 hover:text-slate-500 flex items-center py-2.5"
             >
               <GripVertical className="w-3.5 h-3.5" />
             </div>
@@ -867,7 +867,7 @@ const TasksList: React.FC<Props> = ({
             {onAddTask && (
               <button
                 onClick={e => { e.stopPropagation(); onAddTask(buildDefaults(group.key)) }}
-                className="opacity-0 group-hover/gh:opacity-100 flex items-center gap-1 text-xs font-medium text-slate-400 hover:text-blue-600 transition-all px-2 py-1 rounded-[6px] hover:bg-blue-50 flex-shrink-0"
+                className="opacity-0 group-hover/gh:opacity-100 sem-mouse:opacity-100 flex items-center gap-1 text-xs font-medium text-slate-400 hover:text-blue-600 transition-all px-2 py-1 rounded-[6px] hover:bg-blue-50 flex-shrink-0"
               >
                 <Plus className="w-3 h-3" /> Tarefa
               </button>
@@ -911,9 +911,9 @@ const TasksList: React.FC<Props> = ({
       {/* ── Card acoplado (§5.2): toolbar + tabela num único container ──────── */}
       <div className="bg-white rounded-[10px] border border-gray-100 shadow-sm overflow-hidden">
         <div className="p-2 border-b border-gray-100 bg-white space-y-3">
-          <div className="flex flex-col md:flex-row gap-2.5 items-center">
+          <div className="flex flex-wrap gap-2.5 items-center">
             {/* Busca persistida (§3) */}
-            <div className="flex-1 relative w-full">
+            <div className="relative flex-[1_1_16rem] min-w-0">
               <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-gray-400" />
               <input
                 type="text"

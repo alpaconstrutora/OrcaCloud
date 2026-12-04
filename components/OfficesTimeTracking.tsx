@@ -238,7 +238,7 @@ const OfficesTimeTracking: React.FC<OfficesTimeTrackingProps> = ({ userId }) => 
                       <span className="font-black text-[#D47A55] text-sm">{entry.horas}h</span>
                     </td>
                     <td className="px-5 py-3.5">
-                      <ActionIconButton kind="delete" size="sm" className="opacity-0 group-hover:opacity-100" onClick={() => handleDeleteEntry(entry.id)} />
+                      <ActionIconButton kind="delete" size="sm" className="opacity-0 group-hover:opacity-100 sem-mouse:opacity-100" onClick={() => handleDeleteEntry(entry.id)} />
                     </td>
                   </tr>
                 ))}

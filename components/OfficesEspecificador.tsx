@@ -501,7 +501,7 @@ export const OfficesEspecificador: React.FC<OfficesEspecificadorProps> = ({ user
                         </div>
                       </div>
                     </div>
-                    <ActionIconButton kind="delete" size="sm" className="opacity-0 group-hover:opacity-100" onClick={() => handleDeleteCronogramaItem(item.id)} />
+                    <ActionIconButton kind="delete" size="sm" className="opacity-0 group-hover:opacity-100 sem-mouse:opacity-100" onClick={() => handleDeleteCronogramaItem(item.id)} />
                   </div>
                 ))}
               </div>
@@ -563,7 +563,7 @@ export const OfficesEspecificador: React.FC<OfficesEspecificadorProps> = ({ user
                         <button onClick={() => handleToggleFinanceiroStatus(item.id, item.status)} className={`text-[8.5px] font-black uppercase tracking-widest px-2.5 py-1 rounded-full border transition-all ${FIN_STYLE[item.status]}`}>
                           {item.status}
                         </button>
-                        <ActionIconButton kind="delete" size="sm" className="opacity-0 group-hover:opacity-100" onClick={() => handleDeleteFinanceiroItem(item.id)} />
+                        <ActionIconButton kind="delete" size="sm" className="opacity-0 group-hover:opacity-100 sem-mouse:opacity-100" onClick={() => handleDeleteFinanceiroItem(item.id)} />
                       </div>
                     </div>
                   ))}
@@ -712,7 +712,7 @@ export const OfficesEspecificador: React.FC<OfficesEspecificadorProps> = ({ user
                       <span className="text-[8.5px] font-black uppercase text-[#D47A55] tracking-widest">
                         {new Date(r.data).toLocaleDateString('pt-BR')} · {r.responsavel}
                       </span>
-                      <ActionIconButton kind="delete" size="sm" className="opacity-0 group-hover:opacity-100" onClick={() => handleDeleteRDO(r.id)} />
+                      <ActionIconButton kind="delete" size="sm" className="opacity-0 group-hover:opacity-100 sem-mouse:opacity-100" onClick={() => handleDeleteRDO(r.id)} />
                     </div>
                     <p className="text-xs text-slate-600 leading-relaxed">{r.descricao}</p>
                   </div>

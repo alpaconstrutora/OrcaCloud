@@ -507,7 +507,7 @@ const ProlaboreReconciliationPanel: React.FC<ProlaboreReconciliationPanelProps> 
             </div>
 
             {/* Toolbar — competência, empresa, fechamento, lançar total (guia §5.1 desaninhada) */}
-            <div className="flex flex-col md:flex-row gap-2.5 items-center flex-wrap">
+            <div className="flex flex-wrap gap-2.5 items-center">
                 <div className="flex items-center gap-2">
                     <label className="text-xs font-semibold text-slate-500">Competência</label>
                     <input type="month" value={competenceMonth.slice(0, 7)}
@@ -565,7 +565,7 @@ const ProlaboreReconciliationPanel: React.FC<ProlaboreReconciliationPanelProps> 
             </div>
 
             {/* Lançamento manual — soma ao total (banco + manual) quando esse total vira a base de cálculo em RH */}
-            <div className="flex flex-col md:flex-row gap-2.5 items-center flex-wrap px-4 py-3 bg-white border border-gray-100 rounded-[10px]">
+            <div className="flex flex-wrap gap-2.5 items-center px-4 py-3 bg-white border border-gray-100 rounded-[10px]">
                 <PencilLine className="w-4 h-4 text-gray-400 shrink-0" />
                 <span className="text-sm text-gray-500 font-medium whitespace-nowrap">Adicionar lançamento manual</span>
                 <input type="text" value={manualDescription} onChange={e => setManualDescription(e.target.value)}

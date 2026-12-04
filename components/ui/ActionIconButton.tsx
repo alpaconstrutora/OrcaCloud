@@ -70,9 +70,12 @@ const TONE_CLASSES: Record<Tone, string> = {
 // `md` é o canônico (§9.2). `sm` existe só para células de tabela já
 // deliberadamente compactas (ex: BankReconciliation modo "compacto") —
 // não usar por padrão, só quando a linha já era menor que o normal.
+// `pointer-coarse:` (dedo — tablet/celular, 04/12/2026): o botão cresce para 34/32 px; com o
+// mouse fica 30/24 px, como sempre. A medição em 768 px achou 71 de 113 alvos < 32 px numa
+// tela, quase todos estes ícones de linha (guia §9.2, §15.1).
 const SIZE_CLASSES: Record<Size, { button: string; icon: string }> = {
-  md: { button: 'p-1.5', icon: 'w-4 h-4' },
-  sm: { button: 'p-1', icon: 'w-3.5 h-3.5' },
+  md: { button: 'p-1.5 pointer-coarse:p-2', icon: 'w-4 h-4' },
+  sm: { button: 'p-1 pointer-coarse:p-2', icon: 'w-3.5 h-3.5' },
 };
 
 const BASE = 'bg-white border rounded-[6px] shadow-sm transition-all active:scale-95 disabled:opacity-50 disabled:pointer-events-none disabled:active:scale-100';

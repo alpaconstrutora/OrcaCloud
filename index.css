@@ -28,6 +28,13 @@
    as telas de CRM Serviços e o agendador do BI. Com a linha, `dark:` fica inerte até alguém ligar a classe. */
 @custom-variant dark (&:where(.dark, .dark *));
 
+/* `sem-mouse:` = aparelho sem ponteiro que paire (tablet, celular) — 04/12/2026, guia §15.1.
+   No Tailwind v4 o `hover:`/`group-hover:` só existe sob `@media (hover: hover)`: no toque, a ação
+   escrita como `opacity-0 group-hover:opacity-100` NUNCA aparecia — e continuava recebendo o toque,
+   invisível (no Diário de Reformas, tocar a foto a apagava). Ação assim leva `sem-mouse:opacity-100`.
+   Teste-catraca: __tests__/acaoSoNoHover.test.ts. */
+@custom-variant sem-mouse (@media (hover: none));
+
 @theme {
   /* Tailwind v4 exige o namespace --text-* (não --font-size-*) pra gerar as
      classes text-{nome}. Com --font-size-*, essas 9 classes nunca geraram CSS

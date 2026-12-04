@@ -209,7 +209,7 @@ const OperacionalEvidence: React.FC<Props> = ({ workOrderId, orgId }) => {
                   className="w-full h-full object-cover"
                   onError={e => { (e.target as HTMLImageElement).src = signedUrls[f.file_url] || '' }}
                 />
-                <div className="absolute inset-0 bg-black/40 opacity-0 group-hover:opacity-100 transition-opacity flex flex-col items-center justify-center gap-2">
+                <div className="absolute inset-0 bg-black/40 opacity-0 group-hover:opacity-100 sem-mouse:opacity-100 sem-mouse:bg-transparent transition-opacity flex flex-col items-center justify-center gap-2">
                   <a href={signedUrls[f.file_url] || '#'} target="_blank" rel="noopener noreferrer"
                     className="text-white bg-blue-600/90 rounded-lg p-1.5 hover:bg-blue-700">
                     <ExternalLink className="w-4 h-4" />

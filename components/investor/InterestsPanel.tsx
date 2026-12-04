@@ -220,8 +220,8 @@ const InterestsPanel: React.FC<Props> = ({ organizationId, opportunities }) => {
                 /* §5.2 — régua e quadro no mesmo card; a busca é a mesma da tabela. */
                 <div className="bg-white rounded-[10px] border border-gray-100 shadow-sm overflow-hidden">
                     <div className="p-2 border-b border-gray-100 bg-white">
-                        <div className="flex flex-col md:flex-row gap-2.5 items-center">
-                            <div className="flex-1 relative w-full">
+                        <div className="flex flex-wrap gap-2.5 items-center">
+                            <div className="relative flex-[1_1_16rem] min-w-0">
                                 <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-gray-400" />
                                 <input type="text" placeholder="Buscar contato, oportunidade ou mensagem..." value={busca}
                                     onChange={e => setBusca(e.target.value)} aria-label="Buscar interesse"

@@ -335,7 +335,7 @@ Com base na sua solicitação sobre **"${text}"**, recomendo estruturar os segui
                 {msg.sender === 'ai' && msg.id !== 'welcome' && (
                   <button
                     onClick={() => copyToClipboard(msg.text, msg.id)}
-                    className="absolute -bottom-3.5 right-3 bg-[#121315] border border-white/5 p-1 rounded-lg text-slate-400 hover:text-white transition-all opacity-0 group-hover:opacity-100 flex items-center gap-1 text-[8px] font-black uppercase tracking-wider shadow"
+                    className="absolute -bottom-3.5 right-3 bg-[#121315] border border-white/5 p-1 rounded-lg text-slate-400 hover:text-white transition-all opacity-0 group-hover:opacity-100 sem-mouse:opacity-100 flex items-center gap-1 text-[8px] font-black uppercase tracking-wider shadow"
                   >
                     {copiedId === msg.id ? 'Copiado!' : (
                       <>

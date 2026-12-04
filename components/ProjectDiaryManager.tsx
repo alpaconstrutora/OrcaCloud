@@ -1139,7 +1139,7 @@ const ProjectDiaryManager: React.FC<ProjectDiaryManagerProps> = ({ settings, pro
                                                 {mediaUrls[img]
                                                     ? <img src={mediaUrls[img]} className="w-full h-full object-cover transition-transform group-hover:scale-110" />
                                                     : <div className="w-full h-full animate-pulse bg-gray-100" />}
-                                                <Button onClick={() => removeFile(i, 'image')} variant="danger" size="icon" className="absolute top-3 right-3 rounded-full opacity-0 group-hover:opacity-100 scale-75 group-hover:scale-100"><X className="w-4 h-4" /></Button>
+                                                <Button onClick={() => removeFile(i, 'image')} variant="danger" size="icon" className="absolute top-3 right-3 rounded-full opacity-0 group-hover:opacity-100 sem-mouse:opacity-100 sem-mouse:scale-100 scale-75 group-hover:scale-100"><X className="w-4 h-4" /></Button>
                                             </div>
                                         ))}
                                         {(formData.videos || []).map((vid, i) => (
@@ -1147,7 +1147,7 @@ const ProjectDiaryManager: React.FC<ProjectDiaryManagerProps> = ({ settings, pro
                                                 {mediaUrls[vid]
                                                     ? <a href={mediaUrls[vid]} target="_blank" rel="noreferrer" title="Abrir vídeo" className="flex items-center justify-center w-full h-full"><Video className="w-10 h-10 text-white/50" /></a>
                                                     : <Video className="w-10 h-10 text-white/50" />}
-                                                <Button onClick={() => removeFile(i, 'video')} variant="danger" size="icon" className="absolute top-3 right-3 rounded-full opacity-0 group-hover:opacity-100 scale-75 group-hover:scale-100"><X className="w-4 h-4" /></Button>
+                                                <Button onClick={() => removeFile(i, 'video')} variant="danger" size="icon" className="absolute top-3 right-3 rounded-full opacity-0 group-hover:opacity-100 sem-mouse:opacity-100 sem-mouse:scale-100 scale-75 group-hover:scale-100"><X className="w-4 h-4" /></Button>
                                             </div>
                                         ))}
                                     </div>

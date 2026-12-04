@@ -92,6 +92,12 @@ a régua real em `__tests__/dxfPlantasReais.test.ts`.
 - [x] 8 — régua real: J8 1,50 m e correr ≥ 18 (tipo); correr ao lado da PT1, ≥ 27 correr, porta de 90 cm
   entre colunetes, nenhuma porta de 857/858, rabicho na ponta desenhada (tipo v2).
 
+- [x] Revisão final (revisor novo): corrigidos — nome não empurra a porta para o corpo da parede do canto
+  nem para a porta vizinha (fica o vão, com aviso); folha desenhada só a desta porta. `f2b85f357`
+  Ficaram para depois: `larguraDoNome` não lê "0,80 x 2,10 m" e lê "h=2,10m" como largura; bloco vence camada
+  mesmo quando a camada bate; aviso de largura não respeita a região marcada; correr de `vaosNoCanto` só leva
+  os nomes de "correr".
+
 Contador `resumo.pontasSoltas`: é acumulado por várias etapas e já não batia com a geometria antes
 (tipo 6 vs 15 pontas reais). Pela geometria, nenhuma ponta solta nova além dos rabichos (que são pontas
 reais).

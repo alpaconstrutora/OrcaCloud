@@ -22,7 +22,10 @@
 --     de parâmetro (supabase-js rpc), sem p_nota e sem `qualidade` nos itens. Com p_nota no
 --     fim e DEFAULT NULL, essa chamada segue resolvendo (PostgREST e SQL), e item sem marca
 --     no pedido grava exatamente como antes. Item marcado no pedido (controlledItemId) e
---     chamado sem qualidade é recusado (23514) — é a trava nova, desejada.
+--     chamado sem qualidade é recusado (23514) — é a trava nova, desejada. Pelo LINK, se o
+--     material marcado tem ficha, o motivo é o exato "Confira este material pelo app logado
+--     ou no computador" (o celular nunca manda a ficha). Status × destino: retido pendente
+--     ⇒ 'Parcial'; devolvido fora de 'Parcial' ⇒ divergência 'reprovado' do item (23514).
 --   • _recebimento_abrir_de — RECRIADO com p_link boolean DEFAULT false (DROP da assinatura
 --     antiga): por item, controlledItemId, material (nome, tem ficha, itens ATIVOS da ficha
 --     com critério e método — só a membro do SGQ, e nunca pelo link), ficha_bloqueada (não
@@ -47,8 +50,9 @@
 --       (chamada de dentro da decisão, que é DEFINER).
 --     · recebimento_abrir: authenticated (auth.uid()); celular_recebimento_abrir: anon e
 --       authenticated (token resolvido dentro). ACL reafirmada, igual à de 300300/300400.
---     · quality_decidir_retido: authenticated. DEFINER; autoriza DENTRO: sessão; membro da
---       organização do pedido (organization_id da linha de qualidade IN minhas_orgs_membro());
+--     · quality_decidir_retido: authenticated. DEFINER; autoriza DENTRO: sessão; superadmin
+--       (is_superadmin(), como o painel e a lista de NC) ou membro da organização do pedido
+--       (organization_id da linha de qualidade IN minhas_orgs_membro()) com
 --       canReleaseQualitySystem na organização DONA do material (_qualidade_pode) — 42501.
 --     · quality_recebimentos_conferidos_do_sgq / quality_ncs_do_sgq: authenticated. DEFINER;
 --       só membro de p_sgq ou superadmin (42501), mesma regra e mesmo filtro de SGQ ATUAL de
@@ -192,6 +196,8 @@ DECLARE
     v_justif     TEXT;
     v_item_id    UUID;
     v_q_id       UUID;
+    v_tem_ficha  BOOLEAN;
+    v_uuid_re    CONSTANT TEXT := '^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$';
     -- ▲
 BEGIN
     -- ▼ fase 3a: guarda a org do pedido (antes: PERFORM)
@@ -268,12 +274,15 @@ BEGIN
 
     FOR v_item, v_pos IN SELECT x.e, x.o FROM jsonb_array_elements(p_itens) WITH ORDINALITY AS x(e, o) LOOP
         v_idx    := (v_item ->> 'order_item_index')::integer;
+        -- Índice negativo leria o pedido de trás para frente (jsonb -> -1 = último item).
+        IF v_idx < 0 THEN
+            RAISE EXCEPTION 'Item % da conferência com posição inválida no pedido.', v_pos USING ERRCODE = '23514';
+        END IF;
         v_rotulo := format('item %s%s', coalesce(v_idx + 1, v_pos),
                            coalesce(' (' || nullif(btrim(v_item ->> 'description'), '') || ')', ''));
         v_marca_txt := CASE WHEN v_idx IS NOT NULL AND jsonb_typeof(v_po.items) = 'array'
                             THEN v_po.items -> v_idx ->> 'controlledItemId' END;
-        v_marca := CASE WHEN v_marca_txt ~* '^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$'
-                        THEN v_marca_txt::uuid END;
+        v_marca := CASE WHEN v_marca_txt ~ v_uuid_re THEN v_marca_txt::uuid END;
         v_lotes    := coalesce(v_item -> 'qualidade', '[]'::jsonb);
         v_recebida := coalesce((v_item ->> 'quantity_received')::numeric, 0);
         IF jsonb_typeof(v_lotes) <> 'array' THEN
@@ -282,15 +291,28 @@ BEGIN
 
         IF jsonb_array_length(v_lotes) = 0 THEN
             IF v_marca IS NOT NULL AND v_recebida > 0 THEN
+                -- (c) pelo link o item com ficha vem so_app_logado e sem os itens da ficha — o
+                -- celular nunca manda os lotes; o motivo exato tem de aparecer AQUI, não só
+                -- quando o cliente manda a ficha preenchida.
+                IF p_origem = 'LINK' THEN
+                    SELECT m.checklist_template_id IS NOT NULL INTO v_tem_ficha
+                      FROM public.quality_controlled_items m WHERE m.id = v_marca;
+                    IF coalesce(v_tem_ficha, false) THEN
+                        RAISE EXCEPTION 'Confira este material pelo app logado ou no computador' USING ERRCODE = '23514';
+                    END IF;
+                END IF;
                 RAISE EXCEPTION 'Item marcado como material controlado no pedido: confira o % com a ficha do material.', v_rotulo
                     USING ERRCODE = '23514';
             END IF;
             CONTINUE;
         END IF;
 
+        -- Formato conferido ANTES de qualquer cast (id fora do formato = 23514, não 22P02).
         IF EXISTS (SELECT 1 FROM jsonb_array_elements(v_lotes) l
-                    WHERE jsonb_typeof(l) <> 'object' OR nullif(l ->> 'controlled_item_id', '') IS NULL)
-           OR (SELECT count(DISTINCT l ->> 'controlled_item_id') FROM jsonb_array_elements(v_lotes) l) <> 1 THEN
+                    WHERE jsonb_typeof(l) <> 'object' OR coalesce(l ->> 'controlled_item_id', '') !~ v_uuid_re) THEN
+            RAISE EXCEPTION 'Material controlado inválido no %.', v_rotulo USING ERRCODE = '23514';
+        END IF;
+        IF (SELECT count(DISTINCT (l ->> 'controlled_item_id')::uuid) FROM jsonb_array_elements(v_lotes) l) <> 1 THEN
             RAISE EXCEPTION 'Os lotes do % têm de ser de um material controlado só.', v_rotulo USING ERRCODE = '23514';
         END IF;
         v_mat_id := (v_lotes -> 0 ->> 'controlled_item_id')::uuid;
@@ -354,17 +376,22 @@ BEGIN
             IF jsonb_typeof(v_resps) <> 'array' THEN
                 RAISE EXCEPTION 'respostas da ficha do % inválidas', v_rotulo USING ERRCODE = '22023';
             END IF;
+            IF EXISTS (SELECT 1 FROM jsonb_array_elements(v_resps) r
+                        WHERE jsonb_typeof(r) <> 'object' OR coalesce(r ->> 'checklist_item_id', '') !~ v_uuid_re) THEN
+                RAISE EXCEPTION 'Item da ficha de verificação inválido no %.', v_rotulo USING ERRCODE = '23514';
+            END IF;
             -- Respostas = exatamente os itens ATIVOS da ficha, uma vez cada (o gate não se aplica a material).
+            -- Comparação como uuid (o texto seria sensível a maiúsculas).
             IF EXISTS (SELECT 1 FROM public.oe_checklist_items ci
                         WHERE ci.template_id = v_mat.checklist_template_id AND ci.ativo
                           AND NOT EXISTS (SELECT 1 FROM jsonb_array_elements(v_resps) r
-                                           WHERE r ->> 'checklist_item_id' = ci.id::text))
+                                           WHERE (r ->> 'checklist_item_id')::uuid = ci.id))
                OR EXISTS (SELECT 1 FROM jsonb_array_elements(v_resps) r
                            WHERE NOT EXISTS (SELECT 1 FROM public.oe_checklist_items ci
-                                              WHERE ci.id::text = r ->> 'checklist_item_id'
+                                              WHERE ci.id = (r ->> 'checklist_item_id')::uuid
                                                 AND ci.template_id = v_mat.checklist_template_id
                                                 AND ci.ativo))
-               OR (SELECT count(*) <> count(DISTINCT r ->> 'checklist_item_id') FROM jsonb_array_elements(v_resps) r) THEN
+               OR (SELECT count(*) <> count(DISTINCT (r ->> 'checklist_item_id')::uuid) FROM jsonb_array_elements(v_resps) r) THEN
                 RAISE EXCEPTION 'Responda todos os itens da ficha de verificação do %.', v_rotulo USING ERRCODE = '23514';
             END IF;
             IF EXISTS (SELECT 1 FROM jsonb_array_elements(v_resps) r
@@ -392,6 +419,24 @@ BEGIN
                 RAISE EXCEPTION 'Ficha aprovada no % não tem quantidade reprovada nem destino.', v_rotulo USING ERRCODE = '23514';
             END IF;
         END LOOP;
+
+        -- Status × destino (regra irmã: lib/recebimento.ts statusDoRecebimento/divergenciasDe):
+        -- retido pendente ⇒ conferência Parcial; devolvido sem "a reposição vem depois" (status
+        -- ≠ Parcial) ⇒ a divergência 'reprovado' do item tem de vir em p_divergencias (a
+        -- divergências não têm índice: casa pelo código do item).
+        IF p_status IS DISTINCT FROM 'Parcial'
+           AND EXISTS (SELECT 1 FROM jsonb_array_elements(v_lotes) l WHERE l ->> 'destino' = 'retido') THEN
+            RAISE EXCEPTION 'Material retido aguardando decisão no %: a conferência fica Parcial.', v_rotulo
+                USING ERRCODE = '23514';
+        END IF;
+        IF p_status IS DISTINCT FROM 'Parcial'
+           AND EXISTS (SELECT 1 FROM jsonb_array_elements(v_lotes) l WHERE l ->> 'destino' = 'devolvido')
+           AND NOT EXISTS (SELECT 1 FROM jsonb_array_elements(coalesce(p_divergencias, '[]'::jsonb)) d
+                            WHERE d ->> 'issue' = 'reprovado'
+                              AND (d ->> 'order_item_code') IS NOT DISTINCT FROM (v_item ->> 'order_item_code')) THEN
+            RAISE EXCEPTION 'Material devolvido no % sem reposição: registre a divergência "reprovado" do item.', v_rotulo
+                USING ERRCODE = '23514';
+        END IF;
     END LOOP;
 
     IF v_com_ficha AND v_nota IS NULL AND NOT v_sem_nota THEN
@@ -444,7 +489,7 @@ BEGIN
                    ci.description, ci.criterio, ci.metodo
               FROM jsonb_array_elements(CASE WHEN jsonb_typeof(v_lote -> 'respostas') = 'array'
                                              THEN v_lote -> 'respostas' ELSE '[]'::jsonb END) r
-              JOIN public.oe_checklist_items ci ON ci.id::text = r ->> 'checklist_item_id';
+              JOIN public.oe_checklist_items ci ON ci.id = (r ->> 'checklist_item_id')::uuid;
 
             IF v_lote ->> 'ficha_resultado' = 'reprovado' THEN
                 INSERT INTO public.non_conformances (description, severity, receipt_quality_id)
@@ -564,7 +609,7 @@ BEGIN
         -- número da NF (posições 26–34 da chave de acesso) da NF-e ligada ao pedido
         'nota_sugerida',   (SELECT substr(n.access_key, 26, 9) FROM public.nfe_invoices n
                              WHERE n.purchase_order_id = v_po.id
-                             ORDER BY n.issue_date DESC, n.created_at DESC, n.id LIMIT 1),
+                             ORDER BY n.issue_date DESC NULLS LAST, n.created_at DESC NULLS LAST, n.id LIMIT 1),
         'materiais_do_sgq', (SELECT coalesce(jsonb_agg(x.v ORDER BY x.v ->> 'nome', x.k), '[]'::jsonb)
                                FROM jsonb_each(v_mats) AS x(k, v)
                               WHERE (x.v ->> 'ativo')::boolean),
@@ -708,6 +753,7 @@ SET search_path = public, pg_temp
 AS $$
 DECLARE
     v_uid     uuid := auth.uid();
+    v_super   boolean := public.is_superadmin();
     v_order   uuid;
     v_org     uuid;
     v_mat_org uuid;
@@ -729,12 +775,13 @@ BEGIN
       JOIN public.purchase_receipts r           ON r.id = i.receipt_id
       JOIN public.quality_controlled_items m    ON m.id = q.controlled_item_id
      WHERE q.id = p_quality_id;
-    -- Membro da organização do pedido (a linha de qualidade guarda a organização do pedido).
-    IF NOT FOUND OR NOT COALESCE(v_org IN (SELECT public.minhas_orgs_membro()), false) THEN
+    -- Membro da organização do pedido (a linha de qualidade guarda a organização do pedido), ou
+    -- superadmin (o mesmo is_superadmin() do painel e da lista de NC).
+    IF NOT FOUND OR NOT (v_super OR COALESCE(v_org IN (SELECT public.minhas_orgs_membro()), false)) THEN
         RAISE EXCEPTION 'Material não encontrado ou sem permissão.' USING ERRCODE = '42501';
     END IF;
     -- A mesma permissão de "Aprovar inspeção", na organização DONA do material (o SGQ).
-    IF NOT public._qualidade_pode(v_mat_org, 'canReleaseQualitySystem') THEN
+    IF NOT v_super AND NOT public._qualidade_pode(v_mat_org, 'canReleaseQualitySystem') THEN
         RAISE EXCEPTION 'Sem permissão para decidir o material retido — é preciso liberar no sistema da qualidade.'
             USING ERRCODE = '42501';
     END IF;
@@ -785,8 +832,8 @@ END;
 $$;
 
 COMMENT ON FUNCTION public.quality_decidir_retido(uuid, text, text) IS
-    'Decide o material retido no recebimento (devolvido | aceito_restricao), uma vez. Membro da organização '
-    'do pedido com canReleaseQualitySystem na organização dona do material; senão 42501. Já decidido → 22023. '
+    'Decide o material retido no recebimento (devolvido | aceito_restricao), uma vez. Superadmin, ou membro da '
+    'organização do pedido com canReleaseQualitySystem na organização dona do material; senão 42501. Já decidido → 22023. '
     'Fecha o pedido Entregue como Recebido quando o saldo zera sem retido pendente. Migration aplicar_20271204910000.';
 
 -- ── 5. Painel: recebimentos conferidos com ficha, do SGQ ─────────────────────

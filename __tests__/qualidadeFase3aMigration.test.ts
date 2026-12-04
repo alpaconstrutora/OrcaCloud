@@ -84,6 +84,42 @@ describe('migration 20271204910000 — núcleo da fase 3a', () => {
     expect(semComentarios).toContain("RETURN public._recebimento_abrir_de(auth.uid(), p_order, false);");
   });
 
+  it('link: item marcado sem `qualidade` (o caminho real do celular) dá o motivo exato quando o material tem ficha', () => {
+    const semLotes = semComentarios.indexOf('IF jsonb_array_length(v_lotes) = 0 THEN');
+    const motivo = semComentarios.indexOf("RAISE EXCEPTION 'Confira este material pelo app logado ou no computador'", semLotes);
+    const marcado = semComentarios.indexOf("RAISE EXCEPTION 'Item marcado como material controlado no pedido: confira", semLotes);
+    expect(semLotes).toBeGreaterThan(0);
+    expect(motivo).toBeGreaterThan(semLotes);
+    expect(marcado).toBeGreaterThan(motivo);
+    expect(plano).toMatch(/SELECT m\.checklist_template_id IS NOT NULL INTO v_tem_ficha FROM public\.quality_controlled_items m WHERE m\.id = v_marca;/);
+    expect(semComentarios.match(/'Confira este material pelo app logado ou no computador'/g) ?? []).toHaveLength(2);
+  });
+
+  it('status × destino: retido pendente exige Parcial; devolvido fora de Parcial exige a divergência reprovado do item', () => {
+    expect(plano).toMatch(/IF p_status IS DISTINCT FROM 'Parcial' AND EXISTS \(SELECT 1 FROM jsonb_array_elements\(v_lotes\) l WHERE l ->> 'destino' = 'retido'\) THEN/);
+    expect(plano).toMatch(
+      /IF p_status IS DISTINCT FROM 'Parcial' AND EXISTS \(SELECT 1 FROM jsonb_array_elements\(v_lotes\) l WHERE l ->> 'destino' = 'devolvido'\) AND NOT EXISTS \(SELECT 1 FROM jsonb_array_elements\(coalesce\(p_divergencias, '\[\]'::jsonb\)\) d WHERE d ->> 'issue' = 'reprovado'/,
+    );
+  });
+
+  it('formato: posição negativa e ids fora do formato uuid → 23514; ids comparados como uuid, nunca como texto', () => {
+    expect(plano).toMatch(/IF v_idx < 0 THEN RAISE EXCEPTION/);
+    expect(semComentarios).toContain("coalesce(l ->> 'controlled_item_id', '') !~ v_uuid_re");
+    expect(semComentarios).toContain("coalesce(r ->> 'checklist_item_id', '') !~ v_uuid_re");
+    expect(semComentarios).not.toMatch(/ci\.id::text/);
+    expect(semComentarios).not.toMatch(/count\(DISTINCT [lr] ->> /);
+  });
+
+  it('nota_sugerida: NF sem data de emissão vai para o fim', () => {
+    expect(semComentarios).toContain('ORDER BY n.issue_date DESC NULLS LAST');
+  });
+
+  it('decisão do retido: superadmin decide (is_superadmin, como o painel); a permissão vale para os demais', () => {
+    expect(semComentarios).toContain('v_super   boolean := public.is_superadmin();');
+    expect(plano).toMatch(/IF NOT FOUND OR NOT \(v_super OR COALESCE\(v_org IN \(SELECT public\.minhas_orgs_membro\(\)\), false\)\) THEN/);
+    expect(semComentarios).toContain("IF NOT v_super AND NOT public._qualidade_pode(v_mat_org, 'canReleaseQualitySystem') THEN");
+  });
+
   it('NC de recebimento nasce pelo núcleo com o ator explícito em qualidade.ator', () => {
     expect(semComentarios).toContain("PERFORM set_config('qualidade.ator', p_ator::text, true);");
     expect(plano).toMatch(/INSERT INTO public\.non_conformances \(description, severity, receipt_quality_id\) VALUES \(btrim\(v_lote ->> 'problema'\), 'moderate', v_q_id\)/);

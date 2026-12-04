@@ -12,17 +12,23 @@
 --   B. Material SEM ficha marcado no pedido: sem o lote da marca → 23514; com ele → passa (sem NF).
 --   C. Material COM ficha: sem respostas → 23514; sem NF e sem "sem nota" → 23514; "sem nota" sem
 --      justificativa → 23514; "não se aplica" sem observação → 23514; pelo LINK → 23514 com o motivo
---      exato; devolvido sem reposição + retido em "+ outro lote" → divergência reprovado/Pendente
---      (vinda da Edge), NC por lote reprovado com fornecedor/organização/material, respostas com
---      a cópia do item da ficha (só os ativos), NF no recibo; reenvio com o mesmo receiptId →
---      já existia, sem duplicar ficha, resposta, NC nem divergência.
+--      exato (com a ficha preenchida E sem `qualidade` — o caminho real do celular, que nunca
+--      manda a ficha); formato: posição negativa no pedido, id de material ou de item da ficha
+--      fora do formato uuid → 23514 (não 22P02). Status × destino: retido fora de 'Parcial' →
+--      23514; devolvido + retido em "+ outro lote" em 'Parcial' → grava; NC por lote reprovado
+--      com fornecedor/organização/material, respostas com a cópia do item da ficha (só os
+--      ativos), NF no recibo; reenvio com o mesmo receiptId → já existia, sem duplicar ficha,
+--      resposta, NC nem divergência; devolvido sem reposição (fora de 'Parcial') sem a
+--      divergência 'reprovado' → 23514; com ela → grava (divergência reprovado/Pendente) — e os
+--      ids em MAIÚSCULAS valem (comparados como uuid).
 --   D. Dois itens com o mesmo código, só o 2º marcado: a marca vale pelo índice.
 --   E. Material de outro SGQ (pedido de org que não aponta para ele) → 42501.
 --   F. Versão errada → CONFLICT e 0 linhas novas; retido → NC e fora do saldo; abrir mostra os lotes.
 --   G. Decisão do retido: sem canReleaseQualitySystem → 42501; não membro da org do pedido → 42501;
 --      aceitar sem restrição → 23514; aceitar o último retido com saldo zero → pedido Recebido
---      (versão +1); decidir de novo → 22023; devolver com o pedido Entregue → vira saldo (pedido
---      segue Entregue); devolver com o pedido fechado (Divergência) → divergência reprovado/Pendente.
+--      (versão +1); decidir de novo → 22023; superadmin (sem a permissão na org do material)
+--      devolve com o pedido Entregue → vira saldo (pedido segue Entregue); devolver com o pedido
+--      fechado (Divergência) → divergência reprovado/Pendente.
 --   H. Abrir: controlledItemId, material, ficha (só ativos) para membro do SGQ; ficha_bloqueada
 --      com o motivo para quem não é; pelo link, so_app_logado e sem a ficha; nota_sugerida pela
 --      NF-e do pedido; materiais_do_sgq.
@@ -124,10 +130,11 @@ DECLARE
     r3 CONSTANT uuid := gen_random_uuid();
     r4 CONSTANT uuid := gen_random_uuid();
     r5 CONSTANT uuid := gen_random_uuid();
+    r2b CONSTANT uuid := gen_random_uuid();
     rn uuid; rin uuid; wo_g uuid; wo_n uuid; nc_g uuid; nc_n uuid;
     q_dev uuid; q_ret2 uuid; q_ret3 uuid; q_ret4 uuid;
     v text; jj jsonb; n int; nc_antes int;
-    resp_ok jsonb; resp_nc jsonb; resp_na jsonb;
+    resp_ok jsonb; resp_nc jsonb; resp_na jsonb; resp_nc_mai jsonb;
     it2 jsonb; it3 jsonb;
     nota CONSTANT jsonb := '{"nota_fiscal": "000123456"}';
     motivo_link CONSTANT text := 'Confira este material pelo app logado ou no computador';
@@ -202,6 +209,9 @@ BEGIN
                                  jsonb_build_object('checklist_item_id', ci2, 'response_status', 'conforme'));
     resp_nc := jsonb_build_array(jsonb_build_object('checklist_item_id', ci1, 'response_status', 'conforme'),
                                  jsonb_build_object('checklist_item_id', ci2, 'response_status', 'nao_conforme', 'notes', 'trincas'));
+    -- as mesmas respostas do reprovado, com os ids em MAIÚSCULAS (o núcleo compara como uuid)
+    resp_nc_mai := jsonb_build_array(jsonb_build_object('checklist_item_id', upper(ci1::text), 'response_status', 'conforme'),
+                                     jsonb_build_object('checklist_item_id', upper(ci2::text), 'response_status', 'nao_conforme', 'notes', 'quebrado'));
     resp_na := jsonb_build_array(jsonb_build_object('checklist_item_id', ci1, 'response_status', 'nao_aplicavel'),
                                  jsonb_build_object('checklist_item_id', ci2, 'response_status', 'conforme'));
 
@@ -331,26 +341,54 @@ BEGIN
             jsonb_build_array(pg_temp.item(0, 'B1', 'Bloco', 'un', 10, 10, NULL,
                 jsonb_build_array(pg_temp.lote(mat_f, 'L-1', 10, 'aprovado', NULL, NULL, NULL, resp_ok)))), '[]', 'LINK', nota));
     PERFORM pg_temp.caso(25, 'pelo LINK, item com ficha → 23514 com o motivo exato', v = '23514:' || motivo_link, v);
+    -- O caminho REAL do link: abrir devolve so_app_logado sem a ficha, o celular manda o item sem `qualidade`.
+    v := pg_temp.direto(format(reg, c, p2, r2, 1, 'Recebido', 'Recebido',
+            jsonb_build_array(pg_temp.item(0, 'B1', 'Bloco', 'un', 10, 10, NULL, NULL)), '[]', 'LINK', NULL));
+    PERFORM pg_temp.caso(19, 'pelo LINK, item marcado com material de ficha SEM `qualidade` → 23514 com o motivo exato',
+        v = '23514:' || motivo_link, v);
+    v := pg_temp.direto(format(reg, c, p2, r2, 1, 'Recebido', 'Recebido',
+            jsonb_build_array(pg_temp.item(-1, 'B1', 'Bloco', 'un', 10, 10, NULL, NULL)), '[]', 'APP', nota));
+    PERFORM pg_temp.caso(16, 'posição negativa no pedido (jsonb -> -1 = último item) → 23514',
+        v LIKE '23514:Item 1 da conferência com posição inválida no pedido%', v);
+    v := pg_temp.direto(format(reg, c, p2, r2, 1, 'Recebido', 'Recebido',
+            jsonb_build_array(pg_temp.item(0, 'B1', 'Bloco', 'un', 10, 10, NULL,
+                jsonb_build_array(jsonb_set(pg_temp.lote(mat_f, 'L-1', 10, 'aprovado', NULL, NULL, NULL, resp_ok),
+                                            '{controlled_item_id}', '"não-é-uuid"'))))), '[]', 'APP', nota));
+    PERFORM pg_temp.caso(17, 'id de material fora do formato uuid → 23514 (não 22P02)',
+        v LIKE '23514:Material controlado inválido%', v);
+    v := pg_temp.direto(format(reg, c, p2, r2, 1, 'Recebido', 'Recebido',
+            jsonb_build_array(pg_temp.item(0, 'B1', 'Bloco', 'un', 10, 10, NULL,
+                jsonb_build_array(pg_temp.lote(mat_f, 'L-1', 10, 'aprovado', NULL, NULL, NULL,
+                    jsonb_build_array(jsonb_build_object('checklist_item_id', ci1, 'response_status', 'conforme'),
+                                      jsonb_build_object('checklist_item_id', 'x', 'response_status', 'conforme')))))),
+            '[]', 'APP', nota));
+    PERFORM pg_temp.caso(18, 'id de item da ficha fora do formato uuid → 23514 (não 22P02)',
+        v LIKE '23514:Item da ficha de verificação inválido%', v);
     PERFORM pg_temp.caso(26, 'as recusas não deixaram recibo nem mudaram a versão do pedido',
         NOT EXISTS (SELECT 1 FROM public.purchase_receipts WHERE order_id = p2)
         AND (SELECT version FROM public.purchase_orders WHERE id = p2) = 1, NULL);
 
-    -- devolvido sem reposição (L-1) + retido em "+ outro lote" (L-2); a divergência vem da Edge
+    -- devolvido (L-1) + retido em "+ outro lote" (L-2). Retido pendente ⇒ a conferência é Parcial.
     it2 := pg_temp.item(0, 'B1', 'Bloco', 'un', 10, 10, 'reprovado', jsonb_build_array(
                pg_temp.lote(mat_f, 'L-1', 6, 'reprovado', 2, 'devolvido', 'Blocos trincados', resp_nc),
                pg_temp.lote(mat_f, 'L-2', 4, 'reprovado', 1, 'retido', 'Bloco lascado', resp_nc)));
     v := pg_temp.direto(format(reg, c, p2, r2, 1, 'Divergência', 'Divergência', jsonb_build_array(it2),
             '[{"order_item_code": "B1", "description": "Bloco", "unit": "un", "issue": "reprovado", "quantity": 2, "notes": "Blocos trincados"}]',
             'APP', nota));
-    PERFORM pg_temp.caso(27, 'devolvido sem reposição + retido em outro lote → grava (versão 2, pedido Divergência)',
-        (pg_temp.j(v) ->> 'versao') = '2' AND (SELECT status FROM public.purchase_orders WHERE id = p2) = 'Divergência', v);
+    PERFORM pg_temp.caso(27, 'retido pendente numa conferência que não é Parcial → 23514 (sem gravar)',
+        v LIKE '23514:Material retido aguardando decisão no item 1%Parcial%'
+        AND NOT EXISTS (SELECT 1 FROM public.purchase_receipts WHERE id = r2), v);
+    v := pg_temp.direto(format(reg, c, p2, r2, 1, 'Parcial', 'Entregue', jsonb_build_array(it2),
+            '[{"order_item_code": "B1", "description": "Bloco", "unit": "un", "issue": "reprovado", "quantity": 2, "notes": "Blocos trincados"}]',
+            'APP', nota));
+    PERFORM pg_temp.caso(28, 'devolvido + retido em outro lote, conferência Parcial → grava (versão 2, pedido Entregue, a divergência enviada fica)',
+        (pg_temp.j(v) ->> 'versao') = '2' AND (SELECT status FROM public.purchase_orders WHERE id = p2) = 'Entregue'
+        AND (SELECT count(*) = 1 AND bool_and(d.issue = 'reprovado' AND d.status = 'Pendente' AND d.receipt_id = r2)
+               FROM public.purchase_discrepancies d WHERE d.order_id = p2), v);
     SELECT q.id INTO q_dev FROM public.purchase_receipt_item_quality q JOIN public.purchase_receipt_items i ON i.id = q.receipt_item_id
      WHERE i.receipt_id = r2 AND q.lote = 'L-1';
     SELECT q.id INTO q_ret2 FROM public.purchase_receipt_item_quality q JOIN public.purchase_receipt_items i ON i.id = q.receipt_item_id
      WHERE i.receipt_id = r2 AND q.lote = 'L-2';
-    PERFORM pg_temp.caso(28, 'divergência reprovado / Pendente do devolvido',
-        (SELECT count(*) = 1 AND bool_and(d.issue = 'reprovado' AND d.status = 'Pendente' AND d.quantity = 2 AND d.receipt_id = r2)
-           FROM public.purchase_discrepancies d WHERE d.order_id = p2), NULL);
     SELECT format('n=%s forn=%s org=%s mat=%s desc=%s sev=%s st=%s',
                   count(*), count(*) FILTER (WHERE nc.supplier_id = forn), count(*) FILTER (WHERE nc.organization_id = g),
                   count(*) FILTER (WHERE nc.controlled_item_id = mat_f),
@@ -376,7 +414,7 @@ BEGIN
         (SELECT r.nota_fiscal = '000123456' AND NOT r.sem_nota AND r.received_by = c AND r.origem = 'APP'
            FROM public.purchase_receipts r WHERE r.id = r2), NULL);
 
-    v := pg_temp.direto(format(reg, c, p2, r2, 1, 'Divergência', 'Divergência', jsonb_build_array(it2),
+    v := pg_temp.direto(format(reg, c, p2, r2, 1, 'Parcial', 'Entregue', jsonb_build_array(it2),
             '[{"order_item_code": "B1", "description": "Bloco", "unit": "un", "issue": "reprovado", "quantity": 2, "notes": "Blocos trincados"}]',
             'APP', nota));
     PERFORM pg_temp.caso(32, 'reenvio com o mesmo receiptId → já existia (versão 2), sem duplicar',
@@ -387,6 +425,32 @@ BEGIN
         AND (SELECT count(*) FROM public.purchase_receipt_item_checks ck WHERE ck.quality_id IN (q_dev, q_ret2)) = 4
         AND (SELECT count(*) FROM public.non_conformances nc WHERE nc.receipt_quality_id IN (q_dev, q_ret2)) = 2
         AND (SELECT count(*) FROM public.purchase_discrepancies WHERE order_id = p2) = 1, v);
+
+    -- 2ª conferência do pedido 2 (o resto): devolvido SEM reposição ⇒ status ≠ Parcial ⇒ a
+    -- divergência 'reprovado' do item tem de vir. Ids do material e das respostas em MAIÚSCULAS.
+    v := pg_temp.direto(format(reg, c, p2, r2b, 2, 'Divergência', 'Divergência',
+            jsonb_build_array(pg_temp.item(0, 'B1', 'Bloco', 'un', 10, 2, 'reprovado', jsonb_build_array(
+                jsonb_set(pg_temp.lote(mat_f, 'L-3', 2, 'reprovado', 1, 'devolvido', 'Bloco quebrado', resp_nc_mai),
+                          '{controlled_item_id}', to_jsonb(upper(mat_f::text)))))),
+            '[{"order_item_code": "B1", "description": "Bloco", "unit": "un", "issue": "faltando", "quantity": 1}]', 'APP', nota));
+    PERFORM pg_temp.caso(33, 'devolvido sem reposição (Divergência) sem a divergência reprovado do item → 23514 (sem gravar)',
+        v LIKE '23514:Material devolvido no item 1%divergência "reprovado"%'
+        AND NOT EXISTS (SELECT 1 FROM public.purchase_receipts WHERE id = r2b), v);
+    v := pg_temp.direto(format(reg, c, p2, r2b, 2, 'Divergência', 'Divergência',
+            jsonb_build_array(pg_temp.item(0, 'B1', 'Bloco', 'un', 10, 2, 'reprovado', jsonb_build_array(
+                jsonb_set(pg_temp.lote(mat_f, 'L-3', 2, 'reprovado', 1, 'devolvido', 'Bloco quebrado', resp_nc_mai),
+                          '{controlled_item_id}', to_jsonb(upper(mat_f::text)))))),
+            '[{"order_item_code": "B1", "description": "Bloco", "unit": "un", "issue": "reprovado", "quantity": 1, "notes": "Bloco quebrado"}]',
+            'APP', nota));
+    PERFORM pg_temp.caso(34, 'devolvido sem reposição com a divergência reprovado → grava (pedido Divergência, versão 3; ids em maiúsculas valem)',
+        (pg_temp.j(v) ->> 'versao') = '3' AND (SELECT status FROM public.purchase_orders WHERE id = p2) = 'Divergência'
+        AND EXISTS (SELECT 1 FROM public.purchase_discrepancies d WHERE d.receipt_id = r2b AND d.issue = 'reprovado'
+                     AND d.status = 'Pendente' AND d.quantity = 1)
+        AND (SELECT count(*) FROM public.purchase_receipt_item_quality q JOIN public.purchase_receipt_items i ON i.id = q.receipt_item_id
+              WHERE i.receipt_id = r2b AND q.controlled_item_id = mat_f AND q.destino = 'devolvido') = 1
+        AND (SELECT count(*) FROM public.purchase_receipt_item_checks ck JOIN public.purchase_receipt_item_quality q ON q.id = ck.quality_id
+               JOIN public.purchase_receipt_items i ON i.id = q.receipt_item_id
+              WHERE i.receipt_id = r2b AND ck.checklist_item_id IN (ci1, ci2)) = 2, v);
 
     -- ── D. Dois itens com o mesmo código, só o 2º marcado ───────────────────
     v := pg_temp.direto(format(reg, c, p5, r5, 1, 'Recebido', 'Recebido',
@@ -471,9 +535,14 @@ BEGIN
                 pg_temp.lote(mat_f, 'L-9', 50, 'reprovado', 5, 'retido', 'Blocos com dimensão fora', resp_nc)))), '[]', 'APP', nota));
     SELECT q.id INTO q_ret4 FROM public.purchase_receipt_item_quality q JOIN public.purchase_receipt_items i ON i.id = q.receipt_item_id
      WHERE i.receipt_id = r4;
-    v := v || ' / ' || pg_temp.como(c, 'authenticated', format(sql_decidir, q_ret4, 'devolvido', NULL));
-    PERFORM pg_temp.caso(65, 'devolver com o pedido Entregue → vira saldo; pedido segue Entregue, sem divergência nova',
-        v LIKE 'ok:% / ok:%'
+    -- gm: membro só de G, SEM canReleaseQualitySystem em A — decide por ser superadmin (só aqui).
+    v := v || ' / ' || pg_temp.como(gm, 'authenticated', format(sql_decidir, q_ret4, 'devolvido', NULL));
+    INSERT INTO public.superadmins (email) SELECT lower(email) FROM auth.users WHERE id = gm;
+    v := v || ' / ' || pg_temp.como(gm, 'authenticated', format(sql_decidir, q_ret4, 'devolvido', NULL));
+    DELETE FROM public.superadmins WHERE email = (SELECT lower(email) FROM auth.users WHERE id = gm);
+    PERFORM pg_temp.caso(65, 'sem a permissão → 42501; o superadmin devolve com o pedido Entregue → vira saldo; pedido segue Entregue, sem divergência nova',
+        v LIKE 'ok:% / 42501:% / ok:%'
+        AND (SELECT decidido_por = gm FROM public.purchase_receipt_item_quality WHERE id = q_ret4)
         AND (SELECT status = 'Entregue' AND version = 2 FROM public.purchase_orders WHERE id = p4)
         AND NOT EXISTS (SELECT 1 FROM public.purchase_discrepancies WHERE order_id = p4)
         AND (SELECT s.saldo FROM public._recebimento_saldo_do_pedido(p4) s WHERE s.indice = 0) = 5
@@ -483,9 +552,9 @@ BEGIN
     v := pg_temp.como(c, 'authenticated', format(sql_decidir, q_ret2, 'devolvido', NULL));
     PERFORM pg_temp.caso(66, 'devolver com o pedido fechado → nasce divergência reprovado / Pendente',
         v LIKE 'ok:%'
-        AND (SELECT count(*) FROM public.purchase_discrepancies d WHERE d.order_id = p2) = 2
+        AND (SELECT count(*) FROM public.purchase_discrepancies d WHERE d.order_id = p2) = 3
         AND EXISTS (SELECT 1 FROM public.purchase_discrepancies d WHERE d.order_id = p2 AND d.issue = 'reprovado'
-                     AND d.status = 'Pendente' AND d.quantity = 1 AND d.notes = 'Bloco lascado')
+                     AND d.receipt_id = r2 AND d.status = 'Pendente' AND d.quantity = 1 AND d.notes = 'Bloco lascado')
         AND (SELECT status FROM public.purchase_orders WHERE id = p2) = 'Divergência', v);
 
     -- ── I. Painel e lista de NC ─────────────────────────────────────────────
@@ -507,8 +576,8 @@ BEGIN
              || ''|'' || count(*) FILTER (WHERE t.controlled_item_id = %L AND NOT t.obra_em_andamento)::text
              || ''|'' || count(*) FILTER (WHERE t.controlled_item_id = %L)::text
            FROM public.quality_recebimentos_conferidos_do_sgq(%L::uuid) t', mat_f, mat_f, mat_f, mat_s, a));
-    PERFORM pg_temp.caso(70, 'painel (membro só da Alpa): 4 lotes com ficha da Garden, 1 aceito, obra em andamento; sem ficha não conta; a org que não aponta fica fora',
-        v = 'ok:4|1|0|0', v);
+    PERFORM pg_temp.caso(70, 'painel (membro só da Alpa): 5 lotes com ficha da Garden, 1 aceito, obra em andamento; sem ficha não conta; a org que não aponta fica fora',
+        v = 'ok:5|1|0|0', v);
     v := pg_temp.como(fu, 'authenticated', format('SELECT count(*)::text FROM public.quality_recebimentos_conferidos_do_sgq(%L::uuid)', a));
     PERFORM pg_temp.caso(71, 'painel: não membro do SGQ → 42501', v LIKE '42501:%', v);
     v := pg_temp.como(gm, 'authenticated', format('SELECT count(*)::text FROM public.quality_recebimentos_conferidos_do_sgq(%L::uuid)', a));
@@ -523,7 +592,7 @@ BEGIN
              || ''|'' || count(*) FILTER (WHERE t.id = %L)::text
            FROM public.quality_ncs_do_sgq(%L::uuid) t', mat_f, q_dev, forn_nome, g, nc_g, nc_n, a));
     PERFORM pg_temp.caso(73, 'lista de NC (membro só da Alpa): NCs de recebimento e de OE da Garden, com fornecedor, obra e pedido; a org que não aponta fica fora',
-        v = 'ok:4|1|1|0', v);
+        v = 'ok:5|1|1|0', v);
     v := pg_temp.como(fu, 'authenticated', format('SELECT count(*)::text FROM public.quality_ncs_do_sgq(%L::uuid)', a));
     PERFORM pg_temp.caso(74, 'lista de NC: não membro do SGQ → 42501', v LIKE '42501:%', v);
     v := pg_temp.como(NULL, 'anon', format('SELECT count(*)::text FROM public.quality_ncs_do_sgq(%L::uuid)', a));

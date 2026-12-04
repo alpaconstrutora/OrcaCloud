@@ -685,7 +685,13 @@ const SupplyChainOrderDetails: React.FC<SupplyChainOrderDetailsProps> = ({ order
             const newItems = [...freshOrder.items];
             // A marca vai junto com o resto do item: decidida no campo, ou a sugestão que o campo
             // mostrava; sem as duas, o item fica como estava (a chave nem entra).
-            const marca = marcaAoSalvar(editMarca, sugestaoDaEdicao(order.items[idx], editDescription));
+            // O campo mora na célula Descrição: com a coluna escondida pelo configurador ninguém viu a
+            // sugestão, então ela não vira marca (a já decidida continua).
+            const marca = marcaAoSalvar(
+                editMarca,
+                sugestaoDaEdicao(order.items[idx], editDescription),
+                tableColumns.visibleColumns.includes('description'),
+            );
             newItems[idx] = comMarca({
                 ...newItems[idx],
                 description: editDescription,
@@ -1188,6 +1194,8 @@ const SupplyChainOrderDetails: React.FC<SupplyChainOrderDetailsProps> = ({ order
                                 valor={editMarca !== undefined ? editMarca : (sugestao?.id ?? null)}
                                 sugerido={editMarca === undefined && sugestao !== null}
                                 onChange={setEditMarca}
+                                // Mesma altura do input de descrição ao lado (célula, não formulário).
+                                inputClassName={`w-full pr-8 text-gray-900 disabled:bg-gray-50 disabled:cursor-not-allowed ${inputDaCelula} ${A.ring}`}
                             />
                         </div>
                     );

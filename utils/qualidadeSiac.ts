@@ -376,13 +376,17 @@ export function contarMateriais(
  * (`string` = marcado, `null` = desmarcado de propósito) vale como está; sem decisão (`undefined` —
  * o campo nem foi tocado e o item nunca teve marca), vale a sugestão mostrada no campo; sem
  * sugestão, `undefined` = a chave nem entra no item.
+ *
+ * `campoAVista = false` (o campo não está na tela — ex.: coluna Descrição escondida no detalhe, onde
+ * ele mora): a sugestão NÃO vale — ninguém a viu para confirmar. A marca já decidida segue valendo.
  */
 export function marcaAoSalvar(
   decidida: string | null | undefined,
   sugerida: { id: string } | null,
+  campoAVista = true,
 ): string | null | undefined {
   if (decidida !== undefined) return decidida;
-  return sugerida ? sugerida.id : undefined;
+  return sugerida && campoAVista ? sugerida.id : undefined;
 }
 
 /**

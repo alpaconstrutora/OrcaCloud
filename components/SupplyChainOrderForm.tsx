@@ -359,7 +359,8 @@ const SupplyChainOrderForm: React.FC<SupplyChainOrderFormProps> = ({ onBack, onS
     // Pedido existente: a organização é a DELE (REGRA #5 — a do registro, nunca a do topo).
     const [orgGravada, setOrgGravada] = React.useState<string | null>(null);
     // Materiais controlados do SGQ da organização do pedido — campo "Material controlado" do item.
-    const materiaisProprios = useMateriaisControlados(materiaisDoDetalhe ? null : isEditing ? (orgGravada ?? orgDoPedido) : orgDoPedido);
+    // Editando, só lê depois que a org DO PEDIDO chegou (antes disso não cai na do topo).
+    const materiaisProprios = useMateriaisControlados(materiaisDoDetalhe ? null : isEditing ? orgGravada : orgDoPedido);
     const materiaisControlados = materiaisDoDetalhe ?? materiaisProprios;
 
     React.useEffect(() => {

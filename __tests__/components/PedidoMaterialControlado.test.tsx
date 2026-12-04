@@ -142,7 +142,7 @@ describe('Pedido › material controlado no item', () => {
         fireEvent.click(within(linhaDaLista('Brita 1')).getAllByRole('button')[0]);
         const campoMaterial = screen.getByLabelText('Material controlado') as HTMLInputElement;
         expect(campoMaterial.value).toBe('Brita');
-        expect(screen.getByText(/sugerido/)).toBeTruthy();
+        expect(screen.getByText(/^Sugerido pelo código/)).toBeTruthy();
         fireEvent.click(screen.getByRole('button', { name: /Salvar Alterações/ }));
 
         await waitFor(() => expect(within(linhaDaLista('Brita 1')).getByText('controlado')).toBeTruthy());
@@ -200,6 +200,8 @@ describe('Pedido › material controlado no item', () => {
         expect(within(linhaDaLista('Prego')).queryByText('controlado')).toBeNull();
         // Pedido existente: a organização é a do próprio pedido.
         expect(qualidadeSiacService.materiaisParaPedido).toHaveBeenCalledWith('org-1');
+        // …e nunca a do topo enquanto o pedido ainda carrega.
+        expect(qualidadeSiacService.materiaisParaPedido).not.toHaveBeenCalledWith('org-topo');
 
         fireEvent.click(screen.getByRole('button', { name: /Salvar pedido/ }));
         await waitFor(() => expect(orderService.updateOrder).toHaveBeenCalled());
@@ -229,6 +231,13 @@ describe('marca do item ao salvar (edição do item no detalhe e no formulário)
         expect(marcaAoSalvar(null, { id: 'mat-2' })).toBeNull();
         expect(marcaAoSalvar(undefined, { id: 'mat-2' })).toBe('mat-2');
         expect(marcaAoSalvar(undefined, null)).toBeUndefined();
+    });
+
+    it('campo fora da tela (coluna Descrição escondida no detalhe): a sugestão não vira marca; a decidida fica', () => {
+        expect(marcaAoSalvar(undefined, { id: 'mat-2' }, false)).toBeUndefined();
+        expect(marcaAoSalvar('mat-1', { id: 'mat-2' }, false)).toBe('mat-1');
+        expect(marcaAoSalvar(null, { id: 'mat-2' }, false)).toBeNull();
+        expect(marcaAoSalvar(undefined, { id: 'mat-2' }, true)).toBe('mat-2');
     });
 
     it('comMarca: undefined não mexe no item (salvar de novo não apaga); valor grava, null desmarca', () => {

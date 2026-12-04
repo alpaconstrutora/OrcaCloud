@@ -94,7 +94,7 @@ export const MaterialControladoCampo: React.FC<CampoProps> = ({
                 {...(inputClassName ? { inputClassName } : {})}
             />
             {sugerido && valor !== null && (
-                <p className="mt-1 text-xs font-medium text-blue-700">sugerido pelo código ou por recebimentos anteriores — confirme ao salvar o item</p>
+                <p className="mt-1 text-xs font-medium text-blue-700">Sugerido pelo código ou por recebimentos anteriores — confirme ao salvar o item</p>
             )}
             {motivoDesligado && !lista.carregando && (
                 <p className="mt-1 text-xs text-gray-500">{motivoDesligado}</p>

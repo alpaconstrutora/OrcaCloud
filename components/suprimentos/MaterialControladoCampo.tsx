@@ -1,6 +1,5 @@
 import React from 'react';
 import CreatableCombobox from '../ui/CreatableCombobox';
-import type { MateriaisControlados } from '../../hooks/useMateriaisControlados';
 
 /**
  * Campo "Material controlado" do item do pedido (Qualidade SiAC fase 3a) — seletor pesquisável
@@ -17,18 +16,28 @@ import type { MateriaisControlados } from '../../hooks/useMateriaisControlados';
 
 const ROTULO_FORA_DA_LISTA = 'Material controlado do sistema da qualidade';
 
+/**
+ * O que o campo precisa da lista. `MateriaisControlados` (pedido) serve, e a conferência do
+ * recebimento passa os `materiais_do_sgq` que o `recebimento_abrir` devolve.
+ */
+export interface ListaDeMateriais {
+    materiais: ReadonlyArray<{ id: string; nome: string; codigos: string[] }>;
+    carregando: boolean;
+    erro: string | null;
+}
+
 /** O campo aparece? Só com material no SGQ, com erro a mostrar, ou com marca a mostrar. */
-export function campoMaterialVisivel(lista: MateriaisControlados, valor: string | null): boolean {
+export function campoMaterialVisivel(lista: ListaDeMateriais, valor: string | null): boolean {
     return lista.materiais.length > 0 || lista.erro !== null || valor !== null;
 }
 
 /** Nome do material marcado, para o `title` do selo. */
-export function nomeDoMaterial(lista: MateriaisControlados, id: string): string {
+export function nomeDoMaterial(lista: ListaDeMateriais, id: string): string {
     return lista.materiais.find(m => m.id === id)?.nome ?? ROTULO_FORA_DA_LISTA;
 }
 
 interface CampoProps {
-    lista: MateriaisControlados;
+    lista: ListaDeMateriais;
     /** O que o campo mostra: a marca decidida ou, sem decisão, a sugestão. */
     valor: string | null;
     /** `valor` veio da sugestão (ninguém confirmou ainda). */

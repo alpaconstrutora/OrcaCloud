@@ -29,6 +29,9 @@ const OrderReceiptModal: React.FC<OrderReceiptModalProps> = ({ order, onClose, o
     const fonte = React.useMemo(() => criarFonteRecebimento({}), []);
     const [pedido, setPedido] = React.useState<PedidoAberto | null>(null);
     const [erro, setErro] = React.useState<string | null>(null);
+    // Com a ficha do material aberta (painel lateral irmão deste modal), o Esc e o clique fora
+    // fecham só a ficha — não o modal com a conferência a meio.
+    const [fichaAberta, setFichaAberta] = React.useState(false);
 
     React.useEffect(() => {
         let cancelado = false;
@@ -44,7 +47,7 @@ const OrderReceiptModal: React.FC<OrderReceiptModalProps> = ({ order, onClose, o
     const motivo = pedido ? motivoParaNaoReceber(pedido.status, pedido.fob) : null;
 
     return (
-        <Modal open onClose={onClose} size="2xl">
+        <Modal open onClose={onClose} size="2xl" dismissable={!fichaAberta}>
             <ModalHeader
                 title="Checkout de obra"
                 description={`Conferência do recebimento — ${order.number}`}
@@ -74,6 +77,7 @@ const OrderReceiptModal: React.FC<OrderReceiptModalProps> = ({ order, onClose, o
                         pedido={pedido}
                         saldo={saldo}
                         semCabecalho
+                        onFichaAberta={setFichaAberta}
                         onCancelar={onClose}
                         onGravado={r => { onSave(r); onClose(); }}
                     />

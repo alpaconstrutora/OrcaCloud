@@ -62,6 +62,16 @@ const aberturasEm = (paredes: ParedeComAberturas[], x: number, y: number, raio =
       .map((a) => ((a as { correr?: boolean }).correr ? 'correr' : a.kind));
   });
 
+/** Larguras das aberturas cujo centro fica a até 100 mm do ponto. */
+const larguraEm = (paredes: ParedeComAberturas[], x: number, y: number) =>
+  paredes.flatMap((w) => {
+    const L = Math.hypot(w.b.x - w.a.x, w.b.y - w.a.y);
+    return w.aberturas.filter((a) => {
+      const m = a.offsetMm + a.widthMm / 2;
+      return Math.hypot(w.a.x + ((w.b.x - w.a.x) / L) * m - x, w.a.y + ((w.b.y - w.a.y) / L) * m - y) < 100;
+    }).map((a) => a.widthMm);
+  });
+
 /** Paredes com uma ponta a até 5 mm do ponto. */
 const pontasEm = (paredes: ParedeComAberturas[], x: number, y: number) =>
   paredes.filter((p) => [p.a, p.b].some((q) => Math.hypot(q.x - x, q.y - y) <= 5));
@@ -103,6 +113,13 @@ describe.skipIf(!existsSync(TIPO))('planta real · pavimento tipo (portas com ar
     expect(r.janelas).toBeGreaterThanOrEqual(47);
     expect(r.resumo.pontasSoltas).toBeLessThanOrEqual(14);
     expect(r.resumo.arcosSemVao).toBeLessThanOrEqual(9);
+  });
+
+  it('04/12/2026: a janela J8 com a largura do desenho (1,50 m), não esticada até o canto (1,70 m)', () => {
+    // A parede vertical seguia 19,5 cm além da face da horizontal; recuada até o eixo, a janela ganhava o pedaço.
+    const [w] = larguraEm(g!.paredes, 2340580, 956570);
+    expect(Math.abs(w - 1500)).toBeLessThanOrEqual(5);
+    expect(g!.correr).toBeGreaterThanOrEqual(18);
   });
 
   it('a hierarquia do nome (item 17): o que o usuário apontou nos prints', () => {
@@ -199,6 +216,20 @@ describe.skipIf(!existsSync(TIPO_V2))('planta real · tipo v2 (camada "PORTA DE 
     expect(aberturasEm(r.paredes, 2315889, 957716, 900)).toContain('window');
   });
 
+  it('04/12/2026: correr ao lado da PT1, porta de 90 cm entre colunetes, rabicho da quina, e nada de 85,8', () => {
+    const r = g!;
+    // A folha encostada FORA da face (item 6 do plano de 04/12): a porta de correr nasce.
+    expect(aberturasEm(r.paredes, 2332900, 965650, 300)).toContain('correr');
+    expect(r.correr).toBeGreaterThanOrEqual(27);
+    // A porta que saía com 85,8 cm (raio do arco) na linha da parede de 20 cm: 90 cm, na linha dos colunetes.
+    expect(larguraEm(r.paredes, 2387340, 954100)).toEqual([900]);
+    // A família de bloco com o arco 42 mm fora da quina: nenhuma porta pelo raio (857/858) sobrou.
+    const larguras = r.paredes.flatMap((w) => w.aberturas.filter((a) => a.kind === 'door').map((a) => a.widthMm));
+    expect(larguras.filter((l) => l === 857 || l === 858)).toEqual([]);
+    // A parede que passa 10 cm da face da vertical termina na ponta desenhada (−4,9 cm do eixo), não no canto.
+    expect(pontasEm(r.paredes, 2328671, 962338).length).toBeGreaterThanOrEqual(1);
+  });
+
   it('os modelos de correr (03/12/2026): 13 de duas folhas e 13 de deslizar, todos pela largura', () => {
     // O desenho não escreve o modelo (a camada é só "PORTA DE CORRER"): decide a largura — os vãos de
     // 1,78 a 4,00 m são de duas folhas, os de 67 a 90 cm de deslizar. Quem confirma é o usuário, olhando.
@@ -218,15 +249,8 @@ describe.skipIf(!existsSync(TIPO_V2))('planta real · tipo v2 (camada "PORTA DE 
     expect(pontasEm(r.paredes, 2328847, 963710).length).toBeGreaterThanOrEqual(1);
     expect(pontasEm(r.paredes, 2311046, 957726).length).toBeGreaterThanOrEqual(1);
     // PT51 e PT19: a porta para na tampa do colunete (70 e 80 cm, não 74,6 e 85).
-    const larguraEm = (x: number, y: number) => r.paredes.flatMap((w) => {
-      const L = Math.hypot(w.b.x - w.a.x, w.b.y - w.a.y);
-      return w.aberturas.filter((a) => {
-        const m = a.offsetMm + a.widthMm / 2;
-        return Math.hypot(w.a.x + ((w.b.x - w.a.x) / L) * m - x, w.a.y + ((w.b.y - w.a.y) / L) * m - y) < 100;
-      }).map((a) => a.widthMm);
-    });
-    expect(larguraEm(2293321, 966786)).toEqual([700]);
-    expect(larguraEm(2292396, 966261)).toEqual([800]);
+    expect(larguraEm(r.paredes, 2293321, 966786)).toEqual([700]);
+    expect(larguraEm(r.paredes, 2292396, 966261)).toEqual([800]);
     // PT9: o colunete pareado de través (toco de 10 × 10 cm) sumiu.
     expect(r.paredes.filter((w) => Math.hypot(w.b.x - w.a.x, w.b.y - w.a.y) <= 250 && Math.hypot((w.a.x + w.b.x) / 2 - 2296546, (w.a.y + w.b.y) / 2 - 961011) < 200)).toEqual([]);
   });

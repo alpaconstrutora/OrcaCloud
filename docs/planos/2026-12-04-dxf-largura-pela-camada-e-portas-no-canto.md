@@ -81,7 +81,20 @@ a régua real em `__tests__/dxfPlantasReais.test.ts`.
 
 ## Estado
 
-- [ ] 1–8
+- [x] 6 — correr com a folha fora da face: `23cb0198a`
+- [x] 1–3 — largura pelo nome, regra dos 5 cm, aviso no resumo: `ab38fc51a`
+- [x] 4–5 — porta no canto pela folha desenhada; porta entre dois colunetes na linha deles: `f6e709c4c`.
+  Efeito medido: as portas de corredor do tipo v2 passaram para a linha do colunete (11,7 cm) com 90 cm.
+- [x] 7 — causa: `fecharCantos` recuava até o eixo a ponta que segue além da face da outra (T com rabicho).
+  Regra: se a outra ponta já encostou no meio da peça e o pedaço além da face tem ≥ 8 cm, a ponta fica.
+  Medido nas 4 plantas: o rabicho do tipo/v2 (2 quinas) e da prefeitura volta; na empresa, rabichos de 15 cm
+  com tampa desenhada; a janela J8 do tipo sai com 1501 mm (desenho: 1500) em vez de 1696. `f6aefd404`
+- [x] 8 — régua real: J8 1,50 m e correr ≥ 18 (tipo); correr ao lado da PT1, ≥ 27 correr, porta de 90 cm
+  entre colunetes, nenhuma porta de 857/858, rabicho na ponta desenhada (tipo v2).
+
+Contador `resumo.pontasSoltas`: é acumulado por várias etapas e já não batia com a geometria antes
+(tipo 6 vs 15 pontas reais). Pela geometria, nenhuma ponta solta nova além dos rabichos (que são pontas
+reais).
 
 ## Verificação
 

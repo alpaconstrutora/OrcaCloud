@@ -353,7 +353,7 @@ BEGIN
     v := pg_temp.direto(format(reg, c, p2, r2, 1, 'Recebido', 'Recebido',
             jsonb_build_array(pg_temp.item(0, 'B1', 'Bloco', 'un', 10, 10, NULL,
                 jsonb_build_array(jsonb_set(pg_temp.lote(mat_f, 'L-1', 10, 'aprovado', NULL, NULL, NULL, resp_ok),
-                                            '{controlled_item_id}', '"não-é-uuid"'))))), '[]', 'APP', nota));
+                                            '{controlled_item_id}', '"não-é-uuid"')))), '[]', 'APP', nota));
     PERFORM pg_temp.caso(17, 'id de material fora do formato uuid → 23514 (não 22P02)',
         v LIKE '23514:Material controlado inválido%', v);
     v := pg_temp.direto(format(reg, c, p2, r2, 1, 'Recebido', 'Recebido',

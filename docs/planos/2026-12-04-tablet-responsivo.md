@@ -1,5 +1,25 @@
 # App no tablet — menu em gaveta, KPIs sem corte, cabeçalhos, filtros, tabelas e toque
 
+## Status (05/12/2026)
+
+**Implementado e no ar — os 7 itens do pedido e as sobras.** Quatro publicações, todas conferidas
+no domínio:
+
+| Publicação | O que entrou | PR | Commit |
+|---|---|---|---|
+| 1 | menu em gaveta abaixo de 1024, valor do KPI sem corte, título com botões, topo em pé (itens 1–4) | #943 | `1b4e25e` |
+| 2 | barras de filtro que quebram, coluna fixa automática no `StandardTable`, ações visíveis sem mouse, `ActionIconButton` no dedo (itens 5–7) | #945 | `9890444` |
+| 3 | coluna fixa nas 104 tabelas escritas à mão | #949 | `122f682` |
+| Sobras | caixa de seleção no dedo, 269 botões e abas à mão, tom da linha na célula presa | #954 | `211ef17` |
+
+Resultado medido (21 telas × 768/1024, toque emulado): sem barra lateral em pé, nenhum valor de
+KPI cortado, nenhum título quebrado, nenhuma ação escondida sem mouse, 0 alvos de toque < 32 px,
+coluna de identificação presa ao rolar. Quatro catracas impedem a volta: `acaoSoNoHover`,
+`tabelaFixaManual`, `caixaNoDedo`, `alvoNoDedo`.
+
+**Pendências** — ver [o fim deste arquivo](#pendências). Nenhuma bloqueia o uso no tablet nas telas
+medidas.
+
 ## Pedido original
 
 > o app esta preparado para funcionar em versão tablet?
@@ -176,3 +196,20 @@ menu, círculo da tarefa, ações da Central, "Mais ações" do `InlineActionTra
 - [x] `StandardTable` conferido no navegador (05/12, página isolada com tabela larga rolada, com e
   sem caixa de seleção): linha selecionada, vencida, sob o mouse e com foco de teclado pintam a
   célula presa; o contorno azul do foco corre contínuo por ela; o que rola não vaza por baixo
+
+## Pendências
+
+Levantadas em 05/12/2026 contra `origin/main` (`8b08921`). Nenhuma foi pedida ainda; ficam aqui
+para não se perderem.
+
+| # | Pendência | Por que ficou | Como fechar |
+|---|---|---|---|
+| P1 | **Nenhum tablet de verdade.** Toda medição foi no Chromium com toque emulado (`hover: none`, `pointer: coarse`). | não havia aparelho na sessão | abrir orcacloud.pages.dev num iPad/Android (Safari e Chrome), em pé e deitado: menu em gaveta, caixa de seleção desenhada, ações sem mouse, rolar uma tabela larga |
+| P2 | **Telas fora da medição.** O roteiro cobre 21 telas; RH, Condomínio, Portais, Planta/BIM, Diário, Qualidade, Riscos (detalhe), Imovib (abas internas) e gavetas/modais não foram medidos. | escopo do pedido = telas principais | acrescentar rotas a `TELAS` em `c:/tmp/pwtest/tablet-telas.cjs` e rodar (o usuário roda: senha em `PW_SENHA`) |
+| P3 | **12 cabeçalhos no desenho antigo** (`flex flex-col md:flex-row … justify-between` com `<h1>`), sem o §20.0.1: `BIDashboard`, `CentralObra`, `DiaryProjectsList`, `EcommerceDashboard`, `LaborCargos`, `OpuraGovernanceModule`, `ParametricEstimator`, `PlanningList`, `ProcurementModule`, `WarrantyModule`, `blueprint/BlueprintModule`, `services/ServicesPipeline`. | decisão da publicação 1: migrar quando a tela for tocada (com o menu em gaveta a maioria cabe) | medir essas telas (P2); aplicar §20.0.1 nas que quebrarem o título |
+| P4 | **2 barras de filtro com `md:flex-nowrap` explícito** (`LaborEmployeeList`, `LaborRubrics`) ficaram fora da troca da publicação 2. | o `nowrap` foi escrito de propósito; sem medição não dava para saber se corta | medir Colaboradores e Rubricas a 768/1024; se cortar, trocar pelo desenho do §5.2 |
+| P5 | **"Atualizar dados" (Planejamento)** levou `shrink-0` depois da última medição. | correção de 1 classe, coberta pelo build | conferir na próxima medição que passe pelo Planejamento a 1024 |
+| P6 | **Celular (< 768 px) fora do escopo.** O menu do celular passou a ser o do computador (publicação 1), mas o resto não foi medido no celular. | o pedido era tablet | só se pedido: rodar o roteiro com viewport de celular |
+
+Decididas, não pendentes: Obras (`ProjectList`) com receita própria de coluna fixa (14/11); 10 enfeites
+que só aparecem no mouse, cada um justificado (publicação 2); barra fixa mantida deitado (1024).

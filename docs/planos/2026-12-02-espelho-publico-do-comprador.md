@@ -194,6 +194,11 @@ autorização). Plano marcado [x] e frente fechada.
   pede autorização própria. Ensaio em BEGIN…ROLLBACK limpo: as 2 torres do Garden recebem `espelho_entorno` em
   `fn_espelho_de_vendas_das_obras`, o CHECK recusa formato errado, a ACL de `fn_broker_portal_get_espelho` é a de hoje;
   nada ficou (coluna ausente depois). Passeio do harness 3D com o sol: todos ✅, 0 erro de console.
+- 04/12/2026: migration da E4 **APLICADA** (usuário: "Ensaiar e aplicar"); antes, as duas funções no banco conferidas
+  iguais às usadas para gerar o arquivo e o ensaio repetido. Conferido: as 2 colunas e o CHECK existem; as duas funções
+  têm a chave e seguem filtrando `dc.publicado`; ACL igual à de antes; o Garden pelo helper do investidor = 2 torres com
+  a chave, 38 unidades. PR #948 com o CI todo verde. **Para o caso real:** o usuário define o norte e a latitude no
+  estudo do Garden, cadastra os vizinhos e toca em "Enviar entorno ao Espelho 3D".
 
 ### Decisões tomadas ao implementar a E4 (04/12/2026, para o usuário corrigir se discordar)
 

@@ -16,12 +16,13 @@ const situacaoDe = (l: LinkDaLanding): Situacao => (!l.ativo ? 'Desligado' : new
 const COR_DA_SITUACAO: Record<Situacao, string> = { Ativo: 'text-emerald-700', Desligado: 'text-slate-600', Vencido: 'text-amber-700' };
 const data = (iso: string) => new Date(iso).toLocaleDateString('pt-BR');
 
+// Cabem sem rolar para o lado no Sheet 4xl (848 px úteis): 160+130+110+88+186 = 674 + 170 das ações.
 const COLUNAS: StandardTableColumn[] = [
-    { key: 'nome', label: 'Para quem', width: 200 },
-    { key: 'telefone', label: 'Telefone', width: 150 },
-    { key: 'expira_em', label: 'Validade', width: 130 },
-    { key: 'situacao', label: 'Situação', width: 110 },
-    { key: 'aberturas', label: 'Aberturas', width: 240 },
+    { key: 'nome', label: 'Para quem', width: 160 },
+    { key: 'telefone', label: 'Telefone', width: 130 },
+    { key: 'expira_em', label: 'Validade', width: 110 },
+    { key: 'situacao', label: 'Situação', width: 88 },
+    { key: 'aberturas', label: 'Aberturas', width: 186 },
 ];
 
 /** Botão-ícone desligado não mostra o `title`: o motivo vai também no invólucro (guia §9.2). */
@@ -115,7 +116,7 @@ const LinksDaLandingSheet: React.FC<{ open: boolean; onClose: () => void; opport
         executar(l, () => landingService.renovarLink(l.id), { ...l, expira_em: new Date(Date.now() + DIAS_90).toISOString() }, `Link de ${l.nome} vale por mais 90 dias.`);
 
     return (
-        <Sheet open={open} onClose={onClose} size="lg">
+        <Sheet open={open} onClose={onClose} size="4xl">
             <SheetHeader onClose={onClose}>
                 <SheetTitle>Links da apresentação</SheetTitle>
                 <SheetDescription>Um link por pessoa para a apresentação de "{tituloDaOportunidade}". Vale 90 dias e pode ser desligado. Aberturas de quem é da sua organização não contam.</SheetDescription>

@@ -613,7 +613,7 @@ const ProlaboreReconciliationPanel: React.FC<ProlaboreReconciliationPanelProps> 
                     </div>
                 </div>
                 <div className="overflow-x-auto">
-                <table ref={cols.tableRef} className="text-left border-collapse" style={{ tableLayout: 'fixed', width: tableTotalWidth, minWidth: '100%' }}>
+                <table ref={cols.tableRef} data-fixas={2} className={`text-left ${cols.transborda ? 'tabela-fixa' : 'border-collapse'}`} style={{ tableLayout: 'fixed', width: tableTotalWidth, minWidth: '100%' }}>
                     <colgroup>
                         {/* checkbox */}
                         <col style={{ width: '40px' }} />

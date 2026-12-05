@@ -420,7 +420,7 @@ const ServiceContractsAnalysisTab: React.FC<Props> = ({ onOpenContract, onToast 
                                 </div>
                             ) : (
                                 <div className="overflow-auto max-h-[70vh]">
-                                    <table ref={cols.tableRef} className="text-left border-collapse" style={{ tableLayout: 'fixed', width: tableTotalWidth, minWidth: '100%' }}>
+                                    <table ref={cols.tableRef} data-fixas={1} className={`text-left ${cols.transborda ? 'tabela-fixa' : 'border-collapse'}`} style={{ tableLayout: 'fixed', width: tableTotalWidth, minWidth: '100%' }}>
                                         <caption className="sr-only">Análise dos contratos de serviço por cliente — escolha um cliente para recortar a aba</caption>
                                         <colgroup>
                                             {visibleColumns.map(c => (

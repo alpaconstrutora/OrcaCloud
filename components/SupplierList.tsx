@@ -643,7 +643,7 @@ export const SupplierList: React.FC<SupplierListProps> = ({ organizationId }) =>
                 </div>
             ) : viewMode === 'list' ? (
                     <div className="overflow-auto max-h-[70vh]">
-                        <table ref={cols.tableRef} className="text-left border-collapse" style={{ tableLayout: 'fixed', width: tableTotalWidth, minWidth: '100%' }}>
+                        <table ref={cols.tableRef} data-fixas={2} className={`text-left ${cols.transborda ? 'tabela-fixa' : 'border-collapse'}`} style={{ tableLayout: 'fixed', width: tableTotalWidth, minWidth: '100%' }}>
                             <colgroup>
                                 <col style={{ width: '40px' }} />
                                 {tableColumns.orderedVisibleColumns.map(key => (

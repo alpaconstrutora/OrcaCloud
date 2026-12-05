@@ -4032,7 +4032,7 @@ const BankReconciliation: React.FC<BankReconciliationProps> = ({ organizationId,
                                 ) : (
                                     <div>
                                         <div className="overflow-auto max-h-[70vh]">
-                                        <table ref={statementResize.tableRef} className="text-left border-collapse" style={{ tableLayout: 'fixed', width: statementTableTotalWidth, minWidth: '100%' }}>
+                                        <table ref={statementResize.tableRef} data-fixas={2} className={`text-left ${statementResize.transborda ? 'tabela-fixa' : 'border-collapse'}`} style={{ tableLayout: 'fixed', width: statementTableTotalWidth, minWidth: '100%' }}>
                                             <colgroup>
                                                 <col style={{ width: '40px' }} />
                                                 {tableColumns.orderedVisibleColumns.filter(key => key !== 'actions' && isStatementColumnVisibleForFlow(key, flowFilter)).map(key => (
@@ -4365,7 +4365,7 @@ const BankReconciliation: React.FC<BankReconciliationProps> = ({ organizationId,
                             ) : (
                                 <div className={useAcoplada ? "overflow-x-auto" : "bg-white rounded-[2.5rem] shadow-sm border border-gray-100 overflow-hidden overflow-x-auto"}>
                                     <div className="overflow-y-auto reconc-scroll" style={{ maxHeight: 'calc(100vh - 300px)' }}>
-                                        <table ref={pendingBankResize.tableRef} className="text-left border-collapse" style={{ tableLayout: 'fixed', width: pendingBankTableTotalWidth, minWidth: '100%' }}>
+                                        <table ref={pendingBankResize.tableRef} data-fixas={2} className={`text-left ${pendingBankResize.transborda ? 'tabela-fixa' : 'border-collapse'}`} style={{ tableLayout: 'fixed', width: pendingBankTableTotalWidth, minWidth: '100%' }}>
                                             <colgroup>
                                                 <col style={{ width: '40px' }} />
                                                 {pendingBankColumns.orderedVisibleColumns.filter(key => key !== 'actions').map(key => (
@@ -4795,7 +4795,7 @@ const BankReconciliation: React.FC<BankReconciliationProps> = ({ organizationId,
                             ) : (
                                 <div className={internalAcoplada ? "overflow-x-auto" : "bg-white rounded-[2.5rem] shadow-sm border border-gray-100 overflow-hidden overflow-x-auto"}>
                                     <div className="overflow-y-auto reconc-scroll" style={{ maxHeight: 'calc(100vh - 300px)' }}>
-                                        <table ref={pendingInternalResize.tableRef} className="text-left border-collapse" style={{ tableLayout: 'fixed', width: pendingInternalTableTotalWidth, minWidth: '100%' }}>
+                                        <table ref={pendingInternalResize.tableRef} data-fixas={2} className={`text-left ${pendingInternalResize.transborda ? 'tabela-fixa' : 'border-collapse'}`} style={{ tableLayout: 'fixed', width: pendingInternalTableTotalWidth, minWidth: '100%' }}>
                                             <colgroup>
                                                 <col style={{ width: '40px' }} />
                                                 {pendingInternalColumns.orderedVisibleColumns.filter(key => key !== 'actions').map(key => (

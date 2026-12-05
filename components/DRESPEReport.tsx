@@ -134,7 +134,8 @@ const DRESPEReport: React.FC<Props> = ({ organizationId, escopo }) => {
                     <div className="overflow-x-auto">
                     <table
                         ref={cols.tableRef}
-                        className="text-left border-collapse"
+                        data-fixas={1}
+                        className={`text-left ${cols.transborda ? 'tabela-fixa' : 'border-collapse'}`}
                         style={{ tableLayout: 'fixed', minWidth: '100%', width: 220 + data.reduce((s, spe) => s + cols.getWidth(spe.empresa_id), 0) }}
                     >
                         <colgroup>

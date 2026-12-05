@@ -937,7 +937,7 @@ export const PriceTableManager: React.FC<Props> = ({ organizationId, buildingId,
                     ) : (
                         <div className="bg-white rounded-[10px] border border-gray-100 overflow-hidden">
                             <div className="overflow-x-auto">
-                                <table ref={cols.tableRef} className="text-left border-collapse" style={{ tableLayout: 'fixed', width: tableTotalWidth }}>
+                                <table ref={cols.tableRef} data-fixas={2} className={`text-left ${cols.transborda ? 'tabela-fixa' : 'border-collapse'}`} style={{ tableLayout: 'fixed', width: tableTotalWidth }}>
                                     <colgroup>
                                         {/* checkbox de seleção — largura fixa, sem data-col-key (não é redimensionável). */}
                                         <col style={{ width: '40px' }} />

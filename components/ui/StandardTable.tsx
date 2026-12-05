@@ -39,23 +39,6 @@ import { AgruparControles, LinhaDeGrupo } from './Agrupamento';
  */
 /** Borda direita da célula fixa: com a tabela em `border-separate`, por sombra (§6.13.1). */
 const BORDA_FIXA = 'inset -1px 0 0 #f3f4f6';
-
-/** A área de rolagem é mais estreita que a tabela? Observa a área e a tabela (largura de coluna
- *  arrastada também conta). Sem `ResizeObserver` (jsdom antigo), responde `false`. */
-function useTransborda(el: HTMLDivElement | null): boolean {
-    const [sim, setSim] = useState(false);
-    useEffect(() => {
-        if (!el) { setSim(false); return; }
-        const medir = () => setSim(el.scrollWidth > el.clientWidth + 1);
-        medir();
-        if (typeof ResizeObserver === 'undefined') return;
-        const ro = new ResizeObserver(medir);
-        ro.observe(el);
-        if (el.firstElementChild) ro.observe(el.firstElementChild);
-        return () => ro.disconnect();
-    }, [el]);
-    return sim;
-}
 /** Última coluna fixa: a borda + sombra curta dizendo que há conteúdo rolando por baixo. */
 const BORDA_FIXA_ULTIMA = `${BORDA_FIXA}, 6px 0 8px -6px rgba(15, 23, 42, 0.14)`;
 /** Anel de foco da linha clicável, desenhado nas células (o Chrome não desenha anel no `<tr>`);
@@ -201,10 +184,9 @@ export function StandardTable<T>({
     const tableColumns = useTableColumns(allColumns, `${storageKey}:columns`, defaultSort);
     const cols = useResizableColumns(defaultWidths, `${storageKey}:widths`);
     // Coluna fixa automática (§6.13.1, tablet 04/12/2026): liga só quando a tabela transborda a
-    // área — no computador, onde cabe, nada muda. `colunaFixa` true/false força um dos dois.
-    const [rolagem, setRolagem] = useState<HTMLDivElement | null>(null);
-    const transborda = useTransborda(fixarPedido === undefined ? rolagem : null);
-    const colunaFixa = fixarPedido ?? transborda;
+    // área (medido pelo useResizableColumns) — no computador, onde cabe, nada muda.
+    // `colunaFixa` true/false força um dos dois.
+    const colunaFixa = fixarPedido ?? cols.transborda;
 
     // Busca persistida (§3). Escopada quando a tabela vive dentro de um registro.
     const [plainSearch, setPlainSearch] = usePersistedState<string>(`${storageKey}:search`, '');
@@ -438,7 +420,7 @@ export function StandardTable<T>({
                     )}
                 </div>
             ) : (
-                <div ref={setRolagem} className="overflow-auto" style={{ maxHeight }}>
+                <div className="overflow-auto" style={{ maxHeight }}>
                     <table ref={cols.tableRef} className={`text-left ${colunaFixa ? 'border-separate border-spacing-0' : 'border-collapse'}`} style={{ tableLayout: 'fixed', width: tableTotalWidth + (selection ? 40 : 0), minWidth: '100%' }}>
                         <colgroup>
                             {selection && <col style={{ width: '40px' }} />}

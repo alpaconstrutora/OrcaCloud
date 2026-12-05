@@ -299,7 +299,7 @@ const AnomaliesPanel: React.FC<AnomaliesPanelProps> = ({ organizationId }) => {
                 columns={DUPLICATE_COLUMNS} tableColumns={dupTableColumns} cols={dupCols}
                 loading={loading}
             >
-                <table ref={dupCols.tableRef} className="text-left border-collapse" style={{ tableLayout: 'fixed', width: dupTableWidth }}>
+                <table ref={dupCols.tableRef} data-fixas={1} className={`text-left ${dupCols.transborda ? 'tabela-fixa' : 'border-collapse'}`} style={{ tableLayout: 'fixed', width: dupTableWidth }}>
                     <colgroup>
                         {dupVisible.map(key => <col key={key} data-col-key={key} style={{ width: `${dupCols.getWidth(key)}px` }} />)}
                     </colgroup>
@@ -345,7 +345,7 @@ const AnomaliesPanel: React.FC<AnomaliesPanelProps> = ({ organizationId }) => {
                 columns={OUTLIER_COLUMNS} tableColumns={outlierTableColumns} cols={outlierCols}
                 loading={loading}
             >
-                <table ref={outlierCols.tableRef} className="text-left border-collapse" style={{ tableLayout: 'fixed', width: outlierTableWidth }}>
+                <table ref={outlierCols.tableRef} data-fixas={1} className={`text-left ${outlierCols.transborda ? 'tabela-fixa' : 'border-collapse'}`} style={{ tableLayout: 'fixed', width: outlierTableWidth }}>
                     <colgroup>
                         {outlierVisible.map(key => <col key={key} data-col-key={key} style={{ width: `${outlierCols.getWidth(key)}px` }} />)}
                     </colgroup>

@@ -386,9 +386,11 @@ export const DocumentsTable: React.FC<DocumentsTableProps> = ({
   return (
     <div className="bg-white overflow-hidden">
       <div className="overflow-x-auto">
+        {/* Tablet (§6.13.1/§15.1): transbordando, a caixa (se houver) + a 1ª coluna ficam presas. */}
         <table
           ref={cols?.tableRef}
-          className={cols ? 'text-left border-collapse' : 'w-full text-left border-collapse'}
+          data-fixas={selectable ? 2 : 1}
+          className={cols ? `text-left ${cols.transborda ? 'tabela-fixa' : 'border-collapse'}` : 'w-full text-left border-collapse'}
           style={cols ? { tableLayout: 'fixed', width: tableWidth, minWidth: '100%' } : undefined}
         >
           {cols && (

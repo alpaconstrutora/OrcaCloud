@@ -1473,7 +1473,7 @@ const BoletoManager: React.FC<BoletoManagerProps> = ({
                     horizontal (§15). Sem bg/border/rounded/shadow própria: já está
                     dentro do card acoplado toolbar+conteúdo (ver abertura acima). */
                 <div ref={scrollContainerRef} className="overflow-auto max-h-[70vh]">
-                    <table ref={cols.tableRef} className="text-left border-collapse" style={{ tableLayout: 'fixed', width: tableTotalWidth, minWidth: '100%' }}>
+                    <table ref={cols.tableRef} data-fixas={2} className={`text-left ${cols.transborda ? 'tabela-fixa' : 'border-collapse'}`} style={{ tableLayout: 'fixed', width: tableTotalWidth, minWidth: '100%' }}>
                         <colgroup>
                             {/* checkbox */}
                             <col style={{ width: '40px' }} />

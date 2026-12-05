@@ -1969,7 +1969,7 @@ const SalesModule: React.FC<SalesModuleProps> = ({ organizationId }) => {
                         </div>
                     ) : (
                         <div className="overflow-auto max-h-[70vh]">
-                            <table ref={analysisCols.tableRef} className="text-left border-collapse" style={{ tableLayout: 'fixed', width: analysisTableTotalWidth, minWidth: '100%' }}>
+                            <table ref={analysisCols.tableRef} data-fixas={1} className={`text-left ${analysisCols.transborda ? 'tabela-fixa' : 'border-collapse'}`} style={{ tableLayout: 'fixed', width: analysisTableTotalWidth, minWidth: '100%' }}>
                                 <caption className="sr-only">Análise de vendas por empreendimento — escolha um empreendimento para recortar a aba</caption>
                                 <colgroup>
                                     {analysisVisibleColumns.map(c => (
@@ -2109,7 +2109,7 @@ const SalesModule: React.FC<SalesModuleProps> = ({ organizationId }) => {
                         </div>
                     ) : (
                         <div className="overflow-auto max-h-[70vh]">
-                            <table ref={clientTypeCols.tableRef} className="text-left border-collapse" style={{ tableLayout: 'fixed', width: clientTypeTableTotalWidth, minWidth: '100%' }}>
+                            <table ref={clientTypeCols.tableRef} data-fixas={1} className={`text-left ${clientTypeCols.transborda ? 'tabela-fixa' : 'border-collapse'}`} style={{ tableLayout: 'fixed', width: clientTypeTableTotalWidth, minWidth: '100%' }}>
                                 <caption className="sr-only">Vendas por tipo de cliente</caption>
                                 <colgroup>
                                     {clientTypeVisibleColumns.map(c => (
@@ -2371,7 +2371,7 @@ const SalesModule: React.FC<SalesModuleProps> = ({ organizationId }) => {
                                     + inventoryResize.getWidth('actions');
                                 return (
                                 <div className="overflow-x-auto">
-                                    <table ref={inventoryResize.tableRef} className="text-left border-collapse" style={{ tableLayout: 'fixed', width: inventoryTableTotalWidth, minWidth: '100%' }}>
+                                    <table ref={inventoryResize.tableRef} data-fixas={2} className={`text-left ${inventoryResize.transborda ? 'tabela-fixa' : 'border-collapse'}`} style={{ tableLayout: 'fixed', width: inventoryTableTotalWidth, minWidth: '100%' }}>
                                         <colgroup>
                                             {/* checkbox */}
                                             <col style={{ width: '40px' }} />
@@ -2815,7 +2815,7 @@ const SalesModule: React.FC<SalesModuleProps> = ({ organizationId }) => {
                             /* Sem moldura própria — o card acoplado acima já a supre (§5.2). */
                             <>
                                 <div className="overflow-x-auto">
-                                <table ref={dealsResize.tableRef} className="text-left border-collapse" style={{ tableLayout: 'fixed', width: dealsTableTotalWidth, minWidth: '100%' }}>
+                                <table ref={dealsResize.tableRef} data-fixas={1} className={`text-left ${dealsResize.transborda ? 'tabela-fixa' : 'border-collapse'}`} style={{ tableLayout: 'fixed', width: dealsTableTotalWidth, minWidth: '100%' }}>
                                     <colgroup>
                                         {dealsOrdered.map(key => (
                                             <col key={key} data-col-key={key} style={{ width: `${dealsResize.getWidth(key)}px` }} />

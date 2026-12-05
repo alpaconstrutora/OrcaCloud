@@ -328,7 +328,8 @@ export default function ConciliatedTab({
                     <div className="overflow-auto max-h-[70vh]">
                         <table
                             ref={cols.tableRef}
-                            className="text-left border-collapse"
+                            data-fixas={1}
+                            className={`text-left ${cols.transborda ? 'tabela-fixa' : 'border-collapse'}`}
                             style={{ tableLayout: 'fixed', width: larguraTotal, minWidth: '100%' }}
                         >
                             <colgroup>

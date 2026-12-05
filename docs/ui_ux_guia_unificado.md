@@ -1741,9 +1741,9 @@ aparecia.
 
 ### 6.13.1 Coluna de identificação fixa à esquerda — quando a tabela é mais larga que a tela
 
-> ℹ️ **No `StandardTable` é automática desde 04/12/2026 (§15.1, item 4):** sem a prop `colunaFixa`,
-> a 1ª coluna de dado fica fixa só quando a tabela transborda a área. A receita abaixo é a que o
-> componente aplica — e a que tabela escrita à mão deve copiar.
+> ℹ️ **Automática desde 04/12/2026 (§15.1, item 4):** no `StandardTable` (sem a prop `colunaFixa`) e
+> nas tabelas escritas à mão (classe `tabela-fixa` + `data-fixas`), a 1ª coluna fica fixa só quando
+> a tabela transborda a área. A receita abaixo é a que as duas aplicam — não reescreva à mão.
 
 **Criado em 2026-11-14 (Engenharia › Orçamentos, `ProjectList.tsx`; crítica `/impeccable critique`
 20/40).** A tabela tinha 1777px numa área de 1122px: quem rolava até Status/Bloqueio/Ações perdia o
@@ -2449,10 +2449,24 @@ tela, 17 ações invisíveis em Minhas tarefas. Cada regra abaixo veio de um des
    de tabela: mesma receita (`pointer-coarse:`), ou troque pelo componente (§9.2).
    `hover: none` (`sem-mouse:`) decide o que APARECE; `pointer: coarse` (`pointer-coarse:`) decide o
    TAMANHO — há aparelho com mouse impreciso e sem hover, e vice-versa.
-4. **Tabela larga fixa a 1ª coluna sozinha.** O `StandardTable` sem a prop `colunaFixa` mede a área
-   de rolagem: tabela mais larga que a área → 1ª coluna de dado fixa (receita do §6.13.1); cabe →
-   nada muda. `colunaFixa` / `colunaFixa={false}` forçam. Tabela à mão (ex. `ProjectList` em Obras)
-   não ganha isso — siga o §6.13.1 quando a tocar. Teste: `StandardTableColunaFixaAuto.test.tsx`.
+4. **Tabela larga fixa a 1ª coluna sozinha.** `useResizableColumns` mede se a tabela transborda a
+   área que a rola (`cols.transborda`); cabe → nada muda.
+   - `StandardTable`: automático (sem a prop `colunaFixa`); `colunaFixa` / `colunaFixa={false}` forçam.
+     Teste: `StandardTableColunaFixaAuto.test.tsx`.
+   - **Tabela escrita à mão** (publicação 3, 104 tabelas em 79 arquivos): troque `border-collapse` pela classe do
+     `index.css` e diga quantas células da esquerda ficam presas —
+     ```tsx
+     <table ref={cols.tableRef} data-fixas={2}
+       className={`text-left ${cols.transborda ? 'tabela-fixa' : 'border-collapse'}`}>
+     ```
+     `data-fixas={1}` = só a 1ª coluna; `{2}` = caixa de seleção (40 px) + identificação; até `{4}`
+     (Tarefas: alça + seleção + concluir + nome), com o deslocamento de cada uma em
+     `--fixa-esq-2/3/4` no `style` da tabela. A classe cuida do resto (bordas por célula, fundo
+     opaco, sombra da última fixa, cabeçalho acima da alça de redimensionar); célula com `colspan`
+     (linha de grupo, detalhe) não fixa. Catraca: `__tests__/tabelaFixaManual.test.tsx` reprova
+     tabela nova com `cols.tableRef` + `border-collapse` sem a troca.
+   - Na célula fixa, o tom da linha (selecionada, vencida) não aparece — o fundo é branco opaco,
+     senão o que rola por baixo vaza; o tom segue nas demais células.
 
 ---
 

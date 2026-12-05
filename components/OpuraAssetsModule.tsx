@@ -2025,7 +2025,7 @@ export const OpuraAssetsModule: React.FC<OpuraAssetsModuleProps> = ({
                       const orderedVisibleKeys = assetTableColumns.orderedVisibleColumns.filter(k => k !== 'actions');
                       return (
                         <div className="overflow-x-auto">
-                          <table ref={assetCols.tableRef} className="text-left border-collapse" style={{ tableLayout: 'fixed', width: tableWidth, minWidth: '100%' }}>
+                          <table ref={assetCols.tableRef} data-fixas={1} className={`text-left ${assetCols.transborda ? 'tabela-fixa' : 'border-collapse'}`} style={{ tableLayout: 'fixed', width: tableWidth, minWidth: '100%' }}>
                             <colgroup>
                               {orderedVisibleKeys.map(key => (
                                 <col key={key} data-col-key={key} style={{ width: `${assetCols.getWidth(key)}px` }} />
@@ -2227,7 +2227,7 @@ export const OpuraAssetsModule: React.FC<OpuraAssetsModuleProps> = ({
                   // Sem moldura própria: o card acoplado acima já é a moldura (§5.2)
                   <>
                     <div className="overflow-x-auto">
-                      <table ref={reservationCols.tableRef} className="text-left border-collapse" style={{ tableLayout: 'fixed', width: tableWidth, minWidth: '100%' }}>
+                      <table ref={reservationCols.tableRef} data-fixas={1} className={`text-left ${reservationCols.transborda ? 'tabela-fixa' : 'border-collapse'}`} style={{ tableLayout: 'fixed', width: tableWidth, minWidth: '100%' }}>
                         <colgroup>
                           {orderedVisibleKeys.map(key => (
                             <col key={key} data-col-key={key} style={{ width: `${reservationCols.getWidth(key)}px` }} />
@@ -2437,7 +2437,7 @@ export const OpuraAssetsModule: React.FC<OpuraAssetsModuleProps> = ({
                   return (
                     <>
                       <div className="overflow-x-auto">
-                        <table ref={maintenanceCols.tableRef} className="text-left border-collapse" style={{ tableLayout: 'fixed', width: tableWidth, minWidth: '100%' }}>
+                        <table ref={maintenanceCols.tableRef} data-fixas={1} className={`text-left ${maintenanceCols.transborda ? 'tabela-fixa' : 'border-collapse'}`} style={{ tableLayout: 'fixed', width: tableWidth, minWidth: '100%' }}>
                           <colgroup>
                             {orderedVisibleKeys.map(key => (
                               <col key={key} data-col-key={key} style={{ width: `${maintenanceCols.getWidth(key)}px` }} />
@@ -2627,7 +2627,7 @@ export const OpuraAssetsModule: React.FC<OpuraAssetsModuleProps> = ({
                     return (
                       <>
                         <div className="overflow-x-auto">
-                          <table ref={rateioCols.tableRef} className="text-left border-collapse" style={{ tableLayout: 'fixed', width: tableWidth }}>
+                          <table ref={rateioCols.tableRef} data-fixas={1} className={`text-left ${rateioCols.transborda ? 'tabela-fixa' : 'border-collapse'}`} style={{ tableLayout: 'fixed', width: tableWidth }}>
                             <colgroup>
                               {orderedVisibleKeys.map(key => (
                                 <col key={key} data-col-key={key} style={{ width: `${rateioCols.getWidth(key)}px` }} />

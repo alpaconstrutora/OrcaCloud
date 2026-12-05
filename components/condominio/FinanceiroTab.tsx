@@ -430,7 +430,8 @@ const TabelaLancamentos: React.FC<{
         <div className="overflow-auto max-h-[70vh]">
             <table
                 ref={cols.tableRef}
-                className="text-left border-collapse"
+                data-fixas={1}
+                className={`text-left ${cols.transborda ? 'tabela-fixa' : 'border-collapse'}`}
                 style={{ tableLayout: 'fixed', width: larguraTotal, minWidth: '100%' }}
             >
                 <colgroup>
@@ -1540,7 +1541,8 @@ const FinanceiroTab: React.FC<Props> = ({ empreendimento, onAbrirRateio }) => {
                     <div className="overflow-auto max-h-[70vh]">
                         <table
                                 ref={colsRateios.tableRef}
-                                className="text-left border-collapse"
+                                data-fixas={1}
+                                className={`text-left ${colsRateios.transborda ? 'tabela-fixa' : 'border-collapse'}`}
                                 style={{ tableLayout: 'fixed', width: larguraTabela(colsRateios, ['number', 'competencia', 'tipo', 'criterio', 'status', 'sindico', 'despesas', 'rateado', 'diferenca', 'cobranca', 'actions'], vRateios), minWidth: '100%' }}
                             >
                             <colgroup>

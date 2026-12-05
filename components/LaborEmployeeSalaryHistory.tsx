@@ -444,7 +444,7 @@ const LaborEmployeeSalaryHistory: React.FC<LaborEmployeeSalaryHistoryProps> = ({
                     </div>
                 ) : (
                     <div className="overflow-x-auto">
-                        <table ref={cols.tableRef} className="text-left border-collapse"
+                        <table ref={cols.tableRef} data-fixas={1} className={`text-left ${cols.transborda ? 'tabela-fixa' : 'border-collapse'}`}
                             style={{ tableLayout: 'fixed', width: tableTotalWidth, minWidth: '100%' }}>
                             <colgroup>
                                 {tableColumns.orderedVisibleColumns.map(key => (

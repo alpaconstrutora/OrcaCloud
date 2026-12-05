@@ -1227,7 +1227,7 @@ export default function ContasPagarManager({ organizations }: Props) {
                             /* §6.5 — lista pode crescer (todas as contas em aberto, multi-org):
                                container rola em altura própria e o thead fica fixo no topo. */
                             <div className="overflow-auto max-h-[70vh]">
-                            <table ref={cols.tableRef} className="text-sm text-left border-collapse" style={{ tableLayout: 'fixed', width: tableTotalWidth, minWidth: '100%' }}>
+                            <table ref={cols.tableRef} data-fixas={2} className={`text-sm text-left ${cols.transborda ? 'tabela-fixa' : 'border-collapse'}`} style={{ tableLayout: 'fixed', width: tableTotalWidth, minWidth: '100%' }}>
                                 <colgroup>
                                     {/* checkbox */}
                                     <col style={{ width: '40px' }} />

@@ -94,8 +94,35 @@ Detalhado depois da medição da publicação 1 (as larguras mudam com o menu em
 - [x] Publicação 1 — publicada (#943, `1b4e25e`; a 1ª CI do main caiu num teste instável — `TelaDeAssinatura`, 9/9 local — e passou na reexecução)
 - [x] Publicação 2 — itens 5 a 7: código, testes e guia na frente `tablet-toque`
 - [x] Publicação 2 — medição contra o build local (abaixo)
-- [ ] Publicação 2 — publicada
-- [ ] Publicação 3 — coluna fixa nas tabelas escritas à mão (item 6, resto)
+- [x] Publicação 2 — publicada (#945, `9890444`)
+- [x] Publicação 3 — coluna fixa nas tabelas escritas à mão: código, testes e guia na frente `tablet-tabelas`
+- [x] Publicação 3 — medição final: Vendas (caixa + imóvel), Dívidas (contrato) e Documentos (caixa + nome) presos ao rolar
+- [ ] Publicação 3 — publicada
+
+### O que a publicação 3 fez (frente `tablet-tabelas`)
+
+- `useResizableColumns` mede `transborda` (área que rola mais estreita que a tabela; `ResizeObserver`
+  na área e na tabela, que aparece depois do carregamento). O `StandardTable` passou a usar essa
+  medição — o hook próprio dele saiu. `useTabelaTransborda` exportado para tabela sem
+  redimensionamento (Dívidas).
+- `index.css`: classe `tabela-fixa` + `data-fixas` (1–4) com a receita do §6.13.1 — bordas por
+  célula, fundo opaco, sombra da última fixa, cabeçalho acima da alça. Célula com `colspan` não fixa.
+- **104 tabelas em 79 arquivos** marcadas (script + revisão): caixa de seleção + identificação em 18;
+  Tarefas com alça + seleção + concluir + nome; Mapa Regulatório com "Aplicável" + zona.
+  De fora: Obras (decisão de 14/11), `ProjectList`/`StandardTable` (receita própria).
+- Decisão minha: célula fixa com fundo branco opaco perde o tom da linha (selecionada/vencida) só
+  nela — o mesmo que o `StandardTable` já fazia.
+- Catraca `__tests__/tabelaFixaManual.test.tsx`: tabela com `cols.tableRef` + `border-collapse` sem a
+  troca reprova (achou 18 que o 1º script não pegou: `ref` em linha separada).
+
+### Medição da publicação 3 (build local, 21 telas × 768/1024)
+
+- Coluna fixa conferida ROLANDO cada tabela até o fim: colada à esquerda e por cima do conteúdo em
+  Tarefas (4 células), Contas a Pagar/Receber, Pedidos, Empreendimentos, Orçamentos, Planejamento,
+  Cotações, Contratos, Boletos, Imovib, Cadastros, Vendas.
+- Achados da própria medição, corrigidos: Vendas (Imóveis) fixava só a caixa — cabeçalho da caixa é
+  vazio, o script contou 1 —; Documentos (`DocumentsTable`, `ref` em linha separada) e Dívidas
+  (tabela sem redimensionamento) não tinham a troca.
 
 ### Medição da publicação 2 (build local, 04/12/2026, 21 telas × 768/1024, `hover: none` e `pointer: coarse` emulados)
 

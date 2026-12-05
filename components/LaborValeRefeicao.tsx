@@ -433,7 +433,7 @@ const AbaRegras: React.FC<{ orgId: string | null; projects: { id: string; name: 
                     </div>
                 ) : (
                     <div className="overflow-auto max-h-[70vh]">
-                        <table ref={cols.tableRef} className="text-sm text-left border-collapse" style={{ tableLayout: 'fixed', width: tableTotalWidth, minWidth: '100%' }}>
+                        <table ref={cols.tableRef} data-fixas={1} className={`text-sm text-left ${cols.transborda ? 'tabela-fixa' : 'border-collapse'}`} style={{ tableLayout: 'fixed', width: tableTotalWidth, minWidth: '100%' }}>
                             <colgroup>
                                 {tableColumns.orderedVisibleColumns
                                     .filter(key => key !== 'actions')
@@ -791,7 +791,7 @@ const AbaCalendario: React.FC<{ orgId: string | null; organizations: { id: strin
                     </div>
                 ) : (
                     <div className="overflow-auto max-h-[70vh]">
-                        <table ref={cols.tableRef} className="text-sm text-left border-collapse" style={{ tableLayout: 'fixed', width: tableTotalWidth, minWidth: '100%' }}>
+                        <table ref={cols.tableRef} data-fixas={1} className={`text-sm text-left ${cols.transborda ? 'tabela-fixa' : 'border-collapse'}`} style={{ tableLayout: 'fixed', width: tableTotalWidth, minWidth: '100%' }}>
                             <colgroup>
                                 {tableColumns.orderedVisibleColumns
                                     .filter(key => key !== 'actions')
@@ -1221,7 +1221,7 @@ const AbaCalculo: React.FC<{ orgId: string | null; employees: Employee[]; projec
                     </div>
                 ) : (
                     <div className="overflow-auto max-h-[70vh]">
-                        <table ref={cols.tableRef} className="text-sm text-left border-collapse" style={{ tableLayout: 'fixed', width: tableTotalWidth, minWidth: '100%' }}>
+                        <table ref={cols.tableRef} data-fixas={2} className={`text-sm text-left ${cols.transborda ? 'tabela-fixa' : 'border-collapse'}`} style={{ tableLayout: 'fixed', width: tableTotalWidth, minWidth: '100%' }}>
                             <colgroup>
                                 {/* checkbox — largura fixa, fora do redimensionamento */}
                                 <col style={{ width: '40px' }} />
@@ -1575,7 +1575,7 @@ const AbaAprovados: React.FC<{ orgId: string | null }> = ({ orgId }) => {
                     </div>
                 ) : (
                     <div className="overflow-auto max-h-[70vh]">
-                        <table ref={cols.tableRef} className="text-sm text-left border-collapse" style={{ tableLayout: 'fixed', width: tableTotalWidth, minWidth: '100%' }}>
+                        <table ref={cols.tableRef} data-fixas={1} className={`text-sm text-left ${cols.transborda ? 'tabela-fixa' : 'border-collapse'}`} style={{ tableLayout: 'fixed', width: tableTotalWidth, minWidth: '100%' }}>
                             <colgroup>
                                 {tableColumns.orderedVisibleColumns.map(key => (
                                     <col key={key} data-col-key={key} style={{ width: `${cols.getWidth(key)}px` }} />
@@ -1788,7 +1788,7 @@ const AbaHistorico: React.FC<{ orgId: string | null }> = ({ orgId }) => {
                     </div>
                 ) : (
                     <div className="overflow-auto max-h-[70vh]">
-                        <table ref={cols.tableRef} className="text-sm text-left border-collapse" style={{ tableLayout: 'fixed', width: tableTotalWidth, minWidth: '100%' }}>
+                        <table ref={cols.tableRef} data-fixas={1} className={`text-sm text-left ${cols.transborda ? 'tabela-fixa' : 'border-collapse'}`} style={{ tableLayout: 'fixed', width: tableTotalWidth, minWidth: '100%' }}>
                             <colgroup>
                                 {tableColumns.orderedVisibleColumns.map(key => (
                                     <col key={key} data-col-key={key} style={{ width: `${cols.getWidth(key)}px` }} />

@@ -856,17 +856,17 @@ const CASES: Record<string, { walls: Wall[]; spaces: number; hash: string }> = {
   grid3: {
     walls: grid(3),
     spaces: 9,
-    hash: 'd34dac6dfd97e46da40d5f312341e1c13ab0e49563ab40e2920a6005cc2340b9',
+    hash: '5de3eec363632cf9b8f6d2517204fd32c120ab747c540a48ea7ed227fd68fcfa',
   },
   grid7: {
     walls: grid(7),
     spaces: 49,
-    hash: '8f72279b596b3d057c0aee57236a63ecbc4db21da3c1ab7c9163c51d49565dbf',
+    hash: '89e0dc99d834a5bc406d539e31401c81f09f01631653dbd167d1332dbc13ba90',
   },
   grid12: {
     walls: grid(12),
     spaces: 144,
-    hash: 'd855bec3dd5f7747feb38bbbb4ef48171f263dec8b168e8273bbf7e2a4851042',
+    hash: 'aea28518c098a1d242b0de83a8f35bc7814077e990c009aa5b6d7ededfb1dedb',
   },
 
   // Três anéis encaixados sem se tocarem: exercita contenção entre componentes
@@ -874,7 +874,7 @@ const CASES: Record<string, { walls: Wall[]; spaces: number; hash: string }> = {
   ilhaAninhada: {
     walls: [...grid(1, 24000), ...grid(1, 12000, 6000, 6000), ...grid(1, 4000, 10000, 10000)],
     spaces: 3,
-    hash: 'c176acdb47a63f2171a188c2ad0d54f16c0245f0f8b19260d04e453ef45f2767',
+    hash: '05a4497c5d2f43be8c9b1a365f9a9289a3e211036ee6f4a0d5582549b91747c8',
   },
 
   // 14 retas oblíquas em posição geral. O deslocamento quadrático na ponta superior
@@ -884,7 +884,7 @@ const CASES: Record<string, { walls: Wall[]; spaces: number; hash: string }> = {
   obliquos: {
     walls: Array.from({ length: 14 }, (_, i) => line(i * 700, 0, 9000 - i * i * 40, 9000)),
     spaces: 78,
-    hash: '8a7ab929e636ed55a2212645c30c850c29a665c5dc72425947e80938c7746d0d',
+    hash: 'ac2afa012987f6d97fbc558ebd7b52cc10094eeb8c15ccf933f0579f9e452ab7',
   },
 
   // Verticais a 0 / 4000 / 4003 / 8000 / 8004 mm: pares dentro e fora da tolerância
@@ -895,7 +895,7 @@ const CASES: Record<string, { walls: Wall[]; spaces: number; hash: string }> = {
       ...[0, 3000, 6000].map((y) => line(0, y, 8004, y)),
     ],
     spaces: 4,
-    hash: '912fcd9e25a7946f06e35791a12cd5b8b8e097ff0a9ba66f1af78bc0ab330dd9',
+    hash: '285f238a2fd8d607eb30c56fd8f71f6c3a3a4f7628bb0abc09aa521ad95dcf75',
   },
 };
 

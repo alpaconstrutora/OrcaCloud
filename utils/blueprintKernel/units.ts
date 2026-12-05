@@ -765,7 +765,18 @@
  * pela string. Provado antes do bump: com a string em 0.109.0, goldens, marcos e os 495 testes de kernel/esquadria
  * passaram.
  */
-export const KERNEL_VERSION = 'blueprint-kernel-ts-0.110.0';
+/**
+ * ─── 0.110.0 → 0.111.0 (05/12/2026) — O GUARDA-CORPO FECHA AMBIENTE ──────────────
+ *
+ * Pedido do usuário: "verifique por que onde existe guarda corpo o ambiente não esta sendo criado"; decisão:
+ * fechar ambiente (plano `docs/planos/2026-12-05-guarda-corpo-fecha-ambiente.md`). O GUARDA_CORPO (não o
+ * corrimão) preso nas DUAS pontas — numa parede (até a face + 50 mm; a ponta ganha ponte até o eixo) ou noutro
+ * guarda-corpo preso — entra no arranjo planar (`trechosDoGuardaCorpo`): a varanda em U vira ambiente, com piso.
+ * Mudar guarda-corpo passa a recalcular ambientes (`tocouPlanta`). Forma do payload igual; muda o DERIVADO
+ * (`spaces`) só onde um guarda-corpo preso nas duas pontas fecha uma face nova — o preso numa ponta só não
+ * entra (não põe vértice no contorno). Goldens e marcos de casa/prédio passaram com a string em 0.110.0.
+ */
+export const KERNEL_VERSION = 'blueprint-kernel-ts-0.111.0';
 
 /**
  * Tolerância de junção/snap em milímetros.

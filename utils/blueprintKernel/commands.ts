@@ -6147,7 +6147,8 @@ function tocouPlanta(model: BlueprintModel, next: BlueprintModel, diff: Diff, co
   const ids = new Set([...diff.created, ...diff.updated, ...diff.deleted]);
   if (ids.size === 0) return false;
   for (const m of [next, model]) {
-    for (const lista of [m.walls, m.boundaries, m.structures, m.labels ?? [], m.levels] as { id: ObjectId }[][]) for (const x of lista) if (ids.has(x.id)) return true;
+    // O guarda-corpo fecha ambiente desde 0.111.0 (05/12/2026) — ver `trechosDoGuardaCorpo` em `arrangement`.
+    for (const lista of [m.walls, m.boundaries, m.structures, m.labels ?? [], m.levels, m.guardaCorpos ?? []] as { id: ObjectId }[][]) for (const x of lista) if (ids.has(x.id)) return true;
   }
   return false;
 }

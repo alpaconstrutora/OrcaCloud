@@ -8,6 +8,7 @@ import {
   camadaTemNomeDePorta,
   camadasDeParedePeloNome,
   HIPOTESES_ESQUADRIAS_PADRAO,
+  juntarTrechosParalelos,
   camposDaCorrerImportada,
   paredesDasCamadas,
   paredesDeEixos,
@@ -358,7 +359,8 @@ export default function PainelImportarDxf({ model, levelIdAtivo, onImportar, onF
   };
   const paredes = esquadrias.paredes.filter(dentroDaRegiao);
   // GUARDA-CORPO E MURO (02/12/2026): pela linha da camada, no mesmo lote e com a mesma região.
-  const guardaCorpos = preparado && !pelaOpura ? trechosDasCamadas(preparado.segmentos, camadasDoPapel('GUARDA_CORPO'), mmPorUnidade, FAIXA_DO_GUARDA_CORPO).filter(dentroDaRegiao) : [];
+  // As 3–4 linhas do MESMO guarda-corpo viram um só (05/12/2026: o tipo v3 dava 27 trechos para 12).
+  const guardaCorpos = preparado && !pelaOpura ? juntarTrechosParalelos(trechosDasCamadas(preparado.segmentos, camadasDoPapel('GUARDA_CORPO'), mmPorUnidade, FAIXA_DO_GUARDA_CORPO), FAIXA_DO_GUARDA_CORPO.espessuraMaxMm).filter(dentroDaRegiao) : [];
   const muros = preparado && !pelaOpura ? trechosDasCamadas(preparado.segmentos, camadasDoPapel('MURO'), mmPorUnidade, FAIXA_DO_MURO).filter(dentroDaRegiao) : [];
   const outrosElementos = guardaCorpos.length + muros.length;
   const foraDaRegiao = esquadrias.paredes.length - paredes.length;

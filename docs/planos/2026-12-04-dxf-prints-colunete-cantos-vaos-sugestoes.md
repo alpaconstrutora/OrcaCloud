@@ -110,7 +110,18 @@ rótulos da tela são a ordem dos comandos da importação.
   `planta.exibir.sugerirVaos`, preferência do USUÁRIO como as outras de exibição — não por planta; ligada por padrão);
   desligada some o tracejado e a lista, as bolinhas ficam; rótulo "Sugestão N · X m" no desenho e na lista (o número
   ficou: é o que liga a linha da lista ao tracejado — decisão minha).
-- [ ] 7 (régua: v3 entrou com PC17, J67, J15, VL29/recuos, as de 95 cm e o lado da folha; falta só fechar)
+- [x] 7. Régua (`dxfPlantasReais`): tipo v3 entra (PC17 700 e lado da folha, J67/J61 ligadas, J15 1500, VL29 e
+  os recuos sem nada, nenhuma espessura > 220, as duas de 95 cm); tipo: porta de 700 entre tampa e colunete fica
+  (o toco 500 × 150 ao lado da vertical não é bloco); prefeitura: o pilar 250 × 300 não é engolido pelo vão; a
+  asserção de 02/12 "J75 é vão" virou "nada" (decisão b). Comparador antes × depois (origin/main), 5 plantas:
+  - tipo/v2/v3: correr 1775→1700 (= símbolo P13 entre as tampas), PC17 750→700 (+ a cópia no v2/v3), janelas
+    1365/1230/950/1501 → 1200/1200/900/1500 (= símbolo entre as tampas), recuos 2101/2501 saem, +4 vãos de 950;
+  - prefeitura: 3 recuos (2500/2100/2101, janelas J8 dos dois lados) saem; janelas 1365/1230 → 1200; +1 vão de
+    1700 (bloco de cruzamento 350 × 150 tirado: buraco sem nada); +45 vãos livres na face (sem porta desenhada);
+    1 ponta nova real (toco de 7,5 cm aparado pelo rabicho);
+  - empresa: a "parede de 275" de 2,5 m (dois montantes 75 × 275 emendados) some, o vão de 2400 fica na parede
+    de 5 cm no mesmo lugar; +2 vãos livres (1100 e 671).
+  - Contador `resumo.pontasSoltas` segue acumulado (as passadas extras só descontam o que fecham).
 
 ## Verificação
 

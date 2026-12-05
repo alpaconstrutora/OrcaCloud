@@ -210,6 +210,7 @@ const ClientPortalTokenGate: React.FC<{ token: string; onLogout?: () => void }> 
 import PublicOrderView from './components/PublicOrderView';
 import PublicProposalView from './components/PublicProposalView';
 import { tokenDoEspelhoPublico } from './services/espelhoPublicoService';
+import { tokenDaLanding } from './utils/landingDaOportunidade';
 import { PublicEspecificacoesView } from './components/PublicEspecificacoesView';
 import { clientPortalService } from './services/clientPortalService';
 import { brokerPortalService } from './services/brokerPortalService';
@@ -388,6 +389,7 @@ import AppRouter from './components/AppRouter';
 import { ErrorBoundary } from './components/ErrorBoundary';
 // Espelho público do comprador (E2, docs/planos/2026-12-02-espelho-publico-do-comprador.md): link do corretor, sem login.
 const EspelhoPublico = React.lazy(() => import('./components/espelhoPublico/EspelhoPublico'));
+const LandingPublica = React.lazy(() => import('./components/landing/LandingPublica'));
 const PublicPlantChecker = React.lazy(() => import('./components/public/PublicPlantChecker').then(m => ({ default: m.PublicPlantChecker })));
 const PublicCertificadoChecker = React.lazy(() => import('./components/public/PublicCertificadoChecker').then(m => ({ default: m.PublicCertificadoChecker })));
 const PublicDocumentoChecker = React.lazy(() => import('./components/public/PublicDocumentoChecker').then(m => ({ default: m.PublicDocumentoChecker })));
@@ -718,6 +720,8 @@ const App: React.FC = () => {
   }, []);
 
   const espelhoPublicoToken = React.useMemo(() => tokenDoEspelhoPublico(window.location.pathname), []);
+  // Landing da oportunidade (docs/planos/2026-12-04-oportunidade-landing-design.md): link pessoal, sem login.
+  const landingToken = React.useMemo(() => tokenDaLanding(window.location.pathname), []);
 
   const officesShareProjectId = React.useMemo(() => {
     const match = window.location.pathname.match(/^\/especificacoes-cliente\/([0-9a-f-]{36})$/i);
@@ -862,6 +866,11 @@ const App: React.FC = () => {
   if (espelhoPublicoToken) return (
     <React.Suspense fallback={<div className="min-h-screen bg-gray-50 flex items-center justify-center"><Loader2 className="w-6 h-6 animate-spin text-gray-400" /></div>}>
       <EspelhoPublico token={espelhoPublicoToken} />
+    </React.Suspense>
+  );
+  if (landingToken) return (
+    <React.Suspense fallback={<div className="min-h-screen bg-[#0e0d0b] flex items-center justify-center"><Loader2 className="w-6 h-6 animate-spin text-[#c8a96a]" /></div>}>
+      <LandingPublica token={landingToken} />
     </React.Suspense>
   );
   if (officesShareProjectId) return <PublicEspecificacoesView projetoId={officesShareProjectId} />;

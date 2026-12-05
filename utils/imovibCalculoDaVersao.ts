@@ -129,7 +129,10 @@ export interface ReguaDoIndicador { tom: TomDaRegua; texto: string }
  * VPL e TIR contra a taxa mínima; margem contra a faixa usual de 15% a 25%; payback "mês X de Y".
  * `meses` = duração do fluxo (meses da curva de caixa). Usada no portal (Viabilidade) e no Resumo do Imovib.
  */
-export function reguaDosIndicadores(ind: IndicadoresDoPainel, meses: number): { vpl: ReguaDoIndicador; tir: ReguaDoIndicador; margem: ReguaDoIndicador; payback: string } {
+/** Só os campos que a régua lê (a landing recebe só estes). */
+export type IndicadoresDaRegua = Pick<IndicadoresDoPainel, 'tma' | 'vpl' | 'tirAnual' | 'semExposicao' | 'margemLiquidaPct' | 'payback'>;
+
+export function reguaDosIndicadores(ind: IndicadoresDaRegua, meses: number): { vpl: ReguaDoIndicador; tir: ReguaDoIndicador; margem: ReguaDoIndicador; payback: string } {
     const taxa = `${num(ind.tma)}% a.a.`;
     const vpl: ReguaDoIndicador = ind.vpl >= 0
         ? { tom: 'bom', texto: `quanto rende acima da taxa mínima de ${taxa}, em valor de hoje` }

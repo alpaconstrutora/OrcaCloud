@@ -21,7 +21,9 @@ const CampoDaCapa: React.FC<{
     onChange: (midias: MidiaDaCapa[]) => void;
     /** Imagens do empreendimento do estudo (decorado, plantas, vistas). */
     fotos: FotoDaVitrine[];
-}> = ({ organizationId, midias, onChange, fotos }) => {
+    /** Arquivo ainda usado em outro campo do formulário (vistas da apresentação, E2): sai da capa, mas fica no bucket. */
+    emUso?: (url: string) => boolean;
+}> = ({ organizationId, midias, onChange, fotos, emUso }) => {
     const [enviando, setEnviando] = React.useState(false);
     const [erro, setErro] = React.useState<string | null>(null);
     const enviadasNestaEdicao = React.useRef(new Map<string, string>());
@@ -33,7 +35,7 @@ const CampoDaCapa: React.FC<{
         const path = enviadasNestaEdicao.current.get(url);
         if (path) {
             enviadasNestaEdicao.current.delete(url);
-            investorPortalService.apagarCapaEnviada(path).catch(err => console.warn('Mídia da capa não apagada', err));
+            if (!emUso?.(url)) investorPortalService.apagarCapaEnviada(path).catch(err => console.warn('Mídia da capa não apagada', err));
         }
         onChange(midias.filter((_, i) => i !== k));
     };

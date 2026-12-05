@@ -16,6 +16,8 @@ import { useConfirmOuNulo } from '../ui/confirm';
 import { avisoDeRetornoAbaixoDaTaxa } from '../../utils/oportunidadeNumerosDaVersao';
 import MoneyCentsInput from '../ui/MoneyCentsInput';
 import CampoDaCapa from './CampoDaCapa';
+import CampoDasVistas from './CampoDasVistas';
+import { motivoDasVistas, vistasDaLanding, type LandingDaOportunidadeConfig, type VistaDaLanding } from '../../utils/landingDaOportunidade';
 import { lerMidiasDaCapa, primeiraImagem, tipoPelaUrl, type MidiaDaCapa } from '../../utils/capaDaOportunidade';
 
 interface Props {
@@ -64,6 +66,21 @@ const OpportunityForm: React.FC<Props> = ({ initial, organizationId, onSave, onC
     const set = <K extends keyof typeof form>(k: K, v: (typeof form)[K]) =>
         setForm(prev => ({ ...prev, [k]: v }));
 
+    // Frases da landing (`/apresentacao/<token>`), uma por linha. O resto de `landing` (vistas, E2) é preservado.
+    const [frases, setFrases] = React.useState(() => (initial?.landing?.frases ?? []).join('\n'));
+    // E2 (docs/planos/2026-12-04-oportunidade-landing-e2-plano.md): as vistas da seção "Escolha a vista", com os pontos
+    // de lazer. Editam-se só aqui (§18.1).
+    const [vistas, setVistas] = React.useState<VistaDaLanding[]>(() => vistasDaLanding(initial ?? {}));
+    const motivoDoSalvarVistas = motivoDasVistas(vistas);
+    const landingParaSalvar = (): LandingDaOportunidadeConfig | null => {
+        const lista = frases.split('\n').map(f => f.trim()).filter(Boolean);
+        const { frases: _antigas, vistas: _vistasAntigas, ...resto } = initial?.landing ?? {};
+        const landing: LandingDaOportunidadeConfig = { ...resto };
+        if (lista.length) landing.frases = lista;
+        if (vistas.length) landing.vistas = vistas.map(v => ({ ...v, nome: v.nome.trim(), video_url: v.video_url || null }));
+        return Object.keys(landing).length ? landing : null;
+    };
+
     // Plano docs/planos/2026-11-15-imovib-investidor-relatorio-e-dashboard.md, Fase 2: com estudo do
     // Imovib, o investidor vê uma VERSÃO congelada; publicar sem ela o banco recusa.
     const [versoes, setVersoes] = React.useState<ImovibStudyVersion[] | null>(null);
@@ -105,6 +122,14 @@ const OpportunityForm: React.FC<Props> = ({ initial, organizationId, onSave, onC
         const url = initial?.thumbnail_url?.trim();
         return url ? [{ url, tipo: tipoPelaUrl(url), segundos: null }] : [];
     });
+    // Imagens que as vistas podem usar: as do empreendimento e as da capa (o Garden tem os renders do lazer na capa).
+    const imagensDasVistas = React.useMemo(() => {
+        const lista: { url: string; legenda: string | null }[] = (lido?.fotos ?? []).map(f => ({ url: f.url, legenda: f.legenda ?? null }));
+        capa.filter(m => m.tipo === 'IMAGEM').forEach((m, i) => {
+            if (!lista.some(x => x.url === m.url)) lista.push({ url: m.url, legenda: `Imagem da capa ${i + 1}` });
+        });
+        return lista;
+    }, [lido, capa]);
     React.useEffect(() => {
         if (!form.imovib_study_id) { setLido(null); return; }
         let vivo = true;
@@ -129,10 +154,10 @@ const OpportunityForm: React.FC<Props> = ({ initial, organizationId, onSave, onC
 
     const handleSubmit = (e: React.FormEvent) => {
         e.preventDefault();
-        if (!form.title.trim()) return;
+        if (!form.title.trim() || motivoDoSalvarVistas) return;
         // Distâncias e equipe saíram em 29/11/2026 (decisão do usuário: "Excluir isto. Sem necessidade").
         // A 1ª imagem da lista vai em thumbnail_url: as listas e miniaturas mostram a capa num <img>.
-        onSave({ ...form, capa_midias: capa.length ? capa : null, thumbnail_url: primeiraImagem(capa) ?? '' });
+        onSave({ ...form, landing: landingParaSalvar(), capa_midias: capa.length ? capa : null, thumbnail_url: primeiraImagem(capa) ?? '' });
     };
 
     return (
@@ -188,6 +213,18 @@ const OpportunityForm: React.FC<Props> = ({ initial, organizationId, onSave, onC
                                     className="w-full px-4 h-9 border border-gray-300 rounded-[6px] text-sm focus:outline-none focus:ring-2 focus:ring-blue-500/30 focus:border-blue-400 bg-white enabled:hover:border-gray-400"
                                 />
                             </div>
+                            <div>
+                                <label htmlFor="oportunidade-frases" className="block text-xs font-semibold text-slate-500 mb-1.5">Frases da apresentação</label>
+                                <textarea
+                                    id="oportunidade-frases"
+                                    rows={3}
+                                    value={frases}
+                                    onChange={e => setFrases(e.target.value)}
+                                    placeholder={'Uma por linha. Ex:\nIdealizamos o morar no Cambuí.'}
+                                    className="w-full px-4 py-2 border border-gray-300 rounded-[6px] text-sm focus:outline-none focus:ring-2 focus:ring-blue-500/30 focus:border-blue-400 bg-white enabled:hover:border-gray-400"
+                                />
+                                <p className="mt-1 text-xs text-slate-500">Aparecem uma a uma na apresentação (link pessoal). Sem frases, vale o subtítulo.</p>
+                            </div>
                             <div className="grid grid-cols-2 gap-4">
                                 <div>
                                     <label className="block text-xs font-semibold text-slate-500 mb-1.5">Status</label>
@@ -211,7 +248,15 @@ const OpportunityForm: React.FC<Props> = ({ initial, organizationId, onSave, onC
                                     </select>
                                 </div>
                             </div>
-                            <CampoDaCapa organizationId={organizationId} midias={capa} onChange={setCapa} fotos={lido?.fotos ?? []} />
+                            <CampoDaCapa organizationId={organizationId} midias={capa} onChange={setCapa} fotos={lido?.fotos ?? []}
+                                emUso={url => vistas.some(v => v.imagem_url === url || v.video_url === url)} />
+                            <CampoDasVistas
+                                organizationId={organizationId}
+                                empreendimentoId={lido?.local?.empreendimento_id ?? null}
+                                vistas={vistas}
+                                onChange={setVistas}
+                                imagens={imagensDasVistas}
+                            />
                         </div>
                     </section>
 
@@ -376,9 +421,12 @@ const OpportunityForm: React.FC<Props> = ({ initial, organizationId, onSave, onC
                         </span>
                     </section>
                     {/* ── Ações ─────────────────────────────────────────── */}
+                    {motivoDoSalvarVistas && <p className="text-xs text-amber-700">{motivoDoSalvarVistas}</p>}
                     <div className="flex gap-3 pt-2">
                         <Button
                             type="submit"
+                            disabled={!!motivoDoSalvarVistas}
+                            title={motivoDoSalvarVistas ?? undefined}
                             className="flex-1 rounded-2xl transition-colors shadow-lg shadow-blue-600/20"
                         >
                             {initial?.id ? 'Salvar alterações' : 'Criar oportunidade'}

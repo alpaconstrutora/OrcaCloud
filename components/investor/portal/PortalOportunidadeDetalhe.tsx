@@ -15,7 +15,7 @@
  * - Documentos: DataRoomPanel — pelo token, só leitura; o gestor escolhe o que entra (isAdmin).
  */
 import React from 'react';
-import { ArrowLeft, Pencil, Users } from 'lucide-react';
+import { ArrowLeft, ExternalLink, Link2, Pencil, Play, Users } from 'lucide-react';
 import { investorPortalService, type InvestorOpportunity } from '../../../services/investorPortalService';
 import { investorPortalTokenService } from '../../../services/investorPortalTokenService';
 import { imovibService } from '../../../services/imovibService';
@@ -32,7 +32,12 @@ import ListasDaVersao from './ListasDaVersao';
 import PortalAcompanhamento from './PortalAcompanhamento';
 import ApresentacaoDaOportunidade, { type ObraAoVivo } from '../ApresentacaoDaOportunidade';
 import { naVitrine } from '../../../utils/oportunidadeNumerosDaVersao';
-import { PortalCard, PortalTabs, PortalLoading, GhostButton } from '../../portal/PortalKit';
+import { PortalCard, PortalTabs, PortalLoading, GhostButton, SoftButton } from '../../portal/PortalKit';
+import LinksDaLandingSheet from '../LinksDaLandingSheet';
+// A apresentação (landing) só carrega quando o investidor abre: o portal não paga o peso dela.
+const LandingNoPortal = React.lazy(() => import('../../landing/LandingNoPortal'));
+import { landingService } from '../../../services/landingDaOportunidadeService';
+import { urlDaLanding } from '../../../utils/landingDaOportunidade';
 
 export type AbaDoDetalhe = 'apresentacao' | 'acompanhamento' | 'viabilidade' | 'documentos';
 
@@ -85,6 +90,7 @@ function fonteDaOportunidade(opportunity: InvestorOpportunity, portalToken?: str
 const PortalOportunidadeDetalhe: React.FC<Props> = ({ opportunity, portalToken, gestor, aba, onAba, onVoltar, onSimularAporte }) => {
     const comEstudo = !!opportunity.imovib_study_id;
     const ehGestor = !portalToken && !!gestor;
+    const [apresentacao, setApresentacao] = React.useState(false);
     const fonte = React.useMemo(() => fonteDaOportunidade(opportunity, portalToken),
         // eslint-disable-next-line react-hooks/exhaustive-deps
         [opportunity.id, opportunity.imovib_version_id, portalToken]);
@@ -137,13 +143,23 @@ const PortalOportunidadeDetalhe: React.FC<Props> = ({ opportunity, portalToken, 
                 <ArrowLeft className="w-4 h-4" /> Oportunidades
             </GhostButton>
             {ehGestor && <FaixaDoGestor opportunity={opportunity} vp={vp} gestor={gestor!} />}
+            {apresentacao && portalToken && opportunity.id && (
+                <React.Suspense fallback={<div className="fixed inset-0 z-50 bg-[#0e0d0b]" />}>
+                    <LandingNoPortal portalToken={portalToken} opportunityId={opportunity.id} onVoltar={() => setApresentacao(false)} />
+                </React.Suspense>
+            )}
             <PortalCard className="overflow-hidden">
                 <div className="flex flex-wrap items-start justify-between gap-x-4 gap-y-3 px-5 pt-4 pb-3">
                     <div className="min-w-0">
                         <h3 className="text-lg font-semibold text-[#1F2430] tracking-tight [text-wrap:balance]">{nomeParaOInvestidor(opportunity)}</h3>
                         {vp && <p className="text-[13px] text-[#5F6573] mt-0.5">{linhaDaVersao(vp.versao, 'investidor')}</p>}
                     </div>
-                    {vp && <BotaoDoRelatorio versaoPublicada={vp} accent="portal" />}
+                    <div className="flex flex-wrap items-start gap-2">
+                        {portalToken && !gestor && opportunity.id && (
+                            <SoftButton onClick={() => setApresentacao(true)}><Play className="w-4 h-4" /> Ver apresentação</SoftButton>
+                        )}
+                        {vp && <BotaoDoRelatorio versaoPublicada={vp} accent="portal" />}
+                    </div>
                 </div>
                 <PortalTabs tabs={abas} active={aba} onChange={id => onAba(id as AbaDoDetalhe)} />
                 {/* key: trocar de aba entra o conteúdo novo (portal-troca, index.css). */}
@@ -184,9 +200,14 @@ const PortalOportunidadeDetalhe: React.FC<Props> = ({ opportunity, portalToken, 
  * Só no app, acima da tela que o investidor vê: o que é do gestor. Item 5.1 do plano 2026-11-21 (o estudo de hoje
  * já não bate com a versão publicada — o investidor nunca recebe o estudo vivo), os interesses e Editar.
  */
+/** Nome do link que o gestor usa para ver a própria apresentação (fica na lista de links, como os outros). */
+const PREVIA_DO_GESTOR = 'Prévia do gestor';
+
 const FaixaDoGestor: React.FC<{ opportunity: InvestorOpportunity; vp: VersaoPublicada | null; gestor: DoGestor }> = ({ opportunity, vp, gestor }) => {
     const [diferencas, setDiferencas] = React.useState<DiferencaDaVersao[]>([]);
     const [interesses, setInteresses] = React.useState<number | null>(null);
+    const [links, setLinks] = React.useState(false);
+    const [erroDaPrevia, setErroDaPrevia] = React.useState<string | null>(null);
 
     React.useEffect(() => {
         const ind = vp?.calculo?.indicadores;
@@ -211,6 +232,24 @@ const FaixaDoGestor: React.FC<{ opportunity: InvestorOpportunity; vp: VersaoPubl
         return () => { vivo = false; };
     }, [opportunity.id, opportunity.organization_id]);
 
+    // A prévia abre pelo link "Prévia do gestor" (criado na 1ª vez): o link de um investidor contaria as aberturas do
+    // gestor como se fossem dele. A aba abre antes da espera (bloqueador de pop-up) e recebe o endereço depois.
+    const motivoDaPrevia = opportunity.is_published ? null : 'Publique a oportunidade: em rascunho a apresentação mostra "captação encerrada".';
+    const verApresentacao = async () => {
+        if (!opportunity.id || motivoDaPrevia) return;
+        setErroDaPrevia(null);
+        const aba = window.open('about:blank', '_blank');
+        try {
+            const todos = await landingService.listarLinks(opportunity.id);
+            const previa = todos.find(l => l.nome === PREVIA_DO_GESTOR && l.ativo && new Date(l.expira_em).getTime() > Date.now())
+                ?? await landingService.criarLink(opportunity.id, { nome: PREVIA_DO_GESTOR, telefone: null });
+            if (aba) { aba.opener = null; aba.location.href = urlDaLanding(previa.token); }
+        } catch (e) {
+            aba?.close();
+            setErroDaPrevia(`Não foi possível abrir a apresentação: ${(e as Error).message}`);
+        }
+    };
+
     return (
         <div role="region" aria-label="Só para o gestor" className="rounded-[10px] bg-slate-50 border border-slate-200 px-4 py-3 space-y-2">
             <div className="flex flex-wrap items-center justify-between gap-3">
@@ -218,7 +257,17 @@ const FaixaDoGestor: React.FC<{ opportunity: InvestorOpportunity; vp: VersaoPubl
                     {opportunity.is_published ? 'Publicada' : 'Rascunho (o investidor ainda não vê)'} · abaixo, a tela como o investidor a vê.
                     {' '}Due diligence, riscos e comitê ficam no estudo de viabilidade.
                 </p>
-                <div className="flex items-center gap-2">
+                <div className="flex flex-wrap items-center gap-2">
+                    <span className="inline-flex" title={motivoDaPrevia ?? undefined}>
+                        <button type="button" onClick={() => void verApresentacao()} disabled={!!motivoDaPrevia} title={motivoDaPrevia ?? undefined}
+                            className="flex items-center gap-1.5 h-9 px-3.5 text-[13px] font-medium text-slate-700 bg-white border border-slate-200 rounded-[6px] hover:bg-slate-100 disabled:opacity-50 disabled:cursor-not-allowed">
+                            <ExternalLink className="w-[15px] h-[15px]" /> Ver apresentação
+                        </button>
+                    </span>
+                    <button type="button" onClick={() => setLinks(true)}
+                        className="flex items-center gap-1.5 h-9 px-3.5 text-[13px] font-medium text-slate-700 bg-white border border-slate-200 rounded-[6px] hover:bg-slate-100">
+                        <Link2 className="w-[15px] h-[15px]" /> Links da apresentação
+                    </button>
                     <button type="button" onClick={gestor.onVerInteresses}
                         className="flex items-center gap-1.5 h-9 px-3.5 text-[13px] font-medium text-slate-700 bg-white border border-slate-200 rounded-[6px] hover:bg-slate-100">
                         <Users className="w-[15px] h-[15px]" /> Interesses{interesses != null ? ` (${interesses})` : ''}
@@ -233,6 +282,10 @@ const FaixaDoGestor: React.FC<{ opportunity: InvestorOpportunity; vp: VersaoPubl
                 <p role="status" className="text-sm text-amber-800">
                     O estudo mudou depois da versão que o investidor vê: {textoDasDiferencas(diferencas)}. Congele uma versão nova e escolha-a em Editar para atualizar a tela do investidor.
                 </p>
+            )}
+            {erroDaPrevia && <p role="alert" className="text-sm text-red-700">{erroDaPrevia}</p>}
+            {links && opportunity.id && (
+                <LinksDaLandingSheet open={links} onClose={() => setLinks(false)} opportunityId={opportunity.id} tituloDaOportunidade={nomeParaOInvestidor(opportunity)} />
             )}
         </div>
     );

@@ -8,6 +8,7 @@ import { storageService } from './storageService';
 import { validateImageFile } from '../lib/mimeValidation';
 import { sanitizeFileName } from '../utils/storageUtils';
 import type { MidiaDaCapa, TipoDaMidia } from '../utils/capaDaOportunidade';
+import type { LandingDaOportunidadeConfig } from '../utils/landingDaOportunidade';
 
 export type ReportCategory =
     | 'relatorio' | 'contrato' | 'spe' | 'matricula' | 'licenca'
@@ -108,6 +109,8 @@ export interface InvestorOpportunity {
     imovib_version_id?: string | null;
     /** SPE que recebe o dinheiro da captação (Fase 4): chamado e integralizado vêm dos sócios dela. */
     spe_entity_id?: string | null;
+    /** Textos da landing da oportunidade (`/apresentacao/<token>`): as frases de impacto. */
+    landing?: LandingDaOportunidadeConfig | null;
     created_at?: string;
     // ── Só leitura (nunca vão num insert/update) ──
     /** `snapshot.calculo.investidor.indicadores` da versão escolhida (null sem versão). */
@@ -192,6 +195,9 @@ export interface OpportunityInterest {
     investor_id?: string | null;
     valor_pretendido?: number | null;
     created_at?: string;
+    /** Veio pelo link da apresentação (`/apresentacao/<token>`); `link_da_landing` é só leitura (embed). */
+    landing_link_id?: string | null;
+    link_da_landing?: { nome: string } | null;
 }
 
 const REPORT_COLS = 'id, organization_id, investor_id, project_id, name, type, category, url, report_date, created_at';
@@ -199,7 +205,7 @@ const REPORT_COLS = 'id, organization_id, investor_id, project_id, name, type, c
 const OPP_COLS = [
     'id', 'organization_id', 'title', 'subtitle', 'open_date', 'link',
     'status', 'opportunity_type', 'thumbnail_url', 'capa_midias', 'ticket_min', 'contato_whatsapp', 'captacao_ate', 'is_published',
-    'imovib_study_id', 'imovib_version_id', 'spe_entity_id',
+    'imovib_study_id', 'imovib_version_id', 'spe_entity_id', 'landing',
     'created_at',
     // Só leitura: números da versão escolhida (indicadores congelados + resultados do momento).
     'versao_publicada:imovib_study_versions!imovib_version_id(indicadores:snapshot->calculo->investidor->indicadores, results, fontes:snapshot->funding_sources, curva:snapshot->calculo->investidor->graficos->curvaS)',
@@ -316,7 +322,7 @@ export function validarVideoDaCapa(arquivo: File): string | null {
 const caminhoDaCapa = (organizationId: string, nome: string) =>
     `${organizationId}/oportunidades/capas/${crypto.randomUUID()}-${sanitizeFileName(nome).slice(0, 60)}`;
 
-const INTEREST_COLS = 'id, organization_id, opportunity_id, investor_id, valor_pretendido, contact_name, contact_email, contact_phone, role, message, stage, created_at';
+const INTEREST_COLS = 'id, organization_id, opportunity_id, investor_id, valor_pretendido, contact_name, contact_email, contact_phone, role, message, stage, created_at, landing_link_id, link_da_landing:oportunidade_landing_links(nome)';
 
 
 export const investorPortalService = {
@@ -452,7 +458,8 @@ export const investorPortalService = {
             .select(INTEREST_COLS)
             .single();
         if (error) throw error;
-        const saved = data as OpportunityInterest;
+        // `link_da_landing` é embed muitos-para-um: o PostgREST devolve objeto (o tipo inferido diz array).
+        const saved = data as unknown as OpportunityInterest;
 
         /* A notificação por e-mail NÃO é mais disparada daqui. Quem dispara é a
            trigger `trg_notify_opportunity_interest` no INSERT em
@@ -523,7 +530,7 @@ export const investorPortalService = {
 
         const { data, error } = await query;
         if (error) throw error;
-        return (data ?? []) as OpportunityInterest[];
+        return (data ?? []) as unknown as OpportunityInterest[];
     },
 
     /** "Tornar sócio" (Fase 4): o interesse passa a apontar para o investidor que virou sócio da SPE. */

@@ -1,4 +1,4 @@
-import type { InvestorOpportunity } from '../services/investorPortalService';
+import type { LocalDaOportunidade } from '../services/investorPortalService';
 
 /**
  * Nome da oportunidade que o investidor lê (item 25 do plano docs/planos/2026-11-28-portal-investidor-captacao.md).
@@ -9,7 +9,7 @@ import type { InvestorOpportunity } from '../services/investorPortalService';
  * ("011 - Garden Cambuhy" → "Garden Cambuhy"). Sem empreendimento ligado, o título da oportunidade.
  * Só nas telas do investidor (e no "Ver" do gestor, que é a mesma tela); a gestão em Oportunidades segue o título.
  */
-export function nomeParaOInvestidor(o: Pick<InvestorOpportunity, 'title' | 'local'>): string {
+export function nomeParaOInvestidor(o: { title: string; local?: Pick<LocalDaOportunidade, 'empreendimento_nome' | 'empreendimento_codigo'> | null }): string {
     const nome = o.local?.empreendimento_nome?.trim();
     if (!nome) return o.title;
     const codigo = o.local?.empreendimento_codigo?.trim();

@@ -17,6 +17,7 @@ vi.mock('../../services/investorPortalService', async (orig) => ({
     investorPortalService: { lidoDoEstudo: svc.lidoDoEstudo, enviarCapa: svc.enviarCapa, apagarCapaEnviada: svc.apagarCapaEnviada },
 }));
 vi.mock('../../services/storageService', () => ({ storageService: {} }));
+vi.mock('../../services/empreendimentoService', () => ({ empreendimentoService: { listCommonAreas: () => Promise.resolve([]) } }));
 vi.mock('../../services/speService', () => ({ speService: { list: () => Promise.resolve([]) } }));
 vi.mock('../../lib/supabase', () => ({ supabase: { from: vi.fn(), rpc: vi.fn() } }));
 
@@ -76,7 +77,8 @@ describe('capa com várias mídias em Editar Oportunidade', () => {
         const user = userEvent.setup();
         const onSave = abrir({ capa_midias: [{ url: 'https://x/fachada.jpg', tipo: 'IMAGEM', segundos: null }, { url: 'https://x/piscina.jpg', tipo: 'IMAGEM', segundos: null }] });
         await screen.findByText('A capa troca sozinha, na ordem abaixo, pelo tempo de cada mídia.');
-        const fachada = screen.getByLabelText('Tempo na tela de Fachada, em segundos') as HTMLInputElement;
+        // O nome "Fachada" vem da leitura do estudo (assíncrona): esperar por ele, não só pela lista.
+        const fachada = (await screen.findByLabelText('Tempo na tela de Fachada, em segundos')) as HTMLInputElement;
         await user.type(fachada, '15');
         expect(fachada.value).toBe('15');
         await user.clear(fachada);
@@ -125,5 +127,44 @@ describe('capa com várias mídias em Editar Oportunidade', () => {
         await user.upload(campoDoArquivo(), new File(['x'], 'grande.mp4', { type: 'video/mp4' }));
         expect((await screen.findByRole('alert')).textContent).toBe('O vídeo passa de 50 MB.');
         expect(itens()).toEqual(['Fachada']);
+    });
+    it('E2: salvar preserva as frases e as outras chaves de landing, com as vistas na ordem', async () => {
+        const user = userEvent.setup();
+        const v1 = { id: 'v1', nome: 'Aérea', imagem_url: 'https://x/aerea.jpg', pontos: [{ area_id: 'p', x: 0.2, y: 0.3 }] };
+        const v2 = { id: 'v2', nome: 'Fachada', imagem_url: 'https://x/fachada2.jpg', pontos: [] };
+        const onSave = abrir({ landing: { frases: ['Idealizamos o morar.'], outra: 1, vistas: [v1, v2] } });
+        await user.click(await screen.findByRole('button', { name: 'Subir vista 2' }));
+        await user.click(salvar());
+        const landing = onSave.mock.calls[0][0].landing;
+        expect(landing.frases).toEqual(['Idealizamos o morar.']);
+        expect(landing.outra).toBe(1);
+        expect(landing.vistas.map((v: { id: string }) => v.id)).toEqual(['v2', 'v1']);
+        expect(landing.vistas[1]).toMatchObject({ nome: 'Aérea', imagem_url: 'https://x/aerea.jpg', pontos: [{ area_id: 'p', x: 0.2, y: 0.3 }] });
+    });
+
+    it('E2: vista sem imagem não deixa salvar e diz por quê; sem vistas, landing sem a chave', async () => {
+        const user = userEvent.setup();
+        const onSave = abrir({ landing: { frases: ['F'] } });
+        await user.click(await screen.findByRole('button', { name: 'Adicionar vista' }));
+        const botao = salvar() as HTMLButtonElement;
+        expect(botao.disabled).toBe(true);
+        expect(botao.title).toBe('Escolha a imagem da vista 1.');
+        expect(screen.getAllByText('Escolha a imagem da vista 1.').length).toBeGreaterThan(0);
+        await user.click(screen.getByRole('button', { name: 'Tirar vista 1' }));
+        expect((salvar() as HTMLButtonElement).disabled).toBe(false);
+        await user.click(salvar());
+        expect(onSave.mock.calls[0][0].landing).toEqual({ frases: ['F'] });
+    });
+    it('revisão final: tirar da capa a imagem enviada que uma vista usa não a apaga do bucket', async () => {
+        const user = userEvent.setup();
+        svc.enviarCapa.mockResolvedValue({ url: 'https://bucket/render.jpg', path: 'org/oportunidades/capas/render.jpg', tipo: 'IMAGEM' });
+        abrir();
+        await screen.findAllByRole('option', { name: 'Piscina' });
+        await user.upload(campoDoArquivo(), new File(['x'], 'render.jpg', { type: 'image/jpeg' }));
+        await waitFor(() => expect(itens()).toEqual(['Imagem enviada 1']));
+        await user.click(screen.getByRole('button', { name: 'Adicionar vista' }));
+        await user.selectOptions(screen.getByLabelText('Imagem da vista 1'), 'https://bucket/render.jpg');
+        await user.click(screen.getByRole('button', { name: 'Tirar Imagem enviada 1 da capa' }));
+        expect(svc.apagarCapaEnviada).not.toHaveBeenCalled();
     });
 });

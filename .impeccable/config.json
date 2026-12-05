@@ -56,6 +56,12 @@
         ],
         "createdAt": "2026-11-21T08:15:01.206Z",
         "reason": "Claude triage: L1119/L1123 are 0x0 CSS triangles (borderTop + transparent side) forming the Gantt summary-bar end caps, not a card side-tab border"
+      },
+      {
+        "rule": "design-system-font",
+        "value": "georgia",
+        "createdAt": "2026-12-04T21:20:15.954Z",
+        "reason": "plano aprovado 2026-12-04-oportunidade-landing-plano (Task 3) fixa serifa do sistema Georgia para a landing, mundo visual proprio fora do guia do app"
       }
     ]
   }

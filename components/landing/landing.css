@@ -1,0 +1,67 @@
+/*
+ * LANDING DA OPORTUNIDADE — a peça de venda (docs/planos/2026-12-04-oportunidade-landing-design.md).
+ * Linguagem própria, fora do guia do app: fundo escuro quente, marfim, dourado, serifa nos títulos.
+ * Um movimento autoral: a abertura aproxima devagar; as frases surgem com a rolagem. Nada se mexe com
+ * prefers-reduced-motion (o componente nem aplica as classes).
+ */
+.landing {
+    --landing-fundo: #0e0d0b;
+    --landing-fundo-2: #17150f;
+    --landing-texto: #f3eee4;
+    --landing-texto-2: #bfb6a5;
+    --landing-ouro: #c8a96a;
+    --landing-linha: rgba(200, 169, 106, 0.28);
+    background: var(--landing-fundo);
+    color: var(--landing-texto);
+    font-variant-numeric: lining-nums;
+    -webkit-font-smoothing: antialiased;
+}
+.landing ::selection { background: var(--landing-ouro); color: var(--landing-fundo); }
+.landing :focus-visible { outline: 2px solid var(--landing-ouro); outline-offset: 3px; border-radius: 2px; }
+.landing .landing-serifa { font-family: Georgia, 'Times New Roman', serif; letter-spacing: -0.01em; text-wrap: balance; }
+.landing .landing-numero { font-variant-numeric: tabular-nums lining-nums; }
+
+/* Aproximação lenta da mídia da abertura (16 s, uma vez, para no fim). */
+@keyframes landing-aproxima {
+    from { transform: scale(1); }
+    to { transform: scale(1.08); }
+}
+.landing .landing-aproxima {
+    animation: landing-aproxima 16s cubic-bezier(0.16, 1, 0.3, 1) both;
+    transform-origin: 50% 60%;
+    will-change: transform;
+}
+
+/* Frase que entra quando chega à tela: sai do desfoque e sobe pouco. */
+.landing .landing-frase {
+    transition: opacity 1.1s cubic-bezier(0.16, 1, 0.3, 1), transform 1.1s cubic-bezier(0.16, 1, 0.3, 1), filter 1.1s cubic-bezier(0.16, 1, 0.3, 1);
+}
+.landing .landing-frase[data-visivel='false'] { opacity: 0; transform: translateY(18px); filter: blur(6px); }
+
+/* E2 — Escolha a vista: a vista que entra aproxima devagar; a que sai se funde por cima; o ponto de lazer pulsa. */
+@keyframes landing-vista-aproxima {
+    from { transform: scale(1); }
+    to { transform: scale(1.04); }
+}
+.landing .landing-vista-aproxima {
+    animation: landing-vista-aproxima 20s cubic-bezier(0.16, 1, 0.3, 1) both;
+    transform-origin: 50% 50%;
+}
+@keyframes landing-vista-sai {
+    from { opacity: 1; }
+    to { opacity: 0; }
+}
+.landing .landing-vista-sai { animation: landing-vista-sai 0.9s cubic-bezier(0.16, 1, 0.3, 1) both; }
+@keyframes landing-ponto-pulso {
+    from { transform: scale(1); opacity: 0.6; }
+    to { transform: scale(3); opacity: 0; }
+}
+.landing .landing-ponto-pulso { animation: landing-ponto-pulso 2.4s cubic-bezier(0.16, 1, 0.3, 1) infinite; }
+
+@media (prefers-reduced-motion: reduce) {
+    .landing .landing-aproxima,
+    .landing .landing-vista-aproxima,
+    .landing .landing-vista-sai,
+    .landing .landing-ponto-pulso { animation: none; }
+    .landing .landing-frase { transition: none; }
+}

@@ -1,9 +1,11 @@
 import React from 'react';
-import { ArrowDown, ArrowUp, MapPin, Plus, Trash2, X } from 'lucide-react';
+import { ArrowDown, ArrowUp, Building2, MapPin, Plus, Trash2, X } from 'lucide-react';
 import ImageDropzone from '../ui/ImageDropzone';
 import { investorPortalService } from '../../services/investorPortalService';
 import { empreendimentoService } from '../../services/empreendimentoService';
 import type { PontoDeLazer, VistaDaLanding } from '../../utils/landingDaOportunidade';
+import type { UnidadeDoEditor } from '../../utils/landingFachada';
+import MarcarFachada from './MarcarFachada';
 
 type Area = { id: string; nome: string };
 
@@ -106,6 +108,11 @@ const CampoDasVistas: React.FC<{
     const [areas, setAreas] = React.useState<Area[] | null>(null);
     const [erroDasAreas, setErroDasAreas] = React.useState<string | null>(null);
     const [marcando, setMarcando] = React.useState<string | null>(null);
+    // E3: torres e unidades do empreendimento, para a fachada.
+    const [torres, setTorres] = React.useState<{ id: string; nome: string }[] | null>(null);
+    const [unidades, setUnidades] = React.useState<(UnidadeDoEditor & { tower_id: string })[]>([]);
+    const [erroDasTorres, setErroDasTorres] = React.useState<string | null>(null);
+    const [marcandoFachada, setMarcandoFachada] = React.useState<string | null>(null);
     const [enviando, setEnviando] = React.useState<ReadonlySet<string>>(() => new Set());
     const [erro, setErro] = React.useState<string | null>(null);
     const enviadas = React.useRef(new Map<string, string>());
@@ -118,6 +125,22 @@ const CampoDasVistas: React.FC<{
         empreendimentoService.listCommonAreas(empreendimentoId)
             .then(lista => { if (vivo) setAreas(lista.filter(a => a.category === 'LAZER').map(a => ({ id: a.id, nome: a.name }))); })
             .catch(err => { if (vivo) { console.error('Erro ao ler as áreas de lazer', err); setErroDasAreas('Não foi possível ler as áreas de lazer do empreendimento.'); } });
+        return () => { vivo = false; };
+    }, [empreendimentoId]);
+
+    React.useEffect(() => {
+        setTorres(null);
+        setUnidades([]);
+        setErroDasTorres(null);
+        if (!empreendimentoId) return;
+        let vivo = true;
+        Promise.all([empreendimentoService.listTowers(empreendimentoId), empreendimentoService.listAllUnitsForEmpreendimento(empreendimentoId)])
+            .then(([ts, us]) => {
+                if (!vivo) return;
+                setTorres(ts.map(t => ({ id: t.id, nome: t.name })));
+                setUnidades(us.map(u => ({ id: u.id, name: u.name, floor: u.floor ?? null, sort_order: u.sort_order ?? null, tower_id: u.tower_id })));
+            })
+            .catch(err => { if (vivo) { console.error('Erro ao ler as torres', err); setErroDasTorres('Não foi possível ler as torres do empreendimento.'); } });
         return () => { vivo = false; };
     }, [empreendimentoId]);
 
@@ -150,6 +173,7 @@ const CampoDasVistas: React.FC<{
         soltar(v.imagem_url);
         soltar(v.video_url);
         if (marcando === v.id) setMarcando(null);
+        if (marcandoFachada === v.id) setMarcandoFachada(null);
         gravar(atual.current.filter(x => x.id !== v.id));
     };
     const mover = (k: number, passo: -1 | 1) => {
@@ -187,6 +211,16 @@ const CampoDasVistas: React.FC<{
         return null;
     };
 
+    /** Por que ainda não dá para marcar a fachada nesta vista. null = dá. */
+    const motivoDaFachada = (v: VistaDaLanding): string | null => {
+        if (!v.imagem_url) return 'Escolha a imagem da vista primeiro.';
+        if (!empreendimentoId) return 'Ligue um empreendimento ao estudo para marcar a fachada.';
+        if (erroDasTorres) return erroDasTorres;
+        if (torres == null) return 'Carregando as torres…';
+        if (torres.length === 0) return 'Cadastre as torres em Empreendimento › Torres e Unidades.';
+        return null;
+    };
+
     return (
         <div>
             <p className="block text-xs font-semibold text-slate-500 mb-1">Vistas da apresentação</p>
@@ -199,6 +233,8 @@ const CampoDasVistas: React.FC<{
                     {vistas.map((v, k) => {
                         const n = k + 1;
                         const motivo = motivoDeMarcar(v);
+                        const motivoFachada = motivoDaFachada(v);
+                        const nFachadas = (v.fachadas ?? []).length;
                         const naLista = imagens.some(i => i.url === v.imagem_url);
                         return (
                             <li key={v.id} className="rounded-[10px] border border-slate-200 p-3">
@@ -265,9 +301,19 @@ const CampoDasVistas: React.FC<{
                                     </button>
                                     {v.pontos.length > 0 && <span className="text-xs text-slate-500">{v.pontos.length === 1 ? '1 ponto marcado' : `${v.pontos.length} pontos marcados`}</span>}
                                     {motivo && <span className="text-xs text-amber-700">{motivo}</span>}
+                                    <button type="button" onClick={() => setMarcandoFachada(marcandoFachada === v.id ? null : v.id)} disabled={!!motivoFachada}
+                                        aria-pressed={marcandoFachada === v.id} title={motivoFachada ?? undefined} className={botaoTexto}>
+                                        <Building2 className="w-4 h-4" aria-hidden="true" />
+                                        Marcar fachada
+                                    </button>
+                                    {nFachadas > 0 && <span className="text-xs text-slate-500">{nFachadas === 1 ? '1 fachada' : `${nFachadas} fachadas`}</span>}
+                                    {motivoFachada && motivoFachada !== motivo && <span className="text-xs text-amber-700">{motivoFachada}</span>}
                                 </div>
                                 {marcando === v.id && !motivo && areas && (
                                     <MarcarLazer vista={v} areas={areas} onPontos={pontos => mudar(v.id, { pontos })} />
+                                )}
+                                {marcandoFachada === v.id && !motivoFachada && torres && (
+                                    <MarcarFachada vista={v} torres={torres} unidades={unidades} onFachadas={fachadas => mudar(v.id, { fachadas })} />
                                 )}
                             </li>
                         );

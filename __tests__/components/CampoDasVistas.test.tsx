@@ -8,8 +8,10 @@ import React from 'react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
 
-const svc = vi.hoisted(() => ({ listCommonAreas: vi.fn(), enviarCapa: vi.fn(), apagarCapaEnviada: vi.fn() }));
-vi.mock('../../services/empreendimentoService', () => ({ empreendimentoService: { listCommonAreas: svc.listCommonAreas } }));
+const svc = vi.hoisted(() => ({ listCommonAreas: vi.fn(), listTowers: vi.fn(), listAllUnitsForEmpreendimento: vi.fn(), enviarCapa: vi.fn(), apagarCapaEnviada: vi.fn() }));
+vi.mock('../../services/empreendimentoService', () => ({ empreendimentoService: {
+    listCommonAreas: svc.listCommonAreas, listTowers: svc.listTowers, listAllUnitsForEmpreendimento: svc.listAllUnitsForEmpreendimento,
+} }));
 vi.mock('../../services/investorPortalService', () => ({ investorPortalService: { enviarCapa: svc.enviarCapa, apagarCapaEnviada: svc.apagarCapaEnviada } }));
 
 import CampoDasVistas from '../../components/investor/CampoDasVistas';
@@ -34,6 +36,8 @@ const comImagem: VistaDaLanding = { id: 'v1', nome: 'Aérea', imagem_url: 'https
 beforeEach(() => {
     Object.values(svc).forEach(f => f.mockReset());
     svc.listCommonAreas.mockResolvedValue(AREAS);
+    svc.listTowers.mockResolvedValue([{ id: 'tA', name: 'Torre A' }]);
+    svc.listAllUnitsForEmpreendimento.mockResolvedValue([{ id: 'u1', name: '101', floor: 1, sort_order: 0, tower_id: 'tA' }]);
     svc.apagarCapaEnviada.mockResolvedValue(undefined);
     atual = [];
 });
@@ -134,5 +138,29 @@ describe('CampoDasVistas', () => {
         terminar({ url: 'https://bucket/b.webp', path: 'org/b.webp', tipo: 'IMAGEM' });
         await waitFor(() => expect(svc.apagarCapaEnviada).toHaveBeenCalledWith('org/b.webp'));
         expect(atual.map(v => v.id)).toEqual(['v1']);
+    });
+
+    it('E3: sem empreendimento, "Marcar fachada" desligado com o motivo; sem torres, pede o cadastro', async () => {
+        render(<Montado inicial={[comImagem]} empreendimentoId={null} />);
+        const marcar = screen.getByRole('button', { name: 'Marcar fachada' }) as HTMLButtonElement;
+        expect(marcar.disabled).toBe(true);
+        expect(marcar.title).toBe('Ligue um empreendimento ao estudo para marcar a fachada.');
+        expect(screen.getByText('Ligue um empreendimento ao estudo para marcar a fachada.')).toBeTruthy();
+        cleanup();
+        svc.listTowers.mockResolvedValue([]);
+        render(<Montado inicial={[comImagem]} />);
+        expect(await screen.findByText('Cadastre as torres em Empreendimento › Torres e Unidades.')).toBeTruthy();
+        expect((screen.getByRole('button', { name: 'Marcar fachada' }) as HTMLButtonElement).disabled).toBe(true);
+    });
+
+    it('E3: "Marcar fachada" abre o editor da fachada e a fachada nova vai para a vista', async () => {
+        render(<Montado inicial={[comImagem]} />);
+        const marcar = screen.getByRole('button', { name: 'Marcar fachada' }) as HTMLButtonElement;
+        await waitFor(() => expect(marcar.disabled).toBe(false));
+        fireEvent.click(marcar);
+        fireEvent.click(screen.getByRole('button', { name: 'Adicionar fachada' }));
+        expect(atual[0].fachadas).toHaveLength(1);
+        expect(atual[0].fachadas[0]).toMatchObject({ tower_id: 'tA', andar_de: 1, andar_ate: 1, colunas: 1, celulas: [['u1']] });
+        expect(svc.listTowers).toHaveBeenCalledWith('emp1');
     });
 });

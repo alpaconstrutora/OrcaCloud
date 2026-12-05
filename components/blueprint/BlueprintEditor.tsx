@@ -361,8 +361,8 @@ import { nucleosDoNivel } from '../../utils/blueprintNucleoVertical';
 import PainelEsquadria from './PainelEsquadria';
 import PainelFolhas from './PainelFolhas';
 import { camposDoModeloDeCorrer, comandosComLadoDaFolha, comandosDoModeloDeCorrer, ladoDaFolhaNoModelo } from '../../utils/blueprintFolhas';
-import { rotuloDaSugestaoDeVao, vaosEntrePontas, type PontaSolta, type Vao } from '../../utils/blueprintVaosEntrePontas';
-import { comandosParaAplicarTipo } from '../../utils/blueprintAplicarTipoDeEsquadria';
+import { chaveDoVao, rotuloDaSugestaoDeVao, vaosEntrePontas, type PontaSolta, type Vao } from '../../utils/blueprintVaosEntrePontas';
+import { comandosParaAplicarTipoNoModelo } from '../../utils/blueprintAplicarTipoDeEsquadria';
 import PainelCameraSelecionada from './PainelCameraSelecionada';
 import { cameraNoMundo3d, topicoDaCamera } from '../../utils/blueprintCamera';
 import PainelBibliotecaComponentes from './PainelBibliotecaComponentes';
@@ -2503,8 +2503,11 @@ export default function BlueprintEditor({ study, branchId, onBack, onTrocarRamo,
    * medida — e a medida se repete: numa planta real havia quatro vãos de
    * 0,98 m. O número no desenho resolve o caso parado; acender resolve o caso
    * em movimento, que é o de quem está revisando a lista de cima a baixo.
+   *
+   * Guarda QUAL vão (as duas pontas), não o número da linha (05/12/2026): fechar o vão em destaque desmonta a
+   * linha sem `onMouseLeave`, e o número acendia a sugestão que passava a ocupar o lugar dela.
    */
-  const [vaoEmDestaque, setVaoEmDestaque] = useState<number | null>(null);
+  const [vaoEmDestaque, setVaoEmDestaque] = useState<string | null>(null);
   /**
    * Só vale para porta de correr: QUAL dos três modelos (03/12/2026, kernel 0.110.0) — de correr (duas
    * folhas no vão), de deslizar (a folha corre sobre a face) ou embutida (a folha entra num bolso).
@@ -6687,7 +6690,8 @@ export default function BlueprintEditor({ study, branchId, onBack, onTrocarRamo,
    * 90×210 quando o tipo diz 80×210 produziria uma P1 que não é P1.
    */
   function aplicarTipoDeEsquadria(abertura: Opening, tipo: TipoDeEsquadria) {
-    editor.runBatch(comandosParaAplicarTipo(abertura.id, tipo));
+    // E a folha recolhida da de deslizar/embutida vai para o lado que cabe, no mesmo lote (05/12/2026).
+    editor.runBatch(comandosParaAplicarTipoNoModelo(editor.model, abertura.id, tipo));
   }
 
   /**
@@ -6970,6 +6974,7 @@ export default function BlueprintEditor({ study, branchId, onBack, onTrocarRamo,
    * separar o importado do sugerido). Desligada: some o tracejado e a lista; as pontas soltas continuam.
    */
   const vaosSugeridos = useMemo(() => (sugerirVaos ? vaosCandidatos.vaos : []), [sugerirVaos, vaosCandidatos.vaos]);
+  const indiceEmDestaque = vaoEmDestaque === null ? -1 : vaosSugeridos.findIndex((v) => chaveDoVao(v) === vaoEmDestaque);
 
   /**
    * O beco sem saída, nomeado: pontas soltas contra um segmento PARALELO.
@@ -17851,7 +17856,7 @@ export default function BlueprintEditor({ study, branchId, onBack, onTrocarRamo,
                   // SELEÇÃO. Sem a segunda metade, clicar "Vão 3" selecionava as
                   // duas paredes e o vão entre elas — que é justamente o assunto da
                   // linha — continuava apagado no desenho.
-                  vaoEmDestaque={vaoEmDestaque ?? primeiroVaoDaSelecao}
+                  vaoEmDestaque={indiceEmDestaque >= 0 ? indiceEmDestaque : primeiroVaoDaSelecao}
                   pontasSoltas={vaosCandidatos.soltas}
                   pontaEmJuncao={pontaEmJuncao}
                   onEscolherPontaJuncao={(ponta) => {
@@ -18547,7 +18552,7 @@ export default function BlueprintEditor({ study, branchId, onBack, onTrocarRamo,
                   <ul className="mt-2 space-y-2">
                     {vaosSugeridos.map((v, i) => (
                       <li
-                        key={`${v.a.x},${v.a.y}-${v.b.x},${v.b.y}`}
+                        key={chaveDoVao(v)}
                         ref={(el) => {
                           if (el) linhasDeVao.current.set(i, el);
                           else linhasDeVao.current.delete(i);
@@ -18556,10 +18561,10 @@ export default function BlueprintEditor({ study, branchId, onBack, onTrocarRamo,
                         // linha. `onFocus`/`onBlur` junto porque a lista é
                         // percorrível por Tab — quem navega por teclado precisa
                         // do mesmo retorno que quem usa mouse.
-                        onMouseEnter={() => setVaoEmDestaque(i)}
-                        onMouseLeave={() => setVaoEmDestaque((atual) => (atual === i ? null : atual))}
-                        onFocus={() => setVaoEmDestaque(i)}
-                        onBlur={() => setVaoEmDestaque((atual) => (atual === i ? null : atual))}
+                        onMouseEnter={() => setVaoEmDestaque(chaveDoVao(v))}
+                        onMouseLeave={() => setVaoEmDestaque((atual) => (atual === chaveDoVao(v) ? null : atual))}
+                        onFocus={() => setVaoEmDestaque(chaveDoVao(v))}
+                        onBlur={() => setVaoEmDestaque((atual) => (atual === chaveDoVao(v) ? null : atual))}
                         // Três estados, e a ordem importa: o SELECIONADO é o mais
                         // forte porque persiste depois que o cursor sai da linha
                         // — é ele que responde "qual vão é este que acabei de
@@ -18567,7 +18572,7 @@ export default function BlueprintEditor({ study, branchId, onBack, onTrocarRamo,
                         className={`rounded-md border p-2 transition-colors ${
                           vaosDaSelecao.has(i)
                             ? 'border-amber-600 bg-amber-100 ring-1 ring-amber-500'
-                            : vaoEmDestaque === i
+                            : indiceEmDestaque === i
                               ? 'border-amber-500 bg-amber-50'
                               : 'border-amber-300 bg-white'
                         }`}

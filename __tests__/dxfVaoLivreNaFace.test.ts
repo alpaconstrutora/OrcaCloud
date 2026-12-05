@@ -40,6 +40,13 @@ describe('vão livre entre a ponta (com tampa) e a face da parede que passa', ()
     expect(vaos(ps)).toEqual([]);
   });
 
+  it('parede ALINHADA de outra espessura à frente também deixa vão livre (05/12, conferido na prefeitura)', () => {
+    // A linha de parede que muda de 20 para 15 cm com o buraco da porta no meio: na prefeitura (sem porta
+    // desenhada) são 3 vãos de 900 e 2 de 1260. Restringir à perpendicular os apagava.
+    const ps = importar([pd(0, 200, 0, -3000, 200), pd(0, 1050, 0, 3000, 150)], [sg(-75, 1050, 75, 1050, 'Parede 15cm')]);
+    expect(vaos(ps)).toEqual([['passage', 850]]);
+  });
+
   it('com o símbolo de janela no buraco continua sendo janela', () => {
     const janela = [sg(-75, 100, -75, 1050, 'JANELAS'), sg(75, 100, 75, 1050, 'JANELAS'), sg(0, 100, 0, 1050, 'JANELAS')];
     const ps = importar([pd(-3000, 0, 3000, 0, 200), pd(0, 1050, 0, 3000, 150)], [sg(-75, 1050, 75, 1050, 'Parede 15cm'), ...janela]);

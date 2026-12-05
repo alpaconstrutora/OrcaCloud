@@ -521,5 +521,8 @@ export function comandosComLadoDaFolha(model: BlueprintModel, openingId: string,
     return cmds;
   }
   const o = m.openings.find((x) => x.id === openingId);
-  return o ? [...cmds, ...flipsDoLado(o.id, o, ladoDaFolhaNoModelo(m, o.wallId, o))] : cmds;
+  if (!o) return cmds;
+  // O lado de agora com o mesmo padrão de `ladoDaFolhaNoModelo` (rascunho antigo sem os campos: sem giro fantasma).
+  const atual = { hingeAtStart: o.hingeAtStart ?? true, swingReversed: o.swingReversed ?? false };
+  return [...cmds, ...flipsDoLado(o.id, atual, ladoDaFolhaNoModelo(m, o.wallId, o))];
 }

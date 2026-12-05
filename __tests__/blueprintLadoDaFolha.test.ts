@@ -6,6 +6,7 @@
 import { describe, expect, it } from 'vitest';
 import { comandosComLadoDaFolha, flipsDoLado, ladoDaFolhaNoModelo, ladoQueCabeDaFolha } from '../utils/blueprintFolhas';
 import { applyCommand, emptyModel } from '../utils/blueprintKernel';
+import { comandosParaAplicarTipoNoModelo } from '../utils/blueprintAplicarTipoDeEsquadria';
 
 const W = { a: { x: 0, y: 0 }, b: { x: 3000, y: 0 }, thicknessMm: 150 };
 const vao = (offsetMm: number, hingeAtStart = true, swingReversed = false, embutida = false) => ({ offsetMm, widthMm: 700, hingeAtStart, swingReversed, embutida });
@@ -125,9 +126,34 @@ describe('comandosComLadoDaFolha (o lote do editor, no kernel de verdade)', () =
     expect(comandosComLadoDaFolha(m, id, [{ type: 'MoveOpening', openingId: id, offsetMm: 1200 }])).toEqual([{ type: 'MoveOpening', openingId: id, offsetMm: 1200 }]);
   });
 
+  it('abertura sem hingeAtStart/swingReversed (rascunho antigo): sem giro que ninguém pediu (05/12)', () => {
+    // Sem os campos, o lado é o padrão (ponta inicial, face de cá) — como `ladoDaFolhaNoModelo` já entende.
+    const { m, id } = montar();
+    const { hingeAtStart: _h, swingReversed: _s, ...crua } = m.openings[0];
+    const semCampos = { ...m, openings: [crua as typeof m.openings[0]] };
+    expect(comandosComLadoDaFolha(semCampos, id, [{ type: 'MoveOpening', openingId: id, offsetMm: 1200 }])).toEqual([{ type: 'MoveOpening', openingId: id, offsetMm: 1200 }]);
+  });
+
   it('o kernel recusa o lote: seguem só os comandos pedidos (a recusa aparece no run do editor)', () => {
     const { m, id } = montar();
     const fora = [{ type: 'MoveOpening' as const, openingId: id, offsetMm: 2900 }];
     expect(comandosComLadoDaFolha(m, id, fora)).toEqual(fora);
+  });
+});
+
+describe('aplicar tipo de esquadria passa pelo lado da folha (05/12)', () => {
+  it('porta de abrir junto da parede de 20 vira a de deslizar do tipo: a folha recolhe para o lado que cabe, no mesmo lote', () => {
+    let m = applyCommand(emptyModel(), { type: 'AddLevel', name: 'Térreo', elevationMm: 0, defaultHeightMm: 2800 }).model;
+    const levelId = m.levels[0].id;
+    m = applyCommand(m, { type: 'AddWall', levelId, a: { x: 0, y: 0 }, b: { x: 3000, y: 0 }, thicknessMm: 150, heightMm: 2800 }).model;
+    m = applyCommand(m, { type: 'AddWall', levelId, a: { x: -100, y: -2000 }, b: { x: -100, y: 2000 }, thicknessMm: 200, heightMm: 2800 }).model;
+    m = applyCommand(m, { type: 'AddOpening', wallId: m.walls[0].id, kind: 'door', offsetMm: 50, widthMm: 700, heightMm: 2100, sillMm: 0 }).model;
+    const id = m.openings[0].id;
+    const tipo = { nome: 'PD1', kind: 'sliding' as const, widthMm: 700, heightMm: 2100, sillMm: 0, embutida: false, itemCode: '', descricao: '', vidro: null, configuracao: null };
+    const cmds = comandosParaAplicarTipoNoModelo(m, id, tipo);
+    expect(cmds.at(-1)).toEqual({ type: 'FlipOpening', openingId: id, axis: 'hinge' });
+    let depois = m;
+    for (const c of cmds) depois = applyCommand(depois, c).model;
+    expect(depois.openings[0]).toMatchObject({ kind: 'sliding', hingeAtStart: false, esquadria: { nome: 'PD1' } });
   });
 });

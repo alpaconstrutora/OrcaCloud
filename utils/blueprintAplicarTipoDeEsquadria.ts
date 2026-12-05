@@ -7,7 +7,8 @@
  * PORTA DE CORRER de duas folhas (kernel 0.110.0) chegava sem elas — a "PC1" aplicada virava de deslizar,
  * com outra assinatura, noutra linha do quadro (achado da revisão).
  */
-import type { Command, ObjectId } from './blueprintKernel';
+import type { BlueprintModel, Command, ObjectId } from './blueprintKernel';
+import { comandosComLadoDaFolha } from './blueprintFolhas';
 import type { TipoDeEsquadria } from '../services/blueprintOpeningTypeService';
 
 export function comandosParaAplicarTipo(
@@ -24,4 +25,17 @@ export function comandosParaAplicarTipo(
     // Todo tipo do catálogo tem caixilho (vão livre não entra no catálogo).
     { type: 'SetOpeningConfiguracao', openingId, configuracao: tipo.configuracao ?? null },
   ];
+}
+
+/**
+ * O LOTE DO EDITOR ao aplicar um tipo (05/12/2026): o tipo inteiro e, no MESMO lote (um Ctrl+Z), os giros que
+ * tiram a folha recolhida da de deslizar/embutida de cima de parede ou de outra abertura — como mover,
+ * redimensionar e trocar o tipo pela barra já fazem (`comandosComLadoDaFolha`).
+ */
+export function comandosParaAplicarTipoNoModelo(
+  model: BlueprintModel,
+  openingId: ObjectId,
+  tipo: Parameters<typeof comandosParaAplicarTipo>[1],
+): Command[] {
+  return comandosComLadoDaFolha(model, openingId, comandosParaAplicarTipo(openingId, tipo));
 }

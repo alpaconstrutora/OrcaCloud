@@ -2110,6 +2110,8 @@ export function vaosNoCanto(
             // VÃO LIVRE NA FACE (04/12/2026, decisão do usuário — as duas de 95 cm do tipo v3): sem símbolo nenhum,
             // a parede que TERMINA (ponta tampada no desenho) de frente para o corpo de uma perpendicular que passa
             // deixa um vão livre. Sem a tampa a ponta não é fim de parede desenhado, e nada se inventa.
+            // Vale também com a ALINHADA de outra espessura à frente (05/12, conferido na prefeitura: a linha de parede
+            // que muda de 20 para 15 cm com o buraco da porta no meio — 3 vãos de 900 e 2 de 1260, planta sem porta).
             if (pontaDeQ === null && pontaSolta && paredeDeVerdade && largura >= VAO_LIVRE_NA_FACE_MIN_MM && largura <= Math.min(VAO_NO_CANTO_MAX_MM, simbolo.vaoLivreMaxMm ?? Infinity) && tampada(E, ux, uy, p.espessuraMm)) melhor = { j, ladoQ: null, C, tc, largura };
             continue;
           }
@@ -2174,12 +2176,6 @@ export function vaosNoCanto(
 }
 
 /**
- * JUNÇÕES (P2.34): encostar a ponta que parou na FACE da parede que cruza e
- * fechar o canto em L — o que faz o anel fechar. Compartilhado entre o caminho
- * das faces (`aberturasDoDxf`) e o do Padrão ÒPURA (P2.35). Preenche
- * `encostadas`, `pontasSoltas` e `cantosFechados` no resumo.
- */
-/**
  * LADO ABERTO DE UM RECUO (04/12/2026, decisão do usuário: "fica sem nada"). Um vão livre que ocupa a parede
  * de quina a quina — nas duas bordas uma parede perpendicular COM JANELA termina nesta, as duas indo para o
  * mesmo lado — não é passagem: é o lado aberto do recuo de fachada (no tipo v3, entre a J12 e a J10). A parede é cortada
@@ -2242,6 +2238,12 @@ function cortarLadosAbertos(paredes: ParedeComAberturas[], resumo: Pick<ResumoDe
   return saida;
 }
 
+/**
+ * JUNÇÕES (P2.34): encostar a ponta que parou na FACE da parede que cruza e
+ * fechar o canto em L — o que faz o anel fechar. Compartilhado entre o caminho
+ * das faces (`aberturasDoDxf`) e o do Padrão ÒPURA (P2.35). Preenche
+ * `encostadas`, `pontasSoltas` e `cantosFechados` no resumo.
+ */
 export function acabarJuncoes(limpas: ParedeComAberturas[], resumo: Pick<ResumoDeEsquadrias, 'encostadas' | 'pontasSoltas' | 'cantosFechados'>): ParedeComAberturas[] {
   // ── Encostar a ponta que parou na FACE da parede que cruza (P2.34) ───────
   //

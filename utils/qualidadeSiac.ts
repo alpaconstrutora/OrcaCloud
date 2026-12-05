@@ -1,9 +1,11 @@
 import type {
   InspecaoAprovada,
   ItemControlado,
+  MarcaAnterior,
   MetaDoNivel,
   NivelSiac,
   ProcedimentoResumo,
+  RecebimentoConferido,
   RegistroTreinamento,
   TipoItemControlado,
 } from '../types/qualidadeSiac';
@@ -287,4 +289,112 @@ export function contarAplicados(inspecoes: InspecaoAprovada[], itens: ItemContro
     porItem[id] = { treinados: insp.executores_treinados, executores: insp.executores_total };
   });
   return { aplicados: aplicados.size, emObra: emObra.size, porItem };
+}
+
+// ─── Fase 3a: material controlado no pedido e no recebimento ────────────────
+
+/**
+ * O mínimo de um material para sugerir: serve a lista da Qualidade (`ItemControlado`: `tipo`,
+ * `situacao`) e a do `recebimento_abrir` (`materiais_do_sgq`: `ativo`, sem tipo).
+ */
+export interface MaterialSugerivel {
+  id: string;
+  codigos: string[];
+  tipo?: TipoItemControlado;
+  situacao?: string;
+  ativo?: boolean;
+}
+
+const descricaoNormal = (d: string | null | undefined): string => (d ?? '').trim().toLowerCase().replace(/\s+/g, ' ');
+const idNormal = (id: string | null | undefined): string => (id ?? '').toLowerCase();
+
+/**
+ * Material controlado sugerido ("marcar?") para um item de pedido/recebimento sem marca:
+ *   1. pelo código do item entre os códigos do material (`quality_controlled_item_codes`);
+ *   2. senão, pelos recebimentos anteriores (`MarcaAnterior`, a mais recente primeiro): mesmo
+ *      código já marcado, depois mesma descrição (caixa e espaços normalizados).
+ * Só material ATIVO da lista recebida (o SGQ da organização do pedido); serviço nunca. É só
+ * sugestão — quem marca confirma. Nada bate = null.
+ */
+export function sugerirMaterial<M extends MaterialSugerivel>(
+  item: { code?: string | null; description?: string | null },
+  materiais: M[],
+  anteriores: MarcaAnterior[],
+): M | null {
+  const ativos = materiais.filter((m) => (m.tipo === undefined || m.tipo === 'MATERIAL')
+    && (m.situacao === undefined || m.situacao === 'ATIVO')
+    && m.ativo !== false);
+  const codigo = limpo(item.code);
+  if (codigo !== '') {
+    const achado = ativos.find((m) => (m.codigos ?? []).some((c) => limpo(c) === codigo));
+    if (achado) return achado;
+  }
+  const porId = (id: string) => ativos.find((m) => idNormal(m.id) === idNormal(id)) ?? null;
+  const recentes = [...anteriores].sort((a, b) => (b.em ? instante(b.em) : 0) - (a.em ? instante(a.em) : 0));
+  if (codigo !== '') {
+    for (const a of recentes) {
+      if (limpo(a.code) !== codigo) continue;
+      const m = porId(a.controlledItemId);
+      if (m) return m;
+    }
+  }
+  const descricao = descricaoNormal(item.description);
+  if (descricao !== '') {
+    for (const a of recentes) {
+      if (descricaoNormal(a.description) !== descricao) continue;
+      const m = porId(a.controlledItemId);
+      if (m) return m;
+    }
+  }
+  return null;
+}
+
+/**
+ * "Com registro" e "em obra em andamento" do nível (materiais): material com ao menos 1 lote
+ * conferido com ficha e ACEITO (aprovado, ou retido aceito com restrição); em obra = o mesmo lote
+ * num pedido de obra "Em andamento". Conta só os `itens` recebidos — quem chama passa os que
+ * contam (ativos, com procedimento que conta). Formato de `quality_recebimentos_conferidos_do_sgq`.
+ */
+export function contarMateriais(
+  conferidos: RecebimentoConferido[],
+  itens: Array<{ id: string }>,
+): { aplicados: number; emObra: number } {
+  const ids = new Set(itens.map((i) => i.id));
+  const aplicados = new Set<string>();
+  const emObra = new Set<string>();
+  for (const c of conferidos) {
+    if (!ids.has(c.controlled_item_id) || !c.aceito) continue;
+    aplicados.add(c.controlled_item_id);
+    if (c.obra_em_andamento) emObra.add(c.controlled_item_id);
+  }
+  return { aplicados: aplicados.size, emObra: emObra.size };
+}
+
+
+/**
+ * Marca de material controlado que a edição do item do pedido grava (Task 5): a decidida no campo
+ * (`string` = marcado, `null` = desmarcado de propósito) vale como está; sem decisão (`undefined` —
+ * o campo nem foi tocado e o item nunca teve marca), vale a sugestão mostrada no campo; sem
+ * sugestão, `undefined` = a chave nem entra no item.
+ *
+ * `campoAVista = false` (o campo não está na tela — ex.: coluna Descrição escondida no detalhe, onde
+ * ele mora): a sugestão NÃO vale — ninguém a viu para confirmar. A marca já decidida segue valendo.
+ */
+export function marcaAoSalvar(
+  decidida: string | null | undefined,
+  sugerida: { id: string } | null,
+  campoAVista = true,
+): string | null | undefined {
+  if (decidida !== undefined) return decidida;
+  return sugerida && campoAVista ? sugerida.id : undefined;
+}
+
+/**
+ * O item com a marca `controlledItemId`. `undefined` devolve o PRÓPRIO item: salvar de novo um item
+ * cuja marca ninguém mexeu nunca apaga nem acrescenta a chave (o jsonb de `purchase_orders.items`
+ * fica como estava). `null` grava o desmarcar explícito — e a sugestão não volta a aparecer.
+ */
+export function comMarca<T extends object>(item: T, marca: string | null | undefined): T & { controlledItemId?: string | null } {
+  if (marca === undefined) return item;
+  return { ...item, controlledItemId: marca };
 }

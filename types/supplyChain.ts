@@ -24,6 +24,13 @@ export interface PurchaseOrderItem {
     total: number;
     quotedUnitPrice?: number | null;
     quotedTotal?: number | null;
+    /**
+     * Material controlado marcado pelo comprador (Qualidade SiAC fase 3a) — id de
+     * `quality_controlled_items` (MATERIAL) do SGQ da organização do pedido. O recebimento
+     * confere a ficha desse material; quem recebe não desmarca nem troca. O núcleo
+     * (`_recebimento_registrar_core`) confere por ÍNDICE do item, nunca pelo código.
+     */
+    controlledItemId?: string | null;
 }
 
 /**
@@ -130,7 +137,7 @@ export interface PurchaseOrder {
     discrepancyReport?: {
         code: string;
         description: string;
-        issue: 'quebrado' | 'faltando';
+        issue: 'quebrado' | 'faltando' | 'reprovado';
         quantity: number;
         notes?: string;
         }[];

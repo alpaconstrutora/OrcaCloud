@@ -22,7 +22,8 @@
  *  (n) "Criar ficha" cria o modelo na organização do item, com o nome do serviço, e grava
  *      `checklist_template_id`; depois "Editar ficha" abre o editor só desse modelo;
  *  (n2) modelo criado e vínculo recusado → a mensagem diz que a ficha FICOU criada;
- *  (n3) material não tem ficha de verificação; sem permissão, "Criar ficha" diz por quê.
+ *  (n3) fase 3a: material também tem ficha de verificação ("Criar ficha" aparece);
+ *  (n4) sem permissão, "Criar ficha" diz por quê.
  */
 import React from 'react';
 import { act, render, screen, waitFor } from '@testing-library/react';
@@ -400,10 +401,10 @@ describe('Qualidade (SiAC) — fase 2: ficha de verificação do serviço', () =
         expect(screen.getByText('Ficha de verificação vinculada.')).toBeTruthy();
     });
 
-    it('(n3) material não tem ficha; sem permissão, "Criar ficha" desligado diz por quê', async () => {
+    it('(n3) fase 3a: material também tem ficha de verificação — "Criar ficha" aparece', async () => {
         montar({ edicao: { modo: 'editar', item: item({ tipo: 'MATERIAL', origem: 'PROPRIO', etapa: null }) } });
         await screen.findByRole('button', { name: 'Buscar insumo na Base' });
-        expect(screen.queryByRole('button', { name: 'Criar ficha' })).toBeNull();
+        expect(screen.getByRole('button', { name: 'Criar ficha' })).toBeTruthy();
     });
 
     it('(n4) sem permissão: "Criar ficha" desligado, com o motivo no title', async () => {

@@ -276,11 +276,11 @@ BEGIN
           WHERE p.oid IN ('public._pedido_org(uuid)'::regprocedure,
                           'public._recebimento_autoriza_de(uuid, uuid)'::regprocedure,
                           'public._recebimento_status_recebe(text, text)'::regprocedure,
-                          'public._recebimento_registrar_core(uuid, uuid, uuid, integer, text, text, text, text, jsonb, jsonb, jsonb, text)'::regprocedure,
+                          'public._recebimento_registrar_core(uuid, uuid, uuid, integer, text, text, text, text, jsonb, jsonb, jsonb, text, jsonb)'::regprocedure,  -- p_nota (aplicar_20271204910000)
                           'public._pedido_retirada_core(uuid, uuid, integer, date, uuid)'::regprocedure,
                           'public._recebimento_paths_permitidos(uuid, text[])'::regprocedure,
                           'public._recebimento_listar_de(uuid, uuid)'::regprocedure,
-                          'public._recebimento_abrir_de(uuid, uuid)'::regprocedure)),
+                          'public._recebimento_abrir_de(uuid, uuid, boolean)'::regprocedure)),  -- p_link (aplicar_20271204910000)
         'F núcleos (8): sem EXECUTE para PUBLIC, anon e authenticated');
     PERFORM pg_temp.confere(
         (SELECT bool_and(has_function_privilege('authenticated', p.oid, 'EXECUTE') AND NOT has_function_privilege('anon', p.oid, 'EXECUTE'))

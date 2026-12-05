@@ -1,6 +1,6 @@
 import { supabase } from '../lib/supabase'
 import { comprimirFoto } from '../utils/comprimirFoto'
-import type { EntradaDoItem } from '../lib/recebimento'
+import type { DestinoDoLote, EntradaDoItem, NotaDoRecibo, RecebimentoAnterior, ResultadoDaFicha } from '../lib/recebimento'
 import type { CategoriaDocumentoPedido } from '../lib/pedidoDocumentos'
 import type { ResultadoSyncPedido } from './pedidoFinanceiroMotor'
 
@@ -40,6 +40,66 @@ export interface PedidoDaLista {
   atualizado: string | null
 }
 
+// ── Qualidade SiAC fase 3a — o que `_recebimento_abrir_de` devolve a mais ──────────
+// (supabase/migrations/aplicar_20271204910000_qualidade_fase3a_nucleo.sql). Tudo opcional:
+// o banco sem a 910000 devolve o formato antigo, e a tela segue igual.
+
+/** Item ATIVO da ficha de verificação do material (`oe_checklist_items`). */
+export interface ItemDaFichaDoMaterial {
+  id: string
+  descricao: string
+  criterio: string | null
+  metodo: string | null
+  obrigatorio: boolean
+}
+
+/** Material controlado do SGQ da organização do pedido (`quality_controlled_items` MATERIAL). */
+export interface MaterialDoSgq {
+  id: string
+  nome: string
+  /** `situacao = 'ATIVO'` (o marcado no pedido vem mesmo arquivado). */
+  ativo: boolean
+  /** O material TEM ficha (`checklist_template_id`) — é isso que trava o recebimento. */
+  tem_ficha: boolean
+  codigos: string[]
+  /**
+   * Itens da ficha — só para membro do SGQ e nunca pelo link; senão null mesmo com
+   * `tem_ficha` (ver `ficha_bloqueada` do item). null com `tem_ficha` false = sem ficha.
+   */
+  ficha: ItemDaFichaDoMaterial[] | null
+}
+
+/** Um lote (FVM) de um item de conferência gravada (`purchase_receipt_item_quality`). */
+export interface LoteGravado {
+  id: string
+  controlled_item_id: string
+  /** Nome do material. */
+  material: string | null
+  lote: string | null
+  sem_lote: boolean
+  validade: string | null
+  quantidade: number
+  ficha_resultado: ResultadoDaFicha
+  quantidade_reprovada: number
+  destino: DestinoDoLote | null
+  problema: string | null
+  restricao: string | null
+  decidido_em: string | null
+}
+
+export interface ItemDaConferenciaGravada {
+  indice: number | null
+  code: string | null
+  description: string | null
+  unit: string | null
+  pedida: number
+  recebida: number
+  problema: string | null
+  obs: string | null
+  /** Lotes da FVM (fase 3a). Ausente = banco antes da 910000. */
+  lotes?: LoteGravado[]
+}
+
 export interface ConferenciaGravada {
   id: string
   status: string
@@ -48,7 +108,30 @@ export interface ConferenciaGravada {
   foto: string | null
   origem: 'APP' | 'LINK'
   recebido_por: string | null
-  itens: { indice: number | null; code: string | null; description: string | null; unit: string | null; pedida: number; recebida: number; problema: string | null; obs: string | null }[]
+  /** NF do recibo (fase 3a). */
+  nota_fiscal?: string | null
+  sem_nota?: boolean
+  sem_nota_justificativa?: string | null
+  itens: ItemDaConferenciaGravada[]
+}
+
+export interface ItemDoPedidoAberto {
+  indice: number
+  code: string | null
+  description: string | null
+  unit: string | null
+  quantity: number
+  /** Marca do comprador (fase 3a). */
+  controlledItemId?: string | null
+  /** O material marcado (mesmo arquivado); null sem marca. */
+  material?: MaterialDoSgq | null
+  /**
+   * Material COM ficha e quem confere não é membro do SGQ: "A ficha é do sistema da qualidade
+   * da {org} — peça acesso a ela" ("Conferir" desligado com este motivo). null nos demais.
+   */
+  ficha_bloqueada?: string | null
+  /** Pelo link do celular, item com ficha não se confere (MOTIVO_SO_APP_LOGADO). */
+  so_app_logado?: boolean
 }
 
 export interface PedidoAberto {
@@ -65,7 +148,15 @@ export interface PedidoAberto {
   notas_recebimento: string | null
   data_retirada: string | null
   retirado_por: { id: string; nome: string } | null
-  itens: { indice: number; code: string | null; description: string | null; unit: string | null; quantity: number }[]
+  /** SGQ da organização do pedido (`_qualidade_sgq_da_org`) — fase 3a. */
+  sgq_id?: string | null
+  /** Quem confere não é membro do SGQ: o motivo (texto do banco); null = lê as fichas. */
+  ficha_bloqueada?: string | null
+  /** Número da NF (posições 26–34 da chave da NF-e ligada ao pedido) — sugestão do campo "Nota fiscal". */
+  nota_sugerida?: string | null
+  /** Materiais ATIVOS do SGQ (para marcar/sugerir "marcar?"). */
+  materiais_do_sgq?: MaterialDoSgq[]
+  itens: ItemDoPedidoAberto[]
   colaboradores: { id: string; nome: string; cargo: string | null; autorizado: boolean }[]
   conferencias: ConferenciaGravada[]
   divergencias: { id: string; description: string | null; unit: string | null; issue: string | null; quantity: number; status: string; notes: string | null; resolucao: string | null; resposta_fornecedor: string | null }[]
@@ -94,7 +185,11 @@ export interface FonteRecebimento {
   modo: 'logado' | 'link'
   listar(): Promise<PedidoDaLista[]>
   abrir(orderId: string): Promise<PedidoAberto>
-  receber(args: { orderId: string; receiptId: string; versao: number; itens: EntradaDoItem[]; notas: string | null; foto: File | null }): Promise<ResultadoDaConferencia>
+  /**
+   * Grava a conferência pela Edge. `itens[].qualidade` = os lotes da FVM (fase 3a); `nota` = NF do
+   * recibo, pedida quando há material com ficha (null/ausente = não vai no corpo).
+   */
+  receber(args: { orderId: string; receiptId: string; versao: number; itens: EntradaDoItem[]; notas: string | null; foto: File | null; nota?: NotaDoRecibo | null }): Promise<ResultadoDaConferencia>
   registrarRetirada(args: { orderId: string; versao: number; data: string; employeeId: string }): Promise<ResultadoDaRetirada>
   enviarDocumento(args: { orderId: string; file: File; categoria: CategoriaDocumentoPedido; descricao: string | null }): Promise<void>
   /** URLs assinadas (1 h) dos arquivos DO pedido — comprovantes e documentos. */
@@ -165,13 +260,16 @@ export function criarFonteRecebimento(opcoes: OpcoesDaFonte): FonteRecebimento {
       ? rpc<PedidoAberto>('celular_recebimento_abrir', { p_token: token, p_order: orderId })
       : rpc<PedidoAberto>('recebimento_abrir', { p_order: orderId }),
 
-    async receber({ orderId, receiptId, versao, itens, notas, foto }) {
+    async receber({ orderId, receiptId, versao, itens, notas, foto, nota }) {
       let caminho: string | null = null
       if (foto) {
         const jpg = await comprimirFoto(foto)
         caminho = await subirAssinado('comprovante_subir', { orderId, receiptId }, 'receipts', jpg)
       }
-      return edge<ResultadoDaConferencia>({ acao: 'receber', orderId, receiptId, versao, itens, notas, foto: caminho })
+      return edge<ResultadoDaConferencia>({
+        acao: 'receber', orderId, receiptId, versao, itens, notas, foto: caminho,
+        ...(nota ? { nota } : {}),
+      })
     },
 
     registrarRetirada: ({ orderId, versao, data, employeeId }) =>
@@ -189,6 +287,23 @@ export function criarFonteRecebimento(opcoes: OpcoesDaFonte): FonteRecebimento {
       return r?.urls ?? {}
     },
   }
+}
+
+/**
+ * As conferências gravadas do pedido no formato de `saldoPorItem` (lib/recebimento.ts), COM os
+ * lotes da FVM: o devolvido volta a ser saldo, o retido sem decisão não. Uma conversão só para as
+ * telas que mostram o saldo (Recebimento do celular e Checkout do computador).
+ */
+export function anterioresDoPedido(pedido: Pick<PedidoAberto, 'conferencias'>): RecebimentoAnterior[] {
+  return pedido.conferencias.map(c => ({
+    status: c.status,
+    itens: c.itens.map(i => ({
+      indice: i.indice,
+      code: i.code,
+      quantidadeRecebida: Number(i.recebida),
+      lotes: (i.lotes ?? []).map(l => ({ destino: l.destino, quantidadeReprovada: Number(l.quantidade_reprovada) || 0 })),
+    })),
+  }))
 }
 
 /** Frase do que aconteceu com as parcelas a pagar (para o aviso depois de gravar), ou null. */

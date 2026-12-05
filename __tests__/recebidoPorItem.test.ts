@@ -54,4 +54,29 @@ describe('recebidoPorItem', () => {
         expect(chaveDoItem({ code: '', description: 'Areia  Grossa', unit: 'm²' })).toBe('d:areia grossa|m²');
         expect(chaveDoItem({ code: null, description: null })).toBe('d:|');
     });
+
+    // FVM (Qualidade SiAC fase 3a): o que CONTA = recebida − devolvida − retida sem decisão
+    // (lib/recebimento.ts · quantidadeQueConta) — o 3-Way Match não soma o devolvido.
+    it('FVM: devolvido e retido sem decisão não contam; aceito com restrição conta', () => {
+        const p = [{ code: 'C1', description: 'Cimento', unit: 'sc', quantity: 200 }];
+        const r = [{
+            code: 'C1', description: 'Cimento', unit: 'sc', quantityReceived: 200,
+            lotes: [
+                { destino: 'devolvido' as const, quantidadeReprovada: 20 },
+                { destino: 'retido' as const, quantidadeReprovada: 10 },
+                { destino: 'aceito_restricao' as const, quantidadeReprovada: 5 },
+                { destino: null, quantidadeReprovada: 0 },
+            ],
+        }];
+        expect(recebidoPorItem(p, r)).toEqual([170]);
+    });
+
+    it('FVM: reposição do devolvido soma só o que conta (20 devolvidos + 20 repostos = 200)', () => {
+        const p = [{ code: 'C1', description: 'Cimento', unit: 'sc', quantity: 200 }];
+        const r = [
+            { code: 'C1', description: 'Cimento', unit: 'sc', quantityReceived: 200, lotes: [{ destino: 'devolvido' as const, quantidadeReprovada: 20 }] },
+            { code: 'C1', description: 'Cimento', unit: 'sc', quantityReceived: 20, lotes: [] },
+        ];
+        expect(recebidoPorItem(p, r)).toEqual([200]);
+    });
 });

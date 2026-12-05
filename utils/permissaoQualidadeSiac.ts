@@ -132,6 +132,15 @@ export const MOTIVO_SEM_INSPECAO =
 export const MOTIVO_SEM_LIBERACAO =
     'Sem permissão para aprovar a inspeção de serviço controlado: peça a permissão "Qualidade — aprovar inspeção" a um administrador da organização.';
 
+/**
+ * "Decidir" o material retido no recebimento (fase 3a): a mesma chave de "Aprovar inspeção"
+ * (`canReleaseQualitySystem`), conferida pelo banco (`quality_decidir_retido`) na organização DONA do
+ * material — a do sistema da qualidade, que pode não ser a do pedido. O motivo diz qual é.
+ */
+export function motivoSemDecidirRetido(nomeDaOrgDoSgq: string): string {
+    return `Sem permissão para decidir o material retido: peça a permissão "Qualidade — aprovar inspeção" em ${nomeDaOrgDoSgq} a um administrador.`;
+}
+
 export function podeInspecionarQualidade(args: ArgsQualidadeOE): boolean {
     if (args.acessoTotal || donoOuAdmin(args.papel)) return true;
     return args.permissoes?.canInspectQualitySystem === true;

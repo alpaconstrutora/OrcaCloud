@@ -243,7 +243,17 @@ export interface OeChecklistResponse {
 
 export interface NonConformance {
   id: string
-  workOrderId: string
+  /**
+   * OE da NC — null na NC de RECEBIMENTO (Qualidade SiAC fase 3a; CHECK do banco: exatamente uma
+   * origem, OE ou `receiptQualityId`). Quem lê NC "da OE" filtra por `work_order_id`.
+   */
+  workOrderId: string | null
+  /** Lote do recebimento que originou a NC (`purchase_receipt_item_quality`) — null na NC de OE. */
+  receiptQualityId: string | null
+  /** Organização do pedido (NC de recebimento) — a NC de OE usa a da OE. */
+  organizationId: string | null
+  /** Fornecedor do pedido (NC de recebimento). */
+  supplierId: string | null
   description: string
   severity: NCSeverity
   status: NCStatus
@@ -283,7 +293,10 @@ export interface WorkOrderValidation {
 export interface NonConformanceHistoryRow {
   id: string
   nc_id: string | null
-  work_order_id: string
+  /** null na NC de recebimento (fase 3a). */
+  work_order_id: string | null
+  /** Origem recebimento (fase 3a) — null na NC de OE. */
+  receipt_quality_id?: string | null
   status: string | null
   causa: string | null
   corrective_action: string | null

@@ -50,6 +50,9 @@ const listarExclusoes = vi.fn();
 const sgqDaOrganizacao = vi.fn();
 const definirSgq = vi.fn();
 const inspecoesAprovadas = vi.fn();
+const recebimentosConferidos = vi.fn();
+const criarFichaModelo = vi.fn();
+const ncsDaQualidade = vi.fn();
 let codigosDaBase: string[] = [];
 
 vi.mock('../../lib/supabase', () => ({ supabase: {} }));
@@ -71,6 +74,9 @@ vi.mock('../../services/qualidadeSiacService', () => ({
         sgqDaOrganizacao: (...a: unknown[]) => sgqDaOrganizacao(...a),
         definirSgq: (...a: unknown[]) => definirSgq(...a),
         inspecoesAprovadas: (...a: unknown[]) => inspecoesAprovadas(...a),
+        recebimentosConferidos: (...a: unknown[]) => recebimentosConferidos(...a),
+        criarFichaModelo: (...a: unknown[]) => criarFichaModelo(...a),
+        ncsDaQualidade: (...a: unknown[]) => ncsDaQualidade(...a),
     },
 }));
 vi.mock('../../services/trainingsService', () => ({
@@ -156,6 +162,9 @@ beforeEach(() => {
     sgqDaOrganizacao.mockReset().mockImplementation(async (org: string) => org);
     definirSgq.mockReset().mockResolvedValue(undefined);
     inspecoesAprovadas.mockReset().mockResolvedValue([]);
+    recebimentosConferidos.mockReset().mockResolvedValue([]);
+    criarFichaModelo.mockReset().mockResolvedValue('tpl-novo');
+    ncsDaQualidade.mockReset().mockResolvedValue([]);
     codigosDaBase = [];
     useStore.setState({
         activeOrganizationId: 'org-a',
@@ -190,12 +199,12 @@ describe('Qualidade (SiAC) — lista controlada e painel do nível', () => {
         montar();
         const painel = await screen.findByRole('region', { name: /Quanto falta para o nível/ });
         await waitFor(() => expect(within(painel).getByText(/procedimento aprovado 0\/11/)).toBeTruthy());
-        // fase 2: serviços contam pelas inspeções aprovadas (nenhuma aqui); materiais seguem "começa na fase 3"
+        // fase 2: serviços contam pelas inspeções aprovadas (nenhuma aqui); fase 3a: materiais contam pelos
+        // recebimentos conferidos — nenhuma linha fica mais "começa na fase N"
         // (40% de 27 = 11; metade = 6; um quarto = 3)
         expect(within(painel).getByText(/aplicados com registro: 0 \(meta 6\)/)).toBeTruthy();
         expect(within(painel).getByText(/em obra em andamento: 0 \(meta 3\)/)).toBeTruthy();
-        expect(within(painel).queryByText(/começa na fase 2/)).toBeNull();
-        expect(within(painel).getAllByText(/começa na fase 3/).length).toBeGreaterThan(0);
+        expect(within(painel).queryByText(/começa na fase/)).toBeNull();
         await waitFor(() => expect(listarTreinamentos).toHaveBeenCalledWith(['curso-1', 'curso-2']));
 
         const treinados = celulasDaColuna('Treinados');
@@ -530,7 +539,7 @@ describe('Qualidade (SiAC) — fase 2: SGQ da organização e painel com número
         executores_total: 1, executores_treinados: 1, ...p,
     });
 
-    it('painel: 1 inspeção toda treinada em obra "Em andamento" → 1 (meta 5) e 1 (meta 3); materiais seguem na fase 3', async () => {
+    it('painel: 1 inspeção toda treinada em obra "Em andamento" → 1 (meta 5) e 1 (meta 3); materiais contam à parte', async () => {
         listarItens.mockResolvedValue(vinteECinco());
         resumirProcedimentos.mockResolvedValue({ ...PROCEDIMENTOS, 'doc-ok': PROC_OK });
         inspecoesAprovadas.mockResolvedValue([inspecao({})]);
@@ -538,7 +547,7 @@ describe('Qualidade (SiAC) — fase 2: SGQ da organização e painel com número
         const painel = await screen.findByRole('region', { name: /Quanto falta para o nível B/ });
         await waitFor(() => expect(within(painel).getByText(/aplicados com registro: 1 \(meta 5\)/)).toBeTruthy());
         expect(within(painel).getByText(/em obra em andamento: 1 \(meta 3\)/)).toBeTruthy();
-        expect(within(painel).getByText(/Materiais \(0\).*começa na fase 3/)).toBeTruthy();
+        expect(within(painel).getByText(/Materiais \(0\).*com registro: 0 \(meta 0\) · em obra em andamento: 0 \(meta 0\)/)).toBeTruthy();
         expect(inspecoesAprovadas).toHaveBeenCalledWith('org-a');
     });
 
@@ -626,6 +635,8 @@ describe('Qualidade (SiAC) — fase 2: SGQ da organização e painel com número
         sgqDaOrganizacao.mockResolvedValue('org-b');
         montar();
         expect(await screen.findByText('Esta organização usa o sistema da qualidade de Construtora B.')).toBeTruthy();
+        // teste real 04/12: os recebimentos de material (fase 3a) também contam no painel de lá
+        expect(screen.getByText(/as OEs e os recebimentos de material das obras daqui contam no painel de lá\./)).toBeTruthy();
         expect(sgqDaOrganizacao).toHaveBeenCalledWith('org-a');
         expect(screen.queryByRole('table')).toBeNull();
         expect(screen.queryByRole('region', { name: /Quanto falta para o nível/ })).toBeNull();
@@ -683,5 +694,91 @@ describe('Qualidade (SiAC) — fase 2: SGQ da organização e painel com número
         montar();
         expect(await screen.findByText('Esta organização usa o sistema da qualidade de Construtora B.')).toBeTruthy();
         expect(screen.queryByLabelText('Sistema da qualidade desta organização')).toBeNull();
+    });
+});
+
+describe('Qualidade (SiAC) — fase 3a: material com ficha, painel de materiais e Não conformidades', () => {
+    const PROC_OK = {
+        id: 'doc-ok', nome: 'PES-M1', revisao: '1', status: 'ativo', approval_status: 'aprovado',
+        versao_ativa_em: '2026-09-01T10:00:00Z', aprovado_em: '2026-09-02T10:00:00Z',
+    };
+    /** 20 materiais (nível B: meta 10 com procedimento, 5 com registro, 3 em obra); m1 e m2 com procedimento que conta. */
+    const vinteMateriais = () => materiais(20).map((m, i) => (i < 2 ? { ...m, procedure_document_id: 'doc-ok' } : m));
+    const conferido = (p: Partial<{ controlled_item_id: string; obra_em_andamento: boolean; aceito: boolean }>) => ({
+        controlled_item_id: 'm1', conferido_em: '2026-12-03T10:00:00Z', obra_em_andamento: true, aceito: true, ...p,
+    });
+
+    it('painel: materiais contam pelos recebimentos conferidos — "com registro: N (meta M) · em obra em andamento: N (meta M)"', async () => {
+        listarItens.mockResolvedValue(vinteMateriais());
+        resumirProcedimentos.mockResolvedValue({ 'doc-ok': PROC_OK });
+        recebimentosConferidos.mockResolvedValue([
+            conferido({}),                                                    // m1: aceito, obra em andamento
+            conferido({ controlled_item_id: 'm2', obra_em_andamento: false }), // m2: aceito, obra parada → só "com registro"
+            conferido({ controlled_item_id: 'm3' }),                           // m3: sem procedimento que conta → não conta
+            conferido({ controlled_item_id: 'm2', aceito: false }),            // reprovado não muda nada
+        ]);
+        montar();
+        const painel = await screen.findByRole('region', { name: /Quanto falta para o nível B/ });
+        await waitFor(() => expect(within(painel).getByText(
+            /Materiais \(20\) · procedimento aprovado 2\/10 · com registro: 2 \(meta 5\) · em obra em andamento: 1 \(meta 3\)/,
+        )).toBeTruthy());
+        expect(within(painel).queryByText(/começa na fase/)).toBeNull();
+        expect(recebimentosConferidos).toHaveBeenCalledWith('org-a');
+    });
+
+    it('painel: falha ao ler os recebimentos conferidos → materiais "não contado" (nunca zero), serviços seguem contados', async () => {
+        listarItens.mockResolvedValue(vinteMateriais());
+        recebimentosConferidos.mockRejectedValue(new Error('timeout do banco'));
+        montar();
+        const painel = await screen.findByRole('region', { name: /Quanto falta para o nível B/ });
+        await waitFor(() => expect(within(painel).getByText(/Não foi possível contar os recebimentos conferidos: timeout do banco/)).toBeTruthy());
+        expect(within(painel).getByText(/Materiais \(20\).*com registro: não contado \(meta 5\) · em obra em andamento: não contado \(meta 3\)/)).toBeTruthy();
+        expect(within(painel).getByText(/Serviços \(0\).*aplicados com registro: 0 \(meta 0\)/)).toBeTruthy();
+    });
+
+    it('Sheet do material: "Criar ficha" como o serviço — cria o modelo na organização do item e vincula', async () => {
+        const user = userEvent.setup();
+        localStorage.setItem('qualidade:lista:tipo', JSON.stringify('MATERIAL'));
+        listarItens.mockResolvedValue([item({ id: 'm1', tipo: 'MATERIAL', nome: 'Cimento CP-II', etapa: null, origem: 'PROPRIO', ordem: 1 })]);
+        montar();
+        await user.click(await screen.findByText('Cimento CP-II'));
+        const painelDoItem = await screen.findByRole('dialog', { name: 'Cimento CP-II' });
+        expect(within(painelDoItem).getByText('Sem ficha de verificação.')).toBeTruthy();
+        await user.click(within(painelDoItem).getByRole('button', { name: 'Criar ficha' }));
+        await waitFor(() => expect(criarFichaModelo).toHaveBeenCalledWith('org-a', 'Cimento CP-II', null));
+        await waitFor(() => expect(atualizarItem).toHaveBeenCalledWith('m1', { checklist_template_id: 'tpl-novo' }));
+    });
+
+    it('Sheet do material com ficha: "Editar ficha" abre o mesmo editor (somenteTemplateId), irmão do Sheet', async () => {
+        const user = userEvent.setup();
+        localStorage.setItem('qualidade:lista:tipo', JSON.stringify('MATERIAL'));
+        listarItens.mockResolvedValue([item({ id: 'm1', tipo: 'MATERIAL', nome: 'Cimento CP-II', etapa: null, origem: 'PROPRIO', ordem: 1, checklist_template_id: 'tpl-m1' })]);
+        montar();
+        await user.click(await screen.findByText('Cimento CP-II'));
+        const painelDoItem = await screen.findByRole('dialog', { name: 'Cimento CP-II' });
+        await user.click(within(painelDoItem).getByRole('button', { name: 'Editar ficha' }));
+        const editor = await screen.findByTestId('editor-da-ficha');
+        expect(editor.getAttribute('data-template')).toBe('tpl-m1');
+        expect(painelDoItem.contains(editor)).toBe(false);
+    });
+
+    it('lista de materiais: coluna "Ficha" diz quais travam o recebimento', async () => {
+        localStorage.setItem('qualidade:lista:tipo', JSON.stringify('MATERIAL'));
+        listarItens.mockResolvedValue([
+            item({ id: 'm1', tipo: 'MATERIAL', nome: 'Cimento CP-II', etapa: null, origem: 'PROPRIO', ordem: 1, checklist_template_id: 'tpl-m1' }),
+            item({ id: 'm2', tipo: 'MATERIAL', nome: 'Areia', etapa: null, origem: 'PROPRIO', ordem: 2 }),
+        ]);
+        montar();
+        await screen.findByText('Cimento CP-II');
+        expect(celulasDaColuna('Ficha').map(c => c.textContent)).toEqual(['Com ficha', 'Sem ficha']);
+    });
+
+    it('aba "Não conformidades": lê as NCs do sistema da qualidade da organização do topo', async () => {
+        const user = userEvent.setup();
+        montar();
+        await waitFor(() => expect(listarItens).toHaveBeenCalled());
+        await user.click(await screen.findByRole('tab', { name: 'Não conformidades' }));
+        await waitFor(() => expect(ncsDaQualidade).toHaveBeenCalledWith('org-a'));
+        expect(screen.getByRole('heading', { level: 1, name: 'Não conformidades' })).toBeTruthy();
     });
 });

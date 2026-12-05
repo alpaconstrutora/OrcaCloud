@@ -98,4 +98,83 @@ describe('RecebimentoFluxo', () => {
         montar(fonte({ listar: vi.fn(async () => []) }));
         expect(await screen.findByText('Nada para receber')).toBeTruthy();
     });
+
+    it('FVM: o devolvido da conferência parcial volta ao saldo (retido pendente não); divergência "reprovado"', async () => {
+        const lote = (destino: string, reprovada: number) => ({
+            id: `q-${destino}`, controlled_item_id: 'mat-cimento', material: 'Cimento Portland', lote: 'L-1', sem_lote: false,
+            validade: null, quantidade: 5, ficha_resultado: 'reprovado', quantidade_reprovada: reprovada, destino,
+            problema: 'rasgado', restricao: null, decidido_em: null,
+        });
+        const pedido: PedidoAberto = {
+            ...PEDIDO, status: 'Entregue',
+            itens: [{ ...PEDIDO.itens[0], controlledItemId: 'mat-cimento' }, PEDIDO.itens[1]],
+            conferencias: [{
+                id: 'r1', status: 'Parcial', recebido_em: '2026-12-04T10:00:00Z', notas: null, foto: null, origem: 'APP',
+                recebido_por: 'Ana', nota_fiscal: '123', sem_nota: false, sem_nota_justificativa: null,
+                itens: [
+                    { indice: 0, code: 'C1', description: 'Cimento', unit: 'sc', pedida: 10, recebida: 10, problema: null, obs: null,
+                      lotes: [lote('devolvido', 3), lote('retido', 2)] },
+                    { indice: 1, code: 'A1', description: 'Areia', unit: 'm3', pedida: 4, recebida: 4, problema: null, obs: null },
+                ],
+            }],
+            divergencias: [{ id: 'd1', description: 'Cimento', unit: 'sc', issue: 'reprovado', quantity: 3, status: 'Pendente',
+                notes: null, resolucao: null, resposta_fornecedor: null }],
+        };
+        montar(fonte({ abrir: vi.fn(async () => pedido) }));
+        fireEvent.click(await screen.findByText(/PC-001 · Casa do Cimento/));
+        expect(await screen.findByText('a receber 3')).toBeTruthy();
+        expect(screen.getByText(/3 sc reprovado/)).toBeTruthy();
+    });
+
+    it('FVM: Entregue sem saldo e só retido pendente → "Aguardando a decisão da qualidade", sem "Conferir e receber"', async () => {
+        const pedido: PedidoAberto = {
+            ...PEDIDO, status: 'Entregue',
+            itens: [{ ...PEDIDO.itens[0], controlledItemId: 'mat-cimento' }, PEDIDO.itens[1]],
+            conferencias: [{
+                id: 'r1', status: 'Parcial', recebido_em: '2026-12-04T10:00:00Z', notas: null, foto: null, origem: 'APP',
+                recebido_por: 'Ana', nota_fiscal: '123', sem_nota: false, sem_nota_justificativa: null,
+                itens: [
+                    { indice: 0, code: 'C1', description: 'Cimento', unit: 'sc', pedida: 10, recebida: 10, problema: null, obs: null,
+                      lotes: [{ id: 'q1', controlled_item_id: 'mat-cimento', material: 'Cimento Portland', lote: 'L-1', sem_lote: false,
+                          validade: null, quantidade: 10, ficha_resultado: 'reprovado', quantidade_reprovada: 2, destino: 'retido',
+                          problema: 'umidade', restricao: null, decidido_em: null }] },
+                    { indice: 1, code: 'A1', description: 'Areia', unit: 'm3', pedida: 4, recebida: 4, problema: null, obs: null },
+                ],
+            }],
+        };
+        montar(fonte({ abrir: vi.fn(async () => pedido) }));
+        fireEvent.click(await screen.findByText(/PC-001 · Casa do Cimento/));
+        expect(await screen.findByText('Aguardando a decisão da qualidade sobre o material retido.')).toBeTruthy();
+        expect(screen.queryByRole('button', { name: /Conferir e receber/ })).toBeNull();
+    });
+
+    it('FVM: item com lote retido sem decisão NÃO aparece como "recebido" — nem na lista de itens, nem no histórico (teste real 04/12)', async () => {
+        const pedido: PedidoAberto = {
+            ...PEDIDO, status: 'Entregue',
+            itens: [{ ...PEDIDO.itens[0], controlledItemId: 'mat-cimento' }, PEDIDO.itens[1]],
+            conferencias: [{
+                id: 'r1', status: 'Parcial', recebido_em: '2026-12-04T10:00:00Z', notas: null, foto: null, origem: 'APP',
+                recebido_por: 'Ana', nota_fiscal: '123', sem_nota: false, sem_nota_justificativa: null,
+                itens: [
+                    { indice: 0, code: 'C1', description: 'Cimento', unit: 'sc', pedida: 10, recebida: 10, problema: null, obs: null,
+                      lotes: [{ id: 'q1', controlled_item_id: 'mat-cimento', material: 'Cimento Portland', lote: 'L-1', sem_lote: false,
+                          validade: null, quantidade: 10, ficha_resultado: 'reprovado', quantidade_reprovada: 2, destino: 'retido',
+                          problema: 'umidade', restricao: null, decidido_em: null }] },
+                    { indice: 1, code: 'A1', description: 'Areia', unit: 'm3', pedida: 4, recebida: 4, problema: null, obs: null },
+                ],
+            }],
+        };
+        montar(fonte({ abrir: vi.fn(async () => pedido) }));
+        fireEvent.click(await screen.findByText(/PC-001 · Casa do Cimento/));
+        const itens = within((await screen.findByRole('heading', { name: 'Itens' })).closest('section') as HTMLElement);
+        const cimento = itens.getByText('Cimento').closest('li') as HTMLElement;
+        expect(within(cimento).getByText('retido aguardando decisão: 2')).toBeTruthy();
+        expect(within(cimento).queryByText('recebido')).toBeNull();
+        // a Areia, sem lote, segue "recebido"
+        expect(within(itens.getByText('Areia').closest('li') as HTMLElement).getByText('recebido')).toBeTruthy();
+        // histórico: a linha do Cimento diz quanto ficou retido
+        const historico = within(screen.getByRole('heading', { name: 'Conferências' }).closest('section') as HTMLElement);
+        expect(historico.getByText(/2 sc retido aguardando decisão/)).toBeTruthy();
+    });
 });
+

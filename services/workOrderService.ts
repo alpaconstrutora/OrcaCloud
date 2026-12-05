@@ -10,6 +10,7 @@ import type {
   TransitionValidationResult,
   NonConformanceHistoryRow,
   OeChecklistResponseHistoryRow,
+  SiteDiarySnapshot,
 } from '../types/operational-control'
 import { ALLOWED_TRANSITIONS } from '../types/operational-control'
 
@@ -622,8 +623,26 @@ export const workOrderService = {
   },
 
   /**
+   * A NC inteira pelo id — o que o tratamento (encerrar, eficácia, histórico) mostra. Serve às duas
+   * origens: NC de OE (policy pela OE) e NC de recebimento, sem OE (Qualidade SiAC fase 3a, policy
+   * `non_conformances_recebimento_select`: membro da organização do pedido). `null` = a RLS não mostra.
+   */
+  async lerNC(ncId: string): Promise<Record<string, unknown> | null> {
+    const { data, error } = await supabase
+      .from('non_conformances')
+      .select('*')
+      .eq('id', ncId)
+      .maybeSingle()
+    if (error) throw erroDoBanco(error)
+    return (data ?? null) as Record<string, unknown> | null
+  },
+
+  /**
    * Encerra a NC: causa e ação corretiva obrigatórias (o banco também exige — CHECK), foto da
    * correção opcional. A eficácia fica pendente de verificação.
+   * Vale também para NC de recebimento, sem OE (fase 3a): o UPDATE passa pela policy
+   * `non_conformances_recebimento_update` e os gatilhos da fase 2 gravam o histórico com
+   * `receipt_quality_id`. A foto é só de NC de OE (`evidence_files.work_order_id` é obrigatório).
    */
   async encerrarNC(ncId: string, input: { causa: string; acaoCorretiva: string; evidenciaId?: string }): Promise<void> {
     const causa = input.causa.trim()
@@ -655,6 +674,7 @@ export const workOrderService = {
    * encerramento anterior). Quem/quando verificou é o banco que grava.
    * `motivo` (não eficaz) vai em `eficacia_motivo` — coluna própria, copiada para o histórico
    * (aplicar_20271126120000). A descrição da NC nunca é tocada. Eficaz limpa o motivo.
+   * Vale também para NC de recebimento (sem OE), pela mesma policy de UPDATE do `encerrarNC`.
    */
   async registrarEficacia(ncId: string, eficaz: boolean, motivo?: string): Promise<void> {
     const patch = eficaz
@@ -664,7 +684,10 @@ export const workOrderService = {
     if (error) throw erroDoBanco(error)
   },
 
-  /** Cada mudança da NC (o estado novo), em ordem cronológica — só leitura. */
+  /**
+   * Cada mudança da NC (o estado novo), em ordem cronológica — só leitura. NC de recebimento: o
+   * histórico tem `receipt_quality_id` (policy `non_conformance_history_recebimento_select`).
+   */
   async listarHistoricoNC(ncId: string): Promise<NonConformanceHistoryRow[]> {
     const { data, error } = await supabase
       .from('non_conformance_history')
@@ -737,6 +760,24 @@ export const workOrderService = {
     return data
   },
 
+  /**
+   * NC abertas (ou em tratamento) das OEs da obra — o que o snapshot do Diário lista. Filtra pela
+   * OE (`work_orders!inner` + `project_id`): desde a Qualidade SiAC fase 3a `non_conformances`
+   * também guarda NC de RECEBIMENTO (sem OE, tratada na Qualidade) — ela nunca aparece nem conta
+   * dentro de uma OE/obra. Antes a leitura nem filtrava a obra (vinham NC de todas as obras que a
+   * RLS mostrava). Erro sobe. Usada pelo `reviewDiary` e pelo `OperacionalDiary`.
+   */
+  async ncsAbertasDaObra(projectId: string): Promise<SiteDiarySnapshot['nonConformances']> {
+    const { data, error } = await supabase
+      .from('non_conformances')
+      .select('id, description, severity, status, work_order:work_orders!inner(project_id)')
+      .eq('work_order.project_id', projectId)
+      .in('status', ['open', 'in_treatment'])
+    if (error) throw erroDoBanco(error)
+    return ((data ?? []) as SiteDiarySnapshot['nonConformances'])
+      .map(nc => ({ id: nc.id, description: nc.description, severity: nc.severity, status: nc.status }))
+  },
+
   async reviewDiary(diaryId: string, options: {
     weather?: string
     fieldCondition?: string
@@ -750,16 +791,13 @@ export const workOrderService = {
       .eq('id', diaryId)
       .single()
 
-    const [{ data: workOrders }, { data: ncs }] = await Promise.all([
+    const [{ data: workOrders }, ncs] = await Promise.all([
       supabase
         .from('work_orders')
         .select('id, code, title, status, completion_pct')
         .eq('project_id', current!.project_id)
         .in('status', ['in_progress', 'pending_inspection', 'released']),
-      supabase
-        .from('non_conformances')
-        .select('id, description, severity, status')
-        .in('status', ['open', 'in_treatment']),
+      workOrderService.ncsAbertasDaObra(current!.project_id),
     ])
 
     const snapshot = {

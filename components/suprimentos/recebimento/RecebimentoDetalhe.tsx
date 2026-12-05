@@ -2,9 +2,9 @@ import React from 'react';
 import { AlertCircle, ArrowLeft, Camera, CheckCircle2, ExternalLink, FileText, Loader2, PackageCheck, Paperclip, RefreshCw } from 'lucide-react';
 import Button from '../../ui/Button';
 import { rotuloStatusLogistico, situacaoDaRetirada } from '../../../utils/formaEntrega';
-import { motivoParaNaoReceber, podeReceber, saldoPorItem } from '../../../lib/recebimento';
+import { aguardandoDecisaoDoRetido, motivoParaNaoReceber, podeReceber, retidoPendentePorItem, retidoSemDecisao, rotuloDoProblema, saldoPorItem, MOTIVO_AGUARDANDO_RETIDO } from '../../../lib/recebimento';
 import { ACCEPT_DOCUMENTO_PEDIDO, erroDoArquivoDocumento, rotuloCategoriaDocumento, type CategoriaDocumentoPedido } from '../../../lib/pedidoDocumentos';
-import { fraseDoFinanceiro, type FonteRecebimento, type PedidoAberto } from '../../../services/recebimentoFonte';
+import { anterioresDoPedido, fraseDoFinanceiro, type FonteRecebimento, type PedidoAberto } from '../../../services/recebimentoFonte';
 import ConferenciaForm from './ConferenciaForm';
 import RetiradaForm from './RetiradaForm';
 
@@ -29,7 +29,6 @@ const COR_DO_STATUS: Record<string, string> = {
     'Parcial': 'text-amber-800', 'Pendente': 'text-red-600', 'Resolvida': 'text-green-800', 'Aceita': 'text-gray-800', 'Devolvida': 'text-gray-800',
     'Enviado': 'text-blue-600',
 };
-const ROTULO_PROBLEMA: Record<string, string> = { faltando: 'faltou', quebrado: 'quebrado' };
 const dataCurta = (iso: string | null) => (iso ? new Date(iso.length === 10 ? `${iso}T12:00:00` : iso).toLocaleDateString('pt-BR') : '—');
 const dataHora = (iso: string) => new Date(iso).toLocaleString('pt-BR', { dateStyle: 'short', timeStyle: 'short' });
 const qtd = (n: number) => n.toLocaleString('pt-BR', { maximumFractionDigits: 3 });
@@ -106,12 +105,14 @@ const RecebimentoDetalhe: React.FC<Props> = ({ fonte, orderId, onVoltar, onMudou
         );
     }
 
-    const anteriores = pedido.conferencias.map(c => ({
-        status: c.status,
-        itens: c.itens.map(i => ({ indice: i.indice, code: i.code, quantidadeRecebida: Number(i.recebida) })),
-    }));
+    // Com os lotes da FVM: o devolvido volta ao saldo; o retido sem decisão não.
+    const anteriores = anterioresDoPedido(pedido);
     const saldo = saldoPorItem(pedido.itens, anteriores);
-    const recebe = podeReceber(pedido.status, pedido.fob);
+    // Sem saldo e só retido sem decisão: não há o que conferir — espera a qualidade.
+    const aguardaRetido = aguardandoDecisaoDoRetido(saldo, anteriores);
+    // Retido sem decisão de cada item: nunca aparece como "recebido" (teste real 04/12).
+    const retido = retidoPendentePorItem(pedido.itens, anteriores);
+    const recebe = podeReceber(pedido.status, pedido.fob) && !aguardaRetido;
     const retirada = situacaoDaRetirada(pedido.status);
     const retira = pedido.fob && retirada.pode;
 
@@ -202,7 +203,10 @@ const RecebimentoDetalhe: React.FC<Props> = ({ fonte, orderId, onVoltar, onMudou
                         <CheckCircle2 className="w-4 h-4" /> Registrar retirada
                     </button>
                 )}
-                {!recebe && !retira && motivoReceber && pedido.status !== 'Recebido' && pedido.status !== 'Divergência' && (
+                {aguardaRetido && podeReceber(pedido.status, pedido.fob) && (
+                    <p className="text-sm text-gray-700">{MOTIVO_AGUARDANDO_RETIDO}</p>
+                )}
+                {!recebe && !retira && !aguardaRetido && motivoReceber && pedido.status !== 'Recebido' && pedido.status !== 'Divergência' && (
                     <p className="text-sm text-gray-600">{motivoReceber}</p>
                 )}
             </section>
@@ -217,8 +221,10 @@ const RecebimentoDetalhe: React.FC<Props> = ({ fonte, orderId, onVoltar, onMudou
                                 <span className="block text-sm text-gray-900">{it.description || it.code || `Item ${i + 1}`}</span>
                                 <span className="block text-xs text-gray-500">Pedido: {qtd(it.quantity)} {it.unit || ''}</span>
                             </span>
-                            <span className={`text-sm font-normal whitespace-nowrap ${saldo[i] > 0 ? 'text-amber-800' : 'text-green-800'}`}>
-                                {saldo[i] > 0 ? `a receber ${qtd(saldo[i])}` : 'recebido'}
+                            <span className="flex flex-col items-end text-sm font-normal text-right">
+                                {saldo[i] > 0 && <span className="whitespace-nowrap text-amber-800">a receber {qtd(saldo[i])}</span>}
+                                {retido[i] > 0 && <span className="whitespace-nowrap text-amber-800">retido aguardando decisão: {qtd(retido[i])}</span>}
+                                {!(saldo[i] > 0) && !(retido[i] > 0) && <span className="whitespace-nowrap text-green-800">recebido</span>}
                             </span>
                         </li>
                     ))}
@@ -293,7 +299,10 @@ const RecebimentoDetalhe: React.FC<Props> = ({ fonte, orderId, onVoltar, onMudou
                                     {c.itens.map((i, k) => (
                                         <li key={k}>
                                             {i.description || i.code}: {qtd(Number(i.recebida))} de {qtd(Number(i.pedida))} {i.unit || ''}
-                                            {i.problema ? <span className="text-red-600"> · {ROTULO_PROBLEMA[i.problema] ?? i.problema}</span> : null}
+                                            {i.problema ? <span className="text-red-600"> · {rotuloDoProblema(i.problema)}</span> : null}
+                                            {retidoSemDecisao(anteriores[n]?.itens[k]?.lotes) > 0 ? (
+                                                <span className="text-amber-800">{` · ${qtd(retidoSemDecisao(anteriores[n]?.itens[k]?.lotes))}${i.unit ? ` ${i.unit}` : ''} retido aguardando decisão`}</span>
+                                            ) : null}
                                         </li>
                                     ))}
                                 </ul>
@@ -312,7 +321,7 @@ const RecebimentoDetalhe: React.FC<Props> = ({ fonte, orderId, onVoltar, onMudou
                             <ul className="space-y-2">
                                 {pedido.divergencias.map(d => (
                                     <li key={d.id} className="text-sm text-gray-700">
-                                        <span className="text-gray-900">{d.description}</span>: {qtd(Number(d.quantity))} {d.unit || ''} {ROTULO_PROBLEMA[d.issue ?? ''] ?? d.issue}
+                                        <span className="text-gray-900">{d.description}</span>: {qtd(Number(d.quantity))} {d.unit || ''} {rotuloDoProblema(d.issue)}
                                         {' · '}<span className={COR_DO_STATUS[d.status] || 'text-gray-600'}>{d.status}</span>
                                         {d.resposta_fornecedor && <span className="block text-xs text-gray-500">Fornecedor: {d.resposta_fornecedor}</span>}
                                         {d.resolucao && <span className="block text-xs text-gray-500">Resolução: {d.resolucao}</span>}

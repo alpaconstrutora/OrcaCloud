@@ -11,7 +11,7 @@ let respostaPorTabela: Record<string, Resposta> = {};
 function cadeia(tabela?: string) {
   const r = () => (tabela !== undefined && respostaPorTabela[tabela]) || resposta;
   const c: Record<string, unknown> = {};
-  for (const m of ['select', 'eq', 'in', 'order', 'upsert', 'insert', 'update', 'delete']) {
+  for (const m of ['select', 'eq', 'neq', 'not', 'in', 'order', 'limit', 'upsert', 'insert', 'update', 'delete']) {
     c[m] = (...args: unknown[]) => {
       chamadas.push({ metodo: m, args });
       return c;
@@ -412,6 +412,155 @@ describe('qualidadeSiacService', () => {
     respostaRpc = { data: null, error: { message: 'Could not find the function', code: 'PGRST202' } };
     respostaPorTabela.work_order_validations = { data: null, error: { message: 'sem acesso' } };
     await expect(qualidadeSiacService.inspecoesAprovadas('alpa')).rejects.toThrow('sem acesso');
+  });
+
+  // ─── Fase 3a ────────────────────────────────────────────────────────────────
+
+  it('sugestoesDeRecebimentos: marcas dos recebimentos anteriores da org do pedido (RLS), mais recentes primeiro', async () => {
+    resposta = {
+      data: [
+        { controlled_item_id: 'areia', created_at: '2026-12-02T10:00:00Z',
+          purchase_receipt_items: { order_item_code: 'X9', description: 'Areia média' } },
+        { controlled_item_id: 'cimento', created_at: '2026-12-01T10:00:00Z',
+          purchase_receipt_items: [{ order_item_code: null, description: 'Cimento CP-II' }] },
+        { controlled_item_id: 'brita', created_at: '2026-11-30T10:00:00Z', purchase_receipt_items: null },
+      ],
+      error: null,
+    };
+    const r = await qualidadeSiacService.sugestoesDeRecebimentos('garden');
+    expect(achar('rpc')).toHaveLength(0);
+    expect(achar('from')[0].args).toEqual(['purchase_receipt_item_quality']);
+    expect(achar('select')[0].args[0]).toContain('purchase_receipt_items!inner(order_item_code, description)');
+    expect(achar('eq').map((c) => c.args)).toEqual([['organization_id', 'garden']]);
+    expect(achar('order')[0].args).toEqual(['created_at', { ascending: false }]);
+    expect(r).toEqual([
+      { code: 'X9', description: 'Areia média', controlledItemId: 'areia', em: '2026-12-02T10:00:00Z' },
+      { code: null, description: 'Cimento CP-II', controlledItemId: 'cimento', em: '2026-12-01T10:00:00Z' },
+    ]);
+
+    resposta = { data: null, error: { message: 'permission denied' } };
+    await expect(qualidadeSiacService.sugestoesDeRecebimentos('garden')).rejects.toThrow('permission denied');
+  });
+
+  it('recebimentosConferidos: pela RPC quality_recebimentos_conferidos_do_sgq — só contagem', async () => {
+    respostaRpc = {
+      data: [
+        { controlled_item_id: 'cimento', conferido_em: '2026-12-01T10:00:00Z', obra_em_andamento: true, aceito: true },
+        { controlled_item_id: 'areia', conferido_em: '2026-12-02T10:00:00Z', obra_em_andamento: null, aceito: false },
+      ],
+      error: null,
+    };
+    const r = await qualidadeSiacService.recebimentosConferidos('alpa');
+    expect(achar('rpc').map((c) => c.args)).toEqual([['quality_recebimentos_conferidos_do_sgq', { p_sgq: 'alpa' }]]);
+    expect(achar('from')).toHaveLength(0);
+    expect(r).toEqual([
+      { controlled_item_id: 'cimento', conferido_em: '2026-12-01T10:00:00Z', obra_em_andamento: true, aceito: true },
+      { controlled_item_id: 'areia', conferido_em: '2026-12-02T10:00:00Z', obra_em_andamento: false, aceito: false },
+    ]);
+  });
+
+  const ncDaRpc = {
+    id: 'nc1', origem: 'RECEBIMENTO', work_order_id: null, receipt_quality_id: 'q1', organization_id: 'garden',
+    organizacao: 'Garden SPE', controlled_item_id: 'cimento', item_nome: 'Cimento Portland', item_tipo: 'MATERIAL',
+    fornecedor: 'Casa do Cimento', obra: 'Garden', pedido_numero: 'PC-001', description: 'Sacos rasgados',
+    severity: 'moderate', status: 'open', eficacia: null, created_at: '2026-12-04T10:00:00Z', closed_at: null,
+    destino: 'retido', quantidade_reprovada: '10', restricao: null,
+  };
+
+  it('ncsDaQualidade: pela RPC quality_ncs_do_sgq (OE e recebimento); números como número', async () => {
+    respostaRpc = { data: [ncDaRpc], error: null };
+    const r = await qualidadeSiacService.ncsDaQualidade('alpa');
+    expect(achar('rpc').map((c) => c.args)).toEqual([['quality_ncs_do_sgq', { p_sgq: 'alpa' }]]);
+    expect(achar('from')).toHaveLength(0);
+    expect(r).toEqual([{ ...ncDaRpc, quantidade_reprovada: 10 }]);
+  });
+
+  for (const [code, sufixo] of [
+    ['PGRST202', '(p_sgq) in the schema cache'],
+    ['42883', '(p_sgq => uuid) does not exist'],
+  ]) {
+    it(`recebimentosConferidos: RPC ainda não aplicada (${code}) → nenhum lote conferido (só o núcleo da 910000 grava)`, async () => {
+      respostaRpc = { data: null, error: { message: `function public.quality_recebimentos_conferidos_do_sgq${sufixo}`, code } };
+      expect(await qualidadeSiacService.recebimentosConferidos('alpa')).toEqual([]);
+    });
+
+    it(`ncsDaQualidade: RPC ainda não aplicada (${code}) → NC das OEs pela RLS, no mesmo formato`, async () => {
+      respostaRpc = { data: null, error: { message: `function public.quality_ncs_do_sgq${sufixo}`, code } };
+      respostaPorTabela.quality_settings = { data: [{ organization_id: 'garden' }], error: null };
+      respostaPorTabela.non_conformances = {
+        data: [{
+          id: 'nc9', work_order_id: 'wo1', controlled_item_id: 'forma', description: 'Fôrma torta', severity: 'major',
+          status: 'open', eficacia: null, created_at: '2026-12-01T10:00:00Z', closed_at: null,
+          work_order: { org_id: 'garden', project: { name: 'Garden' } },
+          item: [{ nome: 'execução de fôrma', tipo: 'SERVICO' }],
+        }],
+        error: null,
+      };
+      const r = await qualidadeSiacService.ncsDaQualidade('alpa');
+      expect(achar('from').map((c) => c.args[0])).toEqual(['quality_settings', 'non_conformances']);
+      expect(achar('eq').map((c) => c.args)).toContainEqual(['sgq_organization_id', 'alpa']);
+      const sel = achar('select').map((c) => c.args[0] as string).find((x) => x.includes('work_orders!inner'));
+      expect(sel).toBeTruthy();
+      expect(achar('in').map((c) => c.args)).toContainEqual(['work_order.org_id', ['alpa', 'garden']]);
+      expect(r).toEqual([{
+        id: 'nc9', origem: 'OE', work_order_id: 'wo1', receipt_quality_id: null, organization_id: 'garden', organizacao: null,
+        controlled_item_id: 'forma', item_nome: 'execução de fôrma', item_tipo: 'SERVICO', fornecedor: null, obra: 'Garden',
+        pedido_numero: null, description: 'Fôrma torta', severity: 'major', status: 'open', eficacia: null,
+        created_at: '2026-12-01T10:00:00Z', closed_at: null, destino: null, quantidade_reprovada: null, restricao: null,
+      }]);
+    });
+  }
+
+  it('recebimentosConferidos e ncsDaQualidade: 42883 de OUTRA função ou 42501 sobem — nunca lista vazia calada', async () => {
+    respostaRpc = { data: null, error: { message: 'function public.minhas_orgs_membro() does not exist', code: '42883' } };
+    await expect(qualidadeSiacService.recebimentosConferidos('alpa')).rejects.toThrow('minhas_orgs_membro');
+    await expect(qualidadeSiacService.ncsDaQualidade('alpa')).rejects.toThrow('minhas_orgs_membro');
+    respostaRpc = { data: null, error: { message: 'Sem acesso ao sistema da qualidade desta organização.', code: '42501' } };
+    await expect(qualidadeSiacService.recebimentosConferidos('alpa')).rejects.toThrow('Sem acesso');
+    await expect(qualidadeSiacService.ncsDaQualidade('alpa')).rejects.toThrow('Sem acesso');
+    expect(achar('from')).toHaveLength(0);
+  });
+
+  it('decidirRetido: RPC quality_decidir_retido com destino e restrição (aparada; vazia = null); erro sobe', async () => {
+    respostaRpc = { data: null, error: null };
+    await qualidadeSiacService.decidirRetido('q1', 'aceito_restricao', '  usar só em contrapiso ');
+    await qualidadeSiacService.decidirRetido('q2', 'devolvido');
+    await qualidadeSiacService.decidirRetido('q3', 'devolvido', '   ');
+    expect(achar('rpc').map((c) => c.args)).toEqual([
+      ['quality_decidir_retido', { p_quality_id: 'q1', p_destino: 'aceito_restricao', p_restricao: 'usar só em contrapiso' }],
+      ['quality_decidir_retido', { p_quality_id: 'q2', p_destino: 'devolvido', p_restricao: null }],
+      ['quality_decidir_retido', { p_quality_id: 'q3', p_destino: 'devolvido', p_restricao: null }],
+    ]);
+    respostaRpc = { data: null, error: { message: 'Este material já foi decidido.', code: '22023' } };
+    await expect(qualidadeSiacService.decidirRetido('q1', 'devolvido')).rejects.toThrow('já foi decidido');
+  });
+
+  it('pedidoDoLote: lê o pedido do lote pela RLS (lote → item do recibo → recibo → pedido), com status', async () => {
+    resposta = {
+      data: {
+        item: { recibo: { pedido: {
+          id: 'po-7', number: 'PC-7', status: 'Recebido', supplier_id: 's1', organization_id: 'org-a', empresa_id: null, project_id: 'p1',
+        } } },
+      },
+      error: null,
+    };
+    const p = await qualidadeSiacService.pedidoDoLote('q-1');
+    expect(achar('from')[0].args).toEqual(['purchase_receipt_item_quality']);
+    expect(achar('eq')[0].args).toEqual(['id', 'q-1']);
+    const sel = String(achar('select')[0].args[0]);
+    expect(sel).toMatch(/purchase_receipt_items/);
+    expect(sel).toMatch(/purchase_receipts/);
+    expect(sel).toMatch(/purchase_orders\(id, number, status, supplier_id, organization_id, empresa_id, project_id\)/);
+    expect(p).toEqual({ id: 'po-7', number: 'PC-7', status: 'Recebido', supplier_id: 's1', organization_id: 'org-a', empresa_id: null, project_id: 'p1' });
+  });
+
+  it('pedidoDoLote: embeds como lista (PostgREST antigo) também servem; sem linha visível → null; erro sobe', async () => {
+    resposta = { data: { item: [{ recibo: [{ pedido: [{ id: 'po-1', number: 'PC-1', status: 'Entregue' }] }] }] }, error: null };
+    expect((await qualidadeSiacService.pedidoDoLote('q-1'))?.status).toBe('Entregue');
+    resposta = { data: null, error: null };
+    expect(await qualidadeSiacService.pedidoDoLote('q-1')).toBeNull();
+    resposta = { data: null, error: { message: 'permission denied' } };
+    await expect(qualidadeSiacService.pedidoDoLote('q-1')).rejects.toThrow('permission denied');
   });
 
   it('erro do supabase vira Error com a mensagem', async () => {

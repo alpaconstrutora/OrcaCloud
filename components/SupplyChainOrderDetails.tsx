@@ -9,7 +9,7 @@ import { ColumnConfig, useTableColumns, ColumnConfigButton, SortableHeader, useP
 import { PurchaseOrder, PurchaseOrderComprador, PurchaseOrderItem, PedidoFinanceiro } from '../types';
 import { orderService } from '../services/orderService';
 import { getOrderNumberLockReason, regenerateOrderNumber } from '../services/orderNumberRegenService';
-import { receiptService, PurchaseReceipt } from '../services/receiptService';
+import { receiptService, PurchaseReceipt, anterioresDosRecibos } from '../services/receiptService';
 import { whatsappService } from '../services/whatsappService';
 import { whatsappOpenwaService, ErroWhatsappOpenwa, type SituacaoOpenwa } from '../services/whatsappOpenwaService';
 import {
@@ -30,7 +30,8 @@ import { ThreeWayMatchPanel } from './ThreeWayMatchPanel';
 import OrderLifeline, { OrderStatus } from './OrderLifeline';
 import OrderChat from './OrderChat';
 import OrderReceiptModal from './OrderReceiptModal';
-import { podeReceber } from '../lib/recebimento';
+import { aguardandoDecisaoDoRetido, podeReceber, rotuloDoProblema, saldoPorItem } from '../lib/recebimento';
+import BotaoReceberPedido from './suprimentos/BotaoReceberPedido';
 import { criarFonteRecebimento, fraseDoFinanceiro } from '../services/recebimentoFonte';
 import { ehFob, rotuloStatusLogistico, situacaoDaRetirada } from '../utils/formaEntrega';
 import { hojeLocal } from '../utils/baixaRecebivel';
@@ -56,6 +57,9 @@ import { ehCompradorDoPedido } from '../utils/pedidoPerfil';
 import { round2 } from '../utils/financialMath';
 import { fornecedorPodeCotar, temCotacao, totalEfetivoDoPedido, totalReferenciaDoPedido, valorEfetivoDoItem } from '../utils/pedidoItemValor';
 import MoneyCentsInput from './ui/MoneyCentsInput';
+import { useMateriaisControlados } from '../hooks/useMateriaisControlados';
+import MaterialControladoCampo, { SeloControlado, nomeDoMaterial } from './suprimentos/MaterialControladoCampo';
+import { comMarca, marcaAoSalvar, sugerirMaterial } from '../utils/qualidadeSiac';
 
 interface SupplyChainOrderDetailsProps {
     orderId: string;
@@ -347,6 +351,9 @@ const SupplyChainOrderDetails: React.FC<SupplyChainOrderDetailsProps> = ({ order
     const [editUnit, setEditUnit] = React.useState<string>('');
     // `null` = sem cotação (campo esvaziado).
     const [editQuotedPrice, setEditQuotedPrice] = React.useState<number | null>(null);
+    // Material controlado do item em edição (Qualidade SiAC fase 3a): `undefined` = nunca decidido
+    // (o campo mostra a sugestão, que só vale ao salvar o item); `null` = desmarcado de propósito.
+    const [editMarca, setEditMarca] = React.useState<string | null | undefined>(undefined);
     const [receipts, setReceipts] = React.useState<PurchaseReceipt[]>([]);
     // Bucket 'receipts' é privado: photo_path guarda o PATH; resolvemos signed URL
     // (15min) por path para exibir a foto do comprovante. (Fase 1 privatização storage.)
@@ -377,6 +384,14 @@ const SupplyChainOrderDetails: React.FC<SupplyChainOrderDetailsProps> = ({ order
     // o pedido já tem dono). Só o comprador consulta: o botão e a caixa do chat são dele.
     const [situacaoOpenwa, setSituacaoOpenwa] = React.useState<SituacaoOpenwa | null>(null);
     const orgDoPedido = order?.organizationId ?? null;
+    // Materiais controlados do SGQ da organização DO PEDIDO (REGRA #5: o pedido já tem dono). Só o
+    // comprador marca — o fornecedor não lê a lista nem vê o campo.
+    const materiaisControlados = useMateriaisControlados(ehComprador ? orgDoPedido : null);
+    /** Sugestão para o item em edição: só enquanto a marca não foi decidida. */
+    const sugestaoDaEdicao = (item: PurchaseOrderItem | undefined, descricao: string) =>
+        item && editMarca === undefined
+            ? sugerirMaterial({ code: item.code, description: descricao }, materiaisControlados.materiais, materiaisControlados.anteriores)
+            : null;
     React.useEffect(() => {
         if (!ehComprador || !orgDoPedido) { setSituacaoOpenwa(null); return; }
         let vivo = true;
@@ -622,6 +637,7 @@ const SupplyChainOrderDetails: React.FC<SupplyChainOrderDetailsProps> = ({ order
         setEditDescription(item.description || '');
         setEditUnit(item.unit || '');
         setEditQuotedPrice(item.quotedUnitPrice ?? null);
+        setEditMarca(item.controlledItemId);
     };
 
     // §22 — depois de editar ou excluir UM item, atualizar o array local em vez de
@@ -668,7 +684,16 @@ const SupplyChainOrderDetails: React.FC<SupplyChainOrderDetailsProps> = ({ order
             const freshOrder = await orderService.getOrderById(orderId);
             if (!freshOrder) { notify("Erro ao carregar pedido.", "error"); return; }
             const newItems = [...freshOrder.items];
-            newItems[idx] = {
+            // A marca vai junto com o resto do item: decidida no campo, ou a sugestão que o campo
+            // mostrava; sem as duas, o item fica como estava (a chave nem entra).
+            // O campo mora na célula Descrição: com a coluna escondida pelo configurador ninguém viu a
+            // sugestão, então ela não vira marca (a já decidida continua).
+            const marca = marcaAoSalvar(
+                editMarca,
+                sugestaoDaEdicao(order.items[idx], editDescription),
+                tableColumns.visibleColumns.includes('description'),
+            );
+            newItems[idx] = comMarca({
                 ...newItems[idx],
                 description: editDescription,
                 unit: editUnit,
@@ -681,7 +706,7 @@ const SupplyChainOrderDetails: React.FC<SupplyChainOrderDetailsProps> = ({ order
                 // Par cotado: quantidade nova × unitário cotado; vazio = sem cotação.
                 quotedUnitPrice: editQuotedPrice,
                 quotedTotal: editQuotedPrice == null ? null : round2(editQty * editQuotedPrice),
-            };
+            }, marca);
             const salvo = await orderService.updateOrder(orderId, { items: newItems }, freshOrder.version);
             setEditingIndex(null);
             aplicarItensSalvos(salvo);
@@ -1089,6 +1114,11 @@ const SupplyChainOrderDetails: React.FC<SupplyChainOrderDetailsProps> = ({ order
 
     // Frete FOB muda como o rastreamento e o status se leem (utils/formaEntrega).
     const pedidoFob = ehFob(order.deliveryMethod);
+    // Sem saldo e só retido sem decisão: o "Receber" não teria o que conferir — fica desligado com
+    // o motivo, pela MESMA regra do celular (lib/recebimento.ts). Os recibos (com os lotes) já vêm
+    // de `carregarAnexosDoPedido`; nenhuma leitura nova.
+    const recebidosAntes = anterioresDosRecibos(receipts);
+    const aguardaRetido = aguardandoDecisaoDoRetido(saldoPorItem(order.items, recebidosAntes), recebidosAntes);
     // 3-way match é só do comprador: se a escolha for ela e quem vê é o
     // fornecedor, cai na Conferência.
     const subAbaRecebimento: SubAbaRecebimento =
@@ -1156,13 +1186,33 @@ const SupplyChainOrderDetails: React.FC<SupplyChainOrderDetailsProps> = ({ order
         switch (key) {
             case 'code':
                 return <span className="text-sm font-normal text-gray-600">{item.code}</span>;
-            case 'description':
-                return editando ? (
-                    <input type="text" value={editDescription} onChange={(e) => setEditDescription(e.target.value)}
-                        className={`w-full ${inputDaCelula} ${A.ring}`} />
-                ) : (
-                    <span className="text-sm font-normal text-gray-700">{item.description}</span>
+            case 'description': {
+                if (editando) {
+                    // O campo "Material controlado" mora na edição do item que já existe — a
+                    // descrição é a célula que identifica o item. Some sem materiais no SGQ.
+                    const sugestao = sugestaoDaEdicao(item, editDescription);
+                    return (
+                        <div className="space-y-1.5">
+                            <input type="text" value={editDescription} onChange={(e) => setEditDescription(e.target.value)}
+                                aria-label="Descrição" className={`w-full ${inputDaCelula} ${A.ring}`} />
+                            <MaterialControladoCampo
+                                lista={materiaisControlados}
+                                valor={editMarca !== undefined ? editMarca : (sugestao?.id ?? null)}
+                                sugerido={editMarca === undefined && sugestao !== null}
+                                onChange={setEditMarca}
+                                // Mesma altura do input de descrição ao lado (célula, não formulário).
+                                inputClassName={`w-full pr-8 text-gray-900 disabled:bg-gray-50 disabled:cursor-not-allowed ${inputDaCelula} ${A.ring}`}
+                            />
+                        </div>
+                    );
+                }
+                return (
+                    <span className="text-sm font-normal text-gray-700">
+                        {item.description}
+                        {ehComprador && item.controlledItemId && <SeloControlado nome={nomeDoMaterial(materiaisControlados, item.controlledItemId)} />}
+                    </span>
                 );
+            }
             case 'quantity':
                 return editando ? (
                     <input type="number" value={editQty} onChange={(e) => setEditQty(parseFloat(e.target.value) || 0)}
@@ -1275,13 +1325,7 @@ const SupplyChainOrderDetails: React.FC<SupplyChainOrderDetailsProps> = ({ order
 
                     {/* Mesma regra do celular (lib/recebimento.ts): CIF já "Em Trânsito"; FOB depois da retirada. */}
                     {ehComprador && podeReceber(order.status, ehFob(order.deliveryMethod)) && currentUser?.email !== supplierEmail && (
-                        <button
-                            onClick={() => setShowReceiptModal(true)}
-                            className="flex items-center gap-1.5 h-9 px-3.5 bg-emerald-600 text-white rounded-[6px] text-[13px] font-medium hover:bg-emerald-700 transition-all active:scale-95"
-                        >
-                            <CheckCircle2 className="w-[15px] h-[15px]" />
-                            Receber
-                        </button>
+                        <BotaoReceberPedido aguardaRetido={aguardaRetido} onReceber={() => setShowReceiptModal(true)} />
                     )}
 
                     {/* "Salvar alterações" do formulário embutido, por portal — só nas
@@ -1664,6 +1708,7 @@ const SupplyChainOrderDetails: React.FC<SupplyChainOrderDetailsProps> = ({ order
                             itensGravados={order.items}
                             versaoGravada={order.version}
                             onTelaOrcamento={setTelaOrcamentoAberta}
+                            materiaisDoDetalhe={materiaisControlados}
                         />
                     </div>
                 )}
@@ -2329,7 +2374,7 @@ const SupplyChainOrderDetails: React.FC<SupplyChainOrderDetailsProps> = ({ order
                                                 <p className="text-xs font-bold text-gray-900 leading-snug">{d.description}</p>
                                                 <p className="text-xs text-gray-500 mt-0.5">
                                                     {d.quantity} {d.unit} —{' '}
-                                                    <span className="font-bold text-amber-600 uppercase">{d.issue}</span>
+                                                    <span className="font-medium text-amber-600">{rotuloDoProblema(d.issue)}</span>
                                                 </p>
                                             </div>
                                             <span className={`shrink-0 px-2 py-0.5 rounded-lg text-[9px] font-black uppercase tracking-widest border ${statusColors[d.status]}`}>

@@ -153,3 +153,19 @@ describe('vistas da landing (E2)', () => {
         expect(motivoDasVistas([vista({ pontos: [{ area_id: 'p', x: 0.1, y: 0.1 }] })])).toBeNull();
     });
 });
+
+describe('fachadas dentro da vista (E3)', () => {
+    const QUADRADO = [{ x: 0, y: 0 }, { x: 1, y: 0 }, { x: 1, y: 1 }, { x: 0, y: 1 }];
+    const fachada = { id: 'f1', tower_id: 't1', cantos: QUADRADO, andar_de: 1, andar_ate: 1, colunas: 2, celulas: [['u1', null]] };
+    const vista = (o: Record<string, unknown> = {}) => ({ id: 'v1', nome: 'Fachada', imagem_url: 'https://x/f.jpg', pontos: [], ...o });
+
+    it('vista sem a chave lê fachadas vazias; a fachada gravada é lida (não se perde ao salvar)', () => {
+        expect(vistasDaLanding({ landing: { vistas: [vista()] } })[0].fachadas).toEqual([]);
+        expect(vistasDaLanding({ landing: { vistas: [vista({ fachadas: [fachada, 'lixo'] })] } })[0].fachadas).toEqual([fachada]);
+    });
+
+    it('motivoDasVistas inclui a fachada incompleta', () => {
+        expect(motivoDasVistas(vistasDaLanding({ landing: { vistas: [vista({ fachadas: [{ ...fachada, cantos: [] }] })] } })))
+            .toBe('Clique os 4 cantos da fachada 1 da vista "Fachada".');
+    });
+});

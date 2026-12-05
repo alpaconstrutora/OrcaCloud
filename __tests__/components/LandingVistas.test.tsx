@@ -129,3 +129,101 @@ describe('LandingVistas', () => {
         expect(container.querySelector('video')).not.toBeNull();
     });
 });
+
+// ── E3: fachadas e unidades (docs/planos/2026-12-05-oportunidade-landing-e3-plano.md, Task 3) ──────────────────────
+import type { UnidadeDaFachada } from '../../utils/landingFachada';
+
+const QUADRADO = [{ x: 0, y: 0 }, { x: 1, y: 0 }, { x: 1, y: 1 }, { x: 0, y: 1 }];
+const u1: UnidadeDaFachada = { id: 'u1', nome: '101', tipologia: '2 dormitórios', area_privativa: 75, andar: 1, situacao: 'disponivel', preco: 500000 };
+const u2: UnidadeDaFachada = { id: 'u2', nome: '102', tipologia: '2 dormitórios', area_privativa: 75, andar: 1, situacao: 'vendida', preco: null };
+const u3: UnidadeDaFachada = { id: 'u3', nome: '103', tipologia: '3 dormitórios', area_privativa: 90, andar: 1, situacao: 'reservada', preco: null };
+const comFachada = (o: Partial<VistaDaLanding> = {}): VistaDaLanding => ({
+    id: 'vf', nome: 'Fachada', imagem_url: 'https://x/f.jpg', pontos: [],
+    fachadas: [{ id: 'f1', tower_id: 't1', cantos: QUADRADO, andar_de: 1, andar_ate: 1, colunas: 3, celulas: [['u1', 'u2', 'u3']] }],
+    ...o,
+});
+const celula = (nome: string) => screen.getByRole('button', { name: nome });
+
+describe('LandingVistas — fachada (E3)', () => {
+    it('as unidades aparecem na situação de hoje, com o rótulo "Situação de hoje"', () => {
+        render(<LandingVistas vistas={[comFachada()]} areas={[]} unidades={[u1, u2, u3]} />);
+        expect(celula('Unidade 101, Disponível').getAttribute('data-situacao')).toBe('disponivel');
+        expect(celula('Unidade 102, Vendida').getAttribute('data-situacao')).toBe('vendida');
+        expect(celula('Unidade 103, Reservada').getAttribute('data-situacao')).toBe('reservada');
+        expect(screen.getByText('Situação de hoje')).toBeTruthy();
+    });
+
+    it('a disponível abre o cartão com tipologia, área, andar, situação e preço de tabela', () => {
+        render(<LandingVistas vistas={[comFachada()]} areas={[]} unidades={[u1, u2, u3]} />);
+        fireEvent.click(celula('Unidade 101, Disponível'));
+        const cartao = screen.getByRole('dialog', { name: 'Unidade 101' });
+        expect(cartao.textContent).toContain('2 dormitórios');
+        expect(cartao.textContent).toContain('75 m² privativos');
+        expect(cartao.textContent).toContain('1º andar');
+        expect(cartao.textContent).toContain('Disponível');
+        expect(cartao.textContent?.replace(/\s/g, ' ')).toContain('R$ 500.000,00');
+    });
+
+    it('a vendida abre o cartão sem preço', () => {
+        render(<LandingVistas vistas={[comFachada()]} areas={[]} unidades={[u1, u2, u3]} />);
+        fireEvent.click(celula('Unidade 102, Vendida'));
+        const cartao = screen.getByRole('dialog', { name: 'Unidade 102' });
+        expect(cartao.textContent).toContain('Vendida');
+        expect(cartao.textContent).not.toContain('R$');
+    });
+
+    it('Enter na célula abre o cartão; Esc fecha e devolve o foco à célula', () => {
+        render(<LandingVistas vistas={[comFachada()]} areas={[]} unidades={[u1, u2, u3]} />);
+        const c = celula('Unidade 103, Reservada');
+        c.focus();
+        fireEvent.keyDown(c, { key: 'Enter' });
+        expect(screen.getByRole('dialog', { name: 'Unidade 103' })).toBeTruthy();
+        fireEvent.keyDown(document, { key: 'Escape' });
+        expect(screen.queryByRole('dialog')).toBeNull();
+        expect(document.activeElement).toBe(c);
+    });
+
+    it('célula de unidade que o servidor não devolveu não é desenhada (RF 1)', () => {
+        render(<LandingVistas vistas={[comFachada()]} areas={[]} unidades={[u1]} />);
+        expect(screen.getAllByRole('button', { name: /^Unidade / })).toHaveLength(1);
+    });
+
+    it('fachada de cantos cruzados não desenha nada nem mostra a situação de hoje (RF 2)', () => {
+        const cruzada = comFachada();
+        cruzada.fachadas[0].cantos = [{ x: 0, y: 0 }, { x: 1, y: 1 }, { x: 1, y: 0 }, { x: 0, y: 1 }];
+        render(<LandingVistas vistas={[cruzada]} areas={[]} unidades={[u1, u2, u3]} />);
+        expect(screen.queryAllByRole('button', { name: /^Unidade / })).toHaveLength(0);
+        expect(screen.queryByText('Situação de hoje')).toBeNull();
+    });
+
+    it('lazer e fachada na mesma vista: um cartão por vez; ponto com id igual ao da unidade abre só o lazer (RF 4)', () => {
+        const mesmoId: AreaDeLazer = { id: 'u1', nome: 'Piscina', descricao: null, area: null };
+        render(<LandingVistas vistas={[comFachada({ pontos: [{ area_id: 'u1', x: 0.5, y: 0.9 }] })]} areas={[mesmoId]} unidades={[u1, u2, u3]} />);
+        fireEvent.click(celula('Unidade 101, Disponível'));
+        expect(screen.getByRole('dialog', { name: 'Unidade 101' })).toBeTruthy();
+        fireEvent.click(screen.getByRole('button', { name: 'Piscina' }));
+        expect(screen.getAllByRole('dialog')).toHaveLength(1);
+        expect(screen.getByRole('dialog', { name: 'Piscina' })).toBeTruthy();
+        expect(celula('Unidade 101, Disponível').getAttribute('aria-expanded')).toBe('false');
+    });
+
+    it('com movimento as unidades acendem; com movimento reduzido, não', () => {
+        const { unmount } = render(<LandingVistas vistas={[comFachada()]} areas={[]} unidades={[u1, u2, u3]} />);
+        expect(celula('Unidade 101, Disponível').getAttribute('class')).toContain('landing-celula-acende');
+        unmount();
+        reduz = true;
+        render(<LandingVistas vistas={[comFachada()]} areas={[]} unidades={[u1, u2, u3]} />);
+        expect(celula('Unidade 101, Disponível').getAttribute('class') ?? '').not.toContain('landing-celula-acende');
+    });
+});
+
+describe('LandingVistas — celular (E3, achado no localhost)', () => {
+    it('a lista "Escolha a vista" rola dentro dela: a grade não cresce até caber todos os botões (página estourava 520 px em 390)', () => {
+        render(<LandingVistas vistas={[comFachada({ id: 'a', nome: 'Vista aérea' }), comFachada({ id: 'b', nome: 'Salão de festas' })]} areas={[]} unidades={[]} />);
+        const nav = screen.getByRole('navigation');
+        const grade = nav.parentElement as HTMLElement;
+        expect(grade.className).toContain('grid-cols-1');
+        expect(nav.className).toContain('min-w-0');
+        expect((nav.nextElementSibling as HTMLElement).className).toContain('min-w-0');
+    });
+});

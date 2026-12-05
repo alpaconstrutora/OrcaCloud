@@ -7,8 +7,12 @@
  * cruzada e "sol agora". Clique na linha seleciona a etiqueta. Só leitura do
  * desenho; data, hora e latitude suposta são do navegador — os VIZINHOS são do
  * ESTUDO desde a M5b do Estudo de Massa (`blueprint_study_entorno`).
+ *
+ * ESPELHO DE VENDAS 3D (E4, 04/12/2026): "Enviar entorno ao Espelho 3D" grava no Empreendimento a latitude, o norte
+ * e os vizinhos já resolvidos em prismas — o sol do lugar e os vizinhos que o corretor, o investidor e o comprador
+ * veem. Mostra a situação (nunca enviado / em dia / o desenho mudou), como o contorno da torre (F1b).
  */
-import React, { useMemo } from 'react';
+import React, { useMemo, useState } from 'react';
 import { AlertTriangle, Plus, Sun, Trash2 } from 'lucide-react';
 import type { BoundaryPapel, ObjectId } from '../../utils/blueprintKernel';
 import {
@@ -59,12 +63,80 @@ interface Props {
   /** Vizinhos que este navegador guardava do jeito antigo (chave global), para trazer ao estudo. */
   vizinhosDoNavegador?: number;
   onTrazerDoNavegador?: () => void;
+  /** E4: o entorno no Espelho de Vendas 3D do Empreendimento ligado ao estudo. Ausente = a seção não aparece. */
+  espelho?: EntornoNoEspelho;
+}
+
+export interface EntornoNoEspelho {
+  /** O Empreendimento que recebe; null = o estudo não está ligado a nenhum. */
+  empreendimento: string | null;
+  /** Por que não dá para enviar (sem norte, sem latitude, carregando…); null = dá. */
+  motivo: string | null;
+  situacao: 'NUNCA' | 'EM_DIA' | 'MUDOU' | 'CARREGANDO';
+  enviadoEm: string | null;
+  vizinhos: number;
+  onEnviar: () => Promise<string>;
+}
+
+/** "04/12/2026 14:32". */
+const quandoFoi = (iso: string) => {
+  const d = new Date(iso);
+  return Number.isNaN(d.getTime()) ? iso : d.toLocaleString('pt-BR', { day: '2-digit', month: '2-digit', year: 'numeric', hour: '2-digit', minute: '2-digit' });
+};
+
+function EntornoNoEspelho3D({ espelho }: { espelho: EntornoNoEspelho }) {
+  const [enviando, setEnviando] = useState(false);
+  const [resultado, setResultado] = useState<{ ok: boolean; texto: string } | null>(null);
+  const emDia = espelho.situacao === 'EM_DIA';
+  const motivo = espelho.motivo ?? (emDia ? 'O Espelho 3D já tem o entorno deste desenho — nada a enviar.' : null);
+  const situacao = !espelho.empreendimento
+    ? 'o estudo não está ligado a um Empreendimento.'
+    : espelho.situacao === 'CARREGANDO'
+      ? 'conferindo o que o Empreendimento tem gravado…'
+      : espelho.situacao === 'EM_DIA'
+        ? `o "${espelho.empreendimento}" tem o sol e os ${espelho.vizinhos} vizinho(s) deste desenho${espelho.enviadoEm ? ` (enviado em ${quandoFoi(espelho.enviadoEm)})` : ''}.`
+        : espelho.situacao === 'MUDOU'
+          ? `o desenho mudou desde o último envio${espelho.enviadoEm ? ` (${quandoFoi(espelho.enviadoEm)})` : ''} — os portais mostram o entorno antigo.`
+          : `o entorno nunca foi enviado ao "${espelho.empreendimento}" — os portais não oferecem o sol do lugar.`;
+  return (
+    <div className="rounded-[6px] border border-slate-200 px-3 py-2 text-xs" data-testid="entorno-no-espelho">
+      <p className="text-slate-700">
+        <span className="font-medium">Espelho de Vendas 3D:</span> {situacao}
+      </p>
+      <button
+        type="button"
+        disabled={enviando || !!motivo}
+        title={motivo ?? 'Grava no Empreendimento a latitude, o norte e os vizinhos: o sol do lugar e os prédios vizinhos no espelho dos portais'}
+        onClick={async () => {
+          setEnviando(true);
+          setResultado(null);
+          try {
+            setResultado({ ok: true, texto: await espelho.onEnviar() });
+          } catch (e) {
+            setResultado({ ok: false, texto: e instanceof Error ? e.message : String(e) });
+          } finally {
+            setEnviando(false);
+          }
+        }}
+        className="mt-1.5 rounded-md border border-slate-300 bg-white px-2 py-1 text-xs font-medium text-slate-800 hover:border-slate-500 disabled:border-slate-200 disabled:text-slate-400"
+        data-testid="enviar-entorno"
+      >
+        {enviando ? 'Enviando…' : 'Enviar entorno ao Espelho 3D'}
+      </button>
+      {espelho.motivo && <p className="mt-1 text-[11px] text-amber-800" data-testid="enviar-entorno-motivo">{espelho.motivo}</p>}
+      {resultado && (
+        <p className={`mt-1 text-[11px] ${resultado.ok ? 'text-slate-700' : 'text-red-700'}`} role={resultado.ok ? 'status' : 'alert'} data-testid="entorno-resultado">
+          {resultado.texto}
+        </p>
+      )}
+    </div>
+  );
 }
 
 const h = (v: number) => `${v.toFixed(2).replace('.', ',')} h`;
 const LADOS: BoundaryPapel[] = ['FRENTE', 'FUNDOS', 'LATERAL_DIREITA', 'LATERAL_ESQUERDA'];
 
-export default function PainelInsolacao({ hipoteses, onHipoteses, latitudeDoEstudo, norteGraus, analise, insolacaoMinimaH, temLote, nomeDoPavimento, onSelecionar, entorno, vizinhosDoNavegador = 0, onTrazerDoNavegador }: Props) {
+export default function PainelInsolacao({ hipoteses, onHipoteses, latitudeDoEstudo, norteGraus, analise, insolacaoMinimaH, temLote, nomeDoPavimento, onSelecionar, entorno, vizinhosDoNavegador = 0, onTrazerDoNavegador, espelho }: Props) {
   const latitude = latitudeDoEstudo ?? hipoteses.latitudeManual;
   const dia = diaDoAno(hipoteses.data);
   const sol = useMemo(() => posicaoSolar(latitude, dia, hipoteses.horaSolar), [latitude, dia, hipoteses.horaSolar]);
@@ -262,6 +334,8 @@ export default function PainelInsolacao({ hipoteses, onHipoteses, latitudeDoEstu
         )}
         <p className="mt-1 text-[11px] text-slate-500">Cada vizinho é um bloco ao longo da divisa escolhida, do lado de fora do lote. Entra na conta das horas e na sombra do 3D.</p>
       </div>
+
+      {espelho && <EntornoNoEspelho3D espelho={espelho} />}
     </div>
   );
 }

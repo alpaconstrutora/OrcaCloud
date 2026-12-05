@@ -15,6 +15,7 @@ import type { SaleUnitStatus } from '../lib/salesAnalysis';
 import type { EmpreendimentoFloor, EmpreendimentoUnit, FloorTipo, OrdemDasUnidadesNaPlanta } from '../types/empreendimento';
 import { lerDistancias } from './empreendimentoDistanciasEntreTorres';
 import { contornoDaLinha, type LinhaComContorno } from './espelhoContornoDaTorre';
+import { entornoDasTorres } from './espelhoEntorno';
 import { plantaDaUnidade, plantasPorChave, type PlantaDaTipologia } from './espelhoPlantaDaTipologia';
 import { rotuloDaVista, vistaDaUnidade, type VistaDaTorre } from './espelhoVistaDaJanela';
 import { decoradoParaAFicha, decoradosPorChave, type ImagemDoDecorado } from './espelhoDecoradoDaTipologia';
@@ -55,6 +56,8 @@ export interface TorreDoInvestidor extends LinhaComContorno {
   ordem_das_unidades_na_planta: OrdemDasUnidadesNaPlanta | null;
   blueprint_quadra_uid: string | null;
   distancias_entre_torres: unknown;
+  /** `empreendimentos.espelho_entorno` (E4), cru. Ausente antes da migration. */
+  espelho_entorno?: unknown;
   floors: EmpreendimentoFloor[];
   units: UnidadeDoInvestidor[];
   /** As vistas da janela da torre, por faixa de andares (F6). Ausente antes da migration. */
@@ -182,6 +185,7 @@ export function montarEspelhoDoInvestidor(obra: ObraDoEspelho, hipoteses?: Parti
     unidadesOcultas: ocultas,
     distancias: lerDistancias(obra.torres?.[0]?.distancias_entre_torres),
     hipoteses,
+    entorno: entornoDasTorres(obra.torres),
   });
   const noDesenho = new Set(cena.prismas.map((p) => p.unitId).filter(Boolean)).size;
   return {

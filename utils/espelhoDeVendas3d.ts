@@ -22,6 +22,7 @@ import { arranjarAndar, arrumacaoEfetiva, arrumarUnidades, type ReferenciasDaPla
 import { distanciaDoPar, type DistanciaEntreTorres } from './empreendimentoDistanciasEntreTorres';
 import { saleUnitClassifier, type SaleUnitStatus } from '../lib/salesAnalysis';
 import type { EmpreendimentoFloor } from '../types/empreendimento';
+import type { EntornoDoEspelho } from './espelhoEntorno';
 
 /** O contorno da torre como a Planta o desenhou: o anel do Bloco (mm), a frente do lote e o norte do desenho. */
 export interface ContornoDaTorre {
@@ -86,11 +87,19 @@ export interface TorreNaCena {
   unidades: number;
 }
 
+/** O sol e os vizinhos do lugar (E4), com a frente do lote das torres da Planta (para a frase por fachada). */
+export type EntornoNaCena = EntornoDoEspelho & { frenteParaFora: Point | null };
+
 export interface CenaDoEspelho {
   prismas: PrismaDoEspelho[];
   torres: TorreNaCena[];
   caixa: CaixaNoChao & { baseMm: number; topoMm: number };
   avisos: string[];
+  /**
+   * O entorno enviado pela Planta (E4). Só existe com alguma torre da Planta: o entorno está no referencial do desenho,
+   * e a torre esquemática não tem norte nem posição de verdade.
+   */
+  entorno: EntornoNaCena | null;
 }
 
 export interface EntradaDaCena {
@@ -106,6 +115,8 @@ export interface EntradaDaCena {
   /** `empreendimentos.distancias_entre_torres`, já lido por `lerDistancias`. */
   distancias?: readonly DistanciaEntreTorres[];
   hipoteses?: Partial<HipotesesDoEspelho>;
+  /** `empreendimentos.espelho_entorno`, já lido por `entornoDasTorres` (E4). */
+  entorno?: EntornoDoEspelho | null;
 }
 
 const caixaDe = (anel: readonly Point[]): CaixaNoChao => ({
@@ -274,7 +285,9 @@ export function montarCenaDoEspelho(entrada: EntradaDaCena): CenaDoEspelho {
           baseMm: Math.min(...naCena.map((t) => t.baseMm)),
           topoMm: Math.max(...naCena.map((t) => t.topoMm)),
         };
-  return { prismas, torres: naCena, caixa, avisos: [...avisos] };
+  const primeiraDaPlanta = daPlanta[0];
+  const entorno: EntornoNaCena | null = entrada.entorno && primeiraDaPlanta ? { ...entrada.entorno, frenteParaFora: primeiraDaPlanta.ref.frenteParaFora ?? null } : null;
+  return { prismas, torres: naCena, caixa, avisos: [...avisos], entorno };
 }
 
 /** Quantas unidades em cada status — os números da legenda. Piso sem unidade não conta. */

@@ -36,7 +36,7 @@ const LandingDaOportunidade: React.FC<{ dados: Extract<DadosDaLanding, { estado:
         <main className="landing min-h-screen">
             <LandingAbertura op={op} />
             {frases.length > 0 && <LandingFrases frases={frases} />}
-            {vistas.length > 0 && <LandingVistas vistas={vistas} areas={op.areas_de_lazer ?? []} />}
+            {vistas.length > 0 && <LandingVistas vistas={vistas} areas={op.areas_de_lazer ?? []} unidades={op.unidades_da_fachada ?? []} />}
             <LandingLocal local={op.local} />
             {versao && (
                 <>

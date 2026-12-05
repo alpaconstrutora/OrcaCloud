@@ -39,7 +39,7 @@ function predio() {
 const somaDoPavimento = (saida: ReturnType<typeof calcularNbr12721>, nome: string) => saida.quadroI.find((l) => l.floor_label === nome)!.qi_17_floor_real_total_raw;
 
 describe('o estudo vira a entrada do motor', () => {
-  it('privativa principal (IV-B b) = a privativa da Planta (eixo + metade externa); o Quadro I do pavimento fecha com a área construída', () => {
+  it('privativa principal (IV-B b) = a privativa da Planta (eixo + metade de fora da fachada e do corredor); o Quadro I do pavimento fecha com a área construída', () => {
     const { m, t } = predio();
     const { entrada, aClassificar } = entradaDoEstudo(m);
     const saida = calcularNbr12721(entrada);
@@ -114,7 +114,8 @@ describe('o estudo vira a entrada do motor', () => {
     const { entrada, avisos } = entradaDoEstudo(x, hip);
     expect(avisos.some((a) => a.includes('não existe mais'))).toBe(true);
     const saida = calcularNbr12721(entrada);
-    expect(saida.quadroII.find((l) => l.unit_label === '101')!.qii_25_common_nonprop_covered_standard_raw).toBeCloseTo(24, 6);
+    // Hall de 24 m² pelo eixo menos a parede dele que cada unidade leva inteira (05/12/2026): 2 × 6 m × 0,075 = 0,9.
+    expect(saida.quadroII.find((l) => l.unit_label === '101')!.qii_25_common_nonprop_covered_standard_raw).toBeCloseTo(23.1, 6);
     const semRateio = entradaDoEstudo(x);
     expect(semRateio.avisos.some((a) => a.startsWith('Hall: comum não proporcional sem rateio'))).toBe(true);
   });

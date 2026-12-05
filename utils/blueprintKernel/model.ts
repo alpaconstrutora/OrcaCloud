@@ -1814,9 +1814,9 @@ export const EXIGENCIAS_DA_RESTRICAO: Record<TipoDeRestricao, { referencia: Fami
  * etiqueta pertence a NO MÁXIMO uma unidade (invariante); atribuir a outra
  * transfere.
  *
- * O polígono, a área privativa (NBR 12721: ambientes pelo eixo + a metade
- * externa das paredes externas; a parede geminada já entra pela metade porque
- * o anel do ambiente corre no EIXO), a área comum e a fração ideal são
+ * O polígono, a área privativa (ambientes pelo eixo + a metade de fora das
+ * paredes externas e de área comum; só a parede geminada com outra unidade
+ * fica pela metade, porque o anel do ambiente corre no EIXO), a área comum e a fração ideal são
  * DERIVADOS em `utils/blueprintUnidades.ts` — nada disso mora aqui, para a
  * unidade não ficar desatualizada em relação ao desenho.
  *

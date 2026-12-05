@@ -2,20 +2,21 @@
  * UNIDADES (18/09/2026, roadmap E2.2): tudo o que a unidade TEM é derivado
  * daqui — o kernel só guarda número, tipologia, PCD e as etiquetas.
  *
- * ─── ÁREA PRIVATIVA PELO CRITÉRIO DA NBR 12721 ──────────────────────────────
+ * ─── ÁREA PRIVATIVA ─────────────────────────────────────────────────────────
  *
- * A norma mede a área privativa coberta pelo EIXO das paredes que separam a
- * unidade de outra unidade ou de área comum (a "geminada" entra pela METADE)
- * e pela FACE EXTERNA das paredes externas (entram inteiras). O anel do
- * ambiente que o arranjo planar produz já corre no EIXO — então a soma das
- * áreas de eixo dos ambientes JÁ tem a metade de toda parede compartilhada e
- * a metade INTERNA das externas. O que falta é a metade externa das paredes
- * externas: `Σ comprimento do lado × espessura / 2`, lado a lado do anel.
+ * Regra do usuário (05/12/2026, plano `docs/planos/2026-12-05-area-util-e-privativa-com-corredor.md`): só a
+ * parede DIVIDIDA COM OUTRA UNIDADE vai pelo EIXO (a "geminada" entra pela METADE); a da fachada e a do
+ * corredor/hall (área comum) vão pela FACE EXTERNA — entram inteiras. Antes daqui a parede da área comum entrava
+ * pela metade.
+ *
+ * O anel do ambiente que o arranjo planar produz já corre no EIXO — então a soma das áreas de eixo dos ambientes
+ * JÁ tem a metade de toda parede de borda. O que falta é a metade de FORA das paredes que entram inteiras:
+ * `Σ comprimento do lado × espessura / 2`, lado a lado do anel.
  *
  * O lado do anel é classificado olhando o que há do OUTRO lado dele:
  * - outro ambiente da MESMA unidade → INTERNA (já inteira na soma);
  * - ambiente de OUTRA unidade → GEMINADA (metade, marcada na planta);
- * - ambiente sem unidade (hall, circulação) → COMUM (metade);
+ * - ambiente sem unidade (hall, circulação — ou cômodo ainda por compor) → COMUM (soma a metade de fora);
  * - nenhum ambiente → EXTERNA (soma a metade de fora).
  *
  * Aproximação declarada: a metade externa é `comprimento × espessura/2` por
@@ -45,6 +46,11 @@ import { paredeDoLado } from './blueprintLadoDaParede';
 
 export type LadoDaUnidade = 'INTERNA' | 'GEMINADA' | 'COMUM' | 'EXTERNA';
 
+/** O lado cuja parede entra INTEIRA na privativa (pela face externa): fachada e área comum. Ver o cabeçalho. */
+export function ladoEntraInteiro(lado: LadoDaUnidade): boolean {
+  return lado === 'EXTERNA' || lado === 'COMUM';
+}
+
 export interface ParedeDaUnidade {
   wallId: ObjectId;
   lado: LadoDaUnidade;
@@ -53,6 +59,11 @@ export interface ParedeDaUnidade {
   espessuraMm: number;
   /** A unidade do outro lado, quando GEMINADA. */
   vizinhaId?: ObjectId;
+  /**
+   * O AMBIENTE de área comum do outro lado, quando COMUM. A unidade leva a parede inteira; quem soma as partes
+   * do pavimento (módulo NBR 12721) tira dele a metade que a unidade levou, para a área não contar duas vezes.
+   */
+  ambienteComumId?: ObjectId;
 }
 
 export interface MedidaDaUnidade {
@@ -66,9 +77,9 @@ export interface MedidaDaUnidade {
   ambientes: Space[];
   /** Σ área de eixo dos ambientes. */
   areaDeEixoMm2: number;
-  /** Metade externa das paredes externas (ver cabeçalho). */
+  /** Metade de fora das paredes que entram inteiras: externas e de área comum (ver cabeçalho). */
   areaDasParedesExternasMm2: number;
-  /** Privativa NBR 12721 = eixo + metade externa. */
+  /** Privativa = eixo + metade de fora das externas e das de área comum. */
   areaPrivativaMm2: number;
   paredes: ParedeDaUnidade[];
   /** Unidades com que divide parede. */
@@ -147,9 +158,9 @@ export function medirUnidade(model: BlueprintModel, u: Unidade): MedidaDaUnidade
         const vizinho = outros.find((x) => dentroDoAmbiente(x, fora)) ?? null;
         let lado: LadoDaUnidade;
         let vizinhaId: ObjectId | undefined;
+        let ambienteComumId: ObjectId | undefined;
         if (!vizinho) {
           lado = 'EXTERNA';
-          externasMm2 += (comprimentoMm * w.thicknessMm) / 2;
         } else {
           const dona = vizinho.labelUid ? porEtiqueta.get(vizinho.labelUid) : undefined;
           if (dona && dona.id === u.id) lado = 'INTERNA';
@@ -157,9 +168,14 @@ export function medirUnidade(model: BlueprintModel, u: Unidade): MedidaDaUnidade
             lado = 'GEMINADA';
             vizinhaId = dona.id;
             geminadaCom.add(dona.id);
-          } else lado = 'COMUM';
+          } else {
+            lado = 'COMUM';
+            ambienteComumId = vizinho.id;
+          }
         }
-        paredes.push({ wallId: w.id, lado, comprimentoMm: Math.round(comprimentoMm), espessuraMm: w.thicknessMm, ...(vizinhaId ? { vizinhaId } : {}) });
+        // Corredor/hall entra inteiro como a fachada (05/12/2026): a metade de fora soma.
+        if (ladoEntraInteiro(lado)) externasMm2 += (comprimentoMm * w.thicknessMm) / 2;
+        paredes.push({ wallId: w.id, lado, comprimentoMm: Math.round(comprimentoMm), espessuraMm: w.thicknessMm, ...(vizinhaId ? { vizinhaId } : {}), ...(ambienteComumId ? { ambienteComumId } : {}) });
       }
     }
   }
@@ -194,7 +210,7 @@ export function quadroDeUnidades(model: BlueprintModel): QuadroDeUnidades {
   const pavimentos: PavimentoDoQuadro[] = model.levels.map((l: Level) => {
     const construida = areaConstruidaMm2(model, l);
     // Unidade que atravessa pavimentos: a privativa de cada pavimento é a dos
-    // ambientes DAQUELE pavimento (+ as paredes externas deles).
+    // ambientes DAQUELE pavimento (+ as paredes deles que entram inteiras).
     let privativa = 0;
     let n = 0;
     for (const m of medidas) {
@@ -203,7 +219,7 @@ export function quadroDeUnidades(model: BlueprintModel): QuadroDeUnidades {
       n++;
       privativa += daqui.reduce((s, x) => s + x.areaMm2, 0);
       privativa += m.paredes
-        .filter((p) => p.lado === 'EXTERNA' && model.walls.some((w) => w.id === p.wallId && w.levelId === l.id))
+        .filter((p) => ladoEntraInteiro(p.lado) && model.walls.some((w) => w.id === p.wallId && w.levelId === l.id))
         .reduce((s, p) => s + (p.comprimentoMm * p.espessuraMm) / 2, 0);
     }
     privativa = Math.round(privativa);

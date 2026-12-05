@@ -687,7 +687,7 @@ export default function PainelImportarIfc({ model, levelIdAtivo, onImportar }: P
               onClick={importar}
               disabled={totalAImportar === 0}
               title={totalAImportar === 0 ? 'Nada a importar: escolha o pavimento do desenho para ao menos um pavimento do arquivo (ou "Criar")' : undefined}
-              className="inline-flex h-8 flex-1 items-center justify-center gap-1.5 pointer-coarse:p-2 rounded-[6px] bg-blue-600 px-2.5 text-[13px] font-medium text-white transition-all hover:bg-blue-700 active:scale-95 disabled:opacity-40"
+              className="inline-flex h-8 flex-1 items-center justify-center gap-1.5 rounded-[6px] bg-blue-600 px-2.5 text-[13px] font-medium text-white transition-all hover:bg-blue-700 active:scale-95 disabled:opacity-40"
             >
               <Check className="h-3.5 w-3.5" />
               Importar {totalAImportar}

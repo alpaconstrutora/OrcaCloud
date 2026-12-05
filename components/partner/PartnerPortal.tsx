@@ -1567,7 +1567,7 @@ export const PartnerPortal: React.FC<PartnerPortalProps> = ({ userEmail, preview
                       )}
                       <button
                         onClick={() => setShowDocFilters((v) => !v)}
-                        className={`h-9 px-3 flex items-center gap-1.5 pointer-coarse:p-2 rounded-[6px] text-sm font-medium transition-all shrink-0
+                        className={`h-9 px-3 flex items-center gap-1.5 rounded-[6px] text-sm font-medium transition-all shrink-0
                           ${showDocFilters || docStatusFilter !== 'all' ? 'bg-orange-500 text-white' : 'bg-gray-50 text-gray-500 hover:bg-gray-100'}`}
                       >
                         <Filter className="w-4 h-4" />

@@ -6,7 +6,7 @@ import path from 'node:path';
  * Alvo de toque feito à mão (05/12/2026, tablet — sobras).
  *
  * A medição em tablet (toque emulado, 21 telas × 768/1024) achou o mesmo botão copiado à mão em
- * 154 arquivos, com 28 px no dedo: o ícone `p-1.5 rounded-[6px]` ("Ajustar largura das colunas",
+ * 129 arquivos, com 28 px no dedo: o ícone `p-1.5 rounded-[6px]` ("Ajustar largura das colunas",
  * grade/lista…) e a aba/segmento `px-3 h-7 rounded-[6px]`. A correção é a mesma do
  * ActionIconButton: no dedo (`pointer-coarse:`) o ícone vai a `p-2` e a aba a `h-8` (32 px); no
  * mouse nada muda. Este teste impede que a cópia antiga, sem o `pointer-coarse:`, volte.
@@ -30,11 +30,12 @@ describe('alvo de toque feito à mão', () => {
         for (const p of tsx(path.join(RAIZ, 'components'))) {
             const s = readFileSync(p, 'utf8');
             const linha = (i: number) => `${path.relative(RAIZ, p)}:${s.slice(0, i).split('\n').length}`;
-            for (const m of s.matchAll(/p-1\.5 rounded-\[6px\]/g)) {
+            // classe inteira: `gap-1.5 rounded-[6px]` (botão com texto) não é o ícone
+            for (const m of s.matchAll(/(?<![\w-])p-1\.5 rounded-\[6px\]/g)) {
                 const tags = [...s.slice(0, m.index).matchAll(/<([A-Za-z][\w.]*)/g)];
                 if (tags.length && INTERATIVO.has(tags[tags.length - 1][1])) achados.push(`${linha(m.index!)} ícone sem pointer-coarse:p-2`);
             }
-            for (const m of s.matchAll(/(px-3 h-7|h-7 px-3) rounded-\[6px\]/g)) achados.push(`${linha(m.index!)} aba sem pointer-coarse:h-8`);
+            for (const m of s.matchAll(/(?<![\w-])(px-3 h-7|h-7 px-3) rounded-\[6px\]/g)) achados.push(`${linha(m.index!)} aba sem pointer-coarse:h-8`);
         }
         expect(achados).toEqual([]);
     });

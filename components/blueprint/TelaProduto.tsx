@@ -200,7 +200,7 @@ export default function TelaProduto({ produto: p, onProduto, persistenciaIndispo
                 disabled={!!motivoSemImportar}
                 title={motivoSemImportar ?? `Tipologias, mix, área, vagas, preço/m² e meta pelas unidades de "${empreendimento?.nome}"`}
                 data-testid="importar-do-empreendimento"
-                className="flex h-9 shrink-0 items-center gap-1.5 pointer-coarse:p-2 rounded-[6px] border border-gray-200 bg-white px-3 text-[13px] font-medium text-gray-700 hover:bg-gray-50 disabled:cursor-not-allowed disabled:opacity-50"
+                className="flex h-9 shrink-0 items-center gap-1.5 rounded-[6px] border border-gray-200 bg-white px-3 text-[13px] font-medium text-gray-700 hover:bg-gray-50 disabled:cursor-not-allowed disabled:opacity-50"
               >
                 <Building2 className="h-[15px] w-[15px]" /> {empreendimento ? `Importar do Empreendimento "${empreendimento.nome}"` : 'Importar do Empreendimento'}
               </button>
@@ -227,7 +227,7 @@ export default function TelaProduto({ produto: p, onProduto, persistenciaIndispo
                   A tela <strong className="font-semibold">Estudo de massa</strong> reparte este mix pelos blocos — depois de reservar núcleo, paredes e corredor — e confere as vagas.
                 </p>
               </div>
-              <button type="button" onClick={novaTipologia} className="flex h-9 items-center gap-1.5 pointer-coarse:p-2 rounded-[6px] bg-blue-600 px-3.5 text-[13px] font-medium text-white hover:bg-blue-700">
+              <button type="button" onClick={novaTipologia} className="flex h-9 items-center gap-1.5 rounded-[6px] bg-blue-600 px-3.5 text-[13px] font-medium text-white hover:bg-blue-700">
                 <Plus className="h-[15px] w-[15px]" /> Nova tipologia
               </button>
             </div>

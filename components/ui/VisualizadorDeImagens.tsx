@@ -85,7 +85,7 @@ export const VisualizadorDeImagens: React.FC<{
                             href={urlParaBaixar(imagem.url, titulo)}
                             title="Baixar o arquivo"
                             data-testid="visualizador-baixar"
-                            className="h-8 px-2 inline-flex items-center gap-1.5 pointer-coarse:p-2 rounded-[6px] text-[13px] text-blue-600 hover:text-blue-800 hover:bg-blue-50 focus:outline-none focus-visible:ring-2 focus-visible:ring-blue-500/40"
+                            className="h-8 px-2 inline-flex items-center gap-1.5 rounded-[6px] text-[13px] text-blue-600 hover:text-blue-800 hover:bg-blue-50 focus:outline-none focus-visible:ring-2 focus-visible:ring-blue-500/40"
                         >
                             <Download className="w-4 h-4" /> Baixar
                         </a>
@@ -95,7 +95,7 @@ export const VisualizadorDeImagens: React.FC<{
                         target="_blank"
                         rel="noopener noreferrer"
                         title="Abrir em tamanho real (aba nova)"
-                        className="h-8 px-2 inline-flex items-center gap-1.5 pointer-coarse:p-2 rounded-[6px] text-[13px] text-blue-600 hover:text-blue-800 hover:bg-blue-50 focus:outline-none focus-visible:ring-2 focus-visible:ring-blue-500/40"
+                        className="h-8 px-2 inline-flex items-center gap-1.5 rounded-[6px] text-[13px] text-blue-600 hover:text-blue-800 hover:bg-blue-50 focus:outline-none focus-visible:ring-2 focus-visible:ring-blue-500/40"
                     >
                         <ExternalLink className="w-4 h-4" /> Tamanho real
                     </a>

@@ -224,8 +224,8 @@ function Destaque({ item, hoje, saindo, onAprovar, onRejeitar, onConcluirTarefa,
     const prazo = prazoTexto(item.prazo, hoje);
     const resolvido = saindo.has(item.chave);
     const detalhe = detalheDo(item);
-    const botaoPrimario = 'h-9 px-4 inline-flex items-center gap-1.5 pointer-coarse:p-2 rounded-[6px] bg-blue-600 text-white text-sm font-medium hover:bg-blue-700 transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-500/40 focus-visible:ring-offset-2';
-    const botaoSecundario = 'h-9 px-4 inline-flex items-center gap-1.5 pointer-coarse:p-2 rounded-[6px] border border-gray-200 bg-white text-gray-700 text-sm font-medium hover:bg-gray-50 transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-500/40';
+    const botaoPrimario = 'h-9 px-4 inline-flex items-center gap-1.5 rounded-[6px] bg-blue-600 text-white text-sm font-medium hover:bg-blue-700 transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-500/40 focus-visible:ring-offset-2';
+    const botaoSecundario = 'h-9 px-4 inline-flex items-center gap-1.5 rounded-[6px] border border-gray-200 bg-white text-gray-700 text-sm font-medium hover:bg-gray-50 transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-500/40';
     return (
         <div className="rounded-[10px] bg-gray-50 border border-gray-100 p-4">
             <p className="text-xs text-gray-500">Mais urgente · {rotuloDoTipo(item)}</p>

@@ -22113,7 +22113,7 @@ export default function BlueprintEditor({ study, branchId, onBack, onTrocarRamo,
                       botaoDoEsgoto.refazer ??
                       'Apaga a rede de esgoto do motor — ramais, tubos de queda, ventilação, coletor ou tratamento e as caixas sugeridas, inclusive o que você já confirmou — e lança de novo com as escolhas atuais; a confirmação diz o que volta à posição do motor e o que fica. Ctrl+Z desfaz.'
                     }
-                    className="inline-flex h-9 shrink-0 items-center whitespace-nowrap gap-1.5 pointer-coarse:p-2 rounded-[6px] border border-slate-300 bg-white px-3.5 text-sm font-medium text-slate-700 transition-colors hover:bg-slate-50 disabled:cursor-not-allowed disabled:opacity-50"
+                    className="inline-flex h-9 shrink-0 items-center whitespace-nowrap gap-1.5 rounded-[6px] border border-slate-300 bg-white px-3.5 text-sm font-medium text-slate-700 transition-colors hover:bg-slate-50 disabled:cursor-not-allowed disabled:opacity-50"
                   >
                     Refazer tudo
                   </button>
@@ -22183,7 +22183,7 @@ export default function BlueprintEditor({ study, branchId, onBack, onTrocarRamo,
                     type="button"
                     onClick={() => void refazerSistema('agua')}
                     title="Apaga a água do sistema — tubos da rede, alimentador, recalque, extravasor e limpeza, inclusive o que você já confirmou (não os aparelhos e os pontos) — e lança de novo com as escolhas atuais. Ctrl+Z desfaz."
-                    className="inline-flex h-9 shrink-0 items-center whitespace-nowrap gap-1.5 pointer-coarse:p-2 rounded-[6px] border border-slate-300 bg-white px-3.5 text-sm font-medium text-slate-700 transition-colors hover:bg-slate-50"
+                    className="inline-flex h-9 shrink-0 items-center whitespace-nowrap gap-1.5 rounded-[6px] border border-slate-300 bg-white px-3.5 text-sm font-medium text-slate-700 transition-colors hover:bg-slate-50"
                   >
                     Refazer tudo
                   </button>
@@ -22226,7 +22226,7 @@ export default function BlueprintEditor({ study, branchId, onBack, onTrocarRamo,
                   type="button"
                   onClick={() => void refazerSistema('pluvial')}
                   title="Apaga calhas, bocais e condutores — inclusive o que você já confirmou (não os ralos postos à mão) — e lança de novo com as escolhas atuais. Ctrl+Z desfaz."
-                  className="inline-flex h-9 shrink-0 items-center whitespace-nowrap gap-1.5 pointer-coarse:p-2 rounded-[6px] border border-slate-300 bg-white px-3.5 text-sm font-medium text-slate-700 transition-colors hover:bg-slate-50"
+                  className="inline-flex h-9 shrink-0 items-center whitespace-nowrap gap-1.5 rounded-[6px] border border-slate-300 bg-white px-3.5 text-sm font-medium text-slate-700 transition-colors hover:bg-slate-50"
                 >
                   Refazer tudo
                 </button>
@@ -22268,7 +22268,7 @@ export default function BlueprintEditor({ study, branchId, onBack, onTrocarRamo,
                 type="button"
                 onClick={aceitarSugeridas}
                 disabled={sugeridasNoNivel === 0}
-                className="inline-flex h-9 items-center gap-1.5 pointer-coarse:p-2 rounded-[6px] border border-slate-300 bg-white px-3.5 text-sm font-medium text-slate-700 transition-colors hover:bg-slate-50 disabled:cursor-not-allowed disabled:opacity-40"
+                className="inline-flex h-9 items-center gap-1.5 rounded-[6px] border border-slate-300 bg-white px-3.5 text-sm font-medium text-slate-700 transition-colors hover:bg-slate-50 disabled:cursor-not-allowed disabled:opacity-40"
               >
                 <CheckCircle2 className="h-4 w-4" />
                 Aceitar sugeridas
@@ -22277,7 +22277,7 @@ export default function BlueprintEditor({ study, branchId, onBack, onTrocarRamo,
                 type="button"
                 onClick={() => lancarPontos(planosDePontos)}
                 disabled={ambientesComPontosACriar === 0}
-                className="inline-flex h-9 items-center gap-1.5 pointer-coarse:p-2 rounded-[6px] bg-blue-600 px-3.5 text-sm font-medium text-white transition-colors hover:bg-blue-700 disabled:cursor-not-allowed disabled:bg-slate-300"
+                className="inline-flex h-9 items-center gap-1.5 rounded-[6px] bg-blue-600 px-3.5 text-sm font-medium text-white transition-colors hover:bg-blue-700 disabled:cursor-not-allowed disabled:bg-slate-300"
               >
                 <ShowerHead className="h-4 w-4" />
                 Lançar em todos ({planosDePontos.reduce((n, p) => n + p.aCriar, 0)})
@@ -22295,7 +22295,7 @@ export default function BlueprintEditor({ study, branchId, onBack, onTrocarRamo,
                 type="button"
                 onClick={aceitarSugeridas}
                 disabled={sugeridasNoNivel === 0}
-                className="inline-flex h-9 items-center gap-1.5 pointer-coarse:p-2 rounded-[6px] border border-slate-300 bg-white px-3.5 text-sm font-medium text-slate-700 transition-colors hover:bg-slate-50 disabled:cursor-not-allowed disabled:opacity-40"
+                className="inline-flex h-9 items-center gap-1.5 rounded-[6px] border border-slate-300 bg-white px-3.5 text-sm font-medium text-slate-700 transition-colors hover:bg-slate-50 disabled:cursor-not-allowed disabled:opacity-40"
               >
                 <CheckCircle2 className="h-4 w-4" />
                 Aceitar sugeridas

@@ -180,7 +180,7 @@ export default function PainelComentarios({
         type="button"
         onClick={() => void comentar()}
         disabled={!texto.trim() || gravando}
-        className="mt-1.5 inline-flex h-8 w-full items-center justify-center gap-1.5 pointer-coarse:p-2 rounded-[6px] bg-blue-600 px-2.5 text-[13px] font-medium text-white transition-all hover:bg-blue-700 active:scale-95 disabled:opacity-40"
+        className="mt-1.5 inline-flex h-8 w-full items-center justify-center gap-1.5 rounded-[6px] bg-blue-600 px-2.5 text-[13px] font-medium text-white transition-all hover:bg-blue-700 active:scale-95 disabled:opacity-40"
       >
         {gravando ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <MessageSquare className="h-3.5 w-3.5" />}
         Comentar

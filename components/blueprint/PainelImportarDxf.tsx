@@ -563,7 +563,7 @@ export default function PainelImportarDxf({ model, levelIdAtivo, onImportar, onF
 
           <label
             htmlFor="importar-dxf-arquivo"
-            className="mt-2 flex h-8 cursor-pointer items-center justify-center gap-1.5 pointer-coarse:p-2 rounded-[6px] border border-dashed border-slate-300 px-2.5 text-[13px] font-medium text-slate-600 transition-colors hover:border-slate-400 hover:text-slate-800"
+            className="mt-2 flex h-8 cursor-pointer items-center justify-center gap-1.5 rounded-[6px] border border-dashed border-slate-300 px-2.5 text-[13px] font-medium text-slate-600 transition-colors hover:border-slate-400 hover:text-slate-800"
           >
             {lendo ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <FileUp className="h-3.5 w-3.5" />}
             {lendo ? 'Lendo…' : 'Escolher arquivo DXF ou DWG'}
@@ -598,7 +598,7 @@ export default function PainelImportarDxf({ model, levelIdAtivo, onImportar, onF
                   <button
                     type="button"
                     onClick={() => usarODaPrancha(camadasQueFaltam)}
-                    className="mt-1 inline-flex h-7 items-center gap-1.5 pointer-coarse:p-2 rounded-[6px] bg-amber-600 px-2.5 text-[12px] font-medium text-white transition-colors hover:bg-amber-700"
+                    className="mt-1 inline-flex h-7 items-center gap-1.5 rounded-[6px] bg-amber-600 px-2.5 text-[12px] font-medium text-white transition-colors hover:bg-amber-700"
                   >
                     <Wand2 className="h-3.5 w-3.5" />
                     Gerar {camadasQueFaltam.length === 1 ? 'a que falta' : 'as que faltam'}
@@ -609,7 +609,7 @@ export default function PainelImportarDxf({ model, levelIdAtivo, onImportar, onF
                 <button
                   type="button"
                   onClick={() => usarODaPrancha()}
-                  className="inline-flex h-7 items-center gap-1.5 pointer-coarse:p-2 rounded-[6px] border border-emerald-300 bg-white px-2 text-[12px] font-medium text-emerald-800 transition-colors hover:bg-emerald-100"
+                  className="inline-flex h-7 items-center gap-1.5 rounded-[6px] border border-emerald-300 bg-white px-2 text-[12px] font-medium text-emerald-800 transition-colors hover:bg-emerald-100"
                 >
                   <Wand2 className="h-3.5 w-3.5" />
                   Gerar de novo com este desenho
@@ -618,7 +618,7 @@ export default function PainelImportarDxf({ model, levelIdAtivo, onImportar, onF
                   type="button"
                   onClick={conferirAsPortas}
                   disabled={!levelIdAtivo}
-                  className="inline-flex h-7 items-center gap-1.5 pointer-coarse:p-2 rounded-[6px] border border-emerald-300 bg-white px-2 text-[12px] font-medium text-emerald-800 transition-colors hover:bg-emerald-100 disabled:opacity-40"
+                  className="inline-flex h-7 items-center gap-1.5 rounded-[6px] border border-emerald-300 bg-white px-2 text-[12px] font-medium text-emerald-800 transition-colors hover:bg-emerald-100 disabled:opacity-40"
                 >
                   <DoorOpen className="h-3.5 w-3.5" />
                   Conferir o lado das portas
@@ -636,7 +636,7 @@ export default function PainelImportarDxf({ model, levelIdAtivo, onImportar, onF
                     <button
                       type="button"
                       onClick={corrigirAsPortas}
-                      className="mt-1 inline-flex h-7 items-center gap-1.5 pointer-coarse:p-2 rounded-[6px] bg-emerald-600 px-2.5 text-[12px] font-medium text-white transition-colors hover:bg-emerald-700"
+                      className="mt-1 inline-flex h-7 items-center gap-1.5 rounded-[6px] bg-emerald-600 px-2.5 text-[12px] font-medium text-white transition-colors hover:bg-emerald-700"
                     >
                       <Check className="h-3.5 w-3.5" />
                       Corrigir {conferencia.corrigir.length} porta(s)
@@ -658,7 +658,7 @@ export default function PainelImportarDxf({ model, levelIdAtivo, onImportar, onF
               <button
                 type="button"
                 onClick={baixarTemplate}
-                className="inline-flex h-7 items-center gap-1.5 pointer-coarse:p-2 rounded-[6px] border border-blue-300 bg-white px-2 text-[12px] font-medium text-blue-800 transition-colors hover:bg-blue-100"
+                className="inline-flex h-7 items-center gap-1.5 rounded-[6px] border border-blue-300 bg-white px-2 text-[12px] font-medium text-blue-800 transition-colors hover:bg-blue-100"
               >
                 <Download className="h-3.5 w-3.5" />
                 Baixar template (.dxf)
@@ -1073,7 +1073,7 @@ export default function PainelImportarDxf({ model, levelIdAtivo, onImportar, onF
                       ? 'O desenho está longe demais da origem — escolha outra posição'
                       : undefined
               }
-              className="inline-flex h-8 flex-1 items-center justify-center gap-1.5 pointer-coarse:p-2 rounded-[6px] bg-blue-600 px-2.5 text-[13px] font-medium text-white transition-all hover:bg-blue-700 active:scale-95 disabled:opacity-40"
+              className="inline-flex h-8 flex-1 items-center justify-center gap-1.5 rounded-[6px] bg-blue-600 px-2.5 text-[13px] font-medium text-white transition-all hover:bg-blue-700 active:scale-95 disabled:opacity-40"
             >
               {importando ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <Check className="h-3.5 w-3.5" />}
               Importar {paredes.length}{totalDeAberturas + (opura?.resumo.ambientes ?? 0) > 0 ? ` + ${totalDeAberturas + (opura?.resumo.ambientes ?? 0)}` : ''}{outrosElementos > 0 ? ` + ${outrosElementos}` : ''}

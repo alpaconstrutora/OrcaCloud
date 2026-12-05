@@ -404,7 +404,7 @@ export default function BimViewerModule() {
         <button
           type="button"
           onClick={() => inputRef.current?.click()}
-          className="inline-flex h-8 items-center gap-1.5 pointer-coarse:p-2 rounded-[6px] border border-slate-200 bg-white px-2.5 text-[13px] font-medium text-slate-700 transition-all hover:border-blue-300 hover:text-blue-600 active:scale-95"
+          className="inline-flex h-8 items-center gap-1.5 rounded-[6px] border border-slate-200 bg-white px-2.5 text-[13px] font-medium text-slate-700 transition-all hover:border-blue-300 hover:text-blue-600 active:scale-95"
         >
           <FileUp className="h-3.5 w-3.5" />
           Abrir IFC…
@@ -415,7 +415,7 @@ export default function BimViewerModule() {
             type="button"
             onClick={() => cenaRef.current?.enquadrar()}
             title="Volta a câmera para enquadrar o modelo inteiro"
-            className="inline-flex h-8 items-center gap-1.5 pointer-coarse:p-2 rounded-[6px] border border-slate-200 bg-white px-2.5 text-[13px] font-medium text-slate-700 transition-all hover:border-blue-300 hover:text-blue-600 active:scale-95"
+            className="inline-flex h-8 items-center gap-1.5 rounded-[6px] border border-slate-200 bg-white px-2.5 text-[13px] font-medium text-slate-700 transition-all hover:border-blue-300 hover:text-blue-600 active:scale-95"
           >
             <RotateCcw className="h-3.5 w-3.5" />
             Enquadrar
@@ -428,7 +428,7 @@ export default function BimViewerModule() {
             onClick={() => void guardar()}
             disabled={guardando}
             title="Guarda este modelo na biblioteca da organização, para a equipe abrir sem o arquivo em mãos"
-            className="inline-flex h-8 items-center gap-1.5 pointer-coarse:p-2 rounded-[6px] border border-slate-200 bg-white px-2.5 text-[13px] font-medium text-slate-700 transition-all hover:border-blue-300 hover:text-blue-600 active:scale-95 disabled:opacity-40"
+            className="inline-flex h-8 items-center gap-1.5 rounded-[6px] border border-slate-200 bg-white px-2.5 text-[13px] font-medium text-slate-700 transition-all hover:border-blue-300 hover:text-blue-600 active:scale-95 disabled:opacity-40"
           >
             {guardando ? (
               <Loader2 className="h-3.5 w-3.5 animate-spin" />

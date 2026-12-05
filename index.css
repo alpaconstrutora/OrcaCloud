@@ -980,6 +980,7 @@ td.celula-fixa::after { background-color: inherit; box-shadow: var(--sombra-fixa
     .accent-amber-500 { --caixa-cor: var(--color-amber-500); }
     .accent-amber-600 { --caixa-cor: var(--color-amber-600); }
     .accent-blue-600 { --caixa-cor: var(--color-blue-600); }
+    .accent-gray-900 { --caixa-cor: var(--color-gray-900); }
     .accent-emerald-600 { --caixa-cor: var(--color-emerald-600); }
     .accent-green-600 { --caixa-cor: var(--color-green-600); }
     .accent-indigo-600 { --caixa-cor: var(--color-indigo-600); }

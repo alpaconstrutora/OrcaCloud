@@ -2449,7 +2449,7 @@ tela, 17 ações invisíveis em Minhas tarefas. Cada regra abaixo veio de um des
    de tabela: mesma receita (`pointer-coarse:`), ou troque pelo componente (§9.2).
    - **Feito à mão (sobras, 05/12):** ícone `p-1.5 rounded-[6px]` (Ajustar largura das colunas,
      grade/lista) leva `pointer-coarse:p-2`; aba/segmento `px-3 h-7 rounded-[6px]` (`Tabs`,
-     `TabsBar` e as cópias) leva `pointer-coarse:h-8` — 320 botões em 154 arquivos. Catraca:
+     `TabsBar` e as cópias) leva `pointer-coarse:h-8` — 269 botões em 129 arquivos. Catraca:
      `__tests__/alvoNoDedo.test.ts` reprova a cópia sem o `pointer-coarse:`.
    - **Link de texto baixo** (20 px, em linha de tabela ou rodapé de cartão — `LinkDeAcao`, ação do
      `KpiCard`, recibo, documento do boleto): `pointer-coarse:py-1.5 pointer-coarse:-my-1.5` — a

@@ -163,7 +163,7 @@ Pedido seguinte:
 Medição de 05/12 (preview da frente `tablet-sobras`, 21 telas × 768/1024, toque emulado): tom da
 célula presa = tom da linha nas 3 tabelas com linha colorida (contas a pagar, a receber, boletos);
 caixa de seleção e cabeçalho de ordenação fora da lista de alvos pequenos. A lista por desenho
-mostrou que o resto era cópia de dois desenhos — ícone `p-1.5 rounded-[6px]` (220) e aba
+mostrou que o resto era cópia de dois desenhos — ícone `p-1.5 rounded-[6px]` (169) e aba
 `px-3 h-7 rounded-[6px]` (100) — mais 11 avulsos (links de texto de 20 px, interruptor, recolher
 menu, círculo da tarefa, ações da Central, "Mais ações" do `InlineActionTray`).
 

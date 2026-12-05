@@ -292,7 +292,7 @@ export default function PainelCamadasParede({ parede, medidas, aoMudar, materiai
               },
             ])
           }
-          className="mt-2.5 flex h-9 items-center gap-1.5 pointer-coarse:p-2 rounded-[6px] bg-blue-600 px-3.5 text-[13px] font-medium text-white transition-all hover:bg-blue-700 active:scale-95"
+          className="mt-2.5 flex h-9 items-center gap-1.5 rounded-[6px] bg-blue-600 px-3.5 text-[13px] font-medium text-white transition-all hover:bg-blue-700 active:scale-95"
         >
           <Layers className="h-[15px] w-[15px]" />
           Dividir em camadas
@@ -315,7 +315,7 @@ export default function PainelCamadasParede({ parede, medidas, aoMudar, materiai
           type="button"
           onClick={adicionar}
           title="Acrescenta uma camada de 25 mm no fim da composição"
-          className="flex h-9 items-center gap-1.5 pointer-coarse:p-2 rounded-[6px] bg-blue-600 px-3 text-[13px] font-medium text-white transition-all hover:bg-blue-700 active:scale-95"
+          className="flex h-9 items-center gap-1.5 rounded-[6px] bg-blue-600 px-3 text-[13px] font-medium text-white transition-all hover:bg-blue-700 active:scale-95"
         >
           <Plus className="h-[15px] w-[15px]" />
           Camada
@@ -648,7 +648,7 @@ function LinhaDeCamada({
               ? `Trocar o material (hoje: ${camada.itemCode} · ${camada.descricao})`
               : 'Escolher o item no catálogo SINAPI ou na base própria'
           }
-          className={`flex h-8 min-w-0 flex-1 items-center gap-1.5 pointer-coarse:p-2 rounded-[6px] border px-2 text-left text-sm transition-all ${
+          className={`flex h-8 min-w-0 flex-1 items-center gap-1.5 rounded-[6px] border px-2 text-left text-sm transition-all ${
             camada.itemCode
               ? 'border-slate-200 bg-slate-50 text-slate-800 hover:border-blue-300'
               : 'border-dashed border-slate-300 bg-white text-slate-400 hover:border-blue-300 hover:text-blue-600'

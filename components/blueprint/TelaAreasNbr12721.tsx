@@ -709,14 +709,14 @@ function AbaDeclarados({ model, onRunBatch, somenteLeitura, onClassificar }: { m
           <input value={nome} onChange={(e) => setNome(e.target.value)} onKeyDown={(e) => e.key === 'Enter' && criar()} placeholder="Nome (ex.: Hall)" aria-label="Nome do novo ambiente" disabled={!!ro} title={ro ?? undefined} className={`${CAMPO_DA_BARRA} w-48`} />
           <input value={area} onChange={(e) => setArea(e.target.value)} onKeyDown={(e) => e.key === 'Enter' && criar()} placeholder="Área (m²)" inputMode="decimal" aria-label="Área do novo ambiente (m²)" disabled={!!ro} title={ro ?? undefined} className={`${CAMPO_DA_BARRA} w-28`} />
           <span title={motivo ?? undefined}>
-            <button type="button" onClick={criar} disabled={motivo !== null} className="inline-flex h-9 items-center gap-1.5 pointer-coarse:p-2 rounded-[6px] bg-blue-600 px-3 text-sm font-medium text-white disabled:bg-slate-300">
+            <button type="button" onClick={criar} disabled={motivo !== null} className="inline-flex h-9 items-center gap-1.5 rounded-[6px] bg-blue-600 px-3 text-sm font-medium text-white disabled:bg-slate-300">
               <Plus className="h-4 w-4" aria-hidden="true" /> Adicionar
             </button>
           </span>
           <span className="hidden md:block w-px h-6 bg-gray-200" aria-hidden="true" />
           <label
             title={ro ?? 'Lê .xlsx, .xls ou .csv com as colunas da planilha-modelo'}
-            className={`inline-flex h-9 items-center gap-1.5 pointer-coarse:p-2 rounded-[6px] border border-slate-300 bg-white px-3 text-sm font-medium text-slate-700 ${ro ? 'cursor-not-allowed opacity-50' : 'cursor-pointer hover:bg-slate-50'}`}
+            className={`inline-flex h-9 items-center gap-1.5 rounded-[6px] border border-slate-300 bg-white px-3 text-sm font-medium text-slate-700 ${ro ? 'cursor-not-allowed opacity-50' : 'cursor-pointer hover:bg-slate-50'}`}
           >
             <FileSpreadsheet className="h-4 w-4" aria-hidden="true" /> Importar planilha
             <input
@@ -732,7 +732,7 @@ function AbaDeclarados({ model, onRunBatch, somenteLeitura, onClassificar }: { m
               }}
             />
           </label>
-          <button type="button" onClick={() => void baixarModelo()} title="Baixa a planilha com as colunas que a importação lê" className="inline-flex h-9 items-center gap-1.5 pointer-coarse:p-2 rounded-[6px] px-2 text-sm font-medium text-blue-700 hover:bg-blue-50">
+          <button type="button" onClick={() => void baixarModelo()} title="Baixa a planilha com as colunas que a importação lê" className="inline-flex h-9 items-center gap-1.5 rounded-[6px] px-2 text-sm font-medium text-blue-700 hover:bg-blue-50">
             <Download className="h-4 w-4" aria-hidden="true" /> Baixar planilha-modelo
           </button>
         </div>
@@ -1232,7 +1232,7 @@ export default function TelaAreasNbr12721({
           onClick={() => void baixarPrevia(f)}
           disabled={baixando !== null}
           title={baixando ? 'Aguarde o arquivo em preparo' : `Baixa os quadros de agora em ${f.toUpperCase()}, marcados como prévia (sem versão, sem hash, sem aprovação)`}
-          className="inline-flex h-9 items-center gap-1.5 pointer-coarse:p-2 rounded-[6px] border border-gray-200 bg-white px-3 text-sm font-medium text-gray-700 hover:bg-gray-50 disabled:opacity-50"
+          className="inline-flex h-9 items-center gap-1.5 rounded-[6px] border border-gray-200 bg-white px-3 text-sm font-medium text-gray-700 hover:bg-gray-50 disabled:opacity-50"
         >
           <Download className="h-4 w-4" aria-hidden="true" />
           {baixando === f ? 'Gerando…' : f.toUpperCase()}
@@ -1366,7 +1366,7 @@ export default function TelaAreasNbr12721({
                     type="button"
                     onClick={() => void aplicarSugestoes()}
                     disabled={!!somenteLeitura || naoClassificados.length === 0}
-                    className="inline-flex h-9 items-center gap-1.5 pointer-coarse:p-2 rounded-[6px] border border-slate-300 bg-white px-3 text-sm font-medium text-slate-700 hover:bg-slate-50 disabled:opacity-50 disabled:cursor-not-allowed"
+                    className="inline-flex h-9 items-center gap-1.5 rounded-[6px] border border-slate-300 bg-white px-3 text-sm font-medium text-slate-700 hover:bg-slate-50 disabled:opacity-50 disabled:cursor-not-allowed"
                   >
                     <Sparkles className="h-4 w-4" aria-hidden="true" /> Aplicar sugestões ({naoClassificados.length})
                   </button>

@@ -562,7 +562,7 @@ const ProOrcamentoForm: React.FC<ProOrcamentoFormProps> = ({
               <button
                 type="button"
                 onClick={handleVoiceInput}
-                className={`h-11 px-3 flex items-center justify-center gap-1.5 pointer-coarse:p-2 rounded-[6px] font-medium text-sm border transition-colors shrink-0 ${
+                className={`h-11 px-3 flex items-center justify-center gap-1.5 rounded-[6px] font-medium text-sm border transition-colors shrink-0 ${
                   isListening
                     ? 'bg-white hover:bg-red-50 border-red-300 text-red-700'
                     : 'bg-white hover:bg-slate-50 border-slate-300 text-slate-800'

@@ -398,7 +398,7 @@ export const Espelho3D: React.FC<Espelho3DProps> = ({ cena, dados, paleta = PALE
                                                                         mover(id, e.key);
                                                                     }
                                                                 }}
-                                                                className={`h-9 min-w-[4.75rem] px-2 inline-flex items-center justify-center gap-1.5 pointer-coarse:p-2 rounded-[6px] border text-[13px] font-medium tabular-nums text-gray-900 transition-[opacity,filter] duration-200 focus:outline-none focus-visible:ring-2 focus-visible:ring-offset-1 focus-visible:ring-blue-600 ${
+                                                                className={`h-9 min-w-[4.75rem] px-2 inline-flex items-center justify-center gap-1.5 rounded-[6px] border text-[13px] font-medium tabular-nums text-gray-900 transition-[opacity,filter] duration-200 focus:outline-none focus-visible:ring-2 focus-visible:ring-offset-1 focus-visible:ring-blue-600 ${
                                                                     escolhida ? 'border-gray-900 bg-gray-50 ring-1 ring-gray-900' : 'border-gray-200 bg-white hover:border-gray-400'
                                                                 } ${apagada ? 'opacity-25 saturate-0' : ''}`}
                                                             >

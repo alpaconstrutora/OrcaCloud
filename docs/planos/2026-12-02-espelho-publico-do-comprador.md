@@ -199,6 +199,38 @@ autorização). Plano marcado [x] e frente fechada.
   têm a chave e seguem filtrando `dc.publicado`; ACL igual à de antes; o Garden pelo helper do investidor = 2 torres com
   a chave, 38 unidades. PR #948 com o CI todo verde. **Para o caso real:** o usuário define o norte e a latitude no
   estudo do Garden, cadastra os vizinhos e toca em "Enviar entorno ao Espelho 3D".
+- 05/12/2026: **E4 no ar** (#948 mesclado, bd1daf3, `conferir-producao.sh` ✅).
+- 05/12/2026: E5 com o código pronto na branch `feat/espelho-publico-e5` (usuário: "inicie E5"). Migration
+  `aplicar_20271205200000_espelho_mapa_do_lazer.sql` **não aplicada** — pede autorização própria. Ensaio em
+  BEGIN…ROLLBACK limpo com o Garden: pinos na ordem; pino de área técnica e pino sem área somem; recusados x > 1, foto
+  sem caminho, 2º mapa de lazer e TIPOLOGIA sem chave; as 2 torres trazem o mesmo mapa; ACL de get_espelho e das_obras
+  iguais às de antes; a auxiliar sem EXECUTE fora; nada ficou. Passeio do harness com o Lazer (computador e celular):
+  todos ✅, 0 erro de console. **Para o caso real:** o usuário sobe a implantação do Garden em Torres & Unidades › Mapa
+  do lazer e põe os pinos (o Garden já tem 10 áreas de lazer em Áreas comuns).
+- 05/12/2026: migration da E5 **APLICADA** (usuário: "Ensaiar e aplicar"); antes, as duas funções no banco conferidas
+  iguais às usadas para gerar o arquivo e o ensaio repetido. Conferido: as 2 tabelas com RLS e as 2 policies; anon sem
+  SELECT nelas; `fn_espelho_mapa_do_lazer` sem EXECUTE para anon/authenticated; as duas funções do espelho com a chave,
+  seguindo com `dc.publicado` e `espelho_entorno` e com a ACL de antes; o Garden pelo helper do investidor = 2 torres com
+  `mapa_do_lazer` null (nada cadastrado ainda); `check-rls-postura.sh` limpo. PR #955.
+
+### Decisões tomadas ao implementar a E5 (05/12/2026, para o usuário corrigir se discordar)
+
+- **O pino aponta para uma área LAZER de Empreendimento › Áreas comuns** (nome, descrição e área vêm de lá) e leva a
+  foto do espaço. É a mesma escolha da landing da oportunidade (decisão do usuário em 04/12, "opção 1"): o nome do
+  espaço se edita num lugar só. O plano falava em `rotulo` livre no pino; ficou de fora. Área apagada: o pino fica no
+  cadastro, em cinza, com o aviso "não aparece no espelho", e some do espelho até ganhar outra área.
+- **O mapa chega em cada torre (`mapa_do_lazer`)**, como o `espelho_entorno` da E4: `fn_broker_portal_get_espelho`
+  (corretor e, por ela, o link do comprador) e `fn_espelho_de_vendas_das_obras` (investidor) chamam a auxiliar
+  `fn_espelho_mapa_do_lazer`, sem EXECUTE para anon/authenticated. `fn_espelho_publico_get` não precisou ser reescrita.
+- **Cada ação grava na hora** (subir, pôr, mover, trocar área, ordem, foto, excluir): não há "Salvar" a esquecer.
+  Pino com foto e o mapa inteiro pedem confirmação para excluir.
+- **Sub-aba "Mapa do lazer"** em Torres & Unidades, logo depois de Áreas comuns (de onde vêm os pinos). É do
+  empreendimento inteiro, sem seletor de torre.
+- **O número do pino é a posição na ordem**; ↑/↓ na lista reordenam. Arrastar move; as setas também (teclado).
+- **A foto abre no cartão do próprio mapa**, não no `VisualizadorDeImagens`: um segundo diálogo por cima fecharia os
+  dois no mesmo Esc. O cartão tem "Foto em tamanho real" (aba nova).
+- **O botão Lazer funciona sem WebGL** (fica na linha de controles, fora do bloco do sol).
+- A tabela `empreendimento_mapas` já aceita `TIPOLOGIA` (com `tipologia_chave`) para a E6; ainda sem tela.
 
 ### Decisões tomadas ao implementar a E4 (04/12/2026, para o usuário corrigir se discordar)
 

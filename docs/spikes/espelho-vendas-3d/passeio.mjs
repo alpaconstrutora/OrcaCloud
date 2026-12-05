@@ -130,6 +130,19 @@ try {
   await page.getByRole('button', { name: /Vizinhos 2/ }).click();
   await page.waitForTimeout(300);
 
+  // 1f. E5: o mapa do lazer — abre, toca no pino 1 (cartão com foto) e fecha no Esc.
+  await page.getByRole('button', { name: /Lazer 3/ }).click();
+  await page.waitForTimeout(400);
+  confere((await page.getByTestId('mapa-do-lazer-no-espelho').getByTestId('pino').count()) === 3, 'lazer: a implantação abre com os 3 pinos');
+  await page.screenshot({ path: path.join(prints, '18-lazer.png') });
+  await page.getByRole('button', { name: '1. Piscina' }).click();
+  await page.waitForTimeout(300);
+  confere((await page.getByTestId('cartao-do-espaco').innerText()).includes('146,3 m²') && (await page.getByRole('img', { name: 'Foto: Piscina' }).isVisible()), 'lazer: o pino abre o cartão com a área e a foto');
+  await page.screenshot({ path: path.join(prints, '19-lazer-piscina.png') });
+  await page.keyboard.press('Escape');
+  await page.waitForTimeout(300);
+  confere((await page.getByTestId('mapa-do-lazer-no-espelho').count()) === 0, 'lazer: Esc fecha o mapa');
+
   // 2. Arrastar gira a câmera e NÃO troca nem fecha a ficha.
   await page.mouse.move(caixa.x + caixa.width * 0.5, caixa.y + caixa.height * 0.5);
   await page.mouse.down();
@@ -199,6 +212,13 @@ try {
   const rolaDeLado = await page.evaluate(() => document.documentElement.scrollWidth > document.documentElement.clientWidth);
   confere(!rolaDeLado, 'no celular (390 px) a página não rola de lado');
   await page.screenshot({ path: path.join(prints, '06-celular.png'), fullPage: true });
+  // E5 no celular: o mapa do lazer cabe, e o cartão do espaço vem abaixo da implantação.
+  await page.getByRole('button', { name: /Lazer 3/ }).click();
+  await page.getByRole('button', { name: '2. Playground' }).click();
+  await page.waitForTimeout(400);
+  const lazerRolaDeLado = await page.evaluate(() => document.documentElement.scrollWidth > document.documentElement.clientWidth);
+  confere(!lazerRolaDeLado && (await page.getByTestId('cartao-do-espaco').isVisible()), 'lazer no celular: sem rolar de lado, com o cartão do espaço');
+  await page.screenshot({ path: path.join(prints, '20-lazer-celular.png') });
   await page.context().close();
 
   // 5. Sem WebGL: nenhum canvas, o aviso e a lista já aberta.

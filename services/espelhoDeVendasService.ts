@@ -10,6 +10,8 @@ import { empreendimentoTipologiaDecoradoService } from './empreendimentoTipologi
 import type { ImagemDoDecorado } from '../utils/espelhoDecoradoDaTipologia';
 import type { VistaDaTorre } from '../utils/espelhoVistaDaJanela';
 import { entornoDaColuna, type EntornoDoEspelho } from '../utils/espelhoEntorno';
+import type { MapaDoLazer } from '../utils/espelhoMapaDoLazer';
+import { empreendimentoMapasService } from './empreendimentoMapasService';
 
 /**
  * ESPELHO DE VENDAS 3D (F3, 09/11/2026) — a estrutura das torres do Empreendimento
@@ -99,7 +101,7 @@ export const espelhoDeVendasService = {
         if (torres.length === 0) return [];
         const ids = torres.map(t => t.id);
 
-        const [floorsRes, unitsRes, contornos, vistas, entornos] = await Promise.all([
+        const [floorsRes, unitsRes, contornos, vistas, entornos, mapas] = await Promise.all([
             supabase.from('empreendimento_floors').select(FLOOR_COLS).in('tower_id', ids).order('sort_order'),
             supabase.from('empreendimento_units').select(UNIT_COLS).in('tower_id', ids).order('sort_order'),
             // Sem contorno (ou sem a coluna) a torre sai esquemática — nunca derruba o desenho.
@@ -108,6 +110,8 @@ export const espelhoDeVendasService = {
             empreendimentoTowerVistasService.dasTorres(ids).catch(() => new Map<string, VistaDaTorre[]>()),
             // Sem entorno (ou sem a coluna) o espelho só não oferece o sol do lugar (E4).
             this.entornosGravados(empreendimentos.map(e => e.id)).catch(() => new Map<string, EntornoGravado>()),
+            // Sem mapa (ou sem a tabela) o botão Lazer só fica desligado com o motivo (E5).
+            empreendimentoMapasService.mapasDoLazer(empreendimentos.map(e => e.id)).catch(() => new Map<string, MapaDoLazer>()),
         ]);
         if (floorsRes.error) throw floorsRes.error;
         if (unitsRes.error) throw unitsRes.error;
@@ -123,6 +127,7 @@ export const espelhoDeVendasService = {
             commercial_building_id: doEmpreendimento.get(empreendimento_id)?.commercial_building_id ?? null,
             distancias_entre_torres: doEmpreendimento.get(empreendimento_id)?.distancias_entre_torres ?? null,
             espelho_entorno: entornos.get(empreendimento_id)?.entorno ?? null,
+            mapa_do_lazer: mapas.get(empreendimento_id) ?? null,
             floors: floors.filter(f => f.tower_id === t.id),
             vistas: vistas.get(t.id) ?? [],
             units: units.filter(u => u.tower_id === t.id).map(({ tower_id: _torre, commercial_property_id, ...u }) => ({ ...u, property_id: commercial_property_id })),

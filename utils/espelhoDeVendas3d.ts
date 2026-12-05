@@ -23,6 +23,7 @@ import { distanciaDoPar, type DistanciaEntreTorres } from './empreendimentoDista
 import { saleUnitClassifier, type SaleUnitStatus } from '../lib/salesAnalysis';
 import type { EmpreendimentoFloor } from '../types/empreendimento';
 import type { EntornoDoEspelho } from './espelhoEntorno';
+import type { MapaDoLazer } from './espelhoMapaDoLazer';
 
 /** O contorno da torre como a Planta o desenhou: o anel do Bloco (mm), a frente do lote e o norte do desenho. */
 export interface ContornoDaTorre {
@@ -100,6 +101,8 @@ export interface CenaDoEspelho {
    * e a torre esquemática não tem norte nem posição de verdade.
    */
   entorno: EntornoNaCena | null;
+  /** A implantação com os pinos do lazer (E5). Não depende da forma das torres: vale também para a esquemática. */
+  mapaDoLazer: MapaDoLazer | null;
 }
 
 export interface EntradaDaCena {
@@ -117,6 +120,8 @@ export interface EntradaDaCena {
   hipoteses?: Partial<HipotesesDoEspelho>;
   /** `empreendimentos.espelho_entorno`, já lido por `entornoDasTorres` (E4). */
   entorno?: EntornoDoEspelho | null;
+  /** O `mapa_do_lazer` das torres, já lido por `mapaDoLazerDasTorres` (E5). */
+  mapaDoLazer?: MapaDoLazer | null;
 }
 
 const caixaDe = (anel: readonly Point[]): CaixaNoChao => ({
@@ -287,7 +292,7 @@ export function montarCenaDoEspelho(entrada: EntradaDaCena): CenaDoEspelho {
         };
   const primeiraDaPlanta = daPlanta[0];
   const entorno: EntornoNaCena | null = entrada.entorno && primeiraDaPlanta ? { ...entrada.entorno, frenteParaFora: primeiraDaPlanta.ref.frenteParaFora ?? null } : null;
-  return { prismas, torres: naCena, caixa, avisos: [...avisos], entorno };
+  return { prismas, torres: naCena, caixa, avisos: [...avisos], entorno, mapaDoLazer: entrada.mapaDoLazer ?? null };
 }
 
 /** Quantas unidades em cada status — os números da legenda. Piso sem unidade não conta. */

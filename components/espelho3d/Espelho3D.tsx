@@ -1,5 +1,5 @@
 import React, { Suspense } from 'react';
-import { ChevronDown, ChevronRight, Sun } from 'lucide-react';
+import { ChevronDown, ChevronRight, MapPinned, Sun } from 'lucide-react';
 import type { SaleUnitStatus } from '../../lib/salesAnalysis';
 import { rotuloDoAndar } from '../../lib/rentalUnitMirror';
 import { contagemPorStatus, type CenaDoEspelho, type PrismaDoEspelho } from '../../utils/espelhoDeVendas3d';
@@ -7,6 +7,8 @@ import { ORDEM_DOS_STATUS, PALETA_PADRAO_DO_ESPELHO, resumoDoEspelho, type Palet
 import { LUZES_DO_DIA, LUZ_PADRAO, ORDEM_DAS_LUZES, type LuzDoDia } from '../../utils/espelhoDeVendas3dLuz';
 import { HORA_MAXIMA, HORA_MINIMA, ORDEM_DAS_DATAS, ROTULO_CURTO_DA_DATA, solNoEspelho, textoDaHora } from '../../utils/espelhoEntorno';
 import { DATAS_DE_REFERENCIA, type DataDeReferencia } from '../../utils/posicaoSolar';
+import { MOTIVO_SEM_LAZER } from '../../utils/espelhoMapaDoLazer';
+import { MapaDoLazerNoEspelho } from './MapaDoLazerNoEspelho';
 import { FichaDaUnidade, type DadosDaUnidade } from './FichaDaUnidade';
 import { webglDisponivel } from './webglDisponivel';
 
@@ -24,6 +26,8 @@ import { webglDisponivel } from './webglDisponivel';
  * - SOL DO LUGAR e VIZINHOS (E4, 04/12/2026): com o entorno enviado pela Planta, o sol de verdade (latitude e norte do
  *   desenho) numa data de referência e numa hora solar, com sombra, e os prédios vizinhos em cinza. Sem entorno, os
  *   botões ficam desligados com o motivo escrito e a luz do dia (F7) segue como sempre.
+ * - LAZER (E5, 05/12/2026): a implantação com os pinos dos espaços de lazer, num diálogo. Não depende do 3D (abre também
+ *   sem WebGL). Sem mapa cadastrado, o botão fica desligado com o motivo escrito.
  */
 
 const Cena = React.lazy(() => import('./Espelho3DCena'));
@@ -111,6 +115,7 @@ export const Espelho3D: React.FC<Espelho3DProps> = ({ cena, dados, paleta = PALE
     const [desenha3d, setDesenha3d] = React.useState(webglDisponivel);
     const [desenhoFalhou, setDesenhoFalhou] = React.useState(false);
     const [listaAberta, setListaAberta] = React.useState(() => !desenha3d);
+    const [lazerAberto, setLazerAberto] = React.useState(false);
 
     const contagem = React.useMemo(() => contagemPorStatus(cena.prismas), [cena.prismas]);
     const resumo = React.useMemo(() => resumoDoEspelho(cena.prismas, paleta), [cena.prismas, paleta]);
@@ -220,78 +225,93 @@ export const Espelho3D: React.FC<Espelho3DProps> = ({ cena, dados, paleta = PALE
             )}
             </div>
 
-            {desenha3d && (
-                <div className="mt-2 flex flex-wrap items-center gap-x-3 gap-y-2" data-testid="controles-do-sol">
+            <div className="mt-2 flex flex-wrap items-center gap-x-3 gap-y-2">
+                <span className="inline-flex" title={cena.mapaDoLazer ? 'Ver a implantação com os espaços de lazer' : MOTIVO_SEM_LAZER}>
                     <button
                         type="button"
-                        aria-pressed={!!sol}
-                        disabled={!!semSol}
-                        title={semSol ?? (sol ? 'Voltar à luz do dia de sempre' : 'Ver o sol de verdade deste lugar, com a sombra, numa data e numa hora')}
-                        onClick={() => {
-                            if (!solLigado) setVizinhosLigados(true);
-                            setSolLigado(!solLigado);
-                        }}
-                        className={`h-8 px-2.5 inline-flex items-center gap-1.5 rounded-[6px] border text-[13px] font-medium whitespace-nowrap transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-blue-500/40 disabled:opacity-40 disabled:cursor-not-allowed ${
-                            sol ? 'bg-gray-900 border-gray-900 text-white' : 'bg-white border-gray-200 text-gray-700 hover:border-gray-400'
-                        }`}
+                        disabled={!cena.mapaDoLazer}
+                        onClick={() => setLazerAberto(true)}
+                        className="h-8 px-2.5 inline-flex items-center gap-1.5 rounded-[6px] border border-gray-200 bg-white text-[13px] font-medium text-gray-700 whitespace-nowrap transition-colors hover:border-gray-400 focus:outline-none focus-visible:ring-2 focus-visible:ring-blue-500/40 disabled:opacity-40 disabled:cursor-not-allowed"
                     >
-                        <Sun className="w-4 h-4" aria-hidden="true" /> Sol do lugar
+                        <MapPinned className="w-4 h-4" aria-hidden="true" /> Lazer{' '}
+                        {cena.mapaDoLazer && cena.mapaDoLazer.pinos.length > 0 && <span className="tabular-nums text-gray-500">{cena.mapaDoLazer.pinos.length}</span>}
                     </button>
-                    {!semSol && (
+                </span>
+                {!cena.mapaDoLazer && <span className="text-xs text-gray-500" data-testid="motivo-sem-lazer">{MOTIVO_SEM_LAZER}</span>}
+                {desenha3d && (
+                    <div className="contents" data-testid="controles-do-sol">
                         <button
                             type="button"
-                            aria-pressed={desenharVizinhos}
-                            disabled={qtdVizinhos === 0}
-                            title={qtdVizinhos === 0 ? 'Nenhum prédio vizinho foi cadastrado para este empreendimento.' : desenharVizinhos ? 'Esconder os prédios vizinhos' : 'Mostrar os prédios vizinhos (em cinza)'}
-                            onClick={() => setVizinhosLigados((v) => !v)}
+                            aria-pressed={!!sol}
+                            disabled={!!semSol}
+                            title={semSol ?? (sol ? 'Voltar à luz do dia de sempre' : 'Ver o sol de verdade deste lugar, com a sombra, numa data e numa hora')}
+                            onClick={() => {
+                                if (!solLigado) setVizinhosLigados(true);
+                                setSolLigado(!solLigado);
+                            }}
                             className={`h-8 px-2.5 inline-flex items-center gap-1.5 rounded-[6px] border text-[13px] font-medium whitespace-nowrap transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-blue-500/40 disabled:opacity-40 disabled:cursor-not-allowed ${
-                                desenharVizinhos ? 'bg-gray-900 border-gray-900 text-white' : 'bg-white border-gray-200 text-gray-700 hover:border-gray-400'
+                                sol ? 'bg-gray-900 border-gray-900 text-white' : 'bg-white border-gray-200 text-gray-700 hover:border-gray-400'
                             }`}
                         >
-                            <span aria-hidden="true" className="w-2.5 h-2.5 rounded-[2px] bg-gray-400" /> Vizinhos <span className={`tabular-nums ${desenharVizinhos ? 'text-gray-300' : 'text-gray-500'}`}>{qtdVizinhos}</span>
+                            <Sun className="w-4 h-4" aria-hidden="true" /> Sol do lugar
                         </button>
-                    )}
-                    {semSol && <span className="text-xs text-gray-500" data-testid="motivo-sem-sol">{semSol}</span>}
-                    {sol && (
-                        <>
-                            <div role="radiogroup" aria-label="Data do sol" className="inline-flex items-center rounded-[6px] border border-gray-200 bg-white p-0.5">
-                                {ORDEM_DAS_DATAS.map((k) => {
-                                    const on = dataDoSol === k;
-                                    return (
-                                        <button
-                                            key={k}
-                                            type="button"
-                                            role="radio"
-                                            aria-checked={on}
-                                            title={DATAS_DE_REFERENCIA[k].rotulo}
-                                            onClick={() => setDataDoSol(k)}
-                                            className={`h-7 px-2.5 rounded-[4px] text-[13px] font-medium tabular-nums whitespace-nowrap transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-blue-500/40 ${
-                                                on ? 'bg-gray-900 text-white' : 'text-gray-700 hover:bg-gray-100'
-                                            }`}
-                                        >
-                                            {ROTULO_CURTO_DA_DATA[k]}
-                                        </button>
-                                    );
-                                })}
-                            </div>
-                            <label className="inline-flex items-center gap-2 text-[13px] text-gray-700">
-                                Hora solar
-                                <input
-                                    type="range"
-                                    min={HORA_MINIMA}
-                                    max={HORA_MAXIMA}
-                                    step={0.5}
-                                    value={horaDoSol}
-                                    onChange={(e) => setHoraDoSol(Number(e.target.value))}
-                                    aria-valuetext={textoDaHora(horaDoSol)}
-                                    className="w-32 accent-gray-900"
-                                />
-                                <span className="w-12 tabular-nums font-medium text-gray-900">{textoDaHora(horaDoSol)}</span>
-                            </label>
-                        </>
-                    )}
-                </div>
-            )}
+                        {!semSol && (
+                            <button
+                                type="button"
+                                aria-pressed={desenharVizinhos}
+                                disabled={qtdVizinhos === 0}
+                                title={qtdVizinhos === 0 ? 'Nenhum prédio vizinho foi cadastrado para este empreendimento.' : desenharVizinhos ? 'Esconder os prédios vizinhos' : 'Mostrar os prédios vizinhos (em cinza)'}
+                                onClick={() => setVizinhosLigados((v) => !v)}
+                                className={`h-8 px-2.5 inline-flex items-center gap-1.5 rounded-[6px] border text-[13px] font-medium whitespace-nowrap transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-blue-500/40 disabled:opacity-40 disabled:cursor-not-allowed ${
+                                    desenharVizinhos ? 'bg-gray-900 border-gray-900 text-white' : 'bg-white border-gray-200 text-gray-700 hover:border-gray-400'
+                                }`}
+                            >
+                                <span aria-hidden="true" className="w-2.5 h-2.5 rounded-[2px] bg-gray-400" /> Vizinhos <span className={`tabular-nums ${desenharVizinhos ? 'text-gray-300' : 'text-gray-500'}`}>{qtdVizinhos}</span>
+                            </button>
+                        )}
+                        {semSol && <span className="text-xs text-gray-500" data-testid="motivo-sem-sol">{semSol}</span>}
+                        {sol && (
+                            <>
+                                <div role="radiogroup" aria-label="Data do sol" className="inline-flex items-center rounded-[6px] border border-gray-200 bg-white p-0.5">
+                                    {ORDEM_DAS_DATAS.map((k) => {
+                                        const on = dataDoSol === k;
+                                        return (
+                                            <button
+                                                key={k}
+                                                type="button"
+                                                role="radio"
+                                                aria-checked={on}
+                                                title={DATAS_DE_REFERENCIA[k].rotulo}
+                                                onClick={() => setDataDoSol(k)}
+                                                className={`h-7 px-2.5 rounded-[4px] text-[13px] font-medium tabular-nums whitespace-nowrap transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-blue-500/40 ${
+                                                    on ? 'bg-gray-900 text-white' : 'text-gray-700 hover:bg-gray-100'
+                                                }`}
+                                            >
+                                                {ROTULO_CURTO_DA_DATA[k]}
+                                            </button>
+                                        );
+                                    })}
+                                </div>
+                                <label className="inline-flex items-center gap-2 text-[13px] text-gray-700">
+                                    Hora solar
+                                    <input
+                                        type="range"
+                                        min={HORA_MINIMA}
+                                        max={HORA_MAXIMA}
+                                        step={0.5}
+                                        value={horaDoSol}
+                                        onChange={(e) => setHoraDoSol(Number(e.target.value))}
+                                        aria-valuetext={textoDaHora(horaDoSol)}
+                                        className="w-32 accent-gray-900"
+                                    />
+                                    <span className="w-12 tabular-nums font-medium text-gray-900">{textoDaHora(horaDoSol)}</span>
+                                </label>
+                            </>
+                        )}
+                    </div>
+                )}
+            </div>
+            {lazerAberto && cena.mapaDoLazer && <MapaDoLazerNoEspelho mapa={cena.mapaDoLazer} onFechar={() => setLazerAberto(false)} />}
             {sol && (
                 <p className="mt-2 text-[13px] text-gray-700" aria-live="polite" data-testid="frase-do-sol">
                     {sol.frase}

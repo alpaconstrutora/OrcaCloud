@@ -90,7 +90,23 @@ const ENTORNO = {
     { rotulo: 'Lateral esquerda · 7 m', anel: [{ x: -16000, y: 0 }, { x: -5000, y: 0 }, { x: -5000, y: 18000 }, { x: -16000, y: 18000 }], alturaMm: 7000 },
   ],
 };
-const cena = montarCenaDoEspelho({ torres, distancias: [{ torre_a: 'A', torre_b: 'B', distancia_m: 18 }], entorno: ENTORNO });
+// E5: uma implantação desenhada (SVG) com três espaços de lazer — o terceiro sem foto.
+const IMPLANTACAO = `data:image/svg+xml;utf8,${encodeURIComponent(
+  '<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="800" viewBox="0 0 1200 800">' +
+    '<rect width="1200" height="800" fill="#e8efe3"/><rect x="80" y="80" width="420" height="300" fill="#cfd6dd"/>' +
+    '<rect x="700" y="420" width="420" height="300" fill="#cfd6dd"/><rect x="760" y="110" width="300" height="160" rx="12" fill="#8ec5e8"/>' +
+    '<rect x="160" y="480" width="260" height="200" fill="#d9c9a3"/><path d="M0 760 H1200" stroke="#9aa3ab" stroke-width="40"/></svg>',
+)}`;
+const FOTO = (cor: string) => `data:image/svg+xml;utf8,${encodeURIComponent(`<svg xmlns="http://www.w3.org/2000/svg" width="800" height="500"><rect width="800" height="500" fill="${cor}"/></svg>`)}`;
+const MAPA_DO_LAZER = {
+  imagem_url: IMPLANTACAO,
+  pinos: [
+    { x: 0.758, y: 0.237, nome: 'Piscina', descricao: 'Raia de 25 m com deck molhado.', area: 146.3447, foto_url: FOTO('#5aa9d6') },
+    { x: 0.242, y: 0.725, nome: 'Playground', descricao: null, area: 52, foto_url: FOTO('#d9b36c') },
+    { x: 0.5, y: 0.5, nome: 'Salão de festas', descricao: null, area: null, foto_url: null },
+  ],
+};
+const cena = montarCenaDoEspelho({ torres, distancias: [{ torre_a: 'A', torre_b: 'B', distancia_m: 18 }], entorno: ENTORNO, mapaDoLazer: MAPA_DO_LAZER });
 
 function Harness() {
   return (

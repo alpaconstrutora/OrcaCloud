@@ -434,6 +434,119 @@ function pontesEstruturais(model: BlueprintModel, level: Level): Segment[] {
   return pontes;
 }
 
+/** Folga além da face com que a ponta do guarda-corpo ainda "encosta" na parede (desenho sem ímã). */
+export const FOLGA_DO_GUARDA_CORPO_NA_PAREDE_MM = 50;
+/** Abaixo disto o trecho do guarda-corpo é paralelo à parede (o mesmo 15° do encosto no editor). */
+const SENO_DO_GUARDA_CORPO_PARALELO = Math.sin((15 * Math.PI) / 180);
+
+/**
+ * O GUARDA-CORPO FECHA AMBIENTE (05/12/2026, kernel 0.111.0). Pedido do usuário: "verifique por que onde existe
+ * guarda corpo o ambiente não está sendo criado" — e, diante da causa, a decisão "fechar ambiente". Até aqui o
+ * guarda-corpo ficava FORA do arranjo (E7.3): a varanda em U fechada por guarda-corpo ficava aberta e não virava
+ * ambiente, nem piso no quantitativo. O CORRIMÃO continua fora — corre ao lado de escada e rampa, não cerca piso.
+ *
+ * Três cuidados, cada um um ambiente falso que apareceu sem ele:
+ * - A PONTA que cai dentro do corpo de uma parede (até a face + `FOLGA_DO_GUARDA_CORPO_NA_PAREDE_MM`) ganha uma
+ *   ponte até o EIXO dela — é lá que o arranjo enxerga a parede. Sem ponte, guarda-corpo desenhado até a face
+ *   (o normal no DXF) não fecha nada.
+ * - Ponta de trecho PARALELO à parede só liga numa PONTA da parede (o canto), nunca de lado: puxá-la ao eixo
+ *   fecharia uma faixa entre o guarda-corpo rente e a parede (a regra de `utils/blueprintGuardaCorpoEncosto`).
+ * - Trecho que corre DENTRO do corpo de uma parede (sobre a mureta, rente à face) não entra: a parede já fecha
+ *   ali, e ele só criaria a mesma faixa.
+ */
+function trechosDoGuardaCorpo(model: BlueprintModel, level: Level): Segment[] {
+  const gcs = (model.guardaCorpos ?? []).filter((g) => g.levelId === level.id && g.tipo === 'GUARDA_CORPO');
+  if (gcs.length === 0) return [];
+  const paredes = model.walls.filter((w) => w.levelId === level.id);
+  const referencial = (w: (typeof paredes)[number]) => {
+    const L = Math.hypot(w.b.x - w.a.x, w.b.y - w.a.y);
+    return { L, ux: (w.b.x - w.a.x) / L, uy: (w.b.y - w.a.y) / L, alcance: w.thicknessMm / 2 + FOLGA_DO_GUARDA_CORPO_NA_PAREDE_MM };
+  };
+  const refs = paredes.filter((w) => w.a.x !== w.b.x || w.a.y !== w.b.y).map((w) => ({ w, ...referencial(w) }));
+  /** O trecho corre dentro do corpo de alguma parede, paralelo a ela, na maior parte do comprimento. */
+  const dentroDeParede = (a: Point, b: Point) => {
+    const Lg = Math.hypot(b.x - a.x, b.y - a.y);
+    if (Lg === 0) return true;
+    return refs.some(({ w, L, ux, uy, alcance }) => {
+      if (Math.abs(((b.x - a.x) * -uy + (b.y - a.y) * ux) / Lg) >= SENO_DO_GUARDA_CORPO_PARALELO) return false;
+      const lado = (q: Point) => Math.abs((q.x - w.a.x) * -uy + (q.y - w.a.y) * ux);
+      if (Math.max(lado(a), lado(b)) > alcance) return false;
+      const t = (q: Point) => (q.x - w.a.x) * ux + (q.y - w.a.y) * uy;
+      return Math.min(Math.max(t(a), t(b)), L) - Math.max(Math.min(t(a), t(b)), 0) >= 0.5 * Lg;
+    });
+  };
+  /** Onde a ponta `p` (de um trecho que vem de `de`) encosta numa parede: o ponto do eixo e a distância; ou nada. */
+  const naParede = (p: Point, de: Point): { q: Point; d: number } | null => {
+    const Lg = Math.hypot(p.x - de.x, p.y - de.y) || 1;
+    let melhor: { q: Point; d: number } | null = null;
+    for (const { w, L, ux, uy, alcance } of refs) {
+      const t = (p.x - w.a.x) * ux + (p.y - w.a.y) * uy;
+      const paralelo = Math.abs(((p.x - de.x) * -uy + (p.y - de.y) * ux) / Lg) < SENO_DO_GUARDA_CORPO_PARALELO;
+      let q: Point;
+      if (paralelo) {
+        // Só no canto: a ponta da parede mais perto, se a ponta do guarda-corpo está nela.
+        q = t <= L / 2 ? w.a : w.b;
+      } else {
+        if (t < -alcance || t > L + alcance) continue;
+        const tc = Math.max(0, Math.min(L, t));
+        q = { x: Math.round(w.a.x + ux * tc), y: Math.round(w.a.y + uy * tc) };
+      }
+      const d = Math.hypot(p.x - q.x, p.y - q.y);
+      if (d > (paralelo ? alcance : Math.hypot(alcance, Math.max(0, -t, t - L)))) continue;
+      if (!melhor || d < melhor.d) melhor = { q, d };
+    }
+    return melhor;
+  };
+  /** Onde a ponta `p` encosta noutro guarda-corpo (o canto de dois trechos importados separados), ou nada. */
+  const noutro = (p: Point, proprio: number, vivos: ReadonlySet<number>): { q: Point; d: number } | null => {
+    let melhor: { q: Point; d: number } | null = null;
+    for (const k of vivos) {
+      if (k === proprio) continue;
+      const pts = gcs[k].pontos;
+      for (let i = 1; i < pts.length; i++) {
+        const a = pts[i - 1];
+        const b = pts[i];
+        const L2 = (b.x - a.x) ** 2 + (b.y - a.y) ** 2;
+        const t = L2 === 0 ? 0 : Math.max(0, Math.min(1, ((p.x - a.x) * (b.x - a.x) + (p.y - a.y) * (b.y - a.y)) / L2));
+        const q = { x: Math.round(a.x + (b.x - a.x) * t), y: Math.round(a.y + (b.y - a.y) * t) };
+        const d = Math.hypot(p.x - q.x, p.y - q.y);
+        if (d <= FOLGA_DO_GUARDA_CORPO_NA_PAREDE_MM && (!melhor || d < melhor.d)) melhor = { q, d };
+      }
+    }
+    return melhor;
+  };
+  // SÓ ENTRA O GUARDA-CORPO PRESO NAS DUAS PONTAS (numa parede ou noutro guarda-corpo preso). O solto numa ponta
+  // não fecha nada — e, entrando, ainda partiria o eixo da parede onde encosta, pondo um vértice a mais no
+  // contorno do ambiente (o mesmo piso com outro hash: o marco da casa de 2 pavimentos acusou).
+  const pontas = gcs.map((g) => {
+    const n = g.pontos.length;
+    return n < 2 ? null : ([[g.pontos[0], g.pontos[1]], [g.pontos[n - 1], g.pontos[n - 2]]] as const);
+  });
+  const naParedeDe = pontas.map((pp) => (pp ? pp.map(([p, de]) => naParede(p, de)) : null));
+  // Polilinha inválida (< 2 vértices) é recusada pela invariante, que roda DEPOIS do arranjo: aqui só não entra.
+  const vivos = new Set(gcs.map((_, k) => k).filter((k) => pontas[k] !== null));
+  for (let mudou = true; mudou; ) {
+    mudou = false;
+    for (const k of [...vivos]) {
+      const presa = pontas[k]!.every(([p], e) => naParedeDe[k]![e] !== null || noutro(p, k, vivos) !== null);
+      if (!presa) {
+        vivos.delete(k);
+        mudou = true;
+      }
+    }
+  }
+  const saida: Segment[] = [];
+  for (const k of [...vivos].sort((x, y) => x - y)) {
+    const pts = gcs[k].pontos;
+    for (let i = 1; i < pts.length; i++) if (!dentroDeParede(pts[i - 1], pts[i])) saida.push({ a: pts[i - 1], b: pts[i] });
+    pontas[k]!.forEach(([p], e) => {
+      const alvo = naParedeDe[k]![e] ?? noutro(p, k, vivos);
+      if (alvo && alvo.d > 0) saida.push({ a: p, b: alvo.q });
+    });
+  }
+  return saida;
+}
+
 function segmentosDoNivel(model: BlueprintModel, level: Level): Segment[] {
   return [
     ...model.walls.filter((w) => w.levelId === level.id).map((w) => ({ a: w.a, b: w.b })),
@@ -441,6 +554,7 @@ function segmentosDoNivel(model: BlueprintModel, level: Level): Segment[] {
       .filter((b) => b.levelId === level.id && b.kind !== 'TERRENO' && b.kind !== 'RESTRICAO')
       .map((b) => ({ a: b.a, b: b.b })),
     ...pontesEstruturais(model, level),
+    ...trechosDoGuardaCorpo(model, level),
   ];
 }
 

@@ -1,7 +1,7 @@
 // GERADO por scripts/build-planta-api-kernel.mjs — não editar. Reexporta o kernel da Planta Inteligente para a Edge Function planta-api.
 
 // utils/blueprintKernel/units.ts
-var KERNEL_VERSION = "blueprint-kernel-ts-0.110.0";
+var KERNEL_VERSION = "blueprint-kernel-ts-0.111.0";
 var DEFAULT_TOLERANCE_MM = 5;
 var MAX_COORD_MM = 1e6;
 var KernelError = class extends Error {
@@ -1729,11 +1729,98 @@ function pontesEstruturais(model, level) {
   }
   return pontes;
 }
+var FOLGA_DO_GUARDA_CORPO_NA_PAREDE_MM = 50;
+var SENO_DO_GUARDA_CORPO_PARALELO = Math.sin(15 * Math.PI / 180);
+function trechosDoGuardaCorpo(model, level) {
+  const gcs = (model.guardaCorpos ?? []).filter((g) => g.levelId === level.id && g.tipo === "GUARDA_CORPO");
+  if (gcs.length === 0) return [];
+  const paredes = model.walls.filter((w) => w.levelId === level.id);
+  const referencial = (w) => {
+    const L = Math.hypot(w.b.x - w.a.x, w.b.y - w.a.y);
+    return { L, ux: (w.b.x - w.a.x) / L, uy: (w.b.y - w.a.y) / L, alcance: w.thicknessMm / 2 + FOLGA_DO_GUARDA_CORPO_NA_PAREDE_MM };
+  };
+  const refs = paredes.filter((w) => w.a.x !== w.b.x || w.a.y !== w.b.y).map((w) => ({ w, ...referencial(w) }));
+  const dentroDeParede = (a, b) => {
+    const Lg = Math.hypot(b.x - a.x, b.y - a.y);
+    if (Lg === 0) return true;
+    return refs.some(({ w, L, ux, uy, alcance }) => {
+      if (Math.abs(((b.x - a.x) * -uy + (b.y - a.y) * ux) / Lg) >= SENO_DO_GUARDA_CORPO_PARALELO) return false;
+      const lado = (q) => Math.abs((q.x - w.a.x) * -uy + (q.y - w.a.y) * ux);
+      if (Math.max(lado(a), lado(b)) > alcance) return false;
+      const t = (q) => (q.x - w.a.x) * ux + (q.y - w.a.y) * uy;
+      return Math.min(Math.max(t(a), t(b)), L) - Math.max(Math.min(t(a), t(b)), 0) >= 0.5 * Lg;
+    });
+  };
+  const naParede = (p, de) => {
+    const Lg = Math.hypot(p.x - de.x, p.y - de.y) || 1;
+    let melhor = null;
+    for (const { w, L, ux, uy, alcance } of refs) {
+      const t = (p.x - w.a.x) * ux + (p.y - w.a.y) * uy;
+      const paralelo = Math.abs(((p.x - de.x) * -uy + (p.y - de.y) * ux) / Lg) < SENO_DO_GUARDA_CORPO_PARALELO;
+      let q;
+      if (paralelo) {
+        q = t <= L / 2 ? w.a : w.b;
+      } else {
+        if (t < -alcance || t > L + alcance) continue;
+        const tc = Math.max(0, Math.min(L, t));
+        q = { x: Math.round(w.a.x + ux * tc), y: Math.round(w.a.y + uy * tc) };
+      }
+      const d = Math.hypot(p.x - q.x, p.y - q.y);
+      if (d > (paralelo ? alcance : Math.hypot(alcance, Math.max(0, -t, t - L)))) continue;
+      if (!melhor || d < melhor.d) melhor = { q, d };
+    }
+    return melhor;
+  };
+  const noutro = (p, proprio, vivos2) => {
+    let melhor = null;
+    for (const k of vivos2) {
+      if (k === proprio) continue;
+      const pts = gcs[k].pontos;
+      for (let i = 1; i < pts.length; i++) {
+        const a = pts[i - 1];
+        const b = pts[i];
+        const L2 = (b.x - a.x) ** 2 + (b.y - a.y) ** 2;
+        const t = L2 === 0 ? 0 : Math.max(0, Math.min(1, ((p.x - a.x) * (b.x - a.x) + (p.y - a.y) * (b.y - a.y)) / L2));
+        const q = { x: Math.round(a.x + (b.x - a.x) * t), y: Math.round(a.y + (b.y - a.y) * t) };
+        const d = Math.hypot(p.x - q.x, p.y - q.y);
+        if (d <= FOLGA_DO_GUARDA_CORPO_NA_PAREDE_MM && (!melhor || d < melhor.d)) melhor = { q, d };
+      }
+    }
+    return melhor;
+  };
+  const pontas = gcs.map((g) => {
+    const n4 = g.pontos.length;
+    return n4 < 2 ? null : [[g.pontos[0], g.pontos[1]], [g.pontos[n4 - 1], g.pontos[n4 - 2]]];
+  });
+  const naParedeDe = pontas.map((pp) => pp ? pp.map(([p, de]) => naParede(p, de)) : null);
+  const vivos = new Set(gcs.map((_, k) => k).filter((k) => pontas[k] !== null));
+  for (let mudou = true; mudou; ) {
+    mudou = false;
+    for (const k of [...vivos]) {
+      const presa = pontas[k].every(([p], e) => naParedeDe[k][e] !== null || noutro(p, k, vivos) !== null);
+      if (!presa) {
+        vivos.delete(k);
+        mudou = true;
+      }
+    }
+  }
+  const saida = [];
+  for (const k of [...vivos].sort((x, y) => x - y)) {
+    const pts = gcs[k].pontos;
+    for (let i = 1; i < pts.length; i++) if (!dentroDeParede(pts[i - 1], pts[i])) saida.push({ a: pts[i - 1], b: pts[i] });
+    pontas[k].forEach(([p], e) => {
+      const alvo = naParedeDe[k][e] ?? noutro(p, k, vivos);
+      if (alvo && alvo.d > 0) saida.push({ a: p, b: alvo.q });
+    });
+  }
+  return saida;
+}
 function segmentosDoNivel(model, level) {
   return [
     ...model.walls.filter((w) => w.levelId === level.id).map((w) => ({ a: w.a, b: w.b })),
     ...model.boundaries.filter((b) => b.levelId === level.id && b.kind !== "TERRENO" && b.kind !== "RESTRICAO").map((b) => ({ a: b.a, b: b.b })),
-    ...pontesEstruturais(model, level)
+    ...pontesEstruturais(model, level),
+    ...trechosDoGuardaCorpo(model, level)
   ];
 }
 var MEMORIA_DO_ARRANJO = /* @__PURE__ */ new Map();
@@ -6323,6 +6410,7 @@ function ifcGuidDeUid(uid) {
   return saida.join("");
 }
 function operacaoIfcDaAbertura(o) {
+  if (o.kind === "sliding" && (o.configuracao?.folhas.filter((f) => f.mecanismo === "CORRER").length ?? 0) >= 2) return ".DOUBLE_DOOR_SLIDING.";
   if (o.kind === "sliding") return o.hingeAtStart ? ".SLIDING_TO_LEFT." : ".SLIDING_TO_RIGHT.";
   return o.hingeAtStart !== o.swingReversed ? ".SINGLE_SWING_LEFT." : ".SINGLE_SWING_RIGHT.";
 }

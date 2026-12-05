@@ -2378,8 +2378,9 @@ export interface Componente {
  * levantamento do existente) — o que não pode é o número sumir. A conferência
  * mora em `blueprintGuardaCorpo.ts` e na Legislação; o painel avisa.
  *
- * Como a vaga e o componente, fica FORA do arranjo planar: não fecha ambiente,
- * não é parede. O comprimento é DERIVADO da polilinha (`comprimentoDoGuardaCorpo`)
+ * Não é parede. Até 0.110.0 ficava FORA do arranjo planar; desde 0.111.0 (05/12/2026, decisão do usuário) o
+ * GUARDA_CORPO preso nas duas pontas FECHA AMBIENTE — a varanda em U vira ambiente (ver `trechosDoGuardaCorpo`
+ * em `arrangement`). O CORRIMÃO continua fora. O comprimento é DERIVADO da polilinha (`comprimentoDoGuardaCorpo`)
  * e é o que o quantitativo compra (m); a área (comprimento × altura) serve ao
  * vidro e ao gradil cotados por m².
  */

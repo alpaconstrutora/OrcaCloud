@@ -230,6 +230,73 @@ export function trechosDasCamadas(
   return saida;
 }
 
+/**
+ * O MESMO GUARDA-CORPO EM VÁRIAS LINHAS (05/12/2026). Nas plantas reais o guarda-corpo vem com 3–4 linhas: o
+ * corrimão de 30 mm dentro de uma faixa de 150–200 mm, ou dois perfis de 50 mm a 100 mm um do outro. A leitura
+ * por par (`trechosDasCamadas`) faz um trecho de cada par e de cada linha solta — o tipo-limpa v3 dava 27
+ * trechos para 12 guarda-corpos, o quantitativo comprava os metros 2–3 vezes e, fechando ambiente (kernel
+ * 0.111.0), cada par de linhas viraria uma faixa de "ambiente" de 10 cm.
+ *
+ * Junta os trechos PARALELOS cujos eixos distam até `larguraMaxMm` e que se sobrepõem em ao menos metade do
+ * menor: sai um trecho no MEIO da faixa ocupada (as linhas e as espessuras dos pares), com a largura dela, do
+ * início ao fim do grupo. Paralelos em sequência, que só se tocam no canto, não juntam.
+ */
+export function juntarTrechosParalelos(trechos: readonly TrechoDaCamada[], larguraMaxMm: number): TrechoDaCamada[] {
+  const n = trechos.length;
+  const pai = trechos.map((_, i) => i);
+  const raiz = (i: number): number => (pai[i] === i ? i : (pai[i] = raiz(pai[i])));
+  const geo = trechos.map((t) => {
+    const L = Math.hypot(t.b.x - t.a.x, t.b.y - t.a.y) || 1;
+    return { L, ux: (t.b.x - t.a.x) / L, uy: (t.b.y - t.a.y) / L };
+  });
+  for (let i = 0; i < n; i++) {
+    for (let j = i + 1; j < n; j++) {
+      const gi = geo[i];
+      const tj = trechos[j];
+      if (Math.abs(gi.ux * geo[j].ux + gi.uy * geo[j].uy) < 0.999) continue;
+      const ti = trechos[i];
+      const lado = (q: Ponto) => (q.x - ti.a.x) * -gi.uy + (q.y - ti.a.y) * gi.ux;
+      if (Math.abs((lado(tj.a) + lado(tj.b)) / 2) > larguraMaxMm) continue;
+      const ao = (q: Ponto) => (q.x - ti.a.x) * gi.ux + (q.y - ti.a.y) * gi.uy;
+      const sobrepoe = Math.min(Math.max(ao(tj.a), ao(tj.b)), gi.L) - Math.max(Math.min(ao(tj.a), ao(tj.b)), 0);
+      if (sobrepoe < 0.5 * Math.min(gi.L, geo[j].L)) continue;
+      pai[raiz(j)] = raiz(i);
+    }
+  }
+  const grupos = new Map<number, number[]>();
+  for (let i = 0; i < n; i++) grupos.set(raiz(i), [...(grupos.get(raiz(i)) ?? []), i]);
+  const saida: TrechoDaCamada[] = [];
+  for (const membros of grupos.values()) {
+    if (membros.length === 1) {
+      saida.push(trechos[membros[0]]);
+      continue;
+    }
+    // Referência: o mais longo (o primeiro, no empate).
+    const r = membros.reduce((m, i) => (geo[i].L > geo[m].L ? i : m), membros[0]);
+    const { ux, uy } = geo[r];
+    const o = trechos[r].a;
+    let lado0 = Infinity, lado1 = -Infinity, ao0 = Infinity, ao1 = -Infinity;
+    for (const i of membros) {
+      const t = trechos[i];
+      const meia = (t.espessuraMm ?? 0) / 2;
+      for (const q of [t.a, t.b]) {
+        const lado = (q.x - o.x) * -uy + (q.y - o.y) * ux;
+        const ao = (q.x - o.x) * ux + (q.y - o.y) * uy;
+        lado0 = Math.min(lado0, lado - meia);
+        lado1 = Math.max(lado1, lado + meia);
+        ao0 = Math.min(ao0, ao);
+        ao1 = Math.max(ao1, ao);
+      }
+    }
+    const c = (lado0 + lado1) / 2;
+    // `+ 0` tira o -0 do arredondamento.
+    const P = (ao: number) => ({ x: Math.round(o.x + ux * ao - uy * c) + 0, y: Math.round(o.y + uy * ao + ux * c) + 0 });
+    const largura = Math.round(lado1 - lado0);
+    saida.push({ a: P(ao0), b: P(ao1), espessuraMm: largura > 0 ? largura : null, camada: trechos[r].camada });
+  }
+  return saida;
+}
+
 /** `mitrarCantos` devolve na mesma ordem: a camada volta pelo índice. */
 function mitrarMantendoACamada(paredes: ParedeDoDxf[]): ParedeDoDxf[] {
   return mitrarCantos(paredes)

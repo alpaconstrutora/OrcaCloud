@@ -3,7 +3,7 @@ import type { InvestorOpportunity, LocalDaOportunidade } from './investorPortalS
 import type { IndicadoresDaRegua } from '../utils/imovibCalculoDaVersao';
 import type { MarcoDoEstudo } from '../utils/imovibCronograma';
 import type { ImovibRisk } from '../types/imovib';
-import type { AreaDeLazer, LandingDaOportunidadeConfig } from '../utils/landingDaOportunidade';
+import { aberturasDaLinha, type AreaDeLazer, type LandingDaOportunidadeConfig } from '../utils/landingDaOportunidade';
 import type { UnidadeDaFachada } from '../utils/landingFachada';
 
 export type { AreaDeLazer };
@@ -59,6 +59,9 @@ export interface LinkDaLanding {
     ativo: boolean;
     expira_em: string;
     criado_em: string;
+    /** E4: quantas vezes abriu (sem contar a equipe da organização) e quando foi a última. */
+    aberturas: number;
+    ultima_abertura: string | null;
 }
 
 type Resposta<T> = ({ valid: true } & T) | { valid: false; motivo?: string } | null;
@@ -68,6 +71,10 @@ type RespostaDaLanding = Resposta<
 >;
 
 const LINK_COLS = 'id, token, opportunity_id, organization_id, investor_id, nome, telefone, ativo, expira_em, criado_em';
+/** E4: contagem e última abertura no mesmo pedido (RLS das aberturas = a dos links: owner/admin). */
+const ABERTURAS_COLS = 'aberturas:oportunidade_landing_acessos(count), ultimas:oportunidade_landing_acessos(aberto_em)';
+type LinhaDoLink = Omit<LinkDaLanding, 'aberturas' | 'ultima_abertura'> & { aberturas?: unknown; ultimas?: unknown };
+const linkDaLinha = ({ aberturas, ultimas, ...link }: LinhaDoLink): LinkDaLanding => ({ ...link, ...aberturasDaLinha({ aberturas, ultimas }) });
 const VALIDADE_DO_LINK_MS = 90 * 24 * 60 * 60 * 1000;
 
 function daResposta(data: unknown): DadosDaLanding | null {
@@ -109,12 +116,14 @@ export const landingService = {
 
     /** Os links da oportunidade: ativos primeiro, o mais novo primeiro. */
     async listarLinks(opportunityId: string): Promise<LinkDaLanding[]> {
-        const { data, error } = await supabase.from('oportunidade_landing_links').select(LINK_COLS)
+        const { data, error } = await supabase.from('oportunidade_landing_links').select(`${LINK_COLS}, ${ABERTURAS_COLS}`)
             .eq('opportunity_id', opportunityId)
             .order('ativo', { ascending: false })
-            .order('criado_em', { ascending: false });
+            .order('criado_em', { ascending: false })
+            .order('aberto_em', { referencedTable: 'ultimas', ascending: false })
+            .limit(1, { referencedTable: 'ultimas' });
         if (error) throw error;
-        return (data ?? []) as LinkDaLanding[];
+        return ((data ?? []) as unknown as LinhaDoLink[]).map(linkDaLinha);
     },
 
     /** Um link para uma pessoa. A organização sai da oportunidade (gatilho no banco), nunca daqui. */
@@ -123,7 +132,7 @@ export const landingService = {
             .insert({ opportunity_id: opportunityId, nome: nome.trim(), telefone: telefone?.trim() || null, investor_id: investorId ?? null })
             .select(LINK_COLS).single();
         if (error) throw error;
-        return data as LinkDaLanding;
+        return { ...(data as Omit<LinkDaLanding, 'aberturas' | 'ultima_abertura'>), aberturas: 0, ultima_abertura: null };
     },
 
     /** Desliga o link: quem tiver o endereço passa a ver "link indisponível". */

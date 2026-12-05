@@ -155,3 +155,25 @@ export function origemDoInteresse(i: { landing_link_id?: string | null; link_da_
 export function linkDoWhatsappDaLanding(contato: string | null | undefined, texto: string): string | null {
     return numeroDoWhatsApp(contato) ? linkWhatsApp(contato, texto) : null;
 }
+
+// ── E4: aberturas do link (docs/planos/2026-12-05-oportunidade-landing-e4-plano.md) ─────────────────────────────
+
+/** Contagem e última abertura a partir do embed do PostgREST (`aberturas:…(count)`, `ultimas:…(aberto_em)` limit 1). */
+export function aberturasDaLinha(row: { aberturas?: unknown; ultimas?: unknown }): { aberturas: number; ultima_abertura: string | null } {
+    const contagem = Array.isArray(row.aberturas) ? (row.aberturas[0] as { count?: unknown } | undefined)?.count : undefined;
+    const ultima = Array.isArray(row.ultimas) ? (row.ultimas[0] as { aberto_em?: unknown } | undefined)?.aberto_em : undefined;
+    return {
+        aberturas: typeof contagem === 'number' && Number.isFinite(contagem) ? contagem : 0,
+        ultima_abertura: typeof ultima === 'string' ? ultima : null,
+    };
+}
+
+/** "Ainda não abriu" · "1 vez · última em 05/12/2026 às 11:46" · "36 vezes · …" (hora local). */
+export function textoDasAberturas(aberturas: number, ultima: string | null): string {
+    if (!(aberturas > 0)) return 'Ainda não abriu';
+    const vezes = aberturas === 1 ? '1 vez' : `${aberturas} vezes`;
+    if (!ultima) return vezes;
+    const d = new Date(ultima);
+    const hora = d.toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' });
+    return `${vezes} · última em ${d.toLocaleDateString('pt-BR')} às ${hora}`;
+}

@@ -1,10 +1,12 @@
 import React, { Suspense } from 'react';
-import { ChevronDown, ChevronRight } from 'lucide-react';
+import { ChevronDown, ChevronRight, Sun } from 'lucide-react';
 import type { SaleUnitStatus } from '../../lib/salesAnalysis';
 import { rotuloDoAndar } from '../../lib/rentalUnitMirror';
 import { contagemPorStatus, type CenaDoEspelho, type PrismaDoEspelho } from '../../utils/espelhoDeVendas3d';
 import { ORDEM_DOS_STATUS, PALETA_PADRAO_DO_ESPELHO, resumoDoEspelho, type PaletaDoEspelho } from '../../utils/espelhoDeVendas3dMalha';
 import { LUZES_DO_DIA, LUZ_PADRAO, ORDEM_DAS_LUZES, type LuzDoDia } from '../../utils/espelhoDeVendas3dLuz';
+import { HORA_MAXIMA, HORA_MINIMA, ORDEM_DAS_DATAS, ROTULO_CURTO_DA_DATA, solNoEspelho, textoDaHora } from '../../utils/espelhoEntorno';
+import { DATAS_DE_REFERENCIA, type DataDeReferencia } from '../../utils/posicaoSolar';
 import { FichaDaUnidade, type DadosDaUnidade } from './FichaDaUnidade';
 import { webglDisponivel } from './webglDisponivel';
 
@@ -19,6 +21,9 @@ import { webglDisponivel } from './webglDisponivel';
  *   setas andam). Sem WebGL, ou se o desenho falhar, ela é a tela — nunca uma área em branco.
  * - three só entra por `React.lazy`, e só quando há o que desenhar.
  * - Nunca tela cheia: o desenho tem altura fixa dentro do card.
+ * - SOL DO LUGAR e VIZINHOS (E4, 04/12/2026): com o entorno enviado pela Planta, o sol de verdade (latitude e norte do
+ *   desenho) numa data de referência e numa hora solar, com sombra, e os prédios vizinhos em cinza. Sem entorno, os
+ *   botões ficam desligados com o motivo escrito e a luz do dia (F7) segue como sempre.
  */
 
 const Cena = React.lazy(() => import('./Espelho3DCena'));
@@ -72,6 +77,14 @@ function torresDaLista(cena: CenaDoEspelho): TorreDaLista[] {
         .filter((t) => t.andares.length > 0);
 }
 
+/** Por que o sol do lugar não está disponível (null = está). */
+export function motivoSemSol(cena: CenaDoEspelho): string | null {
+    if (cena.entorno) return null;
+    return cena.torres.some((t) => t.origem === 'PLANTA')
+        ? 'O sol e os vizinhos deste empreendimento ainda não foram cadastrados.'
+        : 'O sol do lugar precisa da forma real do prédio, que ainda não foi cadastrada.';
+}
+
 const frase = (p: PrismaDoEspelho, paleta: PaletaDoEspelho) =>
     `Unidade ${p.rotulo}, ${p.torre}, ${p.nomeDoAndar}${p.status ? `, ${paleta[p.status].rotulo}` : ''}`;
 
@@ -81,7 +94,20 @@ export const Espelho3D: React.FC<Espelho3DProps> = ({ cena, dados, paleta = PALE
     const [selecionada, setSelecionada] = React.useState<string | null>(null);
     // A luz do dia (F7): só muda o desenho — céu, sol e, à noite, as unidades acesas. O status segue na cor da legenda.
     const [luz, setLuz] = React.useState<LuzDoDia>(LUZ_PADRAO);
-    const presetDeLuz = LUZES_DO_DIA[luz];
+    // O sol do lugar (E4): liga com o entorno gravado; troca a luz F7 pelo sol da data e da hora, com sombra.
+    const semSol = motivoSemSol(cena);
+    const [solLigado, setSolLigado] = React.useState(false);
+    const [dataDoSol, setDataDoSol] = React.useState<DataDeReferencia>('INVERNO');
+    const [horaDoSol, setHoraDoSol] = React.useState(9);
+    const qtdVizinhos = cena.entorno?.vizinhos.length ?? 0;
+    // Os vizinhos começam escondidos (o prédio é o assunto) e aparecem junto com o sol, cuja sombra eles fazem.
+    const [vizinhosLigados, setVizinhosLigados] = React.useState(false);
+    const sol = React.useMemo(
+        () => (solLigado && cena.entorno ? solNoEspelho(cena.entorno, dataDoSol, horaDoSol, cena.entorno.frenteParaFora) : null),
+        [solLigado, cena.entorno, dataDoSol, horaDoSol],
+    );
+    const presetDeLuz = sol ? LUZES_DO_DIA[sol.direcaoNaCena ? 'dia' : 'noite'] : LUZES_DO_DIA[luz];
+    const desenharVizinhos = qtdVizinhos > 0 && vizinhosLigados;
     const [desenha3d, setDesenha3d] = React.useState(webglDisponivel);
     const [desenhoFalhou, setDesenhoFalhou] = React.useState(false);
     const [listaAberta, setListaAberta] = React.useState(() => !desenha3d);
@@ -170,7 +196,7 @@ export const Espelho3D: React.FC<Espelho3DProps> = ({ cena, dados, paleta = PALE
                     );
                 })}
             </div>
-            {desenha3d && (
+            {desenha3d && !sol && (
                 <div role="radiogroup" aria-label="Luz do dia no desenho" className="inline-flex items-center rounded-[6px] border border-gray-200 bg-white p-0.5">
                     {ORDEM_DAS_LUZES.map((k) => {
                         const on = luz === k;
@@ -194,10 +220,88 @@ export const Espelho3D: React.FC<Espelho3DProps> = ({ cena, dados, paleta = PALE
             )}
             </div>
 
+            {desenha3d && (
+                <div className="mt-2 flex flex-wrap items-center gap-x-3 gap-y-2" data-testid="controles-do-sol">
+                    <button
+                        type="button"
+                        aria-pressed={!!sol}
+                        disabled={!!semSol}
+                        title={semSol ?? (sol ? 'Voltar à luz do dia de sempre' : 'Ver o sol de verdade deste lugar, com a sombra, numa data e numa hora')}
+                        onClick={() => {
+                            if (!solLigado) setVizinhosLigados(true);
+                            setSolLigado(!solLigado);
+                        }}
+                        className={`h-8 px-2.5 inline-flex items-center gap-1.5 rounded-[6px] border text-[13px] font-medium whitespace-nowrap transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-blue-500/40 disabled:opacity-40 disabled:cursor-not-allowed ${
+                            sol ? 'bg-gray-900 border-gray-900 text-white' : 'bg-white border-gray-200 text-gray-700 hover:border-gray-400'
+                        }`}
+                    >
+                        <Sun className="w-4 h-4" aria-hidden="true" /> Sol do lugar
+                    </button>
+                    {!semSol && (
+                        <button
+                            type="button"
+                            aria-pressed={desenharVizinhos}
+                            disabled={qtdVizinhos === 0}
+                            title={qtdVizinhos === 0 ? 'Nenhum prédio vizinho foi cadastrado para este empreendimento.' : desenharVizinhos ? 'Esconder os prédios vizinhos' : 'Mostrar os prédios vizinhos (em cinza)'}
+                            onClick={() => setVizinhosLigados((v) => !v)}
+                            className={`h-8 px-2.5 inline-flex items-center gap-1.5 rounded-[6px] border text-[13px] font-medium whitespace-nowrap transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-blue-500/40 disabled:opacity-40 disabled:cursor-not-allowed ${
+                                desenharVizinhos ? 'bg-gray-900 border-gray-900 text-white' : 'bg-white border-gray-200 text-gray-700 hover:border-gray-400'
+                            }`}
+                        >
+                            <span aria-hidden="true" className="w-2.5 h-2.5 rounded-[2px] bg-gray-400" /> Vizinhos <span className={`tabular-nums ${desenharVizinhos ? 'text-gray-300' : 'text-gray-500'}`}>{qtdVizinhos}</span>
+                        </button>
+                    )}
+                    {semSol && <span className="text-xs text-gray-500" data-testid="motivo-sem-sol">{semSol}</span>}
+                    {sol && (
+                        <>
+                            <div role="radiogroup" aria-label="Data do sol" className="inline-flex items-center rounded-[6px] border border-gray-200 bg-white p-0.5">
+                                {ORDEM_DAS_DATAS.map((k) => {
+                                    const on = dataDoSol === k;
+                                    return (
+                                        <button
+                                            key={k}
+                                            type="button"
+                                            role="radio"
+                                            aria-checked={on}
+                                            title={DATAS_DE_REFERENCIA[k].rotulo}
+                                            onClick={() => setDataDoSol(k)}
+                                            className={`h-7 px-2.5 rounded-[4px] text-[13px] font-medium tabular-nums whitespace-nowrap transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-blue-500/40 ${
+                                                on ? 'bg-gray-900 text-white' : 'text-gray-700 hover:bg-gray-100'
+                                            }`}
+                                        >
+                                            {ROTULO_CURTO_DA_DATA[k]}
+                                        </button>
+                                    );
+                                })}
+                            </div>
+                            <label className="inline-flex items-center gap-2 text-[13px] text-gray-700">
+                                Hora solar
+                                <input
+                                    type="range"
+                                    min={HORA_MINIMA}
+                                    max={HORA_MAXIMA}
+                                    step={0.5}
+                                    value={horaDoSol}
+                                    onChange={(e) => setHoraDoSol(Number(e.target.value))}
+                                    aria-valuetext={textoDaHora(horaDoSol)}
+                                    className="w-32 accent-gray-900"
+                                />
+                                <span className="w-12 tabular-nums font-medium text-gray-900">{textoDaHora(horaDoSol)}</span>
+                            </label>
+                        </>
+                    )}
+                </div>
+            )}
+            {sol && (
+                <p className="mt-2 text-[13px] text-gray-700" aria-live="polite" data-testid="frase-do-sol">
+                    {sol.frase}
+                </p>
+            )}
+
             <div className="mt-3 grid gap-4 lg:grid-cols-[minmax(0,1fr)_18rem]">
                 {desenha3d ? (
                     <div role="img" aria-label={`Torres em 3D. ${resumo}`} className="relative h-[60vh] min-h-[360px] overflow-hidden rounded-[10px] border border-gray-100"
-                        data-luz={luz}
+                        data-luz={sol ? 'sol' : luz}
                         style={{ backgroundImage: `linear-gradient(to bottom, ${presetDeLuz.ceu.alto}, ${presetDeLuz.ceu.horizonte})` }}
                     >
                         <SeODesenhoFalhar
@@ -208,7 +312,16 @@ export const Espelho3D: React.FC<Espelho3DProps> = ({ cena, dados, paleta = PALE
                             }}
                         >
                             <Suspense fallback={<p className="absolute inset-0 flex items-center justify-center text-sm text-gray-500">Carregando o desenho 3D…</p>}>
-                                <Cena cena={cena} paleta={paleta} destaque={destaque} selecionada={selecionada} onSelecionar={selecionar} luz={presetDeLuz} />
+                                <Cena
+                                    cena={cena}
+                                    paleta={paleta}
+                                    destaque={destaque}
+                                    selecionada={selecionada}
+                                    onSelecionar={selecionar}
+                                    luz={presetDeLuz}
+                                    sol={sol?.direcaoNaCena ?? null}
+                                    vizinhos={desenharVizinhos ? cena.entorno!.vizinhos : null}
+                                />
                             </Suspense>
                         </SeODesenhoFalhar>
                         <p aria-hidden="true" className={`pointer-events-none absolute bottom-2 left-3 text-xs ${presetDeLuz.textoSobreOCeu === 'claro' ? 'text-slate-200' : 'text-gray-500'}`}>Arraste para girar · role ou pince para aproximar · toque numa unidade</p>

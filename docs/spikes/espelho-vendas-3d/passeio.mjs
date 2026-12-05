@@ -112,6 +112,24 @@ try {
   await page.getByRole('radio', { name: 'Dia', exact: true }).click();
   await page.waitForTimeout(500);
 
+  // 1e. E4: o sol do lugar (com sombra) e os vizinhos — liga, troca data e hora, e volta à luz de sempre.
+  await page.getByRole('button', { name: /Sol do lugar/ }).click();
+  await page.waitForTimeout(900);
+  confere((await page.locator('[role=img][data-luz=sol]').count()) === 1 && (await page.getByRole('button', { name: /Vizinhos 2/ }).getAttribute('aria-pressed')) === 'true', 'sol do lugar: liga a sombra e os vizinhos');
+  confere(/^21\/06 às 9h: sol vindo do nordeste/.test(await page.getByTestId('frase-do-sol').innerText()), 'a frase do sol (21/06, 9h) aparece');
+  await page.screenshot({ path: path.join(prints, '16-sol-21-06-9h.png') });
+  await page.getByRole('radio', { name: '21/12', exact: true }).click();
+  await page.getByLabel(/Hora solar/).fill('16');
+  await page.waitForTimeout(900);
+  confere((await page.getByTestId('frase-do-sol').innerText()).startsWith('21/12 às 16h'), 'data e hora mudam a frase');
+  await page.screenshot({ path: path.join(prints, '17-sol-21-12-16h.png') });
+  confere(!!(await fichaAberta(page)), 'a ficha continua aberta com o sol do lugar');
+  await page.getByRole('button', { name: /Sol do lugar/ }).click();
+  await page.waitForTimeout(500);
+  confere((await page.locator('[role=img][data-luz=dia]').count()) === 1, 'desligar o sol volta à luz do dia (F7)');
+  await page.getByRole('button', { name: /Vizinhos 2/ }).click();
+  await page.waitForTimeout(300);
+
   // 2. Arrastar gira a câmera e NÃO troca nem fecha a ficha.
   await page.mouse.move(caixa.x + caixa.width * 0.5, caixa.y + caixa.height * 0.5);
   await page.mouse.down();

@@ -8,6 +8,8 @@
  *   ?corretor=1 monta o Estoque do Portal do Corretor (seletor 2D | 3D + desenho pelo estoque, F3);
  *   ?investidor=1 monta a aba Espelho de Vendas do Portal do Investidor (F4), com o serviço trocado por dados de mentira;
  *   ?investidor=1&obra=<url> troca os dados de mentira por uma obra real gravada em JSON (nunca no git).
+ * E4 (04/12/2026): a cena principal tem o entorno de Campinas (latitude −22,9°, norte = +Y) com 2 vizinhos da Torre A,
+ * para "Sol do lugar" e "Vizinhos"; ?torres=1 (só esquemática) mostra os botões desligados com o motivo.
  */
 import React from 'react';
 import { createRoot } from 'react-dom/client';
@@ -78,7 +80,17 @@ const comTerreo = (t: TorreDoEspelho): TorreDoEspelho => ({
 });
 
 const torres = q.get('torres') === '1' ? [comTerreo(B)] : [comTerreo(A), comTerreo(B)];
-const cena = montarCenaDoEspelho({ torres, distancias: [{ torre_a: 'A', torre_b: 'B', distancia_m: 18 }] });
+// Dois vizinhos da Torre A (em L, 26 × 22 m): um prédio de 30 m colado ao norte (fundos) e um sobrado a oeste.
+const ENTORNO = {
+  versao: 1 as const,
+  latitude: -22.9,
+  norteDeg: 0,
+  vizinhos: [
+    { rotulo: 'Fundos · 30 m', anel: [{ x: -2000, y: 27000 }, { x: 20000, y: 27000 }, { x: 20000, y: 39000 }, { x: -2000, y: 39000 }], alturaMm: 30000 },
+    { rotulo: 'Lateral esquerda · 7 m', anel: [{ x: -16000, y: 0 }, { x: -5000, y: 0 }, { x: -5000, y: 18000 }, { x: -16000, y: 18000 }], alturaMm: 7000 },
+  ],
+};
+const cena = montarCenaDoEspelho({ torres, distancias: [{ torre_a: 'A', torre_b: 'B', distancia_m: 18 }], entorno: ENTORNO });
 
 function Harness() {
   return (

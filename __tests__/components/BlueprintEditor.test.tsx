@@ -541,7 +541,7 @@ async function abrirAba(nome: RegExp, abrirMenus = true) {
  * seletor casa com qualquer um dos nomes possíveis.
  */
 const NOMES_DO_BOTAO =
-  /^(Componentes|Elementos|Parede|Parede curva|Parede em retângulo|Parede em polígono|Cobertura por extrusão|Rodapé (trecho)|Porta|Porta de correr|Porta de deslizar|Porta de correr embutida|Janela|Vão livre|Pilar|Viga|Laje|Estaca|Bloco de coroamento|Viga de fundação|Shaft|Elevador|Vaga|Vaga PCD|Vaga idoso|Vaga de moto|Guarda-corpo|Corrimão)$/;
+  /^(Componentes|Elementos|Parede|Parede curva|Parede em retângulo|Parede em polígono|Cobertura por extrusão|Rodapé (trecho)|Porta|Porta de correr|Porta de correr de 3 folhas|Porta de correr de 4 folhas|Porta de deslizar|Porta de correr embutida|Janela|Vão livre|Pilar|Viga|Laje|Estaca|Bloco de coroamento|Viga de fundação|Shaft|Elevador|Vaga|Vaga PCD|Vaga idoso|Vaga de moto|Guarda-corpo|Corrimão)$/;
 
 /**
  * O botão do menu.
@@ -854,6 +854,28 @@ describe('BlueprintEditor · regressões relatadas em uso', () => {
     // Os três modelos de correr (03/12/2026, imagem do catálogo do usuário): duas folhas, deslizar, embutida.
     expect(screen.getByRole('menuitemradio', { name: 'Porta de deslizar' })).toBeInTheDocument();
     expect(screen.getByRole('menuitemradio', { name: 'Porta de correr embutida' })).toBeInTheDocument();
+    // De 3 e 4 folhas (05/12/2026): todas de correr, cada uma no seu trilho.
+    expect(screen.getByRole('menuitemradio', { name: 'Porta de correr de 3 folhas' })).toBeInTheDocument();
+    expect(screen.getByRole('menuitemradio', { name: 'Porta de correr de 4 folhas' })).toBeInTheDocument();
+  });
+
+  it('porta de correr de 4 folhas no menu: a barra fica em "4 folhas" e a largura sobe para 3,20 m (05/12)', async () => {
+    await montar();
+    const user = userEvent.setup();
+    await user.click(botaoComponentes());
+    await user.click(screen.getByRole('menuitemradio', { name: 'Porta de correr de 4 folhas' }));
+    const modelo = screen.getByRole('combobox', { name: 'Modelo da porta de correr' }) as HTMLSelectElement;
+    expect(modelo.value).toBe('correr-4');
+    const largura = screen.getByRole('combobox', { name: 'Largura da próxima abertura' }) as HTMLSelectElement;
+    expect(largura.value).toBe('3200');
+    // O menu acende o item escolhido, não o de 2 folhas.
+    await user.click(botaoComponentes());
+    expect(screen.getByRole('menuitemradio', { name: 'Porta de correr de 4 folhas' })).toHaveAttribute('aria-checked', 'true');
+    expect(screen.getByRole('menuitemradio', { name: 'Porta de correr' })).toHaveAttribute('aria-checked', 'false');
+    await user.keyboard('{Escape}');
+    // Voltar para 2 folhas pela barra não encolhe a largura escolhida.
+    await user.selectOptions(screen.getByRole('combobox', { name: 'Modelo da porta de correr' }), 'correr-2');
+    expect((screen.getByRole('combobox', { name: 'Largura da próxima abertura' }) as HTMLSelectElement).value).toBe('3200');
   });
 
   it('o vão encontrado oferece TODOS os tipos, não só porta e parede', async () => {
@@ -891,7 +913,7 @@ describe('BlueprintEditor · regressões relatadas em uso', () => {
     await escolherComponente(/^Porta de correr embutida$/);
     expect(modelo().value).toBe('embutida');
     await escolherComponente(/^Porta de correr$/);
-    expect(modelo().value).toBe('correr');
+    expect(modelo().value).toBe('correr-2');
   });
 
   it('o menu explica o que o vão livre faz no orçamento', async () => {

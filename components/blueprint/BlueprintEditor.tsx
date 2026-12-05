@@ -1533,6 +1533,9 @@ const TAREFAS_COM_RESPIRO: ReadonlySet<string> = new Set([
   'geradorClimatizacao',
 ]);
 
+
+/** Com que largura nasce a porta de correr de 3 e 4 folhas (05/12/2026) — 80 cm por folha. */
+const LARGURA_DA_CORRER_DE_FOLHAS: Record<number, number> = { 3: 2400, 4: 3200 };
 export default function BlueprintEditor({ study, branchId, onBack, onTrocarRamo, onAbrirMapaRegulatorio, telaInicial, origemDaTela = null }: Props) {
   // MULTIUSUÁRIO (E10.1): o editor pergunta aos ganchos ANTES de aplicar (trava de
   // outra pessoa, somente leitura) e difunde DEPOIS. Os ganchos leem refs porque o
@@ -2520,6 +2523,17 @@ export default function BlueprintEditor({ study, branchId, onBack, onTrocarRamo,
    * tem, e o padrão não pode inventar uma parede oca que ninguém construiu.
    */
   const [modeloCorrer, setModeloCorrer] = useState<ModeloDeCorrer>('deslizar');
+  /**
+   * Quantas folhas nasce a "de correr" (05/12/2026: "Crie portas de correr de 3 e 4 folhas" — todas de
+   * correr, cada uma no seu trilho). Com 3 ou 4, a largura da barra sobe para a do modelo se estiver
+   * menor: quatro folhas num vão de 90 cm seriam quatro frestas. Nunca encolhe a largura escolhida.
+   */
+  const [folhasCorrer, setFolhasCorrer] = useState(2);
+  const escolherFolhasCorrer = (n: number) => {
+    setFolhasCorrer(n);
+    const minima = LARGURA_DA_CORRER_DE_FOLHAS[n];
+    if (minima) setLarguraAbertura((atual) => Math.max(atual, minima));
+  };
 
   /**
    * Que peça o menu Estrutural está apontando, e com que medidas ela nasce.
@@ -6641,7 +6655,7 @@ export default function BlueprintEditor({ study, branchId, onBack, onTrocarRamo,
       ...(tipoAbertura === 'sliding'
         ? t
           ? { embutida: t.embutida, ...(t.configuracao && !t.embutida ? { configuracao: t.configuracao } : {}) }
-          : camposDoModeloDeCorrer(modeloCorrer)
+          : camposDoModeloDeCorrer(modeloCorrer, folhasCorrer)
         : {}),
       offsetMm,
       widthMm: t ? t.widthMm : larguraAbertura,
@@ -9011,6 +9025,7 @@ export default function BlueprintEditor({ study, branchId, onBack, onTrocarRamo,
     if (e.tool === 'abertura') {
       setTipoAbertura(e.abertura);
       if (e.modeloCorrer) setModeloCorrer(e.modeloCorrer);
+      if (e.modeloCorrer === 'correr') escolherFolhasCorrer(e.folhasCorrer ?? 2);
     }
     if (e.tool === 'escada') setTipoCirculacao(e.circulacao);
     if (e.tool === 'nucleo') {
@@ -14588,6 +14603,7 @@ export default function BlueprintEditor({ study, branchId, onBack, onTrocarRamo,
                 tool={editor.tool}
                 tipoAbertura={tipoAbertura}
                 modeloCorrer={modeloCorrer}
+                folhasCorrer={folhasCorrer}
                 tipoEstrutural={tipoEstrutural}
                 tipoCirculacao={tipoCirculacao}
                 tipoDeNucleo={tipoDeNucleo}
@@ -14603,6 +14619,7 @@ export default function BlueprintEditor({ study, branchId, onBack, onTrocarRamo,
                 tool={editor.tool}
                 tipoAbertura={tipoAbertura}
                 modeloCorrer={modeloCorrer}
+                folhasCorrer={folhasCorrer}
                 tipoEstrutural={tipoEstrutural}
                 tipoDeComponente={tipoDeComponente}
                 familia="MOBILIARIO"
@@ -14834,6 +14851,7 @@ export default function BlueprintEditor({ study, branchId, onBack, onTrocarRamo,
                 tool={editor.tool}
                 tipoAbertura={tipoAbertura}
                 modeloCorrer={modeloCorrer}
+                folhasCorrer={folhasCorrer}
                 tipoEstrutural={tipoEstrutural}
                 tipoCirculacao={tipoCirculacao}
                 tipoDeNucleo={tipoDeNucleo}
@@ -15230,6 +15248,7 @@ export default function BlueprintEditor({ study, branchId, onBack, onTrocarRamo,
                 tool={editor.tool}
                 tipoAbertura={tipoAbertura}
                 modeloCorrer={modeloCorrer}
+                folhasCorrer={folhasCorrer}
                 tipoEstrutural={tipoEstrutural}
                 tipoCirculacao={tipoCirculacao}
                 tipoDeNucleo={tipoDeNucleo}
@@ -15325,6 +15344,7 @@ export default function BlueprintEditor({ study, branchId, onBack, onTrocarRamo,
                 tool={editor.tool}
                 tipoAbertura={tipoAbertura}
                 modeloCorrer={modeloCorrer}
+                folhasCorrer={folhasCorrer}
                 tipoEstrutural={tipoEstrutural}
                 tipoCirculacao={tipoCirculacao}
                 tipoDeNucleo={tipoDeNucleo}
@@ -15422,6 +15442,7 @@ export default function BlueprintEditor({ study, branchId, onBack, onTrocarRamo,
                 tool={editor.tool}
                 tipoAbertura={tipoAbertura}
                 modeloCorrer={modeloCorrer}
+                folhasCorrer={folhasCorrer}
                 tipoEstrutural={tipoEstrutural}
                 tipoCirculacao={tipoCirculacao}
                 tipoDeNucleo={tipoDeNucleo}
@@ -15535,6 +15556,7 @@ export default function BlueprintEditor({ study, branchId, onBack, onTrocarRamo,
                   tool={editor.tool}
                   tipoAbertura={tipoAbertura}
                 modeloCorrer={modeloCorrer}
+                folhasCorrer={folhasCorrer}
                   tipoEstrutural={tipoEstrutural}
                   tipoCirculacao={tipoCirculacao}
                   tipoDeNucleo={tipoDeNucleo}
@@ -17362,16 +17384,26 @@ export default function BlueprintEditor({ study, branchId, onBack, onTrocarRamo,
               {tipoAbertura === 'sliding' && (
                 <label
                   className="flex items-center gap-2 text-xs text-slate-600"
-                  title="De correr: duas folhas correm dentro do vão, em trilhos paralelos. De deslizar: a folha corre sobre a face, e essa faixa de parede precisa ficar livre de armário, quadro e interruptor. Embutida: a folha entra num bolso dentro da parede — exige parede preparada."
+                  title="De correr: 2, 3 ou 4 folhas correm dentro do vão — duas em trilhos paralelos; três ou quatro, cada uma no seu trilho. De deslizar: a folha corre sobre a face, e essa faixa de parede precisa ficar livre de armário, quadro e interruptor. Embutida: a folha entra num bolso dentro da parede — exige parede preparada."
                 >
                   Modelo
+                  {/* Um seletor só para modelo e folhas (05/12/2026): "de correr" sem o número seria um
+                      segundo controle que nada faz em dois dos três modelos. */}
                   <select
-                    value={modeloCorrer}
-                    onChange={(e) => setModeloCorrer(e.target.value as ModeloDeCorrer)}
+                    value={modeloCorrer === 'correr' ? `correr-${folhasCorrer}` : modeloCorrer}
+                    onChange={(e) => {
+                      const [modelo, folhas] = e.target.value.split('-');
+                      setModeloCorrer(modelo as ModeloDeCorrer);
+                      if (modelo === 'correr') escolherFolhasCorrer(Number(folhas));
+                    }}
                     aria-label="Modelo da porta de correr"
                     className="rounded-md border border-gray-300 px-2 py-1 text-xs bg-white enabled:hover:border-gray-400"
                   >
-                    <option value="correr">De correr (folhas)</option>
+                    {[2, 3, 4].map((n) => (
+                      <option key={n} value={`correr-${n}`}>
+                        De correr — {n} folhas
+                      </option>
+                    ))}
                     <option value="deslizar">De deslizar</option>
                     <option value="embutida">Embutida</option>
                   </select>
@@ -17382,13 +17414,15 @@ export default function BlueprintEditor({ study, branchId, onBack, onTrocarRamo,
                 <select
                   value={larguraAbertura}
                   onChange={(e) => setLarguraAbertura(Number(e.target.value))}
+                  aria-label="Largura da próxima abertura"
                   className="rounded-md border border-gray-300 px-2 py-1 text-xs bg-white enabled:hover:border-gray-400"
                 >
                   {/* Em CENTÍMETROS (P2.46): a largura de vão se fala em cm
                       ("porta de 80"), e este seletor tem de dizer o mesmo que o
                       painel da abertura selecionada. O valor guardado continua
                       em milímetro — é o que o kernel aceita. */}
-                  {[600, 700, 800, 900, 1000, 1200, 1500, 2000].map((mm) => (
+                  {/* 2,40 e 3,20 m (05/12/2026): as larguras com que nascem as de correr de 3 e 4 folhas. */}
+                  {[600, 700, 800, 900, 1000, 1200, 1500, 2000, 2400, 3200].map((mm) => (
                     <option key={mm} value={mm}>
                       {textoEmCm(mm)} cm
                     </option>

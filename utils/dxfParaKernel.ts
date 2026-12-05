@@ -22,7 +22,7 @@ import {
 import { emendarColineares, type AberturaLida } from './emendaDeParedes';
 import { encostarNasFaces } from './ifcEncostarParedes';
 import { DEFAULT_TOLERANCE_MM, type ModeloDeCorrer } from './blueprintKernel';
-import { ladoQueCabeDaFolha } from './blueprintFolhas';
+import { camposDoModeloDeCorrer, ladoQueCabeDaFolha } from './blueprintFolhas';
 
 /** Espessura plausível de parede, em milímetros. Fora disto não é parede. */
 export const ESPESSURA_MIN_MM = 50;
@@ -444,7 +444,10 @@ const NOME_DE_CORRER = /correr|sliding|desliz/i;
  */
 const NOME_DE_EMBUTIDA = /embut|bolso|pocket|correr interna/i;
 const NOME_DE_DESLIZAR = /desliz|aparente|celeiro|barn/i;
-const NOME_DE_DUAS_FOLHAS = /2 folhas|duas folhas|dupla/i;
+/** "2 folhas", "três folhas", "PC-4FOLHAS" (3 e 4 desde 05/12/2026): o número não pode vir colado a outro dígito ("14 folhas"). */
+const NOME_DE_FOLHAS = /(?:^|\D)([234])\s*folhas|\b(duas|tr[eê]s|quatro)\s*folhas/i;
+const NOME_DE_DUAS_FOLHAS = new RegExp(`${NOME_DE_FOLHAS.source}|dupla`, 'i');
+const FOLHAS_POR_EXTENSO: Record<string, number> = { duas: 2, tres: 3, três: 3, quatro: 4 };
 /**
  * O nome declara porta DE CORRER: "correr/deslizar" escrito, ou o nome de bolso (embutida/pocket) JUNTO com
  * porta — o bloco "PORTA EMBUTIDA" na camada PORTAS virava porta de abrir (03/12/2026). ⚠️ Bolso sozinho não
@@ -562,14 +565,39 @@ export function modeloDeCorrerPeloNome(nomes: readonly { camada: string; bloco?:
   return null;
 }
 
+/**
+ * QUANTAS FOLHAS o nome diz (05/12/2026: "3 folhas" e "4 folhas" — antes só "2/duas folhas", e o número se
+ * perdia). A mesma hierarquia do modelo: bloco antes de camada. `null` = nenhum nome diz — 2, como sempre.
+ */
+export function folhasDeCorrerPeloNome(nomes: readonly { camada: string; bloco?: string }[]): number | null {
+  const doNome = (n: string): number | null => {
+    const m = NOME_DE_FOLHAS.exec(n);
+    return m ? (m[1] ? Number(m[1]) : FOLHAS_POR_EXTENSO[m[2].toLowerCase()] ?? null) : null;
+  };
+  for (const s of nomes) {
+    const f = s.bloco ? doNome(s.bloco) : null;
+    if (f) return f;
+  }
+  for (const s of nomes) {
+    const f = doNome(s.camada);
+    if (f) return f;
+  }
+  return null;
+}
+
 /** O modelo de uma porta de correr lida: o nome escrito; sem ele, a largura. */
 export function modeloDaCorrerImportada(ab: { widthMm: number; modeloEscrito?: ModeloDeCorrer }): ModeloDeCorrer {
   return ab.modeloEscrito ?? (ab.widthMm > CORRER_DUAS_FOLHAS_ACIMA_DE_MM ? 'correr' : 'deslizar');
 }
-/** O modelo escrito, como campo da abertura lida (omitido quando nenhum nome o diz). */
+/** Com que campos a porta de correr lida nasce: o modelo (nome › largura) e, na de folhas, quantas o nome diz. */
+export function camposDaCorrerImportada(ab: { widthMm: number; modeloEscrito?: ModeloDeCorrer; folhasEscritas?: number }) {
+  return camposDoModeloDeCorrer(modeloDaCorrerImportada(ab), ab.folhasEscritas);
+}
+/** O modelo e as folhas escritos, como campos da abertura lida (omitidos quando nenhum nome os diz). */
 const comModeloEscrito = (nomes: readonly { camada: string; bloco?: string }[]) => {
   const m = modeloDeCorrerPeloNome(nomes);
-  return m ? { modeloEscrito: m } : {};
+  const f = m === 'correr' ? folhasDeCorrerPeloNome(nomes) : null;
+  return { ...(m ? { modeloEscrito: m } : {}), ...(f ? { folhasEscritas: f } : {}) };
 };
 /** Bloco cujo nome diz outra coisa — escada, mobília, louça, guarda-corpo, pilar: nunca é esquadria. */
 const NOME_QUE_NAO_E_ESQUADRIA = /escada|degrau|mobil|guarda|corrim|sanit|lou[cç]a|bancada|pilar|cama|mesa|sof[aá]/i;

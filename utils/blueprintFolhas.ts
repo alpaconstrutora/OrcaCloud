@@ -20,7 +20,8 @@
  *               primeira metade giram na ponta inicial; as da segunda, na final —
  *               duas folhas de abrir fazem a porta dupla que se encontra no meio);
  *   CORRER      a folha num dos dois trilhos (alternados), passando um pouco da
- *               divisão — a sobreposição é o que diz "corre";
+ *               divisão — a sobreposição é o que diz "corre"; na porta de correr de
+ *               3+ folhas de correr, um trilho por folha (`trilhosDaPortaDeCorrer`);
  *   PIVOTANTE   a posição fechada tracejada + a folha girada 90° pelo meio;
  *   BASCULANTE  o vidro + a projeção tracejada para OS DOIS lados (gira no meio);
  *   MAXIM_AR    o vidro + a projeção tracejada para o lado em que abre;
@@ -54,6 +55,23 @@ export function trechosDasFolhas(folhas: readonly FolhaDaEsquadria[], larguraMm:
   });
 }
 
+/**
+ * PORTA DE CORRER DE 3+ FOLHAS (05/12/2026 — pedido "Crie portas de correr de 3 e 4 folhas"; decisão do
+ * usuário: "3 de correr, 3 trilhos" e "4 de correr, 4 trilhos"). Na `sliding` com TRÊS OU MAIS folhas de
+ * correr, cada uma corre no SEU trilho, na ordem a partir da dobradiça (telescópica: empilham num lado).
+ * Em dois trilhos alternados, a 1ª e a 3ª caíam no mesmo e não passavam uma pela outra.
+ *
+ * Devolve o trilho de cada folha (`null` na fixa, que segue no eixo) e quantos são; `null` = os dois
+ * trilhos alternados de sempre — porta de 2 folhas, fixa + correr e janela ficam como eram.
+ */
+export function trilhosDaPortaDeCorrer(o: Pick<AberturaComFolhas, 'kind' | 'configuracao'>): { trilhos: (number | null)[]; n: number } | null {
+  const folhas = o.configuracao?.folhas;
+  if (o.kind !== 'sliding' || !folhas) return null;
+  let n = 0;
+  const trilhos = folhas.map((f) => (f.mecanismo === 'CORRER' ? n++ : null));
+  return n >= 3 ? { trilhos, n } : null;
+}
+
 /** O referencial do vão: origem na ponta da dobradiça, `dir` ao longo do vão, `n` atravessando a parede. */
 function referencial(w: ParedeDaAbertura, o: AberturaComFolhas, offsetMm: number) {
   const comp = Math.hypot(w.b.x - w.a.x, w.b.y - w.a.y);
@@ -83,6 +101,7 @@ export function simboloDasFolhas(o: AberturaComFolhas, w: ParedeDaAbertura, offs
   const seg = (a: { x: number; y: number }, b: { x: number; y: number }, tracejado = false) => saida.push(tracejado ? { a, b, tracejado } : { a, b });
   const trechos = trechosDasFolhas(c.folhas, W);
   const N = trechos.length;
+  const telescopica = trilhosDaPortaDeCorrer(o);
 
   // Os montantes entre folhas: um traço curto atravessando o eixo.
   for (let i = 1; i < N; i++) seg(P(trechos[i].de, -meia * 0.6), P(trechos[i].de, meia * 0.6));
@@ -112,8 +131,11 @@ export function simboloDasFolhas(o: AberturaComFolhas, w: ParedeDaAbertura, offs
         break;
       }
       case 'CORRER': {
-        // Dois trilhos alternados; a folha passa um pouco da divisão (o "corre").
-        const trilho = (i % 2 === 0 ? 1 : -1) * meia * 0.3;
+        // Dois trilhos alternados; a folha passa um pouco da divisão (o "corre"). Com 3+ folhas de correr
+        // na porta, um trilho por folha, espalhados por ±meia × min(0,6; 0,15 × n) — com 2, seria o 0,3 de sempre.
+        const k = telescopica?.trilhos[i];
+        const espalho = telescopica ? meia * Math.min(0.6, 0.15 * telescopica.n) : 0;
+        const trilho = telescopica && k != null ? espalho - (2 * espalho * k) / (telescopica.n - 1) : (i % 2 === 0 ? 1 : -1) * meia * 0.3;
         const passa = Math.min(largura * 0.08, 60);
         seg(P(Math.max(0, de - passa), trilho), P(Math.min(W, ate + passa), trilho));
         break;
@@ -183,7 +205,11 @@ export function pecas3dDasFolhas(o: AberturaComFolhas, w: ParedeDaAbertura): Pec
   const { P, giro } = r;
   const M = MEDIDAS_DO_CAIXILHO;
   const W = o.widthMm;
-  const prof = Math.min(M.profundidadeMm, w.thicknessMm);
+  // 3+ folhas de correr na porta: um trilho por folha — o caixilho fundo o bastante para elas (até a parede),
+  // e a folha mais fina se a parede não comporta as de 35 mm.
+  const telescopica = trilhosDaPortaDeCorrer(o);
+  const prof = telescopica ? Math.min(telescopica.n * M.folhaMm, w.thicknessMm) : Math.min(M.profundidadeMm, w.thicknessMm);
+  const folhaTelescopica = telescopica ? Math.min(M.folhaMm, prof / telescopica.n) : 0;
   const y0 = o.sillMm;
   const y1 = o.sillMm + o.heightMm;
   const janela = o.kind === 'window';
@@ -212,6 +238,11 @@ export function pecas3dDasFolhas(o: AberturaComFolhas, w: ParedeDaAbertura): Pec
     const ini = i === 0 ? M.perfilMm : de + M.montanteMm / 2;
     const fim = i === trechos.length - 1 ? W - M.perfilMm : ate - M.montanteMm / 2;
     const opaca = !janela && folha.mecanismo !== 'FIXA';
+    const k = telescopica?.trilhos[i];
+    if (telescopica && k != null) {
+      caixa(ini, fim, f0, f1, folhaTelescopica, 'FOLHA', ((telescopica.n - 1) / 2 - k) * folhaTelescopica);
+      return;
+    }
     const trilho = folha.mecanismo === 'CORRER' ? (i % 2 === 0 ? 1 : -1) * (prof / 4) : 0;
     caixa(ini, fim, f0, f1, opaca ? M.folhaMm : M.vidroMm, opaca ? 'FOLHA' : 'VIDRO', trilho);
   });
@@ -229,12 +260,13 @@ export function configuracaoPadrao(kind: Opening['kind']): ConfiguracaoDaEsquadr
 
 /**
  * Com que campos cada MODELO de porta de correr nasce (0.110.0) — a barra ao inserir e a importação do
- * DXF. De correr: 2 folhas de correr no vão; de deslizar: por fora, sem folhas; embutida: no bolso.
+ * DXF. De correr: `folhas` folhas de correr no vão (2, ou 3 e 4 desde 05/12/2026 — cada uma no seu
+ * trilho, ver `trilhosDaPortaDeCorrer`); de deslizar: por fora, sem folhas; embutida: no bolso.
  */
-export function camposDoModeloDeCorrer(modelo: ModeloDeCorrer): { embutida: boolean; configuracao?: ConfiguracaoDaEsquadria } {
+export function camposDoModeloDeCorrer(modelo: ModeloDeCorrer, folhas = 2): { embutida: boolean; configuracao?: ConfiguracaoDaEsquadria } {
   if (modelo === 'embutida') return { embutida: true };
   if (modelo === 'deslizar') return { embutida: false };
-  return { embutida: false, configuracao: configuracaoPadrao('sliding')! };
+  return { embutida: false, configuracao: { folhas: folhasIguais(folhas, 'CORRER') } };
 }
 
 /**

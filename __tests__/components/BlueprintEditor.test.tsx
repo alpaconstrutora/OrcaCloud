@@ -3462,7 +3462,7 @@ describe('BlueprintEditor · painel do selecionado', () => {
   });
 
   it('a linha do vão SELECIONA no desenho as paredes das duas pontas', async () => {
-    // O casamento lista ↔ planta. Antes, "Vão 1 · 100 cm" era texto: media,
+    // O casamento lista ↔ planta. Antes, "Vão 1 · 100 cm" (hoje "Sugestão 1 · 1,00 m") era texto: media,
     // oferecia fechar, e não dizia ONDE fica. Numa planta real as medidas se
     // repetem (havia quatro vãos de 0,98 m), então achar o vão pela medida não
     // é achar.
@@ -3474,13 +3474,13 @@ describe('BlueprintEditor · painel do selecionado', () => {
     loadBranchModel.mockResolvedValue(comDuasParedesSoltas());
     await montar();
 
-    const linha = await screen.findByRole('button', { name: /Vão 1 · 100 cm/ });
+    const linha = await screen.findByRole('button', { name: /Sugestão 1 · 1,00 m/ });
     expect(linha).toHaveAttribute('aria-pressed', 'false');
 
     await userEvent.setup().click(linha);
 
     expect(screen.getByText(/2 paredes/)).toBeInTheDocument();
-    expect(screen.getByRole('button', { name: /Vão 1 · 100 cm/ })).toHaveAttribute(
+    expect(screen.getByRole('button', { name: /Sugestão 1 · 1,00 m/ })).toHaveAttribute(
       'aria-pressed',
       'true',
     );
@@ -3771,6 +3771,16 @@ describe('BlueprintEditor · menu Exibir', () => {
     expect(screen.queryByRole('menuitemcheckbox', { name: /elétrica — tomadas/i })).toBeNull();
     // A seção nasce aberta — o atalho diz isso.
     expect(item(/camadas por disciplina/i)).toHaveAttribute('aria-checked', 'true');
+  });
+
+  it('04/12/2026: "Sugerir vãos entre pontas soltas" nasce LIGADA e desliga como as outras', async () => {
+    // Pedido do usuário: separar o que foi importado do que o app sugere. A lista e o tracejado são sugestão;
+    // as bolinhas de ponta solta não (essas ficam sempre).
+    await montar();
+    await abrirMenu();
+    expect(item(/sugerir vãos entre pontas soltas/i)).toHaveAttribute('aria-checked', 'true');
+    await userEvent.click(item(/sugerir vãos entre pontas soltas/i));
+    expect(item(/sugerir vãos entre pontas soltas/i)).toHaveAttribute('aria-checked', 'false');
   });
 
   it('as medidas nascem DESLIGADAS — cota em toda parede é poluição até ser pedida', async () => {
@@ -4584,7 +4594,7 @@ describe('BlueprintEditor · ribbon', () => {
     expect(screen.queryByRole('tab', { name: 'Modificar' })).not.toBeInTheDocument();
 
     // Selecionar pela lista de vãos (o canvas é opaco em jsdom) marca as duas paredes.
-    await userEvent.setup().click(await screen.findByRole('button', { name: /Vão 1 · 100 cm/ }));
+    await userEvent.setup().click(await screen.findByRole('button', { name: /Sugestão 1 · 1,00 m/ }));
     const modificar = screen.getByRole('tab', { name: 'Modificar' });
     expect(modificar).toBeInTheDocument();
     // Não pula sozinha na primeira seleção: quem está desenhando continua onde estava.

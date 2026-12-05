@@ -145,6 +145,8 @@ export const ITENS_DE_EXIBICAO: readonly ItemDeExibicao[] = [
   // 28/10/2026: as unidades do Empreendimento no bloco de massa, na planta baixa (e o arrasto delas).
   bool('mostrarUnidadesDaMassa', 'Unidades na planta', 'PLANTA', true),
   bool('cotaAltoContraste', 'Cota em alto contraste', 'PLANTA', false),
+  // 04/12/2026 (pedido do usuário): o tracejado e a lista de vãos entre pontas soltas são SUGESTÃO do app — desligável.
+  bool('sugerirVaos', 'Sugerir vãos entre pontas soltas', 'PLANTA', true),
 
   // ── Vistas (corte e elevação) ─────────────────────────────────────────────────────────
   bool('vistaCotasAltura', 'Cotas de altura', 'VISTAS', true),

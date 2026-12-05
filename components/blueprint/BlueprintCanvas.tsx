@@ -73,6 +73,7 @@ import { anotacoesNaOrdem, cantosDoRetangulo, contornoDaNuvem, cotaAngularDesenh
 import { ambienteNoPonto } from '../../utils/blueprintAmbienteNoPonto';
 import { linhasDoPadrao } from '../../utils/blueprintPadroes';
 import { simboloDasFolhas } from '../../utils/blueprintFolhas';
+import { rotuloDaSugestaoDeVao } from '../../utils/blueprintVaosEntrePontas';
 import { MIME_DO_COMPONENTE, pontoDoSoltar, tipoDoArraste } from '../../utils/blueprintBiblioteca';
 import { coneDaCamera } from '../../utils/blueprintCamera';
 import {
@@ -9886,7 +9887,7 @@ export default function BlueprintCanvas({
       // medida, e a medida se repete. O índice é o mesmo array nos dois lados.
       rotuloDoTraco(
         ctx,
-        `Vão ${i + 1} · ${(v.mm / 1000).toFixed(2).replace('.', ',')} m`,
+        rotuloDaSugestaoDeVao(i, v.mm),
         a,
         b,
         aceso ? 4 : 2,

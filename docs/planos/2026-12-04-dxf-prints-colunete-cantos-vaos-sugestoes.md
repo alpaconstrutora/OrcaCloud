@@ -105,7 +105,12 @@ rótulos da tela são a ordem dos comandos da importação.
   Editor (`comandosComLadoDaFolha`, mesmo lote/um Ctrl+Z): inserir, fechar vão, mover, redimensionar, trocar tipo
   e modelo. Girar/espelhar à mão NÃO é corrigido (decisão minha: o usuário escolheu o lado). Igualar e sobrado
   ficam de fora.
-- [ ] 6, 7
+- [x] 6. Sugestões do editor: busca extraída para `utils/blueprintVaosEntrePontas.ts` (`vaosEntrePontas`), que não
+  sugere vão atravessando parede; caixa "Sugerir vãos entre pontas soltas" (Vista › Exibir e Preferências, item
+  `planta.exibir.sugerirVaos`, preferência do USUÁRIO como as outras de exibição — não por planta; ligada por padrão);
+  desligada some o tracejado e a lista, as bolinhas ficam; rótulo "Sugestão N · X m" no desenho e na lista (o número
+  ficou: é o que liga a linha da lista ao tracejado — decisão minha).
+- [ ] 7 (régua: v3 entrou com PC17, J67, J15, VL29/recuos, as de 95 cm e o lado da folha; falta só fechar)
 
 ## Verificação
 

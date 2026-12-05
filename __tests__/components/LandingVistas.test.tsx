@@ -216,3 +216,14 @@ describe('LandingVistas — fachada (E3)', () => {
         expect(celula('Unidade 101, Disponível').getAttribute('class') ?? '').not.toContain('landing-celula-acende');
     });
 });
+
+describe('LandingVistas — celular (E3, achado no localhost)', () => {
+    it('a lista "Escolha a vista" rola dentro dela: a grade não cresce até caber todos os botões (página estourava 520 px em 390)', () => {
+        render(<LandingVistas vistas={[comFachada({ id: 'a', nome: 'Vista aérea' }), comFachada({ id: 'b', nome: 'Salão de festas' })]} areas={[]} unidades={[]} />);
+        const nav = screen.getByRole('navigation');
+        const grade = nav.parentElement as HTMLElement;
+        expect(grade.className).toContain('grid-cols-1');
+        expect(nav.className).toContain('min-w-0');
+        expect((nav.nextElementSibling as HTMLElement).className).toContain('min-w-0');
+    });
+});

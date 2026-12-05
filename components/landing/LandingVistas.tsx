@@ -95,9 +95,9 @@ const LandingVistas: React.FC<{ vistas: VistaDaLanding[]; areas: AreaDeLazer[]; 
 
     return (
         <section aria-label="Vistas" className="mx-auto max-w-6xl px-6 py-24 sm:px-10 sm:py-32">
-            <div className={variasVistas ? 'grid gap-8 lg:grid-cols-[1fr_15rem] lg:items-start' : ''}>
+            <div className={variasVistas ? 'grid grid-cols-1 gap-8 lg:grid-cols-[minmax(0,1fr)_15rem] lg:items-start' : ''}>
                 {variasVistas && (
-                    <nav aria-labelledby="landing-escolha-a-vista" className="lg:order-2">
+                    <nav aria-labelledby="landing-escolha-a-vista" className="min-w-0 lg:order-2">
                         <h2 id="landing-escolha-a-vista" className="landing-serifa text-3xl sm:text-4xl">Escolha a vista</h2>
                         <div className="-mx-6 mt-6 flex gap-2 overflow-x-auto px-6 pb-2 lg:mx-0 lg:flex-col lg:gap-0 lg:overflow-visible lg:px-0">
                             {validas.map(v => {
@@ -115,7 +115,7 @@ const LandingVistas: React.FC<{ vistas: VistaDaLanding[]; areas: AreaDeLazer[]; 
                     </nav>
                 )}
 
-                <div className="lg:order-1">
+                <div className="min-w-0 lg:order-1">
                     {!variasVistas && <h2 className="landing-serifa mb-8 text-3xl sm:text-4xl">{ativa.nome}</h2>}
                     {temFachada && (
                         <div className="mb-4 flex flex-wrap items-center gap-x-5 gap-y-2 text-sm text-[color:var(--landing-texto-2)]">

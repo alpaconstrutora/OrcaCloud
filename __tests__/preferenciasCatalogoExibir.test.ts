@@ -67,6 +67,7 @@ describe('catálogo do que a planta exibe', () => {
     const p = (item: string) => ITENS_DE_EXIBICAO.find((i) => i.item === item)?.padrao;
     expect(p('mostrarGrade')).toBe(true);
     expect(p('mostrarMedidas')).toBe(false);
+    expect(p('sugerirVaos')).toBe(true);
     expect(p('cotasSubRegioes')).toBe(false);
     expect(p('vista3dArmadura')).toBe(false);
     expect(p('vista3dPisosELajes')).toBe(true);

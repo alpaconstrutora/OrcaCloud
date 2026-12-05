@@ -360,7 +360,8 @@ import { comandosDeAceite as aceitarVagas, comandosDeLimpeza as limparVagas, HIP
 import { nucleosDoNivel } from '../../utils/blueprintNucleoVertical';
 import PainelEsquadria from './PainelEsquadria';
 import PainelFolhas from './PainelFolhas';
-import { camposDoModeloDeCorrer, comandosDoModeloDeCorrer } from '../../utils/blueprintFolhas';
+import { camposDoModeloDeCorrer, comandosComLadoDaFolha, comandosDoModeloDeCorrer, ladoDaFolhaNoModelo } from '../../utils/blueprintFolhas';
+import { rotuloDaSugestaoDeVao, vaosEntrePontas, type PontaSolta, type Vao } from '../../utils/blueprintVaosEntrePontas';
 import { comandosParaAplicarTipo } from '../../utils/blueprintAplicarTipoDeEsquadria';
 import PainelCameraSelecionada from './PainelCameraSelecionada';
 import { cameraNoMundo3d, topicoDaCamera } from '../../utils/blueprintCamera';
@@ -1023,80 +1024,6 @@ function inverterLado(atual: AlinhamentoParede): AlinhamentoParede {
 
 /** Os três tipos de abertura, na ordem em que a barra os oferece. */
 type TipoAbertura = Opening['kind'];
-
-/**
- * Um vão candidato: o par de pontas soltas e as paredes donas delas.
- *
- * `wallIds` existe para o vão da LISTA saber apontar o que lhe corresponde no
- * DESENHO. Sem ele a linha "Vão 3" era um texto solto — media, oferecia fechar,
- * e não dizia onde fica.
- */
-type Vao = { a: Point; b: Point; mm: number; wallIds: string[] };
-
-/**
- * Ponta solta: onde ela está, de quem é, QUAL extremo é e onde fica o outro.
- *
- * `end` existe para `MoveVertex`, que move um extremo nomeado — sem ele a junção
- * de canto teria de redescobrir por comparação de coordenada qual das duas pontas
- * da parede é esta. `oposta` dá a direção do eixo, que é o que a junção segue e o
- * que o detector de vãos usa para exigir que as duas pontas estejam na mesma
- * linha.
- */
-type PontaSolta = { p: Point; wallId: string; end: 'a' | 'b'; oposta: Point };
-
-
-/**
- * Quanto a ponta parceira pode sair da linha da parede e ainda contar como
- * continuação dela, em milímetro.
- *
- * Uma espessura de parede. Dois trechos da mesma parede saem do vetorizador
- * deslocados alguns centímetros um do outro (as faces do PDF não são exatas), e
- * recusar isso mataria vãos legítimos.
- */
-const DESALINHO_MAX_MM = 150;
-
-/**
- * A ponta `outra` está na LINHA da parede de `de`, adiante dela?
- *
- * ─── POR QUE ISTO EXISTE ────────────────────────────────────────────────────
- *
- * O detector emparelhava pontas soltas só por DISTÂNCIA. Numa planta real
- * (23/08/2026) o resultado foi um leque de diagonais: a ombreira de cima de uma
- * porta oferecida como "vão" contra o canto de uma parede a 1,86 m dali, do
- * outro lado do arco de abertura. Duas das três ofertas eram geometricamente
- * impossíveis, e aceitar qualquer uma criava uma PAREDE DIAGONAL atravessando o
- * cômodo — foi assim que o usuário topou com isto, lendo o desenho como bug da
- * geração de paredes.
- *
- * Abertura é interrupção de uma LINHA de parede: as duas pontas são as duas
- * ombreiras, e o vão entre elas continua o eixo das duas. O que não continua
- * eixo nenhum é canto aberto — e canto se resolve movendo a ponta, não fechando
- * com um trecho enviesado.
- *
- * ⚠️ Isto NÃO é o "fechar por colinearidade" que o Spike C reprovou. Lá a
- * máquina DECIDIA fechar sozinha, e fechava a borda de terraço que devia ficar
- * aberta. Aqui ela só deixa de OFERECER o que não pode ser abertura; a borda do
- * terraço continua na lista, e quem decide continua sendo quem conhece o
- * projeto.
- */
-function naMesmaLinha(de: PontaSolta, outra: PontaSolta): boolean {
-  const ux = de.p.x - de.oposta.x;
-  const uy = de.p.y - de.oposta.y;
-  const comp = Math.hypot(ux, uy) || 1;
-  const vx = outra.p.x - de.p.x;
-  const vy = outra.p.y - de.p.y;
-
-  // Para FRENTE: o vão continua a parede ALÉM da ponta. Sem este teste, uma
-  // parede que corre rente a outra e termina antes dela emparelharia para trás,
-  // por cima de si mesma.
-  if ((vx * ux + vy * uy) / comp <= 0) return false;
-
-  // Desvio LATERAL, não angular. Dois trechos deslocados 5 cm um do outro são a
-  // mesma linha em qualquer tamanho de vão; em ângulo, esses mesmos 5 cm são 7°
-  // num vão de 40 cm e 1° num de 3 m — o mesmo desenho seria aceito ou recusado
-  // conforme o tamanho do vão, que é justamente o que não pode variar.
-  return Math.abs((vx * uy - vy * ux) / comp) <= DESALINHO_MAX_MM;
-}
 
 const ESPESSURA_PADRAO_MM = 150;
 const ALTURA_PADRAO_MM = 2800;
@@ -2449,6 +2376,8 @@ export default function BlueprintEditor({ study, branchId, onBack, onTrocarRamo,
    * PAREDE inteira e ignora as divisórias que a cortam.
    */
   const [mostrarCotaInterna, setMostrarCotaInterna] = usePreferenciaDaPlanta<boolean>('mostrarCotaInterna');
+  // 04/12/2026: o tracejado e a lista de vãos entre pontas soltas são SUGESTÃO do app (ver `vaosSugeridos`).
+  const [sugerirVaos, setSugerirVaos] = usePreferenciaDaPlanta<boolean>('sugerirVaos');
   /** Nome, área e perímetro escritos dentro de cada ambiente. */
   const [mostrarRotulos, setMostrarRotulos] = usePreferenciaDaPlanta<boolean>('mostrarRotulos');
   /**
@@ -6699,8 +6628,8 @@ export default function BlueprintEditor({ study, branchId, onBack, onTrocarRamo,
     // Com um TIPO escolhido na barra, ele manda em tudo: kind, medidas e a
     // esquadria copiada. Sem tipo, os padrões de sempre.
     const t = tipoDaBarra && tipoDaBarra.kind === tipoAbertura ? tipoDaBarra : null;
-    const [id] = editor.run({
-      type: 'AddOpening',
+    const comando = {
+      type: 'AddOpening' as const,
       wallId,
       kind: tipoAbertura,
       // Porta de correr (0.110.0): o tipo da barra traz embutida e folhas; sem tipo, o modelo escolhido.
@@ -6714,7 +6643,9 @@ export default function BlueprintEditor({ study, branchId, onBack, onTrocarRamo,
       heightMm: t ? t.heightMm : comoPorta ? 2100 : 1200,
       sillMm: t ? t.sillMm : comoPorta ? 0 : 900,
       ...(t ? { esquadria: { nome: t.nome, itemCode: t.itemCode, descricao: t.descricao } } : {}),
-    });
+    };
+    // A folha recolhida (deslizar/embutida) nasce do lado que cabe — não atravessando parede (04/12/2026).
+    const [id] = editor.run({ ...comando, ...(comando.kind === 'sliding' ? ladoDaFolhaNoModelo(editor.model, wallId, comando) : {}) });
     // JÁ NASCE SELECIONADA.
     //
     // Tudo que se faz com uma abertura logo depois de inserir — girar, espelhar,
@@ -6792,7 +6723,7 @@ export default function BlueprintEditor({ study, branchId, onBack, onTrocarRamo,
     sillMm?: number;
   }) {
     if (!aberturaSel) return;
-    editor.run({ type: 'SetOpeningSize', openingId: aberturaSel.id, ...campos });
+    editor.runBatch(comLadoDaFolha(aberturaSel.id, [{ type: 'SetOpeningSize', openingId: aberturaSel.id, ...campos }]));
   }
 
   function dividirSelecionada() {
@@ -7028,41 +6959,17 @@ export default function BlueprintEditor({ study, branchId, onBack, onTrocarRamo,
           oposta: s.oposta,
         }))
       : [];
-    const pontas = soltas;
 
-    // Faixa de abertura de verdade: de 40 cm (passagem estreita) a 3 m (vão de
-    // sala). Fora disso não é abertura — é parede faltando ou desenho separado.
-    const MIN = 400;
-    const MAX = 3000;
-    const pares: Vao[] = [];
-    for (let i = 0; i < pontas.length; i++) {
-      for (let j = i + 1; j < pontas.length; j++) {
-        const a = pontas[i];
-        const b = pontas[j];
-        const mm = Math.round(Math.hypot(a.p.x - b.p.x, a.p.y - b.p.y));
-        if (mm < MIN || mm > MAX) continue;
-        // Perto NÃO basta — as duas pontas têm que estar na mesma linha.
-        if (!naMesmaLinha(a, b) || !naMesmaLinha(b, a)) continue;
-        // `Set` porque as duas pontas podem ser da MESMA parede — um trecho
-        // curto e solto, com os dois extremos livres. Selecionar o id repetido
-        // faria o painel anunciar "2 paredes" onde há uma.
-        pares.push({ a: a.p, b: b.p, mm, wallIds: [...new Set([a.wallId, b.wallId])] });
-      }
-    }
-    // Cada ponta entra num par só: o mais curto ganha.
-    pares.sort((p, q) => p.mm - q.mm);
-    const usada = new Set<string>();
-    const escolhidos: Vao[] = [];
-    for (const par of pares) {
-      const ka = `${par.a.x},${par.a.y}`;
-      const kb = `${par.b.x},${par.b.y}`;
-      if (usada.has(ka) || usada.has(kb)) continue;
-      usada.add(ka);
-      usada.add(kb);
-      escolhidos.push(par);
-    }
+    // A busca (mesma linha, de frente, 40 cm–3 m, sem atravessar parede, cada ponta num par só) mora em
+    // `vaosEntrePontas`; aqui, só as paredes do pavimento.
+    const escolhidos = vaosEntrePontas(soltas, editor.model.walls.filter((w) => w.levelId === levelId));
     return { soltas, vaos: escolhidos };
   }, [editor.model.walls, levelId]);
+  /**
+   * Os vãos que o app SUGERE, com a caixa "Sugerir vãos entre pontas soltas" (04/12/2026, pedido do usuário:
+   * separar o importado do sugerido). Desligada: some o tracejado e a lista; as pontas soltas continuam.
+   */
+  const vaosSugeridos = useMemo(() => (sugerirVaos ? vaosCandidatos.vaos : []), [sugerirVaos, vaosCandidatos.vaos]);
 
   /**
    * O beco sem saída, nomeado: pontas soltas contra um segmento PARALELO.
@@ -7560,11 +7467,11 @@ export default function BlueprintEditor({ study, branchId, onBack, onTrocarRamo,
     const sel = new Set(editor.selectedIds);
     const marcados = new Set<number>();
     if (sel.size === 0) return marcados;
-    vaosCandidatos.vaos.forEach((v, i) => {
+    vaosSugeridos.forEach((v, i) => {
       if (v.wallIds.some((id) => sel.has(id))) marcados.add(i);
     });
     return marcados;
-  }, [editor.selectedIds, vaosCandidatos.vaos]);
+  }, [editor.selectedIds, vaosSugeridos]);
 
   const primeiroVaoDaSelecao = vaosDaSelecao.size > 0 ? Math.min(...vaosDaSelecao) : null;
 
@@ -7655,6 +7562,16 @@ export default function BlueprintEditor({ study, branchId, onBack, onTrocarRamo,
     });
     if (!idParede) return;
     const comoPorta = kind !== 'window';
+    // A folha recolhida corre na parede que continua a reta; a nova parede (o vão) ainda não está em
+    // `editor.model` (ver acima), então entra aqui à mão.
+    const lado =
+      kind === 'sliding'
+        ? ladoDaFolhaNoModelo(
+            { walls: [...editor.model.walls, { id: idParede, levelId, a: vao.a, b: vao.b, thicknessMm: espessura }], openings: editor.model.openings },
+            idParede,
+            { kind, offsetMm: 0, widthMm: vao.mm, embutida },
+          )
+        : {};
     const [idAbertura] = editor.run({
       type: 'AddOpening',
       wallId: idParede,
@@ -7664,6 +7581,7 @@ export default function BlueprintEditor({ study, branchId, onBack, onTrocarRamo,
       widthMm: vao.mm,
       heightMm: comoPorta ? 2100 : 1200,
       sillMm: comoPorta ? 0 : 900,
+      ...lado,
     });
     // A abertura, não a parede que a hospeda: quem clicou "É porta" na lista de
     // vãos decidiu sobre a ESQUADRIA, e é o painel dela que traz girar, espelhar
@@ -8790,7 +8708,12 @@ export default function BlueprintEditor({ study, branchId, onBack, onTrocarRamo,
    * já aparece na faixa de aviso do topo com a distância máxima no texto.
    */
   function moverAbertura(openingId: string, offsetMm: number) {
-    editor.run({ type: 'MoveOpening', openingId, offsetMm });
+    editor.runBatch(comLadoDaFolha(openingId, [{ type: 'MoveOpening', openingId, offsetMm }]));
+  }
+
+  /** O lado da folha recolhida acompanha (04/12/2026): ver `comandosComLadoDaFolha`. */
+  function comLadoDaFolha(openingId: string, cmds: Command[]): Command[] {
+    return comandosComLadoDaFolha(editor.model, openingId, cmds);
   }
 
   function removerSelecionada() {
@@ -12669,16 +12592,11 @@ export default function BlueprintEditor({ study, branchId, onBack, onTrocarRamo,
         onTamanhoAbertura={redimensionarAbertura}
         onTipoAbertura={(kind, embutida) => {
           if (!aberturaSel) return;
-          editor.run({
-            type: 'SetOpeningKind',
-            openingId: aberturaSel.id,
-            kind,
-            embutida,
-          });
+          editor.runBatch(comLadoDaFolha(aberturaSel.id, [{ type: 'SetOpeningKind', openingId: aberturaSel.id, kind, embutida }]));
         }}
         onModeloCorrer={(modelo) => {
           // Um lote: tipo, bolso e folhas mudam juntos — um Ctrl+Z volta o modelo inteiro.
-          if (aberturaSel) editor.runBatch(comandosDoModeloDeCorrer(aberturaSel, modelo));
+          if (aberturaSel) editor.runBatch(comLadoDaFolha(aberturaSel.id, comandosDoModeloDeCorrer(aberturaSel, modelo)));
         }}
         tomadasSlot={
           paredeSel && levelId ? (
@@ -16824,6 +16742,15 @@ export default function BlueprintEditor({ study, branchId, onBack, onTrocarRamo,
                         'Cota cada AMBIENTE por dentro, de face a face, desenhada no próprio cômodo. É a que responde "quanto tem esta cozinha?".',
                     },
                     {
+                      chave: 'sugerirVaos',
+                      rotulo: 'Sugerir vãos entre pontas soltas',
+                      icone: Wand2,
+                      ligado: sugerirVaos,
+                      alternar: () => setSugerirVaos((v) => !v),
+                      ajuda:
+                        'O tracejado "Sugestão" entre duas pontas soltas na mesma linha e a lista de vãos para fechar são o APP sugerindo, não o desenho. Desligado, somem os dois; as bolinhas de ponta solta continuam.',
+                    },
+                    {
                       chave: 'circuitos',
                       rotulo: 'Circuito nos pontos',
                       icone: Zap,
@@ -17919,7 +17846,7 @@ export default function BlueprintEditor({ study, branchId, onBack, onTrocarRamo,
                   espessuraMm={espessura}
                   passoGradeMm={passoGrade}
                   onPassoEfetivo={setPassoEmVigor}
-                  vaos={vaosCandidatos.vaos}
+                  vaos={vaosSugeridos}
                   // O cursor na lista manda; na falta dele, quem acende é a
                   // SELEÇÃO. Sem a segunda metade, clicar "Vão 3" selecionava as
                   // duas paredes e o vão entre elas — que é justamente o assunto da
@@ -18599,7 +18526,11 @@ export default function BlueprintEditor({ study, branchId, onBack, onTrocarRamo,
                 onLimparIgnoradas={() => setPontasIgnoradas([])}
               />
 
-              {vaosCandidatos.vaos.length === 0 ? (
+              {!sugerirVaos ? (
+                <p className="mt-2 text-xs text-gray-600">
+                  Sugestão de vãos desligada — ligue em Vista › Exibir › Sugerir vãos entre pontas soltas.
+                </p>
+              ) : vaosSugeridos.length === 0 ? (
                 <p className="mt-2 text-xs text-amber-700">
                   Nenhum par de pontas <strong>na mesma linha</strong>, na faixa de
                   abertura (40 cm a 300 cm). Ponta que não continua o eixo de outra parede é
@@ -18609,12 +18540,12 @@ export default function BlueprintEditor({ study, branchId, onBack, onTrocarRamo,
               ) : (
                 <>
                   <p className="mt-2 text-xs text-amber-700">
-                    {vaosCandidatos.vaos.length} vão(s) encontrado(s). O sistema não decide
+                    {vaosSugeridos.length} vão(s) sugerido(s). O sistema não decide
                     qual fechar — porta, guarda-corpo e limite externo têm a mesma
                     geometria. Você decide:
                   </p>
                   <ul className="mt-2 space-y-2">
-                    {vaosCandidatos.vaos.map((v, i) => (
+                    {vaosSugeridos.map((v, i) => (
                       <li
                         key={`${v.a.x},${v.a.y}-${v.b.x},${v.b.y}`}
                         ref={(el) => {
@@ -18653,7 +18584,7 @@ export default function BlueprintEditor({ study, branchId, onBack, onTrocarRamo,
                           title="Selecionar na planta as paredes deste vão"
                           className="w-full rounded text-left text-xs font-medium text-slate-700 hover:text-amber-800 focus:outline-none focus-visible:ring-2 focus-visible:ring-amber-500"
                         >
-                          Vão {i + 1} · {textoEmCm(v.mm)} cm
+                          {rotuloDaSugestaoDeVao(i, v.mm)}
                         </button>
                         {/* CINCO saídas, porque são cinco as coisas que o vão
                             pode ser. Com duas — porta ou parede — a janela não

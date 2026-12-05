@@ -24,7 +24,10 @@ describe('toco girado', () => {
 
   it('sem parede da mesma espessura na reta girada, fica como foi lido', () => {
     const { paredes } = aberturasDoDxf([parede(0, 0, 3000, 0, 150), parede(4025, -100, 4025, 100, 250)], SEM_SIMBOLOS, 1, 'Parede 20cm', 2800);
-    expect(paredes.find((p) => p.espessuraMm === 250)).toBeTruthy();
+    // Girada, viraria uma parede de 200 deitada na reta. (A peça como foi lida vira o canto do vão de 900 em
+    // `vaosNoCanto`; a sobra de 10 cm que passa da face é rabicho e sai na segunda passada de junções, 04/12/2026.)
+    expect(paredes.find((p) => p.espessuraMm === 200)).toBeUndefined();
+    expect(paredes.flatMap((p) => p.aberturas.map((o) => [o.kind, o.widthMm]))).toEqual([['passage', 900]]);
   });
 
   it('⚠️ parede da mesma espessura LONGE (mais que uma porta) não desvira — o quadrado do canto ficava emendado num poço', () => {

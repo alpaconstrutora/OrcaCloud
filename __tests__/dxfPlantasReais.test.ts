@@ -33,6 +33,8 @@ const PREFEITURA = `${PASTA}/prefeitura-r15-comunicado09.dxf`;
 const TIPO = `${PASTA}/tipo-limpa.dxf`;
 /** O mesmo tipo depois que o usuário criou a camada "PORTA DE CORRER" e moveu para ela as portas de correr. */
 const TIPO_V2 = `${PASTA}/tipo-limpa-v2-camadas-renomeadas.dxf`;
+/** O arquivo que o usuário importou em 04/12/2026 (baixado do storage: rótulos da tela = ordem da importação). */
+const TIPO_V3 = `${PASTA}/tipo-limpa-v3-portas-de-correr.dxf`;
 const EMPRESA =
   process.env.DXF_REAL ??
   'C:/D/ALPA/0 - PROJETOS/1 - PROJETOS/1 - PROJETO ARQUITETÔNICO/APROVADO/EMITIDO/projeto_de_Altair_Prefeitura_e_retificado_para_plotar - 20-02-17 - Cópia.dxf';
@@ -72,6 +74,17 @@ const larguraEm = (paredes: ParedeComAberturas[], x: number, y: number) =>
     }).map((a) => a.widthMm);
   });
 
+/** Pontas SOLTAS — que não chegam ao EIXO de nenhuma outra parede (parar na face não liga) — a até `raio` do ponto. */
+const soltasPerto = (paredes: ParedeComAberturas[], x: number, y: number, raio: number) => {
+  const dist = (q: { x: number; y: number }, w: ParedeComAberturas) => {
+    const dx = w.b.x - w.a.x;
+    const dy = w.b.y - w.a.y;
+    const t = Math.max(0, Math.min(1, ((q.x - w.a.x) * dx + (q.y - w.a.y) * dy) / (dx * dx + dy * dy || 1)));
+    return Math.hypot(q.x - (w.a.x + t * dx), q.y - (w.a.y + t * dy));
+  };
+  return paredes.flatMap((p) => [p.a, p.b].filter((q) => Math.hypot(q.x - x, q.y - y) <= raio && paredes.every((o) => o === p || dist(q, o) > 5)));
+};
+
 /** Paredes com uma ponta a até 5 mm do ponto. */
 const pontasEm = (paredes: ParedeComAberturas[], x: number, y: number) =>
   paredes.filter((p) => [p.a, p.b].some((q) => Math.hypot(q.x - x, q.y - y) <= 5));
@@ -90,6 +103,14 @@ describe.skipIf(!existsSync(PREFEITURA))('planta real · prefeitura (metro, a 1,
     expect(r.janelas).toBeGreaterThanOrEqual(118);
     expect(r.vaos).toBeGreaterThanOrEqual(115);
     expect(r.resumo.pontasSoltas).toBeLessThanOrEqual(115);
+  });
+
+  it('04/12/2026: o pilar na ponta da parede (250 × 300) não é bloco de canto — o vão não engole o pilar', () => {
+    // Parede de 20 cm interrompida: buraco de 1,26 m e, na ponta de cima, um pilar mais grosso (250) e mais
+    // COMPRIDO (300) que a parede. Tirado como "bloco de canto", o vão ia de ponta a ponta com o pilar (1,56 m).
+    for (const y of [-678180, -648860]) {
+      expect(larguraEm(g!.paredes, 1672400, y).filter((w) => w > 1400), `y=${y}`).toEqual([]);
+    }
   });
 
   it('a porta encostada no canto (o print do item 10) fecha o canto nos três pavimentos', () => {
@@ -120,6 +141,14 @@ describe.skipIf(!existsSync(TIPO))('planta real · pavimento tipo (portas com ar
     const [w] = larguraEm(g!.paredes, 2340580, 956570);
     expect(Math.abs(w - 1500)).toBeLessThanOrEqual(5);
     expect(g!.correr).toBeGreaterThanOrEqual(18);
+  });
+
+  it('04/12/2026: o toco ao LADO da parede vertical (só encosta na face) não é bloco de canto — a porta segue com 700', () => {
+    // Entre a tampa da parede (x −379) e o colunete de 5 cm (x 321) há 700. O toco de 500 × 150 pareado pelas
+    // tampas encosta na face da vertical de 15 cm, mas fica FORA da faixa dela: tirá-lo como bloco dava 650.
+    const ws = larguraEm(g!.paredes, 2293320, 966790);
+    expect(ws.length).toBe(1);
+    expect(Math.abs(ws[0] - 700)).toBeLessThanOrEqual(5);
   });
 
   it('a hierarquia do nome (item 17): o que o usuário apontou nos prints', () => {
@@ -187,6 +216,12 @@ describe.skipIf(!existsSync(EMPRESA))('planta real · projeto antigo da empresa 
     expect(r.vaos).toBeGreaterThanOrEqual(70);
     expect(r.vaos).toBeLessThanOrEqual(90);
   });
+
+  // 04/12/2026: os dois montantes 75 × 275 do canteiro, lidos também deitados, não viram "parede de 275" emendada
+  // por cima da de 5 cm (o vão de 2,4 m fica na de 5 cm).
+  it('nenhuma parede de 275 (montantes do canteiro)', () => {
+    expect(g!.paredes.filter((p) => p.espessuraMm === 275)).toEqual([]);
+  });
 });
 
 describe.skipIf(!existsSync(TIPO_V2))('planta real · tipo v2 (camada "PORTA DE CORRER" criada pelo usuário, item 18)', () => {
@@ -206,8 +241,9 @@ describe.skipIf(!existsSync(TIPO_V2))('planta real · tipo v2 (camada "PORTA DE 
     // PT12 e PT10: o bloco de uma porta VIZINHA encostava na ponta do vão — é vão.
     expect(aberturasEm(r.paredes, 2343325, 967828, 300)).toEqual(['passage']);
     expect(aberturasEm(r.paredes, 2343325, 960618, 300)).toEqual(['passage']);
-    // J75: um traço solto do bloco de uma janela vizinha — é vão.
-    expect(aberturasEm(r.paredes, 2339424, 972745, 300)).toEqual(['passage']);
+    // J75 (VL29 na tela de 04/12/2026): o lado ABERTO de um recuo de fachada — decisão do usuário em 04/12:
+    // nem vão, nem parede (o "vão" era a emenda de dois blocos de quina pareados como parede).
+    expect(aberturasEm(r.paredes, 2339424, 972745, 300)).toEqual([]);
     // Ao lado da PT30: a porta no canto cujo batente é a parede que a PT30 estica (passadas).
     expect(aberturasEm(r.paredes, 2296596, 965100, 700)).toEqual(['door']);
     // Ao lado da J26, J41 e J61: janela que sai de um toco, de um canto em L, e até parede alinhada.
@@ -253,5 +289,50 @@ describe.skipIf(!existsSync(TIPO_V2))('planta real · tipo v2 (camada "PORTA DE 
     expect(larguraEm(r.paredes, 2292396, 966261)).toEqual([800]);
     // PT9: o colunete pareado de través (toco de 10 × 10 cm) sumiu.
     expect(r.paredes.filter((w) => Math.hypot(w.b.x - w.a.x, w.b.y - w.a.y) <= 250 && Math.hypot((w.a.x + w.b.x) / 2 - 2296546, (w.a.y + w.b.y) / 2 - 961011) < 200)).toEqual([]);
+  });
+});
+
+describe.skipIf(!existsSync(TIPO_V3))('planta real · tipo v3 (o arquivo importado pelo usuário em 04/12/2026)', () => {
+  const g = existsSync(TIPO_V3) ? gerar(TIPO_V3, ['Parede 15cm', 'Parede 20cm']) : null;
+
+  it('PC17: a correr na ponta da parede para no colunete de 5 cm (700, não 750)', () => {
+    expect(larguraEm(g!.paredes, 2332930, 965650)).toEqual([700]);
+    expect(aberturasEm(g!.paredes, 2332930, 965650, 100)).toEqual(['correr']);
+  });
+
+  it('PC17: a folha recolhe para o lado da parede de 15 cm, não atravessando a de 20 (decisão do usuário)', () => {
+    const w = g!.paredes.find((p) => larguraEm([p], 2332930, 965650).length)!;
+    const ab = w.aberturas.find((o) => (o as { correr?: boolean }).correr)!;
+    const L = Math.hypot(w.b.x - w.a.x, w.b.y - w.a.y);
+    // A folha recolhida ocupa a largura do vão, para a ponta `hingeAtStart` (true = a ponta `a`; padrão).
+    const meioDaFolha = ab.hingeAtStart === false ? ab.offsetMm + 1.5 * ab.widthMm : ab.offsetMm - 0.5 * ab.widthMm;
+    const x = w.a.x + ((w.b.x - w.a.x) / L) * meioDaFolha;
+    // A de 20 cm fica do lado de x menor (o colunete encosta nela): a folha vai para x maior.
+    expect(x).toBeGreaterThan(2332930 + 300);
+  });
+
+  it('J67/J61: as verticais de 20 e 14 cm fecham na parede da janela que nasce depois das junções', () => {
+    expect(soltasPerto(g!.paredes, 2316611, 957701, 300)).toEqual([]);
+  });
+
+  it('J15: a janela para na tampa do peitoril (1500), sem o bloco de quina como parede de 246', () => {
+    const [w] = larguraEm(g!.paredes, 2340580, 956570);
+    expect(Math.abs(w - 1500)).toBeLessThanOrEqual(5);
+  });
+
+  it('"Vão 1 · 2,10 m": a parede de 15 cm tampada a 95 cm de cada face da de 20 — dois vãos livres (decisão do usuário)', () => {
+    for (const y of [962720, 963870]) {
+      expect(aberturasEm(g!.paredes, 2312200, y, 100), `y=${y}`).toEqual(['passage']);
+      expect(larguraEm(g!.paredes, 2312200, y), `y=${y}`).toEqual([950]);
+    }
+    expect(soltasPerto(g!.paredes, 2312200, 963290, 1200)).toEqual([]);
+  });
+
+  it('VL29 e os outros lados abertos de recuo de fachada: nem vão, nem parede (decisão do usuário)', () => {
+    for (const [x, y] of [[2339424, 972745], [2339425, 955699], [2386370, 958440], [2416560, 948770]]) {
+      expect(aberturasEm(g!.paredes, x, y, 300), `(${x}, ${y})`).toEqual([]);
+    }
+    // Nenhum bloco de quina virou parede de espessura que a planta não tem.
+    expect(g!.paredes.filter((p) => p.espessuraMm > 220).map((p) => p.espessuraMm)).toEqual([]);
   });
 });

@@ -27,7 +27,7 @@ const futuro = new Date(Date.now() + 30 * 864e5).toISOString();
 const passado = new Date(Date.now() - 864e5).toISOString();
 const link = (over: Record<string, unknown> = {}) => ({
     id: 'l1', token: 'c'.repeat(64), opportunity_id: 'opp', organization_id: 'g', investor_id: null,
-    nome: 'Maria Lima', telefone: '(19) 99999-0000', ativo: true, expira_em: futuro, criado_em: new Date().toISOString(), ...over,
+    nome: 'Maria Lima', telefone: '(19) 99999-0000', ativo: true, expira_em: futuro, criado_em: new Date().toISOString(), aberturas: 0, ultima_abertura: null, ...over,
 });
 
 const montar = () => render(
@@ -90,5 +90,41 @@ describe('LinksDaLandingSheet', () => {
         fireEvent.click(within(linhaDe('Maria Lima')).getByRole('button', { name: 'Renovar 90 dias' }));
         await waitFor(() => expect(renovarLink).toHaveBeenCalledWith('l1'));
         await waitFor(() => expect(linhaDe('Maria Lima').textContent).toContain('Ativo'));
+    });
+
+    it('E4: mostra quantas vezes abriu e quando; sem abertura diz "Ainda não abriu"', async () => {
+        const iso = new Date(new Date().getFullYear(), 0, 5, 11, 46).toISOString();
+        listarLinks.mockResolvedValue([link(), link({ id: 'l2', nome: 'Ana Souza', aberturas: 3, ultima_abertura: iso })]);
+        montar();
+        await screen.findByText('Ana Souza');
+        expect(within(linhaDe('Ana Souza')).getByText('3 vezes')).toBeTruthy();
+        expect(within(linhaDe('Ana Souza')).getByText('última 05/01 11:46')).toBeTruthy();
+        expect(within(linhaDe('Maria Lima')).getByText('Ainda não abriu')).toBeTruthy();
+    });
+
+    it('E4: link recém-criado aparece como "Ainda não abriu"', async () => {
+        listarLinks.mockResolvedValue([]);
+        criarLink.mockResolvedValue(link({ id: 'l3', nome: 'João Silva', telefone: null }));
+        montar();
+        fireEvent.change(await screen.findByLabelText('Nome'), { target: { value: 'João Silva' } });
+        fireEvent.click(screen.getByRole('button', { name: 'Criar link' }));
+        await screen.findByText('João Silva');
+        expect(within(linhaDe('João Silva')).getByText('Ainda não abriu')).toBeTruthy();
+    });
+
+    it('E4: o texto da janela avisa que a equipe não conta', async () => {
+        listarLinks.mockResolvedValue([]);
+        montar();
+        expect(await screen.findByText(/Aberturas de quem é da sua organização não contam\./)).toBeTruthy();
+    });
+
+    it('E4: janela média, 3 colunas — telefone sob o nome, validade sob a situação', async () => {
+        listarLinks.mockResolvedValue([link()]);
+        montar();
+        await screen.findByText('Maria Lima');
+        const linha = linhaDe('Maria Lima');
+        expect(within(linha).getByText('(19) 99999-0000')).toBeTruthy();
+        expect(within(linha).getByText(/^até \d{2}\/\d{2}\/\d{4}$/)).toBeTruthy();
+        expect(screen.getAllByRole('columnheader').map(h => h.textContent?.trim()).filter(Boolean)).toEqual(['Para quem', 'Situação', 'Aberturas', 'Ações']);
     });
 });

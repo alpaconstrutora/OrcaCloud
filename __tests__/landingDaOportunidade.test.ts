@@ -9,7 +9,7 @@ vi.mock('../lib/supabase', () => ({ supabase: { rpc: (...a: unknown[]) => rpc(..
 
 import {
     frasesDaLanding, linkDoWhatsappDaLanding, motivoDasVistas, pontosComArea, vistasDaLanding, mensagemDeInteresse, motivoDoTelefone, motivoDoValorDaLanding, origemDoInteresse, tokenDaLanding,
-    urlDaLanding,
+    urlDaLanding, aberturasDaLinha, partesDasAberturas,
 } from '../utils/landingDaOportunidade';
 import { landingService } from '../services/landingDaOportunidadeService';
 
@@ -167,5 +167,23 @@ describe('fachadas dentro da vista (E3)', () => {
     it('motivoDasVistas inclui a fachada incompleta', () => {
         expect(motivoDasVistas(vistasDaLanding({ landing: { vistas: [vista({ fachadas: [{ ...fachada, cantos: [] }] })] } })))
             .toBe('Clique os 4 cantos da fachada 1 da vista "Fachada".');
+    });
+});
+
+describe('aberturas (E4)', () => {
+    it('lê o embed do PostgREST; vazio ou sem count vira 0', () => {
+        expect(aberturasDaLinha({ aberturas: [{ count: 36 }], ultimas: [{ aberto_em: '2026-12-05T14:46:00Z' }] }))
+            .toEqual({ aberturas: 36, ultima_abertura: '2026-12-05T14:46:00Z' });
+        expect(aberturasDaLinha({ aberturas: [{ count: 0 }], ultimas: [] })).toEqual({ aberturas: 0, ultima_abertura: null });
+        expect(aberturasDaLinha({})).toEqual({ aberturas: 0, ultima_abertura: null });
+    });
+
+    it('duas linhas: nunca, singular e plural; a data sem o ano quando é o ano corrente', () => {
+        const agora = new Date(2026, 11, 20, 9, 0);
+        expect(partesDasAberturas(0, null, agora)).toEqual({ vezes: 'Ainda não abriu', ultima: null });
+        const iso = new Date(2026, 11, 5, 11, 46).toISOString();
+        expect(partesDasAberturas(1, iso, agora)).toEqual({ vezes: '1 vez', ultima: 'última 05/12 11:46' });
+        expect(partesDasAberturas(36, iso, agora)).toEqual({ vezes: '36 vezes', ultima: 'última 05/12 11:46' });
+        expect(partesDasAberturas(2, iso, new Date(2027, 0, 3))).toEqual({ vezes: '2 vezes', ultima: 'última 05/12/2026 11:46' });
     });
 });

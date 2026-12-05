@@ -207,6 +207,11 @@ autorização). Plano marcado [x] e frente fechada.
   iguais às de antes; a auxiliar sem EXECUTE fora; nada ficou. Passeio do harness com o Lazer (computador e celular):
   todos ✅, 0 erro de console. **Para o caso real:** o usuário sobe a implantação do Garden em Torres & Unidades › Mapa
   do lazer e põe os pinos (o Garden já tem 10 áreas de lazer em Áreas comuns).
+- 05/12/2026: migration da E5 **APLICADA** (usuário: "Ensaiar e aplicar"); antes, as duas funções no banco conferidas
+  iguais às usadas para gerar o arquivo e o ensaio repetido. Conferido: as 2 tabelas com RLS e as 2 policies; anon sem
+  SELECT nelas; `fn_espelho_mapa_do_lazer` sem EXECUTE para anon/authenticated; as duas funções do espelho com a chave,
+  seguindo com `dc.publicado` e `espelho_entorno` e com a ACL de antes; o Garden pelo helper do investidor = 2 torres com
+  `mapa_do_lazer` null (nada cadastrado ainda); `check-rls-postura.sh` limpo. PR #955.
 
 ### Decisões tomadas ao implementar a E5 (05/12/2026, para o usuário corrigir se discordar)
 

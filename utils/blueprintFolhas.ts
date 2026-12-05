@@ -424,6 +424,16 @@ export function ladoQueCabeDaFolha(
     const t = Math.max(0, Math.min(1, ((q.x - w.a.x) * dx + (q.y - w.a.y) * dy) / (dx * dx + dy * dy || 1)));
     return Math.hypot(q.x - (w.a.x + t * dx), q.y - (w.a.y + t * dy));
   };
+  // O CORPO da parede é o retângulo entre as pontas, sem tampa redonda (revisão de 04/12): o T que chega ao eixo
+  // pela outra face não passa da face de cá.
+  const dentroDoCorpo = (q: Point, w: ParedeDaAbertura) => {
+    const Lw = Math.hypot(w.b.x - w.a.x, w.b.y - w.a.y);
+    if (Lw < 1) return false;
+    const wx = (w.b.x - w.a.x) / Lw;
+    const wy = (w.b.y - w.a.y) / Lw;
+    const t = (q.x - w.a.x) * wx + (q.y - w.a.y) * wy;
+    return t >= 0 && t <= Lw && Math.abs(-(q.x - w.a.x) * wy + (q.y - w.a.y) * wx) < w.thicknessMm / 2;
+  };
   // A parede que CONTINUA na mesma reta (o vão fechado entre duas pontas é uma parede só do tamanho dele): a
   // folha corre nela como na própria.
   const naReta = (w: ParedeDaAbertura) => {
@@ -446,7 +456,7 @@ export function ladoQueCabeDaFolha(
       // Ao longo de parede: a própria ou a que continua na reta.
       if ((t < -5 || t > L + 5) && !continuacoes.some((w) => distSeg(eixo, w) < w.thicknessMm / 2)) return false;
       const q = { x: eixo.x - uy * n, y: eixo.y + ux * n } as Point;
-      if (obstaculos.some((w) => distSeg(q, w) < w.thicknessMm / 2)) return false;
+      if (obstaculos.some((w) => dentroDoCorpo(q, w))) return false;
     }
     return true;
   };

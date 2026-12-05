@@ -123,6 +123,26 @@ rótulos da tela são a ordem dos comandos da importação.
     de 5 cm no mesmo lugar; +2 vãos livres (1100 e 671).
   - Contador `resumo.pontasSoltas` segue acumulado (as passadas extras só descontam o que fecham).
 
+## Revisão final (revisor novo, 04/12/2026)
+
+Corrigidos (cada um com teste que falhou antes):
+- **Contador de pontas soltas mentia** ("todas encostam" no v3 com 19 soltas): agora é contado no resultado final,
+  com a regra da bolinha do editor (ponta que não toca o eixo de outra parede, 5 mm) — `dxfLadoAbertoDoRecuo`.
+- **Pilar rente à face sumia como bloco de canto** (250 × 250; 200 × 300): o bloco agora exige evidência — o
+  símbolo de uma esquadria perpendicular terminando nele, ou a peça lida também deitada (os montantes da
+  empresa). As 5 plantas saem idênticas — `dxfLadoAbertoDoRecuo`, `dxfPlantasReais` (empresa sem parede de 275).
+- **T grosso pela outra face trocava a folha de lado**: a parede-obstáculo é o retângulo entre as pontas, sem tampa
+  redonda — `blueprintLadoDaFolha`.
+
+Menores deixados para depois:
+- O vão livre na face também dispara com a parede colinear de outra espessura (sondado: 850 mm), e o contador
+  daquele ramo descontava 1 (agora irrelevante: o contador é recontado no fim).
+- `comandosComLadoDaFolha` passa a abertura crua como `de` (o modelo já normaliza `hingeAtStart`/`swingReversed`
+  ao carregar — sem efeito hoje).
+- "Aplicar tipo de esquadria" no editor não passa pelo lado da folha.
+- O JSDoc de `acabarJuncoes` ficou separado da função por `cortarLadosAbertos`.
+- Destaque da sugestão de vão pode apontar para a vizinha depois de fechar uma (anterior a esta frente).
+
 ## Verificação
 
 - `npx vitest run dxf Dxf PainelImportarDxf` (inclui `dxfPlantasReais`, só nesta máquina) + testes do editor tocados.

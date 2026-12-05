@@ -31,6 +31,13 @@ describe('ladoQueCabeDaFolha', () => {
     expect(ladoQueCabeDaFolha(W, vao(1500), [], nasDuas)).toEqual({ hingeAtStart: true, swingReversed: true });
   });
 
+  it('T grosso chegando ao eixo pela OUTRA face não atrapalha a folha de face (revisão: parede não é cápsula)', () => {
+    // 200 mm chegando até o eixo da de 150 pela face de baixo: a ponta arredondada passaria da face de cima.
+    const t = parede(1000, -2000, 1000, 0, 200);
+    expect(ladoQueCabeDaFolha(W, vao(1600), [], [t])).toEqual({ hingeAtStart: true, swingReversed: false });
+    expect(ladoQueCabeDaFolha(W, vao(1600, true, true), [], [t])).toEqual({ hingeAtStart: false, swingReversed: true });
+  });
+
   it('parede encostada na OUTRA face não atrapalha a folha de face', () => {
     expect(ladoQueCabeDaFolha(W, vao(1500), [], [parede(1000, -75, 1000, -2000)])).toEqual({ hingeAtStart: true, swingReversed: false });
   });

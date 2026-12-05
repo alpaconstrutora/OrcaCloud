@@ -21,7 +21,7 @@ import {
 } from './blueprintVetor';
 import { emendarColineares, type AberturaLida } from './emendaDeParedes';
 import { encostarNasFaces } from './ifcEncostarParedes';
-import type { ModeloDeCorrer } from './blueprintKernel';
+import { DEFAULT_TOLERANCE_MM, type ModeloDeCorrer } from './blueprintKernel';
 import { ladoQueCabeDaFolha } from './blueprintFolhas';
 
 /** Espessura plausível de parede, em milímetros. Fora disto não é parede. */
@@ -728,10 +728,10 @@ const TOCO_CURTO_MM = 400;
  * BLOCO DE CANTO (04/12/2026): o quadrado da quina pareia com a linha do peitoril de uma janela e vira uma
  * "parede" curta de espessura estranha (200 × 246, 200 × 295 no tipo v3) — mais grossa que a parede comprida
  * que ela continua, com uma face em comum, encostada ou por cima dela, e numa espessura que nenhuma parede de
- * mais de 1 m tem. Não é parede: o canto é das reais. (Sem as duas travas, batentes e trechos de 14 cm saíam
+ * mais de 1 m tem — e com o símbolo de uma esquadria perpendicular chegando nele. Não é parede: o canto é das reais. (Sem as duas travas, batentes e trechos de 14 cm saíam
  * junto e as janelas vizinhas esticavam — medido nas plantas tipo.)
  */
-function semBlocosDeCanto<T extends ParedeDoDxf>(paredes: readonly T[]): T[] {
+function semBlocosDeCanto<T extends ParedeDoDxf>(paredes: readonly T[], esquadrias: readonly { a: Ponto; b: Ponto }[]): T[] {
   // As espessuras de verdade da planta: as das paredes de mais de 1 m. O bloco tem uma que não existe nelas.
   const reais = paredes.filter((p) => Math.hypot(p.b.x - p.a.x, p.b.y - p.a.y) > 1000).map((p) => p.espessuraMm);
   const bloco = (p: T) => {
@@ -744,6 +744,25 @@ function semBlocosDeCanto<T extends ParedeDoDxf>(paredes: readonly T[]): T[] {
     if (reais.some((e) => Math.abs(e - p.espessuraMm) <= 10)) return false;
     const ux = (p.b.x - p.a.x) / L;
     const uy = (p.b.y - p.a.y) / L;
+    // A EVIDÊNCIA da quina (revisão de 04/12): o símbolo de uma esquadria PERPENDICULAR chega nela — a janela da
+    // parede que desce ou sobe termina dentro do quadrado. Sem isso a peça rente à face é pilar e fica (250 × 250
+    // na ponta de uma parede de 15 cm). O pilar no batente de uma janela na mesma reta tem traço PARALELO.
+    const dentro = (x: Ponto) => {
+      const t = (x.x - p.a.x) * ux + (x.y - p.a.y) * uy;
+      return t >= -5 && t <= L + 5 && Math.abs((x.x - p.a.x) * -uy + (x.y - p.a.y) * ux) <= p.espessuraMm / 2 + 5;
+    };
+    const temQuina = esquadrias.some((s) => {
+      const Ls = Math.hypot(s.b.x - s.a.x, s.b.y - s.a.y);
+      return Ls >= 1 && Math.abs(((s.b.x - s.a.x) * ux + (s.b.y - s.a.y) * uy) / Ls) <= 0.1 && (dentro(s.a) || dentro(s.b));
+    });
+    // Ou a peça lida também DEITADA: uma perpendicular inteira dentro dela (os montantes 75 × 275 da empresa,
+    // emendados numa "parede de 275" com vão de 2,4 m por cima da de 5 cm).
+    const lidaDosDoisJeitos = () =>
+      paredes.some((w) => {
+        const Lw = Math.hypot(w.b.x - w.a.x, w.b.y - w.a.y);
+        return w !== p && Lw >= 1 && Math.abs(((w.b.x - w.a.x) * ux + (w.b.y - w.a.y) * uy) / Lw) <= 0.1 && dentro(w.a) && dentro(w.b);
+      });
+    if (!temQuina && !lidaDosDoisJeitos()) return false;
     return paredes.some((q) => {
       // O quadrado da quina é MAIS GROSSO que a parede que ele continua (cobre as duas).
       if (q === p || p.espessuraMm - q.espessuraMm < 20) return false;
@@ -1046,7 +1065,7 @@ export function aberturasDoDxf(
     return { kind: 'window', offsetMm: 0, widthMm: 0, heightMm: Math.max(1, Math.min(hip.janelaAlturaMm, alturaDaParedeMm - sill)), sillMm: sill };
   };
 
-  const comAberturas: ParedeComAberturas[] = descartarFaixasColadas(semBlocosDeCanto(desvirarTocos(paredes))).map((p) => ({ ...p, aberturas: [] }));
+  const comAberturas: ParedeComAberturas[] = descartarFaixasColadas(semBlocosDeCanto(desvirarTocos(paredes), tracos.filter(papelDoTraco))).map((p) => ({ ...p, aberturas: [] }));
 
   const emendadas = emendarColineares(comAberturas, {
     vaoMinMm: hip.vaoMinMm,
@@ -1720,10 +1739,27 @@ export function aberturasDoDxf(
     acabadas = acabarJuncoes(acabadas, r);
     resumo.encostadas += r.encostadas;
     resumo.cantosFechados += r.cantosFechados;
-    // O contador do resumo é o acumulado das etapas (ver `vaosNoCanto`): desconta só o que esta passada resolveu.
-    resumo.pontasSoltas = Math.max(0, resumo.pontasSoltas - r.encostadas - 2 * r.cantosFechados);
   }
-  return { paredes: ladoDasFolhasDeCorrer(aplicarLarguraDoNome(colunetesNasPontas(portasEntreParedes(acabadas, arcos, alturaPorta, resumo), resumo), resumo)), resumo };
+  const finais = ladoDasFolhasDeCorrer(aplicarLarguraDoNome(colunetesNasPontas(portasEntreParedes(acabadas, arcos, alturaPorta, resumo), resumo), resumo));
+  // As PONTAS SOLTAS que o painel anuncia são contadas no resultado final (revisão de 04/12/2026): cortar o lado
+  // aberto cria pontas e as passadas seguintes fecham cantos, e o acumulado das etapas descontava o que nunca
+  // tinha somado ("todas encostam" no tipo v3, com 19 soltas). Mesma regra da bolinha do editor: ponta que não
+  // toca o eixo de outra parede.
+  resumo.pontasSoltas = contarPontasSoltas(finais);
+  return { paredes: finais, resumo };
+}
+
+/** Pontas que não tocam (a `DEFAULT_TOLERANCE_MM`) o eixo de nenhuma outra parede — a bolinha âmbar do editor. */
+function contarPontasSoltas(paredes: readonly { a: Ponto; b: Ponto }[]): number {
+  const toca = (q: Ponto, i: number) =>
+    paredes.some((o, j) => {
+      if (j === i) return false;
+      const dx = o.b.x - o.a.x;
+      const dy = o.b.y - o.a.y;
+      const t = Math.max(0, Math.min(1, ((q.x - o.a.x) * dx + (q.y - o.a.y) * dy) / (dx * dx + dy * dy || 1)));
+      return Math.hypot(q.x - o.a.x - t * dx, q.y - o.a.y - t * dy) <= DEFAULT_TOLERANCE_MM;
+    });
+  return paredes.reduce((n, p, i) => n + (toca(p.a, i) ? 0 : 1) + (toca(p.b, i) ? 0 : 1), 0);
 }
 
 // ── COLUNETE NA PONTA DA PORTA (02/12/2026) ──────────────────────────────────

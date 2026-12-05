@@ -13,8 +13,13 @@ const pd = (ax: number, ay: number, bx: number, by: number, e: number): ParedeDo
 });
 const sg = (x1: number, y1: number, x2: number, y2: number, camada: string, bloco?: string) => ({ camada, a: { x: x1, y: y1 }, b: { x: x2, y: y2 }, ...(bloco ? { bloco } : {}) });
 type Arco = { camada: string; centro: { x: number; y: number }; raio: number; anguloInicial: number; anguloFinal: number };
-const importar = (paredes: ParedeDoDxf[], segmentos: ReturnType<typeof sg>[], arcos: Arco[]) =>
-  aberturasDoDxf(paredes, { segmentos, arcos }, 1, ['Parede 15cm', 'Parede 20cm'], 2800, undefined, { janela: ['JANELAS'], porta: ['PORTAS'] }).paredes;
+/** O resumo da última importação (o contador de pontas soltas do painel). */
+let ultimoResumo: ReturnType<typeof aberturasDoDxf>['resumo'] | null = null;
+const importar = (paredes: ParedeDoDxf[], segmentos: ReturnType<typeof sg>[], arcos: Arco[]) => {
+  const r = aberturasDoDxf(paredes, { segmentos, arcos }, 1, ['Parede 15cm', 'Parede 20cm'], 2800, undefined, { janela: ['JANELAS'], porta: ['PORTAS'] });
+  ultimoResumo = r.resumo;
+  return r.paredes;
+};
 
 /** O trecho do eixo y=`y` coberto por paredes horizontais entre x0 e x1. */
 const cobertoEntre = (ps: ReturnType<typeof importar>, y: number, x0: number, x1: number) =>
@@ -59,6 +64,21 @@ describe('lado aberto de um recuo: nem vão, nem parede', () => {
       }
     });
 
+    it(`${nome}: o painel conta as 4 pontas soltas de verdade (as bordas do recorte) — revisão de 04/12`, () => {
+      // Cortar o lado aberto cria pontas e as passadas seguintes fecham cantos: o contador acumulado
+      // descontava o que nunca tinha somado e o painel dizia "todas encostam".
+      const ps = gerar();
+      const naPonta = (q: { x: number; y: number }, i: number) => ps.some((o, j) => {
+        if (j === i) return false;
+        const dx = o.b.x - o.a.x, dy = o.b.y - o.a.y;
+        const t = Math.max(0, Math.min(1, ((q.x - o.a.x) * dx + (q.y - o.a.y) * dy) / (dx * dx + dy * dy || 1)));
+        return Math.hypot(q.x - o.a.x - t * dx, q.y - o.a.y - t * dy) <= 5;
+      });
+      const soltas = ps.flatMap((p, i) => [p.a, p.b].filter((q) => !naPonta(q, i)));
+      expect(soltas.length).toBe(4);
+      expect(ultimoResumo!.pontasSoltas).toBe(4);
+    });
+
     it(`${nome}: as duas quinas fecham em L (a ponta da janela encontra a ponta da horizontal)`, () => {
       const ps = gerar();
       const pontas = ps.flatMap((p) => [p.a, p.b]);
@@ -70,4 +90,15 @@ describe('lado aberto de um recuo: nem vão, nem parede', () => {
       }
     });
   }
+});
+
+describe('pilar rente à face não é bloco de canto (revisão de 04/12)', () => {
+  // Sem símbolo de janela chegando: nada diz que é o quadrado da quina — é pilar, e fica.
+  it.each([
+    ['250 × 250', pd(3000, -50, 3250, -50, 250), 250],
+    ['200 ao longo × 300', pd(3000, -75, 3200, -75, 300), 300],
+  ] as const)('pilar %s na ponta da parede de 15 cm fica', (_n, pilar, e) => {
+    const ps = importar([pd(0, 0, 3000, 0, 150), pilar], [], []);
+    expect(ps.map((p) => p.espessuraMm)).toContain(e);
+  });
 });

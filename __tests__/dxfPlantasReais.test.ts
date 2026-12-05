@@ -216,6 +216,12 @@ describe.skipIf(!existsSync(EMPRESA))('planta real · projeto antigo da empresa 
     expect(r.vaos).toBeGreaterThanOrEqual(70);
     expect(r.vaos).toBeLessThanOrEqual(90);
   });
+
+  // 04/12/2026: os dois montantes 75 × 275 do canteiro, lidos também deitados, não viram "parede de 275" emendada
+  // por cima da de 5 cm (o vão de 2,4 m fica na de 5 cm).
+  it('nenhuma parede de 275 (montantes do canteiro)', () => {
+    expect(g!.paredes.filter((p) => p.espessuraMm === 275)).toEqual([]);
+  });
 });
 
 describe.skipIf(!existsSync(TIPO_V2))('planta real · tipo v2 (camada "PORTA DE CORRER" criada pelo usuário, item 18)', () => {

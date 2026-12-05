@@ -86,6 +86,9 @@ Desenho aprovado ("sim", 05/12/2026): não é uma opção de escolha — é regr
   → verdes.
 - [ ] **Passo 5 — commit.**
 
+> **Na execução:** `__tests__/blueprintExport.test.ts` prendia a área de EIXO na prancha ('12,00 m²') — passou a
+> esperar a útil ('10,97 m²'). O pacote da planta-api não usa prancha, DXF nem unidades: não precisa republicar.
+
 ### Fechamento
 
 - [ ] `tsc` do projeto, PR, CI todo verde, merge com a guarda, produção conferida.

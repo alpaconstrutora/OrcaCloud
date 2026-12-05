@@ -172,4 +172,7 @@ menu, círculo da tarefa, ações da Central, "Mais ações" do `InlineActionTra
 - [x] Roteiro de medição: `<th>` de ordenação e área de `::before` contam
 - [x] Botões à mão: os dois desenhos em lote + 11 avulsos — `__tests__/alvoNoDedo.test.ts`
 - [x] Medição final na frente (`tablet-sobras2`): 0 alvos < 32 px em 41 das 42 telas; o último ("Atualizar dados" do Planejamento, espremido a 31 px na barra em 1024) levou `shrink-0`
-- [ ] Publicada
+- [x] Publicada (#954, `211ef17`, 05/12/2026 — produção conferida)
+- [x] `StandardTable` conferido no navegador (05/12, página isolada com tabela larga rolada, com e
+  sem caixa de seleção): linha selecionada, vencida, sob o mouse e com foco de teclado pintam a
+  célula presa; o contorno azul do foco corre contínuo por ela; o que rola não vaza por baixo

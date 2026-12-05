@@ -361,8 +361,8 @@ import { nucleosDoNivel } from '../../utils/blueprintNucleoVertical';
 import PainelEsquadria from './PainelEsquadria';
 import PainelFolhas from './PainelFolhas';
 import { camposDoModeloDeCorrer, comandosComLadoDaFolha, comandosDoModeloDeCorrer, ladoDaFolhaNoModelo } from '../../utils/blueprintFolhas';
-import { rotuloDaSugestaoDeVao, vaosEntrePontas, type PontaSolta, type Vao } from '../../utils/blueprintVaosEntrePontas';
-import { comandosParaAplicarTipo } from '../../utils/blueprintAplicarTipoDeEsquadria';
+import { chaveDoVao, rotuloDaSugestaoDeVao, vaosEntrePontas, type PontaSolta, type Vao } from '../../utils/blueprintVaosEntrePontas';
+import { comandosParaAplicarTipoNoModelo } from '../../utils/blueprintAplicarTipoDeEsquadria';
 import PainelCameraSelecionada from './PainelCameraSelecionada';
 import { cameraNoMundo3d, topicoDaCamera } from '../../utils/blueprintCamera';
 import PainelBibliotecaComponentes from './PainelBibliotecaComponentes';
@@ -617,8 +617,10 @@ import { blueprintWebhookService, type EntregaDeWebhook, type Webhook as Webhook
 import { blueprintApiTokenService, urlBaseDaApi, type TokenDaApi } from '../../services/blueprintApiTokenService';
 import type { UsoDeMaterial } from '../../utils/blueprintMateriais';
 import { empreendimentoService } from '../../services/empreendimentoService';
-import { espelhoDeVendasService, type ContornoGravado } from '../../services/espelhoDeVendasService';
+import { espelhoDeVendasService, type ContornoGravado, type EntornoGravado } from '../../services/espelhoDeVendasService';
 import { contornosDasTorres, mesmoContorno } from '../../utils/espelhoContornoDaTorre';
+import { entornoParaGravar, mesmoEntorno } from '../../utils/espelhoEntorno';
+import type { EntornoNoEspelho } from './PainelInsolacao';
 import TelaCasaAutomatica, { type UnidadeParaOPrograma } from './TelaCasaAutomatica';
 import TelaPredioAutomatico from './TelaPredioAutomatico';
 import TelaRelatorioDoLote from './TelaRelatorioDoLote';
@@ -2503,8 +2505,11 @@ export default function BlueprintEditor({ study, branchId, onBack, onTrocarRamo,
    * medida — e a medida se repete: numa planta real havia quatro vãos de
    * 0,98 m. O número no desenho resolve o caso parado; acender resolve o caso
    * em movimento, que é o de quem está revisando a lista de cima a baixo.
+   *
+   * Guarda QUAL vão (as duas pontas), não o número da linha (05/12/2026): fechar o vão em destaque desmonta a
+   * linha sem `onMouseLeave`, e o número acendia a sugestão que passava a ocupar o lugar dela.
    */
-  const [vaoEmDestaque, setVaoEmDestaque] = useState<number | null>(null);
+  const [vaoEmDestaque, setVaoEmDestaque] = useState<string | null>(null);
   /**
    * Só vale para porta de correr: QUAL dos três modelos (03/12/2026, kernel 0.110.0) — de correr (duas
    * folhas no vão), de deslizar (a folha corre sobre a face) ou embutida (a folha entra num bolso).
@@ -6687,7 +6692,8 @@ export default function BlueprintEditor({ study, branchId, onBack, onTrocarRamo,
    * 90×210 quando o tipo diz 80×210 produziria uma P1 que não é P1.
    */
   function aplicarTipoDeEsquadria(abertura: Opening, tipo: TipoDeEsquadria) {
-    editor.runBatch(comandosParaAplicarTipo(abertura.id, tipo));
+    // E a folha recolhida da de deslizar/embutida vai para o lado que cabe, no mesmo lote (05/12/2026).
+    editor.runBatch(comandosParaAplicarTipoNoModelo(editor.model, abertura.id, tipo));
   }
 
   /**
@@ -6970,6 +6976,7 @@ export default function BlueprintEditor({ study, branchId, onBack, onTrocarRamo,
    * separar o importado do sugerido). Desligada: some o tracejado e a lista; as pontas soltas continuam.
    */
   const vaosSugeridos = useMemo(() => (sugerirVaos ? vaosCandidatos.vaos : []), [sugerirVaos, vaosCandidatos.vaos]);
+  const indiceEmDestaque = vaoEmDestaque === null ? -1 : vaosSugeridos.findIndex((v) => chaveDoVao(v) === vaoEmDestaque);
 
   /**
    * O beco sem saída, nomeado: pontas soltas contra um segmento PARALELO.
@@ -9742,6 +9749,61 @@ export default function BlueprintEditor({ study, branchId, onBack, onTrocarRamo,
       onRecarregar: () => setRecargaDoDecorado((n) => n + 1),
     };
   }, [empreendimentoDoDecorado, decoradoNoBanco, study.id]);
+  /**
+   * O SOL E OS VIZINHOS NO ESPELHO DE VENDAS 3D (E4, 04/12/2026 — docs/planos/2026-12-02-espelho-publico-do-comprador.md).
+   * Como o contorno (F1b): os portais não abrem o estudo, então a gaveta de Insolação ENVIA ao Empreendimento ligado
+   * (o mesmo encadeamento do decorado) a latitude, o norte e os vizinhos já em prismas — os mesmos do sol da massa.
+   * Sem norte ou sem latitude de verdade não envia: a suposição da Planta não vale para quem compra.
+   */
+  const entornoParaOEspelho = useMemo(
+    () => (latitudeDoEstudo != null && norteDoDesenho != null ? entornoParaGravar({ latitude: latitudeDoEstudo, norteDeg: norteDoDesenho, prismas: solDaMassa.entorno ?? [] }) : null),
+    [latitudeDoEstudo, norteDoDesenho, solDaMassa.entorno],
+  );
+  const [entornoNoBanco, setEntornoNoBanco] = useState<{ empreendimentoId: string; gravado: EntornoGravado | null } | null>(null);
+  const empreendimentoDoEntornoId = tarefaAberta === 'insolacao' ? empreendimentoDoDecorado?.id ?? null : null;
+  useEffect(() => {
+    if (!empreendimentoDoEntornoId) return;
+    let vivo = true;
+    espelhoDeVendasService
+      .entornosGravados([empreendimentoDoEntornoId])
+      .then((m) => vivo && setEntornoNoBanco({ empreendimentoId: empreendimentoDoEntornoId, gravado: m.get(empreendimentoDoEntornoId) ?? null }))
+      .catch((e) => {
+        console.warn('[planta] entorno do Espelho de Vendas 3D indisponível:', e);
+        if (vivo) setEntornoNoBanco({ empreendimentoId: empreendimentoDoEntornoId, gravado: null });
+      });
+    return () => {
+      vivo = false;
+    };
+  }, [empreendimentoDoEntornoId]);
+  const entornoNoEspelho = useMemo<EntornoNoEspelho>(() => {
+    const e = empreendimentoDoDecorado;
+    const lido = e && entornoNoBanco?.empreendimentoId === e.id ? entornoNoBanco : null;
+    const motivo = !e
+      ? 'Ligue o estudo a um Empreendimento (Estudo de massa) para enviar o entorno.'
+      : norteDoDesenho == null
+        ? 'Defina o norte do desenho (georreferência do estudo): sem ele o sol do espelho sairia do lado errado.'
+        : latitudeDoEstudo == null
+          ? 'Georreferencie o estudo: a latitude suposta serve à Planta, não a quem compra.'
+          : entornoDoEstudo.carregando || !lido
+            ? 'Carregando…'
+            : null;
+    return {
+      empreendimento: e?.name ?? null,
+      motivo,
+      situacao: !lido ? 'CARREGANDO' : !lido.gravado ? 'NUNCA' : mesmoEntorno(lido.gravado.entorno, entornoParaOEspelho) ? 'EM_DIA' : 'MUDOU',
+      enviadoEm: lido?.gravado?.atualizadoEm ?? null,
+      vizinhos: entornoParaOEspelho?.vizinhos.length ?? 0,
+      onEnviar: async () => {
+        if (!e || !entornoParaOEspelho) throw new Error('Nada a enviar.');
+        await espelhoDeVendasService.gravarEntorno(e.id, entornoParaOEspelho);
+        // Relê do banco: "enviado" é o que ficou gravado, não o que eu mandei.
+        const m = await espelhoDeVendasService.entornosGravados([e.id]);
+        setEntornoNoBanco({ empreendimentoId: e.id, gravado: m.get(e.id) ?? null });
+        const n = entornoParaOEspelho.vizinhos.length;
+        return `Entorno enviado ao "${e.name}": o sol do lugar${n > 0 ? ` e ${n === 1 ? 'o vizinho' : `os ${n} vizinhos`}` : ''} no Espelho de Vendas 3D dos portais.`;
+      },
+    };
+  }, [empreendimentoDoDecorado, entornoNoBanco, norteDoDesenho, latitudeDoEstudo, entornoDoEstudo.carregando, entornoParaOEspelho]);
   /**
    * O PAVIMENTO `indice` (1 = o de baixo) do bloco, arrumado: as unidades, as fatias (a k é a unidade k) e a vaga de
    * cada uma. O 3D, a planta baixa e o arrasto usam o mesmo — o que se arrasta é o que se vê.
@@ -17851,7 +17913,7 @@ export default function BlueprintEditor({ study, branchId, onBack, onTrocarRamo,
                   // SELEÇÃO. Sem a segunda metade, clicar "Vão 3" selecionava as
                   // duas paredes e o vão entre elas — que é justamente o assunto da
                   // linha — continuava apagado no desenho.
-                  vaoEmDestaque={vaoEmDestaque ?? primeiroVaoDaSelecao}
+                  vaoEmDestaque={indiceEmDestaque >= 0 ? indiceEmDestaque : primeiroVaoDaSelecao}
                   pontasSoltas={vaosCandidatos.soltas}
                   pontaEmJuncao={pontaEmJuncao}
                   onEscolherPontaJuncao={(ponta) => {
@@ -18547,7 +18609,7 @@ export default function BlueprintEditor({ study, branchId, onBack, onTrocarRamo,
                   <ul className="mt-2 space-y-2">
                     {vaosSugeridos.map((v, i) => (
                       <li
-                        key={`${v.a.x},${v.a.y}-${v.b.x},${v.b.y}`}
+                        key={chaveDoVao(v)}
                         ref={(el) => {
                           if (el) linhasDeVao.current.set(i, el);
                           else linhasDeVao.current.delete(i);
@@ -18556,10 +18618,10 @@ export default function BlueprintEditor({ study, branchId, onBack, onTrocarRamo,
                         // linha. `onFocus`/`onBlur` junto porque a lista é
                         // percorrível por Tab — quem navega por teclado precisa
                         // do mesmo retorno que quem usa mouse.
-                        onMouseEnter={() => setVaoEmDestaque(i)}
-                        onMouseLeave={() => setVaoEmDestaque((atual) => (atual === i ? null : atual))}
-                        onFocus={() => setVaoEmDestaque(i)}
-                        onBlur={() => setVaoEmDestaque((atual) => (atual === i ? null : atual))}
+                        onMouseEnter={() => setVaoEmDestaque(chaveDoVao(v))}
+                        onMouseLeave={() => setVaoEmDestaque((atual) => (atual === chaveDoVao(v) ? null : atual))}
+                        onFocus={() => setVaoEmDestaque(chaveDoVao(v))}
+                        onBlur={() => setVaoEmDestaque((atual) => (atual === chaveDoVao(v) ? null : atual))}
                         // Três estados, e a ordem importa: o SELECIONADO é o mais
                         // forte porque persiste depois que o cursor sai da linha
                         // — é ele que responde "qual vão é este que acabei de
@@ -18567,7 +18629,7 @@ export default function BlueprintEditor({ study, branchId, onBack, onTrocarRamo,
                         className={`rounded-md border p-2 transition-colors ${
                           vaosDaSelecao.has(i)
                             ? 'border-amber-600 bg-amber-100 ring-1 ring-amber-500'
-                            : vaoEmDestaque === i
+                            : indiceEmDestaque === i
                               ? 'border-amber-500 bg-amber-50'
                               : 'border-amber-300 bg-white'
                         }`}
@@ -19349,6 +19411,7 @@ export default function BlueprintEditor({ study, branchId, onBack, onTrocarRamo,
               }}
               latitudeDoEstudo={latitudeDoEstudo}
               norteGraus={norteDoDesenho}
+              espelho={entornoNoEspelho}
               analise={insolacaoDoNivel}
               insolacaoMinimaH={zona.insolacaoMinimaH}
               temLote={temTerreno}

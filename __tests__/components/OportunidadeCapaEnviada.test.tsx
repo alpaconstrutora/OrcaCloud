@@ -17,7 +17,9 @@ vi.mock('../../services/investorPortalService', async (orig) => ({
     investorPortalService: { lidoDoEstudo: svc.lidoDoEstudo, enviarCapa: svc.enviarCapa, apagarCapaEnviada: svc.apagarCapaEnviada },
 }));
 vi.mock('../../services/storageService', () => ({ storageService: {} }));
-vi.mock('../../services/empreendimentoService', () => ({ empreendimentoService: { listCommonAreas: () => Promise.resolve([]) } }));
+vi.mock('../../services/empreendimentoService', () => ({ empreendimentoService: {
+    listCommonAreas: () => Promise.resolve([]), listTowers: () => Promise.resolve([]), listAllUnitsForEmpreendimento: () => Promise.resolve([]),
+} }));
 vi.mock('../../services/speService', () => ({ speService: { list: () => Promise.resolve([]) } }));
 vi.mock('../../lib/supabase', () => ({ supabase: { from: vi.fn(), rpc: vi.fn() } }));
 
@@ -140,6 +142,15 @@ describe('capa com várias mídias em Editar Oportunidade', () => {
         expect(landing.outra).toBe(1);
         expect(landing.vistas.map((v: { id: string }) => v.id)).toEqual(['v2', 'v1']);
         expect(landing.vistas[1]).toMatchObject({ nome: 'Aérea', imagem_url: 'https://x/aerea.jpg', pontos: [{ area_id: 'p', x: 0.2, y: 0.3 }] });
+    });
+
+    it('E3: salvar sem mexer mantém a fachada gravada na vista', async () => {
+        const user = userEvent.setup();
+        const fachada = { id: 'f1', tower_id: 't1', cantos: [{ x: 0.1, y: 0.1 }, { x: 0.9, y: 0.1 }, { x: 0.9, y: 0.9 }, { x: 0.1, y: 0.9 }], andar_de: 1, andar_ate: 2, colunas: 2, celulas: [['a', null], ['b', 'c']] };
+        const onSave = abrir({ landing: { vistas: [{ id: 'v1', nome: 'Fachada', imagem_url: 'https://x/f.jpg', pontos: [], fachadas: [fachada] }] } });
+        await screen.findByRole('button', { name: 'Adicionar vista' });
+        await user.click(salvar());
+        expect(onSave.mock.calls[0][0].landing.vistas[0].fachadas).toEqual([fachada]);
     });
 
     it('E2: vista sem imagem não deixa salvar e diz por quê; sem vistas, landing sem a chave', async () => {

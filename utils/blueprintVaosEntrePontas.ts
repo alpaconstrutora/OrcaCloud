@@ -145,3 +145,8 @@ export function vaosEntrePontas(soltas: readonly PontaSolta[], paredes: readonly
 export function rotuloDaSugestaoDeVao(i: number, mm: number): string {
   return `Sugestão ${i + 1} · ${(mm / 1000).toFixed(2).replace('.', ',')} m`;
 }
+
+/** Identidade da sugestão (as duas pontas): a chave da linha na lista e o vão em destaque (05/12/2026). */
+export function chaveDoVao(v: Pick<Vao, 'a' | 'b'>): string {
+  return `${v.a.x},${v.a.y}-${v.b.x},${v.b.y}`;
+}

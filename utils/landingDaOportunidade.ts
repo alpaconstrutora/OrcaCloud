@@ -6,6 +6,7 @@
  * (supabase/migrations/aplicar_20271204200000_landing_da_oportunidade.sql); aqui só endereço, textos e travas.
  */
 import { linkWhatsApp, numeroDoWhatsApp } from './linkWhatsApp';
+import { fachadaDaLanding, motivoDaFachada, type FachadaDaVista } from './landingFachada';
 
 /** Textos da landing que o gestor escreve na oportunidade (`investor_opportunities.landing`). */
 export interface LandingDaOportunidadeConfig {
@@ -29,6 +30,8 @@ export interface VistaDaLanding {
     imagem_url: string;
     video_url?: string | null;
     pontos: PontoDeLazer[];
+    /** E3: as fachadas marcadas sobre esta vista (unidades acesas). */
+    fachadas: FachadaDaVista[];
 }
 
 /**
@@ -75,6 +78,7 @@ export function vistasDaLanding(op: { landing?: unknown }): VistaDaLanding[] {
             imagem_url,
             video_url: texto(bruto.video_url) || null,
             pontos: (Array.isArray(bruto.pontos) ? bruto.pontos : []).map(pontoDaLanding).filter((p): p is PontoDeLazer => p != null),
+            fachadas: (Array.isArray(bruto.fachadas) ? bruto.fachadas : []).map(fachadaDaLanding).filter((f): f is FachadaDaVista => f != null),
         });
     }
     return vistas;
@@ -92,7 +96,12 @@ export function pontosComArea(vista: VistaDaLanding, areas: readonly AreaDeLazer
 export function motivoDasVistas(vistas: readonly VistaDaLanding[]): string | null {
     for (const [i, v] of vistas.entries()) {
         if (!texto(v.imagem_url)) return `Escolha a imagem da vista ${i + 1}.`;
-        if (v.pontos.some(p => !texto(p.area_id))) return `Escolha a área de lazer de cada ponto da vista "${texto(v.nome) || `Vista ${i + 1}`}".`;
+        const nome = texto(v.nome) || `Vista ${i + 1}`;
+        if (v.pontos.some(p => !texto(p.area_id))) return `Escolha a área de lazer de cada ponto da vista "${nome}".`;
+        for (const [k, f] of (v.fachadas ?? []).entries()) {
+            const motivo = motivoDaFachada(f, k + 1, nome);
+            if (motivo) return motivo;
+        }
     }
     return null;
 }
@@ -145,4 +154,30 @@ export function origemDoInteresse(i: { landing_link_id?: string | null; link_da_
 /** A conversa com o contato da captação; sem número cadastrado, não há para onde mandar (null). */
 export function linkDoWhatsappDaLanding(contato: string | null | undefined, texto: string): string | null {
     return numeroDoWhatsApp(contato) ? linkWhatsApp(contato, texto) : null;
+}
+
+// ── E4: aberturas do link (docs/planos/2026-12-05-oportunidade-landing-e4-plano.md) ─────────────────────────────
+
+/** Contagem e última abertura a partir do embed do PostgREST (`aberturas:…(count)`, `ultimas:…(aberto_em)` limit 1). */
+export function aberturasDaLinha(row: { aberturas?: unknown; ultimas?: unknown }): { aberturas: number; ultima_abertura: string | null } {
+    const contagem = Array.isArray(row.aberturas) ? (row.aberturas[0] as { count?: unknown } | undefined)?.count : undefined;
+    const ultima = Array.isArray(row.ultimas) ? (row.ultimas[0] as { aberto_em?: unknown } | undefined)?.aberto_em : undefined;
+    return {
+        aberturas: typeof contagem === 'number' && Number.isFinite(contagem) ? contagem : 0,
+        ultima_abertura: typeof ultima === 'string' ? ultima : null,
+    };
+}
+
+/**
+ * As aberturas em duas linhas: "Ainda não abriu" | "1 vez" | "36 vezes" e, embaixo, "última 05/12 11:46" (hora local; o ano
+ * só aparece quando não é o ano corrente — o link vive 90 dias e pode ser renovado).
+ */
+export function partesDasAberturas(aberturas: number, ultima: string | null, agora: Date = new Date()): { vezes: string; ultima: string | null } {
+    if (!(aberturas > 0)) return { vezes: 'Ainda não abriu', ultima: null };
+    const vezes = aberturas === 1 ? '1 vez' : `${aberturas} vezes`;
+    if (!ultima) return { vezes, ultima: null };
+    const d = new Date(ultima);
+    const data = d.toLocaleDateString('pt-BR', d.getFullYear() === agora.getFullYear() ? { day: '2-digit', month: '2-digit' } : undefined);
+    const hora = d.toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' });
+    return { vezes, ultima: `última ${data} ${hora}` };
 }

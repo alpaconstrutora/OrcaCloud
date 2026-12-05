@@ -1,7 +1,10 @@
 import React from 'react';
 import { X } from 'lucide-react';
 import { pontosComArea, type AreaDeLazer, type VistaDaLanding } from '../../utils/landingDaOportunidade';
+import type { UnidadeDaFachada } from '../../utils/landingFachada';
 import { useMovimentoReduzido } from './useMovimentoReduzido';
+import FachadaNaVista, { celulasComUnidade } from './FachadaNaVista';
+import CartaoDaUnidade from './CartaoDaUnidade';
 
 const m2 = (v: number) => `${v.toLocaleString('pt-BR', { maximumFractionDigits: 2 })} m²`;
 
@@ -25,15 +28,20 @@ const CartaoDoLazer: React.FC<{ area: AreaDeLazer; onFechar: () => void }> = ({ 
  * aproximação é aplicada ao quadro com os pontos dentro. Trocar de vista funde a que sai sobre a que entra. Com
  * movimento reduzido: troca seca, sem aproximação, sem vídeo, ponto sem pulso. Imagem que não carrega tira a vista.
  */
-const LandingVistas: React.FC<{ vistas: VistaDaLanding[]; areas: AreaDeLazer[] }> = ({ vistas, areas }) => {
+const LandingVistas: React.FC<{ vistas: VistaDaLanding[]; areas: AreaDeLazer[]; unidades?: UnidadeDaFachada[] }> = ({ vistas, areas, unidades = [] }) => {
     const reduz = useMovimentoReduzido();
     const [falhas, setFalhas] = React.useState<ReadonlySet<string>>(() => new Set());
     const validas = vistas.filter(v => !falhas.has(v.id));
     const [ativaId, setAtivaId] = React.useState<string | null>(validas[0]?.id ?? null);
     const ativa = validas.find(v => v.id === ativaId) ?? validas[0] ?? null;
     const [saindo, setSaindo] = React.useState<VistaDaLanding | null>(null);
+    // Um cartão por vez: `lazer:<area_id>` ou `unidade:<unit_id>` (E3 — os ids das duas listas não colidem aqui).
     const [aberto, setAberto] = React.useState<string | null>(null);
-    const quemAbriu = React.useRef<HTMLButtonElement | null>(null);
+    const quemAbriu = React.useRef<{ focus: () => void } | null>(null);
+    const alternar = (chave: string, el: { focus: () => void }) => {
+        quemAbriu.current = el;
+        setAberto(a => (a === chave ? null : chave));
+    };
     // Os pontos foram marcados sobre a IMAGEM: vídeo com outra proporção (o object-cover recorta) desloca os pontos,
     // então ele não aparece e fica a imagem (revisão final da E2).
     const [videoFora, setVideoFora] = React.useState<ReadonlySet<string>>(() => new Set());
@@ -80,14 +88,16 @@ const LandingVistas: React.FC<{ vistas: VistaDaLanding[]; areas: AreaDeLazer[] }
         setAberto(null);
     };
     const pontos = pontosComArea(ativa, areas);
-    const areaAberta = pontos.find(p => p.area.id === aberto)?.area ?? null;
+    const areaAberta = pontos.find(p => `lazer:${p.area.id}` === aberto)?.area ?? null;
+    const unidadeAberta = unidades.find(u => `unidade:${u.id}` === aberto) ?? null;
+    const temFachada = celulasComUnidade(ativa.fachadas, unidades).length > 0;
     const variasVistas = validas.length > 1;
 
     return (
         <section aria-label="Vistas" className="mx-auto max-w-6xl px-6 py-24 sm:px-10 sm:py-32">
-            <div className={variasVistas ? 'grid gap-8 lg:grid-cols-[1fr_15rem] lg:items-start' : ''}>
+            <div className={variasVistas ? 'grid grid-cols-1 gap-8 lg:grid-cols-[minmax(0,1fr)_15rem] lg:items-start' : ''}>
                 {variasVistas && (
-                    <nav aria-labelledby="landing-escolha-a-vista" className="lg:order-2">
+                    <nav aria-labelledby="landing-escolha-a-vista" className="min-w-0 lg:order-2">
                         <h2 id="landing-escolha-a-vista" className="landing-serifa text-3xl sm:text-4xl">Escolha a vista</h2>
                         <div className="-mx-6 mt-6 flex gap-2 overflow-x-auto px-6 pb-2 lg:mx-0 lg:flex-col lg:gap-0 lg:overflow-visible lg:px-0">
                             {validas.map(v => {
@@ -105,8 +115,19 @@ const LandingVistas: React.FC<{ vistas: VistaDaLanding[]; areas: AreaDeLazer[] }
                     </nav>
                 )}
 
-                <div className="lg:order-1">
+                <div className="min-w-0 lg:order-1">
                     {!variasVistas && <h2 className="landing-serifa mb-8 text-3xl sm:text-4xl">{ativa.nome}</h2>}
+                    {temFachada && (
+                        <div className="mb-4 flex flex-wrap items-center gap-x-5 gap-y-2 text-sm text-[color:var(--landing-texto-2)]">
+                            <span className="landing-serifa italic text-[color:var(--landing-ouro)]">Situação de hoje</span>
+                            {(['disponivel', 'reservada', 'vendida'] as const).map(s => (
+                                <span key={s} className="inline-flex items-center gap-2">
+                                    <span aria-hidden="true" data-situacao={s} className="landing-legenda h-3 w-3" />
+                                    {s === 'disponivel' ? 'Disponível' : s === 'reservada' ? 'Reservada' : 'Vendida'}
+                                </span>
+                            ))}
+                        </div>
+                    )}
                     <div className="relative">
                         <div className="relative overflow-hidden">
                             <div key={ativa.id} data-testid="vista-ativa" className={`relative ${reduz ? '' : 'landing-vista-aproxima'}`}>
@@ -116,14 +137,17 @@ const LandingVistas: React.FC<{ vistas: VistaDaLanding[]; areas: AreaDeLazer[] }
                                     <video ref={videoRef} className="absolute inset-0 h-full w-full object-cover" src={ativa.video_url} poster={ativa.imagem_url}
                                         onLoadedMetadata={() => conferirVideo(ativa.id)} autoPlay muted loop playsInline aria-hidden="true" />
                                 )}
+                                <FachadaNaVista fachadas={ativa.fachadas} unidades={unidades} reduz={reduz}
+                                    aberta={aberto?.startsWith('unidade:') ? aberto.slice('unidade:'.length) : null}
+                                    onAbrir={(id, el) => alternar(`unidade:${id}`, el)} />
                                 {pontos.map(({ ponto, area }, i) => (
                                     <button key={`${area.id}-${i}`} type="button" data-ponto="" aria-label={area.nome}
-                                        aria-expanded={aberto === area.id}
-                                        onClick={e => { quemAbriu.current = e.currentTarget; setAberto(aberto === area.id ? null : area.id); }}
+                                        aria-expanded={aberto === `lazer:${area.id}`}
+                                        onClick={e => alternar(`lazer:${area.id}`, e.currentTarget)}
                                         style={{ left: `${ponto.x * 100}%`, top: `${ponto.y * 100}%` }}
                                         className="group absolute flex h-11 w-11 -translate-x-1/2 -translate-y-1/2 items-center justify-center">
                                         {!reduz && <span aria-hidden="true" className="landing-ponto-pulso absolute h-3.5 w-3.5 rounded-full bg-[color:var(--landing-ouro)]" />}
-                                        <span aria-hidden="true" className={`relative h-3.5 w-3.5 rounded-full border-2 border-[color:var(--landing-fundo)] transition-transform group-hover:scale-125 ${aberto === area.id ? 'scale-125 bg-[color:var(--landing-texto)]' : 'bg-[color:var(--landing-ouro)]'}`} />
+                                        <span aria-hidden="true" className={`relative h-3.5 w-3.5 rounded-full border-2 border-[color:var(--landing-fundo)] transition-transform group-hover:scale-125 ${aberto === `lazer:${area.id}` ? 'scale-125 bg-[color:var(--landing-texto)]' : 'bg-[color:var(--landing-ouro)]'}`} />
                                     </button>
                                 ))}
                             </div>
@@ -134,6 +158,7 @@ const LandingVistas: React.FC<{ vistas: VistaDaLanding[]; areas: AreaDeLazer[] }
                             )}
                         </div>
                         {areaAberta && <CartaoDoLazer area={areaAberta} onFechar={fechar} />}
+                        {unidadeAberta && <CartaoDaUnidade unidade={unidadeAberta} onFechar={fechar} />}
                     </div>
                 </div>
             </div>

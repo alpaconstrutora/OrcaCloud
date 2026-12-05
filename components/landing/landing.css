@@ -58,10 +58,37 @@
 }
 .landing .landing-ponto-pulso { animation: landing-ponto-pulso 2.4s cubic-bezier(0.16, 1, 0.3, 1) infinite; }
 
+/* E3 — a fachada: cada unidade é um polígono sobre o render, na situação de hoje. Disponível acende em dourado,
+   reservada fica só contornada (tracejado), vendida escurece; indisponível é só o contorno apagado, sem cartão.
+   As células acendem de baixo para cima quando a vista entra. */
+.landing .landing-celula { stroke-width: 1.25; transition: fill 0.3s ease, stroke-width 0.3s ease; outline: none; }
+.landing .landing-celula[role='button'] { cursor: pointer; }
+.landing .landing-celula[data-situacao='disponivel'] { fill: rgba(200, 169, 106, 0.32); stroke: var(--landing-ouro); }
+.landing .landing-celula[data-situacao='disponivel']:hover,
+.landing .landing-celula[data-situacao='disponivel'][aria-expanded='true'] { fill: rgba(200, 169, 106, 0.6); }
+.landing .landing-celula[data-situacao='reservada'] { fill: rgba(14, 13, 11, 0.18); stroke: var(--landing-ouro); stroke-dasharray: 4 3; }
+.landing .landing-celula[data-situacao='vendida'] { fill: rgba(14, 13, 11, 0.62); stroke: rgba(243, 238, 228, 0.35); }
+.landing .landing-celula[data-situacao='indisponivel'] { fill: none; stroke: rgba(243, 238, 228, 0.18); }
+.landing .landing-celula[role='button']:hover,
+.landing .landing-celula[aria-expanded='true'] { stroke-width: 2.5; }
+.landing .landing-celula:focus-visible { stroke: var(--landing-texto); stroke-width: 3; }
+.landing .landing-legenda { display: inline-block; border: 1px solid var(--landing-ouro); }
+.landing .landing-legenda[data-situacao='disponivel'] { background: rgba(200, 169, 106, 0.45); }
+.landing .landing-legenda[data-situacao='reservada'] { border-style: dashed; }
+.landing .landing-legenda[data-situacao='vendida'] { background: rgba(14, 13, 11, 0.9); border-color: rgba(243, 238, 228, 0.35); }
+.landing .landing-situacao[data-situacao='disponivel'] { color: var(--landing-ouro); }
+.landing .landing-situacao[data-situacao='vendida'] { color: var(--landing-texto-2); }
+@keyframes landing-celula-acende {
+    from { opacity: 0; }
+    to { opacity: 1; }
+}
+.landing .landing-celula-acende { animation: landing-celula-acende 0.9s cubic-bezier(0.16, 1, 0.3, 1) both; }
+
 @media (prefers-reduced-motion: reduce) {
     .landing .landing-aproxima,
     .landing .landing-vista-aproxima,
     .landing .landing-vista-sai,
-    .landing .landing-ponto-pulso { animation: none; }
+    .landing .landing-ponto-pulso,
+    .landing .landing-celula-acende { animation: none; }
     .landing .landing-frase { transition: none; }
 }

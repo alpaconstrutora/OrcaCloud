@@ -9,7 +9,7 @@ vi.mock('../lib/supabase', () => ({ supabase: { rpc: (...a: unknown[]) => rpc(..
 
 import {
     frasesDaLanding, linkDoWhatsappDaLanding, motivoDasVistas, pontosComArea, vistasDaLanding, mensagemDeInteresse, motivoDoTelefone, motivoDoValorDaLanding, origemDoInteresse, tokenDaLanding,
-    urlDaLanding,
+    urlDaLanding, aberturasDaLinha, partesDasAberturas,
 } from '../utils/landingDaOportunidade';
 import { landingService } from '../services/landingDaOportunidadeService';
 
@@ -151,5 +151,39 @@ describe('vistas da landing (E2)', () => {
         expect(motivoDasVistas([vista({ nome: 'Aérea', pontos: [{ area_id: '', x: 0.1, y: 0.1 }] })]))
             .toBe('Escolha a área de lazer de cada ponto da vista "Aérea".');
         expect(motivoDasVistas([vista({ pontos: [{ area_id: 'p', x: 0.1, y: 0.1 }] })])).toBeNull();
+    });
+});
+
+describe('fachadas dentro da vista (E3)', () => {
+    const QUADRADO = [{ x: 0, y: 0 }, { x: 1, y: 0 }, { x: 1, y: 1 }, { x: 0, y: 1 }];
+    const fachada = { id: 'f1', tower_id: 't1', cantos: QUADRADO, andar_de: 1, andar_ate: 1, colunas: 2, celulas: [['u1', null]] };
+    const vista = (o: Record<string, unknown> = {}) => ({ id: 'v1', nome: 'Fachada', imagem_url: 'https://x/f.jpg', pontos: [], ...o });
+
+    it('vista sem a chave lê fachadas vazias; a fachada gravada é lida (não se perde ao salvar)', () => {
+        expect(vistasDaLanding({ landing: { vistas: [vista()] } })[0].fachadas).toEqual([]);
+        expect(vistasDaLanding({ landing: { vistas: [vista({ fachadas: [fachada, 'lixo'] })] } })[0].fachadas).toEqual([fachada]);
+    });
+
+    it('motivoDasVistas inclui a fachada incompleta', () => {
+        expect(motivoDasVistas(vistasDaLanding({ landing: { vistas: [vista({ fachadas: [{ ...fachada, cantos: [] }] })] } })))
+            .toBe('Clique os 4 cantos da fachada 1 da vista "Fachada".');
+    });
+});
+
+describe('aberturas (E4)', () => {
+    it('lê o embed do PostgREST; vazio ou sem count vira 0', () => {
+        expect(aberturasDaLinha({ aberturas: [{ count: 36 }], ultimas: [{ aberto_em: '2026-12-05T14:46:00Z' }] }))
+            .toEqual({ aberturas: 36, ultima_abertura: '2026-12-05T14:46:00Z' });
+        expect(aberturasDaLinha({ aberturas: [{ count: 0 }], ultimas: [] })).toEqual({ aberturas: 0, ultima_abertura: null });
+        expect(aberturasDaLinha({})).toEqual({ aberturas: 0, ultima_abertura: null });
+    });
+
+    it('duas linhas: nunca, singular e plural; a data sem o ano quando é o ano corrente', () => {
+        const agora = new Date(2026, 11, 20, 9, 0);
+        expect(partesDasAberturas(0, null, agora)).toEqual({ vezes: 'Ainda não abriu', ultima: null });
+        const iso = new Date(2026, 11, 5, 11, 46).toISOString();
+        expect(partesDasAberturas(1, iso, agora)).toEqual({ vezes: '1 vez', ultima: 'última 05/12 11:46' });
+        expect(partesDasAberturas(36, iso, agora)).toEqual({ vezes: '36 vezes', ultima: 'última 05/12 11:46' });
+        expect(partesDasAberturas(2, iso, new Date(2027, 0, 3))).toEqual({ vezes: '2 vezes', ultima: 'última 05/12/2026 11:46' });
     });
 });

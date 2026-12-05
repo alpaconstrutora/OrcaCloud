@@ -5,7 +5,7 @@ import { StandardTable, type StandardTableColumn } from '../ui/StandardTable';
 import ActionIconButton from '../ui/ActionIconButton';
 import { useConfirm } from '../ui/confirm';
 import { landingService, type LinkDaLanding } from '../../services/landingDaOportunidadeService';
-import { urlDaLanding } from '../../utils/landingDaOportunidade';
+import { partesDasAberturas, urlDaLanding } from '../../utils/landingDaOportunidade';
 import { linkWhatsApp, numeroDoWhatsApp } from '../../utils/linkWhatsApp';
 
 const CAMPO = 'w-full h-9 px-3 bg-white border border-gray-300 rounded-[6px] text-sm focus:outline-none focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500 enabled:hover:border-gray-400';
@@ -16,11 +16,12 @@ const situacaoDe = (l: LinkDaLanding): Situacao => (!l.ativo ? 'Desligado' : new
 const COR_DA_SITUACAO: Record<Situacao, string> = { Ativo: 'text-emerald-700', Desligado: 'text-slate-600', Vencido: 'text-amber-700' };
 const data = (iso: string) => new Date(iso).toLocaleDateString('pt-BR');
 
+// Cabem sem rolar para o lado no Sheet 2xl (624 px úteis): 170+124+156 = 450 + 170 das ações. Telefone fica sob o
+// nome e a validade sob a situação (decisão do usuário 05/12: juntar colunas em vez de janela 4xl).
 const COLUNAS: StandardTableColumn[] = [
-    { key: 'nome', label: 'Para quem', width: 200 },
-    { key: 'telefone', label: 'Telefone', width: 150 },
-    { key: 'expira_em', label: 'Validade', width: 130 },
-    { key: 'situacao', label: 'Situação', width: 110 },
+    { key: 'nome', label: 'Para quem', width: 170 },
+    { key: 'situacao', label: 'Situação', width: 124 },
+    { key: 'aberturas', label: 'Aberturas', width: 156 },
 ];
 
 /** Botão-ícone desligado não mostra o `title`: o motivo vai também no invólucro (guia §9.2). */
@@ -33,7 +34,8 @@ const Acao: React.FC<React.ComponentProps<typeof ActionIconButton> & { motivo?: 
 /**
  * LINKS DA APRESENTAÇÃO (landing da oportunidade, E1 — docs/planos/2026-12-04-oportunidade-landing-design.md, D12):
  * um link por pessoa, válido 90 dias. O gestor copia ou manda pelo WhatsApp; renovar dá mais 90 dias; desligar faz o
- * endereço mostrar "link indisponível". A organização do link é a da oportunidade (o banco decide).
+ * endereço mostrar "link indisponível". A organização do link é a da oportunidade (o banco decide). E4: cada link mostra
+ * quantas vezes abriu e quando (aberturas de quem é da organização não são gravadas — fn_landing_get).
  */
 const LinksDaLandingSheet: React.FC<{ open: boolean; onClose: () => void; opportunityId: string; tituloDaOportunidade: string }> = ({ open, onClose, opportunityId, tituloDaOportunidade }) => {
     const confirm = useConfirm();
@@ -113,10 +115,10 @@ const LinksDaLandingSheet: React.FC<{ open: boolean; onClose: () => void; opport
         executar(l, () => landingService.renovarLink(l.id), { ...l, expira_em: new Date(Date.now() + DIAS_90).toISOString() }, `Link de ${l.nome} vale por mais 90 dias.`);
 
     return (
-        <Sheet open={open} onClose={onClose} size="lg">
+        <Sheet open={open} onClose={onClose} size="2xl">
             <SheetHeader onClose={onClose}>
                 <SheetTitle>Links da apresentação</SheetTitle>
-                <SheetDescription>Um link por pessoa para a apresentação de "{tituloDaOportunidade}". Vale 90 dias e pode ser desligado.</SheetDescription>
+                <SheetDescription>Um link por pessoa para a apresentação de "{tituloDaOportunidade}". Vale 90 dias e pode ser desligado. Aberturas de quem é da sua organização não contam.</SheetDescription>
             </SheetHeader>
             <SheetPanel className="px-6 py-5 space-y-5">
                 <form onSubmit={criar} className="grid gap-3 sm:grid-cols-[1fr_180px_auto] sm:items-end">
@@ -153,12 +155,32 @@ const LinksDaLandingSheet: React.FC<{ open: boolean; onClose: () => void; opport
                     loading={carregando}
                     searchText={l => `${l.nome} ${l.telefone ?? ''}`}
                     searchPlaceholder="Buscar por nome ou telefone"
-                    sortValue={(k, l) => (k === 'situacao' ? situacaoDe(l) : k === 'expira_em' ? l.expira_em : (l as unknown as Record<string, string | null>)[k])}
+                    sortValue={(k, l) => (k === 'situacao' ? situacaoDe(l) : k === 'aberturas' ? l.aberturas : l.nome)}
                     renderCell={(k, l) => {
-                        if (k === 'nome') return <span className="text-slate-900">{l.nome}</span>;
-                        if (k === 'telefone') return <span className="text-slate-700">{l.telefone || '—'}</span>;
-                        if (k === 'expira_em') return <span className="text-slate-700">até {data(l.expira_em)}</span>;
-                        if (k === 'situacao') { const s = situacaoDe(l); return <span className={COR_DA_SITUACAO[s]}>{s}</span>; }
+                        if (k === 'nome') return (
+                            <div className="leading-tight">
+                                <p className="text-slate-900">{l.nome}</p>
+                                <p className="text-xs text-slate-600">{l.telefone || 'Sem telefone'}</p>
+                            </div>
+                        );
+                        if (k === 'situacao') {
+                            const s = situacaoDe(l);
+                            return (
+                                <div className="leading-tight">
+                                    <p className={COR_DA_SITUACAO[s]}>{s}</p>
+                                    <p className="text-xs text-slate-600">até {data(l.expira_em)}</p>
+                                </div>
+                            );
+                        }
+                        if (k === 'aberturas') {
+                            const a = partesDasAberturas(l.aberturas, l.ultima_abertura);
+                            return (
+                                <div className="leading-tight">
+                                    <p className={l.aberturas > 0 ? 'text-slate-900' : 'text-slate-600'}>{a.vezes}</p>
+                                    {a.ultima && <p className="text-xs text-slate-600">{a.ultima}</p>}
+                                </div>
+                            );
+                        }
                         return null;
                     }}
                     empty={{ title: 'Nenhum link ainda', subtitle: 'Crie o primeiro acima, com o nome de quem vai receber.' }}

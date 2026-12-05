@@ -3486,6 +3486,20 @@ describe('BlueprintEditor · painel do selecionado', () => {
     );
   });
 
+  it('fechar a sugestão em destaque não passa o destaque para a que ocupa o lugar dela (05/12)', async () => {
+    // A linha fechada desmonta sem onMouseLeave; o destaque guardava o NÚMERO e acendia a vizinha.
+    loadBranchModel.mockResolvedValue(comTresParedesSoltas());
+    await montar();
+    const user = userEvent.setup();
+    const primeira = (await screen.findByRole('button', { name: /Sugestão 1 · 1,00 m/ })).closest('li')!;
+    expect(screen.getByRole('button', { name: /Sugestão 2 · 1,00 m/ })).toBeInTheDocument();
+    await user.hover(primeira);
+    expect(primeira).toHaveClass('bg-amber-50');
+    await user.click(within(primeira).getByRole('button', { name: /É porta/ }));
+    await waitFor(() => expect(screen.queryByRole('button', { name: /Sugestão 2 · 1,00 m/ })).not.toBeInTheDocument());
+    expect(screen.getByRole('button', { name: /Sugestão 1 · 1,00 m/ }).closest('li')).not.toHaveClass('bg-amber-50');
+  });
+
   it('canto aberto NÃO vira vão — fechá-lo criaria uma parede diagonal', async () => {
     // Defeito real (23/08/2026), trazido por print de uma planta gerada do PDF:
     // o detector emparelhava pontas soltas só por DISTÂNCIA e desenhava um leque
@@ -3585,6 +3599,15 @@ function comDuasParedesSoltas() {
   return modelo([
     parede('wal_0001', { x: 0, y: 0 }, { x: 0, y: 5000 }),
     parede('wal_0002', { x: 0, y: 6000 }, { x: 0, y: 11000 }),
+  ]);
+}
+
+/** Três paredes na mesma reta, a 1,00 m uma da outra: duas sugestões de vão. */
+function comTresParedesSoltas() {
+  return modelo([
+    parede('wal_0001', { x: 0, y: 0 }, { x: 0, y: 5000 }),
+    parede('wal_0002', { x: 0, y: 6000 }, { x: 0, y: 11000 }),
+    parede('wal_0003', { x: 0, y: 12000 }, { x: 0, y: 17000 }),
   ]);
 }
 

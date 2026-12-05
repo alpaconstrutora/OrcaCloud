@@ -178,6 +178,23 @@ describe('LandingDaOportunidade', () => {
         expect(within(vistas).getByRole('button', { name: 'Piscina' })).toBeTruthy();
     });
 
+    it('E3: com unidades_da_fachada na resposta, a unidade aparece acesa na fachada', () => {
+        const d = dados();
+        d.oportunidade = {
+            ...d.oportunidade,
+            landing: {
+                vistas: [{
+                    id: 'v1', nome: 'Fachada', imagem_url: 'https://x/fachada.jpg', pontos: [],
+                    fachadas: [{ id: 'f1', tower_id: 't1', cantos: [{ x: 0, y: 0 }, { x: 1, y: 0 }, { x: 1, y: 1 }, { x: 0, y: 1 }], andar_de: 1, andar_ate: 1, colunas: 1, celulas: [['u1']] }],
+                }],
+            },
+            unidades_da_fachada: [{ id: 'u1', nome: '101', tipologia: null, area_privativa: null, andar: 1, situacao: 'disponivel', preco: null }],
+        };
+        montar(d);
+        const vistas = screen.getByRole('region', { name: 'Vistas' });
+        expect(within(vistas).getByRole('button', { name: 'Unidade 101, Disponível' })).toBeTruthy();
+    });
+
     it('E2: sem vistas, sem a seção', () => {
         montar(dados());
         expect(screen.queryByRole('region', { name: 'Vistas' })).toBeNull();

@@ -188,6 +188,36 @@ autorização). Plano marcado [x] e frente fechada.
   autorização e celular fixo recusados com o motivo; o válido devolve só o `wa.me`; o mesmo celular 3× = 1 lead
   (origem Espelho 3D, "Garden · Unidade x", 30 dias, 3 interações) que aparece em `fn_broker_portal_leads` do corretor;
   o 4º pedido em 1 h é barrado; link inexistente recusado.
+- 04/12/2026: **E3 no ar** (#944 mesclado pelo usuário, 410d740).
+- 04/12/2026: E4 com o código pronto na branch `feat/espelho-publico-e4` (usuário: "comece o código da E4", mesmo com
+  norte, latitude e vizinhos do Garden vazios). Migration `aplicar_20271204230500_espelho_entorno.sql` **não aplicada** —
+  pede autorização própria. Ensaio em BEGIN…ROLLBACK limpo: as 2 torres do Garden recebem `espelho_entorno` em
+  `fn_espelho_de_vendas_das_obras`, o CHECK recusa formato errado, a ACL de `fn_broker_portal_get_espelho` é a de hoje;
+  nada ficou (coluna ausente depois). Passeio do harness 3D com o sol: todos ✅, 0 erro de console.
+- 04/12/2026: migration da E4 **APLICADA** (usuário: "Ensaiar e aplicar"); antes, as duas funções no banco conferidas
+  iguais às usadas para gerar o arquivo e o ensaio repetido. Conferido: as 2 colunas e o CHECK existem; as duas funções
+  têm a chave e seguem filtrando `dc.publicado`; ACL igual à de antes; o Garden pelo helper do investidor = 2 torres com
+  a chave, 38 unidades. PR #948 com o CI todo verde. **Para o caso real:** o usuário define o norte e a latitude no
+  estudo do Garden, cadastra os vizinhos e toca em "Enviar entorno ao Espelho 3D".
+
+### Decisões tomadas ao implementar a E4 (04/12/2026, para o usuário corrigir se discordar)
+
+- **O que se grava** (`empreendimentos.espelho_entorno`): latitude, norte do desenho e os vizinhos JÁ em prismas (os
+  mesmos do sol da massa: vizinho por divisa → polígono + altura, em mm). Os portais não abrem o estudo, como no
+  contorno da torre (F1b). Destino = o Empreendimento ligado ao estudo (vinculado → o da zona → o da obra, o mesmo do
+  decorado).
+- **Sem norte OU sem latitude de verdade, não envia** (botão desligado com o motivo): a latitude suposta e o "norte =
+  +Y" servem à Planta, não a quem compra. Sem vizinhos envia (só o sol).
+- **No espelho:** "Sol do lugar" troca a luz do dia (F7) pelo sol de 21/06, 21/03 ou 21/12 numa hora solar (6h–18h, de
+  meia em meia hora), com sombra. Começa em 21/06 às 9h, como a gaveta de Insolação. "Vizinhos" (cinza) começa
+  desligado e liga junto com o sol (a sombra é deles). Antes do nascer/depois do pôr, o desenho vai para a luz da noite.
+- **A frase** fala da fachada pela frente do lote da torre ("Bate sol nos fundos e na lateral direita; frente e lateral
+  esquerda na sombra" — direita e esquerda de quem olha da rua); sem a frente, por ponto cardeal. Sol a menos de ~10°
+  da parede não conta (rasante); sol quase a pino diz isso.
+- **Só com torre da Planta:** o entorno está no referencial do desenho; torre esquemática não tem norte nem posição de
+  verdade. Aí o botão fica desligado com o motivo ("precisa da forma real do prédio").
+- A conta do sol saiu de `blueprintInsolacao.ts` para `utils/posicaoSolar.ts` (reexportada, sem mudar nada): o espelho
+  entra no pacote dos portais e não pode puxar o grafo espacial da Planta.
 
 ### Decisões tomadas ao implementar a E3 (04/12/2026, para o usuário corrigir se discordar)
 

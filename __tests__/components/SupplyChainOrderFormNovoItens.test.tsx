@@ -64,7 +64,10 @@ vi.mock('../../services/orderNumberRegenService', () => ({
 // Equivalência de unidades (21/11/2026): 1 T de brita = 0,5 M3 (só no teste).
 const EQUIVALENCIAS = vi.hoisted(() => ({ atual: new Map() as Map<string, { itemCode: string; unidadeBase: string; unidade: string; fator: number }[]> }));
 vi.mock('../../hooks/useEquivalencias', () => ({ useEquivalencias: () => ({ equivalencias: EQUIVALENCIAS.atual, recarregar: () => undefined }) }));
-vi.mock('../../hooks/useOrgContext', () => ({ useOrgContext: () => ({ orgId: 'org-1' }) }));
+vi.mock('../../hooks/useOrgContext', async (importOriginal) => ({
+    ...(await importOriginal<typeof import('../../hooks/useOrgContext')>()),
+    useOrgContext: () => ({ orgId: 'org-1' }),
+}));
 // Seletor de fornecedor com drawer próprio: aqui, um botão que escolhe o único.
 vi.mock('../../components/SupplierSelect', () => ({
     default: ({ onChange }: { onChange: (id: string) => void }) => <button type="button" onClick={() => onChange('forn-1')}>escolher fornecedor</button>,

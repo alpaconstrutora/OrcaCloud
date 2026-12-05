@@ -67,7 +67,10 @@ vi.mock('../../services/orderNumberRegenService', () => ({
 }));
 
 let orgDoTopo: string | null = 'org-1';
-vi.mock('../../hooks/useOrgContext', () => ({ useOrgContext: () => ({ orgId: orgDoTopo }) }));
+vi.mock('../../hooks/useOrgContext', async (importOriginal) => ({
+    ...(await importOriginal<typeof import('../../hooks/useOrgContext')>()),
+    useOrgContext: () => ({ orgId: orgDoTopo }),
+}));
 
 // Drawers: só mostram o valor recebido — é o que interessa aqui.
 vi.mock('../../components/SupplierSelect', () => ({ default: () => <div /> }));

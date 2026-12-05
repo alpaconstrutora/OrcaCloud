@@ -27,6 +27,7 @@ import type { EmpreendimentoFloor, EmpreendimentoUnit, FloorTipo, OrdemDasUnidad
 import { lerDistancias } from './empreendimentoDistanciasEntreTorres';
 import { contornoDaLinha, type LinhaComContorno } from './espelhoContornoDaTorre';
 import { entornoDasTorres } from './espelhoEntorno';
+import { mapaDoLazerDasTorres } from './espelhoMapaDoLazer';
 import { plantaDaUnidade, plantasPorChave, type PlantaDaTipologia } from './espelhoPlantaDaTipologia';
 import { orientacaoDoImovel, rotuloDaVista, vistaDaUnidade, type VistaDaTorre } from './espelhoVistaDaJanela';
 import { decoradoParaAFicha, decoradosPorChave, type ImagemDoDecorado } from './espelhoDecoradoDaTipologia';
@@ -55,6 +56,8 @@ export interface TorreDaEstrutura extends LinhaComContorno {
   distancias_entre_torres: unknown;
   /** `empreendimentos.espelho_entorno` (E4), cru: o sol e os vizinhos enviados pela Planta. Ausente antes da migration. */
   espelho_entorno?: unknown;
+  /** O mapa do lazer do empreendimento (E5), cru. Ausente antes da migration. */
+  mapa_do_lazer?: unknown;
   floors: EmpreendimentoFloor[];
   units: UnidadeDaEstrutura[];
   /** As vistas da janela da torre, por faixa de andares (F6). Ausente antes da migration. */
@@ -234,7 +237,8 @@ export function montarEspelhoDoEstoque(entrada: {
   const estrutura = (entrada.estrutura ?? []).filter((t) => !t.blueprint_quadra_uid);
   const colocados = (cena: CenaDoEspelho) => new Set(cena.prismas.map((p) => p.unitId).filter(Boolean)).size;
   const entorno = entornoDasTorres(estrutura);
-  const cenaDoEstoque = montarCenaDoEspelho({ torres: torresDoEstoque(unidades, estrutura), statusPorUnidade, hipoteses: entrada.hipoteses, entorno });
+  const mapaDoLazer = mapaDoLazerDasTorres(estrutura);
+  const cenaDoEstoque = montarCenaDoEspelho({ torres: torresDoEstoque(unidades, estrutura), statusPorUnidade, hipoteses: entrada.hipoteses, entorno, mapaDoLazer });
   const doEstoque: EspelhoDoEstoque = { cena: cenaDoEstoque, dados, fonte: 'ESTOQUE', semPosicao: unidades.length - colocados(cenaDoEstoque) };
 
   const ligados = new Set(estrutura.flatMap((t) => t.units.map((u) => u.property_id)).filter((id): id is string => !!id && porId.has(id)));
@@ -285,6 +289,7 @@ export function montarEspelhoDoEstoque(entrada: {
     distancias: lerDistancias(estrutura[0]?.distancias_entre_torres),
     hipoteses: entrada.hipoteses,
     entorno,
+    mapaDoLazer,
   });
   // Empate fica com o Empreendimento: é a forma de verdade (pé-direito, elevação, posição no andar).
   if (colocados(cena) < colocados(cenaDoEstoque)) return doEstoque;

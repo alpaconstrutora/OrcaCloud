@@ -29,6 +29,9 @@ vi.mock('../../components/empreendimento/FloorEditor', async orig => ({
 vi.mock('../../components/empreendimento/VistasDaTorreSecao', () => ({
   default: ({ towerName }: { towerName: string }) => <div data-testid="vistas">Vistas de {towerName}</div>,
 }));
+vi.mock('../../components/empreendimento/MapaDoLazerSecao', () => ({
+  default: () => <div data-testid="mapa-do-lazer">Mapa do lazer</div>,
+}));
 vi.mock('../../components/empreendimento/PlantasPorTipologiaSecao', () => ({
   default: ({ torreId }: { torreId?: string | null }) => <div data-testid="plantas">torre {String(torreId)}</div>,
 }));
@@ -284,8 +287,15 @@ describe('Torres & Unidades › sub-abas', () => {
     montar();
     await waitFor(() => expect(aba(/Tipologias/)).toBeInTheDocument());
     expect(screen.getAllByRole('tab').map(t => t.textContent?.replace(/\d+$/, ''))).toEqual(
-      ['Terreno', 'Torres', 'Unidades', 'Áreas comuns', 'Vista da janela', 'Tipologias', 'Decorado'],
+      ['Terreno', 'Torres', 'Unidades', 'Áreas comuns', 'Mapa do lazer', 'Vista da janela', 'Tipologias', 'Decorado'],
     );
+  });
+
+  it('Mapa do lazer (E5, 05/12/2026): logo depois de Áreas comuns, abre a seção do empreendimento inteiro', async () => {
+    montar();
+    await waitFor(() => expect(aba(/Mapa do lazer/)).toBeInTheDocument());
+    fireEvent.click(aba(/Mapa do lazer/));
+    expect(await screen.findByTestId('mapa-do-lazer')).toBeInTheDocument();
   });
 
   it('Total geral: a área comum é a da aba Áreas comuns, sem as vendáveis (29/11/2026)', async () => {

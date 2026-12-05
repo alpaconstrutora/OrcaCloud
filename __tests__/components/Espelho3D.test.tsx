@@ -421,3 +421,49 @@ describe('Espelho3D — sol do lugar e vizinhos (E4)', () => {
         expect(b.getAttribute('title')).toBe('Nenhum prédio vizinho foi cadastrado para este empreendimento.');
     });
 });
+
+describe('Espelho3D — mapa do lazer (E5)', () => {
+    const MAPA = {
+        imagem_url: 'https://x/implantacao.jpg',
+        pinos: [
+            { x: 0.75, y: 0.1, nome: 'Piscina', descricao: 'Raia de 25 m', area: 146.3447, foto_url: 'https://x/piscina.jpg' },
+            { x: 0.25, y: 0.5, nome: 'Playground', descricao: null, area: null, foto_url: null },
+        ],
+    };
+
+    it('sem mapa: "Lazer" desligado, com o motivo escrito', () => {
+        montar();
+        expect(screen.getByRole('button', { name: /Lazer/ })).toBeDisabled();
+        expect(screen.getByTestId('motivo-sem-lazer').textContent).toBe('O mapa do lazer deste empreendimento ainda não foi cadastrado.');
+    });
+
+    it('com mapa: abre a implantação; o pino (ou a lista) mostra o cartão do espaço com a foto; Esc fecha', () => {
+        montar({ cena: montarCenaDoEspelho({ torres: [TORRE], mapaDoLazer: MAPA }) });
+        expect(screen.queryByTestId('motivo-sem-lazer')).toBeNull();
+        fireEvent.click(screen.getByRole('button', { name: /Lazer 2/ }));
+        const mapa = screen.getByTestId('mapa-do-lazer-no-espelho');
+        expect(within(mapa).getAllByTestId('pino').map((p) => p.textContent)).toEqual(['1', '2']);
+        expect(within(mapa).getByText(/Toque num número/)).toBeTruthy();
+
+        fireEvent.click(within(mapa).getByRole('button', { name: '1. Piscina' }));
+        const cartao = screen.getByTestId('cartao-do-espaco');
+        expect(cartao.textContent).toContain('Piscina');
+        expect(cartao.textContent).toContain('146,3 m²');
+        expect(cartao.textContent).toContain('Raia de 25 m');
+        expect(within(cartao).getByRole('img', { name: 'Foto: Piscina' }).getAttribute('src')).toBe('https://x/piscina.jpg');
+
+        fireEvent.click(within(screen.getByRole('list', { name: 'Espaços de lazer' })).getByRole('button', { name: /Playground/ }));
+        expect(screen.getByTestId('cartao-do-espaco').textContent).toContain('Este espaço ainda não tem foto.');
+
+        fireEvent.keyDown(document, { key: 'Escape' });
+        expect(screen.queryByTestId('mapa-do-lazer-no-espelho')).toBeNull();
+    });
+
+    it('sem WebGL o lazer continua: o mapa não depende do desenho 3D', () => {
+        webgl.disponivel = false;
+        montar({ cena: montarCenaDoEspelho({ torres: [TORRE], mapaDoLazer: MAPA }) });
+        expect(screen.queryByTestId('controles-do-sol')).toBeNull();
+        fireEvent.click(screen.getByRole('button', { name: /Lazer 2/ }));
+        expect(screen.getByTestId('mapa-do-lazer-no-espelho')).toBeTruthy();
+    });
+});

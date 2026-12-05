@@ -11,6 +11,7 @@
 //   Unidades        — seletor de torre + <UnitEditor> de UMA torre
 //   Áreas comuns    — <AreasComunsSecao>: circulação vertical/horizontal e demais, rateio nas unidades (28/11/2026);
 //                     logo depois de Unidades desde 29/11/2026
+//   Mapa do lazer   — <MapaDoLazerSecao>: implantação com um pino por área de lazer, para o Espelho 3D (E5, 05/12/2026)
 //   Vista da janela — seletor de torre + <VistasDaTorreSecao>
 //   Tipologias      — seletor de torre + Plantas por tipologia
 //   Decorado        — seletor de torre + Decorado por tipologia (sub-aba própria desde 29/11/2026)
@@ -19,7 +20,7 @@
 // Sem o empreendimento em mãos (estudos), só Torres e Unidades. Pavimentos e unidades de todas as torres são
 // carregados aqui (antes, só ao abrir a torre): cada aba precisa deles sem passar pelas outras.
 import React from 'react';
-import { Plus, Loader2, Building, HardHat, Check, X, MoveHorizontal, MapPin, Home, Mountain, LayoutGrid, Sofa, Trees, Download, Upload } from 'lucide-react';
+import { Plus, Loader2, Building, HardHat, Check, X, MoveHorizontal, MapPin, MapPinned, Home, Mountain, LayoutGrid, Sofa, Trees, Download, Upload } from 'lucide-react';
 import { TabsBar, type TabsBarItem } from '../ui/TabsBar';
 import { ResumoDoEscopo, type ItemDoResumo } from '../ui/ResumoDoEscopo';
 import { pavimentosDaTorre, ORIGEM_DOS_PAVIMENTOS } from '../../utils/empreendimentoPavimentosDaTorre';
@@ -43,6 +44,7 @@ import PlantasPorTipologiaSecao from './PlantasPorTipologiaSecao';
 import DecoradoPorTipologiaSecao from './DecoradoPorTipologiaSecao';
 import VistasDaTorreSecao from './VistasDaTorreSecao';
 import AreasComunsSecao from './AreasComunsSecao';
+import MapaDoLazerSecao from './MapaDoLazerSecao';
 import { SeletorDeTorre } from './SeletorDeTorre';
 import ImportarPlanilhaSheet from './ImportarPlanilhaSheet';
 import { saveAs } from 'file-saver';
@@ -79,7 +81,7 @@ interface Props {
 // Pé-direito padrão (27/10/2026): metros, opcional — vale para os pavimentos sem pé-direito próprio e para a torre
 // sem cadastro de pavimentos (a massa da Planta lê os dois).
 // Elevação do térreo (27/10/2026): a referência das elevações dos pavimentos (+0,00 ou a cota altimétrica); vazio = 0.
-type SubAba = 'terreno' | 'torres' | 'unidades' | 'vista' | 'tipologias' | 'decorado' | 'areas-comuns';
+type SubAba = 'terreno' | 'torres' | 'unidades' | 'vista' | 'tipologias' | 'decorado' | 'areas-comuns' | 'lazer';
 
 const emptyTorreForm = () => ({ name: '', floors_count: '', units_per_floor: '', pe_direito_padrao_m: '', elevacao_terreo_m: '' });
 const MSG_PE_DIREITO_TORRE = 'Pé-direito padrão entre 2,00 e 15,00 m (ou vazio).';
@@ -382,6 +384,8 @@ export const TowerEditor: React.FC<Props> = ({ empreendimentoId, organizationId,
     // Áreas comuns (28/11/2026): do empreendimento ou de uma torre — sem o empreendimento (estudos) não aparece.
     // Logo depois de Unidades (29/11/2026).
     ...(empreendimento ? [{ id: 'areas-comuns' as const, label: 'Áreas comuns', icon: <Trees className="w-3.5 h-3.5" /> }] : []),
+    // Mapa do lazer (E5 do espelho para o comprador, 05/12/2026): logo depois de Áreas comuns, de onde vêm os pinos.
+    ...(empreendimento ? [{ id: 'lazer' as const, label: 'Mapa do lazer', icon: <MapPinned className="w-3.5 h-3.5" /> }] : []),
     ...(empreendimento && temTorre ? [
       { id: 'vista' as const, label: 'Vista da janela', icon: <Mountain className="w-3.5 h-3.5" /> },
       { id: 'tipologias' as const, label: 'Tipologias', icon: <LayoutGrid className="w-3.5 h-3.5" /> },
@@ -492,6 +496,15 @@ export const TowerEditor: React.FC<Props> = ({ empreendimentoId, organizationId,
           nomeDoEmpreendimento={empreendimento.name}
         />
       ))}
+
+      {/* Mapa do lazer (E5, 05/12/2026): do empreendimento inteiro, sem seletor de torre. */}
+      {aba === 'lazer' && empreendimento && (
+        <section className={blocoCls} aria-label="Mapa do lazer" data-testid="secao-mapa-do-lazer">
+          <fieldset disabled={travado} title={somenteLeitura} className="imovib-ro min-w-0 border-0 m-0 p-0">
+            <MapaDoLazerSecao empreendimentoId={empreendimentoId} organizationId={organizationId} somenteLeitura={somenteLeitura} />
+          </fieldset>
+        </section>
+      )}
 
       {/* Vista da janela (Espelho de Vendas 3D, F6 — 10/11/2026), por torre. */}
       {aba === 'vista' && empreendimento && (loading ? carregando : torreAtual && (

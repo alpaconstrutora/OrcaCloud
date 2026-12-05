@@ -6,6 +6,7 @@
  * (supabase/migrations/aplicar_20271204200000_landing_da_oportunidade.sql); aqui só endereço, textos e travas.
  */
 import { linkWhatsApp, numeroDoWhatsApp } from './linkWhatsApp';
+import { fachadaDaLanding, motivoDaFachada, type FachadaDaVista } from './landingFachada';
 
 /** Textos da landing que o gestor escreve na oportunidade (`investor_opportunities.landing`). */
 export interface LandingDaOportunidadeConfig {
@@ -29,6 +30,8 @@ export interface VistaDaLanding {
     imagem_url: string;
     video_url?: string | null;
     pontos: PontoDeLazer[];
+    /** E3: as fachadas marcadas sobre esta vista (unidades acesas). */
+    fachadas: FachadaDaVista[];
 }
 
 /**
@@ -75,6 +78,7 @@ export function vistasDaLanding(op: { landing?: unknown }): VistaDaLanding[] {
             imagem_url,
             video_url: texto(bruto.video_url) || null,
             pontos: (Array.isArray(bruto.pontos) ? bruto.pontos : []).map(pontoDaLanding).filter((p): p is PontoDeLazer => p != null),
+            fachadas: (Array.isArray(bruto.fachadas) ? bruto.fachadas : []).map(fachadaDaLanding).filter((f): f is FachadaDaVista => f != null),
         });
     }
     return vistas;
@@ -92,7 +96,12 @@ export function pontosComArea(vista: VistaDaLanding, areas: readonly AreaDeLazer
 export function motivoDasVistas(vistas: readonly VistaDaLanding[]): string | null {
     for (const [i, v] of vistas.entries()) {
         if (!texto(v.imagem_url)) return `Escolha a imagem da vista ${i + 1}.`;
-        if (v.pontos.some(p => !texto(p.area_id))) return `Escolha a área de lazer de cada ponto da vista "${texto(v.nome) || `Vista ${i + 1}`}".`;
+        const nome = texto(v.nome) || `Vista ${i + 1}`;
+        if (v.pontos.some(p => !texto(p.area_id))) return `Escolha a área de lazer de cada ponto da vista "${nome}".`;
+        for (const [k, f] of (v.fachadas ?? []).entries()) {
+            const motivo = motivoDaFachada(f, k + 1, nome);
+            if (motivo) return motivo;
+        }
     }
     return null;
 }

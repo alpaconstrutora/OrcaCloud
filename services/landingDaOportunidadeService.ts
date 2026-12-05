@@ -4,6 +4,7 @@ import type { IndicadoresDaRegua } from '../utils/imovibCalculoDaVersao';
 import type { MarcoDoEstudo } from '../utils/imovibCronograma';
 import type { ImovibRisk } from '../types/imovib';
 import type { AreaDeLazer, LandingDaOportunidadeConfig } from '../utils/landingDaOportunidade';
+import type { UnidadeDaFachada } from '../utils/landingFachada';
 
 export type { AreaDeLazer };
 
@@ -26,6 +27,8 @@ export type OportunidadeDaLanding = Pick<InvestorOpportunity,
     landing?: LandingDaOportunidadeConfig | null;
     /** E2: os cartões dos pontos de lazer (só as áreas que algum ponto usa). */
     areas_de_lazer?: AreaDeLazer[];
+    /** E3: as unidades que alguma célula de fachada usa, na situação de hoje (nunca comprador). */
+    unidades_da_fachada?: UnidadeDaFachada[];
 };
 
 /** O recorte da versão publicada que a página mostra (régua, marcos, quantos meses, riscos, rótulo). */

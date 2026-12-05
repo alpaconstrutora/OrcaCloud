@@ -175,7 +175,7 @@ const CampoDasVistas: React.FC<{
             setEnviando(s => { const n = new Set(s); n.delete(chave); return n; });
         }
     };
-    const adicionar = () => gravar([...atual.current, { id: crypto.randomUUID(), nome: '', imagem_url: '', video_url: null, pontos: [] }]);
+    const adicionar = () => gravar([...atual.current, { id: crypto.randomUUID(), nome: '', imagem_url: '', video_url: null, pontos: [], fachadas: [] }]);
 
     /** Por que ainda não dá para marcar o lazer nesta vista. null = dá. */
     const motivoDeMarcar = (v: VistaDaLanding): string | null => {

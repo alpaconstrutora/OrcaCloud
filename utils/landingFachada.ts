@@ -50,7 +50,7 @@ export const ROTULO_DA_SITUACAO: Record<SituacaoDaUnidade, string> = {
 export const NOMES_DOS_CANTOS = ['superior esquerdo', 'superior direito', 'inferior direito', 'inferior esquerdo'] as const;
 
 const MAX_COLUNAS = 20;
-const MAX_ANDARES = 200;
+export const MAX_ANDARES = 200;
 const EPS = 1e-9;
 
 /**
@@ -175,6 +175,8 @@ export function fachadaDaLanding(bruto: unknown): FachadaDaVista | null {
 export function motivoDaFachada(f: FachadaDaVista, n: number, nomeDaVista: string): string | null {
     const onde = `da fachada ${n} da vista "${nomeDaVista}"`;
     if (!texto(f.tower_id)) return `Escolha a torre ${onde}.`;
+    if (f.andar_de > f.andar_ate) return `"Do andar" está acima de "Até o andar" ${onde.replace(/^da /, 'na ')}.`;
+    if (f.andar_ate - f.andar_de + 1 > MAX_ANDARES) return `No máximo ${MAX_ANDARES} andares por fachada.`;
     if (f.cantos.length < 4) return `Clique os 4 cantos ${onde}.`;
     if (!homografia(f.cantos)) return `Os cantos ${onde} se cruzam: clique na ordem ${NOMES_DOS_CANTOS.join(', ')}.`;
     return null;

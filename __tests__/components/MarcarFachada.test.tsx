@@ -126,4 +126,34 @@ describe('MarcarFachada', () => {
         fireEvent.click(screen.getByRole('button', { name: 'Tirar fachada' }));
         expect(fachadas).toEqual([]);
     });
+
+    it('revisão final: "Até o andar" absurdo não trava — no máximo 200 andares, com aviso', () => {
+        render(<Montado />);
+        fireEvent.click(screen.getByRole('button', { name: 'Adicionar fachada' }));
+        fireEvent.change(screen.getByLabelText('Até o andar'), { target: { value: '99999' } });
+        expect(fachadas[0].celulas.length).toBeLessThanOrEqual(200);
+        expect(fachadas[0].andar_ate - fachadas[0].andar_de + 1).toBe(fachadas[0].celulas.length);
+        expect(screen.getByText('No máximo 200 andares por fachada.')).toBeTruthy();
+    });
+
+    it('revisão final: digitar não inverte os andares; faixa invertida diz por quê e não tem células', () => {
+        render(<Montado />);
+        fireEvent.click(screen.getByRole('button', { name: 'Adicionar fachada' }));
+        fireEvent.change(screen.getByLabelText('Até o andar'), { target: { value: '-1' } });
+        expect(fachadas[0]).toMatchObject({ andar_de: 0, andar_ate: -1, celulas: [] });
+        expect(valor('Do andar')).toBe('0');
+        expect(valor('Até o andar')).toBe('-1');
+        expect(screen.getByText('"Do andar" está acima de "Até o andar" na fachada 1 da vista "Fachada".')).toBeTruthy();
+        fireEvent.change(screen.getByLabelText('Até o andar'), { target: { value: '3' } });
+        expect(fachadas[0].celulas).toHaveLength(4);
+    });
+
+    it('revisão final: célula com unidade de outra torre aparece como tal no editor', () => {
+        const f: FachadaDaVista = {
+            id: 'f1', tower_id: 'tA', cantos: [{ x: 0, y: 0 }, { x: 1, y: 0 }, { x: 1, y: 1 }, { x: 0, y: 1 }],
+            andar_de: 1, andar_ate: 1, colunas: 2, celulas: [['101', 'b1']],
+        };
+        render(<Montado inicial={[f]} />);
+        expect(screen.getByRole('button', { name: '1º andar, posição 2: unidade de outra torre' })).toBeTruthy();
+    });
 });

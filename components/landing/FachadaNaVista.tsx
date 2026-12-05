@@ -3,7 +3,7 @@ import {
     celulasDaFachada, ROTULO_DA_SITUACAO, type CelulaDaFachada, type FachadaDaVista, type UnidadeDaFachada,
 } from '../../utils/landingFachada';
 
-/** As células que se desenham: só as de unidade que o servidor devolveu (apagada ou de outra torre → some). */
+/** As células que se desenham: só as de unidade que o servidor devolveu (apagada ou fora do empreendimento → some; a que mudou de torre no mesmo empreendimento continua — o editor a mostra como "unidade de outra torre"). */
 export function celulasComUnidade(fachadas: readonly FachadaDaVista[] | undefined, unidades: readonly UnidadeDaFachada[]) {
     const porId = new Map(unidades.map(u => [u.id, u]));
     return (fachadas ?? []).flatMap(f => {

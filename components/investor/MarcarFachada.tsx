@@ -2,7 +2,7 @@ import React from 'react';
 import { Plus, RotateCcw, Trash2 } from 'lucide-react';
 import type { VistaDaLanding } from '../../utils/landingDaOportunidade';
 import {
-    celulasDaFachada, celulasPelaOrdem, motivoDaFachada, NOMES_DOS_CANTOS, rotuloDoAndar, trocarCelulas,
+    celulasDaFachada, celulasPelaOrdem, MAX_ANDARES, motivoDaFachada, NOMES_DOS_CANTOS, rotuloDoAndar, trocarCelulas,
     type FachadaDaVista, type UnidadeDoEditor,
 } from '../../utils/landingFachada';
 
@@ -51,9 +51,16 @@ const MarcarFachada: React.FC<{
     const [canto, setCanto] = React.useState<number | null>(null);
     const [celula, setCelula] = React.useState<{ linha: number; coluna: number } | null>(null);
     const [refeitas, setRefeitas] = React.useState<string | null>(null);
+    const [limitada, setLimitada] = React.useState<string | null>(null);
 
     const daTorre = (towerId: string) => unidades.filter(u => u.tower_id === towerId);
-    const nomeDa = (id: string | null) => (id ? unidades.find(u => u.id === id)?.name ?? 'unidade removida' : 'vazia');
+    // Só as unidades da torre da fachada: a que mudou de torre (ou foi apagada) aparece como tal (revisão final).
+    const nomeDa = (id: string | null) => {
+        if (!id) return 'vazia';
+        const daMesma = ativa ? daTorre(ativa.tower_id).find(u => u.id === id) : undefined;
+        if (daMesma) return daMesma.name;
+        return unidades.some(u => u.id === id) ? 'unidade de outra torre' : 'unidade removida';
+    };
     const mudar = (f: FachadaDaVista) => onFachadas(fachadas.map(x => (x.id === f.id ? f : x)));
 
     const adicionar = () => {
@@ -73,10 +80,17 @@ const MarcarFachada: React.FC<{
     const refazer = (f: FachadaDaVista, parte: Partial<Pick<FachadaDaVista, 'tower_id' | 'andar_de' | 'andar_ate' | 'colunas'>>) => {
         const havia = !mesmaGrade(f.celulas, celulasPelaOrdem(daTorre(f.tower_id), f.andar_de, f.andar_ate, f.colunas));
         const n = { ...f, ...parte };
-        if (n.andar_de > n.andar_ate) [n.andar_de, n.andar_ate] = [n.andar_ate, n.andar_de];
+        // Não inverte a faixa a cada tecla (digitar "20" virava 2/50): faixa invertida fica com o motivo. E no máximo
+        // 200 andares — o mesmo teto da leitura na landing; um zero a mais não trava a aba (revisão final).
+        const limitou = n.andar_ate - n.andar_de + 1 > MAX_ANDARES;
+        if (limitou) {
+            if ('andar_de' in parte) n.andar_ate = n.andar_de + MAX_ANDARES - 1;
+            else n.andar_de = n.andar_ate - MAX_ANDARES + 1;
+        }
         mudar({ ...n, celulas: celulasPelaOrdem(daTorre(n.tower_id), n.andar_de, n.andar_ate, n.colunas) });
         setCelula(null);
         setRefeitas(havia ? f.id : null);
+        setLimitada(limitou ? f.id : null);
     };
     const trocarTorre = (f: FachadaDaVista, towerId: string) => refazer(f, { tower_id: towerId, ...padraoDaTorre(daTorre(towerId)) });
     const numero = (v: string): number | null => {
@@ -159,7 +173,8 @@ const MarcarFachada: React.FC<{
 
                     {guia && <p className="text-xs text-slate-500 mb-2">{guia}</p>}
                     {refeitas === ativa.id && <p className="text-xs text-amber-700 mb-2">As trocas desta fachada foram refeitas pela ordem.</p>}
-                    {motivo && ativa.cantos.length === 4 && <p className="text-xs text-amber-700 mb-2">{motivo}</p>}
+                    {limitada === ativa.id && <p className="text-xs text-amber-700 mb-2">No máximo {MAX_ANDARES} andares por fachada.</p>}
+                    {motivo && (ativa.cantos.length === 4 || !motivo.startsWith('Clique os 4 cantos')) && <p className="text-xs text-amber-700 mb-2">{motivo}</p>}
 
                     <div data-testid="imagem-da-fachada" onClick={clicarImagem}
                         className={`relative select-none ${canto != null || ativa.cantos.length < 4 ? 'cursor-crosshair' : ''}`}>

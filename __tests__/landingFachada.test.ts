@@ -130,3 +130,16 @@ describe('rotuloDoAndar', () => {
         expect(rotuloDoAndar(-1)).toBe('1º subsolo');
     });
 });
+
+describe('motivoDaFachada — revisão final', () => {
+    it('faixa invertida e mais de 200 andares', () => {
+        const base = { id: 'f', tower_id: 't', cantos: QUADRADO, colunas: 1 };
+        expect(motivoDaFachada({ ...base, andar_de: 3, andar_ate: 1, celulas: [] }, 1, 'Fachada'))
+            .toBe('"Do andar" está acima de "Até o andar" na fachada 1 da vista "Fachada".');
+        expect(motivoDaFachada({ ...base, andar_de: 1, andar_ate: 201, celulas: [] }, 1, 'Fachada')).toBe('No máximo 200 andares por fachada.');
+    });
+
+    it('celulasPelaOrdem com faixa invertida não tem linhas', () => {
+        expect(celulasPelaOrdem(TORRE_A, 3, 1, 2)).toEqual([]);
+    });
+});

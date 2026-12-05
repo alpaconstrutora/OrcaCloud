@@ -298,7 +298,7 @@ const PainelEstresse: React.FC<{
                         <button
                             key={c.nome} type="button" aria-pressed={ativo === i}
                             onClick={() => onCenario(c)}
-                            className={`px-3 h-7 rounded-[6px] text-sm font-medium whitespace-nowrap transition-all ${ativo === i ? A.abaOn : A.abaOff}`}
+                            className={`px-3 h-7 pointer-coarse:h-8 rounded-[6px] text-sm font-medium whitespace-nowrap transition-all ${ativo === i ? A.abaOn : A.abaOff}`}
                         >
                             {c.nome}
                         </button>

@@ -3426,7 +3426,7 @@ const DealModal: React.FC<DealModalProps> = ({ isOpen, onClose, initialData, onS
                                         tabIndex={isActive ? 0 : -1}
                                         onClick={() => setActiveTab(tab.id)}
                                         title={motivo ?? undefined}
-                                        className={`relative flex items-center gap-1.5 px-3 h-7 rounded-[6px] text-sm font-medium whitespace-nowrap transition-all outline-none focus-visible:ring-2 focus-visible:ring-blue-500 ${
+                                        className={`relative flex items-center gap-1.5 px-3 h-7 pointer-coarse:h-8 rounded-[6px] text-sm font-medium whitespace-nowrap transition-all outline-none focus-visible:ring-2 focus-visible:ring-blue-500 ${
                                             isActive
                                                 ? 'bg-white text-blue-600 shadow-sm'
                                                 : 'text-gray-700 hover:text-gray-900'
@@ -3958,7 +3958,7 @@ const DealModal: React.FC<DealModalProps> = ({ isOpen, onClose, initialData, onS
                                             key={t}
                                             type="button"
                                             onClick={() => setFormData({ ...formData, type: t })}
-                                            className={`h-7 px-3 rounded-[6px] text-sm font-medium whitespace-nowrap transition-all ${formData.type === t ? 'bg-blue-50 text-blue-600' : 'text-gray-700 hover:text-gray-900'}`}
+                                            className={`h-7 pointer-coarse:h-8 px-3 rounded-[6px] text-sm font-medium whitespace-nowrap transition-all ${formData.type === t ? 'bg-blue-50 text-blue-600' : 'text-gray-700 hover:text-gray-900'}`}
                                         >
                                             {t === 'SALE' ? 'Venda' : t === 'RENTAL' ? 'Aluguel' : 'Serviço'}
                                         </button>
@@ -4937,7 +4937,7 @@ const DealModal: React.FC<DealModalProps> = ({ isOpen, onClose, initialData, onS
                                                 <button
                                                     type="button"
                                                     onClick={() => parcelasResize.autoFit()}
-                                                    className="p-1.5 rounded-[6px] text-gray-400 hover:text-gray-600 transition-all"
+                                                    className="p-1.5 pointer-coarse:p-2 rounded-[6px] text-gray-400 hover:text-gray-600 transition-all"
                                                     title="Ajustar largura das colunas ao conteúdo"
                                                 >
                                                     <MoveHorizontal className="w-4 h-4" />
@@ -5378,7 +5378,7 @@ const DealModal: React.FC<DealModalProps> = ({ isOpen, onClose, initialData, onS
                                             key={sub.id}
                                             type="button"
                                             onClick={() => setContratoSubTab(sub.id)}
-                                            className={`px-3 h-7 rounded-[6px] text-sm font-medium whitespace-nowrap transition-all ${
+                                            className={`px-3 h-7 pointer-coarse:h-8 rounded-[6px] text-sm font-medium whitespace-nowrap transition-all ${
                                                 contratoSubTab === sub.id
                                                     ? 'bg-blue-50 text-blue-600'
                                                     : 'text-gray-700 hover:text-gray-900'
@@ -5923,7 +5923,7 @@ const DealModal: React.FC<DealModalProps> = ({ isOpen, onClose, initialData, onS
                                             type="button"
                                             onClick={() => { setCampoDerivado(op.id); setBlocoForm(prev => recalcularBloco(prev, op.id)); }}
                                             aria-pressed={campoDerivado === op.id}
-                                            className={`h-7 px-3 rounded-[6px] text-sm font-medium whitespace-nowrap transition-all ${campoDerivado === op.id ? 'bg-blue-50 text-blue-600' : 'text-gray-700 hover:text-gray-900'}`}
+                                            className={`h-7 pointer-coarse:h-8 px-3 rounded-[6px] text-sm font-medium whitespace-nowrap transition-all ${campoDerivado === op.id ? 'bg-blue-50 text-blue-600' : 'text-gray-700 hover:text-gray-900'}`}
                                         >
                                             {op.label}
                                         </button>

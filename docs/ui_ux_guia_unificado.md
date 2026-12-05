@@ -2447,6 +2447,21 @@ tela, 17 ações invisíveis em Minhas tarefas. Cada regra abaixo veio de um des
 3. **Alvo de toque ≥ 32 px no dedo.** `ActionIconButton` já cresce sozinho (`pointer-coarse:p-2`:
    34 px no `md`, 32 px no `sm`; com mouse continua 30/24 px). Botão-ícone escrito à mão em linha
    de tabela: mesma receita (`pointer-coarse:`), ou troque pelo componente (§9.2).
+   - **Feito à mão (sobras, 05/12):** ícone `p-1.5 rounded-[6px]` (Ajustar largura das colunas,
+     grade/lista) leva `pointer-coarse:p-2`; aba/segmento `px-3 h-7 rounded-[6px]` (`Tabs`,
+     `TabsBar` e as cópias) leva `pointer-coarse:h-8` — 269 botões em 129 arquivos. Catraca:
+     `__tests__/alvoNoDedo.test.ts` reprova a cópia sem o `pointer-coarse:`.
+   - **Link de texto baixo** (20 px, em linha de tabela ou rodapé de cartão — `LinkDeAcao`, ação do
+     `KpiCard`, recibo, documento do boleto): `pointer-coarse:py-1.5 pointer-coarse:-my-1.5` — a
+     caixa cresce para 32 px e a margem negativa devolve o espaço, o layout não mexe.
+   - **Desenho que não pode crescer** (interruptor, cujo trilho colorido é o próprio botão): a
+     área cresce por `::before` absoluto (`before:absolute before:inset-x-0 before:-inset-y-1
+     before:content-['']`), o desenho fica igual.
+   - **Caixa de seleção e opção:** no dedo o `index.css` as desenha com 20 px e área de 32 px
+     (`::before`, inset -6px); no mouse, nativas. Desenhada não lê `accent-color`: cada `accent-*`
+     usado tem de estar mapeado para `--caixa-cor` no bloco `@media (pointer: coarse)` — catraca
+     `__tests__/caixaNoDedo.test.ts` reprova cor nova sem mapa.
+   - Cabeçalho de ordenação não conta como alvo pequeno: o toque vale no `<th>` inteiro.
    `hover: none` (`sem-mouse:`) decide o que APARECE; `pointer: coarse` (`pointer-coarse:`) decide o
    TAMANHO — há aparelho com mouse impreciso e sem hover, e vice-versa.
 4. **Tabela larga fixa a 1ª coluna sozinha.** `useResizableColumns` mede se a tabela transborda a
@@ -2465,8 +2480,11 @@ tela, 17 ações invisíveis em Minhas tarefas. Cada regra abaixo veio de um des
      opaco, sombra da última fixa, cabeçalho acima da alça de redimensionar); célula com `colspan`
      (linha de grupo, detalhe) não fixa. Catraca: `__tests__/tabelaFixaManual.test.tsx` reprova
      tabela nova com `cols.tableRef` + `border-collapse` sem a troca.
-   - Na célula fixa, o tom da linha (selecionada, vencida) não aparece — o fundo é branco opaco,
-     senão o que rola por baixo vaza; o tom segue nas demais células.
+   - **O tom da linha (selecionada, vencida, hover) aparece na célula fixa** (05/12): duas camadas
+     abaixo do conteúdo — `::before` branco opaco (o que rola não vaza) e `::after` com
+     `background-color: inherit` (o tom do `<tr>`); a borda e a sombra vão no `::after`. Na tabela
+     à mão a `.tabela-fixa` faz sozinha; no `StandardTable` a célula leva `celula-fixa bg-inherit`, e o
+     anel de foco da linha chega ao `::after` por `--sombra-fixa`.
 
 ---
 

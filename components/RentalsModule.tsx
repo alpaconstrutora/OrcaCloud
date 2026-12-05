@@ -2179,14 +2179,14 @@ const RentalsModule: React.FC<RentalsModuleProps> = ({ organizationId }) => {
                     <div role="tablist" onKeyDown={moverEntreAbas} className="flex flex-wrap items-center bg-gray-50 p-1 rounded-[10px] border border-gray-100 gap-1 max-w-full">
                         <button type="button" role="tab" aria-selected={activeTab === 'inventory'} tabIndex={activeTab === 'inventory' ? 0 : -1}
                             onClick={() => setActiveTab('inventory')}
-                            className={`outline-none focus-visible:ring-2 focus-visible:ring-blue-500 flex items-center gap-1.5 h-7 px-3 rounded-[6px] text-sm font-medium transition-all whitespace-nowrap ${activeTab === 'inventory' ? 'bg-white text-blue-600 shadow-sm' : 'text-gray-700 hover:text-gray-900'}`}
+                            className={`outline-none focus-visible:ring-2 focus-visible:ring-blue-500 flex items-center gap-1.5 h-7 pointer-coarse:h-8 px-3 rounded-[6px] text-sm font-medium transition-all whitespace-nowrap ${activeTab === 'inventory' ? 'bg-white text-blue-600 shadow-sm' : 'text-gray-700 hover:text-gray-900'}`}
                         >
                             <HomeIcon className="w-3.5 h-3.5" />
                             Imóveis
                         </button>
                         <button type="button" role="tab" aria-selected={activeTab === 'analysis'} tabIndex={activeTab === 'analysis' ? 0 : -1}
                             onClick={() => setActiveTab('analysis')}
-                            className={`outline-none focus-visible:ring-2 focus-visible:ring-blue-500 flex items-center gap-1.5 h-7 px-3 rounded-[6px] text-sm font-medium transition-all whitespace-nowrap ${activeTab === 'analysis' ? 'bg-white text-blue-600 shadow-sm' : 'text-gray-700 hover:text-gray-900'}`}
+                            className={`outline-none focus-visible:ring-2 focus-visible:ring-blue-500 flex items-center gap-1.5 h-7 pointer-coarse:h-8 px-3 rounded-[6px] text-sm font-medium transition-all whitespace-nowrap ${activeTab === 'analysis' ? 'bg-white text-blue-600 shadow-sm' : 'text-gray-700 hover:text-gray-900'}`}
                         >
                             <BarChart3 className="w-3.5 h-3.5" />
                             Análise
@@ -2231,7 +2231,7 @@ const RentalsModule: React.FC<RentalsModuleProps> = ({ organizationId }) => {
                                 aria-checked={analysisLeitura === l.id}
                                 onClick={() => setAnalysisLeitura(l.id)}
                                 title={l.dica}
-                                className={`px-3 h-7 rounded-[6px] text-sm font-medium whitespace-nowrap transition-all focus:outline-none focus-visible:ring-2 focus-visible:ring-blue-500/40 ${analysisLeitura === l.id ? 'bg-white text-blue-600 shadow-sm' : 'text-gray-700 hover:text-gray-900'}`}
+                                className={`px-3 h-7 pointer-coarse:h-8 rounded-[6px] text-sm font-medium whitespace-nowrap transition-all focus:outline-none focus-visible:ring-2 focus-visible:ring-blue-500/40 ${analysisLeitura === l.id ? 'bg-white text-blue-600 shadow-sm' : 'text-gray-700 hover:text-gray-900'}`}
                             >
                                 {l.label}
                             </button>
@@ -2314,7 +2314,7 @@ const RentalsModule: React.FC<RentalsModuleProps> = ({ organizationId }) => {
                                 />
                                 <button
                                     onClick={() => analysisCols.autoFit()}
-                                    className="p-1.5 rounded-[6px] text-gray-400 hover:text-gray-600 transition-all"
+                                    className="p-1.5 pointer-coarse:p-2 rounded-[6px] text-gray-400 hover:text-gray-600 transition-all"
                                     title="Ajustar largura das colunas ao conteúdo"
                                     aria-label="Ajustar largura das colunas ao conteúdo"
                                 >
@@ -2323,7 +2323,7 @@ const RentalsModule: React.FC<RentalsModuleProps> = ({ organizationId }) => {
                                 <button
                                     onClick={exportarAnalise}
                                     disabled={analysisRows.length === 0}
-                                    className="p-1.5 rounded-[6px] text-gray-400 hover:text-gray-600 transition-all disabled:opacity-40 disabled:cursor-not-allowed"
+                                    className="p-1.5 pointer-coarse:p-2 rounded-[6px] text-gray-400 hover:text-gray-600 transition-all disabled:opacity-40 disabled:cursor-not-allowed"
                                     title={analysisRows.length === 0 ? 'Nada para exportar: nenhuma linha na tabela' : 'Exportar a tabela para Excel (colunas visíveis, na ordem da tela)'}
                                     aria-label="Exportar a tabela para Excel"
                                 >
@@ -2480,7 +2480,7 @@ const RentalsModule: React.FC<RentalsModuleProps> = ({ organizationId }) => {
                                 />
                                 <button
                                     onClick={() => clientTypeCols.autoFit()}
-                                    className="p-1.5 rounded-[6px] text-gray-400 hover:text-gray-600 transition-all"
+                                    className="p-1.5 pointer-coarse:p-2 rounded-[6px] text-gray-400 hover:text-gray-600 transition-all"
                                     title="Ajustar largura das colunas ao conteúdo"
                                 >
                                     <MoveHorizontal className="w-4 h-4" />
@@ -2578,28 +2578,28 @@ const RentalsModule: React.FC<RentalsModuleProps> = ({ organizationId }) => {
                     <div role="tablist" onKeyDown={moverEntreAbas} className="flex flex-wrap items-center bg-gray-50 p-1 rounded-[10px] border border-gray-100 gap-1 max-w-full">
                         <button type="button" role="tab" aria-selected={activeTab === 'inventory'} tabIndex={activeTab === 'inventory' ? 0 : -1}
                             onClick={() => setActiveTab('inventory')}
-                            className={`outline-none focus-visible:ring-2 focus-visible:ring-blue-500 flex items-center gap-1.5 h-7 px-3 rounded-[6px] text-sm font-medium transition-all whitespace-nowrap ${activeTab === 'inventory' ? 'bg-white text-blue-600 shadow-sm' : 'text-gray-700 hover:text-gray-900'}`}
+                            className={`outline-none focus-visible:ring-2 focus-visible:ring-blue-500 flex items-center gap-1.5 h-7 pointer-coarse:h-8 px-3 rounded-[6px] text-sm font-medium transition-all whitespace-nowrap ${activeTab === 'inventory' ? 'bg-white text-blue-600 shadow-sm' : 'text-gray-700 hover:text-gray-900'}`}
                         >
                             <HomeIcon className="w-3.5 h-3.5" />
                             Unidades
                         </button>
                         <button type="button" role="tab" aria-selected={activeTab === 'deals'} tabIndex={activeTab === 'deals' ? 0 : -1}
                             onClick={() => setActiveTab('deals')}
-                            className={`outline-none focus-visible:ring-2 focus-visible:ring-blue-500 flex items-center gap-1.5 h-7 px-3 rounded-[6px] text-sm font-medium transition-all whitespace-nowrap ${activeTab === 'deals' ? 'bg-white text-blue-600 shadow-sm' : 'text-gray-700 hover:text-gray-900'}`}
+                            className={`outline-none focus-visible:ring-2 focus-visible:ring-blue-500 flex items-center gap-1.5 h-7 pointer-coarse:h-8 px-3 rounded-[6px] text-sm font-medium transition-all whitespace-nowrap ${activeTab === 'deals' ? 'bg-white text-blue-600 shadow-sm' : 'text-gray-700 hover:text-gray-900'}`}
                         >
                             <Tag className="w-3.5 h-3.5" />
                             Contratos
                         </button>
                         <button type="button" role="tab" aria-selected={activeTab === 'dashboard'} tabIndex={activeTab === 'dashboard' ? 0 : -1}
                             onClick={() => setActiveTab('dashboard')}
-                            className={`outline-none focus-visible:ring-2 focus-visible:ring-blue-500 flex items-center gap-1.5 h-7 px-3 rounded-[6px] text-sm font-medium transition-all whitespace-nowrap ${activeTab === 'dashboard' ? 'bg-white text-blue-600 shadow-sm' : 'text-gray-700 hover:text-gray-900'}`}
+                            className={`outline-none focus-visible:ring-2 focus-visible:ring-blue-500 flex items-center gap-1.5 h-7 pointer-coarse:h-8 px-3 rounded-[6px] text-sm font-medium transition-all whitespace-nowrap ${activeTab === 'dashboard' ? 'bg-white text-blue-600 shadow-sm' : 'text-gray-700 hover:text-gray-900'}`}
                         >
                             <TrendingUp className="w-3.5 h-3.5" />
                             Resultados
                         </button>
                         <button type="button" role="tab" aria-selected={activeTab === 'renewals'} tabIndex={activeTab === 'renewals' ? 0 : -1}
                             onClick={() => setActiveTab('renewals')}
-                            className={`outline-none focus-visible:ring-2 focus-visible:ring-blue-500 flex items-center gap-1.5 h-7 px-3 rounded-[6px] text-sm font-medium transition-all whitespace-nowrap ${activeTab === 'renewals' ? 'bg-white text-blue-600 shadow-sm' : 'text-gray-700 hover:text-gray-900'}`}
+                            className={`outline-none focus-visible:ring-2 focus-visible:ring-blue-500 flex items-center gap-1.5 h-7 pointer-coarse:h-8 px-3 rounded-[6px] text-sm font-medium transition-all whitespace-nowrap ${activeTab === 'renewals' ? 'bg-white text-blue-600 shadow-sm' : 'text-gray-700 hover:text-gray-900'}`}
                         >
                             <RefreshCw className="w-3.5 h-3.5" />
                             Renovações
@@ -2613,28 +2613,28 @@ const RentalsModule: React.FC<RentalsModuleProps> = ({ organizationId }) => {
                             que chega ao fim (pedido 24/11/2026). */}
                         <button type="button" role="tab" aria-selected={activeTab === 'reajustes'} tabIndex={activeTab === 'reajustes' ? 0 : -1}
                             onClick={() => setActiveTab('reajustes')}
-                            className={`outline-none focus-visible:ring-2 focus-visible:ring-blue-500 flex items-center gap-1.5 h-7 px-3 rounded-[6px] text-sm font-medium transition-all whitespace-nowrap ${activeTab === 'reajustes' ? 'bg-white text-blue-600 shadow-sm' : 'text-gray-700 hover:text-gray-900'}`}
+                            className={`outline-none focus-visible:ring-2 focus-visible:ring-blue-500 flex items-center gap-1.5 h-7 pointer-coarse:h-8 px-3 rounded-[6px] text-sm font-medium transition-all whitespace-nowrap ${activeTab === 'reajustes' ? 'bg-white text-blue-600 shadow-sm' : 'text-gray-700 hover:text-gray-900'}`}
                         >
                             <Percent className="w-3.5 h-3.5" />
                             Reajustes
                         </button>
                         <button type="button" role="tab" aria-selected={activeTab === 'brokers'} tabIndex={activeTab === 'brokers' ? 0 : -1}
                             onClick={() => setActiveTab('brokers')}
-                            className={`outline-none focus-visible:ring-2 focus-visible:ring-blue-500 flex items-center gap-1.5 h-7 px-3 rounded-[6px] text-sm font-medium transition-all whitespace-nowrap ${activeTab === 'brokers' ? 'bg-white text-blue-600 shadow-sm' : 'text-gray-700 hover:text-gray-900'}`}
+                            className={`outline-none focus-visible:ring-2 focus-visible:ring-blue-500 flex items-center gap-1.5 h-7 pointer-coarse:h-8 px-3 rounded-[6px] text-sm font-medium transition-all whitespace-nowrap ${activeTab === 'brokers' ? 'bg-white text-blue-600 shadow-sm' : 'text-gray-700 hover:text-gray-900'}`}
                         >
                             <User className="w-3.5 h-3.5" />
                             Corretores
                         </button>
                         <button type="button" role="tab" aria-selected={activeTab === 'price-tables'} tabIndex={activeTab === 'price-tables' ? 0 : -1}
                             onClick={() => setActiveTab('price-tables')}
-                            className={`outline-none focus-visible:ring-2 focus-visible:ring-blue-500 flex items-center gap-1.5 h-7 px-3 rounded-[6px] text-sm font-medium transition-all whitespace-nowrap ${activeTab === 'price-tables' ? 'bg-white text-blue-600 shadow-sm' : 'text-gray-700 hover:text-gray-900'}`}
+                            className={`outline-none focus-visible:ring-2 focus-visible:ring-blue-500 flex items-center gap-1.5 h-7 pointer-coarse:h-8 px-3 rounded-[6px] text-sm font-medium transition-all whitespace-nowrap ${activeTab === 'price-tables' ? 'bg-white text-blue-600 shadow-sm' : 'text-gray-700 hover:text-gray-900'}`}
                         >
                             <DollarSign className="w-3.5 h-3.5" />
                             Tabela de aluguéis
                         </button>
                         <button type="button" role="tab" aria-selected={activeTab === 'intelligence'} tabIndex={activeTab === 'intelligence' ? 0 : -1}
                             onClick={() => setActiveTab('intelligence')}
-                            className={`outline-none focus-visible:ring-2 focus-visible:ring-blue-500 flex items-center gap-1.5 h-7 px-3 rounded-[6px] text-sm font-medium transition-all whitespace-nowrap ${activeTab === 'intelligence' ? 'bg-white text-blue-600 shadow-sm' : 'text-gray-700 hover:text-gray-900'}`}
+                            className={`outline-none focus-visible:ring-2 focus-visible:ring-blue-500 flex items-center gap-1.5 h-7 pointer-coarse:h-8 px-3 rounded-[6px] text-sm font-medium transition-all whitespace-nowrap ${activeTab === 'intelligence' ? 'bg-white text-blue-600 shadow-sm' : 'text-gray-700 hover:text-gray-900'}`}
                         >
                             <Sliders className="w-3.5 h-3.5" />
                             Inteligência
@@ -2682,7 +2682,7 @@ const RentalsModule: React.FC<RentalsModuleProps> = ({ organizationId }) => {
                                         automático. Duplo clique no divisor da coluna já significa "restaurar padrão". */}
                                     <button
                                         onClick={() => unitsCols.autoFit()}
-                                        className="p-1.5 rounded-[6px] text-gray-400 hover:text-gray-600 transition-all"
+                                        className="p-1.5 pointer-coarse:p-2 rounded-[6px] text-gray-400 hover:text-gray-600 transition-all"
                                         title="Ajustar largura das colunas ao conteúdo"
                                     >
                                         <MoveHorizontal className="w-4 h-4" />
@@ -2690,10 +2690,10 @@ const RentalsModule: React.FC<RentalsModuleProps> = ({ organizationId }) => {
                                     <div className="w-px h-5 bg-gray-200 mx-0.5"></div>
                                 </>
                             )}
-                            <button onClick={() => setViewMode('grid')} className={`p-1.5 rounded-[6px] transition-all ${viewMode === 'grid' ? 'bg-blue-600 text-white' : 'text-gray-400 hover:text-gray-600'}`} title="Grade"><LayoutGrid className="w-4 h-4" /></button>
-                            <button onClick={() => setViewMode('list')} className={`p-1.5 rounded-[6px] transition-all ${viewMode === 'list' ? 'bg-blue-600 text-white' : 'text-gray-400 hover:text-gray-600'}`} title="Lista"><List className="w-4 h-4" /></button>
+                            <button onClick={() => setViewMode('grid')} className={`p-1.5 pointer-coarse:p-2 rounded-[6px] transition-all ${viewMode === 'grid' ? 'bg-blue-600 text-white' : 'text-gray-400 hover:text-gray-600'}`} title="Grade"><LayoutGrid className="w-4 h-4" /></button>
+                            <button onClick={() => setViewMode('list')} className={`p-1.5 pointer-coarse:p-2 rounded-[6px] transition-all ${viewMode === 'list' ? 'bg-blue-600 text-white' : 'text-gray-400 hover:text-gray-600'}`} title="Lista"><List className="w-4 h-4" /></button>
                             {selectedBuildingId && (
-                                <button onClick={() => setViewMode('tower')} className={`p-1.5 rounded-[6px] transition-all ${viewMode === 'tower' ? 'bg-blue-600 text-white' : 'text-gray-400 hover:text-gray-600'}`} title="Torre"><Building2 className="w-4 h-4" /></button>
+                                <button onClick={() => setViewMode('tower')} className={`p-1.5 pointer-coarse:p-2 rounded-[6px] transition-all ${viewMode === 'tower' ? 'bg-blue-600 text-white' : 'text-gray-400 hover:text-gray-600'}`} title="Torre"><Building2 className="w-4 h-4" /></button>
                             )}
                         </div>
                     </div>
@@ -3029,7 +3029,7 @@ const RentalsModule: React.FC<RentalsModuleProps> = ({ organizationId }) => {
                                             {/* Ajustar largura ao conteúdo (§6.1.2) — sob comando explícito, nunca automático. */}
                                             <button
                                                 onClick={() => dealCols.autoFit()}
-                                                className="p-1.5 rounded-[6px] text-gray-400 hover:text-gray-600 transition-all"
+                                                className="p-1.5 pointer-coarse:p-2 rounded-[6px] text-gray-400 hover:text-gray-600 transition-all"
                                                 title="Ajustar largura das colunas ao conteúdo"
                                             >
                                                 <MoveHorizontal className="w-4 h-4" />
@@ -3037,8 +3037,8 @@ const RentalsModule: React.FC<RentalsModuleProps> = ({ organizationId }) => {
                                             <div className="w-px h-5 bg-gray-200 mx-0.5"></div>
                                         </>
                                     )}
-                                    <button onClick={() => setViewMode('grid')} className={`p-1.5 rounded-[6px] transition-all ${viewMode === 'grid' ? 'bg-blue-600 text-white' : 'text-gray-400 hover:text-gray-600'}`} title="Grade"><LayoutGrid className="w-4 h-4" /></button>
-                                    <button onClick={() => setViewMode('list')} className={`p-1.5 rounded-[6px] transition-all ${viewMode === 'list' ? 'bg-blue-600 text-white' : 'text-gray-400 hover:text-gray-600'}`} title="Lista"><List className="w-4 h-4" /></button>
+                                    <button onClick={() => setViewMode('grid')} className={`p-1.5 pointer-coarse:p-2 rounded-[6px] transition-all ${viewMode === 'grid' ? 'bg-blue-600 text-white' : 'text-gray-400 hover:text-gray-600'}`} title="Grade"><LayoutGrid className="w-4 h-4" /></button>
+                                    <button onClick={() => setViewMode('list')} className={`p-1.5 pointer-coarse:p-2 rounded-[6px] transition-all ${viewMode === 'list' ? 'bg-blue-600 text-white' : 'text-gray-400 hover:text-gray-600'}`} title="Lista"><List className="w-4 h-4" /></button>
                                 </div>
                             </div>
 
@@ -3272,7 +3272,7 @@ const RentalsModule: React.FC<RentalsModuleProps> = ({ organizationId }) => {
                             {/* Ajustar largura ao conteúdo (§6.1.2) — sob comando explícito, nunca automático. */}
                             <button
                                 onClick={() => brokerCols.autoFit()}
-                                className="p-1.5 rounded-[6px] text-gray-400 hover:text-gray-600 transition-all"
+                                className="p-1.5 pointer-coarse:p-2 rounded-[6px] text-gray-400 hover:text-gray-600 transition-all"
                                 title="Ajustar largura das colunas ao conteúdo"
                             >
                                 <MoveHorizontal className="w-4 h-4" />

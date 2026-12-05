@@ -1414,7 +1414,7 @@ const SupplyChainOrderDetails: React.FC<SupplyChainOrderDetailsProps> = ({ order
                             key={aba.id}
                             type="button"
                             onClick={() => setAbaDetalhe(aba.id)}
-                            className={`outline-none focus-visible:ring-2 focus-visible:ring-blue-500 flex items-center gap-1.5 px-3 h-7 rounded-[6px] text-sm font-medium whitespace-nowrap transition-all ${abaDetalhe === aba.id
+                            className={`outline-none focus-visible:ring-2 focus-visible:ring-blue-500 flex items-center gap-1.5 px-3 h-7 pointer-coarse:h-8 rounded-[6px] text-sm font-medium whitespace-nowrap transition-all ${abaDetalhe === aba.id
                                 ? `bg-white ${A.text} shadow-sm`
                                 : 'text-gray-700 hover:text-gray-900'
                                 }`}
@@ -1515,7 +1515,7 @@ const SupplyChainOrderDetails: React.FC<SupplyChainOrderDetailsProps> = ({ order
                                 <button
                                     type="button"
                                     onClick={() => colsItens.autoFit()}
-                                    className="p-1.5 rounded-[6px] text-gray-400 hover:text-gray-600 transition-all"
+                                    className="p-1.5 pointer-coarse:p-2 rounded-[6px] text-gray-400 hover:text-gray-600 transition-all"
                                     title="Ajustar largura das colunas ao conteúdo"
                                 >
                                     <MoveHorizontal className="w-4 h-4" />

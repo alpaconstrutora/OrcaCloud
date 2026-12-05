@@ -287,7 +287,7 @@ const RentalRenewals: React.FC<Props> = ({ organizationId, clients = [], onChang
                     role="radio"
                     aria-checked={visao === id}
                     onClick={() => setVisao(id)}
-                    className={`h-7 px-3 rounded-[6px] text-sm font-medium transition-all outline-none focus-visible:ring-2 focus-visible:ring-blue-500 ${
+                    className={`h-7 pointer-coarse:h-8 px-3 rounded-[6px] text-sm font-medium transition-all outline-none focus-visible:ring-2 focus-visible:ring-blue-500 ${
                         visao === id ? 'bg-white text-blue-600 shadow-sm' : 'text-gray-700 hover:text-gray-900'
                     }`}
                 >
@@ -413,7 +413,7 @@ const RentalRenewals: React.FC<Props> = ({ organizationId, clients = [], onChang
                             {/* Ajustar largura ao conteúdo (§6.1.2) — sob comando explícito, nunca automático. */}
                             <button
                                 onClick={() => cols.autoFit()}
-                                className="p-1.5 rounded-[6px] text-gray-400 hover:text-gray-600 transition-all"
+                                className="p-1.5 pointer-coarse:p-2 rounded-[6px] text-gray-400 hover:text-gray-600 transition-all"
                                 title="Ajustar largura das colunas ao conteúdo"
                             >
                                 <MoveHorizontal className="w-4 h-4" />

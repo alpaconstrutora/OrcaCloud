@@ -60,7 +60,7 @@ const TabBtn: React.FC<{
     aria-selected={active}
     tabIndex={active ? 0 : -1}
     onClick={onClick}
-    className={`flex items-center gap-1.5 px-3 h-7 rounded-[6px] text-sm font-medium whitespace-nowrap transition-all outline-none focus-visible:ring-2 focus-visible:ring-blue-500
+    className={`flex items-center gap-1.5 px-3 h-7 pointer-coarse:h-8 rounded-[6px] text-sm font-medium whitespace-nowrap transition-all outline-none focus-visible:ring-2 focus-visible:ring-blue-500
       ${active
         ? 'bg-white text-blue-600 shadow-sm'
         : 'text-gray-700 hover:text-gray-900'}`}
@@ -259,7 +259,7 @@ const ProjectSelector: React.FC<{
               {/* §6.1.2 — auto-ajuste sob comando explícito */}
               <button
                 onClick={() => cols.autoFit()}
-                className="p-1.5 rounded-[6px] text-gray-400 hover:text-gray-600 transition-all"
+                className="p-1.5 pointer-coarse:p-2 rounded-[6px] text-gray-400 hover:text-gray-600 transition-all"
                 title="Ajustar largura das colunas ao conteúdo"
               >
                 <MoveHorizontal className="w-4 h-4" />
@@ -449,7 +449,7 @@ const OperacionalModule: React.FC<Props> = ({
             <div role="tablist" onKeyDown={moverEntreAbas} className="flex flex-wrap items-center bg-gray-50 p-1 rounded-[10px] border border-gray-100 gap-1 max-w-full">
               <button type="button" role="tab" aria-selected={preView === 'select'} tabIndex={preView === 'select' ? 0 : -1}
                 onClick={() => setPreView('select')}
-                className={`outline-none focus-visible:ring-2 focus-visible:ring-blue-500 flex items-center gap-1.5 px-3 h-7 rounded-[6px] text-sm font-medium whitespace-nowrap transition-all ${
+                className={`outline-none focus-visible:ring-2 focus-visible:ring-blue-500 flex items-center gap-1.5 px-3 h-7 pointer-coarse:h-8 rounded-[6px] text-sm font-medium whitespace-nowrap transition-all ${
                   preView === 'select' ? 'bg-white text-blue-600 shadow-sm' : 'text-gray-700 hover:text-gray-900'
                 }`}
               >
@@ -458,7 +458,7 @@ const OperacionalModule: React.FC<Props> = ({
               </button>
               <button type="button" role="tab" aria-selected={preView === 'manage'} tabIndex={preView === 'manage' ? 0 : -1}
                 onClick={() => setPreView('manage')}
-                className={`outline-none focus-visible:ring-2 focus-visible:ring-blue-500 flex items-center gap-1.5 px-3 h-7 rounded-[6px] text-sm font-medium whitespace-nowrap transition-all ${
+                className={`outline-none focus-visible:ring-2 focus-visible:ring-blue-500 flex items-center gap-1.5 px-3 h-7 pointer-coarse:h-8 rounded-[6px] text-sm font-medium whitespace-nowrap transition-all ${
                   preView === 'manage' ? 'bg-white text-blue-600 shadow-sm' : 'text-gray-700 hover:text-gray-900'
                 }`}
               >

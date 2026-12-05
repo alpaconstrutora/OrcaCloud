@@ -291,7 +291,7 @@ export default function DebtAllocations({ contract, saldoDevedor, onSalvou }: Pr
                                         <td className="px-6 py-2.5 text-right">
                                             <button
                                                 onClick={() => remover(i)}
-                                                className="p-1.5 rounded-[6px] border border-red-100 text-red-500 bg-white hover:bg-red-50 transition-all active:scale-95"
+                                                className="p-1.5 pointer-coarse:p-2 rounded-[6px] border border-red-100 text-red-500 bg-white hover:bg-red-50 transition-all active:scale-95"
                                                 title="Remover destino"
                                             >
                                                 <Trash2 className="w-4 h-4" />

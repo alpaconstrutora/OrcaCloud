@@ -83,7 +83,7 @@ export const RiscosMatriz: React.FC<Props> = ({ riscos, carregando, faixasDoMapa
                     <div className="flex items-center bg-gray-50 p-1 rounded-[10px] border border-gray-100 gap-1" role="group" aria-label="Leitura do mapa">
                         {(['inerente', 'residual'] as Leitura[]).map(l => (
                             <button key={l} type="button" aria-pressed={leitura === l} onClick={() => { setLeitura(l); setCelula(null); }}
-                                className={`px-3 h-7 rounded-[6px] text-sm font-medium transition-all ${leitura === l ? 'bg-white text-blue-600 shadow-sm' : 'text-gray-700 hover:text-gray-900'}`}>
+                                className={`px-3 h-7 pointer-coarse:h-8 rounded-[6px] text-sm font-medium transition-all ${leitura === l ? 'bg-white text-blue-600 shadow-sm' : 'text-gray-700 hover:text-gray-900'}`}>
                                 {l === 'inerente' ? 'Inerente' : 'Residual'}
                             </button>
                         ))}

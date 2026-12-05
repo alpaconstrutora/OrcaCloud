@@ -84,7 +84,7 @@ export function FiscalModule({ onViewOrder, onViewPayable }: Props) {
           <button type="button" role="tab" aria-selected={page === n.id} tabIndex={page === n.id ? 0 : -1}
             key={n.id}
             onClick={() => setPage(n.id)}
-            className={`outline-none focus-visible:ring-2 focus-visible:ring-blue-500 flex items-center gap-1.5 px-3 h-7 rounded-[6px] text-sm font-medium whitespace-nowrap transition-all ${
+            className={`outline-none focus-visible:ring-2 focus-visible:ring-blue-500 flex items-center gap-1.5 px-3 h-7 pointer-coarse:h-8 rounded-[6px] text-sm font-medium whitespace-nowrap transition-all ${
               page === n.id ? 'bg-white text-blue-600 shadow-sm' : 'text-gray-700 hover:text-gray-900'
             }`}
           >

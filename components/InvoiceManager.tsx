@@ -367,14 +367,14 @@ const InvoiceManager: React.FC<InvoiceManagerProps> = ({ supplier, portalToken }
                             <div className="w-px h-5 bg-gray-200 mx-0.5"></div>
                             <button
                                 onClick={() => setViewMode('grid')}
-                                className={`p-1.5 rounded-[6px] transition-all ${viewMode === 'grid' ? 'bg-blue-600 text-white' : 'text-gray-400 hover:text-gray-600'}`}
+                                className={`p-1.5 pointer-coarse:p-2 rounded-[6px] transition-all ${viewMode === 'grid' ? 'bg-blue-600 text-white' : 'text-gray-400 hover:text-gray-600'}`}
                                 title="Visualização em grade"
                             >
                                 <LayoutDashboard className="w-4 h-4" />
                             </button>
                             <button
                                 onClick={() => setViewMode('list')}
-                                className={`p-1.5 rounded-[6px] transition-all ${viewMode === 'list' ? 'bg-blue-600 text-white' : 'text-gray-400 hover:text-gray-600'}`}
+                                className={`p-1.5 pointer-coarse:p-2 rounded-[6px] transition-all ${viewMode === 'list' ? 'bg-blue-600 text-white' : 'text-gray-400 hover:text-gray-600'}`}
                                 title="Visualização em lista"
                             >
                                 <Table2 className="w-4 h-4" />

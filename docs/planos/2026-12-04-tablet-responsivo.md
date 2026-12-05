@@ -97,7 +97,7 @@ Detalhado depois da medição da publicação 1 (as larguras mudam com o menu em
 - [x] Publicação 2 — publicada (#945, `9890444`)
 - [x] Publicação 3 — coluna fixa nas tabelas escritas à mão: código, testes e guia na frente `tablet-tabelas`
 - [x] Publicação 3 — medição final: Vendas (caixa + imóvel), Dívidas (contrato) e Documentos (caixa + nome) presos ao rolar
-- [ ] Publicação 3 — publicada
+- [x] Publicação 3 — publicada (#949, `122f682`, conferida no domínio)
 
 ### O que a publicação 3 fez (frente `tablet-tabelas`)
 
@@ -144,3 +144,32 @@ Detalhado depois da medição da publicação 1 (as larguras mudam com o menu em
 `c:/tmp/pwtest/tablet-telas.cjs <BASE>`: login do `agente-leitura` (senha em `PW_SENHA`), toque
 ligado, gravações bloqueadas, 10 telas × {768×1024, 1024×768}; mede barra lateral, largura útil,
 título quebrado, valores de KPI cortados, controles fora da tela, alvos < 32 px; salva capturas.
+
+## Sobras (05/12/2026)
+
+Depois da publicação 3 relatei o que ficou de fora (caixas de seleção de 16 px; botões-ícone escritos
+à mão; cabeçalhos de ordenação contados como alvo pequeno; tom da linha que some na célula presa).
+Pedido seguinte:
+
+> Ataque o que sobrou
+
+| Sobra | O que fazer | Como sei que terminou |
+|---|---|---|
+| Caixa de seleção / radio 16 px | só com dedo (`pointer: coarse`): caixa desenhada pelo app, 20 px, com área de toque invisível de 32 px (`::before`); no mouse, a nativa de sempre | medição: alvo efetivo ≥ 32 px |
+| Botão-ícone escrito à mão | a medição lista os alvos pequenos por desenho; corrigir na origem (componente ou padrão repetido) | medição: lista vazia ou só o justificado |
+| Cabeçalho de ordenação | falso positivo da MEDIÇÃO (o `<th>` inteiro recebe o toque) — corrigir o roteiro, não o app | roteiro mede o `<th>` |
+| Tom da linha na célula presa | `.tabela-fixa`: fundo da célula = tom herdado da linha sobre camada branca opaca (pseudo-elementos abaixo do conteúdo) | medição: cor da célula presa = cor da linha |
+
+Medição de 05/12 (preview da frente `tablet-sobras`, 21 telas × 768/1024, toque emulado): tom da
+célula presa = tom da linha nas 3 tabelas com linha colorida (contas a pagar, a receber, boletos);
+caixa de seleção e cabeçalho de ordenação fora da lista de alvos pequenos. A lista por desenho
+mostrou que o resto era cópia de dois desenhos — ícone `p-1.5 rounded-[6px]` (169) e aba
+`px-3 h-7 rounded-[6px]` (100) — mais 11 avulsos (links de texto de 20 px, interruptor, recolher
+menu, círculo da tarefa, ações da Central, "Mais ações" do `InlineActionTray`).
+
+- [x] Caixa de seleção no dedo + mapa das cores `accent-*` — `__tests__/caixaNoDedo.test.ts`
+- [x] Tom da linha na célula presa: `.tabela-fixa` e `StandardTable` (`celula-fixa`)
+- [x] Roteiro de medição: `<th>` de ordenação e área de `::before` contam
+- [x] Botões à mão: os dois desenhos em lote + 11 avulsos — `__tests__/alvoNoDedo.test.ts`
+- [x] Medição final na frente (`tablet-sobras2`): 0 alvos < 32 px em 41 das 42 telas; o último ("Atualizar dados" do Planejamento, espremido a 31 px na barra em 1024) levou `shrink-0`
+- [ ] Publicada

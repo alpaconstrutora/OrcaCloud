@@ -3147,61 +3147,61 @@ const BankReconciliation: React.FC<BankReconciliationProps> = ({ organizationId,
                 <div role="tablist" onKeyDown={moverEntreAbas} aria-label="Abas da Conciliação Bancária" className="flex flex-wrap items-center bg-gray-50 p-1 rounded-[10px] border border-gray-100 gap-1 max-w-full">
                     <button type="button" role="tab" aria-selected={activeView === 'dashboard'} tabIndex={activeView === 'dashboard' ? 0 : -1}
                         onClick={() => setActiveView('dashboard')}
-                        className={`outline-none focus-visible:ring-2 focus-visible:ring-blue-500 px-3 h-7 rounded-[6px] text-sm font-medium whitespace-nowrap transition-all ${activeView === 'dashboard' ? 'bg-white text-blue-600 shadow-sm' : 'text-gray-700 hover:text-gray-900'}`}
+                        className={`outline-none focus-visible:ring-2 focus-visible:ring-blue-500 px-3 h-7 pointer-coarse:h-8 rounded-[6px] text-sm font-medium whitespace-nowrap transition-all ${activeView === 'dashboard' ? 'bg-white text-blue-600 shadow-sm' : 'text-gray-700 hover:text-gray-900'}`}
                     >
                         Dashboard
                     </button>
                     <button type="button" role="tab" aria-selected={activeView === 'statement'} tabIndex={activeView === 'statement' ? 0 : -1}
                         onClick={() => setActiveView('statement')}
-                        className={`outline-none focus-visible:ring-2 focus-visible:ring-blue-500 px-3 h-7 rounded-[6px] text-sm font-medium whitespace-nowrap transition-all ${activeView === 'statement' ? 'bg-white text-blue-600 shadow-sm' : 'text-gray-700 hover:text-gray-900'}`}
+                        className={`outline-none focus-visible:ring-2 focus-visible:ring-blue-500 px-3 h-7 pointer-coarse:h-8 rounded-[6px] text-sm font-medium whitespace-nowrap transition-all ${activeView === 'statement' ? 'bg-white text-blue-600 shadow-sm' : 'text-gray-700 hover:text-gray-900'}`}
                     >
                         Extrato
                     </button>
                     <button type="button" role="tab" aria-selected={activeView === 'center'} tabIndex={activeView === 'center' ? 0 : -1}
                         onClick={() => setActiveView('center')}
-                        className={`outline-none focus-visible:ring-2 focus-visible:ring-blue-500 px-3 h-7 rounded-[6px] text-sm font-medium whitespace-nowrap transition-all ${activeView === 'center' ? 'bg-white text-blue-600 shadow-sm' : 'text-gray-700 hover:text-gray-900'}`}
+                        className={`outline-none focus-visible:ring-2 focus-visible:ring-blue-500 px-3 h-7 pointer-coarse:h-8 rounded-[6px] text-sm font-medium whitespace-nowrap transition-all ${activeView === 'center' ? 'bg-white text-blue-600 shadow-sm' : 'text-gray-700 hover:text-gray-900'}`}
                     >
                         Central
                     </button>
                     <button type="button" role="tab" aria-selected={activeView === 'divergences'} tabIndex={activeView === 'divergences' ? 0 : -1}
                         onClick={() => setActiveView('divergences')}
-                        className={`outline-none focus-visible:ring-2 focus-visible:ring-blue-500 px-3 h-7 rounded-[6px] text-sm font-medium whitespace-nowrap transition-all ${activeView === 'divergences' ? 'bg-white text-blue-600 shadow-sm' : 'text-gray-700 hover:text-gray-900'}`}
+                        className={`outline-none focus-visible:ring-2 focus-visible:ring-blue-500 px-3 h-7 pointer-coarse:h-8 rounded-[6px] text-sm font-medium whitespace-nowrap transition-all ${activeView === 'divergences' ? 'bg-white text-blue-600 shadow-sm' : 'text-gray-700 hover:text-gray-900'}`}
                     >
                         Divergências
                     </button>
                     <button type="button" role="tab" aria-selected={activeView === 'anomalies'} tabIndex={activeView === 'anomalies' ? 0 : -1}
                         onClick={() => setActiveView('anomalies')}
-                        className={`outline-none focus-visible:ring-2 focus-visible:ring-blue-500 px-3 h-7 rounded-[6px] text-sm font-medium whitespace-nowrap transition-all ${activeView === 'anomalies' ? 'bg-white text-blue-600 shadow-sm' : 'text-gray-700 hover:text-gray-900'}`}
+                        className={`outline-none focus-visible:ring-2 focus-visible:ring-blue-500 px-3 h-7 pointer-coarse:h-8 rounded-[6px] text-sm font-medium whitespace-nowrap transition-all ${activeView === 'anomalies' ? 'bg-white text-blue-600 shadow-sm' : 'text-gray-700 hover:text-gray-900'}`}
                     >
                         Anomalias
                     </button>
                     <button type="button" role="tab" aria-selected={activeView === 'pending'} tabIndex={activeView === 'pending' ? 0 : -1}
                         onClick={() => setActiveView('pending')}
-                        className={`outline-none focus-visible:ring-2 focus-visible:ring-blue-500 px-3 h-7 rounded-[6px] text-sm font-medium whitespace-nowrap transition-all ${activeView === 'pending' ? 'bg-white text-blue-600 shadow-sm' : 'text-gray-700 hover:text-gray-900'}`}
+                        className={`outline-none focus-visible:ring-2 focus-visible:ring-blue-500 px-3 h-7 pointer-coarse:h-8 rounded-[6px] text-sm font-medium whitespace-nowrap transition-all ${activeView === 'pending' ? 'bg-white text-blue-600 shadow-sm' : 'text-gray-700 hover:text-gray-900'}`}
                     >
                         Pendentes
                     </button>
                     <button type="button" role="tab" aria-selected={activeView === 'conciliated'} tabIndex={activeView === 'conciliated' ? 0 : -1}
                         onClick={() => setActiveView('conciliated')}
-                        className={`outline-none focus-visible:ring-2 focus-visible:ring-blue-500 px-3 h-7 rounded-[6px] text-sm font-medium whitespace-nowrap transition-all ${activeView === 'conciliated' ? 'bg-white text-blue-600 shadow-sm' : 'text-gray-700 hover:text-gray-900'}`}
+                        className={`outline-none focus-visible:ring-2 focus-visible:ring-blue-500 px-3 h-7 pointer-coarse:h-8 rounded-[6px] text-sm font-medium whitespace-nowrap transition-all ${activeView === 'conciliated' ? 'bg-white text-blue-600 shadow-sm' : 'text-gray-700 hover:text-gray-900'}`}
                     >
                         Conciliados
                     </button>
                     <button type="button" role="tab" aria-selected={activeView === 'categories'} tabIndex={activeView === 'categories' ? 0 : -1}
                         onClick={() => setActiveView('categories')}
-                        className={`outline-none focus-visible:ring-2 focus-visible:ring-blue-500 px-3 h-7 rounded-[6px] text-sm font-medium whitespace-nowrap transition-all ${activeView === 'categories' ? 'bg-white text-blue-600 shadow-sm' : 'text-gray-700 hover:text-gray-900'}`}
+                        className={`outline-none focus-visible:ring-2 focus-visible:ring-blue-500 px-3 h-7 pointer-coarse:h-8 rounded-[6px] text-sm font-medium whitespace-nowrap transition-all ${activeView === 'categories' ? 'bg-white text-blue-600 shadow-sm' : 'text-gray-700 hover:text-gray-900'}`}
                     >
                         Categorias
                     </button>
                     <button type="button" role="tab" aria-selected={activeView === 'close'} tabIndex={activeView === 'close' ? 0 : -1}
                         onClick={() => setActiveView('close')}
-                        className={`outline-none focus-visible:ring-2 focus-visible:ring-blue-500 px-3 h-7 rounded-[6px] text-sm font-medium whitespace-nowrap transition-all ${activeView === 'close' ? 'bg-white text-blue-600 shadow-sm' : 'text-gray-700 hover:text-gray-900'}`}
+                        className={`outline-none focus-visible:ring-2 focus-visible:ring-blue-500 px-3 h-7 pointer-coarse:h-8 rounded-[6px] text-sm font-medium whitespace-nowrap transition-all ${activeView === 'close' ? 'bg-white text-blue-600 shadow-sm' : 'text-gray-700 hover:text-gray-900'}`}
                     >
                         Fechamento
                     </button>
                     <button type="button" role="tab" aria-selected={activeView === 'prolabore'} tabIndex={activeView === 'prolabore' ? 0 : -1}
                         onClick={() => setActiveView('prolabore')}
-                        className={`outline-none focus-visible:ring-2 focus-visible:ring-blue-500 px-3 h-7 rounded-[6px] text-sm font-medium whitespace-nowrap transition-all ${activeView === 'prolabore' ? 'bg-white text-blue-600 shadow-sm' : 'text-gray-700 hover:text-gray-900'}`}
+                        className={`outline-none focus-visible:ring-2 focus-visible:ring-blue-500 px-3 h-7 pointer-coarse:h-8 rounded-[6px] text-sm font-medium whitespace-nowrap transition-all ${activeView === 'prolabore' ? 'bg-white text-blue-600 shadow-sm' : 'text-gray-700 hover:text-gray-900'}`}
                     >
                         Pró-labore
                     </button>
@@ -3985,7 +3985,7 @@ const BankReconciliation: React.FC<BankReconciliationProps> = ({ organizationId,
                                             Duplo clique no divisor segue "restaurar padrão". */}
                                         <button
                                             onClick={() => statementResize.autoFit()}
-                                            className="p-1.5 rounded-[6px] text-gray-400 hover:text-gray-600 transition-all"
+                                            className="p-1.5 pointer-coarse:p-2 rounded-[6px] text-gray-400 hover:text-gray-600 transition-all"
                                             title="Ajustar largura das colunas ao conteúdo"
                                         >
                                             <MoveHorizontal className="w-4 h-4" />
@@ -4006,7 +4006,7 @@ const BankReconciliation: React.FC<BankReconciliationProps> = ({ organizationId,
                                             Duplo clique no divisor segue "restaurar padrão". */}
                                         <button
                                             onClick={() => pendingBankResize.autoFit()}
-                                            className="p-1.5 rounded-[6px] text-gray-400 hover:text-gray-600 transition-all"
+                                            className="p-1.5 pointer-coarse:p-2 rounded-[6px] text-gray-400 hover:text-gray-600 transition-all"
                                             title="Ajustar largura das colunas ao conteúdo"
                                         >
                                             <MoveHorizontal className="w-4 h-4" />
@@ -4668,7 +4668,7 @@ const BankReconciliation: React.FC<BankReconciliationProps> = ({ organizationId,
                                                 Duplo clique no divisor segue "restaurar padrão". */}
                                             <button
                                                 onClick={() => pendingInternalResize.autoFit()}
-                                                className="p-1.5 rounded-[6px] text-gray-400 hover:text-gray-600 transition-all"
+                                                className="p-1.5 pointer-coarse:p-2 rounded-[6px] text-gray-400 hover:text-gray-600 transition-all"
                                                 title="Ajustar largura das colunas ao conteúdo"
                                             >
                                                 <MoveHorizontal className="w-4 h-4" />

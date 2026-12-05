@@ -254,7 +254,7 @@ const SolicitacaoCompraForm: React.FC<Props> = ({ editingId, initialDraft, orige
     return (
         <div className="space-y-6 pb-20">
             <div className="flex items-start gap-3">
-                <button onClick={voltar} className="mt-1 p-1.5 rounded-[6px] text-gray-500 hover:bg-gray-100 transition-colors" title="Voltar para a lista">
+                <button onClick={voltar} className="mt-1 p-1.5 pointer-coarse:p-2 rounded-[6px] text-gray-500 hover:bg-gray-100 transition-colors" title="Voltar para a lista">
                     <ArrowLeft className="w-5 h-5" />
                 </button>
                 <div>

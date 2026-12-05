@@ -94,7 +94,7 @@ export function TabsBar<T extends string>({ tabs, value, onChange, children, cla
         ? `relative flex items-center gap-1.5 h-9 px-1 rounded-[6px] text-sm font-medium whitespace-nowrap transition-colors outline-none focus-visible:ring-2 focus-visible:ring-offset-1 ${cor.anel} after:absolute after:inset-x-0 after:bottom-0 after:h-0.5 after:rounded-full ${
             active ? cor.sublinhada : 'text-gray-600 hover:text-gray-900 after:bg-transparent hover:after:bg-gray-300'
         }`
-        : `flex items-center gap-1.5 px-3 h-7 rounded-[6px] text-sm font-medium whitespace-nowrap transition-all outline-none focus-visible:ring-2 ${cor.anel} ${
+        : `flex items-center gap-1.5 px-3 h-7 pointer-coarse:h-8 rounded-[6px] text-sm font-medium whitespace-nowrap transition-all outline-none focus-visible:ring-2 ${cor.anel} ${
             active ? cor.ativa : 'text-gray-700 hover:text-gray-900'
         }`;
     const trilho = (

@@ -59,7 +59,7 @@ export function TabsTrigger({ value, children, className = '' }: { value: string
       // valor inicial vazio do <Tabs> não pode tirar o trilho do teclado).
       tabIndex={active || current === '' ? 0 : -1}
       onClick={() => onValueChange(value)}
-      className={`px-3 h-7 rounded-[6px] text-sm font-medium whitespace-nowrap transition-all outline-none focus-visible:ring-2 focus-visible:ring-blue-500 ${
+      className={`px-3 h-7 pointer-coarse:h-8 rounded-[6px] text-sm font-medium whitespace-nowrap transition-all outline-none focus-visible:ring-2 focus-visible:ring-blue-500 ${
         active
           ? 'bg-white text-blue-600 shadow-sm'
           : 'text-gray-700 hover:text-gray-900'

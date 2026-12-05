@@ -699,7 +699,7 @@ export const UnitEditor: React.FC<Props> = ({ tower, floors = SEM_PAVIMENTOS, on
                 onClick={() => cols.autoFit()}
                 title="Ajustar largura das colunas ao conteúdo"
                 aria-label="Ajustar largura das colunas ao conteúdo"
-                className="p-1.5 rounded-[6px] text-gray-400 hover:text-gray-600 transition-all"
+                className="p-1.5 pointer-coarse:p-2 rounded-[6px] text-gray-400 hover:text-gray-600 transition-all"
               >
                 <MoveHorizontal className="w-4 h-4" />
               </button>

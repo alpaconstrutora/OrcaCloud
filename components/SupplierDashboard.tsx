@@ -376,7 +376,7 @@ const SupplierDashboard: React.FC<SupplierDashboardProps> = ({
                                 <div className="flex items-center h-9 bg-white px-1 rounded-[10px] border border-gray-100 gap-1 shrink-0">
                                     <button
                                         onClick={() => setViewMode('grid')}
-                                        className={`p-1.5 rounded-[6px] transition-all ${viewMode === 'grid'
+                                        className={`p-1.5 pointer-coarse:p-2 rounded-[6px] transition-all ${viewMode === 'grid'
                                             ? 'bg-blue-600 text-white'
                                             : 'text-gray-400 hover:text-gray-600'
                                             }`}
@@ -385,7 +385,7 @@ const SupplierDashboard: React.FC<SupplierDashboardProps> = ({
                                     </button>
                                     <button
                                         onClick={() => setViewMode('list')}
-                                        className={`p-1.5 rounded-[6px] transition-all ${viewMode === 'list'
+                                        className={`p-1.5 pointer-coarse:p-2 rounded-[6px] transition-all ${viewMode === 'list'
                                             ? 'bg-blue-600 text-white'
                                             : 'text-gray-400 hover:text-gray-600'
                                             }`}
@@ -551,7 +551,7 @@ const SupplierDashboard: React.FC<SupplierDashboardProps> = ({
                             <div className="flex items-center h-9 bg-white px-1 rounded-[10px] border border-gray-100 gap-1 shrink-0">
                                 <button
                                     onClick={() => setViewMode('grid')}
-                                    className={`p-1.5 rounded-[6px] transition-all ${viewMode === 'grid'
+                                    className={`p-1.5 pointer-coarse:p-2 rounded-[6px] transition-all ${viewMode === 'grid'
                                         ? 'bg-blue-600 text-white'
                                         : 'text-gray-400 hover:text-gray-600'
                                         }`}
@@ -560,7 +560,7 @@ const SupplierDashboard: React.FC<SupplierDashboardProps> = ({
                                 </button>
                                 <button
                                     onClick={() => setViewMode('list')}
-                                    className={`p-1.5 rounded-[6px] transition-all ${viewMode === 'list'
+                                    className={`p-1.5 pointer-coarse:p-2 rounded-[6px] transition-all ${viewMode === 'list'
                                         ? 'bg-blue-600 text-white'
                                         : 'text-gray-400 hover:text-gray-600'
                                         }`}
@@ -922,7 +922,7 @@ const SupplierDashboard: React.FC<SupplierDashboardProps> = ({
                         <div className="flex items-center h-9 bg-white px-1 rounded-[10px] border border-gray-100 gap-1 shrink-0">
                             <button
                                 onClick={() => setViewMode('grid')}
-                                className={`p-1.5 rounded-[6px] transition-all ${viewMode === 'grid'
+                                className={`p-1.5 pointer-coarse:p-2 rounded-[6px] transition-all ${viewMode === 'grid'
                                     ? 'bg-blue-600 text-white'
                                     : 'text-gray-400 hover:text-gray-600'
                                     }`}
@@ -931,7 +931,7 @@ const SupplierDashboard: React.FC<SupplierDashboardProps> = ({
                             </button>
                             <button
                                 onClick={() => setViewMode('list')}
-                                className={`p-1.5 rounded-[6px] transition-all ${viewMode === 'list'
+                                className={`p-1.5 pointer-coarse:p-2 rounded-[6px] transition-all ${viewMode === 'list'
                                     ? 'bg-blue-600 text-white'
                                     : 'text-gray-400 hover:text-gray-600'
                                     }`}
@@ -1579,7 +1579,7 @@ const SupplierDashboard: React.FC<SupplierDashboardProps> = ({
                                 key={tab.id}
                                 onClick={() => setActiveTab(tab.id)}
                                 title={hidden ? 'Oculta para o fornecedor' : undefined}
-                                className={`outline-none focus-visible:ring-2 focus-visible:ring-blue-500 flex items-center gap-1.5 px-3 h-7 rounded-[6px] text-sm font-medium transition-all whitespace-nowrap ${activeTab === tab.id
+                                className={`outline-none focus-visible:ring-2 focus-visible:ring-blue-500 flex items-center gap-1.5 px-3 h-7 pointer-coarse:h-8 rounded-[6px] text-sm font-medium transition-all whitespace-nowrap ${activeTab === tab.id
                                     ? 'bg-white text-blue-600 shadow-sm'
                                     : hidden
                                         ? 'text-gray-300 border border-dashed border-gray-200'

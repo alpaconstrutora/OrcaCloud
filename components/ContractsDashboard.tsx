@@ -283,7 +283,7 @@ export const ContractsDashboard: React.FC<Props> = ({ organizationId, onViewCont
                         { id: 'all',    label: `Todos (${contracts.length})` },
                     ] as const).map(t => (
                         <button key={t.id} onClick={() => setTab(t.id)}
-                            className={`h-7 px-3 rounded-[6px] text-sm font-medium transition-all whitespace-nowrap ${
+                            className={`h-7 pointer-coarse:h-8 px-3 rounded-[6px] text-sm font-medium transition-all whitespace-nowrap ${
                                 tab === t.id ? 'bg-blue-600 text-white' : 'text-gray-500 hover:bg-gray-50'
                             }`}>
                             {t.label}

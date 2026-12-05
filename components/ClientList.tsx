@@ -896,7 +896,7 @@ const ClientList: React.FC<ClientListProps> = ({ onClientsChange, onSelectClient
                         <button type="button" role="tab" aria-selected={activeView === v.id} tabIndex={activeView === v.id ? 0 : -1}
                             key={v.id}
                             onClick={() => setActiveView(v.id)}
-                            className={`outline-none focus-visible:ring-2 focus-visible:ring-blue-500 flex items-center gap-1.5 px-3 h-7 rounded-[6px] text-sm font-medium whitespace-nowrap transition-all ${
+                            className={`outline-none focus-visible:ring-2 focus-visible:ring-blue-500 flex items-center gap-1.5 px-3 h-7 pointer-coarse:h-8 rounded-[6px] text-sm font-medium whitespace-nowrap transition-all ${
                                 activeView === v.id ? 'bg-white text-blue-600 shadow-sm' : 'text-gray-700 hover:text-gray-900'
                             }`}
                         >
@@ -1096,7 +1096,7 @@ const ClientList: React.FC<ClientListProps> = ({ onClientsChange, onSelectClient
                                 o gesto que já existia). */}
                             <button
                                 onClick={() => cols.autoFit()}
-                                className="p-1.5 rounded-[6px] text-gray-400 hover:text-gray-600 transition-all"
+                                className="p-1.5 pointer-coarse:p-2 rounded-[6px] text-gray-400 hover:text-gray-600 transition-all"
                                 title="Ajustar largura das colunas ao conteúdo"
                             >
                                 <MoveHorizontal className="w-4 h-4" />
@@ -1106,7 +1106,7 @@ const ClientList: React.FC<ClientListProps> = ({ onClientsChange, onSelectClient
                     )}
                     <button
                         onClick={() => setViewMode('grid')}
-                        className={`p-1.5 rounded-[6px] transition-all ${viewMode === 'grid'
+                        className={`p-1.5 pointer-coarse:p-2 rounded-[6px] transition-all ${viewMode === 'grid'
                             ? 'bg-blue-600 text-white'
                             : 'text-gray-400 hover:text-gray-600'
                             }`}
@@ -1116,7 +1116,7 @@ const ClientList: React.FC<ClientListProps> = ({ onClientsChange, onSelectClient
                     </button>
                     <button
                         onClick={() => setViewMode('list')}
-                        className={`p-1.5 rounded-[6px] transition-all ${viewMode === 'list'
+                        className={`p-1.5 pointer-coarse:p-2 rounded-[6px] transition-all ${viewMode === 'list'
                             ? 'bg-blue-600 text-white'
                             : 'text-gray-400 hover:text-gray-600'
                             }`}

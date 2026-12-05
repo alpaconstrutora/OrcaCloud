@@ -35,7 +35,7 @@ export const SeletorDaVisaoDoEstoque: React.FC<{ h: EstoqueEm3DState; className?
                     disabled={desligado}
                     title={desligado ? h.motivoSem3d! : v === '3D' ? 'Ver as torres em 3D' : 'Ver o espelho de unidades'}
                     onClick={() => h.setVisaoDoEstoque(v)}
-                    className={`px-3 h-7 rounded-[6px] text-sm font-medium transition-all disabled:opacity-50 disabled:cursor-not-allowed ${ativo ? 'bg-white text-gray-900 shadow-sm' : 'text-gray-700 hover:text-gray-900'}`}
+                    className={`px-3 h-7 pointer-coarse:h-8 rounded-[6px] text-sm font-medium transition-all disabled:opacity-50 disabled:cursor-not-allowed ${ativo ? 'bg-white text-gray-900 shadow-sm' : 'text-gray-700 hover:text-gray-900'}`}
                 >
                     {v}
                 </button>

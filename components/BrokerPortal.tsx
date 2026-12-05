@@ -548,7 +548,7 @@ const BrokerPortalDesktop: React.FC<BrokerPortalProps> = ({ profile, activeTab =
                                 key={tab.id}
                                 data-tour={`aba-${tab.id}`}
                                 onClick={() => irParaAba(tab.id as PortalTab)}
-                                className={`outline-none focus-visible:ring-2 focus-visible:ring-blue-500 flex items-center gap-1.5 px-3 h-7 rounded-[6px] text-sm font-medium whitespace-nowrap transition-all ${
+                                className={`outline-none focus-visible:ring-2 focus-visible:ring-blue-500 flex items-center gap-1.5 px-3 h-7 pointer-coarse:h-8 rounded-[6px] text-sm font-medium whitespace-nowrap transition-all ${
                                     currentTab === tab.id
                                         ? 'bg-white text-blue-600 shadow-sm'
                                         : hidden
@@ -581,7 +581,7 @@ const BrokerPortalDesktop: React.FC<BrokerPortalProps> = ({ profile, activeTab =
                                 <button type="button" aria-pressed={selectedPurpose === p.id}
                                     key={p.id}
                                     onClick={() => setSelectedPurpose(p.id as 'SALE' | 'RENTAL' | 'BOTH')}
-                                    className={`outline-none focus-visible:ring-2 focus-visible:ring-blue-500 px-3 h-7 rounded-[6px] text-sm font-medium transition-all ${selectedPurpose === p.id
+                                    className={`outline-none focus-visible:ring-2 focus-visible:ring-blue-500 px-3 h-7 pointer-coarse:h-8 rounded-[6px] text-sm font-medium transition-all ${selectedPurpose === p.id
                                         ? 'bg-white text-gray-900 shadow-sm'
                                         : 'text-gray-700 hover:text-gray-900'
                                         }`}
@@ -599,7 +599,7 @@ const BrokerPortalDesktop: React.FC<BrokerPortalProps> = ({ profile, activeTab =
                                 <div className="flex items-center bg-gray-50 p-1 rounded-[10px] border border-gray-100 gap-1 min-w-max">
                                     <button type="button" aria-pressed={selectedBuildingId === 'all'}
                                         onClick={() => setSelectedBuildingId('all')}
-                                        className={`outline-none focus-visible:ring-2 focus-visible:ring-blue-500 px-3 h-7 rounded-[6px] text-sm font-medium transition-all ${selectedBuildingId === 'all'
+                                        className={`outline-none focus-visible:ring-2 focus-visible:ring-blue-500 px-3 h-7 pointer-coarse:h-8 rounded-[6px] text-sm font-medium transition-all ${selectedBuildingId === 'all'
                                             ? 'bg-white text-blue-600 shadow-sm'
                                             : 'text-gray-700 hover:text-gray-900'
                                             }`}
@@ -610,7 +610,7 @@ const BrokerPortalDesktop: React.FC<BrokerPortalProps> = ({ profile, activeTab =
                                         <button type="button" aria-pressed={selectedBuildingId === b.id}
                                             key={b.id}
                                             onClick={() => setSelectedBuildingId(b.id)}
-                                            className={`outline-none focus-visible:ring-2 focus-visible:ring-blue-500 px-3 h-7 rounded-[6px] text-sm font-medium transition-all max-w-[150px] truncate ${selectedBuildingId === b.id
+                                            className={`outline-none focus-visible:ring-2 focus-visible:ring-blue-500 px-3 h-7 pointer-coarse:h-8 rounded-[6px] text-sm font-medium transition-all max-w-[150px] truncate ${selectedBuildingId === b.id
                                                 ? 'bg-white text-blue-600 shadow-sm'
                                                 : 'text-gray-700 hover:text-gray-900'
                                                 }`}

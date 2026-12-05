@@ -479,7 +479,7 @@ export const CaracteristicasAdicionaisTab: React.FC<Props> = ({ empreendimento, 
                             {/* Ajuste automático de largura ao conteúdo — sob comando explícito (§6.1.2) */}
                             <button
                                 onClick={() => cols.autoFit()}
-                                className="p-1.5 rounded-[6px] text-gray-400 hover:text-gray-600 transition-all"
+                                className="p-1.5 pointer-coarse:p-2 rounded-[6px] text-gray-400 hover:text-gray-600 transition-all"
                                 title="Ajustar largura das colunas ao conteúdo"
                             >
                                 <MoveHorizontal className="w-4 h-4" />

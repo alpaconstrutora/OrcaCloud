@@ -141,7 +141,7 @@ const OrganizationCreateSheet: React.FC<Props> = ({ open, onClose, onCreate, sav
                                 {([['PJ', 'Pessoa jurídica'], ['PF', 'Pessoa física']] as const).map(([v, l]) => (
                                     <button key={v} type="button" role="radio" aria-checked={form.tipoPessoa === v}
                                         onClick={() => setForm(p => ({ ...p, tipoPessoa: v }))}
-                                        className={`px-3 h-7 rounded-[6px] text-sm font-medium whitespace-nowrap transition-all ${
+                                        className={`px-3 h-7 pointer-coarse:h-8 rounded-[6px] text-sm font-medium whitespace-nowrap transition-all ${
                                             form.tipoPessoa === v ? 'bg-white text-blue-600 shadow-sm' : 'text-gray-700 hover:text-gray-900'
                                         }`}>
                                         {l}

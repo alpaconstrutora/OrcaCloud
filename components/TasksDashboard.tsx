@@ -278,7 +278,7 @@ function Alternador<V extends string | number>({ rotulo, opcoes, valor, onChange
           type="button"
           aria-pressed={valor === o.id}
           onClick={() => onChange(o.id)}
-          className={`px-3 h-7 rounded-[6px] text-sm font-medium whitespace-nowrap transition-all focus:outline-none focus-visible:ring-2 focus-visible:ring-blue-600 ${
+          className={`px-3 h-7 pointer-coarse:h-8 rounded-[6px] text-sm font-medium whitespace-nowrap transition-all focus:outline-none focus-visible:ring-2 focus-visible:ring-blue-600 ${
             valor === o.id ? 'bg-white text-blue-600 shadow-sm' : 'text-gray-700 hover:text-gray-900'
           }`}
         >

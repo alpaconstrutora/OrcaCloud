@@ -286,7 +286,7 @@ export function KpiCard({
                     <button
                         type="button"
                         onClick={acao.onClick}
-                        className={`mt-2 self-start inline-flex items-center gap-1 text-sm font-medium rounded-[4px] focus:outline-none focus-visible:ring-2 ${cheio
+                        className={`mt-2 self-start inline-flex items-center gap-1 text-sm font-medium rounded-[4px] pointer-coarse:py-1.5 pointer-coarse:-my-1.5 focus:outline-none focus-visible:ring-2 ${cheio
                             ? 'text-white underline underline-offset-2 hover:decoration-2 focus-visible:ring-white'
                             : 'text-blue-600 hover:text-blue-800 focus-visible:ring-blue-600'}`}
                     >

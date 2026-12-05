@@ -138,7 +138,7 @@ export const RegulatoryMapExcelImportModal: React.FC<Props> = ({ regulatoryMapId
                             {step === 'done' && 'Importação concluída'}
                         </p>
                     </div>
-                    <button type="button" onClick={onClose} className="p-1.5 rounded-[6px] hover:bg-gray-100 transition-colors">
+                    <button type="button" onClick={onClose} className="p-1.5 pointer-coarse:p-2 rounded-[6px] hover:bg-gray-100 transition-colors">
                         <X className="w-5 h-5 text-gray-500" />
                     </button>
                 </div>

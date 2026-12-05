@@ -43,7 +43,7 @@ export function CartaoCentral({ titulo, subtitulo, estado, onTentarDeNovo, acao,
                     <button
                         type="button"
                         onClick={acao.onClick}
-                        className={`shrink-0 inline-flex items-center gap-1 text-xs font-medium rounded-[6px] px-1.5 py-1 -mr-1.5 -mt-1 transition-colors focus-visible:outline-none focus-visible:ring-2 ${azul ? 'text-blue-50 hover:text-white hover:bg-blue-500 focus-visible:ring-white/70' : 'text-blue-600 hover:text-blue-800 hover:bg-blue-50 focus-visible:ring-blue-500/40'}`}
+                        className={`shrink-0 inline-flex items-center gap-1 text-xs font-medium rounded-[6px] px-1.5 py-1 -mr-1.5 -mt-1 pointer-coarse:py-2 pointer-coarse:-mt-2 pointer-coarse:-mb-1 transition-colors focus-visible:outline-none focus-visible:ring-2 ${azul ? 'text-blue-50 hover:text-white hover:bg-blue-500 focus-visible:ring-white/70' : 'text-blue-600 hover:text-blue-800 hover:bg-blue-50 focus-visible:ring-blue-500/40'}`}
                     >
                         {acao.rotulo} <ArrowRight className="w-3.5 h-3.5" aria-hidden="true" />
                     </button>

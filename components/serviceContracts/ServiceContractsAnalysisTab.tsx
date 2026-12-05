@@ -307,7 +307,7 @@ const ServiceContractsAnalysisTab: React.FC<Props> = ({ onOpenContract, onToast 
                                 aria-checked={leitura === l.id}
                                 onClick={() => setLeitura(l.id)}
                                 title={l.dica}
-                                className={`px-3 h-7 rounded-[6px] text-sm font-medium whitespace-nowrap transition-all focus:outline-none focus-visible:ring-2 focus-visible:ring-blue-500/40 ${leitura === l.id ? 'bg-white text-blue-600 shadow-sm' : 'text-gray-700 hover:text-gray-900'}`}
+                                className={`px-3 h-7 pointer-coarse:h-8 rounded-[6px] text-sm font-medium whitespace-nowrap transition-all focus:outline-none focus-visible:ring-2 focus-visible:ring-blue-500/40 ${leitura === l.id ? 'bg-white text-blue-600 shadow-sm' : 'text-gray-700 hover:text-gray-900'}`}
                             >
                                 {l.label}
                             </button>
@@ -391,7 +391,7 @@ const ServiceContractsAnalysisTab: React.FC<Props> = ({ onOpenContract, onToast 
                                         />
                                         <button
                                             onClick={() => cols.autoFit()}
-                                            className="p-1.5 rounded-[6px] text-gray-400 hover:text-gray-600 transition-all"
+                                            className="p-1.5 pointer-coarse:p-2 rounded-[6px] text-gray-400 hover:text-gray-600 transition-all"
                                             title="Ajustar largura das colunas ao conteúdo"
                                             aria-label="Ajustar largura das colunas ao conteúdo"
                                         >
@@ -400,7 +400,7 @@ const ServiceContractsAnalysisTab: React.FC<Props> = ({ onOpenContract, onToast 
                                         <button
                                             onClick={exportar}
                                             disabled={rows.length === 0}
-                                            className="p-1.5 rounded-[6px] text-gray-400 hover:text-gray-600 transition-all disabled:opacity-40 disabled:cursor-not-allowed"
+                                            className="p-1.5 pointer-coarse:p-2 rounded-[6px] text-gray-400 hover:text-gray-600 transition-all disabled:opacity-40 disabled:cursor-not-allowed"
                                             title={rows.length === 0 ? 'Nada para exportar: nenhuma linha na tabela' : 'Exportar a tabela para Excel (colunas visíveis, na ordem da tela)'}
                                             aria-label="Exportar a tabela para Excel"
                                         >

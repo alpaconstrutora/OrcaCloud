@@ -36,7 +36,7 @@ function Alternador<T extends string>({ rotulo, opcoes, valor, onChange }: { rot
                     type="button"
                     aria-pressed={valor === o.id}
                     onClick={() => onChange(o.id)}
-                    className={`px-3 h-7 rounded-[6px] text-sm font-medium whitespace-nowrap transition-all ${valor === o.id ? 'bg-white text-blue-600 shadow-sm' : 'text-gray-700 hover:text-gray-900'}`}
+                    className={`px-3 h-7 pointer-coarse:h-8 rounded-[6px] text-sm font-medium whitespace-nowrap transition-all ${valor === o.id ? 'bg-white text-blue-600 shadow-sm' : 'text-gray-700 hover:text-gray-900'}`}
                 >
                     {o.rotulo}
                 </button>

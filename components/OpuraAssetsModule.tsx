@@ -1932,7 +1932,7 @@ export const OpuraAssetsModule: React.FC<OpuraAssetsModuleProps> = ({
                         />
                         <button
                           onClick={() => assetCols.autoFit()}
-                          className="p-1.5 rounded-[6px] text-gray-400 hover:text-gray-600 transition-all"
+                          className="p-1.5 pointer-coarse:p-2 rounded-[6px] text-gray-400 hover:text-gray-600 transition-all"
                           title="Ajustar largura das colunas ao conteúdo"
                         >
                           <MoveHorizontal className="w-4 h-4" />
@@ -1945,7 +1945,7 @@ export const OpuraAssetsModule: React.FC<OpuraAssetsModuleProps> = ({
                     <button
                       type="button"
                       onClick={() => setViewMode('grid')}
-                      className={`p-1.5 rounded-[6px] transition-all ${viewMode === 'grid' ? 'bg-blue-600 text-white' : 'text-gray-400 hover:text-gray-600'}`}
+                      className={`p-1.5 pointer-coarse:p-2 rounded-[6px] transition-all ${viewMode === 'grid' ? 'bg-blue-600 text-white' : 'text-gray-400 hover:text-gray-600'}`}
                       title="Visualização em Blocos"
                     >
                       <LayoutGrid className="w-4 h-4" />
@@ -1953,7 +1953,7 @@ export const OpuraAssetsModule: React.FC<OpuraAssetsModuleProps> = ({
                     <button
                       type="button"
                       onClick={() => setViewMode('list')}
-                      className={`p-1.5 rounded-[6px] transition-all ${viewMode === 'list' ? 'bg-blue-600 text-white' : 'text-gray-400 hover:text-gray-600'}`}
+                      className={`p-1.5 pointer-coarse:p-2 rounded-[6px] transition-all ${viewMode === 'list' ? 'bg-blue-600 text-white' : 'text-gray-400 hover:text-gray-600'}`}
                       title="Visualização em Linhas"
                     >
                       <List className="w-4 h-4" />
@@ -2177,7 +2177,7 @@ export const OpuraAssetsModule: React.FC<OpuraAssetsModuleProps> = ({
                         onToggleColumn={reservationTableColumns.toggleColumn}
                         onReset={reservationTableColumns.resetColumns}
                       />
-                      <button onClick={() => reservationCols.autoFit()} className="p-1.5 rounded-[6px] text-gray-400 hover:text-gray-600 transition-all" title="Ajustar largura das colunas ao conteúdo">
+                      <button onClick={() => reservationCols.autoFit()} className="p-1.5 pointer-coarse:p-2 rounded-[6px] text-gray-400 hover:text-gray-600 transition-all" title="Ajustar largura das colunas ao conteúdo">
                         <MoveHorizontal className="w-4 h-4" />
                       </button>
                     </div>
@@ -2380,7 +2380,7 @@ export const OpuraAssetsModule: React.FC<OpuraAssetsModuleProps> = ({
                         onToggleColumn={maintenanceTableColumns.toggleColumn}
                         onReset={maintenanceTableColumns.resetColumns}
                       />
-                      <button onClick={() => maintenanceCols.autoFit()} className="p-1.5 rounded-[6px] text-gray-400 hover:text-gray-600 transition-all" title="Ajustar largura das colunas ao conteúdo">
+                      <button onClick={() => maintenanceCols.autoFit()} className="p-1.5 pointer-coarse:p-2 rounded-[6px] text-gray-400 hover:text-gray-600 transition-all" title="Ajustar largura das colunas ao conteúdo">
                         <MoveHorizontal className="w-4 h-4" />
                       </button>
                     </div>
@@ -2601,7 +2601,7 @@ export const OpuraAssetsModule: React.FC<OpuraAssetsModuleProps> = ({
                         onToggleColumn={rateioTableColumns.toggleColumn}
                         onReset={rateioTableColumns.resetColumns}
                       />
-                      <button onClick={() => rateioCols.autoFit()} className="p-1.5 rounded-[6px] text-gray-400 hover:text-gray-600 transition-all" title="Ajustar largura das colunas ao conteúdo">
+                      <button onClick={() => rateioCols.autoFit()} className="p-1.5 pointer-coarse:p-2 rounded-[6px] text-gray-400 hover:text-gray-600 transition-all" title="Ajustar largura das colunas ao conteúdo">
                         <MoveHorizontal className="w-4 h-4" />
                       </button>
                     </div>

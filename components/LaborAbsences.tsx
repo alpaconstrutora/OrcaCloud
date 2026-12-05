@@ -441,7 +441,7 @@ const NewPeriodForm: React.FC<NewPeriodFormProps> = ({ orgId, employees, onClose
                 <div className="px-6 py-4 border-b border-slate-100 flex items-center justify-between">
                     <h3 className="font-black text-slate-800 text-lg">Novo período aquisitivo</h3>
                     <button type="button" onClick={onClose} aria-label="Fechar"
-                        className="p-1.5 rounded-[6px] text-slate-500 hover:bg-slate-100 hover:text-slate-700 transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-blue-600">
+                        className="p-1.5 pointer-coarse:p-2 rounded-[6px] text-slate-500 hover:bg-slate-100 hover:text-slate-700 transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-blue-600">
                         <X className="w-4 h-4" />
                     </button>
                 </div>

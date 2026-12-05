@@ -2654,7 +2654,7 @@ export const OpuraDocsModule: React.FC<OpuraDocsModuleProps> = ({
               <button type="button" role="tab" aria-selected={isActive} tabIndex={isActive ? 0 : -1}
                 key={cat.id}
                 onClick={() => { setActiveTab(cat.id); setShowMetrics(false); }}
-                className={`outline-none focus-visible:ring-2 focus-visible:ring-blue-500 px-3 h-7 rounded-[6px] text-sm font-medium whitespace-nowrap transition-all ${
+                className={`outline-none focus-visible:ring-2 focus-visible:ring-blue-500 px-3 h-7 pointer-coarse:h-8 rounded-[6px] text-sm font-medium whitespace-nowrap transition-all ${
                   isActive ? 'bg-white text-blue-600 shadow-sm' : 'text-gray-700 hover:text-gray-900'
                 }`}
               >
@@ -2665,7 +2665,7 @@ export const OpuraDocsModule: React.FC<OpuraDocsModuleProps> = ({
 
           <button type="button" role="tab" aria-selected={showMetrics} tabIndex={showMetrics ? 0 : -1}
             onClick={() => { setShowMetrics(true); setShowPendingOnly(false); }}
-            className={`outline-none focus-visible:ring-2 focus-visible:ring-blue-500 px-3 h-7 rounded-[6px] text-sm font-medium whitespace-nowrap transition-all ${
+            className={`outline-none focus-visible:ring-2 focus-visible:ring-blue-500 px-3 h-7 pointer-coarse:h-8 rounded-[6px] text-sm font-medium whitespace-nowrap transition-all ${
               showMetrics ? 'bg-white text-blue-600 shadow-sm' : 'text-gray-700 hover:text-gray-900'
             }`}
           >
@@ -2981,7 +2981,7 @@ export const OpuraDocsModule: React.FC<OpuraDocsModuleProps> = ({
               {/* Autofit sob comando explícito — nunca automático (§6.1.2 do guia). */}
               <button
                 onClick={() => gedDocCols.autoFit()}
-                className="p-1.5 rounded-[6px] text-gray-400 hover:text-gray-600 transition-all"
+                className="p-1.5 pointer-coarse:p-2 rounded-[6px] text-gray-400 hover:text-gray-600 transition-all"
                 title="Ajustar largura das colunas ao conteúdo"
               >
                 <MoveHorizontal className="w-4 h-4" />

@@ -542,7 +542,7 @@ const ReconciliationDashboardView: React.FC<ReconciliationDashboardProps> = ({ o
                                                     <button
                                                         onClick={() => saveEdit(acc)}
                                                         disabled={saving}
-                                                        className="p-1.5 rounded-[6px] bg-emerald-50 text-emerald-700 hover:bg-emerald-100 disabled:opacity-50"
+                                                        className="p-1.5 pointer-coarse:p-2 rounded-[6px] bg-emerald-50 text-emerald-700 hover:bg-emerald-100 disabled:opacity-50"
                                                         title={saving ? 'Salvando…' : 'Salvar (Enter)'}
                                                         aria-label={`Salvar saldo inicial de ${acc.account_name}`}
                                                     >
@@ -551,7 +551,7 @@ const ReconciliationDashboardView: React.FC<ReconciliationDashboardProps> = ({ o
                                                     <button
                                                         onClick={cancelEdit}
                                                         disabled={saving}
-                                                        className="p-1.5 rounded-[6px] bg-gray-50 text-gray-600 hover:bg-gray-100 disabled:opacity-50"
+                                                        className="p-1.5 pointer-coarse:p-2 rounded-[6px] bg-gray-50 text-gray-600 hover:bg-gray-100 disabled:opacity-50"
                                                         title={saving ? 'Salvando…' : 'Cancelar (Esc)'}
                                                         aria-label={`Cancelar edição do saldo inicial de ${acc.account_name}`}
                                                     >

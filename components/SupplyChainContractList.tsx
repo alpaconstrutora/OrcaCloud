@@ -550,7 +550,7 @@ const SupplyChainContractList: React.FC<SupplyChainContractListProps> = ({
                     {viewMode === 'list' && (
                         <button
                             onClick={() => cols.autoFit()}
-                            className="p-1.5 rounded-[6px] text-gray-400 hover:text-gray-600 transition-all"
+                            className="p-1.5 pointer-coarse:p-2 rounded-[6px] text-gray-400 hover:text-gray-600 transition-all"
                             title="Ajustar largura das colunas ao conteúdo"
                         >
                             <MoveHorizontal className="w-4 h-4" />
@@ -559,7 +559,7 @@ const SupplyChainContractList: React.FC<SupplyChainContractListProps> = ({
                     <div className="w-px h-5 bg-gray-200 mx-0.5"></div>
                     <button
                         onClick={() => setViewMode('grid')}
-                        className={`p-1.5 rounded-[6px] transition-all ${viewMode === 'grid'
+                        className={`p-1.5 pointer-coarse:p-2 rounded-[6px] transition-all ${viewMode === 'grid'
                             ? 'bg-blue-600 text-white'
                             : 'text-gray-400 hover:text-gray-600'
                             }`}
@@ -569,7 +569,7 @@ const SupplyChainContractList: React.FC<SupplyChainContractListProps> = ({
                     </button>
                     <button
                         onClick={() => setViewMode('list')}
-                        className={`p-1.5 rounded-[6px] transition-all ${viewMode === 'list'
+                        className={`p-1.5 pointer-coarse:p-2 rounded-[6px] transition-all ${viewMode === 'list'
                             ? 'bg-blue-600 text-white'
                             : 'text-gray-400 hover:text-gray-600'
                             }`}

@@ -945,7 +945,7 @@ export default function ContasPagarManager({ organizations }: Props) {
                                     <button type="button" aria-pressed={visao === v}
                                         key={v}
                                         onClick={() => setVisao(v)}
-                                        className={`outline-none focus-visible:ring-2 focus-visible:ring-blue-500 px-3 h-7 rounded-[6px] text-sm font-medium whitespace-nowrap transition-all ${
+                                        className={`outline-none focus-visible:ring-2 focus-visible:ring-blue-500 px-3 h-7 pointer-coarse:h-8 rounded-[6px] text-sm font-medium whitespace-nowrap transition-all ${
                                             visao === v ? 'bg-white text-blue-600 shadow-sm' : 'text-gray-700 hover:text-gray-900'
                                         }`}
                                     >
@@ -1139,7 +1139,7 @@ export default function ContasPagarManager({ organizations }: Props) {
                                         <button type="button" aria-pressed={statusFilter === s}
                                             key={s}
                                             onClick={() => setStatusFilter(s)}
-                                            className={`outline-none focus-visible:ring-2 focus-visible:ring-blue-500 px-3 h-7 rounded-[6px] text-sm font-medium whitespace-nowrap transition-all ${statusFilter === s ? `bg-white shadow-sm ${activeColor}` : 'text-gray-700 hover:text-gray-900'}`}
+                                            className={`outline-none focus-visible:ring-2 focus-visible:ring-blue-500 px-3 h-7 pointer-coarse:h-8 rounded-[6px] text-sm font-medium whitespace-nowrap transition-all ${statusFilter === s ? `bg-white shadow-sm ${activeColor}` : 'text-gray-700 hover:text-gray-900'}`}
                                         >
                                             {s === 'all' ? 'Todos' : s === 'overdue' ? 'Atrasado' : STATUS_PT[s]}
                                         </button>
@@ -1191,7 +1191,7 @@ export default function ContasPagarManager({ organizations }: Props) {
                                     Duplo clique no divisor segue "restaurar padrão". */}
                                 <button
                                     onClick={() => cols.autoFit()}
-                                    className="p-1.5 rounded-[6px] text-gray-400 hover:text-gray-600 transition-all"
+                                    className="p-1.5 pointer-coarse:p-2 rounded-[6px] text-gray-400 hover:text-gray-600 transition-all"
                                     title="Ajustar largura das colunas ao conteúdo"
                                 >
                                     <MoveHorizontal className="w-4 h-4" />

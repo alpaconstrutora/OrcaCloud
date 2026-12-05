@@ -353,7 +353,7 @@ function Regras({
           </label>
         </div>
         <div className="mt-3 flex flex-wrap items-center gap-3">
-          <button type="button" onClick={() => void salvar()} disabled={!onSalvarRegra || problemas.length > 0 || salvando} className="inline-flex h-9 items-center gap-1.5 rounded-[6px] bg-blue-600 px-3 text-sm font-medium text-white disabled:bg-slate-300">
+          <button type="button" onClick={() => void salvar()} disabled={!onSalvarRegra || problemas.length > 0 || salvando} className="inline-flex h-9 items-center gap-1.5 pointer-coarse:p-2 rounded-[6px] bg-blue-600 px-3 text-sm font-medium text-white disabled:bg-slate-300">
             <Plus className="h-4 w-4" /> {salvando ? 'Salvando…' : 'Adicionar regra'}
           </button>
           {problemas.length > 0 && (nova.nome || nova.expressao) && <span className="text-xs text-amber-700">{problemas.join(' ')}</span>}

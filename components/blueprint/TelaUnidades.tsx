@@ -362,7 +362,7 @@ export default function TelaUnidades({ model, quadro, onRun, onRunBatch, erro, f
               aria-label="Número da nova unidade"
               className="h-9 w-40 rounded-[6px] border border-gray-300 px-2 text-sm bg-white enabled:hover:border-gray-400"
             />
-            <button type="button" onClick={criar} disabled={!novoNumero.trim()} className="inline-flex h-9 items-center gap-1.5 rounded-[6px] bg-blue-600 px-3 text-sm font-medium text-white disabled:bg-slate-300">
+            <button type="button" onClick={criar} disabled={!novoNumero.trim()} className="inline-flex h-9 items-center gap-1.5 pointer-coarse:p-2 rounded-[6px] bg-blue-600 px-3 text-sm font-medium text-white disabled:bg-slate-300">
               <Plus className="h-4 w-4" /> Nova unidade
             </button>
           </div>

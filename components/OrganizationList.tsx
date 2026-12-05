@@ -470,13 +470,13 @@ const OrganizationList: React.FC<OrganizationListProps> = ({
                             )}
                             <button
                                 onClick={() => setViewMode('grid')}
-                                className={`p-1.5 rounded-[6px] transition-all ${viewMode === 'grid' ? 'bg-blue-600 text-white' : 'text-gray-400 hover:text-gray-600'}`}
+                                className={`p-1.5 pointer-coarse:p-2 rounded-[6px] transition-all ${viewMode === 'grid' ? 'bg-blue-600 text-white' : 'text-gray-400 hover:text-gray-600'}`}
                             >
                                 <LayoutDashboard className="w-4 h-4" />
                             </button>
                             <button
                                 onClick={() => setViewMode('list')}
-                                className={`p-1.5 rounded-[6px] transition-all ${viewMode === 'list' ? 'bg-blue-600 text-white' : 'text-gray-400 hover:text-gray-600'}`}
+                                className={`p-1.5 pointer-coarse:p-2 rounded-[6px] transition-all ${viewMode === 'list' ? 'bg-blue-600 text-white' : 'text-gray-400 hover:text-gray-600'}`}
                             >
                                 <Table2 className="w-4 h-4" />
                             </button>
@@ -695,7 +695,7 @@ const OrganizationList: React.FC<OrganizationListProps> = ({
                                         {/* Ajustar largura ao conteúdo — sob comando explícito, nunca automático (§6.1.2). */}
                                         <button
                                             onClick={() => allUsersCols.autoFit()}
-                                            className="p-1.5 rounded-[6px] text-gray-400 hover:text-gray-600 transition-all"
+                                            className="p-1.5 pointer-coarse:p-2 rounded-[6px] text-gray-400 hover:text-gray-600 transition-all"
                                             title="Ajustar largura das colunas ao conteúdo"
                                         >
                                             <MoveHorizontal className="w-4 h-4" />

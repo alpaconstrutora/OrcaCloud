@@ -416,7 +416,7 @@ const LaborRubrics: React.FC = () => {
                             {/* Autofit sob comando explícito — nunca automático (guia §6.1.2) */}
                             <button
                                 onClick={() => cols.autoFit()}
-                                className="p-1.5 rounded-[6px] text-gray-400 hover:text-gray-600 transition-all"
+                                className="p-1.5 pointer-coarse:p-2 rounded-[6px] text-gray-400 hover:text-gray-600 transition-all"
                                 title="Ajustar largura das colunas ao conteúdo"
                             >
                                 <MoveHorizontal className="w-4 h-4" />

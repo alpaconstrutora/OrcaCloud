@@ -81,7 +81,7 @@ export const RegulatoryMapForm: React.FC<Props> = ({ organizationId, editing, on
                     <h2 className="text-lg font-black text-gray-900 flex items-center gap-2">
                         <Map className="w-5 h-5 text-blue-600" /> {editing ? 'Editar mapa regulatório' : 'Novo mapa regulatório'}
                     </h2>
-                    <button type="button" onClick={onClose} className="p-1.5 rounded-[6px] hover:bg-gray-100 transition-colors">
+                    <button type="button" onClick={onClose} className="p-1.5 pointer-coarse:p-2 rounded-[6px] hover:bg-gray-100 transition-colors">
                         <X className="w-5 h-5 text-gray-500" />
                     </button>
                 </div>

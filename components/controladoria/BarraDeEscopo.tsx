@@ -139,7 +139,7 @@ export const BotaoAutoAjuste: React.FC<{ onClick: () => void }> = ({ onClick }) 
         onClick={onClick}
         title="Ajustar largura das colunas ao conteúdo"
         aria-label="Ajustar largura das colunas ao conteúdo"
-        className="p-1.5 rounded-[6px] text-gray-500 hover:text-gray-800 hover:bg-gray-50 transition-all focus:outline-none focus-visible:ring-2 focus-visible:ring-blue-500"
+        className="p-1.5 pointer-coarse:p-2 rounded-[6px] text-gray-500 hover:text-gray-800 hover:bg-gray-50 transition-all focus:outline-none focus-visible:ring-2 focus-visible:ring-blue-500"
     >
         <MoveHorizontal className="w-4 h-4" aria-hidden="true" />
     </button>

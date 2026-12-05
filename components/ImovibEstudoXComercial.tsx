@@ -91,7 +91,7 @@ const ImovibEstudoXComercial: React.FC<{ linhas: LinhaEstudoXComercial[]; onAtua
             </div>
             {divergentes.length > 0 && (
                 <button type="button" onClick={abrir}
-                    className="h-9 px-3.5 inline-flex items-center gap-1.5 rounded-[6px] text-[13px] font-medium text-white bg-blue-600 hover:bg-blue-700">
+                    className="h-9 px-3.5 inline-flex items-center gap-1.5 pointer-coarse:p-2 rounded-[6px] text-[13px] font-medium text-white bg-blue-600 hover:bg-blue-700">
                     Comparar e atualizar ({divergentes.length})
                 </button>
             )}

@@ -129,11 +129,11 @@ const InterestsPanel: React.FC<Props> = ({ organizationId, opportunities }) => {
             <FilterPopover<InterestStage | ''> label="Estágio" value={filtroEstagio} onChange={setFiltroEstagio} options={OPCOES_DE_ESTAGIO} />
             <div className="flex items-center h-9 bg-white px-1 rounded-[10px] border border-gray-100 gap-1 shrink-0">
                 <button type="button" onClick={() => setModo('quadro')} title="Quadro por estágio" aria-pressed={modo === 'quadro'}
-                    className={`p-1.5 rounded-[6px] transition-all ${modo === 'quadro' ? 'bg-blue-600 text-white' : 'text-gray-400 hover:text-gray-600'}`}>
+                    className={`p-1.5 pointer-coarse:p-2 rounded-[6px] transition-all ${modo === 'quadro' ? 'bg-blue-600 text-white' : 'text-gray-400 hover:text-gray-600'}`}>
                     <LayoutGrid className="w-4 h-4" />
                 </button>
                 <button type="button" onClick={() => setModo('list')} title="Visualização em lista" aria-pressed={modo === 'list'}
-                    className={`p-1.5 rounded-[6px] transition-all ${modo === 'list' ? 'bg-blue-600 text-white' : 'text-gray-400 hover:text-gray-600'}`}>
+                    className={`p-1.5 pointer-coarse:p-2 rounded-[6px] transition-all ${modo === 'list' ? 'bg-blue-600 text-white' : 'text-gray-400 hover:text-gray-600'}`}>
                     <List className="w-4 h-4" />
                 </button>
             </div>

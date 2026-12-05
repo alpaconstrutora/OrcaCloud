@@ -500,7 +500,7 @@ const PriorityField: React.FC<{ value: number; onChange: (v: number) => void }> 
             role="radio"
             aria-checked={sel}
             onClick={() => onChange(v)}
-            className={`h-10 flex items-center justify-center gap-1.5 rounded-[6px] text-sm font-medium border transition-colors
+            className={`h-10 flex items-center justify-center gap-1.5 pointer-coarse:p-2 rounded-[6px] text-sm font-medium border transition-colors
               ${sel ? 'text-slate-900' : 'bg-white text-slate-600 border-slate-200'}`}
             style={sel ? { backgroundColor: tint(PRIORITY_COLOR[v]), borderColor: PRIORITY_COLOR[v] } : undefined}
           >
@@ -591,7 +591,7 @@ const TaskEditSheet: React.FC<{
                     type="button"
                     aria-pressed={sel}
                     onClick={() => setStatusId(sel ? '' : s.id)}
-                    className={`h-10 px-3 inline-flex items-center gap-1.5 rounded-[6px] text-sm font-medium border transition-colors
+                    className={`h-10 px-3 inline-flex items-center gap-1.5 pointer-coarse:p-2 rounded-[6px] text-sm font-medium border transition-colors
                       ${sel ? 'text-slate-900' : 'bg-white text-slate-600 border-slate-200'}`}
                     style={sel ? { backgroundColor: tint(s.color), borderColor: s.color } : undefined}
                   >

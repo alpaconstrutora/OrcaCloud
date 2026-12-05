@@ -378,13 +378,13 @@ function ApproveModal({
       <ModalBody>
         <div className="inline-flex items-center h-9 bg-gray-50 px-1 rounded-[10px] border border-gray-100 gap-1 mb-5">
           <button
-            className={`h-7 px-3 rounded-[6px] text-sm font-medium transition-all ${tab === 'new' ? 'bg-blue-600 text-white' : 'text-gray-500 hover:text-gray-700'}`}
+            className={`h-7 pointer-coarse:h-8 px-3 rounded-[6px] text-sm font-medium transition-all ${tab === 'new' ? 'bg-blue-600 text-white' : 'text-gray-500 hover:text-gray-700'}`}
             onClick={() => setTab('new')}
           >
             Criar título
           </button>
           <button
-            className={`h-7 px-3 rounded-[6px] text-sm font-medium transition-all ${tab === 'existing' ? 'bg-blue-600 text-white' : 'text-gray-500 hover:text-gray-700'}`}
+            className={`h-7 pointer-coarse:h-8 px-3 rounded-[6px] text-sm font-medium transition-all ${tab === 'existing' ? 'bg-blue-600 text-white' : 'text-gray-500 hover:text-gray-700'}`}
             onClick={() => setTab('existing')}
           >
             Vincular existente
@@ -743,7 +743,7 @@ function DocumentDetail({
             <button type="button" role="tab" aria-selected={tab === t.key} tabIndex={tab === t.key ? 0 : -1}
               key={t.key}
               onClick={() => setTab(t.key)}
-              className={`outline-none focus-visible:ring-2 focus-visible:ring-blue-500 h-7 px-3 rounded-[6px] text-sm font-medium transition-all ${
+              className={`outline-none focus-visible:ring-2 focus-visible:ring-blue-500 h-7 pointer-coarse:h-8 px-3 rounded-[6px] text-sm font-medium transition-all ${
                 tab === t.key ? 'bg-white text-blue-600 shadow-sm' : t.hasCritical ? 'text-red-600 hover:text-red-700' : 'text-gray-500 hover:text-gray-700'
               }`}
             >
@@ -1067,7 +1067,7 @@ export function FiscalDocuments({ organizationId, onToast, onViewOrder, onViewPa
                 <button type="button" aria-pressed={filter === f.k}
                   key={f.k}
                   onClick={() => setFilter(f.k)}
-                  className={`outline-none focus-visible:ring-2 focus-visible:ring-blue-500 px-3 h-7 rounded-[6px] text-sm font-medium whitespace-nowrap transition-all ${
+                  className={`outline-none focus-visible:ring-2 focus-visible:ring-blue-500 px-3 h-7 pointer-coarse:h-8 rounded-[6px] text-sm font-medium whitespace-nowrap transition-all ${
                     filter === f.k ? 'bg-white text-blue-600 shadow-sm' : 'text-gray-700 hover:text-gray-900'
                   }`}
                 >
@@ -1095,7 +1095,7 @@ export function FiscalDocuments({ organizationId, onToast, onViewOrder, onViewPa
                   largura padrão"; autofit é botão próprio. */}
               <button
                 onClick={() => cols.autoFit()}
-                className="p-1.5 rounded-[6px] text-gray-400 hover:text-gray-600 transition-all"
+                className="p-1.5 pointer-coarse:p-2 rounded-[6px] text-gray-400 hover:text-gray-600 transition-all"
                 title="Ajustar largura das colunas ao conteúdo"
               >
                 <MoveHorizontal className="w-4 h-4" />

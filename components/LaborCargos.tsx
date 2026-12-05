@@ -516,11 +516,11 @@ const LaborCargos: React.FC<LaborCargosProps> = ({ orgId, organizations, onRefre
                 {activeTab === 'cargos' && roles.length > 0 && (
                     <div className="flex items-center h-9 bg-white px-1 rounded-[10px] border border-gray-100 gap-1 shrink-0">
                         <button onClick={() => setCargosView('organograma')} title="Organograma"
-                            className={`p-1.5 rounded-[6px] transition-all ${cargosView === 'organograma' ? 'bg-blue-600 text-white' : 'text-gray-400 hover:text-gray-600'}`}>
+                            className={`p-1.5 pointer-coarse:p-2 rounded-[6px] transition-all ${cargosView === 'organograma' ? 'bg-blue-600 text-white' : 'text-gray-400 hover:text-gray-600'}`}>
                             <GitBranch className="w-4 h-4" />
                         </button>
                         <button onClick={() => setCargosView('lista')} title="Lista"
-                            className={`p-1.5 rounded-[6px] transition-all ${cargosView === 'lista' ? 'bg-blue-600 text-white' : 'text-gray-400 hover:text-gray-600'}`}>
+                            className={`p-1.5 pointer-coarse:p-2 rounded-[6px] transition-all ${cargosView === 'lista' ? 'bg-blue-600 text-white' : 'text-gray-400 hover:text-gray-600'}`}>
                             <LayoutGrid className="w-4 h-4" />
                         </button>
                     </div>

@@ -411,7 +411,7 @@ const AbaRegras: React.FC<{ orgId: string | null; projects: { id: string; name: 
                             {/* Autofit sob comando explícito, nunca automático (§6.1.2) */}
                             <button
                                 onClick={() => cols.autoFit()}
-                                className="p-1.5 rounded-[6px] text-gray-400 hover:text-gray-600 transition-all"
+                                className="p-1.5 pointer-coarse:p-2 rounded-[6px] text-gray-400 hover:text-gray-600 transition-all"
                                 title="Ajustar largura das colunas ao conteúdo"
                             >
                                 <MoveHorizontal className="w-4 h-4" />
@@ -769,7 +769,7 @@ const AbaCalendario: React.FC<{ orgId: string | null; organizations: { id: strin
                             {/* Autofit sob comando explícito, nunca automático (§6.1.2) */}
                             <button
                                 onClick={() => cols.autoFit()}
-                                className="p-1.5 rounded-[6px] text-gray-400 hover:text-gray-600 transition-all"
+                                className="p-1.5 pointer-coarse:p-2 rounded-[6px] text-gray-400 hover:text-gray-600 transition-all"
                                 title="Ajustar largura das colunas ao conteúdo"
                             >
                                 <MoveHorizontal className="w-4 h-4" />
@@ -1199,7 +1199,7 @@ const AbaCalculo: React.FC<{ orgId: string | null; employees: Employee[]; projec
                             {/* Autofit sob comando explícito, nunca automático (§6.1.2) */}
                             <button
                                 onClick={() => cols.autoFit()}
-                                className="p-1.5 rounded-[6px] text-gray-400 hover:text-gray-600 transition-all"
+                                className="p-1.5 pointer-coarse:p-2 rounded-[6px] text-gray-400 hover:text-gray-600 transition-all"
                                 title="Ajustar largura das colunas ao conteúdo"
                             >
                                 <MoveHorizontal className="w-4 h-4" />
@@ -1553,7 +1553,7 @@ const AbaAprovados: React.FC<{ orgId: string | null }> = ({ orgId }) => {
                             {/* Autofit sob comando explícito, nunca automático (§6.1.2) */}
                             <button
                                 onClick={() => cols.autoFit()}
-                                className="p-1.5 rounded-[6px] text-gray-400 hover:text-gray-600 transition-all"
+                                className="p-1.5 pointer-coarse:p-2 rounded-[6px] text-gray-400 hover:text-gray-600 transition-all"
                                 title="Ajustar largura das colunas ao conteúdo"
                             >
                                 <MoveHorizontal className="w-4 h-4" />
@@ -1767,7 +1767,7 @@ const AbaHistorico: React.FC<{ orgId: string | null }> = ({ orgId }) => {
                             {/* Autofit sob comando explícito, nunca automático (§6.1.2) */}
                             <button
                                 onClick={() => cols.autoFit()}
-                                className="p-1.5 rounded-[6px] text-gray-400 hover:text-gray-600 transition-all"
+                                className="p-1.5 pointer-coarse:p-2 rounded-[6px] text-gray-400 hover:text-gray-600 transition-all"
                                 title="Ajustar largura das colunas ao conteúdo"
                             >
                                 <MoveHorizontal className="w-4 h-4" />

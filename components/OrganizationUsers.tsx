@@ -1449,14 +1449,14 @@ const OrganizationUsers: React.FC<OrganizationUsersProps> = ({
                 <div role="tablist" onKeyDown={moverEntreAbas} className="flex flex-wrap items-center bg-gray-50 p-1 rounded-[10px] border border-gray-100 gap-1 max-w-full">
                     <button type="button" role="tab" aria-selected={activeSubTab === 'members'} tabIndex={activeSubTab === 'members' ? 0 : -1}
                         onClick={() => setActiveSubTab('members')}
-                        className={`outline-none focus-visible:ring-2 focus-visible:ring-blue-500 px-3 h-7 rounded-[6px] text-sm font-medium whitespace-nowrap transition-all ${activeSubTab === 'members' ? 'bg-white text-blue-600 shadow-sm' : 'text-gray-700 hover:text-gray-900'}`}
+                        className={`outline-none focus-visible:ring-2 focus-visible:ring-blue-500 px-3 h-7 pointer-coarse:h-8 rounded-[6px] text-sm font-medium whitespace-nowrap transition-all ${activeSubTab === 'members' ? 'bg-white text-blue-600 shadow-sm' : 'text-gray-700 hover:text-gray-900'}`}
                     >
                         <Users className="w-4 h-4 inline mr-2" />
                         Membros
                     </button>
                     <button type="button" role="tab" aria-selected={activeSubTab === 'roles'} tabIndex={activeSubTab === 'roles' ? 0 : -1}
                         onClick={() => setActiveSubTab('roles')}
-                        className={`outline-none focus-visible:ring-2 focus-visible:ring-blue-500 px-3 h-7 rounded-[6px] text-sm font-medium whitespace-nowrap transition-all ${activeSubTab === 'roles' ? 'bg-white text-blue-600 shadow-sm' : 'text-gray-700 hover:text-gray-900'}`}
+                        className={`outline-none focus-visible:ring-2 focus-visible:ring-blue-500 px-3 h-7 pointer-coarse:h-8 rounded-[6px] text-sm font-medium whitespace-nowrap transition-all ${activeSubTab === 'roles' ? 'bg-white text-blue-600 shadow-sm' : 'text-gray-700 hover:text-gray-900'}`}
                     >
                         <Briefcase className="w-4 h-4 inline mr-2" />
                         Cargos Customizados
@@ -1464,7 +1464,7 @@ const OrganizationUsers: React.FC<OrganizationUsersProps> = ({
                     {isAdmin && (
                         <button type="button" role="tab" aria-selected={activeSubTab === 'visibility'} tabIndex={activeSubTab === 'visibility' ? 0 : -1}
                             onClick={() => setActiveSubTab('visibility')}
-                            className={`outline-none focus-visible:ring-2 focus-visible:ring-blue-500 px-3 h-7 rounded-[6px] text-sm font-medium whitespace-nowrap transition-all ${activeSubTab === 'visibility' ? 'bg-white text-blue-600 shadow-sm' : 'text-gray-700 hover:text-gray-900'}`}
+                            className={`outline-none focus-visible:ring-2 focus-visible:ring-blue-500 px-3 h-7 pointer-coarse:h-8 rounded-[6px] text-sm font-medium whitespace-nowrap transition-all ${activeSubTab === 'visibility' ? 'bg-white text-blue-600 shadow-sm' : 'text-gray-700 hover:text-gray-900'}`}
                         >
                             <Shield className="w-4 h-4 inline mr-2" />
                             Visibilidade de Módulos
@@ -1541,7 +1541,7 @@ const OrganizationUsers: React.FC<OrganizationUsersProps> = ({
                             {/* Ajustar largura ao conteúdo — sob comando explícito, nunca automático (§6.1.2). */}
                             <button
                                 onClick={() => cols.autoFit()}
-                                className="p-1.5 rounded-[6px] text-gray-400 hover:text-gray-600 transition-all"
+                                className="p-1.5 pointer-coarse:p-2 rounded-[6px] text-gray-400 hover:text-gray-600 transition-all"
                                 title="Ajustar largura das colunas ao conteúdo"
                             >
                                 <MoveHorizontal className="w-4 h-4" />

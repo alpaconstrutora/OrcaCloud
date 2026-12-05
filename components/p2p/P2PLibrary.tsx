@@ -140,7 +140,7 @@ export function P2PLibrary({ stages, edges, selecao, modoEscolher, onFocusNode, 
           onClick={onNovoGatilho}
           disabled={modoEscolher}
           title={modoEscolher ? 'Escolha a transição no desenho (Esc cancela)' : 'Criar um modelo de processo que nasce de um evento do fluxo'}
-          className="w-full h-9 flex items-center justify-center gap-1.5 rounded-[6px] border border-gray-200 bg-white text-[13px] font-medium text-gray-700 hover:bg-gray-50 transition-all active:scale-95 disabled:opacity-50 disabled:active:scale-100"
+          className="w-full h-9 flex items-center justify-center gap-1.5 pointer-coarse:p-2 rounded-[6px] border border-gray-200 bg-white text-[13px] font-medium text-gray-700 hover:bg-gray-50 transition-all active:scale-95 disabled:opacity-50 disabled:active:scale-100"
         >
           <Plus className="w-[15px] h-[15px]" /> Novo gatilho
         </button>

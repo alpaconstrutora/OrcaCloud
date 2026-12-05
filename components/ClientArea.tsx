@@ -1714,7 +1714,7 @@ export const ClientArea: React.FC<ClientAreaProps> = ({ settings, budget, profil
                                 <div className="flex items-center h-9 bg-white px-1 rounded-[10px] border border-gray-100 gap-1 shrink-0">
                                     <button
                                         onClick={() => setViewMode('grid')}
-                                        className={`p-1.5 rounded-[6px] transition-all ${viewMode === 'grid'
+                                        className={`p-1.5 pointer-coarse:p-2 rounded-[6px] transition-all ${viewMode === 'grid'
                                             ? 'bg-blue-600 text-white'
                                             : 'text-gray-400 hover:text-gray-600'
                                             }`}
@@ -1724,7 +1724,7 @@ export const ClientArea: React.FC<ClientAreaProps> = ({ settings, budget, profil
                                     </button>
                                     <button
                                         onClick={() => setViewMode('list')}
-                                        className={`p-1.5 rounded-[6px] transition-all ${viewMode === 'list'
+                                        className={`p-1.5 pointer-coarse:p-2 rounded-[6px] transition-all ${viewMode === 'list'
                                             ? 'bg-blue-600 text-white'
                                             : 'text-gray-400 hover:text-gray-600'
                                             }`}
@@ -3042,14 +3042,14 @@ export const ClientArea: React.FC<ClientAreaProps> = ({ settings, budget, profil
                     <div className="flex items-center h-9 bg-white px-1 rounded-[10px] border border-gray-100 gap-1 shrink-0">
                         <button
                             onClick={() => setViewMode('grid')}
-                            className={`p-1.5 rounded-[6px] transition-all ${viewMode === 'grid' ? 'bg-blue-600 text-white' : 'text-gray-400 hover:text-gray-600'}`}
+                            className={`p-1.5 pointer-coarse:p-2 rounded-[6px] transition-all ${viewMode === 'grid' ? 'bg-blue-600 text-white' : 'text-gray-400 hover:text-gray-600'}`}
                             title="Visualização em Grade"
                         >
                             <LayoutDashboard className="w-4 h-4" />
                         </button>
                         <button
                             onClick={() => setViewMode('list')}
-                            className={`p-1.5 rounded-[6px] transition-all ${viewMode === 'list' ? 'bg-blue-600 text-white' : 'text-gray-400 hover:text-gray-600'}`}
+                            className={`p-1.5 pointer-coarse:p-2 rounded-[6px] transition-all ${viewMode === 'list' ? 'bg-blue-600 text-white' : 'text-gray-400 hover:text-gray-600'}`}
                             title="Visualização em Lista"
                         >
                             <Table2 className="w-4 h-4" />
@@ -4147,7 +4147,7 @@ export const ClientArea: React.FC<ClientAreaProps> = ({ settings, budget, profil
                             onClick={() => setActiveTab(tab.id as typeof activeTab)}
                             title={isAdmin && !isVisible ? 'Oculta para o cliente' : undefined}
                             className={`outline-none focus-visible:ring-2 focus-visible:ring-blue-500 
-                                flex items-center gap-1.5 px-3 h-7 rounded-[6px] text-sm font-medium whitespace-nowrap transition-all
+                                flex items-center gap-1.5 px-3 h-7 pointer-coarse:h-8 rounded-[6px] text-sm font-medium whitespace-nowrap transition-all
                                 ${activeTab === tab.id
                                     ? 'bg-white text-blue-600 shadow-sm'
                                     : isAdmin && !isVisible

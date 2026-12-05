@@ -379,7 +379,7 @@ const SupplierForm: React.FC<SupplierFormProps> = ({ initialData, onSubmit, onCl
                             key={tab}
                             type="button"
                             onClick={() => setActiveTab(tab)}
-                            className={`outline-none focus-visible:ring-2 focus-visible:ring-blue-500 px-3 h-7 rounded-[6px] text-sm font-medium whitespace-nowrap transition-all ${
+                            className={`outline-none focus-visible:ring-2 focus-visible:ring-blue-500 px-3 h-7 pointer-coarse:h-8 rounded-[6px] text-sm font-medium whitespace-nowrap transition-all ${
                                 activeTab === tab ? 'bg-white text-blue-600 shadow-sm' : 'text-gray-700 hover:text-gray-900'
                             }`}
                         >

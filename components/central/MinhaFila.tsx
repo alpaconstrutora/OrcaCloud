@@ -174,7 +174,7 @@ export function MinhaFila(props: Props) {
                                     aria-controls={idLista}
                                     onClick={() => setAbertos(a => ({ ...a, [g.chave]: !aberto }))}
                                     disabled={filtro !== 'tudo'}
-                                    className="w-full flex items-center gap-2 text-left rounded-[6px] -mx-1 px-1 py-1 hover:bg-gray-50 disabled:hover:bg-transparent disabled:cursor-default focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-500/40"
+                                    className="w-full flex items-center gap-2 text-left rounded-[6px] -mx-1 px-1 py-1 pointer-coarse:py-1.5 pointer-coarse:-my-0.5 hover:bg-gray-50 disabled:hover:bg-transparent disabled:cursor-default focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-500/40"
                                 >
                                     {filtro === 'tudo' && (
                                         <ChevronRight className={`w-4 h-4 text-gray-500 transition-transform duration-200 motion-reduce:transition-none ${aberto ? 'rotate-90' : ''}`} aria-hidden="true" />
@@ -196,7 +196,7 @@ export function MinhaFila(props: Props) {
                                         <button
                                             type="button"
                                             onClick={() => props.onNavigate(g.destino)}
-                                            className="mt-1 mb-0.5 text-xs font-medium text-blue-600 hover:text-blue-800 rounded-[6px] px-1 -mx-1 py-1 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-500/40"
+                                            className="mt-1 mb-0.5 text-xs font-medium text-blue-600 hover:text-blue-800 rounded-[6px] px-1 -mx-1 py-1 pointer-coarse:py-2 pointer-coarse:mt-0 pointer-coarse:-mb-0.5 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-500/40"
                                         >
                                             {g.verTodas(g.chave === 'aprovacoes' ? props.totalAprovacoesDaOrg : qtd)}
                                         </button>
@@ -224,8 +224,8 @@ function Destaque({ item, hoje, saindo, onAprovar, onRejeitar, onConcluirTarefa,
     const prazo = prazoTexto(item.prazo, hoje);
     const resolvido = saindo.has(item.chave);
     const detalhe = detalheDo(item);
-    const botaoPrimario = 'h-9 px-4 inline-flex items-center gap-1.5 rounded-[6px] bg-blue-600 text-white text-sm font-medium hover:bg-blue-700 transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-500/40 focus-visible:ring-offset-2';
-    const botaoSecundario = 'h-9 px-4 inline-flex items-center gap-1.5 rounded-[6px] border border-gray-200 bg-white text-gray-700 text-sm font-medium hover:bg-gray-50 transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-500/40';
+    const botaoPrimario = 'h-9 px-4 inline-flex items-center gap-1.5 pointer-coarse:p-2 rounded-[6px] bg-blue-600 text-white text-sm font-medium hover:bg-blue-700 transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-500/40 focus-visible:ring-offset-2';
+    const botaoSecundario = 'h-9 px-4 inline-flex items-center gap-1.5 pointer-coarse:p-2 rounded-[6px] border border-gray-200 bg-white text-gray-700 text-sm font-medium hover:bg-gray-50 transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-500/40';
     return (
         <div className="rounded-[10px] bg-gray-50 border border-gray-100 p-4">
             <p className="text-xs text-gray-500">Mais urgente · {rotuloDoTipo(item)}</p>

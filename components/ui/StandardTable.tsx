@@ -44,8 +44,8 @@ const BORDA_FIXA_ULTIMA = `${BORDA_FIXA}, 6px 0 8px -6px rgba(15, 23, 42, 0.14)`
 /** Anel de foco da linha clicável, desenhado nas células (o Chrome não desenha anel no `<tr>`);
  *  compõe com `--borda-fixa` da célula fixa — box-shadow inline venceria a classe e apagaria o foco. */
 const SOMBRA_FIXA = '[box-shadow:var(--borda-fixa,0_0_#0000)]';
-const FOCO_MEIO = 'group-focus-visible:bg-blue-50 group-focus-visible:[box-shadow:inset_0_2px_0_#3b82f6,inset_0_-2px_0_#3b82f6,var(--borda-fixa,0_0_#0000)]';
-const FOCO_PRIMEIRA = 'group-focus-visible:bg-blue-50 group-focus-visible:[box-shadow:inset_2px_0_0_#3b82f6,inset_0_2px_0_#3b82f6,inset_0_-2px_0_#3b82f6,var(--borda-fixa,0_0_#0000)]';
+const FOCO_MEIO = 'group-focus-visible:bg-blue-50 group-focus-visible:[box-shadow:inset_0_2px_0_#3b82f6,inset_0_-2px_0_#3b82f6,var(--borda-fixa,0_0_#0000)] group-focus-visible:[--sombra-fixa:inset_0_2px_0_#3b82f6,inset_0_-2px_0_#3b82f6,var(--borda-fixa,0_0_#0000)]';
+const FOCO_PRIMEIRA = 'group-focus-visible:bg-blue-50 group-focus-visible:[box-shadow:inset_2px_0_0_#3b82f6,inset_0_2px_0_#3b82f6,inset_0_-2px_0_#3b82f6,var(--borda-fixa,0_0_#0000)] group-focus-visible:[--sombra-fixa:inset_2px_0_0_#3b82f6,inset_0_2px_0_#3b82f6,inset_0_-2px_0_#3b82f6,var(--borda-fixa,0_0_#0000)]';
 const FOCO_ULTIMA = 'group-focus-visible:bg-blue-50 group-focus-visible:[box-shadow:inset_-2px_0_0_#3b82f6,inset_0_2px_0_#3b82f6,inset_0_-2px_0_#3b82f6]';
 
 export interface StandardTableColumn extends ColumnConfig {
@@ -321,7 +321,9 @@ export function StandardTable<T>({
     // Com border-separate a borda do <tr> não é desenhada: a divisória entre linhas vai para a célula.
     const bordaTh = colunaFixa ? ' border-b border-gray-200' : '';
     const bordaTd = colunaFixa ? ' border-b border-gray-200 group-last:border-b-0' : '';
-    const fundoFixo = 'bg-white group-hover:bg-[#f7fbff]';
+    // Fundo da célula fixa do corpo: branco opaco por baixo + o tom da linha por cima (rowClassName,
+    // hover, foco) — camadas da classe `celula-fixa` (index.css). O que rola não vaza.
+    const fundoFixo = 'celula-fixa bg-inherit';
     // Foco da linha clicável nas CÉLULAS (§6.13.1, item 4): o Chrome não desenha anel no <tr>.
     const foco = (pos: 'primeira' | 'meio' | 'ultima') => (!onRowClick ? '' : pos === 'primeira' ? FOCO_PRIMEIRA : pos === 'ultima' ? FOCO_ULTIMA : FOCO_MEIO);
 
@@ -391,7 +393,7 @@ export function StandardTable<T>({
                         <button
                             type="button"
                             onClick={() => cols.autoFit()}
-                            className="p-1.5 rounded-[6px] text-gray-400 hover:text-gray-600 transition-all"
+                            className="p-1.5 pointer-coarse:p-2 rounded-[6px] text-gray-400 hover:text-gray-600 transition-all"
                             title="Ajustar largura das colunas ao conteúdo"
                         >
                             <MoveHorizontal className="w-4 h-4" />
@@ -505,7 +507,7 @@ export function StandardTable<T>({
                                     className={`group hover:bg-blue-50/50 transition-colors ${onRowClick ? 'cursor-pointer outline-none' : ''} ${rowClassName?.(row) ?? ''}`}
                                 >
                                     {selection && (
-                                        <td style={estiloFixo('caixa', false)} className={`px-4 py-2.5 border-r border-gray-100 text-center${bordaTd} ${colunaFixa ? `${SOMBRA_FIXA} ${fundoFixo}` : ''} ${foco('primeira')}`} onClick={e => e.stopPropagation()}>
+                                        <td style={estiloFixo('caixa', false)} className={`px-4 py-2.5 border-r border-gray-100 text-center${bordaTd} ${colunaFixa ? fundoFixo : ''} ${foco('primeira')}`} onClick={e => e.stopPropagation()}>
                                             {(selection.canSelect?.(row) ?? true) && (
                                                 <input type="checkbox" className="w-4 h-4 rounded border-gray-300 text-blue-600 focus:ring-blue-500 cursor-pointer"
                                                     aria-label={nomeDaCaixa(row)}
@@ -517,7 +519,7 @@ export function StandardTable<T>({
                                     )}
                                     {dataKeys.map((key, iCol) => (
                                         <td key={key} style={key === chaveFixa ? estiloFixo('dado', false) : undefined}
-                                            className={`${px} py-2.5 border-r border-gray-100 ${alignClass(key)}${bordaTd} ${key === chaveFixa ? `${SOMBRA_FIXA} ${fundoFixo}` : ''} ${foco(iCol === 0 && !selection ? 'primeira' : 'meio')}`}>
+                                            className={`${px} py-2.5 border-r border-gray-100 ${alignClass(key)}${bordaTd} ${key === chaveFixa ? fundoFixo : ''} ${foco(iCol === 0 && !selection ? 'primeira' : 'meio')}`}>
                                             {renderCell(key, row)}
                                         </td>
                                     ))}

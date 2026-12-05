@@ -473,7 +473,7 @@ const LaborPayroll: React.FC<LaborPayrollProps> = ({ orgId, initialTab = 'ciclos
                                 <button type="button" role="tab" aria-selected={activeTab === t.id} tabIndex={activeTab === t.id ? 0 : -1}
                                     key={t.id}
                                     onClick={() => setActiveTab(t.id)}
-                                    className={`outline-none focus-visible:ring-2 focus-visible:ring-indigo-500 h-7 px-3 rounded-[6px] text-sm font-medium whitespace-nowrap transition-all ${
+                                    className={`outline-none focus-visible:ring-2 focus-visible:ring-indigo-500 h-7 pointer-coarse:h-8 px-3 rounded-[6px] text-sm font-medium whitespace-nowrap transition-all ${
                                         activeTab === t.id ? 'bg-white text-indigo-600 shadow-sm' : 'text-gray-700 hover:text-gray-900'
                                     }`}
                                 >

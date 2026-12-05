@@ -1492,7 +1492,7 @@ const ContractDetailView: React.FC<ContractDetailViewProps> = ({ contractId, onB
                         <button type="button" role="tab" aria-selected={activeTab === tab.id} tabIndex={activeTab === tab.id ? 0 : -1}
                             key={tab.id}
                             onClick={() => setActiveTab(tab.id as ContractDetailTab)}
-                            className={`outline-none focus-visible:ring-2 focus-visible:ring-blue-500 flex items-center gap-1.5 px-3 h-7 rounded-[6px] text-sm font-medium whitespace-nowrap transition-all ${activeTab === tab.id
+                            className={`outline-none focus-visible:ring-2 focus-visible:ring-blue-500 flex items-center gap-1.5 px-3 h-7 pointer-coarse:h-8 rounded-[6px] text-sm font-medium whitespace-nowrap transition-all ${activeTab === tab.id
                                 ? 'bg-white text-blue-600 shadow-sm'
                                 : 'text-gray-700 hover:text-gray-900'
                                 }`}
@@ -3343,7 +3343,7 @@ const ContractDetailView: React.FC<ContractDetailViewProps> = ({ contractId, onB
                                     <button
                                         type="button"
                                         onClick={() => financeWidths.autoFit()}
-                                        className="p-1.5 rounded-[6px] text-gray-400 hover:text-gray-600 transition-all"
+                                        className="p-1.5 pointer-coarse:p-2 rounded-[6px] text-gray-400 hover:text-gray-600 transition-all"
                                         title="Ajustar largura das colunas ao conteúdo"
                                     >
                                         <MoveHorizontal className="w-4 h-4" />

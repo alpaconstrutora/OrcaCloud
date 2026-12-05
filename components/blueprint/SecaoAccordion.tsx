@@ -63,7 +63,7 @@ export default function SecaoAccordion({
           onClick={onAlternar}
           aria-expanded={aberta}
           aria-controls={`${idCabecalho}-corpo`}
-          className="flex min-w-0 flex-1 items-center gap-1.5 rounded-[6px] px-1 py-1 text-left text-sm font-medium text-slate-700 transition-all hover:bg-slate-50 hover:text-slate-900"
+          className="flex min-w-0 flex-1 items-center gap-1.5 pointer-coarse:p-2 rounded-[6px] px-1 py-1 text-left text-sm font-medium text-slate-700 transition-all hover:bg-slate-50 hover:text-slate-900"
         >
           <ChevronRight
             aria-hidden

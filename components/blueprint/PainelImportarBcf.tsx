@@ -113,7 +113,7 @@ export default function PainelImportarBcf({
 
       <label
         htmlFor="importar-bcf-arquivo"
-        className="mt-2 flex h-8 cursor-pointer items-center justify-center gap-1.5 rounded-[6px] border border-dashed border-slate-300 px-2.5 text-[13px] font-medium text-slate-600 transition-colors hover:border-slate-400 hover:text-slate-800"
+        className="mt-2 flex h-8 cursor-pointer items-center justify-center gap-1.5 pointer-coarse:p-2 rounded-[6px] border border-dashed border-slate-300 px-2.5 text-[13px] font-medium text-slate-600 transition-colors hover:border-slate-400 hover:text-slate-800"
       >
         {lendo ? (
           <Loader2 className="h-3.5 w-3.5 animate-spin" />

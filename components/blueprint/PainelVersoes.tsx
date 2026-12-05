@@ -722,7 +722,7 @@ export default function PainelVersoes({
                     type="button"
                     onClick={() => void enviarParaAprovacao()}
                     disabled={enviandoAprovacao}
-                    className="mt-1.5 inline-flex h-8 items-center justify-center gap-1.5 rounded-[6px] border border-slate-300 px-2.5 text-[13px] font-medium text-slate-700 transition-colors hover:bg-slate-50 disabled:opacity-40"
+                    className="mt-1.5 inline-flex h-8 items-center justify-center gap-1.5 pointer-coarse:p-2 rounded-[6px] border border-slate-300 px-2.5 text-[13px] font-medium text-slate-700 transition-colors hover:bg-slate-50 disabled:opacity-40"
                   >
                     Enviar para aprovação
                   </button>

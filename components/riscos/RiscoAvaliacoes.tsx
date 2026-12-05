@@ -136,7 +136,7 @@ export const RiscoAvaliacoes: React.FC<Props> = ({ risco, avaliacoes, carregando
                 <div className="bg-white p-6 rounded-[10px] border border-gray-100 shadow-sm space-y-8">
                     <div className="space-y-4">
                         <SecaoTitulo icon={Gauge} titulo="Nova avaliação" acoes={
-                            <button type="button" onClick={() => setAberto(false)} className="p-1.5 rounded-[6px] text-gray-500 hover:bg-gray-100" title="Fechar o formulário sem registrar">
+                            <button type="button" onClick={() => setAberto(false)} className="p-1.5 pointer-coarse:p-2 rounded-[6px] text-gray-500 hover:bg-gray-100" title="Fechar o formulário sem registrar">
                                 <X className="w-4 h-4" />
                             </button>
                         } />

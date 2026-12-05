@@ -730,7 +730,7 @@ const ParametricEstimator: React.FC<ParametricEstimatorProps> = ({
                       <button
                         key={tab.id}
                         onClick={() => setIntelTab(tab.id as any)}
-                        className={`flex items-center gap-2 px-3 h-7 rounded-[6px] text-sm font-medium whitespace-nowrap transition-all ${intelTab === tab.id ? 'bg-white text-orange-600 shadow-sm' : 'text-gray-700 hover:text-gray-900'}`}
+                        className={`flex items-center gap-2 px-3 h-7 pointer-coarse:h-8 rounded-[6px] text-sm font-medium whitespace-nowrap transition-all ${intelTab === tab.id ? 'bg-white text-orange-600 shadow-sm' : 'text-gray-700 hover:text-gray-900'}`}
                       >
                         <tab.icon className="w-3 h-3" />
                         {tab.label}

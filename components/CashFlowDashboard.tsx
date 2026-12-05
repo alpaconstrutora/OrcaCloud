@@ -180,7 +180,7 @@ const CashFlowDashboard: React.FC<CashFlowDashboardProps> = ({ organizationId, e
                             <div className="flex items-center bg-gray-50 p-1 rounded-[10px] border border-gray-100 gap-1" role="group" aria-label="Forma do gráfico">
                                 {(['acumulado', 'periodo'] as const).map(m => (
                                     <button key={m} type="button" onClick={() => setChartMode(m)} aria-pressed={chartMode === m}
-                                        className={`px-3 h-7 rounded-[6px] text-sm font-medium whitespace-nowrap transition-all focus:outline-none focus-visible:ring-2 focus-visible:ring-blue-500 ${
+                                        className={`px-3 h-7 pointer-coarse:h-8 rounded-[6px] text-sm font-medium whitespace-nowrap transition-all focus:outline-none focus-visible:ring-2 focus-visible:ring-blue-500 ${
                                             chartMode === m ? 'bg-white text-blue-600 shadow-sm' : 'text-gray-700 hover:text-gray-900'}`}>
                                         {m === 'acumulado' ? 'Saldo acumulado' : 'Por período'}
                                     </button>

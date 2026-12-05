@@ -44,7 +44,7 @@ const PortalHoldings: React.FC<Props> = ({ holdings, filterStatus, onFilterChang
                                     key={s}
                                     type="button"
                                     onClick={() => onFilterChange(s)}
-                                    className={`px-3 h-7 rounded-[6px] text-[12px] whitespace-nowrap transition-all ${
+                                    className={`px-3 h-7 pointer-coarse:h-8 rounded-[6px] text-[12px] whitespace-nowrap transition-all ${
                                         filterStatus === s
                                             ? 'bg-white text-[#C24428] font-semibold shadow-sm'
                                             : 'text-[#5F6573] hover:text-[#1F2430]'
@@ -64,7 +64,7 @@ const PortalHoldings: React.FC<Props> = ({ holdings, filterStatus, onFilterChang
                             key={s}
                             type="button"
                             onClick={() => onFilterChange(s)}
-                            className={`px-3 h-7 rounded-[6px] text-[12px] whitespace-nowrap transition-all ${
+                            className={`px-3 h-7 pointer-coarse:h-8 rounded-[6px] text-[12px] whitespace-nowrap transition-all ${
                                 filterStatus === s
                                     ? 'bg-[#FDEDE8] text-[#C24428] font-semibold'
                                     : 'bg-[#F6F6F8] text-[#5F6573]'

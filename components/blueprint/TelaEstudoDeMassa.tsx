@@ -183,7 +183,7 @@ export default function TelaEstudoDeMassa({ medida: r, hipoteses: h, onHipoteses
                 <Building2 className="mx-auto mb-3 h-10 w-10 text-gray-300" />
                 <p className="text-sm font-semibold text-gray-900">Nenhum bloco ainda</p>
                 <p className="mt-1 text-xs text-gray-500">Um bloco é o contorno do prédio em planta com os pavimentos — torre, podium, subsolo.</p>
-                <button type="button" onClick={onDesenharBloco} className="mt-3 inline-flex h-9 items-center gap-1.5 rounded-[6px] bg-blue-600 px-3.5 text-[13px] font-medium text-white hover:bg-blue-700">
+                <button type="button" onClick={onDesenharBloco} className="mt-3 inline-flex h-9 items-center gap-1.5 pointer-coarse:p-2 rounded-[6px] bg-blue-600 px-3.5 text-[13px] font-medium text-white hover:bg-blue-700">
                   Desenhar bloco
                 </button>
               </div>
@@ -561,7 +561,7 @@ export default function TelaEstudoDeMassa({ medida: r, hipoteses: h, onHipoteses
                   onClick={envio.onEnviar}
                   disabled={!envio.alvo || envio.enviando}
                   title={!envio.alvo ? 'Escolha o empreendimento que recebe o cenário' : envio.enviando ? 'Enviando…' : 'Mostra a prévia antes de gravar'}
-                  className="flex h-9 shrink-0 items-center gap-1.5 rounded-[6px] bg-blue-600 px-3.5 text-[13px] font-medium text-white hover:bg-blue-700 disabled:cursor-not-allowed disabled:opacity-50"
+                  className="flex h-9 shrink-0 items-center gap-1.5 pointer-coarse:p-2 rounded-[6px] bg-blue-600 px-3.5 text-[13px] font-medium text-white hover:bg-blue-700 disabled:cursor-not-allowed disabled:opacity-50"
                 >
                   <Send className="h-[15px] w-[15px]" /> {envio.enviando ? 'Enviando…' : 'Enviar'}
                 </button>

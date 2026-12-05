@@ -788,7 +788,7 @@ const Layout: React.FC<LayoutProps> = ({
           {telaLarga ? (
             <button
               onClick={() => setIsCollapsed(!isCollapsed)}
-              className={`w-7 h-7 rounded-md flex items-center justify-center transition-colors shrink-0 ${t.itemText} ${t.itemHover}`}
+              className={`w-7 h-7 pointer-coarse:w-8 pointer-coarse:h-8 rounded-md flex items-center justify-center transition-colors shrink-0 ${t.itemText} ${t.itemHover}`}
               title={isCollapsed ? 'Expandir menu' : 'Recolher menu'}
             >
               <Columns3 className="w-4 h-4" strokeWidth={2} />

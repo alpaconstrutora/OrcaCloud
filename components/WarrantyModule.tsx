@@ -1021,7 +1021,7 @@ const WarrantyModule: React.FC<WarrantyModuleProps> = ({
                         <button type="button" role="tab" aria-selected={view === v.id} tabIndex={view === v.id ? 0 : -1}
                             key={v.id}
                             onClick={() => setView(v.id)}
-                            className={`outline-none focus-visible:ring-2 focus-visible:ring-blue-500 px-3 h-7 rounded-[6px] text-sm font-medium whitespace-nowrap transition-all ${
+                            className={`outline-none focus-visible:ring-2 focus-visible:ring-blue-500 px-3 h-7 pointer-coarse:h-8 rounded-[6px] text-sm font-medium whitespace-nowrap transition-all ${
                                 view === v.id ? 'bg-white text-blue-600 shadow-sm' : 'text-gray-700 hover:text-gray-900'
                             }`}
                         >
@@ -1071,7 +1071,7 @@ const WarrantyModule: React.FC<WarrantyModuleProps> = ({
                         />
                         <button
                             onClick={() => cols.autoFit()}
-                            className="p-1.5 rounded-[6px] text-gray-400 hover:text-gray-600 transition-all"
+                            className="p-1.5 pointer-coarse:p-2 rounded-[6px] text-gray-400 hover:text-gray-600 transition-all"
                             title="Ajustar largura das colunas ao conteúdo"
                         >
                             <MoveHorizontal className="w-4 h-4" />
@@ -2521,7 +2521,7 @@ export const WarrantyClaimDetail: React.FC<WarrantyClaimDetailProps> = ({
                         <button type="button" role="tab" aria-selected={tab === t.id} tabIndex={tab === t.id ? 0 : -1}
                             key={t.id}
                             onClick={() => setTab(t.id)}
-                            className={`outline-none focus-visible:ring-2 focus-visible:ring-blue-500 px-3 h-7 rounded-[6px] text-sm font-medium whitespace-nowrap transition-all ${
+                            className={`outline-none focus-visible:ring-2 focus-visible:ring-blue-500 px-3 h-7 pointer-coarse:h-8 rounded-[6px] text-sm font-medium whitespace-nowrap transition-all ${
                                 tab === t.id ? 'bg-white text-blue-600 shadow-sm' : 'text-gray-700 hover:text-gray-900'
                             }`}
                         >

@@ -53,7 +53,7 @@ export function InlineActionTray({ children, title = "Mais ações" }: InlineAct
         aria-label={title}
         aria-expanded={open}
         onClick={(e) => { e.stopPropagation(); setOpen((v) => !v); }}
-        className="bg-white border border-gray-200 rounded-[6px] shadow-sm p-1.5 text-gray-500 hover:text-blue-600 hover:border-blue-200 transition-all active:scale-95"
+        className="bg-white border border-gray-200 rounded-[6px] shadow-sm p-1.5 pointer-coarse:p-2 text-gray-500 hover:text-blue-600 hover:border-blue-200 transition-all active:scale-95"
       >
         <MoreVertical className="w-4 h-4" />
       </button>

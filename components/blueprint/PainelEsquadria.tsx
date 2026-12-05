@@ -255,7 +255,7 @@ export default function PainelEsquadria({ abertura, onEsquadria, onAplicarTipo, 
           onClick={() => setEscolhendoItem(true)}
           disabled={!esq}
           title={esq ? 'SINAPI ou base própria. A unidade do item decide se entra no orçamento por unidade ou por m².' : 'Dê um nome ao tipo antes de escolher o item'}
-          className="inline-flex h-8 min-w-0 flex-1 items-center gap-1.5 rounded-[6px] border border-slate-200 bg-white px-2 text-left text-[13px] text-slate-700 transition-all hover:border-blue-300 disabled:opacity-40"
+          className="inline-flex h-8 min-w-0 flex-1 items-center gap-1.5 pointer-coarse:p-2 rounded-[6px] border border-slate-200 bg-white px-2 text-left text-[13px] text-slate-700 transition-all hover:border-blue-300 disabled:opacity-40"
         >
           <Search className="h-3.5 w-3.5 shrink-0 text-slate-400" />
           <span className="truncate">

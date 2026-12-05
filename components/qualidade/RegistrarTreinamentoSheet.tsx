@@ -306,7 +306,7 @@ const SheetDoRegistro: React.FC<Props & { showToast: (m: string, t?: 'success' |
                                         <li key={t.chave} className="border border-gray-100 rounded-[8px] p-4 space-y-4">
                                             <div className="flex items-center justify-between gap-2">
                                                 <span className="text-sm font-medium text-gray-900">Pessoa {i + 1}</span>
-                                                <button type="button" className="p-1.5 rounded-[6px] text-gray-500 hover:bg-gray-100 hover:text-red-600"
+                                                <button type="button" className="p-1.5 pointer-coarse:p-2 rounded-[6px] text-gray-500 hover:bg-gray-100 hover:text-red-600"
                                                     aria-label={`Remover a pessoa ${i + 1}`} title={`Remover a pessoa ${i + 1}`}
                                                     onClick={() => removerTerceiro(t.chave)}>
                                                     <Trash2 className="w-4 h-4" aria-hidden="true" />

@@ -2436,7 +2436,7 @@ const BudgetEditor: React.FC<BudgetEditorProps> = ({
           <div className="flex items-center h-9 bg-white px-1 rounded-[10px] border border-gray-100 gap-1 shrink-0">
             <button
               onClick={() => cols.autoFit()}
-              className="p-1.5 rounded-[6px] text-gray-400 hover:text-gray-600 transition-all"
+              className="p-1.5 pointer-coarse:p-2 rounded-[6px] text-gray-400 hover:text-gray-600 transition-all"
               title="Ajustar largura das colunas ao conteúdo"
             >
               <MoveHorizontal className="w-4 h-4" />
@@ -2928,7 +2928,7 @@ const BudgetEditor: React.FC<BudgetEditorProps> = ({
                           embaixo do valor, e a faixa do grupo tinha 72px de altura. */}
                     <div className="flex items-center justify-end gap-1.5">
                       <span className="font-medium text-sm whitespace-nowrap">{valorOuTraco(itensDoGrupo, groupTotal)}</span>
-                      <button type="button" onClick={(e) => handleAddPhase(e, gIndex)} className={`p-1.5 rounded-[6px] ${tomGrupo.mais}`} title="Nova etapa" aria-label="Nova etapa"><Plus className="w-4 h-4" /></button>
+                      <button type="button" onClick={(e) => handleAddPhase(e, gIndex)} className={`p-1.5 pointer-coarse:p-2 rounded-[6px] ${tomGrupo.mais}`} title="Nova etapa" aria-label="Nova etapa"><Plus className="w-4 h-4" /></button>
                       <InlineDisclosureMenu
                         menuItems={[
                           { icon: <ArrowUp className="w-[18px] h-[18px]" />, label: 'Mover para cima', onClick: () => handleMoveGroup(SEM_EVENTO, gIndex, 'UP'), disabled: !canReorderGroups || gIndex === 0, title: !canReorderGroups ? MOTIVO_SEM_MOVER_GRUPO : undefined },

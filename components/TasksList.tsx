@@ -680,7 +680,7 @@ const TasksList: React.FC<Props> = ({
           <td className="px-2 py-0">
             <button
               onClick={() => onToggleDone(t)}
-              className="flex items-center justify-center w-5 h-5 rounded-full transition-all hover:scale-110"
+              className="flex items-center justify-center w-5 h-5 pointer-coarse:w-8 pointer-coarse:h-8 pointer-coarse:-m-1.5 rounded-full transition-all hover:scale-110"
               title={isDone ? 'Reabrir tarefa' : 'Concluir tarefa'}
             >
               {isDone ? (
@@ -730,7 +730,7 @@ const TasksList: React.FC<Props> = ({
             {/* checkbox circular dashed — estilo ClickUp */}
             <button
               onClick={() => onToggleDone(t)}
-              className="mt-0.5 flex-shrink-0 active:scale-90 transition-transform"
+              className="mt-0.5 flex-shrink-0 pointer-coarse:p-1 pointer-coarse:-m-1 pointer-coarse:mt-[-2px] active:scale-90 transition-transform"
               title={isDone ? 'Reabrir tarefa' : 'Concluir tarefa'}
             >
               {isDone
@@ -984,7 +984,7 @@ const TasksList: React.FC<Props> = ({
                 clique no divisor continua sendo "restaurar padrão". */}
             <button
               onClick={() => cols.autoFit()}
-              className="p-1.5 rounded-[6px] text-gray-400 hover:text-gray-600 transition-all"
+              className="p-1.5 pointer-coarse:p-2 rounded-[6px] text-gray-400 hover:text-gray-600 transition-all"
               title="Ajustar largura das colunas ao conteúdo"
             >
               <MoveHorizontal className="w-4 h-4" />

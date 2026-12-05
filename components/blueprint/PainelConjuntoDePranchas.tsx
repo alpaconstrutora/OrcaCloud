@@ -178,7 +178,7 @@ export default function PainelConjuntoDePranchas({ modelo, templates, indisponiv
           </ol>
         )}
       </div>
-      <button type="button" onClick={onGerar} disabled={desabilitado || gerando || plano.length === 0} className="mt-2 inline-flex h-8 items-center gap-1.5 rounded-[6px] bg-blue-600 px-3 text-xs font-medium text-white hover:bg-blue-700 disabled:cursor-not-allowed disabled:bg-slate-300" data-testid="gerar-conjunto">
+      <button type="button" onClick={onGerar} disabled={desabilitado || gerando || plano.length === 0} className="mt-2 inline-flex h-8 items-center gap-1.5 pointer-coarse:p-2 rounded-[6px] bg-blue-600 px-3 text-xs font-medium text-white hover:bg-blue-700 disabled:cursor-not-allowed disabled:bg-slate-300" data-testid="gerar-conjunto">
         <BookOpenCheck className="h-3.5 w-3.5" /> {gerando ? 'Gerando…' : `Gerar conjunto (PDF, ${plano.length} folha(s))`}
       </button>
     </div>

@@ -9,6 +9,8 @@
  * Plano: docs/planos/2026-12-04-tablet-responsivo.md (item 6) · guia §6.13.1
  */
 import React from 'react';
+import { readFileSync } from 'node:fs';
+import path from 'node:path';
 import { act, render, screen } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { StandardTable, type StandardTableColumn } from '../../components/ui/StandardTable';
@@ -73,6 +75,18 @@ describe('StandardTable — coluna fixa automática', () => {
         expect(celulaAlfa().style.position).toBe('sticky');
         expect(screen.getByRole('columnheader', { name: /Nome/ }).style.position).toBe('sticky');
         expect(tabela().className).toContain('border-separate');
+    });
+
+    it('célula fixa leva o tom da linha (05/12): camadas de `celula-fixa`, não fundo branco liso', () => {
+        area = { scrollWidth: 1100, clientWidth: 720 };
+        render(<Tabela />);
+        const td = celulaAlfa();
+        expect(td.className).toContain('celula-fixa');
+        expect(td.className).toContain('bg-inherit');
+        expect(td.className).not.toMatch(/(^|\s)bg-white(\s|$)/);
+        const css = readFileSync(path.resolve(__dirname, '../../index.css'), 'utf8');
+        expect(css).toContain("td.celula-fixa::before { background-color: #fff; }");
+        expect(css).toContain('td.celula-fixa::after { background-color: inherit; box-shadow: var(--sombra-fixa, var(--borda-fixa, 0 0 #0000)); }');
     });
 
     it('acompanha a largura: girar o tablet (área cresce) solta a coluna', () => {

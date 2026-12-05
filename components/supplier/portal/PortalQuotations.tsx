@@ -76,7 +76,7 @@ const PortalQuotations: React.FC<Props> = ({ quotations, loading, onRespond }) =
                                         key={f}
                                         type="button"
                                         onClick={() => setFilter(f)}
-                                        className={`px-3 h-7 rounded-[6px] text-[12px] whitespace-nowrap transition-all ${
+                                        className={`px-3 h-7 pointer-coarse:h-8 rounded-[6px] text-[12px] whitespace-nowrap transition-all ${
                                             filter === f
                                                 ? 'bg-white text-[#C24428] font-semibold shadow-sm'
                                                 : 'text-[#8A8F9A] hover:text-[#1F2430]'
@@ -109,7 +109,7 @@ const PortalQuotations: React.FC<Props> = ({ quotations, loading, onRespond }) =
                                 key={f}
                                 type="button"
                                 onClick={() => setFilter(f)}
-                                className={`px-3 h-7 rounded-[6px] text-[12px] whitespace-nowrap transition-all ${
+                                className={`px-3 h-7 pointer-coarse:h-8 rounded-[6px] text-[12px] whitespace-nowrap transition-all ${
                                     filter === f ? 'bg-[#FDEDE8] text-[#C24428] font-semibold' : 'bg-[#F6F6F8] text-[#8A8F9A]'
                                 }`}
                             >

@@ -209,11 +209,11 @@ const PedidoDocumentos: React.FC<PedidoDocumentosProps> = ({
         <div className="flex items-center justify-end gap-2.5 w-full md:w-auto shrink-0">
             <div className="flex items-center h-9 bg-white px-1 rounded-[10px] border border-gray-100 gap-1 shrink-0">
                 <button type="button" onClick={() => setModo('cards')} title="Visualização em cards" aria-pressed={modo === 'cards'}
-                    className={`p-1.5 rounded-[6px] transition-all ${modo === 'cards' ? A.toggleAtivo : 'text-gray-400 hover:text-gray-600'}`}>
+                    className={`p-1.5 pointer-coarse:p-2 rounded-[6px] transition-all ${modo === 'cards' ? A.toggleAtivo : 'text-gray-400 hover:text-gray-600'}`}>
                     <LayoutGrid className="w-4 h-4" />
                 </button>
                 <button type="button" onClick={() => setModo('list')} title="Visualização em lista" aria-pressed={modo === 'list'}
-                    className={`p-1.5 rounded-[6px] transition-all ${modo === 'list' ? A.toggleAtivo : 'text-gray-400 hover:text-gray-600'}`}>
+                    className={`p-1.5 pointer-coarse:p-2 rounded-[6px] transition-all ${modo === 'list' ? A.toggleAtivo : 'text-gray-400 hover:text-gray-600'}`}>
                     <List className="w-4 h-4" />
                 </button>
             </div>

@@ -1068,7 +1068,7 @@ export default function ContasReceberManager({ organizationId, organizations }: 
                 type="button"
                 onClick={() => handleRecibo(r)}
                 title={rec ? `Baixar o recibo Nº ${numeroRecibo(rec.receipt_number)}` : 'Emitir o recibo deste recebimento'}
-                className="inline-flex items-center gap-1.5 text-sm font-normal text-blue-600 hover:text-blue-800 hover:underline whitespace-nowrap"
+                className="inline-flex items-center gap-1.5 text-sm font-normal text-blue-600 hover:text-blue-800 hover:underline whitespace-nowrap pointer-coarse:py-1.5 pointer-coarse:-my-1.5"
             >
                 {rec ? <Download className="w-3.5 h-3.5" /> : <Receipt className="w-3.5 h-3.5" />}
                 {rec ? `Nº ${numeroRecibo(rec.receipt_number)}` : 'Emitir'}
@@ -1549,7 +1549,7 @@ export default function ContasReceberManager({ organizationId, organizations }: 
                             {/* Autofit sob comando explícito, nunca automático (§6.1.2) */}
                             <button
                                 onClick={() => cols.autoFit()}
-                                className="p-1.5 rounded-[6px] text-gray-400 hover:text-gray-600 transition-all"
+                                className="p-1.5 pointer-coarse:p-2 rounded-[6px] text-gray-400 hover:text-gray-600 transition-all"
                                 title="Ajustar largura das colunas ao conteúdo"
                             >
                                 <MoveHorizontal className="w-4 h-4" />

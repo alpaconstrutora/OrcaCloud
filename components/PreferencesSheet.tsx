@@ -139,7 +139,7 @@ export default function PreferencesSheet({
               aria-checked={highContrast}
               aria-label="Alto contraste para maior acessibilidade"
               onClick={() => setHighContrast(!highContrast)}
-              className={`relative mt-0.5 flex h-6 w-11 shrink-0 items-center rounded-full transition-colors ${
+              className={`relative mt-0.5 flex h-6 w-11 shrink-0 items-center rounded-full transition-colors before:absolute before:inset-x-0 before:-inset-y-1 before:content-[''] ${
                 highContrast ? 'bg-orange-500' : 'bg-slate-200'
               }`}
             >

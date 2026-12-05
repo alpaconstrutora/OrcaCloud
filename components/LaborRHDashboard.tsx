@@ -66,7 +66,7 @@ const LinkDeAcao: React.FC<{ onClick: () => void; children: React.ReactNode }> =
     <button
         type="button"
         onClick={onClick}
-        className="inline-flex items-center gap-1 text-sm font-medium text-blue-600 hover:text-blue-800 rounded-[4px] focus:outline-none focus-visible:ring-2 focus-visible:ring-blue-600"
+        className="inline-flex items-center gap-1 text-sm font-medium text-blue-600 hover:text-blue-800 rounded-[4px] pointer-coarse:py-1.5 pointer-coarse:-my-1.5 focus:outline-none focus-visible:ring-2 focus-visible:ring-blue-600"
     >
         {children}
         <ArrowRight className="w-3.5 h-3.5" aria-hidden="true" />

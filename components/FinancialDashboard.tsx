@@ -86,7 +86,7 @@ const LinkDeAcao: React.FC<{ onClick: () => void; children: React.ReactNode }> =
     <button
         type="button"
         onClick={onClick}
-        className="inline-flex items-center gap-1 text-sm font-medium text-blue-600 hover:text-blue-800 rounded-[4px] focus:outline-none focus-visible:ring-2 focus-visible:ring-blue-600"
+        className="inline-flex items-center gap-1 text-sm font-medium text-blue-600 hover:text-blue-800 rounded-[4px] pointer-coarse:py-1.5 pointer-coarse:-my-1.5 focus:outline-none focus-visible:ring-2 focus-visible:ring-blue-600"
     >
         {children}
         <ArrowRight className="w-3.5 h-3.5" aria-hidden="true" />
@@ -461,7 +461,7 @@ const FinancialDashboard: React.FC<FinancialDashboardProps> = ({ onNavigate }) =
                                     type="button"
                                     aria-pressed={periodo === p}
                                     onClick={() => { setPeriodo(p); setOffset(0); }}
-                                    className={`px-3 h-7 rounded-[6px] text-sm font-medium whitespace-nowrap transition-all focus:outline-none focus-visible:ring-2 focus-visible:ring-blue-600 ${periodo === p ? 'bg-white text-blue-600 shadow-sm' : 'text-gray-700 hover:text-gray-900'}`}
+                                    className={`px-3 h-7 pointer-coarse:h-8 rounded-[6px] text-sm font-medium whitespace-nowrap transition-all focus:outline-none focus-visible:ring-2 focus-visible:ring-blue-600 ${periodo === p ? 'bg-white text-blue-600 shadow-sm' : 'text-gray-700 hover:text-gray-900'}`}
                                 >
                                     {ROTULO_PERIODO[p]}
                                 </button>

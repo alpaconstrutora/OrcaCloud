@@ -1571,7 +1571,7 @@ const ProjectList: React.FC<ProjectListProps> = ({
 
                 <button
                     onClick={loadProjects}
-                    className="h-9 w-9 flex items-center justify-center bg-blue-50 text-blue-600 rounded-[6px] hover:bg-blue-600 hover:text-white transition-all active:scale-95"
+                    className="h-9 w-9 shrink-0 flex items-center justify-center bg-blue-50 text-blue-600 rounded-[6px] hover:bg-blue-600 hover:text-white transition-all active:scale-95"
                     title="Atualizar dados"
                     aria-label="Atualizar dados"
                 >
@@ -1597,7 +1597,7 @@ const ProjectList: React.FC<ProjectListProps> = ({
                     {viewMode === 'list' && (
                         <button
                             onClick={() => cols.autoFit()}
-                            className="p-1.5 rounded-[6px] text-gray-500 hover:text-gray-700 transition-all"
+                            className="p-1.5 pointer-coarse:p-2 rounded-[6px] text-gray-500 hover:text-gray-700 transition-all"
                             title="Ajustar largura das colunas ao conteúdo"
                             aria-label="Ajustar largura das colunas ao conteúdo"
                         >
@@ -1609,7 +1609,7 @@ const ProjectList: React.FC<ProjectListProps> = ({
                         onClick={() => setViewMode('grid')}
                         aria-pressed={viewMode === 'grid'}
                         aria-label="Visualização em grade"
-                        className={`p-1.5 rounded-[6px] transition-all ${viewMode === 'grid'
+                        className={`p-1.5 pointer-coarse:p-2 rounded-[6px] transition-all ${viewMode === 'grid'
                             ? 'bg-blue-600 text-white'
                             : 'text-gray-400 hover:text-gray-600'
                             }`}
@@ -1621,7 +1621,7 @@ const ProjectList: React.FC<ProjectListProps> = ({
                         onClick={() => setViewMode('list')}
                         aria-pressed={viewMode === 'list'}
                         aria-label="Visualização em lista"
-                        className={`p-1.5 rounded-[6px] transition-all ${viewMode === 'list'
+                        className={`p-1.5 pointer-coarse:p-2 rounded-[6px] transition-all ${viewMode === 'list'
                             ? 'bg-blue-600 text-white'
                             : 'text-gray-400 hover:text-gray-600'
                             }`}

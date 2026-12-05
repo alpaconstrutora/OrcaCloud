@@ -144,7 +144,7 @@ function renderBoletoCell(
                 <button
                     type="button"
                     onClick={() => onAbrirDocumento(b)}
-                    className="block w-full text-left truncate text-sm font-normal text-blue-600 hover:text-blue-800 transition-colors"
+                    className="block w-full text-left truncate text-sm font-normal text-blue-600 hover:text-blue-800 transition-colors pointer-coarse:py-1.5 pointer-coarse:-my-1.5"
                     title={`Abrir ${b.documento_nome}`}
                 >
                     {b.documento_nome}
@@ -1268,7 +1268,7 @@ const BoletoManager: React.FC<BoletoManagerProps> = ({
                                 Duplo clique no divisor segue "restaurar padrão". */}
                             <button
                                 onClick={() => cols.autoFit()}
-                                className="p-1.5 rounded-[6px] text-gray-400 hover:text-gray-600 transition-all"
+                                className="p-1.5 pointer-coarse:p-2 rounded-[6px] text-gray-400 hover:text-gray-600 transition-all"
                                 title="Ajustar largura das colunas ao conteúdo"
                             >
                                 <MoveHorizontal className="w-4 h-4" />
@@ -1279,14 +1279,14 @@ const BoletoManager: React.FC<BoletoManagerProps> = ({
                     <button
                         onClick={() => setViewMode('grid')}
                         title="Visualização em blocos"
-                        className={`p-1.5 rounded-[6px] transition-all ${viewMode === 'grid' ? 'bg-blue-600 text-white' : 'text-gray-400 hover:text-gray-600'}`}
+                        className={`p-1.5 pointer-coarse:p-2 rounded-[6px] transition-all ${viewMode === 'grid' ? 'bg-blue-600 text-white' : 'text-gray-400 hover:text-gray-600'}`}
                     >
                         <LayoutGrid className="w-4 h-4" />
                     </button>
                     <button
                         onClick={() => setViewMode('list')}
                         title="Visualização em lista"
-                        className={`p-1.5 rounded-[6px] transition-all ${viewMode === 'list' ? 'bg-blue-600 text-white' : 'text-gray-400 hover:text-gray-600'}`}
+                        className={`p-1.5 pointer-coarse:p-2 rounded-[6px] transition-all ${viewMode === 'list' ? 'bg-blue-600 text-white' : 'text-gray-400 hover:text-gray-600'}`}
                     >
                         <List className="w-4 h-4" />
                     </button>

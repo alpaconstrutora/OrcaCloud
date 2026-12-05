@@ -128,7 +128,7 @@ const RentalReajustes: React.FC<Props> = ({ organizationId, clients = [], onOpen
                     role="radio"
                     aria-checked={visao === id}
                     onClick={() => setVisao(id)}
-                    className={`h-7 px-3 rounded-[6px] text-sm font-medium transition-all outline-none focus-visible:ring-2 focus-visible:ring-blue-500 ${
+                    className={`h-7 pointer-coarse:h-8 px-3 rounded-[6px] text-sm font-medium transition-all outline-none focus-visible:ring-2 focus-visible:ring-blue-500 ${
                         visao === id ? 'bg-white text-blue-600 shadow-sm' : 'text-gray-700 hover:text-gray-900'
                     }`}
                 >

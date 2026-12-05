@@ -134,7 +134,7 @@ export default function PainelImportarCollada({ model, levelIdAtivo, onImportar 
           <p className="mt-1 text-[11px] text-slate-400" data-testid="aviso-skp">
             O .skp (binário fechado) não pode ser lido diretamente — só via .dae. Portas, janelas e vãos livres são reconhecidos onde as duas faces da parede não têm triângulo (retângulo de ao menos 300 mm); grupos com nome de móvel/instalação são ignorados.
           </p>
-          <label htmlFor="importar-collada-arquivo" className="mt-2 flex h-8 cursor-pointer items-center justify-center gap-1.5 rounded-[6px] border border-dashed border-slate-300 px-2.5 text-[13px] font-medium text-slate-600 transition-colors hover:border-slate-400 hover:text-slate-800">
+          <label htmlFor="importar-collada-arquivo" className="mt-2 flex h-8 cursor-pointer items-center justify-center gap-1.5 pointer-coarse:p-2 rounded-[6px] border border-dashed border-slate-300 px-2.5 text-[13px] font-medium text-slate-600 transition-colors hover:border-slate-400 hover:text-slate-800">
             {lendo ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <FileUp className="h-3.5 w-3.5" />}
             {lendo ? 'Lendo…' : 'Escolher arquivo COLLADA (.dae)'}
           </label>
@@ -264,7 +264,7 @@ export default function PainelImportarCollada({ model, levelIdAtivo, onImportar 
           )}
 
           <div className="mt-3 flex gap-1.5">
-            <button type="button" onClick={importar} disabled={paredes.length === 0 || (ancoragem === 'ARQUIVO' && longe)} className="inline-flex h-8 flex-1 items-center justify-center gap-1.5 rounded-[6px] bg-blue-600 px-2.5 text-[13px] font-medium text-white transition-all hover:bg-blue-700 active:scale-95 disabled:opacity-40" data-testid="importar-collada">
+            <button type="button" onClick={importar} disabled={paredes.length === 0 || (ancoragem === 'ARQUIVO' && longe)} className="inline-flex h-8 flex-1 items-center justify-center gap-1.5 pointer-coarse:p-2 rounded-[6px] bg-blue-600 px-2.5 text-[13px] font-medium text-white transition-all hover:bg-blue-700 active:scale-95 disabled:opacity-40" data-testid="importar-collada">
               <Check className="h-3.5 w-3.5" />
               Importar {paredes.length}
             </button>

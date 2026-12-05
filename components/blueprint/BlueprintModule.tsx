@@ -455,7 +455,7 @@ export default function BlueprintModule({ podeVerMapaRegulatorio = true }: { pod
               {/* Ajustar largura ao conteúdo — §6.1.2 do guia. Ícone MoveHorizontal, neutro. */}
               <button
                 onClick={() => cols.autoFit()}
-                className="p-1.5 rounded-[6px] text-gray-400 hover:text-gray-600 transition-all"
+                className="p-1.5 pointer-coarse:p-2 rounded-[6px] text-gray-400 hover:text-gray-600 transition-all"
                 title="Ajustar largura das colunas ao conteúdo"
               >
                 <MoveHorizontal className="w-4 h-4" />

@@ -833,7 +833,7 @@ export default function PainelEletrica({
       onClick={() => setCriando({ terminalIds: [], sugestao: nomeSugerido(quadros[0]?.id, null) })}
       disabled={semQuadro}
       title={semQuadro ? 'Insira um Quadro de distribuição primeiro — o circuito nasce dele' : undefined}
-      className="flex h-9 items-center gap-1.5 rounded-[6px] bg-blue-600 px-3.5 text-[13px] font-medium text-white transition-all hover:bg-blue-700 active:scale-95 disabled:opacity-40 disabled:active:scale-100"
+      className="flex h-9 items-center gap-1.5 pointer-coarse:p-2 rounded-[6px] bg-blue-600 px-3.5 text-[13px] font-medium text-white transition-all hover:bg-blue-700 active:scale-95 disabled:opacity-40 disabled:active:scale-100"
     >
       <Plus className="h-[15px] w-[15px]" />
       Novo circuito

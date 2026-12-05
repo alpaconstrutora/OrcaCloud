@@ -6,7 +6,8 @@
  */
 import { describe, expect, it } from 'vitest';
 import type { SegmentoDxf } from '../utils/dxfLeitor';
-import { aberturasDoDxf, modeloDaCorrerImportada, modeloDeCorrerPeloNome, type ParedeDoDxf } from '../utils/dxfParaKernel';
+import { aberturasDoDxf, camposDaCorrerImportada, folhasDeCorrerPeloNome, modeloDaCorrerImportada, modeloDeCorrerPeloNome, type ParedeDoDxf } from '../utils/dxfParaKernel';
+import { folhasIguais } from '../utils/blueprintKernel';
 
 const parede = (ax: number, ay: number, bx: number, by: number, e = 150): ParedeDoDxf => ({
   a: { x: ax, y: ay }, b: { x: bx, y: by }, espessuraMm: e, comprimentoMm: Math.round(Math.hypot(bx - ax, by - ay)), camada: 'Parede 15cm',
@@ -71,6 +72,45 @@ describe('o modelo na importação, ponta a ponta', () => {
   it('⚠️ "embutida" sem porta no nome não vira porta (luminária, armário embutido)', () => {
     expect(modelo('ILUMINACAO', 800, 'LUMINARIA EMBUTIDA')).toEqual([]);
     expect(modelo('MARCENARIA', 800, 'ARMARIO EMBUTIDO')).toEqual([]);
+  });
+});
+
+/**
+ * 3 E 4 FOLHAS PELO NOME (05/12/2026, pedido: "importação de DXF não reconhece o nome '3 folhas' ou
+ * '4 folhas'"). O nome escrito diz o modelo (de correr) E quantas folhas; sem nome, a largura, como antes.
+ */
+describe('quantas folhas, pelo nome', () => {
+  it('cada nome e o número que ele diz', () => {
+    expect(folhasDeCorrerPeloNome([{ camada: 'PORTA CORRER 3 FOLHAS' }])).toBe(3);
+    expect(folhasDeCorrerPeloNome([{ camada: 'PORTAS 4 FOLHAS' }])).toBe(4);
+    expect(folhasDeCorrerPeloNome([{ camada: 'X', bloco: 'Porta de correr três folhas' }])).toBe(3);
+    expect(folhasDeCorrerPeloNome([{ camada: 'X', bloco: 'PORTA TRES FOLHAS' }])).toBe(3);
+    expect(folhasDeCorrerPeloNome([{ camada: 'P. CORRER QUATRO FOLHAS' }])).toBe(4);
+    expect(folhasDeCorrerPeloNome([{ camada: 'PORTAS 2 FOLHAS' }])).toBe(2);
+    expect(folhasDeCorrerPeloNome([{ camada: 'PC-4FOLHAS' }])).toBe(4);
+    expect(folhasDeCorrerPeloNome([{ camada: 'PORTA DE CORRER' }])).toBeNull();
+    // Número que não é de folha não conta: "14 folhas" não existe; "PORTA 3" é rótulo.
+    expect(folhasDeCorrerPeloNome([{ camada: 'PORTA 3' }])).toBeNull();
+    expect(folhasDeCorrerPeloNome([{ camada: 'PAV 14 FOLHAS' }])).toBeNull();
+  });
+
+  it('o bloco decide antes da camada; "3/4 folhas" é porta de correr de folhas', () => {
+    expect(folhasDeCorrerPeloNome([{ camada: 'PORTAS 4 FOLHAS' }, { camada: 'X', bloco: 'CORRER 3 FOLHAS' }])).toBe(3);
+    expect(modeloDeCorrerPeloNome([{ camada: 'PORTAS 3 FOLHAS' }])).toBe('correr');
+    expect(modeloDeCorrerPeloNome([{ camada: 'X', bloco: 'quatro folhas' }])).toBe('correr');
+  });
+
+  it('ponta a ponta: o vão nasce de correr com as folhas do nome, mesmo estreito; sem nome, 2 folhas', () => {
+    const campos = (camada: string, largura: number, bloco?: string) => {
+      const fim = 2000 + largura;
+      const leitura = { segmentos: [traco(camada, 2000, 40, fim, 40, bloco), traco(camada, 2000, -40, fim, -40, bloco)], arcos: [] };
+      const { paredes } = aberturasDoDxf([parede(0, 0, 2000, 0), parede(fim, 0, fim + 3000, 0)], leitura, 1, 'Parede 15cm', 2800, undefined, { ...PAPEIS, porta: [...PAPEIS.porta, camada] });
+      return paredes.flatMap((p) => p.aberturas.filter((a) => (a as { correr?: boolean }).correr).map((a) => camposDaCorrerImportada(a)));
+    };
+    expect(campos('PORTAS 3 FOLHAS', 2400)).toEqual([{ embutida: false, configuracao: { folhas: folhasIguais(3, 'CORRER') } }]);
+    expect(campos('PORTAS', 1000, 'PORTA CORRER 4 FOLHAS')).toEqual([{ embutida: false, configuracao: { folhas: folhasIguais(4, 'CORRER') } }]);
+    expect(campos('PORTA DE CORRER', 1600)).toEqual([{ embutida: false, configuracao: { folhas: folhasIguais(2, 'CORRER') } }]);
+    expect(campos('PORTA DE CORRER', 800)).toEqual([{ embutida: false }]);
   });
 });
 

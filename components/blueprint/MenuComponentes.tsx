@@ -142,7 +142,14 @@ import { letraDoAtalho } from '../../utils/blueprintAtalhos';
 /** Ferramenta + subtipo. É o par que define um componente. */
 export type EscolhaComponente =
   | { tool: 'parede' | 'parede-curva' | 'retangulo' | 'poligono' }
-  | { tool: 'abertura'; abertura: Opening['kind']; /** Só `sliding` (0.110.0): qual dos três modelos. */ modeloCorrer?: ModeloDeCorrer }
+  | {
+      tool: 'abertura';
+      abertura: Opening['kind'];
+      /** Só `sliding` (0.110.0): qual dos três modelos. */
+      modeloCorrer?: ModeloDeCorrer;
+      /** Só no modelo "de correr": quantas folhas (05/12/2026: 3 e 4, cada uma no seu trilho). Ausente = 2. */
+      folhasCorrer?: number;
+    }
   | { tool: 'estrutural'; estrutural: StructuralKind }
   | { tool: 'telhado' | 'cobertura-extrusao' }
   | { tool: 'escada'; circulacao: TipoCirculacao }
@@ -485,6 +492,14 @@ const GRUPOS: { titulo: string; itens: ItemComponente[] }[] = [
         ajuda: 'Duas folhas correndo dentro do vão, em trilhos paralelos.',
         escolha: { tool: 'abertura', abertura: 'sliding', modeloCorrer: 'correr' },
       },
+      // DE 3 E 4 FOLHAS (05/12/2026, decisão do usuário): todas de correr, cada uma no seu trilho.
+      ...[3, 4].map((n) => ({
+        chave: `sliding-${n}`,
+        rotulo: `${nomeDoTipoDeAbertura('sliding', 'correr')} de ${n} folhas`,
+        icone: MoveHorizontal,
+        ajuda: `${n === 3 ? 'Três' : 'Quatro'} folhas de correr, cada uma no seu trilho: abertas, empilham num lado.`,
+        escolha: { tool: 'abertura' as const, abertura: 'sliding' as const, modeloCorrer: 'correr' as const, folhasCorrer: n },
+      })),
       {
         chave: 'sliding-deslizar',
         rotulo: nomeDoTipoDeAbertura('sliding', 'deslizar'),
@@ -1004,6 +1019,8 @@ interface Props {
   tipoCirculacao?: TipoCirculacao;
   /** O modelo da porta de correr ativo (0.110.0): acende o item certo dos três. Ausente = "de correr". */
   modeloCorrer?: ModeloDeCorrer;
+  /** Quantas folhas tem a "de correr" ativa (05/12/2026): 3 e 4 acendem o item delas. Ausente = 2. */
+  folhasCorrer?: number;
   /** O núcleo vertical ativo (E2.4). */
   tipoDeNucleo?: TipoDeNucleo;
   /** A disciplina do shaft ativo (E11.1): `MECANICA` acende "Shaft mecânico" em vez de "Shaft". */
@@ -1035,6 +1052,7 @@ function chaveAtiva(p: Props): string | null {
   if (!TOOLS_DE_COMPONENTE.includes(tool)) return null;
   if (tool === 'abertura') {
     if (p.tipoAbertura === 'sliding' && p.modeloCorrer && p.modeloCorrer !== 'correr') return `sliding-${p.modeloCorrer}`;
+    if (p.tipoAbertura === 'sliding' && (p.folhasCorrer ?? 2) > 2) return `sliding-${p.folhasCorrer}`;
     return p.tipoAbertura;
   }
   if (tool === 'estrutural') return p.tipoEstrutural;

@@ -9,7 +9,7 @@ vi.mock('../lib/supabase', () => ({ supabase: { rpc: (...a: unknown[]) => rpc(..
 
 import {
     frasesDaLanding, linkDoWhatsappDaLanding, motivoDasVistas, pontosComArea, vistasDaLanding, mensagemDeInteresse, motivoDoTelefone, motivoDoValorDaLanding, origemDoInteresse, tokenDaLanding,
-    urlDaLanding, aberturasDaLinha, textoDasAberturas,
+    urlDaLanding, aberturasDaLinha, partesDasAberturas,
 } from '../utils/landingDaOportunidade';
 import { landingService } from '../services/landingDaOportunidadeService';
 
@@ -178,10 +178,12 @@ describe('aberturas (E4)', () => {
         expect(aberturasDaLinha({})).toEqual({ aberturas: 0, ultima_abertura: null });
     });
 
-    it('texto: nunca, singular e plural com data e hora', () => {
-        expect(textoDasAberturas(0, null)).toBe('Ainda não abriu');
+    it('duas linhas: nunca, singular e plural; a data sem o ano quando é o ano corrente', () => {
+        const agora = new Date(2026, 11, 20, 9, 0);
+        expect(partesDasAberturas(0, null, agora)).toEqual({ vezes: 'Ainda não abriu', ultima: null });
         const iso = new Date(2026, 11, 5, 11, 46).toISOString();
-        expect(textoDasAberturas(1, iso)).toBe('1 vez · última em 05/12/2026 às 11:46');
-        expect(textoDasAberturas(36, iso)).toBe('36 vezes · última em 05/12/2026 às 11:46');
+        expect(partesDasAberturas(1, iso, agora)).toEqual({ vezes: '1 vez', ultima: 'última 05/12 11:46' });
+        expect(partesDasAberturas(36, iso, agora)).toEqual({ vezes: '36 vezes', ultima: 'última 05/12 11:46' });
+        expect(partesDasAberturas(2, iso, new Date(2027, 0, 3))).toEqual({ vezes: '2 vezes', ultima: 'última 05/12/2026 11:46' });
     });
 });

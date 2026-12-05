@@ -93,11 +93,12 @@ describe('LinksDaLandingSheet', () => {
     });
 
     it('E4: mostra quantas vezes abriu e quando; sem abertura diz "Ainda não abriu"', async () => {
-        const iso = new Date(2026, 11, 5, 11, 46).toISOString();
+        const iso = new Date(new Date().getFullYear(), 0, 5, 11, 46).toISOString();
         listarLinks.mockResolvedValue([link(), link({ id: 'l2', nome: 'Ana Souza', aberturas: 3, ultima_abertura: iso })]);
         montar();
         await screen.findByText('Ana Souza');
-        expect(within(linhaDe('Ana Souza')).getByText('3 vezes · última em 05/12/2026 às 11:46')).toBeTruthy();
+        expect(within(linhaDe('Ana Souza')).getByText('3 vezes')).toBeTruthy();
+        expect(within(linhaDe('Ana Souza')).getByText('última 05/01 11:46')).toBeTruthy();
         expect(within(linhaDe('Maria Lima')).getByText('Ainda não abriu')).toBeTruthy();
     });
 
@@ -115,5 +116,15 @@ describe('LinksDaLandingSheet', () => {
         listarLinks.mockResolvedValue([]);
         montar();
         expect(await screen.findByText(/Aberturas de quem é da sua organização não contam\./)).toBeTruthy();
+    });
+
+    it('E4: janela média, 3 colunas — telefone sob o nome, validade sob a situação', async () => {
+        listarLinks.mockResolvedValue([link()]);
+        montar();
+        await screen.findByText('Maria Lima');
+        const linha = linhaDe('Maria Lima');
+        expect(within(linha).getByText('(19) 99999-0000')).toBeTruthy();
+        expect(within(linha).getByText(/^até \d{2}\/\d{2}\/\d{4}$/)).toBeTruthy();
+        expect(screen.getAllByRole('columnheader').map(h => h.textContent?.trim()).filter(Boolean)).toEqual(['Para quem', 'Situação', 'Aberturas', 'Ações']);
     });
 });

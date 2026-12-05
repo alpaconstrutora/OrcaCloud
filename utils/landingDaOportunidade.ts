@@ -168,12 +168,16 @@ export function aberturasDaLinha(row: { aberturas?: unknown; ultimas?: unknown }
     };
 }
 
-/** "Ainda não abriu" · "1 vez · última em 05/12/2026 às 11:46" · "36 vezes · …" (hora local). */
-export function textoDasAberturas(aberturas: number, ultima: string | null): string {
-    if (!(aberturas > 0)) return 'Ainda não abriu';
+/**
+ * As aberturas em duas linhas: "Ainda não abriu" | "1 vez" | "36 vezes" e, embaixo, "última 05/12 11:46" (hora local; o ano
+ * só aparece quando não é o ano corrente — o link vive 90 dias e pode ser renovado).
+ */
+export function partesDasAberturas(aberturas: number, ultima: string | null, agora: Date = new Date()): { vezes: string; ultima: string | null } {
+    if (!(aberturas > 0)) return { vezes: 'Ainda não abriu', ultima: null };
     const vezes = aberturas === 1 ? '1 vez' : `${aberturas} vezes`;
-    if (!ultima) return vezes;
+    if (!ultima) return { vezes, ultima: null };
     const d = new Date(ultima);
+    const data = d.toLocaleDateString('pt-BR', d.getFullYear() === agora.getFullYear() ? { day: '2-digit', month: '2-digit' } : undefined);
     const hora = d.toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' });
-    return `${vezes} · última em ${d.toLocaleDateString('pt-BR')} às ${hora}`;
+    return { vezes, ultima: `última ${data} ${hora}` };
 }

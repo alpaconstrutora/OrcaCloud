@@ -22,6 +22,7 @@ import {
 import { emendarColineares, type AberturaLida } from './emendaDeParedes';
 import { encostarNasFaces } from './ifcEncostarParedes';
 import type { ModeloDeCorrer } from './blueprintKernel';
+import { ladoQueCabeDaFolha } from './blueprintFolhas';
 
 /** Espessura plausível de parede, em milímetros. Fora disto não é parede. */
 export const ESPESSURA_MIN_MM = 50;
@@ -1722,7 +1723,7 @@ export function aberturasDoDxf(
     // O contador do resumo é o acumulado das etapas (ver `vaosNoCanto`): desconta só o que esta passada resolveu.
     resumo.pontasSoltas = Math.max(0, resumo.pontasSoltas - r.encostadas - 2 * r.cantosFechados);
   }
-  return { paredes: aplicarLarguraDoNome(colunetesNasPontas(portasEntreParedes(acabadas, arcos, alturaPorta, resumo), resumo), resumo), resumo };
+  return { paredes: ladoDasFolhasDeCorrer(aplicarLarguraDoNome(colunetesNasPontas(portasEntreParedes(acabadas, arcos, alturaPorta, resumo), resumo), resumo)), resumo };
 }
 
 // ── COLUNETE NA PONTA DA PORTA (02/12/2026) ──────────────────────────────────
@@ -1773,6 +1774,27 @@ function aparadaNosColunetes(
     else if (t1 - t <= COLUNETE_LARGURA_MAX_MM) fim = Math.min(fim, t);
   }
   return [ini, fim];
+}
+/**
+ * LADO DA FOLHA RECOLHIDA (04/12/2026, PC17 do tipo v3): a porta de deslizar e a embutida recolhem a folha ao
+ * longo da parede; quando o lado que nasceu (a ponta `a`, por padrão) não cabe — sai da parede, cobre outra
+ * abertura, passa por outra parede — e o outro cabe, a folha vai para o outro (`ladoQueCabeDaFolha`, a mesma
+ * regra do editor). Roda no fim, com as larguras e as paredes finais. A de duas folhas corre no próprio vão.
+ */
+function ladoDasFolhasDeCorrer(paredes: ParedeComAberturas[]): ParedeComAberturas[] {
+  const todas = paredes.map((p) => ({ a: p.a, b: p.b, thicknessMm: p.espessuraMm }));
+  return paredes.map((p, i) => ({
+    ...p,
+    aberturas: p.aberturas.map((ab) => {
+      const lida = ab as AberturaLida & { correr?: boolean; modeloEscrito?: ModeloDeCorrer };
+      if (!lida.correr) return ab;
+      const modelo = modeloDaCorrerImportada(lida);
+      if (modelo === 'correr') return ab;
+      const atual = { hingeAtStart: ab.hingeAtStart ?? true, swingReversed: ab.swingReversed ?? false };
+      const lado = ladoQueCabeDaFolha(todas[i], { offsetMm: ab.offsetMm, widthMm: ab.widthMm, ...atual, embutida: modelo === 'embutida' }, p.aberturas.filter((o) => o !== ab), todas.filter((_, j) => j !== i));
+      return lado.hingeAtStart === atual.hingeAtStart && lado.swingReversed === atual.swingReversed ? ab : { ...ab, ...lado };
+    }),
+  }));
 }
 /** Toco que é só um colunete pareado: as duas medidas de colunete. */
 const TOCO_DE_COLUNETE_MAX_MM = 250;

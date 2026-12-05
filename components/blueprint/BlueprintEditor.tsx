@@ -360,7 +360,7 @@ import { comandosDeAceite as aceitarVagas, comandosDeLimpeza as limparVagas, HIP
 import { nucleosDoNivel } from '../../utils/blueprintNucleoVertical';
 import PainelEsquadria from './PainelEsquadria';
 import PainelFolhas from './PainelFolhas';
-import { camposDoModeloDeCorrer, comandosDoModeloDeCorrer } from '../../utils/blueprintFolhas';
+import { camposDoModeloDeCorrer, comandosComLadoDaFolha, comandosDoModeloDeCorrer, ladoDaFolhaNoModelo } from '../../utils/blueprintFolhas';
 import { comandosParaAplicarTipo } from '../../utils/blueprintAplicarTipoDeEsquadria';
 import PainelCameraSelecionada from './PainelCameraSelecionada';
 import { cameraNoMundo3d, topicoDaCamera } from '../../utils/blueprintCamera';
@@ -6699,8 +6699,8 @@ export default function BlueprintEditor({ study, branchId, onBack, onTrocarRamo,
     // Com um TIPO escolhido na barra, ele manda em tudo: kind, medidas e a
     // esquadria copiada. Sem tipo, os padrões de sempre.
     const t = tipoDaBarra && tipoDaBarra.kind === tipoAbertura ? tipoDaBarra : null;
-    const [id] = editor.run({
-      type: 'AddOpening',
+    const comando = {
+      type: 'AddOpening' as const,
       wallId,
       kind: tipoAbertura,
       // Porta de correr (0.110.0): o tipo da barra traz embutida e folhas; sem tipo, o modelo escolhido.
@@ -6714,7 +6714,9 @@ export default function BlueprintEditor({ study, branchId, onBack, onTrocarRamo,
       heightMm: t ? t.heightMm : comoPorta ? 2100 : 1200,
       sillMm: t ? t.sillMm : comoPorta ? 0 : 900,
       ...(t ? { esquadria: { nome: t.nome, itemCode: t.itemCode, descricao: t.descricao } } : {}),
-    });
+    };
+    // A folha recolhida (deslizar/embutida) nasce do lado que cabe — não atravessando parede (04/12/2026).
+    const [id] = editor.run({ ...comando, ...(comando.kind === 'sliding' ? ladoDaFolhaNoModelo(editor.model, wallId, comando) : {}) });
     // JÁ NASCE SELECIONADA.
     //
     // Tudo que se faz com uma abertura logo depois de inserir — girar, espelhar,
@@ -6792,7 +6794,7 @@ export default function BlueprintEditor({ study, branchId, onBack, onTrocarRamo,
     sillMm?: number;
   }) {
     if (!aberturaSel) return;
-    editor.run({ type: 'SetOpeningSize', openingId: aberturaSel.id, ...campos });
+    editor.runBatch(comLadoDaFolha(aberturaSel.id, [{ type: 'SetOpeningSize', openingId: aberturaSel.id, ...campos }]));
   }
 
   function dividirSelecionada() {
@@ -7655,6 +7657,16 @@ export default function BlueprintEditor({ study, branchId, onBack, onTrocarRamo,
     });
     if (!idParede) return;
     const comoPorta = kind !== 'window';
+    // A folha recolhida corre na parede que continua a reta; a nova parede (o vão) ainda não está em
+    // `editor.model` (ver acima), então entra aqui à mão.
+    const lado =
+      kind === 'sliding'
+        ? ladoDaFolhaNoModelo(
+            { walls: [...editor.model.walls, { id: idParede, levelId, a: vao.a, b: vao.b, thicknessMm: espessura }], openings: editor.model.openings },
+            idParede,
+            { kind, offsetMm: 0, widthMm: vao.mm, embutida },
+          )
+        : {};
     const [idAbertura] = editor.run({
       type: 'AddOpening',
       wallId: idParede,
@@ -7664,6 +7676,7 @@ export default function BlueprintEditor({ study, branchId, onBack, onTrocarRamo,
       widthMm: vao.mm,
       heightMm: comoPorta ? 2100 : 1200,
       sillMm: comoPorta ? 0 : 900,
+      ...lado,
     });
     // A abertura, não a parede que a hospeda: quem clicou "É porta" na lista de
     // vãos decidiu sobre a ESQUADRIA, e é o painel dela que traz girar, espelhar
@@ -8790,7 +8803,12 @@ export default function BlueprintEditor({ study, branchId, onBack, onTrocarRamo,
    * já aparece na faixa de aviso do topo com a distância máxima no texto.
    */
   function moverAbertura(openingId: string, offsetMm: number) {
-    editor.run({ type: 'MoveOpening', openingId, offsetMm });
+    editor.runBatch(comLadoDaFolha(openingId, [{ type: 'MoveOpening', openingId, offsetMm }]));
+  }
+
+  /** O lado da folha recolhida acompanha (04/12/2026): ver `comandosComLadoDaFolha`. */
+  function comLadoDaFolha(openingId: string, cmds: Command[]): Command[] {
+    return comandosComLadoDaFolha(editor.model, openingId, cmds);
   }
 
   function removerSelecionada() {
@@ -12669,16 +12687,11 @@ export default function BlueprintEditor({ study, branchId, onBack, onTrocarRamo,
         onTamanhoAbertura={redimensionarAbertura}
         onTipoAbertura={(kind, embutida) => {
           if (!aberturaSel) return;
-          editor.run({
-            type: 'SetOpeningKind',
-            openingId: aberturaSel.id,
-            kind,
-            embutida,
-          });
+          editor.runBatch(comLadoDaFolha(aberturaSel.id, [{ type: 'SetOpeningKind', openingId: aberturaSel.id, kind, embutida }]));
         }}
         onModeloCorrer={(modelo) => {
           // Um lote: tipo, bolso e folhas mudam juntos — um Ctrl+Z volta o modelo inteiro.
-          if (aberturaSel) editor.runBatch(comandosDoModeloDeCorrer(aberturaSel, modelo));
+          if (aberturaSel) editor.runBatch(comLadoDaFolha(aberturaSel.id, comandosDoModeloDeCorrer(aberturaSel, modelo)));
         }}
         tomadasSlot={
           paredeSel && levelId ? (

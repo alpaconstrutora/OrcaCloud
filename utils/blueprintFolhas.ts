@@ -29,8 +29,8 @@
  * A bandeira fica acima do plano de corte e não aparece na planta (como no
  * papel); aparece no 3D e no quadro de esquadrias.
  */
-import { MAX_FOLHAS_DA_ESQUADRIA, MIN_ALTURA_DA_BANDEIRA_MM, MIN_ALTURA_SOB_A_BANDEIRA_MM, MIN_LARGURA_DA_FOLHA_PCT, folhasIguais, modeloDeCorrer } from './blueprintKernel';
-import type { BandeiraDaEsquadria, Command, ConfiguracaoDaEsquadria, FolhaDaEsquadria, ModeloDeCorrer, Opening, Point, Wall } from './blueprintKernel';
+import { MAX_FOLHAS_DA_ESQUADRIA, MIN_ALTURA_DA_BANDEIRA_MM, MIN_ALTURA_SOB_A_BANDEIRA_MM, MIN_LARGURA_DA_FOLHA_PCT, applyCommand, folhasIguais, modeloDeCorrer } from './blueprintKernel';
+import type { BandeiraDaEsquadria, BlueprintModel, Command, ConfiguracaoDaEsquadria, FolhaDaEsquadria, ModeloDeCorrer, Opening, Point, Wall } from './blueprintKernel';
 
 export interface SegmentoDaFolha {
   a: { x: number; y: number };
@@ -393,4 +393,123 @@ export function simboloDaElevacao(a: AberturaNaFachada): SegmentoDeElevacao[] {
     painel(a.uMin, a.uMax, a.bandeira.v, a.vMax, a.bandeira.mecanismo, a.uMin);
   }
   return saida;
+}
+
+/** A folha de face fica a meia espessura + isto do eixo — a mesma conta do símbolo no canvas. */
+export const AFASTAMENTO_DA_FOLHA_DE_FACE_MM = 45;
+
+/**
+ * LADO QUE CABE DA FOLHA RECOLHIDA (04/12/2026, PC17 do tipo v3 — decisão do usuário: "quando a porta cruzar
+ * uma parede, a aberta deve ser do outro lado"; vale na importação e no editor). A porta de DESLIZAR e a
+ * EMBUTIDA recolhem a folha para fora do vão, ao longo da parede — para a ponta `hingeAtStart` e, a de face,
+ * sobre a face `swingReversed` (ver o símbolo no canvas). A folha NÃO CABE quando sai da parede, passa por
+ * cima de outra abertura dela, ou passa pelo corpo de outra parede: a encostada na face em que corre (de
+ * face) ou chegando ao eixo, no bolso (embutida). Troca só quando o lado atual não cabe e outro cabe — a
+ * outra ponta primeiro, depois a outra face; nenhum cabendo, fica como está.
+ */
+export function ladoQueCabeDaFolha(
+  parede: ParedeDaAbertura,
+  vao: { offsetMm: number; widthMm: number; hingeAtStart: boolean; swingReversed: boolean; embutida: boolean },
+  outrasAberturas: readonly { offsetMm: number; widthMm: number }[],
+  outrasParedes: readonly ParedeDaAbertura[],
+): { hingeAtStart: boolean; swingReversed: boolean } {
+  const L = Math.hypot(parede.b.x - parede.a.x, parede.b.y - parede.a.y);
+  if (L < 1) return { hingeAtStart: vao.hingeAtStart, swingReversed: vao.swingReversed };
+  const ux = (parede.b.x - parede.a.x) / L;
+  const uy = (parede.b.y - parede.a.y) / L;
+  const meia = parede.thicknessMm / 2;
+  const distSeg = (q: Point, w: ParedeDaAbertura) => {
+    const dx = w.b.x - w.a.x;
+    const dy = w.b.y - w.a.y;
+    const t = Math.max(0, Math.min(1, ((q.x - w.a.x) * dx + (q.y - w.a.y) * dy) / (dx * dx + dy * dy || 1)));
+    return Math.hypot(q.x - (w.a.x + t * dx), q.y - (w.a.y + t * dy));
+  };
+  // A parede que CONTINUA na mesma reta (o vão fechado entre duas pontas é uma parede só do tamanho dele): a
+  // folha corre nela como na própria.
+  const naReta = (w: ParedeDaAbertura) => {
+    const Lw = Math.hypot(w.b.x - w.a.x, w.b.y - w.a.y) || 1;
+    const paralela = Math.abs(((w.b.x - w.a.x) * ux + (w.b.y - w.a.y) * uy) / Lw) >= 0.999;
+    return paralela && Math.abs(-(w.a.x - parede.a.x) * uy + (w.a.y - parede.a.y) * ux) <= 30;
+  };
+  const continuacoes = outrasParedes.filter((w) => w !== parede && naReta(w));
+  const obstaculos = outrasParedes.filter((w) => w !== parede && !naReta(w));
+  const cabe = (hingeAtStart: boolean, swingReversed: boolean) => {
+    const de = hingeAtStart ? vao.offsetMm - vao.widthMm : vao.offsetMm + vao.widthMm;
+    const ate = de + vao.widthMm;
+    if (outrasAberturas.some((o) => o.offsetMm < ate - 5 && de + 5 < o.offsetMm + o.widthMm)) return false;
+    // Onde a folha passa: no eixo (bolso) ou no meio da faixa dela, do lado da face.
+    const n = vao.embutida ? 0 : (swingReversed ? -1 : 1) * (meia + AFASTAMENTO_DA_FOLHA_DE_FACE_MM / 2);
+    const passos = Math.max(2, Math.ceil((ate - de) / 50));
+    for (let k = 0; k <= passos; k++) {
+      const t = de + 10 + ((ate - de - 20) * k) / passos;
+      const eixo = { x: parede.a.x + ux * t, y: parede.a.y + uy * t } as Point;
+      // Ao longo de parede: a própria ou a que continua na reta.
+      if ((t < -5 || t > L + 5) && !continuacoes.some((w) => distSeg(eixo, w) < w.thicknessMm / 2)) return false;
+      const q = { x: eixo.x - uy * n, y: eixo.y + ux * n } as Point;
+      if (obstaculos.some((w) => distSeg(q, w) < w.thicknessMm / 2)) return false;
+    }
+    return true;
+  };
+  const tentativas: [boolean, boolean][] = [
+    [vao.hingeAtStart, vao.swingReversed],
+    [!vao.hingeAtStart, vao.swingReversed],
+    ...(vao.embutida ? [] : ([[vao.hingeAtStart, !vao.swingReversed], [!vao.hingeAtStart, !vao.swingReversed]] as [boolean, boolean][])),
+  ];
+  const [hingeAtStart, swingReversed] = tentativas.find(([h, s]) => cabe(h, s)) ?? tentativas[0];
+  return { hingeAtStart, swingReversed };
+}
+
+/**
+ * O LADO QUE CABE no modelo do editor (04/12/2026, decisão do usuário: a regra vale também no editor): as
+ * paredes do MESMO nível e as outras aberturas da parede (menos a própria, pelo `id` — ao mover, ela não está
+ * no caminho de si mesma). Só a de deslizar e a embutida recolhem a folha; as outras voltam como vieram.
+ * `modelo` vence o que a abertura tem (trocar o modelo pela barra).
+ */
+export function ladoDaFolhaNoModelo(
+  model: {
+    walls: readonly (ParedeDaAbertura & Pick<Wall, 'id' | 'levelId'>)[];
+    openings: readonly Pick<Opening, 'id' | 'wallId' | 'offsetMm' | 'widthMm'>[];
+  },
+  wallId: string,
+  vao: { id?: string; kind: Opening['kind']; offsetMm: number; widthMm: number; hingeAtStart?: boolean; swingReversed?: boolean; embutida?: boolean; configuracao?: ConfiguracaoDaEsquadria; modelo?: ModeloDeCorrer },
+): { hingeAtStart: boolean; swingReversed: boolean } {
+  const atual = { hingeAtStart: vao.hingeAtStart ?? true, swingReversed: vao.swingReversed ?? false };
+  const modelo = vao.modelo ?? modeloDeCorrer({ embutida: !!vao.embutida, configuracao: vao.configuracao });
+  const parede = model.walls.find((w) => w.id === wallId);
+  if (vao.kind !== 'sliding' || modelo === 'correr' || !parede) return atual;
+  return ladoQueCabeDaFolha(
+    parede,
+    { offsetMm: vao.offsetMm, widthMm: vao.widthMm, ...atual, embutida: modelo === 'embutida' },
+    model.openings.filter((o) => o.wallId === wallId && o.id !== vao.id),
+    model.walls.filter((w) => w.levelId === parede.levelId && w.id !== parede.id),
+  );
+}
+
+/** Os `FlipOpening` que levam a abertura do lado `de` para o lado `para` (um por eixo que muda). */
+export function flipsDoLado(
+  openingId: string,
+  de: { hingeAtStart: boolean; swingReversed: boolean },
+  para: { hingeAtStart: boolean; swingReversed: boolean },
+): Command[] {
+  return [
+    ...(de.hingeAtStart !== para.hingeAtStart ? [{ type: 'FlipOpening' as const, openingId, axis: 'hinge' as const }] : []),
+    ...(de.swingReversed !== para.swingReversed ? [{ type: 'FlipOpening' as const, openingId, axis: 'swing' as const }] : []),
+  ];
+}
+
+/**
+ * O LOTE DO EDITOR com o lado da folha (04/12/2026): os `cmds` sobre a abertura `openingId` e, no MESMO lote (um
+ * Ctrl+Z), os `FlipOpening` que tiram a folha recolhida da de deslizar/embutida de cima de parede ou de outra
+ * abertura, quando o outro lado cabe. Simula o lote no modelo; se o kernel recusar, voltam só os `cmds` — a
+ * recusa aparece no `run` do editor, como sempre.
+ */
+export function comandosComLadoDaFolha(model: BlueprintModel, openingId: string, cmds: Command[]): Command[] {
+  let m = model;
+  try {
+    for (const c of cmds) m = applyCommand(m, c).model;
+  } catch {
+    return cmds;
+  }
+  const o = m.openings.find((x) => x.id === openingId);
+  return o ? [...cmds, ...flipsDoLado(o.id, o, ladoDaFolhaNoModelo(m, o.wallId, o))] : cmds;
 }

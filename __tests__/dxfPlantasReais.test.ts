@@ -294,6 +294,17 @@ describe.skipIf(!existsSync(TIPO_V3))('planta real · tipo v3 (o arquivo importa
     expect(aberturasEm(g!.paredes, 2332930, 965650, 100)).toEqual(['correr']);
   });
 
+  it('PC17: a folha recolhe para o lado da parede de 15 cm, não atravessando a de 20 (decisão do usuário)', () => {
+    const w = g!.paredes.find((p) => larguraEm([p], 2332930, 965650).length)!;
+    const ab = w.aberturas.find((o) => (o as { correr?: boolean }).correr)!;
+    const L = Math.hypot(w.b.x - w.a.x, w.b.y - w.a.y);
+    // A folha recolhida ocupa a largura do vão, para a ponta `hingeAtStart` (true = a ponta `a`; padrão).
+    const meioDaFolha = ab.hingeAtStart === false ? ab.offsetMm + 1.5 * ab.widthMm : ab.offsetMm - 0.5 * ab.widthMm;
+    const x = w.a.x + ((w.b.x - w.a.x) / L) * meioDaFolha;
+    // A de 20 cm fica do lado de x menor (o colunete encosta nela): a folha vai para x maior.
+    expect(x).toBeGreaterThan(2332930 + 300);
+  });
+
   it('J67/J61: as verticais de 20 e 14 cm fecham na parede da janela que nasce depois das junções', () => {
     expect(soltasPerto(g!.paredes, 2316611, 957701, 300)).toEqual([]);
   });

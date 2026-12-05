@@ -98,7 +98,14 @@ rótulos da tela são a ordem dos comandos da importação.
   TAMPADA, parede de verdade, 60–150 cm e dentro do teto `vaoLivreMaxMm`. Mínimo de 60 cm (decisão minha: 47 cm
   entre peças na empresa não é passagem). Efeito: tipo/v2/v3 +4 (as duas do print + 2 iguais na área de serviço),
   empresa +2, prefeitura +45 (planta SEM porta desenhada: os buracos de porta entre ponta e face; pontas 127→75).
-- [ ] 5, 6, 7
+- [x] 5. Lado da folha (`ladoQueCabeDaFolha` em `utils/blueprintFolhas.ts`): não cabe = sai da parede (a que continua
+  na reta vale), cobre outra abertura, passa por outra parede (de face: a encostada na face; embutida: a que chega
+  ao eixo). Troca a ponta, depois a face. Importação: `ladoDasFolhasDeCorrer` no fim (v3: 9 de 20 de deslizar
+  trocaram — conferidas a PC17, a de 1,00 m no canto e uma de face, que foi para a face onde a folha está desenhada).
+  Editor (`comandosComLadoDaFolha`, mesmo lote/um Ctrl+Z): inserir, fechar vão, mover, redimensionar, trocar tipo
+  e modelo. Girar/espelhar à mão NÃO é corrigido (decisão minha: o usuário escolheu o lado). Igualar e sobrado
+  ficam de fora.
+- [ ] 6, 7
 
 ## Verificação
 

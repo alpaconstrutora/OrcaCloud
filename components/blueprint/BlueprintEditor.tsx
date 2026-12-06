@@ -915,7 +915,8 @@ import {
 } from '../../utils/blueprintPontosHidraulicos';
 import { ehEvaporadoraDeParede, encostoNaParede } from '../../utils/blueprintEncostoNaParede';
 import { comandosAoMoverClimatizacao, moveuClimatizacao } from '../../utils/blueprintMoverClimatizacao';
-import { luminariasDoAmbienteW, premissasDoAmbiente, rotuloDoUso } from '../../utils/blueprintClimatizacaoAmbientes';
+import { luminariasDoAmbienteW, premissasDoAmbiente } from '../../utils/blueprintClimatizacaoAmbientes';
+import { opcaoDoUsoDoAmbiente, ROTULO_DO_USO_DO_APP, type RotuloDoUsoNoDesenho } from '../../utils/blueprintUsosDaOrganizacao';
 import { situacaoClimatizacao, situacaoEletrica, situacaoHidraulica, type DisciplinaDoAmbiente, type SituacaoDaDisciplina } from '../../utils/blueprintSituacaoDoAmbiente';
 import { marcasDaClimatizacao } from '../../utils/blueprintMarcasClimatizacao';
 import {
@@ -1866,7 +1867,12 @@ export default function BlueprintEditor({ study, branchId, onBack, onTrocarRamo,
   const programaDoEstudo = useBlueprintPrograma(study.id, study.organization_id);
   // OS USOS DE AMBIENTE DA ORGANIZAÇÃO (06/12/2026) — do ESTUDO, como o programa: a etiqueta guarda o id do uso
   // criado, e ele só se lê no catálogo onde nasceu.
-  const usosDoAmbiente = useUsosDoAmbiente(study.organization_id);
+  // 07/12/2026: os usos criados que o desenho cita — o Ctrl+Z de uma exclusão recria o uso que voltou a ser citado.
+  const usosCriadosNoDesenho = useMemo(
+    () => new Set((editor.model.labels ?? []).flatMap((l) => (l.usoDoCatalogo ? [l.usoDoCatalogo] : []))),
+    [editor.model.labels],
+  );
+  const usosDoAmbiente = useUsosDoAmbiente(study.organization_id, usosCriadosNoDesenho);
   /** ESTUDO DE MASSA (M2): o produto — tipologias, mix, padrão, hipóteses do pavimento. Do estudo. */
   const produtoDoEstudo = useBlueprintProduto(study.id, study.organization_id);
   /** ENTORNO (M5b): os vizinhos por divisa são do ESTUDO (antes: chave global do navegador). */
@@ -3834,6 +3840,18 @@ export default function BlueprintEditor({ study, branchId, onBack, onTrocarRamo,
       ],
     }));
   }, [ambientes, editor.model.levels, editor.model.unidades, levelId, plantaDeForro, plantaDeDepartamentos, nomeOriginalDoAmbiente, usosDoAmbiente.catalogo]);
+  /**
+   * 07/12/2026: o rótulo do uso de um ambiente nos painéis (climatização, mobiliário, grafo) — pelo catálogo da
+   * organização, como na tela Ambientes. `uso` é o que vale para a disciplina; o id do catálogo vem da etiqueta.
+   */
+  const etiquetaPorAmbiente = useMemo(() => {
+    const porUid = new Map((editor.model.labels ?? []).map((l) => [l.uid, l]));
+    return new Map(editor.model.spaces.map((s) => [s.id, s.labelUid ? porUid.get(s.labelUid) : undefined]));
+  }, [editor.model.spaces, editor.model.labels]);
+  const rotuloDoUsoNoDesenho = useCallback<RotuloDoUsoNoDesenho>(
+    (spaceId, uso) => opcaoDoUsoDoAmbiente(usosDoAmbiente.catalogo, uso, etiquetaPorAmbiente.get(spaceId))?.rotulo ?? ROTULO_DO_USO_DO_APP(spaceId, uso),
+    [etiquetaPorAmbiente, usosDoAmbiente.catalogo],
+  );
   /** "PT1", "J2" ao lado de cada vão — a mesma numeração do navegador. */
   const etiquetasDeAbertura = useMemo(() => {
     const paredes = editor.model.walls.filter((w) => !levelId || w.levelId === levelId);
@@ -3961,7 +3979,10 @@ export default function BlueprintEditor({ study, branchId, onBack, onTrocarRamo,
   quantRef.current = quant;
   /** COLORIR POR (E8.2): cor por ambiente e legenda do recorte atual. */
   // PLANTA DE DEPARTAMENTOS (P2.22): a vista força o modo DEPARTAMENTO por cima do escolhido, sem gravá-lo.
-  const coresDoDesenho = useMemo(() => coresDaVista(editor.model, vistaDePlanta === 'departamentos' ? 'DEPARTAMENTO' : modoDeCor, levelId), [editor.model, modoDeCor, levelId, vistaDePlanta]);
+  const coresDoDesenho = useMemo(
+    () => coresDaVista(editor.model, vistaDePlanta === 'departamentos' ? 'DEPARTAMENTO' : modoDeCor, levelId, usosDoAmbiente.catalogo),
+    [editor.model, modoDeCor, levelId, vistaDePlanta, usosDoAmbiente.catalogo],
+  );
   /** PLANTA HUMANIZADA (E8.4): piso por ambiente e vegetação do pavimento — só quando o estilo pede (é derivação sobre todos os ambientes). */
   const humanizada = estiloPlanta === 'HUMANIZADA';
   const pisosDoDesenho = useMemo(() => (humanizada ? pisosHumanizados(editor.model, levelId) : undefined), [humanizada, editor.model, levelId]);
@@ -6376,8 +6397,8 @@ export default function BlueprintEditor({ study, branchId, onBack, onTrocarRamo,
    * espacial. `null` enquanto o estudo não tem programa.
    */
   const conferenciaDoPrograma = useMemo(
-    () => (programaDoEstudo.programa.itens.length > 0 ? conferirPrograma(editor.model, programaDoEstudo.programa) : null),
-    [editor.model, programaDoEstudo.programa],
+    () => (programaDoEstudo.programa.itens.length > 0 ? conferirPrograma(editor.model, programaDoEstudo.programa, usosDoAmbiente.catalogo) : null),
+    [editor.model, programaDoEstudo.programa, usosDoAmbiente.catalogo],
   );
   const resultadosDeRegras = useMemo((): ResultadoDeRegra[] => {
     const doMotor = avaliarRegras(editor.model, [...REGRAS_SEMENTE, ...regrasDaOrganizacao], {
@@ -11681,7 +11702,7 @@ export default function BlueprintEditor({ study, branchId, onBack, onTrocarRamo,
         planosDePontos.find((p) => p.spaceId === a.id),
         a.tipoDeAmbiente != null,
       ),
-      situacaoClimatizacao({ uso: rotuloDoUso(premissas.uso), climatizado: premissas.climatizado.valor, evaporadoras }),
+      situacaoClimatizacao({ uso: premissas.uso ? rotuloDoUsoNoDesenho(a.id, premissas.uso) : null, climatizado: premissas.climatizado.valor, evaporadoras }),
     ];
   };
   /** A gaveta de cada disciplina — a mesma que o ribbon abre. */
@@ -19444,6 +19465,7 @@ export default function BlueprintEditor({ study, branchId, onBack, onTrocarRamo,
                 if (criados.length > 0) selecionar(criados);
               }}
               componentesExistentes={componentesDoNivelAtivo.length}
+              rotuloDoUso={rotuloDoUsoNoDesenho}
               shaft={{ possivel: !!shaftSugerido.comando, motivo: shaftSugerido.motivo }}
               onSugerirShaft={() => {
                 if (!shaftSugerido.comando) return;
@@ -19487,6 +19509,7 @@ export default function BlueprintEditor({ study, branchId, onBack, onTrocarRamo,
           {tarefaAberta === 'grafo' && (
             <PainelGrafoEspacial
               grafo={grafoDoNivel}
+              rotuloDoUso={rotuloDoUsoNoDesenho}
               nomeDoPavimento={editor.model.levels.find((l) => l.id === levelId)?.name ?? 'pavimento'}
               onSelecionar={(id) => {
                 setTarefa(null);
@@ -19794,6 +19817,7 @@ export default function BlueprintEditor({ study, branchId, onBack, onTrocarRamo,
                 exposicao={levelId ? new Map(exposicaoDoNivel(editor.model, levelId).map((e) => [e.spaceId, e])) : undefined}
                 onSelecionar={(spaceId) => selecionar([spaceId])}
                 persistenciaIndisponivel={climatizacaoDoEstudo.persistenciaIndisponivel}
+                rotuloDoUso={rotuloDoUsoNoDesenho}
               />
             </div>
           )}

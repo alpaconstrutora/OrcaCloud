@@ -10,7 +10,7 @@ import React from 'react';
 import { AlertTriangle, CarFront, Grid2x2 } from 'lucide-react';
 import type { ObjectId } from '../../utils/blueprintKernel';
 import { resumirMobiliario, type HipotesesDeMobiliario, type MobiliarioDoAmbiente } from '../../utils/blueprintMobiliario';
-import { FICHA_DO_USO } from '../../utils/blueprintPrograma';
+import { ROTULO_DO_USO_DO_APP, type RotuloDoUsoNoDesenho } from '../../utils/blueprintUsosDaOrganizacao';
 
 interface Props {
   lista: MobiliarioDoAmbiente[];
@@ -30,11 +30,13 @@ interface Props {
   /** E7.1: grava as peças sugeridas como COMPONENTES do kernel (do pavimento, ou de um ambiente). */
   onAceitarMobiliario?: (spaceId: ObjectId | null) => void;
   componentesExistentes?: number;
+  /** 07/12/2026: o rótulo do uso pelo catálogo da organização (uso renomeado ou criado). */
+  rotuloDoUso?: RotuloDoUsoNoDesenho;
 }
 
 const m = (mm: number) => `${(mm / 1000).toFixed(2).replace('.', ',')} m`;
 
-export default function PainelMobiliario({ lista, hipoteses, onHipoteses, mostrarNoDesenho, onMostrarNoDesenho, nomeDoPavimento, onSelecionar, garagens, onLancarVagas, vagasResultado, shaft, onSugerirShaft, onAceitarMobiliario, componentesExistentes = 0 }: Props) {
+export default function PainelMobiliario({ lista, hipoteses, onHipoteses, mostrarNoDesenho, onMostrarNoDesenho, nomeDoPavimento, onSelecionar, garagens, onLancarVagas, vagasResultado, shaft, onSugerirShaft, onAceitarMobiliario, componentesExistentes = 0, rotuloDoUso = ROTULO_DO_USO_DO_APP }: Props) {
   const resumo = resumirMobiliario(lista, hipoteses);
   const exigidaMm = hipoteses.acessivel ? 1200 : 900;
   return (
@@ -93,7 +95,7 @@ export default function PainelMobiliario({ lista, hipoteses, onHipoteses, mostra
               return (
                 <tr key={a.spaceId} className="cursor-pointer border-t border-slate-100 hover:bg-blue-50" onClick={() => onSelecionar(a.spaceId)} aria-label={`Ambiente ${a.rotulo}`}>
                   <td className="py-1 pr-2 font-medium text-gray-800">{a.rotulo}</td>
-                  <td className="py-1 pr-2 text-slate-600">{a.uso ? FICHA_DO_USO[a.uso].rotulo : <span className="text-slate-400">—</span>}</td>
+                  <td className="py-1 pr-2 text-slate-600">{a.uso ? rotuloDoUso(a.spaceId, a.uso) : <span className="text-slate-400">—</span>}</td>
                   <td className="py-1 pr-2 text-slate-700">{a.pecas.length ? a.pecas.map((p) => p.peca.rotulo).join(', ') : <span className="text-slate-400">—</span>}</td>
                   <td className={`py-1 pr-2 ${a.naoCouberam.length ? 'text-amber-800' : 'text-slate-400'}`}>{a.naoCouberam.length ? a.naoCouberam.join(', ') : '—'}</td>
                   <td className="py-1 pr-2 text-right tabular-nums text-slate-700">{a.circulacao.larguraLivreMm != null ? m(a.circulacao.larguraLivreMm) : '—'}</td>

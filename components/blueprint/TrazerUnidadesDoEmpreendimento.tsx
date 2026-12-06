@@ -9,7 +9,7 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import type { BlueprintModel } from '../../utils/blueprintKernel';
 import type { EmpreendimentoFloor, EmpreendimentoTower } from '../../types/empreendimento';
-import { andarSugerido, andaresDaTorre, linhasParaTrazer, type LinhaParaTrazer } from '../../utils/blueprintTrazerUnidades';
+import { andarSugerido, andaresDaTorre, linhasParaTrazer, torreSugerida, type LinhaParaTrazer } from '../../utils/blueprintTrazerUnidades';
 import { StandardTable, type StandardTableColumn } from '../ui/StandardTable';
 import { Sheet, SheetDescription, SheetFooter, SheetHeader, SheetPanel, SheetTitle } from '../ui/sheet';
 
@@ -57,7 +57,9 @@ const unidades = (n: number) => (n === 1 ? '1 unidade' : `${n} unidades`);
 export default function TrazerUnidadesDoEmpreendimento({ aberto, onFechar, empreendimento, model, nomeDoPavimento, onTrazer }: PropsTrazerUnidades) {
   const { torres, pavimentosPorTorre, carregando } = empreendimento;
   const [torreId, setTorreId] = useState<string>('');
-  const torre = torres.find((t) => t.id === torreId) ?? torres[0] ?? null;
+  // 07/12/2026: abre na torre das unidades já ligadas ao estudo, ou na citada no pavimento — não sempre na primeira.
+  const sugerida = useMemo(() => torreSugerida(torres, nomeDoPavimento, model), [torres, nomeDoPavimento, model]);
+  const torre = torres.find((t) => t.id === torreId) ?? torres.find((t) => t.id === sugerida) ?? torres[0] ?? null;
   const andares = useMemo(() => (torre ? andaresDaTorre(torre, pavimentosPorTorre.get(torre.id) ?? []) : []), [torre, pavimentosPorTorre]);
   const [andarEscolhido, setAndarEscolhido] = useState<string | null>(null);
   const andar = andarEscolhido ?? valorDoAndar(andarSugerido(nomeDoPavimento, andares));

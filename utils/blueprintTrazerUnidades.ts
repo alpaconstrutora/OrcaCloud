@@ -51,7 +51,8 @@ const normalizar = (t: string) =>
 
 /**
  * O andar que combina com o pavimento ativo da Planta: o de nome igual; senão o número do nome ("Pavimento 5",
- * "5º pavimento", "Subsolo 1", "Térreo"); senão o primeiro. Só número solto não vale — "Planta 05/12/2026" não é o 5º.
+ * "5º pavimento", "Subsolo 1", "1º Subsolo", "SS1", "Térreo"; "Subsolo" sem número é o 1º); senão o primeiro. Só
+ * número solto não vale — "Planta 05/12/2026" não é o 5º.
  */
 export function andarSugerido(nomeDoPavimento: string | null, andares: readonly AndarDaTorre[]): number | null | undefined {
   if (andares.length === 0) return undefined;
@@ -61,14 +62,48 @@ export function andarSugerido(nomeDoPavimento: string | null, andares: readonly 
     if (igual) return igual.andar;
     let n: number | null = null;
     if (/\bterreo\b/.test(alvo)) n = 0;
-    const sub = alvo.match(/\bsubsolo\s*(\d+)/);
+    // Número ANTES de "subsolo" só com ordinal ("1º Subsolo"): em "Torre 3 Subsolo" o 3 é da torre (revisão de 07/12).
+    const sub = alvo.match(/\bsubsolo\s*(\d+)/) ?? alvo.match(/\b(\d+)\s*[ºo°]\s*subsolo\b/) ?? alvo.match(/\bss\s*-?\s*(\d+)\b/);
     if (sub) n = -Number(sub[1]);
+    else if (n === null && /\bsubsolo\b/.test(alvo)) n = -1;
     const antes = alvo.match(/\b(?:pavimento|andar|piso|tipo)\s*(\d+)/);
     const depois = alvo.match(/\b(\d+)\s*[ºo°]?\s*(?:pavimento|andar|piso)\b/);
     if (n === null && (antes || depois)) n = Number((antes ?? depois)![1]);
     if (n !== null && andares.some((a) => a.andar === n)) return n;
   }
   return andares[0].andar;
+}
+
+const palavras = (t: string) => ` ${normalizar(t).replace(/[^a-z0-9]+/g, ' ').trim()} `;
+
+/**
+ * A torre que o "Trazer" abre (07/12/2026 — antes, sempre a primeira): a CITADA no nome do pavimento ativo ("Tipo -
+ * Torre B"; nome curto como "B" só com "torre"/"bloco" antes, ou no formato do estudo gerado pelo Empreendimento,
+ * "B · Pavimento 3" — senão "Planta b" viraria a Torre B); senão a das unidades já ligadas a este estudo (a mais
+ * ligada); senão a primeira. O nome vem antes (revisão de 07/12): num estudo de várias torres, as ligadas são de
+ * todos os pavimentos e mandariam sempre para a mesma.
+ */
+export function torreSugerida(torres: readonly EmpreendimentoTower[], nomeDoPavimento: string | null, model: BlueprintModel): string | undefined {
+  if (torres.length === 0) return undefined;
+  if (nomeDoPavimento) {
+    const alvo = palavras(nomeDoPavimento);
+    const cru = normalizar(nomeDoPavimento);
+    const citada = torres.find((t) => {
+      const nome = palavras(t.name ?? '').trim();
+      if (!nome) return false;
+      if (cru.startsWith(`${normalizar((t.name ?? '').trim())} ·`)) return true;
+      const curto = !nome.includes(' ') && nome.length <= 2;
+      return curto ? alvo.includes(` torre ${nome} `) || alvo.includes(` bloco ${nome} `) : alvo.includes(` ${nome} `);
+    });
+    if (citada) return citada.id;
+  }
+  const chaves = new Set(unidadesDoPredio(model).unidades.map((u) => u.chave));
+  let ligada: { id: string; n: number } | null = null;
+  for (const t of torres) {
+    const n = (t.units ?? []).filter((u) => !!u.blueprint_unidade_chave && chaves.has(u.blueprint_unidade_chave)).length;
+    if (n > 0 && (!ligada || n > ligada.n)) ligada = { id: t.id, n };
+  }
+  return ligada?.id ?? torres[0].id;
 }
 
 export interface LinhaParaTrazer {

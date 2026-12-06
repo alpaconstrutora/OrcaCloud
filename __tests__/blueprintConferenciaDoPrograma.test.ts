@@ -9,6 +9,7 @@ import { describe, expect, it } from 'vitest';
 import { applyBatch, applyCommand, emptyModel, point, type BlueprintModel, type Command } from '../utils/blueprintKernel';
 import { conferirPrograma, FONTE_DO_PROGRAMA, linhasParaLegislacao } from '../utils/blueprintConferenciaDoPrograma';
 import { adicionarItem, definirRelacao, novoItem, programaVazio, type Programa } from '../utils/blueprintPrograma';
+import { catalogoDeUsos } from '../utils/blueprintUsosDaOrganizacao';
 
 /** A mesma casa da E4.2: Sala 4 × 6, Cozinha 4 × 3, Dormitório 4 × 3; entrada na sala; janela no dormitório. */
 function casa(): { m: BlueprintModel; t: string } {
@@ -123,5 +124,17 @@ describe('conferência do programa', () => {
     expect(c2.resumo.naoAvaliados).toBeGreaterThan(0);
     // Programa vazio: nenhuma linha.
     expect(linhasParaLegislacao(conferirPrograma(m, programaVazio()), programaVazio())).toEqual([]);
+  });
+});
+
+// 07/12/2026: o uso do ambiente fora do programa sai com o rótulo do catálogo da organização ("Home office").
+describe('conferência do programa · uso renomeado pela organização', () => {
+  it('fora do programa mostra o uso com o nome da organização', () => {
+    const { m } = casa();
+    const { p } = programaDaCasa();
+    const cozId = m.spaces.find((s) => s.name === 'Cozinha')!.id;
+    const m2 = applyCommand(m, { type: 'NameSpace', spaceId: cozId, name: 'Escritório' }).model;
+    const catalogo = catalogoDeUsos([{ id: 'p', base: 'ESCRITORIO', rotulo: 'Home office', cor: '#123456', padrao: true, oculto: false, ordem: 0 }]);
+    expect(conferirPrograma(m2, p, catalogo).foraDoPrograma.map((f) => [f.rotulo, f.uso])).toEqual([['Escritório', 'Home office']]);
   });
 });

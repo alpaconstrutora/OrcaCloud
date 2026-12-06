@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { applyBatch, applyCommand, emptyModel, MAX_NUMERO_DE_UNIDADE, point, type BlueprintModel, type Command } from '../utils/blueprintKernel';
 import { unidadesDoPredio } from '../utils/blueprintUnidadesDoPredio';
-import { andarSugerido, andaresDaTorre, comandosDasUnidades, linhasParaTrazer, numeroUnicoDaUnidade } from '../utils/blueprintTrazerUnidades';
+import { andarSugerido, andaresDaTorre, comandosDasUnidades, linhasParaTrazer, numeroUnicoDaUnidade, torreSugerida } from '../utils/blueprintTrazerUnidades';
 import type { EmpreendimentoFloor, EmpreendimentoTower, EmpreendimentoUnit } from '../types/empreendimento';
 
 const unidade = (p: Partial<EmpreendimentoUnit> & { id: string; name: string }): EmpreendimentoUnit =>
@@ -178,5 +178,70 @@ describe('linhasParaTrazer — mesmo nome em torres diferentes (I1)', () => {
     const outra = unidade({ id: 'x', name: 'Loja', blueprint_unidade_chave: m.unidades![0].uid });
     const a = unidade({ id: 'a101', name: '101' });
     expect(linhasParaTrazer([a], m, [a, outra])[0].existente).toBeNull();
+  });
+});
+
+// 07/12/2026: subsolo escrito do jeito da obra ("SS1", "1º Subsolo") e prédio de várias torres.
+describe('andarSugerido — subsolos', () => {
+  const andares = [
+    { andar: -2, nome: '2º Subsolo' },
+    { andar: -1, nome: '1º Subsolo' },
+    { andar: 0, nome: 'Térreo' },
+    { andar: 1, nome: 'Tipo 1' },
+  ];
+  it('"SS1", "SS 2", "SS-1"', () => {
+    expect(andarSugerido('SS1', andares)).toBe(-1);
+    expect(andarSugerido('Planta SS 2', andares)).toBe(-2);
+    expect(andarSugerido('ss-1 garagem', andares)).toBe(-1);
+  });
+  it('número antes: "1º Subsolo", "2° subsolo", "2o Subsolo"', () => {
+    expect(andarSugerido('Garagem 1º Subsolo', andares)).toBe(-1);
+    expect(andarSugerido('2° subsolo', andares)).toBe(-2);
+    expect(andarSugerido('2o Subsolo', andares)).toBe(-2);
+  });
+  it('"Subsolo" sem número é o primeiro subsolo', () => {
+    expect(andarSugerido('Subsolo', [{ andar: -2, nome: 'Garagem 2' }, { andar: -1, nome: 'Garagem 1' }, { andar: 0, nome: 'Térreo' }])).toBe(-1);
+  });
+  it('número de torre antes de "Subsolo" não é o andar: "Torre 3 Subsolo" é o 1º subsolo; "Térreo/Subsolo" é o térreo', () => {
+    const comTerceiro = [{ andar: -3, nome: '3º Subsolo' }, ...andares];
+    expect(andarSugerido('Torre 3 Subsolo', comTerceiro)).toBe(-1);
+    expect(andarSugerido('Térreo/Subsolo', andares)).toBe(0);
+  });
+  it('"Subsolo 1" continua valendo', () => {
+    expect(andarSugerido('Subsolo 2', andares)).toBe(-2);
+  });
+});
+
+describe('torreSugerida — prédio de várias torres', () => {
+  const t = (id: string, name: string, units: EmpreendimentoUnit[] = []) => ({ id, empreendimento_id: 'e1', name, units }) as EmpreendimentoTower;
+  const vazio = emptyModel();
+
+  it('a torre das unidades já ligadas a este estudo vence', () => {
+    const m = comUnidades('101', '102');
+    const [a, b] = unidadesDoPredio(m).unidades;
+    const torres = [t('tA', 'Torre A', [unidade({ id: 'x', name: '101' })]), t('tB', 'Torre B', [unidade({ id: 'y', name: '101', blueprint_unidade_chave: a.chave }), unidade({ id: 'z', name: '102', blueprint_unidade_chave: b.chave })])];
+    expect(torreSugerida(torres, 'Tipo', m)).toBe('tB');
+  });
+  it('sem ligação: a torre citada no nome do pavimento', () => {
+    expect(torreSugerida([t('tA', 'Torre A'), t('tB', 'Torre B')], 'Tipo - Torre B', vazio)).toBe('tB');
+    expect(torreSugerida([t('tA', 'Bloco 1'), t('tB', 'Bloco 2')], 'bloco 2 tipo', vazio)).toBe('tB');
+  });
+  it('torre de nome curto ("B") só conta com "torre"/"bloco" antes — "Planta baixa" não é a B', () => {
+    expect(torreSugerida([t('tA', 'A'), t('tB', 'B')], 'Pavimento tipo torre B', vazio)).toBe('tB');
+    expect(torreSugerida([t('tA', 'A'), t('tB', 'B')], 'Planta b tipo', vazio)).toBe('tA');
+  });
+  it('o nome do pavimento vence as ligadas: estudo com a Torre A já trazida, pavimento "Torre B · Tipo" abre na B', () => {
+    const m = comUnidades('101');
+    const [a] = unidadesDoPredio(m).unidades;
+    const torres = [t('tA', 'Torre A', [unidade({ id: 'x', name: '101', blueprint_unidade_chave: a.chave })]), t('tB', 'Torre B')];
+    expect(torreSugerida(torres, 'Torre B · Tipo', m)).toBe('tB');
+    expect(torreSugerida(torres, 'Tipo', m)).toBe('tA');
+  });
+  it('o formato do estudo gerado pelo Empreendimento: "A · Pavimento 3" (nome curto sem "torre")', () => {
+    expect(torreSugerida([t('tA', 'A'), t('tB', 'B')], 'B · Pavimento 3', vazio)).toBe('tB');
+  });
+  it('nada indica: a primeira; sem torres: nenhuma', () => {
+    expect(torreSugerida([t('tA', 'Torre A'), t('tB', 'Torre B')], 'Tipo', vazio)).toBe('tA');
+    expect(torreSugerida([], 'Tipo', vazio)).toBeUndefined();
   });
 });

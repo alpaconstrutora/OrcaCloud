@@ -10,7 +10,8 @@
  */
 import type { BlueprintModel, ObjectId, TipoDeAmbiente } from './blueprintKernel';
 import { corDoAmbiente } from './blueprintCoresAmbiente';
-import { FICHA_DO_USO, USOS_DO_AMBIENTE, usoDoNome, type UsoDoAmbiente } from './blueprintPrograma';
+import { usoDoNome } from './blueprintPrograma';
+import { CATALOGO_PADRAO, opcaoDoUsoDoAmbiente, type CatalogoDeUsos } from './blueprintUsosDaOrganizacao';
 import { rotuloDaUnidade, unidadePorEtiqueta } from './blueprintUnidades';
 import { corDoDepartamento, departamentosDoModelo } from './blueprintDepartamentos';
 
@@ -44,10 +45,6 @@ export const ROTULO_DO_TIPO_DE_AMBIENTE_CURTO: Record<TipoDeAmbiente, string> = 
 };
 const COR_SEM_TIPO = '#f1f5f9';
 
-/** Uma cor por USO do programa (13), estável por índice. */
-export const PALETA_DO_USO: Record<UsoDoAmbiente, string> = Object.fromEntries(
-  USOS_DO_AMBIENTE.map((u, i) => [u, ['#fde68a', '#fecaca', '#bfdbfe', '#bbf7d0', '#ddd6fe', '#fed7aa', '#a5f3fc', '#f5d0fe', '#d9f99d', '#fecdd3', '#c7d2fe', '#e9d5ff', '#fef08a'][i % 13]]),
-) as Record<UsoDoAmbiente, string>;
 
 /** Unidades e pavimentos: paleta cíclica por índice. */
 export const PALETA_CICLICA: readonly string[] = ['#fde68a', '#bfdbfe', '#bbf7d0', '#fecaca', '#ddd6fe', '#fed7aa', '#a5f3fc', '#f5d0fe', '#d9f99d', '#fecdd3'];
@@ -71,8 +68,11 @@ export interface CoresDaVista {
  * A cor de cada ambiente segundo o modo. `levelId` recorta a legenda ao
  * pavimento (as cores continuam sendo as mesmas em todos — uma unidade tem a
  * mesma cor no térreo e no superior).
+ *
+ * USO (07/12/2026): o uso classificado na ETIQUETA, senão o do nome — com o rótulo e a cor do catálogo da organização
+ * (`catalogo`), os mesmos da tela Ambientes.
  */
-export function coresDaVista(model: BlueprintModel, modo: ModoDeCor, levelId?: ObjectId | null): CoresDaVista {
+export function coresDaVista(model: BlueprintModel, modo: ModoDeCor, levelId?: ObjectId | null, catalogo: CatalogoDeUsos = CATALOGO_PADRAO): CoresDaVista {
   const porAmbiente = new Map<ObjectId, string>();
   const contagem = new Map<string, ItemDaLegenda>();
   const conta = (cor: string, rotulo: string, noRecorte: boolean) => {
@@ -111,9 +111,10 @@ export function coresDaVista(model: BlueprintModel, modo: ModoDeCor, levelId?: O
         break;
       }
       case 'USO': {
-        const uso = usoDoNome(s.name);
-        cor = uso ? PALETA_DO_USO[uso] : COR_SEM_TIPO;
-        rotulo = uso ? FICHA_DO_USO[uso].rotulo : 'Uso não reconhecido';
+        const etiqueta = etiquetaDe(s.labelUid);
+        const opcao = opcaoDoUsoDoAmbiente(catalogo, etiqueta?.uso ?? usoDoNome(s.name), etiqueta);
+        cor = opcao?.cor ?? COR_SEM_TIPO;
+        rotulo = opcao?.rotulo ?? 'Uso não reconhecido';
         break;
       }
       case 'PAVIMENTO': {

@@ -99,3 +99,22 @@ export function catalogoDeUsos(linhas: readonly UsoDaOrganizacao[], { completo =
 
 /** O catálogo sem nada da organização — enquanto carrega, sem organização, ou se a leitura falhar. */
 export const CATALOGO_PADRAO: CatalogoDeUsos = catalogoDeUsos([]);
+
+/**
+ * O USO QUE UM PAINEL MOSTRA para um ambiente (07/12/2026): `uso` é o que vale para a disciplina — da etiqueta, ou do
+ * nome quando a etiqueta não diz. O id do catálogo da etiqueta só conta quando o uso é o DELA; se o uso criado foi
+ * excluído, mostra a base (é a base que tomadas, água e clima seguem).
+ */
+export function opcaoDoUsoDoAmbiente(
+  catalogo: CatalogoDeUsos,
+  uso: UsoDoAmbiente | null | undefined,
+  etiqueta?: { uso?: UsoDoAmbiente | null; usoDoCatalogo?: string | null } | null,
+): OpcaoDeUso | null {
+  if (!uso) return null;
+  const doCatalogo = etiqueta?.uso === uso ? (etiqueta.usoDoCatalogo ?? null) : null;
+  return catalogo.resolver(uso, doCatalogo).opcao ?? catalogo.resolver(uso, null).opcao;
+}
+
+/** O rótulo do uso de um ambiente num painel — o editor dá o do catálogo; sem editor, o do app. */
+export type RotuloDoUsoNoDesenho = (spaceId: string, uso: UsoDoAmbiente) => string;
+export const ROTULO_DO_USO_DO_APP: RotuloDoUsoNoDesenho = (_spaceId, uso) => FICHA_DO_USO[uso].rotulo;

@@ -34,6 +34,7 @@ import { construirGrafoEspacial, percursoAteASaida, percursoEntre, vizinhosDe, t
 import { FICHA_DO_USO, usoDoNome, type ItemDoPrograma, type Programa, type RelacaoDoPrograma } from './blueprintPrograma';
 import { larguraMinimaMm, type EstadoDaRegra, type Regra, type ResultadoDeRegra, type SeveridadeDaRegra } from './blueprintRegras';
 import { etiquetaDoAmbiente } from './blueprintDistribuicao';
+import { CATALOGO_PADRAO, opcaoDoUsoDoAmbiente, type CatalogoDeUsos } from './blueprintUsosDaOrganizacao';
 
 export const FONTE_DO_PROGRAMA = 'Programa de necessidades';
 
@@ -141,7 +142,7 @@ function casar(programa: Programa, ambientes: AmbienteDoDesenho[]): Map<string, 
   return porItem;
 }
 
-export function conferirPrograma(model: BlueprintModel, programa: Programa): ConferenciaDoPrograma {
+export function conferirPrograma(model: BlueprintModel, programa: Programa, catalogo: CatalogoDeUsos = CATALOGO_PADRAO): ConferenciaDoPrograma {
   const grafos = new Map<ObjectId, GrafoEspacial>();
   for (const l of model.levels) grafos.set(l.id, construirGrafoEspacial(model, l.id));
   const ambientes: AmbienteDoDesenho[] = model.spaces
@@ -247,7 +248,11 @@ export function conferirPrograma(model: BlueprintModel, programa: Programa): Con
 
   const foraDoPrograma = ambientes
     .filter((a) => !casadosPorSpace.has(a.s.id))
-    .map((a) => ({ spaceId: a.s.id, levelId: a.s.levelId, rotulo: a.s.name || `Ambiente ${model.spaces.indexOf(a.s) + 1}`, etiquetaId: etiquetaDoAmbiente(a.s, model.labels)?.id ?? null, uso: a.uso ? FICHA_DO_USO[a.uso].rotulo : null }));
+    .map((a) => {
+      const etiqueta = etiquetaDoAmbiente(a.s, model.labels);
+      // 07/12/2026: o rótulo do catálogo da organização (uso renomeado ou criado), não o do kernel.
+      return { spaceId: a.s.id, levelId: a.s.levelId, rotulo: a.s.name || `Ambiente ${model.spaces.indexOf(a.s) + 1}`, etiquetaId: etiqueta?.id ?? null, uso: opcaoDoUsoDoAmbiente(catalogo, a.uso, etiqueta)?.rotulo ?? null };
+    });
 
   let atendidos = 0;
   let faltas = 0;

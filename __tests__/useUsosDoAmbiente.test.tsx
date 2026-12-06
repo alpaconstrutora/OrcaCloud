@@ -10,6 +10,7 @@ const servico = vi.hoisted(() => ({
   listar: vi.fn(),
   salvar: vi.fn(),
   excluir: vi.fn(),
+  restaurar: vi.fn(),
 }));
 vi.mock('../services/blueprintUsoDoAmbienteService', () => ({ blueprintUsoDoAmbienteService: servico }));
 
@@ -21,6 +22,7 @@ beforeEach(() => {
   servico.listar.mockReset();
   servico.salvar.mockReset();
   servico.excluir.mockReset();
+  servico.restaurar.mockReset();
 });
 
 describe('useUsosDoAmbiente', () => {
@@ -64,5 +66,59 @@ describe('useUsosDoAmbiente', () => {
       await result.current.excluir('u1');
     });
     expect(result.current.catalogo.opcoes.map((o) => o.rotulo)).not.toContain('Home office');
+  });
+});
+
+/**
+ * CTRL+Z DEPOIS DE EXCLUIR UM USO (07/12/2026): excluir tira a classificação dos ambientes (um lote no desenho) e apaga
+ * a linha do banco; o Ctrl+Z devolvia os ambientes apontando para um uso que não existe mais — "uso excluído". O hook
+ * guarda o excluído nesta sessão e, quando os ambientes voltam a apontar para ele, recria a linha com o MESMO id.
+ */
+describe('useUsosDoAmbiente · desfazer a exclusão', () => {
+  const montar = async () => {
+    servico.listar.mockResolvedValue([HOME]);
+    servico.excluir.mockResolvedValue(undefined);
+    const r = renderHook(({ ids }: { ids: ReadonlySet<string> }) => useUsosDoAmbiente('org_1', ids), { initialProps: { ids: new Set(['u1']) as ReadonlySet<string> } });
+    await waitFor(() => expect(r.result.current.carregando).toBe(false));
+    // Excluir: o lote tira o uso dos ambientes (o desenho deixa de apontar para ele), depois a linha sai do banco.
+    r.rerender({ ids: new Set() });
+    await act(async () => {
+      await r.result.current.excluir('u1');
+    });
+    return r;
+  };
+
+  it('o desenho volta a apontar para o uso excluído (Ctrl+Z): a linha é recriada com o mesmo id', async () => {
+    servico.restaurar.mockResolvedValue(HOME);
+    const { result, rerender } = await montar();
+    expect(result.current.catalogo.resolver('ESCRITORIO', 'u1').excluido).toBe(true);
+    rerender({ ids: new Set(['u1']) });
+    await waitFor(() => expect(servico.restaurar).toHaveBeenCalledWith('org_1', HOME));
+    await waitFor(() => expect(result.current.catalogo.resolver('ESCRITORIO', 'u1').opcao?.rotulo).toBe('Home office'));
+    expect(servico.restaurar).toHaveBeenCalledTimes(1);
+  });
+
+  it('não recria sozinho: o desenho que ainda aponta para o uso na hora de excluir não conta como Ctrl+Z', async () => {
+    servico.listar.mockResolvedValue([HOME]);
+    servico.excluir.mockResolvedValue(undefined);
+    const { result, rerender } = renderHook(({ ids }: { ids: ReadonlySet<string> }) => useUsosDoAmbiente('org_1', ids), { initialProps: { ids: new Set(['u1']) as ReadonlySet<string> } });
+    await waitFor(() => expect(result.current.carregando).toBe(false));
+    await act(async () => {
+      await result.current.excluir('u1');
+    });
+    rerender({ ids: new Set(['u1']) });
+    await new Promise((r) => setTimeout(r, 20));
+    expect(servico.restaurar).not.toHaveBeenCalled();
+  });
+
+  it('recriar falhou (o nome já foi usado de novo): aviso à vista, sem tentar outra vez', async () => {
+    servico.restaurar.mockRejectedValue(new Error('Já existe um uso com o nome "Home office" nesta organização'));
+    const { result, rerender } = await montar();
+    rerender({ ids: new Set(['u1']) });
+    await waitFor(() => expect(result.current.aviso).toMatch(/Home office/));
+    rerender({ ids: new Set() });
+    rerender({ ids: new Set(['u1']) });
+    await new Promise((r) => setTimeout(r, 20));
+    expect(servico.restaurar).toHaveBeenCalledTimes(1);
   });
 });

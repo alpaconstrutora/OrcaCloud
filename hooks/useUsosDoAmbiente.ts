@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { blueprintUsoDoAmbienteService, type UsoParaSalvar } from '../services/blueprintUsoDoAmbienteService';
 import { catalogoDeUsos, type CatalogoDeUsos, type UsoDaOrganizacao } from '../utils/blueprintUsosDaOrganizacao';
 
@@ -11,6 +11,8 @@ export interface UsosDoAmbiente {
   catalogo: CatalogoDeUsos;
   carregando: boolean;
   erro: string | null;
+  /** O Ctrl+Z trouxe de volta ambientes de um uso excluído, mas recriá-lo falhou (07/12/2026). */
+  aviso: string | null;
   /** Lança a mensagem do banco (nome repetido etc.) — quem chama mostra. */
   salvar: (u: UsoParaSalvar) => Promise<UsoDaOrganizacao>;
   excluir: (id: string) => Promise<void>;
@@ -18,10 +20,19 @@ export interface UsosDoAmbiente {
 
 const mensagem = (e: unknown) => (e instanceof Error ? e.message : String(e));
 
-export function useUsosDoAmbiente(organizationId: string | null): UsosDoAmbiente {
+/**
+ * `idsNoDesenho` (07/12/2026): os `usoDoCatalogo` das etiquetas do desenho aberto. Um uso excluído NESTA sessão que
+ * some do desenho e depois volta (o Ctrl+Z do lote da exclusão) é recriado com o mesmo id. Só depois de ter sumido —
+ * o desenho que ainda aponta para ele na hora de excluir não desfaz a exclusão sozinho.
+ */
+export function useUsosDoAmbiente(organizationId: string | null, idsNoDesenho?: ReadonlySet<string>): UsosDoAmbiente {
   const [linhas, setLinhas] = useState<UsoDaOrganizacao[]>([]);
   const [carregando, setCarregando] = useState(true);
   const [erro, setErro] = useState<string | null>(null);
+  const [aviso, setAviso] = useState<string | null>(null);
+  // Excluídos nesta sessão: a linha (para recriar) e se o desenho já deixou de apontar para ela.
+  const excluidos = useRef(new Map<string, { linha: UsoDaOrganizacao; sumiu: boolean }>());
+  const [versaoDosExcluidos, setVersaoDosExcluidos] = useState(0);
 
   useEffect(() => {
     if (!organizationId) {
@@ -61,13 +72,38 @@ export function useUsosDoAmbiente(organizationId: string | null): UsosDoAmbiente
     [organizationId],
   );
 
-  const excluir = useCallback(async (id: string) => {
-    await blueprintUsoDoAmbienteService.excluir(id);
-    setLinhas((atual) => atual.filter((l) => l.id !== id));
-  }, []);
+  const excluir = useCallback(
+    async (id: string) => {
+      const linha = linhas.find((l) => l.id === id);
+      await blueprintUsoDoAmbienteService.excluir(id);
+      setLinhas((atual) => atual.filter((l) => l.id !== id));
+      if (linha && !linha.padrao) {
+        excluidos.current.set(id, { linha, sumiu: false });
+        setVersaoDosExcluidos((v) => v + 1);
+      }
+    },
+    [linhas],
+  );
+
+  useEffect(() => {
+    if (!idsNoDesenho || !organizationId) return;
+    for (const [id, e] of excluidos.current) {
+      if (!idsNoDesenho.has(id)) {
+        e.sumiu = true;
+        continue;
+      }
+      if (!e.sumiu) continue;
+      // Voltou ao desenho depois de sumir: é o Ctrl+Z. Uma tentativa só — falhando, o aviso explica.
+      excluidos.current.delete(id);
+      blueprintUsoDoAmbienteService
+        .restaurar(organizationId, e.linha)
+        .then((salvo) => setLinhas((atual) => [...atual.filter((l) => l.id !== salvo.id), salvo]))
+        .catch((err: unknown) => setAviso(`O Ctrl+Z trouxe de volta ambientes do uso "${e.linha.rotulo}", mas não foi possível recriá-lo: ${mensagem(err)}. Escolha o uso desses ambientes de novo.`));
+    }
+  }, [idsNoDesenho, organizationId, versaoDosExcluidos]);
 
   // Sem o catálogo lido (carregando ou erro), o id desconhecido segue a base — não "uso excluído".
   const completo = !carregando && !erro;
   const catalogo = useMemo(() => catalogoDeUsos(linhas, { completo }), [linhas, completo]);
-  return { catalogo, carregando, erro, salvar, excluir };
+  return { catalogo, carregando, erro, aviso, salvar, excluir };
 }

@@ -18,19 +18,21 @@ import {
   type GrafoEspacial,
   type NoEspacial,
 } from '../../utils/blueprintGrafoEspacial';
-import { FICHA_DO_USO } from '../../utils/blueprintPrograma';
+import { ROTULO_DO_USO_DO_APP, type RotuloDoUsoNoDesenho } from '../../utils/blueprintUsosDaOrganizacao';
 import { textoEmCm } from '../../utils/blueprintMedidaCm';
 
 interface Props {
   grafo: GrafoEspacial | null;
   nomeDoPavimento: string;
   onSelecionar: (etiquetaId: ObjectId) => void;
+  /** 07/12/2026: o rótulo do uso pelo catálogo da organização (uso renomeado ou criado). */
+  rotuloDoUso?: RotuloDoUsoNoDesenho;
 }
 
 const m = (mm: number) => `${(mm / 1000).toFixed(2).replace('.', ',')} m`;
 const m2 = (mm2: number) => `${(mm2 / 1_000_000).toFixed(2).replace('.', ',')} m²`;
 
-export default function PainelGrafoEspacial({ grafo, nomeDoPavimento, onSelecionar }: Props) {
+export default function PainelGrafoEspacial({ grafo, nomeDoPavimento, onSelecionar, rotuloDoUso = ROTULO_DO_USO_DO_APP }: Props) {
   const [de, setDe] = useState<ObjectId>('');
   const [para, setPara] = useState<ObjectId | 'EXTERIOR'>('EXTERIOR');
   const resumo = useMemo(() => (grafo ? resumirGrafo(grafo) : null), [grafo]);
@@ -120,7 +122,7 @@ export default function PainelGrafoEspacial({ grafo, nomeDoPavimento, onSelecion
                   {n.circulacao && <span className="ml-1 rounded bg-slate-200 px-1 text-[10px] text-slate-700">circulação</span>}
                   {n.ilhado && <span className="ml-1 rounded bg-red-100 px-1 text-[10px] text-red-700">ilhado</span>}
                 </td>
-                <td className="py-1 pr-2 text-slate-600">{n.uso ? FICHA_DO_USO[n.uso].rotulo : <span className="text-slate-400">—</span>}</td>
+                <td className="py-1 pr-2 text-slate-600">{n.uso ? rotuloDoUso(n.spaceId, n.uso) : <span className="text-slate-400">—</span>}</td>
                 <td className="py-1 pr-2 text-right tabular-nums text-slate-700">{m2(n.areaMm2)}</td>
                 <td className="py-1 pr-2 text-slate-700">
                   {porPorta.length === 0

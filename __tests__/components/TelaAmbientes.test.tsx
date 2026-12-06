@@ -23,6 +23,7 @@ function usosFalsos(linhas: UsoDaOrganizacao[] = []): UsosDoAmbiente & { salvar:
     catalogo: catalogoDeUsos(linhas),
     carregando: false,
     erro: null,
+    aviso: null,
     salvar: vi.fn(async (u) => ({ id: u.id ?? 'novo', ordem: 0, ...u })),
     excluir: vi.fn(async () => undefined),
   };
@@ -660,6 +661,20 @@ describe('TelaAmbientes · usos da organização (06/12/2026)', () => {
     expect(props.onRunBatch).toHaveBeenLastCalledWith([{ type: 'AddUnidade', numero: '102', tipologia: '2 dorm.' }]);
   });
 
+  it('várias torres: abre na torre citada no nome do pavimento, não sempre na primeira (07/12/2026)', async () => {
+    const user = userEvent.setup();
+    const u = (id: string, name: string, tower: string) => ({ id, name, floor: 1, tower_id: tower, status: 'DISPONIVEL' }) as EmpreendimentoUnit;
+    const torres = [
+      { id: 't1', empreendimento_id: 'e1', name: 'Torre A', units: [u('a101', '101', 't1')] },
+      { id: 't2', empreendimento_id: 'e1', name: 'Torre B', units: [u('b101', 'B-101', 't2')] },
+    ] as EmpreendimentoTower[];
+    montar({ empreendimento: empreendimentoFalso({ torres }), pavimentos: [{ id: 'x', nome: 'Tipo 1 Torre B' }], levelId: 'x' });
+    await user.click(screen.getByRole('button', { name: 'Trazer unidades do Empreendimento' }));
+    const sheet = screen.getByRole('dialog', { name: /Trazer unidades/ });
+    expect(within(sheet).getByLabelText('Torre')).toHaveValue('t2');
+    expect(within(sheet).getByLabelText('Selecionar B-101')).toBeChecked();
+  });
+
   /** O editor de verdade: aplica o lote ao modelo e devolve os ids criados; o modelo novo chega por prop. */
   function montarComEditor(over: Partial<PropsDaTelaAmbientes> = {}) {
     let proximo: BlueprintModel | null = null;
@@ -799,5 +814,13 @@ describe('TelaAmbientes · fileira "Unidade:" (revisão de 06/12/2026)', () => {
     await user.click(screen.getByLabelText('Selecionar Cozinha'));
     await user.selectOptions(screen.getByLabelText('Unidade dos marcados'), 'u2');
     expect(props.onRunBatch).toHaveBeenCalledWith([{ type: 'SetUnidadeDoAmbiente', spaceId: coz, unidadeId: 'u2', nome: 'Cozinha' }]);
+  });
+});
+
+// 07/12/2026: o Ctrl+Z de uma exclusão que não conseguiu recriar o uso diz por quê, na faixa dos usos.
+describe('TelaAmbientes · aviso do uso que não voltou', () => {
+  it('mostra o aviso do catálogo', () => {
+    montar({ usos: { ...usosFalsos(), aviso: 'O Ctrl+Z trouxe de volta ambientes do uso "Home office", mas não foi possível recriá-lo' } });
+    expect(screen.getAllByRole('alert').some((a) => /não foi possível recriá-lo/.test(a.textContent ?? ''))).toBe(true);
   });
 });

@@ -7,7 +7,7 @@ import { describe, expect, it } from 'vitest';
 import { USOS_DO_AMBIENTE } from '../utils/blueprintKernel';
 import { FICHA_DO_USO } from '../utils/blueprintPrograma';
 import { COR_DO_USO } from '../utils/blueprintAmbientesEmLote';
-import { catalogoDeUsos, type UsoDaOrganizacao } from '../utils/blueprintUsosDaOrganizacao';
+import { catalogoDeUsos, opcaoDoUsoDoAmbiente, type UsoDaOrganizacao } from '../utils/blueprintUsosDaOrganizacao';
 
 const linha = (o: Partial<UsoDaOrganizacao> & Pick<UsoDaOrganizacao, 'id' | 'base' | 'rotulo'>): UsoDaOrganizacao => ({
   cor: '#abcdef',
@@ -68,5 +68,30 @@ describe('catálogo incompleto (carregando ou leitura com erro) — revisão de 
   });
   it('com o catálogo completo, o id desconhecido é excluído', () => {
     expect(catalogoDeUsos([]).resolver('ESCRITORIO', 'X1')).toEqual({ opcao: null, excluido: true });
+  });
+});
+
+/**
+ * O USO QUE OS PAINÉIS MOSTRAM (07/12/2026): climatização, mobiliário, grafo, conferência do programa e a cor "Uso"
+ * da Vista mostravam o rótulo do kernel ("Escritório") mesmo com o uso renomeado ou criado. O uso que vale para a
+ * disciplina pode vir da etiqueta OU do nome do ambiente; o id do catálogo só vale quando o uso é o da etiqueta.
+ */
+describe('opcaoDoUsoDoAmbiente', () => {
+  const c = catalogoDeUsos([linha({ id: 'p1', base: 'ESCRITORIO', rotulo: 'Home office', cor: '#111111', padrao: true }), linha({ id: 'el', base: 'OUTRO', rotulo: 'Elevador', cor: '#222222' })]);
+
+  it('uso padrão renomeado pela organização sai com o nome e a cor dela', () => {
+    expect(opcaoDoUsoDoAmbiente(c, 'ESCRITORIO', null)).toMatchObject({ rotulo: 'Home office', cor: '#111111' });
+  });
+  it('uso criado: vem da etiqueta (base + id do catálogo)', () => {
+    expect(opcaoDoUsoDoAmbiente(c, 'OUTRO', { uso: 'OUTRO', usoDoCatalogo: 'el' })).toMatchObject({ rotulo: 'Elevador', cor: '#222222' });
+  });
+  it('uso que veio do NOME (diferente do da etiqueta) ignora o id do catálogo da etiqueta', () => {
+    expect(opcaoDoUsoDoAmbiente(c, 'SALA', { uso: 'OUTRO', usoDoCatalogo: 'el' })?.rotulo).toBe('Sala');
+  });
+  it('uso criado que foi excluído: mostra a base, que é o que a disciplina segue', () => {
+    expect(opcaoDoUsoDoAmbiente(c, 'ESCRITORIO', { uso: 'ESCRITORIO', usoDoCatalogo: 'apagado' })?.rotulo).toBe('Home office');
+  });
+  it('sem uso, nada', () => {
+    expect(opcaoDoUsoDoAmbiente(c, null, { uso: null })).toBeNull();
   });
 });

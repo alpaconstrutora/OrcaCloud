@@ -34,11 +34,11 @@ import {
   ROTULO_DA_ATIVIDADE,
   ambienteSemDeclaracao,
   premissasDoAmbiente,
-  rotuloDoUso,
   type Atividade,
   type HipotesesDoAmbiente,
   type OrigemDoDado,
 } from '../../utils/blueprintClimatizacaoAmbientes';
+import { ROTULO_DO_USO_DO_APP, type RotuloDoUsoNoDesenho } from '../../utils/blueprintUsosDaOrganizacao';
 
 /** O que o editor sabe de cada ambiente do pavimento ativo — o `uid` é o da ETIQUETA (sem ela, não há onde declarar). */
 export interface AmbienteParaClima {
@@ -69,6 +69,8 @@ interface Props {
   onSelecionar?: (spaceId: ObjectId) => void;
   /** Sem a tabela no banco: as premissas valem só nesta sessão. */
   persistenciaIndisponivel: boolean;
+  /** 07/12/2026: o rótulo do uso pelo catálogo da organização (uso renomeado ou criado). */
+  rotuloDoUso?: RotuloDoUsoNoDesenho;
 }
 
 const campo = 'rounded-md border border-gray-300 bg-white px-2 py-1 text-xs tabular-nums enabled:hover:border-gray-400';
@@ -166,10 +168,10 @@ function CampoDerivavel({ valor, onValor, rotulo, faixa, passo, unidade, emUso, 
 }
 
 /** E0.3: o editor de UM ambiente — cada campo vazio = derivar; o placeholder mostra o que vale. */
-function EditorDoAmbiente({ a, declarado, onDeclarar, temperaturaDoEstudoC }: { a: AmbienteParaClima; declarado: HipotesesDoAmbiente; onDeclarar: (h: HipotesesDoAmbiente) => void; temperaturaDoEstudoC: number }) {
+function EditorDoAmbiente({ a, declarado, onDeclarar, temperaturaDoEstudoC, rotuloDoUso }: { a: AmbienteParaClima; declarado: HipotesesDoAmbiente; onDeclarar: (h: HipotesesDoAmbiente) => void; temperaturaDoEstudoC: number; rotuloDoUso: RotuloDoUsoNoDesenho }) {
   const p = premissasDoAmbiente(declarado, { nome: a.rotulo, areaPisoM2: a.areaPisoM2, peDireitoMm: a.peDireitoMm, acabamentos: a.acabamentos, temperaturaDoEstudoC, luminariasW: a.luminariasW, tipoDeAmbiente: a.tipoDeAmbiente, uso: a.uso });
   const set = (parte: Partial<HipotesesDoAmbiente>) => onDeclarar({ ...declarado, ...parte });
-  const uso = rotuloDoUso(p.uso);
+  const uso = p.uso ? rotuloDoUso(a.spaceId, p.uso) : null;
   return (
     <div className="space-y-2 text-xs text-slate-600" data-testid={`clima-ambiente-${a.spaceId}`}>
       <div className="flex flex-wrap items-center gap-x-3 gap-y-1.5">
@@ -211,7 +213,7 @@ function EditorDoAmbiente({ a, declarado, onDeclarar, temperaturaDoEstudoC }: { 
   );
 }
 
-export default function PainelClimatizacao({ hip, onHip, condicoes: c, ambientes, nomeDoPavimento, exposicao, onSelecionar, persistenciaIndisponivel }: Props) {
+export default function PainelClimatizacao({ hip, onHip, condicoes: c, ambientes, nomeDoPavimento, exposicao, onSelecionar, persistenciaIndisponivel, rotuloDoUso = ROTULO_DO_USO_DO_APP }: Props) {
   const conf = hip.conforto;
   const clima = hip.clima;
   const cidades = Object.keys(CLIMA_POR_CIDADE);
@@ -354,7 +356,7 @@ export default function PainelClimatizacao({ hip, onHip, condicoes: c, ambientes
                         <td className="py-1.5 pr-2">
                           <button type="button" onClick={() => onSelecionar?.(a.spaceId)} className="font-medium text-slate-800 hover:underline">{a.rotulo}</button>
                         </td>
-                        <td className="py-1.5 pr-2 text-slate-700">{rotuloDoUso(p.uso) ?? <span className="text-slate-400">—</span>}</td>
+                        <td className="py-1.5 pr-2 text-slate-700">{p.uso ? rotuloDoUso(a.spaceId, p.uso) : <span className="text-slate-400">—</span>}</td>
                         <td className="py-1.5 pr-2 text-slate-700">{p.climatizado.valor ? 'sim' : 'não'}{marca(p.climatizado.origem)}</td>
                         <td className="py-1.5 pr-2 text-right tabular-nums">{p.pessoas.valor}{marca(p.pessoas.origem)}</td>
                         <td className="py-1.5 pr-2 text-right tabular-nums">{num(p.temperaturaInternaC.valor)} °C</td>
@@ -381,7 +383,7 @@ export default function PainelClimatizacao({ hip, onHip, condicoes: c, ambientes
                       {aberto === a.spaceId && a.uid && (
                         <tr className="border-t border-slate-100 bg-slate-50/60">
                           <td colSpan={exposicao ? 8 : 7} className="px-2 py-3">
-                            <EditorDoAmbiente a={a} declarado={declarado} onDeclarar={(h) => declarar(a.uid!, h)} temperaturaDoEstudoC={conf.temperaturaInternaC} />
+                            <EditorDoAmbiente a={a} declarado={declarado} onDeclarar={(h) => declarar(a.uid!, h)} temperaturaDoEstudoC={conf.temperaturaInternaC} rotuloDoUso={rotuloDoUso} />
                           </td>
                         </tr>
                       )}

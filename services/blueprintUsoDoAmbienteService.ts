@@ -82,4 +82,18 @@ export const blueprintUsoDoAmbienteService = {
     const { error } = await supabase.from(TABELA).delete().eq('id', id);
     if (error) falhar('excluir', error);
   },
+
+  /**
+   * Recria um uso CRIADO excluído nesta sessão com o MESMO id (07/12/2026) — é o que o Ctrl+Z da exclusão precisa: os
+   * ambientes que voltaram guardam esse id em `usoDoCatalogo`.
+   */
+  async restaurar(organizationId: string, u: UsoDaOrganizacao): Promise<UsoDaOrganizacao> {
+    const { data, error } = await supabase
+      .from(TABELA)
+      .insert({ id: u.id, organization_id: organizationId, base: u.base, rotulo: u.rotulo, cor: u.cor, padrao: false, oculto: u.oculto, ordem: u.ordem })
+      .select(COLS)
+      .single();
+    if (error) falhar('restaurar', error, u.rotulo);
+    return mapear(data as Record<string, unknown>);
+  },
 };

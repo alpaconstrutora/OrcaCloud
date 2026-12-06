@@ -7,7 +7,9 @@
 import { describe, expect, it } from 'vitest';
 import { applyBatch, applyCommand, emptyModel, point, snapshotHash, type Command } from '../utils/blueprintKernel';
 import { corDoAmbiente } from '../utils/blueprintCoresAmbiente';
-import { coresDaVista, PALETA_DO_TIPO_DE_AMBIENTE, PALETA_DO_USO } from '../utils/blueprintPaletas';
+import { coresDaVista, PALETA_DO_TIPO_DE_AMBIENTE } from '../utils/blueprintPaletas';
+import { COR_DO_USO } from '../utils/blueprintAmbientesEmLote';
+import { catalogoDeUsos } from '../utils/blueprintUsosDaOrganizacao';
 import { CONFIGURACAO_PADRAO, configuracaoDaColuna, diferencas, mesmaConfiguracao, TEMPLATES_DE_FABRICA, validarTemplate } from '../utils/blueprintTemplatesDeVista';
 
 function casa() {
@@ -51,7 +53,8 @@ describe('paletas e templates de vista (E8.2)', () => {
     expect(und.porAmbiente.get(nome('Dormitório 1').id)).not.toBe(und.porAmbiente.get(nome('Banheiro').id));
     expect(und.legenda.map((l) => l.rotulo).sort()).toEqual(['Un. 101', 'Área comum / sem unidade'].sort());
     const uso = coresDaVista(m, 'USO');
-    expect(uso.porAmbiente.get(nome('Sala de estar').id)).toBe(PALETA_DO_USO.SALA);
+    // 07/12/2026: a cor do uso é a MESMA da tela Ambientes (o catálogo; sem nada da organização, a cor padrão).
+    expect(uso.porAmbiente.get(nome('Sala de estar').id)).toBe(COR_DO_USO.SALA);
     expect(uso.legenda.map((l) => l.rotulo).sort()).toEqual(['Banheiro', 'Dormitório', 'Sala'].sort());
     const pav = coresDaVista(m, 'PAVIMENTO');
     expect(pav.porAmbiente.get(nome('Banheiro').id)).toBe(pav.porAmbiente.get(nome('Sala de estar').id));
@@ -84,5 +87,35 @@ describe('paletas e templates de vista (E8.2)', () => {
     expect(validarTemplate('', [])).toEqual(['nome é obrigatório']);
     expect(validarTemplate('Apresentação', TEMPLATES_DE_FABRICA)).toEqual(['já existe um template chamado "Apresentação"']);
     expect(validarTemplate('Minha vista', TEMPLATES_DE_FABRICA)).toEqual([]);
+  });
+});
+
+/**
+ * A COR "USO" DA VISTA COM OS USOS DA ORGANIZAÇÃO (07/12/2026): mostrava o rótulo e a cor do kernel mesmo com o uso
+ * renomeado ou criado. Agora: o uso classificado na etiqueta (com o do catálogo), senão o do nome.
+ */
+describe('cor "Uso" da Vista pelo catálogo da organização', () => {
+  const catalogo = catalogoDeUsos([
+    { id: 'p', base: 'SALA', rotulo: 'Living', cor: '#123456', padrao: true, oculto: false, ordem: 0 },
+    { id: 'el', base: 'OUTRO', rotulo: 'Elevador', cor: '#654321', padrao: false, oculto: false, ordem: 0 },
+  ]);
+
+  it('uso padrão renomeado: rótulo e cor da organização', () => {
+    const { m } = casa();
+    const sala = m.spaces.find((s) => s.name === 'Sala de estar')!;
+    const r = coresDaVista(m, 'USO', null, catalogo);
+    expect(r.porAmbiente.get(sala.id)).toBe('#123456');
+    expect(r.legenda.map((l) => l.rotulo)).toContain('Living');
+  });
+
+  it('uso criado gravado na etiqueta vence o nome do ambiente', () => {
+    const { m: m0 } = casa();
+    const banheiro = m0.spaces.find((s) => s.name === 'Banheiro')!;
+    const etiqueta = m0.labels.find((l) => l.uid === banheiro.labelUid)!;
+    const m = applyCommand(m0, { type: 'SetSpaceLabelProps', labelId: etiqueta.id, uso: 'OUTRO', usoDoCatalogo: 'el' }).model;
+    const r = coresDaVista(m, 'USO', null, catalogo);
+    expect(r.porAmbiente.get(banheiro.id)).toBe('#654321');
+    expect(r.legenda.map((l) => l.rotulo)).toContain('Elevador');
+    expect(r.legenda.map((l) => l.rotulo)).not.toContain('Banheiro');
   });
 });

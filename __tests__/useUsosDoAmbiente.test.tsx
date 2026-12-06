@@ -122,3 +122,29 @@ describe('useUsosDoAmbiente · desfazer a exclusão', () => {
     expect(servico.restaurar).toHaveBeenCalledTimes(1);
   });
 });
+
+// Revisão de 07/12/2026: o Ctrl+Z dado ENQUANTO o DELETE ainda está na rede.
+describe('useUsosDoAmbiente · Ctrl+Z antes de o banco terminar de apagar', () => {
+  it('recria depois que o DELETE termina — e não antes', async () => {
+    servico.listar.mockResolvedValue([HOME]);
+    let terminar!: () => void;
+    servico.excluir.mockReturnValue(new Promise<void>((r) => (terminar = r)));
+    servico.restaurar.mockResolvedValue(HOME);
+    const { result, rerender } = renderHook(({ ids }: { ids: ReadonlySet<string> }) => useUsosDoAmbiente('org_1', ids), { initialProps: { ids: new Set(['u1']) as ReadonlySet<string> } });
+    await waitFor(() => expect(result.current.carregando).toBe(false));
+    rerender({ ids: new Set() }); // o lote tirou o uso dos ambientes
+    let excluindo!: Promise<void>;
+    act(() => {
+      excluindo = result.current.excluir('u1');
+    });
+    rerender({ ids: new Set(['u1']) }); // Ctrl+Z com o DELETE ainda pendente
+    await new Promise((r) => setTimeout(r, 20));
+    expect(servico.restaurar).not.toHaveBeenCalled();
+    await act(async () => {
+      terminar();
+      await excluindo;
+    });
+    await waitFor(() => expect(servico.restaurar).toHaveBeenCalledWith('org_1', HOME));
+    await waitFor(() => expect(result.current.catalogo.resolver('ESCRITORIO', 'u1').opcao?.rotulo).toBe('Home office'));
+  });
+});

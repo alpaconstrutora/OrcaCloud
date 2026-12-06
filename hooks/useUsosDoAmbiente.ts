@@ -31,7 +31,9 @@ export function useUsosDoAmbiente(organizationId: string | null, idsNoDesenho?: 
   const [erro, setErro] = useState<string | null>(null);
   const [aviso, setAviso] = useState<string | null>(null);
   // Excluídos nesta sessão: a linha (para recriar) e se o desenho já deixou de apontar para ela.
-  const excluidos = useRef(new Map<string, { linha: UsoDaOrganizacao; sumiu: boolean }>());
+  // `apagando`: o DELETE em curso — o Ctrl+Z dado antes de ele terminar espera, senão o INSERT disputaria com ele.
+  // `apagou` resolve `false` se o DELETE falhou: a linha segue no banco e não há o que recriar.
+  const excluidos = useRef(new Map<string, { linha: UsoDaOrganizacao; sumiu: boolean; apagou: Promise<boolean> }>());
   const [versaoDosExcluidos, setVersaoDosExcluidos] = useState(0);
 
   useEffect(() => {
@@ -75,12 +77,19 @@ export function useUsosDoAmbiente(organizationId: string | null, idsNoDesenho?: 
   const excluir = useCallback(
     async (id: string) => {
       const linha = linhas.find((l) => l.id === id);
-      await blueprintUsoDoAmbienteService.excluir(id);
-      setLinhas((atual) => atual.filter((l) => l.id !== id));
+      const apagando = blueprintUsoDoAmbienteService.excluir(id);
+      // Registrado ANTES de o banco responder (revisão de 07/12/2026): o Ctrl+Z dado nessa janela também conta.
       if (linha && !linha.padrao) {
-        excluidos.current.set(id, { linha, sumiu: false });
+        excluidos.current.set(id, { linha, sumiu: false, apagou: apagando.then(() => true, () => false) });
         setVersaoDosExcluidos((v) => v + 1);
       }
+      try {
+        await apagando;
+      } catch (e) {
+        excluidos.current.delete(id);
+        throw e;
+      }
+      setLinhas((atual) => atual.filter((l) => l.id !== id));
     },
     [linhas],
   );
@@ -95,9 +104,13 @@ export function useUsosDoAmbiente(organizationId: string | null, idsNoDesenho?: 
       if (!e.sumiu) continue;
       // Voltou ao desenho depois de sumir: é o Ctrl+Z. Uma tentativa só — falhando, o aviso explica.
       excluidos.current.delete(id);
-      blueprintUsoDoAmbienteService
-        .restaurar(organizationId, e.linha)
-        .then((salvo) => setLinhas((atual) => [...atual.filter((l) => l.id !== salvo.id), salvo]))
+      e.apagou
+        .then((apagou) => (apagou ? blueprintUsoDoAmbienteService.restaurar(organizationId, e.linha) : null))
+        .then((salvo) => {
+          if (!salvo) return;
+          setLinhas((atual) => [...atual.filter((l) => l.id !== salvo.id), salvo]);
+          setAviso(null);
+        })
         .catch((err: unknown) => setAviso(`O Ctrl+Z trouxe de volta ambientes do uso "${e.linha.rotulo}", mas não foi possível recriá-lo: ${mensagem(err)}. Escolha o uso desses ambientes de novo.`));
     }
   }, [idsNoDesenho, organizationId, versaoDosExcluidos]);

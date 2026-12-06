@@ -3844,13 +3844,13 @@ export default function BlueprintEditor({ study, branchId, onBack, onTrocarRamo,
    * 07/12/2026: o rótulo do uso de um ambiente nos painéis (climatização, mobiliário, grafo) — pelo catálogo da
    * organização, como na tela Ambientes. `uso` é o que vale para a disciplina; o id do catálogo vem da etiqueta.
    */
+  const etiquetaPorAmbiente = useMemo(() => {
+    const porUid = new Map((editor.model.labels ?? []).map((l) => [l.uid, l]));
+    return new Map(editor.model.spaces.map((s) => [s.id, s.labelUid ? porUid.get(s.labelUid) : undefined]));
+  }, [editor.model.spaces, editor.model.labels]);
   const rotuloDoUsoNoDesenho = useCallback<RotuloDoUsoNoDesenho>(
-    (spaceId, uso) => {
-      const s = editor.model.spaces.find((x) => x.id === spaceId);
-      const etiqueta = s ? etiquetaDoAmbiente(s, editor.model.labels) : undefined;
-      return opcaoDoUsoDoAmbiente(usosDoAmbiente.catalogo, uso, etiqueta)?.rotulo ?? ROTULO_DO_USO_DO_APP(spaceId, uso);
-    },
-    [editor.model.spaces, editor.model.labels, usosDoAmbiente.catalogo],
+    (spaceId, uso) => opcaoDoUsoDoAmbiente(usosDoAmbiente.catalogo, uso, etiquetaPorAmbiente.get(spaceId))?.rotulo ?? ROTULO_DO_USO_DO_APP(spaceId, uso),
+    [etiquetaPorAmbiente, usosDoAmbiente.catalogo],
   );
   /** "PT1", "J2" ao lado de cada vão — a mesma numeração do navegador. */
   const etiquetasDeAbertura = useMemo(() => {

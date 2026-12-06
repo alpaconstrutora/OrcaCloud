@@ -8,16 +8,24 @@
  *
  * O editor deriva as linhas (área útil, unidade pela etiqueta) e monta o corpo da gaveta de detalhes; esta
  * tela só lista, filtra, marca e devolve COMANDOS do kernel — edição em lote é um `onRunBatch` (um Ctrl+Z).
+ *
+ * PLANTA GRANDE (06/12/2026, plano `docs/planos/2026-12-06-ambientes-planta-grande.md`): *"ficou ruim para
+ * classificar o uso de cada ambiente tem que ficar abrindo a tela de ambiente fechar para voltar a planta"*. A
+ * miniatura (420 px, só paredes) deu lugar ao `BlueprintCanvas` de verdade — móveis, louças, zoom e arrasto —
+ * com a ferramenta Ambiente (acende o cômodo sob o cursor; o clique marca a linha). Nenhuma edição de geometria
+ * aqui: os callbacks de desenho são vazios.
  */
 import React, { useEffect, useMemo, useState } from 'react';
 import { Pencil, Shapes } from 'lucide-react';
 import type { BlueprintModel, Command, UsoDoAmbiente } from '../../utils/blueprintKernel';
+import { interiorPoint } from '../../utils/blueprintKernel';
 import { USOS_DO_AMBIENTE } from '../../utils/blueprintKernel';
 import { FICHA_DO_USO } from '../../utils/blueprintPrograma';
 import {
   AREA_PEQUENA_M2,
   comandosDeUnidade,
   comandosDeUso,
+  coresDaTela,
   filtrarAmbientes,
   type FiltroDosAmbientes,
   type LinhaDoAmbiente,
@@ -26,7 +34,7 @@ import { StandardTable, type StandardTableColumn } from '../ui/StandardTable';
 import { FilterPopover } from '../ui/FilterPopover';
 import { usePersistedState } from '../ui/TableUtils';
 import { Sheet, SheetDescription, SheetFooter, SheetHeader, SheetPanel, SheetTitle } from '../ui/sheet';
-import MiniPlanta, { caixaDosModelos } from './MiniPlanta';
+import BlueprintCanvas from './BlueprintCanvas';
 import SeletorDeUso, { ROTULO_A_CLASSIFICAR } from './SeletorDeUso';
 
 export interface PropsDaTelaAmbientes {
@@ -47,13 +55,16 @@ export interface PropsDaTelaAmbientes {
   erro: string | null;
 }
 
+/** Cabem nos 620 px da coluna da lista sem rolagem lateral; o perímetro mora na gaveta de detalhes. */
 const COLUNAS: StandardTableColumn[] = [
-  { key: 'nome', label: 'Nome', width: 220 },
-  { key: 'uso', label: 'Uso', width: 200 },
-  { key: 'unidade', label: 'Unidade', width: 200 },
-  { key: 'area', label: 'Área (m²)', width: 110, align: 'right' },
-  { key: 'perimetro', label: 'Perímetro (m)', width: 130, align: 'right' },
+  { key: 'nome', label: 'Nome', width: 190 },
+  { key: 'uso', label: 'Uso', width: 170 },
+  { key: 'unidade', label: 'Unidade', width: 140 },
+  { key: 'area', label: 'Área (m²)', width: 90, align: 'right' },
 ];
+/** Planta e lista com a mesma altura: o que sobra da janela abaixo do cabeçalho da tela. */
+const ALTURA_DO_CORPO = { height: 'calc(100vh - 240px)', minHeight: 480 } as const;
+const nada = () => {};
 
 const OPCOES_DO_FILTRO: { value: FiltroDosAmbientes; label: string }[] = [
   { value: 'TODOS', label: 'Todos' },
@@ -96,6 +107,16 @@ export default function TelaAmbientes({ model, levelId, linhas, unidades, pavime
   const [loteAberto, setLoteAberto] = useState(false);
   const [erroLocal, setErroLocal] = useState<string | null>(null);
   const [rolarPara, setRolarPara] = useState<string | null>(null);
+  const [sobOMouse, setSobOMouse] = useState<string | null>(null);
+  const [navegacao, setNavegacao] = useState<{ seq: number; acao: 'CENTRALIZAR'; em: { x: number; y: number } } | null>(null);
+
+  /** Leva o cômodo ao meio da planta, sem mudar o zoom. Só quando a marcação vem da LISTA. */
+  const centralizar = (id: string) => {
+    const s = model.spaces.find((x) => x.id === id);
+    if (!s) return;
+    const em = interiorPoint(s.ring, s.holes);
+    setNavegacao((n) => ({ seq: (n?.seq ?? 0) + 1, acao: 'CENTRALIZAR', em }));
+  };
 
   const rotuloDaUnidadeId = useMemo(() => new Map(unidades.map((u) => [u.id, u.rotulo])), [unidades]);
 
@@ -106,6 +127,7 @@ export default function TelaAmbientes({ model, levelId, linhas, unidades, pavime
     setBusca('');
     setFiltro('TODOS');
     setRolarPara(foco.ids[0]);
+    centralizar(foco.ids[0]);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [foco?.seq]);
   useEffect(() => {
@@ -119,7 +141,8 @@ export default function TelaAmbientes({ model, levelId, linhas, unidades, pavime
   const pequenos = useMemo(() => linhas.filter((l) => l.areaM2 < AREA_PEQUENA_M2).length, [linhas]);
   const areaTotal = useMemo(() => linhas.reduce((s, l) => s + l.areaM2, 0), [linhas]);
   const areaMarcada = useMemo(() => linhas.filter((l) => selecionados.has(l.id)).reduce((s, l) => s + l.areaM2, 0), [linhas, selecionados]);
-  const caixa = useMemo(() => caixaDosModelos([model]), [model]);
+  const cores = useMemo(() => coresDaTela(linhas, selecionados, sobOMouse), [linhas, selecionados, sobOMouse]);
+  const rotulosNaPlanta = useMemo(() => linhas.map((l) => ({ spaceId: l.id, linhas: [l.rotulo, rotuloDoUso(l.uso) ?? A_CLASSIFICAR.toLowerCase()] })), [linhas]);
   const detalhe = detalheId ? (linhas.find((l) => l.id === detalheId) ?? null) : null;
 
   /** Toda edição passa por aqui: o erro do kernel aparece acima da tabela, e devolve se aplicou. */
@@ -204,7 +227,22 @@ export default function TelaAmbientes({ model, levelId, linhas, unidades, pavime
       </div>
     );
 
+  /** Marcação pela caixa da lista: um cômodo novo marcado vai para o meio da planta ("todos" não move a vista). */
+  const marcarPelaLista = (novo: Set<string>) => {
+    const acrescidos = [...novo].filter((id) => !selecionados.has(id));
+    setSelecionados(novo);
+    if (acrescidos.length === 1) centralizar(acrescidos[0]);
+  };
+
+  /** A linha sob o mouse acende o cômodo na planta. Delegado: a tabela não tem evento por linha. */
+  const aoPassarNaLista = (e: React.MouseEvent) => {
+    const linha = (e.target as HTMLElement).closest('tr');
+    const id = linha?.querySelector<HTMLElement>('[data-ambiente]')?.dataset.ambiente ?? null;
+    if (id !== sobOMouse) setSobOMouse(id);
+  };
+
   const trocarPavimento = (id: string) => {
+    setSobOMouse(null);
     setSelecionados(new Set());
     setDetalheId(null);
     onTrocarPavimento(id);
@@ -241,10 +279,32 @@ export default function TelaAmbientes({ model, levelId, linhas, unidades, pavime
             </>
           )}
         </p>
+        <p className="text-xs text-gray-600">Clique num cômodo na planta para marcar ou desmarcar a linha dele.</p>
       </div>
 
-      <div className="flex items-start gap-4">
-        <div className="min-w-0 flex-1">
+      <div className="flex items-stretch gap-4">
+        <div data-testid="planta-dos-ambientes" aria-label="Planta do pavimento" className="relative min-w-0 flex-1 overflow-hidden rounded-[10px] border border-gray-200 bg-white" style={ALTURA_DO_CORPO}>
+          <BlueprintCanvas
+            model={model}
+            tool="ambiente"
+            levelId={levelId}
+            selectedIds={[]}
+            onSelecionar={nada}
+            onAddWall={nada}
+            onAddOpening={nada}
+            onDelete={nada}
+            larguraAberturaMm={900}
+            espessuraMm={150}
+            passoGradeMm={null}
+            onClicarAmbiente={alternar}
+            coresDosAmbientes={cores}
+            mostrarRotulosAmbiente
+            rotulosDeAmbiente={rotulosNaPlanta}
+            navegacao={navegacao}
+          />
+        </div>
+
+        <div data-testid="lista-dos-ambientes" className="w-[620px] shrink-0 overflow-y-auto" style={ALTURA_DO_CORPO} onMouseOver={aoPassarNaLista} onMouseLeave={() => setSobOMouse(null)}>
           <StandardTable<LinhaDoAmbiente>
             columns={COLUNAS}
             storageKey="blueprint:tela-ambientes"
@@ -255,7 +315,7 @@ export default function TelaAmbientes({ model, levelId, linhas, unidades, pavime
             searchText={(l) => `${l.rotulo} ${rotuloDoUso(l.uso) ?? ''} ${l.unidadeId ? (rotuloDaUnidadeId.get(l.unidadeId) ?? '') : ''}`}
             searchPlaceholder="Buscar ambiente, uso ou unidade…"
             filters={<FilterPopover<FiltroDosAmbientes> label="Situação" value={filtro} onChange={setFiltro} options={OPCOES_DO_FILTRO} allValue="TODOS" />}
-            selection={{ selected: selecionados, onChange: setSelecionados, label: (l) => `Selecionar ${l.rotulo}` }}
+            selection={{ selected: selecionados, onChange: marcarPelaLista, label: (l) => `Selecionar ${l.rotulo}` }}
             onRowClick={(l) => setDetalheId(l.id)}
             rowLabel={(l) => `Ver detalhes de ${l.rotulo}`}
             rowClassName={(l) => (selecionados.has(l.id) ? 'bg-blue-50' : '')}
@@ -276,15 +336,13 @@ export default function TelaAmbientes({ model, levelId, linhas, unidades, pavime
             sortValue={(key, l) =>
               key === 'area'
                 ? l.areaM2
-                : key === 'perimetro'
-                  ? l.perimetroM
-                  : key === 'uso'
-                    ? (rotuloDoUso(l.uso) ?? '')
-                    : key === 'unidade'
-                      ? l.unidadeId
-                        ? (rotuloDaUnidadeId.get(l.unidadeId) ?? '')
-                        : ''
-                      : l.rotulo
+                : key === 'uso'
+                  ? (rotuloDoUso(l.uso) ?? '')
+                  : key === 'unidade'
+                    ? l.unidadeId
+                      ? (rotuloDaUnidadeId.get(l.unidadeId) ?? '')
+                      : ''
+                    : l.rotulo
             }
             renderCell={(key, l) => {
               switch (key) {
@@ -296,8 +354,6 @@ export default function TelaAmbientes({ model, levelId, linhas, unidades, pavime
                   return seletorDeUnidade(l);
                 case 'area':
                   return <span className={`text-sm font-normal ${l.areaM2 < AREA_PEQUENA_M2 ? 'text-amber-800' : 'text-gray-700'}`}>{m2(l.areaM2)}</span>;
-                case 'perimetro':
-                  return <span className="text-sm font-normal text-gray-700">{m2(l.perimetroM)}</span>;
                 default:
                   return null;
               }
@@ -309,13 +365,6 @@ export default function TelaAmbientes({ model, levelId, linhas, unidades, pavime
             }}
           />
         </div>
-
-        {caixa && (
-          <aside className="sticky top-4 w-[420px] shrink-0 space-y-1.5" aria-label="Planta do pavimento">
-            <MiniPlanta model={model} levelId={levelId} caixa={caixa} altura={420} selecionados={selecionados} onClicarAmbiente={alternar} />
-            <p className="text-xs text-gray-600">Clique num cômodo para marcar ou desmarcar a linha dele.</p>
-          </aside>
-        )}
       </div>
 
       {selecionados.size > 0 && !loteAberto && (
@@ -380,7 +429,7 @@ export default function TelaAmbientes({ model, levelId, linhas, unidades, pavime
             <SheetHeader onClose={() => setDetalheId(null)}>
               <SheetTitle>{detalhe.rotulo}</SheetTitle>
               <SheetDescription>
-                {m2(detalhe.areaM2)} m² úteis · {rotuloDoUso(detalhe.uso) ?? A_CLASSIFICAR} · {detalhe.unidadeId ? `unidade ${rotuloDaUnidadeId.get(detalhe.unidadeId) ?? ''}` : SEM_UNIDADE.toLowerCase()}
+                {m2(detalhe.areaM2)} m² úteis · perímetro {m2(detalhe.perimetroM)} m · {rotuloDoUso(detalhe.uso) ?? A_CLASSIFICAR} · {detalhe.unidadeId ? `unidade ${rotuloDaUnidadeId.get(detalhe.unidadeId) ?? ''}` : SEM_UNIDADE.toLowerCase()}
               </SheetDescription>
             </SheetHeader>
             <SheetPanel className="p-6 space-y-4">{detalhes(detalhe)}</SheetPanel>

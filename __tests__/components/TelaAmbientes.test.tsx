@@ -5,13 +5,32 @@
  * inteira"* → *"inclua o duplo clique para abrir a tela de ambientes com ele selecionado"*.
  */
 import React from 'react';
-import { fireEvent, render, screen } from '@testing-library/react';
+import { act, fireEvent, render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { ConfirmProvider } from '../../components/ui/confirm';
 import TelaAmbientes, { type PropsDaTelaAmbientes } from '../../components/blueprint/TelaAmbientes';
 import { applyBatch, applyCommand, emptyModel, point, type BlueprintModel, type Command } from '../../utils/blueprintKernel';
-import type { LinhaDoAmbiente } from '../../utils/blueprintAmbientesEmLote';
+import { COR_MARCADO, COR_SOB_O_MOUSE, type LinhaDoAmbiente } from '../../utils/blueprintAmbientesEmLote';
+
+/**
+ * A planta da tela é o `BlueprintCanvas` (canvas 2D, sem pixels no jsdom): aqui ele é trocado por um falso que
+ * guarda as props — cores, navegação e o clique no cômodo. O clique no canvas DE VERDADE está no teste do editor.
+ */
+type PropsDoCanvas = {
+  tool: string;
+  levelId: string | null;
+  coresDosAmbientes?: Map<string, string>;
+  navegacao?: { seq: number; acao: string; em?: { x: number; y: number } } | null;
+  onClicarAmbiente?: (id: string) => void;
+};
+const canvas = vi.hoisted(() => ({ props: null as null | PropsDoCanvas }));
+vi.mock('../../components/blueprint/BlueprintCanvas', () => ({
+  default: (p: PropsDoCanvas) => {
+    canvas.props = p;
+    return null;
+  },
+}));
 
 function cena(): { m: BlueprintModel; sala: string; coz: string } {
   let m = applyCommand(emptyModel(), { type: 'AddLevel', name: 'Tipo', elevationMm: 0, defaultHeightMm: 2800 }).model;
@@ -209,16 +228,48 @@ describe('TelaAmbientes', () => {
     montar({ foco: { seq: 1, ids: [coz] } });
     expect(screen.getByLabelText('Selecionar Cozinha')).toBeChecked();
     expect(Element.prototype.scrollIntoView).toHaveBeenCalled();
+    expect(canvas.props?.navegacao?.acao).toBe('CENTRALIZAR');
   });
 
-  it('clicar no cômodo da miniatura marca e desmarca a linha', () => {
+  it('planta grande: o canvas mostra o pavimento com a ferramenta Ambiente; clicar no cômodo marca e desmarca a linha', () => {
+    const { props, sala } = montar();
+    expect(canvas.props?.tool).toBe('ambiente');
+    expect(canvas.props?.levelId).toBe(props.levelId);
+    act(() => canvas.props!.onClicarAmbiente!(sala));
+    expect(screen.getByLabelText('Selecionar Sala')).toBeChecked();
+    expect(canvas.props?.coresDosAmbientes?.get(sala)).toBe(COR_MARCADO);
+    const seq = canvas.props?.navegacao?.seq ?? 0;
+    act(() => canvas.props!.onClicarAmbiente!(sala));
+    expect(screen.getByLabelText('Selecionar Sala')).not.toBeChecked();
+    // Quem clicou na planta já está olhando para o cômodo: a vista não se mexe.
+    expect(canvas.props?.navegacao?.seq ?? 0).toBe(seq);
+  });
+
+  it('passar o mouse na linha acende o cômodo na planta; sair da lista apaga', () => {
+    const { coz } = montar();
+    fireEvent.mouseOver(screen.getByRole('button', { name: 'Renomear Cozinha' }));
+    expect(canvas.props?.coresDosAmbientes?.get(coz)).toBe(COR_SOB_O_MOUSE);
+    fireEvent.mouseLeave(screen.getByTestId('lista-dos-ambientes'));
+    expect(canvas.props?.coresDosAmbientes?.get(coz)).not.toBe(COR_SOB_O_MOUSE);
+  });
+
+  it('marcar pela caixa da lista centraliza o cômodo na planta', async () => {
+    const user = userEvent.setup();
     montar();
-    const caixa = screen.getByLabelText('Selecionar Sala') as HTMLInputElement;
-    expect(caixa.checked).toBe(false);
-    fireEvent.click(screen.getByRole('button', { name: 'Ambiente Sala' }));
-    expect((screen.getByLabelText('Selecionar Sala') as HTMLInputElement).checked).toBe(true);
-    fireEvent.click(screen.getByRole('button', { name: 'Ambiente Sala' }));
-    expect((screen.getByLabelText('Selecionar Sala') as HTMLInputElement).checked).toBe(false);
+    await user.click(screen.getByLabelText('Selecionar Cozinha'));
+    const nav = canvas.props?.navegacao;
+    expect(nav?.acao).toBe('CENTRALIZAR');
+    // A Cozinha é a sala da direita (x de 4000 a 8000 mm).
+    expect(nav?.em?.x).toBeGreaterThan(4000);
+    expect(nav?.em?.x).toBeLessThan(8000);
+  });
+
+  it('a gaveta de detalhes mostra o perímetro (saiu da tabela)', async () => {
+    const user = userEvent.setup();
+    montar();
+    expect(screen.queryByRole('columnheader', { name: /Perímetro/ })).not.toBeInTheDocument();
+    await user.click(screen.getByRole('row', { name: /Ver detalhes de Cozinha/ }));
+    expect(screen.getByRole('dialog', { name: 'Cozinha' })).toHaveTextContent('perímetro 13,60 m');
   });
 
   it('clicar na linha abre a gaveta de detalhes', async () => {

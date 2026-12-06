@@ -52,3 +52,37 @@ export function comandosDeUnidade(linhas: readonly LinhaDoAmbiente[], ids: Reado
     .filter((l) => ids.has(l.id) && (l.unidadeId ?? null) !== unidadeId)
     .map((l): Command => ({ type: 'SetUnidadeDoAmbiente', spaceId: l.id, unidadeId, nome: l.rotulo }));
 }
+
+// ── Cores da planta na tela Ambientes (06/12/2026) ─────────────────────────────────────────────────────
+// *"ficou ruim para classificar o uso … tem que ficar abrindo a tela de ambiente fechar para voltar a planta"*:
+// a tela ganhou a planta grande, e as cores mostram o progresso — branco = falta classificar.
+
+/** Uma cor clara por uso (os botões de uso usam a mesma — servem de legenda). FONTE ÚNICA. */
+export const COR_DO_USO: Record<UsoDoAmbiente, string> = {
+  SALA: '#fed7aa',
+  VARANDA: '#fecdd3',
+  ESCRITORIO: '#fbcfe8',
+  DORMITORIO: '#ddd6fe',
+  SUITE: '#e9d5ff',
+  BANHEIRO: '#a5f3fc',
+  LAVABO: '#99f6e4',
+  COZINHA: '#bbf7d0',
+  AREA_DE_SERVICO: '#d9f99d',
+  CIRCULACAO: '#e2e8f0',
+  GARAGEM: '#d6d3d1',
+  DEPOSITO: '#e7e5e4',
+  OUTRO: '#cbd5e1',
+};
+export const COR_MARCADO = '#93c5fd';
+export const COR_SOB_O_MOUSE = '#fcd34d';
+export const COR_A_CLASSIFICAR = '#ffffff';
+
+/** A cor de cada cômodo na planta da tela: sob o mouse > marcado > cor do uso > branco (a classificar). */
+export function coresDaTela(linhas: readonly LinhaDoAmbiente[], marcados: ReadonlySet<string>, sobOMouse: string | null): Map<string, string> {
+  return new Map(
+    linhas.map((l) => [
+      l.id,
+      l.id === sobOMouse ? COR_SOB_O_MOUSE : marcados.has(l.id) ? COR_MARCADO : l.uso ? COR_DO_USO[l.uso] : COR_A_CLASSIFICAR,
+    ]),
+  );
+}

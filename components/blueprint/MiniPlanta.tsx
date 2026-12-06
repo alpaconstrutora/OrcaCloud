@@ -55,9 +55,13 @@ interface Props {
   ocultos?: ReadonlySet<string>;
   /** id → fase, para colorir: existente cinza, a demolir vermelho tracejado. Ausente = tudo novo. */
   fases?: ReadonlyMap<string, 'EXISTENTE' | 'DEMOLIR' | 'NOVO'>;
+  /** TELA AMBIENTES (05/12/2026): ids de ESPAÇO marcados na tabela — azul. */
+  selecionados?: ReadonlySet<string>;
+  /** Com ela, cada cômodo vira botão: o clique marca/desmarca a linha dele na tabela. */
+  onClicarAmbiente?: (spaceId: string) => void;
 }
 
-export default function MiniPlanta({ model, levelId, caixa, destaque, titulo, altura = 320, ocultos, fases }: Props) {
+export default function MiniPlanta({ model, levelId, caixa, destaque, titulo, altura = 320, ocultos, fases, selecionados, onClicarAmbiente }: Props) {
   const w = caixa.maxX - caixa.minX;
   const h = caixa.maxY - caixa.minY;
   const Y = (y: number) => caixa.maxY - y; // inverte
@@ -80,9 +84,23 @@ export default function MiniPlanta({ model, levelId, caixa, destaque, titulo, al
       <svg viewBox={`${caixa.minX} 0 ${w} ${h}`} width="100%" height={altura} role="img" aria-label={titulo ?? 'Planta'}>
         {espacos.map((s) => (
           <g key={s.id}>
-            <polygon points={s.ring.map((p) => `${p.x},${Y(p.y)}`).join(' ')} fill={destaque?.has(s.labelUid ?? '') ? '#fed7aa' : '#f1f5f9'} stroke="none" />
+            <polygon
+              points={s.ring.map((p) => `${p.x},${Y(p.y)}`).join(' ')}
+              fill={selecionados?.has(s.id) ? '#bfdbfe' : destaque?.has(s.labelUid ?? '') ? '#fed7aa' : '#f1f5f9'}
+              stroke={selecionados?.has(s.id) ? '#2563eb' : 'none'}
+              strokeWidth={selecionados?.has(s.id) ? traco * 2 : undefined}
+              {...(onClicarAmbiente
+                ? {
+                    role: 'button',
+                    'aria-label': `Ambiente ${s.name ?? 'sem nome'}`,
+                    'aria-pressed': !!selecionados?.has(s.id),
+                    className: 'cursor-pointer hover:opacity-80',
+                    onClick: () => onClicarAmbiente(s.id),
+                  }
+                : {})}
+            />
             {s.name && (
-              <text x={s.ring.reduce((a, p) => a + p.x, 0) / s.ring.length} y={Y(s.ring.reduce((a, p) => a + p.y, 0) / s.ring.length)} fontSize={fonte} textAnchor="middle" fill="#334155">
+              <text x={s.ring.reduce((a, p) => a + p.x, 0) / s.ring.length} y={Y(s.ring.reduce((a, p) => a + p.y, 0) / s.ring.length)} fontSize={fonte} textAnchor="middle" fill="#334155" pointerEvents="none">
                 {s.name}
               </text>
             )}

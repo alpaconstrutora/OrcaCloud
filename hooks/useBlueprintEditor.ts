@@ -202,6 +202,9 @@ export type BlueprintTool =
 
 export type SaveState = 'limpo' | 'pendente' | 'salvando' | 'salvo' | 'erro';
 
+/** Resultado de `tentarLote`: aplicou (com os ids criados) ou foi recusado (com a mensagem). */
+export type ResultadoDoLote = { ok: true; criados: string[] } | { ok: false; erro: string };
+
 export interface UseBlueprintEditor {
   model: BlueprintModel;
   loading: boolean;
@@ -228,6 +231,11 @@ export interface UseBlueprintEditor {
   run: (command: Command) => string[];
   /** Vários comandos, UM passo de histórico. Devolve os ids criados no lote. */
   runBatch: (commands: Command[]) => string[];
+  /**
+   * O mesmo lote do `runBatch`, dizendo SE aplicou. `runBatch` devolve `[]` tanto na recusa quanto no
+   * sucesso de um lote que não cria nada (atribuir unidade, mudar uso) — quem precisa distinguir usa este.
+   */
+  tentarLote: (commands: Command[]) => ResultadoDoLote;
   /**
    * PA5 do prédio automático: o lote JÁ APLICADO no Web Worker sobre o desenho de agora (`hashDaBase`) entra como UM
    * passo, sem reaplicar — as mesmas recusas, o autosave e a colaboração do `runBatch`. Base diferente: recusa.
@@ -435,14 +443,14 @@ export function useBlueprintEditor(branchId: string | null, ganchos?: GanchosDeC
   // ainda é o modelo ANTERIOR. Foi assim que "fechar vão com porta" ficou sem
   // porta — a parede era criada, a leitura seguinte devolvia `undefined` e o
   // comando da abertura simplesmente não acontecia, sem erro nenhum na tela.
-  const aplicar = useCallback(
-    (comandos: Command[], executar: () => { model: BlueprintModel; diff: { created: string[] }; hash: string }): string[] => {
+  const tentar = useCallback(
+    (comandos: Command[], executar: () => { model: BlueprintModel; diff: { created: string[] }; hash: string }): ResultadoDoLote => {
       // MULTIUSUÁRIO: trava de outra pessoa ou somente leitura recusam ANTES do kernel.
       const recusa = ganchosRef.current?.antesDeAplicar?.(comandos) ?? null;
       if (recusa) {
         setLastError(recusa);
         force((n) => n + 1);
-        return [];
+        return { ok: false, erro: recusa };
       }
       try {
         const resultado = executar();
@@ -451,18 +459,24 @@ export function useBlueprintEditor(branchId: string | null, ganchos?: GanchosDeC
         agendarAutosave(resultado.model);
         force((n) => n + 1);
         ganchosRef.current?.depoisDeAplicar?.(comandos, resultado.hash);
-        return resultado.diff.created;
+        return { ok: true, criados: resultado.diff.created };
       } catch (e) {
         // KernelError é recusa esperada (parede degenerada, abertura fora da
         // parede). Vira mensagem, não quebra a tela.
-        setLastError(
-          e instanceof KernelError ? e.message : e instanceof Error ? e.message : String(e),
-        );
+        const erro = e instanceof KernelError ? e.message : e instanceof Error ? e.message : String(e);
+        setLastError(erro);
         force((n) => n + 1);
-        return [];
+        return { ok: false, erro };
       }
     },
     [agendarAutosave],
+  );
+  const aplicar = useCallback(
+    (comandos: Command[], executar: () => { model: BlueprintModel; diff: { created: string[] }; hash: string }): string[] => {
+      const r = tentar(comandos, executar);
+      return r.ok ? r.criados : [];
+    },
+    [tentar],
   );
 
   const run = useCallback(
@@ -474,6 +488,12 @@ export function useBlueprintEditor(branchId: string | null, ganchos?: GanchosDeC
     (commands: Command[]) =>
       commands.length === 0 ? [] : aplicar(commands, () => historyRef.current.applyMany(commands)),
     [aplicar],
+  );
+
+  const tentarLote = useCallback(
+    (commands: Command[]): ResultadoDoLote =>
+      commands.length === 0 ? { ok: true, criados: [] } : tentar(commands, () => historyRef.current.applyMany(commands)),
+    [tentar],
   );
 
   const runBatchPrevisto = useCallback(
@@ -568,6 +588,7 @@ export function useBlueprintEditor(branchId: string | null, ganchos?: GanchosDeC
     setSelectedId,
     run,
     runBatch,
+    tentarLote,
     runBatchPrevisto,
     undo,
     redo,

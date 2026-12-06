@@ -1548,6 +1548,12 @@ interface Props {
   onMedicaoPronta?: (tipo: TipoMedida, pontos: Point[]) => void;
   /** F2: a ferramenta "Ambiente" clicou num ambiente fechado — o editor abre o nome dele. */
   onClicarAmbiente?: (spaceId: string) => void;
+  /**
+   * DUPLO CLIQUE NO CÔMODO (06/12/2026, *"inclua o duplo clique para abrir a tela de ambientes com ele
+   * selecionado"*): com Selecionar, o duplo clique no miolo de um ambiente — sem peça por cima — abre a
+   * tela Ambientes com ele marcado.
+   */
+  onAbrirAmbiente?: (spaceId: string) => void;
   /** Id da medição escolhida na LISTA lateral, para destacar junto com a seleção. */
   medicaoSelecionada?: string | null;
   /** Move a ponta de uma parede. Sem isto, a alça é desenhada e não faz nada. */
@@ -1808,6 +1814,7 @@ export default function BlueprintCanvas({
   medicoes = [],
   onMedicaoPronta,
   onClicarAmbiente,
+  onAbrirAmbiente,
   medicaoSelecionada = null,
   enquadrarPrancha = null,
   navegacao = null,
@@ -11905,6 +11912,35 @@ export default function BlueprintCanvas({
       const peca = estruturaSob(paraMundo(px, py));
       if (peca && idsDoGrupo(model, peca.id)) {
         onSelecionarPeca(peca.id);
+        return;
+      }
+    }
+    // CÔMODO → TELA AMBIENTES. Só no miolo: parede, abertura e as peças pequenas que se clicam por
+    // intenção (ponto, quadro, móvel, vaga, escada, núcleo, anotação, guarda-corpo, trecho, câmera,
+    // pilar/viga, muro, rodapé) continuam com o duplo clique de sempre. Laje, bloco, sub-região, água, medição, corte e eixo NÃO
+    // bloqueiam: são fundo ou atravessam a planta inteira — com eles na frente, o cômodo nunca abriria.
+    if (tool === 'selecionar' && onAbrirAmbiente) {
+      const { px, py } = posicao(e);
+      const mundo = paraMundo(px, py);
+      const s = ambienteNoPonto(ambientesDoNivel, mundo as Point);
+      const parede = s ? paredeSob(mundo) : null;
+      const temPecaPorCima =
+        !!parede ||
+        !!terminalSob(mundo) ||
+        !!quadroSob(mundo) ||
+        !!componenteSob(mundo) ||
+        !!vagaSob(mundo) ||
+        !!escadaSob(mundo) ||
+        !!nucleoSob(mundo) ||
+        !!anotacaoSob(mundo) ||
+        !!guardaCorpoSob(mundo) ||
+        !!trechoSob(mundo) ||
+        !!cameraSob(mundo) ||
+        (estruturaSob(mundo)?.kind ?? 'LAJE') !== 'LAJE' ||
+        !!muroSob(mundo) ||
+        !!rodapeSob(mundo);
+      if (s && !temPecaPorCima) {
+        onAbrirAmbiente(s.id);
         return;
       }
     }

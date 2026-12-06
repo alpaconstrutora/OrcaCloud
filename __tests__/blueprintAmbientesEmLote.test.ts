@@ -1,0 +1,98 @@
+/**
+ * TELA AMBIENTES (05/12/2026, plano `2026-12-05-tela-de-ambientes.md`): o lote e o filtro da tabela.
+ * O lote tem de funcionar com ambiente SEM etiqueta (nome derivado "Ambiente N") e com vários
+ * ambientes no mesmo `applyBatch` — os ids dos ambientes não podem se perder no meio do lote.
+ */
+import { describe, expect, it } from 'vitest';
+import { applyBatch, applyCommand, emptyModel, point, type BlueprintModel, type Command } from '../utils/blueprintKernel';
+import { unidadePorEtiqueta } from '../utils/blueprintUnidades';
+import {
+  AREA_PEQUENA_M2,
+  comandosDeUnidade,
+  comandosDeUso,
+  filtrarAmbientes,
+  type LinhaDoAmbiente,
+} from '../utils/blueprintAmbientesEmLote';
+
+/** Duas salas 4 × 3 m lado a lado, sem etiqueta, e a unidade 101. */
+function cena(): { m: BlueprintModel; a: string; b: string; u101: string } {
+  let m = applyCommand(emptyModel(), { type: 'AddLevel', name: 'Tipo', elevationMm: 0, defaultHeightMm: 2800 }).model;
+  const t = m.levels[0].id;
+  const w = (ax: number, ay: number, bx: number, by: number): Command => ({ type: 'AddWall', levelId: t, a: point(ax, ay), b: point(bx, by), thicknessMm: 150, heightMm: 2800 });
+  m = applyBatch(m, [w(0, 0, 8000, 0), w(8000, 0, 8000, 3000), w(8000, 3000, 0, 3000), w(0, 3000, 0, 0), w(4000, 0, 4000, 3000)]).model;
+  const [a, b] = [...m.spaces].sort((p, q) => Math.min(...p.ring.map((r) => r.x)) - Math.min(...q.ring.map((r) => r.x))).map((s) => s.id);
+  m = applyCommand(m, { type: 'AddUnidade', numero: '101' }).model;
+  return { m, a, b, u101: m.unidades[0].id };
+}
+
+const linha = (over: Partial<LinhaDoAmbiente> & { id: string }): LinhaDoAmbiente => ({
+  nome: '',
+  rotulo: over.id,
+  etiquetaId: null,
+  unidadeId: null,
+  uso: null,
+  tipoDeAmbiente: null,
+  areaM2: 10,
+  perimetroM: 12,
+  ...over,
+});
+
+describe('Ambientes em lote', () => {
+  it('comandosDeUnidade: as duas salas sem etiqueta entram na 101 no MESMO lote', () => {
+    const { m, a, b, u101 } = cena();
+    const linhas = [linha({ id: a, rotulo: 'Ambiente 1' }), linha({ id: b, rotulo: 'Ambiente 2' })];
+    const cmds = comandosDeUnidade(linhas, new Set([a, b]), u101);
+    expect(cmds).toEqual([
+      { type: 'SetUnidadeDoAmbiente', spaceId: a, unidadeId: u101, nome: 'Ambiente 1' },
+      { type: 'SetUnidadeDoAmbiente', spaceId: b, unidadeId: u101, nome: 'Ambiente 2' },
+    ]);
+    const depois = applyBatch(m, cmds).model;
+    const dono = unidadePorEtiqueta(depois);
+    const daUnidade = depois.spaces.filter((s) => s.labelUid && dono.get(s.labelUid)?.id === u101);
+    expect(daUnidade.map((s) => s.id).sort()).toEqual([a, b].sort());
+  });
+
+  it('comandosDeUnidade: null tira da unidade e ignora id fora da lista', () => {
+    const { a } = cena();
+    expect(comandosDeUnidade([linha({ id: a, rotulo: 'Sala', unidadeId: 'u1' })], new Set([a, 'outro']), null)).toEqual([
+      { type: 'SetUnidadeDoAmbiente', spaceId: a, unidadeId: null, nome: 'Sala' },
+    ]);
+  });
+
+  it('comandosDeUso: sem etiqueta cria pelo NameSpace com o rótulo; com etiqueta muda a etiqueta', () => {
+    const { m, a, b } = cena();
+    const linhas = [linha({ id: a, rotulo: 'Ambiente 1' }), linha({ id: b, rotulo: 'Sala', etiquetaId: 'lbl_9' })];
+    const cmds = comandosDeUso(linhas, new Set([a, b]), 'COZINHA');
+    expect(cmds).toEqual([
+      { type: 'NameSpace', spaceId: a, name: 'Ambiente 1', uso: 'COZINHA' },
+      { type: 'SetSpaceLabelProps', labelId: 'lbl_9', uso: 'COZINHA' },
+    ]);
+    // O de sem etiqueta aplica de verdade no kernel.
+    const depois = applyBatch(m, [cmds[0]]).model;
+    expect(depois.labels.find((l) => l.name === 'Ambiente 1')?.uso).toBe('COZINHA');
+  });
+
+  it('quem já está no alvo fica de fora: não cria etiqueta "Ambiente N" à toa', () => {
+    const linhas = [
+      linha({ id: 'a', rotulo: 'Ambiente 1', unidadeId: null, uso: null }),
+      linha({ id: 'b', rotulo: 'Sala', etiquetaId: 'lbl_b', unidadeId: 'u1', uso: 'SALA' }),
+    ];
+    const ids = new Set(['a', 'b']);
+    expect(comandosDeUnidade(linhas, ids, null)).toEqual([{ type: 'SetUnidadeDoAmbiente', spaceId: 'b', unidadeId: null, nome: 'Sala' }]);
+    expect(comandosDeUnidade(linhas, ids, 'u1')).toEqual([{ type: 'SetUnidadeDoAmbiente', spaceId: 'a', unidadeId: 'u1', nome: 'Ambiente 1' }]);
+    expect(comandosDeUso(linhas, ids, null)).toEqual([{ type: 'SetSpaceLabelProps', labelId: 'lbl_b', uso: null }]);
+    expect(comandosDeUso(linhas, ids, 'SALA')).toEqual([{ type: 'NameSpace', spaceId: 'a', name: 'Ambiente 1', uso: 'SALA' }]);
+  });
+
+  it('filtrarAmbientes: sem unidade, sem uso e pequenos (< 1 m²)', () => {
+    const linhas = [
+      linha({ id: 'a', unidadeId: 'u1', uso: 'SALA', areaM2: 12 }),
+      linha({ id: 'b', unidadeId: null, uso: 'SALA', areaM2: 0.99 }),
+      linha({ id: 'c', unidadeId: 'u1', uso: null, areaM2: AREA_PEQUENA_M2 }),
+    ];
+    expect(filtrarAmbientes(linhas, 'TODOS').map((l) => l.id)).toEqual(['a', 'b', 'c']);
+    expect(filtrarAmbientes(linhas, 'SEM_UNIDADE').map((l) => l.id)).toEqual(['b']);
+    expect(filtrarAmbientes(linhas, 'SEM_USO').map((l) => l.id)).toEqual(['c']);
+    expect(filtrarAmbientes(linhas, 'PEQUENOS').map((l) => l.id)).toEqual(['b']);
+  });
+});

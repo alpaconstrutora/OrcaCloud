@@ -26,6 +26,7 @@ import GerenciarUsosDoAmbiente from './GerenciarUsosDoAmbiente';
 import {
   AREA_PEQUENA_M2,
   comandosDeUnidade,
+  comandosParaExcluirUso,
   comandosDeUso,
   COR_A_CLASSIFICAR,
   coresDaTela,
@@ -215,7 +216,8 @@ export default function TelaAmbientes({
 
   // A tabela recebe as linhas JÁ na ordem em que o "próximo a classificar" anda (sem coluna de ordenação, o
   // StandardTable mantém a ordem recebida e os grupos pela 1ª aparição) — o próximo é o de baixo na tela.
-  const linhasDaTabela = useMemo(() => ordemParaClassificar(filtrarAmbientes(linhas, filtro), rotuloDaUnidadeId), [linhas, filtro, rotuloDaUnidadeId]);
+  // eslint-disable-next-line react-hooks/exhaustive-deps -- `classificado` muda só com o catálogo
+  const linhasDaTabela = useMemo(() => ordemParaClassificar(filtrarAmbientes(linhas, filtro, classificado), rotuloDaUnidadeId), [linhas, filtro, rotuloDaUnidadeId, catalogo]);
   const textoDeBusca = (l: LinhaDoAmbiente) => `${l.rotulo} ${rotuloDoUso(l) ?? ''} ${l.unidadeId ? (rotuloDaUnidadeId.get(l.unidadeId) ?? '') : ''}`;
   /** O que está à vista: filtro e busca valem — a busca com a MESMA regra do StandardTable (minúsculas, contém). */
   const ordem = useMemo(() => {
@@ -383,18 +385,17 @@ export default function TelaAmbientes({
    */
   const excluirUso = async (o: OpcaoDeUso) => {
     if (!o.linhaId) return;
-    const etiquetas = model.labels.filter((lbl) => lbl.usoDoCatalogo === o.linhaId);
-    const n = etiquetas.length;
+    const { comandos, ambientes: n } = comandosParaExcluirUso(model, o.linhaId);
     const ok = await confirmar({
       title: `Excluir o uso "${o.rotulo}"`,
       message:
-        (n > 0 ? `${n === 1 ? '1 ambiente deste estudo volta' : `${n} ambientes deste estudo voltam`} a "a classificar". ` : '') +
-        'O uso some de todos os estudos da organização; onde ainda estiver em uso, o ambiente pede para escolher outro.',
+        (n > 0 ? `${n === 1 ? '1 ambiente deste ramo volta' : `${n} ambientes deste ramo voltam`} a "a classificar". ` : '') +
+        'O uso some de todos os estudos da organização; nos outros ramos e estudos, o ambiente que o usa mostra "uso excluído" e pede para escolher outro.',
       confirmLabel: 'Excluir',
       variant: 'danger',
     });
     if (!ok) return;
-    if (n > 0 && !aplicar(() => onRunBatch(etiquetas.map((lbl): Command => ({ type: 'SetSpaceLabelProps', labelId: lbl.id, uso: null }))))) return;
+    if (comandos.length > 0 && !aplicar(() => onRunBatch(comandos))) return;
     try {
       await usos.excluir(o.linhaId);
       setErroLocal(null);
@@ -417,6 +418,11 @@ export default function TelaAmbientes({
       {(erroLocal ?? erro) && (
         <p role="alert" className="rounded-[10px] border border-red-200 bg-red-50 px-4 py-2.5 text-sm text-red-800">
           {erroLocal ?? erro}
+        </p>
+      )}
+      {usos.erro && (
+        <p role="alert" className="rounded-[10px] border border-amber-200 bg-amber-50 px-4 py-2.5 text-sm text-amber-900">
+          {usos.erro}
         </p>
       )}
       {aviso && (

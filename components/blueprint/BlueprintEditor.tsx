@@ -914,7 +914,6 @@ import {
 import { ehEvaporadoraDeParede, encostoNaParede } from '../../utils/blueprintEncostoNaParede';
 import { comandosAoMoverClimatizacao, moveuClimatizacao } from '../../utils/blueprintMoverClimatizacao';
 import { luminariasDoAmbienteW, premissasDoAmbiente, rotuloDoUso } from '../../utils/blueprintClimatizacaoAmbientes';
-import { FICHA_DO_USO } from '../../utils/blueprintPrograma';
 import { situacaoClimatizacao, situacaoEletrica, situacaoHidraulica, type DisciplinaDoAmbiente, type SituacaoDaDisciplina } from '../../utils/blueprintSituacaoDoAmbiente';
 import { marcasDaClimatizacao } from '../../utils/blueprintMarcasClimatizacao';
 import {

@@ -38,6 +38,15 @@ describe('useUsosDoAmbiente', () => {
     await waitFor(() => expect(result.current.carregando).toBe(false));
     expect(result.current.catalogo.opcoes).toHaveLength(13);
     expect(result.current.erro).toMatch(/relation does not exist/);
+    // Sem o catálogo lido, o ambiente com uso criado segue a base — não vira "uso excluído" (revisão de 06/12/2026).
+    expect(result.current.catalogo.resolver('ESCRITORIO', 'u1')).toMatchObject({ excluido: false, opcao: { chave: 'ESCRITORIO' } });
+  });
+
+  it('enquanto carrega, também não acusa "uso excluído"', () => {
+    servico.listar.mockReturnValue(new Promise(() => undefined));
+    const { result } = renderHook(() => useUsosDoAmbiente('org_1'));
+    expect(result.current.carregando).toBe(true);
+    expect(result.current.catalogo.resolver('ESCRITORIO', 'u1').excluido).toBe(false);
   });
 
   it('salvar põe a linha no catálogo; excluir tira', async () => {

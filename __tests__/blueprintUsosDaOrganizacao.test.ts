@@ -59,3 +59,14 @@ describe('catalogoDeUsos', () => {
     expect(c.resolver(null, null)).toEqual({ excluido: false, opcao: null });
   });
 });
+
+describe('catálogo incompleto (carregando ou leitura com erro) — revisão de 06/12/2026', () => {
+  it('id desconhecido cai no uso de BASE, sem acusar "uso excluído"', () => {
+    const r = catalogoDeUsos([], { completo: false }).resolver('ESCRITORIO', 'X1');
+    expect(r.excluido).toBe(false);
+    expect(r.opcao?.chave).toBe('ESCRITORIO');
+  });
+  it('com o catálogo completo, o id desconhecido é excluído', () => {
+    expect(catalogoDeUsos([]).resolver('ESCRITORIO', 'X1')).toEqual({ opcao: null, excluido: true });
+  });
+});

@@ -576,7 +576,7 @@ describe('TelaAmbientes · usos da organização (06/12/2026)', () => {
     const { props } = montar({ usos, model: comHome });
     await user.click(screen.getByRole('button', { name: 'Gerenciar usos' }));
     await user.click(screen.getByRole('button', { name: 'Excluir Home office' }));
-    expect(screen.getByText(/1 ambiente deste estudo volta a "a classificar"/)).toBeInTheDocument();
+    expect(screen.getByText(/1 ambiente deste ramo volta a "a classificar"/)).toBeInTheDocument();
     await user.click(screen.getByRole('button', { name: 'Excluir' }));
     expect(props.onRunBatch).toHaveBeenCalledWith([{ type: 'SetSpaceLabelProps', labelId: lbl.id, uso: null }]);
     expect(usos.excluir).toHaveBeenCalledWith('u1');
@@ -600,5 +600,17 @@ describe('TelaAmbientes · usos da organização (06/12/2026)', () => {
     await user.click(screen.getByRole('button', { name: 'Excluir' }));
     expect(usos.excluir).not.toHaveBeenCalled();
     expect(within(screen.getByRole('dialog', { name: /Usos de ambiente/ })).getByRole('alert')).toHaveTextContent('Ambiente travado por outro usuário');
+  });
+});
+
+describe('TelaAmbientes · catálogo não lido (revisão de 06/12/2026)', () => {
+  it('o erro de leitura aparece na tela, e criar uso fica travado dizendo por quê', async () => {
+    const user = userEvent.setup();
+    montar({ usos: { ...usosFalsos(), erro: 'Não foi possível ler os usos da organização — valem os usos padrão. (x)' } });
+    expect(screen.getAllByRole('alert').some((a) => /Não foi possível ler os usos/.test(a.textContent ?? ''))).toBe(true);
+    await user.click(screen.getByRole('button', { name: /Gerenciar usos/ }));
+    const novo = screen.getByRole('button', { name: /Novo uso/ });
+    expect(novo).toBeDisabled();
+    expect(novo.closest('[title]')).toHaveAttribute('title', expect.stringMatching(/recarregue/i));
   });
 });

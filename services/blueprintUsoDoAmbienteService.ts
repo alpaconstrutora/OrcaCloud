@@ -43,8 +43,13 @@ function mapear(r: Record<string, unknown>): UsoDaOrganizacao {
   };
 }
 
-function falhar(contexto: string, error: { message: string; code?: string } | null, rotulo?: string): never {
-  if (error?.code === '23505' && rotulo) throw new Error(`Já existe um uso com o nome "${rotulo}" nesta organização`);
+type ErroDoBanco = { message: string; code?: string } | null;
+
+/** 23505 no índice parcial de padrão = a sobrescrita daquele uso do app já existe (outra aba, outro usuário). */
+const conflitoDePadrao = (e: ErroDoBanco) => e?.code === '23505' && /uq_blueprint_uso_padrao/.test(e.message);
+
+function falhar(contexto: string, error: ErroDoBanco, rotulo?: string): never {
+  if (error?.code === '23505' && rotulo && !conflitoDePadrao(error)) throw new Error(`Já existe um uso com o nome "${rotulo}" nesta organização`);
   throw new Error(`blueprintUsoDoAmbiente/${contexto}: ${error?.message ?? 'erro desconhecido'}`);
 }
 
@@ -57,9 +62,18 @@ export const blueprintUsoDoAmbienteService = {
 
   async salvar(organizationId: string, u: UsoParaSalvar): Promise<UsoDaOrganizacao> {
     const rotulo = u.rotulo.trim();
-    const { data, error } = u.id
-      ? await supabase.from(TABELA).update({ rotulo, cor: u.cor, oculto: u.oculto, updated_at: new Date().toISOString() }).eq('id', u.id).select(COLS).single()
+    const atualizar = (id: string) =>
+      supabase.from(TABELA).update({ rotulo, cor: u.cor, oculto: u.oculto, updated_at: new Date().toISOString() }).eq('id', id).select(COLS).single();
+    let { data, error } = u.id
+      ? await atualizar(u.id)
       : await supabase.from(TABELA).insert({ organization_id: organizationId, base: u.base, rotulo, cor: u.cor, padrao: u.padrao, oculto: u.oculto }).select(COLS).single();
+    // Revisão de 06/12/2026: a sobrescrita deste uso do app nasceu noutro lugar depois da leitura — relê e atualiza
+    // a linha que existe (o PostgREST não faz upsert mirando índice parcial).
+    if (!u.id && u.padrao && conflitoDePadrao(error)) {
+      const lida = await supabase.from(TABELA).select(COLS).eq('organization_id', organizationId).eq('base', u.base).eq('padrao', true).single();
+      if (lida.error) falhar('salvar', lida.error);
+      ({ data, error } = await atualizar((lida.data as { id: string }).id));
+    }
     if (error) falhar('salvar', error, rotulo);
     return mapear(data as Record<string, unknown>);
   },

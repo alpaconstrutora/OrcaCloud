@@ -115,6 +115,10 @@ const upsertElementTypes = vi.fn(async (_org: string, lista: { nome: string; pro
   for (const t of lista) catalogoDeTipos.push({ id: `tp_${catalogoDeTipos.length + 1}`, organizationId: _org, familia: String(t.propriedades.familia), nome: t.nome, propriedades: t.propriedades, active: true, createdAt: '', updatedAt: '' });
   return lista.length;
 });
+// Os usos de ambiente da organização (06/12/2026): sem banco no teste — o catálogo vazio vale os 13 do app.
+vi.mock('../../services/blueprintUsoDoAmbienteService', () => ({
+  blueprintUsoDoAmbienteService: { listar: vi.fn(async () => []), salvar: vi.fn(), excluir: vi.fn(async () => undefined) },
+}));
 vi.mock('../../services/blueprintElementTypeService', () => ({
   listElementTypes: (...a: unknown[]) => listElementTypes(...(a as [])),
   saveElementType: vi.fn(async () => ({})),

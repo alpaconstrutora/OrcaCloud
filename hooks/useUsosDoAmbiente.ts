@@ -66,6 +66,8 @@ export function useUsosDoAmbiente(organizationId: string | null): UsosDoAmbiente
     setLinhas((atual) => atual.filter((l) => l.id !== id));
   }, []);
 
-  const catalogo = useMemo(() => catalogoDeUsos(linhas), [linhas]);
+  // Sem o catálogo lido (carregando ou erro), o id desconhecido segue a base — não "uso excluído".
+  const completo = !carregando && !erro;
+  const catalogo = useMemo(() => catalogoDeUsos(linhas, { completo }), [linhas, completo]);
   return { catalogo, carregando, erro, salvar, excluir };
 }

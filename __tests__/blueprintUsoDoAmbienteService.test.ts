@@ -5,7 +5,11 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 const chamadas: { metodo: string; args: unknown[] }[] = [];
-let resposta: { data: unknown; error: { message: string; code?: string } | null } = { data: null, error: null };
+type Resposta = { data: unknown; error: { message: string; code?: string } | null };
+let resposta: Resposta = { data: null, error: null };
+/** Respostas em ordem, uma por consulta; vazia = `resposta`. */
+const fila: Resposta[] = [];
+const proxima = () => fila.shift() ?? resposta;
 
 function cadeia() {
   const c: Record<string, (...args: unknown[]) => unknown> = {};
@@ -15,8 +19,8 @@ function cadeia() {
       return c;
     };
   }
-  c.single = () => Promise.resolve(resposta);
-  c.then = (ok: (v: unknown) => unknown, erro?: (e: unknown) => unknown) => Promise.resolve(resposta).then(ok, erro);
+  c.single = () => Promise.resolve(proxima());
+  c.then = (ok: (v: unknown) => unknown, erro?: (e: unknown) => unknown) => Promise.resolve(proxima()).then(ok, erro);
   return c;
 }
 
@@ -35,6 +39,7 @@ const LINHA = { id: 'u1', organization_id: 'org_1', base: 'ESCRITORIO', rotulo: 
 
 beforeEach(() => {
   chamadas.length = 0;
+  fila.length = 0;
   resposta = { data: null, error: null };
 });
 
@@ -66,6 +71,21 @@ describe('blueprintUsoDoAmbienteService', () => {
   it('nome repetido na organização vira mensagem legível', async () => {
     resposta = { data: null, error: { message: 'duplicate key value violates unique constraint "uq_blueprint_uso_rotulo"', code: '23505' } };
     await expect(servico.salvar('org_1', { base: 'SALA', rotulo: 'Sala', cor: '#fde68a', padrao: false, oculto: false })).rejects.toThrow('Já existe um uso com o nome "Sala" nesta organização');
+  });
+
+  it('sobrescrever um uso padrão que outra aba já sobrescreveu: relê a linha e atualiza (revisão de 06/12/2026)', async () => {
+    const existente = { ...LINHA, id: 'p1', base: 'SALA', rotulo: 'Living', padrao: true };
+    fila.push(
+      { data: null, error: { message: 'duplicate key value violates unique constraint "uq_blueprint_uso_padrao"', code: '23505' } },
+      { data: existente, error: null },
+      { data: { ...existente, rotulo: 'Estar' }, error: null },
+    );
+    const r = await servico.salvar('org_1', { base: 'SALA', rotulo: 'Estar', cor: '#fde68a', padrao: true, oculto: false });
+    expect(r).toMatchObject({ id: 'p1', rotulo: 'Estar', padrao: true });
+    expect(chamadas.filter((c) => c.metodo === 'eq').map((c) => c.args)).toEqual(
+      expect.arrayContaining([['organization_id', 'org_1'], ['base', 'SALA'], ['padrao', true], ['id', 'p1']]),
+    );
+    expect(chamadas.find((c) => c.metodo === 'update')!.args[0]).toMatchObject({ rotulo: 'Estar' });
   });
 
   it('excluir apaga pelo id', async () => {

@@ -8,7 +8,7 @@
  *  - a UNIDADE também: `SetUnidadeDoAmbiente` leva o rótulo, que vira o nome da etiqueta quando o
  *    ambiente ainda não tem uma (o kernel recusa sem nome).
  */
-import type { Command, TipoDeAmbiente, UsoDoAmbiente } from './blueprintKernel';
+import { copiasDeInstancia, type BlueprintModel, type Command, type TipoDeAmbiente, type UsoDoAmbiente } from './blueprintKernel';
 
 /** Abaixo disto o ambiente é "pequeno" — sobra de importação, shaft, vão entre paredes. */
 export const AREA_PEQUENA_M2 = 1;
@@ -30,12 +30,13 @@ export interface LinhaDoAmbiente {
 
 export type FiltroDosAmbientes = 'TODOS' | 'SEM_UNIDADE' | 'SEM_USO' | 'PEQUENOS';
 
-export function filtrarAmbientes<L extends LinhaDoAmbiente>(linhas: readonly L[], filtro: FiltroDosAmbientes): L[] {
+/** `classificado`: o mesmo critério do contador e do "próximo a classificar" (uso de catálogo excluído = sem uso). */
+export function filtrarAmbientes<L extends LinhaDoAmbiente>(linhas: readonly L[], filtro: FiltroDosAmbientes, classificado: (l: L) => boolean = (l) => !!l.uso): L[] {
   switch (filtro) {
     case 'SEM_UNIDADE':
       return linhas.filter((l) => l.unidadeId == null);
     case 'SEM_USO':
-      return linhas.filter((l) => l.uso == null);
+      return linhas.filter((l) => !classificado(l));
     case 'PEQUENOS':
       return linhas.filter((l) => l.areaM2 < AREA_PEQUENA_M2);
     default:
@@ -73,6 +74,21 @@ export function primeirasLinhasDoRotulo(
 ): string[] {
   const primeira = a.rotuloDoUso ?? opcoes.semUso ?? a.rotulo;
   return opcoes.nomeOriginal && a.rotulo !== primeira ? [primeira, a.rotulo] : [primeira];
+}
+
+/**
+ * EXCLUIR UM USO CRIADO (revisão de 06/12/2026): os ambientes que o usam voltam a "a classificar" — mas o kernel
+ * RECUSA editar a cópia (pavimento vinculado ao tipo, instância de grupo), e um lote com uma cópia não apagava nada.
+ * O comando vai só às etiquetas de ORIGEM; a propagação limpa as cópias. `ambientes` conta todas (as cópias também
+ * voltam) — é o número que a confirmação mostra.
+ */
+export function comandosParaExcluirUso(model: BlueprintModel, usoDoCatalogo: string): { comandos: Command[]; ambientes: number } {
+  const todas = model.labels.filter((l) => l.usoDoCatalogo === usoDoCatalogo);
+  if (todas.length === 0) return { comandos: [], ambientes: 0 };
+  const vinculados = new Set(model.levels.filter((l) => l.tipoDeId !== undefined).map((l) => l.id));
+  const copias = copiasDeInstancia(model);
+  const origens = todas.filter((l) => !vinculados.has(l.levelId) && !copias.has(l.uid));
+  return { comandos: origens.map((l): Command => ({ type: 'SetSpaceLabelProps', labelId: l.id, uso: null })), ambientes: todas.length };
 }
 
 export function comandosDeUnidade(linhas: readonly LinhaDoAmbiente[], ids: ReadonlySet<string>, unidadeId: string | null): Command[] {

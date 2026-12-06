@@ -56,7 +56,12 @@ const COMPARAR = new Intl.Collator('pt-BR', { numeric: true, sensitivity: 'base'
 /** Cores claras para um uso criado — o formulário sugere a primeira ainda não usada. */
 export const PALETA_DE_USOS = ['#fde68a', '#fbcfe8', '#c7d2fe', '#bae6fd', '#a7f3d0', '#fecaca', '#f5d0fe', '#d9f99d', '#fed7aa', '#e9d5ff'] as const;
 
-export function catalogoDeUsos(linhas: readonly UsoDaOrganizacao[]): CatalogoDeUsos {
+/**
+ * `completo: false` = as linhas da organização ainda não chegaram (carregando) ou não puderam ser lidas: um id de uso
+ * criado que não está aqui pode existir, então a etiqueta segue o uso de BASE em vez de virar "uso excluído" — senão
+ * a tela acusaria todos os usos criados de apagados a cada carregamento (revisão de 06/12/2026).
+ */
+export function catalogoDeUsos(linhas: readonly UsoDaOrganizacao[], { completo = true }: { completo?: boolean } = {}): CatalogoDeUsos {
   const sobrescrita = new Map(linhas.filter((l) => l.padrao).map((l) => [l.base, l]));
   const padroes: OpcaoDeUso[] = USOS_DO_AMBIENTE.map((u) => {
     const s = sobrescrita.get(u);
@@ -84,7 +89,8 @@ export function catalogoDeUsos(linhas: readonly UsoDaOrganizacao[]): CatalogoDeU
       if (!uso) return { opcao: null, excluido: false };
       if (usoDoCatalogo) {
         const o = porChave.get(usoDoCatalogo);
-        return o ? { opcao: o, excluido: false } : { opcao: null, excluido: true };
+        if (o) return { opcao: o, excluido: false };
+        return completo ? { opcao: null, excluido: true } : { opcao: porChave.get(uso) ?? null, excluido: false };
       }
       return { opcao: porChave.get(uso) ?? null, excluido: false };
     },

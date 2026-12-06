@@ -72,7 +72,9 @@ export default function GerenciarUsosDoAmbiente({ aberto, onFechar, usos, contag
 
   const rotulo = form?.rotulo.trim() ?? '';
   const repetido = form ? usos.catalogo.opcoes.some((o) => o.chave !== form.opcao?.chave && o.rotulo.toLowerCase() === rotulo.toLowerCase()) : false;
-  const motivo = !rotulo ? 'Dê um nome ao uso' : repetido ? `Já existe um uso com o nome "${rotulo}"` : null;
+  /** Sem o catálogo lido, gravar arriscaria duplicar a sobrescrita de um uso padrão que já existe. */
+  const bloqueio = usos.erro ? 'Os usos da organização não foram lidos — recarregue a página para criar ou editar' : null;
+  const motivo = bloqueio ?? (!rotulo ? 'Dê um nome ao uso' : repetido ? `Já existe um uso com o nome "${rotulo}"` : null);
 
   const salvar = async () => {
     if (!form || motivo) return;
@@ -168,9 +170,16 @@ export default function GerenciarUsosDoAmbiente({ aberto, onFechar, usos, contag
             rowKey={(o) => o.chave}
             loading={usos.carregando}
             toolbarRight={
-              <button type="button" onClick={novo} className="inline-flex h-9 items-center gap-1 rounded-[6px] bg-blue-600 px-3 text-sm font-medium text-white hover:bg-blue-700">
-                <Plus className="h-4 w-4" aria-hidden="true" /> Novo uso
-              </button>
+              <span title={bloqueio ?? undefined}>
+                <button
+                  type="button"
+                  onClick={novo}
+                  disabled={bloqueio != null}
+                  className="inline-flex h-9 items-center gap-1 rounded-[6px] bg-blue-600 px-3 text-sm font-medium text-white enabled:hover:bg-blue-700 disabled:cursor-not-allowed disabled:opacity-50"
+                >
+                  <Plus className="h-4 w-4" aria-hidden="true" /> Novo uso
+                </button>
+              </span>
             }
             actions={{
               label: 'Ações',

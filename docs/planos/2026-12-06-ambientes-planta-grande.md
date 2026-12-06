@@ -78,4 +78,4 @@ Suíte da Planta, typecheck, check-ui, revisão final (opus), PR com o guard, `c
 
 ## Andamento
 
-- [ ] Task 1 · [ ] Task 2 · [ ] Task 3 · [ ] Task 4
+- [x] Task 1 · [x] Task 2 · [x] Task 3 · [x] Task 4 (revisão final: 1 crítico + 5 importantes corrigidos com teste; a prova no app é do usuário)

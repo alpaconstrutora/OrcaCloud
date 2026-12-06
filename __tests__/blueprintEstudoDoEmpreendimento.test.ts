@@ -145,14 +145,19 @@ vi.mock('../services/blueprintService', () => ({
 }));
 
 const chavesQueFalham = new Set<string>();
+/** A RLS recorta em silêncio: sem erro, 0 linhas. */
+const chavesQueARlsFiltra = new Set<string>();
 vi.mock('../lib/supabase', () => ({
   supabase: {
     from: (tabela: string) => ({
       update: (patch: Record<string, unknown>) => ({
-        eq: async (_col: string, id: string) => {
-          chamadas.push(`${tabela} ${id} ${String(patch.blueprint_unidade_chave)}`);
-          return { error: chavesQueFalham.has(id) ? { message: 'recusado' } : null };
-        },
+        eq: (_col: string, id: string) => ({
+          select: async () => {
+            chamadas.push(`${tabela} ${id} ${String(patch.blueprint_unidade_chave)}`);
+            if (chavesQueFalham.has(id)) return { data: null, error: { message: 'recusado' } };
+            return { data: chavesQueARlsFiltra.has(id) ? [] : [{ id }], error: null };
+          },
+        }),
       }),
     }),
   },
@@ -193,6 +198,12 @@ describe('serviço: ligar unidades do Empreendimento às da Planta', () => {
   beforeEach(() => {
     chamadas.length = 0;
     chavesQueFalham.clear();
+    chavesQueARlsFiltra.clear();
+  });
+
+  it('update que a RLS filtrou (0 linhas, sem erro) conta como falha', async () => {
+    chavesQueARlsFiltra.add('u1');
+    expect(await blueprintEstudoDoEmpreendimento.ligarUnidades([{ unitId: 'u1', chave: 'k' }])).toBe(1);
   });
 
   it('grava a chave em cada unidade e devolve quantas falharam', async () => {

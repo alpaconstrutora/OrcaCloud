@@ -20,6 +20,11 @@ export interface EmpreendimentoDaTela {
   pavimentosPorTorre: ReadonlyMap<string, EmpreendimentoFloor[]>;
   carregando: boolean;
   erro: string | null;
+  /**
+   * Por que não pode trazer/ligar (leitor do estudo; sem permissão das Áreas NBR 12721 — a mesma que a devolução da
+   * fração exige para mexer nessa ligação). `null` = pode.
+   */
+  bloqueio?: string | null;
   /** Grava `empreendimento_units.blueprint_unidade_chave`; devolve quantas falharam (não lança). */
   onLigar: (pares: { unitId: string; chave: string }[]) => Promise<number>;
 }
@@ -56,12 +61,16 @@ export default function TrazerUnidadesDoEmpreendimento({ aberto, onFechar, empre
   const andares = useMemo(() => (torre ? andaresDaTorre(torre, pavimentosPorTorre.get(torre.id) ?? []) : []), [torre, pavimentosPorTorre]);
   const [andarEscolhido, setAndarEscolhido] = useState<string | null>(null);
   const andar = andarEscolhido ?? valorDoAndar(andarSugerido(nomeDoPavimento, andares));
+  // Todas as torres: o casamento pelo número só vale com nome único no Empreendimento (101 da Torre A × da Torre B).
+  const todas = useMemo(() => torres.flatMap((t) => t.units ?? []), [torres]);
   const linhas = useMemo(() => {
     if (!torre) return [];
     const doAndar = (torre.units ?? []).filter((u) => valorDoAndar(u.floor ?? null) === andar);
-    return linhasParaTrazer(doAndar, model);
-  }, [torre, andar, model]);
-  const novas = useMemo(() => linhas.filter((l) => !l.existente), [linhas]);
+    return linhasParaTrazer(doAndar, model, todas);
+  }, [torre, andar, model, todas]);
+  /** Marcável: a nova, e a que já existe mas ainda não está ligada a ela ("será ligada" — pode ser par errado). */
+  const marcavel = (l: LinhaParaTrazer) => !l.existente || l.chaveGravada !== l.existente.chave;
+  const novas = useMemo(() => linhas.filter(marcavel), [linhas]); // eslint-disable-line react-hooks/exhaustive-deps
   const [marcadas, setMarcadas] = useState<Set<string>>(new Set());
   const [erro, setErro] = useState<string | null>(null);
 
@@ -73,12 +82,13 @@ export default function TrazerUnidadesDoEmpreendimento({ aberto, onFechar, empre
     // eslint-disable-next-line react-hooks/exhaustive-deps -- só ao trocar a escolha
   }, [chaveDaEscolha, novas.length]);
 
-  const aLigar = linhas.filter((l) => l.existente && l.chaveGravada !== l.existente.uid);
-  const escolhidas = [...linhas.filter((l) => !l.existente && marcadas.has(l.unitId)), ...aLigar];
-  const nNovas = escolhidas.length - aLigar.length;
+  const escolhidas = linhas.filter((l) => marcavel(l) && marcadas.has(l.unitId));
+  const nNovas = escolhidas.filter((l) => !l.existente).length;
+  const nLigar = escolhidas.length - nNovas;
   const motivo =
-    carregando || !torre ? 'Sem unidades do Empreendimento para trazer' : escolhidas.length === 0 ? (novas.length ? 'Marque uma ou mais unidades' : 'Todas as unidades deste andar já estão no estudo') : null;
-  const rotuloDoBotao = nNovas > 0 || aLigar.length === 0 ? `Trazer ${unidades(nNovas)}` : `Ligar ${unidades(aLigar.length)} ao Empreendimento`;
+    empreendimento.bloqueio ??
+    (carregando || !torre ? 'Sem unidades do Empreendimento para trazer' : escolhidas.length === 0 ? (novas.length ? 'Marque uma ou mais unidades' : 'Todas as unidades deste andar já estão no estudo') : null);
+  const rotuloDoBotao = nNovas > 0 || nLigar === 0 ? `Trazer ${unidades(nNovas)}` : `Ligar ${unidades(nLigar)} ao Empreendimento`;
 
   const trazer = () => {
     try {
@@ -148,7 +158,7 @@ export default function TrazerUnidadesDoEmpreendimento({ aberto, onFechar, empre
               storageKey="blueprint:trazer-unidades"
               rows={linhas}
               rowKey={(l) => l.unitId}
-              selection={{ selected: marcadas, onChange: setMarcadas, label: (l) => `Selecionar ${l.nome}`, canSelect: (l) => !l.existente }}
+              selection={{ selected: marcadas, onChange: setMarcadas, label: (l) => `Selecionar ${l.nome}`, canSelect: marcavel }}
               renderCell={(key, l) => {
                 switch (key) {
                   case 'nome':
@@ -158,7 +168,7 @@ export default function TrazerUnidadesDoEmpreendimento({ aberto, onFechar, empre
                   case 'estudo':
                     return l.existente ? (
                       <span className="text-sm text-gray-700">
-                        já existe ({l.existente.numero}){l.chaveGravada !== l.existente.uid ? ' — será ligada' : ''}
+                        já existe ({l.existente.numero}){l.chaveGravada !== l.existente.chave ? ' — será ligada' : ''}
                       </span>
                     ) : (
                       <span className="text-sm text-gray-800">{l.numero === l.nome ? 'nova' : `nova, como "${l.numero}"`}</span>

@@ -113,6 +113,9 @@ const DICA_DA_PLANTA = 'Clique num cômodo para marcar ou desmarcar · roda dá 
 /** A coluna da lista à direita, com o puxador do editor — *"Painel lateral com ajuste de largura"*. 628 = 620 de tabela + 8 do puxador (`pl-2`). */
 const PAINEL_DA_LISTA = { chave: 'blueprint:larguraDaListaDeAmbientes', padrao: 628, min: 420, max: 1000, rotulo: 'Largura da lista de ambientes' } as const;
 const MOTIVO_SEM_EMPREENDIMENTO = 'Vincule o estudo a um empreendimento (no cadastro do Empreendimento ou em Editar o estudo) para trazer as unidades dele';
+/** Acima disto a fileira "Unidade:" vira um seletor — botões em várias linhas empurrariam a planta para fora da tela. */
+const MAX_BOTOES_DE_UNIDADE = 12;
+const AREA_COMUM = '__area_comum__';
 const BOTAO_DE_UNIDADE =
   'h-8 rounded-[6px] border border-gray-300 bg-white px-2.5 text-sm font-medium text-gray-800 enabled:hover:border-gray-500 disabled:cursor-not-allowed disabled:opacity-50';
 const BOTAO_DE_USO =
@@ -416,6 +419,22 @@ export default function TelaAmbientes({
     }
   };
 
+  /**
+   * As unidades da fileira (revisão de 06/12/2026): um estudo vindo do Empreendimento tem centenas — a fileira mostra as
+   * que têm cômodo NESTE pavimento e as sem cômodo nenhum (as recém-trazidas); a que só tem cômodos noutro pavimento
+   * fica no seletor da linha. Unidade que o modelo não conhece (ainda) aparece.
+   */
+  const unidadesDaFileira = useMemo(() => {
+    const daqui = new Set(linhas.map((l) => l.unidadeId).filter(Boolean));
+    const doModelo = new Map((model.unidades ?? []).map((u) => [u.id, u]));
+    const declaradas = new Set((model.ambientesDeclarados ?? []).map((a) => a.unidadeUid));
+    return unidades.filter((u) => {
+      const k = doModelo.get(u.id);
+      return daqui.has(u.id) || !k || (k.etiquetaUids.length === 0 && !declaradas.has(k.uid));
+    });
+  }, [unidades, linhas, model]);
+  const motivoDoTrazer = !empreendimento ? MOTIVO_SEM_EMPREENDIMENTO : (empreendimento.bloqueio ?? null);
+
   /** A fileira "Unidade:" — o mesmo gesto dos botões de uso: aplica aos marcados num lote e limpa a marcação. */
   const atribuirUnidade = (unidadeId: string | null) => {
     setAviso(null);
@@ -428,28 +447,48 @@ export default function TelaAmbientes({
    * Empreendimento) quando o modelo novo chegar — o `uid` nasce no kernel. Recusa: lança para o painel mostrar.
    */
   const [trazendo, setTrazendo] = useState(false);
-  const [aLigar, setALigar] = useState<{ pares: { unitId: string; numero: string }[]; novas: number } | null>(null);
+  /**
+   * Revisão de 06/12/2026: a ligação usa os IDS que o lote devolveu (nunca o número — outra unidade com o mesmo número
+   * podia aparecer depois e herdar a chave) e resolve no PRIMEIRO modelo novo: o que não estiver lá (desfeito, apagado
+   * por outra pessoa) fica sem ligação, com aviso — nada fica esperando.
+   */
+  const [aLigar, setALigar] = useState<{
+    antes: BlueprintModel;
+    /** As unidades do Empreendimento das novas, na ordem dos `AddUnidade`. */
+    novas: string[];
+    criados: string[];
+    /** As que já existiam (pela chave ou pelo número), com a chave do prédio. */
+    prontas: { unitId: string; chave: string }[];
+  } | null>(null);
   const trazerUnidades = (escolhidas: LinhaParaTrazer[]) => {
     const cmds = comandosDasUnidades(escolhidas);
-    if (cmds.length) onRunBatch(cmds);
+    const criados = cmds.length ? onRunBatch(cmds) : [];
     setALigar({
-      pares: escolhidas.filter((l) => !l.existente || l.chaveGravada !== l.existente.uid).map((l) => ({ unitId: l.unitId, numero: l.numero })),
-      novas: cmds.length,
+      antes: model,
+      novas: escolhidas.filter((l) => !l.existente).map((l) => l.unitId),
+      criados,
+      prontas: escolhidas.flatMap((l) => (l.existente && l.chaveGravada !== l.existente.chave ? [{ unitId: l.unitId, chave: l.existente.chave }] : [])),
     });
     setTrazendo(false);
   };
   useEffect(() => {
     if (!aLigar || !empreendimento) return;
-    const uidPorNumero = new Map((model.unidades ?? []).map((u) => [u.numero, u.uid]));
-    if (!aLigar.pares.every((p) => uidPorNumero.has(p.numero))) return; // o lote ainda não chegou ao modelo
-    const pares = aLigar.pares.map((p) => ({ unitId: p.unitId, chave: uidPorNumero.get(p.numero)! }));
+    if (aLigar.novas.length > 0 && model === aLigar.antes) return; // o lote ainda não chegou ao modelo
     setALigar(null);
-    const ligadas = pares.length - aLigar.novas;
+    const porId = new Map((model.unidades ?? []).map((u) => [u.id, u]));
+    const criadas = aLigar.criados.flatMap((id) => (porId.has(id) ? [porId.get(id)!] : []));
+    const novasOk = criadas.length === aLigar.novas.length;
+    const pares = [...aLigar.prontas, ...(novasOk ? aLigar.novas.map((unitId, k) => ({ unitId, chave: criadas[k].uid })) : [])];
+    const n = aLigar.novas.length;
     setAviso(
-      aLigar.novas > 0
-        ? `${aLigar.novas === 1 ? '1 unidade trazida' : `${aLigar.novas} unidades trazidas`} do Empreendimento — marque os cômodos e escolha a unidade na fileira "Unidade:".`
-        : `${ligadas === 1 ? '1 unidade ligada' : `${ligadas} unidades ligadas`} ao Empreendimento.`,
+      n > 0
+        ? `${n === 1 ? '1 unidade trazida' : `${n} unidades trazidas`} do Empreendimento — marque os cômodos e escolha a unidade na fileira "Unidade:".`
+        : `${pares.length === 1 ? '1 unidade ligada' : `${pares.length} unidades ligadas`} ao Empreendimento.`,
     );
+    if (!novasOk)
+      setErroLocal(
+        `O desenho mudou antes de ligar: ${n === 1 ? '1 unidade nova ficou sem ligação' : `${n} unidades novas ficaram sem ligação`} com o Empreendimento — abra "Trazer unidades" de novo para ligá-las.`,
+      );
     if (pares.length === 0) return;
     void empreendimento
       .onLigar(pares)
@@ -573,27 +612,47 @@ export default function TelaAmbientes({
 
       <div className="flex flex-wrap items-center gap-2" role="group" aria-label="Atribuir a unidade dos marcados">
         <span className="text-sm font-medium text-gray-700">Unidade:</span>
-        <span className="flex flex-wrap gap-1.5" title={selecionados.size === 0 ? MOTIVO_SEM_MARCACAO : undefined}>
-          {unidades.map((u) => (
-            <button
-              key={u.id}
-              type="button"
+        {unidadesDaFileira.length > MAX_BOTOES_DE_UNIDADE ? (
+          <span title={selecionados.size === 0 ? MOTIVO_SEM_MARCACAO : undefined}>
+            <select
+              aria-label="Unidade dos marcados"
+              value=""
               disabled={selecionados.size === 0}
-              onClick={() => atribuirUnidade(u.id)}
-              aria-label={`Atribuir à unidade ${u.rotulo}`}
-              className={BOTAO_DE_UNIDADE}
+              onChange={(e) => e.target.value && atribuirUnidade(e.target.value === AREA_COMUM ? null : e.target.value)}
+              className={`${CAMPO} w-56`}
             >
-              {u.rotulo}
+              <option value="">Escolha a unidade…</option>
+              {unidadesDaFileira.map((u) => (
+                <option key={u.id} value={u.id}>
+                  {u.rotulo}
+                </option>
+              ))}
+              <option value={AREA_COMUM}>Área comum</option>
+            </select>
+          </span>
+        ) : (
+          <span className="flex flex-wrap gap-1.5" title={selecionados.size === 0 ? MOTIVO_SEM_MARCACAO : undefined}>
+            {unidadesDaFileira.map((u) => (
+              <button
+                key={u.id}
+                type="button"
+                disabled={selecionados.size === 0}
+                onClick={() => atribuirUnidade(u.id)}
+                aria-label={`Atribuir à unidade ${u.rotulo}`}
+                className={BOTAO_DE_UNIDADE}
+              >
+                {u.rotulo}
+              </button>
+            ))}
+            <button type="button" disabled={selecionados.size === 0} onClick={() => atribuirUnidade(null)} aria-label="Atribuir à área comum" className={BOTAO_DE_UNIDADE}>
+              Área comum
             </button>
-          ))}
-          <button type="button" disabled={selecionados.size === 0} onClick={() => atribuirUnidade(null)} aria-label="Atribuir à área comum" className={BOTAO_DE_UNIDADE}>
-            Área comum
-          </button>
-        </span>
-        <span title={empreendimento ? undefined : MOTIVO_SEM_EMPREENDIMENTO}>
+          </span>
+        )}
+        <span title={motivoDoTrazer ?? undefined}>
           <button
             type="button"
-            disabled={!empreendimento}
+            disabled={motivoDoTrazer != null}
             onClick={() => setTrazendo(true)}
             className="inline-flex h-8 items-center gap-1 rounded-[6px] border border-gray-300 bg-white px-2.5 text-sm font-medium text-gray-700 enabled:hover:bg-gray-50 disabled:cursor-not-allowed disabled:opacity-50"
           >

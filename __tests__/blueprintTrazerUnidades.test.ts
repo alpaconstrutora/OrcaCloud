@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { applyBatch, emptyModel, MAX_NUMERO_DE_UNIDADE, type BlueprintModel, type Command } from '../utils/blueprintKernel';
+import { applyBatch, applyCommand, emptyModel, MAX_NUMERO_DE_UNIDADE, point, type BlueprintModel, type Command } from '../utils/blueprintKernel';
+import { unidadesDoPredio } from '../utils/blueprintUnidadesDoPredio';
 import { andarSugerido, andaresDaTorre, comandosDasUnidades, linhasParaTrazer, numeroUnicoDaUnidade } from '../utils/blueprintTrazerUnidades';
 import type { EmpreendimentoFloor, EmpreendimentoTower, EmpreendimentoUnit } from '../types/empreendimento';
 
@@ -58,6 +59,10 @@ describe('andarSugerido — pelo nome do pavimento ativo da Planta', () => {
     { andar: 1, nome: 'Tipo 1' },
     { andar: 5, nome: 'Tipo 5' },
   ];
+  it('acento não atrapalha: "TERREO" acha o Térreo mesmo quando ele não é o primeiro andar', () => {
+    expect(andarSugerido('TERREO', [{ andar: -1, nome: 'Subsolo 1' }, { andar: 0, nome: 'Térreo' }])).toBe(0);
+    expect(andarSugerido('Térreo comercial', [{ andar: -1, nome: 'Subsolo 1' }, { andar: 0, nome: 'Lojas' }])).toBe(0);
+  });
   it('nome igual (sem caixa nem acento) primeiro', () => {
     expect(andarSugerido('tipo 5', andares)).toBe(5);
     expect(andarSugerido('TERREO', andares)).toBe(0);
@@ -87,7 +92,7 @@ describe('linhasParaTrazer / comandosDasUnidades', () => {
     const model = comUnidades('A-101');
     const uid = model.unidades![0].uid;
     const [l] = linhasParaTrazer([unidade({ id: 'u1', name: '101', blueprint_unidade_chave: uid })], model);
-    expect(l.existente).toEqual({ id: model.unidades![0].id, uid, numero: 'A-101' });
+    expect(l.existente).toEqual({ chave: uid, numero: 'A-101', derivada: false });
     expect(comandosDasUnidades([l])).toEqual([]);
   });
   it('dois nomes que cortam igual não se chocam entre si', () => {
@@ -107,5 +112,71 @@ describe('linhasParaTrazer / comandosDasUnidades', () => {
   it('sem nome: "Unidade" + posição', () => {
     const [l] = linhasParaTrazer([unidade({ id: 'u1', name: '  ' })], emptyModel());
     expect(l.numero).toBe('Unidade 1');
+  });
+});
+
+// ── revisão de 06/12/2026 ─────────────────────────────────────────────────────────────────────────────
+/** Unidade 101 com um cômodo no "Tipo" e o pavimento "2" vinculado a ele: a 101 do 2º é DERIVADA (chave uid:levelUid). */
+function predioComTipo(): BlueprintModel {
+  let m = applyCommand(emptyModel(), { type: 'AddLevel', name: 'Tipo', elevationMm: 0, defaultHeightMm: 2800 }).model;
+  const tipo = m.levels[0].id;
+  const w = (ax: number, ay: number, bx: number, by: number): Command => ({ type: 'AddWall', levelId: tipo, a: point(ax, ay), b: point(bx, by), thicknessMm: 150, heightMm: 2800 });
+  m = applyBatch(m, [w(0, 0, 4000, 0), w(4000, 0, 4000, 3000), w(4000, 3000, 0, 3000), w(0, 3000, 0, 0)]).model;
+  m = applyCommand(m, { type: 'NameSpace', spaceId: m.spaces[0].id, name: 'Sala' }).model;
+  m = applyCommand(m, { type: 'AddUnidade', numero: '101', labelIds: [m.labels[0].id] }).model;
+  return applyCommand(m, { type: 'AddLevel', name: '2', elevationMm: 3000, defaultHeightMm: 2800, tipoDeId: tipo }).model;
+}
+
+describe('linhasParaTrazer — pavimento-tipo (C1): a unidade derivada já existe', () => {
+  it('pelo número da derivada: não cria, e liga com a chave do prédio (uid:levelUid)', () => {
+    const m = predioComTipo();
+    const derivada = unidadesDoPredio(m).unidades.find((u) => u.derivada)!;
+    const [l] = linhasParaTrazer([unidade({ id: 'e2', name: derivada.numero })], m);
+    expect(l.existente).toEqual({ chave: derivada.chave, numero: derivada.numero, derivada: true });
+    expect(comandosDasUnidades([l])).toEqual([]);
+  });
+  it('pela chave gravada da derivada (devolução já aprovada): continua existente, não religa', () => {
+    const m = predioComTipo();
+    const derivada = unidadesDoPredio(m).unidades.find((u) => u.derivada)!;
+    const [l] = linhasParaTrazer([unidade({ id: 'e2', name: 'Apto 2', blueprint_unidade_chave: derivada.chave })], m);
+    expect(l.existente?.chave).toBe(derivada.chave);
+    expect(l.chaveGravada).toBe(derivada.chave);
+  });
+  it('número novo nunca repete o de uma derivada', () => {
+    const m = predioComTipo();
+    const derivada = unidadesDoPredio(m).unidades.find((u) => u.derivada)!;
+    const todas = [unidade({ id: 'a', name: derivada.numero }), unidade({ id: 'b', name: derivada.numero, tower_id: 't2' })];
+    const linhas = linhasParaTrazer([todas[1]], m, todas);
+    expect(linhas[0].existente).toBeNull();
+    expect(linhas[0].numero).not.toBe(derivada.numero);
+  });
+});
+
+describe('linhasParaTrazer — mesmo nome em torres diferentes (I1)', () => {
+  it('101 da Torre B não casa com a 101 já ligada à Torre A: entra como 101-2', () => {
+    const m = comUnidades('101');
+    const uid = m.unidades![0].uid;
+    const a = unidade({ id: 'a101', name: '101', blueprint_unidade_chave: uid });
+    const b = unidade({ id: 'b101', name: '101', tower_id: 't2' });
+    const [l] = linhasParaTrazer([b], m, [a, b]);
+    expect(l.existente).toBeNull();
+    expect(l.numero).toBe('101-2');
+  });
+  it('nome repetido no Empreendimento: sem palpite pelo número, mesmo sem chave gravada', () => {
+    const m = comUnidades('101');
+    const a = unidade({ id: 'a101', name: '101' });
+    const b = unidade({ id: 'b101', name: '101', tower_id: 't2' });
+    expect(linhasParaTrazer([a], m, [a, b])[0].existente).toBeNull();
+  });
+  it('nome único e chave livre: casa pelo número (e será ligada)', () => {
+    const m = comUnidades('101');
+    const a = unidade({ id: 'a101', name: '101' });
+    expect(linhasParaTrazer([a], m, [a])[0].existente?.chave).toBe(m.unidades![0].uid);
+  });
+  it('a unidade da Planta já é de OUTRA unidade do Empreendimento: não casa pelo número', () => {
+    const m = comUnidades('101');
+    const outra = unidade({ id: 'x', name: 'Loja', blueprint_unidade_chave: m.unidades![0].uid });
+    const a = unidade({ id: 'a101', name: '101' });
+    expect(linhasParaTrazer([a], m, [a, outra])[0].existente).toBeNull();
   });
 });

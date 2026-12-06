@@ -660,17 +660,32 @@ describe('TelaAmbientes · usos da organização (06/12/2026)', () => {
     expect(props.onRunBatch).toHaveBeenLastCalledWith([{ type: 'AddUnidade', numero: '102', tipologia: '2 dorm.' }]);
   });
 
-  it('depois do lote, grava a ligação de volta com o uid da unidade criada (e da que já existia pelo número)', async () => {
+  /** O editor de verdade: aplica o lote ao modelo e devolve os ids criados; o modelo novo chega por prop. */
+  function montarComEditor(over: Partial<PropsDaTelaAmbientes> = {}) {
+    let proximo: BlueprintModel | null = null;
+    const onRunBatch = vi.fn((cs: Command[]) => {
+      const res = applyBatch(r.props.model, cs);
+      proximo = res.model;
+      return res.diff.created;
+    });
+    const r = montar({ onRunBatch, ...over });
+    const entregar = async (m: BlueprintModel | null = proximo) => {
+      r.props.model = m!;
+      await act(async () => r.rerender());
+    };
+    return { ...r, entregar };
+  }
+
+  it('depois do lote, liga a unidade criada (pelo id que o lote devolveu) e a que já existia pelo número', async () => {
     const user = userEvent.setup();
     const emp = empreendimentoFalso();
-    const r = montar({ empreendimento: emp, pavimentos: [{ id: 'x', nome: 'Pavimento 1' }], levelId: 'x' });
+    const r = montarComEditor({ empreendimento: emp, pavimentos: [{ id: 'x', nome: 'Pavimento 1' }], levelId: 'x' });
     r.props.model = applyBatch(r.props.model, [{ type: 'AddUnidade', numero: '101' }]).model;
     r.rerender();
     await user.click(screen.getByRole('button', { name: 'Trazer unidades do Empreendimento' }));
     await user.click(within(screen.getByRole('dialog', { name: /Trazer unidades/ })).getByRole('button', { name: 'Trazer 1 unidade' }));
-    // o editor aplica o lote: o modelo novo chega por prop
-    r.props.model = applyBatch(r.props.model, [{ type: 'AddUnidade', numero: '102', tipologia: '2 dorm.' }]).model;
-    await act(async () => r.rerender());
+    expect(emp.onLigar).not.toHaveBeenCalled(); // espera o modelo novo
+    await r.entregar();
     const uid = (n: string) => r.props.model.unidades!.find((x) => x.numero === n)!.uid;
     expect(emp.onLigar).toHaveBeenCalledTimes(1);
     expect(emp.onLigar).toHaveBeenCalledWith(
@@ -680,6 +695,45 @@ describe('TelaAmbientes · usos da organização (06/12/2026)', () => {
       ]),
     );
     expect(await screen.findByRole('status')).toHaveTextContent(/1 unidade trazida/);
+  });
+
+  it('o modelo novo chega SEM a unidade criada (desfeita, outra pessoa): não espera, liga só a que já existia e avisa', async () => {
+    const user = userEvent.setup();
+    const emp = empreendimentoFalso();
+    const r = montarComEditor({ empreendimento: emp, pavimentos: [{ id: 'x', nome: 'Pavimento 1' }], levelId: 'x' });
+    const com101 = applyBatch(r.props.model, [{ type: 'AddUnidade', numero: '101' }]).model;
+    r.props.model = com101;
+    r.rerender();
+    await user.click(screen.getByRole('button', { name: 'Trazer unidades do Empreendimento' }));
+    await user.click(within(screen.getByRole('dialog', { name: /Trazer unidades/ })).getByRole('button', { name: 'Trazer 1 unidade' }));
+    await r.entregar({ ...com101 }); // outro objeto, sem a 102
+    expect(emp.onLigar).toHaveBeenCalledWith([{ unitId: 'e101', chave: com101.unidades![0].uid }]);
+    expect(screen.getAllByRole('alert').some((a) => /1 unidade nova ficou sem ligação/.test(a.textContent ?? ''))).toBe(true);
+    // e não liga depois, quando aparecer uma "102" qualquer
+    await r.entregar(applyBatch(com101, [{ type: 'AddUnidade', numero: '102' }]).model);
+    expect(emp.onLigar).toHaveBeenCalledTimes(1);
+  });
+
+  it('"será ligada" se desmarca: a pessoa recusa o par proposto pelo número', async () => {
+    const user = userEvent.setup();
+    const emp = empreendimentoFalso();
+    const r = montarComEditor({ empreendimento: emp, pavimentos: [{ id: 'x', nome: 'Pavimento 1' }], levelId: 'x' });
+    r.props.model = applyBatch(r.props.model, [{ type: 'AddUnidade', numero: '101' }]).model;
+    r.rerender();
+    await user.click(screen.getByRole('button', { name: 'Trazer unidades do Empreendimento' }));
+    const sheet = screen.getByRole('dialog', { name: /Trazer unidades/ });
+    expect(within(sheet).getByText(/já existe \(101\) — será ligada/)).toBeInTheDocument();
+    await user.click(within(sheet).getByLabelText('Selecionar 101'));
+    await user.click(within(sheet).getByRole('button', { name: 'Trazer 1 unidade' }));
+    await r.entregar();
+    expect(emp.onLigar).toHaveBeenCalledWith([{ unitId: 'e102', chave: expect.any(String) }]);
+  });
+
+  it('leitor do estudo / sem permissão das Áreas NBR: "Trazer unidades" desligado com o motivo', () => {
+    montar({ empreendimento: empreendimentoFalso({ bloqueio: 'Você é leitor deste estudo' }) });
+    const b = screen.getByRole('button', { name: 'Trazer unidades do Empreendimento' });
+    expect(b).toBeDisabled();
+    expect(b.closest('[title]')).toHaveAttribute('title', 'Você é leitor deste estudo');
   });
 
   it('lote recusado: o erro aparece no painel e nada é ligado', async () => {
@@ -708,5 +762,42 @@ describe('TelaAmbientes · catálogo não lido (revisão de 06/12/2026)', () => 
     const novo = screen.getByRole('button', { name: /Novo uso/ });
     expect(novo).toBeDisabled();
     expect(novo.closest('[title]')).toHaveAttribute('title', expect.stringMatching(/recarregue/i));
+  });
+});
+
+describe('TelaAmbientes · fileira "Unidade:" (revisão de 06/12/2026)', () => {
+  beforeEach(() => {
+    localStorage.clear();
+    Element.prototype.scrollIntoView = vi.fn();
+  });
+
+  it('mostra as unidades deste pavimento e as sem cômodo; esconde a que tem cômodos só noutro lugar', () => {
+    const base = cena().m;
+    const m = applyBatch(base, [
+      { type: 'AddUnidade', numero: '301', labelIds: [base.labels[0].id] },
+      { type: 'AddUnidade', numero: '401' },
+    ]).model;
+    const [u301, u401] = m.unidades!;
+    montar({
+      model: m,
+      unidades: [
+        { id: 'u101', rotulo: '101' },
+        { id: u301.id, rotulo: '301' },
+        { id: u401.id, rotulo: '401' },
+      ],
+    });
+    expect(screen.getByRole('button', { name: 'Atribuir à unidade 101' })).toBeInTheDocument(); // a Sala é dela
+    expect(screen.getByRole('button', { name: 'Atribuir à unidade 401' })).toBeInTheDocument(); // sem cômodo: recém-trazida
+    expect(screen.queryByRole('button', { name: 'Atribuir à unidade 301' })).not.toBeInTheDocument();
+  });
+
+  it('mais de 12: vira um seletor que aplica aos marcados', async () => {
+    const user = userEvent.setup();
+    const unidades = Array.from({ length: 13 }, (_, i) => ({ id: `u${i}`, rotulo: `${101 + i}` }));
+    const { props, coz } = montar({ unidades });
+    expect(screen.queryByRole('button', { name: 'Atribuir à unidade 101' })).not.toBeInTheDocument();
+    await user.click(screen.getByLabelText('Selecionar Cozinha'));
+    await user.selectOptions(screen.getByLabelText('Unidade dos marcados'), 'u2');
+    expect(props.onRunBatch).toHaveBeenCalledWith([{ type: 'SetUnidadeDoAmbiente', spaceId: coz, unidadeId: 'u2', nome: 'Cozinha' }]);
   });
 });

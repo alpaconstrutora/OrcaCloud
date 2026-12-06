@@ -68,9 +68,10 @@ export const blueprintEstudoDoEmpreendimento = {
    */
   async ligarUnidades(pares: readonly { unitId: string; chave: string }[]): Promise<number> {
     if (pares.length === 0) return 0;
+    // `.select('id')`: a RLS que recorta devolve 0 linhas SEM erro — sem conferir, a falha passava por sucesso.
     const gravacoes = await Promise.all(
-      pares.map((c) => supabase.from('empreendimento_units').update({ blueprint_unidade_chave: c.chave }).eq('id', c.unitId)),
-    ).catch(() => pares.map(() => ({ error: { message: 'falhou' } })));
-    return gravacoes.filter((r) => r.error).length;
+      pares.map((c) => supabase.from('empreendimento_units').update({ blueprint_unidade_chave: c.chave }).eq('id', c.unitId).select('id')),
+    ).catch(() => pares.map(() => ({ data: null, error: { message: 'falhou' } })));
+    return gravacoes.filter((r) => r.error || !r.data || r.data.length === 0).length;
   },
 };

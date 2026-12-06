@@ -9620,9 +9620,21 @@ export default function BlueprintEditor({ study, branchId, onBack, onTrocarRamo,
       pavimentosPorTorre: unidadesDoEmpreendimento.pavimentosPorTorre,
       carregando: !lido && !unidadesDoEmpreendimento.erro,
       erro: unidadesDoEmpreendimento.erro,
-      onLigar: (pares) => blueprintEstudoDoEmpreendimento.ligarUnidades(pares),
+      // Leitor não grava (o lote já recusaria, mas "só ligar" não passa pelo lote); a ligação é a mesma que a devolução
+      // da fração mexe, então pede a mesma permissão das Áreas NBR 12721 (revisão de 06/12/2026).
+      bloqueio: somenteLeitura
+        ? 'Você é leitor deste estudo: pode ver tudo, mas não alterar. Peça a um editor para mudar seu papel em Colaborar › Acesso.'
+        : edicaoAreasNbr.pode
+          ? null
+          : (edicaoAreasNbr.motivo ?? 'Ligar as unidades ao Empreendimento pede a permissão de editar as Áreas NBR 12721.'),
+      // Depois de ligar, relê: a lista com as chaves velhas proporia "será ligada" de novo (e o casamento usa as chaves).
+      onLigar: async (pares) => {
+        const falhas = await blueprintEstudoDoEmpreendimento.ligarUnidades(pares);
+        setRecargaDasUnidades((n) => n + 1);
+        return falhas;
+      },
     };
-  }, [empreendimentoVinculado, unidadesDoEmpreendimento]);
+  }, [empreendimentoVinculado, unidadesDoEmpreendimento, somenteLeitura, edicaoAreasNbr]);
   /**
    * AS TORRES DO EMPREENDIMENTO NA MASSA (27/10/2026): *"os dados do empreendimento … aba torres e unidades deve-se
    * ser vinculados. Torre A e Torre B, quantidade de pavimentos, nome dos pavimentos"*. A estrutura de cada torre

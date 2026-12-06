@@ -210,7 +210,7 @@ export default function TelaUnidades({ model, quadro, onRun, onRunBatch, erro, f
         );
       case 'areaPrivativaM2':
         return (
-          <span className="block text-right text-sm font-semibold tabular-nums text-gray-900" title={`eixo ${fmt(mm2ParaM2(u.areaDeEixoMm2))} + externas ${fmt(mm2ParaM2(u.areaDasParedesExternasMm2))}`}>
+          <span className="block text-right text-sm font-semibold tabular-nums text-gray-900" title={`eixo ${fmt(mm2ParaM2(u.areaDeEixoMm2))} + metade de fora da fachada e do corredor ${fmt(mm2ParaM2(u.areaDasParedesExternasMm2))}`}>
             {u.ambientes.length ? fmt(mm2ParaM2(u.areaPrivativaMm2)) : '—'}
           </span>
         );
@@ -256,8 +256,8 @@ export default function TelaUnidades({ model, quadro, onRun, onRunBatch, erro, f
         {semAmbiente > 0 && <span className="text-amber-700"> · {semAmbiente} sem ambientes</span>}
         {semUnidade > 0 && <span className="text-slate-500"> · {semUnidade} ambiente(s) fora de unidade (áreas comuns ou por compor)</span>}
         <p className="mt-1 text-xs text-slate-500">
-          Área privativa pelo critério da NBR 12721: ambientes medidos pelo eixo das paredes (a geminada e a divisa com área comum entram pela metade) mais a metade
-          externa das paredes externas. Área comum do pavimento = construída − privativas.{' '}
+          Área privativa: pelo eixo só a parede dividida com outra unidade; a da fachada e a do corredor/hall (área comum) entram inteiras, pela face
+          externa. Área comum do pavimento = construída − privativas.{' '}
           {fracaoNbr
             ? 'Fração ideal = a do Quadro IV-B da NBR 12721 (Analisar › Áreas NBR 12721), com os coeficientes de equivalência e o rateio das áreas comuns.'
             : 'Fração estimada = privativa ÷ Σ privativas, sem coeficiente de equivalência — a fração ideal da incorporação sai em Analisar › Áreas NBR 12721.'}

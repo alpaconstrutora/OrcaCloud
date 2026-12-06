@@ -827,7 +827,7 @@ import {
   encostosSemJuncao,
   isFreeWallEnd,
   faceInternaMm,
-  areaRecuada,
+  areaUtilDoAmbiente,
   areaConstruidaMm2,
   pontaEsticada,
   point,
@@ -3689,10 +3689,7 @@ export default function BlueprintEditor({ study, branchId, onBack, onTrocarRamo,
           luz: conferirIluminacao(
             s,
             editor.model.terminais ?? [],
-            areaRecuada(
-              s.ring,
-              editor.model.walls.filter((w) => w.levelId === s.levelId),
-            ).areaMm2 / 1_000_000,
+            areaUtilDoAmbiente(s, editor.model.walls) / 1_000_000,
             // O tipo decide se a luz na parede vale por luz de teto (nota 2 de 9.5.2.1.1).
             etiquetaDoAmbiente(s, editor.model.labels)?.tipoDeAmbiente,
           ),
@@ -3702,10 +3699,7 @@ export default function BlueprintEditor({ study, branchId, onBack, onTrocarRamo,
             etiquetaDoAmbiente(s, editor.model.labels)?.tipoDeAmbiente,
             editor.model.walls.filter((w) => w.levelId === s.levelId),
             editor.model.terminais ?? [],
-            areaRecuada(
-              s.ring,
-              editor.model.walls.filter((w) => w.levelId === s.levelId),
-            ).areaMm2 / 1_000_000,
+            areaUtilDoAmbiente(s, editor.model.walls) / 1_000_000,
           ),
           // ÁREA ÚTIL, pela face interna — é a que se habita e a que se
           // reveste. A de EIXO (`s.areaMm2`) continua existindo: ela é a
@@ -3714,10 +3708,7 @@ export default function BlueprintEditor({ study, branchId, onBack, onTrocarRamo,
           // quiser vê-la tem a aba Quantitativos, que mostra as duas lado a
           // lado.
           areaM2:
-            areaRecuada(
-              s.ring,
-              editor.model.walls.filter((w) => w.levelId === s.levelId),
-            ).areaMm2 / 1_000_000,
+            areaUtilDoAmbiente(s, editor.model.walls) / 1_000_000,
           // PERÍMETRO INTERNO, pelas faces — o par da área útil acima, e o que a
           // NBR 5410 mede (9.5.2.2.1). Antes era o de EIXO, e a linha da norma
           // logo abaixo dizia "19,4 m" ao lado de um "Perímetro 20,00 m": dois

@@ -10,8 +10,10 @@
  * ─── A SOMA FECHA COM A ÁREA CONSTRUÍDA ────────────────────────────────────
  *
  * O ambiente desenhado é medido pelo EIXO das paredes. A privativa da NBR 12721
- * é o eixo mais a metade das paredes externas da unidade — essa metade entra
- * como um espaço próprio da unidade ("Paredes externas — 101"). O que sobra
+ * é o eixo mais a metade de fora das paredes que a unidade leva inteiras — a
+ * da fachada e a do corredor/hall (05/12/2026) — e essa metade entra como um
+ * espaço próprio da unidade ("Paredes externas — 101"). A do corredor sai do
+ * ambiente comum do outro lado, que a tinha no anel de eixo. O que sobra
  * da área construída do pavimento (paredes internas, metade externa dos
  * comuns) entra como "Paredes e circulação — <pavimento>", comum proporcional
  * coberto de padrão. Assim o Quadro I de cada pavimento fecha com a área
@@ -47,6 +49,7 @@ import {
 import { areaConstruidaMm2 } from './blueprintKernel/quantities';
 import { exposicaoDoNivel } from './blueprintExposicaoTermica';
 import { uidDoPavimentoTipo } from './blueprintPavimentoTipoDaMassa';
+import { ladoEntraInteiro } from './blueprintUnidades';
 import { HIPOTESES_DE_NUMERACAO_PADRAO, unidadesDoPredio, type HipotesesDeNumeracao, type UnidadeDoPredio } from './blueprintUnidadesDoPredio';
 import type { EntradaNbr12721, EspacoNbr, SaidaNbr12721 } from './nbr12721/tipos';
 import { calcularNbr12721, VERSAO_DO_MOTOR_NBR12721 } from './nbr12721/quadros';
@@ -550,6 +553,15 @@ export function entradaDoEstudo(model: BlueprintModel, hip: HipotesesNbr12721 = 
     vagasVinculadas.push({ uid: v.uid, levelId: v.levelId, areaMm2: area, c });
   }
 
+  // ── parede do corredor/hall (05/12/2026): a unidade leva a parede INTEIRA (face externa), então a metade
+  // dela que o anel de eixo do ambiente comum tinha sai dele — senão a mesma faixa contaria duas vezes.
+  for (const u of predio.unidades) {
+    for (const p of u.medida.paredes) {
+      if (p.lado !== 'COMUM' || !p.ambienteComumId) continue;
+      descontoDoAmbiente.set(p.ambienteComumId, (descontoDoAmbiente.get(p.ambienteComumId) ?? 0) + (p.comprimentoMm * p.espessuraMm) / 2);
+    }
+  }
+
   // ── ambientes desenhados.
   const somaPorNivel = new Map<ObjectId, number>();
   const somar = (levelId: ObjectId, a: number) => somaPorNivel.set(levelId, (somaPorNivel.get(levelId) ?? 0) + a);
@@ -563,7 +575,7 @@ export function entradaDoEstudo(model: BlueprintModel, hip: HipotesesNbr12721 = 
     somar(s.levelId, s.areaMm2);
     const area = s.areaMm2 - desconto;
     if (area <= 0) {
-      if (desconto > 0) avisos.push(`${nome}: as vagas vinculadas ocupam o ambiente inteiro — ele não entra.`);
+      if (desconto > 0) avisos.push(`${nome}: as vagas vinculadas e as paredes levadas pelas unidades ocupam o ambiente inteiro — ele não entra.`);
       continue;
     }
     const e = espaco(s.labelUid ?? `amb:${s.id}`, nome, s.levelId, area, c, dona ? codigoPorChave.get(dona.chave)! : null, !!vinculo);
@@ -574,20 +586,23 @@ export function entradaDoEstudo(model: BlueprintModel, hip: HipotesesNbr12721 = 
     espacos.push(espaco(`vaga:${v.uid}`, `Vaga ${model.vagas.find((x) => x.uid === v.uid)?.numero ?? ''}`.trim(), v.levelId, v.areaMm2, v.c, null, true));
   }
 
-  // ── metade das paredes externas de cada unidade, por pavimento.
+  // ── metade de fora das paredes que a unidade leva inteiras (fachada e corredor/hall), por pavimento. Só a da
+  // FACHADA soma no pavimento: a do corredor já estava no anel do ambiente comum e saiu dele acima.
   const paredePorId = new Map(model.walls.map((w) => [w.id, w]));
   for (const u of predio.unidades) {
-    const porNivel = new Map<ObjectId, number>();
+    const porNivel = new Map<ObjectId, { total: number; fachada: number }>();
     for (const p of u.medida.paredes) {
-      if (p.lado !== 'EXTERNA') continue;
+      if (!ladoEntraInteiro(p.lado)) continue;
       const w = paredePorId.get(p.wallId);
       if (!w) continue;
-      porNivel.set(w.levelId, (porNivel.get(w.levelId) ?? 0) + (p.comprimentoMm * p.espessuraMm) / 2);
+      const meia = (p.comprimentoMm * p.espessuraMm) / 2;
+      const atual = porNivel.get(w.levelId) ?? { total: 0, fachada: 0 };
+      porNivel.set(w.levelId, { total: atual.total + meia, fachada: atual.fachada + (p.lado === 'EXTERNA' ? meia : 0) });
     }
-    for (const [levelId, area] of porNivel) {
-      const a = Math.round(area);
+    for (const [levelId, { total, fachada }] of porNivel) {
+      const a = Math.round(total);
       if (a <= 0) continue;
-      somar(levelId, a);
+      somar(levelId, Math.round(fachada));
       espacos.push(espaco(`paredes:${u.chave}:${levelId}`, `Paredes externas — ${u.numero}`, levelId, a, { cobertura: 'PADRAO' }, codigoPorChave.get(u.chave)!, false));
     }
   }

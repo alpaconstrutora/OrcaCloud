@@ -41,7 +41,7 @@ import { desenharHidrossanitaria, desenharLegendaHidro, type RedeDaPrancha } fro
 import type { Anotacao, BlueprintModel, Point, Wall } from './blueprintKernel';
 import { anotacoesNaOrdem, linhasDaRegiao } from './blueprintAnotacoes';
 import { contornoDaNuvem, cotaAngularDesenhada, cotaLinearDesenhada, dataDaRevisaoBr, linhasDaHachura, pontaDaSeta, posicaoDaEtiquetaDaNuvem, revisoesDasAnotacoes, revisoesDoModelo, COR_PADRAO_DA_ANOTACAO, type RevisaoDaPrancha } from './blueprintAnotacoes';
-import { acabamentosDoAmbiente, contornoEmPlanta, ehConjunto, extensaoDeCanto, isFreeWallEnd, wallLength } from './blueprintKernel';
+import { acabamentosDoAmbiente, areaUtilDoAmbiente, contornoEmPlanta, ehConjunto, extensaoDeCanto, isFreeWallEnd, wallLength } from './blueprintKernel';
 import { linhasDoPadrao } from './blueprintPadroes';
 import { simboloDaElevacao, simboloDasFolhas } from './blueprintFolhas';
 import { DENOMINADOR_MAXIMO_DO_DETALHE, PENA_MM, type Pena } from './blueprintSimbolosMobiliario';
@@ -777,7 +777,8 @@ export function desenharPlanta(
   for (const s of model.spaces) {
     const cx = s.ring.reduce((soma, p) => soma + p.x, 0) / s.ring.length;
     const cy = s.ring.reduce((soma, p) => soma + p.y, 0) / s.ring.length;
-    const area = (s.areaMm2 / 1_000_000).toFixed(2).replace('.', ',');
+    // ÁREA ÚTIL (05/12/2026) — a mesma da tela; a de eixo segue no canônico e nos Quantitativos.
+    const area = (areaUtilDoAmbiente(s, model.walls) / 1_000_000).toFixed(2).replace('.', ',');
 
     if (s.name) d.texto(px(cx), py(cy), s.name, ESPESSURA_TEXTO_MM);
     d.texto(px(cx), py(cy) + ESPESSURA_TEXTO_MM, `${area} m²`, ESPESSURA_TEXTO_MM * 0.8);

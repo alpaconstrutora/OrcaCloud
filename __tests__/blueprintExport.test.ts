@@ -287,8 +287,10 @@ describe('exportação · o que vai para o papel', () => {
 
     const textos = desenhar({}, nomeada).textos();
     expect(textos).toContain('Cozinha');
-    // Área de EIXO, que é a que o `Space` carrega: 4,00 × 3,00 = 12,00 m².
-    expect(textos).toContain('12,00 m²');
+    // Área ÚTIL, pela face interna (05/12/2026: "para ambientes permanece apenas face interna"): 3,85 × 2,85 —
+    // não mais os 12,00 m² de EIXO que o `Space` carrega.
+    expect(textos).toContain('10,97 m²');
+    expect(textos).not.toContain('12,00 m²');
   });
 
   it('o desenho cabe dentro das margens do papel', () => {

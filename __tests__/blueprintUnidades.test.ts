@@ -110,22 +110,23 @@ describe('medidas', () => {
     const q = quadroDeUnidades(x);
     const u101 = q.unidades.find((u) => u.numero === '101')!;
     expect(u101.areaDeEixoMm2).toBe(36_000_000);
-    // Dois lados externos de 6 m × 200 mm / 2 = 600.000 mm² cada.
-    expect(u101.areaDasParedesExternasMm2).toBe(1_200_000);
-    expect(u101.areaPrivativaMm2).toBe(37_200_000);
+    // Dois lados externos de 6 m × 200 mm / 2 = 600.000 mm² cada, mais o lado do HALL (área comum, 05/12/2026):
+    // 6 m × 150 mm / 2 = 450.000 — a parede do corredor entra inteira, como a fachada.
+    expect(u101.areaDasParedesExternasMm2).toBe(1_650_000);
+    expect(u101.areaPrivativaMm2).toBe(37_650_000);
     expect(u101.paredes.map((p) => p.lado).sort()).toEqual(['COMUM', 'EXTERNA', 'EXTERNA', 'GEMINADA']);
     expect(u101.geminadaCom).toEqual([q.unidades.find((u) => u.numero === '102')!.id]);
     expect(u101.fracaoIdeal).toBeCloseTo(0.5, 9);
     expect(q.paredesGeminadas.size).toBe(1);
     const meio = x.walls.find((w) => w.a.x === 6000 && w.b.x === 6000)!;
     expect(q.paredesGeminadas.has(meio.id)).toBe(true);
-    // Pavimento: construída pela face externa = 12,2 × 8,2 m; comum = construída − 2 × 37,2.
+    // Pavimento: construída pela face externa = 12,2 × 8,2 m; comum = construída − 2 × 37,65.
     const pav = q.pavimentos[0];
     expect(pav.areaConstruidaMm2).toBe(12_200 * 8_200);
     expect(pav.unidades).toBe(2);
-    expect(pav.areaPrivativaMm2).toBe(74_400_000);
-    expect(pav.areaComumMm2).toBe(12_200 * 8_200 - 74_400_000);
-    expect(q.totalPrivativaMm2).toBe(74_400_000);
+    expect(pav.areaPrivativaMm2).toBe(75_300_000);
+    expect(pav.areaComumMm2).toBe(12_200 * 8_200 - 75_300_000);
+    expect(q.totalPrivativaMm2).toBe(75_300_000);
   });
 
   it('dois ambientes na MESMA unidade: a parede entre eles é INTERNA e a privativa soma os dois; o hall na unidade vira privativo', () => {
@@ -134,8 +135,9 @@ describe('medidas', () => {
     const med = medirUnidade(x, x.unidades[0]);
     expect(med.paredes.filter((p) => p.lado === 'INTERNA')).toHaveLength(2); // o mesmo trecho visto dos dois ambientes
     expect(med.paredes.some((p) => p.lado === 'GEMINADA')).toBe(false);
-    // Eixo 72 m² + externas: 2 × (6 m baixo) + 2 × (6 m lateral) = 24 m × 0,1 = 2,4 m².
-    expect(med.areaPrivativaMm2).toBe(72_000_000 + 2_400_000);
+    // Eixo 72 m² + externas: 2 × (6 m baixo) + 2 × (6 m lateral) = 24 m × 0,1 = 2,4 m²; + a parede do hall
+    // (área comum, entra inteira): 12 m × 0,075 = 0,9 m².
+    expect(med.areaPrivativaMm2).toBe(72_000_000 + 2_400_000 + 900_000);
     expect(med.levelIds).toHaveLength(1);
     expect(rotuloDaUnidade({ numero: '101', tipologia: '3 dorm.', pcd: true })).toBe('Un. 101 · 3 dorm. · PCD');
     expect(rotuloDaUnidade({ numero: '101', tipologia: '3 dorm.', pcd: false }, true)).toBe('Un. 101');

@@ -117,6 +117,7 @@ import {
   acabamentosOuAusente,
   departamentoNormalizado,
   classificacaoDoAmbiente,
+  MAX_CHARS_DO_USO_DO_CATALOGO,
   type UsoDoAmbiente,
   classificacaoNbr12721Valida,
   findAmbienteDeclarado,
@@ -1472,7 +1473,7 @@ export type Command =
   /** ESQUADRIA CONFIGURÁVEL (0.98.0): as folhas e a bandeira. Só porta e janela. `null` volta ao desenho de sempre. */
   | { type: 'SetOpeningConfiguracao'; openingId: ObjectId; configuracao: ConfiguracaoDaEsquadria | null }
   /** Nome vazio remove a etiqueta. */
-  | { type: 'NameSpace'; spaceId: ObjectId; name: string; tipoDeAmbiente?: TipoDeAmbiente | null; uso?: UsoDoAmbiente | null; acabamentos?: AcabamentosDoAmbiente | null; departamento?: string | null }
+  | { type: 'NameSpace'; spaceId: ObjectId; name: string; tipoDeAmbiente?: TipoDeAmbiente | null; uso?: UsoDoAmbiente | null; usoDoCatalogo?: string | null; acabamentos?: AcabamentosDoAmbiente | null; departamento?: string | null }
   /**
    * NOME DE AMBIENTE POR PONTO (P2.35, Padrão ÒPURA): a etiqueta nasce em `at`,
    * no pavimento dado, no MESMO lote que cria as paredes — o ambiente ainda não
@@ -1481,13 +1482,13 @@ export type Command =
    * ambiente (as paredes não fecharam), a etiqueta fica no ponto e passa a
    * nomear o ambiente assim que ele fechar — é o que `recomputeSpaces` faz.
    */
-  | { type: 'PlaceSpaceLabel'; levelId: ObjectId; at: Point; name: string; tipoDeAmbiente?: TipoDeAmbiente | null; uso?: UsoDoAmbiente | null }
+  | { type: 'PlaceSpaceLabel'; levelId: ObjectId; at: Point; name: string; tipoDeAmbiente?: TipoDeAmbiente | null; uso?: UsoDoAmbiente | null; usoDoCatalogo?: string | null }
   /**
    * Classifica a ETIQUETA de um ambiente. `null` volta a "a classificar".
    * `acabamentos` (E7.2) SUBSTITUI o conjunto inteiro (piso, forro e rodapé);
    * `null` limpa. Ausente não mexe.
    */
-  | { type: 'SetSpaceLabelProps'; labelId: ObjectId; tipoDeAmbiente?: TipoDeAmbiente | null; uso?: UsoDoAmbiente | null; acabamentos?: AcabamentosDoAmbiente | null; departamento?: string | null }
+  | { type: 'SetSpaceLabelProps'; labelId: ObjectId; tipoDeAmbiente?: TipoDeAmbiente | null; uso?: UsoDoAmbiente | null; usoDoCatalogo?: string | null; acabamentos?: AcabamentosDoAmbiente | null; departamento?: string | null }
   /**
    * Renomeia e reposiciona um pavimento. Campo omitido fica como está — o painel
    * edita uma propriedade de cada vez.
@@ -6388,12 +6389,28 @@ function colocarEtiqueta(next: BlueprintModel, diff: Diff, command: ComandoPlace
  * `classificacaoDoAmbiente` (uso manda; tipo é derivado). Nada pedido, nada muda.
  * O uso ausente não vira chave `uso: null` na etiqueta.
  */
-function aplicarClassificacao(label: SpaceLabel, pedido: { tipoDeAmbiente?: TipoDeAmbiente | null; uso?: UsoDoAmbiente | null }): void {
-  if (pedido.tipoDeAmbiente === undefined && pedido.uso === undefined) return;
+function aplicarClassificacao(label: SpaceLabel, pedido: { tipoDeAmbiente?: TipoDeAmbiente | null; uso?: UsoDoAmbiente | null; usoDoCatalogo?: string | null }): void {
+  if (pedido.tipoDeAmbiente === undefined && pedido.uso === undefined && pedido.usoDoCatalogo === undefined) return;
+  const usoAntes = label.uso ?? null;
   const c = classificacaoDoAmbiente(label, pedido);
+  // USO DA ORGANIZAÇÃO (0.112.0): pedido → vale por cima do uso de base (que tem de existir); `null` → sai. Não
+  // pedido → fica só se nada tocou no uso: pedir um uso (mesmo o atual) sem ele volta ao rótulo padrão do uso;
+  // só tipo fica com ele se o uso de base sobreviveu.
+  let doCatalogo: string | null = label.usoDoCatalogo ?? null;
+  if (pedido.usoDoCatalogo !== undefined) {
+    doCatalogo = pedido.usoDoCatalogo;
+    if (doCatalogo !== null) {
+      if (!c.uso) throw new KernelError('BAD_SPACE_KIND', 'Uso da organização sem o uso de base (Sala, Escritório…) que ele segue');
+      if (doCatalogo.length === 0 || doCatalogo.length > MAX_CHARS_DO_USO_DO_CATALOGO) throw new KernelError('BAD_SPACE_KIND', 'Id do uso da organização inválido');
+    }
+  } else if (pedido.uso !== undefined || c.uso !== usoAntes) {
+    doCatalogo = null;
+  }
   label.tipoDeAmbiente = c.tipoDeAmbiente;
   if (c.uso) label.uso = c.uso;
   else delete label.uso;
+  if (doCatalogo && c.uso) label.usoDoCatalogo = doCatalogo;
+  else delete label.usoDoCatalogo;
 }
 
 /** Aplica UM comando. O hash sai daqui porque quem pede um comando só o usa. */
@@ -7058,7 +7075,7 @@ export function sincronizarGrupos(next: BlueprintModel, diff: Diff, copiasAntes:
       for (const l of etiquetasDaOrigem) {
         const uid = uidDaCopia(i.uid, l.uid);
         esperadas.add(uid);
-        const campos = { levelId: i.levelId, at: T(l.at), name: l.name, tipoDeAmbiente: l.tipoDeAmbiente ?? null, uso: l.uso ?? null, departamento: l.departamento ?? null, nbr12721: l.nbr12721 ? { ...l.nbr12721 } : undefined };
+        const campos = { levelId: i.levelId, at: T(l.at), name: l.name, tipoDeAmbiente: l.tipoDeAmbiente ?? null, uso: l.uso ?? null, usoDoCatalogo: l.usoDoCatalogo, departamento: l.departamento ?? null, nbr12721: l.nbr12721 ? { ...l.nbr12721 } : undefined };
         const existente = etiquetaPorUid.get(uid);
         if (existente) {
           Object.assign(existente, campos);

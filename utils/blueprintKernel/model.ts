@@ -1190,6 +1190,8 @@ export const MAX_ALTURA_DE_RODAPE_MM = 500;
 
 /** Departamento do ambiente (P2.22): até 40 caracteres, sem espaço nas pontas. */
 export const MAX_CHARS_DO_DEPARTAMENTO = 40;
+/** Teto do id do uso da organização (um uuid tem 36). */
+export const MAX_CHARS_DO_USO_DO_CATALOGO = 64;
 
 export function clonarAcabamentos(a: AcabamentosDoAmbiente | undefined): AcabamentosDoAmbiente | undefined {
   if (!a) return undefined;
@@ -1335,6 +1337,13 @@ export interface SpaceLabel {
   tipoDeAmbiente?: TipoDeAmbiente | null;
   /** O uso do cômodo (0.102.0) — ver `USOS_DO_AMBIENTE`. Ausente = só o tipo (desenho antigo) ou a classificar. */
   uso?: UsoDoAmbiente | null;
+  /**
+   * O USO DA ORGANIZAÇÃO (0.112.0) — o id da linha de `blueprint_usos_de_ambiente` ("Home office") que o cômodo
+   * tem por cima de `uso`, o uso de base ("se comporta como Escritório"). Só existe junto com `uso`: as
+   * disciplinas leem `uso`; este só dá o rótulo e a cor. Trocar o uso de base sem trazê-lo o derruba. Omitido no
+   * canônico quando ausente.
+   */
+  usoDoCatalogo?: string;
   /** Piso, forro e rodapé (E7.2). Omitido no canônico quando ausente. */
   acabamentos?: AcabamentosDoAmbiente;
   /**
@@ -6153,6 +6162,13 @@ export function assertModelInvariants(model: BlueprintModel): void {
       }
       if (l.tipoDeAmbiente !== TIPO_NBR5410_DO_USO[l.uso]) {
         throw new KernelError('BAD_SPACE_KIND', `Etiqueta ${l.id}: o uso ${l.uso} conta como ${TIPO_NBR5410_DO_USO[l.uso]} na NBR 5410, não ${l.tipoDeAmbiente ?? 'sem tipo'}`);
+      }
+    }
+    // USO DA ORGANIZAÇÃO (0.112.0): só por cima de um uso de base, e um id de verdade.
+    if (l.usoDoCatalogo != null) {
+      if (l.uso == null) throw new KernelError('BAD_SPACE_KIND', `Etiqueta ${l.id}: uso da organização sem o uso de base`);
+      if (typeof l.usoDoCatalogo !== 'string' || l.usoDoCatalogo.length === 0 || l.usoDoCatalogo.length > MAX_CHARS_DO_USO_DO_CATALOGO) {
+        throw new KernelError('BAD_SPACE_KIND', `Etiqueta ${l.id}: id do uso da organização inválido`);
       }
     }
     // DEPARTAMENTO (P2.22): quando declarado, texto aparado, não vazio, até o limite.

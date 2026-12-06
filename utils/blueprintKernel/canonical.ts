@@ -1130,6 +1130,8 @@ function projetar(model: BlueprintModel): {
       tipoDeAmbiente: l.tipoDeAmbiente ?? undefined,
       // USO (0.102.0): só quando declarado — o desenho que só tem tipo não muda de hash.
       uso: l.uso ?? undefined,
+      // USO DA ORGANIZAÇÃO (0.112.0): só quando declarado.
+      usoDoCatalogo: l.usoDoCatalogo ?? undefined,
       // DEPARTAMENTO (0.56.0, P2.22): só quando declarado.
       departamento: l.departamento ?? undefined,
       // NBR 12721 (0.100.0): só quando classificada.
@@ -2010,6 +2012,8 @@ export interface CanonicalPayload {
     tipoDeAmbiente?: string;
     /** Uso do ambiente (sala, lavabo…). Ausente sob kernel < 0.102.0 e quando não declarado; com ele, o tipo é o do uso. */
     uso?: string;
+    /** Id do uso da organização por cima do `uso`. Ausente sob kernel < 0.112.0 e quando não declarado. */
+    usoDoCatalogo?: string;
     /** Departamento (setor) do ambiente. Ausente sob kernel < 0.56.0 e quando não declarado. */
     departamento?: string;
     /** Classificação NBR 12721. Ausente sob kernel < 0.100.0 e quando não classificada. */
@@ -2807,6 +2811,7 @@ export function modelFromCanonicalPayload(payload: CanonicalPayload): BlueprintM
       name: l.name,
       tipoDeAmbiente: (l.tipoDeAmbiente as TipoDeAmbiente) ?? null,
       ...(l.uso ? { uso: l.uso as UsoDoAmbiente } : {}),
+      ...(l.usoDoCatalogo ? { usoDoCatalogo: l.usoDoCatalogo } : {}),
       ...(l.departamento ? { departamento: l.departamento } : {}),
       ...(l.nbr12721 ? { nbr12721: nbr12721DoCanonico(l.nbr12721) } : {}),
       ...(l.acabamentos

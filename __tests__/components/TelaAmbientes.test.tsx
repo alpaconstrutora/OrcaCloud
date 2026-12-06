@@ -20,8 +20,10 @@ import { COR_MARCADO, COR_SOB_O_MOUSE, type LinhaDoAmbiente } from '../../utils/
 type PropsDoCanvas = {
   tool: string;
   levelId: string | null;
+  selectedIds: string[];
+  componentes?: unknown[];
   coresDosAmbientes?: Map<string, string>;
-  navegacao?: { seq: number; acao: string; em?: { x: number; y: number } } | null;
+  navegacao?: { seq: number; acao: string; em?: { x: number; y: number }; caixa?: { minX: number; minY: number; maxX: number; maxY: number } } | null;
   onClicarAmbiente?: (id: string) => void;
 };
 const canvas = vi.hoisted(() => ({ props: null as null | PropsDoCanvas }));
@@ -74,7 +76,13 @@ function montar(over: Partial<PropsDaTelaAmbientes> = {}) {
       <TelaAmbientes {...props} />
     </ConfirmProvider>,
   );
-  return { ...r, props, sala, coz };
+  const rerender = () =>
+    r.rerender(
+      <ConfirmProvider>
+        <TelaAmbientes {...props} />
+      </ConfirmProvider>,
+    );
+  return { ...r, rerender, props, sala, coz };
 }
 
 describe('TelaAmbientes', () => {
@@ -272,7 +280,50 @@ describe('TelaAmbientes', () => {
     montar({ foco: { seq: 1, ids: [coz] } });
     expect(screen.getByLabelText('Selecionar Cozinha')).toBeChecked();
     expect(Element.prototype.scrollIntoView).toHaveBeenCalled();
-    expect(canvas.props?.navegacao?.acao).toBe('CENTRALIZAR');
+    // O duplo clique enquadra o cômodo COM a vizinhança (a Cozinha vai de x 4000 a 8000).
+    const nav = canvas.props?.navegacao;
+    expect(nav?.acao).toBe('ENQUADRAR');
+    expect(nav?.caixa?.minX).toBeLessThan(4000);
+    expect(nav?.caixa?.maxX).toBeGreaterThan(8000);
+  });
+
+  it('a planta abre enquadrada no pavimento e reenquadra ao trocar de pavimento', async () => {
+    const user = userEvent.setup();
+    montar();
+    expect(canvas.props?.navegacao?.acao).toBe('ENQUADRAR');
+    expect(canvas.props?.navegacao?.caixa).toBeUndefined();
+    const seq = canvas.props!.navegacao!.seq;
+    await user.selectOptions(screen.getByLabelText('Pavimento'), 'lvl_2');
+    expect(canvas.props?.navegacao?.acao).toBe('ENQUADRAR');
+    expect(canvas.props!.navegacao!.seq).toBeGreaterThan(seq);
+  });
+
+  it('a planta recebe as camadas do editor (móveis, louças, desenho de fundo)', () => {
+    const componentes = [{ id: 'cmp_1' }];
+    montar({ camadas: { componentes } as unknown as PropsDaTelaAmbientes['camadas'] });
+    expect(canvas.props?.componentes).toBe(componentes);
+  });
+
+  it('a seleção vazia do canvas é a MESMA a cada render (um [] novo redesenharia a planta sem parar)', () => {
+    const { rerender } = montar();
+    const antes = canvas.props!.selectedIds;
+    rerender();
+    expect(canvas.props!.selectedIds).toBe(antes);
+  });
+
+  it('a tabela mostra as linhas na ordem em que o próximo anda: unidade, sem unidade por último, nome natural', () => {
+    montar();
+    const nomes = screen.getAllByRole('checkbox', { name: /^Selecionar (?!todas)/i }).map((c) => c.getAttribute('aria-label'));
+    expect(nomes).toEqual(['Selecionar Sala', 'Selecionar Ambiente 3', 'Selecionar Cozinha']);
+  });
+
+  it('com busca, classificar o último à vista avisa que faltam outros fora da busca', async () => {
+    const user = userEvent.setup();
+    localStorage.setItem('blueprint:tela-ambientes:busca', JSON.stringify('cozinha'));
+    montar();
+    await user.click(screen.getByLabelText('Selecionar Cozinha'));
+    await user.click(screen.getByRole('button', { name: 'Classificar como Cozinha' }));
+    expect(screen.getByRole('status')).toHaveTextContent('Todos os ambientes à vista estão classificados — falta 1 fora da busca e do filtro.');
   });
 
   it('planta grande: o canvas mostra o pavimento com a ferramenta Ambiente; clicar no cômodo marca e desmarca a linha', () => {

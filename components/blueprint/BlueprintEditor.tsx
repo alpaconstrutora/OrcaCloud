@@ -2098,6 +2098,9 @@ export default function BlueprintEditor({ study, branchId, onBack, onTrocarRamo,
    * e as emissões anteriores são leitura longa, não um formulário curto.
    */
   const [telaAberta, setTelaAberta] = useState<TelaDaEletrica | null>(telaInicial ?? null);
+  /** Para os atalhos de janela (efeitos sem a tela nas deps): com uma tela aberta o editor está escondido. */
+  const telaAbertaRef = useRef(telaAberta);
+  telaAbertaRef.current = telaAberta;
   /**
    * E6.2 — o CENTRO DE CARGAS marcado na planta: de qual quadro ('TODOS' sem
    * quadro) e onde o quadro estava ao marcar. É marca de VISTA (não vai para o
@@ -3352,6 +3355,8 @@ export default function BlueprintEditor({ study, branchId, onBack, onTrocarRamo,
       if (e.key.toLowerCase() === 'd') {
         const alvo = e.target as HTMLElement | null;
         if (alvo && /^(INPUT|TEXTAREA|SELECT)$/.test(alvo.tagName)) return;
+        // Com uma tela aberta, a seleção está ESCONDIDA atrás dela: duplicar em silêncio, não.
+        if (telaAbertaRef.current != null) return;
         e.preventDefault();
         duplicarRef.current();
         return;
@@ -9091,8 +9096,10 @@ export default function BlueprintEditor({ study, branchId, onBack, onTrocarRamo,
    */
   // F8: Espaço com UMA abertura selecionada (e Selecionar ativo) espelha o lado para onde ela abre.
   const espelharAbertura = aberturaSel && editor.tool === 'selecionar' ? () => flipAbertura('swing') : null;
-  const atalhoRef = useRef({ escolherComponente, emPlanta: !emVista, espelharAbertura });
-  atalhoRef.current = { escolherComponente, emPlanta: !emVista, espelharAbertura };
+  // Com uma TELA aberta (Ambientes, Quantitativos…) o editor está escondido: a tecla não pode armar ferramenta
+  // nem espelhar a porta selecionada lá atrás — a pessoa nem vê o que mudou (revisão de 06/12/2026).
+  const atalhoRef = useRef({ escolherComponente, emPlanta: !emVista && telaAberta == null, espelharAbertura });
+  atalhoRef.current = { escolherComponente, emPlanta: !emVista && telaAberta == null, espelharAbertura };
   useEffect(() => {
     function aoTeclar(e: KeyboardEvent) {
       if (!atalhoRef.current.emPlanta || document.pointerLockElement) return;
@@ -14283,6 +14290,21 @@ export default function BlueprintEditor({ study, branchId, onBack, onTrocarRamo,
             foco={focoDosAmbientes}
             detalhes={(l) => detalhesDoAmbiente(l.id)}
             erro={editor.lastError}
+            camadas={{
+              referenciasEmPlanta: referenciasEmPlanta.length ? referenciasEmPlanta : undefined,
+              mapaDeFundo,
+              paredesGeminadas: quadroDeUnidadesDoModelo.paredesGeminadas,
+              mobiliario: mobiliarioAVista ? mobiliarioParaOCanvas : undefined,
+              fases: fasesDoDesenho,
+              vegetacao: vegetacaoDoDesenho,
+              nucleos: nucleosDoNivelAtivo,
+              rodapes: editor.model.rodapes ?? [],
+              subRegioes: (editor.model.subRegioes ?? []).filter((s) => s.levelId === levelId),
+              vagas: vagasDoNivelAtivo,
+              componentes: componentesDoNivelAtivo,
+              anotacoes: anotacoesDoNivelAtivo,
+              fundo: fundo.imagem && fundo.underlay ? { imagem: fundo.imagem, underlay: fundo.underlay, opacidade: fundo.opacidade, vetor: fundoVetorial } : null,
+            }}
           />
         </div>
       )}

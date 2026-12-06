@@ -41,6 +41,15 @@ import { Sheet, SheetDescription, SheetFooter, SheetHeader, SheetPanel, SheetTit
 import BlueprintCanvas from './BlueprintCanvas';
 import SeletorDeUso, { ROTULO_A_CLASSIFICAR } from './SeletorDeUso';
 
+/**
+ * As CAMADAS que a planta da tela mostra além de paredes e aberturas — as mesmas que o editor passa ao canvas
+ * principal. São elas que dizem o uso do cômodo: a cama, a bacia, a pia e o texto "DORM"/"BWC" do DXF de fundo.
+ */
+export type CamadasDaPlanta = Pick<
+  React.ComponentProps<typeof BlueprintCanvas>,
+  'fundo' | 'mapaDeFundo' | 'referenciasEmPlanta' | 'componentes' | 'mobiliario' | 'anotacoes' | 'vagas' | 'nucleos' | 'rodapes' | 'subRegioes' | 'paredesGeminadas' | 'vegetacao' | 'fases'
+>;
+
 export interface PropsDaTelaAmbientes {
   model: BlueprintModel;
   levelId: string | null;
@@ -57,6 +66,7 @@ export interface PropsDaTelaAmbientes {
   /** Corpo da gaveta de detalhes (acabamentos, ligações, disciplinas), montado pelo editor. */
   detalhes: (linha: LinhaDoAmbiente) => React.ReactNode;
   erro: string | null;
+  camadas?: CamadasDaPlanta;
 }
 
 /** Cabem nos 620 px da coluna da lista sem rolagem lateral; o perímetro mora na gaveta de detalhes. */
@@ -69,11 +79,17 @@ const COLUNAS: StandardTableColumn[] = [
 /** Planta e lista com a mesma altura: o que sobra da janela abaixo do cabeçalho da tela. */
 const ALTURA_DO_CORPO = { height: 'calc(100vh - 240px)', minHeight: 480 } as const;
 const nada = () => {};
+/** Constante de módulo: um `[]` novo a cada render redesenharia o canvas inteiro a cada render do editor. */
+const SEM_SELECAO: string[] = [];
+/** Folga em volta do cômodo do duplo clique: ele aparece com os vizinhos, não sozinho na tela. */
+const FOLGA_DO_FOCO_MM = 4000;
+type Navegacao =
+  | { seq: number; acao: 'CENTRALIZAR'; em: { x: number; y: number } }
+  | { seq: number; acao: 'ENQUADRAR'; caixa?: { minX: number; minY: number; maxX: number; maxY: number } };
 const MOTIVO_SEM_MARCACAO = 'Marque um ou mais ambientes na planta ou na lista';
 const BOTAO_DE_USO =
   'h-8 rounded-[6px] border border-gray-300 px-2.5 text-sm font-medium text-gray-800 enabled:hover:border-gray-500 disabled:cursor-not-allowed disabled:opacity-50';
-/** Busca sem acento e sem caixa — a mesma frase que a tabela pesquisa. */
-const normalizar = (t: string) => t.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
+
 
 const OPCOES_DO_FILTRO: { value: FiltroDosAmbientes; label: string }[] = [
   { value: 'TODOS', label: 'Todos' },
@@ -107,7 +123,7 @@ function NaCelula({ children }: { children: React.ReactNode }) {
   );
 }
 
-export default function TelaAmbientes({ model, levelId, linhas, unidades, pavimentos, onTrocarPavimento, onRun, onRunBatch, foco, detalhes, erro }: PropsDaTelaAmbientes) {
+export default function TelaAmbientes({ model, levelId, linhas, unidades, pavimentos, onTrocarPavimento, onRun, onRunBatch, foco, detalhes, erro, camadas }: PropsDaTelaAmbientes) {
   const [busca, setBusca] = usePersistedState<string>('blueprint:tela-ambientes:busca', '');
   const [filtro, setFiltro] = usePersistedState<FiltroDosAmbientes>('blueprint:tela-ambientes:filtro', 'TODOS');
   const [selecionados, setSelecionados] = useState<Set<string>>(new Set());
@@ -118,14 +134,24 @@ export default function TelaAmbientes({ model, levelId, linhas, unidades, pavime
   const [rolarPara, setRolarPara] = useState<string | null>(null);
   const [sobOMouse, setSobOMouse] = useState<string | null>(null);
   const [aviso, setAviso] = useState<string | null>(null);
-  const [navegacao, setNavegacao] = useState<{ seq: number; acao: 'CENTRALIZAR'; em: { x: number; y: number } } | null>(null);
+  // Abre ENQUADRADA no pavimento: a vista inicial do canvas (escala fixa, origem no canto) mostraria só um pedaço.
+  const [navegacao, setNavegacao] = useState<Navegacao>({ seq: 1, acao: 'ENQUADRAR' });
+  const enquadrar = (caixa?: { minX: number; minY: number; maxX: number; maxY: number }) => setNavegacao((n) => ({ seq: n.seq + 1, acao: 'ENQUADRAR', caixa }));
+  /** O cômodo do duplo clique, com os vizinhos em volta. */
+  const enquadrarComVizinhos = (id: string) => {
+    const s = model.spaces.find((x) => x.id === id);
+    if (!s) return;
+    const xs = s.ring.map((p) => p.x);
+    const ys = s.ring.map((p) => p.y);
+    enquadrar({ minX: Math.min(...xs) - FOLGA_DO_FOCO_MM, minY: Math.min(...ys) - FOLGA_DO_FOCO_MM, maxX: Math.max(...xs) + FOLGA_DO_FOCO_MM, maxY: Math.max(...ys) + FOLGA_DO_FOCO_MM });
+  };
 
   /** Leva o cômodo ao meio da planta, sem mudar o zoom. Só quando a marcação vem da LISTA. */
   const centralizar = (id: string) => {
     const s = model.spaces.find((x) => x.id === id);
     if (!s) return;
     const em = interiorPoint(s.ring, s.holes);
-    setNavegacao((n) => ({ seq: (n?.seq ?? 0) + 1, acao: 'CENTRALIZAR', em }));
+    setNavegacao((n) => ({ seq: n.seq + 1, acao: 'CENTRALIZAR', em }));
   };
 
   const rotuloDaUnidadeId = useMemo(() => new Map(unidades.map((u) => [u.id, u.rotulo])), [unidades]);
@@ -137,7 +163,7 @@ export default function TelaAmbientes({ model, levelId, linhas, unidades, pavime
     setBusca('');
     setFiltro('TODOS');
     setRolarPara(foco.ids[0]);
-    centralizar(foco.ids[0]);
+    enquadrarComVizinhos(foco.ids[0]);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [foco?.seq]);
   useEffect(() => {
@@ -147,13 +173,14 @@ export default function TelaAmbientes({ model, levelId, linhas, unidades, pavime
     setRolarPara(null);
   }, [rolarPara]);
 
-  const linhasDaTabela = useMemo(() => filtrarAmbientes(linhas, filtro), [linhas, filtro]);
+  // A tabela recebe as linhas JÁ na ordem em que o "próximo a classificar" anda (sem coluna de ordenação, o
+  // StandardTable mantém a ordem recebida e os grupos pela 1ª aparição) — o próximo é o de baixo na tela.
+  const linhasDaTabela = useMemo(() => ordemParaClassificar(filtrarAmbientes(linhas, filtro), rotuloDaUnidadeId), [linhas, filtro, rotuloDaUnidadeId]);
   const textoDeBusca = (l: LinhaDoAmbiente) => `${l.rotulo} ${rotuloDoUso(l.uso) ?? ''} ${l.unidadeId ? (rotuloDaUnidadeId.get(l.unidadeId) ?? '') : ''}`;
-  /** O "próximo a classificar" anda só pelo que está à vista: filtro e busca valem. */
+  /** O que está à vista: filtro e busca valem — a busca com a MESMA regra do StandardTable (minúsculas, contém). */
   const ordem = useMemo(() => {
-    const termo = normalizar(busca.trim());
-    const visiveis = termo ? linhasDaTabela.filter((l) => normalizar(textoDeBusca(l)).includes(termo)) : linhasDaTabela;
-    return ordemParaClassificar(visiveis, rotuloDaUnidadeId);
+    const termo = busca.trim().toLowerCase();
+    return termo ? linhasDaTabela.filter((l) => textoDeBusca(l).toLowerCase().includes(termo)) : linhasDaTabela;
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [linhasDaTabela, busca, rotuloDaUnidadeId]);
   const classificados = useMemo(() => linhas.filter((l) => l.uso).length, [linhas]);
@@ -277,7 +304,12 @@ export default function TelaAmbientes({ model, levelId, linhas, unidades, pavime
       centralizar(prox);
     } else {
       setSelecionados(new Set());
-      setAviso('Todos os ambientes deste pavimento estão classificados.');
+      const fora = linhas.filter((l) => !l.uso && !marcados.has(l.id)).length;
+      setAviso(
+        fora === 0
+          ? 'Todos os ambientes deste pavimento estão classificados.'
+          : `Todos os ambientes à vista estão classificados — ${fora === 1 ? 'falta 1' : `faltam ${fora}`} fora da busca e do filtro.`,
+      );
     }
   };
 
@@ -286,6 +318,7 @@ export default function TelaAmbientes({ model, levelId, linhas, unidades, pavime
     setSobOMouse(null);
     setSelecionados(new Set());
     setDetalheId(null);
+    enquadrar();
     onTrocarPavimento(id);
   };
 
@@ -363,10 +396,11 @@ export default function TelaAmbientes({ model, levelId, linhas, unidades, pavime
       <div className="flex items-stretch gap-4">
         <div data-testid="planta-dos-ambientes" aria-label="Planta do pavimento" className="relative min-w-0 flex-1 overflow-hidden rounded-[10px] border border-gray-200 bg-white" style={ALTURA_DO_CORPO}>
           <BlueprintCanvas
+            {...camadas}
             model={model}
             tool="ambiente"
             levelId={levelId}
-            selectedIds={[]}
+            selectedIds={SEM_SELECAO}
             onSelecionar={nada}
             onAddWall={nada}
             onAddOpening={nada}

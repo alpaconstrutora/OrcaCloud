@@ -1053,9 +1053,27 @@ describe('BlueprintEditor · tela Ambientes', () => {
     await montar();
     const tela = await abrirTelaAmbientes();
     const c = within(tela).getByTestId('planta-dos-ambientes').querySelector('canvas')!;
-    // Vista inicial do canvas (jsdom sem tamanho): 0,05 px/mm, origem a 60 px. Miolo da Sala = (2000, 1500).
-    fireEvent.pointerDown(c, { clientX: 2000 * 0.05 + 60, clientY: -1500 * 0.05 + 60, button: 0, pointerId: 1 });
+    // A planta abre ENQUADRADA (canvas de 800 × 600 px no jsdom): o centro do pavimento (4000, 1500) — a parede do
+    // meio — vai para (400, 300), a ~0,085 px/mm. O miolo da Sala (2000, 1500) fica ~170 px à esquerda.
+    fireEvent.pointerDown(c, { clientX: 400 - 2000 * 0.085, clientY: 300, button: 0, pointerId: 1 });
     expect(within(tela).getByLabelText('Selecionar Sala')).toBeChecked();
+  });
+
+  it('com a tela aberta, a tecla de ferramenta (V) não troca a ferramenta do editor escondido', async () => {
+    loadBranchModel.mockResolvedValue(await duasSalas());
+    await montar();
+    const user = userEvent.setup();
+    await abrirAba(/^arquitetura$/i);
+    // O editor monta com a Parede armada.
+    expect(botao(/^selecionar$/i)).toHaveAttribute('aria-pressed', 'false');
+    await abrirTelaAmbientes();
+    await user.keyboard('v');
+    await user.click(screen.getByRole('button', { name: 'Voltar ao editor' }));
+    await abrirAba(/^arquitetura$/i);
+    expect(botao(/^selecionar$/i)).toHaveAttribute('aria-pressed', 'false');
+    // Controle: com a tela fechada, a mesma tecla arma Selecionar.
+    await user.keyboard('v');
+    expect(botao(/^selecionar$/i)).toHaveAttribute('aria-pressed', 'true');
   });
 
   it('o ribbon Analisar › Ambientes abre a mesma tela', async () => {

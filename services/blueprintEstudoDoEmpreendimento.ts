@@ -54,12 +54,23 @@ export const blueprintEstudoDoEmpreendimento = {
     }
     // O estudo já existe e está ligado: falhar aqui não o desfaz — a devolução propõe pelo número e a pessoa confirma.
     const avisos = [...montado.avisos];
-    const gravacoes = await Promise.all(
-      montado.chaves.map((c) => supabase.from('empreendimento_units').update({ blueprint_unidade_chave: c.chave }).eq('id', c.unitId)),
-    ).catch((e: unknown) => [{ error: { message: e instanceof Error ? e.message : String(e) } }]);
-    if (gravacoes.some((r) => r.error)) {
+    if ((await blueprintEstudoDoEmpreendimento.ligarUnidades(montado.chaves)) > 0) {
       avisos.push('Não foi possível gravar a ligação de todas as unidades com a Planta — ao levar as frações ao Empreendimento, confira os pares propostos.');
     }
     return { studyId: study.id, avisos, contagem: montado.contagem };
+  },
+
+  /**
+   * Grava em cada unidade do Empreendimento a chave da unidade da Planta que é ela
+   * (`empreendimento_units.blueprint_unidade_chave` — o par que a devolução da fração usa). Também o "Trazer
+   * unidades do Empreendimento" da tela Ambientes (06/12/2026). Não lança: devolve quantas falharam, e quem chama
+   * avisa — a unidade já existe na Planta, e a devolução ainda propõe o par pelo número.
+   */
+  async ligarUnidades(pares: readonly { unitId: string; chave: string }[]): Promise<number> {
+    if (pares.length === 0) return 0;
+    const gravacoes = await Promise.all(
+      pares.map((c) => supabase.from('empreendimento_units').update({ blueprint_unidade_chave: c.chave }).eq('id', c.unitId)),
+    ).catch(() => pares.map(() => ({ error: { message: 'falhou' } })));
+    return gravacoes.filter((r) => r.error).length;
   },
 };

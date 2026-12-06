@@ -648,9 +648,10 @@ describe('TelaAmbientes · usos da organização (06/12/2026)', () => {
   it('Trazer unidades: torre e andar (sugerido pelo pavimento), a que já existe fica de fora, uma AddUnidade por nova', async () => {
     const user = userEvent.setup();
     const emp = empreendimentoFalso();
-    const { props } = montar({ empreendimento: emp, pavimentos: [{ id: 'x', nome: 'Pavimento 1' }], levelId: 'x', unidades: [{ id: 'u101', rotulo: '101' }] });
+    const { props, rerender } = montar({ empreendimento: emp, pavimentos: [{ id: 'x', nome: 'Pavimento 1' }], levelId: 'x', unidades: [{ id: 'u101', rotulo: '101' }] });
     // o modelo do estudo já tem a 101
     props.model = applyBatch(props.model, [{ type: 'AddUnidade', numero: '101' }]).model;
+    rerender();
     await user.click(screen.getByRole('button', { name: 'Trazer unidades do Empreendimento' }));
     const sheet = screen.getByRole('dialog', { name: /Trazer unidades/ });
     expect(within(sheet).getByLabelText('Andar')).toHaveValue('1');

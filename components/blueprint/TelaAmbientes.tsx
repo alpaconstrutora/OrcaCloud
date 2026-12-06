@@ -16,13 +16,15 @@
  * aqui: os callbacks de desenho são vazios.
  */
 import React, { useEffect, useMemo, useState } from 'react';
-import { Pencil, Settings2, Shapes, Tag } from 'lucide-react';
+import { Building2, Pencil, Settings2, Shapes, Tag } from 'lucide-react';
 import type { BlueprintModel, Command } from '../../utils/blueprintKernel';
 import { interiorPoint } from '../../utils/blueprintKernel';
 import type { CatalogoDeUsos, OpcaoDeUso } from '../../utils/blueprintUsosDaOrganizacao';
 import type { UsosDoAmbiente } from '../../hooks/useUsosDoAmbiente';
 import { useConfirm } from '../ui/confirm';
 import GerenciarUsosDoAmbiente from './GerenciarUsosDoAmbiente';
+import TrazerUnidadesDoEmpreendimento, { type EmpreendimentoDaTela } from './TrazerUnidadesDoEmpreendimento';
+import { comandosDasUnidades, type LinhaParaTrazer } from '../../utils/blueprintTrazerUnidades';
 import {
   AREA_PEQUENA_M2,
   comandosDeUnidade,
@@ -80,6 +82,12 @@ export interface PropsDaTelaAmbientes {
   onAlternarNomeOriginal?: () => void;
   /** Os usos da ORGANIZAÇÃO DO ESTUDO (`useUsosDoAmbiente`): botões, seletor, cores e o "Gerenciar usos". */
   usos: UsosDoAmbiente;
+  /**
+   * O Empreendimento VINCULADO ao estudo (`empreendimentos.blueprint_study_id`) — "Trazer unidades do Empreendimento".
+   * `null`/ausente = sem vínculo: o botão fica desligado dizendo por quê. Só o vinculado: gravar a chave da unidade
+   * num empreendimento ligado a OUTRO estudo desfaria a ligação dele.
+   */
+  empreendimento?: EmpreendimentoDaTela | null;
 }
 
 /** Cabem nos 620 px (largura padrão) da coluna da lista sem rolagem lateral; o perímetro mora na gaveta de detalhes. */
@@ -104,6 +112,9 @@ const MOTIVO_SEM_MARCACAO = 'Marque um ou mais ambientes na planta ou na lista';
 const DICA_DA_PLANTA = 'Clique num cômodo para marcar ou desmarcar · roda dá zoom';
 /** A coluna da lista à direita, com o puxador do editor — *"Painel lateral com ajuste de largura"*. 628 = 620 de tabela + 8 do puxador (`pl-2`). */
 const PAINEL_DA_LISTA = { chave: 'blueprint:larguraDaListaDeAmbientes', padrao: 628, min: 420, max: 1000, rotulo: 'Largura da lista de ambientes' } as const;
+const MOTIVO_SEM_EMPREENDIMENTO = 'Vincule o estudo a um empreendimento (no cadastro do Empreendimento ou em Editar o estudo) para trazer as unidades dele';
+const BOTAO_DE_UNIDADE =
+  'h-8 rounded-[6px] border border-gray-300 bg-white px-2.5 text-sm font-medium text-gray-800 enabled:hover:border-gray-500 disabled:cursor-not-allowed disabled:opacity-50';
 const BOTAO_DE_USO =
   'h-8 rounded-[6px] border border-gray-300 px-2.5 text-sm font-medium text-gray-800 enabled:hover:border-gray-500 disabled:cursor-not-allowed disabled:opacity-50';
 
@@ -157,6 +168,7 @@ export default function TelaAmbientes({
   nomeOriginal = false,
   onAlternarNomeOriginal,
   usos,
+  empreendimento = null,
 }: PropsDaTelaAmbientes) {
   const catalogo = usos.catalogo;
   const confirmar = useConfirm();
@@ -404,6 +416,52 @@ export default function TelaAmbientes({
     }
   };
 
+  /** A fileira "Unidade:" — o mesmo gesto dos botões de uso: aplica aos marcados num lote e limpa a marcação. */
+  const atribuirUnidade = (unidadeId: string | null) => {
+    setAviso(null);
+    const cmds = comandosDeUnidade(linhas, selecionados, unidadeId);
+    if (cmds.length === 0 || aplicar(() => onRunBatch(cmds))) setSelecionados(new Set());
+  };
+
+  /**
+   * Trazer unidades: o lote de `AddUnidade` agora; a ligação de volta (o `uid` de cada unidade na chave do
+   * Empreendimento) quando o modelo novo chegar — o `uid` nasce no kernel. Recusa: lança para o painel mostrar.
+   */
+  const [trazendo, setTrazendo] = useState(false);
+  const [aLigar, setALigar] = useState<{ pares: { unitId: string; numero: string }[]; novas: number } | null>(null);
+  const trazerUnidades = (escolhidas: LinhaParaTrazer[]) => {
+    const cmds = comandosDasUnidades(escolhidas);
+    if (cmds.length) onRunBatch(cmds);
+    setALigar({
+      pares: escolhidas.filter((l) => !l.existente || l.chaveGravada !== l.existente.uid).map((l) => ({ unitId: l.unitId, numero: l.numero })),
+      novas: cmds.length,
+    });
+    setTrazendo(false);
+  };
+  useEffect(() => {
+    if (!aLigar || !empreendimento) return;
+    const uidPorNumero = new Map((model.unidades ?? []).map((u) => [u.numero, u.uid]));
+    if (!aLigar.pares.every((p) => uidPorNumero.has(p.numero))) return; // o lote ainda não chegou ao modelo
+    const pares = aLigar.pares.map((p) => ({ unitId: p.unitId, chave: uidPorNumero.get(p.numero)! }));
+    setALigar(null);
+    const ligadas = pares.length - aLigar.novas;
+    setAviso(
+      aLigar.novas > 0
+        ? `${aLigar.novas === 1 ? '1 unidade trazida' : `${aLigar.novas} unidades trazidas`} do Empreendimento — marque os cômodos e escolha a unidade na fileira "Unidade:".`
+        : `${ligadas === 1 ? '1 unidade ligada' : `${ligadas} unidades ligadas`} ao Empreendimento.`,
+    );
+    if (pares.length === 0) return;
+    void empreendimento
+      .onLigar(pares)
+      .catch(() => pares.length)
+      .then((falhas) => {
+        if (falhas > 0)
+          setErroLocal(
+            `As unidades entraram na Planta, mas ${falhas === 1 ? '1 não ficou ligada' : `${falhas} não ficaram ligadas`} ao Empreendimento — ao levar as frações (Áreas NBR 12721), confira os pares propostos.`,
+          );
+      });
+  }, [aLigar, model, empreendimento]);
+
   const trocarPavimento = (id: string) => {
     setAviso(null);
     setSobOMouse(null);
@@ -510,6 +568,37 @@ export default function TelaAmbientes({
         </button>
         <span className="ml-auto text-sm text-gray-600">
           {classificados} de {linhas.length} classificados
+        </span>
+      </div>
+
+      <div className="flex flex-wrap items-center gap-2" role="group" aria-label="Atribuir a unidade dos marcados">
+        <span className="text-sm font-medium text-gray-700">Unidade:</span>
+        <span className="flex flex-wrap gap-1.5" title={selecionados.size === 0 ? MOTIVO_SEM_MARCACAO : undefined}>
+          {unidades.map((u) => (
+            <button
+              key={u.id}
+              type="button"
+              disabled={selecionados.size === 0}
+              onClick={() => atribuirUnidade(u.id)}
+              aria-label={`Atribuir à unidade ${u.rotulo}`}
+              className={BOTAO_DE_UNIDADE}
+            >
+              {u.rotulo}
+            </button>
+          ))}
+          <button type="button" disabled={selecionados.size === 0} onClick={() => atribuirUnidade(null)} aria-label="Atribuir à área comum" className={BOTAO_DE_UNIDADE}>
+            Área comum
+          </button>
+        </span>
+        <span title={empreendimento ? undefined : MOTIVO_SEM_EMPREENDIMENTO}>
+          <button
+            type="button"
+            disabled={!empreendimento}
+            onClick={() => setTrazendo(true)}
+            className="inline-flex h-8 items-center gap-1 rounded-[6px] border border-gray-300 bg-white px-2.5 text-sm font-medium text-gray-700 enabled:hover:bg-gray-50 disabled:cursor-not-allowed disabled:opacity-50"
+          >
+            <Building2 className="h-4 w-4" aria-hidden="true" /> Trazer unidades do Empreendimento
+          </button>
         </span>
       </div>
 
@@ -621,6 +710,16 @@ export default function TelaAmbientes({
         </div>
       </div>
 
+      {trazendo && empreendimento && (
+        <TrazerUnidadesDoEmpreendimento
+          aberto
+          onFechar={() => setTrazendo(false)}
+          empreendimento={empreendimento}
+          model={model}
+          nomeDoPavimento={pavimentos.find((p) => p.id === levelId)?.nome ?? null}
+          onTrazer={trazerUnidades}
+        />
+      )}
       {gerenciando && (
         <GerenciarUsosDoAmbiente aberto onFechar={() => setGerenciando(false)} usos={usos} contagem={contagemDosUsos} onExcluir={(o) => void excluirUso(o)} erroExterno={erroLocal} />
       )}

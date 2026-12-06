@@ -650,6 +650,8 @@ import type { FatiaDoPiso } from '../../utils/blueprintMassaNaVista';
 import type { PapelDoBloco } from '../../utils/blueprintAjusteAoEmpreendimento';
 import { loteDaFichaParaLancar, passosDaCasaPeloEmpreendimento, passosDoPredioPeloEmpreendimento, tipoDoEmpreendimento, type PassoDaCasa } from '../../utils/blueprintCasaPeloEmpreendimento';
 import { useUnidadesDoEmpreendimento } from '../../hooks/useUnidadesDoEmpreendimento';
+import { blueprintEstudoDoEmpreendimento } from '../../services/blueprintEstudoDoEmpreendimento';
+import type { EmpreendimentoDaTela } from './TrazerUnidadesDoEmpreendimento';
 import type { EmpreendimentoUnit } from '../../types/empreendimento';
 import type { Empreendimento } from '../../types/empreendimento';
 import {
@@ -9600,10 +9602,27 @@ export default function BlueprintEditor({ study, branchId, onBack, onTrocarRamo,
   // pavimento nas unidades dele. Abrir uma das telas relê (`recarga`): as unidades mudam em outra tela.
   const unidadesDoEmpreendimento = useUnidadesDoEmpreendimento(
     empreendimentoDaCasa,
-    telaAberta === 'casa' || telaAberta === 'produto' || telaAberta === 'gerar-massa' || telaAberta === 'casas-lotes' || !!blocoSel || (editor.model.blocos ?? []).length > 0,
+    telaAberta === 'casa' || telaAberta === 'produto' || telaAberta === 'gerar-massa' || telaAberta === 'casas-lotes' || telaAberta === 'ambientes' || !!blocoSel || (editor.model.blocos ?? []).length > 0,
     `${telaAberta}|${recargaDasUnidades}`,
   );
   const torresDoEmpreendimento = unidadesDoEmpreendimento.carregadoDe === empreendimentoDaCasa ? unidadesDoEmpreendimento.torres : null;
+  /**
+   * "Trazer unidades do Empreendimento" da tela Ambientes (06/12/2026): só o VINCULADO — a ligação gravada de volta
+   * (`blueprint_unidade_chave`) é a deste estudo. O sugerido pela obra não serve: pode estar ligado a outro estudo.
+   * Com vínculo, `empreendimentoDaCasa` é ele, então a leitura do hook é a mesma.
+   */
+  const empreendimentoDosAmbientes = useMemo((): EmpreendimentoDaTela | null => {
+    if (!empreendimentoVinculado) return null;
+    const lido = unidadesDoEmpreendimento.carregadoDe === empreendimentoVinculado.id;
+    return {
+      nome: empreendimentoVinculado.name,
+      torres: lido ? unidadesDoEmpreendimento.torres : [],
+      pavimentosPorTorre: unidadesDoEmpreendimento.pavimentosPorTorre,
+      carregando: !lido && !unidadesDoEmpreendimento.erro,
+      erro: unidadesDoEmpreendimento.erro,
+      onLigar: (pares) => blueprintEstudoDoEmpreendimento.ligarUnidades(pares),
+    };
+  }, [empreendimentoVinculado, unidadesDoEmpreendimento]);
   /**
    * AS TORRES DO EMPREENDIMENTO NA MASSA (27/10/2026): *"os dados do empreendimento … aba torres e unidades deve-se
    * ser vinculados. Torre A e Torre B, quantidade de pavimentos, nome dos pavimentos"*. A estrutura de cada torre
@@ -14283,6 +14302,7 @@ export default function BlueprintEditor({ study, branchId, onBack, onTrocarRamo,
           )}
           <TelaAmbientes
             usos={usosDoAmbiente}
+            empreendimento={empreendimentoDosAmbientes}
             nomeOriginal={nomeOriginalDoAmbiente}
             onAlternarNomeOriginal={() => setNomeOriginalDoAmbiente((v) => !v)}
             model={editor.model}

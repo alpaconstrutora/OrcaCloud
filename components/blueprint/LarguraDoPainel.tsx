@@ -137,8 +137,15 @@ export function usePainelRedimensionavel({
     [largura, gravar, limitar, padrao],
   );
 
-  const Puxador = React.useCallback(
-    () => (
+  // O PUXADOR é um componente de IDENTIDADE FIXA: se ele dependesse de `largura`, cada tecla trocaria o tipo,
+  // o React remontaria o `<div>` e o foco sairia dele — a 2ª seta já não fazia nada. Ele lê o estado do
+  // render atual por ref (quem usa o hook re-renderiza a cada mudança de largura, e o puxador junto).
+  const atual = { largura, aoPegar, aoTeclar, gravar, rotulo, min, max, padrao };
+  const atualRef = React.useRef(atual);
+  atualRef.current = atual;
+  const Puxador = React.useCallback(() => {
+    const { largura, aoPegar, aoTeclar, gravar, rotulo, min, max, padrao } = atualRef.current;
+    return (
       <div
         // `separator` é o papel ARIA de divisor redimensionável entre duas
         // regiões, e `aria-orientation="vertical"` diz que ele corre na
@@ -158,9 +165,8 @@ export function usePainelRedimensionavel({
       >
         <div className="absolute bottom-1/4 left-0 top-1/4 w-px bg-gray-200 group-hover/puxador:bg-blue-400" />
       </div>
-    ),
-    [largura, aoPegar, aoTeclar, gravar, rotulo, min, max, padrao],
-  );
+    );
+  }, []);
 
   return { largura, caixaRef, Puxador };
 }

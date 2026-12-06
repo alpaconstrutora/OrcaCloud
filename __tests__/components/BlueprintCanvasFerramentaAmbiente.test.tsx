@@ -63,17 +63,45 @@ describe('BlueprintCanvas · ferramenta Ambiente', () => {
   it('um clique no cômodo chama onClicarAmbiente uma vez', () => {
     const m = cena();
     const { c, onClicarAmbiente } = montar(m);
-    fireEvent.pointerDown(c, { button: 0, pointerId: 1, detail: 1, ...naTela({ x: 2000, y: 1500 }) });
+    apertar(c, { x: 2000, y: 1500 });
     expect(onClicarAmbiente).toHaveBeenCalledTimes(1);
     expect(onClicarAmbiente).toHaveBeenCalledWith(m.spaces[0].id);
   });
 
-  it('o 2º apertão do duplo clique não chama de novo (não desmarca o que acabou de marcar)', () => {
-    const { c, onClicarAmbiente } = montar(cena());
-    fireEvent.pointerDown(c, { button: 0, pointerId: 1, detail: 1, ...naTela({ x: 2000, y: 1500 }) });
-    fireEvent.pointerUp(c, { button: 0, pointerId: 1, detail: 1, ...naTela({ x: 2000, y: 1500 }) });
-    fireEvent.pointerDown(c, { button: 0, pointerId: 1, detail: 2, ...naTela({ x: 2000, y: 1500 }) });
-    expect(onClicarAmbiente).toHaveBeenCalledTimes(1);
+  // No navegador o `pointerdown` vem SEMPRE com `detail` 0 (Pointer Events); só `click`/`dblclick` contam. A
+  // sequência real de um duplo clique: pointerdown(0) click(1) pointerdown(0) click(2) dblclick(2).
+  const apertar = (c: Element, p: { x: number; y: number }) => {
+    fireEvent.pointerDown(c, { button: 0, pointerId: 1, detail: 0, ...naTela(p) });
+    fireEvent.pointerUp(c, { button: 0, pointerId: 1, detail: 0, ...naTela(p) });
+  };
+
+  it('o 2º apertão do duplo clique (pointerdown com detail 0, logo em seguida) não chama de novo', () => {
+    const agora = vi.spyOn(Date, 'now');
+    try {
+      const { c, onClicarAmbiente } = montar(cena());
+      agora.mockReturnValue(10_000);
+      apertar(c, { x: 2000, y: 1500 });
+      agora.mockReturnValue(10_250);
+      apertar(c, { x: 2000, y: 1500 });
+      fireEvent.doubleClick(c, { detail: 2, ...naTela({ x: 2000, y: 1500 }) });
+      expect(onClicarAmbiente).toHaveBeenCalledTimes(1);
+    } finally {
+      agora.mockRestore();
+    }
+  });
+
+  it('dois cliques no mesmo cômodo com folga (não é duplo clique) marcam e desmarcam', () => {
+    const agora = vi.spyOn(Date, 'now');
+    try {
+      const { c, onClicarAmbiente } = montar(cena());
+      agora.mockReturnValue(10_000);
+      apertar(c, { x: 2000, y: 1500 });
+      agora.mockReturnValue(11_000);
+      apertar(c, { x: 2000, y: 1500 });
+      expect(onClicarAmbiente).toHaveBeenCalledTimes(2);
+    } finally {
+      agora.mockRestore();
+    }
   });
 
   it('o rodapé não mostra a dica de parede', () => {

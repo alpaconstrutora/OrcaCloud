@@ -447,9 +447,29 @@ describe('TelaAmbientes · uso na planta, lista ajustável e barra dos marcados 
   it('a largura da lista se ajusta pelo puxador (teclado) e fica guardada', () => {
     montar();
     const coluna = screen.getByTestId('coluna-da-lista');
-    expect(coluna.style.width).toBe('620px');
+    // 620 px de tabela + os 8 px do puxador (a tabela não perde largura com ele).
+    expect(coluna.style.width).toBe('628px');
     fireEvent.keyDown(screen.getByRole('separator', { name: 'Largura da lista de ambientes' }), { key: 'ArrowLeft' });
-    expect(coluna.style.width).toBe('636px');
-    expect(localStorage.getItem('blueprint:larguraDaListaDeAmbientes')).toBe('636');
+    expect(coluna.style.width).toBe('644px');
+    expect(localStorage.getItem('blueprint:larguraDaListaDeAmbientes')).toBe('644');
+  });
+
+  it('o puxador continua com o foco depois de cada tecla (segue alargando)', async () => {
+    const user = userEvent.setup();
+    montar();
+    const puxador = screen.getByRole('separator', { name: 'Largura da lista de ambientes' });
+    puxador.focus();
+    await user.keyboard('{ArrowLeft}{ArrowLeft}');
+    expect(screen.getByTestId('coluna-da-lista').style.width).toBe('660px');
+    expect(document.activeElement).toBe(screen.getByRole('separator', { name: 'Largura da lista de ambientes' }));
+  });
+
+  it('a barra dos marcados quebra a linha na lista estreita (não passa da coluna)', async () => {
+    const user = userEvent.setup();
+    montar();
+    await user.click(screen.getByLabelText('Selecionar Sala'));
+    const barra = screen.getByTestId('marcados');
+    expect(barra.className).toMatch(/flex-wrap/);
+    expect(screen.getByText(/1 selecionado/).className).toMatch(/min-w-0/);
   });
 });

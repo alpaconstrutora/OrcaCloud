@@ -98,8 +98,8 @@ type Navegacao =
 const MOTIVO_SEM_MARCACAO = 'Marque um ou mais ambientes na planta ou na lista';
 /** O rodapé da planta: aqui o clique MARCA o cômodo (no editor, a mesma ferramenta o nomeia). */
 const DICA_DA_PLANTA = 'Clique num cômodo para marcar ou desmarcar · roda dá zoom';
-/** A coluna da lista à direita, com o puxador do editor — *"Painel lateral com ajuste de largura"*. */
-const PAINEL_DA_LISTA = { chave: 'blueprint:larguraDaListaDeAmbientes', padrao: 620, min: 420, max: 1000, rotulo: 'Largura da lista de ambientes' } as const;
+/** A coluna da lista à direita, com o puxador do editor — *"Painel lateral com ajuste de largura"*. 628 = 620 de tabela + 8 do puxador (`pl-2`). */
+const PAINEL_DA_LISTA = { chave: 'blueprint:larguraDaListaDeAmbientes', padrao: 628, min: 420, max: 1000, rotulo: 'Largura da lista de ambientes' } as const;
 const BOTAO_DE_USO =
   'h-8 rounded-[6px] border border-gray-300 px-2.5 text-sm font-medium text-gray-800 enabled:hover:border-gray-500 disabled:cursor-not-allowed disabled:opacity-50';
 
@@ -470,8 +470,8 @@ export default function TelaAmbientes({
           <Puxador />
           {/* Os marcados no FLUXO, acima da lista (M9 do #962): a barra fixa no rodapé da janela cobria o fim da planta e da lista. */}
           {selecionados.size > 0 && !loteAberto && (
-            <div data-testid="marcados" className="flex shrink-0 items-center gap-3 rounded-[10px] bg-blue-600 px-3 py-2 text-white">
-              <span className="flex-1 whitespace-nowrap text-sm font-bold">
+            <div data-testid="marcados" className="flex shrink-0 flex-wrap items-center gap-x-3 gap-y-2 rounded-[10px] bg-blue-600 px-3 py-2 text-white">
+              <span className="min-w-0 flex-1 truncate text-sm font-bold">
                 {selecionados.size} {selecionados.size === 1 ? 'selecionado' : 'selecionados'}
                 <span className="ml-2 font-normal opacity-75">· {m2(areaMarcada)} m²</span>
               </span>

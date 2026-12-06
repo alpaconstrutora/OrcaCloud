@@ -1194,6 +1194,22 @@ function espessuraDoTrecho(walls: Wall[], a: Point, b: Point): number {
  * própria seria a segunda cópia da regra de espessura — e a primeira coisa que
  * diverge quando alguém corrigir o termo de canto num lugar só.
  */
+/**
+ * ÁREA ÚTIL DO AMBIENTE, em mm² — a que se mostra ao usuário (tela, prancha, DXF; 05/12/2026: "para ambientes
+ * permanece apenas face interna da parede"). Pela face interna, MENOS os furos (o núcleo no meio do hall sai com
+ * a meia parede em volta dele) e só com as paredes DO NÍVEL do ambiente — a parede de outro andar nos mesmos
+ * eixos, com outra espessura, não pode recuar este contorno.
+ *
+ * ⚠️ `Space.areaMm2` é a de EIXO e desconta os furos; chamar `areaRecuada(s.ring, …)` sozinho esquece os furos e
+ * dá MAIS que o eixo (hall 10 × 10 com núcleo 2 × 2: 97,02 contra 96,00 de eixo; o certo é 92,40).
+ */
+export function areaUtilDoAmbiente(s: Pick<Space, 'ring' | 'holes' | 'levelId'>, walls: readonly Wall[]): number {
+  const doNivel = walls.filter((w) => w.levelId === s.levelId);
+  // O furo sai EXPANDIDO (sentido −1): visto do ambiente, a face da parede do núcleo fica para FORA do eixo do furo.
+  const furos = s.holes.reduce((soma, h) => soma + areaRecuada(h, doNivel, -1).areaMm2, 0);
+  return Math.max(0, areaRecuada(s.ring, doNivel).areaMm2 - furos);
+}
+
 export function areaRecuada(
   ring: Point[],
   walls: Wall[],

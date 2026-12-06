@@ -210,7 +210,7 @@ export default function TelaUnidades({ model, quadro, onRun, onRunBatch, erro, f
         );
       case 'areaPrivativaM2':
         return (
-          <span className="block text-right text-sm font-semibold tabular-nums text-gray-900" title={`eixo ${fmt(mm2ParaM2(u.areaDeEixoMm2))} + externas ${fmt(mm2ParaM2(u.areaDasParedesExternasMm2))}`}>
+          <span className="block text-right text-sm font-semibold tabular-nums text-gray-900" title={`eixo ${fmt(mm2ParaM2(u.areaDeEixoMm2))} + metade de fora da fachada e do corredor ${fmt(mm2ParaM2(u.areaDasParedesExternasMm2))}`}>
             {u.ambientes.length ? fmt(mm2ParaM2(u.areaPrivativaMm2)) : '—'}
           </span>
         );

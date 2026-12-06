@@ -89,6 +89,17 @@ Desenho aprovado ("sim", 05/12/2026): não é uma opção de escolha — é regr
 > **Na execução:** `__tests__/blueprintExport.test.ts` prendia a área de EIXO na prancha ('12,00 m²') — passou a
 > esperar a útil ('10,97 m²'). O pacote da planta-api não usa prancha, DXF nem unidades: não precisa republicar.
 
+### Revisão independente (05/12/2026)
+
+- **Corrigido:** prancha e DXF com `areaRecuada(s.ring)` esqueciam os FUROS — hall 10 × 10 com núcleo 2 × 2 saía
+  97,02 m², mais que os 96,00 de eixo. Agora `areaUtilDoAmbiente` (quantities.ts): face interna − furos EXPANDIDOS
+  (sentido −1), só paredes do nível → 92,40. Tela, prancha e DXF usam a mesma função (a tela tinha o defeito antes).
+- **Fica para outro PR (muda saída do kernel → versão + goldens):** piso do quantitativo e carga térmica descontam o
+  furo ENCOLHIDO (+1,2 m² no hall do exemplo).
+- **Fica para depois:** textos ainda em eixo — comparativo de versões (`blueprintDiff.ts`), "área útil" do grafo
+  espacial e da conferência do programa, campo de renomear ambiente, listas de sprinklers e vagas, casa automática;
+  `area_util` da unidade em `blueprintRegras.ts` sem filtrar o nível.
+
 ### Fechamento
 
 - [ ] `tsc` do projeto, PR, CI todo verde, merge com a guarda, produção conferida.

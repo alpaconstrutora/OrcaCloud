@@ -49,7 +49,7 @@ export const OutlineNodeModal: React.FC<OutlineNodeModalProps> = ({
             <div className="bg-white rounded-2xl shadow-2xl border border-gray-100 w-[420px] flex flex-col animate-in fade-in slide-in-from-bottom-4 duration-200">
                 <div className="px-6 py-4 border-b border-gray-100 flex items-center justify-between">
                     <h2 className="text-sm font-bold text-gray-900">{title}</h2>
-                    <button onClick={onCancel} className="p-1.5 hover:bg-gray-100 rounded-lg transition-all text-gray-400 hover:text-gray-600">
+                    <button onClick={onCancel} className="p-1.5 pointer-coarse:p-2 hover:bg-gray-100 rounded-lg transition-all text-gray-400 hover:text-gray-600">
                         <X className="w-4 h-4" />
                     </button>
                 </div>

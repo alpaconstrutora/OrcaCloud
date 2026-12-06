@@ -337,7 +337,7 @@ export const RiscoAcoes: React.FC<Props> = ({ risco, acoes, carregando, podeEdit
                                         {a.descricao}
                                     </button>
                                     <div className="flex items-center gap-1.5 shrink-0">
-                                        <button type="button" onClick={() => abrir(a)} className="text-blue-600 hover:text-blue-800 text-sm font-medium p-1.5 hover:bg-blue-50 rounded-[6px] transition-all">
+                                        <button type="button" onClick={() => abrir(a)} className="text-blue-600 hover:text-blue-800 text-sm font-medium p-1.5 pointer-coarse:p-2 hover:bg-blue-50 rounded-[6px] transition-all">
                                             {podeEditar ? 'Editar' : 'Ver'}
                                         </button>
                                         {podeEditar && <ActionIconButton kind="delete" size="sm" title="Excluir a ação" onClick={() => void excluir(a)} />}

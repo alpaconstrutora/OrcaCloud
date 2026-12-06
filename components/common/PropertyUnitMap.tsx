@@ -177,7 +177,7 @@ const PropertyUnitMap: React.FC<PropertyUnitMapProps> = ({
                     {mode === 'admin' && onEditUnit && (
                         <button
                             onClick={(e) => { e.stopPropagation(); onEditUnit(unit); }}
-                            className="absolute -top-1.5 -right-1.5 p-1 bg-white border border-gray-100 rounded-md shadow-sm text-blue-600 hover:bg-blue-50 hover:scale-110 transition-all"
+                            className="absolute -top-1.5 -right-1.5 p-1 pointer-coarse:p-2 bg-white border border-gray-100 rounded-md shadow-sm text-blue-600 hover:bg-blue-50 hover:scale-110 transition-all"
                         >
                             <Edit className="w-2.5 h-2.5" />
                         </button>
@@ -288,7 +288,7 @@ const PropertyUnitMap: React.FC<PropertyUnitMapProps> = ({
                     <div className="absolute top-2 right-2 z-20">
                         <button 
                             onClick={(e) => { e.stopPropagation(); onEditUnit(unit); }}
-                            className="p-1.5 bg-white border border-gray-100 rounded-lg shadow-sm text-blue-600 hover:bg-blue-50 hover:scale-110 transition-all"
+                            className="p-1.5 pointer-coarse:p-2 bg-white border border-gray-100 rounded-lg shadow-sm text-blue-600 hover:bg-blue-50 hover:scale-110 transition-all"
                         >
                             <Edit className="w-3.5 h-3.5" />
                         </button>

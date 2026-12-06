@@ -650,7 +650,7 @@ const StockItemImportModal: React.FC<Props> = ({ isOpen, onClose, organizationId
                                                         <span className={exists ? 'text-amber-700' : 'text-green-700'}>{exists ? 'Já existe' : 'Novo'}</span>
                                                     </td>
                                                     <td className="px-4 py-2 text-right">
-                                                        <button onClick={() => removeRow(idx)} className="p-1.5 text-gray-400 hover:text-red-500 transition-colors" title="Remover">
+                                                        <button onClick={() => removeRow(idx)} className="p-1.5 pointer-coarse:p-2 text-gray-400 hover:text-red-500 transition-colors" title="Remover">
                                                             <Trash2 className="w-3.5 h-3.5" />
                                                         </button>
                                                     </td>

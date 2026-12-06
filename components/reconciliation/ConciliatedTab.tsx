@@ -447,7 +447,7 @@ export default function ConciliatedTab({
                                             </div>
                                             <button
                                                 onClick={() => onUndoMatch(m.id, bTx.id, iTx.id)}
-                                                className="p-1.5 text-gray-300 hover:text-red-600 hover:bg-red-50 rounded-lg transition-all"
+                                                className="p-1.5 pointer-coarse:p-2 text-gray-300 hover:text-red-600 hover:bg-red-50 rounded-lg transition-all"
                                                 title="Desfazer Vínculo"
                                             >
                                                 <ArrowRightLeft className="w-3.5 h-3.5" />

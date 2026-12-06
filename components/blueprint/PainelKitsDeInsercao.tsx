@@ -129,7 +129,7 @@ export default function PainelKitsDeInsercao({
                 disabled={ocupado}
                 title={ocupado ? 'Aguarde a gravação anterior' : undefined}
                 aria-label={`Remover o kit ${k.nome}`}
-                className="shrink-0 rounded p-1 text-slate-400 hover:bg-red-50 hover:text-red-600"
+                className="shrink-0 rounded p-1 pointer-coarse:p-2 text-slate-400 hover:bg-red-50 hover:text-red-600"
               >
                 <Trash2 className="h-3 w-3" />
               </button>

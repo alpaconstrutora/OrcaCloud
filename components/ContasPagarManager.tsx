@@ -1330,7 +1330,7 @@ export default function ContasPagarManager({ organizations }: Props) {
                                                             <button
                                                                 onClick={() => handleMarcarPago(inv)}
                                                                 disabled={marcandoPago === inv.id}
-                                                                className="text-green-700 hover:text-green-800 text-sm font-medium p-1.5 hover:bg-green-50 rounded-[6px] transition-all disabled:opacity-50 flex items-center gap-1"
+                                                                className="text-green-700 hover:text-green-800 text-sm font-medium p-1.5 pointer-coarse:p-2 hover:bg-green-50 rounded-[6px] transition-all disabled:opacity-50 flex items-center gap-1"
                                                                 title="Marcar como pago"
                                                             >
                                                                 {marcandoPago === inv.id ? (

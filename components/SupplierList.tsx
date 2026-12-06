@@ -506,7 +506,7 @@ export const SupplierList: React.FC<SupplierListProps> = ({ organizationId }) =>
                     <div className="flex items-center h-9 bg-white px-1 rounded-[10px] border border-gray-100 gap-1 shrink-0" title="Escolha se as listas mostram a Razão Social ou o Apelido do fornecedor">
                         <button
                             onClick={() => handleNameModeChange('razao')}
-                            className={`px-2.5 h-7 rounded-[6px] text-xs font-semibold transition-all ${nameMode === 'razao'
+                            className={`px-2.5 h-7 pointer-coarse:h-8 rounded-[6px] text-xs font-semibold transition-all ${nameMode === 'razao'
                                 ? 'bg-blue-600 text-white'
                                 : 'text-gray-700 hover:text-gray-900'
                                 }`}
@@ -515,7 +515,7 @@ export const SupplierList: React.FC<SupplierListProps> = ({ organizationId }) =>
                         </button>
                         <button
                             onClick={() => handleNameModeChange('apelido')}
-                            className={`px-2.5 h-7 rounded-[6px] text-xs font-semibold transition-all ${nameMode === 'apelido'
+                            className={`px-2.5 h-7 pointer-coarse:h-8 rounded-[6px] text-xs font-semibold transition-all ${nameMode === 'apelido'
                                 ? 'bg-blue-600 text-white'
                                 : 'text-gray-700 hover:text-gray-900'
                                 }`}

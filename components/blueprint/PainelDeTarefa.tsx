@@ -41,7 +41,7 @@ export default function PainelDeTarefa({
             onClick={onFechar}
             title="Fechar"
             aria-label={`Fechar ${titulo}`}
-            className="ml-auto rounded-[6px] p-1 text-slate-400 transition-colors hover:bg-slate-100 hover:text-slate-600"
+            className="ml-auto rounded-[6px] p-1 pointer-coarse:p-2 text-slate-400 transition-colors hover:bg-slate-100 hover:text-slate-600"
           >
             <X className="h-4 w-4" />
           </button>

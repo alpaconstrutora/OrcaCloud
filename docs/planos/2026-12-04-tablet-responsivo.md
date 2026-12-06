@@ -1,6 +1,6 @@
 # App no tablet — menu em gaveta, KPIs sem corte, cabeçalhos, filtros, tabelas e toque
 
-## Status (05/12/2026)
+## Status (06/12/2026)
 
 **Implementado e no ar — os 7 itens do pedido e as sobras.** Quatro publicações, todas conferidas
 no domínio:
@@ -11,14 +11,21 @@ no domínio:
 | 2 | barras de filtro que quebram, coluna fixa automática no `StandardTable`, ações visíveis sem mouse, `ActionIconButton` no dedo (itens 5–7) | #945 | `9890444` |
 | 3 | coluna fixa nas 104 tabelas escritas à mão | #949 | `122f682` |
 | Sobras | caixa de seleção no dedo, 269 botões e abas à mão, tom da linha na célula presa | #954 | `211ef17` |
+| Rodada 2 | +34 telas medidas (P2–P5): 4 cabeçalhos no §20.0.1, 337 botões `p-1`/`p-1.5` no dedo, coluna fixa em Condomínios/Organizações/Conciliação, barra do Extrato que quebra | #PR | — |
 
 Resultado medido (21 telas × 768/1024, toque emulado): sem barra lateral em pé, nenhum valor de
 KPI cortado, nenhum título quebrado, nenhuma ação escondida sem mouse, 0 alvos de toque < 32 px,
 coluna de identificação presa ao rolar. Quatro catracas impedem a volta: `acaoSoNoHover`,
 `tabelaFixaManual`, `caixaNoDedo`, `alvoNoDedo`.
 
-**Pendências** — ver [o fim deste arquivo](#pendências). Nenhuma bloqueia o uso no tablet nas telas
-medidas.
+Rodada 2 (06/12, 34 telas a mais × 768/1024, mesmo roteiro com `rodada2`): produção → build da
+frente, as 28 diferenças foram todas para o lado certo — títulos de 2–3 linhas em 1 (Central da
+Obra, E-commerce, Paramétrico, Plano de Aquisições), alvos < 32 px de até 36 por tela para 0,
+coluna fixa ligada nas 4 tabelas à mão que não tinham, célula presa por cima em DRE/Controladoria/
+Fluxo de caixa.
+
+**Pendências** — ver [o fim deste arquivo](#pendências). P3, P4 e P5 fechadas; P2 parcial. Nenhuma
+bloqueia o uso no tablet nas telas medidas.
 
 ## Pedido original
 
@@ -205,10 +212,10 @@ para não se perderem.
 | # | Pendência | Por que ficou | Como fechar |
 |---|---|---|---|
 | P1 | **Nenhum tablet de verdade.** Toda medição foi no Chromium com toque emulado (`hover: none`, `pointer: coarse`). | não havia aparelho na sessão | abrir orcacloud.pages.dev num iPad/Android (Safari e Chrome), em pé e deitado: menu em gaveta, caixa de seleção desenhada, ações sem mouse, rolar uma tabela larga |
-| P2 | **Telas fora da medição.** O roteiro cobre 21 telas; RH, Condomínio, Portais, Planta/BIM, Diário, Qualidade, Riscos (detalhe), Imovib (abas internas) e gavetas/modais não foram medidos. | escopo do pedido = telas principais | acrescentar rotas a `TELAS` em `c:/tmp/pwtest/tablet-telas.cjs` e rodar (o usuário roda: senha em `PW_SENHA`) |
-| P3 | **12 cabeçalhos no desenho antigo** (`flex flex-col md:flex-row … justify-between` com `<h1>`), sem o §20.0.1: `BIDashboard`, `CentralObra`, `DiaryProjectsList`, `EcommerceDashboard`, `LaborCargos`, `OpuraGovernanceModule`, `ParametricEstimator`, `PlanningList`, `ProcurementModule`, `WarrantyModule`, `blueprint/BlueprintModule`, `services/ServicesPipeline`. | decisão da publicação 1: migrar quando a tela for tocada (com o menu em gaveta a maioria cabe) | medir essas telas (P2); aplicar §20.0.1 nas que quebrarem o título |
-| P4 | **2 barras de filtro com `md:flex-nowrap` explícito** (`LaborEmployeeList`, `LaborRubrics`) ficaram fora da troca da publicação 2. | o `nowrap` foi escrito de propósito; sem medição não dava para saber se corta | medir Colaboradores e Rubricas a 768/1024; se cortar, trocar pelo desenho do §5.2 |
-| P5 | **"Atualizar dados" (Planejamento)** levou `shrink-0` depois da última medição. | correção de 1 classe, coberta pelo build | conferir na próxima medição que passe pelo Planejamento a 1024 |
+| P2 | **Telas fora da medição — PARCIAL (06/12).** Medidas mais 34 (lista `TELAS_RODADA2` do roteiro: RH, Condomínios, Planta, Diário, Qualidade/SiAC, Pós-obra, Locações, Recebimentos, Almoxarifado, Controladoria, NF-e, Extrato, Conciliação, Tributos, DRE, Fluxo, Oportunidades, Diretoria, Treinamentos, Organizações e as telas da P3); o que acharam foi corrigido na rodada 2. **Faltam:** Portais (login próprio), Imovib (abas internas), Riscos (detalhe) e gavetas/modais (precisam de clique). | escopo do pedido = telas principais | Portais: roteiro com o login do portal; gavetas: o roteiro abrir cada uma antes de medir (o usuário roda: senha em `PW_SENHA`) |
+| P3 | ✅ **Fechada (06/12).** Dos 12 cabeçalhos antigos, 4 quebravam o título (CentralObra, EcommerceDashboard, ParametricEstimator, ProcurementModule) → §20.0.1. 6 cabem em 1 linha a 768/1024 e ficam como estão (BIDashboard, LaborCargos, ServicesPipeline, BlueprintModule, DiaryProjectsList, WarrantyModule). `PlanningList` é código morto (não está em rota). `OpuraGovernanceModule` não tem `<h1>` na org medida (abre vazio sem org específica) — sem defeito medível. | — | — |
+| P4 | ✅ **Fechada (06/12), sem defeito.** Colaboradores e Rubricas a 768/1024: nada cortado, título em 1 linha; o `md:flex-nowrap` cabe. | — | — |
+| P5 | ✅ **Fechada (06/12).** Planejamento a 768/1024: "Atualizar dados" inteiro, nada cortado no topo. | — | — |
 | P6 | **Celular (< 768 px) fora do escopo.** O menu do celular passou a ser o do computador (publicação 1), mas o resto não foi medido no celular. | o pedido era tablet | só se pedido: rodar o roteiro com viewport de celular |
 
 Decididas, não pendentes: Obras (`ProjectList`) com receita própria de coluna fixa (14/11); 10 enfeites

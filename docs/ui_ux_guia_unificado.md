@@ -2451,6 +2451,11 @@ tela, 17 ações invisíveis em Minhas tarefas. Cada regra abaixo veio de um des
      grade/lista) leva `pointer-coarse:p-2`; aba/segmento `px-3 h-7 rounded-[6px]` (`Tabs`,
      `TabsBar` e as cópias) leva `pointer-coarse:h-8` — 269 botões em 129 arquivos. Catraca:
      `__tests__/alvoNoDedo.test.ts` reprova a cópia sem o `pointer-coarse:`.
+   - **Qualquer botão `p-1`/`p-1.5`, classes em qualquer ordem (rodada 2, 06/12):** leva
+     `pointer-coarse:p-2` (ou área por `::before`) — mais 337 botões em 189 arquivos. A catraca
+     olha a classe da própria tag (`button`, `a`, `label`), não a ordem das classes.
+   - **Botão-ícone dentro de linha que não pode crescer** (caixa de seleção do Plano de Aquisições):
+     `p-2 -m-2` (ícone de 16 px) — 32 px de toque, a margem negativa devolve o espaço.
    - **Link de texto baixo** (20 px, em linha de tabela ou rodapé de cartão — `LinkDeAcao`, ação do
      `KpiCard`, recibo, documento do boleto): `pointer-coarse:py-1.5 pointer-coarse:-my-1.5` — a
      caixa cresce para 32 px e a margem negativa devolve o espaço, o layout não mexe.

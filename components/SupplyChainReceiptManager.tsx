@@ -442,7 +442,7 @@ const SupplyChainReceiptManager: React.FC<SupplyChainReceiptManagerProps> = ({ o
                                             <div className="flex items-center justify-end gap-1.5" onClick={(e) => e.stopPropagation()}>
                                                 <button
                                                     onClick={(e) => { e.stopPropagation(); onViewOrder(order.id); }}
-                                                    className="text-blue-600 hover:text-blue-800 text-sm font-medium p-1.5 hover:bg-blue-50 rounded-[6px] transition-all whitespace-nowrap"
+                                                    className="text-blue-600 hover:text-blue-800 text-sm font-medium p-1.5 pointer-coarse:p-2 hover:bg-blue-50 rounded-[6px] transition-all whitespace-nowrap"
                                                 >
                                                     Ver Detalhes
                                                 </button>
@@ -457,7 +457,7 @@ const SupplyChainReceiptManager: React.FC<SupplyChainReceiptManagerProps> = ({ o
                                                             setSelectedOrder(order);
                                                             setShowReceiptModal(true);
                                                         }}
-                                                        className="p-1.5 text-green-600 hover:bg-green-50 rounded-lg transition-colors ml-1"
+                                                        className="p-1.5 pointer-coarse:p-2 text-green-600 hover:bg-green-50 rounded-lg transition-colors ml-1"
                                                         title="Conferir e receber"
                                                     >
                                                         <Camera className="w-4 h-4" />

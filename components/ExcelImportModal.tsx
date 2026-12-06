@@ -119,7 +119,7 @@ const ExcelImportModal: React.FC<ExcelImportModalProps> = ({ isOpen, onClose, on
                         <FileSpreadsheet className="w-6 h-6 text-emerald-600" />
                         Importar do Excel
                     </h3>
-                    <button onClick={onClose} className="text-gray-400 hover:text-gray-600 p-1 rounded-full hover:bg-gray-100">
+                    <button onClick={onClose} className="text-gray-400 hover:text-gray-600 p-1 pointer-coarse:p-2 rounded-full hover:bg-gray-100">
                         <X className="w-5 h-5" />
                     </button>
                 </div>

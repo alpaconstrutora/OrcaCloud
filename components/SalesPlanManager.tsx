@@ -315,7 +315,7 @@ export const SalesPlanManager: React.FC<Props> = ({ organizationId, buildingId, 
                                     {resumoDaCondicao(p.condicao_tabela) ? `Condição: ${resumoDaCondicao(p.condicao_tabela)}` : 'Sem condição de tabela'}
                                 </span>
                                 <div className="ml-auto flex items-center gap-1.5">
-                                    <button onClick={() => setEditing(p)} title="Editar" className="p-1.5 rounded-lg text-gray-400 hover:bg-gray-100 hover:text-gray-700">
+                                    <button onClick={() => setEditing(p)} title="Editar" className="p-1.5 pointer-coarse:p-2 rounded-lg text-gray-400 hover:bg-gray-100 hover:text-gray-700">
                                         <Pencil className="w-3.5 h-3.5" />
                                     </button>
                                     {p.status === 'draft' && (
@@ -331,7 +331,7 @@ export const SalesPlanManager: React.FC<Props> = ({ organizationId, buildingId, 
                                         <button onClick={() => handleStatus(p.id, 'closed')} className="px-2.5 py-1 rounded-lg text-[10px] font-black uppercase bg-gray-100 text-gray-500 hover:bg-gray-200">Encerrar</button>
                                     )}
                                     {p.status === 'draft' && (
-                                        <button onClick={() => handleDelete(p.id)} title="Excluir rascunho" className="p-1.5 rounded-lg text-rose-400 hover:bg-rose-50 hover:text-rose-600">
+                                        <button onClick={() => handleDelete(p.id)} title="Excluir rascunho" className="p-1.5 pointer-coarse:p-2 rounded-lg text-rose-400 hover:bg-rose-50 hover:text-rose-600">
                                             <Trash2 className="w-3.5 h-3.5" />
                                         </button>
                                     )}
@@ -349,7 +349,7 @@ export const SalesPlanManager: React.FC<Props> = ({ organizationId, buildingId, 
                         <h4 className="font-black text-gray-900 text-sm">
                             {editing.id ? 'Editar plano' : 'Novo plano'}
                         </h4>
-                        <button onClick={() => setEditing(null)} className="p-1.5 rounded-lg text-gray-400 hover:bg-gray-100"><X className="w-4 h-4" /></button>
+                        <button onClick={() => setEditing(null)} className="p-1.5 pointer-coarse:p-2 rounded-lg text-gray-400 hover:bg-gray-100"><X className="w-4 h-4" /></button>
                     </div>
 
                     <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
@@ -580,7 +580,7 @@ const ScenarioCard: React.FC<{
             <div className="flex items-center justify-between">
                 <span className="text-sm font-black text-gray-800">Cenário {SCENARIO_LABEL[idx] ?? idx + 1}</span>
                 {canRemove && (
-                    <button onClick={onRemove} title="Remover cenário" className="p-1.5 rounded-lg text-rose-400 hover:bg-rose-50 hover:text-rose-600">
+                    <button onClick={onRemove} title="Remover cenário" className="p-1.5 pointer-coarse:p-2 rounded-lg text-rose-400 hover:bg-rose-50 hover:text-rose-600">
                         <Trash2 className="w-3.5 h-3.5" />
                     </button>
                 )}

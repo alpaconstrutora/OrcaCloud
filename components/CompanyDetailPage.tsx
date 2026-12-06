@@ -467,7 +467,7 @@ const CompanyDetailPage: React.FC<Props> = ({ company: companyFromList, companie
             {/* Cabeçalho — sentence case, sem itálico/caixa alta (§20/§21) */}
             <div className="flex items-start gap-3">
                 <button onClick={onBack} title="Voltar"
-                    className="mt-0.5 p-1.5 text-gray-400 hover:text-gray-700 hover:bg-gray-100 rounded-[6px] transition-colors flex-shrink-0">
+                    className="mt-0.5 p-1.5 pointer-coarse:p-2 text-gray-400 hover:text-gray-700 hover:bg-gray-100 rounded-[6px] transition-colors flex-shrink-0">
                     <ArrowLeft className="w-5 h-5" />
                 </button>
                 <div className="flex-1 min-w-0">

@@ -191,13 +191,13 @@ export function DocumentosDaNegociacaoPanel({ dealId, organizationId, rotulo, ge
                                 {!d.assinatura_envelope_id || d.signature_status === 'CANCELLED' || d.signature_status === 'EXPIRED' ? (
                                     <span title={naoEnvia ?? undefined} className="inline-flex">
                                         <button type="button" onClick={() => setParaEnviar(d)} disabled={!!naoEnvia}
-                                            className="flex items-center gap-1 text-blue-600 hover:text-blue-800 text-sm font-medium p-1.5 hover:bg-blue-50 rounded-lg transition-all disabled:opacity-50">
+                                            className="flex items-center gap-1 text-blue-600 hover:text-blue-800 text-sm font-medium p-1.5 pointer-coarse:p-2 hover:bg-blue-50 rounded-lg transition-all disabled:opacity-50">
                                             <FileSignature className="w-3.5 h-3.5" /> Enviar para assinar
                                         </button>
                                     </span>
                                 ) : (
                                     <button type="button" onClick={() => setAcompanhando(d)}
-                                        className="flex items-center gap-1 text-blue-600 hover:text-blue-800 text-sm font-medium p-1.5 hover:bg-blue-50 rounded-lg transition-all">
+                                        className="flex items-center gap-1 text-blue-600 hover:text-blue-800 text-sm font-medium p-1.5 pointer-coarse:p-2 hover:bg-blue-50 rounded-lg transition-all">
                                         <FileSignature className="w-3.5 h-3.5" /> Acompanhar
                                     </button>
                                 )}

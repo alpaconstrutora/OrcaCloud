@@ -488,7 +488,7 @@ const RentalRenewals: React.FC<Props> = ({ organizationId, clients = [], onChang
                                                     {onOpenContract && (
                                                         <button
                                                             onClick={() => onOpenContract(r.id)}
-                                                            className="text-blue-600 hover:text-blue-800 text-sm font-medium p-1.5 hover:bg-blue-50 rounded-lg transition-all"
+                                                            className="text-blue-600 hover:text-blue-800 text-sm font-medium p-1.5 pointer-coarse:p-2 hover:bg-blue-50 rounded-lg transition-all"
                                                         >
                                                             Ver contrato
                                                         </button>
@@ -497,7 +497,7 @@ const RentalRenewals: React.FC<Props> = ({ organizationId, clients = [], onChang
                                                         <button
                                                             onClick={() => handleReopen(r)}
                                                             disabled={closingId === r.id}
-                                                            className="text-blue-600 hover:text-blue-800 text-sm font-medium p-1.5 hover:bg-blue-50 rounded-lg transition-all disabled:opacity-50"
+                                                            className="text-blue-600 hover:text-blue-800 text-sm font-medium p-1.5 pointer-coarse:p-2 hover:bg-blue-50 rounded-lg transition-all disabled:opacity-50"
                                                         >
                                                             {closingId === r.id ? 'Reabrindo…' : 'Reabrir'}
                                                         </button>
@@ -518,7 +518,7 @@ const RentalRenewals: React.FC<Props> = ({ organizationId, clients = [], onChang
                                                         <button
                                                             onClick={() => setGavetaDe({ contractId: r.id })}
                                                             disabled={r.renewed || !r.end_date}
-                                                            className="text-blue-600 hover:text-blue-800 text-sm font-medium p-1.5 hover:bg-blue-50 rounded-lg transition-all disabled:text-gray-300 disabled:hover:bg-transparent"
+                                                            className="text-blue-600 hover:text-blue-800 text-sm font-medium p-1.5 pointer-coarse:p-2 hover:bg-blue-50 rounded-lg transition-all disabled:text-gray-300 disabled:hover:bg-transparent"
                                                         >
                                                             Renovar
                                                         </button>
@@ -558,7 +558,7 @@ const RentalRenewals: React.FC<Props> = ({ organizationId, clients = [], onChang
                                                     <button
                                                         onClick={() => handleClose(r)}
                                                         disabled={closingId === r.id}
-                                                        className="text-gray-500 hover:text-red-600 text-sm font-medium p-1.5 hover:bg-red-50 rounded-lg transition-all disabled:opacity-50"
+                                                        className="text-gray-500 hover:text-red-600 text-sm font-medium p-1.5 pointer-coarse:p-2 hover:bg-red-50 rounded-lg transition-all disabled:opacity-50"
                                                     >
                                                         {closingId === r.id ? 'Encerrando…' : 'Encerrar'}
                                                     </button>

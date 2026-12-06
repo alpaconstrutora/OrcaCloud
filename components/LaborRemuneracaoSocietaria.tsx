@@ -576,11 +576,11 @@ const LaborRemuneracaoSocietaria: React.FC<Props> = ({ orgId, organizations, onR
                                     ) : (
                                         <div className="flex items-center gap-1">
                                             <button onClick={() => saveRegime(p)} disabled={saving}
-                                                className="p-1.5 text-gray-400 hover:text-emerald-600 hover:bg-emerald-50 rounded-lg">
+                                                className="p-1.5 pointer-coarse:p-2 text-gray-400 hover:text-emerald-600 hover:bg-emerald-50 rounded-lg">
                                                 {saving ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <Save className="w-3.5 h-3.5" />}
                                             </button>
                                             <button onClick={() => setEditingPartnerId(null)}
-                                                className="p-1.5 text-gray-400 hover:text-gray-600 hover:bg-gray-50 rounded-lg">
+                                                className="p-1.5 pointer-coarse:p-2 text-gray-400 hover:text-gray-600 hover:bg-gray-50 rounded-lg">
                                                 <X className="w-3.5 h-3.5" />
                                             </button>
                                         </div>

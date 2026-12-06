@@ -763,7 +763,7 @@ const CompaniesModule: React.FC<CompaniesModuleProps> = ({ orgId, embedded = fal
                                                         <td className="px-6 py-2.5 text-right">
                                                             <div className="flex items-center justify-end gap-1">
                                                                 <button onClick={() => setSelectedCompany(c)}
-                                                                    className="text-blue-600 hover:text-blue-800 text-sm font-medium p-1.5 hover:bg-blue-50 rounded-lg transition-all flex items-center gap-1">
+                                                                    className="text-blue-600 hover:text-blue-800 text-sm font-medium p-1.5 pointer-coarse:p-2 hover:bg-blue-50 rounded-lg transition-all flex items-center gap-1">
                                                                     <Settings2 className="w-3.5 h-3.5" />
                                                                     Gerenciar
                                                                 </button>
@@ -776,7 +776,7 @@ const CompaniesModule: React.FC<CompaniesModuleProps> = ({ orgId, embedded = fal
                                                                     />
                                                                 )}
                                                                 <button onClick={() => setExpandedId(expandedId === c.id ? null : c.id)}
-                                                                    className="p-1.5 text-gray-400 hover:text-gray-600 hover:bg-gray-50 rounded-lg transition-colors">
+                                                                    className="p-1.5 pointer-coarse:p-2 text-gray-400 hover:text-gray-600 hover:bg-gray-50 rounded-lg transition-colors">
                                                                     {expandedId === c.id ? <ChevronUp className="w-4 h-4" /> : <ChevronDown className="w-4 h-4" />}
                                                                 </button>
                                                             </div>

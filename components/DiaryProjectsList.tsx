@@ -521,7 +521,7 @@ const DiaryProjectsList: React.FC<DiaryProjectsListProps> = ({
                                             <div className="flex items-center justify-end gap-1.5" onClick={(e) => e.stopPropagation()}>
                                                 <button
                                                     onClick={() => onOpenDiary(row.project.id)}
-                                                    className="text-blue-600 hover:text-blue-800 text-sm font-medium p-1.5 hover:bg-blue-50 rounded-[6px] transition-all"
+                                                    className="text-blue-600 hover:text-blue-800 text-sm font-medium p-1.5 pointer-coarse:p-2 hover:bg-blue-50 rounded-[6px] transition-all"
                                                 >
                                                     Abrir diário
                                                 </button>

@@ -211,7 +211,7 @@ const OperacionalEvidence: React.FC<Props> = ({ workOrderId, orgId }) => {
                 />
                 <div className="absolute inset-0 bg-black/40 opacity-0 group-hover:opacity-100 sem-mouse:opacity-100 sem-mouse:bg-transparent transition-opacity flex flex-col items-center justify-center gap-2">
                   <a href={signedUrls[f.file_url] || '#'} target="_blank" rel="noopener noreferrer"
-                    className="text-white bg-blue-600/90 rounded-lg p-1.5 hover:bg-blue-700">
+                    className="text-white bg-blue-600/90 rounded-lg p-1.5 pointer-coarse:p-2 hover:bg-blue-700">
                     <ExternalLink className="w-4 h-4" />
                   </a>
                   <Button variant="danger" size="icon" onClick={() => handleDelete(f)}>
@@ -255,7 +255,7 @@ const OperacionalEvidence: React.FC<Props> = ({ workOrderId, orgId }) => {
                 </div>
                 <div className="flex items-center gap-2">
                   <a href={signedUrls[f.file_url] || '#'} target="_blank" rel="noopener noreferrer"
-                    className="p-1.5 text-blue-600 hover:bg-blue-50 rounded-lg transition-colors">
+                    className="p-1.5 pointer-coarse:p-2 text-blue-600 hover:bg-blue-50 rounded-lg transition-colors">
                     <ExternalLink className="w-4 h-4" />
                   </a>
                   <ActionIconButton kind="delete" onClick={() => handleDelete(f)} />

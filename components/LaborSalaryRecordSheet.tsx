@@ -265,7 +265,7 @@ const LaborSalaryRecordSheet: React.FC<LaborSalaryRecordSheetProps> = ({
                             <div className="flex items-center gap-2 px-3 py-2.5 bg-slate-50 border border-slate-200 rounded-[6px]">
                                 <Paperclip className="w-4 h-4 text-slate-400 shrink-0" />
                                 <span className="text-sm text-slate-600 truncate flex-1">{file.name}</span>
-                                <button type="button" onClick={() => setFile(null)} className="p-1 text-slate-400 hover:text-red-600 transition-colors">
+                                <button type="button" onClick={() => setFile(null)} className="p-1 pointer-coarse:p-2 text-slate-400 hover:text-red-600 transition-colors">
                                     <X className="w-4 h-4" />
                                 </button>
                             </div>

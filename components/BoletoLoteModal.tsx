@@ -337,7 +337,7 @@ const BoletoLoteModal: React.FC<BoletoLoteModalProps> = ({
                                 {item.status !== 'processando' && !processing && (
                                     <button
                                         onClick={() => setItems(prev => prev.filter(i => i.id !== item.id))}
-                                        className="p-1 hover:bg-gray-100 rounded-lg transition-all shrink-0"
+                                        className="p-1 pointer-coarse:p-2 hover:bg-gray-100 rounded-lg transition-all shrink-0"
                                         title="Remover"
                                     >
                                         <X className="w-3.5 h-3.5 text-gray-400" />

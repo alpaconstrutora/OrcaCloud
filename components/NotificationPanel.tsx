@@ -183,7 +183,7 @@ const NotificationPanel: React.FC<NotificationPanelProps> = ({ email, onClose, o
                                         {!n.isRead && (
                                             <button
                                                 onClick={() => handleMarkAsRead(n.id)}
-                                                className="p-1.5 bg-white border border-gray-100 text-green-600 rounded-lg hover:bg-green-50 shadow-sm transition-all active:scale-95"
+                                                className="p-1.5 pointer-coarse:p-2 bg-white border border-gray-100 text-green-600 rounded-lg hover:bg-green-50 shadow-sm transition-all active:scale-95"
                                                 title="Marcar como lida"
                                             >
                                                 <Check className="w-3.5 h-3.5" />

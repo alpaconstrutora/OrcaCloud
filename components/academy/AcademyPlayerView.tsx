@@ -490,7 +490,7 @@ const AcademyPlayerView: React.FC<Props> = ({
                                         <button
                                             onClick={baixarCertificado}
                                             disabled={baixandoCert}
-                                            className="flex items-center gap-1.5 text-blue-600 hover:text-blue-700 text-sm font-medium p-1.5 hover:bg-blue-50 rounded-lg transition-all disabled:opacity-50"
+                                            className="flex items-center gap-1.5 text-blue-600 hover:text-blue-700 text-sm font-medium p-1.5 pointer-coarse:p-2 hover:bg-blue-50 rounded-lg transition-all disabled:opacity-50"
                                         >
                                             {baixandoCert
                                                 ? <Loader2 className="w-4 h-4 animate-spin" />

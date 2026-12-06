@@ -835,7 +835,7 @@ const SecaoCodigos: React.FC<{
                     {item.codigos.map(c => (
                         <li key={c} className="flex items-center gap-1 h-8 pl-2.5 pr-1 border border-gray-200 rounded-[6px] text-sm text-gray-900">
                             {c}
-                            <button type="button" className="p-1 rounded-[4px] text-gray-500 hover:bg-gray-100 hover:text-red-600 disabled:opacity-50 disabled:cursor-not-allowed"
+                            <button type="button" className="p-1 pointer-coarse:p-2 rounded-[4px] text-gray-500 hover:bg-gray-100 hover:text-red-600 disabled:opacity-50 disabled:cursor-not-allowed"
                                 aria-label={`Remover o código ${c}`} title={motivo ?? `Remover o código ${c}`} disabled={!!motivo}
                                 onClick={() => void remover(c)}>
                                 <X className="w-3.5 h-3.5" aria-hidden="true" />

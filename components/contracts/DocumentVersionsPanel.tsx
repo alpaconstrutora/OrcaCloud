@@ -274,7 +274,7 @@ const DocumentVersionsPanel: React.FC<Props> = ({
                                     <button
                                         onClick={() => handleEmit(v)}
                                         disabled={busyId === v.id}
-                                        className="flex items-center gap-1 text-blue-600 hover:text-blue-800 text-sm font-medium p-1.5 hover:bg-blue-50 rounded-lg transition-all disabled:opacity-50"
+                                        className="flex items-center gap-1 text-blue-600 hover:text-blue-800 text-sm font-medium p-1.5 pointer-coarse:p-2 hover:bg-blue-50 rounded-lg transition-all disabled:opacity-50"
                                         title="Emitir: libera no portal do cliente ou do parceiro"
                                     >
                                         <Send className="w-3.5 h-3.5" /> Emitir

@@ -1348,7 +1348,7 @@ export default function ContasPagarParcelas({ rows, organizationId, vencDe, venc
                                                         <button
                                                             onClick={() => setBaixando([row])}
                                                             disabled={salvando === row.id || naAlcada(row)}
-                                                            className="text-green-700 hover:text-green-800 text-sm font-medium p-1.5 hover:bg-green-50 rounded-[6px] transition-all disabled:opacity-50 disabled:cursor-not-allowed flex items-center gap-1"
+                                                            className="text-green-700 hover:text-green-800 text-sm font-medium p-1.5 pointer-coarse:p-2 hover:bg-green-50 rounded-[6px] transition-all disabled:opacity-50 disabled:cursor-not-allowed flex items-center gap-1"
                                                             title={naAlcada(row) ? motivoAlcada(row) ?? undefined
                                                                 : row.darf ? 'Dar baixa no DARF inteiro: todos os tributos e encargos, com a mesma data e forma'
                                                                 : 'Dar baixa: data, forma de pagamento e recibo'}
@@ -1392,7 +1392,7 @@ export default function ContasPagarParcelas({ rows, organizationId, vencDe, venc
                                                             <button
                                                                 onClick={() => setPagandoAsaas(row)}
                                                                 disabled={naAlcada(row)}
-                                                                className="text-blue-700 hover:text-blue-800 text-sm font-medium p-1.5 hover:bg-blue-50 rounded-[6px] transition-all flex items-center gap-1 disabled:opacity-50 disabled:cursor-not-allowed"
+                                                                className="text-blue-700 hover:text-blue-800 text-sm font-medium p-1.5 pointer-coarse:p-2 hover:bg-blue-50 rounded-[6px] transition-all flex items-center gap-1 disabled:opacity-50 disabled:cursor-not-allowed"
                                                                 title={naAlcada(row) ? motivoAlcada(row) ?? undefined
                                                                     : sp?.status === 'FAILED'
                                                                     ? `A última tentativa falhou: ${sp.failure_reason ?? 'sem motivo informado'}. Clique para tentar de novo.`
@@ -1408,7 +1408,7 @@ export default function ContasPagarParcelas({ rows, organizationId, vencDe, venc
                                                         <button
                                                             onClick={() => reenviarParaAprovacao(row)}
                                                             disabled={reenviando === row.id}
-                                                            className="text-blue-600 hover:text-blue-800 text-sm font-medium p-1.5 hover:bg-blue-50 rounded-[6px] transition-all disabled:opacity-50 flex items-center gap-1 whitespace-nowrap"
+                                                            className="text-blue-600 hover:text-blue-800 text-sm font-medium p-1.5 pointer-coarse:p-2 hover:bg-blue-50 rounded-[6px] transition-all disabled:opacity-50 flex items-center gap-1 whitespace-nowrap"
                                                             title="Rejeitado na aprovação — reenviar para Financeiro › Aprovações"
                                                         >
                                                             {reenviando === row.id ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <Undo2 className="w-3.5 h-3.5" />}

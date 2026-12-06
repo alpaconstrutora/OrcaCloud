@@ -915,14 +915,14 @@ export default function FinancialIntelligence({ onNavigate }: Props) {
                             if (destino) {
                                 return onNavigate ? (
                                     <button onClick={() => onNavigate(destino)}
-                                        className="text-blue-600 hover:text-blue-800 text-sm font-medium p-1.5 hover:bg-blue-50 rounded-[6px] transition-all">
+                                        className="text-blue-600 hover:text-blue-800 text-sm font-medium p-1.5 pointer-coarse:p-2 hover:bg-blue-50 rounded-[6px] transition-all">
                                         Ver títulos
                                     </button>
                                 ) : null;
                             }
                             return (
                                 <button onClick={() => setTab('obras')}
-                                    className="text-blue-600 hover:text-blue-800 text-sm font-medium p-1.5 hover:bg-blue-50 rounded-[6px] transition-all">
+                                    className="text-blue-600 hover:text-blue-800 text-sm font-medium p-1.5 pointer-coarse:p-2 hover:bg-blue-50 rounded-[6px] transition-all">
                                     Ver no scorecard
                                 </button>
                             );

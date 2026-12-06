@@ -37,7 +37,7 @@ export default function SecaoOrdenavel({
       {...listeners}
       aria-label={`Arrastar a seção para reordenar`}
       title="Arraste para reordenar as seções (ou Espaço + setas)"
-      className="shrink-0 cursor-grab rounded p-1 text-slate-300 transition-colors hover:bg-slate-100 hover:text-slate-500 active:cursor-grabbing"
+      className="shrink-0 cursor-grab rounded p-1 pointer-coarse:p-2 text-slate-300 transition-colors hover:bg-slate-100 hover:text-slate-500 active:cursor-grabbing"
     >
       <GripVertical className="h-3.5 w-3.5" />
     </button>

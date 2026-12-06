@@ -215,9 +215,9 @@ const StructuralElements: React.FC<Props> = ({ orgId, assembly, selected, onSele
               <div className={`flex items-center gap-0.5 opacity-0 group-hover:opacity-100 sem-mouse:opacity-100 transition-opacity
                 ${selected?.id === el.id ? 'text-white/70' : 'text-slate-400'}`}>
                 <button onClick={e => { e.stopPropagation(); startEdit(el) }}
-                  className="p-1 rounded hover:bg-black/10"><Pencil className="w-3 h-3" /></button>
+                  className="p-1 pointer-coarse:p-2 rounded hover:bg-black/10"><Pencil className="w-3 h-3" /></button>
                 <button onClick={e => { e.stopPropagation(); onDelete(el) }}
-                  className="p-1 rounded hover:bg-black/10"><Trash2 className="w-3 h-3" /></button>
+                  className="p-1 pointer-coarse:p-2 rounded hover:bg-black/10"><Trash2 className="w-3 h-3" /></button>
               </div>
             </button>
           ))}

@@ -525,14 +525,14 @@ const InvestorList: React.FC<InvestorListProps> = ({ onInvestorsChange, organiza
                                             <div className="flex items-center justify-end gap-1.5" onClick={(e) => e.stopPropagation()}>
                                                 <button
                                                     onClick={() => handleOpenModal(investor)}
-                                                    className="text-blue-600 hover:text-blue-800 text-sm font-medium p-1.5 hover:bg-blue-50 rounded-[6px] transition-all"
+                                                    className="text-blue-600 hover:text-blue-800 text-sm font-medium p-1.5 pointer-coarse:p-2 hover:bg-blue-50 rounded-[6px] transition-all"
                                                 >
                                                     Editar
                                                 </button>
                                                 {onSelectInvestor && (
                                                     <button
                                                         onClick={() => onSelectInvestor(investor)}
-                                                        className="p-1.5 text-purple-500 hover:bg-purple-50 rounded-lg transition-colors"
+                                                        className="p-1.5 pointer-coarse:p-2 text-purple-500 hover:bg-purple-50 rounded-lg transition-colors"
                                                         title="Acessar Portal"
                                                     >
                                                         <LayoutDashboard className="w-4 h-4" />
@@ -540,7 +540,7 @@ const InvestorList: React.FC<InvestorListProps> = ({ onInvestorsChange, organiza
                                                 )}
                                                 <button
                                                     onClick={() => openTokenModal(investor)}
-                                                    className="p-1.5 text-emerald-600 hover:bg-emerald-50 rounded-lg transition-colors"
+                                                    className="p-1.5 pointer-coarse:p-2 text-emerald-600 hover:bg-emerald-50 rounded-lg transition-colors"
                                                     title="Link de Acesso"
                                                 >
                                                     <Link2 className="w-4 h-4" />

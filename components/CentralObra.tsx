@@ -283,15 +283,15 @@ const CentralObra: React.FC<CentralObraProps> = ({ organizationId }) => {
 
     return (
         <div className="space-y-6">
-            {/* Header */}
-            <div className="flex flex-col md:flex-row md:items-center justify-between gap-4">
-                <div>
+            {/* Header — §20.0.1: o título nunca é espremido; os controles descem quando não cabem. */}
+            <div className="flex flex-wrap items-center gap-x-6 gap-y-3">
+                <div className="min-w-0 flex-[1_1_20rem]">
                     <h1 className="text-3xl font-black text-gray-900 tracking-tight flex items-center gap-2">
                         <Building2 className="w-7 h-7 text-orange-500" /> Central de Obras
                     </h1>
                     <p className="text-gray-400 text-sm mt-1.5 font-medium">Orçado × Contratado × Pago × Recebido — por obra.</p>
                 </div>
-                <div className="flex items-center gap-2 flex-wrap">
+                <div className="flex items-center gap-2 flex-wrap ml-auto">
                     <select value={projectId} onChange={e => setProjectId(e.target.value)}
                         className="border border-gray-300 rounded-[6px] px-3 h-9 text-sm focus:outline-none focus:border-blue-400 max-w-[240px] bg-white enabled:hover:border-gray-400">
                         {projects.length === 0 && <option value="">Nenhuma obra</option>}

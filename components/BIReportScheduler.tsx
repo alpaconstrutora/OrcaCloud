@@ -235,21 +235,21 @@ const BIReportScheduler: React.FC<Props> = ({
                                 <button
                                     disabled={busy === s.id || !summary}
                                     onClick={() => handleSendNow(s)}
-                                    className="p-1.5 text-gray-400 hover:text-blue-600 hover:bg-blue-50 rounded-lg transition-colors disabled:opacity-40"
+                                    className="p-1.5 pointer-coarse:p-2 text-gray-400 hover:text-blue-600 hover:bg-blue-50 rounded-lg transition-colors disabled:opacity-40"
                                     title="Enviar agora">
                                     {busy === s.id ? <Loader2 size={14} className="animate-spin" /> : <Send size={14} />}
                                 </button>
                                 <button
                                     disabled={busy === s.id}
                                     onClick={() => handleToggle(s)}
-                                    className="p-1.5 text-gray-400 hover:text-emerald-600 hover:bg-emerald-50 rounded-lg transition-colors disabled:opacity-40"
+                                    className="p-1.5 pointer-coarse:p-2 text-gray-400 hover:text-emerald-600 hover:bg-emerald-50 rounded-lg transition-colors disabled:opacity-40"
                                     title={s.active ? 'Pausar' : 'Ativar'}>
                                     <Power size={14} />
                                 </button>
                                 <button
                                     disabled={busy === s.id}
                                     onClick={() => setEditing({ ...s })}
-                                    className="p-1.5 text-gray-400 hover:text-indigo-600 hover:bg-indigo-50 rounded-lg transition-colors disabled:opacity-40"
+                                    className="p-1.5 pointer-coarse:p-2 text-gray-400 hover:text-indigo-600 hover:bg-indigo-50 rounded-lg transition-colors disabled:opacity-40"
                                     title="Editar">
                                     <Calendar size={14} />
                                 </button>

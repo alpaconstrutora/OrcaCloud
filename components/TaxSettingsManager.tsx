@@ -302,11 +302,11 @@ const TaxSettingsManager: React.FC = () => {
                         <button
                             onClick={handleSave}
                             disabled={!form.nome.trim() || createMut.isPending || updateMut.isPending}
-                            className="p-1.5 text-green-600 hover:bg-green-100 rounded-[6px] transition-colors disabled:opacity-40"
+                            className="p-1.5 pointer-coarse:p-2 text-green-600 hover:bg-green-100 rounded-[6px] transition-colors disabled:opacity-40"
                         >
                             {(createMut.isPending || updateMut.isPending) ? <Loader2 className="w-5 h-5 animate-spin" /> : <Check className="w-5 h-5" />}
                         </button>
-                        <button onClick={cancelEdit} className="p-1.5 text-gray-400 hover:bg-gray-200 rounded-[6px] transition-colors">
+                        <button onClick={cancelEdit} className="p-1.5 pointer-coarse:p-2 text-gray-400 hover:bg-gray-200 rounded-[6px] transition-colors">
                             <X className="w-5 h-5" />
                         </button>
                     </div>

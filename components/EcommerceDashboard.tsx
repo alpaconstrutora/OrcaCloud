@@ -215,9 +215,9 @@ const EcommerceDashboard: React.FC<EcommerceDashboardProps> = ({
 
   return (
     <div className="p-6 space-y-6 bg-[#F8FAFC] min-h-screen">
-      {/* Header */}
-      <div className="flex flex-col md:flex-row md:items-center md:justify-between gap-4">
-        <div>
+      {/* Header — §20.0.1: o título nunca é espremido; os controles descem quando não cabem. */}
+      <div className="flex flex-wrap items-center gap-x-6 gap-y-3">
+        <div className="min-w-0 flex-[1_1_20rem]">
           <h1 className="text-2xl font-black text-slate-900 tracking-tight flex items-center gap-2">
             🛡️ ÒPURA E-commerce
           </h1>
@@ -226,11 +226,11 @@ const EcommerceDashboard: React.FC<EcommerceDashboardProps> = ({
           </p>
         </div>
 
-        <div className="flex items-center gap-3">
+        <div className="flex flex-wrap items-center gap-3 ml-auto min-w-0">
           <select
             value={selectedCompanyId}
             onChange={(e) => handleCompanyChange(e.target.value)}
-            className="px-3 h-9 bg-white border border-gray-300 rounded-[6px] text-form-input font-semibold text-slate-700 shadow-sm focus:outline-none focus:ring-1 focus:ring-slate-500 enabled:hover:border-gray-400"
+            className="min-w-0 max-w-full px-3 h-9 bg-white border border-gray-300 rounded-[6px] text-form-input font-semibold text-slate-700 shadow-sm focus:outline-none focus:ring-1 focus:ring-slate-500 enabled:hover:border-gray-400"
           >
             {companies.map(c => (
               <option key={c.id} value={c.id}>{c.razao_social} ({c.cnpj ? c.cnpj.substring(0, 5) + '...' : 'Filial'})</option>
@@ -240,7 +240,7 @@ const EcommerceDashboard: React.FC<EcommerceDashboardProps> = ({
           <button
             onClick={handleBackfill}
             disabled={backfilling || !organizationId || companies.length === 0}
-            className="h-9 px-3 rounded-xl bg-white border border-slate-200 shadow-sm flex items-center gap-2 text-xs font-bold text-slate-700 active:scale-95 transition-transform hover:bg-slate-50 disabled:opacity-50 disabled:cursor-not-allowed"
+            className="h-9 px-3 shrink-0 whitespace-nowrap rounded-xl bg-white border border-slate-200 shadow-sm flex items-center gap-2 text-xs font-bold text-slate-700 active:scale-95 transition-transform hover:bg-slate-50 disabled:opacity-50 disabled:cursor-not-allowed"
             title={companies.length === 0 ? 'Cadastre ao menos uma filial para importar' : 'Gerar apuração a partir das NF-e já ingeridas no Fiscal'}
           >
             {backfilling ? '⏳ Importando...' : '📥 Importar das NF-e'}
@@ -248,7 +248,7 @@ const EcommerceDashboard: React.FC<EcommerceDashboardProps> = ({
 
           <button
             onClick={fetchData}
-            className="w-9 h-9 rounded-xl bg-white border border-slate-200 shadow-sm flex items-center justify-center text-button active:scale-95 transition-transform hover:bg-slate-50"
+            className="w-9 h-9 shrink-0 rounded-xl bg-white border border-slate-200 shadow-sm flex items-center justify-center text-button active:scale-95 transition-transform hover:bg-slate-50"
             title="Sincronizar"
           >
             🔄

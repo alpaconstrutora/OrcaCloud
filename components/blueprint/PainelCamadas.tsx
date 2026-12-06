@@ -115,7 +115,7 @@ function BotaoDaLinha({
       aria-label={titulo}
       title={desligado ?? titulo}
       disabled={!!desligado}
-      className="shrink-0 rounded-[6px] p-1 transition-colors hover:bg-slate-100 disabled:cursor-not-allowed disabled:opacity-40 disabled:hover:bg-transparent"
+      className="shrink-0 rounded-[6px] p-1 pointer-coarse:p-2 transition-colors hover:bg-slate-100 disabled:cursor-not-allowed disabled:opacity-40 disabled:hover:bg-transparent"
     >
       {children}
     </button>

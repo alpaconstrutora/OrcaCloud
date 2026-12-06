@@ -179,7 +179,7 @@ export default function PainelDoPlato3d({
             onClick={onExcluir}
             aria-label="Excluir platô desenhado"
             title="Excluir platô desenhado (pede confirmação)"
-            className="rounded-[6px] p-1 text-slate-400 hover:bg-red-50 hover:text-red-600"
+            className="rounded-[6px] p-1 pointer-coarse:p-2 text-slate-400 hover:bg-red-50 hover:text-red-600"
           >
             <Trash2 className="h-3.5 w-3.5" />
           </button>
@@ -189,7 +189,7 @@ export default function PainelDoPlato3d({
           onClick={onRecolher}
           aria-label="Recolher para o rodapé"
           title="Recolher para o selo compacto do rodapé (a escolha fica guardada)"
-          className="rounded-[6px] p-1 text-slate-400 hover:bg-slate-100 hover:text-slate-700"
+          className="rounded-[6px] p-1 pointer-coarse:p-2 text-slate-400 hover:bg-slate-100 hover:text-slate-700"
         >
           <PanelLeftClose className="h-3.5 w-3.5" />
         </button>

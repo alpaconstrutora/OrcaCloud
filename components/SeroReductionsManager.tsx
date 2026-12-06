@@ -165,7 +165,7 @@ export const SeroReductionsManager: React.FC<SeroReductionsManagerProps> = ({ or
                   {new Intl.NumberFormat('pt-BR', { style: 'currency', currency: 'BRL' }).format(Number(red.nf_value))}
                 </td>
                 <td className="py-3 px-4 text-right">
-                  <button onClick={() => handleDelete(red.id)} className="text-gray-400 hover:text-red-600 p-1">
+                  <button onClick={() => handleDelete(red.id)} className="text-gray-400 hover:text-red-600 p-1 pointer-coarse:p-2">
                     <Trash2 className="w-4 h-4" />
                   </button>
                 </td>

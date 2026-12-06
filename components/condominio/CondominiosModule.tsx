@@ -15,7 +15,7 @@ import { Building2, Search, RefreshCw, Download, Users, Wrench, Undo2, AlertCirc
 import { Sheet, SheetHeader, SheetTitle, SheetDescription, SheetPanel, SheetFooter } from '../ui/sheet';
 import ActionIconButton from '../ui/ActionIconButton';
 import {
-    ColumnConfig, useTableColumns, ColumnConfigButton, SortableHeader, usePersistedState,
+    ColumnConfig, useTableColumns, ColumnConfigButton, SortableHeader, usePersistedState, useTabelaTransborda,
 } from '../ui/TableUtils';
 import { KpiCard } from '../ui/KpiCard';
 import { useConfirm } from '../ui/confirm';
@@ -62,6 +62,9 @@ const CondominiosModule: React.FC = () => {
     // A org vem do seletor do topo via hook, nunca de prop — e `null` ("Todas")
     // NÃO bloqueia o carregamento (CLAUDE.md regra #5).
     const { orgId, isAllOrgs } = useOrgContext();
+    // Coluna fixa (§6.13.1): a 1ª coluna fica presa só quando a tabela transborda (tablet).
+    const tabelaRef = React.useRef<HTMLTableElement>(null);
+    const tabelaTransborda = useTabelaTransborda(tabelaRef);
     // Só para NOMEAR a organização no painel de importação — a autoridade sobre
     // o recorte continua sendo o seletor do topo (CLAUDE.md regra #5).
     const organizations = useStore(state => state.organizations);
@@ -426,7 +429,7 @@ const CondominiosModule: React.FC = () => {
                     </div>
                 ) : (
                     <div className="overflow-auto max-h-[70vh]">
-                        <table className="w-full text-left border-collapse">
+                        <table ref={tabelaRef} data-fixas={1} className={`w-full text-left ${tabelaTransborda ? 'tabela-fixa' : 'border-collapse'}`}>
                             <thead>
                                 <tr className="sticky top-0 z-10 bg-white text-gray-700 font-semibold text-xs border-b border-gray-200">
                                     {v.includes('code') && <SortableHeader colKey="code" label="Código" uppercase={false} sortColumn={tableColumns.sortColumn} sortDirection={tableColumns.sortDirection} onSort={tableColumns.handleColumnSort} className="px-6 py-2 border-r border-gray-100" />}

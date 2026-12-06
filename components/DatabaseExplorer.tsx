@@ -832,7 +832,7 @@ const DatabaseExplorer: React.FC<DatabaseExplorerProps> = ({ budget, favorites, 
                         <button
                             type="button"
                             onClick={(e) => { e.stopPropagation(); onToggleFavorite(e, item.code); }}
-                            className="p-1 rounded-[6px] hover:bg-amber-50 transition-colors shrink-0"
+                            className="p-1 pointer-coarse:p-2 rounded-[6px] hover:bg-amber-50 transition-colors shrink-0"
                             title={fav ? 'Remover dos favoritos' : 'Adicionar aos favoritos'}
                         >
                             <Star className={`w-3.5 h-3.5 ${fav ? 'fill-amber-500 text-amber-500' : 'text-gray-300'}`} />
@@ -1039,7 +1039,7 @@ const DatabaseExplorer: React.FC<DatabaseExplorerProps> = ({ budget, favorites, 
                         <>
                             <button
                                 onClick={() => handleSelectItem(item)}
-                                className="text-blue-600 hover:text-blue-800 text-sm font-medium p-1.5 hover:bg-blue-50 rounded-lg transition-all whitespace-nowrap"
+                                className="text-blue-600 hover:text-blue-800 text-sm font-medium p-1.5 pointer-coarse:p-2 hover:bg-blue-50 rounded-lg transition-all whitespace-nowrap"
                             >
                                 Ver detalhes
                             </button>
@@ -1653,11 +1653,11 @@ const GroupManagerModal: React.FC<GroupManagerModalProps> = ({
                                                 />
                                                 <button
                                                     onClick={() => { if (!duplicateName.trim()) return; onDuplicate(group, duplicateName).then(() => setIsDuplicating(null)); }}
-                                                    className="p-1 text-emerald-600 hover:bg-emerald-50 rounded"
+                                                    className="p-1 pointer-coarse:p-2 text-emerald-600 hover:bg-emerald-50 rounded"
                                                 >
                                                     <Plus className="w-4 h-4" />
                                                 </button>
-                                                <button onClick={() => setIsDuplicating(null)} className="p-1 text-gray-400 hover:bg-gray-50 rounded">
+                                                <button onClick={() => setIsDuplicating(null)} className="p-1 pointer-coarse:p-2 text-gray-400 hover:bg-gray-50 rounded">
                                                     <X className="w-4 h-4" />
                                                 </button>
                                             </div>

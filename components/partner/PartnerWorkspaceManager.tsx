@@ -1939,7 +1939,7 @@ export const PartnerWorkspaceManager: React.FC<PartnerWorkspaceManagerProps> = (
                         <button
                           type="button"
                           onClick={() => setOpenContractId(contract.id)}
-                          className="text-blue-600 hover:text-blue-800 text-sm font-medium p-1.5 hover:bg-blue-50 rounded-lg transition-all"
+                          className="text-blue-600 hover:text-blue-800 text-sm font-medium p-1.5 pointer-coarse:p-2 hover:bg-blue-50 rounded-lg transition-all"
                         >
                           Abrir contrato
                         </button>
@@ -2091,7 +2091,7 @@ export const PartnerWorkspaceManager: React.FC<PartnerWorkspaceManagerProps> = (
                                         <button
                                           onClick={() => handleApproveMeasurement(m)}
                                           disabled={measurementBusy === m.id}
-                                          className="text-blue-600 hover:text-blue-800 text-sm font-medium p-1.5 hover:bg-blue-50 rounded-lg transition-all disabled:text-gray-300"
+                                          className="text-blue-600 hover:text-blue-800 text-sm font-medium p-1.5 pointer-coarse:p-2 hover:bg-blue-50 rounded-lg transition-all disabled:text-gray-300"
                                         >
                                           {measurementBusy === m.id ? 'Aprovando...' : 'Aprovar'}
                                         </button>
@@ -2240,7 +2240,7 @@ export const PartnerWorkspaceManager: React.FC<PartnerWorkspaceManagerProps> = (
                                           do payload serve como âncora do deep-link sem tradução. */}
                                       <button
                                         onClick={() => navigateToFocus('contas-a-pagar', t.id, 'CONTA_PAGAR')}
-                                        className="text-blue-600 hover:text-blue-800 text-sm font-medium p-1.5 hover:bg-blue-50 rounded-lg transition-all"
+                                        className="text-blue-600 hover:text-blue-800 text-sm font-medium p-1.5 pointer-coarse:p-2 hover:bg-blue-50 rounded-lg transition-all"
                                       >
                                         Ver em Contas a Pagar
                                       </button>

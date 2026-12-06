@@ -209,7 +209,7 @@ export default function TelaAmbientes({ model, levelId, linhas, unidades, pavime
             onClick={() => setRenomeando(l.id)}
             title="Renomear ambiente"
             aria-label={`Renomear ${l.rotulo}`}
-            className="shrink-0 rounded-[6px] p-1 text-gray-400 hover:bg-gray-100 hover:text-gray-700"
+            className="shrink-0 rounded-[6px] p-1 pointer-coarse:p-2 text-gray-400 hover:bg-gray-100 hover:text-gray-700"
           >
             <Pencil className="h-3.5 w-3.5" aria-hidden="true" />
           </button>

@@ -4381,7 +4381,7 @@ const UnitManagerModal: React.FC<UnitManagerModalProps> = ({ units: init, onClos
                                     <span className="flex-1 text-sm font-bold text-gray-800">{unit}</span>
                                 )}
                                 {editingIdx === i ? (
-                                    <button onClick={handleEditSave} className="p-1.5 text-blue-500 hover:bg-blue-50 rounded-lg transition-all"><CheckCircle2 className="w-3.5 h-3.5" /></button>
+                                    <button onClick={handleEditSave} className="p-1.5 pointer-coarse:p-2 text-blue-500 hover:bg-blue-50 rounded-lg transition-all"><CheckCircle2 className="w-3.5 h-3.5" /></button>
                                 ) : (
                                     <ActionIconButton kind="edit" size="sm" onClick={() => { setEditingIdx(i); setEditVal(unit); }} />
                                 )}

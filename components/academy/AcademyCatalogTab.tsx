@@ -398,7 +398,7 @@ const AcademyCatalogTab: React.FC<Props> = ({
                                                         onClick={() => abrirConteudo(c)}
                                                         disabled={!podeEditar}
                                                         title={!podeEditar ? 'Você não tem permissão para editar o catálogo' : undefined}
-                                                        className="flex items-center gap-1.5 text-blue-600 hover:text-blue-700 text-sm font-medium p-1.5 hover:bg-blue-50 rounded-lg transition-all disabled:opacity-40 disabled:hover:bg-transparent"
+                                                        className="flex items-center gap-1.5 text-blue-600 hover:text-blue-700 text-sm font-medium p-1.5 pointer-coarse:p-2 hover:bg-blue-50 rounded-lg transition-all disabled:opacity-40 disabled:hover:bg-transparent"
                                                     >
                                                         <Layers className="w-4 h-4" /> Montar conteúdo
                                                     </button>

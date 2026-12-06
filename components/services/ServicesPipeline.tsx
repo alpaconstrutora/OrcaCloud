@@ -199,7 +199,7 @@ const PipelineColumn: React.FC<{
       {onAddNew && (
         <button
           onClick={onAddNew}
-          className="p-1 rounded-lg text-slate-300 hover:text-blue-600 hover:bg-blue-50 transition-colors"
+          className="p-1 pointer-coarse:p-2 rounded-lg text-slate-300 hover:text-blue-600 hover:bg-blue-50 transition-colors"
         >
           <Plus className="w-3.5 h-3.5" />
         </button>
@@ -439,7 +439,7 @@ const ServicesPipeline: React.FC<Props> = ({ organizationId, onNavigate }) => {
                 <button
                   key={p}
                   onClick={() => setFilterPriority(p)}
-                  className={`px-2.5 h-7 rounded-[6px] text-xs font-semibold transition-all ${
+                  className={`px-2.5 h-7 pointer-coarse:h-8 rounded-[6px] text-xs font-semibold transition-all ${
                     filterPriority === p
                       ? 'bg-blue-600 text-white'
                       : 'text-gray-700 hover:text-gray-900'

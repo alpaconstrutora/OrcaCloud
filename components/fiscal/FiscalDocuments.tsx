@@ -176,7 +176,7 @@ function renderDocumentCell(
         <button
           onClick={e => { e.stopPropagation(); ctx.onGenerateOrder(inv); }}
           title="Gerar pedido de compra"
-          className="text-gray-500 hover:text-blue-600 p-1.5 -ml-1.5 hover:bg-blue-50 rounded-lg transition-all"
+          className="text-gray-500 hover:text-blue-600 p-1.5 pointer-coarse:p-2 -ml-1.5 hover:bg-blue-50 rounded-lg transition-all"
         >
           <ShoppingCart className="w-4 h-4" />
         </button>
@@ -1189,7 +1189,7 @@ export function FiscalDocuments({ organizationId, onToast, onViewOrder, onViewPa
                       <div className="flex items-center justify-end gap-1" onClick={e => e.stopPropagation()}>
                         <button
                           onClick={() => setSelected(inv)}
-                          className="text-blue-600 hover:text-blue-800 text-sm font-medium p-1.5 hover:bg-blue-50 rounded-lg transition-all"
+                          className="text-blue-600 hover:text-blue-800 text-sm font-medium p-1.5 pointer-coarse:p-2 hover:bg-blue-50 rounded-lg transition-all"
                         >
                           Ver detalhes
                         </button>

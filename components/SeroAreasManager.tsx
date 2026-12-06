@@ -151,7 +151,7 @@ export const SeroAreasManager: React.FC<SeroAreasManagerProps> = ({ organization
                   <td className="py-3 px-4 text-sm font-bold text-gray-900">{Number(area.total_area).toFixed(2)} m²</td>
                   <td className="py-3 px-4 text-sm font-bold text-indigo-600">{equivalente.toFixed(2)} m²</td>
                   <td className="py-3 px-4 text-right">
-                    <button onClick={() => handleDelete(area.id)} className="text-gray-400 hover:text-red-600 p-1">
+                    <button onClick={() => handleDelete(area.id)} className="text-gray-400 hover:text-red-600 p-1 pointer-coarse:p-2">
                       <Trash2 className="w-4 h-4" />
                     </button>
                   </td>

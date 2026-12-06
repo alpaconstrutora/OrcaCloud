@@ -235,7 +235,7 @@ const CreditRoomRequests: React.FC<Props> = ({ room, side, accent = 'indigo', ca
                                                     <div className="flex items-center justify-end gap-1.5" onClick={e => e.stopPropagation()}>
                                                         <button
                                                             onClick={() => setExpandido(aberto ? null : r.id)}
-                                                            className={`text-sm font-medium p-1.5 rounded-lg transition-all ${a.link}`}
+                                                            className={`text-sm font-medium p-1.5 pointer-coarse:p-2 rounded-lg transition-all ${a.link}`}
                                                         >
                                                             Comentários
                                                         </button>

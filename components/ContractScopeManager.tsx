@@ -330,7 +330,7 @@ const ContractScopeManager: React.FC<Props> = ({ organizationId, onClose, onSele
                                             {/* Checkbox */}
                                             <button
                                                 onClick={() => toggleGroupAll(g)}
-                                                className="p-1.5 text-gray-400 hover:text-blue-600 flex-shrink-0 transition-colors"
+                                                className="p-1.5 pointer-coarse:p-2 text-gray-400 hover:text-blue-600 flex-shrink-0 transition-colors"
                                             >
                                                 {state === 'all'
                                                     ? <CheckSquare className="w-4 h-4 text-blue-600" />

@@ -196,7 +196,7 @@ export const RiscosRegistro: React.FC<Props> = ({
                     render: r => (
                         <div className="flex items-center justify-end gap-1.5" onClick={e => e.stopPropagation()}>
                             <button type="button" onClick={() => onAbrir(r, 'avaliacoes')}
-                                className="text-blue-600 hover:text-blue-800 text-sm font-medium p-1.5 hover:bg-blue-50 rounded-[6px] transition-all">
+                                className="text-blue-600 hover:text-blue-800 text-sm font-medium p-1.5 pointer-coarse:p-2 hover:bg-blue-50 rounded-[6px] transition-all">
                                 {podeEditar && riscoAtivo(r) ? 'Avaliar' : 'Avaliações'}
                             </button>
                             <ActionIconButton kind="history" title="Ver o histórico do risco" onClick={() => onAbrir(r, 'historico')} />

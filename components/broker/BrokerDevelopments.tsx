@@ -922,7 +922,7 @@ const BrokerDevelopments: React.FC<BrokerDevelopmentsProps> = ({ buildings, unit
                                                         onClick={() => handleMakeProposal(item)}
                                                         disabled={!canPropose}
                                                         title={proposalTitle}
-                                                        className="text-blue-600 hover:text-blue-800 text-sm font-medium p-1.5 hover:bg-blue-50 rounded-lg transition-all whitespace-nowrap disabled:text-gray-300 disabled:hover:bg-transparent disabled:cursor-not-allowed"
+                                                        className="text-blue-600 hover:text-blue-800 text-sm font-medium p-1.5 pointer-coarse:p-2 hover:bg-blue-50 rounded-lg transition-all whitespace-nowrap disabled:text-gray-300 disabled:hover:bg-transparent disabled:cursor-not-allowed"
                                                     >
                                                         Fazer Proposta
                                                     </button>

@@ -79,7 +79,7 @@ const AIChat: React.FC<AIChatProps> = ({ budget, settings, isOpen, onClose }) =>
             <p className="text-xs text-blue-100">Powered by Gemini 2.5</p>
           </div>
         </div>
-        <button onClick={onClose} className="hover:bg-white/20 p-1 rounded-full transition-colors">
+        <button onClick={onClose} className="hover:bg-white/20 p-1 pointer-coarse:p-2 rounded-full transition-colors">
           <X className="w-5 h-5" />
         </button>
       </div>

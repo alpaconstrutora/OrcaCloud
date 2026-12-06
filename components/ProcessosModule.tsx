@@ -580,11 +580,11 @@ function InstanceList({ organizationId, onOpen }: { organizationId: string | nul
         <div className="p-4">
             <div className="flex justify-end gap-1 mb-3">
                 <button onClick={() => setView('lista')}
-                    className={`p-1.5 rounded-lg ${view === 'lista' ? 'bg-blue-100 text-blue-700' : 'text-gray-400 hover:text-gray-600'}`} title="Lista">
+                    className={`p-1.5 pointer-coarse:p-2 rounded-lg ${view === 'lista' ? 'bg-blue-100 text-blue-700' : 'text-gray-400 hover:text-gray-600'}`} title="Lista">
                     <ListIcon className="w-4 h-4" />
                 </button>
                 <button onClick={() => setView('kanban')}
-                    className={`p-1.5 rounded-lg ${view === 'kanban' ? 'bg-blue-100 text-blue-700' : 'text-gray-400 hover:text-gray-600'}`} title="Kanban">
+                    className={`p-1.5 pointer-coarse:p-2 rounded-lg ${view === 'kanban' ? 'bg-blue-100 text-blue-700' : 'text-gray-400 hover:text-gray-600'}`} title="Kanban">
                     <LayoutGrid className="w-4 h-4" />
                 </button>
             </div>
@@ -879,7 +879,7 @@ function EquipesTab({ organizationId, userId }: { organizationId: string | null;
                     return <span className="block truncate text-sm font-normal text-gray-700" title={g.name}>{g.name}</span>;
                 }}
                 actions={{ width: 150, render: g => (
-                    <button onClick={e => { e.stopPropagation(); abrir(g); }} className="text-blue-600 hover:text-blue-800 text-sm font-medium p-1.5 hover:bg-blue-50 rounded-lg transition-all">
+                    <button onClick={e => { e.stopPropagation(); abrir(g); }} className="text-blue-600 hover:text-blue-800 text-sm font-medium p-1.5 pointer-coarse:p-2 hover:bg-blue-50 rounded-lg transition-all">
                         Editar membros
                     </button>
                 ) }}

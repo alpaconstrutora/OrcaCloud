@@ -1161,7 +1161,7 @@ const ProjectDiaryManager: React.FC<ProjectDiaryManagerProps> = ({ settings, pro
                                                     {mediaUrls[doc.url]
                                                         ? <a href={mediaUrls[doc.url]} target="_blank" rel="noreferrer" className="text-sm font-medium text-blue-600 hover:underline truncate">{doc.name}</a>
                                                         : <span className="text-sm font-medium text-gray-500 truncate">{doc.name}</span>}
-                                                    <button type="button" onClick={() => removeFile(i, 'document')} className="ml-auto p-1 text-gray-400 hover:text-red-600" title="Remover"><X className="w-4 h-4" /></button>
+                                                    <button type="button" onClick={() => removeFile(i, 'document')} className="ml-auto p-1 pointer-coarse:p-2 text-gray-400 hover:text-red-600" title="Remover"><X className="w-4 h-4" /></button>
                                                 </div>
                                             ))}
                                         </div>

@@ -1581,7 +1581,7 @@ const Layout: React.FC<LayoutProps> = ({
               <button
                 type="button"
                 onClick={() => setIsCommandOpen(false)}
-                className="rounded-md p-1.5 text-slate-400 hover:bg-slate-100 hover:text-slate-700"
+                className="rounded-md p-1.5 pointer-coarse:p-2 text-slate-400 hover:bg-slate-100 hover:text-slate-700"
                 title="Fechar"
                 aria-label="Fechar"
               >
@@ -1638,7 +1638,7 @@ const Layout: React.FC<LayoutProps> = ({
               <h4 className="text-sm font-black mb-1 truncate">{toast.title}</h4>
               <p className="text-xs font-medium text-indigo-100 leading-relaxed">{toast.message}</p>
             </div>
-            <button onClick={() => setToast(null)} className="p-1 hover:bg-white/10 rounded-lg transition-colors">
+            <button onClick={() => setToast(null)} className="p-1 pointer-coarse:p-2 hover:bg-white/10 rounded-lg transition-colors">
               <X className="w-4 h-4 text-white" />
             </button>
           </div>

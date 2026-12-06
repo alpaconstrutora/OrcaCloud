@@ -268,7 +268,7 @@ function Comentario({
             onClick={onAlternar}
             title={resolvido ? 'Reabrir' : 'Marcar como resolvido'}
             aria-label={resolvido ? 'Reabrir comentário' : 'Marcar comentário como resolvido'}
-            className="rounded p-1 text-slate-400 transition-colors hover:text-slate-700"
+            className="rounded p-1 pointer-coarse:p-2 text-slate-400 transition-colors hover:text-slate-700"
           >
             {resolvido ? <Undo2 className="h-3 w-3" /> : <Check className="h-3 w-3" />}
           </button>
@@ -277,7 +277,7 @@ function Comentario({
             onClick={onApagar}
             title="Apagar"
             aria-label="Apagar comentário"
-            className="rounded p-1 text-slate-400 transition-colors hover:text-red-600"
+            className="rounded p-1 pointer-coarse:p-2 text-slate-400 transition-colors hover:text-red-600"
           >
             <Trash2 className="h-3 w-3" />
           </button>

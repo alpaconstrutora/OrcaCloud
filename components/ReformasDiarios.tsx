@@ -368,7 +368,7 @@ const ReformasDiarios: React.FC<ReformasDiariosProps> = ({ userId }) => {
                     <button
                       onClick={(e) => handleExportDiario(d, e)}
                       disabled={exportingId === d.id}
-                      className="p-1.5 bg-white/5 hover:bg-orange-950/20 text-slate-400 hover:text-orange-500 rounded-lg transition-colors border border-white/5 disabled:opacity-50"
+                      className="p-1.5 pointer-coarse:p-2 bg-white/5 hover:bg-orange-950/20 text-slate-400 hover:text-orange-500 rounded-lg transition-colors border border-white/5 disabled:opacity-50"
                       title="Exportar Diário em PDF"
                     >
                       {exportingId === d.id ? (
@@ -379,7 +379,7 @@ const ReformasDiarios: React.FC<ReformasDiariosProps> = ({ userId }) => {
                     </button>
                     <button
                       onClick={(e) => handleDeleteDiario(d.id, e)}
-                      className="p-1.5 bg-white/5 hover:bg-rose-950/20 text-slate-400 hover:text-rose-500 rounded-lg transition-colors border border-white/5"
+                      className="p-1.5 pointer-coarse:p-2 bg-white/5 hover:bg-rose-950/20 text-slate-400 hover:text-rose-500 rounded-lg transition-colors border border-white/5"
                       title="Excluir Diário"
                     >
                       <Trash2 className="w-3.5 h-3.5" />

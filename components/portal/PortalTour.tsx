@@ -206,7 +206,7 @@ export const PortalTour: React.FC<PortalTourProps> = ({
           >
             <div className="flex items-start justify-between gap-3">
               <h3 className="text-base font-bold text-gray-900">{passo.title}</h3>
-              <button type="button" onClick={() => terminar('pulado', idx + 1)} title="Pular o tour" aria-label="Pular o tour" className="p-1 -m-1 rounded-lg text-gray-400 hover:bg-gray-100 hover:text-gray-700">
+              <button type="button" onClick={() => terminar('pulado', idx + 1)} title="Pular o tour" aria-label="Pular o tour" className="p-1 pointer-coarse:p-2 -m-1 rounded-lg text-gray-400 hover:bg-gray-100 hover:text-gray-700">
                 <X className="w-4 h-4" />
               </button>
             </div>

@@ -327,7 +327,7 @@ function NovoLancamentoModal({ organizationId, tributo, onSave, onClose }: NovoM
             <div className="bg-white rounded-2xl shadow-2xl w-full max-w-md">
                 <div className="flex items-center justify-between px-6 py-4 border-b border-gray-100">
                     <h2 className="font-black text-slate-800 text-lg">{isEdit ? 'Editar tributo' : 'Novo tributo'}</h2>
-                    <button onClick={onClose} className="p-1.5 hover:bg-gray-100 rounded-lg transition-colors">
+                    <button onClick={onClose} className="p-1.5 pointer-coarse:p-2 hover:bg-gray-100 rounded-lg transition-colors">
                         <X className="w-4 h-4 text-gray-500" />
                     </button>
                 </div>
@@ -1175,7 +1175,7 @@ export default function TributosAPagarManager({ organizationId, organizations }:
                                                             <button
                                                                 onClick={() => navigateToFocus('contas-a-pagar', r.id, 'CONTA_PAGAR')}
                                                                 disabled={!!motivoForaCP}
-                                                                className="text-blue-600 hover:text-blue-800 text-sm font-medium p-1.5 hover:bg-blue-50 rounded-[6px] transition-all whitespace-nowrap disabled:opacity-50 disabled:cursor-not-allowed disabled:hover:bg-transparent disabled:hover:text-blue-600"
+                                                                className="text-blue-600 hover:text-blue-800 text-sm font-medium p-1.5 pointer-coarse:p-2 hover:bg-blue-50 rounded-[6px] transition-all whitespace-nowrap disabled:opacity-50 disabled:cursor-not-allowed disabled:hover:bg-transparent disabled:hover:text-blue-600"
                                                                 title={motivoForaCP ? undefined
                                                                     : isPago ? 'Abrir em Contas a Pagar (recibo e estorno da baixa)'
                                                                     : isRetido ? 'Abrir em Contas a Pagar'

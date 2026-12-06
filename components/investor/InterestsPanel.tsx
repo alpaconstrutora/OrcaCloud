@@ -159,7 +159,7 @@ const InterestsPanel: React.FC<Props> = ({ organizationId, opportunities }) => {
         return (
             <span className="inline-flex" title={motivo}>
                 <button type="button" onClick={() => setTornandoSocio(i)} disabled={!!motivo}
-                    className={`text-blue-600 hover:text-blue-800 text-sm font-medium p-1.5 hover:bg-blue-50 rounded-[6px] transition-all disabled:text-gray-400 disabled:hover:bg-transparent disabled:cursor-not-allowed ${classe}`}>
+                    className={`text-blue-600 hover:text-blue-800 text-sm font-medium p-1.5 pointer-coarse:p-2 hover:bg-blue-50 rounded-[6px] transition-all disabled:text-gray-400 disabled:hover:bg-transparent disabled:cursor-not-allowed ${classe}`}>
                     {i.investor_id ? 'Tornar sócio (investidor do link)' : 'Tornar sócio'}
                 </button>
             </span>

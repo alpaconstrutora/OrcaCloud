@@ -133,7 +133,7 @@ function DayDrawer({
                 </div>
                 <button
                     onClick={onClose}
-                    className="p-1.5 hover:bg-gray-200 rounded-lg transition-colors"
+                    className="p-1.5 pointer-coarse:p-2 hover:bg-gray-200 rounded-lg transition-colors"
                 >
                     <X className="w-4 h-4 text-gray-500" />
                 </button>
@@ -595,7 +595,7 @@ export default function FinancialCalendar({ organizationId }: Props) {
                         <div className="flex items-center justify-between mb-4">
                             <button
                                 onClick={() => handleNavMonth(-1)}
-                                className="p-1.5 hover:bg-gray-100 rounded-lg transition-colors"
+                                className="p-1.5 pointer-coarse:p-2 hover:bg-gray-100 rounded-lg transition-colors"
                             >
                                 <ChevronLeft className="w-4 h-4 text-gray-500" />
                             </button>
@@ -604,7 +604,7 @@ export default function FinancialCalendar({ organizationId }: Props) {
                             </span>
                             <button
                                 onClick={() => handleNavMonth(1)}
-                                className="p-1.5 hover:bg-gray-100 rounded-lg transition-colors"
+                                className="p-1.5 pointer-coarse:p-2 hover:bg-gray-100 rounded-lg transition-colors"
                             >
                                 <ChevronRight className="w-4 h-4 text-gray-500" />
                             </button>

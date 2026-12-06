@@ -116,9 +116,9 @@ const StructuralAssemblies: React.FC<Props> = ({ orgId, projectId, selected, onS
                 <div className={`flex items-center gap-0.5 opacity-0 group-hover:opacity-100 sem-mouse:opacity-100 transition-opacity
                   ${selected?.id === a.id ? 'text-white/70' : 'text-slate-400'}`}>
                   <button onClick={e => { e.stopPropagation(); startEdit(a) }}
-                    className="p-1 rounded hover:bg-black/10"><Pencil className="w-3 h-3" /></button>
+                    className="p-1 pointer-coarse:p-2 rounded hover:bg-black/10"><Pencil className="w-3 h-3" /></button>
                   <button onClick={e => onDelete(a, e)}
-                    className="p-1 rounded hover:bg-black/10"><Trash2 className="w-3 h-3" /></button>
+                    className="p-1 pointer-coarse:p-2 rounded hover:bg-black/10"><Trash2 className="w-3 h-3" /></button>
                 </div>
                 <ChevronRight className={`w-4 h-4 flex-shrink-0 ${selected?.id === a.id ? 'text-white/60' : 'text-slate-300'}`} />
               </button>

@@ -356,7 +356,7 @@ const ConstraintRow: React.FC<{
                 {removed ? (
                     <button
                         onClick={() => onReopen(c.id)}
-                        className="p-1 rounded hover:bg-amber-50 text-gray-400 hover:text-amber-600 transition-colors"
+                        className="p-1 pointer-coarse:p-2 rounded hover:bg-amber-50 text-gray-400 hover:text-amber-600 transition-colors"
                         title="Reabrir"
                     >
                         <RotateCcw className="w-3.5 h-3.5" />
@@ -364,7 +364,7 @@ const ConstraintRow: React.FC<{
                 ) : (
                     <button
                         onClick={() => onRemove(c.id)}
-                        className="p-1 rounded hover:bg-emerald-50 text-gray-400 hover:text-emerald-600 transition-colors"
+                        className="p-1 pointer-coarse:p-2 rounded hover:bg-emerald-50 text-gray-400 hover:text-emerald-600 transition-colors"
                         title="Marcar como removida"
                     >
                         <CheckCircle2 className="w-3.5 h-3.5" />

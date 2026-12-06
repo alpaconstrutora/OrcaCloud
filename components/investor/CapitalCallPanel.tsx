@@ -163,7 +163,7 @@ const CapitalCallPanel: React.FC<Props> = ({ organizationId, speEntityId, partne
                                         </p>
                                     </div>
                                     {isAdmin && call.status !== 'cancelada' && call.status !== 'paga' && (
-                                        <button onClick={e => { e.stopPropagation(); handleCancelCall(call); }} className="p-1.5 hover:bg-red-50 rounded-lg">
+                                        <button onClick={e => { e.stopPropagation(); handleCancelCall(call); }} className="p-1.5 pointer-coarse:p-2 hover:bg-red-50 rounded-lg">
                                             <Ban className="w-3.5 h-3.5 text-red-500" />
                                         </button>
                                     )}

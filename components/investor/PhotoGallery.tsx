@@ -54,7 +54,7 @@ const PhotoGallery: React.FC<Props> = ({ photos, onDelete }) => {
                             <button
                                 onClick={e => { e.stopPropagation(); handleDelete(photo.id); }}
                                 disabled={deleting === photo.id}
-                                className="absolute top-2 right-2 p-1.5 bg-black/40 hover:bg-red-600 text-white rounded-lg opacity-0 group-hover:opacity-100 sem-mouse:opacity-100 transition-all disabled:opacity-50"
+                                className="absolute top-2 right-2 p-1.5 pointer-coarse:p-2 bg-black/40 hover:bg-red-600 text-white rounded-lg opacity-0 group-hover:opacity-100 sem-mouse:opacity-100 transition-all disabled:opacity-50"
                                 title="Remover foto"
                             >
                                 {deleting === photo.id

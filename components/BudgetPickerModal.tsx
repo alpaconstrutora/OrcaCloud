@@ -159,7 +159,7 @@ const BudgetPickerModal: React.FC<BudgetPickerModalProps> = ({
                         {searchTerm && (
                             <button
                                 onClick={() => setSearchTerm('')}
-                                className="absolute right-3 top-1/2 -translate-y-1/2 p-1 hover:bg-gray-200 rounded-lg transition-colors"
+                                className="absolute right-3 top-1/2 -translate-y-1/2 p-1 pointer-coarse:p-2 hover:bg-gray-200 rounded-lg transition-colors"
                             >
                                 <X className="w-3 h-3 text-gray-400" />
                             </button>

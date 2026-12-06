@@ -302,7 +302,7 @@ export function DocumentBatchEditModal({
           <button
             onClick={requestClose}
             disabled={saving}
-            className="p-1.5 text-slate-400 hover:text-slate-600 rounded-full hover:bg-slate-100 transition-all disabled:opacity-50"
+            className="p-1.5 pointer-coarse:p-2 text-slate-400 hover:text-slate-600 rounded-full hover:bg-slate-100 transition-all disabled:opacity-50"
           >
             <X className="w-5 h-5" />
           </button>

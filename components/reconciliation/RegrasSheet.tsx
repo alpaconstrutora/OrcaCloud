@@ -246,7 +246,7 @@ const RegrasSheet: React.FC<Props> = ({
             <SheetHeader onClose={fechar}>
                 <div className="flex items-center gap-2">
                     {form && (
-                        <button onClick={() => { setForm(null); setTeste(null); setErro(null); }} className="p-1 -ml-1 rounded-[6px] text-gray-400 hover:text-gray-700 hover:bg-gray-100" title="Voltar à lista">
+                        <button onClick={() => { setForm(null); setTeste(null); setErro(null); }} className="p-1 pointer-coarse:p-2 -ml-1 rounded-[6px] text-gray-400 hover:text-gray-700 hover:bg-gray-100" title="Voltar à lista">
                             <ArrowLeft className="w-4 h-4" />
                         </button>
                     )}

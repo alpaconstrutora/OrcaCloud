@@ -418,7 +418,7 @@ const ScheduleHeader: React.FC<ScheduleHeaderProps> = ({
                                 onClick={onBack}
                                 title={`Voltar para Gestão de Planejamento — ${nomeDoPlanejamento}`}
                                 aria-label={`Voltar para Gestão de Planejamento — ${nomeDoPlanejamento}`}
-                                className="shrink-0 rounded-md border border-slate-200 bg-white p-1.5 text-slate-600 shadow-sm transition-colors hover:bg-slate-50"
+                                className="shrink-0 rounded-md border border-slate-200 bg-white p-1.5 pointer-coarse:p-2 text-slate-600 shadow-sm transition-colors hover:bg-slate-50"
                             >
                                 <ArrowLeft className="h-4 w-4" />
                             </button>

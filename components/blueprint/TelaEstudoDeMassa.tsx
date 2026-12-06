@@ -356,7 +356,7 @@ export default function TelaEstudoDeMassa({ medida: r, hipoteses: h, onHipoteses
                                     onLancarNucleo(b.blocoId, b.nucleo.elevadores);
                                   }}
                                   title={`Lança ${b.nucleo.elevadores} elevador(es) da ficha de 8 passageiros e um shaft no centro do bloco — peças reais, desfazíveis`}
-                                  className="rounded-lg p-1.5 text-sm font-medium text-blue-600 hover:bg-blue-50 hover:text-blue-800"
+                                  className="rounded-lg p-1.5 pointer-coarse:p-2 text-sm font-medium text-blue-600 hover:bg-blue-50 hover:text-blue-800"
                                 >
                                   Lançar núcleo
                                 </button>

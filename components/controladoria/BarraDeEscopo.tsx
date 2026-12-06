@@ -78,7 +78,8 @@ export const BarraDeEscopo: React.FC<{
                             <button key={at.id} type="button" aria-pressed={ativo}
                                 title={`${at.extenso}: ${at.de.split('-').reverse().join('/')} a ${at.ate.split('-').reverse().join('/')}`}
                                 onClick={() => { escopo.setDe(at.de); escopo.setAte(at.ate); }}
-                                className={`h-full px-2 max-sm:flex-1 max-sm:px-1 max-sm:text-xs rounded-[4px] text-[13px] font-medium whitespace-nowrap transition-all focus:outline-none focus-visible:ring-2 focus-visible:ring-blue-500 ${
+                                // No dedo, a área de toque passa da caixa de 30 px para 34 (::before, §15.1).
+                                className={`relative pointer-coarse:before:absolute pointer-coarse:before:inset-x-0 pointer-coarse:before:-inset-y-0.5 pointer-coarse:before:content-[''] h-full px-2 max-sm:flex-1 max-sm:px-1 max-sm:text-xs rounded-[4px] text-[13px] font-medium whitespace-nowrap transition-all focus:outline-none focus-visible:ring-2 focus-visible:ring-blue-500 ${
                                     ativo ? 'bg-white text-blue-600 shadow-sm' : 'text-gray-700 hover:text-gray-900'}`}>
                                 {at.rotulo}
                             </button>

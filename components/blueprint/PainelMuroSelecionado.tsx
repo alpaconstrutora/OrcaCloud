@@ -132,7 +132,7 @@ export default function PainelMuroSelecionado({ model, muro: mu, onProps, onExcl
                 </select>
                 <input type="number" key={`${mu.id}-p${i}-o-${g.offsetMm}`} defaultValue={(g.offsetMm / 1000).toFixed(2)} min={0} step={0.05} title="Distância do início do muro ao portão (m)" aria-label={`Posição do portão ${i + 1} (m)`} onBlur={(e) => Number(e.target.value) >= 0 && trocarPortao(i, { offsetMm: Math.round(Number(e.target.value) * 1000) })} onKeyDown={(e) => e.key === 'Enter' && (e.target as HTMLInputElement).blur()} className={campo} />
                 <input type="number" key={`${mu.id}-p${i}-l-${g.larguraMm}`} defaultValue={(g.larguraMm / 1000).toFixed(2)} min={0.5} step={0.05} title="Largura do vão (m)" aria-label={`Largura do portão ${i + 1} (m)`} onBlur={(e) => Number(e.target.value) > 0 && trocarPortao(i, { larguraMm: Math.round(Number(e.target.value) * 1000) })} onKeyDown={(e) => e.key === 'Enter' && (e.target as HTMLInputElement).blur()} className={campo} />
-                <button type="button" onClick={() => onProps({ portoes: mu.portoes.filter((_, k) => k !== i) })} aria-label={`Tirar o portão ${i + 1}`} title="Tirar o portão" className="rounded-md p-1 text-slate-500 hover:bg-red-50 hover:text-red-700">
+                <button type="button" onClick={() => onProps({ portoes: mu.portoes.filter((_, k) => k !== i) })} aria-label={`Tirar o portão ${i + 1}`} title="Tirar o portão" className="rounded-md p-1 pointer-coarse:p-2 text-slate-500 hover:bg-red-50 hover:text-red-700">
                   <Trash2 className="h-3.5 w-3.5" />
                 </button>
               </li>

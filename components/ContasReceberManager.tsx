@@ -322,7 +322,7 @@ function NovoLancamentoModal({ organizationId, receivable, onSave, onClose }: No
             <div className="bg-white rounded-2xl shadow-2xl w-full max-w-md">
                 <div className="flex items-center justify-between px-6 py-4 border-b border-gray-100">
                     <h2 className="font-black text-slate-800 text-lg">{isEdit ? 'Editar recebível' : 'Novo recebível'}</h2>
-                    <button onClick={onClose} className="p-1.5 hover:bg-gray-100 rounded-lg transition-colors">
+                    <button onClick={onClose} className="p-1.5 pointer-coarse:p-2 hover:bg-gray-100 rounded-lg transition-colors">
                         <X className="w-4 h-4 text-gray-500" />
                     </button>
                 </div>
@@ -518,7 +518,7 @@ function EmitirCobrancaModal({ organizationId, receivable, existing, onDone, onC
             <div className="bg-white rounded-2xl shadow-2xl w-full max-w-md">
                 <div className="flex items-center justify-between px-6 py-4 border-b border-gray-100">
                     <h2 className="font-black text-slate-800 text-lg">Emitir Cobrança</h2>
-                    <button onClick={onClose} className="p-1.5 hover:bg-gray-100 rounded-lg transition-colors">
+                    <button onClick={onClose} className="p-1.5 pointer-coarse:p-2 hover:bg-gray-100 rounded-lg transition-colors">
                         <X className="w-4 h-4 text-gray-500" />
                     </button>
                 </div>
@@ -1580,7 +1580,7 @@ export default function ContasReceberManager({ organizationId, organizations }: 
                                 />
                                 {competencia && (
                                     <button onClick={() => handleCompetenciaChange('')}
-                                        className="text-gray-400 hover:text-red-500 hover:bg-red-50 rounded-[4px] p-1 transition-all"
+                                        className="text-gray-400 hover:text-red-500 hover:bg-red-50 rounded-[4px] p-1 pointer-coarse:p-2 transition-all"
                                         title="Limpar competência">
                                         <X className="w-3.5 h-3.5" />
                                     </button>
@@ -1744,7 +1744,7 @@ export default function ContasReceberManager({ organizationId, organizations }: 
                                                         {!isRecebido && (
                                                             <button
                                                                 onClick={() => handleBaixa(r)}
-                                                                className="text-green-700 hover:text-green-800 text-sm font-medium p-1.5 hover:bg-green-50 rounded-[6px] transition-all flex items-center gap-1"
+                                                                className="text-green-700 hover:text-green-800 text-sm font-medium p-1.5 pointer-coarse:p-2 hover:bg-green-50 rounded-[6px] transition-all flex items-center gap-1"
                                                             >
                                                                 <Check className="w-3.5 h-3.5" /> Baixar
                                                             </button>
@@ -1753,7 +1753,7 @@ export default function ContasReceberManager({ organizationId, organizations }: 
                                                             charges[r.id] ? (
                                                                 <button
                                                                     onClick={() => setEmitindo(r)}
-                                                                    className="text-blue-600 hover:text-blue-800 text-sm font-medium p-1.5 hover:bg-blue-50 rounded-[6px] transition-all flex items-center gap-1"
+                                                                    className="text-blue-600 hover:text-blue-800 text-sm font-medium p-1.5 pointer-coarse:p-2 hover:bg-blue-50 rounded-[6px] transition-all flex items-center gap-1"
                                                                     title="Ver cobrança emitida"
                                                                 >
                                                                     <FileText className="w-3.5 h-3.5" /> Cobrança
@@ -1761,7 +1761,7 @@ export default function ContasReceberManager({ organizationId, organizations }: 
                                                             ) : (
                                                                 <button
                                                                     onClick={() => setEmitindo(r)}
-                                                                    className="text-violet-700 hover:text-violet-800 text-sm font-medium p-1.5 hover:bg-violet-50 rounded-[6px] transition-all flex items-center gap-1"
+                                                                    className="text-violet-700 hover:text-violet-800 text-sm font-medium p-1.5 pointer-coarse:p-2 hover:bg-violet-50 rounded-[6px] transition-all flex items-center gap-1"
                                                                     title="Emitir boleto/PIX via Asaas"
                                                                 >
                                                                     <FileText className="w-3.5 h-3.5" /> Emitir

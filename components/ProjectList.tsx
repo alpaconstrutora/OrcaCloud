@@ -1748,7 +1748,7 @@ const ProjectList: React.FC<ProjectListProps> = ({
                                                 {isObraContext && (
                                                     <button
                                                         onClick={(e) => { e.stopPropagation(); onEditProject(project.id); }}
-                                                        className="text-blue-600 hover:text-blue-800 text-sm font-medium p-1.5 hover:bg-blue-50 rounded-lg transition-all"
+                                                        className="text-blue-600 hover:text-blue-800 text-sm font-medium p-1.5 pointer-coarse:p-2 hover:bg-blue-50 rounded-lg transition-all"
                                                     >
                                                         Ver Detalhes
                                                     </button>

@@ -66,8 +66,8 @@ export default function PainelEtapas({ etapas, quadro, selecao, semEtapa, etapaE
               <li key={e.id} className="flex items-center gap-2 py-1.5">
                 <span className="w-6 text-right tabular-nums text-slate-400">{i + 1}.</span>
                 <input key={`${e.id}-${e.nome}`} defaultValue={e.nome} maxLength={MAX_NOME_DE_ETAPA} aria-label={`Nome da etapa ${i + 1}`} onBlur={(ev) => { const v = ev.target.value.trim(); if (v && v !== e.nome) onRenomear(e.id, v); }} onKeyDown={(ev) => ev.key === 'Enter' && (ev.target as HTMLInputElement).blur()} className={`${campo} flex-1`} />
-                <button type="button" disabled={i === 0} onClick={() => onMover(e.id, -1)} aria-label={`Subir etapa ${e.nome}`} className="rounded-[6px] border border-slate-300 p-1 text-slate-600 hover:bg-slate-50 disabled:opacity-40"><ArrowUp className="h-3.5 w-3.5" /></button>
-                <button type="button" disabled={i === etapas.length - 1} onClick={() => onMover(e.id, 1)} aria-label={`Descer etapa ${e.nome}`} className="rounded-[6px] border border-slate-300 p-1 text-slate-600 hover:bg-slate-50 disabled:opacity-40"><ArrowDown className="h-3.5 w-3.5" /></button>
+                <button type="button" disabled={i === 0} onClick={() => onMover(e.id, -1)} aria-label={`Subir etapa ${e.nome}`} className="rounded-[6px] border border-slate-300 p-1 pointer-coarse:p-2 text-slate-600 hover:bg-slate-50 disabled:opacity-40"><ArrowUp className="h-3.5 w-3.5" /></button>
+                <button type="button" disabled={i === etapas.length - 1} onClick={() => onMover(e.id, 1)} aria-label={`Descer etapa ${e.nome}`} className="rounded-[6px] border border-slate-300 p-1 pointer-coarse:p-2 text-slate-600 hover:bg-slate-50 disabled:opacity-40"><ArrowDown className="h-3.5 w-3.5" /></button>
                 <button
                   type="button"
                   onClick={async () => {
@@ -75,7 +75,7 @@ export default function PainelEtapas({ etapas, quadro, selecao, semEtapa, etapaE
                     if (ok) onApagar(e.id);
                   }}
                   aria-label={`Apagar etapa ${e.nome}`}
-                  className="rounded-[6px] border border-slate-300 p-1 text-slate-600 hover:bg-red-50 hover:text-red-700"
+                  className="rounded-[6px] border border-slate-300 p-1 pointer-coarse:p-2 text-slate-600 hover:bg-red-50 hover:text-red-700"
                 >
                   <Trash2 className="h-3.5 w-3.5" />
                 </button>

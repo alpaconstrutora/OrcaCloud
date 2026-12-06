@@ -724,7 +724,7 @@ const SmartReconciliationCenter: React.FC<SmartReconciliationCenterProps> = ({
                                                             onClick={() => confirm(alt)}
                                                             disabled={busy !== null}
                                                             title={busy !== null ? 'Aguarde a conciliação em andamento' : 'Conciliar o movimento com este lançamento'}
-                                                            className="text-blue-600 hover:text-blue-800 text-sm font-medium p-1.5 hover:bg-blue-50 rounded-[6px] transition-all disabled:opacity-50 inline-flex items-center gap-1"
+                                                            className="text-blue-600 hover:text-blue-800 text-sm font-medium p-1.5 pointer-coarse:p-2 hover:bg-blue-50 rounded-[6px] transition-all disabled:opacity-50 inline-flex items-center gap-1"
                                                         >
                                                             {busy === alt.id && <Loader2 className="w-3.5 h-3.5 animate-spin" />}
                                                             Conciliar
@@ -747,7 +747,7 @@ const SmartReconciliationCenter: React.FC<SmartReconciliationCenterProps> = ({
                                 onClick={() => confirm(l.sug)}
                                 disabled={busy !== null}
                                 title={busy !== null ? 'Aguarde a conciliação em andamento' : 'Conciliar o movimento com o lançamento desta linha'}
-                                className="text-blue-600 hover:text-blue-800 text-sm font-medium p-1.5 hover:bg-blue-50 rounded-[6px] transition-all disabled:opacity-50 inline-flex items-center gap-1"
+                                className="text-blue-600 hover:text-blue-800 text-sm font-medium p-1.5 pointer-coarse:p-2 hover:bg-blue-50 rounded-[6px] transition-all disabled:opacity-50 inline-flex items-center gap-1"
                             >
                                 {busy === l.sug.id && <Loader2 className="w-3.5 h-3.5 animate-spin" />}
                                 Conciliar

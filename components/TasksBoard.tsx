@@ -291,7 +291,7 @@ function DroppableColumn({
         {onAddTask && (
           <button
             onClick={() => onAddTask(buildDefaults(col, groupBy))}
-            className="p-1 rounded-lg text-slate-300 hover:text-blue-600 hover:bg-blue-50 transition-colors"
+            className="p-1 pointer-coarse:p-2 rounded-lg text-slate-300 hover:text-blue-600 hover:bg-blue-50 transition-colors"
           >
             <Plus className="w-3.5 h-3.5" />
           </button>

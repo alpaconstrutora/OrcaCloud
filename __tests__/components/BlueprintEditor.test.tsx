@@ -953,7 +953,11 @@ describe('BlueprintEditor · regressões relatadas em uso', () => {
  * casa com o cabeçalho da seção sem ambiguidade.
  */
 function cabecalhoDaSecao(nome: RegExp) {
-  return screen.getByRole('button', { name: nome });
+  // O cabeçalho é o botão com `aria-expanded` (05/12/2026: "Ambientes" também nomeia o botão do ribbon e
+  // o "Abrir tela Ambientes" do painel).
+  const achados = screen.getAllByRole('button', { name: nome }).filter((b) => b.hasAttribute('aria-expanded'));
+  expect(achados).toHaveLength(1);
+  return achados[0];
 }
 
 /**
@@ -977,6 +981,67 @@ async function abrirTelaDeQuantitativos() {
   const titulo = await screen.findByRole('heading', { level: 1, name: /quantitativos/i });
   return titulo.closest('[data-tela="quantitativos"]') as HTMLElement;
 }
+
+/**
+ * TELA AMBIENTES (05/12/2026): nome, uso e unidade do ambiente se editam na TELA — o painel lateral só tem o
+ * resumo e o botão. Acabamentos, grafo e disciplinas ficam na gaveta de detalhes (clique na linha).
+ */
+async function abrirTelaAmbientes() {
+  const b = await screen.findByRole('button', { name: 'Abrir tela Ambientes' });
+  await waitFor(() => expect(b).toBeEnabled());
+  await userEvent.setup().click(b);
+  const titulo = await screen.findByRole('heading', { level: 1, name: /^ambientes$/i });
+  return titulo.closest('[data-tela="ambientes"]') as HTMLElement;
+}
+async function abrirDetalheDoAmbiente(nome: string) {
+  const aberta = screen.queryByRole('heading', { level: 1, name: /^ambientes$/i });
+  const tela = aberta ? (aberta.closest('[data-tela="ambientes"]') as HTMLElement) : await abrirTelaAmbientes();
+  await userEvent.setup().click(within(tela).getByRole('row', { name: `Ver detalhes de ${nome}` }));
+  return screen.findByRole('dialog', { name: nome });
+}
+
+describe('BlueprintEditor · tela Ambientes', () => {
+  beforeEach(() => localStorage.clear());
+
+  async function duasSalas() {
+    const k = await import('../../utils/blueprintKernel');
+    let m = k.applyCommand(k.emptyModel(), { type: 'AddLevel', name: 'Térreo', elevationMm: 0, defaultHeightMm: 2800 }).model;
+    const t = m.levels[0].id;
+    const w = (ax: number, ay: number, bx: number, by: number) =>
+      ({ type: 'AddWall', levelId: t, a: k.point(ax, ay), b: k.point(bx, by), thicknessMm: 150, heightMm: 2800 }) as const;
+    m = k.applyBatch(m, [w(0, 0, 8000, 0), w(8000, 0, 8000, 3000), w(8000, 3000, 0, 3000), w(0, 3000, 0, 0), w(4000, 0, 4000, 3000)]).model;
+    const esq = m.spaces.find((s) => s.ring.some((p) => p.x === 0))!.id;
+    const dir = m.spaces.find((s) => s.ring.some((p) => p.x === 8000))!.id;
+    return k.applyBatch(m, [
+      { type: 'NameSpace', spaceId: esq, name: 'Sala' },
+      { type: 'NameSpace', spaceId: dir, name: 'Cozinha' },
+    ]).model;
+  }
+
+  it('o painel lateral não tem mais os cartões: só o resumo e o botão que abre a tela', async () => {
+    loadBranchModel.mockResolvedValue(await duasSalas());
+    await montar();
+    await screen.findByRole('button', { name: 'Abrir tela Ambientes' });
+    expect(screen.queryByLabelText('Unidade do ambiente Sala')).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Renomear Sala' })).not.toBeInTheDocument();
+    const tela = await abrirTelaAmbientes();
+    expect(within(tela).getByLabelText('Unidade do ambiente Sala')).toBeInTheDocument();
+    expect(within(tela).getByLabelText('Uso do ambiente Cozinha')).toBeInTheDocument();
+    expect(within(tela).getByTestId('mini-planta')).toBeInTheDocument();
+  });
+
+  it('o ribbon Analisar › Ambientes abre a mesma tela', async () => {
+    loadBranchModel.mockResolvedValue(await duasSalas());
+    await montar();
+    await screen.findByRole('button', { name: 'Abrir tela Ambientes' });
+    await abrirAba(/^analisar$/i);
+    abrirMenusDoRibbon();
+    const doRibbon = screen.getAllByRole('button', { name: /^ambientes\d*$/i }).filter((b) => !b.hasAttribute('aria-expanded'));
+    expect(doRibbon).toHaveLength(1);
+    await userEvent.setup().click(doRibbon[0]);
+    expect(await screen.findByRole('heading', { level: 1, name: /^ambientes$/i })).toBeInTheDocument();
+  });
+});
 
 describe('BlueprintEditor · quantitativos', () => {
   beforeEach(() => localStorage.clear());
@@ -1343,13 +1408,15 @@ describe('BlueprintEditor · quantitativos', () => {
     // Número repetido: o kernel recusa e a tela mostra.
     await user.type(numero, '101{Enter}');
     expect(within(tela).getByRole('alert')).toHaveTextContent(/Já existe a unidade "101"/);
-    // Volta ao editor e compõe pelo cartão do ambiente.
+    // Volta ao editor e compõe pela tela Ambientes (05/12/2026: os cartões do painel viraram tela).
     await user.click(within(tela).getByRole('button', { name: /^voltar ao editor$/i }));
-    const selA = screen.getByLabelText('Unidade do ambiente Sala A');
+    const telaAmb = await abrirTelaAmbientes();
+    const selA = within(telaAmb).getByLabelText('Unidade do ambiente Sala A');
     await user.selectOptions(selA, within(selA).getByRole('option', { name: 'Un. 101' }));
-    const selB = screen.getByLabelText('Unidade do ambiente Sala B');
+    const selB = within(telaAmb).getByLabelText('Unidade do ambiente Sala B');
     await user.selectOptions(selB, within(selB).getByRole('option', { name: 'Un. 102' }));
-    expect((screen.getByLabelText('Unidade do ambiente Sala A') as HTMLSelectElement).value).not.toBe('');
+    expect((within(telaAmb).getByLabelText('Unidade do ambiente Sala A') as HTMLSelectElement).value).not.toBe('');
+    await user.click(within(telaAmb).getByRole('button', { name: /^voltar ao editor$/i }));
     // Tabela: privativa = 12 m² de eixo + externas (4 + 3 + 4 m) × 0,1 = 13,10; fração 500 ‰ cada; geminadas entre si.
     // Desde a Fase 6 (Áreas NBR 12721) a coluna mostra a fração do Quadro IV-B quando o quadro calcula — milésimos
     // fechados em 1000, 4 casas ("500,0000 ‰"); a estimada (3 casas) só aparece com o quadro bloqueado.
@@ -2234,12 +2301,15 @@ describe('BlueprintEditor · quantitativos', () => {
     loadBranchModel.mockResolvedValue(m);
     await montar();
     const user = userEvent.setup();
-    // O cartão do ambiente já traz o grafo (Ambientes nasce aberta).
+    // A gaveta de detalhes do ambiente (tela Ambientes) traz o grafo.
     const dormId = m.spaces.find((s) => s.name === 'Dormitório 1')!.id;
-    const cartao = await screen.findByTestId(`grafo-do-ambiente-${dormId}`);
+    const detalhe = await abrirDetalheDoAmbiente('Dormitório 1');
+    const cartao = within(detalhe).getByTestId(`grafo-do-ambiente-${dormId}`);
     expect(cartao).toHaveTextContent(/Liga-se a: Sala/);
     expect(cartao).toHaveTextContent(/Fachada: N 4,00 m · L 3,00 m \(1 jan\.\)/);
     expect(cartao).toHaveTextContent(/Saída: 7,05 m/);
+    await user.keyboard('{Escape}');
+    await user.click(screen.getByRole('button', { name: /^voltar ao editor$/i }));
     // Gaveta Analisar › Grafo.
     await abrirAba(/^analisar$/i);
     abrirMenusDoRibbon();
@@ -2619,8 +2689,9 @@ describe('BlueprintEditor · quantitativos', () => {
     const tela2 = (await screen.findByRole('heading', { level: 1, name: /^gerar plantas$/i })).closest('[data-tela="gerar"]') as HTMLElement;
     await user.click(within(within(tela2).getByTestId('alternativa-escolhida')).getByTestId('aplicar-gerada'));
     await waitFor(() => expect(screen.queryByRole('heading', { level: 1, name: /^gerar plantas$/i })).toBeNull());
-    expect(await screen.findByLabelText('Unidade do ambiente Cozinha')).toBeInTheDocument();
-    expect(screen.getByLabelText('Unidade do ambiente Dormitório 2')).toBeInTheDocument();
+    const telaAmb = await abrirTelaAmbientes();
+    expect(within(telaAmb).getByLabelText('Unidade do ambiente Cozinha')).toBeInTheDocument();
+    expect(within(telaAmb).getByLabelText('Unidade do ambiente Dormitório 2')).toBeInTheDocument();
   }, 40000);
 
   it('casa automática (F10): Analisar › Gerar › Casa automática abre a TELA (in-flow, cabeçalho da Planta); sem lote, "Gerar prévia" desligado DIZ o motivo; voltar devolve o editor', async () => {
@@ -2873,8 +2944,9 @@ describe('BlueprintEditor · quantitativos', () => {
     const user = userEvent.setup();
     // O cartão do ambiente diz "sem declaração" e tem o botão que abre a gaveta.
     // `findBy`: o modelo chega por promessa e no CI o cartão ainda não existia (falha de 19/09).
-    expect(await screen.findByTestId(`acabamentos-do-ambiente-${dormA.id}`)).toHaveTextContent(/sem declaração/);
-    await user.click(screen.getByRole('button', { name: 'Acabamentos de Dormitório 1' }));
+    const detalhe = await abrirDetalheDoAmbiente('Dormitório 1');
+    expect(within(detalhe).getByTestId(`acabamentos-do-ambiente-${dormA.id}`)).toHaveTextContent(/sem declaração/);
+    await user.click(within(detalhe).getByRole('button', { name: 'Acabamentos de Dormitório 1' }));
     const gaveta = await screen.findByTestId('tarefa-acabamentos');
     expect(within(gaveta).getByTestId('resumo-dos-acabamentos')).toHaveTextContent(/0 de 3 ambiente\(s\) com acabamentos declarados · 3 sem piso · 3 sem forro/);
     // Abriu já no Dormitório 1 (foco do cartão).
@@ -2910,7 +2982,10 @@ describe('BlueprintEditor · quantitativos', () => {
     expect(within(g()).getByTestId('materiais-de-acabamento')).toHaveTextContent(/Vinílico/);
     // O cartão do navegador reflete; o quantitativo (Por ambiente) mostra as colunas.
     await user.keyboard('{Escape}');
-    expect(screen.getByTestId(`acabamentos-do-ambiente-${dormA.id}`)).toHaveTextContent(/Piso: Vinílico \(33 mm\)/);
+    const detalhe2 = await abrirDetalheDoAmbiente('Dormitório 1');
+    expect(within(detalhe2).getByTestId(`acabamentos-do-ambiente-${dormA.id}`)).toHaveTextContent(/Piso: Vinílico \(33 mm\)/);
+    await user.keyboard('{Escape}');
+    await user.click(screen.getByRole('button', { name: /^voltar ao editor$/i }));
     const tela = await abrirTelaDeQuantitativos();
     await user.click(within(tela).getByRole('tab', { name: /^Por ambiente/ }));
     const linhas = within(tela).getAllByRole('row').map((r) => (r.textContent ?? '').replace(/\s+/g, ' '));
@@ -3034,7 +3109,8 @@ describe('BlueprintEditor · quantitativos', () => {
     expect(linhas().filter((l) => /Contrapiso/.test(l)).join(' || ')).toMatch(/Piso · Contrapiso.*≈ 878 kg · R\$ 263,34/);
     // Gaveta Acabamentos: o seletor da biblioteca troca o código da camada 2 e o térmico aparece.
     await user.click(within(quant).getByRole('button', { name: /^voltar ao editor$/i }));
-    await user.click(screen.getByRole('button', { name: 'Acabamentos de Sala' }));
+    const detalhe = await abrirDetalheDoAmbiente('Sala');
+    await user.click(within(detalhe).getByRole('button', { name: 'Acabamentos de Sala' }));
     const gaveta = await screen.findByTestId('tarefa-acabamentos');
     const editor1 = within(gaveta).getByTestId('editor-de-acabamentos');
     expect(within(editor1).getByTestId('termico-do-piso')).toHaveTextContent(/sem λ: Fora/);
@@ -3275,6 +3351,8 @@ describe('BlueprintEditor · quantitativos', () => {
       const user = userEvent.setup();
       // 1. Renomear a Sala (NameSpace com spaceId travado) é recusado, com o autor.
       // ⚠️ `findByRole`: o cartão de Ambientes chega depois do modelo; no CI o `getByRole` perdeu a corrida (20/09).
+      // 05/12/2026: renomear é na tela Ambientes.
+      await abrirTelaAmbientes();
       await user.click(await screen.findByRole('button', { name: 'Renomear Sala' }));
       const campoSala = screen.getByLabelText('Nome do ambiente Sala');
       await user.clear(campoSala);
@@ -3301,6 +3379,7 @@ describe('BlueprintEditor · quantitativos', () => {
       expect(resultado).toMatchObject({ ok: true, divergiu: false });
       expect(await screen.findByRole('button', { name: 'Renomear Estar do Zeca' })).toBeInTheDocument();
       expect(colabDifundir).toHaveBeenCalledTimes(1);
+      await user.click(screen.getByRole('button', { name: /^voltar ao editor$/i }));
       // 4. Presença: chip no ribbon Colaborar, contagem no botão Acesso, tela com quem está e os papéis; desfazer desligado.
       await abrirAba(/^colaborar$/i);
       expect(screen.getByLabelText('Presente: Zeca Lima')).toHaveTextContent('ZL');
@@ -4230,37 +4309,47 @@ describe('BlueprintEditor · ribbon', () => {
     await montar();
     const user = userEvent.setup();
 
-    const disciplinas = await screen.findByRole('list', { name: 'Disciplinas de Banho' });
-    const cartao = disciplinas.closest('li') as HTMLElement;
-    // O USO fica no cartão (desenho antigo: o tipo aparece como "(antigo)"); a tarefa de tomadas não.
-    expect(within(cartao).getByLabelText('Uso do ambiente Banho')).toHaveValue('tipo:BANHEIRO');
-    expect(within(cartao).queryByRole('button', { name: /completar pela norma/i })).not.toBeInTheDocument();
-    expect(within(cartao).queryByLabelText(/quantidade de tomadas/i)).not.toBeInTheDocument();
-    expect(cartao).not.toHaveTextContent(/Iluminação: mín\./);
+    // 05/12/2026: o USO fica na linha da tela Ambientes (desenho antigo: o tipo aparece como "(antigo)"); as
+    // disciplinas, na gaveta de detalhes; a tarefa de tomadas não.
+    const tela = await abrirTelaAmbientes();
+    expect(within(tela).getByLabelText('Uso do ambiente Banho')).toHaveValue('tipo:BANHEIRO');
+    let detalhe = await abrirDetalheDoAmbiente('Banho');
+    let disciplinas = within(detalhe).getByRole('list', { name: 'Disciplinas de Banho' });
+    expect(within(detalhe).queryByRole('button', { name: /completar pela norma/i })).not.toBeInTheDocument();
+    expect(within(detalhe).queryByLabelText(/quantidade de tomadas/i)).not.toBeInTheDocument();
+    expect(detalhe).not.toHaveTextContent(/Iluminação: mín\./);
     // As três disciplinas, cada uma com a sua situação.
     expect(within(disciplinas).getByTestId('situacao-eletrica')).toHaveTextContent(/Elétrica/);
     expect(within(disciplinas).getByTestId('situacao-hidraulica')).toHaveTextContent(/kit banheiro: 0 de 8 pontos · faltam 8/);
     expect(within(disciplinas).getByTestId('situacao-hidraulica')).toHaveAttribute('data-estado', 'falta');
     expect(within(disciplinas).getByTestId('situacao-climatizacao')).toHaveTextContent(/Banheiro/);
 
-    // Hidráulica abre a gaveta de pontos hidráulicos.
+    // Hidráulica abre a gaveta de pontos hidráulicos (fechando a tela, que cobre o desenho).
     await user.click(within(disciplinas).getByTestId('situacao-hidraulica'));
     expect(await screen.findByTestId('tarefa-pontos-hidraulicos')).toBeInTheDocument();
     // Elétrica abre a gaveta de tomadas — e é lá que mora o "Completar pela norma".
-    await user.click(within(disciplinas).getByTestId('situacao-eletrica'));
+    await user.keyboard('{Escape}');
+    detalhe = await abrirDetalheDoAmbiente('Banho');
+    await user.click(within(detalhe).getByTestId('situacao-eletrica'));
     const gaveta = await screen.findByRole('dialog');
     expect(gaveta).toHaveTextContent(/tomadas pela nbr 5410/i);
     expect(within(gaveta).getByLabelText('Quantidade de tomadas neste ambiente')).toBeInTheDocument();
     // Climatização abre as premissas de climatização.
-    await user.click(within(disciplinas).getByTestId('situacao-climatizacao'));
+    await user.keyboard('{Escape}');
+    detalhe = await abrirDetalheDoAmbiente('Banho');
+    await user.click(within(detalhe).getByTestId('situacao-climatizacao'));
     expect(await screen.findByTestId('tarefa-climatizacao')).toBeInTheDocument();
 
     // F2: o uso declarado LAVABO — a hidráulica passa ao kit sem chuveiro (vaso + lavatório = 5 pontos)
     // e a norma segue contando como banheiro.
-    await user.selectOptions(within(cartao).getByLabelText('Uso do ambiente Banho'), 'LAVABO');
-    expect(within(cartao).getByLabelText('Uso do ambiente Banho')).toHaveValue('LAVABO');
+    await user.keyboard('{Escape}');
+    const tela2 = await abrirTelaAmbientes();
+    await user.selectOptions(within(tela2).getByLabelText('Uso do ambiente Banho'), 'LAVABO');
+    expect(within(tela2).getByLabelText('Uso do ambiente Banho')).toHaveValue('LAVABO');
+    expect(within(tela2).queryByRole('option', { name: /antigo/ })).not.toBeInTheDocument();
+    detalhe = await abrirDetalheDoAmbiente('Banho');
+    disciplinas = within(detalhe).getByRole('list', { name: 'Disciplinas de Banho' });
     expect(within(disciplinas).getByTestId('situacao-hidraulica')).toHaveTextContent(/kit lavabo: 0 de 5 pontos · faltam 5/);
-    expect(within(cartao).queryByRole('option', { name: /antigo/ })).not.toBeInTheDocument();
   });
 
   it("Hidráulica › Água automática (18/09/2026): a gaveta lista a caixa d'água, lança a rede sugerida e o botão zera", async () => {
@@ -8059,7 +8148,8 @@ describe('BlueprintEditor · travas explícitas (P2.27)', () => {
     await waitFor(() => expect(listTravas).toHaveBeenCalled());
     const { saveDraft } = await import('../../services/blueprintService');
     vi.mocked(saveDraft).mockClear();
-    // Renomear a Sala (NameSpace com spaceId travado) é recusado com nome, nota e prazo.
+    // Renomear a Sala (NameSpace com spaceId travado) é recusado com nome, nota e prazo. (Na tela Ambientes, 05/12/2026.)
+    await abrirTelaAmbientes();
     await user.click(await screen.findByRole('button', { name: 'Renomear Sala' }));
     await user.clear(screen.getByLabelText('Nome do ambiente Sala'));
     await user.type(screen.getByLabelText('Nome do ambiente Sala'), 'Estar{Enter}');

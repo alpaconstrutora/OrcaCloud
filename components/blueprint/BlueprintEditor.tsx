@@ -965,6 +965,7 @@ import { armaduraDoModelo, armaduraManualDe } from '../../utils/blueprintArmadur
 import TelaArmadura from './TelaArmadura';
 import TelaQuantitativos from './TelaQuantitativos';
 import TelaUnidades, { type EspelhoNaTelaUnidades } from './TelaUnidades';
+import TelaAmbientes from './TelaAmbientes';
 import { empreendimentoTipologiaDecoradoService } from '../../services/empreendimentoTipologiaDecoradoService';
 import { empreendimentoTipologiaPlantasService } from '../../services/empreendimentoTipologiaPlantasService';
 import { chaveDaTipologia } from '../../utils/espelhoPlantaDaTipologia';
@@ -1679,7 +1680,11 @@ export default function BlueprintEditor({ study, branchId, onBack, onTrocarRamo,
    */
   const [tipoDaBarra, setTipoDaBarra] = useState<TipoDeEsquadria | null>(null);
   const [tiposDeEsquadria, setTiposDeEsquadria] = useState<TipoDeEsquadria[]>([]);
-  const [renomeando, setRenomeando] = useState<string | null>(null);
+  /**
+   * TELA AMBIENTES (05/12/2026): o foco com que ela abre — o cômodo do duplo clique no desenho. `seq` muda a
+   * cada abertura para a tela reaplicar mesmo com o mesmo cômodo; aberta pelo botão, vai `null`.
+   */
+  const [focoDosAmbientes, setFocoDosAmbientes] = useState<{ seq: number; ids: string[] } | null>(null);
   /** F2: o ambiente clicado com a ferramenta "Ambiente" — o nome dele abre na barra de opções. */
   const [ambienteEmNome, setAmbienteEmNome] = useState<string | null>(null);
 
@@ -2105,6 +2110,11 @@ export default function BlueprintEditor({ study, branchId, onBack, onTrocarRamo,
     if (marcaDoCentro && !centroNaPlanta) setMarcaDoCentro(null);
   }, [marcaDoCentro, centroNaPlanta]);
   const alternarTela = (id: TelaDaEletrica) => setTelaAberta((t) => (t === id ? null : id));
+  /** Abre a tela Ambientes; com `ids` (duplo clique no cômodo), já com eles marcados. */
+  const abrirTelaAmbientes = (ids: string[] = []) => {
+    setFocoDosAmbientes((f) => (ids.length > 0 ? { seq: (f?.seq ?? 0) + 1, ids } : null));
+    setTelaAberta('ambientes');
+  };
   /** Da gaveta de água para a tela do dimensionamento: a gaveta fecha (o Sheet sai por portal e ficaria por cima da tela). */
   const abrirDimensionamentoDaAgua = () => {
     setTarefa(null);
@@ -2191,7 +2201,7 @@ export default function BlueprintEditor({ study, branchId, onBack, onTrocarRamo,
    */
   // "Armadura" entrou aqui em 16/09/2026 (*"criar tela própria para armadura"*): é da aba Analisar, não da elétrica — o nome do tipo ficou pelo histórico.
   // "Quantitativos" virou TELA em 17/09/2026 (*"criar nova tela também em vez de drawer"*).
-  type TelaDaEletrica = 'quadro-de-cargas' | 'unifilar' | 'executivo-eletrico' | 'armadura' | 'quantitativos' | 'unidades' | 'legislacao' | 'programa' | 'avaliacao' | 'alternativas' | 'gerar' | 'gerar-massa' | 'massa' | 'produto' | 'materiais' | 'api' | 'webhooks' | 'plugins' | 'plugin' | 'acesso' | 'travas' | 'antes-depois' | 'compras' | 'tipos' | 'parametros' | 'tabelas' | 'areas-nbr12721' | 'dimensionamento-agua' | 'casa' | 'casas-lotes' | 'predio' | 'relatorio-lote';
+  type TelaDaEletrica = 'quadro-de-cargas' | 'unifilar' | 'executivo-eletrico' | 'armadura' | 'quantitativos' | 'unidades' | 'legislacao' | 'programa' | 'avaliacao' | 'alternativas' | 'gerar' | 'gerar-massa' | 'massa' | 'produto' | 'materiais' | 'api' | 'webhooks' | 'plugins' | 'plugin' | 'acesso' | 'travas' | 'antes-depois' | 'compras' | 'tipos' | 'parametros' | 'tabelas' | 'areas-nbr12721' | 'dimensionamento-agua' | 'casa' | 'casas-lotes' | 'predio' | 'relatorio-lote' | 'ambientes';
   const RELATORIOS_EM_DRAWER: ReadonlySet<RelatorioDoDock> = new Set([
     'conflitos',
     'restricoes',
@@ -11652,6 +11662,54 @@ export default function BlueprintEditor({ study, branchId, onBack, onTrocarRamo,
     HIDRAULICA: 'pontosHidraulicos',
     CLIMATIZACAO: 'climatizacao',
   };
+  /**
+   * O corpo da gaveta de detalhes da tela Ambientes — o que era o miolo do cartão no painel lateral:
+   * acabamentos, com quem se liga e as disciplinas. Os botões abrem gavetas do EDITOR, então fecham a tela
+   * antes (a tela cobre o desenho).
+   */
+  const detalhesDoAmbiente = (id: string) => {
+    const a = ambientes.find((x) => x.id === id);
+    if (!a) return null;
+    const no = grafoDoNivel?.nos.find((n) => n.spaceId === a.id) ?? null;
+    const porPorta = no && grafoDoNivel ? vizinhosDe(grafoDoNivel, a.id).filter((v) => v.arestas.some((x) => x.tipo !== 'PAREDE')) : [];
+    const saida = no && grafoDoNivel ? percursoAteASaida(grafoDoNivel, a.id) : null;
+    return (
+      <div className="space-y-4 text-sm text-gray-700">
+        <div className="flex items-center gap-2" data-testid={`acabamentos-do-ambiente-${a.id}`}>
+          <span className="min-w-0 flex-1 truncate">{resumirAcabamentos(ambientesParaAcabamento.find((x) => x.spaceId === a.id)?.acabamentos)}</span>
+          <button
+            type="button"
+            onClick={() => {
+              setTelaAberta(null);
+              setAmbienteDeAcabamentos(a.id);
+              setTarefa('acabamentos');
+            }}
+            aria-label={`Acabamentos de ${a.rotulo}`}
+            className="h-9 shrink-0 rounded-[6px] border border-gray-300 bg-white px-3 text-sm font-medium text-gray-700 hover:bg-gray-50"
+          >
+            Piso/forro
+          </button>
+        </div>
+        {no && (
+          <p data-testid={`grafo-do-ambiente-${a.id}`}>
+            <span className={no.ilhado ? 'text-red-700' : ''}>Liga-se a: {porPorta.length ? porPorta.map((v) => v.no?.rotulo ?? 'exterior').join(', ') : 'ninguém (sem porta)'}</span>
+            {' · '}
+            <span className={no.fachadas.length === 0 ? 'text-amber-800' : ''}>Fachada: {descreverFachadas(no.fachadas)}</span>
+            {saida && <> · Saída: {(saida.mm / 1000).toFixed(2).replace('.', ',')} m</>}
+          </p>
+        )}
+        <SituacaoDoAmbiente
+          nomeDoAmbiente={a.rotulo}
+          situacoes={situacoesDoAmbiente(a)}
+          onAbrir={(d) => {
+            setTelaAberta(null);
+            setDrawerRecolhido(false);
+            setTarefa(TAREFA_DA_DISCIPLINA[d]);
+          }}
+        />
+      </div>
+    );
+  };
 
   /** Espessura e alinhamento só fazem sentido para o que nasce parede. */
   const ehFerramentaDeParede =
@@ -14218,11 +14276,34 @@ export default function BlueprintEditor({ study, branchId, onBack, onTrocarRamo,
           </div>
         </div>
       )}
+      {telaAberta === 'ambientes' && (
+        <div className="space-y-6 pb-20 animate-in fade-in duration-300" data-tela="ambientes">
+          {cabecalhoDaTela(
+            'Ambientes',
+            'Os ambientes do pavimento, derivados do desenho: nome, uso e unidade de cada um — um por um na linha, ou marcando vários e usando Editar em lote. Área e perímetro são os úteis (face interna). A planta ao lado mostra os marcados; clicar num cômodo dela marca a linha.',
+            LayoutGrid,
+            'Analisar',
+          )}
+          <TelaAmbientes
+            model={editor.model}
+            levelId={levelId}
+            linhas={ambientes}
+            unidades={quadroDeUnidadesDoModelo.unidades.map((u) => ({ id: u.id, rotulo: rotuloDaUnidade(u) }))}
+            pavimentos={editor.model.levels.map((l) => ({ id: l.id, nome: l.name }))}
+            onTrocarPavimento={setNivelAtivoId}
+            onRun={(c) => editor.run(c)}
+            onRunBatch={(cs) => editor.runBatch(cs)}
+            foco={focoDosAmbientes}
+            detalhes={(l) => detalhesDoAmbiente(l.id)}
+            erro={editor.lastError}
+          />
+        </div>
+      )}
       {telaAberta === 'unidades' && (
         <div className="space-y-6 pb-20 animate-in fade-in duration-300" data-tela="unidades">
           {cabecalhoDaTela(
             'Unidades',
-            'A unidade autônoma como objeto: número, tipologia e PCD; os ambientes que a compõem (escolhidos no cartão de cada ambiente); área privativa pela NBR 12721, área comum por pavimento e a fração ideal do Quadro IV-B (Analisar › Áreas NBR 12721) — derivadas do desenho, sempre atuais. A parede geminada aparece tracejada na planta.',
+            'A unidade autônoma como objeto: número, tipologia e PCD; os ambientes que a compõem (escolhidos na tela Ambientes); área privativa pela NBR 12721, área comum por pavimento e a fração ideal do Quadro IV-B (Analisar › Áreas NBR 12721) — derivadas do desenho, sempre atuais. A parede geminada aparece tracejada na planta.',
             Building2,
             'Analisar',
           )}
@@ -15972,6 +16053,16 @@ export default function BlueprintEditor({ study, branchId, onBack, onTrocarRamo,
                 )}
                 {relatorioVisivel('quantitativos') && (
                   <BotaoDoRibbon
+                    icone={LayoutGrid}
+                    rotulo="Ambientes"
+                    contagem={ambientes.length || undefined}
+                    ativo={telaAberta === 'ambientes'}
+                    onClick={() => (telaAberta === 'ambientes' ? setTelaAberta(null) : abrirTelaAmbientes())}
+                    ajuda="Os ambientes do pavimento numa tabela: nome, uso e unidade, em lote; duplo clique num cômodo do desenho também abre"
+                  />
+                )}
+                {relatorioVisivel('quantitativos') && (
+                  <BotaoDoRibbon
                     icone={Building2}
                     rotulo="Unidades"
                     contagem={editor.model.unidades.length || undefined}
@@ -17069,7 +17160,7 @@ export default function BlueprintEditor({ study, branchId, onBack, onTrocarRamo,
                     className="w-48 rounded-md border border-blue-400 px-1.5 py-0.5 text-xs text-slate-800 bg-white"
                   />
                   <span className="text-slate-400">
-                    {(alvo.areaMm2 / 1e6).toLocaleString('pt-BR', { maximumFractionDigits: 2 })} m² · Enter grava · Esc cancela
+                    {(areaUtilDoAmbiente(alvo, editor.model.walls) / 1e6).toLocaleString('pt-BR', { maximumFractionDigits: 2 })} m² úteis · Enter grava · Esc cancela
                   </span>
                 </label>
               );
@@ -18196,6 +18287,7 @@ export default function BlueprintEditor({ study, branchId, onBack, onTrocarRamo,
                   medicaoSelecionada={medicoes.selecionada}
                   onMedicaoPronta={(tipo, pontos) => void medicoes.criar(tipo, pontos)}
                   onClicarAmbiente={setAmbienteEmNome}
+                  onAbrirAmbiente={(id) => abrirTelaAmbientes([id])}
                 />
               </div>
               {ladoALado3d && !emVista && (
@@ -18787,141 +18879,24 @@ export default function BlueprintEditor({ study, branchId, onBack, onTrocarRamo,
             )}
           </div>
 
-          <ul className="divide-y divide-slate-100">
-            {ambientes.map((a) => (
-              <li key={a.id}>
-                <div className="px-4 py-3">
-                  <div className="flex items-center gap-2">
-                    <CheckCircle2 className="h-3.5 w-3.5 shrink-0 text-emerald-500" />
-                    {renomeando === a.id ? (
-                      // O nome é ancorado num PONTO dentro do ambiente, não no id
-                      // dele: ambiente é derivado e o id muda a cada rederivação.
-                      <input
-                        autoFocus
-                        defaultValue={a.nome}
-                        aria-label={`Nome do ambiente ${a.rotulo}`}
-                        onBlur={(e) => {
-                          editor.run({ type: 'NameSpace', spaceId: a.id, name: e.target.value });
-                          setRenomeando(null);
-                        }}
-                        onKeyDown={(e) => {
-                          if (e.key === 'Enter') (e.target as HTMLInputElement).blur();
-                          if (e.key === 'Escape') setRenomeando(null);
-                        }}
-                        className="w-full rounded border border-blue-400 px-1.5 py-0.5 text-sm bg-white"
-                      />
-                    ) : (
-                      <>
-                        <span className="truncate text-sm font-medium text-slate-700">
-                          {a.rotulo}
-                        </span>
-                        <button
-                          type="button"
-                          onClick={() => setRenomeando(a.id)}
-                          title="Renomear ambiente"
-                          aria-label={`Renomear ${a.rotulo}`}
-                          className="ml-auto shrink-0 rounded p-1 text-slate-400 hover:bg-slate-100 hover:text-slate-600"
-                        >
-                          <Pencil className="h-3 w-3" />
-                        </button>
-                      </>
-                    )}
-                  </div>
-                  {/* O cartão diz o que o ambiente É; o que cada disciplina faz nele
-                      fica nas linhas de disciplina, no fim do cartão, e nas gavetas. */}
-                  {seletorDoUso(a)}
-                  {/* UNIDADE (E2.2): a que este ambiente pertence. "Nova…" cria pelo
-                      número e já põe o ambiente nela — um gesto, um Ctrl+Z por passo. */}
-                  <label className="mt-1 flex items-center gap-2 text-xs text-slate-600">
-                    Unidade
-                    <select
-                      value={a.unidadeId ?? ''}
-                      onChange={(e) => {
-                        const v = e.target.value;
-                        if (v === '__nova__') {
-                          const numero = window.prompt('Número da nova unidade (ex.: 101):', '');
-                          if (!numero?.trim()) return;
-                          try {
-                            const criados = editor.runBatch([{ type: 'AddUnidade', numero: numero.trim() }]);
-                            if (criados[0]) editor.run({ type: 'SetUnidadeDoAmbiente', spaceId: a.id, unidadeId: criados[0], nome: a.rotulo });
-                          } catch (err) {
-                            window.alert(err instanceof Error ? err.message : String(err));
-                          }
-                          return;
-                        }
-                        editor.run({ type: 'SetUnidadeDoAmbiente', spaceId: a.id, unidadeId: v || null, nome: a.rotulo });
-                      }}
-                      aria-label={`Unidade do ambiente ${a.rotulo}`}
-                      className="rounded-md border border-gray-300 px-2 py-1 text-xs bg-white enabled:hover:border-gray-400"
-                    >
-                      <option value="">Área comum / sem unidade</option>
-                      {quadroDeUnidadesDoModelo.unidades.map((u) => (
-                        <option key={u.id} value={u.id}>
-                          {rotuloDaUnidade(u)}
-                        </option>
-                      ))}
-                      <option value="__nova__">+ Nova unidade…</option>
-                    </select>
-                  </label>
-                  <dl className="mt-1 flex gap-4 text-xs text-slate-500">
-                    <div>
-                      <dt className="inline">Área </dt>
-                      <dd className="inline font-medium text-slate-700">
-                        {/* Vírgula: a linha da norma logo acima diz "20,7 m", e
-                            "20.69 m" ao lado dela parecia de outro sistema. */}
-                        {a.areaM2.toFixed(2).replace('.', ',')} m²
-                      </dd>
-                    </div>
-                    <div>
-                      <dt className="inline">Perímetro </dt>
-                      <dd className="inline font-medium text-slate-700">
-                        {a.perimetroM.toFixed(2).replace('.', ',')} m
-                      </dd>
-                    </div>
-                  </dl>
-                  {/* ACABAMENTOS (E7.2): o que a etiqueta declarou; o botão abre a gaveta neste ambiente. */}
-                  <p className="mt-1 flex items-center gap-1 text-xs text-slate-500" data-testid={`acabamentos-do-ambiente-${a.id}`}>
-                    <span className="truncate">{resumirAcabamentos(ambientesParaAcabamento.find((x) => x.spaceId === a.id)?.acabamentos)}</span>
-                    <button
-                      type="button"
-                      onClick={() => {
-                        setAmbienteDeAcabamentos(a.id);
-                        setTarefa('acabamentos');
-                      }}
-                      aria-label={`Acabamentos de ${a.rotulo}`}
-                      className="ml-auto shrink-0 rounded border border-slate-300 px-1.5 py-0.5 text-[11px] text-slate-700 hover:bg-slate-50"
-                    >
-                      Piso/forro
-                    </button>
-                  </p>
-                  {/* GRAFO ESPACIAL (E4.2): com quem se liga, o que dá para fora, quão longe da saída. */}
-                  {grafoDoNivel && (() => {
-                    const no = grafoDoNivel.nos.find((n) => n.spaceId === a.id);
-                    if (!no) return null;
-                    const porPorta = vizinhosDe(grafoDoNivel, a.id).filter((v) => v.arestas.some((x) => x.tipo !== 'PAREDE'));
-                    const saida = percursoAteASaida(grafoDoNivel, a.id);
-                    return (
-                      <p className="mt-1 text-xs text-slate-500" data-testid={`grafo-do-ambiente-${a.id}`}>
-                        <span className={no.ilhado ? 'text-red-700' : ''}>Liga-se a: {porPorta.length ? porPorta.map((v) => v.no?.rotulo ?? 'exterior').join(', ') : 'ninguém (sem porta)'}</span>
-                        {' · '}
-                        <span className={no.fachadas.length === 0 ? 'text-amber-800' : ''}>Fachada: {descreverFachadas(no.fachadas)}</span>
-                        {saida && <> · Saída: {(saida.mm / 1000).toFixed(2).replace('.', ',')} m</>}
-                      </p>
-                    );
-                  })()}
-                  {/* DISCIPLINAS (14/10/2026): uma linha por disciplina; o clique abre a gaveta dela. */}
-                  <SituacaoDoAmbiente
-                    nomeDoAmbiente={a.rotulo}
-                    situacoes={situacoesDoAmbiente(a)}
-                    onAbrir={(d) => {
-                      setDrawerRecolhido(false);
-                      setTarefa(TAREFA_DA_DISCIPLINA[d]);
-                    }}
-                  />
-                </div>
-              </li>
-            ))}
-          </ul>
+          {/* TELA AMBIENTES (05/12/2026): *"Tem mais de 100 ambientes em uma painel lateral estreito. Ficou muito
+              confuso e de dificil navegação"* → *"tela inteira"*. Os cartões (nome, uso, unidade, acabamentos,
+              grafo, disciplinas) foram para a tela — um lugar só para editar (guia §18.1). Aqui fica o resumo
+              acima e o caminho até lá; o duplo clique num cômodo do desenho também abre. */}
+          <div className="px-4 pb-3">
+            <span title={ambientes.length === 0 ? 'Nenhum ambiente fechado ainda' : undefined}>
+              <button
+                type="button"
+                onClick={() => abrirTelaAmbientes()}
+                disabled={ambientes.length === 0}
+                className="inline-flex h-9 items-center gap-1.5 rounded-[6px] border border-gray-300 bg-white px-3 text-sm font-medium text-gray-700 enabled:hover:bg-gray-50 disabled:cursor-not-allowed disabled:opacity-50"
+              >
+                <LayoutGrid className="h-4 w-4" aria-hidden="true" />
+                Abrir tela Ambientes
+              </button>
+            </span>
+            <p className="mt-1.5 text-xs text-slate-500">Nome, uso e unidade se editam lá. Duplo clique num cômodo do desenho abre a tela com ele marcado.</p>
+          </div>
 
           {ambientes.length === 0 && !editor.loading && (
             <p className="px-4 py-3 text-xs text-slate-400">

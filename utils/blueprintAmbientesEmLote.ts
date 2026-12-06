@@ -47,6 +47,21 @@ export function comandosDeUso(linhas: readonly LinhaDoAmbiente[], ids: ReadonlyS
     .map((l): Command => (l.etiquetaId ? { type: 'SetSpaceLabelProps', labelId: l.etiquetaId, uso } : { type: 'NameSpace', spaceId: l.id, name: l.rotulo, uso }));
 }
 
+/**
+ * As primeiras linhas do rótulo do ambiente na planta (06/12/2026): *"Na visualização em planta o uso do ambiente
+ * deve ser exibido. Inserir em exibir se o usuário deseja mostrar o nome original do ambiente"*. FONTE ÚNICA do
+ * editor e da tela Ambientes.
+ *   - com uso, a 1ª linha é o uso; sem, `semUso` (a tela: "a classificar") ou, sem ele, o próprio nome;
+ *   - `nomeOriginal` acrescenta o nome ("Ambiente 6") abaixo — só quando ele já não é o que está escrito.
+ */
+export function primeirasLinhasDoRotulo(
+  a: { rotulo: string; rotuloDoUso: string | null },
+  opcoes: { nomeOriginal: boolean; semUso?: string },
+): string[] {
+  const primeira = a.rotuloDoUso ?? opcoes.semUso ?? a.rotulo;
+  return opcoes.nomeOriginal && a.rotulo !== primeira ? [primeira, a.rotulo] : [primeira];
+}
+
 export function comandosDeUnidade(linhas: readonly LinhaDoAmbiente[], ids: ReadonlySet<string>, unidadeId: string | null): Command[] {
   return linhas
     .filter((l) => ids.has(l.id) && (l.unidadeId ?? null) !== unidadeId)

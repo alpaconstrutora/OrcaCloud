@@ -1549,6 +1549,11 @@ interface Props {
   /** F2: a ferramenta "Ambiente" clicou num ambiente fechado — o editor abre o nome dele. */
   onClicarAmbiente?: (spaceId: string) => void;
   /**
+   * Dica do rodapé no lugar da padrão da ferramenta — para quem usa o canvas com um sentido próprio
+   * do clique (a tela Ambientes: o clique MARCA o cômodo, não o nomeia).
+   */
+  dica?: string;
+  /**
    * DUPLO CLIQUE NO CÔMODO (06/12/2026, *"inclua o duplo clique para abrir a tela de ambientes com ele
    * selecionado"*): com Selecionar, o duplo clique no miolo de um ambiente — sem peça por cima — abre a
    * tela Ambientes com ele marcado.
@@ -1731,6 +1736,8 @@ function mesmaPontaSolta(a: PontaSoltaCanvas, b: PontaSoltaCanvas): boolean {
 
 /** Folga entre a origem do modelo e a borda da área de desenho, em pixels. */
 const MARGEM_INICIAL_PX = 60;
+/** Dois apertões no MESMO cômodo dentro disto são um duplo clique (o padrão dos sistemas é 500 ms). */
+const JANELA_DO_DUPLO_CLIQUE_MS = 500;
 
 /**
  * As primitivas do símbolo 2D da peça tipada — incêndio (E1.3) ou climatização
@@ -1814,6 +1821,7 @@ export default function BlueprintCanvas({
   medicoes = [],
   onMedicaoPronta,
   onClicarAmbiente,
+  dica,
   onAbrirAmbiente,
   medicaoSelecionada = null,
   enquadrarPrancha = null,
@@ -1911,6 +1919,8 @@ export default function BlueprintCanvas({
   onMoveEscadaVertex,
 }: Props) {
   const canvasRef = useRef<HTMLCanvasElement>(null);
+  /** O último apertão da ferramenta Ambiente — o 2º apertão do duplo clique não alterna de novo (M7). */
+  const ultimoApertoNoAmbienteRef = useRef<{ id: string; em: number } | null>(null);
   /**
    * SEPARADOR DE AMBIENTE (F3, 11/10/2026): o mesmo gesto da Divisa — traçado
    * aberto, cliques encadeados —, mas sempre `kind: 'DIVISA'`. Mora na aba
@@ -11036,7 +11046,17 @@ export default function BlueprintCanvas({
       // F2: o clique nomeia o ambiente sob o ponto — o mesmo teste do realce,
       // para o que se clica ser o que estava aceso. Fora de ambiente, nada.
       const s = ambienteNoPonto(ambientesDoNivel, mundo as Point);
-      if (s) onClicarAmbiente?.(s.id);
+      if (!s) return;
+      // O 2º apertão de um duplo clique não conta de novo: na tela Ambientes o
+      // clique ALTERNA a marcação, e o duplo clique marcava e desmarcava (M7).
+      // ⚠️ Não dá para usar `e.detail`: no `pointerdown` ele é SEMPRE 0 (Pointer
+      // Events) — só `click`/`dblclick` contam. Vale o mesmo cômodo apertado de
+      // novo dentro da janela de um duplo clique.
+      const agora = Date.now();
+      const ultimo = ultimoApertoNoAmbienteRef.current;
+      ultimoApertoNoAmbienteRef.current = { id: s.id, em: agora };
+      if (ultimo && ultimo.id === s.id && agora - ultimo.em < JANELA_DO_DUPLO_CLIQUE_MS) return;
+      onClicarAmbiente?.(s.id);
       return;
     }
 
@@ -12454,7 +12474,9 @@ export default function BlueprintCanvas({
         </div>
       )}
       <div className="pointer-events-none absolute bottom-3 left-3 rounded-md bg-white/90 px-2 py-1 text-xs text-slate-500 shadow-sm">
-        {tool === 'terreno' || ehDivisa
+        {dica != null
+          ? dica
+          : tool === 'terreno' || ehDivisa
           ? inicio
             ? cadeia.length >= 2
               ? tool === 'terreno'
@@ -12548,7 +12570,9 @@ export default function BlueprintCanvas({
                 : 'Clique para selecionar · arraste no vazio para laçar (← pega o que tocar) · Ctrl+A tudo'
               : tool === 'mover'
                 ? 'Arraste para mover a vista · roda dá zoom · Selecionar (seta) volta a editar'
-                : 'Clique numa parede para selecionar · Delete remove'}
+                : tool === 'ambiente'
+                  ? 'Clique num ambiente para escolhê-lo · roda dá zoom'
+                  : 'Clique numa parede para selecionar · Delete remove'}
         <span className="ml-2 text-slate-400">
           · grade {rotuloPasso(passoEfetivo)}
           {/* O passo do mover só aparece quando é MANUAL — igual à grade, ele

@@ -967,6 +967,7 @@ import TelaQuantitativos from './TelaQuantitativos';
 import TelaUnidades, { type EspelhoNaTelaUnidades } from './TelaUnidades';
 import TelaAmbientes from './TelaAmbientes';
 import SeletorDeUso from './SeletorDeUso';
+import { primeirasLinhasDoRotulo } from '../../utils/blueprintAmbientesEmLote';
 import { empreendimentoTipologiaDecoradoService } from '../../services/empreendimentoTipologiaDecoradoService';
 import { empreendimentoTipologiaPlantasService } from '../../services/empreendimentoTipologiaPlantasService';
 import { chaveDaTipologia } from '../../utils/espelhoPlantaDaTipologia';
@@ -2399,6 +2400,7 @@ export default function BlueprintEditor({ study, branchId, onBack, onTrocarRamo,
   const [sugerirVaos, setSugerirVaos] = usePreferenciaDaPlanta<boolean>('sugerirVaos');
   /** Nome, área e perímetro escritos dentro de cada ambiente. */
   const [mostrarRotulos, setMostrarRotulos] = usePreferenciaDaPlanta<boolean>('mostrarRotulos');
+  const [nomeOriginalDoAmbiente, setNomeOriginalDoAmbiente] = usePreferenciaDaPlanta<boolean>('nomeOriginalDoAmbiente');
   /**
    * A grade.
    *
@@ -3815,7 +3817,8 @@ export default function BlueprintEditor({ study, branchId, onBack, onTrocarRamo,
     return ambientes.map((a) => ({
       spaceId: a.id,
       linhas: [
-        a.rotulo,
+        // O USO na 1ª linha (06/12/2026); o nome ("Ambiente 6") só com "Nome original do ambiente" no Exibir.
+        ...primeirasLinhasDoRotulo({ rotulo: a.rotulo, rotuloDoUso: a.uso ? FICHA_DO_USO[a.uso].rotulo : null }, { nomeOriginal: nomeOriginalDoAmbiente }),
         // UNIDADE (E2.2): "Un. 101 · PCD" logo abaixo do nome — a etiqueta da prancha de vendas.
         ...(a.unidadeId ? [rotuloDaUnidade(editor.model.unidades.find((u) => u.id === a.unidadeId)!, true)] : []),
         `${a.areaM2.toFixed(2).replace('.', ',')} m²`,
@@ -3823,7 +3826,7 @@ export default function BlueprintEditor({ study, branchId, onBack, onTrocarRamo,
         ...(nivel ? [nivel] : []),
       ],
     }));
-  }, [ambientes, editor.model.levels, editor.model.unidades, levelId, plantaDeForro, plantaDeDepartamentos]);
+  }, [ambientes, editor.model.levels, editor.model.unidades, levelId, plantaDeForro, plantaDeDepartamentos, nomeOriginalDoAmbiente]);
   /** "PT1", "J2" ao lado de cada vão — a mesma numeração do navegador. */
   const etiquetasDeAbertura = useMemo(() => {
     const paredes = editor.model.walls.filter((w) => !levelId || w.levelId === levelId);
@@ -14275,6 +14278,8 @@ export default function BlueprintEditor({ study, branchId, onBack, onTrocarRamo,
             'Analisar',
           )}
           <TelaAmbientes
+            nomeOriginal={nomeOriginalDoAmbiente}
+            onAlternarNomeOriginal={() => setNomeOriginalDoAmbiente((v) => !v)}
             model={editor.model}
             levelId={levelId}
             linhas={ambientes}
@@ -16952,6 +16957,14 @@ export default function BlueprintEditor({ study, branchId, onBack, onTrocarRamo,
                       ligado: mostrarRotulos,
                       alternar: () => setMostrarRotulos((v) => !v),
                       ajuda: 'Escreve nome, área, perímetro e cota de nível (±0,00) dentro de cada ambiente, e a etiqueta de cada esquadria (PT1, J2) ao lado do vão — a mesma numeração do navegador.',
+                    },
+                    {
+                      chave: 'nomeOriginalDoAmbiente',
+                      rotulo: 'Nome original do ambiente',
+                      icone: Tag,
+                      ligado: nomeOriginalDoAmbiente,
+                      alternar: () => setNomeOriginalDoAmbiente((v) => !v),
+                      ajuda: 'O rótulo do ambiente escreve o USO (Sala, Cozinha…). Ligado, escreve também o nome que o ambiente tem ("Ambiente 6", "Suíte master") abaixo do uso — aqui e na tela Ambientes.',
                     },
                   ],
                   [

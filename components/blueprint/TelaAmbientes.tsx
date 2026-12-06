@@ -16,7 +16,7 @@
  * aqui: os callbacks de desenho são vazios.
  */
 import React, { useEffect, useMemo, useState } from 'react';
-import { Pencil, Shapes } from 'lucide-react';
+import { Pencil, Shapes, Tag } from 'lucide-react';
 import type { BlueprintModel, Command, UsoDoAmbiente } from '../../utils/blueprintKernel';
 import { interiorPoint } from '../../utils/blueprintKernel';
 import { USOS_DO_AMBIENTE } from '../../utils/blueprintKernel';
@@ -30,6 +30,7 @@ import {
   coresDaTela,
   filtrarAmbientes,
   ordemParaClassificar,
+  primeirasLinhasDoRotulo,
   proximoAClassificar,
   type FiltroDosAmbientes,
   type LinhaDoAmbiente,
@@ -39,6 +40,8 @@ import { FilterPopover } from '../ui/FilterPopover';
 import { usePersistedState } from '../ui/TableUtils';
 import { Sheet, SheetDescription, SheetFooter, SheetHeader, SheetPanel, SheetTitle } from '../ui/sheet';
 import BlueprintCanvas from './BlueprintCanvas';
+import { usePainelRedimensionavel } from './LarguraDoPainel';
+import MenuExibir from './MenuExibir';
 import SeletorDeUso, { ROTULO_A_CLASSIFICAR } from './SeletorDeUso';
 
 /**
@@ -67,9 +70,15 @@ export interface PropsDaTelaAmbientes {
   detalhes: (linha: LinhaDoAmbiente) => React.ReactNode;
   erro: string | null;
   camadas?: CamadasDaPlanta;
+  /**
+   * "Nome original do ambiente" (Exibir, preferência da Planta — a mesma do editor): com ela, o "Ambiente 6" vem
+   * abaixo do uso no rótulo da planta. Sem ela, a planta escreve só o uso.
+   */
+  nomeOriginal?: boolean;
+  onAlternarNomeOriginal?: () => void;
 }
 
-/** Cabem nos 620 px da coluna da lista sem rolagem lateral; o perímetro mora na gaveta de detalhes. */
+/** Cabem nos 620 px (largura padrão) da coluna da lista sem rolagem lateral; o perímetro mora na gaveta de detalhes. */
 const COLUNAS: StandardTableColumn[] = [
   { key: 'nome', label: 'Nome', width: 190 },
   { key: 'uso', label: 'Uso', width: 170 },
@@ -87,6 +96,10 @@ type Navegacao =
   | { seq: number; acao: 'CENTRALIZAR'; em: { x: number; y: number } }
   | { seq: number; acao: 'ENQUADRAR'; caixa?: { minX: number; minY: number; maxX: number; maxY: number } };
 const MOTIVO_SEM_MARCACAO = 'Marque um ou mais ambientes na planta ou na lista';
+/** O rodapé da planta: aqui o clique MARCA o cômodo (no editor, a mesma ferramenta o nomeia). */
+const DICA_DA_PLANTA = 'Clique num cômodo para marcar ou desmarcar · roda dá zoom';
+/** A coluna da lista à direita, com o puxador do editor — *"Painel lateral com ajuste de largura"*. 628 = 620 de tabela + 8 do puxador (`pl-2`). */
+const PAINEL_DA_LISTA = { chave: 'blueprint:larguraDaListaDeAmbientes', padrao: 628, min: 420, max: 1000, rotulo: 'Largura da lista de ambientes' } as const;
 const BOTAO_DE_USO =
   'h-8 rounded-[6px] border border-gray-300 px-2.5 text-sm font-medium text-gray-800 enabled:hover:border-gray-500 disabled:cursor-not-allowed disabled:opacity-50';
 
@@ -123,7 +136,23 @@ function NaCelula({ children }: { children: React.ReactNode }) {
   );
 }
 
-export default function TelaAmbientes({ model, levelId, linhas, unidades, pavimentos, onTrocarPavimento, onRun, onRunBatch, foco, detalhes, erro, camadas }: PropsDaTelaAmbientes) {
+export default function TelaAmbientes({
+  model,
+  levelId,
+  linhas,
+  unidades,
+  pavimentos,
+  onTrocarPavimento,
+  onRun,
+  onRunBatch,
+  foco,
+  detalhes,
+  erro,
+  camadas,
+  nomeOriginal = false,
+  onAlternarNomeOriginal,
+}: PropsDaTelaAmbientes) {
+  const { largura: larguraDaLista, caixaRef: colunaDaListaRef, Puxador } = usePainelRedimensionavel(PAINEL_DA_LISTA);
   const [busca, setBusca] = usePersistedState<string>('blueprint:tela-ambientes:busca', '');
   const [filtro, setFiltro] = usePersistedState<FiltroDosAmbientes>('blueprint:tela-ambientes:filtro', 'TODOS');
   const [selecionados, setSelecionados] = useState<Set<string>>(new Set());
@@ -188,7 +217,10 @@ export default function TelaAmbientes({ model, levelId, linhas, unidades, pavime
   const areaTotal = useMemo(() => linhas.reduce((s, l) => s + l.areaM2, 0), [linhas]);
   const areaMarcada = useMemo(() => linhas.filter((l) => selecionados.has(l.id)).reduce((s, l) => s + l.areaM2, 0), [linhas, selecionados]);
   const cores = useMemo(() => coresDaTela(linhas, selecionados, sobOMouse), [linhas, selecionados, sobOMouse]);
-  const rotulosNaPlanta = useMemo(() => linhas.map((l) => ({ spaceId: l.id, linhas: [l.rotulo, rotuloDoUso(l.uso) ?? A_CLASSIFICAR.toLowerCase()] })), [linhas]);
+  const rotulosNaPlanta = useMemo(
+    () => linhas.map((l) => ({ spaceId: l.id, linhas: primeirasLinhasDoRotulo({ rotulo: l.rotulo, rotuloDoUso: rotuloDoUso(l.uso) }, { nomeOriginal, semUso: A_CLASSIFICAR.toLowerCase() }) })),
+    [linhas, nomeOriginal],
+  );
   const detalhe = detalheId ? (linhas.find((l) => l.id === detalheId) ?? null) : null;
 
   /** Toda edição passa por aqui: o erro do kernel aparece acima da tabela, e devolve se aplicou. */
@@ -359,6 +391,23 @@ export default function TelaAmbientes({ model, levelId, linhas, unidades, pavime
           )}
         </p>
         <p className="text-xs text-gray-600">Clique num cômodo na planta para marcar ou desmarcar a linha dele.</p>
+        <div className="ml-auto">
+          <MenuExibir
+            grupos={[
+              [
+                {
+                  chave: 'nomeOriginal',
+                  rotulo: 'Nome original do ambiente',
+                  icone: Tag,
+                  ligado: nomeOriginal,
+                  alternar: () => onAlternarNomeOriginal?.(),
+                  desabilitado: !onAlternarNomeOriginal,
+                  ajuda: 'Escreve na planta, abaixo do uso, o nome que o ambiente tem ("Ambiente 6", "Suíte master") — a mesma opção do Exibir da planta.',
+                },
+              ],
+            ]}
+          />
+        </div>
       </div>
 
       <div className="flex flex-wrap items-center gap-2" role="group" aria-label="Classificar o uso dos marcados">
@@ -413,10 +462,28 @@ export default function TelaAmbientes({ model, levelId, linhas, unidades, pavime
             mostrarRotulosAmbiente
             rotulosDeAmbiente={rotulosNaPlanta}
             navegacao={navegacao}
+            dica={DICA_DA_PLANTA}
           />
         </div>
 
-        <div data-testid="lista-dos-ambientes" className="w-[620px] shrink-0 overflow-y-auto" style={ALTURA_DO_CORPO} onMouseOver={aoPassarNaLista} onMouseLeave={() => setSobOMouse(null)}>
+        <div ref={colunaDaListaRef} data-testid="coluna-da-lista" className="relative flex shrink-0 flex-col gap-2 pl-2" style={{ ...ALTURA_DO_CORPO, width: larguraDaLista }}>
+          <Puxador />
+          {/* Os marcados no FLUXO, acima da lista (M9 do #962): a barra fixa no rodapé da janela cobria o fim da planta e da lista. */}
+          {selecionados.size > 0 && !loteAberto && (
+            <div data-testid="marcados" className="flex shrink-0 flex-wrap items-center gap-x-3 gap-y-2 rounded-[10px] bg-blue-600 px-3 py-2 text-white">
+              <span className="min-w-0 flex-1 truncate text-sm font-bold">
+                {selecionados.size} {selecionados.size === 1 ? 'selecionado' : 'selecionados'}
+                <span className="ml-2 font-normal opacity-75">· {m2(areaMarcada)} m²</span>
+              </span>
+              <button type="button" onClick={() => setLoteAberto(true)} className="h-8 rounded-[6px] bg-white px-3 text-sm font-medium text-blue-700 hover:bg-blue-50">
+                Editar em lote
+              </button>
+              <button type="button" onClick={() => setSelecionados(new Set())} className="h-8 rounded-[6px] bg-blue-500 px-3 text-sm font-medium hover:bg-blue-400">
+                Desmarcar
+              </button>
+            </div>
+          )}
+        <div data-testid="lista-dos-ambientes" className="min-h-0 flex-1 overflow-y-auto" onMouseOver={aoPassarNaLista} onMouseLeave={() => setSobOMouse(null)}>
           <StandardTable<LinhaDoAmbiente>
             columns={COLUNAS}
             storageKey="blueprint:tela-ambientes"
@@ -477,22 +544,8 @@ export default function TelaAmbientes({ model, levelId, linhas, unidades, pavime
             }}
           />
         </div>
-      </div>
-
-      {selecionados.size > 0 && !loteAberto && (
-        <div className="fixed bottom-6 left-1/2 z-40 flex -translate-x-1/2 items-center gap-3 rounded-2xl bg-blue-600 p-4 text-white shadow-lg shadow-blue-900/20">
-          <span className="flex-1 whitespace-nowrap text-sm font-bold">
-            {selecionados.size} {selecionados.size === 1 ? 'selecionado' : 'selecionados'}
-            <span className="ml-2 font-normal opacity-75">· {m2(areaMarcada)} m²</span>
-          </span>
-          <button type="button" onClick={() => setLoteAberto(true)} className="h-9 rounded-[6px] bg-white px-3.5 text-sm font-medium text-blue-700 hover:bg-blue-50">
-            Editar em lote
-          </button>
-          <button type="button" onClick={() => setSelecionados(new Set())} className="h-9 rounded-[6px] bg-blue-500 px-3 text-sm font-medium hover:bg-blue-400">
-            Desmarcar
-          </button>
         </div>
-      )}
+      </div>
 
       <EdicaoEmLote
         aberto={loteAberto}

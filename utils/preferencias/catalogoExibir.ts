@@ -132,6 +132,8 @@ export const ITENS_DE_EXIBICAO: readonly ItemDeExibicao[] = [
   bool('mostrarCotaInterna', 'Cota interna dos ambientes', 'PLANTA', false),
   bool('mostrarCircuitos', 'Circuito nos pontos', 'PLANTA', true),
   bool('mostrarRotulos', 'Nome, área, nível e etiquetas', 'PLANTA', false),
+  // 06/12/2026: o rótulo do ambiente escreve o USO; o nome ("Ambiente 6") só com esta opção (a tela Ambientes também).
+  bool('nomeOriginalDoAmbiente', 'Nome original do ambiente', 'PLANTA', false),
   bool('mostrarGrade', 'Grade', 'PLANTA', true),
   bool('mostrarPreenchimento', 'Preenchimento dos ambientes', 'PLANTA', true),
   bool('mostrarPreenchimentoTerreno', 'Preenchimento do terreno', 'PLANTA', true),

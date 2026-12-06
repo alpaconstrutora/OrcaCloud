@@ -257,11 +257,11 @@ const FinancialCategoriesManager: React.FC = () => {
                         <button
                             onClick={() => { if (newName.trim()) createMut.mutate(newName.trim()); }}
                             disabled={!newName.trim() || createMut.isPending}
-                            className="p-1.5 text-green-600 hover:bg-green-100 rounded-[6px] transition-colors disabled:opacity-40"
+                            className="p-1.5 pointer-coarse:p-2 text-green-600 hover:bg-green-100 rounded-[6px] transition-colors disabled:opacity-40"
                         >
                             {createMut.isPending ? <Loader2 className="w-5 h-5 animate-spin" /> : <Check className="w-5 h-5" />}
                         </button>
-                        <button onClick={() => { setAdding(false); setNewName(''); }} className="p-1.5 text-gray-400 hover:bg-gray-200 rounded-[6px] transition-colors">
+                        <button onClick={() => { setAdding(false); setNewName(''); }} className="p-1.5 pointer-coarse:p-2 text-gray-400 hover:bg-gray-200 rounded-[6px] transition-colors">
                             <X className="w-5 h-5" />
                         </button>
                     </div>
@@ -350,11 +350,11 @@ const FinancialCategoriesManager: React.FC = () => {
                                                             <button
                                                                 onClick={() => { if (editingName.trim()) renameMut.mutate({ id: cat.id, name: editingName.trim() }); }}
                                                                 disabled={!editingName.trim() || renameMut.isPending}
-                                                                className="p-1.5 text-green-600 hover:bg-green-100 rounded-[6px] transition-colors disabled:opacity-40"
+                                                                className="p-1.5 pointer-coarse:p-2 text-green-600 hover:bg-green-100 rounded-[6px] transition-colors disabled:opacity-40"
                                                             >
                                                                 {renameMut.isPending ? <Loader2 className="w-4 h-4 animate-spin" /> : <Check className="w-4 h-4" />}
                                                             </button>
-                                                            <button onClick={() => setEditingId(null)} className="p-1.5 text-gray-400 hover:bg-gray-200 rounded-[6px] transition-colors">
+                                                            <button onClick={() => setEditingId(null)} className="p-1.5 pointer-coarse:p-2 text-gray-400 hover:bg-gray-200 rounded-[6px] transition-colors">
                                                                 <X className="w-4 h-4" />
                                                             </button>
                                                         </>

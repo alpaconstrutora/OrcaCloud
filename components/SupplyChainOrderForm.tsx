@@ -1781,7 +1781,7 @@ const SupplyChainOrderForm: React.FC<SupplyChainOrderFormProps> = ({ onBack, onS
                                             <button
                                                 type="button"
                                                 onClick={() => setBuscaAvulsos('')}
-                                                className="mt-4 text-blue-600 hover:text-blue-800 text-sm font-medium p-1.5 hover:bg-blue-50 rounded-[6px] transition-all"
+                                                className="mt-4 text-blue-600 hover:text-blue-800 text-sm font-medium p-1.5 pointer-coarse:p-2 hover:bg-blue-50 rounded-[6px] transition-all"
                                             >
                                                 Limpar busca
                                             </button>
@@ -2068,7 +2068,7 @@ const UnitManagerModal: React.FC<UnitManagerModalProps> = ({ units: init, onClos
                                     <span className="flex-1 text-sm font-bold text-gray-800">{unit}</span>
                                 )}
                                 {editingIdx === i ? (
-                                    <button onClick={handleEditSave} className="p-1.5 text-blue-500 hover:bg-blue-50 rounded-lg transition-all">
+                                    <button onClick={handleEditSave} className="p-1.5 pointer-coarse:p-2 text-blue-500 hover:bg-blue-50 rounded-lg transition-all">
                                         <CheckCircle2 className="w-3.5 h-3.5" />
                                     </button>
                                 ) : (

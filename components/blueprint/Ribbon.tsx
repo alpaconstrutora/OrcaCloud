@@ -302,7 +302,7 @@ export function BotaoDoAcessoRapido({
       /* `cursor-not-allowed`, e NÃO `pointer-events-none` (como o `BotaoBarra` da
          Planta): sem hover o `title` com o MOTIVO do botão desligado nunca aparece
          ("Todos os níveis já estão expandidos"). Mesma escolha do `BotaoDoRibbon`. */
-      className={`rounded-md border p-1.5 shadow-sm transition-colors disabled:cursor-not-allowed disabled:opacity-40 ${
+      className={`rounded-md border p-1.5 pointer-coarse:p-2 shadow-sm transition-colors disabled:cursor-not-allowed disabled:opacity-40 ${
         ativo ? 'border-blue-300 bg-blue-50 text-blue-700 hover:bg-blue-100' : 'border-slate-200 bg-white text-slate-600 hover:bg-slate-50'
       }`}
     >

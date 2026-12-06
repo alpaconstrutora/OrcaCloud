@@ -31,7 +31,7 @@ export default function PainelCameraSelecionada({ camera: c, onProps, onVerNo3d,
     <div className="rounded-lg border border-slate-200 bg-white p-3 text-xs text-slate-600" data-testid="painel-camera">
       <div className="flex items-center justify-between">
         <h3 className="text-sm font-semibold text-slate-800">Câmera</h3>
-        <button type="button" onClick={onExcluir} title="Excluir a câmera" aria-label="Excluir a câmera" className="rounded p-1 text-slate-400 transition-colors hover:bg-red-50 hover:text-red-600">
+        <button type="button" onClick={onExcluir} title="Excluir a câmera" aria-label="Excluir a câmera" className="rounded p-1 pointer-coarse:p-2 text-slate-400 transition-colors hover:bg-red-50 hover:text-red-600">
           <Trash2 className="h-4 w-4" />
         </button>
       </div>

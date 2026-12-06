@@ -166,7 +166,7 @@ const BrokerChat: React.FC<BrokerChatProps> = ({ brokerEmail, portalToken, organ
         <div className={`bg-white rounded-2xl border border-gray-100 shadow-sm flex flex-col overflow-hidden ${compacto ? 'h-[calc(100dvh-220px)] min-h-[360px]' : 'h-[600px]'}`} data-tour="chat-conversa">
             <div className="flex items-center gap-2 px-3 py-2.5 border-b border-gray-100 shrink-0">
                 {canais.length > 1 && (
-                    <button type="button" onClick={() => setAberto(null)} aria-label="Voltar aos canais" className="p-1.5 -ml-1 rounded-lg text-gray-500 hover:bg-gray-100">
+                    <button type="button" onClick={() => setAberto(null)} aria-label="Voltar aos canais" className="p-1.5 pointer-coarse:p-2 -ml-1 rounded-lg text-gray-500 hover:bg-gray-100">
                         <ChevronLeft className="w-5 h-5" />
                     </button>
                 )}

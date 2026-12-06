@@ -609,7 +609,7 @@ const TasksList: React.FC<Props> = ({
           <button
             onClick={() => onAddSubtask(t)}
             title="Adicionar subtarefa"
-            className="text-blue-600 hover:text-blue-800 text-sm font-medium p-1.5 hover:bg-blue-50 rounded-[6px] transition-all whitespace-nowrap"
+            className="text-blue-600 hover:text-blue-800 text-sm font-medium p-1.5 pointer-coarse:p-2 hover:bg-blue-50 rounded-[6px] transition-all whitespace-nowrap"
           >
             + subtarefa
           </button>
@@ -789,7 +789,7 @@ const TasksList: React.FC<Props> = ({
               <button
                 onClick={() => onNavigate(route)}
                 title="Abrir origem"
-                className="flex-shrink-0 p-1.5 rounded-lg text-slate-300 hover:text-blue-600 hover:bg-blue-50"
+                className="flex-shrink-0 p-1.5 pointer-coarse:p-2 rounded-lg text-slate-300 hover:text-blue-600 hover:bg-blue-50"
               >
                 <ExternalLink className="w-4 h-4" />
               </button>

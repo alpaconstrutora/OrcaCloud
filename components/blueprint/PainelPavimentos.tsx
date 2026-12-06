@@ -65,7 +65,7 @@ function MenuAcoesNivel({ rotulo, acoes }: { rotulo: string; acoes: AcaoNivel[] 
         aria-expanded={aberto}
         aria-haspopup="menu"
         title={rotulo}
-        className={`rounded p-1 transition-colors ${
+        className={`rounded p-1 pointer-coarse:p-2 transition-colors ${
           aberto
             ? 'bg-slate-100 text-slate-600'
             : 'text-slate-400 hover:bg-slate-100 hover:text-slate-600'

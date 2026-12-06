@@ -101,7 +101,7 @@ export default function MenuExibir({
           aria-haspopup="menu"
           aria-label={`${rotulo} — ${ajuda}`}
           title={`${rotulo} — ${ajuda}`}
-          className={`relative rounded-md border p-1.5 shadow-sm transition-colors ${
+          className={`relative rounded-md border p-1.5 pointer-coarse:p-2 shadow-sm transition-colors ${
             aberto || ligados > 0
               ? 'border-blue-300 bg-blue-50 text-blue-700 hover:bg-blue-100'
               : 'border-slate-200 bg-white text-slate-600 hover:bg-slate-50'

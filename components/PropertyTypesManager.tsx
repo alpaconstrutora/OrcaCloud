@@ -136,7 +136,7 @@ const PropertyTypesManager: React.FC<PropertyTypesManagerProps> = ({
                                             <button
                                                 onClick={() => handleUpdate(t.id)}
                                                 disabled={saving}
-                                                className="p-1.5 bg-blue-600 text-white rounded-lg hover:bg-blue-700 disabled:opacity-50 transition-all"
+                                                className="p-1.5 pointer-coarse:p-2 bg-blue-600 text-white rounded-lg hover:bg-blue-700 disabled:opacity-50 transition-all"
                                             >
                                                 <Check className="w-3.5 h-3.5" />
                                             </button>

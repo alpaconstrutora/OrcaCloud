@@ -316,7 +316,7 @@ const SteelCatalog: React.FC<{ orgId?: string }> = ({ orgId }) => {
                           <button
                             onClick={() => startCopy(item)}
                             title="Copiar para a organização (definir custo)"
-                            className="p-1.5 rounded-lg text-slate-400 hover:text-blue-600 hover:bg-blue-50"
+                            className="p-1.5 pointer-coarse:p-2 rounded-lg text-slate-400 hover:text-blue-600 hover:bg-blue-50"
                           >
                             <Plus className="w-4 h-4" />
                           </button>

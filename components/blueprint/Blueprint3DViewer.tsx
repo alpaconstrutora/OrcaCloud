@@ -4088,7 +4088,7 @@ export default function Blueprint3DViewer(props: Props) {
         <div className="flex rounded-lg border border-slate-200 bg-white p-1 shadow-sm">
           <button
             onClick={() => setTokenDeEnquadrar((t) => t + 1)}
-            className="rounded p-1.5 text-slate-600 transition-colors hover:bg-slate-100"
+            className="rounded p-1.5 pointer-coarse:p-2 text-slate-600 transition-colors hover:bg-slate-100"
             title="Centralizar"
           >
             <RotateCcw className="h-4 w-4" />
@@ -4096,7 +4096,7 @@ export default function Blueprint3DViewer(props: Props) {
           <button
             type="button"
             onClick={() => setAndando((v) => !v)}
-            className={`ml-1 rounded border-l border-slate-100 p-1.5 pl-2 transition-colors hover:bg-slate-100 ${
+            className={`ml-1 rounded border-l border-slate-100 p-1.5 pointer-coarse:p-2 pl-2 transition-colors hover:bg-slate-100 ${
               andando ? 'text-blue-700' : 'text-slate-600'
             }`}
             title={
@@ -4110,7 +4110,7 @@ export default function Blueprint3DViewer(props: Props) {
           <button
             type="button"
             onClick={() => setCaixa((c) => (c ? null : caixaInicial({ centro, raio }, 0.3)))}
-            className={`ml-1 rounded border-l border-slate-100 p-1.5 pl-2 transition-colors hover:bg-slate-100 ${caixa ? 'text-blue-700' : 'text-slate-600'}`}
+            className={`ml-1 rounded border-l border-slate-100 p-1.5 pointer-coarse:p-2 pl-2 transition-colors hover:bg-slate-100 ${caixa ? 'text-blue-700' : 'text-slate-600'}`}
             title={caixa ? 'Tirar a caixa de corte' : 'Caixa de corte — recorta o 3D por seis planos'}
             aria-pressed={!!caixa}
           >
@@ -4119,7 +4119,7 @@ export default function Blueprint3DViewer(props: Props) {
           {onToggleFullscreen && (
             <button
               onClick={onToggleFullscreen}
-              className="ml-1 rounded border-l border-slate-100 p-1.5 pl-2 text-slate-600 transition-colors hover:bg-slate-100"
+              className="ml-1 rounded border-l border-slate-100 p-1.5 pointer-coarse:p-2 pl-2 text-slate-600 transition-colors hover:bg-slate-100"
               title={isFullscreen ? 'Sair da tela cheia' : 'Tela cheia'}
             >
               {isFullscreen ? <Minimize className="h-4 w-4" /> : <Maximize className="h-4 w-4" />}

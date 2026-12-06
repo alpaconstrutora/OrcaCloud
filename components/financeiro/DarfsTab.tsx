@@ -350,7 +350,7 @@ export default function DarfsTab({ organizationId, nomeDaOrganizacao, focoDarfId
                         type="button"
                         onClick={() => navigateToFocus('contas-a-pagar', d.id, 'CONTA_PAGAR')}
                         disabled={naoEnviado}
-                        className="text-blue-600 hover:text-blue-800 text-sm font-medium p-1.5 hover:bg-blue-50 rounded-[6px] transition-all whitespace-nowrap disabled:opacity-50 disabled:cursor-not-allowed disabled:hover:bg-transparent disabled:hover:text-blue-600"
+                        className="text-blue-600 hover:text-blue-800 text-sm font-medium p-1.5 pointer-coarse:p-2 hover:bg-blue-50 rounded-[6px] transition-all whitespace-nowrap disabled:opacity-50 disabled:cursor-not-allowed disabled:hover:bg-transparent disabled:hover:text-blue-600"
                         title={naoEnviado ? undefined : d.status_efetivo === 'PAGO' ? 'Abrir em Contas a Pagar (estorno da baixa)' : 'Abrir em Contas a Pagar para dar baixa'}
                     >
                         Ver em Contas a Pagar

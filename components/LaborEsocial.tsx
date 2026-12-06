@@ -722,7 +722,7 @@ const LaborEsocial: React.FC<LaborEsocialProps> = ({ orgId, employees, organizat
                                             </div>
                                             {a.prazo && <span className="text-xs text-slate-400 shrink-0">{fmt.date(a.prazo)}</span>}
                                             <button onClick={() => resolveAlertMut.mutate(a.id)}
-                                                className="shrink-0 p-1.5 hover:bg-emerald-100 rounded-lg transition-colors text-emerald-600" title="Marcar resolvida">
+                                                className="shrink-0 p-1.5 pointer-coarse:p-2 hover:bg-emerald-100 rounded-lg transition-colors text-emerald-600" title="Marcar resolvida">
                                                 <Check className="w-3.5 h-3.5" />
                                             </button>
                                         </div>
@@ -843,7 +843,7 @@ const LaborEsocial: React.FC<LaborEsocialProps> = ({ orgId, employees, organizat
                                         <button
                                             onClick={() => advanceStatusMut.mutate({ id: ev.id, status: nextStatus })}
                                             disabled={advanceStatusMut.isPending}
-                                            className="text-blue-600 hover:text-blue-800 text-sm font-medium p-1.5 hover:bg-blue-50 rounded-lg transition-all whitespace-nowrap"
+                                            className="text-blue-600 hover:text-blue-800 text-sm font-medium p-1.5 pointer-coarse:p-2 hover:bg-blue-50 rounded-lg transition-all whitespace-nowrap"
                                             title={`Avançar para ${STATUS_CFG[nextStatus].label}`}>
                                             → {STATUS_CFG[nextStatus].label}
                                         </button>

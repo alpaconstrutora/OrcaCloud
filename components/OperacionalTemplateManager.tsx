@@ -212,7 +212,7 @@ const ItemRow: React.FC<{
       <div className="flex items-center gap-2 justify-end">
         <button
           onClick={() => setEditing(false)}
-          className="p-1.5 text-slate-400 hover:text-slate-700 hover:bg-slate-100 rounded-lg"
+          className="p-1.5 pointer-coarse:p-2 text-slate-400 hover:text-slate-700 hover:bg-slate-100 rounded-lg"
         >
           <X className="w-4 h-4" />
         </button>
@@ -379,10 +379,10 @@ const TemplateCard: React.FC<{
                 placeholder="Tipo de serviço"
                 className="w-32 px-2 py-1 border border-blue-300 rounded-lg text-sm focus:outline-none bg-white"
               />
-              <button onClick={handleSaveName} className="p-1 text-blue-600 hover:bg-blue-50 rounded-lg">
+              <button onClick={handleSaveName} className="p-1 pointer-coarse:p-2 text-blue-600 hover:bg-blue-50 rounded-lg">
                 <Check className="w-4 h-4" />
               </button>
-              <button onClick={() => setEditingName(false)} className="p-1 text-slate-400 hover:bg-slate-100 rounded-lg">
+              <button onClick={() => setEditingName(false)} className="p-1 pointer-coarse:p-2 text-slate-400 hover:bg-slate-100 rounded-lg">
                 <X className="w-4 h-4" />
               </button>
             </div>

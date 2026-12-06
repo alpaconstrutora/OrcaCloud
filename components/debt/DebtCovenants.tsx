@@ -319,7 +319,7 @@ export default function DebtCovenants() {
                                                         <button
                                                             onClick={() => void apurar(c)}
                                                             disabled={apurando === c.id}
-                                                            className="text-blue-600 hover:text-blue-800 text-sm font-medium p-1.5 hover:bg-blue-50 rounded-lg transition-all disabled:opacity-40"
+                                                            className="text-blue-600 hover:text-blue-800 text-sm font-medium p-1.5 pointer-coarse:p-2 hover:bg-blue-50 rounded-lg transition-all disabled:opacity-40"
                                                         >
                                                             {apurando === c.id ? <Loader2 className="w-4 h-4 animate-spin" /> : 'Apurar'}
                                                         </button>

@@ -234,7 +234,7 @@ const RentalReajustes: React.FC<Props> = ({ organizationId, clients = [], onOpen
                                         type="button"
                                         onClick={() => setDecidindo(l.id)}
                                         disabled={!!motivo}
-                                        className="text-blue-600 hover:text-blue-800 text-sm font-medium p-1.5 hover:bg-blue-50 rounded-[6px] transition-all disabled:text-gray-400 disabled:hover:bg-transparent disabled:cursor-not-allowed"
+                                        className="text-blue-600 hover:text-blue-800 text-sm font-medium p-1.5 pointer-coarse:p-2 hover:bg-blue-50 rounded-[6px] transition-all disabled:text-gray-400 disabled:hover:bg-transparent disabled:cursor-not-allowed"
                                     >
                                         Reajustar
                                     </button>

@@ -23102,7 +23102,7 @@ function BotaoBarra({
       title={rotulo}
       aria-label={rotulo}
       aria-pressed={ativo === undefined ? undefined : ativo}
-      className={`rounded-md border p-1.5 shadow-sm transition-colors disabled:pointer-events-none disabled:opacity-40 ${
+      className={`rounded-md border p-1.5 pointer-coarse:p-2 shadow-sm transition-colors disabled:pointer-events-none disabled:opacity-40 ${
         ativo ? 'border-blue-300 bg-blue-50 text-blue-700 hover:bg-blue-100' : 'border-slate-200 bg-white text-slate-600 hover:bg-slate-50'
       }`}
     >

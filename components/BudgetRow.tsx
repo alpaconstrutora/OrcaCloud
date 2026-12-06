@@ -67,7 +67,7 @@ const getTypeBadge = (type: SinapiType, onClick?: (e: React.MouseEvent) => void)
                 // Repete o botão da CPU da coluna Item: fica no mouse, sai do Tab e do leitor de tela.
                 tabIndex={-1}
                 aria-hidden="true"
-                className={`flex items-center justify-center bg-blue-100 text-blue-700 p-1 rounded-[6px] border border-blue-200 transition-all ${onClick ? 'hover:bg-blue-200 hover:border-blue-300 active:scale-95 cursor-pointer' : ''}`}
+                className={`flex items-center justify-center bg-blue-100 text-blue-700 p-1 pointer-coarse:p-2 rounded-[6px] border border-blue-200 transition-all ${onClick ? 'hover:bg-blue-200 hover:border-blue-300 active:scale-95 cursor-pointer' : ''}`}
                 title={onClick ? "Ver detalhes da composição" : "Composição"}
             >
                 <Layers className="w-3 h-3" />
@@ -264,7 +264,7 @@ export const BudgetRow: React.FC<BudgetRowProps> = ({
                     <div className="flex items-center gap-2">
                         <button
                             onClick={(e) => onToggleFavorite?.(e, item.sinapiItem?.code)}
-                            className="text-gray-400 hover:text-amber-500 transition-colors p-1 -ml-1 rounded-full hover:bg-amber-50 shrink-0"
+                            className="text-gray-400 hover:text-amber-500 transition-colors p-1 pointer-coarse:p-2 -ml-1 rounded-full hover:bg-amber-50 shrink-0"
                             title={isFavorite ? "Remover dos favoritos" : "Adicionar aos favoritos"}
                         >
                             <Star className={`w-3.5 h-3.5 ${isFavorite ? 'fill-amber-500 text-amber-500' : 'text-gray-500'}`} />

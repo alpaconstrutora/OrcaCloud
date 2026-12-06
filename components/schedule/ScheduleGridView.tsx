@@ -306,7 +306,7 @@ const ScheduleGridView: React.FC<ScheduleGridViewProps> = ({
                                                                 photos: getPhotosForItem(item.id)
                                                             });
                                                         }}
-                                                        className="p-1 bg-indigo-50 text-indigo-600 rounded-md hover:bg-indigo-100 transition-colors shadow-sm shrink-0"
+                                                        className="p-1 pointer-coarse:p-2 bg-indigo-50 text-indigo-600 rounded-md hover:bg-indigo-100 transition-colors shadow-sm shrink-0"
                                                         title={`${getPhotosForItem(item.id).length} fotos do Diário de Obra`}
                                                     >
                                                         <Camera className="w-3 h-3" />

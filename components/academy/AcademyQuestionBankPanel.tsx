@@ -376,7 +376,7 @@ const AcademyQuestionBankPanel: React.FC<Props> = ({
                                     <button
                                         type="button"
                                         onClick={() => setNova(p => ({ ...p, opcoes: p.opcoes.filter((_, idx) => idx !== i) }))}
-                                        className="p-1.5 text-gray-400 hover:text-rose-500 rounded-[6px] shrink-0"
+                                        className="p-1.5 pointer-coarse:p-2 text-gray-400 hover:text-rose-500 rounded-[6px] shrink-0"
                                     >
                                         <Trash2 className="w-4 h-4" />
                                     </button>

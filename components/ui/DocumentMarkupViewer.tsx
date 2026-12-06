@@ -392,7 +392,7 @@ export function DocumentMarkupViewer({ document: doc, userEmail, onClose }: Prop
             <button
               disabled={pageNum <= 1}
               onClick={() => setPageNum(p => Math.max(1, p - 1))}
-              className="p-1.5 rounded-lg text-slate-400 hover:text-white disabled:opacity-30 disabled:pointer-events-none transition-all"
+              className="p-1.5 pointer-coarse:p-2 rounded-lg text-slate-400 hover:text-white disabled:opacity-30 disabled:pointer-events-none transition-all"
             >
               <ChevronLeft className="w-4 h-4" />
             </button>
@@ -402,7 +402,7 @@ export function DocumentMarkupViewer({ document: doc, userEmail, onClose }: Prop
             <button
               disabled={pageNum >= totalPages}
               onClick={() => setPageNum(p => Math.min(totalPages, p + 1))}
-              className="p-1.5 rounded-lg text-slate-400 hover:text-white disabled:opacity-30 disabled:pointer-events-none transition-all"
+              className="p-1.5 pointer-coarse:p-2 rounded-lg text-slate-400 hover:text-white disabled:opacity-30 disabled:pointer-events-none transition-all"
             >
               <ChevronRight className="w-4 h-4" />
             </button>
@@ -411,7 +411,7 @@ export function DocumentMarkupViewer({ document: doc, userEmail, onClose }: Prop
           <div className="flex items-center gap-1 bg-slate-800/80 p-1 border border-slate-700 rounded-xl">
             <button
               onClick={() => setScale(s => Math.max(0.6, s - 0.2))}
-              className="p-1.5 rounded-lg text-slate-400 hover:text-white"
+              className="p-1.5 pointer-coarse:p-2 rounded-lg text-slate-400 hover:text-white"
             >
               <ZoomOut className="w-4 h-4" />
             </button>
@@ -420,7 +420,7 @@ export function DocumentMarkupViewer({ document: doc, userEmail, onClose }: Prop
             </span>
             <button
               onClick={() => setScale(s => Math.min(2.5, s + 0.2))}
-              className="p-1.5 rounded-lg text-slate-400 hover:text-white"
+              className="p-1.5 pointer-coarse:p-2 rounded-lg text-slate-400 hover:text-white"
             >
               <ZoomIn className="w-4 h-4" />
             </button>
@@ -502,7 +502,7 @@ export function DocumentMarkupViewer({ document: doc, userEmail, onClose }: Prop
                 </button>
                 <button
                   onClick={() => setTextInput(null)}
-                  className="p-1.5 text-slate-400 hover:text-white rounded-lg"
+                  className="p-1.5 pointer-coarse:p-2 text-slate-400 hover:text-white rounded-lg"
                 >
                   <X className="w-3.5 h-3.5" />
                 </button>

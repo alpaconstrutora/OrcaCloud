@@ -256,7 +256,7 @@ const CandidateCardInner: React.FC<{
                     </button>
                 )}
                 <button onClick={() => onDiscard('REPROVADO')}
-                    className="p-1.5 hover:bg-red-50 text-slate-300 hover:text-rose-500 rounded-lg transition-colors">
+                    className="p-1.5 pointer-coarse:p-2 hover:bg-red-50 text-slate-300 hover:text-rose-500 rounded-lg transition-colors">
                     <X className="w-3.5 h-3.5" />
                 </button>
             </div>
@@ -896,7 +896,7 @@ const LaborATS: React.FC<LaborATSProps> = ({ orgId, projects = [], organizations
                     <div className="bg-white rounded-2xl shadow-xl w-full max-w-sm flex flex-col overflow-hidden">
                         <div className="px-6 py-4 border-b flex items-center justify-between bg-gradient-to-r from-violet-600 to-violet-700">
                             <h2 className="text-base font-black text-white">Novo Candidato</h2>
-                            <button onClick={() => setShowAddCandidate(false)} className="p-1.5 bg-white/10 hover:bg-white/20 rounded-lg text-white"><X className="w-4 h-4" /></button>
+                            <button onClick={() => setShowAddCandidate(false)} className="p-1.5 pointer-coarse:p-2 bg-white/10 hover:bg-white/20 rounded-lg text-white"><X className="w-4 h-4" /></button>
                         </div>
                         <div className="p-5 space-y-3">
                             {!selectedJobId && (

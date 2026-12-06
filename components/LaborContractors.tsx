@@ -582,13 +582,13 @@ const LaborContractors: React.FC<LaborContractorsProps> = ({ orgId, projects = [
                             <>
                                 {m.status === 'PENDENTE' && (
                                     <button onClick={() => updateMeas.mutate({ id: m.id, status: 'APROVADO' })}
-                                        className="text-blue-600 hover:text-blue-800 text-sm font-medium p-1.5 hover:bg-blue-50 rounded-lg transition-all inline-flex items-center gap-1">
+                                        className="text-blue-600 hover:text-blue-800 text-sm font-medium p-1.5 pointer-coarse:p-2 hover:bg-blue-50 rounded-lg transition-all inline-flex items-center gap-1">
                                         <CheckCircle2 className="w-3.5 h-3.5" /> Aprovar
                                     </button>
                                 )}
                                 {m.status === 'APROVADO' && (
                                     <button onClick={() => updateMeas.mutate({ id: m.id, status: 'PAGO' })}
-                                        className="text-emerald-700 hover:text-emerald-800 text-sm font-medium p-1.5 hover:bg-emerald-50 rounded-lg transition-all inline-flex items-center gap-1">
+                                        className="text-emerald-700 hover:text-emerald-800 text-sm font-medium p-1.5 pointer-coarse:p-2 hover:bg-emerald-50 rounded-lg transition-all inline-flex items-center gap-1">
                                         <DollarSign className="w-3.5 h-3.5" /> Pago
                                     </button>
                                 )}

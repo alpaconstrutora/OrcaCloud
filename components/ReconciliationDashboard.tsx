@@ -1,4 +1,5 @@
 import React, { useState, useEffect, useCallback, useRef } from 'react';
+import { useTabelaTransborda } from './ui/TableUtils';
 import {
     Landmark, ShieldCheck, AlertTriangle, BookOpen,
     Check, X, Tag, Receipt, Scale, Building2, HardHat, ArrowRight,
@@ -49,7 +50,8 @@ function NadaAConciliar() {
 function LinkDeAcao({ children, onClick }: { children: React.ReactNode; onClick: () => void }) {
     return (
         <button type="button" onClick={onClick}
-            className="inline-flex items-center gap-1 text-sm font-medium text-blue-700 hover:text-blue-900 hover:underline">
+            // No dedo a caixa cresce para 32 px sem mexer no texto (py/-my, guia §15.1).
+            className="inline-flex items-center gap-1 text-sm font-medium text-blue-700 hover:text-blue-900 hover:underline pointer-coarse:py-1.5 pointer-coarse:-my-1.5">
             {children} <ArrowRight className="w-3.5 h-3.5" />
         </button>
     );
@@ -99,6 +101,13 @@ const ReconciliationDashboardView: React.FC<ReconciliationDashboardProps> = ({ o
     const [erro, setErro] = useState<{ detalhe: string | null } | null>(null);
     // Trocar "Posição em" rápido dispara cargas em paralelo; só a última vale.
     const cargaRef = useRef(0);
+    // Coluna fixa (§6.13.1) nas três tabelas: a 1ª coluna (conta/empresa/obra) presa só quando transborda.
+    const porContaRef = useRef<HTMLTableElement>(null);
+    const porEmpresaRef = useRef<HTMLTableElement>(null);
+    const porObraRef = useRef<HTMLTableElement>(null);
+    const porContaTransborda = useTabelaTransborda(porContaRef);
+    const porEmpresaTransborda = useTabelaTransborda(porEmpresaRef);
+    const porObraTransborda = useTabelaTransborda(porObraRef);
 
     // Edição de saldo inicial inline
     const [editingId, setEditingId] = useState<string | null>(null);
@@ -432,7 +441,7 @@ const ReconciliationDashboardView: React.FC<ReconciliationDashboardProps> = ({ o
                     <h2 id="conciliacao-por-conta" className="text-sm font-semibold text-gray-900">Por conta bancária</h2>
                 </div>
                 <div className="overflow-x-auto">
-                    <table className="w-full text-sm" aria-labelledby="conciliacao-por-conta">
+                    <table ref={porContaRef} data-fixas={1} className={`w-full text-sm ${porContaTransborda ? 'tabela-fixa' : ''}`} aria-labelledby="conciliacao-por-conta">
                         <thead>
                             <tr className="bg-white text-xs font-semibold text-gray-700 border-b border-gray-200">
                                 <th scope="col" className="text-left px-6 py-2 border-r border-gray-100 last:border-r-0">Conta</th>
@@ -564,7 +573,7 @@ const ReconciliationDashboardView: React.FC<ReconciliationDashboardProps> = ({ o
                                                         <button type="button"
                                                             onClick={() => onIrPara({ aba: 'pending', contaId: acc.account_id })}
                                                             aria-label={`Conciliar ${acc.account_name} em Pendentes`}
-                                                            className="text-blue-600 hover:text-blue-800 text-sm font-medium p-1.5 hover:bg-blue-50 rounded-[6px] transition-all">
+                                                            className="text-blue-600 hover:text-blue-800 text-sm font-medium p-1.5 pointer-coarse:p-2 hover:bg-blue-50 rounded-[6px] transition-all">
                                                             Conciliar
                                                         </button>
                                                     )}
@@ -646,7 +655,7 @@ const ReconciliationDashboardView: React.FC<ReconciliationDashboardProps> = ({ o
                         </span>
                     </div>
                     <div className="overflow-x-auto">
-                        <table className="w-full text-sm" aria-labelledby="conciliacao-por-empresa">
+                        <table ref={porEmpresaRef} data-fixas={1} className={`w-full text-sm ${porEmpresaTransborda ? 'tabela-fixa' : ''}`} aria-labelledby="conciliacao-por-empresa">
                             <thead>
                                 <tr className="bg-white text-xs font-semibold text-gray-700 border-b border-gray-200">
                                     <th scope="col" className="text-left px-6 py-2 border-r border-gray-100 last:border-r-0">Empresa</th>
@@ -704,7 +713,7 @@ const ReconciliationDashboardView: React.FC<ReconciliationDashboardProps> = ({ o
                         <span className="text-xs text-gray-500 font-bold">lançamentos conciliados até a data</span>
                     </div>
                     <div className="overflow-x-auto">
-                        <table className="w-full text-sm" aria-labelledby="conciliacao-por-obra">
+                        <table ref={porObraRef} data-fixas={1} className={`w-full text-sm ${porObraTransborda ? 'tabela-fixa' : ''}`} aria-labelledby="conciliacao-por-obra">
                             <thead>
                                 <tr className="bg-white text-xs font-semibold text-gray-700 border-b border-gray-200">
                                     <th scope="col" className="text-left px-6 py-2 border-r border-gray-100 last:border-r-0">Obra</th>

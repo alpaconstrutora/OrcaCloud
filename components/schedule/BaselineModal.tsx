@@ -36,7 +36,7 @@ export const BaselineModal: React.FC<BaselineModalProps> = ({
                         <TrendingUp className="w-5 h-5 text-blue-500" />
                         <h3 className="text-lg font-bold text-gray-800">Linhas de Base (Baseline)</h3>
                     </div>
-                    <button onClick={onClose} className="p-1 hover:bg-gray-100 rounded-lg text-gray-400">
+                    <button onClick={onClose} className="p-1 pointer-coarse:p-2 hover:bg-gray-100 rounded-lg text-gray-400">
                         <X className="w-5 h-5" />
                     </button>
                 </div>

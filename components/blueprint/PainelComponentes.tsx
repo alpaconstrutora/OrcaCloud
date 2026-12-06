@@ -211,7 +211,7 @@ function Olho({
       aria-pressed={!oculto}
       aria-label={titulo}
       title={titulo}
-      className="shrink-0 rounded-[6px] p-1 transition-colors hover:bg-slate-100"
+      className="shrink-0 rounded-[6px] p-1 pointer-coarse:p-2 transition-colors hover:bg-slate-100"
     >
       {oculto ? (
         <EyeOff className="h-3.5 w-3.5 text-slate-400" />
@@ -470,7 +470,7 @@ export default function PainelComponentes({
               onClick={() => onExcluir(linha.id)}
               aria-label={`Excluir ${linha.rotulo}`}
               title={`Excluir ${linha.rotulo}`}
-              className="shrink-0 rounded p-1 text-slate-400 transition-colors hover:bg-red-50 hover:text-red-600"
+              className="shrink-0 rounded p-1 pointer-coarse:p-2 text-slate-400 transition-colors hover:bg-red-50 hover:text-red-600"
             >
               <Trash2 className="h-3 w-3" />
             </button>

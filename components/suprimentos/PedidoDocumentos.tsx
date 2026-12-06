@@ -185,7 +185,7 @@ const PedidoDocumentos: React.FC<PedidoDocumentosProps> = ({
             type="button"
             onClick={() => abrirEmNovaAba(d.id, () => pedidoDocumentoService.urlDoDocumento(d, portalToken))}
             disabled={abrindoId === d.id}
-            className={`text-sm font-medium p-1.5 rounded-lg transition-all disabled:opacity-60 ${A.link}`}
+            className={`text-sm font-medium p-1.5 pointer-coarse:p-2 rounded-lg transition-all disabled:opacity-60 ${A.link}`}
         >
             {abrindoId === d.id ? 'Abrindo…' : 'Abrir'}
         </button>
@@ -396,7 +396,7 @@ const PedidoDocumentos: React.FC<PedidoDocumentosProps> = ({
                                         type="button"
                                         onClick={() => abrirEmNovaAba(`nota:${n.id}`, () => pedidoDocumentoService.urlDaNota(n, portalToken))}
                                         disabled={!n.arquivo || abrindoId === `nota:${n.id}`}
-                                        className={`text-sm font-medium p-1.5 rounded-lg transition-all disabled:opacity-40 disabled:cursor-not-allowed ${A.link}`}
+                                        className={`text-sm font-medium p-1.5 pointer-coarse:p-2 rounded-lg transition-all disabled:opacity-40 disabled:cursor-not-allowed ${A.link}`}
                                     >
                                         {abrindoId === `nota:${n.id}` ? 'Abrindo…' : 'Abrir'}
                                     </button>

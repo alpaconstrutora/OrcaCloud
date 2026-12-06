@@ -2707,7 +2707,7 @@ const BudgetEditor: React.FC<BudgetEditorProps> = ({
                               </div>
                             </td>
                             <td className="px-6 py-2.5 border-r border-gray-100 last:border-r-0 text-right">
-                              <button onClick={() => handleOpenTechnicalItem(row.item)} className="text-blue-600 hover:text-blue-800 text-sm font-medium p-1.5 hover:bg-blue-50 rounded-[6px] transition-all">Abrir</button>
+                              <button onClick={() => handleOpenTechnicalItem(row.item)} className="text-blue-600 hover:text-blue-800 text-sm font-medium p-1.5 pointer-coarse:p-2 hover:bg-blue-50 rounded-[6px] transition-all">Abrir</button>
                             </td>
                           </tr>
                         ))}
@@ -2986,7 +2986,7 @@ const BudgetEditor: React.FC<BudgetEditorProps> = ({
                         <td style={fixaDireita()} className={`px-3 py-2.5 border-r border-gray-200 last:border-r-0 relative ${precoTotalFixo ? 'bg-gray-100 group-hover:bg-gray-200' : ''}`}>
                           <div className="flex items-center justify-end gap-1.5">
                             <span className="font-medium text-gray-800 text-sm whitespace-nowrap">{valorOuTraco(itensDaEtapa, phaseTotal)}</span>
-                            <button type="button" onClick={(e) => handleAddSubPhase(e, gIndex, pIndex)} className="p-1.5 hover:bg-blue-200 rounded-[6px] text-blue-700" title="Nova subetapa" aria-label="Nova subetapa"><Plus className="w-4 h-4" /></button>
+                            <button type="button" onClick={(e) => handleAddSubPhase(e, gIndex, pIndex)} className="p-1.5 pointer-coarse:p-2 hover:bg-blue-200 rounded-[6px] text-blue-700" title="Nova subetapa" aria-label="Nova subetapa"><Plus className="w-4 h-4" /></button>
                             <InlineDisclosureMenu
                               menuItems={[
                                 { icon: <ArrowUp className="w-[18px] h-[18px]" />, label: 'Mover para cima', onClick: () => handleMovePhase(SEM_EVENTO, gIndex, pIndex, 'UP'), disabled: pIndex === 0 },
@@ -3043,7 +3043,7 @@ const BudgetEditor: React.FC<BudgetEditorProps> = ({
                               <td style={fixaDireita()} className={`px-3 py-2.5 border-r border-gray-100 last:border-r-0 relative ${precoTotalFixo ? 'bg-gray-50 group-hover:bg-gray-100' : ''}`}>
                                 <div className="flex items-center justify-end gap-1.5">
                                   <span className="font-medium text-gray-700 text-sm whitespace-nowrap">{valorOuTraco(itensDaSubetapa, subTotal)}</span>
-                                  <button type="button" onClick={(e) => handleOpenAddItem(e, group.name, phase.name, subPhaseName)} className="p-1.5 hover:bg-blue-200 rounded-[6px] text-blue-700" title="Adicionar item" aria-label="Adicionar item"><Plus className="w-4 h-4" /></button>
+                                  <button type="button" onClick={(e) => handleOpenAddItem(e, group.name, phase.name, subPhaseName)} className="p-1.5 pointer-coarse:p-2 hover:bg-blue-200 rounded-[6px] text-blue-700" title="Adicionar item" aria-label="Adicionar item"><Plus className="w-4 h-4" /></button>
                                   <InlineDisclosureMenu
                                     menuItems={[
                                       { icon: <ArrowUp className="w-[18px] h-[18px]" />, label: 'Mover para cima', onClick: () => handleMoveSubPhase(SEM_EVENTO, gIndex, pIndex, spIndex, 'UP'), disabled: spIndex === 0 },
@@ -3173,7 +3173,7 @@ const BudgetEditor: React.FC<BudgetEditorProps> = ({
                   {wbsModal.mode === 'CREATE' ? 'Nova ' : 'Editar '}
                   {wbsModal.type === 'PHASE' ? 'Etapa' : 'Subetapa'}
                 </h3>
-                <button onClick={() => setWbsModal({ ...wbsModal, isOpen: false })} className="text-gray-400 hover:text-gray-600 p-1 rounded-full hover:bg-gray-100"><X className="w-5 h-5" /></button>
+                <button onClick={() => setWbsModal({ ...wbsModal, isOpen: false })} className="text-gray-400 hover:text-gray-600 p-1 pointer-coarse:p-2 rounded-full hover:bg-gray-100"><X className="w-5 h-5" /></button>
               </div>
               <div className="space-y-4">
                 <div>
@@ -3258,7 +3258,7 @@ const BudgetEditor: React.FC<BudgetEditorProps> = ({
                     Apenas Favoritos
                   </button>
                   <div className="w-[1px] h-6 bg-gray-200 mx-1" />
-                  <button onClick={() => { setAddingTo(null); setIsCreatingItem(false); }} className="p-1 hover:bg-gray-200 rounded-full text-gray-500">
+                  <button onClick={() => { setAddingTo(null); setIsCreatingItem(false); }} className="p-1 pointer-coarse:p-2 hover:bg-gray-200 rounded-full text-gray-500">
                     <X className="w-5 h-5" />
                   </button>
                 </div>
@@ -3563,7 +3563,7 @@ const BudgetEditor: React.FC<BudgetEditorProps> = ({
                             />
                             <button
                               onClick={(e) => { e.stopPropagation(); onToggleFavorite(e, result.code); }}
-                              className="p-1 px-1.5 rounded-[6px] hover:bg-white shadow-sm transition-all z-10 border border-transparent hover:border-amber-200"
+                              className="p-1 pointer-coarse:p-2 px-1.5 rounded-[6px] hover:bg-white shadow-sm transition-all z-10 border border-transparent hover:border-amber-200"
                               title={favorites.includes(result.code) ? "Remover dos favoritos" : "Adicionar aos favoritos"}
                             >
                               <Star className={`w-3.5 h-3.5 ${favorites.includes(result.code) ? 'fill-amber-500 text-amber-500' : 'text-gray-300'}`} />
@@ -3847,7 +3847,7 @@ const BudgetEditor: React.FC<BudgetEditorProps> = ({
                   <div className="flex items-center gap-2">
                     <button
                       onClick={(e) => onToggleFavorite(e, selectedCPUItem.sinapiItem?.code || '')}
-                      className={`p-1.5 px-2 rounded-[6px] shadow-sm transition-all z-10 border flex items-center gap-1.5 font-medium text-sm ${favorites.includes(selectedCPUItem.sinapiItem?.code || '') ? 'bg-amber-50 text-amber-600 border-amber-200' : 'bg-white text-gray-400 border-gray-100 hover:border-amber-200'}`}
+                      className={`p-1.5 pointer-coarse:p-2 px-2 rounded-[6px] shadow-sm transition-all z-10 border flex items-center gap-1.5 font-medium text-sm ${favorites.includes(selectedCPUItem.sinapiItem?.code || '') ? 'bg-amber-50 text-amber-600 border-amber-200' : 'bg-white text-gray-400 border-gray-100 hover:border-amber-200'}`}
                       title={favorites.includes(selectedCPUItem.sinapiItem?.code || '') ? "Remover dos favoritos" : "Adicionar aos favoritos"}
                     >
                       <Star className={`w-3.5 h-3.5 ${favorites.includes(selectedCPUItem.sinapiItem?.code || '') ? 'fill-amber-500 text-amber-500' : ''}`} />

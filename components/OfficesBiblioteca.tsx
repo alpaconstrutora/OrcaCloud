@@ -220,7 +220,7 @@ export const OfficesBiblioteca: React.FC<OfficesBibliotecaProps> = ({ userId }) 
                   {r.isCustom && (
                     <button
                       onClick={() => handleDeleteReferencia(r.id)}
-                      className="p-1.5 bg-white/80 text-rose-500 rounded-lg hover:bg-white transition-colors"
+                      className="p-1.5 pointer-coarse:p-2 bg-white/80 text-rose-500 rounded-lg hover:bg-white transition-colors"
                     >
                       <Trash2 className="w-3.5 h-3.5" />
                     </button>

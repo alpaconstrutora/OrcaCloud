@@ -322,7 +322,7 @@ export default function PainelInsolacao({ hipoteses, onHipoteses, latitudeDoEstu
                       <input type="number" min={1} step={1} value={v.profundidadeM} onChange={(e) => mudar({ profundidadeM: Math.max(1, Number(e.target.value)) })} aria-label={`Profundidade do vizinho ${i + 1} (m)`} className={`${campo} w-20 text-right`} />
                     </td>
                     <td className="py-0.5 text-right">
-                      <button type="button" onClick={() => set({ vizinhos: hipoteses.vizinhos.filter((_, k) => k !== i) })} aria-label={`Remover o vizinho ${i + 1}`} className="rounded-md p-1 text-slate-400 hover:bg-red-50 hover:text-red-700">
+                      <button type="button" onClick={() => set({ vizinhos: hipoteses.vizinhos.filter((_, k) => k !== i) })} aria-label={`Remover o vizinho ${i + 1}`} className="rounded-md p-1 pointer-coarse:p-2 text-slate-400 hover:bg-red-50 hover:text-red-700">
                         <Trash2 className="h-4 w-4" />
                       </button>
                     </td>

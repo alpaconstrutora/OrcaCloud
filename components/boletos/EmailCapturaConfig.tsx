@@ -642,7 +642,7 @@ const EmailCapturaConfig: React.FC<Props> = ({ secao, onAbrirBoleto, onResumoMud
                                 width: 110,
                                 render: b => (b.status === 'pendente' || b.status === 'em_andamento') ? (
                                     <button onClick={() => setSheetBusca({ aberto: true, conta: contas.find(c => c.id === b.account_id) ?? null })}
-                                        className="whitespace-nowrap text-blue-600 hover:text-blue-800 text-sm font-medium p-1.5 hover:bg-blue-50 rounded-[6px] transition-all">
+                                        className="whitespace-nowrap text-blue-600 hover:text-blue-800 text-sm font-medium p-1.5 pointer-coarse:p-2 hover:bg-blue-50 rounded-[6px] transition-all">
                                         Acompanhar
                                     </button>
                                 ) : null,
@@ -739,14 +739,14 @@ const EmailCapturaConfig: React.FC<Props> = ({ secao, onAbrirBoleto, onResumoMud
                                     <div className="flex items-center justify-end gap-1.5">
                                         {m.boleto_id && onAbrirBoleto && (
                                             <button onClick={() => onAbrirBoleto(m.boleto_id!)}
-                                                className="whitespace-nowrap text-blue-600 hover:text-blue-800 text-sm font-medium p-1.5 hover:bg-blue-50 rounded-[6px] transition-all">
+                                                className="whitespace-nowrap text-blue-600 hover:text-blue-800 text-sm font-medium p-1.5 pointer-coarse:p-2 hover:bg-blue-50 rounded-[6px] transition-all">
                                                 Ver boleto
                                             </button>
                                         )}
                                         {monitoravel(m) && (m.resultado === 'ignorado' ? (
                                             // No ignorado é a ação que resolve: trazer o remetente para a lista.
                                             <button onClick={() => favoritarDaMensagem(m)}
-                                                className="whitespace-nowrap text-blue-600 hover:text-blue-800 text-sm font-medium p-1.5 hover:bg-blue-50 rounded-[6px] transition-all">
+                                                className="whitespace-nowrap text-blue-600 hover:text-blue-800 text-sm font-medium p-1.5 pointer-coarse:p-2 hover:bg-blue-50 rounded-[6px] transition-all">
                                                 Monitorar remetente
                                             </button>
                                         ) : (

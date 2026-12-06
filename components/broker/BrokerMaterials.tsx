@@ -331,7 +331,7 @@ const BrokerMaterials: React.FC<BrokerMaterialsProps> = ({ organizationId, porta
                                         </td>
                                         <td className="p-4">
                                             <div className="flex gap-1">
-                                                <button onClick={() => handleMaterialClick(mat)} className="p-1.5 hover:bg-emerald-50 rounded-lg transition-colors" title="Visualizar"><ExternalLink className="w-4 h-4 text-emerald-500" /></button>
+                                                <button onClick={() => handleMaterialClick(mat)} className="p-1.5 pointer-coarse:p-2 hover:bg-emerald-50 rounded-lg transition-colors" title="Visualizar"><ExternalLink className="w-4 h-4 text-emerald-500" /></button>
                                                 {podeGerir && <ActionIconButton kind="edit" onClick={() => { setEditingMaterial(mat); setIsMaterialModalOpen(true); }} />}
                                                 {podeGerir && <ActionIconButton kind="delete" onClick={() => handleDeleteMaterial(mat.id)} />}
                                             </div>

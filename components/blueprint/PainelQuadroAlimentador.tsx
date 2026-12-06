@@ -448,7 +448,7 @@ export default function PainelQuadroAlimentador({
                     <span className="flex justify-center" title="Geral: fica entre o disjuntor geral e o barramento e protege todos os circuitos do quadro">
                       <input type="checkbox" checked={d.geral} onChange={(e) => onDR([{ type: 'SetDRProps', drId: d.id, geral: e.target.checked }])} aria-label={`DR ${rotuloDoDR(d)} geral do quadro ${q.nome}`} className="h-4 w-4 rounded border-gray-300" />
                     </span>
-                    <button type="button" onClick={() => onDR([{ type: 'DeleteDR', drId: d.id }])} aria-label={`Remover DR ${rotuloDoDR(d)} do quadro ${q.nome}`} title="Remover este DR" className="rounded p-1 text-gray-400 hover:bg-gray-100 hover:text-red-700">
+                    <button type="button" onClick={() => onDR([{ type: 'DeleteDR', drId: d.id }])} aria-label={`Remover DR ${rotuloDoDR(d)} do quadro ${q.nome}`} title="Remover este DR" className="rounded p-1 pointer-coarse:p-2 text-gray-400 hover:bg-gray-100 hover:text-red-700">
                       <X className="h-4 w-4" />
                     </button>
                   </React.Fragment>

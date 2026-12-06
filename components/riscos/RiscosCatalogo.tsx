@@ -135,7 +135,7 @@ export const RiscosCatalogo: React.FC<Props> = ({ itens, categorias, carregando,
                         <div className="flex items-center justify-end" onClick={e => e.stopPropagation()}>
                             <span className="inline-flex" title={podeEditar ? `Criar um risco a partir de ${i.codigo}` : motivoSemEdicao}>
                                 <button type="button" onClick={() => onUsar(i)} disabled={!podeEditar}
-                                    className="text-blue-600 hover:text-blue-800 text-sm font-medium p-1.5 hover:bg-blue-50 rounded-[6px] transition-all disabled:text-gray-400 disabled:hover:bg-transparent disabled:cursor-not-allowed">
+                                    className="text-blue-600 hover:text-blue-800 text-sm font-medium p-1.5 pointer-coarse:p-2 hover:bg-blue-50 rounded-[6px] transition-all disabled:text-gray-400 disabled:hover:bg-transparent disabled:cursor-not-allowed">
                                     Usar
                                 </button>
                             </span>

@@ -315,7 +315,7 @@ export const RiscoOcorrencias: React.FC<Props> = ({
                                 <button type="button" onClick={() => abrir(o)} className="text-left text-sm text-gray-900 hover:text-blue-700 min-w-0">
                                     {o.titulo}
                                 </button>
-                                <button type="button" onClick={() => abrir(o)} className="shrink-0 text-blue-600 hover:text-blue-800 text-sm font-medium p-1.5 hover:bg-blue-50 rounded-[6px] transition-all">
+                                <button type="button" onClick={() => abrir(o)} className="shrink-0 text-blue-600 hover:text-blue-800 text-sm font-medium p-1.5 pointer-coarse:p-2 hover:bg-blue-50 rounded-[6px] transition-all">
                                     {podeEditar ? 'Editar' : 'Ver'}
                                 </button>
                             </div>

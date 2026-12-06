@@ -363,16 +363,16 @@ const ParametricEstimator: React.FC<ParametricEstimatorProps> = ({
 
   return (
     <div className="max-w-7xl mx-auto space-y-8 animate-in fade-in duration-300 pb-20">
-      {/* Header */}
-      <div className="flex flex-col md:flex-row md:items-center justify-between gap-6">
-        <div>
+      {/* Header — §20.0.1: o título nunca é espremido; os botões descem quando não cabem. */}
+      <div className="flex flex-wrap items-center gap-x-6 gap-y-3">
+        <div className="min-w-0 flex-[1_1_20rem]">
           <h1 className="text-3xl font-black text-gray-900 tracking-tight">Dashboard Paramétrico</h1>
           <p className="text-gray-500 flex items-center gap-2 mt-2 font-medium">
             <Info className="w-4 h-4" />
             Estudo preliminar de viabilidade (NBR 12.721)
           </p>
         </div>
-        <div className="flex gap-4">
+        <div className="flex flex-wrap gap-4 ml-auto">
           {/* §9.2: o motivo de estar desligado vai no title do invólucro (botão desligado não mostra o próprio). */}
           <span title={motivoSemSalvar ?? undefined} className="inline-flex">
             <button

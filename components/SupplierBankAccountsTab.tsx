@@ -314,7 +314,7 @@ const SupplierBankAccountsTab: React.FC<SupplierBankAccountsTabProps> = ({
                 <span className="text-xs font-black text-blue-700 uppercase tracking-widest">
                     {editingId ? '✏️ Editar Conta Bancária' : '➕ Nova Conta Bancária'}
                 </span>
-                <button onClick={cancelForm} className="p-1 hover:bg-blue-100 rounded-full transition-all">
+                <button onClick={cancelForm} className="p-1 pointer-coarse:p-2 hover:bg-blue-100 rounded-full transition-all">
                     <X className="w-3.5 h-3.5 text-blue-400" />
                 </button>
             </div>

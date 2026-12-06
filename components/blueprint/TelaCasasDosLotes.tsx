@@ -176,7 +176,7 @@ export default function TelaCasasDosLotes({ lotes, plantas, carregandoUnidades =
             render: (l) => {
               const p = plantaDe(l);
               return p ? (
-                <button type="button" onClick={() => onAbrir(p.studyId)} title={`Abrir ${p.nome}`} className="inline-flex items-center gap-1 rounded-lg p-1.5 text-sm font-medium text-blue-600 hover:bg-blue-50 hover:text-blue-800">
+                <button type="button" onClick={() => onAbrir(p.studyId)} title={`Abrir ${p.nome}`} className="inline-flex items-center gap-1 rounded-lg p-1.5 pointer-coarse:p-2 text-sm font-medium text-blue-600 hover:bg-blue-50 hover:text-blue-800">
                   <ExternalLink className="h-3.5 w-3.5" /> Abrir
                 </button>
               ) : null;

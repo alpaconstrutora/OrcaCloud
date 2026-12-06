@@ -141,7 +141,7 @@ export const TaskDetailModal: React.FC<TaskDetailModalProps> = ({
                             {item.sinapiItem.description}
                         </h2>
                     </div>
-                    <button onClick={onClose} className="shrink-0 p-1.5 hover:bg-white rounded-lg transition-colors text-gray-400 hover:text-gray-700">
+                    <button onClick={onClose} className="shrink-0 p-1.5 pointer-coarse:p-2 hover:bg-white rounded-lg transition-colors text-gray-400 hover:text-gray-700">
                         <X className="w-4 h-4" />
                     </button>
                 </div>

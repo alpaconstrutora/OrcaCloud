@@ -1712,7 +1712,7 @@ export function WarrantyClaimModal({
                 <div className="flex items-center justify-between px-6 py-4 border-b border-gray-100">
                     {/* §21 — título de modal em sentence case, sem uppercase. */}
                     <h2 className="text-lg font-black text-gray-900">Abrir chamado de garantia</h2>
-                    <button type="button" onClick={onClose} className="p-1.5 text-gray-400 hover:text-gray-700 transition-colors" aria-label="Fechar">✕</button>
+                    <button type="button" onClick={onClose} className="p-1.5 pointer-coarse:p-2 text-gray-400 hover:text-gray-700 transition-colors" aria-label="Fechar">✕</button>
                 </div>
                 <form onSubmit={handleSubmit} className="p-6 space-y-4">
                     <div className="grid grid-cols-2 gap-4">
@@ -1850,7 +1850,7 @@ export function WarrantyClaimModal({
                                             <button
                                                 type="button"
                                                 onClick={() => setFiles(prev => prev.filter((_, idx) => idx !== i))}
-                                                className="p-1 text-gray-400 hover:text-red-600 transition-colors flex-shrink-0"
+                                                className="p-1 pointer-coarse:p-2 text-gray-400 hover:text-red-600 transition-colors flex-shrink-0"
                                                 title="Remover arquivo"
                                             >
                                                 <X className="w-3.5 h-3.5" />

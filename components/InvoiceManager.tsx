@@ -430,7 +430,7 @@ const InvoiceManager: React.FC<InvoiceManagerProps> = ({ supplier, portalToken }
                                                     <div className="flex items-center justify-end gap-1.5">
                                                         <button
                                                             onClick={() => handleView(invoice.filePath)}
-                                                            className="p-1.5 text-blue-600 hover:bg-blue-50 rounded-lg transition-colors"
+                                                            className="p-1.5 pointer-coarse:p-2 text-blue-600 hover:bg-blue-50 rounded-lg transition-colors"
                                                             title="Visualizar"
                                                         >
                                                             <Eye className="w-4 h-4" />

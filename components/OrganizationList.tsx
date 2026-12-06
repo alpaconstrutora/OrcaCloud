@@ -5,7 +5,7 @@ import {
     Activity, UserPlus,
     TrendingUp, HandCoins, Filter, Truck, Send, MoveHorizontal, Library, Loader2
 } from 'lucide-react';
-import { ColumnConfig, useTableColumns, ColumnConfigButton, SortableHeader, usePersistedState, useResizableColumns } from './ui/TableUtils';
+import { ColumnConfig, useTableColumns, ColumnConfigButton, SortableHeader, usePersistedState, useResizableColumns, useTabelaTransborda } from './ui/TableUtils';
 import { FilterFieldConfig, useAdvancedFilters, AdvancedFilterPanel, applyFilterRules } from './ui/FilterUtils';
 import Button from './ui/Button';
 import { useAgrupamento } from '../hooks/useAgrupamento';
@@ -387,6 +387,9 @@ const OrganizationList: React.FC<OrganizationListProps> = ({
     // Tabela fallback "Todos os Usuários" (só aparece sem organização selecionada).
     const allUsersColumns = useTableColumns(ALL_USERS_FALLBACK_COLUMNS, 'organizationListAllUsersColumns');
     const allUsersCols = useResizableColumns(ALL_USERS_COL_WIDTHS, 'organizationListAllUsersColWidths');
+    // Coluna fixa (§6.13.1) na lista de organizações: a 1ª coluna presa só quando transborda.
+    const listaRef = React.useRef<HTMLTableElement>(null);
+    const listaTransborda = useTabelaTransborda(listaRef);
     const [allUsersSearch, setAllUsersSearch] = usePersistedState<string>('organizationListAllUsersSearch', '');
     // NUNCA w-full/100% com table-layout:fixed — ver ui_ux_guia_unificado.md §6.1.
     const allUsersTableTotalWidth = ['name', 'email', 'organization', 'role']
@@ -497,7 +500,7 @@ const OrganizationList: React.FC<OrganizationListProps> = ({
                                 {/* thead em sentence case (§6.2) — obrigatório porque a tela adotou a
                                     escala de radius compacta (§16), mesmo critério já usado nas outras
                                     telas do módulo Organização. */}
-                                <table className="w-full text-left border-collapse">
+                                <table ref={listaRef} data-fixas={1} className={`w-full text-left ${listaTransborda ? 'tabela-fixa' : 'border-collapse'}`}>
                                     <thead>
                                         <tr className="bg-white text-gray-700 font-semibold text-xs border-b border-gray-200">
                                             {tableColumns.orderedVisibleColumns.map(key => {
@@ -549,7 +552,7 @@ const OrganizationList: React.FC<OrganizationListProps> = ({
                                                             {isActive && <span className="text-xs font-medium text-emerald-600 mr-1">Ativa</span>}
                                                             <button
                                                                 onClick={() => { setManagingOrgId(org.id); onTabChange('settings'); }}
-                                                                className="text-blue-600 hover:text-blue-800 text-sm font-medium p-1.5 hover:bg-blue-50 rounded-[6px] transition-all"
+                                                                className="text-blue-600 hover:text-blue-800 text-sm font-medium p-1.5 pointer-coarse:p-2 hover:bg-blue-50 rounded-[6px] transition-all"
                                                             >
                                                                 Detalhes
                                                             </button>
@@ -762,7 +765,7 @@ const OrganizationList: React.FC<OrganizationListProps> = ({
                                                     <div className="flex items-center justify-end gap-3">
                                                         <button
                                                             onClick={() => handleResendInviteFromList(org.id, member.email, member.name, member.role)}
-                                                            className="flex items-center gap-1.5 text-indigo-600 hover:text-indigo-800 text-sm font-medium p-1.5 hover:bg-indigo-50 rounded-lg transition-all"
+                                                            className="flex items-center gap-1.5 text-indigo-600 hover:text-indigo-800 text-sm font-medium p-1.5 pointer-coarse:p-2 hover:bg-indigo-50 rounded-lg transition-all"
                                                         >
                                                             <Send className="w-3.5 h-3.5" />
                                                             Reenviar
@@ -774,7 +777,7 @@ const OrganizationList: React.FC<OrganizationListProps> = ({
                                                                 onTabChange('users');
                                                             }}
                                                             title={`Editar ${member.name} em ${org.name}`}
-                                                            className="flex items-center gap-1.5 text-blue-600 hover:text-blue-800 text-sm font-medium p-1.5 hover:bg-blue-50 rounded-lg transition-all"
+                                                            className="flex items-center gap-1.5 text-blue-600 hover:text-blue-800 text-sm font-medium p-1.5 pointer-coarse:p-2 hover:bg-blue-50 rounded-lg transition-all"
                                                         >
                                                             <Edit2 className="w-3.5 h-3.5" />
                                                             Editar

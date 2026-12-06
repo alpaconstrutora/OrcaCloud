@@ -119,7 +119,7 @@ export default function PainelRevisaoDePontas({
               setI((n) => (n - 1 + pontas.length) % pontas.length);
             }}
             aria-label="Ponta anterior"
-            className="rounded-md border border-amber-300 bg-white p-1 text-amber-800 hover:bg-amber-100"
+            className="rounded-md border border-amber-300 bg-white p-1 pointer-coarse:p-2 text-amber-800 hover:bg-amber-100"
           >
             <ChevronLeft className="h-3.5 w-3.5" />
           </button>
@@ -130,7 +130,7 @@ export default function PainelRevisaoDePontas({
               setI((n) => (n + 1) % pontas.length);
             }}
             aria-label="Próxima ponta"
-            className="rounded-md border border-amber-300 bg-white p-1 text-amber-800 hover:bg-amber-100"
+            className="rounded-md border border-amber-300 bg-white p-1 pointer-coarse:p-2 text-amber-800 hover:bg-amber-100"
           >
             <ChevronRight className="h-3.5 w-3.5" />
           </button>

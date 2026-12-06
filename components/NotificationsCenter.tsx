@@ -636,7 +636,7 @@ const NotificationsCenter: React.FC<NotificationsCenterProps> = ({ profile, onNa
                                                         {n.link && (
                                                             <button
                                                                 onClick={() => onNavigate?.(n.link!)}
-                                                                className="text-blue-600 hover:text-blue-800 text-sm font-medium p-1.5 hover:bg-blue-50 rounded-[6px] transition-all flex items-center gap-1"
+                                                                className="text-blue-600 hover:text-blue-800 text-sm font-medium p-1.5 pointer-coarse:p-2 hover:bg-blue-50 rounded-[6px] transition-all flex items-center gap-1"
                                                             >
                                                                 Abrir <ExternalLink className="w-3.5 h-3.5" />
                                                             </button>

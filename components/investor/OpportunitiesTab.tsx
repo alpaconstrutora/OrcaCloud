@@ -245,7 +245,7 @@ const OpportunitiesTab: React.FC<Props> = ({
     const acoes = (op: OportunidadeNaVitrine) => (
         <div className="flex items-center justify-end gap-1.5" onClick={e => e.stopPropagation()}>
             <button type="button" onClick={() => abrir(op)}
-                className="text-blue-600 hover:text-blue-800 text-sm font-medium p-1.5 hover:bg-blue-50 rounded-[6px] transition-all">
+                className="text-blue-600 hover:text-blue-800 text-sm font-medium p-1.5 pointer-coarse:p-2 hover:bg-blue-50 rounded-[6px] transition-all">
                 Ver
             </button>
             {isAdmin && (

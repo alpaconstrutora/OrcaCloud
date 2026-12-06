@@ -2812,7 +2812,7 @@ const RentalsModule: React.FC<RentalsModuleProps> = ({ organizationId }) => {
                                                 });
                                                                     setIsDealModalOpen(true);
                                                                 }}
-                                                                className="text-emerald-600 hover:text-emerald-800 text-sm font-medium p-1.5 hover:bg-emerald-50 rounded-lg transition-all"
+                                                                className="text-emerald-600 hover:text-emerald-800 text-sm font-medium p-1.5 pointer-coarse:p-2 hover:bg-emerald-50 rounded-lg transition-all"
                                                             >
                                                                 Negociação
                                                             </button>

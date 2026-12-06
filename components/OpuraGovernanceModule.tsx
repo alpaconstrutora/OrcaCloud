@@ -652,7 +652,7 @@ export default function OpuraGovernanceModule({
                                     setAuthorityLimits(authorityLimits.filter(l => l.id !== lim.id));
                                   }
                                 }}
-                                className="text-gray-500 hover:text-rose-500 p-1"
+                                className="text-gray-500 hover:text-rose-500 p-1 pointer-coarse:p-2"
                               >
                                 <Trash2 className="w-4 h-4" />
                               </button>
@@ -739,7 +739,7 @@ export default function OpuraGovernanceModule({
                                     setDelegations(delegations.filter(d => d.id !== del.id));
                                   }
                                 }}
-                                className="text-gray-500 hover:text-rose-500 p-1"
+                                className="text-gray-500 hover:text-rose-500 p-1 pointer-coarse:p-2"
                               >
                                 <Trash2 className="w-4 h-4" />
                               </button>

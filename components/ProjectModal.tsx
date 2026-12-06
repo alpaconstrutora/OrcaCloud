@@ -1180,7 +1180,7 @@ const ProjectModal: React.FC<ProjectModalProps> = ({ isOpen, onClose, onSubmit, 
                               setFormData({ ...formData, client: '', clientId: undefined });
                               setIsClientListOpen(true);
                             }}
-                            className="p-1 text-gray-400 hover:text-red-500 rounded-full hover:bg-red-50 transition-colors"
+                            className="p-1 pointer-coarse:p-2 text-gray-400 hover:text-red-500 rounded-full hover:bg-red-50 transition-colors"
                             title="Limpar seleção"
                           >
                             <X className="w-4 h-4" />
@@ -1192,7 +1192,7 @@ const ProjectModal: React.FC<ProjectModalProps> = ({ isOpen, onClose, onSubmit, 
                               e.preventDefault();
                               setIsClientListOpen(!isClientListOpen);
                             }}
-                            className="p-1 text-gray-400 hover:text-blue-600 rounded-full hover:bg-blue-50 transition-colors"
+                            className="p-1 pointer-coarse:p-2 text-gray-400 hover:text-blue-600 rounded-full hover:bg-blue-50 transition-colors"
                           >
                             <ChevronDown className={`w-4 h-4 transition-transform duration-200 ${isClientListOpen ? 'rotate-180' : ''}`} />
                           </button>
@@ -1280,7 +1280,7 @@ const ProjectModal: React.FC<ProjectModalProps> = ({ isOpen, onClose, onSubmit, 
                               setFormData({ ...formData, investor: '', investorId: undefined });
                               setIsInvestorListOpen(true);
                             }}
-                            className="p-1 text-gray-400 hover:text-red-500 rounded-full hover:bg-red-50 transition-colors"
+                            className="p-1 pointer-coarse:p-2 text-gray-400 hover:text-red-500 rounded-full hover:bg-red-50 transition-colors"
                             title="Limpar seleção"
                           >
                             <X className="w-4 h-4" />
@@ -1292,7 +1292,7 @@ const ProjectModal: React.FC<ProjectModalProps> = ({ isOpen, onClose, onSubmit, 
                               e.preventDefault();
                               setIsInvestorListOpen(!isInvestorListOpen);
                             }}
-                            className="p-1 text-gray-400 hover:text-purple-600 rounded-full hover:bg-purple-50 transition-colors"
+                            className="p-1 pointer-coarse:p-2 text-gray-400 hover:text-purple-600 rounded-full hover:bg-purple-50 transition-colors"
                           >
                             <ChevronDown className={`w-4 h-4 transition-transform duration-200 ${isInvestorListOpen ? 'rotate-180' : ''}`} />
                           </button>

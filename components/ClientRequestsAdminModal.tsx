@@ -322,7 +322,7 @@ const ClientRequestsAdminModal: React.FC<Props> = ({ client, organizationId, onC
                                         <div className="flex items-center gap-2 shrink-0">
                                             <span className={`text-sm font-normal ${soTexto(PRIORITY_COLORS[req.priority])}`}>{req.priority}</span>
                                             {editingReqId !== req.id && (
-                                                <button onClick={() => startEditReq(req)} className="p-1.5 text-gray-300 hover:text-blue-500 hover:bg-blue-50 rounded-lg transition-colors" title="Editar">
+                                                <button onClick={() => startEditReq(req)} className="p-1.5 pointer-coarse:p-2 text-gray-300 hover:text-blue-500 hover:bg-blue-50 rounded-lg transition-colors" title="Editar">
                                                     <ChevronDown className="w-4 h-4" />
                                                 </button>
                                             )}
@@ -428,7 +428,7 @@ const ClientRequestsAdminModal: React.FC<Props> = ({ client, organizationId, onC
                                         <div className="flex items-center gap-2 shrink-0">
                                             <span className={`text-sm font-normal ${soTexto(PRIORITY_COLORS[os.priority])}`}>{os.priority}</span>
                                             {editingOsId !== os.id && (
-                                                <button onClick={() => startEditOs(os)} className="p-1.5 text-gray-300 hover:text-indigo-500 hover:bg-indigo-50 rounded-lg transition-colors" title="Editar">
+                                                <button onClick={() => startEditOs(os)} className="p-1.5 pointer-coarse:p-2 text-gray-300 hover:text-indigo-500 hover:bg-indigo-50 rounded-lg transition-colors" title="Editar">
                                                     <ChevronDown className="w-4 h-4" />
                                                 </button>
                                             )}

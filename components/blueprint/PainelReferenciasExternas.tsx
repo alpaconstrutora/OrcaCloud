@@ -83,7 +83,7 @@ export default function PainelReferenciasExternas({ referencias, onMudar, carreg
                   aria-pressed={r.visivel}
                   title={r.visivel ? `Ocultar ${r.nome} no 3D` : `Mostrar ${r.nome} no 3D`}
                   aria-label={r.visivel ? `Ocultar ${r.nome} no 3D` : `Mostrar ${r.nome} no 3D`}
-                  className="rounded p-1 text-slate-500 transition-colors hover:bg-slate-100"
+                  className="rounded p-1 pointer-coarse:p-2 text-slate-500 transition-colors hover:bg-slate-100"
                 >
                   {r.visivel ? <Eye className="h-3.5 w-3.5" /> : <EyeOff className="h-3.5 w-3.5" />}
                 </button>
@@ -96,7 +96,7 @@ export default function PainelReferenciasExternas({ referencias, onMudar, carreg
                   onClick={() => onMudar(referencias.filter((x) => x.arquivoId !== r.arquivoId))}
                   title={`Tirar ${r.nome} das referências (o arquivo continua na biblioteca)`}
                   aria-label={`Tirar ${r.nome} das referências`}
-                  className="rounded p-1 text-slate-400 transition-colors hover:bg-red-50 hover:text-red-600"
+                  className="rounded p-1 pointer-coarse:p-2 text-slate-400 transition-colors hover:bg-red-50 hover:text-red-600"
                 >
                   <Trash2 className="h-3.5 w-3.5" />
                 </button>

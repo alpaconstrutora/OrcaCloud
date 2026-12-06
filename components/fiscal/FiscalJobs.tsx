@@ -476,7 +476,7 @@ export function FiscalJobs({ organizationId, onToast, chromeSlot }: Props) {
                         <div className="flex items-center justify-end gap-1.5">
                           <button
                             onClick={() => setSelectedJob(job)}
-                            className="text-blue-600 hover:text-blue-800 text-sm font-medium p-1.5 hover:bg-blue-50 rounded-lg transition-all"
+                            className="text-blue-600 hover:text-blue-800 text-sm font-medium p-1.5 pointer-coarse:p-2 hover:bg-blue-50 rounded-lg transition-all"
                           >
                             Ver detalhes
                           </button>

@@ -254,7 +254,7 @@ const MidiasDaCapa: React.FC<{ midias: MidiaDaCapa[]; nome: string; onFalha: (ur
                     {midias.map((x, k) => (
                         <button key={`ponto-${k}`} type="button" onClick={() => setAtual(k)}
                             aria-label={`Mostrar a mídia ${k + 1} de ${n}`} aria-current={k === i ? 'true' : undefined}
-                            className="p-1 -m-0.5 focus:outline-none focus-visible:ring-2 focus-visible:ring-white/70 rounded-full">
+                            className="p-1 pointer-coarse:p-2 -m-0.5 focus:outline-none focus-visible:ring-2 focus-visible:ring-white/70 rounded-full">
                             <span className="block h-1.5 rounded-full transition-[width,background-color] duration-200 motion-reduce:transition-none"
                                 style={{ width: k === i ? 16 : 6, background: k === i ? '#FFFFFF' : 'rgba(255,255,255,0.55)' }} />
                         </button>
@@ -500,7 +500,7 @@ const CarrosselDeImagens: React.FC<{ slides: SlideDoCarrossel[]; onAmpliar: (i: 
                     {slides.map((s, idx) => (
                         <button key={`ponto-${idx}`} type="button" onClick={() => irPara(idx)}
                             aria-label={`Ir para ${nomeDoSlide(s, idx)}`} aria-current={idx === primeira ? 'true' : undefined}
-                            className="p-1 -m-0.5 group/ponto">
+                            className="p-1 pointer-coarse:p-2 -m-0.5 group/ponto">
                             <span className="block h-1.5 rounded-full transition-[width,background-color] duration-200 motion-reduce:transition-none"
                                 style={{ width: idx === primeira ? 20 : 6, background: idx === primeira ? P.accent : P.chart.tertiary }} />
                         </button>

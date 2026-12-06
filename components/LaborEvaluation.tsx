@@ -336,7 +336,7 @@ const CycleForm: React.FC<CycleFormProps> = ({ orgId, cycle, onClose, onSaved })
                                             {[1,2,3,4,5].map(n => <option key={n} value={n}>{n}</option>)}
                                         </select>
                                     </div>
-                                    <button onClick={() => removeComp(c.id)} className="mt-1.5 p-1 hover:bg-red-100 rounded-lg transition-colors">
+                                    <button onClick={() => removeComp(c.id)} className="mt-1.5 p-1 pointer-coarse:p-2 hover:bg-red-100 rounded-lg transition-colors">
                                         <X className="w-3.5 h-3.5 text-red-400" />
                                     </button>
                                 </div>
@@ -798,7 +798,7 @@ const CycleDetail: React.FC<CycleDetailProps> = ({ cycle, orgId, employees, onBa
                     actions={{
                         width: 110,
                         render: r => r.status !== 'CONCLUIDA' && cycle.status === 'ATIVO' ? (
-                            <button onClick={() => setEvalForm(r)} className="text-blue-600 hover:text-blue-800 text-sm font-medium p-1.5 hover:bg-blue-50 rounded-lg transition-all">
+                            <button onClick={() => setEvalForm(r)} className="text-blue-600 hover:text-blue-800 text-sm font-medium p-1.5 pointer-coarse:p-2 hover:bg-blue-50 rounded-lg transition-all">
                                 Avaliar
                             </button>
                         ) : null,

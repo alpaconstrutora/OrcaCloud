@@ -504,13 +504,13 @@ export const ProcurementModule: React.FC<Props> = ({ activeOrganizationId, onCha
                 />
             )}
 
-            {/* Header */}
-            <div className="flex flex-col md:flex-row md:items-center gap-3 justify-between">
-                <div className="flex items-center gap-2">
+            {/* Header — §20.0.1: o título nunca é espremido; os controles descem quando não cabem. */}
+            <div className="flex flex-wrap items-center gap-x-6 gap-y-3">
+                <div className="flex items-center gap-2 min-w-0 flex-[1_1_20rem]">
                     <ShoppingCart className="w-6 h-6 text-indigo-600" />
                     <h1 className="text-xl font-bold text-gray-900">Plano de Aquisições</h1>
                 </div>
-                <div className="flex flex-wrap items-center gap-2">
+                <div className="flex flex-wrap items-center gap-2 ml-auto">
                     <select
                         className="border rounded px-2 py-1.5 text-sm bg-white border-gray-300 enabled:hover:border-gray-400"
                         value={selectedProjectId}
@@ -567,7 +567,7 @@ export const ProcurementModule: React.FC<Props> = ({ activeOrganizationId, onCha
                         </p>
                     </div>
                     <button
-                        className="ml-auto text-button text-red-700 underline whitespace-nowrap"
+                        className="ml-auto text-button text-red-700 underline whitespace-nowrap pointer-coarse:py-1.5 pointer-coarse:-my-1.5"
                         onClick={() => {
                             setStatusFilter('pending');
                             setTab('plano');
@@ -709,7 +709,9 @@ export const ProcurementModule: React.FC<Props> = ({ activeOrganizationId, onCha
                                 <div key={month} className="bg-white rounded-lg border overflow-hidden">
                                     <div className="flex items-center px-3 py-3 hover:bg-gray-50 gap-2">
                                         {/* select-all do mês */}
-                                        <button onClick={() => toggleAll(monthIds)} className="shrink-0">
+                                        {/* Caixa de 16 px: o botão cresce para 32 (p-2) sem mexer no desenho (-m-2). */}
+                                        <button onClick={() => toggleAll(monthIds)} className="shrink-0 p-2 -m-2"
+                                            aria-pressed={allMonthSelected} aria-label={`Selecionar os itens de ${monthLabel}`}>
                                             {allMonthSelected
                                                 ? <CheckSquare className="w-4 h-4 text-indigo-600" />
                                                 : <Square className="w-4 h-4 text-gray-400" />}
@@ -722,7 +724,9 @@ export const ProcurementModule: React.FC<Props> = ({ activeOrganizationId, onCha
                                                     return next;
                                                 });
                                             }}
-                                            className="flex-1 flex items-center justify-between gap-3"
+                                            // A linha inteira (py-3) recebe o toque, não só a faixa do texto.
+                                            className="flex-1 flex items-center justify-between gap-3 self-stretch -my-3 py-3"
+                                            aria-expanded={isOpen}
                                         >
                                             <div className="flex items-center gap-3">
                                                 <Calendar className="w-4 h-4 text-indigo-500" />
@@ -771,7 +775,9 @@ export const ProcurementModule: React.FC<Props> = ({ activeOrganizationId, onCha
                                                         >
                                                             <button
                                                                 onClick={e => { e.stopPropagation(); toggleAll(groupItems.map(i => i.id)); }}
-                                                                className="shrink-0"
+                                                                className="shrink-0 p-[9px] -m-[9px]"
+                                                                aria-pressed={groupItems.every(i => selected.has(i.id))}
+                                                                aria-label={`Selecionar o grupo ${representative.inputDescription}`}
                                                             >
                                                                 {groupItems.every(i => selected.has(i.id))
                                                                     ? <CheckSquare className="w-3.5 h-3.5 text-indigo-600" />
@@ -1011,7 +1017,7 @@ function ItemRow({
             ${isOverdue ? 'bg-red-50' : ''}
             ${item.isStale ? 'opacity-50' : ''}
         `}>
-            <button onClick={onToggle} className="shrink-0">
+            <button onClick={onToggle} className="shrink-0 p-2 -m-2" aria-pressed={isSelected} aria-label={`Selecionar ${item.inputDescription}`}>
                 {isSelected
                     ? <CheckSquare className="w-4 h-4 text-indigo-600" />
                     : <Square className="w-4 h-4 text-gray-300" />}

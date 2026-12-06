@@ -676,14 +676,14 @@ const SupplierDashboard: React.FC<SupplierDashboardProps> = ({
                                             <div className="flex items-center justify-end gap-3" onClick={(e) => e.stopPropagation()}>
                                                 <button
                                                     onClick={() => handleAnalyzeBid(neg.id, neg.item, neg.yourBid)}
-                                                    className="p-1.5 text-blue-600 hover:bg-blue-50 rounded-lg transition-colors"
+                                                    className="p-1.5 pointer-coarse:p-2 text-blue-600 hover:bg-blue-50 rounded-lg transition-colors"
                                                     title="IA Review"
                                                 >
                                                     <Sparkles className="w-4 h-4" />
                                                 </button>
                                                 <button
                                                     onClick={() => setActiveNegotiationId(neg.id)}
-                                                    className="p-1.5 text-blue-600 hover:bg-blue-50 rounded-lg transition-colors"
+                                                    className="p-1.5 pointer-coarse:p-2 text-blue-600 hover:bg-blue-50 rounded-lg transition-colors"
                                                     title="Negociar"
                                                 >
                                                     <Gavel className="w-4 h-4" />
@@ -1061,14 +1061,14 @@ const SupplierDashboard: React.FC<SupplierDashboardProps> = ({
                                                     <div className="flex items-center justify-end gap-3" onClick={(e) => e.stopPropagation()}>
                                                         <button
                                                             onClick={() => handleViewOrder(order.id, 'details')}
-                                                            className="p-1.5 text-blue-600 hover:bg-blue-50 rounded-lg transition-colors"
+                                                            className="p-1.5 pointer-coarse:p-2 text-blue-600 hover:bg-blue-50 rounded-lg transition-colors"
                                                             title="Ver detalhes"
                                                         >
                                                             <Eye className="w-4 h-4" />
                                                         </button>
                                                         <button
                                                             onClick={() => handleViewOrder(order.id, 'logistics')}
-                                                            className="p-1.5 text-blue-600 hover:bg-blue-50 rounded-lg transition-colors"
+                                                            className="p-1.5 pointer-coarse:p-2 text-blue-600 hover:bg-blue-50 rounded-lg transition-colors"
                                                             title="Logística"
                                                         >
                                                             <Truck className="w-4 h-4" />

@@ -466,7 +466,7 @@ const SupplyChainQuotationList: React.FC<SupplyChainQuotationListProps> = ({ onC
                                                 <div className="flex items-center justify-end gap-1" onClick={(e) => e.stopPropagation()}>
                                                     <button
                                                         onClick={(e) => { e.stopPropagation(); onViewDetails(req.id); }}
-                                                        className="text-blue-600 hover:text-blue-800 text-sm font-medium p-1.5 hover:bg-blue-50 rounded-lg transition-all"
+                                                        className="text-blue-600 hover:text-blue-800 text-sm font-medium p-1.5 pointer-coarse:p-2 hover:bg-blue-50 rounded-lg transition-all"
                                                     >
                                                         Ver Detalhes
                                                     </button>

@@ -281,8 +281,8 @@ const EmpreendimentoTypesSettings: React.FC = () => {
                         <select value={editEstrutura} onChange={e => setEditEstrutura(e.target.value as EstruturaDoTipo)} className={selectCls} title={DICA_DA_ESTRUTURA} aria-label="Unidades">
                             {ESTRUTURAS_DO_TIPO.map(o => <option key={o.value} value={o.value}>{o.label}</option>)}
                         </select>
-                        <button onClick={handleAdd} className="p-1.5 text-green-600 hover:bg-green-100 rounded-[6px] transition-colors"><Check className="w-5 h-5" /></button>
-                        <button onClick={cancelEdit} className="p-1.5 text-gray-400 hover:bg-gray-200 rounded-[6px] transition-colors"><X className="w-5 h-5" /></button>
+                        <button onClick={handleAdd} className="p-1.5 pointer-coarse:p-2 text-green-600 hover:bg-green-100 rounded-[6px] transition-colors"><Check className="w-5 h-5" /></button>
+                        <button onClick={cancelEdit} className="p-1.5 pointer-coarse:p-2 text-gray-400 hover:bg-gray-200 rounded-[6px] transition-colors"><X className="w-5 h-5" /></button>
                     </div>
                 )}
 
@@ -367,8 +367,8 @@ const EmpreendimentoTypesSettings: React.FC = () => {
                                                 <div className="flex items-center justify-end gap-1.5" onClick={(e) => e.stopPropagation()}>
                                                     {editingId === type.id ? (
                                                         <>
-                                                            <button onClick={() => handleUpdate(type.id)} className="p-1.5 text-green-600 hover:bg-green-100 rounded-[6px] transition-colors"><Check className="w-4 h-4" /></button>
-                                                            <button onClick={cancelEdit} className="p-1.5 text-gray-400 hover:bg-gray-200 rounded-[6px] transition-colors"><X className="w-4 h-4" /></button>
+                                                            <button onClick={() => handleUpdate(type.id)} className="p-1.5 pointer-coarse:p-2 text-green-600 hover:bg-green-100 rounded-[6px] transition-colors"><Check className="w-4 h-4" /></button>
+                                                            <button onClick={cancelEdit} className="p-1.5 pointer-coarse:p-2 text-gray-400 hover:bg-gray-200 rounded-[6px] transition-colors"><X className="w-4 h-4" /></button>
                                                         </>
                                                     ) : type.is_system ? (
                                                         <ActionIconButton kind="duplicate" onClick={() => handleDuplicate(type)} />

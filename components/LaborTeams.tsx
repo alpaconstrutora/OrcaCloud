@@ -107,7 +107,7 @@ const LaborTeams: React.FC<LaborTeamsProps> = ({ teams, employees, projects, org
                         <h3 className="text-sm font-black text-indigo-900">
                             {editingTeam ? 'Editar Equipe' : 'Nova Equipe'}
                         </h3>
-                        <button onClick={() => setShowForm(false)} className="p-1.5 bg-white/60 hover:bg-white rounded-lg transition-colors">
+                        <button onClick={() => setShowForm(false)} className="p-1.5 pointer-coarse:p-2 bg-white/60 hover:bg-white rounded-lg transition-colors">
                             <X className="w-4 h-4 text-indigo-600" />
                         </button>
                     </div>
@@ -218,7 +218,7 @@ const LaborTeams: React.FC<LaborTeamsProps> = ({ teams, employees, projects, org
                                                             <p className="text-[9px] text-slate-500">{m.role}</p>
                                                         </div>
                                                     </div>
-                                                    <button onClick={() => handleRemoveMember(team.id, m.id)} className="p-1 text-slate-300 hover:text-red-500 transition-colors">
+                                                    <button onClick={() => handleRemoveMember(team.id, m.id)} className="p-1 pointer-coarse:p-2 text-slate-300 hover:text-red-500 transition-colors">
                                                         <X className="w-3 h-3" />
                                                     </button>
                                                 </div>
@@ -242,7 +242,7 @@ const LaborTeams: React.FC<LaborTeamsProps> = ({ teams, employees, projects, org
                                                         }}
                                                         className="px-3 py-1.5 bg-indigo-600 text-white text-button font-bold rounded-lg hover:bg-indigo-700 transition-colors"
                                                     >Adicionar</button>
-                                                    <button onClick={() => setAddingMemberTo(null)} className="p-1.5 text-slate-400 hover:bg-slate-100 rounded-lg"><X className="w-3.5 h-3.5" /></button>
+                                                    <button onClick={() => setAddingMemberTo(null)} className="p-1.5 pointer-coarse:p-2 text-slate-400 hover:bg-slate-100 rounded-lg"><X className="w-3.5 h-3.5" /></button>
                                                 </div>
                                             ) : (
                                                 availableToAdd.length > 0 && (

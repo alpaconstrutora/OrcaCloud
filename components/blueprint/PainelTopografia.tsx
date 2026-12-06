@@ -653,7 +653,7 @@ function PontosCotados({
           onClick={t.adicionarPonto}
           aria-label="Adicionar ponto cotado"
           title="Adicionar ponto cotado"
-          className="inline-flex items-center rounded-md border border-slate-300 bg-white p-1 text-slate-700 transition-colors hover:bg-slate-50"
+          className="inline-flex items-center rounded-md border border-slate-300 bg-white p-1 pointer-coarse:p-2 text-slate-700 transition-colors hover:bg-slate-50"
         >
           <Plus className="h-3.5 w-3.5" />
         </button>

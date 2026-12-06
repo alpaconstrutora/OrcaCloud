@@ -71,7 +71,7 @@ const BankEntryForm: React.FC<EntryFormProps> = ({ orgId, employees, onClose, on
             <div className="bg-white rounded-2xl shadow-xl w-full max-w-sm flex flex-col overflow-hidden">
                 <div className="px-6 py-4 border-b flex items-center justify-between bg-gradient-to-r from-indigo-600 to-indigo-700">
                     <h2 className="text-base font-black text-white">Lançamento no Banco de Horas</h2>
-                    <button onClick={onClose} className="p-1.5 bg-white/10 hover:bg-white/20 rounded-lg text-white"><X className="w-4 h-4" /></button>
+                    <button onClick={onClose} className="p-1.5 pointer-coarse:p-2 bg-white/10 hover:bg-white/20 rounded-lg text-white"><X className="w-4 h-4" /></button>
                 </div>
                 <div className="p-6 space-y-4">
                     <InputGroup label="Colaborador *">
@@ -148,7 +148,7 @@ const QrCodeForm: React.FC<QrFormProps> = ({ orgId, projects, onClose, onSaved }
             <div className="bg-white rounded-2xl shadow-xl w-full max-w-sm flex flex-col overflow-hidden">
                 <div className="px-6 py-4 border-b flex items-center justify-between bg-gradient-to-r from-emerald-600 to-emerald-700">
                     <h2 className="text-base font-black text-white">Novo QR Code de Obra</h2>
-                    <button onClick={onClose} className="p-1.5 bg-white/10 hover:bg-white/20 rounded-lg text-white"><X className="w-4 h-4" /></button>
+                    <button onClick={onClose} className="p-1.5 pointer-coarse:p-2 bg-white/10 hover:bg-white/20 rounded-lg text-white"><X className="w-4 h-4" /></button>
                 </div>
                 <div className="p-6 space-y-4">
                     <InputGroup label="Obra">

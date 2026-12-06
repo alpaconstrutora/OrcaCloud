@@ -300,7 +300,7 @@ function Regras({
             r.semente || !onRemoverRegra ? (
               <span className="text-[11px] text-slate-400">{r.semente ? 'semente' : ''}</span>
             ) : (
-              <button type="button" onClick={() => void onRemoverRegra(r.id)} aria-label={`Remover a regra ${r.nome}`} className="rounded-md p-1 text-slate-400 hover:bg-red-50 hover:text-red-700">
+              <button type="button" onClick={() => void onRemoverRegra(r.id)} aria-label={`Remover a regra ${r.nome}`} className="rounded-md p-1 pointer-coarse:p-2 text-slate-400 hover:bg-red-50 hover:text-red-700">
                 <Trash2 className="h-4 w-4" />
               </button>
             ),

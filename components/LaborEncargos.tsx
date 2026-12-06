@@ -396,10 +396,10 @@ const LaborEncargos: React.FC<LaborEncargosProps> = ({ orgId, organizations, onR
                                                 className="w-20 text-right text-sm font-normal text-gray-900 border border-blue-400 rounded-[6px] px-2 py-1 outline-none focus:ring-2 focus:ring-blue-500/20 bg-white"
                                             />
                                             <span className="text-sm font-normal text-gray-500">%</span>
-                                            <button onClick={() => handleConfirmEdit(tax.code)} className="p-1 text-emerald-600 hover:bg-emerald-50 rounded-[6px]" title="Confirmar">
+                                            <button onClick={() => handleConfirmEdit(tax.code)} className="p-1 pointer-coarse:p-2 text-emerald-600 hover:bg-emerald-50 rounded-[6px]" title="Confirmar">
                                                 <Check className="w-4 h-4" />
                                             </button>
-                                            <button onClick={() => setEditing(null)} className="p-1 text-gray-400 hover:bg-gray-100 rounded-[6px]" title="Cancelar">
+                                            <button onClick={() => setEditing(null)} className="p-1 pointer-coarse:p-2 text-gray-400 hover:bg-gray-100 rounded-[6px]" title="Cancelar">
                                                 <X className="w-4 h-4" />
                                             </button>
                                         </div>
@@ -485,10 +485,10 @@ const LaborEncargos: React.FC<LaborEncargosProps> = ({ orgId, organizations, onR
                                                 className="w-24 text-right text-sm font-normal text-gray-900 border border-blue-400 rounded-[6px] px-2 py-1 outline-none focus:ring-2 focus:ring-blue-500/20 bg-white"
                                             />
                                             {enc.code !== 'FAP' && <span className="text-sm font-normal text-gray-500">%</span>}
-                                            <button onClick={() => handleConfirmEdit(enc.code)} className="p-1 text-emerald-600 hover:bg-emerald-50 rounded-[6px]" title="Confirmar">
+                                            <button onClick={() => handleConfirmEdit(enc.code)} className="p-1 pointer-coarse:p-2 text-emerald-600 hover:bg-emerald-50 rounded-[6px]" title="Confirmar">
                                                 <Check className="w-4 h-4" />
                                             </button>
-                                            <button onClick={() => setEditing(null)} className="p-1 text-gray-400 hover:bg-gray-100 rounded-[6px]" title="Cancelar">
+                                            <button onClick={() => setEditing(null)} className="p-1 pointer-coarse:p-2 text-gray-400 hover:bg-gray-100 rounded-[6px]" title="Cancelar">
                                                 <X className="w-4 h-4" />
                                             </button>
                                         </div>

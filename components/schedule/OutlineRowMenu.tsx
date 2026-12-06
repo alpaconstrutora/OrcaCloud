@@ -48,7 +48,7 @@ export const OutlineRowMenu: React.FC<{ node: HierarchyNode; actions: OutlineAct
         <div ref={ref} className="relative inline-block" onClick={e => e.stopPropagation()}>
             <button
                 onClick={() => setOpen(o => !o)}
-                className="p-1 rounded hover:bg-gray-200 text-gray-400 hover:text-gray-700 transition-colors"
+                className="p-1 pointer-coarse:p-2 rounded hover:bg-gray-200 text-gray-400 hover:text-gray-700 transition-colors"
                 title="Ações"
             >
                 <MoreVertical className="w-3.5 h-3.5" />

@@ -275,7 +275,7 @@ const ListaCondominios: React.FC<{
                                                 <div className="flex items-center justify-end gap-1.5" onClick={e => e.stopPropagation()}>
                                                     <button
                                                         onClick={() => onAbrir(c)}
-                                                        className="text-blue-600 hover:text-blue-800 text-sm font-medium p-1.5 hover:bg-blue-50 rounded-lg transition-all whitespace-nowrap"
+                                                        className="text-blue-600 hover:text-blue-800 text-sm font-medium p-1.5 pointer-coarse:p-2 hover:bg-blue-50 rounded-lg transition-all whitespace-nowrap"
                                                     >
                                                         Ver acessos
                                                     </button>
@@ -581,7 +581,7 @@ const AcessosDoCondominio: React.FC<{
                                                                existe para mostrar o que o morador vê. */
                                                             <button
                                                                 onClick={() => setPrevia(l)}
-                                                                className="text-blue-600 hover:text-blue-800 text-sm font-medium p-1.5 hover:bg-blue-50 rounded-lg transition-all whitespace-nowrap"
+                                                                className="text-blue-600 hover:text-blue-800 text-sm font-medium p-1.5 pointer-coarse:p-2 hover:bg-blue-50 rounded-lg transition-all whitespace-nowrap"
                                                             >
                                                                 Ver como o morador
                                                             </button>
@@ -593,7 +593,7 @@ const AcessosDoCondominio: React.FC<{
                                                                a pior das duas coisas — nem informa nem leva. */
                                                             <button
                                                                 onClick={() => irParaOcupacoes()}
-                                                                className="text-blue-600 hover:text-blue-800 text-sm font-medium p-1.5 hover:bg-blue-50 rounded-lg transition-all whitespace-nowrap"
+                                                                className="text-blue-600 hover:text-blue-800 text-sm font-medium p-1.5 pointer-coarse:p-2 hover:bg-blue-50 rounded-lg transition-all whitespace-nowrap"
                                                             >
                                                                 {/* O rótulo diz o que FALTA, não um genérico
                                                                     "gerar link": ligar a aba de quem já entra no

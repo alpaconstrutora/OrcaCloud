@@ -238,7 +238,7 @@ const DiaryForm: React.FC<DiaryFormProps> = ({ orgId, employees, teams, projects
                                                         className="w-14 px-2 py-1 bg-white border border-gray-300 rounded-lg text-form-input font-bold text-center outline-none focus:ring-1 focus:ring-indigo-100 enabled:hover:border-gray-400" />
                                                 </div>
                                             </div>
-                                            <button onClick={() => removeWorker(idx)} className="p-1 hover:bg-red-50 rounded text-slate-300 hover:text-rose-500 transition-colors">
+                                            <button onClick={() => removeWorker(idx)} className="p-1 pointer-coarse:p-2 hover:bg-red-50 rounded text-slate-300 hover:text-rose-500 transition-colors">
                                                 <X className="w-3.5 h-3.5" />
                                             </button>
                                         </div>

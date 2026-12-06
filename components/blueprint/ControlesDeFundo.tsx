@@ -240,7 +240,7 @@ export default function ControlesDeFundo({
             disabled={ocupado}
             aria-label="Remover esta prancha"
             title="Remove esta prancha. As medições traçadas nela continuam, sem o documento por baixo."
-            className="rounded-md p-1 text-slate-400 hover:bg-red-50 hover:text-red-600"
+            className="rounded-md p-1 pointer-coarse:p-2 text-slate-400 hover:bg-red-50 hover:text-red-600"
           >
             <Trash2 className="h-3.5 w-3.5" />
           </button>

@@ -97,7 +97,7 @@ const LinkRow: React.FC<{
       {onOpen && !link.missing && (
         <button
           onClick={onOpen}
-          className="text-blue-600 hover:text-blue-800 text-sm font-medium p-1.5 hover:bg-blue-50 rounded-lg transition-all"
+          className="text-blue-600 hover:text-blue-800 text-sm font-medium p-1.5 pointer-coarse:p-2 hover:bg-blue-50 rounded-lg transition-all"
         >
           Abrir
         </button>
@@ -535,7 +535,7 @@ export const VinculacoesTab: React.FC<Props> = ({
         <p className="text-sm font-normal text-red-700 flex-1">{error || 'Vínculos indisponíveis.'}</p>
         <button
           onClick={load}
-          className="text-red-700 hover:text-red-900 text-sm font-medium p-1.5 hover:bg-red-100 rounded-lg transition-all"
+          className="text-red-700 hover:text-red-900 text-sm font-medium p-1.5 pointer-coarse:p-2 hover:bg-red-100 rounded-lg transition-all"
         >
           Tentar de novo
         </button>
@@ -602,13 +602,13 @@ export const VinculacoesTab: React.FC<Props> = ({
               <p className="text-sm font-normal text-gray-700 flex-1 truncate">Torre {t.name}</p>
               <button
                 onClick={() => setCreatingObra({ kind: 'TORRE', towerId: t.id, towerName: t.name })}
-                className="text-gray-500 hover:text-gray-700 text-sm font-medium p-1.5 hover:bg-gray-100 rounded-lg transition-all"
+                className="text-gray-500 hover:text-gray-700 text-sm font-medium p-1.5 pointer-coarse:p-2 hover:bg-gray-100 rounded-lg transition-all"
               >
                 Criar obra
               </button>
               <button
                 onClick={() => openLinkSheet(t.id, t.name)}
-                className="text-blue-600 hover:text-blue-800 text-sm font-medium p-1.5 hover:bg-blue-50 rounded-lg transition-all"
+                className="text-blue-600 hover:text-blue-800 text-sm font-medium p-1.5 pointer-coarse:p-2 hover:bg-blue-50 rounded-lg transition-all"
               >
                 Vincular obra
               </button>
@@ -850,7 +850,7 @@ export const VinculacoesTab: React.FC<Props> = ({
               <p className="text-sm font-normal text-red-700 flex-1">{linkableError}</p>
               <button
                 onClick={() => void loadLinkableObras()}
-                className="text-red-700 hover:text-red-900 text-sm font-medium p-1.5 hover:bg-red-100 rounded-lg transition-all"
+                className="text-red-700 hover:text-red-900 text-sm font-medium p-1.5 pointer-coarse:p-2 hover:bg-red-100 rounded-lg transition-all"
               >
                 Tentar de novo
               </button>
@@ -949,7 +949,7 @@ export const VinculacoesTab: React.FC<Props> = ({
               <p className="text-sm font-normal text-red-700 flex-1">{ccError}</p>
               <button
                 onClick={() => void loadCostCenterOptions()}
-                className="text-red-700 hover:text-red-900 text-sm font-medium p-1.5 hover:bg-red-100 rounded-lg transition-all"
+                className="text-red-700 hover:text-red-900 text-sm font-medium p-1.5 pointer-coarse:p-2 hover:bg-red-100 rounded-lg transition-all"
               >
                 Tentar de novo
               </button>
@@ -1009,7 +1009,7 @@ export const VinculacoesTab: React.FC<Props> = ({
               <div className="flex items-center justify-between pt-2">
                 <button
                   onClick={() => setCcMode('list')}
-                  className="text-blue-600 hover:text-blue-800 text-sm font-medium p-1.5 hover:bg-blue-50 rounded-lg transition-all"
+                  className="text-blue-600 hover:text-blue-800 text-sm font-medium p-1.5 pointer-coarse:p-2 hover:bg-blue-50 rounded-lg transition-all"
                 >
                   Vincular um existente
                 </button>

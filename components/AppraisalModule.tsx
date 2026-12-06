@@ -237,8 +237,8 @@ const AppraisalModule: React.FC<Props> = ({ organizationId, userEmail }) => {
                                             <td className="p-4 text-gray-700 font-medium">{fmtBRL(homogenizedUnitPrice(c))}</td>
                                             <td className="p-4">
                                                 <div className="flex items-center gap-1 justify-end">
-                                                    <button onClick={() => setEditingComparable(c)} className="p-1.5 hover:bg-gray-100 rounded-lg"><Pencil className="w-3.5 h-3.5 text-gray-500" /></button>
-                                                    <button onClick={() => handleDeleteComparable(c)} className="p-1.5 hover:bg-red-50 rounded-lg"><Trash2 className="w-3.5 h-3.5 text-red-500" /></button>
+                                                    <button onClick={() => setEditingComparable(c)} className="p-1.5 pointer-coarse:p-2 hover:bg-gray-100 rounded-lg"><Pencil className="w-3.5 h-3.5 text-gray-500" /></button>
+                                                    <button onClick={() => handleDeleteComparable(c)} className="p-1.5 pointer-coarse:p-2 hover:bg-red-50 rounded-lg"><Trash2 className="w-3.5 h-3.5 text-red-500" /></button>
                                                 </div>
                                             </td>
                                         </tr>
@@ -518,7 +518,7 @@ const AppraisalModule: React.FC<Props> = ({ organizationId, userEmail }) => {
                                     <td className="p-4 text-gray-500">{new Date(r.data_base + 'T00:00:00').toLocaleDateString('pt-BR')}</td>
                                     <td className="p-4">
                                         <div className="flex items-center gap-1 justify-end" onClick={e => e.stopPropagation()}>
-                                            <button onClick={() => handleDeleteReport(r)} className="p-1.5 hover:bg-red-50 rounded-lg"><Trash2 className="w-3.5 h-3.5 text-red-500" /></button>
+                                            <button onClick={() => handleDeleteReport(r)} className="p-1.5 pointer-coarse:p-2 hover:bg-red-50 rounded-lg"><Trash2 className="w-3.5 h-3.5 text-red-500" /></button>
                                         </div>
                                     </td>
                                 </tr>

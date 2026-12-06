@@ -446,7 +446,7 @@ export default function DebtDetail({ contract, onBack, onEdit, onChanged }: Prop
                         <button
                             onClick={exportarExtrato}
                             disabled={parcelas.length === 0}
-                            className="text-blue-600 hover:text-blue-800 text-sm font-medium p-1.5 hover:bg-blue-50 rounded-lg transition-all disabled:opacity-40"
+                            className="text-blue-600 hover:text-blue-800 text-sm font-medium p-1.5 pointer-coarse:p-2 hover:bg-blue-50 rounded-lg transition-all disabled:opacity-40"
                         >
                             Exportar extrato
                         </button>

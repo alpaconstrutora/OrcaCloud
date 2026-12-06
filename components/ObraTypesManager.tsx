@@ -192,7 +192,7 @@ const TypeRow: React.FC<{
         {isOverride && (
           <button
             onClick={() => onRestore(type)}
-            className="p-1.5 text-slate-400 hover:text-amber-600 hover:bg-amber-50 rounded-lg transition-colors"
+            className="p-1.5 pointer-coarse:p-2 text-slate-400 hover:text-amber-600 hover:bg-amber-50 rounded-lg transition-colors"
             title="Restaurar padrão do sistema"
           >
             <RotateCcw className="w-4 h-4" />

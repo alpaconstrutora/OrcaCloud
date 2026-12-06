@@ -232,7 +232,7 @@ export const RiscoVinculos: React.FC<Props> = ({
                                     // O `disabled` engole o `title`: o motivo vai no <span> em volta.
                                     <span className="inline-flex" title={gravando && gravando !== o.id ? 'Aguarde: gravando o vínculo anterior.' : undefined}>
                                         <button type="button" disabled={!!gravando} onClick={e => { e.stopPropagation(); void vincular(o); }}
-                                            className="text-blue-600 hover:text-blue-800 text-sm font-medium p-1.5 hover:bg-blue-50 rounded-[6px] transition-all disabled:opacity-50">
+                                            className="text-blue-600 hover:text-blue-800 text-sm font-medium p-1.5 pointer-coarse:p-2 hover:bg-blue-50 rounded-[6px] transition-all disabled:opacity-50">
                                             {gravando === o.id ? 'Vinculando…' : 'Vincular'}
                                         </button>
                                     </span>

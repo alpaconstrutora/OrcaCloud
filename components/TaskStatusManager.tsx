@@ -209,7 +209,7 @@ const TaskStatusManager: React.FC<Props> = ({ orgId, onClose, onChanged }) => {
             <h2 className="text-lg font-black text-slate-900">Gerenciar Status</h2>
             <p className="text-xs text-slate-400 font-medium mt-0.5">Crie e organize os status das suas tarefas</p>
           </div>
-          <button onClick={onClose} className="p-1.5 rounded-lg hover:bg-slate-100 text-slate-400">
+          <button onClick={onClose} className="p-1.5 pointer-coarse:p-2 rounded-lg hover:bg-slate-100 text-slate-400">
             <X className="w-5 h-5" />
           </button>
         </div>
@@ -255,7 +255,7 @@ const TaskStatusManager: React.FC<Props> = ({ orgId, onClose, onChanged }) => {
                       <div className="flex items-center gap-0.5 opacity-0 group-hover:opacity-100 sem-mouse:opacity-100 transition-opacity">
                         <button
                           onClick={() => setEditing({ id: s.id, name: s.name, color: s.color, is_default: s.is_default, is_done: s.is_done, position: s.position })}
-                          className="p-1.5 rounded-lg text-slate-400 hover:text-blue-600 hover:bg-blue-50 text-button font-black"
+                          className="p-1.5 pointer-coarse:p-2 rounded-lg text-slate-400 hover:text-blue-600 hover:bg-blue-50 text-button font-black"
                         >
                           Editar
                         </button>

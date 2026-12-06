@@ -564,7 +564,7 @@ export default function CreditRoomDetail({ room, onBack, onEdit, onChanged }: Pr
                                                 <td className="px-6 py-2.5 text-right">
                                                     <div className="flex items-center justify-end gap-1.5" onClick={e => e.stopPropagation()}>
                                                         {v.id !== room.activeVersionId && (
-                                                            <button onClick={() => void tornarAtiva(v)} className="text-blue-600 hover:text-blue-800 text-sm font-medium p-1.5 hover:bg-blue-50 rounded-lg transition-all">
+                                                            <button onClick={() => void tornarAtiva(v)} className="text-blue-600 hover:text-blue-800 text-sm font-medium p-1.5 pointer-coarse:p-2 hover:bg-blue-50 rounded-lg transition-all">
                                                                 Tornar ativa
                                                             </button>
                                                         )}
@@ -729,9 +729,9 @@ export default function CreditRoomDetail({ room, onBack, onEdit, onChanged }: Pr
                                                     <td className="px-6 py-2.5 text-right">
                                                         <div className="flex items-center justify-end gap-1.5">
                                                             {m.revokedAt ? (
-                                                                <button onClick={() => void reativar(m)} className="text-blue-600 hover:text-blue-800 text-sm font-medium p-1.5 hover:bg-blue-50 rounded-lg transition-all">Reativar</button>
+                                                                <button onClick={() => void reativar(m)} className="text-blue-600 hover:text-blue-800 text-sm font-medium p-1.5 pointer-coarse:p-2 hover:bg-blue-50 rounded-lg transition-all">Reativar</button>
                                                             ) : (
-                                                                <button onClick={() => void revogar(m)} className="text-red-600 hover:text-red-800 text-sm font-medium p-1.5 hover:bg-red-50 rounded-lg transition-all">Revogar</button>
+                                                                <button onClick={() => void revogar(m)} className="text-red-600 hover:text-red-800 text-sm font-medium p-1.5 pointer-coarse:p-2 hover:bg-red-50 rounded-lg transition-all">Revogar</button>
                                                             )}
                                                         </div>
                                                     </td>

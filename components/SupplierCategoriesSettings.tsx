@@ -44,8 +44,8 @@ function renderCategoryCell(
                         className="flex-1 h-8 px-2 rounded-[6px] border border-gray-300 text-sm font-normal focus:ring-2 focus:ring-indigo-500/20 focus:border-indigo-500 outline-none transition-all bg-white enabled:hover:border-gray-400"
                         onKeyDown={e => e.key === 'Enter' && handleUpdate(cat.id)}
                     />
-                    <button onClick={() => handleUpdate(cat.id)} className="p-1.5 text-green-600 hover:bg-green-100 rounded-[6px] transition-colors"><Check className="w-4 h-4" /></button>
-                    <button onClick={cancelEdit} className="p-1.5 text-gray-400 hover:bg-gray-200 rounded-[6px] transition-colors"><X className="w-4 h-4" /></button>
+                    <button onClick={() => handleUpdate(cat.id)} className="p-1.5 pointer-coarse:p-2 text-green-600 hover:bg-green-100 rounded-[6px] transition-colors"><Check className="w-4 h-4" /></button>
+                    <button onClick={cancelEdit} className="p-1.5 pointer-coarse:p-2 text-gray-400 hover:bg-gray-200 rounded-[6px] transition-colors"><X className="w-4 h-4" /></button>
                 </div>
             ) : (
                 <div className="flex items-center gap-2">
@@ -244,8 +244,8 @@ const SupplierCategoriesSettings: React.FC = () => {
                             className="flex-1 h-9 px-3 rounded-[6px] border border-gray-300 text-sm font-normal focus:ring-2 focus:ring-indigo-500/20 focus:border-indigo-500 outline-none transition-all bg-white enabled:hover:border-gray-400"
                             onKeyDown={e => e.key === 'Enter' && handleAdd()}
                         />
-                        <button onClick={handleAdd} className="p-1.5 text-green-600 hover:bg-green-100 rounded-[6px] transition-colors"><Check className="w-5 h-5" /></button>
-                        <button onClick={cancelEdit} className="p-1.5 text-gray-400 hover:bg-gray-200 rounded-[6px] transition-colors"><X className="w-5 h-5" /></button>
+                        <button onClick={handleAdd} className="p-1.5 pointer-coarse:p-2 text-green-600 hover:bg-green-100 rounded-[6px] transition-colors"><Check className="w-5 h-5" /></button>
+                        <button onClick={cancelEdit} className="p-1.5 pointer-coarse:p-2 text-gray-400 hover:bg-gray-200 rounded-[6px] transition-colors"><X className="w-5 h-5" /></button>
                     </div>
                 )}
 

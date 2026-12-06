@@ -202,7 +202,7 @@ export default function PainelMedicoes({
                       onClick={() => onRemover(f.id)}
                       disabled={ocupado}
                       aria-label={`Remover medição ${rotulo}`}
-                      className="shrink-0 rounded p-1 text-slate-400 hover:bg-red-50 hover:text-red-600"
+                      className="shrink-0 rounded p-1 pointer-coarse:p-2 text-slate-400 hover:bg-red-50 hover:text-red-600"
                     >
                       <Trash2 className="h-3 w-3" />
                     </button>

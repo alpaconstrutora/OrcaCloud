@@ -22,14 +22,14 @@ const HoldingsList: React.FC<Props> = ({
             <div className="flex bg-gray-100 p-1 rounded-lg">
                 <button
                     onClick={() => onViewModeChange('grid')}
-                    className={`p-1.5 rounded-md transition-all ${viewMode === 'grid' ? 'bg-white text-blue-600 shadow-sm' : 'text-gray-400 hover:text-gray-600'}`}
+                    className={`p-1.5 pointer-coarse:p-2 rounded-md transition-all ${viewMode === 'grid' ? 'bg-white text-blue-600 shadow-sm' : 'text-gray-400 hover:text-gray-600'}`}
                     title="Visualização em Blocos"
                 >
                     <LayoutDashboard className="w-4 h-4" />
                 </button>
                 <button
                     onClick={() => onViewModeChange('list')}
-                    className={`p-1.5 rounded-md transition-all ${viewMode === 'list' ? 'bg-white text-blue-600 shadow-sm' : 'text-gray-400 hover:text-gray-600'}`}
+                    className={`p-1.5 pointer-coarse:p-2 rounded-md transition-all ${viewMode === 'list' ? 'bg-white text-blue-600 shadow-sm' : 'text-gray-400 hover:text-gray-600'}`}
                     title="Visualização em Linhas"
                 >
                     <Table2 className="w-4 h-4" />

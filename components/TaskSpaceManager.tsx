@@ -219,7 +219,7 @@ const TaskSpaceManager: React.FC<Props> = ({ space, orgId, onClose, onChanged, o
             <span className="w-3 h-3 rounded-full flex-shrink-0" style={{ backgroundColor: color }} />
             <h2 className="text-base font-black text-slate-900 truncate">{space.name}</h2>
           </div>
-          <button onClick={onClose} className="p-1.5 rounded-lg hover:bg-slate-100 text-slate-400">
+          <button onClick={onClose} className="p-1.5 pointer-coarse:p-2 rounded-lg hover:bg-slate-100 text-slate-400">
             <X className="w-5 h-5" />
           </button>
         </div>
@@ -316,7 +316,7 @@ const TaskSpaceManager: React.FC<Props> = ({ space, orgId, onClose, onChanged, o
                   )}
                   {editingFolderId === f.id && (
                     <button onClick={() => saveFolder(f.id)} title="Confirmar"
-                      className="p-1 rounded-lg text-blue-600 hover:bg-blue-50">
+                      className="p-1 pointer-coarse:p-2 rounded-lg text-blue-600 hover:bg-blue-50">
                       <Check className="w-3.5 h-3.5" />
                     </button>
                   )}
@@ -384,7 +384,7 @@ const TaskSpaceManager: React.FC<Props> = ({ space, orgId, onClose, onChanged, o
                         <button
                           onClick={() => removeMember(m.user_id)}
                           title="Remover membro"
-                          className="opacity-0 group-hover:opacity-100 sem-mouse:opacity-100 p-1 rounded-lg text-slate-300 hover:text-red-500 hover:bg-red-50 transition-all"
+                          className="opacity-0 group-hover:opacity-100 sem-mouse:opacity-100 p-1 pointer-coarse:p-2 rounded-lg text-slate-300 hover:text-red-500 hover:bg-red-50 transition-all"
                         >
                           <UserMinus className="w-4 h-4" />
                         </button>

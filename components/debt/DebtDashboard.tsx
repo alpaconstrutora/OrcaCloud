@@ -280,7 +280,7 @@ export default function DebtDashboard() {
                     <Secao
                         titulo="Curva de amortização e saldo devedor"
                         acao={
-                            <button onClick={exportarCurva} className="text-blue-600 hover:text-blue-800 text-sm font-medium p-1.5 hover:bg-blue-50 rounded-lg transition-all">
+                            <button onClick={exportarCurva} className="text-blue-600 hover:text-blue-800 text-sm font-medium p-1.5 pointer-coarse:p-2 hover:bg-blue-50 rounded-lg transition-all">
                                 Exportar CSV
                             </button>
                         }
@@ -304,7 +304,7 @@ export default function DebtDashboard() {
                         <Secao
                             titulo={`Concentração por ${DEBT_CONCENTRATION_PT[dimensao].toLowerCase()}`}
                             acao={
-                                <button onClick={exportarConcentracao} className="text-blue-600 hover:text-blue-800 text-sm font-medium p-1.5 hover:bg-blue-50 rounded-lg transition-all">
+                                <button onClick={exportarConcentracao} className="text-blue-600 hover:text-blue-800 text-sm font-medium p-1.5 pointer-coarse:p-2 hover:bg-blue-50 rounded-lg transition-all">
                                     Exportar CSV
                                 </button>
                             }
@@ -406,7 +406,7 @@ export default function DebtDashboard() {
                                             ]),
                                         ),
                                     )}
-                                    className="text-blue-600 hover:text-blue-800 text-sm font-medium p-1.5 hover:bg-blue-50 rounded-lg transition-all"
+                                    className="text-blue-600 hover:text-blue-800 text-sm font-medium p-1.5 pointer-coarse:p-2 hover:bg-blue-50 rounded-lg transition-all"
                                 >
                                     Exportar CSV
                                 </button>

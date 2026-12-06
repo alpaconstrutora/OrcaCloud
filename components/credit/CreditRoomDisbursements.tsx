@@ -179,7 +179,7 @@ const CreditRoomDisbursements: React.FC<Props> = ({ room, side, accent = 'indigo
                                         </td>
                                         <td className="px-6 py-2.5 text-right">
                                             <div className="flex items-center justify-end gap-1.5" onClick={e => e.stopPropagation()}>
-                                                <button onClick={() => setDetalhe(d)} className={`text-sm font-medium p-1.5 rounded-lg transition-all ${a.link}`}>
+                                                <button onClick={() => setDetalhe(d)} className={`text-sm font-medium p-1.5 pointer-coarse:p-2 rounded-lg transition-all ${a.link}`}>
                                                     {side === 'CREDOR' ? 'Analisar' : 'Abrir'}
                                                 </button>
                                             </div>

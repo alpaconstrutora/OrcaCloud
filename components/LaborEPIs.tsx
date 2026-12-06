@@ -612,7 +612,7 @@ const LaborEPIs: React.FC<LaborEPIsProps> = ({ orgId, employees, onRefresh, orga
                     actions={{
                         width: 120,
                         render: d => !d.is_returned ? (
-                            <button onClick={() => handleReturn(d.id)} className="text-blue-600 hover:text-blue-800 text-sm font-medium p-1.5 hover:bg-blue-50 rounded-lg transition-all inline-flex items-center gap-1">
+                            <button onClick={() => handleReturn(d.id)} className="text-blue-600 hover:text-blue-800 text-sm font-medium p-1.5 pointer-coarse:p-2 hover:bg-blue-50 rounded-lg transition-all inline-flex items-center gap-1">
                                 <CheckCircle2 className="w-3.5 h-3.5" /> Devolver
                             </button>
                         ) : null,

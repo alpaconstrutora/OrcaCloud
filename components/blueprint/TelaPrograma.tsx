@@ -354,7 +354,7 @@ export default function TelaPrograma({ programa, onChange, carregando = false, a
           actions={{
             width: 70,
             render: (i) => (
-              <button type="button" onClick={() => onChange(removerItem(programa, i.id))} aria-label={`Remover o item ${i.nome}`} className="rounded-md p-1 text-slate-400 hover:bg-red-50 hover:text-red-700">
+              <button type="button" onClick={() => onChange(removerItem(programa, i.id))} aria-label={`Remover o item ${i.nome}`} className="rounded-md p-1 pointer-coarse:p-2 text-slate-400 hover:bg-red-50 hover:text-red-700">
                 <Trash2 className="h-4 w-4" />
               </button>
             ),

@@ -164,7 +164,7 @@ const AcademyVersionHistory: React.FC<Props> = ({ courseId, revalidarEm, notify 
                                 </div>
                                 <button
                                     onClick={() => setAcksAbertos({ id: v.id, versao: v.versao })}
-                                    className="flex items-center gap-1.5 text-blue-600 hover:text-blue-700 text-sm font-medium p-1.5 hover:bg-blue-50 rounded-lg transition-all shrink-0"
+                                    className="flex items-center gap-1.5 text-blue-600 hover:text-blue-700 text-sm font-medium p-1.5 pointer-coarse:p-2 hover:bg-blue-50 rounded-lg transition-all shrink-0"
                                 >
                                     <Users className="w-4 h-4" /> Ver quem falta
                                 </button>

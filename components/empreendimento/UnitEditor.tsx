@@ -959,8 +959,8 @@ export const UnitEditor: React.FC<Props> = ({ tower, floors = SEM_PAVIMENTOS, on
                               <td aria-hidden="true" className="border-r border-gray-100"></td>
                               <td className="border-r border-gray-100 last:border-r-0 py-2 px-3 text-center">
                                 <div className="flex items-center justify-center gap-1">
-                                  <button onClick={() => handleSaveEdit(u)} className="p-1.5 bg-emerald-50 hover:bg-emerald-100 text-emerald-600 rounded-[6px]"><Check className="w-3.5 h-3.5" /></button>
-                                  <button onClick={() => setEditingId(null)} className="p-1.5 bg-gray-50 hover:bg-gray-100 text-gray-500 rounded-[6px]"><X className="w-3.5 h-3.5" /></button>
+                                  <button onClick={() => handleSaveEdit(u)} className="p-1.5 pointer-coarse:p-2 bg-emerald-50 hover:bg-emerald-100 text-emerald-600 rounded-[6px]"><Check className="w-3.5 h-3.5" /></button>
+                                  <button onClick={() => setEditingId(null)} className="p-1.5 pointer-coarse:p-2 bg-gray-50 hover:bg-gray-100 text-gray-500 rounded-[6px]"><X className="w-3.5 h-3.5" /></button>
                                 </div>
                               </td>
                             </>
@@ -1067,7 +1067,7 @@ export const UnitEditor: React.FC<Props> = ({ tower, floors = SEM_PAVIMENTOS, on
               {selected.size} unidade{selected.size > 1 ? 's' : ''} selecionada{selected.size > 1 ? 's' : ''}
             </span>
             <button onClick={() => { setSelected(new Set()); setBulkForm(emptyBulkForm()); }}
-              className="p-1.5 hover:bg-gray-100 text-gray-400 rounded-[6px]">
+              className="p-1.5 pointer-coarse:p-2 hover:bg-gray-100 text-gray-400 rounded-[6px]">
               <X className="w-4 h-4" />
             </button>
           </div>

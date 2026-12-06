@@ -135,7 +135,7 @@ const MovementModal: React.FC<MovementModalProps> = ({ warehouses, defaultType, 
             <div className="bg-white rounded-2xl shadow-xl w-full max-w-md overflow-hidden">
                 <div className={`flex items-center justify-between px-6 py-4 border-b border-gray-100 ${headerColor}`}>
                     <h3 className="font-semibold text-lg">{label} Manual</h3>
-                    <button onClick={onClose} className="p-1 rounded-md hover:bg-black/5 text-gray-500 transition-colors"><X className="w-5 h-5" /></button>
+                    <button onClick={onClose} className="p-1 pointer-coarse:p-2 rounded-md hover:bg-black/5 text-gray-500 transition-colors"><X className="w-5 h-5" /></button>
                 </div>
 
                 <div className="p-6 space-y-4">
@@ -276,7 +276,7 @@ const WarehouseModal: React.FC<WarehouseModalProps> = ({ orgId, projects, existi
             <div className="bg-white rounded-2xl shadow-xl w-full max-w-md overflow-hidden">
                 <div className="flex items-center justify-between px-6 py-4 border-b border-gray-100 bg-gray-50/50">
                     <h3 className="font-semibold text-lg text-gray-900">{existing ? 'Editar' : 'Novo'} Almoxarifado</h3>
-                    <button onClick={onClose} className="p-1 rounded-md hover:bg-black/5 text-gray-500 transition-colors"><X className="w-5 h-5" /></button>
+                    <button onClick={onClose} className="p-1 pointer-coarse:p-2 rounded-md hover:bg-black/5 text-gray-500 transition-colors"><X className="w-5 h-5" /></button>
                 </div>
 
                 <div className="p-6 space-y-4">
@@ -1432,7 +1432,7 @@ const TransferModal: React.FC<TransferModalProps> = ({ warehouses, stockItems, o
                         <Send className="w-5 h-5 text-blue-600" />
                         <h3 className="font-semibold text-lg text-gray-900">Nova Transferência</h3>
                     </div>
-                    <button onClick={onClose} className="p-1 rounded-md hover:bg-black/5 text-gray-500 transition-colors"><X className="w-5 h-5" /></button>
+                    <button onClick={onClose} className="p-1 pointer-coarse:p-2 rounded-md hover:bg-black/5 text-gray-500 transition-colors"><X className="w-5 h-5" /></button>
                 </div>
 
                 <div className="flex-1 overflow-y-auto px-6 py-6 space-y-6">
@@ -1865,7 +1865,7 @@ const RequestModal: React.FC<RequestModalProps> = ({ orgId, warehouses, stockIte
                         <ClipboardList className="w-5 h-5 text-blue-600" />
                         <h3 className="font-semibold text-lg text-gray-900">Nova Requisição de Material</h3>
                     </div>
-                    <button onClick={onClose} className="p-1 rounded-md hover:bg-black/5 text-gray-500 transition-colors"><X className="w-5 h-5" /></button>
+                    <button onClick={onClose} className="p-1 pointer-coarse:p-2 rounded-md hover:bg-black/5 text-gray-500 transition-colors"><X className="w-5 h-5" /></button>
                 </div>
 
                 <div className="flex-1 overflow-y-auto px-6 py-6 space-y-6">
@@ -2014,7 +2014,7 @@ const ApproveModal: React.FC<ApproveModalProps> = ({ request, onClose, onDone })
                         <h3 className="font-semibold text-lg text-gray-900">Avaliar Requisição {request.number}</h3>
                         <p className="text-sm text-gray-500 mt-0.5">Solicitante: {request.requestedBy}</p>
                     </div>
-                    <button onClick={onClose} className="p-1 rounded-md hover:bg-black/5 text-gray-500 transition-colors"><X className="w-5 h-5" /></button>
+                    <button onClick={onClose} className="p-1 pointer-coarse:p-2 rounded-md hover:bg-black/5 text-gray-500 transition-colors"><X className="w-5 h-5" /></button>
                 </div>
 
                 <div className="flex-1 overflow-y-auto px-6 py-6 space-y-6">

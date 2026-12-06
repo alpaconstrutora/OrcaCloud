@@ -3342,7 +3342,7 @@ export const OpuraDocsModule: React.FC<OpuraDocsModuleProps> = ({
               </div>
               <button
                 onClick={() => setUploadModalOpen(false)}
-                className="p-1.5 text-slate-400 hover:text-slate-600 rounded-full hover:bg-slate-100 transition-all"
+                className="p-1.5 pointer-coarse:p-2 text-slate-400 hover:text-slate-600 rounded-full hover:bg-slate-100 transition-all"
               >
                 <X className="w-5 h-5" />
               </button>
@@ -3806,7 +3806,7 @@ export const OpuraDocsModule: React.FC<OpuraDocsModuleProps> = ({
                 )}
                 <button
                   onClick={() => setSelectedDocForVersions(null)}
-                  className="p-1.5 text-slate-400 hover:text-slate-600 rounded-full hover:bg-slate-100 transition-all"
+                  className="p-1.5 pointer-coarse:p-2 text-slate-400 hover:text-slate-600 rounded-full hover:bg-slate-100 transition-all"
                 >
                   <X className="w-5 h-5" />
                 </button>
@@ -4086,7 +4086,7 @@ export const OpuraDocsModule: React.FC<OpuraDocsModuleProps> = ({
               </div>
               <button
                 onClick={() => setCreateFolderModalOpen(false)}
-                className="p-1.5 text-slate-400 hover:text-slate-600 rounded-full hover:bg-slate-100 transition-all"
+                className="p-1.5 pointer-coarse:p-2 text-slate-400 hover:text-slate-600 rounded-full hover:bg-slate-100 transition-all"
               >
                 <X className="w-5 h-5" />
               </button>
@@ -4231,7 +4231,7 @@ export const OpuraDocsModule: React.FC<OpuraDocsModuleProps> = ({
                   setMoveModalOpen(false);
                   setMovingDocId(null);
                 }}
-                className="p-1.5 text-slate-400 hover:text-slate-600 rounded-full hover:bg-slate-100 transition-all"
+                className="p-1.5 pointer-coarse:p-2 text-slate-400 hover:text-slate-600 rounded-full hover:bg-slate-100 transition-all"
               >
                 <X className="w-5 h-5" />
               </button>
@@ -4288,7 +4288,7 @@ export const OpuraDocsModule: React.FC<OpuraDocsModuleProps> = ({
               </div>
               <button
                 onClick={() => setLockModalDoc(null)}
-                className="p-1.5 text-slate-400 hover:text-slate-600 rounded-full hover:bg-slate-100 transition-all"
+                className="p-1.5 pointer-coarse:p-2 text-slate-400 hover:text-slate-600 rounded-full hover:bg-slate-100 transition-all"
               >
                 <X className="w-5 h-5" />
               </button>
@@ -4353,7 +4353,7 @@ export const OpuraDocsModule: React.FC<OpuraDocsModuleProps> = ({
                     setShareDocIds([]);
                     setShareFolder(null);
                   }}
-                className="p-1.5 text-slate-400 hover:text-slate-600 rounded-full hover:bg-slate-100 transition-all"
+                className="p-1.5 pointer-coarse:p-2 text-slate-400 hover:text-slate-600 rounded-full hover:bg-slate-100 transition-all"
               >
                 <X className="w-5 h-5" />
               </button>
@@ -5076,7 +5076,7 @@ export const OpuraDocsModule: React.FC<OpuraDocsModuleProps> = ({
               </div>
               <button
                 onClick={() => setEditingFolder(null)}
-                className="p-1.5 text-slate-400 hover:text-slate-600 rounded-full hover:bg-slate-100 transition-all"
+                className="p-1.5 pointer-coarse:p-2 text-slate-400 hover:text-slate-600 rounded-full hover:bg-slate-100 transition-all"
               >
                 <X className="w-5 h-5" />
               </button>
@@ -5337,10 +5337,10 @@ export const OpuraDocsModule: React.FC<OpuraDocsModuleProps> = ({
                               <td className="px-4 py-3 text-right">
                                 {editDocTypeId === group.key ? (
                                   <div className="flex items-center justify-end gap-2">
-                                    <button onClick={() => handleSaveEditDocType(group)} className="p-1.5 text-green-600 hover:bg-green-50 rounded-lg" title="Salvar">
+                                    <button onClick={() => handleSaveEditDocType(group)} className="p-1.5 pointer-coarse:p-2 text-green-600 hover:bg-green-50 rounded-lg" title="Salvar">
                                       <Check className="w-4 h-4" />
                                     </button>
-                                    <button onClick={() => setEditDocTypeId(null)} className="p-1.5 text-slate-400 hover:bg-slate-50 rounded-lg" title="Cancelar">
+                                    <button onClick={() => setEditDocTypeId(null)} className="p-1.5 pointer-coarse:p-2 text-slate-400 hover:bg-slate-50 rounded-lg" title="Cancelar">
                                       <X className="w-4 h-4" />
                                     </button>
                                   </div>
@@ -5457,10 +5457,10 @@ export const OpuraDocsModule: React.FC<OpuraDocsModuleProps> = ({
                               <td className="px-4 py-3 text-right">
                                 {editDiscId === group.key ? (
                                   <div className="flex items-center justify-end gap-2">
-                                    <button onClick={() => handleSaveEditDiscipline(group)} className="p-1.5 text-green-600 hover:bg-green-50 rounded-lg" title="Salvar">
+                                    <button onClick={() => handleSaveEditDiscipline(group)} className="p-1.5 pointer-coarse:p-2 text-green-600 hover:bg-green-50 rounded-lg" title="Salvar">
                                       <Check className="w-4 h-4" />
                                     </button>
-                                    <button onClick={() => setEditDiscId(null)} className="p-1.5 text-slate-400 hover:bg-slate-50 rounded-lg" title="Cancelar">
+                                    <button onClick={() => setEditDiscId(null)} className="p-1.5 pointer-coarse:p-2 text-slate-400 hover:bg-slate-50 rounded-lg" title="Cancelar">
                                       <X className="w-4 h-4" />
                                     </button>
                                   </div>
@@ -5580,10 +5580,10 @@ export const OpuraDocsModule: React.FC<OpuraDocsModuleProps> = ({
                               <td className="px-4 py-3 text-right">
                                 {editPatternId === group.key ? (
                                   <div className="flex items-center justify-end gap-2">
-                                    <button onClick={() => handleSaveEditPattern(group)} className="p-1.5 text-green-600 hover:bg-green-50 rounded-lg" title="Salvar">
+                                    <button onClick={() => handleSaveEditPattern(group)} className="p-1.5 pointer-coarse:p-2 text-green-600 hover:bg-green-50 rounded-lg" title="Salvar">
                                       <Check className="w-4 h-4" />
                                     </button>
-                                    <button onClick={() => setEditPatternId(null)} className="p-1.5 text-slate-400 hover:bg-slate-50 rounded-lg" title="Cancelar">
+                                    <button onClick={() => setEditPatternId(null)} className="p-1.5 pointer-coarse:p-2 text-slate-400 hover:bg-slate-50 rounded-lg" title="Cancelar">
                                       <X className="w-4 h-4" />
                                     </button>
                                   </div>
@@ -5785,10 +5785,10 @@ export const OpuraDocsModule: React.FC<OpuraDocsModuleProps> = ({
                               <td className="px-4 py-3 text-right">
                                 {editExtId === group.extension ? (
                                   <div className="flex items-center justify-end gap-2">
-                                    <button onClick={() => handleSaveEditExt(group)} className="p-1.5 text-green-600 hover:bg-green-50 rounded-lg" title="Salvar">
+                                    <button onClick={() => handleSaveEditExt(group)} className="p-1.5 pointer-coarse:p-2 text-green-600 hover:bg-green-50 rounded-lg" title="Salvar">
                                       <Check className="w-4 h-4" />
                                     </button>
-                                    <button onClick={() => setEditExtId(null)} className="p-1.5 text-slate-400 hover:bg-slate-50 rounded-lg" title="Cancelar">
+                                    <button onClick={() => setEditExtId(null)} className="p-1.5 pointer-coarse:p-2 text-slate-400 hover:bg-slate-50 rounded-lg" title="Cancelar">
                                       <X className="w-4 h-4" />
                                     </button>
                                   </div>

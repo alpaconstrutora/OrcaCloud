@@ -40,7 +40,8 @@ import { CelulaSequencia } from './CelulaSequencia';
 // então o drawer resolve nome → id para destacar o selecionado e id → nome ao
 // escolher. Nome fora do cadastro continua aparecendo (fallbackLabel) — e o botão
 // de "cadastrar" ao lado continua sendo o caminho para regularizar.
-const CELULA_CONTRAPARTE_CLS = 'w-full text-sm font-normal border-b border-dashed bg-transparent focus:outline-none cursor-pointer min-w-0';
+// No dedo a caixa cresce para 33 px sem mexer na linha (py/-my, guia §15.1).
+const CELULA_CONTRAPARTE_CLS = 'w-full text-sm font-normal border-b border-dashed bg-transparent focus:outline-none cursor-pointer min-w-0 pointer-coarse:py-1.5 pointer-coarse:-my-1.5';
 const idPorNome = (registros: { id: string; name: string }[], nome?: string | null): string => {
     const alvo = (nome ?? '').trim().toLowerCase();
     if (!alvo) return '';
@@ -83,7 +84,7 @@ function CelulaCredor({ tx, registros, onChange }: { tx: BankTransaction; regist
 // em lote (CostCenterSelect / PlanoContasSelect — accordion por grupo/org). O gatilho
 // mantém o desenho da célula: caixa com fundo quando preenchido, tracejada quando vazio.
 const celulaDimensaoCls = (preenchido: boolean, corPreenchido: string) =>
-    `text-sm font-normal px-2 py-1 rounded border transition-all cursor-pointer min-w-0 ${preenchido ? `text-gray-900 ${corPreenchido}` : 'text-gray-400 bg-white border-dashed border-gray-200'}`;
+    `text-sm font-normal px-2 py-1 pointer-coarse:py-1.5 rounded border transition-all cursor-pointer min-w-0 ${preenchido ? `text-gray-900 ${corPreenchido}` : 'text-gray-400 bg-white border-dashed border-gray-200'}`;
 
 function CelulaCentroCusto({ tx, registros, nome, onChange }: { tx: BankTransaction; registros: CostCenterOption[]; nome: string | null; onChange: (id: string) => void }) {
     return (
@@ -490,7 +491,7 @@ export function renderStatementCell(key: string, tx: BankTransaction, ctx: State
                     {!ctx.cpRegistered && (
                         <button
                             onClick={() => ctx.onRegisterEntity(tx)}
-                            className="p-1 text-blue-400 hover:text-blue-600 hover:bg-blue-50 rounded-lg transition-all shrink-0"
+                            className="p-1 pointer-coarse:p-[9px] text-blue-400 hover:text-blue-600 hover:bg-blue-50 rounded-lg transition-all shrink-0"
                             title="Cadastrar cliente a partir do extrato"
                         >
                             <UserPlus className="w-3.5 h-3.5" />
@@ -509,7 +510,7 @@ export function renderStatementCell(key: string, tx: BankTransaction, ctx: State
                     {!ctx.cpRegistered && (
                         <button
                             onClick={() => ctx.onRegisterEntity(tx)}
-                            className="p-1 text-blue-400 hover:text-blue-600 hover:bg-blue-50 rounded-lg transition-all shrink-0"
+                            className="p-1 pointer-coarse:p-[9px] text-blue-400 hover:text-blue-600 hover:bg-blue-50 rounded-lg transition-all shrink-0"
                             title="Cadastrar credor a partir do extrato"
                         >
                             <UserPlus className="w-3.5 h-3.5" />

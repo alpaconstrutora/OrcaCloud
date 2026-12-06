@@ -629,13 +629,13 @@ export default function ClientChargesModule({ organizationId }: Props) {
                                                     <div className="flex items-center gap-1.5" onClick={(e) => e.stopPropagation()}>
                                                         {(c.bank_slip_url || c.invoice_url || c.pix_payload) && (
                                                             <button onClick={() => setExpanded(expanded === c.id ? null : c.id)}
-                                                                className="text-blue-600 hover:text-blue-800 text-sm font-medium p-1.5 hover:bg-blue-50 rounded-[6px] transition-all flex items-center gap-1">
+                                                                className="text-blue-600 hover:text-blue-800 text-sm font-medium p-1.5 pointer-coarse:p-2 hover:bg-blue-50 rounded-[6px] transition-all flex items-center gap-1">
                                                                 {expanded === c.id ? <ChevronUp className="w-3.5 h-3.5" /> : <ChevronDown className="w-3.5 h-3.5" />} Links
                                                             </button>
                                                         )}
                                                         {active && (
                                                             <button onClick={() => handleCancel(c)} disabled={cancelling === c.id}
-                                                                className="p-1.5 text-red-400 hover:text-red-600 hover:bg-red-50 rounded-[6px] transition-all flex items-center gap-1 text-sm font-medium">
+                                                                className="p-1.5 pointer-coarse:p-2 text-red-400 hover:text-red-600 hover:bg-red-50 rounded-[6px] transition-all flex items-center gap-1 text-sm font-medium">
                                                                 {cancelling === c.id ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <Slash className="w-3.5 h-3.5" />} Cancelar
                                                             </button>
                                                         )}

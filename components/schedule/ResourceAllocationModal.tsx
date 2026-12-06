@@ -41,7 +41,7 @@ export const ResourceAllocationModal: React.FC<ResourceAllocationModalProps> = (
                         <Users className="w-4 h-4 text-blue-600" />
                         Alocação de Recursos
                     </h3>
-                    <button onClick={onClose} className="p-1 hover:bg-gray-200 rounded-full">
+                    <button onClick={onClose} className="p-1 pointer-coarse:p-2 hover:bg-gray-200 rounded-full">
                         <X className="w-4 h-4 text-gray-500" />
                     </button>
                 </div>

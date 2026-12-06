@@ -87,7 +87,7 @@ export default function DistribuicaoDeSprinklers({ ambientes, spaceId, onSpace, 
                 role="radio"
                 aria-checked={ativa}
                 onClick={() => setChave(a.chave)}
-                className={`rounded-md border p-1.5 text-left text-[11px] ${ativa ? 'border-orange-500 bg-orange-50' : 'border-slate-200 bg-white hover:bg-slate-50'}`}
+                className={`rounded-md border p-1.5 pointer-coarse:p-2 text-left text-[11px] ${ativa ? 'border-orange-500 bg-orange-50' : 'border-slate-200 bg-white hover:bg-slate-50'}`}
                 data-testid={`alternativa-${a.chave}`}
               >
                 <Miniatura contorno={contorno} alt={a} />

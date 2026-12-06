@@ -3748,13 +3748,12 @@ const BankReconciliation: React.FC<BankReconciliationProps> = ({ organizationId,
                                 : {};
                             return (
                         <StatementCardWrapper {...wrapperProps}>
-                        {/* Pendentes (meia-tela) quebra a linha: com o Agrupar na linha da busca, sem
-                            quebrar a busca encolhia a quase nada em tela estreita — ela guarda 14rem. */}
+                        {/* Pendentes (meia-tela) e Extrato quebram a linha: com o Agrupar na linha da busca,
+                            sem quebrar a busca encolhia a quase nada em tela estreita — ela guarda 14rem.
+                            O Extrato não quebrava e cortava "Agrupar" no tablet (medição de 06/12/2026). */}
                         <div className={!useAcoplada
                             ? "flex flex-wrap justify-between items-center gap-y-2 px-4"
-                            : activeView === 'pending'
-                                ? "flex flex-wrap gap-2.5 items-center p-2 border-b border-gray-100 bg-white"
-                                : "flex flex-col md:flex-row gap-2.5 items-center p-2 border-b border-gray-100 bg-white"}>
+                            : "flex flex-wrap gap-2.5 items-center p-2 border-b border-gray-100 bg-white"}>
                             {!useAcoplada && (
                             <h4 className="text-xs font-black text-gray-400 flex items-center gap-2">
                                 <Download className="w-4 h-4" />
@@ -3772,7 +3771,7 @@ const BankReconciliation: React.FC<BankReconciliationProps> = ({ organizationId,
                             </h4>
                             )}
                             {useAcoplada && (
-                            <div className={`flex-1 relative w-full order-1 ${activeView === 'pending' ? 'min-w-[14rem]' : ''}`}>
+                            <div className="flex-1 relative w-full order-1 min-w-[14rem]">
                                 <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-gray-400" />
                                 <input
                                     type="text"
@@ -3792,7 +3791,7 @@ const BankReconciliation: React.FC<BankReconciliationProps> = ({ organizationId,
                                 )}
                             </div>
                             )}
-                            <div className={useAcoplada ? "flex items-center gap-2 order-2 shrink-0" : "flex flex-wrap items-center gap-2 gap-y-2"}>
+                            <div className={useAcoplada ? "flex flex-wrap items-center gap-2 order-2 min-w-0" : "flex flex-wrap items-center gap-2 gap-y-2"}>
                                 {/* Tudo/Receitas/Despesas agrupados num dropdown — antes eram 3 botões
                                     soltos no toolbar acoplado. */}
                                 <div className="relative shrink-0">
@@ -4493,14 +4492,14 @@ const BankReconciliation: React.FC<BankReconciliationProps> = ({ organizationId,
                                                                                     <Zap className="w-3.5 h-3.5" />
                                                                                 </span>
                                                                                 <button
-                                                                                    className="text-gray-500 bg-gray-50 border border-gray-100 hover:bg-red-50 hover:text-red-600 hover:border-red-100 rounded-lg transition-all p-1"
+                                                                                    className="text-gray-500 bg-gray-50 border border-gray-100 hover:bg-red-50 hover:text-red-600 hover:border-red-100 rounded-lg transition-all p-1 pointer-coarse:p-2"
                                                                                     onClick={() => handleRejectRule(tx.id)}
                                                                                     title="Rejeitar Automático"
                                                                                 >
                                                                                     <X className="w-3.5 h-3.5" />
                                                                                 </button>
                                                                                 <button
-                                                                                    className="text-white bg-purple-600 rounded-lg hover:bg-purple-700 transition-all p-1"
+                                                                                    className="text-white bg-purple-600 rounded-lg hover:bg-purple-700 transition-all p-1 pointer-coarse:p-2"
                                                                                     onClick={() => handleConfirmMatch(tx.id)}
                                                                                     title="Aceitar"
                                                                                 >

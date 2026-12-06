@@ -174,7 +174,7 @@ export default function DebtProposals({ onNovaProposta, onAlterou, reloadKey = 0
                         <RefreshCw className="w-4 h-4" />
                     </button>
                     {comparacao.length > 0 && (
-                        <button onClick={exportar} className="text-blue-600 hover:text-blue-800 text-sm font-medium p-1.5 hover:bg-blue-50 rounded-lg transition-all">
+                        <button onClick={exportar} className="text-blue-600 hover:text-blue-800 text-sm font-medium p-1.5 pointer-coarse:p-2 hover:bg-blue-50 rounded-lg transition-all">
                             <Download className="w-4 h-4 inline mr-1" />Exportar
                         </button>
                     )}
@@ -270,7 +270,7 @@ export default function DebtProposals({ onNovaProposta, onAlterou, reloadKey = 0
                                                 <button
                                                     onClick={() => void aceitar(c)}
                                                     disabled={aceitando || c.nParcelas === 0}
-                                                    className="text-blue-600 hover:text-blue-800 text-sm font-medium p-1.5 hover:bg-blue-50 rounded-lg transition-all disabled:opacity-40 disabled:cursor-not-allowed"
+                                                    className="text-blue-600 hover:text-blue-800 text-sm font-medium p-1.5 pointer-coarse:p-2 hover:bg-blue-50 rounded-lg transition-all disabled:opacity-40 disabled:cursor-not-allowed"
                                                     title={c.nParcelas === 0 ? 'Gere o cronograma desta proposta antes de aceitar' : undefined}
                                                 >
                                                     {aceitando ? <Loader2 className="w-4 h-4 animate-spin" /> : 'Aceitar'}

@@ -234,7 +234,7 @@ const SinapiImportModal: React.FC<SinapiImportModalProps> = ({ isOpen, onClose, 
                             <p className="text-xs text-gray-400">Planilha consolidada (.xlsx) + mês de referência</p>
                         </div>
                     </div>
-                    <button onClick={handleClose} className="p-1.5 hover:bg-gray-100 rounded-lg transition-colors text-gray-400">
+                    <button onClick={handleClose} className="p-1.5 pointer-coarse:p-2 hover:bg-gray-100 rounded-lg transition-colors text-gray-400">
                         <X className="w-4 h-4" />
                     </button>
                 </div>

@@ -53,7 +53,7 @@ const BINarrativeCard: React.FC<Props> = ({ summary, dateFrom, dateTo, organizat
                 <div className="flex items-center gap-2">
                     {narrative && (
                         <button onClick={() => setExpanded(e => !e)}
-                            className="p-1.5 text-gray-400 hover:text-gray-600 transition-colors">
+                            className="p-1.5 pointer-coarse:p-2 text-gray-400 hover:text-gray-600 transition-colors">
                             {expanded ? <ChevronUp size={16} /> : <ChevronDown size={16} />}
                         </button>
                     )}

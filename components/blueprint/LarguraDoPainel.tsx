@@ -37,18 +37,36 @@ const CHAVE = 'blueprint:larguraDoPainel';
 /** Quanto cada seta do teclado move. Um passo grosso o bastante para ser útil. */
 const PASSO_TECLADO = 16;
 
-const limitar = (px: number) => Math.max(LARGURA_MIN, Math.min(LARGURA_MAX, px));
+/**
+ * Outro painel à DIREITA com o mesmo gesto (06/12/2026: a lista da tela Ambientes — *"Painel lateral com ajuste
+ * de largura"*). Sem opções, é o painel do editor, com os limites explicados acima.
+ */
+export interface OpcoesDoPainel {
+  chave?: string;
+  padrao?: number;
+  min?: number;
+  max?: number;
+  /** `aria-label` do puxador. */
+  rotulo?: string;
+}
 
-export function usePainelRedimensionavel() {
+export function usePainelRedimensionavel({
+  chave = CHAVE,
+  padrao = LARGURA_PADRAO,
+  min = LARGURA_MIN,
+  max = LARGURA_MAX,
+  rotulo = 'Largura do painel',
+}: OpcoesDoPainel = {}) {
+  const limitar = React.useCallback((px: number) => Math.max(min, Math.min(max, px)), [min, max]);
   const [largura, setLargura] = React.useState<number>(() => {
-    if (typeof window === 'undefined') return LARGURA_PADRAO;
+    if (typeof window === 'undefined') return padrao;
     try {
-      const guardada = localStorage.getItem(CHAVE);
+      const guardada = localStorage.getItem(chave);
       // Limitado na LEITURA também: se um dia os limites mudarem, uma largura
       // gravada fora da nova faixa não pode ressuscitar por vir do storage.
-      return guardada ? limitar(parseInt(guardada, 10) || LARGURA_PADRAO) : LARGURA_PADRAO;
+      return guardada ? limitar(parseInt(guardada, 10) || padrao) : padrao;
     } catch {
-      return LARGURA_PADRAO;
+      return padrao;
     }
   });
 
@@ -58,11 +76,11 @@ export function usePainelRedimensionavel() {
   const gravar = React.useCallback((px: number) => {
     setLargura(px);
     try {
-      localStorage.setItem(CHAVE, String(px));
+      localStorage.setItem(chave, String(px));
     } catch {
       /* modo privado, cota estourada — a largura só não sobrevive à recarga */
     }
-  }, []);
+  }, [chave]);
 
   const aoPegar = React.useCallback(
     (e: React.MouseEvent) => {
@@ -98,7 +116,7 @@ export function usePainelRedimensionavel() {
       window.removeEventListener('mousemove', aoMover);
       window.removeEventListener('mouseup', aoSoltar);
     };
-  }, [gravar]);
+  }, [gravar, limitar]);
 
   const aoTeclar = React.useCallback(
     (e: React.KeyboardEvent) => {
@@ -113,10 +131,10 @@ export function usePainelRedimensionavel() {
         gravar(limitar(largura - PASSO_TECLADO));
       } else if (e.key === 'Home') {
         e.preventDefault();
-        gravar(LARGURA_PADRAO);
+        gravar(padrao);
       }
     },
-    [largura, gravar],
+    [largura, gravar, limitar, padrao],
   );
 
   const Puxador = React.useCallback(
@@ -127,13 +145,13 @@ export function usePainelRedimensionavel() {
         // vertical separando o que está à esquerda do que está à direita.
         role="separator"
         aria-orientation="vertical"
-        aria-label="Largura do painel"
+        aria-label={rotulo}
         aria-valuenow={largura}
-        aria-valuemin={LARGURA_MIN}
-        aria-valuemax={LARGURA_MAX}
+        aria-valuemin={min}
+        aria-valuemax={max}
         tabIndex={0}
         onMouseDown={aoPegar}
-        onDoubleClick={() => gravar(LARGURA_PADRAO)}
+        onDoubleClick={() => gravar(padrao)}
         onKeyDown={aoTeclar}
         title="Arraste para redimensionar (duplo clique para restaurar o padrão)"
         className="group/puxador absolute bottom-0 left-0 top-0 z-20 w-[7px] cursor-col-resize transition-colors hover:bg-blue-400/40 focus:outline-none focus-visible:bg-blue-500/60 active:bg-blue-500/60"
@@ -141,7 +159,7 @@ export function usePainelRedimensionavel() {
         <div className="absolute bottom-1/4 left-0 top-1/4 w-px bg-gray-200 group-hover/puxador:bg-blue-400" />
       </div>
     ),
-    [largura, aoPegar, aoTeclar, gravar],
+    [largura, aoPegar, aoTeclar, gravar, rotulo, min, max, padrao],
   );
 
   return { largura, caixaRef, Puxador };

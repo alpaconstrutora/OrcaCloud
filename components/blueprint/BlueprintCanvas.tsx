@@ -1549,6 +1549,11 @@ interface Props {
   /** F2: a ferramenta "Ambiente" clicou num ambiente fechado — o editor abre o nome dele. */
   onClicarAmbiente?: (spaceId: string) => void;
   /**
+   * Dica do rodapé no lugar da padrão da ferramenta — para quem usa o canvas com um sentido próprio
+   * do clique (a tela Ambientes: o clique MARCA o cômodo, não o nomeia).
+   */
+  dica?: string;
+  /**
    * DUPLO CLIQUE NO CÔMODO (06/12/2026, *"inclua o duplo clique para abrir a tela de ambientes com ele
    * selecionado"*): com Selecionar, o duplo clique no miolo de um ambiente — sem peça por cima — abre a
    * tela Ambientes com ele marcado.
@@ -1814,6 +1819,7 @@ export default function BlueprintCanvas({
   medicoes = [],
   onMedicaoPronta,
   onClicarAmbiente,
+  dica,
   onAbrirAmbiente,
   medicaoSelecionada = null,
   enquadrarPrancha = null,
@@ -11035,6 +11041,9 @@ export default function BlueprintCanvas({
     if (tool === 'ambiente') {
       // F2: o clique nomeia o ambiente sob o ponto — o mesmo teste do realce,
       // para o que se clica ser o que estava aceso. Fora de ambiente, nada.
+      // O 2º apertão de um duplo clique não conta de novo: na tela Ambientes o
+      // clique ALTERNA a marcação, e o duplo clique marcava e desmarcava (M7).
+      if (e.detail > 1) return;
       const s = ambienteNoPonto(ambientesDoNivel, mundo as Point);
       if (s) onClicarAmbiente?.(s.id);
       return;
@@ -12454,7 +12463,9 @@ export default function BlueprintCanvas({
         </div>
       )}
       <div className="pointer-events-none absolute bottom-3 left-3 rounded-md bg-white/90 px-2 py-1 text-xs text-slate-500 shadow-sm">
-        {tool === 'terreno' || ehDivisa
+        {dica != null
+          ? dica
+          : tool === 'terreno' || ehDivisa
           ? inicio
             ? cadeia.length >= 2
               ? tool === 'terreno'
@@ -12548,7 +12559,9 @@ export default function BlueprintCanvas({
                 : 'Clique para selecionar · arraste no vazio para laçar (← pega o que tocar) · Ctrl+A tudo'
               : tool === 'mover'
                 ? 'Arraste para mover a vista · roda dá zoom · Selecionar (seta) volta a editar'
-                : 'Clique numa parede para selecionar · Delete remove'}
+                : tool === 'ambiente'
+                  ? 'Clique num ambiente para escolhê-lo · roda dá zoom'
+                  : 'Clique numa parede para selecionar · Delete remove'}
         <span className="ml-2 text-slate-400">
           · grade {rotuloPasso(passoEfetivo)}
           {/* O passo do mover só aparece quando é MANUAL — igual à grade, ele

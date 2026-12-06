@@ -25,6 +25,8 @@ type PropsDoCanvas = {
   coresDosAmbientes?: Map<string, string>;
   navegacao?: { seq: number; acao: string; em?: { x: number; y: number }; caixa?: { minX: number; minY: number; maxX: number; maxY: number } } | null;
   onClicarAmbiente?: (id: string) => void;
+  rotulosDeAmbiente?: { spaceId: string; linhas: string[] }[];
+  dica?: string;
 };
 const canvas = vi.hoisted(() => ({ props: null as null | PropsDoCanvas }));
 vi.mock('../../components/blueprint/BlueprintCanvas', () => ({
@@ -391,5 +393,63 @@ describe('TelaAmbientes', () => {
     await user.selectOptions(sel, 'u101');
     expect(props.onRunBatch).toHaveBeenCalledWith([{ type: 'SetUnidadeDoAmbiente', spaceId: coz, unidadeId: 'u101', nome: 'Cozinha' }]);
     expect(screen.queryByText('detalhes de Cozinha')).not.toBeInTheDocument();
+  });
+});
+
+describe('TelaAmbientes · uso na planta, lista ajustável e barra dos marcados (06/12/2026)', () => {
+  beforeEach(() => {
+    localStorage.clear();
+    Element.prototype.scrollIntoView = vi.fn();
+  });
+
+  const linhasDe = (id: string) => canvas.props?.rotulosDeAmbiente?.find((r) => r.spaceId === id)?.linhas;
+
+  it('a planta escreve o USO (ou "a classificar"); o nome original fica de fora por padrão', () => {
+    const { coz, props } = montar({ nomeOriginal: false });
+    const sala = props.linhas[0];
+    expect(linhasDe(sala.id)).toEqual(['Sala']);
+    expect(linhasDe(coz)).toEqual(['a classificar']);
+    expect(linhasDe('shaft')).toEqual(['a classificar']);
+  });
+
+  it('com "Nome original do ambiente" ligado, o nome vem abaixo do uso', () => {
+    const { coz } = montar({ nomeOriginal: true });
+    expect(linhasDe(coz)).toEqual(['a classificar', 'Cozinha']);
+    expect(linhasDe('shaft')).toEqual(['a classificar', 'Ambiente 3']);
+  });
+
+  it('o menu Exibir da tela liga e desliga o nome original', async () => {
+    const user = userEvent.setup();
+    const onAlternarNomeOriginal = vi.fn();
+    montar({ nomeOriginal: false, onAlternarNomeOriginal });
+    await user.click(screen.getByRole('button', { name: /Exibir/ }));
+    await user.click(screen.getByRole('menuitemcheckbox', { name: /Nome original do ambiente/ }));
+    expect(onAlternarNomeOriginal).toHaveBeenCalledTimes(1);
+  });
+
+  it('o rodapé da planta diz o que o clique faz aqui (marcar), não a dica de parede', () => {
+    montar();
+    expect(canvas.props?.dica).toMatch(/marcar ou desmarcar/);
+  });
+
+  it('a barra dos marcados fica no fluxo, acima da lista — nada fixo por cima da planta', async () => {
+    const user = userEvent.setup();
+    const { container } = montar();
+    await user.click(screen.getByLabelText('Selecionar Sala'));
+    const barra = screen.getByText(/1 selecionado/).closest('[data-testid="marcados"]');
+    expect(barra).not.toBeNull();
+    expect(screen.getByTestId('coluna-da-lista').contains(barra)).toBe(true);
+    // A barra antiga era `fixed bottom-6` no meio da janela, por cima da planta e do fim da lista.
+    expect(container.querySelector('.fixed.bottom-6')).toBeNull();
+    expect(screen.getByRole('button', { name: 'Editar em lote' })).toBeInTheDocument();
+  });
+
+  it('a largura da lista se ajusta pelo puxador (teclado) e fica guardada', () => {
+    montar();
+    const coluna = screen.getByTestId('coluna-da-lista');
+    expect(coluna.style.width).toBe('620px');
+    fireEvent.keyDown(screen.getByRole('separator', { name: 'Largura da lista de ambientes' }), { key: 'ArrowLeft' });
+    expect(coluna.style.width).toBe('636px');
+    expect(localStorage.getItem('blueprint:larguraDaListaDeAmbientes')).toBe('636');
   });
 });

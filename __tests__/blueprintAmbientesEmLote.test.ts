@@ -18,6 +18,7 @@ import {
   proximoAClassificar,
   comandosDeUso,
   filtrarAmbientes,
+  primeirasLinhasDoRotulo,
   type LinhaDoAmbiente,
 } from '../utils/blueprintAmbientesEmLote';
 
@@ -135,5 +136,29 @@ describe('Ambientes em lote', () => {
     expect(filtrarAmbientes(linhas, 'SEM_UNIDADE').map((l) => l.id)).toEqual(['b']);
     expect(filtrarAmbientes(linhas, 'SEM_USO').map((l) => l.id)).toEqual(['c']);
     expect(filtrarAmbientes(linhas, 'PEQUENOS').map((l) => l.id)).toEqual(['b']);
+  });
+});
+
+describe('primeirasLinhasDoRotulo (06/12/2026): o uso escrito na planta; o nome original é opção do Exibir', () => {
+  it('com uso, a 1ª linha é o uso — o "Ambiente 6" some', () => {
+    expect(primeirasLinhasDoRotulo({ rotulo: 'Ambiente 6', rotuloDoUso: 'Sala' }, { nomeOriginal: false })).toEqual(['Sala']);
+  });
+
+  it('com a opção ligada, o nome original vem abaixo do uso', () => {
+    expect(primeirasLinhasDoRotulo({ rotulo: 'Ambiente 6', rotuloDoUso: 'Sala' }, { nomeOriginal: true })).toEqual(['Sala', 'Ambiente 6']);
+  });
+
+  it('nome igual ao uso não se repete', () => {
+    expect(primeirasLinhasDoRotulo({ rotulo: 'Sala', rotuloDoUso: 'Sala' }, { nomeOriginal: true })).toEqual(['Sala']);
+  });
+
+  it('sem uso e sem texto próprio para isso, o nome continua (o editor)', () => {
+    expect(primeirasLinhasDoRotulo({ rotulo: 'Ambiente 6', rotuloDoUso: null }, { nomeOriginal: false })).toEqual(['Ambiente 6']);
+    expect(primeirasLinhasDoRotulo({ rotulo: 'Ambiente 6', rotuloDoUso: null }, { nomeOriginal: true })).toEqual(['Ambiente 6']);
+  });
+
+  it('sem uso com texto próprio (a tela Ambientes: "a classificar"); o nome só com a opção', () => {
+    expect(primeirasLinhasDoRotulo({ rotulo: 'Ambiente 6', rotuloDoUso: null }, { nomeOriginal: false, semUso: 'a classificar' })).toEqual(['a classificar']);
+    expect(primeirasLinhasDoRotulo({ rotulo: 'Ambiente 6', rotuloDoUso: null }, { nomeOriginal: true, semUso: 'a classificar' })).toEqual(['a classificar', 'Ambiente 6']);
   });
 });

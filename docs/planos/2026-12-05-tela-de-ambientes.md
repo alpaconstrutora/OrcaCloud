@@ -213,4 +213,7 @@ Decisões minhas (o usuário pode corrigir):
 
 ## Andamento
 
-- [ ] Task 1 · [ ] Task 2 · [ ] Task 3 · [ ] Task 4 · [ ] Task 5 · [ ] Task 6
+- [x] Task 1 · [x] Task 2 · [x] Task 3 · [x] Task 4 · [x] Task 5 · [x] Task 6 (suíte da Planta 6256/6256, typecheck 0, check-ui 0)
+- [x] Revisão final (opus): 1 crítico + 1 importante + 3 menores regraduados corrigidos com teste RED→GREEN (commit c6a3f4c)
+- [ ] Prova no app com a planta real do tipo de 8 unidades: **o usuário confere depois da publicação** (escolha de 06/12/2026 — sem estudo descartável no banco)
+- Pendentes pequenos: botão do ribbon preso a `relatorioVisivel('quantitativos')`; seletor de uso duplicado com a tarefa Tomadas; renomear para vazio apaga a etiqueta (anterior).

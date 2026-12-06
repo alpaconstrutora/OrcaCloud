@@ -100,7 +100,7 @@ export default function MiniPlanta({ model, levelId, caixa, destaque, titulo, al
                 : {})}
             />
             {s.name && (
-              <text x={s.ring.reduce((a, p) => a + p.x, 0) / s.ring.length} y={Y(s.ring.reduce((a, p) => a + p.y, 0) / s.ring.length)} fontSize={fonte} textAnchor="middle" fill="#334155">
+              <text x={s.ring.reduce((a, p) => a + p.x, 0) / s.ring.length} y={Y(s.ring.reduce((a, p) => a + p.y, 0) / s.ring.length)} fontSize={fonte} textAnchor="middle" fill="#334155" pointerEvents="none">
                 {s.name}
               </text>
             )}

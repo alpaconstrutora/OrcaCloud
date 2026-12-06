@@ -132,6 +132,42 @@ describe('TelaAmbientes', () => {
     expect(screen.getByRole('button', { name: 'Aplicar' })).toBeInTheDocument();
   });
 
+  it('nova unidade que não volta criada: erro, gaveta aberta e nada mais é gravado', async () => {
+    const user = userEvent.setup();
+    const { props } = montar({ onRunBatch: vi.fn(() => []) });
+    await user.click(screen.getByLabelText('Selecionar Cozinha'));
+    await user.click(screen.getByRole('button', { name: 'Editar em lote' }));
+    await user.selectOptions(screen.getByLabelText('Unidade', { selector: 'select' }), '__nova__');
+    await user.type(screen.getByLabelText('Número da nova unidade'), '305');
+    await user.selectOptions(screen.getByLabelText('Uso', { selector: 'select' }), 'COZINHA');
+    await user.click(screen.getByRole('button', { name: 'Aplicar' }));
+    expect(props.onRunBatch).toHaveBeenCalledTimes(1);
+    expect(screen.getByRole('alert')).toHaveTextContent(/unidade 305 não foi criada/i);
+    expect(screen.getByRole('button', { name: 'Aplicar' })).toBeInTheDocument();
+  });
+
+  it('unidade criada mas a atribuição recusada: avisa, a gaveta passa a usar a criada e reaplicar não cria outra', async () => {
+    const user = userEvent.setup();
+    let chamada = 0;
+    const onRunBatch = vi.fn((cs: Command[]) => {
+      chamada++;
+      if (chamada === 1) return ['u9'];
+      if (chamada === 2) throw new Error('travado por outro usuário');
+      return [];
+    });
+    const { coz } = montar({ onRunBatch: onRunBatch as unknown as PropsDaTelaAmbientes['onRunBatch'] });
+    await user.click(screen.getByLabelText('Selecionar Cozinha'));
+    await user.click(screen.getByRole('button', { name: 'Editar em lote' }));
+    await user.selectOptions(screen.getByLabelText('Unidade', { selector: 'select' }), '__nova__');
+    await user.type(screen.getByLabelText('Número da nova unidade'), '305');
+    await user.click(screen.getByRole('button', { name: 'Aplicar' }));
+    expect(screen.getByRole('alert')).toHaveTextContent(/Unidade 305 criada.*não foram atribuídos.*travado por outro usuário/);
+    expect(screen.queryByLabelText('Número da nova unidade')).not.toBeInTheDocument();
+    await user.click(screen.getByRole('button', { name: 'Aplicar' }));
+    expect(onRunBatch).toHaveBeenCalledTimes(3);
+    expect(onRunBatch).toHaveBeenLastCalledWith([{ type: 'SetUnidadeDoAmbiente', spaceId: coz, unidadeId: 'u9', nome: 'Cozinha' }]);
+  });
+
   it('uso na linha = um runBatch com o comando daquele ambiente', async () => {
     const user = userEvent.setup();
     const { props } = montar();

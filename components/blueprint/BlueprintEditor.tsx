@@ -14292,7 +14292,12 @@ export default function BlueprintEditor({ study, branchId, onBack, onTrocarRamo,
             pavimentos={editor.model.levels.map((l) => ({ id: l.id, nome: l.name }))}
             onTrocarPavimento={setNivelAtivoId}
             onRun={(c) => editor.run(c)}
-            onRunBatch={(cs) => editor.runBatch(cs)}
+            onRunBatch={(cs) => {
+              // A tela decide fechar a gaveta e limpar a marcação pelo SUCESSO do lote: recusa tem de lançar.
+              const r = editor.tentarLote(cs);
+              if (!r.ok) throw new Error(r.erro);
+              return r.criados;
+            }}
             foco={focoDosAmbientes}
             detalhes={(l) => detalhesDoAmbiente(l.id)}
             erro={editor.lastError}

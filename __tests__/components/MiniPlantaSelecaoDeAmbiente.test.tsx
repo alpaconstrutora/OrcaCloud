@@ -40,6 +40,14 @@ describe('MiniPlanta · ambiente clicável e selecionado', () => {
     expect(screen.getByRole('button', { name: 'Ambiente Quarto' })).toHaveAttribute('aria-pressed', 'false');
   });
 
+  it('o nome escrito em cima do cômodo não engole o clique', () => {
+    const { m } = cena();
+    const { container } = render(<MiniPlanta model={m} levelId={m.levels[0].id} caixa={caixaDosModelos([m])!} onClicarAmbiente={() => {}} />);
+    const textos = [...container.querySelectorAll('text')];
+    expect(textos.length).toBeGreaterThan(0);
+    for (const t of textos) expect(t).toHaveAttribute('pointer-events', 'none');
+  });
+
   it('sem onClicarAmbiente a miniatura não tem botões', () => {
     const { m } = cena();
     render(<MiniPlanta model={m} levelId={m.levels[0].id} caixa={caixaDosModelos([m])!} />);

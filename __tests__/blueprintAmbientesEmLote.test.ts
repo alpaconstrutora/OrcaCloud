@@ -54,7 +54,7 @@ describe('Ambientes em lote', () => {
 
   it('comandosDeUnidade: null tira da unidade e ignora id fora da lista', () => {
     const { a } = cena();
-    expect(comandosDeUnidade([linha({ id: a, rotulo: 'Sala' })], new Set([a, 'outro']), null)).toEqual([
+    expect(comandosDeUnidade([linha({ id: a, rotulo: 'Sala', unidadeId: 'u1' })], new Set([a, 'outro']), null)).toEqual([
       { type: 'SetUnidadeDoAmbiente', spaceId: a, unidadeId: null, nome: 'Sala' },
     ]);
   });
@@ -70,6 +70,18 @@ describe('Ambientes em lote', () => {
     // O de sem etiqueta aplica de verdade no kernel.
     const depois = applyBatch(m, [cmds[0]]).model;
     expect(depois.labels.find((l) => l.name === 'Ambiente 1')?.uso).toBe('COZINHA');
+  });
+
+  it('quem já está no alvo fica de fora: não cria etiqueta "Ambiente N" à toa', () => {
+    const linhas = [
+      linha({ id: 'a', rotulo: 'Ambiente 1', unidadeId: null, uso: null }),
+      linha({ id: 'b', rotulo: 'Sala', etiquetaId: 'lbl_b', unidadeId: 'u1', uso: 'SALA' }),
+    ];
+    const ids = new Set(['a', 'b']);
+    expect(comandosDeUnidade(linhas, ids, null)).toEqual([{ type: 'SetUnidadeDoAmbiente', spaceId: 'b', unidadeId: null, nome: 'Sala' }]);
+    expect(comandosDeUnidade(linhas, ids, 'u1')).toEqual([{ type: 'SetUnidadeDoAmbiente', spaceId: 'a', unidadeId: 'u1', nome: 'Ambiente 1' }]);
+    expect(comandosDeUso(linhas, ids, null)).toEqual([{ type: 'SetSpaceLabelProps', labelId: 'lbl_b', uso: null }]);
+    expect(comandosDeUso(linhas, ids, 'SALA')).toEqual([{ type: 'NameSpace', spaceId: 'a', name: 'Ambiente 1', uso: 'SALA' }]);
   });
 
   it('filtrarAmbientes: sem unidade, sem uso e pequenos (< 1 m²)', () => {

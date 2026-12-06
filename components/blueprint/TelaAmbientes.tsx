@@ -352,22 +352,38 @@ export default function TelaAmbientes({ model, levelId, linhas, unidades, pavime
         unidades={unidades}
         onFechar={() => setLoteAberto(false)}
         onAplicar={({ unidade, novaUnidade, uso }) => {
-          const ok = aplicar(() => {
-            let unidadeId: string | null | undefined = unidade === NAO_ALTERAR ? undefined : unidade || null;
-            if (unidade === NOVA) {
-              const criados = onRunBatch([{ type: 'AddUnidade', numero: novaUnidade.trim() }]);
-              unidadeId = criados[0];
+          let unidadeId: string | null | undefined = unidade === NAO_ALTERAR ? undefined : unidade || null;
+          let criada: { id: string; numero: string } | null = null;
+          if (unidade === NOVA) {
+            const numero = novaUnidade.trim();
+            let criados: string[];
+            try {
+              criados = onRunBatch([{ type: 'AddUnidade', numero }]);
+            } catch (e) {
+              setErroLocal(mensagem(e));
+              return;
             }
-            const cmds = [
-              ...(unidadeId !== undefined ? comandosDeUnidade(linhas, selecionados, unidadeId) : []),
-              ...(uso !== NAO_ALTERAR ? comandosDeUso(linhas, selecionados, (uso || null) as UsoDoAmbiente | null) : []),
-            ];
-            if (cmds.length > 0) onRunBatch(cmds);
-          });
-          if (ok) {
-            setLoteAberto(false);
-            setSelecionados(new Set());
+            if (!criados[0]) {
+              setErroLocal(`A unidade ${numero} não foi criada.`);
+              return;
+            }
+            criada = { id: criados[0], numero };
+            unidadeId = criada.id;
           }
+          const cmds = [
+            ...(unidadeId !== undefined ? comandosDeUnidade(linhas, selecionados, unidadeId) : []),
+            ...(uso !== NAO_ALTERAR ? comandosDeUso(linhas, selecionados, (uso || null) as UsoDoAmbiente | null) : []),
+          ];
+          try {
+            if (cmds.length > 0) onRunBatch(cmds);
+          } catch (e) {
+            // A unidade já existe: a gaveta passa a apontar para ela, e reaplicar não cria outra.
+            setErroLocal(criada ? `Unidade ${criada.numero} criada, mas os ambientes não foram atribuídos: ${mensagem(e)}` : mensagem(e));
+            return criada?.id;
+          }
+          setErroLocal(null);
+          setLoteAberto(false);
+          setSelecionados(new Set());
         }}
       />
 
@@ -422,7 +438,8 @@ function EdicaoEmLote({
   quantos: number;
   unidades: { id: string; rotulo: string }[];
   onFechar: () => void;
-  onAplicar: (escolha: { unidade: string; novaUnidade: string; uso: string }) => void;
+  /** Devolve o id da unidade que chegou a ser criada quando o resto do lote foi recusado. */
+  onAplicar: (escolha: { unidade: string; novaUnidade: string; uso: string }) => string | void;
 }) {
   const [unidade, setUnidade] = useState(NAO_ALTERAR);
   const [novaUnidade, setNovaUnidade] = useState('');
@@ -445,7 +462,7 @@ function EdicaoEmLote({
     <Sheet open={aberto} onClose={onFechar} size="md">
       <SheetHeader onClose={onFechar}>
         <SheetTitle>Editar {quantos === 1 ? '1 ambiente' : `${quantos} ambientes`}</SheetTitle>
-        <SheetDescription>O que ficar em "Não alterar" continua como está em cada ambiente. Tudo se desfaz com um Ctrl+Z.</SheetDescription>
+        <SheetDescription>O que ficar em "Não alterar" continua como está em cada ambiente. Desfaz-se com Ctrl+Z (criar unidade nova conta como um passo a mais).</SheetDescription>
       </SheetHeader>
       <SheetPanel className="p-6 space-y-8">
         <div className="grid grid-cols-2 gap-x-6 gap-y-4">
@@ -495,7 +512,13 @@ function EdicaoEmLote({
         <span title={motivo ?? undefined}>
           <button
             type="button"
-            onClick={() => onAplicar({ unidade, novaUnidade, uso })}
+            onClick={() => {
+              const criada = onAplicar({ unidade, novaUnidade, uso });
+              if (criada) {
+                setUnidade(criada);
+                setNovaUnidade('');
+              }
+            }}
             disabled={motivo !== null}
             className="h-9 rounded-[6px] bg-blue-600 px-3.5 text-sm font-medium text-white hover:bg-blue-700 disabled:cursor-not-allowed disabled:opacity-50"
           >

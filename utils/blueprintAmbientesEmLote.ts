@@ -43,10 +43,12 @@ export function filtrarAmbientes<L extends LinhaDoAmbiente>(linhas: readonly L[]
 
 export function comandosDeUso(linhas: readonly LinhaDoAmbiente[], ids: ReadonlySet<string>, uso: UsoDoAmbiente | null): Command[] {
   return linhas
-    .filter((l) => ids.has(l.id))
+    .filter((l) => ids.has(l.id) && (l.uso ?? null) !== uso)
     .map((l): Command => (l.etiquetaId ? { type: 'SetSpaceLabelProps', labelId: l.etiquetaId, uso } : { type: 'NameSpace', spaceId: l.id, name: l.rotulo, uso }));
 }
 
 export function comandosDeUnidade(linhas: readonly LinhaDoAmbiente[], ids: ReadonlySet<string>, unidadeId: string | null): Command[] {
-  return linhas.filter((l) => ids.has(l.id)).map((l): Command => ({ type: 'SetUnidadeDoAmbiente', spaceId: l.id, unidadeId, nome: l.rotulo }));
+  return linhas
+    .filter((l) => ids.has(l.id) && (l.unidadeId ?? null) !== unidadeId)
+    .map((l): Command => ({ type: 'SetUnidadeDoAmbiente', spaceId: l.id, unidadeId, nome: l.rotulo }));
 }

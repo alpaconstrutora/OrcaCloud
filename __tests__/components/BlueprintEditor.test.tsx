@@ -1030,6 +1030,24 @@ describe('BlueprintEditor · tela Ambientes', () => {
     expect(within(tela).getByTestId('mini-planta')).toBeInTheDocument();
   });
 
+  it('lote recusado pelo kernel (unidade nova repetida + uso): o erro fica, a gaveta fica e o uso não é gravado', async () => {
+    const k = await import('../../utils/blueprintKernel');
+    loadBranchModel.mockResolvedValue(k.applyCommand(await duasSalas(), { type: 'AddUnidade', numero: '101' }).model);
+    await montar();
+    const user = userEvent.setup();
+    const tela = await abrirTelaAmbientes();
+    await user.click(within(tela).getByLabelText('Selecionar Cozinha'));
+    await user.click(screen.getByRole('button', { name: 'Editar em lote' }));
+    const gaveta = await screen.findByRole('dialog', { name: /Editar 1 ambiente/ });
+    await user.selectOptions(within(gaveta).getByLabelText('Unidade'), '__nova__');
+    await user.type(within(gaveta).getByLabelText('Número da nova unidade'), '101');
+    await user.selectOptions(within(gaveta).getByLabelText('Uso'), 'COZINHA');
+    await user.click(within(gaveta).getByRole('button', { name: 'Aplicar' }));
+    expect(await within(tela).findByRole('alert')).toHaveTextContent('Já existe a unidade "101"');
+    expect(within(gaveta).getByRole('button', { name: 'Aplicar' })).toBeInTheDocument();
+    expect((within(tela).getByLabelText('Uso do ambiente Cozinha') as HTMLSelectElement).value).toBe('');
+  });
+
   it('o ribbon Analisar › Ambientes abre a mesma tela', async () => {
     loadBranchModel.mockResolvedValue(await duasSalas());
     await montar();

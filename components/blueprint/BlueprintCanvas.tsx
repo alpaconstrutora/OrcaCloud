@@ -11916,8 +11916,8 @@ export default function BlueprintCanvas({
       }
     }
     // CÔMODO → TELA AMBIENTES. Só no miolo: parede, abertura e as peças pequenas que se clicam por
-    // intenção (ponto, quadro, móvel, vaga, escada, núcleo, anotação, guarda-corpo, trecho, câmera)
-    // continuam com o duplo clique de sempre. Laje, bloco, sub-região, água, medição, corte e eixo NÃO
+    // intenção (ponto, quadro, móvel, vaga, escada, núcleo, anotação, guarda-corpo, trecho, câmera,
+    // pilar/viga, muro, rodapé) continuam com o duplo clique de sempre. Laje, bloco, sub-região, água, medição, corte e eixo NÃO
     // bloqueiam: são fundo ou atravessam a planta inteira — com eles na frente, o cômodo nunca abriria.
     if (tool === 'selecionar' && onAbrirAmbiente) {
       const { px, py } = posicao(e);
@@ -11935,7 +11935,10 @@ export default function BlueprintCanvas({
         !!anotacaoSob(mundo) ||
         !!guardaCorpoSob(mundo) ||
         !!trechoSob(mundo) ||
-        !!cameraSob(mundo);
+        !!cameraSob(mundo) ||
+        (estruturaSob(mundo)?.kind ?? 'LAJE') !== 'LAJE' ||
+        !!muroSob(mundo) ||
+        !!rodapeSob(mundo);
       if (s && !temPecaPorCima) {
         onAbrirAmbiente(s.id);
         return;

@@ -84,6 +84,30 @@ describe('BlueprintCanvas · duplo clique no cômodo abre a tela Ambientes', () 
     expect(onAbrirAmbiente).not.toHaveBeenCalled();
   });
 
+  it('com um pilar solto no miolo não abre (o duplo clique é do pilar)', () => {
+    const m0 = cena();
+    const m = applyCommand(m0, { type: 'AddStructural', levelId: m0.levels[0].id, kind: 'PILAR', pontos: [point(2000, 1500)], larguraMm: 300, profundidadeMm: 300, alturaMm: 2800 } as Command).model;
+    const { c, onAbrirAmbiente } = montar(m);
+    fireEvent.doubleClick(c, naTela({ x: 2000, y: 1500 }));
+    expect(onAbrirAmbiente).not.toHaveBeenCalled();
+  });
+
+  it('com um muro atravessando o miolo não abre', () => {
+    const m0 = cena();
+    const m = applyCommand(m0, { type: 'AddMuro', levelId: m0.levels[0].id, pontos: [point(500, 1500), point(3500, 1500)] }).model;
+    const { c, onAbrirAmbiente } = montar(m);
+    fireEvent.doubleClick(c, naTela({ x: 2000, y: 1500 }));
+    expect(onAbrirAmbiente).not.toHaveBeenCalled();
+  });
+
+  it('laje cobrindo a sala é fundo: abre o ambiente', () => {
+    const m0 = cena();
+    const m = applyCommand(m0, { type: 'AddStructural', levelId: m0.levels[0].id, kind: 'LAJE', pontos: [point(0, 0), point(4000, 0), point(4000, 3000), point(0, 3000)], larguraMm: 120, alturaMm: 120, baseMm: 2680 } as Command).model;
+    const { c, onAbrirAmbiente } = montar(m);
+    fireEvent.doubleClick(c, naTela({ x: 2000, y: 1500 }));
+    expect(onAbrirAmbiente).toHaveBeenCalledWith(m.spaces[0].id);
+  });
+
   it('fora de qualquer ambiente não abre', () => {
     const { c, onAbrirAmbiente } = montar(cena());
     fireEvent.doubleClick(c, naTela({ x: 9000, y: 9000 }));

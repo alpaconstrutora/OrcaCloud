@@ -776,7 +776,17 @@
  * (`spaces`) só onde um guarda-corpo preso nas duas pontas fecha uma face nova — o preso numa ponta só não
  * entra (não põe vértice no contorno). Goldens e marcos de casa/prédio passaram com a string em 0.110.0.
  */
-export const KERNEL_VERSION = 'blueprint-kernel-ts-0.111.0';
+/**
+ * ─── 0.111.0 → 0.112.0 (06/12/2026) — O USO DA ORGANIZAÇÃO NA ETIQUETA ──────────
+ *
+ * Pedido do usuário: *"posso usar outro nome entao preciso editar o existente e posso ter outros uso como por
+ * exemplo, escritório ou home office, então preciso criar novo. Enfim o padrão, criar, editar, excluir"*. Decisão:
+ * os usos valem NA ORGANIZAÇÃO (tabela `blueprint_usos_de_ambiente`). A etiqueta ganha `usoDoCatalogo` (o id dessa
+ * linha), só junto com `uso` — o uso de base, que as disciplinas continuam lendo. `NameSpace`, `PlaceSpaceLabel(s)`
+ * e `SetSpaceLabelProps` aceitam o campo; pedir um `uso` sem ele o derruba (volta ao rótulo padrão do uso). Forma
+ * nova só quando usado — omitido no canônico quando ausente, desenho antigo só muda pela string.
+ */
+export const KERNEL_VERSION = 'blueprint-kernel-ts-0.112.0';
 
 /**
  * Tolerância de junção/snap em milímetros.

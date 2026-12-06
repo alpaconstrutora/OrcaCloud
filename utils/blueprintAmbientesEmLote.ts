@@ -8,7 +8,7 @@
  *  - a UNIDADE também: `SetUnidadeDoAmbiente` leva o rótulo, que vira o nome da etiqueta quando o
  *    ambiente ainda não tem uma (o kernel recusa sem nome).
  */
-import type { Command, TipoDeAmbiente, UsoDoAmbiente } from './blueprintKernel';
+import { copiasDeInstancia, type BlueprintModel, type Command, type TipoDeAmbiente, type UsoDoAmbiente } from './blueprintKernel';
 
 /** Abaixo disto o ambiente é "pequeno" — sobra de importação, shaft, vão entre paredes. */
 export const AREA_PEQUENA_M2 = 1;
@@ -21,6 +21,8 @@ export interface LinhaDoAmbiente {
   etiquetaId: string | null;
   unidadeId: string | null;
   uso: UsoDoAmbiente | null;
+  /** O uso criado pela organização por cima de `uso` (id em `blueprint_usos_de_ambiente`), ou ausente/`null`. */
+  usoDoCatalogo?: string | null;
   tipoDeAmbiente: TipoDeAmbiente | null;
   areaM2: number;
   perimetroM: number;
@@ -28,12 +30,13 @@ export interface LinhaDoAmbiente {
 
 export type FiltroDosAmbientes = 'TODOS' | 'SEM_UNIDADE' | 'SEM_USO' | 'PEQUENOS';
 
-export function filtrarAmbientes<L extends LinhaDoAmbiente>(linhas: readonly L[], filtro: FiltroDosAmbientes): L[] {
+/** `classificado`: o mesmo critério do contador e do "próximo a classificar" (uso de catálogo excluído = sem uso). */
+export function filtrarAmbientes<L extends LinhaDoAmbiente>(linhas: readonly L[], filtro: FiltroDosAmbientes, classificado: (l: L) => boolean = (l) => !!l.uso): L[] {
   switch (filtro) {
     case 'SEM_UNIDADE':
       return linhas.filter((l) => l.unidadeId == null);
     case 'SEM_USO':
-      return linhas.filter((l) => l.uso == null);
+      return linhas.filter((l) => !classificado(l));
     case 'PEQUENOS':
       return linhas.filter((l) => l.areaM2 < AREA_PEQUENA_M2);
     default:
@@ -41,10 +44,21 @@ export function filtrarAmbientes<L extends LinhaDoAmbiente>(linhas: readonly L[]
   }
 }
 
-export function comandosDeUso(linhas: readonly LinhaDoAmbiente[], ids: ReadonlySet<string>, uso: UsoDoAmbiente | null): Command[] {
+/** O que gravar: o uso do kernel e, se é um uso criado pela organização, o id dele. */
+export interface EscolhaDeUso {
+  uso: UsoDoAmbiente;
+  usoDoCatalogo: string | null;
+}
+
+export function comandosDeUso(linhas: readonly LinhaDoAmbiente[], ids: ReadonlySet<string>, escolha: UsoDoAmbiente | EscolhaDeUso | null): Command[] {
+  const e: EscolhaDeUso | null = typeof escolha === 'string' ? { uso: escolha, usoDoCatalogo: null } : escolha;
+  const uso = e?.uso ?? null;
+  const doCatalogo = e?.usoDoCatalogo ?? null;
+  // O uso criado só vai quando há um; o padrão (sem ele) já derruba o criado no kernel.
+  const campos = doCatalogo ? { uso, usoDoCatalogo: doCatalogo } : { uso };
   return linhas
-    .filter((l) => ids.has(l.id) && (l.uso ?? null) !== uso)
-    .map((l): Command => (l.etiquetaId ? { type: 'SetSpaceLabelProps', labelId: l.etiquetaId, uso } : { type: 'NameSpace', spaceId: l.id, name: l.rotulo, uso }));
+    .filter((l) => ids.has(l.id) && ((l.uso ?? null) !== uso || (l.usoDoCatalogo ?? null) !== doCatalogo))
+    .map((l): Command => (l.etiquetaId ? { type: 'SetSpaceLabelProps', labelId: l.etiquetaId, ...campos } : { type: 'NameSpace', spaceId: l.id, name: l.rotulo, ...campos }));
 }
 
 /**
@@ -60,6 +74,21 @@ export function primeirasLinhasDoRotulo(
 ): string[] {
   const primeira = a.rotuloDoUso ?? opcoes.semUso ?? a.rotulo;
   return opcoes.nomeOriginal && a.rotulo !== primeira ? [primeira, a.rotulo] : [primeira];
+}
+
+/**
+ * EXCLUIR UM USO CRIADO (revisão de 06/12/2026): os ambientes que o usam voltam a "a classificar" — mas o kernel
+ * RECUSA editar a cópia (pavimento vinculado ao tipo, instância de grupo), e um lote com uma cópia não apagava nada.
+ * O comando vai só às etiquetas de ORIGEM; a propagação limpa as cópias. `ambientes` conta todas (as cópias também
+ * voltam) — é o número que a confirmação mostra.
+ */
+export function comandosParaExcluirUso(model: BlueprintModel, usoDoCatalogo: string): { comandos: Command[]; ambientes: number } {
+  const todas = model.labels.filter((l) => l.usoDoCatalogo === usoDoCatalogo);
+  if (todas.length === 0) return { comandos: [], ambientes: 0 };
+  const vinculados = new Set(model.levels.filter((l) => l.tipoDeId !== undefined).map((l) => l.id));
+  const copias = copiasDeInstancia(model);
+  const origens = todas.filter((l) => !vinculados.has(l.levelId) && !copias.has(l.uid));
+  return { comandos: origens.map((l): Command => ({ type: 'SetSpaceLabelProps', labelId: l.id, uso: null })), ambientes: todas.length };
 }
 
 export function comandosDeUnidade(linhas: readonly LinhaDoAmbiente[], ids: ReadonlySet<string>, unidadeId: string | null): Command[] {
@@ -92,14 +121,17 @@ export const COR_MARCADO = '#93c5fd';
 export const COR_SOB_O_MOUSE = '#fcd34d';
 export const COR_A_CLASSIFICAR = '#ffffff';
 
-/** A cor de cada cômodo na planta da tela: sob o mouse > marcado > cor do uso > branco (a classificar). */
-export function coresDaTela(linhas: readonly LinhaDoAmbiente[], marcados: ReadonlySet<string>, sobOMouse: string | null): Map<string, string> {
-  return new Map(
-    linhas.map((l) => [
-      l.id,
-      l.id === sobOMouse ? COR_SOB_O_MOUSE : marcados.has(l.id) ? COR_MARCADO : l.uso ? COR_DO_USO[l.uso] : COR_A_CLASSIFICAR,
-    ]),
-  );
+/**
+ * A cor de cada cômodo na planta da tela: sob o mouse > marcado > cor do uso > branco (a classificar). `corDoUso`
+ * é a do catálogo da organização (`null` = a classificar, ou uso excluído); sem ela, a cor padrão do uso.
+ */
+export function coresDaTela(
+  linhas: readonly LinhaDoAmbiente[],
+  marcados: ReadonlySet<string>,
+  sobOMouse: string | null,
+  corDoUso: (l: LinhaDoAmbiente) => string | null = (l) => (l.uso ? COR_DO_USO[l.uso] : null),
+): Map<string, string> {
+  return new Map(linhas.map((l) => [l.id, l.id === sobOMouse ? COR_SOB_O_MOUSE : marcados.has(l.id) ? COR_MARCADO : (corDoUso(l) ?? COR_A_CLASSIFICAR)]));
 }
 
 // ── Classificar em sequência (06/12/2026) ─────────────────────────────────────────────────────────────────
@@ -128,12 +160,18 @@ export function ordemParaClassificar<L extends LinhaDoAmbiente>(linhas: readonly
  * O primeiro SEM uso depois de `depoisDe` (no fim, volta ao começo). `ignorar` = os que acabaram de ser
  * classificados — as linhas só chegam atualizadas no render seguinte. `null` = não sobrou nenhum.
  */
-export function proximoAClassificar(ordem: readonly LinhaDoAmbiente[], depoisDe: string | null, ignorar: ReadonlySet<string>): string | null {
+export function proximoAClassificar(
+  ordem: readonly LinhaDoAmbiente[],
+  depoisDe: string | null,
+  ignorar: ReadonlySet<string>,
+  /** Padrão: tem uso. A tela passa a regra do catálogo (uso criado que foi excluído = a classificar). */
+  classificado: (l: LinhaDoAmbiente) => boolean = (l) => !!l.uso,
+): string | null {
   const n = ordem.length;
   const i = depoisDe ? ordem.findIndex((l) => l.id === depoisDe) : -1;
   for (let k = 1; k <= n; k++) {
     const l = ordem[(((i + k) % n) + n) % n];
-    if (!l.uso && !ignorar.has(l.id)) return l.id;
+    if (!classificado(l) && !ignorar.has(l.id)) return l.id;
   }
   return null;
 }

@@ -19,6 +19,7 @@ import {
   comandosDeUso,
   filtrarAmbientes,
   primeirasLinhasDoRotulo,
+  comandosParaExcluirUso,
   type LinhaDoAmbiente,
 } from '../utils/blueprintAmbientesEmLote';
 
@@ -137,6 +138,12 @@ describe('Ambientes em lote', () => {
     expect(filtrarAmbientes(linhas, 'SEM_USO').map((l) => l.id)).toEqual(['c']);
     expect(filtrarAmbientes(linhas, 'PEQUENOS').map((l) => l.id)).toEqual(['b']);
   });
+
+  it('filtrarAmbientes "Sem uso" usa o MESMO critério do contador: o uso excluído conta como sem uso', () => {
+    const linhas = [linha({ id: 'a', uso: 'SALA' }), linha({ id: 'orfao', uso: 'ESCRITORIO', usoDoCatalogo: 'apagado' })];
+    const classificado = (l: LinhaDoAmbiente) => !!l.uso && l.usoDoCatalogo !== 'apagado';
+    expect(filtrarAmbientes(linhas, 'SEM_USO', classificado).map((l) => l.id)).toEqual(['orfao']);
+  });
 });
 
 describe('primeirasLinhasDoRotulo (06/12/2026): o uso escrito na planta; o nome original é opção do Exibir', () => {
@@ -160,5 +167,81 @@ describe('primeirasLinhasDoRotulo (06/12/2026): o uso escrito na planta; o nome 
   it('sem uso com texto próprio (a tela Ambientes: "a classificar"); o nome só com a opção', () => {
     expect(primeirasLinhasDoRotulo({ rotulo: 'Ambiente 6', rotuloDoUso: null }, { nomeOriginal: false, semUso: 'a classificar' })).toEqual(['a classificar']);
     expect(primeirasLinhasDoRotulo({ rotulo: 'Ambiente 6', rotuloDoUso: null }, { nomeOriginal: true, semUso: 'a classificar' })).toEqual(['a classificar', 'Ambiente 6']);
+  });
+});
+
+describe('usos da organização no lote (06/12/2026)', () => {
+  const base = { nome: '', unidadeId: null, tipoDeAmbiente: null, areaM2: 10, perimetroM: 13 } as const;
+  const linhas: LinhaDoAmbiente[] = [
+    { ...base, id: 'a', rotulo: 'Ambiente 1', etiquetaId: 'lbl_a', uso: 'ESCRITORIO', usoDoCatalogo: null },
+    { ...base, id: 'b', rotulo: 'Ambiente 2', etiquetaId: 'lbl_b', uso: 'ESCRITORIO', usoDoCatalogo: 'u1' },
+    { ...base, id: 'c', rotulo: 'Ambiente 3', etiquetaId: null, uso: null, usoDoCatalogo: null },
+  ];
+  const todos = new Set(['a', 'b', 'c']);
+
+  it('um uso criado grava a base e o id; quem já o tem fica de fora', () => {
+    expect(comandosDeUso(linhas, todos, { uso: 'ESCRITORIO', usoDoCatalogo: 'u1' })).toEqual([
+      { type: 'SetSpaceLabelProps', labelId: 'lbl_a', uso: 'ESCRITORIO', usoDoCatalogo: 'u1' },
+      { type: 'NameSpace', spaceId: 'c', name: 'Ambiente 3', uso: 'ESCRITORIO', usoDoCatalogo: 'u1' },
+    ]);
+  });
+
+  it('o padrão (mesma base) tira o criado de quem o tinha', () => {
+    expect(comandosDeUso(linhas, todos, { uso: 'ESCRITORIO', usoDoCatalogo: null })).toEqual([
+      { type: 'SetSpaceLabelProps', labelId: 'lbl_b', uso: 'ESCRITORIO' },
+      { type: 'NameSpace', spaceId: 'c', name: 'Ambiente 3', uso: 'ESCRITORIO' },
+    ]);
+  });
+
+  it('o próximo a classificar segue o critério de quem chama (uso excluído conta como a classificar)', () => {
+    const classificado = (l: LinhaDoAmbiente) => !!l.uso && l.usoDoCatalogo !== 'u1';
+    expect(proximoAClassificar(linhas, 'a', new Set(), classificado)).toBe('b');
+    expect(proximoAClassificar(linhas, 'a', new Set())).toBe('c');
+  });
+
+  it('as cores seguem quem chama (a cor do uso da organização)', () => {
+    const cores = coresDaTela(linhas, new Set(), null, (l) => (l.usoDoCatalogo === 'u1' ? '#123456' : null));
+    expect(cores.get('b')).toBe('#123456');
+    expect(cores.get('a')).toBe(COR_A_CLASSIFICAR);
+    expect(coresDaTela(linhas, new Set(), null).get('a')).toBe(COR_DO_USO.ESCRITORIO);
+  });
+});
+
+describe('comandosParaExcluirUso — revisão de 06/12/2026: o kernel recusa editar a CÓPIA', () => {
+  /** Um cômodo 4 × 3 m no "Tipo", classificado com o uso criado X1 (base Escritório). */
+  function tipoComOffice(): { m: BlueprintModel; tipo: string } {
+    let m = applyCommand(emptyModel(), { type: 'AddLevel', name: 'Tipo', elevationMm: 0, defaultHeightMm: 2800 }).model;
+    const tipo = m.levels[0].id;
+    const w = (ax: number, ay: number, bx: number, by: number): Command => ({ type: 'AddWall', levelId: tipo, a: point(ax, ay), b: point(bx, by), thicknessMm: 150, heightMm: 2800 });
+    m = applyBatch(m, [w(0, 0, 4000, 0), w(4000, 0, 4000, 3000), w(4000, 3000, 0, 3000), w(0, 3000, 0, 0)]).model;
+    m = applyCommand(m, { type: 'NameSpace', spaceId: m.spaces[0].id, name: 'Office', uso: 'ESCRITORIO', usoDoCatalogo: 'X1' }).model;
+    return { m, tipo };
+  }
+
+  it('pavimento-tipo: manda só à origem, conta as duas, e o lote passa limpando a cópia', () => {
+    const { m: m0, tipo } = tipoComOffice();
+    const m = applyCommand(m0, { type: 'AddLevel', name: '2', elevationMm: 3000, defaultHeightMm: 2800, tipoDeId: tipo }).model;
+    expect(m.labels.filter((l) => l.usoDoCatalogo === 'X1')).toHaveLength(2);
+    const { comandos, ambientes } = comandosParaExcluirUso(m, 'X1');
+    expect(ambientes).toBe(2);
+    expect(comandos).toHaveLength(1);
+    const depois = applyBatch(m, comandos).model;
+    expect(depois.labels.filter((l) => l.usoDoCatalogo || l.uso)).toEqual([]);
+  });
+
+  it('instância de grupo: a cópia também fica de fora do lote', () => {
+    const { m: m0 } = tipoComOffice();
+    const m = applyCommand(m0, {
+      type: 'AddGrupo',
+      nome: 'Sala tipo',
+      wallIds: m0.walls.map((w) => w.id),
+      labelIds: m0.labels.map((l) => l.id),
+      instancias: [{ translacao: point(6000, 0) }],
+    }).model;
+    expect(m.labels.filter((l) => l.usoDoCatalogo === 'X1')).toHaveLength(2);
+    const { comandos, ambientes } = comandosParaExcluirUso(m, 'X1');
+    expect(ambientes).toBe(2);
+    expect(comandos).toHaveLength(1);
+    expect(applyBatch(m, comandos).model.labels.filter((l) => l.usoDoCatalogo || l.uso)).toEqual([]);
   });
 });

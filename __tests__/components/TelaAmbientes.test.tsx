@@ -1,0 +1,202 @@
+// @vitest-environment jsdom
+/**
+ * TELA AMBIENTES (05/12/2026, plano `docs/planos/2026-12-05-tela-de-ambientes.md`): *"Tem mais de 100
+ * ambientes em uma painel lateral estreito. Ficou muito confuso e de dificil navegação"* → *"tela
+ * inteira"* → *"inclua o duplo clique para abrir a tela de ambientes com ele selecionado"*.
+ */
+import React from 'react';
+import { fireEvent, render, screen } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { ConfirmProvider } from '../../components/ui/confirm';
+import TelaAmbientes, { type PropsDaTelaAmbientes } from '../../components/blueprint/TelaAmbientes';
+import { applyBatch, applyCommand, emptyModel, point, type BlueprintModel, type Command } from '../../utils/blueprintKernel';
+import type { LinhaDoAmbiente } from '../../utils/blueprintAmbientesEmLote';
+
+function cena(): { m: BlueprintModel; sala: string; coz: string } {
+  let m = applyCommand(emptyModel(), { type: 'AddLevel', name: 'Tipo', elevationMm: 0, defaultHeightMm: 2800 }).model;
+  const t = m.levels[0].id;
+  const w = (ax: number, ay: number, bx: number, by: number): Command => ({ type: 'AddWall', levelId: t, a: point(ax, ay), b: point(bx, by), thicknessMm: 150, heightMm: 2800 });
+  m = applyBatch(m, [w(0, 0, 8000, 0), w(8000, 0, 8000, 3000), w(8000, 3000, 0, 3000), w(0, 3000, 0, 0), w(4000, 0, 4000, 3000)]).model;
+  const [a, b] = [...m.spaces].sort((p, q) => Math.min(...p.ring.map((r) => r.x)) - Math.min(...q.ring.map((r) => r.x))).map((s) => s.id);
+  m = applyBatch(m, [
+    { type: 'NameSpace', spaceId: a, name: 'Sala' },
+    { type: 'NameSpace', spaceId: b, name: 'Cozinha' },
+  ]).model;
+  return { m, sala: m.spaces.find((s) => s.name === 'Sala')!.id, coz: m.spaces.find((s) => s.name === 'Cozinha')!.id };
+}
+
+function montar(over: Partial<PropsDaTelaAmbientes> = {}) {
+  const { m, sala, coz } = cena();
+  const linhas: LinhaDoAmbiente[] = [
+    { id: sala, nome: 'Sala', rotulo: 'Sala', etiquetaId: 'lbl_s', unidadeId: 'u101', uso: 'SALA', tipoDeAmbiente: null, areaM2: 11.4, perimetroM: 13.6 },
+    { id: coz, nome: 'Cozinha', rotulo: 'Cozinha', etiquetaId: 'lbl_c', unidadeId: null, uso: null, tipoDeAmbiente: null, areaM2: 11.4, perimetroM: 13.6 },
+    { id: 'shaft', nome: '', rotulo: 'Ambiente 3', etiquetaId: null, unidadeId: null, uso: null, tipoDeAmbiente: null, areaM2: 0.5, perimetroM: 2.8 },
+  ];
+  const props: PropsDaTelaAmbientes = {
+    model: m,
+    levelId: m.levels[0].id,
+    linhas,
+    unidades: [{ id: 'u101', rotulo: '101' }],
+    pavimentos: [
+      { id: m.levels[0].id, nome: 'Tipo' },
+      { id: 'lvl_2', nome: 'Cobertura' },
+    ],
+    onTrocarPavimento: vi.fn(),
+    onRun: vi.fn(),
+    onRunBatch: vi.fn(() => ['u9']),
+    foco: null,
+    detalhes: (l) => <p>detalhes de {l.rotulo}</p>,
+    erro: null,
+    ...over,
+  };
+  const r = render(
+    <ConfirmProvider>
+      <TelaAmbientes {...props} />
+    </ConfirmProvider>,
+  );
+  return { ...r, props, sala, coz };
+}
+
+describe('TelaAmbientes', () => {
+  beforeEach(() => {
+    localStorage.clear();
+    Element.prototype.scrollIntoView = vi.fn();
+  });
+
+  it('abre agrupada por unidade: "101" e "Área comum / sem unidade"', () => {
+    montar();
+    expect(screen.getByTitle('101')).toBeInTheDocument();
+    expect(screen.getByTitle('Área comum / sem unidade')).toBeInTheDocument();
+  });
+
+  it('filtro Situação › Pequenos mostra só o de 0,5 m²', async () => {
+    const user = userEvent.setup();
+    montar();
+    await user.click(screen.getByRole('button', { name: /Situação/ }));
+    await user.click(screen.getByRole('menuitemradio', { name: /Pequenos/ }));
+    expect(screen.getByLabelText('Selecionar Ambiente 3')).toBeInTheDocument();
+    expect(screen.queryByLabelText('Selecionar Sala')).not.toBeInTheDocument();
+  });
+
+  it('marcar dois e atribuir à 101 em lote = um runBatch com dois SetUnidadeDoAmbiente', async () => {
+    const user = userEvent.setup();
+    const { props, coz } = montar();
+    await user.click(screen.getByLabelText('Selecionar Cozinha'));
+    await user.click(screen.getByLabelText('Selecionar Ambiente 3'));
+    expect(screen.getByText(/2 selecionados/)).toBeInTheDocument();
+    await user.click(screen.getByRole('button', { name: 'Editar em lote' }));
+    await user.selectOptions(screen.getByLabelText('Unidade', { selector: 'select' }), 'u101');
+    await user.click(screen.getByRole('button', { name: 'Aplicar' }));
+    expect(props.onRunBatch).toHaveBeenCalledTimes(1);
+    expect(props.onRunBatch).toHaveBeenCalledWith([
+      { type: 'SetUnidadeDoAmbiente', spaceId: coz, unidadeId: 'u101', nome: 'Cozinha' },
+      { type: 'SetUnidadeDoAmbiente', spaceId: 'shaft', unidadeId: 'u101', nome: 'Ambiente 3' },
+    ]);
+  });
+
+  it('nova unidade no lote: cria a 305 e atribui com o id criado', async () => {
+    const user = userEvent.setup();
+    const { props, coz } = montar();
+    await user.click(screen.getByLabelText('Selecionar Cozinha'));
+    await user.click(screen.getByRole('button', { name: 'Editar em lote' }));
+    await user.selectOptions(screen.getByLabelText('Unidade', { selector: 'select' }), '__nova__');
+    await user.type(screen.getByLabelText('Número da nova unidade'), '305');
+    await user.click(screen.getByRole('button', { name: 'Aplicar' }));
+    expect(props.onRunBatch).toHaveBeenNthCalledWith(1, [{ type: 'AddUnidade', numero: '305' }]);
+    expect(props.onRunBatch).toHaveBeenNthCalledWith(2, [{ type: 'SetUnidadeDoAmbiente', spaceId: coz, unidadeId: 'u9', nome: 'Cozinha' }]);
+  });
+
+  it('Aplicar desligado diz o motivo quando nada vai mudar', async () => {
+    const user = userEvent.setup();
+    montar();
+    await user.click(screen.getByLabelText('Selecionar Cozinha'));
+    await user.click(screen.getByRole('button', { name: 'Editar em lote' }));
+    const aplicar = screen.getByRole('button', { name: 'Aplicar' });
+    expect(aplicar).toBeDisabled();
+    expect(aplicar.closest('[title]')).toHaveAttribute('title', 'Escolha a unidade ou o uso para aplicar');
+  });
+
+  it('erro do kernel no lote aparece acima da tabela e a gaveta continua aberta', async () => {
+    const user = userEvent.setup();
+    montar({
+      onRunBatch: vi.fn(() => {
+        throw new Error('travado por outro usuário');
+      }),
+    });
+    await user.click(screen.getByLabelText('Selecionar Cozinha'));
+    await user.click(screen.getByRole('button', { name: 'Editar em lote' }));
+    await user.selectOptions(screen.getByLabelText('Uso', { selector: 'select' }), 'COZINHA');
+    await user.click(screen.getByRole('button', { name: 'Aplicar' }));
+    expect(screen.getByRole('alert')).toHaveTextContent('travado por outro usuário');
+    expect(screen.getByRole('button', { name: 'Aplicar' })).toBeInTheDocument();
+  });
+
+  it('uso na linha = um runBatch com o comando daquele ambiente', async () => {
+    const user = userEvent.setup();
+    const { props } = montar();
+    await user.selectOptions(screen.getByLabelText('Uso do ambiente Cozinha'), 'COZINHA');
+    expect(props.onRunBatch).toHaveBeenCalledWith([{ type: 'SetSpaceLabelProps', labelId: 'lbl_c', uso: 'COZINHA' }]);
+  });
+
+  it('renomear na linha grava NameSpace', async () => {
+    const user = userEvent.setup();
+    const { props, sala } = montar();
+    await user.click(screen.getByRole('button', { name: 'Renomear Sala' }));
+    const campo = screen.getByLabelText('Nome do ambiente Sala');
+    await user.clear(campo);
+    await user.type(campo, 'Estar{Enter}');
+    expect(props.onRun).toHaveBeenCalledWith({ type: 'NameSpace', spaceId: sala, name: 'Estar' });
+  });
+
+  it('sem foco, a busca guardada vale (esconde o que não casa)', () => {
+    localStorage.setItem('blueprint:tela-ambientes:busca', JSON.stringify('xyz'));
+    montar();
+    expect(screen.queryByLabelText('Selecionar Cozinha')).not.toBeInTheDocument();
+  });
+
+  it('foco (duplo clique): busca e filtro guardados limpos, caixa marcada, linha rolada até a vista', () => {
+    localStorage.setItem('blueprint:tela-ambientes:busca', JSON.stringify('xyz'));
+    localStorage.setItem('blueprint:tela-ambientes:filtro', JSON.stringify('PEQUENOS'));
+    const { coz } = cena();
+    montar({ foco: { seq: 1, ids: [coz] } });
+    expect(screen.getByLabelText('Selecionar Cozinha')).toBeChecked();
+    expect(Element.prototype.scrollIntoView).toHaveBeenCalled();
+  });
+
+  it('clicar no cômodo da miniatura marca e desmarca a linha', () => {
+    montar();
+    const caixa = screen.getByLabelText('Selecionar Sala') as HTMLInputElement;
+    expect(caixa.checked).toBe(false);
+    fireEvent.click(screen.getByRole('button', { name: 'Ambiente Sala' }));
+    expect((screen.getByLabelText('Selecionar Sala') as HTMLInputElement).checked).toBe(true);
+    fireEvent.click(screen.getByRole('button', { name: 'Ambiente Sala' }));
+    expect((screen.getByLabelText('Selecionar Sala') as HTMLInputElement).checked).toBe(false);
+  });
+
+  it('clicar na linha abre a gaveta de detalhes', async () => {
+    const user = userEvent.setup();
+    montar();
+    await user.click(screen.getByRole('row', { name: /Ver detalhes de Cozinha/ }));
+    expect(screen.getByText('detalhes de Cozinha')).toBeInTheDocument();
+  });
+
+  it('trocar de pavimento avisa o editor e limpa a seleção', async () => {
+    const user = userEvent.setup();
+    const { props } = montar();
+    await user.click(screen.getByLabelText('Selecionar Cozinha'));
+    expect(screen.getByText(/1 selecionado/)).toBeInTheDocument();
+    await user.selectOptions(screen.getByLabelText('Pavimento'), 'lvl_2');
+    expect(props.onTrocarPavimento).toHaveBeenCalledWith('lvl_2');
+    expect(screen.queryByText(/1 selecionado/)).not.toBeInTheDocument();
+  });
+
+  it('a célula de unidade não abre a gaveta ao ser usada', async () => {
+    const user = userEvent.setup();
+    const { props, coz } = montar();
+    const sel = screen.getByLabelText('Unidade do ambiente Cozinha');
+    await user.selectOptions(sel, 'u101');
+    expect(props.onRunBatch).toHaveBeenCalledWith([{ type: 'SetUnidadeDoAmbiente', spaceId: coz, unidadeId: 'u101', nome: 'Cozinha' }]);
+    expect(screen.queryByText('detalhes de Cozinha')).not.toBeInTheDocument();
+  });
+});

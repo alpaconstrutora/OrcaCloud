@@ -16,6 +16,7 @@ import { catalogoDeUsos, PALETA_DE_USOS, type UsoDaOrganizacao } from '../../uti
 import type { UsosDoAmbiente } from '../../hooks/useUsosDoAmbiente';
 import type { EmpreendimentoDaTela } from '../../components/blueprint/TrazerUnidadesDoEmpreendimento';
 import type { EmpreendimentoTower, EmpreendimentoUnit } from '../../types/empreendimento';
+import { andarComDoisAptos } from '../fixtures/andarComDoisAptos';
 
 /** O catálogo da organização sem banco: as linhas dadas, `salvar`/`excluir` espiões. */
 function usosFalsos(linhas: UsoDaOrganizacao[] = []): UsosDoAmbiente & { salvar: ReturnType<typeof vi.fn>; excluir: ReturnType<typeof vi.fn> } {
@@ -822,5 +823,218 @@ describe('TelaAmbientes · aviso do uso que não voltou', () => {
   it('mostra o aviso do catálogo', () => {
     montar({ usos: { ...usosFalsos(), aviso: 'O Ctrl+Z trouxe de volta ambientes do uso "Home office", mas não foi possível recriá-lo' } });
     expect(screen.getAllByRole('alert').some((a) => /não foi possível recriá-lo/.test(a.textContent ?? ''))).toBe(true);
+  });
+});
+
+/**
+ * DIVIDIR PELAS PORTAS (07/12/2026). Decisões do usuário: ele marca a área comum na planta (o app sugere) e escolhe a
+ * unidade de cada grupo num resumo antes de aplicar.
+ */
+describe('TelaAmbientes · dividir as unidades pelas portas', () => {
+  /** `preparar` mexe no andar antes de abrir a tela (unidades a mais, cômodo sem nome…). */
+  function montarAndar(preparar: (m: BlueprintModel, id: (nome: string) => string) => BlueprintModel = (m) => m) {
+    const { m, levelId, id } = andarComDoisAptos();
+    const m1 = preparar(applyCommand(m, { type: 'AddUnidade', numero: '101' }).model, id);
+    const u101 = m1.unidades.find((u) => u.numero === '101')!.id;
+    const linhas: LinhaDoAmbiente[] = m1.spaces.map((s, i) => ({ id: s.id, nome: s.name ?? '', rotulo: s.name || `Cômodo ${i + 1}`, etiquetaId: null, unidadeId: null, uso: null, tipoDeAmbiente: null, areaM2: 10, perimetroM: 13 }));
+    let atual = m1;
+    const onRunBatch = vi.fn((cs: Command[]) => {
+      const r = applyBatch(atual, cs);
+      atual = r.model;
+      return r.diff.created;
+    });
+    const r = montar({ model: m1, levelId, linhas, unidades: m1.unidades.map((u) => ({ id: u.id, rotulo: u.numero })), pavimentos: [{ id: levelId, nome: 'Tipo' }], onRunBatch });
+    return { ...r, id, u101, onRunBatch, modelo: () => atual };
+  }
+  const abrirResumo = async (user: ReturnType<typeof userEvent.setup>) => {
+    await user.click(screen.getByRole('button', { name: 'Dividir pelas portas' }));
+    await user.click(screen.getByRole('button', { name: 'Dividir o resto pelas portas' }));
+    return screen.getByRole('region', { name: 'Dividir pelas portas' });
+  };
+  const daUnidade = (m: BlueprintModel, unidadeId: string, ...spaceIds: string[]) =>
+    spaceIds.reduce((x, spaceId) => applyCommand(x, { type: 'SetUnidadeDoAmbiente', spaceId, unidadeId }).model, m);
+
+  // Revisão de 07/12/2026.
+  it('pavimento cópia do tipo: Dividir desligado dizendo onde dividir', () => {
+    montarAndar((m) => ({ ...m, levels: m.levels.map((l) => ({ ...l, tipoDeId: 'lvl_tipo' })) }));
+    const botao = screen.getByRole('button', { name: 'Dividir pelas portas' });
+    expect(botao).toBeDisabled();
+    expect(botao.closest('[title]')).toHaveAttribute('title', expect.stringMatching(/cópia do tipo.*divida no pavimento tipo/));
+  });
+
+  it('o desenho mudou com o resumo aberto: volta à área comum avisando (os grupos eram do desenho antigo)', async () => {
+    const user = userEvent.setup();
+    const r = montarAndar();
+    await abrirResumo(user);
+    r.props.model = applyCommand(r.props.model, { type: 'AddUnidade', numero: '999' }).model;
+    r.rerender();
+    const painel = screen.getByRole('region', { name: 'Dividir pelas portas' });
+    expect(painel).toHaveTextContent(/1 de 2/);
+    expect(painel).toHaveTextContent(/O desenho mudou/);
+  });
+
+  it('unidades novas criadas mas o lote dos cômodos recusado: diz o que ficou e volta à área comum', async () => {
+    const user = userEvent.setup();
+    const r = montarAndar();
+    const painel = await abrirResumo(user);
+    await user.selectOptions(within(painel).getByLabelText('Unidade do grupo A'), 'COMUM');
+    await user.selectOptions(within(painel).getByLabelText('Unidade do grupo B'), 'NOVA');
+    await user.type(within(painel).getByLabelText('Número da nova unidade do grupo B'), '102');
+    const real = r.onRunBatch.getMockImplementation()!;
+    r.onRunBatch.mockImplementation((cs: Command[]) => {
+      if (cs[0].type === 'SetUnidadeDoAmbiente') throw new Error('recusado pelo kernel');
+      return real(cs);
+    });
+    await user.click(within(painel).getByRole('button', { name: 'Aplicar a divisão' }));
+    expect(screen.getByRole('alert')).toHaveTextContent(/Unidade 102 criada, mas os cômodos não foram atribuídos: recusado pelo kernel/);
+    expect(screen.getByRole('region', { name: 'Dividir pelas portas' })).toHaveTextContent(/1 de 2/);
+  });
+
+  it('com unidade nova, o aviso diz que são dois Ctrl+Z; sem, um', async () => {
+    const user = userEvent.setup();
+    const { u101 } = montarAndar();
+    let painel = await abrirResumo(user);
+    await user.selectOptions(within(painel).getByLabelText('Unidade do grupo A'), u101);
+    await user.selectOptions(within(painel).getByLabelText('Unidade do grupo B'), 'NOVA');
+    await user.type(within(painel).getByLabelText('Número da nova unidade do grupo B'), '102');
+    await user.click(within(painel).getByRole('button', { name: 'Aplicar a divisão' }));
+    expect(await screen.findByRole('status')).toHaveTextContent(/Ctrl\+Z duas vezes desfaz/);
+    painel = await abrirResumo(user);
+    await user.selectOptions(within(painel).getByLabelText('Unidade do grupo A'), u101);
+    await user.selectOptions(within(painel).getByLabelText('Unidade do grupo B'), 'COMUM');
+    await user.click(within(painel).getByRole('button', { name: 'Aplicar a divisão' }));
+    expect(screen.getByRole('status')).toHaveTextContent(/Ctrl\+Z desfaz/);
+    expect(screen.getByRole('status')).not.toHaveTextContent(/duas vezes/);
+  });
+
+  it('número da unidade nova começa vazio (com exemplo), e Aplicar diz que falta', async () => {
+    const user = userEvent.setup();
+    const painel = await (montarAndar(), abrirResumo(user));
+    const numero = within(painel).getByLabelText('Número da nova unidade do grupo A');
+    expect(numero).toHaveValue('');
+    expect(numero).toHaveAttribute('placeholder', expect.stringMatching(/ex\./i));
+    expect(within(painel).getByRole('button', { name: 'Aplicar a divisão' }).closest('[title]')).toHaveAttribute('title', expect.stringMatching(/Informe o número/));
+  });
+
+  it('no resumo a planta escreve o grupo de cada cômodo, a dica explica as cores e os botões vêm antes da tabela', async () => {
+    const user = userEvent.setup();
+    const { id } = montarAndar();
+    const painel = await abrirResumo(user);
+    const linhasDe = (spaceId: string) => canvas.props!.rotulosDeAmbiente!.find((x) => x.spaceId === spaceId)!.linhas;
+    expect(linhasDe(id('Sala A'))[0]).toBe('Grupo A');
+    expect(linhasDe(id('Dorm B'))[0]).toBe('Grupo B');
+    expect(linhasDe(id('Corredor'))[0]).toBe('Área comum');
+    expect(canvas.props!.dica).toMatch(/Cada cor é um grupo/);
+    const aplicar = within(painel).getByRole('button', { name: 'Aplicar a divisão' });
+    expect(aplicar.compareDocumentPosition(within(painel).getByRole('table')) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+  });
+
+  it('a unidade que o grupo já tem vem primeiro na lista; nada a mudar avisa em vez de dizer "aplicada"', async () => {
+    const user = userEvent.setup();
+    const { onRunBatch } = montarAndar((m0, id) => {
+      const m = applyCommand(m0, { type: 'AddUnidade', numero: '102' }).model;
+      const u = (n: string) => m.unidades.find((x) => x.numero === n)!.id;
+      return daUnidade(daUnidade(m, u('101'), id('Sala A'), id('Dorm A')), u('102'), id('Sala B'), id('Dorm B'));
+    });
+    const painel = await abrirResumo(user);
+    const opcoes = within(within(painel).getByLabelText('Unidade do grupo B')).getAllByRole('option');
+    expect(opcoes[0]).toHaveTextContent('102');
+    onRunBatch.mockClear();
+    await user.click(within(painel).getByRole('button', { name: 'Aplicar a divisão' }));
+    expect(onRunBatch).not.toHaveBeenCalled();
+    expect(screen.getByRole('status')).toHaveTextContent(/Nada mudou/);
+  });
+
+  it('cômodo sem nome ganha a etiqueta com o rótulo da lista', async () => {
+    const user = userEvent.setup();
+    let semNome = '';
+    const { onRunBatch } = montarAndar((m, id) => {
+      semNome = id('Dorm B');
+      return { ...m, spaces: m.spaces.map((s) => (s.id === semNome ? { ...s, name: undefined, labelUid: undefined } : s)) };
+    });
+    const painel = await abrirResumo(user);
+    await user.selectOptions(within(painel).getByLabelText('Unidade do grupo A'), 'COMUM');
+    await user.selectOptions(within(painel).getByLabelText('Unidade do grupo B'), 'NOVA');
+    await user.type(within(painel).getByLabelText('Número da nova unidade do grupo B'), '102');
+    await user.click(within(painel).getByRole('button', { name: 'Aplicar a divisão' }));
+    const cmd = onRunBatch.mock.calls.flatMap((c) => c[0]).find((c) => c.type === 'SetUnidadeDoAmbiente' && c.spaceId === semNome);
+    const i = canvas.props!.model.spaces.findIndex((s) => s.id === semNome);
+    expect(cmd).toMatchObject({ nome: `Cômodo ${i + 1}` }); // o da lista, não o "Ambiente N" do kernel
+  });
+
+  it('abre com a área comum sugerida marcada na planta e explica o que fazer', async () => {
+    const user = userEvent.setup();
+    const { id } = montarAndar();
+    await user.click(screen.getByRole('button', { name: 'Dividir pelas portas' }));
+    const painel = screen.getByRole('region', { name: 'Dividir pelas portas' });
+    expect(painel).toHaveTextContent(/Marque na planta a área comum/);
+    expect(canvas.props!.coresDosAmbientes!.get(id('Corredor'))).toBe(COR_MARCADO);
+    expect(canvas.props!.coresDosAmbientes!.get(id('Sala A'))).not.toBe(COR_MARCADO);
+    expect(painel).toHaveTextContent(/O app marcou 1 que reconheceu/);
+    // Marcar mais um na planta muda a contagem dos marcados, não a do que o app sugeriu.
+    act(() => canvas.props!.onClicarAmbiente!(id('Dorm B')));
+    expect(painel).toHaveTextContent(/2 cômodos marcados como área comum/);
+    expect(painel).toHaveTextContent(/O app marcou 1 que reconheceu/);
+  });
+
+  it('divide o resto em grupos, a unidade de cada um no resumo, e aplica: existente, nova e área comum', async () => {
+    const user = userEvent.setup();
+    const { id, u101, onRunBatch, modelo } = montarAndar();
+    await user.click(screen.getByRole('button', { name: 'Dividir pelas portas' }));
+    await user.click(screen.getByRole('button', { name: 'Dividir o resto pelas portas' }));
+    const painel = screen.getByRole('region', { name: 'Dividir pelas portas' });
+    expect(within(painel).getAllByRole('row')).toHaveLength(3); // cabeçalho + 2 grupos
+    expect(painel).toHaveTextContent(/Sala A.*Dorm A/);
+    // Cada grupo pinta a planta com uma cor; a área comum fica cinza.
+    const cores = canvas.props!.coresDosAmbientes!;
+    expect(cores.get(id('Sala A'))).toBe(cores.get(id('Dorm A')));
+    expect(cores.get(id('Sala A'))).not.toBe(cores.get(id('Sala B')));
+    await user.selectOptions(within(painel).getByLabelText('Unidade do grupo A'), u101);
+    await user.selectOptions(within(painel).getByLabelText('Unidade do grupo B'), 'NOVA');
+    const numero = within(painel).getByLabelText('Número da nova unidade do grupo B');
+    await user.clear(numero);
+    await user.type(numero, '102');
+    await user.click(within(painel).getByRole('button', { name: 'Aplicar a divisão' }));
+    expect(onRunBatch.mock.calls[0][0]).toEqual([{ type: 'AddUnidade', numero: '102' }]);
+    const m = modelo();
+    const unidadeDe = (nome: string) => m.unidades.find((u) => u.etiquetaUids.includes(m.spaces.find((s) => s.id === id(nome))!.labelUid!))?.numero ?? null;
+    expect([unidadeDe('Sala A'), unidadeDe('Dorm A'), unidadeDe('Sala B'), unidadeDe('Dorm B'), unidadeDe('Corredor')]).toEqual(['101', '101', '102', '102', null]);
+    expect(screen.queryByRole('region', { name: 'Dividir pelas portas' })).toBeNull();
+    expect(await screen.findByRole('status')).toHaveTextContent(/2 grupos/);
+  });
+
+  it('nova unidade com número que já existe: Aplicar desligado dizendo por quê', async () => {
+    const user = userEvent.setup();
+    montarAndar();
+    await user.click(screen.getByRole('button', { name: 'Dividir pelas portas' }));
+    await user.click(screen.getByRole('button', { name: 'Dividir o resto pelas portas' }));
+    const painel = screen.getByRole('region', { name: 'Dividir pelas portas' });
+    await user.selectOptions(within(painel).getByLabelText('Unidade do grupo A'), 'NOVA');
+    const numero = within(painel).getByLabelText('Número da nova unidade do grupo A');
+    await user.clear(numero);
+    await user.type(numero, '101');
+    const aplicar = within(painel).getByRole('button', { name: 'Aplicar a divisão' });
+    expect(aplicar).toBeDisabled();
+    expect(aplicar.closest('[title]')).toHaveAttribute('title', expect.stringMatching(/101.*já existe/));
+  });
+
+  it('trocar de pavimento no meio fecha a divisão (os grupos eram do outro)', async () => {
+    const user = userEvent.setup();
+    const r = montarAndar();
+    await user.click(screen.getByRole('button', { name: 'Dividir pelas portas' }));
+    await user.click(screen.getByRole('button', { name: 'Dividir o resto pelas portas' }));
+    r.props.levelId = 'lvl_outro';
+    r.rerender();
+    expect(screen.queryByRole('region', { name: 'Dividir pelas portas' })).toBeNull();
+  });
+
+  it('Cancelar sai sem mexer no desenho e desmarca', async () => {
+    const user = userEvent.setup();
+    const { onRunBatch } = montarAndar();
+    await user.click(screen.getByRole('button', { name: 'Dividir pelas portas' }));
+    await user.click(screen.getByRole('button', { name: 'Cancelar a divisão' }));
+    expect(screen.queryByRole('region', { name: 'Dividir pelas portas' })).toBeNull();
+    expect(onRunBatch).not.toHaveBeenCalled();
+    expect([...canvas.props!.coresDosAmbientes!.values()]).not.toContain(COR_MARCADO);
   });
 });

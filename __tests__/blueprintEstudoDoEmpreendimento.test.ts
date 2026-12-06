@@ -144,6 +144,25 @@ vi.mock('../services/blueprintService', () => ({
   },
 }));
 
+const chavesQueFalham = new Set<string>();
+/** A RLS recorta em silêncio: sem erro, 0 linhas. */
+const chavesQueARlsFiltra = new Set<string>();
+vi.mock('../lib/supabase', () => ({
+  supabase: {
+    from: (tabela: string) => ({
+      update: (patch: Record<string, unknown>) => ({
+        eq: (_col: string, id: string) => ({
+          select: async () => {
+            chamadas.push(`${tabela} ${id} ${String(patch.blueprint_unidade_chave)}`);
+            if (chavesQueFalham.has(id)) return { data: null, error: { message: 'recusado' } };
+            return { data: chavesQueARlsFiltra.has(id) ? [] : [{ id }], error: null };
+          },
+        }),
+      }),
+    }),
+  },
+}));
+
 const { blueprintEstudoDoEmpreendimento } = await import('../services/blueprintEstudoDoEmpreendimento');
 
 describe('serviço: criar estudo sem desenho', () => {
@@ -156,7 +175,10 @@ describe('serviço: criar estudo sem desenho', () => {
   it('cria na organização DO EMPREENDIMENTO, grava o rascunho e vincula', async () => {
     const r = await blueprintEstudoDoEmpreendimento.criar('e1');
     expect(r.studyId).toBe('std_novo');
-    expect(chamadas).toEqual(['createStudy org_do_emp Áreas — Residencial', 'saveDraft br_1', 'update e1 {"blueprint_study_id":"std_novo"}']);
+    const daUnidade = (c: string) => c.startsWith('empreendimento_units');
+    expect(chamadas.filter((c) => !daUnidade(c))).toEqual(['createStudy org_do_emp Áreas — Residencial', 'saveDraft br_1', 'update e1 {"blueprint_study_id":"std_novo"}']);
+    // A unidade 101 nasce ligada (Fase 9): a chave é o uid da Unidade da Planta.
+    expect(chamadas.filter(daUnidade)).toEqual([expect.stringMatching(/^empreendimento_units u-101 \S+$/)]);
   });
 
   it('recusa quando já há estudo vinculado — não cria nada', async () => {
@@ -169,5 +191,33 @@ describe('serviço: criar estudo sem desenho', () => {
     falharVinculo = true;
     await expect(blueprintEstudoDoEmpreendimento.criar('e1')).rejects.toThrow('falhou o vínculo');
     expect(chamadas.at(-1)).toBe('archiveStudy std_novo');
+  });
+});
+
+describe('serviço: ligar unidades do Empreendimento às da Planta', () => {
+  beforeEach(() => {
+    chamadas.length = 0;
+    chavesQueFalham.clear();
+    chavesQueARlsFiltra.clear();
+  });
+
+  it('update que a RLS filtrou (0 linhas, sem erro) conta como falha', async () => {
+    chavesQueARlsFiltra.add('u1');
+    expect(await blueprintEstudoDoEmpreendimento.ligarUnidades([{ unitId: 'u1', chave: 'k' }])).toBe(1);
+  });
+
+  it('grava a chave em cada unidade e devolve quantas falharam', async () => {
+    chavesQueFalham.add('u2');
+    const falhas = await blueprintEstudoDoEmpreendimento.ligarUnidades([
+      { unitId: 'u1', chave: 'uid-1' },
+      { unitId: 'u2', chave: 'uid-2' },
+    ]);
+    expect(chamadas).toEqual(['empreendimento_units u1 uid-1', 'empreendimento_units u2 uid-2']);
+    expect(falhas).toBe(1);
+  });
+
+  it('nada a ligar: não vai ao banco', async () => {
+    expect(await blueprintEstudoDoEmpreendimento.ligarUnidades([])).toBe(0);
+    expect(chamadas).toEqual([]);
   });
 });

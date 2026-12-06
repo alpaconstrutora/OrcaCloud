@@ -52,6 +52,17 @@ export function rotuloDoAndar(n: number): string {
 
 const cortar = (s: string, max: number) => (s.length > max ? s.slice(0, max).trimEnd() : s);
 
+/**
+ * O número da unidade no estudo: o nome do Empreendimento cortado em 16 caracteres e ÚNICO (o kernel recusa número
+ * repetido) — repetido ganha "-2", "-3"… sem passar do limite. Uma regra só: o estudo sem desenho e o "Trazer
+ * unidades do Empreendimento" da tela Ambientes (`utils/blueprintTrazerUnidades.ts`).
+ */
+export function numeroUnicoDaUnidade(original: string, usados: ReadonlySet<string>): string {
+  let numero = cortar(original, MAX_NUMERO_DE_UNIDADE);
+  for (let n = 2; usados.has(numero); n++) numero = cortar(original, MAX_NUMERO_DE_UNIDADE - String(n).length - 1) + `-${n}`;
+  return numero;
+}
+
 export function montarEstudoDoEmpreendimento(
   emp: Pick<EmpreendimentoWithChildren, 'name' | 'towers' | 'common_areas'>,
   pavimentosPorTorre: Map<string, EmpreendimentoFloor[]> = new Map(),
@@ -114,8 +125,7 @@ export function montarEstudoDoEmpreendimento(
   for (const t of torres) {
     for (const u of t.units ?? []) {
       const original = (u.name ?? '').trim() || `Unidade ${++semNome}`;
-      let numero = cortar(original, MAX_NUMERO_DE_UNIDADE);
-      for (let n = 2; usados.has(numero); n++) numero = cortar(original, MAX_NUMERO_DE_UNIDADE - String(n).length - 1) + `-${n}`;
+      const numero = numeroUnicoDaUnidade(original, usados);
       if (numero !== original) avisos.push(`Unidade "${original}" entrou como "${numero}" (o número tem até ${MAX_NUMERO_DE_UNIDADE} caracteres e é único).`);
       usados.add(numero);
       const nivel = u.floor !== undefined && u.floor !== null ? levelIdDe.get(chave(t.id, u.floor)) ?? null : null;

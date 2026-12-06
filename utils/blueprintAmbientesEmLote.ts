@@ -52,3 +52,73 @@ export function comandosDeUnidade(linhas: readonly LinhaDoAmbiente[], ids: Reado
     .filter((l) => ids.has(l.id) && (l.unidadeId ?? null) !== unidadeId)
     .map((l): Command => ({ type: 'SetUnidadeDoAmbiente', spaceId: l.id, unidadeId, nome: l.rotulo }));
 }
+
+// ── Cores da planta na tela Ambientes (06/12/2026) ─────────────────────────────────────────────────────
+// *"ficou ruim para classificar o uso … tem que ficar abrindo a tela de ambiente fechar para voltar a planta"*:
+// a tela ganhou a planta grande, e as cores mostram o progresso — branco = falta classificar.
+
+/** Uma cor clara por uso (os botões de uso usam a mesma — servem de legenda). FONTE ÚNICA. */
+export const COR_DO_USO: Record<UsoDoAmbiente, string> = {
+  SALA: '#fed7aa',
+  VARANDA: '#fecdd3',
+  ESCRITORIO: '#fbcfe8',
+  DORMITORIO: '#ddd6fe',
+  SUITE: '#e9d5ff',
+  BANHEIRO: '#a5f3fc',
+  LAVABO: '#99f6e4',
+  COZINHA: '#bbf7d0',
+  AREA_DE_SERVICO: '#d9f99d',
+  CIRCULACAO: '#e2e8f0',
+  GARAGEM: '#d6d3d1',
+  DEPOSITO: '#e7e5e4',
+  OUTRO: '#cbd5e1',
+};
+export const COR_MARCADO = '#93c5fd';
+export const COR_SOB_O_MOUSE = '#fcd34d';
+export const COR_A_CLASSIFICAR = '#ffffff';
+
+/** A cor de cada cômodo na planta da tela: sob o mouse > marcado > cor do uso > branco (a classificar). */
+export function coresDaTela(linhas: readonly LinhaDoAmbiente[], marcados: ReadonlySet<string>, sobOMouse: string | null): Map<string, string> {
+  return new Map(
+    linhas.map((l) => [
+      l.id,
+      l.id === sobOMouse ? COR_SOB_O_MOUSE : marcados.has(l.id) ? COR_MARCADO : l.uso ? COR_DO_USO[l.uso] : COR_A_CLASSIFICAR,
+    ]),
+  );
+}
+
+// ── Classificar em sequência (06/12/2026) ─────────────────────────────────────────────────────────────────
+const COMPARAR_NOMES = new Intl.Collator('pt-BR', { numeric: true, sensitivity: 'base' });
+
+/**
+ * A ordem em que o "próximo a classificar" anda: a do agrupamento padrão da tela — por unidade (área comum / sem
+ * unidade por último) e, dentro dela, pelo nome com número natural ("Ambiente 2" antes de "Ambiente 10").
+ */
+export function ordemParaClassificar<L extends LinhaDoAmbiente>(linhas: readonly L[], rotuloDaUnidade: ReadonlyMap<string, string>): L[] {
+  const unidade = (l: L) => (l.unidadeId ? (rotuloDaUnidade.get(l.unidadeId) ?? l.unidadeId) : null);
+  return [...linhas].sort((a, b) => {
+    const ua = unidade(a);
+    const ub = unidade(b);
+    if (ua !== ub) {
+      if (ua === null) return 1;
+      if (ub === null) return -1;
+      const c = COMPARAR_NOMES.compare(ua, ub);
+      if (c !== 0) return c;
+    }
+    return COMPARAR_NOMES.compare(a.rotulo, b.rotulo);
+  });
+}
+
+/**
+ * O primeiro SEM uso depois de `depoisDe` (no fim, volta ao começo). `ignorar` = os que acabaram de ser
+ * classificados — as linhas só chegam atualizadas no render seguinte. `null` = não sobrou nenhum.
+ */
+export function proximoAClassificar(ordem: readonly LinhaDoAmbiente[], depoisDe: string | null, ignorar: ReadonlySet<string>): string | null {
+  const n = ordem.length;
+  const i = depoisDe ? ordem.findIndex((l) => l.id === depoisDe) : -1;
+  for (let k = 1; k <= n; k++) {
+    const l = ordem[(((i + k) % n) + n) % n];
+    if (!l.uso && !ignorar.has(l.id)) return l.id;
+  }
+  return null;
+}

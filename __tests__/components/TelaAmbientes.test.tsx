@@ -5,13 +5,34 @@
  * inteira"* → *"inclua o duplo clique para abrir a tela de ambientes com ele selecionado"*.
  */
 import React from 'react';
-import { fireEvent, render, screen } from '@testing-library/react';
+import { act, fireEvent, render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { ConfirmProvider } from '../../components/ui/confirm';
 import TelaAmbientes, { type PropsDaTelaAmbientes } from '../../components/blueprint/TelaAmbientes';
 import { applyBatch, applyCommand, emptyModel, point, type BlueprintModel, type Command } from '../../utils/blueprintKernel';
-import type { LinhaDoAmbiente } from '../../utils/blueprintAmbientesEmLote';
+import { COR_MARCADO, COR_SOB_O_MOUSE, type LinhaDoAmbiente } from '../../utils/blueprintAmbientesEmLote';
+
+/**
+ * A planta da tela é o `BlueprintCanvas` (canvas 2D, sem pixels no jsdom): aqui ele é trocado por um falso que
+ * guarda as props — cores, navegação e o clique no cômodo. O clique no canvas DE VERDADE está no teste do editor.
+ */
+type PropsDoCanvas = {
+  tool: string;
+  levelId: string | null;
+  selectedIds: string[];
+  componentes?: unknown[];
+  coresDosAmbientes?: Map<string, string>;
+  navegacao?: { seq: number; acao: string; em?: { x: number; y: number }; caixa?: { minX: number; minY: number; maxX: number; maxY: number } } | null;
+  onClicarAmbiente?: (id: string) => void;
+};
+const canvas = vi.hoisted(() => ({ props: null as null | PropsDoCanvas }));
+vi.mock('../../components/blueprint/BlueprintCanvas', () => ({
+  default: (p: PropsDoCanvas) => {
+    canvas.props = p;
+    return null;
+  },
+}));
 
 function cena(): { m: BlueprintModel; sala: string; coz: string } {
   let m = applyCommand(emptyModel(), { type: 'AddLevel', name: 'Tipo', elevationMm: 0, defaultHeightMm: 2800 }).model;
@@ -55,7 +76,13 @@ function montar(over: Partial<PropsDaTelaAmbientes> = {}) {
       <TelaAmbientes {...props} />
     </ConfirmProvider>,
   );
-  return { ...r, props, sala, coz };
+  const rerender = () =>
+    r.rerender(
+      <ConfirmProvider>
+        <TelaAmbientes {...props} />
+      </ConfirmProvider>,
+    );
+  return { ...r, rerender, props, sala, coz };
 }
 
 describe('TelaAmbientes', () => {
@@ -168,6 +195,50 @@ describe('TelaAmbientes', () => {
     expect(onRunBatch).toHaveBeenLastCalledWith([{ type: 'SetUnidadeDoAmbiente', spaceId: coz, unidadeId: 'u9', nome: 'Cozinha' }]);
   });
 
+  it('botões de uso: desligados sem marcação, com o motivo; o contador diz quantos faltam', () => {
+    montar();
+    const b = screen.getByRole('button', { name: 'Classificar como Cozinha' });
+    expect(b).toBeDisabled();
+    expect(b.closest('[title]')).toHaveAttribute('title', 'Marque um ou mais ambientes na planta ou na lista');
+    expect(screen.getByText('1 de 3 classificados')).toBeInTheDocument();
+  });
+
+  it('classificar pelo botão: um runBatch e o próximo a classificar fica marcado e centralizado', async () => {
+    const user = userEvent.setup();
+    const { props } = montar();
+    await user.click(screen.getByLabelText('Selecionar Cozinha'));
+    await user.click(screen.getByRole('button', { name: 'Classificar como Cozinha' }));
+    expect(props.onRunBatch).toHaveBeenCalledWith([{ type: 'SetSpaceLabelProps', labelId: 'lbl_c', uso: 'COZINHA' }]);
+    // Ordem: 101 (Sala) → sem unidade (Ambiente 3, Cozinha). Depois da Cozinha volta ao começo: Ambiente 3.
+    expect(screen.getByLabelText('Selecionar Ambiente 3')).toBeChecked();
+    expect(screen.getByLabelText('Selecionar Cozinha')).not.toBeChecked();
+    expect(canvas.props?.navegacao?.acao).toBe('CENTRALIZAR');
+  });
+
+  it('uso recusado pelo botão: a marcação fica e o erro aparece', async () => {
+    const user = userEvent.setup();
+    montar({
+      onRunBatch: vi.fn(() => {
+        throw new Error('travado por outro usuário');
+      }),
+    });
+    await user.click(screen.getByLabelText('Selecionar Cozinha'));
+    await user.click(screen.getByRole('button', { name: 'Classificar como Cozinha' }));
+    expect(screen.getByRole('alert')).toHaveTextContent('travado por outro usuário');
+    expect(screen.getByLabelText('Selecionar Cozinha')).toBeChecked();
+  });
+
+  it('classificou o último: desmarca e avisa que o pavimento está todo classificado', async () => {
+    const user = userEvent.setup();
+    montar();
+    await user.click(screen.getByLabelText('Selecionar Cozinha'));
+    await user.click(screen.getByLabelText('Selecionar Ambiente 3'));
+    await user.click(screen.getByRole('button', { name: 'Classificar como Outro' }));
+    expect(screen.getByRole('status')).toHaveTextContent('Todos os ambientes deste pavimento estão classificados');
+    expect(screen.getByLabelText('Selecionar Cozinha')).not.toBeChecked();
+    expect(screen.getByLabelText('Selecionar Ambiente 3')).not.toBeChecked();
+  });
+
   it('uso na linha = um runBatch com o comando daquele ambiente', async () => {
     const user = userEvent.setup();
     const { props } = montar();
@@ -185,6 +256,17 @@ describe('TelaAmbientes', () => {
     expect(props.onRun).toHaveBeenCalledWith({ type: 'NameSpace', spaceId: sala, name: 'Estar' });
   });
 
+  it('renomear para vazio não grava: a etiqueta guarda o uso e a unidade', async () => {
+    const user = userEvent.setup();
+    const { props } = montar();
+    await user.click(screen.getByRole('button', { name: 'Renomear Sala' }));
+    const campo = screen.getByLabelText('Nome do ambiente Sala');
+    await user.clear(campo);
+    await user.type(campo, '   {Enter}');
+    expect(props.onRun).not.toHaveBeenCalled();
+    expect(screen.getByRole('button', { name: 'Renomear Sala' })).toBeInTheDocument();
+  });
+
   it('sem foco, a busca guardada vale (esconde o que não casa)', () => {
     localStorage.setItem('blueprint:tela-ambientes:busca', JSON.stringify('xyz'));
     montar();
@@ -198,16 +280,91 @@ describe('TelaAmbientes', () => {
     montar({ foco: { seq: 1, ids: [coz] } });
     expect(screen.getByLabelText('Selecionar Cozinha')).toBeChecked();
     expect(Element.prototype.scrollIntoView).toHaveBeenCalled();
+    // O duplo clique enquadra o cômodo COM a vizinhança (a Cozinha vai de x 4000 a 8000).
+    const nav = canvas.props?.navegacao;
+    expect(nav?.acao).toBe('ENQUADRAR');
+    expect(nav?.caixa?.minX).toBeLessThan(4000);
+    expect(nav?.caixa?.maxX).toBeGreaterThan(8000);
   });
 
-  it('clicar no cômodo da miniatura marca e desmarca a linha', () => {
+  it('a planta abre enquadrada no pavimento e reenquadra ao trocar de pavimento', async () => {
+    const user = userEvent.setup();
     montar();
-    const caixa = screen.getByLabelText('Selecionar Sala') as HTMLInputElement;
-    expect(caixa.checked).toBe(false);
-    fireEvent.click(screen.getByRole('button', { name: 'Ambiente Sala' }));
-    expect((screen.getByLabelText('Selecionar Sala') as HTMLInputElement).checked).toBe(true);
-    fireEvent.click(screen.getByRole('button', { name: 'Ambiente Sala' }));
-    expect((screen.getByLabelText('Selecionar Sala') as HTMLInputElement).checked).toBe(false);
+    expect(canvas.props?.navegacao?.acao).toBe('ENQUADRAR');
+    expect(canvas.props?.navegacao?.caixa).toBeUndefined();
+    const seq = canvas.props!.navegacao!.seq;
+    await user.selectOptions(screen.getByLabelText('Pavimento'), 'lvl_2');
+    expect(canvas.props?.navegacao?.acao).toBe('ENQUADRAR');
+    expect(canvas.props!.navegacao!.seq).toBeGreaterThan(seq);
+  });
+
+  it('a planta recebe as camadas do editor (móveis, louças, desenho de fundo)', () => {
+    const componentes = [{ id: 'cmp_1' }];
+    montar({ camadas: { componentes } as unknown as PropsDaTelaAmbientes['camadas'] });
+    expect(canvas.props?.componentes).toBe(componentes);
+  });
+
+  it('a seleção vazia do canvas é a MESMA a cada render (um [] novo redesenharia a planta sem parar)', () => {
+    const { rerender } = montar();
+    const antes = canvas.props!.selectedIds;
+    rerender();
+    expect(canvas.props!.selectedIds).toBe(antes);
+  });
+
+  it('a tabela mostra as linhas na ordem em que o próximo anda: unidade, sem unidade por último, nome natural', () => {
+    montar();
+    const nomes = screen.getAllByRole('checkbox', { name: /^Selecionar (?!todas)/i }).map((c) => c.getAttribute('aria-label'));
+    expect(nomes).toEqual(['Selecionar Sala', 'Selecionar Ambiente 3', 'Selecionar Cozinha']);
+  });
+
+  it('com busca, classificar o último à vista avisa que faltam outros fora da busca', async () => {
+    const user = userEvent.setup();
+    localStorage.setItem('blueprint:tela-ambientes:busca', JSON.stringify('cozinha'));
+    montar();
+    await user.click(screen.getByLabelText('Selecionar Cozinha'));
+    await user.click(screen.getByRole('button', { name: 'Classificar como Cozinha' }));
+    expect(screen.getByRole('status')).toHaveTextContent('Todos os ambientes à vista estão classificados — falta 1 fora da busca e do filtro.');
+  });
+
+  it('planta grande: o canvas mostra o pavimento com a ferramenta Ambiente; clicar no cômodo marca e desmarca a linha', () => {
+    const { props, sala } = montar();
+    expect(canvas.props?.tool).toBe('ambiente');
+    expect(canvas.props?.levelId).toBe(props.levelId);
+    act(() => canvas.props!.onClicarAmbiente!(sala));
+    expect(screen.getByLabelText('Selecionar Sala')).toBeChecked();
+    expect(canvas.props?.coresDosAmbientes?.get(sala)).toBe(COR_MARCADO);
+    const seq = canvas.props?.navegacao?.seq ?? 0;
+    act(() => canvas.props!.onClicarAmbiente!(sala));
+    expect(screen.getByLabelText('Selecionar Sala')).not.toBeChecked();
+    // Quem clicou na planta já está olhando para o cômodo: a vista não se mexe.
+    expect(canvas.props?.navegacao?.seq ?? 0).toBe(seq);
+  });
+
+  it('passar o mouse na linha acende o cômodo na planta; sair da lista apaga', () => {
+    const { coz } = montar();
+    fireEvent.mouseOver(screen.getByRole('button', { name: 'Renomear Cozinha' }));
+    expect(canvas.props?.coresDosAmbientes?.get(coz)).toBe(COR_SOB_O_MOUSE);
+    fireEvent.mouseLeave(screen.getByTestId('lista-dos-ambientes'));
+    expect(canvas.props?.coresDosAmbientes?.get(coz)).not.toBe(COR_SOB_O_MOUSE);
+  });
+
+  it('marcar pela caixa da lista centraliza o cômodo na planta', async () => {
+    const user = userEvent.setup();
+    montar();
+    await user.click(screen.getByLabelText('Selecionar Cozinha'));
+    const nav = canvas.props?.navegacao;
+    expect(nav?.acao).toBe('CENTRALIZAR');
+    // A Cozinha é a sala da direita (x de 4000 a 8000 mm).
+    expect(nav?.em?.x).toBeGreaterThan(4000);
+    expect(nav?.em?.x).toBeLessThan(8000);
+  });
+
+  it('a gaveta de detalhes mostra o perímetro (saiu da tabela)', async () => {
+    const user = userEvent.setup();
+    montar();
+    expect(screen.queryByRole('columnheader', { name: /Perímetro/ })).not.toBeInTheDocument();
+    await user.click(screen.getByRole('row', { name: /Ver detalhes de Cozinha/ }));
+    expect(screen.getByRole('dialog', { name: 'Cozinha' })).toHaveTextContent('perímetro 13,60 m');
   });
 
   it('clicar na linha abre a gaveta de detalhes', async () => {

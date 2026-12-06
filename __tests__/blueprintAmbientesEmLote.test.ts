@@ -4,11 +4,18 @@
  * ambientes no mesmo `applyBatch` — os ids dos ambientes não podem se perder no meio do lote.
  */
 import { describe, expect, it } from 'vitest';
-import { applyBatch, applyCommand, emptyModel, point, type BlueprintModel, type Command } from '../utils/blueprintKernel';
+import { applyBatch, applyCommand, emptyModel, point, USOS_DO_AMBIENTE, type BlueprintModel, type Command } from '../utils/blueprintKernel';
 import { unidadePorEtiqueta } from '../utils/blueprintUnidades';
 import {
   AREA_PEQUENA_M2,
+  COR_A_CLASSIFICAR,
+  COR_DO_USO,
+  COR_MARCADO,
+  COR_SOB_O_MOUSE,
+  coresDaTela,
   comandosDeUnidade,
+  ordemParaClassificar,
+  proximoAClassificar,
   comandosDeUso,
   filtrarAmbientes,
   type LinhaDoAmbiente,
@@ -82,6 +89,40 @@ describe('Ambientes em lote', () => {
     expect(comandosDeUnidade(linhas, ids, 'u1')).toEqual([{ type: 'SetUnidadeDoAmbiente', spaceId: 'a', unidadeId: 'u1', nome: 'Ambiente 1' }]);
     expect(comandosDeUso(linhas, ids, null)).toEqual([{ type: 'SetSpaceLabelProps', labelId: 'lbl_b', uso: null }]);
     expect(comandosDeUso(linhas, ids, 'SALA')).toEqual([{ type: 'NameSpace', spaceId: 'a', name: 'Ambiente 1', uso: 'SALA' }]);
+  });
+
+  it('coresDaTela: sob o mouse âmbar, marcado azul, classificado na cor do uso, a classificar branco', () => {
+    const linhas = [linha({ id: 'a', uso: 'SALA' }), linha({ id: 'b' }), linha({ id: 'c', uso: 'BANHEIRO' }), linha({ id: 'd', uso: 'COZINHA' })];
+    const cores = coresDaTela(linhas, new Set(['c', 'd']), 'd');
+    expect(cores.get('a')).toBe(COR_DO_USO.SALA);
+    expect(cores.get('b')).toBe(COR_A_CLASSIFICAR);
+    expect(cores.get('c')).toBe(COR_MARCADO);
+    expect(cores.get('d')).toBe(COR_SOB_O_MOUSE);
+  });
+
+  it('COR_DO_USO: uma cor por uso, todas diferentes entre si e das cores de marcação', () => {
+    const cores = USOS_DO_AMBIENTE.map((u) => COR_DO_USO[u]);
+    expect(new Set(cores).size).toBe(USOS_DO_AMBIENTE.length);
+    for (const c of [COR_MARCADO, COR_SOB_O_MOUSE, COR_A_CLASSIFICAR]) expect(cores).not.toContain(c);
+  });
+
+  it('ordemParaClassificar: por unidade (sem unidade por último) e, dentro dela, pelo nome com número natural', () => {
+    const rotulo = new Map([['u1', '101'], ['u2', '102']]);
+    const linhas = [
+      linha({ id: 'x', rotulo: 'Hall', unidadeId: null }),
+      linha({ id: 'b', rotulo: 'Ambiente 10', unidadeId: 'u2' }),
+      linha({ id: 'a', rotulo: 'Ambiente 2', unidadeId: 'u2' }),
+      linha({ id: 'c', rotulo: 'Sala', unidadeId: 'u1' }),
+    ];
+    expect(ordemParaClassificar(linhas, rotulo).map((l) => l.id)).toEqual(['c', 'a', 'b', 'x']);
+  });
+
+  it('proximoAClassificar: o primeiro sem uso depois do dado, volta ao começo, pula os ignorados, null quando acabou', () => {
+    const ordem = [linha({ id: 'a' }), linha({ id: 'b', uso: 'SALA' }), linha({ id: 'c' }), linha({ id: 'd' })];
+    expect(proximoAClassificar(ordem, 'a', new Set(['a']))).toBe('c');
+    expect(proximoAClassificar(ordem, 'd', new Set(['d']))).toBe('a');
+    expect(proximoAClassificar(ordem, null, new Set())).toBe('a');
+    expect(proximoAClassificar(ordem, 'c', new Set(['c', 'd', 'a']))).toBeNull();
   });
 
   it('filtrarAmbientes: sem unidade, sem uso e pequenos (< 1 m²)', () => {

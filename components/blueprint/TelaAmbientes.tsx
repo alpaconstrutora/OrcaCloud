@@ -16,7 +16,7 @@
  * aqui: os callbacks de desenho são vazios.
  */
 import React, { useEffect, useMemo, useState } from 'react';
-import { Building2, Pencil, Settings2, Shapes, Tag } from 'lucide-react';
+import { Building2, DoorOpen, Pencil, Settings2, Shapes, Tag } from 'lucide-react';
 import type { BlueprintModel, Command } from '../../utils/blueprintKernel';
 import { interiorPoint } from '../../utils/blueprintKernel';
 import type { CatalogoDeUsos, OpcaoDeUso } from '../../utils/blueprintUsosDaOrganizacao';
@@ -24,6 +24,9 @@ import type { UsosDoAmbiente } from '../../hooks/useUsosDoAmbiente';
 import { useConfirm } from '../ui/confirm';
 import GerenciarUsosDoAmbiente from './GerenciarUsosDoAmbiente';
 import TrazerUnidadesDoEmpreendimento, { type EmpreendimentoDaTela } from './TrazerUnidadesDoEmpreendimento';
+import DividirPelasPortas, { letraDoGrupo, type EscolhaDoGrupo } from './DividirPelasPortas';
+import { comandosDaDivisao, gruposPelasPortas, sugestaoDeAreaComum, type DestinoDoGrupo, type GrupoPelasPortas } from '../../utils/blueprintDivisaoPelasPortas';
+import { PALETA_CICLICA } from '../../utils/blueprintPaletas';
 import { comandosDasUnidades, type LinhaParaTrazer } from '../../utils/blueprintTrazerUnidades';
 import {
   AREA_PEQUENA_M2,
@@ -108,8 +111,15 @@ type Navegacao =
   | { seq: number; acao: 'CENTRALIZAR'; em: { x: number; y: number } }
   | { seq: number; acao: 'ENQUADRAR'; caixa?: { minX: number; minY: number; maxX: number; maxY: number } };
 const MOTIVO_SEM_MARCACAO = 'Marque um ou mais ambientes na planta ou na lista';
+/** Durante a divisão pelas portas a marcação é a ÁREA COMUM — atribuir uso ou unidade a ela seria engano. */
+const MOTIVO_DIVIDINDO = 'Termine ou cancele a divisão pelas portas';
+const COR_DA_AREA_COMUM = '#e5e7eb';
 /** O rodapé da planta: aqui o clique MARCA o cômodo (no editor, a mesma ferramenta o nomeia). */
 const DICA_DA_PLANTA = 'Clique num cômodo para marcar ou desmarcar · roda dá zoom';
+const DICA_DO_RESUMO = 'Cada cor é um grupo do resumo ao lado; cinza é a área comum · roda dá zoom';
+/** Revisão de 07/12/2026: as unidades dos andares copiados vêm do tipo — dividir a cópia não vale. */
+const MOTIVO_COPIA_DO_TIPO = 'Este pavimento é cópia do tipo: divida no pavimento tipo — as unidades dos andares copiados vêm de lá';
+const NOTA_DESENHO_MUDOU = 'O desenho mudou com o resumo aberto: confira a área comum e divida de novo.';
 /** A coluna da lista à direita, com o puxador do editor — *"Painel lateral com ajuste de largura"*. 628 = 620 de tabela + 8 do puxador (`pl-2`). */
 const PAINEL_DA_LISTA = { chave: 'blueprint:larguraDaListaDeAmbientes', padrao: 628, min: 420, max: 1000, rotulo: 'Largura da lista de ambientes' } as const;
 const MOTIVO_SEM_EMPREENDIMENTO = 'Vincule o estudo a um empreendimento (no cadastro do Empreendimento ou em Editar o estudo) para trazer as unidades dele';
@@ -190,6 +200,19 @@ export default function TelaAmbientes({
   const [rolarPara, setRolarPara] = useState<string | null>(null);
   const [sobOMouse, setSobOMouse] = useState<string | null>(null);
   const [aviso, setAviso] = useState<string | null>(null);
+  /** Dividir pelas portas (07/12/2026): marcar a área comum, depois o resumo dos grupos. */
+  const [divisao, setDivisao] = useState<
+    | null
+    | { etapa: 'COMUM'; sugeridos: number; nota?: string }
+    /** `modelo`: o desenho de onde saíram os grupos. */
+    | { etapa: 'RESUMO'; sugeridos: number; comuns: Set<string>; grupos: GrupoPelasPortas[]; modelo: BlueprintModel }
+  >(null);
+  // Outro pavimento: a área comum marcada e os grupos eram do anterior.
+  useEffect(() => setDivisao(null), [levelId]);
+  // O desenho mudou com o resumo aberto (Ctrl+Z, outra aba): os grupos eram do antigo — volta à etapa 1.
+  useEffect(() => {
+    if (divisao?.etapa === 'RESUMO' && divisao.modelo !== model) setDivisao({ etapa: 'COMUM', sugeridos: divisao.sugeridos, nota: NOTA_DESENHO_MUDOU });
+  }, [model, divisao]);
   // Abre ENQUADRADA no pavimento: a vista inicial do canvas (escala fixa, origem no canto) mostraria só um pedaço.
   const [navegacao, setNavegacao] = useState<Navegacao>({ seq: 1, acao: 'ENQUADRAR' });
   const enquadrar = (caixa?: { minX: number; minY: number; maxX: number; maxY: number }) => setNavegacao((n) => ({ seq: n.seq + 1, acao: 'ENQUADRAR', caixa }));
@@ -245,18 +268,29 @@ export default function TelaAmbientes({
   const pequenos = useMemo(() => linhas.filter((l) => l.areaM2 < AREA_PEQUENA_M2).length, [linhas]);
   const areaTotal = useMemo(() => linhas.reduce((s, l) => s + l.areaM2, 0), [linhas]);
   const areaMarcada = useMemo(() => linhas.filter((l) => selecionados.has(l.id)).reduce((s, l) => s + l.areaM2, 0), [linhas, selecionados]);
-  const cores = useMemo(
-    () => coresDaTela(linhas, selecionados, sobOMouse, (l) => usoDaLinha(catalogo, l).opcao?.cor ?? null),
-    [linhas, selecionados, sobOMouse, catalogo],
-  );
-  const rotulosNaPlanta = useMemo(
-    () =>
-      linhas.map((l) => {
-        const { opcao, excluido } = usoDaLinha(catalogo, l);
-        return { spaceId: l.id, linhas: primeirasLinhasDoRotulo({ rotulo: l.rotulo, rotuloDoUso: opcao?.rotulo ?? null }, { nomeOriginal, semUso: excluido ? ROTULO_USO_EXCLUIDO : A_CLASSIFICAR.toLowerCase() }) };
-      }),
-    [linhas, nomeOriginal, catalogo],
-  );
+  const cores = useMemo(() => {
+    const base = coresDaTela(linhas, selecionados, sobOMouse, (l) => usoDaLinha(catalogo, l).opcao?.cor ?? null);
+    if (divisao?.etapa !== 'RESUMO') return base;
+    // No resumo, a planta é a legenda: uma cor por grupo, a área comum em cinza.
+    const porGrupo = new Map(base);
+    for (const id of divisao.comuns) porGrupo.set(id, COR_DA_AREA_COMUM);
+    divisao.grupos.forEach((g, i) => g.spaceIds.forEach((id) => porGrupo.set(id, PALETA_CICLICA[i % PALETA_CICLICA.length])));
+    return porGrupo;
+  }, [linhas, selecionados, sobOMouse, catalogo, divisao]);
+  const rotulosNaPlanta = useMemo(() => {
+    // No resumo, a 1ª linha de cada cômodo é o grupo — a mesma letra da tabela.
+    const doResumo = new Map<string, string>();
+    if (divisao?.etapa === 'RESUMO') {
+      for (const id of divisao.comuns) doResumo.set(id, 'Área comum');
+      divisao.grupos.forEach((g, i) => g.spaceIds.forEach((id) => doResumo.set(id, `Grupo ${letraDoGrupo(i)}`)));
+    }
+    return linhas.map((l) => {
+      const { opcao, excluido } = usoDaLinha(catalogo, l);
+      const base = primeirasLinhasDoRotulo({ rotulo: l.rotulo, rotuloDoUso: opcao?.rotulo ?? null }, { nomeOriginal, semUso: excluido ? ROTULO_USO_EXCLUIDO : A_CLASSIFICAR.toLowerCase() });
+      const grupo = doResumo.get(l.id);
+      return { spaceId: l.id, linhas: grupo ? [grupo, ...base] : base };
+    });
+  }, [linhas, nomeOriginal, catalogo, divisao]);
   /** Quantos ambientes DESTE estudo (todos os pavimentos) usam cada opção — pela etiqueta. */
   const contagemDosUsos = useMemo(() => {
     const n = new Map<string, number>();
@@ -434,6 +468,85 @@ export default function TelaAmbientes({
     });
   }, [unidades, linhas, model]);
   const motivoDoTrazer = !empreendimento ? MOTIVO_SEM_EMPREENDIMENTO : (empreendimento.bloqueio ?? null);
+  /** Por que os botões de uso e de unidade (que agem nos marcados) estão desligados; `null` = ligados. */
+  const motivoDaFileira = divisao ? MOTIVO_DIVIDINDO : selecionados.size === 0 ? MOTIVO_SEM_MARCACAO : null;
+  const motivoDaDivisao =
+    !levelId || linhas.length === 0
+      ? 'Sem ambientes neste pavimento'
+      : model.levels.find((l) => l.id === levelId)?.tipoDeId
+        ? MOTIVO_COPIA_DO_TIPO
+        : divisao
+          ? 'A divisão já está aberta'
+          : null;
+
+  const abrirDivisao = () => {
+    if (!levelId) return;
+    setAviso(null);
+    setLoteAberto(false);
+    const sugeridos = sugestaoDeAreaComum(model, levelId, catalogo);
+    setSelecionados(sugeridos);
+    setDivisao({ etapa: 'COMUM', sugeridos: sugeridos.size });
+  };
+  const cancelarDivisao = () => {
+    setDivisao(null);
+    setSelecionados(new Set());
+  };
+  const dividir = () => {
+    if (!levelId || !divisao) return;
+    const comuns = new Set(selecionados);
+    setDivisao({ etapa: 'RESUMO', sugeridos: divisao.sugeridos, comuns, grupos: gruposPelasPortas(model, levelId, comuns), modelo: model });
+  };
+  /**
+   * Aplica o resumo: as unidades novas num lote (os ids que ele devolve), depois os cômodos de cada grupo e a área
+   * comum noutro — o mesmo caminho do "+ Nova unidade…" da edição em lote. Tudo no MESMO handler: quando o modelo
+   * novo chega, a divisão já saiu do resumo (senão o efeito acima a leria como "o desenho mudou").
+   */
+  const aplicarDivisao = (escolhas: EscolhaDoGrupo[]) => {
+    if (divisao?.etapa !== 'RESUMO') return;
+    const novas = escolhas.flatMap((e, i) => (e.tipo === 'NOVA' ? [{ i, numero: e.numero.trim() }] : []));
+    let criados: string[] = [];
+    if (novas.length > 0) {
+      try {
+        criados = onRunBatch(novas.map((n): Command => ({ type: 'AddUnidade', numero: n.numero })));
+      } catch (e) {
+        setErroLocal(mensagem(e));
+        return;
+      }
+      if (criados.length < novas.length) {
+        setErroLocal('As unidades novas não foram criadas.');
+        return;
+      }
+    }
+    const idDaNova = new Map(novas.map((n, k) => [n.i, criados[k]]));
+    const destinos = escolhas.map((e, i): DestinoDoGrupo => (e.tipo === 'COMUM' ? e : e.tipo === 'NOVA' ? { tipo: 'NOVA', unidadeId: idDaNova.get(i)! } : e));
+    const rotuloDaLinha = new Map(linhas.map((l) => [l.id, l.rotulo]));
+    const cmds = comandosDaDivisao(model, divisao.grupos, destinos, divisao.comuns, (id) => rotuloDaLinha.get(id) ?? '');
+    if (cmds.length > 0) {
+      try {
+        onRunBatch(cmds);
+      } catch (e) {
+        if (novas.length === 0) {
+          setErroLocal(mensagem(e));
+          return;
+        }
+        // As unidades novas ficaram (Ctrl+Z as apaga); os grupos eram do desenho de antes delas — volta à etapa 1.
+        const numeros = novas.map((n) => n.numero).join(', ');
+        setErroLocal(`${novas.length === 1 ? `Unidade ${numeros} criada` : `Unidades ${numeros} criadas`}, mas os cômodos não foram atribuídos: ${mensagem(e)}`);
+        setDivisao({ etapa: 'COMUM', sugeridos: divisao.sugeridos });
+        return;
+      }
+    }
+    setErroLocal(null);
+    const n = divisao.grupos.length;
+    setDivisao(null);
+    setSelecionados(new Set());
+    if (cmds.length === 0 && novas.length === 0) {
+      setAviso('Nada mudou: os cômodos já estavam nessas unidades.');
+      return;
+    }
+    const desfaz = novas.length ? 'Ctrl+Z duas vezes desfaz (a 1ª devolve os cômodos, a 2ª apaga as unidades novas).' : 'Ctrl+Z desfaz.';
+    setAviso(`Divisão aplicada: ${n === 1 ? '1 grupo' : `${n} grupos`}${novas.length ? `, ${novas.length === 1 ? '1 unidade nova' : `${novas.length} unidades novas`}` : ''}. ${desfaz}`);
+  };
 
   /** A fileira "Unidade:" — o mesmo gesto dos botões de uso: aplica aos marcados num lote e limpa a marcação. */
   const atribuirUnidade = (unidadeId: string | null) => {
@@ -573,12 +686,12 @@ export default function TelaAmbientes({
 
       <div className="flex flex-wrap items-center gap-2" role="group" aria-label="Classificar o uso dos marcados">
         <span className="text-sm font-medium text-gray-700">Uso:</span>
-        <span className="flex flex-wrap gap-1.5" title={selecionados.size === 0 ? MOTIVO_SEM_MARCACAO : undefined}>
+        <span className="flex flex-wrap gap-1.5" title={motivoDaFileira ?? undefined}>
           {catalogo.visiveis.map((o) => (
             <button
               key={o.chave}
               type="button"
-              disabled={selecionados.size === 0}
+              disabled={motivoDaFileira != null}
               onClick={() => classificar(o)}
               aria-label={`Classificar como ${o.rotulo}`}
               className={BOTAO_DE_USO}
@@ -589,7 +702,7 @@ export default function TelaAmbientes({
           ))}
           <button
             type="button"
-            disabled={selecionados.size === 0}
+            disabled={motivoDaFileira != null}
             onClick={() => classificar(null)}
             aria-label="Voltar para a classificar"
             className={BOTAO_DE_USO}
@@ -613,11 +726,11 @@ export default function TelaAmbientes({
       <div className="flex flex-wrap items-center gap-2" role="group" aria-label="Atribuir a unidade dos marcados">
         <span className="text-sm font-medium text-gray-700">Unidade:</span>
         {unidadesDaFileira.length > MAX_BOTOES_DE_UNIDADE ? (
-          <span title={selecionados.size === 0 ? MOTIVO_SEM_MARCACAO : undefined}>
+          <span title={motivoDaFileira ?? undefined}>
             <select
               aria-label="Unidade dos marcados"
               value=""
-              disabled={selecionados.size === 0}
+              disabled={motivoDaFileira != null}
               onChange={(e) => e.target.value && atribuirUnidade(e.target.value === AREA_COMUM ? null : e.target.value)}
               className={`${CAMPO} w-56`}
             >
@@ -631,12 +744,12 @@ export default function TelaAmbientes({
             </select>
           </span>
         ) : (
-          <span className="flex flex-wrap gap-1.5" title={selecionados.size === 0 ? MOTIVO_SEM_MARCACAO : undefined}>
+          <span className="flex flex-wrap gap-1.5" title={motivoDaFileira ?? undefined}>
             {unidadesDaFileira.map((u) => (
               <button
                 key={u.id}
                 type="button"
-                disabled={selecionados.size === 0}
+                disabled={motivoDaFileira != null}
                 onClick={() => atribuirUnidade(u.id)}
                 aria-label={`Atribuir à unidade ${u.rotulo}`}
                 className={BOTAO_DE_UNIDADE}
@@ -644,7 +757,7 @@ export default function TelaAmbientes({
                 {u.rotulo}
               </button>
             ))}
-            <button type="button" disabled={selecionados.size === 0} onClick={() => atribuirUnidade(null)} aria-label="Atribuir à área comum" className={BOTAO_DE_UNIDADE}>
+            <button type="button" disabled={motivoDaFileira != null} onClick={() => atribuirUnidade(null)} aria-label="Atribuir à área comum" className={BOTAO_DE_UNIDADE}>
               Área comum
             </button>
           </span>
@@ -657,6 +770,16 @@ export default function TelaAmbientes({
             className="inline-flex h-8 items-center gap-1 rounded-[6px] border border-gray-300 bg-white px-2.5 text-sm font-medium text-gray-700 enabled:hover:bg-gray-50 disabled:cursor-not-allowed disabled:opacity-50"
           >
             <Building2 className="h-4 w-4" aria-hidden="true" /> Trazer unidades do Empreendimento
+          </button>
+        </span>
+        <span title={motivoDaDivisao ?? undefined}>
+          <button
+            type="button"
+            disabled={motivoDaDivisao != null}
+            onClick={abrirDivisao}
+            className="inline-flex h-8 items-center gap-1 rounded-[6px] border border-gray-300 bg-white px-2.5 text-sm font-medium text-gray-700 enabled:hover:bg-gray-50 disabled:cursor-not-allowed disabled:opacity-50"
+          >
+            <DoorOpen className="h-4 w-4" aria-hidden="true" /> Dividir pelas portas
           </button>
         </span>
       </div>
@@ -676,19 +799,34 @@ export default function TelaAmbientes({
             larguraAberturaMm={900}
             espessuraMm={150}
             passoGradeMm={null}
-            onClicarAmbiente={alternar}
+            onClicarAmbiente={divisao?.etapa === 'RESUMO' ? nada : alternar}
             coresDosAmbientes={cores}
             mostrarRotulosAmbiente
             rotulosDeAmbiente={rotulosNaPlanta}
             navegacao={navegacao}
-            dica={DICA_DA_PLANTA}
+            dica={divisao?.etapa === 'RESUMO' ? DICA_DO_RESUMO : DICA_DA_PLANTA}
           />
         </div>
 
         <div ref={colunaDaListaRef} data-testid="coluna-da-lista" className="relative flex shrink-0 flex-col gap-2 pl-2" style={{ ...ALTURA_DO_CORPO, width: larguraDaLista }}>
           <Puxador />
           {/* Os marcados no FLUXO, acima da lista (M9 do #962): a barra fixa no rodapé da janela cobria o fim da planta e da lista. */}
-          {selecionados.size > 0 && !loteAberto && (
+          {divisao?.etapa === 'COMUM' && (
+            <DividirPelasPortas etapa="COMUM" sugeridos={divisao.sugeridos} marcados={selecionados.size} nota={divisao.nota} onDividir={dividir} onCancelar={cancelarDivisao} />
+          )}
+          {divisao?.etapa === 'RESUMO' && (
+            <DividirPelasPortas
+              etapa="RESUMO"
+              grupos={divisao.grupos}
+              cores={PALETA_CICLICA}
+              unidades={unidades}
+              numerosUsados={new Set((model.unidades ?? []).map((u) => u.numero))}
+              onVoltar={() => setDivisao({ etapa: 'COMUM', sugeridos: divisao.sugeridos })}
+              onAplicar={aplicarDivisao}
+              onCancelar={cancelarDivisao}
+            />
+          )}
+          {selecionados.size > 0 && !loteAberto && !divisao && (
             <div data-testid="marcados" className="flex shrink-0 flex-wrap items-center gap-x-3 gap-y-2 rounded-[10px] bg-blue-600 px-3 py-2 text-white">
               <span className="min-w-0 flex-1 truncate text-sm font-bold">
                 {selecionados.size} {selecionados.size === 1 ? 'selecionado' : 'selecionados'}
@@ -702,7 +840,7 @@ export default function TelaAmbientes({
               </button>
             </div>
           )}
-        <div data-testid="lista-dos-ambientes" className="min-h-0 flex-1 overflow-y-auto" onMouseOver={aoPassarNaLista} onMouseLeave={() => setSobOMouse(null)}>
+        <div data-testid="lista-dos-ambientes" className={`min-h-0 flex-1 overflow-y-auto ${divisao?.etapa === 'RESUMO' ? 'hidden' : ''}`} onMouseOver={aoPassarNaLista} onMouseLeave={() => setSobOMouse(null)}>
           <StandardTable<LinhaDoAmbiente>
             columns={COLUNAS}
             storageKey="blueprint:tela-ambientes"

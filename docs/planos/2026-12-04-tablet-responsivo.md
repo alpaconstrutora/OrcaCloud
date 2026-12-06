@@ -11,7 +11,7 @@ no domínio:
 | 2 | barras de filtro que quebram, coluna fixa automática no `StandardTable`, ações visíveis sem mouse, `ActionIconButton` no dedo (itens 5–7) | #945 | `9890444` |
 | 3 | coluna fixa nas 104 tabelas escritas à mão | #949 | `122f682` |
 | Sobras | caixa de seleção no dedo, 269 botões e abas à mão, tom da linha na célula presa | #954 | `211ef17` |
-| Rodada 2 | +34 telas medidas (P2–P5): 4 cabeçalhos no §20.0.1, 337 botões `p-1`/`p-1.5` no dedo, coluna fixa em Condomínios/Organizações/Conciliação, barra do Extrato que quebra | #PR | — |
+| Rodada 2 | +34 telas medidas (P2–P5): 4 cabeçalhos no §20.0.1, 337 botões `p-1`/`p-1.5` no dedo, coluna fixa em Condomínios/Organizações/Conciliação, barra do Extrato que quebra | #963 | — |
 
 Resultado medido (21 telas × 768/1024, toque emulado): sem barra lateral em pé, nenhum valor de
 KPI cortado, nenhum título quebrado, nenhuma ação escondida sem mouse, 0 alvos de toque < 32 px,

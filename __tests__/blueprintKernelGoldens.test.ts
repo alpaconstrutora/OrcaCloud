@@ -856,17 +856,17 @@ const CASES: Record<string, { walls: Wall[]; spaces: number; hash: string }> = {
   grid3: {
     walls: grid(3),
     spaces: 9,
-    hash: '5de3eec363632cf9b8f6d2517204fd32c120ab747c540a48ea7ed227fd68fcfa',
+    hash: '2a4963e6de6f1f3295155e5188d59fa520b060095b51d0f86f0f259c87064618',
   },
   grid7: {
     walls: grid(7),
     spaces: 49,
-    hash: '89e0dc99d834a5bc406d539e31401c81f09f01631653dbd167d1332dbc13ba90',
+    hash: 'c169808c115838653b00934d8eae9b29616b59dc63f02238ac887cb8db622e21',
   },
   grid12: {
     walls: grid(12),
     spaces: 144,
-    hash: 'aea28518c098a1d242b0de83a8f35bc7814077e990c009aa5b6d7ededfb1dedb',
+    hash: 'f788aade7e63365ce8f724f28ae7ac6e05365f5de09e60f397788b0ab275d849',
   },
 
   // Três anéis encaixados sem se tocarem: exercita contenção entre componentes
@@ -874,7 +874,7 @@ const CASES: Record<string, { walls: Wall[]; spaces: number; hash: string }> = {
   ilhaAninhada: {
     walls: [...grid(1, 24000), ...grid(1, 12000, 6000, 6000), ...grid(1, 4000, 10000, 10000)],
     spaces: 3,
-    hash: '05a4497c5d2f43be8c9b1a365f9a9289a3e211036ee6f4a0d5582549b91747c8',
+    hash: '954c8f4df7065f55b4c286de9b50290a17ad06a2f10a0201f638c98df455c380',
   },
 
   // 14 retas oblíquas em posição geral. O deslocamento quadrático na ponta superior
@@ -884,7 +884,7 @@ const CASES: Record<string, { walls: Wall[]; spaces: number; hash: string }> = {
   obliquos: {
     walls: Array.from({ length: 14 }, (_, i) => line(i * 700, 0, 9000 - i * i * 40, 9000)),
     spaces: 78,
-    hash: 'ac2afa012987f6d97fbc558ebd7b52cc10094eeb8c15ccf933f0579f9e452ab7',
+    hash: '51b343649dc8ad1de6c03edb20b21599696efc6ebd199086a434dfd52e34bca9',
   },
 
   // Verticais a 0 / 4000 / 4003 / 8000 / 8004 mm: pares dentro e fora da tolerância
@@ -895,7 +895,7 @@ const CASES: Record<string, { walls: Wall[]; spaces: number; hash: string }> = {
       ...[0, 3000, 6000].map((y) => line(0, y, 8004, y)),
     ],
     spaces: 4,
-    hash: '285f238a2fd8d607eb30c56fd8f71f6c3a3a4f7628bb0abc09aa521ad95dcf75',
+    hash: '925bf1daf2a229baac6612b45acbff55c4faefccfd0cc7fb1aeddd143dc40e7e',
   },
 };
 
@@ -1017,6 +1017,11 @@ const CASES: Record<string, { walls: Wall[]; spaces: number; hash: string }> = {
  *   garagem; PA8c do prédio automático) — vocabulário novo, forma igual. Mesma prova: com a string em 0.108.0, os
  *   goldens, os dois marcos e os testes de hidráulica, IFC e quantitativos passaram (22 arquivos, 209 testes); depois do
  *   bump as seis falhas foram todas de hash.
+ *
+ *   0.111.0 → 0.112.0 (06/12/2026): `SpaceLabel.usoDoCatalogo?` (o id do uso de ambiente criado pela organização —
+ *   "Home office" por cima de Escritório), omitido quando ausente — nenhum dos seis casos tem etiqueta. Mesma prova,
+ *   ANTES de tocar num hash: com a string em 0.111.0, os goldens e os marcos da casa e do prédio (11 arquivos, 250
+ *   testes) passaram; depois do bump as seis falhas foram todas de hash.
  */
 describe('kernel geométrico · golden files', () => {
   it.each(Object.entries(CASES))('%s mantém o payload canônico', (_name, expected) => {

@@ -162,3 +162,40 @@ describe('primeirasLinhasDoRotulo (06/12/2026): o uso escrito na planta; o nome 
     expect(primeirasLinhasDoRotulo({ rotulo: 'Ambiente 6', rotuloDoUso: null }, { nomeOriginal: true, semUso: 'a classificar' })).toEqual(['a classificar', 'Ambiente 6']);
   });
 });
+
+describe('usos da organização no lote (06/12/2026)', () => {
+  const base = { nome: '', unidadeId: null, tipoDeAmbiente: null, areaM2: 10, perimetroM: 13 } as const;
+  const linhas: LinhaDoAmbiente[] = [
+    { ...base, id: 'a', rotulo: 'Ambiente 1', etiquetaId: 'lbl_a', uso: 'ESCRITORIO', usoDoCatalogo: null },
+    { ...base, id: 'b', rotulo: 'Ambiente 2', etiquetaId: 'lbl_b', uso: 'ESCRITORIO', usoDoCatalogo: 'u1' },
+    { ...base, id: 'c', rotulo: 'Ambiente 3', etiquetaId: null, uso: null, usoDoCatalogo: null },
+  ];
+  const todos = new Set(['a', 'b', 'c']);
+
+  it('um uso criado grava a base e o id; quem já o tem fica de fora', () => {
+    expect(comandosDeUso(linhas, todos, { uso: 'ESCRITORIO', usoDoCatalogo: 'u1' })).toEqual([
+      { type: 'SetSpaceLabelProps', labelId: 'lbl_a', uso: 'ESCRITORIO', usoDoCatalogo: 'u1' },
+      { type: 'NameSpace', spaceId: 'c', name: 'Ambiente 3', uso: 'ESCRITORIO', usoDoCatalogo: 'u1' },
+    ]);
+  });
+
+  it('o padrão (mesma base) tira o criado de quem o tinha', () => {
+    expect(comandosDeUso(linhas, todos, { uso: 'ESCRITORIO', usoDoCatalogo: null })).toEqual([
+      { type: 'SetSpaceLabelProps', labelId: 'lbl_b', uso: 'ESCRITORIO' },
+      { type: 'NameSpace', spaceId: 'c', name: 'Ambiente 3', uso: 'ESCRITORIO' },
+    ]);
+  });
+
+  it('o próximo a classificar segue o critério de quem chama (uso excluído conta como a classificar)', () => {
+    const classificado = (l: LinhaDoAmbiente) => !!l.uso && l.usoDoCatalogo !== 'u1';
+    expect(proximoAClassificar(linhas, 'a', new Set(), classificado)).toBe('b');
+    expect(proximoAClassificar(linhas, 'a', new Set())).toBe('c');
+  });
+
+  it('as cores seguem quem chama (a cor do uso da organização)', () => {
+    const cores = coresDaTela(linhas, new Set(), null, (l) => (l.usoDoCatalogo === 'u1' ? '#123456' : null));
+    expect(cores.get('b')).toBe('#123456');
+    expect(cores.get('a')).toBe(COR_A_CLASSIFICAR);
+    expect(coresDaTela(linhas, new Set(), null).get('a')).toBe(COR_DO_USO.ESCRITORIO);
+  });
+});

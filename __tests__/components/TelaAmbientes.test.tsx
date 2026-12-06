@@ -5,13 +5,27 @@
  * inteira"* → *"inclua o duplo clique para abrir a tela de ambientes com ele selecionado"*.
  */
 import React from 'react';
-import { act, fireEvent, render, screen } from '@testing-library/react';
+import { act, cleanup, fireEvent, render, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { ConfirmProvider } from '../../components/ui/confirm';
 import TelaAmbientes, { type PropsDaTelaAmbientes } from '../../components/blueprint/TelaAmbientes';
 import { applyBatch, applyCommand, emptyModel, point, type BlueprintModel, type Command } from '../../utils/blueprintKernel';
 import { COR_MARCADO, COR_SOB_O_MOUSE, type LinhaDoAmbiente } from '../../utils/blueprintAmbientesEmLote';
+import { catalogoDeUsos, PALETA_DE_USOS, type UsoDaOrganizacao } from '../../utils/blueprintUsosDaOrganizacao';
+import type { UsosDoAmbiente } from '../../hooks/useUsosDoAmbiente';
+
+/** O catálogo da organização sem banco: as linhas dadas, `salvar`/`excluir` espiões. */
+function usosFalsos(linhas: UsoDaOrganizacao[] = []): UsosDoAmbiente & { salvar: ReturnType<typeof vi.fn>; excluir: ReturnType<typeof vi.fn> } {
+  return {
+    catalogo: catalogoDeUsos(linhas),
+    carregando: false,
+    erro: null,
+    salvar: vi.fn(async (u) => ({ id: u.id ?? 'novo', ordem: 0, ...u })),
+    excluir: vi.fn(async () => undefined),
+  };
+}
+const HOME: UsoDaOrganizacao = { id: 'u1', base: 'ESCRITORIO', rotulo: 'Home office', cor: '#fde68a', padrao: false, oculto: false, ordem: 0 };
 
 /**
  * A planta da tela é o `BlueprintCanvas` (canvas 2D, sem pixels no jsdom): aqui ele é trocado por um falso que
@@ -71,6 +85,7 @@ function montar(over: Partial<PropsDaTelaAmbientes> = {}) {
     foco: null,
     detalhes: (l) => <p>detalhes de {l.rotulo}</p>,
     erro: null,
+    usos: usosFalsos(),
     ...over,
   };
   const r = render(
@@ -471,5 +486,119 @@ describe('TelaAmbientes · uso na planta, lista ajustável e barra dos marcados 
     const barra = screen.getByTestId('marcados');
     expect(barra.className).toMatch(/flex-wrap/);
     expect(screen.getByText(/1 selecionado/).className).toMatch(/min-w-0/);
+  });
+});
+
+describe('TelaAmbientes · usos da organização (06/12/2026)', () => {
+  beforeEach(() => {
+    localStorage.clear();
+    Element.prototype.scrollIntoView = vi.fn();
+  });
+
+  it('os botões de uso vêm do catálogo: renomeado, escondido fora, criado depois dos padrão', () => {
+    montar({
+      usos: usosFalsos([
+        { id: 'p1', base: 'ESCRITORIO', rotulo: 'Escritório da casa', cor: '#fbcfe8', padrao: true, oculto: false, ordem: 0 },
+        { id: 'p2', base: 'GARAGEM', rotulo: 'Garagem', cor: '#d6d3d1', padrao: true, oculto: true, ordem: 0 },
+        HOME,
+      ]),
+    });
+    expect(screen.getByRole('button', { name: 'Classificar como Escritório da casa' })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Classificar como Home office' })).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Classificar como Garagem' })).not.toBeInTheDocument();
+  });
+
+  it('classificar com um uso criado grava o uso de base e o id dele', async () => {
+    const user = userEvent.setup();
+    const { props } = montar({ usos: usosFalsos([HOME]) });
+    await user.click(screen.getByLabelText('Selecionar Cozinha'));
+    await user.click(screen.getByRole('button', { name: 'Classificar como Home office' }));
+    expect(props.onRunBatch).toHaveBeenCalledWith([{ type: 'SetSpaceLabelProps', labelId: 'lbl_c', uso: 'ESCRITORIO', usoDoCatalogo: 'u1' }]);
+  });
+
+  it('linha com uso criado mostra o rótulo dele; com uso excluído pede para escolher e conta como a classificar', () => {
+    const { props } = montar({ usos: usosFalsos([HOME]) });
+    const [sala, coz, shaft] = props.linhas;
+    const linhas: LinhaDoAmbiente[] = [{ ...sala, uso: 'ESCRITORIO', usoDoCatalogo: 'u1' }, coz, { ...shaft, uso: 'SALA', usoDoCatalogo: 'apagado' }];
+    cleanup();
+    montar({ usos: usosFalsos([HOME]), linhas });
+    expect(screen.getByLabelText('Uso do ambiente Sala')).toHaveDisplayValue('Home office');
+    expect(screen.getByLabelText('Uso do ambiente Ambiente 3')).toHaveDisplayValue('(uso excluído — escolha o uso)');
+    expect(screen.getByText('1 de 3 classificados')).toBeInTheDocument();
+    expect(canvas.props?.rotulosDeAmbiente?.find((r) => r.spaceId === sala.id)?.linhas).toEqual(['Home office']);
+    expect(canvas.props?.rotulosDeAmbiente?.find((r) => r.spaceId === 'shaft')?.linhas).toEqual(['uso excluído']);
+  });
+
+  it('Gerenciar usos › Novo uso: cria na organização com a base escolhida e uma cor da paleta', async () => {
+    const user = userEvent.setup();
+    const usos = usosFalsos();
+    montar({ usos });
+    await user.click(screen.getByRole('button', { name: 'Gerenciar usos' }));
+    await user.click(screen.getByRole('button', { name: 'Novo uso' }));
+    await user.type(screen.getByLabelText('Nome do uso'), 'Academia');
+    await user.selectOptions(screen.getByLabelText('Se comporta como'), 'OUTRO');
+    await user.click(screen.getByRole('button', { name: 'Salvar uso' }));
+    expect(usos.salvar).toHaveBeenCalledWith({ base: 'OUTRO', rotulo: 'Academia', cor: PALETA_DE_USOS[0], padrao: false, oculto: false });
+  });
+
+  it('Gerenciar usos › editar um padrão: renomeia sem trocar a base (o campo fica travado)', async () => {
+    const user = userEvent.setup();
+    const usos = usosFalsos();
+    montar({ usos });
+    await user.click(screen.getByRole('button', { name: 'Gerenciar usos' }));
+    await user.click(screen.getByRole('button', { name: 'Editar Sala' }));
+    expect(screen.getByLabelText('Se comporta como')).toBeDisabled();
+    const nome = screen.getByLabelText('Nome do uso');
+    await user.clear(nome);
+    await user.type(nome, 'Living');
+    await user.click(screen.getByRole('button', { name: 'Salvar uso' }));
+    expect(usos.salvar).toHaveBeenCalledWith({ base: 'SALA', rotulo: 'Living', cor: '#fed7aa', padrao: true, oculto: false });
+  });
+
+  it('Gerenciar usos: os padrão não têm Excluir; o criado tem, e mostra quantos ambientes do estudo o usam', async () => {
+    const user = userEvent.setup();
+    const { m } = cena();
+    const lbl = m.labels.find((l) => l.name === 'Sala')!;
+    const comHome = applyCommand(m, { type: 'SetSpaceLabelProps', labelId: lbl.id, uso: 'ESCRITORIO', usoDoCatalogo: 'u1' }).model;
+    montar({ usos: usosFalsos([HOME]), model: comHome });
+    await user.click(screen.getByRole('button', { name: 'Gerenciar usos' }));
+    expect(screen.queryByRole('button', { name: 'Excluir Sala' })).not.toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Excluir Home office' })).toBeInTheDocument();
+    expect(screen.getByTestId('ambientes-do-uso-u1')).toHaveTextContent('1');
+  });
+
+  it('excluir um uso criado: confirma, devolve os ambientes do estudo a "a classificar" num lote e apaga da organização', async () => {
+    const user = userEvent.setup();
+    const { m } = cena();
+    const lbl = m.labels.find((l) => l.name === 'Sala')!;
+    const comHome = applyCommand(m, { type: 'SetSpaceLabelProps', labelId: lbl.id, uso: 'ESCRITORIO', usoDoCatalogo: 'u1' }).model;
+    const usos = usosFalsos([HOME]);
+    const { props } = montar({ usos, model: comHome });
+    await user.click(screen.getByRole('button', { name: 'Gerenciar usos' }));
+    await user.click(screen.getByRole('button', { name: 'Excluir Home office' }));
+    expect(screen.getByText(/1 ambiente deste estudo volta a "a classificar"/)).toBeInTheDocument();
+    await user.click(screen.getByRole('button', { name: 'Excluir' }));
+    expect(props.onRunBatch).toHaveBeenCalledWith([{ type: 'SetSpaceLabelProps', labelId: lbl.id, uso: null }]);
+    expect(usos.excluir).toHaveBeenCalledWith('u1');
+  });
+
+  it('excluir: lote recusado (ambiente travado) não apaga o uso da organização', async () => {
+    const user = userEvent.setup();
+    const { m } = cena();
+    const lbl = m.labels.find((l) => l.name === 'Sala')!;
+    const comHome = applyCommand(m, { type: 'SetSpaceLabelProps', labelId: lbl.id, uso: 'ESCRITORIO', usoDoCatalogo: 'u1' }).model;
+    const usos = usosFalsos([HOME]);
+    montar({
+      usos,
+      model: comHome,
+      onRunBatch: vi.fn(() => {
+        throw new Error('Ambiente travado por outro usuário');
+      }),
+    });
+    await user.click(screen.getByRole('button', { name: 'Gerenciar usos' }));
+    await user.click(screen.getByRole('button', { name: 'Excluir Home office' }));
+    await user.click(screen.getByRole('button', { name: 'Excluir' }));
+    expect(usos.excluir).not.toHaveBeenCalled();
+    expect(within(screen.getByRole('dialog', { name: /Usos de ambiente/ })).getByRole('alert')).toHaveTextContent('Ambiente travado por outro usuário');
   });
 });

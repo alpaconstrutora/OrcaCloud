@@ -967,7 +967,8 @@ import TelaQuantitativos from './TelaQuantitativos';
 import TelaUnidades, { type EspelhoNaTelaUnidades } from './TelaUnidades';
 import TelaAmbientes from './TelaAmbientes';
 import SeletorDeUso from './SeletorDeUso';
-import { primeirasLinhasDoRotulo } from '../../utils/blueprintAmbientesEmLote';
+import { comandosDeUso, primeirasLinhasDoRotulo } from '../../utils/blueprintAmbientesEmLote';
+import { useUsosDoAmbiente } from '../../hooks/useUsosDoAmbiente';
 import { empreendimentoTipologiaDecoradoService } from '../../services/empreendimentoTipologiaDecoradoService';
 import { empreendimentoTipologiaPlantasService } from '../../services/empreendimentoTipologiaPlantasService';
 import { chaveDaTipologia } from '../../utils/espelhoPlantaDaTipologia';
@@ -1862,6 +1863,9 @@ export default function BlueprintEditor({ study, branchId, onBack, onTrocarRamo,
   const armaduraDoEstudo = useBlueprintArmadura(study.id, study.organization_id);
   /** PROGRAMA DE NECESSIDADES (E4.1): do estudo, fora do payload. */
   const programaDoEstudo = useBlueprintPrograma(study.id, study.organization_id);
+  // OS USOS DE AMBIENTE DA ORGANIZAÇÃO (06/12/2026) — do ESTUDO, como o programa: a etiqueta guarda o id do uso
+  // criado, e ele só se lê no catálogo onde nasceu.
+  const usosDoAmbiente = useUsosDoAmbiente(study.organization_id);
   /** ESTUDO DE MASSA (M2): o produto — tipologias, mix, padrão, hipóteses do pavimento. Do estudo. */
   const produtoDoEstudo = useBlueprintProduto(study.id, study.organization_id);
   /** ENTORNO (M5b): os vizinhos por divisa são do ESTUDO (antes: chave global do navegador). */
@@ -3701,6 +3705,8 @@ export default function BlueprintEditor({ study, branchId, onBack, onTrocarRamo,
           tipoDeAmbiente: etiquetaDoAmbiente(s, editor.model.labels)?.tipoDeAmbiente ?? null,
           // O USO (14/10/2026, kernel 0.102.0): o que o cômodo é; com ele, o tipo acima é derivado.
           uso: etiquetaDoAmbiente(s, editor.model.labels)?.uso ?? null,
+          // O uso criado pela organização por cima do `uso` (06/12/2026, kernel 0.112.0).
+          usoDoCatalogo: etiquetaDoAmbiente(s, editor.model.labels)?.usoDoCatalogo ?? null,
           // DEPARTAMENTO (P2.22): também na etiqueta.
           departamento: etiquetaDoAmbiente(s, editor.model.labels)?.departamento ?? null,
           // A iluminação (9.5.2.1) vale para todo cômodo, com ou sem tipo.
@@ -3818,7 +3824,7 @@ export default function BlueprintEditor({ study, branchId, onBack, onTrocarRamo,
       spaceId: a.id,
       linhas: [
         // O USO na 1ª linha (06/12/2026); o nome ("Ambiente 6") só com "Nome original do ambiente" no Exibir.
-        ...primeirasLinhasDoRotulo({ rotulo: a.rotulo, rotuloDoUso: a.uso ? FICHA_DO_USO[a.uso].rotulo : null }, { nomeOriginal: nomeOriginalDoAmbiente }),
+        ...primeirasLinhasDoRotulo({ rotulo: a.rotulo, rotuloDoUso: usosDoAmbiente.catalogo.resolver(a.uso, a.usoDoCatalogo).opcao?.rotulo ?? null }, { nomeOriginal: nomeOriginalDoAmbiente }),
         // UNIDADE (E2.2): "Un. 101 · PCD" logo abaixo do nome — a etiqueta da prancha de vendas.
         ...(a.unidadeId ? [rotuloDaUnidade(editor.model.unidades.find((u) => u.id === a.unidadeId)!, true)] : []),
         `${a.areaM2.toFixed(2).replace('.', ',')} m²`,
@@ -3826,7 +3832,7 @@ export default function BlueprintEditor({ study, branchId, onBack, onTrocarRamo,
         ...(nivel ? [nivel] : []),
       ],
     }));
-  }, [ambientes, editor.model.levels, editor.model.unidades, levelId, plantaDeForro, plantaDeDepartamentos, nomeOriginalDoAmbiente]);
+  }, [ambientes, editor.model.levels, editor.model.unidades, levelId, plantaDeForro, plantaDeDepartamentos, nomeOriginalDoAmbiente, usosDoAmbiente.catalogo]);
   /** "PT1", "J2" ao lado de cada vão — a mesma numeração do navegador. */
   const etiquetasDeAbertura = useMemo(() => {
     const paredes = editor.model.walls.filter((w) => !levelId || w.levelId === levelId);
@@ -11564,15 +11570,14 @@ export default function BlueprintEditor({ study, branchId, onBack, onTrocarRamo,
       <SeletorDeUso
         rotulo={a.rotulo}
         uso={a.uso}
+        usoDoCatalogo={a.usoDoCatalogo}
         tipoDeAmbiente={a.tipoDeAmbiente}
-        onEscolher={(uso) => {
-            if (a.etiquetaId) {
-              editor.run({ type: 'SetSpaceLabelProps', labelId: a.etiquetaId, uso });
-            } else {
-              // Sem etiqueta ainda: classificar cria uma, com o nome que a
-              // lista já mostra — o uso mora na etiqueta.
-              editor.run({ type: 'NameSpace', spaceId: a.id, name: a.rotulo, uso });
-            }
+        catalogo={usosDoAmbiente.catalogo}
+        onEscolher={(o) => {
+            // A MESMA regra da tela Ambientes: com etiqueta, `SetSpaceLabelProps`; sem, `NameSpace` com o nome
+            // que a lista já mostra (o uso mora na etiqueta) — e o uso criado leva o id dele.
+            const [cmd] = comandosDeUso([a], new Set([a.id]), o);
+            if (cmd) editor.run(cmd);
         }}
         className="rounded-md border border-gray-300 px-2 py-1 text-xs bg-white enabled:hover:border-gray-400"
       />
@@ -14278,6 +14283,7 @@ export default function BlueprintEditor({ study, branchId, onBack, onTrocarRamo,
             'Analisar',
           )}
           <TelaAmbientes
+            usos={usosDoAmbiente}
             nomeOriginal={nomeOriginalDoAmbiente}
             onAlternarNomeOriginal={() => setNomeOriginalDoAmbiente((v) => !v)}
             model={editor.model}

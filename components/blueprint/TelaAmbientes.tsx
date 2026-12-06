@@ -16,17 +16,18 @@
  * aqui: os callbacks de desenho são vazios.
  */
 import React, { useEffect, useMemo, useState } from 'react';
-import { Pencil, Shapes, Tag } from 'lucide-react';
-import type { BlueprintModel, Command, UsoDoAmbiente } from '../../utils/blueprintKernel';
+import { Pencil, Settings2, Shapes, Tag } from 'lucide-react';
+import type { BlueprintModel, Command } from '../../utils/blueprintKernel';
 import { interiorPoint } from '../../utils/blueprintKernel';
-import { USOS_DO_AMBIENTE } from '../../utils/blueprintKernel';
-import { FICHA_DO_USO } from '../../utils/blueprintPrograma';
+import type { CatalogoDeUsos, OpcaoDeUso } from '../../utils/blueprintUsosDaOrganizacao';
+import type { UsosDoAmbiente } from '../../hooks/useUsosDoAmbiente';
+import { useConfirm } from '../ui/confirm';
+import GerenciarUsosDoAmbiente from './GerenciarUsosDoAmbiente';
 import {
   AREA_PEQUENA_M2,
   comandosDeUnidade,
   comandosDeUso,
   COR_A_CLASSIFICAR,
-  COR_DO_USO,
   coresDaTela,
   filtrarAmbientes,
   ordemParaClassificar,
@@ -42,7 +43,7 @@ import { Sheet, SheetDescription, SheetFooter, SheetHeader, SheetPanel, SheetTit
 import BlueprintCanvas from './BlueprintCanvas';
 import { usePainelRedimensionavel } from './LarguraDoPainel';
 import MenuExibir from './MenuExibir';
-import SeletorDeUso, { ROTULO_A_CLASSIFICAR } from './SeletorDeUso';
+import SeletorDeUso, { ROTULO_A_CLASSIFICAR, ROTULO_USO_EXCLUIDO } from './SeletorDeUso';
 
 /**
  * As CAMADAS que a planta da tela mostra além de paredes e aberturas — as mesmas que o editor passa ao canvas
@@ -76,6 +77,8 @@ export interface PropsDaTelaAmbientes {
    */
   nomeOriginal?: boolean;
   onAlternarNomeOriginal?: () => void;
+  /** Os usos da ORGANIZAÇÃO DO ESTUDO (`useUsosDoAmbiente`): botões, seletor, cores e o "Gerenciar usos". */
+  usos: UsosDoAmbiente;
 }
 
 /** Cabem nos 620 px (largura padrão) da coluna da lista sem rolagem lateral; o perímetro mora na gaveta de detalhes. */
@@ -124,7 +127,8 @@ const SEM_UNIDADE = 'Área comum / sem unidade';
 const A_CLASSIFICAR = ROTULO_A_CLASSIFICAR;
 
 const m2 = (v: number) => v.toLocaleString('pt-BR', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
-const rotuloDoUso = (u: UsoDoAmbiente | null) => (u ? FICHA_DO_USO[u].rotulo : null);
+/** O uso da linha no catálogo da organização: a opção, ou excluído (uso criado que a organização apagou). */
+const usoDaLinha = (cat: CatalogoDeUsos, l: LinhaDoAmbiente) => cat.resolver(l.uso, l.usoDoCatalogo ?? null);
 const mensagem = (e: unknown) => (e instanceof Error ? e.message : String(e));
 
 /** Não deixa o clique/tecla do campo da célula virar o clique da linha (que abre a gaveta). */
@@ -151,7 +155,14 @@ export default function TelaAmbientes({
   camadas,
   nomeOriginal = false,
   onAlternarNomeOriginal,
+  usos,
 }: PropsDaTelaAmbientes) {
+  const catalogo = usos.catalogo;
+  const confirmar = useConfirm();
+  const [gerenciando, setGerenciando] = useState(false);
+  /** O rótulo do uso da linha; `null` = a classificar (ou uso excluído). */
+  const rotuloDoUso = (l: LinhaDoAmbiente) => usoDaLinha(catalogo, l).opcao?.rotulo ?? null;
+  const classificado = (l: LinhaDoAmbiente) => usoDaLinha(catalogo, l).opcao != null;
   const { largura: larguraDaLista, caixaRef: colunaDaListaRef, Puxador } = usePainelRedimensionavel(PAINEL_DA_LISTA);
   const [busca, setBusca] = usePersistedState<string>('blueprint:tela-ambientes:busca', '');
   const [filtro, setFiltro] = usePersistedState<FiltroDosAmbientes>('blueprint:tela-ambientes:filtro', 'TODOS');
@@ -205,22 +216,40 @@ export default function TelaAmbientes({
   // A tabela recebe as linhas JÁ na ordem em que o "próximo a classificar" anda (sem coluna de ordenação, o
   // StandardTable mantém a ordem recebida e os grupos pela 1ª aparição) — o próximo é o de baixo na tela.
   const linhasDaTabela = useMemo(() => ordemParaClassificar(filtrarAmbientes(linhas, filtro), rotuloDaUnidadeId), [linhas, filtro, rotuloDaUnidadeId]);
-  const textoDeBusca = (l: LinhaDoAmbiente) => `${l.rotulo} ${rotuloDoUso(l.uso) ?? ''} ${l.unidadeId ? (rotuloDaUnidadeId.get(l.unidadeId) ?? '') : ''}`;
+  const textoDeBusca = (l: LinhaDoAmbiente) => `${l.rotulo} ${rotuloDoUso(l) ?? ''} ${l.unidadeId ? (rotuloDaUnidadeId.get(l.unidadeId) ?? '') : ''}`;
   /** O que está à vista: filtro e busca valem — a busca com a MESMA regra do StandardTable (minúsculas, contém). */
   const ordem = useMemo(() => {
     const termo = busca.trim().toLowerCase();
     return termo ? linhasDaTabela.filter((l) => textoDeBusca(l).toLowerCase().includes(termo)) : linhasDaTabela;
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [linhasDaTabela, busca, rotuloDaUnidadeId]);
-  const classificados = useMemo(() => linhas.filter((l) => l.uso).length, [linhas]);
+  }, [linhasDaTabela, busca, rotuloDaUnidadeId, catalogo]);
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  const classificados = useMemo(() => linhas.filter(classificado).length, [linhas, catalogo]);
   const pequenos = useMemo(() => linhas.filter((l) => l.areaM2 < AREA_PEQUENA_M2).length, [linhas]);
   const areaTotal = useMemo(() => linhas.reduce((s, l) => s + l.areaM2, 0), [linhas]);
   const areaMarcada = useMemo(() => linhas.filter((l) => selecionados.has(l.id)).reduce((s, l) => s + l.areaM2, 0), [linhas, selecionados]);
-  const cores = useMemo(() => coresDaTela(linhas, selecionados, sobOMouse), [linhas, selecionados, sobOMouse]);
-  const rotulosNaPlanta = useMemo(
-    () => linhas.map((l) => ({ spaceId: l.id, linhas: primeirasLinhasDoRotulo({ rotulo: l.rotulo, rotuloDoUso: rotuloDoUso(l.uso) }, { nomeOriginal, semUso: A_CLASSIFICAR.toLowerCase() }) })),
-    [linhas, nomeOriginal],
+  const cores = useMemo(
+    () => coresDaTela(linhas, selecionados, sobOMouse, (l) => usoDaLinha(catalogo, l).opcao?.cor ?? null),
+    [linhas, selecionados, sobOMouse, catalogo],
   );
+  const rotulosNaPlanta = useMemo(
+    () =>
+      linhas.map((l) => {
+        const { opcao, excluido } = usoDaLinha(catalogo, l);
+        return { spaceId: l.id, linhas: primeirasLinhasDoRotulo({ rotulo: l.rotulo, rotuloDoUso: opcao?.rotulo ?? null }, { nomeOriginal, semUso: excluido ? ROTULO_USO_EXCLUIDO : A_CLASSIFICAR.toLowerCase() }) };
+      }),
+    [linhas, nomeOriginal, catalogo],
+  );
+  /** Quantos ambientes DESTE estudo (todos os pavimentos) usam cada opção — pela etiqueta. */
+  const contagemDosUsos = useMemo(() => {
+    const n = new Map<string, number>();
+    for (const lbl of model.labels) {
+      if (!lbl.uso) continue;
+      const chave = lbl.usoDoCatalogo ?? lbl.uso;
+      n.set(chave, (n.get(chave) ?? 0) + 1);
+    }
+    return n;
+  }, [model.labels]);
   const detalhe = detalheId ? (linhas.find((l) => l.id === detalheId) ?? null) : null;
 
   /** Toda edição passa por aqui: o erro do kernel aparece acima da tabela, e devolve se aplicou. */
@@ -248,8 +277,10 @@ export default function TelaAmbientes({
       <SeletorDeUso
         rotulo={l.rotulo}
         uso={l.uso}
+        usoDoCatalogo={l.usoDoCatalogo ?? null}
         tipoDeAmbiente={l.tipoDeAmbiente}
-        onEscolher={(uso) => aplicar(() => onRunBatch(comandosDeUso(linhas, new Set([l.id]), uso)))}
+        catalogo={catalogo}
+        onEscolher={(o) => aplicar(() => onRunBatch(comandosDeUso(linhas, new Set([l.id]), o)))}
         className={CAMPO_NA_CELULA}
       />
     </NaCelula>
@@ -323,25 +354,52 @@ export default function TelaAmbientes({
    * O botão de uso: classifica os marcados num lote e já marca (e centraliza) o próximo sem uso — classificar
    * 110 cômodos vira clicar no uso, olhar o próximo aceso, clicar no uso. Recusa: a marcação fica.
    */
-  const classificar = (uso: UsoDoAmbiente | null) => {
+  const classificar = (escolha: OpcaoDeUso | null) => {
     const marcados = selecionados;
     setAviso(null);
-    if (!aplicar(() => onRunBatch(comandosDeUso(linhas, marcados, uso)))) return;
-    if (uso === null) return;
+    if (!aplicar(() => onRunBatch(comandosDeUso(linhas, marcados, escolha)))) return;
+    if (escolha === null) return;
     const ultimo = [...ordem].reverse().find((l) => marcados.has(l.id))?.id ?? null;
-    const prox = proximoAClassificar(ordem, ultimo, marcados);
+    const prox = proximoAClassificar(ordem, ultimo, marcados, classificado);
     if (prox) {
       setSelecionados(new Set([prox]));
       setRolarPara(prox);
       centralizar(prox);
     } else {
       setSelecionados(new Set());
-      const fora = linhas.filter((l) => !l.uso && !marcados.has(l.id)).length;
+      const fora = linhas.filter((l) => !classificado(l) && !marcados.has(l.id)).length;
       setAviso(
         fora === 0
           ? 'Todos os ambientes deste pavimento estão classificados.'
           : `Todos os ambientes à vista estão classificados — ${fora === 1 ? 'falta 1' : `faltam ${fora}`} fora da busca e do filtro.`,
       );
+    }
+  };
+
+  /**
+   * Excluir um uso CRIADO (decisão do usuário: os ambientes voltam a "a classificar"): confirma dizendo quantos
+   * deste estudo o usam, devolve-os num lote só (um Ctrl+Z) e só então apaga da organização. Lote recusado =
+   * nada apagado. Noutros estudos a etiqueta fica com o id órfão e o seletor pede para escolher de novo.
+   */
+  const excluirUso = async (o: OpcaoDeUso) => {
+    if (!o.linhaId) return;
+    const etiquetas = model.labels.filter((lbl) => lbl.usoDoCatalogo === o.linhaId);
+    const n = etiquetas.length;
+    const ok = await confirmar({
+      title: `Excluir o uso "${o.rotulo}"`,
+      message:
+        (n > 0 ? `${n === 1 ? '1 ambiente deste estudo volta' : `${n} ambientes deste estudo voltam`} a "a classificar". ` : '') +
+        'O uso some de todos os estudos da organização; onde ainda estiver em uso, o ambiente pede para escolher outro.',
+      confirmLabel: 'Excluir',
+      variant: 'danger',
+    });
+    if (!ok) return;
+    if (n > 0 && !aplicar(() => onRunBatch(etiquetas.map((lbl): Command => ({ type: 'SetSpaceLabelProps', labelId: lbl.id, uso: null }))))) return;
+    try {
+      await usos.excluir(o.linhaId);
+      setErroLocal(null);
+    } catch (e) {
+      setErroLocal(`Os ambientes voltaram a "a classificar", mas o uso não foi excluído da organização: ${mensagem(e)}`);
     }
   };
 
@@ -413,17 +471,17 @@ export default function TelaAmbientes({
       <div className="flex flex-wrap items-center gap-2" role="group" aria-label="Classificar o uso dos marcados">
         <span className="text-sm font-medium text-gray-700">Uso:</span>
         <span className="flex flex-wrap gap-1.5" title={selecionados.size === 0 ? MOTIVO_SEM_MARCACAO : undefined}>
-          {USOS_DO_AMBIENTE.map((u) => (
+          {catalogo.visiveis.map((o) => (
             <button
-              key={u}
+              key={o.chave}
               type="button"
               disabled={selecionados.size === 0}
-              onClick={() => classificar(u)}
-              aria-label={`Classificar como ${FICHA_DO_USO[u].rotulo}`}
+              onClick={() => classificar(o)}
+              aria-label={`Classificar como ${o.rotulo}`}
               className={BOTAO_DE_USO}
-              style={{ backgroundColor: COR_DO_USO[u] }}
+              style={{ backgroundColor: o.cor }}
             >
-              {FICHA_DO_USO[u].rotulo}
+              {o.rotulo}
             </button>
           ))}
           <button
@@ -437,6 +495,13 @@ export default function TelaAmbientes({
             {A_CLASSIFICAR}
           </button>
         </span>
+        <button
+          type="button"
+          onClick={() => setGerenciando(true)}
+          className="inline-flex h-8 items-center gap-1 rounded-[6px] border border-gray-300 bg-white px-2.5 text-sm font-medium text-gray-700 hover:bg-gray-50"
+        >
+          <Settings2 className="h-4 w-4" aria-hidden="true" /> Gerenciar usos
+        </button>
         <span className="ml-auto text-sm text-gray-600">
           {classificados} de {linhas.length} classificados
         </span>
@@ -505,7 +570,10 @@ export default function TelaAmbientes({
                 { value: 'uso', label: 'Uso' },
               ],
               chave: (campo, l) => {
-                if (campo === 'uso') return l.uso ? { key: l.uso, label: FICHA_DO_USO[l.uso].rotulo } : null;
+                if (campo === 'uso') {
+                  const o = usoDaLinha(catalogo, l).opcao;
+                  return o ? { key: o.chave, label: o.rotulo } : null;
+                }
                 return l.unidadeId ? { key: l.unidadeId, label: rotuloDaUnidadeId.get(l.unidadeId) ?? l.unidadeId } : null;
               },
               semRotulo: (campo) => (campo === 'uso' ? A_CLASSIFICAR : SEM_UNIDADE),
@@ -516,7 +584,7 @@ export default function TelaAmbientes({
               key === 'area'
                 ? l.areaM2
                 : key === 'uso'
-                  ? (rotuloDoUso(l.uso) ?? '')
+                  ? (rotuloDoUso(l) ?? '')
                   : key === 'unidade'
                     ? l.unidadeId
                       ? (rotuloDaUnidadeId.get(l.unidadeId) ?? '')
@@ -547,10 +615,15 @@ export default function TelaAmbientes({
         </div>
       </div>
 
+      {gerenciando && (
+        <GerenciarUsosDoAmbiente aberto onFechar={() => setGerenciando(false)} usos={usos} contagem={contagemDosUsos} onExcluir={(o) => void excluirUso(o)} erroExterno={erroLocal} />
+      )}
+
       <EdicaoEmLote
         aberto={loteAberto}
         quantos={selecionados.size}
         unidades={unidades}
+        usos={catalogo.visiveis}
         onFechar={() => setLoteAberto(false)}
         onAplicar={({ unidade, novaUnidade, uso }) => {
           let unidadeId: string | null | undefined = unidade === NAO_ALTERAR ? undefined : unidade || null;
@@ -573,7 +646,7 @@ export default function TelaAmbientes({
           }
           const cmds = [
             ...(unidadeId !== undefined ? comandosDeUnidade(linhas, selecionados, unidadeId) : []),
-            ...(uso !== NAO_ALTERAR ? comandosDeUso(linhas, selecionados, (uso || null) as UsoDoAmbiente | null) : []),
+            ...(uso !== NAO_ALTERAR ? comandosDeUso(linhas, selecionados, catalogo.opcoes.find((o) => o.chave === uso) ?? null) : []),
           ];
           try {
             if (cmds.length > 0) onRunBatch(cmds);
@@ -594,7 +667,7 @@ export default function TelaAmbientes({
             <SheetHeader onClose={() => setDetalheId(null)}>
               <SheetTitle>{detalhe.rotulo}</SheetTitle>
               <SheetDescription>
-                {m2(detalhe.areaM2)} m² úteis · perímetro {m2(detalhe.perimetroM)} m · {rotuloDoUso(detalhe.uso) ?? A_CLASSIFICAR} · {detalhe.unidadeId ? `unidade ${rotuloDaUnidadeId.get(detalhe.unidadeId) ?? ''}` : SEM_UNIDADE.toLowerCase()}
+                {m2(detalhe.areaM2)} m² úteis · perímetro {m2(detalhe.perimetroM)} m · {rotuloDoUso(detalhe) ?? A_CLASSIFICAR} · {detalhe.unidadeId ? `unidade ${rotuloDaUnidadeId.get(detalhe.unidadeId) ?? ''}` : SEM_UNIDADE.toLowerCase()}
               </SheetDescription>
             </SheetHeader>
             <SheetPanel className="p-6 space-y-4">{detalhes(detalhe)}</SheetPanel>
@@ -634,10 +707,12 @@ function EdicaoEmLote({
   unidades,
   onFechar,
   onAplicar,
+  usos,
 }: {
   aberto: boolean;
   quantos: number;
   unidades: { id: string; rotulo: string }[];
+  usos: OpcaoDeUso[];
   onFechar: () => void;
   /** Devolve o id da unidade que chegou a ser criada quando o resto do lote foi recusado. */
   onAplicar: (escolha: { unidade: string; novaUnidade: string; uso: string }) => string | void;
@@ -689,9 +764,9 @@ function EdicaoEmLote({
             <select id="lote-uso" className={CAMPO} value={uso} onChange={(e) => setUso(e.target.value)}>
               <option value={NAO_ALTERAR}>Não alterar</option>
               <option value="">{A_CLASSIFICAR}</option>
-              {USOS_DO_AMBIENTE.map((u) => (
-                <option key={u} value={u}>
-                  {FICHA_DO_USO[u].rotulo}
+              {usos.map((o) => (
+                <option key={o.chave} value={o.chave}>
+                  {o.rotulo}
                 </option>
               ))}
             </select>

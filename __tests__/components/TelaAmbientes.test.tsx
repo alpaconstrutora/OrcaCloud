@@ -187,6 +187,50 @@ describe('TelaAmbientes', () => {
     expect(onRunBatch).toHaveBeenLastCalledWith([{ type: 'SetUnidadeDoAmbiente', spaceId: coz, unidadeId: 'u9', nome: 'Cozinha' }]);
   });
 
+  it('botões de uso: desligados sem marcação, com o motivo; o contador diz quantos faltam', () => {
+    montar();
+    const b = screen.getByRole('button', { name: 'Classificar como Cozinha' });
+    expect(b).toBeDisabled();
+    expect(b.closest('[title]')).toHaveAttribute('title', 'Marque um ou mais ambientes na planta ou na lista');
+    expect(screen.getByText('1 de 3 classificados')).toBeInTheDocument();
+  });
+
+  it('classificar pelo botão: um runBatch e o próximo a classificar fica marcado e centralizado', async () => {
+    const user = userEvent.setup();
+    const { props } = montar();
+    await user.click(screen.getByLabelText('Selecionar Cozinha'));
+    await user.click(screen.getByRole('button', { name: 'Classificar como Cozinha' }));
+    expect(props.onRunBatch).toHaveBeenCalledWith([{ type: 'SetSpaceLabelProps', labelId: 'lbl_c', uso: 'COZINHA' }]);
+    // Ordem: 101 (Sala) → sem unidade (Ambiente 3, Cozinha). Depois da Cozinha volta ao começo: Ambiente 3.
+    expect(screen.getByLabelText('Selecionar Ambiente 3')).toBeChecked();
+    expect(screen.getByLabelText('Selecionar Cozinha')).not.toBeChecked();
+    expect(canvas.props?.navegacao?.acao).toBe('CENTRALIZAR');
+  });
+
+  it('uso recusado pelo botão: a marcação fica e o erro aparece', async () => {
+    const user = userEvent.setup();
+    montar({
+      onRunBatch: vi.fn(() => {
+        throw new Error('travado por outro usuário');
+      }),
+    });
+    await user.click(screen.getByLabelText('Selecionar Cozinha'));
+    await user.click(screen.getByRole('button', { name: 'Classificar como Cozinha' }));
+    expect(screen.getByRole('alert')).toHaveTextContent('travado por outro usuário');
+    expect(screen.getByLabelText('Selecionar Cozinha')).toBeChecked();
+  });
+
+  it('classificou o último: desmarca e avisa que o pavimento está todo classificado', async () => {
+    const user = userEvent.setup();
+    montar();
+    await user.click(screen.getByLabelText('Selecionar Cozinha'));
+    await user.click(screen.getByLabelText('Selecionar Ambiente 3'));
+    await user.click(screen.getByRole('button', { name: 'Classificar como Outro' }));
+    expect(screen.getByRole('status')).toHaveTextContent('Todos os ambientes deste pavimento estão classificados');
+    expect(screen.getByLabelText('Selecionar Cozinha')).not.toBeChecked();
+    expect(screen.getByLabelText('Selecionar Ambiente 3')).not.toBeChecked();
+  });
+
   it('uso na linha = um runBatch com o comando daquele ambiente', async () => {
     const user = userEvent.setup();
     const { props } = montar();

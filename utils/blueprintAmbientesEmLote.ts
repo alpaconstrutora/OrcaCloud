@@ -86,3 +86,39 @@ export function coresDaTela(linhas: readonly LinhaDoAmbiente[], marcados: Readon
     ]),
   );
 }
+
+// ── Classificar em sequência (06/12/2026) ─────────────────────────────────────────────────────────────────
+const COMPARAR_NOMES = new Intl.Collator('pt-BR', { numeric: true, sensitivity: 'base' });
+
+/**
+ * A ordem em que o "próximo a classificar" anda: a do agrupamento padrão da tela — por unidade (área comum / sem
+ * unidade por último) e, dentro dela, pelo nome com número natural ("Ambiente 2" antes de "Ambiente 10").
+ */
+export function ordemParaClassificar<L extends LinhaDoAmbiente>(linhas: readonly L[], rotuloDaUnidade: ReadonlyMap<string, string>): L[] {
+  const unidade = (l: L) => (l.unidadeId ? (rotuloDaUnidade.get(l.unidadeId) ?? l.unidadeId) : null);
+  return [...linhas].sort((a, b) => {
+    const ua = unidade(a);
+    const ub = unidade(b);
+    if (ua !== ub) {
+      if (ua === null) return 1;
+      if (ub === null) return -1;
+      const c = COMPARAR_NOMES.compare(ua, ub);
+      if (c !== 0) return c;
+    }
+    return COMPARAR_NOMES.compare(a.rotulo, b.rotulo);
+  });
+}
+
+/**
+ * O primeiro SEM uso depois de `depoisDe` (no fim, volta ao começo). `ignorar` = os que acabaram de ser
+ * classificados — as linhas só chegam atualizadas no render seguinte. `null` = não sobrou nenhum.
+ */
+export function proximoAClassificar(ordem: readonly LinhaDoAmbiente[], depoisDe: string | null, ignorar: ReadonlySet<string>): string | null {
+  const n = ordem.length;
+  const i = depoisDe ? ordem.findIndex((l) => l.id === depoisDe) : -1;
+  for (let k = 1; k <= n; k++) {
+    const l = ordem[(((i + k) % n) + n) % n];
+    if (!l.uso && !ignorar.has(l.id)) return l.id;
+  }
+  return null;
+}

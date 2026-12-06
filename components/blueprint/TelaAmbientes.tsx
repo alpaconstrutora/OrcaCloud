@@ -25,8 +25,12 @@ import {
   AREA_PEQUENA_M2,
   comandosDeUnidade,
   comandosDeUso,
+  COR_A_CLASSIFICAR,
+  COR_DO_USO,
   coresDaTela,
   filtrarAmbientes,
+  ordemParaClassificar,
+  proximoAClassificar,
   type FiltroDosAmbientes,
   type LinhaDoAmbiente,
 } from '../../utils/blueprintAmbientesEmLote';
@@ -65,6 +69,11 @@ const COLUNAS: StandardTableColumn[] = [
 /** Planta e lista com a mesma altura: o que sobra da janela abaixo do cabeçalho da tela. */
 const ALTURA_DO_CORPO = { height: 'calc(100vh - 240px)', minHeight: 480 } as const;
 const nada = () => {};
+const MOTIVO_SEM_MARCACAO = 'Marque um ou mais ambientes na planta ou na lista';
+const BOTAO_DE_USO =
+  'h-8 rounded-[6px] border border-gray-300 px-2.5 text-sm font-medium text-gray-800 enabled:hover:border-gray-500 disabled:cursor-not-allowed disabled:opacity-50';
+/** Busca sem acento e sem caixa — a mesma frase que a tabela pesquisa. */
+const normalizar = (t: string) => t.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
 
 const OPCOES_DO_FILTRO: { value: FiltroDosAmbientes; label: string }[] = [
   { value: 'TODOS', label: 'Todos' },
@@ -108,6 +117,7 @@ export default function TelaAmbientes({ model, levelId, linhas, unidades, pavime
   const [erroLocal, setErroLocal] = useState<string | null>(null);
   const [rolarPara, setRolarPara] = useState<string | null>(null);
   const [sobOMouse, setSobOMouse] = useState<string | null>(null);
+  const [aviso, setAviso] = useState<string | null>(null);
   const [navegacao, setNavegacao] = useState<{ seq: number; acao: 'CENTRALIZAR'; em: { x: number; y: number } } | null>(null);
 
   /** Leva o cômodo ao meio da planta, sem mudar o zoom. Só quando a marcação vem da LISTA. */
@@ -138,6 +148,15 @@ export default function TelaAmbientes({ model, levelId, linhas, unidades, pavime
   }, [rolarPara]);
 
   const linhasDaTabela = useMemo(() => filtrarAmbientes(linhas, filtro), [linhas, filtro]);
+  const textoDeBusca = (l: LinhaDoAmbiente) => `${l.rotulo} ${rotuloDoUso(l.uso) ?? ''} ${l.unidadeId ? (rotuloDaUnidadeId.get(l.unidadeId) ?? '') : ''}`;
+  /** O "próximo a classificar" anda só pelo que está à vista: filtro e busca valem. */
+  const ordem = useMemo(() => {
+    const termo = normalizar(busca.trim());
+    const visiveis = termo ? linhasDaTabela.filter((l) => normalizar(textoDeBusca(l)).includes(termo)) : linhasDaTabela;
+    return ordemParaClassificar(visiveis, rotuloDaUnidadeId);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [linhasDaTabela, busca, rotuloDaUnidadeId]);
+  const classificados = useMemo(() => linhas.filter((l) => l.uso).length, [linhas]);
   const pequenos = useMemo(() => linhas.filter((l) => l.areaM2 < AREA_PEQUENA_M2).length, [linhas]);
   const areaTotal = useMemo(() => linhas.reduce((s, l) => s + l.areaM2, 0), [linhas]);
   const areaMarcada = useMemo(() => linhas.filter((l) => selecionados.has(l.id)).reduce((s, l) => s + l.areaM2, 0), [linhas, selecionados]);
@@ -241,7 +260,29 @@ export default function TelaAmbientes({ model, levelId, linhas, unidades, pavime
     if (id !== sobOMouse) setSobOMouse(id);
   };
 
+  /**
+   * O botão de uso: classifica os marcados num lote e já marca (e centraliza) o próximo sem uso — classificar
+   * 110 cômodos vira clicar no uso, olhar o próximo aceso, clicar no uso. Recusa: a marcação fica.
+   */
+  const classificar = (uso: UsoDoAmbiente | null) => {
+    const marcados = selecionados;
+    setAviso(null);
+    if (!aplicar(() => onRunBatch(comandosDeUso(linhas, marcados, uso)))) return;
+    if (uso === null) return;
+    const ultimo = [...ordem].reverse().find((l) => marcados.has(l.id))?.id ?? null;
+    const prox = proximoAClassificar(ordem, ultimo, marcados);
+    if (prox) {
+      setSelecionados(new Set([prox]));
+      setRolarPara(prox);
+      centralizar(prox);
+    } else {
+      setSelecionados(new Set());
+      setAviso('Todos os ambientes deste pavimento estão classificados.');
+    }
+  };
+
   const trocarPavimento = (id: string) => {
+    setAviso(null);
     setSobOMouse(null);
     setSelecionados(new Set());
     setDetalheId(null);
@@ -253,6 +294,11 @@ export default function TelaAmbientes({ model, levelId, linhas, unidades, pavime
       {(erroLocal ?? erro) && (
         <p role="alert" className="rounded-[10px] border border-red-200 bg-red-50 px-4 py-2.5 text-sm text-red-800">
           {erroLocal ?? erro}
+        </p>
+      )}
+      {aviso && (
+        <p role="status" className="rounded-[10px] border border-emerald-200 bg-emerald-50 px-4 py-2.5 text-sm text-emerald-800">
+          {aviso}
         </p>
       )}
 
@@ -280,6 +326,38 @@ export default function TelaAmbientes({ model, levelId, linhas, unidades, pavime
           )}
         </p>
         <p className="text-xs text-gray-600">Clique num cômodo na planta para marcar ou desmarcar a linha dele.</p>
+      </div>
+
+      <div className="flex flex-wrap items-center gap-2" role="group" aria-label="Classificar o uso dos marcados">
+        <span className="text-sm font-medium text-gray-700">Uso:</span>
+        <span className="flex flex-wrap gap-1.5" title={selecionados.size === 0 ? MOTIVO_SEM_MARCACAO : undefined}>
+          {USOS_DO_AMBIENTE.map((u) => (
+            <button
+              key={u}
+              type="button"
+              disabled={selecionados.size === 0}
+              onClick={() => classificar(u)}
+              aria-label={`Classificar como ${FICHA_DO_USO[u].rotulo}`}
+              className={BOTAO_DE_USO}
+              style={{ backgroundColor: COR_DO_USO[u] }}
+            >
+              {FICHA_DO_USO[u].rotulo}
+            </button>
+          ))}
+          <button
+            type="button"
+            disabled={selecionados.size === 0}
+            onClick={() => classificar(null)}
+            aria-label="Voltar para a classificar"
+            className={BOTAO_DE_USO}
+            style={{ backgroundColor: COR_A_CLASSIFICAR }}
+          >
+            {A_CLASSIFICAR}
+          </button>
+        </span>
+        <span className="ml-auto text-sm text-gray-600">
+          {classificados} de {linhas.length} classificados
+        </span>
       </div>
 
       <div className="flex items-stretch gap-4">
@@ -312,7 +390,7 @@ export default function TelaAmbientes({ model, levelId, linhas, unidades, pavime
             rowKey={(l) => l.id}
             search={busca}
             onSearchChange={setBusca}
-            searchText={(l) => `${l.rotulo} ${rotuloDoUso(l.uso) ?? ''} ${l.unidadeId ? (rotuloDaUnidadeId.get(l.unidadeId) ?? '') : ''}`}
+            searchText={textoDeBusca}
             searchPlaceholder="Buscar ambiente, uso ou unidade…"
             filters={<FilterPopover<FiltroDosAmbientes> label="Situação" value={filtro} onChange={setFiltro} options={OPCOES_DO_FILTRO} allValue="TODOS" />}
             selection={{ selected: selecionados, onChange: marcarPelaLista, label: (l) => `Selecionar ${l.rotulo}` }}

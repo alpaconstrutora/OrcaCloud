@@ -14,7 +14,6 @@ import { Pencil, Shapes } from 'lucide-react';
 import type { BlueprintModel, Command, UsoDoAmbiente } from '../../utils/blueprintKernel';
 import { USOS_DO_AMBIENTE } from '../../utils/blueprintKernel';
 import { FICHA_DO_USO } from '../../utils/blueprintPrograma';
-import { ROTULO_DO_TIPO_DE_AMBIENTE } from '../../utils/blueprintDistribuicao';
 import {
   AREA_PEQUENA_M2,
   comandosDeUnidade,
@@ -28,6 +27,7 @@ import { FilterPopover } from '../ui/FilterPopover';
 import { usePersistedState } from '../ui/TableUtils';
 import { Sheet, SheetDescription, SheetFooter, SheetHeader, SheetPanel, SheetTitle } from '../ui/sheet';
 import MiniPlanta, { caixaDosModelos } from './MiniPlanta';
+import SeletorDeUso, { ROTULO_A_CLASSIFICAR } from './SeletorDeUso';
 
 export interface PropsDaTelaAmbientes {
   model: BlueprintModel;
@@ -72,7 +72,7 @@ const CAMPO_NA_CELULA =
 const NAO_ALTERAR = '__manter__';
 const NOVA = '__nova__';
 const SEM_UNIDADE = 'Área comum / sem unidade';
-const A_CLASSIFICAR = 'A classificar';
+const A_CLASSIFICAR = ROTULO_A_CLASSIFICAR;
 
 const m2 = (v: number) => v.toLocaleString('pt-BR', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
 const rotuloDoUso = (u: UsoDoAmbiente | null) => (u ? FICHA_DO_USO[u].rotulo : null);
@@ -142,31 +142,17 @@ export default function TelaAmbientes({ model, levelId, linhas, unidades, pavime
       return novo;
     });
 
-  const seletorDeUso = (l: LinhaDoAmbiente) => {
-    const antigo = !l.uso && l.tipoDeAmbiente ? l.tipoDeAmbiente : null;
-    return (
-      <NaCelula>
-        <select
-          value={l.uso ?? (antigo ? `tipo:${antigo}` : '')}
-          onChange={(e) => aplicar(() => onRunBatch(comandosDeUso(linhas, new Set([l.id]), (e.target.value || null) as UsoDoAmbiente | null)))}
-          aria-label={`Uso do ambiente ${l.rotulo}`}
-          className={CAMPO_NA_CELULA}
-        >
-          <option value="">{A_CLASSIFICAR}</option>
-          {antigo && (
-            <option value={`tipo:${antigo}`} disabled>
-              {ROTULO_DO_TIPO_DE_AMBIENTE[antigo]} (antigo — escolha o uso)
-            </option>
-          )}
-          {USOS_DO_AMBIENTE.map((u) => (
-            <option key={u} value={u}>
-              {FICHA_DO_USO[u].rotulo}
-            </option>
-          ))}
-        </select>
-      </NaCelula>
-    );
-  };
+  const seletorDeUso = (l: LinhaDoAmbiente) => (
+    <NaCelula>
+      <SeletorDeUso
+        rotulo={l.rotulo}
+        uso={l.uso}
+        tipoDeAmbiente={l.tipoDeAmbiente}
+        onEscolher={(uso) => aplicar(() => onRunBatch(comandosDeUso(linhas, new Set([l.id]), uso)))}
+        className={CAMPO_NA_CELULA}
+      />
+    </NaCelula>
+  );
 
   const seletorDeUnidade = (l: LinhaDoAmbiente) => (
     <NaCelula>
@@ -193,7 +179,8 @@ export default function TelaAmbientes({ model, levelId, linhas, unidades, pavime
           linha={l}
           onGravar={(nome) => {
             setRenomeando(null);
-            if (nome !== l.nome) aplicar(() => onRun({ type: 'NameSpace', spaceId: l.id, name: nome }));
+            // Vazio = cancelar: no kernel, nome vazio APAGA a etiqueta — e o uso, a unidade e os acabamentos moram nela.
+            if (nome.trim() && nome !== l.nome) aplicar(() => onRun({ type: 'NameSpace', spaceId: l.id, name: nome }));
           }}
           onCancelar={() => setRenomeando(null)}
         />

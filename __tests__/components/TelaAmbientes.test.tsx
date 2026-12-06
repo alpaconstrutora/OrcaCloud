@@ -185,6 +185,17 @@ describe('TelaAmbientes', () => {
     expect(props.onRun).toHaveBeenCalledWith({ type: 'NameSpace', spaceId: sala, name: 'Estar' });
   });
 
+  it('renomear para vazio não grava: a etiqueta guarda o uso e a unidade', async () => {
+    const user = userEvent.setup();
+    const { props } = montar();
+    await user.click(screen.getByRole('button', { name: 'Renomear Sala' }));
+    const campo = screen.getByLabelText('Nome do ambiente Sala');
+    await user.clear(campo);
+    await user.type(campo, '   {Enter}');
+    expect(props.onRun).not.toHaveBeenCalled();
+    expect(screen.getByRole('button', { name: 'Renomear Sala' })).toBeInTheDocument();
+  });
+
   it('sem foco, a busca guardada vale (esconde o que não casa)', () => {
     localStorage.setItem('blueprint:tela-ambientes:busca', JSON.stringify('xyz'));
     montar();

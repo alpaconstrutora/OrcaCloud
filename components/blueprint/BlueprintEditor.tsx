@@ -966,6 +966,7 @@ import TelaArmadura from './TelaArmadura';
 import TelaQuantitativos from './TelaQuantitativos';
 import TelaUnidades, { type EspelhoNaTelaUnidades } from './TelaUnidades';
 import TelaAmbientes from './TelaAmbientes';
+import SeletorDeUso from './SeletorDeUso';
 import { empreendimentoTipologiaDecoradoService } from '../../services/empreendimentoTipologiaDecoradoService';
 import { empreendimentoTipologiaPlantasService } from '../../services/empreendimentoTipologiaPlantasService';
 import { chaveDaTipologia } from '../../utils/espelhoPlantaDaTipologia';
@@ -6384,7 +6385,7 @@ export default function BlueprintEditor({ study, branchId, onBack, onTrocarRamo,
       if (a.conferencia) {
         linhas.push({ regraId: regraTomadas.id, regra: regraTomadas, ...base, estado: a.conferencia.deficit > 0 ? 'VIOLADA' : 'CONFORME', valores: `existentes = ${a.conferencia.existentes} · minimo = ${a.conferencia.minimo} (${a.conferencia.regra})`, motivo: null });
       } else {
-        linhas.push({ regraId: regraTomadas.id, regra: regraTomadas, ...base, estado: 'NAO_AVALIADA', valores: '', motivo: 'ambiente sem tipo (NBR 5410) — classifique no cartão do ambiente' });
+        linhas.push({ regraId: regraTomadas.id, regra: regraTomadas, ...base, estado: 'NAO_AVALIADA', valores: '', motivo: 'ambiente sem tipo (NBR 5410) — classifique o uso na tela Ambientes' });
       }
       const luzOk = !a.luz.faltaLuzDeTeto && !a.luz.faltaInterruptor;
       linhas.push({ regraId: regraLuz.id, regra: regraLuz, ...base, estado: luzOk ? 'CONFORME' : 'VIOLADA', valores: `luzes de teto = ${a.luz.luzesDeTeto} · interruptores = ${a.luz.interruptores}`, motivo: null });
@@ -11543,22 +11544,17 @@ export default function BlueprintEditor({ study, branchId, onBack, onTrocarRamo,
    * É: sala, dormitório, lavabo, área de serviço… O tipo da NBR 5410 sai dele
    * (`TIPO_NBR5410_DO_USO`), e cada disciplina lê o que precisa: a elétrica o
    * tipo da norma, a hidráulica o kit (lavabo sem chuveiro), a climatização o
-   * padrão do uso. Uma função porque aparece em DOIS lugares: no cartão do
-   * ambiente e na tarefa "Tomadas pela NBR 5410" — duas cópias divergiriam.
-   *
-   * Desenho antigo (tipo sem uso): o tipo aparece como opção "(antigo)" até
-   * alguém escolher o uso. Nada é convertido em silêncio — "Sala / dormitório"
-   * não diz qual dos dois.
+   * padrão do uso. O select é o `SeletorDeUso`, o MESMO da linha da tela
+   * Ambientes (06/12/2026) — duas cópias divergiriam.
    */
-  const seletorDoUso = (a: (typeof ambientes)[number]) => {
-    const antigo = !a.uso && a.tipoDeAmbiente ? a.tipoDeAmbiente : null;
-    return (
-      <label className="mt-1 flex items-center gap-2 text-xs text-slate-600">
-        Uso
-        <select
-          value={a.uso ?? (antigo ? `tipo:${antigo}` : '')}
-          onChange={(e) => {
-            const uso = (e.target.value || null) as UsoDoAmbiente | null;
+  const seletorDoUso = (a: (typeof ambientes)[number]) => (
+    <label className="mt-1 flex items-center gap-2 text-xs text-slate-600">
+      Uso
+      <SeletorDeUso
+        rotulo={a.rotulo}
+        uso={a.uso}
+        tipoDeAmbiente={a.tipoDeAmbiente}
+        onEscolher={(uso) => {
             if (a.etiquetaId) {
               editor.run({ type: 'SetSpaceLabelProps', labelId: a.etiquetaId, uso });
             } else {
@@ -11566,25 +11562,11 @@ export default function BlueprintEditor({ study, branchId, onBack, onTrocarRamo,
               // lista já mostra — o uso mora na etiqueta.
               editor.run({ type: 'NameSpace', spaceId: a.id, name: a.rotulo, uso });
             }
-          }}
-          aria-label={`Uso do ambiente ${a.rotulo}`}
-          className="rounded-md border border-gray-300 px-2 py-1 text-xs bg-white enabled:hover:border-gray-400"
-        >
-          <option value="">A classificar</option>
-          {antigo && (
-            <option value={`tipo:${antigo}`} disabled>
-              {ROTULO_DO_TIPO_DE_AMBIENTE[antigo]} (antigo — escolha o uso)
-            </option>
-          )}
-          {USOS_DO_AMBIENTE.map((u) => (
-            <option key={u} value={u}>
-              {FICHA_DO_USO[u].rotulo}
-            </option>
-          ))}
-        </select>
-      </label>
-    );
-  };
+        }}
+        className="rounded-md border border-gray-300 px-2 py-1 text-xs bg-white enabled:hover:border-gray-400"
+      />
+    </label>
+  );
 
   /**
    * Os controles de TOMADAS de um ambiente — tipo do cômodo, conferência 9.5.2
@@ -11621,7 +11603,7 @@ export default function BlueprintEditor({ study, branchId, onBack, onTrocarRamo,
   );
 
   /**
-   * Uma linha por DISCIPLINA no cartão do ambiente (14/10/2026). Só resume o que
+   * Uma linha por DISCIPLINA na gaveta de detalhes da tela Ambientes (era o cartão do ambiente, 14/10/2026). Só resume o que
    * as gavetas já calculam — a conferência da NBR 5410 (`ambientes`), o plano de
    * pontos hidráulicos (`planosDePontos`, com o kit trocado na gaveta) e as
    * premissas da climatização — e o clique abre a gaveta da disciplina.
@@ -16056,7 +16038,8 @@ export default function BlueprintEditor({ study, branchId, onBack, onTrocarRamo,
                     ajuda="Áreas, volumes e comprimentos derivados do desenho; o quantitativo oficial da versão"
                   />
                 )}
-                {relatorioVisivel('quantitativos') && (
+                {/* A MESMA régua do botão "Abrir tela Ambientes" do painel (some nas vistas de fachada/corte). */}
+                {secaoVisivel('ambientes') && (
                   <BotaoDoRibbon
                     icone={LayoutGrid}
                     rotulo="Ambientes"
@@ -20684,7 +20667,7 @@ export default function BlueprintEditor({ study, branchId, onBack, onTrocarRamo,
               {planosDePontos.length === 0 ? (
                 <p className="text-sm text-slate-500">
                   Nenhum ambiente classificado como banheiro ou cozinha/serviço neste pavimento. Classifique o
-                  tipo do cômodo (Tomadas pela NBR 5410 ou o cartão do ambiente) — o kit depende dele.
+                  uso do cômodo (tela Ambientes ou Tomadas pela NBR 5410) — o kit depende dele.
                 </p>
               ) : (
                 <table className="w-full table-fixed text-xs" aria-label="Pontos hidráulicos por ambiente">

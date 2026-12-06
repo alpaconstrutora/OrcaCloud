@@ -11555,7 +11555,8 @@ export default function BlueprintEditor({ study, branchId, onBack, onTrocarRamo,
    * Ambientes (06/12/2026) — duas cópias divergiriam.
    */
   const seletorDoUso = (a: (typeof ambientes)[number]) => (
-    <label className="mt-1 flex items-center gap-2 text-xs text-slate-600">
+    // Rótulo de campo no §21: o <select> mora DENTRO do SeletorDeUso, então a trava de rótulo o lê como campo.
+    <label className="mt-1 flex items-center gap-2 text-xs font-semibold text-slate-500">
       Uso
       <SeletorDeUso
         rotulo={a.rotulo}

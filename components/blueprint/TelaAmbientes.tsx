@@ -16,7 +16,7 @@
  * aqui: os callbacks de desenho são vazios.
  */
 import React, { useEffect, useMemo, useState } from 'react';
-import { Building2, DoorOpen, Pencil, Settings2, Shapes, Tag } from 'lucide-react';
+import { Building2, DoorOpen, PanelLeftClose, PanelLeftOpen, Pencil, Settings2, Shapes, Tag } from 'lucide-react';
 import type { BlueprintModel, Command } from '../../utils/blueprintKernel';
 import { interiorPoint } from '../../utils/blueprintKernel';
 import type { CatalogoDeUsos, OpcaoDeUso } from '../../utils/blueprintUsosDaOrganizacao';
@@ -192,6 +192,8 @@ export default function TelaAmbientes({
   const { largura: larguraDaLista, caixaRef: colunaDaListaRef, Puxador } = usePainelRedimensionavel(PAINEL_DA_LISTA);
   const [busca, setBusca] = usePersistedState<string>('blueprint:tela-ambientes:busca', '');
   const [filtro, setFiltro] = usePersistedState<FiltroDosAmbientes>('blueprint:tela-ambientes:filtro', 'TODOS');
+  /** Pedido de 07/12/2026: recolher a planta para a esquerda e a lista ocupar a tela. Guardado entre aberturas. */
+  const [plantaRecolhida, setPlantaRecolhida] = usePersistedState<boolean>('blueprint:tela-ambientes:plantaRecolhida', false);
   const [selecionados, setSelecionados] = useState<Set<string>>(new Set());
   const [renomeando, setRenomeando] = useState<string | null>(null);
   const [detalheId, setDetalheId] = useState<string | null>(null);
@@ -481,6 +483,7 @@ export default function TelaAmbientes({
 
   const abrirDivisao = () => {
     if (!levelId) return;
+    setPlantaRecolhida(false); // a área comum se marca NA planta
     setAviso(null);
     setLoteAberto(false);
     const sugeridos = sugestaoDeAreaComum(model, levelId, catalogo);
@@ -630,10 +633,18 @@ export default function TelaAmbientes({
           {erroLocal ?? erro}
         </p>
       )}
-      {(usos.erro ?? usos.aviso) && (
+      {usos.erro && (
         <p role="alert" className="rounded-[10px] border border-amber-200 bg-amber-50 px-4 py-2.5 text-sm text-amber-900">
-          {usos.erro ?? usos.aviso}
+          {usos.erro}
         </p>
+      )}
+      {usos.aviso && (
+        <div role="alert" className="flex items-start gap-3 rounded-[10px] border border-amber-200 bg-amber-50 px-4 py-2.5 text-sm text-amber-900">
+          <span className="flex-1">{usos.aviso}</span>
+          <button type="button" onClick={usos.dispensarAviso} aria-label="Dispensar o aviso dos usos" className="shrink-0 text-xs font-medium underline">
+            dispensar
+          </button>
+        </div>
       )}
       {aviso && (
         <p role="status" className="rounded-[10px] border border-emerald-200 bg-emerald-50 px-4 py-2.5 text-sm text-emerald-800">
@@ -785,7 +796,37 @@ export default function TelaAmbientes({
       </div>
 
       <div className="flex items-stretch gap-4">
-        <div data-testid="planta-dos-ambientes" aria-label="Planta do pavimento" className="relative min-w-0 flex-1 overflow-hidden rounded-[10px] border border-gray-200 bg-white" style={ALTURA_DO_CORPO}>
+        {plantaRecolhida && (
+          <div data-testid="planta-recolhida" className="flex w-10 shrink-0 flex-col items-center rounded-[10px] border border-gray-200 bg-white py-2" style={ALTURA_DO_CORPO}>
+            <button
+              type="button"
+              onClick={() => setPlantaRecolhida(false)}
+              aria-label="Mostrar a planta"
+              title="Mostrar a planta"
+              className="flex h-8 w-8 items-center justify-center rounded-[6px] text-gray-600 hover:bg-gray-100"
+            >
+              <PanelLeftOpen className="h-4 w-4" aria-hidden="true" />
+            </button>
+          </div>
+        )}
+        {/* Recolhida, a planta fica MONTADA (escondida): ao mostrar de novo, volta no mesmo zoom e lugar. */}
+        <div
+          data-testid="planta-dos-ambientes"
+          aria-label="Planta do pavimento"
+          className={`relative min-w-0 flex-1 overflow-hidden rounded-[10px] border border-gray-200 bg-white ${plantaRecolhida ? 'hidden' : ''}`}
+          style={ALTURA_DO_CORPO}
+        >
+          <span className="absolute left-2 top-2 z-10" title={divisao ? 'A divisão pelas portas marca a área comum na planta — termine ou cancele antes de recolher' : 'Recolher a planta — a lista ocupa a tela'}>
+            <button
+              type="button"
+              disabled={divisao != null}
+              onClick={() => setPlantaRecolhida(true)}
+              aria-label="Recolher a planta"
+              className="flex h-8 w-8 items-center justify-center rounded-[6px] border border-gray-200 bg-white/95 text-gray-600 shadow-sm enabled:hover:bg-gray-50 disabled:cursor-not-allowed disabled:opacity-50"
+            >
+              <PanelLeftClose className="h-4 w-4" aria-hidden="true" />
+            </button>
+          </span>
           <BlueprintCanvas
             {...camadas}
             model={model}
@@ -808,8 +849,13 @@ export default function TelaAmbientes({
           />
         </div>
 
-        <div ref={colunaDaListaRef} data-testid="coluna-da-lista" className="relative flex shrink-0 flex-col gap-2 pl-2" style={{ ...ALTURA_DO_CORPO, width: larguraDaLista }}>
-          <Puxador />
+        <div
+          ref={colunaDaListaRef}
+          data-testid="coluna-da-lista"
+          className={`relative flex flex-col gap-2 pl-2 ${plantaRecolhida ? 'min-w-0 flex-1' : 'shrink-0'}`}
+          style={plantaRecolhida ? ALTURA_DO_CORPO : { ...ALTURA_DO_CORPO, width: larguraDaLista }}
+        >
+          {!plantaRecolhida && <Puxador />}
           {/* Os marcados no FLUXO, acima da lista (M9 do #962): a barra fixa no rodapé da janela cobria o fim da planta e da lista. */}
           {divisao?.etapa === 'COMUM' && (
             <DividirPelasPortas etapa="COMUM" sugeridos={divisao.sugeridos} marcados={selecionados.size} nota={divisao.nota} onDividir={dividir} onCancelar={cancelarDivisao} />
@@ -871,6 +917,12 @@ export default function TelaAmbientes({
               semRotulo: (campo) => (campo === 'uso' ? A_CLASSIFICAR : SEM_UNIDADE),
               padrao: 'unidade',
               title: 'Agrupar os ambientes',
+              // Pedido de 07/12/2026: quantos ambientes e a soma da área na linha da unidade (exceção ao
+              // "total só onde há dinheiro" do guia §6.12 — aqui a área É o dado que a tela confere).
+              valor: (l) => l.areaM2,
+              formatarTotal: (n) => `${m2(n)} m²`,
+              tituloTotal: 'Soma da área dos ambientes do grupo',
+              rotuloDaContagem: (n) => (n === 1 ? '1 ambiente' : `${n} ambientes`),
             }}
             sortValue={(key, l) =>
               key === 'area'

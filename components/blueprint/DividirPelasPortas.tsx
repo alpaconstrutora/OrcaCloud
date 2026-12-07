@@ -8,6 +8,7 @@ import React, { useState } from 'react';
 import { StandardTable, type StandardTableColumn } from '../ui/StandardTable';
 import { MAX_NUMERO_DE_UNIDADE } from '../../utils/blueprintKernel';
 import type { GrupoPelasPortas } from '../../utils/blueprintDivisaoPelasPortas';
+import { CreatableCombobox } from '../ui/CreatableCombobox';
 
 /** O que o usuário escolheu para um grupo. */
 export type EscolhaDoGrupo = { tipo: 'UNIDADE'; unidadeId: string } | { tipo: 'NOVA'; numero: string } | { tipo: 'COMUM' };
@@ -32,7 +33,7 @@ const BOTAO_PRIMARIO =
   'h-9 rounded-[6px] bg-blue-600 px-3 text-sm font-medium text-white enabled:hover:bg-blue-700 disabled:cursor-not-allowed disabled:opacity-50';
 const BOTAO_SECUNDARIO = 'h-9 rounded-[6px] border border-gray-300 bg-white px-3 text-sm font-medium text-gray-700 hover:bg-gray-50';
 const CAMPO_NA_CELULA =
-  'w-full rounded-[6px] border border-gray-300 bg-white px-2 py-1 text-sm font-normal text-gray-900 enabled:hover:border-gray-400 focus:outline-none focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500';
+  'h-9 w-full rounded-[6px] border border-gray-300 bg-white px-2 text-sm font-normal text-gray-900 enabled:hover:border-gray-400 focus:outline-none focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500';
 
 const COLUNAS: StandardTableColumn[] = [
   { key: 'grupo', label: 'Grupo', width: 80 },
@@ -102,8 +103,23 @@ function escolhaInicial(g: GrupoPelasPortas): EscolhaDoGrupo {
 function Resumo({ grupos, cores, unidades, numerosUsados, onVoltar, onAplicar, onCancelar }: Extract<PropsDividirPelasPortas, { etapa: 'RESUMO' }>) {
   const [escolhas, setEscolhas] = useState<EscolhaDoGrupo[]>(() => grupos.map(escolhaInicial));
   const trocar = (i: number, e: EscolhaDoGrupo) => setEscolhas((atual) => atual.map((x, k) => (k === i ? e : x)));
+  /**
+   * 07/12/2026: a unidade do grupo é um campo com BUSCA (com centenas de unidades o select não servia). O texto
+   * digitado e ainda não escolhido na lista fica aqui (`null` = mostra a escolha) — e trava o Aplicar até escolher.
+   */
+  const [textos, setTextos] = useState<(string | null)[]>(() => grupos.map(() => null));
+  const digitar = (i: number, t: string | null) => setTextos((atual) => atual.map((x, k) => (k === i ? t : x)));
+  const nomeDaEscolha = (e: EscolhaDoGrupo) => (e.tipo === 'NOVA' ? 'Nova unidade' : e.tipo === 'COMUM' ? 'Área comum' : (unidades.find((u) => u.id === e.unidadeId)?.rotulo ?? ''));
+  /** As fixas no topo, a unidade que os cômodos do grupo já têm logo depois, o resto na ordem do estudo. */
+  const opcoesDoGrupo = (g: GrupoPelasPortas) => [
+    { id: NOVA, name: 'Nova unidade' },
+    { id: COMUM, name: 'Área comum' },
+    ...[...unidades].sort((a, b) => Number(b.id === g.unidadeSugerida) - Number(a.id === g.unidadeSugerida)).map((u) => ({ id: u.id, name: u.rotulo })),
+  ];
 
   const motivo = (() => {
+    const solto = textos.findIndex((t) => t !== null);
+    if (solto >= 0) return `Escolha na lista a unidade do grupo ${letraDoGrupo(solto)}`;
     const vistos = new Set<string>();
     for (let i = 0; i < escolhas.length; i++) {
       const e = escolhas[i];
@@ -160,26 +176,21 @@ function Resumo({ grupos, cores, unidades, numerosUsados, onVoltar, onAplicar, o
               case 'unidade':
                 return (
                   <div className="flex flex-col gap-1">
-                    <select
-                      aria-label={`Unidade do grupo ${letraDoGrupo(i)}`}
-                      value={e.tipo === 'UNIDADE' ? e.unidadeId : e.tipo}
-                      onChange={(ev) => {
-                        const v = ev.target.value;
-                        if (v === COMUM) trocar(i, { tipo: 'COMUM' });
-                        else if (v === NOVA) trocar(i, { tipo: 'NOVA', numero: '' });
-                        else trocar(i, { tipo: 'UNIDADE', unidadeId: v });
+                    <CreatableCombobox
+                      ariaLabel={`Unidade do grupo ${letraDoGrupo(i)}`}
+                      value={textos[i] ?? nomeDaEscolha(e)}
+                      selectedId={textos[i] !== null ? null : e.tipo === 'UNIDADE' ? e.unidadeId : e.tipo}
+                      options={opcoesDoGrupo(g)}
+                      onTextChange={(t) => digitar(i, t)}
+                      onSelect={(o) => {
+                        digitar(i, null);
+                        if (o.id === COMUM) trocar(i, { tipo: 'COMUM' });
+                        else if (o.id === NOVA) trocar(i, e.tipo === 'NOVA' ? e : { tipo: 'NOVA', numero: '' });
+                        else trocar(i, { tipo: 'UNIDADE', unidadeId: o.id });
                       }}
-                      className={CAMPO_NA_CELULA}
-                    >
-                      {/* A unidade que os cômodos do grupo já têm vem primeiro. */}
-                      {[...unidades].sort((a, b) => Number(b.id === g.unidadeSugerida) - Number(a.id === g.unidadeSugerida)).map((u) => (
-                        <option key={u.id} value={u.id}>
-                          {u.rotulo}
-                        </option>
-                      ))}
-                      <option value={NOVA}>Nova unidade</option>
-                      <option value={COMUM}>Área comum</option>
-                    </select>
+                      placeholder="Buscar a unidade"
+                      avisoSemVinculo="Escolha a unidade na lista."
+                    />
                     {e.tipo === 'NOVA' && (
                       <input
                         aria-label={`Número da nova unidade do grupo ${letraDoGrupo(i)}`}

@@ -17931,6 +17931,18 @@ export default function BlueprintEditor({ study, branchId, onBack, onTrocarRamo,
         </div>
       )}
 
+      {/* O Ctrl+Z trouxe de volta ambientes de um uso da organização que não deu para recriar (07/12/2026): o
+          aviso aparecia só na tela Ambientes — quem desfaz no editor não via. */}
+      {usosDoAmbiente.aviso && (
+        <div role="status" className="flex items-start gap-2 border-b border-amber-200 bg-amber-50 px-4 py-2 text-sm text-amber-800">
+          <AlertCircle className="mt-0.5 h-4 w-4 shrink-0" />
+          <span className="flex-1">{usosDoAmbiente.aviso}</span>
+          <button type="button" onClick={usosDoAmbiente.dispensarAviso} aria-label="Dispensar o aviso dos usos" className="shrink-0 text-xs font-medium underline">
+            dispensar
+          </button>
+        </div>
+      )}
+
       {/* A RECUSA DO CORTE, na mesma faixa do aviso de colar.
           Um corte que não aconteceu precisa dizer isso: sem o recado, o usuário
           escolhe "Cortar a parede", nada muda na tela, e ele conclui que o

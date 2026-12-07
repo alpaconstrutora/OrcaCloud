@@ -113,7 +113,13 @@ export function CreatableCombobox<T extends { id: string; name: string }>({
         };
     }, [open, atualizarPosicao]);
 
-    React.useEffect(() => { setAtivo(0); }, [termo, open]);
+    // Com um item escolhido, a opção ativa começa NELE. Antes começava no primeiro da lista, e Enter logo ao abrir
+    // trocava a escolha sem querer (revisão de 07/12/2026).
+    React.useEffect(() => {
+        const i = selectedId ? resultados.findIndex(o => o.id === selectedId) : -1;
+        setAtivo(i >= 0 ? i : 0);
+        // eslint-disable-next-line react-hooks/exhaustive-deps -- reposiciona ao abrir e ao trocar a busca, não a cada render
+    }, [termo, open]);
 
     const escolher = (item: T) => {
         if (getDisabledReason?.(item)) return;

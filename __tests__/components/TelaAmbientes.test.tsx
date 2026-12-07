@@ -25,6 +25,7 @@ function usosFalsos(linhas: UsoDaOrganizacao[] = []): UsosDoAmbiente & { salvar:
     carregando: false,
     erro: null,
     aviso: null,
+    dispensarAviso: vi.fn(),
     salvar: vi.fn(async (u) => ({ id: u.id ?? 'novo', ordem: 0, ...u })),
     excluir: vi.fn(async () => undefined),
   };
@@ -110,6 +111,49 @@ describe('TelaAmbientes', () => {
   beforeEach(() => {
     localStorage.clear();
     Element.prototype.scrollIntoView = vi.fn();
+  });
+
+  // Pedido de 07/12/2026: "somatório de quantidade de ambientes e somatório de área na linha das unidades".
+  it('a linha de cada unidade mostra quantos ambientes e a soma da área', () => {
+    montar();
+    const cabecalho = (rotulo: string) => screen.getByText(rotulo, { selector: 'span.font-semibold' }).parentElement!;
+    const pedacos = (rotulo: string) => [...cabecalho(rotulo).children].map((c) => c.textContent);
+    expect(pedacos('101')).toEqual(expect.arrayContaining(['1 ambiente', '11,40 m²']));
+    expect(pedacos('Área comum / sem unidade')).toEqual(expect.arrayContaining(['2 ambientes', '11,90 m²']));
+  });
+
+  // Pedido de 07/12/2026: "recolher à esquerda a tela da planta e expandir o painel com a lista".
+  it('recolher a planta: a lista ocupa a largura toda, a escolha fica guardada e Mostrar devolve', async () => {
+    const user = userEvent.setup();
+    const r = montar();
+    await user.click(screen.getByRole('button', { name: 'Recolher a planta' }));
+    expect(screen.getByTestId('planta-dos-ambientes')).toHaveClass('hidden');
+    expect(screen.getByTestId('coluna-da-lista').style.width).toBe('');
+    expect(screen.getByTestId('coluna-da-lista')).toHaveClass('flex-1');
+    expect(screen.queryByRole('separator', { name: /Largura da lista/ })).toBeNull();
+    r.unmount();
+    montar();
+    expect(screen.getByTestId('planta-dos-ambientes')).toHaveClass('hidden');
+    await user.click(screen.getByRole('button', { name: 'Mostrar a planta' }));
+    expect(screen.getByTestId('planta-dos-ambientes')).not.toHaveClass('hidden');
+    expect(screen.getByTestId('coluna-da-lista').style.width).not.toBe('');
+  });
+
+  it('durante a divisão pelas portas não dá para recolher a planta (é nela que se marca), e o botão diz por quê', async () => {
+    const user = userEvent.setup();
+    montar();
+    await user.click(screen.getByRole('button', { name: 'Dividir pelas portas' }));
+    const recolher = screen.getByRole('button', { name: 'Recolher a planta' });
+    expect(recolher).toBeDisabled();
+    expect(recolher.closest('[title]')).toHaveAttribute('title', expect.stringMatching(/área comum na planta/));
+  });
+
+  it('abrir a divisão pelas portas com a planta recolhida mostra a planta (é nela que se marca)', async () => {
+    const user = userEvent.setup();
+    montar();
+    await user.click(screen.getByRole('button', { name: 'Recolher a planta' }));
+    await user.click(screen.getByRole('button', { name: 'Dividir pelas portas' }));
+    expect(screen.getByTestId('planta-dos-ambientes')).not.toHaveClass('hidden');
   });
 
   it('abre agrupada por unidade: "101" e "Área comum / sem unidade"', () => {
@@ -824,6 +868,19 @@ describe('TelaAmbientes · aviso do uso que não voltou', () => {
     montar({ usos: { ...usosFalsos(), aviso: 'O Ctrl+Z trouxe de volta ambientes do uso "Home office", mas não foi possível recriá-lo' } });
     expect(screen.getAllByRole('alert').some((a) => /não foi possível recriá-lo/.test(a.textContent ?? ''))).toBe(true);
   });
+  it('com erro E aviso, os dois aparecem — o aviso não some atrás do erro', () => {
+    montar({ usos: { ...usosFalsos(), erro: 'Falha ao ler os usos', aviso: 'O Ctrl+Z trouxe de volta ambientes do uso "Home office", mas não foi possível recriá-lo' } });
+    const textos = screen.getAllByRole('alert').map((a) => a.textContent ?? '');
+    expect(textos.some((t) => /Falha ao ler os usos/.test(t))).toBe(true);
+    expect(textos.some((t) => /não foi possível recriá-lo/.test(t))).toBe(true);
+  });
+  it('o aviso tem como fechar', async () => {
+    const user = userEvent.setup();
+    const usos = { ...usosFalsos(), aviso: 'O Ctrl+Z trouxe de volta ambientes do uso "Home office", mas não foi possível recriá-lo' };
+    montar({ usos });
+    await user.click(screen.getByRole('button', { name: 'Dispensar o aviso dos usos' }));
+    expect(usos.dispensarAviso).toHaveBeenCalled();
+  });
 });
 
 /**
@@ -851,6 +908,14 @@ describe('TelaAmbientes · dividir as unidades pelas portas', () => {
     await user.click(screen.getByRole('button', { name: 'Dividir o resto pelas portas' }));
     return screen.getByRole('region', { name: 'Dividir pelas portas' });
   };
+  /** A unidade do grupo é um campo com busca (07/12/2026: centenas de unidades num select). */
+  const escolherUnidade = async (user: ReturnType<typeof userEvent.setup>, painel: HTMLElement, letra: string, rotulo: string) => {
+    const campo = within(painel).getByLabelText(`Unidade do grupo ${letra}`);
+    await user.click(campo);
+    await user.clear(campo);
+    await user.type(campo, rotulo);
+    await user.click(within(screen.getByRole('listbox')).getByRole('option', { name: rotulo }));
+  };
   const daUnidade = (m: BlueprintModel, unidadeId: string, ...spaceIds: string[]) =>
     spaceIds.reduce((x, spaceId) => applyCommand(x, { type: 'SetUnidadeDoAmbiente', spaceId, unidadeId }).model, m);
 
@@ -877,8 +942,8 @@ describe('TelaAmbientes · dividir as unidades pelas portas', () => {
     const user = userEvent.setup();
     const r = montarAndar();
     const painel = await abrirResumo(user);
-    await user.selectOptions(within(painel).getByLabelText('Unidade do grupo A'), 'COMUM');
-    await user.selectOptions(within(painel).getByLabelText('Unidade do grupo B'), 'NOVA');
+    await escolherUnidade(user, painel, 'A', 'Área comum');
+    await escolherUnidade(user, painel, 'B', 'Nova unidade');
     await user.type(within(painel).getByLabelText('Número da nova unidade do grupo B'), '102');
     const real = r.onRunBatch.getMockImplementation()!;
     r.onRunBatch.mockImplementation((cs: Command[]) => {
@@ -894,14 +959,14 @@ describe('TelaAmbientes · dividir as unidades pelas portas', () => {
     const user = userEvent.setup();
     const { u101 } = montarAndar();
     let painel = await abrirResumo(user);
-    await user.selectOptions(within(painel).getByLabelText('Unidade do grupo A'), u101);
-    await user.selectOptions(within(painel).getByLabelText('Unidade do grupo B'), 'NOVA');
+    await escolherUnidade(user, painel, 'A', '101');
+    await escolherUnidade(user, painel, 'B', 'Nova unidade');
     await user.type(within(painel).getByLabelText('Número da nova unidade do grupo B'), '102');
     await user.click(within(painel).getByRole('button', { name: 'Aplicar a divisão' }));
     expect(await screen.findByRole('status')).toHaveTextContent(/Ctrl\+Z duas vezes desfaz/);
     painel = await abrirResumo(user);
-    await user.selectOptions(within(painel).getByLabelText('Unidade do grupo A'), u101);
-    await user.selectOptions(within(painel).getByLabelText('Unidade do grupo B'), 'COMUM');
+    await escolherUnidade(user, painel, 'A', '101');
+    await escolherUnidade(user, painel, 'B', 'Área comum');
     await user.click(within(painel).getByRole('button', { name: 'Aplicar a divisão' }));
     expect(screen.getByRole('status')).toHaveTextContent(/Ctrl\+Z desfaz/);
     expect(screen.getByRole('status')).not.toHaveTextContent(/duas vezes/);
@@ -929,6 +994,21 @@ describe('TelaAmbientes · dividir as unidades pelas portas', () => {
     expect(aplicar.compareDocumentPosition(within(painel).getByRole('table')) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
   });
 
+  it('a busca filtra as unidades; texto solto sem escolher deixa Aplicar desligado dizendo por quê', async () => {
+    const user = userEvent.setup();
+    montarAndar((m) => applyCommand(applyCommand(m, { type: 'AddUnidade', numero: '102' }).model, { type: 'AddUnidade', numero: '201' }).model);
+    const painel = await abrirResumo(user);
+    const campo = within(painel).getByLabelText('Unidade do grupo A');
+    await user.click(campo);
+    await user.clear(campo);
+    await user.type(campo, '10');
+    expect(within(screen.getByRole('listbox')).getAllByRole('option').map((o) => o.textContent)).toEqual(['101', '102']);
+    await user.clear(campo);
+    await user.type(campo, 'xyz');
+    await user.click(within(painel).getByText(/grupos? de cômodos/));
+    expect(within(painel).getByRole('button', { name: 'Aplicar a divisão' }).closest('[title]')).toHaveAttribute('title', expect.stringMatching(/Escolha na lista a unidade do grupo A/));
+  });
+
   it('a unidade que o grupo já tem vem primeiro na lista; nada a mudar avisa em vez de dizer "aplicada"', async () => {
     const user = userEvent.setup();
     const { onRunBatch } = montarAndar((m0, id) => {
@@ -937,8 +1017,11 @@ describe('TelaAmbientes · dividir as unidades pelas portas', () => {
       return daUnidade(daUnidade(m, u('101'), id('Sala A'), id('Dorm A')), u('102'), id('Sala B'), id('Dorm B'));
     });
     const painel = await abrirResumo(user);
-    const opcoes = within(within(painel).getByLabelText('Unidade do grupo B')).getAllByRole('option');
-    expect(opcoes[0]).toHaveTextContent('102');
+    await user.click(within(painel).getByLabelText('Unidade do grupo B'));
+    const opcoes = within(screen.getByRole('listbox')).getAllByRole('option');
+    // As fixas no topo, a que o grupo já tem logo depois.
+    expect(opcoes.slice(0, 3).map((o) => o.textContent)).toEqual(['Nova unidade', 'Área comum', '102']);
+    await user.keyboard('{Escape}');
     onRunBatch.mockClear();
     await user.click(within(painel).getByRole('button', { name: 'Aplicar a divisão' }));
     expect(onRunBatch).not.toHaveBeenCalled();
@@ -953,8 +1036,8 @@ describe('TelaAmbientes · dividir as unidades pelas portas', () => {
       return { ...m, spaces: m.spaces.map((s) => (s.id === semNome ? { ...s, name: undefined, labelUid: undefined } : s)) };
     });
     const painel = await abrirResumo(user);
-    await user.selectOptions(within(painel).getByLabelText('Unidade do grupo A'), 'COMUM');
-    await user.selectOptions(within(painel).getByLabelText('Unidade do grupo B'), 'NOVA');
+    await escolherUnidade(user, painel, 'A', 'Área comum');
+    await escolherUnidade(user, painel, 'B', 'Nova unidade');
     await user.type(within(painel).getByLabelText('Número da nova unidade do grupo B'), '102');
     await user.click(within(painel).getByRole('button', { name: 'Aplicar a divisão' }));
     const cmd = onRunBatch.mock.calls.flatMap((c) => c[0]).find((c) => c.type === 'SetUnidadeDoAmbiente' && c.spaceId === semNome);
@@ -989,8 +1072,8 @@ describe('TelaAmbientes · dividir as unidades pelas portas', () => {
     const cores = canvas.props!.coresDosAmbientes!;
     expect(cores.get(id('Sala A'))).toBe(cores.get(id('Dorm A')));
     expect(cores.get(id('Sala A'))).not.toBe(cores.get(id('Sala B')));
-    await user.selectOptions(within(painel).getByLabelText('Unidade do grupo A'), u101);
-    await user.selectOptions(within(painel).getByLabelText('Unidade do grupo B'), 'NOVA');
+    await escolherUnidade(user, painel, 'A', '101');
+    await escolherUnidade(user, painel, 'B', 'Nova unidade');
     const numero = within(painel).getByLabelText('Número da nova unidade do grupo B');
     await user.clear(numero);
     await user.type(numero, '102');
@@ -1009,7 +1092,7 @@ describe('TelaAmbientes · dividir as unidades pelas portas', () => {
     await user.click(screen.getByRole('button', { name: 'Dividir pelas portas' }));
     await user.click(screen.getByRole('button', { name: 'Dividir o resto pelas portas' }));
     const painel = screen.getByRole('region', { name: 'Dividir pelas portas' });
-    await user.selectOptions(within(painel).getByLabelText('Unidade do grupo A'), 'NOVA');
+    await escolherUnidade(user, painel, 'A', 'Nova unidade');
     const numero = within(painel).getByLabelText('Número da nova unidade do grupo A');
     await user.clear(numero);
     await user.type(numero, '101');

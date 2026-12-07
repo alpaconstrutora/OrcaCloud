@@ -1613,6 +1613,12 @@ clientes, documentos, ofícios, retiradas) mostra só a contagem — `LinhaDeGru
 `semTotal`; no `StandardTable`, basta não passar `agrupamento.valor`. "R$ 0,00" num
 grupo de fornecedores lê como dado errado.
 
+**Exceção: total que não é dinheiro, quando a soma É o dado que a tela confere**
+(07/12/2026, Planta · Ambientes: a linha da unidade mostra "3 ambientes · 45,20 m²").
+Passar `agrupamento.formatarTotal` (a unidade no texto — nunca um número solto) e,
+se o número sozinho não diz o que conta, `agrupamento.rotuloDaContagem`
+("3 ambientes"). Sem as duas props, o padrão continua `formatMoney` e só o número.
+
 **Fora das opções de propósito:** coluna que é relatório agregado (Custos & Rateio,
 Fechamento por CC). O grupo precisa de UM valor por linha.
 

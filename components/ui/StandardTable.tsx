@@ -159,6 +159,10 @@ interface StandardTableProps<T> {
         title?: string;
         /** `title` do total do grupo — diz o que foi somado. */
         tituloTotal?: string;
+        /** Total que não é dinheiro — área (Planta · Ambientes). Padrão: `formatMoney`. */
+        formatarTotal?: (n: number) => string;
+        /** Texto da contagem do grupo ("3 ambientes"). Padrão: só o número. */
+        rotuloDaContagem?: (n: number) => string;
         /** Campo com que a tabela abre na 1ª vez (padrão: sem agrupamento). */
         padrao?: string;
     };
@@ -486,7 +490,8 @@ export function StandardTable<T>({
                             {entradas.map(e => {
                                 if (e.tipo === 'grupo') return (
                                     <LinhaDeGrupo key={`grupo:${e.grupo.key}`} grupo={e.grupo} recolhido={e.recolhido} continua={e.continua}
-                                        colSpan={visibleCount} onAlternar={grupoEstado.alternar} tituloTotal={agrupar?.tituloTotal} semTotal={!agrupar?.valor} />
+                                        colSpan={visibleCount} onAlternar={grupoEstado.alternar} tituloTotal={agrupar?.tituloTotal} semTotal={!agrupar?.valor}
+                                        formatarTotal={agrupar?.formatarTotal} rotuloDaContagem={agrupar?.rotuloDaContagem} />
                                 );
                                 const row = e.item;
                                 return (

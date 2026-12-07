@@ -150,3 +150,24 @@ describe('StandardTable — agrupamento', () => {
         expect((within(document.body).getByRole('button', { name: 'Recolher todos os grupos' }) as HTMLButtonElement).disabled).toBe(true);
     });
 });
+
+/**
+ * TOTAL QUE NÃO É DINHEIRO (07/12/2026, tela Ambientes da Planta): a linha da unidade mostra quantos ambientes e a
+ * soma da área. `formatarTotal` e `rotuloDaContagem` trocam o "R$" e o número solto; sem eles, nada muda.
+ */
+describe('StandardTable — agrupamento com total formatado', () => {
+    beforeEach(() => localStorage.clear());
+    it('formatarTotal e rotuloDaContagem aparecem no cabeçalho do grupo', () => {
+        render(
+            <StandardTable<Item>
+                storageKey="teste:agrupar-area"
+                columns={COLUNAS}
+                rows={ITENS.slice(58, 62)}
+                rowKey={i => i.id}
+                renderCell={(k, i) => <span>{k === 'nome' ? i.nome : i.obra ?? '—'}</span>}
+                agrupamento={{ ...AGRUPAR, padrao: 'obra', formatarTotal: n => `${n} m²`, rotuloDaContagem: n => `${n} ambientes` }}
+            />,
+        );
+        expect(cabecalhos()).toEqual(['Obra A 2 ambientes 20 m²', 'Obra B 2 ambientes 2 m²']);
+    });
+});

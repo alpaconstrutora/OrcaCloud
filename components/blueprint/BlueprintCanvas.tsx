@@ -225,7 +225,7 @@ import {
   type SegmentoParaEncaixe,
 } from '../../utils/blueprintEncaixe';
 import { ESPESSURA_DO_GUARDA_CORPO_MM } from '../../utils/blueprintGuardaCorpoEncosto';
-import { deslocarContorno, type TrechoDoContorno } from '../../utils/blueprintUnidades';
+import { deslocarContorno, tracadoDoContorno, type TrechoDoContorno } from '../../utils/blueprintUnidades';
 import { EXIBICAO_ELETRICA_PADRAO, comDependenciasAplicadas, type ExibicaoEletrica } from '../../utils/preferencias/resolver';
 
 /**
@@ -335,7 +335,8 @@ export function desenharContornoDasUnidades(
 ): void {
   if (trechos.length === 0) return;
   ctx.save();
-  for (const t of trechos) {
+  // Na face de cada trecho (fachada e área comum pela face de fora), cantos emendados.
+  for (const t of tracadoDoContorno(trechos)) {
     const a = paraTela(t.a);
     const b = paraTela(t.b);
     ctx.setLineDash([]);

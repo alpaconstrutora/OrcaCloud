@@ -45,6 +45,13 @@ describe('desenharContornoDasUnidades', () => {
     ]);
   });
 
+  // 07/12/2026: fachada e área comum vão para a FACE DE FORA (`foraMm`), não o eixo.
+  it('o trecho com face de fora é desenhado deslocado (meia parede), não no eixo', () => {
+    const { ctx, tracos } = contextoFalso();
+    desenharContornoDasUnidades(ctx, [{ a: { x: 0, y: 0 }, b: { x: 3000, y: 0 }, unidades: ['u1'], foraMm: -75 }], (p) => p);
+    expect(tracos[1]).toMatchObject({ de: [0, -75], ate: [3000, -75] });
+  });
+
   it('sem trechos não desenha nada', () => {
     const { ctx, tracos } = contextoFalso();
     desenharContornoDasUnidades(ctx, [], (p) => p);

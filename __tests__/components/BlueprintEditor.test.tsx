@@ -9481,3 +9481,80 @@ describe('BlueprintEditor · terreno e curvas no Exibir do 3D', () => {
     expect(screen.getByRole('menuitemcheckbox', { name: /^terreno$/i })).toHaveAttribute('aria-checked', 'false');
   });
 });
+
+/**
+ * 07/12/2026 — *"ao excluir um vão o app deve perguntar ao usuário se gera parede ou não"* (o VL4 da planta real). A
+ * pergunta vale para a seleção (Delete / Excluir do painel) e para a lixeira da lista de Componentes.
+ */
+describe('BlueprintEditor · excluir vão livre pergunta se fecha com parede', () => {
+  beforeEach(() => localStorage.clear());
+
+  async function duasSalasComVao() {
+    const k = await import('../../utils/blueprintKernel');
+    let m = k.applyCommand(k.emptyModel(), { type: 'AddLevel', name: 'Térreo', elevationMm: 0, defaultHeightMm: 2800 }).model;
+    const t = m.levels[0].id;
+    const w = (ax: number, ay: number, bx: number, by: number) =>
+      ({ type: 'AddWall', levelId: t, a: k.point(ax, ay), b: k.point(bx, by), thicknessMm: 150, heightMm: 2800 }) as const;
+    m = k.applyBatch(m, [w(0, 0, 8000, 0), w(8000, 0, 8000, 3000), w(8000, 3000, 0, 3000), w(0, 3000, 0, 0), w(4000, 0, 4000, 3000)]).model;
+    const meio = m.walls.find((x) => x.a.x === 4000 && x.b.x === 4000)!.id;
+    return k.applyCommand(m, { type: 'AddOpening', wallId: meio, kind: 'passage', offsetMm: 1000, widthMm: 900, heightMm: 2100, sillMm: 0 }).model;
+  }
+  const paredesNaLista = () => screen.getAllByRole('button', { name: /^Excluir Parede/ }).length;
+
+  it('Juntar os ambientes: o vão sai com o trecho de parede (a parede do meio vira dois pedaços)', async () => {
+    loadBranchModel.mockResolvedValue(await duasSalasComVao());
+    await montar();
+    const user = userEvent.setup();
+    await abrirComponentes(user);
+    expect(paredesNaLista()).toBe(5);
+    await user.click(await screen.findByRole('button', { name: /^Excluir Vão livre 1/ }));
+    const dialogo = await screen.findByRole('dialog', { name: 'Excluir o vão VL1' });
+    await user.click(within(dialogo).getByRole('button', { name: /^Juntar os ambientes/ }));
+    await waitFor(() => expect(screen.queryByRole('button', { name: /^Excluir Vão livre 1/ })).toBeNull());
+    expect(paredesNaLista()).toBe(6);
+  });
+
+  it('Trocar por separador: sai o trecho de parede e o separador entra no lugar', async () => {
+    loadBranchModel.mockResolvedValue(await duasSalasComVao());
+    await montar();
+    const user = userEvent.setup();
+    await abrirComponentes(user);
+    await user.click(await screen.findByRole('button', { name: /^Excluir Vão livre 1/ }));
+    const dialogo = await screen.findByRole('dialog', { name: 'Excluir o vão VL1' });
+    await user.click(within(dialogo).getByRole('button', { name: /^Trocar por separador/ }));
+    await waitFor(() => expect(screen.queryByRole('button', { name: /^Excluir Vão livre 1/ })).toBeNull());
+    expect(paredesNaLista()).toBe(6);
+  });
+
+  it('o desenho mudou com a pergunta aberta (Ctrl+Z por baixo): nada sai e a faixa diz por quê', async () => {
+    loadBranchModel.mockResolvedValue(await duasSalasComVao());
+    await montar();
+    const user = userEvent.setup();
+    await abrirComponentes(user);
+    await user.click(screen.getAllByRole('button', { name: /^Excluir Parede/ })[0]);
+    await waitFor(() => expect(paredesNaLista()).toBe(4));
+    await user.click(screen.getByRole('button', { name: /^Excluir Vão livre 1/ }));
+    const dialogo = await screen.findByRole('dialog', { name: 'Excluir o vão VL1' });
+    await user.keyboard('{Control>}z{/Control}');
+    await waitFor(() => expect(paredesNaLista()).toBe(5));
+    // (Juntar está desligado aqui: sem a parede de fora, o vão ficou de fachada.)
+    await user.click(within(dialogo).getByRole('button', { name: /^Fechar com parede/ }));
+    expect(await screen.findByText(/O desenho mudou enquanto a pergunta do vão estava aberta/)).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: /^Excluir Vão livre 1/ })).toBeInTheDocument();
+    expect(paredesNaLista()).toBe(5);
+  });
+
+  it('Fechar com parede: só o vão sai; Cancelar não exclui nada', async () => {
+    loadBranchModel.mockResolvedValue(await duasSalasComVao());
+    await montar();
+    const user = userEvent.setup();
+    await abrirComponentes(user);
+    await user.click(await screen.findByRole('button', { name: /^Excluir Vão livre 1/ }));
+    await user.click(within(await screen.findByRole('dialog', { name: 'Excluir o vão VL1' })).getByRole('button', { name: 'Cancelar' }));
+    expect(screen.getByRole('button', { name: /^Excluir Vão livre 1/ })).toBeInTheDocument();
+    await user.click(screen.getByRole('button', { name: /^Excluir Vão livre 1/ }));
+    await user.click(within(await screen.findByRole('dialog', { name: 'Excluir o vão VL1' })).getByRole('button', { name: /^Fechar com parede/ }));
+    await waitFor(() => expect(screen.queryByRole('button', { name: /^Excluir Vão livre 1/ })).toBeNull());
+    expect(paredesNaLista()).toBe(5);
+  });
+});

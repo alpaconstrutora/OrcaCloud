@@ -583,7 +583,8 @@ import type { FichaNoPainel } from './FichaDoTerrenoNaPlanta';
 import PainelTopografia, { mensagemDeExcluirPlatoDesenhado } from './PainelTopografia';
 import type { ModoDoPainelDoPlato } from './PainelDoPlato3d';
 import QuadroDeDivisas from './QuadroDeDivisas';
-import { useConfirm } from '../ui/confirm';
+import { useConfirm, useEscolha } from '../ui/confirm';
+import { planoDeExcluirVaos, vaosLivres, type SaidaDoVao } from '../../utils/blueprintExcluirVao';
 import { usePersistedState } from '../ui/TableUtils';
 import { useMigracaoDaExibicaoDaPlanta, usePreferenciaDaPlanta } from '../../hooks/usePreferenciaDaPlanta';
 import { useOrgContext, useOrgWriteTarget, forEachTargetOrg } from '../../hooks/useOrgContext';
@@ -2970,6 +2971,12 @@ export default function BlueprintEditor({ study, branchId, onBack, onTrocarRamo,
   );
 
   const confirmar = useConfirm();
+  // Excluir vão livre pergunta o que fica no lugar (07/12/2026): parede, separador ou os ambientes juntos.
+  const escolher = useEscolha();
+  /** O modelo de AGORA, para conferir depois de uma pergunta (o Ctrl+Z segue valendo com o diálogo aberto). */
+  const modeloRef = useRef(editor.model);
+  modeloRef.current = editor.model;
+  const [avisoDoVao, setAvisoDoVao] = useState<string | null>(null);
   const { orgId } = useOrgContext();
   /** BIBLIOTECA DE MATERIAIS (E7.4): carregada uma vez; resolve `itemCode` nas camadas, acabamentos, guarda-corpos e quantitativos. */
   const biblioteca = useBlueprintMateriais(orgId);
@@ -8803,6 +8810,59 @@ export default function BlueprintEditor({ study, branchId, onBack, onTrocarRamo,
   }
 
   function removerSelecionada() {
+    void removerSelecionadaPerguntando();
+  }
+
+  /**
+   * EXCLUIR VÃO LIVRE (07/12/2026): *"ao excluir um vão o app deve perguntar"* — Fechar com parede · Trocar por separador
+   * · Juntar os ambientes · Cancelar (`planoDeExcluirVaos`). Devolve o lote das aberturas dadas, ou `null` (Cancelar, ou
+   * o desenho mudou enquanto a pergunta estava aberta — aí nada sai e a faixa diz por quê). Sem vão livre, ou no
+   * pavimento cópia (o kernel recusa a edição de qualquer jeito, e a recusa é o recado certo), não pergunta.
+   */
+  async function loteDeExcluirAberturas(openingIds: string[]): Promise<Command[] | null> {
+    // O modelo de AGORA, não o da closure (a lista de Componentes pode guardar um clique de renders atrás).
+    const modelo = modeloRef.current;
+    const plano = planoDeExcluirVaos(modelo, openingIds);
+    const vaos = vaosLivres(modelo, openingIds);
+    const nivelDe = (o: { wallId: string }) => modelo.walls.find((w) => w.id === o.wallId)?.levelId;
+    const naCopia = vaos.some((o) => modelo.levels.find((l) => l.id === nivelDe(o))?.tipoDeId !== undefined);
+    if (vaos.length === 0 || naCopia) return plano.PAREDE.comandos;
+
+    const rotulo = (o: (typeof vaos)[number]) =>
+      etiquetasDeAbertura.get(o.id) ??
+      etiquetasDasAberturas(modelo.walls.filter((w) => w.levelId === nivelDe(o)), modelo.openings).get(o.id)?.texto ??
+      'vão livre';
+    const rotulos = vaos.map(rotulo);
+    const motivo = (p: object) => ('motivo' in p ? (p as { motivo: string }).motivo : undefined);
+    const juntar = plano.JUNTAR;
+    const doJuntar =
+      'motivo' in juntar || juntar.juntados.length === 0
+        ? 'O trecho de parede sai junto e os ambientes dos dois lados viram um só.'
+        : juntar.juntados.map((j) => `${j.nomes.join(' + ')} viram um ambiente só; fica o nome ${j.mantido}.`).join(' ');
+    const r = await escolher<SaidaDoVao>({
+      title: rotulos.length === 1 ? `Excluir o vão ${rotulos[0]}` : `Excluir ${rotulos.length} vãos (${rotulos.join(', ')})`,
+      message: 'O que fica no lugar? Ctrl+Z desfaz.',
+      opcoes: [
+        { valor: 'PAREDE', rotulo: 'Fechar com parede', descricao: 'A parede continua por baixo do vão.' },
+        {
+          valor: 'SEPARADOR',
+          rotulo: 'Trocar por separador',
+          descricao: 'O trecho de parede sai e entra um separador sem material: os ambientes continuam dois.',
+          desligadaPor: motivo(plano.SEPARADOR),
+        },
+        { valor: 'JUNTAR', rotulo: 'Juntar os ambientes', descricao: doJuntar, desligadaPor: motivo(juntar) },
+      ],
+    });
+    if (r == null) return null;
+    if (modeloRef.current !== modelo) {
+      setAvisoDoVao('O desenho mudou enquanto a pergunta do vão estava aberta — nada foi excluído. Selecione o vão de novo.');
+      return null;
+    }
+    const escolhido = plano[r];
+    return 'motivo' in escolhido ? null : escolhido.comandos;
+  }
+
+  async function removerSelecionadaPerguntando() {
     const ids = editor.selectedIds;
     if (ids.length === 0) return;
 
@@ -8816,6 +8876,8 @@ export default function BlueprintEditor({ study, branchId, onBack, onTrocarRamo,
       const o = editor.model.openings.find((x) => x.id === id);
       return o ? !naSelecao.has(o.wallId) : false;
     });
+    const loteDasAberturas = await loteDeExcluirAberturas(aberturas);
+    if (loteDasAberturas == null) return;
 
     const limites = ids.filter((id) => editor.model.boundaries.some((b) => b.id === id));
     const estruturas = ids.filter((id) => editor.model.structures.some((s) => s.id === id));
@@ -8843,7 +8905,9 @@ export default function BlueprintEditor({ study, branchId, onBack, onTrocarRamo,
     const quadros = ids.filter((id) => (editor.model.quadros ?? []).some((q) => q.id === id));
 
     const lote: Command[] = [
-      ...aberturas.map((openingId) => ({ type: 'DeleteOpening', openingId }) as const),
+      // Vão livre trocado por separador ou juntando os ambientes leva o trecho de parede (`DeleteWallStretch`, um por
+      // parede); as outras aberturas saem antes. Paredes da seleção saem DEPOIS — com elas as aberturas não entram aqui.
+      ...loteDasAberturas,
       ...paredes.map((wallId) => ({ type: 'DeleteWall', wallId }) as const),
       ...limites.map((boundaryId) => ({ type: 'DeleteBoundary', boundaryId }) as const),
       // Estrutura não depende de parede nem hospeda nada, então a ordem dentro
@@ -8893,7 +8957,7 @@ export default function BlueprintEditor({ study, branchId, onBack, onTrocarRamo,
    * então elas só saem da SELEÇÃO aqui; mandar `DeleteOpening` para elas
    * procuraria algo que não existe mais.
    */
-  function excluirComponente(id: string) {
+  async function excluirComponente(id: string) {
     const some = new Set<string>([id]);
     const parede = editor.model.walls.find((w) => w.id === id);
     const abertura = editor.model.openings.find((o) => o.id === id);
@@ -8909,8 +8973,13 @@ export default function BlueprintEditor({ study, branchId, onBack, onTrocarRamo,
     const quadro = (editor.model.quadros ?? []).find((q) => q.id === id);
 
     if (parede) editor.run({ type: 'DeleteWall', wallId: parede.id });
-    else if (abertura) editor.run({ type: 'DeleteOpening', openingId: abertura.id });
-    else if (estrutura) editor.run({ type: 'DeleteStructural', structuralId: estrutura.id });
+    else if (abertura) {
+      const lote = await loteDeExcluirAberturas([abertura.id]);
+      if (lote == null) return;
+      editor.runBatch(lote);
+      // O trecho tirado troca o id da parede: a antiga não pode ficar na seleção.
+      if (lote.some((c) => c.type === 'DeleteWallStretch')) some.add(abertura.wallId);
+    } else if (estrutura) editor.run({ type: 'DeleteStructural', structuralId: estrutura.id });
     else if (agua) editor.run({ type: 'DeleteAgua', aguaId: agua.id });
     else if (escada) editor.run({ type: 'DeleteEscada', escadaId: escada.id });
     else if (trecho) editor.run({ type: 'DeleteTrecho', trechoId: trecho.id });
@@ -17968,6 +18037,16 @@ export default function BlueprintEditor({ study, branchId, onBack, onTrocarRamo,
         </div>
       )}
 
+      {/* O desenho mudou com a pergunta do vão aberta (Ctrl+Z por baixo do diálogo): nada saiu, e diz por quê. */}
+      {avisoDoVao && (
+        <div role="status" className="flex items-start gap-2 border-b border-amber-200 bg-amber-50 px-4 py-2 text-sm text-amber-800">
+          <AlertCircle className="mt-0.5 h-4 w-4 shrink-0" />
+          <span className="flex-1">{avisoDoVao}</span>
+          <button type="button" onClick={() => setAvisoDoVao(null)} className="shrink-0 text-xs font-medium underline">
+            dispensar
+          </button>
+        </div>
+      )}
       {/* Recado da colagem. Faixa própria pelo mesmo motivo da de junção: quem
           limpa uma não pode apagar a outra. Âmbar porque nada quebrou — ou não
           havia onde colar a abertura, ou o original já não existe. */}

@@ -1528,7 +1528,7 @@ const SupplyChainOrderForm: React.FC<SupplyChainOrderFormProps> = ({ onBack, onS
                                 <div className="grid grid-cols-1 md:grid-cols-2 gap-x-6 gap-y-4">
                                     <div className="space-y-1.5">
                                         <span id="pedido-rotulo-condicao" className={ROTULO}>Condição de Pagamento</span>
-                                        <div role="group" aria-labelledby="pedido-rotulo-condicao" className="flex h-9 bg-white rounded-[6px] p-0.5 border border-gray-200">
+                                        <div role="group" aria-labelledby="pedido-rotulo-condicao" className="flex h-9 pointer-coarse:h-10 bg-white rounded-[6px] p-0.5 border border-gray-200">
                                             <button
                                                 type="button"
                                                 aria-pressed={paymentTermType === 'Vista'}

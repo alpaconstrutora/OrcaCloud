@@ -67,7 +67,7 @@ const ImovibReceitasForm: React.FC<ImovibReceitasFormProps> = ({ study, onDataCh
             {barra()}
             <p className="text-sm text-gray-700">
                 VGV <span className="font-semibold text-gray-900 tabular-nums">{math.vgvTotal > 0 ? formatBRL(math.vgvTotal) : '—'}</span>, de{' '}
-                <button type="button" onClick={() => onSubAbaChange('preco')} className="text-blue-600 hover:underline font-medium">Preço e VGV</button>
+                <button type="button" onClick={() => onSubAbaChange('preco')} className="text-blue-600 hover:underline font-medium pointer-coarse:py-1.5 pointer-coarse:-my-1.5">Preço e VGV</button>
                 {' '}— as premissas abaixo distribuem esse valor no tempo.
             </p>
             <ImovibCurvaDeVendasCard study={study} math={math} salvar={salvar} />

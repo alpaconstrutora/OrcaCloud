@@ -242,19 +242,19 @@ const MidiasDaCapa: React.FC<{ midias: MidiaDaCapa[]; nome: string; onFalha: (ur
                 })}
             </div>
             {varias && (
-                <div className="absolute top-3 right-3 lg:top-6 lg:right-6 z-10 flex items-center gap-1.5 rounded-full bg-black/40 backdrop-blur-sm px-2 py-1.5">
+                <div className="absolute top-3 right-3 lg:top-6 lg:right-6 z-10 flex items-center gap-1.5 rounded-full bg-black/40 backdrop-blur-sm px-2 py-1.5 pointer-coarse:py-0">
                     {!reduzido && (
                         <button type="button" onClick={() => setPausado(p => !p)}
                             aria-label={pausado ? 'Continuar a troca da capa' : 'Pausar a troca da capa'}
                             title={pausado ? 'Continuar a troca da capa' : 'Pausar a troca da capa'}
-                            className="w-6 h-6 inline-flex items-center justify-center rounded-full text-white hover:bg-white/20 focus:outline-none focus-visible:ring-2 focus-visible:ring-white/70">
+                            className="w-6 h-6 pointer-coarse:w-8 pointer-coarse:h-8 inline-flex items-center justify-center rounded-full text-white hover:bg-white/20 focus:outline-none focus-visible:ring-2 focus-visible:ring-white/70">
                             {pausado ? <Play className="w-3.5 h-3.5" aria-hidden="true" /> : <Pause className="w-3.5 h-3.5" aria-hidden="true" />}
                         </button>
                     )}
                     {midias.map((x, k) => (
                         <button key={`ponto-${k}`} type="button" onClick={() => setAtual(k)}
                             aria-label={`Mostrar a mídia ${k + 1} de ${n}`} aria-current={k === i ? 'true' : undefined}
-                            className="p-1 pointer-coarse:p-2 -m-0.5 focus:outline-none focus-visible:ring-2 focus-visible:ring-white/70 rounded-full">
+                            className="p-1 pointer-coarse:p-[13px] -m-0.5 pointer-coarse:m-0 focus:outline-none focus-visible:ring-2 focus-visible:ring-white/70 rounded-full">
                             <span className="block h-1.5 rounded-full transition-[width,background-color] duration-200 motion-reduce:transition-none"
                                 style={{ width: k === i ? 16 : 6, background: k === i ? '#FFFFFF' : 'rgba(255,255,255,0.55)' }} />
                         </button>

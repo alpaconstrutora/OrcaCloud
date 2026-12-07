@@ -155,7 +155,7 @@ const ImovibDynamicForm: React.FC<ImovibDynamicFormProps> = ({ study, onDataChan
                     </dl>
                     {onIrPara && (
                         <button type="button" onClick={() => onIrPara('premises', 'cronograma')}
-                            className="text-sm font-medium text-blue-600 hover:underline">
+                            className="text-sm font-medium text-blue-600 hover:underline pointer-coarse:py-1.5 pointer-coarse:-my-1.5">
                             Editar em Premissas › Cronograma
                         </button>
                     )}

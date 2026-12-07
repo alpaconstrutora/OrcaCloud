@@ -553,7 +553,7 @@ const TaskForm: React.FC<Props> = ({
               <span className="inline-flex" title={motivoNaoExclui ?? undefined}>
                 <button onClick={remove} disabled={saving || !!motivoNaoExclui}
                   aria-describedby={motivoNaoExclui ? 'tarefa-motivo-nao-exclui' : undefined}
-                  className="flex items-center gap-1.5 text-sm font-medium text-red-600 hover:text-red-700 disabled:text-slate-400 disabled:cursor-not-allowed">
+                  className="flex items-center gap-1.5 text-sm font-medium text-red-600 hover:text-red-700 disabled:text-slate-400 disabled:cursor-not-allowed pointer-coarse:py-1.5 pointer-coarse:-my-1.5">
                   <Trash2 className="w-3.5 h-3.5" /> Excluir
                 </button>
                 {motivoNaoExclui && <span id="tarefa-motivo-nao-exclui" className="sr-only">{motivoNaoExclui}</span>}

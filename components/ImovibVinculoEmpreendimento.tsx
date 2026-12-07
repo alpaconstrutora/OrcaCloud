@@ -103,7 +103,7 @@ const ImovibVinculoEmpreendimento: React.FC<Props> = ({ study, onDataChanged }) 
                         <button
                             type="button"
                             onClick={() => { window.location.hash = `#/blueprint?studyId=${estrutura.blueprint_study_id}`; }}
-                            className="flex items-center gap-1.5 text-indigo-600 hover:text-indigo-700 font-medium"
+                            className="flex items-center gap-1.5 text-indigo-600 hover:text-indigo-700 font-medium pointer-coarse:py-1.5 pointer-coarse:-my-1.5"
                         >
                             <ExternalLink className="w-4 h-4" />
                             Abrir na Planta Inteligente

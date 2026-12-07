@@ -2200,7 +2200,7 @@ const SalesModule: React.FC<SalesModuleProps> = ({ organizationId }) => {
                 nas demais abas a tela cai direto de abas para a toolbar de botões
                 (§2 é "só se houver"). */}
             {activeTab === 'inventory' && (
-                <div className="grid grid-cols-2 md:grid-cols-5 gap-4">
+                <div className="grid grid-cols-2 md:grid-cols-3 xl:grid-cols-5 gap-4">
                     <KpiCard shadow={false} size="sm" label="Estoque (und)" value={`${stats.soldUnitsCount} / ${stats.totalVendavel}`} icon={<Building2 className="w-4 h-4" />} color="blue" />
                     <KpiCard shadow={false} size="sm" label="VGV Vendido" value={new Intl.NumberFormat('pt-BR', { style: 'currency', currency: 'BRL', maximumFractionDigits: 0 }).format(stats.vgvRealizado)} icon={<DollarSign className="w-4 h-4" />} color="emerald" />
                     <KpiCard shadow={false} size="sm" label="Sell-Through" value={stats.sellThrough} icon={<Percent className="w-4 h-4" />} color="purple" />

@@ -1872,7 +1872,7 @@ export default function BlueprintEditor({ study, branchId, onBack, onTrocarRamo,
     () => new Set((editor.model.labels ?? []).flatMap((l) => (l.usoDoCatalogo ? [l.usoDoCatalogo] : []))),
     [editor.model.labels],
   );
-  const usosDoAmbiente = useUsosDoAmbiente(study.organization_id, usosCriadosNoDesenho);
+  const usosDoAmbiente = useUsosDoAmbiente(study.organization_id, usosCriadosNoDesenho, editor.ultimaAcaoDoHistorico);
   /** ESTUDO DE MASSA (M2): o produto — tipologias, mix, padrão, hipóteses do pavimento. Do estudo. */
   const produtoDoEstudo = useBlueprintProduto(study.id, study.organization_id);
   /** ENTORNO (M5b): os vizinhos por divisa são do ESTUDO (antes: chave global do navegador). */
@@ -3375,7 +3375,9 @@ export default function BlueprintEditor({ study, branchId, onBack, onTrocarRamo,
         duplicarRef.current();
         return;
       }
-      if (e.key.toLowerCase() !== 'z') return;
+      // Ctrl+Y refaz, como o Ctrl+Shift+Z (07/12/2026) — o atalho do Windows.
+      const tecla = e.key.toLowerCase();
+      if (tecla !== 'z' && tecla !== 'y') return;
       // Ctrl+Z dentro de um campo de texto é do CAMPO (desfaz a digitação), como o Ctrl+D
       // acima. Sem isto, Ctrl+Z na busca ou no coeficiente das Áreas NBR 12721 desfazia o
       // último comando do MODELO — e a gravação automática levava isso ao rascunho
@@ -3384,7 +3386,7 @@ export default function BlueprintEditor({ study, branchId, onBack, onTrocarRamo,
       if (alvoZ && (/^(INPUT|TEXTAREA|SELECT)$/.test(alvoZ.tagName) || alvoZ.isContentEditable)) return;
       e.preventDefault();
       if (desfazerBloqueado) return;
-      if (e.shiftKey) editor.redo();
+      if (tecla === 'y' || e.shiftKey) editor.redo();
       else editor.undo();
     }
     window.addEventListener('keydown', aoTeclar);

@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import type { AcaoDoHistorico } from './useBlueprintEditor';
 import { blueprintUsoDoAmbienteService, type UsoParaSalvar } from '../services/blueprintUsoDoAmbienteService';
 import { catalogoDeUsos, type CatalogoDeUsos, type UsoDaOrganizacao } from '../utils/blueprintUsosDaOrganizacao';
 
@@ -24,10 +25,18 @@ const mensagem = (e: unknown) => (e instanceof Error ? e.message : String(e));
 
 /**
  * `idsNoDesenho` (07/12/2026): os `usoDoCatalogo` das etiquetas do desenho aberto. Um uso excluído NESTA sessão que
- * some do desenho e depois volta (o Ctrl+Z do lote da exclusão) é recriado com o mesmo id. Só depois de ter sumido —
- * o desenho que ainda aponta para ele na hora de excluir não desfaz a exclusão sozinho.
+ * some do desenho e volta PELO CTRL+Z (`ultimaAcao` = DESFAZER) é recriado com o mesmo id. Só depois de ter sumido —
+ * o desenho que ainda aponta para ele na hora de excluir não desfaz a exclusão sozinho — e só pelo Ctrl+Z: colar um
+ * cômodo que tinha o uso não recria (o cômodo fica com "uso excluído — escolha o uso").
+ * O Ctrl+Y (REFAZER) que tira do desenho um uso que ESTE hook recriou apaga a linha de novo (o lote da exclusão
+ * voltou). Qualquer edição depois do Ctrl+Z encerra isso: não há mais o que refazer, e reclassificar os cômodos à
+ * mão nunca apaga um uso da organização.
  */
-export function useUsosDoAmbiente(organizationId: string | null, idsNoDesenho?: ReadonlySet<string>): UsosDoAmbiente {
+export function useUsosDoAmbiente(
+  organizationId: string | null,
+  idsNoDesenho?: ReadonlySet<string>,
+  ultimaAcao?: AcaoDoHistorico | null,
+): UsosDoAmbiente {
   const [linhas, setLinhas] = useState<UsoDaOrganizacao[]>([]);
   const [carregando, setCarregando] = useState(true);
   const [erro, setErro] = useState<string | null>(null);
@@ -37,6 +46,8 @@ export function useUsosDoAmbiente(organizationId: string | null, idsNoDesenho?: 
   // `apagou` resolve `false` se o DELETE falhou: a linha segue no banco e não há o que recriar.
   const excluidos = useRef(new Map<string, { linha: UsoDaOrganizacao; sumiu: boolean; apagou: Promise<boolean> }>());
   const [versaoDosExcluidos, setVersaoDosExcluidos] = useState(0);
+  // Recriados pelo Ctrl+Z, enquanto o Ctrl+Y ainda pode refazer a exclusão.
+  const recriados = useRef(new Map<string, UsoDaOrganizacao>());
 
   useEffect(() => {
     if (!organizationId) {
@@ -98,24 +109,46 @@ export function useUsosDoAmbiente(organizationId: string | null, idsNoDesenho?: 
 
   useEffect(() => {
     if (!idsNoDesenho || !organizationId) return;
+    const tipo = ultimaAcao?.tipo;
+    // Edição depois do Ctrl+Z: o Ctrl+Y não refaz mais a exclusão.
+    if (tipo !== 'DESFAZER' && tipo !== 'REFAZER') recriados.current.clear();
     for (const [id, e] of excluidos.current) {
       if (!idsNoDesenho.has(id)) {
         e.sumiu = true;
         continue;
       }
       if (!e.sumiu) continue;
-      // Voltou ao desenho depois de sumir: é o Ctrl+Z. Uma tentativa só — falhando, o aviso explica.
+      // Voltou por colar (ou outra edição): não é o Ctrl+Z. Fica à vista como "uso excluído"; só um novo sumiço
+      // seguido de Ctrl+Z o recria.
+      e.sumiu = false;
+      if (tipo !== 'DESFAZER') continue;
+      // Voltou ao desenho pelo Ctrl+Z. Uma tentativa só — falhando, o aviso explica.
       excluidos.current.delete(id);
       e.apagou
         .then((apagou) => (apagou ? blueprintUsoDoAmbienteService.restaurar(organizationId, e.linha) : null))
         .then((salvo) => {
           if (!salvo) return;
+          recriados.current.set(salvo.id, salvo);
           setLinhas((atual) => [...atual.filter((l) => l.id !== salvo.id), salvo]);
           setAviso(null);
         })
         .catch((err: unknown) => setAviso(`O Ctrl+Z trouxe de volta ambientes do uso "${e.linha.rotulo}", mas não foi possível recriá-lo: ${mensagem(err)}. Escolha o uso desses ambientes de novo.`));
     }
-  }, [idsNoDesenho, organizationId, versaoDosExcluidos]);
+    if (tipo !== 'REFAZER') return;
+    for (const [id, linha] of recriados.current) {
+      if (idsNoDesenho.has(id)) continue;
+      // O Ctrl+Y refez o lote da exclusão: a linha sai do banco de novo, e outro Ctrl+Z a recria.
+      recriados.current.delete(id);
+      const apagando = blueprintUsoDoAmbienteService.excluir(id);
+      excluidos.current.set(id, { linha, sumiu: true, apagou: apagando.then(() => true, () => false) });
+      apagando
+        .then(() => setLinhas((atual) => atual.filter((l) => l.id !== id)))
+        .catch((err: unknown) => {
+          excluidos.current.delete(id);
+          setAviso(`O Ctrl+Y refez a exclusão do uso "${linha.rotulo}", mas não foi possível apagá-lo de novo: ${mensagem(err)}. Ele continua na lista de usos.`);
+        });
+    }
+  }, [idsNoDesenho, organizationId, versaoDosExcluidos, ultimaAcao]);
 
   // Sem o catálogo lido (carregando ou erro), o id desconhecido segue a base — não "uso excluído".
   const completo = !carregando && !erro;

@@ -202,6 +202,16 @@ export type BlueprintTool =
 
 export type SaveState = 'limpo' | 'pendente' | 'salvando' | 'salvo' | 'erro';
 
+/**
+ * O que mudou o desenho por último (07/12/2026): uma edição (inclui colar e a edição de outra pessoa), o Ctrl+Z ou
+ * o Ctrl+Y. `seq` cresce a cada uma — duas iguais seguidas são dois passos. Quem guarda coisa FORA do desenho (os
+ * usos da organização) acompanha o histórico por aqui, sem confundir "colei de volta" com "desfiz".
+ */
+export interface AcaoDoHistorico {
+  tipo: 'EDITAR' | 'DESFAZER' | 'REFAZER';
+  seq: number;
+}
+
 /** Resultado de `tentarLote`: aplicou (com os ids criados) ou foi recusado (com a mensagem). */
 export type ResultadoDoLote = { ok: true; criados: string[] } | { ok: false; erro: string };
 
@@ -243,6 +253,8 @@ export interface UseBlueprintEditor {
   runBatchPrevisto: (commands: Command[], hashDaBase: string, resultado: { model: BlueprintModel; diff: { created: string[] }; hash: string }) => string[];
   undo: () => void;
   redo: () => void;
+  /** A última ação que mudou o desenho; `null` até a primeira. */
+  ultimaAcaoDoHistorico: AcaoDoHistorico | null;
   canUndo: boolean;
   canRedo: boolean;
 
@@ -292,6 +304,8 @@ export function useBlueprintEditor(branchId: string | null, ganchos?: GanchosDeC
   const ganchosRef = useRef<GanchosDeColaboracao | undefined>(ganchos);
   ganchosRef.current = ganchos;
   const [model, setModel] = useState<BlueprintModel>(historyRef.current.current);
+  const [ultimaAcaoDoHistorico, setUltimaAcaoDoHistorico] = useState<AcaoDoHistorico | null>(null);
+  const marcarAcao = useCallback((tipo: AcaoDoHistorico['tipo']) => setUltimaAcaoDoHistorico((a) => ({ tipo, seq: (a?.seq ?? 0) + 1 })), []);
   const [loading, setLoading] = useState(true);
   const [tool, setTool] = useState<BlueprintTool>('parede');
   const [selectedIds, setSelectedIds] = useState<string[]>([]);
@@ -455,6 +469,7 @@ export function useBlueprintEditor(branchId: string | null, ganchos?: GanchosDeC
       try {
         const resultado = executar();
         setModel(resultado.model);
+        marcarAcao('EDITAR');
         setLastError(null);
         agendarAutosave(resultado.model);
         force((n) => n + 1);
@@ -469,7 +484,7 @@ export function useBlueprintEditor(branchId: string | null, ganchos?: GanchosDeC
         return { ok: false, erro };
       }
     },
-    [agendarAutosave],
+    [agendarAutosave, marcarAcao],
   );
   const aplicar = useCallback(
     (comandos: Command[], executar: () => { model: BlueprintModel; diff: { created: string[] }; hash: string }): string[] => {
@@ -507,30 +522,33 @@ export function useBlueprintEditor(branchId: string | null, ganchos?: GanchosDeC
       const r = aplicarRemoto(historyRef.current, msg);
       const atual = historyRef.current.current;
       setModel(atual);
+      marcarAcao('EDITAR');
       agendarAutosave(atual);
       force((n) => n + 1);
       return r;
     },
-    [agendarAutosave],
+    [agendarAutosave, marcarAcao],
   );
 
   const undo = useCallback(() => {
     if (!historyRef.current.canUndo) return;
     const atual = historyRef.current.undo();
     setModel(atual);
+    marcarAcao('DESFAZER');
     setSelectedIds([]);
     agendarAutosave(atual);
     force((n) => n + 1);
-  }, [agendarAutosave]);
+  }, [agendarAutosave, marcarAcao]);
 
   const redo = useCallback(() => {
     if (!historyRef.current.canRedo) return;
     const atual = historyRef.current.redo();
     setModel(atual);
+    marcarAcao('REFAZER');
     setSelectedIds([]);
     agendarAutosave(atual);
     force((n) => n + 1);
-  }, [agendarAutosave]);
+  }, [agendarAutosave, marcarAcao]);
 
   // ── Publicar ──────────────────────────────────────────────────────────────
   const publish = useCallback(
@@ -592,6 +610,7 @@ export function useBlueprintEditor(branchId: string | null, ganchos?: GanchosDeC
     runBatchPrevisto,
     undo,
     redo,
+    ultimaAcaoDoHistorico,
     canUndo: historyRef.current.canUndo,
     canRedo: historyRef.current.canRedo,
     saveState,

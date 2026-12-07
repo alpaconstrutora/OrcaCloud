@@ -15,6 +15,11 @@ const servico = vi.hoisted(() => ({
 vi.mock('../services/blueprintUsoDoAmbienteService', () => ({ blueprintUsoDoAmbienteService: servico }));
 
 import { useUsosDoAmbiente } from '../hooks/useUsosDoAmbiente';
+import type { AcaoDoHistorico } from '../hooks/useBlueprintEditor';
+
+type Props = { ids: ReadonlySet<string>; acao?: AcaoDoHistorico };
+let seq = 0;
+const acao = (tipo: AcaoDoHistorico['tipo']): AcaoDoHistorico => ({ tipo, seq: ++seq });
 
 const HOME = { id: 'u1', base: 'ESCRITORIO', rotulo: 'Home office', cor: '#fde68a', padrao: false, oculto: false, ordem: 0 };
 
@@ -78,10 +83,10 @@ describe('useUsosDoAmbiente · desfazer a exclusão', () => {
   const montar = async () => {
     servico.listar.mockResolvedValue([HOME]);
     servico.excluir.mockResolvedValue(undefined);
-    const r = renderHook(({ ids }: { ids: ReadonlySet<string> }) => useUsosDoAmbiente('org_1', ids), { initialProps: { ids: new Set(['u1']) as ReadonlySet<string> } });
+    const r = renderHook(({ ids, acao }: Props) => useUsosDoAmbiente('org_1', ids, acao), { initialProps: { ids: new Set(['u1']) as ReadonlySet<string> } as Props });
     await waitFor(() => expect(r.result.current.carregando).toBe(false));
     // Excluir: o lote tira o uso dos ambientes (o desenho deixa de apontar para ele), depois a linha sai do banco.
-    r.rerender({ ids: new Set() });
+    r.rerender({ ids: new Set(), acao: acao('EDITAR') });
     await act(async () => {
       await r.result.current.excluir('u1');
     });
@@ -92,7 +97,7 @@ describe('useUsosDoAmbiente · desfazer a exclusão', () => {
     servico.restaurar.mockResolvedValue(HOME);
     const { result, rerender } = await montar();
     expect(result.current.catalogo.resolver('ESCRITORIO', 'u1').excluido).toBe(true);
-    rerender({ ids: new Set(['u1']) });
+    rerender({ ids: new Set(['u1']), acao: acao('DESFAZER') });
     await waitFor(() => expect(servico.restaurar).toHaveBeenCalledWith('org_1', HOME));
     await waitFor(() => expect(result.current.catalogo.resolver('ESCRITORIO', 'u1').opcao?.rotulo).toBe('Home office'));
     expect(servico.restaurar).toHaveBeenCalledTimes(1);
@@ -101,12 +106,12 @@ describe('useUsosDoAmbiente · desfazer a exclusão', () => {
   it('não recria sozinho: o desenho que ainda aponta para o uso na hora de excluir não conta como Ctrl+Z', async () => {
     servico.listar.mockResolvedValue([HOME]);
     servico.excluir.mockResolvedValue(undefined);
-    const { result, rerender } = renderHook(({ ids }: { ids: ReadonlySet<string> }) => useUsosDoAmbiente('org_1', ids), { initialProps: { ids: new Set(['u1']) as ReadonlySet<string> } });
+    const { result, rerender } = renderHook(({ ids, acao }: Props) => useUsosDoAmbiente('org_1', ids, acao), { initialProps: { ids: new Set(['u1']) as ReadonlySet<string> } as Props });
     await waitFor(() => expect(result.current.carregando).toBe(false));
     await act(async () => {
       await result.current.excluir('u1');
     });
-    rerender({ ids: new Set(['u1']) });
+    rerender({ ids: new Set(['u1']), acao: acao('DESFAZER') });
     await new Promise((r) => setTimeout(r, 20));
     expect(servico.restaurar).not.toHaveBeenCalled();
   });
@@ -114,10 +119,10 @@ describe('useUsosDoAmbiente · desfazer a exclusão', () => {
   it('recriar falhou (o nome já foi usado de novo): aviso à vista, sem tentar outra vez', async () => {
     servico.restaurar.mockRejectedValue(new Error('Já existe um uso com o nome "Home office" nesta organização'));
     const { result, rerender } = await montar();
-    rerender({ ids: new Set(['u1']) });
+    rerender({ ids: new Set(['u1']), acao: acao('DESFAZER') });
     await waitFor(() => expect(result.current.aviso).toMatch(/Home office/));
-    rerender({ ids: new Set() });
-    rerender({ ids: new Set(['u1']) });
+    rerender({ ids: new Set(), acao: acao('REFAZER') });
+    rerender({ ids: new Set(['u1']), acao: acao('DESFAZER') });
     await new Promise((r) => setTimeout(r, 20));
     expect(servico.restaurar).toHaveBeenCalledTimes(1);
   });
@@ -126,7 +131,7 @@ describe('useUsosDoAmbiente · desfazer a exclusão', () => {
   it('dispensarAviso fecha o aviso', async () => {
     servico.restaurar.mockRejectedValue(new Error('nome repetido'));
     const { result, rerender } = await montar();
-    rerender({ ids: new Set(['u1']) });
+    rerender({ ids: new Set(['u1']), acao: acao('DESFAZER') });
     await waitFor(() => expect(result.current.aviso).not.toBeNull());
     act(() => result.current.dispensarAviso());
     expect(result.current.aviso).toBeNull();
@@ -140,14 +145,14 @@ describe('useUsosDoAmbiente · Ctrl+Z antes de o banco terminar de apagar', () =
     let terminar!: () => void;
     servico.excluir.mockReturnValue(new Promise<void>((r) => (terminar = r)));
     servico.restaurar.mockResolvedValue(HOME);
-    const { result, rerender } = renderHook(({ ids }: { ids: ReadonlySet<string> }) => useUsosDoAmbiente('org_1', ids), { initialProps: { ids: new Set(['u1']) as ReadonlySet<string> } });
+    const { result, rerender } = renderHook(({ ids, acao }: Props) => useUsosDoAmbiente('org_1', ids, acao), { initialProps: { ids: new Set(['u1']) as ReadonlySet<string> } as Props });
     await waitFor(() => expect(result.current.carregando).toBe(false));
-    rerender({ ids: new Set() }); // o lote tirou o uso dos ambientes
+    rerender({ ids: new Set(), acao: acao('EDITAR') }); // o lote tirou o uso dos ambientes
     let excluindo!: Promise<void>;
     act(() => {
       excluindo = result.current.excluir('u1');
     });
-    rerender({ ids: new Set(['u1']) }); // Ctrl+Z com o DELETE ainda pendente
+    rerender({ ids: new Set(['u1']), acao: acao('DESFAZER') }); // Ctrl+Z com o DELETE ainda pendente
     await new Promise((r) => setTimeout(r, 20));
     expect(servico.restaurar).not.toHaveBeenCalled();
     await act(async () => {
@@ -156,5 +161,57 @@ describe('useUsosDoAmbiente · Ctrl+Z antes de o banco terminar de apagar', () =
     });
     await waitFor(() => expect(servico.restaurar).toHaveBeenCalledWith('org_1', HOME));
     await waitFor(() => expect(result.current.catalogo.resolver('ESCRITORIO', 'u1').opcao?.rotulo).toBe('Home office'));
+  });
+});
+
+// Pendentes 5.1 e 5.2 de 07/12/2026: recriar SÓ pelo Ctrl+Z, e o Ctrl+Y apaga de novo o que o Ctrl+Z recriou.
+describe('useUsosDoAmbiente · só o histórico recria ou reapaga', () => {
+  const montar = async () => {
+    servico.listar.mockResolvedValue([HOME]);
+    servico.excluir.mockResolvedValue(undefined);
+    servico.restaurar.mockResolvedValue(HOME);
+    const r = renderHook(({ ids, acao }: Props) => useUsosDoAmbiente('org_1', ids, acao), { initialProps: { ids: new Set(['u1']) as ReadonlySet<string> } as Props });
+    await waitFor(() => expect(r.result.current.carregando).toBe(false));
+    r.rerender({ ids: new Set(), acao: acao('EDITAR') });
+    await act(async () => {
+      await r.result.current.excluir('u1');
+    });
+    return r;
+  };
+  const espera = () => new Promise((r) => setTimeout(r, 20));
+
+  it('colar um cômodo que tinha o uso excluído NÃO recria o uso (nem um Ctrl+Z de outra coisa depois)', async () => {
+    const { result, rerender } = await montar();
+    rerender({ ids: new Set(['u1']), acao: acao('EDITAR') }); // colou
+    await espera();
+    rerender({ ids: new Set(['u1']), acao: acao('DESFAZER') }); // desfez outra coisa; o colado continua
+    await espera();
+    expect(servico.restaurar).not.toHaveBeenCalled();
+    expect(result.current.catalogo.resolver('ESCRITORIO', 'u1').excluido).toBe(true);
+  });
+
+  it('Ctrl+Y depois do Ctrl+Z apaga o uso de novo — e outro Ctrl+Z recria outra vez', async () => {
+    const { result, rerender } = await montar();
+    rerender({ ids: new Set(['u1']), acao: acao('DESFAZER') });
+    await waitFor(() => expect(result.current.catalogo.resolver('ESCRITORIO', 'u1').opcao?.rotulo).toBe('Home office'));
+    rerender({ ids: new Set(), acao: acao('REFAZER') });
+    await waitFor(() => expect(servico.excluir).toHaveBeenCalledTimes(2));
+    expect(servico.excluir).toHaveBeenLastCalledWith('u1');
+    await waitFor(() => expect(result.current.catalogo.resolver('ESCRITORIO', 'u1').excluido).toBe(true));
+    rerender({ ids: new Set(['u1']), acao: acao('DESFAZER') });
+    await waitFor(() => expect(servico.restaurar).toHaveBeenCalledTimes(2));
+    await waitFor(() => expect(result.current.catalogo.resolver('ESCRITORIO', 'u1').opcao?.rotulo).toBe('Home office'));
+  });
+
+  it('depois do Ctrl+Z, reclassificar os cômodos à mão NÃO apaga o uso da organização', async () => {
+    const { result, rerender } = await montar();
+    rerender({ ids: new Set(['u1']), acao: acao('DESFAZER') });
+    await waitFor(() => expect(servico.restaurar).toHaveBeenCalledTimes(1));
+    rerender({ ids: new Set(), acao: acao('EDITAR') });
+    await espera();
+    rerender({ ids: new Set(), acao: acao('REFAZER') }); // refez outra coisa
+    await espera();
+    expect(servico.excluir).toHaveBeenCalledTimes(1);
+    expect(result.current.catalogo.resolver('ESCRITORIO', 'u1').opcao?.rotulo).toBe('Home office');
   });
 });

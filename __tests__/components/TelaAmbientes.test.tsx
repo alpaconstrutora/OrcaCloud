@@ -1215,6 +1215,32 @@ describe('TelaAmbientes · ferramentas de ambiente', () => {
     expect(screen.getByRole('textbox', { name: 'Nome do ambiente Ambiente 4' })).toHaveFocus();
   });
 
+  // Pendência de 07/12/2026: com busca ou filtro ativos, o cômodo novo ficava fora da lista e o campo de nome não abria.
+  it('Criar com busca ativa: o cômodo novo aparece na lista com o nome aberto', async () => {
+    const user = userEvent.setup();
+    let r!: ReturnType<typeof montar>;
+    const onCriarRetangulo = vi.fn((eixos: { a: { x: number; y: number }; b: { x: number; y: number } }[]) => {
+      const levelId = r.props.model.levels[0].id;
+      r.props.model = applyBatch(r.props.model, eixos.map((e): Command => ({ type: 'AddWall', levelId, a: e.a, b: e.b, thicknessMm: 150, heightMm: 2800 }))).model;
+    });
+    r = montar({ onCriarRetangulo });
+    await user.type(screen.getByPlaceholderText('Buscar ambiente, uso ou unidade…'), 'Sala');
+    await user.click(screen.getByRole('button', { name: 'Criar ambiente' }));
+    act(() =>
+      canvas.props!.onAddPoligono!([
+        { a: { x: 10000, y: 0 }, b: { x: 13000, y: 0 } },
+        { a: { x: 13000, y: 0 }, b: { x: 13000, y: 2000 } },
+        { a: { x: 13000, y: 2000 }, b: { x: 10000, y: 2000 } },
+        { a: { x: 10000, y: 2000 }, b: { x: 10000, y: 0 } },
+      ]),
+    );
+    const novo = r.props.model.spaces.find((s) => s.ring.every((p) => p.x >= 10000))!;
+    r.props.linhas = [...r.props.linhas, { id: novo.id, nome: '', rotulo: 'Ambiente 4', etiquetaId: null, unidadeId: null, uso: null, tipoDeAmbiente: null, areaM2: 6, perimetroM: 10 }];
+    await act(async () => r.rerender());
+    expect(screen.getByRole('textbox', { name: 'Nome do ambiente Ambiente 4' })).toHaveFocus();
+    expect(screen.getByPlaceholderText('Buscar ambiente, uso ou unidade…')).toHaveValue('');
+  });
+
   it('Excluir: confirma e tira nome, uso e unidade num lote; o cômodo com vizinho não leva parede', async () => {
     const user = userEvent.setup();
     const { props, coz } = montar();

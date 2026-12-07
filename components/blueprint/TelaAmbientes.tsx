@@ -525,6 +525,13 @@ export default function TelaAmbientes({
     if (!novo) return;
     setSelecionados(new Set([novo.id]));
     setRenomeando(novo.id);
+    // Busca ou filtro ativos escondiam o cômodo novo — e o campo do nome junto (07/12/2026). Mesma regra do duplo clique.
+    if (!ordem.some((l) => l.id === novo.id)) {
+      setBusca('');
+      setFiltro('TODOS');
+    }
+    setRolarPara(novo.id);
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- `ordem` é lida no momento em que o cômodo nasce
   }, [model, criando, levelId]);
   // Pavimento cópia do tipo: a geometria e as etiquetas vêm do tipo (o kernel recusaria — e o separador nem é travado).
   const copiaDoTipo = !!model.levels.find((l) => l.id === levelId)?.tipoDeId;

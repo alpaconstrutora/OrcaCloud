@@ -354,20 +354,20 @@ const PropertyUnitMap: React.FC<PropertyUnitMapProps> = ({
                     )}
                 </div>
             ) : (
-            <div className="flex items-center justify-between gap-4 p-4 bg-gray-50/50 rounded-2xl border border-gray-100">
-                <div className="flex items-center gap-6">
+            <div className="flex flex-wrap items-center justify-between gap-4 p-4 bg-gray-50/50 rounded-2xl border border-gray-100">
+                <div className="flex flex-wrap items-center gap-x-6 gap-y-3">
                     <div className="flex items-center gap-2">
                         <span className="text-xs font-black text-gray-400 uppercase tracking-widest">Agrupar Por:</span>
                         <div className="flex bg-white p-1 rounded-xl shadow-sm border border-gray-200">
                             <button
                                 onClick={() => setGroupingMode('position')}
-                                className={`px-4 py-1.5 rounded-lg text-xs font-black uppercase tracking-wider transition-all ${groupingMode === 'position' ? 'bg-indigo-600 text-white shadow-md shadow-indigo-200' : 'text-gray-700 hover:text-gray-900'}`}
+                                className={`px-4 py-1.5 pointer-coarse:py-2 rounded-lg text-xs font-black uppercase tracking-wider transition-all ${groupingMode === 'position' ? 'bg-indigo-600 text-white shadow-md shadow-indigo-200' : 'text-gray-700 hover:text-gray-900'}`}
                             >
                                 Posição
                             </button>
                             <button
                                 onClick={() => setGroupingMode('orientation')}
-                                className={`px-4 py-1.5 rounded-lg text-xs font-black uppercase tracking-wider transition-all ${groupingMode === 'orientation' ? 'bg-amber-500 text-white shadow-md shadow-amber-200' : 'text-gray-700 hover:text-gray-900'}`}
+                                className={`px-4 py-1.5 pointer-coarse:py-2 rounded-lg text-xs font-black uppercase tracking-wider transition-all ${groupingMode === 'orientation' ? 'bg-amber-500 text-white shadow-md shadow-amber-200' : 'text-gray-700 hover:text-gray-900'}`}
                             >
                                 Sol
                             </button>
@@ -379,13 +379,13 @@ const PropertyUnitMap: React.FC<PropertyUnitMapProps> = ({
                         <div className="flex bg-white p-1 rounded-xl shadow-sm border border-gray-200">
                             <button
                                 onClick={() => handleDensityChange('completo')}
-                                className={`px-4 py-1.5 rounded-lg text-xs font-black uppercase tracking-wider transition-all ${density === 'completo' ? 'bg-gray-900 text-white shadow-md' : 'text-gray-700 hover:text-gray-900'}`}
+                                className={`px-4 py-1.5 pointer-coarse:py-2 rounded-lg text-xs font-black uppercase tracking-wider transition-all ${density === 'completo' ? 'bg-gray-900 text-white shadow-md' : 'text-gray-700 hover:text-gray-900'}`}
                             >
                                 Completa
                             </button>
                             <button
                                 onClick={() => handleDensityChange('compacto')}
-                                className={`px-4 py-1.5 rounded-lg text-xs font-black uppercase tracking-wider transition-all ${density === 'compacto' ? 'bg-gray-900 text-white shadow-md' : 'text-gray-700 hover:text-gray-900'}`}
+                                className={`px-4 py-1.5 pointer-coarse:py-2 rounded-lg text-xs font-black uppercase tracking-wider transition-all ${density === 'compacto' ? 'bg-gray-900 text-white shadow-md' : 'text-gray-700 hover:text-gray-900'}`}
                             >
                                 Compacta
                             </button>
@@ -397,10 +397,10 @@ const PropertyUnitMap: React.FC<PropertyUnitMapProps> = ({
                 {blocks.length > 1 && (
                     <div className="flex items-center gap-2">
                         <Building2 className="w-4 h-4 text-gray-400" />
-                        <div className="flex gap-1.5 bg-white p-1 rounded-xl shadow-sm border border-gray-200">
+                        <div className="flex flex-wrap gap-1.5 bg-white p-1 rounded-xl shadow-sm border border-gray-200">
                             <button
                                 onClick={() => setSelectedBlock('all')}
-                                className={`px-3 py-1.5 rounded-lg text-xs font-black uppercase transition-all ${selectedBlock === 'all' ? 'bg-indigo-600 text-white' : 'text-gray-400 hover:bg-gray-50'}`}
+                                className={`px-3 py-1.5 pointer-coarse:py-2 rounded-lg text-xs font-black uppercase transition-all ${selectedBlock === 'all' ? 'bg-indigo-600 text-white' : 'text-gray-400 hover:bg-gray-50'}`}
                             >
                                 Todas
                             </button>
@@ -408,7 +408,7 @@ const PropertyUnitMap: React.FC<PropertyUnitMapProps> = ({
                                 <button
                                     key={b}
                                     onClick={() => setSelectedBlock(b)}
-                                    className={`px-3 py-1.5 rounded-lg text-xs font-black uppercase transition-all ${selectedBlock === b ? 'bg-indigo-600 text-white' : 'text-gray-400 hover:bg-gray-50'}`}
+                                    className={`px-3 py-1.5 pointer-coarse:py-2 rounded-lg text-xs font-black uppercase transition-all ${selectedBlock === b ? 'bg-indigo-600 text-white' : 'text-gray-400 hover:bg-gray-50'}`}
                                 >
                                     {b}
                                 </button>

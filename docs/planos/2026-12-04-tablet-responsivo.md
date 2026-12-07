@@ -12,7 +12,8 @@ no domínio:
 | 3 | coluna fixa nas 104 tabelas escritas à mão | #949 | `122f682` |
 | Sobras | caixa de seleção no dedo, 269 botões e abas à mão, tom da linha na célula presa | #954 | `211ef17` |
 | Rodada 2 | +34 telas medidas (P2–P5): 4 cabeçalhos no §20.0.1, 337 botões `p-1`/`p-1.5` no dedo, coluna fixa em Condomínios/Organizações/Conciliação, barra do Extrato que quebra | #963 | `0b3dc68` |
-| Rodada 3 | o resto da P2 — gavetas/fichas abertas por clique, Imovib por dentro, ficha de Riscos, logins dos portais: rubricas do Imovib sem rolagem, cabeçalho e e-mail do boleto transbordando a 1024, número partido nos cartões de valor (Venda de Ativos, lista do Imovib), links e botões pequenos | #971 | — |
+| Rodada 3 | o resto da P2 — gavetas/fichas abertas por clique, Imovib por dentro, ficha de Riscos, logins dos portais: rubricas do Imovib sem rolagem, cabeçalho e e-mail do boleto transbordando a 1024, número partido nos cartões de valor (Venda de Ativos, lista do Imovib), links e botões pequenos | #971 | `311ccd2` |
+| Rodada 4 | Portal do Corretor por dentro (conta de teste): "Primeiros passos" no dedo (todos os portais), barra do mapa de unidades que quebra (Estoque do corretor, Vendas, Locações), lista vazia de Comissões fora da tabela | #978 | — |
 
 Resultado medido (21 telas × 768/1024, toque emulado): sem barra lateral em pé, nenhum valor de
 KPI cortado, nenhum título quebrado, nenhuma ação escondida sem mouse, 0 alvos de toque < 32 px,
@@ -47,8 +48,23 @@ corrigidos e medidos de novo no build da frente (0 restantes):
   e os links dos logins de portal ("Esqueci minha senha", "Primeiro acesso", "Criar conta").
 Medido sem defeito: a ficha de Riscos, 15 formulários "Novo…", as 13 abas do Imovib.
 
+Rodada 4 (07/12, mesmo roteiro com `corretor`): Portal do Corretor por dentro, as 12 seções ×
+768/1024, com um corretor de teste criado para isso (`broker_profiles` `a4bd77ae…`, organização Alpa,
+comissão 0, `settings.conta_de_teste`; aparece nas listas de corretor da Alpa até ser apagado). O
+tour de boas-vindas cobre o menu na 1ª visita — o roteiro o fecha antes de cada clique. Defeitos,
+todos corrigidos e medidos de novo no build da frente (0 restantes):
+- **"Primeiros passos"** (`PortalChecklist`, o mesmo cartão em todos os portais): "Ir" 24×16 px,
+  "Ocultar"/"Recolher" 16 px de altura → área de toque no dedo (40×32 e 32).
+- **Mapa de unidades** (`PropertyUnitMap`: Estoque do corretor, Vendas, Locações): a 768 px a barra
+  "Agrupar por / Visão" não quebrava e cortava "Compacta"; botões de 28 px → barra que quebra e
+  32 px no dedo.
+- **Comissões**: a mensagem de lista vazia ia dentro da tabela de 720 px e cortava a 768 → fica fora
+  da tabela (como já era no celular).
+Limite: o corretor de teste não tem unidade liberada nem comissão — Estoque, Empreendimentos e
+Comissões foram medidos VAZIOS.
+
 **Pendências** — ver [o fim deste arquivo](#pendências). P2, P3, P4 e P5 fechadas (da P2 sobram só
-os portais por dentro, que dependem de conta de teste). Nenhuma bloqueia o uso no tablet nas telas
+os portais por dentro, que dependem de conta de teste — o do Corretor já medido na rodada 4). Nenhuma bloqueia o uso no tablet nas telas
 medidas.
 
 ## Pedido original
@@ -236,7 +252,7 @@ para não se perderem.
 | # | Pendência | Por que ficou | Como fechar |
 |---|---|---|---|
 | P1 | **Nenhum tablet de verdade.** Toda medição foi no Chromium com toque emulado (`hover: none`, `pointer: coarse`). | não havia aparelho na sessão | abrir orcacloud.pages.dev num iPad/Android (Safari e Chrome), em pé e deitado: menu em gaveta, caixa de seleção desenhada, ações sem mouse, rolar uma tabela larga |
-| P2 | ✅ **Fechada (06/12), menos os portais por dentro.** Rodada 2: mais 34 telas principais. Rodada 3: gavetas/fichas abertas por clique, Imovib por dentro, ficha de Riscos e os logins dos 7 portais — o que acharam foi corrigido (ver Status). **Sobra: os portais POR DENTRO** (Cliente, Corretor, Investidor, Fornecedor, Parceiro, Síndico). | abrir um portal grava: o login chama `portal_token_para_mim` (cria/renova o link da pessoa) e as leituras `*_get_data` marcam o último uso do link (o Investidor ainda insere em `investor_portal_acessos`) — abrir o link de um cliente real registraria um acesso falso dele. O corretor de teste do agente-leitura não tem organização nem link: a RPC devolve `sem_organizacao` e o app volta à escolha de portal | decisão do usuário: contas de teste ligadas a uma organização (uma por portal), ou aceitar marcar o último uso de um link real; com isso, o grupo `corretor` do roteiro da rodada 3 mede por dentro |
+| P2 | ✅ **Fechada (06/12), menos os portais por dentro.** Rodada 2: mais 34 telas principais. Rodada 3: gavetas/fichas abertas por clique, Imovib por dentro, ficha de Riscos e os logins dos 7 portais — o que acharam foi corrigido (ver Status). **Sobra: os portais POR DENTRO** (Cliente, Investidor, Fornecedor, Parceiro, Síndico; o Corretor foi medido na rodada 4, mas vazio). | abrir um portal grava: o login chama `portal_token_para_mim` (cria/renova o link da pessoa) e as leituras `*_get_data` marcam o último uso do link (o Investidor ainda insere em `investor_portal_acessos`) — abrir o link de um cliente real registraria um acesso falso dele. Sem cadastro ativo e ligado a uma organização a RPC devolve `nao_cadastrado` (ou `sem_organizacao`) e o app volta à escolha de portal | decidido 07/12: um cadastro de teste por portal, cada gravação com o SQL e o desfazer aprovados antes (o do Corretor está na rodada 4); falta Cliente, Investidor, Fornecedor, depois Síndico e Parceiro |
 | P3 | ✅ **Fechada (06/12).** Dos 12 cabeçalhos antigos, 4 quebravam o título (CentralObra, EcommerceDashboard, ParametricEstimator, ProcurementModule) → §20.0.1. 6 cabem em 1 linha a 768/1024 e ficam como estão (BIDashboard, LaborCargos, ServicesPipeline, BlueprintModule, DiaryProjectsList, WarrantyModule). `PlanningList` é código morto (não está em rota). `OpuraGovernanceModule` não tem `<h1>` na org medida (abre vazio sem org específica) — sem defeito medível. | — | — |
 | P4 | ✅ **Fechada (06/12), sem defeito.** Colaboradores e Rubricas a 768/1024: nada cortado, título em 1 linha; o `md:flex-nowrap` cabe. | — | — |
 | P5 | ✅ **Fechada (06/12).** Planejamento a 768/1024: "Atualizar dados" inteiro, nada cortado no topo. | — | — |

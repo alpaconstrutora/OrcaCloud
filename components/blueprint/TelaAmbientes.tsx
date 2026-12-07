@@ -97,6 +97,8 @@ export interface PropsDaTelaAmbientes {
   onAddSeparador?: (a: Point, b: Point) => void;
   /** "Criar ambiente" (07/12/2026): o retângulo traçado na planta — o `adicionarPoligono` do editor (as 4 paredes). */
   onCriarRetangulo?: (eixos: { a: Point; b: Point }[]) => void;
+  /** A espessura de parede do editor — a que o `onCriarRetangulo` aplica; a prévia do retângulo usa a mesma. */
+  espessuraMm?: number;
 }
 
 /** Cabem nos 620 px (largura padrão) da coluna da lista sem rolagem lateral; o perímetro mora na gaveta de detalhes. */
@@ -193,6 +195,7 @@ export default function TelaAmbientes({
   empreendimento = null,
   onAddSeparador,
   onCriarRetangulo,
+  espessuraMm = 150,
 }: PropsDaTelaAmbientes) {
   const catalogo = usos.catalogo;
   const confirmar = useConfirm();
@@ -209,6 +212,7 @@ export default function TelaAmbientes({
   const [renomeando, setRenomeando] = useState<string | null>(null);
   const [detalheId, setDetalheId] = useState<string | null>(null);
   const [loteAberto, setLoteAberto] = useState(false);
+  const [trazendo, setTrazendo] = useState(false);
   const [erroLocal, setErroLocal] = useState<string | null>(null);
   const [rolarPara, setRolarPara] = useState<string | null>(null);
   const [sobOMouse, setSobOMouse] = useState<string | null>(null);
@@ -488,14 +492,22 @@ export default function TelaAmbientes({
   const [ferramenta, setFerramenta] = useState<'DIVIDIR' | 'CRIAR' | null>(null);
   /** O retângulo recém-traçado: o ambiente novo é o que contém este ponto no PRÓXIMO desenho. */
   const [criando, setCriando] = useState<{ em: Point; modeloAntes: BlueprintModel } | null>(null);
+  // O Esc é de quem está por cima (07/12/2026): com gaveta, lote, renomear, diálogo ou janela abertos, ele fecha só
+  // aquilo — e a ferramenta continua. Sem nada por cima, sai da ferramenta.
+  const algoPorCima = detalheId != null || loteAberto || renomeando != null || gerenciando || trazendo;
   useEffect(() => {
-    if (!ferramenta) return;
+    if (!ferramenta || algoPorCima) return;
     const aoTeclar = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') setFerramenta(null);
+      if (e.key !== 'Escape' || e.defaultPrevented) return;
+      if (e.target instanceof Element && e.target.closest('[role="dialog"],[role="alertdialog"]')) return;
+      setFerramenta(null);
+      setCriando(null);
     };
     window.addEventListener('keydown', aoTeclar);
     return () => window.removeEventListener('keydown', aoTeclar);
-  }, [ferramenta]);
+  }, [ferramenta, algoPorCima]);
+  // O retângulo traçado num pavimento não "nasce" em outro.
+  useEffect(() => setCriando(null), [levelId]);
   useEffect(() => {
     if (!criando || model === criando.modeloAntes) return;
     const novo = model.spaces.find((x) => x.levelId === levelId && dentroDoAmbiente(x, criando.em));
@@ -683,7 +695,6 @@ export default function TelaAmbientes({
    * Trazer unidades: o lote de `AddUnidade` agora; a ligação de volta (o `uid` de cada unidade na chave do
    * Empreendimento) quando o modelo novo chegar — o `uid` nasce no kernel. Recusa: lança para o painel mostrar.
    */
-  const [trazendo, setTrazendo] = useState(false);
   /**
    * Revisão de 06/12/2026: a ligação usa os IDS que o lote devolveu (nunca o número — outra unidade com o mesmo número
    * podia aparecer depois e herdar a chave) e resolve no PRIMEIRO modelo novo: o que não estiver lá (desfeito, apagado
@@ -965,7 +976,12 @@ export default function TelaAmbientes({
             <button
               type="button"
               disabled={divisao != null}
-              onClick={() => setPlantaRecolhida(true)}
+              onClick={() => {
+                // Não se traça sem ver a planta: recolher sai da ferramenta.
+                setPlantaRecolhida(true);
+                setFerramenta(null);
+                setCriando(null);
+              }}
               aria-label="Recolher a planta"
               className="flex h-8 w-8 items-center justify-center rounded-[6px] border border-gray-200 bg-white/95 text-gray-600 shadow-sm enabled:hover:bg-gray-50 disabled:cursor-not-allowed disabled:opacity-50"
             >
@@ -985,7 +1001,7 @@ export default function TelaAmbientes({
             onAddOpening={nada}
             onDelete={nada}
             larguraAberturaMm={900}
-            espessuraMm={150}
+            espessuraMm={espessuraMm}
             passoGradeMm={null}
             onClicarAmbiente={divisao?.etapa === 'RESUMO' ? nada : alternar}
             coresDosAmbientes={cores}

@@ -1215,6 +1215,37 @@ describe('TelaAmbientes · ferramentas de ambiente', () => {
     expect(screen.queryByRole('dialog')).toBeNull();
   });
 
+  // Pendentes de 07/12/2026: o Esc fechava a gaveta E saía da ferramenta ao mesmo tempo.
+  it('Esc com a gaveta de detalhes aberta fecha só a gaveta; a ferramenta continua', async () => {
+    const user = userEvent.setup();
+    montar({ onAddSeparador: vi.fn() });
+    await user.click(screen.getByRole('button', { name: 'Dividir ambiente' }));
+    await user.click(screen.getByRole('row', { name: /Ver detalhes de Cozinha/ }));
+    expect(screen.getByText('detalhes de Cozinha')).toBeInTheDocument();
+    await user.keyboard('{Escape}');
+    expect(screen.queryByText('detalhes de Cozinha')).not.toBeInTheDocument();
+    expect(canvas.props!.tool).toBe('separador');
+    await user.keyboard('{Escape}');
+    expect(canvas.props!.tool).toBe('ambiente');
+  });
+
+  it('recolher a planta sai da ferramenta (não se traça sem ver a planta)', async () => {
+    const user = userEvent.setup();
+    montar({ onAddSeparador: vi.fn() });
+    await user.click(screen.getByRole('button', { name: 'Dividir ambiente' }));
+    await user.click(screen.getByRole('button', { name: 'Recolher a planta' }));
+    await user.click(screen.getByRole('button', { name: 'Mostrar a planta' }));
+    expect(canvas.props!.tool).toBe('ambiente');
+    expect(screen.getByRole('button', { name: 'Dividir ambiente' })).toHaveAttribute('aria-pressed', 'false');
+  });
+
+  it('a prévia do retângulo usa a espessura de parede do editor (é a que o Criar aplica)', async () => {
+    const user = userEvent.setup();
+    montar({ onCriarRetangulo: vi.fn(), espessuraMm: 200 });
+    await user.click(screen.getByRole('button', { name: 'Criar ambiente' }));
+    expect(canvas.props!.espessuraMm).toBe(200);
+  });
+
   // Revisão de 07/12/2026.
   it('com uma ferramenta ligada, "Dividir pelas portas" fica desligado dizendo por quê', async () => {
     const user = userEvent.setup();

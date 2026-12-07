@@ -9526,6 +9526,24 @@ describe('BlueprintEditor · excluir vão livre pergunta se fecha com parede', (
     expect(paredesNaLista()).toBe(6);
   });
 
+  it('o desenho mudou com a pergunta aberta (Ctrl+Z por baixo): nada sai e a faixa diz por quê', async () => {
+    loadBranchModel.mockResolvedValue(await duasSalasComVao());
+    await montar();
+    const user = userEvent.setup();
+    await abrirComponentes(user);
+    await user.click(screen.getAllByRole('button', { name: /^Excluir Parede/ })[0]);
+    await waitFor(() => expect(paredesNaLista()).toBe(4));
+    await user.click(screen.getByRole('button', { name: /^Excluir Vão livre 1/ }));
+    const dialogo = await screen.findByRole('dialog', { name: 'Excluir o vão VL1' });
+    await user.keyboard('{Control>}z{/Control}');
+    await waitFor(() => expect(paredesNaLista()).toBe(5));
+    // (Juntar está desligado aqui: sem a parede de fora, o vão ficou de fachada.)
+    await user.click(within(dialogo).getByRole('button', { name: /^Fechar com parede/ }));
+    expect(await screen.findByText(/O desenho mudou enquanto a pergunta do vão estava aberta/)).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: /^Excluir Vão livre 1/ })).toBeInTheDocument();
+    expect(paredesNaLista()).toBe(5);
+  });
+
   it('Fechar com parede: só o vão sai; Cancelar não exclui nada', async () => {
     loadBranchModel.mockResolvedValue(await duasSalasComVao());
     await montar();

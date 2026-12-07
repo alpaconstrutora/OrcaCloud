@@ -292,6 +292,49 @@ describe('contorno pela face de fora da fachada e da área comum', () => {
     expect(tracado.some((p) => Math.round(p.a.x) === 1000 && Math.round(p.b.x) === 1000 && Math.abs(p.a.y - p.b.y) === 75)).toBe(true);
   });
 
+  /** Sem buraco: toda ponta perto do nó (o resto do contorno é do teste) cai sobre OUTRA peça do traçado. */
+  const semBuraco = (tracado: { a: { x: number; y: number }; b: { x: number; y: number } }[], perto: (p: { x: number; y: number }) => boolean) => {
+    const naPeca = (p: { x: number; y: number }, q: { a: { x: number; y: number }; b: { x: number; y: number } }) => {
+      const dx = q.b.x - q.a.x;
+      const dy = q.b.y - q.a.y;
+      const L2 = dx * dx + dy * dy || 1;
+      const t = Math.max(0, Math.min(1, ((p.x - q.a.x) * dx + (p.y - q.a.y) * dy) / L2));
+      return Math.hypot(q.a.x + dx * t - p.x, q.a.y + dy * t - p.y) < 1;
+    };
+    return tracado.flatMap((t, i) => [t.a, t.b].filter(perto).filter((p) => !tracado.some((q, j) => j !== i && naPeca(p, q))));
+  };
+  const trecho = (ax: number, ay: number, bx: number, by: number, unidades: string[], foraMm = 0) => ({ a: { x: ax, y: ay }, b: { x: bx, y: by }, unidades, ...(foraMm ? { foraMm } : {}) });
+  const pertoDaOrigem = (p: { x: number; y: number }) => Math.hypot(p.x, p.y) < 500;
+
+  it('cruz com três unidades e um quadrante de área comum: os cantos fecham sem buraco', () => {
+    // NE é área comum: o braço E (SE) e o N (NW) vão para a face do lado dela; W e S, entre unidades, no eixo.
+    const tracado = tracadoDoContorno([
+      trecho(0, 0, 1000, 0, ['SE'], 75),
+      trecho(0, 0, 0, 1000, ['NW'], -75),
+      trecho(0, 0, -1000, 0, ['NW', 'SW']),
+      trecho(0, 0, 0, -1000, ['SE', 'SW']),
+    ]);
+    expect(semBuraco(tracado, pertoDaOrigem)).toEqual([]);
+  });
+
+  it('T na fachada com espessuras diferentes (300 e 200): a divisa entre as unidades chega às duas faces', () => {
+    const tracado = tracadoDoContorno([
+      trecho(0, 0, -1000, 0, ['A'], 150),
+      trecho(0, 0, 1000, 0, ['B'], -100),
+      trecho(0, 0, 0, 1000, ['A', 'B']),
+    ]);
+    expect(semBuraco(tracado, pertoDaOrigem)).toEqual([]);
+  });
+
+  it('canto agudo (20°) na fachada: o cruzamento das faces fica longe e as pontas se ligam direto', () => {
+    const c = Math.cos((20 * Math.PI) / 180) * 1000;
+    const sn = Math.sin((20 * Math.PI) / 180) * 1000;
+    const tracado = tracadoDoContorno([trecho(0, 0, 1000, 0, ['A'], -75), trecho(0, 0, c, sn, ['A'], 75)]);
+    expect(semBuraco(tracado, pertoDaOrigem)).toEqual([]);
+    // Nada sai para longe do canto (o cruzamento das faces estaria a ~430 mm).
+    expect(Math.min(...tracado.flatMap((t) => [t.a.x, t.b.x]))).toBeGreaterThan(-100);
+  });
+
   it('o arraste leva o trecho e guarda a face', () => {
     const pecas = [{ id: 'w1', a: { x: 0, y: 0 }, b: { x: 3000, y: 0 } }];
     const r = deslocarContorno([{ a: { x: 0, y: 0 }, b: { x: 3000, y: 0 }, unidades: ['u1'], foraMm: -75 }], pecas, new Map([['w1', { a: { x: 0, y: 500 }, b: { x: 3000, y: 500 } }]]));

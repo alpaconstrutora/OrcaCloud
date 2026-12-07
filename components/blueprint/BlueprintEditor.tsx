@@ -8820,7 +8820,8 @@ export default function BlueprintEditor({ study, branchId, onBack, onTrocarRamo,
    * pavimento cópia (o kernel recusa a edição de qualquer jeito, e a recusa é o recado certo), não pergunta.
    */
   async function loteDeExcluirAberturas(openingIds: string[]): Promise<Command[] | null> {
-    const modelo = editor.model;
+    // O modelo de AGORA, não o da closure (a lista de Componentes pode guardar um clique de renders atrás).
+    const modelo = modeloRef.current;
     const plano = planoDeExcluirVaos(modelo, openingIds);
     const vaos = vaosLivres(modelo, openingIds);
     const nivelDe = (o: { wallId: string }) => modelo.walls.find((w) => w.id === o.wallId)?.levelId;
@@ -18036,9 +18037,7 @@ export default function BlueprintEditor({ study, branchId, onBack, onTrocarRamo,
         </div>
       )}
 
-      {/* Recado da colagem. Faixa própria pelo mesmo motivo da de junção: quem
-          limpa uma não pode apagar a outra. Âmbar porque nada quebrou — ou não
-          havia onde colar a abertura, ou o original já não existe. */}
+      {/* O desenho mudou com a pergunta do vão aberta (Ctrl+Z por baixo do diálogo): nada saiu, e diz por quê. */}
       {avisoDoVao && (
         <div role="status" className="flex items-start gap-2 border-b border-amber-200 bg-amber-50 px-4 py-2 text-sm text-amber-800">
           <AlertCircle className="mt-0.5 h-4 w-4 shrink-0" />
@@ -18048,6 +18047,9 @@ export default function BlueprintEditor({ study, branchId, onBack, onTrocarRamo,
           </button>
         </div>
       )}
+      {/* Recado da colagem. Faixa própria pelo mesmo motivo da de junção: quem
+          limpa uma não pode apagar a outra. Âmbar porque nada quebrou — ou não
+          havia onde colar a abertura, ou o original já não existe. */}
       {avisoColar && (
         <div
           role="status"

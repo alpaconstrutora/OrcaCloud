@@ -8,6 +8,7 @@
  * unidade); as outras saem — senão o ambiente unido herdaria a etiqueta mais antiga, que pode ser a do closet.
  */
 import type { BlueprintModel, Command, Point, Space } from './blueprintKernel';
+import { dentroDoAmbiente, pontoAoLado } from './blueprintUnidades';
 
 export interface PlanoDeUniao {
   comandos: Command[];
@@ -145,4 +146,48 @@ export function planoDeUniao(model: BlueprintModel, spaceIds: readonly string[])
   }
 
   return { comandos, paredes, aberturas, separadores, nomeMantido: mantida?.name ?? null };
+}
+
+export interface PlanoDeExclusao {
+  /** Os marcados sem vizinho nenhum (todo lado dá para fora): as paredes deles podem sair junto. */
+  isolados: string[];
+  /** O lote: tira nome, uso e unidade dos marcados; `comParedes` apaga também as paredes dos isolados. */
+  comandos: (comParedes: boolean) => Command[];
+}
+
+/**
+ * EXCLUIR AMBIENTE (07/12/2026). O ambiente é derivado: "excluir" tira a etiqueta (nome, uso, unidade) e o cômodo
+ * volta a "a classificar". O cômodo ISOLADO — uma guarita, um depósito solto — pode sumir de fato: as paredes do
+ * contorno dele não servem a mais ninguém. Só o trecho do contorno (`DeleteWallStretch`): a parede que passa adiante
+ * continua.
+ */
+export function planoDeExclusao(model: BlueprintModel, spaceIds: readonly string[]): PlanoDeExclusao {
+  const espacos = spaceIds.map((id) => model.spaces.find((s) => s.id === id)).filter((s): s is Space => !!s);
+  const EPS_MM = 20;
+  const isolado = (s: Space) => {
+    const outros = model.spaces.filter((x) => x.levelId === s.levelId && x.id !== s.id);
+    return lados(s).every((l) => {
+      const esq = pontoAoLado(l.a, l.b, EPS_MM);
+      const fora = dentroDoAmbiente(s, esq) ? pontoAoLado(l.a, l.b, -EPS_MM) : esq;
+      return !outros.some((x) => dentroDoAmbiente(x, fora));
+    });
+  };
+  const isolados = espacos.filter(isolado);
+  return {
+    isolados: isolados.map((s) => s.id),
+    comandos: (comParedes) => {
+      const comandos: Command[] = espacos.filter((s) => s.labelUid).map((s) => ({ type: 'NameSpace', spaceId: s.id, name: '' }));
+      if (!comParedes) return comandos;
+      const contorno = isolados.flatMap(lados);
+      for (const w of model.walls) {
+        if (!isolados.some((s) => s.levelId === w.levelId)) continue;
+        const trechos = juntar(contorno.flatMap((c) => {
+          const t = sobreposicao(w, c);
+          return t ? [t] : [];
+        }));
+        if (trechos.length > 0) comandos.push({ type: 'DeleteWallStretch', wallId: w.id, trechos: trechos.map(([deMm, ateMm]) => ({ deMm, ateMm })) });
+      }
+      return comandos;
+    },
+  };
 }

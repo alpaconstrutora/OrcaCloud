@@ -105,14 +105,14 @@ export interface QuadroDeUnidades {
 }
 
 /** Ponto a `dist` mm do meio de a→b, do lado esquerdo (+) ou direito (−) do sentido a→b. */
-function pontoAoLado(a: { x: number; y: number }, b: { x: number; y: number }, dist: number): { x: number; y: number } {
+export function pontoAoLado(a: { x: number; y: number }, b: { x: number; y: number }, dist: number): { x: number; y: number } {
   const dx = b.x - a.x;
   const dy = b.y - a.y;
   const c = Math.hypot(dx, dy) || 1;
   return { x: (a.x + b.x) / 2 + (-dy / c) * dist, y: (a.y + b.y) / 2 + (dx / c) * dist };
 }
 
-function dentroDoAmbiente(s: Space, p: { x: number; y: number }): boolean {
+export function dentroDoAmbiente(s: Space, p: { x: number; y: number }): boolean {
   return pointInPolygon(s.ring, p) && !s.holes.some((h) => pointInPolygon(h, p));
 }
 

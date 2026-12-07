@@ -4,7 +4,7 @@
  */
 import { describe, expect, it } from 'vitest';
 import { applyBatch, applyCommand, point, type BlueprintModel } from '../utils/blueprintKernel';
-import { planoDeUniao } from '../utils/blueprintUnirAmbientes';
+import { planoDeExclusao, planoDeUniao } from '../utils/blueprintUnirAmbientes';
 import { andarComDoisAptos } from './fixtures/andarComDoisAptos';
 
 const doPavimento = (m: BlueprintModel, levelId: string) => m.spaces.filter((s) => s.levelId === levelId);
@@ -82,5 +82,37 @@ describe('planoDeUniao', () => {
     const { m, id } = andarComDoisAptos();
     expect(planoDeUniao(m, [id('Sala A')])).toEqual({ motivo: expect.stringMatching(/dois ou mais/) });
     expect(planoDeUniao(m, [id('Sala A'), id('Dorm B')])).toEqual({ motivo: expect.stringMatching(/vizinhos/) });
+  });
+});
+
+/** EXCLUIR AMBIENTE (07/12/2026): tira nome, uso e unidade; o cômodo ISOLADO pode levar as paredes junto. */
+describe('planoDeExclusao', () => {
+  function comCasinha() {
+    const { m: m0, levelId, id } = andarComDoisAptos();
+    const w = (ax: number, ay: number, bx: number, by: number) => ({ type: 'AddWall' as const, levelId, a: point(ax, ay), b: point(bx, by), thicknessMm: 150, heightMm: 2800 });
+    let m = applyBatch(m0, [w(20000, 0, 23000, 0), w(23000, 0, 23000, 2000), w(23000, 2000, 20000, 2000), w(20000, 2000, 20000, 0)]).model;
+    m = applyCommand(m, { type: 'NameSpace', spaceId: contendo(m, 21500, 1000).id, name: 'Guarita' }).model;
+    return { m, levelId, id };
+  }
+
+  it('cômodo com vizinho: só a etiqueta sai; não é isolado', () => {
+    const { m, id } = comCasinha();
+    const p = planoDeExclusao(m, [id('Sala A')]);
+    expect(p.isolados).toEqual([]);
+    expect(p.comandos(false)).toEqual([{ type: 'NameSpace', spaceId: id('Sala A'), name: '' }]);
+    expect(p.comandos(true)).toEqual(p.comandos(false));
+  });
+
+  it('cômodo isolado: com as paredes, o desenho perde o cômodo e as 4 paredes; sem, só a etiqueta', () => {
+    const { m: m0, levelId } = comCasinha();
+    const guarita = contendo(m0, 21500, 1000).id;
+    const p = planoDeExclusao(m0, [guarita]);
+    expect(p.isolados).toEqual([guarita]);
+    const so = applyBatch(m0, p.comandos(false)).model;
+    expect(so.walls).toHaveLength(m0.walls.length);
+    expect(so.labels.some((l) => l.name === 'Guarita')).toBe(false);
+    const tudo = applyBatch(m0, p.comandos(true)).model;
+    expect(tudo.walls).toHaveLength(m0.walls.length - 4);
+    expect(doPavimento(tudo, levelId)).toHaveLength(doPavimento(m0, levelId).length - 1);
   });
 });

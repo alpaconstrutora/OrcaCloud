@@ -46,8 +46,10 @@ export function useUsosDoAmbiente(
   // `apagou` resolve `false` se o DELETE falhou: a linha segue no banco e não há o que recriar.
   const excluidos = useRef(new Map<string, { linha: UsoDaOrganizacao; sumiu: boolean; apagou: Promise<boolean> }>());
   const [versaoDosExcluidos, setVersaoDosExcluidos] = useState(0);
-  // Recriados pelo Ctrl+Z, enquanto o Ctrl+Y ainda pode refazer a exclusão.
-  const recriados = useRef(new Map<string, UsoDaOrganizacao>());
+  // Recriados pelo Ctrl+Z, enquanto o Ctrl+Y ainda pode refazer a exclusão. Registrado NA HORA do Ctrl+Z, com a
+  // promessa da recriação (revisão de 07/12/2026): o Ctrl+Y dado antes de o banco responder espera por ela, e a
+  // edição feita nesse meio tempo tira o uso daqui antes de a resposta chegar.
+  const recriados = useRef(new Map<string, { linha: UsoDaOrganizacao; recriou: Promise<boolean> }>());
 
   useEffect(() => {
     if (!organizationId) {
@@ -124,29 +126,37 @@ export function useUsosDoAmbiente(
       if (tipo !== 'DESFAZER') continue;
       // Voltou ao desenho pelo Ctrl+Z. Uma tentativa só — falhando, o aviso explica.
       excluidos.current.delete(id);
-      e.apagou
+      const recriou = e.apagou
         .then((apagou) => (apagou ? blueprintUsoDoAmbienteService.restaurar(organizationId, e.linha) : null))
         .then((salvo) => {
-          if (!salvo) return;
-          recriados.current.set(salvo.id, salvo);
+          if (!salvo) return false;
           setLinhas((atual) => [...atual.filter((l) => l.id !== salvo.id), salvo]);
           setAviso(null);
+          return true;
         })
-        .catch((err: unknown) => setAviso(`O Ctrl+Z trouxe de volta ambientes do uso "${e.linha.rotulo}", mas não foi possível recriá-lo: ${mensagem(err)}. Escolha o uso desses ambientes de novo.`));
+        .catch((err: unknown) => {
+          setAviso(`O Ctrl+Z trouxe de volta ambientes do uso "${e.linha.rotulo}", mas não foi possível recriá-lo: ${mensagem(err)}. Escolha o uso desses ambientes de novo.`);
+          return false;
+        });
+      recriados.current.set(id, { linha: e.linha, recriou });
     }
     if (tipo !== 'REFAZER') return;
-    for (const [id, linha] of recriados.current) {
+    for (const [id, { linha, recriou }] of recriados.current) {
       if (idsNoDesenho.has(id)) continue;
-      // O Ctrl+Y refez o lote da exclusão: a linha sai do banco de novo, e outro Ctrl+Z a recria.
+      // O Ctrl+Y refez o lote da exclusão: a linha sai do banco de novo (depois de a recriação terminar), e outro
+      // Ctrl+Z a recria. Recriação que falhou: não há linha para apagar.
       recriados.current.delete(id);
-      const apagando = blueprintUsoDoAmbienteService.excluir(id);
-      excluidos.current.set(id, { linha, sumiu: true, apagou: apagando.then(() => true, () => false) });
-      apagando
-        .then(() => setLinhas((atual) => atual.filter((l) => l.id !== id)))
-        .catch((err: unknown) => {
-          excluidos.current.delete(id);
-          setAviso(`O Ctrl+Y refez a exclusão do uso "${linha.rotulo}", mas não foi possível apagá-lo de novo: ${mensagem(err)}. Ele continua na lista de usos.`);
-        });
+      const apagando = recriou.then(async (ok) => {
+        if (!ok) return false;
+        await blueprintUsoDoAmbienteService.excluir(id);
+        setLinhas((atual) => atual.filter((l) => l.id !== id));
+        return true;
+      });
+      excluidos.current.set(id, { linha, sumiu: true, apagou: apagando.catch(() => false) });
+      apagando.catch((err: unknown) => {
+        excluidos.current.delete(id);
+        setAviso(`O Ctrl+Y refez a exclusão do uso "${linha.rotulo}", mas não foi possível apagá-lo de novo: ${mensagem(err)}. Ele continua na lista de usos.`);
+      });
     }
   }, [idsNoDesenho, organizationId, versaoDosExcluidos, ultimaAcao]);
 

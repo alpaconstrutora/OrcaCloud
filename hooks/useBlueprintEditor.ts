@@ -372,6 +372,8 @@ export function useBlueprintEditor(branchId: string | null, ganchos?: GanchosDeC
         }
         historyRef.current = new ModelHistory(inicial);
         setModel(inicial);
+        // Carregar (e o "Recarregar do servidor") troca o desenho sem ser Ctrl+Z/Ctrl+Y — e zera o histórico.
+        marcarAcao('EDITAR');
         setBaseRevision(branch?.base_revision ?? 0);
         // Kernel diferente = hash INCOMPARÁVEL. O payload canônico mudou de
         // formato entre versões do kernel, então o hash gravado sob 0.2.0 nunca
@@ -397,7 +399,7 @@ export function useBlueprintEditor(branchId: string | null, ganchos?: GanchosDeC
     return () => {
       cancelado = true;
     };
-  }, [branchId, recarga]);
+  }, [branchId, recarga, marcarAcao]);
 
   // ── Autosave ──────────────────────────────────────────────────────────────
   const agendarAutosave = useCallback(

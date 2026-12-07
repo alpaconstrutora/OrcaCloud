@@ -191,12 +191,22 @@ describe('contornoDasUnidades', () => {
   it('separador (linha sem parede) dentro da mesma unidade não aparece', () => {
     const { m: m0, levelId, u1 } = comDuasUnidades();
     const antes = contornoDasUnidades(m0, levelId).filter((s) => s.unidades.includes(u1)).length;
-    // As duas metades da sala ficam com a mesma etiqueta — as duas continuam na 101.
-    const m = applyCommand(m0, { type: 'AddBoundary', levelId, a: point(3000, 0), b: point(3000, 3000), kind: 'DIVISA' }).model;
-    expect(m.spaces.filter((s) => s.levelId === levelId).length).toBe(m0.spaces.filter((s) => s.levelId === levelId).length + 1);
+    // Em x = 2000 (a etiqueta da Sala A fica no centro, x = 3000): a parte da esquerda nasce sem etiqueta.
+    const m1 = applyCommand(m0, { type: 'AddBoundary', levelId, a: point(2000, 0), b: point(2000, 3000), kind: 'DIVISA' }).model;
+    const semEtiqueta = m1.spaces.find((s) => s.levelId === levelId && !s.labelUid && s.ring.every((p) => p.x <= 2000 && p.y <= 3000))!;
+    const m = applyCommand(m1, { type: 'SetUnidadeDoAmbiente', spaceId: semEtiqueta.id, unidadeId: u1, nome: 'Sala A2' }).model;
     const depois = contornoDasUnidades(m, levelId).filter((s) => s.unidades.includes(u1));
-    expect(depois.some((s) => s.a.x === 3000 && s.b.x === 3000)).toBe(false);
+    expect(depois.some((s) => s.a.x === 2000 && s.b.x === 2000)).toBe(false);
     expect(Math.round(depois.reduce((t, s) => t + comprimento(s), 0))).toBe(2 * (12000 + 3000));
     expect(depois.length).toBeGreaterThanOrEqual(antes);
+  });
+
+  // Revisão de 07/12/2026: a parede SOLTA dentro do apartamento (cozinha americana) — o anel a percorre ida e volta.
+  it('parede solta dentro da unidade não vira contorno', () => {
+    const { m: m0, levelId, u1 } = comDuasUnidades();
+    const m = applyCommand(m0, { type: 'AddWall', levelId, a: point(2000, 0), b: point(2000, 2000), thicknessMm: 150, heightMm: 2800 }).model;
+    const doU1 = contornoDasUnidades(m, levelId).filter((s) => s.unidades.includes(u1));
+    expect(doU1.some((s) => s.a.x === 2000 && s.b.x === 2000)).toBe(false);
+    expect(Math.round(doU1.reduce((t, s) => t + comprimento(s), 0))).toBe(2 * (12000 + 3000));
   });
 });

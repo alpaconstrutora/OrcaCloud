@@ -148,7 +148,11 @@ export function contornoDasUnidades(model: BlueprintModel, levelId: ObjectId): T
         const b = anel[(i + 1) % anel.length];
         if (Math.hypot(b.x - a.x, b.y - a.y) < 1) continue;
         const esq = pontoAoLado(a, b, EPS_MM);
-        const fora = dentroDoAmbiente(s, esq) ? pontoAoLado(a, b, -EPS_MM) : esq;
+        const dir = pontoAoLado(a, b, -EPS_MM);
+        const esqDentro = dentroDoAmbiente(s, esq);
+        // Os dois lados dentro do próprio ambiente: parede SOLTA que o anel percorre ida e volta — é de dentro.
+        if (esqDentro && dentroDoAmbiente(s, dir)) continue;
+        const fora = esqDentro ? dir : esq;
         const vizinho = espacos.find((x) => x.id !== s.id && dentroDoAmbiente(x, fora));
         if (vizinho && donaDe(vizinho) === u) continue;
         const k = [chave(a), chave(b)].sort().join('|');

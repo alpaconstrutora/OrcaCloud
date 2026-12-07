@@ -14379,7 +14379,7 @@ export default function BlueprintEditor({ study, branchId, onBack, onTrocarRamo,
             camadas={{
               referenciasEmPlanta: referenciasEmPlanta.length ? referenciasEmPlanta : undefined,
               mapaDeFundo,
-              contornoDasUnidades: contornoDasUnidadesDoNivel,
+              contornoDasUnidades: arquiteturaAVista ? contornoDasUnidadesDoNivel : undefined,
               mobiliario: mobiliarioAVista ? mobiliarioParaOCanvas : undefined,
               fases: fasesDoDesenho,
               vegetacao: vegetacaoDoDesenho,
@@ -18177,7 +18177,7 @@ export default function BlueprintEditor({ study, branchId, onBack, onTrocarRamo,
                   rotulosDeAmbiente={rotulosDeAmbiente}
                   ambientesComForro={plantaDeForro?.comForro}
                   etiquetasDeAbertura={etiquetasDeAbertura}
-                  contornoDasUnidades={contornoDasUnidadesDoNivel}
+                  contornoDasUnidades={arquiteturaAVista ? contornoDasUnidadesDoNivel : undefined}
                   mobiliario={mobiliarioAVista ? mobiliarioParaOCanvas : undefined}
                   mostrarGrade={ajusteDaVista ? false : mostrarGrade}
                   mostrarPreenchimentoAmbientes={ajusteDaVista ? vistaDePlanta === 'departamentos' : (mostrarPreenchimento && arquiteturaAVista)}

@@ -10284,7 +10284,13 @@ export default function BlueprintCanvas({
       }
       ctx.restore();
     }
-    if (contornoDasUnidades) desenharContornoDasUnidades(ctx, contornoDasUnidades, paraTela);
+    // Como o traço antigo, que andava pelas paredes À VISTA: sem parede à vista (fase/etapa escondendo), não desenha;
+    // com a arquitetura atenuada (isolar outra disciplina), sai em meio-tom.
+    if (contornoDasUnidades && paredesDoNivel.length > 0) {
+      meioTom(paredesDoNivel.some((w) => atenuados.has(w.id)));
+      desenharContornoDasUnidades(ctx, contornoDasUnidades, paraTela);
+      meioTom(false);
+    }
   }, [
     atenuados,
     terrenoEmMeioTom,

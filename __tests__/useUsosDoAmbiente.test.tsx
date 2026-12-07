@@ -215,3 +215,41 @@ describe('useUsosDoAmbiente · só o histórico recria ou reapaga', () => {
     expect(result.current.catalogo.resolver('ESCRITORIO', 'u1').opcao?.rotulo).toBe('Home office');
   });
 });
+
+// Revisão de 07/12/2026: Ctrl+Y (ou edição) dado ANTES de o banco terminar de recriar o uso.
+describe('useUsosDoAmbiente · Ctrl+Y antes de o Ctrl+Z terminar de recriar', () => {
+  const montar = async () => {
+    servico.listar.mockResolvedValue([HOME]);
+    servico.excluir.mockResolvedValue(undefined);
+    let terminar!: () => void;
+    servico.restaurar.mockReturnValue(new Promise((r) => (terminar = () => r(HOME))));
+    const r = renderHook(({ ids, acao }: Props) => useUsosDoAmbiente('org_1', ids, acao), { initialProps: { ids: new Set(['u1']) as ReadonlySet<string> } as Props });
+    await waitFor(() => expect(r.result.current.carregando).toBe(false));
+    r.rerender({ ids: new Set(), acao: acao('EDITAR') });
+    await act(async () => {
+      await r.result.current.excluir('u1');
+    });
+    r.rerender({ ids: new Set(['u1']), acao: acao('DESFAZER') });
+    await waitFor(() => expect(servico.restaurar).toHaveBeenCalledTimes(1));
+    return { ...r, terminar: () => act(async () => terminar()) };
+  };
+
+  it('o Ctrl+Y rápido apaga o uso de novo assim que a recriação termina', async () => {
+    const { result, rerender, terminar } = await montar();
+    rerender({ ids: new Set(), acao: acao('REFAZER') });
+    await terminar();
+    await waitFor(() => expect(servico.excluir).toHaveBeenCalledTimes(2));
+    await waitFor(() => expect(result.current.catalogo.resolver('ESCRITORIO', 'u1').excluido).toBe(true));
+  });
+
+  it('reclassificar à mão antes de a recriação terminar: nenhum Ctrl+Z/Ctrl+Y depois apaga o uso', async () => {
+    const { result, rerender, terminar } = await montar();
+    rerender({ ids: new Set(), acao: acao('EDITAR') }); // reclassificou à mão
+    await terminar();
+    rerender({ ids: new Set(['u1']), acao: acao('DESFAZER') });
+    rerender({ ids: new Set(), acao: acao('REFAZER') });
+    await new Promise((r) => setTimeout(r, 20));
+    expect(servico.excluir).toHaveBeenCalledTimes(1);
+    expect(result.current.catalogo.resolver('ESCRITORIO', 'u1').opcao?.rotulo).toBe('Home office');
+  });
+});

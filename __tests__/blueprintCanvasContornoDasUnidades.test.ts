@@ -2,6 +2,8 @@
  * CONTORNO DAS UNIDADES no canvas (07/12/2026): cada trecho sai com halo branco e, por cima, o tracejado violeta —
  * o mesmo traço da antiga "parede geminada", agora fechando a unidade inteira e só no trecho (não na parede toda).
  */
+import { readFileSync } from 'node:fs';
+import { resolve } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { desenharContornoDasUnidades } from '../components/blueprint/BlueprintCanvas';
 
@@ -47,5 +49,17 @@ describe('desenharContornoDasUnidades', () => {
     const { ctx, tracos } = contextoFalso();
     desenharContornoDasUnidades(ctx, [], (p) => p);
     expect(tracos).toEqual([]);
+  });
+});
+
+// Revisão de 07/12/2026: o traço antigo andava pelas paredes À VISTA, com o meio-tom de cada uma. O contorno vem dos
+// ambientes — sem esta trava, ficava flutuando com a CONSTRUÇÃO oculta e a 100 % com outra disciplina isolada.
+describe('teste-trava: o contorno segue a camada da arquitetura', () => {
+  const fonte = (f: string) => readFileSync(resolve(__dirname, '../components/blueprint', f), 'utf8');
+  it('o editor só passa o contorno com a arquitetura à vista (planta e tela Ambientes)', () => {
+    expect(fonte('BlueprintEditor.tsx').match(/contornoDasUnidades(=\{|: )arquiteturaAVista \? contornoDasUnidadesDoNivel : undefined/g)).toHaveLength(2);
+  });
+  it('o canvas desenha em meio-tom quando as paredes do pavimento estão atenuadas, e não desenha sem parede à vista', () => {
+    expect(fonte('BlueprintCanvas.tsx')).toMatch(/if \(contornoDasUnidades && paredesDoNivel\.length > 0\) \{\s*meioTom\(paredesDoNivel\.some\(\(w\) => atenuados\.has\(w\.id\)\)\);/);
   });
 });

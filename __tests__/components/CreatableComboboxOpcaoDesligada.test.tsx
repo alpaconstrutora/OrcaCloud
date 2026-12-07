@@ -163,6 +163,16 @@ describe('CreatableCombobox — escolhido digitando', () => {
         expect(screen.getAllByRole('option').map((o) => o.textContent)).toEqual(['Bia']);
     });
 
+    it('reabrir pela seta ↓ (lista fechada com Esc) também mostra tudo', () => {
+        render(<EscolheAoDigitar />);
+        const campo = screen.getByRole('combobox');
+        fireEvent.focus(campo);
+        fireEvent.change(campo, { target: { value: 'Bia' } });
+        fireEvent.keyDown(campo, { key: 'Escape' });
+        fireEvent.keyDown(campo, { key: 'ArrowDown' });
+        expect(screen.getAllByRole('option')).toHaveLength(2);
+    });
+
     it('reabrir o campo com o item escolhido mostra tudo', () => {
         render(<EscolheAoDigitar />);
         const campo = screen.getByRole('combobox');

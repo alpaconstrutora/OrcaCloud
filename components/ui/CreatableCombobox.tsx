@@ -127,6 +127,7 @@ export function CreatableCombobox<T extends { id: string; name: string }>({
         if (getDisabledReason?.(item)) return;
         onSelect(item);
         setOpen(false);
+        setDigitando(false);
         setErro(null);
     };
 
@@ -152,7 +153,7 @@ export function CreatableCombobox<T extends { id: string; name: string }>({
             if (open) { e.stopPropagation(); setOpen(false); }
             return;
         }
-        if (e.key === 'ArrowDown') { e.preventDefault(); setOpen(true); setAtivo(i => Math.min(i + 1, Math.max(total - 1, 0))); return; }
+        if (e.key === 'ArrowDown') { e.preventDefault(); if (!open) setDigitando(false); setOpen(true); setAtivo(i => Math.min(i + 1, Math.max(total - 1, 0))); return; }
         if (e.key === 'ArrowUp') { e.preventDefault(); setAtivo(i => Math.max(i - 1, 0)); return; }
         if (e.key === 'Enter') {
             // Nunca envia o formulário em volta (no convite de Usuários, enviar = mandar

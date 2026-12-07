@@ -18,7 +18,7 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { Building2, Combine, DoorOpen, PanelLeftClose, PanelLeftOpen, Pencil, Scissors, Settings2, Shapes, Spline, SquarePlus, Tag, Trash2 } from 'lucide-react';
 import type { BlueprintModel, Command, Point } from '../../utils/blueprintKernel';
-import { planoDeApagarSeparadores, planoDeExclusao, planoDeUniao } from '../../utils/blueprintUnirAmbientes';
+import { planoComNomesJuntados, planoDeExclusao, planoDeUniao } from '../../utils/blueprintUnirAmbientes';
 import { dentroDoAmbiente } from '../../utils/blueprintUnidades';
 import { interiorPoint, pointInPolygon } from '../../utils/blueprintKernel';
 import type { CatalogoDeUsos, OpcaoDeUso } from '../../utils/blueprintUsosDaOrganizacao';
@@ -100,12 +100,13 @@ export interface PropsDaTelaAmbientes {
   /** A espessura de parede do editor — a que o `onCriarRetangulo` aplica; a prévia do retângulo usa a mesma. */
   espessuraMm?: number;
   /**
-   * "Ajustar separadores" (07/12/2026): arrastar a ponta de um separador — o `moverPontaLimite` do editor (leva junto a
-   * ponta do separador vizinho que encosta nela). Sem isto, o modo fica desligado.
+   * "Ajustar separadores" (07/12/2026): o lote de arrastar a ponta de um separador — o do `moverPontaLimite` do editor
+   * (leva junto a ponta do vizinho que encosta nela). A tela confere se ele junta cômodos com nome antes de rodar. Sem
+   * isto, o modo fica desligado.
    */
-  onMoverPontaDoSeparador?: (boundaryId: string, end: 'a' | 'b', to: Point) => void;
-  /** Arrastar a LINHA do separador (deslocar inteira) — o `moverSelecao` do editor só com separadores. */
-  onMoverSeparadores?: (boundaryIds: string[], delta: Point) => void;
+  comandosDaPontaDoSeparador?: (boundaryId: string, end: 'a' | 'b', to: Point) => Command[];
+  /** O lote de deslocar a LINHA inteira — o `TranslateEntities` do `moverSelecao` do editor, só com separadores. */
+  comandosDeDeslocarSeparadores?: (boundaryIds: string[], delta: Point) => Command[];
 }
 
 /** Cabem nos 620 px (largura padrão) da coluna da lista sem rolagem lateral; o perímetro mora na gaveta de detalhes. */
@@ -204,8 +205,8 @@ export default function TelaAmbientes({
   onAddSeparador,
   onCriarRetangulo,
   espessuraMm = 150,
-  onMoverPontaDoSeparador,
-  onMoverSeparadores,
+  comandosDaPontaDoSeparador,
+  comandosDeDeslocarSeparadores,
 }: PropsDaTelaAmbientes) {
   const catalogo = usos.catalogo;
   const confirmar = useConfirm();
@@ -560,7 +561,7 @@ export default function TelaAmbientes({
     [model.boundaries, levelId],
   );
   const motivoDoAjustar =
-    motivoDoTraco(!!onMoverPontaDoSeparador) ??
+    motivoDoTraco(!!comandosDaPontaDoSeparador) ??
     (separadoresDoPavimento.size === 0 ? 'Não há separador neste pavimento — trace um com Dividir ambiente' : null);
   const uniao = useMemo(() => (selecionados.size < 2 ? null : planoDeUniao(model, [...selecionados])), [model, selecionados]);
   const motivoDoUnir = motivoDaEdicao ? motivoDaEdicao : !uniao ? 'Marque dois ou mais ambientes vizinhos para unir' : 'motivo' in uniao ? uniao.motivo : null;
@@ -572,6 +573,15 @@ export default function TelaAmbientes({
       : exclusao.isolados.length === 0 && exclusao.comandos(false).length === 0
         ? 'Os marcados não têm nome, uso nem unidade para tirar'
         : null);
+  // A ferramenta que deixa de valer (pavimento cópia do tipo, o último separador apagado) desliga — senão o botão ficava
+  // aceso e desligado, e a planta seguia editando onde não pode (revisão de 07/12/2026).
+  const motivoDaFerramenta = ferramenta === 'DIVIDIR' ? motivoDoDividir : ferramenta === 'CRIAR' ? motivoDoCriar : ferramenta === 'AJUSTAR' ? motivoDoAjustar : null;
+  useEffect(() => {
+    if (!motivoDaFerramenta) return;
+    setFerramenta(null);
+    setCriando(null);
+    setSeparadores([]);
+  }, [motivoDaFerramenta]);
   const usarFerramenta = (f: 'DIVIDIR' | 'CRIAR' | 'AJUSTAR') => {
     setFerramenta((atual) => (atual === f ? null : f));
     setSeparadores([]);
@@ -633,37 +643,60 @@ export default function TelaAmbientes({
     setSelecionados(new Set());
   };
 
-  // ── Ajustar separadores (07/12/2026): mover a ponta, deslocar a linha, apagar. Os comandos são os do editor; o
-  // desenho muda os ids dos cômodos, então a marcação da lista sai (como no Dividir).
-  const moverPontaDoSeparador = (boundaryId: string, end: 'a' | 'b', to: Point) => {
-    onMoverPontaDoSeparador?.(boundaryId, end, to);
-    setSelecionados(new Set());
-  };
-  const moverSeparadores = (boundaryIds: string[], delta: Point) => {
-    const ids = boundaryIds.filter((id) => separadoresDoPavimento.has(id));
-    if (ids.length === 0 || !onMoverSeparadores) return;
-    onMoverSeparadores(ids, delta);
-    setSelecionados(new Set());
-  };
-  /** Apagar junta os cômodos dos dois lados: com dois nomes, pergunta antes — fica o do maior (regra do Unir). Um lote. */
-  const apagarSeparadores = async () => {
-    const plano = planoDeApagarSeparadores(model, separadores);
-    if (plano.comandos.length === 0) return;
+  // ── Ajustar separadores (07/12/2026): mover a ponta, deslocar a linha, apagar. Os lotes são os do editor; a tela só
+  // confere se o gesto JUNTA cômodos com nome (pergunta; fica o do maior, regra do Unir) e roda. O desenho muda os ids
+  // dos cômodos, então a marcação da lista sai (como no Dividir).
+  const rodarAjuste = async (gesto: Command[], titulo: string, verbo: string): Promise<boolean> => {
+    const plano = planoComNomesJuntados(model, gesto);
+    if (plano.comandos.length === 0) return false;
     if (plano.juntados.length > 0) {
       const ok = await confirmar({
-        title: separadores.length === 1 ? 'Apagar o separador' : `Apagar ${separadores.length} separadores`,
+        title: titulo,
         message:
           plano.juntados
             .map((j) => `${j.nomes.slice(0, -1).join(', ')} e ${j.nomes[j.nomes.length - 1]} viram um ambiente só; fica "${j.mantido}", com o uso e a unidade dele.`)
             .join(' ') + ' Os outros nomes saem.',
-        confirmLabel: 'Apagar',
+        confirmLabel: verbo,
         variant: 'danger',
       });
-      if (!ok) return;
+      if (!ok) return false;
     }
-    if (!aplicar(() => onRunBatch(plano.comandos))) return;
-    setSeparadores([]);
+    if (!aplicar(() => onRunBatch(plano.comandos))) return false;
     setSelecionados(new Set());
+    return true;
+  };
+  const moverPontaDoSeparador = (boundaryId: string, end: 'a' | 'b', to: Point) => {
+    const b = model.boundaries.find((x) => x.id === boundaryId);
+    // Clicar na alça sem arrastar chega aqui com o mesmo ponto: não é passo de desfazer.
+    if (!b || !comandosDaPontaDoSeparador || (b[end].x === to.x && b[end].y === to.y)) return;
+    void rodarAjuste(comandosDaPontaDoSeparador(boundaryId, end, to), 'Mover a ponta do separador', 'Mover');
+  };
+  const moverSeparadores = (boundaryIds: string[], deltaDoArraste: Point) => {
+    const ids = boundaryIds.filter((id) => separadoresDoPavimento.has(id));
+    if (ids.length === 0 || !comandosDeDeslocarSeparadores) return;
+    // UM separador só anda de LADO (revisão de 07/12/2026): ao longo de si mesmo ele sai das paredes onde encosta em T —
+    // e o cômodo junta com o vizinho. Para encurtar ou alongar, a ponta.
+    let delta = deltaDoArraste;
+    const b = ids.length === 1 ? model.boundaries.find((x) => x.id === ids[0]) : undefined;
+    if (b) {
+      const len = Math.hypot(b.b.x - b.a.x, b.b.y - b.a.y);
+      if (len > 0) {
+        const n = { x: -(b.b.y - b.a.y) / len, y: (b.b.x - b.a.x) / len };
+        const k = deltaDoArraste.x * n.x + deltaDoArraste.y * n.y;
+        delta = { x: Math.round(k * n.x) + 0, y: Math.round(k * n.y) + 0 };
+      }
+    }
+    if (delta.x === 0 && delta.y === 0) return;
+    void rodarAjuste(
+      comandosDeDeslocarSeparadores(ids, delta),
+      ids.length === 1 ? 'Deslocar o separador' : `Deslocar ${ids.length} separadores`,
+      'Deslocar',
+    );
+  };
+  const apagarSeparadores = async () => {
+    const apagar: Command[] = separadores.filter((id) => separadoresDoPavimento.has(id)).map((boundaryId) => ({ type: 'DeleteBoundary', boundaryId }));
+    const titulo = apagar.length === 1 ? 'Apagar o separador' : `Apagar ${apagar.length} separadores`;
+    if (await rodarAjuste(apagar, titulo, 'Apagar')) setSeparadores([]);
   };
 
   const criar = (eixos: { a: Point; b: Point }[]) => {

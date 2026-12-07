@@ -229,25 +229,29 @@ export function planoDeExclusao(model: BlueprintModel, spaceIds: readonly string
   };
 }
 
-export interface PlanoDeApagarSeparadores {
-  /** Um lote: as etiquetas que saem (antes, enquanto o cômodo delas ainda existe) e os `DeleteBoundary`. */
+/** Um lote que pode juntar cômodos com nome, já com as etiquetas que saem — ver `planoComNomesJuntados`. */
+export interface PlanoComNomesJuntados {
+  /** As etiquetas que saem (antes, enquanto o cômodo delas ainda existe) e depois o lote do gesto. */
   comandos: Command[];
   /** Cada ambiente que passa a ter dois ou mais nomes: os nomes (do maior ao menor) e o que fica. */
   juntados: { nomes: string[]; mantido: string }[];
 }
 
 /**
- * APAGAR SEPARADOR (07/12/2026, modo Ajustar separadores da tela Ambientes). Sem o separador, os dois cômodos viram um
- * — e o ambiente unido herdaria a etiqueta de id MENOR, calado, deixando a outra órfã dentro dele. Mesma regra do Unir:
- * fica a etiqueta do MAIOR (nome, uso e unidade), as outras saem no mesmo lote. Quem juntou o quê sai do próprio kernel
- * (o lote aplicado numa cópia), sem refazer a geometria aqui.
+ * AJUSTAR SEPARADORES (07/12/2026, tela Ambientes). Apagar ou deslocar um separador — ou arrastar a ponta dele para fora
+ * da parede — junta os cômodos dos dois lados, e o ambiente unido herdaria a etiqueta de id MENOR, calado, deixando a
+ * outra órfã dentro dele. Mesma regra do Unir: fica a etiqueta do MAIOR (nome, uso e unidade), as outras saem no mesmo
+ * lote, ANTES do gesto. Quem juntou o quê sai do próprio kernel (o lote aplicado numa cópia), sem refazer geometria aqui.
+ * Lote que o kernel recusa volta como veio: rodar é que mostra o erro.
  */
-export function planoDeApagarSeparadores(model: BlueprintModel, boundaryIds: readonly string[]): PlanoDeApagarSeparadores {
-  const apagar: Command[] = [...new Set(boundaryIds)]
-    .filter((id) => model.boundaries.some((b) => b.id === id))
-    .map((boundaryId) => ({ type: 'DeleteBoundary', boundaryId }));
-  if (apagar.length === 0) return { comandos: [], juntados: [] };
-  const depois = aplicarLote(model, apagar).model;
+export function planoComNomesJuntados(model: BlueprintModel, gesto: Command[]): PlanoComNomesJuntados {
+  if (gesto.length === 0) return { comandos: [], juntados: [] };
+  let depois: BlueprintModel;
+  try {
+    depois = aplicarLote(model, gesto).model;
+  } catch {
+    return { comandos: gesto, juntados: [] };
+  }
   const porDepois = new Map<string, { s: Space; nome: string }[]>();
   for (const s of model.spaces) {
     const etiqueta = s.labelUid ? model.labels.find((l) => l.uid === s.labelUid) : undefined;
@@ -257,12 +261,12 @@ export function planoDeApagarSeparadores(model: BlueprintModel, boundaryIds: rea
     porDepois.set(unido.id, [...(porDepois.get(unido.id) ?? []), { s, nome: etiqueta.name }]);
   }
   const comandos: Command[] = [];
-  const juntados: PlanoDeApagarSeparadores['juntados'] = [];
+  const juntados: PlanoComNomesJuntados['juntados'] = [];
   for (const grupo of porDepois.values()) {
     if (grupo.length < 2) continue;
     const porTamanho = [...grupo].sort((x, y) => y.s.areaMm2 - x.s.areaMm2);
     for (const { s } of porTamanho.slice(1)) comandos.push({ type: 'NameSpace', spaceId: s.id, name: '' });
     juntados.push({ nomes: porTamanho.map((g) => g.nome), mantido: porTamanho[0].nome });
   }
-  return { comandos: [...comandos, ...apagar], juntados };
+  return { comandos: [...comandos, ...gesto], juntados };
 }

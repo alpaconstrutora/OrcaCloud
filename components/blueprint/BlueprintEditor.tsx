@@ -8552,8 +8552,14 @@ export default function BlueprintEditor({ study, branchId, onBack, onTrocarRamo,
    * Mesmo lote de comandos, mesma disciplina de `esticarParede`.
    */
   function moverPontaLimite(boundaryId: string, end: 'a' | 'b', to: Point) {
+    const lote = loteDaPontaDoLimite(boundaryId, end, to);
+    if (lote.length > 0) editor.runBatch(lote);
+  }
+
+  /** O lote de `moverPontaLimite`, sem rodar — a tela Ambientes confere antes se o gesto junta cômodos com nome. */
+  function loteDaPontaDoLimite(boundaryId: string, end: 'a' | 'b', to: Point): Command[] {
     const divisa = editor.model.boundaries.find((b) => b.id === boundaryId);
-    if (!divisa) return;
+    if (!divisa) return [];
     const pontaAtual = divisa[end];
 
     const lote: Command[] = [{ type: 'MoveBoundaryVertex', boundaryId, end, to }];
@@ -8566,7 +8572,7 @@ export default function BlueprintEditor({ study, branchId, onBack, onTrocarRamo,
         lote.push({ type: 'MoveBoundaryVertex', boundaryId: outra.id, end: 'b', to });
       }
     }
-    editor.runBatch(lote);
+    return lote;
   }
 
   /**
@@ -8649,27 +8655,7 @@ export default function BlueprintEditor({ study, branchId, onBack, onTrocarRamo,
     rede?: { trechoIds: string[]; terminalIds: string[]; quadroIds: string[] },
     pecas?: { nucleoIds: string[]; vagaIds: string[]; componenteIds: string[]; blocoIds?: string[]; cameraIds?: string[] },
   ) {
-    const mover: Command = {
-      type: 'TranslateEntities',
-      wallIds,
-      boundaryIds,
-      structuralIds,
-      aguaIds,
-      // Núcleos, vagas e componentes (P2.4) — rígidos, no mesmo passo de desfazer.
-      nucleoIds: pecas?.nucleoIds ?? [],
-      vagaIds: pecas?.vagaIds ?? [],
-      componenteIds: pecas?.componenteIds ?? [],
-      blocoIds: pecas?.blocoIds ?? [],
-      cameraIds: pecas?.cameraIds ?? [],
-      // Instalações no MESMO comando, e não num segundo: arrastar a parede e a
-      // rede em dois passos deixaria um estado intermediário em que o cano
-      // atravessa a parede, e o desfazer teria de ser dado duas vezes.
-      trechoIds: rede?.trechoIds ?? [],
-      terminalIds: rede?.terminalIds ?? [],
-      quadroIds: rede?.quadroIds ?? [],
-      delta,
-      manterJuncoes: modoJuncao === 'MANTER',
-    };
+    const mover = comandoDeTranslacao(wallIds, boundaryIds, structuralIds, aguaIds, delta, rede, pecas);
     // 11/10/2026 (teste no app real: "a linha de dreno e a alimentação não acompanham a nova
     // posição"): a evaporadora/condensadora leva o sistema junto — encosta e gira, o ponto de
     // força vai para o lado, a linha e o dreno são retraçados. No MESMO lote: um Ctrl+Z.
@@ -8693,6 +8679,39 @@ export default function BlueprintEditor({ study, branchId, onBack, onTrocarRamo,
       }
     }
     editor.run(mover);
+  }
+
+  /** O `TranslateEntities` de `moverSelecao`, sem rodar — a tela Ambientes confere antes se o gesto junta cômodos. */
+  function comandoDeTranslacao(
+    wallIds: string[],
+    boundaryIds: string[],
+    structuralIds: string[],
+    aguaIds: string[],
+    delta: Point,
+    rede?: { trechoIds: string[]; terminalIds: string[]; quadroIds: string[] },
+    pecas?: { nucleoIds: string[]; vagaIds: string[]; componenteIds: string[]; blocoIds?: string[]; cameraIds?: string[] },
+  ): Command {
+    return {
+      type: 'TranslateEntities',
+      wallIds,
+      boundaryIds,
+      structuralIds,
+      aguaIds,
+      // Núcleos, vagas e componentes (P2.4) — rígidos, no mesmo passo de desfazer.
+      nucleoIds: pecas?.nucleoIds ?? [],
+      vagaIds: pecas?.vagaIds ?? [],
+      componenteIds: pecas?.componenteIds ?? [],
+      blocoIds: pecas?.blocoIds ?? [],
+      cameraIds: pecas?.cameraIds ?? [],
+      // Instalações no MESMO comando, e não num segundo: arrastar a parede e a
+      // rede em dois passos deixaria um estado intermediário em que o cano
+      // atravessa a parede, e o desfazer teria de ser dado duas vezes.
+      trechoIds: rede?.trechoIds ?? [],
+      terminalIds: rede?.terminalIds ?? [],
+      quadroIds: rede?.quadroIds ?? [],
+      delta,
+      manterJuncoes: modoJuncao === 'MANTER',
+    };
   }
 
   /**
@@ -14361,9 +14380,9 @@ export default function BlueprintEditor({ study, branchId, onBack, onTrocarRamo,
             // Ferramentas da tela (07/12/2026): os mesmos handlers da planta — separador e retângulo de paredes.
             onAddSeparador={(a, b) => adicionarLimite(a, b, 'DIVISA')}
             onCriarRetangulo={adicionarPoligono}
-            // Ajustar separadores (07/12/2026): a ponta e a linha andam pelos mesmos handlers da planta.
-            onMoverPontaDoSeparador={moverPontaLimite}
-            onMoverSeparadores={(ids, delta) => moverSelecao([], ids, [], [], delta)}
+            // Ajustar separadores (07/12/2026): os MESMOS comandos da planta; a tela confere se o gesto junta cômodos e roda.
+            comandosDaPontaDoSeparador={loteDaPontaDoLimite}
+            comandosDeDeslocarSeparadores={(ids, delta) => [comandoDeTranslacao([], ids, [], [], delta)]}
             espessuraMm={espessura}
             nomeOriginal={nomeOriginalDoAmbiente}
             onAlternarNomeOriginal={() => setNomeOriginalDoAmbiente((v) => !v)}

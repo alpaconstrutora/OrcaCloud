@@ -103,6 +103,11 @@ export type BlueprintTool =
    */
   | 'plato'
   /**
+   * CONTORNO DE AMBIENTE (07/12/2026, tela Ambientes › Criar › Polígono de separadores): o gesto do platô — cliques
+   * que FECHAM no 1º canto (ou no duplo clique) —, entregue em `onContornoDesenhado`. Quem grava decide o quê.
+   */
+  | 'contorno'
+  /**
    * DRENAGEM traçada (fase 6 da topografia): polilinha no sentido do
    * escoamento, mesmo gesto do perfil; vira linha de drenagem na premissa.
    */

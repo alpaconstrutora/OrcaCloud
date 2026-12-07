@@ -1470,6 +1470,10 @@ interface Props {
   onPlatoDesenhado?: (anel: Point[]) => void;
   /** O contorno fechado não serve (se cruza): o motivo, para a tela dizer. */
   onPlatoRecusado?: (motivo: string) => void;
+  /** 07/12/2026: a ferramenta Contorno fechou um polígono (≥ 3 cantos distintos, sem se cruzar). Não cria entidade de kernel. */
+  onContornoDesenhado?: (anel: Point[]) => void;
+  /** O contorno fechado não serve (se cruza): o motivo, para a tela dizer. */
+  onContornoRecusado?: (motivo: string) => void;
   /**
    * Uma cor por ambiente em vez do azul único.
    *
@@ -1903,6 +1907,8 @@ export default function BlueprintCanvas({
   onPerfilTracado,
   onPlatoDesenhado,
   onPlatoRecusado,
+  onContornoDesenhado,
+  onContornoRecusado,
   drenagem = null,
   onDrenagemTracada,
   eixosDeVia = null,
@@ -2086,6 +2092,16 @@ export default function BlueprintCanvas({
    * e o mesmo lote de paredes mitradas no fim.
    */
   const [ancoraDaForma, setAncoraDaForma] = useState<Point | null>(null);
+  /**
+   * Trocar de ferramenta ou de pavimento DESISTE do gesto em curso, como o Escape (revisão de 07/12/2026). Sem isto a
+   * cadeia ficava presa: o Polígono da tela Ambientes herdava as pontas do Dividir, e o Dividir gravava um separador a
+   * partir do último canto do Polígono — ou de um pavimento que nem está mais na tela.
+   */
+  useEffect(() => {
+    setCadeia([]);
+    setTrechos([]);
+    setAncoraDaForma(null);
+  }, [tool, levelId]);
   /** Primeiro ponto da aferição, em milímetro do modelo. */
   const [calibP1, setCalibP1] = useState<Point | null>(null);
   /** Vértices da forma medida em curso. */
@@ -9405,10 +9421,10 @@ export default function BlueprintCanvas({
     // PERFIL em curso: a polilinha inteira tracejada em roxo até o cursor, com a
     // cota do trecho. É desenhada inteira (e não só o lado em curso, como o
     // terreno) porque nada dela existe ainda no modelo — só nasce ao terminar.
-    if ((tool === 'perfil' || tool === 'drenagem' || tool === 'eixo-via' || tool === 'plato') && inicio && cursor) {
-      const corDoGesto = tool === 'perfil' ? COR_PERFIL : tool === 'eixo-via' ? COR_EIXO_DE_VIA : tool === 'plato' ? COR_PLATO : COR_DRENAGEM;
+    if ((tool === 'perfil' || tool === 'drenagem' || tool === 'eixo-via' || tool === 'plato' || tool === 'contorno') && inicio && cursor) {
+      const corDoGesto = tool === 'perfil' ? COR_PERFIL : tool === 'eixo-via' ? COR_EIXO_DE_VIA : tool === 'plato' ? COR_PLATO : tool === 'contorno' ? COR_PREVIA : COR_DRENAGEM;
       // O platô mostra também o lado de volta ao 1º canto: ele FECHA, e a pessoa vê o contorno nascer.
-      const emTela = [...cadeia, cursor, ...(tool === 'plato' && cadeia.length >= 2 ? [cadeia[0]] : [])].map(paraTela);
+      const emTela = [...cadeia, cursor, ...((tool === 'plato' || tool === 'contorno') && cadeia.length >= 2 ? [cadeia[0]] : [])].map(paraTela);
       ctx.strokeStyle = corDoGesto;
       ctx.lineWidth = 1.5;
       ctx.setLineDash([8, 4]);
@@ -10477,8 +10493,10 @@ export default function BlueprintCanvas({
     const distintos = pontos.filter((p, i) => pontos.findIndex((q) => q.x === p.x && q.y === p.y) === i);
     if (distintos.length >= 3) {
       // Um contorno que se cruza dá volumes sem sentido — e no 3D nenhum arraste o salvaria (revisão do branch).
-      if (anelValido(distintos)) onPlatoDesenhado?.(distintos);
-      else onPlatoRecusado?.('O contorno não pode se cruzar — desenhe de novo, sem cruzar os lados.');
+      // Platô e Contorno são o MESMO gesto; só muda quem recebe.
+      const [desenhado, recusado] = tool === 'contorno' ? [onContornoDesenhado, onContornoRecusado] : [onPlatoDesenhado, onPlatoRecusado];
+      if (anelValido(distintos)) desenhado?.(distintos);
+      else recusado?.('O contorno não pode se cruzar — desenhe de novo, sem cruzar os lados.');
     }
     setCadeia([]);
     setTrechos([]);
@@ -11007,7 +11025,7 @@ export default function BlueprintCanvas({
       return;
     }
 
-    if (tool === 'perfil' || tool === 'drenagem' || tool === 'eixo-via' || tool === 'plato') {
+    if (tool === 'perfil' || tool === 'drenagem' || tool === 'eixo-via' || tool === 'plato' || tool === 'contorno') {
       // Encaixa na grade e nas pontas como o resto; a trava ortogonal vale
       // porque perfil reto é o caso comum (uma seção da rua ao fundo).
       let alvo = capturar(paraMundo(px, py));
@@ -11818,7 +11836,7 @@ export default function BlueprintCanvas({
     // Como o perfil, mas FECHA: clicar no 1º canto (com ≥ 3) entrega o contorno;
     // clicar de novo no último canto não acrescenta nada (o duplo clique cai aqui
     // antes de terminar no `aoDuploClique`).
-    if (tool === 'plato') {
+    if (tool === 'plato' || tool === 'contorno') {
       const bruto = capturar(mundo);
       if (!inicio) {
         setCadeia([bruto]);
@@ -12023,7 +12041,7 @@ export default function BlueprintCanvas({
       setTrechos([]);
       return;
     }
-    if (tool === 'plato') {
+    if (tool === 'plato' || tool === 'contorno') {
       fecharPlato(cadeia);
       return;
     }
@@ -12522,6 +12540,12 @@ export default function BlueprintCanvas({
           ? inicio
             ? 'Clique para o próximo vértice do eixo · clique no último vértice (ou duplo clique) termina · Esc cancela'
             : 'Clique onde a via COMEÇA (estaca 0) — o estaqueamento segue o sentido do traçado'
+          : tool === 'contorno'
+          ? inicio
+            ? cadeia.length >= 3
+              ? 'Clique no 1º canto (ou duplo clique) para FECHAR o ambiente · Esc cancela'
+              : 'Clique o próximo canto do ambiente · Esc cancela'
+            : 'Clique o 1º canto do ambiente novo'
           : tool === 'plato'
           ? inicio
             ? cadeia.length >= 3

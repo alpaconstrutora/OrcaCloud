@@ -20,7 +20,7 @@ import { Building2, Combine, DoorOpen, PanelLeftClose, PanelLeftOpen, Pencil, Sc
 import type { BlueprintModel, Command, Point } from '../../utils/blueprintKernel';
 import { planoComNomesJuntados, planoDeExclusao, planoDeUniao } from '../../utils/blueprintUnirAmbientes';
 import { dentroDoAmbiente } from '../../utils/blueprintUnidades';
-import { interiorPoint, pointInPolygon } from '../../utils/blueprintKernel';
+import { interiorPoint, pointInPolygon, roundToMm } from '../../utils/blueprintKernel';
 import type { CatalogoDeUsos, OpcaoDeUso } from '../../utils/blueprintUsosDaOrganizacao';
 import type { UsosDoAmbiente } from '../../hooks/useUsosDoAmbiente';
 import { useConfirm } from '../ui/confirm';
@@ -95,9 +95,12 @@ export interface PropsDaTelaAmbientes {
   empreendimento?: EmpreendimentoDaTela | null;
   /** "Dividir ambiente" (07/12/2026): o separador traçado na planta — o `adicionarLimite` do editor (DIVISA). */
   onAddSeparador?: (a: Point, b: Point) => void;
-  /** "Criar ambiente" (07/12/2026): o retângulo traçado na planta — o `adicionarPoligono` do editor (as 4 paredes). */
+  /**
+   * "Criar ambiente › Retângulo de paredes" (07/12/2026): o retângulo traçado na planta — o `adicionarPoligono` do
+   * editor (as 4 paredes). As formas de SEPARADOR não passam por aqui: são `AddBoundary` DIVISA no `onRunBatch`.
+   */
   onCriarRetangulo?: (eixos: { a: Point; b: Point }[]) => void;
-  /** A espessura de parede do editor — a que o `onCriarRetangulo` aplica; a prévia do retângulo usa a mesma. */
+  /** A espessura de parede do editor — a que o `onCriarRetangulo` aplica; a prévia do retângulo de paredes usa a mesma. */
   espessuraMm?: number;
   /**
    * "Ajustar separadores" (07/12/2026): o lote de arrastar a ponta de um separador — o do `moverPontaLimite` do editor
@@ -135,6 +138,17 @@ const DICA_DA_PLANTA = 'Clique num cômodo para marcar ou desmarcar · roda dá 
 const MOTIVO_COPIA_NAS_FERRAMENTAS = 'Este pavimento é cópia do tipo: edite os ambientes no pavimento tipo — os andares copiados vêm de lá';
 const DICA_DO_DIVIDIR = 'Clique as duas pontas da linha que divide o cômodo · Esc sai';
 const DICA_DO_CRIAR = 'Clique dois cantos opostos do cômodo novo · Esc sai';
+/**
+ * As formas do "Criar ambiente" (07/12/2026: *"pode manter o que você criou e acrescente"*). PAREDES é o retângulo de
+ * paredes do editor (a primeira versão); as outras duas delimitam o cômodo só com SEPARADOR — linha sem material, que
+ * não entra no quantitativo: closet, área de serviço, um canto de um espaço aberto.
+ */
+type FormaDoCriar = 'PAREDES' | 'SEPARADORES' | 'POLIGONO';
+const FORMAS_DO_CRIAR: { id: FormaDoCriar; rotulo: string; dica: string }[] = [
+  { id: 'PAREDES', rotulo: 'Retângulo de paredes', dica: 'Dois cantos opostos · as 4 paredes com a espessura do editor' },
+  { id: 'SEPARADORES', rotulo: 'Retângulo de separadores', dica: 'Dois cantos opostos · 4 separadores, sem parede' },
+  { id: 'POLIGONO', rotulo: 'Polígono de separadores', dica: 'Clique canto a canto; fecha no 1º canto ou no duplo clique · um separador por lado, sem parede' },
+];
 const DICA_DO_AJUSTAR = 'Clique num separador · arraste a ponta para mover, ou a linha para deslocá-la · Delete apaga · Esc sai';
 const DICA_DO_RESUMO = 'Cada cor é um grupo do resumo ao lado; cinza é a área comum · roda dá zoom';
 /** Revisão de 07/12/2026: as unidades dos andares copiados vêm do tipo — dividir a cópia não vale. */
@@ -505,6 +519,9 @@ export default function TelaAmbientes({
   const [separadores, setSeparadores] = useState<string[]>([]);
   /** O retângulo recém-traçado: o ambiente novo é o que contém este ponto no PRÓXIMO desenho. */
   const [criando, setCriando] = useState<{ em: Point; modeloAntes: BlueprintModel } | null>(null);
+  const [formaEscolhida, setFormaDoCriar] = usePersistedState<FormaDoCriar>('blueprint:tela-ambientes:formaDoCriar', 'PAREDES');
+  /** Sem o retângulo de paredes do editor, a forma lembrada PAREDES cai no retângulo de separadores. */
+  const formaDoCriar: FormaDoCriar = formaEscolhida === 'PAREDES' && !onCriarRetangulo ? 'SEPARADORES' : formaEscolhida;
   // O Esc é de quem está por cima (07/12/2026): com gaveta, lote, diálogo ou janela abertos, ou digitando num campo
   // (renomear), ele fecha só aquilo — e a ferramenta continua. Sem nada por cima, sai da ferramenta.
   // Na CAPTURA e lendo por ref (revisão): o estado é o de ANTES do Esc. Na bolha, o navegador já tinha renderizado o
@@ -555,7 +572,8 @@ export default function TelaAmbientes({
   const motivoDaEdicao = divisao ? MOTIVO_DIVIDINDO : copiaDoTipo ? MOTIVO_COPIA_NAS_FERRAMENTAS : null;
   const motivoDoTraco = (pronto: boolean) => motivoDaEdicao ?? (!levelId ? 'Escolha o pavimento' : !pronto ? 'Indisponível nesta tela' : null);
   const motivoDoDividir = motivoDoTraco(!!onAddSeparador);
-  const motivoDoCriar = motivoDoTraco(!!onCriarRetangulo);
+  // As formas de separador só precisam do `onRunBatch`; a de paredes, sem o editor, fica desligada no seletor.
+  const motivoDoCriar = motivoDoTraco(true);
   const separadoresDoPavimento = useMemo(
     () => new Set(model.boundaries.filter((b) => b.levelId === levelId && b.kind === 'DIVISA').map((b) => b.id)),
     [model.boundaries, levelId],
@@ -700,18 +718,29 @@ export default function TelaAmbientes({
   };
 
   const criar = (eixos: { a: Point; b: Point }[]) => {
-    if (!onCriarRetangulo || eixos.length < 3) return;
-    // O retângulo que cobre o NOME de um cômodo levaria a etiqueta (nome, uso e unidade) para o cômodo novo.
+    if (!levelId || eixos.length < 3) return;
+    if (formaDoCriar === 'PAREDES' && !onCriarRetangulo) return;
+    // A forma que cobre o NOME de um cômodo levaria a etiqueta (nome, uso e unidade) para o cômodo novo.
     const contorno = eixos.map((e) => e.a);
     const coberta = model.labels.find((l) => l.levelId === levelId && pointInPolygon(contorno, l.at));
     if (coberta) {
-      setErroLocal(`O retângulo cobre o nome de "${coberta.name}" — trace o cômodo novo fora dele, ou mova o nome antes na planta.`);
+      const qual = formaDoCriar === 'POLIGONO' ? 'O polígono' : 'O retângulo';
+      setErroLocal(`${qual} cobre o nome de "${coberta.name}" — trace o cômodo novo fora dele, ou mova o nome antes na planta.`);
       return;
     }
-    const em = { x: eixos.reduce((t, e) => t + e.a.x, 0) / eixos.length, y: eixos.reduce((t, e) => t + e.a.y, 0) / eixos.length };
+    // Ponto de DENTRO, não o centroide: no polígono côncavo (um L) o centroide cai fora do cômodo novo.
+    const em = interiorPoint(contorno);
     setCriando({ em, modeloAntes: model });
-    onCriarRetangulo(eixos);
+    if (formaDoCriar === 'PAREDES') {
+      onCriarRetangulo?.(eixos);
+      return;
+    }
+    // Um separador por lado, num lote só: um Ctrl+Z desfaz o cômodo inteiro. O kernel exige milímetro inteiro.
+    const noMm = (p: Point): Point => ({ x: roundToMm(p.x), y: roundToMm(p.y) });
+    const lote: Command[] = eixos.map((e) => ({ type: 'AddBoundary', levelId, a: noMm(e.a), b: noMm(e.b), kind: 'DIVISA' }));
+    if (!aplicar(() => onRunBatch(lote))) setCriando(null);
   };
+  const criarPeloContorno = (anel: Point[]) => criar(anel.map((a, i) => ({ a, b: anel[(i + 1) % anel.length] })));
   const motivoDaDivisao = ferramenta
     ? 'Saia da ferramenta (Esc) antes de dividir pelas portas'
     : !levelId || linhas.length === 0
@@ -1047,11 +1076,35 @@ export default function TelaAmbientes({
             <Combine className="h-4 w-4" aria-hidden="true" /> Unir ambientes
           </button>
         </span>
-        <span title={motivoDoCriar ?? 'Trace na planta o retângulo do cômodo novo · Esc sai'}>
+        <span title={motivoDoCriar ?? 'Trace na planta o cômodo novo — de paredes ou só de separadores · Esc sai'}>
           <button type="button" aria-pressed={ferramenta === 'CRIAR'} disabled={motivoDoCriar != null} onClick={() => usarFerramenta('CRIAR')} className="inline-flex h-8 items-center gap-1 rounded-[6px] border border-gray-300 bg-white px-2.5 text-sm font-medium text-gray-700 enabled:hover:bg-gray-50 disabled:cursor-not-allowed disabled:opacity-50 aria-pressed:border-primary aria-pressed:bg-primary/10 aria-pressed:text-primary">
             <SquarePlus className="h-4 w-4" aria-hidden="true" /> Criar ambiente
           </button>
         </span>
+        {ferramenta === 'CRIAR' && (
+          <div role="radiogroup" aria-label="Forma do ambiente novo" className="inline-flex h-8 items-center gap-0.5 rounded-[6px] border border-gray-300 bg-white p-0.5">
+            {FORMAS_DO_CRIAR.map((f) => {
+              const motivo = f.id === 'PAREDES' && !onCriarRetangulo ? 'Indisponível nesta tela' : null;
+              return (
+                <span key={f.id} title={motivo ?? f.dica}>
+                  <button
+                    type="button"
+                    role="radio"
+                    aria-checked={formaDoCriar === f.id}
+                    disabled={motivo != null}
+                    onClick={() => {
+                      setFormaDoCriar(f.id);
+                      setCriando(null);
+                    }}
+                    className="h-7 rounded-[4px] px-2 text-sm font-medium text-gray-700 enabled:hover:bg-gray-50 disabled:cursor-not-allowed disabled:opacity-50 aria-checked:bg-primary/10 aria-checked:text-primary"
+                  >
+                    {f.rotulo}
+                  </button>
+                </span>
+              );
+            })}
+          </div>
+        )}
         <span title={motivoDoExcluir ?? 'Tira nome, uso e unidade dos marcados'}>
           <button type="button" disabled={motivoDoExcluir != null} onClick={excluirAmbientes} className="inline-flex h-8 items-center gap-1 rounded-[6px] border border-gray-300 bg-white px-2.5 text-sm font-medium text-gray-700 enabled:hover:bg-gray-50 disabled:cursor-not-allowed disabled:opacity-50 aria-pressed:border-primary aria-pressed:bg-primary/10 aria-pressed:text-primary">
             <Trash2 className="h-4 w-4" aria-hidden="true" /> Excluir ambiente
@@ -1112,10 +1165,12 @@ export default function TelaAmbientes({
           <BlueprintCanvas
             {...camadas}
             model={model}
-            tool={ferramenta === 'DIVIDIR' ? 'separador' : ferramenta === 'CRIAR' ? 'retangulo' : ferramenta === 'AJUSTAR' ? 'selecionar' : 'ambiente'}
+            tool={ferramenta === 'DIVIDIR' ? 'separador' : ferramenta === 'CRIAR' ? (formaDoCriar === 'POLIGONO' ? 'contorno' : 'retangulo') : ferramenta === 'AJUSTAR' ? 'selecionar' : 'ambiente'}
             levelId={levelId}
             onAddLimite={(a, b) => separar(a, b)}
             onAddPoligono={criar}
+            onContornoDesenhado={criarPeloContorno}
+            onContornoRecusado={setErroLocal}
             // Ajustar: a planta seleciona qualquer coisa; aqui só entra separador deste pavimento.
             selectedIds={ferramenta === 'AJUSTAR' ? separadores : SEM_SELECAO}
             onSelecionar={ferramenta === 'AJUSTAR' ? (ids) => setSeparadores(ids.filter((id) => separadoresDoPavimento.has(id))) : nada}
@@ -1125,14 +1180,16 @@ export default function TelaAmbientes({
             onAddOpening={nada}
             onDelete={ferramenta === 'AJUSTAR' ? () => void apagarSeparadores() : nada}
             larguraAberturaMm={900}
-            espessuraMm={espessuraMm}
+            // Separador não tem espessura: a prévia é a linha fina.
+            espessuraMm={ferramenta === 'CRIAR' && formaDoCriar !== 'PAREDES' ? 0 : espessuraMm}
             passoGradeMm={null}
             onClicarAmbiente={divisao?.etapa === 'RESUMO' ? nada : alternar}
             coresDosAmbientes={cores}
             mostrarRotulosAmbiente
             rotulosDeAmbiente={rotulosNaPlanta}
             navegacao={navegacao}
-            dica={ferramenta === 'DIVIDIR' ? DICA_DO_DIVIDIR : ferramenta === 'CRIAR' ? DICA_DO_CRIAR : ferramenta === 'AJUSTAR' ? DICA_DO_AJUSTAR : divisao?.etapa === 'RESUMO' ? DICA_DO_RESUMO : DICA_DA_PLANTA}
+            // O contorno escreve a própria dica: ela muda a cada canto clicado.
+            dica={ferramenta === 'DIVIDIR' ? DICA_DO_DIVIDIR : ferramenta === 'CRIAR' ? (formaDoCriar === 'POLIGONO' ? undefined : DICA_DO_CRIAR) : ferramenta === 'AJUSTAR' ? DICA_DO_AJUSTAR : divisao?.etapa === 'RESUMO' ? DICA_DO_RESUMO : DICA_DA_PLANTA}
           />
         </div>
 

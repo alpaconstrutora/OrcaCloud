@@ -10,7 +10,7 @@ import userEvent from '@testing-library/user-event';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { ConfirmProvider } from '../../components/ui/confirm';
 import TelaAmbientes, { type PropsDaTelaAmbientes } from '../../components/blueprint/TelaAmbientes';
-import { applyBatch, applyCommand, emptyModel, point, type BlueprintModel, type Command } from '../../utils/blueprintKernel';
+import { applyBatch, applyCommand, emptyModel, point, pointInPolygon, type BlueprintModel, type Command } from '../../utils/blueprintKernel';
 import { COR_MARCADO, COR_SOB_O_MOUSE, type LinhaDoAmbiente } from '../../utils/blueprintAmbientesEmLote';
 import { catalogoDeUsos, PALETA_DE_USOS, type UsoDaOrganizacao } from '../../utils/blueprintUsosDaOrganizacao';
 import type { UsosDoAmbiente } from '../../hooks/useUsosDoAmbiente';
@@ -46,6 +46,9 @@ type PropsDoCanvas = {
   onClicarAmbiente?: (id: string) => void;
   onAddLimite?: (a: { x: number; y: number }, b: { x: number; y: number }, kind: string) => void;
   onAddPoligono?: (eixos: { a: { x: number; y: number }; b: { x: number; y: number } }[]) => void;
+  onContornoDesenhado?: (anel: { x: number; y: number }[]) => void;
+  onContornoRecusado?: (motivo: string) => void;
+  espessuraMm?: number;
   rotulosDeAmbiente?: { spaceId: string; linhas: string[] }[];
   dica?: string;
   onSelecionar?: (ids: string[]) => void;
@@ -1336,6 +1339,127 @@ describe('TelaAmbientes · ferramentas de ambiente', () => {
     act(() => canvas.props!.onAddLimite!({ x: 6000, y: 0 }, { x: 6000, y: 3000 }, 'DIVISA'));
     expect(canvas.props!.tool).toBe('ambiente');
     expect(canvas.props!.coresDosAmbientes!.get(coz)).not.toBe(COR_MARCADO);
+  });
+
+  // 07/12/2026: *"pode manter o que você criou e acrescente"* — além do retângulo de PAREDES, o ambiente novo
+  // delimitado só por SEPARADORES (linha sem material), em retângulo ou em polígono livre. Um lote = um Ctrl+Z.
+  describe('Criar por separadores', () => {
+    // Este bloco mora num describe que não limpa o localStorage: a forma lembrada vazaria de um teste para o outro.
+    beforeEach(() => localStorage.clear());
+    /** `onRunBatch` de verdade: aplica no modelo da cena (o kernel recusa = lança, como o editor). */
+    function montarComKernel(over: Partial<PropsDaTelaAmbientes> = {}) {
+      let r!: ReturnType<typeof montar>;
+      const onRunBatch = vi.fn((cs: Command[]) => {
+        r.props.model = applyBatch(r.props.model, cs).model;
+        return [];
+      });
+      r = montar({ onRunBatch, onCriarRetangulo: vi.fn(), ...over });
+      return { r, onRunBatch };
+    }
+    const RETANGULO = [
+      { a: { x: 500, y: 500 }, b: { x: 1500, y: 500 } },
+      { a: { x: 1500, y: 500 }, b: { x: 1500, y: 1200 } },
+      { a: { x: 1500, y: 1200 }, b: { x: 500, y: 1200 } },
+      { a: { x: 500, y: 1200 }, b: { x: 500, y: 500 } },
+    ];
+    async function aposCriar(r: ReturnType<typeof montar>, em: { x: number; y: number }) {
+      const novo = r.props.model.spaces.find((s) => pointInPolygon(s.ring, em) && !(s.holes ?? []).some((h) => pointInPolygon(h, em)))!;
+      // Os ids dos cômodos são POSICIONAIS (o novo pode herdar o de um vizinho): a lista feita à mão tira o repetido,
+      // como a do editor, que sai do modelo a cada mudança.
+      r.props.linhas = [...r.props.linhas.filter((l) => l.id !== novo.id), { id: novo.id, nome: '', rotulo: 'Ambiente 4', etiquetaId: null, unidadeId: null, uso: null, tipoDeAmbiente: null, areaM2: 0.7, perimetroM: 3.4 }];
+      await act(async () => r.rerender());
+      return novo;
+    }
+
+    it('a forma padrão continua o retângulo de PAREDES; as outras duas aparecem com a ferramenta ligada', async () => {
+      const user = userEvent.setup();
+      montar({ onCriarRetangulo: vi.fn() });
+      expect(screen.queryByRole('radiogroup', { name: 'Forma do ambiente novo' })).toBeNull();
+      await user.click(screen.getByRole('button', { name: 'Criar ambiente' }));
+      const formas = screen.getByRole('radiogroup', { name: 'Forma do ambiente novo' });
+      expect(within(formas).getByRole('radio', { name: 'Retângulo de paredes' })).toHaveAttribute('aria-checked', 'true');
+      expect(within(formas).getByRole('radio', { name: 'Retângulo de separadores' })).toHaveAttribute('aria-checked', 'false');
+      expect(within(formas).getByRole('radio', { name: 'Polígono de separadores' })).toHaveAttribute('aria-checked', 'false');
+      expect(canvas.props!.tool).toBe('retangulo');
+    });
+
+    it('Retângulo de separadores: 4 separadores num lote só, sem parede; prévia fina; o cômodo novo fica marcado com o nome aberto', async () => {
+      const user = userEvent.setup();
+      const { r, onRunBatch } = montarComKernel();
+      await user.click(screen.getByRole('button', { name: 'Criar ambiente' }));
+      await user.click(screen.getByRole('radio', { name: 'Retângulo de separadores' }));
+      expect(canvas.props!.tool).toBe('retangulo');
+      expect(canvas.props!.espessuraMm).toBe(0);
+      const paredesAntes = r.props.model.walls.length;
+      act(() => canvas.props!.onAddPoligono!(RETANGULO));
+      expect(r.props.onCriarRetangulo).not.toHaveBeenCalled();
+      expect(onRunBatch).toHaveBeenCalledTimes(1);
+      const lote = onRunBatch.mock.calls[0][0] as Command[];
+      expect(lote).toHaveLength(4);
+      expect(lote.every((c) => c.type === 'AddBoundary' && c.kind === 'DIVISA' && c.levelId === r.props.levelId)).toBe(true);
+      expect(r.props.model.walls).toHaveLength(paredesAntes);
+      const novo = await aposCriar(r, { x: 1000, y: 850 });
+      expect(canvas.props!.coresDosAmbientes!.get(novo.id)).toBe(COR_MARCADO);
+      expect(screen.getByRole('textbox', { name: 'Nome do ambiente Ambiente 4' })).toHaveFocus();
+    });
+
+    it('Polígono de separadores: o contorno fechado vira um separador por lado (fechando no 1º canto) num lote só', async () => {
+      const user = userEvent.setup();
+      const { r, onRunBatch } = montarComKernel();
+      await user.click(screen.getByRole('button', { name: 'Criar ambiente' }));
+      await user.click(screen.getByRole('radio', { name: 'Polígono de separadores' }));
+      expect(canvas.props!.tool).toBe('contorno');
+      // A dica do contorno muda a cada clique: quem a escreve é a planta.
+      expect(canvas.props!.dica).toBeUndefined();
+      const anel = [{ x: 500, y: 500 }, { x: 1800, y: 500 }, { x: 1800, y: 1000 }, { x: 1200, y: 1400 }, { x: 500, y: 1400 }];
+      act(() => canvas.props!.onContornoDesenhado!(anel));
+      expect(onRunBatch).toHaveBeenCalledTimes(1);
+      const lote = onRunBatch.mock.calls[0][0] as Extract<Command, { type: 'AddBoundary' }>[];
+      expect(lote.map((c) => [c.a, c.b])).toEqual(anel.map((p, i) => [p, anel[(i + 1) % anel.length]]));
+      const novo = await aposCriar(r, { x: 1000, y: 900 });
+      expect(canvas.props!.coresDosAmbientes!.get(novo.id)).toBe(COR_MARCADO);
+      expect(screen.getByRole('textbox', { name: 'Nome do ambiente Ambiente 4' })).toHaveFocus();
+    });
+
+    it('Polígono que cobre o nome de um cômodo não é criado (a regra do retângulo vale para as duas formas)', async () => {
+      const user = userEvent.setup();
+      const { onRunBatch } = montarComKernel();
+      await user.click(screen.getByRole('button', { name: 'Criar ambiente' }));
+      await user.click(screen.getByRole('radio', { name: 'Polígono de separadores' }));
+      act(() => canvas.props!.onContornoDesenhado!([{ x: 1000, y: 500 }, { x: 3000, y: 500 }, { x: 3000, y: 2500 }, { x: 1000, y: 2500 }]));
+      expect(onRunBatch).not.toHaveBeenCalled();
+      expect(screen.getByText(/cobre o nome de "Sala"/)).toBeInTheDocument();
+    });
+
+    it('contorno recusado pela planta (lados se cruzando): a tela diz por quê', async () => {
+      const user = userEvent.setup();
+      montarComKernel();
+      await user.click(screen.getByRole('button', { name: 'Criar ambiente' }));
+      await user.click(screen.getByRole('radio', { name: 'Polígono de separadores' }));
+      act(() => canvas.props!.onContornoRecusado!('O contorno não pode se cruzar — desenhe de novo, sem cruzar os lados.'));
+      expect(screen.getByText(/não pode se cruzar/)).toBeInTheDocument();
+    });
+
+    it('a forma escolhida fica lembrada na próxima vez', async () => {
+      const user = userEvent.setup();
+      montar({ onCriarRetangulo: vi.fn() });
+      await user.click(screen.getByRole('button', { name: 'Criar ambiente' }));
+      await user.click(screen.getByRole('radio', { name: 'Polígono de separadores' }));
+      cleanup();
+      montar({ onCriarRetangulo: vi.fn() });
+      await user.click(screen.getByRole('button', { name: 'Criar ambiente' }));
+      expect(screen.getByRole('radio', { name: 'Polígono de separadores' })).toHaveAttribute('aria-checked', 'true');
+    });
+
+    it('sem o retângulo de paredes do editor, essa forma fica desligada dizendo por quê; as de separador seguem', async () => {
+      const user = userEvent.setup();
+      montar({ onCriarRetangulo: undefined });
+      await user.click(screen.getByRole('button', { name: 'Criar ambiente' }));
+      const paredes = screen.getByRole('radio', { name: 'Retângulo de paredes' });
+      expect(paredes).toBeDisabled();
+      expect(paredes.closest('[title]')).toHaveAttribute('title', expect.stringMatching(/Indisponível/));
+      expect(screen.getByRole('radio', { name: 'Retângulo de separadores' })).toHaveAttribute('aria-checked', 'true');
+    });
   });
 
   it('Criar: o retângulo que cobre o nome de um cômodo não é criado (o cômodo novo roubaria o nome, o uso e a unidade)', async () => {

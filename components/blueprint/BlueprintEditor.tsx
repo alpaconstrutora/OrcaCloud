@@ -14377,7 +14377,8 @@ export default function BlueprintEditor({ study, branchId, onBack, onTrocarRamo,
           <TelaAmbientes
             usos={usosDoAmbiente}
             empreendimento={empreendimentoDosAmbientes}
-            // Ferramentas da tela (07/12/2026): os mesmos handlers da planta — separador e retângulo de paredes.
+            // Ferramentas da tela (07/12/2026): os mesmos handlers da planta — separador e retângulo de paredes. Os cômodos só de
+            // separador (retângulo e polígono) a tela monta sozinha e roda no `onRunBatch`.
             onAddSeparador={(a, b) => adicionarLimite(a, b, 'DIVISA')}
             onCriarRetangulo={adicionarPoligono}
             // Ajustar separadores (07/12/2026): os MESMOS comandos da planta; a tela confere se o gesto junta cômodos e roda.

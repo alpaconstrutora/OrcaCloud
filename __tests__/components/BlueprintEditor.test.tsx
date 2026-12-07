@@ -1370,6 +1370,8 @@ describe('BlueprintEditor · quantitativos', () => {
     await user.click(screen.getByRole('radio', { name: 'Editar Térreo 1' }));
     const faixa = await screen.findByTestId('faixa-pavimento-vinculado');
     expect(faixa).toHaveTextContent(/Térreo 1.*cópia viva do pavimento tipo.*Térreo/);
+    // 07/12/2026: o separador também vem do tipo (antes não propagava e se editava na cópia).
+    expect(faixa).toHaveTextContent(/separadores/);
     expect(screen.getByText(/Térreo 1/, { selector: 'p' }).parentElement).toHaveTextContent(/2 parede\(s\)/);
     await user.click(within(faixa).getByRole('button', { name: /^desvincular$/i }));
     expect(screen.queryByTestId('faixa-pavimento-vinculado')).toBeNull();

@@ -856,17 +856,17 @@ const CASES: Record<string, { walls: Wall[]; spaces: number; hash: string }> = {
   grid3: {
     walls: grid(3),
     spaces: 9,
-    hash: '2a4963e6de6f1f3295155e5188d59fa520b060095b51d0f86f0f259c87064618',
+    hash: '910b8064b4b021407cad6b428983ea434e2f80f91095766fcc59f136b655b7e8',
   },
   grid7: {
     walls: grid(7),
     spaces: 49,
-    hash: 'c169808c115838653b00934d8eae9b29616b59dc63f02238ac887cb8db622e21',
+    hash: '57fcafe4dcaee57a855da49814cbadd33fee4ff61be96ded2118179a348ae598',
   },
   grid12: {
     walls: grid(12),
     spaces: 144,
-    hash: 'f788aade7e63365ce8f724f28ae7ac6e05365f5de09e60f397788b0ab275d849',
+    hash: '416dbf585be88707836e84b5ce42c92abc7ebf7a3909e54a75ad9d00893076a4',
   },
 
   // Três anéis encaixados sem se tocarem: exercita contenção entre componentes
@@ -874,7 +874,7 @@ const CASES: Record<string, { walls: Wall[]; spaces: number; hash: string }> = {
   ilhaAninhada: {
     walls: [...grid(1, 24000), ...grid(1, 12000, 6000, 6000), ...grid(1, 4000, 10000, 10000)],
     spaces: 3,
-    hash: '954c8f4df7065f55b4c286de9b50290a17ad06a2f10a0201f638c98df455c380',
+    hash: 'f13cdad63d6dc15db6116630935d74f4008d5201554acfc8a561ffc5ff40ff48',
   },
 
   // 14 retas oblíquas em posição geral. O deslocamento quadrático na ponta superior
@@ -884,7 +884,7 @@ const CASES: Record<string, { walls: Wall[]; spaces: number; hash: string }> = {
   obliquos: {
     walls: Array.from({ length: 14 }, (_, i) => line(i * 700, 0, 9000 - i * i * 40, 9000)),
     spaces: 78,
-    hash: '51b343649dc8ad1de6c03edb20b21599696efc6ebd199086a434dfd52e34bca9',
+    hash: '8818b122907e53b681c9410a7f08da20b09afa83daf00048dee47ecccdcc5b0a',
   },
 
   // Verticais a 0 / 4000 / 4003 / 8000 / 8004 mm: pares dentro e fora da tolerância
@@ -895,7 +895,7 @@ const CASES: Record<string, { walls: Wall[]; spaces: number; hash: string }> = {
       ...[0, 3000, 6000].map((y) => line(0, y, 8004, y)),
     ],
     spaces: 4,
-    hash: '925bf1daf2a229baac6612b45acbff55c4faefccfd0cc7fb1aeddd143dc40e7e',
+    hash: '7c1cbe4f418e0f4265c0deb9660d16554aac20ba0e4ebbfe06e4d20def722fc6',
   },
 };
 
@@ -1022,6 +1022,10 @@ const CASES: Record<string, { walls: Wall[]; spaces: number; hash: string }> = {
  *   "Home office" por cima de Escritório), omitido quando ausente — nenhum dos seis casos tem etiqueta. Mesma prova,
  *   ANTES de tocar num hash: com a string em 0.111.0, os goldens e os marcos da casa e do prédio (11 arquivos, 250
  *   testes) passaram; depois do bump as seis falhas foram todas de hash.
+ *
+ *   0.112.0 → 0.113.0 (07/12/2026): o separador (`DIVISA`) do pavimento tipo passa a se copiar para as cópias, e na
+ *   cópia é recusado — nenhum dos seis casos tem pavimento tipo. Mesma prova: com a string em 0.112.0, goldens, marcos
+ *   e testes de kernel (632) passaram; depois do bump as seis falhas foram todas de hash.
  */
 describe('kernel geométrico · golden files', () => {
   it.each(Object.entries(CASES))('%s mantém o payload canônico', (_name, expected) => {

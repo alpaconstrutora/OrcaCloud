@@ -360,7 +360,7 @@ import { comandosDeAceite as aceitarVagas, comandosDeLimpeza as limparVagas, HIP
 import { nucleosDoNivel } from '../../utils/blueprintNucleoVertical';
 import PainelEsquadria from './PainelEsquadria';
 import PainelFolhas from './PainelFolhas';
-import { camposDoModeloDeCorrer, comandosComLadoDaFolha, comandosDoModeloDeCorrer, ladoDaFolhaNoModelo } from '../../utils/blueprintFolhas';
+import { LARGURA_DA_CORRER_DE_FOLHAS, camposDoModeloDeCorrer, comandosComLadoDaFolha, comandosDasFolhasDeCorrer, comandosDoModeloDeCorrer, ladoDaFolhaNoModelo } from '../../utils/blueprintFolhas';
 import { chaveDoVao, rotuloDaSugestaoDeVao, vaosEntrePontas, type PontaSolta, type Vao } from '../../utils/blueprintVaosEntrePontas';
 import { comandosParaAplicarTipoNoModelo } from '../../utils/blueprintAplicarTipoDeEsquadria';
 import PainelCameraSelecionada from './PainelCameraSelecionada';
@@ -1540,8 +1540,7 @@ const TAREFAS_COM_RESPIRO: ReadonlySet<string> = new Set([
 ]);
 
 
-/** Com que largura nasce a porta de correr de 3 e 4 folhas (05/12/2026) — 80 cm por folha. */
-const LARGURA_DA_CORRER_DE_FOLHAS: Record<number, number> = { 3: 2400, 4: 3200 };
+
 export default function BlueprintEditor({ study, branchId, onBack, onTrocarRamo, onAbrirMapaRegulatorio, telaInicial, origemDaTela = null }: Props) {
   // MULTIUSUÁRIO (E10.1): o editor pergunta aos ganchos ANTES de aplicar (trava de
   // outra pessoa, somente leitura) e difunde DEPOIS. Os ganchos leem refs porque o
@@ -12772,6 +12771,20 @@ export default function BlueprintEditor({ study, branchId, onBack, onTrocarRamo,
         onModeloCorrer={(modelo) => {
           // Um lote: tipo, bolso e folhas mudam juntos — um Ctrl+Z volta o modelo inteiro.
           if (aberturaSel) editor.runBatch(comLadoDaFolha(aberturaSel.id, comandosDoModeloDeCorrer(aberturaSel, modelo)));
+        }}
+        onFolhasCorrer={(n) => {
+          // 07/12/2026: 2, 3 ou 4 folhas pela gaveta — a regra da barra (80 cm por folha, sem encolher). A parede
+          // que não comporta a largura nova recusa o lote: as folhas mudam mesmo assim, na largura atual, e a faixa diz.
+          if (!aberturaSel) return;
+          const id = aberturaSel.id;
+          const comLargura = comandosDasFolhasDeCorrer(aberturaSel, n, { comLargura: true });
+          const semLargura = comandosDasFolhasDeCorrer(aberturaSel, n, { comLargura: false });
+          const alarga = comLargura.length > semLargura.length;
+          if (alarga && editor.tentarLote(comLadoDaFolha(id, comLargura)).ok) return;
+          const r = editor.tentarLote(comLadoDaFolha(id, semLargura));
+          if (!r.ok) setAvisoColar(`Não deu para passar a ${n} folhas: ${r.erro}`);
+          else if (alarga)
+            setAvisoColar(`As ${n} folhas ficaram na largura atual (${textoEmCm(aberturaSel.widthMm)} cm): ${textoEmCm(LARGURA_DA_CORRER_DE_FOLHAS[n])} cm não cabem nesta parede.`);
         }}
         tomadasSlot={
           paredeSel && levelId ? (

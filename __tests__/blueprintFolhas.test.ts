@@ -17,6 +17,7 @@ import {
   computeQuantities,
   descricaoDaConfiguracao,
   emptyModel,
+  folhasIguais,
   modelFromCanonicalPayload,
   parseCanonicalPayload,
   point,
@@ -32,6 +33,9 @@ import {
   removerFolha,
   simboloDasFolhas,
   trechosDasFolhas,
+  comandosDasFolhasDeCorrer,
+  folhasDaPortaDeCorrer,
+  trilhosDaPortaDeCorrer,
 } from '../utils/blueprintFolhas';
 import { ehEspacoDeEspelhar } from '../utils/blueprintAtalhos';
 import { comandosParaIgualar } from '../utils/blueprintIgualar';
@@ -325,5 +329,52 @@ describe('esquadria configurável — a travessa da bandeira no 3D (pendência 3
     expect(travessas[0].espessuraMm).toBeGreaterThan(caixilho.espessuraMm);
     expect(travessas[0].alturaMm).toBeGreaterThan(40);
     expect(pecas3dDasFolhas(planta([{ configuracao: { folhas: TRES_FOLHAS.folhas } }]).openings[0], m.walls[0]).some((p) => p.material === 'TRAVESSA')).toBe(false);
+  });
+});
+
+/**
+ * QUANTAS FOLHAS PELA GAVETA (07/12/2026). Pedido: *"quando clico em uma porta, na gaveta propriedades não consigo
+ * alterar uma porta de duas folhas para 3 / 4 folhas"* — só a barra (ao criar) escolhia 2, 3 ou 4; a gaveta tinha o
+ * "+ Folha" lá no fim. O seletor fica junto do Modelo e segue a regra da criação: todas de correr, 80 cm por folha
+ * como mínimo, sem encolher.
+ */
+describe('porta de correr — quantas folhas pela gaveta', () => {
+  const correr = (n: number) => folhasIguais(n, 'CORRER');
+  const base = { id: 'o1', kind: 'sliding' as const, embutida: false, widthMm: 1600, configuracao: { folhas: correr(2) } };
+
+  it('folhasDaPortaDeCorrer: só de correr diz quantas; com fixa ou sem folhas, null', () => {
+    expect(folhasDaPortaDeCorrer(base)).toBe(2);
+    expect(folhasDaPortaDeCorrer({ ...base, configuracao: TRES_FOLHAS })).toBeNull();
+    expect(folhasDaPortaDeCorrer({ ...base, configuracao: undefined })).toBeNull();
+  });
+
+  it('3 folhas: três de correr por igual, e a largura sobe para 2,40 m', () => {
+    expect(comandosDasFolhasDeCorrer(base, 3, { comLargura: true })).toEqual([
+      { type: 'SetOpeningConfiguracao', openingId: 'o1', configuracao: { folhas: correr(3) } },
+      { type: 'SetOpeningSize', openingId: 'o1', widthMm: 2400 },
+    ]);
+  });
+
+  it('nunca encolhe: larga o bastante fica; sem comLargura não mexe na largura; voltar a 2 não estreita', () => {
+    expect(comandosDasFolhasDeCorrer({ ...base, widthMm: 3000 }, 3, { comLargura: true })).toHaveLength(1);
+    expect(comandosDasFolhasDeCorrer(base, 4, { comLargura: false })).toHaveLength(1);
+    expect(comandosDasFolhasDeCorrer({ ...base, widthMm: 3200, configuracao: { folhas: correr(4) } }, 2, { comLargura: true })).toHaveLength(1);
+  });
+
+  it('a bandeira fica', () => {
+    const comBandeira = { ...base, configuracao: { folhas: correr(2), bandeira: { mecanismo: 'FIXA' as const, alturaMm: 400 } } };
+    const [cfg] = comandosDasFolhasDeCorrer(comBandeira, 3, { comLargura: false });
+    expect(cfg).toMatchObject({ configuracao: { bandeira: { mecanismo: 'FIXA', alturaMm: 400 } } });
+  });
+
+  it('no kernel: a porta de 2 folhas vira de 4, com 4 trilhos e 3,20 m', () => {
+    let m = applyCommand(emptyModel(), { type: 'AddLevel', name: 'T', elevationMm: 0, defaultHeightMm: 2800 }).model;
+    m = applyCommand(m, { type: 'AddWall', levelId: m.levels[0].id, a: point(0, 0), b: point(8000, 0), thicknessMm: 150, heightMm: 2800 }).model;
+    m = applyCommand(m, { type: 'AddOpening', wallId: m.walls[0].id, kind: 'sliding', offsetMm: 1000, widthMm: 1600, heightMm: 2100, sillMm: 0 }).model;
+    const id = m.openings[0].id;
+    m = applyCommand(m, { type: 'SetOpeningConfiguracao', openingId: id, configuracao: { folhas: correr(2) } }).model;
+    m = applyBatch(m, comandosDasFolhasDeCorrer(m.openings[0], 4, { comLargura: true })).model;
+    expect(m.openings[0].widthMm).toBe(3200);
+    expect(trilhosDaPortaDeCorrer(m.openings[0])?.n).toBe(4);
   });
 });

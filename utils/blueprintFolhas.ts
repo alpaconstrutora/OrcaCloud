@@ -274,6 +274,36 @@ export function camposDoModeloDeCorrer(modelo: ModeloDeCorrer, folhas = 2): { em
  * De correr: as folhas que ela já tem, ou 2 de correr; de deslizar: sem folhas, por fora; embutida: no
  * bolso (o `SetOpeningKind` com `embutida` já tira as folhas). A abertura pode vir de outro tipo.
  */
+/** Com que largura MÍNIMA fica a de correr de 3 e 4 folhas (05/12/2026) — 80 cm por folha. Nunca encolhe. */
+export const LARGURA_DA_CORRER_DE_FOLHAS: Readonly<Record<number, number>> = { 3: 2400, 4: 3200 };
+
+/** Quantas folhas tem a de correr quando TODAS são de correr; `null` com folha fixa ou sem folhas (personalizada). */
+export function folhasDaPortaDeCorrer(o: { configuracao?: ConfiguracaoDaEsquadria }): number | null {
+  const folhas = o.configuracao?.folhas;
+  if (!folhas || folhas.length === 0 || folhas.some((f) => f.mecanismo !== 'CORRER')) return null;
+  return folhas.length;
+}
+
+/**
+ * QUANTAS FOLHAS pela gaveta (07/12/2026 — *"na gaveta propriedades não consigo alterar uma porta de duas folhas
+ * para 3 / 4 folhas"*). A mesma regra da criação pela barra: `n` folhas de correr por igual (cada uma no seu trilho
+ * a partir de 3), a bandeira fica, e — com `comLargura` — a largura sobe para 80 cm por folha se estiver menor.
+ * Um lote, um Ctrl+Z. Quem chama tenta com a largura e, se a parede não comportar, sem ela.
+ */
+export function comandosDasFolhasDeCorrer(
+  o: Pick<Opening, 'id' | 'widthMm'> & { configuracao?: ConfiguracaoDaEsquadria },
+  n: number,
+  { comLargura }: { comLargura: boolean },
+): Command[] {
+  const bandeira = o.configuracao?.bandeira;
+  const comandos: Command[] = [
+    { type: 'SetOpeningConfiguracao', openingId: o.id, configuracao: { folhas: folhasIguais(n, 'CORRER'), ...(bandeira ? { bandeira: { ...bandeira } } : {}) } },
+  ];
+  const minima = LARGURA_DA_CORRER_DE_FOLHAS[n];
+  if (comLargura && minima && o.widthMm < minima) comandos.push({ type: 'SetOpeningSize', openingId: o.id, widthMm: minima });
+  return comandos;
+}
+
 export function comandosDoModeloDeCorrer(
   o: Pick<Opening, 'id' | 'kind' | 'embutida'> & { configuracao?: ConfiguracaoDaEsquadria },
   modelo: ModeloDeCorrer,

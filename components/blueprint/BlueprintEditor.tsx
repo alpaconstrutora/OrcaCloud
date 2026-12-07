@@ -434,6 +434,7 @@ import PainelVersoes from './PainelVersoes';
 import SecaoPlantaEletrica from '../preferencias/SecaoPlantaEletrica';
 import SecaoExibicaoDaPlanta from '../preferencias/SecaoExibicaoDaPlanta';
 import SecaoLancamentoDaPlanta from '../preferencias/SecaoLancamentoDaPlanta';
+import SecaoDesenhoDaPlanta from '../preferencias/SecaoDesenhoDaPlanta';
 import { consequenciasDaEscolha } from '../../utils/preferencias/catalogoExibir';
 import { CATALOGO_DE_LANCAMENTO, type CaixasDePassagem } from '../../utils/preferencias/catalogoLancamento';
 import ControlesDeFundo, { ResumoDaAfericao } from './ControlesDeFundo';
@@ -2095,7 +2096,7 @@ export default function BlueprintEditor({ study, branchId, onBack, onTrocarRamo,
    * exibir" (Elétrica), `'exibicao'` = "Planta, vistas e 3D", `'lancamento'` = "Lançamento" (Elétrica: caixas de
    * passagem × pela luz do teto, 24/10/2026); `null` = fechada. Uma gaveta só, nunca duas.
    */
-  const [secaoDasPreferencias, setSecaoDasPreferencias] = useState<'eletrica' | 'exibicao' | 'lancamento' | null>(null);
+  const [secaoDasPreferencias, setSecaoDasPreferencias] = useState<'eletrica' | 'exibicao' | 'lancamento' | 'desenho' | null>(null);
   /**
    * TELAS PRÓPRIAS (15/09/2026, pedido: *"quadro de cargas e unifilar em drawer
    * ficou muito ruim visualização. vamos criar uma tela nova para cada um"*).
@@ -8822,7 +8823,7 @@ export default function BlueprintEditor({ study, branchId, onBack, onTrocarRamo,
   async function loteDeExcluirAberturas(openingIds: string[]): Promise<Command[] | null> {
     // O modelo de AGORA, não o da closure (a lista de Componentes pode guardar um clique de renders atrás).
     const modelo = modeloRef.current;
-    const plano = planoDeExcluirVaos(modelo, openingIds);
+    const plano = planoDeExcluirVaos(modelo, openingIds, { manterPontas: pontasAoJuntar === true });
     const vaos = vaosLivres(modelo, openingIds);
     const nivelDe = (o: { wallId: string }) => modelo.walls.find((w) => w.id === o.wallId)?.levelId;
     const naCopia = vaos.some((o) => modelo.levels.find((l) => l.id === nivelDe(o))?.tipoDeId !== undefined);
@@ -8837,7 +8838,9 @@ export default function BlueprintEditor({ study, branchId, onBack, onTrocarRamo,
     const juntar = plano.JUNTAR;
     const doJuntar =
       'motivo' in juntar || juntar.juntados.length === 0
-        ? 'O trecho de parede sai junto e os ambientes dos dois lados viram um só.'
+        ? pontasAoJuntar === true
+          ? 'O trecho de parede do vão sai e os ambientes dos dois lados viram um só; as pontas de parede ficam.'
+          : 'A parede entre os dois ambientes sai inteira e eles viram um só.'
         : juntar.juntados.map((j) => `${j.nomes.join(' + ')} viram um ambiente só; fica o nome ${j.mantido}.`).join(' ');
     const r = await escolher<SaidaDoVao>({
       title: rotulos.length === 1 ? `Excluir o vão ${rotulos[0]}` : `Excluir ${rotulos.length} vãos (${rotulos.join(', ')})`,
@@ -9311,6 +9314,8 @@ export default function BlueprintEditor({ study, branchId, onBack, onTrocarRamo,
   // só do navegador (chave `blueprint:eletrodutosCaixas`, ligada por padrão); o valor antigo NÃO é migrado. A aba
   // Preferências › Lançamento e a caixa de seleção do painel dos eletrodutos mostram e gravam esta MESMA escolha.
   const [caixasDePassagem, setCaixasDePassagem] = usePreferenciaDaPlanta<CaixasDePassagem>('caixasDePassagem', CATALOGO_DE_LANCAMENTO);
+  // Juntar ambientes pelo vão (07/12/2026): ligada, as pontas de parede ficam (`planoDeExcluirVaos`). Padrão desligada.
+  const [pontasAoJuntar] = usePreferenciaDaPlanta<boolean>('pontasAoJuntar', CATALOGO_DE_LANCAMENTO);
   const caixasAutomaticas = caixasDePassagem === 'CAIXAS';
   // 24/10/2026: o encaminhamento (quadro → luz do ambiente → tomadas, como na obra; ou a árvore única de antes) — preferência de trabalho, persistida.
   const [encaminhamentoDoEletroduto, setEncaminhamentoDoEletroduto] = usePersistedState<EncaminhamentoDoEletroduto>(
@@ -16656,6 +16661,15 @@ export default function BlueprintEditor({ study, branchId, onBack, onTrocarRamo,
                 ajuda="O que a planta mostra na planta baixa, nas vistas e no 3D, e os estilos. É a mesma escolha do menu Vista › Exibir e vale para você em qualquer computador"
               />
             </GrupoDoRibbon>
+            <GrupoDoRibbon rotulo="Desenho">
+              <BotaoDoRibbon
+                icone={Combine}
+                rotulo="Edição"
+                ativo={secaoDasPreferencias === 'desenho'}
+                onClick={() => setSecaoDasPreferencias((s) => (s === 'desenho' ? null : 'desenho'))}
+                ajuda="Como a planta muda o desenho quando você edita: ao juntar ambientes pelo vão, tirar a parede inteira entre eles (padrão) ou manter as pontas de parede. Vale para você em qualquer computador"
+              />
+            </GrupoDoRibbon>
             <GrupoDoRibbon rotulo="Elétrica">
               <BotaoDoRibbon
                 icone={SlidersHorizontal}
@@ -22845,6 +22859,8 @@ export default function BlueprintEditor({ study, branchId, onBack, onTrocarRamo,
               <SecaoExibicaoDaPlanta />
             ) : secaoDasPreferencias === 'lancamento' ? (
               <SecaoLancamentoDaPlanta />
+            ) : secaoDasPreferencias === 'desenho' ? (
+              <SecaoDesenhoDaPlanta />
             ) : (
               <SecaoPlantaEletrica organizationId={study.organization_id ?? null} studyId={study.id} />
             )}

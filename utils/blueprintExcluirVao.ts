@@ -6,16 +6,17 @@
  * - **PAREDE** — apagar só a abertura (`DeleteOpening`): a parede fica inteira.
  * - **SEPARADOR** — tirar o trecho de parede do vão (`DeleteWallStretch`, o mesmo comando do Unir) e traçar um
  *   separador `DIVISA` no eixo dele: os cômodos seguem dois, sem material entre eles.
- * - **JUNTAR** — tirar só o trecho: os cômodos dos dois lados viram um, com a regra de nomes do Unir
- *   (`planoComNomesJuntados`: fica a etiqueta do maior).
+ * - **JUNTAR** — tirar a parede do lado comum dos dois cômodos (`trechoSemPontas`): eles viram um, com a regra de
+ *   nomes do Unir (`planoComNomesJuntados`: fica a etiqueta do maior). Com a preferência `pontasAoJuntar` ligada, só o
+ *   trecho do vão, e as pontas ficam (eram os "colunetes" do pedido de 07/12/2026).
  *
  * Só o vão livre pergunta; porta, janela e correr saem sempre fechando com parede — e ANTES do trecho, porque o
  * `DeleteWallStretch` troca o id da parede. UM `DeleteWallStretch` por parede, com todos os trechos dela, pelo mesmo
  * motivo. Cada saída que não se aplica volta como `{ motivo }` (o botão desligado diz por quê).
  */
-import { aplicarLote, type BlueprintModel, type Command, type ObjectId, type Opening, type Point } from './blueprintKernel';
+import { aplicarLote, type BlueprintModel, type Command, type ObjectId, type Opening, type Point, type Space, type Wall } from './blueprintKernel';
 import { dentroDoAmbiente } from './blueprintUnidades';
-import { planoComNomesJuntados, type PlanoComNomesJuntados } from './blueprintUnirAmbientes';
+import { ladoComumNaParede, planoComNomesJuntados, type PlanoComNomesJuntados } from './blueprintUnirAmbientes';
 
 /** Os vãos livres entre as aberturas dadas, na ordem do modelo. */
 export function vaosLivres(model: BlueprintModel, openingIds: readonly ObjectId[]): Opening[] {
@@ -43,7 +44,66 @@ function motivoDoErro(e: unknown): string {
   return e instanceof Error ? e.message : String(e);
 }
 
-export function planoDeExcluirVaos(model: BlueprintModel, openingIds: readonly ObjectId[]): PlanoDeExcluirVaos {
+/** Os ambientes dos dois lados do meio do vão (a meia espessura + 5 cm do eixo); `undefined` = fachada desse lado. */
+function ambientesDosLados(model: BlueprintModel, w: Wall, o: Opening): [Space | undefined, Space | undefined] {
+  const meio = noEixo(w.a, w.b, o.offsetMm + o.widthMm / 2);
+  const len = Math.hypot(w.b.x - w.a.x, w.b.y - w.a.y) || 1;
+  const passo = w.thicknessMm / 2 + 50;
+  const n = { x: (-(w.b.y - w.a.y) / len) * passo, y: ((w.b.x - w.a.x) / len) * passo };
+  const ambiente = (p: Point) => model.spaces.find((s) => s.levelId === w.levelId && dentroDoAmbiente(s, p));
+  return [ambiente({ x: meio.x + n.x, y: meio.y + n.y }), ambiente({ x: meio.x - n.x, y: meio.y - n.y })];
+}
+
+/**
+ * Juntar SEM as pontas (07/12/2026 — *"ao escolher juntar ambientes o app está criando colunete. Coloque como opção em
+ * preferências e por padrão desabilitado"*): o trecho do vão se estende pelo lado comum dos dois ambientes (o mesmo que
+ * o Unir tiraria), senão os pedaços de parede entre o vão e os cantos ficam soltos dentro do ambiente unido. Para
+ * numa abertura que FICA na parede (a porta segura o pedaço dela) e no fim do lado comum (dali em diante a parede
+ * separa outro vizinho).
+ */
+function trechoSemPontas(model: BlueprintModel, w: Wall, o: Opening, saem: ReadonlySet<ObjectId>): { deMm: number; ateMm: number } {
+  const vao = { deMm: o.offsetMm, ateMm: o.offsetMm + o.widthMm };
+  const [x, y] = ambientesDosLados(model, w, o);
+  if (!x || !y || x.id === y.id) return vao;
+  const lado = ladoComumNaParede(w, x, y).find(([de, ate]) => de <= vao.deMm + 1 && ate >= vao.ateMm - 1);
+  if (!lado) return vao;
+  let [de, ate] = lado;
+  for (const f of model.openings) {
+    if (f.wallId !== w.id || saem.has(f.id)) continue;
+    if (f.offsetMm + f.widthMm <= vao.deMm + 0.5) de = Math.max(de, f.offsetMm + f.widthMm);
+    else if (f.offsetMm >= vao.ateMm - 0.5) ate = Math.min(ate, f.offsetMm);
+  }
+  return { deMm: Math.min(vao.deMm, mm(de)), ateMm: Math.max(vao.ateMm, mm(ate)) };
+}
+
+/** Um `DeleteWallStretch` por parede (o comando troca o id dela), com os trechos em ordem e os que se tocam juntos. */
+function trechosPorParede(lista: { wallId: ObjectId; deMm: number; ateMm: number }[]): Command[] {
+  const porParede = new Map<ObjectId, { deMm: number; ateMm: number }[]>();
+  for (const { wallId, deMm, ateMm } of lista) porParede.set(wallId, [...(porParede.get(wallId) ?? []), { deMm, ateMm }]);
+  return [...porParede].map(([wallId, t]) => {
+    const juntos: { deMm: number; ateMm: number }[] = [];
+    for (const p of [...t].sort((a, b) => a.deMm - b.deMm)) {
+      const ultimo = juntos[juntos.length - 1];
+      if (ultimo && p.deMm <= ultimo.ateMm) ultimo.ateMm = Math.max(ultimo.ateMm, p.ateMm);
+      else juntos.push({ ...p });
+    }
+    return { type: 'DeleteWallStretch', wallId, trechos: juntos };
+  });
+}
+
+export interface OpcoesDeExcluirVaos {
+  /**
+   * Preferência "Juntar ambientes: manter as pontas de parede" (`planta.lancamento.pontasAoJuntar`, padrão desligada):
+   * ligada, o Juntar tira só o trecho do vão, como até 07/12/2026.
+   */
+  manterPontas?: boolean;
+}
+
+export function planoDeExcluirVaos(
+  model: BlueprintModel,
+  openingIds: readonly ObjectId[],
+  { manterPontas = false }: OpcoesDeExcluirVaos = {},
+): PlanoDeExcluirVaos {
   const ids = new Set(openingIds);
   const aberturas = model.openings.filter((o) => ids.has(o.id));
   const vaos = aberturas.filter((o) => o.kind === 'passage');
@@ -52,12 +112,19 @@ export function planoDeExcluirVaos(model: BlueprintModel, openingIds: readonly O
 
   const parede = { comandos: aberturas.map((o): Command => ({ type: 'DeleteOpening', openingId: o.id })) };
 
-  const porParede = new Map<ObjectId, { deMm: number; ateMm: number }[]>();
-  for (const o of vaos) porParede.set(o.wallId, [...(porParede.get(o.wallId) ?? []), { deMm: o.offsetMm, ateMm: o.offsetMm + o.widthMm }]);
-  const trechos: Command[] = [...porParede].map(([wallId, t]) => ({ type: 'DeleteWallStretch', wallId, trechos: [...t].sort((p, q) => p.deMm - q.deMm) }));
-  const gesto = [...fecharOutras, ...trechos];
-
   const paredeDe = (o: Opening) => model.walls.find((w) => w.id === o.wallId);
+  const doVao = vaos.map((o) => ({ wallId: o.wallId, deMm: o.offsetMm, ateMm: o.offsetMm + o.widthMm }));
+  const gesto = [...fecharOutras, ...trechosPorParede(doVao)];
+  const gestoDoJuntar = manterPontas
+    ? gesto
+    : [
+        ...fecharOutras,
+        ...trechosPorParede(vaos.flatMap((o) => {
+          const w = paredeDe(o);
+          return w ? [{ wallId: o.wallId, ...trechoSemPontas(model, w, o, ids) }] : [];
+        })),
+      ];
+
   const curva = vaos.some((o) => paredeDe(o)?.arco);
 
   // SEPARADOR — no eixo do trecho; parede curva não tem um eixo reto onde traçar.
@@ -78,7 +145,7 @@ export function planoDeExcluirVaos(model: BlueprintModel, openingIds: readonly O
     }
   }
 
-  return { PAREDE: parede, SEPARADOR: separador, JUNTAR: planoDeJuntar(model, vaos, gesto, paredeDe) };
+  return { PAREDE: parede, SEPARADOR: separador, JUNTAR: planoDeJuntar(model, vaos, gestoDoJuntar, paredeDe) };
 }
 
 /** Juntar: os dois lados de cada vão têm de ser ambiente, e nenhum cômodo com nome pode deixar de fechar. */
@@ -91,12 +158,8 @@ function planoDeJuntar(
   for (const o of vaos) {
     const w = paredeDe(o);
     if (!w) continue;
-    const meio = noEixo(w.a, w.b, o.offsetMm + o.widthMm / 2);
-    const len = Math.hypot(w.b.x - w.a.x, w.b.y - w.a.y) || 1;
-    const passo = w.thicknessMm / 2 + 50;
-    const n = { x: (-(w.b.y - w.a.y) / len) * passo, y: ((w.b.x - w.a.x) / len) * passo };
-    const temAmbiente = (p: Point) => model.spaces.some((s) => s.levelId === w.levelId && dentroDoAmbiente(s, p));
-    if (!temAmbiente({ x: meio.x + n.x, y: meio.y + n.y }) || !temAmbiente({ x: meio.x - n.x, y: meio.y - n.y })) {
+    const [x, y] = ambientesDosLados(model, w, o);
+    if (!x || !y) {
       return { motivo: 'Vão de fachada: não há ambiente do outro lado — o cômodo se abriria para fora' };
     }
   }

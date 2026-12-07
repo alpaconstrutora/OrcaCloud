@@ -80,6 +80,29 @@ function juntar(intervalos: [number, number][]): [number, number][] {
   return saida;
 }
 
+/** Os trechos em que os contornos de dois ambientes correm juntos (o lado comum deles). */
+function ladosComuns(x: Space, y: Space): Segmento[] {
+  const comuns: Segmento[] = [];
+  for (const lx of lados(x)) {
+    for (const ly of lados(y)) {
+      const t = sobreposicao(lx, ly);
+      if (t) comuns.push({ a: noPonto(lx, t[0]), b: noPonto(lx, t[1]) });
+    }
+  }
+  return comuns;
+}
+
+/**
+ * O lado comum de dois ambientes que cai sobre a parede, em mm ao longo dela (a partir de `parede.a`), já juntado — o
+ * mesmo trecho que o Unir tira dessa parede. Vazio: a parede não separa os dois.
+ */
+export function ladoComumNaParede(parede: { a: Point; b: Point }, x: Space, y: Space): [number, number][] {
+  return juntar(ladosComuns(x, y).flatMap((c) => {
+    const t = sobreposicao(parede, c);
+    return t ? [t] : [];
+  }));
+}
+
 export function planoDeUniao(model: BlueprintModel, spaceIds: readonly string[]): PlanoDeUniao | { motivo: string } {
   const espacos = [...new Set(spaceIds)].map((id) => model.spaces.find((s) => s.id === id)).filter((s): s is Space => !!s);
   if (espacos.length < 2) return { motivo: 'Marque dois ou mais ambientes vizinhos para unir' };
@@ -92,14 +115,10 @@ export function planoDeUniao(model: BlueprintModel, spaceIds: readonly string[])
   const raiz = (i: number): number => (pai[i] === i ? i : (pai[i] = raiz(pai[i])));
   for (let i = 0; i < espacos.length; i++) {
     for (let j = i + 1; j < espacos.length; j++) {
-      for (const li of lados(espacos[i])) {
-        for (const lj of lados(espacos[j])) {
-          const t = sobreposicao(li, lj);
-          if (!t) continue;
-          comuns.push({ a: noPonto(li, t[0]), b: noPonto(li, t[1]) });
-          pai[raiz(i)] = raiz(j);
-        }
-      }
+      const doPar = ladosComuns(espacos[i], espacos[j]);
+      if (doPar.length === 0) continue;
+      comuns.push(...doPar);
+      pai[raiz(i)] = raiz(j);
     }
   }
   if (espacos.some((_, i) => raiz(i) !== raiz(0))) {

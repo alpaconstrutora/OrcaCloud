@@ -9501,7 +9501,9 @@ describe('BlueprintEditor · excluir vão livre pergunta se fecha com parede', (
   }
   const paredesNaLista = () => screen.getAllByRole('button', { name: /^Excluir Parede/ }).length;
 
-  it('Juntar os ambientes: o vão sai com o trecho de parede (a parede do meio vira dois pedaços)', async () => {
+  // 07/12/2026: *"ao escolher juntar ambientes o app está criando colunete. Coloque como opção em preferências e por
+  // padrão desabilitado"* — padrão: a parede do meio sai inteira; a preferência devolve as duas pontas.
+  it('Juntar os ambientes (padrão): a parede do meio sai inteira — nenhuma ponta fica (colunete)', async () => {
     loadBranchModel.mockResolvedValue(await duasSalasComVao());
     await montar();
     const user = userEvent.setup();
@@ -9509,7 +9511,24 @@ describe('BlueprintEditor · excluir vão livre pergunta se fecha com parede', (
     expect(paredesNaLista()).toBe(5);
     await user.click(await screen.findByRole('button', { name: /^Excluir Vão livre 1/ }));
     const dialogo = await screen.findByRole('dialog', { name: 'Excluir o vão VL1' });
-    await user.click(within(dialogo).getByRole('button', { name: /^Juntar os ambientes/ }));
+    const juntar = within(dialogo).getByRole('button', { name: /^Juntar os ambientes/ });
+    expect(juntar).toHaveTextContent('A parede entre os dois ambientes sai inteira');
+    await user.click(juntar);
+    await waitFor(() => expect(screen.queryByRole('button', { name: /^Excluir Vão livre 1/ })).toBeNull());
+    expect(paredesNaLista()).toBe(4);
+  });
+
+  it('Juntar os ambientes com a preferência "manter as pontas" ligada: só o trecho do vão sai (a parede do meio vira dois pedaços)', async () => {
+    localStorage.setItem('blueprint:lancamento:pontasAoJuntar', 'true');
+    loadBranchModel.mockResolvedValue(await duasSalasComVao());
+    await montar();
+    const user = userEvent.setup();
+    await abrirComponentes(user);
+    await user.click(await screen.findByRole('button', { name: /^Excluir Vão livre 1/ }));
+    const dialogo = await screen.findByRole('dialog', { name: 'Excluir o vão VL1' });
+    const juntar = within(dialogo).getByRole('button', { name: /^Juntar os ambientes/ });
+    expect(juntar).toHaveTextContent('as pontas de parede ficam');
+    await user.click(juntar);
     await waitFor(() => expect(screen.queryByRole('button', { name: /^Excluir Vão livre 1/ })).toBeNull());
     expect(paredesNaLista()).toBe(6);
   });

@@ -16,7 +16,7 @@ import {
   type BlueprintModel,
   type Command,
 } from '../utils/blueprintKernel';
-import { contornoDasUnidades, deslocarContorno, medirUnidade, quadroDeUnidades, rotuloDaUnidade } from '../utils/blueprintUnidades';
+import { contornoDasUnidades, deslocarContorno, medirUnidade, quadroDeUnidades, rotuloDaUnidade, tracadoDoContorno } from '../utils/blueprintUnidades';
 import { andarComDoisAptos } from './fixtures/andarComDoisAptos';
 
 /**
@@ -222,6 +222,80 @@ describe('contornoDasUnidades', () => {
     const doU1 = contornoDasUnidades(m, levelId).filter((s) => s.unidades.includes(u1));
     expect(doU1.some((s) => s.a.x === 2000 && s.b.x === 2000)).toBe(false);
     expect(Math.round(doU1.reduce((t, s) => t + comprimento(s), 0))).toBe(2 * (12000 + 3000));
+  });
+});
+
+/**
+ * 07/12/2026 — *"a parede que não divide com outra unidade também está passando pelo meio e não pela face externa"*:
+ * entre duas unidades o tracejado fica no EIXO; contra a fachada e a área comum ele vai para a FACE DE FORA (a parede
+ * entra inteira na unidade — a mesma regra da privativa em `medirUnidade`). Paredes do andar de teste: 150 mm.
+ */
+describe('contorno pela face de fora da fachada e da área comum', () => {
+  function comUnidades(de: Record<string, string[]>) {
+    const { m: m0, levelId, id } = andarComDoisAptos();
+    let m = applyBatch(m0, Object.keys(de).map((numero) => ({ type: 'AddUnidade', numero }) as Command)).model;
+    for (const [numero, nomes] of Object.entries(de)) {
+      const u = m.unidades.find((x) => x.numero === numero)!.id;
+      for (const n of nomes) m = applyCommand(m, { type: 'SetUnidadeDoAmbiente', spaceId: id(n), unidadeId: u }).model;
+    }
+    return { m, levelId, u: (numero: string) => m.unidades.find((x) => x.numero === numero)!.id };
+  }
+  const caixa = (pecas: { a: { x: number; y: number }; b: { x: number; y: number } }[]) => {
+    const xs = pecas.flatMap((p) => [p.a.x, p.b.x]);
+    const ys = pecas.flatMap((p) => [p.a.y, p.b.y]);
+    return { minX: Math.round(Math.min(...xs)), maxX: Math.round(Math.max(...xs)), minY: Math.round(Math.min(...ys)), maxY: Math.round(Math.max(...ys)) };
+  };
+
+  it('fachada e corredor: o apartamento fecha pela face de fora (meia parede além do eixo), cantos emendados', () => {
+    const { m, levelId, u } = comUnidades({ '101': ['Sala A', 'Dorm A'] });
+    const trechos = contornoDasUnidades(m, levelId).filter((t) => t.unidades.includes(u('101')));
+    const tracado = tracadoDoContorno(trechos);
+    expect(caixa(tracado)).toEqual({ minX: -75, maxX: 12075, minY: -75, maxY: 3075 });
+    // Fechado: cada ponta encontra outra ponta (sem degrau nem sobra no canto).
+    const chave = (p: { x: number; y: number }) => `${Math.round(p.x)},${Math.round(p.y)}`;
+    const contagem = new Map<string, number>();
+    for (const t of tracado) for (const p of [t.a, t.b]) contagem.set(chave(p), (contagem.get(chave(p)) ?? 0) + 1);
+    expect([...contagem.values()].every((n) => n % 2 === 0)).toBe(true);
+    const total = tracado.reduce((soma, t) => soma + Math.hypot(t.b.x - t.a.x, t.b.y - t.a.y), 0);
+    expect(Math.round(total)).toBe(2 * (12150 + 3150));
+  });
+
+  it('entre duas unidades fica no eixo, e o eixo vai até a face de fora da fachada e do corredor', () => {
+    const { m, levelId } = comUnidades({ '101': ['Sala A'], '102': ['Dorm A'] });
+    const trechos = contornoDasUnidades(m, levelId);
+    const divisa = trechos.filter((t) => t.a.x === 6000 && t.b.x === 6000);
+    expect(divisa).toHaveLength(1);
+    expect(divisa[0].foraMm ?? 0).toBe(0);
+    const tracado = tracadoDoContorno(trechos).filter((t) => Math.round(t.a.x) === 6000 && Math.round(t.b.x) === 6000);
+    expect(tracado).toHaveLength(1);
+    expect([Math.round(tracado[0].a.y), Math.round(tracado[0].b.y)].sort((p, q) => p - q)).toEqual([-75, 3075]);
+  });
+
+  it('cômodo sem unidade do outro lado conta como área comum (face de fora), como na privativa', () => {
+    const { m, levelId, u } = comUnidades({ '101': ['Sala A'] });
+    const tracado = tracadoDoContorno(contornoDasUnidades(m, levelId).filter((t) => t.unidades.includes(u('101'))));
+    expect(caixa(tracado)).toEqual({ minX: -75, maxX: 6075, minY: -75, maxY: 3075 });
+  });
+
+  it('separador (sem parede) para a área comum fica na linha dele', () => {
+    const { m: m0, levelId, u } = comUnidades({ '101': ['Sala A'] });
+    // Um separador no meio da Sala A: a parte da esquerda fica sem etiqueta (fora da unidade).
+    const m = applyCommand(m0, { type: 'AddBoundary', levelId, a: point(2000, 0), b: point(2000, 3000), kind: 'DIVISA' }).model;
+    const tracado = tracadoDoContorno(contornoDasUnidades(m, levelId).filter((t) => t.unidades.includes(u('101'))));
+    expect(caixa(tracado).minX).toBe(2000);
+  });
+
+  it('dois trechos colineares com faces diferentes (fachada x vizinha): o degrau é desenhado, sem buraco', () => {
+    const t = (ax: number, ay: number, bx: number, by: number, foraMm: number) => ({ a: { x: ax, y: ay }, b: { x: bx, y: by }, unidades: ['u1'], foraMm });
+    const tracado = tracadoDoContorno([t(0, 0, 1000, 0, -75), t(1000, 0, 2000, 0, 0)]);
+    expect(tracado).toHaveLength(3);
+    expect(tracado.some((p) => Math.round(p.a.x) === 1000 && Math.round(p.b.x) === 1000 && Math.abs(p.a.y - p.b.y) === 75)).toBe(true);
+  });
+
+  it('o arraste leva o trecho e guarda a face', () => {
+    const pecas = [{ id: 'w1', a: { x: 0, y: 0 }, b: { x: 3000, y: 0 } }];
+    const r = deslocarContorno([{ a: { x: 0, y: 0 }, b: { x: 3000, y: 0 }, unidades: ['u1'], foraMm: -75 }], pecas, new Map([['w1', { a: { x: 0, y: 500 }, b: { x: 3000, y: 500 } }]]));
+    expect(r[0]).toMatchObject({ a: { x: 0, y: 500 }, b: { x: 3000, y: 500 }, foraMm: -75 });
   });
 });
 

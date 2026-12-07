@@ -123,6 +123,12 @@ export interface TrechoDoContorno {
   b: { x: number; y: number };
   /** As unidades de que este trecho é borda — duas numa parede entre unidades. */
   unidades: ObjectId[];
+  /**
+   * Onde o tracejado corre, em mm a partir do eixo, à ESQUERDA de a→b (negativo = à direita). Fachada e área comum:
+   * meia parede para fora, a face externa (a parede entra inteira na unidade, como na privativa). Entre unidades e no
+   * separador: ausente (no eixo). `tracadoDoContorno` aplica e emenda os cantos.
+   */
+  foraMm?: number;
 }
 
 type Ponto = { x: number; y: number };
@@ -192,6 +198,7 @@ export function deslocarContorno(
 export function contornoDasUnidades(model: BlueprintModel, levelId: ObjectId): TrechoDoContorno[] {
   const porEtiqueta = unidadePorEtiqueta(model);
   const espacos = model.spaces.filter((s) => s.levelId === levelId);
+  const paredesDoNivel = model.walls.filter((w) => w.levelId === levelId);
   const donaDe = (s: Space) => (s.labelUid ? (porEtiqueta.get(s.labelUid)?.id ?? null) : null);
   const EPS_MM = 20;
   const chave = (p: { x: number; y: number }) => `${Math.round(p.x)},${Math.round(p.y)}`;
@@ -211,16 +218,85 @@ export function contornoDasUnidades(model: BlueprintModel, levelId: ObjectId): T
         if (esqDentro && dentroDoAmbiente(s, dir)) continue;
         const fora = esqDentro ? dir : esq;
         const vizinho = espacos.find((x) => x.id !== s.id && dentroDoAmbiente(x, fora));
-        if (vizinho && donaDe(vizinho) === u) continue;
+        const doVizinho = vizinho ? donaDe(vizinho) : null;
+        if (doVizinho === u) continue;
+        // Fachada ou área comum (sem vizinho, ou vizinho sem unidade — `ladoEntraInteiro` de `medirUnidade`): a parede
+        // entra inteira, e o tracejado vai para a face de fora. Entre unidades e no separador, fica no eixo.
+        const parede = doVizinho ? null : paredeDoLado(paredesDoNivel, a, b);
+        const foraMm = parede ? ((esqDentro ? -1 : 1) * parede.thicknessMm) / 2 : 0;
         const k = [chave(a), chave(b)].sort().join('|');
         const ja = trechos.get(k);
         if (ja) {
           if (!ja.unidades.includes(u)) ja.unidades.push(u);
-        } else trechos.set(k, { a: { x: a.x, y: a.y }, b: { x: b.x, y: b.y }, unidades: [u] });
+        } else trechos.set(k, { a: { x: a.x, y: a.y }, b: { x: b.x, y: b.y }, unidades: [u], ...(foraMm ? { foraMm } : {}) });
       }
     }
   }
   return [...trechos.values()];
+}
+
+/**
+ * O TRAÇADO do contorno: cada trecho na sua face (`foraMm`) e os cantos emendados — onde dois trechos se encontram, as
+ * linhas deslocadas vão até o cruzamento (o eixo da parede entre unidades chega à face de fora da fachada). Dois
+ * trechos alinhados com faces diferentes (fachada que vira parede com o vizinho) ganham o degrau entre as faces.
+ * Recebe o contorno já deslocado pelo arraste: a face anda junto com o eixo.
+ */
+export function tracadoDoContorno(trechos: readonly TrechoDoContorno[]): Peca[] {
+  const chave = (p: Ponto) => `${Math.round(p.x)},${Math.round(p.y)}`;
+  const linhas = trechos.map((t) => {
+    const dx = t.b.x - t.a.x;
+    const dy = t.b.y - t.a.y;
+    const L = Math.hypot(dx, dy) || 1;
+    const d = t.foraMm ?? 0;
+    const nx = (-dy / L) * d;
+    const ny = (dx / L) * d;
+    return { ux: dx / L, uy: dy / L, d, a: { x: t.a.x + nx, y: t.a.y + ny }, b: { x: t.b.x + nx, y: t.b.y + ny } };
+  });
+  const saida: Peca[] = linhas.map((l) => ({ a: { ...l.a }, b: { ...l.b } }));
+  const degraus: Peca[] = [];
+  const pontas = new Map<string, { i: number; ponta: 'a' | 'b'; eixo: Ponto }[]>();
+  trechos.forEach((t, i) => {
+    for (const ponta of ['a', 'b'] as const) {
+      const k = chave(t[ponta]);
+      pontas.set(k, [...(pontas.get(k) ?? []), { i, ponta, eixo: t[ponta] }]);
+    }
+  });
+  const paralelas = (i: number, j: number) => Math.abs(linhas[i].ux * linhas[j].uy - linhas[i].uy * linhas[j].ux) < 1e-6;
+  // A distância de `p` à linha (deslocada) do trecho j.
+  const ateALinha = (p: Ponto, j: number) => Math.abs((p.x - linhas[j].a.x) * linhas[j].uy - (p.y - linhas[j].a.y) * linhas[j].ux);
+  for (const fins of pontas.values()) {
+    if (fins.length < 2) continue;
+    for (const f of fins) {
+      const outros = fins.filter((g) => g.i !== f.i);
+      const proprio = linhas[f.i][f.ponta];
+      const alinhados = outros.filter((g) => paralelas(f.i, g.i));
+      // Continua na mesma linha (o mesmo lado partido por um T do outro lado): nada a emendar.
+      if (alinhados.some((g) => ateALinha(proprio, g.i) < 1)) continue;
+      const cruzados = outros.filter((g) => !paralelas(f.i, g.i));
+      let melhor: Ponto | null = null;
+      let melhorDist = Infinity;
+      const L = linhas[f.i];
+      for (const g of cruzados) {
+        const G = linhas[g.i];
+        const den = L.ux * G.uy - L.uy * G.ux;
+        const t = ((G.a.x - L.a.x) * G.uy - (G.a.y - L.a.y) * G.ux) / den;
+        const p = { x: L.a.x + L.ux * t, y: L.a.y + L.uy * t };
+        const dist = Math.hypot(p.x - f.eixo.x, p.y - f.eixo.y);
+        // Ângulo muito fechado manda o cruzamento longe: fica a ponta deslocada mesmo.
+        if (dist < melhorDist && dist <= 4 * Math.max(Math.abs(L.d), Math.abs(G.d), 1)) {
+          melhor = p;
+          melhorDist = dist;
+        }
+      }
+      if (melhor) saida[f.i][f.ponta] = melhor;
+      else
+        for (const g of alinhados) {
+          // O degrau entre as duas faces, uma vez por par.
+          if (g.i > f.i) degraus.push({ a: { ...proprio }, b: { ...linhas[g.i][g.ponta] } });
+        }
+    }
+  }
+  return [...saida, ...degraus];
 }
 
 /** uid da etiqueta → unidade. */

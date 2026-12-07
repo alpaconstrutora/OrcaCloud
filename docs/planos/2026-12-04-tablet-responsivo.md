@@ -12,7 +12,7 @@ no domínio:
 | 3 | coluna fixa nas 104 tabelas escritas à mão | #949 | `122f682` |
 | Sobras | caixa de seleção no dedo, 269 botões e abas à mão, tom da linha na célula presa | #954 | `211ef17` |
 | Rodada 2 | +34 telas medidas (P2–P5): 4 cabeçalhos no §20.0.1, 337 botões `p-1`/`p-1.5` no dedo, coluna fixa em Condomínios/Organizações/Conciliação, barra do Extrato que quebra | #963 | `0b3dc68` |
-| Rodada 3 | o resto da P2 — gavetas/fichas abertas por clique, Imovib por dentro, ficha de Riscos, logins dos portais: rubricas do Imovib sem rolagem, cabeçalho e e-mail do boleto transbordando a 1024, número partido nos cartões de valor (Venda de Ativos, lista do Imovib), links e botões pequenos | (este) | — |
+| Rodada 3 | o resto da P2 — gavetas/fichas abertas por clique, Imovib por dentro, ficha de Riscos, logins dos portais: rubricas do Imovib sem rolagem, cabeçalho e e-mail do boleto transbordando a 1024, número partido nos cartões de valor (Venda de Ativos, lista do Imovib), links e botões pequenos | #971 | — |
 
 Resultado medido (21 telas × 768/1024, toque emulado): sem barra lateral em pé, nenhum valor de
 KPI cortado, nenhum título quebrado, nenhuma ação escondida sem mouse, 0 alvos de toque < 32 px,

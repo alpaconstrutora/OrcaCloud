@@ -125,6 +125,46 @@ export interface TrechoDoContorno {
   unidades: ObjectId[];
 }
 
+type Ponto = { x: number; y: number };
+type Peca = { a: Ponto; b: Ponto };
+
+/**
+ * O contorno COMO APARECE durante o arraste (07/12/2026): o modelo só muda ao soltar, e o tracejado ficava no lugar
+ * antigo enquanto a parede andava. Cada trecho apoiado numa peça (parede ou limite) que o arraste desloca vai junto:
+ * as pontas guardam a fração ao longo da peça — o trecho da parede arrastada anda com ela, o da vizinha estica pela
+ * ponta que mexeu. Trecho sem peça arrastada fica onde está. Sem destino nenhum, devolve o mesmo array.
+ */
+export function deslocarContorno(
+  trechos: readonly TrechoDoContorno[],
+  pecas: readonly (Peca & { id: string })[],
+  destinos: ReadonlyMap<string, Peca>,
+): readonly TrechoDoContorno[] {
+  if (destinos.size === 0) return trechos;
+  const movidas = pecas.filter((p) => destinos.has(p.id));
+  const TOL_MM = 2;
+  // A fração de `q` ao longo da peça, se `q` está sobre ela (no eixo e dentro das pontas).
+  const fracao = (p: Peca, q: Ponto): number | null => {
+    const dx = p.b.x - p.a.x;
+    const dy = p.b.y - p.a.y;
+    const L = Math.hypot(dx, dy);
+    if (L === 0) return null;
+    const t = ((q.x - p.a.x) * dx + (q.y - p.a.y) * dy) / (L * L);
+    const dist = Math.abs((q.x - p.a.x) * dy - (q.y - p.a.y) * dx) / L;
+    return dist <= TOL_MM && t >= -TOL_MM / L && t <= 1 + TOL_MM / L ? t : null;
+  };
+  const em = (p: Peca, t: number): Ponto => ({ x: p.a.x + (p.b.x - p.a.x) * t, y: p.a.y + (p.b.y - p.a.y) * t });
+  return trechos.map((tr) => {
+    for (const p of movidas) {
+      const ta = fracao(p, tr.a);
+      const tb = ta == null ? null : fracao(p, tr.b);
+      if (ta == null || tb == null) continue;
+      const d = destinos.get(p.id)!;
+      return { ...tr, a: em(d, ta), b: em(d, tb) };
+    }
+    return tr;
+  });
+}
+
 /**
  * CONTORNO DAS UNIDADES (07/12/2026 — *"continue o tracejado fechando cada unidade por inteiro para verificação
  * visual"*). Os lados (anel e furos) dos ambientes de cada unidade do pavimento cujo outro lado NÃO é ambiente da

@@ -16,7 +16,7 @@ import {
   type BlueprintModel,
   type Command,
 } from '../utils/blueprintKernel';
-import { contornoDasUnidades, medirUnidade, quadroDeUnidades, rotuloDaUnidade } from '../utils/blueprintUnidades';
+import { contornoDasUnidades, deslocarContorno, medirUnidade, quadroDeUnidades, rotuloDaUnidade } from '../utils/blueprintUnidades';
 import { andarComDoisAptos } from './fixtures/andarComDoisAptos';
 
 /**
@@ -222,5 +222,34 @@ describe('contornoDasUnidades', () => {
     const doU1 = contornoDasUnidades(m, levelId).filter((s) => s.unidades.includes(u1));
     expect(doU1.some((s) => s.a.x === 2000 && s.b.x === 2000)).toBe(false);
     expect(Math.round(doU1.reduce((t, s) => t + comprimento(s), 0))).toBe(2 * (12000 + 3000));
+  });
+});
+
+/**
+ * Pendente de 07/12/2026: durante o arraste a parede se mexia e o tracejado da unidade ficava no lugar antigo (o
+ * contorno sai do modelo, que só muda ao soltar). O trecho apoiado numa peça arrastada vai junto com ela.
+ */
+describe('deslocarContorno · o tracejado acompanha o arraste', () => {
+  const pecas = [
+    { id: 'w1', a: { x: 0, y: 0 }, b: { x: 3000, y: 0 } },
+    { id: 'w2', a: { x: 3000, y: 0 }, b: { x: 3000, y: 3000 } },
+    { id: 'w3', a: { x: 0, y: 3000 }, b: { x: 3000, y: 3000 } },
+  ];
+  const destinos = new Map([
+    ['w1', { a: { x: 0, y: 500 }, b: { x: 3000, y: 500 } }],
+    ['w2', { a: { x: 3000, y: 500 }, b: { x: 3000, y: 3000 } }],
+  ]);
+  const t = (ax: number, ay: number, bx: number, by: number) => ({ a: { x: ax, y: ay }, b: { x: bx, y: by }, unidades: ['u1'] });
+
+  it('o trecho na parede arrastada anda com ela; o da vizinha estica pela ponta que mexeu; o resto fica', () => {
+    const r = deslocarContorno([t(1000, 0, 2000, 0), t(3000, 0, 3000, 3000), t(0, 3000, 3000, 3000)], pecas, destinos);
+    expect(r[0]).toMatchObject({ a: { x: 1000, y: 500 }, b: { x: 2000, y: 500 }, unidades: ['u1'] });
+    expect(r[1]).toMatchObject({ a: { x: 3000, y: 500 }, b: { x: 3000, y: 3000 } });
+    expect(r[2]).toMatchObject({ a: { x: 0, y: 3000 }, b: { x: 3000, y: 3000 } });
+  });
+
+  it('sem arraste devolve o mesmo contorno', () => {
+    const c = [t(1000, 0, 2000, 0)];
+    expect(deslocarContorno(c, pecas, new Map())).toBe(c);
   });
 });

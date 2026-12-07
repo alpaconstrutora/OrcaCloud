@@ -2420,6 +2420,29 @@ async function handleDelete(id: string) {
 > ✅ `variant="danger"` para exclusão, `"warning"` para ações reversíveis mas
 > sensíveis, `"default"` para confirmações neutras.
 
+### 14.1 Pergunta com mais de duas saídas: `useEscolha()`
+
+Quando a resposta não é sim/não (ex.: excluir vão livre → *Fechar com parede · Trocar
+por separador · Juntar os ambientes*), usar `useEscolha()` do mesmo arquivo — nunca um
+modal local. Cada opção é um botão em lista vertical, com rótulo e descrição; o Cancelar
+fica no rodapé com o foco; Cancelar/Esc resolvem `null`.
+
+```tsx
+const escolher = useEscolha();
+const r = await escolher({
+  title: 'Excluir o vão VL4',
+  message: 'O que fica no lugar?',
+  opcoes: [
+    { valor: 'PAREDE', rotulo: 'Fechar com parede', descricao: 'A parede continua por baixo do vão.' },
+    { valor: 'JUNTAR', rotulo: 'Juntar os ambientes', desligadaPor: 'Vão de fachada: não há ambiente do outro lado' },
+  ],
+});
+if (r == null) return;
+```
+
+> ✅ Opção que não se aplica fica **visível e desligada**, com `desligadaPor` (o motivo
+> aparece no título e no texto — botão desligado sempre diz por quê).
+
 ---
 
 ## 15. RESPONSIVIDADE

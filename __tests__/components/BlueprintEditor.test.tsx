@@ -9501,7 +9501,7 @@ describe('BlueprintEditor · excluir vão livre pergunta se fecha com parede', (
   }
   const paredesNaLista = () => screen.getAllByRole('button', { name: /^Excluir Parede/ }).length;
 
-  it('Deixar aberto: o vão sai com o trecho de parede (a parede do meio vira dois pedaços)', async () => {
+  it('Juntar os ambientes: o vão sai com o trecho de parede (a parede do meio vira dois pedaços)', async () => {
     loadBranchModel.mockResolvedValue(await duasSalasComVao());
     await montar();
     const user = userEvent.setup();
@@ -9509,7 +9509,19 @@ describe('BlueprintEditor · excluir vão livre pergunta se fecha com parede', (
     expect(paredesNaLista()).toBe(5);
     await user.click(await screen.findByRole('button', { name: /^Excluir Vão livre 1/ }));
     const dialogo = await screen.findByRole('dialog', { name: 'Excluir o vão VL1' });
-    await user.click(within(dialogo).getByRole('button', { name: 'Deixar aberto' }));
+    await user.click(within(dialogo).getByRole('button', { name: /^Juntar os ambientes/ }));
+    await waitFor(() => expect(screen.queryByRole('button', { name: /^Excluir Vão livre 1/ })).toBeNull());
+    expect(paredesNaLista()).toBe(6);
+  });
+
+  it('Trocar por separador: sai o trecho de parede e o separador entra no lugar', async () => {
+    loadBranchModel.mockResolvedValue(await duasSalasComVao());
+    await montar();
+    const user = userEvent.setup();
+    await abrirComponentes(user);
+    await user.click(await screen.findByRole('button', { name: /^Excluir Vão livre 1/ }));
+    const dialogo = await screen.findByRole('dialog', { name: 'Excluir o vão VL1' });
+    await user.click(within(dialogo).getByRole('button', { name: /^Trocar por separador/ }));
     await waitFor(() => expect(screen.queryByRole('button', { name: /^Excluir Vão livre 1/ })).toBeNull());
     expect(paredesNaLista()).toBe(6);
   });
@@ -9523,7 +9535,7 @@ describe('BlueprintEditor · excluir vão livre pergunta se fecha com parede', (
     await user.click(within(await screen.findByRole('dialog', { name: 'Excluir o vão VL1' })).getByRole('button', { name: 'Cancelar' }));
     expect(screen.getByRole('button', { name: /^Excluir Vão livre 1/ })).toBeInTheDocument();
     await user.click(screen.getByRole('button', { name: /^Excluir Vão livre 1/ }));
-    await user.click(within(await screen.findByRole('dialog', { name: 'Excluir o vão VL1' })).getByRole('button', { name: 'Fechar com parede' }));
+    await user.click(within(await screen.findByRole('dialog', { name: 'Excluir o vão VL1' })).getByRole('button', { name: /^Fechar com parede/ }));
     await waitFor(() => expect(screen.queryByRole('button', { name: /^Excluir Vão livre 1/ })).toBeNull());
     expect(paredesNaLista()).toBe(5);
   });

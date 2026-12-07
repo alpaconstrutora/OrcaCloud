@@ -13,6 +13,8 @@ export interface UsosDoAmbiente {
   erro: string | null;
   /** O Ctrl+Z trouxe de volta ambientes de um uso excluído, mas recriá-lo falhou (07/12/2026). */
   aviso: string | null;
+  /** Fecha o aviso (07/12/2026: não tinha como). */
+  dispensarAviso: () => void;
   /** Lança a mensagem do banco (nome repetido etc.) — quem chama mostra. */
   salvar: (u: UsoParaSalvar) => Promise<UsoDaOrganizacao>;
   excluir: (id: string) => Promise<void>;
@@ -118,5 +120,6 @@ export function useUsosDoAmbiente(organizationId: string | null, idsNoDesenho?: 
   // Sem o catálogo lido (carregando ou erro), o id desconhecido segue a base — não "uso excluído".
   const completo = !carregando && !erro;
   const catalogo = useMemo(() => catalogoDeUsos(linhas, { completo }), [linhas, completo]);
-  return { catalogo, carregando, erro, aviso, salvar, excluir };
+  const dispensarAviso = useCallback(() => setAviso(null), []);
+  return { catalogo, carregando, erro, aviso, dispensarAviso, salvar, excluir };
 }

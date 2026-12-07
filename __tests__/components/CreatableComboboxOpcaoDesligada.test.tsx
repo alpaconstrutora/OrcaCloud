@@ -123,3 +123,16 @@ describe('CreatableCombobox — teclado e lista vazia', () => {
         expect(screen.getByText('Nada cadastrado.')).toBeTruthy();
     });
 });
+
+// Revisão de 07/12/2026 (resumo da divisão pelas portas): com um item já escolhido, abrir o campo e dar Enter
+// escolhia o PRIMEIRO da lista — trocava a escolha sem querer. A opção ativa começa na escolhida.
+describe('CreatableCombobox — Enter com item já escolhido', () => {
+    it('Enter mantém a escolha atual', () => {
+        const onSelect = vi.fn();
+        render(<Campo onSelect={onSelect} getDisabledReason={undefined} value="Bia" selectedId="2" />);
+        const campo = screen.getByRole('combobox');
+        fireEvent.focus(campo);
+        fireEvent.keyDown(campo, { key: 'Enter' });
+        expect(onSelect).toHaveBeenCalledWith({ id: '2', name: 'Bia' });
+    });
+});

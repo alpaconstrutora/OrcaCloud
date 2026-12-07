@@ -121,6 +121,16 @@ describe('useUsosDoAmbiente · desfazer a exclusão', () => {
     await new Promise((r) => setTimeout(r, 20));
     expect(servico.restaurar).toHaveBeenCalledTimes(1);
   });
+
+  // Pedido de 07/12/2026: o aviso não tinha como fechar.
+  it('dispensarAviso fecha o aviso', async () => {
+    servico.restaurar.mockRejectedValue(new Error('nome repetido'));
+    const { result, rerender } = await montar();
+    rerender({ ids: new Set(['u1']) });
+    await waitFor(() => expect(result.current.aviso).not.toBeNull());
+    act(() => result.current.dispensarAviso());
+    expect(result.current.aviso).toBeNull();
+  });
 });
 
 // Revisão de 07/12/2026: o Ctrl+Z dado ENQUANTO o DELETE ainda está na rede.

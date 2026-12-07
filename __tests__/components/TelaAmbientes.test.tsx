@@ -44,6 +44,8 @@ type PropsDoCanvas = {
   coresDosAmbientes?: Map<string, string>;
   navegacao?: { seq: number; acao: string; em?: { x: number; y: number }; caixa?: { minX: number; minY: number; maxX: number; maxY: number } } | null;
   onClicarAmbiente?: (id: string) => void;
+  onAddLimite?: (a: { x: number; y: number }, b: { x: number; y: number }, kind: string) => void;
+  onAddPoligono?: (eixos: { a: { x: number; y: number }; b: { x: number; y: number } }[]) => void;
   rotulosDeAmbiente?: { spaceId: string; linhas: string[] }[];
   dica?: string;
 };
@@ -1119,5 +1121,149 @@ describe('TelaAmbientes · dividir as unidades pelas portas', () => {
     expect(screen.queryByRole('region', { name: 'Dividir pelas portas' })).toBeNull();
     expect(onRunBatch).not.toHaveBeenCalled();
     expect([...canvas.props!.coresDosAmbientes!.values()]).not.toContain(COR_MARCADO);
+  });
+});
+
+/**
+ * FERRAMENTAS DE AMBIENTE (07/12/2026) — pedido: *"implemente ferramentas para edição de ambientes. criação, edição,
+ * exclusão, união, etc"*. Barra acima da planta: Dividir, Unir, Criar e Excluir, agindo nos marcados; os traços vão
+ * para os handlers do editor (uma operação, um lugar).
+ */
+describe('TelaAmbientes · ferramentas de ambiente', () => {
+  const marcar = (...ids: string[]) => act(() => ids.forEach((id) => canvas.props!.onClicarAmbiente!(id)));
+
+  it('Dividir: a planta passa a traçar separador, o traço vai para o editor, e Esc sai', async () => {
+    const user = userEvent.setup();
+    const onAddSeparador = vi.fn();
+    montar({ onAddSeparador });
+    await user.click(screen.getByRole('button', { name: 'Dividir ambiente' }));
+    expect(canvas.props!.tool).toBe('separador');
+    act(() => canvas.props!.onAddLimite!({ x: 2000, y: 0 }, { x: 2000, y: 3000 }, 'DIVISA'));
+    expect(onAddSeparador).toHaveBeenCalledWith({ x: 2000, y: 0 }, { x: 2000, y: 3000 });
+    await user.keyboard('{Escape}');
+    expect(canvas.props!.tool).toBe('ambiente');
+  });
+
+  it('Unir: desligado dizendo por quê; com parede entre eles pergunta o comprimento e aplica UM lote', async () => {
+    const user = userEvent.setup();
+    const { props, sala, coz } = montar();
+    const unir = screen.getByRole('button', { name: 'Unir ambientes' });
+    expect(unir).toBeDisabled();
+    expect(unir.closest('[title]')).toHaveAttribute('title', expect.stringMatching(/dois ou mais/));
+    marcar(sala, coz);
+    await user.click(screen.getByRole('button', { name: 'Unir ambientes' }));
+    const dialogo = await screen.findByRole('dialog');
+    expect(dialogo).toHaveTextContent(/3,00 m de parede/);
+    expect(props.onRunBatch).not.toHaveBeenCalled();
+    await user.click(within(dialogo).getByRole('button', { name: 'Unir' }));
+    expect(props.onRunBatch).toHaveBeenCalledTimes(1);
+    expect((props.onRunBatch as ReturnType<typeof vi.fn>).mock.calls[0][0]).toEqual(expect.arrayContaining([expect.objectContaining({ type: 'DeleteWallStretch' })]));
+  });
+
+  it('Criar: retângulo na planta vira as paredes pelo editor; o ambiente novo fica marcado com o nome aberto', async () => {
+    const user = userEvent.setup();
+    let r!: ReturnType<typeof montar>;
+    const onCriarRetangulo = vi.fn((eixos: { a: { x: number; y: number }; b: { x: number; y: number } }[]) => {
+      const levelId = r.props.model.levels[0].id;
+      r.props.model = applyBatch(r.props.model, eixos.map((e): Command => ({ type: 'AddWall', levelId, a: e.a, b: e.b, thicknessMm: 150, heightMm: 2800 }))).model;
+    });
+    r = montar({ onCriarRetangulo });
+    await user.click(screen.getByRole('button', { name: 'Criar ambiente' }));
+    expect(canvas.props!.tool).toBe('retangulo');
+    const eixos = [
+      { a: { x: 10000, y: 0 }, b: { x: 13000, y: 0 } },
+      { a: { x: 13000, y: 0 }, b: { x: 13000, y: 2000 } },
+      { a: { x: 13000, y: 2000 }, b: { x: 10000, y: 2000 } },
+      { a: { x: 10000, y: 2000 }, b: { x: 10000, y: 0 } },
+    ];
+    act(() => canvas.props!.onAddPoligono!(eixos));
+    expect(onCriarRetangulo).toHaveBeenCalledWith(eixos);
+    const novo = r.props.model.spaces.find((s) => s.ring.every((p) => p.x >= 10000))!;
+    r.props.linhas = [...r.props.linhas, { id: novo.id, nome: '', rotulo: 'Ambiente 4', etiquetaId: null, unidadeId: null, uso: null, tipoDeAmbiente: null, areaM2: 6, perimetroM: 10 }];
+    await act(async () => r.rerender());
+    expect(canvas.props!.tool).toBe('ambiente');
+    expect(canvas.props!.coresDosAmbientes!.get(novo.id)).toBe(COR_MARCADO);
+    expect(screen.getByRole('textbox', { name: 'Nome do ambiente Ambiente 4' })).toHaveFocus();
+  });
+
+  it('Excluir: confirma e tira nome, uso e unidade num lote; o cômodo com vizinho não leva parede', async () => {
+    const user = userEvent.setup();
+    const { props, coz } = montar();
+    expect(screen.getByRole('button', { name: 'Excluir ambiente' })).toBeDisabled();
+    marcar(coz);
+    await user.click(screen.getByRole('button', { name: 'Excluir ambiente' }));
+    const dialogo = await screen.findByRole('dialog');
+    await user.click(within(dialogo).getByRole('button', { name: 'Excluir' }));
+    expect(props.onRunBatch).toHaveBeenCalledWith([{ type: 'NameSpace', spaceId: coz, name: '' }]);
+    expect(screen.queryByRole('dialog')).toBeNull();
+  });
+
+  // Revisão de 07/12/2026.
+  it('com uma ferramenta ligada, "Dividir pelas portas" fica desligado dizendo por quê', async () => {
+    const user = userEvent.setup();
+    montar({ onAddSeparador: vi.fn() });
+    await user.click(screen.getByRole('button', { name: 'Dividir ambiente' }));
+    const portas = screen.getByRole('button', { name: 'Dividir pelas portas' });
+    expect(portas).toBeDisabled();
+    expect(portas.closest('[title]')).toHaveAttribute('title', expect.stringMatching(/Saia da ferramenta/));
+  });
+
+  it('Dividir traça UM separador e volta a marcar; a marcação antiga sai (os cômodos mudaram de id)', async () => {
+    const user = userEvent.setup();
+    const { coz } = montar({ onAddSeparador: vi.fn() });
+    marcar(coz);
+    await user.click(screen.getByRole('button', { name: 'Dividir ambiente' }));
+    expect(canvas.props!.dica).toMatch(/duas pontas/);
+    act(() => canvas.props!.onAddLimite!({ x: 6000, y: 0 }, { x: 6000, y: 3000 }, 'DIVISA'));
+    expect(canvas.props!.tool).toBe('ambiente');
+    expect(canvas.props!.coresDosAmbientes!.get(coz)).not.toBe(COR_MARCADO);
+  });
+
+  it('Criar: o retângulo que cobre o nome de um cômodo não é criado (o cômodo novo roubaria o nome, o uso e a unidade)', async () => {
+    const user = userEvent.setup();
+    const onCriarRetangulo = vi.fn();
+    montar({ onCriarRetangulo });
+    await user.click(screen.getByRole('button', { name: 'Criar ambiente' }));
+    // A etiqueta da Sala (0..4000 × 0..3000) fica no centro, (2000, 1500).
+    act(() =>
+      canvas.props!.onAddPoligono!([
+        { a: { x: 1000, y: 500 }, b: { x: 3000, y: 500 } },
+        { a: { x: 3000, y: 500 }, b: { x: 3000, y: 2500 } },
+        { a: { x: 3000, y: 2500 }, b: { x: 1000, y: 2500 } },
+        { a: { x: 1000, y: 2500 }, b: { x: 1000, y: 500 } },
+      ]),
+    );
+    expect(onCriarRetangulo).not.toHaveBeenCalled();
+    expect(screen.getByText(/cobre o nome de "Sala"/)).toBeInTheDocument();
+  });
+
+  it('pavimento cópia do tipo: as quatro ferramentas desligadas dizendo onde editar', () => {
+    const { m: m0, sala } = cena();
+    const m = { ...m0, levels: m0.levels.map((l) => ({ ...l, tipoDeId: 'lvl_tipo' })) };
+    montar({ model: m, onAddSeparador: vi.fn(), onCriarRetangulo: vi.fn() });
+    marcar(sala);
+    for (const nome of ['Dividir ambiente', 'Unir ambientes', 'Criar ambiente', 'Excluir ambiente']) {
+      const b = screen.getByRole('button', { name: nome });
+      expect(b, nome).toBeDisabled();
+      expect(b.closest('[title]'), nome).toHaveAttribute('title', expect.stringMatching(/cópia do tipo/));
+    }
+  });
+
+  it('Excluir o cômodo isolado: pergunta também pelas paredes', async () => {
+    const user = userEvent.setup();
+    const { m: m0 } = cena();
+    const t = m0.levels[0].id;
+    const w = (ax: number, ay: number, bx: number, by: number): Command => ({ type: 'AddWall', levelId: t, a: point(ax, ay), b: point(bx, by), thicknessMm: 150, heightMm: 2800 });
+    const m = applyBatch(m0, [w(20000, 0, 23000, 0), w(23000, 0, 23000, 2000), w(23000, 2000, 20000, 2000), w(20000, 2000, 20000, 0)]).model;
+    const guarita = m.spaces.find((s) => s.ring.every((p) => p.x >= 20000))!.id;
+    const { props } = montar({ model: m });
+    marcar(guarita);
+    await user.click(screen.getByRole('button', { name: 'Excluir ambiente' }));
+    await user.click(within(await screen.findByRole('dialog')).getByRole('button', { name: 'Excluir' }));
+    const paredes = await screen.findByRole('dialog');
+    expect(paredes).toHaveTextContent(/paredes/);
+    await user.click(within(paredes).getByRole('button', { name: 'Apagar as paredes também' }));
+    const lote = (props.onRunBatch as ReturnType<typeof vi.fn>).mock.calls[0][0] as Command[];
+    expect(lote.filter((c) => c.type === 'DeleteWallStretch')).toHaveLength(4);
   });
 });

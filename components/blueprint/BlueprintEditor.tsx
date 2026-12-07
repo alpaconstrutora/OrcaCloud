@@ -14358,6 +14358,9 @@ export default function BlueprintEditor({ study, branchId, onBack, onTrocarRamo,
           <TelaAmbientes
             usos={usosDoAmbiente}
             empreendimento={empreendimentoDosAmbientes}
+            // Ferramentas da tela (07/12/2026): os mesmos handlers da planta — separador e retângulo de paredes.
+            onAddSeparador={(a, b) => adicionarLimite(a, b, 'DIVISA')}
+            onCriarRetangulo={adicionarPoligono}
             nomeOriginal={nomeOriginalDoAmbiente}
             onAlternarNomeOriginal={() => setNomeOriginalDoAmbiente((v) => !v)}
             model={editor.model}

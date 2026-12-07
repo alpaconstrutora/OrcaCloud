@@ -16,9 +16,11 @@
  * aqui: os callbacks de desenho são vazios.
  */
 import React, { useEffect, useMemo, useState } from 'react';
-import { Building2, DoorOpen, PanelLeftClose, PanelLeftOpen, Pencil, Settings2, Shapes, Tag } from 'lucide-react';
-import type { BlueprintModel, Command } from '../../utils/blueprintKernel';
-import { interiorPoint } from '../../utils/blueprintKernel';
+import { Building2, Combine, DoorOpen, PanelLeftClose, PanelLeftOpen, Pencil, Scissors, Settings2, Shapes, SquarePlus, Tag, Trash2 } from 'lucide-react';
+import type { BlueprintModel, Command, Point } from '../../utils/blueprintKernel';
+import { planoDeExclusao, planoDeUniao } from '../../utils/blueprintUnirAmbientes';
+import { dentroDoAmbiente } from '../../utils/blueprintUnidades';
+import { interiorPoint, pointInPolygon } from '../../utils/blueprintKernel';
 import type { CatalogoDeUsos, OpcaoDeUso } from '../../utils/blueprintUsosDaOrganizacao';
 import type { UsosDoAmbiente } from '../../hooks/useUsosDoAmbiente';
 import { useConfirm } from '../ui/confirm';
@@ -91,6 +93,10 @@ export interface PropsDaTelaAmbientes {
    * num empreendimento ligado a OUTRO estudo desfaria a ligação dele.
    */
   empreendimento?: EmpreendimentoDaTela | null;
+  /** "Dividir ambiente" (07/12/2026): o separador traçado na planta — o `adicionarLimite` do editor (DIVISA). */
+  onAddSeparador?: (a: Point, b: Point) => void;
+  /** "Criar ambiente" (07/12/2026): o retângulo traçado na planta — o `adicionarPoligono` do editor (as 4 paredes). */
+  onCriarRetangulo?: (eixos: { a: Point; b: Point }[]) => void;
 }
 
 /** Cabem nos 620 px (largura padrão) da coluna da lista sem rolagem lateral; o perímetro mora na gaveta de detalhes. */
@@ -116,6 +122,9 @@ const MOTIVO_DIVIDINDO = 'Termine ou cancele a divisão pelas portas';
 const COR_DA_AREA_COMUM = '#e5e7eb';
 /** O rodapé da planta: aqui o clique MARCA o cômodo (no editor, a mesma ferramenta o nomeia). */
 const DICA_DA_PLANTA = 'Clique num cômodo para marcar ou desmarcar · roda dá zoom';
+const MOTIVO_COPIA_NAS_FERRAMENTAS = 'Este pavimento é cópia do tipo: edite os ambientes no pavimento tipo — os andares copiados vêm de lá';
+const DICA_DO_DIVIDIR = 'Clique as duas pontas da linha que divide o cômodo · Esc sai';
+const DICA_DO_CRIAR = 'Clique dois cantos opostos do cômodo novo · Esc sai';
 const DICA_DO_RESUMO = 'Cada cor é um grupo do resumo ao lado; cinza é a área comum · roda dá zoom';
 /** Revisão de 07/12/2026: as unidades dos andares copiados vêm do tipo — dividir a cópia não vale. */
 const MOTIVO_COPIA_DO_TIPO = 'Este pavimento é cópia do tipo: divida no pavimento tipo — as unidades dos andares copiados vêm de lá';
@@ -182,6 +191,8 @@ export default function TelaAmbientes({
   onAlternarNomeOriginal,
   usos,
   empreendimento = null,
+  onAddSeparador,
+  onCriarRetangulo,
 }: PropsDaTelaAmbientes) {
   const catalogo = usos.catalogo;
   const confirmar = useConfirm();
@@ -472,8 +483,118 @@ export default function TelaAmbientes({
   const motivoDoTrazer = !empreendimento ? MOTIVO_SEM_EMPREENDIMENTO : (empreendimento.bloqueio ?? null);
   /** Por que os botões de uso e de unidade (que agem nos marcados) estão desligados; `null` = ligados. */
   const motivoDaFileira = divisao ? MOTIVO_DIVIDINDO : selecionados.size === 0 ? MOTIVO_SEM_MARCACAO : null;
-  const motivoDaDivisao =
-    !levelId || linhas.length === 0
+
+  // ── Ferramentas de ambiente (07/12/2026): Dividir · Unir · Criar · Excluir ─────────────────────────────────
+  const [ferramenta, setFerramenta] = useState<'DIVIDIR' | 'CRIAR' | null>(null);
+  /** O retângulo recém-traçado: o ambiente novo é o que contém este ponto no PRÓXIMO desenho. */
+  const [criando, setCriando] = useState<{ em: Point; modeloAntes: BlueprintModel } | null>(null);
+  useEffect(() => {
+    if (!ferramenta) return;
+    const aoTeclar = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') setFerramenta(null);
+    };
+    window.addEventListener('keydown', aoTeclar);
+    return () => window.removeEventListener('keydown', aoTeclar);
+  }, [ferramenta]);
+  useEffect(() => {
+    if (!criando || model === criando.modeloAntes) return;
+    const novo = model.spaces.find((x) => x.levelId === levelId && dentroDoAmbiente(x, criando.em));
+    setCriando(null);
+    setFerramenta(null);
+    if (!novo) return;
+    setSelecionados(new Set([novo.id]));
+    setRenomeando(novo.id);
+  }, [model, criando, levelId]);
+  // Pavimento cópia do tipo: a geometria e as etiquetas vêm do tipo (o kernel recusaria — e o separador nem é travado).
+  const copiaDoTipo = !!model.levels.find((l) => l.id === levelId)?.tipoDeId;
+  const motivoDaEdicao = divisao ? MOTIVO_DIVIDINDO : copiaDoTipo ? MOTIVO_COPIA_NAS_FERRAMENTAS : null;
+  const motivoDoTraco = (pronto: boolean) => motivoDaEdicao ?? (!levelId ? 'Escolha o pavimento' : !pronto ? 'Indisponível nesta tela' : null);
+  const motivoDoDividir = motivoDoTraco(!!onAddSeparador);
+  const motivoDoCriar = motivoDoTraco(!!onCriarRetangulo);
+  const uniao = useMemo(() => (selecionados.size < 2 ? null : planoDeUniao(model, [...selecionados])), [model, selecionados]);
+  const motivoDoUnir = motivoDaEdicao ? motivoDaEdicao : !uniao ? 'Marque dois ou mais ambientes vizinhos para unir' : 'motivo' in uniao ? uniao.motivo : null;
+  const exclusao = useMemo(() => planoDeExclusao(model, [...selecionados]), [model, selecionados]);
+  const motivoDoExcluir =
+    motivoDaEdicao ??
+    (selecionados.size === 0
+      ? MOTIVO_SEM_MARCACAO
+      : exclusao.isolados.length === 0 && exclusao.comandos(false).length === 0
+        ? 'Os marcados não têm nome, uso nem unidade para tirar'
+        : null);
+  const usarFerramenta = (f: 'DIVIDIR' | 'CRIAR') => {
+    setFerramenta((atual) => (atual === f ? null : f));
+    setPlantaRecolhida(false);
+  };
+  const rotuloDe = (id: string) => linhas.find((l) => l.id === id)?.rotulo ?? 'ambiente';
+
+  /** Decisão do usuário: com PAREDE entre os cômodos, pergunta e tira só o trecho comum. Um lote = um Ctrl+Z. */
+  const unir = async () => {
+    if (!uniao || 'motivo' in uniao) return;
+    if (uniao.paredes.length > 0) {
+      const total = uniao.paredes.reduce((t, p) => t + p.comprimentoMm, 0);
+      const n = uniao.aberturas.length;
+      const ok = await confirmar({
+        title: `Unir ${selecionados.size} ambientes`,
+        message:
+          `Remover ${m2(total / 1000)} m de parede entre ${[...selecionados].map(rotuloDe).join(', ')}? ` +
+          (n === 0 ? '' : n === 1 ? 'A abertura que está nela sai junto. ' : `As ${n} aberturas que estão nela saem junto. `) +
+          `Fica o nome${uniao.nomeMantido ? ` "${uniao.nomeMantido}"` : ''}, o uso e a unidade do maior.`,
+        confirmLabel: 'Unir',
+        variant: 'danger',
+      });
+      if (!ok) return;
+    }
+    if (aplicar(() => onRunBatch(uniao.comandos))) setSelecionados(new Set());
+  };
+
+  /** Tira nome, uso e unidade (volta a "a classificar"); o cômodo isolado pode levar as paredes. */
+  const excluirAmbientes = async () => {
+    const ids = [...selecionados];
+    const plano = exclusao;
+    const ok = await confirmar({
+      title: ids.length === 1 ? `Excluir o ambiente ${rotuloDe(ids[0])}` : `Excluir ${ids.length} ambientes`,
+      message: 'O nome, o uso e a unidade saem e o cômodo volta a "a classificar" — as paredes ficam.',
+      confirmLabel: 'Excluir',
+      variant: 'danger',
+    });
+    if (!ok) return;
+    const k = plano.isolados.length;
+    const comParedes =
+      k > 0 &&
+      (await confirmar({
+        title: k === 1 ? 'Apagar também as paredes?' : `Apagar também as paredes dos ${k} cômodos isolados?`,
+        message: `${k === 1 ? `${rotuloDe(plano.isolados[0])} não encosta` : 'Estes cômodos não encostam'} em nenhum outro ambiente: apagar as paredes do contorno tira o cômodo do desenho.`,
+        confirmLabel: 'Apagar as paredes também',
+        cancelLabel: 'Só o nome, o uso e a unidade',
+        variant: 'danger',
+      }));
+    const comandos = plano.comandos(comParedes);
+    if (comandos.length === 0 || aplicar(() => onRunBatch(comandos))) setSelecionados(new Set());
+  };
+
+  /** Um separador por vez (revisão de 07/12/2026): o traço muda os ids dos cômodos, e a marcação antiga apontaria outro. */
+  const separar = (a: Point, b: Point) => {
+    onAddSeparador?.(a, b);
+    setFerramenta(null);
+    setSelecionados(new Set());
+  };
+
+  const criar = (eixos: { a: Point; b: Point }[]) => {
+    if (!onCriarRetangulo || eixos.length < 3) return;
+    // O retângulo que cobre o NOME de um cômodo levaria a etiqueta (nome, uso e unidade) para o cômodo novo.
+    const contorno = eixos.map((e) => e.a);
+    const coberta = model.labels.find((l) => l.levelId === levelId && pointInPolygon(contorno, l.at));
+    if (coberta) {
+      setErroLocal(`O retângulo cobre o nome de "${coberta.name}" — trace o cômodo novo fora dele, ou mova o nome antes na planta.`);
+      return;
+    }
+    const em = { x: eixos.reduce((t, e) => t + e.a.x, 0) / eixos.length, y: eixos.reduce((t, e) => t + e.a.y, 0) / eixos.length };
+    setCriando({ em, modeloAntes: model });
+    onCriarRetangulo(eixos);
+  };
+  const motivoDaDivisao = ferramenta
+    ? 'Saia da ferramenta (Esc) antes de dividir pelas portas'
+    : !levelId || linhas.length === 0
       ? 'Sem ambientes neste pavimento'
       : model.levels.find((l) => l.id === levelId)?.tipoDeId
         ? MOTIVO_COPIA_DO_TIPO
@@ -795,6 +916,30 @@ export default function TelaAmbientes({
         </span>
       </div>
 
+      <div className="flex flex-wrap items-center gap-2" role="group" aria-label="Editar os ambientes">
+        <span className="text-sm font-medium text-gray-700">Ambientes:</span>
+        <span title={motivoDoDividir ?? 'Trace na planta a linha que divide o cômodo · Esc sai'}>
+          <button type="button" aria-pressed={ferramenta === 'DIVIDIR'} disabled={motivoDoDividir != null} onClick={() => usarFerramenta('DIVIDIR')} className="inline-flex h-8 items-center gap-1 rounded-[6px] border border-gray-300 bg-white px-2.5 text-sm font-medium text-gray-700 enabled:hover:bg-gray-50 disabled:cursor-not-allowed disabled:opacity-50 aria-pressed:border-primary aria-pressed:bg-primary/10 aria-pressed:text-primary">
+            <Scissors className="h-4 w-4" aria-hidden="true" /> Dividir ambiente
+          </button>
+        </span>
+        <span title={motivoDoUnir ?? 'Une os marcados: tira o separador e, havendo parede, só o trecho entre eles'}>
+          <button type="button" disabled={motivoDoUnir != null} onClick={unir} className="inline-flex h-8 items-center gap-1 rounded-[6px] border border-gray-300 bg-white px-2.5 text-sm font-medium text-gray-700 enabled:hover:bg-gray-50 disabled:cursor-not-allowed disabled:opacity-50 aria-pressed:border-primary aria-pressed:bg-primary/10 aria-pressed:text-primary">
+            <Combine className="h-4 w-4" aria-hidden="true" /> Unir ambientes
+          </button>
+        </span>
+        <span title={motivoDoCriar ?? 'Trace na planta o retângulo do cômodo novo · Esc sai'}>
+          <button type="button" aria-pressed={ferramenta === 'CRIAR'} disabled={motivoDoCriar != null} onClick={() => usarFerramenta('CRIAR')} className="inline-flex h-8 items-center gap-1 rounded-[6px] border border-gray-300 bg-white px-2.5 text-sm font-medium text-gray-700 enabled:hover:bg-gray-50 disabled:cursor-not-allowed disabled:opacity-50 aria-pressed:border-primary aria-pressed:bg-primary/10 aria-pressed:text-primary">
+            <SquarePlus className="h-4 w-4" aria-hidden="true" /> Criar ambiente
+          </button>
+        </span>
+        <span title={motivoDoExcluir ?? 'Tira nome, uso e unidade dos marcados'}>
+          <button type="button" disabled={motivoDoExcluir != null} onClick={excluirAmbientes} className="inline-flex h-8 items-center gap-1 rounded-[6px] border border-gray-300 bg-white px-2.5 text-sm font-medium text-gray-700 enabled:hover:bg-gray-50 disabled:cursor-not-allowed disabled:opacity-50 aria-pressed:border-primary aria-pressed:bg-primary/10 aria-pressed:text-primary">
+            <Trash2 className="h-4 w-4" aria-hidden="true" /> Excluir ambiente
+          </button>
+        </span>
+      </div>
+
       <div className="flex items-stretch gap-4">
         {plantaRecolhida && (
           <div data-testid="planta-recolhida" className="flex w-10 shrink-0 flex-col items-center rounded-[10px] border border-gray-200 bg-white py-2" style={ALTURA_DO_CORPO}>
@@ -830,8 +975,10 @@ export default function TelaAmbientes({
           <BlueprintCanvas
             {...camadas}
             model={model}
-            tool="ambiente"
+            tool={ferramenta === 'DIVIDIR' ? 'separador' : ferramenta === 'CRIAR' ? 'retangulo' : 'ambiente'}
             levelId={levelId}
+            onAddLimite={(a, b) => separar(a, b)}
+            onAddPoligono={criar}
             selectedIds={SEM_SELECAO}
             onSelecionar={nada}
             onAddWall={nada}
@@ -845,7 +992,7 @@ export default function TelaAmbientes({
             mostrarRotulosAmbiente
             rotulosDeAmbiente={rotulosNaPlanta}
             navegacao={navegacao}
-            dica={divisao?.etapa === 'RESUMO' ? DICA_DO_RESUMO : DICA_DA_PLANTA}
+            dica={ferramenta === 'DIVIDIR' ? DICA_DO_DIVIDIR : ferramenta === 'CRIAR' ? DICA_DO_CRIAR : divisao?.etapa === 'RESUMO' ? DICA_DO_RESUMO : DICA_DA_PLANTA}
           />
         </div>
 

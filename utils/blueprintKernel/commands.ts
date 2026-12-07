@@ -1412,6 +1412,12 @@ export type Command =
   | { type: 'SplitWall'; wallId: ObjectId; at: Point }
   | { type: 'MergeWalls'; firstId: ObjectId; secondId: ObjectId }
   | { type: 'DeleteWall'; wallId: ObjectId }
+  /**
+   * Apaga TRECHOS de uma parede (07/12/2026, "Unir ambientes"): `deMm`/`ateMm` medidos de `a` ao longo do eixo. O que
+   * sobra vira parede(s) com a mesma composição — a primeira herda o uid —; a abertura inteira num pedaço que sobra
+   * vai com ele, a que o trecho apagado toca sai. Vários trechos num comando: a união é um Ctrl+Z só.
+   */
+  | { type: 'DeleteWallStretch'; wallId: ObjectId; trechos: { deMm: number; ateMm: number }[] }
   | { type: 'DeleteOpening'; openingId: ObjectId }
   /**
    * Alterna um dos dois eixos do símbolo de porta. Os dois são independentes —
@@ -5425,6 +5431,55 @@ function aplicarSemHash(
       break;
     }
 
+    case 'DeleteWallStretch': {
+      const wall = findWall(next, command.wallId);
+      const len = Math.hypot(wall.b.x - wall.a.x, wall.b.y - wall.a.y);
+      const tirar = command.trechos
+        .map((t) => [Math.max(0, Math.min(t.deMm, t.ateMm)), Math.min(len, Math.max(t.deMm, t.ateMm))] as const)
+        .filter(([de, ate]) => ate - de >= 1)
+        .sort((x, y) => x[0] - y[0]);
+      if (tirar.length === 0) throw new KernelError('STRETCH_EMPTY', 'Nenhum trecho da parede a apagar');
+      // O que sobra: o complemento dos trechos em [0, len], sem pedaço menor que 1 mm.
+      const sobra: [number, number][] = [];
+      let cursor = 0;
+      for (const [de, ate] of tirar) {
+        if (de - cursor >= 1) sobra.push([cursor, de]);
+        cursor = Math.max(cursor, ate);
+      }
+      if (len - cursor >= 1) sobra.push([cursor, len]);
+      // Milímetro inteiro (revisão de 07/12/2026): na parede diagonal o ponto do corte é fracionário, e o kernel
+      // recusa depois qualquer edição numa parede fora da grade de 1 mm.
+      const ponto = (t: number): Point => ({
+        x: roundToMm(wall.a.x + ((wall.b.x - wall.a.x) * t) / len),
+        y: roundToMm(wall.a.y + ((wall.b.y - wall.a.y) * t) / len),
+      });
+      const novas: Wall[] = sobra.map(([de, ate], i) => ({
+        ...wall,
+        id: nextId(next, 'wal'),
+        ...(i === 0 ? {} : { uid: novoUid() }),
+        a: ponto(de),
+        b: ponto(ate),
+        ...(wall.camadas ? { camadas: clonarCamadas(wall.camadas)! } : {}),
+      }));
+      next.walls = [...next.walls.filter((w) => w.id !== wall.id), ...novas];
+      const saem: ObjectId[] = [];
+      next.openings = next.openings.flatMap((o) => {
+        if (o.wallId !== wall.id) return [o];
+        const i = sobra.findIndex(([de, ate]) => o.offsetMm >= de - 0.5 && o.offsetMm + o.widthMm <= ate + 0.5);
+        if (i < 0) {
+          saem.push(o.id);
+          return [];
+        }
+        return [{ ...o, wallId: novas[i].id, offsetMm: Math.max(0, roundToMm(o.offsetMm - sobra[i][0])) }];
+      });
+      diff.deleted.push(wall.id, ...saem);
+      for (const w of novas) {
+        diff.created.push(w.id);
+        diff.ancestry[w.id] = [wall.id];
+      }
+      break;
+    }
+
     case 'DeleteWall': {
       const wall = findWall(next, command.wallId);
       next.walls = next.walls.filter((w) => w.id !== wall.id);
@@ -6739,6 +6794,7 @@ function alvosDoComando(command: Command): { levelIds: string[]; wallIds: string
     case 'SetWallLayers':
     case 'SplitWall':
     case 'DeleteWall':
+    case 'DeleteWallStretch':
     case 'SetCedeSobreposicao':
     case 'CutWallAtStructural':
       a.wallIds = str(c.wallId);

@@ -48,6 +48,10 @@ type PropsDoCanvas = {
   onAddPoligono?: (eixos: { a: { x: number; y: number }; b: { x: number; y: number } }[]) => void;
   rotulosDeAmbiente?: { spaceId: string; linhas: string[] }[];
   dica?: string;
+  onSelecionar?: (ids: string[]) => void;
+  onDelete?: () => void;
+  onMoveBoundaryVertex?: (boundaryId: string, end: 'a' | 'b', to: { x: number; y: number }) => void;
+  onMoverSelecao?: (wallIds: string[], boundaryIds: string[], structuralIds: string[], aguaIds: string[], delta: { x: number; y: number }) => void;
 };
 const canvas = vi.hoisted(() => ({ props: null as null | PropsDoCanvas }));
 vi.mock('../../components/blueprint/BlueprintCanvas', () => ({
@@ -1215,6 +1219,32 @@ describe('TelaAmbientes · ferramentas de ambiente', () => {
     expect(screen.getByRole('textbox', { name: 'Nome do ambiente Ambiente 4' })).toHaveFocus();
   });
 
+  // Pendência de 07/12/2026: com busca ou filtro ativos, o cômodo novo ficava fora da lista e o campo de nome não abria.
+  it('Criar com busca ativa: o cômodo novo aparece na lista com o nome aberto', async () => {
+    const user = userEvent.setup();
+    let r!: ReturnType<typeof montar>;
+    const onCriarRetangulo = vi.fn((eixos: { a: { x: number; y: number }; b: { x: number; y: number } }[]) => {
+      const levelId = r.props.model.levels[0].id;
+      r.props.model = applyBatch(r.props.model, eixos.map((e): Command => ({ type: 'AddWall', levelId, a: e.a, b: e.b, thicknessMm: 150, heightMm: 2800 }))).model;
+    });
+    r = montar({ onCriarRetangulo });
+    await user.type(screen.getByPlaceholderText('Buscar ambiente, uso ou unidade…'), 'Sala');
+    await user.click(screen.getByRole('button', { name: 'Criar ambiente' }));
+    act(() =>
+      canvas.props!.onAddPoligono!([
+        { a: { x: 10000, y: 0 }, b: { x: 13000, y: 0 } },
+        { a: { x: 13000, y: 0 }, b: { x: 13000, y: 2000 } },
+        { a: { x: 13000, y: 2000 }, b: { x: 10000, y: 2000 } },
+        { a: { x: 10000, y: 2000 }, b: { x: 10000, y: 0 } },
+      ]),
+    );
+    const novo = r.props.model.spaces.find((s) => s.ring.every((p) => p.x >= 10000))!;
+    r.props.linhas = [...r.props.linhas, { id: novo.id, nome: '', rotulo: 'Ambiente 4', etiquetaId: null, unidadeId: null, uso: null, tipoDeAmbiente: null, areaM2: 6, perimetroM: 10 }];
+    await act(async () => r.rerender());
+    expect(screen.getByRole('textbox', { name: 'Nome do ambiente Ambiente 4' })).toHaveFocus();
+    expect(screen.getByPlaceholderText('Buscar ambiente, uso ou unidade…')).toHaveValue('');
+  });
+
   it('Excluir: confirma e tira nome, uso e unidade num lote; o cômodo com vizinho não leva parede', async () => {
     const user = userEvent.setup();
     const { props, coz } = montar();
@@ -1336,6 +1366,141 @@ describe('TelaAmbientes · ferramentas de ambiente', () => {
       expect(b, nome).toBeDisabled();
       expect(b.closest('[title]'), nome).toHaveAttribute('title', expect.stringMatching(/cópia do tipo/));
     }
+  });
+
+  /** A Sala (0–4 m) cortada por um separador em x = 1,5 m: Closet à esquerda (1,5 m, o menor), Sala à direita (2,5 m). */
+  function comSeparador(ladoDireito = 3000) {
+    const { m: m0 } = cena();
+    const t = m0.levels[0].id;
+    let m = applyCommand(m0, { type: 'AddBoundary', levelId: t, a: point(1500, 0), b: point(1500, 3000), kind: 'DIVISA' }).model;
+    const em = (x: number) => m.spaces.find((s) => Math.min(...s.ring.map((p) => p.x)) < x && Math.max(...s.ring.map((p) => p.x)) > x)!.id;
+    m = applyBatch(m, [
+      { type: 'NameSpace', spaceId: em(500), name: 'Closet' },
+      { type: 'NameSpace', spaceId: em(ladoDireito), name: 'Sala' },
+    ]).model;
+    const separador = m.boundaries.find((b) => b.kind === 'DIVISA')!.id;
+    const parede = m.walls[0].id;
+    return { m, separador, parede };
+  }
+
+  // O que ficou de fora das ferramentas (07/12/2026): mover e apagar separador só se fazia na planta principal.
+  /** Os lotes do editor, de verdade o bastante para o kernel aplicar (a tela confere se juntam cômodos). */
+  const comandosDaPontaDoSeparador = vi.fn((boundaryId: string, end: 'a' | 'b', to: { x: number; y: number }): Command[] => [{ type: 'MoveBoundaryVertex', boundaryId, end, to }]);
+  const comandosDeDeslocarSeparadores = vi.fn((boundaryIds: string[], delta: { x: number; y: number }): Command[] => [
+    { type: 'TranslateEntities', wallIds: [], boundaryIds, structuralIds: [], delta, manterJuncoes: false },
+  ]);
+  const ajuste = { comandosDaPontaDoSeparador, comandosDeDeslocarSeparadores };
+
+  it('Ajustar separadores: só separador entra na seleção; ponta e linha vão para o editor; Esc sai', async () => {
+    const user = userEvent.setup();
+    const { m, separador, parede } = comSeparador();
+    const { props } = montar({ model: m, ...ajuste });
+    await user.click(screen.getByRole('button', { name: 'Ajustar separadores' }));
+    expect(canvas.props!.tool).toBe('selecionar');
+    act(() => canvas.props!.onSelecionar!([parede, separador]));
+    expect(canvas.props!.selectedIds).toEqual([separador]);
+    await act(async () => canvas.props!.onMoveBoundaryVertex!(separador, 'a', { x: 1800, y: 0 }));
+    expect(comandosDaPontaDoSeparador).toHaveBeenCalledWith(separador, 'a', { x: 1800, y: 0 });
+    expect(props.onRunBatch).toHaveBeenLastCalledWith([{ type: 'MoveBoundaryVertex', boundaryId: separador, end: 'a', to: { x: 1800, y: 0 } }]);
+    await act(async () => canvas.props!.onMoverSelecao!([], [separador], [], [], { x: 200, y: 0 }));
+    expect(comandosDeDeslocarSeparadores).toHaveBeenCalledWith([separador], { x: 200, y: 0 });
+    await user.keyboard('{Escape}');
+    expect(canvas.props!.tool).toBe('ambiente');
+    expect(canvas.props!.selectedIds).toEqual([]);
+  });
+
+  it('Ajustar separadores: apagar o que junta dois nomes pergunta quem fica e aplica UM lote', async () => {
+    const user = userEvent.setup();
+    const { m, separador } = comSeparador();
+    const { props } = montar({ model: m, ...ajuste });
+    await user.click(screen.getByRole('button', { name: 'Ajustar separadores' }));
+    const apagar = screen.getByRole('button', { name: 'Apagar separador' });
+    expect(apagar).toBeDisabled();
+    expect(apagar.closest('[title]')).toHaveAttribute('title', expect.stringMatching(/Clique num separador/));
+    act(() => canvas.props!.onSelecionar!([separador]));
+    await user.click(screen.getByRole('button', { name: 'Apagar separador' }));
+    const dialogo = await screen.findByRole('dialog');
+    expect(dialogo).toHaveTextContent(/Sala e Closet viram um ambiente só.*fica "Sala"/);
+    expect(props.onRunBatch).not.toHaveBeenCalled();
+    await user.click(within(dialogo).getByRole('button', { name: 'Apagar' }));
+    const lote = (props.onRunBatch as ReturnType<typeof vi.fn>).mock.calls[0][0] as Command[];
+    expect(lote.map((c) => c.type)).toEqual(['NameSpace', 'DeleteBoundary']);
+    expect(canvas.props!.selectedIds).toEqual([]);
+  });
+
+  it('Ajustar separadores: o Delete da planta (onDelete) apaga sem perguntar quando nada se junta', async () => {
+    const user = userEvent.setup();
+    const { m: m0 } = cena();
+    const t = m0.levels[0].id;
+    // Separador solto (não fecha cômodo): apagar não junta nada.
+    const m = applyCommand(m0, { type: 'AddBoundary', levelId: t, a: point(1000, 1000), b: point(2000, 1000), kind: 'DIVISA' }).model;
+    const separador = m.boundaries[0].id;
+    const { props } = montar({ model: m, ...ajuste });
+    await user.click(screen.getByRole('button', { name: 'Ajustar separadores' }));
+    act(() => canvas.props!.onSelecionar!([separador]));
+    await act(async () => canvas.props!.onDelete!());
+    expect(screen.queryByRole('dialog')).toBeNull();
+    expect(props.onRunBatch).toHaveBeenCalledWith([{ type: 'DeleteBoundary', boundaryId: separador }]);
+  });
+
+  it('Ajustar separadores: sem separador no pavimento, desligado dizendo como criar', () => {
+    montar(ajuste);
+    const b = screen.getByRole('button', { name: 'Ajustar separadores' });
+    expect(b).toBeDisabled();
+    expect(b.closest('[title]')).toHaveAttribute('title', expect.stringMatching(/Não há separador.*Dividir ambiente/));
+  });
+
+  // Revisão de 07/12/2026: deslocar também junta cômodos (o separador sai de onde fechava) — e calado, o nome que
+  // ficava era o da etiqueta mais antiga. Mesma regra do apagar: pergunta, e fica o do maior.
+  it('Ajustar separadores: deslocar a linha que junta dois nomes pergunta e põe NameSpace antes, num lote', async () => {
+    const user = userEvent.setup();
+    const { m, separador } = comSeparador();
+    const { props } = montar({ model: m, ...ajuste });
+    await user.click(screen.getByRole('button', { name: 'Ajustar separadores' }));
+    act(() => canvas.props!.onSelecionar!([separador]));
+    // Para dentro da Cozinha: Closet e Sala ficam sem nada entre eles.
+    act(() => canvas.props!.onMoverSelecao!([], [separador], [], [], { x: 3000, y: 0 }));
+    const dialogo = await screen.findByRole('dialog');
+    expect(dialogo).toHaveTextContent(/Sala e Closet viram um ambiente só.*fica "Sala"/);
+    await user.click(within(dialogo).getByRole('button', { name: 'Deslocar' }));
+    const lote = (props.onRunBatch as ReturnType<typeof vi.fn>).mock.calls[0][0] as Command[];
+    expect(lote.map((c) => c.type)).toEqual(['NameSpace', 'TranslateEntities']);
+  });
+
+  it('Ajustar separadores: a linha só anda de LADO (ao longo de si mesma ela se soltaria das paredes)', async () => {
+    const user = userEvent.setup();
+    const { m, separador } = comSeparador();
+    const { props } = montar({ model: m, ...ajuste });
+    await user.click(screen.getByRole('button', { name: 'Ajustar separadores' }));
+    act(() => canvas.props!.onSelecionar!([separador]));
+    await act(async () => canvas.props!.onMoverSelecao!([], [separador], [], [], { x: 200, y: 50 }));
+    expect(comandosDeDeslocarSeparadores).toHaveBeenLastCalledWith([separador], { x: 200, y: 0 });
+    expect(screen.queryByRole('dialog')).toBeNull();
+    (props.onRunBatch as ReturnType<typeof vi.fn>).mockClear();
+    await act(async () => canvas.props!.onMoverSelecao!([], [separador], [], [], { x: 0, y: 400 }));
+    expect(props.onRunBatch).not.toHaveBeenCalled();
+  });
+
+  it('Ajustar separadores: clicar na alça sem arrastar não grava nada nem desmarca a lista', async () => {
+    const user = userEvent.setup();
+    const { m, separador } = comSeparador();
+    const { props } = montar({ model: m, ...ajuste });
+    await user.click(screen.getByRole('button', { name: 'Ajustar separadores' }));
+    const b = m.boundaries.find((x) => x.id === separador)!;
+    await act(async () => canvas.props!.onMoveBoundaryVertex!(separador, 'a', b.a));
+    expect(props.onRunBatch).not.toHaveBeenCalled();
+  });
+
+  it('Ajustar separadores: sai do modo quando ele deixa de valer (pavimento cópia do tipo)', async () => {
+    const user = userEvent.setup();
+    const { m } = comSeparador();
+    const r = montar({ model: m, ...ajuste });
+    await user.click(screen.getByRole('button', { name: 'Ajustar separadores' }));
+    expect(canvas.props!.tool).toBe('selecionar');
+    r.props.model = { ...m, levels: m.levels.map((l) => ({ ...l, tipoDeId: 'lvl_tipo' })) };
+    await act(async () => r.rerender());
+    expect(canvas.props!.tool).toBe('ambiente');
+    expect(screen.getByRole('button', { name: 'Ajustar separadores' })).toHaveAttribute('aria-pressed', 'false');
   });
 
   it('Excluir o cômodo isolado: pergunta também pelas paredes', async () => {

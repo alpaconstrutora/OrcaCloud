@@ -84,8 +84,10 @@ export function CreatableCombobox<T extends { id: string; name: string }>({
     const [erro, setErro] = React.useState<string | null>(null);
     const [posicao, setPosicao] = React.useState<{ top: number; left: number; width: number } | null>(null);
 
-    // Com um item escolhido, abrir a lista mostra tudo (não só o próprio item).
-    const termo = selectedId ? '' : value;
+    // Com um item escolhido, ABRIR a lista mostra tudo (não só o próprio item). Escolhido DIGITANDO (o pai vincula o
+    // nome exato a cada tecla), a lista segue filtrada pelo texto até o campo ser reaberto (07/12/2026).
+    const [digitando, setDigitando] = React.useState(false);
+    const termo = selectedId && !digitando ? '' : value;
     const resultados = React.useMemo(() => filtrarPorNome(options, termo, o => o.name), [options, termo]);
     const podeCadastrar = !!onCreate && !selectedId && deveOferecerCadastro(options, value);
     const total = resultados.length + (podeCadastrar ? 1 : 0);
@@ -125,6 +127,7 @@ export function CreatableCombobox<T extends { id: string; name: string }>({
         if (getDisabledReason?.(item)) return;
         onSelect(item);
         setOpen(false);
+        setDigitando(false);
         setErro(null);
     };
 
@@ -150,7 +153,7 @@ export function CreatableCombobox<T extends { id: string; name: string }>({
             if (open) { e.stopPropagation(); setOpen(false); }
             return;
         }
-        if (e.key === 'ArrowDown') { e.preventDefault(); setOpen(true); setAtivo(i => Math.min(i + 1, Math.max(total - 1, 0))); return; }
+        if (e.key === 'ArrowDown') { e.preventDefault(); if (!open) setDigitando(false); setOpen(true); setAtivo(i => Math.min(i + 1, Math.max(total - 1, 0))); return; }
         if (e.key === 'ArrowUp') { e.preventDefault(); setAtivo(i => Math.max(i - 1, 0)); return; }
         if (e.key === 'Enter') {
             // Nunca envia o formulário em volta (no convite de Usuários, enviar = mandar
@@ -195,9 +198,9 @@ export function CreatableCombobox<T extends { id: string; name: string }>({
                 disabled={disabled}
                 title={disabled ? disabledReason : undefined}
                 placeholder={disabled && disabledReason ? disabledReason : placeholder}
-                onChange={e => { onTextChange(e.target.value); setOpen(true); setErro(null); }}
-                onFocus={() => { setFocado(true); setOpen(true); }}
-                onClick={() => setOpen(true)}
+                onChange={e => { onTextChange(e.target.value); setDigitando(true); setOpen(true); setErro(null); }}
+                onFocus={() => { setFocado(true); setDigitando(false); setOpen(true); }}
+                onClick={() => { if (!open) setDigitando(false); setOpen(true); }}
                 onBlur={onBlur}
                 onKeyDown={onKeyDown}
                 className={inputClassName}

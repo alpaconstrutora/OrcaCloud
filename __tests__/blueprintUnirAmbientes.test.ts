@@ -3,8 +3,8 @@
  * separador e, se houver, só o TRECHO comum da parede — e fica com o nome, o uso e a unidade do MAIOR. Um lote só.
  */
 import { describe, expect, it } from 'vitest';
-import { applyBatch, applyCommand, emptyModel, point, pointInPolygon, type BlueprintModel, type Command } from '../utils/blueprintKernel';
-import { planoDeExclusao, planoDeUniao } from '../utils/blueprintUnirAmbientes';
+import { aplicarLote, applyBatch, applyCommand, emptyModel, point, pointInPolygon, type BlueprintModel, type Command } from '../utils/blueprintKernel';
+import { planoComNomesJuntados, planoDeExclusao, planoDeUniao } from '../utils/blueprintUnirAmbientes';
 import { andarComDoisAptos } from './fixtures/andarComDoisAptos';
 
 const doPavimento = (m: BlueprintModel, levelId: string) => m.spaces.filter((s) => s.levelId === levelId);
@@ -198,5 +198,47 @@ describe('planoDeUniao · revisão', () => {
       { type: 'NameSpace', spaceId: em(m, 5000, 1500).id, name: 'B' },
     ]).model;
     expect(planoDeUniao(m, [em(m, 1000, 1500).id, em(m, 5000, 1500).id])).toEqual({ motivo: expect.stringMatching(/não sabe tirar/) });
+  });
+});
+
+/**
+ * AJUSTAR SEPARADORES (07/12/2026, o que ficou de fora das ferramentas): apagar um separador junta os dois cômodos — e o
+ * ambiente unido herdaria a etiqueta de id menor, calado. Mesma regra do Unir: fica a do MAIOR, as outras saem.
+ */
+describe('planoComNomesJuntados (apagar separador)', () => {
+  function comSeparador() {
+    const { m: m0, levelId } = andarComDoisAptos();
+    let m = applyCommand(m0, { type: 'AddBoundary', levelId, a: point(2000, 0), b: point(2000, 3000), kind: 'DIVISA' }).model;
+    const separador = m.boundaries.find((b) => b.kind === 'DIVISA' && b.a.x === 2000)!.id;
+    return { m, levelId, separador };
+  }
+
+  it('junta dois cômodos com nome: fica o do maior, o outro sai antes, e o plano diz quem juntou', () => {
+    const { m: m1, separador } = comSeparador();
+    const m2 = applyBatch(m1, [
+      { type: 'NameSpace', spaceId: contendo(m1, 1000, 1500).id, name: 'Closet' },
+      { type: 'NameSpace', spaceId: contendo(m1, 4000, 1500).id, name: 'Sala A' },
+    ]).model;
+    const p = planoComNomesJuntados(m2, [{ type: 'DeleteBoundary', boundaryId: separador }]);
+    expect(p.comandos.map((c) => c.type)).toEqual(['NameSpace', 'DeleteBoundary']);
+    expect(p.juntados).toEqual([{ nomes: ['Sala A', 'Closet'], mantido: 'Sala A' }]);
+    const m = applyBatch(m2, p.comandos).model;
+    expect(m.boundaries.some((b) => b.id === separador)).toBe(false);
+    expect(contendo(m, 1000, 1500).name).toBe('Sala A');
+    expect(m.labels.some((l) => l.name === 'Closet')).toBe(false);
+  });
+
+  it('lote que o kernel recusa volta como veio (rodar é que mostra o erro)', () => {
+    const { m } = comSeparador();
+    const gesto: Command[] = [{ type: 'DeleteBoundary', boundaryId: 'nao_existe' }];
+    expect(() => aplicarLote(m, gesto)).toThrow();
+    expect(planoComNomesJuntados(m, gesto)).toEqual({ comandos: gesto, juntados: [] });
+  });
+
+  it('um lado sem nome: só apaga o separador, sem nada a perguntar', () => {
+    const { m: m1, separador } = comSeparador();
+    const p = planoComNomesJuntados(m1, [{ type: 'DeleteBoundary', boundaryId: separador }]);
+    expect(p.juntados).toEqual([]);
+    expect(p.comandos).toEqual([{ type: 'DeleteBoundary', boundaryId: separador }]);
   });
 });

@@ -136,3 +136,50 @@ describe('CreatableCombobox — Enter com item já escolhido', () => {
         expect(onSelect).toHaveBeenCalledWith({ id: '2', name: 'Bia' });
     });
 });
+
+// Pendência de 07/12/2026 (resumo da divisão): o nome EXATO digitado já escolhe a unidade — e a lista aberta passava a
+// mostrar TODAS as opções no meio da digitação. Escolhido digitando, a lista segue filtrada pelo texto; só ABRIR o campo
+// com um item escolhido mostra tudo.
+describe('CreatableCombobox — escolhido digitando', () => {
+    function EscolheAoDigitar() {
+        const [valor, setValor] = React.useState('');
+        const [id, setId] = React.useState<string | null>(null);
+        return (
+            <Campo
+                getDisabledReason={undefined}
+                value={valor}
+                selectedId={id}
+                onTextChange={(t) => { setValor(t); setId(OPCOES.find((o) => o.name === t)?.id ?? null); }}
+                onSelect={(o) => { setValor(o.name); setId(o.id); }}
+            />
+        );
+    }
+
+    it('a lista continua filtrada pelo que se digitou', () => {
+        render(<EscolheAoDigitar />);
+        const campo = screen.getByRole('combobox');
+        fireEvent.focus(campo);
+        fireEvent.change(campo, { target: { value: 'Bia' } });
+        expect(screen.getAllByRole('option').map((o) => o.textContent)).toEqual(['Bia']);
+    });
+
+    it('reabrir pela seta ↓ (lista fechada com Esc) também mostra tudo', () => {
+        render(<EscolheAoDigitar />);
+        const campo = screen.getByRole('combobox');
+        fireEvent.focus(campo);
+        fireEvent.change(campo, { target: { value: 'Bia' } });
+        fireEvent.keyDown(campo, { key: 'Escape' });
+        fireEvent.keyDown(campo, { key: 'ArrowDown' });
+        expect(screen.getAllByRole('option')).toHaveLength(2);
+    });
+
+    it('reabrir o campo com o item escolhido mostra tudo', () => {
+        render(<EscolheAoDigitar />);
+        const campo = screen.getByRole('combobox');
+        fireEvent.focus(campo);
+        fireEvent.change(campo, { target: { value: 'Bia' } });
+        fireEvent.blur(campo);
+        fireEvent.focus(campo);
+        expect(screen.getAllByRole('option')).toHaveLength(2);
+    });
+});

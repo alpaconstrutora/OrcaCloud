@@ -155,6 +155,21 @@ describe('planoDeUniao · revisão', () => {
     for (const b of r.boundaries) for (const v of [b.a.x, b.a.y, b.b.x, b.b.y]) expect(Number.isInteger(v)).toBe(true);
   });
 
+  // Pendente de 07/12/2026: a sobra era um separador NOVO — perdia o id, o uid e o que se anotou nele.
+  it('a sobra do separador que passa do lado comum é o MESMO separador, encurtado (id, uid e anotações ficam)', () => {
+    const { m: m0 } = retangulo([
+      { type: 'AddWall', levelId: '', a: point(3000, 0), b: point(3000, 3000), thicknessMm: 150, heightMm: 2800 },
+      { type: 'AddBoundary', levelId: '', a: point(0, 1500), b: point(6000, 1500), kind: 'DIVISA' },
+    ]);
+    const sep = m0.boundaries[0];
+    const m = applyCommand(m0, { type: 'SetBoundaryEscritura', boundaryId: sep.id, medidaMm: 6000, confrontante: 'Lote 7' }).model;
+    const p = plano(m, [em(m, 1000, 500).id, em(m, 1000, 2500).id]);
+    const r = applyBatch(m, p.comandos).model;
+    expect(r.boundaries).toHaveLength(1);
+    expect(r.boundaries[0]).toMatchObject({ id: sep.id, uid: sep.uid, medidaEscrituraMm: 6000, confrontante: 'Lote 7' });
+    expect([r.boundaries[0].a, r.boundaries[0].b]).toEqual(expect.arrayContaining([point(3000, 1500), point(6000, 1500)]));
+  });
+
   it('lado comum que nem parede nem separador cobre (parede fora de prumo): recusa, em vez de só apagar a etiqueta', () => {
     // Paredes de cima e de baixo partidas em x = 3000: o encaixe de 5 mm junta a ponta (3004, 2997) ao vértice (3000, 3000).
     let m = applyCommand(emptyModel(), { type: 'AddLevel', name: 'T', elevationMm: 0, defaultHeightMm: 2800 }).model;

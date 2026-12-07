@@ -159,13 +159,23 @@ export function planoDeUniao(model: BlueprintModel, spaceIds: readonly string[])
     const trechos = trechosSobre(b);
     if (trechos.length === 0) continue;
     separadores++;
-    comandos.push({ type: 'DeleteBoundary', boundaryId: b.id });
     // O que passa do lado comum continua separando os outros cômodos.
+    const sobras: [number, number][] = [];
     let cursor = 0;
     for (const [de, ate] of [...trechos, [comprimento(b), comprimento(b)] as [number, number]]) {
-      if (de - cursor >= TOL_MM) comandos.push({ type: 'AddBoundary', levelId, a: noPontoEmMm(b, cursor), b: noPontoEmMm(b, de), kind: 'DIVISA' });
+      if (de - cursor >= TOL_MM) sobras.push([cursor, de]);
       cursor = Math.max(cursor, ate);
     }
+    if (sobras.length === 0) {
+      comandos.push({ type: 'DeleteBoundary', boundaryId: b.id });
+      continue;
+    }
+    // A primeira sobra é o MESMO separador encurtado (07/12/2026): fica o id, o uid e o que se anotou nele. As
+    // outras (o lado comum no meio dele) nascem separadores novos.
+    const [inicio, fim] = [noPontoEmMm(b, sobras[0][0]), noPontoEmMm(b, sobras[0][1])];
+    if (inicio.x !== b.a.x || inicio.y !== b.a.y) comandos.push({ type: 'MoveBoundaryVertex', boundaryId: b.id, end: 'a', to: inicio });
+    if (fim.x !== b.b.x || fim.y !== b.b.y) comandos.push({ type: 'MoveBoundaryVertex', boundaryId: b.id, end: 'b', to: fim });
+    for (const [de, ate] of sobras.slice(1)) comandos.push({ type: 'AddBoundary', levelId, a: noPontoEmMm(b, de), b: noPontoEmMm(b, ate), kind: 'DIVISA' });
   }
 
   return { comandos, paredes, aberturas, separadores, nomeMantido: mantida?.name ?? null };

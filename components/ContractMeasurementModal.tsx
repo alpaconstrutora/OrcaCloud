@@ -352,7 +352,7 @@ const ContractMeasurementModal: React.FC<ContractMeasurementModalProps> = ({
                                 "Híbrido" saía para fora do painel. */}
                             <div className="col-span-3 space-y-1.5">
                                 <label className={rotulo}>Tipo de medição</label>
-                                <div className="inline-flex h-9 bg-gray-50 rounded-[6px] p-0.5 border border-gray-100">
+                                <div className="inline-flex h-9 pointer-coarse:h-10 bg-gray-50 rounded-[6px] p-0.5 border border-gray-100">
                                     {(['QUANTITATIVO', 'PERCENTUAL', 'HIBRIDO'] as MeasurementMode[]).map(m => (
                                         <button key={m} type="button" onClick={() => { setMeasurementMode(m); marcarAlterado(); }} className={segmento(measurementMode === m)}>
                                             {MODE_LABELS[m]}

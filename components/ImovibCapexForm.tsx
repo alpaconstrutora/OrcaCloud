@@ -699,14 +699,17 @@ const ImovibCapexForm: React.FC<ImovibCapexFormProps> = ({ study, onDataChanged,
                                     {expandedCategories.includes(category) && (
                                         <div className="p-0 border-t border-slate-200">
                                           <fieldset disabled={!pode} title={!pode ? motivo : undefined} className="imovib-ro min-w-0 border-0 p-0 m-0">
+                                            {/* Rola na horizontal (06/12, tablet): o cartão tem overflow-hidden e, a 768 px, cortava Valor,
+                                                No cálculo e Excluir sem rolagem; o nome ficava espremido ("Comiss…"). */}
+                                            <div className="overflow-x-auto">
                                             <table className="w-full text-left bg-white">
                                                 <thead>
                                                     <tr className="bg-white text-gray-700 font-semibold text-xs border-b border-gray-200">
-                                                        <th className="px-6 py-2 border-r border-gray-100">Rubrica / Linha de Custo</th>
+                                                        <th className="px-6 py-2 border-r border-gray-100 min-w-[14rem]">Rubrica / Linha de Custo</th>
                                                         <th className="px-6 py-2 border-r border-gray-100">Tipo</th>
                                                         <th className="px-6 py-2 border-r border-gray-100">Base</th>
                                                         <th className="px-6 py-2 border-r border-gray-100">Quando sai</th>
-                                                        <th className="px-6 py-2 border-r border-gray-100">Valor</th>
+                                                        <th className="px-6 py-2 border-r border-gray-100 min-w-[10rem]">Valor</th>
                                                         <th className="px-6 py-2 border-r border-gray-100 text-right" title="Valor que entra no cálculo. Rubrica com momento próprio sai com o índice dos meses em que é paga (obra pelo índice da obra; lançamento e vendas pelo das vendas; aquisição sem índice) — por isso o número muda quando o momento muda.">No cálculo</th>
                                                         <th className="px-6 py-2 w-12"></th>
                                                     </tr>
@@ -821,6 +824,7 @@ const ImovibCapexForm: React.FC<ImovibCapexFormProps> = ({ study, onDataChanged,
                                                     ))}
                                                 </tbody>
                                             </table>
+                                            </div>
                                             {incluindoEm === category && (
                                                 <div className="flex flex-wrap items-center gap-2 px-6 py-3 border-t border-slate-100 bg-slate-50/50">
                                                     <input

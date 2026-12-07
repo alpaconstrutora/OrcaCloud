@@ -11,7 +11,8 @@ no domínio:
 | 2 | barras de filtro que quebram, coluna fixa automática no `StandardTable`, ações visíveis sem mouse, `ActionIconButton` no dedo (itens 5–7) | #945 | `9890444` |
 | 3 | coluna fixa nas 104 tabelas escritas à mão | #949 | `122f682` |
 | Sobras | caixa de seleção no dedo, 269 botões e abas à mão, tom da linha na célula presa | #954 | `211ef17` |
-| Rodada 2 | +34 telas medidas (P2–P5): 4 cabeçalhos no §20.0.1, 337 botões `p-1`/`p-1.5` no dedo, coluna fixa em Condomínios/Organizações/Conciliação, barra do Extrato que quebra | #963 | — |
+| Rodada 2 | +34 telas medidas (P2–P5): 4 cabeçalhos no §20.0.1, 337 botões `p-1`/`p-1.5` no dedo, coluna fixa em Condomínios/Organizações/Conciliação, barra do Extrato que quebra | #963 | `0b3dc68` |
+| Rodada 3 | o resto da P2 — gavetas/fichas abertas por clique, Imovib por dentro, ficha de Riscos, logins dos portais: rubricas do Imovib sem rolagem, cabeçalho e e-mail do boleto transbordando a 1024, número partido nos cartões de valor (Venda de Ativos, lista do Imovib), links e botões pequenos | #971 | — |
 
 Resultado medido (21 telas × 768/1024, toque emulado): sem barra lateral em pé, nenhum valor de
 KPI cortado, nenhum título quebrado, nenhuma ação escondida sem mouse, 0 alvos de toque < 32 px,
@@ -24,8 +25,31 @@ Obra, E-commerce, Paramétrico, Plano de Aquisições), alvos < 32 px de até 36
 coluna fixa ligada nas 4 tabelas à mão que não tinham, célula presa por cima em DRE/Controladoria/
 Fluxo de caixa.
 
-**Pendências** — ver [o fim deste arquivo](#pendências). P3, P4 e P5 fechadas; P2 parcial. Nenhuma
-bloqueia o uso no tablet nas telas medidas.
+Rodada 3 (06/12, roteiro `C:\tmp\pwtest\tablet-rodada3.cjs`, fora do repositório): abre o que só
+aparece depois de um clique — o "Novo…" de 21 telas (topo numa organização: com "Todas" ele só pede
+a organização), a 1ª linha (pelo botão "Editar…/Ver detalhes" da linha; as listas daqui não abrem
+por clique na linha), as 13 abas do Imovib com as sub-abas, a ficha de Riscos ("Novo risco": não há
+nenhum risco no banco) e os logins dos 7 portais. Bloqueia toda gravação. Defeitos achados, todos
+corrigidos e medidos de novo no build da frente (0 restantes):
+- **Imovib › Orçamento › Rubricas**: a tabela, num cartão `overflow-hidden`, cortava Valor, No
+  cálculo e Excluir a 768 px SEM rolagem (nome espremido em "Comiss…") → `overflow-x-auto` +
+  largura mínima no nome e no valor.
+- **Ficha do boleto a 1024 (menu aberto)**: as ações (`shrink-0`) não cabiam ao lado do título — o
+  "Excluir" ficava por cima do banco — e o e-mail da auditoria, uma "palavra" só, empurrava a tela
+  53 px → cabeçalho que quebra (ações descem, à direita) e `overflow-wrap: anywhere` no e-mail.
+- **Número partido no cartão de valor** ("R$ 3.625.0" / "00"): Venda de Ativos (5 cartões a partir
+  de `md`) e lista do Imovib (a partir de `lg`) → 5 colunas só em `xl`. A quebra "R$" / "30.000.001"
+  é a do `KpiCard` e não é defeito.
+- **Alvos < 32 px**: "À vista/Parcelado" (pedido, cotação, contrato, medição: 30 px → `h-10` no
+  dedo), trilha de navegação (todas as telas com `Breadcrumb`), "Mover" e "Buscar Salvo/Gerenciar"
+  do contrato, "Gerenciar" do tipo de imóvel, "Excluir" da tarefa, "Ver pedido de compra" (NF-e),
+  "Abrir" do documento do boleto, 3 links do Imovib, controles da capa da Oportunidade (22 → 32 px)
+  e os links dos logins de portal ("Esqueci minha senha", "Primeiro acesso", "Criar conta").
+Medido sem defeito: a ficha de Riscos, 15 formulários "Novo…", as 13 abas do Imovib.
+
+**Pendências** — ver [o fim deste arquivo](#pendências). P2, P3, P4 e P5 fechadas (da P2 sobram só
+os portais por dentro, que dependem de conta de teste). Nenhuma bloqueia o uso no tablet nas telas
+medidas.
 
 ## Pedido original
 
@@ -212,7 +236,7 @@ para não se perderem.
 | # | Pendência | Por que ficou | Como fechar |
 |---|---|---|---|
 | P1 | **Nenhum tablet de verdade.** Toda medição foi no Chromium com toque emulado (`hover: none`, `pointer: coarse`). | não havia aparelho na sessão | abrir orcacloud.pages.dev num iPad/Android (Safari e Chrome), em pé e deitado: menu em gaveta, caixa de seleção desenhada, ações sem mouse, rolar uma tabela larga |
-| P2 | **Telas fora da medição — PARCIAL (06/12).** Medidas mais 34 (lista `TELAS_RODADA2` do roteiro: RH, Condomínios, Planta, Diário, Qualidade/SiAC, Pós-obra, Locações, Recebimentos, Almoxarifado, Controladoria, NF-e, Extrato, Conciliação, Tributos, DRE, Fluxo, Oportunidades, Diretoria, Treinamentos, Organizações e as telas da P3); o que acharam foi corrigido na rodada 2. **Faltam:** Portais (login próprio), Imovib (abas internas), Riscos (detalhe) e gavetas/modais (precisam de clique). | escopo do pedido = telas principais | Portais: roteiro com o login do portal; gavetas: o roteiro abrir cada uma antes de medir (o usuário roda: senha em `PW_SENHA`) |
+| P2 | ✅ **Fechada (06/12), menos os portais por dentro.** Rodada 2: mais 34 telas principais. Rodada 3: gavetas/fichas abertas por clique, Imovib por dentro, ficha de Riscos e os logins dos 7 portais — o que acharam foi corrigido (ver Status). **Sobra: os portais POR DENTRO** (Cliente, Corretor, Investidor, Fornecedor, Parceiro, Síndico). | abrir um portal grava: o login chama `portal_token_para_mim` (cria/renova o link da pessoa) e as leituras `*_get_data` marcam o último uso do link (o Investidor ainda insere em `investor_portal_acessos`) — abrir o link de um cliente real registraria um acesso falso dele. O corretor de teste do agente-leitura não tem organização nem link: a RPC devolve `sem_organizacao` e o app volta à escolha de portal | decisão do usuário: contas de teste ligadas a uma organização (uma por portal), ou aceitar marcar o último uso de um link real; com isso, o grupo `corretor` do roteiro da rodada 3 mede por dentro |
 | P3 | ✅ **Fechada (06/12).** Dos 12 cabeçalhos antigos, 4 quebravam o título (CentralObra, EcommerceDashboard, ParametricEstimator, ProcurementModule) → §20.0.1. 6 cabem em 1 linha a 768/1024 e ficam como estão (BIDashboard, LaborCargos, ServicesPipeline, BlueprintModule, DiaryProjectsList, WarrantyModule). `PlanningList` é código morto (não está em rota). `OpuraGovernanceModule` não tem `<h1>` na org medida (abre vazio sem org específica) — sem defeito medível. | — | — |
 | P4 | ✅ **Fechada (06/12), sem defeito.** Colaboradores e Rubricas a 768/1024: nada cortado, título em 1 linha; o `md:flex-nowrap` cabe. | — | — |
 | P5 | ✅ **Fechada (06/12).** Planejamento a 768/1024: "Atualizar dados" inteiro, nada cortado no topo. | — | — |

@@ -1170,8 +1170,10 @@ const BoletoFormModal: React.FC<BoletoFormModalProps> = ({
     return (
         <div className="flex flex-col">
             <div className="w-full">
-                {/* Header */}
-                <div className="sticky top-0 bg-white border-b border-gray-100 px-6 py-4 flex items-center justify-between gap-4 z-10">
+                {/* Header — QUEBRA a linha (06/12, tablet): a 1024 px com o menu aberto as ações
+                    (shrink-0) não cabiam ao lado do título, o "Excluir" ficava por cima do nome do
+                    banco e a tela transbordava 53 px. Sem espaço, as ações descem, à direita. */}
+                <div className="sticky top-0 bg-white border-b border-gray-100 px-6 py-4 flex flex-wrap items-center justify-between gap-x-4 gap-y-3 z-10">
                     <div className="flex items-center gap-3 min-w-0">
                         <button
                             onClick={onClose}
@@ -1180,8 +1182,8 @@ const BoletoFormModal: React.FC<BoletoFormModalProps> = ({
                         >
                             <ArrowLeft className="w-5 h-5" />
                         </button>
-                        <div>
-                        <h2 className="text-xl font-black text-gray-900 flex items-center gap-2">
+                        <div className="min-w-0">
+                        <h2 className="text-xl font-black text-gray-900 flex flex-wrap items-baseline gap-x-2">
                             {isCreating ? 'Capturar Boleto' : `Boleto · ${boleto?.banco_nome ?? 'Documento'}`}
                             {!isCreating && boleto?.numero != null && (
                                 <span className="text-sm font-semibold text-gray-400">
@@ -1218,7 +1220,7 @@ const BoletoFormModal: React.FC<BoletoFormModalProps> = ({
                         do título, como na edição — estavam no fim da coluna direita, abaixo de todos os
                         campos (13/11/2026, item 4; guia §25, variante "ações na linha do título"). */}
                     {!boleto && pendingFile && (
-                        <div className="flex flex-wrap items-center justify-end gap-2 shrink-0">
+                        <div className="flex flex-wrap items-center justify-end gap-2 shrink-0 ml-auto">
                             <button
                                 onClick={() => { setPendingFile(null); setPendingExtraction(null); setDocumentoBlobUrl(null); }}
                                 disabled={busy}
@@ -1247,7 +1249,7 @@ const BoletoFormModal: React.FC<BoletoFormModalProps> = ({
                         </div>
                     )}
                     {boleto && (
-                        <div className="flex flex-wrap items-center justify-end gap-2 shrink-0">
+                        <div className="flex flex-wrap items-center justify-end gap-2 shrink-0 ml-auto">
                         {boleto.status === 'pago' && (
                             <button
                                 onClick={() => abrirTransicao('rascunho')}
@@ -1574,7 +1576,7 @@ const BoletoFormModal: React.FC<BoletoFormModalProps> = ({
                                     <div className="px-6 py-3 flex items-center justify-between gap-3 text-xs text-gray-500 border-t border-gray-100">
                                         <span className="truncate" title={boleto.documento_nome}>{boleto.documento_nome}</span>
                                         {documentoUrl && (
-                                            <a href={documentoUrl} target="_blank" rel="noopener noreferrer" className="shrink-0 text-blue-600 hover:underline flex items-center gap-1">
+                                            <a href={documentoUrl} target="_blank" rel="noopener noreferrer" className="shrink-0 text-blue-600 hover:underline flex items-center gap-1 pointer-coarse:py-2 pointer-coarse:-my-2">
                                                 <Eye className="w-3 h-3" /> Abrir
                                             </a>
                                         )}
@@ -1919,7 +1921,9 @@ const BoletoFormModal: React.FC<BoletoFormModalProps> = ({
                                                 return (
                                                     <li key={a.id} className="py-2.5 flex items-start gap-3 text-sm">
                                                         <span className="text-gray-500 whitespace-nowrap w-36 shrink-0">{formatDateTimeBR(a.created_at)}</span>
-                                                        <span className="min-w-0">
+                                                        {/* anywhere: o e-mail é uma "palavra" só e, a 1024 px com o menu
+                                                            aberto, empurrava a tela 53 px para o lado (06/12, tablet) */}
+                                                        <span className="min-w-0 [overflow-wrap:anywhere]">
                                                             <span className="text-gray-800">{ROTULO_AUDITORIA[a.acao] ?? a.acao}</span>
                                                             <span className="text-gray-400"> · {a.metodo === 'sistema' ? 'Sistema' : (a.usuario_email ?? 'Usuário')}</span>
                                                             {detalhe && <span className="block text-xs text-gray-500 truncate" title={detalhe}>{detalhe}</span>}

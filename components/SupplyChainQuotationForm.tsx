@@ -699,7 +699,7 @@ const SupplyChainQuotationForm: React.FC<SupplyChainQuotationFormProps> = ({ onB
                                     <div className="md:col-span-2 grid grid-cols-1 md:grid-cols-2 gap-4 p-4 bg-gray-50 rounded-xl border border-gray-100 mt-2">
                                         <div>
                                             <label className="block text-xs font-semibold text-slate-500 mb-1.5">Condição de Pagamento</label>
-                                            <div className="flex h-9 bg-white rounded-[6px] p-0.5 border border-gray-200">
+                                            <div className="flex h-9 pointer-coarse:h-10 bg-white rounded-[6px] p-0.5 border border-gray-200">
                                                 <button
                                                     type="button"
                                                     onClick={() => setFormData(prev => ({ ...prev, paymentTermType: 'Vista' }))}

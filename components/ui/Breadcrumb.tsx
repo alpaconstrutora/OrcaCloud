@@ -48,7 +48,7 @@ export const Breadcrumb: React.FC<BreadcrumbProps> = ({ items, className = '' })
                             <button
                                 type="button"
                                 onClick={item.onClick}
-                                className="hover:text-blue-600 transition-colors truncate max-w-[16rem]"
+                                className="hover:text-blue-600 transition-colors truncate max-w-[16rem] pointer-coarse:py-2 pointer-coarse:-my-2"
                             >
                                 {item.label}
                             </button>

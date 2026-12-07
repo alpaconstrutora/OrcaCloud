@@ -908,7 +908,7 @@ export const ContractModal: React.FC<ContractModalProps> = ({
                                             <button
                                                 type="button"
                                                 onClick={onMoverOrganizacao}
-                                                className="flex items-center gap-1 text-xs font-medium text-blue-600 hover:text-blue-700 hover:underline shrink-0"
+                                                className="flex items-center gap-1 text-xs font-medium text-blue-600 hover:text-blue-700 hover:underline shrink-0 pointer-coarse:py-2 pointer-coarse:-my-2"
                                                 title="Mover este contrato, com títulos e documentos, para outra organização"
                                             >
                                                 <ArrowRightLeft className="w-3 h-3" /> Mover
@@ -1173,12 +1173,12 @@ export const ContractModal: React.FC<ContractModalProps> = ({
                                             <label className="text-xs font-semibold text-slate-500">Escopo / Objeto do Contrato</label>
                                             <div className="flex gap-2">
                                                 <button type="button" onClick={() => setScopePickerOpen(true)}
-                                                    className="text-xs font-medium text-blue-600 hover:text-blue-800">
+                                                    className="text-xs font-medium text-blue-600 hover:text-blue-800 pointer-coarse:py-2 pointer-coarse:-my-2">
                                                     Buscar Salvo
                                                 </button>
                                                 <span className="text-gray-200">|</span>
                                                 <button type="button" onClick={() => setScopeManagerOpen(true)}
-                                                    className="text-xs font-medium text-gray-400 hover:text-gray-700">
+                                                    className="text-xs font-medium text-gray-400 hover:text-gray-700 pointer-coarse:py-2 pointer-coarse:-my-2">
                                                     Gerenciar
                                                 </button>
                                             </div>
@@ -1530,7 +1530,7 @@ export const ContractModal: React.FC<ContractModalProps> = ({
                                 )}
                                 <div className="space-y-1.5">
                                     <label className="text-xs font-semibold text-slate-500 ml-1">Condição de Pagamento</label>
-                                    <div className="flex h-9 bg-gray-50 rounded-[6px] p-0.5 border border-gray-100">
+                                    <div className="flex h-9 pointer-coarse:h-10 bg-gray-50 rounded-[6px] p-0.5 border border-gray-100">
                                         <button
                                             type="button"
                                             onClick={() => setFormData({ ...formData, payment_term_type: 'Vista' })}

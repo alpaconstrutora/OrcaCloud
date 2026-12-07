@@ -686,7 +686,7 @@ function DocumentDetail({
             onViewOrder && (
               <button
                 onClick={() => onViewOrder(invoice.purchase_order_id!)}
-                className="text-sm font-medium text-blue-600 hover:underline"
+                className="text-sm font-medium text-blue-600 hover:underline pointer-coarse:py-1.5 pointer-coarse:-my-1.5"
               >
                 Ver pedido de compra
               </button>

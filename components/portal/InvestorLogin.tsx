@@ -231,6 +231,8 @@ const InvestorLogin: React.FC<{ onBack?: () => void }> = ({ onBack }) => {
 
     const ladoEntrarAtivo = !cadastro;
     const corDoLink = 'font-semibold text-[var(--acento)] hover:brightness-125';
+    // Alvo de toque (06/12, tablet): links de texto de 16–20 px crescem para 32 px no dedo.
+    const toqueDoLink = 'pointer-coarse:py-1.5 pointer-coarse:-my-1.5';
 
     // Painel diagonal: na entrada fica à direita inclinado para um lado; no
     // cadastro, à esquerda inclinado para o outro. O transform interpola os dois.
@@ -345,7 +347,7 @@ const InvestorLogin: React.FC<{ onBack?: () => void }> = ({ onBack }) => {
                                     valor={senha} aoMudar={setSenha} autoComplete="current-password" placeholder="Sua senha"
                                 />
                                 <div className="mt-2 text-right">
-                                    <button type="button" onClick={() => trocarModo('esqueci')} className={`text-xs ${corDoLink}`}>
+                                    <button type="button" onClick={() => trocarModo('esqueci')} className={`text-xs ${corDoLink} pointer-coarse:py-2 pointer-coarse:-my-2`}>
                                         Esqueci minha senha
                                     </button>
                                 </div>
@@ -354,13 +356,13 @@ const InvestorLogin: React.FC<{ onBack?: () => void }> = ({ onBack }) => {
                         {rodapeDoFormulario('il-entrar', modoDoLadoEntrar, 3, ladoEntrarAtivo, 'esquerda')}
                         <p {...escalonado(ladoEntrarAtivo, 4, 'esquerda', 'text-center text-sm text-slate-400')}>
                             {modo === 'esqueci' ? (
-                                <button type="button" onClick={() => trocarModo('entrar')} className={corDoLink}>
+                                <button type="button" onClick={() => trocarModo('entrar')} className={`${corDoLink} ${toqueDoLink}`}>
                                     Voltar para entrar
                                 </button>
                             ) : (
                                 <>
                                     Ainda não tem acesso?{' '}
-                                    <button type="button" onClick={() => trocarModo('cadastro')} className={corDoLink}>
+                                    <button type="button" onClick={() => trocarModo('cadastro')} className={`${corDoLink} ${toqueDoLink}`}>
                                         Criar conta
                                     </button>
                                 </>
@@ -394,7 +396,7 @@ const InvestorLogin: React.FC<{ onBack?: () => void }> = ({ onBack }) => {
                         {rodapeDoFormulario('il-cadastro', 'cadastro', 3, cadastro, 'direita')}
                         <p {...escalonado(cadastro, 4, 'direita', 'text-center text-sm text-slate-400')}>
                             Já tem acesso?{' '}
-                            <button type="button" onClick={() => trocarModo('entrar')} className={corDoLink}>
+                            <button type="button" onClick={() => trocarModo('entrar')} className={`${corDoLink} ${toqueDoLink}`}>
                                 Entrar
                             </button>
                         </p>

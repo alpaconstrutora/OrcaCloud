@@ -280,7 +280,7 @@ const PropertyModal: React.FC<PropertyModalProps> = ({ isOpen, onClose, onSubmit
                                         <button
                                             type="button"
                                             onClick={() => setIsTypesManagerOpen(true)}
-                                            className="flex items-center gap-1 text-[11px] font-medium text-blue-500 hover:text-blue-700"
+                                            className="flex items-center gap-1 text-[11px] font-medium text-blue-500 hover:text-blue-700 pointer-coarse:py-2 pointer-coarse:-my-2"
                                         >
                                             <Settings className="w-3 h-3" />
                                             Gerenciar

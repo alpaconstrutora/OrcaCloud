@@ -234,7 +234,7 @@ const ImovibDashboard: React.FC<ImovibDashboardProps> = ({ onNewStudy, onViewStu
             </div>
 
             {/* KPIs — §4.2 (total em destaque + decomposição da carteira) */}
-            <div className="grid grid-cols-2 lg:grid-cols-5 gap-4">
+            <div className="grid grid-cols-2 xl:grid-cols-5 gap-4">
                 <KpiCard shadow={false} size="lg" className="col-span-2" label="Total de estudos" value={kpis.total} icon={<BarChart className="w-4 h-4" />} color="blue" />
                 <KpiCard shadow={false} size="sm" label="VGV da carteira" value={formatMoney(kpis.vgv)} icon={<Landmark className="w-4 h-4" />} color="indigo" />
                 <KpiCard shadow={false} size="sm" label="VPL da carteira" value={formatMoney(kpis.vpl)} icon={<TrendingUp className="w-4 h-4" />} color="emerald" />

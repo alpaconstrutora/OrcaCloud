@@ -137,7 +137,9 @@ const PortalLogin: React.FC<{ entrada: EntradaDoPortal }> = ({ entrada }) => {
     };
 
     const classeInput = `h-10 w-full rounded-[6px] border border-slate-300 pl-9 pr-3 text-sm text-slate-900 outline-none transition-colors focus:ring-2 ${cores.foco}`;
-    const classeLink = `text-xs font-medium ${cores.link}`;
+    // Alvo de toque (06/12, tablet): o texto tem 16–20 px de altura; no dedo a área cresce
+    // para 32 px sem mexer no desenho (padding + margem negativa).
+    const classeLink = `text-xs font-medium ${cores.link} pointer-coarse:py-2 pointer-coarse:-my-2`;
 
     return (
         <div className="min-h-screen bg-white lg:grid lg:grid-cols-2">
@@ -261,14 +263,14 @@ const PortalLogin: React.FC<{ entrada: EntradaDoPortal }> = ({ entrada }) => {
                         {motivo && <p id="pl-motivo" className="text-center text-xs text-slate-400">{motivo}</p>}
 
                         {modo !== 'entrar' && (
-                            <button type="button" onClick={() => trocarModo('entrar')} className={`w-full text-center text-sm font-medium ${cores.link}`}>
+                            <button type="button" onClick={() => trocarModo('entrar')} className={`w-full text-center text-sm font-medium ${cores.link} pointer-coarse:py-1.5 pointer-coarse:-my-1.5`}>
                                 Voltar para entrar
                             </button>
                         )}
                         {modo === 'entrar' && entrada.permitePrimeiroAcesso && (
                             <p className="text-center text-sm text-slate-500">
                                 Primeiro acesso?{' '}
-                                <button type="button" onClick={() => trocarModo('primeiro-acesso')} className={`font-medium ${cores.link}`}>
+                                <button type="button" onClick={() => trocarModo('primeiro-acesso')} className={`font-medium ${cores.link} pointer-coarse:py-1.5 pointer-coarse:-my-1.5`}>
                                     Crie sua senha
                                 </button>
                             </p>

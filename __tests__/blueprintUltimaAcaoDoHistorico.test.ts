@@ -26,14 +26,18 @@ describe('ultimaAcaoDoHistorico', () => {
     act(() => {
       h.result.current.run({ type: 'AddWall', levelId, a: { x: 0, y: 0 }, b: { x: 3000, y: 0 }, thicknessMm: 150, heightMm: 2800 });
     });
-    expect(h.result.current.ultimaAcaoDoHistorico?.tipo).toBe('EDITAR');
+    expect(h.result.current.ultimaAcaoDoHistorico).toMatchObject({ tipo: 'EDITAR', passo: 1 });
+    const geracao = h.result.current.ultimaAcaoDoHistorico!.geracao;
     act(() => h.result.current.undo());
-    expect(h.result.current.ultimaAcaoDoHistorico?.tipo).toBe('DESFAZER');
+    expect(h.result.current.ultimaAcaoDoHistorico).toMatchObject({ tipo: 'DESFAZER', passo: 0, geracao });
     act(() => h.result.current.redo());
-    expect(h.result.current.ultimaAcaoDoHistorico?.tipo).toBe('REFAZER');
+    expect(h.result.current.ultimaAcaoDoHistorico).toMatchObject({ tipo: 'REFAZER', passo: 1, geracao });
     const seq = h.result.current.ultimaAcaoDoHistorico!.seq;
     act(() => h.result.current.reload());
     await waitFor(() => expect(h.result.current.ultimaAcaoDoHistorico?.tipo).toBe('EDITAR'));
     expect(h.result.current.ultimaAcaoDoHistorico!.seq).toBeGreaterThan(seq);
+    // Histórico novo: passo 0 de outra geração (os passos da antiga não se comparam).
+    expect(h.result.current.ultimaAcaoDoHistorico).toMatchObject({ passo: 0 });
+    expect(h.result.current.ultimaAcaoDoHistorico!.geracao).not.toBe(geracao);
   });
 });

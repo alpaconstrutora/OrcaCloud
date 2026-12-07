@@ -6633,6 +6633,11 @@ export class ModelHistory {
     return this.cursor > 0;
   }
 
+  /** Em que passo do histórico o desenho está (0 = o carregado). Desfazer volta um; editar e refazer andam um. */
+  get posicao(): number {
+    return this.cursor;
+  }
+
   get canRedo(): boolean {
     return this.cursor < this.states.length - 1;
   }

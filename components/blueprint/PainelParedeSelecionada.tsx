@@ -15,6 +15,7 @@ import {
   type Brise,
 } from '../../utils/blueprintKernel';
 import { casasEmCm, cmParaMm, mmParaCm } from '../../utils/blueprintMedidaCm';
+import { folhasDaPortaDeCorrer } from '../../utils/blueprintFolhas';
 import ControleDeSobreposicao from './ControleDeSobreposicao';
 import IdentificadorDoElemento from './IdentificadorDoElemento';
 import CustoDoElemento from './CustoDoElemento';
@@ -222,6 +223,11 @@ interface Props {
    */
   onModeloCorrer?: (modelo: ModeloDeCorrer) => void;
   /**
+   * QUANTAS FOLHAS a de correr tem (07/12/2026: a gaveta não deixava passar de 2 para 3 ou 4 — o "+ Folha" ficava
+   * lá no fim). Quem chama roda `comandosDasFolhasDeCorrer`: todas de correr, 80 cm por folha no mínimo.
+   */
+  onFolhasCorrer?: (n: number) => void;
+  /**
    * O painel do TIPO DE ESQUADRIA, montado por quem tem o catálogo e o lote
    * de comandos em mãos (`PainelEsquadria`). Slot pela razão de `camadasSlot`.
    */
@@ -241,6 +247,12 @@ interface Props {
 }
 
 type TipoDeAbertura = 'door' | 'window' | 'passage' | 'sliding';
+
+/** 2, 3 ou 4 folhas, todas de correr — o que o seletor da gaveta oferece; o resto é "personalizada". */
+const folhasNoSeletor = (a: Pick<Opening, 'configuracao'>) => {
+  const n = folhasDaPortaDeCorrer(a);
+  return n != null && n >= 2 && n <= 4 ? n : null;
+};
 
 export default function PainelParedeSelecionada({
   parede,
@@ -271,6 +283,7 @@ export default function PainelParedeSelecionada({
   onTamanhoAbertura,
   onTipoAbertura,
   onModeloCorrer,
+  onFolhasCorrer,
   esquadriaSlot,
   tomadasSlot,
   livreMm = null,
@@ -377,6 +390,31 @@ export default function PainelParedeSelecionada({
                 <option value="correr">De correr (folhas)</option>
                 <option value="deslizar">De deslizar</option>
                 <option value="embutida">Embutida</option>
+              </select>
+            </label>
+          )}
+
+          {abertura.kind === 'sliding' && modeloDeCorrer(abertura) === 'correr' && onFolhasCorrer && (
+            <label className="mt-2 flex items-center gap-2 text-xs text-slate-600">
+              Folhas
+              <select
+                value={folhasNoSeletor(abertura) ?? 'personalizada'}
+                onChange={(e) => onFolhasCorrer(Number(e.target.value))}
+                aria-label="Folhas da porta de correr"
+                title="Todas de correr, cada uma no seu trilho a partir de 3; a largura sobe para 80 cm por folha se estiver menor"
+                className="rounded-md border border-gray-300 px-2 py-1 text-xs bg-white enabled:hover:border-gray-400"
+              >
+                {/* Com folha fixa (ou mais de 4), a configuração é do bloco Folhas lá embaixo: o seletor só a nomeia. */}
+                {folhasNoSeletor(abertura) == null && (
+                  <option value="personalizada" disabled>
+                    {abertura.configuracao?.folhas.length ?? 0} folhas (personalizada)
+                  </option>
+                )}
+                {[2, 3, 4].map((n) => (
+                  <option key={n} value={n}>
+                    {n} folhas
+                  </option>
+                ))}
               </select>
             </label>
           )}

@@ -90,10 +90,35 @@ describe('PainelParedeSelecionada · modelos de porta de correr (03/12/2026)', (
         onFlipAbertura={vi.fn()}
         onTamanhoAbertura={vi.fn()}
         onModeloCorrer={onModeloCorrer}
+        onFolhasCorrer={onFolhasCorrer}
       />,
     );
     return onModeloCorrer;
   };
+  const onFolhasCorrer = vi.fn();
+  const folhas = () => screen.queryByRole('combobox', { name: 'Folhas da porta de correr' }) as HTMLSelectElement | null;
+  const deCorrer = (n: number) => porta({ kind: 'sliding', embutida: false, configuracao: { folhas: Array.from({ length: n }, () => ({ mecanismo: 'CORRER' as const, larguraPct: 0 })).map((f, i, a) => ({ ...f, larguraPct: i === 0 ? 100 - Math.floor(100 / a.length) * (a.length - 1) : Math.floor(100 / a.length) })) } });
+
+  // 07/12/2026: *"na gaveta propriedades não consigo alterar uma porta de duas folhas para 3 / 4 folhas"*.
+  it('de correr com folhas: o seletor de folhas fica junto do modelo e pede 3 ou 4', async () => {
+    onFolhasCorrer.mockClear();
+    comAbertura(deCorrer(2));
+    expect(folhas()!.value).toBe('2');
+    expect([...folhas()!.options].map((o) => o.value)).toEqual(['2', '3', '4']);
+    await userEvent.setup().selectOptions(folhas()!, '3');
+    expect(onFolhasCorrer).toHaveBeenCalledWith(3);
+  });
+
+  it('com folha fixa (personalizada), o seletor diz quantas e "personalizada"; de deslizar não tem seletor', () => {
+    comAbertura(porta({ kind: 'sliding', embutida: false, configuracao: { folhas: [{ mecanismo: 'FIXA', larguraPct: 50 }, { mecanismo: 'CORRER', larguraPct: 50 }] } }));
+    expect(folhas()!.selectedOptions[0].textContent).toMatch(/2 folhas.*personalizada/i);
+    cleanup();
+    comAbertura(deCorrer(5));
+    expect(folhas()!.selectedOptions[0].textContent).toMatch(/5 folhas.*personalizada/i);
+    cleanup();
+    comAbertura(porta({ kind: 'sliding', embutida: false }));
+    expect(folhas()).toBeNull();
+  });
   const modelo = () => screen.queryByRole('combobox', { name: 'Modelo da porta de correr' }) as HTMLSelectElement | null;
 
   it('a porta de correr mostra o modelo dela, pelo nome e no seletor', () => {

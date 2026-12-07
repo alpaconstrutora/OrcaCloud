@@ -550,7 +550,7 @@ export default function TelaAmbientes({
     setRolarPara(novo.id);
     // eslint-disable-next-line react-hooks/exhaustive-deps -- `ordem` é lida no momento em que o cômodo nasce
   }, [model, criando, levelId]);
-  // Pavimento cópia do tipo: a geometria e as etiquetas vêm do tipo (o kernel recusaria — e o separador nem é travado).
+  // Pavimento cópia do tipo: a geometria e as etiquetas vêm do tipo (o kernel recusa — o separador também, desde o kernel 0.113.0).
   const copiaDoTipo = !!model.levels.find((l) => l.id === levelId)?.tipoDeId;
   const motivoDaEdicao = divisao ? MOTIVO_DIVIDINDO : copiaDoTipo ? MOTIVO_COPIA_NAS_FERRAMENTAS : null;
   const motivoDoTraco = (pronto: boolean) => motivoDaEdicao ?? (!levelId ? 'Escolha o pavimento' : !pronto ? 'Indisponível nesta tela' : null);

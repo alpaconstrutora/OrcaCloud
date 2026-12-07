@@ -127,3 +127,100 @@ describe('vincular e propagar', () => {
     expect(snapshotHash(depois)).toBe(snapshotHash(volta));
   });
 });
+
+/**
+ * SEPARADOR NO PAVIMENTO TIPO (07/12/2026). O separador (`DIVISA`) não propagava: o tipo dividido em Closet e Sala dava
+ * um cômodo só em cada andar cópia, com as duas etiquetas dentro (valia a mais antiga). E na cópia ele se editava à
+ * vontade (a recusa não olhava separador). Agora propaga como a parede, e na cópia é recusado. O limite do TERRENO e a
+ * faixa restrita continuam do pavimento (o lote fica no térreo, que costuma ser o tipo) — não se copiam.
+ */
+describe('separador no pavimento tipo', () => {
+  function comCopia() {
+    const { m, t } = terreo();
+    let x = applyCommand(m, { type: 'AddLevel', name: '1º andar', elevationMm: 2800, defaultHeightMm: 2800, tipoDeId: t }).model;
+    const p1 = x.levels[1].id;
+    x = applyCommand(x, { type: 'AddBoundary', levelId: t, a: point(2000, 0), b: point(2000, 4000), kind: 'DIVISA' }).model;
+    const menor = x.spaces.filter((s) => s.levelId === t).sort((a, b) => a.areaMm2 - b.areaMm2)[0];
+    x = applyCommand(x, { type: 'NameSpace', spaceId: menor.id, name: 'Closet' }).model;
+    return { x, t, p1 };
+  }
+  const divisas = (m: BlueprintModel, id: string) => m.boundaries.filter((b) => b.levelId === id && b.kind === 'DIVISA');
+
+  it('traçado no tipo, nasce na cópia: dois cômodos com os mesmos nomes; mover e apagar no tipo acompanham', () => {
+    const { x, t, p1 } = comCopia();
+    expect(divisas(x, p1).map((b) => [b.a, b.b])).toEqual([[point(2000, 0), point(2000, 4000)]]);
+    expect(doNivel(x, p1).spaces.map((s) => s.name).sort()).toEqual(['Closet', 'Sala']);
+    const idNaCopia = divisas(x, p1)[0].id;
+    const movido = applyCommand(x, { type: 'MoveBoundaryVertex', boundaryId: divisas(x, t)[0].id, end: 'a', to: point(2500, 0) }).model;
+    expect(movido.boundaries.find((b) => b.id === idNaCopia)!.a).toEqual(point(2500, 0));
+    const apagado = applyCommand(x, { type: 'DeleteBoundary', boundaryId: divisas(x, t)[0].id }).model;
+    expect(divisas(apagado, p1)).toEqual([]);
+  });
+
+  it('na cópia, separador não se traça, não se move, não se desloca, não se apaga', () => {
+    const { x, p1 } = comCopia();
+    const id = divisas(x, p1)[0].id;
+    const recusas: Command[] = [
+      { type: 'AddBoundary', levelId: p1, a: point(4000, 0), b: point(4000, 4000), kind: 'DIVISA' },
+      // Sem `kind`, o kernel grava DIVISA (revisão de 07/12/2026: escapava da recusa e sumia na próxima sincronização).
+      { type: 'AddBoundary', levelId: p1, a: point(4000, 0), b: point(4000, 4000) },
+      { type: 'MoveBoundaryVertex', boundaryId: id, end: 'a', to: point(2500, 0) },
+      { type: 'TranslateEntities', wallIds: [], boundaryIds: [id], structuralIds: [], delta: point(300, 0), manterJuncoes: false },
+      { type: 'DeleteBoundary', boundaryId: id },
+    ];
+    for (const c of recusas) expect(() => applyCommand(x, c), c.type).toThrow(/cópia do pavimento tipo "Térreo"/);
+  });
+
+  it('o limite do terreno no tipo NÃO se copia, e na cópia continua livre', () => {
+    const { x, t, p1 } = comCopia();
+    const comLote = applyCommand(x, { type: 'AddBoundary', levelId: t, a: point(-5000, -5000), b: point(15000, -5000), kind: 'TERRENO' }).model;
+    expect(comLote.boundaries.filter((b) => b.levelId === p1 && b.kind === 'TERRENO')).toEqual([]);
+    const naCopia = applyCommand(comLote, { type: 'AddBoundary', levelId: p1, a: point(-5000, 9000), b: point(15000, 9000), kind: 'TERRENO' }).model;
+    expect(naCopia.boundaries.filter((b) => b.levelId === p1 && b.kind === 'TERRENO')).toHaveLength(1);
+  });
+
+  it('canônico: ida e volta byte a byte, e um comando depois não muda o hash', () => {
+    const { x } = comCopia();
+    const json = canonicalPayload(x);
+    const volta = modelFromCanonicalPayload(parseCanonicalPayload(json));
+    expect(canonicalPayload(volta)).toBe(json);
+    const depois = applyCommand(volta, { type: 'SetLevelProps', levelId: volta.levels[1].id, name: '1º andar' }).model;
+    expect(snapshotHash(depois)).toBe(snapshotHash(volta));
+  });
+});
+
+/**
+ * MANTER JUNÇÕES NÃO ATRAVESSA PAVIMENTO (revisão de 07/12/2026). A vizinhança de quem estica era procurada em TODOS os
+ * pavimentos: deslocar um limite do 2º andar esticava a parede do térreo que tinha a ponta no mesmo ponto. Com o
+ * separador copiado do tipo, isso virou caminho para uma edição na cópia vazar para o tipo.
+ */
+describe('manter junções fica no pavimento', () => {
+  function doisAndares() {
+    let m = applyBatch(emptyModel(), [
+      { type: 'AddLevel', name: 'Térreo', elevationMm: 0, defaultHeightMm: 2800 },
+      { type: 'AddLevel', name: '2º andar', elevationMm: 2800, defaultHeightMm: 2800 },
+    ]).model;
+    const [a, b] = m.levels.map((l) => l.id);
+    m = applyBatch(m, [
+      { type: 'AddWall', levelId: a, a: point(0, 0), b: point(3000, 0), thicknessMm: 150, heightMm: 2800 },
+      { type: 'AddWall', levelId: b, a: point(3000, 0), b: point(3000, 3000), thicknessMm: 150, heightMm: 2800 },
+      { type: 'AddBoundary', levelId: b, a: point(3000, 0), b: point(6000, 0), kind: 'TERRENO' },
+    ]).model;
+    const doTerreo = m.walls.find((w) => w.levelId === a)!;
+    return { m, a, b, doTerreo };
+  }
+
+  it('deslocar com "manter junções" no 2º andar não estica a parede do térreo', () => {
+    const { m, b, doTerreo } = doisAndares();
+    const limite = m.boundaries.find((x) => x.levelId === b)!.id;
+    const x = applyCommand(m, { type: 'TranslateEntities', wallIds: [], boundaryIds: [limite], structuralIds: [], delta: point(0, 500), manterJuncoes: true }).model;
+    expect(x.walls.find((w) => w.id === doTerreo.id)!.b).toEqual(point(3000, 0));
+  });
+
+  it('mover a ponta com "manter junções" no 2º andar não leva a parede do térreo', () => {
+    const { m, b, doTerreo } = doisAndares();
+    const parede = m.walls.find((w) => w.levelId === b)!.id;
+    const x = applyCommand(m, { type: 'MoveVertex', wallId: parede, end: 'a', to: point(3500, 0), manterJuncoes: true }).model;
+    expect(x.walls.find((w) => w.id === doTerreo.id)!.b).toEqual(point(3000, 0));
+  });
+});

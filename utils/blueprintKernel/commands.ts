@@ -4587,8 +4587,10 @@ function aplicarSemHash(
         command.end === 'a' ? { a: { ...command.to }, b: wall.b } : { a: wall.a, b: { ...command.to } };
 
       if (command.manterJuncoes) {
+        // Só o PAVIMENTO da parede (07/12/2026): a ponta de outro andar no mesmo x,y não é junção — e, com o separador
+        // copiado do tipo, esticar na cópia levaria o tipo junto.
         const acompanham = pontasNoVerticeMovido(
-          [...next.walls, ...next.boundaries],
+          [...next.walls, ...next.boundaries].filter((x) => x.levelId === wall.levelId),
           wall.id,
           antes,
           command.to,
@@ -4672,8 +4674,13 @@ function aplicarSemHash(
       // trás, o anel do lote abriria e o ambiente derivado sumiria sem erro.
       // `soltas` é sinal de UI (a prévia desenha o anel de alerta), não regra de
       // modelo: aqui só interessam os destinos.
+      // Só os PAVIMENTOS da seleção (07/12/2026): a ponta de outro andar no mesmo x,y não é junção — ver `MoveVertex`.
+      const niveisDaSelecao = new Set([
+        ...command.wallIds.map((id) => findWall(next, id).levelId),
+        ...command.boundaryIds.map((id) => findBoundary(next, id).levelId),
+      ]);
       const { destinos } = pontasDeslocadas(
-        [...next.walls, ...next.boundaries],
+        [...next.walls, ...next.boundaries].filter((x) => niveisDaSelecao.has(x.levelId)),
         [...command.wallIds, ...command.boundaryIds],
         { x: dx, y: dy },
         command.manterJuncoes,
@@ -6781,7 +6788,7 @@ export function aplicarLote(model: BlueprintModel, commands: Command[]): { model
 
 // ─── PAVIMENTO TIPO (E2.1) ───────────────────────────────────────────────────
 
-const FAMILIAS_SINCRONIZADAS = ['wall', 'opening', 'structural', 'roof', 'label'] as const;
+const FAMILIAS_SINCRONIZADAS = ['wall', 'opening', 'structural', 'roof', 'label', 'boundary (só DIVISA)'] as const;
 
 // `uidDaCopia` mora em `model.ts` desde a E2.3: grupos e pavimento tipo usam a mesma função.
 
@@ -6795,9 +6802,9 @@ const FAMILIAS_SINCRONIZADAS = ['wall', 'opening', 'structural', 'roof', 'label'
  * (pavimento cópia, E2.1; instância de grupo, E2.3). Comando fora da lista não
  * toca peça nenhuma (pavimentos, eixos, unidades…).
  */
-function alvosDoComando(command: Command): { levelIds: string[]; wallIds: string[]; openingIds: string[]; structuralIds: string[]; aguaIds: string[]; labelIds: string[]; spaceIds: string[] } {
+function alvosDoComando(command: Command): { levelIds: string[]; wallIds: string[]; openingIds: string[]; structuralIds: string[]; aguaIds: string[]; labelIds: string[]; spaceIds: string[]; boundaryIds: string[] } {
   const c = command as Record<string, unknown> & { type: string };
-  const a = { levelIds: [] as string[], wallIds: [] as string[], openingIds: [] as string[], structuralIds: [] as string[], aguaIds: [] as string[], labelIds: [] as string[], spaceIds: [] as string[] };
+  const a = { levelIds: [] as string[], wallIds: [] as string[], openingIds: [] as string[], structuralIds: [] as string[], aguaIds: [] as string[], labelIds: [] as string[], spaceIds: [] as string[], boundaryIds: [] as string[] };
   const str = (v: unknown) => (typeof v === 'string' ? [v] : []);
   const lista = (v: unknown) => (Array.isArray(v) ? (v as string[]) : []);
   switch (c.type) {
@@ -6865,6 +6872,21 @@ function alvosDoComando(command: Command): { levelIds: string[]; wallIds: string
       a.wallIds = lista(c.wallIds);
       a.structuralIds = lista(c.structuralIds);
       a.aguaIds = lista(c.aguaIds);
+      a.boundaryIds = lista(c.boundaryIds);
+      break;
+    // SEPARADOR (07/12/2026): o `DIVISA` do tipo propaga para as cópias — o traçado é do tipo. O terreno e a faixa
+    // restrita não propagam (são do pavimento); quem decide pelo tipo do limite é a recusa, que tem o modelo.
+    case 'AddBoundary':
+      // Sem `kind`, o `AddBoundary` grava DIVISA — a recusa tem de ler igual.
+      if ((c.kind ?? 'DIVISA') === 'DIVISA') a.levelIds = str(c.levelId);
+      break;
+    case 'MoveBoundaryVertex':
+    case 'DeleteBoundary':
+    case 'SetBoundaryPapel':
+    case 'SetBoundaryRestricao':
+    case 'SetBoundaryEscritura':
+    case 'SetBoundarySigef':
+      a.boundaryIds = str(c.boundaryId);
       break;
     case 'SetParametros': {
       const f = c.familia as string;
@@ -6932,6 +6954,8 @@ function tocouArquiteturaDeTipo(model: BlueprintModel, next: BlueprintModel, dif
     }
     for (const o of m.openings) if (ids.has(o.id) && paredesDoTipo.has(o.wallId)) return true;
     for (const x of [...m.structures, ...(m.roofs ?? []), ...m.labels]) if (ids.has(x.id) && tipos.has(x.levelId)) return true;
+    // O separador do tipo também se copia (07/12/2026) — mover a ponta dele não toca etiqueta nem parede.
+    for (const x of m.boundaries) if (x.kind === 'DIVISA' && ids.has(x.id) && tipos.has(x.levelId)) return true;
   }
   return false;
 }
@@ -6998,6 +7022,10 @@ function recusarEdicaoEmPavimentoVinculado(model: BlueprintModel, command: Comma
     ...al.aguaIds.map((id) => nivelDe((model.roofs ?? []).find((r) => r.id === id)?.levelId)),
     ...al.labelIds.map((id) => nivelDe((model.labels ?? []).find((l) => l.id === id)?.levelId)),
     ...al.spaceIds.map((id) => nivelDe(model.spaces.find((x) => x.id === id)?.levelId)),
+    ...al.boundaryIds.map((id) => {
+      const b = model.boundaries.find((x) => x.id === id);
+      return b?.kind === 'DIVISA' ? nivelDe(b.levelId) : null;
+    }),
   ];
   const alvo = candidatos.find((x) => x !== null) ?? null;
   if (alvo) {
@@ -7417,9 +7445,11 @@ export function sincronizarPavimentosVinculados(next: BlueprintModel, diff: Diff
       lista: T[],
       prefixo: string,
       copiar: (src: T) => Omit<T, 'id' | 'uid' | 'levelId'>,
+      /** Só estes da lista se copiam (e só estes, na cópia, a reconciliação apaga); o resto fica como está. */
+      entra: (x: T) => boolean = () => true,
     ): T[] => {
-      const doTipo = lista.filter((x) => x.levelId === tipo.id);
-      const daCopia = new Map(lista.filter((x) => x.levelId === nivel.id).map((x) => [x.uid, x]));
+      const doTipo = lista.filter((x) => x.levelId === tipo.id && entra(x));
+      const daCopia = new Map(lista.filter((x) => x.levelId === nivel.id && entra(x)).map((x) => [x.uid, x]));
       const esperados = new Set<ElementUid>();
       let saida = lista;
       for (const src of doTipo) {
@@ -7456,6 +7486,17 @@ export function sincronizarPavimentosVinculados(next: BlueprintModel, diff: Diff
       const { id: _i, uid: _u, levelId: _l, ...resto } = l;
       return { ...resto, at: { ...l.at } };
     });
+    // SEPARADOR (07/12/2026): sem ele, o tipo dividido dava um cômodo só em cada cópia, com as duas etiquetas dentro.
+    // Só o `DIVISA`: o terreno e a faixa restrita são do pavimento (o lote fica no térreo, que costuma ser o tipo).
+    next.boundaries = sincronizarLista(
+      next.boundaries,
+      'bnd',
+      (b) => {
+        const { id: _i, uid: _u, levelId: _l, ...resto } = b;
+        return { ...resto, a: { ...b.a }, b: { ...b.b } };
+      },
+      (b) => b.kind === 'DIVISA',
+    );
     // ── INSTALAÇÕES (0.106.0, prédio automático PA1): só com o tipo marcado (`copiaInstalacoes`) ──
     if (tipo.copiaInstalacoes && comInstalacoes) sincronizarInstalacoesDaCopia(next, tipo, nivel, dePara, sincronizarLista, tocar, diff);
   }

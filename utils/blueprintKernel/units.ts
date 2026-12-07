@@ -786,7 +786,20 @@
  * e `SetSpaceLabelProps` aceitam o campo; pedir um `uso` sem ele o derruba (volta ao rótulo padrão do uso). Forma
  * nova só quando usado — omitido no canônico quando ausente, desenho antigo só muda pela string.
  */
-export const KERNEL_VERSION = 'blueprint-kernel-ts-0.112.0';
+/**
+ * ─── 0.112.0 → 0.113.0 (07/12/2026) — O SEPARADOR VEM DO PAVIMENTO TIPO ─────────
+ *
+ * Achado na conferência das ferramentas da tela Ambientes: o separador (`DIVISA`) não propagava do tipo para as cópias
+ * — o tipo dividido em Closet e Sala dava UM cômodo em cada andar cópia, com as duas etiquetas dentro (valia a mais
+ * antiga) — e na cópia ele se traçava, movia e apagava (a recusa `LEVEL_LINKED` não olhava separador). Agora o `DIVISA`
+ * se copia como a parede (mesma reconciliação por uid; mexer no do tipo dispara a cópia) e, na cópia, todo comando de
+ * separador é recusado. Terreno e faixa restrita continuam do pavimento — não se copiam nem se recusam. E "manter
+ * junções" (MoveVertex, TranslateEntities) só procura vizinho no pavimento da seleção: antes esticava a parede de
+ * outro andar com a ponta no mesmo x,y — e, com a cópia, levaria o tipo junto. Forma do payload
+ * igual; muda o DERIVADO só em desenho com separador no tipo (no banco em 07/12: nenhum). Goldens, marcos de casa/prédio
+ * e os testes de kernel passaram com a string em 0.112.0 (632).
+ */
+export const KERNEL_VERSION = 'blueprint-kernel-ts-0.113.0';
 
 /**
  * Tolerância de junção/snap em milímetros.

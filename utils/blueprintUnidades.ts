@@ -203,12 +203,18 @@ export function medirUnidade(model: BlueprintModel, u: Unidade): MedidaDaUnidade
         const eps = Math.max(1, Math.min(w.thicknessMm / 2, 20));
         const esq = pontoAoLado(a, b, eps);
         const dir = pontoAoLado(a, b, -eps);
-        const fora = dentroDoAmbiente(s, esq) ? dir : esq;
-        const vizinho = outros.find((x) => dentroDoAmbiente(x, fora)) ?? null;
+        const esqDentro = dentroDoAmbiente(s, esq);
+        // Parede SOLTA dentro do ambiente (o anel a percorre ida e volta): os dois lados são deste ambiente — é de
+        // dentro. Antes caía como EXTERNA duas vezes e somava a espessura à privativa (revisão de 07/12/2026).
+        const solta = esqDentro && dentroDoAmbiente(s, dir);
+        const fora = esqDentro ? dir : esq;
+        const vizinho = solta ? null : (outros.find((x) => dentroDoAmbiente(x, fora)) ?? null);
         let lado: LadoDaUnidade;
         let vizinhaId: ObjectId | undefined;
         let ambienteComumId: ObjectId | undefined;
-        if (!vizinho) {
+        if (solta) {
+          lado = 'INTERNA';
+        } else if (!vizinho) {
           lado = 'EXTERNA';
         } else {
           const dona = vizinho.labelUid ? porEtiqueta.get(vizinho.labelUid) : undefined;

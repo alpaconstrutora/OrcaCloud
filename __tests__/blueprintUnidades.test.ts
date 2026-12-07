@@ -145,6 +145,20 @@ describe('medidas', () => {
   });
 });
 
+// Revisão de 07/12/2026 (bug antigo): a parede SOLTA dentro do apartamento (meia-parede de cozinha americana) — o anel
+// a percorre ida e volta, e cada passagem somava meia espessura como EXTERNA: área privativa e fração ideal a mais.
+describe('medirUnidade · parede solta dentro da unidade', () => {
+  it('não soma área externa: a privativa é a mesma com e sem a meia-parede', () => {
+    const { m, t } = predio();
+    const sem = applyCommand(m, { type: 'AddUnidade', numero: '101', labelIds: [etiqueta(m, 'Sala 101').id] }).model;
+    const com = applyCommand(sem, { type: 'AddWall', levelId: t, a: point(3000, 0), b: point(3000, 3000), thicknessMm: 150, heightMm: 2800 }).model;
+    expect(medirUnidade(com, com.unidades[0]).areaPrivativaMm2).toBe(medirUnidade(sem, sem.unidades[0]).areaPrivativaMm2);
+    // A meia-parede parte o lado de baixo em dois trechos: o comprimento EXTERNO é o mesmo.
+    const externo = (x: typeof sem) => medirUnidade(x, x.unidades[0]).paredes.filter((p) => p.lado === 'EXTERNA').reduce((t, p) => t + p.comprimentoMm, 0);
+    expect(externo(com)).toBe(externo(sem));
+  });
+});
+
 /**
  * CONTORNO DAS UNIDADES (07/12/2026). Pedido: *"Uma linha tracejada divide as paredes quando essa parede divide duas
  * unidades. Continue o tracejado fechando cada unidade por inteiro para verificação visual."* — o contorno de cada

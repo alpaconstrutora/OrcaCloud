@@ -58,6 +58,11 @@ const noPonto = (s: Segmento, t: number): Point => {
   const len = comprimento(s);
   return { x: s.a.x + ((s.b.x - s.a.x) * t) / len, y: s.a.y + ((s.b.y - s.a.y) * t) / len };
 };
+/** O mesmo, em milímetro inteiro — o que vai para comando (o kernel recusa fração). */
+const noPontoEmMm = (s: Segmento, t: number): Point => {
+  const p = noPonto(s, t);
+  return { x: Math.round(p.x), y: Math.round(p.y) };
+};
 
 function lados(s: Space): Segmento[] {
   return [s.ring, ...s.holes].flatMap((anel) => anel.map((a, i) => ({ a, b: anel[(i + 1) % anel.length] })));
@@ -76,7 +81,7 @@ function juntar(intervalos: [number, number][]): [number, number][] {
 }
 
 export function planoDeUniao(model: BlueprintModel, spaceIds: readonly string[]): PlanoDeUniao | { motivo: string } {
-  const espacos = spaceIds.map((id) => model.spaces.find((s) => s.id === id)).filter((s): s is Space => !!s);
+  const espacos = [...new Set(spaceIds)].map((id) => model.spaces.find((s) => s.id === id)).filter((s): s is Space => !!s);
   if (espacos.length < 2) return { motivo: 'Marque dois ou mais ambientes vizinhos para unir' };
   const levelId = espacos[0].levelId;
   if (espacos.some((s) => s.levelId !== levelId)) return { motivo: 'Os ambientes marcados estão em pavimentos diferentes' };
@@ -99,6 +104,24 @@ export function planoDeUniao(model: BlueprintModel, spaceIds: readonly string[])
   }
   if (espacos.some((_, i) => raiz(i) !== raiz(0))) {
     return { motivo: 'Os ambientes marcados não são todos vizinhos — só dá para unir cômodos que encostam um no outro' };
+  }
+
+  // Todo lado comum tem de estar coberto por parede ou separador — o que o plano sabe tirar. Parede fora de prumo
+  // (o anel corre a milímetros do eixo dela) ou guarda-corpo fechando o cômodo: sem isto o plano só apagaria a
+  // etiqueta do menor e os cômodos continuariam separados (revisão de 07/12/2026).
+  const pecas: Segmento[] = [
+    ...model.walls.filter((w) => w.levelId === levelId),
+    ...model.boundaries.filter((b) => b.levelId === levelId && b.kind === 'DIVISA'),
+  ];
+  const descoberto = comuns.some((c) => {
+    const cobertos = juntar(pecas.flatMap((p) => {
+      const t = sobreposicao(c, p);
+      return t ? [t] : [];
+    }));
+    return comprimento(c) - cobertos.reduce((t, [de, ate]) => t + ate - de, 0) > 2 * TOL_MM;
+  });
+  if (descoberto) {
+    return { motivo: 'Entre os ambientes marcados há algo que o app não sabe tirar (parede fora de prumo ou guarda-corpo) — apague na planta o que os separa' };
   }
 
   const trechosSobre = (peca: Segmento) =>
@@ -140,7 +163,7 @@ export function planoDeUniao(model: BlueprintModel, spaceIds: readonly string[])
     // O que passa do lado comum continua separando os outros cômodos.
     let cursor = 0;
     for (const [de, ate] of [...trechos, [comprimento(b), comprimento(b)] as [number, number]]) {
-      if (de - cursor >= TOL_MM) comandos.push({ type: 'AddBoundary', levelId, a: noPonto(b, cursor), b: noPonto(b, de), kind: 'DIVISA' });
+      if (de - cursor >= TOL_MM) comandos.push({ type: 'AddBoundary', levelId, a: noPontoEmMm(b, cursor), b: noPontoEmMm(b, de), kind: 'DIVISA' });
       cursor = Math.max(cursor, ate);
     }
   }

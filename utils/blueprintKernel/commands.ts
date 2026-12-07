@@ -5447,7 +5447,12 @@ function aplicarSemHash(
         cursor = Math.max(cursor, ate);
       }
       if (len - cursor >= 1) sobra.push([cursor, len]);
-      const ponto = (t: number): Point => ({ x: wall.a.x + ((wall.b.x - wall.a.x) * t) / len, y: wall.a.y + ((wall.b.y - wall.a.y) * t) / len });
+      // Milímetro inteiro (revisão de 07/12/2026): na parede diagonal o ponto do corte é fracionário, e o kernel
+      // recusa depois qualquer edição numa parede fora da grade de 1 mm.
+      const ponto = (t: number): Point => ({
+        x: roundToMm(wall.a.x + ((wall.b.x - wall.a.x) * t) / len),
+        y: roundToMm(wall.a.y + ((wall.b.y - wall.a.y) * t) / len),
+      });
       const novas: Wall[] = sobra.map(([de, ate], i) => ({
         ...wall,
         id: nextId(next, 'wal'),
@@ -5465,7 +5470,7 @@ function aplicarSemHash(
           saem.push(o.id);
           return [];
         }
-        return [{ ...o, wallId: novas[i].id, offsetMm: o.offsetMm - sobra[i][0] }];
+        return [{ ...o, wallId: novas[i].id, offsetMm: Math.max(0, roundToMm(o.offsetMm - sobra[i][0])) }];
       });
       diff.deleted.push(wall.id, ...saem);
       for (const w of novas) {

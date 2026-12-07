@@ -54,3 +54,18 @@ describe('DeleteWallStretch', () => {
     expect(() => applyCommand(m, { type: 'DeleteWallStretch', wallId, trechos: [] })).toThrow(KernelError);
   });
 });
+
+// Revisão de 07/12/2026: parede DIAGONAL — o kernel exige milímetro inteiro; sem arredondar, a sobra não se movia mais.
+describe('DeleteWallStretch · parede diagonal', () => {
+  it('as pontas da sobra e o offset das portas saem em milímetro inteiro (e o offset nunca negativo)', () => {
+    let m = applyCommand(emptyModel(), { type: 'AddLevel', name: 'Térreo', elevationMm: 0, defaultHeightMm: 2800 }).model;
+    const levelId = m.levels[0].id;
+    m = applyCommand(m, { type: 'AddWall', levelId, a: point(0, 1000), b: point(6000, 2000), thicknessMm: 150, heightMm: 2800 }).model;
+    const wallId = m.walls[0].id;
+    m = applyCommand(m, { type: 'AddOpening', wallId, kind: 'door', offsetMm: 4000, widthMm: 800, heightMm: 2100, sillMm: 0 }).model;
+    const r = applyCommand(m, { type: 'DeleteWallStretch', wallId, trechos: [{ deMm: 0, ateMm: 3041.38 }] }).model;
+    for (const w of r.walls) for (const v of [w.a.x, w.a.y, w.b.x, w.b.y]) expect(Number.isInteger(v)).toBe(true);
+    expect(Number.isInteger(r.openings[0].offsetMm)).toBe(true);
+    expect(r.openings[0].offsetMm).toBeGreaterThanOrEqual(0);
+  });
+});

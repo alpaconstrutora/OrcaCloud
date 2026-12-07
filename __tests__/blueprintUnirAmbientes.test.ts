@@ -3,7 +3,7 @@
  * separador e, se houver, só o TRECHO comum da parede — e fica com o nome, o uso e a unidade do MAIOR. Um lote só.
  */
 import { describe, expect, it } from 'vitest';
-import { applyBatch, applyCommand, point, type BlueprintModel } from '../utils/blueprintKernel';
+import { applyBatch, applyCommand, emptyModel, point, pointInPolygon, type BlueprintModel, type Command } from '../utils/blueprintKernel';
 import { planoDeExclusao, planoDeUniao } from '../utils/blueprintUnirAmbientes';
 import { andarComDoisAptos } from './fixtures/andarComDoisAptos';
 
@@ -114,5 +114,46 @@ describe('planoDeExclusao', () => {
     const tudo = applyBatch(m0, p.comandos(true)).model;
     expect(tudo.walls).toHaveLength(m0.walls.length - 4);
     expect(doPavimento(tudo, levelId)).toHaveLength(doPavimento(m0, levelId).length - 1);
+  });
+});
+
+// Revisão de 07/12/2026.
+describe('planoDeUniao · revisão', () => {
+  function retangulo(extras: Command[]) {
+    let m = applyCommand(emptyModel(), { type: 'AddLevel', name: 'T', elevationMm: 0, defaultHeightMm: 2800 }).model;
+    const levelId = m.levels[0].id;
+    const w = (ax: number, ay: number, bx: number, by: number): Command => ({ type: 'AddWall', levelId, a: point(ax, ay), b: point(bx, by), thicknessMm: 150, heightMm: 2800 });
+    m = applyBatch(m, [w(0, 0, 6000, 0), w(6000, 0, 6000, 3000), w(6000, 3000, 0, 3000), w(0, 3000, 0, 0), ...extras.map((c) => ({ ...c, levelId }) as Command)]).model;
+    return { m, levelId };
+  }
+  const em = (m: BlueprintModel, x: number, y: number) => m.spaces.find((s) => pointInPolygon(s.ring, { x, y }) && !s.holes.some((h) => pointInPolygon(h, { x, y })))!;
+
+  it('o mesmo ambiente marcado duas vezes conta uma vez (não se "une" consigo mesmo)', () => {
+    const { m, id } = andarComDoisAptos();
+    expect(planoDeUniao(m, [id('Sala A'), id('Sala A')])).toEqual({ motivo: expect.stringMatching(/dois ou mais/) });
+  });
+
+  it('separador DIAGONAL que passa do lado comum: a sobra nasce em mm inteiro e o lote é aceito', () => {
+    const { m } = retangulo([
+      { type: 'AddWall', levelId: '', a: point(3000, 0), b: point(3000, 3000), thicknessMm: 150, heightMm: 2800 },
+      { type: 'AddBoundary', levelId: '', a: point(0, 1000), b: point(6000, 2000), kind: 'DIVISA' },
+    ]);
+    const p = plano(m, [em(m, 1000, 500).id, em(m, 1000, 2500).id]);
+    const r = applyBatch(m, p.comandos).model;
+    for (const b of r.boundaries) for (const v of [b.a.x, b.a.y, b.b.x, b.b.y]) expect(Number.isInteger(v)).toBe(true);
+  });
+
+  it('lado comum que nem parede nem separador cobre (parede fora de prumo): recusa, em vez de só apagar a etiqueta', () => {
+    // Paredes de cima e de baixo partidas em x = 3000: o encaixe de 5 mm junta a ponta (3004, 2997) ao vértice (3000, 3000).
+    let m = applyCommand(emptyModel(), { type: 'AddLevel', name: 'T', elevationMm: 0, defaultHeightMm: 2800 }).model;
+    const lv = m.levels[0].id;
+    const w = (ax: number, ay: number, bx: number, by: number): Command => ({ type: 'AddWall', levelId: lv, a: point(ax, ay), b: point(bx, by), thicknessMm: 150, heightMm: 2800 });
+    m = applyBatch(m, [w(0, 0, 3000, 0), w(3000, 0, 6000, 0), w(6000, 0, 6000, 3000), w(6000, 3000, 3000, 3000), w(3000, 3000, 0, 3000), w(0, 3000, 0, 0), w(3000, 0, 3004, 2997)]).model;
+    expect(m.spaces).toHaveLength(2);
+    m = applyBatch(m, [
+      { type: 'NameSpace', spaceId: em(m, 1000, 1500).id, name: 'A' },
+      { type: 'NameSpace', spaceId: em(m, 5000, 1500).id, name: 'B' },
+    ]).model;
+    expect(planoDeUniao(m, [em(m, 1000, 1500).id, em(m, 5000, 1500).id])).toEqual({ motivo: expect.stringMatching(/não sabe tirar/) });
   });
 });

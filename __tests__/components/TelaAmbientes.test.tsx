@@ -1198,6 +1198,57 @@ describe('TelaAmbientes · ferramentas de ambiente', () => {
     expect(screen.queryByRole('dialog')).toBeNull();
   });
 
+  // Revisão de 07/12/2026.
+  it('com uma ferramenta ligada, "Dividir pelas portas" fica desligado dizendo por quê', async () => {
+    const user = userEvent.setup();
+    montar({ onAddSeparador: vi.fn() });
+    await user.click(screen.getByRole('button', { name: 'Dividir ambiente' }));
+    const portas = screen.getByRole('button', { name: 'Dividir pelas portas' });
+    expect(portas).toBeDisabled();
+    expect(portas.closest('[title]')).toHaveAttribute('title', expect.stringMatching(/Saia da ferramenta/));
+  });
+
+  it('Dividir traça UM separador e volta a marcar; a marcação antiga sai (os cômodos mudaram de id)', async () => {
+    const user = userEvent.setup();
+    const { coz } = montar({ onAddSeparador: vi.fn() });
+    marcar(coz);
+    await user.click(screen.getByRole('button', { name: 'Dividir ambiente' }));
+    expect(canvas.props!.dica).toMatch(/duas pontas/);
+    act(() => canvas.props!.onAddLimite!({ x: 6000, y: 0 }, { x: 6000, y: 3000 }, 'DIVISA'));
+    expect(canvas.props!.tool).toBe('ambiente');
+    expect(canvas.props!.coresDosAmbientes!.get(coz)).not.toBe(COR_MARCADO);
+  });
+
+  it('Criar: o retângulo que cobre o nome de um cômodo não é criado (o cômodo novo roubaria o nome, o uso e a unidade)', async () => {
+    const user = userEvent.setup();
+    const onCriarRetangulo = vi.fn();
+    montar({ onCriarRetangulo });
+    await user.click(screen.getByRole('button', { name: 'Criar ambiente' }));
+    // A etiqueta da Sala (0..4000 × 0..3000) fica no centro, (2000, 1500).
+    act(() =>
+      canvas.props!.onAddPoligono!([
+        { a: { x: 1000, y: 500 }, b: { x: 3000, y: 500 } },
+        { a: { x: 3000, y: 500 }, b: { x: 3000, y: 2500 } },
+        { a: { x: 3000, y: 2500 }, b: { x: 1000, y: 2500 } },
+        { a: { x: 1000, y: 2500 }, b: { x: 1000, y: 500 } },
+      ]),
+    );
+    expect(onCriarRetangulo).not.toHaveBeenCalled();
+    expect(screen.getByText(/cobre o nome de "Sala"/)).toBeInTheDocument();
+  });
+
+  it('pavimento cópia do tipo: as quatro ferramentas desligadas dizendo onde editar', () => {
+    const { m: m0, sala } = cena();
+    const m = { ...m0, levels: m0.levels.map((l) => ({ ...l, tipoDeId: 'lvl_tipo' })) };
+    montar({ model: m, onAddSeparador: vi.fn(), onCriarRetangulo: vi.fn() });
+    marcar(sala);
+    for (const nome of ['Dividir ambiente', 'Unir ambientes', 'Criar ambiente', 'Excluir ambiente']) {
+      const b = screen.getByRole('button', { name: nome });
+      expect(b, nome).toBeDisabled();
+      expect(b.closest('[title]'), nome).toHaveAttribute('title', expect.stringMatching(/cópia do tipo/));
+    }
+  });
+
   it('Excluir o cômodo isolado: pergunta também pelas paredes', async () => {
     const user = userEvent.setup();
     const { m: m0 } = cena();

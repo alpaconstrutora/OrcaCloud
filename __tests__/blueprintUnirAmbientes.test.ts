@@ -115,6 +115,18 @@ describe('planoDeExclusao', () => {
     expect(tudo.walls).toHaveLength(m0.walls.length - 4);
     expect(doPavimento(tudo, levelId)).toHaveLength(doPavimento(m0, levelId).length - 1);
   });
+
+  // Pendente de 07/12/2026: apagar as paredes do isolado leva as aberturas delas, e a pergunta não dizia.
+  it('cômodo isolado com porta: o plano lista a abertura que sai com as paredes', () => {
+    const { m: m0 } = comCasinha();
+    const parede = m0.walls.find((w) => w.a.y === 0 && w.b.y === 0 && Math.min(w.a.x, w.b.x) === 20000)!;
+    const m = applyCommand(m0, { type: 'AddOpening', wallId: parede.id, kind: 'door', offsetMm: 1000, widthMm: 800, heightMm: 2100, sillMm: 0 }).model;
+    const porta = m.openings.find((o) => o.wallId === parede.id)!;
+    const p = planoDeExclusao(m, [contendo(m, 21500, 1000).id]);
+    expect(p.aberturas).toEqual([porta.id]);
+    expect(applyBatch(m, p.comandos(true)).model.openings.some((o) => o.id === porta.id)).toBe(false);
+    expect(planoDeExclusao(m, []).aberturas).toEqual([]);
+  });
 });
 
 // Revisão de 07/12/2026.
@@ -141,6 +153,37 @@ describe('planoDeUniao · revisão', () => {
     const p = plano(m, [em(m, 1000, 500).id, em(m, 1000, 2500).id]);
     const r = applyBatch(m, p.comandos).model;
     for (const b of r.boundaries) for (const v of [b.a.x, b.a.y, b.b.x, b.b.y]) expect(Number.isInteger(v)).toBe(true);
+  });
+
+  // Pendente de 07/12/2026: a sobra era um separador NOVO — perdia o id, o uid e o que se anotou nele.
+  it('a sobra do separador que passa do lado comum é o MESMO separador, encurtado (id, uid e anotações ficam)', () => {
+    const { m: m0 } = retangulo([
+      { type: 'AddWall', levelId: '', a: point(3000, 0), b: point(3000, 3000), thicknessMm: 150, heightMm: 2800 },
+      { type: 'AddBoundary', levelId: '', a: point(0, 1500), b: point(6000, 1500), kind: 'DIVISA' },
+    ]);
+    const sep = m0.boundaries[0];
+    const m = applyCommand(m0, { type: 'SetBoundaryEscritura', boundaryId: sep.id, medidaMm: 6000, confrontante: 'Lote 7' }).model;
+    const p = plano(m, [em(m, 1000, 500).id, em(m, 1000, 2500).id]);
+    const r = applyBatch(m, p.comandos).model;
+    expect(r.boundaries).toHaveLength(1);
+    expect(r.boundaries[0]).toMatchObject({ id: sep.id, uid: sep.uid, medidaEscrituraMm: 6000, confrontante: 'Lote 7' });
+    expect([r.boundaries[0].a, r.boundaries[0].b]).toEqual(expect.arrayContaining([point(3000, 1500), point(6000, 1500)]));
+  });
+
+  it('separador com o lado comum NO MEIO: a primeira sobra é o mesmo separador, a segunda nasce nova', () => {
+    const { m } = retangulo([
+      { type: 'AddWall', levelId: '', a: point(2000, 0), b: point(2000, 3000), thicknessMm: 150, heightMm: 2800 },
+      { type: 'AddWall', levelId: '', a: point(4000, 0), b: point(4000, 3000), thicknessMm: 150, heightMm: 2800 },
+      { type: 'AddBoundary', levelId: '', a: point(0, 1500), b: point(6000, 1500), kind: 'DIVISA' },
+    ]);
+    const sep = m.boundaries[0];
+    const p = plano(m, [em(m, 3000, 500).id, em(m, 3000, 2500).id]);
+    const r = applyBatch(m, p.comandos).model;
+    expect(r.boundaries).toHaveLength(2);
+    const mesmo = r.boundaries.find((b) => b.id === sep.id)!;
+    expect([mesmo.a, mesmo.b]).toEqual([point(0, 1500), point(2000, 1500)]);
+    const nova = r.boundaries.find((b) => b.id !== sep.id)!;
+    expect([nova.a, nova.b]).toEqual([point(4000, 1500), point(6000, 1500)]);
   });
 
   it('lado comum que nem parede nem separador cobre (parede fora de prumo): recusa, em vez de só apagar a etiqueta', () => {

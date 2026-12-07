@@ -169,5 +169,7 @@ describe('StandardTable — agrupamento com total formatado', () => {
             />,
         );
         expect(cabecalhos()).toEqual(['Obra A 2 ambientes 20 m²', 'Obra B 2 ambientes 2 m²']);
+        // Número de total alinha dígito com dígito entre os grupos (o mesmo `tabular-nums` da célula de área).
+        expect(screen.getByText('20 m²')).toHaveClass('tabular-nums');
     });
 });

@@ -7,7 +7,7 @@
  * lote só (um Ctrl+Z) e o que ele vai apagar, para a tela perguntar antes. Fica a etiqueta do MAIOR (nome, uso e
  * unidade); as outras saem — senão o ambiente unido herdaria a etiqueta mais antiga, que pode ser a do closet.
  */
-import type { BlueprintModel, Command, Point, Space } from './blueprintKernel';
+import { aberturasQueSaemDoTrecho, type BlueprintModel, type Command, type Point, type Space } from './blueprintKernel';
 import { dentroDoAmbiente, pontoAoLado } from './blueprintUnidades';
 
 export interface PlanoDeUniao {
@@ -146,11 +146,10 @@ export function planoDeUniao(model: BlueprintModel, spaceIds: readonly string[])
     if (w.levelId !== levelId) continue;
     const trechos = trechosSobre(w);
     if (trechos.length === 0) continue;
-    comandos.push({ type: 'DeleteWallStretch', wallId: w.id, trechos: trechos.map(([deMm, ateMm]) => ({ deMm, ateMm })) });
+    const doTrecho = trechos.map(([deMm, ateMm]) => ({ deMm, ateMm }));
+    comandos.push({ type: 'DeleteWallStretch', wallId: w.id, trechos: doTrecho });
     paredes.push({ wallId: w.id, comprimentoMm: Math.round(trechos.reduce((t, [de, ate]) => t + ate - de, 0)) });
-    for (const o of model.openings) {
-      if (o.wallId === w.id && trechos.some(([de, ate]) => o.offsetMm < ate && o.offsetMm + o.widthMm > de)) aberturas.push(o.id);
-    }
+    aberturas.push(...aberturasQueSaemDoTrecho(w.id, w, model.openings, doTrecho));
   }
 
   let separadores = 0;
@@ -159,13 +158,23 @@ export function planoDeUniao(model: BlueprintModel, spaceIds: readonly string[])
     const trechos = trechosSobre(b);
     if (trechos.length === 0) continue;
     separadores++;
-    comandos.push({ type: 'DeleteBoundary', boundaryId: b.id });
     // O que passa do lado comum continua separando os outros cômodos.
+    const sobras: [number, number][] = [];
     let cursor = 0;
     for (const [de, ate] of [...trechos, [comprimento(b), comprimento(b)] as [number, number]]) {
-      if (de - cursor >= TOL_MM) comandos.push({ type: 'AddBoundary', levelId, a: noPontoEmMm(b, cursor), b: noPontoEmMm(b, de), kind: 'DIVISA' });
+      if (de - cursor >= TOL_MM) sobras.push([cursor, de]);
       cursor = Math.max(cursor, ate);
     }
+    if (sobras.length === 0) {
+      comandos.push({ type: 'DeleteBoundary', boundaryId: b.id });
+      continue;
+    }
+    // A primeira sobra é o MESMO separador encurtado (07/12/2026): fica o id, o uid e o que se anotou nele. As
+    // outras (o lado comum no meio dele) nascem separadores novos.
+    const [inicio, fim] = [noPontoEmMm(b, sobras[0][0]), noPontoEmMm(b, sobras[0][1])];
+    if (inicio.x !== b.a.x || inicio.y !== b.a.y) comandos.push({ type: 'MoveBoundaryVertex', boundaryId: b.id, end: 'a', to: inicio });
+    if (fim.x !== b.b.x || fim.y !== b.b.y) comandos.push({ type: 'MoveBoundaryVertex', boundaryId: b.id, end: 'b', to: fim });
+    for (const [de, ate] of sobras.slice(1)) comandos.push({ type: 'AddBoundary', levelId, a: noPontoEmMm(b, de), b: noPontoEmMm(b, ate), kind: 'DIVISA' });
   }
 
   return { comandos, paredes, aberturas, separadores, nomeMantido: mantida?.name ?? null };
@@ -174,6 +183,8 @@ export function planoDeUniao(model: BlueprintModel, spaceIds: readonly string[])
 export interface PlanoDeExclusao {
   /** Os marcados sem vizinho nenhum (todo lado dá para fora): as paredes deles podem sair junto. */
   isolados: string[];
+  /** As aberturas que estão nas paredes dos isolados — saem junto se as paredes saírem. */
+  aberturas: string[];
   /** O lote: tira nome, uso e unidade dos marcados; `comParedes` apaga também as paredes dos isolados. */
   comandos: (comParedes: boolean) => Command[];
 }
@@ -196,20 +207,23 @@ export function planoDeExclusao(model: BlueprintModel, spaceIds: readonly string
     });
   };
   const isolados = espacos.filter(isolado);
+  const contorno = isolados.flatMap(lados);
+  const paredes = model.walls.flatMap((w) => {
+    if (!isolados.some((s) => s.levelId === w.levelId)) return [];
+    const trechos = juntar(contorno.flatMap((c) => {
+      const t = sobreposicao(w, c);
+      return t ? [t] : [];
+    }));
+    return trechos.length > 0 ? [{ wallId: w.id, parede: w, trechos: trechos.map(([deMm, ateMm]) => ({ deMm, ateMm })) }] : [];
+  });
+  const aberturas = paredes.flatMap((p) => aberturasQueSaemDoTrecho(p.wallId, p.parede, model.openings, p.trechos));
   return {
     isolados: isolados.map((s) => s.id),
+    aberturas,
     comandos: (comParedes) => {
       const comandos: Command[] = espacos.filter((s) => s.labelUid).map((s) => ({ type: 'NameSpace', spaceId: s.id, name: '' }));
       if (!comParedes) return comandos;
-      const contorno = isolados.flatMap(lados);
-      for (const w of model.walls) {
-        if (!isolados.some((s) => s.levelId === w.levelId)) continue;
-        const trechos = juntar(contorno.flatMap((c) => {
-          const t = sobreposicao(w, c);
-          return t ? [t] : [];
-        }));
-        if (trechos.length > 0) comandos.push({ type: 'DeleteWallStretch', wallId: w.id, trechos: trechos.map(([deMm, ateMm]) => ({ deMm, ateMm })) });
-      }
+      for (const p of paredes) comandos.push({ type: 'DeleteWallStretch', wallId: p.wallId, trechos: p.trechos });
       return comandos;
     },
   };

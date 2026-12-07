@@ -1011,6 +1011,35 @@ describe('TelaAmbientes · dividir as unidades pelas portas', () => {
     expect(within(painel).getByRole('button', { name: 'Aplicar a divisão' }).closest('[title]')).toHaveAttribute('title', expect.stringMatching(/Escolha na lista a unidade do grupo A/));
   });
 
+  // Pendente de 07/12/2026: digitar o nome EXATO e clicar Aplicar pedia dois cliques (o 1º só vinculava no blur).
+  it('digitar o nome exato da unidade já a escolhe: Aplicar funciona no primeiro clique', async () => {
+    const user = userEvent.setup();
+    const { onRunBatch } = montarAndar();
+    const painel = await abrirResumo(user);
+    await escolherUnidade(user, painel, 'B', 'Área comum');
+    const campo = within(painel).getByLabelText('Unidade do grupo A');
+    await user.click(campo);
+    await user.clear(campo);
+    await user.type(campo, '101');
+    // Ainda com o foco no campo (sem blur): o botão já está ligado quando o mouse desce sobre ele.
+    expect(campo).toHaveFocus();
+    expect(within(painel).getByRole('button', { name: 'Aplicar a divisão' })).toBeEnabled();
+    await user.click(within(painel).getByRole('button', { name: 'Aplicar a divisão' }));
+    expect(onRunBatch).toHaveBeenCalled();
+  });
+
+  // Revisão de 07/12/2026: aparar o texto engolia o espaço — "101 " virava "101" e não dava para seguir digitando.
+  it('o espaço digitado depois do nome não é engolido (só o texto igual ao nome escolhe)', async () => {
+    const user = userEvent.setup();
+    montarAndar();
+    const painel = await abrirResumo(user);
+    const campo = within(painel).getByLabelText('Unidade do grupo A');
+    await user.click(campo);
+    await user.clear(campo);
+    await user.type(campo, '101 ');
+    expect(campo).toHaveValue('101 ');
+  });
+
   it('a unidade que o grupo já tem vem primeiro na lista; nada a mudar avisa em vez de dizer "aplicada"', async () => {
     const user = userEvent.setup();
     const { onRunBatch } = montarAndar((m0, id) => {
@@ -1196,6 +1225,66 @@ describe('TelaAmbientes · ferramentas de ambiente', () => {
     await user.click(within(dialogo).getByRole('button', { name: 'Excluir' }));
     expect(props.onRunBatch).toHaveBeenCalledWith([{ type: 'NameSpace', spaceId: coz, name: '' }]);
     expect(screen.queryByRole('dialog')).toBeNull();
+  });
+
+  // Pendentes de 07/12/2026: o Esc fechava a gaveta E saía da ferramenta ao mesmo tempo.
+  it('Esc com a gaveta de detalhes aberta fecha só a gaveta; a ferramenta continua', async () => {
+    const user = userEvent.setup();
+    montar({ onAddSeparador: vi.fn() });
+    await user.click(screen.getByRole('button', { name: 'Dividir ambiente' }));
+    await user.click(screen.getByRole('row', { name: /Ver detalhes de Cozinha/ }));
+    expect(screen.getByText('detalhes de Cozinha')).toBeInTheDocument();
+    await user.keyboard('{Escape}');
+    expect(screen.queryByText('detalhes de Cozinha')).not.toBeInTheDocument();
+    expect(canvas.props!.tool).toBe('separador');
+    await user.keyboard('{Escape}');
+    expect(canvas.props!.tool).toBe('ambiente');
+  });
+
+  // Revisão de 07/12/2026: no navegador o listener da ferramenta era recolocado antes de o Esc chegar ao window — o
+  // campo de renomear tem de CONSUMIR o Esc (preventDefault), e a ferramenta só olha Esc não consumido.
+  it('Esc no campo de renomear é consumido por ele (não chega à ferramenta)', async () => {
+    const user = userEvent.setup();
+    montar({ onAddSeparador: vi.fn() });
+    await user.click(screen.getByRole('button', { name: 'Dividir ambiente' }));
+    await user.click(screen.getByRole('button', { name: 'Renomear Sala' }));
+    const campo = screen.getByLabelText('Nome do ambiente Sala');
+    const esc = new KeyboardEvent('keydown', { key: 'Escape', bubbles: true, cancelable: true });
+    act(() => {
+      campo.dispatchEvent(esc);
+    });
+    expect(esc.defaultPrevented).toBe(true);
+    expect(screen.queryByLabelText('Nome do ambiente Sala')).not.toBeInTheDocument();
+    expect(canvas.props!.tool).toBe('separador');
+  });
+
+  it('a gaveta de um ambiente que sumiu (Ctrl+Z) não prende o Esc da ferramenta', async () => {
+    const user = userEvent.setup();
+    const r = montar({ onAddSeparador: vi.fn() });
+    await user.click(screen.getByRole('button', { name: 'Dividir ambiente' }));
+    await user.click(screen.getByRole('row', { name: /Ver detalhes de Cozinha/ }));
+    r.props.linhas = r.props.linhas.filter((l) => l.id !== r.coz);
+    await act(async () => r.rerender());
+    expect(screen.queryByText('detalhes de Cozinha')).not.toBeInTheDocument();
+    await user.keyboard('{Escape}');
+    expect(canvas.props!.tool).toBe('ambiente');
+  });
+
+  it('recolher a planta sai da ferramenta (não se traça sem ver a planta)', async () => {
+    const user = userEvent.setup();
+    montar({ onAddSeparador: vi.fn() });
+    await user.click(screen.getByRole('button', { name: 'Dividir ambiente' }));
+    await user.click(screen.getByRole('button', { name: 'Recolher a planta' }));
+    await user.click(screen.getByRole('button', { name: 'Mostrar a planta' }));
+    expect(canvas.props!.tool).toBe('ambiente');
+    expect(screen.getByRole('button', { name: 'Dividir ambiente' })).toHaveAttribute('aria-pressed', 'false');
+  });
+
+  it('a prévia do retângulo usa a espessura de parede do editor (é a que o Criar aplica)', async () => {
+    const user = userEvent.setup();
+    montar({ onCriarRetangulo: vi.fn(), espessuraMm: 200 });
+    await user.click(screen.getByRole('button', { name: 'Criar ambiente' }));
+    expect(canvas.props!.espessuraMm).toBe(200);
   });
 
   // Revisão de 07/12/2026.

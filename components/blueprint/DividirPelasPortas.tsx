@@ -10,6 +10,9 @@ import { MAX_NUMERO_DE_UNIDADE } from '../../utils/blueprintKernel';
 import type { GrupoPelasPortas } from '../../utils/blueprintDivisaoPelasPortas';
 import { CreatableCombobox } from '../ui/CreatableCombobox';
 
+/** Maiúscula e acento não contam; espaço conta (é o que separa "101" de "101 A" enquanto se digita). */
+const semAcento = (s: string) => s.toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '');
+
 /** O que o usuário escolheu para um grupo. */
 export type EscolhaDoGrupo = { tipo: 'UNIDADE'; unidadeId: string } | { tipo: 'NOVA'; numero: string } | { tipo: 'COMUM' };
 
@@ -109,6 +112,12 @@ function Resumo({ grupos, cores, unidades, numerosUsados, onVoltar, onAplicar, o
    */
   const [textos, setTextos] = useState<(string | null)[]>(() => grupos.map(() => null));
   const digitar = (i: number, t: string | null) => setTextos((atual) => atual.map((x, k) => (k === i ? t : x)));
+  const escolher = (i: number, e: EscolhaDoGrupo, id: string) => {
+    digitar(i, null);
+    if (id === COMUM) trocar(i, { tipo: 'COMUM' });
+    else if (id === NOVA) trocar(i, e.tipo === 'NOVA' ? e : { tipo: 'NOVA', numero: '' });
+    else trocar(i, { tipo: 'UNIDADE', unidadeId: id });
+  };
   const nomeDaEscolha = (e: EscolhaDoGrupo) => (e.tipo === 'NOVA' ? 'Nova unidade' : e.tipo === 'COMUM' ? 'Área comum' : (unidades.find((u) => u.id === e.unidadeId)?.rotulo ?? ''));
   /** As fixas no topo, a unidade que os cômodos do grupo já têm logo depois, o resto na ordem do estudo. */
   const opcoesDoGrupo = (g: GrupoPelasPortas) => [
@@ -181,13 +190,16 @@ function Resumo({ grupos, cores, unidades, numerosUsados, onVoltar, onAplicar, o
                       value={textos[i] ?? nomeDaEscolha(e)}
                       selectedId={textos[i] !== null ? null : e.tipo === 'UNIDADE' ? e.unidadeId : e.tipo}
                       options={opcoesDoGrupo(g)}
-                      onTextChange={(t) => digitar(i, t)}
-                      onSelect={(o) => {
-                        digitar(i, null);
-                        if (o.id === COMUM) trocar(i, { tipo: 'COMUM' });
-                        else if (o.id === NOVA) trocar(i, e.tipo === 'NOVA' ? e : { tipo: 'NOVA', numero: '' });
-                        else trocar(i, { tipo: 'UNIDADE', unidadeId: o.id });
+                      onTextChange={(t) => {
+                        // O nome EXATO de uma opção já é a escolha (07/12/2026): sem isto o Aplicar só ligava no
+                        // blur, e o primeiro clique nele (botão ainda desligado) se perdia. Exato SEM aparar (o espaço
+                        // de quem segue digitando não é engolido) e de uma opção só (homônimo fica para a lista).
+                        const iguais = opcoesDoGrupo(g).filter((o) => semAcento(o.name) === semAcento(t));
+                        const exata = iguais.length === 1 ? iguais[0] : undefined;
+                        if (exata) escolher(i, e, exata.id);
+                        else digitar(i, t);
                       }}
+                      onSelect={(o) => escolher(i, e, o.id)}
                       placeholder="Buscar a unidade"
                       avisoSemVinculo="Escolha a unidade na lista."
                     />

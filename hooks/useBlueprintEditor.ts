@@ -210,6 +210,10 @@ export type SaveState = 'limpo' | 'pendente' | 'salvando' | 'salvo' | 'erro';
 export interface AcaoDoHistorico {
   tipo: 'EDITAR' | 'DESFAZER' | 'REFAZER';
   seq: number;
+  /** O passo do histórico DEPOIS da ação (`ModelHistory.posicao`): diz se um Ctrl+Z voltou para antes de algo. */
+  passo: number;
+  /** Troca quando o histórico é recriado (carregar, "Recarregar do servidor"): passos de gerações diferentes não se comparam. */
+  geracao: number;
 }
 
 /** Resultado de `tentarLote`: aplicou (com os ids criados) ou foi recusado (com a mensagem). */
@@ -305,7 +309,12 @@ export function useBlueprintEditor(branchId: string | null, ganchos?: GanchosDeC
   ganchosRef.current = ganchos;
   const [model, setModel] = useState<BlueprintModel>(historyRef.current.current);
   const [ultimaAcaoDoHistorico, setUltimaAcaoDoHistorico] = useState<AcaoDoHistorico | null>(null);
-  const marcarAcao = useCallback((tipo: AcaoDoHistorico['tipo']) => setUltimaAcaoDoHistorico((a) => ({ tipo, seq: (a?.seq ?? 0) + 1 })), []);
+  const geracaoDoHistoricoRef = useRef(0);
+  const marcarAcao = useCallback((tipo: AcaoDoHistorico['tipo']) => {
+    const passo = historyRef.current.posicao;
+    const geracao = geracaoDoHistoricoRef.current;
+    setUltimaAcaoDoHistorico((a) => ({ tipo, seq: (a?.seq ?? 0) + 1, passo, geracao }));
+  }, []);
   const [loading, setLoading] = useState(true);
   const [tool, setTool] = useState<BlueprintTool>('parede');
   const [selectedIds, setSelectedIds] = useState<string[]>([]);
@@ -371,6 +380,7 @@ export function useBlueprintEditor(branchId: string | null, ganchos?: GanchosDeC
           }).model;
         }
         historyRef.current = new ModelHistory(inicial);
+        geracaoDoHistoricoRef.current += 1;
         setModel(inicial);
         // Carregar (e o "Recarregar do servidor") troca o desenho sem ser Ctrl+Z/Ctrl+Y — e zera o histórico.
         marcarAcao('EDITAR');

@@ -225,7 +225,7 @@ import {
   type SegmentoParaEncaixe,
 } from '../../utils/blueprintEncaixe';
 import { ESPESSURA_DO_GUARDA_CORPO_MM } from '../../utils/blueprintGuardaCorpoEncosto';
-import type { TrechoDoContorno } from '../../utils/blueprintUnidades';
+import { deslocarContorno, type TrechoDoContorno } from '../../utils/blueprintUnidades';
 import { EXIBICAO_ELETRICA_PADRAO, comDependenciasAplicadas, type ExibicaoEletrica } from '../../utils/preferencias/resolver';
 
 /**
@@ -2498,6 +2498,12 @@ export default function BlueprintCanvas({
   }, [paredesTodasDoNivel, limitesReais, movendoSelecao, selecao, manterJuncoes, model.openings]);
 
   const destinosDoArraste = deslocamentoDoArraste?.destinos ?? null;
+
+  /** O tracejado das unidades acompanha a parede durante o arraste (07/12/2026) — o modelo só muda ao soltar. */
+  const contornoAVista = useMemo(
+    () => (contornoDasUnidades && destinosDoArraste ? deslocarContorno(contornoDasUnidades, [...paredesTodasDoNivel, ...limitesReais], destinosDoArraste) : contornoDasUnidades),
+    [contornoDasUnidades, destinosDoArraste, paredesTodasDoNivel, limitesReais],
+  );
 
   /**
    * As junções que este arraste vai desfazer, JÁ no lugar onde ficarão.
@@ -10286,9 +10292,9 @@ export default function BlueprintCanvas({
     }
     // Como o traço antigo, que andava pelas paredes À VISTA: sem parede à vista (fase/etapa escondendo), não desenha;
     // com a arquitetura atenuada (isolar outra disciplina), sai em meio-tom.
-    if (contornoDasUnidades && paredesDoNivel.length > 0) {
+    if (contornoAVista && paredesDoNivel.length > 0) {
       meioTom(paredesDoNivel.some((w) => atenuados.has(w.id)));
-      desenharContornoDasUnidades(ctx, contornoDasUnidades, paraTela);
+      desenharContornoDasUnidades(ctx, contornoAVista, paraTela);
       meioTom(false);
     }
   }, [
@@ -10397,7 +10403,7 @@ export default function BlueprintCanvas({
     rotulosDeAmbiente,
     ambientesComForro,
     etiquetasDeAbertura,
-    contornoDasUnidades,
+    contornoAVista,
     mobiliario,
     ancoraDaForma,
     verticesPoligono,

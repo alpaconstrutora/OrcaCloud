@@ -60,6 +60,6 @@ describe('teste-trava: o contorno segue a camada da arquitetura', () => {
     expect(fonte('BlueprintEditor.tsx').match(/contornoDasUnidades(=\{|: )arquiteturaAVista \? contornoDasUnidadesDoNivel : undefined/g)).toHaveLength(2);
   });
   it('o canvas desenha em meio-tom quando as paredes do pavimento estão atenuadas, e não desenha sem parede à vista', () => {
-    expect(fonte('BlueprintCanvas.tsx')).toMatch(/if \(contornoDasUnidades && paredesDoNivel\.length > 0\) \{\s*meioTom\(paredesDoNivel\.some\(\(w\) => atenuados\.has\(w\.id\)\)\);/);
+    expect(fonte('BlueprintCanvas.tsx')).toMatch(/if \(contornoAVista && paredesDoNivel\.length > 0\) \{\s*meioTom\(paredesDoNivel\.some\(\(w\) => atenuados\.has\(w\.id\)\)\);/);
   });
 });

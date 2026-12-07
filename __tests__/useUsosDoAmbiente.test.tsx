@@ -19,11 +19,23 @@ import type { AcaoDoHistorico } from '../hooks/useBlueprintEditor';
 
 type Props = { ids: ReadonlySet<string>; acao?: AcaoDoHistorico };
 let seq = 0;
-const acao = (tipo: AcaoDoHistorico['tipo']): AcaoDoHistorico => ({ tipo, seq: ++seq });
+// Um histórico de mentira: editar e refazer andam um passo, desfazer volta um; recarregar abre outra geração.
+let passo = 0;
+let geracao = 1;
+const acao = (tipo: AcaoDoHistorico['tipo']): AcaoDoHistorico => {
+  passo += tipo === 'DESFAZER' ? -1 : 1;
+  return { tipo, seq: ++seq, passo, geracao };
+};
+const recarregar = (): AcaoDoHistorico => {
+  geracao += 1;
+  passo = 0;
+  return { tipo: 'EDITAR', seq: ++seq, passo, geracao };
+};
 
 const HOME = { id: 'u1', base: 'ESCRITORIO', rotulo: 'Home office', cor: '#fde68a', padrao: false, oculto: false, ordem: 0 };
 
 beforeEach(() => {
+  passo = 0;
   servico.listar.mockReset();
   servico.salvar.mockReset();
   servico.excluir.mockReset();
@@ -201,6 +213,30 @@ describe('useUsosDoAmbiente · só o histórico recria ou reapaga', () => {
     rerender({ ids: new Set(['u1']), acao: acao('DESFAZER') });
     await waitFor(() => expect(servico.restaurar).toHaveBeenCalledTimes(2));
     await waitFor(() => expect(result.current.catalogo.resolver('ESCRITORIO', 'u1').opcao?.rotulo).toBe('Home office'));
+  });
+
+  // Pendente de 07/12/2026: o Ctrl+Z que só desfaz o "apagar o colado" não é o Ctrl+Z da exclusão do uso.
+  it('colar, apagar o colado e Ctrl+Z: o colado volta, mas o uso NÃO é recriado', async () => {
+    const { result, rerender } = await montar();
+    rerender({ ids: new Set(['u1']), acao: acao('EDITAR') }); // colou
+    rerender({ ids: new Set(), acao: acao('EDITAR') }); // apagou o colado
+    rerender({ ids: new Set(['u1']), acao: acao('DESFAZER') }); // desfez o apagar: o colado volta
+    await espera();
+    expect(servico.restaurar).not.toHaveBeenCalled();
+    expect(result.current.catalogo.resolver('ESCRITORIO', 'u1').excluido).toBe(true);
+    // Mais dois Ctrl+Z (desfaz o colar, desfaz a exclusão): AGORA o desenho voltou a antes de o uso sumir.
+    rerender({ ids: new Set(), acao: acao('DESFAZER') });
+    rerender({ ids: new Set(['u1']), acao: acao('DESFAZER') });
+    await waitFor(() => expect(servico.restaurar).toHaveBeenCalledTimes(1));
+  });
+
+  it('recarregar o desenho zera a conta: o Ctrl+Z da sessão nova não recria pelo passo da antiga', async () => {
+    const { rerender } = await montar(); // sumiu no passo 1 do histórico antigo
+    rerender({ ids: new Set(['u1']), acao: recarregar() }); // o servidor ainda tinha o desenho com o uso
+    rerender({ ids: new Set(['u1']), acao: acao('EDITAR') });
+    rerender({ ids: new Set(['u1']), acao: acao('DESFAZER') }); // passo 0 da geração nova, "antes" do 1 da antiga
+    await espera();
+    expect(servico.restaurar).not.toHaveBeenCalled();
   });
 
   it('depois do Ctrl+Z, reclassificar os cômodos à mão NÃO apaga o uso da organização', async () => {

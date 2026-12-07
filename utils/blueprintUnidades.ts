@@ -125,6 +125,63 @@ export interface TrechoDoContorno {
   unidades: ObjectId[];
 }
 
+type Ponto = { x: number; y: number };
+type Peca = { a: Ponto; b: Ponto };
+
+/**
+ * O contorno COMO APARECE durante o arraste (07/12/2026): o modelo só muda ao soltar, e o tracejado ficava no lugar
+ * antigo enquanto a parede andava. Cada trecho apoiado numa peça (parede ou limite) que o arraste desloca vai junto.
+ * Peça que andou inteira (as duas pontas): o trecho anda com ela. Peça que esticou por uma ponta (a vizinha): o ponto
+ * que estava NESSA ponta vai com ela, e os outros guardam a distância até a ponta parada — o encontro com uma parede
+ * em T no meio dela não sai do lugar. Trecho sem peça arrastada fica onde está. Sem destino, devolve o mesmo array.
+ */
+export function deslocarContorno(
+  trechos: readonly TrechoDoContorno[],
+  pecas: readonly (Peca & { id: string })[],
+  destinos: ReadonlyMap<string, Peca>,
+): readonly TrechoDoContorno[] {
+  if (destinos.size === 0) return trechos;
+  const movidas = pecas.filter((p) => destinos.has(p.id));
+  const TOL_MM = 2;
+  // A fração de `q` ao longo da peça, se `q` está sobre ela (no eixo e dentro das pontas).
+  const fracao = (p: Peca, q: Ponto): number | null => {
+    const dx = p.b.x - p.a.x;
+    const dy = p.b.y - p.a.y;
+    const L = Math.hypot(dx, dy);
+    if (L === 0) return null;
+    const t = ((q.x - p.a.x) * dx + (q.y - p.a.y) * dy) / (L * L);
+    const dist = Math.abs((q.x - p.a.x) * dy - (q.y - p.a.y) * dx) / L;
+    return dist <= TOL_MM && t >= -TOL_MM / L && t <= 1 + TOL_MM / L ? t : null;
+  };
+  const em = (p: Peca, t: number): Ponto => ({ x: p.a.x + (p.b.x - p.a.x) * t, y: p.a.y + (p.b.y - p.a.y) * t });
+  const igual = (u: Ponto, v: Ponto) => u.x === v.x && u.y === v.y;
+  const levar = (p: Peca, d: Peca, q: Ponto, t: number): Ponto => {
+    const L = Math.hypot(p.b.x - p.a.x, p.b.y - p.a.y);
+    const Ld = Math.hypot(d.b.x - d.a.x, d.b.y - d.a.y);
+    const naPonta = (s: number) => Math.abs(t - s) * L <= TOL_MM;
+    if (igual(d.a, p.a) && !igual(d.b, p.b)) {
+      // Parada em `a`: a ponta `b` vai com a peça; o resto guarda a distância até `a`.
+      if (naPonta(1) || Ld === 0) return d.b;
+      return em(d, Math.min(1, (t * L) / Ld));
+    }
+    if (igual(d.b, p.b) && !igual(d.a, p.a)) {
+      if (naPonta(0) || Ld === 0) return d.a;
+      return em(d, Math.max(0, 1 - ((1 - t) * L) / Ld));
+    }
+    return em(d, t);
+  };
+  return trechos.map((tr) => {
+    for (const p of movidas) {
+      const ta = fracao(p, tr.a);
+      const tb = ta == null ? null : fracao(p, tr.b);
+      if (ta == null || tb == null) continue;
+      const d = destinos.get(p.id)!;
+      return { ...tr, a: levar(p, d, tr.a, ta), b: levar(p, d, tr.b, tb) };
+    }
+    return tr;
+  });
+}
+
 /**
  * CONTORNO DAS UNIDADES (07/12/2026 — *"continue o tracejado fechando cada unidade por inteiro para verificação
  * visual"*). Os lados (anel e furos) dos ambientes de cada unidade do pavimento cujo outro lado NÃO é ambiente da
@@ -203,12 +260,18 @@ export function medirUnidade(model: BlueprintModel, u: Unidade): MedidaDaUnidade
         const eps = Math.max(1, Math.min(w.thicknessMm / 2, 20));
         const esq = pontoAoLado(a, b, eps);
         const dir = pontoAoLado(a, b, -eps);
-        const fora = dentroDoAmbiente(s, esq) ? dir : esq;
-        const vizinho = outros.find((x) => dentroDoAmbiente(x, fora)) ?? null;
+        const esqDentro = dentroDoAmbiente(s, esq);
+        // Parede SOLTA dentro do ambiente (o anel a percorre ida e volta): os dois lados são deste ambiente — é de
+        // dentro. Antes caía como EXTERNA duas vezes e somava a espessura à privativa (revisão de 07/12/2026).
+        const solta = esqDentro && dentroDoAmbiente(s, dir);
+        const fora = esqDentro ? dir : esq;
+        const vizinho = solta ? null : (outros.find((x) => dentroDoAmbiente(x, fora)) ?? null);
         let lado: LadoDaUnidade;
         let vizinhaId: ObjectId | undefined;
         let ambienteComumId: ObjectId | undefined;
-        if (!vizinho) {
+        if (solta) {
+          lado = 'INTERNA';
+        } else if (!vizinho) {
           lado = 'EXTERNA';
         } else {
           const dona = vizinho.labelUid ? porEtiqueta.get(vizinho.labelUid) : undefined;

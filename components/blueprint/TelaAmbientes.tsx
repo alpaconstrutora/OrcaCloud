@@ -15,7 +15,7 @@
  * com a ferramenta Ambiente (acende o cômodo sob o cursor; o clique marca a linha). Nenhuma edição de geometria
  * aqui: os callbacks de desenho são vazios.
  */
-import React, { useEffect, useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { Building2, Combine, DoorOpen, PanelLeftClose, PanelLeftOpen, Pencil, Scissors, Settings2, Shapes, SquarePlus, Tag, Trash2 } from 'lucide-react';
 import type { BlueprintModel, Command, Point } from '../../utils/blueprintKernel';
 import { planoDeExclusao, planoDeUniao } from '../../utils/blueprintUnirAmbientes';
@@ -97,6 +97,8 @@ export interface PropsDaTelaAmbientes {
   onAddSeparador?: (a: Point, b: Point) => void;
   /** "Criar ambiente" (07/12/2026): o retângulo traçado na planta — o `adicionarPoligono` do editor (as 4 paredes). */
   onCriarRetangulo?: (eixos: { a: Point; b: Point }[]) => void;
+  /** A espessura de parede do editor — a que o `onCriarRetangulo` aplica; a prévia do retângulo usa a mesma. */
+  espessuraMm?: number;
 }
 
 /** Cabem nos 620 px (largura padrão) da coluna da lista sem rolagem lateral; o perímetro mora na gaveta de detalhes. */
@@ -193,6 +195,7 @@ export default function TelaAmbientes({
   empreendimento = null,
   onAddSeparador,
   onCriarRetangulo,
+  espessuraMm = 150,
 }: PropsDaTelaAmbientes) {
   const catalogo = usos.catalogo;
   const confirmar = useConfirm();
@@ -209,6 +212,7 @@ export default function TelaAmbientes({
   const [renomeando, setRenomeando] = useState<string | null>(null);
   const [detalheId, setDetalheId] = useState<string | null>(null);
   const [loteAberto, setLoteAberto] = useState(false);
+  const [trazendo, setTrazendo] = useState(false);
   const [erroLocal, setErroLocal] = useState<string | null>(null);
   const [rolarPara, setRolarPara] = useState<string | null>(null);
   const [sobOMouse, setSobOMouse] = useState<string | null>(null);
@@ -488,14 +492,31 @@ export default function TelaAmbientes({
   const [ferramenta, setFerramenta] = useState<'DIVIDIR' | 'CRIAR' | null>(null);
   /** O retângulo recém-traçado: o ambiente novo é o que contém este ponto no PRÓXIMO desenho. */
   const [criando, setCriando] = useState<{ em: Point; modeloAntes: BlueprintModel } | null>(null);
+  // O Esc é de quem está por cima (07/12/2026): com gaveta, lote, diálogo ou janela abertos, ou digitando num campo
+  // (renomear), ele fecha só aquilo — e a ferramenta continua. Sem nada por cima, sai da ferramenta.
+  // Na CAPTURA e lendo por ref (revisão): o estado é o de ANTES do Esc. Na bolha, o navegador já tinha renderizado o
+  // fechamento (e recolocado o listener) quando o evento chegava ao window. `detalhe`, não `detalheId`: o id do
+  // ambiente que sumiu (Ctrl+Z) fica preso com a gaveta já fechada.
+  const algoPorCima = detalhe != null || loteAberto || gerenciando || trazendo;
+  const algoPorCimaRef = useRef(algoPorCima);
+  algoPorCimaRef.current = algoPorCima;
   useEffect(() => {
     if (!ferramenta) return;
     const aoTeclar = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') setFerramenta(null);
+      if (e.key !== 'Escape' || e.defaultPrevented || algoPorCimaRef.current) return;
+      const alvo = e.target instanceof HTMLElement ? e.target : null;
+      // Diálogo FECHADO (a gaveta saindo fica montada, `inert`) não conta.
+      const dialogo = alvo?.closest('[role="dialog"],[role="alertdialog"]');
+      if (dialogo && !dialogo.closest('[inert],[aria-hidden="true"]')) return;
+      if (alvo && (alvo.matches('input, textarea, select') || alvo.isContentEditable)) return;
+      setFerramenta(null);
+      setCriando(null);
     };
-    window.addEventListener('keydown', aoTeclar);
-    return () => window.removeEventListener('keydown', aoTeclar);
+    window.addEventListener('keydown', aoTeclar, true);
+    return () => window.removeEventListener('keydown', aoTeclar, true);
   }, [ferramenta]);
+  // O retângulo traçado num pavimento não "nasce" em outro.
+  useEffect(() => setCriando(null), [levelId]);
   useEffect(() => {
     if (!criando || model === criando.modeloAntes) return;
     const novo = model.spaces.find((x) => x.levelId === levelId && dentroDoAmbiente(x, criando.em));
@@ -563,7 +584,9 @@ export default function TelaAmbientes({
       k > 0 &&
       (await confirmar({
         title: k === 1 ? 'Apagar também as paredes?' : `Apagar também as paredes dos ${k} cômodos isolados?`,
-        message: `${k === 1 ? `${rotuloDe(plano.isolados[0])} não encosta` : 'Estes cômodos não encostam'} em nenhum outro ambiente: apagar as paredes do contorno tira o cômodo do desenho.`,
+        message:
+          `${k === 1 ? `${rotuloDe(plano.isolados[0])} não encosta` : 'Estes cômodos não encostam'} em nenhum outro ambiente: apagar as paredes do contorno tira o cômodo do desenho.` +
+          (plano.aberturas.length === 0 ? '' : plano.aberturas.length === 1 ? ' A abertura que está nelas sai junto.' : ` As ${plano.aberturas.length} aberturas que estão nelas saem junto.`),
         confirmLabel: 'Apagar as paredes também',
         cancelLabel: 'Só o nome, o uso e a unidade',
         variant: 'danger',
@@ -683,7 +706,6 @@ export default function TelaAmbientes({
    * Trazer unidades: o lote de `AddUnidade` agora; a ligação de volta (o `uid` de cada unidade na chave do
    * Empreendimento) quando o modelo novo chegar — o `uid` nasce no kernel. Recusa: lança para o painel mostrar.
    */
-  const [trazendo, setTrazendo] = useState(false);
   /**
    * Revisão de 06/12/2026: a ligação usa os IDS que o lote devolveu (nunca o número — outra unidade com o mesmo número
    * podia aparecer depois e herdar a chave) e resolve no PRIMEIRO modelo novo: o que não estiver lá (desfeito, apagado
@@ -965,7 +987,12 @@ export default function TelaAmbientes({
             <button
               type="button"
               disabled={divisao != null}
-              onClick={() => setPlantaRecolhida(true)}
+              onClick={() => {
+                // Não se traça sem ver a planta: recolher sai da ferramenta.
+                setPlantaRecolhida(true);
+                setFerramenta(null);
+                setCriando(null);
+              }}
               aria-label="Recolher a planta"
               className="flex h-8 w-8 items-center justify-center rounded-[6px] border border-gray-200 bg-white/95 text-gray-600 shadow-sm enabled:hover:bg-gray-50 disabled:cursor-not-allowed disabled:opacity-50"
             >
@@ -985,7 +1012,7 @@ export default function TelaAmbientes({
             onAddOpening={nada}
             onDelete={nada}
             larguraAberturaMm={900}
-            espessuraMm={150}
+            espessuraMm={espessuraMm}
             passoGradeMm={null}
             onClicarAmbiente={divisao?.etapa === 'RESUMO' ? nada : alternar}
             coresDosAmbientes={cores}
@@ -1193,6 +1220,8 @@ function CampoDoNome({ linha, onGravar, onCancelar }: { linha: LinhaDoAmbiente; 
       onKeyDown={(e) => {
         if (e.key === 'Enter') (e.target as HTMLInputElement).blur();
         if (e.key === 'Escape') {
+          // O Esc é do campo: quem escuta no window (a ferramenta da planta) não age sobre ele.
+          e.preventDefault();
           cancelado.current = true;
           onCancelar();
         }

@@ -1011,6 +1011,23 @@ describe('TelaAmbientes · dividir as unidades pelas portas', () => {
     expect(within(painel).getByRole('button', { name: 'Aplicar a divisão' }).closest('[title]')).toHaveAttribute('title', expect.stringMatching(/Escolha na lista a unidade do grupo A/));
   });
 
+  // Pendente de 07/12/2026: digitar o nome EXATO e clicar Aplicar pedia dois cliques (o 1º só vinculava no blur).
+  it('digitar o nome exato da unidade já a escolhe: Aplicar funciona no primeiro clique', async () => {
+    const user = userEvent.setup();
+    const { onRunBatch } = montarAndar();
+    const painel = await abrirResumo(user);
+    await escolherUnidade(user, painel, 'B', 'Área comum');
+    const campo = within(painel).getByLabelText('Unidade do grupo A');
+    await user.click(campo);
+    await user.clear(campo);
+    await user.type(campo, '101');
+    // Ainda com o foco no campo (sem blur): o botão já está ligado quando o mouse desce sobre ele.
+    expect(campo).toHaveFocus();
+    expect(within(painel).getByRole('button', { name: 'Aplicar a divisão' })).toBeEnabled();
+    await user.click(within(painel).getByRole('button', { name: 'Aplicar a divisão' }));
+    expect(onRunBatch).toHaveBeenCalled();
+  });
+
   it('a unidade que o grupo já tem vem primeiro na lista; nada a mudar avisa em vez de dizer "aplicada"', async () => {
     const user = userEvent.setup();
     const { onRunBatch } = montarAndar((m0, id) => {

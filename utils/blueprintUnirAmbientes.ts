@@ -7,7 +7,7 @@
  * lote só (um Ctrl+Z) e o que ele vai apagar, para a tela perguntar antes. Fica a etiqueta do MAIOR (nome, uso e
  * unidade); as outras saem — senão o ambiente unido herdaria a etiqueta mais antiga, que pode ser a do closet.
  */
-import { aberturasQueSaemDoTrecho, type BlueprintModel, type Command, type Point, type Space } from './blueprintKernel';
+import { aberturasQueSaemDoTrecho, aplicarLote, type BlueprintModel, type Command, type Point, type Space } from './blueprintKernel';
 import { dentroDoAmbiente, pontoAoLado } from './blueprintUnidades';
 
 export interface PlanoDeUniao {
@@ -227,4 +227,42 @@ export function planoDeExclusao(model: BlueprintModel, spaceIds: readonly string
       return comandos;
     },
   };
+}
+
+export interface PlanoDeApagarSeparadores {
+  /** Um lote: as etiquetas que saem (antes, enquanto o cômodo delas ainda existe) e os `DeleteBoundary`. */
+  comandos: Command[];
+  /** Cada ambiente que passa a ter dois ou mais nomes: os nomes (do maior ao menor) e o que fica. */
+  juntados: { nomes: string[]; mantido: string }[];
+}
+
+/**
+ * APAGAR SEPARADOR (07/12/2026, modo Ajustar separadores da tela Ambientes). Sem o separador, os dois cômodos viram um
+ * — e o ambiente unido herdaria a etiqueta de id MENOR, calado, deixando a outra órfã dentro dele. Mesma regra do Unir:
+ * fica a etiqueta do MAIOR (nome, uso e unidade), as outras saem no mesmo lote. Quem juntou o quê sai do próprio kernel
+ * (o lote aplicado numa cópia), sem refazer a geometria aqui.
+ */
+export function planoDeApagarSeparadores(model: BlueprintModel, boundaryIds: readonly string[]): PlanoDeApagarSeparadores {
+  const apagar: Command[] = [...new Set(boundaryIds)]
+    .filter((id) => model.boundaries.some((b) => b.id === id))
+    .map((boundaryId) => ({ type: 'DeleteBoundary', boundaryId }));
+  if (apagar.length === 0) return { comandos: [], juntados: [] };
+  const depois = aplicarLote(model, apagar).model;
+  const porDepois = new Map<string, { s: Space; nome: string }[]>();
+  for (const s of model.spaces) {
+    const etiqueta = s.labelUid ? model.labels.find((l) => l.uid === s.labelUid) : undefined;
+    if (!etiqueta) continue;
+    const unido = depois.spaces.find((x) => x.levelId === s.levelId && dentroDoAmbiente(x, etiqueta.at));
+    if (!unido) continue;
+    porDepois.set(unido.id, [...(porDepois.get(unido.id) ?? []), { s, nome: etiqueta.name }]);
+  }
+  const comandos: Command[] = [];
+  const juntados: PlanoDeApagarSeparadores['juntados'] = [];
+  for (const grupo of porDepois.values()) {
+    if (grupo.length < 2) continue;
+    const porTamanho = [...grupo].sort((x, y) => y.s.areaMm2 - x.s.areaMm2);
+    for (const { s } of porTamanho.slice(1)) comandos.push({ type: 'NameSpace', spaceId: s.id, name: '' });
+    juntados.push({ nomes: porTamanho.map((g) => g.nome), mantido: porTamanho[0].nome });
+  }
+  return { comandos: [...comandos, ...apagar], juntados };
 }

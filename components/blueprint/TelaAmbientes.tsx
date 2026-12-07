@@ -16,9 +16,9 @@
  * aqui: os callbacks de desenho são vazios.
  */
 import React, { useEffect, useMemo, useRef, useState } from 'react';
-import { Building2, Combine, DoorOpen, PanelLeftClose, PanelLeftOpen, Pencil, Scissors, Settings2, Shapes, SquarePlus, Tag, Trash2 } from 'lucide-react';
+import { Building2, Combine, DoorOpen, PanelLeftClose, PanelLeftOpen, Pencil, Scissors, Settings2, Shapes, Spline, SquarePlus, Tag, Trash2 } from 'lucide-react';
 import type { BlueprintModel, Command, Point } from '../../utils/blueprintKernel';
-import { planoDeExclusao, planoDeUniao } from '../../utils/blueprintUnirAmbientes';
+import { planoDeApagarSeparadores, planoDeExclusao, planoDeUniao } from '../../utils/blueprintUnirAmbientes';
 import { dentroDoAmbiente } from '../../utils/blueprintUnidades';
 import { interiorPoint, pointInPolygon } from '../../utils/blueprintKernel';
 import type { CatalogoDeUsos, OpcaoDeUso } from '../../utils/blueprintUsosDaOrganizacao';
@@ -99,6 +99,13 @@ export interface PropsDaTelaAmbientes {
   onCriarRetangulo?: (eixos: { a: Point; b: Point }[]) => void;
   /** A espessura de parede do editor — a que o `onCriarRetangulo` aplica; a prévia do retângulo usa a mesma. */
   espessuraMm?: number;
+  /**
+   * "Ajustar separadores" (07/12/2026): arrastar a ponta de um separador — o `moverPontaLimite` do editor (leva junto a
+   * ponta do separador vizinho que encosta nela). Sem isto, o modo fica desligado.
+   */
+  onMoverPontaDoSeparador?: (boundaryId: string, end: 'a' | 'b', to: Point) => void;
+  /** Arrastar a LINHA do separador (deslocar inteira) — o `moverSelecao` do editor só com separadores. */
+  onMoverSeparadores?: (boundaryIds: string[], delta: Point) => void;
 }
 
 /** Cabem nos 620 px (largura padrão) da coluna da lista sem rolagem lateral; o perímetro mora na gaveta de detalhes. */
@@ -127,6 +134,7 @@ const DICA_DA_PLANTA = 'Clique num cômodo para marcar ou desmarcar · roda dá 
 const MOTIVO_COPIA_NAS_FERRAMENTAS = 'Este pavimento é cópia do tipo: edite os ambientes no pavimento tipo — os andares copiados vêm de lá';
 const DICA_DO_DIVIDIR = 'Clique as duas pontas da linha que divide o cômodo · Esc sai';
 const DICA_DO_CRIAR = 'Clique dois cantos opostos do cômodo novo · Esc sai';
+const DICA_DO_AJUSTAR = 'Clique num separador · arraste a ponta para mover, ou a linha para deslocá-la · Delete apaga · Esc sai';
 const DICA_DO_RESUMO = 'Cada cor é um grupo do resumo ao lado; cinza é a área comum · roda dá zoom';
 /** Revisão de 07/12/2026: as unidades dos andares copiados vêm do tipo — dividir a cópia não vale. */
 const MOTIVO_COPIA_DO_TIPO = 'Este pavimento é cópia do tipo: divida no pavimento tipo — as unidades dos andares copiados vêm de lá';
@@ -196,6 +204,8 @@ export default function TelaAmbientes({
   onAddSeparador,
   onCriarRetangulo,
   espessuraMm = 150,
+  onMoverPontaDoSeparador,
+  onMoverSeparadores,
 }: PropsDaTelaAmbientes) {
   const catalogo = usos.catalogo;
   const confirmar = useConfirm();
@@ -489,7 +499,9 @@ export default function TelaAmbientes({
   const motivoDaFileira = divisao ? MOTIVO_DIVIDINDO : selecionados.size === 0 ? MOTIVO_SEM_MARCACAO : null;
 
   // ── Ferramentas de ambiente (07/12/2026): Dividir · Unir · Criar · Excluir ─────────────────────────────────
-  const [ferramenta, setFerramenta] = useState<'DIVIDIR' | 'CRIAR' | null>(null);
+  const [ferramenta, setFerramenta] = useState<'DIVIDIR' | 'CRIAR' | 'AJUSTAR' | null>(null);
+  /** Os separadores selecionados no modo Ajustar — só `DIVISA` deste pavimento entra (a planta seleciona qualquer coisa). */
+  const [separadores, setSeparadores] = useState<string[]>([]);
   /** O retângulo recém-traçado: o ambiente novo é o que contém este ponto no PRÓXIMO desenho. */
   const [criando, setCriando] = useState<{ em: Point; modeloAntes: BlueprintModel } | null>(null);
   // O Esc é de quem está por cima (07/12/2026): com gaveta, lote, diálogo ou janela abertos, ou digitando num campo
@@ -511,12 +523,16 @@ export default function TelaAmbientes({
       if (alvo && (alvo.matches('input, textarea, select') || alvo.isContentEditable)) return;
       setFerramenta(null);
       setCriando(null);
+      setSeparadores([]);
     };
     window.addEventListener('keydown', aoTeclar, true);
     return () => window.removeEventListener('keydown', aoTeclar, true);
   }, [ferramenta]);
-  // O retângulo traçado num pavimento não "nasce" em outro.
-  useEffect(() => setCriando(null), [levelId]);
+  // O retângulo traçado num pavimento não "nasce" em outro; o separador selecionado também não passa de um a outro.
+  useEffect(() => {
+    setCriando(null);
+    setSeparadores([]);
+  }, [levelId]);
   useEffect(() => {
     if (!criando || model === criando.modeloAntes) return;
     const novo = model.spaces.find((x) => x.levelId === levelId && dentroDoAmbiente(x, criando.em));
@@ -539,6 +555,13 @@ export default function TelaAmbientes({
   const motivoDoTraco = (pronto: boolean) => motivoDaEdicao ?? (!levelId ? 'Escolha o pavimento' : !pronto ? 'Indisponível nesta tela' : null);
   const motivoDoDividir = motivoDoTraco(!!onAddSeparador);
   const motivoDoCriar = motivoDoTraco(!!onCriarRetangulo);
+  const separadoresDoPavimento = useMemo(
+    () => new Set(model.boundaries.filter((b) => b.levelId === levelId && b.kind === 'DIVISA').map((b) => b.id)),
+    [model.boundaries, levelId],
+  );
+  const motivoDoAjustar =
+    motivoDoTraco(!!onMoverPontaDoSeparador) ??
+    (separadoresDoPavimento.size === 0 ? 'Não há separador neste pavimento — trace um com Dividir ambiente' : null);
   const uniao = useMemo(() => (selecionados.size < 2 ? null : planoDeUniao(model, [...selecionados])), [model, selecionados]);
   const motivoDoUnir = motivoDaEdicao ? motivoDaEdicao : !uniao ? 'Marque dois ou mais ambientes vizinhos para unir' : 'motivo' in uniao ? uniao.motivo : null;
   const exclusao = useMemo(() => planoDeExclusao(model, [...selecionados]), [model, selecionados]);
@@ -549,8 +572,9 @@ export default function TelaAmbientes({
       : exclusao.isolados.length === 0 && exclusao.comandos(false).length === 0
         ? 'Os marcados não têm nome, uso nem unidade para tirar'
         : null);
-  const usarFerramenta = (f: 'DIVIDIR' | 'CRIAR') => {
+  const usarFerramenta = (f: 'DIVIDIR' | 'CRIAR' | 'AJUSTAR') => {
     setFerramenta((atual) => (atual === f ? null : f));
+    setSeparadores([]);
     setPlantaRecolhida(false);
   };
   const rotuloDe = (id: string) => linhas.find((l) => l.id === id)?.rotulo ?? 'ambiente';
@@ -606,6 +630,39 @@ export default function TelaAmbientes({
   const separar = (a: Point, b: Point) => {
     onAddSeparador?.(a, b);
     setFerramenta(null);
+    setSelecionados(new Set());
+  };
+
+  // ── Ajustar separadores (07/12/2026): mover a ponta, deslocar a linha, apagar. Os comandos são os do editor; o
+  // desenho muda os ids dos cômodos, então a marcação da lista sai (como no Dividir).
+  const moverPontaDoSeparador = (boundaryId: string, end: 'a' | 'b', to: Point) => {
+    onMoverPontaDoSeparador?.(boundaryId, end, to);
+    setSelecionados(new Set());
+  };
+  const moverSeparadores = (boundaryIds: string[], delta: Point) => {
+    const ids = boundaryIds.filter((id) => separadoresDoPavimento.has(id));
+    if (ids.length === 0 || !onMoverSeparadores) return;
+    onMoverSeparadores(ids, delta);
+    setSelecionados(new Set());
+  };
+  /** Apagar junta os cômodos dos dois lados: com dois nomes, pergunta antes — fica o do maior (regra do Unir). Um lote. */
+  const apagarSeparadores = async () => {
+    const plano = planoDeApagarSeparadores(model, separadores);
+    if (plano.comandos.length === 0) return;
+    if (plano.juntados.length > 0) {
+      const ok = await confirmar({
+        title: separadores.length === 1 ? 'Apagar o separador' : `Apagar ${separadores.length} separadores`,
+        message:
+          plano.juntados
+            .map((j) => `${j.nomes.slice(0, -1).join(', ')} e ${j.nomes[j.nomes.length - 1]} viram um ambiente só; fica "${j.mantido}", com o uso e a unidade dele.`)
+            .join(' ') + ' Os outros nomes saem.',
+        confirmLabel: 'Apagar',
+        variant: 'danger',
+      });
+      if (!ok) return;
+    }
+    if (!aplicar(() => onRunBatch(plano.comandos))) return;
+    setSeparadores([]);
     setSelecionados(new Set());
   };
 
@@ -967,6 +1024,18 @@ export default function TelaAmbientes({
             <Trash2 className="h-4 w-4" aria-hidden="true" /> Excluir ambiente
           </button>
         </span>
+        <span title={motivoDoAjustar ?? 'Selecione um separador na planta para mover a ponta, deslocar ou apagar · Esc sai'}>
+          <button type="button" aria-pressed={ferramenta === 'AJUSTAR'} disabled={motivoDoAjustar != null} onClick={() => usarFerramenta('AJUSTAR')} className="inline-flex h-8 items-center gap-1 rounded-[6px] border border-gray-300 bg-white px-2.5 text-sm font-medium text-gray-700 enabled:hover:bg-gray-50 disabled:cursor-not-allowed disabled:opacity-50 aria-pressed:border-primary aria-pressed:bg-primary/10 aria-pressed:text-primary">
+            <Spline className="h-4 w-4" aria-hidden="true" /> Ajustar separadores
+          </button>
+        </span>
+        {ferramenta === 'AJUSTAR' && (
+          <span title={separadores.length === 0 ? 'Clique num separador na planta para selecioná-lo' : 'Apaga os separadores selecionados (o mesmo que Delete na planta)'}>
+            <button type="button" disabled={separadores.length === 0} onClick={() => void apagarSeparadores()} className="inline-flex h-8 items-center gap-1 rounded-[6px] border border-gray-300 bg-white px-2.5 text-sm font-medium text-gray-700 enabled:hover:bg-gray-50 disabled:cursor-not-allowed disabled:opacity-50 aria-pressed:border-primary aria-pressed:bg-primary/10 aria-pressed:text-primary">
+              <Trash2 className="h-4 w-4" aria-hidden="true" /> Apagar separador
+            </button>
+          </span>
+        )}
       </div>
 
       <div className="flex items-stretch gap-4">
@@ -999,6 +1068,7 @@ export default function TelaAmbientes({
                 setPlantaRecolhida(true);
                 setFerramenta(null);
                 setCriando(null);
+                setSeparadores([]);
               }}
               aria-label="Recolher a planta"
               className="flex h-8 w-8 items-center justify-center rounded-[6px] border border-gray-200 bg-white/95 text-gray-600 shadow-sm enabled:hover:bg-gray-50 disabled:cursor-not-allowed disabled:opacity-50"
@@ -1009,15 +1079,18 @@ export default function TelaAmbientes({
           <BlueprintCanvas
             {...camadas}
             model={model}
-            tool={ferramenta === 'DIVIDIR' ? 'separador' : ferramenta === 'CRIAR' ? 'retangulo' : 'ambiente'}
+            tool={ferramenta === 'DIVIDIR' ? 'separador' : ferramenta === 'CRIAR' ? 'retangulo' : ferramenta === 'AJUSTAR' ? 'selecionar' : 'ambiente'}
             levelId={levelId}
             onAddLimite={(a, b) => separar(a, b)}
             onAddPoligono={criar}
-            selectedIds={SEM_SELECAO}
-            onSelecionar={nada}
+            // Ajustar: a planta seleciona qualquer coisa; aqui só entra separador deste pavimento.
+            selectedIds={ferramenta === 'AJUSTAR' ? separadores : SEM_SELECAO}
+            onSelecionar={ferramenta === 'AJUSTAR' ? (ids) => setSeparadores(ids.filter((id) => separadoresDoPavimento.has(id))) : nada}
+            onMoveBoundaryVertex={ferramenta === 'AJUSTAR' ? moverPontaDoSeparador : undefined}
+            onMoverSelecao={ferramenta === 'AJUSTAR' ? (_w, boundaryIds, _s, _a, delta) => moverSeparadores(boundaryIds, delta) : undefined}
             onAddWall={nada}
             onAddOpening={nada}
-            onDelete={nada}
+            onDelete={ferramenta === 'AJUSTAR' ? () => void apagarSeparadores() : nada}
             larguraAberturaMm={900}
             espessuraMm={espessuraMm}
             passoGradeMm={null}
@@ -1026,7 +1099,7 @@ export default function TelaAmbientes({
             mostrarRotulosAmbiente
             rotulosDeAmbiente={rotulosNaPlanta}
             navegacao={navegacao}
-            dica={ferramenta === 'DIVIDIR' ? DICA_DO_DIVIDIR : ferramenta === 'CRIAR' ? DICA_DO_CRIAR : divisao?.etapa === 'RESUMO' ? DICA_DO_RESUMO : DICA_DA_PLANTA}
+            dica={ferramenta === 'DIVIDIR' ? DICA_DO_DIVIDIR : ferramenta === 'CRIAR' ? DICA_DO_CRIAR : ferramenta === 'AJUSTAR' ? DICA_DO_AJUSTAR : divisao?.etapa === 'RESUMO' ? DICA_DO_RESUMO : DICA_DA_PLANTA}
           />
         </div>
 

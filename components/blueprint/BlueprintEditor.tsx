@@ -14361,6 +14361,9 @@ export default function BlueprintEditor({ study, branchId, onBack, onTrocarRamo,
             // Ferramentas da tela (07/12/2026): os mesmos handlers da planta — separador e retângulo de paredes.
             onAddSeparador={(a, b) => adicionarLimite(a, b, 'DIVISA')}
             onCriarRetangulo={adicionarPoligono}
+            // Ajustar separadores (07/12/2026): a ponta e a linha andam pelos mesmos handlers da planta.
+            onMoverPontaDoSeparador={moverPontaLimite}
+            onMoverSeparadores={(ids, delta) => moverSelecao([], ids, [], [], delta)}
             espessuraMm={espessura}
             nomeOriginal={nomeOriginalDoAmbiente}
             onAlternarNomeOriginal={() => setNomeOriginalDoAmbiente((v) => !v)}

@@ -89,7 +89,7 @@ describe('excluir vão livre', () => {
     const { m: m0, meio } = cena();
     const m = applyBatch(m0, [vao(meio, 200), vao(meio, 1800)]).model;
     const ids = m.openings.map((o) => o.id);
-    const plano = planoDeExcluirVaos(m, ids);
+    const plano = planoDeExcluirVaos(m, ids, { manterPontas: true });
     expect(comandos(plano.JUNTAR)[0]).toEqual({ type: 'DeleteWallStretch', wallId: meio, trechos: [{ deMm: 200, ateMm: 1100 }, { deMm: 1800, ateMm: 2700 }] });
     expect(applyBatch(m, comandos(plano.SEPARADOR)).model.spaces).toHaveLength(2);
   });
@@ -98,11 +98,72 @@ describe('excluir vão livre', () => {
     const { m: m0, meio } = cena();
     const m = applyBatch(m0, [vao(meio, 200), vao(meio, 1800, 'door')]).model;
     const [vl, pt] = m.openings;
-    const lote = comandos(planoDeExcluirVaos(m, [vl.id, pt.id]).JUNTAR);
+    const lote = comandos(planoDeExcluirVaos(m, [vl.id, pt.id], { manterPontas: true }).JUNTAR);
     expect(lote).toEqual([
       { type: 'DeleteOpening', openingId: pt.id },
       { type: 'DeleteWallStretch', wallId: meio, trechos: [{ deMm: 200, ateMm: 1100 }] },
     ]);
     expect(applyBatch(m, lote).model.openings).toHaveLength(0);
+  });
+
+  // Pedido (07/12/2026): *"ao escolher juntar ambientes o app está criando colunete. Coloque como opção em preferências
+  // e por padrão desabilitado"*. Tirar só o trecho do vão deixava as pontas da parede (entre o vão e os cantos) soltas
+  // dentro do ambiente unido. Padrão: sai a parede do lado comum inteira; a preferência devolve as pontas.
+  const paredesNoMeio = (m: BlueprintModel) => m.walls.filter((w) => w.a.x === 4000 && w.b.x === 4000);
+
+  it('juntar (padrão): sai a parede do lado comum inteira — nenhuma ponta fica solta no ambiente unido', () => {
+    const { m: m0, meio } = cena();
+    const m = applyCommand(m0, vao(meio, 1000)).model;
+    const lote = comandos(planoDeExcluirVaos(m, [m.openings[0].id]).JUNTAR);
+    expect(lote).toEqual([{ type: 'DeleteWallStretch', wallId: meio, trechos: [{ deMm: 0, ateMm: 3000 }] }]);
+    const depois = applyBatch(m, lote).model;
+    expect(paredesNoMeio(depois)).toHaveLength(0);
+    expect(depois.spaces).toHaveLength(1);
+  });
+
+  it('juntar com a preferência de manter as pontas: só o trecho do vão sai, as duas pontas ficam', () => {
+    const { m: m0, meio } = cena();
+    const m = applyCommand(m0, vao(meio, 1000)).model;
+    const depois = applyBatch(m, comandos(planoDeExcluirVaos(m, [m.openings[0].id], { manterPontas: true }).JUNTAR)).model;
+    expect(paredesNoMeio(depois).map((w) => [w.a.y, w.b.y])).toEqual([[0, 1000], [1900, 3000]]);
+    expect(depois.spaces).toHaveLength(1);
+  });
+
+  it('juntar (padrão): uma porta que fica na mesma parede segura a parede dela — o corte para na porta', () => {
+    const { m: m0, meio } = cena();
+    const m = applyBatch(m0, [vao(meio, 300), vao(meio, 1800, 'door')]).model;
+    const [vl, pt] = m.openings;
+    const lote = comandos(planoDeExcluirVaos(m, [vl.id]).JUNTAR);
+    expect(lote).toEqual([{ type: 'DeleteWallStretch', wallId: meio, trechos: [{ deMm: 0, ateMm: 1800 }] }]);
+    const depois = applyBatch(m, lote).model;
+    expect(depois.openings.map((o) => o.id)).toEqual([pt.id]);
+    expect(depois.spaces).toHaveLength(1);
+  });
+
+  it('juntar (padrão): dois vãos, ou vão + porta que também sai, viram um corte só do lado comum inteiro', () => {
+    const { m: m0, meio } = cena();
+    const m = applyBatch(m0, [vao(meio, 200), vao(meio, 1800, 'door')]).model;
+    const [vl, pt] = m.openings;
+    expect(comandos(planoDeExcluirVaos(m, [vl.id, pt.id]).JUNTAR)).toEqual([
+      { type: 'DeleteOpening', openingId: pt.id },
+      { type: 'DeleteWallStretch', wallId: meio, trechos: [{ deMm: 0, ateMm: 3000 }] },
+    ]);
+    const m2 = applyBatch(m0, [vao(meio, 200), vao(meio, 1800)]).model;
+    expect(comandos(planoDeExcluirVaos(m2, m2.openings.map((o) => o.id)).JUNTAR)).toEqual([
+      { type: 'DeleteWallStretch', wallId: meio, trechos: [{ deMm: 0, ateMm: 3000 }] },
+    ]);
+  });
+
+  it('juntar (padrão): a parede que passa do lado comum continua separando o vizinho', () => {
+    const { m: m0, meio, levelId } = cena();
+    // O lado direito vira dois cômodos (y 0..1500 e 1500..3000); o vão liga o esquerdo só ao de baixo.
+    const m1 = applyCommand(m0, { type: 'AddWall', levelId, a: point(4000, 1500), b: point(8000, 1500), thicknessMm: 150, heightMm: 2800 }).model;
+    const meio1 = m1.walls.find((w) => w.a.x === 4000 && w.b.x === 4000 && Math.min(w.a.y, w.b.y) === 0)!;
+    const m = applyCommand(m1, vao(meio1.id, 300)).model;
+    const depois = applyBatch(m, comandos(planoDeExcluirVaos(m, [m.openings[0].id]).JUNTAR)).model;
+    const fica = paredesNoMeio(depois).map((w) => [Math.min(w.a.y, w.b.y), Math.max(w.a.y, w.b.y)]);
+    expect(fica).toEqual([[1500, 3000]]);
+    expect(depois.spaces).toHaveLength(2);
+    void meio;
   });
 });

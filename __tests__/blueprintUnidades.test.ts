@@ -248,6 +248,13 @@ describe('deslocarContorno · o tracejado acompanha o arraste', () => {
     expect(r[2]).toMatchObject({ a: { x: 0, y: 3000 }, b: { x: 3000, y: 3000 } });
   });
 
+  // Revisão de 07/12/2026: pela fração, o ponto do meio da vizinha deslizava junto (o T em y = 1500 saía do lugar).
+  it('na vizinha esticada, o ponto que não está na ponta que mexeu fica onde está', () => {
+    const r = deslocarContorno([t(3000, 0, 3000, 1500), t(3000, 1500, 3000, 3000)], pecas, destinos);
+    expect(r[0]).toMatchObject({ a: { x: 3000, y: 500 }, b: { x: 3000, y: 1500 } });
+    expect(r[1]).toMatchObject({ a: { x: 3000, y: 1500 }, b: { x: 3000, y: 3000 } });
+  });
+
   it('sem arraste devolve o mesmo contorno', () => {
     const c = [t(1000, 0, 2000, 0)];
     expect(deslocarContorno(c, pecas, new Map())).toBe(c);

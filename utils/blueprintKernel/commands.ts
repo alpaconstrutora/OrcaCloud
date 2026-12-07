@@ -5434,19 +5434,8 @@ function aplicarSemHash(
     case 'DeleteWallStretch': {
       const wall = findWall(next, command.wallId);
       const len = Math.hypot(wall.b.x - wall.a.x, wall.b.y - wall.a.y);
-      const tirar = command.trechos
-        .map((t) => [Math.max(0, Math.min(t.deMm, t.ateMm)), Math.min(len, Math.max(t.deMm, t.ateMm))] as const)
-        .filter(([de, ate]) => ate - de >= 1)
-        .sort((x, y) => x[0] - y[0]);
+      const { tirar, sobra } = sobraDoTrecho(len, command.trechos);
       if (tirar.length === 0) throw new KernelError('STRETCH_EMPTY', 'Nenhum trecho da parede a apagar');
-      // O que sobra: o complemento dos trechos em [0, len], sem pedaço menor que 1 mm.
-      const sobra: [number, number][] = [];
-      let cursor = 0;
-      for (const [de, ate] of tirar) {
-        if (de - cursor >= 1) sobra.push([cursor, de]);
-        cursor = Math.max(cursor, ate);
-      }
-      if (len - cursor >= 1) sobra.push([cursor, len]);
       // Milímetro inteiro (revisão de 07/12/2026): na parede diagonal o ponto do corte é fracionário, e o kernel
       // recusa depois qualquer edição numa parede fora da grade de 1 mm.
       const ponto = (t: number): Point => ({
@@ -5465,7 +5454,7 @@ function aplicarSemHash(
       const saem: ObjectId[] = [];
       next.openings = next.openings.flatMap((o) => {
         if (o.wallId !== wall.id) return [o];
-        const i = sobra.findIndex(([de, ate]) => o.offsetMm >= de - 0.5 && o.offsetMm + o.widthMm <= ate + 0.5);
+        const i = sobraQueGuarda(sobra, o);
         if (i < 0) {
           saem.push(o.id);
           return [];
@@ -6609,6 +6598,42 @@ function peDireitoDoBloco(v: number): number {
 function usoDoBloco(u: UsoDoBloco): UsoDoBloco {
   if (!USOS_DO_BLOCO.includes(u)) throw new KernelError('BAD_MASS', `Uso de bloco desconhecido: ${String(u)}`);
   return u;
+}
+
+/** Os trechos a tirar de uma parede de `len` mm (cortados a ela, ordenados) e o que sobra — sem pedaço menor que 1 mm. */
+function sobraDoTrecho(len: number, trechos: readonly { deMm: number; ateMm: number }[]) {
+  const tirar = trechos
+    .map((t) => [Math.max(0, Math.min(t.deMm, t.ateMm)), Math.min(len, Math.max(t.deMm, t.ateMm))] as const)
+    .filter(([de, ate]) => ate - de >= 1)
+    .sort((x, y) => x[0] - y[0]);
+  const sobra: [number, number][] = [];
+  let cursor = 0;
+  for (const [de, ate] of tirar) {
+    if (de - cursor >= 1) sobra.push([cursor, de]);
+    cursor = Math.max(cursor, ate);
+  }
+  if (len - cursor >= 1) sobra.push([cursor, len]);
+  return { tirar, sobra };
+}
+
+/** A sobra em que a abertura cabe inteira (folga de 0,5 mm) — `-1`: nenhuma, ela sai com o trecho. */
+function sobraQueGuarda(sobra: readonly (readonly [number, number])[], o: { offsetMm: number; widthMm: number }): number {
+  return sobra.findIndex(([de, ate]) => o.offsetMm >= de - 0.5 && o.offsetMm + o.widthMm <= ate + 0.5);
+}
+
+/**
+ * As aberturas que um `DeleteWallStretch` com estes trechos apagaria (revisão de 07/12/2026): a MESMA regra do comando,
+ * para quem avisa antes (Unir, Excluir) não dizer "sai junto" de uma porta que fica.
+ */
+export function aberturasQueSaemDoTrecho(
+  wallId: ObjectId,
+  parede: { a: Point; b: Point },
+  aberturas: readonly { id: ObjectId; wallId: ObjectId; offsetMm: number; widthMm: number }[],
+  trechos: readonly { deMm: number; ateMm: number }[],
+): ObjectId[] {
+  const { tirar, sobra } = sobraDoTrecho(Math.hypot(parede.b.x - parede.a.x, parede.b.y - parede.a.y), trechos);
+  if (tirar.length === 0) return [];
+  return aberturas.filter((o) => o.wallId === wallId && sobraQueGuarda(sobra, o) < 0).map((o) => o.id);
 }
 
 export class ModelHistory {

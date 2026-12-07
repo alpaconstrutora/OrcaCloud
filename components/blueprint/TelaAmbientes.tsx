@@ -15,7 +15,7 @@
  * com a ferramenta Ambiente (acende o cômodo sob o cursor; o clique marca a linha). Nenhuma edição de geometria
  * aqui: os callbacks de desenho são vazios.
  */
-import React, { useEffect, useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { Building2, Combine, DoorOpen, PanelLeftClose, PanelLeftOpen, Pencil, Scissors, Settings2, Shapes, SquarePlus, Tag, Trash2 } from 'lucide-react';
 import type { BlueprintModel, Command, Point } from '../../utils/blueprintKernel';
 import { planoDeExclusao, planoDeUniao } from '../../utils/blueprintUnirAmbientes';
@@ -492,20 +492,29 @@ export default function TelaAmbientes({
   const [ferramenta, setFerramenta] = useState<'DIVIDIR' | 'CRIAR' | null>(null);
   /** O retângulo recém-traçado: o ambiente novo é o que contém este ponto no PRÓXIMO desenho. */
   const [criando, setCriando] = useState<{ em: Point; modeloAntes: BlueprintModel } | null>(null);
-  // O Esc é de quem está por cima (07/12/2026): com gaveta, lote, renomear, diálogo ou janela abertos, ele fecha só
-  // aquilo — e a ferramenta continua. Sem nada por cima, sai da ferramenta.
-  const algoPorCima = detalheId != null || loteAberto || renomeando != null || gerenciando || trazendo;
+  // O Esc é de quem está por cima (07/12/2026): com gaveta, lote, diálogo ou janela abertos, ou digitando num campo
+  // (renomear), ele fecha só aquilo — e a ferramenta continua. Sem nada por cima, sai da ferramenta.
+  // Na CAPTURA e lendo por ref (revisão): o estado é o de ANTES do Esc. Na bolha, o navegador já tinha renderizado o
+  // fechamento (e recolocado o listener) quando o evento chegava ao window. `detalhe`, não `detalheId`: o id do
+  // ambiente que sumiu (Ctrl+Z) fica preso com a gaveta já fechada.
+  const algoPorCima = detalhe != null || loteAberto || gerenciando || trazendo;
+  const algoPorCimaRef = useRef(algoPorCima);
+  algoPorCimaRef.current = algoPorCima;
   useEffect(() => {
-    if (!ferramenta || algoPorCima) return;
+    if (!ferramenta) return;
     const aoTeclar = (e: KeyboardEvent) => {
-      if (e.key !== 'Escape' || e.defaultPrevented) return;
-      if (e.target instanceof Element && e.target.closest('[role="dialog"],[role="alertdialog"]')) return;
+      if (e.key !== 'Escape' || e.defaultPrevented || algoPorCimaRef.current) return;
+      const alvo = e.target instanceof HTMLElement ? e.target : null;
+      // Diálogo FECHADO (a gaveta saindo fica montada, `inert`) não conta.
+      const dialogo = alvo?.closest('[role="dialog"],[role="alertdialog"]');
+      if (dialogo && !dialogo.closest('[inert],[aria-hidden="true"]')) return;
+      if (alvo && (alvo.matches('input, textarea, select') || alvo.isContentEditable)) return;
       setFerramenta(null);
       setCriando(null);
     };
-    window.addEventListener('keydown', aoTeclar);
-    return () => window.removeEventListener('keydown', aoTeclar);
-  }, [ferramenta, algoPorCima]);
+    window.addEventListener('keydown', aoTeclar, true);
+    return () => window.removeEventListener('keydown', aoTeclar, true);
+  }, [ferramenta]);
   // O retângulo traçado num pavimento não "nasce" em outro.
   useEffect(() => setCriando(null), [levelId]);
   useEffect(() => {
@@ -1211,6 +1220,8 @@ function CampoDoNome({ linha, onGravar, onCancelar }: { linha: LinhaDoAmbiente; 
       onKeyDown={(e) => {
         if (e.key === 'Enter') (e.target as HTMLInputElement).blur();
         if (e.key === 'Escape') {
+          // O Esc é do campo: quem escuta no window (a ferramenta da planta) não age sobre ele.
+          e.preventDefault();
           cancelado.current = true;
           onCancelar();
         }

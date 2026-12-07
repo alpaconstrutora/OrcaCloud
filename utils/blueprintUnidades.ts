@@ -130,9 +130,10 @@ type Peca = { a: Ponto; b: Ponto };
 
 /**
  * O contorno COMO APARECE durante o arraste (07/12/2026): o modelo só muda ao soltar, e o tracejado ficava no lugar
- * antigo enquanto a parede andava. Cada trecho apoiado numa peça (parede ou limite) que o arraste desloca vai junto:
- * as pontas guardam a fração ao longo da peça — o trecho da parede arrastada anda com ela, o da vizinha estica pela
- * ponta que mexeu. Trecho sem peça arrastada fica onde está. Sem destino nenhum, devolve o mesmo array.
+ * antigo enquanto a parede andava. Cada trecho apoiado numa peça (parede ou limite) que o arraste desloca vai junto.
+ * Peça que andou inteira (as duas pontas): o trecho anda com ela. Peça que esticou por uma ponta (a vizinha): o ponto
+ * que estava NESSA ponta vai com ela, e os outros guardam a distância até a ponta parada — o encontro com uma parede
+ * em T no meio dela não sai do lugar. Trecho sem peça arrastada fica onde está. Sem destino, devolve o mesmo array.
  */
 export function deslocarContorno(
   trechos: readonly TrechoDoContorno[],
@@ -153,13 +154,29 @@ export function deslocarContorno(
     return dist <= TOL_MM && t >= -TOL_MM / L && t <= 1 + TOL_MM / L ? t : null;
   };
   const em = (p: Peca, t: number): Ponto => ({ x: p.a.x + (p.b.x - p.a.x) * t, y: p.a.y + (p.b.y - p.a.y) * t });
+  const igual = (u: Ponto, v: Ponto) => u.x === v.x && u.y === v.y;
+  const levar = (p: Peca, d: Peca, q: Ponto, t: number): Ponto => {
+    const L = Math.hypot(p.b.x - p.a.x, p.b.y - p.a.y);
+    const Ld = Math.hypot(d.b.x - d.a.x, d.b.y - d.a.y);
+    const naPonta = (s: number) => Math.abs(t - s) * L <= TOL_MM;
+    if (igual(d.a, p.a) && !igual(d.b, p.b)) {
+      // Parada em `a`: a ponta `b` vai com a peça; o resto guarda a distância até `a`.
+      if (naPonta(1) || Ld === 0) return d.b;
+      return em(d, Math.min(1, (t * L) / Ld));
+    }
+    if (igual(d.b, p.b) && !igual(d.a, p.a)) {
+      if (naPonta(0) || Ld === 0) return d.a;
+      return em(d, Math.max(0, 1 - ((1 - t) * L) / Ld));
+    }
+    return em(d, t);
+  };
   return trechos.map((tr) => {
     for (const p of movidas) {
       const ta = fracao(p, tr.a);
       const tb = ta == null ? null : fracao(p, tr.b);
       if (ta == null || tb == null) continue;
       const d = destinos.get(p.id)!;
-      return { ...tr, a: em(d, ta), b: em(d, tb) };
+      return { ...tr, a: levar(p, d, tr.a, ta), b: levar(p, d, tr.b, tb) };
     }
     return tr;
   });

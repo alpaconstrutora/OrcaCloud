@@ -7,7 +7,7 @@
  * lote só (um Ctrl+Z) e o que ele vai apagar, para a tela perguntar antes. Fica a etiqueta do MAIOR (nome, uso e
  * unidade); as outras saem — senão o ambiente unido herdaria a etiqueta mais antiga, que pode ser a do closet.
  */
-import type { BlueprintModel, Command, Point, Space } from './blueprintKernel';
+import { aberturasQueSaemDoTrecho, type BlueprintModel, type Command, type Point, type Space } from './blueprintKernel';
 import { dentroDoAmbiente, pontoAoLado } from './blueprintUnidades';
 
 export interface PlanoDeUniao {
@@ -146,11 +146,10 @@ export function planoDeUniao(model: BlueprintModel, spaceIds: readonly string[])
     if (w.levelId !== levelId) continue;
     const trechos = trechosSobre(w);
     if (trechos.length === 0) continue;
-    comandos.push({ type: 'DeleteWallStretch', wallId: w.id, trechos: trechos.map(([deMm, ateMm]) => ({ deMm, ateMm })) });
+    const doTrecho = trechos.map(([deMm, ateMm]) => ({ deMm, ateMm }));
+    comandos.push({ type: 'DeleteWallStretch', wallId: w.id, trechos: doTrecho });
     paredes.push({ wallId: w.id, comprimentoMm: Math.round(trechos.reduce((t, [de, ate]) => t + ate - de, 0)) });
-    for (const o of model.openings) {
-      if (o.wallId === w.id && trechos.some(([de, ate]) => o.offsetMm < ate && o.offsetMm + o.widthMm > de)) aberturas.push(o.id);
-    }
+    aberturas.push(...aberturasQueSaemDoTrecho(w.id, w, model.openings, doTrecho));
   }
 
   let separadores = 0;
@@ -215,19 +214,16 @@ export function planoDeExclusao(model: BlueprintModel, spaceIds: readonly string
       const t = sobreposicao(w, c);
       return t ? [t] : [];
     }));
-    return trechos.length > 0 ? [{ wallId: w.id, trechos }] : [];
+    return trechos.length > 0 ? [{ wallId: w.id, parede: w, trechos: trechos.map(([deMm, ateMm]) => ({ deMm, ateMm })) }] : [];
   });
-  // A mesma regra do `DeleteWallStretch`: a abertura que encosta num trecho apagado sai.
-  const aberturas = model.openings
-    .filter((o) => paredes.some((p) => p.wallId === o.wallId && p.trechos.some(([de, ate]) => o.offsetMm < ate && o.offsetMm + o.widthMm > de)))
-    .map((o) => o.id);
+  const aberturas = paredes.flatMap((p) => aberturasQueSaemDoTrecho(p.wallId, p.parede, model.openings, p.trechos));
   return {
     isolados: isolados.map((s) => s.id),
     aberturas,
     comandos: (comParedes) => {
       const comandos: Command[] = espacos.filter((s) => s.labelUid).map((s) => ({ type: 'NameSpace', spaceId: s.id, name: '' }));
       if (!comParedes) return comandos;
-      for (const p of paredes) comandos.push({ type: 'DeleteWallStretch', wallId: p.wallId, trechos: p.trechos.map(([deMm, ateMm]) => ({ deMm, ateMm })) });
+      for (const p of paredes) comandos.push({ type: 'DeleteWallStretch', wallId: p.wallId, trechos: p.trechos });
       return comandos;
     },
   };

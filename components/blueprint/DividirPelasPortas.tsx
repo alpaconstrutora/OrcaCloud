@@ -9,7 +9,9 @@ import { StandardTable, type StandardTableColumn } from '../ui/StandardTable';
 import { MAX_NUMERO_DE_UNIDADE } from '../../utils/blueprintKernel';
 import type { GrupoPelasPortas } from '../../utils/blueprintDivisaoPelasPortas';
 import { CreatableCombobox } from '../ui/CreatableCombobox';
-import { acharPorNome } from '../../utils/catalogoNome';
+
+/** Maiúscula e acento não contam; espaço conta (é o que separa "101" de "101 A" enquanto se digita). */
+const semAcento = (s: string) => s.toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '');
 
 /** O que o usuário escolheu para um grupo. */
 export type EscolhaDoGrupo = { tipo: 'UNIDADE'; unidadeId: string } | { tipo: 'NOVA'; numero: string } | { tipo: 'COMUM' };
@@ -190,8 +192,10 @@ function Resumo({ grupos, cores, unidades, numerosUsados, onVoltar, onAplicar, o
                       options={opcoesDoGrupo(g)}
                       onTextChange={(t) => {
                         // O nome EXATO de uma opção já é a escolha (07/12/2026): sem isto o Aplicar só ligava no
-                        // blur, e o primeiro clique nele (botão ainda desligado) se perdia.
-                        const exata = acharPorNome(opcoesDoGrupo(g), t);
+                        // blur, e o primeiro clique nele (botão ainda desligado) se perdia. Exato SEM aparar (o espaço
+                        // de quem segue digitando não é engolido) e de uma opção só (homônimo fica para a lista).
+                        const iguais = opcoesDoGrupo(g).filter((o) => semAcento(o.name) === semAcento(t));
+                        const exata = iguais.length === 1 ? iguais[0] : undefined;
                         if (exata) escolher(i, e, exata.id);
                         else digitar(i, t);
                       }}

@@ -575,7 +575,9 @@ export default function TelaAmbientes({
       k > 0 &&
       (await confirmar({
         title: k === 1 ? 'Apagar também as paredes?' : `Apagar também as paredes dos ${k} cômodos isolados?`,
-        message: `${k === 1 ? `${rotuloDe(plano.isolados[0])} não encosta` : 'Estes cômodos não encostam'} em nenhum outro ambiente: apagar as paredes do contorno tira o cômodo do desenho.`,
+        message:
+          `${k === 1 ? `${rotuloDe(plano.isolados[0])} não encosta` : 'Estes cômodos não encostam'} em nenhum outro ambiente: apagar as paredes do contorno tira o cômodo do desenho.` +
+          (plano.aberturas.length === 0 ? '' : plano.aberturas.length === 1 ? ' A abertura que está nelas sai junto.' : ` As ${plano.aberturas.length} aberturas que estão nelas saem junto.`),
         confirmLabel: 'Apagar as paredes também',
         cancelLabel: 'Só o nome, o uso e a unidade',
         variant: 'danger',

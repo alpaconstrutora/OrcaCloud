@@ -174,6 +174,8 @@ export function planoDeUniao(model: BlueprintModel, spaceIds: readonly string[])
 export interface PlanoDeExclusao {
   /** Os marcados sem vizinho nenhum (todo lado dá para fora): as paredes deles podem sair junto. */
   isolados: string[];
+  /** As aberturas que estão nas paredes dos isolados — saem junto se as paredes saírem. */
+  aberturas: string[];
   /** O lote: tira nome, uso e unidade dos marcados; `comParedes` apaga também as paredes dos isolados. */
   comandos: (comParedes: boolean) => Command[];
 }
@@ -196,20 +198,26 @@ export function planoDeExclusao(model: BlueprintModel, spaceIds: readonly string
     });
   };
   const isolados = espacos.filter(isolado);
+  const contorno = isolados.flatMap(lados);
+  const paredes = model.walls.flatMap((w) => {
+    if (!isolados.some((s) => s.levelId === w.levelId)) return [];
+    const trechos = juntar(contorno.flatMap((c) => {
+      const t = sobreposicao(w, c);
+      return t ? [t] : [];
+    }));
+    return trechos.length > 0 ? [{ wallId: w.id, trechos }] : [];
+  });
+  // A mesma regra do `DeleteWallStretch`: a abertura que encosta num trecho apagado sai.
+  const aberturas = model.openings
+    .filter((o) => paredes.some((p) => p.wallId === o.wallId && p.trechos.some(([de, ate]) => o.offsetMm < ate && o.offsetMm + o.widthMm > de)))
+    .map((o) => o.id);
   return {
     isolados: isolados.map((s) => s.id),
+    aberturas,
     comandos: (comParedes) => {
       const comandos: Command[] = espacos.filter((s) => s.labelUid).map((s) => ({ type: 'NameSpace', spaceId: s.id, name: '' }));
       if (!comParedes) return comandos;
-      const contorno = isolados.flatMap(lados);
-      for (const w of model.walls) {
-        if (!isolados.some((s) => s.levelId === w.levelId)) continue;
-        const trechos = juntar(contorno.flatMap((c) => {
-          const t = sobreposicao(w, c);
-          return t ? [t] : [];
-        }));
-        if (trechos.length > 0) comandos.push({ type: 'DeleteWallStretch', wallId: w.id, trechos: trechos.map(([deMm, ateMm]) => ({ deMm, ateMm })) });
-      }
+      for (const p of paredes) comandos.push({ type: 'DeleteWallStretch', wallId: p.wallId, trechos: p.trechos.map(([deMm, ateMm]) => ({ deMm, ateMm })) });
       return comandos;
     },
   };

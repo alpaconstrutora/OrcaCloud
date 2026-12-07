@@ -115,6 +115,18 @@ describe('planoDeExclusao', () => {
     expect(tudo.walls).toHaveLength(m0.walls.length - 4);
     expect(doPavimento(tudo, levelId)).toHaveLength(doPavimento(m0, levelId).length - 1);
   });
+
+  // Pendente de 07/12/2026: apagar as paredes do isolado leva as aberturas delas, e a pergunta não dizia.
+  it('cômodo isolado com porta: o plano lista a abertura que sai com as paredes', () => {
+    const { m: m0 } = comCasinha();
+    const parede = m0.walls.find((w) => w.a.y === 0 && w.b.y === 0 && Math.min(w.a.x, w.b.x) === 20000)!;
+    const m = applyCommand(m0, { type: 'AddOpening', wallId: parede.id, kind: 'door', offsetMm: 1000, widthMm: 800, heightMm: 2100, sillMm: 0 }).model;
+    const porta = m.openings.find((o) => o.wallId === parede.id)!;
+    const p = planoDeExclusao(m, [contendo(m, 21500, 1000).id]);
+    expect(p.aberturas).toEqual([porta.id]);
+    expect(applyBatch(m, p.comandos(true)).model.openings.some((o) => o.id === porta.id)).toBe(false);
+    expect(planoDeExclusao(m, []).aberturas).toEqual([]);
+  });
 });
 
 // Revisão de 07/12/2026.

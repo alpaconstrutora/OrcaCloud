@@ -118,6 +118,7 @@ import {
   Droplets,
   Spline,
   Square,
+  SquareDashed,
   Tag,
   Trash2,
   TrendingUp,
@@ -1004,7 +1005,7 @@ import { cenarioDeMassa, nomeSugeridoDoCenario, type ReguaDoComparador } from '.
 import { avaliarRegras, loteParaRegras, REGRAS_SEMENTE, zonaParaRegras, type Regra, type ResultadoDeRegra } from '../../utils/blueprintRegras';
 import { blueprintRuleSetService, type ConjuntoDeRegras } from '../../services/blueprintRuleSetService';
 import PainelGrupo from './PainelGrupo';
-import { quadroDeUnidades, rotuloDaUnidade, unidadePorEtiqueta } from '../../utils/blueprintUnidades';
+import { contornoDasUnidades, quadroDeUnidades, rotuloDaUnidade, unidadePorEtiqueta } from '../../utils/blueprintUnidades';
 import { hashDaBaseEletrica, memorialEletrico, verificacoesEletricas } from '../../utils/blueprintEletricaExecutivo';
 import { memorialDeCalculoEletrico, memorialDescritivoEletrico, memorialExecutivoEletrico } from '../../utils/blueprintMemorialEletrico';
 import { comPreDimensionamentoGuardado, ocupacaoDoTrecho } from '../../utils/blueprintEletricaDimensionamento';
@@ -1871,7 +1872,7 @@ export default function BlueprintEditor({ study, branchId, onBack, onTrocarRamo,
     () => new Set((editor.model.labels ?? []).flatMap((l) => (l.usoDoCatalogo ? [l.usoDoCatalogo] : []))),
     [editor.model.labels],
   );
-  const usosDoAmbiente = useUsosDoAmbiente(study.organization_id, usosCriadosNoDesenho);
+  const usosDoAmbiente = useUsosDoAmbiente(study.organization_id, usosCriadosNoDesenho, editor.ultimaAcaoDoHistorico);
   /** ESTUDO DE MASSA (M2): o produto — tipologias, mix, padrão, hipóteses do pavimento. Do estudo. */
   const produtoDoEstudo = useBlueprintProduto(study.id, study.organization_id);
   /** ENTORNO (M5b): os vizinhos por divisa são do ESTUDO (antes: chave global do navegador). */
@@ -2411,6 +2412,7 @@ export default function BlueprintEditor({ study, branchId, onBack, onTrocarRamo,
   /** Nome, área e perímetro escritos dentro de cada ambiente. */
   const [mostrarRotulos, setMostrarRotulos] = usePreferenciaDaPlanta<boolean>('mostrarRotulos');
   const [nomeOriginalDoAmbiente, setNomeOriginalDoAmbiente] = usePreferenciaDaPlanta<boolean>('nomeOriginalDoAmbiente');
+  const [mostrarContornoDasUnidades, setMostrarContornoDasUnidades] = usePreferenciaDaPlanta<boolean>('contornoDasUnidades');
   /**
    * A grade.
    *
@@ -3373,7 +3375,9 @@ export default function BlueprintEditor({ study, branchId, onBack, onTrocarRamo,
         duplicarRef.current();
         return;
       }
-      if (e.key.toLowerCase() !== 'z') return;
+      // Ctrl+Y refaz, como o Ctrl+Shift+Z (07/12/2026) — o atalho do Windows.
+      const tecla = e.key.toLowerCase();
+      if (tecla !== 'z' && tecla !== 'y') return;
       // Ctrl+Z dentro de um campo de texto é do CAMPO (desfaz a digitação), como o Ctrl+D
       // acima. Sem isto, Ctrl+Z na busca ou no coeficiente das Áreas NBR 12721 desfazia o
       // último comando do MODELO — e a gravação automática levava isso ao rascunho
@@ -3382,7 +3386,7 @@ export default function BlueprintEditor({ study, branchId, onBack, onTrocarRamo,
       if (alvoZ && (/^(INPUT|TEXTAREA|SELECT)$/.test(alvoZ.tagName) || alvoZ.isContentEditable)) return;
       e.preventDefault();
       if (desfazerBloqueado) return;
-      if (e.shiftKey) editor.redo();
+      if (tecla === 'y' || e.shiftKey) editor.redo();
       else editor.undo();
     }
     window.addEventListener('keydown', aoTeclar);
@@ -3391,6 +3395,11 @@ export default function BlueprintEditor({ study, branchId, onBack, onTrocarRamo,
 
   /** UNIDADES (E2.2): medidas, fração ideal e paredes geminadas — derivadas do desenho. */
   const quadroDeUnidadesDoModelo = useMemo(() => quadroDeUnidades(editor.model), [editor.model]);
+  // Contorno das unidades do pavimento à vista (07/12/2026) — só com "Contorno das unidades" ligado em Exibir.
+  const contornoDasUnidadesDoNivel = useMemo(
+    () => (mostrarContornoDasUnidades ? contornoDasUnidades(editor.model, levelId) : undefined),
+    [mostrarContornoDasUnidades, editor.model, levelId],
+  );
   // ÁREAS NBR 12721 (Fase 6): as hipóteses do estudo, lidas quando a tela abre. A linha
   // grava na organização DO ESTUDO — o registro tem dono (REGRA #5).
   const [hipotesesNbr12721, setHipotesesNbr12721] = useState<HipotesesNbr12721>(HIPOTESES_NBR12721_PADRAO);
@@ -14370,7 +14379,7 @@ export default function BlueprintEditor({ study, branchId, onBack, onTrocarRamo,
             camadas={{
               referenciasEmPlanta: referenciasEmPlanta.length ? referenciasEmPlanta : undefined,
               mapaDeFundo,
-              paredesGeminadas: quadroDeUnidadesDoModelo.paredesGeminadas,
+              contornoDasUnidades: arquiteturaAVista ? contornoDasUnidadesDoNivel : undefined,
               mobiliario: mobiliarioAVista ? mobiliarioParaOCanvas : undefined,
               fases: fasesDoDesenho,
               vegetacao: vegetacaoDoDesenho,
@@ -17037,6 +17046,14 @@ export default function BlueprintEditor({ study, branchId, onBack, onTrocarRamo,
                       alternar: () => setNomeOriginalDoAmbiente((v) => !v),
                       ajuda: 'O rótulo do ambiente escreve o USO (Sala, Cozinha…). Ligado, escreve também o nome que o ambiente tem ("Ambiente 6", "Suíte master") abaixo do uso — aqui e na tela Ambientes.',
                     },
+                    {
+                      chave: 'contornoDasUnidades',
+                      rotulo: 'Contorno das unidades',
+                      icone: SquareDashed,
+                      ligado: mostrarContornoDasUnidades,
+                      alternar: () => setMostrarContornoDasUnidades((v) => !v),
+                      ajuda: 'Tracejado violeta que fecha cada unidade (apartamento, sala) por inteiro: a fachada, a parede com a área comum e a parede com a unidade vizinha. A parede de dentro da unidade fica sem tracejado — é como conferir de olho se cada cômodo está na unidade certa. Aqui e na tela Ambientes.',
+                    },
                   ],
                   [
                     {
@@ -18160,7 +18177,7 @@ export default function BlueprintEditor({ study, branchId, onBack, onTrocarRamo,
                   rotulosDeAmbiente={rotulosDeAmbiente}
                   ambientesComForro={plantaDeForro?.comForro}
                   etiquetasDeAbertura={etiquetasDeAbertura}
-                  paredesGeminadas={quadroDeUnidadesDoModelo.paredesGeminadas}
+                  contornoDasUnidades={arquiteturaAVista ? contornoDasUnidadesDoNivel : undefined}
                   mobiliario={mobiliarioAVista ? mobiliarioParaOCanvas : undefined}
                   mostrarGrade={ajusteDaVista ? false : mostrarGrade}
                   mostrarPreenchimentoAmbientes={ajusteDaVista ? vistaDePlanta === 'departamentos' : (mostrarPreenchimento && arquiteturaAVista)}

@@ -57,7 +57,7 @@ import SeletorDeUso, { ROTULO_A_CLASSIFICAR, ROTULO_USO_EXCLUIDO } from './Selet
  */
 export type CamadasDaPlanta = Pick<
   React.ComponentProps<typeof BlueprintCanvas>,
-  'fundo' | 'mapaDeFundo' | 'referenciasEmPlanta' | 'componentes' | 'mobiliario' | 'anotacoes' | 'vagas' | 'nucleos' | 'rodapes' | 'subRegioes' | 'paredesGeminadas' | 'vegetacao' | 'fases'
+  'fundo' | 'mapaDeFundo' | 'referenciasEmPlanta' | 'componentes' | 'mobiliario' | 'anotacoes' | 'vagas' | 'nucleos' | 'rodapes' | 'subRegioes' | 'contornoDasUnidades' | 'vegetacao' | 'fases'
 >;
 
 export interface PropsDaTelaAmbientes {

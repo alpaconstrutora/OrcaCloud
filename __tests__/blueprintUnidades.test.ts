@@ -16,7 +16,8 @@ import {
   type BlueprintModel,
   type Command,
 } from '../utils/blueprintKernel';
-import { medirUnidade, quadroDeUnidades, rotuloDaUnidade } from '../utils/blueprintUnidades';
+import { contornoDasUnidades, medirUnidade, quadroDeUnidades, rotuloDaUnidade } from '../utils/blueprintUnidades';
+import { andarComDoisAptos } from './fixtures/andarComDoisAptos';
 
 /**
  * Dois apartamentos lado a lado (6 × 6 m de eixo cada) sobre um hall comum
@@ -141,5 +142,71 @@ describe('medidas', () => {
     expect(med.levelIds).toHaveLength(1);
     expect(rotuloDaUnidade({ numero: '101', tipologia: '3 dorm.', pcd: true })).toBe('Un. 101 · 3 dorm. · PCD');
     expect(rotuloDaUnidade({ numero: '101', tipologia: '3 dorm.', pcd: false }, true)).toBe('Un. 101');
+  });
+});
+
+/**
+ * CONTORNO DAS UNIDADES (07/12/2026). Pedido: *"Uma linha tracejada divide as paredes quando essa parede divide duas
+ * unidades. Continue o tracejado fechando cada unidade por inteiro para verificação visual."* — o contorno de cada
+ * unidade no eixo das paredes: os lados dos ambientes dela cujo outro lado NÃO é da mesma unidade.
+ */
+describe('contornoDasUnidades', () => {
+  const comprimento = (s: { a: { x: number; y: number }; b: { x: number; y: number } }) => Math.hypot(s.b.x - s.a.x, s.b.y - s.a.y);
+  /** O andar de teste com 101 = Sala A + Dorm A e 102 = Sala B + Dorm B; o corredor fica sem unidade. */
+  function comDuasUnidades(divisao: 'APTOS' | 'MEIO' = 'APTOS') {
+    const { m: m0, levelId, id } = andarComDoisAptos();
+    let m = applyBatch(m0, [
+      { type: 'AddUnidade', numero: '101' },
+      { type: 'AddUnidade', numero: '102' },
+    ]).model;
+    const [u1, u2] = m.unidades.map((u) => u.id);
+    const de = divisao === 'APTOS' ? { [u1]: ['Sala A', 'Dorm A'], [u2]: ['Sala B', 'Dorm B'] } : { [u1]: ['Sala A'], [u2]: ['Dorm A'] };
+    for (const [u, nomes] of Object.entries(de)) for (const n of nomes) m = applyCommand(m, { type: 'SetUnidadeDoAmbiente', spaceId: id(n), unidadeId: u }).model;
+    return { m, levelId, u1, u2 };
+  }
+
+  it('fecha cada unidade por inteiro: o perímetro do apartamento, sem a parede de dentro', () => {
+    const { m, levelId, u1 } = comDuasUnidades();
+    const doU1 = contornoDasUnidades(m, levelId).filter((s) => s.unidades.includes(u1));
+    expect(Math.round(doU1.reduce((t, s) => t + comprimento(s), 0))).toBe(2 * (12000 + 3000));
+    // A parede entre Sala A e Dorm A (x = 6000, y 0..3000) é de dentro da 101: sem tracejado.
+    expect(doU1.some((s) => s.a.x === 6000 && s.b.x === 6000 && Math.max(s.a.y, s.b.y) <= 3000)).toBe(false);
+  });
+
+  it('a parede entre duas unidades sai UMA vez, das duas', () => {
+    const { m, levelId, u1, u2 } = comDuasUnidades('MEIO');
+    const naDivisa = contornoDasUnidades(m, levelId).filter((s) => s.a.x === 6000 && s.b.x === 6000);
+    expect(naDivisa).toHaveLength(1);
+    expect(naDivisa[0].unidades.sort()).toEqual([u1, u2].sort());
+  });
+
+  it('ambiente sem unidade não tem contorno; outro pavimento não entra', () => {
+    const { m, levelId } = comDuasUnidades();
+    const todos = contornoDasUnidades(m, levelId);
+    // O corredor (y 3000..4500) só aparece onde encosta numa unidade: nenhum lado dele "por dentro" (x = 0 e x = 12000).
+    expect(todos.some((s) => s.a.x === s.b.x && Math.min(s.a.y, s.b.y) >= 3000 && Math.max(s.a.y, s.b.y) <= 4500)).toBe(false);
+    expect(contornoDasUnidades(m, 'outro_pavimento')).toEqual([]);
+  });
+
+  it('separador (linha sem parede) dentro da mesma unidade não aparece', () => {
+    const { m: m0, levelId, u1 } = comDuasUnidades();
+    const antes = contornoDasUnidades(m0, levelId).filter((s) => s.unidades.includes(u1)).length;
+    // Em x = 2000 (a etiqueta da Sala A fica no centro, x = 3000): a parte da esquerda nasce sem etiqueta.
+    const m1 = applyCommand(m0, { type: 'AddBoundary', levelId, a: point(2000, 0), b: point(2000, 3000), kind: 'DIVISA' }).model;
+    const semEtiqueta = m1.spaces.find((s) => s.levelId === levelId && !s.labelUid && s.ring.every((p) => p.x <= 2000 && p.y <= 3000))!;
+    const m = applyCommand(m1, { type: 'SetUnidadeDoAmbiente', spaceId: semEtiqueta.id, unidadeId: u1, nome: 'Sala A2' }).model;
+    const depois = contornoDasUnidades(m, levelId).filter((s) => s.unidades.includes(u1));
+    expect(depois.some((s) => s.a.x === 2000 && s.b.x === 2000)).toBe(false);
+    expect(Math.round(depois.reduce((t, s) => t + comprimento(s), 0))).toBe(2 * (12000 + 3000));
+    expect(depois.length).toBeGreaterThanOrEqual(antes);
+  });
+
+  // Revisão de 07/12/2026: a parede SOLTA dentro do apartamento (cozinha americana) — o anel a percorre ida e volta.
+  it('parede solta dentro da unidade não vira contorno', () => {
+    const { m: m0, levelId, u1 } = comDuasUnidades();
+    const m = applyCommand(m0, { type: 'AddWall', levelId, a: point(2000, 0), b: point(2000, 2000), thicknessMm: 150, heightMm: 2800 }).model;
+    const doU1 = contornoDasUnidades(m, levelId).filter((s) => s.unidades.includes(u1));
+    expect(doU1.some((s) => s.a.x === 2000 && s.b.x === 2000)).toBe(false);
+    expect(Math.round(doU1.reduce((t, s) => t + comprimento(s), 0))).toBe(2 * (12000 + 3000));
   });
 });

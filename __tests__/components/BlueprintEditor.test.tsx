@@ -6507,6 +6507,9 @@ describe('BlueprintEditor · ocultar componentes na planta baixa', () => {
     // Fora do campo, o atalho continua desfazendo.
     fireEvent.keyDown(window, { key: 'z', ctrlKey: true });
     await waitFor(() => expect(screen.queryByRole('button', { name: /^P2 · Pilar/ })).toBeNull());
+    // Ctrl+Y refaz, como o Ctrl+Shift+Z (07/12/2026: só o Ctrl+Shift+Z refazia).
+    fireEvent.keyDown(window, { key: 'y', ctrlKey: true });
+    expect(await screen.findByRole('button', { name: /^P2 · Pilar/ })).toBeInTheDocument();
   });
 });
 

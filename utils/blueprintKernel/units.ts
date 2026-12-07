@@ -793,7 +793,9 @@
  * — o tipo dividido em Closet e Sala dava UM cômodo em cada andar cópia, com as duas etiquetas dentro (valia a mais
  * antiga) — e na cópia ele se traçava, movia e apagava (a recusa `LEVEL_LINKED` não olhava separador). Agora o `DIVISA`
  * se copia como a parede (mesma reconciliação por uid; mexer no do tipo dispara a cópia) e, na cópia, todo comando de
- * separador é recusado. Terreno e faixa restrita continuam do pavimento — não se copiam nem se recusam. Forma do payload
+ * separador é recusado. Terreno e faixa restrita continuam do pavimento — não se copiam nem se recusam. E "manter
+ * junções" (MoveVertex, TranslateEntities) só procura vizinho no pavimento da seleção: antes esticava a parede de
+ * outro andar com a ponta no mesmo x,y — e, com a cópia, levaria o tipo junto. Forma do payload
  * igual; muda o DERIVADO só em desenho com separador no tipo (no banco em 07/12: nenhum). Goldens, marcos de casa/prédio
  * e os testes de kernel passaram com a string em 0.112.0 (632).
  */

@@ -162,6 +162,8 @@ describe('separador no pavimento tipo', () => {
     const id = divisas(x, p1)[0].id;
     const recusas: Command[] = [
       { type: 'AddBoundary', levelId: p1, a: point(4000, 0), b: point(4000, 4000), kind: 'DIVISA' },
+      // Sem `kind`, o kernel grava DIVISA (revisão de 07/12/2026: escapava da recusa e sumia na próxima sincronização).
+      { type: 'AddBoundary', levelId: p1, a: point(4000, 0), b: point(4000, 4000) },
       { type: 'MoveBoundaryVertex', boundaryId: id, end: 'a', to: point(2500, 0) },
       { type: 'TranslateEntities', wallIds: [], boundaryIds: [id], structuralIds: [], delta: point(300, 0), manterJuncoes: false },
       { type: 'DeleteBoundary', boundaryId: id },
@@ -184,5 +186,41 @@ describe('separador no pavimento tipo', () => {
     expect(canonicalPayload(volta)).toBe(json);
     const depois = applyCommand(volta, { type: 'SetLevelProps', levelId: volta.levels[1].id, name: '1º andar' }).model;
     expect(snapshotHash(depois)).toBe(snapshotHash(volta));
+  });
+});
+
+/**
+ * MANTER JUNÇÕES NÃO ATRAVESSA PAVIMENTO (revisão de 07/12/2026). A vizinhança de quem estica era procurada em TODOS os
+ * pavimentos: deslocar um limite do 2º andar esticava a parede do térreo que tinha a ponta no mesmo ponto. Com o
+ * separador copiado do tipo, isso virou caminho para uma edição na cópia vazar para o tipo.
+ */
+describe('manter junções fica no pavimento', () => {
+  function doisAndares() {
+    let m = applyBatch(emptyModel(), [
+      { type: 'AddLevel', name: 'Térreo', elevationMm: 0, defaultHeightMm: 2800 },
+      { type: 'AddLevel', name: '2º andar', elevationMm: 2800, defaultHeightMm: 2800 },
+    ]).model;
+    const [a, b] = m.levels.map((l) => l.id);
+    m = applyBatch(m, [
+      { type: 'AddWall', levelId: a, a: point(0, 0), b: point(3000, 0), thicknessMm: 150, heightMm: 2800 },
+      { type: 'AddWall', levelId: b, a: point(3000, 0), b: point(3000, 3000), thicknessMm: 150, heightMm: 2800 },
+      { type: 'AddBoundary', levelId: b, a: point(3000, 0), b: point(6000, 0), kind: 'TERRENO' },
+    ]).model;
+    const doTerreo = m.walls.find((w) => w.levelId === a)!;
+    return { m, a, b, doTerreo };
+  }
+
+  it('deslocar com "manter junções" no 2º andar não estica a parede do térreo', () => {
+    const { m, b, doTerreo } = doisAndares();
+    const limite = m.boundaries.find((x) => x.levelId === b)!.id;
+    const x = applyCommand(m, { type: 'TranslateEntities', wallIds: [], boundaryIds: [limite], structuralIds: [], delta: point(0, 500), manterJuncoes: true }).model;
+    expect(x.walls.find((w) => w.id === doTerreo.id)!.b).toEqual(point(3000, 0));
+  });
+
+  it('mover a ponta com "manter junções" no 2º andar não leva a parede do térreo', () => {
+    const { m, b, doTerreo } = doisAndares();
+    const parede = m.walls.find((w) => w.levelId === b)!.id;
+    const x = applyCommand(m, { type: 'MoveVertex', wallId: parede, end: 'a', to: point(3500, 0), manterJuncoes: true }).model;
+    expect(x.walls.find((w) => w.id === doTerreo.id)!.b).toEqual(point(3000, 0));
   });
 });

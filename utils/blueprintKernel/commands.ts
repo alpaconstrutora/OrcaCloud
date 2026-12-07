@@ -4587,8 +4587,10 @@ function aplicarSemHash(
         command.end === 'a' ? { a: { ...command.to }, b: wall.b } : { a: wall.a, b: { ...command.to } };
 
       if (command.manterJuncoes) {
+        // Só o PAVIMENTO da parede (07/12/2026): a ponta de outro andar no mesmo x,y não é junção — e, com o separador
+        // copiado do tipo, esticar na cópia levaria o tipo junto.
         const acompanham = pontasNoVerticeMovido(
-          [...next.walls, ...next.boundaries],
+          [...next.walls, ...next.boundaries].filter((x) => x.levelId === wall.levelId),
           wall.id,
           antes,
           command.to,
@@ -4672,8 +4674,13 @@ function aplicarSemHash(
       // trás, o anel do lote abriria e o ambiente derivado sumiria sem erro.
       // `soltas` é sinal de UI (a prévia desenha o anel de alerta), não regra de
       // modelo: aqui só interessam os destinos.
+      // Só os PAVIMENTOS da seleção (07/12/2026): a ponta de outro andar no mesmo x,y não é junção — ver `MoveVertex`.
+      const niveisDaSelecao = new Set([
+        ...command.wallIds.map((id) => findWall(next, id).levelId),
+        ...command.boundaryIds.map((id) => findBoundary(next, id).levelId),
+      ]);
       const { destinos } = pontasDeslocadas(
-        [...next.walls, ...next.boundaries],
+        [...next.walls, ...next.boundaries].filter((x) => niveisDaSelecao.has(x.levelId)),
         [...command.wallIds, ...command.boundaryIds],
         { x: dx, y: dy },
         command.manterJuncoes,
@@ -6870,7 +6877,8 @@ function alvosDoComando(command: Command): { levelIds: string[]; wallIds: string
     // SEPARADOR (07/12/2026): o `DIVISA` do tipo propaga para as cópias — o traçado é do tipo. O terreno e a faixa
     // restrita não propagam (são do pavimento); quem decide pelo tipo do limite é a recusa, que tem o modelo.
     case 'AddBoundary':
-      if (c.kind === 'DIVISA') a.levelIds = str(c.levelId);
+      // Sem `kind`, o `AddBoundary` grava DIVISA — a recusa tem de ler igual.
+      if ((c.kind ?? 'DIVISA') === 'DIVISA') a.levelIds = str(c.levelId);
       break;
     case 'MoveBoundaryVertex':
     case 'DeleteBoundary':

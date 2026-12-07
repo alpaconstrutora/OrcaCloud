@@ -117,6 +117,51 @@ function dentroDoAmbiente(s: Space, p: { x: number; y: number }): boolean {
 }
 
 
+/** Um trecho do contorno de unidade(s), no eixo das paredes. */
+export interface TrechoDoContorno {
+  a: { x: number; y: number };
+  b: { x: number; y: number };
+  /** As unidades de que este trecho é borda — duas numa parede entre unidades. */
+  unidades: ObjectId[];
+}
+
+/**
+ * CONTORNO DAS UNIDADES (07/12/2026 — *"continue o tracejado fechando cada unidade por inteiro para verificação
+ * visual"*). Os lados (anel e furos) dos ambientes de cada unidade do pavimento cujo outro lado NÃO é ambiente da
+ * mesma unidade — fachada, área comum ou outra unidade. Parede de dentro e separador de dentro saem. O mesmo teste de
+ * ponto ao lado de `medirUnidade`, mas sem exigir parede (o separador entre unidades também é borda). O trecho entre
+ * duas unidades sai uma vez só, com as duas.
+ */
+export function contornoDasUnidades(model: BlueprintModel, levelId: ObjectId): TrechoDoContorno[] {
+  const porEtiqueta = unidadePorEtiqueta(model);
+  const espacos = model.spaces.filter((s) => s.levelId === levelId);
+  const donaDe = (s: Space) => (s.labelUid ? (porEtiqueta.get(s.labelUid)?.id ?? null) : null);
+  const EPS_MM = 20;
+  const chave = (p: { x: number; y: number }) => `${Math.round(p.x)},${Math.round(p.y)}`;
+  const trechos = new Map<string, TrechoDoContorno>();
+  for (const s of espacos) {
+    const u = donaDe(s);
+    if (!u) continue;
+    for (const anel of [s.ring, ...s.holes]) {
+      for (let i = 0; i < anel.length; i++) {
+        const a = anel[i];
+        const b = anel[(i + 1) % anel.length];
+        if (Math.hypot(b.x - a.x, b.y - a.y) < 1) continue;
+        const esq = pontoAoLado(a, b, EPS_MM);
+        const fora = dentroDoAmbiente(s, esq) ? pontoAoLado(a, b, -EPS_MM) : esq;
+        const vizinho = espacos.find((x) => x.id !== s.id && dentroDoAmbiente(x, fora));
+        if (vizinho && donaDe(vizinho) === u) continue;
+        const k = [chave(a), chave(b)].sort().join('|');
+        const ja = trechos.get(k);
+        if (ja) {
+          if (!ja.unidades.includes(u)) ja.unidades.push(u);
+        } else trechos.set(k, { a: { x: a.x, y: a.y }, b: { x: b.x, y: b.y }, unidades: [u] });
+      }
+    }
+  }
+  return [...trechos.values()];
+}
+
 /** uid da etiqueta → unidade. */
 export function unidadePorEtiqueta(model: BlueprintModel): Map<string, Unidade> {
   const m = new Map<string, Unidade>();

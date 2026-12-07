@@ -225,6 +225,7 @@ import {
   type SegmentoParaEncaixe,
 } from '../../utils/blueprintEncaixe';
 import { ESPESSURA_DO_GUARDA_CORPO_MM } from '../../utils/blueprintGuardaCorpoEncosto';
+import type { TrechoDoContorno } from '../../utils/blueprintUnidades';
 import { EXIBICAO_ELETRICA_PADRAO, comDependenciasAplicadas, type ExibicaoEletrica } from '../../utils/preferencias/resolver';
 
 /**
@@ -321,6 +322,38 @@ const ALFA_ATENUADO = 0.25;
  */
 interface FatorDoMeioTom {
   base: number;
+}
+
+/**
+ * CONTORNO DAS UNIDADES (07/12/2026): cada trecho com halo branco cheio e, por cima, o tracejado violeta — o traço
+ * que antes marcava só a parede geminada inteira, agora fechando a unidade e só no trecho (`contornoDasUnidades`).
+ */
+export function desenharContornoDasUnidades(
+  ctx: CanvasRenderingContext2D,
+  trechos: readonly TrechoDoContorno[],
+  paraTela: (p: { x: number; y: number }) => { x: number; y: number },
+): void {
+  if (trechos.length === 0) return;
+  ctx.save();
+  for (const t of trechos) {
+    const a = paraTela(t.a);
+    const b = paraTela(t.b);
+    ctx.setLineDash([]);
+    ctx.strokeStyle = 'rgba(255,255,255,0.9)';
+    ctx.lineWidth = 5;
+    ctx.beginPath();
+    ctx.moveTo(a.x, a.y);
+    ctx.lineTo(b.x, b.y);
+    ctx.stroke();
+    ctx.setLineDash([8, 5]);
+    ctx.strokeStyle = '#7c3aed';
+    ctx.lineWidth = 2;
+    ctx.beginPath();
+    ctx.moveTo(a.x, a.y);
+    ctx.lineTo(b.x, b.y);
+    ctx.stroke();
+  }
+  ctx.restore();
 }
 const MEIO_TOM_POR_CONTEXTO = new WeakMap<CanvasRenderingContext2D, FatorDoMeioTom>();
 export function instalarMeioTom(ctx: CanvasRenderingContext2D): FatorDoMeioTom {
@@ -1326,8 +1359,11 @@ interface Props {
    * identificação da planta, e ligar uma sem a outra não tem uso.
    */
   etiquetasDeAbertura?: ReadonlyMap<string, string>;
-  /** Paredes divididas por duas UNIDADES (E2.2): tracejado violeta sobre o eixo. */
-  paredesGeminadas?: ReadonlySet<string>;
+  /**
+   * CONTORNO DAS UNIDADES (07/12/2026; antes só as paredes geminadas, E2.2): tracejado violeta sobre o eixo,
+   * fechando cada unidade — `contornoDasUnidades`. Ausente = desligado em Exibir.
+   */
+  contornoDasUnidades?: readonly TrechoDoContorno[];
   /** MOBILIÁRIO sugerido (E6.3): retângulos no mundo (mm) com rótulo — desenho, não peça. */
   /** F16 da casa automática: a peça pelo CONTORNO no mundo (o cômodo girado dá peça girada). */
   mobiliario?: { contorno: Point[]; rotulo: string; ok: boolean }[];
@@ -1845,7 +1881,7 @@ export default function BlueprintCanvas({
   rotulosDeAmbiente = [],
   ambientesComForro,
   etiquetasDeAbertura,
-  paredesGeminadas,
+  contornoDasUnidades,
   mobiliario,
   mostrarGrade = true,
   mostrarPreenchimentoAmbientes = true,
@@ -10248,31 +10284,7 @@ export default function BlueprintCanvas({
       }
       ctx.restore();
     }
-    if (paredesGeminadas && paredesGeminadas.size > 0) {
-            ctx.save();
-      for (const w of paredesDoNivel) {
-        meioTom(atenuados.has(w.id));
-        if (!paredesGeminadas.has(w.id)) continue;
-        const a = paraTela(w.a);
-        const b = paraTela(w.b);
-        ctx.setLineDash([]);
-        ctx.strokeStyle = 'rgba(255,255,255,0.9)';
-        ctx.lineWidth = 5;
-        ctx.beginPath();
-        ctx.moveTo(a.x, a.y);
-        ctx.lineTo(b.x, b.y);
-        ctx.stroke();
-        ctx.setLineDash([8, 5]);
-        ctx.strokeStyle = '#7c3aed';
-        ctx.lineWidth = 2;
-        ctx.beginPath();
-        ctx.moveTo(a.x, a.y);
-        ctx.lineTo(b.x, b.y);
-        ctx.stroke();
-      }
-      meioTom(false);
-      ctx.restore();
-    }
+    if (contornoDasUnidades) desenharContornoDasUnidades(ctx, contornoDasUnidades, paraTela);
   }, [
     atenuados,
     terrenoEmMeioTom,
@@ -10379,7 +10391,7 @@ export default function BlueprintCanvas({
     rotulosDeAmbiente,
     ambientesComForro,
     etiquetasDeAbertura,
-    paredesGeminadas,
+    contornoDasUnidades,
     mobiliario,
     ancoraDaForma,
     verticesPoligono,

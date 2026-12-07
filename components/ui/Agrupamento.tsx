@@ -163,7 +163,7 @@ export function LinhaDeGrupo<T>({ grupo, recolhido, continua, colSpan, onAlterna
                         {continua && <span className="text-xs font-normal text-slate-500">(continua)</span>}
                         <span className="text-xs font-normal text-slate-600 bg-slate-200 px-1.5 py-0.5 rounded-[6px] flex-shrink-0">{rotuloDaContagem ? rotuloDaContagem(grupo.itens.length) : grupo.itens.length}</span>
                         {/* Total logo após a contagem: no fim da linha ele caía fora da tela (tabela larga). */}
-                        {!semTotal && <span className="text-sm font-medium text-gray-800 whitespace-nowrap" title={tituloTotal}>{formatarTotal(grupo.total)}</span>}
+                        {!semTotal && <span className="text-sm font-medium tabular-nums text-gray-800 whitespace-nowrap" title={tituloTotal}>{formatarTotal(grupo.total)}</span>}
                     </div>
                     <div className="flex-1 h-px bg-slate-200" />
                 </div>

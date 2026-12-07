@@ -193,6 +193,9 @@ const BrokerCommissions: React.FC<BrokerCommissionsProps> = ({ brokerEmail, port
                             ))}
                         </ul>
                     )
+                ) : visiveis.length === 0 ? (
+                    // Fora da tabela: dentro dela a mensagem centrava nos 720px e cortava no tablet (07/12).
+                    vazio
                 ) : (
                     <div className="overflow-x-auto">
                         <table className="w-full min-w-[720px]">
@@ -206,9 +209,7 @@ const BrokerCommissions: React.FC<BrokerCommissionsProps> = ({ brokerEmail, port
                                 </tr>
                             </thead>
                             <tbody className="divide-y divide-[#F4F4F6]">
-                                {visiveis.length === 0 ? (
-                                    <tr><td colSpan={5}>{vazio}</td></tr>
-                                ) : visiveis.map(p => (
+                                {visiveis.map(p => (
                                     <tr key={p.key} className="hover:bg-gray-50/70 transition-colors">
                                         <Td className="text-[#1F2430]">{p.nome}</Td>
                                         <Td>

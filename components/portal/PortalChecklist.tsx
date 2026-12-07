@@ -71,12 +71,12 @@ export const PortalChecklist: React.FC<PortalChecklistProps> = ({ portal, itens,
           <p className="text-xs text-gray-500 mt-0.5">{prontos} de {total} feitos</p>
         </div>
         {compacto && (
-          <button type="button" onClick={() => setAberto(false)} className="text-xs font-medium text-gray-500 hover:text-gray-800 hover:underline">
+          <button type="button" onClick={() => setAberto(false)} className="text-xs font-medium text-gray-500 hover:text-gray-800 hover:underline pointer-coarse:py-2 pointer-coarse:-my-2">
             Recolher
           </button>
         )}
         {onOcultar && (
-          <button type="button" onClick={onOcultar} title="Esconde este cartão; ele volta pela Ajuda" className="text-xs font-medium text-gray-500 hover:text-gray-800 hover:underline">
+          <button type="button" onClick={onOcultar} title="Esconde este cartão; ele volta pela Ajuda" className="text-xs font-medium text-gray-500 hover:text-gray-800 hover:underline pointer-coarse:py-2 pointer-coarse:-my-2">
             Ocultar
           </button>
         )}
@@ -99,7 +99,7 @@ export const PortalChecklist: React.FC<PortalChecklistProps> = ({ portal, itens,
                 </span>
               </span>
               {!feito && onIr && (
-                <button type="button" onClick={() => onIr(item.section)} className={`inline-flex items-center gap-0.5 text-xs font-semibold ${a.link} hover:underline shrink-0`}>
+                <button type="button" onClick={() => onIr(item.section)} className={`inline-flex items-center gap-0.5 text-xs font-semibold ${a.link} hover:underline shrink-0 pointer-coarse:p-2 pointer-coarse:-m-2`}>
                   Ir <ChevronRight className="w-3.5 h-3.5" />
                 </button>
               )}

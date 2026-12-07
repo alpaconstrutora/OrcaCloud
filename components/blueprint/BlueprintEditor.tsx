@@ -584,6 +584,8 @@ import PainelTopografia, { mensagemDeExcluirPlatoDesenhado } from './PainelTopog
 import type { ModoDoPainelDoPlato } from './PainelDoPlato3d';
 import QuadroDeDivisas from './QuadroDeDivisas';
 import { useConfirm } from '../ui/confirm';
+import { usePerguntaDoVao } from './PerguntaExcluirVao';
+import { comandosDeExcluirAberturas, vaosLivres } from '../../utils/blueprintExcluirVao';
 import { usePersistedState } from '../ui/TableUtils';
 import { useMigracaoDaExibicaoDaPlanta, usePreferenciaDaPlanta } from '../../hooks/usePreferenciaDaPlanta';
 import { useOrgContext, useOrgWriteTarget, forEachTargetOrg } from '../../hooks/useOrgContext';
@@ -2970,6 +2972,8 @@ export default function BlueprintEditor({ study, branchId, onBack, onTrocarRamo,
   );
 
   const confirmar = useConfirm();
+  // Excluir vão livre pergunta se fecha com parede ou fica aberto (07/12/2026).
+  const { perguntar: perguntarDoVao, dialogo: dialogoDoVao } = usePerguntaDoVao();
   const { orgId } = useOrgContext();
   /** BIBLIOTECA DE MATERIAIS (E7.4): carregada uma vez; resolve `itemCode` nas camadas, acabamentos, guarda-corpos e quantitativos. */
   const biblioteca = useBlueprintMateriais(orgId);
@@ -8803,6 +8807,21 @@ export default function BlueprintEditor({ study, branchId, onBack, onTrocarRamo,
   }
 
   function removerSelecionada() {
+    void removerSelecionadaPerguntando();
+  }
+
+  /**
+   * O vão livre pergunta o que fica no lugar (07/12/2026, ver `PerguntaExcluirVao`): fechar com parede (só a abertura
+   * sai) ou deixar aberto (o trecho de parede sai junto). Cancelar não exclui nada — nem o resto da seleção.
+   */
+  async function vaoFicaAberto(openingIds: string[]): Promise<boolean | null> {
+    const vaos = vaosLivres(editor.model, openingIds);
+    if (vaos.length === 0) return false;
+    const escolha = await perguntarDoVao(vaos.map((o) => etiquetasDeAbertura.get(o.id) ?? 'vão livre'));
+    return escolha == null ? null : escolha === 'ABERTO';
+  }
+
+  async function removerSelecionadaPerguntando() {
     const ids = editor.selectedIds;
     if (ids.length === 0) return;
 
@@ -8816,6 +8835,8 @@ export default function BlueprintEditor({ study, branchId, onBack, onTrocarRamo,
       const o = editor.model.openings.find((x) => x.id === id);
       return o ? !naSelecao.has(o.wallId) : false;
     });
+    const aberto = await vaoFicaAberto(aberturas);
+    if (aberto == null) return;
 
     const limites = ids.filter((id) => editor.model.boundaries.some((b) => b.id === id));
     const estruturas = ids.filter((id) => editor.model.structures.some((s) => s.id === id));
@@ -8843,7 +8864,8 @@ export default function BlueprintEditor({ study, branchId, onBack, onTrocarRamo,
     const quadros = ids.filter((id) => (editor.model.quadros ?? []).some((q) => q.id === id));
 
     const lote: Command[] = [
-      ...aberturas.map((openingId) => ({ type: 'DeleteOpening', openingId }) as const),
+      // Vão livre deixado aberto leva o trecho de parede dele (`DeleteWallStretch`, um por parede); as outras saem antes.
+      ...comandosDeExcluirAberturas(editor.model, aberturas, aberto),
       ...paredes.map((wallId) => ({ type: 'DeleteWall', wallId }) as const),
       ...limites.map((boundaryId) => ({ type: 'DeleteBoundary', boundaryId }) as const),
       // Estrutura não depende de parede nem hospeda nada, então a ordem dentro
@@ -8893,7 +8915,7 @@ export default function BlueprintEditor({ study, branchId, onBack, onTrocarRamo,
    * então elas só saem da SELEÇÃO aqui; mandar `DeleteOpening` para elas
    * procuraria algo que não existe mais.
    */
-  function excluirComponente(id: string) {
+  async function excluirComponente(id: string) {
     const some = new Set<string>([id]);
     const parede = editor.model.walls.find((w) => w.id === id);
     const abertura = editor.model.openings.find((o) => o.id === id);
@@ -8909,8 +8931,11 @@ export default function BlueprintEditor({ study, branchId, onBack, onTrocarRamo,
     const quadro = (editor.model.quadros ?? []).find((q) => q.id === id);
 
     if (parede) editor.run({ type: 'DeleteWall', wallId: parede.id });
-    else if (abertura) editor.run({ type: 'DeleteOpening', openingId: abertura.id });
-    else if (estrutura) editor.run({ type: 'DeleteStructural', structuralId: estrutura.id });
+    else if (abertura) {
+      const aberto = await vaoFicaAberto([abertura.id]);
+      if (aberto == null) return;
+      editor.runBatch(comandosDeExcluirAberturas(editor.model, [abertura.id], aberto));
+    } else if (estrutura) editor.run({ type: 'DeleteStructural', structuralId: estrutura.id });
     else if (agua) editor.run({ type: 'DeleteAgua', aguaId: agua.id });
     else if (escada) editor.run({ type: 'DeleteEscada', escadaId: escada.id });
     else if (trecho) editor.run({ type: 'DeleteTrecho', trechoId: trecho.id });
@@ -17971,6 +17996,7 @@ export default function BlueprintEditor({ study, branchId, onBack, onTrocarRamo,
       {/* Recado da colagem. Faixa própria pelo mesmo motivo da de junção: quem
           limpa uma não pode apagar a outra. Âmbar porque nada quebrou — ou não
           havia onde colar a abertura, ou o original já não existe. */}
+      {dialogoDoVao}
       {avisoColar && (
         <div
           role="status"

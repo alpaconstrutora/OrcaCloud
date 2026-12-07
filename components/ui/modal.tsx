@@ -21,6 +21,8 @@ interface ModalProps {
   className?: string;
   /** Permite empilhar acima de outras camadas (default 70). */
   zIndex?: number;
+  /** id do título dentro do modal: vira o nome do diálogo para o leitor de tela (`aria-labelledby`). */
+  labelledBy?: string;
 }
 
 /**
@@ -36,6 +38,7 @@ export function Modal({
   dismissable = true,
   className = '',
   zIndex = 70,
+  labelledBy,
 }: ModalProps) {
   React.useEffect(() => {
     if (!open) return;
@@ -69,6 +72,7 @@ export function Modal({
       style={{ zIndex }}
       role="dialog"
       aria-modal="true"
+      aria-labelledby={labelledBy}
     >
       <div
         className="absolute inset-0 bg-black/60 backdrop-blur-sm"

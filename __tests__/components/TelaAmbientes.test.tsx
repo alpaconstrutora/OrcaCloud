@@ -1421,6 +1421,28 @@ describe('TelaAmbientes · ferramentas de ambiente', () => {
       expect(screen.getByRole('textbox', { name: 'Nome do ambiente Ambiente 4' })).toHaveFocus();
     });
 
+    // Revisão de 07/12/2026: o ponto do cômodo novo caía no cômodo SEM NOME que o contorno cerca — e era ele que ficava
+    // marcado com o nome aberto. O nome ia para o cômodo errado.
+    it('contorno em volta de um cômodo sem nome: o marcado é o NOVO (o de fora, com o furo), não o de dentro', async () => {
+      const user = userEvent.setup();
+      const { m: m0 } = cena();
+      const t = m0.levels[0].id;
+      const lado = (ax: number, ay: number, bx: number, by: number): Command => ({ type: 'AddBoundary', levelId: t, a: point(ax, ay), b: point(bx, by), kind: 'DIVISA' });
+      const m = applyBatch(m0, [lado(500, 500, 1100, 500), lado(1100, 500, 1100, 1100), lado(1100, 1100, 500, 1100), lado(500, 1100, 500, 500)]).model;
+      const { r } = montarComKernel({ model: m });
+      await user.click(screen.getByRole('button', { name: 'Criar ambiente' }));
+      await user.click(screen.getByRole('radio', { name: 'Polígono de separadores' }));
+      act(() => canvas.props!.onContornoDesenhado!([{ x: 200, y: 200 }, { x: 1600, y: 200 }, { x: 1600, y: 1300 }, { x: 200, y: 1300 }]));
+      // (300, 300) fica na faixa entre o contorno e o cômodo de dentro — na Sala, é furo.
+      const novo = r.props.model.spaces.find((s) => pointInPolygon(s.ring, { x: 300, y: 300 }) && !s.holes.some((h) => pointInPolygon(h, { x: 300, y: 300 })))!;
+      expect(novo.holes).toHaveLength(1);
+      const dentro = r.props.model.spaces.find((s) => pointInPolygon(s.ring, { x: 800, y: 800 }) && s.holes.length === 0)!;
+      r.props.linhas = [...r.props.linhas.filter((l) => l.id !== novo.id), { id: novo.id, nome: '', rotulo: 'Ambiente 5', etiquetaId: null, unidadeId: null, uso: null, tipoDeAmbiente: null, areaM2: 1.18, perimetroM: 5 }];
+      await act(async () => r.rerender());
+      expect(canvas.props!.coresDosAmbientes!.get(novo.id)).toBe(COR_MARCADO);
+      expect(canvas.props!.coresDosAmbientes!.get(dentro.id)).not.toBe(COR_MARCADO);
+    });
+
     it('Polígono que cobre o nome de um cômodo não é criado (a regra do retângulo vale para as duas formas)', async () => {
       const user = userEvent.setup();
       const { onRunBatch } = montarComKernel();

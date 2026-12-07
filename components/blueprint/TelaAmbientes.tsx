@@ -149,6 +149,35 @@ const FORMAS_DO_CRIAR: { id: FormaDoCriar; rotulo: string; dica: string }[] = [
   { id: 'SEPARADORES', rotulo: 'Retângulo de separadores', dica: 'Dois cantos opostos · 4 separadores, sem parede' },
   { id: 'POLIGONO', rotulo: 'Polígono de separadores', dica: 'Clique canto a canto; fecha no 1º canto ou no duplo clique · um separador por lado, sem parede' },
 ];
+
+/** `p` sobre o contorno (num canto ou no meio de um lado). Tolerância de 1 mm: os pontos são milímetro inteiro. */
+function naBordaDoContorno(contorno: Point[], p: Point): boolean {
+  return contorno.some((a, i) => {
+    const b = contorno[(i + 1) % contorno.length];
+    const comprimento = Math.hypot(b.x - a.x, b.y - a.y);
+    if (comprimento === 0) return a.x === p.x && a.y === p.y;
+    const distancia = Math.abs((b.x - a.x) * (p.y - a.y) - (b.y - a.y) * (p.x - a.x)) / comprimento;
+    const t = ((p.x - a.x) * (b.x - a.x) + (p.y - a.y) * (b.y - a.y)) / (comprimento * comprimento);
+    return distancia <= 1 && t >= -1e-9 && t <= 1 + 1e-9;
+  });
+}
+
+/**
+ * Um ponto de DENTRO do cômodo que o contorno vai criar — é por ele que a tela acha o cômodo novo e o marca.
+ *
+ * Não é o centroide: no polígono côncavo (um L) ele cai fora. E fura os cômodos que o contorno já cerca INTEIROS
+ * (revisão de 07/12/2026): sem isso, o ponto caía no cômodo sem nome de dentro, e era ele que ficava marcado com o nome
+ * aberto — o nome digitado ia para o cômodo errado.
+ */
+function pontoDoComodoNovo(model: BlueprintModel, levelId: string, contorno: Point[]): Point {
+  const cercados = model.spaces.filter(
+    (s) =>
+      s.levelId === levelId &&
+      s.ring.every((p) => pointInPolygon(contorno, p) || naBordaDoContorno(contorno, p)) &&
+      pointInPolygon(contorno, interiorPoint(s.ring, s.holes)),
+  );
+  return interiorPoint(contorno, cercados.map((s) => s.ring));
+}
 const DICA_DO_AJUSTAR = 'Clique num separador · arraste a ponta para mover, ou a linha para deslocá-la · Delete apaga · Esc sai';
 const DICA_DO_RESUMO = 'Cada cor é um grupo do resumo ao lado; cinza é a área comum · roda dá zoom';
 /** Revisão de 07/12/2026: as unidades dos andares copiados vêm do tipo — dividir a cópia não vale. */
@@ -728,8 +757,7 @@ export default function TelaAmbientes({
       setErroLocal(`${qual} cobre o nome de "${coberta.name}" — trace o cômodo novo fora dele, ou mova o nome antes na planta.`);
       return;
     }
-    // Ponto de DENTRO, não o centroide: no polígono côncavo (um L) o centroide cai fora do cômodo novo.
-    const em = interiorPoint(contorno);
+    const em = pontoDoComodoNovo(model, levelId, contorno);
     setCriando({ em, modeloAntes: model });
     if (formaDoCriar === 'PAREDES') {
       onCriarRetangulo?.(eixos);

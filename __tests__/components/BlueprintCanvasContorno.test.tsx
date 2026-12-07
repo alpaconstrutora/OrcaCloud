@@ -100,3 +100,79 @@ describe('BlueprintCanvas · ferramenta Contorno', () => {
     expect(recusa).toHaveBeenCalledWith('O contorno não pode se cruzar — desenhe de novo, sem cruzar os lados.');
   });
 });
+
+// Revisão de 07/12/2026: a cadeia ficava presa ao trocar de ferramenta — o Polígono herdava as pontas do Dividir, e o
+// Dividir gravava um separador a partir do último canto do Polígono.
+describe('BlueprintCanvas · o gesto em curso não passa de uma ferramenta para outra', () => {
+  beforeEach(() => {
+    (globalThis as unknown as { ResizeObserver: unknown }).ResizeObserver = class {
+      observe() {}
+      unobserve() {}
+      disconnect() {}
+    };
+  });
+  afterEach(cleanup);
+
+  function comTroca() {
+    const m = applyCommand(emptyModel(), { type: 'AddLevel', name: 'Térreo', elevationMm: 0, defaultHeightMm: 2800 }).model;
+    const onContorno = vi.fn();
+    const onAddLimite = vi.fn();
+    const props = (tool: string, levelId = m.levels[0].id) => (
+      <BlueprintCanvas
+        model={m}
+        tool={tool as never}
+        levelId={levelId}
+        selectedIds={[]}
+        onSelecionar={() => {}}
+        onAddWall={() => {}}
+        onAddOpening={() => {}}
+        onDelete={() => {}}
+        larguraAberturaMm={900}
+        espessuraMm={0}
+        passoGradeMm={100}
+        escala={ESCALA}
+        dx={0}
+        dy={0}
+        ortogonal
+        onContornoDesenhado={onContorno}
+        onAddLimite={onAddLimite}
+      />
+    );
+    const r = render(props('separador'));
+    const c = r.container.querySelector('canvas')!;
+    (c as unknown as { setPointerCapture: () => void }).setPointerCapture = () => {};
+    return { c, trocar: (tool: string, levelId?: string) => r.rerender(props(tool, levelId)), onContorno, onAddLimite };
+  }
+
+  it('Dividir e depois Polígono: o contorno começa do zero', () => {
+    const { c, trocar, onContorno } = comTroca();
+    clicar(c, { x: 0, y: 0 });
+    clicar(c, { x: 4000, y: 0 });
+    trocar('ambiente');
+    trocar('contorno');
+    const cantos = [{ x: 5000, y: 0 }, { x: 8000, y: 0 }, { x: 8000, y: -3000 }];
+    cantos.forEach((p) => clicar(c, p));
+    duplo(c, cantos[2]);
+    expect(onContorno).toHaveBeenCalledWith(cantos);
+  });
+
+  it('Polígono pela metade e depois Dividir: o 1º clique só começa o separador', () => {
+    const { c, trocar, onAddLimite } = comTroca();
+    trocar('contorno');
+    clicar(c, { x: 0, y: 0 });
+    clicar(c, { x: 4000, y: 0 });
+    trocar('separador');
+    clicar(c, { x: 0, y: -3000 });
+    expect(onAddLimite).not.toHaveBeenCalled();
+    clicar(c, { x: 4000, y: -3000 });
+    expect(onAddLimite).toHaveBeenCalledWith({ x: 0, y: -3000 }, { x: 4000, y: -3000 }, 'DIVISA');
+  });
+
+  it('trocar de pavimento no meio do gesto também começa do zero', () => {
+    const { c, trocar, onAddLimite } = comTroca();
+    clicar(c, { x: 0, y: 0 });
+    trocar('separador', 'outro');
+    clicar(c, { x: 0, y: -3000 });
+    expect(onAddLimite).not.toHaveBeenCalled();
+  });
+});

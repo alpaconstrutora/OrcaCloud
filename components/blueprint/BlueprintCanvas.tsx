@@ -2092,6 +2092,16 @@ export default function BlueprintCanvas({
    * e o mesmo lote de paredes mitradas no fim.
    */
   const [ancoraDaForma, setAncoraDaForma] = useState<Point | null>(null);
+  /**
+   * Trocar de ferramenta ou de pavimento DESISTE do gesto em curso, como o Escape (revisão de 07/12/2026). Sem isto a
+   * cadeia ficava presa: o Polígono da tela Ambientes herdava as pontas do Dividir, e o Dividir gravava um separador a
+   * partir do último canto do Polígono — ou de um pavimento que nem está mais na tela.
+   */
+  useEffect(() => {
+    setCadeia([]);
+    setTrechos([]);
+    setAncoraDaForma(null);
+  }, [tool, levelId]);
   /** Primeiro ponto da aferição, em milímetro do modelo. */
   const [calibP1, setCalibP1] = useState<Point | null>(null);
   /** Vértices da forma medida em curso. */

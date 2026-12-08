@@ -122,6 +122,17 @@ describe('TelaAmbientes', () => {
     Element.prototype.scrollIntoView = vi.fn();
   });
 
+  // Pedido de 07/12/2026: "a totalização da área leva em conta apenas a área útil [...] crie mais um somatório chamado área total
+  // levando em conta as áreas das paredes e soleiras também". Total = contorno do pavimento pela face EXTERNA das paredes
+  // (8000×3000 de eixo + 75 de cada lado = 8150×3150 = 25,67 m²) — a mesma área construída do painel lateral.
+  it('o cabeçalho mostra, além das úteis, a área total com paredes e soleiras', () => {
+    montar();
+    const resumo = screen.getByText('úteis').parentElement!;
+    expect(resumo.textContent).toContain('23,30 m² úteis');
+    expect(resumo.textContent).toContain('25,67 m² total');
+    expect(screen.getByText('total').getAttribute('title')).toMatch(/paredes e soleiras/);
+  });
+
   // Pedido de 07/12/2026: "somatório de quantidade de ambientes e somatório de área na linha das unidades".
   it('a linha de cada unidade mostra quantos ambientes e a soma da área', () => {
     montar();

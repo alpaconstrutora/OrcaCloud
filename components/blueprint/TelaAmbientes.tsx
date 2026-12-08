@@ -20,7 +20,7 @@ import { Building2, Combine, DoorOpen, PanelLeftClose, PanelLeftOpen, Pencil, Sc
 import type { BlueprintModel, Command, Point } from '../../utils/blueprintKernel';
 import { planoComNomesJuntados, planoDeExclusao, planoDeUniao } from '../../utils/blueprintUnirAmbientes';
 import { dentroDoAmbiente } from '../../utils/blueprintUnidades';
-import { interiorPoint, pointInPolygon, roundToMm } from '../../utils/blueprintKernel';
+import { areaConstruidaMm2, interiorPoint, pointInPolygon, roundToMm } from '../../utils/blueprintKernel';
 import type { CatalogoDeUsos, OpcaoDeUso } from '../../utils/blueprintUsosDaOrganizacao';
 import type { UsosDoAmbiente } from '../../hooks/useUsosDoAmbiente';
 import { useConfirm } from '../ui/confirm';
@@ -338,6 +338,12 @@ export default function TelaAmbientes({
   const classificados = useMemo(() => linhas.filter(classificado).length, [linhas, catalogo]);
   const pequenos = useMemo(() => linhas.filter((l) => l.areaM2 < AREA_PEQUENA_M2).length, [linhas]);
   const areaTotal = useMemo(() => linhas.reduce((s, l) => s + l.areaM2, 0), [linhas]);
+  // ÁREA TOTAL (07/12/2026, "crie mais um somatório chamado área total levando em conta as áreas das paredes e soleiras"): o
+  // contorno do pavimento pela face EXTERNA das paredes — a mesma área construída do painel lateral (`areaConstruidaMm2`).
+  const areaComParedes = useMemo(() => {
+    const nivel = model.levels.find((l) => l.id === levelId);
+    return nivel ? areaConstruidaMm2(model, nivel) / 1e6 : 0;
+  }, [model, levelId]);
   const areaMarcada = useMemo(() => linhas.filter((l) => selecionados.has(l.id)).reduce((s, l) => s + l.areaM2, 0), [linhas, selecionados]);
   const cores = useMemo(() => {
     const base = coresDaTela(linhas, selecionados, sobOMouse, (l) => usoDaLinha(catalogo, l).opcao?.cor ?? null);
@@ -963,6 +969,13 @@ export default function TelaAmbientes({
         <p className="text-sm text-gray-600" aria-live="polite">
           {linhas.length} {linhas.length === 1 ? 'ambiente' : 'ambientes'} · <strong className="font-medium text-gray-800">{m2(areaTotal)} m²</strong>{' '}
           <span title="Soma das áreas úteis, medidas pela face interna">úteis</span>
+          {areaComParedes > 0 && (
+            <>
+              {' · '}
+              <strong className="font-medium text-gray-800">{m2(areaComParedes)} m²</strong>{' '}
+              <span title={`Área útil mais paredes e soleiras (${m2(Math.max(0, areaComParedes - areaTotal))} m²): o contorno do pavimento, medido pela face externa das paredes`}>total</span>
+            </>
+          )}
           {pequenos > 0 && (
             <>
               {' · '}

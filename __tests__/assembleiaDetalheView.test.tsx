@@ -492,6 +492,35 @@ describe('presença', () => {
             .toBeGreaterThan(ops.enviarDocumento.mock.invocationCallOrder[0]);
     });
 
+    // 08/12/2026: o aviso agendava `setTimeout(4500)` sem cancelar ao desmontar. Na CI (processo lento para
+    // encerrar), ele disparou depois que o jsdom saiu — "window is not defined" — e reprovou o `main` com todos
+    // os testes verdes. Fechar a tela tem de cancelar o temporizador.
+    it('fechar a tela cancela o temporizador do aviso', async () => {
+        const agendar = vi.spyOn(globalThis, 'setTimeout');
+        const cancelar = vi.spyOn(globalThis, 'clearTimeout');
+        try {
+            const ops = opsFalso(carregada(assembleia(), 1));
+            const { unmount } = montar(ops);
+
+            const gaveta = await abrirUnidade('Torre A — 102');
+            fireEvent.click(within(gaveta).getByRole('radio', { name: 'Por procurador' }));
+            fireEvent.change(within(gaveta).getByLabelText('Nome do procurador'), { target: { value: 'Carlos Procurador' } });
+            fireEvent.change(within(gaveta).getByLabelText('Procuração (arquivo)'),
+                { target: { files: [new File(['%PDF-1.4'], 'procuracao.pdf', { type: 'application/pdf' })] } });
+            fireEvent.click(within(gaveta).getByRole('button', { name: 'Registrar presença' }));
+            expect(await screen.findByText(/^Presença registrada/)).toBeInTheDocument();
+
+            const i = agendar.mock.calls.findIndex(c => c[1] === 4500);
+            expect(i).toBeGreaterThanOrEqual(0);
+            const id = agendar.mock.results[i].value;
+            unmount();
+            expect(cancelar).toHaveBeenCalledWith(id);
+        } finally {
+            agendar.mockRestore();
+            cancelar.mockRestore();
+        }
+    });
+
     it('não oferece remover a presença de quem já votou na sala', async () => {
         const votoSala: VotoAssembleia = { id: 'v1', assembleiaId: 'a1', itemId: 'i1', unitId: 'u1', opcao: 'SIM',
             origem: 'PRESENCIAL', clientId: null, lancadoPor: 'u-gestor', votadoEm: agoraMais(-HORA / 8) };

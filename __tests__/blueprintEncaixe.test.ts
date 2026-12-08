@@ -130,6 +130,14 @@ describe('encaixe · os notáveis', () => {
     expect(com?.ponto).toEqual({ x: 3000, y: 0 });
   });
 
+  it('⚠️ PERPENDICULAR também na FACE: o Dividir para na face da parede da frente, não no eixo (08/12/2026)', () => {
+    // Âncora na face de cima; o cursor perto da face (y=75) e a 80 mm do eixo. Só o eixo dava o pé da perpendicular,
+    // e ele ganhava do SOBRE na face pela prioridade: o separador entrava até o meio da parede.
+    const r = achar({ x: 3010, y: 70 }, TODOS, [parede], { x: 3000, y: 2000 });
+    expect(r?.tipo).toBe('PERPENDICULAR');
+    expect(r?.ponto).toEqual({ x: 3000, y: 75 });
+  });
+
   it('CENTRO pega pelo miolo E pela borda do círculo', () => {
     const circulo = [{ id: 'p1', centro: { x: 0, y: 0 }, raioMm: 300 }];
     const opc = { limite: LIM, ativos: new Set(['CENTRO']) };

@@ -83,6 +83,7 @@ import {
 } from '../utils/blueprintBcfLeitura';
 import * as XLSX from 'xlsx';
 import { COBERTURA_PLANILHA, abasDoQuantitativo, linhasDeParametros } from '../utils/blueprintPlanilha';
+import { quadroDeComponentes } from '../utils/blueprintQuadroDeComponentes';
 
 /**
  * As pranchas que a aba Versões pode marcar.
@@ -1173,6 +1174,7 @@ export function montarQuantitativoXlsx(
     },
     armaduraDoModelo(model, quant, o.armadura ?? HIPOTESES_ARMADURA_PADRAO),
     linhasDeParametros(model, o.definicoesDeParametro ? parametrosCalculadosDoModelo(model, o.definicoesDeParametro) : undefined, o.definicoesDeParametro ? chavesPrivadas(o.definicoesDeParametro) : undefined),
+    quadroDeComponentes(model, quant),
   );
   // E8.2: a planilha de pressões de incêndio, quando há rede e as premissas do estudo vieram.
   if (o.hipotesesDeIncendio && (model.trechos ?? []).some((t) => t.disciplina === 'INCENDIO')) {

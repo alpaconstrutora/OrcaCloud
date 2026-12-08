@@ -23,6 +23,8 @@ import { StandardTable, type StandardTableColumn } from '../ui/StandardTable';
 import { TabsBar, type TabsBarItem } from '../ui/TabsBar';
 import { usePersistedState } from '../ui/TableUtils';
 import { CartaoDaAvaliacao } from './TelaAvaliacao';
+import { quadroDeComponentes, type LinhaDoQuadroDeComponentes } from '../../utils/blueprintQuadroDeComponentes';
+import type { RotuloDoUsoNoDesenho } from '../../utils/blueprintUsosDaOrganizacao';
 import type { Avaliacao } from '../../utils/blueprintAvaliacao';
 
 /**
@@ -46,7 +48,7 @@ import type { Avaliacao } from '../../utils/blueprintAvaliacao';
  */
 
 type Quant = ReturnType<typeof computeQuantities>;
-type AbaDosQuantitativos = 'resumo' | 'ambientes' | 'estruturas' | 'pavimentos' | 'instalacoes' | 'sobreposicoes';
+type AbaDosQuantitativos = 'resumo' | 'componentes' | 'ambientes' | 'estruturas' | 'pavimentos' | 'instalacoes' | 'sobreposicoes';
 
 /** Uma linha de compra das instalações: tubo por DN, ponto por classificação, conexão por tipo × DN. */
 interface LinhaDeInstalacao {
@@ -76,6 +78,15 @@ const COLUNAS_RESUMO: StandardTableColumn[] = [
   { key: 'valor', label: 'Quantidade', width: 130, align: 'right' },
   { key: 'unidade', label: 'Unidade', width: 90 },
   { key: 'detalhe', label: 'Detalhe', width: 360, sortable: false },
+];
+/** COMPONENTES (08/12/2026): o quadro por tipo — janelas, portas, varandas, guarda-corpos, móveis… */
+const COLUNAS_COMPONENTES: StandardTableColumn[] = [
+  { key: 'tipo', label: 'Tipo', width: 180 },
+  { key: 'modelo', label: 'Modelo / descrição', width: 300, sortable: false },
+  { key: 'medidas', label: 'Medidas', width: 260, sortable: false },
+  { key: 'quantidade', label: 'Quantidade', width: 110, align: 'right' },
+  { key: 'total', label: 'Total', width: 110, align: 'right' },
+  { key: 'onde', label: 'Onde', width: 320, sortable: false },
 ];
 const COLUNAS_AMBIENTE: StandardTableColumn[] = [
   { key: 'nome', label: 'Ambiente', width: 200 },
@@ -155,6 +166,8 @@ interface Props {
   onAbrirAvaliacao?: () => void;
   /** BIBLIOTECA (E7.4): resolve o código → nome, massa (densidade) e custo. */
   porCodigoDeMaterial?: Map<string, Material>;
+  /** O nome do uso do ambiente no catálogo da organização — o "onde" da aba Componentes. Ausente = o do app. */
+  rotuloDoUso?: RotuloDoUsoNoDesenho;
 }
 
 type Fmt = (v: number) => string;
@@ -164,7 +177,7 @@ const num = (fmt: Fmt, v: number) => <span className="block text-right text-sm t
 const nomeDoMaterial = (material: string | null | undefined) =>
   material && material in FICHA_DO_MATERIAL ? ` · ${FICHA_DO_MATERIAL[material as MaterialDeTubo].rotulo}` : '';
 
-export default function TelaQuantitativos({ model, quant, armadura, revisao, oficial, gerando, onGerar, dirty, onSelecionarPeca, avaliacao, onAbrirAvaliacao, porCodigoDeMaterial }: Props) {
+export default function TelaQuantitativos({ model, quant, armadura, revisao, oficial, gerando, onGerar, dirty, onSelecionarPeca, avaliacao, onAbrirAvaliacao, porCodigoDeMaterial, rotuloDoUso }: Props) {
   const t = quant.totais;
   // PAVIMENTOS: o mapa entidade → nível, as linhas por pavimento e o filtro
   // das abas de ambiente/peça. O filtro só aparece com dois níveis ou mais —
@@ -368,8 +381,12 @@ export default function TelaQuantitativos({ model, quant, armadura, revisao, ofi
   const disciplinasPresentes = [...new Set(instalacoes.map((l) => l.disciplina))];
   const conflitantes = quant.sobreposicoes.filter((s) => s.quemCede === 'NINGUEM').length;
 
+  // COMPONENTES (08/12/2026): leitura do quantitativo + detalhes do modelo — ver `blueprintQuadroDeComponentes`.
+  const componentes = useMemo(() => quadroDeComponentes(model, quant, rotuloDoUso), [model, quant, rotuloDoUso]);
+
   const abas: TabsBarItem<AbaDosQuantitativos>[] = [
     { id: 'resumo', label: 'Resumo', badge: resumo.length },
+    { id: 'componentes', label: 'Componentes', badge: componentes.reduce((t, l) => t + l.quantidade, 0) },
     { id: 'ambientes', label: 'Por ambiente', badge: quant.ambientes.length },
     { id: 'estruturas', label: 'Por peça estrutural', badge: quant.estruturas.length },
     { id: 'pavimentos', label: 'Por pavimento', badge: pavimentos.length },
@@ -456,6 +473,51 @@ export default function TelaQuantitativos({ model, quant, armadura, revisao, ofi
           empty={{
             title: 'Nenhum ambiente fechado',
             subtitle: 'Sem contorno fechado não há área para quantificar. Feche o contorno das paredes ou lance a estrutura.',
+          }}
+        />
+      )}
+
+      {aba === 'componentes' && (
+        <StandardTable<LinhaDoQuadroDeComponentes>
+          columns={COLUNAS_COMPONENTES}
+          storageKey="blueprint:quantitativosComponentes"
+          rows={componentes}
+          rowKey={(l) => l.chave}
+          renderCell={(key, l) => {
+            switch (key) {
+              case 'tipo':
+                return <span className="text-sm font-medium text-gray-800">{l.tipo}</span>;
+              case 'modelo':
+                return l.modelo ? <span className="text-sm text-gray-700">{l.modelo}</span> : <span className="text-sm text-gray-300">—</span>;
+              case 'medidas':
+                return <span className="text-sm tabular-nums text-gray-700">{l.medidas}</span>;
+              case 'quantidade':
+                return <span className="block text-right text-sm font-semibold tabular-nums text-gray-900">{l.quantidade.toLocaleString('pt-BR')} un</span>;
+              case 'total':
+                return <span className="block text-right text-sm tabular-nums text-gray-700">{l.total}</span>;
+              case 'onde':
+                return <span className="text-sm text-gray-600">{l.onde || '—'}</span>;
+              default:
+                return null;
+            }
+          }}
+          sortValue={(key, l) => (key === 'quantidade' ? l.quantidade : (l as unknown as Record<string, string>)[key])}
+          searchText={(l) => `${l.grupo} ${l.tipo} ${l.modelo} ${l.medidas} ${l.onde}`}
+          searchPlaceholder="Buscar componente..."
+          onRowClick={onSelecionarPeca ? (l) => l.ids[0] && onSelecionarPeca(l.ids[0]) : undefined}
+          agrupamento={{
+            opcoes: [{ value: 'grupo', label: 'Grupo' }],
+            chave: (_campo, l) => ({ key: l.grupo, label: l.grupo }),
+            semRotulo: () => 'Sem grupo',
+            padrao: 'grupo',
+            title: 'Agrupar os componentes',
+            valor: (l) => l.quantidade,
+            formatarTotal: (n) => `${n.toLocaleString('pt-BR')} un`,
+            tituloTotal: 'Soma das peças do grupo',
+          }}
+          empty={{
+            title: 'Nenhum componente novo no desenho',
+            subtitle: 'Portas, janelas, varandas, guarda-corpos, escadas, móveis, vagas e muros aparecem aqui assim que forem desenhados (o existente e o demolido ficam no Resumo).',
           }}
         />
       )}

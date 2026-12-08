@@ -487,6 +487,13 @@ function assinaturaDasCamadas(camadas) {
   if (!camadas || camadas.length === 0) return "";
   return camadas.map((c) => `${c.espessuraMm}|${c.itemCode}|${c.funcao}`).join(";");
 }
+var ROTULO_DA_PROTECAO_SOLAR = {
+  SEM: "Sem prote\xE7\xE3o",
+  PELICULA: "Pel\xEDcula simples",
+  PELICULA_CORTINA: "Pel\xEDcula + cortina",
+  REFLETIVA_CORTINA: "Pel\xEDcula refletiva + cortina",
+  PERSONALIZADA: "Fator de sombreamento declarado"
+};
 var ROTULO_DO_MECANISMO = {
   FIXA: "Fixa",
   ABRIR: "De abrir",
@@ -518,8 +525,8 @@ function assinaturaDaEsquadria(o) {
   return `${o.kind}|${o.widthMm}|${o.heightMm}|${nome}|${item}${cfg}${emb}`;
 }
 function nomeDaEsquadria(o) {
-  const cm = (mm) => (mm / 10).toFixed(Math.round(mm) % 10 === 0 ? 0 : 1).replace(".", ",");
-  return o.esquadria?.nome || `${nomeDaAbertura(o)} ${cm(o.widthMm)}\xD7${cm(o.heightMm)}`;
+  const cm2 = (mm) => (mm / 10).toFixed(Math.round(mm) % 10 === 0 ? 0 : 1).replace(".", ",");
+  return o.esquadria?.nome || `${nomeDaAbertura(o)} ${cm2(o.widthMm)}\xD7${cm2(o.heightMm)}`;
 }
 function nomeDoTipoDeAbertura(kind, modelo) {
   if (kind === "door") return "Porta";
@@ -530,6 +537,36 @@ function nomeDoTipoDeAbertura(kind, modelo) {
 function nomeDaAbertura(o) {
   return nomeDoTipoDeAbertura(o.kind, o.kind === "sliding" ? modeloDeCorrer(o) : void 0);
 }
+var USOS_DO_AMBIENTE = [
+  "SALA",
+  "COZINHA",
+  "DORMITORIO",
+  "SUITE",
+  "BANHEIRO",
+  "LAVABO",
+  "AREA_DE_SERVICO",
+  "VARANDA",
+  "CIRCULACAO",
+  "GARAGEM",
+  "ESCRITORIO",
+  "DEPOSITO",
+  "OUTRO"
+];
+var TIPO_NBR5410_DO_USO = {
+  SALA: "SALA_DORMITORIO",
+  COZINHA: "COZINHA_SERVICO",
+  DORMITORIO: "SALA_DORMITORIO",
+  SUITE: "SALA_DORMITORIO",
+  BANHEIRO: "BANHEIRO",
+  LAVABO: "BANHEIRO",
+  AREA_DE_SERVICO: "COZINHA_SERVICO",
+  VARANDA: "VARANDA",
+  CIRCULACAO: "OUTRO",
+  GARAGEM: "OUTRO",
+  ESCRITORIO: "SALA_DORMITORIO",
+  DEPOSITO: "OUTRO",
+  OUTRO: "OUTRO"
+};
 function acabamentosDoAmbiente(model, space) {
   if (!space.labelUid) return void 0;
   return (model.labels ?? []).find((l) => l.uid === space.labelUid)?.acabamentos;
@@ -570,6 +607,8 @@ function contornoEmPlanta(s2) {
     y: roundToMm(c.y + dx * sen + dy * cos)
   }));
 }
+var ROTULO_DO_TIPO_DE_VAGA = { COMUM: "Comum", PCD: "PCD", IDOSO: "Idoso", MOTO: "Moto" };
+var ROTULO_DA_FAMILIA_DE_COMPONENTE = { MOBILIARIO: "Mobili\xE1rio", LOUCA: "Lou\xE7a", BANCADA: "Bancada", ARMARIO: "Arm\xE1rio", EQUIPAMENTO: "Equipamento", CLIMATIZACAO: "Climatiza\xE7\xE3o" };
 var CATALOGO_DE_COMPONENTES = {
   CAMA_CASAL: { rotulo: "Cama de casal", familia: "MOBILIARIO", larguraMm: 1400, profundidadeMm: 1900, alturaMm: 500, simbolo: "CAMA" },
   CAMA_SOLTEIRO: { rotulo: "Cama de solteiro", familia: "MOBILIARIO", larguraMm: 900, profundidadeMm: 1900, alturaMm: 500, simbolo: "CAMA" },
@@ -632,7 +671,10 @@ var CONJUNTOS_DE_COMPONENTES = {
   ]
 };
 var ehConjunto = (tipoId) => CONJUNTOS_DE_COMPONENTES[tipoId] !== void 0;
+var ROTULO_DO_MATERIAL_DE_GUARDA_CORPO = { METALICO: "Met\xE1lico (gradil)", VIDRO: "Vidro", ALVENARIA: "Alvenaria (mureta)", MADEIRA: "Madeira", INOX: "A\xE7o inox" };
 var ESPESSURA_NOMINAL_DO_GUARDA_CORPO_MM = 50;
+var ROTULO_DO_TIPO_DE_MURO = { ALVENARIA: "Muro de alvenaria", GRADE: "Grade", MURETA_COM_GRADE: "Mureta com grade" };
+var ROTULO_DO_TIPO_DE_PORTAO = { PEDESTRE: "Port\xE3o de pedestre", GARAGEM: "Port\xE3o de garagem" };
 function comprimentoDoMuro(m) {
   let s2 = 0;
   for (let i = 1; i < m.pontos.length; i++) s2 += Math.hypot(m.pontos[i].x - m.pontos[i - 1].x, m.pontos[i].y - m.pontos[i - 1].y);
@@ -5615,6 +5657,11 @@ var ROTULO_DO_PONTO_ELETRICO = {
   MEDIDOR: "Medidor de energia"
 };
 
+// utils/blueprintUnidades.ts
+function dentroDoAmbiente(s2, p) {
+  return pointInPolygon(s2.ring, p) && !s2.holes.some((h) => pointInPolygon(h, p));
+}
+
 // utils/blueprintZonaUrbanistica.ts
 function ordinalDoPavimento(levels, levelId) {
   if (!levelId) return 0;
@@ -5912,25 +5959,25 @@ function comprimentoDoCircuito(model, circuito) {
   const trechos = (model.trechos ?? []).filter((t) => (t.circuitoIds ?? []).includes(circuito.id));
   const pontos = (model.terminais ?? []).filter((t) => t.circuitoId === circuito.id);
   const arestas = /* @__PURE__ */ new Map();
-  const ligar = (de, para, metros2) => {
-    arestas.set(de, [...arestas.get(de) ?? [], { para, metros: metros2 }]);
+  const ligar = (de, para, metros3) => {
+    arestas.set(de, [...arestas.get(de) ?? [], { para, metros: metros3 }]);
   };
   for (const t of trechos) {
     const a = chaveDePonta(t.a.x, t.a.y, t.cotaAMm);
     const b = chaveDePonta(t.b.x, t.b.y, t.cotaBMm);
-    const metros2 = comprimentoDoTrecho(t) / 1e3;
-    ligar(a, b, metros2);
-    ligar(b, a, metros2);
+    const metros3 = comprimentoDoTrecho(t) / 1e3;
+    ligar(a, b, metros3);
+    ligar(b, a, metros3);
   }
   const partidas = [...arestas.keys()].filter((k) => k.startsWith(`${quadro.at.x},${quadro.at.y},`));
   if (partidas.length > 0) {
     let maior = 0;
     const visitar = (no, acumulado, visitados) => {
       maior = Math.max(maior, acumulado);
-      for (const { para, metros: metros2 } of arestas.get(no) ?? []) {
+      for (const { para, metros: metros3 } of arestas.get(no) ?? []) {
         if (visitados.has(para)) continue;
         visitados.add(para);
-        visitar(para, acumulado + metros2, visitados);
+        visitar(para, acumulado + metros3, visitados);
         visitados.delete(para);
       }
     };
@@ -5938,12 +5985,12 @@ function comprimentoDoCircuito(model, circuito) {
     return { metros: maior, origem: "ELETRODUTOS" };
   }
   if (pontos.length === 0) return null;
-  const metros = Math.max(
+  const metros2 = Math.max(
     ...pontos.map(
       (p) => (Math.hypot(p.at.x - quadro.at.x, p.at.y - quadro.at.y) + Math.abs(p.cotaMm - quadro.cotaMm)) / 1e3
     )
   );
-  return { metros, origem: "ESTIMADO" };
+  return { metros: metros2, origem: "ESTIMADO" };
 }
 var n1 = (v) => v.toFixed(1).replace(".", ",");
 var mm22 = (v) => String(v).replace(".", ",");
@@ -6109,13 +6156,13 @@ function limiteQuedaTotalEfetivoPct(hip) {
 }
 function comprimentoEntreQuadros(model, de, para) {
   const arestas = /* @__PURE__ */ new Map();
-  const ligar = (a, b, metros) => arestas.set(a, [...arestas.get(a) ?? [], { para: b, metros }]);
+  const ligar = (a, b, metros2) => arestas.set(a, [...arestas.get(a) ?? [], { para: b, metros: metros2 }]);
   for (const t of (model.trechos ?? []).filter((x) => x.disciplina === "ELETRICA")) {
     const a = chaveDePonta(t.a.x, t.a.y, t.cotaAMm);
     const b = chaveDePonta(t.b.x, t.b.y, t.cotaBMm);
-    const metros = comprimentoDoTrecho(t) / 1e3;
-    ligar(a, b, metros);
-    ligar(b, a, metros);
+    const metros2 = comprimentoDoTrecho(t) / 1e3;
+    ligar(a, b, metros2);
+    ligar(b, a, metros2);
   }
   const pontasEm = (q) => {
     const noXY = [...arestas.keys()].filter((k) => k.startsWith(`${q.at.x},${q.at.y},`));
@@ -6131,8 +6178,8 @@ function comprimentoEntreQuadros(model, de, para) {
     fila.sort((x, y) => (dist.get(x) ?? Infinity) - (dist.get(y) ?? Infinity));
     const no = fila.shift();
     const d = dist.get(no) ?? Infinity;
-    for (const { para: viz, metros } of arestas.get(no) ?? []) {
-      const nd = d + metros;
+    for (const { para: viz, metros: metros2 } of arestas.get(no) ?? []) {
+      const nd = d + metros2;
       if (nd < (dist.get(viz) ?? Infinity)) {
         dist.set(viz, nd);
         if (!fila.includes(viz)) fila.push(viz);
@@ -9013,7 +9060,7 @@ function n2(v) {
 function n3(v) {
   return Math.round(v * 1e3) / 1e3;
 }
-function abasDoQuantitativo(quant, ctx, armadura, parametros) {
+function abasDoQuantitativo(quant, ctx, armadura, parametros, componentes) {
   const abas = [];
   const t = quant.totais;
   abas.push({
@@ -9184,6 +9231,15 @@ function abasDoQuantitativo(quant, ctx, armadura, parametros) {
       ]
     });
   }
+  if (componentes && componentes.length > 0) {
+    abas.push({
+      nome: "Componentes",
+      linhas: [
+        ["Grupo", "Tipo", "Modelo / descri\xE7\xE3o", "Medidas", "Quantidade (un)", "Total", "Onde"],
+        ...componentes.map((l) => [l.grupo, l.tipo, l.modelo, l.medidas, l.quantidade, l.total, l.onde])
+      ]
+    });
+  }
   if (quant.estruturas.length > 0) {
     abas.push({
       nome: "Estrutura",
@@ -9310,6 +9366,283 @@ function abasDoQuantitativo(quant, ctx, armadura, parametros) {
   }
   return abas;
 }
+
+// utils/blueprintMedidaCm.ts
+function casasEmCm(mm) {
+  return Math.round(mm) % 10 === 0 ? 0 : 1;
+}
+function mmParaCm(mm) {
+  return Math.round(mm) / 10;
+}
+function textoEmCm(mm) {
+  return mmParaCm(mm).toFixed(casasEmCm(mm)).replace(".", ",");
+}
+
+// utils/blueprintPrograma.ts
+var FICHA_SEM_TIPO = {
+  SALA: { rotulo: "Sala", privacidade: "SOCIAL", areaMinM2: 12, areaIdealM2: 18, areaMaxM2: 35, larguraMinMm: 2700, peDireitoMinMm: 2500, exigeIluminacao: true, exigeVentilacao: true, exigeFachada: true, nomes: /\b(sala|estar|jantar|living|home)\b/i },
+  COZINHA: { rotulo: "Cozinha", privacidade: "SERVICO", areaMinM2: 6, areaIdealM2: 9, areaMaxM2: 16, larguraMinMm: 1800, peDireitoMinMm: 2500, exigeIluminacao: true, exigeVentilacao: true, exigeFachada: false, nomes: /\b(coz(inha)?|copa|gourmet)\b/i },
+  DORMITORIO: { rotulo: "Dormit\xF3rio", privacidade: "INTIMO", areaMinM2: 9, areaIdealM2: 11, areaMaxM2: 16, larguraMinMm: 2500, peDireitoMinMm: 2500, exigeIluminacao: true, exigeVentilacao: true, exigeFachada: true, nomes: /\b(dorm(it[oó]rio)?|quarto|q\d)\b/i },
+  SUITE: { rotulo: "Su\xEDte", privacidade: "INTIMO", areaMinM2: 12, areaIdealM2: 15, areaMaxM2: 24, larguraMinMm: 2800, peDireitoMinMm: 2500, exigeIluminacao: true, exigeVentilacao: true, exigeFachada: true, nomes: /\bsu[ií]te\b/i },
+  BANHEIRO: { rotulo: "Banheiro", privacidade: "INTIMO", areaMinM2: 3, areaIdealM2: 4, areaMaxM2: 8, larguraMinMm: 1200, peDireitoMinMm: 2300, exigeIluminacao: false, exigeVentilacao: true, exigeFachada: false, nomes: /\b(banh(o|eiro)?|wc|bwc|sanit[aá]rio)\b/i },
+  LAVABO: { rotulo: "Lavabo", privacidade: "SOCIAL", areaMinM2: 1.5, areaIdealM2: 2.2, areaMaxM2: 4, larguraMinMm: 900, peDireitoMinMm: 2300, exigeIluminacao: false, exigeVentilacao: true, exigeFachada: false, nomes: /\blavabo\b/i },
+  AREA_DE_SERVICO: { rotulo: "\xC1rea de servi\xE7o", privacidade: "SERVICO", areaMinM2: 3, areaIdealM2: 4.5, areaMaxM2: 8, larguraMinMm: 1200, peDireitoMinMm: 2300, exigeIluminacao: false, exigeVentilacao: true, exigeFachada: false, nomes: /\b(serv(i[cç]o)?|lavand(eria)?|a\.?\s*s\.?)\b/i },
+  VARANDA: { rotulo: "Varanda", privacidade: "SOCIAL", areaMinM2: 3, areaIdealM2: 6, areaMaxM2: 15, larguraMinMm: 1200, peDireitoMinMm: 2300, exigeIluminacao: false, exigeVentilacao: false, exigeFachada: true, nomes: /\b(varanda|sacada|terra[cç]o)\b/i },
+  CIRCULACAO: { rotulo: "Circula\xE7\xE3o", privacidade: "INTIMO", areaMinM2: 0, areaIdealM2: 2, areaMaxM2: null, larguraMinMm: 900, peDireitoMinMm: 2300, exigeIluminacao: false, exigeVentilacao: false, exigeFachada: false, nomes: /\b(circ(ula[cç][aã]o)?|corredor|hall)\b/i },
+  GARAGEM: { rotulo: "Garagem", privacidade: "SERVICO", areaMinM2: 12.5, areaIdealM2: 15, areaMaxM2: null, larguraMinMm: 2500, peDireitoMinMm: 2200, exigeIluminacao: false, exigeVentilacao: true, exigeFachada: false, nomes: /\b(garag(em)?|vaga|abrigo)\b/i },
+  ESCRITORIO: { rotulo: "Escrit\xF3rio", privacidade: "SOCIAL", areaMinM2: 6, areaIdealM2: 8, areaMaxM2: 14, larguraMinMm: 2200, peDireitoMinMm: 2500, exigeIluminacao: true, exigeVentilacao: true, exigeFachada: true, nomes: /\b(escrit[oó]rio|office|estudo)\b/i },
+  DEPOSITO: { rotulo: "Dep\xF3sito", privacidade: "SERVICO", areaMinM2: 1.5, areaIdealM2: 2.5, areaMaxM2: 6, larguraMinMm: 900, peDireitoMinMm: 2200, exigeIluminacao: false, exigeVentilacao: false, exigeFachada: false, nomes: /\b(dep[oó]sito|despensa|closet|rouparia)\b/i },
+  OUTRO: { rotulo: "Outro", privacidade: "SOCIAL", areaMinM2: 0, areaIdealM2: 6, areaMaxM2: null, larguraMinMm: 900, peDireitoMinMm: 2300, exigeIluminacao: false, exigeVentilacao: false, exigeFachada: false, nomes: /$^/ }
+};
+var FICHA_DO_USO = Object.fromEntries(
+  USOS_DO_AMBIENTE.map((u) => [u, { ...FICHA_SEM_TIPO[u], tipoNbr5410: TIPO_NBR5410_DO_USO[u] }])
+);
+var USO_DO_TIPO_DE_AMBIENTE = {
+  SALA_DORMITORIO: "SALA",
+  COZINHA_SERVICO: "COZINHA",
+  BANHEIRO: "BANHEIRO",
+  VARANDA: "VARANDA",
+  OUTRO: null
+};
+function usoDoAmbiente(nome, tipoDeAmbiente, declarado) {
+  return declarado ?? usoDoNome(nome) ?? (tipoDeAmbiente ? USO_DO_TIPO_DE_AMBIENTE[tipoDeAmbiente] : null);
+}
+function usoDoNome(nome) {
+  const n4 = (nome ?? "").trim();
+  if (!n4) return null;
+  const ordem = ["SUITE", "LAVABO", "AREA_DE_SERVICO", "COZINHA", "BANHEIRO", "DORMITORIO", "SALA", "VARANDA", "CIRCULACAO", "GARAGEM", "ESCRITORIO", "DEPOSITO"];
+  let melhor = null;
+  for (const uso of ordem) {
+    const m = FICHA_DO_USO[uso].nomes.exec(n4);
+    if (m && (!melhor || m.index < melhor.pos)) melhor = { uso, pos: m.index };
+  }
+  return melhor?.uso ?? null;
+}
+
+// utils/blueprintQuadroDeComponentes.ts
+var GRUPOS_DO_QUADRO_DE_COMPONENTES = [
+  "Portas",
+  "Portas de correr",
+  "Janelas",
+  "V\xE3os livres",
+  "Varandas",
+  "Guarda-corpos",
+  "Corrim\xE3os",
+  "Escadas e rampas",
+  "M\xF3veis, lou\xE7as e equipamentos",
+  "Vagas",
+  "Muros",
+  "Port\xF5es"
+];
+var ROTULO_DA_EMERGENCIA = { SAIDA: "sa\xEDda de emerg\xEAncia", CORTA_FOGO: "corta-fogo", ANTIPANICO: "antip\xE2nico" };
+var MAX_AMBIENTES_NO_ONDE = 4;
+var decimal = (v) => v.toLocaleString("pt-BR", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+var m2 = (v) => `${decimal(v)} m\xB2`;
+var metros = (v) => `${decimal(v)} m`;
+var cm = (mm) => textoEmCm(Math.round(mm));
+var juntar = (partes) => partes.filter(Boolean).join(" \xB7 ");
+function textoDoOnde(model, onde) {
+  return model.levels.filter((l) => onde.has(l.id)).map((l) => {
+    const nomes = [...onde.get(l.id)].sort((a, b) => a.localeCompare(b, "pt-BR", { numeric: true }));
+    if (nomes.length === 0) return l.name;
+    const mostrados = nomes.slice(0, MAX_AMBIENTES_NO_ONDE).join(", ");
+    return `${l.name}: ${mostrados}${nomes.length > MAX_AMBIENTES_NO_ONDE ? ` +${nomes.length - MAX_AMBIENTES_NO_ONDE}` : ""}`;
+  }).join(" \xB7 ");
+}
+function quadroDeComponentes(model, quant, rotuloDoUso = (_spaceId, uso) => FICHA_DO_USO[uso].rotulo) {
+  const nivelDaParede = new Map(model.walls.map((w) => [w.id, w.levelId]));
+  const etiqueta = new Map(model.labels.map((l) => [l.uid, l]));
+  const nomeDoAmbiente = (s2) => {
+    const uso = s2.labelUid ? etiqueta.get(s2.labelUid)?.uso : null;
+    return uso ? rotuloDoUso(s2.id, uso) : s2.name?.trim() || null;
+  };
+  const nomesEm = (s2) => {
+    const n4 = s2 ? nomeDoAmbiente(s2) : null;
+    return n4 ? [n4] : [];
+  };
+  const espacosDoNivel = /* @__PURE__ */ new Map();
+  for (const s2 of model.spaces) espacosDoNivel.set(s2.levelId, [...espacosDoNivel.get(s2.levelId) ?? [], s2]);
+  const ambienteEm = (levelId, p) => (espacosDoNivel.get(levelId) ?? []).find((s2) => dentroDoAmbiente(s2, p)) ?? null;
+  const ambientesDaAbertura = /* @__PURE__ */ new Map();
+  for (const s2 of model.spaces) {
+    const nome = nomeDoAmbiente(s2);
+    if (!nome) continue;
+    for (const o of aberturasDoAmbiente(s2, model.walls, model.openings)) ambientesDaAbertura.set(o.id, [...ambientesDaAbertura.get(o.id) ?? [], nome]);
+  }
+  const linhas = /* @__PURE__ */ new Map();
+  const somar = (chave, linha, peca, formatarTotal) => {
+    let a = linhas.get(chave);
+    if (!a) linhas.set(chave, a = { linha: linha(), ids: [], soma: 0, formatarTotal, onde: /* @__PURE__ */ new Map() });
+    a.ids.push(peca.id);
+    a.soma += peca.soma ?? 0;
+    if (peca.levelId) {
+      const nomes = a.onde.get(peca.levelId) ?? /* @__PURE__ */ new Set();
+      for (const n4 of peca.ambientes) nomes.add(n4);
+      a.onde.set(peca.levelId, nomes);
+    }
+  };
+  const abertura = new Map(model.openings.map((o) => [o.id, o]));
+  const GRUPO_DA_ESQUADRIA = { door: "Portas", sliding: "Portas de correr", window: "Janelas" };
+  for (const e of quant.totais.porEsquadria) {
+    const pecas = e.openingIds.map((id) => abertura.get(id)).filter((o) => !!o);
+    const peitoris = [...new Set(pecas.map((o) => o.sillMm))].sort((a, b) => a - b);
+    const peitoril = e.tipo === "window" && peitoris.length ? `peitoril ${peitoris.length === 1 ? cm(peitoris[0]) : `${cm(peitoris[0])}\u2013${cm(peitoris[peitoris.length - 1])}`} cm` : null;
+    const protecoes = [...new Set(pecas.filter((o) => o.vidro).map((o) => ROTULO_DA_PROTECAO_SOLAR[o.vidro.protecao]))];
+    const emergencia = [...new Set(pecas.flatMap((o) => o.emergencia ?? []))].map((x) => ROTULO_DA_EMERGENCIA[x]);
+    for (const o of pecas) {
+      somar(
+        `esquadria:${e.assinatura}`,
+        () => ({
+          chave: `esquadria:${e.assinatura}`,
+          grupo: GRUPO_DA_ESQUADRIA[e.tipo],
+          tipo: e.nome,
+          modelo: juntar([
+            e.configuracao,
+            e.tipo === "sliding" && pecas.every((p) => p.embutida) && "embutida",
+            e.itemCode,
+            e.descricao,
+            protecoes.length > 0 && `vidro: ${protecoes.join(", ").toLowerCase()}`,
+            emergencia.join(", ")
+          ]),
+          medidas: juntar([`${cm(e.larguraM * 1e3)} \xD7 ${cm(e.alturaM * 1e3)} cm`, peitoril])
+        }),
+        { id: o.id, levelId: nivelDaParede.get(o.wallId), ambientes: ambientesDaAbertura.get(o.id) ?? [], soma: o.widthMm * o.heightMm / 1e6 },
+        m2
+      );
+    }
+  }
+  for (const q of quant.aberturas) {
+    if (q.tipo !== "passage") continue;
+    const o = abertura.get(q.openingId);
+    const chave = `vao:${q.larguraM}:${q.alturaM}`;
+    somar(
+      chave,
+      () => ({ chave, grupo: "V\xE3os livres", tipo: "V\xE3o livre", modelo: "", medidas: `${cm(q.larguraM * 1e3)} \xD7 ${cm(q.alturaM * 1e3)} cm` }),
+      { id: q.openingId, levelId: o ? nivelDaParede.get(o.wallId) : void 0, ambientes: ambientesDaAbertura.get(q.openingId) ?? [], soma: q.areaM2 },
+      m2
+    );
+  }
+  const ambienteMedido = new Map(quant.ambientes.map((a) => [a.spaceId, a]));
+  for (const s2 of model.spaces) {
+    const et = s2.labelUid ? etiqueta.get(s2.labelUid) : void 0;
+    if (usoDoAmbiente(s2.name ?? et?.name, et?.tipoDeAmbiente, et?.uso) !== "VARANDA") continue;
+    const medido = ambienteMedido.get(s2.id);
+    const fechamento = guardaCorposNoContorno(model.guardaCorpos ?? [], s2);
+    const modelo = fechamento.length ? juntar([
+      ...new Set(fechamento.map((g) => `${g.tipo === "CORRIMAO" ? "Corrim\xE3o" : "Guarda-corpo"} \xB7 ${ROTULO_DO_MATERIAL_DE_GUARDA_CORPO[g.material]} \xB7 h ${cm(g.alturaMm)} cm`)),
+      metros(fechamento.reduce((t, g) => t + comprimentoDoGuardaCorpo(g), 0) / 1e3)
+    ]) : "";
+    const area = medido?.areaPisoM2 ?? s2.areaMm2 / 1e6;
+    const perimetro = medido?.perimetroEixoM ?? s2.perimeterMm / 1e3;
+    const nome = nomeDoAmbiente(s2) ?? "Varanda";
+    const chave = `varanda:${nome}:${decimal(area)}:${decimal(perimetro)}:${modelo}`;
+    const unidade = s2.labelUid ? unidadeDaEtiqueta(model, s2.labelUid)?.numero : void 0;
+    somar(
+      chave,
+      () => ({ chave, grupo: "Varandas", tipo: nome, modelo, medidas: `piso ${m2(area)} \xB7 per\xEDmetro ${metros(perimetro)}` }),
+      { id: s2.id, levelId: s2.levelId, ambientes: unidade ? [unidade] : [], soma: area },
+      m2
+    );
+  }
+  for (const g of model.guardaCorpos ?? []) {
+    const espessura = g.espessuraMm ?? ESPESSURA_NOMINAL_DO_GUARDA_CORPO_MM;
+    const chave = `guarda:${g.tipo}:${g.material}:${g.alturaMm}:${espessura}:${g.itemCode}:${g.descricao}`;
+    const fechados = (espacosDoNivel.get(g.levelId) ?? []).filter((s2) => guardaCorposNoContorno([g], s2).length > 0);
+    somar(
+      chave,
+      () => ({
+        chave,
+        grupo: g.tipo === "CORRIMAO" ? "Corrim\xE3os" : "Guarda-corpos",
+        tipo: ROTULO_DO_MATERIAL_DE_GUARDA_CORPO[g.material],
+        modelo: juntar([g.itemCode, g.descricao]),
+        medidas: `h ${cm(g.alturaMm)} cm \xB7 esp. ${cm(espessura)} cm`
+      }),
+      { id: g.id, levelId: g.levelId, ambientes: fechados.flatMap(nomesEm), soma: comprimentoDoGuardaCorpo(g) / 1e3 },
+      metros
+    );
+  }
+  const escada = new Map((model.stairs ?? []).map((e) => [e.id, e]));
+  for (const e of quant.escadas) {
+    const rampa = e.tipo === "RAMPA";
+    const medidas = rampa ? `largura ${cm(e.larguraM * 1e3)} cm \xB7 inclina\xE7\xE3o ${e.inclinacaoPct.toLocaleString("pt-BR", { maximumFractionDigits: 2 })}%` : `largura ${cm(e.larguraM * 1e3)} cm \xB7 ${e.degraus} degraus \xB7 espelho ${cm(e.espelhoM * 1e3)} cm \xB7 piso ${cm(e.pisoM * 1e3)} cm`;
+    const chave = `escada:${e.tipo}:${medidas}`;
+    somar(
+      chave,
+      () => ({ chave, grupo: "Escadas e rampas", tipo: rampa ? "Rampa" : "Escada", modelo: "", medidas }),
+      { id: e.escadaId, levelId: escada.get(e.escadaId)?.levelId, ambientes: [], soma: e.comprimentoInclinadoM },
+      metros
+    );
+  }
+  for (const c of model.componentes ?? []) {
+    if (ehConjunto(c.tipoId) || faseDe(c) !== "NOVO") continue;
+    const rotulo = c.rotulo?.trim() || "";
+    const chave = `componente:${c.tipoId}:${c.larguraMm}:${c.profundidadeMm}:${c.alturaMm}:${rotulo}`;
+    somar(
+      chave,
+      () => ({
+        chave,
+        grupo: "M\xF3veis, lou\xE7as e equipamentos",
+        tipo: CATALOGO_DE_COMPONENTES[c.tipoId]?.rotulo ?? c.tipoId,
+        modelo: juntar([ROTULO_DA_FAMILIA_DE_COMPONENTE[c.familia], rotulo]),
+        medidas: `${cm(c.larguraMm)} \xD7 ${cm(c.profundidadeMm)} \xD7 ${cm(c.alturaMm)} cm`
+      }),
+      { id: c.id, levelId: c.levelId, ambientes: nomesEm(ambienteEm(c.levelId, c.at)) },
+      null
+    );
+  }
+  for (const v of model.vagas ?? []) {
+    const chave = `vaga:${v.tipo}:${v.larguraMm}:${v.comprimentoMm}`;
+    somar(
+      chave,
+      () => ({ chave, grupo: "Vagas", tipo: ROTULO_DO_TIPO_DE_VAGA[v.tipo], modelo: "", medidas: `${cm(v.larguraMm)} \xD7 ${cm(v.comprimentoMm)} cm` }),
+      { id: v.id, levelId: v.levelId, ambientes: nomesEm(ambienteEm(v.levelId, v.at)), soma: v.larguraMm * v.comprimentoMm / 1e6 },
+      m2
+    );
+  }
+  for (const mu of model.muros ?? []) {
+    const mureta = mu.tipo === "MURETA_COM_GRADE" && mu.alturaDaMuretaMm ? `mureta ${cm(mu.alturaDaMuretaMm)} cm` : null;
+    const chave = `muro:${mu.tipo}:${mu.alturaMm}:${mu.espessuraMm}:${mu.alturaDaMuretaMm ?? ""}`;
+    somar(
+      chave,
+      () => ({ chave, grupo: "Muros", tipo: ROTULO_DO_TIPO_DE_MURO[mu.tipo], modelo: "", medidas: juntar([`h ${cm(mu.alturaMm)} cm`, `esp. ${cm(mu.espessuraMm)} cm`, mureta]) }),
+      { id: mu.id, levelId: mu.levelId, ambientes: [], soma: comprimentoDoMuro(mu) / 1e3 },
+      metros
+    );
+    for (const p of mu.portoes) {
+      const chaveP = `portao:${p.tipo}:${p.larguraMm}:${mu.alturaMm}`;
+      somar(
+        chaveP,
+        () => ({ chave: chaveP, grupo: "Port\xF5es", tipo: ROTULO_DO_TIPO_DE_PORTAO[p.tipo], modelo: "", medidas: `${cm(p.larguraMm)} \xD7 ${cm(mu.alturaMm)} cm` }),
+        { id: mu.id, levelId: mu.levelId, ambientes: [], soma: p.larguraMm * mu.alturaMm / 1e6 },
+        m2
+      );
+    }
+  }
+  const ordem = (g) => GRUPOS_DO_QUADRO_DE_COMPONENTES.indexOf(g);
+  return [...linhas.values()].map(({ linha, ids, soma, formatarTotal, onde }) => ({
+    ...linha,
+    quantidade: ids.length,
+    total: formatarTotal ? formatarTotal(soma) : "\u2014",
+    onde: textoDoOnde(model, onde),
+    ids
+  })).sort((a, b) => ordem(a.grupo) - ordem(b.grupo) || a.tipo.localeCompare(b.tipo, "pt-BR", { numeric: true }) || a.medidas.localeCompare(b.medidas, "pt-BR", { numeric: true }));
+}
+function guardaCorposNoContorno(guardaCorpos, s2) {
+  return guardaCorpos.filter((g) => {
+    if (g.levelId !== s2.levelId) return false;
+    const folga = (g.espessuraMm ?? ESPESSURA_NOMINAL_DO_GUARDA_CORPO_MM) / 2 + 50;
+    for (let i = 1; i < g.pontos.length; i++) {
+      const meio = { x: (g.pontos[i - 1].x + g.pontos[i].x) / 2, y: (g.pontos[i - 1].y + g.pontos[i].y) / 2 };
+      for (let k = 0; k < s2.ring.length; k++) if (distAoSegmento(meio, s2.ring[k], s2.ring[(k + 1) % s2.ring.length]) <= folga) return true;
+    }
+    return false;
+  });
+}
+function distAoSegmento(p, a, b) {
+  const L2 = (b.x - a.x) ** 2 + (b.y - a.y) ** 2;
+  const t = L2 === 0 ? 0 : Math.max(0, Math.min(1, ((p.x - a.x) * (b.x - a.x) + (p.y - a.y) * (b.y - a.y)) / L2));
+  return Math.hypot(p.x - (a.x + (b.x - a.x) * t), p.y - (a.y + (b.y - a.y) * t));
+}
 export {
   KERNEL_VERSION,
   POLITICA_PADRAO,
@@ -9319,6 +9652,7 @@ export {
   gerarIfc,
   modelFromCanonicalPayload,
   parseCanonicalPayload,
+  quadroDeComponentes,
   snapshotHash,
   unidadeDaEtiqueta
 };

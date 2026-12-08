@@ -29,7 +29,7 @@ import { serve } from 'https://deno.land/std@0.168.0/http/server.ts';
 // @ts-ignore
 import { createClient } from 'https://esm.sh/@supabase/supabase-js@2';
 // @ts-ignore
-import { KERNEL_VERSION, POLITICA_PADRAO, abasDoQuantitativo, computeQuantities, gerarIfc, modelFromCanonicalPayload, parseCanonicalPayload, unidadeDaEtiqueta } from './kernel.bundle.mjs';
+import { KERNEL_VERSION, POLITICA_PADRAO, abasDoQuantitativo, computeQuantities, gerarIfc, modelFromCanonicalPayload, parseCanonicalPayload, quadroDeComponentes, unidadeDaEtiqueta } from './kernel.bundle.mjs';
 import { docsEmTexto, openapi, VERSAO_DA_API } from './openapi.ts';
 import { csvDasAbas } from './csv.ts';
 
@@ -142,7 +142,7 @@ serve(async (req: Request) => {
   if (derivado === 'quantitativos') return json({ ...cabecalho, quantitativos: quant });
 
   if (derivado === 'planilha.csv') {
-    const abas = abasDoQuantitativo(quant, { titulo: v.estudo, revisao: v.revisao, hash: v.hash, kernelVersion: KERNEL_VERSION });
+    const abas = abasDoQuantitativo(quant, { titulo: v.estudo, revisao: v.revisao, hash: v.hash, kernelVersion: KERNEL_VERSION }, null, null, quadroDeComponentes(model, quant));
     return texto(csvDasAbas(abas), 'text/csv; charset=utf-8', { 'Content-Disposition': `attachment; filename="${nomeBase}-quantitativos.csv"` });
   }
 

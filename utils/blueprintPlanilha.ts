@@ -25,6 +25,7 @@
  * uma planilha de quantitativo é lida como se fosse a lista de compras.
  */
 
+import type { LinhaDoQuadroDeComponentes } from './blueprintQuadroDeComponentes';
 import type { BlueprintModel, Quantitativos } from './blueprintKernel';
 import { medidaDaBitola, rotuloCurto } from './blueprintKernel';
 import { nomeDoTipoDeAbertura, nomeDoTipoEstrutural } from './blueprintKernel';
@@ -98,6 +99,8 @@ export function abasDoQuantitativo(
   armadura?: ArmaduraQuantificada | null,
   /** Os parâmetros personalizados das peças (`linhasDeParametros(model)`). Ausente/vazio = sem aba. */
   parametros?: LinhaDeParametro[] | null,
+  /** O quadro de componentes por tipo (`quadroDeComponentes(model, quant)`). Ausente/vazio = sem aba. */
+  componentes?: LinhaDoQuadroDeComponentes[] | null,
 ): Aba[] {
   const abas: Aba[] = [];
   const t = quant.totais;
@@ -295,6 +298,20 @@ export function abasDoQuantitativo(
           e.descricao,
           e.configuracao,
         ]),
+      ],
+    });
+  }
+
+  // ── Componentes (08/12/2026) ────────────────────────────────────────────
+  //
+  // O quadro POR TIPO da tela Quantitativos › Componentes — esquadrias com peitoril e vidro, varandas,
+  // guarda-corpos, escadas, móveis e louças, vagas, muros e portões —, com as mesmas colunas da tela.
+  if (componentes && componentes.length > 0) {
+    abas.push({
+      nome: 'Componentes',
+      linhas: [
+        ['Grupo', 'Tipo', 'Modelo / descrição', 'Medidas', 'Quantidade (un)', 'Total', 'Onde'],
+        ...componentes.map((l) => [l.grupo, l.tipo, l.modelo, l.medidas, l.quantidade, l.total, l.onde]),
       ],
     });
   }

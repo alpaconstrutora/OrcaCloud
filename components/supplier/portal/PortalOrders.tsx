@@ -64,7 +64,7 @@ const PortalOrders: React.FC<Props> = ({ orders, invoices, loading, onOpenOrder 
                     title="Meus pedidos"
                     subtitle={`${rows.length} pedido${rows.length === 1 ? '' : 's'} · ${fmtBRL(totalAberto)} em aberto`}
                     right={
-                        <div className="hidden md:flex items-center gap-2">
+                        <div className="hidden md:flex flex-wrap items-center justify-end gap-2">
                             <div className="relative">
                                 <Search className="absolute left-2.5 top-1/2 -translate-y-1/2 w-3.5 h-3.5 text-[#A0A4AD]" />
                                 <input

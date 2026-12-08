@@ -58,7 +58,7 @@ const PortalQuotations: React.FC<Props> = ({ quotations, loading, onRespond }) =
                     title="Solicitações de cotação"
                     subtitle={`${rows.length} solicitaç${rows.length === 1 ? 'ão' : 'ões'} · ${abertas} aguardando resposta`}
                     right={
-                        <div className="hidden md:flex items-center gap-2">
+                        <div className="hidden md:flex flex-wrap items-center justify-end gap-2">
                             <div className="relative">
                                 <Search className="absolute left-2.5 top-1/2 -translate-y-1/2 w-3.5 h-3.5 text-[#A0A4AD]" />
                                 <input
@@ -176,7 +176,7 @@ const PortalQuotations: React.FC<Props> = ({ quotations, loading, onRespond }) =
                                                             type="button"
                                                             data-tour="cotacoes-responder"
                                                             onClick={e => { e.stopPropagation(); onRespond(r.id); }}
-                                                            className="inline-flex items-center gap-1.5 text-[13px] font-semibold text-[#C24428] hover:text-[#E1553C] transition-colors"
+                                                            className="inline-flex items-center gap-1.5 text-[13px] font-semibold text-[#C24428] hover:text-[#E1553C] transition-colors pointer-coarse:py-2 pointer-coarse:-my-2"
                                                         >
                                                             <Send className="w-3.5 h-3.5" />
                                                             Responder

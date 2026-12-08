@@ -182,9 +182,12 @@ export interface KpiItem {
     onClick?: () => void;
 }
 
+// Colunas pela largura do CARTÃO (@container), não da tela: ao lado do menu do portal sobram ~460px a
+// 768 e ~720px a 1024, e 3/5 colunas deixavam ~100px por valor — "R$ 14.175" virava "R…" (Financeiro do
+// fornecedor, 08/12/2026). O delta desce para a linha de baixo em vez de espremer o valor.
 export const KpiStrip: React.FC<{ items: KpiItem[] } & Omit<React.HTMLAttributes<HTMLDivElement>, 'children'>> = ({ items, ...rest }) => (
-    <PortalCard {...rest} className="overflow-hidden">
-        <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-5 divide-x divide-y lg:divide-y-0 divide-[#ECECEF]">
+    <PortalCard {...rest} className="overflow-hidden @container">
+        <div className="grid grid-cols-2 @2xl:grid-cols-3 @5xl:grid-cols-5 divide-x divide-y @5xl:divide-y-0 divide-[#ECECEF]">
             {items.map(item => (
                 <div
                     key={item.label}
@@ -194,9 +197,10 @@ export const KpiStrip: React.FC<{ items: KpiItem[] } & Omit<React.HTMLAttributes
                     onKeyDown={item.onClick ? e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); item.onClick!(); } } : undefined}
                     className={`px-5 py-4 min-w-0 ${item.onClick ? 'cursor-pointer hover:bg-[#FAFAFB] transition-colors' : ''}`}
                 >
-                    <p className="text-[13px] text-[#5F6573] truncate">{item.label}</p>
-                    <div className="flex items-baseline gap-2 mt-1">
-                        <span className="text-xl md:text-2xl font-bold text-[#1F2430] tracking-tight truncate">{item.value}</span>
+                    {/* Rótulo quebra em vez de cortar: "Custo de aquisição em 31/12/20…" escondia o ano (Fiscal do investidor, 08/12). */}
+                    <p className="text-[13px] text-[#5F6573]">{item.label}</p>
+                    <div className="flex flex-wrap items-baseline gap-x-2 mt-1">
+                        <span className="text-xl md:text-2xl font-bold text-[#1F2430] tracking-tight truncate max-w-full">{item.value}</span>
                         {item.delta && (
                             <span
                                 className={`text-[13px] font-medium shrink-0 ${
@@ -401,6 +405,6 @@ export const CardHeader: React.FC<{ title: string; subtitle?: string; right?: Re
             <h3 className="text-[15px] font-semibold text-[#1F2430] tracking-tight">{title}</h3>
             {subtitle && <p className="text-[12px] text-[#5F6573] mt-0.5">{subtitle}</p>}
         </div>
-        {right && <div className="flex items-center gap-2 shrink-0 ml-auto">{right}</div>}
+        {right && <div className="flex items-center gap-2 shrink-0 ml-auto max-w-full">{right}</div>}
     </div>
 );

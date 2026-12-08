@@ -152,7 +152,7 @@ const PortalFinanceiro: React.FC<Props> = ({ orders, portalToken, onOpenOrder })
                                                 <button
                                                     type="button"
                                                     onClick={() => onOpenOrder(pedido.orderId)}
-                                                    className="font-medium text-[#C24428] hover:text-[#E1553C] transition-colors"
+                                                    className="font-medium text-[#C24428] hover:text-[#E1553C] transition-colors pointer-coarse:py-2 pointer-coarse:-my-2"
                                                 >
                                                     {pedido.number || pedido.orderId.slice(0, 8)}
                                                 </button>

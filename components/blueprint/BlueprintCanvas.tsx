@@ -5044,9 +5044,10 @@ export default function BlueprintCanvas({
         const pronto = rotulosDeAmbiente.find((r) => r.spaceId === s.id);
         if (!pronto || pronto.linhas.length === 0) continue;
 
-        const etiqueta = model.labels.find(
-          (l) => l.levelId === s.levelId && pointInPolygon(s.ring, l.at),
-        );
+        // ⚠️ A etiqueta que o KERNEL ligou ao ambiente (`labelUid`), e não "a primeira com o ponto no anel": esta
+        // não desconta buraco, e a do Shaft fechado DENTRO da Circulação (no anel externo dela) vinha primeiro — o
+        // nome da Circulação saía em cima do Shaft (print de 08/12/2026).
+        const etiqueta = s.labelUid ? model.labels.find((l) => l.uid === s.labelUid) : undefined;
         const ancora = paraTela(etiqueta ? etiqueta.at : interiorPoint(s.ring, s.holes));
 
         // SÓ SAI SE COUBER. Mesma régua da cadeia de cotas: rótulo que
@@ -10564,6 +10565,19 @@ export default function BlueprintCanvas({
   }
 
   /**
+   * O último `capturar` prendeu num PONTO (ponta, canto, interseção, centro, meio)? Então o ENCAIXE VENCE A TRAVA
+   * ao arrastar uma ponta — a regra de todo CAD, a mesma do terreno e da divisa. Print de 08/12/2026: duas paredes
+   * alinhadas pela face, de espessuras diferentes, têm os eixos deslocados; a trava, aplicada depois do ímã, tirava a
+   * ponta de cima da outra (mantinha o x do próprio eixo), as pontas não se uniam e cada parede avançava meia
+   * espessura sobre a outra, como num T. Encaixe de LINHA (sobre, perpendicular, extensão) continua travado: passar
+   * perto de uma linha não pode entortar a parede.
+   */
+  function encaixouNumPonto(): boolean {
+    const tipo = ultimoEncaixe.current?.tipo;
+    return tipo === 'EXTREMIDADE' || tipo === 'CANTO' || tipo === 'INTERSECAO' || tipo === 'CENTRO' || tipo === 'MEIO';
+  }
+
+  /**
    * Onde a abertura arrastada pode parar, em mm a partir de `a`.
    *
    * Grampeia entre as VIZINHAS da mesma parede, e não só nas pontas dela. O
@@ -10802,7 +10816,7 @@ export default function BlueprintCanvas({
       // `false` explícito no `preferirCanto` porque o 3º argumento é o passo: é
       // um arraste de MOVER, então encaixa na precisão do mover, não na da grade.
       let alvo = capturar(paraMundo(px, py), false, passoDeMover);
-      if (ancora && ortoAtivo(e)) alvo = travarOrtogonal(ancora, alvo);
+      if (ancora && ortoAtivo(e) && !encaixouNumPonto()) alvo = travarOrtogonal(ancora, alvo);
       setDestinoPonta(alvo);
       return;
     }
@@ -10811,7 +10825,7 @@ export default function BlueprintCanvas({
       const b = limitesDoNivel.find((x) => x.id === movendoLimite.boundaryId);
       const ancora = b ? (movendoLimite.end === 'a' ? b.b : b.a) : null;
       let alvo = capturar(paraMundo(px, py), false, passoDeMover);
-      if (ancora && ortoAtivo(e)) alvo = travarOrtogonal(ancora, alvo);
+      if (ancora && ortoAtivo(e) && !encaixouNumPonto()) alvo = travarOrtogonal(ancora, alvo);
       setDestinoPonta(alvo);
       return;
     }

@@ -11,7 +11,7 @@
  *
  * O uso de cada cômodo é o da etiqueta (declarado, senão pelo nome, senão pelo tipo — `usoDoAmbiente`).
  */
-import { areaConstruidaMm2, pointInPolygon, type BlueprintModel, type Space, type UsoDoAmbiente } from './blueprintKernel';
+import { areaConstruidaMm2, type BlueprintModel, type Space, type UsoDoAmbiente } from './blueprintKernel';
 import { usoDoAmbiente, type PadraoDaCasa } from './blueprintPrograma';
 
 export interface CasaNaUnidade {
@@ -31,7 +31,8 @@ const m2 = (v: number): number => Math.round(v * 100) / 100;
 
 /** O uso do cômodo pela etiqueta dentro dele (a mesma regra da carga térmica e do kit). */
 function usoDoComodo(model: BlueprintModel, s: Space): UsoDoAmbiente | null {
-  const etiqueta = model.labels.find((l) => l.levelId === s.levelId && pointInPolygon(s.ring, l.at));
+  // A etiqueta que o kernel ligou ao cômodo — "ponto no anel" não desconta buraco (um shaft dentro dele).
+  const etiqueta = s.labelUid ? model.labels.find((l) => l.uid === s.labelUid) : undefined;
   return usoDoAmbiente(s.name ?? etiqueta?.name, etiqueta?.tipoDeAmbiente, etiqueta?.uso);
 }
 

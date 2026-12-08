@@ -33,7 +33,7 @@ import { HIPOTESES_DA_TERRAPLENAGEM_DA_CASA_PADRAO, platoDaCasa } from '../bluep
 import type { ResumoDaTerraplenagem } from '../blueprintPlatoDaCasa';
 import { HIPOTESES_DO_MURO_DA_CASA_PADRAO, planejarMuroDaCasa } from '../blueprintMuroDaCasa';
 import type { PlanoDoMuroDaCasa } from '../blueprintMuroDaCasa';
-import { TIPO_NBR5410_DO_USO, applyBatch, conflitosDoModelo, distanciaEntreEixos3D, envelopeDoTrecho, medirEscada, point, pointInPolygon, uidDeterministico } from '../blueprintKernel';
+import { TIPO_NBR5410_DO_USO, applyBatch, conflitosDoModelo, distanciaEntreEixos3D, envelopeDoTrecho, medirEscada, point, uidDeterministico } from '../blueprintKernel';
 import type { BlueprintModel, Command, ObjectId, CamadaParede, Point, SpaceLabel } from '../blueprintKernel';
 import { comandosDeAplicacao, gerar, HIPOTESES_DO_GERADOR_PADRAO } from '../blueprintGerador';
 import type { AmbienteGerado, EntradaDoGerador, HipotesesDoGerador, Retangulo, ResultadoDoGerador } from '../blueprintGerador';
@@ -601,7 +601,7 @@ export function planejarComPavimentos(original: BlueprintModel, entrada: Entrada
   const forroLigado = hip.forro.lancar;
   const rebaixoDoForro = rebaixoDoForroMm(hip.forro);
   const etiquetaDoComodo = (model: BlueprintModel, sp: BlueprintModel['spaces'][number]): SpaceLabel | null =>
-    model.labels.find((l) => l.levelId === sp.levelId && pointInPolygon(sp.ring, l.at)) ?? null;
+    (sp.labelUid ? model.labels.find((l) => l.uid === sp.labelUid) : undefined) ?? null;
   const forroDoComodo = (model: BlueprintModel, sp: BlueprintModel['spaces'][number]) => {
     const etiqueta = etiquetaDoComodo(model, sp);
     const uso = etiqueta?.uso ?? usoDoNome(sp.name);

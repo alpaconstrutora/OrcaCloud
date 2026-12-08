@@ -512,7 +512,7 @@ export function lugarDaCondensadora(
   const aqui = centroDe(space.ring);
   const tecnicos = model.spaces
     .filter((s) => s.levelId === space.levelId && s.id !== space.id)
-    .map((s) => ({ s, nome: model.labels.find((l) => l.levelId === s.levelId && pointInPolygon(s.ring, l.at))?.name ?? '' }))
+    .map((s) => ({ s, nome: (s.labelUid ? model.labels.find((l) => l.uid === s.labelUid)?.name : undefined) ?? '' }))
     .filter((x) => AMBIENTE_TECNICO.test(x.nome));
   // PA5b do prédio: o MAIS PERTO do cômodo (desempate pelo id, determinístico); sem `separadas`, o primeiro, como antes.
   if (separadas) tecnicos.sort((a, b) => Math.hypot(centroDe(a.s.ring).x - aqui.x, centroDe(a.s.ring).y - aqui.y) - Math.hypot(centroDe(b.s.ring).x - aqui.x, centroDe(b.s.ring).y - aqui.y) || (a.s.id < b.s.id ? -1 : 1));

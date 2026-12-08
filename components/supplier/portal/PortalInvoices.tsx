@@ -217,7 +217,7 @@ const PortalInvoices: React.FC<Props> = ({ supplier, orders, portalToken, onChan
                 {loading ? (
                     <div className="border-t border-[#ECECEF]"><PortalLoading label="Carregando documentos..." /></div>
                 ) : (
-                    <div className="overflow-x-auto border-t border-[#ECECEF]">
+                    <div className="@container overflow-x-auto border-t border-[#ECECEF]">
                         <table className="w-full min-w-[760px]">
                             <thead>
                                 <tr className="border-b border-[#ECECEF]">

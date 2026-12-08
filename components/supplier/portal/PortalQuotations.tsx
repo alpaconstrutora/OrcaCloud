@@ -123,7 +123,7 @@ const PortalQuotations: React.FC<Props> = ({ quotations, loading, onRespond }) =
                     <div className="border-t border-[#ECECEF]"><PortalLoading label="Carregando cotações..." /></div>
                 ) : (
                     <>
-                        <div className="hidden md:block overflow-x-auto border-t border-[#ECECEF]">
+                        <div className="hidden md:block @container overflow-x-auto border-t border-[#ECECEF]">
                             <table className="w-full min-w-[820px]">
                                 <thead>
                                     <tr className="border-b border-[#ECECEF]">

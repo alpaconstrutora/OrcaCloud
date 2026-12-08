@@ -246,7 +246,7 @@ const PortalOverview: React.FC<Props> = ({
                                         key={s.id}
                                         type="button"
                                         onClick={() => toggleSeries(s.id)}
-                                        className="flex items-center gap-1.5 text-[12px] transition-opacity"
+                                        className="flex items-center gap-1.5 text-[12px] transition-opacity pointer-coarse:py-2 pointer-coarse:-my-2"
                                         style={{ opacity: off ? 0.4 : 1 }}
                                         title={off ? 'Mostrar série' : 'Ocultar série'}
                                     >
@@ -395,7 +395,7 @@ const PortalOverview: React.FC<Props> = ({
             {/* Tabela com sub-abas */}
             <PortalCard className="overflow-hidden">
                 <PortalTabs tabs={tabs} active={tableTab} onChange={(id) => { setTableTab(id); setExpandedRow(null); }} />
-                <div className="overflow-x-auto">
+                <div className="@container overflow-x-auto">
                     <table className="w-full min-w-[720px]">
                         <thead>
                             <tr className="border-b border-[#ECECEF]">

@@ -59,7 +59,7 @@ const PortalSpes: React.FC<Props> = ({ spes }) => {
 
             <PortalCard className="overflow-hidden">
                 <CardHeader title="Minhas SPEs" subtitle="Sociedades de propósito específico em que você é sócio" />
-                <div className="overflow-x-auto border-t border-[#ECECEF]">
+                <div className="@container overflow-x-auto border-t border-[#ECECEF]">
                     <table className="w-full min-w-[820px]">
                         <thead>
                             <tr className="border-b border-[#ECECEF]">

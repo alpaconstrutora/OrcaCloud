@@ -1650,7 +1650,7 @@ export const ClientArea: React.FC<ClientAreaProps> = ({ settings, budget, profil
         return (
             <div className="space-y-6 animate-in fade-in slide-in-from-bottom-4 duration-300">
                 {/* §4 — KpiCard canônico; §20.1 mb-3 (KPIs e cromo são um bloco só) */}
-                <div data-tour="financeiro-resumo" className="grid grid-cols-1 md:grid-cols-3 gap-4 mb-3">
+                <div data-tour="financeiro-resumo" className="grid grid-cols-1 lg:grid-cols-3 gap-4 mb-3">
                     <div className="relative">
                         <KpiCard
                             label="Valor total do contrato"
@@ -2264,7 +2264,7 @@ export const ClientArea: React.FC<ClientAreaProps> = ({ settings, budget, profil
 
                 {/* ══ DESKTOP ══ */}
                 <div className="hidden md:block space-y-6">
-                <div data-tour="financeiro-resumo" className="grid grid-cols-1 md:grid-cols-3 gap-6">
+                <div data-tour="financeiro-resumo" className="grid grid-cols-1 lg:grid-cols-3 gap-6">
                     {[
                         { label: 'Próximo Vencimento', value: nextDue ? `R$ ${nextDue.value.toLocaleString('pt-BR', { minimumFractionDigits: 2 })}` : '—', sub: nextDue ? new Date(nextDue.dueDate + 'T12:00:00').toLocaleDateString('pt-BR') : 'Em dia', color: 'text-amber-600', icon: <Bell className="w-5 h-5 text-amber-500" /> },
                         { label: 'Total Pago', value: `R$ ${totalPaid.toLocaleString('pt-BR', { minimumFractionDigits: 2 })}`, sub: `${charges.filter(i => i.status === 'PAID').length} cobranças`, color: 'text-emerald-600', icon: <CheckCircle2 className="w-5 h-5 text-emerald-500" /> },
@@ -2464,7 +2464,7 @@ export const ClientArea: React.FC<ClientAreaProps> = ({ settings, budget, profil
 
                 {/* ══ DESKTOP ══ */}
                 <div className="hidden md:block space-y-6">
-                <div data-tour="financeiro-resumo" className="grid grid-cols-1 md:grid-cols-3 gap-6">
+                <div data-tour="financeiro-resumo" className="grid grid-cols-1 lg:grid-cols-3 gap-6">
                     {[
                         { label: 'Total Contratado', value: totalContrato, sub: finInfo.paymentMethod || '—', color: 'text-gray-900', icon: <DollarSign className="w-5 h-5 text-indigo-500" /> },
                         { label: 'Medido / Faturado', value: totalMedido, sub: `${pctMedido.toFixed(1)}% do contrato`, color: 'text-emerald-600', icon: <CheckCircle2 className="w-5 h-5 text-emerald-500" />, progress: pctMedido },

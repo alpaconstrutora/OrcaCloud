@@ -76,7 +76,7 @@ const PortalHoldings: React.FC<Props> = ({ holdings, filterStatus, onFilterChang
                 </div>
 
                 {/* Desktop — tabela */}
-                <div className="hidden md:block overflow-x-auto border-t border-[#ECECEF]">
+                <div className="hidden md:block @container overflow-x-auto border-t border-[#ECECEF]">
                     <table className="w-full min-w-[860px]">
                         <thead>
                             <tr className="border-b border-[#ECECEF]">

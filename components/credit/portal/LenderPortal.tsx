@@ -347,7 +347,7 @@ export const RoomView: React.FC<{ atual: { room: CreditRoom; membership: MyCredi
             {aba === 'dataroom' && (
                 <PortalCard className="overflow-hidden">
                     <CardHeader title="Data Room" subtitle={documentos.length ? `${documentos.length} documento${documentos.length === 1 ? '' : 's'} · PDFs saem com marca d'água identificando quem baixou · demais formatos por link de 15 minutos` : undefined} />
-                    <div className="overflow-x-auto border-t border-[#ECECEF]">
+                    <div className="@container overflow-x-auto border-t border-[#ECECEF]">
                         <table className="w-full min-w-[720px]">
                             <thead>
                                 <tr className="border-b border-[#ECECEF]">
@@ -415,7 +415,7 @@ export const RoomView: React.FC<{ atual: { room: CreditRoom; membership: MyCredi
                 <div className="space-y-4">
                     <PortalCard className="overflow-hidden">
                         <CardHeader title="Versões apresentadas" subtitle="Cada versão preserva a posição da data em que foi liberada." />
-                        <div className="overflow-x-auto border-t border-[#ECECEF]">
+                        <div className="@container overflow-x-auto border-t border-[#ECECEF]">
                             <table className="w-full min-w-[560px]">
                                 <thead>
                                     <tr className="border-b border-[#ECECEF]">

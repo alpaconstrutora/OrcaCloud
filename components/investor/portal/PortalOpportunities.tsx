@@ -127,7 +127,7 @@ const PortalOpportunities: React.FC<Props> = ({ opportunities: recebidas, invest
                     <div className="mx-5 mb-3 px-3 py-2 rounded-[8px] bg-[#FDEDE8] text-[13px] text-[#C24428]">{error}</div>
                 )}
 
-                <div className="overflow-x-auto border-t border-[#ECECEF]">
+                <div className="@container overflow-x-auto border-t border-[#ECECEF]">
                     <table className="w-full min-w-[820px]">
                         <thead>
                             <tr className="border-b border-[#ECECEF]">

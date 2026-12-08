@@ -87,7 +87,7 @@ const PortalOverview: React.FC<Props> = ({
             <PortalCard className="overflow-hidden" data-tour="overview-recentes">
                 <PortalTabs tabs={tabs} active={tab} onChange={setTab} />
 
-                <div className="overflow-x-auto">
+                <div className="@container overflow-x-auto">
                     <table className="w-full min-w-[720px]">
                         <thead>
                             <tr className="border-b border-[#ECECEF]">

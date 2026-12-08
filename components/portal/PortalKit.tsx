@@ -373,8 +373,12 @@ export const DetailField: React.FC<{ label: string; children: React.ReactNode }>
 );
 
 // ── Estados ───────────────────────────────────────────────────────────────────
+// Dentro de uma linha de tabela (`<td colSpan>`), a mensagem centrava na largura mínima da tabela
+// (720–860px) e saía cortada no tablet, onde a tabela rola para o lado (07/12/2026). Na célula ela
+// fica presa à esquerda com a largura VISÍVEL: 100cqw da área de rolagem, que por isso leva
+// `@container` em toda tabela de portal com lista vazia.
 export const PortalEmpty: React.FC<{ icon?: React.ReactNode; title: string; subtitle?: string }> = ({ icon, title, subtitle }) => (
-    <div className="text-center py-12 px-6">
+    <div className="text-center py-12 px-6 in-[td]:sticky in-[td]:left-0 in-[td]:w-[100cqw]">
         {icon && <div className="flex justify-center text-gray-200 mb-3">{icon}</div>}
         <p className="text-sm font-semibold text-[#4A505C]">{title}</p>
         {subtitle && <p className="text-[13px] text-[#5F6573] mt-1">{subtitle}</p>}
@@ -390,11 +394,13 @@ export const PortalLoading: React.FC<{ label?: string }> = ({ label = 'Carregand
 
 /** Título de seção dentro de um card (linha de topo com ações à direita). */
 export const CardHeader: React.FC<{ title: string; subtitle?: string; right?: React.ReactNode }> = ({ title, subtitle, right }) => (
-    <div className="flex items-start justify-between gap-4 px-5 pt-4 pb-3">
-        <div className="min-w-0">
+    // Quebra: sem 12rem para o título, o `right` desce (à direita) em vez de espremer o título numa
+    // palavra por linha (Carteira do investidor a 768, 07/12/2026).
+    <div className="flex flex-wrap items-start justify-between gap-x-4 gap-y-3 px-5 pt-4 pb-3">
+        <div className="min-w-0 flex-1 basis-48">
             <h3 className="text-[15px] font-semibold text-[#1F2430] tracking-tight">{title}</h3>
             {subtitle && <p className="text-[12px] text-[#5F6573] mt-0.5">{subtitle}</p>}
         </div>
-        {right && <div className="flex items-center gap-2 shrink-0">{right}</div>}
+        {right && <div className="flex items-center gap-2 shrink-0 ml-auto">{right}</div>}
     </div>
 );

@@ -44,7 +44,7 @@ const PortalNegotiations: React.FC<Props> = ({ orders, loading, onNegotiate }) =
                     <div className="border-t border-[#ECECEF]"><PortalLoading label="Carregando negociações..." /></div>
                 ) : (
                     <>
-                        <div className="hidden md:block overflow-x-auto border-t border-[#ECECEF]">
+                        <div className="hidden md:block @container overflow-x-auto border-t border-[#ECECEF]">
                             <table className="w-full min-w-[780px]">
                                 <thead>
                                     <tr className="border-b border-[#ECECEF]">

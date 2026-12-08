@@ -45,7 +45,7 @@ const PortalDocuments: React.FC<Props> = ({
                 title={title}
                 subtitle={subtitle ?? (linhas.length > 0 ? `${linhas.length} arquivo${linhas.length === 1 ? '' : 's'} disponível${linhas.length === 1 ? '' : 'eis'}` : undefined)}
             />
-            <div className="overflow-x-auto border-t border-[#ECECEF]">
+            <div className="@container overflow-x-auto border-t border-[#ECECEF]">
                 <table className="w-full min-w-[620px]">
                     <thead>
                         <tr className="border-b border-[#ECECEF]">

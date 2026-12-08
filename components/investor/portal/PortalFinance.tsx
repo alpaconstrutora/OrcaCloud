@@ -93,7 +93,7 @@ const PortalFinance: React.FC<Props> = ({ contributions, projectNames }) => {
                     active={tab}
                     onChange={setTab}
                 />
-                <div className="overflow-x-auto">
+                <div className="@container overflow-x-auto">
                     <table className="w-full min-w-[720px]">
                         <thead>
                             <tr className="border-b border-[#ECECEF]">

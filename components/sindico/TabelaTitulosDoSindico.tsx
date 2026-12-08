@@ -118,7 +118,7 @@ const TabelaTitulosDoSindico: React.FC<Props> = ({
                 active={filtro}
                 onChange={id => setFiltro(id as FiltroId)}
             />
-            <div className="overflow-x-auto">
+            <div className="@container overflow-x-auto">
                 <table className="w-full min-w-[860px]">
                     <thead>
                         <tr className="border-b border-[#ECECEF]">

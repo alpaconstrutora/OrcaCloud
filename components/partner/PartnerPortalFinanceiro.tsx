@@ -194,7 +194,7 @@ const PartnerPortalFinanceiro: React.FC<Props> = ({
                     onChange={id => setFiltro(id as FiltroId)}
                 />
                 {erroRecibo && <p className="px-5 py-2 text-[13px] text-[#C24428]">{erroRecibo}</p>}
-                <div className="overflow-x-auto">
+                <div className="@container overflow-x-auto">
                     <table className="w-full min-w-[640px]">
                         <thead>
                             <tr className="border-b border-[#ECECEF]">
@@ -246,7 +246,7 @@ const PartnerPortalFinanceiro: React.FC<Props> = ({
 
             <PortalCard className="overflow-hidden" data-tour="financeiro-medicoes">
                 <CardHeader title="Medições" subtitle="Saldo a faturar e nota fiscal de cada medição" />
-                <div className="overflow-x-auto border-t border-[#ECECEF]">
+                <div className="@container overflow-x-auto border-t border-[#ECECEF]">
                     <table className="w-full min-w-[820px]">
                         <thead>
                             <tr className="border-b border-[#ECECEF]">

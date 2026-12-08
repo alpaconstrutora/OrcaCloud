@@ -120,7 +120,7 @@ const PortalFinanceiro: React.FC<Props> = ({ orders, portalToken, onOpenOrder })
                 {loading ? (
                     <PortalLoading label="Carregando parcelas..." />
                 ) : (
-                    <div className="overflow-x-auto">
+                    <div className="@container overflow-x-auto">
                         <table className="w-full min-w-[880px]">
                             <thead>
                                 <tr className="border-b border-[#ECECEF]">

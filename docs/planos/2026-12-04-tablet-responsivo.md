@@ -13,7 +13,8 @@ no domínio:
 | Sobras | caixa de seleção no dedo, 269 botões e abas à mão, tom da linha na célula presa | #954 | `211ef17` |
 | Rodada 2 | +34 telas medidas (P2–P5): 4 cabeçalhos no §20.0.1, 337 botões `p-1`/`p-1.5` no dedo, coluna fixa em Condomínios/Organizações/Conciliação, barra do Extrato que quebra | #963 | `0b3dc68` |
 | Rodada 3 | o resto da P2 — gavetas/fichas abertas por clique, Imovib por dentro, ficha de Riscos, logins dos portais: rubricas do Imovib sem rolagem, cabeçalho e e-mail do boleto transbordando a 1024, número partido nos cartões de valor (Venda de Ativos, lista do Imovib), links e botões pequenos | #971 | `311ccd2` |
-| Rodada 4 | Portal do Corretor por dentro (conta de teste): "Primeiros passos" no dedo (todos os portais), barra do mapa de unidades que quebra (Estoque do corretor, Vendas, Locações), lista vazia de Comissões fora da tabela | #978 | — |
+| Rodada 4 | Portal do Corretor por dentro (conta de teste): "Primeiros passos" no dedo (todos os portais), barra do mapa de unidades que quebra (Estoque do corretor, Vendas, Locações), lista vazia de Comissões fora da tabela | #978 | `ae67750` |
+| Rodada 5 | Portais do Cliente e do Investidor por dentro (contas de teste): cartões do Financeiro do cliente empilhados até 1024, lista vazia presa à parte visível da tabela (todos os portais), cabeçalho de cartão que quebra, legenda do gráfico no dedo | — | — |
 
 Resultado medido (21 telas × 768/1024, toque emulado): sem barra lateral em pé, nenhum valor de
 KPI cortado, nenhum título quebrado, nenhuma ação escondida sem mouse, 0 alvos de toque < 32 px,
@@ -62,6 +63,23 @@ todos corrigidos e medidos de novo no build da frente (0 restantes):
   da tabela (como já era no celular).
 Limite: o corretor de teste não tem unidade liberada nem comissão — Estoque, Empreendimentos e
 Comissões foram medidos VAZIOS.
+
+Rodada 5 (07–08/12, roteiro com `cliente,investidor`): Portal do Cliente (5 seções) e do
+Investidor (9 seções) por dentro × 768/1024, com um cadastro de teste em cada (`clients`
+`1467a2ff…` e `investors` `33c4ccb0…`, organização Alpa). O roteiro ganhou dois detectores: texto
+que vaza da própria caixa e texto centralizado cortado pela área que rola. Defeitos, todos
+corrigidos e medidos de novo no build da frente (0 restantes):
+- **Financeiro do cliente** (compra, locação e contrato por medição): a 768 px os 3 cartões lado a
+  lado não cabiam ("Saldo remanescente" saía do cartão) → lado a lado só a partir de 1024 (`lg:`).
+- **Lista vazia dentro de tabela** (`PortalEmpty`, comum aos portais): centrava na largura mínima
+  da tabela (720–860 px) e cortava a 768 → dentro de `<td>` fica `sticky` à esquerda com a largura
+  visível (`100cqw`); as 18 áreas de rolagem das tabelas de portal (Investidor, Fornecedor,
+  Parceiro, Síndico, Crédito) levam `@container`.
+- **Cabeçalho de cartão** (`CardHeader` do PortalKit): o filtro da Carteira espremia o subtítulo
+  numa palavra por linha → o cabeçalho quebra e o filtro desce.
+- **Legenda do gráfico** do Resumo do investidor: botões de 18 px de altura → área de toque no dedo.
+Limite: os cadastros de teste não têm contrato, parcela, participação nem aporte — as seções foram
+medidas VAZIAS. O Cliente mostra só as 5 seções padrão (sem abas escolhidas no cadastro).
 
 **Pendências** — ver [o fim deste arquivo](#pendências). P2, P3, P4 e P5 fechadas (da P2 sobram só
 os portais por dentro, que dependem de conta de teste — o do Corretor já medido na rodada 4). Nenhuma bloqueia o uso no tablet nas telas
@@ -252,7 +270,7 @@ para não se perderem.
 | # | Pendência | Por que ficou | Como fechar |
 |---|---|---|---|
 | P1 | **Nenhum tablet de verdade.** Toda medição foi no Chromium com toque emulado (`hover: none`, `pointer: coarse`). | não havia aparelho na sessão | abrir orcacloud.pages.dev num iPad/Android (Safari e Chrome), em pé e deitado: menu em gaveta, caixa de seleção desenhada, ações sem mouse, rolar uma tabela larga |
-| P2 | ✅ **Fechada (06/12), menos os portais por dentro.** Rodada 2: mais 34 telas principais. Rodada 3: gavetas/fichas abertas por clique, Imovib por dentro, ficha de Riscos e os logins dos 7 portais — o que acharam foi corrigido (ver Status). **Sobra: os portais POR DENTRO** (Cliente, Investidor, Fornecedor, Parceiro, Síndico; o Corretor foi medido na rodada 4, mas vazio). | abrir um portal grava: o login chama `portal_token_para_mim` (cria/renova o link da pessoa) e as leituras `*_get_data` marcam o último uso do link (o Investidor ainda insere em `investor_portal_acessos`) — abrir o link de um cliente real registraria um acesso falso dele. Sem cadastro ativo e ligado a uma organização a RPC devolve `nao_cadastrado` (ou `sem_organizacao`) e o app volta à escolha de portal | decidido 07/12: um cadastro de teste por portal, cada gravação com o SQL e o desfazer aprovados antes (o do Corretor está na rodada 4); falta Cliente, Investidor, Fornecedor, depois Síndico e Parceiro |
+| P2 | ✅ **Fechada (06/12), menos os portais por dentro.** Rodada 2: mais 34 telas principais. Rodada 3: gavetas/fichas abertas por clique, Imovib por dentro, ficha de Riscos e os logins dos 7 portais — o que acharam foi corrigido (ver Status). **Sobra: os portais POR DENTRO** (Fornecedor, Parceiro, Síndico; Corretor, Cliente e Investidor medidos nas rodadas 4 e 5, mas vazios). | abrir um portal grava: o login chama `portal_token_para_mim` (cria/renova o link da pessoa) e as leituras `*_get_data` marcam o último uso do link (o Investidor ainda insere em `investor_portal_acessos`) — abrir o link de um cliente real registraria um acesso falso dele. Sem cadastro ativo e ligado a uma organização a RPC devolve `nao_cadastrado` (ou `sem_organizacao`) e o app volta à escolha de portal | decidido 07/12: um cadastro de teste por portal, cada gravação com o SQL e o desfazer aprovados antes (o do Corretor está na rodada 4); Cliente e Investidor na rodada 5; falta Fornecedor, depois Síndico e Parceiro |
 | P3 | ✅ **Fechada (06/12).** Dos 12 cabeçalhos antigos, 4 quebravam o título (CentralObra, EcommerceDashboard, ParametricEstimator, ProcurementModule) → §20.0.1. 6 cabem em 1 linha a 768/1024 e ficam como estão (BIDashboard, LaborCargos, ServicesPipeline, BlueprintModule, DiaryProjectsList, WarrantyModule). `PlanningList` é código morto (não está em rota). `OpuraGovernanceModule` não tem `<h1>` na org medida (abre vazio sem org específica) — sem defeito medível. | — | — |
 | P4 | ✅ **Fechada (06/12), sem defeito.** Colaboradores e Rubricas a 768/1024: nada cortado, título em 1 linha; o `md:flex-nowrap` cabe. | — | — |
 | P5 | ✅ **Fechada (06/12).** Planejamento a 768/1024: "Atualizar dados" inteiro, nada cortado no topo. | — | — |

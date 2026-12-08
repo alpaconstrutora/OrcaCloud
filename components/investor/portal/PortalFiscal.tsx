@@ -55,7 +55,7 @@ const PortalFiscal: React.FC<Props> = ({ contributions, projectNames }) => {
                         </label>
                     )}
                 />
-                <div className="overflow-x-auto border-t border-[#ECECEF]">
+                <div className="@container overflow-x-auto border-t border-[#ECECEF]">
                     <table className="w-full min-w-[640px]">
                         <thead>
                             <tr className="border-b border-[#ECECEF]">

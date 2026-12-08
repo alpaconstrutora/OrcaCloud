@@ -20,7 +20,8 @@ import { Building2, Combine, DoorOpen, Grid3x3, PanelLeftClose, PanelLeftOpen, P
 import type { BlueprintModel, Command, Point } from '../../utils/blueprintKernel';
 import { planoComNomesJuntados, planoDeExclusao, planoDeUniao } from '../../utils/blueprintUnirAmbientes';
 import { areasComParedesDoPavimento, dentroDoAmbiente } from '../../utils/blueprintUnidades';
-import { interiorPoint, pointInPolygon, roundToMm } from '../../utils/blueprintKernel';
+import { applyBatch, interiorPoint, paredesDaArea, pointInPolygon, roundToMm } from '../../utils/blueprintKernel';
+import { trechosDoSeparador } from '../../utils/blueprintSeparadorNaParede';
 import type { CatalogoDeUsos, OpcaoDeUso } from '../../utils/blueprintUsosDaOrganizacao';
 import type { UsosDoAmbiente } from '../../hooks/useUsosDoAmbiente';
 import { useConfirm } from '../ui/confirm';
@@ -700,9 +701,39 @@ export default function TelaAmbientes({
     if (comandos.length === 0 || aplicar(() => onRunBatch(comandos))) setSelecionados(new Set());
   };
 
-  /** Um separador por vez (revisão de 07/12/2026): o traço muda os ids dos cômodos, e a marcação antiga apontaria outro. */
+  /**
+   * Um separador por vez (revisão de 07/12/2026): o traço muda os ids dos cômodos, e a marcação antiga apontaria outro.
+   *
+   * ⚠️ As pontas vão até o EIXO das paredes (08/12/2026, print da Circulação: "não dividiu o ambiente em dois"): o ímã
+   * prende o traço na FACE, mas o arranjo vê a parede pelo eixo — de face a face, o separador ficava solto no ar. E o
+   * traço que mesmo assim não divide (ponta solta no meio do cômodo) não é gravado: a tela diz por quê e a ferramenta
+   * continua, em vez de deixar uma linha tracejada que não faz nada.
+   */
   const separar = (a: Point, b: Point) => {
-    onAddSeparador?.(a, b);
+    if (!levelId) return;
+    const noMm = (p: Point): Point => ({ x: roundToMm(p.x), y: roundToMm(p.y) });
+    const paredes = paredesDaArea(model).filter((w) => w.levelId === levelId);
+    const existentes = model.boundaries.filter((s) => s.levelId === levelId && s.kind === 'DIVISA');
+    const trechos = trechosDoSeparador(paredes, existentes, noMm(a), noMm(b)).map((t) => ({ a: noMm(t.a), b: noMm(t.b) }));
+    const lote: Command[] = trechos.map((t) => ({ type: 'AddBoundary', levelId, a: t.a, b: t.b, kind: 'DIVISA' }));
+    const contar = (m: BlueprintModel) => m.spaces.filter((s) => s.levelId === levelId).length;
+    let divide = false;
+    try {
+      divide = contar(applyBatch(model, lote).model) > contar(model);
+    } catch (e) {
+      setErroLocal(mensagem(e));
+      return;
+    }
+    if (!divide) {
+      setErroLocal('O traço não divide o cômodo: as duas pontas têm de encostar numa parede ou num separador. Trace de novo, de um lado ao outro do cômodo.');
+      return;
+    }
+    if (trechos.length === 1 && onAddSeparador) {
+      onAddSeparador(trechos[0].a, trechos[0].b);
+      setErroLocal(null);
+    } else if (!aplicar(() => onRunBatch(lote))) {
+      return;
+    }
     setFerramenta(null);
     setSelecionados(new Set());
   };

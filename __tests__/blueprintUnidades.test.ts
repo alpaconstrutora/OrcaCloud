@@ -16,7 +16,7 @@ import {
   type BlueprintModel,
   type Command,
 } from '../utils/blueprintKernel';
-import { contornoDasUnidades, deslocarContorno, medirUnidade, quadroDeUnidades, rotuloDaUnidade, tracadoDoContorno } from '../utils/blueprintUnidades';
+import { areasComParedesDoPavimento, contornoDasUnidades, deslocarContorno, medirUnidade, quadroDeUnidades, rotuloDaUnidade, tracadoDoContorno } from '../utils/blueprintUnidades';
 import { andarComDoisAptos } from './fixtures/andarComDoisAptos';
 
 /**
@@ -128,6 +128,22 @@ describe('medidas', () => {
     expect(pav.areaPrivativaMm2).toBe(75_300_000);
     expect(pav.areaComumMm2).toBe(12_200 * 8_200 - 75_300_000);
     expect(q.totalPrivativaMm2).toBe(75_300_000);
+  });
+
+  // Tela Ambientes (07/12/2026): "área total levando em conta as áreas das paredes e soleiras" na linha de cada unidade.
+  it('áreas com paredes do pavimento: a privativa de cada unidade e a comum fecham a construída', () => {
+    const { m } = predio();
+    const x = applyBatch(m, [
+      { type: 'AddUnidade', numero: '101', labelIds: [etiqueta(m, 'Sala 101').id] },
+      { type: 'AddUnidade', numero: '102', labelIds: [etiqueta(m, 'Sala 102').id] },
+    ]).model;
+    const a = areasComParedesDoPavimento(x, x.levels[0].id);
+    const id = (n: string) => x.unidades.find((u) => u.numero === n)!.id;
+    expect(a.construidaMm2).toBe(12_200 * 8_200);
+    expect(a.porUnidade.get(id('101'))).toBe(37_650_000);
+    expect(a.porUnidade.get(id('102'))).toBe(37_650_000);
+    expect(a.comumMm2).toBe(12_200 * 8_200 - 75_300_000);
+    expect(areasComParedesDoPavimento(x, 'lvl_nao_existe')).toEqual({ construidaMm2: 0, porUnidade: new Map(), comumMm2: 0 });
   });
 
   it('dois ambientes na MESMA unidade: a parede entre eles é INTERNA e a privativa soma os dois; o hall na unidade vira privativo', () => {

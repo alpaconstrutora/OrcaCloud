@@ -455,6 +455,41 @@ export function compararNumeros(a: string, b: string): number {
   return a.localeCompare(b, 'pt-BR', { numeric: true, sensitivity: 'base' });
 }
 
+/**
+ * A privativa da unidade SÓ NESTE pavimento — a dos ambientes dele (eixo) mais as paredes deles que entram inteiras.
+ * Unidade que atravessa pavimentos (duplex) tem uma por pavimento. `null`: a unidade não tem ambiente aqui.
+ */
+function privativaNoPavimentoMm2(model: BlueprintModel, m: MedidaDaUnidade, levelId: ObjectId): number | null {
+  const daqui = m.ambientes.filter((s) => s.levelId === levelId);
+  if (daqui.length === 0) return null;
+  const eixo = daqui.reduce((s, x) => s + x.areaMm2, 0);
+  const paredes = m.paredes
+    .filter((p) => ladoEntraInteiro(p.lado) && model.walls.some((w) => w.id === p.wallId && w.levelId === levelId))
+    .reduce((s, p) => s + (p.comprimentoMm * p.espessuraMm) / 2, 0);
+  return eixo + paredes;
+}
+
+/**
+ * ÁREAS COM PAREDES do pavimento (tela Ambientes, 07/12/2026: "área total levando em conta as áreas das paredes e
+ * soleiras"): a privativa de cada unidade NESTE pavimento e o que sobra da construída — a área comum, com as paredes
+ * dela. A soma das duas é a construída, a mesma do cabeçalho; as regras são as do quadro (`quadroDeUnidades`).
+ */
+export function areasComParedesDoPavimento(
+  model: BlueprintModel,
+  levelId: ObjectId | null,
+): { construidaMm2: number; porUnidade: Map<ObjectId, number>; comumMm2: number } {
+  const nivel = model.levels.find((l) => l.id === levelId);
+  const porUnidade = new Map<ObjectId, number>();
+  if (!nivel) return { construidaMm2: 0, porUnidade, comumMm2: 0 };
+  for (const u of model.unidades ?? []) {
+    const daqui = privativaNoPavimentoMm2(model, medirUnidade(model, u), nivel.id);
+    if (daqui !== null) porUnidade.set(u.id, Math.round(daqui));
+  }
+  const construidaMm2 = areaConstruidaMm2(model, nivel);
+  const privativas = [...porUnidade.values()].reduce((s, v) => s + v, 0);
+  return { construidaMm2, porUnidade, comumMm2: Math.max(0, construidaMm2 - privativas) };
+}
+
 export function quadroDeUnidades(model: BlueprintModel): QuadroDeUnidades {
   const medidas = (model.unidades ?? []).map((u) => medirUnidade(model, u)).sort((x, y) => compararNumeros(x.numero, y.numero));
   const totalPrivativaMm2 = medidas.reduce((s, m) => s + m.areaPrivativaMm2, 0);
@@ -467,13 +502,10 @@ export function quadroDeUnidades(model: BlueprintModel): QuadroDeUnidades {
     let privativa = 0;
     let n = 0;
     for (const m of medidas) {
-      const daqui = m.ambientes.filter((s) => s.levelId === l.id);
-      if (daqui.length === 0) continue;
+      const daqui = privativaNoPavimentoMm2(model, m, l.id);
+      if (daqui === null) continue;
       n++;
-      privativa += daqui.reduce((s, x) => s + x.areaMm2, 0);
-      privativa += m.paredes
-        .filter((p) => ladoEntraInteiro(p.lado) && model.walls.some((w) => w.id === p.wallId && w.levelId === l.id))
-        .reduce((s, p) => s + (p.comprimentoMm * p.espessuraMm) / 2, 0);
+      privativa += daqui;
     }
     privativa = Math.round(privativa);
     return { levelId: l.id, nome: l.name, unidades: n, areaConstruidaMm2: construida, areaPrivativaMm2: privativa, areaComumMm2: Math.max(0, construida - privativa) };

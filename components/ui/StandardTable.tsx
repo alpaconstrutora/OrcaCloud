@@ -162,6 +162,9 @@ interface StandardTableProps<T> {
         /** Total que não é dinheiro — área (Planta · Ambientes). Padrão: `formatMoney`. */
         formatarTotal?: (n: number) => string;
         /** Texto da contagem do grupo ("3 ambientes"). Padrão: só o número. */
+        /** Um 2º número depois do total, que não sai da soma das linhas (Planta · Ambientes: a área da unidade com
+         *  paredes e soleiras, 07/12/2026). `null`: nada. */
+        totalExtra?: (campo: string, chaveDoGrupo: string) => { texto: string; titulo: string } | null;
         rotuloDaContagem?: (n: number) => string;
         /** Campo com que a tabela abre na 1ª vez (padrão: sem agrupamento). */
         padrao?: string;
@@ -491,7 +494,8 @@ export function StandardTable<T>({
                                 if (e.tipo === 'grupo') return (
                                     <LinhaDeGrupo key={`grupo:${e.grupo.key}`} grupo={e.grupo} recolhido={e.recolhido} continua={e.continua}
                                         colSpan={visibleCount} onAlternar={grupoEstado.alternar} tituloTotal={agrupar?.tituloTotal} semTotal={!agrupar?.valor}
-                                        formatarTotal={agrupar?.formatarTotal} rotuloDaContagem={agrupar?.rotuloDaContagem} />
+                                        formatarTotal={agrupar?.formatarTotal} rotuloDaContagem={agrupar?.rotuloDaContagem}
+                                        extra={agrupar?.totalExtra?.(campoAgrupar, e.grupo.key) ?? null} />
                                 );
                                 const row = e.item;
                                 return (

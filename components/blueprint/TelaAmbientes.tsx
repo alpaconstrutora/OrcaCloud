@@ -19,8 +19,8 @@ import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { Building2, Combine, DoorOpen, PanelLeftClose, PanelLeftOpen, Pencil, Scissors, Settings2, Shapes, Spline, SquarePlus, Tag, Trash2 } from 'lucide-react';
 import type { BlueprintModel, Command, Point } from '../../utils/blueprintKernel';
 import { planoComNomesJuntados, planoDeExclusao, planoDeUniao } from '../../utils/blueprintUnirAmbientes';
-import { dentroDoAmbiente } from '../../utils/blueprintUnidades';
-import { areaConstruidaMm2, interiorPoint, pointInPolygon, roundToMm } from '../../utils/blueprintKernel';
+import { areasComParedesDoPavimento, dentroDoAmbiente } from '../../utils/blueprintUnidades';
+import { interiorPoint, pointInPolygon, roundToMm } from '../../utils/blueprintKernel';
 import type { CatalogoDeUsos, OpcaoDeUso } from '../../utils/blueprintUsosDaOrganizacao';
 import type { UsosDoAmbiente } from '../../hooks/useUsosDoAmbiente';
 import { useConfirm } from '../ui/confirm';
@@ -47,6 +47,7 @@ import {
 import { StandardTable, type StandardTableColumn } from '../ui/StandardTable';
 import { FilterPopover } from '../ui/FilterPopover';
 import { usePersistedState } from '../ui/TableUtils';
+import { CHAVE_VAZIA } from '../../utils/agruparLinhas';
 import { Sheet, SheetDescription, SheetFooter, SheetHeader, SheetPanel, SheetTitle } from '../ui/sheet';
 import BlueprintCanvas from './BlueprintCanvas';
 import { usePainelRedimensionavel } from './LarguraDoPainel';
@@ -340,10 +341,9 @@ export default function TelaAmbientes({
   const areaTotal = useMemo(() => linhas.reduce((s, l) => s + l.areaM2, 0), [linhas]);
   // ÁREA TOTAL (07/12/2026, "crie mais um somatório chamado área total levando em conta as áreas das paredes e soleiras"): o
   // contorno do pavimento pela face EXTERNA das paredes — a mesma área construída do painel lateral (`areaConstruidaMm2`).
-  const areaComParedes = useMemo(() => {
-    const nivel = model.levels.find((l) => l.id === levelId);
-    return nivel ? areaConstruidaMm2(model, nivel) / 1e6 : 0;
-  }, [model, levelId]);
+  // A da linha de cada unidade é a privativa dela neste pavimento; a da área comum, o resto (as duas fecham a total).
+  const comParedes = useMemo(() => areasComParedesDoPavimento(model, levelId), [model, levelId]);
+  const areaComParedes = comParedes.construidaMm2 / 1e6;
   const areaMarcada = useMemo(() => linhas.filter((l) => selecionados.has(l.id)).reduce((s, l) => s + l.areaM2, 0), [linhas, selecionados]);
   const cores = useMemo(() => {
     const base = coresDaTela(linhas, selecionados, sobOMouse, (l) => usoDaLinha(catalogo, l).opcao?.cor ?? null);
@@ -1305,8 +1305,20 @@ export default function TelaAmbientes({
               // Pedido de 07/12/2026: quantos ambientes e a soma da área na linha da unidade (exceção ao
               // "total só onde há dinheiro" do guia §6.12 — aqui a área É o dado que a tela confere).
               valor: (l) => l.areaM2,
-              formatarTotal: (n) => `${m2(n)} m²`,
-              tituloTotal: 'Soma da área dos ambientes do grupo',
+              formatarTotal: (n) => `${m2(n)} m² úteis`,
+              tituloTotal: 'Soma das áreas úteis dos ambientes do grupo, medidas pela face interna',
+              // A área com paredes e soleiras (07/12/2026) — só agrupando por unidade; não é soma das linhas.
+              totalExtra: (campo, chave) => {
+                if (campo !== 'unidade') return null;
+                if (chave === CHAVE_VAZIA)
+                  return comParedes.comumMm2 > 0
+                    ? { texto: `${m2(comParedes.comumMm2 / 1e6)} m² total`, titulo: 'Total do pavimento menos as unidades: a área comum e a sem unidade, com as paredes e soleiras delas' }
+                    : null;
+                const mm2 = comParedes.porUnidade.get(chave);
+                return mm2 == null
+                  ? null
+                  : { texto: `${m2(mm2 / 1e6)} m² total`, titulo: 'Área privativa: as úteis mais as paredes e soleiras da unidade — fachada e divisa com área comum inteiras, divisa com outra unidade pelo eixo' };
+              },
               rotuloDaContagem: (n) => (n === 1 ? '1 ambiente' : `${n} ambientes`),
             }}
             sortValue={(key, l) =>

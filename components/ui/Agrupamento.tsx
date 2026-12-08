@@ -127,10 +127,12 @@ interface LinhaProps<T> {
     formatarTotal?: (n: number) => string;
     /** Texto da contagem ("3 ambientes"). Padrão: só o número. */
     rotuloDaContagem?: (n: number) => string;
+    /** Um 2º número depois do total, com o `title` que diz o que é (área com paredes da unidade, 07/12/2026). */
+    extra?: { texto: string; titulo: string } | null;
 }
 
 /** Cabeçalho de grupo dentro do `<tbody>`: chevron, rótulo, contagem e total do grupo INTEIRO. */
-export function LinhaDeGrupo<T>({ grupo, recolhido, continua, colSpan, onAlternar, tituloTotal = 'Soma do valor das linhas do grupo', semTotal, formatarTotal = formatMoney, rotuloDaContagem }: LinhaProps<T>) {
+export function LinhaDeGrupo<T>({ grupo, recolhido, continua, colSpan, onAlternar, tituloTotal = 'Soma do valor das linhas do grupo', semTotal, formatarTotal = formatMoney, rotuloDaContagem, extra }: LinhaProps<T>) {
     return (
         <tr>
             <td colSpan={colSpan} className="p-0">
@@ -164,6 +166,7 @@ export function LinhaDeGrupo<T>({ grupo, recolhido, continua, colSpan, onAlterna
                         <span className="text-xs font-normal text-slate-600 bg-slate-200 px-1.5 py-0.5 rounded-[6px] flex-shrink-0">{rotuloDaContagem ? rotuloDaContagem(grupo.itens.length) : grupo.itens.length}</span>
                         {/* Total logo após a contagem: no fim da linha ele caía fora da tela (tabela larga). */}
                         {!semTotal && <span className="text-sm font-medium tabular-nums text-gray-800 whitespace-nowrap" title={tituloTotal}>{formatarTotal(grupo.total)}</span>}
+                        {extra && <span className="text-sm font-medium tabular-nums text-gray-800 whitespace-nowrap" title={extra.titulo}>{extra.texto}</span>}
                     </div>
                     <div className="flex-1 h-px bg-slate-200" />
                 </div>

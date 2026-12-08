@@ -16,7 +16,8 @@ no domínio:
 | Rodada 4 | Portal do Corretor por dentro (conta de teste): "Primeiros passos" no dedo (todos os portais), barra do mapa de unidades que quebra (Estoque do corretor, Vendas, Locações), lista vazia de Comissões fora da tabela | #978 | `ae67750` |
 | Rodada 5 | Portais do Cliente e do Investidor por dentro (contas de teste): cartões do Financeiro do cliente empilhados até 1024, lista vazia presa à parte visível da tabela (todos os portais), cabeçalho de cartão que quebra, legenda do gráfico no dedo | #985 | `00b6714` |
 | Rodada 6 | Portal do Fornecedor por dentro (MCC, COM dados): faixa de indicadores pela largura do cartão (todos os portais), rótulo de indicador que quebra, barra de busca/filtro dos Pedidos e Cotações que quebra, links de pedido e "Responder" no dedo | #988 | `d826f19` |
-| Rodada 7 | Portal do Parceiro por dentro (conta de teste): cartões do Dashboard pela largura da área, lista de canais das Conversas mais estreita no tablet; P2 fechada (Síndico não medido por dentro, decidido) | — | — |
+| Rodada 7 | Portal do Parceiro por dentro (conta de teste): cartões do Dashboard pela largura da área, lista de canais das Conversas mais estreita no tablet; Síndico ainda fora | #990 | `e385f76` |
+| Rodada 8 | Portal do Síndico por dentro (Gabriela Guimenti, cadastro de teste, pelo link; COM dados de 2 prédios): ações em texto no dedo (`TextLinkButton`, todos os portais), ficha e cartões da Visão geral pela largura da área, tabela de Unidades com largura mínima; P2 fechada | — | — |
 
 Resultado medido (21 telas × 768/1024, toque emulado): sem barra lateral em pé, nenhum valor de
 KPI cortado, nenhum título quebrado, nenhuma ação escondida sem mouse, 0 alvos de toque < 32 px,
@@ -111,16 +112,25 @@ rótulo), corrigidos e medidos de novo no build da frente:
   1024 (`w-44 lg:w-64`).
 Limite: a MCC não tem contrato como parceira — Contratos, Financeiro e Solicitações medidos VAZIOS.
 
-**Síndico — não medido por dentro (decidido 08/12).** A entrada (`sindico_portal_token_para_mim`)
-exige que o cliente seja síndico de um prédio EM_OPERACAO, e o mandato é uma coluna do próprio prédio
-(`empreendimentos.sindico_client_id`, um por prédio). Dos 3 prédios em operação, 2 têm síndico real
-(trocar tiraria o acesso dele) e o 3º é um prédio real sem síndico — pôr a conta de teste ali exporia
-a parte financeira de verdade e a mostraria como síndico nas telas do condomínio. O que o Síndico
-divide com os outros portais (mensagem vazia, faixa de indicadores, cabeçalho de cartão) foi corrigido
-e medido por eles. Para medir: um prédio de TESTE em operação.
+Rodada 8 (08/12, roteiro com `sindico`): Portal do Síndico por dentro (9 seções) × 768/1024 — a síndica dos
+prédios "007 - Bella Vista" e "010 - Galeria Altavista", Gabriela Guimenti, é cadastro de TESTE (confirmado
+08/12); o roteiro entra pelo LINK dela (`PW_TOKEN_SINDICO`, lido do banco direto para a variável, nunca impresso
+nem gravado), com os dados reais dos 2 prédios. Toda leitura do portal passa por `fn_sindico_resolver`, que marca
+`last_used_at` do link — restaurado ao valor anterior depois de cada medição. Defeitos, corrigidos e medidos de
+novo no build da frente (0 restantes):
+- **Ações em texto** (`TextLinkButton` do PortalKit, 16 telas; "Editar ficha", "Editar"/"Remover" de
+  Equipamentos, "Concluir"/"Editar" de Manutenção): 19–20 px → `pointer-coarse:py-2 -my-2`. "Ver todas em
+  Contas a pagar" idem.
+- **Visão geral**: ficha do condomínio em 2 colunas pela TELA partia "Condomínio Bella / Vista" e o mandato a
+  768; "Avisos recentes" e "Próximas manutenções" lado a lado com ~220 px cada → pela largura da área
+  (`@container`: ficha em 2 colunas a partir de 576, o par a partir de 672).
+- **Unidades**: tabela só `w-full` — a 768 as 5 colunas encolhiam e Ocupantes ficava com um nome por linha
+  (~140 px por unidade) → `min-w-[720px]` (rola) e Ocupantes com 16rem.
+Limites: Assembleias pede o login de e-mail e senha do síndico (pelo link só consulta) — não medida por dentro;
+a função de servidor `sindico-portal-financeiro` foi bloqueada (só some o ícone de anexo no Financeiro).
 
 **Pendências** — ver [o fim deste arquivo](#pendências). P2, P3, P4 e P5 fechadas (os portais por dentro
-foram medidos nas rodadas 4–7; só o Síndico ficou de fora, por decisão — ver rodada 7). Nenhuma bloqueia o uso no tablet nas telas
+foram medidos nas rodadas 4–8). Nenhuma bloqueia o uso no tablet nas telas
 medidas.
 
 ## Pedido original
@@ -308,7 +318,7 @@ para não se perderem.
 | # | Pendência | Por que ficou | Como fechar |
 |---|---|---|---|
 | P1 | **Nenhum tablet de verdade.** Toda medição foi no Chromium com toque emulado (`hover: none`, `pointer: coarse`). | não havia aparelho na sessão | abrir orcacloud.pages.dev num iPad/Android (Safari e Chrome), em pé e deitado: menu em gaveta, caixa de seleção desenhada, ações sem mouse, rolar uma tabela larga |
-| P2 | ✅ **Fechada (08/12).** Rodada 2: mais 34 telas principais. Rodada 3: gavetas/fichas abertas por clique, Imovib por dentro, ficha de Riscos e os logins dos 7 portais — o que acharam foi corrigido (ver Status). Portais POR DENTRO nas rodadas 4–7 (Corretor, Cliente, Investidor e Parceiro medidos vazios; Fornecedor com dados). **Síndico não medido por dentro** (decidido 08/12: não há prédio de teste em operação). | abrir um portal grava: o login chama `portal_token_para_mim` (cria/renova o link da pessoa) e as leituras `*_get_data` marcam o último uso do link (o Investidor ainda insere em `investor_portal_acessos`) — abrir o link de um cliente real registraria um acesso falso dele. Sem cadastro ativo e ligado a uma organização a RPC devolve `nao_cadastrado` (ou `sem_organizacao`) e o app volta à escolha de portal | decidido 07/12: um cadastro de teste por portal, cada gravação com o SQL e o desfazer aprovados antes (o do Corretor está na rodada 4); Cliente e Investidor na rodada 5; Fornecedor na 6 (a MCC, que já tinha o e-mail da conta de leitura — nada criado); Parceiro na 7 (espaço de teste para a MCC); Síndico fora (ver rodada 7) |
+| P2 | ✅ **Fechada (08/12).** Rodada 2: mais 34 telas principais. Rodada 3: gavetas/fichas abertas por clique, Imovib por dentro, ficha de Riscos e os logins dos 7 portais — o que acharam foi corrigido (ver Status). Portais POR DENTRO nas rodadas 4–7 (Corretor, Cliente, Investidor e Parceiro medidos vazios; Fornecedor com dados). Síndico com dados na 8, pelo link da síndica de teste (Assembleias exige login — fora). | abrir um portal grava: o login chama `portal_token_para_mim` (cria/renova o link da pessoa) e as leituras `*_get_data` marcam o último uso do link (o Investidor ainda insere em `investor_portal_acessos`) — abrir o link de um cliente real registraria um acesso falso dele. Sem cadastro ativo e ligado a uma organização a RPC devolve `nao_cadastrado` (ou `sem_organizacao`) e o app volta à escolha de portal | decidido 07/12: um cadastro de teste por portal, cada gravação com o SQL e o desfazer aprovados antes (o do Corretor está na rodada 4); Cliente e Investidor na rodada 5; Fornecedor na 6 (a MCC, que já tinha o e-mail da conta de leitura — nada criado); Parceiro na 7 (espaço de teste para a MCC); Síndico na 8 (Gabriela Guimenti, de teste, pelo link) |
 | P3 | ✅ **Fechada (06/12).** Dos 12 cabeçalhos antigos, 4 quebravam o título (CentralObra, EcommerceDashboard, ParametricEstimator, ProcurementModule) → §20.0.1. 6 cabem em 1 linha a 768/1024 e ficam como estão (BIDashboard, LaborCargos, ServicesPipeline, BlueprintModule, DiaryProjectsList, WarrantyModule). `PlanningList` é código morto (não está em rota). `OpuraGovernanceModule` não tem `<h1>` na org medida (abre vazio sem org específica) — sem defeito medível. | — | — |
 | P4 | ✅ **Fechada (06/12), sem defeito.** Colaboradores e Rubricas a 768/1024: nada cortado, título em 1 linha; o `md:flex-nowrap` cabe. | — | — |
 | P5 | ✅ **Fechada (06/12).** Planejamento a 768/1024: "Atualizar dados" inteiro, nada cortado no topo. | — | — |

@@ -343,12 +343,14 @@ export const ChoiceButton: React.FC<BtnProps & { selected?: boolean }> = ({ chil
 );
 
 /** Ação em texto dentro de uma linha de tabela (ex.: "Recibo Nº 000001"). Não
- *  aumenta a altura da linha como os botões h-9; cor do acento do portal. */
+ *  aumenta a altura da linha como os botões h-9; cor do acento do portal.
+ *  No dedo, a área de toque cresce sem mexer na linha (py-2 + -my-2): "Editar", "Remover",
+ *  "Concluir" e "Editar ficha" tinham 19–20 px no Portal do Síndico (08/12/2026). */
 export const TextLinkButton: React.FC<BtnProps> = ({ children, className = '', ...rest }) => (
     <button
         type="button"
         {...rest}
-        className={`inline-flex items-center gap-1.5 text-[13px] font-medium text-[#C24428] hover:text-[#E1553C] transition-colors disabled:opacity-50 disabled:cursor-wait ${className}`}
+        className={`inline-flex items-center gap-1.5 text-[13px] font-medium text-[#C24428] hover:text-[#E1553C] transition-colors disabled:opacity-50 disabled:cursor-wait pointer-coarse:py-2 pointer-coarse:-my-2 ${className}`}
     >
         {children}
     </button>

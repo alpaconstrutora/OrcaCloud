@@ -355,7 +355,9 @@ const PainelVisaoGeral: React.FC<{
                 <PortalCard key={c.id}>
                     <CardHeader title={c.nome} subtitle={c.codigo ? `Código ${c.codigo}` : undefined}
                         right={<TextLinkButton onClick={() => setEditandoFicha(c)}>Editar ficha</TextLinkButton>} />
-                    <div className="px-5 pb-4 grid md:grid-cols-2 gap-x-10">
+                    {/* Colunas pela largura do CARTÃO: ao lado do menu, a 768, 2 colunas partiam "Condomínio Bella /
+                        Vista" e o mandato em duas linhas (08/12/2026). */}
+                    <div className="@container"><div className="px-5 pb-4 grid @xl:grid-cols-2 gap-x-10">
                         <div>
                             <DetailField label="Razão social">{c.razaoSocial || '—'}</DetailField>
                             <DetailField label="CNPJ">{c.cnpj || '—'}</DetailField>
@@ -369,10 +371,11 @@ const PainelVisaoGeral: React.FC<{
                             </DetailField>
                             <DetailField label="Unidades">{dados.unidades.filter(u => u.condominioId === c.id).length}</DetailField>
                         </div>
-                    </div>
+                    </div></div>
                 </PortalCard>
             ))}
-            <div className="grid md:grid-cols-2 gap-6">
+            {/* Lado a lado só com 672px de área (a 768 cada um ficava com ~220px). */}
+            <div className="@container"><div className="grid @2xl:grid-cols-2 gap-6">
                 <PortalCard>
                     <CardHeader title="Avisos recentes" right={<Megaphone className="w-4 h-4 text-gray-300" />} />
                     <ul className="px-5 pb-4 space-y-2">
@@ -399,7 +402,7 @@ const PainelVisaoGeral: React.FC<{
                         {!dados.manutencao.some(m => m.proximoVencimento) && <li className="text-sm text-gray-400">Nenhuma manutenção programada.</li>}
                     </ul>
                 </PortalCard>
-            </div>
+            </div></div>
             <FichaDoCondominioSheet condominio={editandoFicha} identidade={identidade} logado={logado}
                 onClose={() => setEditandoFicha(null)}
                 onSalvo={m => { setEditandoFicha(null); notify(m); onAlterado(); }} />

@@ -66,12 +66,14 @@ const PainelUnidadesDoPredio: React.FC<Props> = ({ condominios, unidades, rateio
                             title={c.nome}
                             subtitle={`${doPredio.length} ${doPredio.length === 1 ? 'unidade' : 'unidades'} · ${ocupadas} com ocupante`}
                         />
-                        <div className="overflow-x-auto">
-                            <table className="w-full">
+                        {/* Largura mínima: sem ela as 5 colunas encolhiam juntas a 768 e Ocupantes ficava com um nome por
+                            linha (~140px por unidade, 08/12/2026). Agora a tabela rola e Ocupantes tem 16rem. */}
+                        <div className="overflow-x-auto @container">
+                            <table className="w-full min-w-[720px]">
                                 <thead className="border-y border-[#ECECEF] bg-[#FAFAFB]">
                                     <tr>
                                         <Th>Unidade</Th>
-                                        <Th>Ocupantes</Th>
+                                        <Th className="min-w-[16rem]">Ocupantes</Th>
                                         <Th className="text-right">Fração</Th>
                                         <Th className="text-right">Última cota</Th>
                                         <Th>Situação</Th>

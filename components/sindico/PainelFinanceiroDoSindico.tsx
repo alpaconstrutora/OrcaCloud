@@ -425,7 +425,7 @@ const ResumoDoMes: React.FC<{
                         </li>
                     ))}
                     {abertas.length > 8 && (
-                        <li><button type="button" onClick={() => onIr('pagar')} className="text-[13px] font-medium text-[#C24428] hover:text-[#E1553C]">Ver todas em Contas a pagar</button></li>
+                        <li><button type="button" onClick={() => onIr('pagar')} className="text-[13px] font-medium text-[#C24428] hover:text-[#E1553C] pointer-coarse:py-2">Ver todas em Contas a pagar</button></li>
                     )}
                 </ul>
             </PortalCard>

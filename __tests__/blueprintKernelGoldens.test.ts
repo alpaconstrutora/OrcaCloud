@@ -856,17 +856,17 @@ const CASES: Record<string, { walls: Wall[]; spaces: number; hash: string }> = {
   grid3: {
     walls: grid(3),
     spaces: 9,
-    hash: '910b8064b4b021407cad6b428983ea434e2f80f91095766fcc59f136b655b7e8',
+    hash: '84ee0b77e7a66a238437bd9a01cf863886074087ab8d32e11bc1b9584e671386',
   },
   grid7: {
     walls: grid(7),
     spaces: 49,
-    hash: '57fcafe4dcaee57a855da49814cbadd33fee4ff61be96ded2118179a348ae598',
+    hash: '65a56ed92e094f2f30bdf455547a2b0875ebc4d74763aea1374ac3fc0f90ac44',
   },
   grid12: {
     walls: grid(12),
     spaces: 144,
-    hash: '416dbf585be88707836e84b5ce42c92abc7ebf7a3909e54a75ad9d00893076a4',
+    hash: '0b2058a2fe04368c09ea5cbf2461a21014357ba5513009c00d269456e721a19e',
   },
 
   // Três anéis encaixados sem se tocarem: exercita contenção entre componentes
@@ -874,7 +874,7 @@ const CASES: Record<string, { walls: Wall[]; spaces: number; hash: string }> = {
   ilhaAninhada: {
     walls: [...grid(1, 24000), ...grid(1, 12000, 6000, 6000), ...grid(1, 4000, 10000, 10000)],
     spaces: 3,
-    hash: 'f13cdad63d6dc15db6116630935d74f4008d5201554acfc8a561ffc5ff40ff48',
+    hash: '84434e93d14e4b450b3eb14185e1f61074b925468870cab099bc2f800dd1bca6',
   },
 
   // 14 retas oblíquas em posição geral. O deslocamento quadrático na ponta superior
@@ -884,7 +884,7 @@ const CASES: Record<string, { walls: Wall[]; spaces: number; hash: string }> = {
   obliquos: {
     walls: Array.from({ length: 14 }, (_, i) => line(i * 700, 0, 9000 - i * i * 40, 9000)),
     spaces: 78,
-    hash: '8818b122907e53b681c9410a7f08da20b09afa83daf00048dee47ecccdcc5b0a',
+    hash: 'd2f8437a1cf5b804ffa7077078a84903a89941c1402afb460905e5e6c0185850',
   },
 
   // Verticais a 0 / 4000 / 4003 / 8000 / 8004 mm: pares dentro e fora da tolerância
@@ -895,7 +895,7 @@ const CASES: Record<string, { walls: Wall[]; spaces: number; hash: string }> = {
       ...[0, 3000, 6000].map((y) => line(0, y, 8004, y)),
     ],
     spaces: 4,
-    hash: '7c1cbe4f418e0f4265c0deb9660d16554aac20ba0e4ebbfe06e4d20def722fc6',
+    hash: '898446839dd4de770da9752d4b4f1db6f5cfcaecbb67e0d2ea6f21f411b8be3b',
   },
 };
 

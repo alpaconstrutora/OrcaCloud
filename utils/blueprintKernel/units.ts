@@ -799,7 +799,17 @@
  * igual; muda o DERIVADO só em desenho com separador no tipo (no banco em 07/12: nenhum). Goldens, marcos de casa/prédio
  * e os testes de kernel passaram com a string em 0.112.0 (632).
  */
-export const KERNEL_VERSION = 'blueprint-kernel-ts-0.113.0';
+/**
+ * ─── 0.113.0 → 0.114.0 (07/12/2026) — ESPESSURA DO GUARDA-CORPO ─────────
+ *
+ * Pedido: *"As varandas estão sendo geradas desalinhadas com a face externa do prédio. Ela deve ter a mesma largura da
+ * parede que está inserida."* `GuardaCorpo.espessuraMm?` (mm inteiro > 0; ausente = os 50 mm nominais), aceito em
+ * `AddGuardaCorpo` e `SetGuardaCorpoProps` (null tira). O guarda-corpo na linha da fachada leva a espessura da parede
+ * (`utils/blueprintGuardaCorpoNaParede.ts`, na importação e no botão "Alinhar às paredes"). Forma nova só quando usada —
+ * omitida no canônico quando ausente; desenho antigo só muda pela string. Goldens e marcos passaram com a string em
+ * 0.113.0.
+ */
+export const KERNEL_VERSION = 'blueprint-kernel-ts-0.114.0';
 
 /**
  * Tolerância de junção/snap em milímetros.

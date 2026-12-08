@@ -90,6 +90,8 @@ export type BlueprintTool =
    * × sala) em dois ambientes. Não é parede: não entra no quantitativo.
    */
   | 'separador'
+  /** CORTAR TRECHO (07/12/2026): dois cliques ao longo da parede selecionada; o trecho entre eles sai. */
+  | 'cortar-trecho'
   /**
    * PERFIL altimétrico por linha desenhada (fase 4 da topografia). Cliques
    * encadeados como o terreno, mas NÃO cria entidade de kernel: a polilinha é

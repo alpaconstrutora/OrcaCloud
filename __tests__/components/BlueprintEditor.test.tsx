@@ -3109,6 +3109,112 @@ describe('BlueprintEditor · quantitativos', () => {
     expect(within(g2).getAllByRole('row', { name: /^Sugestão/ })).toHaveLength(1);
   }, 60000);
 
+  it('guarda-corpo da varanda (07/12/2026): "Alinhar às paredes" leva o guarda-corpo ao eixo da fachada com a espessura dela, num lote (um Ctrl+Z); sem nada a alinhar, o botão desliga e diz o motivo', async () => {
+    const k = await import('../../utils/blueprintKernel');
+    let m = k.applyCommand(k.emptyModel(), { type: 'AddLevel', name: 'Térreo', elevationMm: 0, defaultHeightMm: 2800 }).model;
+    const t = m.levels[0].id;
+    const w = (ax: number, ay: number, bx: number, by: number, th = 150) => ({ type: 'AddWall', levelId: t, a: k.point(ax, ay), b: k.point(bx, by), thicknessMm: th, heightMm: 2800 }) as const;
+    // A varanda real em miniatura: fachada no eixo x = 25 (200 mm); o guarda-corpo veio do DXF em x = 0 e para 75 mm antes da parede.
+    m = k.applyBatch(m, [
+      w(25, 34160, 25, 35110, 200), w(25, 40768, 25, 43112, 200),
+      w(25, 34160, 2075, 34160), w(2075, 34160, 2075, 43112), w(2075, 43112, 25, 43112),
+      { type: 'AddGuardaCorpo', levelId: t, tipo: 'GUARDA_CORPO', pontos: [k.point(0, 35110), k.point(0, 40693)], rotulo: 'Varanda' },
+    ]).model;
+    loadBranchModel.mockResolvedValue(m);
+    await montar();
+    const user = userEvent.setup();
+    await abrirAba(/^arquitetura$/i);
+    abrirMenusDoRibbon();
+    await user.click(screen.getAllByRole('button', { name: /^guarda-corpos/i }).find((x) => x.getAttribute('title')?.startsWith('Guarda-corpo (1,10 m'))!);
+    const g = () => screen.getByTestId('tarefa-guarda-corpos');
+    await screen.findByTestId('tarefa-guarda-corpos');
+    const alinhar = () => within(g()).getByTestId('alinhar-guarda-corpos');
+    expect(alinhar()).toBeEnabled();
+    expect(alinhar()).toHaveTextContent('Alinhar às paredes (1)');
+    await user.click(alinhar());
+    // Alinhado: nada mais a alinhar; o botão desligado diz por quê.
+    expect(alinhar()).toBeDisabled();
+    expect(alinhar()).toHaveAttribute('title', 'Nenhum guarda-corpo fora do eixo de uma parede da fachada');
+    // O painel da peça mostra o comprimento novo: de 35110 a 40768 = 5,66 m (antes 5,58).
+    expect(within(g()).getByRole('row', { name: 'Peça Varanda' })).toHaveTextContent('5,66');
+    // Um lote só: um Desfazer volta tudo.
+    await user.click(within(screen.getByRole('toolbar')).getByRole('button', { name: /^desfazer/i }));
+    expect(alinhar()).toHaveTextContent('Alinhar às paredes (1)');
+    expect(within(g()).getByRole('row', { name: 'Peça Varanda' })).toHaveTextContent('5,58');
+  }, 60000);
+
+  // 07/12/2026, ponto 6: *"como criar uma divisão em uma parede para gerar união de ambientes? Como cortar / dividir
+  // paredes?"* — Parede › Cortar trecho: dois cliques ao longo da parede selecionada; o trecho entre eles sai.
+  async function duasSalasComPorta() {
+    const k = await import('../../utils/blueprintKernel');
+    let m = k.applyCommand(k.emptyModel(), { type: 'AddLevel', name: 'Térreo', elevationMm: 0, defaultHeightMm: 2800 }).model;
+    const t = m.levels[0].id;
+    const w = (ax: number, ay: number, bx: number, by: number) =>
+      ({ type: 'AddWall', levelId: t, a: k.point(ax, ay), b: k.point(bx, by), thicknessMm: 150, heightMm: 2800 }) as const;
+    m = k.applyBatch(m, [w(0, 0, 8000, 0), w(8000, 0, 8000, 3000), w(8000, 3000, 0, 3000), w(0, 3000, 0, 0), w(4000, 0, 4000, 3000)]).model;
+    const esq = m.spaces.find((s) => s.ring.some((p) => p.x === 0))!.id;
+    const dir = m.spaces.find((s) => s.ring.some((p) => p.x === 8000))!.id;
+    const meio = m.walls.find((x) => x.a.x === 4000 && x.b.x === 4000)!.id;
+    return k.applyBatch(m, [
+      { type: 'NameSpace', spaceId: esq, name: 'Sala' },
+      { type: 'NameSpace', spaceId: dir, name: 'Cozinha' },
+      { type: 'AddOpening', wallId: meio, kind: 'door', offsetMm: 1100, widthMm: 800, heightMm: 2100, sillMm: 0 },
+    ]).model;
+  }
+  // O `useConfirm` não dá nome acessível ao diálogo: acha-se pelo título.
+  /** Dois cliques muito acima e muito abaixo da planta: projetados no eixo da parede, viram as duas pontas dela. */
+  const cortarAParedeInteira = () => {
+    const c = screen.getByRole('application', { name: /área de desenho da planta/i });
+    for (const clientY of [-3000, 4000]) {
+      fireEvent.pointerMove(c, { clientX: 400, clientY, pointerId: 1 });
+      fireEvent.pointerDown(c, { clientX: 400, clientY, button: 0, pointerId: 1, detail: 0 });
+      fireEvent.pointerUp(c, { clientX: 400, clientY, button: 0, pointerId: 1, detail: 0 });
+    }
+  };
+
+  it('Cortar trecho: a parede selecionada perde o trecho entre os dois cliques; a porta no trecho e os nomes que se juntam são perguntados antes; Cancelar não corta', async () => {
+    loadBranchModel.mockResolvedValue(await duasSalasComPorta());
+    await montar();
+    const user = userEvent.setup();
+    await abrirComponentes(user);
+    const paredes = () => screen.getAllByRole('button', { name: /^Excluir Parede/ }).length;
+    expect(paredes()).toBe(5);
+    await user.click(await screen.findByRole('button', { name: /^Parede 5/ }));
+    await abrirAba(/^modificar$/i);
+    await user.click(botao(/^cortar trecho/i));
+    expect(screen.getByText('Clique onde o trecho a cortar começa, ao longo da parede')).toBeInTheDocument();
+    // Cancelar: nada sai.
+    cortarAParedeInteira();
+    let dialogo = (await screen.findByText('Cortar o trecho da parede')).closest<HTMLElement>('[role="dialog"]')!;
+    expect(dialogo).toHaveTextContent(/sai junto/);
+    expect(dialogo).toHaveTextContent(/viram um ambiente só/);
+    await user.click(within(dialogo).getByRole('button', { name: /cancelar/i }));
+    expect(paredes()).toBe(5);
+    // Confirmar: a parede do meio sai inteira (os cliques passam das pontas) e a porta vai junto.
+    cortarAParedeInteira();
+    dialogo = (await screen.findByText('Cortar o trecho da parede')).closest<HTMLElement>('[role="dialog"]')!;
+    await user.click(within(dialogo).getByRole('button', { name: /^cortar$/i }));
+    await waitFor(() => expect(paredes()).toBe(4));
+    expect(screen.queryByRole('button', { name: /^Excluir Porta/ })).toBeNull();
+    // A ferramenta encerra: volta ao Selecionar.
+    expect(screen.queryByText('Clique onde o trecho a cortar começa, ao longo da parede')).toBeNull();
+  }, 60000);
+
+  it('Cortar trecho fica desligado em parede curva e diz por quê', async () => {
+    const k = await import('../../utils/blueprintKernel');
+    const m = await duasSalasComPorta();
+    const curva = { ...m, walls: m.walls.map((w, i) => (i === 0 ? { ...w, arco: { centro: k.point(4000, -3000), raioMm: 5000 } } : w)) } as typeof m;
+    loadBranchModel.mockResolvedValue(curva);
+    await montar();
+    const user = userEvent.setup();
+    await abrirComponentes(user);
+    await user.click(await screen.findByRole('button', { name: /^Parede 1/ }));
+    await abrirAba(/^modificar$/i);
+    const b = botao(/^cortar trecho/i);
+    expect(b).toBeDisabled();
+    expect(b).toHaveAttribute('title', expect.stringMatching(/Parede curva/));
+  }, 60000);
+
   it('biblioteca de materiais (E7.4): a tela lista os materiais e o uso no desenho; criar valida e grava; o seletor da biblioteca põe o código na camada do piso; o quantitativo mostra massa e custo; o ribbon conta os códigos fora da biblioteca', async () => {
     const porcelanato = { id: 'mat_1', organization_id: 'org_1', codigo: 'INT-PORCELANATO', nome: 'Porcelanato', fonte: 'INTERNA', unidade: 'm²', custo: 120, fabricante: 'Portobello', densidade_kg_m3: 2300, condutividade_w_mk: 1.05, cor: '#f1f5f9', funcao: 'ACABAMENTO', espessura_padrao_mm: 10, propriedades: {}, active: true, created_at: '', updated_at: '' };
     const contrapiso = { ...porcelanato, id: 'mat_2', codigo: 'INT-CONTRAPISO', nome: 'Contrapiso', unidade: 'm³', custo: 600, densidade_kg_m3: 2000, condutividade_w_mk: 1.15, funcao: 'REVESTIMENTO', espessura_padrao_mm: 40 };

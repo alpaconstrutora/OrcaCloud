@@ -2423,6 +2423,11 @@ export interface GuardaCorpo {
   rotulo?: string | null;
   /** Nasceu da sugestão automática (borda de laje/escada) e ainda não foi confirmado. */
   sugerido?: boolean | null;
+  /**
+   * Espessura em planta, mm inteiro > 0 (0.114.0, 07/12/2026). Ausente = a nominal de 50 mm. O guarda-corpo da varanda na
+   * linha da fachada leva a espessura da parede dela (`utils/blueprintGuardaCorpoNaParede.ts`): as faces se alinham.
+   */
+  espessuraMm?: number;
 }
 
 /**

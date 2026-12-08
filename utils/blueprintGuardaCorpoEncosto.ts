@@ -194,7 +194,7 @@ export function alvosDeEncosto(model: BlueprintModel, levelId: ObjectId, exceto?
         id: g.id,
         a: g.pontos[i - 1],
         b: g.pontos[i],
-        espessuraMm: ESPESSURA_DO_GUARDA_CORPO_MM,
+        espessuraMm: g.espessuraMm ?? ESPESSURA_DO_GUARDA_CORPO_MM,
       });
     }
   }

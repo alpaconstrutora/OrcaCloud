@@ -21,13 +21,15 @@ interface Props {
   /** Lança as sugestões dadas (todas quando vazio) num lote. */
   onLancar: (quais: SugestaoDeGuardaCorpo[]) => void;
   onAceitarTodos: () => void;
+  /** "Alinhar às paredes": quantos guarda-corpos estão fora do eixo de uma parede da fachada e o lote que os leva para lá. */
+  alinhar: { quantos: number; onAlinhar: () => void };
   onSelecionar: (id: ObjectId) => void;
 }
 
 const m = (mm: number) => (mm / 1000).toFixed(2).replace('.', ',');
 const fmt = (n: number) => n.toFixed(2).replace('.', ',');
 
-export default function PainelGuardaCorpos({ nomeDoPavimento, pecas, resumo, sugestao, hipoteses, onHipoteses, onLancar, onAceitarTodos, onSelecionar }: Props) {
+export default function PainelGuardaCorpos({ nomeDoPavimento, pecas, resumo, sugestao, hipoteses, onHipoteses, onLancar, onAceitarTodos, alinhar, onSelecionar }: Props) {
   const avisosPorPeca = new Map<ObjectId, AvisoDeGuardaCorpo[]>(pecas.map((g) => [g.id, conferirGuardaCorpo(g)]));
   return (
     <div className="space-y-4" data-testid="tarefa-guarda-corpos">
@@ -99,8 +101,20 @@ export default function PainelGuardaCorpos({ nomeDoPavimento, pecas, resumo, sug
       <div>
         <div className="mb-1 flex items-center gap-2">
           <h4 className="text-xs font-semibold text-slate-700">Peças do pavimento ({pecas.length})</h4>
+          {pecas.length > 0 && (
+            <button
+              type="button"
+              onClick={alinhar.onAlinhar}
+              disabled={alinhar.quantos === 0}
+              data-testid="alinhar-guarda-corpos"
+              title={alinhar.quantos === 0 ? 'Nenhum guarda-corpo fora do eixo de uma parede da fachada' : 'Leva cada guarda-corpo que continua uma parede da fachada para o eixo dela, com a espessura dela, preso nas pontas das paredes'}
+              className="ml-auto rounded border border-slate-300 bg-white px-2 py-0.5 text-[11px] font-medium text-slate-700 hover:bg-slate-50 disabled:cursor-not-allowed disabled:opacity-50"
+            >
+              Alinhar às paredes{alinhar.quantos > 0 ? ` (${alinhar.quantos})` : ''}
+            </button>
+          )}
           {resumo.sugeridos > 0 && (
-            <button type="button" onClick={onAceitarTodos} data-testid="aceitar-guarda-corpos" className="ml-auto rounded border border-blue-300 bg-blue-50 px-2 py-0.5 text-[11px] font-medium text-blue-800 hover:bg-blue-100">
+            <button type="button" onClick={onAceitarTodos} data-testid="aceitar-guarda-corpos" className="rounded border border-blue-300 bg-blue-50 px-2 py-0.5 text-[11px] font-medium text-blue-800 hover:bg-blue-100">
               Aceitar {resumo.sugeridos} sugerida(s)
             </button>
           )}

@@ -735,7 +735,7 @@ export type Command =
   | { type: 'AddVistaDependente'; levelId: ObjectId; nome: string; recorte: { minX: number; minY: number; maxX: number; maxY: number }; denominador?: number }
   | { type: 'SetVistaDependenteProps'; vistaId: ObjectId; nome?: string; recorte?: { minX: number; minY: number; maxX: number; maxY: number }; denominador?: number }
   | { type: 'DeleteVistaDependente'; vistaId: ObjectId }
-  | { type: 'AddGuardaCorpo'; levelId: ObjectId; tipo: TipoDeGuardaCorpo; pontos: Point[]; alturaMm?: number; material?: MaterialDeGuardaCorpo; itemCode?: string; descricao?: string; rotulo?: string | null; sugerido?: boolean }
+  | { type: 'AddGuardaCorpo'; levelId: ObjectId; tipo: TipoDeGuardaCorpo; pontos: Point[]; alturaMm?: number; material?: MaterialDeGuardaCorpo; itemCode?: string; descricao?: string; rotulo?: string | null; sugerido?: boolean; espessuraMm?: number }
   /**
    * FASES DE REFORMA (E10.2): marca paredes, aberturas, estruturas e componentes
    * de uma vez. `null` ou `'NOVO'` apaga a chave (NOVO é o padrão e a ausência).
@@ -749,7 +749,7 @@ export type Command =
   | { type: 'DeleteEtapa'; etapaId: ObjectId }
   /** Campo omitido fica como está; `null` apaga. A demolição tem de vir depois do nascimento. */
   | { type: 'SetEtapaDasPecas'; ids: ObjectId[]; etapaId?: ObjectId | null; demolidaEmEtapaId?: ObjectId | null }
-  | { type: 'SetGuardaCorpoProps'; guardaCorpoId: ObjectId; tipo?: TipoDeGuardaCorpo; pontos?: Point[]; alturaMm?: number; material?: MaterialDeGuardaCorpo; itemCode?: string; descricao?: string; rotulo?: string | null; sugerido?: boolean | null }
+  | { type: 'SetGuardaCorpoProps'; guardaCorpoId: ObjectId; tipo?: TipoDeGuardaCorpo; pontos?: Point[]; alturaMm?: number; material?: MaterialDeGuardaCorpo; itemCode?: string; descricao?: string; rotulo?: string | null; sugerido?: boolean | null; espessuraMm?: number | null }
   | { type: 'MoveGuardaCorpo'; guardaCorpoId: ObjectId; dx: number; dy: number }
   | { type: 'DeleteGuardaCorpo'; guardaCorpoId: ObjectId }
   /**
@@ -2882,6 +2882,7 @@ function aplicarSemHash(
           descricao: command.descricao ?? '',
           rotulo: command.rotulo?.trim().slice(0, MAX_ROTULO_DE_GUARDA_CORPO) || null,
           ...(command.sugerido ? { sugerido: true } : {}),
+          ...(command.espessuraMm !== undefined ? { espessuraMm: espessuraDoGuardaCorpo(command.espessuraMm) } : {}),
         },
       ];
       diff.created.push(id);
@@ -2905,6 +2906,10 @@ function aplicarSemHash(
       if (command.sugerido !== undefined) {
         if (command.sugerido) g.sugerido = true;
         else delete g.sugerido;
+      }
+      if (command.espessuraMm !== undefined) {
+        if (command.espessuraMm === null) delete g.espessuraMm;
+        else g.espessuraMm = espessuraDoGuardaCorpo(command.espessuraMm);
       }
       diff.updated.push(g.id);
       break;
@@ -6608,6 +6613,12 @@ function usoDoBloco(u: UsoDoBloco): UsoDoBloco {
 }
 
 /** Os trechos a tirar de uma parede de `len` mm (cortados a ela, ordenados) e o que sobra — sem pedaço menor que 1 mm. */
+/** Espessura do guarda-corpo (0.114.0): mm INTEIRO > 0 — sem arredondar, para meio milímetro não virar outro número calado. */
+function espessuraDoGuardaCorpo(v: number): number {
+  if (!Number.isInteger(v) || v <= 0) throw new KernelError('BAD_RAILING_THICKNESS', `Espessura do guarda-corpo inválida: ${v} (mm inteiro > 0)`);
+  return v;
+}
+
 function sobraDoTrecho(len: number, trechos: readonly { deMm: number; ateMm: number }[]) {
   const tirar = trechos
     .map((t) => [Math.max(0, Math.min(t.deMm, t.ateMm)), Math.min(len, Math.max(t.deMm, t.ateMm))] as const)

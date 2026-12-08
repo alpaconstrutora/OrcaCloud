@@ -34,6 +34,7 @@ import {
   type AncoragemIfc,
 } from '../../utils/ancoragemImportacao';
 import { cmParaMm, mmParaCm } from '../../utils/blueprintMedidaCm';
+import { comandoDoGuardaCorpoImportado } from '../../utils/blueprintGuardaCorpoNaParede';
 
 /**
  * Importar PAREDES de um DXF.
@@ -450,8 +451,11 @@ export default function PainelImportarDxf({ model, levelIdAtivo, onImportar, onF
         });
       }
     }
+    // Varanda (07/12/2026): o traço do gradil entra na LINHA da parede da fachada, com a espessura dela — senão fica fora
+    // das faces e o ambiente da varanda fecha torto (`comandoDoGuardaCorpoImportado`).
+    const paredesDoLote = paredes.map((p) => ({ a: { x: p.a.x + dx, y: p.a.y + dy }, b: { x: p.b.x + dx, y: p.b.y + dy }, thicknessMm: Math.max(1, p.espessuraMm) }));
     for (const g of guardaCorpos) {
-      comandos.push({ type: 'AddGuardaCorpo', levelId: levelIdAtivo, tipo: 'GUARDA_CORPO', pontos: [{ x: g.a.x + dx, y: g.a.y + dy }, { x: g.b.x + dx, y: g.b.y + dy }] });
+      comandos.push(comandoDoGuardaCorpoImportado(levelIdAtivo, [{ x: g.a.x + dx, y: g.a.y + dy }, { x: g.b.x + dx, y: g.b.y + dy }], paredesDoLote));
     }
     for (const m of muros) {
       comandos.push({ type: 'AddMuro', levelId: levelIdAtivo, tipo: 'ALVENARIA', pontos: [{ x: m.a.x + dx, y: m.a.y + dy }, { x: m.b.x + dx, y: m.b.y + dy }], ...(m.espessuraMm ? { espessuraMm: m.espessuraMm } : {}) });

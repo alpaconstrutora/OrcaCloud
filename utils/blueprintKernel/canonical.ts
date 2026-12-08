@@ -662,6 +662,7 @@ function projetar(model: BlueprintModel): {
       descricao: g.descricao,
       rotulo: g.rotulo ?? null,
       sugerido: g.sugerido ? true : undefined,
+      espessuraMm: g.espessuraMm,
       parametros: parametrosCanonicos(g.parametros),
     }),
     (x, y) => nivel(x.levelId) - nivel(y.levelId) || x.pontos[0].x - y.pontos[0].x || x.pontos[0].y - y.pontos[0].y || cmpStr(x.tipo, y.tipo),
@@ -1753,6 +1754,8 @@ export interface CanonicalPayload {
     descricao: string;
     rotulo: string | null;
     sugerido?: boolean;
+    /** 0.114.0: só quando definida. */
+    espessuraMm?: number;
     parametros?: Parametros;
   }[];
   /** Trechos de rodapé. Ausente sob kernel < 0.55.0 e em desenho sem nenhum. */
@@ -2405,6 +2408,7 @@ export function modelFromCanonicalPayload(payload: CanonicalPayload): BlueprintM
       descricao: g.descricao,
       rotulo: g.rotulo,
       ...(g.sugerido ? { sugerido: true } : {}),
+      ...(g.espessuraMm !== undefined ? { espessuraMm: g.espessuraMm } : {}),
       ...(g.parametros && Object.keys(g.parametros).length > 0 ? { parametros: { ...g.parametros } } : {}),
     });
   });

@@ -14510,6 +14510,9 @@ export default function BlueprintEditor({ study, branchId, onBack, onTrocarRamo,
             comandosDaPontaDoSeparador={loteDaPontaDoLimite}
             comandosDeDeslocarSeparadores={(ids, delta) => [comandoDeTranslacao([], ids, [], [], delta)]}
             espessuraMm={espessura}
+            ortogonal={ortogonal}
+            onAlternarOrtogonal={() => setOrtogonal((v) => !v)}
+            encaixesAtivos={encaixesAtivos}
             nomeOriginal={nomeOriginalDoAmbiente}
             onAlternarNomeOriginal={() => setNomeOriginalDoAmbiente((v) => !v)}
             model={editor.model}

@@ -16,7 +16,7 @@
  * aqui: os callbacks de desenho são vazios.
  */
 import React, { useEffect, useMemo, useRef, useState } from 'react';
-import { Building2, Combine, DoorOpen, PanelLeftClose, PanelLeftOpen, Pencil, Scissors, Settings2, Shapes, Spline, SquarePlus, Tag, Trash2 } from 'lucide-react';
+import { Building2, Combine, DoorOpen, Grid3x3, PanelLeftClose, PanelLeftOpen, Pencil, Scissors, Settings2, Shapes, Spline, SquarePlus, Tag, Trash2 } from 'lucide-react';
 import type { BlueprintModel, Command, Point } from '../../utils/blueprintKernel';
 import { planoComNomesJuntados, planoDeExclusao, planoDeUniao } from '../../utils/blueprintUnirAmbientes';
 import { areasComParedesDoPavimento, dentroDoAmbiente } from '../../utils/blueprintUnidades';
@@ -103,6 +103,14 @@ export interface PropsDaTelaAmbientes {
   onCriarRetangulo?: (eixos: { a: Point; b: Point }[]) => void;
   /** A espessura de parede do editor — a que o `onCriarRetangulo` aplica; a prévia do retângulo de paredes usa a mesma. */
   espessuraMm?: number;
+  /**
+   * A trava 90° do EDITOR (F8 / "Trava 90°", ligada por padrão) e o alternar dela (08/12/2026: "a trava de 90 graus nao
+   * esta funcionando na tela de ambiente?"). Sem isto a planta da tela desenhava sempre solta — só o Shift travava.
+   */
+  ortogonal?: boolean;
+  onAlternarOrtogonal?: () => void;
+  /** Os encaixes do ímã ligados no EDITOR (menu Encaixes) — a mesma escolha vale aqui. Ausente = todos. */
+  encaixesAtivos?: ReadonlySet<string>;
   /**
    * "Ajustar separadores" (07/12/2026): o lote de arrastar a ponta de um separador — o do `moverPontaLimite` do editor
    * (leva junto a ponta do vizinho que encosta nela). A tela confere se ele junta cômodos com nome antes de rodar. Sem
@@ -249,6 +257,9 @@ export default function TelaAmbientes({
   onAddSeparador,
   onCriarRetangulo,
   espessuraMm = 150,
+  ortogonal = false,
+  onAlternarOrtogonal,
+  encaixesAtivos,
   comandosDaPontaDoSeparador,
   comandosDeDeslocarSeparadores,
 }: PropsDaTelaAmbientes) {
@@ -1163,6 +1174,13 @@ export default function TelaAmbientes({
             </button>
           </span>
         )}
+        {ferramenta != null && (
+          <span title={onAlternarOrtogonal ? (ortogonal ? 'Trava 90° ligada: o traço trava em 90° · Shift libera · F8 alterna' : 'Trava 90° desligada: o traço segue o cursor · Shift trava · F8 alterna') : 'Indisponível nesta tela'}>
+            <button type="button" aria-pressed={ortogonal} disabled={!onAlternarOrtogonal} onClick={() => onAlternarOrtogonal?.()} className="inline-flex h-8 items-center gap-1 rounded-[6px] border border-gray-300 bg-white px-2.5 text-sm font-medium text-gray-700 enabled:hover:bg-gray-50 disabled:cursor-not-allowed disabled:opacity-50 aria-pressed:border-primary aria-pressed:bg-primary/10 aria-pressed:text-primary">
+              <Grid3x3 className="h-4 w-4" aria-hidden="true" /> Trava 90°
+            </button>
+          </span>
+        )}
       </div>
 
       <div className="flex items-stretch gap-4">
@@ -1224,6 +1242,8 @@ export default function TelaAmbientes({
             // Separador não tem espessura: a prévia é a linha fina.
             espessuraMm={ferramenta === 'CRIAR' && formaDoCriar !== 'PAREDES' ? 0 : espessuraMm}
             passoGradeMm={null}
+            ortogonal={ortogonal}
+            encaixesAtivos={encaixesAtivos}
             onClicarAmbiente={divisao?.etapa === 'RESUMO' ? nada : alternar}
             coresDosAmbientes={cores}
             mostrarRotulosAmbiente

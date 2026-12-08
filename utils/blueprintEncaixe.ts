@@ -293,10 +293,15 @@ export function encaixeGeometrico(
       }
     }
 
+    // ⚠️ No EIXO e nas FACES (08/12/2026): só o eixo dava o pé, e ele ganha do `SOBRE` pela prioridade — o separador
+    // do "Dividir ambiente" saía da face de uma parede e ia parar no MEIO da parede da frente. Entre o pé no eixo e o
+    // pé na face, decide a distância ao cursor, como entre dois candidatos do mesmo tipo.
     if (quer('PERPENDICULAR') && ancora) {
-      const pe = projetar(s.a, s.b, ancora);
-      if (pe && pe.t >= 0 && pe.t <= 1 && dist(pe.ponto, mundo) <= limite) {
-        candidatos.push({ ponto: pe.ponto, tipo: 'PERPENDICULAR', id: s.id });
+      for (const [la, lb] of [[s.a, s.b] as [Ponto2D, Ponto2D], ...faces(s)]) {
+        const pe = projetar(la, lb, ancora);
+        if (pe && pe.t >= 0 && pe.t <= 1 && dist(pe.ponto, mundo) <= limite) {
+          candidatos.push({ ponto: pe.ponto, tipo: 'PERPENDICULAR', id: s.id });
+        }
       }
     }
   }

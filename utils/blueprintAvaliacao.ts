@@ -19,7 +19,7 @@
  */
 import {
   areaConstruidaMm2,
-  areaRecuada,
+  areaRecuada, paredesDaArea,
   contornoExternoDoNivel,
   polygonArea,
   wallLength,
@@ -167,7 +167,9 @@ export function avaliar(e: EntradasDaAvaliacao, h: HipotesesDaAvaliacao = HIPOTE
   };
   const areaConstruida = model.levels.reduce((s, l) => s + areaConstruidaMm2(model, l), 0) / 1e6;
   const paredesDoNivel = (levelId: ObjectId) => model.walls.filter((w) => w.levelId === levelId);
-  const areaUtil = model.spaces.reduce((s, sp) => s + areaRecuada(sp.ring, paredesDoNivel(sp.levelId)).areaMm2, 0) / 1e6;
+  // Guarda-corpo conta como parede na área (08/12/2026).
+  const paraArea = paredesDaArea(model);
+  const areaUtil = model.spaces.reduce((s, sp) => s + areaRecuada(sp.ring, paraArea.filter((w) => w.levelId === sp.levelId)).areaMm2, 0) / 1e6;
   const todosOsNos = [...grafos.values()].flatMap((g) => g.nos.map((n) => ({ g, n })));
 
   // 1. Programa (E4.3)

@@ -146,7 +146,7 @@ describe('esquadria configurável — a assinatura e o quadro (quant-1.29.0)', (
     expect(quadro).toHaveLength(2);
     const porCfg = Object.fromEntries(quadro.map((l) => [l.configuracao, l.quantidade]));
     expect(porCfg).toEqual({ '2 folhas: de correr · de correr': 2, '3 folhas: fixa · de abrir · de correr + bandeira basculante': 1 });
-    expect(POLITICA_PADRAO.version).toBe('quant-1.29.0');
+    expect(POLITICA_PADRAO.version).toBe('quant-1.30.0');
   });
 
   it('a descrição é vazia sem configuração', () => {

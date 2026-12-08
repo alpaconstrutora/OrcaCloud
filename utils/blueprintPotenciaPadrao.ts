@@ -32,7 +32,7 @@
  * 9.5.2.2.2 continua conferindo o declarado.
  */
 import {
-  areaRecuada,
+  areaRecuada, paredesDaArea,
   pointInPolygon,
   type BlueprintModel,
   type Command,
@@ -123,7 +123,7 @@ export function contextoDoAmbiente(
   const space = model.spaces.find((s) => s.levelId === levelId && dentroDe(s.ring, s.holes, at));
   if (!space) return null;
   const paredes = model.walls.filter((w) => w.levelId === levelId);
-  const areaM2 = areaRecuada(space.ring, paredes).areaMm2 / 1_000_000;
+  const areaM2 = areaRecuada(space.ring, paredesDaArea(model).filter((w) => w.levelId === levelId)).areaMm2 / 1_000_000;
   const tipo = etiquetaDoAmbiente(space, model.labels)?.tipoDeAmbiente ?? null;
   const existentes = (model.terminais ?? []).filter(
     (t) =>

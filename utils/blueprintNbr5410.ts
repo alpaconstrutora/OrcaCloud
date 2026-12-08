@@ -23,7 +23,7 @@
  * Módulo puro: cada regra é uma função de modelo → achados, testável sem tela.
  */
 import {
-  areaRecuada,
+  areaRecuada, paredesDaArea,
   pointInPolygon,
   type BlueprintModel,
   type Circuito,
@@ -150,7 +150,7 @@ function regra9521(model: BlueprintModel, levelId: ObjectId | null): RegraConfer
   const naoAvaliado: string[] = [];
   for (const a of ambientes) {
     const paredes = model.walls.filter((w) => w.levelId === a.space.levelId);
-    const areaM2 = areaRecuada(a.space.ring, paredes).areaMm2 / 1_000_000;
+    const areaM2 = areaRecuada(a.space.ring, paredesDaArea(model).filter((w) => w.levelId === a.space.levelId)).areaMm2 / 1_000_000;
     const c = conferirIluminacao(a.space, model.terminais ?? [], areaM2, a.tipo);
     const faltas: string[] = [];
     if (c.faltaLuzDeTeto) faltas.push('sem ponto de luz no teto');
@@ -229,7 +229,7 @@ function regra95221(model: BlueprintModel, levelId: ObjectId | null): RegraConfe
   for (const a of ambientes) {
     if (!a.tipo) continue;
     const paredes = model.walls.filter((w) => w.levelId === a.space.levelId);
-    const areaM2 = areaRecuada(a.space.ring, paredes).areaMm2 / 1_000_000;
+    const areaM2 = areaRecuada(a.space.ring, paredesDaArea(model).filter((w) => w.levelId === a.space.levelId)).areaMm2 / 1_000_000;
     const c = conferirTomadas(a.space, a.tipo, paredes, model.terminais ?? [], areaM2);
     if (!c) continue;
     avaliados++;

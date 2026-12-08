@@ -2404,6 +2404,11 @@ export const ALTURA_PADRAO_DO_GUARDA_CORPO_MM: Record<TipoDeGuardaCorpo, number>
 export const ALTURA_MINIMA_DO_GUARDA_CORPO_MM = 1100;
 export const FAIXA_DO_CORRIMAO_MM: readonly [number, number] = [800, 920];
 export const MAX_ROTULO_DE_GUARDA_CORPO = 40;
+/**
+ * Espessura NOMINAL do guarda-corpo, mm — a que vale sem `espessuraMm` (desenho, 3D, encosto, contorno e área). Uma só
+ * fonte: a área (`paredesDaArea`) e o desenho têm de ver a mesma peça.
+ */
+export const ESPESSURA_NOMINAL_DO_GUARDA_CORPO_MM = 50;
 
 export interface GuardaCorpo {
   id: ObjectId;
@@ -2424,7 +2429,7 @@ export interface GuardaCorpo {
   /** Nasceu da sugestão automática (borda de laje/escada) e ainda não foi confirmado. */
   sugerido?: boolean | null;
   /**
-   * Espessura em planta, mm inteiro > 0 (0.114.0, 07/12/2026). Ausente = a nominal de 50 mm. O guarda-corpo da varanda na
+   * Espessura em planta, mm inteiro > 0 (0.114.0, 07/12/2026). Ausente = a nominal (`ESPESSURA_NOMINAL_DO_GUARDA_CORPO_MM`). O guarda-corpo da varanda na
    * linha da fachada leva a espessura da parede dela (`utils/blueprintGuardaCorpoNaParede.ts`): as faces se alinham.
    */
   espessuraMm?: number;

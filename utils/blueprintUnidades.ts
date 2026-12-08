@@ -33,6 +33,7 @@
  */
 import {
   areaConstruidaMm2,
+  paredesDaArea,
   pointInPolygon,
   type BlueprintModel,
   type Command,
@@ -43,7 +44,6 @@ import {
   type Wall,
 } from './blueprintKernel';
 import { paredeDoLado } from './blueprintLadoDaParede';
-import { ESPESSURA_DO_GUARDA_CORPO_MM } from './blueprintGuardaCorpoEncosto';
 
 export type LadoDaUnidade = 'INTERNA' | 'GEMINADA' | 'COMUM' | 'EXTERNA';
 
@@ -53,7 +53,10 @@ export function ladoEntraInteiro(lado: LadoDaUnidade): boolean {
 }
 
 export interface ParedeDaUnidade {
+  /** A parede — ou o GUARDA-CORPO, que conta como parede para a área (`paredesDaArea`, 08/12/2026). */
   wallId: ObjectId;
+  /** Pavimento do lado: quem soma por pavimento não precisa achar a peça em `model.walls` (o guarda-corpo não está lá). */
+  levelId: ObjectId;
   lado: LadoDaUnidade;
   /** Comprimento do trecho do anel que corre sobre a parede, em mm. */
   comprimentoMm: number;
@@ -201,13 +204,8 @@ export function contornoDasUnidades(model: BlueprintModel, levelId: ObjectId): T
   const espacos = model.spaces.filter((s) => s.levelId === levelId);
   // O guarda-corpo fecha o ambiente (varanda) e tem corpo: a linha corre na face dele como na da parede (print de
   // 08/12/2026 — alinhado à fachada de 200 mm, o tracejado corria no eixo dele e dava um degrau até a face da parede
-  // que continua). Sem espessura no modelo, a nominal do desenho.
-  const paredesDoNivel: Pick<Wall, 'a' | 'b' | 'thicknessMm'>[] = [
-    ...model.walls.filter((w) => w.levelId === levelId),
-    ...(model.guardaCorpos ?? [])
-      .filter((g) => g.levelId === levelId)
-      .flatMap((g) => g.pontos.slice(1).map((b, i) => ({ a: g.pontos[i], b, thicknessMm: g.espessuraMm ?? ESPESSURA_DO_GUARDA_CORPO_MM }))),
-  ];
+  // que continua). A MESMA lista da área (`paredesDaArea`): contorno e área veem a mesma peça.
+  const paredesDoNivel = paredesDaArea(model).filter((w) => w.levelId === levelId);
   // ÁREAS COMUNS (07/12/2026 — *"a linha tracejada que separa as unidades também deve separar as áreas comuns"*;
   // decisão: cada uma com contorno próprio). Ambiente com nome e sem unidade = um grupo `comum:<uid da etiqueta>`.
   // A FORÇA do grupo decide onde a linha corre: unidade 2, área comum 1, sem etiqueta ou fachada 0. Força igual (unidade
@@ -387,13 +385,15 @@ export function ambientesDaUnidade(model: BlueprintModel, u: Unidade): Space[] {
 }
 
 export function medirUnidade(model: BlueprintModel, u: Unidade): MedidaDaUnidade {
+  const paredesParaArea = paredesDaArea(model);
   const porEtiqueta = unidadePorEtiqueta(model);
   const ambientes = ambientesDaUnidade(model, u);
   const paredes: ParedeDaUnidade[] = [];
   const geminadaCom = new Set<ObjectId>();
   let externasMm2 = 0;
   for (const s of ambientes) {
-    const paredesDoNivel = model.walls.filter((w) => w.levelId === s.levelId);
+    // Guarda-corpo conta como parede (08/12/2026): o da varanda na fachada entra inteiro, como ela.
+    const paredesDoNivel = paredesParaArea.filter((w) => w.levelId === s.levelId);
     const outros = model.spaces.filter((x) => x.levelId === s.levelId && x.id !== s.id);
     // Anel e furos: o furo é um "lado" também (o poço de luz no meio da sala é área comum).
     const contornos = [s.ring, ...s.holes];
@@ -437,7 +437,7 @@ export function medirUnidade(model: BlueprintModel, u: Unidade): MedidaDaUnidade
         }
         // Corredor/hall entra inteiro como a fachada (05/12/2026): a metade de fora soma.
         if (ladoEntraInteiro(lado)) externasMm2 += (comprimentoMm * w.thicknessMm) / 2;
-        paredes.push({ wallId: w.id, lado, comprimentoMm: Math.round(comprimentoMm), espessuraMm: w.thicknessMm, ...(vizinhaId ? { vizinhaId } : {}), ...(ambienteComumId ? { ambienteComumId } : {}) });
+        paredes.push({ wallId: w.id, levelId: s.levelId, lado, comprimentoMm: Math.round(comprimentoMm), espessuraMm: w.thicknessMm, ...(vizinhaId ? { vizinhaId } : {}), ...(ambienteComumId ? { ambienteComumId } : {}) });
       }
     }
   }
@@ -473,7 +473,7 @@ function privativaNoPavimentoMm2(model: BlueprintModel, m: MedidaDaUnidade, leve
   if (daqui.length === 0) return null;
   const eixo = daqui.reduce((s, x) => s + x.areaMm2, 0);
   const paredes = m.paredes
-    .filter((p) => ladoEntraInteiro(p.lado) && model.walls.some((w) => w.id === p.wallId && w.levelId === levelId))
+    .filter((p) => ladoEntraInteiro(p.lado) && p.levelId === levelId)
     .reduce((s, p) => s + (p.comprimentoMm * p.espessuraMm) / 2, 0);
   return eixo + paredes;
 }

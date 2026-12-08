@@ -362,7 +362,7 @@ import { nucleosDoNivel } from '../../utils/blueprintNucleoVertical';
 import PainelEsquadria from './PainelEsquadria';
 import PainelFolhas from './PainelFolhas';
 import { LARGURA_DA_CORRER_DE_FOLHAS, camposDoModeloDeCorrer, comandosComLadoDaFolha, comandosDasFolhasDeCorrer, comandosDoModeloDeCorrer, ladoDaFolhaNoModelo } from '../../utils/blueprintFolhas';
-import { chaveDoVao, rotuloDaSugestaoDeVao, vaosEntrePontas, type PontaSolta, type Vao } from '../../utils/blueprintVaosEntrePontas';
+import { chaveDoVao, continuacaoEmLinha, rotuloDaSugestaoDeVao, vaosEntrePontas, type PontaSolta, type Vao } from '../../utils/blueprintVaosEntrePontas';
 import { comandosParaAplicarTipoNoModelo } from '../../utils/blueprintAplicarTipoDeEsquadria';
 import PainelCameraSelecionada from './PainelCameraSelecionada';
 import { cameraNoMundo3d, topicoDaCamera } from '../../utils/blueprintCamera';
@@ -7561,9 +7561,18 @@ export default function BlueprintEditor({ study, branchId, onBack, onTrocarRamo,
 
     const canto = cantoEntreEixos(primeira.oposta, primeira.p, segunda.oposta, segunda.p);
     if (!canto) {
+      // MESMA LINHA (08/12/2026, Banheiro Un. 103): sem cruzamento de eixos, a 1ª ponta anda no próprio eixo até a
+      // altura da 2ª — ver `continuacaoEmLinha`. Antes recusava e mandava para a lista de vãos, que FECHA com parede
+      // nova em vez de unir as duas.
+      const ate = continuacaoEmLinha(primeira, segunda);
+      if (ate) {
+        editor.run({ type: 'MoveVertex', wallId: primeira.wallId, end: primeira.end, to: ate });
+        setPontaEmJuncao(null);
+        return;
+      }
       setAvisoJuncao(
-        'Estas duas não formam canto: os eixos são paralelos (ou quase), ou se cruzariam longe demais. ' +
-          'Se elas estão na MESMA LINHA, o caso é vão — use a lista do painel âmbar.',
+        'Estas duas não se juntam: os eixos são paralelos sem estar na mesma linha (uma corre ao lado da outra, ou a ' +
+          'segunda ponta fica para trás da primeira), ou se cruzariam longe demais.',
       );
       setPontaEmJuncao(null);
       return;

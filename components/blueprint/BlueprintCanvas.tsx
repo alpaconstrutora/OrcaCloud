@@ -73,7 +73,7 @@ import { anotacoesNaOrdem, cantosDoRetangulo, contornoDaNuvem, cotaAngularDesenh
 import { ambienteNoPonto } from '../../utils/blueprintAmbienteNoPonto';
 import { linhasDoPadrao } from '../../utils/blueprintPadroes';
 import { simboloDasFolhas } from '../../utils/blueprintFolhas';
-import { rotuloDaSugestaoDeVao } from '../../utils/blueprintVaosEntrePontas';
+import { continuacaoEmLinha, rotuloDaSugestaoDeVao } from '../../utils/blueprintVaosEntrePontas';
 import { MIME_DO_COMPONENTE, pontoDoSoltar, tipoDoArraste } from '../../utils/blueprintBiblioteca';
 import { coneDaCamera } from '../../utils/blueprintCamera';
 import {
@@ -9955,6 +9955,8 @@ export default function BlueprintCanvas({
       const canto = alvo
         ? cantoEntreEixos(pontaEmJuncao.oposta, pontaEmJuncao.p, alvo.oposta, alvo.p)
         : null;
+      // MESMA LINHA (08/12/2026): sem canto, a 1ª ponta anda no próprio eixo até a altura da 2ª — a mesma conta do clique.
+      const continua = alvo && !canto ? continuacaoEmLinha(pontaEmJuncao, alvo) : null;
 
       ctx.save();
       ctx.setLineDash([6, 4]);
@@ -9968,6 +9970,18 @@ export default function BlueprintCanvas({
         ctx.moveTo(de.x, de.y);
         ctx.lineTo(c.x, c.y);
         ctx.lineTo(outra.x, outra.y);
+        ctx.stroke();
+        ctx.setLineDash([]);
+        ctx.fillStyle = COR_PREVIA;
+        ctx.beginPath();
+        ctx.arc(c.x, c.y, 4, 0, Math.PI * 2);
+        ctx.fill();
+      } else if (continua) {
+        const c = paraTela(continua);
+        ctx.strokeStyle = COR_PREVIA;
+        ctx.beginPath();
+        ctx.moveTo(de.x, de.y);
+        ctx.lineTo(c.x, c.y);
         ctx.stroke();
         ctx.setLineDash([]);
         ctx.fillStyle = COR_PREVIA;
@@ -12649,7 +12663,7 @@ export default function BlueprintCanvas({
           ? pontasSoltas.length === 0
             ? 'Nenhuma ponta solta nesta planta — não há canto aberto para juntar'
             : pontaEmJuncao
-              ? 'Clique na 2ª ponta · as duas andam até o cruzamento dos eixos · Esc cancela'
+              ? 'Clique na 2ª ponta · em canto, as duas andam até o cruzamento dos eixos; na mesma linha, a 1ª vai até a 2ª · Esc cancela'
               : 'Clique numa ponta solta (círculo âmbar)'
           : tool === 'retangulo'
           ? ancoraDaForma

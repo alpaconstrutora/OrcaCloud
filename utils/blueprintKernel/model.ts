@@ -5623,6 +5623,36 @@ const AVANCO_MAX = 4;
  * e cópia de regra geométrica é o que já deixou o canto certo na tela e aberto
  * no papel uma vez.
  */
+/**
+ * A ponta `end` de `wall` CONTINUA numa paralela (só paralelas a recebem): quanto a pincelada anda até a ponta dela.
+ *
+ * Folga (a outra começa alguns mm adiante) → a folga, para não sobrar fresta; sobreposição (a outra já começa antes)
+ * → 0. Nunca além de meia espessura. Ponta no MEIO de uma paralela (parede dobrada) → 0: o corpo dela já cobre.
+ */
+function ateAPontaDaContinuacao(walls: Wall[], wall: Wall, end: 'a' | 'b'): number {
+  const p = wall[end];
+  const longe = end === 'a' ? wall.b : wall.a;
+  const comp = Math.hypot(p.x - longe.x, p.y - longe.y);
+  if (comp === 0) return 0;
+  const fora = { x: (p.x - longe.x) / comp, y: (p.y - longe.y) / comp };
+  let maior = 0;
+  for (const o of walls) {
+    if (o.id === wall.id) continue;
+    const dx = o.b.x - o.a.x;
+    const dy = o.b.y - o.a.y;
+    const comp2 = dx * dx + dy * dy;
+    if (comp2 === 0) continue;
+    const t = ((p.x - o.a.x) * dx + (p.y - o.a.y) * dy) / comp2;
+    if (t > 0 && t < 1) continue;
+    const q = t <= 0 ? o.a : o.b;
+    // Fora do meio, o ponto da outra mais perto de `p` é a própria ponta `q`: encosta se `p` está no corpo dela.
+    if (Math.hypot(q.x - p.x, q.y - p.y) > o.thicknessMm / 2) continue;
+    const avanco = (q.x - p.x) * fora.x + (q.y - p.y) * fora.y;
+    if (avanco > maior) maior = avanco;
+  }
+  return Math.min(maior, wall.thicknessMm / 2);
+}
+
 export function extensaoDeCanto(walls: Wall[], wall: Wall, end: 'a' | 'b'): number {
   const p = wall[end];
   if (isFreeWallEnd(walls, p, wall.id)) return 0;
@@ -5637,9 +5667,15 @@ export function extensaoDeCanto(walls: Wall[], wall: Wall, end: 'a' | 'b'): numb
   // T: a ponta morre no corpo da hospedeira. Meia espessura PRÓPRIA passa da face de trás
   // dela quando esta parede é mais grossa (200 chegando numa de 150 saía 25 mm do outro lado,
   // 02/12/2026); o avanço para na face de trás — a distância é a mesma do recuo até a face.
+  //
+  // ⚠️ CONTINUAÇÃO não é T (08/12/2026, Banheiro Un. 103): duas paredes em linha, de espessuras diferentes e
+  // alinhadas pela FACE, têm os eixos deslocados — as pontas nunca coincidem, e a de cada uma cai no corpo da outra.
+  // `recuoAteFace` ignora a vizinha paralela (sem ângulo não há face atravessada) e devolve 0; ler esse 0 como "T
+  // sem face" dava meia espessura, e a de 20 subia 100 mm por cima da de 15. Só paralela encostando = a parede
+  // continua na outra: a pincelada vai ATÉ A PONTA da outra (fecha a folga de poucos mm) e não passa dela.
   if (vizinhas.length === 0) {
     const ateAFace = recuoAteFace(walls, wall, end);
-    return ateAFace > 0 ? Math.min(meia, ateAFace) : meia;
+    return ateAFace > 0 ? Math.min(meia, ateAFace) : ateAPontaDaContinuacao(walls, wall, end);
   }
   if (vizinhas.length !== 1) return meia;
 

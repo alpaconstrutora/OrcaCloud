@@ -1228,6 +1228,30 @@ describe('TelaAmbientes · ferramentas de ambiente', () => {
     expect(canvas.props!.tool).toBe('ambiente');
   });
 
+  // Print de 08/12/2026: "dividi o ambiente circulação, veja linha tracejada e não dividiu o ambiente em dois". O ímã
+  // prende o traço na FACE (y = 75 / 2925); o arranjo vê a parede pelo EIXO, e o separador de face a face ficava solto.
+  it('⚠️ Dividir de FACE a FACE: o separador vai até o eixo das paredes (senão não divide)', async () => {
+    const user = userEvent.setup();
+    const onAddSeparador = vi.fn();
+    montar({ onAddSeparador });
+    await user.click(screen.getByRole('button', { name: 'Dividir ambiente' }));
+    act(() => canvas.props!.onAddLimite!({ x: 2000, y: 75 }, { x: 2000, y: 2925 }, 'DIVISA'));
+    expect(onAddSeparador).toHaveBeenCalledWith({ x: 2000, y: 0 }, { x: 2000, y: 3000 });
+  });
+
+  it('Dividir que NÃO divide (ponta solta no meio do cômodo) não grava e diz por quê', async () => {
+    const user = userEvent.setup();
+    const onAddSeparador = vi.fn();
+    const r = montar({ onAddSeparador });
+    await user.click(screen.getByRole('button', { name: 'Dividir ambiente' }));
+    act(() => canvas.props!.onAddLimite!({ x: 1000, y: 1500 }, { x: 2000, y: 1500 }, 'DIVISA'));
+    expect(onAddSeparador).not.toHaveBeenCalled();
+    expect(r.props.onRunBatch).not.toHaveBeenCalled();
+    expect(screen.getByText(/não divide o cômodo/)).toBeInTheDocument();
+    // A ferramenta continua: o usuário traça de novo.
+    expect(canvas.props!.tool).toBe('separador');
+  });
+
   it('Unir: desligado dizendo por quê; com parede entre eles pergunta o comprimento e aplica UM lote', async () => {
     const user = userEvent.setup();
     const { props, sala, coz } = montar();

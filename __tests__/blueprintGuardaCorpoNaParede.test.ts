@@ -9,12 +9,27 @@
  */
 import { describe, expect, it } from 'vitest';
 import { applyBatch, applyCommand, canonicalPayload, emptyModel, modelFromCanonicalPayload, parseCanonicalPayload, point, type BlueprintModel, type Command } from '../utils/blueprintKernel';
-import { alinharGuardaCorpoAParedes, comandoDoGuardaCorpoImportado, comandosDeAlinharGuardaCorpos } from '../utils/blueprintGuardaCorpoNaParede';
+import { alinharGuardaCorpoAParedes, comandoDoGuardaCorpoImportado, comandosDeAlinharGuardaCorpos, pontosDesenhadosDoGuardaCorpo } from '../utils/blueprintGuardaCorpoNaParede';
 
 const fachada = [
   { a: point(25, 34160), b: point(25, 35110), thicknessMm: 200 },
   { a: point(25, 40768), b: point(25, 43112), thicknessMm: 200 },
 ];
+
+// Print de 08/12/2026, depois de "Alinhar às paredes": a ponta presa em (25, 40768) é o T da fachada com a parede de 150 que
+// sai para dentro — as faces do guarda-corpo entravam 75 mm na parede. O desenho para na face dela; o modelo não muda.
+describe('pontosDesenhadosDoGuardaCorpo', () => {
+  const tDaFachada = [...fachada, { a: point(25, 40768), b: point(2075, 40768), thicknessMm: 150 }];
+  it('ponta no T com uma parede atravessada: o desenho para na face dela (meia espessura antes)', () => {
+    expect(pontosDesenhadosDoGuardaCorpo([point(25, 35110), point(25, 40768)], tDaFachada)).toEqual([point(25, 35110), point(25, 40693)]);
+  });
+  it('ponta só com a parede que continua na mesma linha: não recua', () => {
+    expect(pontosDesenhadosDoGuardaCorpo([point(25, 35110), point(25, 40768)], fachada)).toEqual([point(25, 35110), point(25, 40768)]);
+  });
+  it('ponta solta (sem parede): como está', () => {
+    expect(pontosDesenhadosDoGuardaCorpo([point(0, 35110), point(0, 40693)], tDaFachada)).toEqual([point(0, 35110), point(0, 40693)]);
+  });
+});
 
 describe('alinharGuardaCorpoAParedes', () => {
   it('o caso real: vai para o eixo da fachada (x = 25), as pontas nas pontas das paredes e a espessura delas (200)', () => {

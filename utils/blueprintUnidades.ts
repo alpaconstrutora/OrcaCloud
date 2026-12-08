@@ -43,6 +43,7 @@ import {
   type Wall,
 } from './blueprintKernel';
 import { paredeDoLado } from './blueprintLadoDaParede';
+import { ESPESSURA_DO_GUARDA_CORPO_MM } from './blueprintGuardaCorpoEncosto';
 
 export type LadoDaUnidade = 'INTERNA' | 'GEMINADA' | 'COMUM' | 'EXTERNA';
 
@@ -198,7 +199,15 @@ export function deslocarContorno(
 export function contornoDasUnidades(model: BlueprintModel, levelId: ObjectId): TrechoDoContorno[] {
   const porEtiqueta = unidadePorEtiqueta(model);
   const espacos = model.spaces.filter((s) => s.levelId === levelId);
-  const paredesDoNivel = model.walls.filter((w) => w.levelId === levelId);
+  // O guarda-corpo fecha o ambiente (varanda) e tem corpo: a linha corre na face dele como na da parede (print de
+  // 08/12/2026 — alinhado à fachada de 200 mm, o tracejado corria no eixo dele e dava um degrau até a face da parede
+  // que continua). Sem espessura no modelo, a nominal do desenho.
+  const paredesDoNivel: Pick<Wall, 'a' | 'b' | 'thicknessMm'>[] = [
+    ...model.walls.filter((w) => w.levelId === levelId),
+    ...(model.guardaCorpos ?? [])
+      .filter((g) => g.levelId === levelId)
+      .flatMap((g) => g.pontos.slice(1).map((b, i) => ({ a: g.pontos[i], b, thicknessMm: g.espessuraMm ?? ESPESSURA_DO_GUARDA_CORPO_MM }))),
+  ];
   // ÁREAS COMUNS (07/12/2026 — *"a linha tracejada que separa as unidades também deve separar as áreas comuns"*;
   // decisão: cada uma com contorno próprio). Ambiente com nome e sem unidade = um grupo `comum:<uid da etiqueta>`.
   // A FORÇA do grupo decide onde a linha corre: unidade 2, área comum 1, sem etiqueta ou fachada 0. Força igual (unidade

@@ -89,6 +89,23 @@ describe('encaixe · os notáveis', () => {
     expect(r?.ponto).toEqual({ x: 2000, y: 0 });
   });
 
+  it('⚠️ INTERSEÇÃO das FACES: o canto de fora do T prende (print da escada, 08/12/2026)', () => {
+    // A parede B chega em T no eixo de A. O encontro da face externa de A com a
+    // face de B não é canto de parede nenhuma nem cruzamento de eixos — e era
+    // ali que o polígono de separadores precisava virar. Caía só em `SOBRE`.
+    const a: SegmentoParaEncaixe = { id: 'A', a: { x: 0, y: 0 }, b: { x: 0, y: 5000 }, espessuraMm: 200 };
+    const b: SegmentoParaEncaixe = { id: 'B', a: { x: 0, y: 2000 }, b: { x: 3000, y: 2000 }, espessuraMm: 200 };
+    const r = achar({ x: 92, y: 2108 }, TODOS, [a, b]);
+    expect(r?.tipo).toBe('INTERSECAO');
+    expect(r?.ponto).toEqual({ x: 100, y: 2100 });
+  });
+
+  it('INTERSEÇÃO de um separador (sem espessura) com a FACE da parede', () => {
+    const sep: SegmentoParaEncaixe = { id: 's', a: { x: 1000, y: -500 }, b: { x: 1000, y: 500 } };
+    const r = achar({ x: 1010, y: 70 }, new Set(['INTERSECAO']), [parede, sep]);
+    expect(r?.ponto).toEqual({ x: 1000, y: 75 });
+  });
+
   it('⚠️ cruzamento NO AR não prende — não há nada construído ali', () => {
     // Duas paredes que quase se encontram têm o cruzamento das RETAS fora das
     // duas. Prender ali criaria geometria a partir de uma linha imaginária.

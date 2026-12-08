@@ -303,14 +303,24 @@ export function encaixeGeometrico(
 
   // ── INTERSEÇÃO: só entre os que passaram na triagem ───────────────────────
   if (quer('INTERSECAO')) {
+    // ⚠️ EIXO e FACES de cada um, e não só o eixo (08/12/2026, print da escada):
+    // o canto de fora de um T — face externa de uma parede × face da que chega
+    // nela — não é canto de parede nenhuma nem cruzamento de eixos, e o polígono
+    // de separadores, que corre pela face, só achava `SOBRE` ali. As faces já
+    // eram alvo do `SOBRE` pelo mesmo motivo: é a linha que se vê na tela.
+    const linhas = perto.map((s) => [[s.a, s.b] as [Ponto2D, Ponto2D], ...faces(s)]);
     for (let i = 0; i < perto.length; i++) {
       for (let j = i + 1; j < perto.length; j++) {
-        const x = cruzamento(perto[i].a, perto[i].b, perto[j].a, perto[j].b);
-        // Dentro dos DOIS segmentos: cruzamento no ar é linha imaginária, e
-        // prender ali criaria geometria a partir de nada.
-        if (!x || x.ta < 0 || x.ta > 1 || x.tb < 0 || x.tb > 1) continue;
-        if (dist(x.ponto, mundo) <= limite) {
-          candidatos.push({ ponto: x.ponto, tipo: 'INTERSECAO', id: perto[i].id });
+        for (const [a1, a2] of linhas[i]) {
+          for (const [b1, b2] of linhas[j]) {
+            const x = cruzamento(a1, a2, b1, b2);
+            // Dentro dos DOIS segmentos: cruzamento no ar é linha imaginária, e
+            // prender ali criaria geometria a partir de nada.
+            if (!x || x.ta < 0 || x.ta > 1 || x.tb < 0 || x.tb > 1) continue;
+            if (dist(x.ponto, mundo) <= limite) {
+              candidatos.push({ ponto: x.ponto, tipo: 'INTERSECAO', id: perto[i].id });
+            }
+          }
         }
       }
     }

@@ -55,6 +55,8 @@ type PropsDoCanvas = {
   onDelete?: () => void;
   onMoveBoundaryVertex?: (boundaryId: string, end: 'a' | 'b', to: { x: number; y: number }) => void;
   onMoverSelecao?: (wallIds: string[], boundaryIds: string[], structuralIds: string[], aguaIds: string[], delta: { x: number; y: number }) => void;
+  ortogonal?: boolean;
+  encaixesAtivos?: ReadonlySet<string>;
 };
 const canvas = vi.hoisted(() => ({ props: null as null | PropsDoCanvas }));
 vi.mock('../../components/blueprint/BlueprintCanvas', () => ({
@@ -120,6 +122,23 @@ describe('TelaAmbientes', () => {
   beforeEach(() => {
     localStorage.clear();
     Element.prototype.scrollIntoView = vi.fn();
+  });
+
+  // Pedido de 08/12/2026: "a trava de 90 graus nao esta funcionando na tela de ambiente?" — a tela não recebia a trava
+  // do editor (F8 / "Trava 90°", ligada por padrão): o desenho ficava sempre solto, e só o Shift travava.
+  it('⚠️ a planta da tela usa a MESMA trava 90° e o mesmo ímã do editor; o botão aparece ao desenhar', async () => {
+    const user = userEvent.setup();
+    const onAlternarOrtogonal = vi.fn();
+    const encaixesAtivos = new Set(['EXTREMIDADE', 'INTERSECAO']);
+    montar({ ortogonal: true, onAlternarOrtogonal, encaixesAtivos });
+    expect(canvas.props?.ortogonal).toBe(true);
+    expect(canvas.props?.encaixesAtivos).toBe(encaixesAtivos);
+    expect(screen.queryByRole('button', { name: /Trava 90°/ })).toBeNull();
+    await user.click(screen.getByRole('button', { name: 'Criar ambiente' }));
+    const trava = screen.getByRole('button', { name: /Trava 90°/ });
+    expect(trava).toHaveAttribute('aria-pressed', 'true');
+    await user.click(trava);
+    expect(onAlternarOrtogonal).toHaveBeenCalledTimes(1);
   });
 
   // Pedido de 07/12/2026: "a totalização da área leva em conta apenas a área útil [...] crie mais um somatório chamado área total

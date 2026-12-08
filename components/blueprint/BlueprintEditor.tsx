@@ -13581,6 +13581,7 @@ export default function BlueprintEditor({ study, branchId, onBack, onTrocarRamo,
               }}
               avaliacao={avaliacao}
               onAbrirAvaliacao={() => setTelaAberta('avaliacao')}
+              rotuloDoUso={rotuloDoUsoNoDesenho}
             />
           </div>
         </div>

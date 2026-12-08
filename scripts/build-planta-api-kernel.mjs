@@ -30,6 +30,7 @@ writeFileSync(
     `export { KERNEL_VERSION, POLITICA_PADRAO, computeQuantities, modelFromCanonicalPayload, parseCanonicalPayload, snapshotHash, unidadeDaEtiqueta, acabamentosDoAmbiente } from '${u('utils/blueprintKernel/index.ts')}';`,
     `export { gerarIfc } from '${u('utils/blueprintIfc.ts')}';`,
     `export { abasDoQuantitativo } from '${u('utils/blueprintPlanilha.ts')}';`,
+    `export { quadroDeComponentes } from '${u('utils/blueprintQuadroDeComponentes.ts')}';`,
     '',
   ].join('\n'),
 );

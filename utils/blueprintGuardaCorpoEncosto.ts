@@ -33,7 +33,7 @@
 // em ponta, que é o encontro que existe entre duas retas paralelas: o canto.
 // (Foi o caso real acima: parede colinear, encontro na ponta dela.)
 
-import type { BlueprintModel, ObjectId, Point } from './blueprintKernel';
+import { ESPESSURA_NOMINAL_DO_GUARDA_CORPO_MM, type BlueprintModel, type ObjectId, type Point } from './blueprintKernel';
 
 /**
  * Até onde uma ponta é puxada, em milímetro.
@@ -46,13 +46,10 @@ import type { BlueprintModel, ObjectId, Point } from './blueprintKernel';
 export const MAX_ENCOSTO_MM = 300;
 
 /**
- * Espessura nominal do guarda-corpo como ALVO, em milímetro.
- *
- * O mesmo 50 mm que o painel tem no 3D (`Blueprint3DViewer`). Serve só para
- * decidir se uma ponta já está encostada nele — guarda-corpo não tem espessura
- * no modelo.
+ * Espessura nominal do guarda-corpo, em milímetro — a do kernel (`ESPESSURA_NOMINAL_DO_GUARDA_CORPO_MM`), que vale
+ * quando a peça não declara `espessuraMm`. O mesmo 50 mm do 3D, do desenho e da área.
  */
-export const ESPESSURA_DO_GUARDA_CORPO_MM = 50;
+export const ESPESSURA_DO_GUARDA_CORPO_MM = ESPESSURA_NOMINAL_DO_GUARDA_CORPO_MM;
 
 /** Abaixo disto dois segmentos são paralelos e o encosto no eixo não vale. */
 const SENO_MINIMO = Math.sin((15 * Math.PI) / 180);

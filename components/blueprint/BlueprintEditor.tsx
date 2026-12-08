@@ -834,7 +834,7 @@ import {
   encostosSemJuncao,
   isFreeWallEnd,
   faceInternaMm,
-  areaUtilDoAmbiente,
+  areaUtilDoAmbiente, paredesDaArea,
   areaConstruidaMm2,
   pontaEsticada,
   point,
@@ -3719,6 +3719,8 @@ export default function BlueprintEditor({ study, branchId, onBack, onTrocarRamo,
   const ambientes = useMemo(
     () => {
     const unidadeDe = unidadePorEtiqueta(editor.model);
+    // Guarda-corpo conta como parede na área (08/12/2026): a varanda mede até a face de dentro dele.
+    const paraArea = paredesDaArea(editor.model);
     return editor.model.spaces
         .filter((s) => !levelId || s.levelId === levelId)
         .map((s, i) => ({
@@ -3740,7 +3742,7 @@ export default function BlueprintEditor({ study, branchId, onBack, onTrocarRamo,
           luz: conferirIluminacao(
             s,
             editor.model.terminais ?? [],
-            areaUtilDoAmbiente(s, editor.model.walls) / 1_000_000,
+            areaUtilDoAmbiente(s, paraArea) / 1_000_000,
             // O tipo decide se a luz na parede vale por luz de teto (nota 2 de 9.5.2.1.1).
             etiquetaDoAmbiente(s, editor.model.labels)?.tipoDeAmbiente,
           ),
@@ -3750,7 +3752,7 @@ export default function BlueprintEditor({ study, branchId, onBack, onTrocarRamo,
             etiquetaDoAmbiente(s, editor.model.labels)?.tipoDeAmbiente,
             editor.model.walls.filter((w) => w.levelId === s.levelId),
             editor.model.terminais ?? [],
-            areaUtilDoAmbiente(s, editor.model.walls) / 1_000_000,
+            areaUtilDoAmbiente(s, paraArea) / 1_000_000,
           ),
           // ÁREA ÚTIL, pela face interna — é a que se habita e a que se
           // reveste. A de EIXO (`s.areaMm2`) continua existindo: ela é a
@@ -3759,7 +3761,7 @@ export default function BlueprintEditor({ study, branchId, onBack, onTrocarRamo,
           // quiser vê-la tem a aba Quantitativos, que mostra as duas lado a
           // lado.
           areaM2:
-            areaUtilDoAmbiente(s, editor.model.walls) / 1_000_000,
+            areaUtilDoAmbiente(s, paraArea) / 1_000_000,
           // PERÍMETRO INTERNO, pelas faces — o par da área útil acima, e o que a
           // NBR 5410 mede (9.5.2.2.1). Antes era o de EIXO, e a linha da norma
           // logo abaixo dizia "19,4 m" ao lado de um "Perímetro 20,00 m": dois
@@ -3771,7 +3773,7 @@ export default function BlueprintEditor({ study, branchId, onBack, onTrocarRamo,
           ),
         }));
     },
-    [editor.model.spaces, editor.model.walls, editor.model.labels, editor.model.terminais, levelId],
+    [editor.model.spaces, editor.model.walls, editor.model.guardaCorpos, editor.model.labels, editor.model.terminais, levelId],
   );
 
   /**
@@ -17443,7 +17445,7 @@ export default function BlueprintEditor({ study, branchId, onBack, onTrocarRamo,
                     className="w-48 rounded-md border border-blue-400 px-1.5 py-0.5 text-xs text-slate-800 bg-white"
                   />
                   <span className="text-slate-400">
-                    {(areaUtilDoAmbiente(alvo, editor.model.walls) / 1e6).toLocaleString('pt-BR', { maximumFractionDigits: 2 })} m² úteis · Enter grava · Esc cancela
+                    {(areaUtilDoAmbiente(alvo, paredesDaArea(editor.model)) / 1e6).toLocaleString('pt-BR', { maximumFractionDigits: 2 })} m² úteis · Enter grava · Esc cancela
                   </span>
                 </label>
               );

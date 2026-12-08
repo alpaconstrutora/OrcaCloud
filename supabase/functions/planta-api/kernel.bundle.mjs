@@ -632,6 +632,7 @@ var CONJUNTOS_DE_COMPONENTES = {
   ]
 };
 var ehConjunto = (tipoId) => CONJUNTOS_DE_COMPONENTES[tipoId] !== void 0;
+var ESPESSURA_NOMINAL_DO_GUARDA_CORPO_MM = 50;
 function comprimentoDoMuro(m) {
   let s2 = 0;
   for (let i = 1; i < m.pontos.length; i++) s2 += Math.hypot(m.pontos[i].x - m.pontos[i - 1].x, m.pontos[i].y - m.pontos[i - 1].y);
@@ -4573,7 +4574,10 @@ var POLITICA_PADRAO = {
   // quant-1.29.0 (18/10/2026, F26 da casa automática, kernel 0.104.0): os MUROS — `muros` (um por muro: comprimento,
   // alvenaria e grade em m² de face nos trechos cheios, portões por tipo) e os totais `comprimentoMuroM`,
   // `areaMuroAlvenariaM2`, `areaMuroGradeM2`, `portoesDePedestre`, `portoesDeGaragem`. Desenho sem muro: tudo zero.
-  version: "quant-1.29.0",
+  // quant-1.30.0 (08/12/2026, "guarda corpo e área do guarda corpo sempre alinhado à parede"): o GUARDA-CORPO conta
+  // como parede na área (`paredesDaArea`) — o piso da varanda vai até a face de dentro dele (espessura declarada ou
+  // a nominal de 50 mm), e a construída até a face de fora. Desenho sem guarda-corpo fechando ambiente não muda.
+  version: "quant-1.30.0",
   alturaRodapeMm: 100,
   perdaRevestimento: 0.1,
   casas: 2
@@ -4662,6 +4666,15 @@ function quadrosQuantificados(model, trechos) {
 }
 var MM2_PARA_M2 = 1e6;
 var MM3_PARA_M3 = 1e9;
+function paredesDaArea(model) {
+  const saida = [...model.walls];
+  for (const g of model.guardaCorpos ?? []) {
+    if (g.tipo !== "GUARDA_CORPO") continue;
+    const thicknessMm = g.espessuraMm ?? ESPESSURA_NOMINAL_DO_GUARDA_CORPO_MM;
+    for (let i = 1; i < g.pontos.length; i++) saida.push({ id: g.id, a: g.pontos[i - 1], b: g.pontos[i], thicknessMm, levelId: g.levelId });
+  }
+  return saida;
+}
 function espessuraDoTrecho(walls, a, b) {
   for (const w of walls) {
     if (!areCollinear(w.a, w.b, a) || !areCollinear(w.a, w.b, b)) continue;
@@ -4712,7 +4725,7 @@ function areaRecuada(ring, walls, sentido = 1) {
 }
 function areaConstruidaMm2(model, level) {
   const contornos = contornoExternoDoNivel(model, level);
-  const paredes = model.walls.filter((w) => w.levelId === level.id);
+  const paredes = paredesDaArea(model).filter((w) => w.levelId === level.id);
   return contornos.reduce(
     (soma, anel) => soma + areaRecuada(anel, paredes, -1).areaMm2,
     0
@@ -5131,10 +5144,11 @@ ${c.funcao}`;
   };
   const somaEstrutural = (tipos, campo) => estruturas.filter((e) => tipos.includes(e.kind)).reduce((s2, e) => s2 + e[campo], 0);
   const FUNDACAO = ["ESTACA", "BLOCO_COROAMENTO", "VIGA_FUNDACAO"];
+  const paredesParaArea = paredesDaArea(model);
   const ambientes = model.spaces.map((s2) => {
-    const { areaMm2: pisoMm2, formula } = areaRecuada(s2.ring, model.walls);
+    const { areaMm2: pisoMm2, formula } = areaRecuada(s2.ring, paredesParaArea);
     const buracosMm2 = s2.holes.reduce((soma, h) => {
-      const { areaMm2 } = areaRecuada(h, model.walls);
+      const { areaMm2 } = areaRecuada(h, paredesParaArea);
       return soma + areaMm2;
     }, 0);
     const estruturaMm2 = (model.structures ?? []).filter((e) => e.levelId === s2.levelId && ocupaPiso(e)).reduce((soma, e) => soma + areaOcupadaNoAmbiente(e, s2.ring), 0);

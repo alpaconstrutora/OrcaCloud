@@ -588,16 +588,15 @@ export function entradaDoEstudo(model: BlueprintModel, hip: HipotesesNbr12721 = 
 
   // ── metade de fora das paredes que a unidade leva inteiras (fachada e corredor/hall), por pavimento. Só a da
   // FACHADA soma no pavimento: a do corredor já estava no anel do ambiente comum e saiu dele acima.
-  const paredePorId = new Map(model.walls.map((w) => [w.id, w]));
+  // O pavimento vem do próprio lado (`p.levelId`): o guarda-corpo da varanda conta como parede (08/12/2026) e não está
+  // em `model.walls`.
   for (const u of predio.unidades) {
     const porNivel = new Map<ObjectId, { total: number; fachada: number }>();
     for (const p of u.medida.paredes) {
       if (!ladoEntraInteiro(p.lado)) continue;
-      const w = paredePorId.get(p.wallId);
-      if (!w) continue;
       const meia = (p.comprimentoMm * p.espessuraMm) / 2;
-      const atual = porNivel.get(w.levelId) ?? { total: 0, fachada: 0 };
-      porNivel.set(w.levelId, { total: atual.total + meia, fachada: atual.fachada + (p.lado === 'EXTERNA' ? meia : 0) });
+      const atual = porNivel.get(p.levelId) ?? { total: 0, fachada: 0 };
+      porNivel.set(p.levelId, { total: atual.total + meia, fachada: atual.fachada + (p.lado === 'EXTERNA' ? meia : 0) });
     }
     for (const [levelId, { total, fachada }] of porNivel) {
       const a = Math.round(total);

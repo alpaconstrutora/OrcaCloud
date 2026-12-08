@@ -75,7 +75,7 @@ import { nomeDoBlocoAVista, rotulosDosPavimentos, textosDaUnidade, type ExibirNa
 import { simboloDaElevacao, simboloDasFolhas } from './blueprintFolhas';
 import type { ProjecaoCorte } from './blueprintCorte';
 import { medidasDoCorte } from './blueprintCorteMedidas';
-import { areaUtilDoAmbiente, contornoDaEscada, degrausDaEscada } from './blueprintKernel';
+import { areaUtilDoAmbiente, paredesDaArea, contornoDaEscada, degrausDaEscada } from './blueprintKernel';
 
 /** Camadas previsíveis. Nome estável é o que permite filtrar e plotar por camada. */
 export const CAMADAS = {
@@ -1068,7 +1068,7 @@ export function gerarDxf(model: BlueprintModel, o: OpcoesDxf): string {
       CAMADAS.TEXTO,
       { x: cx, y: cy - 250 },
       // ÁREA ÚTIL (05/12/2026) — a mesma da tela e da prancha.
-      `${(areaUtilDoAmbiente(s, model.walls) / 1_000_000).toFixed(2).replace('.', ',')} m2`,
+      `${(areaUtilDoAmbiente(s, paredesDaArea(model)) / 1_000_000).toFixed(2).replace('.', ',')} m2`,
       160,
     );
   }

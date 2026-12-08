@@ -21,7 +21,7 @@
  * social é sempre o amarelo) para a prancha ficar reconhecível entre estudos.
  */
 import type { BlueprintModel, Command, ObjectId, Space, SpaceLabel, TipoDeAmbiente, UsoDoAmbiente } from './blueprintKernel';
-import { areaRecuada, departamentoNormalizado } from './blueprintKernel';
+import { areaRecuada, paredesDaArea, departamentoNormalizado } from './blueprintKernel';
 import { etiquetaDoAmbiente } from './blueprintDistribuicao';
 
 /** Os departamentos que uma residência/edifício comum tem — sugestão, não lista fechada. */
@@ -133,7 +133,7 @@ export function quadroDeDepartamentos(model: BlueprintModel, levelId?: ObjectId 
     if (levelId && s.levelId !== levelId) continue;
     if (s.ring.length < 3) continue;
     const d = departamentoDoAmbiente(s, model.labels);
-    const area = areaRecuada(s.ring, model.walls.filter((w) => w.levelId === s.levelId)).areaMm2 / 1_000_000;
+    const area = areaRecuada(s.ring, paredesDaArea(model).filter((w) => w.levelId === s.levelId)).areaMm2 / 1_000_000;
     const atual = acc.get(d) ?? { ambientes: 0, areaM2: 0 };
     atual.ambientes += 1;
     atual.areaM2 += area;

@@ -21,7 +21,7 @@
 import type { AcabamentosDoAmbiente, BlueprintModel, Boundary, Circuito, LigacaoDoCircuito, PainelDeCortina, OrientacaoDeBrise, FaseDeReforma, FuncaoCamada, Level, MaterialDeGuardaCorpo, Opening, Rodape, Space, Structural, StructuralKind, Terminal, TipoDeGuardaCorpo, TipoDeMuro, TipoDePortao, Wall } from './model';
 import { areaDaSecaoT, perimetroDeFormaDaSecaoT, secaoTValida } from './secaoT';
 import { areasDoMuro } from './muro';
-import { wallLength, FORMA_ESTRUTURAL, contornoEmPlanta, nomeDoTipoEstrutural, acabamentosDoAmbiente, comprimentoDoGuardaCorpo, comprimentoDoMuro, faseDe, materialDoTrecho, TIPOS_DE_TERMINAL_DE_AR } from './model';
+import { ESPESSURA_NOMINAL_DO_GUARDA_CORPO_MM, wallLength, FORMA_ESTRUTURAL, contornoEmPlanta, nomeDoTipoEstrutural, acabamentosDoAmbiente, comprimentoDoGuardaCorpo, comprimentoDoMuro, faseDe, materialDoTrecho, TIPOS_DE_TERMINAL_DE_AR } from './model';
 import { contornoExternoDoNivel } from './arrangement';
 import { medirAgua } from './telhado';
 import { assinaturaDaEsquadria, descricaoDaConfiguracao, nomeDaEsquadria } from './model';
@@ -224,7 +224,10 @@ export const POLITICA_PADRAO: QuantityPolicy = {
   // quant-1.29.0 (18/10/2026, F26 da casa automática, kernel 0.104.0): os MUROS — `muros` (um por muro: comprimento,
   // alvenaria e grade em m² de face nos trechos cheios, portões por tipo) e os totais `comprimentoMuroM`,
   // `areaMuroAlvenariaM2`, `areaMuroGradeM2`, `portoesDePedestre`, `portoesDeGaragem`. Desenho sem muro: tudo zero.
-  version: 'quant-1.29.0',
+  // quant-1.30.0 (08/12/2026, "guarda corpo e área do guarda corpo sempre alinhado à parede"): o GUARDA-CORPO conta
+  // como parede na área (`paredesDaArea`) — o piso da varanda vai até a face de dentro dele (espessura declarada ou
+  // a nominal de 50 mm), e a construída até a face de fora. Desenho sem guarda-corpo fechando ambiente não muda.
+  version: 'quant-1.30.0',
   alturaRodapeMm: 100,
   perdaRevestimento: 0.1,
   casas: 2,
@@ -1166,7 +1169,27 @@ export function formatarQuantidade(v: number, policy: QuantityPolicy): string {
  * divide ambiente sem ter material. Recuar por causa dele seria errado: não há
  * espessura para descontar.
  */
-function espessuraDoTrecho(walls: Wall[], a: Point, b: Point): number {
+/**
+ * O que a ÁREA vê como parede (08/12/2026, *"guarda corpo e área do guarda corpo sempre alinhado à parede"*): as paredes
+ * e cada trecho de GUARDA-CORPO, com a espessura dele (sem ela, a nominal). O guarda-corpo fecha a varanda no arranjo
+ * planar (`trechosDoGuardaCorpo`); sem estar aqui, o lado dele ficava no EIXO — a área útil passava da face interna, e a
+ * construída e a privativa não chegavam à face de fora. O corrimão não fecha ambiente e não entra.
+ *
+ * É só para MEDIR (área, face). Quem quer parede de verdade (tomada, rodapé, abertura) continua com `model.walls`.
+ */
+export type ParedeDaArea = Pick<Wall, 'id' | 'a' | 'b' | 'thicknessMm' | 'levelId'>;
+
+export function paredesDaArea(model: Pick<BlueprintModel, 'walls' | 'guardaCorpos'>): ParedeDaArea[] {
+  const saida: ParedeDaArea[] = [...model.walls];
+  for (const g of model.guardaCorpos ?? []) {
+    if (g.tipo !== 'GUARDA_CORPO') continue;
+    const thicknessMm = g.espessuraMm ?? ESPESSURA_NOMINAL_DO_GUARDA_CORPO_MM;
+    for (let i = 1; i < g.pontos.length; i++) saida.push({ id: g.id, a: g.pontos[i - 1], b: g.pontos[i], thicknessMm, levelId: g.levelId });
+  }
+  return saida;
+}
+
+function espessuraDoTrecho(walls: readonly ParedeDaArea[], a: Point, b: Point): number {
   for (const w of walls) {
     if (!areCollinear(w.a, w.b, a) || !areCollinear(w.a, w.b, b)) continue;
     if (!isBetween(w.a, w.b, a) || !isBetween(w.a, w.b, b)) continue;
@@ -1203,7 +1226,7 @@ function espessuraDoTrecho(walls: Wall[], a: Point, b: Point): number {
  * ⚠️ `Space.areaMm2` é a de EIXO e desconta os furos; chamar `areaRecuada(s.ring, …)` sozinho esquece os furos e
  * dá MAIS que o eixo (hall 10 × 10 com núcleo 2 × 2: 97,02 contra 96,00 de eixo; o certo é 92,40).
  */
-export function areaUtilDoAmbiente(s: Pick<Space, 'ring' | 'holes' | 'levelId'>, walls: readonly Wall[]): number {
+export function areaUtilDoAmbiente(s: Pick<Space, 'ring' | 'holes' | 'levelId'>, walls: readonly ParedeDaArea[]): number {
   const doNivel = walls.filter((w) => w.levelId === s.levelId);
   // O furo sai EXPANDIDO (sentido −1): visto do ambiente, a face da parede do núcleo fica para FORA do eixo do furo.
   const furos = s.holes.reduce((soma, h) => soma + areaRecuada(h, doNivel, -1).areaMm2, 0);
@@ -1212,7 +1235,7 @@ export function areaUtilDoAmbiente(s: Pick<Space, 'ring' | 'holes' | 'levelId'>,
 
 export function areaRecuada(
   ring: Point[],
-  walls: Wall[],
+  walls: readonly ParedeDaArea[],
   sentido: 1 | -1 = 1,
 ): { areaMm2: number; formula: string } {
   const n = ring.length;
@@ -1285,7 +1308,7 @@ export function areaRecuada(
  */
 export function areaConstruidaMm2(model: BlueprintModel, level: Level): number {
   const contornos = contornoExternoDoNivel(model, level);
-  const paredes = model.walls.filter((w) => w.levelId === level.id);
+  const paredes = paredesDaArea(model).filter((w) => w.levelId === level.id);
   return contornos.reduce(
     (soma, anel) => soma + areaRecuada(anel, paredes, -1).areaMm2,
     0,
@@ -1935,12 +1958,14 @@ export function computeQuantities(
   const FUNDACAO: StructuralKind[] = ['ESTACA', 'BLOCO_COROAMENTO', 'VIGA_FUNDACAO'];
 
   // ── Ambientes ─────────────────────────────────────────────────────────────
+  const paredesParaArea = paredesDaArea(model);
   const ambientes: QuantidadeAmbiente[] = model.spaces.map((s) => {
-    const { areaMm2: pisoMm2, formula } = areaRecuada(s.ring, model.walls);
+    // Guarda-corpo como parede (quant-1.30.0): o piso da varanda vai até a face de dentro dele.
+    const { areaMm2: pisoMm2, formula } = areaRecuada(s.ring, paredesParaArea);
 
     // Buracos (ilhas) saem da área de piso: não se assenta piso ali.
     const buracosMm2 = s.holes.reduce((soma, h) => {
-      const { areaMm2 } = areaRecuada(h, model.walls);
+      const { areaMm2 } = areaRecuada(h, paredesParaArea);
       return soma + areaMm2;
     }, 0);
 

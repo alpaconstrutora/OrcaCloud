@@ -29,7 +29,7 @@
  * memorial dizem CONFERIR enquanto houver hipótese.
  */
 import type { BlueprintModel, ObjectId, CamadaParede } from './blueprintKernel';
-import { acabamentosDoAmbiente, areaRecuada, fatorDeSombreamento } from './blueprintKernel';
+import { acabamentosDoAmbiente, areaRecuada, paredesDaArea, fatorDeSombreamento } from './blueprintKernel';
 import { desempenhoTermico, type Material } from './blueprintMateriais';
 import type { PontoCardeal } from './blueprintGrafoEspacial';
 import { condicoesExternas, type CondicoesExternas, type HipotesesClimatizacao } from './blueprintClimatizacao';
@@ -207,7 +207,7 @@ export function cargaTermicaDoNivel(model: BlueprintModel, hip: HipotesesClimati
     const p = premissasPorSpace.get(e.spaceId)!;
     const espaco = model.spaces.find((x) => x.id === e.spaceId);
     const areaUtil = espaco
-      ? Math.max(0, (areaRecuada(espaco.ring, model.walls).areaMm2 - espaco.holes.reduce((soma, h) => soma + areaRecuada(h, model.walls).areaMm2, 0)) / 1e6)
+      ? Math.max(0, (areaRecuada(espaco.ring, paredesDaArea(model)).areaMm2 - espaco.holes.reduce((soma, h) => soma + areaRecuada(h, paredesDaArea(model)).areaMm2, 0)) / 1e6)
       : 0;
     const pendencias: string[] = [...e.pendencias];
     const tAmb = p.temperaturaInternaC.valor;

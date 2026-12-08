@@ -29,7 +29,7 @@
  * "Programa de necessidades", para a tela Verificar legislação listar, filtrar
  * e contar junto das demais regras. "Acusa, não trava."
  */
-import { areaRecuada, type BlueprintModel, type ObjectId, type Space } from './blueprintKernel';
+import { areaRecuada, paredesDaArea, type BlueprintModel, type ObjectId, type Space } from './blueprintKernel';
 import { construirGrafoEspacial, percursoAteASaida, percursoEntre, vizinhosDe, type GrafoEspacial } from './blueprintGrafoEspacial';
 import { FICHA_DO_USO, usoDoNome, type ItemDoPrograma, type Programa, type RelacaoDoPrograma } from './blueprintPrograma';
 import { larguraMinimaMm, type EstadoDaRegra, type Regra, type ResultadoDeRegra, type SeveridadeDaRegra } from './blueprintRegras';
@@ -157,7 +157,7 @@ export function conferirPrograma(model: BlueprintModel, programa: Programa, cata
       const paredes = model.walls.filter((w) => w.levelId === a.s.levelId);
       const nivel = model.levels.find((l) => l.id === a.s.levelId)!;
       const no = a.grafo.nos.find((n) => n.spaceId === a.s.id)!;
-      const areaUtilM2 = Math.round(areaRecuada(a.s.ring, paredes).areaMm2 / 10_000) / 100;
+      const areaUtilM2 = Math.round(areaRecuada(a.s.ring, paredesDaArea(model).filter((w) => w.levelId === a.s.levelId)).areaMm2 / 10_000) / 100;
       const larguraMinM = Math.round(larguraMinimaMm(a.s, paredes)) / 1000;
       const peDireitoM = nivel.defaultHeightMm / 1000;
       const janelas = no.fachadas.reduce((s, f) => s + f.aberturas.filter((x) => x.kind === 'window').length, 0);

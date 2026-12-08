@@ -12,7 +12,7 @@
  * modelo de ANTES — a contagem das 3 primeiras de 600 VA é sequencial). Por pavimento, já com a potência.
  */
 import type { BlueprintModel, Command, ObjectId, Point, Space } from './blueprintKernel';
-import { areaRecuada, envelopeDoTrecho, pegadaEmPlanta, pointInPolygon } from './blueprintKernel';
+import { areaRecuada, paredesDaArea, envelopeDoTrecho, pegadaEmPlanta, pointInPolygon } from './blueprintKernel';
 import { comandosDeIluminacao, comandosParaCompletar, conferirIluminacao, conferirTomadas, distribuirAoLongo, etiquetaDoAmbiente, ladosDePiso } from './blueprintDistribuicao';
 import { aplicarPotenciaPadrao } from './blueprintPotenciaPadrao';
 import { pegadasDePilares } from './blueprintObstaculosEstruturais';
@@ -108,7 +108,7 @@ export function comandosDePontosDoAmbiente(model: BlueprintModel, levelId: Objec
   const paredes = model.walls.filter((w) => w.levelId === space.levelId);
   const terminais = model.terminais ?? [];
   const tipo = etiquetaDoAmbiente(space, model.labels)?.tipoDeAmbiente ?? null;
-  const areaM2 = areaRecuada(space.ring, paredes).areaMm2 / 1e6;
+  const areaM2 = areaRecuada(space.ring, paredesDaArea(model).filter((w) => w.levelId === space.levelId)).areaMm2 / 1e6;
   const comandos: Command[] = [];
   const tubos = tubosDoForro(model, space.levelId);
   // Rente à face de uma parede do cômodo (o anel normal do forro corre a ~10 cm dela e não conta: bloqueá-lo deixava o

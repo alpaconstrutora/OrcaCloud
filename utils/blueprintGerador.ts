@@ -53,7 +53,7 @@ import {
   type TipoDeAmbiente,
   type Wall,
 } from './blueprintKernel';
-import { areaRecuada, uidDeterministico, wallLength } from './blueprintKernel';
+import { areaRecuada, paredesDaArea, uidDeterministico, wallLength } from './blueprintKernel';
 import { type ItemDoPrograma, type Programa, type RelacaoDoPrograma } from './blueprintPrograma';
 import { avaliar, type Avaliacao, type HipotesesDaAvaliacao, HIPOTESES_DA_AVALIACAO_PADRAO } from './blueprintAvaliacao';
 import { conferirPrograma } from './blueprintConferenciaDoPrograma';
@@ -1473,7 +1473,7 @@ export function gerar(entrada: EntradaDoGerador, semente: number, hipParcial: Pa
     entrada.hipotesesDaAvaliacao ?? HIPOTESES_DA_AVALIACAO_PADRAO,
   );
   const paredesM = model.walls.reduce((s, w) => s + wallLength(w), 0) / 1000;
-  const areaUtilM2 = model.spaces.reduce((s, sp) => s + areaRecuada(sp.ring, model.walls).areaMm2, 0) / 1e6;
+  const areaUtilM2 = model.spaces.reduce((s, sp) => s + areaRecuada(sp.ring, paredesDaArea(model)).areaMm2, 0) / 1e6;
   decisoes.push(`Resultado: ${f2(areaConstruidaM2)} m² construídos, ${f2(areaUtilM2)} m² úteis, ${f2(paredesM)} m de parede; nota ${avaliacao.notaGeral ?? '—'}.`);
   return {
     semente,

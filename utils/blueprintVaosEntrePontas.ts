@@ -79,6 +79,24 @@ export function naMesmaLinha(de: PontaSolta, outra: PontaSolta): boolean {
   return Math.abs((vx * uy - vy * ux) / comp) <= DESALINHO_MAX_MM;
 }
 
+/**
+ * JUNTAR duas paredes na MESMA LINHA (08/12/2026, Banheiro Un. 103): onde a ponta `primeira` para.
+ *
+ * O Juntar leva as pontas ao cruzamento dos eixos — e paredes em linha não têm cruzamento: alinhadas pela face, com
+ * espessuras diferentes, os eixos são paralelos e deslocados. A régua é a mesma do canto, "nenhuma parede gira":
+ * a PRIMEIRA ponta clicada anda no próprio eixo até a altura da segunda, e a segunda fica onde está — a união cai
+ * exatamente na ponta da outra, sem passar dela. `null` = não é continuação (de lado, para trás, fora da linha).
+ */
+export function continuacaoEmLinha(primeira: PontaSolta, segunda: PontaSolta): Point | null {
+  if (!naMesmaLinha(primeira, segunda)) return null;
+  const ux = primeira.p.x - primeira.oposta.x;
+  const uy = primeira.p.y - primeira.oposta.y;
+  const comp = Math.hypot(ux, uy);
+  if (comp === 0) return null;
+  const k = ((segunda.p.x - primeira.p.x) * ux + (segunda.p.y - primeira.p.y) * uy) / (comp * comp);
+  return { x: Math.round(primeira.p.x + ux * k), y: Math.round(primeira.p.y + uy * k) };
+}
+
 /** Faixa de abertura de verdade: de 40 cm (passagem estreita) a 3 m (vão de sala). Fora disso é parede faltando. */
 const VAO_SUGERIDO_MIN_MM = 400;
 const VAO_SUGERIDO_MAX_MM = 3000;

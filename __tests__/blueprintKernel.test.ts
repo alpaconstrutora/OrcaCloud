@@ -3978,4 +3978,28 @@ describe('extensaoDeCanto · espessuras diferentes (02/12/2026, a "saliência de
     const x = -(50 + 100 * Math.cos(rad)) / Math.sin(rad);
     expect(extensaoDeCanto([a, b], a, 'a')).toBeCloseTo(Math.max(0, -x), 0);
   });
+
+  it('⚠️ CONTINUAÇÃO alinhada pela face (08/12/2026, Banheiro Un. 103): a de 20 não avança sobre a de 15', () => {
+    // As coordenadas do rascunho real. Alinhadas pela face esquerda (x = 35835), os eixos ficam 25 mm deslocados e
+    // as pontas nunca coincidem: a ponta de cada uma cai no corpo da outra e a régua a lia como T — a pincelada da
+    // de 20 subia 100 mm por cima da de 15, que é o print do usuário.
+    const vinte = W('wal_0100', 35935, 34604, 35935, 35909, 200);
+    const quinze = W('wal_0097', 35910, 35905, 35910, 37955, 150);
+    expect(extensaoDeCanto([vinte, quinze], vinte, 'b')).toBe(0);
+    expect(extensaoDeCanto([vinte, quinze], quinze, 'a')).toBe(0);
+  });
+
+  it('continuação com FOLGA de poucos mm: cada pincelada vai até a ponta da outra, sem fresta e sem passar', () => {
+    const vinte = W('wal_0100', 35935, 34604, 35935, 35900, 200);
+    const quinze = W('wal_0097', 35910, 35905, 35910, 37955, 150);
+    expect(extensaoDeCanto([vinte, quinze], vinte, 'b')).toBeCloseTo(5, 6);
+    expect(extensaoDeCanto([vinte, quinze], quinze, 'a')).toBeCloseTo(5, 6);
+  });
+
+  it('a continuação não apaga o T de verdade no mesmo ponto: com uma transversal chegando, avança até a face dela', () => {
+    const vinte = W('wal_0100', 35935, 34604, 35935, 35909, 200);
+    const quinze = W('wal_0097', 35910, 35905, 35910, 37955, 150);
+    const transversal = W('wal_0200', 33000, 35909, 39000, 35909, 150);
+    expect(extensaoDeCanto([vinte, quinze, transversal], vinte, 'b')).toBeCloseTo(75, 6);
+  });
 });

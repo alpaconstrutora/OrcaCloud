@@ -199,13 +199,23 @@ export function contornoDasUnidades(model: BlueprintModel, levelId: ObjectId): T
   const porEtiqueta = unidadePorEtiqueta(model);
   const espacos = model.spaces.filter((s) => s.levelId === levelId);
   const paredesDoNivel = model.walls.filter((w) => w.levelId === levelId);
-  const donaDe = (s: Space) => (s.labelUid ? (porEtiqueta.get(s.labelUid)?.id ?? null) : null);
+  // ÁREAS COMUNS (07/12/2026 — *"a linha tracejada que separa as unidades também deve separar as áreas comuns"*;
+  // decisão: cada uma com contorno próprio). Ambiente com nome e sem unidade = um grupo `comum:<uid da etiqueta>`.
+  // A FORÇA do grupo decide onde a linha corre: unidade 2, área comum 1, sem etiqueta ou fachada 0. Força igual (unidade
+  // × unidade, comum × comum): no eixo. Diferente: na face voltada para o lado MAIS FRACO — a parede entra inteira no
+  // mais forte (unidade × comum e unidade × fachada, como na privativa; comum × fachada, face de fora).
+  const grupoDe = (s: Space): { id: ObjectId; forca: number } | null => {
+    if (!s.labelUid) return null;
+    const u = porEtiqueta.get(s.labelUid);
+    return u ? { id: u.id, forca: 2 } : { id: `comum:${s.labelUid}`, forca: 1 };
+  };
   const EPS_MM = 20;
   const chave = (p: { x: number; y: number }) => `${Math.round(p.x)},${Math.round(p.y)}`;
   const trechos = new Map<string, TrechoDoContorno>();
   for (const s of espacos) {
-    const u = donaDe(s);
-    if (!u) continue;
+    const grupo = grupoDe(s);
+    if (!grupo) continue;
+    const u = grupo.id;
     for (const anel of [s.ring, ...s.holes]) {
       for (let i = 0; i < anel.length; i++) {
         const a = anel[i];
@@ -218,12 +228,14 @@ export function contornoDasUnidades(model: BlueprintModel, levelId: ObjectId): T
         if (esqDentro && dentroDoAmbiente(s, dir)) continue;
         const fora = esqDentro ? dir : esq;
         const vizinho = espacos.find((x) => x.id !== s.id && dentroDoAmbiente(x, fora));
-        const doVizinho = vizinho ? donaDe(vizinho) : null;
-        if (doVizinho === u) continue;
-        // Fachada ou área comum (sem vizinho, ou vizinho sem unidade — `ladoEntraInteiro` de `medirUnidade`): a parede
-        // entra inteira, e o tracejado vai para a face de fora. Entre unidades e no separador, fica no eixo.
-        const parede = doVizinho ? null : paredeDoLado(paredesDoNivel, a, b);
-        const foraMm = parede ? ((esqDentro ? -1 : 1) * parede.thicknessMm) / 2 : 0;
+        const doVizinho = vizinho ? grupoDe(vizinho) : null;
+        if (doVizinho?.id === u) continue;
+        // Força igual: no eixo. Diferente: na face do lado mais fraco (sinal: −1 = à direita de a→b). No separador
+        // (sem parede), na linha dele.
+        const forcaDoVizinho = doVizinho?.forca ?? 0;
+        const parede = forcaDoVizinho === grupo.forca ? null : paredeDoLado(paredesDoNivel, a, b);
+        const paraFora = forcaDoVizinho < grupo.forca ? 1 : -1;
+        const foraMm = parede ? ((esqDentro ? -1 : 1) * paraFora * parede.thicknessMm) / 2 : 0;
         const k = [chave(a), chave(b)].sort().join('|');
         const ja = trechos.get(k);
         if (ja) {
@@ -279,7 +291,14 @@ export function tracadoDoContorno(trechos: readonly TrechoDoContorno[]): Peca[] 
     const ja = alvo.get(nomeDe(f));
     if (!ja || alcance > ja.alcance) alvo.set(nomeDe(f), { p, alcance });
   };
-  const ligar = (f: Ponta, g: Ponta, eixo: Ponto) => {
+  /** Onde a linha `L` cruza a linha `H`; `null` se paralelas. */
+  const cruzamento = (L: (typeof linhas)[number], H: (typeof linhas)[number]): Ponto | null => {
+    const den = L.ux * H.uy - L.uy * H.ux;
+    if (Math.abs(den) < 1e-6) return null;
+    const t = ((H.a.x - L.a.x) * H.uy - (H.a.y - L.a.y) * H.ux) / den;
+    return { x: L.a.x + L.ux * t, y: L.a.y + L.uy * t };
+  };
+  const ligar = (f: Ponta, g: Ponta, eixo: Ponto, fins: readonly Ponta[]) => {
     const par = [nomeDe(f), nomeDe(g)].sort().join('|');
     if (feitos.has(par)) return;
     feitos.add(par);
@@ -290,7 +309,27 @@ export function tracadoDoContorno(trechos: readonly TrechoDoContorno[]): Peca[] 
     const den = L.ux * G.uy - L.uy * G.ux;
     if (Math.abs(den) < 1e-6) {
       // Paralelas: na mesma linha nada a fazer; em faces diferentes, o degrau entre elas.
-      if (Math.hypot(pf.x - pg.x, pf.y - pg.y) >= 1) extras.push({ a: { ...pf }, b: { ...pg } });
+      if (Math.hypot(pf.x - pg.x, pf.y - pg.y) < 1) return;
+      // Com outra linha atravessando o nó (a do vizinho, ou a da área comum), o degrau cai NELA — senão a face passava
+      // do encontro até o eixo e subia dentro da parede (print do Corredor, 07/12/2026). A mais perto do nó.
+      let melhor: { qf: Ponto; qg: Ponto; dist: number } | null = null;
+      for (const h of fins) {
+        if (h.i === f.i || h.i === g.i) continue;
+        const H = linhas[h.i];
+        const qf = cruzamento(L, H);
+        const qg = cruzamento(G, H);
+        if (!qf || !qg) continue;
+        const dist = Math.hypot(qf.x - eixo.x, qf.y - eixo.y);
+        if (dist > 4 * Math.max(Math.abs(L.d), Math.abs(G.d), Math.abs(H.d), 1)) continue;
+        if (!melhor || dist < melhor.dist) melhor = { qf, qg, dist };
+      }
+      if (!melhor) {
+        extras.push({ a: { ...pf }, b: { ...pg } });
+        return;
+      }
+      levar(f, melhor.qf);
+      levar(g, melhor.qg);
+      extras.push({ a: { ...melhor.qf }, b: { ...melhor.qg } });
       return;
     }
     const t = ((G.a.x - L.a.x) * G.uy - (G.a.y - L.a.y) * G.ux) / den;
@@ -310,12 +349,12 @@ export function tracadoDoContorno(trechos: readonly TrechoDoContorno[]): Peca[] 
     for (const daUnidade of porUnidade.values()) {
       if (daUnidade.length < 2) continue;
       if (daUnidade.length === 2) {
-        ligar(daUnidade[0], daUnidade[1], eixo);
+        ligar(daUnidade[0], daUnidade[1], eixo, fins);
         continue;
       }
       // Mais de duas (a unidade passa pelo nó mais de uma vez): vizinhas em ângulo, ao redor do nó.
       const ordem = [...daUnidade].sort((x, y) => angulo(x) - angulo(y));
-      ordem.forEach((f, k) => ligar(f, ordem[(k + 1) % ordem.length], eixo));
+      ordem.forEach((f, k) => ligar(f, ordem[(k + 1) % ordem.length], eixo, fins));
     }
   }
   const saida: Peca[] = linhas.map((l, i) => ({

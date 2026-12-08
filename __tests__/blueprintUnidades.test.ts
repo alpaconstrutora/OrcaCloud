@@ -189,17 +189,36 @@ describe('contornoDasUnidades', () => {
 
   it('a parede entre duas unidades sai UMA vez, das duas', () => {
     const { m, levelId, u1, u2 } = comDuasUnidades('MEIO');
-    const naDivisa = contornoDasUnidades(m, levelId).filter((s) => s.a.x === 6000 && s.b.x === 6000);
+    const naDivisa = contornoDasUnidades(m, levelId).filter((s) => s.a.x === 6000 && s.b.x === 6000 && Math.max(s.a.y, s.b.y) <= 3000);
     expect(naDivisa).toHaveLength(1);
     expect(naDivisa[0].unidades.sort()).toEqual([u1, u2].sort());
   });
 
-  it('ambiente sem unidade não tem contorno; outro pavimento não entra', () => {
-    const { m, levelId } = comDuasUnidades();
-    const todos = contornoDasUnidades(m, levelId);
-    // O corredor (y 3000..4500) só aparece onde encosta numa unidade: nenhum lado dele "por dentro" (x = 0 e x = 12000).
-    expect(todos.some((s) => s.a.x === s.b.x && Math.min(s.a.y, s.b.y) >= 3000 && Math.max(s.a.y, s.b.y) <= 4500)).toBe(false);
+  it('ambiente sem etiqueta não tem contorno próprio; outro pavimento não entra', () => {
+    const { m: m0, levelId, u1 } = comDuasUnidades();
+    // Um separador no meio da Sala A: a parte da esquerda nasce sem etiqueta (nem unidade, nem área comum).
+    const m = applyCommand(m0, { type: 'AddBoundary', levelId, a: point(2000, 0), b: point(2000, 3000), kind: 'DIVISA' }).model;
+    const grupos = new Set(contornoDasUnidades(m, levelId).flatMap((s) => s.unidades));
+    const corredor = m.spaces.find((s) => s.name === 'Corredor')!;
+    expect([...grupos].sort()).toEqual([u1, m.unidades[1].id, `comum:${corredor.labelUid}`].sort());
     expect(contornoDasUnidades(m, 'outro_pavimento')).toEqual([]);
+  });
+
+  // Ponto 3 de 07/12/2026: *"a linha tracejada que separa as unidades também deve separar as áreas comuns"* — decisão:
+  // cada área comum (ambiente com nome e sem unidade) com contorno próprio.
+  it('a área comum (corredor) fecha o próprio contorno; o lado com a unidade é a MESMA linha da unidade', () => {
+    const { m, levelId, u1, u2 } = comDuasUnidades();
+    const corredor = m.spaces.find((s) => s.name === 'Corredor')!;
+    const grupo = `comum:${corredor.labelUid}`;
+    const doCorredor = contornoDasUnidades(m, levelId).filter((s) => s.unidades.includes(grupo));
+    expect(Math.round(doCorredor.reduce((t, s) => t + comprimento(s), 0))).toBe(2 * (12000 + 1500));
+    // y = 3000 (101 embaixo) e y = 4500 (102 em cima): um trecho só, das duas, na face do lado do corredor.
+    for (const [y, u, face] of [[3000, u1, 3075], [4500, u2, 4425]] as const) {
+      const lado = doCorredor.filter((s) => s.a.y === y && s.b.y === y);
+      expect(lado.every((s) => s.unidades.includes(u))).toBe(true);
+      const pecas = tracadoDoContorno(lado);
+      expect(pecas.every((p) => Math.round(p.a.y) === face && Math.round(p.b.y) === face)).toBe(true);
+    }
   });
 
   it('separador (linha sem parede) dentro da mesma unidade não aparece', () => {
@@ -263,10 +282,10 @@ describe('contorno pela face de fora da fachada e da área comum', () => {
   it('entre duas unidades fica no eixo, e o eixo vai até a face de fora da fachada e do corredor', () => {
     const { m, levelId } = comUnidades({ '101': ['Sala A'], '102': ['Dorm A'] });
     const trechos = contornoDasUnidades(m, levelId);
-    const divisa = trechos.filter((t) => t.a.x === 6000 && t.b.x === 6000);
+    const divisa = trechos.filter((t) => t.a.x === 6000 && t.b.x === 6000 && Math.max(t.a.y, t.b.y) <= 3000);
     expect(divisa).toHaveLength(1);
     expect(divisa[0].foraMm ?? 0).toBe(0);
-    const tracado = tracadoDoContorno(trechos).filter((t) => Math.round(t.a.x) === 6000 && Math.round(t.b.x) === 6000);
+    const tracado = tracadoDoContorno(trechos).filter((t) => Math.round(t.a.x) === 6000 && Math.round(t.b.x) === 6000 && Math.max(t.a.y, t.b.y) < 3500);
     expect(tracado).toHaveLength(1);
     expect([Math.round(tracado[0].a.y), Math.round(tracado[0].b.y)].sort((p, q) => p - q)).toEqual([-75, 3075]);
   });
@@ -275,6 +294,19 @@ describe('contorno pela face de fora da fachada e da área comum', () => {
     const { m, levelId, u } = comUnidades({ '101': ['Sala A'] });
     const tracado = tracadoDoContorno(contornoDasUnidades(m, levelId).filter((t) => t.unidades.includes(u('101'))));
     expect(caixa(tracado)).toEqual({ minX: -75, maxX: 6075, minY: -75, maxY: 3075 });
+  });
+
+  it('duas áreas comuns vizinhas: a linha entre elas fica no eixo; na fachada, na face de fora', () => {
+    // Ninguém com unidade: Sala A e Dorm A são duas áreas comuns, parede de 150 em x = 6000 entre elas.
+    const { m, levelId } = comUnidades({});
+    const salaA = m.spaces.find((s) => s.name === 'Sala A')!;
+    const trechos = contornoDasUnidades(m, levelId);
+    const divisa = trechos.filter((t) => t.a.x === 6000 && t.b.x === 6000 && Math.max(t.a.y, t.b.y) <= 3000);
+    expect(divisa).toHaveLength(1);
+    expect(divisa[0].foraMm ?? 0).toBe(0);
+    expect(divisa[0].unidades).toHaveLength(2);
+    const daSala = tracadoDoContorno(trechos.filter((t) => t.unidades.includes(`comum:${salaA.labelUid}`)));
+    expect(caixa(daSala)).toMatchObject({ minX: -75, minY: -75 });
   });
 
   it('separador (sem parede) para a área comum fica na linha dele', () => {
@@ -324,6 +356,26 @@ describe('contorno pela face de fora da fachada e da área comum', () => {
       trecho(0, 0, 0, 1000, ['A', 'B']),
     ]);
     expect(semBuraco(tracado, pertoDaOrigem)).toEqual([]);
+  });
+
+  // Ponto 4 de 07/12/2026 (print do Corredor, números do rascunho real): no T entre o corredor, a unidade de cima e a da
+  // direita, a linha de cima (face do corredor, y = 42802) passava 75 mm do encontro até o eixo da parede vertical
+  // (x = 50374) e subia ali dentro da parede. O degrau tem de cair onde a linha da unidade da direita sobe (x = 50299).
+  it('T entre área comum e duas unidades: o degrau da unidade de cima cai na linha da vizinha, sem passar dela', () => {
+    const tracado = tracadoDoContorno([
+      trecho(48749, 42902, 50374, 42902, ['cima'], -100),
+      trecho(50374, 42902, 60224, 42902, ['cima', 'direita']),
+      trecho(50374, 42902, 50374, 40967, ['direita'], -75),
+    ]);
+    const perto = (p: { x: number; y: number }) => Math.hypot(p.x - 50374, p.y - 42902) < 500;
+    expect(semBuraco(tracado, perto)).toEqual([]);
+    // Nada na face do corredor (y = 42802) passa de x = 50299.
+    const naFace = tracado.filter((t) => Math.round(t.a.y) === 42802 && Math.round(t.b.y) === 42802);
+    expect(Math.max(...naFace.flatMap((t) => [Math.round(t.a.x), Math.round(t.b.x)]))).toBe(50299);
+    // O degrau (vertical de 42802 a 42902) fica em x = 50299, e nenhuma peça passa por x = 50374.
+    const degrau = tracado.filter((t) => Math.round(t.a.x) === Math.round(t.b.x) && Math.min(t.a.y, t.b.y) >= 42801 && Math.max(t.a.y, t.b.y) <= 42903);
+    expect(degrau.map((t) => Math.round(t.a.x))).toEqual([50299]);
+    expect(tracado.some((t) => Math.round(Math.max(t.a.x, t.b.x)) === 50374 && Math.round(Math.min(t.a.x, t.b.x)) === 50374)).toBe(false);
   });
 
   it('canto agudo (20°) na fachada: o cruzamento das faces fica longe e as pontas se ligam direto', () => {

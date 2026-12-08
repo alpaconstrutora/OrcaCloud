@@ -114,7 +114,7 @@ describe('catálogo do que a planta exibe', () => {
   });
 
   it('"Contorno das unidades" (07/12/2026): tracejado que fecha cada unidade na planta, ligado por padrão', () => {
-    expect(ITENS_DE_EXIBICAO.find((x) => x.item === 'contornoDasUnidades')).toMatchObject({ grupo: 'PLANTA', tipo: 'booleano', padrao: true, rotulo: 'Contorno das unidades' });
+    expect(ITENS_DE_EXIBICAO.find((x) => x.item === 'contornoDasUnidades')).toMatchObject({ grupo: 'PLANTA', tipo: 'booleano', padrao: true, rotulo: 'Contorno das unidades e áreas comuns' });
   });
 
   it('"Camadas por disciplina" (seção do painel) não entra', () => {

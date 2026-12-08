@@ -99,3 +99,34 @@ export function comandoDoGuardaCorpoImportado(levelId: ObjectId, pontos: [Point,
     ...(r ? { espessuraMm: r.espessuraMm } : {}),
   };
 }
+
+/**
+ * O que o canvas DESENHA do guarda-corpo (print de 08/12/2026, depois de "Alinhar às paredes"). A ponta presa no T da
+ * fachada fica no EIXO da parede que sai para dentro — é ali que o ambiente da varanda fecha —, e as faces do
+ * guarda-corpo entravam meia espessura dela na alvenaria. Cada ponta onde chega uma parede ATRAVESSADA (não da mesma
+ * linha) recua até a face dela; a parede que só continua a linha não recua. O modelo não muda.
+ */
+export function pontosDesenhadosDoGuardaCorpo(pontos: readonly Point[], paredes: readonly ParedeDaLinha[]): Point[] {
+  const saida = pontos.map((p) => ({ x: p.x, y: p.y }));
+  if (saida.length < 2) return saida;
+  const recuar = (i: number, vizinho: number) => {
+    const p = saida[i];
+    const u = direcao(p, saida[vizinho]);
+    if (!u) return;
+    let recuo = 0;
+    for (const w of paredes) {
+      const naPonta = Math.hypot(w.a.x - p.x, w.a.y - p.y) < 1 || Math.hypot(w.b.x - p.x, w.b.y - p.y) < 1;
+      const dw = direcao(w.a, w.b);
+      if (!naPonta || !dw) continue;
+      if (Math.abs(u.ux * dw.uy - u.uy * dw.ux) < SENO_PARALELO) continue; // mesma linha: continua, não atravessa
+      recuo = Math.max(recuo, w.thicknessMm / 2);
+    }
+    if (recuo === 0) return;
+    const L = Math.hypot(saida[vizinho].x - p.x, saida[vizinho].y - p.y);
+    const r = Math.min(recuo, L / 2);
+    saida[i] = { x: p.x + u.ux * r, y: p.y + u.uy * r };
+  };
+  recuar(0, 1);
+  recuar(saida.length - 1, saida.length - 2);
+  return saida;
+}

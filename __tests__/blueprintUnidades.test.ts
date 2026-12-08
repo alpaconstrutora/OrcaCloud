@@ -281,6 +281,34 @@ describe('contorno pela face de fora da fachada e da área comum', () => {
     return { minX: Math.round(Math.min(...xs)), maxX: Math.round(Math.max(...xs)), minY: Math.round(Math.min(...ys)), maxY: Math.round(Math.max(...ys)) };
   };
 
+  // Print de 08/12/2026: o guarda-corpo da varanda alinhado à fachada (200 mm) — o tracejado corria no EIXO dele e dava um
+  // degrau até a face de fora da parede que continua embaixo. O guarda-corpo com espessura conta como a parede.
+  it('guarda-corpo na linha da fachada: o tracejado corre na face de fora dele, alinhado com a parede que continua', () => {
+    let m = applyCommand(emptyModel(), { type: 'AddLevel', name: 'Térreo', elevationMm: 0, defaultHeightMm: 2800 }).model;
+    const t = m.levels[0].id;
+    const w = (ax: number, ay: number, bx: number, by: number, e: number): Command => ({ type: 'AddWall', levelId: t, a: point(ax, ay), b: point(bx, by), thicknessMm: e, heightMm: 2800 });
+    m = applyBatch(m, [
+      w(0, 0, 0, 3000, 200), // fachada do quarto
+      w(0, 0, 2000, 0, 200),
+      w(2000, 0, 2000, 6000, 150),
+      w(0, 3000, 2000, 3000, 150), // a do T: sai da fachada para dentro
+      w(0, 6000, 2000, 6000, 200),
+      { type: 'AddGuardaCorpo', levelId: t, tipo: 'GUARDA_CORPO', pontos: [point(0, 3000), point(0, 6000)], espessuraMm: 200 },
+    ]).model;
+    const [quarto, varanda] = [...m.spaces].sort((p, q) => Math.min(...p.ring.map((r) => r.y)) - Math.min(...q.ring.map((r) => r.y)));
+    m = applyBatch(m, [
+      { type: 'NameSpace', spaceId: quarto.id, name: 'Quarto' },
+      { type: 'NameSpace', spaceId: varanda.id, name: 'Varanda' },
+      { type: 'AddUnidade', numero: '101' },
+    ]).model;
+    const u = m.unidades[0].id;
+    for (const nome of ['Quarto', 'Varanda']) m = applyCommand(m, { type: 'SetUnidadeDoAmbiente', spaceId: m.spaces.find((s) => s.name === nome)!.id, unidadeId: u }).model;
+    const tracado = tracadoDoContorno(contornoDasUnidades(m, t));
+    const daEsquerda = tracado.filter((p) => Math.round(p.a.x) === Math.round(p.b.x) && Math.max(p.a.x, p.b.x) < 500);
+    expect(daEsquerda.map((p) => Math.round(p.a.x))).toEqual(daEsquerda.map(() => -100));
+    expect(caixa(tracado)).toEqual({ minX: -100, maxX: 2075, minY: -100, maxY: 6100 });
+  });
+
   it('fachada e corredor: o apartamento fecha pela face de fora (meia parede além do eixo), cantos emendados', () => {
     const { m, levelId, u } = comUnidades({ '101': ['Sala A', 'Dorm A'] });
     const trechos = contornoDasUnidades(m, levelId).filter((t) => t.unidades.includes(u('101')));

@@ -225,6 +225,7 @@ import {
   type SegmentoParaEncaixe,
 } from '../../utils/blueprintEncaixe';
 import { ESPESSURA_DO_GUARDA_CORPO_MM } from '../../utils/blueprintGuardaCorpoEncosto';
+import { pontosDesenhadosDoGuardaCorpo } from '../../utils/blueprintGuardaCorpoNaParede';
 import { deslocarContorno, tracadoDoContorno, type TrechoDoContorno } from '../../utils/blueprintUnidades';
 import { EXIBICAO_ELETRICA_PADRAO, comDependenciasAplicadas, type ExibicaoEletrica } from '../../utils/preferencias/resolver';
 
@@ -8822,7 +8823,8 @@ export default function BlueprintCanvas({
     for (const g of guardaCorpos) {
       meioTom(atenuados.has(g.id));
       const selecionado = selecao.has(g.id);
-      desenharGuardaCorpo(g.pontos, g.tipo, selecionado ? COR_SELECIONADA : COR_GUARDA_CORPO, !!g.sugerido, selecionado ? 2.5 : 1.6, g.espessuraMm);
+      // A ponta presa no T da fachada para na face da parede atravessada, não no eixo dela (print de 08/12/2026).
+      desenharGuardaCorpo(pontosDesenhadosDoGuardaCorpo(g.pontos, paredesDoNivel), g.tipo, selecionado ? COR_SELECIONADA : COR_GUARDA_CORPO, !!g.sugerido, selecionado ? 2.5 : 1.6, g.espessuraMm);
     }
     meioTom(false);
     if (tool === 'guardacorpo' && pontoGuardaCorpo && cursor) {

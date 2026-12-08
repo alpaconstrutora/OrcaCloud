@@ -586,6 +586,7 @@ import type { ModoDoPainelDoPlato } from './PainelDoPlato3d';
 import QuadroDeDivisas from './QuadroDeDivisas';
 import { useConfirm, useEscolha } from '../ui/confirm';
 import { planoDeExcluirVaos, vaosLivres, type SaidaDoVao } from '../../utils/blueprintExcluirVao';
+import { planoDeCortarTrecho } from '../../utils/blueprintCortarTrecho';
 import { usePersistedState } from '../ui/TableUtils';
 import { useMigracaoDaExibicaoDaPlanta, usePreferenciaDaPlanta } from '../../hooks/usePreferenciaDaPlanta';
 import { useOrgContext, useOrgWriteTarget, forEachTargetOrg } from '../../hooks/useOrgContext';
@@ -787,6 +788,7 @@ import { quadroDeDepartamentos, sugestoesDeDepartamento } from '../../utils/blue
 import PainelRodapeSelecionado from './PainelRodapeSelecionado';
 import { HIPOTESES_DE_RODAPE_PADRAO, resumirRodapes, sugerirRodapes, type HipotesesDeRodape } from '../../utils/blueprintRodape';
 import { HIPOTESES_DE_GUARDA_CORPO_PADRAO, resumirGuardaCorpos, sugerirGuardaCorpos, type HipotesesDeGuardaCorpo } from '../../utils/blueprintGuardaCorpo';
+import { comandosDeAlinharGuardaCorpos } from '../../utils/blueprintGuardaCorpoNaParede';
 import { resumirAcabamentos } from '../../utils/blueprintAcabamentos';
 import PainelIa, { concluirTurno, novoTurno, turnoComMudancas, type TurnoDaConversa } from './PainelIa';
 import { aplicarMudancas, interpretarPedidoLocal } from '../../utils/blueprintIa';
@@ -2978,6 +2980,8 @@ export default function BlueprintEditor({ study, branchId, onBack, onTrocarRamo,
   const modeloRef = useRef(editor.model);
   modeloRef.current = editor.model;
   const [avisoDoVao, setAvisoDoVao] = useState<string | null>(null);
+  /** CORTAR TRECHO (07/12/2026): a parede que a ferramenta `cortar-trecho` corta — fixada ao armar, não a seleção do momento. */
+  const [paredeDoCorte, setParedeDoCorte] = useState<string | null>(null);
   const { orgId } = useOrgContext();
   /** BIBLIOTECA DE MATERIAIS (E7.4): carregada uma vez; resolve `itemCode` nas camadas, acabamentos, guarda-corpos e quantitativos. */
   const biblioteca = useBlueprintMateriais(orgId);
@@ -4805,6 +4809,8 @@ export default function BlueprintEditor({ study, branchId, onBack, onTrocarRamo,
   const guardaCorposDoNivelAtivo = useMemo(() => (editor.model.guardaCorpos ?? []).filter((g) => !levelId || g.levelId === levelId), [editor.model.guardaCorpos, levelId]);
   const sugestaoDeGuardaCorpos = useMemo(() => (levelId ? sugerirGuardaCorpos(editor.model, levelId, hipotesesDeGuardaCorpo) : { sugestoes: [], motivos: [], jaExistentes: 0 }), [editor.model, levelId, hipotesesDeGuardaCorpo]);
   const resumoDeGuardaCorpos = useMemo(() => resumirGuardaCorpos(editor.model, levelId), [editor.model, levelId]);
+  /** O lote do "Alinhar às paredes" (07/12/2026): guarda-corpos fora do eixo de uma parede da fachada. */
+  const alinharGuardaCorpos = useMemo(() => (levelId ? comandosDeAlinharGuardaCorpos(editor.model, levelId) : []), [editor.model, levelId]);
   const rodapesDoNivelAtivo = useMemo(() => (editor.model.rodapes ?? []).filter((r) => !levelId || r.levelId === levelId), [editor.model.rodapes, levelId]);
   const sugestaoDeRodapes = useMemo(() => (levelId ? sugerirRodapes(editor.model, levelId, hipotesesDeRodape) : { sugestoes: [], pulados: [] }), [editor.model, levelId, hipotesesDeRodape]);
   const resumoDeRodapes = useMemo(() => resumirRodapes(editor.model, levelId), [editor.model, levelId]);
@@ -6798,6 +6804,49 @@ export default function BlueprintEditor({ study, branchId, onBack, onTrocarRamo,
   }) {
     if (!aberturaSel) return;
     editor.runBatch(comLadoDaFolha(aberturaSel.id, [{ type: 'SetOpeningSize', openingId: aberturaSel.id, ...campos }]));
+  }
+
+  /**
+   * CORTAR TRECHO (07/12/2026): *"como criar uma divisão em uma parede para gerar união de ambientes?"* Arma a
+   * ferramenta de dois cliques para a parede selecionada; o trecho entre os cliques sai (`planoDeCortarTrecho`).
+   */
+  function iniciarCortarTrecho() {
+    if (!paredeSel || paredeSel.arco) return;
+    setParedeDoCorte(paredeSel.id);
+    editor.setTool('cortar-trecho');
+  }
+  async function cortarTrecho(a: Point, b: Point) {
+    const modelo = modeloRef.current;
+    if (!paredeDoCorte) return;
+    const plano = planoDeCortarTrecho(modelo, paredeDoCorte, a, b);
+    if ('motivo' in plano) {
+      setAvisoDoVao(plano.motivo);
+      return;
+    }
+    if (plano.aberturas.length > 0 || plano.juntados.length > 0) {
+      const nomes = plano.aberturas.map((id) => etiquetasDeAbertura.get(id) ?? 'abertura');
+      const ok = await confirmar({
+        title: 'Cortar o trecho da parede',
+        message: [
+          nomes.length === 0 ? '' : nomes.length === 1 ? `${nomes[0]} sai junto com o trecho.` : `${nomes.join(', ')} saem junto com o trecho.`,
+          ...plano.juntados.map((j) => `${j.nomes.join(' + ')} viram um ambiente só; fica o nome ${j.mantido}.`),
+          'Ctrl+Z desfaz.',
+        ]
+          .filter(Boolean)
+          .join(' '),
+        confirmLabel: 'Cortar',
+        variant: 'danger',
+      });
+      if (!ok) return;
+      if (modeloRef.current !== modelo) {
+        setAvisoDoVao('O desenho mudou enquanto a pergunta do corte estava aberta — nada foi cortado. Corte de novo.');
+        return;
+      }
+    }
+    editor.runBatch(plano.comandos);
+    setParedeDoCorte(null);
+    selecionar([]);
+    editor.setTool('selecionar');
   }
 
   function dividirSelecionada() {
@@ -16420,6 +16469,18 @@ export default function BlueprintEditor({ study, branchId, onBack, onTrocarRamo,
                   ajuda="Divide a parede ao meio, em duas com o mesmo eixo"
                 />
                 <BotaoDoRibbon
+                  icone={Scissors}
+                  rotulo="Cortar trecho"
+                  ativo={editor.tool === 'cortar-trecho'}
+                  onClick={iniciarCortarTrecho}
+                  disabled={!!paredeSel.arco}
+                  ajuda={
+                    paredeSel.arco
+                      ? 'Parede curva: o corte de trecho só vale em parede reta'
+                      : 'Dois cliques ao longo da parede: o trecho entre eles sai (junta os ambientes dos dois lados; as aberturas no trecho saem junto, com pergunta antes)'
+                  }
+                />
+                <BotaoDoRibbon
                   icone={Merge}
                   rotulo="Unir"
                   onClick={unirSelecionada}
@@ -18411,6 +18472,8 @@ export default function BlueprintEditor({ study, branchId, onBack, onTrocarRamo,
                   onAddAgua={adicionarAgua}
                   onMoveAguaVertex={moverPontaAgua}
                   onAddCorte={adicionarCorte}
+                  paredeDoCorteDeTrecho={editor.tool === 'cortar-trecho' ? (editor.model.walls.find((w) => w.id === paredeDoCorte) ?? null) : null}
+                  onCortarTrecho={(a, b) => void cortarTrecho(a, b)}
                   onAddEixo={adicionarEixo}
                   onMoveCorteVertex={moverPontaCorte}
                   onAddEscada={adicionarEscada}
@@ -19561,6 +19624,12 @@ export default function BlueprintEditor({ study, branchId, onBack, onTrocarRamo,
               onAceitarTodos={() => {
                 const cmds: Command[] = guardaCorposDoNivelAtivo.filter((g) => g.sugerido).map((g) => ({ type: 'SetGuardaCorpoProps', guardaCorpoId: g.id, sugerido: false }));
                 if (cmds.length) editor.runBatch(cmds);
+              }}
+              alinhar={{
+                quantos: alinharGuardaCorpos.length,
+                onAlinhar: () => {
+                  if (alinharGuardaCorpos.length) editor.runBatch(alinharGuardaCorpos);
+                },
               }}
               onSelecionar={(id) => {
                 setTarefa(null);

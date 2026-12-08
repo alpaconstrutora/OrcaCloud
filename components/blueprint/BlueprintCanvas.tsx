@@ -1695,6 +1695,12 @@ interface Props {
   // ── Corte ─────────────────────────────────────────────────────────────────
   /** Confirma uma LINHA DE CORTE: dois cliques, como a viga. */
   onAddCorte?: (a: Point, b: Point) => void;
+  /**
+   * CORTAR TRECHO (07/12/2026): a parede cujo trecho a ferramenta `cortar-trecho` corta. Cada clique vale pela
+   * projeção no eixo dela (presa às pontas); o 2º entrega `onCortarTrecho(a, b)`.
+   */
+  paredeDoCorteDeTrecho?: { a: Point; b: Point } | null;
+  onCortarTrecho?: (a: Point, b: Point) => void;
   /** F12 (12/10/2026): a CÂMERA — 1º clique onde o observador está, 2º para onde olha. */
   onAddCamera?: (posicao: Point, alvo: Point) => void;
   /** EIXO da malha (E1.4): dois cliques. */
@@ -1931,6 +1937,8 @@ export default function BlueprintCanvas({
   vaoDaExtrusaoMm,
   onMoveAguaVertex,
   onAddCorte,
+  paredeDoCorteDeTrecho,
+  onCortarTrecho,
   onAddCamera,
   onAddEixo,
   tipoDeGuardaCorpo = 'GUARDA_CORPO',
@@ -2135,6 +2143,19 @@ export default function BlueprintCanvas({
   const [movendoEscada, setMovendoEscada] = useState<{ escadaId: string; index: number } | null>(null);
   /** Primeira ponta da linha de corte em curso. */
   const [pontoCorte, setPontoCorte] = useState<Point | null>(null);
+  /** Cortar trecho: o 1º ponto, já no eixo da parede. */
+  const [pontoDoTrecho, setPontoDoTrecho] = useState<Point | null>(null);
+  /** O ponto do eixo da parede do corte mais perto de `p`, preso às pontas (mm inteiro). */
+  const noEixoDoCorte = (p: Point): Point | null => {
+    const w = paredeDoCorteDeTrecho;
+    if (!w) return null;
+    const dx = w.b.x - w.a.x;
+    const dy = w.b.y - w.a.y;
+    const L2 = dx * dx + dy * dy;
+    if (L2 === 0) return null;
+    const t = Math.min(1, Math.max(0, ((p.x - w.a.x) * dx + (p.y - w.a.y) * dy) / L2));
+    return { x: Math.round(w.a.x + dx * t), y: Math.round(w.a.y + dy * t) };
+  };
   /** F12: a posição da câmera em curso (o 2º clique é o alvo). */
   const [pontoCamera, setPontoCamera] = useState<Point | null>(null);
   /** Primeiro clique do EIXO em curso (E1.4). */
@@ -2835,7 +2856,7 @@ export default function BlueprintCanvas({
     // Espessura nominal para o ímã ter corpo; a peça não tem espessura no modelo.
     for (const g of guardaCorpos) {
       for (let i = 1; i < g.pontos.length; i++) {
-        saida.push({ id: g.id, a: g.pontos[i - 1], b: g.pontos[i], espessuraMm: ESPESSURA_DO_GUARDA_CORPO_MM });
+        saida.push({ id: g.id, a: g.pontos[i - 1], b: g.pontos[i], espessuraMm: g.espessuraMm ?? ESPESSURA_DO_GUARDA_CORPO_MM });
       }
     }
     // EIXOS: linha sem corpo — o ímã puxa para a linha (SOBRE/PERPENDICULAR) e
@@ -8745,8 +8766,23 @@ export default function BlueprintCanvas({
     (eixosPrevistos ?? []).forEach((e, i) => desenharEixo(e, COR_PREVIA, 1.5, true, bolhasNaTela[eixos.length + i]));
     // ── GUARDA-CORPOS (E7.3): guarda-corpo = linha dupla com balaústres a cada
     // 12 cm; corrimão = linha simples grossa. Sugerido tracejado. ──
-    const desenharGuardaCorpo = (pontos: Point[], tipo: TipoDeGuardaCorpo, cor: string, tracejado: boolean, largura: number) => {
-      const tela = pontos.map(paraTela);
+    const desenharGuardaCorpo = (pontos: Point[], tipo: TipoDeGuardaCorpo, cor: string, tracejado: boolean, largura: number, espessuraMm?: number) => {
+      // Com espessura (0.114.0 — o da varanda na linha da fachada leva a da parede): as duas linhas são as FACES, a meia
+      // espessura do eixo para cada lado, como a parede ao lado. Sem ela, o desenho de sempre (linha + outra a 4 px).
+      const meia = espessuraMm ? (espessuraMm / 2) * vista.escala : 0;
+      const deslocada = (lado: number) =>
+        pontos.map((p, i) => {
+          const q = pontos[Math.min(i + 1, pontos.length - 1)];
+          const r = pontos[Math.max(i - 1, 0)];
+          const dx = i < pontos.length - 1 ? q.x - p.x : p.x - r.x;
+          const dy = i < pontos.length - 1 ? q.y - p.y : p.y - r.y;
+          const L = Math.hypot(dx, dy) || 1;
+          const t = paraTela(p);
+          const fim = paraTela({ x: p.x + dx / L, y: p.y + dy / L });
+          const Lt = Math.hypot(fim.x - t.x, fim.y - t.y) || 1;
+          return { x: t.x + (-(fim.y - t.y) / Lt) * meia * lado, y: t.y + ((fim.x - t.x) / Lt) * meia * lado };
+        });
+      const tela = meia > 0 && tipo === 'GUARDA_CORPO' ? deslocada(-1) : pontos.map(paraTela);
       ctx.strokeStyle = cor;
       ctx.setLineDash(tracejado ? [6, 4] : []);
       ctx.lineWidth = tipo === 'CORRIMAO' ? largura + 1.5 : largura;
@@ -8761,8 +8797,9 @@ export default function BlueprintCanvas({
           const b = tela[k];
           const L = Math.hypot(b.x - a.x, b.y - a.y);
           if (L < 1) continue;
-          const nx = (-(b.y - a.y) / L) * 4;
-          const ny = ((b.x - a.x) / L) * 4;
+          const afastamento = meia > 0 ? Math.max(4, 2 * meia) : 4;
+          const nx = (-(b.y - a.y) / L) * afastamento;
+          const ny = ((b.x - a.x) / L) * afastamento;
           ctx.lineWidth = largura * 0.7;
           ctx.beginPath();
           ctx.moveTo(a.x + nx, a.y + ny);
@@ -8785,7 +8822,7 @@ export default function BlueprintCanvas({
     for (const g of guardaCorpos) {
       meioTom(atenuados.has(g.id));
       const selecionado = selecao.has(g.id);
-      desenharGuardaCorpo(g.pontos, g.tipo, selecionado ? COR_SELECIONADA : COR_GUARDA_CORPO, !!g.sugerido, selecionado ? 2.5 : 1.6);
+      desenharGuardaCorpo(g.pontos, g.tipo, selecionado ? COR_SELECIONADA : COR_GUARDA_CORPO, !!g.sugerido, selecionado ? 2.5 : 1.6, g.espessuraMm);
     }
     meioTom(false);
     if (tool === 'guardacorpo' && pontoGuardaCorpo && cursor) {
@@ -9239,6 +9276,20 @@ export default function BlueprintCanvas({
           ctx.stroke();
         }
       }
+    }
+
+    // Cortar trecho: o trecho que sai, em vermelho grosso sobre o eixo da parede, do 1º ponto ao cursor.
+    if (tool === 'cortar-trecho' && pontoDoTrecho && cursor) {
+      const a = paraTela(pontoDoTrecho);
+      const z = paraTela(cursor);
+      ctx.strokeStyle = '#dc2626';
+      ctx.lineWidth = 5;
+      ctx.lineCap = 'round';
+      ctx.beginPath();
+      ctx.moveTo(a.x, a.y);
+      ctx.lineTo(z.x, z.y);
+      ctx.stroke();
+      ctx.lineCap = 'butt';
     }
 
     // Prévia da linha de corte em curso, e da ponta em arraste.
@@ -10167,6 +10218,7 @@ export default function BlueprintCanvas({
         tool === 'estrutural' ||
         tool === 'telhado' ||
         tool === 'corte' ||
+        tool === 'cortar-trecho' ||
         tool === 'camera' ||
         tool === 'eixo' ||
         tool === 'guardacorpo' ||
@@ -10369,6 +10421,8 @@ export default function BlueprintCanvas({
     movendoEscada,
     cortes,
     pontoCorte,
+    pontoDoTrecho,
+    paredeDoCorteDeTrecho,
     cameras,
     pontoCamera,
     movendoCorte,
@@ -10901,6 +10955,10 @@ export default function BlueprintCanvas({
       return;
     }
 
+    if (tool === 'cortar-trecho') {
+      setCursor(noEixoDoCorte(capturarTracado(paraMundo(px, py))));
+      return;
+    }
     if (tool === 'corte') {
       let alvo = capturarTracado(paraMundo(px, py));
       if (pontoCorte && ortoAtivo(e)) alvo = travarOrtogonal(pontoCorte, alvo);
@@ -11485,6 +11543,19 @@ export default function BlueprintCanvas({
       if (alvo.x === pontoCamera.x && alvo.y === pontoCamera.y) return;
       onAddCamera?.(pontoCamera, alvo);
       setPontoCamera(null);
+      return;
+    }
+
+    if (tool === 'cortar-trecho') {
+      const ponto = noEixoDoCorte(capturarTracado(mundo));
+      if (!ponto) return;
+      if (!pontoDoTrecho) {
+        setPontoDoTrecho(ponto);
+        return;
+      }
+      if (ponto.x === pontoDoTrecho.x && ponto.y === pontoDoTrecho.y) return;
+      onCortarTrecho?.(pontoDoTrecho, ponto);
+      setPontoDoTrecho(null);
       return;
     }
 
@@ -12408,6 +12479,7 @@ export default function BlueprintCanvas({
       setAnelAgua([]);
       setCaminhoEscada([]);
       setPontoCorte(null);
+      setPontoDoTrecho(null);
       setPontoCamera(null);
       setPontoEixo(null);
       setPontoGuardaCorpo(null);
@@ -12519,6 +12591,10 @@ export default function BlueprintCanvas({
       <div className="pointer-events-none absolute bottom-3 left-3 rounded-md bg-white/90 px-2 py-1 text-xs text-slate-500 shadow-sm">
         {dica != null
           ? dica
+          : tool === 'cortar-trecho'
+          ? pontoDoTrecho
+            ? 'Clique onde o trecho termina — ele sai da parede · Esc cancela'
+            : 'Clique onde o trecho a cortar começa, ao longo da parede'
           : tool === 'terreno' || ehDivisa
           ? inicio
             ? cadeia.length >= 2

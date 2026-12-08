@@ -2100,7 +2100,7 @@ function Cena({ model, levelIds, mostrarLaje, mostrarArestas, mostrarRotulosDeRe
       const nivel = model.levels.find((l) => l.id === g.levelId);
       if (!nivel) continue;
       for (const painel of paineisDaPolilinha(g.pontos, g.alturaMm, nivel.elevationMm)) {
-        const geom = new THREE.BoxGeometry(painel.comprimentoM, g.alturaMm * S, 50 * S);
+        const geom = new THREE.BoxGeometry(painel.comprimentoM, g.alturaMm * S, (g.espessuraMm ?? 50) * S);
         out.push({ id: g.id, chave: `${g.id}-${painel.trecho}`, geom, pos: painel.pos, rot: painel.rot, material: g.material, sugerido: !!g.sugerido });
       }
     }

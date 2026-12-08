@@ -1,7 +1,7 @@
 // GERADO por scripts/build-planta-api-kernel.mjs — não editar. Reexporta o kernel da Planta Inteligente para a Edge Function planta-api.
 
 // utils/blueprintKernel/units.ts
-var KERNEL_VERSION = "blueprint-kernel-ts-0.113.0";
+var KERNEL_VERSION = "blueprint-kernel-ts-0.114.0";
 var DEFAULT_TOLERANCE_MM = 5;
 var MAX_COORD_MM = 1e6;
 var KernelError = class extends Error {
@@ -2410,6 +2410,7 @@ function projetar(model) {
       descricao: g.descricao,
       rotulo: g.rotulo ?? null,
       sugerido: g.sugerido ? true : void 0,
+      espessuraMm: g.espessuraMm,
       parametros: parametrosCanonicos(g.parametros)
     }),
     (x, y) => nivel(x.levelId) - nivel(y.levelId) || x.pontos[0].x - y.pontos[0].x || x.pontos[0].y - y.pontos[0].y || cmpStr(x.tipo, y.tipo)
@@ -3291,6 +3292,7 @@ function modelFromCanonicalPayload(payload) {
       descricao: g.descricao,
       rotulo: g.rotulo,
       ...g.sugerido ? { sugerido: true } : {},
+      ...g.espessuraMm !== void 0 ? { espessuraMm: g.espessuraMm } : {},
       ...g.parametros && Object.keys(g.parametros).length > 0 ? { parametros: { ...g.parametros } } : {}
     });
   });

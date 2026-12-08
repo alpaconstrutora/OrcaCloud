@@ -7,8 +7,9 @@
  * virarem um, com a regra de nomes do Unir. Porta, janela e correr saem sempre fechando com parede.
  */
 import { describe, expect, it } from 'vitest';
-import { applyBatch, applyCommand, emptyModel, point, type BlueprintModel, type Command } from '../utils/blueprintKernel';
+import { applyBatch, applyCommand, emptyModel, point, pontasSoltasDoNivel, type BlueprintModel, type Command } from '../utils/blueprintKernel';
 import { planoDeExcluirVaos, vaosLivres } from '../utils/blueprintExcluirVao';
+import { vaosEntrePontas } from '../utils/blueprintVaosEntrePontas';
 
 /** Dois cômodos lado a lado (0..4000 e 4000..8000 × 0..3000); a parede do meio é `meio`, a de baixo `fachada`. */
 function cena(): { m: BlueprintModel; meio: string; fachada: string; levelId: string } {
@@ -165,5 +166,19 @@ describe('excluir vão livre', () => {
     expect(fica).toEqual([[1500, 3000]]);
     expect(depois.spaces).toHaveLength(2);
     void meio;
+  });
+
+  // Ponto 1 de 07/12/2026: *"ao excluir um vão livre e escolher juntar ambientes, a ferramenta em vez de concluir volta
+  // a sugerir criação de porta, vão livre etc."* — a sugestão de vãos entre pontas soltas via as duas pontas que sobravam.
+  it('juntar (padrão) não deixa pontas soltas — a sugestão de "vão entre pontas" não aparece; mantendo as pontas, aparece', () => {
+    const { m: m0, meio } = cena();
+    const m = applyCommand(m0, vao(meio, 1000)).model;
+    const sugeridos = (pontas: boolean) => {
+      const depois = applyBatch(m, comandos(planoDeExcluirVaos(m, [m.openings[0].id], { manterPontas: pontas }).JUNTAR)).model;
+      const soltas = pontasSoltasDoNivel(depois, depois.levels[0]).map((s) => ({ p: s.p, wallId: s.wallId, end: s.end, oposta: s.oposta }));
+      return vaosEntrePontas(soltas, depois.walls);
+    };
+    expect(sugeridos(false)).toHaveLength(0);
+    expect(sugeridos(true)).toHaveLength(1);
   });
 });

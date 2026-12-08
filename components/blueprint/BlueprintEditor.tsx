@@ -17158,11 +17158,11 @@ export default function BlueprintEditor({ study, branchId, onBack, onTrocarRamo,
                     },
                     {
                       chave: 'contornoDasUnidades',
-                      rotulo: 'Contorno das unidades',
+                      rotulo: 'Contorno das unidades e áreas comuns',
                       icone: SquareDashed,
                       ligado: mostrarContornoDasUnidades,
                       alternar: () => setMostrarContornoDasUnidades((v) => !v),
-                      ajuda: 'Tracejado violeta que fecha cada unidade (apartamento, sala) por inteiro: a fachada, a parede com a área comum e a parede com a unidade vizinha. A parede de dentro da unidade fica sem tracejado — é como conferir de olho se cada cômodo está na unidade certa. Aqui e na tela Ambientes.',
+                      ajuda: 'Tracejado violeta que fecha cada unidade (apartamento, sala) e cada área comum (corredor, escada…) por inteiro: a fachada, a parede entre unidade e área comum e a parede com a vizinha. A parede de dentro da unidade fica sem tracejado — é como conferir de olho se cada cômodo está no lugar certo. Aqui e na tela Ambientes.',
                     },
                   ],
                   [

@@ -3238,11 +3238,13 @@ const BankReconciliation: React.FC<BankReconciliationProps> = ({ organizationId,
                         </button>
                     </div>
                 ) : (
-                <div className="flex flex-wrap items-center gap-2">
+                // max-w-full no bloco e no seletor (celular, 08/12/2026): o <select> mede a opção mais
+                // longa ("Asaas - e-mail da conta") e passava da borda do cartão a 360–390px.
+                <div className="flex flex-wrap items-center gap-2 max-w-full">
                     <select
                         aria-label="Conta bancária"
                         value={selectedAccountId || ''}
-                        className="h-9 pl-3 pr-8 bg-white border border-gray-300 rounded-[6px] text-sm font-medium focus:outline-none focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500 transition-all cursor-pointer enabled:hover:border-gray-400"
+                        className="max-w-full h-9 pl-3 pr-8 bg-white border border-gray-300 rounded-[6px] text-sm font-medium focus:outline-none focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500 transition-all cursor-pointer enabled:hover:border-gray-400"
                         onChange={(e) => setSelectedAccountId(e.target.value)}
                     >
                         <option value="">Selecione uma conta...</option>
@@ -4173,7 +4175,7 @@ const BankReconciliation: React.FC<BankReconciliationProps> = ({ organizationId,
                                             parava 24 px acima do pé da tela e as linhas passavam por baixo.
                                             Com linha marcada o dock de seleção ocupa o pé da tela, e o rodapé
                                             some até desmarcar (escolha do usuário, 01/10/2026). */}
-                                        <div className={`sticky -bottom-4 md:-bottom-6 z-20 bg-white ${selectedBankTxIds.size > 0 ? 'hidden' : 'flex'} items-center justify-between gap-4 px-6 py-3 border-t border-gray-100 text-sm text-gray-500`}>
+                                        <div className={`sticky -bottom-4 md:-bottom-6 z-20 bg-white ${selectedBankTxIds.size > 0 ? 'hidden' : 'flex'} flex-wrap items-center justify-between gap-x-4 gap-y-2 px-4 md:px-6 py-3 border-t border-gray-100 text-sm text-gray-500`}>
                                             <div className="flex items-center gap-2">
                                                 <span>
                                                     {sortedBankTransactions.length === 0

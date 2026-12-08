@@ -1312,15 +1312,18 @@ const Layout: React.FC<LayoutProps> = ({
       {/* Main Content */}
       <div className="flex-1 flex flex-col min-w-0 overflow-hidden">
         {/* Utility Header */}
-        <header className={`flex h-[60px] border-b items-center gap-3 px-4 md:px-6 shrink-0 sticky top-0 z-30 ${w.header}`}>
+        <header className={`flex h-[60px] border-b items-center gap-2 sm:gap-3 px-4 md:px-6 shrink-0 sticky top-0 z-30 ${w.header}`}>
           <button className="lg:hidden rounded-lg p-2 hover:bg-slate-100" onClick={() => setIsMobileMenuOpen(true)} title="Abrir menu" aria-label="Abrir menu">
             <Menu className={`w-5 h-5 ${w.headerIcon}`} />
           </button>
 
           {/* `min-w-[180px]` = a largura mínima do seletor de contexto. Era `min-w-0`: com pouco espaço
               (tablet em pé, 04/12/2026) o bloco encolhia abaixo do seletor e ele ficava POR CIMA da
-              busca. Agora quem cede é a busca (`min-w-0` nela), que encurta o texto. */}
-          <div className="flex min-w-[180px] flex-1 items-center gap-3">
+              busca. Agora quem cede é a busca (`min-w-0` nela), que encurta o texto.
+              Abaixo de `sm` (celular, 08/12/2026) não há busca larga ao lado: o mínimo de 180px
+              empurrava sino e avatar para fora da tela a 360–390px — ali o seletor encolhe
+              (o nome já trunca). */}
+          <div className="flex min-w-0 sm:min-w-[180px] flex-1 items-center gap-3">
             {/* Só renderiza quando há um título de página real (activeCommand).
                 Sem isso, os fallbacks ('Opura' + profile.role) duplicavam a
                 logo e o cargo já mostrados no chip de perfil à direita — ver
@@ -1339,7 +1342,7 @@ const Layout: React.FC<LayoutProps> = ({
             {/* Accordion Organização → Empreendimento → Obra (+ Empresas).
                 Antes era uma lista plana inline aqui; virou componente próprio
                 em ContextSelector.tsx. */}
-            <ContextSelector projectName={projectName} className="min-w-[180px] max-w-[320px] flex-1" />
+            <ContextSelector projectName={projectName} className="min-w-0 sm:min-w-[180px] max-w-[320px] flex-1" />
           </div>
 
           <button
@@ -1364,7 +1367,9 @@ const Layout: React.FC<LayoutProps> = ({
             </button>
             <button
               type="button"
-              className="rounded-lg p-2 text-slate-500 hover:bg-slate-100 hover:text-slate-900"
+              // Abre a mesma paleta da lupa: no celular (< sm) seria um 2º botão igual disputando
+              // a largura da barra — fica só a lupa (08/12/2026).
+              className="hidden sm:block rounded-lg p-2 text-slate-500 hover:bg-slate-100 hover:text-slate-900"
               title="Ajuda e atalhos"
               onClick={openCommandPalette}
             >

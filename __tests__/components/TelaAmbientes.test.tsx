@@ -125,6 +125,24 @@ describe('TelaAmbientes', () => {
   // Pedido de 07/12/2026: "a totalização da área leva em conta apenas a área útil [...] crie mais um somatório chamado área total
   // levando em conta as áreas das paredes e soleiras também". Total = contorno do pavimento pela face EXTERNA das paredes
   // (8000×3000 de eixo + 75 de cada lado = 8150×3150 = 25,67 m²) — a mesma área construída do painel lateral.
+  // Pedido de 07/12/2026 (print das linhas das unidades): "Os ambientes ainda continua mostrando somente a somatória sem paredes
+  // e soleiras?" — a linha da unidade mostra também a privativa (eixo + paredes de fachada e de área comum inteiras), e a da
+  // área comum o resto do pavimento. Sala 4000×3000 de eixo + 75 nos 3 lados de fora + 75 na parede da cozinha (sem unidade =
+  // área comum, entra inteira) = 12 + 0,825 + 0,225 = 13,05 m²; a cozinha fica com 25,67 − 13,05 = 12,62 m².
+  it('a linha de cada unidade e a da área comum mostram também a área total, com paredes e soleiras', () => {
+    const { m, sala, coz } = cena();
+    let x = applyCommand(m, { type: 'AddUnidade', numero: '101' }).model;
+    const u = x.unidades[0].id;
+    x = applyCommand(x, { type: 'SetUnidadeDoAmbiente', spaceId: sala, unidadeId: u }).model;
+    const linha = (id: string, nome: string, unidadeId: string | null): LinhaDoAmbiente => ({ id, nome, rotulo: nome, etiquetaId: null, unidadeId, uso: null, tipoDeAmbiente: null, areaM2: 11.4, perimetroM: 13.6 });
+    montar({ model: x, linhas: [linha(sala, 'Sala', u), linha(coz, 'Cozinha', null)], unidades: [{ id: u, rotulo: '101' }] });
+    const cabecalho = (rotulo: string) => screen.getByText(rotulo, { selector: 'span.font-semibold' }).parentElement!;
+    expect(cabecalho('101').textContent).toContain('11,40 m² úteis');
+    expect(cabecalho('101').textContent).toContain('13,05 m² total');
+    expect(cabecalho('Área comum / sem unidade').textContent).toContain('12,62 m² total');
+    expect(within(cabecalho('101')).getByText('13,05 m² total').getAttribute('title')).toMatch(/paredes e soleiras/);
+  });
+
   it('o cabeçalho mostra, além das úteis, a área total com paredes e soleiras', () => {
     montar();
     const resumo = screen.getByText('úteis').parentElement!;
@@ -138,8 +156,8 @@ describe('TelaAmbientes', () => {
     montar();
     const cabecalho = (rotulo: string) => screen.getByText(rotulo, { selector: 'span.font-semibold' }).parentElement!;
     const pedacos = (rotulo: string) => [...cabecalho(rotulo).children].map((c) => c.textContent);
-    expect(pedacos('101')).toEqual(expect.arrayContaining(['1 ambiente', '11,40 m²']));
-    expect(pedacos('Área comum / sem unidade')).toEqual(expect.arrayContaining(['2 ambientes', '11,90 m²']));
+    expect(pedacos('101')).toEqual(expect.arrayContaining(['1 ambiente', '11,40 m² úteis']));
+    expect(pedacos('Área comum / sem unidade')).toEqual(expect.arrayContaining(['2 ambientes', '11,90 m² úteis']));
   });
 
   // Pedido de 07/12/2026: "recolher à esquerda a tela da planta e expandir o painel com a lista".

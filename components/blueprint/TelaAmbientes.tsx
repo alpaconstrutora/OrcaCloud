@@ -713,8 +713,7 @@ export default function TelaAmbientes({
     if (!levelId) return;
     const noMm = (p: Point): Point => ({ x: roundToMm(p.x), y: roundToMm(p.y) });
     const paredes = paredesDaArea(model).filter((w) => w.levelId === levelId);
-    const existentes = model.boundaries.filter((s) => s.levelId === levelId && s.kind === 'DIVISA');
-    const trechos = trechosDoSeparador(paredes, existentes, noMm(a), noMm(b)).map((t) => ({ a: noMm(t.a), b: noMm(t.b) }));
+    const trechos = trechosDoSeparador(paredes, noMm(a), noMm(b)).map((t) => ({ a: noMm(t.a), b: noMm(t.b) }));
     const lote: Command[] = trechos.map((t) => ({ type: 'AddBoundary', levelId, a: t.a, b: t.b, kind: 'DIVISA' }));
     const contar = (m: BlueprintModel) => m.spaces.filter((s) => s.levelId === levelId).length;
     let divide = false;

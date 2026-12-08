@@ -69,25 +69,24 @@ function noEixo(p: Point, de: Point, paredes: readonly ParedeDoSeparador[]): Poi
 
 /**
  * Os trechos a gravar para o separador traçado de `a` a `b`: o traço (com as pontas prolongadas até o eixo quando o
- * pé está na reta dele) e, para a ponta num canto, a ligação até o eixo. Pontas já no eixo, num separador existente
- * ou longe de qualquer parede ficam como estão.
+ * pé está na reta dele) e, para a ponta num canto, a ligação até o eixo. Pontas já no eixo ou longe de qualquer
+ * parede (num separador no meio do cômodo, por exemplo) ficam como estão.
  *
- * @param paredes     as do pavimento — paredes e guarda-corpos (`paredesDaArea`)
- * @param separadores os separadores (`DIVISA`) do pavimento: ponta em cima de um já está presa
+ * @param paredes as do pavimento — paredes e guarda-corpos (`paredesDaArea`)
  */
 export function trechosDoSeparador(
   paredes: readonly ParedeDoSeparador[],
-  separadores: readonly { a: Point; b: Point }[],
   a: Point,
   b: Point,
 ): { a: Point; b: Point }[] {
-  const presa = (p: Point) =>
-    paredes.some((w) => distAoSegmento(p, w.a, w.b) <= JA_ENCOSTA_MM) ||
-    separadores.some((s) => distAoSegmento(p, s.a, s.b) <= JA_ENCOSTA_MM);
+  const noEixoJa = (p: Point) => paredes.some((w) => distAoSegmento(p, w.a, w.b) <= JA_ENCOSTA_MM);
   const L = dist(a, b);
   const ligacoes: { a: Point; b: Point }[] = [];
   const ponta = (p: Point, de: Point): Point => {
-    if (L === 0 || presa(p)) return p;
+    if (L === 0 || noEixoJa(p)) return p;
+    // ⚠️ A PAREDE ANTES do separador existente (print de 08/12/2026, depois do #994): o separador de face a face da
+    // tentativa anterior ficou no mesmo lugar, solto. Contar a ponta em cima dele como "presa" deixava o traço novo
+    // tão solto quanto o velho, e a tela recusava. Separador só segura a ponta quando não há parede ao alcance.
     const q = noEixo(p, de, paredes);
     if (!q) return p;
     // O pé está NA RETA do traço: a ponta vai até ele (prolonga, ou apara o que passou do eixo).

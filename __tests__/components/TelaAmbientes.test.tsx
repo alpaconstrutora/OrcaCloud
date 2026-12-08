@@ -1239,6 +1239,19 @@ describe('TelaAmbientes · ferramentas de ambiente', () => {
     expect(onAddSeparador).toHaveBeenCalledWith({ x: 2000, y: 0 }, { x: 2000, y: 3000 });
   });
 
+  it('⚠️ Dividir em cima do separador SOLTO da tentativa anterior: divide (print depois do #994)', async () => {
+    const user = userEvent.setup();
+    const onAddSeparador = vi.fn();
+    const { m } = cena();
+    const t = m.levels[0].id;
+    const comVelho = applyCommand(m, { type: 'AddBoundary', levelId: t, a: point(2000, 75), b: point(2000, 2925), kind: 'DIVISA' }).model;
+    montar({ model: comVelho, levelId: t, onAddSeparador });
+    await user.click(screen.getByRole('button', { name: 'Dividir ambiente' }));
+    act(() => canvas.props!.onAddLimite!({ x: 2000, y: 75 }, { x: 2000, y: 2925 }, 'DIVISA'));
+    expect(screen.queryByText(/não divide o cômodo/)).toBeNull();
+    expect(onAddSeparador).toHaveBeenCalledWith({ x: 2000, y: 0 }, { x: 2000, y: 3000 });
+  });
+
   it('Dividir que NÃO divide (ponta solta no meio do cômodo) não grava e diz por quê', async () => {
     const user = userEvent.setup();
     const onAddSeparador = vi.fn();

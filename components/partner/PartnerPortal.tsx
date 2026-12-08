@@ -1252,40 +1252,41 @@ export const PartnerPortal: React.FC<PartnerPortalProps> = ({ userEmail, preview
 
           {/* TAB: DASHBOARD */}
           {showTab('dashboard') && (
-            <div className="flex flex-col gap-6">
-              {/* Header Cards */}
-              <div className="grid grid-cols-1 md:grid-cols-4 gap-4" data-tour="dashboard-kpis">
-                <div className="bg-white border border-gray-200 p-5 rounded-2xl flex items-center justify-between shadow-sm">
-                  <div>
+            <div className="flex flex-col gap-6 @container">
+              {/* Header Cards — colunas pela largura da ÁREA (@container), não da tela: ao lado do menu
+                  sobram ~460px a 768 e 4 colunas punham o ícone sobre o rótulo e partiam "R$ 0,00" (08/12/2026). */}
+              <div className="grid grid-cols-1 @md:grid-cols-2 @4xl:grid-cols-4 gap-4" data-tour="dashboard-kpis">
+                <div className="bg-white border border-gray-200 p-5 rounded-2xl flex items-center justify-between gap-3 shadow-sm">
+                  <div className="min-w-0">
                     <span className="text-xs text-gray-400 font-medium">Contratos Ativos</span>
                     <h3 className="text-2xl font-black text-gray-900 mt-1">{contracts.filter(c => c.status === 'Assinado').length}</h3>
                   </div>
-                  <div className="p-3 bg-blue-50 text-blue-600 rounded-xl"><FileText className="w-5 h-5" /></div>
+                  <div className="p-3 bg-blue-50 text-blue-600 rounded-xl shrink-0"><FileText className="w-5 h-5" /></div>
                 </div>
-                <div className="bg-white border border-gray-200 p-5 rounded-2xl flex items-center justify-between shadow-sm">
-                  <div>
+                <div className="bg-white border border-gray-200 p-5 rounded-2xl flex items-center justify-between gap-3 shadow-sm">
+                  <div className="min-w-0">
                     <span className="text-xs text-gray-400 font-medium">Solicitações Abertas</span>
                     <h3 className="text-2xl font-black text-gray-900 mt-1">{requests.filter(r => r.status === 'ABERTO' || r.status === 'EM_ANALISE').length}</h3>
                   </div>
-                  <div className="p-3 bg-yellow-50 text-yellow-600 rounded-xl"><ClipboardList className="w-5 h-5" /></div>
+                  <div className="p-3 bg-yellow-50 text-yellow-600 rounded-xl shrink-0"><ClipboardList className="w-5 h-5" /></div>
                 </div>
-                <div className="bg-white border border-gray-200 p-5 rounded-2xl flex items-center justify-between shadow-sm">
-                  <div>
+                <div className="bg-white border border-gray-200 p-5 rounded-2xl flex items-center justify-between gap-3 shadow-sm">
+                  <div className="min-w-0">
                     <span className="text-xs text-gray-400 font-medium">Documentos Disponíveis</span>
                     <h3 className="text-2xl font-black text-gray-900 mt-1">{sharedDocs.length}</h3>
                   </div>
-                  <div className="p-3 bg-purple-50 text-purple-600 rounded-xl"><FolderOpen className="w-5 h-5" /></div>
+                  <div className="p-3 bg-purple-50 text-purple-600 rounded-xl shrink-0"><FolderOpen className="w-5 h-5" /></div>
                 </div>
-                <div className="bg-white border border-gray-200 p-5 rounded-2xl flex items-center justify-between shadow-sm">
-                  <div>
+                <div className="bg-white border border-gray-200 p-5 rounded-2xl flex items-center justify-between gap-3 shadow-sm">
+                  <div className="min-w-0">
                     <span className="text-xs text-gray-400 font-medium">Valor Contratado</span>
-                    <h3 className="text-lg font-black text-gray-900 mt-1">
+                    <h3 className="text-lg font-black text-gray-900 mt-1 whitespace-nowrap">
                       {contracts.length > 0
                         ? `R$ ${contracts.reduce((acc, c) => acc + (Number(c.current_value) || 0), 0).toLocaleString('pt-BR', { minimumFractionDigits: 2 })}`
                         : 'R$ 0,00'}
                     </h3>
                   </div>
-                  <div className="p-3 bg-green-50 text-green-600 rounded-xl"><DollarSign className="w-5 h-5" /></div>
+                  <div className="p-3 bg-green-50 text-green-600 rounded-xl shrink-0"><DollarSign className="w-5 h-5" /></div>
                 </div>
               </div>
 
@@ -1341,8 +1342,9 @@ export const PartnerPortal: React.FC<PartnerPortalProps> = ({ userEmail, preview
           {/* TAB: CONVERSAS */}
           {showTab('conversas') && (
             <div className="flex h-[calc(100vh-12rem)] bg-white border border-gray-200 rounded-2xl overflow-hidden shadow-sm">
-              {/* Canais List */}
-              <div className="w-64 border-r border-gray-100 bg-gray-50 flex flex-col" data-tour="conversas-canais">
+              {/* Canais List — mais estreita abaixo de 1024: a 768 a lista de 256px deixava o campo de mensagem
+                  com ~190px ("Enviar mensagem em #Ge…", 08/12/2026). */}
+              <div className="w-44 lg:w-64 shrink-0 border-r border-gray-100 bg-gray-50 flex flex-col" data-tour="conversas-canais">
                 <div className="p-4 border-b border-gray-100 text-xs font-bold text-gray-400 uppercase tracking-wider">Canais</div>
                 <div className="flex-1 overflow-y-auto p-2 flex flex-col gap-1">
                   {conversations.map((conv) => (

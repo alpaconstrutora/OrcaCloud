@@ -1,3 +1,4 @@
+import { useApagarAviso } from '../hooks/useApagarAviso';
 import React, { useEffect, useState, useCallback } from 'react';
 import { AlertTriangle, CheckCircle2 } from 'lucide-react';
 import { contractIndexService } from '../services/contractIndexService';
@@ -17,10 +18,11 @@ const ContractReajusteDue: React.FC<Props> = ({ organizationId }) => {
     const [loadingDue, setLoadingDue] = useState(false);
     const [applyingId, setApplyingId] = useState<string | null>(null);
     const [notification, setNotification] = useState<{ msg: string; type: 'success' | 'error' | 'info' } | null>(null);
+    const apagarAvisoEm = useApagarAviso(setNotification);
 
     const notify = (msg: string, type: 'success' | 'error' | 'info' = 'info') => {
         setNotification({ msg, type });
-        setTimeout(() => setNotification(null), 4000);
+        apagarAvisoEm(4000);
     };
 
     const loadDue = useCallback(async () => {

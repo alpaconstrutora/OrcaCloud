@@ -1,3 +1,4 @@
+import { useApagarAviso } from '../hooks/useApagarAviso';
 import React from 'react';
 import { Search, Plus, Trash2, Truck, Mail, Phone, Tag, LayoutDashboard, Table2, Loader2, AlertCircle, Building2, Users, Pencil, X, RefreshCw, MoveHorizontal } from 'lucide-react';
 import ActionIconButton from './ui/ActionIconButton';
@@ -183,6 +184,7 @@ export const SupplierList: React.FC<SupplierListProps> = ({ organizationId }) =>
     const savedScrollTopRef = React.useRef(0);
     const [viewMode, setViewMode] = usePersistedState<'list' | 'grid'>('supplierListFilters:viewMode', 'list');
     const [notification, setNotification] = React.useState<{ message: string; type: 'success' | 'error' } | null>(null);
+    const apagarAvisoEm = useApagarAviso(setNotification);
     // Preferência global (localStorage via appSettingsService) — razão social ou apelido curto na exibição.
     const [nameMode, setNameMode] = React.useState<SupplierNameMode>(() => appSettingsService.get().supplierNameDisplay);
     const handleNameModeChange = (mode: SupplierNameMode) => {
@@ -195,7 +197,7 @@ export const SupplierList: React.FC<SupplierListProps> = ({ organizationId }) =>
 
     const notify = (message: string, type: 'success' | 'error' = 'success') => {
         setNotification({ message, type });
-        setTimeout(() => setNotification(null), 4500);
+        apagarAvisoEm(4500);
     };
 
     // Depois de salvar uma EDIÇÃO: pergunta se propaga nome/e-mail para as cópias

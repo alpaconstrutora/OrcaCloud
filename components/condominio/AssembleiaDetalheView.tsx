@@ -48,6 +48,7 @@
 // aviso sai pelo `notify` da casca (toast no topo), não pelo toast desta tela.
 
 import React from 'react';
+import { useApagarAviso } from '../../hooks/useApagarAviso';
 import {
     ArrowLeft, Loader2, AlertCircle, Megaphone, Gavel, CheckSquare, FileDown, FileText, XCircle, Users, UserCheck,
     Ban, Smartphone,
@@ -165,15 +166,13 @@ const AssembleiaDetalheView: React.FC<Props> = ({
     const ataEnviada = React.useRef<string | null>(null);
 
     const [notification, setNotification] = React.useState<{ message: string; type: TipoDeAviso } | null>(null);
-    // O temporizador do aviso morre com a tela: sem isso ele disparava depois de desmontada (na CI, depois que o
-    // jsdom saiu — "window is not defined", 08/12/2026). Um aviso novo também reinicia a contagem do anterior.
-    const timerDoAviso = React.useRef<ReturnType<typeof setTimeout> | null>(null);
-    React.useEffect(() => () => { if (timerDoAviso.current) clearTimeout(timerDoAviso.current); }, []);
+    // O temporizador do aviso morre com a tela (useApagarAviso; na CI ele disparava depois que o jsdom saiu —
+    // "window is not defined", 08/12/2026). Um aviso novo também reinicia a contagem do anterior.
+    const apagarAvisoEm = useApagarAviso(setNotification);
     const notify = (message: string, type: TipoDeAviso = 'success') => {
         if (notifyDaCasca) { notifyDaCasca(message, type); return; }
         setNotification({ message, type });
-        if (timerDoAviso.current) clearTimeout(timerDoAviso.current);
-        timerDoAviso.current = setTimeout(() => setNotification(null), 4500);
+        apagarAvisoEm(4500);
     };
 
     // ── carregamento ─────────────────────────────────────────────────────

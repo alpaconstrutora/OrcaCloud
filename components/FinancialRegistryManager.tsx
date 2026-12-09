@@ -1,3 +1,4 @@
+import { useApagarAviso } from '../hooks/useApagarAviso';
 import React, { useState, useMemo, useEffect, useRef, useCallback } from 'react';
 import { Plus, Search, AlertCircle, Download, FileDown, Upload, Hash, ChevronRight, ChevronDown, ChevronsDownUp, ChevronsUpDown, MoveHorizontal } from 'lucide-react';
 import { ColumnConfig, useTableColumns, useResizableColumns, ColumnConfigButton, SortableHeader, usePersistedState } from './ui/TableUtils';
@@ -241,9 +242,10 @@ const FinancialRegistryManager: React.FC<FinancialRegistryManagerProps> = ({
     const [loading, setLoading] = useState(false);
     const confirm = useConfirm();
     const [notification, setNotification] = useState<{ message: string; type: 'success' | 'error' } | null>(null);
+    const apagarAvisoEm = useApagarAviso(setNotification);
     const notify = (message: string, type: 'success' | 'error' = 'success') => {
         setNotification({ message, type });
-        setTimeout(() => setNotification(null), 4500);
+        apagarAvisoEm(4500);
     };
 
     // Form state

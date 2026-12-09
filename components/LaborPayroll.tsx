@@ -1,3 +1,4 @@
+import { useApagarAviso } from '../hooks/useApagarAviso';
 import React, { useState, useEffect } from 'react';
 import { moverEntreAbas } from './ui/abasPeloTeclado';
 import CostCenterSelect from './CostCenterSelect';
@@ -107,11 +108,12 @@ const LaborPayroll: React.FC<LaborPayrollProps> = ({ orgId, initialTab = 'ciclos
     const [showEventModal, setShowEventModal]   = useState<{ employeeId: string; employeeName: string } | null>(null);
     const [showPaystub, setShowPaystub]         = useState<{ runId: string; employeeId: string } | null>(null);
     const [notification, setNotification] = useState<{ message: string; type: 'success' | 'error' } | null>(null);
+    const apagarAvisoEm = useApagarAviso(setNotification);
     const confirm = useConfirm();
 
     const notify = (message: string, type: 'success' | 'error' = 'success') => {
         setNotification({ message, type });
-        setTimeout(() => setNotification(null), 4500);
+        apagarAvisoEm(4500);
     };
 
     // ── Effects ───────────────────────────────────────────────────────────────

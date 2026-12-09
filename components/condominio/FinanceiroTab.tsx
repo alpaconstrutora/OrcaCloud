@@ -10,6 +10,7 @@
 // PRÉVIA ANTES DE FECHAR: rateio fechado vira base de cobrança, e boleto
 // emitido não se desfaz. Por isso o fluxo é calcular → conferir → salvar
 // rascunho → fechar, e o banco recusa alterar item de rateio já fechado.
+import { useApagarAviso } from '../../hooks/useApagarAviso';
 import { TabsBar } from '../ui/TabsBar';
 import React from 'react';
 import {
@@ -629,9 +630,10 @@ const FinanceiroTab: React.FC<Props> = ({ empreendimento, onAbrirRateio }) => {
     };
 
     const [notification, setNotification] = React.useState<{ message: string; type: 'success' | 'error' } | null>(null);
+    const apagarAvisoEm = useApagarAviso(setNotification);
     const notify = (message: string, type: 'success' | 'error' = 'success') => {
         setNotification({ message, type });
-        setTimeout(() => setNotification(null), 4500);
+        apagarAvisoEm(4500);
     };
 
     // Path do documento em assinatura — a célula mostra "Abrindo..." enquanto

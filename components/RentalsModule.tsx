@@ -1,3 +1,4 @@
+import { useApagarAviso } from '../hooks/useApagarAviso';
 import React, { useState, useEffect, useMemo } from 'react';
 import { moverEntreAbas } from './ui/abasPeloTeclado';
 import { Building2, Home, Key, TrendingUp, Percent, Plus, Search, Filter, RefreshCw, Home as HomeIcon, MapPin, DollarSign, Tag, User, Edit, Trash2, LayoutGrid, List, ChevronDown, X, AlertCircle, Mail, Phone, MoveHorizontal, BarChart3, Check, Sliders, Download, Link2 } from 'lucide-react';
@@ -902,9 +903,10 @@ const RentalsModule: React.FC<RentalsModuleProps> = ({ organizationId }) => {
 
     const confirm = useConfirm();
     const [notification, setNotification] = useState<{ message: string; type: 'success' | 'error' } | null>(null);
+    const apagarAvisoEm = useApagarAviso(setNotification);
     const notify = (message: string, type: 'success' | 'error' = 'success') => {
         setNotification({ message, type });
-        setTimeout(() => setNotification(null), 4500);
+        apagarAvisoEm(4500);
     };
 
     const loadData = async () => {

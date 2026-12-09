@@ -13,6 +13,7 @@
 //    (`condominio-documentos`): quem abre pelo app usa URL assinada, e quem abre
 //    pelo Portal do Condômino — que roda sem sessão — passa pela edge function
 //    `condomino-portal-download`, o mesmo molde dos outros cinco portais.
+import { useApagarAviso } from '../../hooks/useApagarAviso';
 import React from 'react';
 import {
     FileText, Search, RefreshCw, Plus, Eye, EyeOff, AlertCircle,
@@ -86,9 +87,10 @@ const DocumentosTab: React.FC<Props> = ({ empreendimento }) => {
     const [salvando, setSalvando] = React.useState(false);
     const [sheetAberto, setSheetAberto] = React.useState(false);
     const [notification, setNotification] = React.useState<{ message: string; type: 'success' | 'error' } | null>(null);
+    const apagarAvisoEm = useApagarAviso(setNotification);
     const notify = (message: string, type: 'success' | 'error' = 'success') => {
         setNotification({ message, type });
-        setTimeout(() => setNotification(null), 4500);
+        apagarAvisoEm(4500);
     };
 
     const [modo, setModo] = React.useState<Modo>('arquivo');

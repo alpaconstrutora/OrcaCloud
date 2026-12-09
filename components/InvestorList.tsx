@@ -1,3 +1,4 @@
+import { useApagarAviso } from '../hooks/useApagarAviso';
 import React from 'react';
 import { investorService, Investor } from '../services/investorService';
 import { investorPortalTokenService, InvestorPortalToken } from '../services/investorPortalTokenService';
@@ -141,9 +142,10 @@ const InvestorList: React.FC<InvestorListProps> = ({ onInvestorsChange, organiza
     // Toast (§13) — snippet canônico local, não usa componente de outro domínio
     // (Investidores não é Suprimentos/Serviços/Vendas — ver feedback_separacao_contratos).
     const [notification, setNotification] = React.useState<{ message: string; type: 'success' | 'error' } | null>(null);
+    const apagarAvisoEm = useApagarAviso(setNotification);
     const notify = (message: string, type: 'success' | 'error' = 'success') => {
         setNotification({ message, type });
-        setTimeout(() => setNotification(null), 4500);
+        apagarAvisoEm(4500);
     };
 
     // Token modal

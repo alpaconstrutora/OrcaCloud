@@ -10,6 +10,7 @@
 // trazer é uma ação explícita ("Importar empreendimento"). A versão anterior
 // exibia todo empreendimento ENTREGUE como candidato, o que enchia a tela de
 // prédios que nunca serão condomínio e obrigava o usuário a ignorá-los sempre.
+import { useApagarAviso } from '../../hooks/useApagarAviso';
 import React from 'react';
 import { Building2, Search, RefreshCw, Download, Users, Wrench, Undo2, AlertCircle } from 'lucide-react';
 import { Sheet, SheetHeader, SheetTitle, SheetDescription, SheetPanel, SheetFooter } from '../ui/sheet';
@@ -92,9 +93,10 @@ const CondominiosModule: React.FC = () => {
     const [importando, setImportando] = React.useState(false);
     const [selecionados, setSelecionados] = React.useState<Set<string>>(new Set());
     const [notification, setNotification] = React.useState<{ message: string; type: 'success' | 'error' } | null>(null);
+    const apagarAvisoEm = useApagarAviso(setNotification);
     const notify = (message: string, type: 'success' | 'error' = 'success') => {
         setNotification({ message, type });
-        setTimeout(() => setNotification(null), 4500);
+        apagarAvisoEm(4500);
     };
 
     const carregar = React.useCallback(async () => {

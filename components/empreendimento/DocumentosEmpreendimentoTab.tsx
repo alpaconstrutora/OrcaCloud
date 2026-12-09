@@ -14,6 +14,7 @@
 //
 // Abrir a aba NUNCA grava nada: a lista padrão só entra quando alguém clica em
 // "Carregar lista padrão".
+import { useApagarAviso } from '../../hooks/useApagarAviso';
 import React from 'react';
 import {
   AlertCircle, AlertTriangle, CheckCircle2, Clock, ExternalLink, FileText, FolderOpen,
@@ -160,9 +161,10 @@ const DocumentosEmpreendimentoTab: React.FC<Props> = ({ empreendimento: e }) => 
   const [ocupado, setOcupado] = React.useState(false);
 
   const [notification, setNotification] = React.useState<{ message: string; type: 'success' | 'error' } | null>(null);
+  const apagarAvisoEm = useApagarAviso(setNotification);
   const notify = (message: string, type: 'success' | 'error' = 'success') => {
     setNotification({ message, type });
-    setTimeout(() => setNotification(null), 4500);
+    apagarAvisoEm(4500);
   };
 
   // Guarda de resposta fora de ordem: trocar de empreendimento no meio da carga

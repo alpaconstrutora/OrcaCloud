@@ -1,4 +1,5 @@
 // components/empreendimento/EmpreendimentoModule.tsx
+import { useApagarAviso } from '../../hooks/useApagarAviso';
 import React from 'react';
 import { Plus, Building2, Search, RefreshCw, AlertCircle, MoveHorizontal, HardHat } from 'lucide-react';
 import ActionIconButton from '../ui/ActionIconButton';
@@ -171,9 +172,10 @@ export const EmpreendimentoModule: React.FC<Props> = ({ activeOrganizationId, on
   const [creatingObraFor, setCreatingObraFor] = React.useState<Empreendimento | null>(null);
   const confirm = useConfirm();
   const [notification, setNotification] = React.useState<{ message: string; type: 'success' | 'error' } | null>(null);
+  const apagarAvisoEm = useApagarAviso(setNotification);
   const notify = (message: string, type: 'success' | 'error' = 'success') => {
     setNotification({ message, type });
-    setTimeout(() => setNotification(null), 4500);
+    apagarAvisoEm(4500);
   };
 
   const load = React.useCallback(async () => {

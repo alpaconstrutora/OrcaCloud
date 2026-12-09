@@ -1,3 +1,4 @@
+import { useApagarAviso } from '../hooks/useApagarAviso';
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { moverEntreAbas } from './ui/abasPeloTeclado';
 import {
@@ -514,9 +515,10 @@ export default function TributosAPagarManager({ organizationId, organizations }:
     const advancedFilters = useAdvancedFilters(advancedFields, 'tributosPagarManagerFilters:advanced');
 
     const [notification, setNotification] = useState<{ message: string; type: 'success' | 'error' } | null>(null);
+    const apagarAvisoEm = useApagarAviso(setNotification);
     const notify = (message: string, type: 'success' | 'error' = 'success') => {
         setNotification({ message, type });
-        setTimeout(() => setNotification(null), 4500);
+        apagarAvisoEm(4500);
     };
 
     const confirm = useConfirm();

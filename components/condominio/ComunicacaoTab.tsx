@@ -8,6 +8,7 @@
 // condomínio, o papel mais importante do prédio, ficava escondida numa sub-aba
 // dentro de uma aba, sem nem aceitar upload. Não recriar a sub-aba aqui: o
 // mesmo controle em dois caminhos foi o que Ocupações já teve de desfazer.
+import { useApagarAviso } from '../../hooks/useApagarAviso';
 import React from 'react';
 import { Megaphone, Search, RefreshCw, Plus, Eye, AlertCircle } from 'lucide-react';
 import { usePersistedState } from '../ui/TableUtils';
@@ -58,9 +59,10 @@ const ComunicacaoTab: React.FC<Props> = ({ empreendimento }) => {
     const [salvando, setSalvando] = React.useState(false);
     const [sheetAviso, setSheetAviso] = React.useState(false);
     const [notification, setNotification] = React.useState<{ message: string; type: 'success' | 'error' } | null>(null);
+    const apagarAvisoEm = useApagarAviso(setNotification);
     const notify = (message: string, type: 'success' | 'error' = 'success') => {
         setNotification({ message, type });
-        setTimeout(() => setNotification(null), 4500);
+        apagarAvisoEm(4500);
     };
 
     const [formAviso, setFormAviso] = React.useState<{

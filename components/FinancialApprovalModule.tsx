@@ -1,3 +1,4 @@
+import { useApagarAviso } from '../hooks/useApagarAviso';
 import MoneyCentsInput from './ui/MoneyCentsInput';
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import {
@@ -305,10 +306,11 @@ function ApprovalQueue({ organizationId, userEmail, config }: QueueProps) {
     const [selected, setSelected] = useState<Set<string>>(new Set());
     const [aprovandoLote, setAprovandoLote] = useState(false);
     const [notification, setNotification] = useState<{ message: string; type: 'success' | 'error' } | null>(null);
+    const apagarAvisoEm = useApagarAviso(setNotification);
     const confirm = useConfirm();
     const notify = (message: string, type: 'success' | 'error' = 'success') => {
         setNotification({ message, type });
-        setTimeout(() => setNotification(null), 4500);
+        apagarAvisoEm(4500);
     };
     // Ano e Mês do vencimento — independentes ENTRE SI (15/10/2026, mesmo recurso de
     // Boletos a Pagar): só o ano = o ano inteiro; só o mês = aquele mês em todos os anos;

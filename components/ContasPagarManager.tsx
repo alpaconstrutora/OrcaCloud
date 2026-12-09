@@ -1,3 +1,4 @@
+import { useApagarAviso } from '../hooks/useApagarAviso';
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import {
     AlertCircle, CalendarClock, Check,
@@ -313,9 +314,10 @@ export default function ContasPagarManager({ organizations }: Props) {
 
     // Toast de Notificação — Seção 13 do guia
     const [notification, setNotification] = useState<{ message: string; type: 'success' | 'error' } | null>(null);
+    const apagarAvisoEm = useApagarAviso(setNotification);
     const notify = (message: string, type: 'success' | 'error' = 'success') => {
         setNotification({ message, type });
-        setTimeout(() => setNotification(null), 4500);
+        apagarAvisoEm(4500);
     };
 
     // Org vem do useOrgContext, NÃO de prop (REGRA #5: prop é o que se deforma no

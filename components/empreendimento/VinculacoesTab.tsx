@@ -6,6 +6,7 @@
 //
 // UI: docs/ui_ux_guia_unificado.md §8 (badge = texto colorido),
 // §9.2 (ActionIconButton), §11/§12 (loading/empty), §14 (useConfirm), §16 (radius).
+import { useApagarAviso } from '../../hooks/useApagarAviso';
 import React from 'react';
 import {
   Building2, Calculator, CalendarRange, Ruler, LayoutGrid,
@@ -198,10 +199,11 @@ export const VinculacoesTab: React.FC<Props> = ({
   // Criar obra a partir daqui — abre o ProjectModal pré-preenchido pelo empreendimento.
   const [creatingObra, setCreatingObra] = React.useState<CriarObraTarget | null>(null);
   const [notification, setNotification] = React.useState<{ message: string; type: 'success' | 'error' } | null>(null);
+  const apagarAvisoEm = useApagarAviso(setNotification);
 
   const notify = (message: string, type: 'success' | 'error' = 'success') => {
     setNotification({ message, type });
-    setTimeout(() => setNotification(null), 4500);
+    apagarAvisoEm(4500);
   };
 
   // "Todas as organizações" não bloqueia a leitura — a org sai da própria

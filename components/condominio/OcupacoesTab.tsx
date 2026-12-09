@@ -11,6 +11,7 @@
 //
 // UI: ui_ux_guia_unificado.md — §5.2 toolbar acoplada, §6.6 px-6 + border-r,
 // §7 tipografia, §8 status como texto, §9 ações, §14 useConfirm, §22 estado local.
+import { useApagarAviso } from '../../hooks/useApagarAviso';
 import React from 'react';
 import { Users, UserCheck, Home, Wallet, Search, RefreshCw, Plus, DoorOpen, Download, AlertCircle, LinkIcon, ExternalLink, MoveHorizontal } from 'lucide-react';
 import {
@@ -373,6 +374,7 @@ const OcupacoesTab: React.FC<Props> = ({ empreendimento, registrarAcaoDoTitulo }
     const [loading, setLoading] = React.useState(true);
     const [erro, setErro] = React.useState<string | null>(null);
     const [notification, setNotification] = React.useState<{ message: string; type: 'success' | 'error' } | null>(null);
+    const apagarAvisoEm = useApagarAviso(setNotification);
 
     /** Ocupações com o interruptor de Portal em voo — evita duplo clique
      *  disparando duas escritas no mesmo cliente. */
@@ -438,7 +440,7 @@ const OcupacoesTab: React.FC<Props> = ({ empreendimento, registrarAcaoDoTitulo }
 
     const notify = (message: string, type: 'success' | 'error' = 'success') => {
         setNotification({ message, type });
-        setTimeout(() => setNotification(null), 4500);
+        apagarAvisoEm(4500);
     };
 
     // A org sai da entidade aberta, não do seletor do topo — "Todas as

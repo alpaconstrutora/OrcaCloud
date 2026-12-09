@@ -1,3 +1,4 @@
+import { useApagarAviso } from '../hooks/useApagarAviso';
 import React, { useState, useEffect, useMemo } from 'react';
 import { Plus, Search, Building2, TrendingUp, BarChart, Calendar, ChevronRight, AlertCircle, RefreshCw, LayoutDashboard, Table2, Landmark, Percent, MoveHorizontal } from 'lucide-react';
 import ActionIconButton from './ui/ActionIconButton';
@@ -114,9 +115,10 @@ const ImovibDashboard: React.FC<ImovibDashboardProps> = ({ onNewStudy, onViewStu
     const cols = useResizableColumns(IMOVIB_COL_WIDTHS, 'imovibDashboardColWidths');
     const confirm = useConfirm();
     const [notification, setNotification] = useState<{ message: string; type: 'success' | 'error' } | null>(null);
+    const apagarAvisoEm = useApagarAviso(setNotification);
     const notify = (message: string, type: 'success' | 'error' = 'success') => {
         setNotification({ message, type });
-        setTimeout(() => setNotification(null), 4500);
+        apagarAvisoEm(4500);
     };
 
     const loadStudies = async () => {

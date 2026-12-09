@@ -5,6 +5,7 @@
 // unidade — `rental_status` (ocupação) e `rental_price` (aluguel-alvo) — separadas
 // de `status`/`price`, que são o eixo de venda. Por isso o pull de Vendas e o de
 // Locações nunca se sobrescrevem. Ver migration 20270815000003.
+import { useApagarAviso } from '../../hooks/useApagarAviso';
 import React from 'react';
 import {
   Loader2, Unlink, Upload, KeyRound,
@@ -62,9 +63,10 @@ export const EspelhoLocacoesTab: React.FC<Props> = ({ empreendimento: e, estrutu
   const [orphanIds, setOrphanIds] = React.useState<Set<string>>(new Set());
   // §13: toast no lugar de alert() nativo
   const [notification, setNotification] = React.useState<{ message: string; type: 'success' | 'error' } | null>(null);
+  const apagarAvisoEm = useApagarAviso(setNotification);
   const notify = (message: string, type: 'success' | 'error' = 'success') => {
     setNotification({ message, type });
-    setTimeout(() => setNotification(null), 4500);
+    apagarAvisoEm(4500);
   };
 
   const load = React.useCallback(async () => {

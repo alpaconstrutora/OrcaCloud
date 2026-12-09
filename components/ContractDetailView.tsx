@@ -1,4 +1,5 @@
 import React from 'react';
+import { useApagarAviso } from '../hooks/useApagarAviso';
 import { abrirArquivoAssinado, baixarArquivoAssinado, BUCKET_DOCUMENTOS } from '../lib/storageAssinado';
 import { ImagemAssinada, VideoAssinado } from './ui/ImagemAssinada';
 import { moverEntreAbas } from './ui/abasPeloTeclado';
@@ -370,9 +371,8 @@ const ContractDetailView: React.FC<ContractDetailViewProps> = ({ contractId, onB
     const [supplyMatrixModal, setSupplyMatrixModal] = React.useState<{ open: boolean; editing: ContractSupplyMatrixItem | null }>({ open: false, editing: null });
     const [interfaceModal, setInterfaceModal] = React.useState<{ open: boolean; editing: ContractInterface | null }>({ open: false, editing: null });
 
-    // Um timer só: cada aviso novo reinicia a contagem — antes o timer de um
-    // aviso anterior derrubava o novo antes da hora.
-    const notificationTimer = React.useRef<number | undefined>(undefined);
+    // Um timer só, preso à tela: cada aviso novo reinicia a contagem (useApagarAviso).
+    const apagarAvisoEm = useApagarAviso(setNotification);
     // Bucket `documents` é privado: abrir = URL assinada, aba aberta no clique.
     const abrirDocumento = (valor?: string | null) => {
         abrirArquivoAssinado(BUCKET_DOCUMENTOS, valor)
@@ -381,10 +381,8 @@ const ContractDetailView: React.FC<ContractDetailViewProps> = ({ contractId, onB
 
     const notify = (message: string, type: 'success' | 'error' | 'info' = 'info') => {
         setNotification({ message, type });
-        window.clearTimeout(notificationTimer.current);
-        notificationTimer.current = window.setTimeout(() => setNotification(null), 4500);
+        apagarAvisoEm(4500);
     };
-    React.useEffect(() => () => window.clearTimeout(notificationTimer.current), []);
 
     React.useEffect(() => {
         let cancelled = false;
@@ -4103,7 +4101,7 @@ const ContractDetailView: React.FC<ContractDetailViewProps> = ({ contractId, onB
                         alterações" do formulário embutido —, então dá para
                         dispensar na hora, sem esperar o timer. */}
                     <button
-                        onClick={() => { window.clearTimeout(notificationTimer.current); setNotification(null); }}
+                        onClick={() => setNotification(null)}
                         className="shrink-0 opacity-70 hover:opacity-100 transition-opacity"
                         aria-label="Fechar aviso"
                     >

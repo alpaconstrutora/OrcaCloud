@@ -1,3 +1,4 @@
+import { useApagarAviso } from '../hooks/useApagarAviso';
 import React from 'react';
 import ActionIconButton from './ui/ActionIconButton';
 import {
@@ -138,9 +139,10 @@ export const OpuraCnoModule: React.FC<OpuraCnoModuleProps> = ({
 
   // Toast de notificação (§13 do guia — substitui os alert() nativos)
   const [notification, setNotification] = React.useState<{ message: string; type: 'success' | 'error' } | null>(null);
+  const apagarAvisoEm = useApagarAviso(setNotification);
   const notify = React.useCallback((message: string, type: 'success' | 'error' = 'success') => {
     setNotification({ message, type });
-    setTimeout(() => setNotification(null), 4500);
+    apagarAvisoEm(4500);
   }, []);
   const [selectedProjectId, setSelectedProjectId] = React.useState<string | null>(initialProjectId);
 

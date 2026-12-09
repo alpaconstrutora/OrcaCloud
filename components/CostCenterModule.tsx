@@ -1,3 +1,4 @@
+import { useApagarAviso } from '../hooks/useApagarAviso';
 import React, { useMemo, useState, useCallback, useEffect } from 'react';
 import {
     Search, Plus, ChevronRight, ChevronDown, ChevronsDownUp, ChevronsUpDown,
@@ -222,6 +223,7 @@ const CostCenterModule: React.FC<CostCenterModuleProps> = () => {
     const [saving, setSaving] = useState(false);
     const [showImportModal, setShowImportModal] = useState(false);
     const [notification, setNotification] = useState<{ message: string; type: 'success' | 'error' } | null>(null);
+    const apagarAvisoEm = useApagarAviso(setNotification);
     const [obraNameById, setObraNameById] = useState<Record<string, string>>({});
     const [empreendimentoByProject, setEmpreendimentoByProject] = useState<Record<string, EmpreendimentoCellValue>>({});
     const [empreendimentoById, setEmpreendimentoById] = useState<Record<string, EmpreendimentoCellValue>>({});
@@ -236,7 +238,7 @@ const CostCenterModule: React.FC<CostCenterModuleProps> = () => {
 
     const notify = (message: string, type: 'success' | 'error' = 'success') => {
         setNotification({ message, type });
-        setTimeout(() => setNotification(null), 4500);
+        apagarAvisoEm(4500);
     };
 
     const load = useCallback(async () => {

@@ -1,3 +1,4 @@
+import { useApagarAviso } from '../hooks/useApagarAviso';
 import React, { useEffect, useState } from 'react';
 import { ShieldCheck, ShieldAlert, Shield, Upload, CheckCircle2, Clock, FileText } from 'lucide-react';
 import {
@@ -44,8 +45,9 @@ export const CreditAnalysisPanel: React.FC<Props> = ({ dealId, organizationId, c
     const [notes, setNotes] = useState('');
     const [result, setResult] = useState<CreditResult>('PENDENTE');
     const [notification, setNotification] = useState<string | null>(null);
+    const apagarAvisoEm = useApagarAviso(setNotification);
 
-    const notify = (msg: string) => { setNotification(msg); setTimeout(() => setNotification(null), 3000); };
+    const notify = (msg: string) => { setNotification(msg); apagarAvisoEm(3000); };
 
     useEffect(() => {
         if (!dealId) return;

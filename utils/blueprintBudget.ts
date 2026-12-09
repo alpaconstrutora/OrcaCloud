@@ -31,7 +31,9 @@
 
 import type { BudgetEntry, SinapiItem } from '../types/budget';
 import { equivalenciasValidas, type EquivalenciasPorItem, type UnidadeInformada } from './equivalenciaUnidades';
-import type { DisciplinaDeRede, Quantitativos, StructuralKind, TipoDePontoEletrico, TipoDePontoHidraulico } from './blueprintKernel';
+import type { BlueprintModel, DisciplinaDeRede, ParteDaEsquadria, Quantitativos, StructuralKind, TipoDePontoEletrico, TipoDePontoHidraulico } from './blueprintKernel';
+import { PARTES_DA_ESQUADRIA, faseDe, nomeDaEsquadria } from './blueprintKernel';
+import { medidasDasPartes, type MedidaDaParte } from './blueprintPartesDaEsquadria';
 import { nomeDaCalha } from './blueprintCalhas';
 import { ROTULO_DA_CONEXAO, ROTULO_DO_CONDUTOR, TIPOS_DE_CLIMATIZACAO, TIPOS_DE_TERMINAL_DE_AR, materialPadraoDaDisciplina, medidaDaBitola, type MaterialDeTubo, type QuantidadePorBitola } from './blueprintKernel';
 import { FICHA_DO_MATERIAL } from './blueprintHidraulicaPressao';
@@ -1964,6 +1966,8 @@ export function codigosDoQuantitativo(quant: Quantitativos, composicoes: readonl
     ...(t.porAcabamento ?? []).map((m) => m.itemCode),
     ...(t.porGuardaCorpo ?? []).map((m) => m.itemCode),
     ...(t.porEsquadria ?? []).map((m) => m.itemCode),
+    // Frente 3a: o código de cada PARTE (marco, folha, vidro, travessa) do modelo.
+    ...(t.porEsquadria ?? []).flatMap((m) => Object.values(m.materiais ?? {})),
     ...(t.porTerminal ?? []).map((m) => m.itemCode),
     ...(t.porBitola ?? []).map((m) => m.itemCode),
     ...composicoes.filter((c) => c.active !== false).flatMap((c) => c.itens.map((i) => i.codigo)),
@@ -2199,6 +2203,136 @@ export function gerarLancamentosDeEsquadrias(
     });
   }
 
+  return { entries, divergencias };
+}
+
+/** As grandezas em que cada parte se mede — o item decide qual (a unidade dele). */
+const DIMENSOES_DA_PARTE: Record<ParteDaEsquadria, readonly Dimensao[]> = {
+  CAIXILHO: ['M', 'UN'],
+  FOLHA: ['M2', 'UN'],
+  VIDRO: ['M2', 'UN'],
+  TRAVESSA: ['M', 'UN'],
+};
+const ROTULO_DA_PARTE: Record<ParteDaEsquadria, string> = { CAIXILHO: 'marco', FOLHA: 'folha cega', VIDRO: 'vidro', TRAVESSA: 'travessa' };
+const SUFIXO_DA_DIMENSAO: Partial<Record<Dimensao, string>> = { M: 'm', M2: 'm²', UN: 'un' };
+const valorDaDimensao = (m: MedidaDaParte, d: Dimensao) => (d === 'M' ? m.comprimentoM : d === 'M2' ? m.areaM2 : m.unidades);
+
+/**
+ * Lançamentos por PARTE da esquadria — frente 3a "material por parte" (09/12/2026).
+ *
+ * O modelo guarda o código de cada parte (`esquadria.materiais`); a medida sai dos MESMOS retângulos que o 3D
+ * desenha (`medidasDasPartes`). Uma linha por (parte, código) somando todas as peças NOVAS — marco em m, folha e
+ * vidro em m², travessa em m, ou tudo em un, pela unidade do item. Decisão (b) do usuário: SOMA à linha do item do
+ * modelo (`gerarLancamentosDeEsquadrias`), não a substitui.
+ *
+ * Peça com código e sem folhas desenhadas vira divergência (não há o que medir — e inventar folha seria pior).
+ * Parte de medida zero (folha cega numa porta toda de vidro) sai calada: o modelo serve a vários vãos.
+ */
+export function gerarLancamentosDasPartesDeEsquadria(
+  model: BlueprintModel,
+  itensPorCodigo: Map<string, SinapiItem>,
+  ctx: ContextoGeracao,
+  equivalencias: EquivalenciasPorItem = new Map(),
+): ResultadoGeracao {
+  const entries: BudgetEntry[] = [];
+  const divergencias: Divergencia[] = [];
+  const procedencia =
+    `Gerado das partes das esquadrias (material por parte) da planta "${ctx.studyName}", versão ${ctx.revision} ` +
+    `(hash ${ctx.snapshotHash.slice(0, 12)}).`;
+
+  interface Acumulado {
+    parte: ParteDaEsquadria;
+    codigo: string;
+    total: MedidaDaParte;
+    porModelo: Map<string, { n: number; medida: MedidaDaParte }>;
+  }
+  const somar = (a: MedidaDaParte, b: MedidaDaParte) => {
+    a.comprimentoM += b.comprimentoM;
+    a.areaM2 += b.areaM2;
+    a.unidades += b.unidades;
+  };
+  const zero = (): MedidaDaParte => ({ comprimentoM: 0, areaM2: 0, unidades: 0 });
+  const acumulados = new Map<string, Acumulado>();
+  const semFolhas = new Map<string, number>();
+  const espessura = new Map(model.walls.map((w) => [w.id, w.thicknessMm]));
+
+  for (const o of model.openings) {
+    const materiais = o.esquadria?.materiais;
+    if (!materiais || o.kind === 'passage' || faseDe(o) !== 'NOVO') continue;
+    const nome = nomeDaEsquadria(o);
+    if (!o.configuracao) {
+      semFolhas.set(nome, (semFolhas.get(nome) ?? 0) + 1);
+      continue;
+    }
+    const medidas = medidasDasPartes(o, espessura.get(o.wallId) ?? 0);
+    for (const parte of PARTES_DA_ESQUADRIA) {
+      const codigo = materiais[parte];
+      if (!codigo) continue;
+      const chave = `${parte}:${codigo}`;
+      const a = acumulados.get(chave) ?? { parte, codigo, total: zero(), porModelo: new Map() };
+      acumulados.set(chave, a);
+      somar(a.total, medidas[parte]);
+      const pm = a.porModelo.get(nome) ?? { n: 0, medida: zero() };
+      a.porModelo.set(nome, pm);
+      pm.n += 1;
+      somar(pm.medida, medidas[parte]);
+    }
+  }
+
+  for (const [nome, n] of semFolhas) {
+    divergencias.push({
+      mapeamentoId: `esquadria-parte:sem-folhas:${nome}`,
+      medida: 'ESQUADRIA',
+      itemCode: '',
+      motivo: `${n} × ${nome} com material por parte, mas sem folhas desenhadas — configure as folhas do modelo para orçar as partes.`,
+    });
+  }
+
+  for (const a of acumulados.values()) {
+    if (a.total.comprimentoM <= 0 && a.total.areaM2 <= 0 && a.total.unidades <= 0) continue;
+    const rotulo = ROTULO_DA_PARTE[a.parte];
+    const mapeamentoId = `esquadria-parte:${a.parte}:${a.codigo}`;
+    const item = itensPorCodigo.get(a.codigo);
+    if (!item) {
+      divergencias.push({ mapeamentoId, medida: 'ESQUADRIA', itemCode: a.codigo, motivo: `Item ${a.codigo} (${rotulo} da esquadria) não encontrado no catálogo (SINAPI nem base própria).` });
+      continue;
+    }
+    const aceitas = DIMENSOES_DA_PARTE[a.parte];
+    const conv = resolverUnidadeDaMedida(item, aceitas, equivalencias);
+    const dim = conv?.dimensao ?? dimensaoDaUnidade(item.unit);
+    if (!dim || !aceitas.includes(dim)) {
+      divergencias.push({
+        mapeamentoId,
+        medida: 'ESQUADRIA',
+        itemCode: a.codigo,
+        motivo:
+          `A parte ${rotulo} da esquadria se mede em ${aceitas.join(' ou ')}, mas o item ${a.codigo} é cotado em "${item.unit}"` +
+          `${dim ? ` (${dim})` : ' (unidade não reconhecida)'}. Nenhuma linha foi gerada.` +
+          DICA_EQUIVALENCIA,
+      });
+      continue;
+    }
+    const valor = valorDaDimensao(a.total, dim);
+    if (valor <= 0) continue;
+    const sufixo = SUFIXO_DA_DIMENSAO[dim] ?? dim;
+    const fmt = (x: number) => x.toLocaleString('pt-BR', { maximumFractionDigits: 2 });
+    const contribuicoes = [...a.porModelo].map(([nome, pm]) => `${nome} × ${pm.n}: ${fmt(valorDaDimensao(pm.medida, dim))} ${sufixo}`).join('; ');
+    entries.push({
+      id: `bp:${ctx.studyId}:esquadria-parte:${a.parte}:${a.codigo}`,
+      sinapiItem: item,
+      ...comFator(conv, valor),
+      phase: '',
+      group: 'Esquadrias — partes',
+      discipline: 'Planta Inteligente',
+      notes: `${procedencia} ${rotulo[0].toUpperCase()}${rotulo.slice(1)}: ${contribuicoes}.`,
+      calculationMemory: {
+        formula: dim === 'UN' ? `contagem das peças de ${rotulo}` : dim === 'M2' ? `Σ área das peças de ${rotulo}` : `Σ comprimento das peças de ${rotulo}`,
+        variables: { parte: a.parte, codigo: a.codigo, comprimentoM: a.total.comprimentoM, areaM2: a.total.areaM2, unidades: a.total.unidades, snapshot: ctx.snapshotId },
+        result: valor,
+        justification: `${procedencia} ${contribuicoes}.`,
+      },
+    });
+  }
   return { entries, divergencias };
 }
 

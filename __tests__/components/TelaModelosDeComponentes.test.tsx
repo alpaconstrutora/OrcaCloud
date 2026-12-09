@@ -16,7 +16,7 @@ import type { TipoDeEsquadria } from '../../services/blueprintOpeningTypeService
 const nada = async () => {};
 const tipo = (id: string, nome: string, propriedades: TipoDoCatalogo['propriedades']): TipoDoCatalogo => ({ id, organizationId: 'o1', familia: propriedades.familia, nome, propriedades, active: true });
 const esq = (id: string, nome: string, kind: TipoDeEsquadria['kind']): TipoDeEsquadria => ({
-  id, organizationId: 'o1', nome, kind, widthMm: 800, heightMm: 2100, sillMm: 0, embutida: false, itemCode: '', descricao: '', vidro: null, configuracao: null, active: true, createdAt: '', updatedAt: '',
+  id, organizationId: 'o1', nome, kind, widthMm: 800, heightMm: 2100, sillMm: 0, embutida: false, itemCode: '', descricao: '', vidro: null, configuracao: null, grupo: null, active: true, createdAt: '', updatedAt: '',
 });
 
 function montar() {
@@ -28,7 +28,7 @@ function montar() {
           carregando: false, indisponivel: null, usos: new Map(), nomeDaOrg: () => 'Org', mostrarOrg: false,
           onRenomear: nada, onAtivar: nada, onExcluir: nada, onSemear: nada, onCopiar: nada, onCriar: nada,
         }}
-        esquadrias={{ tipos: [esq('p1', 'P1', 'door'), esq('j1', 'J1', 'window')], usos: new Map(), carregando: false, onSalvar: nada, onAtivar: nada, onExcluir: nada, onSemear: nada }}
+        esquadrias={{ tipos: [esq('p1', 'P1', 'door'), esq('j1', 'J1', 'window')], usos: new Map(), carregando: false, onGravar: nada, onAtivar: nada, onExcluir: nada, onSemear: nada }}
       />
     </ConfirmProvider>,
   );
@@ -40,7 +40,8 @@ describe('tela Modelos de componentes', () => {
     for (const aba of ['Portas', 'Janelas', 'Guarda-corpos', 'Muros e portões', 'Vagas', 'Móveis e louças', 'Escadas']) {
       expect(screen.getByRole('tab', { name: new RegExp(`^${aba}`) })).toBeTruthy();
     }
-    expect(screen.getByText('P1')).toBeTruthy();
+    // O nome aparece na linha, na coluna Modelo e no cabeçalho do grupo (3b: a tabela abre agrupada por modelo).
+    expect(screen.getAllByText('P1').length).toBeGreaterThan(0);
     expect(screen.queryByText('J1')).toBeNull();
   });
 

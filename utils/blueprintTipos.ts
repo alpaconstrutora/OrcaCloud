@@ -19,10 +19,34 @@
  * escada, inclinação do telhado. Posição, rotação, pavimento, rótulo e vínculo
  * (circuito, parede) ficam de fora — são da instância.
  */
-import type { AcabamentosDoAmbiente, Agua, CamadaParede, Componente, Escada, Rodape, Structural, Terminal } from './blueprintKernel';
-import { CATALOGO_DE_COMPONENTES, nomeDoTipoEstrutural } from './blueprintKernel';
+import type {
+  AcabamentosDoAmbiente,
+  Agua,
+  CamadaParede,
+  Componente,
+  Escada,
+  GuardaCorpo,
+  MaterialDeGuardaCorpo,
+  Muro,
+  Rodape,
+  Structural,
+  Terminal,
+  TipoDeGuardaCorpo,
+  TipoDeMuro,
+  TipoDeVaga,
+  Vaga,
+} from './blueprintKernel';
+import {
+  CATALOGO_DE_COMPONENTES,
+  ESPESSURA_NOMINAL_DO_GUARDA_CORPO_MM,
+  ROTULO_DO_MATERIAL_DE_GUARDA_CORPO,
+  ROTULO_DO_TIPO_DE_GUARDA_CORPO,
+  ROTULO_DO_TIPO_DE_MURO,
+  ROTULO_DO_TIPO_DE_VAGA,
+  nomeDoTipoEstrutural,
+} from './blueprintKernel';
 
-export type FamiliaDeTipo = 'ESTRUTURA' | 'TERMINAL' | 'ESCADA' | 'TELHADO' | 'COMPONENTE' | 'PISO' | 'FORRO';
+export type FamiliaDeTipo = 'ESTRUTURA' | 'TERMINAL' | 'ESCADA' | 'TELHADO' | 'COMPONENTE' | 'PISO' | 'FORRO' | 'GUARDA_CORPO' | 'MURO' | 'VAGA';
 
 export const ROTULO_DA_FAMILIA_DE_TIPO: Record<FamiliaDeTipo, string> = {
   ESTRUTURA: 'estrutura',
@@ -32,6 +56,9 @@ export const ROTULO_DA_FAMILIA_DE_TIPO: Record<FamiliaDeTipo, string> = {
   COMPONENTE: 'componente (mobiliário, louça…)',
   PISO: 'piso (camadas + rodapé)',
   FORRO: 'forro (camadas + rebaixo)',
+  GUARDA_CORPO: 'guarda-corpo / corrimão',
+  MURO: 'muro / grade',
+  VAGA: 'vaga',
 };
 
 export interface PropriedadesDeEstrutura {
@@ -110,7 +137,45 @@ export interface PropriedadesDeForro {
   camadas: CamadaParede[];
   rebaixoMm: number;
 }
-export type PropriedadesDoTipo = PropriedadesDeEstrutura | PropriedadesDeTerminal | PropriedadesDeEscada | PropriedadesDeTelhado | PropriedadesDeComponente | PropriedadesDePiso | PropriedadesDeForro;
+/**
+ * GUARDA-CORPO, MURO e VAGA (Modelos de componentes, 09/12/2026): até aqui eram enums fixos; agora o modelo é tipo da
+ * organização. O que entra é o que se repete de peça para peça — o percurso (pontos), os portões e o número da vaga
+ * são da instância. O NOME do modelo vai para a peça em `modelo` (kernel 0.117.0), fora da assinatura.
+ */
+export interface PropriedadesDeGuardaCorpo {
+  familia: 'GUARDA_CORPO';
+  tipo: TipoDeGuardaCorpo;
+  material: MaterialDeGuardaCorpo;
+  alturaMm: number;
+  espessuraMm: number;
+  itemCode: string;
+  descricao: string;
+}
+export interface PropriedadesDeMuro {
+  familia: 'MURO';
+  tipo: TipoDeMuro;
+  alturaMm: number;
+  espessuraMm: number;
+  /** Só na mureta com grade. */
+  alturaDaMuretaMm?: number;
+}
+export interface PropriedadesDeVaga {
+  familia: 'VAGA';
+  tipo: TipoDeVaga;
+  larguraMm: number;
+  comprimentoMm: number;
+}
+export type PropriedadesDoTipo =
+  | PropriedadesDeEstrutura
+  | PropriedadesDeTerminal
+  | PropriedadesDeEscada
+  | PropriedadesDeTelhado
+  | PropriedadesDeComponente
+  | PropriedadesDePiso
+  | PropriedadesDeForro
+  | PropriedadesDeGuardaCorpo
+  | PropriedadesDeMuro
+  | PropriedadesDeVaga;
 
 // ─── Extrair da instância ────────────────────────────────────────────────────
 
@@ -197,6 +262,12 @@ export function resumoDoTipo(p: PropriedadesDoTipo): string {
       return `${resumoDasCamadas(p.camadas)}${p.rodape === null ? ' · sem rodapé' : p.rodape ? ` · rodapé ${cm(p.rodape.alturaMm)} cm` : ''}`;
     case 'FORRO':
       return `${resumoDasCamadas(p.camadas)} · rebaixo ${cm(p.rebaixoMm)} cm`;
+    case 'GUARDA_CORPO':
+      return `${ROTULO_DO_TIPO_DE_GUARDA_CORPO[p.tipo]} · ${ROTULO_DO_MATERIAL_DE_GUARDA_CORPO[p.material]} · h ${m(p.alturaMm)} m`;
+    case 'MURO':
+      return `${ROTULO_DO_TIPO_DE_MURO[p.tipo]} · h ${m(p.alturaMm)} m · esp. ${cm(p.espessuraMm)} cm${p.alturaDaMuretaMm ? ` · mureta ${m(p.alturaDaMuretaMm)} m` : ''}`;
+    case 'VAGA':
+      return `${ROTULO_DO_TIPO_DE_VAGA[p.tipo]} · ${m(p.larguraMm)} × ${m(p.comprimentoMm)} m`;
   }
 }
 
@@ -277,4 +348,25 @@ export function aplicarTipoDeForro(atual: AcabamentosDoAmbiente | undefined, p: 
   const out: AcabamentosDoAmbiente = { ...(atual?.piso ? { piso: atual.piso } : {}), ...(atual && atual.rodape !== undefined ? { rodape: atual.rodape } : {}) };
   if (p.camadas.length > 0) out.forro = { camadas: p.camadas.map((c) => ({ ...c })), rebaixoMm: p.rebaixoMm };
   return out;
+}
+
+// ─── Guarda-corpo, muro e vaga (Modelos de componentes, 09/12/2026) ─────────
+
+export function propriedadesDoGuardaCorpo(g: GuardaCorpo): PropriedadesDeGuardaCorpo {
+  return { familia: 'GUARDA_CORPO', tipo: g.tipo, material: g.material, alturaMm: g.alturaMm, espessuraMm: g.espessuraMm ?? ESPESSURA_NOMINAL_DO_GUARDA_CORPO_MM, itemCode: g.itemCode, descricao: g.descricao };
+}
+export function camposDoGuardaCorpo(p: PropriedadesDeGuardaCorpo) {
+  return { tipo: p.tipo, material: p.material, alturaMm: p.alturaMm, espessuraMm: p.espessuraMm, itemCode: p.itemCode, descricao: p.descricao };
+}
+export function propriedadesDoMuro(mu: Muro): PropriedadesDeMuro {
+  return { familia: 'MURO', tipo: mu.tipo, alturaMm: mu.alturaMm, espessuraMm: mu.espessuraMm, ...(mu.alturaDaMuretaMm !== undefined ? { alturaDaMuretaMm: mu.alturaDaMuretaMm } : {}) };
+}
+export function camposDoMuro(p: PropriedadesDeMuro) {
+  return { tipo: p.tipo, alturaMm: p.alturaMm, espessuraMm: p.espessuraMm, ...(p.alturaDaMuretaMm !== undefined ? { alturaDaMuretaMm: p.alturaDaMuretaMm } : {}) };
+}
+export function propriedadesDaVaga(v: Vaga): PropriedadesDeVaga {
+  return { familia: 'VAGA', tipo: v.tipo, larguraMm: v.larguraMm, comprimentoMm: v.comprimentoMm };
+}
+export function camposDaVaga(p: PropriedadesDeVaga) {
+  return { tipo: p.tipo, larguraMm: p.larguraMm, comprimentoMm: p.comprimentoMm };
 }

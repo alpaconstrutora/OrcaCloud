@@ -2409,6 +2409,8 @@ export const MAX_ROTULO_DE_GUARDA_CORPO = 40;
  * fonte: a área (`paredesDaArea`) e o desenho têm de ver a mesma peça.
  */
 export const ESPESSURA_NOMINAL_DO_GUARDA_CORPO_MM = 50;
+/** Tamanho máximo do nome do modelo copiado para guarda-corpo, muro e vaga (0.117.0). */
+export const MAX_NOME_DO_MODELO = 80;
 
 export interface GuardaCorpo {
   id: ObjectId;
@@ -2433,6 +2435,11 @@ export interface GuardaCorpo {
    * linha da fachada leva a espessura da parede dela (`utils/blueprintGuardaCorpoNaParede.ts`): as faces se alinham.
    */
   espessuraMm?: number;
+  /**
+   * O NOME do modelo do cadastro (Modelos de componentes, 0.117.0, 09/12/2026), copiado para a peça como
+   * `esquadria.nome`. Ausente = sem modelo. Até `MAX_NOME_DO_MODELO` caracteres, sem espaço nas pontas.
+   */
+  modelo?: string;
 }
 
 /**
@@ -2527,6 +2534,11 @@ export interface Muro {
   /** Os vãos dos portões, em ordem de `offsetMm`. */
   portoes: PortaoDoMuro[];
   rotulo?: string | null;
+  /**
+   * O NOME do modelo do cadastro (Modelos de componentes, 0.117.0, 09/12/2026), copiado para a peça como
+   * `esquadria.nome`. Ausente = sem modelo. Até `MAX_NOME_DO_MODELO` caracteres, sem espaço nas pontas.
+   */
+  modelo?: string;
 }
 /** Comprimento do percurso do muro, mm. */
 export function comprimentoDoMuro(m: Pick<Muro, 'pontos'>): number {
@@ -3194,6 +3206,11 @@ export interface Vaga {
   /** "12", "PCD 1". `null` = sem número. */
   numero?: string | null;
   sugerida?: boolean | null;
+  /**
+   * O NOME do modelo do cadastro (Modelos de componentes, 0.117.0, 09/12/2026), copiado para a peça como
+   * `esquadria.nome`. Ausente = sem modelo. Até `MAX_NOME_DO_MODELO` caracteres, sem espaço nas pontas.
+   */
+  modelo?: string;
 }
 
 /** Os quatro cantos da vaga em planta (anel), inteiros. */

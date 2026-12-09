@@ -7574,7 +7574,8 @@ describe('BlueprintEditor · catálogo de tipos (P2.3)', () => {
       await user.click(within(tela).getByTestId('semear-tipos'));
       await waitFor(() => expect(upsertElementTypes).toHaveBeenCalledWith('org_1', expect.arrayContaining([expect.objectContaining({ nome: 'Pilar 19×40' })])));
       await waitFor(() => expect(within(tela).getByText('Pilar 19×40')).toBeInTheDocument());
-      expect(within(tela).getByTestId('aviso-do-catalogo')).toHaveTextContent(/26 tipo\(s\) padrão criados/);
+      // 24 (09/12/2026): as escadas passaram para Modelos de componentes — a tela Tipos semeia só as famílias dela.
+      expect(within(tela).getByTestId('aviso-do-catalogo')).toHaveTextContent(/24 tipo\(s\) padrão criados/);
       expect(within(tela).getByTestId('semear-tipos')).toBeDisabled();
       const p1940 = catalogoDeTipos.find((x) => x.nome === 'Pilar 19×40')!;
       expect(within(tela).getByTestId(`usos-${p1940.id}`)).toHaveTextContent('2');

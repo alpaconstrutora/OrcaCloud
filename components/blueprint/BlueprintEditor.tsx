@@ -396,9 +396,22 @@ import { ESCALAS, PAPEIS } from '../../utils/blueprintExport';
 import { useStore } from '../../store/useStore';
 import { posicoesPorUid } from '../../utils/blueprintComentarios';
 import {
+  deleteOpeningType,
   listOpeningTypes,
+  saveOpeningType,
+  setOpeningTypeActive,
+  updateOpeningType,
   type TipoDeEsquadria,
 } from '../../services/blueprintOpeningTypeService';
+import TelaModelosDeComponentes, { FAMILIAS_DE_MODELO } from './TelaModelosDeComponentes';
+import { ROTULO_DA_FAMILIA_DE_TIPO, type FamiliaDeTipo } from '../../utils/blueprintTipos';
+/** A tela Tipos fica com as famílias que não são modelo de componente (09/12/2026). */
+const FAMILIAS_DO_CATALOGO_DE_TIPOS = (Object.keys(ROTULO_DA_FAMILIA_DE_TIPO) as FamiliaDeTipo[]).filter((f) => !FAMILIAS_DE_MODELO.includes(f));
+import type TabelaDeModelosDeEsquadria from './TabelaDeModelosDeEsquadria';
+import { chaveDoUsoDeEsquadria } from '../../utils/blueprintModelosSemente';
+import { comandoDoModelo } from '../../utils/blueprintAplicarModelo';
+import { propriedadesDaVaga, propriedadesDoGuardaCorpo, propriedadesDoMuro, type PropriedadesDeGuardaCorpo, type PropriedadesDeMuro, type PropriedadesDeVaga } from '../../utils/blueprintTipos';
+import type { ModeloDaImportacao } from '../../utils/dxfModeloDaCamada';
 import PainelCorteSelecionado from './PainelCorteSelecionado';
 import PainelEixoSelecionado from './PainelEixoSelecionado';
 import PainelEixosAutomaticos from './PainelEixosAutomaticos';
@@ -2226,7 +2239,7 @@ export default function BlueprintEditor({ study, branchId, onBack, onTrocarRamo,
    */
   // "Armadura" entrou aqui em 16/09/2026 (*"criar tela própria para armadura"*): é da aba Analisar, não da elétrica — o nome do tipo ficou pelo histórico.
   // "Quantitativos" virou TELA em 17/09/2026 (*"criar nova tela também em vez de drawer"*).
-  type TelaDaEletrica = 'quadro-de-cargas' | 'unifilar' | 'executivo-eletrico' | 'armadura' | 'quantitativos' | 'unidades' | 'legislacao' | 'programa' | 'avaliacao' | 'alternativas' | 'gerar' | 'gerar-massa' | 'massa' | 'produto' | 'materiais' | 'api' | 'webhooks' | 'plugins' | 'plugin' | 'acesso' | 'travas' | 'antes-depois' | 'compras' | 'tipos' | 'parametros' | 'tabelas' | 'areas-nbr12721' | 'dimensionamento-agua' | 'casa' | 'casas-lotes' | 'predio' | 'relatorio-lote' | 'ambientes';
+  type TelaDaEletrica = 'quadro-de-cargas' | 'unifilar' | 'executivo-eletrico' | 'armadura' | 'quantitativos' | 'unidades' | 'legislacao' | 'programa' | 'avaliacao' | 'alternativas' | 'gerar' | 'gerar-massa' | 'massa' | 'produto' | 'materiais' | 'api' | 'webhooks' | 'plugins' | 'plugin' | 'acesso' | 'travas' | 'antes-depois' | 'compras' | 'tipos' | 'parametros' | 'tabelas' | 'areas-nbr12721' | 'dimensionamento-agua' | 'casa' | 'casas-lotes' | 'predio' | 'relatorio-lote' | 'ambientes' | 'modelos';
   const RELATORIOS_EM_DRAWER: ReadonlySet<RelatorioDoDock> = new Set([
     'conflitos',
     'restricoes',
@@ -3149,6 +3162,50 @@ export default function BlueprintEditor({ study, branchId, onBack, onTrocarRamo,
       vivo = false;
     };
   }, [orgId]);
+  /**
+   * MODELOS DE COMPONENTES (09/12/2026): as esquadrias da tela Modelos — com as desativadas, para reativar. Recarregar
+   * também refresca o seletor da barra (só as ativas).
+   */
+  const [modelosDeEsquadria, setModelosDeEsquadria] = useState<TipoDeEsquadria[]>([]);
+  const [esquadriasCarregando, setEsquadriasCarregando] = useState(false);
+  const [esquadriasIndisponivel, setEsquadriasIndisponivel] = useState<string | null>(null);
+  const recarregarModelosDeEsquadria = useCallback(() => {
+    setEsquadriasCarregando(true);
+    listOpeningTypes(orgId, false)
+      .then((t) => {
+        setModelosDeEsquadria(t);
+        setTiposDeEsquadria(t.filter((x) => x.active));
+        setEsquadriasIndisponivel(null);
+      })
+      .catch((e) => setEsquadriasIndisponivel(e instanceof Error ? e.message : String(e)))
+      .finally(() => setEsquadriasCarregando(false));
+  }, [orgId]);
+  /**
+   * PAREAR CAMADA × MODELO (09/12/2026): os modelos ativos que a importação DXF/DWG oferece por camada — as esquadrias
+   * (Porta: porta e de correr; Janela: janela) e os guarda-corpos e muros do catálogo de tipos.
+   */
+  const modelosDaImportacao = useMemo((): ModeloDaImportacao[] => {
+    const esquadrias: ModeloDaImportacao[] = tiposDeEsquadria
+      .filter((t) => t.active)
+      .map((t) => ({ id: t.id, nome: t.nome, categoria: t.kind === 'window' ? 'JANELA' : 'PORTA', larguraMm: t.widthMm, esquadria: t }));
+    const doCatalogo = tiposDoCatalogo.filter((t) => t.active).flatMap((t): ModeloDaImportacao[] => {
+      if (t.familia === 'GUARDA_CORPO') return [{ id: t.id, nome: t.nome, categoria: 'GUARDA_CORPO', propriedades: t.propriedades as PropriedadesDeGuardaCorpo }];
+      if (t.familia === 'MURO') return [{ id: t.id, nome: t.nome, categoria: 'MURO', propriedades: t.propriedades as PropriedadesDeMuro }];
+      return [];
+    });
+    return [...esquadrias, ...doCatalogo].sort((a, b) => a.nome.localeCompare(b.nome, 'pt-BR', { numeric: true }));
+  }, [tiposDeEsquadria, tiposDoCatalogo]);
+  /** "No desenho" da esquadria: a abertura leva o NOME do modelo (`esquadria.nome`). */
+  const usosDeEsquadrias = useMemo(() => {
+    const mapa = new Map<string, number>();
+    for (const o of editor.model.openings) {
+      const nome = o.esquadria?.nome;
+      if (!nome) continue;
+      const k = chaveDoUsoDeEsquadria(o.kind, nome);
+      mapa.set(k, (mapa.get(k) ?? 0) + 1);
+    }
+    return mapa;
+  }, [editor.model.openings]);
   /**
    * As DEFINIÇÕES de parâmetro da organização (E1.5): carregadas uma vez aqui
    * e entregues ao painel de parâmetros e à ficha. Falhar = lista vazia.
@@ -10707,7 +10764,8 @@ export default function BlueprintEditor({ study, branchId, onBack, onTrocarRamo,
   );
   useEffect(() => {
     // O catálogo de bombas carrega quando o cálculo abre (uma vez por abertura).
-    if (tarefaAberta === 'incendioCalculo' || tarefaAberta === 'incendioPpci' || tarefaAberta === 'selecaoSplit' || tarefaAberta === 'geradorClimatizacao' || telaAberta === 'casa' || telaAberta === 'predio') recarregarCatalogoDeTipos();
+    // Importar DXF/DWG (09/12/2026): os guarda-corpos e muros do cadastro, para parear com as camadas.
+    if (tarefaAberta === 'incendioCalculo' || tarefaAberta === 'incendioPpci' || tarefaAberta === 'selecaoSplit' || tarefaAberta === 'geradorClimatizacao' || tarefaAberta === 'importar-dxf' || telaAberta === 'casa' || telaAberta === 'predio') recarregarCatalogoDeTipos();
   }, [tarefaAberta, telaAberta, recarregarCatalogoDeTipos]);
   /** E3.1: o plano da rede de hidrantes — só com a tarefa aberta. */
   const planoDaRedeDeHidrantes = useMemo(
@@ -12716,6 +12774,17 @@ export default function BlueprintEditor({ study, branchId, onBack, onTrocarRamo,
         vaga={vagaSel}
         onProps={(campos) => vagaSel && editor.run({ type: 'SetVagaProps', vagaId: vagaSel.id, ...campos })}
         onExcluir={removerSelecionada}
+        seletorDeModelo={
+          vagaSel ? (
+            <SeletorDeTipo
+              familia="VAGA"
+              nomeDoItem="modelo"
+              atual={propriedadesDaVaga(vagaSel)}
+              onAplicar={(p, nome) => editor.run(comandoDoModelo({ familia: 'VAGA', id: vagaSel.id }, nome, p as PropriedadesDeVaga))}
+              comAMesmaAssinatura={usosDeTipos.get(assinaturaDoTipo(propriedadesDaVaga(vagaSel)))}
+            />
+          ) : null
+        }
       />
 
       <PainelBlocoSelecionado
@@ -12901,6 +12970,17 @@ export default function BlueprintEditor({ study, branchId, onBack, onTrocarRamo,
         onProps={(campos) => guardaCorpoSel && editor.run({ type: 'SetGuardaCorpoProps', guardaCorpoId: guardaCorpoSel.id, ...campos })}
         onExcluir={removerSelecionada}
         materiais={biblioteca.materiais}
+        seletorDeModelo={
+          guardaCorpoSel ? (
+            <SeletorDeTipo
+              familia="GUARDA_CORPO"
+              nomeDoItem="modelo"
+              atual={propriedadesDoGuardaCorpo(guardaCorpoSel)}
+              onAplicar={(p, nome) => editor.run(comandoDoModelo({ familia: 'GUARDA_CORPO', id: guardaCorpoSel.id }, nome, p as PropriedadesDeGuardaCorpo))}
+              comAMesmaAssinatura={usosDeTipos.get(assinaturaDoTipo(propriedadesDoGuardaCorpo(guardaCorpoSel)))}
+            />
+          ) : null
+        }
       />
 
       <PainelMuroSelecionado
@@ -12908,6 +12988,17 @@ export default function BlueprintEditor({ study, branchId, onBack, onTrocarRamo,
         muro={muroSel}
         onProps={(campos) => muroSel && editor.run({ type: 'SetMuroProps', muroId: muroSel.id, ...campos })}
         onExcluir={removerSelecionada}
+        seletorDeModelo={
+          muroSel ? (
+            <SeletorDeTipo
+              familia="MURO"
+              nomeDoItem="modelo"
+              atual={propriedadesDoMuro(muroSel)}
+              onAplicar={(p, nome) => editor.run(comandoDoModelo({ familia: 'MURO', id: muroSel.id }, nome, p as PropriedadesDeMuro))}
+              comAMesmaAssinatura={usosDeTipos.get(assinaturaDoTipo(propriedadesDoMuro(muroSel)))}
+            />
+          ) : null
+        }
       />
 
       <PainelEixoSelecionado
@@ -13534,6 +13625,88 @@ export default function BlueprintEditor({ study, branchId, onBack, onTrocarRamo,
     />
   );
 
+  /** Ações do catálogo de tipos — as MESMAS na tela Tipos e nas abas da tela Modelos de componentes (09/12/2026). */
+  const erroDasOrgs = (failed: { error: unknown }[]) => {
+    if (failed.length) throw new Error(failed.map((f) => (f.error instanceof Error ? f.error.message : String(f.error))).join('; '));
+  };
+  const propsDoCatalogoDeTipos: Omit<React.ComponentProps<typeof TelaCatalogoDeTipos>, 'familias' | 'nomeDoItem'> = {
+    tipos: tiposDoCatalogo,
+    carregando: catalogoCarregando,
+    indisponivel: catalogoIndisponivel,
+    usos: usosDeTipos,
+    mostrarOrg: !orgId,
+    nomeDaOrg: (id) => organizacoesDaLoja.find((o) => o.id === id)?.name ?? id.slice(0, 8),
+    onRenomear: async (id, nome) => {
+      const t = await renameElementType(id, nome);
+      setTiposDoCatalogo((lista) => lista.map((x) => (x.id === id ? t : x)));
+    },
+    onEditarPropriedades: async (id, propriedades) => {
+      const t = await updateElementTypeProps(id, propriedades);
+      setTiposDoCatalogo((lista) => lista.map((x) => (x.id === id ? t : x)));
+    },
+    onAtivar: async (id, active) => {
+      const t = await setElementTypeActive(id, active);
+      setTiposDoCatalogo((lista) => lista.map((x) => (x.id === id ? t : x)));
+    },
+    onExcluir: async (id) => {
+      await deleteElementType(id);
+      setTiposDoCatalogo((lista) => lista.filter((x) => x.id !== id));
+    },
+    onSemear: async (lista) => {
+      const alvo = await resolverOrgDeEscrita('all-allowed');
+      if (!alvo) throw new Error('Escolha a organização que recebe os padrões.');
+      erroDasOrgs((await forEachTargetOrg(alvo, (org) => upsertElementTypes(org, lista))).failed);
+      recarregarCatalogoDeTipos();
+    },
+    onCopiar: async (lista) => {
+      const alvo = await resolverOrgDeEscrita('all-allowed');
+      if (!alvo) return;
+      erroDasOrgs((await forEachTargetOrg(alvo, (org) => upsertElementTypes(org, lista))).failed);
+      recarregarCatalogoDeTipos();
+    },
+    onCriar: async (nome, propriedades) => {
+      const alvo = await resolverOrgDeEscrita('single');
+      if (!alvo) throw new Error('Escolha a organização que recebe o modelo.');
+      erroDasOrgs((await forEachTargetOrg(alvo, (org) => upsertElementTypes(org, [{ nome, propriedades }]))).failed);
+      recarregarCatalogoDeTipos();
+    },
+  };
+  const propsDosModelosDeEsquadria: Omit<React.ComponentProps<typeof TabelaDeModelosDeEsquadria>, 'kinds'> = {
+    tipos: modelosDeEsquadria,
+    usos: usosDeEsquadrias,
+    carregando: esquadriasCarregando,
+    indisponivel: esquadriasIndisponivel,
+    onSalvar: async (id, dados) => {
+      if (id) await updateOpeningType(id, dados);
+      else {
+        const alvo = await resolverOrgDeEscrita('single');
+        if (!alvo) throw new Error('Escolha a organização que recebe o modelo.');
+        erroDasOrgs((await forEachTargetOrg(alvo, (org) => saveOpeningType(org, dados))).failed);
+      }
+      recarregarModelosDeEsquadria();
+    },
+    onAtivar: async (id, active) => {
+      await setOpeningTypeActive(id, active);
+      recarregarModelosDeEsquadria();
+    },
+    onExcluir: async (id) => {
+      await deleteOpeningType(id);
+      recarregarModelosDeEsquadria();
+    },
+    onSemear: async (lista) => {
+      const alvo = await resolverOrgDeEscrita('all-allowed');
+      if (!alvo) throw new Error('Escolha a organização que recebe os padrões.');
+      erroDasOrgs(
+        (
+          await forEachTargetOrg(alvo, async (org) => {
+            for (const d of lista) await saveOpeningType(org, d);
+          })
+        ).failed,
+      );
+      recarregarModelosDeEsquadria();
+    },
+  };
+
   return (
     <>
       {telaAberta === 'quadro-de-cargas' && (
@@ -14043,50 +14216,30 @@ export default function BlueprintEditor({ study, branchId, onBack, onTrocarRamo,
         <div className="space-y-6 pb-20 animate-in fade-in duration-300" data-tela="tipos">
           {cabecalhoDaTela(
             'Catálogo de tipos',
-            'Os tipos de elemento da organização — estrutura, ponto de instalação, escada, telhado, componente, piso e forro — que o painel de cada peça aplica e salva. Renomear, desativar, excluir, quantas peças do desenho têm cada assinatura, semear os padrões e copiar para outra organização.',
+            'Os tipos de elemento da organização — estrutura, ponto de instalação, telhado, piso e forro — que o painel de cada peça aplica e salva. Renomear, desativar, excluir, quantas peças do desenho têm cada assinatura, semear os padrões e copiar para outra organização.',
             BookMarked,
             'Arquitetura',
           )}
           <div>
-            <TelaCatalogoDeTipos
-              tipos={tiposDoCatalogo}
-              carregando={catalogoCarregando}
-              indisponivel={catalogoIndisponivel}
-              usos={usosDeTipos}
-              mostrarOrg={!orgId}
-              nomeDaOrg={(id) => organizacoesDaLoja.find((o) => o.id === id)?.name ?? id.slice(0, 8)}
-              onRenomear={async (id, nome) => {
-                const t = await renameElementType(id, nome);
-                setTiposDoCatalogo((lista) => lista.map((x) => (x.id === id ? t : x)));
-              }}
-              onEditarPropriedades={async (id, propriedades) => {
-                const t = await updateElementTypeProps(id, propriedades);
-                setTiposDoCatalogo((lista) => lista.map((x) => (x.id === id ? t : x)));
-              }}
-              onAtivar={async (id, active) => {
-                const t = await setElementTypeActive(id, active);
-                setTiposDoCatalogo((lista) => lista.map((x) => (x.id === id ? t : x)));
-              }}
-              onExcluir={async (id) => {
-                await deleteElementType(id);
-                setTiposDoCatalogo((lista) => lista.filter((x) => x.id !== id));
-              }}
-              onSemear={async (lista) => {
-                const alvo = await resolverOrgDeEscrita('all-allowed');
-                if (!alvo) throw new Error('Escolha a organização que recebe os tipos padrão.');
-                const { failed } = await forEachTargetOrg(alvo, (org) => upsertElementTypes(org, lista));
-                if (failed.length) throw new Error(failed.map((f) => (f.error instanceof Error ? f.error.message : String(f.error))).join('; '));
-                recarregarCatalogoDeTipos();
-              }}
-              onCopiar={async (lista) => {
-                const alvo = await resolverOrgDeEscrita('all-allowed');
-                if (!alvo) return;
-                const { failed } = await forEachTargetOrg(alvo, (org) => upsertElementTypes(org, lista));
-                if (failed.length) throw new Error(failed.map((f) => (f.error instanceof Error ? f.error.message : String(f.error))).join('; '));
-                recarregarCatalogoDeTipos();
-              }}
-            />
+            {/* MODELOS DE COMPONENTES (09/12/2026): uma operação, um lugar — as famílias de modelo moram na tela deles. */}
+            <p className="mb-3 rounded-[6px] border border-slate-200 bg-white px-3 py-2 text-sm text-slate-700" data-testid="tipos-modelos-moram-la">
+              Portas, janelas, guarda-corpos, muros, vagas, móveis e escadas moram em{' '}
+              <button type="button" onClick={() => { recarregarModelosDeEsquadria(); alternarTela('modelos'); }} className="font-medium text-blue-700 underline hover:text-blue-800">Modelos de componentes</button>.
+            </p>
+            <TelaCatalogoDeTipos {...propsDoCatalogoDeTipos} onCriar={undefined} familias={FAMILIAS_DO_CATALOGO_DE_TIPOS} />
           </div>
+        </div>
+      )}
+      {/* MODELOS DE COMPONENTES (09/12/2026): "Criar Modelos de componentes … termos cadastrados os modelos de todos os componentes". */}
+      {telaAberta === 'modelos' && (
+        <div className="space-y-6 pb-20 animate-in fade-in duration-300" data-tela="modelos">
+          {cabecalhoDaTela(
+            'Modelos de componentes',
+            'Os modelos da organização — portas, janelas, guarda-corpos, muros, vagas, móveis e escadas — que o painel da peça aplica e a importação de DXF pareia com as camadas. Criar, editar, desativar, excluir, quantas peças do desenho usam cada um e semear os padrões.',
+            Boxes,
+            'Arquitetura',
+          )}
+          <TelaModelosDeComponentes catalogo={propsDoCatalogoDeTipos} esquadrias={propsDosModelosDeEsquadria} />
         </div>
       )}
       {telaAberta === 'parametros' && (
@@ -15169,15 +15322,29 @@ export default function BlueprintEditor({ study, branchId, onBack, onTrocarRamo,
                     ajuda="Biblioteca de materiais da organização: código (SINAPI/interno), custo, fabricante, densidade e condutividade; resolve o código das camadas, pisos, rodapés e guarda-corpos na tela e no orçamento. O número é quantos códigos do desenho ainda não estão nela."
                   />
                   <BotaoDoRibbon
+                    icone={Boxes}
+                    rotulo="Modelos"
+                    contagem={tiposDoCatalogo.filter((t) => t.active && FAMILIAS_DE_MODELO.includes(t.familia)).length + tiposDeEsquadria.length || undefined}
+                    ativo={telaAberta === 'modelos'}
+                    onClick={() => {
+                      if (telaAberta !== 'modelos') {
+                        recarregarCatalogoDeTipos();
+                        recarregarModelosDeEsquadria();
+                      }
+                      alternarTela('modelos');
+                    }}
+                    ajuda="Modelos de componentes da organização: portas, janelas, guarda-corpos, muros, vagas, móveis e escadas — criar, editar, desativar, excluir, usos no desenho e semear os padrões"
+                  />
+                  <BotaoDoRibbon
                     icone={BookMarked}
                     rotulo="Tipos"
-                    contagem={tiposDoCatalogo.filter((t) => t.active).length || undefined}
+                    contagem={tiposDoCatalogo.filter((t) => t.active && !FAMILIAS_DE_MODELO.includes(t.familia)).length || undefined}
                     ativo={telaAberta === 'tipos'}
                     onClick={() => {
                       if (telaAberta !== 'tipos') recarregarCatalogoDeTipos();
                       alternarTela('tipos');
                     }}
-                    ajuda="Catálogo de tipos da organização (estrutura, ponto, escada, telhado, componente, piso, forro): renomear, desativar, excluir, usos no desenho, semear padrões e copiar para outra organização"
+                    ajuda="Catálogo de tipos da organização (estrutura, ponto, telhado, piso, forro): renomear, desativar, excluir, usos no desenho, semear padrões e copiar para outra organização"
                   />
                   <BotaoDoRibbon
                     icone={Sigma}
@@ -22464,6 +22631,7 @@ export default function BlueprintEditor({ study, branchId, onBack, onTrocarRamo,
               onArmarClique={() => armarClique('dxf-lote')}
               cliqueArmado={cliqueArmadoPor === 'dxf-lote'}
               pontoClicado={pontoClicado?.alvo === 'dxf-lote' ? pontoClicado : null}
+              modelos={modelosDaImportacao}
             />
           )}
           {tarefaAberta === 'importar-collada' && (

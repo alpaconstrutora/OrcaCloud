@@ -555,7 +555,7 @@ export function larguraDoNome(nome: string): number | null {
 
 /** Os nomes que declararam a porta (bloco e camada do arco ou dos traços do símbolo). Interno: sai no fim. */
 type NomeDaPorta = { camada: string; bloco?: string };
-type ComNomes = AberturaLida & { nomesDaLargura?: NomeDaPorta[] };
+type ComNomes = AberturaLida & { nomesDaLargura?: NomeDaPorta[]; camadasDaJanela?: string[] };
 
 const nomeDoArco = (a: { camada: string; bloco?: string }): NomeDaPorta => ({ camada: a.camada, ...(a.bloco ? { bloco: a.bloco } : {}) });
 
@@ -589,7 +589,12 @@ function aplicarLarguraDoNome(paredes: ParedeComAberturas[], resumo: Pick<Resumo
     const L = Math.hypot(p.b.x - p.a.x, p.b.y - p.a.y) || 1;
     const noEixo = (t: number): Ponto => ({ x: p.a.x + ((p.b.x - p.a.x) * t) / L, y: p.a.y + ((p.b.y - p.a.y) * t) / L });
     // Em sequência: a porta já ajustada é o obstáculo da seguinte (duas não crescem para o mesmo pilarete).
-    const aberturas: AberturaLida[] = p.aberturas.map((ab) => { const { nomesDaLargura: _, ...limpa } = ab as ComNomes; return limpa; });
+    // A CAMADA (Modelos de componentes, 09/12/2026): o que sai é a lista de camadas do símbolo — a tela pareia com o modelo.
+    const aberturas: AberturaLida[] = p.aberturas.map((ab) => {
+      const { nomesDaLargura, camadasDaJanela, ...limpa } = ab as ComNomes;
+      const camadas = [...new Set([...(nomesDaLargura ?? []).map((n) => n.camada), ...(camadasDaJanela ?? [])])];
+      return camadas.length > 0 ? { ...limpa, camadas } : limpa;
+    });
     p.aberturas.forEach((ab, i) => {
       const nomes = (ab as ComNomes).nomesDaLargura;
       const limpa = aberturas[i];
@@ -1313,6 +1318,8 @@ export function aberturasDoDxf(
       const nomesDeCorrer: { camada: string; bloco?: string }[] = [];
       // Os nomes dos traços de PORTA (de abrir ou de correr) do vão — de onde sai a largura escrita (04/12/2026).
       const nomesDaPorta: NomeDaPorta[] = [];
+      // As camadas dos traços de JANELA do vão — só para dizer de onde veio (não mexe na largura, que é a do vão).
+      const camadasDaJanela = new Set<string>();
       for (const s of tracos) {
         const la = local(s.a);
         const lb = local(s.b);
@@ -1345,6 +1352,7 @@ export function aberturasDoDxf(
         // um traço solto do bloco de uma janela vizinha fazia "janela" de 2,1 m onde é vão (J75, 02/12/2026).
         if (s.bloco && BLOCO_DE_JANELA.test(s.bloco) && tipo === 'janela' && asDuasNaFaixa && Math.abs(s.ux * v.ux + s.uy * v.uy) >= 0.99985) {
           janelaPeloNome.push([Math.max(0, Math.min(la.t, lb.t)), Math.min(v.larguraMm, Math.max(la.t, lb.t))]);
+          camadasDaJanela.add(s.camada);
         }
         if (nomeDeCorrer(s.camada) || (s.bloco && nomeDeCorrer(s.bloco))) correrEscrito = true;
         if (!asDuasNaFaixa) continue;
@@ -1355,8 +1363,10 @@ export function aberturasDoDxf(
           cobre[tipo].push([t0, t1]);
           if (tipo === 'correr') nomesDeCorrer.push({ camada: s.camada, ...(s.bloco ? { bloco: s.bloco } : {}) });
           if (tipo !== 'janela') nomesDaPorta.push({ camada: s.camada, ...(s.bloco ? { bloco: s.bloco } : {}) });
+          else camadasDaJanela.add(s.camada);
         }
       }
+      const janelaDoVao = (): AberturaLida => ({ ...janela(), ...(camadasDaJanela.size > 0 ? { camadasDaJanela: [...camadasDaJanela] } : {}) }) as ComNomes;
       const correr = (): AberturaLida => {
         resumo.correr++;
         return { kind: 'door', offsetMm: 0, widthMm: 0, heightMm: alturaPorta, sillMm: 0, correr: true, ...comModeloEscrito(nomesDeCorrer), nomesDaLargura: nomesDaPorta } as ComNomes & { correr: true };
@@ -1382,13 +1392,13 @@ export function aberturasDoDxf(
       if (nomes.has('porta') && !nomes.has('janela')) return porta();
       if (nomes.has('janela')) {
         resumo.janelas++;
-        return janela();
+        return janelaDoVao();
       }
       // 2. A camada (ou, sem papéis, a geometria): traços paralelos cobrindo o buraco.
       const cobreBem = (lista: [number, number][]) => lista.length >= 2 && cobertura(lista) >= 0.6 * v.larguraMm;
       if (cobreBem(cobre.janela)) {
         resumo.janelas++;
-        return janela();
+        return janelaDoVao();
       }
       if (cobreBem([...cobre.correr, ...cobre.porta])) return correr();
       // "Correr" escrito (na camada ou no bloco): uma linha só cobrindo o vão basta — a porta de correr ao

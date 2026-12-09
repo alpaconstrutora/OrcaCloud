@@ -244,7 +244,7 @@ export function quadroDeComponentes(
   // ─── GUARDA-CORPOS E CORRIMÃOS: tipo × material × altura × espessura × item ───
   for (const g of model.guardaCorpos ?? []) {
     const espessura = g.espessuraMm ?? ESPESSURA_NOMINAL_DO_GUARDA_CORPO_MM;
-    const chave = `guarda:${g.tipo}:${g.material}:${g.alturaMm}:${espessura}:${g.itemCode}:${g.descricao}`;
+    const chave = `guarda:${g.modelo ?? ''}:${g.tipo}:${g.material}:${g.alturaMm}:${espessura}:${g.itemCode}:${g.descricao}`;
     // O guarda-corpo corre SOBRE o contorno (conta como parede): onde está é o ambiente que ele fecha — o ponto
     // do meio cairia na linha entre dois ambientes e acharia qualquer um deles.
     const fechados = (espacosDoNivel.get(g.levelId) ?? []).filter((s) => guardaCorposNoContorno([g], s).length > 0);
@@ -253,8 +253,9 @@ export function quadroDeComponentes(
       () => ({
         chave,
         grupo: g.tipo === 'CORRIMAO' ? 'Corrimãos' : 'Guarda-corpos',
-        tipo: ROTULO_DO_MATERIAL_DE_GUARDA_CORPO[g.material],
-        modelo: juntar([g.itemCode, g.descricao]),
+        // Com modelo do cadastro (0.117.0) o Tipo é o nome dele, como a esquadria; o material vai para o Modelo.
+        tipo: g.modelo || ROTULO_DO_MATERIAL_DE_GUARDA_CORPO[g.material],
+        modelo: juntar([g.modelo ? ROTULO_DO_MATERIAL_DE_GUARDA_CORPO[g.material] : null, g.itemCode, g.descricao]),
         medidas: `h ${cm(g.alturaMm)} cm · esp. ${cm(espessura)} cm`,
       }),
       { id: g.id, levelId: g.levelId, ambientes: fechados.flatMap(nomesEm), soma: comprimentoDoGuardaCorpo(g) / 1000 },
@@ -299,10 +300,10 @@ export function quadroDeComponentes(
 
   // ─── VAGAS ───
   for (const v of model.vagas ?? []) {
-    const chave = `vaga:${v.tipo}:${v.larguraMm}:${v.comprimentoMm}`;
+    const chave = `vaga:${v.modelo ?? ''}:${v.tipo}:${v.larguraMm}:${v.comprimentoMm}`;
     somar(
       chave,
-      () => ({ chave, grupo: 'Vagas', tipo: ROTULO_DO_TIPO_DE_VAGA[v.tipo], modelo: '', medidas: `${cm(v.larguraMm)} × ${cm(v.comprimentoMm)} cm` }),
+      () => ({ chave, grupo: 'Vagas', tipo: v.modelo || ROTULO_DO_TIPO_DE_VAGA[v.tipo], modelo: v.modelo ? ROTULO_DO_TIPO_DE_VAGA[v.tipo] : '', medidas: `${cm(v.larguraMm)} × ${cm(v.comprimentoMm)} cm` }),
       { id: v.id, levelId: v.levelId, ambientes: nomesEm(ambienteEm(v.levelId, v.at)), soma: (v.larguraMm * v.comprimentoMm) / 1e6 },
       m2,
     );
@@ -311,10 +312,10 @@ export function quadroDeComponentes(
   // ─── MUROS E PORTÕES: o portão tem a altura do muro em que está ───
   for (const mu of model.muros ?? []) {
     const mureta = mu.tipo === 'MURETA_COM_GRADE' && mu.alturaDaMuretaMm ? `mureta ${cm(mu.alturaDaMuretaMm)} cm` : null;
-    const chave = `muro:${mu.tipo}:${mu.alturaMm}:${mu.espessuraMm}:${mu.alturaDaMuretaMm ?? ''}`;
+    const chave = `muro:${mu.modelo ?? ''}:${mu.tipo}:${mu.alturaMm}:${mu.espessuraMm}:${mu.alturaDaMuretaMm ?? ''}`;
     somar(
       chave,
-      () => ({ chave, grupo: 'Muros', tipo: ROTULO_DO_TIPO_DE_MURO[mu.tipo], modelo: '', medidas: juntar([`h ${cm(mu.alturaMm)} cm`, `esp. ${cm(mu.espessuraMm)} cm`, mureta]) }),
+      () => ({ chave, grupo: 'Muros', tipo: mu.modelo || ROTULO_DO_TIPO_DE_MURO[mu.tipo], modelo: mu.modelo ? ROTULO_DO_TIPO_DE_MURO[mu.tipo] : '', medidas: juntar([`h ${cm(mu.alturaMm)} cm`, `esp. ${cm(mu.espessuraMm)} cm`, mureta]) }),
       { id: mu.id, levelId: mu.levelId, ambientes: [], soma: comprimentoDoMuro(mu) / 1000 },
       metros,
     );

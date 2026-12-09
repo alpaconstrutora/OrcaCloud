@@ -19,7 +19,10 @@ import {
   assinaturaDoTipo,
   propriedadesDaEscada,
   propriedadesDaEstrutura,
+  propriedadesDaVaga,
   propriedadesDoComponente,
+  propriedadesDoGuardaCorpo,
+  propriedadesDoMuro,
   propriedadesDoTelhado,
   propriedadesDoTerminal,
   type FamiliaDeTipo,
@@ -84,6 +87,14 @@ export const SEMENTES_DE_TIPOS: readonly SementeDeTipo[] = [
   })),
   { nome: 'Telhado cerâmico 30 %', propriedades: { familia: 'TELHADO', inclinacaoPct: 30, baseMm: 2800, espessuraMm: 150 } },
   { nome: 'Telhado fibrocimento 10 %', propriedades: { familia: 'TELHADO', inclinacaoPct: 10, baseMm: 2800, espessuraMm: 100 } },
+  // MODELOS DE COMPONENTES (09/12/2026): guarda-corpo pela NBR 14718 (1,10 m), muro de divisa usual e as vagas do
+  // kernel (`DIMENSAO_DA_VAGA`). Quem tem outro padrão cria o seu na tela Modelos de componentes.
+  { nome: 'Guarda-corpo metálico 1,10 m', propriedades: { familia: 'GUARDA_CORPO', tipo: 'GUARDA_CORPO', material: 'METALICO', alturaMm: 1100, espessuraMm: 50, itemCode: '', descricao: '' } },
+  { nome: 'Guarda-corpo de vidro 1,10 m', propriedades: { familia: 'GUARDA_CORPO', tipo: 'GUARDA_CORPO', material: 'VIDRO', alturaMm: 1100, espessuraMm: 50, itemCode: '', descricao: '' } },
+  { nome: 'Muro de alvenaria 2,00 m · 15 cm', propriedades: { familia: 'MURO', tipo: 'ALVENARIA', alturaMm: 2000, espessuraMm: 150 } },
+  { nome: 'Vaga comum 2,50 × 5,00 m', propriedades: { familia: 'VAGA', tipo: 'COMUM', larguraMm: 2500, comprimentoMm: 5000 } },
+  { nome: 'Vaga PCD 3,70 × 5,00 m', propriedades: { familia: 'VAGA', tipo: 'PCD', larguraMm: 3700, comprimentoMm: 5000 } },
+  { nome: 'Vaga de moto 1,00 × 2,00 m', propriedades: { familia: 'VAGA', tipo: 'MOTO', larguraMm: 1000, comprimentoMm: 2000 } },
 ];
 
 const chaveDe = (familia: FamiliaDeTipo, nome: string) => `${familia}::${nome.trim().toLowerCase()}`;
@@ -110,6 +121,9 @@ export function usosPorAssinatura(model: BlueprintModel): Map<string, number> {
   for (const e of model.stairs ?? []) somar(propriedadesDaEscada(e));
   for (const a of model.roofs ?? []) somar(propriedadesDoTelhado(a));
   for (const c of model.componentes ?? []) somar(propriedadesDoComponente(c));
+  for (const g of model.guardaCorpos ?? []) somar(propriedadesDoGuardaCorpo(g));
+  for (const mu of model.muros ?? []) somar(propriedadesDoMuro(mu));
+  for (const v of model.vagas ?? []) somar(propriedadesDaVaga(v));
   return mapa;
 }
 

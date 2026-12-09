@@ -73,6 +73,7 @@ import {
   ESPESSURA_PADRAO_DO_MURO_MM,
   ALTURA_PADRAO_DA_MURETA_MM,
   MAX_ROTULO_DE_MURO,
+  MAX_NOME_DO_MODELO,
   type Muro,
   type PortaoDoMuro,
   type TipoDeMuro,
@@ -349,6 +350,8 @@ export type Command =
       esquadria?: Esquadria;
       /** ESQUADRIA CONFIGURÁVEL (0.98.0): folhas e bandeira. Omitido = o desenho de sempre. */
       configuracao?: ConfiguracaoDaEsquadria;
+      /** 0.117.0: o vidro já na criação (a esquadria do modelo entra inteira na importação). Omitido = não declarado. */
+      vidro?: VidroDaAbertura;
     }
   /**
    * Limite sem material. `kind` distingue o anel do LOTE de uma divisa solta —
@@ -498,8 +501,8 @@ export type Command =
    * de altura, 15 cm de espessura, mureta de 60 cm no misto, a base no piso do pavimento, sem portão. `cotasDaBaseMm`
    * dá a base por vértice (o terreno); `null` no Set volta a base ao piso.
    */
-  | { type: 'AddMuro'; levelId: ObjectId; pontos: Point[]; tipo?: TipoDeMuro; alturaMm?: number; espessuraMm?: number; alturaDaMuretaMm?: number; cotasDaBaseMm?: number[] | null; portoes?: PortaoDoMuro[]; rotulo?: string | null }
-  | { type: 'SetMuroProps'; muroId: ObjectId; pontos?: Point[]; tipo?: TipoDeMuro; alturaMm?: number; espessuraMm?: number; alturaDaMuretaMm?: number; cotasDaBaseMm?: number[] | null; portoes?: PortaoDoMuro[]; rotulo?: string | null }
+  | { type: 'AddMuro'; levelId: ObjectId; pontos: Point[]; tipo?: TipoDeMuro; alturaMm?: number; espessuraMm?: number; alturaDaMuretaMm?: number; cotasDaBaseMm?: number[] | null; portoes?: PortaoDoMuro[]; rotulo?: string | null; modelo?: string | null }
+  | { type: 'SetMuroProps'; muroId: ObjectId; pontos?: Point[]; tipo?: TipoDeMuro; alturaMm?: number; espessuraMm?: number; alturaDaMuretaMm?: number; cotasDaBaseMm?: number[] | null; portoes?: PortaoDoMuro[]; rotulo?: string | null; modelo?: string | null }
   | { type: 'DeleteMuro'; muroId: ObjectId }
   /**
    * EIXO da malha (E1.4). `nome` omitido = palpite pela direção: horizontal
@@ -631,9 +634,9 @@ export type Command =
    * VAGA DE GARAGEM (E2.5). Medidas omitidas = as do tipo (`DIMENSAO_DA_VAGA`).
    * `sugerida: true` vem do lançamento automático; mover confirma.
    */
-  | { type: 'AddVaga'; levelId: ObjectId; at: Point; tipo?: TipoDeVaga; larguraMm?: number; comprimentoMm?: number; rotacaoGraus?: number; numero?: string | null; sugerida?: boolean }
+  | { type: 'AddVaga'; levelId: ObjectId; at: Point; tipo?: TipoDeVaga; larguraMm?: number; comprimentoMm?: number; rotacaoGraus?: number; numero?: string | null; sugerida?: boolean; modelo?: string | null }
   /** Trocar o tipo sem medidas leva as medidas do tipo novo. */
-  | { type: 'SetVagaProps'; vagaId: ObjectId; tipo?: TipoDeVaga; larguraMm?: number; comprimentoMm?: number; rotacaoGraus?: number; numero?: string | null; sugerida?: boolean | null }
+  | { type: 'SetVagaProps'; vagaId: ObjectId; tipo?: TipoDeVaga; larguraMm?: number; comprimentoMm?: number; rotacaoGraus?: number; numero?: string | null; sugerida?: boolean | null; modelo?: string | null }
   | { type: 'MoveVaga'; vagaId: ObjectId; to: Point }
   | { type: 'DeleteVaga'; vagaId: ObjectId }
   /**
@@ -735,7 +738,7 @@ export type Command =
   | { type: 'AddVistaDependente'; levelId: ObjectId; nome: string; recorte: { minX: number; minY: number; maxX: number; maxY: number }; denominador?: number }
   | { type: 'SetVistaDependenteProps'; vistaId: ObjectId; nome?: string; recorte?: { minX: number; minY: number; maxX: number; maxY: number }; denominador?: number }
   | { type: 'DeleteVistaDependente'; vistaId: ObjectId }
-  | { type: 'AddGuardaCorpo'; levelId: ObjectId; tipo: TipoDeGuardaCorpo; pontos: Point[]; alturaMm?: number; material?: MaterialDeGuardaCorpo; itemCode?: string; descricao?: string; rotulo?: string | null; sugerido?: boolean; espessuraMm?: number }
+  | { type: 'AddGuardaCorpo'; levelId: ObjectId; tipo: TipoDeGuardaCorpo; pontos: Point[]; alturaMm?: number; material?: MaterialDeGuardaCorpo; itemCode?: string; descricao?: string; rotulo?: string | null; sugerido?: boolean; espessuraMm?: number; modelo?: string | null }
   /**
    * FASES DE REFORMA (E10.2): marca paredes, aberturas, estruturas e componentes
    * de uma vez. `null` ou `'NOVO'` apaga a chave (NOVO é o padrão e a ausência).
@@ -749,7 +752,7 @@ export type Command =
   | { type: 'DeleteEtapa'; etapaId: ObjectId }
   /** Campo omitido fica como está; `null` apaga. A demolição tem de vir depois do nascimento. */
   | { type: 'SetEtapaDasPecas'; ids: ObjectId[]; etapaId?: ObjectId | null; demolidaEmEtapaId?: ObjectId | null }
-  | { type: 'SetGuardaCorpoProps'; guardaCorpoId: ObjectId; tipo?: TipoDeGuardaCorpo; pontos?: Point[]; alturaMm?: number; material?: MaterialDeGuardaCorpo; itemCode?: string; descricao?: string; rotulo?: string | null; sugerido?: boolean | null; espessuraMm?: number | null }
+  | { type: 'SetGuardaCorpoProps'; guardaCorpoId: ObjectId; tipo?: TipoDeGuardaCorpo; pontos?: Point[]; alturaMm?: number; material?: MaterialDeGuardaCorpo; itemCode?: string; descricao?: string; rotulo?: string | null; sugerido?: boolean | null; espessuraMm?: number | null; modelo?: string | null }
   | { type: 'MoveGuardaCorpo'; guardaCorpoId: ObjectId; dx: number; dy: number }
   | { type: 'DeleteGuardaCorpo'; guardaCorpoId: ObjectId }
   /**
@@ -2406,6 +2409,7 @@ function aplicarSemHash(
         ...(command.cotasDaBaseMm ? { cotasDaBaseMm: command.cotasDaBaseMm.map((c, i) => assertIntegerMm(roundToMm(c), `cotasDaBaseMm[${i}]`)) } : {}),
         portoes: portoesDoComando(command.portoes ?? []),
         rotulo: command.rotulo?.trim().slice(0, MAX_ROTULO_DE_MURO) || null,
+        ...comModelo(command.modelo),
       };
       assertMuro(muro);
       next.muros = [...(next.muros ?? []), muro];
@@ -2429,6 +2433,7 @@ function aplicarSemHash(
       }
       if (command.portoes !== undefined) m.portoes = portoesDoComando(command.portoes);
       if (command.rotulo !== undefined) m.rotulo = command.rotulo?.trim().slice(0, MAX_ROTULO_DE_MURO) || null;
+      if (command.modelo !== undefined) trocarModelo(m, command.modelo);
       assertMuro(m);
       diff.updated.push(m.id);
       break;
@@ -2672,6 +2677,7 @@ function aplicarSemHash(
           tipo,
           numero: command.numero?.trim() || null,
           ...(command.sugerida ? { sugerida: true } : {}),
+          ...comModelo(command.modelo),
         },
       ];
       diff.created.push(id);
@@ -2693,6 +2699,7 @@ function aplicarSemHash(
         if (command.sugerida) v.sugerida = true;
         else delete v.sugerida;
       }
+      if (command.modelo !== undefined) trocarModelo(v, command.modelo);
       diff.updated.push(v.id);
       break;
     }
@@ -2883,6 +2890,7 @@ function aplicarSemHash(
           rotulo: command.rotulo?.trim().slice(0, MAX_ROTULO_DE_GUARDA_CORPO) || null,
           ...(command.sugerido ? { sugerido: true } : {}),
           ...(command.espessuraMm !== undefined ? { espessuraMm: espessuraDoGuardaCorpo(command.espessuraMm) } : {}),
+          ...comModelo(command.modelo),
         },
       ];
       diff.created.push(id);
@@ -2911,6 +2919,7 @@ function aplicarSemHash(
         if (command.espessuraMm === null) delete g.espessuraMm;
         else g.espessuraMm = espessuraDoGuardaCorpo(command.espessuraMm);
       }
+      if (command.modelo !== undefined) trocarModelo(g, command.modelo);
       diff.updated.push(g.id);
       break;
     }
@@ -6392,6 +6401,7 @@ function adicionarAbertura(next: BlueprintModel, diff: Diff, command: ComandoAdd
   if (command.kind === 'sliding' && command.embutida && command.configuracao) {
     throw new KernelError('BAD_CONFIGURACAO', 'Porta de correr embutida não tem folhas configuradas: escolha embutida ou as folhas');
   }
+  if (command.vidro && command.kind === 'passage') throw new KernelError('BAD_VIDRO', 'Vão livre não tem vidro');
   const id = nextId(next, 'opn');
   next.openings.push({
     id,
@@ -6410,6 +6420,7 @@ function adicionarAbertura(next: BlueprintModel, diff: Diff, command: ComandoAdd
     embutida: command.embutida ?? false,
     ...(command.esquadria ? { esquadria: { ...command.esquadria } } : {}),
     ...(command.configuracao ? { configuracao: normalizarConfiguracao(command.configuracao, command.kind, command.heightMm, id) } : {}),
+    ...(command.vidro ? { vidro: normalizarVidro(command.vidro, id) } : {}),
   });
   diff.created.push(id);
 }
@@ -6576,6 +6587,21 @@ function protecaoValida(p: ProtecaoDaEscada): ProtecaoDaEscada {
 }
 
 /** MURO (0.104.0): os portões do comando em mm inteiros e em ordem de posição (a ordem é do percurso, não do clique). */
+/** O nome do modelo como a peça guarda (0.117.0): aparado, cortado no limite; vazio/nulo = sem modelo. */
+function nomeDoModelo(v: string | null | undefined): string | undefined {
+  return v?.trim().slice(0, MAX_NOME_DO_MODELO).trim() || undefined;
+}
+/** Espalha `modelo` na peça nova só quando há um — sem modelo, o campo não existe (o hash de antes). */
+function comModelo(v: string | null | undefined): { modelo?: string } {
+  const nome = nomeDoModelo(v);
+  return nome ? { modelo: nome } : {};
+}
+function trocarModelo(peca: { modelo?: string }, v: string | null): void {
+  const nome = nomeDoModelo(v);
+  if (nome) peca.modelo = nome;
+  else delete peca.modelo;
+}
+
 function portoesDoComando(portoes: readonly PortaoDoMuro[]): PortaoDoMuro[] {
   return portoes
     .map((g, i) => ({ tipo: g.tipo, offsetMm: assertIntegerMm(roundToMm(g.offsetMm), `portoes[${i}].offsetMm`), larguraMm: assertIntegerMm(roundToMm(g.larguraMm), `portoes[${i}].larguraMm`) }))

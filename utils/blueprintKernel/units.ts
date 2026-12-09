@@ -830,7 +830,17 @@
  * igual; muda o DERIVADO só onde há esse encontro. Rascunho real: pontas soltas 15 → 8. Goldens e marcos passaram
  * com a string em 0.115.0.
  */
-export const KERNEL_VERSION = 'blueprint-kernel-ts-0.116.0';
+/**
+ * ─── 0.116.0 → 0.117.0 (09/12/2026) — MODELO NA PEÇA ─────────
+ *
+ * Pedido: "Criar Modelos de componentes … termos cadastrados os modelos de todos os componentes". Guarda-corpo, muro
+ * e vaga ganham `modelo?: string` — o NOME do modelo do cadastro (tela Modelos de componentes), copiado para a peça
+ * como `esquadria.nome`, para o Quantitativo mostrar o modelo. `Add…`/`Set…Props` aceitam `modelo` (null/'' limpa).
+ * Ausente = o campo não existe e o hash é o de antes. Goldens e marcos passaram com a string em 0.116.0.
+ * `AddOpening` aceita `vidro` (o mesmo de `SetOpeningVidro`): a importação DXF pareada com um modelo de esquadria
+ * cria a abertura com o vidro do modelo, num comando só.
+ */
+export const KERNEL_VERSION = 'blueprint-kernel-ts-0.117.0';
 
 /**
  * Tolerância de junção/snap em milímetros.

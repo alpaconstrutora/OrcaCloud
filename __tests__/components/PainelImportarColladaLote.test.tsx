@@ -40,6 +40,8 @@ describe('importar SketchUp · lote/terreno pelo grupo (09/12/2026)', () => {
     const { onImportar } = await abrir(xml, model, levelId);
     expect((screen.getByLabelText('Grupo Terreno') as HTMLSelectElement).value).toBe('TERRENO');
     expect(screen.getByText(/600,00 m²/)).toBeTruthy();
+    // ESQUADREJAR (09/12/2026): o Importar espera a escolha dos ângulos; aqui, como no arquivo.
+    fireEvent.click(screen.getByRole('radio', { name: 'Manter como no arquivo' }));
     fireEvent.click(screen.getByTestId('importar-collada'));
     const lote = onImportar.mock.calls[0][0] as Array<{ type: string; kind?: string; a?: { x: number; y: number }; b?: { x: number; y: number } }>;
     const terreno = lote.filter((c) => c.type === 'AddBoundary' && c.kind === 'TERRENO');

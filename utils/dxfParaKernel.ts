@@ -21,6 +21,7 @@ import {
 } from './blueprintVetor';
 import { emendarColineares, type AberturaLida } from './emendaDeParedes';
 import { encostarNasFaces } from './ifcEncostarParedes';
+import { esquadrejarParedes } from './blueprintEsquadrejar';
 import { DEFAULT_TOLERANCE_MM, type ModeloDeCorrer } from './blueprintKernel';
 import { camposDoModeloDeCorrer, ladoQueCabeDaFolha } from './blueprintFolhas';
 
@@ -1106,7 +1107,12 @@ export function aberturasDoDxf(
    * decide (`NOME_DE_JANELA`/`NOME_DE_PORTA`), como sempre foi. O nome do BLOCO vale nos dois casos.
    */
   papeis?: PapeisDeEsquadria,
-): { paredes: ParedeComAberturas[]; resumo: ResumoDeEsquadrias } {
+  /**
+   * ESQUADREJAR (09/12/2026): a pessoa escolheu, na tela de importação, pôr no esquadro as paredes até este ângulo
+   * (graus). Ausente = como no arquivo, o de sempre. Ver `esquadrejarParedes`.
+   */
+  opcoes?: { esquadrejarGraus?: number | null },
+): { paredes: ParedeComAberturas[]; resumo: ResumoDeEsquadrias; esquadro?: { esquadrejadas: number; foraDoLimite: number } } {
   const camadaDeJanela = papeis?.janela ? ((c: string) => papeis.janela!.includes(c)) : (c: string) => NOME_DE_JANELA.test(c);
   const camadaDePorta = papeis?.porta ? ((c: string) => papeis.porta!.includes(c)) : (c: string) => NOME_DE_PORTA.test(c);
   /**
@@ -1810,7 +1816,19 @@ export function aberturasDoDxf(
   // a parede da janela ainda está em dois pedaços (um de cada lado do vão) e não cobre a peça; agora cobre.
   // (Tirar os traços do bloco do pareamento não serve: na prefeitura o mesmo bloco desenha as faces
   // de verdade dos trechos ao lado da janela, e a parede sumia junto.)
-  const limpas = descartarFaixasColadas(emendadas.filter((p) => !tocos.has(p)));
+  const descartadas = descartarFaixasColadas(emendadas.filter((p) => !tocos.has(p)));
+  // ESQUADREJAR (09/12/2026) — aqui, e não antes: as aberturas já estão presas às paredes (o giro mantém o lugar
+  // delas ao longo do eixo) e os pedaços de cada lado do vão já foram emendados. Logo depois, o fechamento das
+  // junções religa o que o giro tiver afastado.
+  const esquadro = opcoes?.esquadrejarGraus ? esquadrejarParedes(descartadas, opcoes.esquadrejarGraus) : null;
+  const limpas = esquadro
+    ? esquadro.paredes.map((p, i) => {
+        const d = esquadro.deslocamentoDeA[i];
+        if (!d) return p;
+        const L = Math.round(Math.hypot(p.b.x - p.a.x, p.b.y - p.a.y));
+        return { ...p, aberturas: p.aberturas.map((ab) => ({ ...ab, offsetMm: Math.round(ab.offsetMm - d) })).filter((ab) => ab.offsetMm >= 0 && ab.offsetMm + ab.widthMm <= L) };
+      })
+    : descartadas;
   const nosCantos = vaosNoCanto(acabarJuncoes(limpas, resumo), alturaDaParedeMm, resumo, {
     tracos: tracos.flatMap((s) => {
       const esq = esquadriaDoTraco(s);
@@ -1841,7 +1859,7 @@ export function aberturasDoDxf(
   // tinha somado ("todas encostam" no tipo v3, com 19 soltas). Mesma regra da bolinha do editor: ponta que não
   // toca o eixo de outra parede.
   resumo.pontasSoltas = contarPontasSoltas(finais);
-  return { paredes: finais, resumo };
+  return esquadro ? { paredes: finais, resumo, esquadro: { esquadrejadas: esquadro.esquadrejadas, foraDoLimite: esquadro.foraDoLimite } } : { paredes: finais, resumo };
 }
 
 /** Pontas que não tocam (a `DEFAULT_TOLERANCE_MM`) o eixo de nenhuma outra parede — a bolinha âmbar do editor. */

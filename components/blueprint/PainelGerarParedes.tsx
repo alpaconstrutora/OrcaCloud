@@ -13,6 +13,7 @@ import {
 } from 'lucide-react';
 import {
   gerarParedes,
+  gerarParedesComEsquadro,
   gerarPortas,
   histogramaEspessura,
   mmPorPt,
@@ -28,6 +29,9 @@ import type { Underlay } from '../../utils/blueprintUnderlay';
 import type { Point } from '../../utils/blueprintKernel';
 import { contornoPeloClique } from '../../utils/blueprintLoteDeLinhas';
 import ContornosDoLoteImportado from './ContornosDoLoteImportado';
+import { usePreviaDasParedes, type ParedeProposta } from './usePreviaDasParedes';
+import PerguntaDoEsquadro, { grausDoEsquadro, MOTIVO_SEM_ESCOLHA_DO_ESQUADRO, type EscolhaDoEsquadro } from './PerguntaDoEsquadro';
+import { LIMITE_DO_ESQUADRO_GRAUS } from '../../utils/blueprintEsquadrejar';
 
 /** F15: o que a tela mostra do rastreio pela IA (a prévia em si é desenhada no canvas, tracejada). */
 export interface ResumoDoRastreio {
@@ -93,6 +97,7 @@ export default function PainelGerarParedes({
   onTracarTerreno,
   jaTemTerreno = false,
   onPreviaDoLote,
+  onPreviaDasParedes,
 }: {
   underlay: Underlay | null;
   temFundo: boolean;
@@ -178,6 +183,8 @@ export default function PainelGerarParedes({
   onTracarTerreno?: () => void;
   jaTemTerreno?: boolean;
   onPreviaDoLote?: (aneis: Point[][] | null) => void;
+  /** A PRÉVIA DA IMPORTAÇÃO (09/12/2026): as paredes que o Gerar traria (já em coordenada do modelo). */
+  onPreviaDasParedes?: (paredes: ParedeProposta[] | null) => void;
 }) {
   const inputRef = useRef<HTMLInputElement>(null);
   /** O LOTE PELO TRAÇO: os contornos clicados (na ordem do clique), o que não fecha, a escolha e o aviso. */
@@ -199,6 +206,10 @@ export default function PainelGerarParedes({
     guardado: boolean;
   } | null>(null);
   const [espessuraPt, setEspessuraPt] = useState<number | null>(null);
+  /** ESQUADREJAR (09/12/2026): a pessoa decide a cada prancha — nada vem marcado. */
+  const [escolhaDoEsquadro, setEscolhaDoEsquadro] = useState<EscolhaDoEsquadro>(null);
+  const [limiteDoEsquadro, setLimiteDoEsquadro] = useState(LIMITE_DO_ESQUADRO_GRAUS);
+  const grausDoEsquadroEscolhido = grausDoEsquadro(escolhaDoEsquadro, limiteDoEsquadro);
   const [buscandoGuardado, setBuscandoGuardado] = useState(false);
 
   // Procura o vetor guardado ao abrir o painel e a cada troca de prancha.
@@ -211,6 +222,7 @@ export default function PainelGerarParedes({
     let cancelado = false;
     setExtraido(null);
     setEspessuraPt(null);
+    setEscolhaDoEsquadro(null);
     setErro(null);
     setAneisDoLote([]);
     setAbertosDoLote([]);
@@ -287,7 +299,7 @@ export default function PainelGerarParedes({
    */
   const regiaoEfetiva = regiao ?? limitesDaVista;
 
-  const paredes = useMemo(() => {
+  const gerado = useMemo(() => {
     // SEM ESCALA NÃO SE GERA NADA — e isto é recusa, não aviso.
     //
     // Com `mmPorPixel = 1` (a sentinela de "não aferida"), o pareamento usa
@@ -295,13 +307,16 @@ export default function PainelGerarParedes({
     // Medido num caso real: 13 paredes de 2,5 m no total, com espessuras de
     // 5, 6, 8, 9, 10 e 11 cm espalhadas — resultado que PARECE plausível e não
     // é. Avisar não bastou; a tela avisava e gerava assim mesmo.
-    if (semAfericao) return [];
-    if (!extraido || !underlay || espessuraPt === null) return [];
+    if (semAfericao) return null;
+    if (!extraido || !underlay || espessuraPt === null) return null;
     const doGrupo = extraido.segmentos.filter(
       (s) => Math.abs(s.larguraPt - espessuraPt) < 0.01,
     );
-    return gerarParedes(doGrupo, underlay, extraido.paraPixel, regiaoEfetiva);
-  }, [semAfericao, extraido, underlay, espessuraPt, regiaoEfetiva]);
+    return gerarParedesComEsquadro(doGrupo, underlay, extraido.paraPixel, regiaoEfetiva, { esquadrejarGraus: grausDoEsquadroEscolhido });
+  }, [semAfericao, extraido, underlay, espessuraPt, regiaoEfetiva, grausDoEsquadroEscolhido]);
+  const paredes = useMemo(() => gerado?.paredes ?? [], [gerado]);
+  const faltaEscolherEsquadro = paredes.length > 0 && escolhaDoEsquadro === null;
+  usePreviaDasParedes(paredes, onPreviaDasParedes);
 
   /**
    * Quantos TOPOS de parede o corte de esbeltez removeu.
@@ -361,6 +376,7 @@ export default function PainelGerarParedes({
     setLendo(true);
     setErro(null);
     setEspessuraPt(null);
+    setEscolhaDoEsquadro(null);
     try {
       const r = await onExtrair(arquivo, pagina);
       setExtraido({
@@ -617,10 +633,21 @@ export default function PainelGerarParedes({
             </p>
           )}
 
+          {paredes.length > 0 && (
+            <PerguntaDoEsquadro
+              escolha={escolhaDoEsquadro}
+              onEscolha={setEscolhaDoEsquadro}
+              limiteGraus={limiteDoEsquadro}
+              onLimiteGraus={setLimiteDoEsquadro}
+              resultado={gerado?.esquadro ?? null}
+            />
+          )}
+
           <button
             type="button"
             onClick={() => onGerar(paredes)}
-            disabled={paredes.length === 0 || ocupado}
+            disabled={paredes.length === 0 || ocupado || faltaEscolherEsquadro}
+            title={faltaEscolherEsquadro ? MOTIVO_SEM_ESCOLHA_DO_ESQUADRO : paredes.length === 0 ? 'Nenhuma parede no traço escolhido' : ocupado ? 'Aguarde a planta de fundo terminar de carregar.' : undefined}
             className="mt-3 inline-flex w-full items-center justify-center gap-1.5 rounded-md bg-blue-600 px-3 py-2 text-xs font-semibold text-white hover:bg-blue-700 disabled:opacity-40"
           >
             <Wand2 className="h-3.5 w-3.5" />

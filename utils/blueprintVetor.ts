@@ -23,6 +23,7 @@
  */
 import { pixelParaModelo, type Underlay } from './blueprintUnderlay';
 import type { Point } from './blueprintKernel';
+import { esquadrejarParedes } from './blueprintEsquadrejar';
 
 /** Um traço do PDF, em pontos de papel. */
 export interface SegmentoVetor {
@@ -612,13 +613,31 @@ export function mitrarCantos(
  * vê: a região é o enquadramento da tela. Uma prancha tem ~23 desenhos, e gerar
  * de todos de uma vez devolveria um amontoado que ninguém consegue revisar.
  */
+type OpcoesDeGerarParedes = Partial<OpcoesPareamento> & {
+  esbeltezMinima?: number;
+  mitragemMm?: number;
+  /** ESQUADREJAR (09/12/2026): a pessoa escolheu pôr no esquadro as paredes até este ângulo (graus). */
+  esquadrejarGraus?: number | null;
+};
+
 export function gerarParedes(
   segmentos: SegmentoVetor[],
   underlay: Underlay,
   paraPixel: ParaPixel,
   limites?: { x0: number; y0: number; x1: number; y1: number } | null,
-  opcoes?: Partial<OpcoesPareamento> & { esbeltezMinima?: number; mitragemMm?: number },
+  opcoes?: OpcoesDeGerarParedes,
 ): ParedeGerada[] {
+  return gerarParedesComEsquadro(segmentos, underlay, paraPixel, limites, opcoes).paredes;
+}
+
+/** `gerarParedes`, mais o que o esquadro fez (null sem `esquadrejarGraus`) — o painel mostra a contagem. */
+export function gerarParedesComEsquadro(
+  segmentos: SegmentoVetor[],
+  underlay: Underlay,
+  paraPixel: ParaPixel,
+  limites?: { x0: number; y0: number; x1: number; y1: number } | null,
+  opcoes?: OpcoesDeGerarParedes,
+): { paredes: ParedeGerada[]; esquadro: { esquadrejadas: number; foraDoLimite: number } | null } {
   const esbeltezMinima = opcoes?.esbeltezMinima ?? ESBELTEZ_MINIMA;
   const mitragemMm = opcoes?.mitragemMm ?? MAX_MITRAGEM_MM;
   const escala = mmPorPt(underlay);
@@ -655,7 +674,14 @@ export function gerarParedes(
   // faz sentido encostar paredes que de fato vão existir. Esticar para um topo
   // que seria descartado logo em seguida deixaria a ponta apontando para o
   // vazio.
-  return mitragemMm > 0 ? mitrarCantos(saida, mitragemMm) : saida;
+  //
+  // O esquadro vem ANTES da mitragem: girada a parede, a mitragem estica as pontas até o cruzamento novo.
+  const esquadro = opcoes?.esquadrejarGraus ? esquadrejarParedes(saida, opcoes.esquadrejarGraus) : null;
+  const esquadradas = esquadro ? esquadro.paredes : saida;
+  return {
+    paredes: mitragemMm > 0 ? mitrarCantos(esquadradas, mitragemMm) : esquadradas,
+    esquadro: esquadro ? { esquadrejadas: esquadro.esquadrejadas, foraDoLimite: esquadro.foraDoLimite } : null,
+  };
 }
 
 // ─────────────────────────────────────────────────────────────────────────────

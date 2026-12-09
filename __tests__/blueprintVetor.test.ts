@@ -280,6 +280,32 @@ describe('gerarParedes', () => {
   });
 });
 
+describe('gerarParedes · esquadrejar (09/12/2026)', () => {
+  // Um L: a parede de baixo certa e a vertical 2° torta (80 pt de altura, a ponta de cima 2,79 pt para a direita).
+  const underlay: Underlay = { origemXMm: 0, origemYMm: 0, mmPorPixel: MM_POR_PT / (150 / 72), rotacaoMrad: 0 };
+  const t = Math.tan((2 * Math.PI) / 180) * 80;
+  const segmentos = [
+    seg(0, 400, 104.25, 400), seg(0, 404.25, 100, 404.25),
+    seg(100, 404.25, 100 + t, 484.25), seg(104.25, 400, 104.25 + t, 484.25),
+  ];
+  const fora = (p: { a: Point; b: Point }) => Math.min(Math.abs(p.b.x - p.a.x), Math.abs(p.b.y - p.a.y));
+
+  it('sem a opção, a vertical sai torta como no arquivo', () => {
+    const paredes = gerarParedes(segmentos, underlay, paraPixelSemRotacao(800));
+    expect(paredes).toHaveLength(2);
+    expect(Math.max(...paredes.map(fora))).toBeGreaterThan(50);
+  });
+
+  it('com esquadrejarGraus, as duas saem no esquadro e o canto continua fechado', () => {
+    const paredes = gerarParedes(segmentos, underlay, paraPixelSemRotacao(800), null, { esquadrejarGraus: 3 });
+    expect(paredes).toHaveLength(2);
+    for (const p of paredes) expect(fora(p)).toBeLessThanOrEqual(1);
+    const pontas = paredes.flatMap((p) => [p.a, p.b]);
+    const menor = Math.min(...[pontas[0], pontas[1]].flatMap((q) => [pontas[2], pontas[3]].map((r) => Math.hypot(q.x - r.x, q.y - r.y))));
+    expect(menor).toBeLessThanOrEqual(1);
+  });
+});
+
 describe('PÁGINA GIRADA — o defeito que chegou a produção', () => {
   /**
    * A prancha do usuário, medida em 22/08/2026:

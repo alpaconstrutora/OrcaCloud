@@ -38,6 +38,9 @@ import { comandoDoGuardaCorpoImportado } from '../../utils/blueprintGuardaCorpoN
 import { comandosDoLoteImportado, contornosDosSegmentos, NOME_DE_CAMADA_DE_LOTE, segmentoMaisPerto } from '../../utils/blueprintLoteDeLinhas';
 import { useConfirmOuNulo } from '../ui/confirm';
 import ContornosDoLoteImportado from './ContornosDoLoteImportado';
+import { usePreviaDasParedes, type ParedeProposta } from './usePreviaDasParedes';
+import PerguntaDoEsquadro, { grausDoEsquadro, MOTIVO_SEM_ESCOLHA_DO_ESQUADRO, type EscolhaDoEsquadro } from './PerguntaDoEsquadro';
+import { LIMITE_DO_ESQUADRO_GRAUS } from '../../utils/blueprintEsquadrejar';
 
 /**
  * Importar PAREDES de um DXF.
@@ -148,6 +151,8 @@ interface Props {
   onLimparRegiao?: () => void;
   /** LOTE (09/12/2026): os contornos da camada Lote/Terreno, em mm do modelo, para a prévia tracejada; null = nada. */
   onPreviaDoLote?: (aneis: Point[][] | null) => void;
+  /** A PRÉVIA DA IMPORTAÇÃO (09/12/2026): as paredes que o Importar traria, em coordenada do modelo. */
+  onPreviaDasParedes?: (paredes: ParedeProposta[] | null) => void;
   /**
    * A LINHA DO LOTE APONTADA NO DESENHO (09/12/2026): com o desenho guardado da prancha (que está no fundo, alinhado),
    * "Apontar a linha do lote" arma o clique no canvas; o ponto volta em `pontoClicado` (mm do modelo, `seq` novo a
@@ -235,7 +240,7 @@ function textoDaLarguraDivergente(lista: readonly { nome: string; declaradaMm: n
   return `${lista.length} ${lista.length === 1 ? 'porta' : 'portas'} com a largura do nome diferente do vão — ficou o vão: ${grupos.join('; ')}`;
 }
 
-export default function PainelImportarDxf({ model, levelIdAtivo, onImportar, onFundo, fundoAtivo = false, onDesenhoGuardado, onRegravarDesenho, regiao = null, regiaoArmada = false, onArmarRegiao, onLimparRegiao, onPreviaDoLote, onArmarClique, cliqueArmado = false, pontoClicado = null }: Props) {
+export default function PainelImportarDxf({ model, levelIdAtivo, onImportar, onFundo, fundoAtivo = false, onDesenhoGuardado, onRegravarDesenho, regiao = null, regiaoArmada = false, onArmarRegiao, onLimparRegiao, onPreviaDoLote, onPreviaDasParedes, onArmarClique, cliqueArmado = false, pontoClicado = null }: Props) {
   const [lendo, setLendo] = useState(false);
   const [erro, setErro] = useState<string | null>(null);
   const [preparado, setPreparado] = useState<Preparado | null>(null);
@@ -252,6 +257,9 @@ export default function PainelImportarDxf({ model, levelIdAtivo, onImportar, onF
   const [avisoDoClique, setAvisoDoClique] = useState<string | null>(null);
   const [modo, setModo] = useState<Modo>('FACES');
   const [espessuraMm, setEspessuraMm] = useState(150);
+  /** ESQUADREJAR (09/12/2026): a pessoa decide a cada importação — nada vem marcado. */
+  const [escolhaDoEsquadro, setEscolhaDoEsquadro] = useState<EscolhaDoEsquadro>(null);
+  const [limiteDoEsquadro, setLimiteDoEsquadro] = useState(LIMITE_DO_ESQUADRO_GRAUS);
   // ⚠️ ORIGEM é o padrão AQUI, e não ARQUIVO como no IFC. As coordenadas de um
   // DXF são onde o desenhista pôs o desenho na prancha, não um lugar do mundo:
   // medido no projeto real da empresa, o desenho está a 3.976.897 mm da origem
@@ -324,6 +332,7 @@ export default function PainelImportarDxf({ model, levelIdAtivo, onImportar, onF
       setMmPorUnidade(p.escalas[0]?.mmPorUnidade ?? 1000);
       setModo('FACES');
       setEspessurasFora(new Set());
+      setEscolhaDoEsquadro(null);
       setUsarOpura(true);
       setDaPrancha(null);
       setTerrenoEscolhido(0);
@@ -372,7 +381,7 @@ export default function PainelImportarDxf({ model, levelIdAtivo, onImportar, onF
   const esquadrias = opura
     ? { paredes: opura.paredes, resumo: opura.resumo }
     : preparado && !pelaOpura
-      ? aberturasDoDxf(filtradas, preparado, mmPorUnidade, camadas, nivel?.defaultHeightMm ?? 2800, hipoteses, { janela: camadasDoPapel('JANELA'), porta: camadasDoPapel('PORTA') })
+      ? aberturasDoDxf(filtradas, preparado, mmPorUnidade, camadas, nivel?.defaultHeightMm ?? 2800, hipoteses, { janela: camadasDoPapel('JANELA'), porta: camadasDoPapel('PORTA') }, { esquadrejarGraus: grausDoEsquadro(escolhaDoEsquadro, limiteDoEsquadro) })
       : { paredes: [], resumo: { portas: 0, janelas: 0, vaos: 0, arcosSemParede: 0, tocosDeBatente: 0, encostadas: 0, pontasSoltas: 0, cantosFechados: 0, arcosSemVao: 0, portasNoCanto: 0, janelasPeloSimbolo: 0, simbolosDeJanelaIgnorados: 0, correr: 0, vaosLargosDemais: 0, larguraDivergente: [] } };
   // REGIÃO (P2.38): gera só o que está dentro do retângulo marcado no desenho. O critério é o ponto
   // MÉDIO da parede: uma parede que atravessa a borda pertence a quem tem a maior parte dela.
@@ -383,6 +392,10 @@ export default function PainelImportarDxf({ model, levelIdAtivo, onImportar, onF
     return mx >= Math.min(regiao.x0, regiao.x1) && mx <= Math.max(regiao.x0, regiao.x1) && my >= Math.min(regiao.y0, regiao.y1) && my <= Math.max(regiao.y0, regiao.y1);
   };
   const paredes = esquadrias.paredes.filter(dentroDaRegiao);
+  // ESQUADREJAR (09/12/2026): perguntado só quando há parede reconhecida e fora do Padrão ÒPURA (eixos exatos).
+  const perguntarEsquadro = !pelaOpura && paredes.length > 0;
+  const faltaEscolherEsquadro = perguntarEsquadro && escolhaDoEsquadro === null;
+  const resultadoDoEsquadro = 'esquadro' in esquadrias ? (esquadrias.esquadro ?? null) : null;
   // GUARDA-CORPO E MURO (02/12/2026): pela linha da camada, no mesmo lote e com a mesma região.
   // As 3–4 linhas do MESMO guarda-corpo viram um só (05/12/2026: o tipo v3 dava 27 trechos para 12).
   const guardaCorpos = preparado && !pelaOpura ? juntarTrechosParalelos(trechosDasCamadas(preparado.segmentos, camadasDoPapel('GUARDA_CORPO'), mmPorUnidade, FAIXA_DO_GUARDA_CORPO), FAIXA_DO_GUARDA_CORPO.espessuraMaxMm).filter(dentroDaRegiao) : [];
@@ -429,6 +442,8 @@ export default function PainelImportarDxf({ model, levelIdAtivo, onImportar, onF
   // da origem do arquivo — "manter as coordenadas" é um clique que derrubava a tela.
   const aneisNoModelo = aneisDoLote.map((anel) => anel.map((p) => ({ x: Math.round(p.x + dx), y: Math.round(p.y + dy) })));
   const chaveDaPrevia = JSON.stringify(aneisNoModelo);
+  // As paredes no lugar exato em que o Importar as põe (o mesmo `+ dx/dy` do `AddWall`).
+  usePreviaDasParedes(paredes.map((p) => ({ a: { x: p.a.x + dx, y: p.a.y + dy }, b: { x: p.b.x + dx, y: p.b.y + dy }, espessuraMm: Math.max(1, p.espessuraMm) })), onPreviaDasParedes);
   // A PRÉVIA no desenho (tracejada, a mesma da subdivisão): pela chave, para o editor não redesenhar em laço.
   useEffect(() => {
     if (!onPreviaDoLote) return;
@@ -466,7 +481,7 @@ export default function PainelImportarDxf({ model, levelIdAtivo, onImportar, onF
   const planoDoFundo = preparado && opcoesDoFundo && onFundo && guardarFundo && !daPrancha ? planejarFundo(preparado, opcoesDoFundo) : null;
 
   async function importar() {
-    if (!levelIdAtivo || paredes.length + outrosElementos + doLoteQueEntra === 0 || !nivel || importando) return;
+    if (!levelIdAtivo || paredes.length + outrosElementos + doLoteQueEntra === 0 || !nivel || importando || faltaEscolherEsquadro) return;
     // LOTE: substituir o terreno do pavimento é perguntado ANTES de qualquer coisa entrar (guia §14, nunca o confirm nativo).
     if (terrenoValido !== null && jaTemTerreno && confirmar) {
       const ok = await confirmar({ title: 'Substituir o terreno atual?', message: 'O pavimento já tem terreno. O contorno importado toma o lugar dele (Ctrl+Z desfaz).', confirmLabel: 'Substituir', variant: 'warning' });
@@ -579,6 +594,7 @@ export default function PainelImportarDxf({ model, levelIdAtivo, onImportar, onF
       setModo(temGuardado.modo);
       setEspessuraMm(temGuardado.espessuraMm);
       setEspessurasFora(new Set());
+      setEscolhaDoEsquadro(null);
       setUsarOpura(true);
       setDaPrancha({ dx: temGuardado.dx, dy: temGuardado.dy });
       setTerrenoEscolhido(0);
@@ -1178,11 +1194,21 @@ export default function PainelImportarDxf({ model, levelIdAtivo, onImportar, onF
             </div>
           )}
 
+          {perguntarEsquadro && (
+            <PerguntaDoEsquadro
+              escolha={escolhaDoEsquadro}
+              onEscolha={setEscolhaDoEsquadro}
+              limiteGraus={limiteDoEsquadro}
+              onLimiteGraus={setLimiteDoEsquadro}
+              resultado={resultadoDoEsquadro}
+            />
+          )}
+
           <div className="mt-3 flex gap-1.5">
             <button
               type="button"
               onClick={() => void importar()}
-              disabled={paredes.length + outrosElementos + doLoteQueEntra === 0 || !levelIdAtivo || importando || (!daPrancha && ancoragem === 'ARQUIVO' && longe)}
+              disabled={paredes.length + outrosElementos + doLoteQueEntra === 0 || !levelIdAtivo || importando || (!daPrancha && ancoragem === 'ARQUIVO' && longe) || faltaEscolherEsquadro}
               title={
                 !levelIdAtivo
                   ? 'Escolha um pavimento antes de importar'
@@ -1192,7 +1218,9 @@ export default function PainelImportarDxf({ model, levelIdAtivo, onImportar, onF
                       : 'Nenhuma parede reconhecida nas camadas marcadas'
                     : !daPrancha && ancoragem === 'ARQUIVO' && longe
                       ? 'O desenho está longe demais da origem — escolha outra posição'
-                      : undefined
+                      : faltaEscolherEsquadro
+                        ? MOTIVO_SEM_ESCOLHA_DO_ESQUADRO
+                        : undefined
               }
               className="inline-flex h-8 flex-1 items-center justify-center gap-1.5 rounded-[6px] bg-blue-600 px-2.5 text-[13px] font-medium text-white transition-all hover:bg-blue-700 active:scale-95 disabled:opacity-40"
             >

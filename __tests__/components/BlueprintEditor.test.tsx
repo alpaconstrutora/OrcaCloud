@@ -8232,6 +8232,8 @@ describe('BlueprintEditor · importar do SketchUp (P2.26)', () => {
     expect(within(painel).getByTestId('pavimentos-collada')).toHaveTextContent(/base 0,00 m · 5 parede\(s\) · h 2,80 m/);
     const { saveDraft } = await import('../../services/blueprintService');
     vi.mocked(saveDraft).mockClear();
+    // ESQUADREJAR (09/12/2026): o Importar espera a escolha dos ângulos; aqui, como no arquivo.
+    await user.click(within(painel).getByRole('radio', { name: 'Manter como no arquivo' }));
     await user.click(within(painel).getByTestId('importar-collada'));
     await waitFor(() => expect(saveDraft).toHaveBeenCalled(), { timeout: 5000 });
     const salvo = (vi.mocked(saveDraft).mock.calls.at(-1) as unknown as [string, import('../../utils/blueprintKernel').BlueprintModel])[1];
@@ -8418,6 +8420,8 @@ describe('BlueprintEditor · pavimento criado na importação (P2.32)', () => {
     expect(within(pavs).getByRole('option', { name: /Criar «Pavimento \+2,80»/ })).toBeInTheDocument();
     const { saveDraft } = await import('../../services/blueprintService');
     vi.mocked(saveDraft).mockClear();
+    // ESQUADREJAR (09/12/2026): o Importar espera a escolha dos ângulos; aqui, como no arquivo.
+    await user.click(within(painel).getByRole('radio', { name: 'Manter como no arquivo' }));
     await user.click(within(painel).getByTestId('importar-collada'));
     await waitFor(() => expect(saveDraft).toHaveBeenCalled(), { timeout: 5000 });
     const salvo = (vi.mocked(saveDraft).mock.calls.at(-1) as unknown as [string, import('../../utils/blueprintKernel').BlueprintModel])[1];

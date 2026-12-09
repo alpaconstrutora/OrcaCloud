@@ -809,7 +809,18 @@
  * omitida no canônico quando ausente; desenho antigo só muda pela string. Goldens e marcos passaram com a string em
  * 0.113.0.
  */
-export const KERNEL_VERSION = 'blueprint-kernel-ts-0.114.0';
+/**
+ * ─── 0.114.0 → 0.115.0 (08/12/2026) — PAREDE EM LINHA ENCOSTADA ESTÁ UNIDA ─────────
+ *
+ * Print do Banheiro Un. 103 depois do #999: parede de 20 cm continuando uma de 15 cm, alinhadas pela face, encostadas
+ * ponta com ponta — eixos a 25 mm, o snap (5 mm) não unia. As pontas seguiam "soltas", o Juntar recusava e o ambiente
+ * vazava pela fresta. `pontesEmLinha` (arrangement): a ponta encostada (no eixo, até a tolerância) na ponta de uma
+ * paralela que segue para o outro lado, com a mais fina cabendo na largura da mais grossa, ganha ponte no arranjo e
+ * no grau dos vértices. Forma do payload igual; muda o DERIVADO (`spaces`) só onde havia esse encontro — no rascunho
+ * real, o Banheiro de 14,72 m² vira Banheiro 4,30 + Varanda 10,42 e nada mais muda. Goldens e marcos passaram com a
+ * string em 0.114.0.
+ */
+export const KERNEL_VERSION = 'blueprint-kernel-ts-0.115.0';
 
 /**
  * Tolerância de junção/snap em milímetros.

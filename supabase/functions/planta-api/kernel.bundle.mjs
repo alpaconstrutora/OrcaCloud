@@ -1,7 +1,7 @@
 // GERADO por scripts/build-planta-api-kernel.mjs — não editar. Reexporta o kernel da Planta Inteligente para a Edge Function planta-api.
 
 // utils/blueprintKernel/units.ts
-var KERNEL_VERSION = "blueprint-kernel-ts-0.114.0";
+var KERNEL_VERSION = "blueprint-kernel-ts-0.115.0";
 var DEFAULT_TOLERANCE_MM = 5;
 var MAX_COORD_MM = 1e6;
 var KernelError = class extends Error {
@@ -104,6 +104,7 @@ function intersectSegments(s2, t) {
     at: { x: roundToMm(s2.a.x + u * r1x), y: roundToMm(s2.a.y + u * r1y) }
   };
 }
+var SENO_MINIMO_CANTO = 0.17;
 function signedArea(ring) {
   if (ring.length < 3) return 0;
   let twice = 0;
@@ -1047,6 +1048,28 @@ function isFreeWallEnd(walls, p, exceptId) {
   return true;
 }
 var AVANCO_MAX = 4;
+function ateAPontaDaContinuacao(walls, wall, end) {
+  const p = wall[end];
+  const longe = end === "a" ? wall.b : wall.a;
+  const comp = Math.hypot(p.x - longe.x, p.y - longe.y);
+  if (comp === 0) return 0;
+  const fora = { x: (p.x - longe.x) / comp, y: (p.y - longe.y) / comp };
+  let maior = 0;
+  for (const o of walls) {
+    if (o.id === wall.id) continue;
+    const dx = o.b.x - o.a.x;
+    const dy = o.b.y - o.a.y;
+    const comp2 = dx * dx + dy * dy;
+    if (comp2 === 0) continue;
+    const t = ((p.x - o.a.x) * dx + (p.y - o.a.y) * dy) / comp2;
+    if (t > 0 && t < 1) continue;
+    const q = t <= 0 ? o.a : o.b;
+    if (Math.hypot(q.x - p.x, q.y - p.y) > o.thicknessMm / 2) continue;
+    const avanco = (q.x - p.x) * fora.x + (q.y - p.y) * fora.y;
+    if (avanco > maior) maior = avanco;
+  }
+  return Math.min(maior, wall.thicknessMm / 2);
+}
 function extensaoDeCanto(walls, wall, end) {
   const p = wall[end];
   if (isFreeWallEnd(walls, p, wall.id)) return 0;
@@ -1056,7 +1079,7 @@ function extensaoDeCanto(walls, wall, end) {
   );
   if (vizinhas.length === 0) {
     const ateAFace = recuoAteFace(walls, wall, end);
-    return ateAFace > 0 ? Math.min(meia, ateAFace) : meia;
+    return ateAFace > 0 ? Math.min(meia, ateAFace) : ateAPontaDaContinuacao(walls, wall, end);
   }
   if (vizinhas.length !== 1) return meia;
   const versor = (w) => {
@@ -1858,9 +1881,42 @@ function trechosDoGuardaCorpo(model, level) {
   }
   return saida;
 }
-function segmentosDoNivel(model, level) {
+function pontesEmLinha(paredes, tolerance) {
+  const pontes = [];
+  for (let i = 0; i < paredes.length; i++) {
+    const w = paredes[i];
+    for (const [p, longeW] of [[w.a, w.b], [w.b, w.a]]) {
+      const ux = p.x - longeW.x;
+      const uy = p.y - longeW.y;
+      const cw = Math.hypot(ux, uy);
+      if (cw === 0) continue;
+      for (let j = i + 1; j < paredes.length; j++) {
+        const o = paredes[j];
+        const folgaLateral = Math.abs(w.thicknessMm - o.thicknessMm) / 2 + tolerance;
+        for (const [q, longeO] of [[o.a, o.b], [o.b, o.a]]) {
+          const vx = longeO.x - q.x;
+          const vy = longeO.y - q.y;
+          const co = Math.hypot(vx, vy);
+          if (co === 0) continue;
+          if (Math.abs(ux * vy - uy * vx) / (cw * co) >= SENO_MINIMO_CANTO) continue;
+          if (ux * vx + uy * vy <= 0) continue;
+          const dx = q.x - p.x;
+          const dy = q.y - p.y;
+          if (Math.abs((dx * ux + dy * uy) / cw) > tolerance) continue;
+          const lateral = Math.abs((dx * uy - dy * ux) / cw);
+          if (lateral <= tolerance || lateral > folgaLateral) continue;
+          pontes.push({ a: { ...p }, b: { ...q } });
+        }
+      }
+    }
+  }
+  return pontes;
+}
+function segmentosDoNivel(model, level, tolerance = DEFAULT_TOLERANCE_MM) {
+  const paredes = model.walls.filter((w) => w.levelId === level.id);
   return [
-    ...model.walls.filter((w) => w.levelId === level.id).map((w) => ({ a: w.a, b: w.b })),
+    ...paredes.map((w) => ({ a: w.a, b: w.b })),
+    ...pontesEmLinha(paredes, tolerance),
     ...model.boundaries.filter((b) => b.levelId === level.id && b.kind !== "TERRENO" && b.kind !== "RESTRICAO").map((b) => ({ a: b.a, b: b.b })),
     ...pontesEstruturais(model, level),
     ...trechosDoGuardaCorpo(model, level)
@@ -1887,7 +1943,7 @@ function espacosDaMemoria(m, level) {
   };
 }
 function buildArrangement(model, level, tolerance = DEFAULT_TOLERANCE_MM) {
-  const rawSegments = segmentosDoNivel(model, level);
+  const rawSegments = segmentosDoNivel(model, level, tolerance);
   if (rawSegments.length === 0) return { spaces: [], danglingVertices: [] };
   const chave = assinaturaDosSegmentos(rawSegments, tolerance);
   const lembrado = MEMORIA_DO_ARRANJO.get(chave);
@@ -2013,7 +2069,7 @@ function arranjoDosSegmentos(rawSegments, level, tolerance) {
   return { spaces, danglingVertices };
 }
 function contornoExternoDoNivel(model, level, tolerance = DEFAULT_TOLERANCE_MM) {
-  const rawSegments = segmentosDoNivel(model, level);
+  const rawSegments = segmentosDoNivel(model, level, tolerance);
   if (rawSegments.length === 0) return [];
   const split = splitAtIntersections(rawSegments);
   const endpoints = split.flatMap((s2) => [s2.a, s2.b]);

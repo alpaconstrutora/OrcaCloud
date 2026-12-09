@@ -1636,6 +1636,11 @@ interface Props {
    * decisão e não um palpite.
    */
   lotesPropostos?: Point[][] | null;
+  /**
+   * A PRÉVIA DA IMPORTAÇÃO (09/12/2026): as paredes que o Importar vai trazer, tracejadas — é aqui que a pessoa
+   * compara "Manter como no arquivo" com "Esquadrejar" antes de importar.
+   */
+  paredesPropostas?: { a: Point; b: Point; espessuraMm: number }[] | null;
   onAddQuadra?: (pontos: Point[]) => void;
   onAddLote?: (pontos: Point[]) => void;
   onAddAreaPublica?: (pontos: Point[]) => void;
@@ -1857,6 +1862,7 @@ export default function BlueprintCanvas({
   onAddSubRegiao,
   larguraDaVia = 12000,
   lotesPropostos = null,
+  paredesPropostas = null,
   onAddQuadra,
   onAddLote,
   onAddAreaPublica,
@@ -5717,6 +5723,33 @@ export default function BlueprintCanvas({
             escreverRotulo(ctx, `${areaEmM2(anel).toFixed(2).replace('.', ',')} m²`, t.x, t.y, '#1d4ed8', Math.round(10 * fz));
           }
         }
+      }
+
+      // A PRÉVIA DA IMPORTAÇÃO (09/12/2026): a faixa da espessura, clara, e o eixo tracejado por cima.
+      if (paredesPropostas && paredesPropostas.length > 0) {
+        ctx.save();
+        for (const w of paredesPropostas) {
+          const pa = paraTela(w.a);
+          const pb = paraTela(w.b);
+          const Lmm = Math.hypot(w.b.x - w.a.x, w.b.y - w.a.y);
+          const Lpx = Math.hypot(pb.x - pa.x, pb.y - pa.y);
+          ctx.beginPath();
+          ctx.moveTo(pa.x, pa.y);
+          ctx.lineTo(pb.x, pb.y);
+          ctx.setLineDash([]);
+          ctx.strokeStyle = COR_PREVIA;
+          ctx.globalAlpha = 0.18;
+          ctx.lineWidth = Math.max(2, Lmm > 0 ? (w.espessuraMm * Lpx) / Lmm : 2);
+          ctx.stroke();
+          ctx.globalAlpha = 1;
+          ctx.beginPath();
+          ctx.moveTo(pa.x, pa.y);
+          ctx.lineTo(pb.x, pb.y);
+          ctx.setLineDash([6, 4]);
+          ctx.lineWidth = 1.25;
+          ctx.stroke();
+        }
+        ctx.restore();
       }
 
       // Previa do loteamento em curso: poligono para quadra/lote/area publica,

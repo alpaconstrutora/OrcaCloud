@@ -17,6 +17,9 @@ import { IGNORAR_NOS_PADRAO, OPCOES_PADRAO, prepararCollada, type ColladaPrepara
 import { comandosDoLoteImportado, contornoDosTriangulos, medidasDoAnel, NOME_DE_CAMADA_DE_LOTE } from '../../utils/blueprintLoteDeLinhas';
 import { useConfirmOuNulo } from '../ui/confirm';
 import ContornosDoLoteImportado from './ContornosDoLoteImportado';
+import { usePreviaDasParedes, type ParedeProposta } from './usePreviaDasParedes';
+import PerguntaDoEsquadro, { grausDoEsquadro, MOTIVO_SEM_ESCOLHA_DO_ESQUADRO, type EscolhaDoEsquadro } from './PerguntaDoEsquadro';
+import { esquadrejarParedes, LIMITE_DO_ESQUADRO_GRAUS } from '../../utils/blueprintEsquadrejar';
 
 interface Props {
   model: BlueprintModel;
@@ -24,6 +27,8 @@ interface Props {
   onImportar: (comandos: Command[]) => void;
   /** LOTE (09/12/2026): os contornos do grupo Lote/Terreno, em mm do modelo, para a prévia tracejada; null = nada. */
   onPreviaDoLote?: (aneis: Point[][] | null) => void;
+  /** A PRÉVIA DA IMPORTAÇÃO (09/12/2026): as paredes que o Importar traria, em coordenada do modelo. */
+  onPreviaDasParedes?: (paredes: ParedeProposta[] | null) => void;
 }
 
 /**
@@ -52,7 +57,7 @@ const NOVO_PAVIMENTO = 'NOVO';
 /** Nome do pavimento criado na importação: "Pavimento +2,80". */
 const nomeDoNovoPavimento = (elevacaoMm: number) => `Pavimento ${elevacaoMm < 0 ? '−' : '+'}${m2(Math.abs(elevacaoMm))}`;
 
-export default function PainelImportarCollada({ model, levelIdAtivo, onImportar, onPreviaDoLote }: Props) {
+export default function PainelImportarCollada({ model, levelIdAtivo, onImportar, onPreviaDoLote, onPreviaDasParedes }: Props) {
   const [lendo, setLendo] = useState(false);
   const [erro, setErro] = useState<string | null>(null);
   const [texto, setTexto] = useState<{ nome: string; xml: string } | null>(null);
@@ -66,6 +71,10 @@ export default function PainelImportarCollada({ model, levelIdAtivo, onImportar,
   const [papelDoGrupo, setPapelDoGrupo] = useState<Record<string, 'TERRENO' | ''>>({});
   const [terrenoEscolhido, setTerrenoEscolhido] = useState<number | null>(0);
   const [criarLotes, setCriarLotes] = useState(false);
+  /** ESQUADREJAR (09/12/2026): a pessoa decide a cada arquivo — nada vem marcado. */
+  const [escolhaDoEsquadro, setEscolhaDoEsquadro] = useState<EscolhaDoEsquadro>(null);
+  const [limiteDoEsquadro, setLimiteDoEsquadro] = useState(LIMITE_DO_ESQUADRO_GRAUS);
+  const graus = grausDoEsquadro(escolhaDoEsquadro, limiteDoEsquadro);
   const confirmar = useConfirmOuNulo();
 
   const preparar = useCallback(async (arquivo: File) => {
@@ -76,6 +85,7 @@ export default function PainelImportarCollada({ model, levelIdAtivo, onImportar,
     setPapelDoGrupo({});
     setTerrenoEscolhido(0);
     setCriarLotes(false);
+    setEscolhaDoEsquadro(null);
     try {
       if (/\.skp$/i.test(arquivo.name)) throw new Error('O .skp é o formato binário fechado do SketchUp e não pode ser lido aqui. No SketchUp: Arquivo › Exportar › Modelo 3D › COLLADA (.dae), e importe o .dae.');
       setTexto({ nome: arquivo.name, xml: await arquivo.text() });
@@ -96,8 +106,11 @@ export default function PainelImportarCollada({ model, levelIdAtivo, onImportar,
   }, [texto, opcoes]);
   const r = preparado.r;
 
-  const encostado = useMemo(() => (r ? encostarNasFaces(r.paredes.map((p) => ({ ...p }))) : null), [r]);
+  // ESQUADREJAR antes do encosto (mesma ordem de `r.paredes`): o encosto religa as pontas que o giro afastou.
+  const esquadro = useMemo(() => (r && graus ? esquadrejarParedes(r.paredes, graus) : null), [r, graus]);
+  const encostado = useMemo(() => (r ? encostarNasFaces((esquadro?.paredes ?? r.paredes).map((p) => ({ ...p }))) : null), [r, esquadro]);
   const paredes = encostado?.paredes ?? [];
+  const faltaEscolherEsquadro = paredes.length > 0 && escolhaDoEsquadro === null;
   // LOTE PELO GRUPO (09/12/2026): o nome do grupo faz o papel do nome da camada no DXF.
   const grupos = useMemo(() => (r ? gruposComSuperficie(r.triangulos) : []), [r]);
   const papelDe = (nome: string): 'TERRENO' | '' => papelDoGrupo[nome] ?? (NOME_DE_CAMADA_DE_LOTE.test(nome) ? 'TERRENO' : '');
@@ -115,6 +128,8 @@ export default function PainelImportarCollada({ model, levelIdAtivo, onImportar,
   const { dx, dy } = deslocamentoDaImportacao(ancoragem, pegada, caixaDoDesenho(model));
   const aneisNoModelo = aneisDoLote.map((anel) => anel.map((p) => ({ x: Math.round(p.x + dx), y: Math.round(p.y + dy) })));
   const chaveDaPrevia = JSON.stringify(aneisNoModelo);
+  // As paredes no lugar exato em que o Importar as põe (o mesmo arredondamento do `AddWall`).
+  usePreviaDasParedes(paredes.map((q) => ({ a: { x: Math.round(q.a.x + dx), y: Math.round(q.a.y + dy) }, b: { x: Math.round(q.b.x + dx), y: Math.round(q.b.y + dy) }, espessuraMm: Math.max(1, Math.round(q.espessuraMm)) })), onPreviaDasParedes);
   useEffect(() => {
     if (!onPreviaDoLote) return;
     const aneis = JSON.parse(chaveDaPrevia) as Point[][];
@@ -132,7 +147,7 @@ export default function PainelImportarCollada({ model, levelIdAtivo, onImportar,
   const pavimentoDe = (i: number, elevationMm: number) => parPavimento[i] ?? sugestaoDePavimento(elevationMm);
 
   async function importar() {
-    if (!r || paredes.length + doLoteQueEntra === 0) return;
+    if (!r || paredes.length + doLoteQueEntra === 0 || faltaEscolherEsquadro) return;
     // LOTE: substituir o terreno do pavimento é perguntado antes de qualquer coisa entrar (guia §14).
     if (terrenoValido !== null && jaTemTerreno && confirmar) {
       const ok = await confirmar({ title: 'Substituir o terreno atual?', message: 'O pavimento já tem terreno. O contorno importado toma o lugar dele (Ctrl+Z desfaz).', confirmLabel: 'Substituir', variant: 'warning' });
@@ -363,8 +378,23 @@ export default function PainelImportarCollada({ model, levelIdAtivo, onImportar,
             </div>
           )}
 
+          {paredes.length > 0 && (
+            <PerguntaDoEsquadro
+              escolha={escolhaDoEsquadro}
+              onEscolha={setEscolhaDoEsquadro}
+              limiteGraus={limiteDoEsquadro}
+              onLimiteGraus={setLimiteDoEsquadro}
+              resultado={esquadro ? { esquadrejadas: esquadro.esquadrejadas, foraDoLimite: esquadro.foraDoLimite } : null}
+            />
+          )}
+
           <div className="mt-3 flex gap-1.5">
-            <button type="button" onClick={() => void importar()} disabled={paredes.length + doLoteQueEntra === 0 || (ancoragem === 'ARQUIVO' && longe)} className="inline-flex h-8 flex-1 items-center justify-center gap-1.5 rounded-[6px] bg-blue-600 px-2.5 text-[13px] font-medium text-white transition-all hover:bg-blue-700 active:scale-95 disabled:opacity-40" data-testid="importar-collada">
+            <button
+              type="button"
+              onClick={() => void importar()}
+              disabled={paredes.length + doLoteQueEntra === 0 || (ancoragem === 'ARQUIVO' && longe) || faltaEscolherEsquadro}
+              title={faltaEscolherEsquadro ? MOTIVO_SEM_ESCOLHA_DO_ESQUADRO : ancoragem === 'ARQUIVO' && longe ? 'O desenho está longe demais da origem — escolha outra posição' : paredes.length + doLoteQueEntra === 0 ? 'Nenhuma parede nem lote reconhecido no arquivo' : undefined}
+              className="inline-flex h-8 flex-1 items-center justify-center gap-1.5 rounded-[6px] bg-blue-600 px-2.5 text-[13px] font-medium text-white transition-all hover:bg-blue-700 active:scale-95 disabled:opacity-40" data-testid="importar-collada">
               <Check className="h-3.5 w-3.5" />
               Importar {paredes.length}{doLoteQueEntra > 0 ? ` + ${doLoteQueEntra}` : ''}
             </button>

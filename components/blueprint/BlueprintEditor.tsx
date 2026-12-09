@@ -783,6 +783,7 @@ import PainelDepartamentos from './PainelDepartamentos';
 import PainelEtapas from './PainelEtapas';
 import { etapasOrdenadas, pecasNaLinhaDoTempo, pecasSemEtapa, quadroDeEtapas, vistaDaEtapa } from '../../utils/blueprintEtapas';
 import PainelImportarCollada from './PainelImportarCollada';
+import type { ParedeProposta } from './usePreviaDasParedes';
 import PainelLod from './PainelLod';
 import { ALVO_DE_LOD_PADRAO, lodDosElementos, pendenciasDeLod, quadroDeLod, type AlvoDeLod } from '../../utils/blueprintLod';
 import { quadroDeDepartamentos, sugestoesDeDepartamento } from '../../utils/blueprintDepartamentos';
@@ -2862,6 +2863,8 @@ export default function BlueprintEditor({ study, branchId, onBack, onTrocarRamo,
   const [regiaoArmada, setRegiaoArmada] = useState(false);
   /** LOTE IMPORTADO (09/12/2026): os contornos que os importadores vão lançar como terreno/lote — prévia tracejada. */
   const [contornosDoLoteImportado, setContornosDoLoteImportado] = useState<Point[][] | null>(null);
+  /** A PRÉVIA DA IMPORTAÇÃO (09/12/2026): as paredes que o painel de importação traria, tracejadas no desenho. */
+  const [paredesDaImportacao, setParedesDaImportacao] = useState<ParedeProposta[] | null>(null);
   /**
    * CLIQUE ARMADO (09/12/2026): qual painel pediu "clique no desenho" e o último ponto devolvido a ele. De um tiro
    * só (como a região): o clique desarma e reabre a gaveta; `seq` novo a cada clique para o painel não repetir.
@@ -18572,6 +18575,7 @@ export default function BlueprintEditor({ study, branchId, onBack, onTrocarRamo,
                   onAddSubRegiao={adicionarSubRegiao}
                   larguraDaVia={larguraDaVia}
                   lotesPropostos={tarefaAberta === 'lotear' ? (propostaDeSubdivisao?.lotes.map((l) => l.pontos) ?? null) : contornosDoLoteImportado}
+                  paredesPropostas={paredesDaImportacao}
                   onAddQuadra={adicionarQuadra}
                   onAddLote={adicionarLote}
                   onAddVia={adicionarVia}
@@ -22386,6 +22390,7 @@ export default function BlueprintEditor({ study, branchId, onBack, onTrocarRamo,
               }}
               jaTemTerreno={!!levelId && editor.model.boundaries.some((b) => b.levelId === levelId && b.kind === 'TERRENO')}
               onPreviaDoLote={setContornosDoLoteImportado}
+              onPreviaDasParedes={setParedesDaImportacao}
             />
           )}
 
@@ -22424,13 +22429,14 @@ export default function BlueprintEditor({ study, branchId, onBack, onTrocarRamo,
               }}
               onLimparRegiao={() => setRegiao(null)}
               onPreviaDoLote={setContornosDoLoteImportado}
+              onPreviaDasParedes={setParedesDaImportacao}
               onArmarClique={() => armarClique('dxf-lote')}
               cliqueArmado={cliqueArmadoPor === 'dxf-lote'}
               pontoClicado={pontoClicado?.alvo === 'dxf-lote' ? pontoClicado : null}
             />
           )}
           {tarefaAberta === 'importar-collada' && (
-            <PainelImportarCollada model={editor.model} levelIdAtivo={levelId} onImportar={importarDoIfc} onPreviaDoLote={setContornosDoLoteImportado} />
+            <PainelImportarCollada model={editor.model} levelIdAtivo={levelId} onImportar={importarDoIfc} onPreviaDoLote={setContornosDoLoteImportado} onPreviaDasParedes={setParedesDaImportacao} />
           )}
 
           {tarefaAberta === 'importar-bcf' && (

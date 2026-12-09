@@ -74,6 +74,16 @@ function comNivel() {
   return { model: r.model, levelId: r.model.levels[0].id };
 }
 
+/**
+ * ESQUADREJAR (09/12/2026): o Importar espera a escolha dos ângulos. Estes testes importam como no arquivo, o de
+ * sempre; a pergunta em si é testada em PainelImportarDxfEsquadro.test.tsx.
+ */
+function importarComoNoArquivo(nome: RegExp = /Importar/) {
+  const manter = screen.queryByRole('radio', { name: 'Manter como no arquivo' });
+  if (manter && manter.getAttribute('aria-checked') !== 'true') fireEvent.click(manter);
+  fireEvent.click(screen.getByRole('button', { name: nome }));
+}
+
 async function abrirComArquivo(texto: string) {
   const onImportar = vi.fn();
   const { model, levelId } = comNivel();
@@ -125,7 +135,7 @@ describe('importar DXF · as escolhas', () => {
 describe('importar DXF · o que entra', () => {
   it('a parede entra com a espessura DERIVADA das faces', async () => {
     const { onImportar } = await abrirComArquivo(dxfDeUmaParede());
-    fireEvent.click(screen.getByRole('button', { name: /Importar/ }));
+    importarComoNoArquivo(/Importar/);
     const comandos = onImportar.mock.calls[0][0];
     expect(comandos).toHaveLength(1);
     expect(comandos[0].type).toBe('AddWall');
@@ -142,7 +152,7 @@ describe('importar DXF · o que entra', () => {
     fireEvent.change(screen.getByLabelText('Espessura das paredes da camada de eixo'), {
       target: { value: '200' },
     });
-    fireEvent.click(screen.getByRole('button', { name: /Importar/ }));
+    importarComoNoArquivo(/Importar/);
     const comandos = onImportar.mock.calls[0][0];
     expect(comandos).toHaveLength(2);
     expect(comandos.every((c: { thicknessMm: number }) => c.thicknessMm === 200)).toBe(true);
@@ -188,7 +198,7 @@ describe('importar DXF · esquadrias (P2.33)', () => {
     const { onImportar } = await abrirComArquivo(dxfComEsquadrias());
     expect(screen.getByTestId('resumo-esquadrias').textContent).toBe('1 porta(s) · 1 janela(s) · 0 vão(s) livre(s)');
     expect(screen.getByRole('button', { name: /Importar/ }).textContent).toMatch(/Importar 1 \+ 2/);
-    fireEvent.click(screen.getByRole('button', { name: /Importar/ }));
+    importarComoNoArquivo(/Importar/);
     const comandos = onImportar.mock.calls[0][0] as Array<Record<string, unknown>>;
     expect(comandos.map((c) => c.type)).toEqual(['AddWall', 'AddOpening', 'AddOpening']);
     const parede = comandos[0];
@@ -219,7 +229,7 @@ describe('importar DXF · esquadrias (P2.33)', () => {
     // e 90 cm de peitoril viram 2400 mm e 900 mm no comando e no que fica salvo.
     fireEvent.change(screen.getByLabelText('Altura da porta'), { target: { value: '240' } });
     fireEvent.change(screen.getByLabelText('Peitoril da janela'), { target: { value: '90' } });
-    fireEvent.click(screen.getByRole('button', { name: /Importar/ }));
+    importarComoNoArquivo(/Importar/);
     const comandos = onImportar.mock.calls[0][0] as Array<Record<string, unknown>>;
     expect(comandos.find((c) => c.kind === 'door')).toMatchObject({ heightMm: 2400 });
     expect(comandos.find((c) => c.kind === 'window')).toMatchObject({ sillMm: 900 });
@@ -230,7 +240,7 @@ describe('importar DXF · esquadrias (P2.33)', () => {
     const { onImportar } = await abrirComArquivo(dxfComEsquadrias());
     fireEvent.click(screen.getByLabelText('Reconhecer portas e janelas pelos símbolos'));
     expect(screen.getByTestId('resumo-esquadrias').textContent).toBe('0 porta(s) · 0 janela(s) · 2 vão(s) livre(s)');
-    fireEvent.click(screen.getByRole('button', { name: /Importar/ }));
+    importarComoNoArquivo(/Importar/);
     const comandos = onImportar.mock.calls[0][0] as Array<Record<string, unknown>>;
     expect(comandos.filter((c) => c.type === 'AddOpening').map((c) => c.kind)).toEqual(['passage', 'passage']);
   });
@@ -265,7 +275,7 @@ describe('importar DXF · filtro de espessuras e relatório (P2.34)', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Só as principais' }));
     expect(screen.getByTestId('resumo-dxf').textContent).toMatch(/2 paredes/);
     fireEvent.click(chip60);
-    fireEvent.click(screen.getByRole('button', { name: /Importar/ }));
+    importarComoNoArquivo(/Importar/);
     const comandos = onImportar.mock.calls[0][0] as Array<Record<string, unknown>>;
     expect(comandos).toHaveLength(1);
     expect(comandos[0]).toMatchObject({ type: 'AddWall', thicknessMm: 150 });
@@ -289,7 +299,7 @@ describe('importar DXF · Padrão ÒPURA (P2.35)', () => {
     expect(screen.queryByLabelText('Unidade em que o arquivo foi desenhado')).toBeNull();
     expect(screen.getByTestId('resumo-juncoes').textContent).toBe('Todas as pontas de parede encostam em outra.');
     expect(screen.getByRole('button', { name: /Importar/ }).textContent).toMatch(/Importar 4 \+ 3/);
-    fireEvent.click(screen.getByRole('button', { name: /Importar/ }));
+    importarComoNoArquivo(/Importar/);
     const comandos = onImportar.mock.calls[0][0] as Array<Record<string, unknown>>;
     expect(comandos.filter((c) => c.type === 'AddWall')).toHaveLength(4);
     expect(comandos.find((c) => c.kind === 'door')).toMatchObject({ widthMm: 800, heightMm: 2100, esquadria: { nome: 'P1' } });
@@ -329,6 +339,7 @@ describe('importar DXF · coordenadas do arquivo longe da origem (P2.37)', () =>
     // O mesmo desenho, deslocado 4 km em x: é o caso do projeto real da empresa (3.976.897 mm).
     const longe = dxfDeUmaParede().replace(/\n(10|11)\n(-?[\d.]+)\n/g, (m, c, v) => `\n${c}\n${Number(v) + 4_000_000}\n`);
     await abrirComArquivo(longe);
+    fireEvent.click(screen.getByRole('radio', { name: 'Manter como no arquivo' }));
     const botao = screen.getByRole('button', { name: /Importar/ });
     expect(botao).toHaveProperty('disabled', false);
     fireEvent.change(screen.getByLabelText('Onde ancorar o desenho importado'), { target: { value: 'ARQUIVO' } });
@@ -356,7 +367,7 @@ describe('importar DXF · o desenho original como planta de fundo (P2.36)', () =
       expect(screen.getByTestId('plano-do-fundo').textContent).toMatch(/Todas as camadas, já aferido: \d+ × \d+ px · [\d,.]+ mm\/px · camada PAREDE em destaque/);
       // Ancoragem "manter as coordenadas do arquivo": dx = dy = 0, então o canto do desenho é (0, 150) com a margem de 8 px.
       fireEvent.change(screen.getByLabelText('Onde ancorar o desenho importado'), { target: { value: 'ARQUIVO' } });
-      fireEvent.click(screen.getByRole('button', { name: /Importar/ }));
+      importarComoNoArquivo(/Importar/);
       await waitFor(() => expect(onImportar).toHaveBeenCalledTimes(1));
       expect(onFundo).toHaveBeenCalledTimes(1);
       const [blob, nome, underlay, larguraPx, desenho] = onFundo.mock.calls[0] as unknown as [Blob, string, { origemXMm: number; origemYMm: number; mmPorPixel: number; rotacaoMrad: number }, number, { v: number; camada: string; mmPorUnidade: number; texto: string; dx: number; dy: number }];
@@ -393,7 +404,7 @@ describe('importar DXF · o desenho original como planta de fundo (P2.36)', () =
       expect(screen.getByTestId('plano-do-fundo').textContent).toMatch(/entra como mais uma prancha de fundo/);
       fireEvent.click(screen.getByLabelText('Guardar o desenho original como planta de fundo'));
       expect(screen.getByTestId('plano-do-fundo').textContent).toMatch(/Só as paredes entram/);
-      fireEvent.click(screen.getByRole('button', { name: /Importar/ }));
+      importarComoNoArquivo(/Importar/);
       await waitFor(() => expect(onImportar).toHaveBeenCalledTimes(1));
       expect(onFundo).not.toHaveBeenCalled();
       expect(JSON.parse(localStorage.getItem('blueprint:dxf-fundo')!)).toBe(false);
@@ -416,7 +427,7 @@ describe('importar DXF · o desenho original como planta de fundo (P2.36)', () =
       Object.defineProperty(arquivo, 'text', { value: async () => texto });
       fireEvent.change(container.querySelector('#importar-dxf-arquivo') as HTMLInputElement, { target: { files: [arquivo] } });
       await waitFor(() => expect(screen.getByText('outra.dxf')).toBeTruthy());
-      fireEvent.click(screen.getByRole('button', { name: /Importar/ }));
+      importarComoNoArquivo(/Importar/);
       await waitFor(() => expect(onImportar).toHaveBeenCalledTimes(1));
       expect(onFundo).toHaveBeenCalledTimes(1);
       expect(screen.getByText(/As paredes entraram, mas a planta de fundo não foi guardada/)).toBeTruthy();
@@ -449,7 +460,7 @@ describe('importar DXF · várias camadas numa importação só', () => {
     expect((screen.getByLabelText('Camada Parede 20cm') as HTMLSelectElement).value).toBe('PAREDE');
     expect((screen.getByLabelText('Camada Parede 15cm') as HTMLSelectElement).value).toBe('PAREDE');
     expect((screen.getByLabelText('Camada COTAS') as HTMLSelectElement).value).not.toBe('PAREDE');
-    fireEvent.click(screen.getByRole('button', { name: /Importar/ }));
+    importarComoNoArquivo(/Importar/);
     const paredes = (onImportar.mock.calls[0][0] as Array<{ type: string; thicknessMm: number }>).filter((c) => c.type === 'AddWall');
     expect(paredes.map((p) => p.thicknessMm).sort()).toEqual([150, 200]);
   });
@@ -468,7 +479,7 @@ describe('importar DXF · várias camadas numa importação só', () => {
       await waitFor(() => expect(screen.getByText('planta.dxf')).toBeTruthy());
       expect((screen.getByLabelText('Camada Parede 15cm') as HTMLSelectElement).value).toBe('PAREDE');
       expect((screen.getByLabelText('Camada Parede 20cm') as HTMLSelectElement).value).not.toBe('PAREDE');
-      fireEvent.click(screen.getByRole('button', { name: /Importar/ }));
+      importarComoNoArquivo(/Importar/);
       await waitFor(() => expect(onImportar).toHaveBeenCalledTimes(1));
       const paredes = (onImportar.mock.calls[0][0] as Array<{ type: string; thicknessMm: number }>).filter((c) => c.type === 'AddWall');
       expect(paredes.map((p) => p.thicknessMm)).toEqual([150]);
@@ -519,7 +530,7 @@ describe('importar DXF · gerar de novo com o desenho guardado (P2.38)', () => {
       expect(screen.getByTestId('alinhado-ao-fundo').textContent).toMatch(/alinhada à planta de fundo/);
       expect(screen.queryByLabelText('Onde ancorar o desenho importado')).toBeNull();
       expect(screen.queryByTestId('fundo-dxf')).toBeNull();
-      fireEvent.click(screen.getByRole('button', { name: /Importar/ }));
+      importarComoNoArquivo(/Importar/);
       await waitFor(() => expect(onImportar).toHaveBeenCalledTimes(1));
       expect(onFundo).not.toHaveBeenCalled();
       // O deslocamento guardado (1000, 2000) é o que posiciona as paredes.
@@ -560,7 +571,7 @@ describe('importar DXF · gerar de novo com o desenho guardado (P2.38)', () => {
       // Os contadores são do que VAI ENTRAR: a parede que ficou leva a porta e as janelas dela.
       expect(screen.getByTestId('resumo-esquadrias').textContent).toBe('1 porta(s) · 1 janela(s) · 0 vão(s) livre(s)');
       expect(screen.getByRole('button', { name: /Importar/ }).textContent).toMatch(/Importar 1 \+ 2/);
-      fireEvent.click(screen.getByRole('button', { name: /Importar/ }));
+      importarComoNoArquivo(/Importar/);
       await waitFor(() => expect(onImportar).toHaveBeenCalledTimes(1));
       const comandos = onImportar.mock.calls[0][0] as Array<{ type: string; a?: { y: number } }>;
       expect(comandos.filter((c) => c.type === 'AddWall')).toHaveLength(1);
@@ -646,7 +657,7 @@ describe('importar DWG (E9.1) · pela Edge Function, no pipeline do DXF', () => 
     const versao = screen.getByTestId('versao-do-dwg');
     expect(versao.textContent).toMatch(/DWG AC1032 · AutoCAD 2018\+ · 25 KB/);
     expect(versao.textContent).toMatch(/libredwg avisou: código 4/);
-    fireEvent.click(screen.getByRole('button', { name: /Importar/ }));
+    importarComoNoArquivo(/Importar/);
     const comandos = onImportar.mock.calls[0][0];
     expect(comandos).toHaveLength(1);
     expect(comandos[0]).toMatchObject({ type: 'AddWall', thicknessMm: 150, heightMm: 2800 });
@@ -681,7 +692,7 @@ describe('importar DXF · o papel de cada camada (02/12/2026)', () => {
     expect((screen.getByLabelText('Camada GUARDA CORPO') as HTMLSelectElement).value).toBe('GUARDA_CORPO');
     expect((screen.getByLabelText('Camada TOP - MURO') as HTMLSelectElement).value).toBe('MURO');
     expect(screen.getByTestId('resumo-outros-elementos').textContent).toBe('1 guarda-corpo(s) · 1 trecho(s) de muro');
-    fireEvent.click(screen.getByRole('button', { name: /Importar 1 \+ 2/ }));
+    importarComoNoArquivo(/Importar 1 \+ 2/);
     const lote = onImportar.mock.calls[0][0] as Array<{ type: string }>;
     expect(lote.map((c) => c.type).sort()).toEqual(['AddGuardaCorpo', 'AddMuro', 'AddWall']);
     const gc = lote.find((c) => c.type === 'AddGuardaCorpo') as unknown as { tipo: string; pontos: { x: number; y: number }[] };
@@ -694,7 +705,7 @@ describe('importar DXF · o papel de cada camada (02/12/2026)', () => {
     fireEvent.change(screen.getByLabelText('Camada GUARDA CORPO'), { target: { value: '' } });
     fireEvent.change(screen.getByLabelText('Camada TOP - MURO'), { target: { value: '' } });
     expect(screen.queryByTestId('resumo-outros-elementos')).toBeNull();
-    fireEvent.click(screen.getByRole('button', { name: /Importar/ }));
+    importarComoNoArquivo(/Importar/);
     expect((onImportar.mock.calls[0][0] as Array<{ type: string }>).map((c) => c.type)).toEqual(['AddWall']);
   });
 
@@ -727,7 +738,7 @@ describe('importar DXF · lote/terreno pela camada (09/12/2026)', () => {
     expect(screen.getByText(/600,00 m²/)).toBeTruthy();
     expect((screen.getByLabelText(/Contorno 1 como terreno/) as HTMLInputElement).checked).toBe(true);
     fireEvent.click(screen.getByLabelText(/Criar os demais como lotes do loteamento \(1\)/));
-    fireEvent.click(screen.getByRole('button', { name: /^Importar/ }));
+    importarComoNoArquivo(/^Importar/);
     await waitFor(() => expect(onImportar).toHaveBeenCalled());
     const lote = onImportar.mock.calls[0][0] as Array<{ type: string; kind?: string; a?: { x: number; y: number }; b?: { x: number; y: number }; numero?: string; pontos?: unknown[] }>;
     const terreno = lote.filter((c) => c.type === 'AddBoundary' && c.kind === 'TERRENO');
@@ -742,7 +753,7 @@ describe('importar DXF · lote/terreno pela camada (09/12/2026)', () => {
   it('só a camada de lote, sem parede: o Importar liga e entra só o terreno', async () => {
     const { onImportar } = await abrirComArquivo(dxfComLote());
     fireEvent.change(screen.getByLabelText('Camada PAREDE'), { target: { value: '' } });
-    fireEvent.click(screen.getByRole('button', { name: /^Importar/ }));
+    importarComoNoArquivo(/^Importar/);
     await waitFor(() => expect(onImportar).toHaveBeenCalled());
     expect([...new Set((onImportar.mock.calls[0][0] as Array<{ type: string }>).map((c) => c.type))]).toEqual(['AddBoundary']);
   });

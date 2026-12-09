@@ -1,3 +1,4 @@
+import { useApagarAviso } from '../hooks/useApagarAviso';
 import React, { useState, useMemo, useEffect } from 'react';
 import {
     BookOpen,
@@ -188,9 +189,10 @@ const ProjectDiaryManager: React.FC<ProjectDiaryManagerProps> = ({ settings, pro
 
     // Notification system
     const [notification, setNotification] = useState<string | null>(null);
+    const apagarAvisoEm = useApagarAviso(setNotification);
     const notify = (msg: string) => {
         setNotification(msg);
-        setTimeout(() => setNotification(null), 4000);
+        apagarAvisoEm(4000);
     };
     const [confirmDeleteId, setConfirmDeleteId] = useState<string | null>(null);
 

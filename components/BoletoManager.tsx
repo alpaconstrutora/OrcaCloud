@@ -1,3 +1,4 @@
+import { useApagarAviso } from '../hooks/useApagarAviso';
 import MoneyCentsInput from './ui/MoneyCentsInput';
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
@@ -439,9 +440,10 @@ const BoletoManager: React.FC<BoletoManagerProps> = ({
 
     // Toast de Notificação — Seção 13 do guia
     const [notification, setNotification] = useState<{ message: string; type: 'success' | 'error' } | null>(null);
+    const apagarAvisoEm = useApagarAviso(setNotification);
     const notify = (message: string, type: 'success' | 'error' = 'success') => {
         setNotification({ message, type });
-        setTimeout(() => setNotification(null), 4500);
+        apagarAvisoEm(4500);
     };
 
     // Raw arrays kept alongside maps for the bulk-edit modal dropdowns

@@ -1,3 +1,4 @@
+import { useApagarAviso } from '../hooks/useApagarAviso';
 import React from 'react';
 import { moverEntreAbas } from './ui/abasPeloTeclado';
 import { Package, Truck, Printer, ArrowLeft, Building2, HandCoins, Search, ChevronRight, FileText, Download, CheckCircle2, X, ExternalLink, Gavel, Clock, Plus, Loader2, MessageCircle, Zap, AlertCircle, AlertTriangle, RefreshCw, MoveHorizontal, ClipboardCheck, Scale, Paperclip } from 'lucide-react';
@@ -418,6 +419,7 @@ const SupplyChainOrderDetails: React.FC<SupplyChainOrderDetailsProps> = ({ order
         fornecedorTemTelefone: normalizarTelefoneWhatsapp(supplierPhone) !== '',
     });
     const [notification, setNotification] = React.useState<{ message: string; type: 'success' | 'error' | 'info' } | null>(null);
+    const apagarAvisoEm = useApagarAviso(setNotification);
     // "Regerar número" — Configurações do Sistema › Nomenclatura aplicada a um
     // pedido já existente. Trava: qualquer status ≠ 'Rascunho'.
     const [numberLockReason, setNumberLockReason] = React.useState<string | null>(null);
@@ -425,7 +427,7 @@ const SupplyChainOrderDetails: React.FC<SupplyChainOrderDetailsProps> = ({ order
 
     const notify = (message: string, type: 'success' | 'error' | 'info' = 'success') => {
         setNotification({ message, type });
-        setTimeout(() => setNotification(null), 4500);
+        apagarAvisoEm(4500);
     };
 
     // §14 — a confirmação destrutiva sai de `useConfirm()`, não de um modal

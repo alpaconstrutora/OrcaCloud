@@ -1,3 +1,4 @@
+import { useApagarAviso } from '../hooks/useApagarAviso';
 import MoneyCentsInput from './ui/MoneyCentsInput';
 import React, { useState, useEffect, useCallback } from 'react';
 import {
@@ -251,9 +252,10 @@ const CompaniesModule: React.FC<CompaniesModuleProps> = ({ orgId, embedded = fal
     // perto do campo (setError), mas sucesso/erro de salvar vira toast, igual
     // ao resto do módulo Organização.
     const [notification, setNotification] = useState<{ message: string; type: 'success' | 'error' } | null>(null);
+    const apagarAvisoEm = useApagarAviso(setNotification);
     const notify = (message: string, type: 'success' | 'error' = 'success') => {
         setNotification({ message, type });
-        setTimeout(() => setNotification(null), 4500);
+        apagarAvisoEm(4500);
     };
 
     const [selectedCompany, setSelectedCompany] = useState<Company | null>(null);

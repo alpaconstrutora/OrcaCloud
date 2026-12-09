@@ -1,3 +1,4 @@
+import { useApagarAviso } from '../hooks/useApagarAviso';
 import React, { useState, useEffect, useMemo, useCallback, useRef } from 'react';
 import {
     Users, Plus, Save, Loader2, AlertCircle, CheckCircle2, ChevronRight,
@@ -256,10 +257,11 @@ const LaborAllocations: React.FC<LaborAllocationsProps> = ({ orgId, employees, o
     // ── Painel lateral ────────────────────────────────────────────────────────
     const [sheetEmployee, setSheetEmployee] = useState<Employee | null>(null);
     const [notification, setNotification] = useState<{ message: string; type: 'success' | 'error' } | null>(null);
+    const apagarAvisoEm = useApagarAviso(setNotification);
 
     const notify = (message: string, type: 'success' | 'error' = 'success') => {
         setNotification({ message, type });
-        setTimeout(() => setNotification(null), 4500);
+        apagarAvisoEm(4500);
     };
 
     // Sufixo `.v2` porque a coluna Cargo entrou depois: a preferência antiga

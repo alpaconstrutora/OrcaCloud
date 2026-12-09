@@ -1,3 +1,4 @@
+import { useApagarAviso } from '../hooks/useApagarAviso';
 import React from 'react';
 import { Plus, FileText, Calendar, Clock, Search, RefreshCw, LayoutDashboard, Table2, ArrowRight, AlertCircle, MoveHorizontal } from 'lucide-react';
 import { QuotationRequest } from '../types';
@@ -169,10 +170,11 @@ const SupplyChainQuotationList: React.FC<SupplyChainQuotationListProps> = ({ onC
         .reduce((sum, c) => sum + (tableColumns.visibleColumns.includes(c.key) ? cols.getWidth(c.key) : 0), 0)
         + cols.getWidth('actions');
     const [notification, setNotification] = React.useState<{ message: string; type: 'success' | 'error' } | null>(null);
+    const apagarAvisoEm = useApagarAviso(setNotification);
 
     const notify = (message: string, type: 'success' | 'error' = 'success') => {
         setNotification({ message, type });
-        setTimeout(() => setNotification(null), 4500);
+        apagarAvisoEm(4500);
     };
 
     React.useEffect(() => {

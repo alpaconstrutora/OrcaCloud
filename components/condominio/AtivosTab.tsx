@@ -7,6 +7,7 @@
 // equipamento, corre da instalação e é contra quem vendeu a bomba. Confundi-las
 // faz o condomínio cobrar da parte errada e descobrir tarde que o prazo da
 // certa já venceu — por isso a coluna de garantia mostra os dias, não só a data.
+import { useApagarAviso } from '../../hooks/useApagarAviso';
 import React from 'react';
 import { Package, ShieldCheck, ShieldAlert, Search, RefreshCw, Plus, AlertCircle, MoveHorizontal, Pencil, X } from 'lucide-react';
 import {
@@ -137,9 +138,10 @@ const AtivosTab: React.FC<Props> = ({ empreendimento }) => {
     const [ancora, setAncora] = React.useState<number | null>(null);
     const [loteAberto, setLoteAberto] = React.useState(false);
     const [notification, setNotification] = React.useState<{ message: string; type: 'success' | 'error' } | null>(null);
+    const apagarAvisoEm = useApagarAviso(setNotification);
     const notify = (message: string, type: 'success' | 'error' = 'success') => {
         setNotification({ message, type });
-        setTimeout(() => setNotification(null), 4500);
+        apagarAvisoEm(4500);
     };
 
     // O mesmo drawer cria e edita. `editando` nulo = cadastro novo.

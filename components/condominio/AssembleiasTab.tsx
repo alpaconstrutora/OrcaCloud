@@ -17,6 +17,7 @@
 // secundária na régua da tabela, perto de "Nova assembleia". Abre a TELA do modelo
 // (ModeloDoEditalTela — o mesmo editor dos ofícios); o pai faz o early return.
 
+import { useApagarAviso } from '../../hooks/useApagarAviso';
 import React from 'react';
 import { Vote, FilePen, CheckCircle2, AlertCircle, Plus, LayoutTemplate } from 'lucide-react';
 import StandardTable, { type StandardTableColumn } from '../ui/StandardTable';
@@ -85,9 +86,10 @@ const AssembleiasTab: React.FC<Props> = ({ empreendimento, ops, registrarAcaoDoT
     const [erro, setErro] = React.useState<string | null>(null);
     const [sheet, setSheet] = React.useState<{ open: boolean; id: string | null }>({ open: false, id: null });
     const [notification, setNotification] = React.useState<{ message: string; type: 'success' | 'error' } | null>(null);
+    const apagarAvisoEm = useApagarAviso(setNotification);
     const notify = (message: string, type: 'success' | 'error' = 'success') => {
         setNotification({ message, type });
-        setTimeout(() => setNotification(null), 4500);
+        apagarAvisoEm(4500);
     };
 
     const carregar = React.useCallback(async () => {

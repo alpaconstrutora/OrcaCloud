@@ -1,3 +1,4 @@
+import { useApagarAviso } from '../hooks/useApagarAviso';
 import MoneyCentsInput from './ui/MoneyCentsInput';
 import React from 'react';
 import { useStore } from '../store/useStore';
@@ -175,9 +176,10 @@ const DatabaseExplorer: React.FC<DatabaseExplorerProps> = ({ budget, favorites, 
 
     // Notificações inline (substitui alert() nativo)
     const [notification, setNotification] = React.useState<{ message: string; type: 'success' | 'error' | 'info' } | null>(null);
+    const apagarAvisoEm = useApagarAviso(setNotification);
     const notify = React.useCallback((message: string, type: 'success' | 'error' | 'info' = 'info') => {
         setNotification({ message, type });
-        setTimeout(() => setNotification(null), 4000);
+        apagarAvisoEm(4000);
     }, []);
 
     // Estado para visualização da CPU (detalhes do item)

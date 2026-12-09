@@ -1,3 +1,4 @@
+import { useApagarAviso } from '../hooks/useApagarAviso';
 import React, { useState, useMemo, useEffect, useRef } from 'react';
 import SupplierSelect from './SupplierSelect';
 import { Tabs, TabsList, TabsTrigger, TabsContent } from '@/components/ui/tabs';
@@ -136,9 +137,10 @@ const ProjectFinancialManager: React.FC<ProjectFinancialManagerProps> = ({ setti
     const confirm = useConfirm();
     // Toast de Notificação — Seção 13 do guia
     const [notification, setNotification] = useState<{ message: string; type: 'success' | 'error' } | null>(null);
+    const apagarAvisoEm = useApagarAviso(setNotification);
     const notify = (message: string, type: 'success' | 'error' = 'success') => {
         setNotification({ message, type });
-        setTimeout(() => setNotification(null), 4500);
+        apagarAvisoEm(4500);
     };
     const [activeTab, setActiveTab] = useState<TabKey>(() => {
         const saved = localStorage.getItem('financial_active_tab');

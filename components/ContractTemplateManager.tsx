@@ -1,3 +1,4 @@
+import { useApagarAviso } from '../hooks/useApagarAviso';
 import React, { useEffect, useState, useCallback } from 'react';
 import {
     FileText, Plus, Eye, EyeOff,
@@ -108,6 +109,7 @@ const ContractTemplateManager: React.FC<Props> = ({ organizationId, open, onClos
     const [busy, setBusy] = useState(false);
     const [previewMode, setPreviewMode] = useState(false);
     const [notification, setNotification] = useState<string | null>(null);
+    const apagarAvisoEm = useApagarAviso(setNotification);
     const tableColumns = useTableColumns(CONTRACT_TEMPLATE_COLUMNS, 'contractTemplateColumns');
 
     const sortedTemplates = React.useMemo(() => {
@@ -128,7 +130,7 @@ const ContractTemplateManager: React.FC<Props> = ({ organizationId, open, onClos
     const [contractType, setContractType] = useState('');
     const [bodyHtml, setBodyHtml] = useState(EMPTY_BODY);
 
-    const notify = (msg: string) => { setNotification(msg); setTimeout(() => setNotification(null), 3500); };
+    const notify = (msg: string) => { setNotification(msg); apagarAvisoEm(3500); };
 
     const load = useCallback(async () => {
         setLoading(true);

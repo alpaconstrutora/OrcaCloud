@@ -1,4 +1,5 @@
 // components/empreendimento/EmpreendimentoDetail.tsx
+import { useApagarAviso } from '../../hooks/useApagarAviso';
 import { moverEntreAbas } from '../ui/abasPeloTeclado';
 import React from 'react';
 import { ArrowLeft, FileText, Layers, BarChart3, ShoppingBag, KeyRound, Map, ArrowLeftRight, ScrollText, Inbox, AlertCircle, Link2, History, ListChecks, Scale, FolderOpen } from 'lucide-react';
@@ -93,9 +94,10 @@ export const EmpreendimentoDetail: React.FC<Props> = ({ empreendimento: e, organ
   const [totalCuradoria, setTotalCuradoria] = React.useState(0);
   const [tipoNameMap, setTipoNameMap] = React.useState<Record<string, string>>({});
   const [notification, setNotification] = React.useState<{ message: string; type: 'success' | 'error' } | null>(null);
+  const apagarAvisoEm = useApagarAviso(setNotification);
   const notify = (message: string, type: 'success' | 'error' = 'success') => {
     setNotification({ message, type });
-    setTimeout(() => setNotification(null), 4500);
+    apagarAvisoEm(4500);
   };
 
   const loadPendingCuradoria = React.useCallback(async () => {

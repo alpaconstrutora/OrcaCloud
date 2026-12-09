@@ -1,3 +1,4 @@
+import { useApagarAviso } from '../hooks/useApagarAviso';
 import React from 'react';
 import { Package, Plus, Search, Filter, LayoutDashboard, Table2, ArrowRight, Clock, Truck, DollarSign, Calendar, Copy, Trash2, AlertCircle, AlertTriangle, FileCheck, X, RefreshCw, MoveHorizontal, SlidersHorizontal, Zap } from 'lucide-react';
 import ActionIconButton from './ui/ActionIconButton';
@@ -257,6 +258,7 @@ const SupplyChainOrderList: React.FC<SupplyChainOrderListProps> = ({ onCreateNew
     const advancedFields = React.useMemo(() => buildAdvancedFilterFields(orders, empreendimentoByProject), [orders, empreendimentoByProject]);
     const advancedFilters = useAdvancedFilters(advancedFields, 'supplyChainOrderFilters:advanced');
     const [notification, setNotification] = React.useState<{ message: string; type: 'success' | 'error' } | null>(null);
+    const apagarAvisoEm = useApagarAviso(setNotification);
     // Preferências: padrões do pedido NOVO (empresa + pessoal). Plano 2026-11-09-pedido-compra-preferencias.
     const [preferenciasAbertas, setPreferenciasAbertas] = React.useState(false);
     // Pedido Fast: Sheet no desktop; no celular (< 768 px, lido uma vez, como
@@ -280,7 +282,7 @@ const SupplyChainOrderList: React.FC<SupplyChainOrderListProps> = ({ onCreateNew
 
     const notify = (message: string, type: 'success' | 'error' = 'success') => {
         setNotification({ message, type });
-        setTimeout(() => setNotification(null), 4500);
+        apagarAvisoEm(4500);
     };
 
     React.useEffect(() => {

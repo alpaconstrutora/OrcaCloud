@@ -4,6 +4,7 @@
 //
 // Um condomínio é o `Empreendimento` no estado EM_OPERACAO — não há entidade
 // nem árvore nova. As torres e unidades são as mesmas que foram vendidas.
+import { useApagarAviso } from '../../hooks/useApagarAviso';
 import { moverEntreAbas } from '../ui/abasPeloTeclado';
 import React from 'react';
 import { FileText, Users, Wrench, Save, Scale, Package, Megaphone, Wallet, AlertCircle, FolderOpen, Plus, Link2, Unlink, Vote } from 'lucide-react';
@@ -97,9 +98,10 @@ const CondominioDetail: React.FC<Props> = ({ empreendimento, abaInicial, onBack,
     const [salvando, setSalvando] = React.useState(false);
     const [clientes, setClientes] = React.useState<ClientOption[]>([]);
     const [notification, setNotification] = React.useState<{ message: string; type: 'success' | 'error' } | null>(null);
+    const apagarAvisoEm = useApagarAviso(setNotification);
     const notify = (message: string, type: 'success' | 'error' = 'success', ms = 4500) => {
         setNotification({ message, type });
-        setTimeout(() => setNotification(null), ms);
+        apagarAvisoEm(ms);
     };
 
     // ── Centros de custo do condomínio ────────────────────────────────────

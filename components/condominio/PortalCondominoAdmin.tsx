@@ -35,6 +35,7 @@
 // a visão interna de QUEM VÊ o condomínio e a prévia da aba Condomínio do
 // Portal do Cliente. A view continua se chamando `condomino-portal` para não
 // quebrar deep-link nem preferência salva.
+import { useApagarAviso } from '../../hooks/useApagarAviso';
 import React from 'react';
 import {
     Building2, Search, RefreshCw, Eye, Link as LinkIcon, AlertCircle, ArrowLeft, HelpCircle, PlayCircle,
@@ -106,9 +107,10 @@ const PortalCondominoAdmin: React.FC = () => {
     const [condominios, setCondominios] = React.useState<Empreendimento[]>([]);
     const [carregandoLista, setCarregandoLista] = React.useState(true);
     const [notification, setNotification] = React.useState<{ message: string; type: 'success' | 'error' } | null>(null);
+    const apagarAvisoEm = useApagarAviso(setNotification);
     const notify = (message: string, type: 'success' | 'error' = 'success') => {
         setNotification({ message, type });
-        setTimeout(() => setNotification(null), 4500);
+        apagarAvisoEm(4500);
     };
 
     // Condomínio é o empreendimento EM_OPERACAO — sem entidade nova (decisão da

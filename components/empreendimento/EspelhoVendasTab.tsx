@@ -2,6 +2,7 @@
 // F3: Espelho de Vendas — ponte entre empreendimento_units e commercial_properties.
 // Permite publicar unidades no módulo Comercial, desvincular, e sincronizar status
 // em ambas as direções. Roll-up de VGV e status por empreendimento.
+import { useApagarAviso } from '../../hooks/useApagarAviso';
 import React from 'react';
 import { createPortal } from 'react-dom';
 import TableSwitch from '../ui/TableSwitch';
@@ -101,9 +102,10 @@ export const EspelhoVendasTab: React.FC<Props> = ({ empreendimento: e, estrutura
   const [busca, setBusca] = usePersistedState<string>('espelhoVendas:busca', '');
   // §13: toast no lugar de alert() nativo
   const [notification, setNotification] = React.useState<{ message: string; type: 'success' | 'error' } | null>(null);
+  const apagarAvisoEm = useApagarAviso(setNotification);
   const notify = (message: string, type: 'success' | 'error' = 'success') => {
     setNotification({ message, type });
-    setTimeout(() => setNotification(null), 4500);
+    apagarAvisoEm(4500);
   };
 
   const load = React.useCallback(async () => {

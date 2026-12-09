@@ -1,3 +1,4 @@
+import { useApagarAviso } from '../hooks/useApagarAviso';
 import React from 'react';
 import { moverEntreAbas } from './ui/abasPeloTeclado';
 import { projectService, ProjectData } from '../services/projectService';
@@ -360,9 +361,10 @@ const ProjectList: React.FC<ProjectListProps> = ({
     const [isLoading, setIsLoading] = React.useState(true);
     // §13 — toast em vez de alert() nativo.
     const [notification, setNotification] = React.useState<{ message: string; type: 'success' | 'error' } | null>(null);
+    const apagarAvisoEm = useApagarAviso(setNotification);
     const notify = (message: string, type: 'success' | 'error' = 'success') => {
         setNotification({ message, type });
-        setTimeout(() => setNotification(null), 4500);
+        apagarAvisoEm(4500);
     };
     // F2: filtros sobrevivem a navegação/reload.
     const [searchTerm, setSearchTerm] = usePersistedState('projectListFilters:search', '');

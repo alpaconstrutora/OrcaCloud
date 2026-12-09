@@ -1,3 +1,4 @@
+import { useApagarAviso } from '../hooks/useApagarAviso';
 import React from 'react';
 import {
     Search, Plus,
@@ -245,11 +246,12 @@ const SupplyChainContractList: React.FC<SupplyChainContractListProps> = ({
         + cols.getWidth('actions');
 
     const [notification, setNotification] = React.useState<{ message: string; type: 'success' | 'error' | 'info' } | null>(null);
+    const apagarAvisoEm = useApagarAviso(setNotification);
     const confirm = useConfirm();
 
     const notify = (message: string, type: 'success' | 'error' | 'info' = 'info') => {
         setNotification({ message, type });
-        setTimeout(() => setNotification(null), 4500);
+        apagarAvisoEm(4500);
     };
 
     React.useEffect(() => {

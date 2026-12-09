@@ -1,3 +1,4 @@
+import { useApagarAviso } from '../hooks/useApagarAviso';
 import React from 'react';
 import { moverEntreAbas } from './ui/abasPeloTeclado';
 import ActionIconButton from './ui/ActionIconButton';
@@ -256,9 +257,10 @@ export const OpuraDocsModule: React.FC<OpuraDocsModuleProps> = ({
   const companies = Array.isArray(rawCompanies) ? rawCompanies : [];
   const confirm = useConfirm();
   const [notification, setNotification] = React.useState<{ message: string; type: 'success' | 'error' } | null>(null);
+  const apagarAvisoEm = useApagarAviso(setNotification);
   const notify = (message: string, type: 'success' | 'error' = 'success') => {
     setNotification({ message, type });
-    setTimeout(() => setNotification(null), 4500);
+    apagarAvisoEm(4500);
   };
   // Escopo de obra: vem do seletor de contexto do TOPO (`store.projectId`), que já
   // navega Organização › Empreendimento › Obra. A tela não mantém um segundo

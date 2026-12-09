@@ -1,3 +1,4 @@
+import { useApagarAviso } from '../hooks/useApagarAviso';
 import React, { useEffect, useState, useCallback } from 'react';
 import { TrendingUp, Plus, RefreshCw, ChevronDown, ChevronUp } from 'lucide-react';
 import ActionIconButton from './ui/ActionIconButton';
@@ -64,6 +65,7 @@ const ContractIndexManager: React.FC = () => {
     const [values, setValues] = useState<ContractIndexValue[]>([]);
     const [loading, setLoading] = useState(false);
     const [notification, setNotification] = useState<{ msg: string; type: 'success' | 'error' | 'info' } | null>(null);
+    const apagarAvisoEm = useApagarAviso(setNotification);
 
     // form para novo valor
     const [newMonth, setNewMonth] = useState(() => {
@@ -88,7 +90,7 @@ const ContractIndexManager: React.FC = () => {
 
     const notify = (msg: string, type: 'success' | 'error' | 'info' = 'info') => {
         setNotification({ msg, type });
-        setTimeout(() => setNotification(null), 4000);
+        apagarAvisoEm(4000);
     };
 
     const loadValues = useCallback(async () => {

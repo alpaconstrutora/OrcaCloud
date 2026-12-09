@@ -1,3 +1,4 @@
+import { useApagarAviso } from '../hooks/useApagarAviso';
 import React from 'react';
 import {
     ArrowLeft,
@@ -43,6 +44,7 @@ const SupplyChainQuotationComparison: React.FC<SupplyChainQuotationComparisonPro
     const [processing, setProcessing] = React.useState(false);
     const [negotiatingId, setNegotiatingId] = React.useState<string | null>(null);
     const [notification, setNotification] = React.useState<{ message: string; type: 'success' | 'error' } | null>(null);
+    const apagarAvisoEm = useApagarAviso(setNotification);
     // "Regerar número" — trava: já existe resposta de fornecedor.
     const [numberLockReason, setNumberLockReason] = React.useState<string | null>(null);
     const [isRegeneratingNumber, setIsRegeneratingNumber] = React.useState(false);
@@ -51,7 +53,7 @@ const SupplyChainQuotationComparison: React.FC<SupplyChainQuotationComparisonPro
 
     const notify = (message: string, type: 'success' | 'error' = 'success') => {
         setNotification({ message, type });
-        setTimeout(() => setNotification(null), 4500);
+        apagarAvisoEm(4500);
     };
 
     // Confirmação pelo diálogo do app (guia §14). Era um modal feito à mão (`pendingConfirm`).

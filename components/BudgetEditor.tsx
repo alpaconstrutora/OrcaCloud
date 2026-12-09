@@ -1,4 +1,5 @@
 ﻿import React from 'react';
+import { useApagarAviso } from '../hooks/useApagarAviso';
 import MoneyCentsInput from './ui/MoneyCentsInput';
 import { BudgetEntry, ProjectSettings, SinapiItem, WBSPhase, SinapiType, BudgetVersion, WBSGroup, CustomDatabase, CompositionComponent } from '../types';
 import { sinapiService, SinapiReference, resolveReferenceDate } from '../services/sinapiService'; // Importação do Serviço
@@ -258,6 +259,7 @@ const BudgetEditor: React.FC<BudgetEditorProps> = ({
   const [isTechnicalDashboardOpen, setIsTechnicalDashboardOpen] = React.useState(false);
   const [technicalDashboardFilter, setTechnicalDashboardFilter] = React.useState<TechnicalDashboardFilter>('ALL');
   const [notification, setNotification] = React.useState<{ message: string; type: 'success' | 'error'; acao?: { label: string; onClick: () => void } } | null>(null);
+  const apagarAvisoEm = useApagarAviso(setNotification);
   const [isVersionModalOpen, setIsVersionModalOpen] = React.useState(false);
   const [versionDescription, setVersionDescription] = React.useState('');
   const [showHistory, setShowHistory] = React.useState(false);
@@ -446,7 +448,7 @@ const BudgetEditor: React.FC<BudgetEditorProps> = ({
     onUpdateBudget(updated);
     setSelectedDetailsItem(null);
     setNotification({ message: 'Memória técnica do item salva com sucesso!', type: 'success' });
-    setTimeout(() => setNotification(null), 3000);
+    apagarAvisoEm(3000);
   };
 
   const buildTechnicalIssueRows = React.useCallback((): TechnicalIssueRow[] => {
@@ -659,7 +661,7 @@ const BudgetEditor: React.FC<BudgetEditorProps> = ({
   const handleCreateItem = async () => {
     if (!newItem.description || !newItem.unit) {
       setNotification({ message: 'Por favor, preencha a descrição e a unidade.', type: 'error' });
-      setTimeout(() => setNotification(null), 4000);
+      apagarAvisoEm(4000);
       return;
     }
 
@@ -672,7 +674,7 @@ const BudgetEditor: React.FC<BudgetEditorProps> = ({
       setIsCreatingItem(false);
       setNewItem({ type: SinapiType.INPUT, description: '', unit: 'un', price: 0, category: 'Própria' });
       setNotification({ message: `Item criado com sucesso na Base ${dbId ? 'selecionada' : 'Própria'}!`, type: 'success' });
-      setTimeout(() => setNotification(null), 3000);
+      apagarAvisoEm(3000);
 
       // Se não houver dbId, forçamos 'GENERAL' (Base Geral) para ver o item
       const targetDb = dbId || 'GENERAL';
@@ -683,14 +685,14 @@ const BudgetEditor: React.FC<BudgetEditorProps> = ({
     } catch (error) {
       console.error('[BudgetEditor] Falha ao criar item:', error);
       setNotification({ message: 'Erro ao criar item.', type: 'error' });
-      setTimeout(() => setNotification(null), 4000);
+      apagarAvisoEm(4000);
     }
   };
 
   const handleSaveVersion = async () => {
     if (!versionDescription.trim()) {
       setNotification({ message: 'Por favor, insira uma descrição para a versão.', type: 'error' });
-      setTimeout(() => setNotification(null), 4000);
+      apagarAvisoEm(4000);
       return;
     }
 
@@ -731,7 +733,7 @@ const BudgetEditor: React.FC<BudgetEditorProps> = ({
     } else {
       setNotification({ message: `Versão ${nextItemNumber} salva com sucesso!`, type: 'success' });
     }
-    setTimeout(() => setNotification(null), 4000);
+    apagarAvisoEm(4000);
   };
 
   const handleLoadVersion = async (version: BudgetVersion) => {
@@ -769,7 +771,7 @@ const BudgetEditor: React.FC<BudgetEditorProps> = ({
       }
 
       setNotification({ message: `Versão ${version.item} carregada.`, type: 'success' });
-      setTimeout(() => setNotification(null), 5000);
+      apagarAvisoEm(5000);
     }
   };
 
@@ -943,7 +945,7 @@ const BudgetEditor: React.FC<BudgetEditorProps> = ({
           console.error('[BudgetEditor] Falha ao carregar composições auxiliares:', error);
           if (!cancelled) {
             setNotification({ message: 'Não foi possível carregar todas as composições. Alguns valores podem estar incompletos.', type: 'error' });
-            setTimeout(() => setNotification(null), 5000);
+            apagarAvisoEm(5000);
           }
           break;
         }
@@ -1141,7 +1143,7 @@ const BudgetEditor: React.FC<BudgetEditorProps> = ({
     // So better just update settings.wbs and let the user manage items.
 
     setNotification({ message: 'EAP importada com sucesso! A estrutura do projeto foi atualizada.', type: 'success' });
-    setTimeout(() => setNotification(null), 4000);
+    apagarAvisoEm(4000);
   };
 
   const handleExportWBS = () => {
@@ -1175,7 +1177,7 @@ const BudgetEditor: React.FC<BudgetEditorProps> = ({
     onUpdateSettings({ ...settings, wbs });
     // renumberWBSAndSync(wbs); // Optional
     setNotification({ message: 'Modelo de EAP carregado com sucesso!', type: 'success' });
-    setTimeout(() => setNotification(null), 4000);
+    apagarAvisoEm(4000);
   };
 
   const handleClearWBS = async () => {
@@ -1198,10 +1200,10 @@ const BudgetEditor: React.FC<BudgetEditorProps> = ({
       const { contractService } = await import('../services/contractService');
       const contract = await contractService.generateFromBudget(pid, oid, budget);
       setNotification({ message: `Contrato ${contract.number} gerado com sucesso! Acesse em Gestão de Vendas → Contratos de Serviço.`, type: 'success' });
-      setTimeout(() => setNotification(null), 5000);
+      apagarAvisoEm(5000);
     } catch (e) {
       setNotification({ message: `Erro: ${e instanceof Error ? e.message : 'Tente novamente.'}`, type: 'error' });
-      setTimeout(() => setNotification(null), 4000);
+      apagarAvisoEm(4000);
     } finally {
       setGeneratingContract(false);
     }
@@ -1511,7 +1513,7 @@ const BudgetEditor: React.FC<BudgetEditorProps> = ({
     onUpdateSettings({ ...settings, wbs: renumberedWBS });
     onUpdateBudget(updatedBudget);
     setNotification({ message: 'Grupo duplicado com sucesso!', type: 'success' });
-    setTimeout(() => setNotification(null), 3000);
+    apagarAvisoEm(3000);
   };
 
   const handleDuplicatePhase = (e: React.MouseEvent, groupIndex: number, phaseIndex: number) => {
@@ -1575,7 +1577,7 @@ const BudgetEditor: React.FC<BudgetEditorProps> = ({
     onUpdateSettings({ ...settings, wbs: newWBS });
     onUpdateBudget(updatedBudget);
     setNotification({ message: 'Etapa duplicada com sucesso!', type: 'success' });
-    setTimeout(() => setNotification(null), 3000);
+    apagarAvisoEm(3000);
   };
 
   const handleDuplicateSubPhase = (e: React.MouseEvent, groupIndex: number, phaseIndex: number, subPhaseIndex: number) => {
@@ -1620,7 +1622,7 @@ const BudgetEditor: React.FC<BudgetEditorProps> = ({
     onUpdateSettings({ ...settings, wbs: newWBS });
     onUpdateBudget(updatedBudget);
     setNotification({ message: 'Subetapa duplicada com sucesso!', type: 'success' });
-    setTimeout(() => setNotification(null), 3000);
+    apagarAvisoEm(3000);
   };
 
   const handleDuplicateItem = (e: React.MouseEvent, id: string) => {
@@ -1639,7 +1641,7 @@ const BudgetEditor: React.FC<BudgetEditorProps> = ({
 
     onUpdateBudget(newBudget);
     setNotification({ message: 'Item duplicado com sucesso!', type: 'success' });
-    setTimeout(() => setNotification(null), 3000);
+    apagarAvisoEm(3000);
   };
 
   const handleMoveItem = (e: React.MouseEvent, id: string, direction: 'UP' | 'DOWN') => {
@@ -1715,7 +1717,7 @@ const BudgetEditor: React.FC<BudgetEditorProps> = ({
 
     if (newItems.length === 0) {
       setNotification({ message: 'Não foi possível gerar o orçamento. Verifique se a área e o padrão estão definidos corretamente.', type: 'error' });
-      setTimeout(() => setNotification(null), 4000);
+      apagarAvisoEm(4000);
       return;
     }
 
@@ -1738,7 +1740,7 @@ const BudgetEditor: React.FC<BudgetEditorProps> = ({
       setNotification({ message: 'Itens paramétricos adicionados ao orçamento!', type: 'success' });
     }
     setIsParametricModalOpen(false);
-    setTimeout(() => setNotification(null), 3000);
+    apagarAvisoEm(3000);
   };
 
   // --- Handlers de Itens ---
@@ -1756,7 +1758,7 @@ const BudgetEditor: React.FC<BudgetEditorProps> = ({
 
     // Mostra aviso de sucesso
     setNotification({ message: `"${item.description.substring(0, 30)}..." adicionado com sucesso!`, type: 'success' });
-    setTimeout(() => setNotification(null), 3000); // Remove após 3s
+    apagarAvisoEm(3000); // Remove após 3s
   };
 
 
@@ -1803,7 +1805,7 @@ const BudgetEditor: React.FC<BudgetEditorProps> = ({
     onUpdateBudget([...budget, ...newEntries]);
     setSelectedSearchItems([]);
     setNotification({ message: `${newEntries.length} itens adicionados com sucesso!`, type: 'success' });
-    setTimeout(() => setNotification(null), 3000);
+    apagarAvisoEm(3000);
   };
 
   const handleUpdateQuantity = (id: string, qtd: number) => {
@@ -1895,7 +1897,7 @@ const BudgetEditor: React.FC<BudgetEditorProps> = ({
     const rascunho = selectedCPUItem;
     onUpdateBudget(budget.map(item => (item.id === rascunho.id ? rascunho : item)));
     setNotification({ message: 'Composição salva no orçamento.', type: 'success' });
-    setTimeout(() => setNotification(null), 3000);
+    apagarAvisoEm(3000);
     handleCloseCPU();
   };
 
@@ -1924,7 +1926,7 @@ const BudgetEditor: React.FC<BudgetEditorProps> = ({
     if (isLocked) return;
     onUpdateBudget(budget.map(item => (item.id === itemId ? comComposicao(item, novaComposicao) : item)));
     setNotification({ message: 'Composição salva no orçamento.', type: 'success' });
-    setTimeout(() => setNotification(null), 3000);
+    apagarAvisoEm(3000);
   };
 
   const handleSaveToCustomDB = (item: SinapiItem) => {
@@ -1939,14 +1941,14 @@ const BudgetEditor: React.FC<BudgetEditorProps> = ({
       const itemWithDb = { ...itemToSave, database_id: databaseId };
       await customDatabaseService.saveItem(itemWithDb);
       setNotification({ message: `"${itemToSave.description.substring(0, 30)}..." salvo com sucesso!`, type: 'success' });
-      setTimeout(() => setNotification(null), 3000);
+      apagarAvisoEm(3000);
       setIsSaveDbModalOpen(false);
       setItemToSave(null);
     } catch (error: unknown) {
       console.error("Save error:", error);
       const msg = error instanceof Error ? error.message : JSON.stringify(error);
       setNotification({ message: `Erro ao salvar item: ${msg}`, type: 'error' });
-            setTimeout(() => setNotification(null), 4000);
+            apagarAvisoEm(4000);
     }
   };
 
@@ -1957,11 +1959,11 @@ const BudgetEditor: React.FC<BudgetEditorProps> = ({
         await customDatabaseService.deleteItem(code);
         setSearchResults(prev => prev.filter(item => item.code !== code));
         setNotification({ message: 'Item removido da Base Própria.', type: 'success' });
-        setTimeout(() => setNotification(null), 3000);
+        apagarAvisoEm(3000);
       } catch (error) {
         console.error('[BudgetEditor] Falha ao excluir item:', error);
         setNotification({ message: 'Erro ao excluir item.', type: 'error' });
-        setTimeout(() => setNotification(null), 4000);
+        apagarAvisoEm(4000);
       }
     }
   };
@@ -1992,7 +1994,8 @@ const BudgetEditor: React.FC<BudgetEditorProps> = ({
         },
       },
     });
-    setTimeout(() => setNotification(prev => (prev?.acao ? null : prev)), 8000);
+    // 8 s para dar tempo de desfazer; o próximo aviso reinicia a contagem (useApagarAviso).
+    apagarAvisoEm(8000);
   };
 
   // --- Calculations ---
@@ -2221,7 +2224,7 @@ const BudgetEditor: React.FC<BudgetEditorProps> = ({
       message: `EAP recriada com ${wbs.length} grupo(s). Todos os itens voltaram para a árvore.`,
       type: 'success',
     });
-    setTimeout(() => setNotification(null), 5000);
+    apagarAvisoEm(5000);
   };
 
   const handleClearOrphanedItems = async () => {
@@ -2230,7 +2233,7 @@ const BudgetEditor: React.FC<BudgetEditorProps> = ({
       const validItems = budget.filter(item => validPaths.has(caminhoDoItem(item)));
       onUpdateBudget(validItems);
       setNotification({ message: `${orphanedItems.length} itens removidos com sucesso.`, type: 'success' });
-      setTimeout(() => setNotification(null), 4000);
+      apagarAvisoEm(4000);
     }
   };
 
@@ -2357,7 +2360,7 @@ const BudgetEditor: React.FC<BudgetEditorProps> = ({
           onUpdateSettings({ ...settings, referenceMonth: targetRef });
           setSearchReference(targetRef);
           setNotification({ message: `Orçamento atualizado para a competência ${references.find(r => r.referenceDate === targetRef)?.label || targetRef}.`, type: 'success' });
-          setTimeout(() => setNotification(null), 5000);
+          apagarAvisoEm(5000);
         }}
       />
 

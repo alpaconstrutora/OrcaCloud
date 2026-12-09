@@ -17,6 +17,26 @@ function emp(towers: EmpreendimentoTower[], common_areas: EmpreendimentoWithChil
   return { name: 'Residencial Teste', towers, common_areas } as Pick<EmpreendimentoWithChildren, 'name' | 'towers' | 'common_areas'>;
 }
 
+describe('estudo pelo Empreendimento · pé-direito e elevação do cadastro (09/12/2026)', () => {
+  // Antes: 3,00 m fixos e cota = andar × 3 m, ignorando o cadastro de pavimentos da torre.
+  const piso = (name: string, tipo: EmpreendimentoFloor['tipo'], floor_number: number, extra: Partial<EmpreendimentoFloor> = {}): EmpreendimentoFloor =>
+    ({ id: `f${floor_number}`, tower_id: 't1', name, tipo, floor_number, repeat_count: 1, sort_order: floor_number, created_at: '', updated_at: '', ...extra }) as EmpreendimentoFloor;
+
+  it('a cota é a elevação do pavimento e a altura, o pé-direito dele', () => {
+    const pisos = [
+      piso('Garagem', 'GARAGEM', -1, { elevacao_m: -3.3 }),
+      piso('Térreo', 'TERREO', 0, { elevacao_m: -0.3, pe_direito_m: 3.4 }),
+      piso('Pavimento 1', 'TIPO', 1, { pe_direito_m: 2.9 }),
+    ];
+    const r = montarEstudoDoEmpreendimento(emp([torre('t1', 'Torre A', [unidade('101', 1, 60)])]), new Map([['t1', pisos]]));
+    expect(r.model.levels.map((l) => [l.name, l.elevationMm, l.defaultHeightMm])).toEqual([
+      ['Garagem', -3300, 3000],
+      ['Térreo', -300, 3400],
+      ['Pavimento 1', 3100, 2900],
+    ]);
+  });
+});
+
 describe('montar o estudo a partir do Empreendimento', () => {
   it('pavimentos dos andares das unidades; uma unidade e um ambiente privativo por unidade; privativa total = Σ private_area', () => {
     const e = emp(

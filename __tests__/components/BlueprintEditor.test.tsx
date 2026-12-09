@@ -1341,6 +1341,13 @@ describe('BlueprintEditor · quantitativos', () => {
     listParameterDefinitions.mockResolvedValue([]);
   });
 
+  it('Pavimentos › "Importar do Empreendimento" (09/12/2026): sem Empreendimento vinculado, fica desligado e diz por quê', async () => {
+    await montar();
+    const botao = (await screen.findByRole('button', { name: /importar do empreendimento/i })) as HTMLButtonElement;
+    expect(botao.disabled).toBe(true);
+    expect(botao.parentElement!.getAttribute('title')).toMatch(/não está vinculada a um Empreendimento/);
+  });
+
   it('pavimento tipo (E2.1): "Repetir" cria cópias vivas com as paredes, a lista diz "cópia de", a faixa aparece no andar e "desvincular" a remove', async () => {
     const k = await import('../../utils/blueprintKernel');
     const nivel = k.applyCommand(k.emptyModel(), { type: 'AddLevel', name: 'Térreo', elevationMm: 0, defaultHeightMm: 2800 });

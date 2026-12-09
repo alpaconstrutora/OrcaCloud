@@ -27,6 +27,8 @@ import {
   type Command,
 } from './blueprintKernel';
 import type { EmpreendimentoFloor, EmpreendimentoWithChildren } from '../types/empreendimento';
+import { estruturasDoEmpreendimento } from './blueprintEstruturaDaTorre';
+import { pavimentosDoEmpreendimento } from './blueprintPavimentosDoEmpreendimento';
 
 /** Pé-direito usado para ordenar os pavimentos declarados (só ordem; não há geometria). */
 export const PE_DIREITO_DO_ESTUDO_DECLARADO_MM = 3000;
@@ -112,9 +114,22 @@ export function montarEstudoDoEmpreendimento(
   }
   andares.sort((a, b) => a.andar - b.andar || a.nome.localeCompare(b.nome, 'pt-BR'));
 
+  // COTA E ALTURA PELO CADASTRO (09/12/2026): a elevação e o pé-direito de cada pavimento da torre, pela mesma conta
+  // do "Importar do Empreendimento" da seção Pavimentos. Andar que a estrutura não conhece fica no de antes (andar × 3 m).
+  const medidas = new Map(
+    pavimentosDoEmpreendimento(estruturasDoEmpreendimento(torres, pavimentosPorTorre)).pavimentos.map((p) => [chave(p.torreId, p.numero), p] as const),
+  );
   let model = applyBatch(
     emptyModel(),
-    andares.map((a) => ({ type: 'AddLevel', name: a.nome, elevationMm: a.andar * PE_DIREITO_DO_ESTUDO_DECLARADO_MM, defaultHeightMm: PE_DIREITO_DO_ESTUDO_DECLARADO_MM }) as Command),
+    andares.map((a) => {
+      const m = medidas.get(chave(a.torreId, a.andar));
+      return {
+        type: 'AddLevel',
+        name: a.nome,
+        elevationMm: m?.elevationMm ?? a.andar * PE_DIREITO_DO_ESTUDO_DECLARADO_MM,
+        defaultHeightMm: m?.defaultHeightMm ?? PE_DIREITO_DO_ESTUDO_DECLARADO_MM,
+      } as Command;
+    }),
   ).model;
   const levelIdDe = new Map(andares.map((a, i) => [chave(a.torreId, a.andar), model.levels[i].id] as const));
 

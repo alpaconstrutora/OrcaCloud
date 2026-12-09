@@ -1,7 +1,7 @@
 // GERADO por scripts/build-planta-api-kernel.mjs — não editar. Reexporta o kernel da Planta Inteligente para a Edge Function planta-api.
 
 // utils/blueprintKernel/units.ts
-var KERNEL_VERSION = "blueprint-kernel-ts-0.115.0";
+var KERNEL_VERSION = "blueprint-kernel-ts-0.116.0";
 var DEFAULT_TOLERANCE_MM = 5;
 var MAX_COORD_MM = 1e6;
 var KernelError = class extends Error {
@@ -1902,7 +1902,8 @@ function pontesEmLinha(paredes, tolerance) {
           if (ux * vx + uy * vy <= 0) continue;
           const dx = q.x - p.x;
           const dy = q.y - p.y;
-          if (Math.abs((dx * ux + dy * uy) / cw) > tolerance) continue;
+          const aoLongo = (dx * ux + dy * uy) / cw;
+          if (aoLongo > tolerance || aoLongo < -Math.max(w.thicknessMm, o.thicknessMm)) continue;
           const lateral = Math.abs((dx * uy - dy * ux) / cw);
           if (lateral <= tolerance || lateral > folgaLateral) continue;
           pontes.push({ a: { ...p }, b: { ...q } });

@@ -820,7 +820,17 @@
  * real, o Banheiro de 14,72 m² vira Banheiro 4,30 + Varanda 10,42 e nada mais muda. Goldens e marcos passaram com a
  * string em 0.114.0.
  */
-export const KERNEL_VERSION = 'blueprint-kernel-ts-0.115.0';
+/**
+ * ─── 0.115.0 → 0.116.0 (09/12/2026) — A FINA ENTRANDO NA GROSSA TAMBÉM ESTÁ UNIDA ─────────
+ *
+ * No rascunho real, encostada arrastando, a parede de 15 cm entrou 18 mm no corpo da de 20 cm — e `pontesEmLinha`
+ * só aceitava encosto até 5 mm: as bolinhas ficaram. Agora aceita a ponta entrando até uma espessura da grossa (mais
+ * que isso é correr lado a lado). E `vertexDegrees` (as bolinhas) passa a usar os MESMOS segmentos do arranjo: a
+ * parede que termina no guarda-corpo que fecha a varanda, ou no pilar, deixa de aparecer solta. Forma do payload
+ * igual; muda o DERIVADO só onde há esse encontro. Rascunho real: pontas soltas 15 → 8. Goldens e marcos passaram
+ * com a string em 0.115.0.
+ */
+export const KERNEL_VERSION = 'blueprint-kernel-ts-0.116.0';
 
 /**
  * Tolerância de junção/snap em milímetros.

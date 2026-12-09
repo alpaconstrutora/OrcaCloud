@@ -5,7 +5,7 @@
  * guarda-corpo (não o corrimão) entra no arranjo, e a ponta que encosta numa parede vai até o eixo dela.
  */
 import { describe, expect, it } from 'vitest';
-import { applyBatch, applyCommand, emptyModel, point, type BlueprintModel, type Command, type TipoDeGuardaCorpo } from '../utils/blueprintKernel';
+import { applyBatch, applyCommand, emptyModel, pontasSoltasDoNivel, point, type BlueprintModel, type Command, type TipoDeGuardaCorpo } from '../utils/blueprintKernel';
 
 type Parede = [number, number, number, number, number?];
 function cena(paredes: Parede[], guardaCorpos: [number, number][][], tipo: TipoDeGuardaCorpo = 'GUARDA_CORPO'): BlueprintModel {
@@ -78,5 +78,15 @@ describe('guarda-corpo fecha ambiente', () => {
       [[[75, 5000], [3925, 5000]]],
     );
     expect(areasM2(m)).toEqual([8, 12]);
+  });
+
+  it('a parede que termina no guarda-corpo que fecha o ambiente NÃO é ponta solta (09/12/2026, bolinha no print)', () => {
+    const m = cena(U, [[[75, 2000], [3925, 2000]]]);
+    expect(pontasSoltasDoNivel(m, m.levels[0])).toEqual([]);
+  });
+
+  it('guarda-corpo preso numa ponta só não entra no arranjo: as pontas da parede continuam soltas', () => {
+    const m = cena(U, [[[575, 2000], [3925, 2000]]]);
+    expect(pontasSoltasDoNivel(m, m.levels[0]).map((s) => `${s.p.x},${s.p.y}`)).toEqual(['0,2000', '4000,2000']);
   });
 });

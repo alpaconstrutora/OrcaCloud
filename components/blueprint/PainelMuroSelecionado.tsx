@@ -27,6 +27,8 @@ interface Props {
   muro: Muro | null;
   onProps: (campos: { tipo?: TipoDeMuro; alturaMm?: number; espessuraMm?: number; alturaDaMuretaMm?: number; portoes?: PortaoDoMuro[]; rotulo?: string | null }) => void;
   onExcluir: () => void;
+  /** Modelos de componentes (09/12/2026): o seletor de modelo — o editor o monta (`SeletorDeTipo`). */
+  seletorDeModelo?: React.ReactNode;
 }
 
 const m2 = (v: number) => v.toFixed(2).replace('.', ',');
@@ -44,7 +46,7 @@ export function lugarParaPortao(muro: Pick<Muro, 'pontos' | 'portoes'>, larguraM
   return L - folga - inicio >= larguraMm ? inicio : null;
 }
 
-export default function PainelMuroSelecionado({ model, muro: mu, onProps, onExcluir }: Props) {
+export default function PainelMuroSelecionado({ model, muro: mu, onProps, onExcluir, seletorDeModelo }: Props) {
   if (!mu) return null;
   const campo = 'rounded-md border border-gray-300 px-2 py-1 text-xs font-normal text-slate-800 bg-white enabled:hover:border-gray-400';
   const L = comprimentoDoMuro(mu);
@@ -70,6 +72,7 @@ export default function PainelMuroSelecionado({ model, muro: mu, onProps, onExcl
           Excluir
         </button>
       </div>
+      {seletorDeModelo}
       <div className="mt-2 grid grid-cols-2 gap-2 text-xs font-semibold text-slate-500">
         <label className="flex flex-col gap-1">
           Tipo

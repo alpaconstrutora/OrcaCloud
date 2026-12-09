@@ -166,6 +166,40 @@ export async function saveOpeningType(
   return mapear(data as Record<string, unknown>);
 }
 
+/** As colunas gravadas a partir dos dados — a mesma regra do `saveOpeningType` (folhas só onde o kernel aceita). */
+function colunasDosDados(dados: DadosDoTipoDeEsquadria) {
+  return {
+    nome: dados.nome.trim(),
+    kind: dados.kind,
+    width_mm: Math.round(dados.widthMm),
+    height_mm: Math.round(dados.heightMm),
+    sill_mm: Math.round(dados.sillMm),
+    embutida: dados.embutida,
+    item_code: dados.itemCode.trim(),
+    descricao: dados.descricao,
+    vidro: dados.vidro ?? null,
+    configuracao: dados.kind === 'door' || dados.kind === 'window' || (dados.kind === 'sliding' && !dados.embutida) ? (dados.configuracao ?? null) : null,
+    updated_at: new Date().toISOString(),
+  };
+}
+
+/**
+ * MODELOS DE COMPONENTES (09/12/2026): grava um modelo EXISTENTE pelo id — editar medidas e renomear. O
+ * `saveOpeningType` casa pelo nome (upsert), então renomear por ele criaria outro modelo.
+ */
+export async function updateOpeningType(id: string, dados: DadosDoTipoDeEsquadria): Promise<TipoDeEsquadria> {
+  const { data, error } = await supabase.from('blueprint_opening_types').update(colunasDosDados(dados)).eq('id', id).select(COLS).single();
+  if (error) fail('updateOpeningType', error);
+  return mapear(data as Record<string, unknown>);
+}
+
+/** Desativado some do seletor da peça e fica no cadastro para reativar. */
+export async function setOpeningTypeActive(id: string, active: boolean): Promise<TipoDeEsquadria> {
+  const { data, error } = await supabase.from('blueprint_opening_types').update({ active, updated_at: new Date().toISOString() }).eq('id', id).select(COLS).single();
+  if (error) fail('setOpeningTypeActive', error);
+  return mapear(data as Record<string, unknown>);
+}
+
 export async function deleteOpeningType(id: string): Promise<void> {
   const { error } = await supabase.from('blueprint_opening_types').delete().eq('id', id);
   if (error) fail('deleteOpeningType', error);

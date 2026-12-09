@@ -121,6 +121,22 @@ describe('quadroDeComponentes', () => {
     expect(escada.medidas).toMatch(/^largura 120 cm · \d+ degraus · espelho [\d,]+ cm · piso [\d,]+ cm$/);
   });
 
+  it('com modelo do cadastro (kernel 0.117.0), o Tipo é o nome do modelo, e modelos diferentes não se somam', () => {
+    let m = casa();
+    const t = m.levels[0].id;
+    m = applyBatch(m, [
+      { type: 'AddGuardaCorpo', levelId: t, tipo: 'GUARDA_CORPO', pontos: [point(0, 6000), point(2000, 6000)], material: 'VIDRO', modelo: 'GC vidro 1,10' },
+      { type: 'AddGuardaCorpo', levelId: t, tipo: 'GUARDA_CORPO', pontos: [point(0, 7000), point(2000, 7000)], material: 'VIDRO', modelo: 'GC vidro temperado' },
+      { type: 'AddVaga', levelId: t, at: point(9000, 9000), tipo: 'COMUM', modelo: 'Vaga comum 2,50×5,00' },
+      { type: 'AddMuro', levelId: t, pontos: [point(0, 20000), point(3000, 20000)], modelo: 'Muro de divisa 2,00' },
+    ]).model;
+    const q = quadro(m);
+    const tipos = (grupo: LinhaDoQuadroDeComponentes['grupo']) => doGrupo(q, grupo).map((l) => l.tipo);
+    expect(tipos('Guarda-corpos')).toEqual(expect.arrayContaining(['GC vidro 1,10', 'GC vidro temperado']));
+    expect(tipos('Vagas')).toContain('Vaga comum 2,50×5,00');
+    expect(tipos('Muros')).toContain('Muro de divisa 2,00');
+  });
+
   it('a ordem dos grupos é a do quadro: esquadrias, varandas, guarda-corpos, escadas, móveis, vagas, muros', () => {
     const grupos = [...new Set(quadro(casa()).map((l) => l.grupo))];
     expect(grupos).toEqual(['Portas', 'Portas de correr', 'Janelas', 'Vãos livres', 'Varandas', 'Guarda-corpos', 'Corrimãos', 'Escadas e rampas', 'Móveis, louças e equipamentos', 'Vagas', 'Muros', 'Portões']);

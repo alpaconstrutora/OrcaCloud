@@ -36,6 +36,11 @@ export interface AberturaLida {
   /** Só porta (P2.33, do arco do DXF): de qual ponta do vão sai a dobradiça e para que lado abre. Omitido = padrão do kernel. */
   hingeAtStart?: boolean;
   swingReversed?: boolean;
+  /**
+   * De que camadas veio o símbolo (a do arco da porta, a dos traços da janela) — o DXF diz, o resto não (Modelos de
+   * componentes, 09/12/2026): a importação pareia a camada com o modelo do cadastro.
+   */
+  camadas?: string[];
 }
 
 /** O mínimo que uma peça precisa ter para ser emendada. */

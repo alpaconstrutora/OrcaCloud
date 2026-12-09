@@ -11,11 +11,13 @@ interface Props {
   vaga: Vaga | null;
   onProps: (campos: { tipo?: TipoDeVaga; numero?: string | null; larguraMm?: number; comprimentoMm?: number; rotacaoGraus?: number; sugerida?: boolean | null }) => void;
   onExcluir: () => void;
+  /** Modelos de componentes (09/12/2026): o seletor de modelo — o editor o monta (`SeletorDeTipo`). */
+  seletorDeModelo?: React.ReactNode;
 }
 
 const m = (mm: number) => (mm / 1000).toFixed(2).replace('.', ',');
 
-export default function PainelVagaSelecionada({ vaga, onProps, onExcluir }: Props) {
+export default function PainelVagaSelecionada({ vaga, onProps, onExcluir, seletorDeModelo }: Props) {
   if (!vaga) return null;
   const campo = 'rounded-md border border-gray-300 px-2 py-1 text-xs font-normal text-slate-800 bg-white enabled:hover:border-gray-400';
   return (
@@ -43,6 +45,7 @@ export default function PainelVagaSelecionada({ vaga, onProps, onExcluir }: Prop
           </button>
         </div>
       </div>
+      {seletorDeModelo}
       <div className="mt-2 grid grid-cols-2 gap-2 text-xs font-semibold text-slate-500">
         <label className="flex flex-col gap-1">
           Tipo

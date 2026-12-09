@@ -26,13 +26,15 @@ interface Props {
   guardaCorpo: GuardaCorpo | null;
   onProps: (campos: { tipo?: TipoDeGuardaCorpo; alturaMm?: number; material?: MaterialDeGuardaCorpo; itemCode?: string; descricao?: string; rotulo?: string | null; sugerido?: boolean | null }) => void;
   onExcluir: () => void;
+  /** Modelos de componentes (09/12/2026): o seletor de modelo — o editor o monta (`SeletorDeTipo`). */
+  seletorDeModelo?: React.ReactNode;
   /** BIBLIOTECA (E7.4): materiais da organização em m / m². */
   materiais?: readonly Material[];
 }
 
 const m = (mm: number) => (mm / 1000).toFixed(2).replace('.', ',');
 
-export default function PainelGuardaCorpoSelecionado({ guardaCorpo: g, onProps, onExcluir, materiais = [] }: Props) {
+export default function PainelGuardaCorpoSelecionado({ guardaCorpo: g, onProps, onExcluir, materiais = [], seletorDeModelo }: Props) {
   const [escolhendoItem, setEscolhendoItem] = useState(false);
   if (!g) return null;
   const campo = 'rounded-md border border-gray-300 px-2 py-1 text-xs font-normal text-slate-800 bg-white enabled:hover:border-gray-400';
@@ -62,6 +64,7 @@ export default function PainelGuardaCorpoSelecionado({ guardaCorpo: g, onProps, 
           </button>
         </div>
       </div>
+      {seletorDeModelo}
       {avisos.length > 0 && (
         <ul className="mt-2 space-y-0.5" data-testid="avisos-do-guarda-corpo">
           {avisos.map((a, i) => (

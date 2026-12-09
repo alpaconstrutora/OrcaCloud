@@ -29,13 +29,19 @@ interface Props {
   familia: FamiliaDeTipo;
   /** As propriedades da peça selecionada — o que "Salvar tipo" grava. */
   atual: PropriedadesDoTipo;
-  /** Copia as propriedades do tipo escolhido para a peça (um comando, um Ctrl+Z). */
-  onAplicar: (propriedades: PropriedadesDoTipo) => void;
+  /**
+   * Copia as propriedades do tipo escolhido para a peça (um comando, um Ctrl+Z). O `nome` é o do tipo escolhido —
+   * guarda-corpo, muro e vaga o gravam na peça (`modelo`, kernel 0.117.0).
+   */
+  onAplicar: (propriedades: PropriedadesDoTipo, nome: string) => void;
+  /** Como o seletor chama o item: "tipo" (padrão) ou "modelo" (Modelos de componentes, 09/12/2026). */
+  nomeDoItem?: 'tipo' | 'modelo';
   /** Quantas peças do desenho têm exatamente esta assinatura (a própria inclusive). */
   comAMesmaAssinatura?: number;
 }
 
-export default function SeletorDeTipo({ familia, atual, onAplicar, comAMesmaAssinatura }: Props) {
+export default function SeletorDeTipo({ familia, atual, onAplicar, comAMesmaAssinatura, nomeDoItem = 'tipo' }: Props) {
+  const Item = nomeDoItem === 'modelo' ? 'Modelo' : 'Tipo';
   const { orgId } = useOrgContext();
   const { resolveWriteOrg, orgTargetModal } = useOrgWriteTarget();
   const [tipos, setTipos] = useState<TipoDeElemento[]>([]);
@@ -73,7 +79,7 @@ export default function SeletorDeTipo({ familia, atual, onAplicar, comAMesmaAssi
     if (!target) return;
     const { ok, failed } = await forEachTargetOrg(target, (org) => saveElementType(org, nome.trim(), atual));
     setAviso(
-      failed.length === 0 ? (ok > 1 ? `Tipo salvo em ${ok} organizações.` : 'Tipo salvo.') : `Salvo em ${ok}; ${failed.length} falharam.`,
+      failed.length === 0 ? (ok > 1 ? `${Item} salvo em ${ok} organizações.` : `${Item} salvo.`) : `Salvo em ${ok}; ${failed.length} falharam.`,
     );
     carregar();
   }
@@ -88,14 +94,14 @@ export default function SeletorDeTipo({ familia, atual, onAplicar, comAMesmaAssi
             const t = tipos.find((x) => x.id === e.target.value);
             // Cópia, e não o objeto do catálogo: editar a peça depois não pode
             // reescrever o tipo por referência compartilhada.
-            if (t) onAplicar({ ...t.propriedades });
+            if (t) onAplicar({ ...t.propriedades }, t.nome);
           }}
           disabled={tipos.length === 0}
-          aria-label={`Aplicar um tipo de ${rotuloFamilia} salvo`}
-          title={tipos.length === 0 ? 'Nenhum tipo salvo ainda nesta organização' : 'Copia as propriedades do tipo para esta peça'}
+          aria-label={`Aplicar um ${nomeDoItem} de ${rotuloFamilia} salvo`}
+          title={tipos.length === 0 ? `Nenhum ${nomeDoItem} salvo ainda nesta organização` : `Copia as propriedades do ${nomeDoItem} para esta peça`}
           className="h-8 min-w-0 flex-1 rounded-[6px] border border-gray-300 bg-white px-2 text-sm font-normal text-slate-800 outline-none transition-all focus:border-blue-500 focus:ring-2 focus:ring-blue-500/20 disabled:bg-slate-50 disabled:text-slate-400 enabled:hover:border-gray-400"
         >
-          <option value="">{tipos.length === 0 ? 'Nenhum tipo salvo' : tipoAtual ? 'Trocar de tipo…' : 'Aplicar tipo…'}</option>
+          <option value="">{tipos.length === 0 ? `Nenhum ${nomeDoItem} salvo` : tipoAtual ? `Trocar de ${nomeDoItem}…` : `Aplicar ${nomeDoItem}…`}</option>
           {tipos.map((t) => (
             <option key={t.id} value={t.id}>
               {t.nome} — {resumoDoTipo(t.propriedades)}
@@ -105,20 +111,20 @@ export default function SeletorDeTipo({ familia, atual, onAplicar, comAMesmaAssi
         <button
           type="button"
           onClick={() => setNomeDoTipo(nomeSugeridoDoTipo(atual))}
-          title={`Guarda estas propriedades como tipo de ${rotuloFamilia}, para reaplicar em outras peças`}
+          title={`Guarda estas propriedades como ${nomeDoItem} de ${rotuloFamilia}, para reaplicar em outras peças`}
           className="flex h-8 shrink-0 items-center gap-1 rounded-[6px] border border-slate-200 bg-white px-2.5 text-[13px] font-medium text-slate-700 transition-all hover:border-blue-300 hover:text-blue-600 active:scale-95"
         >
           <BookmarkPlus className="h-3.5 w-3.5" />
-          Salvar tipo
+          Salvar {nomeDoItem}
         </button>
       </div>
       <p className="mt-1 text-[11px] text-slate-500">
         {tipoAtual ? (
           <>
-            Tipo <strong>{tipoAtual.nome}</strong>
+            {Item} <strong>{tipoAtual.nome}</strong>
           </>
         ) : (
-          'Sem tipo salvo com estas propriedades'
+          `Sem ${nomeDoItem} salvo com estas propriedades`
         )}
         {comAMesmaAssinatura != null && comAMesmaAssinatura > 0 && (
           <>
@@ -137,7 +143,7 @@ export default function SeletorDeTipo({ familia, atual, onAplicar, comAMesmaAssi
               if (e.key === 'Enter') void salvar(nomeDoTipo);
               if (e.key === 'Escape') setNomeDoTipo(null);
             }}
-            aria-label={`Nome do tipo de ${rotuloFamilia}`}
+            aria-label={`Nome do ${nomeDoItem} de ${rotuloFamilia}`}
             className="h-8 min-w-0 flex-1 rounded-[6px] border border-gray-300 bg-white px-2 text-sm font-normal text-slate-800 outline-none transition-all focus:border-blue-500 focus:ring-2 focus:ring-blue-500/20 enabled:hover:border-gray-400"
           />
           <button

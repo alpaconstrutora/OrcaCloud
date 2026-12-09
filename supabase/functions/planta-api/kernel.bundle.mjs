@@ -1,7 +1,7 @@
 // GERADO por scripts/build-planta-api-kernel.mjs — não editar. Reexporta o kernel da Planta Inteligente para a Edge Function planta-api.
 
 // utils/blueprintKernel/units.ts
-var KERNEL_VERSION = "blueprint-kernel-ts-0.116.0";
+var KERNEL_VERSION = "blueprint-kernel-ts-0.117.0";
 var DEFAULT_TOLERANCE_MM = 5;
 var MAX_COORD_MM = 1e6;
 var KernelError = class extends Error {
@@ -2466,6 +2466,7 @@ function projetar(model) {
       tipo: v.tipo,
       numero: v.numero ?? null,
       sugerida: v.sugerida ? true : void 0,
+      modelo: v.modelo,
       parametros: parametrosCanonicos(v.parametros)
     }),
     (x, y) => nivel(x.levelId) - nivel(y.levelId) || x.at.x - y.at.x || x.at.y - y.at.y || cmpStr(x.tipo, y.tipo)
@@ -2511,6 +2512,7 @@ function projetar(model) {
       rotulo: g.rotulo ?? null,
       sugerido: g.sugerido ? true : void 0,
       espessuraMm: g.espessuraMm,
+      modelo: g.modelo,
       parametros: parametrosCanonicos(g.parametros)
     }),
     (x, y) => nivel(x.levelId) - nivel(y.levelId) || x.pontos[0].x - y.pontos[0].x || x.pontos[0].y - y.pontos[0].y || cmpStr(x.tipo, y.tipo)
@@ -2650,6 +2652,7 @@ function projetar(model) {
       cotasDaBaseMm: m.cotasDaBaseMm ? [...m.cotasDaBaseMm] : void 0,
       portoes: m.portoes.map((g) => ({ tipo: g.tipo, offsetMm: g.offsetMm, larguraMm: g.larguraMm })),
       rotulo: m.rotulo ?? null,
+      modelo: m.modelo,
       parametros: parametrosCanonicos(m.parametros)
     }),
     (x, y) => nivel(x.levelId) - nivel(y.levelId) || x.pontos[0].x - y.pontos[0].x || x.pontos[0].y - y.pontos[0].y || cmpStr(x.tipo, y.tipo)
@@ -9603,15 +9606,16 @@ function quadroDeComponentes(model, quant, rotuloDoUso = (_spaceId, uso) => FICH
   }
   for (const g of model.guardaCorpos ?? []) {
     const espessura = g.espessuraMm ?? ESPESSURA_NOMINAL_DO_GUARDA_CORPO_MM;
-    const chave = `guarda:${g.tipo}:${g.material}:${g.alturaMm}:${espessura}:${g.itemCode}:${g.descricao}`;
+    const chave = `guarda:${g.modelo ?? ""}:${g.tipo}:${g.material}:${g.alturaMm}:${espessura}:${g.itemCode}:${g.descricao}`;
     const fechados = (espacosDoNivel.get(g.levelId) ?? []).filter((s2) => guardaCorposNoContorno([g], s2).length > 0);
     somar(
       chave,
       () => ({
         chave,
         grupo: g.tipo === "CORRIMAO" ? "Corrim\xE3os" : "Guarda-corpos",
-        tipo: ROTULO_DO_MATERIAL_DE_GUARDA_CORPO[g.material],
-        modelo: juntar([g.itemCode, g.descricao]),
+        // Com modelo do cadastro (0.117.0) o Tipo é o nome dele, como a esquadria; o material vai para o Modelo.
+        tipo: g.modelo || ROTULO_DO_MATERIAL_DE_GUARDA_CORPO[g.material],
+        modelo: juntar([g.modelo ? ROTULO_DO_MATERIAL_DE_GUARDA_CORPO[g.material] : null, g.itemCode, g.descricao]),
         medidas: `h ${cm(g.alturaMm)} cm \xB7 esp. ${cm(espessura)} cm`
       }),
       { id: g.id, levelId: g.levelId, ambientes: fechados.flatMap(nomesEm), soma: comprimentoDoGuardaCorpo(g) / 1e3 },
@@ -9648,20 +9652,20 @@ function quadroDeComponentes(model, quant, rotuloDoUso = (_spaceId, uso) => FICH
     );
   }
   for (const v of model.vagas ?? []) {
-    const chave = `vaga:${v.tipo}:${v.larguraMm}:${v.comprimentoMm}`;
+    const chave = `vaga:${v.modelo ?? ""}:${v.tipo}:${v.larguraMm}:${v.comprimentoMm}`;
     somar(
       chave,
-      () => ({ chave, grupo: "Vagas", tipo: ROTULO_DO_TIPO_DE_VAGA[v.tipo], modelo: "", medidas: `${cm(v.larguraMm)} \xD7 ${cm(v.comprimentoMm)} cm` }),
+      () => ({ chave, grupo: "Vagas", tipo: v.modelo || ROTULO_DO_TIPO_DE_VAGA[v.tipo], modelo: v.modelo ? ROTULO_DO_TIPO_DE_VAGA[v.tipo] : "", medidas: `${cm(v.larguraMm)} \xD7 ${cm(v.comprimentoMm)} cm` }),
       { id: v.id, levelId: v.levelId, ambientes: nomesEm(ambienteEm(v.levelId, v.at)), soma: v.larguraMm * v.comprimentoMm / 1e6 },
       m2
     );
   }
   for (const mu of model.muros ?? []) {
     const mureta = mu.tipo === "MURETA_COM_GRADE" && mu.alturaDaMuretaMm ? `mureta ${cm(mu.alturaDaMuretaMm)} cm` : null;
-    const chave = `muro:${mu.tipo}:${mu.alturaMm}:${mu.espessuraMm}:${mu.alturaDaMuretaMm ?? ""}`;
+    const chave = `muro:${mu.modelo ?? ""}:${mu.tipo}:${mu.alturaMm}:${mu.espessuraMm}:${mu.alturaDaMuretaMm ?? ""}`;
     somar(
       chave,
-      () => ({ chave, grupo: "Muros", tipo: ROTULO_DO_TIPO_DE_MURO[mu.tipo], modelo: "", medidas: juntar([`h ${cm(mu.alturaMm)} cm`, `esp. ${cm(mu.espessuraMm)} cm`, mureta]) }),
+      () => ({ chave, grupo: "Muros", tipo: mu.modelo || ROTULO_DO_TIPO_DE_MURO[mu.tipo], modelo: mu.modelo ? ROTULO_DO_TIPO_DE_MURO[mu.tipo] : "", medidas: juntar([`h ${cm(mu.alturaMm)} cm`, `esp. ${cm(mu.espessuraMm)} cm`, mureta]) }),
       { id: mu.id, levelId: mu.levelId, ambientes: [], soma: comprimentoDoMuro(mu) / 1e3 },
       metros
     );

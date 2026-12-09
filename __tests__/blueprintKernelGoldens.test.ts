@@ -856,17 +856,17 @@ const CASES: Record<string, { walls: Wall[]; spaces: number; hash: string }> = {
   grid3: {
     walls: grid(3),
     spaces: 9,
-    hash: '141b4e34c1601caf9cf06b64f35c31c0a838bc863cbbebeec5a2e85ef90cfca2',
+    hash: '9a898db22f239a153a5ce6bb96ce06373d98ae1c71f0b661c3623e3c598fedef',
   },
   grid7: {
     walls: grid(7),
     spaces: 49,
-    hash: '2970c0c7fb75573fb8265eaf7c124f15ff50621f09ade1beb2faaa66f5920b4b',
+    hash: 'd745dc18ca7c77c21a91fd81c35034ca83c910dbef4837ce3b05427162b5f194',
   },
   grid12: {
     walls: grid(12),
     spaces: 144,
-    hash: 'cab5ba949d9d8f2a06c00f739867b90bb64c429e0a11625a5d88f48b9bebf739',
+    hash: 'e8f53b7534226042cf05865c8bb959d27e860f2b31b711373b1965942c8f7f65',
   },
 
   // Três anéis encaixados sem se tocarem: exercita contenção entre componentes
@@ -874,7 +874,7 @@ const CASES: Record<string, { walls: Wall[]; spaces: number; hash: string }> = {
   ilhaAninhada: {
     walls: [...grid(1, 24000), ...grid(1, 12000, 6000, 6000), ...grid(1, 4000, 10000, 10000)],
     spaces: 3,
-    hash: '8fec1835265143a1bc0e1269d13af50a4a9da703a23c6dba2868244bc2073e65',
+    hash: 'fc3e7e3d5baab6f043806dc47c0a8173d9728d4a3daaadd1989550e1d021c434',
   },
 
   // 14 retas oblíquas em posição geral. O deslocamento quadrático na ponta superior
@@ -884,7 +884,7 @@ const CASES: Record<string, { walls: Wall[]; spaces: number; hash: string }> = {
   obliquos: {
     walls: Array.from({ length: 14 }, (_, i) => line(i * 700, 0, 9000 - i * i * 40, 9000)),
     spaces: 78,
-    hash: 'b05411e09dbaf125fb06378ef4bca001d9fb78c162289e687fab7deee63f9165',
+    hash: '72bfa0078079488893cc13896dbf35d3537eba76499d2a9eb09b331998c660ba',
   },
 
   // Verticais a 0 / 4000 / 4003 / 8000 / 8004 mm: pares dentro e fora da tolerância
@@ -895,7 +895,7 @@ const CASES: Record<string, { walls: Wall[]; spaces: number; hash: string }> = {
       ...[0, 3000, 6000].map((y) => line(0, y, 8004, y)),
     ],
     spaces: 4,
-    hash: '2be86105b5d7f68d182c1192d25f09cf1a9d0e85d177d4febae587f1ebb4388f',
+    hash: '56a65380811d87abefd2c2db59ff93c689410e989708f199fd1e907c5a5bf28b',
   },
 };
 
@@ -1030,6 +1030,10 @@ const CASES: Record<string, { walls: Wall[]; spaces: number; hash: string }> = {
  *   0.114.0 → 0.115.0 (08/12/2026): parede em linha de espessura diferente, encostada ponta com ponta, fica UNIDA no
  *   arranjo (`pontesEmLinha`) — nenhum dos seis casos tem esse encontro. Mesma prova: com a string em 0.114.0, goldens,
  *   marcos de casa/prédio e a suíte de planta (6501 testes) passaram; depois do bump as seis falhas foram todas de hash.
+ *
+ *   0.115.0 → 0.116.0 (09/12/2026): a ponta fina entrando no corpo da grossa também fica unida, e o grau dos vértices
+ *   (pontas soltas) usa os segmentos do arranjo — nenhum dos seis casos tem esse encontro, guarda-corpo ou pilar. Mesma
+ *   prova: com a string em 0.115.0, goldens, marcos e a suíte de planta (6505) passaram; depois, só hash.
  */
 describe('kernel geométrico · golden files', () => {
   it.each(Object.entries(CASES))('%s mantém o payload canônico', (_name, expected) => {

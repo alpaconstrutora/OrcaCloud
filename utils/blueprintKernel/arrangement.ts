@@ -580,7 +580,11 @@ function pontesEmLinha(paredes: readonly Wall[], tolerance: number): Segment[] {
           if (ux * vx + uy * vy <= 0) continue;
           const dx = q.x - p.x;
           const dy = q.y - p.y;
-          if (Math.abs((dx * ux + dy * uy) / cw) > tolerance) continue;
+          // Ao longo do eixo: encostada (até a tolerância de folga) ou ENTRANDO no corpo da outra até uma espessura da
+          // grossa (0.116.0 — no rascunho real, encostada arrastando, a de 15 cm entrou 18 mm na de 20 cm). Mais que
+          // isso já é correr lado a lado.
+          const aoLongo = (dx * ux + dy * uy) / cw;
+          if (aoLongo > tolerance || aoLongo < -Math.max(w.thicknessMm, o.thicknessMm)) continue;
           const lateral = Math.abs((dx * uy - dy * ux) / cw);
           // Até a tolerância o snap já une; além da meia diferença, a fina sai da largura da grossa.
           if (lateral <= tolerance || lateral > folgaLateral) continue;
@@ -967,25 +971,10 @@ export function vertexDegrees(
   level: Level,
   tolerance = DEFAULT_TOLERANCE_MM,
 ): Map<string, number> {
-  const paredes = model.walls.filter((w) => w.levelId === level.id);
-  const rawSegments: Segment[] = [
-    ...paredes.map((w) => ({ a: w.a, b: w.b })),
-    // A ponta encostada na parede em linha mais grossa está UNIDA, não solta (0.115.0) — ver `pontesEmLinha`.
-    ...pontesEmLinha(paredes, tolerance),
-    // ⚠️ SÓ os limites `DIVISA`. O contorno de TERRENO fica FORA do arranjo, e
-    // isso não é detalhe: um anel de lote em volta da casa fecharia uma face, a
-    // face viraria `Space`, e `computeQuantities` derivaria PISO dela. Medido:
-    // uma casa de 18,67 m² num lote de 30×30 passava a somar 900 m² de piso no
-    // orçamento. Era o mesmo estrago que a ferramenta Parede faria com alvenaria
-    // — só que na outra linha da planilha.
-    //
-    // `DIVISA` continua entrando, e é o que preserva o caso 11 (limite sem
-    // material divide o ambiente como uma parede dividiria): dividir cômodo é
-    // justamente o que ela sempre significou.
-    ...model.boundaries
-      .filter((b) => b.levelId === level.id && b.kind !== 'TERRENO' && b.kind !== 'RESTRICAO')
-      .map((b) => ({ a: b.a, b: b.b })),
-  ];
+  // Os MESMOS segmentos do arranjo (09/12/2026): grau 1 aqui é a bolinha "ponta solta" na tela, e a pergunta dela é
+  // a do arranjo — "o contorno fecha aqui?". Só paredes e divisas deixavam solta a parede que termina no guarda-corpo
+  // que fecha a varanda, ou no pilar — o ambiente fechava e a bolinha ficava.
+  const rawSegments = segmentosDoNivel(model, level, tolerance);
   const split = splitAtIntersections(rawSegments);
   const { vertices, indexOf } = snapVertices(
     split.flatMap((s) => [s.a, s.b]),

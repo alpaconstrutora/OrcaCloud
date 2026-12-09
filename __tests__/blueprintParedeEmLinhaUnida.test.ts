@@ -50,6 +50,17 @@ describe('parede em linha de espessura diferente, encostada ponta com ponta', ()
     expect(m.spaces).toHaveLength(2);
   });
 
+  it('a fina ENTRANDO no corpo da grossa (18 mm, como ficou no rascunho real ao encostar arrastando): unidas', () => {
+    const m = divisoria([2000, 0, 2000, 1500, 200], [2025, 1482, 2025, 3000, 150]);
+    expect(soltas(m)).toEqual([]);
+    expect(m.spaces).toHaveLength(2);
+  });
+
+  it('entrando mais que a espessura da grossa já é correr lado a lado — não une', () => {
+    const m = divisoria([2000, 0, 2000, 1500, 200], [2025, 1250, 2025, 3000, 150]);
+    expect(soltas(m)).toEqual(['2000,1500', '2025,1250']);
+  });
+
   it('com folga AO LONGO do eixo (10 cm entre as pontas) não une: é fresta, e o Juntar é que fecha', () => {
     const m = divisoria([2000, 0, 2000, 1500, 200], [2025, 1600, 2025, 3000, 150]);
     expect(soltas(m)).toEqual(['2000,1500', '2025,1600']);

@@ -16,6 +16,7 @@ import {
   gerarPortas,
   histogramaEspessura,
   mmPorPt,
+  ptParaModelo,
   type ArcoBezier,
   type ParaPixel,
   type ParedeAlvo,
@@ -24,6 +25,9 @@ import {
   type SegmentoVetor,
 } from '../../utils/blueprintVetor';
 import type { Underlay } from '../../utils/blueprintUnderlay';
+import type { Point } from '../../utils/blueprintKernel';
+import { contornoPeloClique } from '../../utils/blueprintLoteDeLinhas';
+import ContornosDoLoteImportado from './ContornosDoLoteImportado';
 
 /** F15: o que a tela mostra do rastreio pela IA (a prévia em si é desenhada no canvas, tracejada). */
 export interface ResumoDoRastreio {
@@ -82,6 +86,13 @@ export default function PainelGerarParedes({
   onRastrear,
   onAplicarRastreio,
   onDescartarRastreio,
+  onArmarClique,
+  cliqueArmado = false,
+  pontoClicado = null,
+  onLancarLote,
+  onTracarTerreno,
+  jaTemTerreno = false,
+  onPreviaDoLote,
 }: {
   underlay: Underlay | null;
   temFundo: boolean;
@@ -155,8 +166,26 @@ export default function PainelGerarParedes({
   onRastrear?: () => void;
   onAplicarRastreio?: () => void;
   onDescartarRastreio?: () => void;
+  /**
+   * O LOTE PELO TRAÇO (09/12/2026): "Clicar no contorno do lote" arma o clique no canvas; o ponto volta em
+   * `pontoClicado` (mm do modelo, `seq` novo a cada clique) e o traço vetorial ligado ao mais perto vira o contorno.
+   * Sem vetor (imagem), `onTracarTerreno` arma a ferramenta Terreno. Ausentes = a seção não aparece.
+   */
+  onArmarClique?: () => void;
+  cliqueArmado?: boolean;
+  pontoClicado?: { seq: number; p: Point } | null;
+  onLancarLote?: (aneis: Point[][], escolha: { terreno: number | null; criarLotes: boolean }) => void;
+  onTracarTerreno?: () => void;
+  jaTemTerreno?: boolean;
+  onPreviaDoLote?: (aneis: Point[][] | null) => void;
 }) {
   const inputRef = useRef<HTMLInputElement>(null);
+  /** O LOTE PELO TRAÇO: os contornos clicados (na ordem do clique), o que não fecha, a escolha e o aviso. */
+  const [aneisDoLote, setAneisDoLote] = useState<Point[][]>([]);
+  const [abertosDoLote, setAbertosDoLote] = useState<Point[][]>([]);
+  const [terrenoDoLote, setTerrenoDoLote] = useState<number | null>(0);
+  const [criarLotes, setCriarLotes] = useState(false);
+  const [avisoDoLote, setAvisoDoLote] = useState<string | null>(null);
   const [pagina, setPagina] = useState(1);
   const [lendo, setLendo] = useState(false);
   const [erro, setErro] = useState<string | null>(null);
@@ -183,6 +212,9 @@ export default function PainelGerarParedes({
     setExtraido(null);
     setEspessuraPt(null);
     setErro(null);
+    setAneisDoLote([]);
+    setAbertosDoLote([]);
+    setAvisoDoLote(null);
     if (!pranchaId) return;
 
     setBuscandoGuardado(true);
@@ -210,6 +242,36 @@ export default function PainelGerarParedes({
   // A aferição diz quantos milímetros reais vale um ponto de papel. É também a
   // resposta a "que escala é esta planta?" — 35,3 mm/pt é 1:100.
   const escala = underlay ? mmPorPt(underlay) : null;
+
+  // O CLIQUE NO CONTORNO: os traços vão ao modelo pela mesma conta das paredes (`ptParaModelo`), e o ligado ao mais
+  // perto do clique (até 50 cm) fecha o anel. Pelo `seq`: o mesmo clique não entra duas vezes.
+  const seqDoClique = pontoClicado?.seq ?? 0;
+  useEffect(() => {
+    if (!pontoClicado || !extraido || !underlay) return;
+    const segs = extraido.segmentos.map((sg) => ({ a: ptParaModelo(underlay, sg.a, extraido.paraPixel), b: ptParaModelo(underlay, sg.b, extraido.paraPixel) }));
+    const r = contornoPeloClique(segs, pontoClicado.p, 500);
+    if (r.anel) {
+      const anel = r.anel.map((q) => ({ x: Math.round(q.x), y: Math.round(q.y) }));
+      const chave = JSON.stringify(anel);
+      setAneisDoLote((atual) => (atual.some((a) => JSON.stringify(a) === chave) ? atual : [...atual, anel]));
+      setAvisoDoLote(null);
+    } else if (r.aberto) {
+      setAbertosDoLote([r.aberto]);
+      setAvisoDoLote(null);
+    } else {
+      setAvisoDoLote('Nenhum traço perto do clique — aproxime o zoom e clique em cima da linha do lote.');
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- só o clique novo (seq) dispara.
+  }, [seqDoClique]);
+  const chaveDaPrevia = JSON.stringify(aneisDoLote);
+  useEffect(() => {
+    if (!onPreviaDoLote) return;
+    const aneis = JSON.parse(chaveDaPrevia) as Point[][];
+    onPreviaDoLote(aneis.length > 0 ? aneis : null);
+  }, [chaveDaPrevia, onPreviaDoLote]);
+  useEffect(() => () => onPreviaDoLote?.(null), [onPreviaDoLote]);
+  const terrenoValido = terrenoDoLote !== null && terrenoDoLote < aneisDoLote.length ? terrenoDoLote : null;
+  const loteQueEntra = (terrenoValido !== null ? 1 : 0) + (criarLotes ? aneisDoLote.length - (terrenoValido !== null ? 1 : 0) : 0);
 
   const grupos = useMemo(
     () => (extraido ? histogramaEspessura(extraido.segmentos).slice(0, 8) : []),
@@ -716,6 +778,91 @@ export default function PainelGerarParedes({
                 {rastreio.modelo ? ` Modelo: ${rastreio.modelo}.` : ''}
               </p>
             </div>
+          )}
+        </div>
+      )}
+
+      {/* ── LOTE PELO TRAÇO (09/12/2026) ───────────────────────────────── */}
+      {onLancarLote && !semAfericao && !buscandoGuardado && (
+        <div className="mt-5 border-t border-slate-200 pt-4" data-testid="lote-pelo-traco">
+          <h3 className="text-xs font-semibold text-slate-700">Lote / terreno</h3>
+          {extraido ? (
+            <>
+              <p className="mt-1 text-[11px] leading-relaxed text-slate-500">
+                Clique na linha do contorno do lote, no desenho: o traço ligado a ela vira o contorno. Clique em outros
+                contornos para lançá-los como lotes.
+              </p>
+              <div className="mt-2 flex items-center gap-2">
+                <button
+                  type="button"
+                  onClick={onArmarClique}
+                  disabled={!onArmarClique}
+                  aria-pressed={cliqueArmado}
+                  className="inline-flex items-center gap-1.5 rounded-md border border-slate-300 bg-white px-2.5 py-1.5 text-xs font-medium text-slate-700 hover:bg-slate-50 aria-pressed:border-blue-500 aria-pressed:text-blue-700"
+                >
+                  <SquareDashedMousePointer className="h-3.5 w-3.5" />
+                  {cliqueArmado ? 'Clique na linha do lote no desenho…' : 'Clicar no contorno do lote'}
+                </button>
+                {aneisDoLote.length + abertosDoLote.length > 0 && (
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setAneisDoLote([]);
+                      setAbertosDoLote([]);
+                      setTerrenoDoLote(0);
+                    }}
+                    className="inline-flex items-center gap-1 rounded-md px-2 py-1.5 text-xs font-medium text-slate-500 hover:text-slate-700"
+                  >
+                    <X className="h-3.5 w-3.5" />
+                    Limpar
+                  </button>
+                )}
+              </div>
+              {avisoDoLote && <p className="mt-1 text-[11px] text-amber-700">{avisoDoLote}</p>}
+              {aneisDoLote.length + abertosDoLote.length > 0 && (
+                <>
+                  <ContornosDoLoteImportado
+                    aneis={aneisDoLote}
+                    abertos={abertosDoLote}
+                    terreno={terrenoValido}
+                    onTerreno={setTerrenoDoLote}
+                    criarLotes={criarLotes}
+                    onCriarLotes={setCriarLotes}
+                    jaTemTerreno={jaTemTerreno}
+                  />
+                  <button
+                    type="button"
+                    onClick={() => {
+                      onLancarLote(aneisDoLote, { terreno: terrenoValido, criarLotes });
+                      setAneisDoLote([]);
+                      setAbertosDoLote([]);
+                      setTerrenoDoLote(0);
+                    }}
+                    disabled={loteQueEntra === 0 || ocupado}
+                    title={loteQueEntra === 0 ? (aneisDoLote.length === 0 ? 'O traço clicado não fecha: clique num contorno fechado' : 'Escolha o terreno ou marque criar os lotes') : undefined}
+                    className="mt-2 inline-flex items-center gap-1.5 rounded-md bg-blue-600 px-3 py-1.5 text-xs font-medium text-white hover:bg-blue-700 disabled:opacity-40"
+                  >
+                    <Wand2 className="h-3.5 w-3.5" />
+                    Lançar o lote
+                  </button>
+                </>
+              )}
+            </>
+          ) : (
+            <>
+              <p className="mt-1 text-[11px] leading-relaxed text-slate-500">
+                Sem o traço vetorial (prancha em imagem, ou o PDF ainda não apontado acima) não há linha para clicar.
+                Trace o lote com a ferramenta Terreno por cima do fundo aferido: os cliques nos vértices fecham o contorno.
+              </p>
+              <button
+                type="button"
+                onClick={onTracarTerreno}
+                disabled={!onTracarTerreno}
+                className="mt-2 inline-flex items-center gap-1.5 rounded-md border border-slate-300 bg-white px-2.5 py-1.5 text-xs font-medium text-slate-700 hover:bg-slate-50"
+              >
+                Traçar com a ferramenta Terreno
+              </button>
+            </>
           )}
         </div>
       )}

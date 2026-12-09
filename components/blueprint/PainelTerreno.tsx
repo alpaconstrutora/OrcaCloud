@@ -176,6 +176,8 @@ interface Props {
   onPapel: (papel: BoundaryPapel | null) => void;
   /** Faixa restrita selecionada (E3.1): tipo e faixa. */
   onRestricao?: (campos: { tipo?: TipoDeRestricaoDoLote; faixaMm?: number }) => void;
+  /** 09/12/2026: o limite solto (DIVISA) selecionado passa para a camada Lote/Terreno. */
+  onPassarParaTerreno?: () => void;
   /** Afastamento progressivo aplicado na altura desenhada (mm), quando supera os recuos fixos. */
   afastamentoProgressivoMm?: number | null;
   /** Conferência do lote contra o vocabulário (testada e área mínimas). */
@@ -277,6 +279,7 @@ export default function PainelTerreno({
   onComprimento,
   onPapel,
   onRestricao,
+  onPassarParaTerreno,
   afastamentoProgressivoMm = null,
   avisosDoLote = [],
   recuos,
@@ -793,6 +796,16 @@ export default function PainelTerreno({
             {divisaSelecionada.kind === 'TERRENO' ? 'Divisa do lote' : divisaSelecionada.kind === 'RESTRICAO' ? 'Faixa restrita' : 'Limite solto'}{' '}
             selecionado
           </p>
+          {divisaSelecionada.kind === 'DIVISA' && onPassarParaTerreno && (
+            <button
+              type="button"
+              onClick={onPassarParaTerreno}
+              title="O limite (e os outros limites soltos selecionados) vira divisa do terreno do estudo — camada Lote/Terreno. Ctrl+Z desfaz."
+              className="mt-2 rounded-md border border-emerald-300 bg-emerald-50 px-2 py-1 text-xs font-medium text-emerald-800 transition-colors hover:bg-emerald-100"
+            >
+              Passar para Lote/Terreno
+            </button>
+          )}
 
           {/* FAIXA RESTRITA (E3.1): tipo e largura da faixa. A faixa fica para
               dentro do lote e é subtraída do envelope quando a linha corre pela

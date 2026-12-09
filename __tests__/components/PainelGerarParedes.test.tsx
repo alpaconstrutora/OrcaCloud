@@ -194,3 +194,59 @@ describe('PainelGerarParedes · rastrear com IA (F15)', () => {
     expect(screen.getByText(/pode estar incompleta/i)).toBeInTheDocument();
   });
 });
+
+/**
+ * O LOTE PELO TRAÇO (09/12/2026). Pedido: "inserir > importar (pdf ou imagem…)" cria o lote. No PDF vetorial o clique
+ * no contorno pega o traço inteiro; na imagem (sem vetor) não há traço — o lote é traçado com a ferramenta Terreno
+ * por cima do fundo aferido, e o painel diz isso e arma a ferramenta.
+ */
+describe('PainelGerarParedes · lote pelo traço', () => {
+  // Fundo identidade: ponto de papel (x, y) → modelo (x, −y). Um quadrado de 10 × 10 m e um traço solto de parede.
+  const QUADRADO = [
+    { a: { x: 0, y: 0 }, b: { x: 10000, y: 0 }, larguraPt: 0.3 },
+    { a: { x: 10000, y: 0 }, b: { x: 10000, y: 10000 }, larguraPt: 0.3 },
+    { a: { x: 10000, y: 10000 }, b: { x: 0, y: 10000 }, larguraPt: 0.3 },
+    { a: { x: 0, y: 10000 }, b: { x: 0, y: 0 }, larguraPt: 0.3 },
+  ];
+  const comLote = (extra: Record<string, unknown> = {}) => ({
+    ...base,
+    semAfericao: false,
+    onVetorGuardado: vi.fn().mockResolvedValue({ segmentos: QUADRADO, arcos: [], temArcos: false, paraPixel: [1, 0, 0, 1, 0, 0] }),
+    onArmarClique: vi.fn(),
+    onLancarLote: vi.fn(),
+    onTracarTerreno: vi.fn(),
+    jaTemTerreno: false,
+    ...extra,
+  });
+
+  it('clicar no contorno: lista o anel e "Lançar" entrega o terreno escolhido', async () => {
+    const props = comLote();
+    const { rerender } = render(<PainelGerarParedes {...props} />);
+    fireEvent.click(await screen.findByRole('button', { name: /Clicar no contorno do lote/ }));
+    expect(props.onArmarClique).toHaveBeenCalled();
+    rerender(<PainelGerarParedes {...props} pontoClicado={{ seq: 1, p: { x: 10010, y: -5000 } }} />);
+    expect(await screen.findByText(/100,00 m²/)).toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: /Lançar o lote/ }));
+    expect(props.onLancarLote).toHaveBeenCalledTimes(1);
+    const [aneis, escolha] = props.onLancarLote.mock.calls[0];
+    expect(aneis).toHaveLength(1);
+    expect(aneis[0]).toHaveLength(4);
+    expect(escolha).toEqual({ terreno: 0, criarLotes: false });
+  });
+
+  it('clique longe do traço: diz que não achou, e não lista nada', async () => {
+    const props = comLote();
+    const { rerender } = render(<PainelGerarParedes {...props} />);
+    await screen.findByRole('button', { name: /Clicar no contorno do lote/ });
+    rerender(<PainelGerarParedes {...props} pontoClicado={{ seq: 1, p: { x: 5000, y: -5000 } }} />);
+    expect(await screen.findByText(/Nenhum traço perto do clique/)).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: /Lançar o lote/ })).not.toBeInTheDocument();
+  });
+
+  it('prancha sem vetor (imagem): manda traçar com a ferramenta Terreno e arma a ferramenta', async () => {
+    const props = comLote({ onVetorGuardado: vi.fn().mockResolvedValue(null) });
+    render(<PainelGerarParedes {...props} />);
+    fireEvent.click(await screen.findByRole('button', { name: /Traçar com a ferramenta Terreno/ }));
+    expect(props.onTracarTerreno).toHaveBeenCalled();
+  });
+});

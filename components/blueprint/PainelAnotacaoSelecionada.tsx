@@ -42,13 +42,15 @@ interface Props {
   onExcluir: () => void;
   /** F11: a região hachurada vira o CONTORNO do gerador de plantas (abre a tela Gerar). */
   onGerarPlantaAqui?: () => void;
+  /** 09/12/2026: a LINHA da planta passa para a camada Lote/Terreno (vira as divisas do terreno). */
+  onPassarParaTerreno?: () => void;
 }
 
 const ROTULO_TRACO: Record<TracoDaAnotacao, string> = { CONTINUO: 'Contínuo', TRACEJADO: 'Tracejado', PONTILHADO: 'Pontilhado' };
 const ROTULO_HACHURA: Record<PadraoDeHachura, string> = { DIAGONAL: 'Diagonal 45°', CRUZADA: 'Cruzada', PONTOS: 'Pontos', SOLIDA: 'Sólida (translúcida)' };
 const nomeDaVista = (a: Anotacao) => (a.vista.tipo === 'PLANTA' ? 'planta' : a.vista.tipo === 'CORTE' ? 'corte' : `elevação ${a.vista.direcao.toLowerCase().replace('_', ' ')}`);
 
-export default function PainelAnotacaoSelecionada({ anotacao: a, todas = [], onProps, onExcluir, onGerarPlantaAqui }: Props) {
+export default function PainelAnotacaoSelecionada({ anotacao: a, todas = [], onProps, onExcluir, onGerarPlantaAqui, onPassarParaTerreno }: Props) {
   if (!a) return null;
   // F7: o que os botoes de ordem gravariam; null = nao ha o que fazer (o botao diz por que).
   const paraFrente = ordemAoMover(todas, a, 'FRENTE');
@@ -221,6 +223,16 @@ export default function PainelAnotacaoSelecionada({ anotacao: a, todas = [], onP
           Enviar para trás
         </button>
         {/* F11: o vídeo — desenhar o contorno e pedir a planta dentro dele. */}
+        {a.tipo === 'LINHA' && a.vista.tipo === 'PLANTA' && onPassarParaTerreno && (
+          <button
+            type="button"
+            onClick={onPassarParaTerreno}
+            title="A linha vira as divisas do terreno do estudo (camada Lote/Terreno): cada trecho, uma divisa. Ctrl+Z desfaz."
+            className="rounded-md border border-emerald-300 bg-emerald-50 px-2 py-1 text-xs font-medium text-emerald-800 transition-colors hover:bg-emerald-100"
+          >
+            Passar para Lote/Terreno
+          </button>
+        )}
         {a.tipo === 'HACHURA' && onGerarPlantaAqui && (
           <button
             type="button"

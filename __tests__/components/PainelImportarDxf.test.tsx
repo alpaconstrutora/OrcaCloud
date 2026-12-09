@@ -159,7 +159,7 @@ describe('importar DXF · o que entra', () => {
     // E o botão diz por quê.
     fireEvent.change(screen.getByLabelText('Camada COTAS'), { target: { value: '' } });
     expect(screen.getByText('Nenhuma camada de parede marcada.')).toBeTruthy();
-    expect(screen.getByRole('button', { name: /Importar/ }).getAttribute('title')).toBe('Marque ao menos uma camada de parede');
+    expect(screen.getByRole('button', { name: /Importar/ }).getAttribute('title')).toBe('Marque ao menos uma camada de parede ou de lote');
   });
 });
 
@@ -703,5 +703,90 @@ describe('importar DXF · o papel de cada camada (02/12/2026)', () => {
     fireEvent.change(screen.getByLabelText('Camada TOP - MURO'), { target: { value: 'PAREDE' } });
     expect((screen.getByLabelText('Camada TOP - MURO') as HTMLSelectElement).value).toBe('PAREDE');
     expect(screen.getByTestId('resumo-outros-elementos').textContent).toBe('1 guarda-corpo(s)');
+  });
+});
+
+describe('importar DXF · lote/terreno pela camada (09/12/2026)', () => {
+  /** Paredes + camada LOTE com dois contornos fechados: um 20 × 30 m (o terreno) e um 10 × 10 m ao lado. */
+  function dxfComLote(): string {
+    const L = (camada: string, x1: number, y1: number, x2: number, y2: number) => ['0', 'LINE', '8', camada, '10', String(x1), '20', String(y1), '11', String(x2), '21', String(y2)];
+    const ret = (x: number, y: number, w: number, h: number) => [
+      ...L('LOTE', x, y, x + w, y), ...L('LOTE', x + w, y, x + w, y + h), ...L('LOTE', x + w, y + h, x, y + h), ...L('LOTE', x, y + h, x, y),
+    ];
+    return [
+      '0', 'SECTION', '2', 'ENTITIES',
+      ...L('PAREDE', 1000, 1000, 5000, 1000), ...L('PAREDE', 1000, 1150, 5000, 1150),
+      ...ret(0, 0, 20000, 30000), ...ret(25000, 0, 10000, 10000),
+      '0', 'ENDSEC', '0', 'EOF',
+    ].join('\n');
+  }
+
+  it('a camada LOTE chega como Lote/Terreno; o maior contorno vira o terreno e o outro um lote, no mesmo lote das paredes', async () => {
+    const { onImportar } = await abrirComArquivo(dxfComLote());
+    expect((screen.getByLabelText('Camada LOTE') as HTMLSelectElement).value).toBe('TERRENO');
+    expect(screen.getByText(/600,00 m²/)).toBeTruthy();
+    expect((screen.getByLabelText(/Contorno 1 como terreno/) as HTMLInputElement).checked).toBe(true);
+    fireEvent.click(screen.getByLabelText(/Criar os demais como lotes do loteamento \(1\)/));
+    fireEvent.click(screen.getByRole('button', { name: /^Importar/ }));
+    await waitFor(() => expect(onImportar).toHaveBeenCalled());
+    const lote = onImportar.mock.calls[0][0] as Array<{ type: string; kind?: string; a?: { x: number; y: number }; b?: { x: number; y: number }; numero?: string; pontos?: unknown[] }>;
+    const terreno = lote.filter((c) => c.type === 'AddBoundary' && c.kind === 'TERRENO');
+    expect(terreno).toHaveLength(4);
+    const xs = terreno.flatMap((c) => [c.a!.x, c.b!.x]);
+    expect(Math.max(...xs) - Math.min(...xs)).toBe(20000);
+    const lotes = lote.filter((c) => c.type === 'AddLote');
+    expect(lotes.map((c) => c.numero)).toEqual(['1']);
+    expect(lote.some((c) => c.type === 'AddWall')).toBe(true);
+  });
+
+  it('só a camada de lote, sem parede: o Importar liga e entra só o terreno', async () => {
+    const { onImportar } = await abrirComArquivo(dxfComLote());
+    fireEvent.change(screen.getByLabelText('Camada PAREDE'), { target: { value: '' } });
+    fireEvent.click(screen.getByRole('button', { name: /^Importar/ }));
+    await waitFor(() => expect(onImportar).toHaveBeenCalled());
+    expect([...new Set((onImportar.mock.calls[0][0] as Array<{ type: string }>).map((c) => c.type))]).toEqual(['AddBoundary']);
+  });
+});
+
+describe('importar DXF · a camada do lote escolhida no desenho (09/12/2026)', () => {
+  /** Camada de nome neutro ("CONTORNO") — o palpite não a pega; a pessoa aponta no desenho guardado. */
+  function dxfComContornoNeutro(): string {
+    const L = (camada: string, x1: number, y1: number, x2: number, y2: number) => ['0', 'LINE', '8', camada, '10', String(x1), '20', String(y1), '11', String(x2), '21', String(y2)];
+    return [
+      '0', 'SECTION', '2', 'ENTITIES',
+      ...L('PAREDE', 1000, 1000, 5000, 1000), ...L('PAREDE', 1000, 1150, 5000, 1150),
+      ...L('CONTORNO', 0, 0, 20000, 0), ...L('CONTORNO', 20000, 0, 20000, 30000), ...L('CONTORNO', 20000, 30000, 0, 30000), ...L('CONTORNO', 0, 30000, 0, 0),
+      '0', 'ENDSEC', '0', 'EOF',
+    ].join('\n');
+  }
+  const guardado = () => ({ v: 1 as const, nomeArquivo: 'planta.dxf', mmPorUnidade: 1, camada: 'PAREDE', modo: 'FACES' as const, espessuraMm: 150, dx: 1000, dy: 2000, texto: dxfComContornoNeutro() });
+
+  it('armar o clique, clicar na linha do contorno: a camada dela passa a Lote/Terreno', async () => {
+    const onArmarClique = vi.fn();
+    const { model, levelId } = comNivel();
+    const props = { model, levelIdAtivo: levelId, onImportar: vi.fn(), onDesenhoGuardado: async () => guardado(), onArmarClique };
+    const { rerender } = render(<PainelImportarDxf {...props} />);
+    await waitFor(() => expect(screen.getByTestId('desenho-guardado')).toBeTruthy());
+    fireEvent.click(screen.getByRole('button', { name: /Gerar de novo com este desenho/ }));
+    await waitFor(() => expect(screen.getByLabelText('Camada CONTORNO')).toBeTruthy());
+    expect((screen.getByLabelText('Camada CONTORNO') as HTMLSelectElement).value).toBe('');
+    fireEvent.click(screen.getByRole('button', { name: /Apontar a linha do lote no desenho/ }));
+    expect(onArmarClique).toHaveBeenCalled();
+    // A linha x = 0 do arquivo está em x = 1000 no modelo (o deslocamento guardado).
+    rerender(<PainelImportarDxf {...props} pontoClicado={{ seq: 1, p: { x: 1040, y: 17000 } }} />);
+    await waitFor(() => expect((screen.getByLabelText('Camada CONTORNO') as HTMLSelectElement).value).toBe('TERRENO'));
+    expect(screen.getByText(/600,00 m²/)).toBeTruthy();
+  });
+
+  it('clique longe de qualquer linha: avisa, e nada muda', async () => {
+    const { model, levelId } = comNivel();
+    const props = { model, levelIdAtivo: levelId, onImportar: vi.fn(), onDesenhoGuardado: async () => guardado(), onArmarClique: vi.fn() };
+    const { rerender } = render(<PainelImportarDxf {...props} />);
+    await waitFor(() => expect(screen.getByTestId('desenho-guardado')).toBeTruthy());
+    fireEvent.click(screen.getByRole('button', { name: /Gerar de novo com este desenho/ }));
+    await waitFor(() => expect(screen.getByLabelText('Camada CONTORNO')).toBeTruthy());
+    rerender(<PainelImportarDxf {...props} pontoClicado={{ seq: 1, p: { x: 11000, y: 17000 } }} />);
+    await waitFor(() => expect(screen.getByTestId('clique-camada-lote').textContent).toMatch(/Nenhuma linha perto do clique/));
+    expect((screen.getByLabelText('Camada CONTORNO') as HTMLSelectElement).value).toBe('');
   });
 });

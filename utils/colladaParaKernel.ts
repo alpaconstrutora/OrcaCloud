@@ -112,6 +112,8 @@ export interface ColladaPreparado {
   pavimentos: PavimentoLido[];
   resumo: ResumoCollada;
   avisos: string[];
+  /** Os triângulos posicionados (mm, Z para cima), com o grupo de origem — o LOTE pelo grupo sai deles (09/12/2026). */
+  triangulos: TrianguloNoMundo[];
 }
 
 type V3 = [number, number, number];
@@ -576,5 +578,6 @@ export function prepararCollada(texto: string, o: OpcoesDeReconhecimento = OPCOE
       ),
     },
     avisos,
+    triangulos,
   };
 }

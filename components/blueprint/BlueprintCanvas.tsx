@@ -1582,6 +1582,12 @@ interface Props {
    * `null` como limpeza faria um Escape distraído apagar o recorte confirmado.
    */
   onRegiaoDefinida?: (r: { x0: number; y0: number; x1: number; y1: number } | null) => void;
+  /**
+   * CLIQUE ARMADO (09/12/2026): um painel pediu "clique no desenho" (o contorno do lote no PDF, a camada do lote no
+   * desenho guardado do DXF). Presente, o próximo clique esquerdo devolve o PONTO DO MUNDO e não faz mais nada — a
+   * ferramenta ativa não desenha. Escape devolve `null` (desistir). Quem recebe desarma: é de um tiro só.
+   */
+  onPontoArmado?: ((p: Point | null) => void) | null;
   /** Em calibração: recebe os dois pontos clicados, em PIXEL DA IMAGEM. */
   onCalibrar?: (p1: PontoPx, p2: PontoPx) => void;
   /** Formas MEDIDAS já gravadas, para desenhar. */
@@ -1887,6 +1893,7 @@ export default function BlueprintCanvas({
   atenuados = SEM_OCULTOS,
   terrenoEmMeioTom = false,
   onRegiaoDefinida,
+  onPontoArmado = null,
   mostrarCotas = false,
   mostrarCotaInterna = false,
   mostrarRotulosAmbiente = false,
@@ -11167,6 +11174,11 @@ export default function BlueprintCanvas({
     // Interceptar aqui, e não dentro de um `tool`, é o que mantém a região
     // ortogonal: ela pode ser marcada com parede, medir ou selecionar ativos,
     // sem que nenhum desses caminhos precise saber que ela existe.
+    // CLIQUE ARMADO — também antes de tudo, pelo mesmo motivo da região.
+    if (onPontoArmado) {
+      onPontoArmado({ x: Math.round(mundo.x), y: Math.round(mundo.y) });
+      return;
+    }
     if (regiaoArmada) {
       setArrastoRegiao({ origem: arredondar(mundo), atual: arredondar(mundo) });
       canvasRef.current?.setPointerCapture(e.pointerId);
@@ -12487,6 +12499,7 @@ export default function BlueprintCanvas({
     }
 
     if (e.key === 'Escape') {
+      onPontoArmado?.(null);
       setCadeia([]);
       setTrechos([]);
       // Desistir do arraste em curso: a abertura fica onde estava, porque o
@@ -12563,7 +12576,9 @@ export default function BlueprintCanvas({
             movendoSelecao ||
             arrastandoUnidade?.moveu
             ? 'grabbing'
-            : tool === 'mover'
+            : onPontoArmado
+              ? 'crosshair'
+              : tool === 'mover'
               ? 'grab'
               : laco
                 ? 'crosshair'

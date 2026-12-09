@@ -7,18 +7,44 @@
  * O `.skp` não entra aqui: é binário fechado. No SketchUp, Arquivo › Exportar
  * › Modelo 3D › COLLADA (.dae) — o texto do painel diz isso.
  */
-import React, { useCallback, useMemo, useState } from 'react';
+import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import { AlertTriangle, Check, FileUp, Loader2 } from 'lucide-react';
-import type { BlueprintModel, Command } from '../../utils/blueprintKernel';
+import type { BlueprintModel, Command, Point } from '../../utils/blueprintKernel';
 import { novoUid } from '../../utils/blueprintKernel';
 import { caixaDePontos, caixaDoDesenho, deslocamentoDaImportacao, type AncoragemIfc } from '../../utils/ancoragemImportacao';
 import { encostarNasFaces } from '../../utils/ifcEncostarParedes';
 import { IGNORAR_NOS_PADRAO, OPCOES_PADRAO, prepararCollada, type ColladaPreparado, type OpcoesDeReconhecimento } from '../../utils/colladaParaKernel';
+import { comandosDoLoteImportado, contornoDosTriangulos, medidasDoAnel, NOME_DE_CAMADA_DE_LOTE } from '../../utils/blueprintLoteDeLinhas';
+import { useConfirmOuNulo } from '../ui/confirm';
+import ContornosDoLoteImportado from './ContornosDoLoteImportado';
 
 interface Props {
   model: BlueprintModel;
   levelIdAtivo: string | null;
   onImportar: (comandos: Command[]) => void;
+  /** LOTE (09/12/2026): os contornos do grupo Lote/Terreno, em mm do modelo, para a prévia tracejada; null = nada. */
+  onPreviaDoLote?: (aneis: Point[][] | null) => void;
+}
+
+/**
+ * Os GRUPOS COM SUPERFÍCIE (09/12/2026): os que têm faces olhando para cima (ou para baixo, em declive inclusive)
+ * somando ao menos 10 m² em planta — o chão do terreno, a laje. O topo de uma parede (6 m × 15 cm) não chega lá, e a
+ * lista não vira a lista de todas as paredes.
+ */
+const AREA_MINIMA_DO_GRUPO_M2 = 10;
+function gruposComSuperficie(tris: ColladaPreparado['triangulos']): { nome: string; areaM2: number }[] {
+  const area = new Map<string, number>();
+  for (const t of tris) {
+    if (!t.origem) continue;
+    const [a, b, c] = t.p;
+    const ux = b[0] - a[0], uy = b[1] - a[1], uz = b[2] - a[2];
+    const vx = c[0] - a[0], vy = c[1] - a[1], vz = c[2] - a[2];
+    const nx = uy * vz - uz * vy, ny = uz * vx - ux * vz, nz = ux * vy - uy * vx;
+    const n = Math.hypot(nx, ny, nz);
+    if (n === 0 || Math.abs(nz) / n < 0.2) continue;
+    area.set(t.origem, (area.get(t.origem) ?? 0) + Math.abs(nz) / 2 / 1e6);
+  }
+  return [...area].filter(([, m2]) => m2 >= AREA_MINIMA_DO_GRUPO_M2).map(([nome, areaM2]) => ({ nome, areaM2 })).sort((x, y) => y.areaM2 - x.areaM2);
 }
 
 const m2 = (mm: number) => (mm / 1000).toFixed(2).replace('.', ',');
@@ -26,7 +52,7 @@ const NOVO_PAVIMENTO = 'NOVO';
 /** Nome do pavimento criado na importação: "Pavimento +2,80". */
 const nomeDoNovoPavimento = (elevacaoMm: number) => `Pavimento ${elevacaoMm < 0 ? '−' : '+'}${m2(Math.abs(elevacaoMm))}`;
 
-export default function PainelImportarCollada({ model, levelIdAtivo, onImportar }: Props) {
+export default function PainelImportarCollada({ model, levelIdAtivo, onImportar, onPreviaDoLote }: Props) {
   const [lendo, setLendo] = useState(false);
   const [erro, setErro] = useState<string | null>(null);
   const [texto, setTexto] = useState<{ nome: string; xml: string } | null>(null);
@@ -36,12 +62,20 @@ export default function PainelImportarCollada({ model, levelIdAtivo, onImportar 
   const [importarAberturas, setImportarAberturas] = useState(true);
   /** Pavimento do desenho escolhido para cada grupo de cota lido (índice → levelId, ou `NOVO` para criar na cota — P2.32). */
   const [parPavimento, setParPavimento] = useState<Record<number, string>>({});
+  /** LOTE: o papel escolhido à mão por grupo (vence o palpite pelo nome), o contorno do terreno e os demais como lotes. */
+  const [papelDoGrupo, setPapelDoGrupo] = useState<Record<string, 'TERRENO' | ''>>({});
+  const [terrenoEscolhido, setTerrenoEscolhido] = useState<number | null>(0);
+  const [criarLotes, setCriarLotes] = useState(false);
+  const confirmar = useConfirmOuNulo();
 
   const preparar = useCallback(async (arquivo: File) => {
     setLendo(true);
     setErro(null);
     setTexto(null);
     setParPavimento({});
+    setPapelDoGrupo({});
+    setTerrenoEscolhido(0);
+    setCriarLotes(false);
     try {
       if (/\.skp$/i.test(arquivo.name)) throw new Error('O .skp é o formato binário fechado do SketchUp e não pode ser lido aqui. No SketchUp: Arquivo › Exportar › Modelo 3D › COLLADA (.dae), e importe o .dae.');
       setTexto({ nome: arquivo.name, xml: await arquivo.text() });
@@ -64,8 +98,30 @@ export default function PainelImportarCollada({ model, levelIdAtivo, onImportar 
 
   const encostado = useMemo(() => (r ? encostarNasFaces(r.paredes.map((p) => ({ ...p }))) : null), [r]);
   const paredes = encostado?.paredes ?? [];
-  const pegada = caixaDePontos(paredes.flatMap((p) => [p.a, p.b]));
+  // LOTE PELO GRUPO (09/12/2026): o nome do grupo faz o papel do nome da camada no DXF.
+  const grupos = useMemo(() => (r ? gruposComSuperficie(r.triangulos) : []), [r]);
+  const papelDe = (nome: string): 'TERRENO' | '' => papelDoGrupo[nome] ?? (NOME_DE_CAMADA_DE_LOTE.test(nome) ? 'TERRENO' : '');
+  const gruposDoLote = grupos.filter((g) => papelDe(g.nome) === 'TERRENO').map((g) => g.nome);
+  const chaveDosGrupos = gruposDoLote.join('\u0000');
+  const aneisDoLote = useMemo(() => {
+    if (!r || !chaveDosGrupos) return [] as Point[][];
+    const doLote = new Set(chaveDosGrupos.split('\u0000'));
+    return contornoDosTriangulos(r.triangulos.filter((t) => t.origem && doLote.has(t.origem))).sort((x, y) => medidasDoAnel(y).areaM2 - medidasDoAnel(x).areaM2);
+  }, [r, chaveDosGrupos]);
+  const terrenoValido = terrenoEscolhido !== null && terrenoEscolhido < aneisDoLote.length ? terrenoEscolhido : null;
+  const lotesQueEntram = criarLotes ? aneisDoLote.length - (terrenoValido !== null ? 1 : 0) : 0;
+  const doLoteQueEntra = levelIdAtivo ? (terrenoValido !== null ? 1 : 0) + lotesQueEntram : 0;
+  const pegada = caixaDePontos([...paredes.flatMap((p) => [p.a, p.b]), ...aneisDoLote.flat()]);
   const { dx, dy } = deslocamentoDaImportacao(ancoragem, pegada, caixaDoDesenho(model));
+  const aneisNoModelo = aneisDoLote.map((anel) => anel.map((p) => ({ x: Math.round(p.x + dx), y: Math.round(p.y + dy) })));
+  const chaveDaPrevia = JSON.stringify(aneisNoModelo);
+  useEffect(() => {
+    if (!onPreviaDoLote) return;
+    const aneis = JSON.parse(chaveDaPrevia) as Point[][];
+    onPreviaDoLote(aneis.length > 0 ? aneis : null);
+  }, [chaveDaPrevia, onPreviaDoLote]);
+  useEffect(() => () => onPreviaDoLote?.(null), [onPreviaDoLote]);
+  const jaTemTerreno = !!levelIdAtivo && model.boundaries.some((b) => b.levelId === levelIdAtivo && b.kind === 'TERRENO');
   const longe = !!pegada && Math.max(Math.abs(pegada.minX), Math.abs(pegada.maxX), Math.abs(pegada.minY), Math.abs(pegada.maxY)) > 900_000;
 
   /** O pavimento do desenho a meio metro da cota lida (a sugestão); sem nenhum, CRIAR na cota (P2.32). Quem confirma é a pessoa. */
@@ -75,8 +131,13 @@ export default function PainelImportarCollada({ model, levelIdAtivo, onImportar 
   };
   const pavimentoDe = (i: number, elevationMm: number) => parPavimento[i] ?? sugestaoDePavimento(elevationMm);
 
-  function importar() {
-    if (!r || paredes.length === 0) return;
+  async function importar() {
+    if (!r || paredes.length + doLoteQueEntra === 0) return;
+    // LOTE: substituir o terreno do pavimento é perguntado antes de qualquer coisa entrar (guia §14).
+    if (terrenoValido !== null && jaTemTerreno && confirmar) {
+      const ok = await confirmar({ title: 'Substituir o terreno atual?', message: 'O pavimento já tem terreno. O contorno importado toma o lugar dele (Ctrl+Z desfaz).', confirmLabel: 'Substituir', variant: 'warning' });
+      if (!ok) return;
+    }
     const comandos: Command[] = [];
     r.pavimentos.forEach((pav, i) => {
       const escolha = pavimentoDe(i, pav.elevationMm);
@@ -118,6 +179,9 @@ export default function PainelImportarCollada({ model, levelIdAtivo, onImportar 
         }
       }
     });
+    if (doLoteQueEntra > 0 && levelIdAtivo) {
+      comandos.push(...comandosDoLoteImportado(model, levelIdAtivo, aneisNoModelo, { terreno: terrenoValido, criarLotes, substituir: true }));
+    }
     onImportar(comandos);
     setTexto(null);
   }
@@ -263,10 +327,46 @@ export default function PainelImportarCollada({ model, levelIdAtivo, onImportar 
             </ul>
           )}
 
+          {/* ── Lote / terreno pelo grupo (09/12/2026) ───────────────────── */}
+          {grupos.length > 0 && (
+            <div className="mt-2" data-testid="grupos-lote-collada">
+              <p className="text-[11px] font-semibold text-slate-600">Grupos com superfície</p>
+              <div className="mt-0.5 max-h-32 overflow-y-auto rounded-md border border-gray-300 bg-white px-2 py-1">
+                {grupos.map((g) => (
+                  <div key={g.nome} className="flex items-center gap-2 py-0.5 text-xs text-slate-800">
+                    <span className="min-w-0 flex-1 truncate" title={g.nome}>{g.nome}</span>
+                    <span className="shrink-0 tabular-nums text-[10px] text-slate-500">{g.areaM2.toFixed(0)} m²</span>
+                    <select
+                      value={papelDe(g.nome)}
+                      onChange={(e) => setPapelDoGrupo((atual) => ({ ...atual, [g.nome]: e.target.value as 'TERRENO' | '' }))}
+                      aria-label={`Grupo ${g.nome}`}
+                      className="h-9 w-32 shrink-0 rounded-[6px] border border-gray-300 bg-white px-2 text-sm text-slate-800 enabled:hover:border-gray-400"
+                    >
+                      <option value="">—</option>
+                      <option value="TERRENO">Lote/Terreno</option>
+                    </select>
+                  </div>
+                ))}
+              </div>
+              <p className="mt-0.5 text-[10px] text-slate-400">O grupo marcado como Lote/Terreno vira o terreno do estudo pelo contorno da superfície (o nome com lote, terreno, divisa ou limite já chega marcado).</p>
+              {gruposDoLote.length > 0 && (
+                <ContornosDoLoteImportado
+                  aneis={aneisNoModelo}
+                  abertos={[]}
+                  terreno={terrenoValido}
+                  onTerreno={setTerrenoEscolhido}
+                  criarLotes={criarLotes}
+                  onCriarLotes={setCriarLotes}
+                  jaTemTerreno={jaTemTerreno}
+                />
+              )}
+            </div>
+          )}
+
           <div className="mt-3 flex gap-1.5">
-            <button type="button" onClick={importar} disabled={paredes.length === 0 || (ancoragem === 'ARQUIVO' && longe)} className="inline-flex h-8 flex-1 items-center justify-center gap-1.5 rounded-[6px] bg-blue-600 px-2.5 text-[13px] font-medium text-white transition-all hover:bg-blue-700 active:scale-95 disabled:opacity-40" data-testid="importar-collada">
+            <button type="button" onClick={() => void importar()} disabled={paredes.length + doLoteQueEntra === 0 || (ancoragem === 'ARQUIVO' && longe)} className="inline-flex h-8 flex-1 items-center justify-center gap-1.5 rounded-[6px] bg-blue-600 px-2.5 text-[13px] font-medium text-white transition-all hover:bg-blue-700 active:scale-95 disabled:opacity-40" data-testid="importar-collada">
               <Check className="h-3.5 w-3.5" />
-              Importar {paredes.length}
+              Importar {paredes.length}{doLoteQueEntra > 0 ? ` + ${doLoteQueEntra}` : ''}
             </button>
             <button type="button" onClick={() => setTexto(null)} className="h-8 rounded-[6px] px-2.5 text-[13px] font-medium text-slate-500 transition-colors hover:text-slate-700">
               Cancelar

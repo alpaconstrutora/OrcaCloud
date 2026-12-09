@@ -417,6 +417,7 @@ import BlueprintCanvas, { rotuloPasso, type AjustePonta, type AcaoDeNavegacao, t
 import ElevationCanvas from './ElevationCanvas';
 import Blueprint3DTab from './Blueprint3DTab';
 import PainelPavimentos from './PainelPavimentos';
+import ImportarPavimentosDoEmpreendimento from './ImportarPavimentosDoEmpreendimento';
 import SeletorDeVista, {
   dependenteDaVista,
   type VistaBlueprint,
@@ -1723,6 +1724,8 @@ export default function BlueprintEditor({ study, branchId, onBack, onTrocarRamo,
   );
   /** O formulário de novo pavimento — o botão que o abre mora no cabeçalho da seção. */
   const [adicionandoPavimento, setAdicionandoPavimento] = useState(false);
+  /** "Importar do Empreendimento" da seção Pavimentos (09/12/2026): o drawer aberto. */
+  const [importandoPavimentos, setImportandoPavimentos] = useState(false);
 
   // Largura arrastável do painel. Persistida, com limites e duplo clique para
   // voltar ao padrão — mesmo gesto da régua de coluna das tabelas.
@@ -9856,8 +9859,8 @@ export default function BlueprintEditor({ study, branchId, onBack, onTrocarRamo,
   // pavimento nas unidades dele. Abrir uma das telas relê (`recarga`): as unidades mudam em outra tela.
   const unidadesDoEmpreendimento = useUnidadesDoEmpreendimento(
     empreendimentoDaCasa,
-    telaAberta === 'casa' || telaAberta === 'produto' || telaAberta === 'gerar-massa' || telaAberta === 'casas-lotes' || telaAberta === 'ambientes' || !!blocoSel || (editor.model.blocos ?? []).length > 0,
-    `${telaAberta}|${recargaDasUnidades}`,
+    telaAberta === 'casa' || telaAberta === 'produto' || telaAberta === 'gerar-massa' || telaAberta === 'casas-lotes' || telaAberta === 'ambientes' || importandoPavimentos || !!blocoSel || (editor.model.blocos ?? []).length > 0,
+    `${telaAberta}|${recargaDasUnidades}|${importandoPavimentos}`,
   );
   const torresDoEmpreendimento = unidadesDoEmpreendimento.carregadoDe === empreendimentoDaCasa ? unidadesDoEmpreendimento.torres : null;
   /**
@@ -9898,6 +9901,12 @@ export default function BlueprintEditor({ study, branchId, onBack, onTrocarRamo,
     () => (torresDoEmpreendimento ? estruturasDoEmpreendimento(torresDoEmpreendimento, unidadesDoEmpreendimento.pavimentosPorTorre) : null),
     [torresDoEmpreendimento, unidadesDoEmpreendimento.pavimentosPorTorre],
   );
+  /** Por que "Importar do Empreendimento" (seção Pavimentos) está desligado — botão desligado sempre diz o motivo. */
+  const motivoSemImportarPavimentos = somenteLeitura
+    ? 'Você é leitor deste estudo: pode ver tudo, mas não alterar.'
+    : !empreendimentoVinculado
+      ? 'Esta planta não está vinculada a um Empreendimento — vincule em Empreendimentos › Editar › Planta.'
+      : null;
   // DISTÂNCIA ENTRE TORRES (28/10/2026): a que o Empreendimento pede para cada par, em mm — o ajuste confere e afasta.
   const distanciasDaCasa = torresDoEmpreendimento ? unidadesDoEmpreendimento.distancias : null;
   const exigenciasEntreTorres = useMemo(
@@ -18876,18 +18885,31 @@ export default function BlueprintEditor({ study, branchId, onBack, onTrocarRamo,
             onAlternar={() => alternarSecao('pavimentos')}
             acoes={
               !adicionandoPavimento && (
-                <button
-                  type="button"
-                  onClick={() => {
-                    // Abre a seção junto: pedir um pavimento novo com a seção
-                    // fechada esconderia o formulário que acabou de nascer.
-                    setSecoes((s) => ({ ...s, pavimentos: true }));
-                    setAdicionandoPavimento(true);
-                  }}
-                  className="inline-flex items-center gap-1 rounded-[6px] border border-slate-300 px-1.5 py-0.5 text-xs text-slate-600 hover:bg-slate-50"
-                >
-                  <Plus className="h-3 w-3" /> Adicionar
-                </button>
+                <span className="flex items-center gap-1">
+                  {/* PAVIMENTOS PELO EMPREENDIMENTO (09/12/2026): cota e pé-direito do cadastro da torre. */}
+                  <span title={motivoSemImportarPavimentos ?? `Pavimentos, cotas e pés-direitos de "${empreendimentoVinculado?.name}"`}>
+                    <button
+                      type="button"
+                      disabled={motivoSemImportarPavimentos != null}
+                      onClick={() => setImportandoPavimentos(true)}
+                      className="inline-flex items-center gap-1 rounded-[6px] border border-slate-300 px-1.5 py-0.5 text-xs text-slate-600 enabled:hover:bg-slate-50 disabled:cursor-not-allowed disabled:opacity-50"
+                    >
+                      <Building2 className="h-3 w-3" /> Importar do Empreendimento
+                    </button>
+                  </span>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      // Abre a seção junto: pedir um pavimento novo com a seção
+                      // fechada esconderia o formulário que acabou de nascer.
+                      setSecoes((s) => ({ ...s, pavimentos: true }));
+                      setAdicionandoPavimento(true);
+                    }}
+                    className="inline-flex items-center gap-1 rounded-[6px] border border-slate-300 px-1.5 py-0.5 text-xs text-slate-600 hover:bg-slate-50"
+                  >
+                    <Plus className="h-3 w-3" /> Adicionar
+                  </button>
+                </span>
               )
             }
           >
@@ -18901,6 +18923,15 @@ export default function BlueprintEditor({ study, branchId, onBack, onTrocarRamo,
               run={editor.run}
               adicionando={adicionandoPavimento}
               onAdicionando={setAdicionandoPavimento}
+            />
+            <ImportarPavimentosDoEmpreendimento
+              aberto={importandoPavimentos}
+              onFechar={() => setImportandoPavimentos(false)}
+              model={editor.model}
+              nomeDoEmpreendimento={empreendimentoVinculado?.name ?? ''}
+              estruturas={empreendimentoVinculado && unidadesDoEmpreendimento.carregadoDe === empreendimentoVinculado.id ? estruturasDaCasa : null}
+              erro={unidadesDoEmpreendimento.erro ?? null}
+              onAplicar={(comandos) => editor.runBatch(comandos)}
             />
           </SecaoAccordion>
           )}

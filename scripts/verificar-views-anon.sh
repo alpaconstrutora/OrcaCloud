@@ -81,11 +81,15 @@ TOKEN=$(curl -s "$URL/auth/v1/token?grant_type=password" \
   | grep -o '"access_token":"[^"]*"' | cut -d'"' -f4)
 [ -z "$TOKEN" ] && { echo "LOGIN FALHOU — nao da para verificar a Fase 2"; exit 1; }
 
-MINHA=$(curl -s "$URL/rest/v1/organization_members?select=organization_id" \
-  -H "apikey: $KEY" -H "Authorization: Bearer $TOKEN" \
-  | grep -o '[0-9a-f]\{8\}-[0-9a-f]\{4\}-[0-9a-f]\{4\}-[0-9a-f]\{4\}-[0-9a-f]\{12\}' | sort -u | head -1)
+# TODAS as organizações do usuário (09/12/2026): antes era `head -1` — com o agente-leitura em 4 orgs, as outras 3
+# saíam como "alheias" e 14 views apareciam como VAZA sem vazar nada. Filtrado pelo PRÓPRIO user_id: se a policy de
+# organization_members deixasse ver membros de outras orgs, a lista não pode crescer com elas e mascarar o vazamento.
+EU=$(curl -s "$URL/auth/v1/user" -H "apikey: $KEY" -H "Authorization: Bearer $TOKEN"   | grep -o '"id":"[^"]*"' | head -1 | cut -d'"' -f4)
+[ -z "$EU" ] && { echo "NAO DEU PARA LER O USUARIO DA SESSAO — nao da para verificar a Fase 2"; exit 1; }
+MINHAS=$(curl -s "$URL/rest/v1/organization_members?select=organization_id&user_id=eq.$EU"   -H "apikey: $KEY" -H "Authorization: Bearer $TOKEN"   | grep -o '[0-9a-f]\{8\}-[0-9a-f]\{4\}-[0-9a-f]\{4\}-[0-9a-f]\{4\}-[0-9a-f]\{12\}' | sort -u)
+[ -z "$MINHAS" ] && { echo "O USUARIO NAO TEM ORGANIZACAO — nao da para verificar a Fase 2"; exit 1; }
 
-echo "── FASE 2 — com sessao de $EMAIL (org $MINHA)"
+echo "── FASE 2 — com sessao de $EMAIL ($(echo "$MINHAS" | grep -c .) org(s): $(echo $MINHAS))"
 printf "   %-32s %-8s %s\n" "VIEW" "LINHAS" "SITUACAO"
 vaza=0; naoverif=0
 for v in $VIEWS; do
@@ -103,7 +107,7 @@ for v in $VIEWS; do
     echo "$d" | grep -q "42703" && continue
     temcol=1
     alheias=$(echo "$d" | grep -o '[0-9a-f]\{8\}-[0-9a-f]\{4\}-[0-9a-f]\{4\}-[0-9a-f]\{4\}-[0-9a-f]\{12\}' \
-              | sort -u | grep -v "^$MINHA$" | grep -c .)
+              | sort -u | grep -vxF "$MINHAS" | grep -c .)
     break
   done
 

@@ -234,8 +234,10 @@ const ImovibDashboard: React.FC<ImovibDashboardProps> = ({ onNewStudy, onViewStu
             </div>
 
             {/* KPIs — §4.2 (total em destaque + decomposição da carteira) */}
-            <div className="grid grid-cols-2 xl:grid-cols-5 gap-4">
-                <KpiCard shadow={false} size="lg" className="col-span-2" label="Total de estudos" value={kpis.total} icon={<BarChart className="w-4 h-4" />} color="blue" />
+            {/* 1 coluna no celular (08/12/2026): a 390px o cartão "sm" deixava ~89px para o valor
+                e "R$ 30.000.001,07" partia no meio do número. */}
+            <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-5 gap-4">
+                <KpiCard shadow={false} size="lg" className="sm:col-span-2" label="Total de estudos" value={kpis.total} icon={<BarChart className="w-4 h-4" />} color="blue" />
                 <KpiCard shadow={false} size="sm" label="VGV da carteira" value={formatMoney(kpis.vgv)} icon={<Landmark className="w-4 h-4" />} color="indigo" />
                 <KpiCard shadow={false} size="sm" label="VPL da carteira" value={formatMoney(kpis.vpl)} icon={<TrendingUp className="w-4 h-4" />} color="emerald" />
                 <KpiCard shadow={false} size="sm" label="TIR média (a.a.)" value={formatPercent(kpis.irrAvg, { asPoints: true, decimals: 1 })} icon={<Percent className="w-4 h-4" />} color="amber" />

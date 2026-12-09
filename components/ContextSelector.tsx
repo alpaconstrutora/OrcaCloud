@@ -338,13 +338,14 @@ const ContextSelector: React.FC<Props> = ({ projectName, className }) => {
         <ChevronRight className={`h-4 w-4 shrink-0 text-slate-400 transition-transform ${isOpen ? 'rotate-90' : ''}`} />
       </button>
 
-      {/* O painel tem largura mínima maior que a do botão em telas estreitas;
-          ancorado à esquerda ele vazava para fora da viewport no celular, então
-          abaixo de `sm` ele cresce a partir da borda direita do botão. */}
+      {/* O painel tem largura mínima maior que a do botão em telas estreitas. Abaixo de `sm`
+          (celular) ele não se ancora no botão — que encolhe para caber na barra (08/12/2026) e,
+          ancorado em qualquer lado, vazava da tela —: fica preso às bordas da janela, logo
+          abaixo da barra do topo (h-[60px]). */}
       {isOpen && (
         <div
           role="menu"
-          className="absolute right-0 top-full z-50 mt-2 w-full min-w-[280px] overflow-hidden rounded-lg border border-slate-200 bg-white shadow-xl sm:left-0 sm:right-auto"
+          className="fixed inset-x-2 top-[64px] z-50 overflow-hidden rounded-lg border border-slate-200 bg-white shadow-xl sm:absolute sm:inset-x-auto sm:left-0 sm:top-full sm:mt-2 sm:w-full sm:min-w-[280px]"
         >
           <div className="border-b border-slate-100 p-2">
             <div className="relative">

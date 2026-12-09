@@ -5,7 +5,7 @@
  */
 import React from 'react';
 import { describe, expect, it, vi } from 'vitest';
-import { render, screen } from '@testing-library/react';
+import { fireEvent, render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import TelaQuantitativos from '../../components/blueprint/TelaQuantitativos';
 import { POLITICA_PADRAO, applyBatch, applyCommand, computeQuantities, emptyModel, point, type BlueprintModel, type Command } from '../../utils/blueprintKernel';
@@ -47,6 +47,30 @@ describe('TelaQuantitativos › Componentes', () => {
     expect(screen.getAllByRole('row').some((r) => /Portas/.test(r.textContent ?? '') && !/80 × 210/.test(r.textContent ?? ''))).toBe(true);
     await user.click(j1);
     expect(selecionar).toHaveBeenCalledWith(m.openings[0].id);
+  });
+
+  it('AGRUPAR POR QUALQUER COLUNA (09/12/2026): o seletor oferece todas as colunas; por Medidas, o cabeçalho é a medida e soma as unidades', async () => {
+    localStorage.clear();
+    tela(sala());
+    await userEvent.setup().click(screen.getByRole('tab', { name: /componentes/i }));
+    const seletor = screen.getByLabelText('Agrupar os componentes') as HTMLSelectElement;
+    expect([...seletor.options].map((o) => o.textContent)).toEqual(['Agrupar', 'Grupo', 'Tipo', 'Modelo / descrição', 'Medidas', 'Quantidade', 'Total', 'Onde']);
+    fireEvent.change(seletor, { target: { value: 'medidas' } });
+    const cabecalho = screen.getAllByRole('button').find((b) => /120 × 100 cm · peitoril 110 cm/.test(b.textContent ?? ''));
+    expect(cabecalho).toBeTruthy();
+    expect(cabecalho!.textContent).toMatch(/2 un/);
+  });
+
+  it('por Modelo, o que não declara modelo cai em "Sem modelo"; por Onde, o local é o cabeçalho', async () => {
+    localStorage.clear();
+    tela(sala());
+    await userEvent.setup().click(screen.getByRole('tab', { name: /componentes/i }));
+    const seletor = screen.getByLabelText('Agrupar os componentes') as HTMLSelectElement;
+    fireEvent.change(seletor, { target: { value: 'modelo' } });
+    expect(screen.getAllByRole('button').some((b) => /Sem modelo/.test(b.textContent ?? ''))).toBe(true);
+    fireEvent.change(seletor, { target: { value: 'onde' } });
+    const onde = screen.getAllByRole('button').find((b) => /^\s*Térreo: Sala/.test(b.textContent ?? ''));
+    expect(onde?.textContent).toMatch(/3 un/);
   });
 
   it('sem nenhum componente, a aba diz por quê', async () => {

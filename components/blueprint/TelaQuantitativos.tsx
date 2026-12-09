@@ -88,6 +88,25 @@ const COLUNAS_COMPONENTES: StandardTableColumn[] = [
   { key: 'total', label: 'Total', width: 110, align: 'right' },
   { key: 'onde', label: 'Onde', width: 320, sortable: false },
 ];
+/** O texto de uma linha do quadro de componentes na coluna — o mesmo que a célula mostra; é a chave do agrupamento. */
+function textoDoComponenteNaColuna(campo: string, l: LinhaDoQuadroDeComponentes): string {
+  switch (campo) {
+    case 'grupo':
+      return l.grupo;
+    case 'quantidade':
+      return `${l.quantidade.toLocaleString('pt-BR')} un`;
+    case 'total':
+      return l.total === '—' ? '' : l.total;
+    case 'tipo':
+    case 'modelo':
+    case 'medidas':
+    case 'onde':
+      return l[campo];
+    default:
+      return '';
+  }
+}
+const SEM_ROTULO_DO_COMPONENTE: Record<string, string> = { grupo: 'Sem grupo', tipo: 'Sem tipo', modelo: 'Sem modelo', medidas: 'Sem medidas', total: 'Sem total', onde: 'Sem local' };
 const COLUNAS_AMBIENTE: StandardTableColumn[] = [
   { key: 'nome', label: 'Ambiente', width: 200 },
   { key: 'pavimento', label: 'Pavimento', width: 130 },
@@ -506,9 +525,13 @@ export default function TelaQuantitativos({ model, quant, armadura, revisao, ofi
           searchPlaceholder="Buscar componente..."
           onRowClick={onSelecionarPeca ? (l) => l.ids[0] && onSelecionarPeca(l.ids[0]) : undefined}
           agrupamento={{
-            opcoes: [{ value: 'grupo', label: 'Grupo' }],
-            chave: (_campo, l) => ({ key: l.grupo, label: l.grupo }),
-            semRotulo: () => 'Sem grupo',
+            // Qualquer coluna (09/12/2026): a chave é o MESMO texto que a célula mostra.
+            opcoes: [{ value: 'grupo', label: 'Grupo' }, ...COLUNAS_COMPONENTES.map((c) => ({ value: c.key, label: c.label }))],
+            chave: (campo, l) => {
+              const texto = textoDoComponenteNaColuna(campo, l);
+              return texto ? { key: texto, label: texto } : null;
+            },
+            semRotulo: (campo) => SEM_ROTULO_DO_COMPONENTE[campo] ?? 'Sem grupo',
             padrao: 'grupo',
             title: 'Agrupar os componentes',
             valor: (l) => l.quantidade,

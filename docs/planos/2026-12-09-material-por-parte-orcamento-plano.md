@@ -48,7 +48,7 @@ pano é declarado por folha.
 
 ---
 
-### Tarefa 1: Kernel: pano, materiais, assinatura, quadro (0.118.0)
+### Task 1: Kernel: pano, materiais, assinatura, quadro (0.118.0)
 
 **Arquivos:**
 - Modificar: `utils/blueprintKernel/model.ts`, `utils/blueprintKernel/canonical.ts` (serializar ~372 e ler ~2197,
@@ -95,7 +95,7 @@ pano é declarado por folha.
   - Rodar `npx vitest run __tests__/blueprintKernel* __tests__/blueprintFolhas.test.ts`.
 - [ ] **Passo 6:** Commit `feat(planta): pano da folha e materiais por parte no kernel (0.118.0)`.
 
-### Tarefa 2: Geometria das partes: uma fonte para o 3D e a medida
+### Task 2: Geometria das partes: uma fonte para o 3D e a medida
 
 **Arquivos:**
 - Modificar: `utils/blueprintFolhas.ts` (`pecas3dDasFolhas` ~200; `MaterialDaPecaDaEsquadria` vira alias de
@@ -135,7 +135,7 @@ pano é declarado por folha.
     precisa declarar CEGO`.
 - [ ] **Passo 5:** Commit `feat(planta): geometria das partes da esquadria — 3D e medida da mesma fonte`.
 
-### Tarefa 3: Orçamento: bloco "Esquadrias — partes"
+### Task 3: Orçamento: bloco "Esquadrias — partes"
 
 **Arquivos:**
 - Modificar: `utils/blueprintBudget.ts` (nova função perto de `gerarLancamentosDeEsquadrias` ~2112;
@@ -171,7 +171,7 @@ pano é declarado por folha.
 - [ ] **Passo 4:** Rodar o teste novo, `blueprintBudget.test.ts` e `budgetPersistence.test.ts`. Esperado: PASS.
 - [ ] **Passo 5:** Commit `feat(orcamento): partes da esquadria por material — marco, folha, vidro, travessa`.
 
-### Tarefa 4: Banco, serviço e a cópia do modelo para a peça
+### Task 4: Banco, serviço e a cópia do modelo para a peça
 
 **Arquivos:**
 - Criar: `supabase/migrations/aplicar_<prefixo>_blueprint_opening_types_materiais.sql`. Escolher o prefixo depois de
@@ -205,7 +205,7 @@ pano é declarado por folha.
   Esperado: `jsonb`, `NO`, `'{}'::jsonb`.
 - [ ] **Passo 5:** Rodar os testes. Esperado: PASS. Commit `feat(planta): materiais por parte no cadastro e nas cópias do modelo`.
 
-### Tarefa 5: Telas: pano no painel de folhas, materiais por parte no editor
+### Task 5: Telas: pano no painel de folhas, materiais por parte no editor
 
 **Arquivos:**
 - Modificar:
@@ -240,7 +240,7 @@ pano é declarado por folha.
   "Nenhuma violação".
 - [ ] **Passo 5:** Commit `feat(planta): pano da folha e materiais por parte no editor de modelos`.
 
-### Tarefa 6: Verificação e publicação
+### Task 6: Verificação e publicação
 
 - [ ] Typecheck em segundo plano: `NODE_OPTIONS=--max-old-space-size=8192 npm run typecheck`. Esperado: exit 0.
 - [ ] Suíte completa em segundo plano. Instáveis conhecidas (PainelVersoes, TelaWebhooks, BlueprintEditor,

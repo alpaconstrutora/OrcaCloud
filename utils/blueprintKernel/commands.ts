@@ -226,6 +226,7 @@ import {
   normalizarVidro,
   type VidroDaAbertura,
   normalizarConfiguracao,
+  esquadriaComMateriais,
   type ConfiguracaoDaEsquadria,
 } from './model';
 import {
@@ -5318,11 +5319,15 @@ function aplicarSemHash(
         }
         // Cópia, e não o objeto do chamador: o catálogo passa o próprio registro,
         // e editar a abertura depois não pode reescrever o molde por referência.
-        opening.esquadria = {
-          nome: command.esquadria.nome.trim(),
-          itemCode: command.esquadria.itemCode.trim(),
-          descricao: command.esquadria.descricao,
-        };
+        opening.esquadria = esquadriaComMateriais(
+          {
+            nome: command.esquadria.nome.trim(),
+            itemCode: command.esquadria.itemCode.trim(),
+            descricao: command.esquadria.descricao,
+            ...(command.esquadria.materiais ? { materiais: command.esquadria.materiais } : {}),
+          },
+          opening.id,
+        );
       }
       diff.updated.push(opening.id);
       break;
@@ -6418,7 +6423,7 @@ function adicionarAbertura(next: BlueprintModel, diff: Diff, command: ComandoAdd
     // preparada — quem tem bolso sabe que tem, quem não pensou no assunto
     // não tem.
     embutida: command.embutida ?? false,
-    ...(command.esquadria ? { esquadria: { ...command.esquadria } } : {}),
+    ...(command.esquadria ? { esquadria: esquadriaComMateriais(command.esquadria, id) } : {}),
     ...(command.configuracao ? { configuracao: normalizarConfiguracao(command.configuracao, command.kind, command.heightMm, id) } : {}),
     ...(command.vidro ? { vidro: normalizarVidro(command.vidro, id) } : {}),
   });

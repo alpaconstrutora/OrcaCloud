@@ -1,7 +1,7 @@
 // GERADO por scripts/build-planta-api-kernel.mjs — não editar. Reexporta o kernel da Planta Inteligente para a Edge Function planta-api.
 
 // utils/blueprintKernel/units.ts
-var KERNEL_VERSION = "blueprint-kernel-ts-0.117.0";
+var KERNEL_VERSION = "blueprint-kernel-ts-0.118.0";
 var DEFAULT_TOLERANCE_MM = 5;
 var MAX_COORD_MM = 1e6;
 var KernelError = class extends Error {
@@ -488,6 +488,7 @@ function assinaturaDasCamadas(camadas) {
   if (!camadas || camadas.length === 0) return "";
   return camadas.map((c) => `${c.espessuraMm}|${c.itemCode}|${c.funcao}`).join(";");
 }
+var PARTES_DA_ESQUADRIA = ["CAIXILHO", "FOLHA", "VIDRO", "TRAVESSA"];
 var ROTULO_DA_PROTECAO_SOLAR = {
   SEM: "Sem prote\xE7\xE3o",
   PELICULA: "Pel\xEDcula simples",
@@ -521,9 +522,12 @@ function assinaturaDaEsquadria(o) {
   const nome = escaparNaChave(o.esquadria?.nome ?? "");
   const item = escaparNaChave(o.esquadria?.itemCode ?? "");
   const c = o.configuracao;
-  const cfg = c ? `|cfg:${c.folhas.map((f) => `${f.mecanismo}${f.larguraPct}`).join("+")}${c.bandeira ? `/B${c.bandeira.alturaMm}${c.bandeira.mecanismo}` : ""}` : "";
+  const pano = (p) => p ? `:${p === "CEGO" ? "C" : "V"}` : "";
+  const cfg = c ? `|cfg:${c.folhas.map((f) => `${f.mecanismo}${f.larguraPct}${pano(f.pano)}`).join("+")}${c.bandeira ? `/B${c.bandeira.alturaMm}${c.bandeira.mecanismo}${pano(c.bandeira.pano)}` : ""}` : "";
   const emb = o.kind === "sliding" && o.embutida ? "|emb" : "";
-  return `${o.kind}|${o.widthMm}|${o.heightMm}|${nome}|${item}${cfg}${emb}`;
+  const mats = o.esquadria?.materiais;
+  const mat = mats && Object.keys(mats).length > 0 ? `|mat:${PARTES_DA_ESQUADRIA.filter((p) => mats[p]).map((p) => `${p}=${escaparNaChave(mats[p])}`).join(";")}` : "";
+  return `${o.kind}|${o.widthMm}|${o.heightMm}|${nome}|${item}${cfg}${emb}${mat}`;
 }
 function nomeDaEsquadria(o) {
   const cm2 = (mm) => (mm / 10).toFixed(Math.round(mm) % 10 === 0 ? 0 : 1).replace(".", ",");
@@ -2180,6 +2184,11 @@ function ordenar(itens, projetar2, chave) {
     (x, y) => chave(x.item, y.item) || cmpStr(x.serial, y.serial) || cmpStr(x.item.uid ?? "", y.item.uid ?? "")
   );
 }
+function materiaisCanonicos(m) {
+  const saida = {};
+  for (const p of PARTES_DA_ESQUADRIA) if (m[p]) saida[p] = m[p];
+  return saida;
+}
 function parametrosCanonicos(p) {
   return p && Object.keys(p).length > 0 ? { ...p } : void 0;
 }
@@ -2292,15 +2301,22 @@ function projetar(model) {
       // acrescentaria a chave a toda abertura do acervo. Campos reescritos um
       // a um, e `descricao` ENTRA pela razão escrita nas camadas: é o que o
       // usuário lê ao reabrir, e o payload é o único lugar onde ela sobrevive.
-      esquadria: o.esquadria ? { nome: o.esquadria.nome, itemCode: o.esquadria.itemCode, descricao: o.esquadria.descricao } : void 0,
+      esquadria: o.esquadria ? {
+        nome: o.esquadria.nome,
+        itemCode: o.esquadria.itemCode,
+        descricao: o.esquadria.descricao,
+        // 0.118.0: só quando há — a disciplina do resto. Chaves na ordem de PARTES_DA_ESQUADRIA.
+        ...o.esquadria.materiais && Object.keys(o.esquadria.materiais).length > 0 ? { materiais: materiaisCanonicos(o.esquadria.materiais) } : {}
+      } : void 0,
       // INCÊNDIO (0.84.0): só quando há — a disciplina de `esquadria`.
       emergencia: o.emergencia?.length ? [...o.emergencia] : void 0,
       // VIDRO (0.91.0): só quando declarado — mesma disciplina. Campos reescritos um a um.
       vidro: o.vidro ? { fatorSolar: o.vidro.fatorSolar, uWm2K: o.vidro.uWm2K, protecao: o.vidro.protecao, fatorSombreamento: o.vidro.fatorSombreamento } : void 0,
       // ESQUADRIA CONFIGURÁVEL (0.98.0): só quando declarada — mesma disciplina. Campos reescritos um a um.
       configuracao: o.configuracao ? {
-        folhas: o.configuracao.folhas.map((f) => ({ mecanismo: f.mecanismo, larguraPct: f.larguraPct })),
-        ...o.configuracao.bandeira ? { bandeira: { alturaMm: o.configuracao.bandeira.alturaMm, mecanismo: o.configuracao.bandeira.mecanismo } } : {}
+        // PANO (0.118.0): só quando declarado.
+        folhas: o.configuracao.folhas.map((f) => ({ mecanismo: f.mecanismo, larguraPct: f.larguraPct, ...f.pano ? { pano: f.pano } : {} })),
+        ...o.configuracao.bandeira ? { bandeira: { alturaMm: o.configuracao.bandeira.alturaMm, mecanismo: o.configuracao.bandeira.mecanismo, ...o.configuracao.bandeira.pano ? { pano: o.configuracao.bandeira.pano } : {} } } : {}
       } : void 0,
       parametros: parametrosCanonicos(o.parametros)
     }),
@@ -3207,13 +3223,13 @@ function modelFromCanonicalPayload(payload) {
       ...o.fase ? { fase: o.fase } : {},
       ...refDeEtapa(o.etapa),
       ...refDeDemolicao(o.demolidaEm),
-      ...o.esquadria ? { esquadria: { nome: o.esquadria.nome, itemCode: o.esquadria.itemCode, descricao: o.esquadria.descricao } } : {},
+      ...o.esquadria ? { esquadria: { nome: o.esquadria.nome, itemCode: o.esquadria.itemCode, descricao: o.esquadria.descricao, ...o.esquadria.materiais ? { materiais: { ...o.esquadria.materiais } } : {} } } : {},
       ...o.emergencia?.length ? { emergencia: [...o.emergencia] } : {},
       ...o.vidro ? { vidro: { fatorSolar: o.vidro.fatorSolar ?? null, uWm2K: o.vidro.uWm2K ?? null, protecao: o.vidro.protecao, fatorSombreamento: o.vidro.fatorSombreamento ?? null } } : {},
       ...o.configuracao ? {
         configuracao: {
-          folhas: o.configuracao.folhas.map((f) => ({ mecanismo: f.mecanismo, larguraPct: f.larguraPct })),
-          ...o.configuracao.bandeira ? { bandeira: { alturaMm: o.configuracao.bandeira.alturaMm, mecanismo: o.configuracao.bandeira.mecanismo } } : {}
+          folhas: o.configuracao.folhas.map((f) => ({ mecanismo: f.mecanismo, larguraPct: f.larguraPct, ...f.pano ? { pano: f.pano } : {} })),
+          ...o.configuracao.bandeira ? { bandeira: { alturaMm: o.configuracao.bandeira.alturaMm, mecanismo: o.configuracao.bandeira.mecanismo, ...o.configuracao.bandeira.pano ? { pano: o.configuracao.bandeira.pano } : {} } } : {}
         }
       } : {},
       ...o.parametros && Object.keys(o.parametros).length > 0 ? { parametros: { ...o.parametros } } : {}
@@ -5130,7 +5146,8 @@ ${c.funcao}`;
     declarada: !!o.esquadria?.nome,
     itemCode: o.esquadria?.itemCode ?? "",
     descricao: o.esquadria?.descricao ?? "",
-    configuracao: descricaoDaConfiguracao(o.configuracao)
+    configuracao: descricaoDaConfiguracao(o.configuracao),
+    ...o.esquadria?.materiais ? { materiais: { ...o.esquadria.materiais } } : {}
   }));
   const aberturas = aberturasTodas.filter((q) => q.fase === "NOVO");
   const grupos = /* @__PURE__ */ new Map();
@@ -5152,6 +5169,7 @@ ${c.funcao}`;
         itemCode: q.itemCode,
         descricao: q.descricao,
         configuracao: q.configuracao,
+        ...q.materiais ? { materiais: { ...q.materiais } } : {},
         quantidade: 1,
         areaM2: q.areaM2,
         openingIds: [q.openingId]

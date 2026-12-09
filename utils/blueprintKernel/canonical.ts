@@ -106,6 +106,9 @@ import {
   type ProtecaoSolar,
   type MecanismoDeFolha,
   type BandeiraDaEsquadria,
+  type PanoDaFolha,
+  type MateriaisDaEsquadria,
+  PARTES_DA_ESQUADRIA,
   type AcessorioDaUnidade,
   type ClassificacaoNbr12721,
 } from './model';
@@ -226,6 +229,13 @@ function ordenar<T extends { uid?: ElementUid }, G>(
  * `stableStringify` ordena as chaves internas. Cópia, para o payload não
  * apontar para o objeto do modelo.
  */
+/** MATERIAL POR PARTE (0.118.0): as partes com código, na ordem de `PARTES_DA_ESQUADRIA` (o hash não depende da ordem de digitação). */
+function materiaisCanonicos(m: MateriaisDaEsquadria): MateriaisDaEsquadria {
+  const saida: MateriaisDaEsquadria = {};
+  for (const p of PARTES_DA_ESQUADRIA) if (m[p]) saida[p] = m[p];
+  return saida;
+}
+
 function parametrosCanonicos(p: Parametros | undefined): Parametros | undefined {
   return p && Object.keys(p).length > 0 ? { ...p } : undefined;
 }
@@ -370,7 +380,13 @@ function projetar(model: BlueprintModel): {
       // a um, e `descricao` ENTRA pela razão escrita nas camadas: é o que o
       // usuário lê ao reabrir, e o payload é o único lugar onde ela sobrevive.
       esquadria: o.esquadria
-        ? { nome: o.esquadria.nome, itemCode: o.esquadria.itemCode, descricao: o.esquadria.descricao }
+        ? {
+            nome: o.esquadria.nome,
+            itemCode: o.esquadria.itemCode,
+            descricao: o.esquadria.descricao,
+            // 0.118.0: só quando há — a disciplina do resto. Chaves na ordem de PARTES_DA_ESQUADRIA.
+            ...(o.esquadria.materiais && Object.keys(o.esquadria.materiais).length > 0 ? { materiais: materiaisCanonicos(o.esquadria.materiais) } : {}),
+          }
         : undefined,
       // INCÊNDIO (0.84.0): só quando há — a disciplina de `esquadria`.
       emergencia: o.emergencia?.length ? [...o.emergencia] : undefined,
@@ -379,8 +395,9 @@ function projetar(model: BlueprintModel): {
       // ESQUADRIA CONFIGURÁVEL (0.98.0): só quando declarada — mesma disciplina. Campos reescritos um a um.
       configuracao: o.configuracao
         ? {
-            folhas: o.configuracao.folhas.map((f) => ({ mecanismo: f.mecanismo, larguraPct: f.larguraPct })),
-            ...(o.configuracao.bandeira ? { bandeira: { alturaMm: o.configuracao.bandeira.alturaMm, mecanismo: o.configuracao.bandeira.mecanismo } } : {}),
+            // PANO (0.118.0): só quando declarado.
+            folhas: o.configuracao.folhas.map((f) => ({ mecanismo: f.mecanismo, larguraPct: f.larguraPct, ...(f.pano ? { pano: f.pano } : {}) })),
+            ...(o.configuracao.bandeira ? { bandeira: { alturaMm: o.configuracao.bandeira.alturaMm, mecanismo: o.configuracao.bandeira.mecanismo, ...(o.configuracao.bandeira.pano ? { pano: o.configuracao.bandeira.pano } : {}) } } : {}),
           }
         : undefined,
       parametros: parametrosCanonicos(o.parametros),
@@ -1590,13 +1607,13 @@ export interface CanonicalPayload {
     /** Só em `kind: 'sliding'`, e ausente em payload sob kernel < 0.7.0. */
     embutida?: boolean;
     /** Ausente em payload sob kernel < 0.15.0 e em abertura sem tipo. */
-    esquadria?: { nome: string; itemCode: string; descricao: string };
+    esquadria?: { nome: string; itemCode: string; descricao: string; materiais?: Record<string, string> };
     /** INCÊNDIO. Ausente sob kernel < 0.84.0 e em porta sem marca. */
     emergencia?: ('SAIDA' | 'CORTA_FOGO' | 'ANTIPANICO')[];
     /** VIDRO. Ausente sob kernel < 0.91.0 e em abertura sem declaração. */
     vidro?: { fatorSolar: number | null; uWm2K: number | null; protecao: string; fatorSombreamento: number | null };
     /** ESQUADRIA CONFIGURÁVEL. Ausente sob kernel < 0.98.0 e em abertura sem folhas declaradas. */
-    configuracao?: { folhas: { mecanismo: string; larguraPct: number }[]; bandeira?: { alturaMm: number; mecanismo: string } };
+    configuracao?: { folhas: { mecanismo: string; larguraPct: number; pano?: string }[]; bandeira?: { alturaMm: number; mecanismo: string; pano?: string } };
     /** Fase de reforma (0.46.0). Ausente = NOVO. */
     fase?: 'EXISTENTE' | 'DEMOLIR';
     /** ETAPAS (0.57.0): índices em `etapas`. */
@@ -2195,15 +2212,15 @@ export function modelFromCanonicalPayload(payload: CanonicalPayload): BlueprintM
       ...refDeEtapa(o.etapa),
       ...refDeDemolicao(o.demolidaEm),
       ...(o.esquadria
-        ? { esquadria: { nome: o.esquadria.nome, itemCode: o.esquadria.itemCode, descricao: o.esquadria.descricao } }
+        ? { esquadria: { nome: o.esquadria.nome, itemCode: o.esquadria.itemCode, descricao: o.esquadria.descricao, ...(o.esquadria.materiais ? { materiais: { ...o.esquadria.materiais } as MateriaisDaEsquadria } : {}) } }
         : {}),
       ...(o.emergencia?.length ? { emergencia: [...o.emergencia] } : {}),
       ...(o.vidro ? { vidro: { fatorSolar: o.vidro.fatorSolar ?? null, uWm2K: o.vidro.uWm2K ?? null, protecao: o.vidro.protecao as ProtecaoSolar, fatorSombreamento: o.vidro.fatorSombreamento ?? null } } : {}),
       ...(o.configuracao
         ? {
             configuracao: {
-              folhas: o.configuracao.folhas.map((f) => ({ mecanismo: f.mecanismo as MecanismoDeFolha, larguraPct: f.larguraPct })),
-              ...(o.configuracao.bandeira ? { bandeira: { alturaMm: o.configuracao.bandeira.alturaMm, mecanismo: o.configuracao.bandeira.mecanismo as BandeiraDaEsquadria['mecanismo'] } } : {}),
+              folhas: o.configuracao.folhas.map((f) => ({ mecanismo: f.mecanismo as MecanismoDeFolha, larguraPct: f.larguraPct, ...(f.pano ? { pano: f.pano as PanoDaFolha } : {}) })),
+              ...(o.configuracao.bandeira ? { bandeira: { alturaMm: o.configuracao.bandeira.alturaMm, mecanismo: o.configuracao.bandeira.mecanismo as BandeiraDaEsquadria['mecanismo'], ...(o.configuracao.bandeira.pano ? { pano: o.configuracao.bandeira.pano as PanoDaFolha } : {}) } } : {}),
             },
           }
         : {}),

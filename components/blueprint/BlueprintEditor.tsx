@@ -409,6 +409,7 @@ import { ROTULO_DA_FAMILIA_DE_TIPO, type FamiliaDeTipo } from '../../utils/bluep
 const FAMILIAS_DO_CATALOGO_DE_TIPOS = (Object.keys(ROTULO_DA_FAMILIA_DE_TIPO) as FamiliaDeTipo[]).filter((f) => !FAMILIAS_DE_MODELO.includes(f));
 import type TabelaDeModelosDeEsquadria from './TabelaDeModelosDeEsquadria';
 import { chaveDoUsoDeEsquadria } from '../../utils/blueprintModelosSemente';
+import { gravarGrupoDeEsquadria } from '../../utils/blueprintGravarModeloDeEsquadria';
 import { comandoDoModelo } from '../../utils/blueprintAplicarModelo';
 import { propriedadesDaVaga, propriedadesDoGuardaCorpo, propriedadesDoMuro, type PropriedadesDeGuardaCorpo, type PropriedadesDeMuro, type PropriedadesDeVaga } from '../../utils/blueprintTipos';
 import type { ModeloDaImportacao } from '../../utils/dxfModeloDaCamada';
@@ -13676,14 +13677,40 @@ export default function BlueprintEditor({ study, branchId, onBack, onTrocarRamo,
     usos: usosDeEsquadrias,
     carregando: esquadriasCarregando,
     indisponivel: esquadriasIndisponivel,
-    onSalvar: async (id, dados) => {
-      if (id) await updateOpeningType(id, dados);
-      else {
-        const alvo = await resolverOrgDeEscrita('single');
-        if (!alvo) throw new Error('Escolha a organização que recebe o modelo.');
-        erroDasOrgs((await forEachTargetOrg(alvo, (org) => saveOpeningType(org, dados))).failed);
+    // Editor de modelos (3b, 09/12/2026): grava as variações e — decisão do usuário, caminho A — pergunta se as peças
+    // DESTE desenho seguem o modelo novo (um lote, um Ctrl+Z). Outros desenhos não mudam.
+    onGravar: async (g) => {
+      try {
+        await gravarGrupoDeEsquadria(g, {
+          excluir: deleteOpeningType,
+          atualizar: updateOpeningType,
+          criar: async (lista) => {
+            const gravar = async (org: string) => {
+              for (const d of lista) await saveOpeningType(org, d);
+            };
+            // Variação nova de um modelo que já existe nasce na organização dele; modelo novo pergunta onde.
+            if (g.organizationId) return gravar(g.organizationId);
+            const alvo = await resolverOrgDeEscrita('single');
+            if (!alvo) throw new Error('Escolha a organização que recebe o modelo.');
+            erroDasOrgs((await forEachTargetOrg(alvo, gravar)).failed);
+          },
+          model: () => editorRef.current.model,
+          perguntar: (pecas, modelo) =>
+            confirmar({
+              title: `${pecas} peça(s) deste desenho usam "${modelo}"`,
+              message: 'Atualizar com o modelo novo? O que a peça tinha igual ao modelo antigo passa ao novo; o que ela tinha próprio (a largura do vão medido, a altura mexida à mão) fica. Outros desenhos não mudam, e Ctrl+Z desfaz.',
+              confirmLabel: 'Atualizar',
+              cancelLabel: 'Só o modelo',
+            }),
+          aplicar: (comandos) => {
+            const r = editorRef.current.tentarLote(comandos);
+            return r.ok ? null : r.erro;
+          },
+          avisar: (texto) => void confirmar({ title: 'Peças atualizadas, com ressalvas', message: texto, confirmLabel: 'Entendi', hideCancel: true }),
+        });
+      } finally {
+        recarregarModelosDeEsquadria();
       }
-      recarregarModelosDeEsquadria();
     },
     onAtivar: async (id, active) => {
       await setOpeningTypeActive(id, active);

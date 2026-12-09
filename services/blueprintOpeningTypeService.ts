@@ -41,6 +41,8 @@ export interface TipoDeEsquadria {
   vidro: VidroDaAbertura | null;
   /** FOLHAS E BANDEIRA (F8, kernel 0.98.0): o mesmo `Opening.configuracao`; `null` = desenho padrão. */
   configuracao: ConfiguracaoDaEsquadria | null;
+  /** VARIAÇÕES (editor de modelos, 09/12/2026): as linhas com o mesmo grupo são "P1 · 70", "P1 · 80"…; null = sem variações. */
+  grupo: string | null;
   active: boolean;
   createdAt: string;
   updatedAt: string;
@@ -50,11 +52,23 @@ export interface TipoDeEsquadria {
 export type DadosDoTipoDeEsquadria = Pick<
   TipoDeEsquadria,
   'nome' | 'kind' | 'widthMm' | 'heightMm' | 'sillMm' | 'embutida' | 'itemCode' | 'descricao' | 'vidro' | 'configuracao'
->;
+> & {
+  /**
+   * O grupo das variações. AUSENTE = a coluna não vai (o "Salvar como tipo" do painel da peça não sabe de grupo e não
+   * pode tirar a variação do grupo ao sobrescrever pelo nome); `''`/null = sai do grupo.
+   */
+  grupo?: string | null;
+};
+
+/** A coluna `grupo` só quando quem grava a diz. */
+function colunaDoGrupo(dados: DadosDoTipoDeEsquadria): { grupo?: string | null } {
+  if (dados.grupo === undefined) return {};
+  return { grupo: dados.grupo?.trim() || null };
+}
 
 /** Colunas nomeadas, nunca `select('*')`. */
 const COLS =
-  'id, organization_id, nome, kind, width_mm, height_mm, sill_mm, embutida, item_code, descricao, vidro, configuracao, active, created_at, updated_at';
+  'id, organization_id, nome, kind, width_mm, height_mm, sill_mm, embutida, item_code, descricao, vidro, configuracao, grupo, active, created_at, updated_at';
 
 /** O JSONB do catálogo, só com a forma que o kernel aceita; qualquer coisa estranha vira "sem vidro". */
 function vidroDaColuna(raw: unknown): VidroDaAbertura | null {
@@ -99,6 +113,7 @@ function mapear(row: Record<string, unknown>): TipoDeEsquadria {
     descricao: (row.descricao as string) ?? '',
     vidro: vidroDaColuna(row.vidro),
     configuracao: configuracaoDaColuna(row.configuracao),
+    grupo: typeof row.grupo === 'string' && row.grupo.trim() ? row.grupo : null,
     active: row.active as boolean,
     createdAt: row.created_at as string,
     updatedAt: row.updated_at as string,
@@ -154,6 +169,7 @@ export async function saveOpeningType(
         vidro: dados.vidro ?? null,
         // Folhas em porta, janela e porta de correr de folhas (0.110.0); nunca com embutida — o kernel recusa.
         configuracao: dados.kind === 'door' || dados.kind === 'window' || (dados.kind === 'sliding' && !dados.embutida) ? (dados.configuracao ?? null) : null,
+        ...colunaDoGrupo(dados),
         active: true,
         updated_at: new Date().toISOString(),
       },
@@ -179,6 +195,7 @@ function colunasDosDados(dados: DadosDoTipoDeEsquadria) {
     descricao: dados.descricao,
     vidro: dados.vidro ?? null,
     configuracao: dados.kind === 'door' || dados.kind === 'window' || (dados.kind === 'sliding' && !dados.embutida) ? (dados.configuracao ?? null) : null,
+    ...colunaDoGrupo(dados),
     updated_at: new Date().toISOString(),
   };
 }

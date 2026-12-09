@@ -37,6 +37,7 @@ import { pointInPolygon } from './blueprintKernel';
 import { geoParaLocal, type LatLon, type LinhaDeQuebra, type PontoCotado, type TinImportada } from './blueprintTopografia';
 import { lerDxfTopografia } from './blueprintTopografiaDxf';
 import { aplicar, elementosDoSvg, escalaDa, verticesDoPath, type ElementoSvg } from './blueprintTopografiaSvg';
+import { NOME_DE_CAMADA_DE_LOTE } from './blueprintLoteDeLinhas';
 
 // `verticesDoPath` mora em `blueprintTopografiaSvg.ts` desde a fase 15; segue exportado daqui.
 export { verticesDoPath };
@@ -879,7 +880,8 @@ function lerDxfPontos(texto: string): {
   // ⚠️ `quadra` NÃO entra: a quadra contém vários lotes, e ela costuma ser a
   // polilinha fechada de MAIOR área do arquivo — seria a primeira a ser escolhida
   // e lançaria o quarteirão inteiro como divisa do imóvel.
-  const CAMADA_DE_DIVISA = /divis|limit|lote|perimetr|terreno|matric|imovel|imóvel/i;
+  // O mesmo nome que os importadores de Inserir › Importar reconhecem (09/12/2026): uma regra só.
+  const CAMADA_DE_DIVISA = NOME_DE_CAMADA_DE_LOTE;
   const fechadas = entidades
     .filter((e) => e.tipo === 'POLILINHA' && e.fechada && (e.vertices?.length ?? 0) >= 3)
     .map((e) => {

@@ -1,6 +1,6 @@
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import { AlertTriangle, Check, DoorOpen, Download, FileUp, Loader2, SquareDashedMousePointer, Wand2, X } from 'lucide-react';
-import type { BlueprintModel, Command, ModeloDeCorrer } from '../../utils/blueprintKernel';
+import type { BlueprintModel, Command, ModeloDeCorrer, Point } from '../../utils/blueprintKernel';
 import { novoUid } from '../../utils/blueprintKernel';
 import {
   aberturasDoDxf,
@@ -35,6 +35,9 @@ import {
 } from '../../utils/ancoragemImportacao';
 import { cmParaMm, mmParaCm } from '../../utils/blueprintMedidaCm';
 import { comandoDoGuardaCorpoImportado } from '../../utils/blueprintGuardaCorpoNaParede';
+import { comandosDoLoteImportado, contornosDosSegmentos, NOME_DE_CAMADA_DE_LOTE, segmentoMaisPerto } from '../../utils/blueprintLoteDeLinhas';
+import { useConfirmOuNulo } from '../ui/confirm';
+import ContornosDoLoteImportado from './ContornosDoLoteImportado';
 
 /**
  * Importar PAREDES de um DXF.
@@ -143,6 +146,16 @@ interface Props {
   regiaoArmada?: boolean;
   onArmarRegiao?: () => void;
   onLimparRegiao?: () => void;
+  /** LOTE (09/12/2026): os contornos da camada Lote/Terreno, em mm do modelo, para a prévia tracejada; null = nada. */
+  onPreviaDoLote?: (aneis: Point[][] | null) => void;
+  /**
+   * A LINHA DO LOTE APONTADA NO DESENHO (09/12/2026): com o desenho guardado da prancha (que está no fundo, alinhado),
+   * "Apontar a linha do lote" arma o clique no canvas; o ponto volta em `pontoClicado` (mm do modelo, `seq` novo a
+   * cada clique) e a camada da linha mais perto passa a Lote/Terreno.
+   */
+  onArmarClique?: () => void;
+  cliqueArmado?: boolean;
+  pontoClicado?: { seq: number; p: Point } | null;
 }
 
 interface Preparado {
@@ -178,7 +191,7 @@ function palpiteDeCamadas(porCamada: readonly { camada: string }[]): string[] {
  * guardado e para o aviso de "camadas que faltam"); os outros papéis moram aqui. Janela e porta mudam
  * a EVIDÊNCIA das esquadrias (`aberturasDoDxf`); guarda-corpo e muro geram o elemento pela linha.
  */
-type PapelDaCamada = 'JANELA' | 'PORTA' | 'GUARDA_CORPO' | 'MURO';
+type PapelDaCamada = 'JANELA' | 'PORTA' | 'GUARDA_CORPO' | 'MURO' | 'TERRENO';
 const ROTULO_DO_PAPEL: Record<PapelDaCamada | 'PAREDE' | '', string> = {
   '': '—',
   PAREDE: 'Parede',
@@ -186,6 +199,7 @@ const ROTULO_DO_PAPEL: Record<PapelDaCamada | 'PAREDE' | '', string> = {
   PORTA: 'Porta',
   GUARDA_CORPO: 'Guarda-corpo',
   MURO: 'Muro',
+  TERRENO: 'Lote/Terreno',
 };
 const NOME_DE_GUARDA_CORPO = /guarda.?corpo|parapeito|corrim/i;
 const NOME_DE_MURO = /muro/i;
@@ -202,6 +216,8 @@ function palpiteDePapeis(porCamada: readonly { camada: string }[], deParede: rea
     else if (camadaTemNomeDeJanela(camada)) saida[camada] = 'JANELA';
     else if (camadaTemNomeDePorta(camada)) saida[camada] = 'PORTA';
     else if (NOME_DE_MURO.test(camada)) saida[camada] = 'MURO';
+    // LOTE (09/12/2026): divisa, limite, lote, perímetro, terreno, matrícula — o mesmo nome que o levantamento reconhece.
+    else if (NOME_DE_CAMADA_DE_LOTE.test(camada)) saida[camada] = 'TERRENO';
   }
   return saida;
 }
@@ -219,7 +235,7 @@ function textoDaLarguraDivergente(lista: readonly { nome: string; declaradaMm: n
   return `${lista.length} ${lista.length === 1 ? 'porta' : 'portas'} com a largura do nome diferente do vão — ficou o vão: ${grupos.join('; ')}`;
 }
 
-export default function PainelImportarDxf({ model, levelIdAtivo, onImportar, onFundo, fundoAtivo = false, onDesenhoGuardado, onRegravarDesenho, regiao = null, regiaoArmada = false, onArmarRegiao, onLimparRegiao }: Props) {
+export default function PainelImportarDxf({ model, levelIdAtivo, onImportar, onFundo, fundoAtivo = false, onDesenhoGuardado, onRegravarDesenho, regiao = null, regiaoArmada = false, onArmarRegiao, onLimparRegiao, onPreviaDoLote, onArmarClique, cliqueArmado = false, pontoClicado = null }: Props) {
   const [lendo, setLendo] = useState(false);
   const [erro, setErro] = useState<string | null>(null);
   const [preparado, setPreparado] = useState<Preparado | null>(null);
@@ -228,6 +244,12 @@ export default function PainelImportarDxf({ model, levelIdAtivo, onImportar, onF
   /** Os outros papéis (janela, porta, guarda-corpo, muro), por camada; parede manda sobre eles. */
   const [papeis, setPapeis] = useState<Record<string, PapelDaCamada>>({});
   const [mmPorUnidade, setMmPorUnidade] = useState(1000);
+  /** LOTE (09/12/2026): o contorno que vira o terreno (índice; null = nenhum) e se os demais viram lotes. */
+  const [terrenoEscolhido, setTerrenoEscolhido] = useState<number | null>(0);
+  const [criarLotes, setCriarLotes] = useState(false);
+  const confirmar = useConfirmOuNulo();
+  /** O resultado do último clique na linha do lote ("Camada X passou para Lote/Terreno" / "nenhuma linha perto"). */
+  const [avisoDoClique, setAvisoDoClique] = useState<string | null>(null);
   const [modo, setModo] = useState<Modo>('FACES');
   const [espessuraMm, setEspessuraMm] = useState(150);
   // ⚠️ ORIGEM é o padrão AQUI, e não ARQUIVO como no IFC. As coordenadas de um
@@ -304,6 +326,8 @@ export default function PainelImportarDxf({ model, levelIdAtivo, onImportar, onF
       setEspessurasFora(new Set());
       setUsarOpura(true);
       setDaPrancha(null);
+      setTerrenoEscolhido(0);
+      setCriarLotes(false);
     } catch (e) {
       setErro(e instanceof Error ? e.message : String(e));
     } finally {
@@ -364,6 +388,26 @@ export default function PainelImportarDxf({ model, levelIdAtivo, onImportar, onF
   const guardaCorpos = preparado && !pelaOpura ? juntarTrechosParalelos(trechosDasCamadas(preparado.segmentos, camadasDoPapel('GUARDA_CORPO'), mmPorUnidade, FAIXA_DO_GUARDA_CORPO), FAIXA_DO_GUARDA_CORPO.espessuraMaxMm).filter(dentroDaRegiao) : [];
   const muros = preparado && !pelaOpura ? trechosDasCamadas(preparado.segmentos, camadasDoPapel('MURO'), mmPorUnidade, FAIXA_DO_MURO).filter(dentroDaRegiao) : [];
   const outrosElementos = guardaCorpos.length + muros.length;
+  // LOTE (09/12/2026): as linhas das camadas Lote/Terreno → contornos fechados (o maior primeiro), em mm do arquivo
+  // aferido; o deslocamento entra depois, como nas paredes. Com região, só os contornos cujo centro cai dentro dela.
+  const camadasDoLote = camadasDoPapel('TERRENO').join('\u0000');
+  const contornos = useMemo(() => {
+    if (!preparado || pelaOpura || !camadasDoLote) return { aneis: [] as Point[][], abertos: [] as Point[][] };
+    const doLote = new Set(camadasDoLote.split('\u0000'));
+    const segs = preparado.segmentos
+      .filter((s) => doLote.has(s.camada))
+      .map((s) => ({ a: { x: s.a.x * mmPorUnidade, y: s.a.y * mmPorUnidade }, b: { x: s.b.x * mmPorUnidade, y: s.b.y * mmPorUnidade } }));
+    return contornosDosSegmentos(segs);
+  }, [preparado, pelaOpura, camadasDoLote, mmPorUnidade]);
+  const centroDentro = (anel: readonly Point[]) => {
+    const c = { x: anel.reduce((t, p) => t + p.x, 0) / anel.length, y: anel.reduce((t, p) => t + p.y, 0) / anel.length };
+    return dentroDaRegiao({ a: c, b: c });
+  };
+  const aneisDoLote = contornos.aneis.filter(centroDentro);
+  const abertosDoLote = contornos.abertos.filter((c) => c.length > 0 && centroDentro(c));
+  const terrenoValido = terrenoEscolhido !== null && terrenoEscolhido < aneisDoLote.length ? terrenoEscolhido : null;
+  const lotesQueEntram = criarLotes ? aneisDoLote.length - (terrenoValido !== null ? 1 : 0) : 0;
+  const doLoteQueEntra = (terrenoValido !== null ? 1 : 0) + lotesQueEntram;
   const foraDaRegiao = esquadrias.paredes.length - paredes.length;
   // ⚠️ Os contadores vêm do que VAI ENTRAR, não do que foi reconhecido: com uma região marcada, as
   // esquadrias das paredes de fora não entram, e anunciá-las prometeria o que não vai acontecer.
@@ -376,13 +420,43 @@ export default function PainelImportarDxf({ model, levelIdAtivo, onImportar, onF
   };
   const totalDeAberturas = aberturasQueEntram.length;
 
-  const pegada = caixaDePontos([...paredes, ...guardaCorpos, ...muros].flatMap((p) => [p.a, p.b]));
+  const pegada = caixaDePontos([...[...paredes, ...guardaCorpos, ...muros].flatMap((p) => [p.a, p.b]), ...aneisDoLote.flat()]);
   const desloc = deslocamentoDaImportacao(ancoragem, pegada, caixaDoDesenho(model));
   // P2.38: o desenho da prancha entra onde a planta de fundo está — é o que faz o gerado cair em cima dela.
   const { dx, dy } = daPrancha ?? desloc;
   // ⚠️ O kernel recusa coordenada além de ±1.000.000 mm, e a recusa vem de dentro do lote: o editor
   // inteiro caía de volta para a lista. Medido no projeto real da empresa, o desenho está a 3.976.897 mm
   // da origem do arquivo — "manter as coordenadas" é um clique que derrubava a tela.
+  const aneisNoModelo = aneisDoLote.map((anel) => anel.map((p) => ({ x: Math.round(p.x + dx), y: Math.round(p.y + dy) })));
+  const chaveDaPrevia = JSON.stringify(aneisNoModelo);
+  // A PRÉVIA no desenho (tracejada, a mesma da subdivisão): pela chave, para o editor não redesenhar em laço.
+  useEffect(() => {
+    if (!onPreviaDoLote) return;
+    const aneis = JSON.parse(chaveDaPrevia) as Point[][];
+    onPreviaDoLote(aneis.length > 0 ? aneis : null);
+  }, [chaveDaPrevia, onPreviaDoLote]);
+  useEffect(() => () => onPreviaDoLote?.(null), [onPreviaDoLote]);
+  // O CLIQUE NA LINHA DO LOTE: o ponto do modelo volta ao arquivo (− deslocamento, ÷ unidade) e a camada da linha
+  // mais perto (até 50 cm) ganha o papel. Pelo `seq`: o mesmo clique não é aplicado duas vezes.
+  const seqDoClique = pontoClicado?.seq ?? 0;
+  useEffect(() => {
+    if (!pontoClicado || !preparado || !daPrancha) return;
+    const segsNoModelo = preparado.segmentos.map((s) => ({
+      a: { x: s.a.x * mmPorUnidade + daPrancha.dx, y: s.a.y * mmPorUnidade + daPrancha.dy },
+      b: { x: s.b.x * mmPorUnidade + daPrancha.dx, y: s.b.y * mmPorUnidade + daPrancha.dy },
+    }));
+    const i = segmentoMaisPerto(segsNoModelo, pontoClicado.p, 500);
+    if (i < 0) {
+      setAvisoDoClique('Nenhuma linha perto do clique — aproxime o zoom e clique em cima da linha do lote.');
+      return;
+    }
+    const camada = preparado.segmentos[i].camada;
+    setCamadas((atual) => atual.filter((c) => c !== camada));
+    setPapeis((atual) => ({ ...atual, [camada]: 'TERRENO' }));
+    setAvisoDoClique(`Camada ${camada} passou para Lote/Terreno.`);
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- só o clique novo (seq) dispara; o resto é lido no momento.
+  }, [seqDoClique]);
+  const jaTemTerreno = !!levelIdAtivo && model.boundaries.some((b) => b.levelId === levelIdAtivo && b.kind === 'TERRENO');
   const longe = !!pegada && Math.max(Math.abs(pegada.minX), Math.abs(pegada.maxX), Math.abs(pegada.minY), Math.abs(pegada.maxY)) > 900_000;
 
   const espessuras = [...new Set(paredes.map((p) => p.espessuraMm))].sort((a, b) => a - b);
@@ -392,7 +466,12 @@ export default function PainelImportarDxf({ model, levelIdAtivo, onImportar, onF
   const planoDoFundo = preparado && opcoesDoFundo && onFundo && guardarFundo && !daPrancha ? planejarFundo(preparado, opcoesDoFundo) : null;
 
   async function importar() {
-    if (!levelIdAtivo || paredes.length + outrosElementos === 0 || !nivel || importando) return;
+    if (!levelIdAtivo || paredes.length + outrosElementos + doLoteQueEntra === 0 || !nivel || importando) return;
+    // LOTE: substituir o terreno do pavimento é perguntado ANTES de qualquer coisa entrar (guia §14, nunca o confirm nativo).
+    if (terrenoValido !== null && jaTemTerreno && confirmar) {
+      const ok = await confirmar({ title: 'Substituir o terreno atual?', message: 'O pavimento já tem terreno. O contorno importado toma o lugar dele (Ctrl+Z desfaz).', confirmLabel: 'Substituir', variant: 'warning' });
+      if (!ok) return;
+    }
     // FUNDO (P2.36) primeiro: se o raster falhar, as paredes entram do mesmo jeito, com o aviso.
     let avisoDoFundo: string | null = null;
     if (preparado && opcoesDoFundo && onFundo && guardarFundo && !daPrancha) {
@@ -464,6 +543,9 @@ export default function PainelImportarDxf({ model, levelIdAtivo, onImportar, onF
     for (const amb of opura?.ambientes ?? []) {
       comandos.push({ type: 'PlaceSpaceLabel', levelId: levelIdAtivo, at: { x: amb.at.x + dx, y: amb.at.y + dy }, name: amb.nome });
     }
+    if (doLoteQueEntra > 0) {
+      comandos.push(...comandosDoLoteImportado(model, levelIdAtivo, aneisNoModelo, { terreno: terrenoValido, criarLotes, substituir: true }));
+    }
     onImportar(comandos);
     // GERADO DA PRANCHA (01/12/2026): o desenho guardado passa a lembrar estas camadas também — é o
     // que faz o aviso de "camadas que faltam" sumir depois de gerá-las. Falhar aqui não desfaz nada.
@@ -499,6 +581,8 @@ export default function PainelImportarDxf({ model, levelIdAtivo, onImportar, onF
       setEspessurasFora(new Set());
       setUsarOpura(true);
       setDaPrancha({ dx: temGuardado.dx, dy: temGuardado.dy });
+      setTerrenoEscolhido(0);
+      setCriarLotes(false);
     } catch (e) {
       setErro(e instanceof Error ? e.message : String(e));
     }
@@ -756,7 +840,7 @@ export default function PainelImportarDxf({ model, levelIdAtivo, onImportar, onF
                       aria-label={`Camada ${c.camada}`}
                       className="h-9 w-32 shrink-0 rounded-[6px] border border-gray-300 bg-white px-2 text-sm text-slate-800 enabled:hover:border-gray-400"
                     >
-                      {(['', 'PAREDE', 'JANELA', 'PORTA', 'GUARDA_CORPO', 'MURO'] as const).map((v) => (
+                      {(['', 'PAREDE', 'JANELA', 'PORTA', 'GUARDA_CORPO', 'MURO', 'TERRENO'] as const).map((v) => (
                         <option key={v} value={v}>{ROTULO_DO_PAPEL[v]}</option>
                       ))}
                     </select>
@@ -765,8 +849,24 @@ export default function PainelImportarDxf({ model, levelIdAtivo, onImportar, onF
               })}
             </div>
             <p className="mt-0.5 text-[10px] text-slate-400">
-              Diga o que cada camada vira. Parede: cada uma é lida à parte e todas entram juntas. Janela e porta: os símbolos da camada viram esquadria. Guarda-corpo e muro: a linha (ou o par de linhas) vira o elemento.
+              Diga o que cada camada vira. Parede: cada uma é lida à parte e todas entram juntas. Janela e porta: os símbolos da camada viram esquadria. Guarda-corpo e muro: a linha (ou o par de linhas) vira o elemento. Lote/Terreno: o contorno fechado vira o terreno do estudo (e os demais, lotes).
             </p>
+            {daPrancha && onArmarClique && !pelaOpura && (
+              <div className="mt-1">
+                <button
+                  type="button"
+                  onClick={onArmarClique}
+                  aria-pressed={cliqueArmado}
+                  className="inline-flex h-8 items-center gap-1.5 rounded-[6px] border border-gray-300 bg-white px-2.5 text-[13px] font-medium text-slate-700 transition-colors hover:bg-slate-50 aria-pressed:border-blue-500 aria-pressed:text-blue-700"
+                >
+                  <SquareDashedMousePointer className="h-3.5 w-3.5" />
+                  {cliqueArmado ? 'Clique na linha do lote no desenho…' : 'Apontar a linha do lote no desenho'}
+                </button>
+                {avisoDoClique && (
+                  <p className="mt-0.5 text-[11px] text-slate-600" data-testid="clique-camada-lote">{avisoDoClique}</p>
+                )}
+              </div>
+            )}
           </div>
 
           {/* ── A escala ─────────────────────────────────────────────────── */}
@@ -989,6 +1089,19 @@ export default function PainelImportarDxf({ model, levelIdAtivo, onImportar, onF
             </div>
           )}
 
+          {/* ── Lote / terreno pela camada (09/12/2026) ──────────────────── */}
+          {camadasDoLote && (
+            <ContornosDoLoteImportado
+              aneis={aneisDoLote}
+              abertos={abertosDoLote}
+              terreno={terrenoValido}
+              onTerreno={setTerrenoEscolhido}
+              criarLotes={criarLotes}
+              onCriarLotes={setCriarLotes}
+              jaTemTerreno={jaTemTerreno}
+            />
+          )}
+
           {/* ── Relatório de leitura (P2.34) ─────────────────────────────── */}
           <div className="mt-2 rounded-md bg-slate-50 px-2 py-1.5" data-testid="relatorio-dxf">
             <p className="text-[11px] font-semibold text-slate-600">Relatório de leitura</p>
@@ -1009,11 +1122,13 @@ export default function PainelImportarDxf({ model, levelIdAtivo, onImportar, onF
                 {opura && opura.resumo.ambientes > 0 ? ` · ${opura.resumo.ambientes} nome(s) de ambiente` : ''}
               </p>
             )}
-            {outrosElementos > 0 && (
+            {outrosElementos + doLoteQueEntra > 0 && (
               <p className="mt-0.5 text-[11px] text-slate-500" data-testid="resumo-outros-elementos">
                 {[
                   guardaCorpos.length > 0 ? `${guardaCorpos.length} guarda-corpo(s)` : '',
                   muros.length > 0 ? `${muros.length} trecho(s) de muro` : '',
+                  terrenoValido !== null ? 'o terreno do estudo' : '',
+                  lotesQueEntram > 0 ? `${lotesQueEntram} lote(s)` : '',
                 ].filter(Boolean).join(' · ')}
               </p>
             )}
@@ -1067,13 +1182,13 @@ export default function PainelImportarDxf({ model, levelIdAtivo, onImportar, onF
             <button
               type="button"
               onClick={() => void importar()}
-              disabled={paredes.length + outrosElementos === 0 || !levelIdAtivo || importando || (!daPrancha && ancoragem === 'ARQUIVO' && longe)}
+              disabled={paredes.length + outrosElementos + doLoteQueEntra === 0 || !levelIdAtivo || importando || (!daPrancha && ancoragem === 'ARQUIVO' && longe)}
               title={
                 !levelIdAtivo
                   ? 'Escolha um pavimento antes de importar'
-                  : paredes.length + outrosElementos === 0
+                  : paredes.length + outrosElementos + doLoteQueEntra === 0
                     ? camadas.length === 0 && !pelaOpura
-                      ? 'Marque ao menos uma camada de parede'
+                      ? 'Marque ao menos uma camada de parede ou de lote'
                       : 'Nenhuma parede reconhecida nas camadas marcadas'
                     : !daPrancha && ancoragem === 'ARQUIVO' && longe
                       ? 'O desenho está longe demais da origem — escolha outra posição'
@@ -1082,7 +1197,7 @@ export default function PainelImportarDxf({ model, levelIdAtivo, onImportar, onF
               className="inline-flex h-8 flex-1 items-center justify-center gap-1.5 rounded-[6px] bg-blue-600 px-2.5 text-[13px] font-medium text-white transition-all hover:bg-blue-700 active:scale-95 disabled:opacity-40"
             >
               {importando ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <Check className="h-3.5 w-3.5" />}
-              Importar {paredes.length}{totalDeAberturas + (opura?.resumo.ambientes ?? 0) > 0 ? ` + ${totalDeAberturas + (opura?.resumo.ambientes ?? 0)}` : ''}{outrosElementos > 0 ? ` + ${outrosElementos}` : ''}
+              Importar {paredes.length}{totalDeAberturas + (opura?.resumo.ambientes ?? 0) > 0 ? ` + ${totalDeAberturas + (opura?.resumo.ambientes ?? 0)}` : ''}{outrosElementos + doLoteQueEntra > 0 ? ` + ${outrosElementos + doLoteQueEntra}` : ''}
             </button>
             <button
               type="button"

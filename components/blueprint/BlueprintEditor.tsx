@@ -383,6 +383,7 @@ import { baixarArquivo } from '../../services/digitalFileService';
 import { ALTURA_DO_CORTE_DA_PLANTA_MM, matrizDaReferencia, type SegmentoEmPlanta, type ReferenciaExterna } from '../../utils/blueprintReferenciaExterna';
 import { useBlueprintReferencias } from '../../hooks/useBlueprintReferencias';
 import PainelImportarDxf from './PainelImportarDxf';
+import { comandosDaLinhaParaTerreno, comandosDoLoteImportado, comandosDoTerreno } from '../../utils/blueprintLoteDeLinhas';
 import PainelImportarBcf from './PainelImportarBcf';
 import PainelComentarios from './PainelComentarios';
 import { listarComentarios } from '../../services/blueprintCommentService';
@@ -2276,20 +2277,26 @@ export default function BlueprintEditor({ study, branchId, onBack, onTrocarRamo,
   function lancarLoteDoArquivo(pontos: { x: number; y: number }[]) {
     if (pontos.length < 3 || !levelId) return;
     try {
-      editor.runBatch(
-        pontos.map((a, i) => ({
-          type: 'AddBoundary' as const,
-          levelId,
-          a: { x: Math.round(a.x), y: Math.round(a.y) },
-          b: { x: Math.round(pontos[(i + 1) % pontos.length].x), y: Math.round(pontos[(i + 1) % pontos.length].y) },
-          kind: 'TERRENO' as const,
-        })),
-      );
+      // A mesma conta dos importadores (09/12/2026): um lado por aresta, fechando no primeiro.
+      editor.runBatch(comandosDoTerreno(editor.model, levelId, pontos, { substituir: false }));
     } catch (e) {
       setAvisoConexaoT(
         e instanceof Error ? `O desenho recusou o contorno do arquivo: ${e.message}` : 'O desenho recusou o contorno do arquivo.',
       );
     }
+  }
+  /**
+   * O LOTE PELO TRAÇO DO PDF (09/12/2026): os contornos clicados viram o terreno do estudo (o escolhido) e, se pedido,
+   * lotes do loteamento. Substituir o terreno que o pavimento já tem é perguntado antes (guia §14).
+   */
+  async function lancarContornosDoLote(aneis: Point[][], escolha: { terreno: number | null; criarLotes: boolean }) {
+    if (!levelId) return;
+    const jaTem = editor.model.boundaries.some((b) => b.levelId === levelId && b.kind === 'TERRENO');
+    if (escolha.terreno !== null && jaTem) {
+      const ok = await confirmar({ title: 'Substituir o terreno atual?', message: 'O pavimento já tem terreno. O contorno clicado toma o lugar dele (Ctrl+Z desfaz).', confirmLabel: 'Substituir', variant: 'warning' });
+      if (!ok) return;
+    }
+    importarDoIfc(comandosDoLoteImportado(editor.model, levelId, aneis, { ...escolha, substituir: true }));
   }
   function importarLevantamento() {
     topografia.setFonteCodigo('PONTOS_COTADOS');
@@ -2853,6 +2860,25 @@ export default function BlueprintEditor({ study, branchId, onBack, onTrocarRamo,
     y1: number;
   } | null>(null);
   const [regiaoArmada, setRegiaoArmada] = useState(false);
+  /** LOTE IMPORTADO (09/12/2026): os contornos que os importadores vão lançar como terreno/lote — prévia tracejada. */
+  const [contornosDoLoteImportado, setContornosDoLoteImportado] = useState<Point[][] | null>(null);
+  /**
+   * CLIQUE ARMADO (09/12/2026): qual painel pediu "clique no desenho" e o último ponto devolvido a ele. De um tiro
+   * só (como a região): o clique desarma e reabre a gaveta; `seq` novo a cada clique para o painel não repetir.
+   */
+  const [cliqueArmadoPor, setCliqueArmadoPor] = useState<'dxf-lote' | 'pdf-lote' | null>(null);
+  const [pontoClicado, setPontoClicado] = useState<{ seq: number; alvo: 'dxf-lote' | 'pdf-lote'; p: Point } | null>(null);
+  // Trocar (ou fechar) a tarefa desarma: senão o clique ficaria armado para uma tela que já não está aberta.
+  useEffect(() => {
+    setCliqueArmadoPor(null);
+  }, [tarefaAberta]);
+  const armarClique = (alvo: 'dxf-lote' | 'pdf-lote') => {
+    setCliqueArmadoPor((atual) => {
+      const novo = atual === alvo ? null : alvo;
+      setDrawerRecolhido(novo !== null);
+      return novo;
+    });
+  };
   /**
    * F15 — RASTREIO PELA IA em prévia: o resultado conferido no fundo + o resumo da tela. Os comandos NÃO ficam
    * guardados: são recalculados no "Aplicar" sobre o modelo daquele momento (o usuário pode ter editado no meio).
@@ -8870,6 +8896,49 @@ export default function BlueprintEditor({ study, branchId, onBack, onTrocarRamo,
     return comandosComLadoDaFolha(editor.model, openingId, cmds);
   }
 
+  /**
+   * A LINHA SELECIONADA → CAMADA LOTE/TERRENO (09/12/2026): a anotação LINHA e os limites soltos (DIVISA) da seleção
+   * viram as divisas do terreno, num lote só. Com terreno no pavimento, a pergunta tem três saídas: substituir, juntar
+   * (quem compõe o terreno linha a linha não pode perder o que já passou) ou cancelar.
+   */
+  async function passarLinhaParaTerreno() {
+    if (!levelId) return;
+    const ids = [...editor.selectedIds];
+    const modelo = modeloRef.current;
+    if (comandosDaLinhaParaTerreno(modelo, levelId, ids, { substituir: false }).comandos.length === 0) return;
+    let substituir = false;
+    if (modelo.boundaries.some((b) => b.levelId === levelId && b.kind === 'TERRENO')) {
+      const r = await escolher<'SUBSTITUIR' | 'JUNTAR'>({
+        title: 'O pavimento já tem terreno',
+        message: 'A linha passa para a camada Lote/Terreno. Ctrl+Z desfaz.',
+        opcoes: [
+          { valor: 'JUNTAR', rotulo: 'Juntar ao terreno atual', descricao: 'As divisas que já existem ficam; a linha entra como mais lados do terreno.' },
+          { valor: 'SUBSTITUIR', rotulo: 'Substituir o terreno atual', descricao: 'As divisas do terreno atual saem; o terreno passa a ser só esta linha.' },
+        ],
+      });
+      if (r == null) return;
+      if (modeloRef.current !== modelo) {
+        setAvisoConexaoT('O desenho mudou enquanto a pergunta estava aberta — nada foi alterado. Selecione a linha de novo.');
+        return;
+      }
+      substituir = r === 'SUBSTITUIR';
+    }
+    const { comandos, fecha, faltamM } = comandosDaLinhaParaTerreno(modelo, levelId, ids, { substituir });
+    try {
+      editor.runBatch(comandos);
+      selecionar([]);
+      setAvisoConexaoT(
+        fecha || substituir === false
+          ? fecha
+            ? 'A linha virou o terreno do estudo. Ctrl+Z desfaz.'
+            : 'A linha entrou como divisas do terreno. Confira no Quadro de divisas se o contorno fecha.'
+          : `A linha virou divisa do terreno, mas não fecha — faltam ${(faltamM ?? 0).toFixed(2).replace('.', ',')} m entre as pontas.`,
+      );
+    } catch (e) {
+      setAvisoConexaoT(e instanceof Error ? `O desenho recusou: ${e.message}` : 'O desenho recusou a linha.');
+    }
+  }
+
   function removerSelecionada() {
     void removerSelecionadaPerguntando();
   }
@@ -12115,6 +12184,7 @@ export default function BlueprintEditor({ study, branchId, onBack, onTrocarRamo,
         limiteSel && editor.run({ type: 'SetBoundaryPapel', boundaryId: limiteSel.id, papel })
       }
       onRestricao={(campos) => limiteSel && editor.run({ type: 'SetBoundaryRestricao', boundaryId: limiteSel.id, ...campos })}
+      onPassarParaTerreno={() => void passarLinhaParaTerreno()}
       afastamentoProgressivoMm={recuosEfetivosDaZona.afastamentoMm}
       avisosDoLote={avisosDoLote}
       recuos={recuos}
@@ -12787,6 +12857,7 @@ export default function BlueprintEditor({ study, branchId, onBack, onTrocarRamo,
         todas={editor.model.anotacoes ?? []}
         onProps={(campos) => anotacaoSel && editor.run({ type: 'SetAnotacaoProps', anotacaoId: anotacaoSel.id, ...campos })}
         onExcluir={removerSelecionada}
+        onPassarParaTerreno={() => void passarLinhaParaTerreno()}
         onGerarPlantaAqui={
           regiaoSelecionada
             ? () => {
@@ -18500,7 +18571,7 @@ export default function BlueprintEditor({ study, branchId, onBack, onTrocarRamo,
                   materialDaSubRegiao={materialDaSubRegiao}
                   onAddSubRegiao={adicionarSubRegiao}
                   larguraDaVia={larguraDaVia}
-                  lotesPropostos={tarefaAberta === 'lotear' ? (propostaDeSubdivisao?.lotes.map((l) => l.pontos) ?? null) : null}
+                  lotesPropostos={tarefaAberta === 'lotear' ? (propostaDeSubdivisao?.lotes.map((l) => l.pontos) ?? null) : contornosDoLoteImportado}
                   onAddQuadra={adicionarQuadra}
                   onAddLote={adicionarLote}
                   onAddVia={adicionarVia}
@@ -18569,6 +18640,16 @@ export default function BlueprintEditor({ study, branchId, onBack, onTrocarRamo,
                   // região invisível — o botão que a armou não está mais na tela
                   // para explicar o que aconteceu.
                   regiaoArmada={((tarefaAberta === 'gerar-paredes' || tarefaAberta === 'importar-dxf') && regiaoArmada) || recorteArmado !== null}
+                  onPontoArmado={
+                    cliqueArmadoPor && (tarefaAberta === 'importar-dxf' || tarefaAberta === 'gerar-paredes')
+                      ? (p) => {
+                          const alvo = cliqueArmadoPor;
+                          setCliqueArmadoPor(null);
+                          setDrawerRecolhido(false);
+                          if (p) setPontoClicado((ant) => ({ seq: (ant?.seq ?? 0) + 1, alvo, p }));
+                        }
+                      : null
+                  }
                   recorteDaVista={vistaDependenteAtual ? { ...vistaDependenteAtual.recorte, nome: vistaDependenteAtual.nome, denominador: vistaDependenteAtual.denominador } : null}
                   vistasDependentesDoNivel={vistaDependenteAtual ? [] : (editor.model.vistasDependentes ?? []).filter((v) => v.levelId === levelId)}
                   // A região só aparece com a tarefa que a usa aberta. Desenhá-la
@@ -22295,6 +22376,16 @@ export default function BlueprintEditor({ study, branchId, onBack, onTrocarRamo,
                 setRastreio(null);
                 setErroDoRastreio(null);
               }}
+              onArmarClique={() => armarClique('pdf-lote')}
+              cliqueArmado={cliqueArmadoPor === 'pdf-lote'}
+              pontoClicado={pontoClicado?.alvo === 'pdf-lote' ? pontoClicado : null}
+              onLancarLote={(aneis, escolha) => void lancarContornosDoLote(aneis, escolha)}
+              onTracarTerreno={() => {
+                setTarefa(null);
+                editor.setTool('terreno');
+              }}
+              jaTemTerreno={!!levelId && editor.model.boundaries.some((b) => b.levelId === levelId && b.kind === 'TERRENO')}
+              onPreviaDoLote={setContornosDoLoteImportado}
             />
           )}
 
@@ -22332,10 +22423,14 @@ export default function BlueprintEditor({ study, branchId, onBack, onTrocarRamo,
                 });
               }}
               onLimparRegiao={() => setRegiao(null)}
+              onPreviaDoLote={setContornosDoLoteImportado}
+              onArmarClique={() => armarClique('dxf-lote')}
+              cliqueArmado={cliqueArmadoPor === 'dxf-lote'}
+              pontoClicado={pontoClicado?.alvo === 'dxf-lote' ? pontoClicado : null}
             />
           )}
           {tarefaAberta === 'importar-collada' && (
-            <PainelImportarCollada model={editor.model} levelIdAtivo={levelId} onImportar={importarDoIfc} />
+            <PainelImportarCollada model={editor.model} levelIdAtivo={levelId} onImportar={importarDoIfc} onPreviaDoLote={setContornosDoLoteImportado} />
           )}
 
           {tarefaAberta === 'importar-bcf' && (

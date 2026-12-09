@@ -140,9 +140,11 @@ describe('modelos de porta de correr · saídas', () => {
     }
   });
 
-  it('3D da de correr: as duas folhas opacas', () => {
+  it('3D da de correr: as duas folhas de vidro (correr sem pano declarado é vidro — frente 3a)', () => {
     const m = correr();
-    expect(pecas3dDasFolhas(m.openings[0], m.walls[0]).filter((p) => p.material === 'FOLHA')).toHaveLength(2);
+    const pecas = pecas3dDasFolhas(m.openings[0], m.walls[0]);
+    expect(pecas.filter((p) => p.material === 'VIDRO')).toHaveLength(2);
+    expect(pecas.filter((p) => p.material === 'FOLHA')).toHaveLength(0);
   });
 
   it('fachada da de correr leva as duas folhas', () => {

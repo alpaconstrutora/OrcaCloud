@@ -64,3 +64,12 @@ describe('camposDaAberturaPeloModelo', () => {
     expect('configuracao' in camposDaAberturaPeloModelo(modelo({ embutida: true }), 2800)).toBe(false);
   });
 });
+
+describe('camposDaAberturaPeloModelo — material por parte (frente 3a)', () => {
+  it('os materiais do modelo vão para a esquadria; sem materiais, a chave não aparece', () => {
+    const base = { id: 'm', nome: 'J1', categoria: 'JANELA' as const, larguraMm: 1200 };
+    const e = { kind: 'window' as const, widthMm: 1200, heightMm: 1200, sillMm: 1000, embutida: false, itemCode: 'J-1', descricao: 'Janela', vidro: null, configuracao: null };
+    expect(camposDaAberturaPeloModelo({ ...base, esquadria: { ...e, materiais: { VIDRO: 'VID-6' } } }, 2800).esquadria).toEqual({ nome: 'J1', itemCode: 'J-1', descricao: 'Janela', materiais: { VIDRO: 'VID-6' } });
+    expect('materiais' in camposDaAberturaPeloModelo({ ...base, esquadria: { ...e, materiais: {} } }, 2800).esquadria).toBe(false);
+  });
+});

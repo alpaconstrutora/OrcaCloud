@@ -13,12 +13,15 @@ import type { TipoDeEsquadria } from '../services/blueprintOpeningTypeService';
 
 export function comandosParaAplicarTipo(
   openingId: ObjectId,
-  tipo: Pick<TipoDeEsquadria, 'nome' | 'kind' | 'widthMm' | 'heightMm' | 'sillMm' | 'embutida' | 'itemCode' | 'descricao' | 'vidro' | 'configuracao'>,
+  tipo: Pick<TipoDeEsquadria, 'nome' | 'kind' | 'widthMm' | 'heightMm' | 'sillMm' | 'embutida' | 'itemCode' | 'descricao' | 'vidro' | 'configuracao'> & {
+    materiais?: TipoDeEsquadria['materiais'];
+  },
 ): Command[] {
   return [
     { type: 'SetOpeningKind', openingId, kind: tipo.kind, embutida: tipo.embutida },
     { type: 'SetOpeningSize', openingId, widthMm: tipo.widthMm, heightMm: tipo.heightMm, sillMm: tipo.sillMm },
-    { type: 'SetOpeningEsquadria', openingId, esquadria: { nome: tipo.nome, itemCode: tipo.itemCode, descricao: tipo.descricao } },
+    // Frente 3a: o material por parte vai junto (o kernel tira o vazio) — tipo sem materiais limpa os da peça.
+    { type: 'SetOpeningEsquadria', openingId, esquadria: { nome: tipo.nome, itemCode: tipo.itemCode, descricao: tipo.descricao, materiais: { ...(tipo.materiais ?? {}) } } },
     // E1.1 da climatização: o tipo leva o vidro junto — e um tipo SEM vidro limpa o da abertura.
     { type: 'SetOpeningVidro', openingId, vidro: tipo.vidro ?? null },
     // F8 / 0.110.0: as folhas idem — tipo sem folhas volta ao desenho padrão (na de correr, a de deslizar).

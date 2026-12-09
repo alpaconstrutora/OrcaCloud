@@ -17,9 +17,9 @@ import type { TipoDeEsquadria } from '../services/blueprintOpeningTypeService';
 
 const tipo = (id: string, nome: string, widthMm: number, grupo: string | null, heightMm = 2100): TipoDeEsquadria => ({
   id, organizationId: 'o1', nome, kind: 'door', widthMm, heightMm, sillMm: 0, embutida: false, itemCode: 'ESQ-1', descricao: 'Porta', vidro: null,
-  configuracao: { folhas: [{ mecanismo: 'ABRIR', larguraPct: 100 }] }, grupo, active: true, createdAt: '', updatedAt: '',
+  configuracao: { folhas: [{ mecanismo: 'ABRIR', larguraPct: 100 }] }, materiais: {}, grupo, active: true, createdAt: '', updatedAt: '',
 });
-const COMUM: ComumDoGrupo = { kind: 'door', sillMm: 0, embutida: false, itemCode: 'ESQ-2', descricao: 'Porta lisa', vidro: null, configuracao: { folhas: [{ mecanismo: 'ABRIR', larguraPct: 100 }] } };
+const COMUM: ComumDoGrupo = { kind: 'door', sillMm: 0, embutida: false, itemCode: 'ESQ-2', descricao: 'Porta lisa', vidro: null, configuracao: { folhas: [{ mecanismo: 'ABRIR', larguraPct: 100 }] }, materiais: {} };
 const V = (nome: string, widthMm: number, heightMm = 2100, id: string | null = null): Variacao => ({ id, nome, widthMm, heightMm });
 
 describe('variações de esquadria', () => {
@@ -43,7 +43,7 @@ describe('variações de esquadria', () => {
   });
 
   it('o comum de um tipo existente (o editor abre por ele)', () => {
-    expect(comumDoTipo(tipo('a', 'P1', 800, null))).toEqual({ kind: 'door', sillMm: 0, embutida: false, itemCode: 'ESQ-1', descricao: 'Porta', vidro: null, configuracao: { folhas: [{ mecanismo: 'ABRIR', larguraPct: 100 }] } });
+    expect(comumDoTipo(tipo('a', 'P1', 800, null))).toEqual({ kind: 'door', sillMm: 0, embutida: false, itemCode: 'ESQ-1', descricao: 'Porta', vidro: null, configuracao: { folhas: [{ mecanismo: 'ABRIR', larguraPct: 100 }] }, materiais: {} });
   });
 
   describe('validarGrupo — o motivo do Gravar desligado', () => {
@@ -66,5 +66,18 @@ describe('variações de esquadria', () => {
       const ruim: ComumDoGrupo = { ...COMUM, configuracao: { folhas: [{ mecanismo: 'ABRIR', larguraPct: 60 }] } };
       expect(validarGrupo('P1', ruim, [V('P1 · 80', 800, 2100, 'p')], outros)).toMatch(/^Folhas: /);
     });
+  });
+});
+
+describe('material por parte nas variações (frente 3a)', () => {
+  it('o comum leva os materiais, e cada variação gravada também', () => {
+    const comum = { ...COMUM, materiais: { VIDRO: 'VID-6' } };
+    expect(comumDoTipo(comum).materiais).toEqual({ VIDRO: 'VID-6' });
+    expect(dadosDasVariacoes('P1', comum, [V('P1 · 80', 800)])[0].materiais).toEqual({ VIDRO: 'VID-6' });
+  });
+
+  it('material por parte sem folhas desenhadas: o Gravar diz para configurar as folhas', () => {
+    expect(validarGrupo('P1', { ...COMUM, configuracao: null, materiais: { VIDRO: 'VID-6' } }, [V('P1 · 80', 800)], [])).toBe('Configure as folhas para orçar as partes');
+    expect(validarGrupo('P1', { ...COMUM, configuracao: null, materiais: {} }, [V('P1 · 80', 800)], [])).toBeNull();
   });
 });

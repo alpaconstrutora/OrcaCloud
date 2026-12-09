@@ -9,11 +9,13 @@
  * A peça que não cabe com a medida nova (a parede é curta, a folha fica fora) fica com as medidas antigas e o resto
  * dela atualiza; ela é contada para o aviso. Outros desenhos não mudam. Quem chama roda tudo num lote (um Ctrl+Z).
  */
-import { applyBatch, type BlueprintModel, type Command, type Opening } from './blueprintKernel';
+import { PARTES_DA_ESQUADRIA, applyBatch, type BlueprintModel, type Command, type MateriaisDaEsquadria, type Opening } from './blueprintKernel';
 import { comandosComLadoDaFolha } from './blueprintFolhas';
 import type { TipoDeEsquadria } from '../services/blueprintOpeningTypeService';
 
-export type ModeloParaAtualizar = Pick<TipoDeEsquadria, 'nome' | 'kind' | 'widthMm' | 'heightMm' | 'sillMm' | 'embutida' | 'itemCode' | 'descricao' | 'vidro' | 'configuracao'>;
+export type ModeloParaAtualizar = Pick<TipoDeEsquadria, 'nome' | 'kind' | 'widthMm' | 'heightMm' | 'sillMm' | 'embutida' | 'itemCode' | 'descricao' | 'vidro' | 'configuracao'> & {
+  materiais?: MateriaisDaEsquadria;
+};
 
 export interface AtualizacaoDasPecas {
   comandos: Command[];
@@ -33,6 +35,9 @@ export function pecasQueUsam(model: BlueprintModel, modelos: readonly Pick<Model
 }
 
 const mesmo = (a: unknown, b: unknown) => JSON.stringify(a ?? null) === JSON.stringify(b ?? null);
+/** Os materiais na forma do kernel (partes em ordem, aparados, sem vazio) — o banco devolve as chaves noutra ordem. */
+const materiaisCanonicos = (m: MateriaisDaEsquadria | undefined): MateriaisDaEsquadria =>
+  Object.fromEntries(PARTES_DA_ESQUADRIA.filter((p) => m?.[p]?.trim()).map((p) => [p, m![p]!.trim()]));
 /** O valor novo quando a peça seguia o modelo antigo; o da peça quando ela tinha o seu. */
 const seguir = <T,>(daPeca: T, antes: T, depois: T): T => (mesmo(daPeca, antes) ? depois : daPeca);
 
@@ -53,6 +58,9 @@ function comandosDaPeca(o: Opening, antes: ModeloParaAtualizar, depois: ModeloPa
     itemCode: seguir(o.esquadria?.itemCode ?? '', antes.itemCode, depois.itemCode),
     descricao: seguir(o.esquadria?.descricao ?? '', antes.descricao, depois.descricao),
   };
+  // Frente 3a: o material por parte segue a mesma regra — o igual ao modelo antigo passa ao novo; o próprio fica.
+  const materiais = seguir(materiaisCanonicos(o.esquadria?.materiais), materiaisCanonicos(antes.materiais), materiaisCanonicos(depois.materiais));
+  if (Object.keys(materiais).length > 0) Object.assign(esquadria, { materiais });
   if (!mesmo(esquadria, o.esquadria)) cmds.push({ type: 'SetOpeningEsquadria', openingId: id, esquadria });
   const vidro = seguir(o.vidro ?? null, antes.vidro, depois.vidro);
   if (!mesmo(vidro, o.vidro)) cmds.push({ type: 'SetOpeningVidro', openingId: id, vidro });

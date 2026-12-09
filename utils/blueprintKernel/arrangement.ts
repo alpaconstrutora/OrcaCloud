@@ -31,7 +31,7 @@ import {
   signedArea,
 } from './geom';
 import { DEFAULT_TOLERANCE_MM } from './units';
-import type { BlueprintModel, Level, ObjectId, Space } from './model';
+import type { BlueprintModel, Level, ObjectId, Space, Wall } from './model';
 // `contornoEmPlanta` e `FORMA_ESTRUTURAL` vêm de `model` — é import de VALOR, e
 // não de tipo, porque a ponte estrutural precisa medir a pegada da peça.
 import { FORMA_ESTRUTURAL, contornoEmPlanta } from './model';
@@ -547,9 +547,56 @@ function trechosDoGuardaCorpo(model: BlueprintModel, level: Level): Segment[] {
   return saida;
 }
 
-function segmentosDoNivel(model: BlueprintModel, level: Level): Segment[] {
+/**
+ * PAREDES EM LINHA, ESPESSURAS DIFERENTES, ENCOSTADAS PONTA COM PONTA (08/12/2026, kernel 0.115.0; print do Banheiro
+ * Un. 103). Alinhadas pela FACE, uma de 20 e outra de 15 cm têm os eixos deslocados de 25 mm: as pontas se encostam
+ * mas nunca coincidem, e o snap (5 mm) não as unia — as duas ficavam "soltas", o Juntar não tinha o que fazer e o
+ * ambiente vazava pela fresta (no rascunho real, o mesmo "Banheiro" dos dois lados da parede).
+ *
+ * A ponta da parede que encosta — no próprio eixo, até a tolerância — na ponta de uma parede PARALELA que segue
+ * para o outro lado ganha uma ponte até ela, quando a mais fina CABE na largura da mais grossa (desalinho até meia
+ * diferença de espessura). A ponte fica dentro do corpo da grossa: nada anda nem gira. Mesma espessura deslocada
+ * de lado NÃO entra — é a junta paralela desfeita do DXF, que `juncoesParalelasProximas` conserta.
+ */
+function pontesEmLinha(paredes: readonly Wall[], tolerance: number): Segment[] {
+  const pontes: Segment[] = [];
+  for (let i = 0; i < paredes.length; i++) {
+    const w = paredes[i];
+    for (const [p, longeW] of [[w.a, w.b], [w.b, w.a]] as const) {
+      const ux = p.x - longeW.x;
+      const uy = p.y - longeW.y;
+      const cw = Math.hypot(ux, uy);
+      if (cw === 0) continue;
+      for (let j = i + 1; j < paredes.length; j++) {
+        const o = paredes[j];
+        const folgaLateral = Math.abs(w.thicknessMm - o.thicknessMm) / 2 + tolerance;
+        for (const [q, longeO] of [[o.a, o.b], [o.b, o.a]] as const) {
+          const vx = longeO.x - q.x;
+          const vy = longeO.y - q.y;
+          const co = Math.hypot(vx, vy);
+          if (co === 0) continue;
+          // Paralelas, e a outra SEGUE para o lado de fora (lado a lado não é continuação).
+          if (Math.abs(ux * vy - uy * vx) / (cw * co) >= SENO_MINIMO_CANTO) continue;
+          if (ux * vx + uy * vy <= 0) continue;
+          const dx = q.x - p.x;
+          const dy = q.y - p.y;
+          if (Math.abs((dx * ux + dy * uy) / cw) > tolerance) continue;
+          const lateral = Math.abs((dx * uy - dy * ux) / cw);
+          // Até a tolerância o snap já une; além da meia diferença, a fina sai da largura da grossa.
+          if (lateral <= tolerance || lateral > folgaLateral) continue;
+          pontes.push({ a: { ...p }, b: { ...q } });
+        }
+      }
+    }
+  }
+  return pontes;
+}
+
+function segmentosDoNivel(model: BlueprintModel, level: Level, tolerance = DEFAULT_TOLERANCE_MM): Segment[] {
+  const paredes = model.walls.filter((w) => w.levelId === level.id);
   return [
-    ...model.walls.filter((w) => w.levelId === level.id).map((w) => ({ a: w.a, b: w.b })),
+    ...paredes.map((w) => ({ a: w.a, b: w.b })),
+    ...pontesEmLinha(paredes, tolerance),
     ...model.boundaries
       .filter((b) => b.levelId === level.id && b.kind !== 'TERRENO' && b.kind !== 'RESTRICAO')
       .map((b) => ({ a: b.a, b: b.b })),
@@ -602,7 +649,7 @@ export function buildArrangement(
   level: Level,
   tolerance = DEFAULT_TOLERANCE_MM,
 ): ArrangementResult {
-  const rawSegments = segmentosDoNivel(model, level);
+  const rawSegments = segmentosDoNivel(model, level, tolerance);
 
   if (rawSegments.length === 0) return { spaces: [], danglingVertices: [] };
 
@@ -815,7 +862,7 @@ export function contornoExternoDoNivel(
   level: Level,
   tolerance = DEFAULT_TOLERANCE_MM,
 ): Point[][] {
-  const rawSegments = segmentosDoNivel(model, level);
+  const rawSegments = segmentosDoNivel(model, level, tolerance);
   if (rawSegments.length === 0) return [];
 
   const split = splitAtIntersections(rawSegments);
@@ -920,8 +967,11 @@ export function vertexDegrees(
   level: Level,
   tolerance = DEFAULT_TOLERANCE_MM,
 ): Map<string, number> {
+  const paredes = model.walls.filter((w) => w.levelId === level.id);
   const rawSegments: Segment[] = [
-    ...model.walls.filter((w) => w.levelId === level.id).map((w) => ({ a: w.a, b: w.b })),
+    ...paredes.map((w) => ({ a: w.a, b: w.b })),
+    // A ponta encostada na parede em linha mais grossa está UNIDA, não solta (0.115.0) — ver `pontesEmLinha`.
+    ...pontesEmLinha(paredes, tolerance),
     // ⚠️ SÓ os limites `DIVISA`. O contorno de TERRENO fica FORA do arranjo, e
     // isso não é detalhe: um anel de lote em volta da casa fecharia uma face, a
     // face viraria `Space`, e `computeQuantities` derivaria PISO dela. Medido:

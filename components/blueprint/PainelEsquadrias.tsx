@@ -265,7 +265,8 @@ export default function PainelEsquadrias({
         const v = valorDe(g);
         return {
           openingIds: g.openingIds,
-          esquadria: { nome: v.nome.trim(), itemCode: v.itemCode, descricao: v.descricao } satisfies Esquadria,
+          // Frente 3a: o material por parte das peças fica (o comando troca a esquadria inteira).
+          esquadria: { nome: v.nome.trim(), itemCode: v.itemCode, descricao: v.descricao, ...(g.materiais && Object.keys(g.materiais).length > 0 ? { materiais: { ...g.materiais } } : {}) } satisfies Esquadria,
         };
       });
     if (mudancas.length === 0) {

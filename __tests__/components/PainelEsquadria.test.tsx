@@ -247,3 +247,15 @@ describe('PainelEsquadria · 6. vidro e proteção solar', () => {
     expect(saveOpeningType).toHaveBeenCalledWith('org_1', expect.objectContaining({ nome: 'J2', configuracao }));
   });
 });
+
+describe('PainelEsquadria · material por parte (frente 3a, revisão final)', () => {
+  it('renomear a peça guarda os materiais por parte', async () => {
+    const user = userEvent.setup();
+    const props = montar({ abertura: porta({ esquadria: { nome: 'P1', itemCode: '1', descricao: 'x', materiais: { VIDRO: 'VID-6' } } }) });
+    const campo = screen.getByLabelText(/Código de projeto/);
+    await user.clear(campo);
+    await user.type(campo, 'P2');
+    await user.tab();
+    expect(props.onEsquadria).toHaveBeenCalledWith({ nome: 'P2', itemCode: '1', descricao: 'x', materiais: { VIDRO: 'VID-6' } });
+  });
+});

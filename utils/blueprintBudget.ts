@@ -2206,6 +2206,9 @@ export function gerarLancamentosDeEsquadrias(
   return { entries, divergencias };
 }
 
+/** O grupo das linhas por parte da esquadria — a prévia o mostra como bloco próprio (frente 3a). */
+export const GRUPO_DAS_PARTES_DA_ESQUADRIA = 'Esquadrias — partes';
+
 /** As grandezas em que cada parte se mede — o item decide qual (a unidade dele). */
 const DIMENSOES_DA_PARTE: Record<ParteDaEsquadria, readonly Dimensao[]> = {
   CAIXILHO: ['M', 'UN'],
@@ -2322,7 +2325,7 @@ export function gerarLancamentosDasPartesDeEsquadria(
       sinapiItem: item,
       ...comFator(conv, valor),
       phase: '',
-      group: 'Esquadrias — partes',
+      group: GRUPO_DAS_PARTES_DA_ESQUADRIA,
       discipline: 'Planta Inteligente',
       notes: `${procedencia} ${rotulo[0].toUpperCase()}${rotulo.slice(1)}: ${contribuicoes}.`,
       calculationMemory: {

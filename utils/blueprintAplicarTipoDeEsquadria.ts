@@ -31,6 +31,26 @@ export function comandosParaAplicarTipo(
 }
 
 /**
+ * INSERIR COM O MODELO DA BARRA (revisão final da frente 3a, 09/12/2026): os campos do `AddOpening` que o modelo
+ * decide — medidas, folhas, vidro e a esquadria com o material por parte —, como "aplicar o tipo" (o modelo entra
+ * inteiro). Antes a porta e a janela nasciam só com nome e item, e o vidro do modelo sumia do orçamento sem aviso.
+ * Embutida não leva folhas (o kernel recusa as duas juntas).
+ */
+export function camposDoTipoParaInserir(tipo: Parameters<typeof comandosParaAplicarTipo>[1]) {
+  const embutida = tipo.kind === 'sliding' && tipo.embutida;
+  const materiais = Object.fromEntries(Object.entries(tipo.materiais ?? {}).filter(([, c]) => c?.trim()));
+  return {
+    ...(tipo.kind === 'sliding' ? { embutida } : {}),
+    widthMm: tipo.widthMm,
+    heightMm: tipo.heightMm,
+    sillMm: tipo.sillMm,
+    ...(tipo.configuracao && !embutida ? { configuracao: tipo.configuracao } : {}),
+    ...(tipo.vidro ? { vidro: tipo.vidro } : {}),
+    esquadria: { nome: tipo.nome, itemCode: tipo.itemCode, descricao: tipo.descricao, ...(Object.keys(materiais).length > 0 ? { materiais } : {}) },
+  };
+}
+
+/**
  * O LOTE DO EDITOR ao aplicar um tipo (05/12/2026): o tipo inteiro e, no MESMO lote (um Ctrl+Z), os giros que
  * tiram a folha recolhida da de deslizar/embutida de cima de parede ou de outra abertura — como mover,
  * redimensionar e trocar o tipo pela barra já fazem (`comandosComLadoDaFolha`).

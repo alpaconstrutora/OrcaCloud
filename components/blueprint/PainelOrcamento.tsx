@@ -1,7 +1,7 @@
 import React, { useCallback, useEffect, useState } from 'react';
 import { Trash2 } from 'lucide-react';
 import type { BlueprintStudy } from '../../types/blueprint';
-import { MEDIDAS, MEDIDA_POR_ID, type MapeamentoOrcamento } from '../../utils/blueprintBudget';
+import { GRUPO_DAS_PARTES_DA_ESQUADRIA as GRUPO_DAS_PARTES, MEDIDAS, MEDIDA_POR_ID, type MapeamentoOrcamento } from '../../utils/blueprintBudget';
 import { ROTULO_DO_ESTADO, termoDeBuscaDaMedida } from '../../utils/blueprintCoberturaOrcamento';
 import DatabasePickerModal from '../DatabasePickerModal';
 import PainelComposicoesDePeca from './PainelComposicoesDePeca';
@@ -513,16 +513,27 @@ export default function PainelOrcamento({
                     </tr>
                   </thead>
                   <tbody className="divide-y divide-slate-100">
-                    {previa.entries.map((e) => (
-                      <tr key={e.id}>
-                        <td className="py-1 pr-2 text-slate-700">
-                          {e.sinapiItem.code}
-                          {e.location?.room ? ` · ${e.location.room}` : ''}
-                        </td>
-                        <td className="py-1 text-right tabular-nums text-slate-700">
-                          {e.quantity.toFixed(2)} {e.sinapiItem.unit}
-                        </td>
-                      </tr>
+                    {/* Frente 3a: as partes da esquadria (marco, folha, vidro, travessa) num bloco próprio — elas SOMAM à
+                        linha do item do modelo, e o bloco separado deixa uma contagem dobrada visível antes de aplicar. */}
+                    {[...previa.entries.filter((e) => e.group !== GRUPO_DAS_PARTES), ...previa.entries.filter((e) => e.group === GRUPO_DAS_PARTES)].map((e, i, todas) => (
+                      <React.Fragment key={e.id}>
+                        {e.group === GRUPO_DAS_PARTES && todas[i - 1]?.group !== GRUPO_DAS_PARTES && (
+                          <tr>
+                            <th scope="row" colSpan={2} className="pb-1 pt-2 text-left font-medium text-slate-700">
+                              {GRUPO_DAS_PARTES}
+                            </th>
+                          </tr>
+                        )}
+                        <tr>
+                          <td className="py-1 pr-2 text-slate-700">
+                            {e.sinapiItem.code}
+                            {e.location?.room ? ` · ${e.location.room}` : ''}
+                          </td>
+                          <td className="py-1 text-right tabular-nums text-slate-700">
+                            {e.quantity.toFixed(2)} {e.sinapiItem.unit}
+                          </td>
+                        </tr>
+                      </React.Fragment>
                     ))}
                   </tbody>
                 </table>

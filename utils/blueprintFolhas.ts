@@ -207,6 +207,18 @@ export interface RetanguloDaParte {
   atravessaMm: number;
 }
 
+/**
+ * Uma parte da esquadria já POSTA numa vista (fachada ou corte): `u` ao longo da vista e `v` na cota absoluta, em mm.
+ * Frente 3a, aparência (10/12/2026): é o que `pinturasDasPartes` (`blueprintAparenciaDaParte`) pinta.
+ */
+export interface ParteNaVista {
+  parte: ParteDaEsquadria;
+  uMin: number;
+  uMax: number;
+  vMin: number;
+  vMax: number;
+}
+
 const parteDoPano = (pano: PanoDaFolha): ParteDaEsquadria => (pano === 'VIDRO' ? 'VIDRO' : 'FOLHA');
 
 /**

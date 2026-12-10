@@ -337,3 +337,57 @@ describe('perfilDaParedeComVaos · avanço de canto', () => {
     expect(perfil.avancoBMm).toBe(0);
   });
 });
+
+describe('fachada · partes da esquadria (frente 3a, aparência, 10/12/2026)', () => {
+  // Pavimento ELEVADO (+3000): as partes somam a cota do nível.
+  function janela(hingeAtStart: boolean, comConfiguracao = true): BlueprintModel {
+    const n = applyCommand(emptyModel(), { type: 'AddLevel', name: '1º', elevationMm: 3000, defaultHeightMm: H }).model;
+    const lv = n.levels[0].id;
+    const w = applyCommand(n, parede(lv, 0, 0, 4000, 0)).model;
+    return applyCommand(w, {
+      type: 'AddOpening',
+      wallId: w.walls[0].id,
+      kind: 'window',
+      offsetMm: 1000,
+      widthMm: 2000,
+      heightMm: 1200,
+      sillMm: 1000,
+      hingeAtStart,
+      esquadria: { nome: 'J1', itemCode: '', descricao: '', materiais: { VIDRO: 'V-1' } },
+      ...(comConfiguracao ? { configuracao: { folhas: [{ mecanismo: 'CORRER' as const, larguraPct: 30 }, { mecanismo: 'CORRER' as const, larguraPct: 70 }] } } : {}),
+    }).model;
+  }
+
+  it('as partes cobrem o vão, na cota do pavimento, e os vidros caem dentro das folhas', () => {
+    const [a] = projetarElevacao(janela(true), { direcao: 'FRENTE' }).aberturas;
+    const partes = a.partes!;
+    expect(partes.length).toBeGreaterThan(0);
+    expect(Math.min(...partes.map((p) => p.uMin))).toBeCloseTo(a.uMin, 6);
+    expect(Math.max(...partes.map((p) => p.uMax))).toBeCloseTo(a.uMax, 6);
+    expect(Math.min(...partes.map((p) => p.vMin))).toBeCloseTo(3000 + 1000, 6);
+    expect(Math.max(...partes.map((p) => p.vMax))).toBeCloseTo(3000 + 1000 + 1200, 6);
+    const vidros = partes.filter((p) => p.parte === 'VIDRO');
+    expect(vidros).toHaveLength(2);
+    for (const v of vidros) {
+      expect(a.folhas!.some((f) => f.uMin <= v.uMin + 1e-6 && v.uMax <= f.uMax + 1e-6)).toBe(true);
+    }
+    expect(a.materiais).toEqual({ VIDRO: 'V-1' });
+  });
+
+  it('dobradiça do outro lado: as partes espelham dentro do vão, como as folhas', () => {
+    const [a] = projetarElevacao(janela(true), { direcao: 'FRENTE' }).aberturas;
+    const [b] = projetarElevacao(janela(false), { direcao: 'FRENTE' }).aberturas;
+    const espelho = (p: { uMin: number; uMax: number }) => ({ uMin: a.uMin + a.uMax - p.uMax, uMax: a.uMin + a.uMax - p.uMin });
+    const chave = (p: { parte: string; uMin: number; uMax: number }) => `${p.parte}:${Math.round(p.uMin)}:${Math.round(p.uMax)}`;
+    const vidrosA = a.partes!.filter((p) => p.parte === 'VIDRO').map((p) => chave({ parte: p.parte, ...espelho(p) })).sort();
+    const vidrosB = b.partes!.filter((p) => p.parte === 'VIDRO').map(chave).sort();
+    expect(vidrosB).toEqual(vidrosA);
+    // E não é o mesmo desenho: 30/70 vira 70/30.
+    expect(vidrosB).not.toEqual(a.partes!.filter((p) => p.parte === 'VIDRO').map(chave).sort());
+  });
+
+  it('abertura sem configuração não tem partes', () => {
+    const [a] = projetarElevacao(janela(true, false), { direcao: 'FRENTE' }).aberturas;
+    expect(a.partes).toBeUndefined();
+  });
+});

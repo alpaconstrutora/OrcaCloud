@@ -24,13 +24,14 @@
 
 import { segmentosDoEletroduto } from './blueprintRede';
 import type { BlocoNaVista, UnidadeNaVista } from './blueprintMassaNaVista';
-import { trechosDasFolhas } from './blueprintFolhas';
+import { retangulosDasPartes, trechosDasFolhas, type ParteNaVista } from './blueprintFolhas';
 import {
   type BlueprintModel,
   type BoundaryPapel,
   type Level,
   type ObjectId,
   type MecanismoDeFolha,
+  type MateriaisDaEsquadria,
   type Opening,
   type Point,
   type Segment,
@@ -115,6 +116,32 @@ function folhasNaFachada(
   return { folhas, ...(c.bandeira ? { bandeira: { v: topo - c.bandeira.alturaMm, mecanismo: c.bandeira.mecanismo } } : {}) };
 }
 
+/**
+ * Frente 3a, aparência (10/12/2026): as PARTES da esquadria (`retangulosDasPartes` — a mesma geometria do 3D e do
+ * orçamento) no plano da fachada, com a MESMA conversão de `folhasNaFachada` (origem na dobradiça, sentido do eixo,
+ * cota do pavimento). Sem configuração (ou passagem), nada.
+ */
+function partesNaFachada(
+  o: Opening,
+  wall: Wall,
+  eixo: Point,
+  projU: (p: Point) => number,
+  elevacaoDoNivelMm: number,
+): Pick<AberturaElevacao, 'partes' | 'materiais'> {
+  const materiais = o.esquadria?.materiais ? { materiais: { ...o.esquadria.materiais } } : {};
+  if (!o.configuracao || o.kind === 'passage') return materiais;
+  const origem = o.hingeAtStart ? o.offsetMm : o.offsetMm + o.widthMm;
+  const sentido = o.hingeAtStart ? 1 : -1;
+  const a = wall.a;
+  const u = (s: number) => projU({ x: a.x + eixo.x * (origem + sentido * s), y: a.y + eixo.y * (origem + sentido * s) } as Point);
+  const partes = retangulosDasPartes(o, wall.thicknessMm).map((r) => {
+    const u0 = u(r.u0);
+    const u1 = u(r.u1);
+    return { parte: r.parte, uMin: Math.min(u0, u1), uMax: Math.max(u0, u1), vMin: elevacaoDoNivelMm + r.v0, vMax: elevacaoDoNivelMm + r.v1 };
+  });
+  return { partes, ...materiais };
+}
+
 export interface AberturaElevacao {
   openingId: ObjectId;
   wallId: ObjectId;
@@ -132,6 +159,10 @@ export interface AberturaElevacao {
    */
   folhas?: { uMin: number; uMax: number; mecanismo: MecanismoDeFolha; uDobradica: number }[];
   bandeira?: { v: number; mecanismo: MecanismoDeFolha };
+  /** Frente 3a, aparência: as partes no plano da fachada — ver `partesNaFachada`. Ausente sem configuração. */
+  partes?: ParteNaVista[];
+  /** Cópia dos códigos de material por parte da peça (`esquadria.materiais`), para quem pinta. */
+  materiais?: MateriaisDaEsquadria;
 }
 
 /**
@@ -486,6 +517,7 @@ export function projetarElevacao(
           vMax: level.elevationMm + o.sillMm + o.heightMm,
           profundidade,
           ...folhasNaFachada(o, wall.a, eixo, projU, level.elevationMm),
+          ...partesNaFachada(o, wall, eixo, projU, level.elevationMm),
         });
       }
     }

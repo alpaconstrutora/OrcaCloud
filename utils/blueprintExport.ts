@@ -44,6 +44,8 @@ import { contornoDaNuvem, cotaAngularDesenhada, cotaLinearDesenhada, dataDaRevis
 import { acabamentosDoAmbiente, areaUtilDoAmbiente, paredesDaArea, contornoEmPlanta, ehConjunto, extensaoDeCanto, isFreeWallEnd, wallLength } from './blueprintKernel';
 import { linhasDoPadrao } from './blueprintPadroes';
 import { simboloDaElevacao, simboloDasFolhas } from './blueprintFolhas';
+import { pinturasDasPartes, type PinturaDaParte } from './blueprintAparenciaDaParte';
+import type { Material } from './blueprintMateriais';
 import { DENOMINADOR_MAXIMO_DO_DETALHE, PENA_MM, type Pena } from './blueprintSimbolosMobiliario';
 import { copa, COR_SOMBRA_OPACA, COR_VEGETACAO, pisosHumanizados, simboloNoMundo, sombraDaParede, tramaDoPiso, vegetacaoSimbolica } from './blueprintHumanizada';
 import type { ProjecaoElevacao } from './blueprintElevation';
@@ -328,6 +330,11 @@ export class DesenhistaDeProva implements Desenhista {
 export const AVISO_HUMANIZADA = 'PLANTA HUMANIZADA — ilustrativa. Mobiliário, acabamentos e vegetação são sugestão; medidas aproximadas. Não vale para execução nem para aprovação legal.';
 
 export interface OpcoesExportacao {
+  /**
+   * Frente 3a, aparência (10/12/2026): a biblioteca de materiais (da org dona do estudo), por código — a fachada e o
+   * corte pintam as partes da esquadria pelo material. Ausente = o desenho de sempre.
+   */
+  materiaisPorCodigo?: ReadonlyMap<string, Material>;
   /**
    * A ZONA (10/10/2026): para refazer o envelope recuado (`envelopesParaExportacao`) — desenhado na prancha e
    * repartindo as cotas do lote. Ausente = sem recuo (nada muda).
@@ -1458,6 +1465,25 @@ export function enquadrarElevacao(
   };
 }
 
+/**
+ * Frente 3a, aparência: as partes da esquadria (fachada ou corte) — preenchimento, hachura do material e contorno
+ * fino, nessa ordem. O QUE pintar vem de `pinturasDasPartes` (a mesma conta da tela).
+ */
+function pintarPartesDaEsquadria(
+  d: Desenhista,
+  pinturas: readonly PinturaDaParte[],
+  caixa: (uMin: number, uMax: number, vMin: number, vMax: number) => { x: number; y: number; w: number; h: number },
+  px: (u: number) => number,
+  py: (v: number) => number,
+): void {
+  for (const p of pinturas) {
+    const c = caixa(p.uMin, p.uMax, p.vMin, p.vMax);
+    if (p.preenchimento) d.retangulo(c.x, c.y, c.w, c.h, { espessuraMm: 0, cor: p.preenchimento });
+    for (const s of p.linhas) d.linha(px(s.a.x), py(s.a.y), px(s.b.x), py(s.b.y), { espessuraMm: 0.06, cor: COR_HACHURA_DE_MATERIAL });
+    if (p.contorno) d.retangulo(c.x, c.y, c.w, c.h, { espessuraMm: ESPESSURA_FINA_MM, cor: COR_TRACO });
+  }
+}
+
 const COR_ELEV_PAREDE = '#e8e8e8';
 /** Concreto: mais escuro que a alvenaria, a hierarquia de sempre. */
 const COR_ELEV_ESTRUTURA = '#b8b8b8';
@@ -1592,6 +1618,8 @@ export function desenharElevacao(
           const v = caixa(a.uMin, a.uMax, a.vMin, a.vMax);
           d.retangulo(v.x, v.y, v.w, v.h, { espessuraMm: 0, cor: '#ffffff' });
           d.retangulo(v.x, v.y, v.w, v.h, { espessuraMm: ESPESSURA_FINA_MM, cor: COR_TRACO });
+          // Frente 3a: as partes pelo material, sobre o branco e sob o símbolo das folhas.
+          pintarPartesDaEsquadria(d, pinturasDasPartes(a.partes ?? [], a.materiais, opcoes.materiaisPorCodigo, 'FACHADA'), caixa, px, py);
           // F8: as folhas e a bandeira (a mesma conta da tela e do DXF); tracejado à mão, 1,5/1 mm.
           for (const s of simboloDaElevacao(a)) {
             const x0 = px(s.a.u), y0 = py(s.a.v), x1 = px(s.b.u), y1 = py(s.b.v);

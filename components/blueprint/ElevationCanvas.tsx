@@ -18,6 +18,8 @@ import {
   projetarElevacao,
 } from '../../utils/blueprintElevation';
 import { simboloDaElevacao } from '../../utils/blueprintFolhas';
+import { pinturasDasPartes, type PinturaDaParte } from '../../utils/blueprintAparenciaDaParte';
+import type { Material } from '../../utils/blueprintMateriais';
 import { type ProjecaoCorte, type TerrenoParaCorte, projetarCorte } from '../../utils/blueprintCorte';
 import { comMassa, nomeDoBlocoAVista, rotulosDosPavimentos, textosDaUnidade, type BlocoNaVista, type ExibirNaMassa, type PisosDaMassa } from '../../utils/blueprintMassaNaVista';
 import { COR_DO_USO_DO_BLOCO } from '../../utils/blueprintMassa';
@@ -57,6 +59,11 @@ interface Props {
   mostrarParedesInternas?: boolean;
   /** ON (padrão) = a estrutura de concreto aparece na fachada. */
   mostrarEstrutura?: boolean;
+  /**
+   * Frente 3a, aparência (10/12/2026): a biblioteca de materiais (org dona do estudo), por código. As partes da
+   * esquadria saem na cor e na hachura do material (fachada) e o perfil cortado também (corte). Ausente = como sempre.
+   */
+  materiaisPorCodigo?: ReadonlyMap<string, Material>;
   /** Só no corte com terreno (13/10/2026): cotas de nível, corte/aterro, talude e muro. */
   mostrarCotasDoTerreno?: boolean;
   /** Só no corte com terreno (13/10/2026): a cadeia de comprimentos abaixo do desenho. */
@@ -193,6 +200,41 @@ function bboxDaProjecao(proj: ProjecaoElevacao | ProjecaoCorte, comEstrutura: bo
 
 const metros = (mm: number) => `${(mm / 1000).toFixed(2)} m`;
 
+/** Frente 3a, aparência: preenchimento, hachura e contorno das partes — o QUE pintar vem de `pinturasDasPartes`. */
+function pintarPartesNaTela(
+  ctx: CanvasRenderingContext2D,
+  pinturas: readonly PinturaDaParte[],
+  retangulo: (uMin: number, uMax: number, vMin: number, vMax: number) => { x: number; y: number; w: number; h: number },
+  paraTela: (p: { x: number; y: number }) => { x: number; y: number },
+): void {
+  for (const p of pinturas) {
+    const r = retangulo(p.uMin, p.uMax, p.vMin, p.vMax);
+    if (p.preenchimento) {
+      ctx.fillStyle = p.preenchimento;
+      ctx.fillRect(r.x, r.y, r.w, r.h);
+    }
+    if (p.linhas.length) {
+      ctx.save();
+      ctx.strokeStyle = '#64748b';
+      ctx.lineWidth = 0.5;
+      ctx.beginPath();
+      for (const s of p.linhas) {
+        const a = paraTela(s.a);
+        const b = paraTela(s.b);
+        ctx.moveTo(a.x, a.y);
+        ctx.lineTo(b.x, b.y);
+      }
+      ctx.stroke();
+      ctx.restore();
+    }
+    if (p.contorno) {
+      ctx.strokeStyle = '#0f172a';
+      ctx.lineWidth = 0.75;
+      ctx.strokeRect(r.x, r.y, r.w, r.h);
+    }
+  }
+}
+
 export default function ElevationCanvas({
   model,
   direcao,
@@ -212,6 +254,7 @@ export default function ElevationCanvas({
   terrenoChave = '',
   pisosDaMassa = null,
   exibirNaMassa,
+  materiaisPorCodigo,
   className,
 }: Props) {
   const containerRef = useRef<HTMLDivElement>(null);
@@ -599,6 +642,8 @@ export default function ElevationCanvas({
             ctx.strokeStyle = COR_ABERTURA_BORDA;
             ctx.lineWidth = 1.25;
             ctx.strokeRect(rv.x, rv.y, rv.w, rv.h);
+            // Frente 3a: as partes pelo material (a mesma conta do PDF), sob o símbolo das folhas.
+            pintarPartesNaTela(ctx, pinturasDasPartes(o.partes ?? [], o.materiais, materiaisPorCodigo, 'FACHADA'), retangulo, paraTela);
             // F8: as folhas e a bandeira por dentro do vão (a mesma conta do PDF e do DXF).
             for (const s of simboloDaElevacao(o)) {
               const p = paraTela({ x: s.a.u, y: s.a.v });
@@ -993,6 +1038,7 @@ export default function ElevationCanvas({
     }
   }, [
     projecao,
+    materiaisPorCodigo,
     massa,
     unidadesDaMassa,
     verNomesDosBlocos,

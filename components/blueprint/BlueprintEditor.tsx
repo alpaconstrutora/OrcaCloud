@@ -14279,7 +14279,7 @@ export default function BlueprintEditor({ study, branchId, onBack, onTrocarRamo,
             Boxes,
             'Arquitetura',
           )}
-          <TelaModelosDeComponentes catalogo={propsDoCatalogoDeTipos} esquadrias={propsDosModelosDeEsquadria} />
+          <TelaModelosDeComponentes catalogo={propsDoCatalogoDeTipos} esquadrias={propsDosModelosDeEsquadria} materiais={biblioteca.materiais} />
         </div>
       )}
       {telaAberta === 'parametros' && (

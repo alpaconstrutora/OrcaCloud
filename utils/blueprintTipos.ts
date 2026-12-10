@@ -28,6 +28,7 @@ import type {
   GuardaCorpo,
   MaterialDeGuardaCorpo,
   Muro,
+  PecaDoGuardaCorpo,
   Rodape,
   Structural,
   Terminal,
@@ -150,6 +151,12 @@ export interface PropriedadesDeGuardaCorpo {
   espessuraMm: number;
   itemCode: string;
   descricao: string;
+  /**
+   * Guarda-corpo por peças (10/12/2026): a lista de peças do modelo. Aplicar o modelo a copia; modelo SEM lista não
+   * apaga a da peça. Fica FORA da assinatura (`assinaturaDoTipo`): editar as peças de um guarda-corpo não o tira da
+   * contagem de usos do modelo.
+   */
+  pecas?: PecaDoGuardaCorpo[];
 }
 export interface PropriedadesDeMuro {
   familia: 'MURO';
@@ -230,7 +237,8 @@ export function assinaturaDoTipo(p: PropriedadesDoTipo): string {
   // Vazio (null/undefined) NÃO entra: o catálogo devolve JSON, que perde as
   // chaves undefined, e a assinatura de ida tem de ser a de volta.
   return Object.keys(plano)
-    .filter((k) => plano[k] !== undefined)
+    // `pecas` (guarda-corpo) fica fora: é detalhe do modelo, não o que diz "esta peça é deste modelo".
+    .filter((k) => plano[k] !== undefined && k !== 'pecas')
     .sort()
     // Composições (piso/forro) são arrays de objetos: `String()` daria
     // "[object Object]" e todo piso teria a mesma assinatura. JSON com as
@@ -353,10 +361,20 @@ export function aplicarTipoDeForro(atual: AcabamentosDoAmbiente | undefined, p: 
 // ─── Guarda-corpo, muro e vaga (Modelos de componentes, 09/12/2026) ─────────
 
 export function propriedadesDoGuardaCorpo(g: GuardaCorpo): PropriedadesDeGuardaCorpo {
-  return { familia: 'GUARDA_CORPO', tipo: g.tipo, material: g.material, alturaMm: g.alturaMm, espessuraMm: g.espessuraMm ?? ESPESSURA_NOMINAL_DO_GUARDA_CORPO_MM, itemCode: g.itemCode, descricao: g.descricao };
+  return {
+    familia: 'GUARDA_CORPO',
+    tipo: g.tipo,
+    material: g.material,
+    alturaMm: g.alturaMm,
+    espessuraMm: g.espessuraMm ?? ESPESSURA_NOMINAL_DO_GUARDA_CORPO_MM,
+    itemCode: g.itemCode,
+    descricao: g.descricao,
+    ...(g.pecas?.length ? { pecas: g.pecas.map((p) => ({ ...p, de: { ...p.de }, ate: { ...p.ate } })) } : {}),
+  };
 }
 export function camposDoGuardaCorpo(p: PropriedadesDeGuardaCorpo) {
-  return { tipo: p.tipo, material: p.material, alturaMm: p.alturaMm, espessuraMm: p.espessuraMm, itemCode: p.itemCode, descricao: p.descricao };
+  // Sem lista no modelo, a chave nem vai: a lista que a peça já tem fica.
+  return { tipo: p.tipo, material: p.material, alturaMm: p.alturaMm, espessuraMm: p.espessuraMm, itemCode: p.itemCode, descricao: p.descricao, ...(p.pecas?.length ? { pecas: p.pecas } : {}) };
 }
 export function propriedadesDoMuro(mu: Muro): PropriedadesDeMuro {
   return { familia: 'MURO', tipo: mu.tipo, alturaMm: mu.alturaMm, espessuraMm: mu.espessuraMm, ...(mu.alturaDaMuretaMm !== undefined ? { alturaDaMuretaMm: mu.alturaDaMuretaMm } : {}) };

@@ -328,8 +328,14 @@ export function comandosDasFolhasDeCorrer(
   { comLargura }: { comLargura: boolean },
 ): Command[] {
   const bandeira = o.configuracao?.bandeira;
+  // O pano declarado fica (frente 3a): cada folha guarda o da que estava na posição; a nova copia o da última.
+  const antes = o.configuracao?.folhas ?? [];
+  const folhas = folhasIguais(n, 'CORRER').map((f, k) => {
+    const pano = (antes[k] ?? antes[antes.length - 1])?.pano;
+    return pano ? { ...f, pano } : f;
+  });
   const comandos: Command[] = [
-    { type: 'SetOpeningConfiguracao', openingId: o.id, configuracao: { folhas: folhasIguais(n, 'CORRER'), ...(bandeira ? { bandeira: { ...bandeira } } : {}) } },
+    { type: 'SetOpeningConfiguracao', openingId: o.id, configuracao: { folhas, ...(bandeira ? { bandeira: { ...bandeira } } : {}) } },
   ];
   const minima = LARGURA_DA_CORRER_DE_FOLHAS[n];
   if (comLargura && minima && o.widthMm < minima) comandos.push({ type: 'SetOpeningSize', openingId: o.id, widthMm: minima });
@@ -370,6 +376,24 @@ export function acrescentarFolha(folhas: readonly FolhaDaEsquadria[]): FolhaDaEs
   if (folhas.length >= MAX_FOLHAS_DA_ESQUADRIA) return null;
   const base: FolhaDaEsquadria[] = [...folhas, folhas[folhas.length - 1] ?? { mecanismo: 'FIXA', larguraPct: 100 }];
   return redividirPorIgual(base);
+}
+
+/**
+ * Tira o pano DECLARADO que é igual ao padrão (frente 3a): declarar "vidro" numa folha de correr não muda nada no
+ * desenho nem no orçamento, mas mudaria a assinatura — e o mesmo modelo viraria duas linhas no quadro e no orçamento.
+ * Escolher o valor do padrão é, assim, "voltar ao padrão".
+ */
+export function semPanoPadrao(kind: Opening['kind'], c: ConfiguracaoDaEsquadria): ConfiguracaoDaEsquadria {
+  const folhas = c.folhas.map((f) => {
+    if (!f.pano || f.pano !== panoDaFolha(kind, { mecanismo: f.mecanismo })) return f;
+    const { pano: _pano, ...resto } = f;
+    return resto;
+  });
+  if (!c.bandeira) return { ...c, folhas };
+  const b = c.bandeira;
+  if (!b.pano || b.pano !== panoDaBandeira({})) return { ...c, folhas };
+  const { pano: _pano, ...bandeira } = b;
+  return { ...c, folhas, bandeira };
 }
 
 /** As mesmas folhas (mecanismo e pano de cada uma) com a mesma largura. */

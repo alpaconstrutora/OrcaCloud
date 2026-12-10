@@ -248,8 +248,8 @@ export interface ProjecaoElevacao {
   base: BaseElevacao;
   levelIds: ObjectId[];
   /** Os blocos de massa (29/10/2026) — ver `comMassa` em `blueprintMassaNaVista`. */
-  massa?: BlocoNaVista[];
-  /** As unidades de cada pavimento da massa (09/11/2026), quando há os pavimentos das torres. */
+  massa?: BlocoNaVista[];
+  /** As unidades de cada pavimento da massa (09/11/2026), quando há os pavimentos das torres. */
   unidadesDaMassa?: UnidadeNaVista[];
   /** Paredes ordenadas por `profundidade` DECRESCENTE — fundo primeiro. */
   paredes: RetanguloElevacao[];

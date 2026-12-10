@@ -26,7 +26,7 @@ import {
   type Opening,
   type PanoDaFolha,
 } from '../../utils/blueprintKernel';
-import { acrescentarFolha, bandeiraPadrao, configuracaoPadrao, faixaDaBandeira, mudarLarguraDaFolha, redividirPorIgual, removerFolha } from '../../utils/blueprintFolhas';
+import { acrescentarFolha, bandeiraPadrao, configuracaoPadrao, faixaDaBandeira, mudarLarguraDaFolha, redividirPorIgual, removerFolha, semPanoPadrao } from '../../utils/blueprintFolhas';
 
 interface Props {
   abertura: Pick<Opening, 'id' | 'kind' | 'heightMm' | 'configuracao'>;
@@ -44,7 +44,8 @@ export default function PainelFolhas({ abertura: a, onConfiguracao: gravarConfig
   const onAviso = setAviso;
   const onConfiguracao = (x: ConfiguracaoDaEsquadria | null) => {
     setAviso(null);
-    gravarConfiguracao(x);
+    // Pano igual ao padrão não fica declarado (frente 3a) — escolher o padrão é voltar a ele.
+    gravarConfiguracao(x ? semPanoPadrao(a.kind, x) : x);
   };
   if (a.kind === 'passage') return null;
   const c = a.configuracao;

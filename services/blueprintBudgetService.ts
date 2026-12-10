@@ -34,6 +34,8 @@ import {
   gerarLancamentosDeInstalacoes,
   gerarLancamentosDeEsquadrias,
   gerarLancamentosDasPartesDeEsquadria,
+  gerarLancamentosDasPecasDeGuardaCorpo,
+  codigosDasPecasDeGuardaCorpo,
   prefixoDoEstudo,
   aplicarNoOrcamento,
   codigosDoQuantitativo,
@@ -267,6 +269,8 @@ export async function preverLancamentos(
   const itens = await resolverItens([
     ...mapeamentos.map((m) => m.item_code),
     ...codigosDoQuantitativo(quant, composicoes),
+    // Guarda-corpo por peças (10/12/2026): o código do material de cada peça.
+    ...codigosDasPecasDeGuardaCorpo(model),
   ], snapshot.organization_id);
 
   // Equivalência de unidades (21/11/2026): medida numa grandeza, item cotado noutra, converte pelo
@@ -313,6 +317,8 @@ export async function preverLancamentos(
   const dasEsquadrias = gerarLancamentosDeEsquadrias(quant, itens, contexto, equivalencias);
   // Frente 3a: cada parte do modelo com código (marco, folha, vidro, travessa) SOMA uma linha à do modelo.
   const dasPartesDasEsquadrias = gerarLancamentosDasPartesDeEsquadria(model, itens, contexto, equivalencias);
+  // Guarda-corpo por peças: cada peça com material SOMA uma linha à do item do guarda-corpo.
+  const dasPecasDosGuardaCorpos = gerarLancamentosDasPecasDeGuardaCorpo(model, itens, contexto, equivalencias);
   // E8.2: as peças hidrossanitárias com código viram linha direto (sem de-para).
   const dasInstalacoes = gerarLancamentosDeInstalacoes(quant, itens, contexto, composicoes, equivalencias);
 
@@ -325,7 +331,7 @@ export async function preverLancamentos(
   // alvenaria genérica e outra por material. A prévia mostra os dois blocos
   // separados justamente para que isso fique visível ANTES de aplicar.
   const resultado: ResultadoGeracao = {
-    entries: [...doDePara.entries, ...dasCamadas.entries, ...dosAcabamentos.entries, ...dosGuardaCorpos.entries, ...dasEsquadrias.entries, ...dasPartesDasEsquadrias.entries, ...dasInstalacoes.entries],
+    entries: [...doDePara.entries, ...dasCamadas.entries, ...dosAcabamentos.entries, ...dosGuardaCorpos.entries, ...dasEsquadrias.entries, ...dasPartesDasEsquadrias.entries, ...dasPecasDosGuardaCorpos.entries, ...dasInstalacoes.entries],
     divergencias: [
       ...doDePara.divergencias,
       ...dasCamadas.divergencias,
@@ -333,6 +339,7 @@ export async function preverLancamentos(
       ...dosGuardaCorpos.divergencias,
       ...dasEsquadrias.divergencias,
       ...dasPartesDasEsquadrias.divergencias,
+      ...dasPecasDosGuardaCorpos.divergencias,
       ...dasInstalacoes.divergencias,
     ],
   };

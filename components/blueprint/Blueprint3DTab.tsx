@@ -19,6 +19,8 @@ import type { PainelDoPlatoNo3d } from './PainelDoPlato3d';
 const Blueprint3DViewer = React.lazy(() => import('./Blueprint3DViewer'));
 
 interface Props {
+  /** Frente 3a, aparência: a biblioteca de materiais por código — ver `Blueprint3DViewer`. */
+  materiaisPorCodigo?: ReadonlyMap<string, import('../../utils/blueprintMateriais').Material>;
   /**
    * F13 (12/10/2026): onde o viewer PUBLICA a função de captura — `(largura, altura, focalMm?) → PNG`.
    * Quem segura a ref (a aba) chama; o viewer desenha a cena num alvo fora da tela. Ver `blueprintCaptura`.

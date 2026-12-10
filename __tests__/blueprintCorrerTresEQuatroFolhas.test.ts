@@ -59,10 +59,11 @@ describe('porta de correr de 3 e 4 folhas · planta', () => {
 });
 
 describe('porta de correr de 3 e 4 folhas · 3D', () => {
-  /** As folhas do 3D: onde cada uma está atravessando a parede (y) e quão grossa é. */
+  /** As folhas do 3D: onde cada uma está atravessando a parede (y) e quão grossa é. Correr sem pano declarado é
+   *  VIDRO (frente 3a, 09/12/2026: "Esquadrias de correr sem parte fixa e todos de vidro"). */
   const folhas3d = (m: BlueprintModel) =>
     pecas3dDasFolhas(m.openings[0], m.walls[0])
-      .filter((p) => p.material === 'FOLHA')
+      .filter((p) => p.material === 'VIDRO')
       .map((p) => ({ y: p.centro.y, e: p.espessuraMm }));
 
   it('4 folhas numa parede de 15: quatro folhas, uma ao lado da outra, sem se atravessar, dentro da parede', () => {
@@ -79,9 +80,9 @@ describe('porta de correr de 3 e 4 folhas · 3D', () => {
     for (const x of f) expect(Math.abs(x.y) + x.e / 2).toBeLessThanOrEqual(45 + 1e-6);
   });
 
-  it('2 folhas: o 3D de sempre (±17,5 mm, folha de 35)', () => {
+  it('2 folhas: os trilhos de sempre (±17,5 mm), pano de vidro de 8', () => {
     const f = folhas3d(comPorta(correr(2)));
     expect(f.map((x) => Math.round(x.y * 10) / 10).sort((a, b) => a - b)).toEqual([-17.5, 17.5]);
-    expect(f.map((x) => x.e)).toEqual([35, 35]);
+    expect(f.map((x) => x.e)).toEqual([8, 8]);
   });
 });

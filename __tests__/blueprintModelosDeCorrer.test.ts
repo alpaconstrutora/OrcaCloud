@@ -16,6 +16,7 @@ import {
   nomeDaAbertura,
   nomeDaEsquadria,
   nomeDoTipoDeAbertura,
+  point,
   type BlueprintModel,
   type Command,
   type ConfiguracaoDaEsquadria,
@@ -140,9 +141,11 @@ describe('modelos de porta de correr · saídas', () => {
     }
   });
 
-  it('3D da de correr: as duas folhas opacas', () => {
+  it('3D da de correr: as duas folhas de vidro (correr sem pano declarado é vidro — frente 3a)', () => {
     const m = correr();
-    expect(pecas3dDasFolhas(m.openings[0], m.walls[0]).filter((p) => p.material === 'FOLHA')).toHaveLength(2);
+    const pecas = pecas3dDasFolhas(m.openings[0], m.walls[0]);
+    expect(pecas.filter((p) => p.material === 'VIDRO')).toHaveLength(2);
+    expect(pecas.filter((p) => p.material === 'FOLHA')).toHaveLength(0);
   });
 
   it('fachada da de correr leva as duas folhas', () => {
@@ -218,5 +221,16 @@ describe('modelos de porta de correr · tipo do catálogo e Igualar (revisão de
     // E o contrário: a referência de deslizar tira as folhas do destino.
     const volta = comandosParaIgualar(m, alvo, [ref], { parede: [], abertura: ['tipo'] });
     expect(modeloDeCorrer(applyBatch(m, volta.comandos).model.openings.find((o) => o.id === ref)!)).toBe('deslizar');
+  });
+});
+
+describe('aplicar o tipo — material por parte (frente 3a)', () => {
+  it('os materiais do tipo vão para a esquadria da peça', () => {
+    const m = applyBatch(emptyModel(), [{ type: 'AddLevel', name: 'T', elevationMm: 0, defaultHeightMm: 2800 }]).model;
+    const w = applyCommand(m, { type: 'AddWall', levelId: m.levels[0].id, a: point(0, 0), b: point(4000, 0), thicknessMm: 150, heightMm: 2800 }).model;
+    const p = applyCommand(w, { type: 'AddOpening', wallId: w.walls[0].id, kind: 'door', offsetMm: 500, widthMm: 800, heightMm: 2100, sillMm: 0 }).model;
+    const tipo = { nome: 'P1', kind: 'door' as const, widthMm: 800, heightMm: 2100, sillMm: 0, embutida: false, itemCode: 'P-1', descricao: 'Porta', vidro: null, configuracao: { folhas: [{ mecanismo: 'ABRIR' as const, larguraPct: 100 }] }, materiais: { FOLHA: 'FOLHA-MAD' } };
+    const o = applyBatch(p, comandosParaAplicarTipo(p.openings[0].id, tipo)).model.openings[0];
+    expect(o.esquadria?.materiais).toEqual({ FOLHA: 'FOLHA-MAD' });
   });
 });

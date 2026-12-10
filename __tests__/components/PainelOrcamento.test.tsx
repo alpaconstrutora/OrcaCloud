@@ -495,3 +495,25 @@ describe('PainelOrcamento · vincular item pela cobertura', () => {
     expect(saveMapping.mock.calls[0][0]).toMatchObject({ medida: 'COMPRIMENTO_RODAPE', item_code: '87251', active: true });
   });
 });
+
+describe('PainelOrcamento · bloco das partes da esquadria (frente 3a)', () => {
+  it('a prévia mostra as partes da esquadria num bloco próprio, separado das outras linhas', async () => {
+    preverLancamentos.mockResolvedValue({
+      entries: [
+        { id: 'bp:std_1:esquadria:p1', sinapiItem: { code: 'KIT-PORTA', description: 'Porta', unit: 'UN', price: 50 }, quantity: 2, phase: '', group: 'Esquadrias' },
+        { id: 'bp:std_1:esquadria-parte:VIDRO:VID-6', sinapiItem: { code: 'VID-6', description: 'Vidro', unit: 'M2', price: 50 }, quantity: 2.87, phase: '', group: 'Esquadrias — partes' },
+      ],
+      divergencias: [],
+      contexto: CONTEXTO,
+      totalEstimado: 243.5,
+      cobertura: COBERTURA,
+    });
+    await montar();
+    await userEvent.click(screen.getByRole('button', { name: /prévia/i }));
+    const bloco = await screen.findByRole('rowheader', { name: 'Esquadrias — partes' });
+    const linhas = screen.getAllByRole('row');
+    const i = linhas.findIndex((r) => r.contains(bloco));
+    expect(linhas[i + 1]).toHaveTextContent('VID-6');
+    expect(linhas.slice(0, i).some((r) => /KIT-PORTA/.test(r.textContent ?? ''))).toBe(true);
+  });
+});

@@ -15,7 +15,10 @@ import { Sheet, SheetDescription, SheetFooter, SheetHeader, SheetPanel, SheetTit
 import { useConfirm } from '../ui/confirm';
 import PainelFolhas from './PainelFolhas';
 import PreviaDaEsquadria from './PreviaDaEsquadria';
-import { nomeDoTipoDeAbertura } from '../../utils/blueprintKernel';
+import SeletorDeMaterial from './SeletorDeMaterial';
+import { PARTES_DA_ESQUADRIA, nomeDoTipoDeAbertura, type ParteDaEsquadria } from '../../utils/blueprintKernel';
+import { medidasDasPartes } from '../../utils/blueprintPartesDaEsquadria';
+import type { Material } from '../../utils/blueprintMateriais';
 import { chaveDoUsoDeEsquadria } from '../../utils/blueprintModelosSemente';
 import { comumDoTipo, dadosDasVariacoes, nomeDaVariacao, validarGrupo, variacoesDoGrupo, type ComumDoGrupo, type Variacao } from '../../utils/blueprintVariacoesDeEsquadria';
 import type { GravacaoDoGrupo } from '../../utils/blueprintGravarModeloDeEsquadria';
@@ -35,7 +38,22 @@ interface Props {
   usos: ReadonlyMap<string, number>;
   onGravar: (g: GravacaoDoGrupo) => Promise<void>;
   onFechar: () => void;
+  /** A biblioteca de materiais da organização (frente 3a: o material de cada parte). */
+  materiais?: readonly Material[];
 }
+
+/**
+ * MATERIAIS POR PARTE (frente 3a, 09/12/2026): o código de cada parte vai para o orçamento como linha própria, medida
+ * pela geometria das folhas. Rótulo, nome acessível e as unidades em que a parte se mede (o seletor só oferece estas).
+ */
+const PARTE: Record<ParteDaEsquadria, { rotulo: string; aria: string; unidades: readonly string[] }> = {
+  CAIXILHO: { rotulo: 'Marco', aria: 'Material do marco', unidades: ['m', 'un'] },
+  FOLHA: { rotulo: 'Folha', aria: 'Material da folha', unidades: ['m²', 'un'] },
+  VIDRO: { rotulo: 'Vidro', aria: 'Material do vidro', unidades: ['m²', 'un'] },
+  TRAVESSA: { rotulo: 'Travessa da bandeira', aria: 'Material da travessa da bandeira', unidades: ['m', 'un'] },
+};
+/** Espessura de parede só para saber QUAIS partes existem (a medida do orçamento usa a parede de verdade). */
+const PAREDE_DA_PREVIA_MM = 150;
 
 /** A linha editável: as medidas como texto (o campo aceita digitação no meio), e como o nome segue o modelo. */
 interface Linha {
@@ -62,7 +80,7 @@ function estadoInicial(tipos: readonly TipoDeEsquadria[], kinds: readonly Kind[]
     const janela = kinds[0] === 'window';
     return {
       grupo: '',
-      comum: { kind: kinds[0], sillMm: janela ? 1000 : 0, embutida: false, itemCode: '', descricao: '', vidro: null, configuracao: null } as ComumDoGrupo,
+      comum: { kind: kinds[0], sillMm: janela ? 1000 : 0, embutida: false, itemCode: '', descricao: '', vidro: null, configuracao: null, materiais: {} } as ComumDoGrupo,
       linhas: [{ id: null, nome: '', largura: janela ? '1200' : '800', altura: janela ? '1200' : '2100', nomeAutomatico: true, sufixo: null }] as Linha[],
       antes: [] as TipoDeEsquadria[],
     };
@@ -78,7 +96,7 @@ function estadoInicial(tipos: readonly TipoDeEsquadria[], kinds: readonly Kind[]
   };
 }
 
-export default function EditorDeModeloDeEsquadria({ tipos, kinds, inicial, usos, onGravar, onFechar }: Props) {
+export default function EditorDeModeloDeEsquadria({ tipos, kinds, inicial, usos, onGravar, onFechar, materiais = [] }: Props) {
   const confirmar = useConfirm();
   const [inicio] = useState(() => estadoInicial(tipos, kinds, inicial));
   const [grupo, setGrupo] = useState(inicio.grupo);
@@ -96,6 +114,21 @@ export default function EditorDeModeloDeEsquadria({ tipos, kinds, inicial, usos,
     const v = paraVariacao(atual);
     return { nome: v.nome || grupo || 'Esquadria', kind: comum.kind, widthMm: v.widthMm, heightMm: v.heightMm, sillMm: comum.sillMm, embutida: comum.embutida, vidro: comum.vidro, configuracao: comum.configuracao };
   }, [atual, grupo, comum]);
+
+  // As partes que as folhas da variação à vista produzem — e as que já têm código (para poder limpar).
+  const partes = useMemo(() => {
+    const ok = Number.isFinite(previa.widthMm) && Number.isFinite(previa.heightMm) && previa.widthMm > 0 && previa.heightMm > 0;
+    const m = ok && previa.configuracao
+      ? medidasDasPartes({ ...previa, configuracao: previa.configuracao, offsetMm: 0, hingeAtStart: true, swingReversed: false }, PAREDE_DA_PREVIA_MM)
+      : null;
+    return PARTES_DA_ESQUADRIA.filter((p) => (m ? m[p].unidades > 0 : false) || !!comum.materiais?.[p]);
+  }, [previa, comum.materiais]);
+  const mudarMaterial = (p: ParteDaEsquadria, codigo: string) => {
+    const proximo = { ...(comum.materiais ?? {}) };
+    if (codigo) proximo[p] = codigo;
+    else delete proximo[p];
+    setComum({ ...comum, materiais: proximo });
+  };
 
   /** O nome automático acompanha o modelo e a largura; o "<modelo> · …" acompanha o modelo; o resto é da pessoa. */
   const renomear = (l: Linha, g: string): Linha => {
@@ -212,6 +245,31 @@ export default function EditorDeModeloDeEsquadria({ tipos, kinds, inicial, usos,
               </div>
               {!(comum.kind === 'sliding' && comum.embutida) && (
                 <PainelFolhas abertura={{ id: 'modelo', kind: comum.kind, heightMm: menorAltura, configuracao: comum.configuracao ?? undefined }} onConfiguracao={(c) => setComum({ ...comum, configuracao: c })} />
+              )}
+              {(!(comum.kind === 'sliding' && comum.embutida) || partes.length > 0) && (
+                <div className="mt-3 border-t border-slate-100 pt-3" data-testid="materiais-por-parte">
+                  <h4 className="text-xs font-semibold text-slate-700">Materiais por parte</h4>
+                  {partes.length === 0 ? (
+                    <p className="mt-1 text-[11px] text-slate-500">Configure as folhas para escolher o material de cada parte.</p>
+                  ) : (
+                    <ul className="mt-2 flex flex-col gap-1.5">
+                      {partes.map((p) => (
+                        <li key={p} className="flex items-center justify-between gap-2 text-xs text-slate-600">
+                          <span>{PARTE[p].rotulo}</span>
+                          <SeletorDeMaterial
+                            materiais={materiais}
+                            atual={comum.materiais?.[p] ?? ''}
+                            onEscolher={(m) => mudarMaterial(p, m.codigo)}
+                            onLimpar={() => mudarMaterial(p, '')}
+                            ariaLabel={PARTE[p].aria}
+                            unidades={PARTE[p].unidades}
+                          />
+                        </li>
+                      ))}
+                    </ul>
+                  )}
+                  <p className="mt-1.5 text-[11px] text-slate-500">Cada parte com material entra no orçamento como linha própria, além do item do modelo.</p>
+                </div>
               )}
             </section>
 

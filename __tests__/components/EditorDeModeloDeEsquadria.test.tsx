@@ -112,3 +112,49 @@ describe('EditorDeModeloDeEsquadria', () => {
     expect(gravar().parentElement!.getAttribute('title')).toBe('Dê um nome ao modelo');
   });
 });
+
+describe('EditorDeModeloDeEsquadria · materiais por parte (frente 3a)', () => {
+  const mat = (codigo: string, nome: string, unidade: string) =>
+    ({ id: codigo, organizationId: 'o1', codigo, nome, fonte: 'PROPRIA', unidade, custo: 0, fabricante: null, densidadeKgM3: null, condutividadeWmK: null, cor: null, funcao: null, espessuraPadraoMm: null, propriedades: {}, active: true, createdAt: '', updatedAt: '' }) as unknown as import('../../utils/blueprintMateriais').Material;
+  const MATS = [mat('PERF-AL', 'Perfil de alumínio', 'm'), mat('FOLHA-MAD', 'Folha de madeira', 'un'), mat('VID-6', 'Vidro 6 mm', 'm²')];
+  const FOLHA = { folhas: [{ mecanismo: 'ABRIR' as const, larguraPct: 100 }] };
+  const com = (over: Partial<TipoDeEsquadria>): TipoDeEsquadria => ({ ...esq('x', 'P5 · 80', 800, 'P5'), configuracao: FOLHA, materiais: {}, ...over });
+  const abrir = (tipos: TipoDeEsquadria[], inicial: TipoDeEsquadria) => {
+    const onGravar = vi.fn(async (_g: GravacaoDoGrupo) => {});
+    render(
+      <ConfirmProvider>
+        <EditorDeModeloDeEsquadria tipos={tipos} kinds={['door']} inicial={inicial} usos={new Map()} materiais={MATS} onGravar={onGravar} onFechar={vi.fn()} />
+      </ConfirmProvider>,
+    );
+    return { onGravar, user: userEvent.setup() };
+  };
+
+  it('só as partes que as folhas do modelo produzem: porta de 1 folha cega → marco e folha', () => {
+    const t = com({});
+    abrir([t], t);
+    expect(screen.getByText('Materiais por parte')).toBeInTheDocument();
+    expect(screen.getByLabelText('Material do marco')).toBeInTheDocument();
+    expect(screen.getByLabelText('Material da folha')).toBeInTheDocument();
+    expect(screen.queryByLabelText('Material do vidro')).toBeNull();
+    expect(screen.queryByLabelText('Material da travessa da bandeira')).toBeNull();
+  });
+
+  it('o material do marco vai para TODAS as variações gravadas', async () => {
+    const a = com({ id: 'a', nome: 'P5 · 70', widthMm: 700 });
+    const b = com({ id: 'b', nome: 'P5 · 80' });
+    const { onGravar, user } = abrir([a, b], b);
+    await user.selectOptions(screen.getByLabelText('Material do marco'), 'PERF-AL');
+    await user.click(gravar());
+    const g = onGravar.mock.calls[0][0];
+    expect(g.linhas.map((l) => l.dados.materiais)).toEqual([{ CAIXILHO: 'PERF-AL' }, { CAIXILHO: 'PERF-AL' }]);
+  });
+
+  it('material por parte sem folhas desenhadas: o Gravar fica desligado e diz o motivo', () => {
+    const t = com({ configuracao: null, materiais: { VIDRO: 'VID-6' } });
+    abrir([t], t);
+    expect(gravar()).toBeDisabled();
+    expect(gravar().parentElement).toHaveAttribute('title', 'Configure as folhas para orçar as partes');
+    // A parte com código continua à vista para ser limpa.
+    expect(screen.getByLabelText('Material do vidro')).toBeInTheDocument();
+  });
+});

@@ -840,7 +840,16 @@
  * `AddOpening` aceita `vidro` (o mesmo de `SetOpeningVidro`): a importação DXF pareada com um modelo de esquadria
  * cria a abertura com o vidro do modelo, num comando só.
  */
-export const KERNEL_VERSION = 'blueprint-kernel-ts-0.117.0';
+/**
+ * ─── 0.117.0 → 0.118.0 (09/12/2026) — MATERIAL POR PARTE DA ESQUADRIA ─────────
+ *
+ * Pedido (frente 3a): "comece pelo orçamento (o código do material de cada parte)"; e, sobre folha cega × vidro,
+ * "estamos criando um editor de componentes … por que regra fixa?". `esquadria.materiais` (código por parte:
+ * CAIXILHO, FOLHA, VIDRO, TRAVESSA) e `pano` (CEGO/VIDRO) na folha e na bandeira — `panoDaFolha` dá o padrão
+ * (correr, fixa e janela: vidro). Ausentes = as chaves não existem e o payload é o de antes; a assinatura ganha sufixo
+ * só quando há. Goldens e marcos passaram com a string em 0.117.0.
+ */
+export const KERNEL_VERSION = 'blueprint-kernel-ts-0.118.0';
 
 /**
  * Tolerância de junção/snap em milímetros.

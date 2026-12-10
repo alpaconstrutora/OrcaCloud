@@ -138,7 +138,8 @@ export default function PainelEsquadria({ abertura, onEsquadria, onAplicarTipo, 
       if (esq) onEsquadria(null);
       return;
     }
-    onEsquadria({ nome: limpo, itemCode: esq?.itemCode ?? '', descricao: esq?.descricao ?? '' });
+    // Frente 3a: o resto da esquadria (o material por parte) fica — o comando troca a esquadria inteira.
+    onEsquadria({ ...esq, nome: limpo, itemCode: esq?.itemCode ?? '', descricao: esq?.descricao ?? '' });
   }
 
   async function salvarComoTipo() {

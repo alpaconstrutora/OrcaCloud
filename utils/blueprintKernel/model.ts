@@ -504,6 +504,45 @@ export interface Esquadria {
   itemCode: string;
   /** Descrição em CACHE — rótulo de tela. O kernel nunca a interpreta. */
   descricao: string;
+  /** 0.118.0: o código do material de cada PARTE (marco, folha, vidro, travessa). Ausente = nenhuma parte com material. */
+  materiais?: MateriaisDaEsquadria;
+}
+
+/**
+ * MATERIAL POR PARTE (0.118.0, frente 3a, 09/12/2026). Pedido: "comece pelo orçamento (o código do material de cada
+ * parte)". A peça carrega o CÓDIGO de cada parte — o mesmo `itemCode` opaco da camada da parede; o kernel nunca o
+ * resolve. O orçamento mede cada parte pela geometria do 3D (`utils/blueprintPartesDaEsquadria`) e soma ao item
+ * inteiro do modelo (decisão b do usuário). As partes têm os nomes das peças do 3D.
+ */
+export const PARTES_DA_ESQUADRIA = ['CAIXILHO', 'FOLHA', 'VIDRO', 'TRAVESSA'] as const;
+export type ParteDaEsquadria = (typeof PARTES_DA_ESQUADRIA)[number];
+export type MateriaisDaEsquadria = Partial<Record<ParteDaEsquadria, string>>;
+/**
+ * Aparados, sem vazio, na ordem de `PARTES_DA_ESQUADRIA`; `undefined` quando não sobra nenhum. Parte desconhecida ou
+ * código com espaço: `BAD_ESQUADRIA` (a regra do código de material, `validarMaterial`).
+ */
+export function normalizarMateriaisDaEsquadria(m: unknown, onde: string): MateriaisDaEsquadria | undefined {
+  if (m == null) return undefined;
+  if (typeof m !== 'object' || Array.isArray(m)) throw new KernelError('BAD_ESQUADRIA', `Materiais da esquadria em ${onde} não são um objeto`);
+  const saida: MateriaisDaEsquadria = {};
+  for (const [parte, valor] of Object.entries(m as Record<string, unknown>)) {
+    if (!(PARTES_DA_ESQUADRIA as readonly string[]).includes(parte)) throw new KernelError('BAD_ESQUADRIA', `Parte de esquadria desconhecida em ${onde}: ${parte}`);
+    if (valor == null) continue;
+    if (typeof valor !== 'string') throw new KernelError('BAD_ESQUADRIA', `Código do material de ${parte} em ${onde} não é texto`);
+    const codigo = valor.trim();
+    if (!codigo) continue;
+    if (/\s/.test(codigo)) throw new KernelError('BAD_ESQUADRIA', `Código do material de ${parte} em ${onde} não pode ter espaço: "${codigo}"`);
+    saida[parte as ParteDaEsquadria] = codigo;
+  }
+  const ordenado: MateriaisDaEsquadria = {};
+  for (const p of PARTES_DA_ESQUADRIA) if (saida[p]) ordenado[p] = saida[p];
+  return Object.keys(ordenado).length > 0 ? ordenado : undefined;
+}
+/** A esquadria com os materiais normalizados (a chave some quando não sobra nenhum). Cópia: o chamador não é tocado. */
+export function esquadriaComMateriais(e: Esquadria, onde: string): Esquadria {
+  const { materiais, ...resto } = e;
+  const m = normalizarMateriaisDaEsquadria(materiais, onde);
+  return m ? { ...resto, materiais: m } : { ...resto };
 }
 
 /**
@@ -603,15 +642,40 @@ export const MIN_LARGURA_DA_FOLHA_PCT = 5;
 export const MIN_ALTURA_DA_BANDEIRA_MM = 100;
 /** O que sobra embaixo da bandeira: menos que isto não é folha, é fresta. */
 export const MIN_ALTURA_SOB_A_BANDEIRA_MM = 300;
+/**
+ * PANO DA FOLHA (0.118.0, frente 3a, 09/12/2026): a folha é CEGA (madeira, chapa — não se vê através) ou de VIDRO.
+ * Pedido: "estamos criando um editor de componentes … por que regra fixa?" — quem diz é o modelo. Sem declaração, vale
+ * o padrão de `panoDaFolha`. O orçamento (vidro em m², folha à parte) e o 3D leem o pano SÓ por `panoDaFolha`.
+ * Omitido no canônico quando ausente: o acervo não ganha chave.
+ */
+export const PANOS_DA_FOLHA = ['CEGO', 'VIDRO'] as const;
+export type PanoDaFolha = (typeof PANOS_DA_FOLHA)[number];
 export interface FolhaDaEsquadria {
   mecanismo: MecanismoDeFolha;
   /** Inteiro em [5, 100]; a soma das folhas é 100. */
   larguraPct: number;
+  /** 0.118.0: cega ou de vidro. Ausente = o padrão (`panoDaFolha`). */
+  pano?: PanoDaFolha;
 }
 export interface BandeiraDaEsquadria {
   /** Altura da bandeira, medida do TOPO do vão para baixo. */
   alturaMm: number;
   mecanismo: (typeof MECANISMOS_DA_BANDEIRA)[number];
+  /** 0.118.0: cega ou de vidro. Ausente = vidro (`panoDaBandeira`). */
+  pano?: PanoDaFolha;
+}
+/**
+ * O pano em vigor: o declarado; senão VIDRO na janela, na porta de correr, na folha de correr e na fixa — e CEGO na
+ * porta de abrir (e nos demais mecanismos de porta). "Esquadrias de correr sem parte fixa e todos de vidro" (usuário).
+ */
+export function panoDaFolha(kind: string, f: { mecanismo: MecanismoDeFolha; pano?: PanoDaFolha }): PanoDaFolha {
+  if (f.pano) return f.pano;
+  if (kind === 'window' || kind === 'sliding' || f.mecanismo === 'CORRER' || f.mecanismo === 'FIXA') return 'VIDRO';
+  return 'CEGO';
+}
+/** O pano da bandeira: o declarado, senão vidro. */
+export function panoDaBandeira(b: { pano?: PanoDaFolha }): PanoDaFolha {
+  return b.pano ?? 'VIDRO';
 }
 export interface ConfiguracaoDaEsquadria {
   folhas: FolhaDaEsquadria[];
@@ -658,13 +722,19 @@ export function normalizarConfiguracao(c: ConfiguracaoDaEsquadria, kind: string,
     if (fora) throw erro(`Folha ${ROTULO_DO_MECANISMO[fora.mecanismo].toLowerCase()} não cabe em porta de correr (só de correr e fixa)`);
     if (!c.folhas.some((f) => f.mecanismo === 'CORRER')) throw erro('Porta de correr precisa de ao menos uma folha de correr');
   }
-  const saida: ConfiguracaoDaEsquadria = { folhas: c.folhas.map((f) => ({ mecanismo: f.mecanismo, larguraPct: f.larguraPct })) };
+  // PANO (0.118.0): só cego ou vidro; ausente fica ausente (o acervo não ganha chave).
+  const pano = (p: unknown, de: string) => {
+    if (p == null) return {};
+    if (!(PANOS_DA_FOLHA as readonly string[]).includes(p as string)) throw erro(`Pano ${de} tem de ser cego ou vidro: ${String(p)}`);
+    return { pano: p as PanoDaFolha };
+  };
+  const saida: ConfiguracaoDaEsquadria = { folhas: c.folhas.map((f) => ({ mecanismo: f.mecanismo, larguraPct: f.larguraPct, ...pano(f.pano, 'da folha') })) };
   if (c.bandeira) {
     const b = c.bandeira;
     if (!(MECANISMOS_DA_BANDEIRA as readonly string[]).includes(b.mecanismo)) throw erro(`Bandeira não pode ser ${String(b.mecanismo)}`);
     const max = heightMm - MIN_ALTURA_SOB_A_BANDEIRA_MM;
     if (!Number.isInteger(b.alturaMm) || b.alturaMm < MIN_ALTURA_DA_BANDEIRA_MM || b.alturaMm > max) throw erro(`Bandeira de ${String(b.alturaMm)} mm: cabe de ${MIN_ALTURA_DA_BANDEIRA_MM} a ${max} mm nesta altura de vão`);
-    saida.bandeira = { alturaMm: b.alturaMm, mecanismo: b.mecanismo };
+    saida.bandeira = { alturaMm: b.alturaMm, mecanismo: b.mecanismo, ...pano(b.pano, 'da bandeira') };
   }
   return saida;
 }
@@ -852,11 +922,16 @@ export function assinaturaDaEsquadria(o: Pick<Opening, 'kind' | 'widthMm' | 'hei
   // CONFIGURAÇÃO (0.98.0): sufixo SÓ quando há — sem ela, a chave é a de antes, byte a byte (é id de
   // linha de orçamento persistido). Sem texto livre: mecanismos e números não precisam de escape.
   const c = o.configuracao;
-  const cfg = c ? `|cfg:${c.folhas.map((f) => `${f.mecanismo}${f.larguraPct}`).join('+')}${c.bandeira ? `/B${c.bandeira.alturaMm}${c.bandeira.mecanismo}` : ''}` : '';
+  // PANO (0.118.0): `:C`/`:V` SÓ quando declarado — sem ele, a chave de antes, byte a byte.
+  const pano = (p: PanoDaFolha | undefined) => (p ? `:${p === 'CEGO' ? 'C' : 'V'}` : '');
+  const cfg = c ? `|cfg:${c.folhas.map((f) => `${f.mecanismo}${f.larguraPct}${pano(f.pano)}`).join('+')}${c.bandeira ? `/B${c.bandeira.alturaMm}${c.bandeira.mecanismo}${pano(c.bandeira.pano)}` : ''}` : '';
   // EMBUTIDA (0.110.0): a de bolso e a de deslizar da mesma medida são compras diferentes (a embutida
   // leva o kit do bolso). Sufixo só nela — a de deslizar fica com a chave de antes, byte a byte.
   const emb = o.kind === 'sliding' && o.embutida ? '|emb' : '';
-  return `${o.kind}|${o.widthMm}|${o.heightMm}|${nome}|${item}${cfg}${emb}`;
+  // MATERIAL POR PARTE (0.118.0): dois P1 com vidros diferentes são dois tipos. Sufixo só quando há.
+  const mats = o.esquadria?.materiais;
+  const mat = mats && Object.keys(mats).length > 0 ? `|mat:${PARTES_DA_ESQUADRIA.filter((p) => mats[p]).map((p) => `${p}=${escaparNaChave(mats[p]!)}`).join(';')}` : '';
+  return `${o.kind}|${o.widthMm}|${o.heightMm}|${nome}|${item}${cfg}${emb}${mat}`;
 }
 
 /**
@@ -4680,7 +4755,7 @@ export function cloneModel(model: BlueprintModel): BlueprintModel {
     // reescreveria o estado que o desfazer guardou.
     openings: model.openings.map((o) => ({
       ...o,
-      ...(o.esquadria ? { esquadria: { ...o.esquadria } } : {}),
+      ...(o.esquadria ? { esquadria: { ...o.esquadria, ...(o.esquadria.materiais ? { materiais: { ...o.esquadria.materiais } } : {}) } } : {}),
       ...(o.emergencia ? { emergencia: [...o.emergencia] } : {}),
       ...(o.configuracao ? { configuracao: { folhas: o.configuracao.folhas.map((f) => ({ ...f })), ...(o.configuracao.bandeira ? { bandeira: { ...o.configuracao.bandeira } } : {}) } } : {}),
     })),
@@ -6492,6 +6567,8 @@ export function assertModelInvariants(model: BlueprintModel): void {
       if (opening.kind === 'passage') {
         throw new KernelError('BAD_ESQUADRIA', `Vão livre ${opening.id} não tem esquadria`);
       }
+      // 0.118.0: parte conhecida, código sem espaço.
+      normalizarMateriaisDaEsquadria(opening.esquadria.materiais, opening.id);
     }
     // VIDRO (0.91.0): as faixas, e vão livre não tem vidro — não há o que sombrear.
     if (opening.vidro) {

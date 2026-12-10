@@ -30,8 +30,8 @@
  * A bandeira fica acima do plano de corte e não aparece na planta (como no
  * papel); aparece no 3D e no quadro de esquadrias.
  */
-import { MAX_FOLHAS_DA_ESQUADRIA, MIN_ALTURA_DA_BANDEIRA_MM, MIN_ALTURA_SOB_A_BANDEIRA_MM, MIN_LARGURA_DA_FOLHA_PCT, applyCommand, folhasIguais, modeloDeCorrer } from './blueprintKernel';
-import type { BandeiraDaEsquadria, BlueprintModel, Command, ConfiguracaoDaEsquadria, FolhaDaEsquadria, ModeloDeCorrer, Opening, Point, Wall } from './blueprintKernel';
+import { MAX_FOLHAS_DA_ESQUADRIA, MIN_ALTURA_DA_BANDEIRA_MM, MIN_ALTURA_SOB_A_BANDEIRA_MM, MIN_LARGURA_DA_FOLHA_PCT, applyCommand, folhasIguais, modeloDeCorrer, panoDaBandeira, panoDaFolha } from './blueprintKernel';
+import type { BandeiraDaEsquadria, BlueprintModel, Command, ConfiguracaoDaEsquadria, FolhaDaEsquadria, ModeloDeCorrer, Opening, PanoDaFolha, ParteDaEsquadria, Point, Wall } from './blueprintKernel';
 
 export interface SegmentoDaFolha {
   a: { x: number; y: number };
@@ -40,7 +40,7 @@ export interface SegmentoDaFolha {
   tracejado?: boolean;
 }
 
-type AberturaComFolhas = Pick<Opening, 'kind' | 'offsetMm' | 'widthMm' | 'heightMm' | 'sillMm' | 'hingeAtStart' | 'swingReversed'> & {
+export type AberturaComFolhas = Pick<Opening, 'kind' | 'offsetMm' | 'widthMm' | 'heightMm' | 'sillMm' | 'hingeAtStart' | 'swingReversed'> & {
   configuracao?: ConfiguracaoDaEsquadria;
 };
 type ParedeDaAbertura = Pick<Wall, 'a' | 'b' | 'thicknessMm'>;
@@ -175,7 +175,7 @@ export function simboloDasFolhas(o: AberturaComFolhas, w: ParedeDaAbertura, offs
  * `TRAVESSA` (pendência 3 da F8): a barra da bandeira tem material PRÓPRIO — mais escura, mais alta e
  * saliente das duas faces — porque, da mesma cor e espessura do caixilho, de longe ela sumia no quadro.
  */
-export type MaterialDaPecaDaEsquadria = 'CAIXILHO' | 'TRAVESSA' | 'VIDRO' | 'FOLHA';
+export type MaterialDaPecaDaEsquadria = ParteDaEsquadria;
 /** Uma caixa do 3D: centro em planta (mm do modelo), altura do centro a partir do PISO do pavimento, medidas e giro (o da parede). */
 export interface PecaDaEsquadria3D {
   centro: Point;
@@ -192,31 +192,46 @@ export interface PecaDaEsquadria3D {
 export const MEDIDAS_DO_CAIXILHO = { perfilMm: 50, montanteMm: 40, travessaMm: 70, salienciaDaTravessaMm: 15, profundidadeMm: 70, vidroMm: 8, folhaMm: 35 } as const;
 
 /**
- * As PEÇAS do 3D: caixilho (batentes, verga e — na janela — o peitoril do
- * quadro), montantes entre folhas, a travessa da bandeira, e o pano de cada
- * folha (vidro; na porta, folha opaca, salvo a FIXA, que é vidro lateral). A
- * folha de correr anda num dos dois trilhos, como na planta.
+ * Um retângulo de uma PARTE da esquadria, no referencial da abertura: `u` ao longo do vão (mm, da ponta da
+ * dobradiça), `v` na altura a partir do piso do pavimento, `atravessaMm` o deslocamento na espessura da parede.
+ * Frente 3a (09/12/2026): o 3D (`pecas3dDasFolhas`) e a medida do orçamento (`medidasDasPartes`) saem DAQUI —
+ * duas contas da mesma peça divergem na primeira correção.
  */
-export function pecas3dDasFolhas(o: AberturaComFolhas, w: ParedeDaAbertura): PecaDaEsquadria3D[] {
+export interface RetanguloDaParte {
+  parte: ParteDaEsquadria;
+  u0: number;
+  u1: number;
+  v0: number;
+  v1: number;
+  espessuraMm: number;
+  atravessaMm: number;
+}
+
+const parteDoPano = (pano: PanoDaFolha): ParteDaEsquadria => (pano === 'VIDRO' ? 'VIDRO' : 'FOLHA');
+
+/**
+ * As PARTES da esquadria: caixilho (batentes, verga e — na janela — o peitoril do quadro), montantes entre
+ * folhas, a travessa da bandeira, e o pano de cada folha e da bandeira — vidro ou folha cega pelo PANO declarado
+ * no modelo (`panoDaFolha`/`panoDaBandeira`; sem declaração, correr, fixa e janela são vidro e a porta de abrir é
+ * cega). A folha de correr anda num dos dois trilhos, como na planta. Sem `configuracao`, nada.
+ */
+export function retangulosDasPartes(o: AberturaComFolhas, espessuraDaParedeMm: number): RetanguloDaParte[] {
   const c = o.configuracao;
   if (!c || o.kind === 'passage') return [];
-  const r = referencial(w, o, o.offsetMm);
-  if (!r) return [];
-  const { P, giro } = r;
   const M = MEDIDAS_DO_CAIXILHO;
   const W = o.widthMm;
   // 3+ folhas de correr na porta: um trilho por folha — o caixilho fundo o bastante para elas (até a parede),
   // e a folha mais fina se a parede não comporta as de 35 mm.
   const telescopica = trilhosDaPortaDeCorrer(o);
-  const prof = telescopica ? Math.min(telescopica.n * M.folhaMm, w.thicknessMm) : Math.min(M.profundidadeMm, w.thicknessMm);
+  const prof = telescopica ? Math.min(telescopica.n * M.folhaMm, espessuraDaParedeMm) : Math.min(M.profundidadeMm, espessuraDaParedeMm);
   const folhaTelescopica = telescopica ? Math.min(M.folhaMm, prof / telescopica.n) : 0;
   const y0 = o.sillMm;
   const y1 = o.sillMm + o.heightMm;
   const janela = o.kind === 'window';
-  const saida: PecaDaEsquadria3D[] = [];
-  const caixa = (s0: number, s1: number, h0: number, h1: number, espessuraMm: number, material: MaterialDaPecaDaEsquadria, atravessa = 0) => {
-    if (s1 - s0 <= 0 || h1 - h0 <= 0) return;
-    saida.push({ centro: P((s0 + s1) / 2, atravessa) as Point, centroAlturaMm: (h0 + h1) / 2, comprimentoMm: s1 - s0, alturaMm: h1 - h0, espessuraMm, giro, material });
+  const saida: RetanguloDaParte[] = [];
+  const caixa = (u0: number, u1: number, v0: number, v1: number, espessuraMm: number, parte: ParteDaEsquadria, atravessaMm = 0) => {
+    if (u1 - u0 <= 0 || v1 - v0 <= 0) return;
+    saida.push({ parte, u0, u1, v0, v1, espessuraMm, atravessaMm });
   };
   // Caixilho.
   caixa(0, M.perfilMm, y0, y1, prof, 'CAIXILHO');
@@ -227,7 +242,8 @@ export function pecas3dDasFolhas(o: AberturaComFolhas, w: ParedeDaAbertura): Pec
   const yBandeira = c.bandeira ? y1 - c.bandeira.alturaMm : null;
   if (yBandeira != null) {
     caixa(0, W, yBandeira - M.travessaMm / 2, yBandeira + M.travessaMm / 2, prof + 2 * M.salienciaDaTravessaMm, 'TRAVESSA');
-    caixa(M.perfilMm, W - M.perfilMm, yBandeira + M.travessaMm / 2, y1 - M.perfilMm, M.vidroMm, 'VIDRO');
+    const parte = parteDoPano(panoDaBandeira(c.bandeira!));
+    caixa(M.perfilMm, W - M.perfilMm, yBandeira + M.travessaMm / 2, y1 - M.perfilMm, parte === 'VIDRO' ? M.vidroMm : M.folhaMm, parte);
   }
   // Folhas.
   const f0 = janela ? y0 + M.perfilMm : y0;
@@ -237,16 +253,32 @@ export function pecas3dDasFolhas(o: AberturaComFolhas, w: ParedeDaAbertura): Pec
     if (i > 0) caixa(de - M.montanteMm / 2, de + M.montanteMm / 2, f0, f1, prof, 'CAIXILHO');
     const ini = i === 0 ? M.perfilMm : de + M.montanteMm / 2;
     const fim = i === trechos.length - 1 ? W - M.perfilMm : ate - M.montanteMm / 2;
-    const opaca = !janela && folha.mecanismo !== 'FIXA';
+    const parte = parteDoPano(panoDaFolha(o.kind, folha));
     const k = telescopica?.trilhos[i];
     if (telescopica && k != null) {
-      caixa(ini, fim, f0, f1, folhaTelescopica, 'FOLHA', ((telescopica.n - 1) / 2 - k) * folhaTelescopica);
+      caixa(ini, fim, f0, f1, folhaTelescopica, parte, ((telescopica.n - 1) / 2 - k) * folhaTelescopica);
       return;
     }
     const trilho = folha.mecanismo === 'CORRER' ? (i % 2 === 0 ? 1 : -1) * (prof / 4) : 0;
-    caixa(ini, fim, f0, f1, opaca ? M.folhaMm : M.vidroMm, opaca ? 'FOLHA' : 'VIDRO', trilho);
+    caixa(ini, fim, f0, f1, parte === 'VIDRO' ? M.vidroMm : M.folhaMm, parte, trilho);
   });
   return saida;
+}
+
+/** As PEÇAS do 3D: as partes de `retangulosDasPartes`, postas na parede. */
+export function pecas3dDasFolhas(o: AberturaComFolhas, w: ParedeDaAbertura): PecaDaEsquadria3D[] {
+  const r = referencial(w, o, o.offsetMm);
+  if (!r) return [];
+  const { P, giro } = r;
+  return retangulosDasPartes(o, w.thicknessMm).map((q) => ({
+    centro: P((q.u0 + q.u1) / 2, q.atravessaMm) as Point,
+    centroAlturaMm: (q.v0 + q.v1) / 2,
+    comprimentoMm: q.u1 - q.u0,
+    alturaMm: q.v1 - q.v0,
+    espessuraMm: q.espessuraMm,
+    giro,
+    material: q.parte,
+  }));
 }
 
 // ─── EDIÇÃO (o painel só chama isto) ─────────────────────────────────────────
@@ -333,11 +365,16 @@ export function mudarLarguraDaFolha(folhas: readonly FolhaDaEsquadria[], i: numb
   return folhas.map((f, k) => (k === i ? { ...f, larguraPct: pct } : k === j ? { ...f, larguraPct: vizinha } : { ...f }));
 }
 
-/** Mais uma folha (com o mecanismo da última), todas redivididas por igual. `null` no máximo. */
+/** Mais uma folha (com o mecanismo e o pano da última), todas redivididas por igual. `null` no máximo. */
 export function acrescentarFolha(folhas: readonly FolhaDaEsquadria[]): FolhaDaEsquadria[] | null {
   if (folhas.length >= MAX_FOLHAS_DA_ESQUADRIA) return null;
-  const mecanismos = [...folhas.map((f) => f.mecanismo), folhas[folhas.length - 1]?.mecanismo ?? 'FIXA'];
-  return folhasIguais(mecanismos.length, 'FIXA').map((f, k) => ({ ...f, mecanismo: mecanismos[k] }));
+  const base: FolhaDaEsquadria[] = [...folhas, folhas[folhas.length - 1] ?? { mecanismo: 'FIXA', larguraPct: 100 }];
+  return redividirPorIgual(base);
+}
+
+/** As mesmas folhas (mecanismo e pano de cada uma) com a mesma largura. */
+export function redividirPorIgual(folhas: readonly FolhaDaEsquadria[]): FolhaDaEsquadria[] {
+  return folhasIguais(folhas.length, 'FIXA').map((f, k) => ({ ...folhas[k], larguraPct: f.larguraPct }));
 }
 
 /** Tira a folha `i`; a largura dela vai para a vizinha. `null` quando é a única. */

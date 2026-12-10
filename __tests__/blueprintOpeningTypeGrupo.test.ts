@@ -49,3 +49,26 @@ describe('o grupo das variações no serviço de esquadrias', () => {
     expect('grupo' in (chamadas[1].payload as object)).toBe(false);
   });
 });
+
+describe('material por parte no serviço (frente 3a)', () => {
+  it('lê os materiais (aparados, na ordem das partes, sem parte desconhecida); sem a coluna é {}', async () => {
+    linha = { ...LINHA, materiais: { VIDRO: ' VID-6 ', CAIXILHO: 'PERF-AL', PUXADOR: 'X', FOLHA: '' } };
+    expect((await listOpeningTypes('o1'))[0].materiais).toEqual({ CAIXILHO: 'PERF-AL', VIDRO: 'VID-6' });
+    linha = { ...LINHA };
+    expect((await listOpeningTypes('o1'))[0].materiais).toEqual({});
+  });
+
+  it('as folhas lidas guardam o pano declarado (o da bandeira também)', async () => {
+    linha = { ...LINHA, configuracao: { folhas: [{ mecanismo: 'ABRIR', larguraPct: 100, pano: 'VIDRO' }], bandeira: { alturaMm: 400, mecanismo: 'FIXA', pano: 'CEGO' } } };
+    expect((await listOpeningTypes('o1'))[0].configuracao).toEqual({ folhas: [{ mecanismo: 'ABRIR', larguraPct: 100, pano: 'VIDRO' }], bandeira: { alturaMm: 400, mecanismo: 'FIXA', pano: 'CEGO' } });
+  });
+
+  it('grava os materiais no upsert e no update quando vêm; sem eles a coluna não vai', async () => {
+    await saveOpeningType('o1', { ...DADOS, materiais: { VIDRO: 'VID-6' } });
+    await updateOpeningType('t1', { ...DADOS, materiais: {} });
+    await saveOpeningType('o1', DADOS);
+    expect(chamadas[0].payload).toMatchObject({ materiais: { VIDRO: 'VID-6' } });
+    expect(chamadas[1].payload).toMatchObject({ materiais: {} });
+    expect('materiais' in (chamadas[2].payload as object)).toBe(false);
+  });
+});

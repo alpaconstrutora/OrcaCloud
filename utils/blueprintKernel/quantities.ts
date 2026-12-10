@@ -18,7 +18,7 @@
  * ligada ao snapshot que a originou.
  */
 
-import type { AcabamentosDoAmbiente, BlueprintModel, Boundary, Circuito, LigacaoDoCircuito, PainelDeCortina, OrientacaoDeBrise, FaseDeReforma, FuncaoCamada, Level, MaterialDeGuardaCorpo, Opening, Rodape, Space, Structural, StructuralKind, Terminal, TipoDeGuardaCorpo, TipoDeMuro, TipoDePortao, Wall } from './model';
+import type { AcabamentosDoAmbiente, BlueprintModel, Boundary, MateriaisDaEsquadria, Circuito, LigacaoDoCircuito, PainelDeCortina, OrientacaoDeBrise, FaseDeReforma, FuncaoCamada, Level, MaterialDeGuardaCorpo, Opening, Rodape, Space, Structural, StructuralKind, Terminal, TipoDeGuardaCorpo, TipoDeMuro, TipoDePortao, Wall } from './model';
 import { areaDaSecaoT, perimetroDeFormaDaSecaoT, secaoTValida } from './secaoT';
 import { areasDoMuro } from './muro';
 import { ESPESSURA_NOMINAL_DO_GUARDA_CORPO_MM, wallLength, FORMA_ESTRUTURAL, contornoEmPlanta, nomeDoTipoEstrutural, acabamentosDoAmbiente, comprimentoDoGuardaCorpo, comprimentoDoMuro, faseDe, materialDoTrecho, TIPOS_DE_TERMINAL_DE_AR } from './model';
@@ -461,6 +461,8 @@ export interface QuantidadeAbertura {
   descricao: string;
   /** quant-1.28.0: as folhas e a bandeira, por extenso. `''` = sem configuração declarada. */
   configuracao: string;
+  /** 0.118.0: o código do material de cada parte (marco, folha, vidro, travessa). Ausente = nenhum. */
+  materiais?: MateriaisDaEsquadria;
 }
 
 /**
@@ -489,6 +491,8 @@ export interface QuantidadePorEsquadria {
   descricao: string;
   /** quant-1.28.0: as folhas e a bandeira, por extenso. `''` = sem configuração declarada. */
   configuracao: string;
+  /** 0.118.0: os códigos das partes — o que `codigosDoQuantitativo` busca no catálogo. A assinatura já os separa. */
+  materiais?: MateriaisDaEsquadria;
   quantidade: number;
   /** Largura × altura × quantidade — para item cotado em m². */
   areaM2: number;
@@ -1804,6 +1808,7 @@ export function computeQuantities(
     itemCode: o.esquadria?.itemCode ?? '',
     descricao: o.esquadria?.descricao ?? '',
     configuracao: descricaoDaConfiguracao(o.configuracao),
+    ...(o.esquadria?.materiais ? { materiais: { ...o.esquadria.materiais } } : {}),
   }));
   const aberturas = aberturasTodas.filter((q) => q.fase === 'NOVO');
 
@@ -1828,6 +1833,7 @@ export function computeQuantities(
         itemCode: q.itemCode,
         descricao: q.descricao,
         configuracao: q.configuracao,
+        ...(q.materiais ? { materiais: { ...q.materiais } } : {}),
         quantidade: 1,
         areaM2: q.areaM2,
         openingIds: [q.openingId],

@@ -74,3 +74,28 @@ describe('atualizar as peças do modelo', () => {
     expect(comandosParaAtualizarPecas(m, [{ antes: P80, depois: { ...P80 } }]).comandos).toEqual([]);
   });
 });
+
+describe('material por parte ao atualizar as peças (frente 3a)', () => {
+  it('peça com o material do modelo antigo segue o novo; peça com material próprio fica', () => {
+    const FOLHAS = { folhas: [{ mecanismo: 'ABRIR' as const, larguraPct: 100 }] };
+    const antes = { ...P80, configuracao: FOLHAS, materiais: { VIDRO: 'VID-6' } };
+    const depois = { ...antes, materiais: { VIDRO: 'VID-8', CAIXILHO: 'PERF-AL' } };
+    const m0 = desenho();
+    const esq = (materiais: Record<string, string>) => ({ nome: 'P1 · 80', itemCode: 'ESQ-1', descricao: 'Porta lisa', materiais });
+    const m = applyBatch(m0, [
+      { type: 'SetOpeningConfiguracao', openingId: m0.openings[0].id, configuracao: FOLHAS },
+      { type: 'SetOpeningConfiguracao', openingId: m0.openings[1].id, configuracao: FOLHAS },
+      { type: 'SetOpeningConfiguracao', openingId: m0.openings[2].id, configuracao: FOLHAS },
+      { type: 'SetOpeningEsquadria', openingId: m0.openings[0].id, esquadria: esq({ VIDRO: 'VID-6' }) },
+      { type: 'SetOpeningEsquadria', openingId: m0.openings[1].id, esquadria: esq({ VIDRO: 'VID-6' }) },
+      { type: 'SetOpeningEsquadria', openingId: m0.openings[2].id, esquadria: esq({ VIDRO: 'VID-PROPRIO' }) },
+    ]).model;
+    const novo = applyBatch(m, comandosParaAtualizarPecas(m, [{ antes, depois }]).comandos).model;
+    const portas = novo.openings.filter((o) => o.kind === 'door');
+    expect(portas.map((o) => o.esquadria?.materiais)).toEqual([
+      { CAIXILHO: 'PERF-AL', VIDRO: 'VID-8' },
+      { CAIXILHO: 'PERF-AL', VIDRO: 'VID-8' },
+      { VIDRO: 'VID-PROPRIO' },
+    ]);
+  });
+});

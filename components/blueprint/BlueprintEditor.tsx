@@ -363,7 +363,7 @@ import PainelEsquadria from './PainelEsquadria';
 import PainelFolhas from './PainelFolhas';
 import { LARGURA_DA_CORRER_DE_FOLHAS, camposDoModeloDeCorrer, comandosComLadoDaFolha, comandosDasFolhasDeCorrer, comandosDoModeloDeCorrer, ladoDaFolhaNoModelo } from '../../utils/blueprintFolhas';
 import { chaveDoVao, continuacaoEmLinha, rotuloDaSugestaoDeVao, vaosEntrePontas, type PontaSolta, type Vao } from '../../utils/blueprintVaosEntrePontas';
-import { comandosParaAplicarTipoNoModelo } from '../../utils/blueprintAplicarTipoDeEsquadria';
+import { camposDoTipoParaInserir, comandosParaAplicarTipoNoModelo } from '../../utils/blueprintAplicarTipoDeEsquadria';
 import PainelCameraSelecionada from './PainelCameraSelecionada';
 import { cameraNoMundo3d, topicoDaCamera } from '../../utils/blueprintCamera';
 import PainelBibliotecaComponentes from './PainelBibliotecaComponentes';
@@ -6803,17 +6803,14 @@ export default function BlueprintEditor({ study, branchId, onBack, onTrocarRamo,
       type: 'AddOpening' as const,
       wallId,
       kind: tipoAbertura,
-      // Porta de correr (0.110.0): o tipo da barra traz embutida e folhas; sem tipo, o modelo escolhido.
-      ...(tipoAbertura === 'sliding'
-        ? t
-          ? { embutida: t.embutida, ...(t.configuracao && !t.embutida ? { configuracao: t.configuracao } : {}) }
-          : camposDoModeloDeCorrer(modeloCorrer, folhasCorrer)
-        : {}),
+      // Porta de correr (0.110.0) sem tipo: o modelo escolhido.
+      ...(tipoAbertura === 'sliding' && !t ? camposDoModeloDeCorrer(modeloCorrer, folhasCorrer) : {}),
       offsetMm,
-      widthMm: t ? t.widthMm : larguraAbertura,
-      heightMm: t ? t.heightMm : comoPorta ? 2100 : 1200,
-      sillMm: t ? t.sillMm : comoPorta ? 0 : 900,
-      ...(t ? { esquadria: { nome: t.nome, itemCode: t.itemCode, descricao: t.descricao } } : {}),
+      widthMm: larguraAbertura,
+      heightMm: comoPorta ? 2100 : 1200,
+      sillMm: comoPorta ? 0 : 900,
+      // Com tipo na barra, o modelo entra INTEIRO — medidas, folhas, vidro e o material por parte (frente 3a).
+      ...(t ? camposDoTipoParaInserir(t) : {}),
     };
     // A folha recolhida (deslizar/embutida) nasce do lado que cabe — não atravessando parede (04/12/2026).
     const [id] = editor.run({ ...comando, ...(comando.kind === 'sliding' ? ladoDaFolhaNoModelo(editor.model, wallId, comando) : {}) });
@@ -13675,6 +13672,8 @@ export default function BlueprintEditor({ study, branchId, onBack, onTrocarRamo,
   const propsDosModelosDeEsquadria: Omit<React.ComponentProps<typeof TabelaDeModelosDeEsquadria>, 'kinds'> = {
     tipos: modelosDeEsquadria,
     usos: usosDeEsquadrias,
+    // Frente 3a: o editor escolhe o material de cada parte (marco, folha, vidro, travessa) da biblioteca.
+    materiais: biblioteca.materiais,
     carregando: esquadriasCarregando,
     indisponivel: esquadriasIndisponivel,
     // Editor de modelos (3b, 09/12/2026): grava as variações e — decisão do usuário, caminho A — pergunta se as peças

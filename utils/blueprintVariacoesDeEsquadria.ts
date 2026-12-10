@@ -10,7 +10,10 @@
 import { normalizarConfiguracao } from './blueprintKernel';
 import type { DadosDoTipoDeEsquadria, TipoDeEsquadria } from '../services/blueprintOpeningTypeService';
 
-export type ComumDoGrupo = Pick<TipoDeEsquadria, 'kind' | 'sillMm' | 'embutida' | 'itemCode' | 'descricao' | 'vidro' | 'configuracao'>;
+export type ComumDoGrupo = Pick<TipoDeEsquadria, 'kind' | 'sillMm' | 'embutida' | 'itemCode' | 'descricao' | 'vidro' | 'configuracao'> & {
+  /** Material por parte (frente 3a): comum a todas as variações, como o item de orçamento. */
+  materiais?: TipoDeEsquadria['materiais'];
+};
 
 /** Uma linha da tabela de variações; `id` null = nova (ainda não gravada). */
 export interface Variacao {
@@ -38,7 +41,7 @@ export function nomeDaVariacao(grupo: string, larguraMm: number, alturaMm?: numb
 }
 
 export function comumDoTipo(t: ComumDoGrupo): ComumDoGrupo {
-  return { kind: t.kind, sillMm: t.sillMm, embutida: t.embutida, itemCode: t.itemCode, descricao: t.descricao, vidro: t.vidro, configuracao: t.configuracao };
+  return { kind: t.kind, sillMm: t.sillMm, embutida: t.embutida, itemCode: t.itemCode, descricao: t.descricao, vidro: t.vidro, configuracao: t.configuracao, materiais: { ...(t.materiais ?? {}) } };
 }
 
 /** O que gravar: uma linha por variação, com o comum, as medidas dela e o grupo. */
@@ -79,5 +82,7 @@ export function validarGrupo(
     }
   }
   if (!Number.isFinite(comum.sillMm) || comum.sillMm < 0) return 'Peitoril não pode ser negativo';
+  // Frente 3a: as partes se medem pelas folhas desenhadas — sem elas o orçamento só avisaria.
+  if (!comum.configuracao && Object.values(comum.materiais ?? {}).some((c) => c?.trim())) return 'Configure as folhas para orçar as partes';
   return null;
 }

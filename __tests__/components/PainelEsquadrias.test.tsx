@@ -71,6 +71,7 @@ function grupo(over: Partial<QuantidadePorEsquadria> = {}): QuantidadePorEsquadr
     quantidade: over.quantidade ?? 1,
     areaM2: larguraM * alturaM * (over.quantidade ?? 1),
     openingIds: over.openingIds ?? ['o1'],
+    ...(over.materiais ? { materiais: over.materiais } : {}),
   };
 }
 
@@ -364,5 +365,17 @@ describe('PainelEsquadrias · sugerir item pela medida', () => {
     montar([grupo({ assinatura: 'a' })]);
     await user.click(screen.getByTestId('sugerir-itens'));
     await screen.findByText(/Não consegui ler o catálogo/);
+  });
+});
+
+describe('PainelEsquadrias · material por parte (frente 3a, revisão final)', () => {
+  it('Aplicar (renomear o grupo) guarda os materiais por parte das peças', async () => {
+    const user = userEvent.setup();
+    montar([grupo({ assinatura: 'a', nome: 'P1', declarada: true, quantidade: 2, openingIds: ['o1', 'o2'], materiais: { VIDRO: 'VID-6' } })]);
+    const [primeiro] = screen.getAllByRole('textbox');
+    await user.clear(primeiro);
+    await user.type(primeiro, 'P7');
+    await user.click(screen.getByTestId('aplicar-esquadrias'));
+    expect(onAplicar.mock.calls[0][0][0].esquadria).toEqual({ nome: 'P7', itemCode: '', descricao: '', materiais: { VIDRO: 'VID-6' } });
   });
 });

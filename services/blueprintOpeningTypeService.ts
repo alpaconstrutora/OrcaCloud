@@ -20,7 +20,7 @@
 // — não "nenhuma". O `.eq()` só entra quando há org, e a RLS recorta o resto.
 
 import { supabase } from '../lib/supabase';
-import { MECANISMOS_DE_FOLHA, MECANISMOS_DA_BANDEIRA, type ConfiguracaoDaEsquadria, type Opening, type VidroDaAbertura } from '../utils/blueprintKernel';
+import { MECANISMOS_DE_FOLHA, MECANISMOS_DA_BANDEIRA, PANOS_DA_FOLHA, PARTES_DA_ESQUADRIA, type ConfiguracaoDaEsquadria, type MateriaisDaEsquadria, type Opening, type PanoDaFolha, type VidroDaAbertura } from '../utils/blueprintKernel';
 
 export interface TipoDeEsquadria {
   id: string;
@@ -41,6 +41,9 @@ export interface TipoDeEsquadria {
   vidro: VidroDaAbertura | null;
   /** FOLHAS E BANDEIRA (F8, kernel 0.98.0): o mesmo `Opening.configuracao`; `null` = desenho padrão. */
   configuracao: ConfiguracaoDaEsquadria | null;
+  /** MATERIAL POR PARTE (frente 3a, 09/12/2026): o código de catálogo de marco, folha, vidro e travessa — o mesmo
+   *  `esquadria.materiais` do kernel, copiado para a peça. `{}` = nenhuma parte orçada à parte. */
+  materiais: MateriaisDaEsquadria;
   /** VARIAÇÕES (editor de modelos, 09/12/2026): as linhas com o mesmo grupo são "P1 · 70", "P1 · 80"…; null = sem variações. */
   grupo: string | null;
   active: boolean;
@@ -58,6 +61,8 @@ export type DadosDoTipoDeEsquadria = Pick<
    * pode tirar a variação do grupo ao sobrescrever pelo nome); `''`/null = sai do grupo.
    */
   grupo?: string | null;
+  /** Material por parte. AUSENTE = a coluna não vai (como o grupo); `{}` = limpa. */
+  materiais?: MateriaisDaEsquadria;
 };
 
 /** A coluna `grupo` só quando quem grava a diz. */
@@ -66,9 +71,30 @@ function colunaDoGrupo(dados: DadosDoTipoDeEsquadria): { grupo?: string | null }
   return { grupo: dados.grupo?.trim() || null };
 }
 
+/**
+ * Os materiais só com a forma que o kernel aceita — partes conhecidas, na ordem delas, código aparado, sem espaço no
+ * meio; o resto some (como `vidroDaColuna`: coisa estranha no banco não pode travar o desenho que a recebe).
+ */
+export function materiaisDaColuna(raw: unknown): MateriaisDaEsquadria {
+  if (!raw || typeof raw !== 'object') return {};
+  const r = raw as Record<string, unknown>;
+  const saida: MateriaisDaEsquadria = {};
+  for (const p of PARTES_DA_ESQUADRIA) {
+    const c = typeof r[p] === 'string' ? (r[p] as string).trim() : '';
+    if (c && !/\s/.test(c)) saida[p] = c;
+  }
+  return saida;
+}
+
+/** A coluna `materiais` só quando quem grava a diz. */
+function colunaDosMateriais(dados: DadosDoTipoDeEsquadria): { materiais?: MateriaisDaEsquadria } {
+  if (dados.materiais === undefined) return {};
+  return { materiais: materiaisDaColuna(dados.materiais) };
+}
+
 /** Colunas nomeadas, nunca `select('*')`. */
 const COLS =
-  'id, organization_id, nome, kind, width_mm, height_mm, sill_mm, embutida, item_code, descricao, vidro, configuracao, grupo, active, created_at, updated_at';
+  'id, organization_id, nome, kind, width_mm, height_mm, sill_mm, embutida, item_code, descricao, vidro, configuracao, materiais, grupo, active, created_at, updated_at';
 
 /** O JSONB do catálogo, só com a forma que o kernel aceita; qualquer coisa estranha vira "sem vidro". */
 function vidroDaColuna(raw: unknown): VidroDaAbertura | null {
@@ -90,13 +116,18 @@ export function configuracaoDaColuna(raw: unknown): ConfiguracaoDaEsquadria | nu
   const folhas: ConfiguracaoDaEsquadria['folhas'] = [];
   for (const f of r.folhas as Record<string, unknown>[]) {
     if (!f || !(MECANISMOS_DE_FOLHA as readonly unknown[]).includes(f.mecanismo) || !Number.isInteger(f.larguraPct)) return null;
-    folhas.push({ mecanismo: f.mecanismo as ConfiguracaoDaEsquadria['folhas'][number]['mecanismo'], larguraPct: f.larguraPct as number });
+    folhas.push({ mecanismo: f.mecanismo as ConfiguracaoDaEsquadria['folhas'][number]['mecanismo'], larguraPct: f.larguraPct as number, ...panoDaColuna(f.pano) });
   }
   const b = r.bandeira as Record<string, unknown> | null | undefined;
   if (b && (MECANISMOS_DA_BANDEIRA as readonly unknown[]).includes(b.mecanismo) && Number.isInteger(b.alturaMm)) {
-    return { folhas, bandeira: { alturaMm: b.alturaMm as number, mecanismo: b.mecanismo as NonNullable<ConfiguracaoDaEsquadria['bandeira']>['mecanismo'] } };
+    return { folhas, bandeira: { alturaMm: b.alturaMm as number, mecanismo: b.mecanismo as NonNullable<ConfiguracaoDaEsquadria['bandeira']>['mecanismo'], ...panoDaColuna(b.pano) } };
   }
   return { folhas };
+}
+
+/** O pano declarado (frente 3a), só se for um dos conhecidos; sem ele, a chave não aparece (o padrão do kernel vale). */
+function panoDaColuna(raw: unknown): { pano?: PanoDaFolha } {
+  return (PANOS_DA_FOLHA as readonly unknown[]).includes(raw) ? { pano: raw as PanoDaFolha } : {};
 }
 
 function mapear(row: Record<string, unknown>): TipoDeEsquadria {
@@ -113,6 +144,7 @@ function mapear(row: Record<string, unknown>): TipoDeEsquadria {
     descricao: (row.descricao as string) ?? '',
     vidro: vidroDaColuna(row.vidro),
     configuracao: configuracaoDaColuna(row.configuracao),
+    materiais: materiaisDaColuna(row.materiais),
     grupo: typeof row.grupo === 'string' && row.grupo.trim() ? row.grupo : null,
     active: row.active as boolean,
     createdAt: row.created_at as string,
@@ -170,6 +202,7 @@ export async function saveOpeningType(
         // Folhas em porta, janela e porta de correr de folhas (0.110.0); nunca com embutida — o kernel recusa.
         configuracao: dados.kind === 'door' || dados.kind === 'window' || (dados.kind === 'sliding' && !dados.embutida) ? (dados.configuracao ?? null) : null,
         ...colunaDoGrupo(dados),
+        ...colunaDosMateriais(dados),
         active: true,
         updated_at: new Date().toISOString(),
       },
@@ -196,6 +229,7 @@ function colunasDosDados(dados: DadosDoTipoDeEsquadria) {
     vidro: dados.vidro ?? null,
     configuracao: dados.kind === 'door' || dados.kind === 'window' || (dados.kind === 'sliding' && !dados.embutida) ? (dados.configuracao ?? null) : null,
     ...colunaDoGrupo(dados),
+    ...colunaDosMateriais(dados),
     updated_at: new Date().toISOString(),
   };
 }

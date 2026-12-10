@@ -64,7 +64,9 @@ export function palpiteDeModelo(camada: string, papel: string, modelos: readonly
 export type ModeloDaImportacao =
   | (ModeloParaParear & {
       categoria: 'PORTA' | 'JANELA';
-      esquadria: Pick<TipoDeEsquadria, 'kind' | 'widthMm' | 'heightMm' | 'sillMm' | 'embutida' | 'itemCode' | 'descricao' | 'vidro' | 'configuracao'>;
+      esquadria: Pick<TipoDeEsquadria, 'kind' | 'widthMm' | 'heightMm' | 'sillMm' | 'embutida' | 'itemCode' | 'descricao' | 'vidro' | 'configuracao'> & {
+        materiais?: TipoDeEsquadria['materiais'];
+      };
     })
   | (ModeloParaParear & { categoria: 'GUARDA_CORPO'; propriedades: PropriedadesDeGuardaCorpo })
   | (ModeloParaParear & { categoria: 'MURO'; propriedades: PropriedadesDeMuro });
@@ -77,6 +79,8 @@ export type ModeloDeEsquadriaDaImportacao = Extract<ModeloDaImportacao, { catego
  * posição ficam as do vão medido — a mesma regra da largura pelo nome: uma porta de 70 na camada da de 80 abriria um
  * buraco de 80 onde cabem 70. Altura e peitoril cabem na parede; embutida não leva folhas (o kernel recusa).
  */
+const temMateriais = (m: TipoDeEsquadria['materiais'] | undefined): m is TipoDeEsquadria['materiais'] => Object.values(m ?? {}).some((c) => c?.trim());
+
 export function camposDaAberturaPeloModelo(modelo: ModeloDeEsquadriaDaImportacao, alturaDaParedeMm: number) {
   const e = modelo.esquadria;
   const sillMm = Math.max(0, Math.min(e.sillMm, alturaDaParedeMm - 1));
@@ -84,7 +88,7 @@ export function camposDaAberturaPeloModelo(modelo: ModeloDeEsquadriaDaImportacao
   return {
     kind: e.kind,
     embutida,
-    esquadria: { nome: modelo.nome, itemCode: e.itemCode, descricao: e.descricao },
+    esquadria: { nome: modelo.nome, itemCode: e.itemCode, descricao: e.descricao, ...(temMateriais(e.materiais) ? { materiais: { ...e.materiais } } : {}) },
     heightMm: Math.max(1, Math.min(e.heightMm, alturaDaParedeMm - sillMm)),
     sillMm,
     ...(e.configuracao && !embutida ? { configuracao: e.configuracao } : {}),

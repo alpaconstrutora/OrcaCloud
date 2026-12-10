@@ -10,9 +10,9 @@
 import { normalizarConfiguracao } from './blueprintKernel';
 import type { DadosDoTipoDeEsquadria, TipoDeEsquadria } from '../services/blueprintOpeningTypeService';
 
-export type ComumDoGrupo = Pick<TipoDeEsquadria, 'kind' | 'sillMm' | 'embutida' | 'itemCode' | 'descricao' | 'vidro' | 'configuracao'> & {
-  /** Material por parte (frente 3a): comum a todas as variações, como o item de orçamento. */
-  materiais?: TipoDeEsquadria['materiais'];
+export type ComumDoGrupo = Pick<TipoDeEsquadria, 'kind' | 'sillMm' | 'embutida' | 'itemCode' | 'descricao' | 'vidro' | 'configuracao'> & {
+  /** Material por parte (frente 3a): comum a todas as variações, como o item de orçamento. */
+  materiais?: TipoDeEsquadria['materiais'];
 };
 
 /** Uma linha da tabela de variações; `id` null = nova (ainda não gravada). */

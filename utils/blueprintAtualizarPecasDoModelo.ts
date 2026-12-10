@@ -13,8 +13,8 @@ import { PARTES_DA_ESQUADRIA, applyBatch, type BlueprintModel, type Command, typ
 import { comandosComLadoDaFolha } from './blueprintFolhas';
 import type { TipoDeEsquadria } from '../services/blueprintOpeningTypeService';
 
-export type ModeloParaAtualizar = Pick<TipoDeEsquadria, 'nome' | 'kind' | 'widthMm' | 'heightMm' | 'sillMm' | 'embutida' | 'itemCode' | 'descricao' | 'vidro' | 'configuracao'> & {
-  materiais?: MateriaisDaEsquadria;
+export type ModeloParaAtualizar = Pick<TipoDeEsquadria, 'nome' | 'kind' | 'widthMm' | 'heightMm' | 'sillMm' | 'embutida' | 'itemCode' | 'descricao' | 'vidro' | 'configuracao'> & {
+  materiais?: MateriaisDaEsquadria;
 };
 
 export interface AtualizacaoDasPecas {

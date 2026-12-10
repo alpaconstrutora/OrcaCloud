@@ -64,8 +64,8 @@ export function palpiteDeModelo(camada: string, papel: string, modelos: readonly
 export type ModeloDaImportacao =
   | (ModeloParaParear & {
       categoria: 'PORTA' | 'JANELA';
-      esquadria: Pick<TipoDeEsquadria, 'kind' | 'widthMm' | 'heightMm' | 'sillMm' | 'embutida' | 'itemCode' | 'descricao' | 'vidro' | 'configuracao'> & {
-        materiais?: TipoDeEsquadria['materiais'];
+      esquadria: Pick<TipoDeEsquadria, 'kind' | 'widthMm' | 'heightMm' | 'sillMm' | 'embutida' | 'itemCode' | 'descricao' | 'vidro' | 'configuracao'> & {
+        materiais?: TipoDeEsquadria['materiais'];
       };
     })
   | (ModeloParaParear & { categoria: 'GUARDA_CORPO'; propriedades: PropriedadesDeGuardaCorpo })
@@ -73,14 +73,15 @@ export type ModeloDaImportacao =
 
 export type ModeloDeEsquadriaDaImportacao = Extract<ModeloDaImportacao, { categoria: 'PORTA' | 'JANELA' }>;
 
+/** O modelo tem algum material por parte (frente 3a)? Vazio = a chave nem vai para a esquadria. */
+const temMateriais = (m: TipoDeEsquadria['materiais'] | undefined): m is TipoDeEsquadria['materiais'] => Object.values(m ?? {}).some((c) => c?.trim());
+
 /**
  * Os campos do `AddOpening` que o modelo decide — ele entra INTEIRO, como em "aplicar o tipo" (uma J1 não é J1 com
  * outro vidro): o tipo, a embutida, o nome (`esquadria`), a altura, o peitoril, as folhas e o vidro. A LARGURA e a
  * posição ficam as do vão medido — a mesma regra da largura pelo nome: uma porta de 70 na camada da de 80 abriria um
  * buraco de 80 onde cabem 70. Altura e peitoril cabem na parede; embutida não leva folhas (o kernel recusa).
  */
-const temMateriais = (m: TipoDeEsquadria['materiais'] | undefined): m is TipoDeEsquadria['materiais'] => Object.values(m ?? {}).some((c) => c?.trim());
-
 export function camposDaAberturaPeloModelo(modelo: ModeloDeEsquadriaDaImportacao, alturaDaParedeMm: number) {
   const e = modelo.esquadria;
   const sillMm = Math.max(0, Math.min(e.sillMm, alturaDaParedeMm - 1));

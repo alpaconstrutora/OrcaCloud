@@ -88,6 +88,8 @@ import {
   type FamiliaDeComponente,
   type TipoDeGuardaCorpo,
   type MaterialDeGuardaCorpo,
+  type PecaDoGuardaCorpo,
+  normalizarPecasDoGuardaCorpo,
   type TipoDeMuro,
   type TipoDePortao,
   type MotorDeLancamento,
@@ -234,6 +236,21 @@ function materiaisCanonicos(m: MateriaisDaEsquadria): MateriaisDaEsquadria {
   const saida: MateriaisDaEsquadria = {};
   for (const p of PARTES_DA_ESQUADRIA) if (m[p]) saida[p] = m[p];
   return saida;
+}
+
+/** Peça do guarda-corpo com as chaves em ordem fixa e os opcionais só quando presentes (0.119.0). */
+function pecaCanonica(p: PecaDoGuardaCorpo): PecaDoGuardaCorpo {
+  return {
+    id: p.id,
+    nome: p.nome,
+    arranjo: p.arranjo,
+    de: { ref: p.de.ref, mm: p.de.mm },
+    ate: { ref: p.ate.ref, mm: p.ate.mm },
+    larguraMm: p.larguraMm,
+    ...(p.comprimentoMm !== undefined ? { comprimentoMm: p.comprimentoMm } : {}),
+    ...(p.espacamentoMm !== undefined ? { espacamentoMm: p.espacamentoMm } : {}),
+    ...(p.material ? { material: p.material } : {}),
+  };
 }
 
 function parametrosCanonicos(p: Parametros | undefined): Parametros | undefined {
@@ -682,6 +699,8 @@ function projetar(model: BlueprintModel): {
       sugerido: g.sugerido ? true : undefined,
       espessuraMm: g.espessuraMm,
       modelo: g.modelo,
+      // PEÇAS (0.119.0): só quando há lista — desenho sem peças tem o hash de sempre. A ordem é a do usuário.
+      pecas: g.pecas?.length ? g.pecas.map(pecaCanonica) : undefined,
       parametros: parametrosCanonicos(g.parametros),
     }),
     (x, y) => nivel(x.levelId) - nivel(y.levelId) || x.pontos[0].x - y.pontos[0].x || x.pontos[0].y - y.pontos[0].y || cmpStr(x.tipo, y.tipo),
@@ -1776,6 +1795,8 @@ export interface CanonicalPayload {
     sugerido?: boolean;
     /** 0.114.0: só quando definida. */
     espessuraMm?: number;
+    /** 0.119.0: só quando há lista. */
+    pecas?: PecaDoGuardaCorpo[];
     parametros?: Parametros;
   }[];
   /** Trechos de rodapé. Ausente sob kernel < 0.55.0 e em desenho sem nenhum. */
@@ -2429,6 +2450,7 @@ export function modelFromCanonicalPayload(payload: CanonicalPayload): BlueprintM
       rotulo: g.rotulo,
       ...(g.sugerido ? { sugerido: true } : {}),
       ...(g.espessuraMm !== undefined ? { espessuraMm: g.espessuraMm } : {}),
+      ...(g.pecas?.length ? { pecas: normalizarPecasDoGuardaCorpo(g.pecas, `guardaCorpos[${i}]`) } : {}),
       ...(g.parametros && Object.keys(g.parametros).length > 0 ? { parametros: { ...g.parametros } } : {}),
     });
   });

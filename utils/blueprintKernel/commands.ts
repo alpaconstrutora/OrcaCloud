@@ -227,6 +227,8 @@ import {
   type VidroDaAbertura,
   normalizarConfiguracao,
   esquadriaComMateriais,
+  normalizarPecasDoGuardaCorpo,
+  type PecaDoGuardaCorpo,
   type ConfiguracaoDaEsquadria,
 } from './model';
 import {
@@ -739,7 +741,7 @@ export type Command =
   | { type: 'AddVistaDependente'; levelId: ObjectId; nome: string; recorte: { minX: number; minY: number; maxX: number; maxY: number }; denominador?: number }
   | { type: 'SetVistaDependenteProps'; vistaId: ObjectId; nome?: string; recorte?: { minX: number; minY: number; maxX: number; maxY: number }; denominador?: number }
   | { type: 'DeleteVistaDependente'; vistaId: ObjectId }
-  | { type: 'AddGuardaCorpo'; levelId: ObjectId; tipo: TipoDeGuardaCorpo; pontos: Point[]; alturaMm?: number; material?: MaterialDeGuardaCorpo; itemCode?: string; descricao?: string; rotulo?: string | null; sugerido?: boolean; espessuraMm?: number; modelo?: string | null }
+  | { type: 'AddGuardaCorpo'; levelId: ObjectId; tipo: TipoDeGuardaCorpo; pontos: Point[]; alturaMm?: number; material?: MaterialDeGuardaCorpo; itemCode?: string; descricao?: string; rotulo?: string | null; sugerido?: boolean; espessuraMm?: number; modelo?: string | null; pecas?: PecaDoGuardaCorpo[] }
   /**
    * FASES DE REFORMA (E10.2): marca paredes, aberturas, estruturas e componentes
    * de uma vez. `null` ou `'NOVO'` apaga a chave (NOVO é o padrão e a ausência).
@@ -753,7 +755,7 @@ export type Command =
   | { type: 'DeleteEtapa'; etapaId: ObjectId }
   /** Campo omitido fica como está; `null` apaga. A demolição tem de vir depois do nascimento. */
   | { type: 'SetEtapaDasPecas'; ids: ObjectId[]; etapaId?: ObjectId | null; demolidaEmEtapaId?: ObjectId | null }
-  | { type: 'SetGuardaCorpoProps'; guardaCorpoId: ObjectId; tipo?: TipoDeGuardaCorpo; pontos?: Point[]; alturaMm?: number; material?: MaterialDeGuardaCorpo; itemCode?: string; descricao?: string; rotulo?: string | null; sugerido?: boolean | null; espessuraMm?: number | null; modelo?: string | null }
+  | { type: 'SetGuardaCorpoProps'; guardaCorpoId: ObjectId; tipo?: TipoDeGuardaCorpo; pontos?: Point[]; alturaMm?: number; material?: MaterialDeGuardaCorpo; itemCode?: string; descricao?: string; rotulo?: string | null; sugerido?: boolean | null; espessuraMm?: number | null; modelo?: string | null; pecas?: PecaDoGuardaCorpo[] | null }
   | { type: 'MoveGuardaCorpo'; guardaCorpoId: ObjectId; dx: number; dy: number }
   | { type: 'DeleteGuardaCorpo'; guardaCorpoId: ObjectId }
   /**
@@ -2892,6 +2894,7 @@ function aplicarSemHash(
           ...(command.sugerido ? { sugerido: true } : {}),
           ...(command.espessuraMm !== undefined ? { espessuraMm: espessuraDoGuardaCorpo(command.espessuraMm) } : {}),
           ...comModelo(command.modelo),
+          ...comPecas(command.pecas, id),
         },
       ];
       diff.created.push(id);
@@ -2921,6 +2924,11 @@ function aplicarSemHash(
         else g.espessuraMm = espessuraDoGuardaCorpo(command.espessuraMm);
       }
       if (command.modelo !== undefined) trocarModelo(g, command.modelo);
+      if (command.pecas !== undefined) {
+        const pecas = command.pecas === null ? undefined : normalizarPecasDoGuardaCorpo(command.pecas, g.id);
+        if (pecas) g.pecas = pecas;
+        else delete g.pecas;
+      }
       diff.updated.push(g.id);
       break;
     }
@@ -6600,6 +6608,10 @@ function nomeDoModelo(v: string | null | undefined): string | undefined {
 function comModelo(v: string | null | undefined): { modelo?: string } {
   const nome = nomeDoModelo(v);
   return nome ? { modelo: nome } : {};
+}
+function comPecas(v: readonly PecaDoGuardaCorpo[] | undefined, onde: string): { pecas?: PecaDoGuardaCorpo[] } {
+  const pecas = normalizarPecasDoGuardaCorpo(v, onde);
+  return pecas ? { pecas } : {};
 }
 function trocarModelo(peca: { modelo?: string }, v: string | null): void {
   const nome = nomeDoModelo(v);

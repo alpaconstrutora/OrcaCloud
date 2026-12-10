@@ -1,7 +1,7 @@
 // GERADO por scripts/build-planta-api-kernel.mjs — não editar. Reexporta o kernel da Planta Inteligente para a Edge Function planta-api.
 
 // utils/blueprintKernel/units.ts
-var KERNEL_VERSION = "blueprint-kernel-ts-0.118.0";
+var KERNEL_VERSION = "blueprint-kernel-ts-0.119.0";
 var DEFAULT_TOLERANCE_MM = 5;
 var MAX_COORD_MM = 1e6;
 var KernelError = class extends Error {
@@ -678,6 +678,56 @@ var CONJUNTOS_DE_COMPONENTES = {
 var ehConjunto = (tipoId) => CONJUNTOS_DE_COMPONENTES[tipoId] !== void 0;
 var ROTULO_DO_MATERIAL_DE_GUARDA_CORPO = { METALICO: "Met\xE1lico (gradil)", VIDRO: "Vidro", ALVENARIA: "Alvenaria (mureta)", MADEIRA: "Madeira", INOX: "A\xE7o inox" };
 var ESPESSURA_NOMINAL_DO_GUARDA_CORPO_MM = 50;
+var ARRANJOS_DE_PECA = ["CONTINUA", "REPETIDA", "PAINEL"];
+var MAX_PECAS_DO_GUARDA_CORPO = 12;
+var MAX_NOME_DA_PECA = 40;
+var ESPACAMENTO_MINIMO_DA_PECA_MM = 50;
+function normalizarPecasDoGuardaCorpo(p, onde) {
+  if (p == null) return void 0;
+  const erro = (msg) => new KernelError("BAD_GUARD_PART", `Pe\xE7as do guarda-corpo em ${onde}: ${msg}`);
+  if (!Array.isArray(p)) throw erro("n\xE3o s\xE3o uma lista");
+  if (p.length > MAX_PECAS_DO_GUARDA_CORPO) throw erro(`no m\xE1ximo ${MAX_PECAS_DO_GUARDA_CORPO} pe\xE7as; recebeu ${p.length}`);
+  const inteiro = (v, nome, min) => {
+    if (typeof v !== "number" || !Number.isInteger(v) || v < min) throw erro(`${nome} tem de ser inteiro \u2265 ${min} mm`);
+    return v;
+  };
+  const altura = (a, nome) => {
+    const x = a;
+    if (!x || typeof x !== "object" || x.ref !== "PISO" && x.ref !== "TOPO") throw erro(`${nome} precisa de ref PISO ou TOPO`);
+    return { ref: x.ref, mm: inteiro(x.mm, nome, 0) };
+  };
+  const ids = /* @__PURE__ */ new Set();
+  const saida = p.map((bruta, i) => {
+    const x = bruta ?? {};
+    const id = typeof x.id === "string" ? x.id.trim() : "";
+    if (!id) throw erro(`a pe\xE7a ${i + 1} n\xE3o tem id`);
+    if (ids.has(id)) throw erro(`id repetido: ${id}`);
+    ids.add(id);
+    const nome = typeof x.nome === "string" ? x.nome.trim() : "";
+    if (!nome || nome.length > MAX_NOME_DA_PECA) throw erro(`o nome da pe\xE7a ${id} tem de ter de 1 a ${MAX_NOME_DA_PECA} caracteres`);
+    if (!ARRANJOS_DE_PECA.includes(x.arranjo)) throw erro(`arranjo desconhecido na pe\xE7a ${id}: ${String(x.arranjo)}`);
+    const arranjo = x.arranjo;
+    const repetida = arranjo === "REPETIDA";
+    if (!repetida && (x.comprimentoMm !== void 0 || x.espacamentoMm !== void 0)) throw erro(`comprimento e espa\xE7amento s\xE3o s\xF3 da pe\xE7a repetida (${id})`);
+    let material;
+    if (x.material != null) {
+      if (typeof x.material !== "string") throw erro(`o material da pe\xE7a ${id} n\xE3o \xE9 texto`);
+      material = x.material.trim() || void 0;
+      if (material && /\s/.test(material)) throw erro(`o c\xF3digo do material da pe\xE7a ${id} n\xE3o pode ter espa\xE7o: "${material}"`);
+    }
+    return {
+      id,
+      nome,
+      arranjo,
+      de: altura(x.de, `de (${id})`),
+      ate: altura(x.ate, `ate (${id})`),
+      larguraMm: inteiro(x.larguraMm, `largura (${id})`, 1),
+      ...repetida ? { comprimentoMm: inteiro(x.comprimentoMm, `comprimento (${id})`, 1), espacamentoMm: inteiro(x.espacamentoMm, `espa\xE7amento (${id})`, ESPACAMENTO_MINIMO_DA_PECA_MM) } : {},
+      ...material ? { material } : {}
+    };
+  });
+  return saida.length > 0 ? saida : void 0;
+}
 var ROTULO_DO_TIPO_DE_MURO = { ALVENARIA: "Muro de alvenaria", GRADE: "Grade", MURETA_COM_GRADE: "Mureta com grade" };
 var ROTULO_DO_TIPO_DE_PORTAO = { PEDESTRE: "Port\xE3o de pedestre", GARAGEM: "Port\xE3o de garagem" };
 function comprimentoDoMuro(m) {
@@ -2189,6 +2239,19 @@ function materiaisCanonicos(m) {
   for (const p of PARTES_DA_ESQUADRIA) if (m[p]) saida[p] = m[p];
   return saida;
 }
+function pecaCanonica(p) {
+  return {
+    id: p.id,
+    nome: p.nome,
+    arranjo: p.arranjo,
+    de: { ref: p.de.ref, mm: p.de.mm },
+    ate: { ref: p.ate.ref, mm: p.ate.mm },
+    larguraMm: p.larguraMm,
+    ...p.comprimentoMm !== void 0 ? { comprimentoMm: p.comprimentoMm } : {},
+    ...p.espacamentoMm !== void 0 ? { espacamentoMm: p.espacamentoMm } : {},
+    ...p.material ? { material: p.material } : {}
+  };
+}
 function parametrosCanonicos(p) {
   return p && Object.keys(p).length > 0 ? { ...p } : void 0;
 }
@@ -2529,6 +2592,8 @@ function projetar(model) {
       sugerido: g.sugerido ? true : void 0,
       espessuraMm: g.espessuraMm,
       modelo: g.modelo,
+      // PEÇAS (0.119.0): só quando há lista — desenho sem peças tem o hash de sempre. A ordem é a do usuário.
+      pecas: g.pecas?.length ? g.pecas.map(pecaCanonica) : void 0,
       parametros: parametrosCanonicos(g.parametros)
     }),
     (x, y) => nivel(x.levelId) - nivel(y.levelId) || x.pontos[0].x - y.pontos[0].x || x.pontos[0].y - y.pontos[0].y || cmpStr(x.tipo, y.tipo)
@@ -3412,6 +3477,7 @@ function modelFromCanonicalPayload(payload) {
       rotulo: g.rotulo,
       ...g.sugerido ? { sugerido: true } : {},
       ...g.espessuraMm !== void 0 ? { espessuraMm: g.espessuraMm } : {},
+      ...g.pecas?.length ? { pecas: normalizarPecasDoGuardaCorpo(g.pecas, `guardaCorpos[${i}]`) } : {},
       ...g.parametros && Object.keys(g.parametros).length > 0 ? { parametros: { ...g.parametros } } : {}
     });
   });

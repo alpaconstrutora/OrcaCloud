@@ -25,7 +25,7 @@ const split = {
 } as unknown as TipoDoCatalogo;
 const semNumero = { ...split, id: 't2', nome: 'Sem número', propriedades: { familia: 'TERMINAL', disciplina: 'FRIGORIGENA', tipo: 'X' } } as unknown as TipoDoCatalogo;
 
-function montar(onEditarPropriedades = vi.fn(async () => {})) {
+function montar(onEditarPropriedades = vi.fn(async () => {}), secaoExtra?: () => React.ReactNode) {
   render(
     <ConfirmProvider>
       <TelaCatalogoDeTipos
@@ -41,6 +41,7 @@ function montar(onEditarPropriedades = vi.fn(async () => {})) {
         onExcluir={async () => {}}
         onSemear={async () => {}}
         onCopiar={async () => {}}
+        secaoExtra={secaoExtra}
       />
     </ConfirmProvider>,
   );
@@ -77,5 +78,17 @@ describe('F15 · editar as propriedades do tipo no catálogo', () => {
   it('o tipo sem propriedade numérica não mostra o botão', () => {
     montar();
     expect(screen.queryByTitle('Editar propriedades de Sem número')).toBeNull();
+  });
+
+  it('o erro fica ACIMA da seção extra (que pode ser uma tabela) — regra "nada abaixo de tabela", revisão final', async () => {
+    const user = userEvent.setup();
+    montar(undefined, () => <table data-testid="tabela-extra"><tbody><tr><td>peça</td></tr></tbody></table>);
+    await user.click(screen.getByTitle('Editar propriedades de Split 12.000'));
+    const painel = await screen.findByTestId('propriedades-do-tipo');
+    await user.clear(within(painel).getByLabelText('Potência (W)'));
+    await user.click(screen.getByTestId('salvar-propriedades-do-tipo'));
+    const erro = screen.getByTestId('erro-das-propriedades');
+    const tabela = screen.getByTestId('tabela-extra');
+    expect(erro.compareDocumentPosition(tabela) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
   });
 });

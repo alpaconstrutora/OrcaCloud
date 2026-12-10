@@ -4,7 +4,7 @@
  */
 import { describe, expect, it } from 'vitest';
 import { MATERIAIS_DE_GUARDA_CORPO, point, type GuardaCorpo, type PecaDoGuardaCorpo } from '../utils/blueprintKernel';
-import { alturaResolvida, medidasDasPecas, pecaTemTamanho, pecasPadrao, solidosDoGuardaCorpo } from '../utils/blueprintGuardaCorpoPecas';
+import { alturaResolvida, desenhaPorPecas, medidasDasPecas, pecaTemTamanho, pecasPadrao, solidosDoGuardaCorpo } from '../utils/blueprintGuardaCorpoPecas';
 
 const peca = (p: Partial<PecaDoGuardaCorpo> & Pick<PecaDoGuardaCorpo, 'arranjo'>): PecaDoGuardaCorpo => ({
   id: 'p1',
@@ -198,5 +198,19 @@ describe('pegadasDoGuardaCorpo', () => {
     expect(ps[1].preenchimento).toBe('#22c55e');
     expect(ps[1].linhas.length).toBeGreaterThan(0);
     expect(ps[2].preenchimento).toBe('#f97316');
+  });
+});
+
+describe('desenhaPorPecas — revisão final, I-3', () => {
+  it('sem lista: desenho simples', () => {
+    expect(desenhaPorPecas({ ...gc([]), pecas: undefined })).toBe(false);
+  });
+  it('com ao menos uma peça com tamanho: por peças', () => {
+    expect(desenhaPorPecas(gc([peca({ arranjo: 'CONTINUA', de: { ref: 'TOPO', mm: 50 }, ate: { ref: 'TOPO', mm: 0 } })]))).toBe(true);
+  });
+  it('lista toda sem tamanho na altura atual (rodapé até 150 num guarda-corpo de 100): volta ao desenho simples, nunca some', () => {
+    const rodape = peca({ arranjo: 'CONTINUA', de: { ref: 'PISO', mm: 0 }, ate: { ref: 'PISO', mm: 150 } });
+    expect(desenhaPorPecas(gc([rodape], undefined, 100))).toBe(false);
+    expect(desenhaPorPecas(gc([rodape], undefined, 1100))).toBe(true);
   });
 });

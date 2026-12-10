@@ -9,7 +9,7 @@
  */
 import React, { useState } from 'react';
 import { AlertTriangle, Pencil, Plus } from 'lucide-react';
-import type { ArranjoDePeca, MaterialDeGuardaCorpo, PecaDoGuardaCorpo, TipoDeGuardaCorpo } from '../../utils/blueprintKernel';
+import { MAX_PECAS_DO_GUARDA_CORPO, type ArranjoDePeca, type MaterialDeGuardaCorpo, type PecaDoGuardaCorpo, type TipoDeGuardaCorpo } from '../../utils/blueprintKernel';
 import { alturaResolvida, pecaTemTamanho, pecasPadrao } from '../../utils/blueprintGuardaCorpoPecas';
 import type { Material } from '../../utils/blueprintMateriais';
 import { StandardTable, type StandardTableColumn } from '../ui/StandardTable';
@@ -77,6 +77,7 @@ export default function PecasDoGuardaCorpo({ pecas, tipo, vedacao, alturaMm, esp
   const [erro, setErro] = useState<string | null>(null);
   const lista = pecas ?? [];
   const temLista = lista.length > 0;
+  const cheia = lista.length >= MAX_PECAS_DO_GUARDA_CORPO;
   const padrao = () => pecasPadrao(tipo, vedacao, alturaMm, espessuraMm);
   const semTamanho = lista.filter((p) => !pecaTemTamanho(p, alturaMm));
 
@@ -107,6 +108,8 @@ export default function PecasDoGuardaCorpo({ pecas, tipo, vedacao, alturaMm, esp
     const espacamento = repetida ? inteiro(form.espacamentoMm, 50) : null;
     if (repetida && comprimento === null) return setErro('Comprimento: número inteiro de mm, maior que 0.');
     if (repetida && espacamento === null) return setErro('Espaçamento: número inteiro de mm, a partir de 50.');
+    // O kernel recusa a 13ª peça; o botão já desliga, e aqui a conta fecha também (o cadastro não tem kernel na frente).
+    if (!form.peca && lista.length >= MAX_PECAS_DO_GUARDA_CORPO) return setErro(`No máximo ${MAX_PECAS_DO_GUARDA_CORPO} peças por guarda-corpo.`);
     const id = form.peca?.id ?? `p${Math.max(0, ...lista.map((p) => Number(p.id.replace(/^p/, '')) || 0)) + 1}`;
     const peca: PecaDoGuardaCorpo = {
       id,
@@ -160,8 +163,8 @@ export default function PecasDoGuardaCorpo({ pecas, tipo, vedacao, alturaMm, esp
               Detalhar peças
             </button>
           )}
-          <span title={temLista ? undefined : 'Detalhe as peças primeiro'}>
-            <button type="button" onClick={() => abrir(null)} disabled={!temLista} className={BOTAO}>
+          <span title={!temLista ? 'Detalhe as peças primeiro' : cheia ? `No máximo ${MAX_PECAS_DO_GUARDA_CORPO} peças por guarda-corpo` : undefined}>
+            <button type="button" onClick={() => abrir(null)} disabled={!temLista || cheia} className={BOTAO}>
               <Plus className="h-3.5 w-3.5" aria-hidden="true" /> Incluir peça
             </button>
           </span>

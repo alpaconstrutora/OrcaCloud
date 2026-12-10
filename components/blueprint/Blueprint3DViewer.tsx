@@ -106,7 +106,7 @@ import { doDesenhoParaMundo, ESCALA_DO_DESENHO_NO_MUNDO, planoNoMundo } from '..
 import type { ArmaduraDaPeca, HipotesesDeArmadura } from '../../utils/blueprintArmadura';
 import { ehTransversal, segmentosDaArmaduraDoModelo } from '../../utils/blueprintArmaduraGeometria';
 import { caixasDaPecaNoMundo, paineisDaPolilinha, paineisDoMuro, pecaNoMundo } from '../../utils/blueprint3dPecas';
-import { aparenciaDaPeca, solidosDoGuardaCorpo } from '../../utils/blueprintGuardaCorpoPecas';
+import { aparenciaDaPeca, desenhaPorPecas, solidosDoGuardaCorpo } from '../../utils/blueprintGuardaCorpoPecas';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import { pecas3dDasFolhas, type MaterialDaPecaDaEsquadria } from '../../utils/blueprintFolhas';
 import { aparenciaDaParte, corDaPeca3d } from '../../utils/blueprintAparenciaDaParte';
@@ -2104,8 +2104,8 @@ function Cena({ model, levelIds, mostrarLaje, mostrarArestas, mostrarRotulosDeRe
   const paineisDeGuardaCorpo = useMemo(() => {
     const out: { id: string; chave: string; geom: THREE.BufferGeometry; pos: [number, number, number]; rot: number; material: string; sugerido: boolean }[] = [];
     for (const g of model.guardaCorpos ?? []) {
-      // Com peças, quem desenha é `pecasDeGuardaCorpo`.
-      if (g.pecas?.length) continue;
+      // Com peças (ao menos uma com tamanho), quem desenha é `pecasDeGuardaCorpo`.
+      if (desenhaPorPecas(g)) continue;
       if (!levelIds || !levelIds.includes(g.levelId)) continue;
       if (ocultos?.has(g.id)) continue;
       const nivel = model.levels.find((l) => l.id === g.levelId);
@@ -2126,7 +2126,7 @@ function Cena({ model, levelIds, mostrarLaje, mostrarArestas, mostrarRotulosDeRe
   const pecasDeGuardaCorpo = useMemo(() => {
     const out: { id: string; chave: string; geom: THREE.BufferGeometry; cor: string; opacidade: number }[] = [];
     for (const g of model.guardaCorpos ?? []) {
-      if (!g.pecas?.length) continue;
+      if (!g.pecas || !desenhaPorPecas(g)) continue;
       if (!levelIds || !levelIds.includes(g.levelId)) continue;
       if (ocultos?.has(g.id)) continue;
       const nivel = model.levels.find((l) => l.id === g.levelId);

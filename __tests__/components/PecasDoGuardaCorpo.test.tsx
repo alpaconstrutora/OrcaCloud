@@ -103,4 +103,12 @@ describe('PecasDoGuardaCorpo', () => {
     await confirmar('Voltar');
     expect(onMudar).toHaveBeenCalledWith(null);
   });
+
+  it('com 12 peças, "Incluir peça" desliga e diz por quê (o kernel recusa a 13ª) — revisão final, I-2', () => {
+    const doze = Array.from({ length: 12 }, (_, i) => ({ ...padrao()[0], id: `p${i + 1}`, nome: `Peça ${i + 1}` }));
+    montar(doze);
+    const incluir = screen.getByRole('button', { name: 'Incluir peça' });
+    expect(incluir).toBeDisabled();
+    expect(incluir.closest('[title]')?.getAttribute('title')).toBe('No máximo 12 peças por guarda-corpo');
+  });
 });

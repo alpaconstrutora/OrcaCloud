@@ -69,7 +69,9 @@ export default function SeletorDeTipo({ familia, atual, onAplicar, comAMesmaAssi
   }, [carregar]);
 
   const assinaturaAtual = assinaturaDoTipo(atual);
-  // O tipo que a peça JÁ é, se houver — o select mostra em vez de "Aplicar tipo…".
+  // O tipo que a peça JÁ é, se houver — dito no texto abaixo do select, NÃO como valor dele: com o select já nele, escolher
+  // o mesmo tipo não dispara change no navegador, e reaplicar nunca acontecia (guarda-corpo novo com a assinatura da
+  // semente não recebia as peças dela — revisão final do guarda-corpo por peças, 10/12/2026).
   const tipoAtual = tipos.find((t) => assinaturaDoTipo(t.propriedades) === assinaturaAtual) ?? null;
 
   async function salvar(nome: string) {
@@ -89,7 +91,7 @@ export default function SeletorDeTipo({ familia, atual, onAplicar, comAMesmaAssi
     <div className="mt-2 rounded-[10px] border border-slate-200 bg-white p-2.5" data-testid={`seletor-de-tipo-${familia.toLowerCase()}`}>
       <div className="flex items-center gap-1.5">
         <select
-          value={tipoAtual?.id ?? ''}
+          value=""
           onChange={(e) => {
             const t = tipos.find((x) => x.id === e.target.value);
             // Cópia, e não o objeto do catálogo: editar a peça depois não pode

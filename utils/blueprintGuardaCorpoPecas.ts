@@ -43,6 +43,15 @@ export function pecaTemTamanho(p: PecaDoGuardaCorpo, alturaMm: number): boolean 
   return de >= 0 && de < ate && ate <= alturaMm;
 }
 
+/**
+ * Planta e 3D desenham o guarda-corpo POR PEÇAS? Só com ao menos uma peça com tamanho na altura atual: a lista toda sem
+ * tamanho (rodapé até 150 com a altura baixada para 100) volta ao desenho simples — o guarda-corpo nunca some nem
+ * deixa de ser clicável (revisão final, 10/12/2026). O orçamento por peça segue sem linha para elas.
+ */
+export function desenhaPorPecas(g: Pick<GuardaCorpo, 'pecas' | 'alturaMm'>): boolean {
+  return !!g.pecas?.some((p) => pecaTemTamanho(p, g.alturaMm));
+}
+
 export function solidosDoGuardaCorpo(g: GuardaCorpo, paredes: readonly ParedeDaLinha[]): SolidoDaPeca[] {
   if (!g.pecas?.length) return [];
   const pontos = pontosDesenhadosDoGuardaCorpo(g.pontos, paredes);

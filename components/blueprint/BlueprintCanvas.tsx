@@ -226,7 +226,7 @@ import {
 } from '../../utils/blueprintEncaixe';
 import { ESPESSURA_DO_GUARDA_CORPO_MM } from '../../utils/blueprintGuardaCorpoEncosto';
 import { pontosDesenhadosDoGuardaCorpo } from '../../utils/blueprintGuardaCorpoNaParede';
-import { pegadasDoGuardaCorpo, type PegadaDaPeca } from '../../utils/blueprintGuardaCorpoPecas';
+import { desenhaPorPecas, pegadasDoGuardaCorpo, type PegadaDaPeca } from '../../utils/blueprintGuardaCorpoPecas';
 import { pintarPegadasNaTela } from '../../utils/blueprintPegadasNaTela';
 import type { Material } from '../../utils/blueprintMateriais';
 import { deslocarContorno, tracadoDoContorno, type TrechoDoContorno } from '../../utils/blueprintUnidades';
@@ -2607,7 +2607,7 @@ export default function BlueprintCanvas({
   /** Guarda-corpo por peças: as pegadas de cada guarda-corpo COM lista, fora do laço de desenho (não refaz a cada pan). */
   const pegadasDosGuardaCorpos = useMemo(() => {
     const saida = new Map<string, PegadaDaPeca[]>();
-    for (const g of guardaCorpos) if (g.pecas?.length) saida.set(g.id, pegadasDoGuardaCorpo(g, paredesDoNivel, materiaisPorCodigo));
+    for (const g of guardaCorpos) if (desenhaPorPecas(g)) saida.set(g.id, pegadasDoGuardaCorpo(g, paredesDoNivel, materiaisPorCodigo));
     return saida;
   }, [guardaCorpos, paredesDoNivel, materiaisPorCodigo]);
 

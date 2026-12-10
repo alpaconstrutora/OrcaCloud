@@ -15,20 +15,26 @@ import {
   MECANISMOS_DA_BANDEIRA,
   MECANISMOS_DE_CORRER,
   MECANISMOS_DE_FOLHA,
+  PANOS_DA_FOLHA,
   ROTULO_DO_MECANISMO,
   descricaoDaConfiguracao,
-  folhasIguais,
+  panoDaBandeira,
+  panoDaFolha,
   type BandeiraDaEsquadria,
   type ConfiguracaoDaEsquadria,
   type MecanismoDeFolha,
   type Opening,
+  type PanoDaFolha,
 } from '../../utils/blueprintKernel';
-import { acrescentarFolha, bandeiraPadrao, configuracaoPadrao, faixaDaBandeira, mudarLarguraDaFolha, removerFolha } from '../../utils/blueprintFolhas';
+import { acrescentarFolha, bandeiraPadrao, configuracaoPadrao, faixaDaBandeira, mudarLarguraDaFolha, redividirPorIgual, removerFolha } from '../../utils/blueprintFolhas';
 
 interface Props {
   abertura: Pick<Opening, 'id' | 'kind' | 'heightMm' | 'configuracao'>;
   onConfiguracao: (c: ConfiguracaoDaEsquadria | null) => void;
 }
+
+/** Frente 3a: o PANO de cada folha e da bandeira — o modelo decide folha cega × vidro (o orçamento e o 3D leem daí). */
+const ROTULO_DO_PANO: Record<PanoDaFolha, string> = { CEGO: 'Cego', VIDRO: 'Vidro' };
 
 const campo = 'h-8 rounded-[6px] border border-gray-300 bg-white px-2 text-sm font-normal text-slate-800 outline-none transition-all focus:border-blue-500 focus:ring-2 focus:ring-blue-500/20 enabled:hover:border-gray-400';
 
@@ -94,6 +100,17 @@ export default function PainelFolhas({ abertura: a, onConfiguracao: gravarConfig
                 <option key={m} value={m}>{ROTULO_DO_MECANISMO[m]}</option>
               ))}
             </select>
+            <select
+              value={panoDaFolha(a.kind, f)}
+              onChange={(e) => gravar({ folhas: c.folhas.map((g, k) => (k === i ? { ...g, pano: e.target.value as PanoDaFolha } : g)) })}
+              aria-label={`Pano da folha ${i + 1}`}
+              title="Pano da folha: cego (madeira, chapa) ou vidro — o orçamento e o 3D seguem o que estiver aqui"
+              className={`${campo} w-20`}
+            >
+              {PANOS_DA_FOLHA.map((p) => (
+                <option key={p} value={p}>{ROTULO_DO_PANO[p]}</option>
+              ))}
+            </select>
             <input
               type="number"
               min={5}
@@ -148,7 +165,7 @@ export default function PainelFolhas({ abertura: a, onConfiguracao: gravarConfig
         <button
           type="button"
           disabled={c.folhas.length < 2}
-          onClick={() => gravar({ folhas: folhasIguais(c.folhas.length, 'FIXA').map((g, k) => ({ ...g, mecanismo: c.folhas[k].mecanismo })) })}
+          onClick={() => gravar({ folhas: redividirPorIgual(c.folhas) })}
           title={c.folhas.length < 2 ? 'Com uma folha só não há o que dividir' : 'Todas as folhas com a mesma largura'}
           className="rounded-md border border-slate-300 px-2 py-1 text-xs text-slate-700 transition-colors hover:bg-slate-50 disabled:cursor-not-allowed disabled:opacity-40"
         >
@@ -169,6 +186,19 @@ export default function PainelFolhas({ abertura: a, onConfiguracao: gravarConfig
               >
                 {MECANISMOS_DA_BANDEIRA.map((m) => (
                   <option key={m} value={m}>{ROTULO_DO_MECANISMO[m]}</option>
+                ))}
+              </select>
+            </label>
+            <label className="flex items-center gap-1.5 text-xs text-slate-600">
+              Pano
+              <select
+                value={panoDaBandeira(c.bandeira)}
+                onChange={(e) => gravar({ bandeira: { ...(c.bandeira as BandeiraDaEsquadria), pano: e.target.value as PanoDaFolha } })}
+                aria-label="Pano da bandeira"
+                className={campo}
+              >
+                {PANOS_DA_FOLHA.map((p) => (
+                  <option key={p} value={p}>{ROTULO_DO_PANO[p]}</option>
                 ))}
               </select>
             </label>

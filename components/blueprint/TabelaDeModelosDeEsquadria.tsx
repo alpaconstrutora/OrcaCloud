@@ -19,6 +19,7 @@ import EditorDeModeloDeEsquadria, { type GravacaoDoGrupo } from './EditorDeModel
 import { nomeDoTipoDeAbertura } from '../../utils/blueprintKernel';
 import { chaveDoUsoDeEsquadria, faltamSementesDeEsquadria } from '../../utils/blueprintModelosSemente';
 import type { DadosDoTipoDeEsquadria, TipoDeEsquadria } from '../../services/blueprintOpeningTypeService';
+import type { Material } from '../../utils/blueprintMateriais';
 
 type Kind = TipoDeEsquadria['kind'];
 
@@ -35,6 +36,8 @@ interface Props {
   onAtivar: (id: string, active: boolean) => Promise<void>;
   onExcluir: (id: string) => Promise<void>;
   onSemear: (lista: DadosDoTipoDeEsquadria[]) => Promise<void>;
+  /** A biblioteca de materiais da organização — o editor escolhe dela o material de cada parte (frente 3a). */
+  materiais?: readonly Material[];
 }
 
 const COLUNAS: StandardTableColumn[] = [
@@ -57,7 +60,7 @@ export function medidasDaEsquadria(t: Pick<TipoDeEsquadria, 'widthMm' | 'heightM
   return `${cm(t.widthMm)} × ${cm(t.heightMm)} cm${t.sillMm > 0 ? ` · peitoril ${cm(t.sillMm)} cm` : ''}`;
 }
 
-export default function TabelaDeModelosDeEsquadria({ tipos, kinds, usos, carregando, indisponivel = null, onGravar, onAtivar, onExcluir, onSemear }: Props) {
+export default function TabelaDeModelosDeEsquadria({ tipos, kinds, usos, carregando, indisponivel = null, onGravar, onAtivar, onExcluir, onSemear, materiais = [] }: Props) {
   const confirmar = useConfirm();
   /** O editor aberto: `inicial` null = modelo novo. */
   const [editor, setEditor] = useState<{ inicial: TipoDeEsquadria | null } | null>(null);
@@ -181,7 +184,7 @@ export default function TabelaDeModelosDeEsquadria({ tipos, kinds, usos, carrega
       />
 
       {editor && (
-        <EditorDeModeloDeEsquadria tipos={tipos} kinds={kinds} inicial={editor.inicial} usos={usos} onGravar={gravar} onFechar={() => setEditor(null)} />
+        <EditorDeModeloDeEsquadria tipos={tipos} kinds={kinds} inicial={editor.inicial} usos={usos} materiais={materiais} onGravar={gravar} onFechar={() => setEditor(null)} />
       )}
     </div>
   );

@@ -13675,6 +13675,8 @@ export default function BlueprintEditor({ study, branchId, onBack, onTrocarRamo,
   const propsDosModelosDeEsquadria: Omit<React.ComponentProps<typeof TabelaDeModelosDeEsquadria>, 'kinds'> = {
     tipos: modelosDeEsquadria,
     usos: usosDeEsquadrias,
+    // Frente 3a: o editor escolhe o material de cada parte (marco, folha, vidro, travessa) da biblioteca.
+    materiais: biblioteca.materiais,
     carregando: esquadriasCarregando,
     indisponivel: esquadriasIndisponivel,
     // Editor de modelos (3b, 09/12/2026): grava as variações e — decisão do usuário, caminho A — pergunta se as peças

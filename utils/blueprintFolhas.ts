@@ -365,11 +365,16 @@ export function mudarLarguraDaFolha(folhas: readonly FolhaDaEsquadria[], i: numb
   return folhas.map((f, k) => (k === i ? { ...f, larguraPct: pct } : k === j ? { ...f, larguraPct: vizinha } : { ...f }));
 }
 
-/** Mais uma folha (com o mecanismo da última), todas redivididas por igual. `null` no máximo. */
+/** Mais uma folha (com o mecanismo e o pano da última), todas redivididas por igual. `null` no máximo. */
 export function acrescentarFolha(folhas: readonly FolhaDaEsquadria[]): FolhaDaEsquadria[] | null {
   if (folhas.length >= MAX_FOLHAS_DA_ESQUADRIA) return null;
-  const mecanismos = [...folhas.map((f) => f.mecanismo), folhas[folhas.length - 1]?.mecanismo ?? 'FIXA'];
-  return folhasIguais(mecanismos.length, 'FIXA').map((f, k) => ({ ...f, mecanismo: mecanismos[k] }));
+  const base: FolhaDaEsquadria[] = [...folhas, folhas[folhas.length - 1] ?? { mecanismo: 'FIXA', larguraPct: 100 }];
+  return redividirPorIgual(base);
+}
+
+/** As mesmas folhas (mecanismo e pano de cada uma) com a mesma largura. */
+export function redividirPorIgual(folhas: readonly FolhaDaEsquadria[]): FolhaDaEsquadria[] {
+  return folhasIguais(folhas.length, 'FIXA').map((f, k) => ({ ...folhas[k], larguraPct: f.larguraPct }));
 }
 
 /** Tira a folha `i`; a largura dela vai para a vizinha. `null` quando é a única. */

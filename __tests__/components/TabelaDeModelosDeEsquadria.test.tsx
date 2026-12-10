@@ -123,3 +123,15 @@ describe('aba Portas', () => {
     expect(onExcluir).toHaveBeenCalledWith('p1');
   });
 });
+
+describe('materiais por parte (frente 3a)', () => {
+  it('a tabela passa a biblioteca de materiais ao editor', async () => {
+    const m = { id: 'v', organizationId: 'o1', codigo: 'PERF-AL', nome: 'Perfil de alumínio', fonte: 'PROPRIA', unidade: 'm', custo: 0, fabricante: null, densidadeKgM3: null, condutividadeWmK: null, cor: null, funcao: null, espessuraPadraoMm: null, propriedades: {}, active: true, createdAt: '', updatedAt: '' } as never;
+    const p1 = { ...esq('p1', 'P1', 'door', 800, 2100), configuracao: { folhas: [{ mecanismo: 'ABRIR' as const, larguraPct: 100 }] }, materiais: {} };
+    montar({ tipos: [p1], materiais: [m] });
+    const user = userEvent.setup();
+    await user.click(screen.getByTitle('Editar P1'));
+    const opcoes = within(await screen.findByLabelText('Material do marco')).getAllByRole('option').map((o) => o.textContent);
+    expect(opcoes.some((o) => o?.startsWith('Perfil de alumínio'))).toBe(true);
+  });
+});

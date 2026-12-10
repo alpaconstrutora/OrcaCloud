@@ -15,7 +15,7 @@ import ActionIconButton from '../ui/ActionIconButton';
 import DatabasePickerModal from '../DatabasePickerModal';
 import { useConfirm } from '../ui/confirm';
 import type { NovoMaterial } from '../../services/blueprintMaterialService';
-import { FUNCOES_DE_CAMADA, type FuncaoCamada } from '../../utils/blueprintKernel';
+import { ESCALA_MAX_DA_HACHURA_PCT, ESCALA_MIN_DA_HACHURA_PCT, FUNCOES_DE_CAMADA, PADROES_DE_MATERIAL, ROTULO_DO_PADRAO_DE_MATERIAL, type FuncaoCamada, type HachuraDaCamada, type PadraoDeMaterial } from '../../utils/blueprintKernel';
 import { MATERIAIS_SEMENTE, UNIDADES_DE_MATERIAL, resumirUso, validarMaterial, type Material, type UsoDeMaterial } from '../../utils/blueprintMateriais';
 import MoneyCentsInput from '../ui/MoneyCentsInput';
 
@@ -93,6 +93,14 @@ export default function TelaMateriais({ materiais, carregando, indisponivel, uso
 
   const campo = 'h-9 rounded-[6px] border border-gray-300 bg-white px-2 text-sm enabled:hover:border-gray-400';
   const num = (v: number | null | undefined) => (v == null ? '' : String(v));
+  // APARÊNCIA (3a, 10/12/2026): hachura e opacidade moram em `propriedades`; trocar uma chave preserva as outras.
+  const hachuraDoForm = (form?.propriedades?.hachura ?? null) as HachuraDaCamada | null;
+  const comPropriedade = (chave: string, valor: unknown) => {
+    if (!form) return;
+    const { [chave]: _antiga, ...resto } = form.propriedades ?? {};
+    setForm({ ...form, propriedades: valor === undefined ? resto : { ...resto, [chave]: valor } });
+  };
+  const opacidadeDoForm = form?.propriedades?.opacidadePct;
 
   return (
     <div className="space-y-4" data-testid="tela-materiais">
@@ -174,6 +182,36 @@ export default function TelaMateriais({ materiais, carregando, indisponivel, uso
                 <input type="color" value={form.cor ?? '#e2e8f0'} onChange={(e) => setForm({ ...form, cor: e.target.value })} aria-label="Cor do material" className="h-9 w-12 rounded border border-slate-300" />
                 <button type="button" onClick={() => setForm({ ...form, cor: null })} className="text-xs text-slate-500 underline-offset-2 hover:underline">padrão da função</button>
               </span>
+            </label>
+            <label className="flex flex-col gap-1 text-xs font-medium text-slate-600">
+              Hachura
+              <select
+                value={hachuraDoForm?.padrao ?? ''}
+                onChange={(e) => comPropriedade('hachura', e.target.value ? { padrao: e.target.value as PadraoDeMaterial, escalaPct: hachuraDoForm?.escalaPct ?? 100, rotacaoGraus: hachuraDoForm?.rotacaoGraus ?? 0 } : undefined)}
+                aria-label="Hachura do material"
+                className={campo}
+              >
+                <option value="">Nenhuma</option>
+                {PADROES_DE_MATERIAL.map((p) => (
+                  <option key={p} value={p}>{ROTULO_DO_PADRAO_DE_MATERIAL[p]}</option>
+                ))}
+              </select>
+            </label>
+            {hachuraDoForm && (
+              <>
+                <label className="flex flex-col gap-1 text-xs font-medium text-slate-600">
+                  Escala da hachura (%)
+                  <input type="number" min={ESCALA_MIN_DA_HACHURA_PCT} max={ESCALA_MAX_DA_HACHURA_PCT} step={1} value={num(hachuraDoForm.escalaPct)} onChange={(e) => comPropriedade('hachura', { ...hachuraDoForm, escalaPct: Number(e.target.value) })} aria-label="Escala da hachura (%)" className={campo} />
+                </label>
+                <label className="flex flex-col gap-1 text-xs font-medium text-slate-600">
+                  Giro da hachura (°)
+                  <input type="number" min={0} max={359} step={1} value={num(hachuraDoForm.rotacaoGraus)} onChange={(e) => comPropriedade('hachura', { ...hachuraDoForm, rotacaoGraus: Number(e.target.value) })} aria-label="Giro da hachura (°)" className={campo} />
+                </label>
+              </>
+            )}
+            <label className="flex flex-col gap-1 text-xs font-medium text-slate-600">
+              Opacidade no 3D (%)
+              <input type="number" min={10} max={100} step={1} value={typeof opacidadeDoForm === 'number' ? String(opacidadeDoForm) : ''} onChange={(e) => comPropriedade('opacidadePct', e.target.value === '' ? undefined : Number(e.target.value))} aria-label="Opacidade no 3D (%)" placeholder="100" className={campo} />
             </label>
           </div>
           {erros.length > 0 && (

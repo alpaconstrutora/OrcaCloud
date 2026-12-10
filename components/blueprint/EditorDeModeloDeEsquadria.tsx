@@ -96,7 +96,10 @@ function estadoInicial(tipos: readonly TipoDeEsquadria[], kinds: readonly Kind[]
   };
 }
 
-export default function EditorDeModeloDeEsquadria({ tipos, kinds, inicial, usos, onGravar, onFechar, materiais = [] }: Props) {
+/** Constante: um `[]` novo a cada render refaria o índice de materiais e as peças do 3D da prévia a cada tecla. */
+const SEM_MATERIAIS: readonly Material[] = [];
+
+export default function EditorDeModeloDeEsquadria({ tipos, kinds, inicial, usos, onGravar, onFechar, materiais = SEM_MATERIAIS }: Props) {
   const confirmar = useConfirm();
   const [inicio] = useState(() => estadoInicial(tipos, kinds, inicial));
   const [grupo, setGrupo] = useState(inicio.grupo);
@@ -112,7 +115,7 @@ export default function EditorDeModeloDeEsquadria({ tipos, kinds, inicial, usos,
   const atual = linhas[Math.min(selecionada, linhas.length - 1)];
   const previa = useMemo(() => {
     const v = paraVariacao(atual);
-    return { nome: v.nome || grupo || 'Esquadria', kind: comum.kind, widthMm: v.widthMm, heightMm: v.heightMm, sillMm: comum.sillMm, embutida: comum.embutida, vidro: comum.vidro, configuracao: comum.configuracao };
+    return { nome: v.nome || grupo || 'Esquadria', kind: comum.kind, widthMm: v.widthMm, heightMm: v.heightMm, sillMm: comum.sillMm, embutida: comum.embutida, vidro: comum.vidro, configuracao: comum.configuracao, materiais: comum.materiais };
   }, [atual, grupo, comum]);
 
   // As partes que as folhas da variação à vista produzem — e as que já têm código (para poder limpar).
@@ -323,7 +326,7 @@ export default function EditorDeModeloDeEsquadria({ tipos, kinds, inicial, usos,
 
           <aside className="space-y-2">
             <h3 className="text-sm font-semibold text-slate-800">Prévia · {previa.nome}</h3>
-            <PreviaDaEsquadria esquadria={previa} />
+            <PreviaDaEsquadria esquadria={previa} materiais={materiais} />
           </aside>
         </div>
       </SheetPanel>

@@ -88,7 +88,10 @@ export default function PainelVersoes({
   comprimentosNoCorte,
   pisosDaMassa,
   exibirNaMassa,
+  materiaisPorCodigo,
 }: {
+  /** Frente 3a, aparência (10/12/2026): a biblioteca da org do estudo — a fachada e o corte da prancha pintam as partes da esquadria pelo material. */
+  materiaisPorCodigo?: ReadonlyMap<string, import('../../utils/blueprintMateriais').Material>;
   /**
    * 09/11/2026: os pavimentos das torres (com as unidades) e os liga/desliga de Vista › Exibir — o corte e as fachadas
    * da prancha e do DXF saem com os nomes, as unidades e os pavimentos, como a tela mostra.
@@ -489,6 +492,7 @@ export default function PainelVersoes({
       comprimentosNoCorte,
       pisosDaMassa,
       exibirNaMassa,
+      materiaisPorCodigo,
       // F8: a camada elétrica no DXF quando a prancha "Elétrica" está marcada;
       // no PDF/PNG cada prancha decide por si (`exportarPranchasPdf`).
       eletrica: comEletrica || undefined,

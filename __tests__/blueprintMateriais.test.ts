@@ -10,6 +10,8 @@ import { applyBatch, applyCommand, emptyModel, KERNEL_VERSION, point, snapshotHa
 import {
   camadaDoMaterial,
   custoDe,
+  hachuraDoMaterial,
+  opacidadeDoMaterial,
   desempenhoTermico,
   indicePorCodigo,
   itemDoMaterial,
@@ -133,5 +135,28 @@ describe('biblioteca de materiais (E7.4)', () => {
     expect(snapshotHash(a)).toBe(snapshotHash(b));
     expect(a.walls[0].camadas?.map((c) => c.itemCode)).toEqual(['INT-BLOCO-CER-14', 'INT-REBOCO', 'INT-REBOCO']);
     expect(Object.keys(a.walls[0].camadas![0])).toEqual(['espessuraMm', 'itemCode', 'descricao', 'funcao']);
+  });
+});
+
+describe('aparência do material (3a, 10/12/2026): hachura e opacidade em propriedades', () => {
+  const H = { padrao: 'DIAGONAL' as const, escalaPct: 100, rotacaoGraus: 0 };
+  const valido = { codigo: 'V-1', nome: 'Vidro', unidade: 'm²', custo: 0 };
+
+  it('hachuraDoMaterial lê a hachura e tolera ausente ou inválida', () => {
+    expect(hachuraDoMaterial({ propriedades: { hachura: H } })).toEqual(H);
+    expect(hachuraDoMaterial({ propriedades: {} })).toBeNull();
+    expect(hachuraDoMaterial({ propriedades: { hachura: { ...H, padrao: 'XYZ' } } })).toBeNull();
+  });
+
+  it('opacidadeDoMaterial converte o percentual em 0–1', () => {
+    expect(opacidadeDoMaterial({ propriedades: { opacidadePct: 30 } })).toBe(0.3);
+    expect(opacidadeDoMaterial({ propriedades: {} })).toBeNull();
+  });
+
+  it('validarMaterial recusa hachura inválida e opacidade fora de 10–100 inteiro', () => {
+    expect(validarMaterial({ ...valido, propriedades: { hachura: { ...H, padrao: 'XYZ' } } })).toContain('hachura inválida');
+    expect(validarMaterial({ ...valido, propriedades: { opacidadePct: 5 } })).toContain('opacidade tem de ser inteira entre 10 e 100 %');
+    expect(validarMaterial({ ...valido, propriedades: { opacidadePct: 50.5 } })).toContain('opacidade tem de ser inteira entre 10 e 100 %');
+    expect(validarMaterial({ ...valido, propriedades: { hachura: H, opacidadePct: 30 } })).toEqual([]);
   });
 });

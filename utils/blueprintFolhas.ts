@@ -207,6 +207,18 @@ export interface RetanguloDaParte {
   atravessaMm: number;
 }
 
+/**
+ * Uma parte da esquadria já POSTA numa vista (fachada ou corte): `u` ao longo da vista e `v` na cota absoluta, em mm.
+ * Frente 3a, aparência (10/12/2026): é o que `pinturasDasPartes` (`blueprintAparenciaDaParte`) pinta.
+ */
+export interface ParteNaVista {
+  parte: ParteDaEsquadria;
+  uMin: number;
+  uMax: number;
+  vMin: number;
+  vMax: number;
+}
+
 const parteDoPano = (pano: PanoDaFolha): ParteDaEsquadria => (pano === 'VIDRO' ? 'VIDRO' : 'FOLHA');
 
 /**
@@ -279,6 +291,42 @@ export function pecas3dDasFolhas(o: AberturaComFolhas, w: ParedeDaAbertura): Pec
     giro,
     material: q.parte,
   }));
+}
+
+/**
+ * Frente 3a, aparência (10/12/2026): o PERFIL CORTADO da esquadria — as partes de `retangulosDasPartes` (a geometria
+ * do 3D) que o plano de corte atravessa, postas no plano do corte: largura = espessura da parte centrada no seu
+ * `atravessaMm` (o deslocamento na espessura da parede, no sentido da normal `n` de `referencial`), altura = `v0…v1`
+ * + cota do pavimento.
+ *
+ * `sNoEixo` é onde o plano cruza o EIXO da parede; `trecho` é a faixa cortada da parede no `u` do corte; `uDoCorte`,
+ * a direção `u` do corte no plano. Corte OBLÍQUO: as partes saem do ponto no eixo e o perfil é ESTICADO na largura do
+ * trecho — a mesma simplificação do vão de sempre, que ocupa o trecho inteiro (decisão do spec).
+ */
+export function perfilDaEsquadriaNoCorte(
+  o: AberturaComFolhas,
+  parede: ParedeDaAbertura,
+  sNoEixo: number,
+  trecho: { uMin: number; uMax: number },
+  uDoCorte: Point,
+  elevacaoDoNivelMm: number,
+): ParteNaVista[] {
+  if (!o.configuracao || o.kind === 'passage' || !(parede.thicknessMm > 0)) return [];
+  const uLocal = o.hingeAtStart ? sNoEixo - o.offsetMm : o.offsetMm + o.widthMm - sNoEixo;
+  if (uLocal < 0 || uLocal > o.widthMm) return [];
+  const comp = Math.hypot(parede.b.x - parede.a.x, parede.b.y - parede.a.y);
+  if (comp <= 0) return [];
+  const n = { x: -(parede.b.y - parede.a.y) / comp, y: (parede.b.x - parede.a.x) / comp };
+  const sinal = n.x * uDoCorte.x + n.y * uDoCorte.y < 0 ? -1 : 1;
+  const k = (trecho.uMax - trecho.uMin) / parede.thicknessMm;
+  const centroDoTrecho = (trecho.uMin + trecho.uMax) / 2;
+  return retangulosDasPartes(o, parede.thicknessMm)
+    .filter((r) => r.u0 <= uLocal && uLocal <= r.u1)
+    .map((r) => {
+      const c = centroDoTrecho + sinal * k * r.atravessaMm;
+      const meia = (k * r.espessuraMm) / 2;
+      return { parte: r.parte, uMin: c - meia, uMax: c + meia, vMin: elevacaoDoNivelMm + r.v0, vMax: elevacaoDoNivelMm + r.v1 };
+    });
 }
 
 // ─── EDIÇÃO (o painel só chama isto) ─────────────────────────────────────────

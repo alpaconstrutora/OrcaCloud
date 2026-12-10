@@ -26,7 +26,7 @@
  * ar ventilada, sem ponte térmica, sem umidade.
  */
 import type { BlueprintMaterialRow } from '../types/blueprint';
-import type { CamadaParede, FuncaoCamada } from './blueprintKernel';
+import { assertHachuraDaCamada, type CamadaParede, type FuncaoCamada, type HachuraDaCamada } from './blueprintKernel';
 
 export type FonteDoMaterial = 'SINAPI' | 'INTERNA';
 
@@ -76,7 +76,7 @@ export function materialDaLinha(r: BlueprintMaterialRow): Material {
 }
 
 /** Erros legíveis antes de gravar; vazio = pode gravar. */
-export function validarMaterial(m: { codigo: string; nome: string; unidade: string; custo: number; densidadeKgM3?: number | null; condutividadeWmK?: number | null; cor?: string | null; espessuraPadraoMm?: number | null }): string[] {
+export function validarMaterial(m: { codigo: string; nome: string; unidade: string; custo: number; densidadeKgM3?: number | null; condutividadeWmK?: number | null; cor?: string | null; espessuraPadraoMm?: number | null; propriedades?: Record<string, unknown> }): string[] {
   const erros: string[] = [];
   if (!m.codigo.trim()) erros.push('código é obrigatório (SINAPI ou interno)');
   else if (/\s/.test(m.codigo.trim())) erros.push('código não pode ter espaço');
@@ -87,7 +87,41 @@ export function validarMaterial(m: { codigo: string; nome: string; unidade: stri
   if (m.condutividadeWmK != null && !(m.condutividadeWmK > 0)) erros.push('condutividade tem de ser positiva');
   if (m.cor && !/^#[0-9a-fA-F]{6}$/.test(m.cor)) erros.push('cor tem de ser #rrggbb');
   if (m.espessuraPadraoMm != null && !(Number.isInteger(m.espessuraPadraoMm) && m.espessuraPadraoMm > 0)) erros.push('espessura padrão tem de ser inteira e positiva');
+  const p = m.propriedades ?? {};
+  if (p.hachura !== undefined && hachuraValida(p.hachura) === null) erros.push('hachura inválida');
+  if (p.opacidadePct !== undefined && opacidadePctValida(p.opacidadePct) === null) erros.push('opacidade tem de ser inteira entre 10 e 100 %');
   return erros;
+}
+
+/*
+ * APARÊNCIA DO MATERIAL (frente 3a, 10/12/2026): a hachura (o mesmo tipo e a mesma regra da hachura de camada) e a
+ * opacidade no 3D moram em `propriedades` — `hachura` e `opacidadePct` (inteiro 10–100). A cor é a coluna `cor`.
+ * A leitura é TOLERANTE: valor antigo ou inválido = null (o desenho cai no de hoje); a gravação passa por
+ * `validarMaterial`. Quem desenha resolve código → aparência em `blueprintAparenciaDaParte`.
+ */
+function hachuraValida(h: unknown): HachuraDaCamada | null {
+  if (h == null) return null;
+  try {
+    assertHachuraDaCamada(h, 'Material');
+  } catch {
+    return null;
+  }
+  const x = h as HachuraDaCamada;
+  return { padrao: x.padrao, escalaPct: x.escalaPct, rotacaoGraus: x.rotacaoGraus };
+}
+
+function opacidadePctValida(v: unknown): number | null {
+  return typeof v === 'number' && Number.isInteger(v) && v >= 10 && v <= 100 ? v : null;
+}
+
+export function hachuraDoMaterial(m: Pick<Material, 'propriedades'>): HachuraDaCamada | null {
+  return hachuraValida(m.propriedades?.hachura);
+}
+
+/** A opacidade no 3D em 0–1; null = o material não declara. */
+export function opacidadeDoMaterial(m: Pick<Material, 'propriedades'>): number | null {
+  const v = opacidadePctValida(m.propriedades?.opacidadePct);
+  return v === null ? null : v / 100;
 }
 
 /** Índice por código — o que as telas usam para resolver `itemCode`. */

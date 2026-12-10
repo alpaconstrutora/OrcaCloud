@@ -3031,6 +3031,12 @@ export default function BlueprintEditor({ study, branchId, onBack, onTrocarRamo,
   const { orgId } = useOrgContext();
   /** BIBLIOTECA DE MATERIAIS (E7.4): carregada uma vez; resolve `itemCode` nas camadas, acabamentos, guarda-corpos e quantitativos. */
   const biblioteca = useBlueprintMateriais(orgId);
+  /**
+   * APARÊNCIA (frente 3a, 10/12/2026): a biblioteca da ORG DONA DO ESTUDO, com os inativos — de onde a fachada, o
+   * corte, o 3D e o PDF tiram a cor/hachura/opacidade de cada parte da esquadria. Não é a do seletor do topo: o mesmo
+   * desenho não pode mudar de cor ao trocar o topo, e desativar um material não apaga a cor das peças que o usam.
+   */
+  const bibliotecaDaAparencia = useBlueprintMateriais(study.organization_id, true);
   const { resolveWriteOrg: resolverOrgDeEscrita, orgTargetModal: modalDeOrgDosMateriais } = useOrgWriteTarget();
   /** API PÚBLICA (E9.2): os tokens da organização (ou de todas, com o topo em "Todas" — a RLS filtra). Carregados só quando a tela abre. */
   const [tokensDaApi, setTokensDaApi] = useState<TokenDaApi[]>([]);
@@ -13544,6 +13550,7 @@ export default function BlueprintEditor({ study, branchId, onBack, onTrocarRamo,
   const renderCena3d = () => (
     <Blueprint3DTab
       model={editor.model}
+      materiaisPorCodigo={bibliotecaDaAparencia.porCodigo}
       levelIds={levelIdsDaVista}
       // F12: as VISTAS SALVAS — as câmeras dos pavimentos à vista — e a que está em uso.
       // O corte no 3D manda na câmera enquanto está ligado; escolher uma vista salva o desliga.
@@ -13895,18 +13902,25 @@ export default function BlueprintEditor({ study, branchId, onBack, onTrocarRamo,
                 const alvo = await resolverOrgDeEscrita('all-allowed');
                 if (!alvo) throw new Error('Escolha a organização em que o material será gravado.');
                 const { failed } = await forEachTargetOrg(alvo, (org) => biblioteca.criar(org, m));
+                bibliotecaDaAparencia.recarregar();
                 if (failed.length) throw new Error(failed.map((f) => (f.error instanceof Error ? f.error.message : String(f.error))).join('; '));
               }}
               onAtualizar={async (id, m) => {
                 await biblioteca.atualizar(id, m);
+                // A aparência é outra cópia (org do estudo, com inativos): a cor nova chega ao desenho já.
+                bibliotecaDaAparencia.recarregar();
               }}
-              onDesativar={(id) => biblioteca.desativar(id)}
+              onDesativar={async (id) => {
+                await biblioteca.desativar(id);
+                bibliotecaDaAparencia.recarregar();
+              }}
               onSemear={async (lista) => {
                 const alvo = await resolverOrgDeEscrita('all-allowed');
                 if (!alvo) return;
                 await forEachTargetOrg(alvo, async (org) => {
                   for (const m of lista) await biblioteca.criar(org, m);
                 });
+                bibliotecaDaAparencia.recarregar();
               }}
             />
           </div>
@@ -18574,6 +18588,7 @@ export default function BlueprintEditor({ study, branchId, onBack, onTrocarRamo,
               terreno={mostrarCurvasDeNivel ? terrenoParaCorteComPlato : null}
               pisosDaMassa={pisosDaMassa}
               exibirNaMassa={{ blocos: mostrarNomesDosBlocosNaVista, unidades: mostrarUnidadesNaVista, posicao: mostrarPosicaoNaVista, pavimentos: mostrarPavimentosNaVista }}
+              materiaisPorCodigo={bibliotecaDaAparencia.porCodigo}
               terrenoChave={`${chaveDaTopografia}:${cotaZeroDoTerrenoM}:${mostrarTerraplenagem ? cotaDoPlatoM : ''}:${terraplenagem.base}:${JSON.stringify(terraplenagem.parametros)}:${JSON.stringify(inclinacaoDoPlato)}`}
             />
           ) : (
@@ -18978,6 +18993,7 @@ export default function BlueprintEditor({ study, branchId, onBack, onTrocarRamo,
                 terrenoDoCorte={mostrarCurvasDeNivel ? terrenoParaCorteComPlato : null}
                 pisosDaMassa={pisosDaMassa}
                 exibirNaMassa={{ blocos: mostrarNomesDosBlocosNaVista, unidades: mostrarUnidadesNaVista, posicao: mostrarPosicaoNaVista, pavimentos: mostrarPavimentosNaVista }}
+                materiaisPorCodigo={bibliotecaDaAparencia.porCodigo}
                 cotasDoTerrenoNoCorte={mostrarCotasDoTerrenoNoCorte}
                 comprimentosNoCorte={mostrarComprimentosNoCorte}
                 hipotesesDeIncendio={incendioDoEstudo.hipoteses}

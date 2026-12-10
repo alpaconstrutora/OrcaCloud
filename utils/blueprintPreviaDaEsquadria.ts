@@ -6,11 +6,14 @@
  * `desenharPlanta` das pranchas e o 3D monta o mesmo desenho no `Blueprint3DViewer` —, e a elevação das folhas sai do
  * mesmo `simboloDaElevacao` da fachada. Assim a prévia é o que o desenho vai mostrar.
  */
-import { applyBatch, applyCommand, emptyModel, point, type BlueprintModel } from './blueprintKernel';
-import { simboloDaElevacao, trechosDasFolhas, type SegmentoDeElevacao } from './blueprintFolhas';
+import { applyBatch, applyCommand, emptyModel, point, type BlueprintModel, type MateriaisDaEsquadria } from './blueprintKernel';
+import { retangulosDasPartes, simboloDaElevacao, trechosDasFolhas, type ParteNaVista, type SegmentoDeElevacao } from './blueprintFolhas';
 import type { TipoDeEsquadria } from '../services/blueprintOpeningTypeService';
 
-export type EsquadriaDaPrevia = Pick<TipoDeEsquadria, 'nome' | 'kind' | 'widthMm' | 'heightMm' | 'sillMm' | 'embutida' | 'vidro' | 'configuracao'>;
+export type EsquadriaDaPrevia = Pick<TipoDeEsquadria, 'nome' | 'kind' | 'widthMm' | 'heightMm' | 'sillMm' | 'embutida' | 'vidro' | 'configuracao'> & {
+  /** Frente 3a, aparência: o material por parte do modelo — a prévia pinta pelas cores dele. */
+  materiais?: MateriaisDaEsquadria;
+};
 
 /** Parede de cada lado da esquadria, para a planta e o 3D terem contexto. */
 const FOLGA_MM = 600;
@@ -38,7 +41,7 @@ export function desenhoDaEsquadria(e: EsquadriaDaPrevia): BlueprintModel | null 
         heightMm: e.heightMm,
         sillMm: e.sillMm,
         embutida: e.embutida,
-        esquadria: { nome: e.nome || 'Esquadria', itemCode: '', descricao: '' },
+        esquadria: { nome: e.nome || 'Esquadria', itemCode: '', descricao: '', ...(e.materiais && Object.keys(e.materiais).length ? { materiais: { ...e.materiais } } : {}) },
         ...folhas,
         ...(e.vidro ? { vidro: e.vidro } : {}),
       },
@@ -53,13 +56,17 @@ export function desenhoDaEsquadria(e: EsquadriaDaPrevia): BlueprintModel | null 
  * regra da fachada (`folhasNaFachada` em `blueprintElevation.ts`): a primeira metade das folhas gira pela ponta
  * inicial, a segunda pela final.
  */
-export function elevacaoDaEsquadria(e: EsquadriaDaPrevia): { vao: { uMin: number; uMax: number; vMin: number; vMax: number }; segmentos: SegmentoDeElevacao[] } {
+export function elevacaoDaEsquadria(e: EsquadriaDaPrevia): { vao: { uMin: number; uMax: number; vMin: number; vMax: number }; segmentos: SegmentoDeElevacao[]; partes: ParteNaVista[] } {
   const vao = { uMin: 0, uMax: e.widthMm, vMin: e.sillMm, vMax: e.sillMm + e.heightMm };
   const c = e.configuracao;
-  if (!c || (e.kind === 'sliding' && e.embutida)) return { vao, segmentos: [] };
+  if (!c || (e.kind === 'sliding' && e.embutida)) return { vao, segmentos: [], partes: [] };
+  // As partes (frente 3a): dobradiça no início, como a prévia desenha — `u` é a própria distância ao longo do vão.
+  const partes = retangulosDasPartes({ kind: e.kind, offsetMm: 0, widthMm: e.widthMm, heightMm: e.heightMm, sillMm: e.sillMm, hingeAtStart: true, swingReversed: false, configuracao: c }, ESPESSURA_MM).map(
+    (r) => ({ parte: r.parte, uMin: r.u0, uMax: r.u1, vMin: r.v0, vMax: r.v1 }),
+  );
   const trechos = trechosDasFolhas(c.folhas, e.widthMm);
   const N = trechos.length;
   const folhas = trechos.map(({ folha, de, ate }, i) => ({ uMin: de, uMax: ate, mecanismo: folha.mecanismo, uDobradica: i < N / 2 ? de : ate }));
   const bandeira = c.bandeira ? { v: vao.vMax - c.bandeira.alturaMm, mecanismo: c.bandeira.mecanismo } : undefined;
-  return { vao, segmentos: simboloDaElevacao({ ...vao, folhas, ...(bandeira ? { bandeira } : {}) }) };
+  return { vao, segmentos: simboloDaElevacao({ ...vao, folhas, ...(bandeira ? { bandeira } : {}) }), partes };
 }

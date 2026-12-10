@@ -12,6 +12,8 @@ import { DesenhistaSvg } from './DesenhistaSvg';
 import { PAPEIS, desenharPlanta, enquadrar, orientar, type OpcoesExportacao } from '../../utils/blueprintExport';
 import { desenhoDaEsquadria, elevacaoDaEsquadria, type EsquadriaDaPrevia } from '../../utils/blueprintPreviaDaEsquadria';
 import { webglDisponivel } from '../espelho3d/webglDisponivel';
+import { pinturasDasPartes } from '../../utils/blueprintAparenciaDaParte';
+import { indicePorCodigo, type Material } from '../../utils/blueprintMateriais';
 
 const Blueprint3DViewer = React.lazy(() => import('./Blueprint3DViewer'));
 
@@ -23,6 +25,8 @@ const FOLGA_DA_ELEVACAO_MM = 150;
 
 interface Props {
   esquadria: EsquadriaDaPrevia;
+  /** Frente 3a, aparência: a biblioteca de materiais — a elevação e o 3D pintam as partes pelo material escolhido. */
+  materiais?: readonly Material[];
 }
 
 function PlantaDaEsquadria({ model, nome }: { model: NonNullable<ReturnType<typeof desenhoDaEsquadria>>; nome: string }) {
@@ -54,8 +58,9 @@ function PlantaDaEsquadria({ model, nome }: { model: NonNullable<ReturnType<type
   );
 }
 
-function ElevacaoDaEsquadria({ esquadria }: { esquadria: EsquadriaDaPrevia }) {
-  const { vao, segmentos } = elevacaoDaEsquadria(esquadria);
+function ElevacaoDaEsquadria({ esquadria, porCodigo }: { esquadria: EsquadriaDaPrevia; porCodigo?: ReadonlyMap<string, Material> }) {
+  const { vao, segmentos, partes } = elevacaoDaEsquadria(esquadria);
+  const pinturas = pinturasDasPartes(partes, esquadria.materiais, porCodigo, 'FACHADA');
   const f = FOLGA_DA_ELEVACAO_MM;
   // v cresce para cima; o SVG, para baixo: y = vMax − v.
   const y = (v: number) => vao.vMax - v;
@@ -68,6 +73,16 @@ function ElevacaoDaEsquadria({ esquadria }: { esquadria: EsquadriaDaPrevia }) {
       className="h-48 w-full"
     >
       <rect x={vao.uMin} y={0} width={vao.uMax - vao.uMin} height={vao.vMax - vao.vMin} fill="#ffffff" stroke="#0f172a" strokeWidth={traco * 1.5} />
+      {/* Frente 3a: as partes pelo material (a mesma conta da fachada). */}
+      {pinturas.map((p, i) => (
+        <g key={`parte-${i}`}>
+          {p.preenchimento && <rect x={p.uMin} y={y(p.vMax)} width={p.uMax - p.uMin} height={p.vMax - p.vMin} fill={p.preenchimento} />}
+          {p.linhas.map((s, k) => (
+            <line key={k} x1={s.a.x} y1={y(s.a.y)} x2={s.b.x} y2={y(s.b.y)} stroke="#64748b" strokeWidth={traco * 0.5} />
+          ))}
+          {p.contorno && <rect x={p.uMin} y={y(p.vMax)} width={p.uMax - p.uMin} height={p.vMax - p.vMin} fill="none" stroke="#0f172a" strokeWidth={traco * 0.5} />}
+        </g>
+      ))}
       {segmentos.map((s, i) => (
         <line key={i} x1={s.a.u} y1={y(s.a.v)} x2={s.b.u} y2={y(s.b.v)} stroke="#0f172a" strokeWidth={traco} {...(s.tracejado ? { strokeDasharray: `${traco * 6} ${traco * 4}` } : {})} />
       ))}
@@ -77,8 +92,9 @@ function ElevacaoDaEsquadria({ esquadria }: { esquadria: EsquadriaDaPrevia }) {
   );
 }
 
-export default function PreviaDaEsquadria({ esquadria }: Props) {
+export default function PreviaDaEsquadria({ esquadria, materiais }: Props) {
   const model = useMemo(() => desenhoDaEsquadria(esquadria), [esquadria]);
+  const porCodigo = useMemo(() => (materiais ? indicePorCodigo(materiais) : undefined), [materiais]);
   const modelDo3d = useDeferredValue(model);
   const comWebgl = useMemo(() => webglDisponivel(), []);
   const titulo = 'text-xs font-medium text-slate-600';
@@ -101,7 +117,7 @@ export default function PreviaDaEsquadria({ esquadria }: Props) {
       <div className="space-y-1">
         <p className={titulo}>Elevação</p>
         <div className="rounded-[6px] border border-gray-200 bg-white p-2">
-          <ElevacaoDaEsquadria esquadria={esquadria} />
+          <ElevacaoDaEsquadria esquadria={esquadria} porCodigo={porCodigo} />
         </div>
       </div>
       <div className="space-y-1">
@@ -115,7 +131,7 @@ export default function PreviaDaEsquadria({ esquadria }: Props) {
                 </p>
               }
             >
-              <Blueprint3DViewer model={modelDo3d} mostrarArestas mostrarTerreno={false} semControles />
+              <Blueprint3DViewer model={modelDo3d} mostrarArestas mostrarTerreno={false} semControles materiaisPorCodigo={porCodigo} />
             </React.Suspense>
           </div>
         ) : (

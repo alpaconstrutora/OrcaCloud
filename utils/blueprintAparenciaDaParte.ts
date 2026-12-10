@@ -1,0 +1,91 @@
+/**
+ * APARÊNCIA DA PARTE DA ESQUADRIA (frente 3a, 2º passo, 10/12/2026 — `docs/planos/2026-12-10-material-por-parte-aparencia.md`).
+ *
+ * A peça guarda só o CÓDIGO do material de cada parte (`esquadria.materiais`); a aparência mora no material da
+ * biblioteca (cor, hachura, opacidade) e é lida AQUI, na hora de desenhar. Mudou o material, mudam todos os desenhos.
+ *
+ * ⚠️ UMA função para tela, PDF e 3D: duas contas da mesma aparência divergem na primeira correção.
+ *
+ * Sem material (sem código, código fora da biblioteca, sem biblioteca): o desenho de hoje — na fachada nada é pintado
+ * (fica o vão branco), no corte o NEUTRO, no 3D as cores fixas por parte. Cor e hachura valem cada uma sozinha.
+ * Material INATIVO continua valendo: desativar é "não oferecer para escolhas novas", não apagar a cor das peças.
+ */
+import type { HachuraDaCamada, MateriaisDaEsquadria, ParteDaEsquadria, Point } from './blueprintKernel';
+import type { ParteNaVista } from './blueprintFolhas';
+import type { Segmento } from './blueprintHumanizada';
+import { hachuraDoMaterial, opacidadeDoMaterial, type Material } from './blueprintMateriais';
+import { linhasDoPadrao } from './blueprintPadroes';
+
+export interface AparenciaDaParte {
+  cor: string | null;
+  hachura: HachuraDaCamada | null;
+  /** 0–1. */
+  opacidade: number | null;
+  /** Achou o material na biblioteca. */
+  doMaterial: boolean;
+}
+
+const NADA: AparenciaDaParte = { cor: null, hachura: null, opacidade: null, doMaterial: false };
+
+export function aparenciaDaParte(
+  _parte: ParteDaEsquadria,
+  codigo: string | undefined,
+  porCodigo: ReadonlyMap<string, Material> | undefined,
+): AparenciaDaParte {
+  const m = codigo && porCodigo ? porCodigo.get(codigo) : undefined;
+  if (!m) return { ...NADA };
+  return { cor: m.cor ?? null, hachura: hachuraDoMaterial(m), opacidade: opacidadeDoMaterial(m), doMaterial: true };
+}
+
+/** O preenchimento da parte CORTADA sem material — próximo dos tons do 3D de hoje. */
+export const NEUTRO_DE_CORTE: Record<ParteDaEsquadria, string> = { CAIXILHO: '#475569', TRAVESSA: '#334155', FOLHA: '#94a3b8', VIDRO: '#bae6fd' };
+
+/** As cores do 3D de hoje, por parte — o que vale quando o material não diz. */
+const PADRAO_3D: Record<ParteDaEsquadria, { cor: string; opacidade: number }> = {
+  VIDRO: { cor: '#bae6fd', opacidade: 0.4 },
+  FOLHA: { cor: '#a16207', opacidade: 1 },
+  TRAVESSA: { cor: '#0f172a', opacidade: 1 },
+  CAIXILHO: { cor: '#475569', opacidade: 1 },
+};
+
+/** Ordem de pintura: o pano primeiro, o marco por cima nas bordas. */
+const ORDEM: Record<ParteDaEsquadria, number> = { VIDRO: 0, FOLHA: 1, TRAVESSA: 2, CAIXILHO: 3 };
+
+export interface PinturaDaParte extends ParteNaVista {
+  preenchimento: string | null;
+  /** A hachura já recortada no retângulo, em `(u, v)` como `{x: u, y: v}`. */
+  linhas: Segmento[];
+  contorno: boolean;
+}
+
+export function pinturasDasPartes(
+  partes: readonly ParteNaVista[],
+  codigos: MateriaisDaEsquadria | undefined,
+  porCodigo: ReadonlyMap<string, Material> | undefined,
+  modo: 'FACHADA' | 'CORTE',
+): PinturaDaParte[] {
+  const saida: PinturaDaParte[] = [];
+  for (const p of [...partes].sort((a, b) => ORDEM[a.parte] - ORDEM[b.parte])) {
+    const ap = aparenciaDaParte(p.parte, codigos?.[p.parte], porCodigo);
+    if (modo === 'FACHADA' && !ap.cor && !ap.hachura) continue;
+    const anel = [
+      { x: p.uMin, y: p.vMin },
+      { x: p.uMax, y: p.vMin },
+      { x: p.uMax, y: p.vMax },
+      { x: p.uMin, y: p.vMax },
+    ] as Point[];
+    saida.push({
+      ...p,
+      preenchimento: ap.cor ?? (modo === 'CORTE' ? NEUTRO_DE_CORTE[p.parte] : null),
+      linhas: ap.hachura ? linhasDoPadrao(ap.hachura, anel, [], 0) : [],
+      contorno: true,
+    });
+  }
+  return saida;
+}
+
+/** Cor e opacidade da peça no 3D: as do material; o que ele não declara, as de hoje. */
+export function corDaPeca3d(parte: ParteDaEsquadria, ap: AparenciaDaParte): { cor: string; opacidade: number } {
+  const padrao = PADRAO_3D[parte];
+  return { cor: ap.cor ?? padrao.cor, opacidade: ap.opacidade ?? padrao.opacidade };
+}

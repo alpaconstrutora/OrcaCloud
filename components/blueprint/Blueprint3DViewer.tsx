@@ -107,6 +107,8 @@ import type { ArmaduraDaPeca, HipotesesDeArmadura } from '../../utils/blueprintA
 import { ehTransversal, segmentosDaArmaduraDoModelo } from '../../utils/blueprintArmaduraGeometria';
 import { paineisDaPolilinha, paineisDoMuro, pecaNoMundo } from '../../utils/blueprint3dPecas';
 import { pecas3dDasFolhas, type MaterialDaPecaDaEsquadria } from '../../utils/blueprintFolhas';
+import { aparenciaDaParte, corDaPeca3d } from '../../utils/blueprintAparenciaDaParte';
+import type { Material } from '../../utils/blueprintMateriais';
 import { encaixeDoModelo, modeloDoTipo } from '../../utils/blueprintModelos3d';
 import { fovVerticalGraus } from '../../utils/blueprintCamera';
 import { dimensoesDaCaptura, fracaoComConteudo, inverterLinhas } from '../../utils/blueprintCaptura';
@@ -305,6 +307,11 @@ interface Props {
    * corte e a dica de navegação — a prévia do corte da unidade mostra o que vai para a imagem. A órbita continua.
    */
   semControles?: boolean;
+  /**
+   * Frente 3a, aparência (10/12/2026): a biblioteca de materiais (org dona do estudo), por código — cada peça da
+   * esquadria toma a cor e a opacidade do material da sua parte. Ausente = as cores fixas por parte de sempre.
+   */
+  materiaisPorCodigo?: ReadonlyMap<string, Material>;
   /**
    * VER O CORTE NO 3D (13/10/2026): o plano de um corte do desenho (espaço do DESENHO,
    * mantém `normal·p + constante ≥ 0` — `corteNo3d`). Recorta junto com a caixa de corte;
@@ -1472,7 +1479,7 @@ function ArvoresDaMaquete({ arvores }: { arvores: { x: number; y: number; baseY:
   );
 }
 
-function Cena({ model, levelIds, mostrarLaje, mostrarArestas, mostrarRotulosDeRede = true, mostrarTerreno, envelope, massa, rotulosDaMassa: mostrarRotulosDaMassa, pisoDaMassa, unidadeDaMassa, onPisoDaMassa, entorno, relevo, relevoChave, extrasDoRelevo, extrasChave, mapaNoRelevo, entornoDaMaquete, ocultos, coresPorUid, selecionados, onSelecionar, onAgarrar, armadura, estilo = 'SOMBREADO', sobreOPlato }: Props) {
+function Cena({ model, levelIds, mostrarLaje, mostrarArestas, mostrarRotulosDeRede = true, mostrarTerreno, envelope, massa, rotulosDaMassa: mostrarRotulosDaMassa, pisoDaMassa, unidadeDaMassa, onPisoDaMassa, entorno, relevo, relevoChave, extrasDoRelevo, extrasChave, mapaNoRelevo, entornoDaMaquete, ocultos, coresPorUid, selecionados, onSelecionar, onAgarrar, armadura, estilo = 'SOMBREADO', sobreOPlato, materiaisPorCodigo }: Props) {
   const niveis = model.levels.filter((l) => !levelIds || levelIds.includes(l.id));
   const idsVisiveis = new Set(niveis.map((l) => l.id));
   // CONCEPÇÃO (29/10/2026): as peças do modelo saem brancas com aresta, como na Linha oculta; a massa ganha o tom e o
@@ -2128,7 +2135,7 @@ function Cena({ model, levelIds, mostrarLaje, mostrarArestas, mostrarRotulosDeRe
    * `pecas3dDasFolhas`. Sem configuração, o vão continua só o furo, como sempre.
    */
   const pecasDeEsquadria = useMemo(() => {
-    const out: { id: string; chave: string; geom: THREE.BufferGeometry; pos: [number, number, number]; rot: number; material: MaterialDaPecaDaEsquadria }[] = [];
+    const out: { id: string; chave: string; geom: THREE.BufferGeometry; pos: [number, number, number]; rot: number; material: MaterialDaPecaDaEsquadria; cor: string; opacidade: number }[] = [];
     for (const o of model.openings) {
       if (!o.configuracao || ocultos?.has(o.id) || ocultos?.has(o.wallId)) continue;
       const w = model.walls.find((x) => x.id === o.wallId);
@@ -2143,12 +2150,14 @@ function Cena({ model, levelIds, mostrarLaje, mostrarArestas, mostrarRotulosDeRe
           pos: [p.centro.x * S, (nivel.elevationMm + p.centroAlturaMm) * S, p.centro.y * S],
           rot: p.giro,
           material: p.material,
+          // Frente 3a: a aparência do material da parte; o que ele não declara, a cor fixa de sempre.
+          ...corDaPeca3d(p.material, aparenciaDaParte(p.material, o.esquadria?.materiais?.[p.material], materiaisPorCodigo)),
         });
       });
     }
     return out;
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [model.openings, model.walls, model.levels, levelIds, ocultos]);
+  }, [model.openings, model.walls, model.levels, levelIds, ocultos, materiaisPorCodigo]);
 
   /**
    * NÚCLEOS VERTICAIS NO 3D (20/09/2026, backlog P2 — P2.6): até aqui só o furo
@@ -2247,10 +2256,13 @@ function Cena({ model, levelIds, mostrarLaje, mostrarArestas, mostrarRotulosDeRe
       {pecasDeEsquadria.map((p) => (
         <mesh key={`esquadria-${p.chave}`} geometry={p.geom} position={p.pos} rotation={[0, p.rot, 0]} castShadow={p.material !== 'VIDRO'} receiveShadow {...cliqueDe(p.id)}>
           <meshStandardMaterial
-            color={selecionados?.has(p.id) ? (p.material === 'TRAVESSA' ? '#1e3a8a' : '#2563eb') : p.material === 'VIDRO' ? '#bae6fd' : p.material === 'FOLHA' ? '#a16207' : p.material === 'TRAVESSA' ? '#0f172a' : '#475569'}
-            transparent={p.material === 'VIDRO'}
-            opacity={p.material === 'VIDRO' ? 0.4 : 1}
-            depthWrite={p.material !== 'VIDRO'}
+            // A chave troca o material quando a peça passa de opaca a translúcida: o three compila `transparent` no
+            // programa e o r3f não marca `needsUpdate` — sem isto, a opacidade nova do material era ignorada.
+            key={p.opacidade < 1 ? 'translucida' : 'opaca'}
+            color={selecionados?.has(p.id) ? (p.material === 'TRAVESSA' ? '#1e3a8a' : '#2563eb') : p.cor}
+            transparent={p.opacidade < 1}
+            opacity={p.opacidade}
+            depthWrite={p.opacidade >= 1}
             roughness={p.material === 'CAIXILHO' || p.material === 'TRAVESSA' ? 0.4 : 0.7}
             metalness={p.material === 'CAIXILHO' || p.material === 'TRAVESSA' ? 0.5 : 0}
           />

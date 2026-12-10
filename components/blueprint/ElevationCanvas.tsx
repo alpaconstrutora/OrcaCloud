@@ -18,6 +18,9 @@ import {
   projetarElevacao,
 } from '../../utils/blueprintElevation';
 import { simboloDaElevacao } from '../../utils/blueprintFolhas';
+import { pinturasDasPartes, type PinturaDaParte } from '../../utils/blueprintAparenciaDaParte';
+import { pintarPartesNaTela } from '../../utils/blueprintPinturaNaTela';
+import type { Material } from '../../utils/blueprintMateriais';
 import { type ProjecaoCorte, type TerrenoParaCorte, projetarCorte } from '../../utils/blueprintCorte';
 import { comMassa, nomeDoBlocoAVista, rotulosDosPavimentos, textosDaUnidade, type BlocoNaVista, type ExibirNaMassa, type PisosDaMassa } from '../../utils/blueprintMassaNaVista';
 import { COR_DO_USO_DO_BLOCO } from '../../utils/blueprintMassa';
@@ -57,6 +60,11 @@ interface Props {
   mostrarParedesInternas?: boolean;
   /** ON (padrão) = a estrutura de concreto aparece na fachada. */
   mostrarEstrutura?: boolean;
+  /**
+   * Frente 3a, aparência (10/12/2026): a biblioteca de materiais (org dona do estudo), por código. As partes da
+   * esquadria saem na cor e na hachura do material (fachada) e o perfil cortado também (corte). Ausente = como sempre.
+   */
+  materiaisPorCodigo?: ReadonlyMap<string, Material>;
   /** Só no corte com terreno (13/10/2026): cotas de nível, corte/aterro, talude e muro. */
   mostrarCotasDoTerreno?: boolean;
   /** Só no corte com terreno (13/10/2026): a cadeia de comprimentos abaixo do desenho. */
@@ -212,6 +220,7 @@ export default function ElevationCanvas({
   terrenoChave = '',
   pisosDaMassa = null,
   exibirNaMassa,
+  materiaisPorCodigo,
   className,
 }: Props) {
   const containerRef = useRef<HTMLDivElement>(null);
@@ -238,6 +247,16 @@ export default function ElevationCanvas({
   // OS BLOCOS DE MASSA (29/10/2026): "coloquei um corte na planta porém a mensagem que recebo é nada para mostrar".
   // No corte, cortados e atrás; na fachada, todos em vista — ver `utils/blueprintMassaNaVista`.
   const massa = useMemo(() => projecao.massa ?? [], [projecao]);
+  // Frente 3a, aparência: o QUE pintar em cada esquadria (com a hachura já recortada) sai UMA vez por projeção e
+  // biblioteca — não a cada movimento ou zoom, que só redesenham.
+  const pinturasDasEsquadrias = useMemo(() => {
+    const m = new Map<object, PinturaDaParte[]>();
+    for (const o of projecao.aberturas) if (o.partes?.length) m.set(o, pinturasDasPartes(o.partes, o.materiais, materiaisPorCodigo, 'FACHADA'));
+    if (ehCorte(projecao)) {
+      for (const c of projecao.cortados) for (const v of c.vaos) if (v.perfil?.length) m.set(v, pinturasDasPartes(v.perfil, v.materiais, materiaisPorCodigo, 'CORTE'));
+    }
+    return m;
+  }, [projecao, materiaisPorCodigo]);
   const verNomesDosBlocos = exibirNaMassa?.blocos ?? true;
   const verUnidades = exibirNaMassa?.unidades ?? true;
   const verPosicao = exibirNaMassa?.posicao ?? true;
@@ -599,6 +618,8 @@ export default function ElevationCanvas({
             ctx.strokeStyle = COR_ABERTURA_BORDA;
             ctx.lineWidth = 1.25;
             ctx.strokeRect(rv.x, rv.y, rv.w, rv.h);
+            // Frente 3a: as partes pelo material (a mesma conta do PDF), sob o símbolo das folhas.
+            pintarPartesNaTela(ctx, pinturasDasEsquadrias.get(o) ?? [], retangulo, paraTela);
             // F8: as folhas e a bandeira por dentro do vão (a mesma conta do PDF e do DXF).
             for (const s of simboloDaElevacao(o)) {
               const p = paraTela({ x: s.a.u, y: s.a.v });
@@ -756,6 +777,8 @@ export default function ElevationCanvas({
           ctx.strokeStyle = COR_ABERTURA_BORDA;
           ctx.lineWidth = 1.25;
           ctx.strokeRect(p1.x, p1.y, p2.x - p1.x, p2.y - p1.y);
+          // Frente 3a: o PERFIL CORTADO da esquadria (a mesma conta do PDF).
+          pintarPartesNaTela(ctx, pinturasDasEsquadrias.get(v) ?? [], retangulo, paraTela);
         }
       }
     }
@@ -993,6 +1016,7 @@ export default function ElevationCanvas({
     }
   }, [
     projecao,
+    pinturasDasEsquadrias,
     massa,
     unidadesDaMassa,
     verNomesDosBlocos,

@@ -203,7 +203,7 @@ describe('corte · 4. a parede cortada', () => {
 
     expect(cortada.vaos).toHaveLength(1);
     // O vão ocupa TODO o trecho: o plano atravessa a espessura inteira ali.
-    expect(cortada.vaos[0]).toEqual({ uMin: -75, uMax: 75, vMin: 0, vMax: 2100 });
+    expect(cortada.vaos[0]).toEqual({ uMin: -75, uMax: 75, vMin: 0, vMax: 2100, openingId: expect.any(String) });
   });
 });
 

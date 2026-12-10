@@ -24,6 +24,7 @@ import {
   type OpcoesExportacao,
 } from '../utils/blueprintExport';
 import { projetarElevacao } from '../utils/blueprintElevation';
+import { indicePorCodigo, type Material } from '../utils/blueprintMateriais';
 
 const T = 150;
 const H = 2800;
@@ -121,5 +122,55 @@ describe('desenharElevacao', () => {
         for (const v of [y1, y2]) expect(v).toBeLessThanOrEqual(298);
       }
     }
+  });
+});
+
+describe('desenharElevacao · partes da esquadria pelo material (frente 3a, aparência)', () => {
+  function janela(): BlueprintModel {
+    const n = applyCommand(emptyModel(), { type: 'AddLevel', name: 'T', elevationMm: 0, defaultHeightMm: H }).model;
+    const w = applyCommand(n, { type: 'AddWall', levelId: n.levels[0].id, a: point(0, 0), b: point(4000, 0), thicknessMm: T, heightMm: H }).model;
+    return applyCommand(w, {
+      type: 'AddOpening',
+      wallId: w.walls[0].id,
+      kind: 'window',
+      offsetMm: 1000,
+      widthMm: 2000,
+      heightMm: 1200,
+      sillMm: 1000,
+      esquadria: { nome: 'J1', itemCode: '', descricao: '', materiais: { VIDRO: 'V-1' } },
+      configuracao: { folhas: [{ mecanismo: 'CORRER' as const, larguraPct: 50 }, { mecanismo: 'CORRER' as const, larguraPct: 50 }] },
+    }).model;
+  }
+  const vidroVerde = (codigo = 'V-1') =>
+    indicePorCodigo([
+      {
+        id: 'm', organizationId: 'org', codigo, nome: 'Vidro', fonte: 'INTERNA', unidade: 'm²', custo: 0, fabricante: null,
+        densidadeKgM3: null, condutividadeWmK: null, cor: '#00ff00', funcao: null, espessuraPadraoMm: null, propriedades: {},
+        active: true, createdAt: '', updatedAt: '',
+      },
+    ]);
+  function desenhar(mapa?: ReadonlyMap<string, Material>) {
+    const proj = projetarElevacao(janela(), { direcao: 'FRENTE' });
+    const enq = enquadrarElevacao(proj, 50, PAPEIS[0]);
+    const d = new DesenhistaDeProva();
+    desenharElevacao(d, proj, { ...opcoes(50), ...(mapa ? { materiaisPorCodigo: mapa } : {}) }, enq);
+    return d.chamadas;
+  }
+  const cor = (c: { tipo: string; args: unknown[] }) => (c.tipo === 'retangulo' ? (c.args[4] as { cor: string; espessuraMm: number }) : null);
+
+  it('vidro com material verde: preenchido depois do branco do vão e antes das linhas do símbolo', () => {
+    const ch = desenhar(vidroVerde());
+    const branco = ch.findIndex((c) => cor(c)?.cor === '#ffffff' && cor(c)?.espessuraMm === 0);
+    const verdes = ch.map((c, i) => (cor(c)?.cor === '#00ff00' && cor(c)?.espessuraMm === 0 ? i : -1)).filter((i) => i >= 0);
+    expect(branco).toBeGreaterThanOrEqual(0);
+    expect(verdes).toHaveLength(2);
+    const primeiraLinha = ch.findIndex((c, i) => i > branco && c.tipo === 'linha');
+    expect(verdes.every((i) => i > branco && i < primeiraLinha)).toBe(true);
+  });
+
+  it('sem biblioteca, ou com código fora dela: o desenho de hoje, chamada por chamada', () => {
+    const hoje = desenhar();
+    expect(desenhar(vidroVerde('OUTRO'))).toEqual(hoje);
+    expect(hoje.some((c) => cor(c)?.cor === '#00ff00')).toBe(false);
   });
 });

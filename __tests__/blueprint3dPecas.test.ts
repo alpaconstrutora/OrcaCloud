@@ -73,3 +73,22 @@ describe('peça no 3D · a mesma convenção da parede', () => {
     expect(alto.pos[1]).toBeCloseTo((3000 + 2200 + 150) * S_3D, 6);
   });
 });
+
+// Guarda-corpo por peças (10/12/2026): a caixa de cada sólido no mundo — a mesma convenção do painel.
+import { caixasDaPecaNoMundo } from '../utils/blueprint3dPecas';
+
+describe('caixasDaPecaNoMundo', () => {
+  const solido = (direcao: { x: number; y: number }) => ({ pecaId: 'p1', arranjo: 'CONTINUA' as const, trecho: 1, centro: { x: 1000, y: 500 }, direcao, comprimentoMm: 3000, larguraMm: 50, zMinMm: 1060, zMaxMm: 1100 });
+  it('centro, altura no nível, giro e medidas (comprimento × altura × largura) em metros', () => {
+    const [c] = caixasDaPecaNoMundo([solido({ x: 1, y: 0 })], 3000);
+    expect(c.pos[0]).toBeCloseTo(1, 9);
+    expect(c.pos[1]).toBeCloseTo(4.08, 9);
+    expect(c.pos[2]).toBeCloseTo(0.5, 9);
+    expect(c.rot).toBeCloseTo(0, 9);
+    expect(c.dims.map((d) => Number(d.toFixed(9)))).toEqual([3, 0.04, 0.05]);
+  });
+  it('na direção +y de planta o giro é −π/2, como o do painel', () => {
+    expect(caixasDaPecaNoMundo([solido({ x: 0, y: 1 })], 0)[0].rot).toBeCloseTo(-Math.PI / 2, 9);
+    expect(caixasDaPecaNoMundo([solido({ x: 0, y: 1 })], 0)[0].rot).toBeCloseTo(paineisDaPolilinha([{ x: 0, y: 0 }, { x: 0, y: 1000 }], 1100, 0)[0].rot, 9);
+  });
+});

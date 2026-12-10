@@ -105,7 +105,9 @@ import { FONTE_DO_MAPA, ladrilhoAcima, NIVEIS_DE_RECUO, urlDoLadrilho, uvNaCaixa
 import { doDesenhoParaMundo, ESCALA_DO_DESENHO_NO_MUNDO, planoNoMundo } from '../../utils/blueprint3dEspelho';
 import type { ArmaduraDaPeca, HipotesesDeArmadura } from '../../utils/blueprintArmadura';
 import { ehTransversal, segmentosDaArmaduraDoModelo } from '../../utils/blueprintArmaduraGeometria';
-import { paineisDaPolilinha, paineisDoMuro, pecaNoMundo } from '../../utils/blueprint3dPecas';
+import { caixasDaPecaNoMundo, paineisDaPolilinha, paineisDoMuro, pecaNoMundo } from '../../utils/blueprint3dPecas';
+import { aparenciaDaPeca, solidosDoGuardaCorpo } from '../../utils/blueprintGuardaCorpoPecas';
+import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import { pecas3dDasFolhas, type MaterialDaPecaDaEsquadria } from '../../utils/blueprintFolhas';
 import { aparenciaDaParte, corDaPeca3d } from '../../utils/blueprintAparenciaDaParte';
 import type { Material } from '../../utils/blueprintMateriais';
@@ -2102,6 +2104,8 @@ function Cena({ model, levelIds, mostrarLaje, mostrarArestas, mostrarRotulosDeRe
   const paineisDeGuardaCorpo = useMemo(() => {
     const out: { id: string; chave: string; geom: THREE.BufferGeometry; pos: [number, number, number]; rot: number; material: string; sugerido: boolean }[] = [];
     for (const g of model.guardaCorpos ?? []) {
+      // Com peças, quem desenha é `pecasDeGuardaCorpo`.
+      if (g.pecas?.length) continue;
       if (!levelIds || !levelIds.includes(g.levelId)) continue;
       if (ocultos?.has(g.id)) continue;
       const nivel = model.levels.find((l) => l.id === g.levelId);
@@ -2114,6 +2118,39 @@ function Cena({ model, levelIds, mostrarLaje, mostrarArestas, mostrarRotulosDeRe
     return out;
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [model.guardaCorpos, model.levels, levelIds, ocultos]);
+
+  /**
+   * GUARDA-CORPO POR PEÇAS (10/12/2026): o guarda-corpo COM lista vira uma malha por (guarda-corpo, peça) — as caixas
+   * da peça unidas numa geometria só (o gradil tem centenas de balaústres) —, na cor e opacidade do material da peça.
+   */
+  const pecasDeGuardaCorpo = useMemo(() => {
+    const out: { id: string; chave: string; geom: THREE.BufferGeometry; cor: string; opacidade: number }[] = [];
+    for (const g of model.guardaCorpos ?? []) {
+      if (!g.pecas?.length) continue;
+      if (!levelIds || !levelIds.includes(g.levelId)) continue;
+      if (ocultos?.has(g.id)) continue;
+      const nivel = model.levels.find((l) => l.id === g.levelId);
+      if (!nivel) continue;
+      const solidos = solidosDoGuardaCorpo(g, model.walls.filter((w) => w.levelId === g.levelId));
+      for (const p of g.pecas) {
+        const caixas = caixasDaPecaNoMundo(solidos.filter((s) => s.pecaId === p.id), nivel.elevationMm);
+        if (caixas.length === 0) continue;
+        const partes = caixas.map((c) => {
+          const geo = new THREE.BoxGeometry(...c.dims);
+          geo.rotateY(c.rot);
+          geo.translate(...c.pos);
+          return geo;
+        });
+        const geom = partes.length === 1 ? partes[0] : mergeGeometries(partes, false);
+        if (partes.length > 1) partes.forEach((x) => x.dispose());
+        if (!geom) continue;
+        const ap = aparenciaDaPeca(p, g.material, materiaisPorCodigo);
+        out.push({ id: g.id, chave: `${g.id}-${p.id}`, geom, cor: ap.cor, opacidade: g.sugerido ? Math.min(ap.opacidade, 0.45) : ap.opacidade });
+      }
+    }
+    return out;
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [model.guardaCorpos, model.walls, model.levels, levelIds, ocultos, materiaisPorCodigo]);
 
   // MURO (0.104.0): a alvenaria e a grade por trecho cheio, a base no terreno (os portões são vãos).
   const paineisDeMuro = useMemo(() => {
@@ -2246,6 +2283,20 @@ function Cena({ model, levelIds, mostrarLaje, mostrarArestas, mostrarRotulosDeRe
       {paineisDeGuardaCorpo.map((g) => (
         <mesh key={`guarda-corpo-${g.chave}`} geometry={g.geom} position={g.pos} rotation={[0, g.rot, 0]} castShadow receiveShadow {...cliqueDe(g.id)}>
           <meshStandardMaterial color={selecionados?.has(g.id) ? '#2563eb' : g.material === 'VIDRO' ? '#bae6fd' : g.material === 'MADEIRA' ? '#a16207' : g.material === 'ALVENARIA' ? '#e7e5e4' : '#334155'} transparent={g.material === 'VIDRO' || g.sugerido} opacity={g.sugerido ? 0.45 : g.material === 'VIDRO' ? 0.4 : 1} roughness={g.material === 'INOX' ? 0.2 : 0.7} metalness={g.material === 'INOX' || g.material === 'METALICO' ? 0.6 : 0} />
+        </mesh>
+      ))}
+      {pecasDeGuardaCorpo.map((p) => (
+        <mesh key={`guarda-corpo-peca-${p.chave}`} geometry={p.geom} castShadow={p.opacidade >= 1} receiveShadow {...cliqueDe(p.id)}>
+          <meshStandardMaterial
+            // A chave troca o material quando a peça passa de opaca a translúcida (o three compila `transparent`).
+            key={p.opacidade < 1 ? 'translucida' : 'opaca'}
+            color={selecionados?.has(p.id) ? '#2563eb' : p.cor}
+            transparent={p.opacidade < 1}
+            opacity={p.opacidade}
+            depthWrite={p.opacidade >= 1}
+            roughness={0.6}
+            metalness={0.3}
+          />
         </mesh>
       ))}
       {paineisDeMuro.map((m) => (

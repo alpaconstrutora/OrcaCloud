@@ -96,6 +96,28 @@ export function paineisDaPolilinha(
   return saida;
 }
 
+/** Guarda-corpo por peças (10/12/2026): uma caixa no mundo — `dims` = comprimento × altura × largura, em metros. */
+export interface CaixaNoMundo {
+  pos: [number, number, number];
+  rot: number;
+  dims: [number, number, number];
+}
+
+/**
+ * As caixas dos sólidos de uma peça do guarda-corpo (`solidosDoGuardaCorpo`), na convenção do painel e da parede:
+ * o X local é a direção do trecho, o giro tem o sinal invertido porque o Z do mundo é o y do modelo.
+ */
+export function caixasDaPecaNoMundo(
+  solidos: readonly { centro: Ponto2D; direcao: Ponto2D; comprimentoMm: number; larguraMm: number; zMinMm: number; zMaxMm: number }[],
+  elevacaoDoNivelMm: number,
+): CaixaNoMundo[] {
+  return solidos.map((s) => ({
+    pos: [s.centro.x * S_3D, (elevacaoDoNivelMm + (s.zMinMm + s.zMaxMm) / 2) * S_3D, s.centro.y * S_3D],
+    rot: -Math.atan2(s.direcao.y, s.direcao.x),
+    dims: [s.comprimentoMm * S_3D, (s.zMaxMm - s.zMinMm) * S_3D, s.larguraMm * S_3D],
+  }));
+}
+
 /** MURO (0.104.0): um painel por trecho cheio e por PARTE (a alvenaria e a grade do misto). */
 export interface PainelDeMuro extends PainelNoMundo {
   parte: 'ALVENARIA' | 'GRADE';

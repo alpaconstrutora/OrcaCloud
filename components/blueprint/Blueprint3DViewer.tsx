@@ -2256,6 +2256,9 @@ function Cena({ model, levelIds, mostrarLaje, mostrarArestas, mostrarRotulosDeRe
       {pecasDeEsquadria.map((p) => (
         <mesh key={`esquadria-${p.chave}`} geometry={p.geom} position={p.pos} rotation={[0, p.rot, 0]} castShadow={p.material !== 'VIDRO'} receiveShadow {...cliqueDe(p.id)}>
           <meshStandardMaterial
+            // A chave troca o material quando a peça passa de opaca a translúcida: o three compila `transparent` no
+            // programa e o r3f não marca `needsUpdate` — sem isto, a opacidade nova do material era ignorada.
+            key={p.opacidade < 1 ? 'translucida' : 'opaca'}
             color={selecionados?.has(p.id) ? (p.material === 'TRAVESSA' ? '#1e3a8a' : '#2563eb') : p.cor}
             transparent={p.opacidade < 1}
             opacity={p.opacidade}

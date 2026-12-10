@@ -14279,7 +14279,7 @@ export default function BlueprintEditor({ study, branchId, onBack, onTrocarRamo,
             Boxes,
             'Arquitetura',
           )}
-          <TelaModelosDeComponentes catalogo={propsDoCatalogoDeTipos} esquadrias={propsDosModelosDeEsquadria} />
+          <TelaModelosDeComponentes catalogo={propsDoCatalogoDeTipos} esquadrias={propsDosModelosDeEsquadria} materiais={biblioteca.materiais} />
         </div>
       )}
       {telaAberta === 'parametros' && (
@@ -18597,6 +18597,7 @@ export default function BlueprintEditor({ study, branchId, onBack, onTrocarRamo,
             <div className="flex h-full">
               <div className="relative h-full min-w-0 flex-1">
                 <BlueprintCanvas
+                  materiaisPorCodigo={bibliotecaDaAparencia.porCodigo}
                   pressoesDaAgua={pressoesDaAgua}
                   referenciasEmPlanta={referenciasEmPlanta.length ? referenciasEmPlanta : undefined}
                   mapaDeFundo={mapaDeFundo}

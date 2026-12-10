@@ -14,6 +14,7 @@
 // assinatura" é o único vínculo — apagar um tipo não mexe em planta nenhuma.
 
 import type { BlueprintModel } from './blueprintKernel';
+import { pecasPadrao } from './blueprintGuardaCorpoPecas';
 import {
   ROTULO_DA_FAMILIA_DE_TIPO,
   assinaturaDoTipo,
@@ -89,8 +90,9 @@ export const SEMENTES_DE_TIPOS: readonly SementeDeTipo[] = [
   { nome: 'Telhado fibrocimento 10 %', propriedades: { familia: 'TELHADO', inclinacaoPct: 10, baseMm: 2800, espessuraMm: 100 } },
   // MODELOS DE COMPONENTES (09/12/2026): guarda-corpo pela NBR 14718 (1,10 m), muro de divisa usual e as vagas do
   // kernel (`DIMENSAO_DA_VAGA`). Quem tem outro padrão cria o seu na tela Modelos de componentes.
-  { nome: 'Guarda-corpo metálico 1,10 m', propriedades: { familia: 'GUARDA_CORPO', tipo: 'GUARDA_CORPO', material: 'METALICO', alturaMm: 1100, espessuraMm: 50, itemCode: '', descricao: '' } },
-  { nome: 'Guarda-corpo de vidro 1,10 m', propriedades: { familia: 'GUARDA_CORPO', tipo: 'GUARDA_CORPO', material: 'VIDRO', alturaMm: 1100, espessuraMm: 50, itemCode: '', descricao: '' } },
+  // Guarda-corpo por peças (10/12/2026): as sementes já vêm detalhadas (organização que já as tem não muda).
+  { nome: 'Guarda-corpo metálico 1,10 m', propriedades: { familia: 'GUARDA_CORPO', tipo: 'GUARDA_CORPO', material: 'METALICO', alturaMm: 1100, espessuraMm: 50, itemCode: '', descricao: '', pecas: pecasPadrao('GUARDA_CORPO', 'METALICO', 1100, 50) } },
+  { nome: 'Guarda-corpo de vidro 1,10 m', propriedades: { familia: 'GUARDA_CORPO', tipo: 'GUARDA_CORPO', material: 'VIDRO', alturaMm: 1100, espessuraMm: 50, itemCode: '', descricao: '', pecas: pecasPadrao('GUARDA_CORPO', 'VIDRO', 1100, 50) } },
   { nome: 'Muro de alvenaria 2,00 m · 15 cm', propriedades: { familia: 'MURO', tipo: 'ALVENARIA', alturaMm: 2000, espessuraMm: 150 } },
   { nome: 'Vaga comum 2,50 × 5,00 m', propriedades: { familia: 'VAGA', tipo: 'COMUM', larguraMm: 2500, comprimentoMm: 5000 } },
   { nome: 'Vaga PCD 3,70 × 5,00 m', propriedades: { familia: 'VAGA', tipo: 'PCD', larguraMm: 3700, comprimentoMm: 5000 } },

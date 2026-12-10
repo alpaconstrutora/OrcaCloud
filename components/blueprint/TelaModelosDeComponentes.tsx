@@ -12,6 +12,9 @@ import React, { useState } from 'react';
 import { TabsBar, type TabsBarItem } from '../ui/TabsBar';
 import TelaCatalogoDeTipos from './TelaCatalogoDeTipos';
 import TabelaDeModelosDeEsquadria from './TabelaDeModelosDeEsquadria';
+import PecasDoGuardaCorpo from './PecasDoGuardaCorpo';
+import type { Material } from '../../utils/blueprintMateriais';
+import type { PropriedadesDoTipo } from '../../utils/blueprintTipos';
 import type { FamiliaDeTipo } from '../../utils/blueprintTipos';
 import type { TipoDeEsquadria } from '../../services/blueprintOpeningTypeService';
 
@@ -36,9 +39,32 @@ type PropsDasEsquadrias = Omit<React.ComponentProps<typeof TabelaDeModelosDeEsqu
 interface Props {
   catalogo: PropsDoCatalogo;
   esquadrias: PropsDasEsquadrias;
+  /** Guarda-corpo por peças: a biblioteca de materiais, para o material de cada peça do modelo. */
+  materiais?: readonly Material[];
 }
 
-export default function TelaModelosDeComponentes({ catalogo, esquadrias }: Props) {
+const SEM_MATERIAIS: readonly Material[] = [];
+
+/** A seção "Peças" no drawer do modelo de guarda-corpo (10/12/2026); nas outras famílias, nada. */
+function secaoDePecas(materiais: readonly Material[]) {
+  return (p: PropriedadesDoTipo, mudar: (p: PropriedadesDoTipo) => void) =>
+    p.familia === 'GUARDA_CORPO' ? (
+      <PecasDoGuardaCorpo
+        pecas={p.pecas}
+        tipo={p.tipo}
+        vedacao={p.material}
+        alturaMm={p.alturaMm}
+        espessuraMm={p.espessuraMm}
+        materiais={materiais}
+        onMudar={(pecas) => {
+          const { pecas: _antes, ...resto } = p;
+          mudar(pecas ? { ...resto, pecas } : resto);
+        }}
+      />
+    ) : null;
+}
+
+export default function TelaModelosDeComponentes({ catalogo, esquadrias, materiais = SEM_MATERIAIS }: Props) {
   const [aba, setAba] = useState<Aba>('portas');
   const atual = ABAS.find((a) => a.id === aba)!;
   const contagem = (a: (typeof ABAS)[number]) =>
@@ -55,7 +81,7 @@ export default function TelaModelosDeComponentes({ catalogo, esquadrias }: Props
       {atual.kinds ? (
         <TabelaDeModelosDeEsquadria key={aba} {...esquadrias} kinds={atual.kinds} />
       ) : (
-        <TelaCatalogoDeTipos key={aba} {...catalogo} familias={[atual.familia!]} nomeDoItem="modelo" />
+        <TelaCatalogoDeTipos key={aba} {...catalogo} familias={[atual.familia!]} nomeDoItem="modelo" secaoExtra={atual.familia === 'GUARDA_CORPO' ? secaoDePecas(materiais) : undefined} />
       )}
     </div>
   );

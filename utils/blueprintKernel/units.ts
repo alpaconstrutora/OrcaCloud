@@ -849,7 +849,16 @@
  * (correr, fixa e janela: vidro). Ausentes = as chaves não existem e o payload é o de antes; a assinatura ganha sufixo
  * só quando há. Goldens e marcos passaram com a string em 0.117.0.
  */
-export const KERNEL_VERSION = 'blueprint-kernel-ts-0.118.0';
+/**
+ * ─── 0.118.0 → 0.119.0 (10/12/2026) — PEÇAS DO GUARDA-CORPO ───────────────────
+ *
+ * Pedido (frente 3a): "partes do guarda-corpo", também na planta, com rodapé, travessa e chapim, e "se for necessário
+ * incluir uma peça seja possível". `GuardaCorpo.pecas?` — a lista editável de peças de três arranjos (CONTINUA,
+ * REPETIDA, PAINEL), cada uma com o código do material da biblioteca. `AddGuardaCorpo`/`SetGuardaCorpoProps` aceitam
+ * `pecas` (`null` tira). O kernel valida só a forma (`BAD_GUARD_PART`). Ausente = a chave não existe e o payload é o de
+ * antes. Goldens e marcos passaram com a string em 0.118.0.
+ */
+export const KERNEL_VERSION = 'blueprint-kernel-ts-0.119.0';
 
 /**
  * Tolerância de junção/snap em milímetros.

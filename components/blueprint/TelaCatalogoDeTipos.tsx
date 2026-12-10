@@ -45,6 +45,11 @@ interface Props {
   onSemear: (lista: SementeDeTipo[]) => Promise<void>;
   /** Copia os tipos ativos para outra organização (quem chama abre o modal de organização). */
   onCopiar: (lista: SementeDeTipo[]) => Promise<void>;
+  /**
+   * Guarda-corpo por peças (10/12/2026): uma seção a mais no drawer de propriedades, abaixo dos campos numéricos — o que
+   * ela muda (`mudar`) vai junto ao gravar. Recebe as propriedades com os números já digitados. Ausente = sem seção.
+   */
+  secaoExtra?: (propriedades: PropriedadesDoTipo, mudar: (p: PropriedadesDoTipo) => void) => React.ReactNode;
 }
 
 const COLUNAS: StandardTableColumn[] = [
@@ -56,11 +61,11 @@ const COLUNAS: StandardTableColumn[] = [
   { key: 'status', label: 'Status', width: 90 },
 ];
 
-export default function TelaCatalogoDeTipos({ tipos: todos, familias, nomeDoItem = 'tipo', onCriar, carregando, indisponivel, usos, nomeDaOrg, mostrarOrg, onRenomear, onEditarPropriedades, onAtivar, onExcluir, onSemear, onCopiar }: Props) {
+export default function TelaCatalogoDeTipos({ tipos: todos, familias, nomeDoItem = 'tipo', onCriar, carregando, indisponivel, usos, nomeDaOrg, mostrarOrg, onRenomear, onEditarPropriedades, onAtivar, onExcluir, onSemear, onCopiar, secaoExtra }: Props) {
   const confirmar = useConfirm();
   const [editando, setEditando] = useState<{ id: string; nome: string } | null>(null);
   /** F15: o tipo cujas propriedades estão abertas no painel, com os valores digitados. */
-  const [propriedades, setPropriedades] = useState<{ tipo: TipoDoCatalogo; valores: Record<string, string>; erro: string | null } | null>(null);
+  const [propriedades, setPropriedades] = useState<{ tipo: TipoDoCatalogo; valores: Record<string, string>; erro: string | null; base: PropriedadesDoTipo } | null>(null);
   const [erro, setErro] = useState<string | null>(null);
   const [aviso, setAviso] = useState<string | null>(null);
   const [ocupado, setOcupado] = useState(false);
@@ -107,12 +112,13 @@ export default function TelaCatalogoDeTipos({ tipos: todos, familias, nomeDoItem
   }
 
   function abrirPropriedades(t: TipoDoCatalogo) {
-    setPropriedades({ tipo: t, valores: Object.fromEntries(camposEditaveisDoTipo(t.propriedades).map((c) => [c.chave, String(c.valor)])), erro: null });
+    setPropriedades({ tipo: t, valores: Object.fromEntries(camposEditaveisDoTipo(t.propriedades).map((c) => [c.chave, String(c.valor)])), erro: null, base: t.propriedades });
   }
 
   async function salvarPropriedades() {
     if (!propriedades || !onEditarPropriedades) return;
-    const r = aplicarCamposAoTipo(propriedades.tipo.propriedades, propriedades.valores);
+    // `base`: as propriedades com o que a seção extra mudou (as peças do guarda-corpo); os números vêm dos campos.
+    const r = aplicarCamposAoTipo(propriedades.base, propriedades.valores);
     if ('erro' in r) {
       setPropriedades({ ...propriedades, erro: r.erro });
       return;
@@ -306,6 +312,8 @@ export default function TelaCatalogoDeTipos({ tipos: todos, familias, nomeDoItem
           </SheetHeader>
           <SheetPanel className="p-6">
             <div className="space-y-3" data-testid="propriedades-do-tipo">
+            {/* O erro vai NO TOPO: a seção extra (peças do guarda-corpo) é uma tabela, e nada fica abaixo de tabela. */}
+            {propriedades.erro && <p className="rounded-[6px] border border-red-200 bg-red-50 px-3 py-2 text-xs text-red-800" data-testid="erro-das-propriedades">{propriedades.erro}</p>}
             {camposEditaveisDoTipo(propriedades.tipo.propriedades).map((c) => (
               <label key={c.chave} className="flex items-center justify-between gap-3 text-sm text-slate-700">
                 <span>{c.rotulo}</span>
@@ -318,7 +326,13 @@ export default function TelaCatalogoDeTipos({ tipos: todos, familias, nomeDoItem
                 />
               </label>
             ))}
-            {propriedades.erro && <p className="rounded-[6px] border border-red-200 bg-red-50 px-3 py-2 text-xs text-red-800" data-testid="erro-das-propriedades">{propriedades.erro}</p>}
+            {secaoExtra?.(
+              (() => {
+                const r = aplicarCamposAoTipo(propriedades.base, propriedades.valores);
+                return 'erro' in r ? propriedades.base : r.propriedades;
+              })(),
+              (p) => setPropriedades({ ...propriedades, base: p, erro: null }),
+            )}
             </div>
           </SheetPanel>
           <SheetFooter>

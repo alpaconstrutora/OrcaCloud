@@ -2487,6 +2487,91 @@ export const ESPESSURA_NOMINAL_DO_GUARDA_CORPO_MM = 50;
 /** Tamanho máximo do nome do modelo copiado para guarda-corpo, muro e vaga (0.117.0). */
 export const MAX_NOME_DO_MODELO = 80;
 
+/**
+ * PEÇAS DO GUARDA-CORPO (0.119.0, 10/12/2026 — `docs/planos/2026-12-10-guarda-corpo-pecas.md`): a lista editável de
+ * peças (corrimão, montante, vidro, rodapé, travessa, chapim… ou qualquer outra que o usuário inclua). Toda peça é de um
+ * de três ARRANJOS — contínua (perfil ao longo da polilinha, orçada em m), repetida (uma a cada no máximo X mm, em un)
+ * e painel (preenche entre duas alturas, em m²). A geometria sai de `utils/blueprintGuardaCorpoPecas.ts`.
+ *
+ * O kernel valida só a FORMA. O `de < ate` resolvido contra a altura NÃO é conferido aqui: baixar a altura do
+ * guarda-corpo pode deixar uma peça sem tamanho, e isso não pode travar a edição das outras — quem confere é o drawer.
+ */
+export const ARRANJOS_DE_PECA = ['CONTINUA', 'REPETIDA', 'PAINEL'] as const;
+export type ArranjoDePeca = (typeof ARRANJOS_DE_PECA)[number];
+/** Uma altura da peça: do piso do pavimento ('PISO') ou para baixo a partir do topo do guarda-corpo ('TOPO'). mm inteiro ≥ 0. */
+export interface AlturaDaPeca {
+  ref: 'PISO' | 'TOPO';
+  mm: number;
+}
+export interface PecaDoGuardaCorpo {
+  /** 'p1', 'p2'… único na peça. */
+  id: string;
+  /** 1–`MAX_NOME_DA_PECA` caracteres, aparado. */
+  nome: string;
+  arranjo: ArranjoDePeca;
+  de: AlturaDaPeca;
+  ate: AlturaDaPeca;
+  /** Transversal à linha, mm inteiro > 0 (no painel, a espessura). */
+  larguraMm: number;
+  /** Só REPETIDA: medida ao longo da linha, mm inteiro > 0. */
+  comprimentoMm?: number;
+  /** Só REPETIDA: distância máxima entre duas, mm inteiro ≥ `ESPACAMENTO_MINIMO_DA_PECA_MM`. */
+  espacamentoMm?: number;
+  /** Código na biblioteca de materiais; ausente = aparência padrão. */
+  material?: string;
+}
+export const MAX_PECAS_DO_GUARDA_CORPO = 12;
+export const MAX_NOME_DA_PECA = 40;
+export const ESPACAMENTO_MINIMO_DA_PECA_MM = 50;
+
+/** A lista validada e normalizada (cópia; `undefined` quando vazia). Erro de forma = `BAD_GUARD_PART`. */
+export function normalizarPecasDoGuardaCorpo(p: unknown, onde: string): PecaDoGuardaCorpo[] | undefined {
+  if (p == null) return undefined;
+  const erro = (msg: string) => new KernelError('BAD_GUARD_PART', `Peças do guarda-corpo em ${onde}: ${msg}`);
+  if (!Array.isArray(p)) throw erro('não são uma lista');
+  if (p.length > MAX_PECAS_DO_GUARDA_CORPO) throw erro(`no máximo ${MAX_PECAS_DO_GUARDA_CORPO} peças; recebeu ${p.length}`);
+  const inteiro = (v: unknown, nome: string, min: number): number => {
+    if (typeof v !== 'number' || !Number.isInteger(v) || v < min) throw erro(`${nome} tem de ser inteiro ≥ ${min} mm`);
+    return v;
+  };
+  const altura = (a: unknown, nome: string): AlturaDaPeca => {
+    const x = a as Partial<AlturaDaPeca> | null;
+    if (!x || typeof x !== 'object' || (x.ref !== 'PISO' && x.ref !== 'TOPO')) throw erro(`${nome} precisa de ref PISO ou TOPO`);
+    return { ref: x.ref, mm: inteiro(x.mm, nome, 0) };
+  };
+  const ids = new Set<string>();
+  const saida = p.map((bruta, i): PecaDoGuardaCorpo => {
+    const x = (bruta ?? {}) as Partial<PecaDoGuardaCorpo>;
+    const id = typeof x.id === 'string' ? x.id.trim() : '';
+    if (!id) throw erro(`a peça ${i + 1} não tem id`);
+    if (ids.has(id)) throw erro(`id repetido: ${id}`);
+    ids.add(id);
+    const nome = typeof x.nome === 'string' ? x.nome.trim() : '';
+    if (!nome || nome.length > MAX_NOME_DA_PECA) throw erro(`o nome da peça ${id} tem de ter de 1 a ${MAX_NOME_DA_PECA} caracteres`);
+    if (!(ARRANJOS_DE_PECA as readonly string[]).includes(x.arranjo as string)) throw erro(`arranjo desconhecido na peça ${id}: ${String(x.arranjo)}`);
+    const arranjo = x.arranjo as ArranjoDePeca;
+    const repetida = arranjo === 'REPETIDA';
+    if (!repetida && (x.comprimentoMm !== undefined || x.espacamentoMm !== undefined)) throw erro(`comprimento e espaçamento são só da peça repetida (${id})`);
+    let material: string | undefined;
+    if (x.material != null) {
+      if (typeof x.material !== 'string') throw erro(`o material da peça ${id} não é texto`);
+      material = x.material.trim() || undefined;
+      if (material && /\s/.test(material)) throw erro(`o código do material da peça ${id} não pode ter espaço: "${material}"`);
+    }
+    return {
+      id,
+      nome,
+      arranjo,
+      de: altura(x.de, `de (${id})`),
+      ate: altura(x.ate, `ate (${id})`),
+      larguraMm: inteiro(x.larguraMm, `largura (${id})`, 1),
+      ...(repetida ? { comprimentoMm: inteiro(x.comprimentoMm, `comprimento (${id})`, 1), espacamentoMm: inteiro(x.espacamentoMm, `espaçamento (${id})`, ESPACAMENTO_MINIMO_DA_PECA_MM) } : {}),
+      ...(material ? { material } : {}),
+    };
+  });
+  return saida.length > 0 ? saida : undefined;
+}
+
 export interface GuardaCorpo {
   id: ObjectId;
   uid: ElementUid;
@@ -2515,6 +2600,8 @@ export interface GuardaCorpo {
    * `esquadria.nome`. Ausente = sem modelo. Até `MAX_NOME_DO_MODELO` caracteres, sem espaço nas pontas.
    */
   modelo?: string;
+  /** PEÇAS (0.119.0): a lista editável de peças; ausente = o desenho de sempre (uma placa). Ver `PecaDoGuardaCorpo`. */
+  pecas?: PecaDoGuardaCorpo[];
 }
 
 /**
@@ -4781,7 +4868,7 @@ export function cloneModel(model: BlueprintModel): BlueprintModel {
     nucleos: (model.nucleos ?? []).map((n) => ({ ...n, ring: n.ring.map((p) => ({ ...p })), ...(n.parametros ? { parametros: { ...n.parametros } } : {}) })),
     vagas: (model.vagas ?? []).map((v) => ({ ...v, at: { ...v.at }, ...(v.parametros ? { parametros: { ...v.parametros } } : {}) })),
     componentes: (model.componentes ?? []).map((c) => ({ ...c, at: { ...c.at }, ...(c.parametros ? { parametros: { ...c.parametros } } : {}) })),
-    guardaCorpos: (model.guardaCorpos ?? []).map((g) => ({ ...g, pontos: g.pontos.map((p) => ({ ...p })), ...(g.parametros ? { parametros: { ...g.parametros } } : {}) })),
+    guardaCorpos: (model.guardaCorpos ?? []).map((g) => ({ ...g, pontos: g.pontos.map((p) => ({ ...p })), ...(g.parametros ? { parametros: { ...g.parametros } } : {}), ...(g.pecas ? { pecas: g.pecas.map((q) => ({ ...q, de: { ...q.de }, ate: { ...q.ate } })) } : {}) })),
     anotacoes: (model.anotacoes ?? []).map((a) => ({ ...a, vista: { ...a.vista }, pontos: a.pontos.map((p) => ({ ...p })), ...(a.parametros ? { parametros: { ...a.parametros } } : {}), ...(a.revisao ? { revisao: { ...a.revisao } } : {}) })),
     vistasDependentes: (model.vistasDependentes ?? []).map((v) => ({ ...v, recorte: { ...v.recorte } })),
     subRegioes: (model.subRegioes ?? []).map((s) => ({ ...s, pontos: s.pontos.map((p) => ({ ...p })), ...(s.parametros ? { parametros: { ...s.parametros } } : {}) })),

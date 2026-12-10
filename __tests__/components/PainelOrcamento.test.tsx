@@ -517,3 +517,28 @@ describe('PainelOrcamento · bloco das partes da esquadria (frente 3a)', () => {
     expect(linhas.slice(0, i).some((r) => /KIT-PORTA/.test(r.textContent ?? ''))).toBe(true);
   });
 });
+
+describe('PainelOrcamento · bloco das peças do guarda-corpo', () => {
+  it('a prévia mostra as peças do guarda-corpo num bloco próprio, depois do das partes da esquadria', async () => {
+    preverLancamentos.mockResolvedValue({
+      entries: [
+        { id: 'bp:std_1:guarda-corpo-peca:REPETIDA:MT-1', sinapiItem: { code: 'MT-1', description: 'Montante', unit: 'UN', price: 30 }, quantity: 3, phase: '', group: 'Guarda-corpos — peças' },
+        { id: 'bp:std_1:esquadria-parte:VIDRO:VID-6', sinapiItem: { code: 'VID-6', description: 'Vidro', unit: 'M2', price: 50 }, quantity: 2.87, phase: '', group: 'Esquadrias — partes' },
+        { id: 'bp:std_1:esquadria:p1', sinapiItem: { code: 'KIT-PORTA', description: 'Porta', unit: 'UN', price: 50 }, quantity: 2, phase: '', group: 'Esquadrias' },
+      ],
+      divergencias: [],
+      contexto: CONTEXTO,
+      totalEstimado: 333.5,
+      cobertura: COBERTURA,
+    });
+    await montar();
+    await userEvent.click(screen.getByRole('button', { name: /prévia/i }));
+    const pecas = await screen.findByRole('rowheader', { name: 'Guarda-corpos — peças' });
+    const partes = screen.getByRole('rowheader', { name: 'Esquadrias — partes' });
+    const linhas = screen.getAllByRole('row');
+    const i = linhas.findIndex((r) => r.contains(pecas));
+    expect(linhas[i + 1]).toHaveTextContent('MT-1');
+    expect(linhas.findIndex((r) => r.contains(partes))).toBeLessThan(i);
+    expect(linhas.slice(0, i).some((r) => /KIT-PORTA/.test(r.textContent ?? ''))).toBe(true);
+  });
+});

@@ -53,3 +53,32 @@ describe('tela Modelos de componentes', () => {
     expect(screen.getByRole('button', { name: /novo modelo/i })).toBeTruthy();
   });
 });
+
+// Guarda-corpo por peças (10/12/2026): o drawer de propriedades do modelo de guarda-corpo tem a seção Peças.
+import { fireEvent } from '@testing-library/react';
+import { vi } from 'vitest';
+import { pecasPadrao } from '../../utils/blueprintGuardaCorpoPecas';
+
+describe('modelo de guarda-corpo: peças no drawer', () => {
+  it('"Detalhar peças" e Gravar: as propriedades gravadas levam a lista padrão', async () => {
+    const onEditarPropriedades = vi.fn(async () => {});
+    render(
+      <ConfirmProvider>
+        <TelaModelosDeComponentes
+          catalogo={{
+            tipos: [tipo('g1', 'GC da varanda', { familia: 'GUARDA_CORPO', tipo: 'GUARDA_CORPO', material: 'VIDRO', alturaMm: 1100, espessuraMm: 50, itemCode: '', descricao: '' })],
+            carregando: false, indisponivel: null, usos: new Map(), nomeDaOrg: () => 'Org', mostrarOrg: false,
+            onRenomear: nada, onAtivar: nada, onExcluir: nada, onSemear: nada, onCopiar: nada, onCriar: nada, onEditarPropriedades,
+          }}
+          esquadrias={{ tipos: [], usos: new Map(), carregando: false, onGravar: nada, onAtivar: nada, onExcluir: nada, onSemear: nada }}
+        />
+      </ConfirmProvider>,
+    );
+    await userEvent.setup().click(screen.getByRole('tab', { name: /^Guarda-corpos/ }));
+    fireEvent.click(screen.getByRole('button', { name: 'Editar propriedades de GC da varanda' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Detalhar peças' }));
+    fireEvent.click(screen.getByTestId('salvar-propriedades-do-tipo'));
+    await vi.waitFor(() => expect(onEditarPropriedades).toHaveBeenCalled());
+    expect(onEditarPropriedades.mock.calls[0][1]).toMatchObject({ familia: 'GUARDA_CORPO', pecas: pecasPadrao('GUARDA_CORPO', 'VIDRO', 1100, 50) });
+  });
+});

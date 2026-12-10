@@ -1,7 +1,7 @@
 import React, { useCallback, useEffect, useState } from 'react';
 import { Trash2 } from 'lucide-react';
 import type { BlueprintStudy } from '../../types/blueprint';
-import { GRUPO_DAS_PARTES_DA_ESQUADRIA as GRUPO_DAS_PARTES, MEDIDAS, MEDIDA_POR_ID, type MapeamentoOrcamento } from '../../utils/blueprintBudget';
+import { GRUPO_DAS_PARTES_DA_ESQUADRIA as GRUPO_DAS_PARTES, GRUPO_DAS_PECAS_DO_GUARDA_CORPO as GRUPO_DAS_PECAS, MEDIDAS, MEDIDA_POR_ID, type MapeamentoOrcamento } from '../../utils/blueprintBudget';
 import { ROTULO_DO_ESTADO, termoDeBuscaDaMedida } from '../../utils/blueprintCoberturaOrcamento';
 import DatabasePickerModal from '../DatabasePickerModal';
 import PainelComposicoesDePeca from './PainelComposicoesDePeca';
@@ -515,12 +515,17 @@ export default function PainelOrcamento({
                   <tbody className="divide-y divide-slate-100">
                     {/* Frente 3a: as partes da esquadria (marco, folha, vidro, travessa) num bloco próprio — elas SOMAM à
                         linha do item do modelo, e o bloco separado deixa uma contagem dobrada visível antes de aplicar. */}
-                    {[...previa.entries.filter((e) => e.group !== GRUPO_DAS_PARTES), ...previa.entries.filter((e) => e.group === GRUPO_DAS_PARTES)].map((e, i, todas) => (
+                    {/* Guarda-corpo por peças (10/12/2026): as peças num bloco próprio depois das partes, pelo mesmo motivo. */}
+                    {[
+                      ...previa.entries.filter((e) => e.group !== GRUPO_DAS_PARTES && e.group !== GRUPO_DAS_PECAS),
+                      ...previa.entries.filter((e) => e.group === GRUPO_DAS_PARTES),
+                      ...previa.entries.filter((e) => e.group === GRUPO_DAS_PECAS),
+                    ].map((e, i, todas) => (
                       <React.Fragment key={e.id}>
-                        {e.group === GRUPO_DAS_PARTES && todas[i - 1]?.group !== GRUPO_DAS_PARTES && (
+                        {(e.group === GRUPO_DAS_PARTES || e.group === GRUPO_DAS_PECAS) && todas[i - 1]?.group !== e.group && (
                           <tr>
                             <th scope="row" colSpan={2} className="pb-1 pt-2 text-left font-medium text-slate-700">
-                              {GRUPO_DAS_PARTES}
+                              {e.group}
                             </th>
                           </tr>
                         )}

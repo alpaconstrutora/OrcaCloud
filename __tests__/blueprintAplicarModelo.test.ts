@@ -39,3 +39,45 @@ describe('comandoDoModelo', () => {
     expect(r.vagas![0]).toMatchObject({ tipo: 'PCD', larguraMm: 3700, comprimentoMm: 5000, numero: '12', modelo: 'Vaga PCD' });
   });
 });
+
+// Guarda-corpo por peças (10/12/2026): o modelo leva a lista de peças; modelo SEM lista não apaga a da peça.
+import { pecasPadrao } from '../utils/blueprintGuardaCorpoPecas';
+import { assinaturaDoTipo, propriedadesDoGuardaCorpo } from '../utils/blueprintTipos';
+import { SEMENTES_DE_TIPOS } from '../utils/blueprintCatalogoDeTipos';
+
+describe('modelo de guarda-corpo com peças', () => {
+  const base = { familia: 'GUARDA_CORPO' as const, tipo: 'GUARDA_CORPO' as const, material: 'VIDRO' as const, alturaMm: 1100, espessuraMm: 50, itemCode: '', descricao: '' };
+  it('modelo com peças: o comando leva a lista e a peça fica com ela', () => {
+    const m = desenho();
+    const g = m.guardaCorpos![0];
+    const pecas = pecasPadrao('GUARDA_CORPO', 'VIDRO', 1100);
+    const cmd = comandoDoModelo({ familia: 'GUARDA_CORPO', id: g.id }, 'GC vidro', { ...base, pecas });
+    expect(cmd).toMatchObject({ pecas });
+    expect(applyCommand(m, cmd).model.guardaCorpos![0].pecas).toEqual(pecas);
+  });
+
+  it('modelo sem peças: o comando não tem a chave, e a lista da peça fica', () => {
+    const m = desenho();
+    const g = m.guardaCorpos![0];
+    const pecas = pecasPadrao('GUARDA_CORPO', 'METALICO', 900);
+    const comLista = applyCommand(m, { type: 'SetGuardaCorpoProps', guardaCorpoId: g.id, pecas }).model;
+    const cmd = comandoDoModelo({ familia: 'GUARDA_CORPO', id: g.id }, 'GC vidro', base);
+    expect('pecas' in cmd).toBe(false);
+    expect(applyCommand(comLista, cmd).model.guardaCorpos![0].pecas).toEqual(pecas);
+  });
+
+  it('propriedades da peça levam as peças; a assinatura (contagem de usos) as ignora', () => {
+    const m = desenho();
+    const pecas = pecasPadrao('GUARDA_CORPO', 'METALICO', 900);
+    const g = applyCommand(m, { type: 'SetGuardaCorpoProps', guardaCorpoId: m.guardaCorpos![0].id, pecas }).model.guardaCorpos![0];
+    expect(propriedadesDoGuardaCorpo(g).pecas).toEqual(pecas);
+    expect(assinaturaDoTipo(propriedadesDoGuardaCorpo(g))).toBe(assinaturaDoTipo(propriedadesDoGuardaCorpo(m.guardaCorpos![0])));
+  });
+
+  it('as sementes de guarda-corpo já vêm com as peças padrão a 1,10 m', () => {
+    const metal = SEMENTES_DE_TIPOS.find((s) => s.nome === 'Guarda-corpo metálico 1,10 m')!.propriedades;
+    const vidro = SEMENTES_DE_TIPOS.find((s) => s.nome === 'Guarda-corpo de vidro 1,10 m')!.propriedades;
+    expect((metal as { pecas?: unknown }).pecas).toEqual(pecasPadrao('GUARDA_CORPO', 'METALICO', 1100, 50));
+    expect((vidro as { pecas?: unknown }).pecas).toEqual(pecasPadrao('GUARDA_CORPO', 'VIDRO', 1100, 50));
+  });
+});

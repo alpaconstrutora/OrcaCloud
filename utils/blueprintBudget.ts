@@ -34,6 +34,8 @@ import { equivalenciasValidas, type EquivalenciasPorItem, type UnidadeInformada 
 import type { BlueprintModel, DisciplinaDeRede, ParteDaEsquadria, Quantitativos, StructuralKind, TipoDePontoEletrico, TipoDePontoHidraulico } from './blueprintKernel';
 import { PARTES_DA_ESQUADRIA, faseDe, nomeDaEsquadria, nomeDoTipoDeAbertura } from './blueprintKernel';
 import { medidasDasPartes, type MedidaDaParte } from './blueprintPartesDaEsquadria';
+import { medidasDasPecas } from './blueprintGuardaCorpoPecas';
+import type { ArranjoDePeca } from './blueprintKernel';
 import { nomeDaCalha } from './blueprintCalhas';
 import { ROTULO_DA_CONEXAO, ROTULO_DO_CONDUTOR, TIPOS_DE_CLIMATIZACAO, TIPOS_DE_TERMINAL_DE_AR, materialPadraoDaDisciplina, medidaDaBitola, type MaterialDeTubo, type QuantidadePorBitola } from './blueprintKernel';
 import { FICHA_DO_MATERIAL } from './blueprintHidraulicaPressao';
@@ -2338,6 +2340,109 @@ export function gerarLancamentosDasPartesDeEsquadria(
       calculationMemory: {
         formula: dim === 'UN' ? `contagem das peças de ${rotulo}` : dim === 'M2' ? `Σ área das peças de ${rotulo}` : `Σ comprimento das peças de ${rotulo}`,
         variables: { parte: a.parte, codigo: a.codigo, comprimentoM: a.total.comprimentoM, areaM2: a.total.areaM2, unidades: a.total.unidades, snapshot: ctx.snapshotId },
+        result: valor,
+        justification: `${procedencia} ${contribuicoes}.`,
+      },
+    });
+  }
+  return { entries, divergencias };
+}
+
+/** O grupo das linhas por peça do guarda-corpo (10/12/2026) — bloco próprio na prévia, como o das partes da esquadria. */
+export const GRUPO_DAS_PECAS_DO_GUARDA_CORPO = 'Guarda-corpos — peças';
+
+/** As grandezas em que cada arranjo se mede — o item decide qual (a unidade dele). */
+const DIMENSOES_DO_ARRANJO: Record<ArranjoDePeca, readonly Dimensao[]> = { CONTINUA: ['M', 'UN'], PAINEL: ['M2', 'UN'], REPETIDA: ['UN'] };
+const ROTULO_DO_ARRANJO: Record<ArranjoDePeca, string> = { CONTINUA: 'contínua', PAINEL: 'painel', REPETIDA: 'repetida' };
+
+/** Os códigos de material das peças dos guarda-corpos, sem repetir — para a prévia buscar os itens. */
+export function codigosDasPecasDeGuardaCorpo(model: BlueprintModel): string[] {
+  return [...new Set((model.guardaCorpos ?? []).flatMap((g) => (g.pecas ?? []).map((p) => p.material ?? '')).filter((c) => c !== ''))];
+}
+
+/**
+ * Lançamentos por PEÇA do guarda-corpo — guarda-corpo por peças (10/12/2026, `docs/planos/2026-12-10-guarda-corpo-pecas.md`).
+ *
+ * A peça guarda o código do material de cada peça; a medida sai da MESMA conta que a planta e o 3D desenham
+ * (`medidasDasPecas`): contínua em m, painel em m² (bruta), repetida em un — ou tudo em un, pela unidade do item. Uma
+ * linha por (arranjo, código), somando todos os guarda-corpos. SOMA à linha do item do guarda-corpo
+ * (`gerarLancamentosDeGuardaCorpos`), não a substitui. Peça sem material ou sem tamanho não entra.
+ */
+export function gerarLancamentosDasPecasDeGuardaCorpo(
+  model: BlueprintModel,
+  itensPorCodigo: Map<string, SinapiItem>,
+  ctx: ContextoGeracao,
+  equivalencias: EquivalenciasPorItem = new Map(),
+): ResultadoGeracao {
+  const entries: BudgetEntry[] = [];
+  const divergencias: Divergencia[] = [];
+  const procedencia =
+    `Gerado das peças dos guarda-corpos da planta "${ctx.studyName}", versão ${ctx.revision} ` + `(hash ${ctx.snapshotHash.slice(0, 12)}).`;
+  interface Acumulado {
+    arranjo: ArranjoDePeca;
+    codigo: string;
+    total: MedidaDaParte;
+    porNome: Map<string, MedidaDaParte>;
+  }
+  const acumulados = new Map<string, Acumulado>();
+  for (const g of model.guardaCorpos ?? []) {
+    if (!g.pecas?.length) continue;
+    const medidas = medidasDasPecas(g, model.walls.filter((w) => w.levelId === g.levelId));
+    for (const p of g.pecas) {
+      const m = medidas.get(p.id);
+      if (!p.material || !m || m.unidades === 0) continue;
+      const chave = `${p.arranjo}:${p.material}`;
+      const a = acumulados.get(chave) ?? { arranjo: p.arranjo, codigo: p.material, total: { comprimentoM: 0, areaM2: 0, unidades: 0 }, porNome: new Map() };
+      acumulados.set(chave, a);
+      const pn = a.porNome.get(p.nome) ?? { comprimentoM: 0, areaM2: 0, unidades: 0 };
+      a.porNome.set(p.nome, pn);
+      for (const alvo of [a.total, pn]) {
+        alvo.comprimentoM += m.comprimentoM;
+        alvo.areaM2 += m.areaM2;
+        alvo.unidades += m.unidades;
+      }
+    }
+  }
+  for (const a of acumulados.values()) {
+    const nomes = [...a.porNome.keys()].join(', ');
+    const rotulo = `${nomes} (peça ${ROTULO_DO_ARRANJO[a.arranjo]} do guarda-corpo)`;
+    const mapeamentoId = `guarda-corpo-peca:${a.arranjo}:${a.codigo}`;
+    const item = itensPorCodigo.get(a.codigo);
+    if (!item) {
+      divergencias.push({ mapeamentoId, medida: 'GUARDA_CORPO', itemCode: a.codigo, motivo: `Item ${a.codigo} (${rotulo}) não encontrado no catálogo (SINAPI nem base própria).` });
+      continue;
+    }
+    const aceitas = DIMENSOES_DO_ARRANJO[a.arranjo];
+    const conv = resolverUnidadeDaMedida(item, aceitas, equivalencias);
+    const dim = conv?.dimensao ?? dimensaoDaUnidade(item.unit);
+    if (!dim || !aceitas.includes(dim)) {
+      divergencias.push({
+        mapeamentoId,
+        medida: 'GUARDA_CORPO',
+        itemCode: a.codigo,
+        motivo:
+          `${rotulo[0].toUpperCase()}${rotulo.slice(1)} se mede em ${aceitas.join(' ou ')}, mas o item ${a.codigo} é cotado em "${item.unit}"` +
+          `${dim ? ` (${dim})` : ' (unidade não reconhecida)'}. Nenhuma linha foi gerada.` +
+          DICA_EQUIVALENCIA,
+      });
+      continue;
+    }
+    const valor = valorDaDimensao(a.total, dim);
+    if (valor <= 0) continue;
+    const sufixo = SUFIXO_DA_DIMENSAO[dim] ?? dim;
+    const fmt = (x: number) => x.toLocaleString('pt-BR', { maximumFractionDigits: 2 });
+    const contribuicoes = [...a.porNome].map(([nome, m]) => `${nome}: ${fmt(valorDaDimensao(m, dim))} ${sufixo}`).join('; ');
+    entries.push({
+      id: `bp:${ctx.studyId}:${mapeamentoId}`,
+      sinapiItem: item,
+      ...comFator(conv, valor),
+      phase: '',
+      group: GRUPO_DAS_PECAS_DO_GUARDA_CORPO,
+      discipline: 'Planta Inteligente',
+      notes: `${procedencia} ${contribuicoes}.`,
+      calculationMemory: {
+        formula: dim === 'UN' ? `contagem das peças (${nomes})` : dim === 'M2' ? `Σ trecho × altura (${nomes})` : `Σ comprimento dos trechos (${nomes})`,
+        variables: { arranjo: a.arranjo, codigo: a.codigo, comprimentoM: a.total.comprimentoM, areaM2: a.total.areaM2, unidades: a.total.unidades, snapshot: ctx.snapshotId },
         result: valor,
         justification: `${procedencia} ${contribuicoes}.`,
       },

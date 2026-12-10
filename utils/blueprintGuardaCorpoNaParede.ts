@@ -14,7 +14,7 @@
  */
 import type { BlueprintModel, Command, ObjectId, Point } from './blueprintKernel';
 
-type ParedeDaLinha = { a: Point; b: Point; thicknessMm: number };
+export type ParedeDaLinha = { a: Point; b: Point; thicknessMm: number };
 
 /** Folga além da meia espessura para o guarda-corpo ainda ser "da linha" da parede. */
 const FOLGA_LATERAL_MM = 150;

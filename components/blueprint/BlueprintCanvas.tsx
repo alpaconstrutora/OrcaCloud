@@ -226,6 +226,9 @@ import {
 } from '../../utils/blueprintEncaixe';
 import { ESPESSURA_DO_GUARDA_CORPO_MM } from '../../utils/blueprintGuardaCorpoEncosto';
 import { pontosDesenhadosDoGuardaCorpo } from '../../utils/blueprintGuardaCorpoNaParede';
+import { pegadasDoGuardaCorpo, type PegadaDaPeca } from '../../utils/blueprintGuardaCorpoPecas';
+import { pintarPegadasNaTela } from '../../utils/blueprintPegadasNaTela';
+import type { Material } from '../../utils/blueprintMateriais';
 import { deslocarContorno, tracadoDoContorno, type TrechoDoContorno } from '../../utils/blueprintUnidades';
 import { EXIBICAO_ELETRICA_PADRAO, comDependenciasAplicadas, type ExibicaoEletrica } from '../../utils/preferencias/resolver';
 
@@ -1730,6 +1733,11 @@ interface Props {
   onAddAnotacao?: (tipo: TipoDeAnotacao, pontos: Point[]) => void;
   /** GUARDA-CORPO (E7.3): dois cliques; o tipo ativo vem da barra. */
   tipoDeGuardaCorpo?: TipoDeGuardaCorpo;
+  /**
+   * Guarda-corpo por peças (10/12/2026): a biblioteca de materiais da organização da planta, por código — a cor e a
+   * hachura de cada peça vêm do material dela, lidas na hora de desenhar. Ausente = aparência padrão.
+   */
+  materiaisPorCodigo?: ReadonlyMap<string, Material>;
   onAddGuardaCorpo?: (a: Point, b: Point) => void;
   /** MURO (0.104.0): dois cliques — um trecho reto; os portões e o tipo saem no painel. */
   onAddMuro?: (a: Point, b: Point) => void;
@@ -1956,6 +1964,7 @@ export default function BlueprintCanvas({
   onAddCamera,
   onAddEixo,
   tipoDeGuardaCorpo = 'GUARDA_CORPO',
+  materiaisPorCodigo,
   onAddGuardaCorpo,
   onAddMuro,
   onAddParedeCurva,
@@ -2594,6 +2603,13 @@ export default function BlueprintCanvas({
       return destino ? { ...w, a: destino.a, b: destino.b } : w;
     });
   }, [paredesReais, destinosDoArraste]);
+
+  /** Guarda-corpo por peças: as pegadas de cada guarda-corpo COM lista, fora do laço de desenho (não refaz a cada pan). */
+  const pegadasDosGuardaCorpos = useMemo(() => {
+    const saida = new Map<string, PegadaDaPeca[]>();
+    for (const g of guardaCorpos) if (g.pecas?.length) saida.set(g.id, pegadasDoGuardaCorpo(g, paredesDoNivel, materiaisPorCodigo));
+    return saida;
+  }, [guardaCorpos, paredesDoNivel, materiaisPorCodigo]);
 
   /**
    * As paredes que ORIENTAM a tomada (23/10/2026) — todas as do pavimento, VISÍVEIS OU NÃO.
@@ -8865,7 +8881,10 @@ export default function BlueprintCanvas({
       meioTom(atenuados.has(g.id));
       const selecionado = selecao.has(g.id);
       // A ponta presa no T da fachada para na face da parede atravessada, não no eixo dela (print de 08/12/2026).
-      desenharGuardaCorpo(pontosDesenhadosDoGuardaCorpo(g.pontos, paredesDoNivel), g.tipo, selecionado ? COR_SELECIONADA : COR_GUARDA_CORPO, !!g.sugerido, selecionado ? 2.5 : 1.6, g.espessuraMm);
+      const pegadas = pegadasDosGuardaCorpos.get(g.id);
+      // Com peças: cada peça vista de cima, na cor e hachura do material. Sem lista: o desenho de sempre.
+      if (pegadas) pintarPegadasNaTela(ctx, pegadas, paraTela, { contorno: selecionado ? COR_SELECIONADA : COR_GUARDA_CORPO, tracejado: !!g.sugerido });
+      else desenharGuardaCorpo(pontosDesenhadosDoGuardaCorpo(g.pontos, paredesDoNivel), g.tipo, selecionado ? COR_SELECIONADA : COR_GUARDA_CORPO, !!g.sugerido, selecionado ? 2.5 : 1.6, g.espessuraMm);
     }
     meioTom(false);
     if (tool === 'guardacorpo' && pontoGuardaCorpo && cursor) {
@@ -10484,6 +10503,7 @@ export default function BlueprintCanvas({
     pontoCamera,
     movendoCorte,
     guardaCorpos,
+    pegadasDosGuardaCorpos,
     muros,
     rodapes,
     pontoRodape,

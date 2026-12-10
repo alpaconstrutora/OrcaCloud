@@ -136,3 +136,67 @@ describe('pecasPadrao', () => {
     expect(l.length).toBeLessThan(4);
   });
 });
+
+// ─── Task 3: aparência e pegadas na planta ──────────────────────────────────────────────────────────────────────────
+import { aparenciaDaPeca, pegadasDoGuardaCorpo } from '../utils/blueprintGuardaCorpoPecas';
+import { indicePorCodigo, type Material } from '../utils/blueprintMateriais';
+
+const material = (codigo: string, cor: string | null, propriedades: Record<string, unknown> = {}): Material => ({
+  id: codigo, organizationId: 'org', codigo, nome: codigo, fonte: 'INTERNA', unidade: 'm', custo: 0, fabricante: null,
+  densidadeKgM3: null, condutividadeWmK: null, cor, funcao: null, espessuraPadraoMm: null, propriedades, active: true,
+  createdAt: '', updatedAt: '',
+});
+const biblioteca = indicePorCodigo([
+  material('AL-1', '#f97316', { opacidadePct: 30 }),
+  material('VD-1', '#22c55e', { hachura: { padrao: 'DIAGONAL', escalaPct: 100, rotacaoGraus: 0 } }),
+]);
+
+describe('aparenciaDaPeca', () => {
+  it('com o material na biblioteca: cor, opacidade e hachura dele', () => {
+    const a = aparenciaDaPeca(peca({ arranjo: 'CONTINUA', material: 'AL-1' }), 'VIDRO', biblioteca);
+    expect(a).toMatchObject({ cor: '#f97316', opacidade: 0.3, hachura: null, doMaterial: true, corDoMaterial: '#f97316' });
+    expect(aparenciaDaPeca(peca({ arranjo: 'PAINEL', material: 'VD-1' }), 'VIDRO', biblioteca).hachura?.padrao).toBe('DIAGONAL');
+  });
+
+  it('código fora da biblioteca, ou biblioteca ainda carregando: o padrão do tipo de vedação', () => {
+    const fora = aparenciaDaPeca(peca({ arranjo: 'PAINEL', material: 'XX-9' }), 'VIDRO', biblioteca);
+    expect(fora).toMatchObject({ cor: '#bae6fd', opacidade: 0.4, hachura: null, doMaterial: false, corDoMaterial: null });
+    expect(aparenciaDaPeca(peca({ arranjo: 'PAINEL' }), 'MADEIRA', undefined)).toMatchObject({ cor: '#a16207', opacidade: 1 });
+    expect(aparenciaDaPeca(peca({ arranjo: 'PAINEL' }), 'ALVENARIA', undefined).cor).toBe('#e7e5e4');
+    expect(aparenciaDaPeca(peca({ arranjo: 'PAINEL' }), 'METALICO', undefined).cor).toBe('#334155');
+    expect(aparenciaDaPeca(peca({ arranjo: 'CONTINUA' }), 'VIDRO', undefined).cor).toBe('#334155');
+    expect(aparenciaDaPeca(peca({ arranjo: 'REPETIDA' }), 'MADEIRA', undefined).cor).toBe('#a16207');
+  });
+});
+
+describe('pegadasDoGuardaCorpo', () => {
+  const emL = [point(0, 0), point(3000, 0), point(3000, 2000)];
+  it('Contínua em L: um polígono só, com o canto externo em meia-esquadria', () => {
+    const [p] = pegadasDoGuardaCorpo(gc([peca({ arranjo: 'CONTINUA', larguraMm: 50 })], emL), [], undefined);
+    expect(p.contorno.some((q) => Math.abs(q.x - 3025) < 1e-6 && Math.abs(q.y + 25) < 1e-6)).toBe(true);
+    expect(p.contorno.some((q) => Math.abs(q.x - 2975) < 1e-6 && Math.abs(q.y - 25) < 1e-6)).toBe(true);
+    expect(p.contorno).toHaveLength(6);
+  });
+
+  it('Repetida: um retângulo comprimento × largura por peça', () => {
+    const ps = pegadasDoGuardaCorpo(gc([peca({ arranjo: 'REPETIDA', larguraMm: 40, comprimentoMm: 60 })]), [], undefined);
+    expect(ps).toHaveLength(4);
+    const xs = ps[1].contorno.map((q) => q.x);
+    const ys = ps[1].contorno.map((q) => q.y);
+    expect(Math.max(...xs) - Math.min(...xs)).toBeCloseTo(60, 9);
+    expect(Math.max(...ys) - Math.min(...ys)).toBeCloseTo(40, 9);
+  });
+
+  it('ordem pela altura do topo (a mais alta por cima); sem material, sem preenchimento; com hachura, linhas', () => {
+    const ps = pegadasDoGuardaCorpo(
+      gc([peca({ id: 'p1', arranjo: 'CONTINUA', de: { ref: 'TOPO', mm: 40 }, material: 'AL-1' }), peca({ id: 'p2', arranjo: 'PAINEL', de: { ref: 'PISO', mm: 100 }, ate: { ref: 'TOPO', mm: 40 }, material: 'VD-1' }), peca({ id: 'p3', arranjo: 'CONTINUA', ate: { ref: 'PISO', mm: 100 } })]),
+      [],
+      biblioteca,
+    );
+    expect(ps.map((p) => p.pecaId)).toEqual(['p3', 'p2', 'p1']);
+    expect(ps[0].preenchimento).toBeNull();
+    expect(ps[1].preenchimento).toBe('#22c55e');
+    expect(ps[1].linhas.length).toBeGreaterThan(0);
+    expect(ps[2].preenchimento).toBe('#f97316');
+  });
+});

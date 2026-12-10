@@ -8,8 +8,11 @@
  * O percurso é o DESENHADO (`pontosDesenhadosDoGuardaCorpo`): a ponta presa no T da fachada para na face da parede, e
  * é até ali que o corrimão existe e se compra.
  */
-import type { AlturaDaPeca, ArranjoDePeca, GuardaCorpo, MaterialDeGuardaCorpo, PecaDoGuardaCorpo, Point, TipoDeGuardaCorpo } from './blueprintKernel';
+import type { AlturaDaPeca, ArranjoDePeca, GuardaCorpo, HachuraDaCamada, MaterialDeGuardaCorpo, PecaDoGuardaCorpo, Point, TipoDeGuardaCorpo } from './blueprintKernel';
 import { pontosDesenhadosDoGuardaCorpo, type ParedeDaLinha } from './blueprintGuardaCorpoNaParede';
+import type { Segmento } from './blueprintHumanizada';
+import { hachuraDoMaterial, opacidadeDoMaterial, type Material } from './blueprintMateriais';
+import { linhasDoPadrao } from './blueprintPadroes';
 
 /** Uma peça (ou um trecho dela) no espaço: caixa em planta com faixa de altura acima do piso do pavimento. */
 export interface SolidoDaPeca {
@@ -154,4 +157,110 @@ export function pecasPadrao(tipo: TipoDeGuardaCorpo, vedacao: MaterialDeGuardaCo
   return modelos
     .filter((m) => pecaTemTamanho({ ...m, id: '' }, alturaMm))
     .map((m, i) => ({ id: `p${i + 1}`, ...m }));
+}
+
+// ─── Aparência (pela biblioteca, lida na hora de desenhar) ───────────────────────────────────────────────────────────
+
+export interface AparenciaDaPeca {
+  /** A cor a usar no 3D: a do material ou o padrão. */
+  cor: string;
+  opacidade: number;
+  hachura: HachuraDaCamada | null;
+  /** O código achou um material na biblioteca. */
+  doMaterial: boolean;
+  /** A cor DECLARADA no material (null sem material ou sem cor) — o 2D só preenche com ela. */
+  corDoMaterial: string | null;
+}
+
+/** O padrão de hoje, por tipo de vedação: o painel na cor do 3D de antes; perfis e repetidas em metal (madeira na madeira). */
+function padraoDaPeca(p: PecaDoGuardaCorpo, vedacao: MaterialDeGuardaCorpo): { cor: string; opacidade: number } {
+  if (p.arranjo === 'PAINEL') {
+    if (vedacao === 'VIDRO') return { cor: '#bae6fd', opacidade: 0.4 };
+    if (vedacao === 'MADEIRA') return { cor: '#a16207', opacidade: 1 };
+    if (vedacao === 'ALVENARIA') return { cor: '#e7e5e4', opacidade: 1 };
+    return { cor: '#334155', opacidade: 1 };
+  }
+  return { cor: vedacao === 'MADEIRA' ? '#a16207' : '#334155', opacidade: 1 };
+}
+
+export function aparenciaDaPeca(p: PecaDoGuardaCorpo, vedacao: MaterialDeGuardaCorpo, porCodigo?: ReadonlyMap<string, Material>): AparenciaDaPeca {
+  const padrao = padraoDaPeca(p, vedacao);
+  const m = p.material && porCodigo ? porCodigo.get(p.material) : undefined;
+  if (!m) return { ...padrao, hachura: null, doMaterial: false, corDoMaterial: null };
+  return { cor: m.cor ?? padrao.cor, opacidade: opacidadeDoMaterial(m) ?? padrao.opacidade, hachura: hachuraDoMaterial(m), doMaterial: true, corDoMaterial: m.cor ?? null };
+}
+
+// ─── Pegadas na planta (a peça vista de cima) ─────────────────────────────────────────────────────────────────────────
+
+export interface PegadaDaPeca {
+  pecaId: string;
+  /** Polígono em planta, mm. */
+  contorno: Point[];
+  /** A cor do material; null sem material (só contorno, como a fachada da esquadria). */
+  preenchimento: string | null;
+  /** A hachura do material recortada no contorno. */
+  linhas: Segmento[];
+  zMaxMm: number;
+}
+
+/** Abaixo disto o canto é quase uma volta: a meia-esquadria iria ao infinito, e o canto fica chanfrado. */
+const COS_MINIMO_DA_MITRA = 0.1;
+
+/** A faixa de largura `w` ao longo da polilinha, com junta em meia-esquadria nos cantos: lado esquerdo e volta pelo direito. */
+function faixaDaPolilinha(pontos: readonly Point[], w: number): Point[] {
+  const us: Point[] = [];
+  for (let i = 1; i < pontos.length; i++) {
+    const L = Math.hypot(pontos[i].x - pontos[i - 1].x, pontos[i].y - pontos[i - 1].y);
+    us.push({ x: (pontos[i].x - pontos[i - 1].x) / L, y: (pontos[i].y - pontos[i - 1].y) / L });
+  }
+  const normal = (u: Point): Point => ({ x: -u.y, y: u.x });
+  const lado = (s: number): Point[] =>
+    pontos.map((p, i) => {
+      const n1 = normal(us[Math.max(0, i - 1)]);
+      const n2 = normal(us[Math.min(us.length - 1, i)]);
+      const soma = { x: n1.x + n2.x, y: n1.y + n2.y };
+      const L = Math.hypot(soma.x, soma.y);
+      const m = L > 1e-9 ? { x: soma.x / L, y: soma.y / L } : n1;
+      const cos = m.x * n1.x + m.y * n1.y;
+      const k = (s * w) / 2 / Math.max(cos, COS_MINIMO_DA_MITRA);
+      return { x: p.x + m.x * k, y: p.y + m.y * k };
+    });
+  return [...lado(1), ...lado(-1).reverse()];
+}
+
+/**
+ * As pegadas das peças na planta, em ordem de topo crescente (a mais alta por cima, como se vê de cima). Contínua e
+ * Painel: uma faixa pela polilinha inteira, com meia-esquadria; Repetida: um retângulo por peça.
+ */
+export function pegadasDoGuardaCorpo(g: GuardaCorpo, paredes: readonly ParedeDaLinha[], porCodigo?: ReadonlyMap<string, Material>): PegadaDaPeca[] {
+  if (!g.pecas?.length) return [];
+  const solidos = solidosDoGuardaCorpo(g, paredes);
+  const pontos = pontosDesenhadosDoGuardaCorpo(g.pontos, paredes).filter((p, i, l) => i === 0 || Math.hypot(p.x - l[i - 1].x, p.y - l[i - 1].y) >= 1);
+  const saida: PegadaDaPeca[] = [];
+  for (const p of g.pecas) {
+    const meus = solidos.filter((s) => s.pecaId === p.id);
+    if (meus.length === 0) continue;
+    const ap = aparenciaDaPeca(p, g.material, porCodigo);
+    const pegada = (contorno: Point[]): PegadaDaPeca => ({
+      pecaId: p.id,
+      contorno,
+      preenchimento: ap.corDoMaterial,
+      linhas: ap.hachura ? linhasDoPadrao(ap.hachura, contorno, [], 0) : [],
+      zMaxMm: meus[0].zMaxMm,
+    });
+    if (p.arranjo !== 'REPETIDA') {
+      saida.push(pegada(faixaDaPolilinha(pontos, p.larguraMm)));
+      continue;
+    }
+    for (const s of meus) {
+      const u = s.direcao;
+      const n = { x: -u.y, y: u.x };
+      const c = s.comprimentoMm / 2;
+      const l = s.larguraMm / 2;
+      const canto = (a: number, b: number): Point => ({ x: s.centro.x + u.x * a + n.x * b, y: s.centro.y + u.y * a + n.y * b });
+      saida.push(pegada([canto(-c, -l), canto(c, -l), canto(c, l), canto(-c, l)]));
+    }
+  }
+  // Estável: a ordem da lista desempata.
+  return saida.map((p, i) => ({ p, i })).sort((a, b) => a.p.zMaxMm - b.p.zMaxMm || a.i - b.i).map((x) => x.p);
 }

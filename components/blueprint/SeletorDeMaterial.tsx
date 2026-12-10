@@ -9,6 +9,7 @@
  */
 import React from 'react';
 import type { Material } from '../../utils/blueprintMateriais';
+import { dimensaoDaUnidade } from '../../utils/blueprintBudget';
 
 interface Props {
   materiais: readonly Material[];
@@ -27,8 +28,15 @@ interface Props {
 const norm = (u: string) => u.normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase().replace(/[\s.]/g, '').replace('²', '2').replace('³', '3');
 
 export default function SeletorDeMaterial({ materiais, atual, onEscolher, onCatalogo, onLimpar, ariaLabel, unidades, className = '' }: Props) {
+  // Pela GRANDEZA, como o orçamento (`dimensaoDaUnidade`): "ml" é metro, "und"/"pç"/"cj" são unidade. Unidade que
+  // nenhuma grandeza reconhece segue pela comparação de texto.
   const aceitas = unidades ? new Set(unidades.map(norm)) : null;
-  const lista = materiais.filter((m) => !aceitas || aceitas.has(norm(m.unidade)));
+  const grandezas = unidades ? new Set(unidades.map((u) => dimensaoDaUnidade(u)).filter(Boolean)) : null;
+  const aceita = (u: string) => {
+    const d = dimensaoDaUnidade(u);
+    return d ? !!grandezas?.has(d) : !!aceitas?.has(norm(u));
+  };
+  const lista = materiais.filter((m) => !unidades || aceita(m.unidade));
   const naBiblioteca = lista.some((m) => m.codigo === atual);
   return (
     <span className={`inline-flex items-center gap-1 ${className}`}>

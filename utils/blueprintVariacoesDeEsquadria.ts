@@ -8,6 +8,7 @@
  * quantitativo e o orçamento não mudam.
  */
 import { normalizarConfiguracao } from './blueprintKernel';
+import { semPanoPadrao } from './blueprintFolhas';
 import type { DadosDoTipoDeEsquadria, TipoDeEsquadria } from '../services/blueprintOpeningTypeService';
 
 export type ComumDoGrupo = Pick<TipoDeEsquadria, 'kind' | 'sillMm' | 'embutida' | 'itemCode' | 'descricao' | 'vidro' | 'configuracao'> & {
@@ -46,7 +47,10 @@ export function comumDoTipo(t: ComumDoGrupo): ComumDoGrupo {
 
 /** O que gravar: uma linha por variação, com o comum, as medidas dela e o grupo. */
 export function dadosDasVariacoes(grupo: string, comum: ComumDoGrupo, variacoes: readonly Variacao[]): DadosDoTipoDeEsquadria[] {
-  return variacoes.map((v) => ({ ...comumDoTipo(comum), nome: v.nome.trim(), widthMm: v.widthMm, heightMm: v.heightMm, grupo: grupo.trim() }));
+  // Pano igual ao padrão não vai (frente 3a): separaria o mesmo modelo em duas assinaturas.
+  const base = comumDoTipo(comum);
+  const configuracao = base.configuracao ? semPanoPadrao(base.kind, base.configuracao) : base.configuracao;
+  return variacoes.map((v) => ({ ...base, configuracao, nome: v.nome.trim(), widthMm: v.widthMm, heightMm: v.heightMm, grupo: grupo.trim() }));
 }
 
 /**
@@ -82,7 +86,10 @@ export function validarGrupo(
     }
   }
   if (!Number.isFinite(comum.sillMm) || comum.sillMm < 0) return 'Peitoril não pode ser negativo';
-  // Frente 3a: as partes se medem pelas folhas desenhadas — sem elas o orçamento só avisaria.
-  if (!comum.configuracao && Object.values(comum.materiais ?? {}).some((c) => c?.trim())) return 'Configure as folhas para orçar as partes';
+  // Frente 3a: as partes se medem pelas folhas desenhadas — sem elas o orçamento só avisaria. A embutida nunca tem folhas
+  // (o serviço grava sem elas, mesmo que o estado do editor guarde as de antes de ligar "embutida").
+  const temMateriais = Object.values(comum.materiais ?? {}).some((c) => c?.trim());
+  if (temMateriais && comum.kind === 'sliding' && comum.embutida) return 'Porta de correr embutida não tem folhas desenhadas — tire os materiais por parte';
+  if (temMateriais && !comum.configuracao) return 'Configure as folhas para orçar as partes';
   return null;
 }

@@ -32,7 +32,7 @@
 import type { BudgetEntry, SinapiItem } from '../types/budget';
 import { equivalenciasValidas, type EquivalenciasPorItem, type UnidadeInformada } from './equivalenciaUnidades';
 import type { BlueprintModel, DisciplinaDeRede, ParteDaEsquadria, Quantitativos, StructuralKind, TipoDePontoEletrico, TipoDePontoHidraulico } from './blueprintKernel';
-import { PARTES_DA_ESQUADRIA, faseDe, nomeDaEsquadria } from './blueprintKernel';
+import { PARTES_DA_ESQUADRIA, faseDe, nomeDaEsquadria, nomeDoTipoDeAbertura } from './blueprintKernel';
 import { medidasDasPartes, type MedidaDaParte } from './blueprintPartesDaEsquadria';
 import { nomeDaCalha } from './blueprintCalhas';
 import { ROTULO_DA_CONEXAO, ROTULO_DO_CONDUTOR, TIPOS_DE_CLIMATIZACAO, TIPOS_DE_TERMINAL_DE_AR, materialPadraoDaDisciplina, medidaDaBitola, type MaterialDeTubo, type QuantidadePorBitola } from './blueprintKernel';
@@ -2258,11 +2258,18 @@ export function gerarLancamentosDasPartesDeEsquadria(
   const acumulados = new Map<string, Acumulado>();
   const semFolhas = new Map<string, number>();
   const espessura = new Map(model.walls.map((w) => [w.id, w.thicknessMm]));
-
-  for (const o of model.openings) {
-    const materiais = o.esquadria?.materiais;
-    if (!materiais || o.kind === 'passage' || faseDe(o) !== 'NOVO') continue;
+  const entram = model.openings.filter((o) => o.esquadria?.materiais && o.kind !== 'passage' && faseDe(o) === 'NOVO');
+  // O mesmo nome em tipos diferentes (P1 porta e P1 janela) não se mistura: o rótulo leva o tipo só quando precisa.
+  const tiposDoNome = new Map<string, Set<string>>();
+  for (const o of entram) tiposDoNome.set(nomeDaEsquadria(o), (tiposDoNome.get(nomeDaEsquadria(o)) ?? new Set()).add(o.kind));
+  const rotuloDa = (o: (typeof entram)[number]) => {
     const nome = nomeDaEsquadria(o);
+    return (tiposDoNome.get(nome)?.size ?? 0) > 1 ? `${nome} (${nomeDoTipoDeAbertura(o.kind).toLowerCase()})` : nome;
+  };
+
+  for (const o of entram) {
+    const materiais = o.esquadria!.materiais!;
+    const nome = rotuloDa(o);
     if (!o.configuracao) {
       semFolhas.set(nome, (semFolhas.get(nome) ?? 0) + 1);
       continue;

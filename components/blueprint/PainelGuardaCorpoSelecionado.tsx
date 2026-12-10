@@ -13,6 +13,7 @@ import {
   TIPOS_DE_GUARDA_CORPO,
   type GuardaCorpo,
   type MaterialDeGuardaCorpo,
+  type PecaDoGuardaCorpo,
   type TipoDeGuardaCorpo,
 } from '../../utils/blueprintKernel';
 import { conferirGuardaCorpo } from '../../utils/blueprintGuardaCorpo';
@@ -20,11 +21,12 @@ import { casasEmCm, cmParaMm, mmParaCm } from '../../utils/blueprintMedidaCm';
 import DatabasePickerModal from '../DatabasePickerModal';
 import IdentificadorDoElemento from './IdentificadorDoElemento';
 import SeletorDeMaterial from './SeletorDeMaterial';
+import PecasDoGuardaCorpo from './PecasDoGuardaCorpo';
 import type { Material } from '../../utils/blueprintMateriais';
 
 interface Props {
   guardaCorpo: GuardaCorpo | null;
-  onProps: (campos: { tipo?: TipoDeGuardaCorpo; alturaMm?: number; material?: MaterialDeGuardaCorpo; itemCode?: string; descricao?: string; rotulo?: string | null; sugerido?: boolean | null }) => void;
+  onProps: (campos: { tipo?: TipoDeGuardaCorpo; alturaMm?: number; material?: MaterialDeGuardaCorpo; itemCode?: string; descricao?: string; rotulo?: string | null; sugerido?: boolean | null; pecas?: PecaDoGuardaCorpo[] | null }) => void;
   onExcluir: () => void;
   /** Modelos de componentes (09/12/2026): o seletor de modelo — o editor o monta (`SeletorDeTipo`). */
   seletorDeModelo?: React.ReactNode;
@@ -118,6 +120,8 @@ export default function PainelGuardaCorpoSelecionado({ guardaCorpo: g, onProps, 
           <p className="text-[10px] font-normal text-slate-400">Sem item, a peça entra pelo de-para (comprimento/área de guarda-corpo); com item, sai direto por material.</p>
         </div>
       </div>
+      {/* Guarda-corpo por peças (10/12/2026): a lista editável de peças, cada uma com o material dela. */}
+      <PecasDoGuardaCorpo pecas={g.pecas} tipo={g.tipo} vedacao={g.material} alturaMm={g.alturaMm} espessuraMm={g.espessuraMm} materiais={materiais} onMudar={(pecas) => onProps({ pecas })} />
       <DatabasePickerModal
         isOpen={escolhendoItem}
         onClose={() => setEscolhendoItem(false)}

@@ -1781,6 +1781,8 @@ export function desenharElevacao(
         const cx = caixa(v.uMin, v.uMax, v.vMin, v.vMax);
         d.retangulo(cx.x, cx.y, cx.w, cx.h, { espessuraMm: 0, cor: '#ffffff' });
         d.retangulo(cx.x, cx.y, cx.w, cx.h, { espessuraMm: ESPESSURA_FINA_MM, cor: COR_TRACO });
+        // Frente 3a: o PERFIL CORTADO da esquadria por cima do vão — material ou neutro de corte.
+        pintarPartesDaEsquadria(d, pinturasDasPartes(v.perfil ?? [], v.materiais, opcoes.materiaisPorCodigo, 'CORTE'), caixa, px, py);
       }
     }
   }

@@ -801,6 +801,8 @@ export default function ElevationCanvas({
           ctx.strokeStyle = COR_ABERTURA_BORDA;
           ctx.lineWidth = 1.25;
           ctx.strokeRect(p1.x, p1.y, p2.x - p1.x, p2.y - p1.y);
+          // Frente 3a: o PERFIL CORTADO da esquadria (a mesma conta do PDF).
+          pintarPartesNaTela(ctx, pinturasDasPartes(v.perfil ?? [], v.materiais, materiaisPorCodigo, 'CORTE'), retangulo, paraTela);
         }
       }
     }

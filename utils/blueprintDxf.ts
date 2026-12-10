@@ -865,6 +865,10 @@ function entidadesDeElevacao(proj: ProjecaoElevacao | ProjecaoCorte, offsetX: nu
           P(v.uMax, v.vMax),
           P(v.uMin, v.vMax),
         ]);
+        // Frente 3a: o perfil cortado da esquadria — só o CONTORNO de cada parte (o DXF não leva hachura).
+        for (const q of v.perfil ?? []) {
+          saida += polilinha(CAMADAS.CORTE_ABERTURAS, [P(q.uMin, q.vMin), P(q.uMax, q.vMin), P(q.uMax, q.vMax), P(q.uMin, q.vMax)]);
+        }
       }
     }
   }

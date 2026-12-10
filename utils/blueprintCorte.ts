@@ -35,6 +35,8 @@
  */
 
 import { ladoDoEixo, parDaLinha, segmentosDoEletroduto } from './blueprintRede';
+import { perfilDaEsquadriaNoCorte, type ParteNaVista } from './blueprintFolhas';
+import type { MateriaisDaEsquadria } from './blueprintKernel';
 import type { BlocoNaVista, UnidadeNaVista } from './blueprintMassaNaVista';
 import { DISCIPLINAS_DO_PONTO_HIDRAULICO, TIPOS_DE_CLIMATIZACAO } from './blueprintKernel';
 import { FICHA_DO_PONTO_HIDRAULICO } from './blueprintHidraulica';
@@ -185,7 +187,18 @@ export interface ItemCortado {
    * Vãos recortados DENTRO da face — só parede, e só quando o plano passa pela
    * abertura. É o motivo de se escolher onde cortar: passar pela porta.
    */
-  vaos: { uMin: number; uMax: number; vMin: number; vMax: number }[];
+  vaos: {
+    uMin: number;
+    uMax: number;
+    vMin: number;
+    vMax: number;
+    /** Frente 3a, aparência (10/12/2026): a abertura atravessada. */
+    openingId: ObjectId;
+    /** O perfil cortado da esquadria (`perfilDaEsquadriaNoCorte`); vazio sem configuração. */
+    perfil?: ParteNaVista[];
+    /** Os códigos de material por parte da peça, para quem pinta. */
+    materiais?: MateriaisDaEsquadria;
+  }[];
   /** Abaixo do piso: o renderer traceja, como na elevação. */
   enterrada: boolean;
   rotulo: string | null;
@@ -490,12 +503,18 @@ export function projetarCorte(
                 )
                 // O vão atravessa a espessura inteira: no corte ele ocupa TODO
                 // o trecho, não uma fatia dele.
-                .map((o) => ({
-                  uMin: trecho.uMin,
-                  uMax: trecho.uMax,
-                  vMin: vMin + o.sillMm,
-                  vMax: vMin + o.sillMm + o.heightMm,
-                }));
+                .map((o) => {
+                  const perfil = perfilDaEsquadriaNoCorte(o, w, sNoEixo, trecho, base.u, vMin);
+                  return {
+                    uMin: trecho.uMin,
+                    uMax: trecho.uMax,
+                    vMin: vMin + o.sillMm,
+                    vMax: vMin + o.sillMm + o.heightMm,
+                    openingId: o.id,
+                    ...(perfil.length ? { perfil } : {}),
+                    ...(o.esquadria?.materiais ? { materiais: { ...o.esquadria.materiais } } : {}),
+                  };
+                });
 
         cortados.push({
           id: w.id,

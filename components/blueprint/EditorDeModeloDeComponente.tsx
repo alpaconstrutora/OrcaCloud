@@ -191,7 +191,7 @@ export default function EditorDeModeloDeComponente({ tipos, inicial, usos, onGra
               ))}
             </select>
           </label>
-          <p className="col-span-2 text-[11px] text-slate-500">Ao inserir a peça, o desenho lança o ponto escolhido, como faz com a louça do catálogo.</p>
+          <p className="col-span-2 text-[11px] text-slate-500">Ao aplicar o modelo, a peça passa a pedir este ponto; lance-o pelo "Lançar ponto" do painel da peça, como na louça do catálogo.</p>
         </>
       )}
     </div>

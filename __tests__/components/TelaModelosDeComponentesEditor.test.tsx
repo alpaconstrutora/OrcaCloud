@@ -47,6 +47,8 @@ describe('Modelos de móvel, louça e escada na tela', () => {
     const { user } = montar();
     await user.click(screen.getByRole('tab', { name: /^Móveis e louças/ }));
     expect(screen.getByTestId('usos-v40').textContent).toBe('2');
+    // Revisão final: renomear mora no editor (que atualiza as peças) — o lápis da linha não aparece (uma operação, um lugar).
+    expect(screen.queryByRole('button', { name: 'Renomear Vaso R · 40' })).toBeNull();
     await user.click(screen.getByRole('button', { name: 'Editar Vaso R · 40' }));
     expect(screen.getByTestId('modelo-de-componente')).toBeTruthy();
     expect(screen.getByLabelText('Nome do modelo')).toHaveValue('Vaso R');

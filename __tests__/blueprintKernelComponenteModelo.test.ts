@@ -61,6 +61,19 @@ describe('componente com modelo e item (0.120.0)', () => {
     expect('ligaAoPontoEletrico' in v.componentes![0]).toBe(false);
   });
 
+  it('revisão final, I-1: trocar o tipo da peça tira modelo, item e descrição do tipo anterior (salvo se o comando os trouxer)', () => {
+    const { m, t } = base();
+    const r = applyCommand(m, { type: 'AddComponente', levelId: t, tipoId: 'VASO', at: point(0, 0), modelo: 'Vaso Ravena · 40', itemCode: '86888', descricao: 'Bacia' }).model;
+    const id = r.componentes![0].id;
+    const lav = applyCommand(r, { type: 'SetComponenteProps', componenteId: id, tipoId: 'LAVATORIO' }).model.componentes![0];
+    for (const k of ['modelo', 'itemCode', 'descricao']) expect(k in lav).toBe(false);
+    const comNovo = applyCommand(r, { type: 'SetComponenteProps', componenteId: id, tipoId: 'LAVATORIO', modelo: 'Lavatório L', itemCode: 'L1' }).model.componentes![0];
+    expect(comNovo).toMatchObject({ modelo: 'Lavatório L', itemCode: 'L1' });
+    expect('descricao' in comNovo).toBe(false);
+    const mesmoTipo = applyCommand(r, { type: 'SetComponenteProps', componenteId: id, tipoId: 'VASO', larguraMm: 420 }).model.componentes![0];
+    expect(mesmoTipo).toMatchObject({ modelo: 'Vaso Ravena · 40', itemCode: '86888' });
+  });
+
   it('fichaDaPeca: a do catálogo, com o ponto declarado do OUTRO', () => {
     expect(fichaDaPeca({ tipoId: 'VASO' })).toEqual(CATALOGO_DE_COMPONENTES.VASO);
     expect(fichaDaPeca({ tipoId: 'OUTRO', ligaAoPonto: 'CHUVEIRO' })).toEqual({ ...CATALOGO_DE_COMPONENTES.OUTRO, ligaAoPonto: 'CHUVEIRO' });
@@ -102,6 +115,14 @@ describe('escada com modelo (0.120.0)', () => {
     expect(relido(r).stairs!.find((e) => e.modelo)?.modelo).toBe('Escada E2');
     r = applyCommand(r, { type: 'SetEscadaProps', escadaId: r.stairs![0].id, modelo: null }).model;
     expect(r.stairs!.some((e) => 'modelo' in e)).toBe(false);
+  });
+
+  it('revisão final, I-1: escada virando rampa perde o modelo de escada; o mesmo tipo o mantém', () => {
+    const { m, t } = base();
+    const r = applyCommand(m, { type: 'AddEscada', levelId: t, pontos: [point(0, 0), point(4000, 0)], modelo: 'E1 · 120' }).model;
+    const id = r.stairs![0].id;
+    expect('modelo' in applyCommand(r, { type: 'SetEscadaProps', escadaId: id, tipo: 'RAMPA' }).model.stairs![0]).toBe(false);
+    expect(applyCommand(r, { type: 'SetEscadaProps', escadaId: id, tipo: 'ESCADA', larguraMm: 1300 }).model.stairs![0].modelo).toBe('E1 · 120');
   });
 });
 

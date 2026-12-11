@@ -9728,10 +9728,11 @@ function quadroDeComponentes(model, quant, rotuloDoUso = (_spaceId, uso) => FICH
   for (const e of quant.escadas) {
     const rampa = e.tipo === "RAMPA";
     const medidas = rampa ? `largura ${cm(e.larguraM * 1e3)} cm \xB7 inclina\xE7\xE3o ${e.inclinacaoPct.toLocaleString("pt-BR", { maximumFractionDigits: 2 })}%` : `largura ${cm(e.larguraM * 1e3)} cm \xB7 ${e.degraus} degraus \xB7 espelho ${cm(e.espelhoM * 1e3)} cm \xB7 piso ${cm(e.pisoM * 1e3)} cm`;
-    const chave = `escada:${e.tipo}:${medidas}`;
+    const modelo = escada.get(e.escadaId)?.modelo ?? "";
+    const chave = `escada:${modelo}:${e.tipo}:${medidas}`;
     somar(
       chave,
-      () => ({ chave, grupo: "Escadas e rampas", tipo: rampa ? "Rampa" : "Escada", modelo: "", medidas }),
+      () => ({ chave, grupo: "Escadas e rampas", tipo: modelo || (rampa ? "Rampa" : "Escada"), modelo: modelo ? rampa ? "Rampa" : "Escada" : "", medidas }),
       { id: e.escadaId, levelId: escada.get(e.escadaId)?.levelId, ambientes: [], soma: e.comprimentoInclinadoM },
       metros
     );
@@ -9739,14 +9740,15 @@ function quadroDeComponentes(model, quant, rotuloDoUso = (_spaceId, uso) => FICH
   for (const c of model.componentes ?? []) {
     if (ehConjunto(c.tipoId) || faseDe(c) !== "NOVO") continue;
     const rotulo = c.rotulo?.trim() || "";
-    const chave = `componente:${c.tipoId}:${c.larguraMm}:${c.profundidadeMm}:${c.alturaMm}:${rotulo}`;
+    const doTipo = CATALOGO_DE_COMPONENTES[c.tipoId]?.rotulo ?? c.tipoId;
+    const chave = `componente:${c.modelo ?? ""}:${c.tipoId}:${c.larguraMm}:${c.profundidadeMm}:${c.alturaMm}:${rotulo}`;
     somar(
       chave,
       () => ({
         chave,
         grupo: "M\xF3veis, lou\xE7as e equipamentos",
-        tipo: CATALOGO_DE_COMPONENTES[c.tipoId]?.rotulo ?? c.tipoId,
-        modelo: juntar([ROTULO_DA_FAMILIA_DE_COMPONENTE[c.familia], rotulo]),
+        tipo: c.modelo || doTipo,
+        modelo: juntar(c.modelo ? [doTipo, rotulo] : [ROTULO_DA_FAMILIA_DE_COMPONENTE[c.familia], rotulo]),
         medidas: `${cm(c.larguraMm)} \xD7 ${cm(c.profundidadeMm)} \xD7 ${cm(c.alturaMm)} cm`
       }),
       { id: c.id, levelId: c.levelId, ambientes: nomesEm(ambienteEm(c.levelId, c.at)) },

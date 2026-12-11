@@ -69,6 +69,9 @@ describe('EditorDeModeloDeComponente', () => {
     await user.selectOptions(screen.getByLabelText('Tipo de base'), 'OUTRO');
     expect(screen.getByLabelText('Ponto hidráulico')).toBeInTheDocument();
     expect(screen.getByLabelText('Ponto elétrico')).toBeInTheDocument();
+    // Revisão final, I-2: o ponto vai para a peça ao aplicar; o terminal se lança pelo "Lançar ponto" (não ao inserir).
+    expect(screen.getByText(/Lançar ponto/)).toBeInTheDocument();
+    expect(screen.queryByText(/Ao inserir a peça/)).toBeNull();
   });
 
   it('a prévia desenha a peça em planta com traços', async () => {

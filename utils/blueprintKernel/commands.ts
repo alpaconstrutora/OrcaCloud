@@ -2817,6 +2817,11 @@ function aplicarSemHash(
           if ((ficha.cotaMm ?? 0) > 0) c.cotaMm = ficha.cotaMm;
           else delete c.cotaMm;
         }
+        // Frente 3c (revisão final): o modelo implica o tipo — trocar o tipo sem trazer outro modelo tira o nome, o item e
+        // a descrição do anterior (senão o vaso que virou lavatório seguiria no orçamento como bacia).
+        if (command.modelo === undefined) delete c.modelo;
+        if (command.itemCode === undefined) delete c.itemCode;
+        if (command.descricao === undefined) delete c.descricao;
       }
       if (command.cotaMm !== undefined) {
         if (command.cotaMm == null || command.cotaMm <= 0) delete c.cotaMm;
@@ -4320,6 +4325,8 @@ function aplicarSemHash(
 
     case 'SetEscadaProps': {
       const escada = findEscada(next, command.escadaId);
+      // Frente 3c (revisão final): o modelo é de um tipo — escada que vira rampa (ou o contrário) perde o de antes.
+      if (command.tipo !== undefined && command.tipo !== escada.tipo && command.modelo === undefined) delete escada.modelo;
       if (command.tipo !== undefined) escada.tipo = command.tipo;
       if (command.larguraMm !== undefined) {
         escada.larguraMm = assertIntegerMm(roundToMm(command.larguraMm), 'larguraMm');

@@ -216,7 +216,8 @@ export default function TelaCatalogoDeTipos({ tipos: todos, familias, nomeDoItem
           width: 150,
           render: (t) => (
             <span className="flex items-center gap-1">
-              <ActionIconButton kind="edit" icon={<Pencil className="h-4 w-4" />} title={`Renomear ${t.nome}`} onClick={() => { setEditando({ id: t.id, nome: t.nome }); setErro(null); }} />
+              {/* Frente 3c: com o editor, renomear mora nele (atualiza as peças) — uma operação, um lugar. */}
+              {!onAbrirEditor && <ActionIconButton kind="edit" icon={<Pencil className="h-4 w-4" />} title={`Renomear ${t.nome}`} onClick={() => { setEditando({ id: t.id, nome: t.nome }); setErro(null); }} />}
               {/* Frente 3c: o editor com variações da família. */}
               {onAbrirEditor && <ActionIconButton kind="edit" icon={<SlidersHorizontal className="h-4 w-4" />} title={`Editar ${t.nome}`} onClick={() => onAbrirEditor(t)} />}
               {/* Sem propriedade numérica (escada, telhado…) não há o que editar aqui — o botão nem aparece. */}

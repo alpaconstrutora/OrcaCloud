@@ -51,12 +51,19 @@ const PADRAO_3D: Record<ParteDaEsquadria, { cor: string; opacidade: number }> = 
 /** Ordem de pintura: o pano primeiro, o marco por cima nas bordas. */
 const ORDEM: Record<ParteDaEsquadria, number> = { VIDRO: 0, FOLHA: 1, TRAVESSA: 2, CAIXILHO: 3 };
 
-export interface PinturaDaParte extends ParteNaVista {
+/** Um retângulo pintado numa vista (fachada ou corte): o que a tela e o PDF desenham — esquadria e guarda-corpo. */
+export interface PinturaNaVista {
+  uMin: number;
+  uMax: number;
+  vMin: number;
+  vMax: number;
   preenchimento: string | null;
   /** A hachura já recortada no retângulo, em `(u, v)` como `{x: u, y: v}`. */
   linhas: Segmento[];
   contorno: boolean;
 }
+
+export interface PinturaDaParte extends ParteNaVista, PinturaNaVista {}
 
 export function pinturasDasPartes(
   partes: readonly ParteNaVista[],

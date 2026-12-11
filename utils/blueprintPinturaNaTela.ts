@@ -2,12 +2,12 @@
  * Frente 3a, aparência (10/12/2026): as partes da esquadria no CANVAS da fachada e do corte (`ElevationCanvas`).
  * O QUE pintar vem de `pinturasDasPartes` — a mesma conta do PDF.
  */
-import type { PinturaDaParte } from './blueprintAparenciaDaParte';
+import type { PinturaNaVista } from './blueprintAparenciaDaParte';
 
 /** Frente 3a, aparência: preenchimento, hachura e contorno das partes — o QUE pintar vem de `pinturasDasPartes`. */
 export function pintarPartesNaTela(
   ctx: CanvasRenderingContext2D,
-  pinturas: readonly PinturaDaParte[],
+  pinturas: readonly PinturaNaVista[],
   retangulo: (uMin: number, uMax: number, vMin: number, vMax: number) => { x: number; y: number; w: number; h: number },
   paraTela: (p: { x: number; y: number }) => { x: number; y: number },
 ): void {

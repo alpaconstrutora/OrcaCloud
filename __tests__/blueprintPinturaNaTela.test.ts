@@ -4,7 +4,7 @@
  */
 import { describe, expect, it } from 'vitest';
 import { pintarPartesNaTela } from '../utils/blueprintPinturaNaTela';
-import type { PinturaDaParte } from '../utils/blueprintAparenciaDaParte';
+import type { PinturaDaParte, PinturaNaVista } from '../utils/blueprintAparenciaDaParte';
 
 function ctxFalso() {
   const estado = { strokeStyle: '#475569', fillStyle: '#ffffff', lineWidth: 1.25 };
@@ -32,5 +32,15 @@ describe('pintarPartesNaTela', () => {
     expect(ctx.strokeStyle).toBe('#475569');
     expect(ctx.lineWidth).toBe(1.25);
     expect(ctx.fillStyle).toBe('#ffffff');
+  });
+});
+
+describe('pintarPartesNaTela · pintura genérica (guarda-corpo, entrega 2)', () => {
+  it('aceita uma pintura sem `parte` e devolve o traço como estava', () => {
+    const ctx = ctxFalso();
+    const generica: PinturaNaVista = { uMin: 0, uMax: 10, vMin: 0, vMax: 10, preenchimento: null, linhas: [], contorno: true };
+    pintarPartesNaTela(ctx, [generica], (uMin, uMax, vMin, vMax) => ({ x: uMin, y: vMin, w: uMax - uMin, h: vMax - vMin }), (p) => p);
+    expect(ctx.strokeStyle).toBe('#475569');
+    expect(ctx.lineWidth).toBe(1.25);
   });
 });

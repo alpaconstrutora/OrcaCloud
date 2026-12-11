@@ -36,6 +36,17 @@
 
 import { ladoDoEixo, parDaLinha, segmentosDoEletroduto } from './blueprintRede';
 import { perfilDaEsquadriaNoCorte, type ParteNaVista } from './blueprintFolhas';
+import {
+  cantosDoSolido,
+  degenerado,
+  origemDoSolido,
+  paredesDoGuardaCorpo,
+  retanguloDoSolido,
+  solidosDaVista,
+  type GuardaCorpoNaVista,
+  type RetanguloDoGuardaCorpo,
+} from './blueprintGuardaCorpoNaVista';
+import { desenhaPorPecas } from './blueprintGuardaCorpoPecas';
 import type { MateriaisDaEsquadria } from './blueprintKernel';
 import type { BlocoNaVista, UnidadeNaVista } from './blueprintMassaNaVista';
 import { DISCIPLINAS_DO_PONTO_HIDRAULICO, TIPOS_DE_CLIMATIZACAO } from './blueprintKernel';
@@ -246,6 +257,11 @@ export interface ProjecaoCorte {
   pecasDeClimatizacao?: { terminalId: ObjectId; tipo: TipoDePontoHidraulico; disciplina: string; u: number; v: number; larguraMm: number | null; alturaMm: number | null }[];
   /** Instalações ATRÁS do plano — as que ele atravessa vão em `cortados`. */
   redes: TrechoElevacao[];
+  /**
+   * Guarda-corpos (entrega 2, 10/12/2026): o sólido atravessado vira a SEÇÃO (`cortado`), o de trás fica em vista e o
+   * da frente some — ver `guardaCorposNoCorte`. Ausente quando o corte não pega guarda-corpo.
+   */
+  guardaCorpos?: GuardaCorpoNaVista[];
   linhaDoSolo: { uMin: number; uMax: number; v: number };
   bbox: { uMin: number; uMax: number; vMin: number; vMax: number };
   /**
@@ -646,6 +662,8 @@ export function projetarCorte(
     linhaDoSolo: vista.linhaDoSolo,
     bbox: vista.bbox,
   };
+  const guardaCorpos = guardaCorposNoCorte(model, vista.levelIds, base, origem);
+  if (guardaCorpos.length) proj.guardaCorpos = guardaCorpos;
 
   const bbox = bboxDoCorte(proj);
   if (!opts.terreno) return { ...proj, bbox };
@@ -1057,6 +1075,12 @@ function bboxDoCorte(proj: ProjecaoCorte): ProjecaoCorte['bbox'] {
     us.push(e.uMin, e.uMax);
     vs.push(e.vMin, e.vMax);
   }
+  for (const g of proj.guardaCorpos ?? []) {
+    for (const r of g.retangulos) {
+      us.push(r.uMin, r.uMax);
+      vs.push(r.vMin, r.vMax);
+    }
+  }
   if (us.length === 0) return proj.bbox;
   return {
     uMin: Math.min(...us),
@@ -1066,4 +1090,36 @@ function bboxDoCorte(proj: ProjecaoCorte): ProjecaoCorte['bbox'] {
     vMin: Math.min(proj.linhaDoSolo.v, ...vs),
     vMax: Math.max(...vs),
   };
+}
+
+/**
+ * Os guarda-corpos no corte (entrega 2, 10/12/2026). Cada sólido (`solidosDaVista` — as peças ou as caixas simples)
+ * se classifica sozinho contra o plano: à FRENTE some; ATRÁS fica em vista (o retângulo da fachada); ATRAVESSADO vira
+ * a seção — um retângulo por trecho em que o plano corta a pegada. No corte o desenho simples fica por trecho: cada
+ * caixa tem o seu lado do plano.
+ */
+export function guardaCorposNoCorte(model: BlueprintModel, levelIds: readonly ObjectId[], base: BaseElevacao, origem: Point): GuardaCorpoNaVista[] {
+  const saida: GuardaCorpoNaVista[] = [];
+  for (const g of model.guardaCorpos ?? []) {
+    if (!levelIds.includes(g.levelId)) continue;
+    const nivel = model.levels.find((l) => l.id === g.levelId);
+    if (!nivel) continue;
+    const retangulos: RetanguloDoGuardaCorpo[] = [];
+    for (const s of solidosDaVista(g, paredesDoGuardaCorpo(model, g))) {
+      const cantos = cantosDoSolido(s);
+      const destino = classificarNoCorte(cantos, base, origem);
+      if (destino === 'FRENTE') continue;
+      const r = { ...origemDoSolido(g, s), ...retanguloDoSolido(s, base, nivel.elevationMm) };
+      if (destino === 'ATRAS') {
+        if (!degenerado(r)) retangulos.push({ ...r, cortado: false });
+        continue;
+      }
+      for (const t of trechosCortados(cantos, base, origem)) {
+        retangulos.push({ ...r, uMin: Math.round(t.uMin), uMax: Math.round(t.uMax), cortado: true });
+      }
+    }
+    if (retangulos.length === 0) continue;
+    saida.push({ guardaCorpoId: g.id, levelId: g.levelId, vedacao: g.material, simples: !desenhaPorPecas(g), retangulos });
+  }
+  return saida;
 }

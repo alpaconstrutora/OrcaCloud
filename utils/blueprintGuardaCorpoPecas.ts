@@ -8,6 +8,7 @@
  * O percurso é o DESENHADO (`pontosDesenhadosDoGuardaCorpo`): a ponta presa no T da fachada para na face da parede, e
  * é até ali que o corrimão existe e se compra.
  */
+import { ESPESSURA_NOMINAL_DO_GUARDA_CORPO_MM } from './blueprintKernel';
 import type { AlturaDaPeca, ArranjoDePeca, GuardaCorpo, HachuraDaCamada, MaterialDeGuardaCorpo, PecaDoGuardaCorpo, Point, TipoDeGuardaCorpo } from './blueprintKernel';
 import { pontosDesenhadosDoGuardaCorpo, type ParedeDaLinha } from './blueprintGuardaCorpoNaParede';
 import type { Segmento } from './blueprintHumanizada';
@@ -272,4 +273,16 @@ export function pegadasDoGuardaCorpo(g: GuardaCorpo, paredes: readonly ParedeDaL
   }
   // Estável: a ordem da lista desempata.
   return saida.map((p, i) => ({ p, i })).sort((a, b) => a.p.zMaxMm - b.p.zMaxMm || a.i - b.i).map((x) => x.p);
+}
+
+/**
+ * O desenho SIMPLES do guarda-corpo nas saídas (PDF e DXF, entrega 2): o guarda-corpo vira a faixa fechada da
+ * espessura dele (a nominal, sem espessura — a do 3D), com meia-esquadria nos cantos; o corrimão, a polilinha aberta.
+ * Pelos pontos desenhados, como a tela.
+ */
+export function tracosSimplesDoGuardaCorpo(g: GuardaCorpo, paredes: readonly ParedeDaLinha[]): { pontos: Point[]; fechado: boolean }[] {
+  const pontos = pontosDesenhadosDoGuardaCorpo(g.pontos, paredes).filter((p, i, l) => i === 0 || Math.hypot(p.x - l[i - 1].x, p.y - l[i - 1].y) >= 1);
+  if (pontos.length < 2) return [];
+  if (g.tipo === 'CORRIMAO') return [{ pontos, fechado: false }];
+  return [{ pontos: faixaDaPolilinha(pontos, g.espessuraMm ?? ESPESSURA_NOMINAL_DO_GUARDA_CORPO_MM), fechado: true }];
 }

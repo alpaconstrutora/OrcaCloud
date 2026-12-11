@@ -44,7 +44,9 @@ import { contornoDaNuvem, cotaAngularDesenhada, cotaLinearDesenhada, dataDaRevis
 import { acabamentosDoAmbiente, areaUtilDoAmbiente, paredesDaArea, contornoEmPlanta, ehConjunto, extensaoDeCanto, isFreeWallEnd, wallLength } from './blueprintKernel';
 import { linhasDoPadrao } from './blueprintPadroes';
 import { simboloDaElevacao, simboloDasFolhas } from './blueprintFolhas';
-import { pinturasDasPartes, type PinturaDaParte } from './blueprintAparenciaDaParte';
+import { pinturasDasPartes, type PinturaNaVista } from './blueprintAparenciaDaParte';
+import { desenhaPorPecas, pegadasDoGuardaCorpo, tracosSimplesDoGuardaCorpo } from './blueprintGuardaCorpoPecas';
+import { pinturasDoGuardaCorpo } from './blueprintGuardaCorpoNaVista';
 import type { Material } from './blueprintMateriais';
 import { DENOMINADOR_MAXIMO_DO_DETALHE, PENA_MM, type Pena } from './blueprintSimbolosMobiliario';
 import { copa, COR_SOMBRA_OPACA, COR_VEGETACAO, pisosHumanizados, simboloNoMundo, sombraDaParede, tramaDoPiso, vegetacaoSimbolica } from './blueprintHumanizada';
@@ -700,6 +702,9 @@ export function desenharPlanta(
   // ── Aberturas (E8.4): o vão aberto, os batentes e o símbolo — porta com folha e arco, janela no eixo, correr recolhida ──
   desenharAberturas(d, model, px, py, opcoes.denominador);
 
+  // ── Guarda-corpos (entrega 2, 10/12/2026): as peças pela aparência do material, ou o traço simples ──
+  desenharGuardaCorpos(d, model, px, py, opcoes.materiaisPorCodigo);
+
   // ── Estrutura: contorno da peça, por cima da alvenaria ────────────────────
   //
   // Só o CONTORNO, sem preencher. No papel a parede já é um traço grosso, e um
@@ -848,6 +853,41 @@ export function desenharPlanta(
  * segmentos (o `Desenhista` não tem arco); janela: linha no eixo; correr:
  * folha recolhida; vão livre: só os batentes.
  */
+/**
+ * Os guarda-corpos na planta do papel (entrega 2, 10/12/2026). Com peças, cada pegada (`pegadasDoGuardaCorpo`, a
+ * mesma da tela): a cor declarada do material, a hachura e o contorno fino; sem lista, o traço simples
+ * (`tracosSimplesDoGuardaCorpo`). Antes o PDF não desenhava o guarda-corpo.
+ */
+export function desenharGuardaCorpos(
+  d: Desenhista,
+  model: BlueprintModel,
+  px: (x: number) => number,
+  py: (y: number) => number,
+  porCodigo?: ReadonlyMap<string, Material>,
+): void {
+  const fina = { espessuraMm: ESPESSURA_FINA_MM, cor: COR_TRACO };
+  const tracar = (pontos: Point[], fechado: boolean) => {
+    const n = fechado ? pontos.length : pontos.length - 1;
+    for (let i = 0; i < n; i++) {
+      const a = pontos[i];
+      const b = pontos[(i + 1) % pontos.length];
+      d.linha(px(a.x), py(a.y), px(b.x), py(b.y), fina);
+    }
+  };
+  for (const g of model.guardaCorpos ?? []) {
+    const paredes = model.walls.filter((w) => w.levelId === g.levelId);
+    if (!desenhaPorPecas(g)) {
+      for (const t of tracosSimplesDoGuardaCorpo(g, paredes)) tracar(t.pontos, t.fechado);
+      continue;
+    }
+    for (const p of pegadasDoGuardaCorpo(g, paredes, porCodigo)) {
+      if (p.preenchimento) d.poligono(p.contorno.map((q) => ({ x: px(q.x), y: py(q.y) })), p.preenchimento);
+      for (const s of p.linhas) d.linha(px(s.a.x), py(s.a.y), px(s.b.x), py(s.b.y), { espessuraMm: 0.06, cor: COR_HACHURA_DE_MATERIAL });
+      tracar(p.contorno, true);
+    }
+  }
+}
+
 export function desenharAberturas(d: Desenhista, model: BlueprintModel, px: (x: number) => number, py: (y: number) => number, denominador: number): void {
   const espessura = ESPESSURA_FINA_MM;
   for (const o of model.openings) {
@@ -1471,7 +1511,7 @@ export function enquadrarElevacao(
  */
 function pintarPartesDaEsquadria(
   d: Desenhista,
-  pinturas: readonly PinturaDaParte[],
+  pinturas: readonly PinturaNaVista[],
   caixa: (uMin: number, uMax: number, vMin: number, vMax: number) => { x: number; y: number; w: number; h: number },
   px: (u: number) => number,
   py: (v: number) => number,
@@ -1689,6 +1729,15 @@ export function desenharElevacao(
     });
   }
 
+  // GUARDA-CORPO (entrega 2): cada sólido na fila com a própria profundidade; a seção (cortado) vai por cima de tudo.
+  const pinturasDoGuardaCorpoNaVista = (projecao.guardaCorpos ?? []).flatMap((g) =>
+    pinturasDoGuardaCorpo(g, opcoes.materiaisPorCodigo, 'cortados' in projecao ? 'CORTE' : 'FACHADA'),
+  );
+  for (const p of pinturasDoGuardaCorpoNaVista) {
+    if (p.cortado) continue;
+    itens.push({ profundidade: p.profundidade, pintar: () => pintarPartesDaEsquadria(d, [p], caixa, px, py) });
+  }
+
   // Fundo primeiro: `profundidade` é `dot(centro, direçãoDeVisão)`, então MAIOR
   // = mais longe de quem olha.
   itens.sort((a, b) => b.profundidade - a.profundidade);
@@ -1785,6 +1834,8 @@ export function desenharElevacao(
         pintarPartesDaEsquadria(d, pinturasDasPartes(v.perfil ?? [], v.materiais, opcoes.materiaisPorCodigo, 'CORTE'), caixa, px, py);
       }
     }
+    // Guarda-corpo (entrega 2): a SEÇÃO por cima de tudo, depois das faces cortadas — a mesma regra da tela.
+    pintarPartesDaEsquadria(d, pinturasDoGuardaCorpoNaVista.filter((p) => p.cortado), caixa, px, py);
   }
 
   // ANOTAÇÕES (E8.1) desta vista: as do corte (por id) ou da elevação (por direção).

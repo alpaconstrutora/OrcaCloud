@@ -182,7 +182,7 @@ export interface AparenciaDaPeca {
 }
 
 /** O padrão de hoje, por tipo de vedação: o painel na cor do 3D de antes; perfis e repetidas em metal (madeira na madeira). */
-function padraoDaPeca(p: PecaDoGuardaCorpo, vedacao: MaterialDeGuardaCorpo): { cor: string; opacidade: number } {
+function padraoDaPeca(p: Pick<PecaDoGuardaCorpo, 'arranjo'>, vedacao: MaterialDeGuardaCorpo): { cor: string; opacidade: number } {
   if (p.arranjo === 'PAINEL') {
     if (vedacao === 'VIDRO') return { cor: '#bae6fd', opacidade: 0.4 };
     if (vedacao === 'MADEIRA') return { cor: '#a16207', opacidade: 1 };
@@ -192,7 +192,7 @@ function padraoDaPeca(p: PecaDoGuardaCorpo, vedacao: MaterialDeGuardaCorpo): { c
   return { cor: vedacao === 'MADEIRA' ? '#a16207' : '#334155', opacidade: 1 };
 }
 
-export function aparenciaDaPeca(p: PecaDoGuardaCorpo, vedacao: MaterialDeGuardaCorpo, porCodigo?: ReadonlyMap<string, Material>): AparenciaDaPeca {
+export function aparenciaDaPeca(p: Pick<PecaDoGuardaCorpo, 'arranjo' | 'material'>, vedacao: MaterialDeGuardaCorpo, porCodigo?: ReadonlyMap<string, Material>): AparenciaDaPeca {
   const padrao = padraoDaPeca(p, vedacao);
   const m = p.material && porCodigo ? porCodigo.get(p.material) : undefined;
   if (!m) return { ...padrao, hachura: null, doMaterial: false, corDoMaterial: null };

@@ -10,7 +10,10 @@
 import { DEFAULT_TOLERANCE_MM, ESPESSURA_NOMINAL_DO_GUARDA_CORPO_MM, type ArranjoDePeca, type BlueprintModel, type GuardaCorpo, type MaterialDeGuardaCorpo, type ObjectId, type Point } from './blueprintKernel';
 import type { BaseElevacao } from './blueprintElevation';
 import { pontosDesenhadosDoGuardaCorpo, type ParedeDaLinha } from './blueprintGuardaCorpoNaParede';
-import { desenhaPorPecas, solidosDoGuardaCorpo, type SolidoDaPeca } from './blueprintGuardaCorpoPecas';
+import { aparenciaDaPeca, desenhaPorPecas, solidosDoGuardaCorpo, type SolidoDaPeca } from './blueprintGuardaCorpoPecas';
+import type { PinturaNaVista } from './blueprintAparenciaDaParte';
+import type { Material } from './blueprintMateriais';
+import { linhasDoPadrao } from './blueprintPadroes';
 
 export interface RetanguloDoGuardaCorpo {
   /** null = o desenho simples. */
@@ -144,4 +147,40 @@ export function guardaCorposNaFachada(model: BlueprintModel, levelIds: readonly 
     saida.push({ guardaCorpoId: g.id, levelId: g.levelId, vedacao: g.material, simples, retangulos });
   }
   return saida;
+}
+
+// ─── Pintura (tela e PDF) ────────────────────────────────────────────────────────────────────────────────────────────
+
+export interface PinturaDoGuardaCorpo extends PinturaNaVista {
+  profundidade: number;
+  cortado: boolean;
+}
+
+/**
+ * Como pintar cada retângulo, na ordem de `retangulos`; o contorno sempre. Fachada: a cor DECLARADA do material e a
+ * hachura dele (peça sem material = só contorno, como a esquadria). Corte: a seção cheia na cor da peça (material ou o
+ * padrão por vedação da entrega 1); o que está atrás, só contorno. Desenho simples: sem preenchimento; atravessado, na
+ * cor do painel da vedação. Sem transparência: o papel não compõe alfa.
+ */
+export function pinturasDoGuardaCorpo(g: GuardaCorpoNaVista, porCodigo: ReadonlyMap<string, Material> | undefined, modo: 'FACHADA' | 'CORTE'): PinturaDoGuardaCorpo[] {
+  return g.retangulos.map((r) => {
+    const base = { uMin: r.uMin, uMax: r.uMax, vMin: r.vMin, vMax: r.vMax, profundidade: r.profundidade, cortado: r.cortado, contorno: true };
+    if (!r.arranjo) {
+      const cor = r.cortado ? aparenciaDaPeca({ arranjo: 'PAINEL' }, g.vedacao).cor : null;
+      return { ...base, preenchimento: cor, linhas: [] };
+    }
+    if (modo === 'CORTE' && !r.cortado) return { ...base, preenchimento: null, linhas: [] };
+    const ap = aparenciaDaPeca({ arranjo: r.arranjo, material: r.material ?? undefined }, g.vedacao, porCodigo);
+    const anel: Point[] = [
+      { x: r.uMin, y: r.vMin },
+      { x: r.uMax, y: r.vMin },
+      { x: r.uMax, y: r.vMax },
+      { x: r.uMin, y: r.vMax },
+    ];
+    return {
+      ...base,
+      preenchimento: r.cortado ? ap.cor : ap.corDoMaterial,
+      linhas: ap.hachura ? linhasDoPadrao(ap.hachura, anel, [], 0) : [],
+    };
+  });
 }

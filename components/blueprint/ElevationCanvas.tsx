@@ -20,6 +20,7 @@ import {
 import { simboloDaElevacao } from '../../utils/blueprintFolhas';
 import { pinturasDasPartes, type PinturaDaParte } from '../../utils/blueprintAparenciaDaParte';
 import { pintarPartesNaTela } from '../../utils/blueprintPinturaNaTela';
+import { pinturasDoGuardaCorpo, type PinturaDoGuardaCorpo } from '../../utils/blueprintGuardaCorpoNaVista';
 import type { Material } from '../../utils/blueprintMateriais';
 import { type ProjecaoCorte, type TerrenoParaCorte, projetarCorte } from '../../utils/blueprintCorte';
 import { comMassa, nomeDoBlocoAVista, rotulosDosPavimentos, textosDaUnidade, type BlocoNaVista, type ExibirNaMassa, type PisosDaMassa } from '../../utils/blueprintMassaNaVista';
@@ -166,7 +167,9 @@ export function bboxVisivel(proj: ProjecaoElevacao | ProjecaoCorte, comEstrutura
   // do visível — é ele o ponto mais alto e o mais largo da fachada, e uma caixa
   // só de paredes o cortaria no topo e nos beirais.
   const aguas = (proj.telhados ?? []).filter((a) => !a.degenerada);
-  const visiveis = [...solidas, ...aguas];
+  // O guarda-corpo também é sempre desenhado: o do terraço passa da silhueta das paredes (entrega 2, 10/12/2026).
+  const guardaCorpos = (proj.guardaCorpos ?? []).flatMap((g) => g.retangulos);
+  const visiveis = [...solidas, ...aguas, ...guardaCorpos];
   if (visiveis.length === 0) return proj.bbox;
 
   return {
@@ -257,6 +260,11 @@ export default function ElevationCanvas({
     }
     return m;
   }, [projecao, materiaisPorCodigo]);
+  // Guarda-corpo por peças (entrega 2): as pinturas de cada sólido, pela mesma conta do PDF.
+  const pinturasDosGuardaCorpos = useMemo<PinturaDoGuardaCorpo[]>(
+    () => (projecao.guardaCorpos ?? []).flatMap((g) => pinturasDoGuardaCorpo(g, materiaisPorCodigo, ehCorte(projecao) ? 'CORTE' : 'FACHADA')),
+    [projecao, materiaisPorCodigo],
+  );
   const verNomesDosBlocos = exibirNaMassa?.blocos ?? true;
   const verUnidades = exibirNaMassa?.unidades ?? true;
   const verPosicao = exibirNaMassa?.posicao ?? true;
@@ -727,6 +735,13 @@ export default function ElevationCanvas({
       });
     }
 
+    // GUARDA-CORPO (entrega 2): cada sólido na fila com a própria profundidade — à frente da parede, cobre a parede.
+    // A seção (cortado) vai por cima de tudo, logo depois das faces cortadas.
+    for (const p of pinturasDosGuardaCorpos) {
+      if (p.cortado) continue;
+      itens.push({ profundidade: p.profundidade, pintar: () => pintarPartesNaTela(ctx, [p], retangulo, paraTela) });
+    }
+
     // Fundo primeiro. `profundidade` é `dot(centro, direçãoDeVisão)`, então
     // MAIOR = mais longe de quem olha.
     itens.sort((a, b) => b.profundidade - a.profundidade);
@@ -781,6 +796,7 @@ export default function ElevationCanvas({
           pintarPartesNaTela(ctx, pinturasDasEsquadrias.get(v) ?? [], retangulo, paraTela);
         }
       }
+      pintarPartesNaTela(ctx, pinturasDosGuardaCorpos.filter((p) => p.cortado), retangulo, paraTela);
     }
 
     // 2b. INSTALAÇÃO ATRÁS DO PLANO — linha fina na cor da disciplina.
@@ -1017,6 +1033,7 @@ export default function ElevationCanvas({
   }, [
     projecao,
     pinturasDasEsquadrias,
+    pinturasDosGuardaCorpos,
     massa,
     unidadesDaMassa,
     verNomesDosBlocos,

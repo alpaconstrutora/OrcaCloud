@@ -112,7 +112,8 @@ export function origemDoSolido(g: GuardaCorpo, s: SolidoDaPeca): Pick<RetanguloD
 
 /**
  * Os guarda-corpos dos pavimentos da vista, na fachada. Com peças, um retângulo por sólido; no desenho simples, UM
- * retângulo só — o envelope das caixas, sem preenchimento —, com a profundidade da média dos pontos desenhados.
+ * retângulo só — o envelope das caixas, sem preenchimento —, com a profundidade da caixa MAIS PRÓXIMA: sem
+ * preenchimento ele não tapa nada, e pela média o terraço em L sumia atrás da fachada (revisão final, I-1).
  */
 export function guardaCorposNaFachada(model: BlueprintModel, levelIds: readonly ObjectId[], base: Pick<BaseElevacao, 'u' | 'd'>): GuardaCorpoNaVista[] {
   const saida: GuardaCorpoNaVista[] = [];
@@ -127,8 +128,6 @@ export function guardaCorposNaFachada(model: BlueprintModel, levelIds: readonly 
       .map((s) => ({ ...origemDoSolido(g, s), ...retanguloDoSolido(s, base, nivel.elevationMm), cortado: false }))
       .filter((r) => !degenerado(r));
     if (simples && retangulos.length > 0) {
-      const pontos = pontosDesenhadosDoGuardaCorpo(g.pontos, paredes);
-      const meio = { x: pontos.reduce((t, p) => t + p.x, 0) / pontos.length, y: pontos.reduce((t, p) => t + p.y, 0) / pontos.length };
       retangulos = [
         {
           pecaId: null,
@@ -138,7 +137,7 @@ export function guardaCorposNaFachada(model: BlueprintModel, levelIds: readonly 
           uMax: Math.max(...retangulos.map((r) => r.uMax)),
           vMin: retangulos[0].vMin,
           vMax: retangulos[0].vMax,
-          profundidade: Math.round(dot(meio, base.d)),
+          profundidade: Math.min(...retangulos.map((r) => r.profundidade)),
           cortado: false,
         },
       ];

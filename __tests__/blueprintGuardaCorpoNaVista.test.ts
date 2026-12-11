@@ -201,3 +201,17 @@ describe('pinturas do guarda-corpo', () => {
     expect([bb.uMin, bb.uMax]).toEqual([-2000, 8000]);
   });
 });
+
+describe('revisão final — I-1', () => {
+  it('desenho simples em L à frente da fachada: a profundidade é a da perna mais próxima, não a média (não some atrás da parede)', () => {
+    const n = applyCommand(emptyModel(), { type: 'AddLevel', name: 'P', elevationMm: 0, defaultHeightMm: 2800 }).model;
+    const lv = n.levels[0].id;
+    const m = applyBatch(n, [
+      { type: 'AddWall', levelId: lv, a: point(0, 0), b: point(6000, 0), thicknessMm: 150, heightMm: 2800 },
+      { type: 'AddGuardaCorpo', levelId: lv, tipo: 'GUARDA_CORPO', pontos: [point(0, -1500), point(7500, -1500), point(7500, 12000)], alturaMm: 1100, material: 'METALICO' },
+    ]).model;
+    const proj = fachada(m);
+    expect(proj.guardaCorpos![0].retangulos[0].profundidade).toBe(-1500);
+    expect(proj.guardaCorpos![0].retangulos[0].profundidade).toBeLessThan(proj.paredes[0].profundidade);
+  });
+});

@@ -7,7 +7,7 @@ import { applyBatch, applyCommand, emptyModel, point, type BlueprintModel, type 
 import { pecasPadrao, tracosSimplesDoGuardaCorpo } from '../utils/blueprintGuardaCorpoPecas';
 import { projetarElevacao } from '../utils/blueprintElevation';
 import { projetarCorte } from '../utils/blueprintCorte';
-import { DesenhistaDeProva, PAPEIS, desenharElevacao, desenharPlanta, enquadrar, enquadrarElevacao } from '../utils/blueprintExport';
+import { DesenhistaDeProva, PAPEIS, boundingBox, desenharElevacao, desenharPlanta, enquadrar, enquadrarElevacao } from '../utils/blueprintExport';
 import { indicePorCodigo, type Material } from '../utils/blueprintMateriais';
 import { gerarDxf } from '../utils/blueprintDxf';
 
@@ -139,5 +139,36 @@ describe('DXF', () => {
   it('a tabela de camadas declara as três camadas novas', () => {
     const s = dxf(cenario());
     for (const c of ['PLANTA-GUARDA-CORPO', 'ELEVACAO-GUARDA-CORPO', 'CORTE-GUARDA-CORPO']) expect(s).toContain(`\n2\n${c}\n`);
+  });
+});
+
+describe('revisão final — enquadramento da planta (I-2) e afastamento das vistas no DXF', () => {
+  /** Paredes de x 0–6000 e y 0–8000; guarda-corpo de terraço de (0, −2500) a (9000, −2500). */
+  function terraco(): BlueprintModel {
+    const n = applyCommand(emptyModel(), { type: 'AddLevel', name: 'P', elevationMm: 0, defaultHeightMm: 2800 }).model;
+    const lv = n.levels[0].id;
+    const c = [point(0, 0), point(6000, 0), point(6000, 8000), point(0, 8000)];
+    return applyBatch(n, [
+      ...c.map((a, i): Command => ({ type: 'AddWall', levelId: lv, a, b: c[(i + 1) % 4], thicknessMm: 150, heightMm: 2800 })),
+      { type: 'AddGuardaCorpo', levelId: lv, tipo: 'GUARDA_CORPO', pontos: [point(0, -2500), point(9000, -2500)], alturaMm: 1100, material: 'METALICO' },
+    ]).model;
+  }
+
+  it('a caixa da planta do PDF inclui o guarda-corpo do terraço (com a espessura)', () => {
+    const bb = boundingBox(terraco())!;
+    expect(bb.minY).toBeLessThanOrEqual(-2525);
+    expect(bb.maxX).toBeGreaterThanOrEqual(9000);
+  });
+
+  it('DXF: a primeira vista nasce à direita do guarda-corpo da planta, não por cima dele', () => {
+    const m = terraco();
+    const s = gerarDxf(m, { titulo: 'E', revisao: 1, hash: 'h', elevacoes: [projetarElevacao(m, { direcao: 'FRENTE' })] });
+    const xsDaCamada = (camada: string) =>
+      s.split('\n0\n').filter((e) => e.startsWith('VERTEX') && e.includes(`\n8\n${camada}\n`)).map((e) => Number(e.split('\n10\n')[1].split('\n')[0]));
+    const planta = xsDaCamada('PLANTA-GUARDA-CORPO');
+    const fachadaXs = xsDaCamada('ELEVACAO-PAREDES');
+    expect(planta.length).toBeGreaterThan(0);
+    expect(fachadaXs.length).toBeGreaterThan(0);
+    expect(Math.min(...fachadaXs)).toBeGreaterThan(Math.max(...planta));
   });
 });

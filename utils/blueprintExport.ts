@@ -46,7 +46,7 @@ import { linhasDoPadrao } from './blueprintPadroes';
 import { simboloDaElevacao, simboloDasFolhas } from './blueprintFolhas';
 import { pinturasDasPartes, type PinturaNaVista } from './blueprintAparenciaDaParte';
 import { desenhaPorPecas, pegadasDoGuardaCorpo, tracosSimplesDoGuardaCorpo } from './blueprintGuardaCorpoPecas';
-import { pinturasDoGuardaCorpo } from './blueprintGuardaCorpoNaVista';
+import { cantosDoSolido, paredesDoGuardaCorpo, pinturasDoGuardaCorpo, solidosDaVista } from './blueprintGuardaCorpoNaVista';
 import type { Material } from './blueprintMateriais';
 import { DENOMINADOR_MAXIMO_DO_DETALHE, PENA_MM, type Pena } from './blueprintSimbolosMobiliario';
 import { copa, COR_SOMBRA_OPACA, COR_VEGETACAO, pisosHumanizados, simboloNoMundo, sombraDaParede, tramaDoPiso, vegetacaoSimbolica } from './blueprintHumanizada';
@@ -151,6 +151,11 @@ export function caixaDoDesenho(model: BlueprintModel) {
   return boundingBox(model, false);
 }
 
+/** Os cantos em planta de tudo o que o guarda-corpo desenha (peças ou caixas simples, com a largura) — para enquadrar. */
+export function cantosDosGuardaCorpos(model: BlueprintModel): Point[] {
+  return (model.guardaCorpos ?? []).flatMap((g) => solidosDaVista(g, paredesDoGuardaCorpo(model, g)).flatMap(cantosDoSolido));
+}
+
 export function boundingBox(model: BlueprintModel, comEixos = true): {
   minX: number;
   minY: number;
@@ -170,6 +175,8 @@ export function boundingBox(model: BlueprintModel, comEixos = true): {
     ...(model.lotes ?? []).flatMap((l) => l.pontos),
     ...(model.vias ?? []).flatMap((v) => v.eixo),
     ...(model.areasPublicas ?? []).flatMap((a) => a.pontos),
+    // GUARDA-CORPO (entrega 2, revisão final): o do terraço passa das paredes — fora da caixa, sairia do quadro.
+    ...cantosDosGuardaCorpos(model),
   ];
   if (pontos.length === 0) return null;
 

@@ -598,7 +598,7 @@ import type { HipotesesEletricas } from './blueprintEletricaDimensionamento';
 import { desenharEletrica, linhasDoQuadroDeCargas } from './blueprintPranchaEletrica';
 import type { ExibicaoEletrica } from './preferencias/resolver';
 import { bolhasDosEixos, crescerFaixa, faixaVazia, type FaixaDasCotas } from './blueprintEixosAutomaticos';
-import { caixaDoDesenho } from './blueprintExport';
+import { caixaDoDesenho, cantosDosGuardaCorpos } from './blueprintExport';
 import { desenhaPorPecas, pegadasDoGuardaCorpo, tracosSimplesDoGuardaCorpo } from './blueprintGuardaCorpoPecas';
 import { desenharUnifilar, desenharUnifilarEmArvore, medidasDoUnifilar, montarUnifilar, rodapeDoUnifilar, temHierarquia } from './blueprintUnifilar';
 
@@ -1182,6 +1182,8 @@ export function gerarDxf(model: BlueprintModel, o: OpcoesDxf): string {
       ...(model.roofs ?? []).flatMap((r) => r.pontos.map((p) => p.x)),
       // A massa (29/10/2026): o estudo só de blocos punha a primeira vista sobre a planta.
       ...(model.blocos ?? []).flatMap((b) => b.pontos.map((p) => p.x)),
+      // O guarda-corpo do terraço passa das paredes (entrega 2, revisão final).
+      ...cantosDosGuardaCorpos(model).map((p) => p.x),
     ];
     let offsetX = (xs.length ? Math.max(...xs) : 0) + 3000;
     const passo =

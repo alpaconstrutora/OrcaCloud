@@ -13,6 +13,11 @@ import { TabsBar, type TabsBarItem } from '../ui/TabsBar';
 import TelaCatalogoDeTipos from './TelaCatalogoDeTipos';
 import TabelaDeModelosDeEsquadria from './TabelaDeModelosDeEsquadria';
 import PecasDoGuardaCorpo from './PecasDoGuardaCorpo';
+import EditorDeModeloDeComponente from './EditorDeModeloDeComponente';
+import EditorDeModeloDeEscada from './EditorDeModeloDeEscada';
+import type { TipoDoCatalogo } from '../../utils/blueprintCatalogoDeTipos';
+import type { GravacaoDoCatalogo } from '../../utils/blueprintGravarModeloDoCatalogo';
+import type { FamiliaComVariacoes } from '../../utils/blueprintVariacoesDoCatalogo';
 import type { Material } from '../../utils/blueprintMateriais';
 import type { PropriedadesDoTipo } from '../../utils/blueprintTipos';
 import type { FamiliaDeTipo } from '../../utils/blueprintTipos';
@@ -41,6 +46,11 @@ interface Props {
   esquadrias: PropsDasEsquadrias;
   /** Guarda-corpo por peças: a biblioteca de materiais, para o material de cada peça do modelo. */
   materiais?: readonly Material[];
+  /**
+   * Frente 3c: móveis/louças e escadas abrem o editor com variações. `usos` = peças do desenho aberto com este nome de
+   * modelo; `onGravar` grava e pergunta pelas peças (`gravarGrupoDoCatalogo`). Ausente = o drawer de propriedades.
+   */
+  modelosDoCatalogo?: { usos: (familia: FamiliaComVariacoes, nome: string) => number; onGravar: (g: GravacaoDoCatalogo) => Promise<void> };
 }
 
 const SEM_MATERIAIS: readonly Material[] = [];
@@ -64,9 +74,16 @@ function secaoDePecas(materiais: readonly Material[]) {
     ) : null;
 }
 
-export default function TelaModelosDeComponentes({ catalogo, esquadrias, materiais = SEM_MATERIAIS }: Props) {
+export default function TelaModelosDeComponentes({ catalogo, esquadrias, materiais = SEM_MATERIAIS, modelosDoCatalogo }: Props) {
   const [aba, setAba] = useState<Aba>('portas');
   const atual = ABAS.find((a) => a.id === aba)!;
+  /** O editor aberto (frente 3c): a família e o modelo clicado; null no modelo = novo. */
+  const [editor, setEditor] = useState<{ familia: FamiliaComVariacoes; inicial: TipoDoCatalogo | null } | null>(null);
+  const comEditor = modelosDoCatalogo && (atual.familia === 'COMPONENTE' || atual.familia === 'ESCADA') ? (atual.familia as FamiliaComVariacoes) : null;
+  const gravar = async (g: GravacaoDoCatalogo) => {
+    await modelosDoCatalogo!.onGravar(g);
+    setEditor(null);
+  };
   const contagem = (a: (typeof ABAS)[number]) =>
     a.kinds ? esquadrias.tipos.filter((t) => a.kinds!.includes(t.kind)).length : catalogo.tipos.filter((t) => t.familia === a.familia).length;
 
@@ -81,7 +98,22 @@ export default function TelaModelosDeComponentes({ catalogo, esquadrias, materia
       {atual.kinds ? (
         <TabelaDeModelosDeEsquadria key={aba} {...esquadrias} kinds={atual.kinds} />
       ) : (
-        <TelaCatalogoDeTipos key={aba} {...catalogo} familias={[atual.familia!]} nomeDoItem="modelo" secaoExtra={atual.familia === 'GUARDA_CORPO' ? secaoDePecas(materiais) : undefined} />
+        <TelaCatalogoDeTipos
+          key={aba}
+          {...catalogo}
+          familias={[atual.familia!]}
+          nomeDoItem="modelo"
+          secaoExtra={atual.familia === 'GUARDA_CORPO' ? secaoDePecas(materiais) : undefined}
+          {...(comEditor
+            ? { onAbrirEditor: (t: TipoDoCatalogo | null) => setEditor({ familia: comEditor, inicial: t }), usoDoTipo: (t: TipoDoCatalogo) => modelosDoCatalogo!.usos(comEditor, t.nome) }
+            : {})}
+        />
+      )}
+      {editor && modelosDoCatalogo && editor.familia === 'COMPONENTE' && (
+        <EditorDeModeloDeComponente tipos={catalogo.tipos} inicial={editor.inicial} usos={(nome) => modelosDoCatalogo.usos('COMPONENTE', nome)} onGravar={gravar} onFechar={() => setEditor(null)} />
+      )}
+      {editor && modelosDoCatalogo && editor.familia === 'ESCADA' && (
+        <EditorDeModeloDeEscada tipos={catalogo.tipos} inicial={editor.inicial} usos={(nome) => modelosDoCatalogo.usos('ESCADA', nome)} onGravar={gravar} onFechar={() => setEditor(null)} />
       )}
     </div>
   );

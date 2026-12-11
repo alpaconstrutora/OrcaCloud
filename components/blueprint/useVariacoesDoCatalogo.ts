@@ -129,7 +129,7 @@ export function useVariacoesDoCatalogo<C extends ComumDoComponente | ComumDaEsca
       if (l.id && antes) atualizar.push({ id: l.id, nome: l.nome, propriedades: l.propriedades, antes: { nome: antes.nome, propriedades: antes.propriedades as PropriedadesDoTipo } });
       else criar.push({ nome: l.nome, propriedades: l.propriedades });
     }
-    return { familia: o.familia, criar, atualizar, excluir: excluidos };
+    return { familia: o.familia, organizationId: o.inicial?.organizationId ?? null, criar, atualizar, excluir: excluidos };
   }
 
   return { inicio, grupo, mudarGrupo, comum, setComum, linhas, mudarLinha, medidasEmTodas, adicionar, remover, selecionada, setSelecionada, variacoes, atual, motivo, nomeGravado, gravacao };

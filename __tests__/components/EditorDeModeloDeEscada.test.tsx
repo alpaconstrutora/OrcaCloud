@@ -45,6 +45,7 @@ describe('EditorDeModeloDeEscada', () => {
     await user.type(screen.getByLabelText('Nome do modelo'), 'E1');
     await user.click(gravar());
     expect(onGravar).toHaveBeenCalledWith({
+      organizationId: null,
       familia: 'ESCADA',
       criar: [{ nome: 'E1 · 120', propriedades: { familia: 'ESCADA', tipo: 'ESCADA', alvoEspelhoMm: 175, larguraMm: 1200, grupo: 'E1' } }],
       atualizar: [],

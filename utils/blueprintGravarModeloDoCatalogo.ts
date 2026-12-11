@@ -27,6 +27,8 @@ export interface ParDoCatalogo {
 /** O que o editor entrega para gravar. */
 export interface GravacaoDoCatalogo {
   familia: FamiliaComVariacoes;
+  /** A organização do modelo já gravado (a variação nova nasce nela); null/ausente = modelo novo (quem grava pergunta onde). */
+  organizationId?: string | null;
   criar: ModeloDoCatalogo[];
   atualizar: { id: string; nome: string; propriedades: PropriedadesDoTipo; antes: ModeloDoCatalogo }[];
   excluir: string[];

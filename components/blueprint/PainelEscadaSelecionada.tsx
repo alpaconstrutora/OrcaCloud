@@ -1,5 +1,6 @@
 import SeletorDeTipo from './SeletorDeTipo';
 import { propriedadesDaEscada, type PropriedadesDeEscada } from '../../utils/blueprintTipos';
+import { modelosParaAPeca } from '../../utils/blueprintAplicarModelo';
 import React from 'react';
 import { AlertTriangle } from 'lucide-react';
 import {
@@ -44,14 +45,19 @@ interface Props {
     ateLevelId?: string | null;
   }) => void;
   onExcluir: () => void;
-  /** TIPO × INSTÂNCIA (E1.5): copia largura/espelho/tipo de um tipo salvo. */
-  onAplicarTipo?: (p: PropriedadesDeEscada) => void;
+  /**
+   * TIPO × INSTÂNCIA (E1.5): copia largura/espelho/tipo de um tipo salvo. Frente 3c: é o MODELO de escada — o `nome`
+   * vai para a peça (`modelo`); o seletor só oferece os modelos do mesmo tipo (escada/rampa).
+   */
+  onAplicarTipo?: (p: PropriedadesDeEscada, nome: string) => void;
   comAMesmaAssinatura?: number;
+  /** Frente 3c (opção B): "Aplicar <modelo> às N escadas deste tipo sem modelo". */
+  lote?: React.ComponentProps<typeof SeletorDeTipo>['lote'];
 }
 
 const m = (mm: number) => (mm / 1000).toFixed(2).replace('.', ',');
 
-export default function PainelEscadaSelecionada({ model, escada, onProps, onExcluir, onAplicarTipo, comAMesmaAssinatura }: Props) {
+export default function PainelEscadaSelecionada({ model, escada, onProps, onExcluir, onAplicarTipo, comAMesmaAssinatura, lote }: Props) {
   if (!escada) return null;
 
   const med = medirEscada(model, escada);
@@ -183,7 +189,16 @@ export default function PainelEscadaSelecionada({ model, escada, onProps, onExcl
         {(med.areaPlantaMm2 / 1_000_000).toFixed(2).replace('.', ',')} m² de pegada.
       </p>
       {onAplicarTipo && (
-        <SeletorDeTipo familia="ESCADA" atual={propriedadesDaEscada(escada)} onAplicar={(p) => onAplicarTipo(p as PropriedadesDeEscada)} comAMesmaAssinatura={comAMesmaAssinatura} />
+        <SeletorDeTipo
+          familia="ESCADA"
+          nomeDoItem="modelo"
+          atual={propriedadesDaEscada(escada)}
+          onAplicar={(p, nome) => onAplicarTipo(p as PropriedadesDeEscada, nome)}
+          comAMesmaAssinatura={comAMesmaAssinatura}
+          filtrar={(t) => modelosParaAPeca([t], escada).length > 0}
+          modeloDaPeca={escada.modelo}
+          lote={lote}
+        />
       )}
     </div>
   );

@@ -13,7 +13,7 @@
 // O tipo continua MOLDE: a peça carrega o valor copiado, e "N peças com esta
 // assinatura" é o único vínculo — apagar um tipo não mexe em planta nenhuma.
 
-import type { BlueprintModel } from './blueprintKernel';
+import { CATALOGO_DE_COMPONENTES, TIPOS_DE_COMPONENTE, ehConjunto, type BlueprintModel } from './blueprintKernel';
 import { pecasPadrao } from './blueprintGuardaCorpoPecas';
 import {
   ROTULO_DA_FAMILIA_DE_TIPO,
@@ -97,6 +97,15 @@ export const SEMENTES_DE_TIPOS: readonly SementeDeTipo[] = [
   { nome: 'Vaga comum 2,50 × 5,00 m', propriedades: { familia: 'VAGA', tipo: 'COMUM', larguraMm: 2500, comprimentoMm: 5000 } },
   { nome: 'Vaga PCD 3,70 × 5,00 m', propriedades: { familia: 'VAGA', tipo: 'PCD', larguraMm: 3700, comprimentoMm: 5000 } },
   { nome: 'Vaga de moto 1,00 × 2,00 m', propriedades: { familia: 'VAGA', tipo: 'MOTO', larguraMm: 1000, comprimentoMm: 2000 } },
+  // MÓVEIS E LOUÇAS (frente 3c, 11/12/2026): um modelo por tipo do catálogo, com o rótulo e as medidas dele ("Vaso
+  // sanitário 40×65"). Conjunto (agrupa os filhos) e Outro (genérico — o usuário dá o nome) não têm semente.
+  ...TIPOS_DE_COMPONENTE.filter((t) => !ehConjunto(t) && t !== 'OUTRO').map((tipoId): SementeDeTipo => {
+    const f = CATALOGO_DE_COMPONENTES[tipoId];
+    return {
+      nome: `${f.rotulo} ${Math.round(f.larguraMm / 10)}×${Math.round(f.profundidadeMm / 10)}`,
+      propriedades: { familia: 'COMPONENTE', tipoId, familiaDoComponente: f.familia, larguraMm: f.larguraMm, profundidadeMm: f.profundidadeMm, alturaMm: f.alturaMm, ...(f.cotaMm ? { cotaMm: f.cotaMm } : {}) },
+    };
+  }),
 ];
 
 const chaveDe = (familia: FamiliaDeTipo, nome: string) => `${familia}::${nome.trim().toLowerCase()}`;

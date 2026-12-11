@@ -6,6 +6,7 @@ import { describe, expect, it } from 'vitest';
 import { applyBatch, applyCommand, emptyModel, point, type BlueprintModel, type Command, type MaterialDeGuardaCorpo, type PecaDoGuardaCorpo, type Point } from '../utils/blueprintKernel';
 import { pecasPadrao } from '../utils/blueprintGuardaCorpoPecas';
 import { projetarElevacao } from '../utils/blueprintElevation';
+import { projetarCorte } from '../utils/blueprintCorte';
 
 const NIVEL_MM = 3000;
 
@@ -94,5 +95,50 @@ describe('guarda-corpo na fachada', () => {
   it('guarda-corpo que passa da silhueta das paredes entra no enquadramento — Review Focus 3', () => {
     const proj = fachada(cenario({ pontos: [point(-2000, 0), point(8000, 0)] }));
     expect([proj.bbox.uMin, proj.bbox.uMax]).toEqual([-2000, 8000]);
+  });
+});
+
+describe('guarda-corpo no corte', () => {
+  /** Guarda-corpo perpendicular de (1000, 0) a (1000, 3000); o plano em y = 1500, base u = (1, 0), d = (0, 1). */
+  function noCorte(opts: Parameters<typeof cenario>[0] = {}) {
+    const m = applyCommand(cenario({ pontos: [point(1000, 0), point(1000, 3000)], ...opts }), { type: 'AddCorte', a: point(-1000, 1500), b: point(7000, 1500) }).model;
+    return { m, proj: projetarCorte(m, { corte: m.sections[0] }) };
+  }
+
+  it('vidro atravessado: corrimão e vidro viram a seção, na largura de cada um', () => {
+    const { m, proj } = noCorte();
+    const g = proj.guardaCorpos![0];
+    const corrimao = g.retangulos.find((r) => nomeDe(m, r.pecaId) === 'Corrimão')!;
+    const vidro = g.retangulos.find((r) => nomeDe(m, r.pecaId) === 'Vidro')!;
+    expect(corrimao).toMatchObject({ cortado: true, uMin: 975, uMax: 1025, vMin: 4060, vMax: 4100 });
+    expect(vidro).toMatchObject({ cortado: true, uMin: 995, uMax: 1005, vMin: 3100, vMax: 4060 });
+  });
+
+  it('gradil: o montante no plano é seção; o de trás fica em vista; o da frente some — Review Focus 2', () => {
+    const { m, proj } = noCorte({ vedacao: 'METALICO' });
+    const montantes = proj.guardaCorpos![0].retangulos.filter((r) => nomeDe(m, r.pecaId) === 'Montante');
+    expect(montantes.map((r) => [r.cortado, r.profundidade])).toEqual([
+      [true, 1500],
+      [false, 3000],
+    ]);
+  });
+
+  it('guarda-corpo todo à frente do plano: não aparece — Review Focus 2', () => {
+    const m = applyCommand(cenario(), { type: 'AddCorte', a: point(-1000, 1500), b: point(7000, 1500) }).model;
+    expect(projetarCorte(m, { corte: m.sections[0] }).guardaCorpos).toBeUndefined();
+  });
+
+  it('sem lista atravessado: a seção da caixa simples, 50 mm, do piso à altura', () => {
+    const { proj } = noCorte({ pecas: null });
+    const g = proj.guardaCorpos![0];
+    expect(g.simples).toBe(true);
+    expect(g.retangulos.filter((r) => r.cortado)).toEqual([
+      expect.objectContaining({ pecaId: null, uMin: 975, uMax: 1025, vMin: 3000, vMax: 4100 }),
+    ]);
+  });
+
+  it('o enquadramento do corte inclui o guarda-corpo que passa da parede — Review Focus 3', () => {
+    const { proj } = noCorte({ pontos: [point(-2000, 1000), point(-2000, 3000)] });
+    expect(proj.bbox.uMin).toBeLessThanOrEqual(-2025);
   });
 });

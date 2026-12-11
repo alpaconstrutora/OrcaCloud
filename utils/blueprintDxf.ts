@@ -185,6 +185,13 @@ export const CAMADAS = {
   ELEV_MASSA: 'ELEVACAO-MASSA',
   CORTE_ESCADA: 'CORTE-ESCADA',
   /**
+   * GUARDA-CORPO (entrega 2, 10/12/2026): na planta, o contorno de cada peça (ou o traço simples); na elevação e no
+   * corte, um retângulo por sólido — a seção atravessada na camada do corte. Só contorno, como o perfil da esquadria.
+   */
+  GUARDA_CORPO: 'PLANTA-GUARDA-CORPO',
+  ELEV_GUARDA_CORPO: 'ELEVACAO-GUARDA-CORPO',
+  CORTE_GUARDA_CORPO: 'CORTE-GUARDA-CORPO',
+  /**
    * ELÉTRICA (F8, 13/09/2026) em duas camadas: os símbolos e eletrodutos, e
    * os textos (sigla · circuito, Ø, #seção, potência). Quem plota a
    * arquitetura desliga as duas; quem plota a elétrica plota as duas.
@@ -265,6 +272,9 @@ const COR_CAMADA: Record<string, number> = {
   [CAMADAS.ELEV_ESCADA]: 9,
   [CAMADAS.ELEV_MASSA]: 8,
   [CAMADAS.CORTE_ESCADA]: 9,
+  [CAMADAS.GUARDA_CORPO]: 40, // laranja — distinto do cinza da escada e do muro
+  [CAMADAS.ELEV_GUARDA_CORPO]: 40,
+  [CAMADAS.CORTE_GUARDA_CORPO]: 40,
   [CAMADAS.ELETRICA]: 2, // amarelo — a cor da elétrica no canvas
   [CAMADAS.ELETRICA_TEXTO]: 2,
   [CAMADAS.ELETRICA_ILUMINACAO]: 30, // laranja — luz
@@ -589,6 +599,7 @@ import { desenharEletrica, linhasDoQuadroDeCargas } from './blueprintPranchaElet
 import type { ExibicaoEletrica } from './preferencias/resolver';
 import { bolhasDosEixos, crescerFaixa, faixaVazia, type FaixaDasCotas } from './blueprintEixosAutomaticos';
 import { caixaDoDesenho } from './blueprintExport';
+import { desenhaPorPecas, pegadasDoGuardaCorpo, tracosSimplesDoGuardaCorpo } from './blueprintGuardaCorpoPecas';
 import { desenharUnifilar, desenharUnifilarEmArvore, medidasDoUnifilar, montarUnifilar, rodapeDoUnifilar, temHierarquia } from './blueprintUnifilar';
 
 export interface OpcoesDxf {
@@ -841,6 +852,11 @@ function entidadesDeElevacao(proj: ProjecaoElevacao | ProjecaoCorte, offsetX: nu
     // F8: as folhas e a bandeira por dentro do vão (a mesma conta da tela e do PDF).
     for (const s of simboloDaElevacao(a)) saida += linha(CAMADAS.ELEV_ABERTURAS, P(s.a.u, s.a.v), P(s.b.u, s.b.v));
   }
+  // GUARDA-CORPO (entrega 2): o que está em vista; a seção vai depois das faces cortadas.
+  const retanguloDoGc = (camada: string, r: { uMin: number; uMax: number; vMin: number; vMax: number }) =>
+    polilinha(camada, [P(r.uMin, r.vMin), P(r.uMax, r.vMin), P(r.uMax, r.vMax), P(r.uMin, r.vMax)]);
+  const retangulosDosGc = (proj.guardaCorpos ?? []).flatMap((g) => g.retangulos);
+  for (const r of retangulosDosGc) if (!r.cortado) saida += retanguloDoGc(CAMADAS.ELEV_GUARDA_CORPO, r);
   // ── O QUE O PLANO CORTA ───────────────────────────────────────────────────
   //
   // Depois de tudo, porque no DXF a ordem das entidades é a ordem de pintura em
@@ -871,6 +887,7 @@ function entidadesDeElevacao(proj: ProjecaoElevacao | ProjecaoCorte, offsetX: nu
         }
       }
     }
+    for (const r of retangulosDosGc) if (r.cortado) saida += retanguloDoGc(CAMADAS.CORTE_GUARDA_CORPO, r);
   }
 
   // O TERRENO no corte (13/10/2026): o perfil, o platô e as medidas — em mm reais, como o resto.
@@ -948,6 +965,23 @@ function entidadesDeEscada(model: BlueprintModel): string {
  * desenho — o tipo vai no texto); cada portão, a linha do vão e o rótulo. A altura e o tipo vão no texto do muro, no
  * meio do trecho mais longo.
  */
+/**
+ * Os guarda-corpos na planta do DXF (entrega 2, 10/12/2026): com peças, o contorno de cada pegada (a mesma da tela e
+ * do PDF, sem cor nem hachura); sem lista, o traço simples — faixa fechada ou, no corrimão, a polilinha aberta.
+ */
+function entidadesDeGuardaCorpo(model: BlueprintModel): string {
+  let saida = '';
+  for (const g of model.guardaCorpos ?? []) {
+    const paredes = model.walls.filter((w) => w.levelId === g.levelId);
+    if (desenhaPorPecas(g)) {
+      for (const p of pegadasDoGuardaCorpo(g, paredes)) saida += polilinha(CAMADAS.GUARDA_CORPO, p.contorno);
+      continue;
+    }
+    for (const t of tracosSimplesDoGuardaCorpo(g, paredes)) saida += t.fechado ? polilinha(CAMADAS.GUARDA_CORPO, t.pontos) : polilinhaAberta(CAMADAS.GUARDA_CORPO, t.pontos);
+  }
+  return saida;
+}
+
 function entidadesDeMuro(model: BlueprintModel): string {
   let saida = '';
   for (const m of model.muros ?? []) {
@@ -1128,6 +1162,7 @@ export function gerarDxf(model: BlueprintModel, o: OpcoesDxf): string {
   dxf += entidadesDeMarcaDeCorte(model);
   dxf += entidadesDeEscada(model);
   dxf += entidadesDeMuro(model);
+  dxf += entidadesDeGuardaCorpo(model);
   if (o.eletrica) dxf += entidadesDeEletrica(model, o.hipotesesEletricas, o.exibicaoEletrica);
   for (const rede of o.redes ?? []) dxf += entidadesDaRedeHidro(model, rede);
   if (o.incendio) dxf += entidadesDeIncendio(model);

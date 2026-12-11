@@ -270,10 +270,12 @@ export function quadroDeComponentes(
     const medidas = rampa
       ? `largura ${cm(e.larguraM * 1000)} cm · inclinação ${e.inclinacaoPct.toLocaleString('pt-BR', { maximumFractionDigits: 2 })}%`
       : `largura ${cm(e.larguraM * 1000)} cm · ${e.degraus} degraus · espelho ${cm(e.espelhoM * 1000)} cm · piso ${cm(e.pisoM * 1000)} cm`;
-    const chave = `escada:${e.tipo}:${medidas}`;
+    // Frente 3c: com modelo do cadastro, o Tipo é o nome dele e o tipo (escada/rampa) vai para a coluna Modelo.
+    const modelo = escada.get(e.escadaId)?.modelo ?? '';
+    const chave = `escada:${modelo}:${e.tipo}:${medidas}`;
     somar(
       chave,
-      () => ({ chave, grupo: 'Escadas e rampas', tipo: rampa ? 'Rampa' : 'Escada', modelo: '', medidas }),
+      () => ({ chave, grupo: 'Escadas e rampas', tipo: modelo || (rampa ? 'Rampa' : 'Escada'), modelo: modelo ? (rampa ? 'Rampa' : 'Escada') : '', medidas }),
       { id: e.escadaId, levelId: escada.get(e.escadaId)?.levelId, ambientes: [], soma: e.comprimentoInclinadoM },
       metros,
     );
@@ -283,14 +285,16 @@ export function quadroDeComponentes(
   for (const c of model.componentes ?? []) {
     if (ehConjunto(c.tipoId) || faseDe(c) !== 'NOVO') continue;
     const rotulo = c.rotulo?.trim() || '';
-    const chave = `componente:${c.tipoId}:${c.larguraMm}:${c.profundidadeMm}:${c.alturaMm}:${rotulo}`;
+    const doTipo = CATALOGO_DE_COMPONENTES[c.tipoId]?.rotulo ?? c.tipoId;
+    // Frente 3c: com modelo do cadastro, o Tipo é o nome dele e o tipo do catálogo vai para a coluna Modelo.
+    const chave = `componente:${c.modelo ?? ''}:${c.tipoId}:${c.larguraMm}:${c.profundidadeMm}:${c.alturaMm}:${rotulo}`;
     somar(
       chave,
       () => ({
         chave,
         grupo: 'Móveis, louças e equipamentos',
-        tipo: CATALOGO_DE_COMPONENTES[c.tipoId]?.rotulo ?? c.tipoId,
-        modelo: juntar([ROTULO_DA_FAMILIA_DE_COMPONENTE[c.familia], rotulo]),
+        tipo: c.modelo || doTipo,
+        modelo: juntar(c.modelo ? [doTipo, rotulo] : [ROTULO_DA_FAMILIA_DE_COMPONENTE[c.familia], rotulo]),
         medidas: `${cm(c.larguraMm)} × ${cm(c.profundidadeMm)} × ${cm(c.alturaMm)} cm`,
       }),
       { id: c.id, levelId: c.levelId, ambientes: nomesEm(ambienteEm(c.levelId, c.at)) },

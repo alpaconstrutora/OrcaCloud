@@ -32,7 +32,7 @@
 import type { BudgetEntry, SinapiItem } from '../types/budget';
 import { equivalenciasValidas, type EquivalenciasPorItem, type UnidadeInformada } from './equivalenciaUnidades';
 import type { BlueprintModel, DisciplinaDeRede, ParteDaEsquadria, Quantitativos, StructuralKind, TipoDePontoEletrico, TipoDePontoHidraulico } from './blueprintKernel';
-import { PARTES_DA_ESQUADRIA, faseDe, nomeDaEsquadria, nomeDoTipoDeAbertura } from './blueprintKernel';
+import { CATALOGO_DE_COMPONENTES, PARTES_DA_ESQUADRIA, ehConjunto, faseDe, nomeDaEsquadria, nomeDoTipoDeAbertura } from './blueprintKernel';
 import { medidasDasPartes, type MedidaDaParte } from './blueprintPartesDaEsquadria';
 import { medidasDasPecas } from './blueprintGuardaCorpoPecas';
 import type { ArranjoDePeca } from './blueprintKernel';
@@ -2444,6 +2444,86 @@ export function gerarLancamentosDasPecasDeGuardaCorpo(
         formula: dim === 'UN' ? `contagem das peças (${nomes})` : dim === 'M2' ? `Σ trecho × altura (${nomes})` : `Σ comprimento dos trechos (${nomes})`,
         variables: { arranjo: a.arranjo, codigo: a.codigo, comprimentoM: a.total.comprimentoM, areaM2: a.total.areaM2, unidades: a.total.unidades, snapshot: ctx.snapshotId },
         result: valor,
+        justification: `${procedencia} ${contribuicoes}.`,
+      },
+    });
+  }
+  return { entries, divergencias };
+}
+
+/** O grupo das linhas dos móveis, louças e equipamentos com item (frente 3c) — o mesmo nome do Quantitativo. */
+export const GRUPO_DOS_COMPONENTES = 'Móveis, louças e equipamentos';
+
+/** As peças que entram no orçamento: NOVO, não o pai de conjunto (contam os filhos), com item. */
+function componentesComItem(model: BlueprintModel) {
+  return (model.componentes ?? []).filter((c) => c.itemCode && !ehConjunto(c.tipoId) && faseDe(c) === 'NOVO');
+}
+
+/** Os códigos de item dos móveis e louças, sem repetir — para a prévia buscar os itens. */
+export function codigosDosComponentes(model: BlueprintModel): string[] {
+  return [...new Set(componentesComItem(model).map((c) => c.itemCode!))];
+}
+
+/**
+ * Lançamentos dos MÓVEIS, LOUÇAS E EQUIPAMENTOS com item — frente 3c (11/12/2026,
+ * `docs/planos/2026-12-11-componentes-com-modelo.md` §5). As peças com `itemCode`, agrupadas por código, viram uma linha
+ * em UN (a contagem de peças), com a memória das peças por modelo. Item fora do catálogo, ou cotado numa unidade que não
+ * se converte em UN, é divergência e não gera linha. Só o que é NOVO (o que se compra, como o Quantitativo); o pai de
+ * conjunto não conta — contam os filhos. A louça pode também vir na composição de um ponto hidráulico da organização: o
+ * gerador não tenta detectar, e cada linha diz a sua procedência (decisão da 3c).
+ */
+export function gerarLancamentosDeComponentes(
+  model: BlueprintModel,
+  itensPorCodigo: Map<string, SinapiItem>,
+  ctx: ContextoGeracao,
+  equivalencias: EquivalenciasPorItem = new Map(),
+): ResultadoGeracao {
+  const entries: BudgetEntry[] = [];
+  const divergencias: Divergencia[] = [];
+  const procedencia =
+    `Gerado dos móveis, louças e equipamentos da planta "${ctx.studyName}", versão ${ctx.revision} ` + `(hash ${ctx.snapshotHash.slice(0, 12)}).`;
+  const porCodigo = new Map<string, Map<string, number>>();
+  for (const c of componentesComItem(model)) {
+    const nome = c.modelo || CATALOGO_DE_COMPONENTES[c.tipoId]?.rotulo || c.tipoId;
+    const porNome = porCodigo.get(c.itemCode!) ?? new Map<string, number>();
+    porCodigo.set(c.itemCode!, porNome);
+    porNome.set(nome, (porNome.get(nome) ?? 0) + 1);
+  }
+  for (const [codigo, porNome] of porCodigo) {
+    const mapeamentoId = `componente:${codigo}`;
+    const pecas = [...porNome.values()].reduce((s, n) => s + n, 0);
+    const contribuicoes = [...porNome].map(([nome, n]) => `${nome}: ${n} un`).join('; ');
+    const item = itensPorCodigo.get(codigo);
+    if (!item) {
+      divergencias.push({ mapeamentoId, medida: 'COMPONENTE', itemCode: codigo, motivo: `Item ${codigo} (${contribuicoes}) não encontrado no catálogo (SINAPI nem base própria).` });
+      continue;
+    }
+    const conv = resolverUnidadeDaMedida(item, ['UN'], equivalencias);
+    const dim = conv?.dimensao ?? dimensaoDaUnidade(item.unit);
+    if (dim !== 'UN') {
+      divergencias.push({
+        mapeamentoId,
+        medida: 'COMPONENTE',
+        itemCode: codigo,
+        motivo:
+          `Móveis e louças (${contribuicoes}) se medem em UN, mas o item ${codigo} é cotado em "${item.unit}"` +
+          `${dim ? ` (${dim})` : ' (unidade não reconhecida)'}. Nenhuma linha foi gerada.` +
+          DICA_EQUIVALENCIA,
+      });
+      continue;
+    }
+    entries.push({
+      id: `bp:${ctx.studyId}:${mapeamentoId}`,
+      sinapiItem: item,
+      ...comFator(conv, pecas),
+      phase: '',
+      group: GRUPO_DOS_COMPONENTES,
+      discipline: 'Planta Inteligente',
+      notes: `${procedencia} ${contribuicoes}.`,
+      calculationMemory: {
+        formula: `contagem das peças com o item ${codigo}`,
+        variables: { codigo, unidades: pecas, snapshot: ctx.snapshotId },
+        result: pecas,
         justification: `${procedencia} ${contribuicoes}.`,
       },
     });

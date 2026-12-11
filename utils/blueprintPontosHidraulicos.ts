@@ -36,8 +36,8 @@
  * duplica; uma disciplina que faltava (a água quente ligada depois) nasce na
  * posição do ponto irmão que já existe.
  */
-import type { BlueprintModel, Command, Componente, UsoDoAmbiente, DisciplinaDeRede, FichaDoComponente, ObjectId, Opening, Space, SpaceLabel, Terminal, TipoDePontoHidraulico, Wall } from './blueprintKernel';
-import { CATALOGO_DE_COMPONENTES, DISCIPLINAS_DO_PONTO_HIDRAULICO, TIPOS_DE_EVAPORADORA, pointInPolygon, signedArea } from './blueprintKernel';
+import type { BlueprintModel, Command, Componente, UsoDoAmbiente, DisciplinaDeRede, ObjectId, Opening, Space, SpaceLabel, Terminal, TipoDePontoHidraulico, Wall } from './blueprintKernel';
+import { CATALOGO_DE_COMPONENTES, DISCIPLINAS_DO_PONTO_HIDRAULICO, TIPOS_DE_EVAPORADORA, fichaDaPeca, pointInPolygon, signedArea } from './blueprintKernel';
 import type { Point } from './blueprintKernel';
 import { etiquetaDoAmbiente, ladosDePiso, pontoJuntoAPorta, type LadoDoAmbiente } from './blueprintDistribuicao';
 import { FICHA_DO_PONTO_HIDRAULICO } from './blueprintHidraulica';
@@ -386,7 +386,8 @@ export function pontosDaLouca(
   /** Casa automática F7 (15/10/2026): os pontos nascem `sugerida` quando a louça também é sugerida (mobiliário aceito, casa gerada). */
   opcoes: { sugerida?: boolean } = {},
 ): Extract<Command, { type: 'AddTerminal' }>[] {
-  const tipo = (CATALOGO_DE_COMPONENTES[componente.tipoId] as FichaDoComponente | undefined)?.ligaAoPonto;
+  // A FICHA DA PEÇA (3c): o OUTRO pede o ponto que o modelo dele declara.
+  const tipo = (CATALOGO_DE_COMPONENTES[componente.tipoId] ? fichaDaPeca(componente) : undefined)?.ligaAoPonto;
   if (!tipo) return [];
   const alcance = Math.max(componente.larguraMm, componente.profundidadeMm) / 2 + 400;
   const encaixe = faceDaParede(componente.at, model.walls.filter((w) => w.levelId === componente.levelId), alcance);
@@ -492,7 +493,7 @@ export function pontosEletricosDoComponente(
   model: BlueprintModel,
   componente: Componente,
 ): Extract<Command, { type: 'AddTerminal' }>[] {
-  const tipo = (CATALOGO_DE_COMPONENTES[componente.tipoId] as FichaDoComponente | undefined)?.ligaAoPontoEletrico;
+  const tipo = (CATALOGO_DE_COMPONENTES[componente.tipoId] ? fichaDaPeca(componente) : undefined)?.ligaAoPontoEletrico;
   if (!tipo) return [];
   const alcance = Math.max(componente.larguraMm, componente.profundidadeMm) / 2 + 400;
   const naFace = faceDaParede(componente.at, model.walls.filter((w) => w.levelId === componente.levelId), alcance)?.face;

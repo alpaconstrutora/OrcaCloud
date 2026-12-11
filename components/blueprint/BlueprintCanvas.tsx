@@ -114,7 +114,7 @@ import { COR_DO_USO_DO_BLOCO, rotuloDoBloco } from '../../utils/blueprintMassa';
 /** Identidade estável para o padrão do prop (um `new Set()` no parâmetro redesenharia a cada render). */
 const SEM_BLOCOS_COM_PROBLEMA: ReadonlySet<string> = new Set();
 import { COR_DA_FASE } from '../../utils/blueprintFases';
-import { linhasDoMobiliario, PENA_PX, PX_MINIMO_DO_DETALHE } from '../../utils/blueprintSimbolosMobiliario';
+import { linhasDoMobiliario, PENA_PX, PX_MINIMO_DO_DETALHE, textoDaPecaNaPlanta } from '../../utils/blueprintSimbolosMobiliario';
 import { COR_DA_FAMILIA, COR_PAREDE_HUMANIZADA, COR_SOMBRA, COR_VEGETACAO, sombraDaParede, tramaDoPiso, type EstiloDoPiso, type Planta } from '../../utils/blueprintHumanizada';
 import { anelValido } from '../../utils/blueprintPlato3d';
 import { formatarCotaM, type CurvaDeNivel, type GradeDeElevacao, type PontoCotado } from '../../utils/blueprintTopografia';
@@ -8399,7 +8399,8 @@ export default function BlueprintCanvas({
         ctx.textBaseline = 'middle';
         ctx.fillStyle = cor;
         const centroPx = P(0.5, 0.3);
-        ctx.fillText(c.rotulo || CATALOGO_DE_COMPONENTES[c.tipoId]?.rotulo || c.tipoId, centroPx.x, centroPx.y);
+        // O OUTRO (3c) escreve o nome do modelo — a caixa sozinha não diz o que é.
+        ctx.fillText(textoDaPecaNaPlanta(c) ?? (c.rotulo || CATALOGO_DE_COMPONENTES[c.tipoId]?.rotulo || c.tipoId), centroPx.x, centroPx.y);
         ctx.textAlign = 'left';
         ctx.textBaseline = 'alphabetic';
       }

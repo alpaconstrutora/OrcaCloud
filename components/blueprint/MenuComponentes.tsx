@@ -749,6 +749,8 @@ const GRUPOS: { titulo: string; itens: ItemComponente[] }[] = [
       { chave: 'COMPONENTE_CADEIRA', rotulo: 'Cadeira', icone: Armchair, ajuda: '0,45 × 0,45 m.', escolha: { tool: 'componente', componente: 'CADEIRA' } },
       { chave: 'COMPONENTE_RACK', rotulo: 'Rack/TV', icone: Tv, ajuda: '1,60 × 0,45 m.', escolha: { tool: 'componente', componente: 'RACK' } },
       { chave: 'COMPONENTE_ESCRIVANINHA', rotulo: 'Escrivaninha', icone: Table2, ajuda: '1,20 × 0,60 m.', escolha: { tool: 'componente', componente: 'ESCRIVANINHA' } },
+      // OUTRO (3c): o genérico — caixa com o nome do modelo; o que ainda não tem tipo próprio entra por aqui.
+      { chave: 'COMPONENTE_OUTRO', rotulo: 'Outro (genérico)', icone: RectangleHorizontal, ajuda: 'Caixa com o nome do modelo dentro, para o que ainda não tem tipo próprio (banheira, bidê, churrasqueira…). O ponto que pede vem do modelo.', escolha: { tool: 'componente', componente: 'OUTRO' } },
     ],
   },
   {

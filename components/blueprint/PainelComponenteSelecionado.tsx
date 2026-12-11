@@ -7,7 +7,7 @@
  */
 import React from 'react';
 import type { Componente, DisciplinaDeRede, FamiliaDeComponente, Terminal, TipoDeComponente } from '../../utils/blueprintKernel';
-import { CATALOGO_DE_COMPONENTES, FAMILIAS_DE_COMPONENTE, ROTULO_DA_FAMILIA_DE_COMPONENTE, TIPOS_DE_COMPONENTE } from '../../utils/blueprintKernel';
+import { CATALOGO_DE_COMPONENTES, FAMILIAS_DE_COMPONENTE, ROTULO_DA_FAMILIA_DE_COMPONENTE, TIPOS_DE_COMPONENTE, fichaDaPeca } from '../../utils/blueprintKernel';
 import { ROTULO_DO_PONTO_HIDRAULICO } from '../../utils/blueprintHidraulica';
 import { ROTULO_DA_DISCIPLINA } from '../../utils/blueprintRede';
 import { ROTULO_DO_PONTO_ELETRICO } from '../../utils/blueprintRede';
@@ -36,7 +36,8 @@ const m = (mm: number) => (mm / 1000).toFixed(2).replace('.', ',');
 
 export default function PainelComponenteSelecionado({ componente: c, pontoLigado, onProps, onExcluir, onSelecionarPonto, redesSemPonto = [], onLancarPontos, pontoEletricoLigado = null, onLancarPontoEletrico, seletorDeTipo, conjunto }: Props) {
   if (!c) return null;
-  const ficha = CATALOGO_DE_COMPONENTES[c.tipoId];
+  // A FICHA DA PEÇA (3c): o ponto que o OUTRO pede é o que o modelo dele declara.
+  const ficha = fichaDaPeca(c);
   const campo = 'rounded-md border border-gray-300 px-2 py-1 text-xs font-normal text-slate-800 bg-white enabled:hover:border-gray-400';
   return (
     <div className="border-b border-slate-200 px-4 py-3" data-testid="painel-componente">

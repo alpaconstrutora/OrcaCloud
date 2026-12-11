@@ -386,6 +386,15 @@ function reserva(L: number, P: number): TracoDoMobiliario[] {
   return t;
 }
 
+/**
+ * O TEXTO do componente na planta (frente 3c): só o tipo genérico `OUTRO` escreve — a caixa sozinha não diz o que é.
+ * O nome do modelo, senão o rótulo da peça, senão "Outro". Os demais tipos têm o desenho próprio: `null`.
+ */
+export function textoDaPecaNaPlanta(c: { tipoId: TipoDeComponente; modelo?: string; rotulo?: string | null }): string | null {
+  if (c.tipoId !== 'OUTRO') return null;
+  return c.modelo || c.rotulo?.trim() || CATALOGO_DE_COMPONENTES.OUTRO.rotulo;
+}
+
 /** Os traços do tipo, nas medidas da peça. Conjunto = nada (os filhos desenham). */
 export function tracosDoMobiliario(tipoId: TipoDeComponente, L: number, P: number): { tracos: TracoDoMobiliario[]; esconderSob?: { x0: number; y0: number; x1: number; y1: number } } {
   const ficha = CATALOGO_DE_COMPONENTES[tipoId];

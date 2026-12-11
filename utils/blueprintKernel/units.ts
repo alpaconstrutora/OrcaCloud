@@ -858,7 +858,16 @@
  * `pecas` (`null` tira). O kernel valida só a forma (`BAD_GUARD_PART`). Ausente = a chave não existe e o payload é o de
  * antes. Goldens e marcos passaram com a string em 0.118.0.
  */
-export const KERNEL_VERSION = 'blueprint-kernel-ts-0.119.0';
+/**
+ * ─── 0.119.0 → 0.120.0 (11/12/2026) — MÓVEIS, LOUÇAS E ESCADAS COM MODELO ─────
+ *
+ * Pedido (frente 3c): móveis, louças e escadas com modelo, "pronto para novas adições". `Componente` ganha `modelo`,
+ * `itemCode`, `descricao` e — só no tipo novo `OUTRO` (genérico) — `ligaAoPonto`/`ligaAoPontoEletrico`; `Escada` ganha
+ * `modelo`. `fichaDaPeca` é a leitura única do que a peça pede. A leitura do payload passa a devolver o `modelo` de
+ * guarda-corpo, muro e vaga (gravado desde 0.117.0, perdido na volta). Ausentes = as chaves não existem e o payload é o
+ * de antes. Goldens e marcos passaram com a string em 0.119.0.
+ */
+export const KERNEL_VERSION = 'blueprint-kernel-ts-0.120.0';
 
 /**
  * Tolerância de junção/snap em milímetros.

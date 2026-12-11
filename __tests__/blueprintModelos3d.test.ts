@@ -52,10 +52,10 @@ describe('modelos 3D — os arquivos (dado de terceiro)', () => {
     expect(lic).toMatch(/Creative Commons Zero, CC0/);
   });
 
-  it('sem modelo, de propósito: reservas de climatização, o tanque e os conjuntos (desenham os filhos) — esses seguem CAIXA', () => {
+  it('sem modelo, de propósito: reservas de climatização, o tanque, o Outro (genérico, 3c) e os conjuntos (desenham os filhos) — esses seguem CAIXA', () => {
     const semModelo = TIPOS_DE_COMPONENTE.filter((t) => !modeloDoTipo(t));
     for (const t of semModelo) {
-      expect(CATALOGO_DE_COMPONENTES[t].familia === 'CLIMATIZACAO' || t === 'TANQUE' || ehConjunto(t), t).toBe(true);
+      expect(CATALOGO_DE_COMPONENTES[t].familia === 'CLIMATIZACAO' || t === 'TANQUE' || t === 'OUTRO' || ehConjunto(t), t).toBe(true);
     }
     expect(modeloDoTipo('SOFA')?.url).toBe('/modelos-3d/kenney/loungeSofa.glb');
   });

@@ -10,9 +10,7 @@
  * pergunta se atualiza as peças do desenho. O vidro do modelo vai junto sem edição aqui (fica para a 3a).
  */
 import React, { useMemo, useState } from 'react';
-import { Eye, Plus, Trash2 } from 'lucide-react';
-import { Sheet, SheetDescription, SheetFooter, SheetHeader, SheetPanel, SheetTitle } from '../ui/sheet';
-import { useConfirm } from '../ui/confirm';
+import EditorDeModeloComVariacoes from './EditorDeModeloComVariacoes';
 import PainelFolhas from './PainelFolhas';
 import PreviaDaEsquadria from './PreviaDaEsquadria';
 import SeletorDeMaterial from './SeletorDeMaterial';
@@ -100,15 +98,12 @@ function estadoInicial(tipos: readonly TipoDeEsquadria[], kinds: readonly Kind[]
 const SEM_MATERIAIS: readonly Material[] = [];
 
 export default function EditorDeModeloDeEsquadria({ tipos, kinds, inicial, usos, onGravar, onFechar, materiais = SEM_MATERIAIS }: Props) {
-  const confirmar = useConfirm();
   const [inicio] = useState(() => estadoInicial(tipos, kinds, inicial));
   const [grupo, setGrupo] = useState(inicio.grupo);
   const [comum, setComum] = useState<ComumDoGrupo>(inicio.comum);
   const [linhas, setLinhas] = useState<Linha[]>(inicio.linhas);
   const [excluidos, setExcluidos] = useState<string[]>([]);
   const [selecionada, setSelecionada] = useState(() => Math.max(0, inicio.linhas.findIndex((l) => l.id === inicial?.id)));
-  const [ocupado, setOcupado] = useState(false);
-  const [erro, setErro] = useState<string | null>(null);
 
   const variacoes = linhas.map(paraVariacao);
   const motivo = validarGrupo(grupo, comum, variacoes, tipos);
@@ -143,7 +138,10 @@ export default function EditorDeModeloDeEsquadria({ tipos, kinds, inicial, usos,
     setGrupo(g);
     setLinhas((ls) => ls.map((l) => renomear(l, g)));
   };
-  const mudarLinha = (i: number, parte: Partial<Linha>) => setLinhas((ls) => ls.map((l, j) => (j === i ? renomear({ ...l, ...parte }, grupo) : l)));
+  const mudarLinha = (i: number, chave: string, valor: string) => {
+    const parte: Partial<Linha> = chave === 'nome' ? { nome: valor, nomeAutomatico: false, sufixo: sufixoDe(valor, grupo) } : { [chave]: valor };
+    setLinhas((ls) => ls.map((l, j) => (j === i ? renomear({ ...l, ...parte }, grupo) : l)));
+  };
 
   function adicionar() {
     const larguras = variacoes.map((v) => v.widthMm).filter(Number.isFinite);
@@ -153,191 +151,127 @@ export default function EditorDeModeloDeEsquadria({ tipos, kinds, inicial, usos,
     setSelecionada(linhas.length);
   }
 
-  async function remover(i: number) {
+  function remover(i: number) {
     const l = linhas[i];
-    if (l.id) {
-      const n = usos.get(chaveDoUsoDeEsquadria(comum.kind, l.nome)) ?? 0;
-      const ok = await confirmar({
-        title: `Remover a variação "${l.nome}"`,
-        message: (n > 0 ? `${n} peça(s) do desenho levam este nome e CONTINUAM como estão. ` : '') + 'A variação sai do cadastro da organização ao gravar.',
-        confirmLabel: 'Remover',
-        variant: 'danger',
-      });
-      if (!ok) return;
-      setExcluidos((x) => [...x, l.id!]);
-    }
+    if (l.id) setExcluidos((x) => [...x, l.id!]);
     setLinhas((ls) => ls.filter((_, j) => j !== i));
     setSelecionada((s) => Math.max(0, s >= i ? s - 1 : s));
   }
 
   async function gravar() {
-    if (motivo) return;
-    setOcupado(true);
-    setErro(null);
-    try {
-      const dados = dadosDasVariacoes(grupo, comum, variacoes);
-      await onGravar({
-        organizationId: inicial?.organizationId ?? null,
-        linhas: linhas.map((l, i) => ({ id: l.id, dados: dados[i] })),
-        excluidos,
-        antes: inicio.antes,
-      });
-    } catch (e) {
-      setErro(e instanceof Error ? e.message : String(e));
-    } finally {
-      setOcupado(false);
-    }
+    const dados = dadosDasVariacoes(grupo, comum, variacoes);
+    await onGravar({
+      organizationId: inicial?.organizationId ?? null,
+      linhas: linhas.map((l, i) => ({ id: l.id, dados: dados[i] })),
+      excluidos,
+      antes: inicio.antes,
+    });
   }
 
   const campo = 'h-9 w-full rounded-[6px] border border-gray-300 bg-white px-2 text-sm text-slate-800 enabled:hover:border-gray-400';
-  const campoNumero = 'h-9 w-24 rounded-[6px] border border-gray-300 bg-white px-2 text-right text-sm tabular-nums text-slate-800 enabled:hover:border-gray-400';
   const rotulo = 'mb-1 block text-sm text-slate-700';
   // As folhas e a bandeira têm de caber na variação mais baixa (o `validarGrupo` confere cada uma).
   const alturas = variacoes.map((v) => v.heightMm).filter((h) => Number.isFinite(h) && h > 0);
   const menorAltura = alturas.length > 0 ? Math.min(...alturas) : 2100;
 
-  return (
-    <Sheet open onClose={onFechar} size="4xl">
-      <SheetHeader onClose={onFechar}>
-        <SheetTitle>{inicial ? `Editar o modelo "${inicio.grupo}"` : 'Novo modelo de esquadria'}</SheetTitle>
-        <SheetDescription>O comum vale para todas as variações; largura e altura são de cada uma. Ao gravar, se o desenho usa o modelo, você escolhe se atualiza as peças.</SheetDescription>
-      </SheetHeader>
-      <SheetPanel className="p-6">
-        <div className="grid gap-6 md:grid-cols-[minmax(0,1fr)_320px]" data-testid="modelo-de-esquadria">
-          <div className="space-y-5">
-            <section className="space-y-3">
-              <h3 className="text-sm font-semibold text-slate-800">Comum a todas as variações</h3>
-              <label className="block">
-                <span className={rotulo}>Nome do modelo</span>
-                <input value={grupo} onChange={(e) => mudarGrupo(e.target.value)} aria-label="Nome do modelo" className={campo} />
-              </label>
-              <div className="grid grid-cols-2 gap-3">
-                {kinds.length > 1 ? (
-                  <label className="block">
-                    <span className={rotulo}>Tipo</span>
-                    <select value={comum.kind} onChange={(e) => setComum({ ...comum, kind: e.target.value as Kind })} aria-label="Tipo de esquadria" className={campo}>
-                      {kinds.map((k) => (
-                        <option key={k} value={k}>{nomeDoTipoDeAbertura(k)}</option>
-                      ))}
-                    </select>
-                  </label>
-                ) : (
-                  <div>
-                    <span className={rotulo}>Tipo</span>
-                    <p className="flex h-9 items-center text-sm text-slate-800">{nomeDoTipoDeAbertura(comum.kind)}</p>
-                  </div>
-                )}
-                <label className="block">
-                  <span className={rotulo}>Peitoril (mm)</span>
-                  <input
-                    value={String(comum.sillMm)}
-                    onChange={(e) => setComum({ ...comum, sillMm: Math.round(numero(e.target.value)) })}
-                    inputMode="decimal"
-                    aria-label="Peitoril (mm)"
-                    className={campo}
-                  />
-                </label>
-                <label className="block">
-                  <span className={rotulo}>Item de orçamento (código)</span>
-                  <input value={comum.itemCode} onChange={(e) => setComum({ ...comum, itemCode: e.target.value })} aria-label="Código do item" className={campo} />
-                </label>
-                <label className="block">
-                  <span className={rotulo}>Descrição</span>
-                  <input value={comum.descricao} onChange={(e) => setComum({ ...comum, descricao: e.target.value })} aria-label="Descrição" className={campo} />
-                </label>
-              </div>
-              {!(comum.kind === 'sliding' && comum.embutida) && (
-                <PainelFolhas abertura={{ id: 'modelo', kind: comum.kind, heightMm: menorAltura, configuracao: comum.configuracao ?? undefined }} onConfiguracao={(c) => setComum({ ...comum, configuracao: c })} />
-              )}
-              {(!(comum.kind === 'sliding' && comum.embutida) || partes.length > 0) && (
-                <div className="mt-3 border-t border-slate-100 pt-3" data-testid="materiais-por-parte">
-                  <h4 className="text-xs font-semibold text-slate-700">Materiais por parte</h4>
-                  {partes.length === 0 ? (
-                    <p className="mt-1 text-[11px] text-slate-500">Configure as folhas para escolher o material de cada parte.</p>
-                  ) : (
-                    <ul className="mt-2 flex flex-col gap-1.5">
-                      {partes.map((p) => (
-                        <li key={p} className="flex items-center justify-between gap-2 text-xs text-slate-600">
-                          <span>{PARTE[p].rotulo}</span>
-                          <SeletorDeMaterial
-                            materiais={materiais}
-                            atual={comum.materiais?.[p] ?? ''}
-                            onEscolher={(m) => mudarMaterial(p, m.codigo)}
-                            onLimpar={() => mudarMaterial(p, '')}
-                            ariaLabel={PARTE[p].aria}
-                            unidades={PARTE[p].unidades}
-                          />
-                        </li>
-                      ))}
-                    </ul>
-                  )}
-                  <p className="mt-1.5 text-[11px] text-slate-500">Cada parte com material entra no orçamento como linha própria, além do item do modelo.</p>
-                </div>
-              )}
-            </section>
-
-            <section className="space-y-2">
-              <div className="flex items-center justify-between">
-                <h3 className="text-sm font-semibold text-slate-800">Variações</h3>
-                <button type="button" onClick={adicionar} className="inline-flex h-8 items-center gap-1 rounded-[6px] border border-gray-300 bg-white px-2.5 text-[13px] font-medium text-slate-700 hover:bg-slate-50">
-                  <Plus className="h-3.5 w-3.5" /> Adicionar variação
-                </button>
-              </div>
-              <div className="divide-y divide-slate-100 rounded-[6px] border border-gray-200">
-                <div className="grid grid-cols-[minmax(0,1fr)_96px_96px_64px_72px] gap-2 bg-slate-50 px-2 py-1.5 text-[11px] font-medium text-slate-500">
-                  <span>Nome</span>
-                  <span className="text-right">Largura (mm)</span>
-                  <span className="text-right">Altura (mm)</span>
-                  <span className="text-right">No desenho</span>
-                  <span />
-                </div>
-                {linhas.map((l, i) => {
-                  const n = l.id ? (usos.get(chaveDoUsoDeEsquadria(comum.kind, inicio.antes.find((t) => t.id === l.id)?.nome ?? l.nome)) ?? 0) : 0;
-                  return (
-                    <div key={l.id ?? `nova-${i}`} className={`grid grid-cols-[minmax(0,1fr)_96px_96px_64px_72px] items-center gap-2 px-2 py-1.5 ${i === selecionada ? 'bg-blue-50/60' : ''}`}>
-                      <input value={l.nome} onChange={(e) => mudarLinha(i, { nome: e.target.value, nomeAutomatico: false, sufixo: sufixoDe(e.target.value, grupo) })} onFocus={() => setSelecionada(i)} aria-label={`Nome da variação ${i + 1}`} className={campo} />
-                      <input value={l.largura} onChange={(e) => mudarLinha(i, { largura: e.target.value })} onFocus={() => setSelecionada(i)} inputMode="decimal" aria-label={`Largura da variação ${i + 1} (mm)`} className={campoNumero} />
-                      <input value={l.altura} onChange={(e) => mudarLinha(i, { altura: e.target.value })} onFocus={() => setSelecionada(i)} inputMode="decimal" aria-label={`Altura da variação ${i + 1} (mm)`} className={campoNumero} />
-                      <span className="text-right text-sm tabular-nums text-slate-800">{n > 0 ? n : '—'}</span>
-                      <span className="flex items-center justify-end gap-1">
-                        <button type="button" onClick={() => setSelecionada(i)} title={`Ver ${l.nome || 'a variação'} na prévia`} aria-label={`Ver ${l.nome || `variação ${i + 1}`} na prévia`} className="rounded p-1 pointer-coarse:p-2 text-slate-500 hover:bg-slate-100 hover:text-slate-800">
-                          <Eye className="h-4 w-4" />
-                        </button>
-                        <span title={linhas.length === 1 ? 'O modelo precisa de pelo menos uma variação' : undefined}>
-                          <button
-                            type="button"
-                            disabled={linhas.length === 1}
-                            onClick={() => void remover(i)}
-                            aria-label={`Remover ${l.nome || `variação ${i + 1}`}`}
-                            title={linhas.length === 1 ? undefined : `Remover ${l.nome || 'a variação'}`}
-                            className="rounded p-1 pointer-coarse:p-2 text-slate-500 hover:bg-red-50 hover:text-red-700 disabled:cursor-not-allowed disabled:opacity-40"
-                          >
-                            <Trash2 className="h-4 w-4" />
-                          </button>
-                        </span>
-                      </span>
-                    </div>
-                  );
-                })}
-              </div>
-            </section>
-            {erro && <p className="rounded-[6px] border border-red-200 bg-red-50 px-3 py-2 text-xs text-red-800">{erro}</p>}
+  const formulario = (
+    <>
+      <div className="grid grid-cols-2 gap-3">
+        {kinds.length > 1 ? (
+          <label className="block">
+            <span className={rotulo}>Tipo</span>
+            <select value={comum.kind} onChange={(e) => setComum({ ...comum, kind: e.target.value as Kind })} aria-label="Tipo de esquadria" className={campo}>
+              {kinds.map((k) => (
+                <option key={k} value={k}>{nomeDoTipoDeAbertura(k)}</option>
+              ))}
+            </select>
+          </label>
+        ) : (
+          <div>
+            <span className={rotulo}>Tipo</span>
+            <p className="flex h-9 items-center text-sm text-slate-800">{nomeDoTipoDeAbertura(comum.kind)}</p>
           </div>
-
-          <aside className="space-y-2">
-            <h3 className="text-sm font-semibold text-slate-800">Prévia · {previa.nome}</h3>
-            <PreviaDaEsquadria esquadria={previa} materiais={materiais} />
-          </aside>
+        )}
+        <label className="block">
+          <span className={rotulo}>Peitoril (mm)</span>
+          <input
+            value={String(comum.sillMm)}
+            onChange={(e) => setComum({ ...comum, sillMm: Math.round(numero(e.target.value)) })}
+            inputMode="decimal"
+            aria-label="Peitoril (mm)"
+            className={campo}
+          />
+        </label>
+        <label className="block">
+          <span className={rotulo}>Item de orçamento (código)</span>
+          <input value={comum.itemCode} onChange={(e) => setComum({ ...comum, itemCode: e.target.value })} aria-label="Código do item" className={campo} />
+        </label>
+        <label className="block">
+          <span className={rotulo}>Descrição</span>
+          <input value={comum.descricao} onChange={(e) => setComum({ ...comum, descricao: e.target.value })} aria-label="Descrição" className={campo} />
+        </label>
+      </div>
+      {!(comum.kind === 'sliding' && comum.embutida) && (
+        <PainelFolhas abertura={{ id: 'modelo', kind: comum.kind, heightMm: menorAltura, configuracao: comum.configuracao ?? undefined }} onConfiguracao={(c) => setComum({ ...comum, configuracao: c })} />
+      )}
+      {(!(comum.kind === 'sliding' && comum.embutida) || partes.length > 0) && (
+        <div className="mt-3 border-t border-slate-100 pt-3" data-testid="materiais-por-parte">
+          <h4 className="text-xs font-semibold text-slate-700">Materiais por parte</h4>
+          {partes.length === 0 ? (
+            <p className="mt-1 text-[11px] text-slate-500">Configure as folhas para escolher o material de cada parte.</p>
+          ) : (
+            <ul className="mt-2 flex flex-col gap-1.5">
+              {partes.map((p) => (
+                <li key={p} className="flex items-center justify-between gap-2 text-xs text-slate-600">
+                  <span>{PARTE[p].rotulo}</span>
+                  <SeletorDeMaterial
+                    materiais={materiais}
+                    atual={comum.materiais?.[p] ?? ''}
+                    onEscolher={(m) => mudarMaterial(p, m.codigo)}
+                    onLimpar={() => mudarMaterial(p, '')}
+                    ariaLabel={PARTE[p].aria}
+                    unidades={PARTE[p].unidades}
+                  />
+                </li>
+              ))}
+            </ul>
+          )}
+          <p className="mt-1.5 text-[11px] text-slate-500">Cada parte com material entra no orçamento como linha própria, além do item do modelo.</p>
         </div>
-      </SheetPanel>
-      <SheetFooter>
-        <button type="button" onClick={onFechar} className="h-9 rounded-[6px] border border-slate-300 bg-white px-3 text-sm text-slate-700 hover:bg-slate-50">Cancelar</button>
-        <span title={motivo ?? undefined}>
-          <button type="button" disabled={ocupado || motivo != null} onClick={() => void gravar()} className="h-9 rounded-[6px] bg-blue-600 px-3 text-sm font-medium text-white hover:bg-blue-700 disabled:cursor-not-allowed disabled:opacity-50" data-testid="gravar-modelo-de-esquadria">
-            Gravar
-          </button>
-        </span>
-      </SheetFooter>
-    </Sheet>
+      )}
+    </>
+  );
+
+  return (
+    <EditorDeModeloComVariacoes
+      titulo={inicial ? `Editar o modelo "${inicio.grupo}"` : 'Novo modelo de esquadria'}
+      descricao="O comum vale para todas as variações; largura e altura são de cada uma. Ao gravar, se o desenho usa o modelo, você escolhe se atualiza as peças."
+      chave="de-esquadria"
+      nomeDoGrupo={grupo}
+      onNomeDoGrupo={mudarGrupo}
+      comum={formulario}
+      colunas={COLUNAS}
+      linhas={linhas.map((l) => ({
+        id: l.id,
+        nome: l.nome,
+        valores: { largura: l.largura, altura: l.altura },
+        usos: l.id ? (usos.get(chaveDoUsoDeEsquadria(comum.kind, inicio.antes.find((t) => t.id === l.id)?.nome ?? l.nome)) ?? 0) : 0,
+      }))}
+      onMudarLinha={mudarLinha}
+      onNovaVariacao={adicionar}
+      onExcluirVariacao={remover}
+      selecionada={selecionada}
+      onSelecionar={setSelecionada}
+      nomeDaPrevia={previa.nome}
+      previa={<PreviaDaEsquadria esquadria={previa} materiais={materiais} />}
+      motivo={motivo}
+      onGravar={gravar}
+      onFechar={onFechar}
+    />
   );
 }
+
+const COLUNAS = [
+  { chave: 'largura', rotulo: 'Largura', unidade: 'mm' },
+  { chave: 'altura', rotulo: 'Altura', unidade: 'mm' },
+] as const;

@@ -23,6 +23,7 @@
  */
 
 import { segmentosDoEletroduto } from './blueprintRede';
+import { guardaCorposNaFachada, type GuardaCorpoNaVista } from './blueprintGuardaCorpoNaVista';
 import type { BlocoNaVista, UnidadeNaVista } from './blueprintMassaNaVista';
 import { retangulosDasPartes, trechosDasFolhas, type ParteNaVista } from './blueprintFolhas';
 import {
@@ -293,6 +294,11 @@ export interface ProjecaoElevacao {
   escadas: EscadaElevacao[];
   /** Instalações, na mesma ordem de profundidade. */
   redes: TrechoElevacao[];
+  /**
+   * Guarda-corpos (entrega 2, 10/12/2026): um retângulo por sólido das peças, ou o desenho simples — ver
+   * `blueprintGuardaCorpoNaVista`. Ausente quando a vista não tem guarda-corpo.
+   */
+  guardaCorpos?: GuardaCorpoNaVista[];
   /**
    * A linha de chão: `v` é a menor `elevationMm` dos níveis projetados.
    *
@@ -684,6 +690,9 @@ export function projetarElevacao(
   ).sort((x, y) => y.profundidade - x.profundidade);
 
   const lances = escadas.filter((e) => !e.degenerada);
+  // Guarda-corpo: entra no enquadramento — o do terraço passa da silhueta das paredes.
+  const guardaCorpos = guardaCorposNaFachada(model, levelIds, base);
+  const retangulosDosGuardaCorpos = guardaCorpos.flatMap((g) => g.retangulos);
   const vSolo = niveis.length ? Math.min(...niveis.map((l) => l.elevationMm)) : 0;
 
   // O ENQUADRAMENTO INCLUI A ESTRUTURA — em `u` e nos DOIS sentidos de `v`.
@@ -702,6 +711,7 @@ export function projetarElevacao(
     ...pecas.flatMap((e) => [e.uMin, e.uMax]),
     ...aguas.flatMap((a) => [a.uMin, a.uMax]),
     ...lances.flatMap((e) => [e.uMin, e.uMax]),
+    ...retangulosDosGuardaCorpos.flatMap((r) => [r.uMin, r.uMax]),
   ];
   const uMin = usU.length ? Math.min(...usU) : 0;
   const uMax = usU.length ? Math.max(...usU) : 0;
@@ -711,6 +721,7 @@ export function projetarElevacao(
     ...pecas.map((e) => e.vMax),
     ...aguas.map((a) => a.vMax),
     ...lances.map((e) => e.vMax),
+    ...retangulosDosGuardaCorpos.map((r) => r.vMax),
   ];
   const fundos = [vSolo, ...pecas.map((e) => e.vMin)];
   const vMax = topos.length ? Math.max(...topos) : vSolo;
@@ -726,6 +737,7 @@ export function projetarElevacao(
     telhados,
     escadas,
     redes,
+    ...(guardaCorpos.length ? { guardaCorpos } : {}),
     linhaDoSolo: { uMin, uMax, v: vSolo },
     bbox: { uMin, uMax, vMin, vMax },
   };

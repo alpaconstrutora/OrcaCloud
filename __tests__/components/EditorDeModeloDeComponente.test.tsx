@@ -1,0 +1,80 @@
+// @vitest-environment jsdom
+/**
+ * EDITOR DE MODELOS DE MÓVEL E LOUÇA (frente 3c, 11/12/2026). O comum (tipo de base, grupo, cota, item, e no Outro o
+ * ponto que pede) vale para todas as variações; largura, profundidade e altura são de cada uma. O tipo de base só se
+ * escolhe ao criar. A prévia desenha a peça em planta com os traços do símbolo.
+ */
+import React from 'react';
+import { render, screen } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
+import { describe, expect, it, vi } from 'vitest';
+import EditorDeModeloDeComponente from '../../components/blueprint/EditorDeModeloDeComponente';
+import { ConfirmProvider } from '../../components/ui/confirm';
+import type { TipoDoCatalogo } from '../../utils/blueprintCatalogoDeTipos';
+import type { GravacaoDoCatalogo } from '../../utils/blueprintGravarModeloDoCatalogo';
+
+const VASO: TipoDoCatalogo = {
+  id: 'v1',
+  organizationId: 'o1',
+  familia: 'COMPONENTE',
+  nome: 'Vaso sanitário 40×65',
+  propriedades: { familia: 'COMPONENTE', tipoId: 'VASO', familiaDoComponente: 'LOUCA', larguraMm: 400, profundidadeMm: 650, alturaMm: 400 },
+  active: true,
+};
+
+function montar(inicial: TipoDoCatalogo | null) {
+  const onGravar = vi.fn(async (_g: GravacaoDoCatalogo) => {});
+  render(
+    <ConfirmProvider>
+      <EditorDeModeloDeComponente tipos={[VASO]} inicial={inicial} usos={() => 0} onGravar={onGravar} onFechar={vi.fn()} />
+    </ConfirmProvider>,
+  );
+  return { onGravar, user: userEvent.setup() };
+}
+const gravar = () => screen.getByTestId('gravar-modelo-de-componente') as HTMLButtonElement;
+
+describe('EditorDeModeloDeComponente', () => {
+  it('novo: o tipo de base traz as medidas do catálogo; a variação nova ganha o nome pela largura; grava 2 com o mesmo grupo', async () => {
+    const { onGravar, user } = montar(null);
+    await user.selectOptions(screen.getByLabelText('Tipo de base'), 'VASO');
+    expect(screen.getByLabelText('Largura da variação 1 (mm)')).toHaveValue('400');
+    expect(screen.getByLabelText('Profundidade da variação 1 (mm)')).toHaveValue('650');
+    await user.type(screen.getByLabelText('Nome do modelo'), 'Vaso R');
+    expect(screen.getByLabelText('Nome da variação 1')).toHaveValue('Vaso R · 40');
+    await user.click(screen.getByRole('button', { name: 'Adicionar variação' }));
+    const largura2 = screen.getByLabelText('Largura da variação 2 (mm)');
+    await user.clear(largura2);
+    await user.type(largura2, '450');
+    expect(screen.getByLabelText('Nome da variação 2')).toHaveValue('Vaso R · 45');
+    await user.click(gravar());
+    const g = onGravar.mock.calls[0][0];
+    expect(g.familia).toBe('COMPONENTE');
+    expect(g.criar.map((c) => c.nome)).toEqual(['Vaso R · 40', 'Vaso R · 45']);
+    expect(g.criar.every((c) => c.propriedades.familia === 'COMPONENTE' && c.propriedades.grupo === 'Vaso R' && c.propriedades.tipoId === 'VASO')).toBe(true);
+  });
+
+  it('editar: o tipo de base fica desligado e diz por quê; o modelo antigo sem grupo é a 1ª variação', () => {
+    montar(VASO);
+    const tipo = screen.getByLabelText('Tipo de base') as HTMLSelectElement;
+    expect(tipo.disabled).toBe(true);
+    expect(screen.getByText(/O tipo de base não muda/)).toBeInTheDocument();
+    expect(screen.getByLabelText('Nome do modelo')).toHaveValue('Vaso sanitário 40×65');
+    expect(screen.getByLabelText('Nome da variação 1')).toHaveValue('Vaso sanitário 40×65');
+  });
+
+  it('Outro: os pontos aparecem; no vaso, não', async () => {
+    const { user } = montar(null);
+    await user.selectOptions(screen.getByLabelText('Tipo de base'), 'VASO');
+    expect(screen.queryByLabelText('Ponto hidráulico')).toBeNull();
+    await user.selectOptions(screen.getByLabelText('Tipo de base'), 'OUTRO');
+    expect(screen.getByLabelText('Ponto hidráulico')).toBeInTheDocument();
+    expect(screen.getByLabelText('Ponto elétrico')).toBeInTheDocument();
+  });
+
+  it('a prévia desenha a peça em planta com traços', async () => {
+    const { user } = montar(null);
+    await user.selectOptions(screen.getByLabelText('Tipo de base'), 'VASO');
+    const planta = screen.getByRole('img', { name: /Planta de/ });
+    expect(planta.querySelectorAll('polyline').length).toBeGreaterThan(0);
+  });
+});

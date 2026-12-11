@@ -1,0 +1,136 @@
+/**
+ * O ESTADO DAS VARIAÇÕES DE UM MODELO DO CATÁLOGO (móvel/louça e escada) — frente 3c (11/12/2026).
+ *
+ * O que os dois editores (`EditorDeModeloDeComponente`, `EditorDeModeloDeEscada`) têm igual: o nome do modelo (o
+ * grupo), as linhas com as medidas como texto (o campo aceita digitação no meio), o nome automático que segue o modelo
+ * e a largura ("Vaso R · 45"), e a gravação (criar / atualizar com o antes / excluir). A regra dos nomes é a da
+ * esquadria (3b). Modelo antigo sem `grupo`: o grupo nasce com o nome dele e ele é a 1ª variação.
+ */
+import { useState } from 'react';
+import type { TipoDoCatalogo } from '../../utils/blueprintCatalogoDeTipos';
+import type { PropriedadesDoTipo } from '../../utils/blueprintTipos';
+import type { GravacaoDoCatalogo } from '../../utils/blueprintGravarModeloDoCatalogo';
+import {
+  nomeDaVariacao,
+  propriedadesDasVariacoes,
+  validarGrupoDoCatalogo,
+  variacoesDoGrupoDoCatalogo,
+  type ComumDaEscada,
+  type ComumDoComponente,
+  type FamiliaComVariacoes,
+  type VariacaoDoCatalogo,
+} from '../../utils/blueprintVariacoesDoCatalogo';
+
+export interface LinhaEditavel {
+  id: string | null;
+  nome: string;
+  /** largura, profundidade, altura — como texto. */
+  valores: Record<string, string>;
+  /** O nome sai do modelo e da largura até a pessoa digitar o dela. */
+  nomeAutomatico: boolean;
+  /** O que vem depois de "<modelo> · "; null = o nome não segue o modelo. */
+  sufixo: string | null;
+}
+
+const sufixoDe = (nome: string, grupo: string) => {
+  const g = grupo.trim();
+  return g && nome.startsWith(`${g} · `) ? nome.slice(g.length + 3) : null;
+};
+export const numero = (t: string | undefined) => (t == null || t.trim() === '' ? NaN : Number(t.replace(',', '.')));
+
+const paraVariacao = (l: LinhaEditavel): VariacaoDoCatalogo => ({
+  id: l.id,
+  nome: l.nome,
+  larguraMm: Math.round(numero(l.valores.largura)),
+  ...('profundidade' in l.valores ? { profundidadeMm: Math.round(numero(l.valores.profundidade)) } : {}),
+  ...('altura' in l.valores ? { alturaMm: Math.round(numero(l.valores.altura)) } : {}),
+});
+
+interface Opcoes<C extends ComumDoComponente | ComumDaEscada> {
+  familia: FamiliaComVariacoes;
+  tipos: readonly TipoDoCatalogo[];
+  inicial: TipoDoCatalogo | null;
+  comumDe: (t: TipoDoCatalogo | null) => C;
+  /** As medidas da linha de um modelo gravado. */
+  valoresDe: (t: TipoDoCatalogo) => Record<string, string>;
+  /** As medidas da 1ª linha de um modelo novo. */
+  valoresNovos: Record<string, string>;
+  /** Quanto a variação nova cresce em largura sobre a maior (mm). */
+  passoMm: number;
+}
+
+export function useVariacoesDoCatalogo<C extends ComumDoComponente | ComumDaEscada>(o: Opcoes<C>) {
+  const [inicio] = useState(() => {
+    if (!o.inicial) {
+      return { grupo: '', antes: [] as TipoDoCatalogo[], linhas: [{ id: null, nome: '', valores: o.valoresNovos, nomeAutomatico: true, sufixo: null }] as LinhaEditavel[] };
+    }
+    const grupoGravado = (o.inicial.propriedades as { grupo?: string }).grupo;
+    const antes = grupoGravado ? variacoesDoGrupoDoCatalogo(o.tipos, o.familia, grupoGravado) : [o.inicial];
+    const grupo = grupoGravado ?? o.inicial.nome;
+    return {
+      grupo,
+      antes,
+      linhas: antes.map((t): LinhaEditavel => ({ id: t.id, nome: t.nome, valores: o.valoresDe(t), nomeAutomatico: false, sufixo: sufixoDe(t.nome, grupo) })),
+    };
+  });
+  const [grupo, setGrupo] = useState(inicio.grupo);
+  const [comum, setComum] = useState<C>(() => o.comumDe(o.inicial));
+  const [linhas, setLinhas] = useState<LinhaEditavel[]>(inicio.linhas);
+  const [excluidos, setExcluidos] = useState<string[]>([]);
+  const [selecionada, setSelecionada] = useState(() => Math.max(0, inicio.linhas.findIndex((l) => l.id === o.inicial?.id)));
+
+  const variacoes = linhas.map(paraVariacao);
+  const motivo = validarGrupoDoCatalogo(o.familia, grupo, comum, variacoes, o.tipos);
+  const atual = linhas[Math.min(selecionada, linhas.length - 1)];
+
+  const renomear = (l: LinhaEditavel, g: string): LinhaEditavel => {
+    const largura = numero(l.valores.largura);
+    if (l.nomeAutomatico && g.trim() && Number.isFinite(largura)) return { ...l, nome: nomeDaVariacao(g, largura) };
+    if (l.sufixo != null) return { ...l, nome: g.trim() ? `${g.trim()} · ${l.sufixo}` : l.sufixo };
+    return l;
+  };
+  const mudarGrupo = (g: string) => {
+    setGrupo(g);
+    setLinhas((ls) => ls.map((l) => renomear(l, g)));
+  };
+  const mudarLinha = (i: number, chave: string, valor: string) =>
+    setLinhas((ls) =>
+      ls.map((l, j) => {
+        if (j !== i) return l;
+        const nova = chave === 'nome' ? { ...l, nome: valor, nomeAutomatico: false, sufixo: sufixoDe(valor, grupo) } : { ...l, valores: { ...l.valores, [chave]: valor } };
+        return renomear(nova, grupo);
+      }),
+    );
+  /** Troca as medidas de todas as linhas (o tipo de base escolhido ao criar traz as do catálogo). */
+  const medidasEmTodas = (valores: Record<string, string>) => setLinhas((ls) => ls.map((l) => renomear({ ...l, valores: { ...valores } }, grupo)));
+
+  function adicionar() {
+    const larguras = variacoes.map((v) => v.larguraMm).filter(Number.isFinite);
+    const largura = (larguras.length ? Math.max(...larguras) : 0) + o.passoMm;
+    setLinhas((ls) => [...ls, renomear({ id: null, nome: '', valores: { ...(atual?.valores ?? o.valoresNovos), largura: String(largura) }, nomeAutomatico: true, sufixo: null }, grupo)]);
+    setSelecionada(linhas.length);
+  }
+  function remover(i: number) {
+    const l = linhas[i];
+    if (l.id) setExcluidos((x) => [...x, l.id!]);
+    setLinhas((ls) => ls.filter((_, j) => j !== i));
+    setSelecionada((s) => Math.max(0, s >= i ? s - 1 : s));
+  }
+
+  /** O nome gravado de uma linha (o de antes, para contar as peças que o levam). */
+  const nomeGravado = (l: LinhaEditavel) => (l.id ? (inicio.antes.find((t) => t.id === l.id)?.nome ?? l.nome) : l.nome);
+
+  function gravacao(): GravacaoDoCatalogo {
+    const linhasGravadas = propriedadesDasVariacoes(o.familia, grupo, comum, variacoes);
+    const criar: GravacaoDoCatalogo['criar'] = [];
+    const atualizar: GravacaoDoCatalogo['atualizar'] = [];
+    for (const l of linhasGravadas) {
+      const antes = l.id ? inicio.antes.find((t) => t.id === l.id) : undefined;
+      if (l.id && antes) atualizar.push({ id: l.id, nome: l.nome, propriedades: l.propriedades, antes: { nome: antes.nome, propriedades: antes.propriedades as PropriedadesDoTipo } });
+      else criar.push({ nome: l.nome, propriedades: l.propriedades });
+    }
+    return { familia: o.familia, criar, atualizar, excluir: excluidos };
+  }
+
+  return { inicio, grupo, mudarGrupo, comum, setComum, linhas, mudarLinha, medidasEmTodas, adicionar, remover, selecionada, setSelecionada, variacoes, atual, motivo, nomeGravado, gravacao };
+}

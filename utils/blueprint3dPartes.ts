@@ -5,7 +5,7 @@
  * - `pinturaDoGltf`: cada fatia do `.glb` que é uma parte com material ganha a cor e a opacidade dele. A cena do
  *   `useGLTF` é COMPARTILHADA entre as peças do mesmo arquivo (o clone da cena reaproveita os materiais): pintar é
  *   TROCAR o material da fatia por um clone, nunca mexer no original — senão a 1ª peça pintaria todas. Devolve os
- *   clones, que o 3D libera ao repintar.
+ *   clones, que o 3D libera ao repintar. Vidro (fatia transparente no arquivo) é sempre vidro: tinge, nunca empareda.
  * - `geometriasDaEscada`: a escada em duas geometrias — o piso dos degraus (topo de cada fatia) e o resto (espelho,
  *   lados e base) —, cada uma com a cor do seu material (`coresDaEscada`). A rampa não tem espelho e ignora o guardado.
  */
@@ -43,11 +43,18 @@ export function pinturaDoGltf(
       novo = original.clone();
       const comCor = novo as THREE.Material & { color?: THREE.Color };
       comCor.color?.set(ap.cor);
-      // Vidro (a porta do box): material sem opacidade declarada TINGE e mantém a transparência do vidro — pintar não
-      // é emparedar. Opacidade declarada (inclusive 100%) vale como declarada (pequenos da 3c, 12/12/2026).
+      // VIDRO É SEMPRE VIDRO (pedido do usuário, 12/12/2026): a fatia transparente no arquivo (o vidro da porta do box)
+      // é TINGIDA e nunca fica mais opaca que a do arquivo — nem com 100% declarado. A transparência pode vir da
+      // textura (glTF BLEND com opacity 1): `transparent` segue o do original, ou o alfa da textura some. Opacidade
+      // declarada só vale se deixa o vidro mais transparente. Fora do vidro, a declarada vale; sem ela, opaco.
       const declarada = opacidadeDoMaterial(daBiblioteca);
-      novo.opacity = declarada ?? (original.transparent ? original.opacity : 1);
-      novo.transparent = novo.opacity < 1;
+      if (original.transparent) {
+        novo.opacity = declarada !== null && declarada < original.opacity ? declarada : original.opacity;
+        novo.transparent = true;
+      } else {
+        novo.opacity = declarada ?? 1;
+        novo.transparent = novo.opacity < 1;
+      }
       clones.set(chave, novo);
     }
     return novo;

@@ -13,7 +13,7 @@ const material = (codigo: string, cor: string, opacidadePct?: number): Material 
   id: codigo, organizationId: 'o1', codigo, nome: codigo, fonte: 'INTERNA', unidade: 'm²', custo: 0, fabricante: null, densidadeKgM3: null,
   condutividadeWmK: null, cor, funcao: null, espessuraPadraoMm: null, propriedades: opacidadePct ? { opacidadePct } : {}, active: true, createdAt: '', updatedAt: '',
 });
-const POR_CODIGO = new Map([['PP', material('PP', '#ff0000')], ['GR', material('GR', '#00ff00', 50)], ['MAD', material('MAD', '#0000ff')], ['OPACO', material('OPACO', '#123456', 100)]]);
+const POR_CODIGO = new Map([['PP', material('PP', '#ff0000')], ['GR', material('GR', '#00ff00', 50)], ['MAD', material('MAD', '#0000ff')], ['OPACO', material('OPACO', '#123456', 100)], ['V30', material('V30', '#654321', 30)]]);
 
 const mat = (nome: string, cor = '#ffffff') => Object.assign(new THREE.MeshStandardMaterial({ color: cor }), { name: nome });
 const caixa = () => new THREE.BoxGeometry(1, 1, 1);
@@ -76,23 +76,38 @@ describe('pinturaDoGltf', () => {
     expect(pinturaDoGltf(cenaDoVaso().raiz, 'VASO', undefined, POR_CODIGO)).toEqual([]);
   });
 
-  it('vidro da porta do box: material sem opacidade declarada tinge e o vidro segue transparente; 100% declarado fica opaco', () => {
-    const porta = () => {
-      const vidro = Object.assign(new THREE.MeshStandardMaterial({ color: '#b2d3c4', transparent: true, opacity: 0.5 }), { name: 'glass' });
+  it('vidro é SEMPRE vidro (pedido de 12/12/2026): a cor tinge, e opacidade alguma o deixa mais opaco que o do arquivo', () => {
+    const porta = (opacidade = 0.5) => {
+      const vidro = Object.assign(new THREE.MeshStandardMaterial({ color: '#b2d3c4', transparent: true, opacity: opacidade }), { name: 'glass' });
       const raiz = new THREE.Group();
       const m = Object.assign(new THREE.Mesh(caixa(), vidro), { name: 'doorLeft' });
       raiz.add(m);
       return m;
     };
+    const pintada = (codigo: string, opacidade?: number) => {
+      const m = porta(opacidade);
+      pinturaDoGltf(m.parent!, 'BOX', { FRENTE: codigo }, POR_CODIGO);
+      return m.material as THREE.Material;
+    };
+    // Sem opacidade declarada: tinge e fica com a do vidro.
     const tingida = porta();
     pinturaDoGltf(tingida.parent!, 'BOX', { FRENTE: 'PP' }, POR_CODIGO);
     expect(cor(tingida)).toBe('#ff0000');
-    expect((tingida.material as THREE.Material).opacity).toBe(0.5);
-    expect((tingida.material as THREE.Material).transparent).toBe(true);
-    const opaca = porta();
-    pinturaDoGltf(opaca.parent!, 'BOX', { FRENTE: 'OPACO' }, POR_CODIGO);
-    expect((opaca.material as THREE.Material).opacity).toBe(1);
-    expect((opaca.material as THREE.Material).transparent).toBe(false);
+    expect(pintada('PP')).toMatchObject({ opacity: 0.5, transparent: true });
+    // 100% declarado NÃO empareda o vidro.
+    expect(pintada('OPACO')).toMatchObject({ opacity: 0.5, transparent: true });
+    // Mais transparente que o do arquivo vale (30% < 50%).
+    expect(pintada('V30')).toMatchObject({ opacity: 0.3, transparent: true });
+    // Transparência que vem da TEXTURA (glTF BLEND com opacity 1): segue transparente, alpha da textura preservado.
+    expect(pintada('OPACO', 1)).toMatchObject({ opacity: 1, transparent: true });
+    expect(pintada('PP', 1)).toMatchObject({ opacity: 1, transparent: true });
+  });
+
+  it('peça que não é vidro (fatia opaca no arquivo): a opacidade declarada vale; sem declarar, fica opaca', () => {
+    const v = cenaDoVaso();
+    pinturaDoGltf(v.raiz, 'VASO', { CORPO: 'GR', ASSENTO: 'PP' }, POR_CODIGO);
+    expect(v.corpo.material).toMatchObject({ opacity: 0.5, transparent: true });
+    expect(v.cover.material).toMatchObject({ opacity: 1, transparent: false });
   });
 
   it('sem materiais ou sem biblioteca: nenhum material trocado', () => {

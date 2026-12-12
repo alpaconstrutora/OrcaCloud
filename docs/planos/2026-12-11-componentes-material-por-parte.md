@@ -222,3 +222,16 @@ agora, numa frente só (`3c-pequenos`), um PR.
 | 5 | Box: o vidro da porta tinge e segue transparente quando o material não declara opacidade; opacidade declarada vale. | `blueprint3dPartes.test.ts` ✅ |
 | 6 | Máquina: a Frente pinta o aro de `metal` da `washerDoor` (498 triângulos; o `_defaultMat` são 4). O vidro da escotilha não pinta. | `blueprintPartesDoComponente.test.ts` ✅ |
 | 7 | `GRUPOS_EM_BLOCO_PROPRIO` sai do meio dos imports do `PainelOrcamento`. | leitura do arquivo ✅ |
+
+## Pedido de 12/12/2026 (2) — vidro e contador da rampa
+
+Sessão 474ee34d, 12/12/2026, depois do PR #1036:
+
+> implementar:
+> 1. Um vidro cuja transparência venha da textura, e não da opacidade, ficaria opaco ao ser pintado. Os arquivos 3D que usamos hoje não têm esse caso. Sempre vidro com transparencia (real)
+> 2. No painel de orçamento, a divergência da rampa entra no contador de "linhas recusadas", mesmo quando a linha da escada foi gerada.
+
+| # | O que muda | Como sei que terminou |
+|---|---|---|
+| 1 | Vidro é sempre vidro: a fatia transparente no arquivo é tingida e nunca fica mais opaca que a do arquivo, nem com 100% declarado (revoga o "100% declarado fica opaco" do PR #1036). `transparent` segue o original, então o alfa da textura (BLEND com opacity 1) não some. A opacidade declarada só vale se deixa o vidro mais transparente. Fora do vidro nada muda. | `blueprint3dPartes.test.ts`: 0,5 → 0,5 com 100%; 0,3 com 30%; textura (1, transparent) mantida ✅ |
+| 2 | A divergência da rampa (`parcial: true`) sai do contador "linha(s) recusada(s)" e vai para um aviso âmbar "linha(s) gerada(s) com parte de fora". | `PainelOrcamento.test.tsx`, 2 casos ✅; `blueprintBudgetPartesDaEscada.test.ts` (`parcial`) ✅ |

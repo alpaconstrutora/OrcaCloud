@@ -34,6 +34,7 @@ import type { GravacaoDoCatalogo } from '../../utils/blueprintGravarModeloDoCata
 import type { ComumDoComponente } from '../../utils/blueprintVariacoesDoCatalogo';
 import type { Material } from '../../utils/blueprintMateriais';
 import { materiaisDasPartes, rotuloDaParte } from '../../utils/blueprintPartesDoComponente';
+import { indicePorCodigo } from '../../utils/blueprintMateriais';
 
 interface Props {
   /** Todos os modelos da organização (o nome é único dentro da família). */
@@ -119,9 +120,10 @@ export default function EditorDeModeloDeComponente({ tipos, inicial, usos, onGra
   const atual = v.variacoes[Math.min(v.selecionada, v.variacoes.length - 1)];
   const nomeDaPrevia = atual?.nome.trim() || v.grupo.trim() || CATALOGO_DE_COMPONENTES[comum.tipoId].rotulo;
   const previa = React.useMemo(
-    () => ({ nome: nomeDaPrevia, tipoId: comum.tipoId, larguraMm: atual?.larguraMm ?? NaN, profundidadeMm: atual?.profundidadeMm ?? NaN, alturaMm: atual?.alturaMm ?? NaN, cotaMm: comum.cotaMm }),
-    [nomeDaPrevia, comum.tipoId, comum.cotaMm, atual?.larguraMm, atual?.profundidadeMm, atual?.alturaMm],
+    () => ({ nome: nomeDaPrevia, tipoId: comum.tipoId, larguraMm: atual?.larguraMm ?? NaN, profundidadeMm: atual?.profundidadeMm ?? NaN, alturaMm: atual?.alturaMm ?? NaN, cotaMm: comum.cotaMm, materiais: comum.materiais }),
+    [nomeDaPrevia, comum.tipoId, comum.cotaMm, atual?.larguraMm, atual?.profundidadeMm, atual?.alturaMm, comum.materiais],
   );
+  const porCodigo = React.useMemo(() => indicePorCodigo(materiais), [materiais]);
 
   const formulario = (
     <div className="grid grid-cols-2 gap-3">
@@ -232,7 +234,7 @@ export default function EditorDeModeloDeComponente({ tipos, inicial, usos, onGra
       selecionada={v.selecionada}
       onSelecionar={v.setSelecionada}
       nomeDaPrevia={nomeDaPrevia}
-      previa={<PreviaDoComponente componente={previa} />}
+      previa={<PreviaDoComponente componente={previa} porCodigo={porCodigo} />}
       motivo={v.motivo}
       onGravar={() => onGravar(v.gravacao())}
       onFechar={onFechar}

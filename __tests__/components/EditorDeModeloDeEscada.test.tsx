@@ -67,6 +67,14 @@ describe('EditorDeModeloDeEscada · materiais das partes (entrega 2)', () => {
     return { onGravar, user: userEvent.setup() };
   };
 
+  it('a prévia em planta pinta a escada com a cor do material do degrau', async () => {
+    const { user } = abrir();
+    const fundo = () => screen.getByRole('img', { name: /Planta de/ }).querySelector('polygon')!.getAttribute('fill');
+    expect(fundo()).toBe('#ffffff');
+    await user.selectOptions(screen.getByLabelText('Material de Degrau'), 'GR');
+    expect(fundo()).toBe('#654321');
+  });
+
   it('escada: degrau e espelho; rampa: só piso, e o espelho escondido continua gravado', async () => {
     const { onGravar, user } = abrir();
     await user.type(screen.getByLabelText('Nome do modelo'), 'E1');

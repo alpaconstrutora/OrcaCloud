@@ -18,6 +18,7 @@ import type { GravacaoDoCatalogo } from '../../utils/blueprintGravarModeloDoCata
 import type { ComumDaEscada } from '../../utils/blueprintVariacoesDoCatalogo';
 import type { Material } from '../../utils/blueprintMateriais';
 import { rotuloDaParteDaEscada } from '../../utils/blueprintPartesDoComponente';
+import { indicePorCodigo } from '../../utils/blueprintMateriais';
 
 interface Props {
   tipos: readonly TipoDoCatalogo[];
@@ -52,9 +53,10 @@ export default function EditorDeModeloDeEscada({ tipos, inicial, usos, onGravar,
   const atual = v.variacoes[Math.min(v.selecionada, v.variacoes.length - 1)];
   const nomeDaPrevia = atual?.nome.trim() || v.grupo.trim() || ROTULO_DO_TIPO[comum.tipo];
   const previa = React.useMemo(
-    () => ({ nome: nomeDaPrevia, tipo: comum.tipo, larguraMm: atual?.larguraMm ?? NaN, alvoEspelhoMm: comum.alvoEspelhoMm }),
-    [nomeDaPrevia, comum.tipo, comum.alvoEspelhoMm, atual?.larguraMm],
+    () => ({ nome: nomeDaPrevia, tipo: comum.tipo, larguraMm: atual?.larguraMm ?? NaN, alvoEspelhoMm: comum.alvoEspelhoMm, materiais: comum.materiais }),
+    [nomeDaPrevia, comum.tipo, comum.alvoEspelhoMm, atual?.larguraMm, comum.materiais],
   );
+  const porCodigo = React.useMemo(() => indicePorCodigo(materiais), [materiais]);
 
   const formulario = (
     <div className="grid grid-cols-2 gap-3">
@@ -110,7 +112,7 @@ export default function EditorDeModeloDeEscada({ tipos, inicial, usos, onGravar,
       selecionada={v.selecionada}
       onSelecionar={v.setSelecionada}
       nomeDaPrevia={nomeDaPrevia}
-      previa={<PreviaDaEscada escada={previa} />}
+      previa={<PreviaDaEscada escada={previa} porCodigo={porCodigo} />}
       motivo={v.motivo}
       onGravar={() => onGravar(v.gravacao())}
       onFechar={onFechar}

@@ -230,6 +230,7 @@ import { pontosDesenhadosDoGuardaCorpo } from '../../utils/blueprintGuardaCorpoN
 import { desenhaPorPecas, pegadasDoGuardaCorpo, type PegadaDaPeca } from '../../utils/blueprintGuardaCorpoPecas';
 import { pintarPegadasNaTela } from '../../utils/blueprintPegadasNaTela';
 import type { Material } from '../../utils/blueprintMateriais';
+import { hachuraEmPlanta, pinturaEmPlanta } from '../../utils/blueprintPartesDoComponente';
 import { deslocarContorno, tracadoDoContorno, type TrechoDoContorno } from '../../utils/blueprintUnidades';
 import { EXIBICAO_ELETRICA_PADRAO, comDependenciasAplicadas, type ExibicaoEletrica } from '../../utils/preferencias/resolver';
 
@@ -2537,6 +2538,24 @@ export default function BlueprintCanvas({
     return componentesReais.map((c) => (movidos.has(c.id) ? { ...c, at: { x: c.at.x + d.x, y: c.at.y + d.y } } : c));
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [componentesReais, movendoSelecao, selecao]);
+
+  /**
+   * MATERIAL DA PARTE EM PLANTA (3c, entrega 2): o fundo (cor do material do corpo — tampo na bancada — ou do degrau) e
+   * as linhas da hachura em mm, por peça. Sem biblioteca ou sem material, a peça não entra e desenha como hoje.
+   */
+  const pinturasEmPlanta = useMemo(() => {
+    const m = new Map<string, { fundo: string | null; linhas: ReturnType<typeof hachuraEmPlanta> }>();
+    if (!materiaisPorCodigo) return m;
+    for (const c of componentes) {
+      const p = pinturaEmPlanta(c, materiaisPorCodigo);
+      if (p) m.set(c.id, { fundo: p.fundo, linhas: hachuraEmPlanta(p, contornoDoComponente(c), (c.rotacaoGraus * Math.PI) / 180) });
+    }
+    for (const e of escadasDoNivel) {
+      const p = pinturaEmPlanta({ escada: true, materiais: e.materiais }, materiaisPorCodigo);
+      if (p) m.set(e.id, { fundo: p.fundo, linhas: hachuraEmPlanta(p, contornoDaEscada(e)) });
+    }
+    return m;
+  }, [componentes, escadasDoNivel, materiaisPorCodigo]);
 
   /**
    * COMO OS ELETRODUTOS SÃO DESENHADOS (14–15/09/2026): os confundíveis
@@ -8279,6 +8298,23 @@ export default function BlueprintCanvas({
       ctx.restore();
     }
 
+    /** A hachura do material da peça (3c, entrega 2): fina, embaixo dos traços do símbolo. */
+    const desenharHachuraDaPeca = (linhas: ReturnType<typeof hachuraEmPlanta>) => {
+      ctx.save();
+      ctx.strokeStyle = COR_HACHURA_DA_CAMADA;
+      ctx.lineWidth = 0.7;
+      ctx.setLineDash([]);
+      ctx.beginPath();
+      for (const sg of linhas) {
+        const p = paraTela(sg.a);
+        const q = paraTela(sg.b);
+        ctx.moveTo(p.x, p.y);
+        ctx.lineTo(q.x, q.y);
+      }
+      ctx.stroke();
+      ctx.restore();
+    };
+
     for (const e of escadasDoNivel) {
       meioTom(atenuados.has(e.id));
       const selecionado = selecao.has(e.id);
@@ -8286,7 +8322,8 @@ export default function BlueprintCanvas({
       const anel = contornoDaEscada(e).map(paraTela);
       if (anel.length < 3) continue;
 
-      ctx.fillStyle = COR_ESCADA_FUNDO;
+      const pinturaDaEscada = pinturasEmPlanta.get(e.id);
+      ctx.fillStyle = pinturaDaEscada?.fundo ?? COR_ESCADA_FUNDO;
       ctx.strokeStyle = cor;
       ctx.lineWidth = selecionado ? 2 : 1.25;
       ctx.setLineDash([]);
@@ -8296,6 +8333,7 @@ export default function BlueprintCanvas({
       ctx.closePath();
       ctx.fill();
       ctx.stroke();
+      if (pinturaDaEscada?.linhas.length) desenharHachuraDaPeca(pinturaDaEscada.linhas);
 
       const CORTE_DA_PLANTA_MM = 1500;
       ctx.lineWidth = 1;
@@ -8365,7 +8403,12 @@ export default function BlueprintCanvas({
       ctx.moveTo(anel[0].x, anel[0].y);
       for (const q of anel.slice(1)) ctx.lineTo(q.x, q.y);
       ctx.closePath();
+      const pinturaDoComponente = ehPai ? undefined : pinturasEmPlanta.get(c.id);
+      // 3c, entrega 2: com material, o fundo é o dele — menos na fase de reforma e na seleção, que dizem mais.
+      if (pinturaDoComponente?.fundo && !corDaFaseDoComponente) ctx.fillStyle = pinturaDoComponente.fundo;
       if (!ehPai) ctx.fill();
+      if (pinturaDoComponente?.linhas.length && !corDaFaseDoComponente) desenharHachuraDaPeca(pinturaDoComponente.linhas);
+      ctx.strokeStyle = cor;
       // F16: a CAIXA só é contornada quando diz algo (selecionada, sugerida, fase de reforma, conjunto) — no
       // resto, o contorno é o do SÍMBOLO (cantos arredondados, a bacia oval), e a caixa por cima o duplicaria.
       if (selecionado || ehPai || c.sugerido || corDaFaseDoComponente) ctx.stroke();

@@ -12,12 +12,14 @@
 import {
   PARTES_DO_COMPONENTE,
   type HachuraDaCamada,
+  type Point,
   type ParteDaEscada,
   type ParteDoComponente,
   type TipoCirculacao,
   type TipoDeComponente,
 } from './blueprintKernel';
 import { hachuraDoMaterial, opacidadeDoMaterial, type Material } from './blueprintMateriais';
+import { linhasDoPadrao } from './blueprintPadroes';
 
 const ROTULO: Record<ParteDoComponente, string> = { CORPO: 'Corpo', FRENTE: 'Frente', ASSENTO: 'Assento', TAMPO: 'Tampo', CUBA: 'Cuba' };
 const CORPO_E_CAIXA: ReadonlySet<TipoDeComponente> = new Set(['ARMARIO', 'ESTANTE', 'RACK', 'CRIADO', 'ESCRIVANINHA', 'BANCADA_SECA']);
@@ -97,4 +99,47 @@ export function materiaisDasPartes<P extends string>(m: Readonly<Partial<Record<
     if (v) saida[p] = v;
   }
   return Object.keys(saida).length > 0 ? saida : undefined;
+}
+
+/** A pintura da peça na planta: `fundo` null = o fundo de hoje (o material só declara hachura). */
+export interface PinturaEmPlanta {
+  /** Para a tela: a cor com a opacidade do material (`rgba` quando < 1). */
+  fundo: string | null;
+  /** Para o PDF (sem transparência): a mesma cor já misturada com o branco do papel, em `#rrggbb`. */
+  fundoNoPapel: string | null;
+  hachura: HachuraDaCamada | null;
+}
+
+const rgbDe = (hex: string) => {
+  const n = parseInt(hex.slice(1), 16);
+  return [(n >> 16) & 255, (n >> 8) & 255, n & 255];
+};
+const HEX = /^#[0-9a-f]{6}$/i;
+const rgba = (hex: string, opacidade: number): string => {
+  if (opacidade >= 1 || !HEX.test(hex)) return hex;
+  const [r, g, b] = rgbDe(hex);
+  return `rgba(${r}, ${g}, ${b}, ${opacidade})`;
+};
+const sobreOBranco = (hex: string, opacidade: number): string => {
+  if (opacidade >= 1 || !HEX.test(hex)) return hex;
+  return '#' + rgbDe(hex).map((c) => Math.round(c * opacidade + 255 * (1 - opacidade)).toString(16).padStart(2, '0')).join('');
+};
+
+/**
+ * A planta da peça com material: a cor (com a opacidade do material) e a hachura da parte que se vê de cima — o CORPO
+ * (na bancada, o TAMPO); na escada, o DEGRAU. `null` = desenha como hoje. Uma função para tela, PDF e prévias.
+ */
+export function pinturaEmPlanta(
+  peca: { tipoId: TipoDeComponente; materiais?: Partial<Record<ParteDoComponente, string>> } | { escada: true; materiais?: Partial<Record<ParteDaEscada, string>> },
+  porCodigo?: ReadonlyMap<string, Material>,
+): PinturaEmPlanta | null {
+  const codigo = 'escada' in peca ? peca.materiais?.DEGRAU : peca.materiais?.[parteEmPlanta(peca.tipoId)];
+  const ap = aparenciaDoMaterial(codigo, porCodigo);
+  if (!ap || (!ap.cor && !ap.hachura)) return null;
+  return { fundo: ap.cor ? rgba(ap.cor, ap.opacidade) : null, fundoNoPapel: ap.cor ? sobreOBranco(ap.cor, ap.opacidade) : null, hachura: ap.hachura };
+}
+
+/** As linhas da hachura da pintura dentro do contorno da peça (mm do modelo) — tela e PDF desenham estas. */
+export function hachuraEmPlanta(p: PinturaEmPlanta | null, contorno: readonly Point[], anguloRad = 0): ReturnType<typeof linhasDoPadrao> {
+  return p?.hachura ? linhasDoPadrao(p.hachura, contorno, [], anguloRad) : [];
 }

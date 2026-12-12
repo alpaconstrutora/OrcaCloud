@@ -136,6 +136,15 @@ describe('EditorDeModeloDeComponente · materiais das partes (entrega 2)', () =>
     expect(onGravar.mock.calls[0][0].criar[0].propriedades).toMatchObject({ tipoId: 'LAVATORIO', materiais: { CORPO: 'LOU-1' } });
   });
 
+  it('a prévia em planta pinta a peça com a cor do material do corpo', async () => {
+    const { user } = abrir(null);
+    await user.selectOptions(screen.getByLabelText('Tipo de base'), 'VASO');
+    const planta = () => screen.getByRole('img', { name: /Planta de/ });
+    expect(planta().querySelector('[data-testid="fundo-da-peca"]')).toBeNull();
+    await user.selectOptions(screen.getByLabelText('Material de Corpo'), 'LOU-1');
+    expect(planta().querySelector('[data-testid="fundo-da-peca"]')!.getAttribute('fill')).toBe('#123456');
+  });
+
   it('editar: os materiais do modelo vêm escolhidos', () => {
     abrir({ ...VASO, propriedades: { ...VASO.propriedades, materiais: { CORPO: 'LOU-1' } } as TipoDoCatalogo['propriedades'] });
     expect(screen.getByLabelText('Material de Corpo')).toHaveValue('LOU-1');

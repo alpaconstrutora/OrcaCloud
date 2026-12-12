@@ -9,6 +9,7 @@ import {
   aparenciaDoMaterial,
   parteDaFatia,
   parteEmPlanta,
+  pinturaEmPlanta,
   rotuloDaParte,
   rotuloDaParteDaEscada,
 } from '../utils/blueprintPartesDoComponente';
@@ -115,5 +116,34 @@ describe('aparenciaDoMaterial', () => {
     expect(aparenciaDoMaterial(undefined, porCodigo)).toBeNull();
     expect(aparenciaDoMaterial('NAO-HA', porCodigo)).toBeNull();
     expect(aparenciaDoMaterial('GR', undefined)).toBeNull();
+  });
+});
+
+describe('pinturaEmPlanta', () => {
+  const porCodigo = new Map([
+    ['GR', material('GR', '#112233')],
+    ['MAD', material('MAD', '#aa5500')],
+    ['PP', material('PP', '#ff0000')],
+    ['TIJ', material('TIJ', null, { hachura: { padrao: 'TIJOLO', escalaPct: 100, rotacaoGraus: 0 } })],
+  ]);
+
+  it('a bancada pinta pelo tampo; o vaso só com assento fica como hoje (a parte em planta é o corpo)', () => {
+    expect(pinturaEmPlanta({ tipoId: 'BANCADA', materiais: { CORPO: 'MAD', TAMPO: 'GR' } }, porCodigo)).toEqual({ fundo: '#112233', fundoNoPapel: '#112233', hachura: null });
+    expect(pinturaEmPlanta({ tipoId: 'VASO', materiais: { ASSENTO: 'PP' } }, porCodigo)).toBeNull();
+    expect(pinturaEmPlanta({ tipoId: 'VASO', materiais: { CORPO: 'NAO-HA' } }, porCodigo)).toBeNull();
+  });
+
+  it('escada pelo degrau; só hachura = fundo de hoje com a hachura por cima', () => {
+    expect(pinturaEmPlanta({ escada: true, materiais: { DEGRAU: 'GR' } }, porCodigo)).toEqual({ fundo: '#112233', fundoNoPapel: '#112233', hachura: null });
+    expect(pinturaEmPlanta({ escada: true }, porCodigo)).toBeNull();
+    expect(pinturaEmPlanta({ tipoId: 'ARMARIO', materiais: { CORPO: 'TIJ' } }, porCodigo)).toEqual({ fundo: null, fundoNoPapel: null, hachura: { padrao: 'TIJOLO', escalaPct: 100, rotacaoGraus: 0 } });
+  });
+
+  it('a opacidade do material vira a transparência do fundo', () => {
+    const vidro = new Map([['VD', material('VD', '#336699', { opacidadePct: 50 })]]);
+    const p = pinturaEmPlanta({ tipoId: 'MESA_JANTAR', materiais: { CORPO: 'VD' } }, vidro)!;
+    expect(p.fundo).toBe('rgba(51, 102, 153, 0.5)');
+    // No papel, a mesma cor sobre o branco: (51 + 255) / 2 = 153 → 99; (102 + 255) / 2 ≈ 179 → b3; (153 + 255) / 2 = 204 → cc.
+    expect(p.fundoNoPapel).toBe('#99b3cc');
   });
 });

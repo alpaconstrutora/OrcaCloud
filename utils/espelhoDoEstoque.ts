@@ -28,7 +28,7 @@ import { lerDistancias } from './empreendimentoDistanciasEntreTorres';
 import { contornoDaLinha, type LinhaComContorno } from './espelhoContornoDaTorre';
 import { entornoDasTorres } from './espelhoEntorno';
 import { mapaDoLazerDasTorres } from './espelhoMapaDoLazer';
-import { plantaDaUnidade, plantasPorChave, type PlantaDaTipologia } from './espelhoPlantaDaTipologia';
+import { plantaParaAFicha, plantasNaFichaPorChave, type PlantaDaTipologia, type PlantaNaFicha } from './espelhoPlantaDaTipologia';
 import { orientacaoDoImovel, rotuloDaVista, vistaDaUnidade, type VistaDaTorre } from './espelhoVistaDaJanela';
 import { decoradoParaAFicha, decoradosPorChave, type ImagemDoDecorado } from './espelhoDecoradoDaTipologia';
 import { montarCenaDoEspelho, type CenaDoEspelho, type HipotesesDoEspelho, type TorreDoEspelho } from './espelhoDeVendas3d';
@@ -117,11 +117,11 @@ const andarDo = (i: ImovelDoEstoque): number | null => numero(i.floor) ?? numero
 // o número do ENDEREÇO do prédio, e a unidade ("101") está no nome.
 const nomeDo = (i: ImovelDoEstoque) => rotuloCurtoDaUnidade(String(i.name || i.number || ''));
 
-function dadosDo(i: ImovelDoEstoque, plantas: ReadonlyMap<string, string>, decorados: ReadonlyMap<string, readonly ImagemDoDecorado[]>): DadosDaUnidade {
+function dadosDo(i: ImovelDoEstoque, plantas: ReadonlyMap<string, PlantaNaFicha>, decorados: ReadonlyMap<string, readonly ImagemDoDecorado[]>): DadosDaUnidade {
   const tipologia = i.typology || i.specs?.typology || null;
   return {
     tipologia,
-    plantaUrl: plantaDaUnidade(plantas, tipologia),
+    ...plantaParaAFicha(plantas, tipologia),
     ...decoradoParaAFicha(decorados, tipologia),
     areaPrivativaM2: numero(i.private_area) ?? numero(i.area),
     dormitorios: numero(i.bedrooms) ?? numero(i.specs?.bedrooms),
@@ -209,7 +209,7 @@ export function montarEspelhoDoEstoque(entrada: {
   const statusPorUnidade = new Map<string, SaleUnitStatus>(
     unidades.map((i) => [i.id, statusDoEspelhoDoCorretor(statusEfetivoDaUnidade(i.status, negocioAtivoDaUnidade(i.id, entrada.negocios)))]),
   );
-  const plantas = plantasPorChave(entrada.plantas);
+  const plantas = plantasNaFichaPorChave(entrada.plantas);
   const decorados = decoradosPorChave(entrada.decorado);
   const dados = new Map(unidades.map((i) => [i.id, dadosDo(i, plantas, decorados)]));
 

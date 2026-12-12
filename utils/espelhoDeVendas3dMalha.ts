@@ -10,6 +10,7 @@
 import { SALE_STATUS_COLORS, type SaleUnitStatus } from '../lib/salesAnalysis';
 import { contagemPorStatus, type PrismaDoEspelho } from './espelhoDeVendas3d';
 import type { DecoradoDaFicha } from './espelhoDecoradoDaTipologia';
+import type { PlantaNaFicha } from './espelhoPlantaDaTipologia';
 import type { CondicaoDeTabela } from './condicaoDeTabela';
 
 export type { DecoradoDaFicha };
@@ -37,6 +38,8 @@ export interface DadosDaUnidade {
   fotoUrl?: string | null;
   /** A planta baixa da tipologia da unidade (F5); sem ela a ficha não mostra o trecho. */
   plantaUrl?: string | null;
+  /** A planta com os estilos e os pinos dos cômodos (P1 da Planta no Espelho); `plantaUrl` é a humanizada dela. */
+  planta?: PlantaNaFicha;
   /**
    * A vista da janela da unidade (F6). `undefined` = o prédio não tem vista cadastrada (a ficha nem fala nisso);
    * `null` = o prédio tem, mas nenhuma cobre o andar/face desta unidade (botão desligado, com o motivo).

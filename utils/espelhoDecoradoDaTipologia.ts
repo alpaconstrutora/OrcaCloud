@@ -152,6 +152,19 @@ export function decoradoParaAFicha(porChave: ReadonlyMap<string, readonly Imagem
   return porChave.size === 0 ? {} : { decorado: decoradoDaUnidade(porChave, tipologia) };
 }
 
+/**
+ * A foto do decorado do cômodo tocado na planta (P1 da Planta no Espelho): a imagem cujo nome é o do cômodo, escrito
+ * de qualquer jeito ("Dormitório 1" também acha "Dormitório" quando não há um "Dormitório 1"). Vídeo nunca. null = não há.
+ */
+export function fotoDoComodo(decorado: DecoradoDaFicha | null | undefined, nome: string): ItemDoDecorado | null {
+  const imagens = (decorado?.imagens ?? []).filter((i) => i.tipo === 'IMAGEM');
+  const procura = (n: string) => {
+    const chave = chaveDaTipologia(n);
+    return chave ? (imagens.find((i) => chaveDaTipologia(i.titulo) === chave) ?? null) : null;
+  };
+  return procura(nome) ?? procura(nome.replace(/\s+\d+$/, ''));
+}
+
 /** O que falta para gravar um ambiente; null = pode salvar. */
 export function problemaDoAmbiente(entrada: { temArquivo: boolean; nome: string; ambientesJaGravados: number }): string | null {
   if (entrada.ambientesJaGravados >= MAXIMO_DE_AMBIENTES) return `Esta tipologia já tem ${MAXIMO_DE_AMBIENTES} ambientes. Remova um para incluir outro.`;

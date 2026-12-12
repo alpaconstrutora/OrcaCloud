@@ -12,7 +12,7 @@
  * docs/planos/2026-10-19-remover-planta-ai.md.)
  */
 import React, { useMemo, useState } from 'react';
-import { Plus } from 'lucide-react';
+import { FileImage, Plus } from 'lucide-react';
 import type { BlueprintModel, Command } from '../../utils/blueprintKernel';
 import {
   formatarFracao,
@@ -23,8 +23,11 @@ import {
 import { numeroSugerido, planoDeRepeticaoDaUnidade, ROTULO_DO_MODO, type ModoDeRepeticao } from '../../utils/blueprintGrupos';
 import ActionIconButton from '../ui/ActionIconButton';
 import EnviarCorteDaUnidade from './EnviarCorteDaUnidade';
+import EnviarPlantaDaUnidade from './EnviarPlantaDaUnidade';
 import { assinaturaDoDecorado, situacaoDoCorte, textoDaSituacao, type CorteGravado, type SituacaoDoCorte } from '../../utils/espelhoDecoradoDaPlanta';
-import { chaveDaTipologia } from '../../utils/espelhoPlantaDaTipologia';
+import { assinaturaDaPlanta } from '../../utils/espelhoPlantaDaPlanta';
+import { chaveDaTipologia, type PlantaDaTipologia } from '../../utils/espelhoPlantaDaTipologia';
+import type { RotuloDoUsoNoDesenho } from '../../utils/blueprintUsosDaOrganizacao';
 import type { ImagemDoDecorado } from '../../utils/espelhoDecoradoDaTipologia';
 import { StandardTable, type StandardTableColumn } from '../ui/StandardTable';
 
@@ -55,8 +58,15 @@ export interface EspelhoNaTelaUnidades {
   tipologiasDoEmpreendimento: ReadonlySet<string> | null;
   /** O corte gravado por chave de tipologia (com a origem e a assinatura da Planta). */
   cortes: ReadonlyMap<string, ImagemDoDecorado & CorteGravado>;
+  /**
+   * A planta gravada por chave de tipologia (P1 de docs/planos/2026-12-11-planta-inteligente-no-espelho.md): com ela,
+   * a coluna "Planta no Espelho" e o botão de enviar a planta gerada daqui. Ausente = sem coluna.
+   */
+  plantas?: ReadonlyMap<string, PlantaDaTipologia>;
+  /** Os nomes dos usos da organização: o cômodo sem nome sai na planta com o nome do uso. */
+  rotuloDoUso?: RotuloDoUsoNoDesenho;
   estudoId: string | null;
-  /** Depois de enviar: relê os cortes do banco ("enviado" é o que ficou gravado). */
+  /** Depois de enviar: relê os cortes e as plantas do banco ("enviado" é o que ficou gravado). */
   onRecarregar: () => void;
 }
 
@@ -73,6 +83,11 @@ const COLUNAS: StandardTableColumn[] = [
   { key: 'geminadaCom', label: 'Geminada com', width: 150, sortable: false },
 ];
 const COLUNA_DO_ESPELHO: StandardTableColumn = { key: 'espelho', label: 'Corte no Espelho 3D', width: 240, sortable: false };
+const COLUNA_DA_PLANTA: StandardTableColumn = { key: 'plantaNoEspelho', label: 'Planta no Espelho', width: 240, sortable: false };
+
+/** A planta gravada como a situação precisa dela (a mesma conta do corte: origem, assinatura, data). */
+const plantaGravada = (p: PlantaDaTipologia | undefined): CorteGravado | null =>
+  p ? { origem: p.origem === 'PLANTA' ? 'PLANTA' : 'ENVIADA', planta_assinatura: p.planta_assinatura ?? null, updated_at: p.updated_at ?? null } : null;
 
 const COLUNAS_PAVIMENTO: StandardTableColumn[] = [
   { key: 'nome', label: 'Pavimento', width: 160 },
@@ -91,12 +106,13 @@ export default function TelaUnidades({ model, quadro, onRun, onRunBatch, erro, f
     () => [
       ...COLUNAS.map((c) => (c.key === 'fracaoIdeal' ? { ...c, label: fracaoNbr ? 'Fração ideal (NBR 12721)' : 'Fração estimada (sem coeficiente)', width: 190 } : c)),
       ...(espelho ? [COLUNA_DO_ESPELHO] : []),
+      ...(espelho?.plantas ? [COLUNA_DA_PLANTA] : []),
     ],
     [fracaoNbr, espelho],
   );
   /** F9: a situação do corte de cada unidade nos portais — e o que impede de enviar. */
   const doEspelho = useMemo(() => {
-    const out = new Map<string, { situacao: SituacaoDoCorte; motivo: string | null }>();
+    const out = new Map<string, { situacao: SituacaoDoCorte; motivo: string | null; planta: { situacao: SituacaoDoCorte; motivo: string | null } | null }>();
     if (!espelho) return out;
     const numeroPorUid = new Map((model.unidades ?? []).map((u) => [u.uid, u.numero]));
     for (const u of quadro.unidades) {
@@ -118,11 +134,36 @@ export default function TelaUnidades({ model, quadro, onRun, onRunBatch, erro, f
             : !assinatura
               ? 'Componha a unidade (ambientes num pavimento só, com paredes em volta) para gerar o corte.'
               : null;
-      out.set(u.id, { situacao, motivo });
+      // P1: a planta da tipologia — a mesma conta, com a assinatura da planta (que também leva os nomes dos cômodos).
+      let planta: { situacao: SituacaoDoCorte; motivo: string | null } | null = null;
+      if (espelho.plantas) {
+        const assinaturaP = assinaturaDaPlanta(model, u.id, espelho.rotuloDoUso);
+        const situacaoP = situacaoDoCorte({
+          temEmpreendimento: !!espelho.empreendimento,
+          tipologia: u.tipologia,
+          tipologiaNoEmpreendimento: !chave || !espelho.tipologiasDoEmpreendimento || espelho.tipologiasDoEmpreendimento.has(chave),
+          assinaturaAtual: assinaturaP,
+          gravado: plantaGravada(chave ? espelho.plantas.get(chave) : undefined),
+          numeroPorUid,
+        });
+        planta = {
+          situacao: situacaoP,
+          motivo:
+            situacaoP.tipo === 'SEM_EMPREENDIMENTO' || situacaoP.tipo === 'TIPOLOGIA_FORA'
+              ? textoDaSituacao(situacaoP)
+              : !u.tipologia
+                ? 'Preencha a tipologia: a planta vai para a tipologia no Empreendimento.'
+                : !assinaturaP
+                  ? 'Componha a unidade (ambientes num pavimento só, com paredes em volta) para gerar a planta.'
+                  : null,
+        };
+      }
+      out.set(u.id, { situacao, motivo, planta });
     }
     return out;
   }, [espelho, model, quadro.unidades]);
   const [enviandoCorte, setEnviandoCorte] = useState<string | null>(null);
+  const [enviandoPlanta, setEnviandoPlanta] = useState<string | null>(null);
   const [novoNumero, setNovoNumero] = useState('');
   const [aviso, setAviso] = useState<string | null>(null);
   /** REPETIR UNIDADE (E2.3): a linha escolhida, o lado e o número da cópia. */
@@ -242,6 +283,16 @@ export default function TelaUnidades({ model, quadro, onRun, onRunBatch, erro, f
           </span>
         );
       }
+      case 'plantaNoEspelho': {
+        const p = doEspelho.get(u.id)?.planta;
+        if (!p) return null;
+        const atencao = p.situacao.tipo === 'DESATUALIZADO' || p.situacao.tipo === 'TIPOLOGIA_FORA';
+        return (
+          <span className={`text-xs ${atencao ? 'text-amber-700' : p.situacao.tipo === 'EM_DIA' ? 'text-emerald-700' : 'text-gray-600'}`} data-testid={`planta-situacao-${u.numero}`}>
+            {textoDaSituacao(p.situacao)}
+          </span>
+        );
+      }
       default:
         return null;
     }
@@ -332,7 +383,7 @@ export default function TelaUnidades({ model, quadro, onRun, onRunBatch, erro, f
         searchText={(u) => `${u.numero} ${u.tipologia ?? ''} ${u.ambientes.map((s) => s.name ?? '').join(' ')}`}
         searchPlaceholder="Buscar unidade ou ambiente…"
         actions={{
-          width: espelho ? 132 : 96,
+          width: espelho?.plantas ? 168 : espelho ? 132 : 96,
           render: (u) => (
             <div className="flex items-center gap-1">
               {espelho && (
@@ -344,6 +395,18 @@ export default function TelaUnidades({ model, quadro, onRun, onRunBatch, erro, f
                     aria-label={`Enviar o corte 3D da unidade ${u.numero} ao Espelho de Vendas`}
                     disabled={!!doEspelho.get(u.id)?.motivo}
                     onClick={() => setEnviandoCorte(u.id)}
+                  />
+                </span>
+              )}
+              {espelho?.plantas && (
+                <span title={doEspelho.get(u.id)?.planta?.motivo ?? undefined}>
+                  <ActionIconButton
+                    kind="share"
+                    icon={<FileImage className="w-4 h-4" />}
+                    title={`Enviar a planta da unidade ${u.numero} ao Espelho de Vendas`}
+                    aria-label={`Enviar a planta da unidade ${u.numero} ao Espelho de Vendas`}
+                    disabled={!!doEspelho.get(u.id)?.planta?.motivo}
+                    onClick={() => setEnviandoPlanta(u.id)}
                   />
                 </span>
               )}
@@ -414,6 +477,19 @@ export default function TelaUnidades({ model, quadro, onRun, onRunBatch, erro, f
           corteAtual={espelho.cortes.get(chaveDaTipologia(quadro.unidades.find((u) => u.id === enviandoCorte)?.tipologia)) ?? null}
           situacao={doEspelho.get(enviandoCorte)!.situacao}
           onFechar={() => setEnviandoCorte(null)}
+          onEnviado={espelho.onRecarregar}
+        />
+      )}
+      {espelho?.empreendimento && espelho.plantas && enviandoPlanta && doEspelho.get(enviandoPlanta)?.planta && (
+        <EnviarPlantaDaUnidade
+          model={model}
+          unidadeId={enviandoPlanta}
+          empreendimento={espelho.empreendimento}
+          estudoId={espelho.estudoId}
+          plantaAtual={espelho.plantas.get(chaveDaTipologia(quadro.unidades.find((u) => u.id === enviandoPlanta)?.tipologia)) ?? null}
+          situacao={doEspelho.get(enviandoPlanta)!.planta!.situacao}
+          rotuloDoUso={espelho.rotuloDoUso}
+          onFechar={() => setEnviandoPlanta(null)}
           onEnviado={espelho.onRecarregar}
         />
       )}

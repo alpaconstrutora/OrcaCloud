@@ -3,6 +3,7 @@ import { Maximize2, Mountain, Sofa, X } from 'lucide-react';
 import Button from '../ui/Button';
 import { Modal } from '../ui/modal';
 import DecoradoDaUnidade from './DecoradoDaUnidade';
+import PlantaDaUnidadeNoEspelho from './PlantaDaUnidadeNoEspelho';
 import type { PrismaDoEspelho } from '../../utils/espelhoDeVendas3d';
 import type { DadosDaUnidade, PaletaDoEspelho } from '../../utils/espelhoDeVendas3dMalha';
 import { textoDaEtapa, valoresDaCondicao } from '../../utils/condicaoDeTabela';
@@ -54,12 +55,12 @@ export const FichaDaUnidade: React.FC<{
     const semDecorado = dados?.tipologia
         ? `A tipologia ${dados.tipologia} ainda não tem decorado cadastrado.`
         : 'Esta unidade não tem tipologia no cadastro: o decorado é escolhido pela tipologia.';
+    // A planta com os estilos e os pinos (P1 da Planta no Espelho); só a `plantaUrl` (dados antigos) = a humanizada sozinha.
+    const planta = dados?.planta ?? (dados?.plantaUrl ? { origem: 'ENVIADA' as const, estilos: { HUMANIZADA: dados.plantaUrl }, pinos: [] } : null);
     const noDialogo =
-        ampliada === 'planta' && dados?.plantaUrl
-            ? { titulo: tituloDaPlanta, url: dados.plantaUrl, rodape: null as string | null, fechar: 'Fechar a planta' }
-            : ampliada === 'vista' && vista
-                ? { titulo: 'Vista da janela', url: vista.url, rodape: [vista.legenda, vista.cobre].filter(Boolean).join(' · '), fechar: 'Fechar a vista' }
-                : null;
+        ampliada === 'vista' && vista
+            ? { titulo: 'Vista da janela', url: vista.url, rodape: [vista.legenda, vista.cobre].filter(Boolean).join(' · '), fechar: 'Fechar a vista' }
+            : null;
     return (
         <section aria-label={`Ficha da unidade ${prisma.rotulo ?? ''}`} className="rounded-[10px] border border-gray-200 bg-white p-4">
             <div className="flex items-start justify-between gap-3">
@@ -113,9 +114,12 @@ export const FichaDaUnidade: React.FC<{
                 </div>
             )}
 
-            {dados?.plantaUrl && (
+            {planta && (
                 <div className="mt-3">
-                    <p className="text-[13px] text-gray-500">{tituloDaPlanta}</p>
+                    <p className="text-[13px] text-gray-500">
+                        {tituloDaPlanta}
+                        {planta.pinos.length > 0 && <span> · toque para ver os cômodos</span>}
+                    </p>
                     <button
                         type="button"
                         onClick={() => setAmpliada('planta')}
@@ -124,7 +128,7 @@ export const FichaDaUnidade: React.FC<{
                         data-testid="ficha-planta"
                         className="group relative mt-1.5 block w-full rounded-[6px] border border-gray-200 bg-white overflow-hidden focus:outline-none focus-visible:ring-2 focus-visible:ring-blue-500/40"
                     >
-                        <img src={dados.plantaUrl} alt={tituloDaPlanta} className="w-full h-40 object-contain" />
+                        <img src={planta.estilos.HUMANIZADA} alt={tituloDaPlanta} className="w-full h-40 object-contain" />
                         <span aria-hidden="true" className="absolute right-1.5 bottom-1.5 w-7 h-7 inline-flex items-center justify-center rounded-[6px] bg-white/90 border border-gray-200 text-gray-600 group-hover:text-gray-900">
                             <Maximize2 className="w-3.5 h-3.5" />
                         </span>
@@ -163,6 +167,16 @@ export const FichaDaUnidade: React.FC<{
 
             {ampliada === 'decorado' && decorado && (
                 <DecoradoDaUnidade decorado={decorado} subtitulo={`Unidade ${prisma.rotulo} · ${prisma.torre}`} onFechar={() => setAmpliada(null)} />
+            )}
+
+            {ampliada === 'planta' && planta && (
+                <PlantaDaUnidadeNoEspelho
+                    planta={planta}
+                    titulo={tituloDaPlanta}
+                    subtitulo={`Unidade ${prisma.rotulo} · ${prisma.torre}`}
+                    decorado={decorado}
+                    onFechar={() => setAmpliada(null)}
+                />
             )}
 
             {noDialogo && (

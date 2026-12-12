@@ -421,6 +421,16 @@ export interface OpcoesExportacao {
   /** Cadeias de cota externas. O enquadramento precisa saber ANTES: elas
    *  consomem uma faixa fixa de papel. */
   cotas?: boolean;
+  /**
+   * COTAS GERAIS (planta do Espelho do comprador, 11/12/2026): com `cotas`, só a parcial e a total de cada lado — sem a
+   * cadeia das aberturas, a das internas e as do lote. É a "humanizada com as medidas" de material de venda.
+   */
+  cotasGerais?: boolean;
+  /**
+   * SEM CARIMBO (planta do Espelho do comprador, 11/12/2026): a imagem é o desenho, não uma folha — o aviso de imagem
+   * ilustrativa fica na tela que a mostra. Ausente = o carimbo de sempre.
+   */
+  semCarimbo?: boolean;
   data?: Date;
   /**
    * Custo por `uid` — só o IFC usa, e só quando quem exporta pede.
@@ -851,7 +861,7 @@ export function desenharPlanta(
     d.retangulo(enq.offsetXMm, enq.offsetYMm, (bb.maxX - bb.minX) / opcoes.denominador, (bb.maxY - bb.minY) / opcoes.denominador, { espessuraMm: 0.35, cor: COR_TRACO });
   }
 
-  desenharCarimbo(d, opcoes, enq, revisoesDaPlanta);
+  if (!opcoes.semCarimbo) desenharCarimbo(d, opcoes, enq, revisoesDaPlanta);
 }
 
 /**
@@ -2289,13 +2299,25 @@ function desenharCotas(
     const papelPorMm = Math.abs(px(1000) - px(0)) / 1000;
     for (const c of dasParedes) {
       const alemDasPecas = c.pecasForaMm > 0 ? Math.max(0, (c.pecasForaMm + 150) * papelPorMm - FOLGA) : 0;
-      desenharLado(c.lado, c.faceExternaMm, [
-        [c.aberturas, AFASTAMENTO_COTA.aberturas - 1],
-        [c.internas, AFASTAMENTO_COTA.internas - 1],
-        [c.parcial, AFASTAMENTO_COTA.parcial - 1],
-        [[c.total], AFASTAMENTO_COTA.total - 1],
-      ], alemDasPecas);
+      desenharLado(
+        c.lado,
+        c.faceExternaMm,
+        opcoes.cotasGerais
+          ? [
+              [c.parcial, 0],
+              [[c.total], 1],
+            ]
+          : [
+              [c.aberturas, AFASTAMENTO_COTA.aberturas - 1],
+              [c.internas, AFASTAMENTO_COTA.internas - 1],
+              [c.parcial, AFASTAMENTO_COTA.parcial - 1],
+              [[c.total], AFASTAMENTO_COTA.total - 1],
+            ],
+        alemDasPecas,
+      );
     }
+    // Só as gerais: a cadeia do lote fica de fora (a planta de venda é da unidade, não do terreno).
+    if (opcoes.cotasGerais) continue;
     // AS COTAS DO LOTE (07/10/2026), por fora da divisa — a mesma conta da tela (`cadeiasDoContorno`). Sem os blocos
     // de massa, que a prancha não desenha: o lado do lote reparte só pelo contorno das paredes.
     // + as faixas de restrição e as divisas internas (08/10/2026). O envelope recuado não: os recuos são da zona, não do

@@ -1,6 +1,6 @@
 import { supabase } from '../lib/supabase';
 import { storageService } from './storageService';
-import { chaveDaTipologia, type PlantaDaTipologia } from '../utils/espelhoPlantaDaTipologia';
+import { chaveDaTipologia, ESTILOS_DA_PLANTA, type EstiloDaPlanta, type PinoDoComodo, type PlantaDaTipologia } from '../utils/espelhoPlantaDaTipologia';
 
 /**
  * PLANTA BAIXA POR TIPOLOGIA (Espelho de Vendas 3D, F5 — 10/11/2026). Plano:
@@ -12,7 +12,25 @@ import { chaveDaTipologia, type PlantaDaTipologia } from '../utils/espelhoPlanta
  */
 
 const BUCKET = 'empreendimento-midia';
-const COLS = 'id, empreendimento_id, tipologia, tipologia_chave, imagem_url, imagem_path';
+const COLS =
+    'id, empreendimento_id, tipologia, tipologia_chave, imagem_url, imagem_path, origem, tecnica_url, tecnica_path, com_medidas_url, com_medidas_path, pinos, planta_assinatura, planta_estudo_id, updated_at';
+/** O máximo de pinos por planta (o mesmo CHECK do banco, `_pinos_lista`). */
+export const MAXIMO_DE_PINOS_DA_PLANTA = 60;
+/** O que a planta enviada à mão zera: ela só tem a humanizada (CHECK `_planta_so_com_origem`). */
+const SO_A_HUMANIZADA = {
+    origem: 'ENVIADA',
+    planta_assinatura: null,
+    planta_estudo_id: null,
+    tecnica_url: null,
+    tecnica_path: null,
+    com_medidas_url: null,
+    com_medidas_path: null,
+    pinos: [],
+} as const;
+
+/** Os arquivos de uma planta gravada: a humanizada e, na gerada pela Planta, a técnica e a "com medidas". */
+const arquivosDa = (p: PlantaDaTipologia | null | undefined): string[] =>
+    [p?.imagem_path, p?.tecnica_path, p?.com_medidas_path].filter((x): x is string => typeof x === 'string' && x.length > 0);
 // Os mesmos limites que o <ImageDropzone> anuncia ("JPG, PNG ou WEBP · até 5 MB").
 export const TAMANHO_MAXIMO_DA_PLANTA = 5 * 1024 * 1024;
 export const TIPOS_DE_IMAGEM_DA_PLANTA = ['image/jpeg', 'image/png', 'image/webp'];
@@ -32,6 +50,12 @@ export interface TipologiasNoCadastro {
     areasDasUnidades?: (number | null)[];
     /** A torre de cada unidade, na mesma posição de `unidades` (29/11/2026: o seletor de torre de Tipologias e Decorado). */
     torresDasUnidades?: (string | null)[];
+}
+
+/** Depois da troca, os arquivos da planta anterior que não são os novos. Falha aqui não desfaz a troca. */
+async function apagarAntigos(anterior: PlantaDaTipologia | null | undefined, novos: readonly string[]): Promise<void> {
+    const antigos = arquivosDa(anterior).filter(p => !novos.includes(p));
+    if (antigos.length > 0) await storageService.remove(BUCKET, antigos).catch(err => console.warn('[plantas] arquivo antigo não apagado:', err));
 }
 
 export const empreendimentoTipologiaPlantasService = {
@@ -105,7 +129,16 @@ export const empreendimentoTipologiaPlantasService = {
         const { data, error } = await supabase
             .from('empreendimento_tipologia_plantas')
             .upsert(
-                { empreendimento_id: entrada.empreendimentoId, tipologia, tipologia_chave: chave, imagem_url: storageService.getPublicUrl(BUCKET, path), imagem_path: path, updated_at: new Date().toISOString() },
+                {
+                    empreendimento_id: entrada.empreendimentoId,
+                    tipologia,
+                    tipologia_chave: chave,
+                    imagem_url: storageService.getPublicUrl(BUCKET, path),
+                    imagem_path: path,
+                    // Enviar à mão troca também a gerada pela Planta: os outros estilos e os pinos saem com ela.
+                    ...SO_A_HUMANIZADA,
+                    updated_at: new Date().toISOString(),
+                },
                 { onConflict: 'empreendimento_id,tipologia_chave' },
             )
             .select(COLS);
@@ -116,8 +149,82 @@ export const empreendimentoTipologiaPlantasService = {
             if (error) throw new Error(`Não foi possível gravar a planta da tipologia ${tipologia}: ${error.message}`);
             throw new Error(`A planta da tipologia ${tipologia} não foi gravada — você não tem permissão para alterar este empreendimento.`);
         }
-        const antigo = entrada.anterior?.imagem_path;
-        if (antigo && antigo !== path) await storageService.remove(BUCKET, [antigo]).catch(err => console.warn('[plantas] arquivo antigo não apagado:', err));
+        await apagarAntigos(entrada.anterior, [path]);
+        return data[0] as unknown as PlantaDaTipologia;
+    },
+
+    /**
+     * Grava (ou troca) a planta GERADA PELA PLANTA (P1 de docs/planos/2026-12-11-planta-inteligente-no-espelho.md): os
+     * três estilos em PNG, os pinos dos cômodos (fração da imagem — os três estilos têm o mesmo enquadramento), a
+     * assinatura do desenho (para o "desatualizada") e o estudo. Substitui a enviada à mão. Confere a linha que voltou;
+     * falha no meio = nenhum arquivo novo fica solto.
+     */
+    async gravarPlantaDaPlanta(entrada: {
+        organizationId: string;
+        empreendimentoId: string;
+        tipologia: string;
+        imagens: Record<EstiloDaPlanta, Blob>;
+        pinos: readonly PinoDoComodo[];
+        assinatura: string;
+        estudoId: string | null;
+        anterior?: PlantaDaTipologia | null;
+    }): Promise<PlantaDaTipologia> {
+        const tipologia = entrada.tipologia.replace(/\s+/g, ' ').trim();
+        const chave = chaveDaTipologia(tipologia);
+        if (!chave) throw new Error('A planta precisa de uma tipologia.');
+        if (entrada.pinos.length > MAXIMO_DE_PINOS_DA_PLANTA) {
+            throw new Error(`A unidade tem ${entrada.pinos.length} cômodos; a planta no Espelho marca no máximo ${MAXIMO_DE_PINOS_DA_PLANTA}.`);
+        }
+        for (const estilo of ESTILOS_DA_PLANTA) {
+            if (entrada.imagens[estilo].size > TAMANHO_MAXIMO_DA_PLANTA) throw new Error(`A imagem ${estilo.toLowerCase()} da planta passa de 5 MB.`);
+        }
+
+        const base = `${entrada.organizationId}/${entrada.empreendimentoId}/plantas/${crypto.randomUUID()}-${chave.replace(/[^a-z0-9]+/g, '-')}`;
+        const subidos: string[] = [];
+        const caminho: Partial<Record<EstiloDaPlanta, string>> = {};
+        try {
+            for (const estilo of ESTILOS_DA_PLANTA) {
+                const path = `${base}-${estilo.toLowerCase()}.png`;
+                await storageService.uploadFile(BUCKET, path, new File([entrada.imagens[estilo]], path.split('/').pop()!, { type: 'image/png' }));
+                subidos.push(path);
+                caminho[estilo] = path;
+            }
+        } catch (err) {
+            if (subidos.length > 0) await storageService.remove(BUCKET, subidos).catch(() => undefined);
+            throw err;
+        }
+        const url = (estilo: EstiloDaPlanta) => storageService.getPublicUrl(BUCKET, caminho[estilo]!);
+
+        const { data, error } = await supabase
+            .from('empreendimento_tipologia_plantas')
+            .upsert(
+                {
+                    empreendimento_id: entrada.empreendimentoId,
+                    tipologia,
+                    tipologia_chave: chave,
+                    imagem_url: url('HUMANIZADA'),
+                    imagem_path: caminho.HUMANIZADA,
+                    tecnica_url: url('TECNICA'),
+                    tecnica_path: caminho.TECNICA,
+                    com_medidas_url: url('COM_MEDIDAS'),
+                    com_medidas_path: caminho.COM_MEDIDAS,
+                    origem: 'PLANTA',
+                    pinos: entrada.pinos,
+                    planta_assinatura: entrada.assinatura,
+                    planta_estudo_id: entrada.estudoId,
+                    updated_at: new Date().toISOString(),
+                },
+                { onConflict: 'empreendimento_id,tipologia_chave' },
+            )
+            .select(COLS);
+        if (error || !data || data.length === 0) {
+            await storageService.remove(BUCKET, subidos).catch(() => undefined);
+            if (tabelaDasPlantasAusente(error)) throw new Error(FALTA_A_MIGRATION);
+            if (error?.code === '42703' || error?.code === 'PGRST204') throw new Error('O banco ainda não aceita a planta gerada pela Planta — falta aplicar a migration aplicar_20271211200000.');
+            if (error) throw new Error(`Não foi possível gravar a planta da tipologia ${tipologia}: ${error.message}`);
+            throw new Error(`A planta da tipologia ${tipologia} não foi gravada — você não tem permissão para alterar este empreendimento.`);
+        }
+        await apagarAntigos(entrada.anterior, subidos);
         return data[0] as unknown as PlantaDaTipologia;
     },
 
@@ -127,6 +234,7 @@ export const empreendimentoTipologiaPlantasService = {
         const { data, error } = await supabase.from('empreendimento_tipologia_plantas').delete().eq('id', planta.id).select('id');
         if (error) throw new Error(`Não foi possível remover a planta da tipologia ${planta.tipologia}: ${error.message}`);
         if (!data || data.length === 0) throw new Error(`A planta da tipologia ${planta.tipologia} não foi removida — você não tem permissão para alterar este empreendimento.`);
-        if (planta.imagem_path) await storageService.remove(BUCKET, [planta.imagem_path]).catch(err => console.warn('[plantas] arquivo não apagado:', err));
+        const arquivos = arquivosDa(planta);
+        if (arquivos.length > 0) await storageService.remove(BUCKET, arquivos).catch(err => console.warn('[plantas] arquivo não apagado:', err));
     },
 };

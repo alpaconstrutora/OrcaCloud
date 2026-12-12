@@ -17,7 +17,7 @@ import { lerDistancias } from './empreendimentoDistanciasEntreTorres';
 import { contornoDaLinha, type LinhaComContorno } from './espelhoContornoDaTorre';
 import { entornoDasTorres } from './espelhoEntorno';
 import { mapaDoLazerDasTorres } from './espelhoMapaDoLazer';
-import { plantaDaUnidade, plantasPorChave, type PlantaDaTipologia } from './espelhoPlantaDaTipologia';
+import { plantaParaAFicha, plantasNaFichaPorChave, type PlantaDaTipologia } from './espelhoPlantaDaTipologia';
 import { rotuloDaVista, vistaDaUnidade, type VistaDaTorre } from './espelhoVistaDaJanela';
 import { decoradoParaAFicha, decoradosPorChave, type ImagemDoDecorado } from './espelhoDecoradoDaTipologia';
 import { montarCenaDoEspelho, type CenaDoEspelho, type HipotesesDoEspelho, type TorreDoEspelho } from './espelhoDeVendas3d';
@@ -110,7 +110,7 @@ export function montarEspelhoDoInvestidor(obra: ObraDoEspelho, hipoteses?: Parti
   const dados = new Map<string, DadosDaUnidade>();
   const ocultas = new Set<string>();
   const pavimentosPorTorre = new Map<string, EmpreendimentoFloor[]>();
-  const plantas = plantasPorChave(obra.plantas);
+  const plantas = plantasNaFichaPorChave(obra.plantas);
   const decorados = decoradosPorChave(obra.decorado);
   // Sem nenhuma vista na obra a ficha nem fala nisso (`vista` fica de fora).
   const obraTemVista = (obra.torres ?? []).some((t) => (t.vistas ?? []).length > 0);
@@ -144,7 +144,7 @@ export function montarEspelhoDoInvestidor(obra: ObraDoEspelho, hipoteses?: Parti
             statusPorUnidade.set(u.id, status);
             dados.set(u.id, {
               tipologia: u.typology,
-              plantaUrl: plantaDaUnidade(plantas, u.typology),
+              ...plantaParaAFicha(plantas, u.typology),
               ...decoradoParaAFicha(decorados, u.typology),
               ...(obraTemVista
                 ? (() => {

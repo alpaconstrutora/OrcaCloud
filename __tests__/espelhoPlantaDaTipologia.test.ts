@@ -4,12 +4,11 @@
  */
 import { describe, expect, it } from 'vitest';
 import {
-  alinhamentoDaColuna,
-  alinhamentoGravadoDa,
   chaveDaTipologia,
   humanizadaExternaDa,
   pinosDaColuna,
   pinosDoEstilo,
+  pinosGravadosDaExterna,
   plantaNaFicha,
   plantaParaAFicha,
   plantasNaFichaPorChave,
@@ -106,7 +105,6 @@ describe('plantaNaFicha (P1 da Planta no Espelho)', () => {
 describe('humanizada externa (P1b)', () => {
   const pino = { x: 0.25, y: 0.5, nome: 'Sala', area_m2: 18.4 };
   const naExterna = { x: 0.6, y: 0.4, nome: 'Sala', area_m2: 18.4 };
-  const ALINHAMENTO = { desenho: [{ x: 0, y: 0 }, { x: 6000, y: 6000 }], imagem: [{ x: 0.1, y: 0.1 }, { x: 0.9, y: 0.8 }], imagem_path: 'o/e/plantas/render.jpg' };
   const gerada: PlantaDaTipologia = {
     ...planta('Tipo 1'),
     imagem_path: 'o/e/plantas/render.jpg',
@@ -116,7 +114,6 @@ describe('humanizada externa (P1b)', () => {
     pinos: [pino],
     humanizada_externa: true,
     pinos_humanizada: [naExterna],
-    humanizada_alinhamento: ALINHAMENTO,
   };
 
   it('a ficha leva os pinos da externa à parte; cada estilo tem os seus e o seu selo', () => {
@@ -145,13 +142,11 @@ describe('humanizada externa (P1b)', () => {
     expect(humanizadaExternaDa(null)).toBeNull();
   });
 
-  it('o alinhamento gravado só vale para a MESMA imagem; torto = marcar de novo', () => {
-    expect(alinhamentoGravadoDa(gerada)).toEqual(ALINHAMENTO);
-    expect(alinhamentoGravadoDa({ ...gerada, imagem_path: 'o/e/plantas/outra.jpg' })).toBeNull();
-    expect(alinhamentoDaColuna({ ...ALINHAMENTO, imagem: [{ x: 0.1, y: 1.5 }, { x: 0.9, y: 0.8 }] })).toBeNull();
-    expect(alinhamentoDaColuna({ ...ALINHAMENTO, desenho: [{ x: 0, y: 0 }] })).toBeNull();
-    expect(alinhamentoDaColuna({ ...ALINHAMENTO, imagem_path: '' })).toBeNull();
-    expect(alinhamentoDaColuna('x')).toBeNull();
+  it('os pinos gravados na externa, para o próximo envio começar deles; nenhum fora da externa', () => {
+    expect(pinosGravadosDaExterna(gerada)).toEqual([naExterna]);
+    expect(pinosGravadosDaExterna({ ...gerada, humanizada_externa: false })).toEqual([]);
+    expect(pinosGravadosDaExterna({ ...gerada, origem: 'ENVIADA' })).toEqual([]);
+    expect(pinosGravadosDaExterna(null)).toEqual([]);
   });
 });
 

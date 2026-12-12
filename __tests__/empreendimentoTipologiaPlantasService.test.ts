@@ -97,11 +97,10 @@ describe('gravarPlantaDaPlanta', () => {
 
 describe('gravarPlantaDaPlanta — humanizada externa (P1b)', () => {
     const NA_EXTERNA = [{ x: 0.6, y: 0.3, nome: 'Sala', area_m2: 18.4 }];
-    const PONTOS = { desenho: [{ x: 0, y: 0 }, { x: 6000, y: 6000 }] as [{ x: number; y: number }, { x: number; y: number }], imagem: [{ x: 0.1, y: 0.1 }, { x: 0.9, y: 0.9 }] as [{ x: number; y: number }, { x: number; y: number }] };
 
-    it('mantém a externa de hoje: sobe só a técnica e a "com medidas", grava os pinos e os pontos dela e NUNCA apaga a externa', async () => {
+    it('mantém a externa de hoje: sobe só a técnica e a "com medidas", grava os pinos dela e NUNCA apaga a externa', async () => {
         m.select.mockResolvedValueOnce({ data: [{ id: 'p1' }], error: null });
-        await gravar({ humanizada: { tipo: 'EXTERNA_ATUAL' }, pinosDaHumanizada: NA_EXTERNA, alinhamento: PONTOS, anterior: ANTERIOR });
+        await gravar({ humanizada: { tipo: 'EXTERNA_ATUAL' }, pinosDaHumanizada: NA_EXTERNA, anterior: ANTERIOR });
         const caminhos = m.upload.mock.calls.map((c) => (c as unknown[])[1] as string);
         expect(caminhos.map((p) => p.replace(/^.*-tipo-3-/, ''))).toEqual(['tecnica.png', 'com_medidas.png']);
         const [linha] = m.upsert.mock.calls[0] as [Record<string, unknown>];
@@ -114,14 +113,14 @@ describe('gravarPlantaDaPlanta — humanizada externa (P1b)', () => {
             pinos: PINOS,
             humanizada_externa: true,
             pinos_humanizada: NA_EXTERNA,
-            humanizada_alinhamento: { ...PONTOS, imagem_path: 'o1/e1/plantas/velha-h.png' },
+            humanizada_alinhamento: null,
         });
         expect(m.remove).toHaveBeenCalledWith('empreendimento-midia', ['o1/e1/plantas/velha-t.png', 'o1/e1/plantas/velha-m.png']);
     });
 
     it('externa sem pinos: a lista dela vai vazia (os pinos da gerada continuam)', async () => {
         m.select.mockResolvedValueOnce({ data: [{ id: 'p1' }], error: null });
-        await gravar({ humanizada: { tipo: 'EXTERNA_ATUAL' }, pinosDaHumanizada: [], alinhamento: null, anterior: ANTERIOR });
+        await gravar({ humanizada: { tipo: 'EXTERNA_ATUAL' }, pinosDaHumanizada: [], anterior: ANTERIOR });
         const [linha] = m.upsert.mock.calls[0] as [Record<string, unknown>];
         expect(linha).toMatchObject({ humanizada_externa: true, pinos_humanizada: [], humanizada_alinhamento: null, pinos: PINOS });
     });
@@ -139,16 +138,16 @@ describe('gravarPlantaDaPlanta — humanizada externa (P1b)', () => {
         expect(m.upload).not.toHaveBeenCalled();
     });
 
-    it('externa nova: sobe com o tipo dela, os pontos apontam para o arquivo novo e a externa antiga sai', async () => {
+    it('externa nova: sobe com o tipo dela e a externa antiga sai', async () => {
         m.select.mockResolvedValueOnce({ data: [{ id: 'p1' }], error: null });
         const arquivo = new File(['x'], 'Render final.jpg', { type: 'image/jpeg' });
-        await gravar({ humanizada: { tipo: 'EXTERNA_NOVA', arquivo }, pinosDaHumanizada: NA_EXTERNA, alinhamento: PONTOS, anterior: ANTERIOR });
+        await gravar({ humanizada: { tipo: 'EXTERNA_NOVA', arquivo }, pinosDaHumanizada: NA_EXTERNA, anterior: ANTERIOR });
         const caminhos = m.upload.mock.calls.map((c) => (c as unknown[])[1] as string);
         expect(caminhos).toHaveLength(3);
         expect(caminhos[2]).toMatch(/-tipo-3-humanizada-externa\.jpg$/);
         expect(((m.upload.mock.calls[2] as unknown[])[2] as File).type).toBe('image/jpeg');
         const [linha] = m.upsert.mock.calls[0] as [Record<string, unknown>];
-        expect(linha).toMatchObject({ imagem_path: caminhos[2], humanizada_externa: true, humanizada_alinhamento: { ...PONTOS, imagem_path: caminhos[2] } });
+        expect(linha).toMatchObject({ imagem_path: caminhos[2], humanizada_externa: true, pinos_humanizada: NA_EXTERNA, humanizada_alinhamento: null });
         expect(m.remove).toHaveBeenCalledWith('empreendimento-midia', ['o1/e1/plantas/velha-h.png', 'o1/e1/plantas/velha-t.png', 'o1/e1/plantas/velha-m.png']);
     });
 

@@ -49,6 +49,7 @@ import { supabase } from '../../lib/supabase';
 import { partnerService } from '../../services/partnerService';
 import { situacaoDaParcela } from '../../utils/situacaoParcelaParceiro';
 import { partnerPortalTokenService, PartnerPortalToken } from '../../services/partnerPortalTokenService';
+import { situacaoDoLinkDoPortal } from '../../utils/linkDoPortal';
 import { supplierService, getSupplierDisplayName } from '../../services/supplierService';
 import {
   contatoDoFornecedor, situacaoDoContato, preencherComContato, marcarEditado, formIgualAoContato,
@@ -2830,7 +2831,7 @@ export const PartnerWorkspaceManager: React.FC<PartnerWorkspaceManagerProps> = (
 
             {tokenLoading ? (
               <div className="text-center py-6 text-xs text-gray-400">Carregando...</div>
-            ) : portalToken && portalToken.is_active ? (
+            ) : situacaoDoLinkDoPortal(portalToken) === 'ativo' && portalToken ? (
               <>
                 <div className="bg-gray-50 border border-gray-200 rounded-xl p-3 flex flex-col gap-1">
                   <p className="text-xs font-mono text-gray-700 break-all">
@@ -2859,14 +2860,24 @@ export const PartnerWorkspaceManager: React.FC<PartnerWorkspaceManagerProps> = (
                 </div>
               </>
             ) : (
-              <Button
-                onClick={handleGenerateToken}
-                disabled={!effectiveTokenOrgId}
-                title={effectiveTokenOrgId ? undefined : 'Escolha a organização responsável acima'}
-                className="bg-orange-500 hover:bg-orange-600 text-white disabled:opacity-50"
-              >
-                Gerar Link de Acesso
-              </Button>
+              <>
+                {situacaoDoLinkDoPortal(portalToken) === 'vencido' && portalToken && (
+                  <div className="bg-amber-50 border border-amber-200 rounded-xl p-3">
+                    <p className="text-sm font-semibold text-amber-700">
+                      Link expirado em {new Date(portalToken.expires_at).toLocaleDateString('pt-BR')}
+                    </p>
+                    <p className="text-xs text-gray-600 mt-0.5">O parceiro vê "Link inválido ou expirado". Gere um novo link e envie a ele.</p>
+                  </div>
+                )}
+                <Button
+                  onClick={handleGenerateToken}
+                  disabled={!effectiveTokenOrgId}
+                  title={effectiveTokenOrgId ? undefined : 'Escolha a organização responsável acima'}
+                  className="bg-orange-500 hover:bg-orange-600 text-white disabled:opacity-50"
+                >
+                  {situacaoDoLinkDoPortal(portalToken) === 'vencido' ? 'Gerar novo link' : 'Gerar Link de Acesso'}
+                </Button>
+              </>
             )}
           </div>
         </div>

@@ -3,6 +3,8 @@ import { User, Mail, Phone, FileText, Briefcase, Percent, Save, Link2, Copy, Che
 import { BrokerProfile } from '../types';
 import { Sheet, SheetHeader, SheetPanel, SheetFooter } from './ui/sheet';
 import { brokerPortalService, BrokerPortalToken } from '../services/brokerPortalService';
+import { situacaoDoLinkDoPortal } from '../utils/linkDoPortal';
+import { useConfirm } from './ui/confirm';
 
 interface BrokerModalProps {
     isOpen: boolean;
@@ -30,6 +32,7 @@ const BrokerModal: React.FC<BrokerModalProps> = ({ isOpen, onClose, onSave, init
     const [portalToken, setPortalToken] = useState<BrokerPortalToken | null>(null);
     const [tokenLoading, setTokenLoading] = useState(false);
     const [tokenCopied, setTokenCopied] = useState(false);
+    const confirm = useConfirm();
 
     const update = (patch: Partial<BrokerProfile>) => {
         setFormData(prev => ({ ...prev, ...patch }));
@@ -99,7 +102,14 @@ const BrokerModal: React.FC<BrokerModalProps> = ({ isOpen, onClose, onSave, init
     };
 
     const handleRevokeToken = async () => {
-        if (!initialData?.id || !confirm('Revogar acesso deste corretor ao portal?')) return;
+        if (!initialData?.id) return;
+        const ok = await confirm({
+            title: 'Revogar acesso ao portal?',
+            message: 'O corretor perderá o acesso ao portal através deste link.',
+            variant: 'warning',
+            confirmLabel: 'Revogar',
+        });
+        if (!ok) return;
         setTokenLoading(true);
         try {
             await brokerPortalService.revokeToken(initialData.id);
@@ -263,7 +273,7 @@ const BrokerModal: React.FC<BrokerModalProps> = ({ isOpen, onClose, onSave, init
                                 <div className="flex items-center justify-center py-6">
                                     <Loader2 className="w-5 h-5 animate-spin text-blue-400" />
                                 </div>
-                            ) : portalToken?.is_active ? (
+                            ) : portalToken && situacaoDoLinkDoPortal(portalToken) === 'ativo' ? (
                                 <div className="space-y-2">
                                     <div className="bg-emerald-50 border border-emerald-100 rounded-2xl px-4 py-3">
                                         <p className="text-xs font-mono text-emerald-700 truncate">
@@ -304,7 +314,16 @@ const BrokerModal: React.FC<BrokerModalProps> = ({ isOpen, onClose, onSave, init
                                 <div className="space-y-4">
                                     <div className="bg-gray-50 border border-gray-100 rounded-2xl p-6 text-center">
                                         <Link2 className="w-10 h-10 text-gray-300 mx-auto mb-3" />
-                                        <p className="text-sm font-bold text-gray-700">Nenhum link ativo</p>
+                                        {situacaoDoLinkDoPortal(portalToken) === 'vencido' ? (
+                                            <>
+                                                <p className="text-sm font-bold text-amber-700">
+                                                    Link expirado em {new Date(portalToken!.expires_at).toLocaleDateString('pt-BR')}
+                                                </p>
+                                                <p className="text-xs text-gray-500 mt-1">O corretor vê "Link inválido ou expirado". Gere um novo link e envie a ele.</p>
+                                            </>
+                                        ) : (
+                                            <p className="text-sm font-bold text-gray-700">Nenhum link ativo</p>
+                                        )}
                                     </div>
                                     <button
                                         type="button"
@@ -312,7 +331,7 @@ const BrokerModal: React.FC<BrokerModalProps> = ({ isOpen, onClose, onSave, init
                                         className="w-full flex items-center justify-center gap-2 py-3 bg-blue-600 text-white rounded-2xl text-button font-black uppercase tracking-widest hover:bg-blue-700 transition-all active:scale-95"
                                     >
                                         <Link2 className="w-4 h-4" />
-                                        Gerar Link de Acesso
+                                        {situacaoDoLinkDoPortal(portalToken) === 'vencido' ? 'Gerar novo link' : 'Gerar Link de Acesso'}
                                     </button>
                                 </div>
                             )}

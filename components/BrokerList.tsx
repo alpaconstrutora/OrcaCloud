@@ -3,6 +3,7 @@ import { User, Mail, Phone, Search, Loader2, LayoutDashboard, Link2, Copy, Check
 import { BrokerProfile } from '../types';
 import { brokerService } from '../services/brokerService';
 import { brokerPortalService, BrokerPortalToken } from '../services/brokerPortalService';
+import { situacaoDoLinkDoPortal } from '../utils/linkDoPortal';
 import BrokerModal from './BrokerModal';
 import { useOrgContext } from '../hooks/useOrgContext';
 import { useStore } from '../store/useStore';
@@ -505,7 +506,7 @@ const BrokerList: React.FC<BrokerListProps> = ({ organizationId, onSelectBroker 
                             <div className="flex justify-center py-8">
                                 <Loader2 className="w-6 h-6 animate-spin text-emerald-600" />
                             </div>
-                        ) : tokenModal.token?.is_active ? (
+                        ) : tokenModal.token && situacaoDoLinkDoPortal(tokenModal.token) === 'ativo' ? (
                             <div className="space-y-4">
                                 <div className="bg-emerald-50 border border-emerald-100 rounded-2xl p-4">
                                     <p className="text-xs font-black text-emerald-600 uppercase tracking-widest mb-2">Link ativo</p>
@@ -545,15 +546,26 @@ const BrokerList: React.FC<BrokerListProps> = ({ organizationId, onSelectBroker 
                             <div className="space-y-4">
                                 <div className="bg-gray-50 border border-gray-100 rounded-2xl p-6 text-center">
                                     <Link2 className="w-10 h-10 text-gray-300 mx-auto mb-3" />
-                                    <p className="text-sm font-bold text-gray-700">Nenhum link ativo</p>
-                                    <p className="text-xs text-gray-400 mt-1">Gere um link para que o corretor acesse o portal sem precisar de cadastro.</p>
+                                    {situacaoDoLinkDoPortal(tokenModal.token) === 'vencido' ? (
+                                        <>
+                                            <p className="text-sm font-bold text-amber-700">
+                                                Link expirado em {new Date(tokenModal.token!.expires_at).toLocaleDateString('pt-BR')}
+                                            </p>
+                                            <p className="text-xs text-gray-500 mt-1">O corretor vê "Link inválido ou expirado". Gere um novo link e envie a ele.</p>
+                                        </>
+                                    ) : (
+                                        <>
+                                            <p className="text-sm font-bold text-gray-700">Nenhum link ativo</p>
+                                            <p className="text-xs text-gray-400 mt-1">Gere um link para que o corretor acesse o portal sem precisar de cadastro.</p>
+                                        </>
+                                    )}
                                 </div>
                                 <button
                                     onClick={handleGenerateToken}
                                     className="w-full flex items-center justify-center gap-2 py-3 bg-emerald-600 text-white rounded-2xl text-button font-black uppercase tracking-widest hover:bg-emerald-700 transition-all active:scale-95"
                                 >
                                     <Link2 className="w-4 h-4" />
-                                    Gerar Link de Acesso
+                                    {situacaoDoLinkDoPortal(tokenModal.token) === 'vencido' ? 'Gerar novo link' : 'Gerar Link de Acesso'}
                                 </button>
                             </div>
                         )}

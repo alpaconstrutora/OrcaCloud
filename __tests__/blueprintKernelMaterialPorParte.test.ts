@@ -108,3 +108,27 @@ describe('invariante', () => {
     expect(sujo((x) => { x.stairs[0].materiais = { CORRIMAO: 'X' } as never; })).toThrow(/CORRIMAO/);
   });
 });
+
+/** O que o JSONB do Postgres faz com o payload: chaves de todo objeto ordenadas por (comprimento, bytes). */
+function comoJsonb(v: unknown): unknown {
+  if (Array.isArray(v)) return v.map(comoJsonb);
+  if (v && typeof v === 'object') {
+    const ks = Object.keys(v as Record<string, unknown>).sort((a, b) => a.length - b.length || (a < b ? -1 : a > b ? 1 : 0));
+    return Object.fromEntries(ks.map((k) => [k, comoJsonb((v as Record<string, unknown>)[k])]));
+  }
+  return v;
+}
+
+describe('payload relido do JSONB (revisão final, achado 1)', () => {
+  it('bancada com tampo e cuba: reaberta do banco, o desenho segue editável e com o mesmo hash', () => {
+    const { m, t } = nivel();
+    const r = applyBatch(m, [
+      { type: 'AddComponente', levelId: t, tipoId: 'BANCADA', at: point(0, 0), materiais: { CORPO: 'MAD', FRENTE: 'MDF', TAMPO: 'GR', CUBA: 'INOX' } },
+      { type: 'AddEscada', levelId: t, pontos: [point(0, 3000), point(4000, 3000)], larguraMm: 1200, alvoEspelhoMm: 175, materiais: { DEGRAU: 'GR', ESPELHO: 'GR2' } },
+    ]).model;
+    const relido = modelFromCanonicalPayload(parseCanonicalPayload(JSON.stringify(comoJsonb(JSON.parse(canonicalPayload(r) as unknown as string)))));
+    expect(() => applyCommand(relido, { type: 'AddLevel', name: 'X', elevationMm: 5600, defaultHeightMm: 2800 })).not.toThrow();
+    expect(Object.keys(relido.componentes![0].materiais!)).toEqual(['CORPO', 'FRENTE', 'TAMPO', 'CUBA']);
+    expect(semKernel(relido)).toBe(semKernel(r));
+  });
+});

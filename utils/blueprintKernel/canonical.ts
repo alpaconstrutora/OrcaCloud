@@ -85,6 +85,7 @@ import {
   type TipoDeNucleo,
   type TipoDeVaga,
   type TipoDeComponente,
+  normalizarMateriaisDaPeca,
   type FamiliaDeComponente,
   type TipoDeGuardaCorpo,
   type MaterialDeGuardaCorpo,
@@ -249,6 +250,16 @@ function materiaisDaPecaCanonicos(m: Readonly<Record<string, string>> | undefine
   const saida: Record<string, string> = {};
   for (const p of partes) if (m[p]) saida[p] = m[p];
   return Object.keys(saida).length > 0 ? saida : undefined;
+}
+
+/**
+ * Os materiais da peça RELIDOS do payload, na forma normal do kernel (ordem das partes, aparados). O payload volta do
+ * banco como JSONB, que reordena as chaves por (comprimento, bytes) — sem isto a bancada com tampo e cuba reabria fora
+ * da forma normal e o invariante recusava qualquer comando (revisão final da 3c, entrega 2).
+ */
+function comMateriaisRelidos<P extends string>(m: Readonly<Record<string, string>> | undefined, partes: readonly P[], onde: string, erro: 'BAD_COMPONENT' | 'BAD_STAIR'): { materiais?: MateriaisDaPeca<P> } {
+  const n = normalizarMateriaisDaPeca(m, partes, onde, erro);
+  return n ? { materiais: n } : {};
 }
 
 /** Peça do guarda-corpo com as chaves em ordem fixa e os opcionais só quando presentes (0.119.0). */
@@ -2430,7 +2441,8 @@ export function modelFromCanonicalPayload(payload: CanonicalPayload): BlueprintM
       ...(typeof e.desdeCotaMm === 'number' ? { desdeCotaMm: e.desdeCotaMm } : {}),
       ...(e.veicular === true && e.tipo === 'RAMPA' ? { veicular: true } : {}),
       ...(e.modelo ? { modelo: e.modelo } : {}),
-      ...(e.materiais && Object.keys(e.materiais).length > 0 ? { materiais: { ...e.materiais } as MateriaisDaPeca<ParteDaEscada> } : {}),
+      // ⚠️ Relido do JSONB, as chaves vêm na ordem do Postgres (comprimento, bytes): volta à ordem das partes.
+      ...comMateriaisRelidos(e.materiais, PARTES_DA_ESCADA, 'a escada', 'BAD_STAIR'),
     });
   });
 
@@ -2477,7 +2489,7 @@ export function modelFromCanonicalPayload(payload: CanonicalPayload): BlueprintM
       ...(c.descricao ? { descricao: c.descricao } : {}),
       ...(c.ligaAoPonto ? { ligaAoPonto: c.ligaAoPonto } : {}),
       ...(c.ligaAoPontoEletrico ? { ligaAoPontoEletrico: c.ligaAoPontoEletrico } : {}),
-      ...(c.materiais && Object.keys(c.materiais).length > 0 ? { materiais: { ...c.materiais } as MateriaisDaPeca<ParteDoComponente> } : {}),
+      ...comMateriaisRelidos(c.materiais, PARTES_DO_COMPONENTE[c.tipoId] ?? [], 'o componente', 'BAD_COMPONENT'),
     });
   });
   // FAMÍLIAS ANINHADAS: o pai por índice, depois de todos existirem (pai fora da lista = filho solto).

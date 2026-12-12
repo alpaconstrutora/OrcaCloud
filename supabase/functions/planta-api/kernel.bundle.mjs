@@ -730,6 +730,23 @@ var PARTES_DO_COMPONENTE = Object.fromEntries(
   TIPOS_DE_COMPONENTE.map((t) => [t, CONJUNTOS_DE_COMPONENTES[t] ? [] : ["CORPO", ...PARTES_EXTRAS[t] ?? []]])
 );
 var PARTES_DA_ESCADA = ["DEGRAU", "ESPELHO"];
+function normalizarMateriaisDaPeca(m, partes, onde, erro) {
+  if (m == null) return void 0;
+  if (typeof m !== "object" || Array.isArray(m)) throw new KernelError(erro, `Materiais em ${onde} n\xE3o s\xE3o um objeto`);
+  const saida = {};
+  for (const [parte, valor] of Object.entries(m)) {
+    if (!partes.includes(parte)) throw new KernelError(erro, `Parte sem material em ${onde}: ${parte} (o tipo tem ${partes.join(", ") || "nenhuma"})`);
+    if (valor == null) continue;
+    if (typeof valor !== "string") throw new KernelError(erro, `C\xF3digo do material de ${parte} em ${onde} n\xE3o \xE9 texto`);
+    const codigo = valor.trim();
+    if (!codigo) continue;
+    if (/\s/.test(codigo)) throw new KernelError(erro, `C\xF3digo do material de ${parte} em ${onde} n\xE3o pode ter espa\xE7o: "${codigo}"`);
+    saida[parte] = codigo;
+  }
+  const ordenado = {};
+  for (const p of partes) if (saida[p]) ordenado[p] = saida[p];
+  return Object.keys(ordenado).length > 0 ? ordenado : void 0;
+}
 var ehConjunto = (tipoId) => CONJUNTOS_DE_COMPONENTES[tipoId] !== void 0;
 var ROTULO_DO_MATERIAL_DE_GUARDA_CORPO = { METALICO: "Met\xE1lico (gradil)", VIDRO: "Vidro", ALVENARIA: "Alvenaria (mureta)", MADEIRA: "Madeira", INOX: "A\xE7o inox" };
 var ESPESSURA_NOMINAL_DO_GUARDA_CORPO_MM = 50;
@@ -2300,6 +2317,10 @@ function materiaisDaPecaCanonicos(m, partes) {
   for (const p of partes) if (m[p]) saida[p] = m[p];
   return Object.keys(saida).length > 0 ? saida : void 0;
 }
+function comMateriaisRelidos(m, partes, onde, erro) {
+  const n4 = normalizarMateriaisDaPeca(m, partes, onde, erro);
+  return n4 ? { materiais: n4 } : {};
+}
 function pecaCanonica(p) {
   return {
     id: p.id,
@@ -3491,7 +3512,8 @@ function modelFromCanonicalPayload(payload) {
       ...typeof e.desdeCotaMm === "number" ? { desdeCotaMm: e.desdeCotaMm } : {},
       ...e.veicular === true && e.tipo === "RAMPA" ? { veicular: true } : {},
       ...e.modelo ? { modelo: e.modelo } : {},
-      ...e.materiais && Object.keys(e.materiais).length > 0 ? { materiais: { ...e.materiais } } : {}
+      // ⚠️ Relido do JSONB, as chaves vêm na ordem do Postgres (comprimento, bytes): volta à ordem das partes.
+      ...comMateriaisRelidos(e.materiais, PARTES_DA_ESCADA, "a escada", "BAD_STAIR")
     });
   });
   const vagas = payload.vagas ?? [];
@@ -3536,7 +3558,7 @@ function modelFromCanonicalPayload(payload) {
       ...c.descricao ? { descricao: c.descricao } : {},
       ...c.ligaAoPonto ? { ligaAoPonto: c.ligaAoPonto } : {},
       ...c.ligaAoPontoEletrico ? { ligaAoPontoEletrico: c.ligaAoPontoEletrico } : {},
-      ...c.materiais && Object.keys(c.materiais).length > 0 ? { materiais: { ...c.materiais } } : {}
+      ...comMateriaisRelidos(c.materiais, PARTES_DO_COMPONENTE[c.tipoId] ?? [], "o componente", "BAD_COMPONENT")
     });
   });
   componentes.forEach((c, i) => {

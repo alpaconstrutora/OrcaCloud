@@ -123,6 +123,25 @@ describe('PlantasPorTipologiaSecao', () => {
         expect(screen.queryByTestId('origem-tipo 5')).toBeNull();
     });
 
+    it('caso Garden 305/306: o desenho enviado parece OUTRA tipologia — a área do desenho aparece e o cartão avisa', async () => {
+        // Cadastro com as áreas trocadas (Tipo 5 = 104, Tipo 6 = 108) em duas torres; o desenho do Tipo 5 tem 107,65.
+        servico.tipologiasNoCadastro.mockResolvedValue({
+            unidades: ['Tipo 5', 'Tipo 6', 'Tipo 2'],
+            areasDasUnidades: [104, 108, 81],
+            torresDasUnidades: ['tA', 'tB', 'tA'],
+            imoveis: [],
+        });
+        servico.listar.mockResolvedValue([
+            { ...TIPO2, id: 'p5', tipologia: 'Tipo 5', tipologia_chave: 'tipo 5', origem: 'PLANTA', area_desenho_m2: 107.65 },
+            { ...TIPO2, origem: 'PLANTA', area_desenho_m2: 70.92 },
+        ]);
+        montar({ torreId: 'tA' }); // o Tipo 6 é da outra torre: a comparação usa o empreendimento inteiro
+        expect((await screen.findByTestId('area-tipo 5')).textContent).toBe('Área privativa 104 m² · desenho da Planta 107,65 m²');
+        expect(screen.getByTestId('aviso-tipo 5').textContent).toMatch(/^O desenho tem 107,65 m² e parece o Tipo 6 \(108 m²\), não o Tipo 5 \(104 m²\)/);
+        // 70,92 × 81 m² (a 103 do Garden): diferença aceita, nenhuma outra tipologia perto — sem aviso.
+        expect(screen.queryByTestId('aviso-tipo 2')).toBeNull();
+    });
+
     it('P1b: a gerada com a humanizada feita fora diz se ela tem pinos', () => {
         const base = { ...TIPO2, origem: 'PLANTA' as const, tecnica_url: 'https://x/t.png', com_medidas_url: 'https://x/m.png', updated_at: '2026-12-12T12:00:00Z', pinos: [{ x: 0.1, y: 0.2, nome: 'Sala', area_m2: 18 }] };
         expect(origemDaPlanta({ ...base, humanizada_externa: true, pinos_humanizada: [{ x: 0.5, y: 0.5, nome: 'Sala', area_m2: 18 }] })).toBe('Gerada pela Planta em 12/12/2026 · 3 estilo(s) · 1 cômodo(s) marcado(s) · humanizada externa, com pinos');

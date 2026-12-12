@@ -26,7 +26,7 @@ import EnviarCorteDaUnidade from './EnviarCorteDaUnidade';
 import EnviarPlantaDaUnidade from './EnviarPlantaDaUnidade';
 import { assinaturaDoDecorado, situacaoDoCorte, textoDaSituacao, type CorteGravado, type SituacaoDoCorte } from '../../utils/espelhoDecoradoDaPlanta';
 import { assinaturaDaPlanta } from '../../utils/espelhoPlantaDaPlanta';
-import { chaveDaTipologia, type PlantaDaTipologia } from '../../utils/espelhoPlantaDaTipologia';
+import { chaveDaTipologia, textoDaTipologiaParecida, tipologiaParecida, type AreaDaTipologia, type PlantaDaTipologia } from '../../utils/espelhoPlantaDaTipologia';
 import type { RotuloDoUsoNoDesenho } from '../../utils/blueprintUsosDaOrganizacao';
 import type { ImagemDoDecorado } from '../../utils/espelhoDecoradoDaTipologia';
 import { StandardTable, type StandardTableColumn } from '../ui/StandardTable';
@@ -57,6 +57,8 @@ export interface EspelhoNaTelaUnidades {
   empreendimento: { id: string; nome: string; organizationId: string } | null;
   /** As chaves das tipologias do cadastro do Empreendimento; `null` = ainda carregando (não recusa por tipologia). */
   tipologiasDoEmpreendimento: ReadonlySet<string> | null;
+  /** A área privativa de cada tipologia no cadastro: o desenho que bate muito melhor com OUTRA tipologia ganha um aviso. */
+  areasDasTipologias?: readonly AreaDaTipologia[] | null;
   /** O corte gravado por chave de tipologia (com a origem e a assinatura da Planta). */
   cortes: ReadonlyMap<string, ImagemDoDecorado & CorteGravado>;
   /**
@@ -113,7 +115,7 @@ export default function TelaUnidades({ model, quadro, onRun, onRunBatch, erro, f
   );
   /** F9: a situação do corte de cada unidade nos portais — e o que impede de enviar. */
   const doEspelho = useMemo(() => {
-    const out = new Map<string, { situacao: SituacaoDoCorte; motivo: string | null; planta: { situacao: SituacaoDoCorte; motivo: string | null } | null }>();
+    const out = new Map<string, { situacao: SituacaoDoCorte; motivo: string | null; planta: { situacao: SituacaoDoCorte; motivo: string | null; aviso: string | null } | null }>();
     if (!espelho) return out;
     const numeroPorUid = new Map((model.unidades ?? []).map((u) => [u.uid, u.numero]));
     for (const u of quadro.unidades) {
@@ -136,7 +138,7 @@ export default function TelaUnidades({ model, quadro, onRun, onRunBatch, erro, f
               ? 'Componha a unidade (ambientes num pavimento só, com paredes em volta) para gerar o corte.'
               : null;
       // P1: a planta da tipologia — a mesma conta, com a assinatura da planta (que também leva os nomes dos cômodos).
-      let planta: { situacao: SituacaoDoCorte; motivo: string | null } | null = null;
+      let planta: { situacao: SituacaoDoCorte; motivo: string | null; aviso: string | null } | null = null;
       if (espelho.plantas) {
         const assinaturaP = assinaturaDaPlanta(model, u.id, espelho.rotuloDoUso);
         const situacaoP = situacaoDoCorte({
@@ -147,7 +149,12 @@ export default function TelaUnidades({ model, quadro, onRun, onRunBatch, erro, f
           gravado: plantaGravada(chave ? espelho.plantas.get(chave) : undefined),
           numeroPorUid,
         });
+        // O desenho parece OUTRA tipologia do cadastro (caso Garden 305/306, 12/12/2026): avisa, não impede o envio.
+        const areaDoDesenho = mm2ParaM2(u.areaPrivativaMm2);
+        const propria = chave ? espelho.areasDasTipologias?.find((t) => t.chave === chave) : undefined;
+        const parecida = propria && espelho.areasDasTipologias ? tipologiaParecida(areaDoDesenho, chave, espelho.areasDasTipologias) : null;
         planta = {
+          aviso: propria && parecida ? textoDaTipologiaParecida(areaDoDesenho, propria, parecida) : null,
           situacao: situacaoP,
           motivo:
             situacaoP.tipo === 'SEM_EMPREENDIMENTO' || situacaoP.tipo === 'TIPOLOGIA_FORA'
@@ -293,6 +300,11 @@ export default function TelaUnidades({ model, quadro, onRun, onRunBatch, erro, f
         return (
           <span className={`text-xs ${atencao ? 'text-amber-700' : p.situacao.tipo === 'EM_DIA' ? 'text-emerald-700' : 'text-gray-600'}`} data-testid={`planta-situacao-${u.numero}`}>
             {textoDaSituacao(p.situacao)}
+            {p.aviso && (
+              <span className="mt-1 block text-amber-700" data-testid={`planta-aviso-${u.numero}`}>
+                {p.aviso}
+              </span>
+            )}
           </span>
         );
       }
@@ -505,6 +517,8 @@ export default function TelaUnidades({ model, quadro, onRun, onRunBatch, erro, f
           estudoId={espelho.estudoId}
           plantaAtual={espelho.plantas.get(chaveDaTipologia(quadro.unidades.find((u) => u.id === enviandoPlanta)?.tipologia)) ?? null}
           situacao={doEspelho.get(enviandoPlanta)!.planta!.situacao}
+          avisoDaTipologia={doEspelho.get(enviandoPlanta)!.planta!.aviso}
+          areaDoDesenhoM2={mm2ParaM2(quadro.unidades.find((u) => u.id === enviandoPlanta)?.areaPrivativaMm2 ?? 0)}
           rotuloDoUso={espelho.rotuloDoUso}
           onFechar={() => setEnviandoPlanta(null)}
           onEnviado={espelho.onRecarregar}

@@ -5,6 +5,8 @@
 import { describe, expect, it } from 'vitest';
 import {
   chaveDaTipologia,
+  textoDaTipologiaParecida,
+  tipologiaParecida,
   humanizadaExternaDa,
   pinosDaColuna,
   pinosDoEstilo,
@@ -228,5 +230,42 @@ describe('recortarPelaTorre (29/11/2026: seletor de torre em Tipologias e Decora
 
   it('sem torre, a lista volta igual', () => {
     expect(recortarPelaTorre(lista, cadastro, null)).toEqual(lista);
+  });
+});
+
+describe('tipologia parecida (caso Garden 305/306, 12/12/2026)', () => {
+  const t = (rotulo: string, a: number) => ({ chave: rotulo.toLowerCase(), rotulo, areaPrivativa: { min: a, max: a } });
+  // O cadastro do Garden ANTES da correção: Tipo 5 = 104 e Tipo 6 = 108 (trocados); Tipo 10/11 iguais aos 6/5.
+  const antes = [t('Tipo 1', 81), t('Tipo 2', 81), t('Tipo 3', 127), t('Tipo 4', 127), t('Tipo 5', 104), t('Tipo 6', 108), t('Tipo 7', 113), t('Tipo 8', 111)];
+
+  it('o desenho do 305 (107,65 m²) parece o Tipo 6 (108), não o Tipo 5 (104): avisa, com o texto das duas áreas', () => {
+    const outra = tipologiaParecida(107.65, 'tipo 5', antes);
+    expect(outra?.rotulo).toBe('Tipo 6');
+    expect(textoDaTipologiaParecida(107.65, antes[4], outra!)).toBe(
+      'O desenho tem 107,65 m² e parece o Tipo 6 (108 m²), não o Tipo 5 (104 m²). Confira a tipologia da unidade e a área e a imagem de cada tipo no cadastro do Empreendimento.',
+    );
+    expect(tipologiaParecida(103.53, 'tipo 6', antes)?.rotulo).toBe('Tipo 5');
+  });
+
+  it('depois da correção (Tipo 5 = 108, Tipo 6 = 104, e Tipos 10/11 de mesma área) não avisa', () => {
+    const depois = [...antes.filter((x) => !['tipo 5', 'tipo 6'].includes(x.chave)), t('Tipo 5', 108), t('Tipo 6', 104), t('Tipo 10', 104), t('Tipo 11', 108)];
+    expect(tipologiaParecida(107.65, 'tipo 5', depois)).toBeNull();
+    expect(tipologiaParecida(103.53, 'tipo 6', depois)).toBeNull();
+  });
+
+  it('diferença grande sem outra tipologia perto não avisa (103: 70,92 × 81 m², aceita pelo usuário); empate não avisa', () => {
+    expect(tipologiaParecida(70.92, 'tipo 2', antes)).toBeNull();
+    expect(tipologiaParecida(80.37, 'tipo 1', antes)).toBeNull(); // Tipo 2 também tem 81: empate
+    expect(tipologiaParecida(127.46, 'tipo 3', antes)).toBeNull();
+  });
+
+  it('sem área da própria no cadastro, ou sem área do desenho, não há com o que comparar', () => {
+    expect(tipologiaParecida(107.65, 'tipo 5', [{ chave: 'tipo 5', rotulo: 'Tipo 5', areaPrivativa: null }, t('Tipo 6', 108)])).toBeNull();
+    expect(tipologiaParecida(0, 'tipo 5', antes)).toBeNull();
+  });
+
+  it('faixa de áreas (unidades da tipologia com áreas diferentes): dentro da faixa é distância zero', () => {
+    const faixa = [{ chave: 'tipo 5', rotulo: 'Tipo 5', areaPrivativa: { min: 100, max: 108 } }, t('Tipo 6', 108)];
+    expect(tipologiaParecida(107.65, 'tipo 5', faixa)).toBeNull();
   });
 });

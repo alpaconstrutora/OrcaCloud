@@ -53,6 +53,8 @@ export interface PlantaDaTipologia {
    */
   humanizada_externa?: boolean | null;
   pinos_humanizada?: unknown;
+  /** A área privativa do desenho que a Planta enviou (m²; só na origem PLANTA) — para o aviso de tipologia parecida. */
+  area_desenho_m2?: number | null;
 }
 
 /** O que a ficha precisa da planta: a imagem de cada estilo que existe e os pinos dos cômodos. */
@@ -230,6 +232,47 @@ export function tipologiasDoEmpreendimento(entrada: {
     .map(([chave, planta]) => ({ chave, rotulo: planta.tipologia, unidades: 0, planta, areaPrivativa: null }));
   const porRotulo = (a: TipologiaDoEmpreendimento, b: TipologiaDoEmpreendimento) => a.rotulo.localeCompare(b.rotulo, 'pt-BR', { numeric: true });
   return [...emUso.sort(porRotulo), ...orfas.sort(porRotulo)];
+}
+
+/** A área privativa de uma tipologia no cadastro (o recorte de `TipologiaDoEmpreendimento` que o aviso usa). */
+export interface AreaDaTipologia {
+  chave: string;
+  rotulo: string;
+  areaPrivativa: { min: number; max: number } | null;
+}
+
+const distanciaDaFaixa = (a: number, f: { min: number; max: number }) => (a < f.min ? f.min - a : a > f.max ? a - f.max : 0);
+
+/**
+ * A TIPOLOGIA PARECIDA (12/12/2026, caso Garden 305/306): o desenho da unidade bate MUITO melhor com a área de OUTRA
+ * tipologia do empreendimento do que com a da sua — sinal de tipologia trocada (na Planta ou no cadastro). Uma
+ * diferença de área sozinha não serve: o usuário aceita 12 % na 103 (70,92 × 81 m²) e a troca do 305 era de 3,5 %
+ * (107,65 × 104 m², enquanto o Tipo 6 tinha 108). Avisa quando a outra está a até 3 % (mínimo 1 m²) do desenho, a
+ * menos da METADE da distância da própria e pelo menos 1 m² mais perto. Tipologias de mesma área (Tipo 1 e Tipo 2,
+ * 81 m²) empatam e não avisam. Sem área no cadastro da própria, não há com o que comparar: null.
+ */
+export function tipologiaParecida(areaDoDesenhoM2: number, chave: string, tipologias: readonly AreaDaTipologia[]): AreaDaTipologia | null {
+  const propria = tipologias.find((t) => t.chave === chave)?.areaPrivativa;
+  if (!(areaDoDesenhoM2 > 0) || !propria) return null;
+  const longe = distanciaDaFaixa(areaDoDesenhoM2, propria);
+  let melhor: AreaDaTipologia | null = null;
+  let perto = Infinity;
+  for (const t of tipologias) {
+    if (t.chave === chave || !t.areaPrivativa) continue;
+    const d = distanciaDaFaixa(areaDoDesenhoM2, t.areaPrivativa);
+    if (d < perto) {
+      perto = d;
+      melhor = t;
+    }
+  }
+  if (!melhor) return null;
+  return perto <= Math.max(1, areaDoDesenhoM2 * 0.03) && perto <= longe / 2 && longe - perto >= 1 ? melhor : null;
+}
+
+/** "O desenho tem 107,65 m² e parece o Tipo 6 (108 m²), não o Tipo 5 (104 m²)." — o mesmo texto na Planta e no Empreendimento. */
+export function textoDaTipologiaParecida(areaDoDesenhoM2: number, propria: AreaDaTipologia, outra: AreaDaTipologia): string {
+  const m2 = areaDoDesenhoM2.toLocaleString('pt-BR', { maximumFractionDigits: 2 });
+  return `O desenho tem ${m2} m² e parece o ${outra.rotulo} (${textoDaAreaPrivativa(outra.areaPrivativa)}), não o ${propria.rotulo} (${textoDaAreaPrivativa(propria.areaPrivativa)}). Confira a tipologia da unidade e a área e a imagem de cada tipo no cadastro do Empreendimento.`;
 }
 
 /**

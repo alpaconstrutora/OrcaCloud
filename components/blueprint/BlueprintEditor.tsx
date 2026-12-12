@@ -1000,7 +1000,7 @@ import { comandosDeUso, primeirasLinhasDoRotulo } from '../../utils/blueprintAmb
 import { useUsosDoAmbiente } from '../../hooks/useUsosDoAmbiente';
 import { empreendimentoTipologiaDecoradoService } from '../../services/empreendimentoTipologiaDecoradoService';
 import { empreendimentoTipologiaPlantasService } from '../../services/empreendimentoTipologiaPlantasService';
-import { chaveDaTipologia, type PlantaDaTipologia } from '../../utils/espelhoPlantaDaTipologia';
+import { chaveDaTipologia, tipologiasDoEmpreendimento, type AreaDaTipologia, type PlantaDaTipologia } from '../../utils/espelhoPlantaDaTipologia';
 import type { ImagemDoDecorado } from '../../utils/espelhoDecoradoDaTipologia';
 import type { CorteGravado } from '../../utils/espelhoDecoradoDaPlanta';
 import TelaAreasNbr12721, { type SituacaoDoDocumentoNaTela } from './TelaAreasNbr12721';
@@ -10128,6 +10128,8 @@ export default function BlueprintEditor({ study, branchId, onBack, onTrocarRamo,
   const [decoradoNoBanco, setDecoradoNoBanco] = useState<{
     empreendimentoId: string;
     tipologias: Set<string> | null;
+    /** A área privativa de cada tipologia no cadastro — o aviso de tipologia parecida (12/12/2026). */
+    areas: AreaDaTipologia[] | null;
     cortes: Map<string, ImagemDoDecorado & CorteGravado>;
     /** As plantas por tipologia (P1 da Planta no Espelho); null = não deu para ler (a coluna nem aparece). */
     plantas: Map<string, PlantaDaTipologia> | null;
@@ -10140,7 +10142,7 @@ export default function BlueprintEditor({ study, branchId, onBack, onTrocarRamo,
     Promise.all([
       empreendimentoTipologiaPlantasService
         .tipologiasNoCadastro(e.id, e.commercial_building_id)
-        .then((t) => new Set([...t.unidades, ...t.imoveis].map(chaveDaTipologia).filter(Boolean)))
+        .then((t) => ({ chaves: new Set([...t.unidades, ...t.imoveis].map(chaveDaTipologia).filter(Boolean)), areas: tipologiasDoEmpreendimento({ ...t, plantas: [] }) }))
         .catch(() => null),
       empreendimentoTipologiaDecoradoService.cortesDoEmpreendimento(e.id),
       empreendimentoTipologiaPlantasService
@@ -10151,10 +10153,12 @@ export default function BlueprintEditor({ study, branchId, onBack, onTrocarRamo,
           return null;
         }),
     ])
-      .then(([tipologias, cortes, plantas]) => vivo && setDecoradoNoBanco({ empreendimentoId: e.id, tipologias, cortes, plantas }))
+      .then(([tipologias, cortes, plantas]) =>
+        vivo && setDecoradoNoBanco({ empreendimentoId: e.id, tipologias: tipologias?.chaves ?? null, areas: tipologias?.areas ?? null, cortes, plantas }),
+      )
       .catch((err) => {
         console.warn('[planta] cortes do Espelho de Vendas 3D indisponíveis:', err);
-        if (vivo) setDecoradoNoBanco({ empreendimentoId: e.id, tipologias: null, cortes: new Map(), plantas: null });
+        if (vivo) setDecoradoNoBanco({ empreendimentoId: e.id, tipologias: null, areas: null, cortes: new Map(), plantas: null });
       });
     return () => {
       vivo = false;
@@ -10166,6 +10170,7 @@ export default function BlueprintEditor({ study, branchId, onBack, onTrocarRamo,
     return {
       empreendimento: e ? { id: e.id, nome: e.name, organizationId: e.organization_id } : null,
       tipologiasDoEmpreendimento: lido?.tipologias ?? null,
+      areasDasTipologias: lido?.areas ?? null,
       cortes: lido?.cortes ?? new Map(),
       // Sem Empreendimento a coluna da planta diz isso (como a do corte); lendo ou ilegível, nem aparece.
       plantas: !e ? new Map() : (lido?.plantas ?? undefined),

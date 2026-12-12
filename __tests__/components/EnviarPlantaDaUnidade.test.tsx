@@ -119,6 +119,21 @@ describe('TelaUnidades — a planta no Espelho (P1)', () => {
     fireEvent.click(botao('101'));
     expect(await screen.findByText('Planta da unidade 101 para o Espelho de Vendas')).toBeTruthy();
   });
+
+  it('o desenho parece OUTRA tipologia do cadastro (caso 305/306): aviso na coluna e na janela; o envio grava a área do desenho', async () => {
+    const md = predio();
+    const area = quadroDeUnidades(md).unidades.find((u) => u.numero === '101')!.areaPrivativaMm2 / 1e6;
+    const t = (rotulo: string, a: number) => ({ chave: rotulo.toLowerCase(), rotulo, areaPrivativa: { min: a, max: a } });
+    // O 101 é "Tipo A" na Planta, mas o cadastro dá ao Tipo A 5 m² a mais — e ao Tipo B a área exata do desenho.
+    montarTela(md, { plantas: new Map(), areasDasTipologias: [t('Tipo A', Math.round(area) + 5), t('Tipo B', Math.round(area * 100) / 100)] });
+    expect(screen.getByTestId('planta-aviso-101').textContent).toMatch(/parece o Tipo B .*, não o Tipo A/);
+    expect(screen.queryByTestId('planta-aviso-102')).toBeNull();
+    fireEvent.click(botao('101'));
+    expect((await screen.findByTestId('planta-aviso-tipologia')).textContent).toMatch(/parece o Tipo B/);
+    fireEvent.click(await screen.findByRole('button', { name: /Enviar ao Espelho/ }));
+    await waitFor(() => expect(m.gravar).toHaveBeenCalledTimes(1));
+    expect(((m.gravar.mock.calls[0] as unknown[])[0] as { areaDoDesenhoM2: number }).areaDoDesenhoM2).toBeCloseTo(area, 6);
+  });
 });
 
 describe('EnviarPlantaDaUnidade', () => {

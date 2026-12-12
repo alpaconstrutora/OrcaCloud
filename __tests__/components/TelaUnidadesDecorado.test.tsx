@@ -117,3 +117,16 @@ describe('TelaUnidades — o corte no Espelho de Vendas 3D (F9)', () => {
     expect(recebido.props).toMatchObject({ unidadeId: m.unidades.find((u) => u.numero === '101')!.id, empreendimento: EMP, estudoId: 's1', corteAtual: atual });
   });
 });
+
+describe('TelaUnidades — as duas tabelas em abas (12/12/2026)', () => {
+  it('abre em Unidades; a de pavimentos só aparece na aba Pavimentos (não empilhada embaixo)', () => {
+    montar(predio());
+    expect(screen.getByRole('tab', { name: /Unidades/ })).toHaveAttribute('aria-selected', 'true');
+    expect(screen.getByPlaceholderText('Buscar unidade ou ambiente…')).toBeInTheDocument();
+    expect(screen.queryByPlaceholderText('Buscar pavimento…')).toBeNull();
+    fireEvent.click(screen.getByRole('tab', { name: /Pavimentos/ }));
+    expect(screen.getByPlaceholderText('Buscar pavimento…')).toBeInTheDocument();
+    expect(screen.queryByPlaceholderText('Buscar unidade ou ambiente…')).toBeNull();
+    expect(screen.getByText('1º')).toBeInTheDocument();
+  });
+});

@@ -30,6 +30,7 @@ import { chaveDaTipologia, type PlantaDaTipologia } from '../../utils/espelhoPla
 import type { RotuloDoUsoNoDesenho } from '../../utils/blueprintUsosDaOrganizacao';
 import type { ImagemDoDecorado } from '../../utils/espelhoDecoradoDaTipologia';
 import { StandardTable, type StandardTableColumn } from '../ui/StandardTable';
+import { TabsBar } from '../ui/TabsBar';
 
 interface Props {
   model: BlueprintModel;
@@ -162,6 +163,8 @@ export default function TelaUnidades({ model, quadro, onRun, onRunBatch, erro, f
     }
     return out;
   }, [espelho, model, quadro.unidades]);
+  // Duas tabelas em abas, não empilhadas (12/12/2026): com muitas unidades, a de pavimentos ia parar longe, no fim da página.
+  const [aba, setAba] = useState<'unidades' | 'pavimentos'>('unidades');
   const [enviandoCorte, setEnviandoCorte] = useState<string | null>(null);
   const [enviandoPlanta, setEnviandoPlanta] = useState<string | null>(null);
   const [novoNumero, setNovoNumero] = useState('');
@@ -316,7 +319,17 @@ export default function TelaUnidades({ model, quadro, onRun, onRunBatch, erro, f
         {fracoesNbr12721?.motivo && <p className="mt-1 text-xs text-amber-700">{fracoesNbr12721.motivo}</p>}
       </div>
 
-      {repetindo && (
+      <TabsBar<'unidades' | 'pavimentos'>
+        tabs={[
+          { id: 'unidades', label: 'Unidades', badge: quadro.unidades.length, badgeTitulo: 'Unidades do estudo' },
+          { id: 'pavimentos', label: 'Pavimentos', badge: quadro.pavimentos.length, badgeTitulo: 'Pavimentos do estudo' },
+        ]}
+        value={aba}
+        onChange={setAba}
+        rotulo="Tabelas da tela Unidades"
+      />
+
+      {aba === 'unidades' && repetindo && (
         <div className="rounded-[6px] border border-blue-200 bg-blue-50 px-5 py-3 text-sm text-slate-700" data-testid="repetir-unidade">
           <p className="font-semibold text-gray-900">
             Repetir a unidade {quadro.unidades.find((u) => u.id === repetindo)?.numero}
@@ -368,105 +381,109 @@ export default function TelaUnidades({ model, quadro, onRun, onRunBatch, erro, f
         </div>
       )}
 
-      <StandardTable<Linha>
-        columns={colunas}
-        storageKey="blueprint:unidades"
-        rows={quadro.unidades}
-        rowKey={(u) => u.id}
-        renderCell={celula}
-        sortValue={(key, u) => {
-          if (key === 'areaPrivativaM2') return u.areaPrivativaMm2;
-          if (key === 'fracaoIdeal') return fracaoNbr ? (fracaoNbr.get(u.numero)?.decimal ?? -1) : u.fracaoIdeal;
-          if (key === 'pavimentos') return u.levelIds.map(nomeDoNivel).join(' + ');
-          return (u as unknown as Record<string, string | number | boolean | null>)[key];
-        }}
-        searchText={(u) => `${u.numero} ${u.tipologia ?? ''} ${u.ambientes.map((s) => s.name ?? '').join(' ')}`}
-        searchPlaceholder="Buscar unidade ou ambiente…"
-        actions={{
-          width: espelho?.plantas ? 168 : espelho ? 132 : 96,
-          render: (u) => (
-            <div className="flex items-center gap-1">
-              {espelho && (
-                // Botão desligado esconde o title (pointer-events-none): o motivo vai no span.
-                <span title={doEspelho.get(u.id)?.motivo ?? undefined}>
-                  <ActionIconButton
-                    kind="share"
-                    title={`Enviar o corte 3D da unidade ${u.numero} ao Espelho de Vendas`}
-                    aria-label={`Enviar o corte 3D da unidade ${u.numero} ao Espelho de Vendas`}
-                    disabled={!!doEspelho.get(u.id)?.motivo}
-                    onClick={() => setEnviandoCorte(u.id)}
-                  />
-                </span>
-              )}
-              {espelho?.plantas && (
-                <span title={doEspelho.get(u.id)?.planta?.motivo ?? undefined}>
-                  <ActionIconButton
-                    kind="share"
-                    icon={<FileImage className="w-4 h-4" />}
-                    title={`Enviar a planta da unidade ${u.numero} ao Espelho de Vendas`}
-                    aria-label={`Enviar a planta da unidade ${u.numero} ao Espelho de Vendas`}
-                    disabled={!!doEspelho.get(u.id)?.planta?.motivo}
-                    onClick={() => setEnviandoPlanta(u.id)}
-                  />
-                </span>
-              )}
-              <ActionIconButton kind="duplicate" title={`Repetir a unidade ${u.numero} (espelhada ou deslocada)`} aria-label={`Repetir a unidade ${u.numero}`} onClick={() => abrirRepeticao(u)} disabled={u.ambientes.length === 0} />
-              <ActionIconButton kind="delete" title={`Excluir a unidade ${u.numero} (os ambientes ficam)`} onClick={() => tentar({ type: 'DeleteUnidade', unidadeId: u.id })} />
+      {aba === 'unidades' && (
+        <StandardTable<Linha>
+          columns={colunas}
+          storageKey="blueprint:unidades"
+          rows={quadro.unidades}
+          rowKey={(u) => u.id}
+          renderCell={celula}
+          sortValue={(key, u) => {
+            if (key === 'areaPrivativaM2') return u.areaPrivativaMm2;
+            if (key === 'fracaoIdeal') return fracaoNbr ? (fracaoNbr.get(u.numero)?.decimal ?? -1) : u.fracaoIdeal;
+            if (key === 'pavimentos') return u.levelIds.map(nomeDoNivel).join(' + ');
+            return (u as unknown as Record<string, string | number | boolean | null>)[key];
+          }}
+          searchText={(u) => `${u.numero} ${u.tipologia ?? ''} ${u.ambientes.map((s) => s.name ?? '').join(' ')}`}
+          searchPlaceholder="Buscar unidade ou ambiente…"
+          actions={{
+            width: espelho?.plantas ? 168 : espelho ? 132 : 96,
+            render: (u) => (
+              <div className="flex items-center gap-1">
+                {espelho && (
+                  // Botão desligado esconde o title (pointer-events-none): o motivo vai no span.
+                  <span title={doEspelho.get(u.id)?.motivo ?? undefined}>
+                    <ActionIconButton
+                      kind="share"
+                      title={`Enviar o corte 3D da unidade ${u.numero} ao Espelho de Vendas`}
+                      aria-label={`Enviar o corte 3D da unidade ${u.numero} ao Espelho de Vendas`}
+                      disabled={!!doEspelho.get(u.id)?.motivo}
+                      onClick={() => setEnviandoCorte(u.id)}
+                    />
+                  </span>
+                )}
+                {espelho?.plantas && (
+                  <span title={doEspelho.get(u.id)?.planta?.motivo ?? undefined}>
+                    <ActionIconButton
+                      kind="share"
+                      icon={<FileImage className="w-4 h-4" />}
+                      title={`Enviar a planta da unidade ${u.numero} ao Espelho de Vendas`}
+                      aria-label={`Enviar a planta da unidade ${u.numero} ao Espelho de Vendas`}
+                      disabled={!!doEspelho.get(u.id)?.planta?.motivo}
+                      onClick={() => setEnviandoPlanta(u.id)}
+                    />
+                  </span>
+                )}
+                <ActionIconButton kind="duplicate" title={`Repetir a unidade ${u.numero} (espelhada ou deslocada)`} aria-label={`Repetir a unidade ${u.numero}`} onClick={() => abrirRepeticao(u)} disabled={u.ambientes.length === 0} />
+                <ActionIconButton kind="delete" title={`Excluir a unidade ${u.numero} (os ambientes ficam)`} onClick={() => tentar({ type: 'DeleteUnidade', unidadeId: u.id })} />
+              </div>
+            ),
+          }}
+          toolbarRight={
+            <div className="flex items-center gap-2">
+              <input
+                value={novoNumero}
+                onChange={(e) => setNovoNumero(e.target.value)}
+                onKeyDown={(e) => e.key === 'Enter' && criar()}
+                placeholder="Número (ex.: 101)"
+                aria-label="Número da nova unidade"
+                className="h-9 w-40 rounded-[6px] border border-gray-300 px-2 text-sm bg-white enabled:hover:border-gray-400"
+              />
+              <button type="button" onClick={criar} disabled={!novoNumero.trim()} className="inline-flex h-9 items-center gap-1.5 rounded-[6px] bg-blue-600 px-3 text-sm font-medium text-white disabled:bg-slate-300">
+                <Plus className="h-4 w-4" /> Nova unidade
+              </button>
             </div>
-          ),
-        }}
-        toolbarRight={
-          <div className="flex items-center gap-2">
-            <input
-              value={novoNumero}
-              onChange={(e) => setNovoNumero(e.target.value)}
-              onKeyDown={(e) => e.key === 'Enter' && criar()}
-              placeholder="Número (ex.: 101)"
-              aria-label="Número da nova unidade"
-              className="h-9 w-40 rounded-[6px] border border-gray-300 px-2 text-sm bg-white enabled:hover:border-gray-400"
-            />
-            <button type="button" onClick={criar} disabled={!novoNumero.trim()} className="inline-flex h-9 items-center gap-1.5 rounded-[6px] bg-blue-600 px-3 text-sm font-medium text-white disabled:bg-slate-300">
-              <Plus className="h-4 w-4" /> Nova unidade
-            </button>
-          </div>
-        }
-        empty={{ title: 'Nenhuma unidade ainda', subtitle: 'Crie pelo número; depois escolha a unidade no cartão de cada ambiente.' }}
-        footer={
-          erro || aviso ? (
-            <div className="px-5 py-2 text-xs">
-              {erro && <p className="text-red-700" role="alert">{erro}</p>}
-              {aviso && <p className="text-slate-600" role="status">{aviso}</p>}
-            </div>
-          ) : undefined
-        }
-      />
-
-      <StandardTable<QuadroDeUnidades['pavimentos'][number]>
-        columns={COLUNAS_PAVIMENTO}
-        storageKey="blueprint:unidadesPavimentos"
-        rows={quadro.pavimentos}
-        rowKey={(p) => p.levelId}
-        renderCell={(key, p) => {
-          switch (key) {
-            case 'nome':
-              return <span className="text-sm font-medium text-gray-800">{p.nome}</span>;
-            case 'unidades':
-              return <span className="block text-right text-sm tabular-nums text-gray-700">{p.unidades}</span>;
-            case 'areaConstruidaM2':
-              return <span className="block text-right text-sm tabular-nums text-gray-700">{fmt(mm2ParaM2(p.areaConstruidaMm2))}</span>;
-            case 'areaPrivativaM2':
-              return <span className="block text-right text-sm font-semibold tabular-nums text-gray-900">{fmt(mm2ParaM2(p.areaPrivativaMm2))}</span>;
-            case 'areaComumM2':
-              return <span className="block text-right text-sm tabular-nums text-gray-700">{fmt(mm2ParaM2(p.areaComumMm2))}</span>;
-            default:
-              return null;
           }
-        }}
-        sortValue={(key, p) => (key === 'nome' ? p.nome : (p as unknown as Record<string, number>)[key.replace('M2', 'Mm2')] ?? p.unidades)}
-        searchText={(p) => p.nome}
-        searchPlaceholder="Buscar pavimento…"
-        empty={{ title: 'Sem pavimentos' }}
-      />
+          empty={{ title: 'Nenhuma unidade ainda', subtitle: 'Crie pelo número; depois escolha a unidade no cartão de cada ambiente.' }}
+          footer={
+            erro || aviso ? (
+              <div className="px-5 py-2 text-xs">
+                {erro && <p className="text-red-700" role="alert">{erro}</p>}
+                {aviso && <p className="text-slate-600" role="status">{aviso}</p>}
+              </div>
+            ) : undefined
+          }
+        />
+      )}
+
+      {aba === 'pavimentos' && (
+        <StandardTable<QuadroDeUnidades['pavimentos'][number]>
+          columns={COLUNAS_PAVIMENTO}
+          storageKey="blueprint:unidadesPavimentos"
+          rows={quadro.pavimentos}
+          rowKey={(p) => p.levelId}
+          renderCell={(key, p) => {
+            switch (key) {
+              case 'nome':
+                return <span className="text-sm font-medium text-gray-800">{p.nome}</span>;
+              case 'unidades':
+                return <span className="block text-right text-sm tabular-nums text-gray-700">{p.unidades}</span>;
+              case 'areaConstruidaM2':
+                return <span className="block text-right text-sm tabular-nums text-gray-700">{fmt(mm2ParaM2(p.areaConstruidaMm2))}</span>;
+              case 'areaPrivativaM2':
+                return <span className="block text-right text-sm font-semibold tabular-nums text-gray-900">{fmt(mm2ParaM2(p.areaPrivativaMm2))}</span>;
+              case 'areaComumM2':
+                return <span className="block text-right text-sm tabular-nums text-gray-700">{fmt(mm2ParaM2(p.areaComumMm2))}</span>;
+              default:
+                return null;
+            }
+          }}
+          sortValue={(key, p) => (key === 'nome' ? p.nome : (p as unknown as Record<string, number>)[key.replace('M2', 'Mm2')] ?? p.unidades)}
+          searchText={(p) => p.nome}
+          searchPlaceholder="Buscar pavimento…"
+          empty={{ title: 'Sem pavimentos' }}
+        />
+      )}
 
       {espelho?.empreendimento && enviandoCorte && doEspelho.get(enviandoCorte) && (
         <EnviarCorteDaUnidade

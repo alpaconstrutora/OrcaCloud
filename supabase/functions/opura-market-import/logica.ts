@@ -1458,6 +1458,28 @@ export function fonteTemColetaDiaria(tipo: string | null | undefined): boolean {
 // A página do anúncio traz o `imovel` completo (lido por `lerArbo`). A página de
 // BUSCA devolve lista vazia a robô (`checkBot`): não contornamos, a lista vem do mapa.
 
+/**
+ * Divide links em lotes para `.in('source_url', lote)`: o filtro vai NA URL da
+ * requisição ao PostgREST, com cada link codificado. Lote por QUANTIDADE (200)
+ * estourou com os links da Arbo (~130 caracteres, ~200 codificados): URL de
+ * ~25 mil caracteres, recusada com "http2 error: stream error" (12/12/2026).
+ * Aqui o lote fecha pelo tamanho codificado; link sozinho maior que o teto
+ * forma um lote só dele.
+ */
+export function lotesDeLinks(links: string[], maxCaracteres = 6000): string[][] {
+  const lotes: string[][] = [];
+  let atual: string[] = [];
+  let tamanho = 0;
+  for (const link of links) {
+    const n = encodeURIComponent(link).length + 3; // vírgula codificada (%2C) entre os links
+    if (atual.length && tamanho + n > maxCaracteres) { lotes.push(atual); atual = []; tamanho = 0; }
+    atual.push(link);
+    tamanho += n;
+  }
+  if (atual.length) lotes.push(atual);
+  return lotes;
+}
+
 /** Um anúncio no mapa do site. `lastmod` = AAAA-MM-DD, ou null se o site não disser. */
 export interface ItemDoMapaArbo { url: string; lastmod: string | null }
 

@@ -44,6 +44,7 @@ import PerguntaDoEsquadro, { grausDoEsquadro, MOTIVO_SEM_ESCOLHA_DO_ESQUADRO, ty
 import { LIMITE_DO_ESQUADRO_GRAUS } from '../../utils/blueprintEsquadrejar';
 import { camposDaAberturaPeloModelo, palpiteDeModelo, textoDoModeloDivergente, type ModeloDaImportacao, type ModeloDeEsquadriaDaImportacao } from '../../utils/dxfModeloDaCamada';
 import { camposDoGuardaCorpo, camposDoMuro } from '../../utils/blueprintTipos';
+import { blocosDoDesenho, comandoDaPeca, jaNoLugar, medidaDivergente, modelosDeMovel, palpiteDeModeloDoBloco, pecasDosBlocos, textoDaMedidaDivergente, type ModeloDeMovelDaImportacao } from '../../utils/dxfMovelDoBloco';
 
 /**
  * Importar PAREDES de um DXF.
@@ -128,6 +129,15 @@ import { camposDoGuardaCorpo, camposDoMuro } from '../../utils/blueprintTipos';
  * para o que já está no desenho, inclusive o que entrou por versões antigas do
  * leitor.
  *
+ * ─── O MODELO DO MÓVEL, POR BLOCO (12/12/2026) ──────────────────────────────
+ *
+ * Móvel e louça chegam do CAD como BLOCO, não como camada. Com a lista de modelos (`modelos`), a tela lista os
+ * blocos do desenho (nome, quantidade) com um seletor "Modelo" — os modelos de móvel e louça do cadastro, palpite
+ * pelo nome. Cada INSERT de bloco pareado vira peça com o modelo (medidas do modelo, no centro da caixa do bloco, com
+ * o giro do INSERT), e os traços do bloco saem de tudo o que a importação reconhece e do fundo: a peça substitui o
+ * desenho. "—" deixa o bloco como sempre foi. `utils/dxfMovelDoBloco.ts`; plano
+ * `docs/planos/2026-12-12-modelo-do-movel-na-importacao-dxf.md`.
+ *
  * ─── DWG (E9.1) ─────────────────────────────────────────────────────────────
  *
  * Um .dwg entra pelo MESMO caminho: vai à Edge Function `dwg-converter`
@@ -167,7 +177,8 @@ interface Props {
   /**
    * MODELOS DE COMPONENTES (09/12/2026): os modelos ativos do cadastro (portas, janelas, guarda-corpos, muros). Com eles,
    * cada camada de Janela/Porta/Guarda-corpo/Muro ganha o seletor "Modelo" (palpite pelo nome, sem memória entre
-   * importações). Sem a lista, o seletor não aparece e a importação é a de sempre.
+   * importações). Sem a lista, o seletor não aparece e a importação é a de sempre. Os de móvel e louça (`COMPONENTE`,
+   * 12/12/2026) vão para a lista de BLOCOS — cada bloco pareado vira peça com o modelo.
    */
   modelos?: readonly ModeloDaImportacao[];
 }
@@ -259,6 +270,8 @@ export default function PainelImportarDxf({ model, levelIdAtivo, onImportar, onF
   const [papeis, setPapeis] = useState<Record<string, PapelDaCamada>>({});
   /** O modelo escolhido à mão por camada ('' = sem modelo); a camada que não está aqui fica com o palpite pelo nome. */
   const [escolhaDeModelo, setEscolhaDeModelo] = useState<Record<string, string>>({});
+  /** MÓVEL DO BLOCO (12/12/2026): o modelo escolhido à mão por bloco ('' = "—"); o bloco que não está aqui fica com o palpite. */
+  const [escolhaDoBloco, setEscolhaDoBloco] = useState<Record<string, string>>({});
   const [mmPorUnidade, setMmPorUnidade] = useState(1000);
   /** LOTE (09/12/2026): o contorno que vira o terreno (índice; null = nenhum) e se os demais viram lotes. */
   const [terrenoEscolhido, setTerrenoEscolhido] = useState<number | null>(0);
@@ -341,6 +354,7 @@ export default function PainelImportarDxf({ model, levelIdAtivo, onImportar, onF
       setCamadas(deParede);
       setPapeis(palpiteDePapeis(p.porCamada, deParede));
       setEscolhaDeModelo({});
+      setEscolhaDoBloco({});
       setMmPorUnidade(p.escalas[0]?.mmPorUnidade ?? 1000);
       setModo('FACES');
       setEspessurasFora(new Set());
@@ -377,7 +391,27 @@ export default function PainelImportarDxf({ model, levelIdAtivo, onImportar, onF
     }
     return null;
   };
-  const daCamada = preparado && !pelaOpura ? preparado.segmentos.filter((s) => marcadas.has(s.camada)) : [];
+  // MÓVEL DO BLOCO (12/12/2026): os blocos do desenho, o modelo de cada um (escolha à mão, senão o palpite) e o
+  // desenho SEM os blocos pareados — é ele que o reconhecimento lê: a peça substitui o desenho do bloco.
+  const moveis = useMemo(() => modelosDeMovel(modelos ?? []), [modelos]);
+  const blocos = useMemo(() => {
+    if (!preparado || !modelos) return [];
+    const comPalpite = (nome: string) => (palpiteDeModeloDoBloco(nome, moveis) ? 0 : 1);
+    return blocosDoDesenho(preparado).sort((a, b) => comPalpite(a.nome) - comPalpite(b.nome) || b.quantas - a.quantas || a.nome.localeCompare(b.nome, 'pt-BR', { numeric: true }));
+  }, [preparado, modelos, moveis]);
+  const modeloDoBloco = (nome: string): ModeloDeMovelDaImportacao | null => {
+    if (moveis.length === 0) return null;
+    const id = nome in escolhaDoBloco ? escolhaDoBloco[nome] : palpiteDeModeloDoBloco(nome, moveis);
+    return (id && moveis.find((m) => m.id === id)) || null;
+  };
+  const chaveDosPareados = blocos.filter((b) => modeloDoBloco(b.nome)).map((b) => b.nome).join('\u0000');
+  const lido = useMemo(() => {
+    if (!preparado || !chaveDosPareados) return preparado;
+    const pareados = new Set(chaveDosPareados.split('\u0000'));
+    const fora = (t: { bloco?: string }) => !!t.bloco && pareados.has(t.bloco);
+    return { ...preparado, segmentos: preparado.segmentos.filter((s) => !fora(s)), arcos: preparado.arcos.filter((a) => !fora(a)) };
+  }, [preparado, chaveDosPareados]);
+  const daCamada = lido && !pelaOpura ? lido.segmentos.filter((s) => marcadas.has(s.camada)) : [];
   // ⚠️ A limpeza vale só para o caminho das FACES: é lá que a mesma parede pode
   // ser pareada duas vezes. Na camada de eixo cada traço é um traço, e remover
   // qualquer coisa seria apagar o que o desenhista desenhou.
@@ -410,7 +444,7 @@ export default function PainelImportarDxf({ model, levelIdAtivo, onImportar, onF
   const esquadrias = opura
     ? { paredes: opura.paredes, resumo: opura.resumo }
     : preparado && !pelaOpura
-      ? aberturasDoDxf(filtradas, preparado, mmPorUnidade, camadas, nivel?.defaultHeightMm ?? 2800, hipoteses, { janela: camadasDoPapel('JANELA'), porta: camadasDoPapel('PORTA') }, { esquadrejarGraus: grausDoEsquadro(escolhaDoEsquadro, limiteDoEsquadro) })
+      ? aberturasDoDxf(filtradas, lido!, mmPorUnidade, camadas, nivel?.defaultHeightMm ?? 2800, hipoteses, { janela: camadasDoPapel('JANELA'), porta: camadasDoPapel('PORTA') }, { esquadrejarGraus: grausDoEsquadro(escolhaDoEsquadro, limiteDoEsquadro) })
       : { paredes: [], resumo: { portas: 0, janelas: 0, vaos: 0, arcosSemParede: 0, tocosDeBatente: 0, encostadas: 0, pontasSoltas: 0, cantosFechados: 0, arcosSemVao: 0, portasNoCanto: 0, janelasPeloSimbolo: 0, simbolosDeJanelaIgnorados: 0, correr: 0, vaosLargosDemais: 0, larguraDivergente: [] } };
   // REGIÃO (P2.38): gera só o que está dentro do retângulo marcado no desenho. O critério é o ponto
   // MÉDIO da parede: uma parede que atravessa a borda pertence a quem tem a maior parte dela.
@@ -436,20 +470,21 @@ export default function PainelImportarDxf({ model, levelIdAtivo, onImportar, onF
   const resultadoDoEsquadro = 'esquadro' in esquadrias ? (esquadrias.esquadro ?? null) : null;
   // GUARDA-CORPO E MURO (02/12/2026): pela linha da camada, no mesmo lote e com a mesma região.
   // As 3–4 linhas do MESMO guarda-corpo viram um só (05/12/2026: o tipo v3 dava 27 trechos para 12).
-  const guardaCorpos = preparado && !pelaOpura ? juntarTrechosParalelos(trechosDasCamadas(preparado.segmentos, camadasDoPapel('GUARDA_CORPO'), mmPorUnidade, FAIXA_DO_GUARDA_CORPO), FAIXA_DO_GUARDA_CORPO.espessuraMaxMm).filter(dentroDaRegiao) : [];
-  const muros = preparado && !pelaOpura ? trechosDasCamadas(preparado.segmentos, camadasDoPapel('MURO'), mmPorUnidade, FAIXA_DO_MURO).filter(dentroDaRegiao) : [];
-  const outrosElementos = guardaCorpos.length + muros.length;
+  const guardaCorpos = lido && !pelaOpura ? juntarTrechosParalelos(trechosDasCamadas(lido.segmentos, camadasDoPapel('GUARDA_CORPO'), mmPorUnidade, FAIXA_DO_GUARDA_CORPO), FAIXA_DO_GUARDA_CORPO.espessuraMaxMm).filter(dentroDaRegiao) : [];
+  const muros = lido && !pelaOpura ? trechosDasCamadas(lido.segmentos, camadasDoPapel('MURO'), mmPorUnidade, FAIXA_DO_MURO).filter(dentroDaRegiao) : [];
+  // MÓVEL DO BLOCO: uma peça por INSERT pareado, com o centro dentro da região (como o ponto médio da parede).
+  const pecasNaRegiao = preparado ? pecasDosBlocos(preparado, pelaOpura ? 1 : mmPorUnidade, modeloDoBloco).filter((p) => dentroDaRegiao({ a: p.at, b: p.at })) : [];
   // LOTE (09/12/2026): as linhas das camadas Lote/Terreno → contornos fechados (o maior primeiro), em mm do arquivo
   // aferido; o deslocamento entra depois, como nas paredes. Com região, só os contornos cujo centro cai dentro dela.
   const camadasDoLote = camadasDoPapel('TERRENO').join('\u0000');
   const contornos = useMemo(() => {
-    if (!preparado || pelaOpura || !camadasDoLote) return { aneis: [] as Point[][], abertos: [] as Point[][] };
+    if (!lido || pelaOpura || !camadasDoLote) return { aneis: [] as Point[][], abertos: [] as Point[][] };
     const doLote = new Set(camadasDoLote.split('\u0000'));
-    const segs = preparado.segmentos
+    const segs = lido.segmentos
       .filter((s) => doLote.has(s.camada))
       .map((s) => ({ a: { x: s.a.x * mmPorUnidade, y: s.a.y * mmPorUnidade }, b: { x: s.b.x * mmPorUnidade, y: s.b.y * mmPorUnidade } }));
     return contornosDosSegmentos(segs);
-  }, [preparado, pelaOpura, camadasDoLote, mmPorUnidade]);
+  }, [lido, pelaOpura, camadasDoLote, mmPorUnidade]);
   const centroDentro = (anel: readonly Point[]) => {
     const c = { x: anel.reduce((t, p) => t + p.x, 0) / anel.length, y: anel.reduce((t, p) => t + p.y, 0) / anel.length };
     return dentroDaRegiao({ a: c, b: c });
@@ -471,10 +506,16 @@ export default function PainelImportarDxf({ model, levelIdAtivo, onImportar, onF
   };
   const totalDeAberturas = aberturasQueEntram.length;
 
-  const pegada = caixaDePontos([...[...paredes, ...guardaCorpos, ...muros].flatMap((p) => [p.a, p.b]), ...aneisDoLote.flat()]);
+  const pegada = caixaDePontos([...[...paredes, ...guardaCorpos, ...muros].flatMap((p) => [p.a, p.b]), ...aneisDoLote.flat(), ...pecasNaRegiao.map((p) => p.at)]);
   const desloc = deslocamentoDaImportacao(ancoragem, pegada, caixaDoDesenho(model));
   // P2.38: o desenho da prancha entra onde a planta de fundo está — é o que faz o gerado cair em cima dela.
   const { dx, dy } = daPrancha ?? desloc;
+  // Gerar de novo pela prancha (P2.38) depois de uma importação que já trouxe os móveis: a mesma peça (mesmo modelo,
+  // até 5 cm do mesmo centro, no pavimento) não entra outra vez.
+  const pecasQueEntram = pecasNaRegiao.filter((p) => !levelIdAtivo || !jaNoLugar(model, levelIdAtivo, { x: p.at.x + dx, y: p.at.y + dy }, p.modelo.nome));
+  const pecasJaNoDesenho = pecasNaRegiao.length - pecasQueEntram.length;
+  const medidaDoBlocoDivergente = pecasQueEntram.filter(medidaDivergente).map((p) => ({ nome: p.modelo.nome, caixa: p.caixa }));
+  const outrosElementos = guardaCorpos.length + muros.length + pecasQueEntram.length;
   // ⚠️ O kernel recusa coordenada além de ±1.000.000 mm, e a recusa vem de dentro do lote: o editor
   // inteiro caía de volta para a lista. Medido no projeto real da empresa, o desenho está a 3.976.897 mm
   // da origem do arquivo — "manter as coordenadas" é um clique que derrubava a tela.
@@ -516,7 +557,7 @@ export default function PainelImportarDxf({ model, levelIdAtivo, onImportar, onF
   const comprimentoTotal = paredes.reduce((s, p) => s + p.comprimentoMm, 0);
   // FUNDO (P2.36): o plano do raster (tamanho e resolução), sem desenhar — só para o relatório.
   const opcoesDoFundo = preparado ? { mmPorUnidade: pelaOpura ? 1 : mmPorUnidade, dx, dy, camadaDestaque: pelaOpura ? null : camadas } : null;
-  const planoDoFundo = preparado && opcoesDoFundo && onFundo && guardarFundo && !daPrancha ? planejarFundo(preparado, opcoesDoFundo) : null;
+  const planoDoFundo = preparado && opcoesDoFundo && onFundo && guardarFundo && !daPrancha ? planejarFundo(lido!, opcoesDoFundo) : null;
 
   async function importar() {
     if (!levelIdAtivo || paredes.length + outrosElementos + doLoteQueEntra === 0 || !nivel || importando || faltaEscolherEsquadro) return;
@@ -530,7 +571,8 @@ export default function PainelImportarDxf({ model, levelIdAtivo, onImportar, onF
     if (preparado && opcoesDoFundo && onFundo && guardarFundo && !daPrancha) {
       setImportando(true);
       try {
-        const r = await rasterizarDxf(preparado, opcoesDoFundo);
+        // O fundo também sai SEM os blocos pareados: a peça toma o lugar do desenho (o DXF guardado segue inteiro).
+        const r = await rasterizarDxf(lido ?? preparado, opcoesDoFundo);
         if (!r) avisoDoFundo = 'O desenho original não pôde ser rasterizado neste navegador; as paredes entraram sem a planta de fundo.';
         // O DESENHO vai junto (P2.38): é ele que permite gerar de novo sem apontar o arquivo.
         else if (!(await onFundo(r.blob, preparado.nomeArquivo, r.plano.underlay, r.plano.larguraPx, { v: 1, nomeArquivo: preparado.nomeArquivo, mmPorUnidade, camada: camadas[0] ?? '', camadas, modo, espessuraMm, dx, dy, texto: preparado.texto }))) avisoDoFundo = 'As paredes entraram, mas a planta de fundo não foi guardada — veja o painel Planta de fundo.';
@@ -611,6 +653,8 @@ export default function PainelImportarDxf({ model, levelIdAtivo, onImportar, onF
         ...(m.espessuraMm ? { espessuraMm: m.espessuraMm } : {}),
       });
     }
+    // MÓVEL DO BLOCO (12/12/2026): a peça com o modelo, no centro do bloco e com o giro do INSERT.
+    for (const p of pecasQueEntram) comandos.push(comandoDaPeca(levelIdAtivo, p, dx, dy));
     // PADRÃO ÒPURA (P2.35): o nome do ambiente nasce no ponto do texto, no mesmo lote das paredes.
     for (const amb of opura?.ambientes ?? []) {
       comandos.push({ type: 'PlaceSpaceLabel', levelId: levelIdAtivo, at: { x: amb.at.x + dx, y: amb.at.y + dy }, name: amb.nome });
@@ -648,6 +692,7 @@ export default function PainelImportarDxf({ model, levelIdAtivo, onImportar, onF
       // fazia guarda-corpo nem muro, e (com a esquadria pelo papel) nem janela (02/12/2026).
       setPapeis(palpiteDePapeis(p.porCamada, [...new Set([...camadasDoDesenho(temGuardado), ...deParede])]));
       setEscolhaDeModelo({});
+      setEscolhaDoBloco({});
       setMmPorUnidade(temGuardado.mmPorUnidade);
       setModo(temGuardado.modo);
       setEspessuraMm(temGuardado.espessuraMm);
@@ -1197,6 +1242,44 @@ export default function PainelImportarDxf({ model, levelIdAtivo, onImportar, onF
             />
           )}
 
+          {/* ── Blocos: o modelo do móvel (12/12/2026) ───────────────────── */}
+          {modelos && blocos.length > 0 && (
+            <div className="mt-2" role="group" aria-label="Blocos do desenho" data-testid="blocos-dxf">
+              <span className="text-[11px] font-semibold text-slate-600">
+                Blocos · {blocos.length} · {pecasNaRegiao.length > 0 ? `${pecasNaRegiao.length} peça(s) com modelo` : 'nenhum com modelo'}
+              </span>
+              <div className="mt-0.5 max-h-40 overflow-y-auto rounded-md border border-gray-300 bg-white px-2 py-1">
+                {blocos.map((b) => {
+                  const atual = modeloDoBloco(b.nome);
+                  return (
+                    <div key={b.nome} className="flex items-center gap-2 py-0.5 text-xs text-slate-800">
+                      <span className="min-w-0 flex-1 truncate" title={`${b.nome} · camada ${b.camadas.join(', ')}`}>{b.nome}</span>
+                      <span className="shrink-0 tabular-nums text-[10px] text-slate-500">× {b.quantas}</span>
+                      {moveis.length > 0 && (
+                        <select
+                          value={atual?.id ?? ''}
+                          onChange={(e) => setEscolhaDoBloco((escolha) => ({ ...escolha, [b.nome]: e.target.value }))}
+                          aria-label={`Modelo do bloco ${b.nome}`}
+                          className="h-9 w-48 shrink-0 rounded-[6px] border border-gray-300 bg-white px-2 text-sm text-slate-800 enabled:hover:border-gray-400"
+                        >
+                          <option value="">—</option>
+                          {moveis.map((m) => (
+                            <option key={m.id} value={m.id}>{m.nome}</option>
+                          ))}
+                        </select>
+                      )}
+                    </div>
+                  );
+                })}
+              </div>
+              <p className="mt-0.5 text-[10px] text-slate-400">
+                {moveis.length > 0
+                  ? 'Modelo: cada inserção do bloco entra como peça do cadastro — as medidas do modelo, no centro do bloco e com o giro dele —, e o desenho do bloco sai da importação. "—" deixa o bloco como está.'
+                  : 'Nenhum modelo de móvel ou louça no cadastro — cadastre em Modelos de componentes › Móveis e louças para escolher o modelo de cada bloco aqui.'}
+              </p>
+            </div>
+          )}
+
           {/* ── Relatório de leitura (P2.34) ─────────────────────────────── */}
           <div className="mt-2 rounded-md bg-slate-50 px-2 py-1.5" data-testid="relatorio-dxf">
             <p className="text-[11px] font-semibold text-slate-600">Relatório de leitura</p>
@@ -1222,6 +1305,7 @@ export default function PainelImportarDxf({ model, levelIdAtivo, onImportar, onF
                 {[
                   guardaCorpos.length > 0 ? `${guardaCorpos.length} guarda-corpo(s)` : '',
                   muros.length > 0 ? `${muros.length} trecho(s) de muro` : '',
+                  pecasQueEntram.length > 0 ? `${pecasQueEntram.length} peça(s) de móvel e louça por modelo${pecasJaNoDesenho > 0 ? ` (${pecasJaNoDesenho} já no desenho)` : ''}` : '',
                   terrenoValido !== null ? 'o terreno do estudo' : '',
                   lotesQueEntram > 0 ? `${lotesQueEntram} lote(s)` : '',
                 ].filter(Boolean).join(' · ')}
@@ -1253,6 +1337,12 @@ export default function PainelImportarDxf({ model, levelIdAtivo, onImportar, onF
               // LARGURA PELO NOME (04/12/2026): o nome diz uma largura e o vão mede outra (mais de 5 cm) — ficou o vão.
               <p className="mt-0.5 text-[10px] text-amber-700" data-testid="resumo-largura-divergente">
                 {textoDaLarguraDivergente(esquadrias.resumo.larguraDivergente)}
+              </p>
+            )}
+            {medidaDoBlocoDivergente.length > 0 && (
+              // MÓVEL DO BLOCO (12/12/2026): a caixa do bloco difere do modelo (mais de 10 cm) — ficou a do modelo.
+              <p className="mt-0.5 text-[10px] text-amber-700" data-testid="resumo-medida-do-bloco">
+                {textoDaMedidaDivergente(medidaDoBlocoDivergente)}
               </p>
             )}
             {modeloDivergente.length > 0 && (
@@ -1299,7 +1389,7 @@ export default function PainelImportarDxf({ model, levelIdAtivo, onImportar, onF
                   ? 'Escolha um pavimento antes de importar'
                   : paredes.length + outrosElementos + doLoteQueEntra === 0
                     ? camadas.length === 0 && !pelaOpura
-                      ? 'Marque ao menos uma camada de parede ou de lote'
+                      ? `Marque ao menos uma camada de parede ou de lote${blocos.length > 0 && moveis.length > 0 ? ', ou escolha o modelo de um bloco' : ''}`
                       : 'Nenhuma parede reconhecida nas camadas marcadas'
                     : !daPrancha && ancoragem === 'ARQUIVO' && longe
                       ? 'O desenho está longe demais da origem — escolha outra posição'

@@ -71,8 +71,10 @@ beforeEach(() => {
 });
 
 describe('removerUnderlay', () => {
-  it('apaga a linha E os dois arquivos — imagem e vetor', async () => {
-    const { removerUnderlay, caminhoDoVetor } = await import(
+  it('apaga a linha E os três arquivos — imagem, vetor e o desenho DWG/DXF guardado', async () => {
+    // O desenho de origem (P2.38, `.desenho.json`) ficava órfão no bucket até
+    // 12/12/2026 — e a confirmação de remover passou a dizer que ele sai junto.
+    const { removerUnderlay, caminhoDoVetor, caminhoDoDesenho } = await import(
       '../services/blueprintUnderlayService'
     );
     estado.linhas = [{ id: 'u1', storage_path: CAMINHO }];
@@ -80,7 +82,7 @@ describe('removerUnderlay', () => {
     await removerUnderlay('u1');
 
     expect(estado.linhas).toHaveLength(0);
-    expect(estado.removidos).toEqual([[CAMINHO, caminhoDoVetor(CAMINHO)]]);
+    expect(estado.removidos).toEqual([[CAMINHO, caminhoDoVetor(CAMINHO), caminhoDoDesenho(CAMINHO)]]);
   });
 
   it('NÃO apaga o arquivo quando outra prancha ainda o cita', async () => {
@@ -99,7 +101,7 @@ describe('removerUnderlay', () => {
   });
 
   it('e ao apagar a ÚLTIMA que o cita, aí sim o arquivo vai', async () => {
-    const { removerUnderlay, caminhoDoVetor } = await import(
+    const { removerUnderlay, caminhoDoVetor, caminhoDoDesenho } = await import(
       '../services/blueprintUnderlayService'
     );
     estado.linhas = [
@@ -111,7 +113,7 @@ describe('removerUnderlay', () => {
     await removerUnderlay('u2');
 
     expect(estado.linhas).toHaveLength(0);
-    expect(estado.removidos).toEqual([[CAMINHO, caminhoDoVetor(CAMINHO)]]);
+    expect(estado.removidos).toEqual([[CAMINHO, caminhoDoVetor(CAMINHO), caminhoDoDesenho(CAMINHO)]]);
   });
 
   it('linha inexistente não tenta apagar arquivo nenhum', async () => {

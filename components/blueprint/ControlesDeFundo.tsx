@@ -1,5 +1,5 @@
 import React, { useRef, useState } from 'react';
-import { AlertTriangle, Image as ImageIcon, Layers, Ruler, Trash2, Globe } from 'lucide-react';
+import { AlertTriangle, Image as ImageIcon, Globe } from 'lucide-react';
 import {
   AVISO_RASTER,
   VAO_CURTO_PX,
@@ -14,43 +14,30 @@ import type { UnderlayRow } from '../../services/blueprintUnderlayService';
 import { usePersistedState } from '../ui/TableUtils';
 
 /**
- * Controles da planta de fundo, na barra do editor.
+ * IMPORTAR a planta de fundo, no ribbon Inserir › Referência.
  *
- * A ordem dos elementos segue o caminho real: importar → aferir → traçar. E o
- * aviso sobre raster fica VISÍVEL enquanto houver fundo, não escondido em ajuda:
- * a escala aferida num canto da folha pode não valer no outro, e quem não souber
- * disso vai confiar no traçado mais do que deve.
+ * PLANTA DE FUNDO NOS PAVIMENTOS (12/12/2026): o ribbon ficou SÓ com importar
+ * (imagem/PDF, a página do PDF e a ortofoto). Escolher a prancha que aparece,
+ * escala declarada, aferir, opacidade, ocultar/meio-tom e remover moram no
+ * painel lateral › Pavimentos, na prancha de cada pavimento — guia §18.1, "uma
+ * operação, um lugar". Antes eram dois lugares para a mesma prancha, e a
+ * lixeira daqui apagava sem perguntar.
+ *
+ * O aviso sobre raster (`ResumoDaAfericao`, abaixo) continua acima do canvas:
+ * ele fala do que está NA TELA, e tem de aparecer mesmo com o painel fechado.
  */
 export default function ControlesDeFundo({
-  linhas,
   linha,
-  underlay,
-  opacidade,
-  calibrando,
   ocupado,
   totalPaginas,
-  onSelecionar,
   onImportar,
-  onCalibrar,
-  onDeclararEscala,
-  onOpacidade,
-  onRemover,
   onImportarOrtofoto,
 }: {
-  linhas: UnderlayRow[];
+  /** A prancha ativa do pavimento: só decide o rótulo (importar de novo ACRESCENTA). */
   linha: UnderlayRow | null;
-  underlay: Underlay | null;
-  opacidade: number;
-  calibrando: boolean;
   ocupado: boolean;
   totalPaginas: number;
-  onSelecionar: (id: string) => void;
   onImportar: (arquivo: File, pagina: number) => void;
-  onCalibrar: () => void;
-  /** Escala DECLARADA. Só aparece para prancha de PDF — ver `mmPorPixelDaEscala`. */
-  onDeclararEscala: (denominador: number) => void;
-  onOpacidade: (v: number) => void;
-  onRemover: () => void;
   /**
    * A3: ortofoto GEORREFERENCIADA — GeoTIFF, ou imagem + world file (+ .prj).
    * Cai no lugar pela georreferência do lote, sem aferir. Ausente = sem o botão.
@@ -60,7 +47,6 @@ export default function ControlesDeFundo({
   const inputRef = useRef<HTMLInputElement>(null);
   const ortoRef = useRef<HTMLInputElement>(null);
   const [pagina, setPagina] = useState(1);
-  const [escala, setEscala] = useState('');
 
   return (
     <div className="flex items-center gap-2">
@@ -77,35 +63,15 @@ export default function ControlesDeFundo({
         }}
       />
 
-      {/* Só aparece a partir da segunda: com uma prancha o seletor seria um
-          controle de escolha única, que não escolhe nada. */}
-      {linhas.length > 1 && (
-        <label className="flex items-center gap-1.5 text-xs text-slate-600">
-          <Layers className="h-3.5 w-3.5 text-slate-400" aria-hidden />
-          <select
-            value={linha?.id ?? ''}
-            onChange={(e) => onSelecionar(e.target.value)}
-            aria-label="Prancha ativa"
-            // O nome COMPLETO no tooltip: o campo trunca, e nome de prancha é
-            // longo por natureza (nome de arquivo de projeto). Sem isto, a
-            // única forma de ler o nome inteiro seria abrir o menu.
-            title={`${linha?.nome || linha?.nome_arquivo || 'Prancha'} — cada prancha tem a própria aferição, e mostra só as medições traçadas nela`}
-            className="max-w-44 rounded-md border border-gray-300 px-2 py-1 text-xs bg-white enabled:hover:border-gray-400"
-          >
-            {linhas.map((l) => (
-              <option key={l.id} value={l.id}>
-                {l.nome || l.nome_arquivo}
-              </option>
-            ))}
-          </select>
-        </label>
-      )}
-
       <button
         type="button"
         onClick={() => inputRef.current?.click()}
         disabled={ocupado}
-        title="Acrescenta uma prancha. As que já existem continuam, com a aferição delas."
+        title={
+          ocupado
+            ? 'Aguarde: a planta de fundo anterior ainda está sendo gravada'
+            : 'Acrescenta uma prancha ao pavimento ativo. As que já existem continuam, com a aferição delas — mostre, oculte, afira e remova no painel Pavimentos.'
+        }
         className="inline-flex items-center gap-1.5 rounded-md border border-slate-300 bg-white px-2 py-1 text-xs font-medium text-slate-700 hover:bg-slate-50 disabled:opacity-40"
       >
         <ImageIcon className="h-3.5 w-3.5" />
@@ -131,7 +97,11 @@ export default function ControlesDeFundo({
             type="button"
             onClick={() => ortoRef.current?.click()}
             disabled={ocupado}
-            title="GeoTIFF, ou a imagem com o world file (.tfw/.pgw/.jgw) e o .prj — escolha todos juntos. Cai no lugar pela georreferência do lote, sem aferir."
+            title={
+              ocupado
+                ? 'Aguarde: a planta de fundo anterior ainda está sendo gravada'
+                : 'GeoTIFF, ou a imagem com o world file (.tfw/.pgw/.jgw) e o .prj — escolha todos juntos. Cai no lugar pela georreferência do lote, sem aferir.'
+            }
             className="inline-flex items-center gap-1.5 rounded-md border border-slate-300 bg-white px-2 py-1 text-xs font-medium text-slate-700 hover:bg-slate-50 disabled:opacity-40"
           >
             <Globe className="h-3.5 w-3.5" />
@@ -152,99 +122,8 @@ export default function ControlesDeFundo({
             aria-label="Página do PDF"
             className="w-14 rounded-md border border-gray-300 px-1 py-1 text-xs bg-white enabled:hover:border-gray-400"
           />
-          <span className="text-slate-400">de {totalPaginas}</span>
+          <span className="text-slate-600">de {totalPaginas}</span>
         </label>
-      )}
-
-      {/* ESCALA DECLARADA — a via certa para prancha de PDF.
-          Vem ANTES de "Aferir escala" na barra porque é o caminho que deveria
-          ser tentado primeiro: o raster foi gerado por nós, num dpi conhecido,
-          então declarar o denominador dá escala EXATA. Clicar dois pontos
-          introduz um erro que esta conta não tem — medido, 1 px numa cota de
-          1,10 m virou 1,45% e partiu a espessura das paredes em dois valores. */}
-      {linha && underlay && linha.pdf_pagina !== null && (
-        <label
-          className="flex items-center gap-1 text-[11px] text-slate-600"
-          title="A escala impressa na prancha. Declarada, a escala é exata — não depende de acertar o pixel."
-        >
-          Escala 1:
-          <input
-            type="number"
-            min={2}
-            max={5000}
-            placeholder={linha.escala_desenho ? String(linha.escala_desenho) : '100'}
-            value={escala}
-            onChange={(e) => setEscala(e.target.value)}
-            onKeyDown={(e) => {
-              if (e.key !== 'Enter') return;
-              const n = Number(escala);
-              if (n >= 2 && n <= 5000) {
-                onDeclararEscala(n);
-                setEscala('');
-              }
-            }}
-            aria-label="Escala do desenho"
-            className={`w-16 rounded-md border px-1 py-1 text-xs ${
-              linha.escala_desenho
-                ? 'border-emerald-400 bg-emerald-50'
-                : 'border-gray-300'
-            }`}
-          />
-          {linha.escala_desenho ? (
-            <span className="text-emerald-700" title="Escala declarada — exata">
-              ✓ exata
-            </span>
-          ) : (
-            <span className="text-slate-400">Enter</span>
-          )}
-        </label>
-      )}
-
-      {linha && underlay && (
-        <>
-          <button
-            type="button"
-            onClick={onCalibrar}
-            aria-pressed={calibrando}
-            title={
-              calibrando
-                ? 'Clique dois pontos de distância conhecida — use a cota MAIS LONGA da planta'
-                : 'Aferir a escala: dois cliques e a distância real entre eles. Prefira a cota mais longa: sobre 65 px um pixel de erro vale 1,5%; sobre 600 px, 0,17%'
-            }
-            className={`inline-flex items-center gap-1.5 rounded-md border px-2 py-1 text-xs font-medium ${
-              calibrando
-                ? 'border-amber-500 bg-amber-50 text-amber-800'
-                : 'border-slate-300 bg-white text-slate-700 hover:bg-slate-50'
-            }`}
-          >
-            <Ruler className="h-3.5 w-3.5" />
-            {calibrando ? 'Clique 2 pontos (cota longa)…' : 'Aferir escala'}
-          </button>
-
-          <label className="flex items-center gap-1.5 text-[11px] text-slate-600">
-            Opacidade
-            <input
-              type="range"
-              min={5}
-              max={100}
-              value={Math.round(opacidade * 100)}
-              onChange={(e) => onOpacidade(Number(e.target.value) / 100)}
-              aria-label="Opacidade da planta de fundo"
-              className="w-20"
-            />
-          </label>
-
-          <button
-            type="button"
-            onClick={onRemover}
-            disabled={ocupado}
-            aria-label="Remover esta prancha"
-            title="Remove esta prancha. As medições traçadas nela continuam, sem o documento por baixo."
-            className="rounded-md p-1 pointer-coarse:p-2 text-slate-400 hover:bg-red-50 hover:text-red-600"
-          >
-            <Trash2 className="h-3.5 w-3.5" />
-          </button>
-        </>
       )}
     </div>
   );

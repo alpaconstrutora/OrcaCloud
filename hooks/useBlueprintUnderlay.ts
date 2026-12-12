@@ -6,7 +6,7 @@ import {
   desachatarArcos,
   desachatarSegmentos,
   extrairSegmentosPdf,
-  listarUnderlays,
+  listarUnderlaysDoEstudo,
   rasterizarPdf,
   removerUnderlay,
   carregarDesenho,
@@ -31,6 +31,10 @@ import {
   type Underlay,
   aplicarMmPorPixel,
 } from '../utils/blueprintUnderlay';
+import { nivelDoFundo as resolverNivelDoFundo } from '../utils/blueprintPranchasDeFundo';
+
+/** Opacidade de quem ainda não mexeu no controle (e da prancha recém-importada). */
+const OPACIDADE_PADRAO = 0.55;
 
 /**
  * O arquivo abre mesmo como imagem?
@@ -58,7 +62,7 @@ async function abreComoImagem(blob: Blob): Promise<boolean> {
 }
 
 /**
- * Estado das plantas de fundo de um nível.
+ * Estado das plantas de fundo do estudo, vistas a partir de um nível.
  *
  * Separado do `useBlueprintEditor` de propósito: o fundo NÃO é geometria e não
  * entra no histórico de desfazer. Misturar os dois faria "Desfazer" remover a
@@ -68,19 +72,51 @@ async function abreComoImagem(blob: Blob): Promise<boolean> {
  * corte e fachada; cada prancha tem a própria aferição, e é por isso que a
  * medição aponta para a prancha e não só para o nível — recalibrar a cobertura
  * não pode mexer no que foi traçado no térreo.
+ *
+ * PLANTA DE FUNDO NOS PAVIMENTOS (12/12/2026): o painel Pavimentos lista as
+ * pranchas de TODOS os pavimentos, então as do estudo inteiro vêm numa consulta
+ * só (metadados) e trocar de pavimento não vai mais ao banco. `linhas`, `linha`
+ * e `ativaId` continuam sendo as do pavimento do fundo (o ativo, ou o tipo de
+ * uma cópia viva — `tipoDeId`), e a IMAGEM continua só a da prancha ativa dele.
  */
 export function useBlueprintUnderlay(
   studyId: string,
   organizationId: string,
   levelId: string | null,
+  /** O pavimento tipo, quando `levelId` é cópia viva: a cópia sem prancha própria usa as do tipo. */
+  tipoDeId: string | null = null,
 ) {
-  const [linhas, setLinhas] = useState<UnderlayRow[]>([]);
-  const [ativaId, setAtivaId] = useState<string | null>(null);
+  const [todas, setTodas] = useState<UnderlayRow[]>([]);
+  /**
+   * A prancha que aparece em cada pavimento. Estado de SESSÃO, como era: ao
+   * abrir, vale a primeira por ordem; escolher pelo painel vale até fechar.
+   */
+  const [ativaPorNivel, setAtivaPorNivel] = useState<Record<string, string>>({});
+  /** Opacidade por prancha, nesta sessão. Sem entrada = a gravada na linha. */
+  const [opacidades, setOpacidades] = useState<Record<string, number>>({});
   const [imagem, setImagem] = useState<HTMLImageElement | null>(null);
-  const [opacidade, setOpacidade] = useState(0.55);
   const [ocupado, setOcupado] = useState(false);
   const [erro, setErro] = useState<string | null>(null);
   const [totalPaginas, setTotalPaginas] = useState(1);
+
+  const nivelDoFundo = useMemo(() => resolverNivelDoFundo(levelId, tipoDeId, todas), [levelId, tipoDeId, todas]);
+  /** A chave do pavimento sem nível nenhum (estudo sem pavimentos). */
+  const chaveDoNivel = nivelDoFundo ?? '';
+  const linhas = useMemo(
+    () => todas.filter((l) => (l.level_id ?? null) === nivelDoFundo),
+    [todas, nivelDoFundo],
+  );
+
+  /** A prancha ativa de um pavimento: a escolhida, se ainda existe; senão a primeira. */
+  const ativaDoNivel = useCallback(
+    (nivel: string | null): string | null => {
+      const doNivel = todas.filter((l) => (l.level_id ?? null) === (nivel ?? null));
+      const escolhida = ativaPorNivel[nivel ?? ''];
+      return doNivel.some((l) => l.id === escolhida) ? escolhida : (doNivel[0]?.id ?? null);
+    },
+    [todas, ativaPorNivel],
+  );
+  const ativaId = ativaDoNivel(nivelDoFundo);
 
   const linha = useMemo(
     () => linhas.find((l) => l.id === ativaId) ?? null,
@@ -88,7 +124,37 @@ export function useBlueprintUnderlay(
   );
   const underlay: Underlay | null = linha ? underlayDaLinha(linha) : null;
 
-  const carregarImagem = useCallback(async (path: string) => {
+  const opacidadeDe = useCallback(
+    (id: string): number => opacidades[id] ?? todas.find((l) => l.id === id)?.opacidade ?? OPACIDADE_PADRAO,
+    [opacidades, todas],
+  );
+  const definirOpacidade = useCallback((id: string, v: number) => {
+    setOpacidades((atual) => ({ ...atual, [id]: v }));
+  }, []);
+  const opacidade = linha ? opacidadeDe(linha.id) : OPACIDADE_PADRAO;
+  /** Compatível com o controle antigo: mexe na opacidade da prancha ATIVA. */
+  const setOpacidade = useCallback(
+    (v: number) => {
+      if (linha) definirOpacidade(linha.id, v);
+    },
+    [linha, definirOpacidade],
+  );
+
+  /** Torna `id` a prancha que aparece no pavimento DELA — de qualquer pavimento. */
+  const selecionar = useCallback(
+    (id: string) => {
+      const alvo = todas.find((l) => l.id === id);
+      if (!alvo) return;
+      setAtivaPorNivel((atual) => ({ ...atual, [alvo.level_id ?? '']: id }));
+    },
+    [todas],
+  );
+  /** Uma prancha nova ou regravada entra no lugar dela (§22 do guia: sem recarregar a lista). */
+  const substituirLinha = useCallback((salvo: UnderlayRow) => {
+    setTodas((atual) => atual.map((l) => (l.id === salvo.id ? salvo : l)));
+  }, []);
+
+  const carregarImagem = useCallback(async (path: string): Promise<HTMLImageElement> => {
     const url = await urlAssinada(path);
     const img = new Image();
     // Sem isto o canvas fica "sujo" e `toBlob`/`getImageData` passam a lançar —
@@ -99,43 +165,50 @@ export function useBlueprintUnderlay(
       img.onerror = () => reject(new Error('não foi possível carregar a planta de fundo'));
       img.src = url;
     });
-    setImagem(img);
+    return img;
   }, []);
 
   useEffect(() => {
     let cancelado = false;
     if (!studyId) return;
 
-    listarUnderlays(studyId, levelId)
+    listarUnderlaysDoEstudo(studyId)
       .then((rs) => {
         if (cancelado) return;
-        setLinhas(rs);
-        setAtivaId(rs[0]?.id ?? null);
+        setTodas(rs);
       })
       .catch((e) => !cancelado && setErro(e instanceof Error ? e.message : String(e)));
 
     return () => {
       cancelado = true;
     };
-  }, [studyId, levelId]);
+  }, [studyId]);
 
   // A imagem acompanha a prancha ativa. Fica num efeito próprio, e não dentro
   // de quem troca a seleção, porque são três os caminhos que trocam a ativa
   // (carregar, importar, remover) e cada um teria de lembrar de recarregar.
+  //
+  // Pela IDENTIDADE da prancha (id + caminho), não pelo objeto: aferir regrava a
+  // linha e troca o objeto, mas a imagem é a mesma — e com o estudo inteiro num
+  // array só, mexer em QUALQUER prancha recriaria a ativa e baixaria de novo.
+  const caminhoAtivo = linha?.storage_path ?? null;
   useEffect(() => {
     let cancelado = false;
-    if (!linha) {
+    if (!caminhoAtivo) {
       setImagem(null);
       return;
     }
-    setOpacidade(linha.opacidade);
-    carregarImagem(linha.storage_path).catch(
-      (e) => !cancelado && setErro(e instanceof Error ? e.message : String(e)),
-    );
+    // Só quem ainda é a ativa pinta: trocar de pavimento enquanto a imagem do
+    // anterior baixa deixaria a planta do térreo por baixo da cobertura.
+    carregarImagem(caminhoAtivo)
+      .then((img) => {
+        if (!cancelado) setImagem(img);
+      })
+      .catch((e) => !cancelado && setErro(e instanceof Error ? e.message : String(e)));
     return () => {
       cancelado = true;
     };
-  }, [linha, carregarImagem]);
+  }, [ativaId, caminhoAtivo, carregarImagem]);
 
   /**
    * ACRESCENTA uma prancha — importar nunca substitui.
@@ -226,7 +299,8 @@ export function useBlueprintUnderlay(
         const salvo = await salvarUnderlay({
           study_id: studyId,
           organization_id: organizationId,
-          level_id: levelId,
+          // O pavimento do FUNDO: numa cópia viva sem prancha própria, o tipo.
+          level_id: nivelDoFundo,
           storage_path: storagePath,
           nome_arquivo: arquivo.name,
           // A PÁGINA VEM NA FRENTE. Ela é o que distingue uma prancha da outra
@@ -243,15 +317,15 @@ export function useBlueprintUnderlay(
         });
 
         // §22 do guia: acrescenta ao array local em vez de recarregar a lista.
-        setLinhas((atual) => [...atual, salvo]);
-        setAtivaId(salvo.id);
+        setTodas((atual) => [...atual, salvo]);
+        setAtivaPorNivel((atual) => ({ ...atual, [chaveDoNivel]: salvo.id }));
       } catch (e) {
         setErro(e instanceof Error ? e.message : String(e));
       } finally {
         setOcupado(false);
       }
     },
-    [studyId, organizationId, levelId, linhas.length, opacidade],
+    [studyId, organizationId, nivelDoFundo, chaveDoNivel, linhas.length, opacidade],
   );
 
   /**
@@ -270,7 +344,8 @@ export function useBlueprintUnderlay(
         const salvo = await salvarUnderlay({
           study_id: studyId,
           organization_id: organizationId,
-          level_id: levelId,
+          // O pavimento do FUNDO: numa cópia viva sem prancha própria, o tipo.
+          level_id: nivelDoFundo,
           storage_path: storagePath,
           nome_arquivo: nomeArquivo,
           nome: `fundo · ${nomeArquivo}`,
@@ -286,8 +361,8 @@ export function useBlueprintUnderlay(
         // propósito, como o vetor do PDF: a planta de fundo já subiu, e o desenho é conveniência.
         if (desenho) await salvarDesenho(storagePath, desenho).catch(() => false);
         setTotalPaginas(1);
-        setLinhas((atual) => [...atual, salvo]);
-        setAtivaId(salvo.id);
+        setTodas((atual) => [...atual, salvo]);
+        setAtivaPorNivel((atual) => ({ ...atual, [chaveDoNivel]: salvo.id }));
         return salvo;
       } catch (e) {
         setErro(e instanceof Error ? e.message : String(e));
@@ -296,7 +371,7 @@ export function useBlueprintUnderlay(
         setOcupado(false);
       }
     },
-    [studyId, organizationId, levelId, linhas.length, opacidade],
+    [studyId, organizationId, nivelDoFundo, chaveDoNivel, linhas.length, opacidade],
   );
 
   /**
@@ -359,7 +434,7 @@ export function useBlueprintUnderlay(
           calibracao: { p1, p2, distanciaMm, alinhado: alinhar },
           opacidade,
         });
-        setLinhas((atual) => atual.map((l) => (l.id === salvo.id ? salvo : l)));
+        substituirLinha(salvo);
         return novo;
       } catch (e) {
         setErro(e instanceof Error ? e.message : String(e));
@@ -368,7 +443,7 @@ export function useBlueprintUnderlay(
         setOcupado(false);
       }
     },
-    [linha, opacidade],
+    [linha, opacidade, substituirLinha],
   );
 
   /**
@@ -428,7 +503,7 @@ export function useBlueprintUnderlay(
               : undefined,
           opacidade,
         });
-        setLinhas((atual) => atual.map((l) => (l.id === salvo.id ? salvo : l)));
+        substituirLinha(salvo);
         return novo;
       } catch (e) {
         setErro(e instanceof Error ? e.message : String(e));
@@ -437,7 +512,7 @@ export function useBlueprintUnderlay(
         setOcupado(false);
       }
     },
-    [linha, opacidade],
+    [linha, opacidade, substituirLinha],
   );
 
   const declararEscala = useCallback(
@@ -471,7 +546,7 @@ export function useBlueprintUnderlay(
           escalaDesenho: denominador,
           opacidade,
         });
-        setLinhas((atual) => atual.map((l) => (l.id === salvo.id ? salvo : l)));
+        substituirLinha(salvo);
         return novo;
       } catch (e) {
         setErro(e instanceof Error ? e.message : String(e));
@@ -480,23 +555,35 @@ export function useBlueprintUnderlay(
         setOcupado(false);
       }
     },
-    [linha, opacidade],
+    [linha, opacidade, substituirLinha],
   );
 
-  const remover = useCallback(async () => {
-    if (!linha) return;
+  /**
+   * Remove a prancha `id` — de qualquer pavimento —, ou a ativa quando sem id.
+   * Devolve se removeu, para quem guarda estado por prancha poder esquecê-la.
+   * A confirmação é de quem chama (o painel Pavimentos, com `useConfirm`).
+   */
+  const remover = useCallback(async (id?: string): Promise<boolean> => {
+    const alvo = id ? todas.find((l) => l.id === id) : linha;
+    if (!alvo) return false;
     setOcupado(true);
     try {
-      await removerUnderlay(linha.id);
-      const restantes = linhas.filter((l) => l.id !== linha.id);
-      setLinhas(restantes);
-      setAtivaId(restantes[0]?.id ?? null);
+      await removerUnderlay(alvo.id);
+      setTodas((atual) => atual.filter((l) => l.id !== alvo.id));
+      // A ativa do pavimento cai para a primeira que sobrou (`ativaDoNivel`).
+      setAtivaPorNivel((atual) => {
+        const saida = { ...atual };
+        for (const [nivel, ativa] of Object.entries(saida)) if (ativa === alvo.id) delete saida[nivel];
+        return saida;
+      });
+      return true;
     } catch (e) {
       setErro(e instanceof Error ? e.message : String(e));
+      return false;
     } finally {
       setOcupado(false);
     }
-  }, [linha, linhas]);
+  }, [todas, linha]);
 
   /**
    * O vetor guardado da prancha ativa, se houver.
@@ -561,10 +648,17 @@ export function useBlueprintUnderlay(
   );
 
   return {
+    /** Todas as pranchas do estudo (metadados), para o painel Pavimentos. */
+    todas,
+    /** De qual pavimento vem o fundo que está na tela (o ativo, ou o tipo da cópia viva). */
+    nivelDoFundo,
+    ativaDoNivel,
+    opacidadeDe,
+    definirOpacidade,
     linhas,
     linha,
     ativaId,
-    selecionar: setAtivaId,
+    selecionar,
     vetorDaPranchaAtiva,
     regravarVetor,
     imagem,

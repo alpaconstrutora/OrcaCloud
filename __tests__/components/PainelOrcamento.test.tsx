@@ -567,3 +567,43 @@ describe('PainelOrcamento · bloco das partes da escada (frente 3c, entrega 2)',
     expect(linhas.slice(0, i).some((r) => /KIT-PORTA/.test(r.textContent ?? ''))).toBe(true);
   });
 });
+
+describe('PainelOrcamento · divergência parcial (rampa fora de uma linha gerada, 12/12/2026)', () => {
+  it('a rampa que ficou fora NÃO conta como linha recusada: vai num aviso à parte; a recusa de verdade segue contada', async () => {
+    preverLancamentos.mockResolvedValue({
+      entries: [
+        { id: 'bp:std_1:escada-parte:DEGRAU:GR', sinapiItem: { code: 'GR', description: 'Granito', unit: 'UN', price: 80 }, quantity: 15, phase: '', group: 'Escadas — partes' },
+      ],
+      divergencias: [
+        { mapeamentoId: 'escada-parte:DEGRAU:GR:rampa', medida: 'ESCADA', itemCode: 'GR', motivo: 'rampa: a rampa só se mede em m², mas o item GR (degrau) é cotado em "UN".', parcial: true },
+        { mapeamentoId: 'map_1', medida: 'AREA_PISO', itemCode: '87251', motivo: '"Área de piso" produz M2, mas o item 87251 é cotado em "M". Nenhuma linha foi gerada.' },
+      ],
+      contexto: CONTEXTO,
+      totalEstimado: 1200,
+      cobertura: COBERTURA,
+    });
+    await montar();
+    await userEvent.click(screen.getByRole('button', { name: /prévia/i }));
+    expect(await screen.findByText(/1 linha\(s\) recusada\(s\)/i)).toBeInTheDocument();
+    expect(screen.getByText(/1 linha\(s\) gerada\(s\) com parte de fora/i)).toBeInTheDocument();
+    expect(screen.getByText(/a rampa só se mede em m²/)).toBeInTheDocument();
+  });
+
+  it('só divergência parcial: nenhum "recusada"', async () => {
+    preverLancamentos.mockResolvedValue({
+      entries: [
+        { id: 'bp:std_1:escada-parte:DEGRAU:GR', sinapiItem: { code: 'GR', description: 'Granito', unit: 'UN', price: 80 }, quantity: 15, phase: '', group: 'Escadas — partes' },
+      ],
+      divergencias: [
+        { mapeamentoId: 'escada-parte:DEGRAU:GR:rampa', medida: 'ESCADA', itemCode: 'GR', motivo: 'rampa: a rampa só se mede em m².', parcial: true },
+      ],
+      contexto: CONTEXTO,
+      totalEstimado: 1200,
+      cobertura: COBERTURA,
+    });
+    await montar();
+    await userEvent.click(screen.getByRole('button', { name: /prévia/i }));
+    expect(await screen.findByText(/com parte de fora/i)).toBeInTheDocument();
+    expect(screen.queryByText(/recusada/i)).toBeNull();
+  });
+});

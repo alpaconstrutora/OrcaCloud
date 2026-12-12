@@ -121,3 +121,11 @@ Site Arbo, medido em 11/12/2026:
 - Primeira carga: 149 anúncios a 60 por rodada = 3 rodadas ("Importar agora" 3 vezes, ou 3 dias
   de coleta diária). Endereço escondido pelo anunciante (`imv_hide_address_wl`) → localização
   pelo bairro.
+- 12/12/2026 — publicado (PR #1024, Edge Function v22). O usuário cadastrou a fonte da Yasmin e
+  clicou "Importar agora" 3 vezes: **as 3 falharam, 0 anúncio gravado**. `ultimo_erro`:
+  "Falha ao buscar anúncios já importados: … http2 error: stream error". Causa: o filtro
+  `.in('source_url', …)` ia em lotes de 200 links; com os links da Arbo a URL da requisição ao
+  PostgREST passava de 25 mil caracteres. Reproduzido com a chave pública (leitura): 200 links /
+  URL de 29.302 → HTTP 400; 90 links / 13.346 → 200. Correção: `lotesDeLinks` (logica.ts) fecha
+  o lote por tamanho codificado (6.000), nas 5 consultas por link da function — VRSync, Conexão
+  381 e página de busca tinham o mesmo risco com links longos. Teste com 149 links.

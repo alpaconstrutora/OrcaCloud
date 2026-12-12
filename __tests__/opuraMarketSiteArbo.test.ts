@@ -5,6 +5,7 @@ import {
   robotsPermite,
   escolherDetalhesArbo,
   novoLidoAte,
+  lotesDeLinks,
   lerAnuncioDaPagina,
   fonteTemColetaDiaria,
   TIPOS_DE_FONTE,
@@ -169,5 +170,24 @@ describe('site Arbo — página do anúncio e tipo de fonte', () => {
   it('tipo site_arbo existe e pode ter coleta diária', () => {
     expect(TIPOS_DE_FONTE.site_arbo).toBe('Site de imobiliária (Arbo)');
     expect(fonteTemColetaDiaria('site_arbo')).toBe(true);
+  });
+});
+
+describe('lotes de links para o filtro .in(source_url)', () => {
+  // 12/12/2026: 149 links de venda de Cambuí num lote só de 200 viraram uma URL de
+  // ~25 mil caracteres e o PostgREST recusou ("http2 error: stream error").
+  const links = Array.from({ length: 149 }, (_, i) => `${ORIGEM}/imovel/terreno/venda/cambui/mg/condominio-vale-das-rosas/TE${String(i).padStart(4, '0')}_YASM`);
+
+  it('cada lote cabe no teto, codificado, e nenhum link se perde ou repete', () => {
+    const lotes = lotesDeLinks(links);
+    expect(lotes.length).toBeGreaterThan(1);
+    for (const l of lotes) expect(l.map(encodeURIComponent).join('%2C').length).toBeLessThanOrEqual(6000);
+    expect(lotes.flat()).toEqual(links);
+  });
+
+  it('vazio não gera lote; link maior que o teto vai sozinho', () => {
+    expect(lotesDeLinks([])).toEqual([]);
+    const enorme = `${ORIGEM}/${'x'.repeat(7000)}`;
+    expect(lotesDeLinks([links[0], enorme, links[1]])).toEqual([[links[0]], [enorme], [links[1]]]);
   });
 });

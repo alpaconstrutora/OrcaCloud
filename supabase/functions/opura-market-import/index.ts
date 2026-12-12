@@ -105,6 +105,7 @@ import {
   urlDoDetalheConexao381,
   fonteEhConexao381,
   fonteTemColetaDiaria,
+  lotesDeLinks,
   rotasDeAnunciosArbo,
   anunciosDoMapaArbo,
   robotsPermite,
@@ -396,11 +397,11 @@ async function gravarFeed(admin: Admin, p: {
   // dentro da organização e só tem preço e data de "visto" atualizados.
   const urls = daCidade.map((a) => a.url).filter((u): u is string => !!u);
   const existentes = new Map<string, { id: string; status: string | null }>();
-  for (let i = 0; i < urls.length; i += LOTE) {
+  for (const lote of lotesDeLinks(urls)) {
     const { data, error } = await admin
       .from('opura_market_listings').select('id, source_url, listing_status')
       .eq('organization_id', organizationId).eq('city_id', cidade.id)
-      .in('source_url', urls.slice(i, i + LOTE));
+      .in('source_url', lote);
     if (error) throw new Error(`Falha ao buscar anúncios já importados: ${error.message}`);
     for (const r of data ?? []) existentes.set(r.source_url, { id: r.id, status: r.listing_status });
   }
@@ -464,11 +465,11 @@ async function gravarFeed(admin: Admin, p: {
 
   const presentes = [...new Set(p.presentes ?? [])];
   let mantidos = 0;
-  for (let i = 0; i < presentes.length; i += LOTE) {
+  for (const lote of lotesDeLinks(presentes)) {
     const { data, error } = await admin.from('opura_market_listings')
       .update({ last_seen_at: agora, listing_status: 'active', removed_at: null, ...vinculo })
       .eq('organization_id', organizationId).eq('city_id', cidade.id)
-      .in('source_url', presentes.slice(i, i + LOTE))
+      .in('source_url', lote)
       .select('id');
     if (error) throw new Error(`Falha ao atualizar anúncios que continuam na fonte: ${error.message}`);
     mantidos += data?.length ?? 0;
@@ -550,9 +551,9 @@ async function lerConexao381(admin: Admin, fonte: Fonte, cidade: Cidade, inicio:
   // Quem já está gravado nesta organização e praça não precisa de detalhe.
   const urls = anuncios.map((a) => a.url as string);
   const jaGravados = new Set<string>();
-  for (let i = 0; i < urls.length; i += LOTE) {
+  for (const lote of lotesDeLinks(urls)) {
     const { data, error } = await admin.from('opura_market_listings').select('source_url')
-      .eq('organization_id', fonte.organization_id).eq('city_id', cidade.id).in('source_url', urls.slice(i, i + LOTE));
+      .eq('organization_id', fonte.organization_id).eq('city_id', cidade.id).in('source_url', lote);
     if (error) throw new Error(`Falha ao buscar anúncios já importados: ${error.message}`);
     for (const r of data ?? []) jaGravados.add(r.source_url);
   }
@@ -633,9 +634,9 @@ async function lerSiteArbo(admin: Admin, fonte: Fonte, cidade: Cidade, inicio: n
   // Quem já está gravado nesta organização e praça.
   const jaGravados = new Set<string>();
   const urls = itens.map((x) => x.url);
-  for (let i = 0; i < urls.length; i += LOTE) {
+  for (const lote of lotesDeLinks(urls)) {
     const { data, error } = await admin.from('opura_market_listings').select('source_url')
-      .eq('organization_id', fonte.organization_id).eq('city_id', cidade.id).in('source_url', urls.slice(i, i + LOTE));
+      .eq('organization_id', fonte.organization_id).eq('city_id', cidade.id).in('source_url', lote);
     if (error) throw new Error(`Falha ao buscar anúncios já importados: ${error.message}`);
     for (const r of data ?? []) jaGravados.add(r.source_url);
   }
@@ -912,9 +913,9 @@ serve(async (req: Request) => {
       const itens = lerAnunciosDaLista(pedacos, v.url.toString());
       const urls = itens.map((i) => i.anuncio.url as string);
       const jaNaBase = new Set<string>();
-      for (let i = 0; i < urls.length; i += LOTE) {
+      for (const lote of lotesDeLinks(urls)) {
         const { data, error } = await admin.from('opura_market_listings').select('source_url')
-          .eq('organization_id', organizationId).eq('city_id', cidade.id).in('source_url', urls.slice(i, i + LOTE));
+          .eq('organization_id', organizationId).eq('city_id', cidade.id).in('source_url', lote);
         if (error) throw new Error(`Falha ao buscar anúncios já importados: ${error.message}`);
         for (const r of data ?? []) jaNaBase.add(r.source_url);
       }

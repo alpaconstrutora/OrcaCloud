@@ -1518,22 +1518,31 @@ export function fonteTemColetaDiaria(tipo: string | null | undefined): boolean {
   return !FONTES_SO_SOB_COMANDO.includes(String(tipo ?? ''));
 }
 
-/** Teto de rodadas seguidas de um clique em "Importar agora" (site Arbo). */
-export const MAX_RODADAS_SEGUIDAS = 8;
+/**
+ * Teto de SEGURANÇA de rodadas seguidas de um clique em "Importar agora" (sites
+ * Arbo e Sul Minas). Não é o que encerra a importação — quem encerra é acabar a
+ * fila ou ela parar de andar (`deveContinuarImportacao`). Até 12/12/2026 o teto
+ * era 8 e a Sul Minas (≈22 páginas por rodada) pedia um 2º clique que o usuário
+ * não tinha como adivinhar. 40 rodadas ≈ 40 min, ~900 páginas.
+ */
+export const MAX_RODADAS_SEGUIDAS = 40;
 
 /**
  * Depois de uma rodada de "Importar agora", a tela repete? Só para os sites lidos
  * pelo mapa do site (Arbo e Sul Minas; na Sul Minas o clique é o comando, e cada
  * página espera o intervalo lento da fonte), enquanto ficaram anúncios para a
- * próxima rodada E esta leu algum (sem progresso, repetir não adianta), até o
- * teto. A Conexão 381 fica em uma rodada por clique (decisão de 10/10/2026).
+ * próxima rodada, esta leu algum E a fila diminuiu desde a rodada anterior (página
+ * que sempre falha ocupa a rodada sem a fila andar: repetir não adianta). A
+ * Conexão 381 fica em uma rodada por clique (decisão de 10/10/2026).
  */
 export function deveContinuarImportacao(
   tipo: string,
   detalhes: { adiados: number; buscados: number; semDetalhe: number } | null | undefined,
   rodadasFeitas: number,
+  adiadosDaRodadaAnterior: number | null = null,
 ): boolean {
   if (!['site_arbo', 'site_sulminas'].includes(tipo) || rodadasFeitas >= MAX_RODADAS_SEGUIDAS || !detalhes) return false;
+  if (adiadosDaRodadaAnterior != null && detalhes.adiados >= adiadosDaRodadaAnterior) return false;
   return detalhes.adiados > 0 && detalhes.buscados + detalhes.semDetalhe > 0;
 }
 

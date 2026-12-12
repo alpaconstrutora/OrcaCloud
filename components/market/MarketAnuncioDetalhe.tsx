@@ -11,7 +11,9 @@ interface Props {
   onClose: () => void;
   /** Abre o mapa para o usuário clicar onde fica o imóvel (precisão 'manual'). */
   onAjustarPosicao?: (a: OpuraMarketListing) => void;
-  /** Por que não pode ajustar (anúncio global, de outra organização, "Todas"…). */
+  /** Grava o bairro escolhido à mão (regra em utils/opuraMarketBairroDoAnuncio). */
+  onGravarBairro?: (a: OpuraMarketListing, bairro: OpuraMarketNeighborhood) => Promise<void>;
+  /** Por que não pode ajustar posição nem bairro (anúncio global, de outra organização, "Todas"…). */
   motivoSemAjuste?: string;
 }
 
@@ -33,8 +35,29 @@ function Ficha({ rotulo, valor }: { rotulo: string; valor: React.ReactNode }) {
   );
 }
 
-export default function MarketAnuncioDetalhe({ anuncio: a, cities, neighborhoods, onClose, onAjustarPosicao, motivoSemAjuste }: Props) {
+export default function MarketAnuncioDetalhe({ anuncio: a, cities, neighborhoods, onClose, onAjustarPosicao, onGravarBairro, motivoSemAjuste }: Props) {
+  const [bairroId, setBairroId] = React.useState('');
+  const [gravando, setGravando] = React.useState(false);
+  React.useEffect(() => { setBairroId(a?.neighborhoodId ?? ''); }, [a?.id, a?.neighborhoodId]);
   if (!a) return null;
+  const bairrosDaCidade = neighborhoods
+    .filter(n => n.cityId === a.cityId)
+    .sort((x, y) => x.name.localeCompare(y.name, 'pt-BR'));
+  const escolhido = bairrosDaCidade.find(n => n.id === bairroId) ?? null;
+  const motivoSemGravarBairro = motivoSemAjuste
+    ?? (gravando ? 'Gravando…'
+      : !escolhido ? 'Escolha o bairro na lista.'
+      : escolhido.id === a.neighborhoodId ? 'Este já é o bairro do anúncio.'
+      : undefined);
+  const gravarBairro = async () => {
+    if (!onGravarBairro || !escolhido || motivoSemGravarBairro) return;
+    setGravando(true);
+    try {
+      await onGravarBairro(a, escolhido);
+    } finally {
+      setGravando(false);
+    }
+  };
   const cidade = cities.find(c => c.id === a.cityId);
   const posicao = a.geoPrecision ? POSICAO[a.geoPrecision] ?? 'Origem da posição não registrada'
     : a.latitude != null ? 'Origem da posição não registrada'
@@ -72,6 +95,38 @@ export default function MarketAnuncioDetalhe({ anuncio: a, cities, neighborhoods
                 <span className="block font-extrabold text-slate-700 mt-0.5">{nomeDoBairro(a, neighborhoods)}</span>
               </div>
             </div>
+            {onGravarBairro && !motivoSemAjuste && (
+              <div className="border-t border-slate-100/70 pt-2 space-y-1.5">
+                <label htmlFor="bairro-do-anuncio" className="block text-xs font-semibold text-slate-500">
+                  {a.neighborhoodId ? 'Trocar o bairro' : 'Escolher o bairro'}
+                </label>
+                <div className="flex items-center gap-2">
+                  <select
+                    id="bairro-do-anuncio"
+                    value={bairroId}
+                    onChange={(e) => setBairroId(e.target.value)}
+                    className="flex-1 min-w-0 px-3 h-9 bg-white border border-gray-300 rounded-[6px] text-sm text-gray-800 outline-none focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500"
+                  >
+                    <option value="">Selecione…</option>
+                    {bairrosDaCidade.map(n => (
+                      <option key={n.id} value={n.id}>{n.name}{n.centroidLat == null ? ' (sem ponto)' : ''}</option>
+                    ))}
+                  </select>
+                  <button
+                    type="button"
+                    onClick={gravarBairro}
+                    disabled={!!motivoSemGravarBairro}
+                    title={motivoSemGravarBairro ?? 'Grava o bairro. Sem posição exata, o anúncio vai para o ponto do bairro.'}
+                    className="h-9 px-3.5 bg-blue-600 text-white rounded-[6px] hover:bg-blue-700 font-medium text-[13px] shrink-0 disabled:opacity-50 disabled:cursor-not-allowed"
+                  >
+                    {gravando ? 'Gravando…' : 'Gravar bairro'}
+                  </button>
+                </div>
+                <p className="text-xs text-slate-500">
+                  Use o link original para conferir onde fica. Sem posição exata, o anúncio passa para o ponto do bairro; posição marcada à mão ou vinda da fonte não muda.
+                </p>
+              </div>
+            )}
             {a.address && (
               <div className="border-t border-slate-100/70 pt-2">
                 <span className="block text-[9px] text-slate-400 font-bold uppercase">Endereço</span>

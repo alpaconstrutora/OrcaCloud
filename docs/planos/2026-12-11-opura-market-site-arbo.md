@@ -212,3 +212,11 @@ Site Arbo, medido em 11/12/2026:
     (`semPreco` → `pulados`; o estado antigo do site Arbo é lido pelos dois nomes). ~32 ganham
     bairro pelo título (`bairroDoTitulo`). "Colar link" de anúncio da Sul Minas usa o mesmo leitor.
   - Migration `aplicar_20271212300000_opura_market_fonte_sulminas.sql`.
+- 12/12/2026 — **bairro à mão no anúncio** (para a Sul Minas, que não publica bairro): no detalhe
+  do anúncio, "Escolher o bairro" (bairros cadastrados da cidade, "(sem ponto)" marcado) + "Gravar
+  bairro". Grava `neighborhood_id` e o nome em `neighborhood_name_raw` (senão o gatilho do cadastro
+  podia religar pelo nome antigo). Posição: só a do bairro (ou nenhuma) muda — vai para o ponto do
+  bairro escolhido, ou fica sem posição se ele ainda não tem ponto; fonte/endereço/rua/manual não
+  mudam (`atualizacaoDoBairro`). Ponto de bairro não entra na deduplicação
+  (`fn_deduplicate_market_listing` só olha posição exata). Tabela: "Só sem bairro (N)" e ação
+  "Detalhes" (antes o detalhe só abria pelo painel do mapa, inalcançável para anúncio sem posição).

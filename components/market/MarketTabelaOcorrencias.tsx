@@ -37,9 +37,11 @@ interface Props {
   onSearchChange: (v: string) => void;
   filtroFonte: React.ReactNode;
   onVerNoMapa: (l: OpuraMarketListing) => void;
+  /** Abre o detalhe do anúncio (onde se escolhe o bairro). */
+  onDetalhes: (l: OpuraMarketListing) => void;
 }
 
-export default function MarketTabelaOcorrencias({ rows, neighborhoods, search, onSearchChange, filtroFonte, onVerNoMapa }: Props) {
+export default function MarketTabelaOcorrencias({ rows, neighborhoods, search, onSearchChange, filtroFonte, onVerNoMapa, onDetalhes }: Props) {
   const celula = (key: string, l: OpuraMarketListing): React.ReactNode => {
     const n = (v: number | null | undefined) => <span className="text-sm font-normal text-gray-600">{v || '-'}</span>;
     switch (key) {
@@ -74,8 +76,16 @@ export default function MarketTabelaOcorrencias({ rows, neighborhoods, search, o
       filters={filtroFonte}
       onRowClick={onVerNoMapa}
       actions={{
-        width: 120,
+        width: 190,
         render: l => (
+          <div className="flex items-center gap-3">
+          <button
+            type="button"
+            onClick={(e) => { e.stopPropagation(); onDetalhes(l); }}
+            className="text-blue-600 hover:text-blue-800 text-sm font-medium whitespace-nowrap"
+          >
+            Detalhes
+          </button>
           <button
             type="button"
             onClick={(e) => { e.stopPropagation(); onVerNoMapa(l); }}
@@ -85,6 +95,7 @@ export default function MarketTabelaOcorrencias({ rows, neighborhoods, search, o
           >
             Ver no mapa
           </button>
+          </div>
         ),
       }}
       empty={{ icon: <span className="text-3xl">📂</span>, title: 'Nenhum anúncio encontrado', subtitle: 'Tente ajustar a busca ou a fonte.' }}

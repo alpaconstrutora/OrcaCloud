@@ -24,6 +24,7 @@ import { saleUnitClassifier, type SaleUnitStatus } from '../lib/salesAnalysis';
 import type { EmpreendimentoFloor } from '../types/empreendimento';
 import type { EntornoDoEspelho } from './espelhoEntorno';
 import type { MapaDoLazer } from './espelhoMapaDoLazer';
+import type { PlantaDoPredio } from './espelhoPlantaDoAndar';
 
 /** O contorno da torre como a Planta o desenhou: o anel do Bloco (mm), a frente do lote e o norte do desenho. */
 export interface ContornoDaTorre {
@@ -33,7 +34,12 @@ export interface ContornoDaTorre {
   rotacaoNorteDeg?: number | null;
 }
 
-export type TorreDoEspelho = TorreParaEstrutura & { units_per_floor?: number | null; contorno?: ContornoDaTorre | null };
+export type TorreDoEspelho = TorreParaEstrutura & {
+  units_per_floor?: number | null;
+  contorno?: ContornoDaTorre | null;
+  /** A planta de cada andar enviada pela Planta (P2), já com os ids das unidades do desenho; null = sem planta. */
+  planta?: PlantaDoPredio | null;
+};
 
 /** As folgas do desenho esquemático (torre sem contorno da Planta). */
 export interface HipotesesDoEspelho {
@@ -86,6 +92,8 @@ export interface TorreNaCena {
   topoMm: number;
   pisos: number;
   unidades: number;
+  /** A planta de cada andar (P2): "Planta do andar" na lista. null = desligado com o motivo. */
+  planta: PlantaDoPredio | null;
 }
 
 /** O sol e os vizinhos do lugar (E4), com a frente do lote das torres da Planta (para a frase por fachada). */
@@ -276,6 +284,7 @@ export function montarCenaDoEspelho(entrada: EntradaDaCena): CenaDoEspelho {
       topoMm: Math.max(...daTorre.map((p) => p.topoMm)),
       pisos: m.pisos.length,
       unidades: daTorre.filter((p) => p.unitId).length,
+      planta: m.t.planta ?? null,
     });
   }
 

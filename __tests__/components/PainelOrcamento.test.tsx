@@ -542,3 +542,28 @@ describe('PainelOrcamento · bloco das peças do guarda-corpo', () => {
     expect(linhas.slice(0, i).some((r) => /KIT-PORTA/.test(r.textContent ?? ''))).toBe(true);
   });
 });
+
+describe('PainelOrcamento · bloco das partes da escada (frente 3c, entrega 2)', () => {
+  it('a prévia mostra as partes da escada num bloco próprio, depois das peças do guarda-corpo', async () => {
+    preverLancamentos.mockResolvedValue({
+      entries: [
+        { id: 'bp:std_1:escada-parte:DEGRAU:GR', sinapiItem: { code: 'GR', description: 'Granito', unit: 'M2', price: 80 }, quantity: 4.2, phase: '', group: 'Escadas — partes' },
+        { id: 'bp:std_1:guarda-corpo-peca:REPETIDA:MT-1', sinapiItem: { code: 'MT-1', description: 'Montante', unit: 'UN', price: 30 }, quantity: 3, phase: '', group: 'Guarda-corpos — peças' },
+        { id: 'bp:std_1:esquadria:p1', sinapiItem: { code: 'KIT-PORTA', description: 'Porta', unit: 'UN', price: 50 }, quantity: 2, phase: '', group: 'Esquadrias' },
+      ],
+      divergencias: [],
+      contexto: CONTEXTO,
+      totalEstimado: 526,
+      cobertura: COBERTURA,
+    });
+    await montar();
+    await userEvent.click(screen.getByRole('button', { name: /prévia/i }));
+    const escada = await screen.findByRole('rowheader', { name: 'Escadas — partes' });
+    const pecas = screen.getByRole('rowheader', { name: 'Guarda-corpos — peças' });
+    const linhas = screen.getAllByRole('row');
+    const i = linhas.findIndex((r) => r.contains(escada));
+    expect(linhas[i + 1]).toHaveTextContent('GR');
+    expect(linhas.findIndex((r) => r.contains(pecas))).toBeLessThan(i);
+    expect(linhas.slice(0, i).some((r) => /KIT-PORTA/.test(r.textContent ?? ''))).toBe(true);
+  });
+});

@@ -110,10 +110,10 @@ export default function TelaModelosDeComponentes({ catalogo, esquadrias, materia
         />
       )}
       {editor && modelosDoCatalogo && editor.familia === 'COMPONENTE' && (
-        <EditorDeModeloDeComponente tipos={catalogo.tipos} inicial={editor.inicial} usos={(nome) => modelosDoCatalogo.usos('COMPONENTE', nome)} onGravar={gravar} onFechar={() => setEditor(null)} />
+        <EditorDeModeloDeComponente tipos={catalogo.tipos} inicial={editor.inicial} usos={(nome) => modelosDoCatalogo.usos('COMPONENTE', nome)} materiais={materiais} onGravar={gravar} onFechar={() => setEditor(null)} />
       )}
       {editor && modelosDoCatalogo && editor.familia === 'ESCADA' && (
-        <EditorDeModeloDeEscada tipos={catalogo.tipos} inicial={editor.inicial} usos={(nome) => modelosDoCatalogo.usos('ESCADA', nome)} onGravar={gravar} onFechar={() => setEditor(null)} />
+        <EditorDeModeloDeEscada tipos={catalogo.tipos} inicial={editor.inicial} usos={(nome) => modelosDoCatalogo.usos('ESCADA', nome)} materiais={materiais} onGravar={gravar} onFechar={() => setEditor(null)} />
       )}
     </div>
   );

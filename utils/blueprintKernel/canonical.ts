@@ -85,6 +85,7 @@ import {
   type TipoDeNucleo,
   type TipoDeVaga,
   type TipoDeComponente,
+  normalizarMateriaisDaPeca,
   type FamiliaDeComponente,
   type TipoDeGuardaCorpo,
   type MaterialDeGuardaCorpo,
@@ -113,6 +114,11 @@ import {
   PARTES_DA_ESQUADRIA,
   type AcessorioDaUnidade,
   type ClassificacaoNbr12721,
+  PARTES_DA_ESCADA,
+  PARTES_DO_COMPONENTE,
+  type MateriaisDaPeca,
+  type ParteDaEscada,
+  type ParteDoComponente,
 } from './model';
 import { recomputeSpaces } from './arrangement';
 import { type AlinhamentoParede } from './geom';
@@ -236,6 +242,24 @@ function materiaisCanonicos(m: MateriaisDaEsquadria): MateriaisDaEsquadria {
   const saida: MateriaisDaEsquadria = {};
   for (const p of PARTES_DA_ESQUADRIA) if (m[p]) saida[p] = m[p];
   return saida;
+}
+
+/** MATERIAL POR PARTE NO COMPONENTE E NA ESCADA (0.121.0): na ordem das partes; vazio = ausente (o hash de antes). */
+function materiaisDaPecaCanonicos(m: Readonly<Record<string, string>> | undefined, partes: readonly string[]): Record<string, string> | undefined {
+  if (!m) return undefined;
+  const saida: Record<string, string> = {};
+  for (const p of partes) if (m[p]) saida[p] = m[p];
+  return Object.keys(saida).length > 0 ? saida : undefined;
+}
+
+/**
+ * Os materiais da peça RELIDOS do payload, na forma normal do kernel (ordem das partes, aparados). O payload volta do
+ * banco como JSONB, que reordena as chaves por (comprimento, bytes) — sem isto a bancada com tampo e cuba reabria fora
+ * da forma normal e o invariante recusava qualquer comando (revisão final da 3c, entrega 2).
+ */
+function comMateriaisRelidos<P extends string>(m: Readonly<Record<string, string>> | undefined, partes: readonly P[], onde: string, erro: 'BAD_COMPONENT' | 'BAD_STAIR'): { materiais?: MateriaisDaPeca<P> } {
+  const n = normalizarMateriaisDaPeca(m, partes, onde, erro);
+  return n ? { materiais: n } : {};
 }
 
 /** Peça do guarda-corpo com as chaves em ordem fixa e os opcionais só quando presentes (0.119.0). */
@@ -607,6 +631,8 @@ function projetar(model: BlueprintModel): {
       veicular: e.veicular ? (true as const) : undefined,
       // MODELO (0.120.0): só quando há.
       modelo: e.modelo,
+      // MATERIAL POR PARTE (0.121.0): só quando há.
+      materiais: materiaisDaPecaCanonicos(e.materiais, PARTES_DA_ESCADA),
     }),
     (x, y) =>
       nivel(x.levelId) - nivel(y.levelId) ||
@@ -679,6 +705,8 @@ function projetar(model: BlueprintModel): {
       descricao: c.descricao,
       ligaAoPonto: c.ligaAoPonto,
       ligaAoPontoEletrico: c.ligaAoPontoEletrico,
+      // MATERIAL POR PARTE (0.121.0): só quando há.
+      materiais: materiaisDaPecaCanonicos(c.materiais, PARTES_DO_COMPONENTE[c.tipoId] ?? []),
     }),
     (x, y) => nivel(x.levelId) - nivel(y.levelId) || x.at.x - y.at.x || x.at.y - y.at.y || cmpStr(x.tipoId, y.tipoId),
   );
@@ -1756,6 +1784,8 @@ export interface CanonicalPayload {
     veicular?: true;
     /** MODELO (0.120.0). */
     modelo?: string;
+    /** MATERIAL POR PARTE (0.121.0): DEGRAU/ESPELHO → código. */
+    materiais?: Record<string, string>;
   }[];
   /** Vagas de garagem. Ausente sob kernel < 0.40.0 e em desenho sem nenhuma. */
   vagas?: {
@@ -1799,6 +1829,8 @@ export interface CanonicalPayload {
     descricao?: string;
     ligaAoPonto?: TipoDePontoHidraulico;
     ligaAoPontoEletrico?: TipoDePontoEletrico;
+    /** MATERIAL POR PARTE (0.121.0): parte → código. */
+    materiais?: Record<string, string>;
   }[];
   /** Guarda-corpos e corrimãos. Ausente sob kernel < 0.44.0 e em desenho sem nenhum. */
   guardaCorpos?: {
@@ -2409,6 +2441,8 @@ export function modelFromCanonicalPayload(payload: CanonicalPayload): BlueprintM
       ...(typeof e.desdeCotaMm === 'number' ? { desdeCotaMm: e.desdeCotaMm } : {}),
       ...(e.veicular === true && e.tipo === 'RAMPA' ? { veicular: true } : {}),
       ...(e.modelo ? { modelo: e.modelo } : {}),
+      // ⚠️ Relido do JSONB, as chaves vêm na ordem do Postgres (comprimento, bytes): volta à ordem das partes.
+      ...comMateriaisRelidos(e.materiais, PARTES_DA_ESCADA, 'a escada', 'BAD_STAIR'),
     });
   });
 
@@ -2455,6 +2489,7 @@ export function modelFromCanonicalPayload(payload: CanonicalPayload): BlueprintM
       ...(c.descricao ? { descricao: c.descricao } : {}),
       ...(c.ligaAoPonto ? { ligaAoPonto: c.ligaAoPonto } : {}),
       ...(c.ligaAoPontoEletrico ? { ligaAoPontoEletrico: c.ligaAoPontoEletrico } : {}),
+      ...comMateriaisRelidos(c.materiais, PARTES_DO_COMPONENTE[c.tipoId] ?? [], 'o componente', 'BAD_COMPONENT'),
     });
   });
   // FAMÍLIAS ANINHADAS: o pai por índice, depois de todos existirem (pai fora da lista = filho solto).

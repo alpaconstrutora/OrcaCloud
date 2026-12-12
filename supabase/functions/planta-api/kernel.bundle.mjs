@@ -1,7 +1,7 @@
 // GERADO por scripts/build-planta-api-kernel.mjs — não editar. Reexporta o kernel da Planta Inteligente para a Edge Function planta-api.
 
 // utils/blueprintKernel/units.ts
-var KERNEL_VERSION = "blueprint-kernel-ts-0.120.0";
+var KERNEL_VERSION = "blueprint-kernel-ts-0.121.0";
 var DEFAULT_TOLERANCE_MM = 5;
 var MAX_COORD_MM = 1e6;
 var KernelError = class extends Error {
@@ -614,6 +614,44 @@ function contornoEmPlanta(s2) {
 }
 var ROTULO_DO_TIPO_DE_VAGA = { COMUM: "Comum", PCD: "PCD", IDOSO: "Idoso", MOTO: "Moto" };
 var ROTULO_DA_FAMILIA_DE_COMPONENTE = { MOBILIARIO: "Mobili\xE1rio", LOUCA: "Lou\xE7a", BANCADA: "Bancada", ARMARIO: "Arm\xE1rio", EQUIPAMENTO: "Equipamento", CLIMATIZACAO: "Climatiza\xE7\xE3o" };
+var TIPOS_DE_COMPONENTE = [
+  "CAMA_CASAL",
+  "CAMA_SOLTEIRO",
+  "CRIADO",
+  "ARMARIO",
+  "ESTANTE",
+  "SOFA",
+  "POLTRONA",
+  "MESA_JANTAR",
+  "CADEIRA",
+  "RACK",
+  "ESCRIVANINHA",
+  "BANCADA",
+  "BANCADA_SECA",
+  "GELADEIRA",
+  "FOGAO",
+  "TANQUE",
+  "MAQUINA",
+  "VASO",
+  "LAVATORIO",
+  "BOX",
+  // HVAC MÍNIMO (E11.1): reserva de espaço para equipamento — não é o equipamento
+  // dimensionado, é o LUGAR dele, com folga, para o clash pegar cedo.
+  "CONDENSADORA",
+  "EVAPORADORA",
+  "CASA_DE_MAQUINAS",
+  "EXAUSTOR",
+  // OUTRO (0.120.0, frente 3c): a peça GENÉRICA — caixa com o nome do modelo dentro — para o que ainda não tem tipo
+  // próprio (banheira, bidê, churrasqueira…). O ponto que ela pede é declarado na PEÇA (`ligaAoPonto*`), só nela.
+  // Tipo novo = uma entrada aqui e no catálogo + o desenho em `blueprintSimbolosMobiliario`.
+  "OUTRO",
+  // FAMÍLIAS ANINHADAS (0.52.0, backlog P2 — P2.18): o CONJUNTO é um componente
+  // que contém outros (os filhos levam `paiUid`). Ver `CONJUNTOS_DE_COMPONENTES`.
+  "CONJUNTO_BANHEIRO",
+  "CONJUNTO_JANTAR",
+  "CONJUNTO_DORMITORIO",
+  "CONJUNTO_COZINHA"
+];
 var CATALOGO_DE_COMPONENTES = {
   CAMA_CASAL: { rotulo: "Cama de casal", familia: "MOBILIARIO", larguraMm: 1400, profundidadeMm: 1900, alturaMm: 500, simbolo: "CAMA" },
   CAMA_SOLTEIRO: { rotulo: "Cama de solteiro", familia: "MOBILIARIO", larguraMm: 900, profundidadeMm: 1900, alturaMm: 500, simbolo: "CAMA" },
@@ -676,6 +714,39 @@ var CONJUNTOS_DE_COMPONENTES = {
     { tipoId: "GELADEIRA", dxMm: 1200, dyMm: 0, rotacaoGraus: 0 }
   ]
 };
+var PARTES_EXTRAS = {
+  VASO: ["ASSENTO"],
+  BANCADA: ["FRENTE", "TAMPO", "CUBA"],
+  BANCADA_SECA: ["FRENTE"],
+  ARMARIO: ["FRENTE"],
+  CRIADO: ["FRENTE"],
+  ESCRIVANINHA: ["FRENTE"],
+  GELADEIRA: ["FRENTE"],
+  FOGAO: ["FRENTE"],
+  MAQUINA: ["FRENTE"],
+  BOX: ["FRENTE"]
+};
+var PARTES_DO_COMPONENTE = Object.fromEntries(
+  TIPOS_DE_COMPONENTE.map((t) => [t, CONJUNTOS_DE_COMPONENTES[t] ? [] : ["CORPO", ...PARTES_EXTRAS[t] ?? []]])
+);
+var PARTES_DA_ESCADA = ["DEGRAU", "ESPELHO"];
+function normalizarMateriaisDaPeca(m, partes, onde, erro) {
+  if (m == null) return void 0;
+  if (typeof m !== "object" || Array.isArray(m)) throw new KernelError(erro, `Materiais em ${onde} n\xE3o s\xE3o um objeto`);
+  const saida = {};
+  for (const [parte, valor] of Object.entries(m)) {
+    if (!partes.includes(parte)) throw new KernelError(erro, `Parte sem material em ${onde}: ${parte} (o tipo tem ${partes.join(", ") || "nenhuma"})`);
+    if (valor == null) continue;
+    if (typeof valor !== "string") throw new KernelError(erro, `C\xF3digo do material de ${parte} em ${onde} n\xE3o \xE9 texto`);
+    const codigo = valor.trim();
+    if (!codigo) continue;
+    if (/\s/.test(codigo)) throw new KernelError(erro, `C\xF3digo do material de ${parte} em ${onde} n\xE3o pode ter espa\xE7o: "${codigo}"`);
+    saida[parte] = codigo;
+  }
+  const ordenado = {};
+  for (const p of partes) if (saida[p]) ordenado[p] = saida[p];
+  return Object.keys(ordenado).length > 0 ? ordenado : void 0;
+}
 var ehConjunto = (tipoId) => CONJUNTOS_DE_COMPONENTES[tipoId] !== void 0;
 var ROTULO_DO_MATERIAL_DE_GUARDA_CORPO = { METALICO: "Met\xE1lico (gradil)", VIDRO: "Vidro", ALVENARIA: "Alvenaria (mureta)", MADEIRA: "Madeira", INOX: "A\xE7o inox" };
 var ESPESSURA_NOMINAL_DO_GUARDA_CORPO_MM = 50;
@@ -2240,6 +2311,16 @@ function materiaisCanonicos(m) {
   for (const p of PARTES_DA_ESQUADRIA) if (m[p]) saida[p] = m[p];
   return saida;
 }
+function materiaisDaPecaCanonicos(m, partes) {
+  if (!m) return void 0;
+  const saida = {};
+  for (const p of partes) if (m[p]) saida[p] = m[p];
+  return Object.keys(saida).length > 0 ? saida : void 0;
+}
+function comMateriaisRelidos(m, partes, onde, erro) {
+  const n4 = normalizarMateriaisDaPeca(m, partes, onde, erro);
+  return n4 ? { materiais: n4 } : {};
+}
 function pecaCanonica(p) {
   return {
     id: p.id,
@@ -2517,7 +2598,9 @@ function projetar(model) {
       // RAMPA DE VEÍCULOS (0.104.0): só quando marcada.
       veicular: e.veicular ? true : void 0,
       // MODELO (0.120.0): só quando há.
-      modelo: e.modelo
+      modelo: e.modelo,
+      // MATERIAL POR PARTE (0.121.0): só quando há.
+      materiais: materiaisDaPecaCanonicos(e.materiais, PARTES_DA_ESCADA)
     }),
     (x, y) => nivel(x.levelId) - nivel(y.levelId) || x.pontos[0].x - y.pontos[0].x || x.pontos[0].y - y.pontos[0].y
   );
@@ -2576,7 +2659,9 @@ function projetar(model) {
       itemCode: c.itemCode,
       descricao: c.descricao,
       ligaAoPonto: c.ligaAoPonto,
-      ligaAoPontoEletrico: c.ligaAoPontoEletrico
+      ligaAoPontoEletrico: c.ligaAoPontoEletrico,
+      // MATERIAL POR PARTE (0.121.0): só quando há.
+      materiais: materiaisDaPecaCanonicos(c.materiais, PARTES_DO_COMPONENTE[c.tipoId] ?? [])
     }),
     (x, y) => nivel(x.levelId) - nivel(y.levelId) || x.at.x - y.at.x || x.at.y - y.at.y || cmpStr(x.tipoId, y.tipoId)
   );
@@ -3426,7 +3511,9 @@ function modelFromCanonicalPayload(payload) {
       ...e.protecao ? { protecao: e.protecao } : {},
       ...typeof e.desdeCotaMm === "number" ? { desdeCotaMm: e.desdeCotaMm } : {},
       ...e.veicular === true && e.tipo === "RAMPA" ? { veicular: true } : {},
-      ...e.modelo ? { modelo: e.modelo } : {}
+      ...e.modelo ? { modelo: e.modelo } : {},
+      // ⚠️ Relido do JSONB, as chaves vêm na ordem do Postgres (comprimento, bytes): volta à ordem das partes.
+      ...comMateriaisRelidos(e.materiais, PARTES_DA_ESCADA, "a escada", "BAD_STAIR")
     });
   });
   const vagas = payload.vagas ?? [];
@@ -3470,7 +3557,8 @@ function modelFromCanonicalPayload(payload) {
       ...c.itemCode ? { itemCode: c.itemCode } : {},
       ...c.descricao ? { descricao: c.descricao } : {},
       ...c.ligaAoPonto ? { ligaAoPonto: c.ligaAoPonto } : {},
-      ...c.ligaAoPontoEletrico ? { ligaAoPontoEletrico: c.ligaAoPontoEletrico } : {}
+      ...c.ligaAoPontoEletrico ? { ligaAoPontoEletrico: c.ligaAoPontoEletrico } : {},
+      ...comMateriaisRelidos(c.materiais, PARTES_DO_COMPONENTE[c.tipoId] ?? [], "o componente", "BAD_COMPONENT")
     });
   });
   componentes.forEach((c, i) => {

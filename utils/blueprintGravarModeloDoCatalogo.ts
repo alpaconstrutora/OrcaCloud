@@ -11,7 +11,8 @@
  *   - a peça se reconhece pelo `modelo` gravado nela (o nome), na família; peça sem modelo nunca é alcançada.
  * As dependências (serviço, desenho, pergunta) vêm de quem chama — o `BlueprintEditor`.
  */
-import { applyBatch, CATALOGO_DE_COMPONENTES, type BlueprintModel, type Command, type Componente, type Escada } from './blueprintKernel';
+import { applyBatch, CATALOGO_DE_COMPONENTES, PARTES_DA_ESCADA, PARTES_DO_COMPONENTE, type BlueprintModel, type Command, type Componente, type Escada } from './blueprintKernel';
+import { materiaisDasPartes } from './blueprintPartesDoComponente';
 import type { PropriedadesDeComponente, PropriedadesDeEscada, PropriedadesDoTipo } from './blueprintTipos';
 import type { FamiliaComVariacoes } from './blueprintVariacoesDoCatalogo';
 
@@ -87,6 +88,11 @@ function comandoDoComponente(c: Componente, antes: PropriedadesDeComponente, dep
       if (v !== (c[k] ?? null)) Object.assign(campos, { [k]: v });
     }
   }
+  // Entrega 2: o material por parte segue o modelo quando a peça tinha o do modelo antigo (o objeto inteiro, como o
+  // item); só as partes do tipo da peça vão (o kernel recusa as outras).
+  const partes = PARTES_DO_COMPONENTE[c.tipoId] ?? [];
+  const materiais = seguir(c.materiais ?? null, materiaisDasPartes(antes.materiais, partes) ?? null, materiaisDasPartes(depois.materiais, partes) ?? null);
+  if (!mesmo(materiais, c.materiais)) campos.materiais = materiais;
   if (c.modelo !== nome) campos.modelo = nome;
   return Object.keys(campos).length > 2 ? campos : null;
 }
@@ -99,6 +105,8 @@ function comandoDaEscada(e: Escada, antes: PropriedadesDeEscada, depois: Proprie
       if (v !== e[k]) campos[k] = v;
     }
   }
+  const materiais = seguir(e.materiais ?? null, materiaisDasPartes(antes.materiais, PARTES_DA_ESCADA) ?? null, materiaisDasPartes(depois.materiais, PARTES_DA_ESCADA) ?? null);
+  if (!mesmo(materiais, e.materiais)) campos.materiais = materiais;
   if (e.modelo !== nome) campos.modelo = nome;
   return Object.keys(campos).length > 2 ? campos : null;
 }

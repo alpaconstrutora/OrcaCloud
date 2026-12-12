@@ -45,6 +45,7 @@ import { acabamentosDoAmbiente, areaUtilDoAmbiente, paredesDaArea, contornoEmPla
 import { linhasDoPadrao } from './blueprintPadroes';
 import { simboloDaElevacao, simboloDasFolhas } from './blueprintFolhas';
 import { pinturasDasPartes, type PinturaNaVista } from './blueprintAparenciaDaParte';
+import { hachuraEmPlanta, pinturaEmPlanta } from './blueprintPartesDoComponente';
 import { desenhaPorPecas, pegadasDoGuardaCorpo, tracosSimplesDoGuardaCorpo } from './blueprintGuardaCorpoPecas';
 import { cantosDoSolido, paredesDoGuardaCorpo, pinturasDoGuardaCorpo, solidosDaVista } from './blueprintGuardaCorpoNaVista';
 import type { Material } from './blueprintMateriais';
@@ -770,7 +771,10 @@ export function desenharPlanta(
       // O CONJUNTO é agrupamento: os filhos desenham por si (pintar a caixa dele cobriria a sala).
       if (ehConjunto(c.tipoId)) continue;
       const { contorno, linhas, cores } = simboloNoMundo(c, { detalhe: opcoes.denominador <= DENOMINADOR_MAXIMO_DO_DETALHE });
-      d.poligono(contorno.map((p) => ({ x: px(p.x), y: py(p.y) })), cores.fundo);
+      // 3c, entrega 2: com material na parte que se vê de cima, o fundo é a cor dele (já sobre o branco do papel).
+      const pintura = pinturaEmPlanta(c, opcoes.materiaisPorCodigo);
+      d.poligono(contorno.map((p) => ({ x: px(p.x), y: py(p.y) })), pintura?.fundoNoPapel ?? cores.fundo);
+      desenharHachuraDaPeca(d, hachuraEmPlanta(pintura, contorno, (c.rotacaoGraus * Math.PI) / 180), px, py);
       for (const l of linhas) linhaDoMobiliario(d, l.pts.map((p) => ({ x: px(p.x), y: py(p.y) })), l.pena, l.tracejado, cores.traco);
       textoDoOutro(d, c, px, py);
     }
@@ -799,7 +803,12 @@ export function desenharPlanta(
     for (const c of model.componentes ?? []) {
       // O CONJUNTO é agrupamento: os filhos desenham por si.
       if (ehConjunto(c.tipoId)) continue;
-      for (const l of simboloNoMundo(c, { detalhe }).linhas) linhaDoMobiliario(d, l.pts.map((p) => ({ x: px(p.x), y: py(p.y) })), l.pena, l.tracejado, COR_DO_MOBILIARIO);
+      const simbolo = simboloNoMundo(c, { detalhe });
+      // 3c, entrega 2: a peça com material ganha a cor e a hachura dele embaixo dos traços; sem material, só os traços.
+      const pintura = pinturaEmPlanta(c, opcoes.materiaisPorCodigo);
+      if (pintura?.fundoNoPapel) d.poligono(simbolo.contorno.map((p) => ({ x: px(p.x), y: py(p.y) })), pintura.fundoNoPapel);
+      desenharHachuraDaPeca(d, hachuraEmPlanta(pintura, simbolo.contorno, (c.rotacaoGraus * Math.PI) / 180), px, py);
+      for (const l of simbolo.linhas) linhaDoMobiliario(d, l.pts.map((p) => ({ x: px(p.x), y: py(p.y) })), l.pena, l.tracejado, COR_DO_MOBILIARIO);
       textoDoOutro(d, c, px, py);
     }
   }
@@ -1528,6 +1537,11 @@ export function enquadrarElevacao(
  * Frente 3a, aparência: as partes da esquadria (fachada ou corte) — preenchimento, hachura do material e contorno
  * fino, nessa ordem. O QUE pintar vem de `pinturasDasPartes` (a mesma conta da tela).
  */
+/** A hachura do material da peça em planta (3c, entrega 2): o traço fino da hachura de material. */
+function desenharHachuraDaPeca(d: Desenhista, linhas: ReturnType<typeof hachuraEmPlanta>, px: (x: number) => number, py: (y: number) => number): void {
+  for (const s of linhas) d.linha(px(s.a.x), py(s.a.y), px(s.b.x), py(s.b.y), { espessuraMm: 0.06, cor: COR_HACHURA_DE_MATERIAL });
+}
+
 function pintarPartesDaEsquadria(
   d: Desenhista,
   pinturas: readonly PinturaNaVista[],

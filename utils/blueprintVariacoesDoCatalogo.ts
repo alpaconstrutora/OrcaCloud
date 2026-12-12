@@ -7,7 +7,9 @@
  * pede — vale para todas; as medidas são de cada variação. Cada variação continua uma linha completa de
  * `blueprint_element_types` com `propriedades.grupo`: é o NOME dela que vai para a peça, e o kernel não muda.
  */
+import { PARTES_DA_ESCADA, PARTES_DO_COMPONENTE } from './blueprintKernel';
 import type { TipoDoCatalogo } from './blueprintCatalogoDeTipos';
+import { materiaisDasPartes } from './blueprintPartesDoComponente';
 import type { PropriedadesDeComponente, PropriedadesDeEscada, PropriedadesDoTipo } from './blueprintTipos';
 
 export { nomeDaVariacao } from './blueprintVariacoesDeEsquadria';
@@ -17,8 +19,13 @@ export type FamiliaComVariacoes = 'COMPONENTE' | 'ESCADA';
 export type ComumDoComponente = Pick<PropriedadesDeComponente, 'tipoId' | 'familiaDoComponente' | 'itemCode' | 'descricao' | 'ligaAoPonto' | 'ligaAoPontoEletrico'> & {
   /** 0 = o modelo não declara a cota (a peça fica com a dela). */
   cotaMm: number;
+  /** Entrega 2: o material de cada parte (`{}` = nenhum). Parte fora do tipo de base é descartada ao gravar. */
+  materiais?: Partial<Record<string, string>>;
 };
-export type ComumDaEscada = Pick<PropriedadesDeEscada, 'tipo' | 'alvoEspelhoMm'>;
+export type ComumDaEscada = Pick<PropriedadesDeEscada, 'tipo' | 'alvoEspelhoMm'> & {
+  /** Entrega 2: DEGRAU/ESPELHO (`{}` = nenhum). A rampa guarda o espelho e o ignora. */
+  materiais?: Partial<Record<string, string>>;
+};
 
 /** Uma linha da tabela de variações; `id` null = nova (ainda não gravada). Escada: só a largura. */
 export interface VariacaoDoCatalogo {
@@ -57,12 +64,14 @@ export function propriedadesDasVariacoes(
   return variacoes.map((v) => {
     if (familia === 'ESCADA') {
       const c = comum as ComumDaEscada;
-      const p: PropriedadesDeEscada = { familia: 'ESCADA', tipo: c.tipo, alvoEspelhoMm: c.alvoEspelhoMm, larguraMm: v.larguraMm, grupo: g };
+      const materiais = materiaisDasPartes(c.materiais, PARTES_DA_ESCADA);
+      const p: PropriedadesDeEscada = { familia: 'ESCADA', tipo: c.tipo, alvoEspelhoMm: c.alvoEspelhoMm, larguraMm: v.larguraMm, ...(materiais ? { materiais } : {}), grupo: g };
       return { id: v.id, nome: v.nome.trim(), propriedades: p };
     }
     const c = comum as ComumDoComponente;
     const item = c.itemCode?.trim();
     const descricao = c.descricao?.trim();
+    const materiais = materiaisDasPartes(c.materiais, PARTES_DO_COMPONENTE[c.tipoId] ?? []);
     const p: PropriedadesDeComponente = {
       familia: 'COMPONENTE',
       tipoId: c.tipoId,
@@ -75,6 +84,7 @@ export function propriedadesDasVariacoes(
       ...(descricao ? { descricao } : {}),
       ...(c.tipoId === 'OUTRO' && c.ligaAoPonto ? { ligaAoPonto: c.ligaAoPonto } : {}),
       ...(c.tipoId === 'OUTRO' && c.ligaAoPontoEletrico ? { ligaAoPontoEletrico: c.ligaAoPontoEletrico } : {}),
+      ...(materiais ? { materiais } : {}),
       grupo: g,
     };
     return { id: v.id, nome: v.nome.trim(), propriedades: p };

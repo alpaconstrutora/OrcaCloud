@@ -10,10 +10,12 @@
 import React from 'react';
 import EditorDeModeloComVariacoes from './EditorDeModeloComVariacoes';
 import PreviaDoComponente from './PreviaDoComponente';
+import MateriaisDasPartes from './MateriaisDasPartes';
 import { numero, useVariacoesDoCatalogo } from './useVariacoesDoCatalogo';
 import {
   CATALOGO_DE_COMPONENTES,
   FAMILIAS_DE_COMPONENTE,
+  PARTES_DO_COMPONENTE,
   ROTULO_DA_FAMILIA_DE_COMPONENTE,
   TIPOS_DE_COMPONENTE,
   TIPOS_DE_PONTO_ELETRICO,
@@ -30,6 +32,9 @@ import type { TipoDoCatalogo } from '../../utils/blueprintCatalogoDeTipos';
 import type { PropriedadesDeComponente } from '../../utils/blueprintTipos';
 import type { GravacaoDoCatalogo } from '../../utils/blueprintGravarModeloDoCatalogo';
 import type { ComumDoComponente } from '../../utils/blueprintVariacoesDoCatalogo';
+import type { Material } from '../../utils/blueprintMateriais';
+import { materiaisDasPartes, rotuloDaParte } from '../../utils/blueprintPartesDoComponente';
+import { indicePorCodigo } from '../../utils/blueprintMateriais';
 
 interface Props {
   /** Todos os modelos da organização (o nome é único dentro da família). */
@@ -40,7 +45,12 @@ interface Props {
   usos: (nome: string) => number;
   onGravar: (g: GravacaoDoCatalogo) => Promise<void>;
   onFechar: () => void;
+  /** Entrega 2: a biblioteca de materiais da organização (o material de cada parte). */
+  materiais?: readonly Material[];
 }
+
+/** Constante: um `[]` novo a cada render refaria a prévia a cada tecla (como `SEM_MATERIAIS` da esquadria). */
+const SEM_MATERIAIS: readonly Material[] = [];
 
 /** Os tipos de base que um modelo pode ter: o catálogo menos os conjuntos (o conjunto é feito de peças). */
 const TIPOS_DE_BASE = TIPOS_DE_COMPONENTE.filter((t) => !ehConjunto(t));
@@ -56,7 +66,7 @@ function comumDe(t: TipoDoCatalogo | null): ComumDoComponente {
   if (!t || t.propriedades.familia !== 'COMPONENTE') {
     const tipoId = TIPOS_DE_BASE[0];
     const f = CATALOGO_DE_COMPONENTES[tipoId];
-    return { tipoId, familiaDoComponente: f.familia, itemCode: '', descricao: '', cotaMm: f.cotaMm ?? 0 };
+    return { tipoId, familiaDoComponente: f.familia, itemCode: '', descricao: '', cotaMm: f.cotaMm ?? 0, materiais: {} };
   }
   const p = t.propriedades;
   return {
@@ -67,6 +77,7 @@ function comumDe(t: TipoDoCatalogo | null): ComumDoComponente {
     cotaMm: p.cotaMm ?? 0,
     ...(p.ligaAoPonto ? { ligaAoPonto: p.ligaAoPonto } : {}),
     ...(p.ligaAoPontoEletrico ? { ligaAoPontoEletrico: p.ligaAoPontoEletrico } : {}),
+    materiais: { ...(p.materiais ?? {}) },
   };
 }
 
@@ -84,7 +95,7 @@ const COLUNAS = [
 const campo = 'h-9 w-full rounded-[6px] border border-gray-300 bg-white px-2 text-sm text-slate-800 enabled:hover:border-gray-400 disabled:cursor-not-allowed disabled:bg-slate-50';
 const rotulo = 'mb-1 block text-sm text-slate-700';
 
-export default function EditorDeModeloDeComponente({ tipos, inicial, usos, onGravar, onFechar }: Props) {
+export default function EditorDeModeloDeComponente({ tipos, inicial, usos, onGravar, onFechar, materiais = SEM_MATERIAIS }: Props) {
   const v = useVariacoesDoCatalogo<ComumDoComponente>({
     familia: 'COMPONENTE',
     tipos,
@@ -100,16 +111,19 @@ export default function EditorDeModeloDeComponente({ tipos, inicial, usos, onGra
   function mudarTipo(tipoId: TipoDeComponente) {
     const f = CATALOGO_DE_COMPONENTES[tipoId];
     const { ligaAoPonto: _h, ligaAoPontoEletrico: _e, ...resto } = comum;
-    setComum({ ...resto, tipoId, familiaDoComponente: f.familia, cotaMm: f.cotaMm ?? 0 });
+    // A parte que o tipo novo não tem sai (o vaso tem assento, o lavatório não).
+    const materiaisDoTipo = materiaisDasPartes(comum.materiais, PARTES_DO_COMPONENTE[tipoId]) ?? {};
+    setComum({ ...resto, tipoId, familiaDoComponente: f.familia, cotaMm: f.cotaMm ?? 0, materiais: materiaisDoTipo });
     v.medidasEmTodas(medidasDoCatalogo(tipoId));
   }
 
   const atual = v.variacoes[Math.min(v.selecionada, v.variacoes.length - 1)];
   const nomeDaPrevia = atual?.nome.trim() || v.grupo.trim() || CATALOGO_DE_COMPONENTES[comum.tipoId].rotulo;
   const previa = React.useMemo(
-    () => ({ nome: nomeDaPrevia, tipoId: comum.tipoId, larguraMm: atual?.larguraMm ?? NaN, profundidadeMm: atual?.profundidadeMm ?? NaN, alturaMm: atual?.alturaMm ?? NaN, cotaMm: comum.cotaMm }),
-    [nomeDaPrevia, comum.tipoId, comum.cotaMm, atual?.larguraMm, atual?.profundidadeMm, atual?.alturaMm],
+    () => ({ nome: nomeDaPrevia, tipoId: comum.tipoId, larguraMm: atual?.larguraMm ?? NaN, profundidadeMm: atual?.profundidadeMm ?? NaN, alturaMm: atual?.alturaMm ?? NaN, cotaMm: comum.cotaMm, materiais: comum.materiais }),
+    [nomeDaPrevia, comum.tipoId, comum.cotaMm, atual?.larguraMm, atual?.profundidadeMm, atual?.alturaMm, comum.materiais],
   );
+  const porCodigo = React.useMemo(() => indicePorCodigo(materiais), [materiais]);
 
   const formulario = (
     <div className="grid grid-cols-2 gap-3">
@@ -194,6 +208,13 @@ export default function EditorDeModeloDeComponente({ tipos, inicial, usos, onGra
           <p className="col-span-2 text-[11px] text-slate-500">Ao aplicar o modelo, a peça passa a pedir este ponto; lance-o pelo "Lançar ponto" do painel da peça, como na louça do catálogo.</p>
         </>
       )}
+      <MateriaisDasPartes
+        partes={PARTES_DO_COMPONENTE[comum.tipoId].map((p) => ({ parte: p, rotulo: rotuloDaParte(comum.tipoId, p) }))}
+        atuais={comum.materiais}
+        materiais={materiais}
+        onMudar={(m) => setComum({ ...comum, materiais: m })}
+        nota="A cor e a hachura do material pintam a peça na planta e no 3D."
+      />
     </div>
   );
 
@@ -213,7 +234,7 @@ export default function EditorDeModeloDeComponente({ tipos, inicial, usos, onGra
       selecionada={v.selecionada}
       onSelecionar={v.setSelecionada}
       nomeDaPrevia={nomeDaPrevia}
-      previa={<PreviaDoComponente componente={previa} />}
+      previa={<PreviaDoComponente componente={previa} porCodigo={porCodigo} />}
       motivo={v.motivo}
       onGravar={() => onGravar(v.gravacao())}
       onFechar={onFechar}

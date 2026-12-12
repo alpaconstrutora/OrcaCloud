@@ -8,8 +8,10 @@
  */
 import React, { useDeferredValue, useMemo } from 'react';
 import { Loader2 } from 'lucide-react';
-import { applyBatch, emptyModel, point, type BlueprintModel, type TipoDeComponente } from '../../utils/blueprintKernel';
+import { applyBatch, emptyModel, PARTES_DO_COMPONENTE, point, type BlueprintModel, type ParteDoComponente, type TipoDeComponente } from '../../utils/blueprintKernel';
 import { linhasDoMobiliario, textoDaPecaNaPlanta } from '../../utils/blueprintSimbolosMobiliario';
+import type { Material } from '../../utils/blueprintMateriais';
+import { hachuraEmPlanta, materiaisDasPartes, pinturaEmPlanta } from '../../utils/blueprintPartesDoComponente';
 import { webglDisponivel } from '../espelho3d/webglDisponivel';
 
 const Blueprint3DViewer = React.lazy(() => import('./Blueprint3DViewer'));
@@ -21,6 +23,8 @@ export interface ComponenteDaPrevia {
   profundidadeMm: number;
   alturaMm: number;
   cotaMm?: number;
+  /** Entrega 2: o material de cada parte (a prévia pinta a planta e o 3D). */
+  materiais?: Partial<Record<string, string>>;
 }
 
 const ok = (mm: number) => Number.isFinite(mm) && mm > 0;
@@ -28,6 +32,7 @@ const ok = (mm: number) => Number.isFinite(mm) && mm > 0;
 /** 1 pavimento com a peça no meio; null quando o kernel recusa as medidas (o editor diz o motivo). */
 export function desenhoDoComponente(c: ComponenteDaPrevia): BlueprintModel | null {
   if (!ok(c.larguraMm) || !ok(c.profundidadeMm) || !ok(c.alturaMm)) return null;
+  const materiais = materiaisDasPartes(c.materiais, PARTES_DO_COMPONENTE[c.tipoId]);
   try {
     const m0 = applyBatch(emptyModel(), [{ type: 'AddLevel', name: 'Prévia', elevationMm: 0, defaultHeightMm: 2800 }]).model;
     return applyBatch(m0, [
@@ -41,6 +46,7 @@ export function desenhoDoComponente(c: ComponenteDaPrevia): BlueprintModel | nul
         alturaMm: c.alturaMm,
         ...(c.cotaMm ? { cotaMm: c.cotaMm } : {}),
         ...(c.tipoId === 'OUTRO' && c.nome ? { modelo: c.nome } : {}),
+        ...(materiais ? { materiais } : {}),
       },
     ]).model;
   } catch {
@@ -48,15 +54,26 @@ export function desenhoDoComponente(c: ComponenteDaPrevia): BlueprintModel | nul
   }
 }
 
-function PlantaDoComponente({ c }: { c: ComponenteDaPrevia }) {
+function PlantaDoComponente({ c, porCodigo }: { c: ComponenteDaPrevia; porCodigo?: ReadonlyMap<string, Material> }) {
   const L = c.larguraMm;
   const P = c.profundidadeMm;
   const linhas = useMemo(() => linhasDoMobiliario(c.tipoId, L, P, { detalhe: true }), [c.tipoId, L, P]);
+  // A mesma pintura da planta e do PDF (`pinturaEmPlanta`), na caixa local da peça (0..L × 0..P).
+  const pintura = pinturaEmPlanta({ tipoId: c.tipoId, materiais: c.materiais as Partial<Record<ParteDoComponente, string>> | undefined }, porCodigo);
+  const hachura = useMemo(
+    () => hachuraEmPlanta(pintura, [{ x: 0, y: 0 }, { x: L, y: 0 }, { x: L, y: P }, { x: 0, y: P }] as never),
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [pintura?.hachura, L, P],
+  );
   const texto = textoDaPecaNaPlanta({ tipoId: c.tipoId, modelo: c.nome });
   const folga = Math.max(L, P) * 0.08;
   const traco = Math.max(L, P) / 160;
   return (
     <svg role="img" aria-label={`Planta de ${c.nome}`} viewBox={`${-folga} ${-folga} ${L + 2 * folga} ${P + 2 * folga}`} className="h-36 w-full">
+      {pintura?.fundo && <rect data-testid="fundo-da-peca" x={0} y={0} width={L} height={P} fill={pintura.fundo} />}
+      {hachura.map((s, i) => (
+        <line key={`h${i}`} x1={s.a.x} y1={s.a.y} x2={s.b.x} y2={s.b.y} stroke="#64748b" strokeWidth={traco * 0.5} />
+      ))}
       {linhas.map((l, i) => (
         <polyline
           key={i}
@@ -76,7 +93,7 @@ function PlantaDoComponente({ c }: { c: ComponenteDaPrevia }) {
   );
 }
 
-export default function PreviaDoComponente({ componente }: { componente: ComponenteDaPrevia }) {
+export default function PreviaDoComponente({ componente, porCodigo }: { componente: ComponenteDaPrevia; porCodigo?: ReadonlyMap<string, Material> }) {
   const model = useMemo(() => desenhoDoComponente(componente), [componente]);
   const modelDo3d = useDeferredValue(model);
   const comWebgl = useMemo(() => webglDisponivel(), []);
@@ -94,7 +111,7 @@ export default function PreviaDoComponente({ componente }: { componente: Compone
       <div className="space-y-1">
         <p className={titulo}>Planta</p>
         <div className="rounded-[6px] border border-gray-200 bg-white p-2">
-          <PlantaDoComponente c={componente} />
+          <PlantaDoComponente c={componente} porCodigo={porCodigo} />
         </div>
       </div>
       <div className="space-y-1">
@@ -108,7 +125,7 @@ export default function PreviaDoComponente({ componente }: { componente: Compone
                 </p>
               }
             >
-              <Blueprint3DViewer model={modelDo3d} mostrarArestas mostrarTerreno={false} semControles />
+              <Blueprint3DViewer model={modelDo3d} mostrarArestas mostrarTerreno={false} semControles materiaisPorCodigo={porCodigo} />
             </React.Suspense>
           </div>
         ) : (

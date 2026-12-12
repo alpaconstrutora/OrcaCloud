@@ -17,6 +17,9 @@ export { FASES_DE_REFORMA, ROTULO_DA_FASE, faseDe, PARAMETRO_COTA_DA_REDE, DISCI
 // MURO (0.104.0): muro de divisa, grade, mureta com grade e os portões.
 export type { Muro, PortaoDoMuro, TipoDeMuro, TipoDePortao } from './model';
 export type { ArranjoDePeca, AlturaDaPeca, PecaDoGuardaCorpo } from './model';
+// MATERIAL POR PARTE NO COMPONENTE E NA ESCADA (0.121.0).
+export type { ParteDoComponente, ParteDaEscada, MateriaisDaPeca } from './model';
+export { PARTES_DO_COMPONENTE, PARTES_DA_ESCADA, normalizarMateriaisDaPeca } from './model';
 export { ARRANJOS_DE_PECA, MAX_PECAS_DO_GUARDA_CORPO, MAX_NOME_DA_PECA, ESPACAMENTO_MINIMO_DA_PECA_MM, normalizarPecasDoGuardaCorpo } from './model';
 export { TIPOS_DE_MURO, ROTULO_DO_TIPO_DE_MURO, TIPOS_DE_PORTAO, ROTULO_DO_TIPO_DE_PORTAO, ALTURA_PADRAO_DO_MURO_MM, ESPESSURA_PADRAO_DO_MURO_MM, ALTURA_PADRAO_DA_MURETA_MM, LARGURA_PADRAO_DO_PORTAO_MM, MAX_ROTULO_DE_MURO, comprimentoDoMuro, assertMuro, findMuro } from './model';
 export { trechosDoMuro, vaosDosPortoes, areasDoMuro, noPercursoDoMuro, type TrechoDoMuro, type VaoDoPortao } from './muro';

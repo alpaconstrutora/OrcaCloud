@@ -1,7 +1,11 @@
 import React, { useCallback, useEffect, useState } from 'react';
 import { Trash2 } from 'lucide-react';
 import type { BlueprintStudy } from '../../types/blueprint';
-import { GRUPO_DAS_PARTES_DA_ESQUADRIA as GRUPO_DAS_PARTES, GRUPO_DAS_PECAS_DO_GUARDA_CORPO as GRUPO_DAS_PECAS, MEDIDAS, MEDIDA_POR_ID, type MapeamentoOrcamento } from '../../utils/blueprintBudget';
+import { GRUPO_DAS_PARTES_DA_ESCADA, GRUPO_DAS_PARTES_DA_ESQUADRIA, GRUPO_DAS_PECAS_DO_GUARDA_CORPO, MEDIDAS, MEDIDA_POR_ID, type MapeamentoOrcamento } from '../../utils/blueprintBudget';
+
+/** Os grupos que SOMAM a outra linha (partes, peças) saem em blocos próprios, nesta ordem, depois das linhas comuns —
+ * o bloco separado deixa uma contagem dobrada visível antes de aplicar. */
+const GRUPOS_EM_BLOCO_PROPRIO: readonly string[] = [GRUPO_DAS_PARTES_DA_ESQUADRIA, GRUPO_DAS_PECAS_DO_GUARDA_CORPO, GRUPO_DAS_PARTES_DA_ESCADA];
 import { ROTULO_DO_ESTADO, termoDeBuscaDaMedida } from '../../utils/blueprintCoberturaOrcamento';
 import DatabasePickerModal from '../DatabasePickerModal';
 import PainelComposicoesDePeca from './PainelComposicoesDePeca';
@@ -513,16 +517,13 @@ export default function PainelOrcamento({
                     </tr>
                   </thead>
                   <tbody className="divide-y divide-slate-100">
-                    {/* Frente 3a: as partes da esquadria (marco, folha, vidro, travessa) num bloco próprio — elas SOMAM à
-                        linha do item do modelo, e o bloco separado deixa uma contagem dobrada visível antes de aplicar. */}
-                    {/* Guarda-corpo por peças (10/12/2026): as peças num bloco próprio depois das partes, pelo mesmo motivo. */}
+                    {/* Partes da esquadria (3a), peças do guarda-corpo e partes da escada (3c) — ver GRUPOS_EM_BLOCO_PROPRIO. */}
                     {[
-                      ...previa.entries.filter((e) => e.group !== GRUPO_DAS_PARTES && e.group !== GRUPO_DAS_PECAS),
-                      ...previa.entries.filter((e) => e.group === GRUPO_DAS_PARTES),
-                      ...previa.entries.filter((e) => e.group === GRUPO_DAS_PECAS),
+                      ...previa.entries.filter((e) => !GRUPOS_EM_BLOCO_PROPRIO.includes(e.group)),
+                      ...GRUPOS_EM_BLOCO_PROPRIO.flatMap((g) => previa.entries.filter((e) => e.group === g)),
                     ].map((e, i, todas) => (
                       <React.Fragment key={e.id}>
-                        {(e.group === GRUPO_DAS_PARTES || e.group === GRUPO_DAS_PECAS) && todas[i - 1]?.group !== e.group && (
+                        {GRUPOS_EM_BLOCO_PROPRIO.includes(e.group) && todas[i - 1]?.group !== e.group && (
                           <tr>
                             <th scope="row" colSpan={2} className="pb-1 pt-2 text-left font-medium text-slate-700">
                               {e.group}

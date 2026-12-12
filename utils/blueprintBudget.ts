@@ -35,7 +35,8 @@ import type { BlueprintModel, DisciplinaDeRede, ParteDaEsquadria, Quantitativos,
 import { CATALOGO_DE_COMPONENTES, PARTES_DA_ESQUADRIA, ehConjunto, faseDe, nomeDaEsquadria, nomeDoTipoDeAbertura } from './blueprintKernel';
 import { medidasDasPartes, type MedidaDaParte } from './blueprintPartesDaEsquadria';
 import { medidasDasPecas } from './blueprintGuardaCorpoPecas';
-import type { ArranjoDePeca } from './blueprintKernel';
+import type { ArranjoDePeca, ParteDaEscada } from './blueprintKernel';
+import { PARTES_DA_ESCADA } from './blueprintKernel';
 import { nomeDaCalha } from './blueprintCalhas';
 import { ROTULO_DA_CONEXAO, ROTULO_DO_CONDUTOR, TIPOS_DE_CLIMATIZACAO, TIPOS_DE_TERMINAL_DE_AR, materialPadraoDaDisciplina, medidaDaBitola, type MaterialDeTubo, type QuantidadePorBitola } from './blueprintKernel';
 import { FICHA_DO_MATERIAL } from './blueprintHidraulicaPressao';
@@ -2351,6 +2352,135 @@ export function gerarLancamentosDasPartesDeEsquadria(
       calculationMemory: memoriaComFator(conv, {
         formula: dim === 'UN' ? `contagem das peças de ${rotulo}` : dim === 'M2' ? `Σ área das peças de ${rotulo}` : `Σ comprimento das peças de ${rotulo}`,
         variables: { parte: a.parte, codigo: a.codigo, comprimentoM: a.total.comprimentoM, areaM2: a.total.areaM2, unidades: a.total.unidades, snapshot: ctx.snapshotId },
+        result: valor,
+        justification: `${procedencia} ${contribuicoes}.`,
+      }),
+    });
+  }
+  return { entries, divergencias };
+}
+
+/** O grupo das linhas por parte da escada (3c, entrega 2) — bloco próprio na prévia, como o das partes da esquadria. */
+export const GRUPO_DAS_PARTES_DA_ESCADA = 'Escadas — partes';
+
+const ROTULO_DA_PARTE_DA_ESCADA_NO_ORCAMENTO: Record<ParteDaEscada, string> = { DEGRAU: 'degrau', ESPELHO: 'espelho' };
+
+/** Os códigos de material das partes das escadas, sem repetir — para a prévia buscar os itens (lição E9.2). */
+export function codigosDasPartesDaEscada(model: BlueprintModel): string[] {
+  return [...new Set((model.stairs ?? []).flatMap((e) => PARTES_DA_ESCADA.map((p) => e.materiais?.[p] ?? '')).filter((c) => c !== ''))];
+}
+
+/**
+ * Lançamentos por PARTE da escada — frente 3c, entrega 2 (11/12/2026, `docs/planos/2026-12-11-componentes-material-por-parte.md`).
+ *
+ * A escada guarda o código do material do degrau e do espelho; a medida sai do quantitativo do desenho publicado
+ * (`QuantidadeEscada`), pela unidade do item:
+ * - degrau: `UN` = degraus; `M2` = área em planta (degraus E patamar — o que a planta e o 3D pintam); `M` = degraus ×
+ *   largura. Na rampa (sem degrau), só `M2` = comprimento inclinado × largura;
+ * - espelho: `M2` = degraus × largura × espelho; `M` = degraus × largura; `UN` = degraus. A rampa ignora o espelho.
+ * Uma linha por (parte, código), somando as escadas. SOMA às medidas genéricas (`DEGRAUS`, `AREA_ESCADA`), como as
+ * partes da esquadria somam ao item do modelo. Unidade errada ou código fora do catálogo: divergência, nunca linha.
+ */
+export function gerarLancamentosDasPartesDaEscada(
+  model: BlueprintModel,
+  quant: Quantitativos,
+  itensPorCodigo: Map<string, SinapiItem>,
+  ctx: ContextoGeracao,
+  equivalencias: EquivalenciasPorItem = new Map(),
+): ResultadoGeracao {
+  const entries: BudgetEntry[] = [];
+  const divergencias: Divergencia[] = [];
+  const procedencia =
+    `Gerado das partes das escadas (material por parte) da planta "${ctx.studyName}", versão ${ctx.revision} ` +
+    `(hash ${ctx.snapshotHash.slice(0, 12)}).`;
+  const porId = new Map((model.stairs ?? []).map((e) => [e.id, e]));
+  const fmt = (x: number) => x.toLocaleString('pt-BR', { maximumFractionDigits: 2 });
+
+  interface Acumulado {
+    parte: ParteDaEscada;
+    codigo: string;
+    /** Por dimensão: o valor somado e a fórmula de cada escada. */
+    valores: Partial<Record<Dimensao, number>>;
+    contribuicoes: { rotulo: string; q: Quantitativos['escadas'][number] }[];
+    soRampa: boolean;
+  }
+  const acumulados = new Map<string, Acumulado>();
+  for (const q of quant.escadas) {
+    const e = porId.get(q.escadaId);
+    if (!e?.materiais) continue;
+    const rampa = q.tipo === 'RAMPA';
+    for (const parte of PARTES_DA_ESCADA) {
+      const codigo = e.materiais[parte];
+      if (!codigo || (rampa && parte === 'ESPELHO')) continue;
+      const chave = `${parte}:${codigo}`;
+      const a = acumulados.get(chave) ?? { parte, codigo, valores: {}, contribuicoes: [], soRampa: true };
+      acumulados.set(chave, a);
+      a.soRampa &&= rampa;
+      const medidas: Partial<Record<Dimensao, number>> =
+        parte === 'DEGRAU'
+          ? rampa
+            ? { M2: q.comprimentoInclinadoM * q.larguraM }
+            : { UN: q.degraus, M2: q.areaPlantaM2, M: q.degraus * q.larguraM }
+          : { UN: q.degraus, M2: q.degraus * q.larguraM * q.espelhoM, M: q.degraus * q.larguraM };
+      for (const [d, v] of Object.entries(medidas) as [Dimensao, number][]) a.valores[d] = (a.valores[d] ?? 0) + v;
+      a.contribuicoes.push({ rotulo: q.rotulo || (rampa ? 'rampa' : 'escada'), q });
+    }
+  }
+
+  for (const a of acumulados.values()) {
+    const rotulo = ROTULO_DA_PARTE_DA_ESCADA_NO_ORCAMENTO[a.parte];
+    const mapeamentoId = `escada-parte:${a.parte}:${a.codigo}`;
+    const item = itensPorCodigo.get(a.codigo);
+    if (!item) {
+      divergencias.push({ mapeamentoId, medida: 'ESCADA', itemCode: a.codigo, motivo: `Item ${a.codigo} (${rotulo} da escada) não encontrado no catálogo (SINAPI nem base própria).` });
+      continue;
+    }
+    // Só as grandezas que TODAS as escadas da linha medem (a rampa só mede o piso em m²).
+    const aceitas = (['M2', 'M', 'UN'] as const).filter((d) => a.contribuicoes.every(({ q }) => (q.tipo === 'RAMPA' ? d === 'M2' : true)));
+    const conv = resolverUnidadeDaMedida(item, aceitas, equivalencias);
+    const dim = conv?.dimensao ?? dimensaoDaUnidade(item.unit);
+    if (!dim || !aceitas.includes(dim as (typeof aceitas)[number])) {
+      divergencias.push({
+        mapeamentoId,
+        medida: 'ESCADA',
+        itemCode: a.codigo,
+        motivo:
+          `O ${rotulo} da escada se mede em ${aceitas.join(' ou ')}, mas o item ${a.codigo} é cotado em "${item.unit}"` +
+          `${dim ? ` (${dim})` : ' (unidade não reconhecida)'}. Nenhuma linha foi gerada.` +
+          DICA_EQUIVALENCIA,
+      });
+      continue;
+    }
+    const valor = a.valores[dim] ?? 0;
+    if (valor <= 0) continue;
+    const sufixo = SUFIXO_DA_DIMENSAO[dim] ?? dim;
+    const formula =
+      dim === 'UN'
+        ? 'Σ degraus'
+        : dim === 'M'
+          ? 'Σ degraus × largura'
+          : a.parte === 'ESPELHO'
+            ? 'Σ degraus × largura × espelho'
+            : a.soRampa
+              ? 'Σ comprimento inclinado × largura'
+              : 'Σ área em planta (degraus e patamar)';
+    const contribuicoes = a.contribuicoes
+      .map(({ rotulo: r, q }) => {
+        const v = a.parte === 'DEGRAU' ? (q.tipo === 'RAMPA' ? q.comprimentoInclinadoM * q.larguraM : dim === 'UN' ? q.degraus : dim === 'M2' ? q.areaPlantaM2 : q.degraus * q.larguraM) : dim === 'UN' ? q.degraus : dim === 'M' ? q.degraus * q.larguraM : q.degraus * q.larguraM * q.espelhoM;
+        return `${r}: ${fmt(v)} ${sufixo}`;
+      })
+      .join('; ');
+    entries.push({
+      id: `bp:${ctx.studyId}:escada-parte:${a.parte}:${a.codigo}`,
+      sinapiItem: item,
+      ...comFator(conv, valor),
+      phase: '',
+      group: GRUPO_DAS_PARTES_DA_ESCADA,
+      discipline: 'Planta Inteligente',
+      notes: `${procedencia} ${rotulo[0].toUpperCase()}${rotulo.slice(1)}: ${contribuicoes}.`,
+      calculationMemory: memoriaComFator(conv, {
+        formula,
+        variables: { parte: a.parte, codigo: a.codigo, escadas: a.contribuicoes.length, snapshot: ctx.snapshotId },
         result: valor,
         justification: `${procedencia} ${contribuicoes}.`,
       }),

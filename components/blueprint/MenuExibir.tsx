@@ -1,5 +1,6 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { Check, ChevronDown, Eye } from 'lucide-react';
+import { usePopoverFixo } from '../../hooks/usePopoverFixo';
 
 /**
  * Um item do menu. `disabled` vem com `motivo` obrigatório na prática — item
@@ -70,6 +71,9 @@ export default function MenuExibir({
 }: Props) {
   const [aberto, setAberto] = useState(false);
   const caixaRef = useRef<HTMLDivElement>(null);
+  const menuRef = useRef<HTMLDivElement>(null);
+  // Pela TELA, não pelo pai: no dedo o acesso rápido rola de lado e recortaria o menu (`usePopoverFixo`).
+  const posicao = usePopoverFixo(aberto, caixaRef, menuRef);
 
   // Fechar em clique fora e em Esc. `mousedown`, não `click`: com `click` o
   // toggle do próprio botão dispara depois do fechamento e o menu reabre.
@@ -123,7 +127,7 @@ export default function MenuExibir({
         aria-expanded={aberto}
         aria-haspopup="menu"
         title={ajuda}
-        className={`inline-flex items-center gap-1.5 rounded-md border px-2 py-1 text-xs font-medium transition-colors ${
+        className={`inline-flex items-center gap-1.5 rounded-md border px-2 py-1 text-xs font-medium pointer-coarse:min-h-8 transition-colors ${
           aberto
             ? 'border-blue-600 bg-blue-50 text-blue-700'
             : 'border-slate-300 bg-white text-slate-600 hover:bg-slate-50'
@@ -144,9 +148,11 @@ export default function MenuExibir({
 
       {aberto ? (
         <div
+          ref={menuRef}
           role="menu"
           aria-label={ajuda}
-          className="absolute left-0 top-full z-30 mt-1 w-64 rounded-[10px] border border-slate-200 bg-white p-1 shadow-lg"
+          style={posicao}
+          className="z-30 w-64 rounded-[10px] border border-slate-200 bg-white p-1 shadow-lg"
         >
           {grupos.map((grupo, i) => (
             <div key={grupo[0]?.chave ?? i}>
@@ -162,7 +168,7 @@ export default function MenuExibir({
                     disabled={item.desabilitado}
                     onClick={item.alternar}
                     title={item.ajuda}
-                    className={`flex w-full items-center gap-2 rounded-md px-2 py-1.5 text-left text-xs transition-colors ${
+                    className={`flex w-full items-center gap-2 rounded-md px-2 py-1.5 text-left text-xs pointer-coarse:min-h-9 transition-colors ${
                       item.desabilitado
                         ? 'cursor-not-allowed text-slate-300'
                         : item.ligado

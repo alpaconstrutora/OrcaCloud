@@ -128,6 +128,7 @@ import {
   Zap,
   ZoomIn,
   ZoomOut,
+  PanelRight,
   Flame,
   GitFork,
   Thermometer,
@@ -585,6 +586,7 @@ import AcessoRapido, { type GrupoDoAcessoRapido } from './AcessoRapido';
 import { DndContext, KeyboardSensor, PointerSensor, closestCenter, useSensor, useSensors, type DragEndEvent } from '@dnd-kit/core';
 import { SortableContext, arrayMove, sortableKeyboardCoordinates, verticalListSortingStrategy } from '@dnd-kit/sortable';
 import { usePainelRedimensionavel } from './LarguraDoPainel';
+import { useNoDedo } from '../../hooks/useNoDedo';
 import PainelMedicoes from './PainelMedicoes';
 import PainelUnifilar from './PainelUnifilar';
 import PainelParedeSelecionada from './PainelParedeSelecionada';
@@ -1753,6 +1755,15 @@ export default function BlueprintEditor({ study, branchId, onBack, onTrocarRamo,
     caixaRef: caixaDoPainel,
     Puxador: PuxadorDeLargura,
   } = usePainelRedimensionavel();
+  /**
+   * NO DEDO (tablet, 11/12/2026) o painel vira GAVETA sobre o desenho, fechada por padrão e
+   * aberta pelo botão "Painel" da fileira das abas. Medido em 1024×768: com o painel fixo de
+   * 307 px ao lado, o desenho ficava com 401 px de largura. No mouse ele continua fixo ao lado,
+   * com a largura arrastável. Estado de sessão: abrir o editor já com a gaveta por cima do
+   * desenho esconderia justamente o que se veio ver.
+   */
+  const noDedo = useNoDedo();
+  const [painelNoDedo, setPainelNoDedo] = useState(false);
 
   // ── Vista: planta baixa (editável) ou uma das derivadas (read-only) ───────
   const [vista, setVista] = usePersistedState<VistaBlueprint>('blueprint:vista', 'planta');
@@ -15197,6 +15208,23 @@ export default function BlueprintEditor({ study, branchId, onBack, onTrocarRamo,
             >
               {rotuloSalvamento[editor.saveState]}
             </span>
+            {noDedo && (
+              // O painel no dedo (gaveta). A contagem diz que há seleção com propriedades
+              // esperando atrás da gaveta fechada — senão "selecionei e nada aconteceu".
+              <span className="relative shrink-0">
+                <BotaoBarra
+                  icone={PanelRight}
+                  rotulo={painelNoDedo ? 'Fechar o painel (navegador e propriedades)' : 'Abrir o painel (navegador e propriedades)'}
+                  onClick={() => setPainelNoDedo((v) => !v)}
+                  ativo={painelNoDedo}
+                />
+                {!painelNoDedo && editor.selectedIds.length > 0 && (
+                  <span aria-hidden="true" className="pointer-events-none absolute -right-1 -top-1 rounded bg-blue-600 px-1 text-[10px] font-semibold leading-4 text-white">
+                    {editor.selectedIds.length}
+                  </span>
+                )}
+              </span>
+            )}
             {/* PUBLICAR encostado à direita: é o fim do fluxo, clicado uma vez
                 por sessão — e continua o único botão azul da tela. */}
             <button
@@ -18556,7 +18584,7 @@ export default function BlueprintEditor({ study, branchId, onBack, onTrocarRamo,
         </p>
       )}
 
-      <div className="flex min-h-0 flex-1">
+      <div className="relative flex min-h-0 flex-1">
         {/* A coluna do desenho: o canvas em cima e, quando há, o DOCK de
             relatórios embaixo — na largura do canvas, que é a que tabela
             precisa (ver `DockDeRelatorios.tsx`). */}
@@ -19099,8 +19127,20 @@ export default function BlueprintEditor({ study, branchId, onBack, onTrocarRamo,
         {/* A caixa é quem tem a largura; o puxador se ancora nela por `absolute`
             e o `<aside>` rola por dentro. Pôr o puxador DENTRO do `<aside>` o
             faria rolar junto com o conteúdo e sumir da vista. */}
-        <div ref={caixaDoPainel} className="relative shrink-0" style={{ width: larguraDoPainel }}>
-          <PuxadorDeLargura />
+        <div
+          ref={caixaDoPainel}
+          data-painel-no-dedo={noDedo ? (painelNoDedo ? 'aberto' : 'fechado') : undefined}
+          className={
+            noDedo
+              ? `absolute inset-y-0 right-0 z-30 max-w-[calc(100%-3rem)] shadow-xl [&_button]:min-h-8 [&_button]:min-w-8 [&_select]:min-h-8 [&_input:not([type=checkbox]):not([type=radio])]:min-h-8 ${painelNoDedo ? '' : 'hidden'}`
+              : 'relative shrink-0'
+          }
+          style={{ width: larguraDoPainel }}
+        >
+          {/* No dedo não há puxador: a gaveta tem a largura de sempre e sai da frente inteira. Os
+              controles dela ganham 32 px no mínimo (os ícones de camada, olho, isolar… têm ~20 px,
+              bons para o mouse e pequenos para o dedo); o <button> centra o conteúdo sozinho. */}
+          {!noDedo && <PuxadorDeLargura />}
           {/* ─── O PAINEL ENXUTO (F2) ─────────────────────────────────────────
               Duas metades, como Project Browser + Properties do Revit:
               em cima o NAVEGADOR (pavimentos, componentes, ambientes — o que
@@ -24223,7 +24263,7 @@ function Ferramenta({
       aria-pressed={ativo}
       onClick={() => onClick(valor)}
       title={letra ? `${rotulo} — atalho: ${letra}` : undefined}
-      className={`inline-flex items-center gap-1.5 rounded-md px-2.5 py-1.5 text-xs font-medium transition-colors ${
+      className={`inline-flex items-center gap-1.5 rounded-md px-2.5 py-1.5 text-xs font-medium pointer-coarse:min-h-8 transition-colors ${
         ativo ? 'bg-blue-600 text-white' : 'text-slate-600 hover:bg-slate-100'
       }`}
     >

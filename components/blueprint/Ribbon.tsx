@@ -1,5 +1,6 @@
 import React from 'react';
 import { moverEntreAbas, tabIndexDaAba } from '../ui/abasPeloTeclado';
+import { usePopoverFixo } from '../../hooks/usePopoverFixo';
 
 /**
  * O RIBBON do editor de Planta Inteligente — abas por disciplina, no estilo do
@@ -101,13 +102,17 @@ export default function Ribbon<Id extends string>({
 }) {
   return (
     <div role="toolbar" aria-label={ariaLabel} className="border-b border-slate-200 bg-white">
-      <div className={`flex flex-wrap items-center gap-2 px-4 pt-1.5 ${recolhido ? 'pb-1.5' : ''}`}>
+      {/* NO DEDO (tablet, 11/12/2026): cada fileira fica UMA linha que rola de lado, em vez
+          de quebrar. Em 1024×768 as abas (2 linhas), o acesso rápido (3) e o painel da aba
+          (2) somavam 423 px, e o desenho ficava com 10 % da tela. No mouse nada muda. Os
+          menus ▾ abrem pela TELA (`usePopoverFixo`), senão a fileira rolável os cortaria. */}
+      <div className={`flex flex-wrap items-center gap-2 px-4 pt-1.5 pointer-coarse:flex-nowrap ${recolhido ? 'pb-1.5' : ''}`}>
         {esquerda}
         <div
           role="tablist"
           aria-label="Abas de ferramentas"
           onKeyDown={moverEntreAbas}
-          className="flex max-w-full flex-wrap items-center gap-1 rounded-[10px] border border-gray-100 bg-gray-50 p-1"
+          className="flex max-w-full flex-wrap items-center gap-1 rounded-[10px] border border-gray-100 bg-gray-50 p-1 pointer-coarse:min-w-0 pointer-coarse:flex-nowrap pointer-coarse:overflow-x-auto"
         >
           {abas.map((a, i) => {
             const selecionada = a.id === ativa;
@@ -129,7 +134,7 @@ export default function Ribbon<Id extends string>({
                 onDoubleClick={() => {
                   if (!recolhido) onRecolher?.(true);
                 }}
-                className={`h-7 whitespace-nowrap rounded-[6px] px-3 text-sm font-medium outline-none transition-all focus-visible:ring-2 focus-visible:ring-blue-500 ${
+                className={`h-7 pointer-coarse:h-8 shrink-0 whitespace-nowrap rounded-[6px] px-3 text-sm font-medium outline-none transition-all focus-visible:ring-2 focus-visible:ring-blue-500 ${
                   selecionada
                     ? a.contextual
                       ? 'bg-white text-emerald-700 shadow-sm'
@@ -157,14 +162,14 @@ export default function Ribbon<Id extends string>({
                 ? 'Mostrar a faixa de comandos'
                 : 'Recolher a faixa de comandos e devolver a altura ao desenho (duplo clique na aba faz o mesmo)'
             }
-            className="flex h-7 w-7 items-center justify-center rounded-md text-slate-500 transition-colors hover:bg-slate-100 hover:text-slate-700"
+            className="flex h-7 w-7 shrink-0 items-center justify-center rounded-md text-slate-500 pointer-coarse:h-9 pointer-coarse:w-9 transition-colors hover:bg-slate-100 hover:text-slate-700"
           >
             <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" className="h-4 w-4">
               <path d={recolhido ? 'M6 9l6 6 6-6' : 'M18 15l-6-6-6 6'} strokeLinecap="round" strokeLinejoin="round" />
             </svg>
           </button>
         )}
-        {direita && <div className="ml-auto flex items-center gap-1">{direita}</div>}
+        {direita && <div className="ml-auto flex shrink-0 items-center gap-1">{direita}</div>}
       </div>
       {!recolhido && acessoRapido && <div className="px-4 pt-1.5">{acessoRapido}</div>}
 
@@ -172,7 +177,7 @@ export default function Ribbon<Id extends string>({
           linha em vez de sumir — foi assim que duas abas já sumiram da barra
           antiga. `items-stretch` para as divisórias dos grupos irem até embaixo. */}
       {!recolhido && (
-        <div className="flex flex-wrap items-stretch gap-x-3 gap-y-2 px-4 py-1.5">{children}</div>
+        <div className="flex flex-wrap items-stretch gap-x-3 gap-y-2 px-4 py-1.5 pointer-coarse:flex-nowrap pointer-coarse:overflow-x-auto">{children}</div>
       )}
     </div>
   );
@@ -189,9 +194,9 @@ export function GrupoDoRibbon({ rotulo, children }: { rotulo: string; children: 
     <div
       role="group"
       aria-label={rotulo}
-      className="flex flex-col justify-between gap-0.5 border-r border-slate-200 pr-3 last:border-r-0 last:pr-0"
+      className="flex flex-col justify-between gap-0.5 border-r border-slate-200 pr-3 last:border-r-0 last:pr-0 pointer-coarse:shrink-0"
     >
-      <div className="flex flex-wrap items-center gap-1">{children}</div>
+      <div className="flex flex-wrap items-center gap-1 pointer-coarse:flex-nowrap">{children}</div>
       <span className="text-[10px] text-slate-400">{rotulo}</span>
     </div>
   );
@@ -232,7 +237,7 @@ export function BotaoDoRibbon({
       onClick={onClick}
       title={ajuda}
       disabled={disabled}
-      className={`inline-flex items-center gap-1.5 rounded-md px-2.5 py-1.5 text-xs font-medium transition-colors disabled:cursor-not-allowed disabled:opacity-40 ${
+      className={`inline-flex items-center gap-1.5 rounded-md px-2.5 py-1.5 text-xs font-medium pointer-coarse:min-h-8 transition-colors disabled:cursor-not-allowed disabled:opacity-40 ${
         ativo
           ? 'bg-blue-600 text-white'
           : perigo
@@ -374,6 +379,9 @@ export function MenuDoRibbon({
 }) {
   const [aberto, setAberto] = React.useState(false);
   const caixaRef = React.useRef<HTMLDivElement>(null);
+  const menuRef = React.useRef<HTMLDivElement>(null);
+  // Pela TELA, não pelo pai: no dedo o painel da aba rola de lado e recortaria o menu (`usePopoverFixo`).
+  const posicao = usePopoverFixo(aberto, caixaRef, menuRef);
 
   React.useEffect(() => {
     if (!aberto) return;
@@ -400,7 +408,7 @@ export function MenuDoRibbon({
         aria-expanded={aberto}
         onClick={() => setAberto((v) => !v)}
         title={ajuda}
-        className={`inline-flex items-center gap-1.5 rounded-md px-2.5 py-1.5 text-xs font-medium transition-colors ${
+        className={`inline-flex items-center gap-1.5 rounded-md px-2.5 py-1.5 text-xs font-medium pointer-coarse:min-h-8 transition-colors ${
           aberto ? 'bg-slate-100 text-slate-900' : 'text-slate-600 hover:bg-slate-100'
         }`}
       >
@@ -415,11 +423,13 @@ export function MenuDoRibbon({
         /* z-[70]: acima da grade e do canvas — o mesmo teto dos outros menus do
            ribbon. Fecha ao clicar num comando: quem escolheu já terminou aqui. */
         <div
+          ref={menuRef}
+          style={posicao}
           aria-label={rotulo}
           onClick={(e) => {
             if ((e.target as HTMLElement).closest('button')) setAberto(false);
           }}
-          className="absolute left-0 z-[70] mt-1 flex min-w-[16rem] flex-col items-stretch gap-0.5 rounded-lg border border-slate-200 bg-white p-1 shadow-lg"
+          className="z-[70] flex min-w-[16rem] flex-col items-stretch gap-0.5 rounded-lg border border-slate-200 bg-white p-1 shadow-lg"
         >
           {children}
         </div>

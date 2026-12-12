@@ -1,4 +1,5 @@
 import React, { useEffect, useRef, useState } from 'react';
+import { usePopoverFixo } from '../../hooks/usePopoverFixo';
 import {
   Blocks,
   ChevronDown,
@@ -1098,6 +1099,9 @@ export default function MenuComponentes(props: Props) {
   const grupos = gruposDaFamilia(familia);
   const [aberto, setAberto] = useState(false);
   const caixaRef = useRef<HTMLDivElement>(null);
+  const menuRef = useRef<HTMLDivElement>(null);
+  // Pela TELA, não pelo pai: no dedo a faixa rola de lado e recortaria o menu (`usePopoverFixo`).
+  const posicao = usePopoverFixo(aberto, caixaRef, menuRef);
 
   // `mousedown`, não `click`: com `click` o toggle do próprio botão dispara
   // depois do fechamento e o menu reabre. Mesma armadilha do `MenuExibir`.
@@ -1148,7 +1152,7 @@ export default function MenuComponentes(props: Props) {
                         ? 'Parede, esquadria, cobertura, circulação e vagas — a estrutura está na aba Estrutural'
                         : 'Parede, esquadria, estrutura, fundação e cobertura — tudo que o desenho constrói'
         }
-        className={`inline-flex items-center gap-1.5 rounded-md border px-2 py-1 text-xs font-medium transition-colors ${
+        className={`inline-flex items-center gap-1.5 rounded-md border px-2 py-1 text-xs font-medium pointer-coarse:min-h-8 transition-colors ${
           ativo
             ? 'border-blue-600 bg-blue-600 text-white'
             : aberto
@@ -1178,7 +1182,9 @@ export default function MenuComponentes(props: Props) {
           // As colunas são por ÁREA (arquitetura · estrutura e instalações ·
           // elétrica), para o olho achar o grupo pelo assunto e não pela
           // posição na lista. Em tela estreita elas se empilham.
-          className={`absolute left-0 top-full z-30 mt-1 grid max-w-[calc(100vw-2rem)] grid-cols-1 gap-x-3 rounded-[10px] border border-slate-200 bg-white p-2 shadow-lg ${
+          ref={menuRef}
+          style={posicao}
+          className={`z-30 grid max-w-[calc(100vw-2rem)] grid-cols-1 gap-x-3 rounded-[10px] border border-slate-200 bg-white p-2 shadow-lg ${
             colunas.length > 1 ? 'sm:grid-cols-2' : ''
           } ${larguraDoMenu}`}
         >
@@ -1211,7 +1217,7 @@ export default function MenuComponentes(props: Props) {
                     }}
                     title={letra ? `${item.ajuda} Atalho: ${letra}.` : item.ajuda}
                     aria-keyshortcuts={letra ?? undefined}
-                    className={`flex w-full items-center gap-2 rounded-md px-2 py-1.5 text-left text-xs transition-colors ${
+                    className={`flex w-full items-center gap-2 rounded-md px-2 py-1.5 text-left text-xs pointer-coarse:min-h-9 transition-colors ${
                       selecionado
                         ? 'bg-blue-50 font-medium text-blue-700'
                         : 'text-slate-600 hover:bg-slate-50'

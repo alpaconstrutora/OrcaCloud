@@ -126,6 +126,8 @@ export function useCanvasVista(opcoes: Opcoes = {}) {
   return {
     vista,
     setVista,
+    escalaMin,
+    escalaMax,
     paraTela,
     paraMundo,
     enquadrar,

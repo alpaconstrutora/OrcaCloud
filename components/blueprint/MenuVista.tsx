@@ -10,6 +10,7 @@
  */
 import React, { useEffect, useRef, useState } from 'react';
 import { ChevronDown, Palette, Save, Trash2 } from 'lucide-react';
+import { usePopoverFixo } from '../../hooks/usePopoverFixo';
 import { MODOS_DE_COR, ROTULO_DO_MODO_DE_COR, type ItemDaLegenda, type ModoDeCor } from '../../utils/blueprintPaletas';
 import { FILTROS_DE_FASE, ROTULO_DO_FILTRO_DE_FASE, type FiltroDeFase } from '../../utils/blueprintFases';
 import { diferencas, ESTILOS_3D, ESTILOS_DA_PLANTA, mesmaConfiguracao, ROTULO_DO_ESTILO_3D, ROTULO_DO_ESTILO_DA_PLANTA, validarTemplate, type ConfiguracaoDeVista, type Estilo3d, type EstiloDaPlanta, type TemplateDeVista } from '../../utils/blueprintTemplatesDeVista';
@@ -40,6 +41,9 @@ export default function MenuVista({ em3d, configuracaoAtual, templates, carregan
   const [erro, setErro] = useState<string | null>(null);
   const [ocupado, setOcupado] = useState(false);
   const caixaRef = useRef<HTMLDivElement>(null);
+  const painelRef = useRef<HTMLDivElement>(null);
+  // Pela TELA, não pelo pai: no dedo a faixa rola de lado e recortaria o painel (`usePopoverFixo`).
+  const posicao = usePopoverFixo(aberto, caixaRef, painelRef);
   // Enquanto uma gravação está em curso (o modal de organização da REGRA #5
   // abre FORA desta caixa), o clique fora não fecha o popover — senão o erro
   // ou o "salvo" chegariam a um menu já fechado.
@@ -94,7 +98,7 @@ export default function MenuVista({ em3d, configuracaoAtual, templates, carregan
         aria-haspopup="dialog"
         title="Colorir por, estilo do 3D e templates de vista da organização"
         data-testid="menu-vista"
-        className={`inline-flex items-center gap-1.5 rounded-md border px-2 py-1 text-xs font-medium transition-colors ${aberto ? 'border-blue-600 bg-blue-50 text-blue-700' : 'border-slate-300 bg-white text-slate-600 hover:bg-slate-50'}`}
+        className={`inline-flex items-center gap-1.5 rounded-md border px-2 py-1 text-xs font-medium pointer-coarse:min-h-8 transition-colors ${aberto ? 'border-blue-600 bg-blue-50 text-blue-700' : 'border-slate-300 bg-white text-slate-600 hover:bg-slate-50'}`}
       >
         <Palette className="h-3.5 w-3.5" />
         {ativo ? ativo.nome : configuracaoAtual.fase !== 'TUDO' ? (configuracaoAtual.fase === 'ANTES' ? 'Antes' : configuracaoAtual.fase === 'DEPOIS' ? 'Depois' : 'Demolição') : configuracaoAtual.estiloPlanta === 'HUMANIZADA' ? 'Humanizada' : configuracaoAtual.modoDeCor !== 'NENHUM' ? ROTULO_DO_MODO_DE_COR[configuracaoAtual.modoDeCor] : 'Vista'}
@@ -102,7 +106,7 @@ export default function MenuVista({ em3d, configuracaoAtual, templates, carregan
       </button>
 
       {aberto ? (
-        <div role="dialog" aria-label="Vista: cores, estilo do 3D e templates" className="absolute left-0 top-full z-30 mt-1 w-80 rounded-[10px] border border-slate-200 bg-white p-3 shadow-lg" data-testid="painel-da-vista">
+        <div ref={painelRef} style={posicao} role="dialog" aria-label="Vista: cores, estilo do 3D e templates" className="z-30 w-80 rounded-[10px] border border-slate-200 bg-white p-3 shadow-lg" data-testid="painel-da-vista">
           <label className="flex flex-col gap-1 text-[11px] font-medium text-slate-500">
             Estilo da planta
             <select value={configuracaoAtual.estiloPlanta} onChange={(e) => onEstiloPlanta(e.target.value as EstiloDaPlanta)} aria-label="Estilo da planta" className={campo}>

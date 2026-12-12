@@ -856,17 +856,17 @@ const CASES: Record<string, { walls: Wall[]; spaces: number; hash: string }> = {
   grid3: {
     walls: grid(3),
     spaces: 9,
-    hash: 'f75531b4a66d2bdb953c6fe94b72752bd09043347e64eeabf641b893727edefd',
+    hash: 'a65b4791e6e248bf6795ca0b2d1cc1e99710d232989cceff0ca68ee88aadc85e',
   },
   grid7: {
     walls: grid(7),
     spaces: 49,
-    hash: '68599393e74d3fa290b81ac49ea05470a1813e3da59dbcb68a830eabd5cc3745',
+    hash: '1c6e8c016004ae178b734a53b45b8818cfb090fa064b06ae07adcbf8ce2c1e58',
   },
   grid12: {
     walls: grid(12),
     spaces: 144,
-    hash: '082086774179cb8d816fcec992b8be961e3b4dae157672ac13f0908e036f6c55',
+    hash: 'c799fb086fb2482939d86b8a1d4f16b07c693beec02dc280a9df02bf2c4a82c7',
   },
 
   // Três anéis encaixados sem se tocarem: exercita contenção entre componentes
@@ -874,7 +874,7 @@ const CASES: Record<string, { walls: Wall[]; spaces: number; hash: string }> = {
   ilhaAninhada: {
     walls: [...grid(1, 24000), ...grid(1, 12000, 6000, 6000), ...grid(1, 4000, 10000, 10000)],
     spaces: 3,
-    hash: '29848ae986c8f0a824ca845d0969515696fbf3009f151e07000bf18aefece799',
+    hash: '5972dbdcd147ecb7077a4e003a76b60e13ac237549c2b9f41e36248ef5768900',
   },
 
   // 14 retas oblíquas em posição geral. O deslocamento quadrático na ponta superior
@@ -884,7 +884,7 @@ const CASES: Record<string, { walls: Wall[]; spaces: number; hash: string }> = {
   obliquos: {
     walls: Array.from({ length: 14 }, (_, i) => line(i * 700, 0, 9000 - i * i * 40, 9000)),
     spaces: 78,
-    hash: 'a814a1064e07cb2fe5483cb490a4be50bd225279514c9a7c37791d85aade83e8',
+    hash: 'd7378fac3cf74fb986dfe8b4516de099fc8adade81a785ec0f043b31211428b7',
   },
 
   // Verticais a 0 / 4000 / 4003 / 8000 / 8004 mm: pares dentro e fora da tolerância
@@ -895,7 +895,7 @@ const CASES: Record<string, { walls: Wall[]; spaces: number; hash: string }> = {
       ...[0, 3000, 6000].map((y) => line(0, y, 8004, y)),
     ],
     spaces: 4,
-    hash: 'e8b82f392615829987871193df76fb3b5d0050a1841555dd9f5970c5cfbb6c72',
+    hash: '57f6e6e8678af37901712391858186c57f3a87317822f2f449918e8d3a4e8005',
   },
 };
 

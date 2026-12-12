@@ -233,6 +233,7 @@ import {
   normalizarMateriaisDaPeca,
   PARTES_DA_ESCADA,
   PARTES_DO_COMPONENTE,
+  temEscolhaDeAguaQuente,
 } from './model';
 import {
   type AlinhamentoParede,
@@ -659,8 +660,8 @@ export type Command =
    * medidas puxa as do tipo novo, como a vaga.
    */
   // MODELO (0.120.0, frente 3c): nome do modelo e item de orçamento; o ponto declarado só no tipo OUTRO. `null`/`''` limpa.
-  | { type: 'AddComponente'; levelId: ObjectId; tipoId: TipoDeComponente; at: Point; familia?: FamiliaDeComponente; larguraMm?: number; profundidadeMm?: number; alturaMm?: number; rotacaoGraus?: number; cotaMm?: number | null; rotulo?: string | null; sugerido?: boolean; modelo?: string | null; itemCode?: string | null; descricao?: string | null; ligaAoPonto?: TipoDePontoHidraulico | null; ligaAoPontoEletrico?: TipoDePontoEletrico | null; materiais?: Record<string, string> | null }
-  | { type: 'SetComponenteProps'; componenteId: ObjectId; tipoId?: TipoDeComponente; familia?: FamiliaDeComponente; larguraMm?: number; profundidadeMm?: number; alturaMm?: number; rotacaoGraus?: number; cotaMm?: number | null; rotulo?: string | null; sugerido?: boolean | null; modelo?: string | null; itemCode?: string | null; descricao?: string | null; ligaAoPonto?: TipoDePontoHidraulico | null; ligaAoPontoEletrico?: TipoDePontoEletrico | null; materiais?: Record<string, string> | null }
+  | { type: 'AddComponente'; levelId: ObjectId; tipoId: TipoDeComponente; at: Point; familia?: FamiliaDeComponente; larguraMm?: number; profundidadeMm?: number; alturaMm?: number; rotacaoGraus?: number; cotaMm?: number | null; rotulo?: string | null; sugerido?: boolean; modelo?: string | null; itemCode?: string | null; descricao?: string | null; ligaAoPonto?: TipoDePontoHidraulico | null; ligaAoPontoEletrico?: TipoDePontoEletrico | null; materiais?: Record<string, string> | null; aguaQuente?: boolean | null }
+  | { type: 'SetComponenteProps'; componenteId: ObjectId; tipoId?: TipoDeComponente; familia?: FamiliaDeComponente; larguraMm?: number; profundidadeMm?: number; alturaMm?: number; rotacaoGraus?: number; cotaMm?: number | null; rotulo?: string | null; sugerido?: boolean | null; modelo?: string | null; itemCode?: string | null; descricao?: string | null; ligaAoPonto?: TipoDePontoHidraulico | null; ligaAoPontoEletrico?: TipoDePontoEletrico | null; materiais?: Record<string, string> | null; aguaQuente?: boolean | null }
   | { type: 'MoveComponente'; componenteId: ObjectId; to: Point }
   /** FAMÍLIAS ANINHADAS (0.52.0, P2.18): insere um CONJUNTO (pai + filhos com `paiUid`) centrado em `at`. */
   | { type: 'AddConjunto'; levelId: ObjectId; tipoId: TipoDeComponente; at: Point; rotacaoGraus?: number }
@@ -2764,6 +2765,7 @@ function aplicarSemHash(
           ...comTexto('descricao', command.descricao),
           ...pontosDoOutro(command.tipoId, command.ligaAoPonto, command.ligaAoPontoEletrico),
           ...comMateriais(normalizarMateriaisDaPeca(command.materiais, PARTES_DO_COMPONENTE[command.tipoId], `o componente ${command.tipoId}`, 'BAD_COMPONENT')),
+          ...aguaQuenteDoComando(command.tipoId, command.aguaQuente),
         },
       ];
       diff.created.push(id);
@@ -2832,6 +2834,8 @@ function aplicarSemHash(
         if (command.descricao === undefined) delete c.descricao;
         // 0.121.0: as partes são do tipo — trocar o tipo sem trazer materiais tira os do anterior.
         if (command.materiais === undefined) delete c.materiais;
+        // 0.123.0: a escolha da água quente é da peça daquele tipo — trocar o tipo sem trazê-la volta ao padrão.
+        if (command.aguaQuente === undefined) delete c.aguaQuente;
       }
       if (command.cotaMm !== undefined) {
         if (command.cotaMm == null || command.cotaMm <= 0) delete c.cotaMm;
@@ -2871,6 +2875,10 @@ function aplicarSemHash(
         const m = normalizarMateriaisDaPeca(command.materiais, PARTES_DO_COMPONENTE[c.tipoId], `o componente ${c.id}`, 'BAD_COMPONENT');
         if (m) c.materiais = m;
         else delete c.materiais;
+      }
+      if (command.aguaQuente !== undefined) {
+        delete c.aguaQuente;
+        Object.assign(c, aguaQuenteDoComando(c.tipoId, command.aguaQuente));
       }
       // O ponto declarado é só do OUTRO: pedido noutro tipo é recusado; a peça que deixa de ser OUTRO o perde.
       if (command.ligaAoPonto !== undefined || command.ligaAoPontoEletrico !== undefined) {
@@ -6687,6 +6695,12 @@ function trocarTexto(peca: { itemCode?: string; descricao?: string }, k: 'itemCo
   const t = v?.trim();
   if (t) peca[k] = t;
   else delete peca[k];
+}
+/** ÁGUA QUENTE (0.123.0): a escolha da peça — só nos tipos com a escolha; `null`/ausente = o padrão (a chave some). */
+function aguaQuenteDoComando(tipoId: TipoDeComponente, v: boolean | null | undefined): { aguaQuente?: boolean } {
+  if (v == null) return {};
+  if (typeof v !== 'boolean' || !temEscolhaDeAguaQuente(tipoId)) throw new KernelError('BAD_COMPONENT', `Só a banheira e o bidê escolhem a água quente (${tipoId})`);
+  return { aguaQuente: v };
 }
 /** O ponto que a peça declara — só o tipo OUTRO declara; pedido noutro tipo é recusado. */
 function pontosDoOutro(

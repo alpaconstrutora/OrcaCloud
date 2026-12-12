@@ -1,7 +1,7 @@
 // GERADO por scripts/build-planta-api-kernel.mjs — não editar. Reexporta o kernel da Planta Inteligente para a Edge Function planta-api.
 
 // utils/blueprintKernel/units.ts
-var KERNEL_VERSION = "blueprint-kernel-ts-0.122.0";
+var KERNEL_VERSION = "blueprint-kernel-ts-0.123.0";
 var DEFAULT_TOLERANCE_MM = 5;
 var MAX_COORD_MM = 1e6;
 var KernelError = class extends Error {
@@ -2676,7 +2676,9 @@ function projetar(model) {
       ligaAoPonto: c.ligaAoPonto,
       ligaAoPontoEletrico: c.ligaAoPontoEletrico,
       // MATERIAL POR PARTE (0.121.0): só quando há.
-      materiais: materiaisDaPecaCanonicos(c.materiais, PARTES_DO_COMPONENTE[c.tipoId] ?? [])
+      materiais: materiaisDaPecaCanonicos(c.materiais, PARTES_DO_COMPONENTE[c.tipoId] ?? []),
+      // ÁGUA QUENTE (0.123.0): a escolha da peça, só quando há.
+      aguaQuente: typeof c.aguaQuente === "boolean" ? c.aguaQuente : void 0
     }),
     (x, y) => nivel(x.levelId) - nivel(y.levelId) || x.at.x - y.at.x || x.at.y - y.at.y || cmpStr(x.tipoId, y.tipoId)
   );
@@ -3573,7 +3575,8 @@ function modelFromCanonicalPayload(payload) {
       ...c.descricao ? { descricao: c.descricao } : {},
       ...c.ligaAoPonto ? { ligaAoPonto: c.ligaAoPonto } : {},
       ...c.ligaAoPontoEletrico ? { ligaAoPontoEletrico: c.ligaAoPontoEletrico } : {},
-      ...comMateriaisRelidos(c.materiais, PARTES_DO_COMPONENTE[c.tipoId] ?? [], "o componente", "BAD_COMPONENT")
+      ...comMateriaisRelidos(c.materiais, PARTES_DO_COMPONENTE[c.tipoId] ?? [], "o componente", "BAD_COMPONENT"),
+      ...typeof c.aguaQuente === "boolean" ? { aguaQuente: c.aguaQuente } : {}
     });
   });
   componentes.forEach((c, i) => {

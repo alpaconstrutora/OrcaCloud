@@ -707,6 +707,8 @@ function projetar(model: BlueprintModel): {
       ligaAoPontoEletrico: c.ligaAoPontoEletrico,
       // MATERIAL POR PARTE (0.121.0): só quando há.
       materiais: materiaisDaPecaCanonicos(c.materiais, PARTES_DO_COMPONENTE[c.tipoId] ?? []),
+      // ÁGUA QUENTE (0.123.0): a escolha da peça, só quando há.
+      aguaQuente: typeof c.aguaQuente === 'boolean' ? c.aguaQuente : undefined,
     }),
     (x, y) => nivel(x.levelId) - nivel(y.levelId) || x.at.x - y.at.x || x.at.y - y.at.y || cmpStr(x.tipoId, y.tipoId),
   );
@@ -1831,6 +1833,8 @@ export interface CanonicalPayload {
     ligaAoPontoEletrico?: TipoDePontoEletrico;
     /** MATERIAL POR PARTE (0.121.0): parte → código. */
     materiais?: Record<string, string>;
+    /** ÁGUA QUENTE (0.123.0): a escolha da banheira/bidê; ausente = o padrão. */
+    aguaQuente?: boolean;
   }[];
   /** Guarda-corpos e corrimãos. Ausente sob kernel < 0.44.0 e em desenho sem nenhum. */
   guardaCorpos?: {
@@ -2490,6 +2494,7 @@ export function modelFromCanonicalPayload(payload: CanonicalPayload): BlueprintM
       ...(c.ligaAoPonto ? { ligaAoPonto: c.ligaAoPonto } : {}),
       ...(c.ligaAoPontoEletrico ? { ligaAoPontoEletrico: c.ligaAoPontoEletrico } : {}),
       ...comMateriaisRelidos(c.materiais, PARTES_DO_COMPONENTE[c.tipoId] ?? [], 'o componente', 'BAD_COMPONENT'),
+      ...(typeof c.aguaQuente === 'boolean' ? { aguaQuente: c.aguaQuente } : {}),
     });
   });
   // FAMÍLIAS ANINHADAS: o pai por índice, depois de todos existirem (pai fora da lista = filho solto).

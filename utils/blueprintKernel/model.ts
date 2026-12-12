@@ -2434,6 +2434,13 @@ const PARTES_EXTRAS: Partial<Record<TipoDeComponente, readonly ParteDoComponente
 export const PARTES_DO_COMPONENTE = Object.fromEntries(
   TIPOS_DE_COMPONENTE.map((t) => [t, CONJUNTOS_DE_COMPONENTES[t] ? [] : (['CORPO', ...(PARTES_EXTRAS[t] ?? [])] as readonly ParteDoComponente[])]),
 ) as Record<TipoDeComponente, readonly ParteDoComponente[]>;
+/**
+ * ÁGUA QUENTE DA PEÇA (0.123.0, 12/12/2026 — `docs/planos/2026-12-12-agua-quente-e-mobiliario-tipos-novos.md`): os tipos
+ * em que o USUÁRIO escolhe se a peça pede água quente (`Componente.aguaQuente`). "Sim, o usuario decide" — banheira e
+ * bidê, os que costumam ter misturador. Os demais seguem a hipótese de projeto (`aguaQuenteEm` dos pontos).
+ */
+export const TIPOS_COM_ESCOLHA_DE_AGUA_QUENTE = ['BANHEIRA', 'BIDE'] as const satisfies readonly TipoDeComponente[];
+export const temEscolhaDeAguaQuente = (t: TipoDeComponente): boolean => (TIPOS_COM_ESCOLHA_DE_AGUA_QUENTE as readonly string[]).includes(t);
 /** As partes da escada: o piso dos degraus (e do patamar) e o espelho. A rampa guarda o espelho e o ignora. */
 export const PARTES_DA_ESCADA = ['DEGRAU', 'ESPELHO'] as const;
 export type ParteDaEscada = (typeof PARTES_DA_ESCADA)[number];
@@ -2539,6 +2546,11 @@ export interface Componente {
   ligaAoPontoEletrico?: TipoDePontoEletrico;
   /** MATERIAL POR PARTE (0.121.0): o código do material de cada parte do tipo (`PARTES_DO_COMPONENTE`). */
   materiais?: MateriaisDaPeca<ParteDoComponente>;
+  /**
+   * ÁGUA QUENTE (0.123.0): só nos `TIPOS_COM_ESCOLHA_DE_AGUA_QUENTE` — a escolha do usuário de a peça pedir (ou não)
+   * água quente. Ausente = o padrão (a hipótese `aguaQuenteEm` dos pontos, que liga a banheira e o bidê).
+   */
+  aguaQuente?: boolean;
 }
 
 /**
@@ -7234,6 +7246,8 @@ export function assertModelInvariants(model: BlueprintModel): void {
     if (c.ligaAoPonto !== undefined && !(TIPOS_DE_PONTO_HIDRAULICO as readonly string[]).includes(c.ligaAoPonto)) throw new KernelError('BAD_COMPONENT', `Componente ${c.id}: ponto hidráulico desconhecido ${String(c.ligaAoPonto)}`);
     if (c.ligaAoPontoEletrico !== undefined && !(TIPOS_DE_PONTO_ELETRICO as readonly string[]).includes(c.ligaAoPontoEletrico)) throw new KernelError('BAD_COMPONENT', `Componente ${c.id}: ponto elétrico desconhecido ${String(c.ligaAoPontoEletrico)}`);
     assertMateriaisNaFormaNormal(c.materiais, PARTES_DO_COMPONENTE[c.tipoId] ?? [], `Componente ${c.id}`, 'BAD_COMPONENT');
+    // ÁGUA QUENTE (0.123.0): booleano, só nos tipos com a escolha.
+    if (c.aguaQuente !== undefined && (typeof c.aguaQuente !== 'boolean' || !temEscolhaDeAguaQuente(c.tipoId))) throw new KernelError('BAD_COMPONENT', `Componente ${c.id}: só a banheira e o bidê escolhem a água quente`);
   }
 
   // Anotações (E8.1): vista existente (pavimento / corte / direção), tipo e traço da lista, pontos mínimos e inteiros, texto onde é obrigatório, hachura só na hachura.

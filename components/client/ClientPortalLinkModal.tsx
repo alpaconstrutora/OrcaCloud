@@ -11,6 +11,7 @@ import ConvitePortalBloco from '../portal/ConvitePortalBloco';
 import { MSG_LINK_PORTAL_SO_GESTOR } from '../../utils/portalLinkPermissao';
 import { linkWhatsApp, numeroDoWhatsApp } from '../../utils/linkWhatsApp';
 import { sanitizeFileName } from '../../utils/storageUtils';
+import { situacaoDoLinkDoPortal } from '../../utils/linkDoPortal';
 
 /** Texto do "Enviar por WhatsApp": apelido (ou primeiro nome) e o link. Puro. */
 export function mensagemDoLinkDoPortal(cliente: Pick<Client, 'name' | 'nickname'>, link: string): string {
@@ -55,7 +56,8 @@ const ClientPortalLinkModal: React.FC<ClientPortalLinkModalProps> = ({ client, o
     const [mostrarQr, setMostrarQr] = React.useState(false);
     const [qr, setQr] = React.useState<string | null>(null);
     const [erroQr, setErroQr] = React.useState('');
-    const linkAtivo = token?.is_active ? clientPortalService.buildPortalUrl(token.token) : null;
+    const situacaoDoLink = situacaoDoLinkDoPortal(token);
+    const linkAtivo = situacaoDoLink === 'ativo' && token ? clientPortalService.buildPortalUrl(token.token) : null;
 
     React.useEffect(() => {
         setQr(null);
@@ -172,7 +174,7 @@ const ClientPortalLinkModal: React.FC<ClientPortalLinkModalProps> = ({ client, o
                     <div className="flex justify-center py-8">
                         <Loader2 className="w-6 h-6 animate-spin text-emerald-600" />
                     </div>
-                ) : token && token.is_active ? (
+                ) : token && situacaoDoLink === 'ativo' ? (
                     <div className="space-y-4">
                         <div className="bg-emerald-50 border border-emerald-100 rounded-[10px] p-4">
                             <p className="text-xs font-semibold text-emerald-600 mb-2">Link ativo</p>
@@ -264,15 +266,26 @@ const ClientPortalLinkModal: React.FC<ClientPortalLinkModalProps> = ({ client, o
                     <div className="space-y-4">
                         <div className="bg-gray-50 border border-gray-100 rounded-[10px] p-6 text-center">
                             <Link2 className="w-10 h-10 text-gray-300 mx-auto mb-3" />
-                            <p className="text-sm font-bold text-gray-700">Nenhum link ativo</p>
-                            <p className="text-xs text-gray-400 mt-1">Gere um link para que o cliente acesse o portal sem precisar de cadastro.</p>
+                            {situacaoDoLink === 'vencido' && token ? (
+                                <>
+                                    <p className="text-sm font-bold text-amber-700">
+                                        Link expirado em {new Date(token.expires_at).toLocaleDateString('pt-BR')}
+                                    </p>
+                                    <p className="text-xs text-gray-500 mt-1">O cliente vê "Link inválido ou expirado". Gere um novo link e envie a ele.</p>
+                                </>
+                            ) : (
+                                <>
+                                    <p className="text-sm font-bold text-gray-700">Nenhum link ativo</p>
+                                    <p className="text-xs text-gray-400 mt-1">Gere um link para que o cliente acesse o portal sem precisar de cadastro.</p>
+                                </>
+                            )}
                         </div>
                         <button
                             onClick={handleGenerateToken}
                             className="w-full flex items-center justify-center gap-1.5 h-9 px-3.5 bg-emerald-600 text-white rounded-[6px] hover:bg-emerald-700 font-medium text-[13px] transition-all active:scale-95"
                         >
                             <Link2 className="w-4 h-4" />
-                            Gerar Link de Acesso
+                            {situacaoDoLink === 'vencido' ? 'Gerar novo link' : 'Gerar Link de Acesso'}
                         </button>
                     </div>
                 )}

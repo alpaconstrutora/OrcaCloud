@@ -1,7 +1,7 @@
 import React from 'react';
 import { Modal, ModalHeader, ModalBody, ModalFooter } from '../ui/modal';
 import type { OpuraMarketCity, OpuraMarketListing, OpuraMarketNeighborhood } from '../../types';
-import { nomeDoBairro } from './MarketTabelaOcorrencias';
+import { nomeDoBairro, dataDePublicacao, diasNoAr } from './MarketTabelaOcorrencias';
 
 /** Detalhe de um anúncio de concorrência. Fase 6: passou para o Modal padrão. */
 interface Props {
@@ -59,6 +59,8 @@ export default function MarketAnuncioDetalhe({ anuncio: a, cities, neighborhoods
     }
   };
   const cidade = cities.find(c => c.id === a.cityId);
+  const publicacao = dataDePublicacao(a);
+  const dias = diasNoAr(a);
   const posicao = a.geoPrecision ? POSICAO[a.geoPrecision] ?? 'Origem da posição não registrada'
     : a.latitude != null ? 'Origem da posição não registrada'
     : 'Ainda não localizado';
@@ -149,8 +151,29 @@ export default function MarketAnuncioDetalhe({ anuncio: a, cities, neighborhoods
             <Ficha rotulo="Banheiros" valor={`🚿 ${a.bathrooms || 0} Banheiro(s)`} />
             {a.suites != null && <Ficha rotulo="Suítes" valor={`🔑 ${a.suites} Suíte(s)`} />}
             {a.parkingSpaces != null && <Ficha rotulo="Vagas de Garagem" valor={`🚗 ${a.parkingSpaces} Vaga(s)`} />}
+            {a.sourceCode && <Ficha rotulo="Código na imobiliária" valor={a.sourceCode} />}
+            <Ficha
+              rotulo={publicacao.captura ? 'No Market desde' : 'Publicado na fonte'}
+              valor={publicacao.data
+                ? `${new Date(publicacao.data).toLocaleDateString('pt-BR')}${dias != null ? ` · ${a.listingStatus === 'active' ? 'há' : 'ficou'} ${dias} ${dias === 1 ? 'dia' : 'dias'} no ar` : ''}`
+                : 'Sem data'}
+            />
           </div>
+          {publicacao.captura && (
+            <p className="text-xs text-slate-500">A fonte não publica a data do anúncio: a contagem vale da 1ª captura pelo Market.</p>
+          )}
         </div>
+
+        {!!a.amenities?.length && (
+          <div className="space-y-1">
+            <span className="block text-[9px] font-black text-slate-400 uppercase tracking-widest">Comodidades</span>
+            <div className="flex flex-wrap gap-1.5">
+              {a.amenities.map(c => (
+                <span key={c} className="text-xs font-medium text-slate-700 bg-slate-100 border border-slate-200 px-2 py-0.5 rounded-[6px]">{c}</span>
+              ))}
+            </div>
+          </div>
+        )}
 
         {a.description && (
           <div className="space-y-1">

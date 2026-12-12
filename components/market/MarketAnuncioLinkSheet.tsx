@@ -114,6 +114,10 @@ const MarketAnuncioLinkSheet: React.FC<Props> = ({ open, onClose, leitura, organ
     lat: posicao?.lat ?? null,
     lng: posicao?.lng ?? null,
     precoOcultoNaFonte: leitura.anuncio.precoOcultoNaFonte === true,
+    // O que a página publica e a conferência não edita (12/12/2026).
+    publicadoEm: leitura.anuncio.publicadoEm ?? null,
+    codigo: leitura.anuncio.codigo ?? null,
+    comodidades: leitura.anuncio.comodidades ?? null,
   };
   const validacao = anuncioConferido(corpo);
   const outraCidade = validacao.ok && cidade && normalizarNome(validacao.anuncio.cidade) !== normalizarNome(cidade.name);

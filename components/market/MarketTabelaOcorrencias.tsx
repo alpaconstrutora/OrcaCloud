@@ -1,6 +1,7 @@
 import React from 'react';
 import type { OpuraMarketListing, OpuraMarketNeighborhood } from '../../types';
 import { StandardTable, type StandardTableColumn } from '../ui/StandardTable';
+import { CHAVE_VAZIA, type ChaveDeGrupo } from '../../utils/agruparLinhas';
 
 /**
  * Tabela de ocorrências (anúncios de concorrência da praça) do ÒPURA Market.
@@ -21,14 +22,76 @@ const COLUNAS: StandardTableColumn[] = [
   { key: 'parkingSpaces', label: 'Vagas', sortable: true, width: 80, align: 'right' },
   { key: 'source', label: 'Fonte', sortable: true, width: 140 },
   { key: 'constructionStandard', label: 'Padrão', sortable: true, width: 140 },
+  { key: 'publishedAt', label: 'Publicado em', sortable: true, width: 160 },
+  { key: 'sourceCode', label: 'Código', sortable: true, width: 130, defaultHidden: true },
 ];
+
+/** Escala do padrão construtivo, do mais simples ao mais alto (ordem dos grupos). */
+export const PADROES_CONSTRUTIVOS = ['Econômico', 'Médio', 'Médio-Alto', 'Alto Padrão', 'Luxo'] as const;
+
+/**
+ * Data de publicação do anúncio: a da FONTE quando ela publica (Sul Minas); sem
+ * ela, a 1ª captura pelo Market, marcada como captura (a Arbo não publica data).
+ */
+export function dataDePublicacao(l: Pick<OpuraMarketListing, 'publishedAt' | 'capturedAt'>): { data: string | null; captura: boolean } {
+  if (l.publishedAt) return { data: l.publishedAt, captura: false };
+  return { data: l.capturedAt || null, captura: true };
+}
+
+/**
+ * Há quantos dias o anúncio está no ar, contando da data de publicação (ou da 1ª
+ * captura): até hoje se ativo; até a última vez visto na fonte se já saiu.
+ */
+export function diasNoAr(l: Pick<OpuraMarketListing, 'publishedAt' | 'capturedAt' | 'lastSeenAt' | 'listingStatus'>, agora = new Date()): number | null {
+  const { data } = dataDePublicacao(l);
+  if (!data) return null;
+  const fim = l.listingStatus === 'active' || !l.lastSeenAt ? agora : new Date(l.lastSeenAt);
+  const dias = Math.floor((fim.getTime() - new Date(data).getTime()) / 86_400_000);
+  return Number.isFinite(dias) ? Math.max(0, dias) : null;
+}
+
+const dataBr = (iso: string | null) => (iso ? new Date(iso).toLocaleDateString('pt-BR') : '-');
+
+/** Campos do "Agrupar" — a chave é o MESMO texto que a célula mostra. */
+const OPCOES_AGRUPAR = [
+  { value: 'propertyType', label: 'Tipo' },
+  { value: 'neighborhood', label: 'Bairro' },
+  { value: 'source', label: 'Fonte' },
+  { value: 'constructionStandard', label: 'Padrão' },
+];
+const SEM_ROTULO: Record<string, string> = { propertyType: 'Sem tipo', neighborhood: 'Sem bairro', source: 'Sem fonte', constructionStandard: 'Sem padrão' };
+
+function chaveDoGrupo(campo: string, l: OpuraMarketListing, bairros: OpuraMarketNeighborhood[]): ChaveDeGrupo {
+  const v = campo === 'propertyType' ? l.propertyType
+    : campo === 'neighborhood' ? (l.neighborhoodId || l.neighborhoodNameRaw ? nomeDoBairro(l, bairros) : null)
+    : campo === 'source' ? l.source
+    : campo === 'constructionStandard' ? l.constructionStandard
+    : null;
+  return v ? { key: v, label: v } : null;
+}
+
+/**
+ * Médias do grupo para o cabeçalho do "Agrupar": preço médio e R$/m² médio (só
+ * de quem tem R$/m²). Grupo "Sem …" na mesma chave do agrupador (CHAVE_VAZIA).
+ */
+export function mediasDosGrupos(campo: string, linhas: OpuraMarketListing[], bairros: OpuraMarketNeighborhood[]): Map<string, { preco: number; m2: number | null }> {
+  const soma = new Map<string, { preco: number; n: number; m2: number; nM2: number }>();
+  for (const l of linhas) {
+    const k = chaveDoGrupo(campo, l, bairros)?.key ?? CHAVE_VAZIA;
+    const g = soma.get(k) ?? { preco: 0, n: 0, m2: 0, nM2: 0 };
+    g.preco += l.price; g.n++;
+    if (l.pricePerM2) { g.m2 += l.pricePerM2; g.nM2++; }
+    soma.set(k, g);
+  }
+  return new Map([...soma].map(([k, g]) => [k, { preco: g.preco / g.n, m2: g.nM2 ? g.m2 / g.nM2 : null }]));
+}
 
 export const nomeDoBairro = (l: OpuraMarketListing, bairros: OpuraMarketNeighborhood[]): string =>
   bairros.find(n => n.id === l.neighborhoodId)?.name || l.neighborhoodNameRaw || 'Não informado';
 
 /** Texto em que a busca procura (tabela e painel de ofertas usam o mesmo). */
 export const textoDeBusca = (l: OpuraMarketListing): string =>
-  [l.address, l.propertyType, l.description, l.source].filter(Boolean).join(' ');
+  [l.address, l.propertyType, l.description, l.source, l.sourceCode].filter(Boolean).join(' ');
 
 interface Props {
   rows: OpuraMarketListing[];
@@ -42,6 +105,15 @@ interface Props {
 }
 
 export default function MarketTabelaOcorrencias({ rows, neighborhoods, search, onSearchChange, filtroFonte, onVerNoMapa, onDetalhes }: Props) {
+  // O agrupador agrupa as linhas DEPOIS da busca: as médias saem das mesmas linhas.
+  const visiveis = React.useMemo(() => {
+    const t = search.trim().toLowerCase();
+    return t ? rows.filter(l => textoDeBusca(l).toLowerCase().includes(t)) : rows;
+  }, [rows, search]);
+  const medias = React.useMemo(
+    () => new Map(OPCOES_AGRUPAR.map(o => [o.value, mediasDosGrupos(o.value, visiveis, neighborhoods)])),
+    [visiveis, neighborhoods],
+  );
   const celula = (key: string, l: OpuraMarketListing): React.ReactNode => {
     const n = (v: number | null | undefined) => <span className="text-sm font-normal text-gray-600">{v || '-'}</span>;
     switch (key) {
@@ -55,6 +127,16 @@ export default function MarketTabelaOcorrencias({ rows, neighborhoods, search, o
       case 'bathrooms': return n(l.bathrooms);
       case 'parkingSpaces': return n(l.parkingSpaces);
       case 'source': return <span className="block text-sm font-normal text-slate-500 truncate" title={l.source}>{l.source}</span>;
+      case 'publishedAt': {
+        const p = dataDePublicacao(l);
+        return (
+          <span className="block text-sm font-normal text-gray-600 truncate"
+            title={p.captura ? 'A fonte não publica a data: é a data em que o Market capturou o anúncio pela 1ª vez.' : 'Data de publicação do anúncio na fonte.'}>
+            {dataBr(p.data)}{p.captura && p.data ? ' (captura)' : ''}
+          </span>
+        );
+      }
+      case 'sourceCode': return <span className="block text-sm font-normal text-gray-600 truncate" title={l.sourceCode || undefined}>{l.sourceCode || '-'}</span>;
       case 'constructionStandard':
         return <span title={l.constructionStandard || undefined} className={`block text-sm font-medium truncate ${l.constructionStandard ? 'text-indigo-700' : 'text-gray-600'}`}>{l.constructionStandard || '-'}</span>;
       default: return null;
@@ -68,13 +150,32 @@ export default function MarketTabelaOcorrencias({ rows, neighborhoods, search, o
       rows={rows}
       rowKey={l => l.id}
       renderCell={celula}
-      sortValue={(key, l) => key === 'neighborhood' ? nomeDoBairro(l, neighborhoods) : (l[key as keyof OpuraMarketListing] as string | number | null)}
+      sortValue={(key, l) => key === 'neighborhood' ? nomeDoBairro(l, neighborhoods)
+        : key === 'publishedAt' ? dataDePublicacao(l).data
+        : (l[key as keyof OpuraMarketListing] as string | number | null)}
       searchText={textoDeBusca}
       searchPlaceholder="Buscar por endereço, tipo, descrição ou fonte..."
       search={search}
       onSearchChange={onSearchChange}
       filters={filtroFonte}
       onRowClick={onVerNoMapa}
+      agrupamento={{
+        opcoes: OPCOES_AGRUPAR,
+        chave: (campo, l) => chaveDoGrupo(campo, l, neighborhoods),
+        semRotulo: campo => SEM_ROTULO[campo] ?? 'Sem grupo',
+        ordem: campo => (campo === 'constructionStandard' ? [...PADROES_CONSTRUTIVOS] : 'rotulo'),
+        rotuloDaContagem: n => `${n} ${n === 1 ? 'anúncio' : 'anúncios'}`,
+        totalExtra: (campo, chave) => {
+          const m = medias.get(campo)?.get(chave);
+          if (!m) return null;
+          const preco = `preço médio R$ ${Math.round(m.preco).toLocaleString('pt-BR')}`;
+          return {
+            texto: m.m2 != null ? `${preco} · R$ ${Math.round(m.m2).toLocaleString('pt-BR')}/m² médio` : preco,
+            titulo: 'Média do preço dos anúncios do grupo e média do R$/m² dos que têm área.',
+          };
+        },
+        title: 'Agrupar os anúncios',
+      }}
       actions={{
         width: 190,
         render: l => (

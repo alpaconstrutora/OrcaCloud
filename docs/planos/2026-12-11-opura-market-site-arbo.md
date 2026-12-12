@@ -220,3 +220,20 @@ Site Arbo, medido em 11/12/2026:
   mudam (`atualizacaoDoBairro`). Ponto de bairro não entra na deduplicação
   (`fn_deduplicate_market_listing` só olha posição exata). Tabela: "Só sem bairro (N)" e ação
   "Detalhes" (antes o detalhe só abria pelo painel do mapa, inalcançável para anúncio sem posição).
+- 12/12/2026 — **área vendida por m² (Sul Minas, #1043)**: o `price` do JSON-LD é o valor do m² e
+  o total vem ao lado ("Total R$ …"); o preço passa a ser o total e a área sai de total ÷ m²
+  (o `floorSize` desses vem com ponto de milhar).
+- 12/12/2026 — **tabela de ocorrências: Agrupar e filtros + dados publicados pela fonte**.
+  - Tabela: "Agrupar" padrão (§6.12) por Tipo, Bairro, Fonte ou Padrão, com contagem, preço médio
+    e R$/m² médio no cabeçalho do grupo; filtros de Tipo e de Padrão (com "Sem padrão") ao lado da
+    fonte; colunas "Publicado em" e "Código" (esta escondida por padrão); a busca acha pelo código.
+    Banheiros e Suítes já eram gravados nas duas fontes (colunas escondidas por padrão, engrenagem).
+  - Colunas novas `published_at`, `source_code`, `amenities` (migration
+    `aplicar_20271212400000_opura_market_publicacao_codigo_comodidades.sql`). Sul Minas publica
+    `datePosted` e `identifier`; Arbo publica `imv_cod_gaia` e `comodidades[].comodidade.cmd_nome`,
+    mas NÃO a data do anúncio — a tela mostra a 1ª captura, marcada "(captura)". Detalhe do
+    anúncio: código, "Publicado na fonte"/"No Market desde" com dias no ar, comodidades.
+  - Gravados no anúncio novo e no já gravado relido (`dadosPublicadosDaFonte`: só o que veio — a
+    fonte que não publica não apaga). Para preencher o que já estava gravado, o estado do site
+    ganhou `leitura` (`VERSAO_DA_LEITURA` = 2): estado de leitura mais antiga relê, UMA vez, tudo o
+    que já está gravado (`lidoAteDaLeitura` → '0000-01-01').

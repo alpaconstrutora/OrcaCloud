@@ -266,7 +266,10 @@ function mapearAnuncio(l: any): OpuraMarketListing {
     parentListingId: l.parent_listing_id,
     neighborhoodNameRaw: l.neighborhood_name_raw ?? null,
     geoPrecision: l.geo_precision ?? null,
-    createdAt: l.created_at
+    createdAt: l.created_at,
+    publishedAt: l.published_at ?? null,
+    sourceCode: l.source_code ?? null,
+    amenities: Array.isArray(l.amenities) && l.amenities.length ? l.amenities : null,
   };
 }
 

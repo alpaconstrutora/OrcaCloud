@@ -342,6 +342,77 @@ function box(L: number, P: number): TracoDoMobiliario[] {
   ];
 }
 
+// ─── Tipos novos (0.122.0, `docs/planos/2026-12-12-tipos-novos-de-componente.md`) ──────────────────────────────────
+
+/**
+ * Banheira: a borda, a bacia de canto arredondado (raio em mm — esticar não deforma), a aba mais larga do lado do
+ * misturador (x = 0) com a bica, o ralo junto dela e o fundo no detalhe.
+ */
+function banheira(L: number, P: number): TracoDoMobiliario[] {
+  const aba = Math.min(90, P * 0.12);
+  const abaDaBica = Math.min(160, L * 0.1);
+  const r = Math.min(220, ((P - 2 * aba) / 2) * 0.9);
+  return [
+    ret(0, 0, L, P, Math.min(40, P * 0.06), 'contorno'),
+    ret(abaDaBica, aba, L - aba, P - aba, r, 'detalhe'),
+    ret(abaDaBica + 30, aba + 30, L - aba - 30, P - aba - 30, Math.max(0, r - 30), 'textura', D),
+    circ([abaDaBica / 2, P / 2], 20, 'detalhe'),
+    linha([abaDaBica / 2 + 20, P / 2], [abaDaBica + 40, P / 2], 'detalhe'),
+    circ([abaDaBica + 90, P / 2], 25, 'textura', D),
+  ];
+}
+
+/** Bidê: a peça de trás (fixação e misturador), a bacia oval que nasce dela, o ralo e o jato no detalhe. */
+function bide(L: number, P: number): TracoDoMobiliario[] {
+  const tras = Math.min(140, P * 0.25);
+  const ry = (P - tras) / 2;
+  const rx = L / 2 - 5;
+  return [
+    ret(L * 0.15, P - tras, L * 0.85, P, 25, 'contorno'),
+    { tipo: 'elipse', c: [L / 2, ry], rx, ry, pena: 'contorno' },
+    { tipo: 'elipse', c: [L / 2, ry], rx: Math.max(10, rx - 45), ry: Math.max(10, ry - 45), pena: 'detalhe' },
+    circ([L / 2, P - tras / 2], 20, 'detalhe'),
+    linha([L / 2, P - tras / 2 - 20], [L / 2, P - tras - 20], 'textura', D),
+    circ([L / 2, ry * 0.9], 15, 'textura', D),
+  ];
+}
+
+/** Cuba de apoio: a louça oval sobre o tampo, a borda, o ralo e o fundo no detalhe. A torneira é da bancada/parede. */
+function cubaDeApoio(L: number, P: number): TracoDoMobiliario[] {
+  const c: P2 = [L / 2, P / 2];
+  return [
+    { tipo: 'elipse', c, rx: L / 2, ry: P / 2, pena: 'contorno' },
+    { tipo: 'elipse', c, rx: Math.max(10, L / 2 - 15), ry: Math.max(10, P / 2 - 15), pena: 'detalhe' },
+    { tipo: 'elipse', c, rx: Math.max(8, L * 0.28), ry: Math.max(8, P * 0.28), pena: 'textura', lod: 'detalhe' },
+    circ(c, 18, 'detalhe'),
+  ];
+}
+
+/**
+ * Churrasqueira: a base cortada, as paredes da boca (aberta para a frente, y = 0) e a grelha no detalhe. A coifa e a
+ * chaminé ficam ACIMA do plano de corte — tracejadas, como o cabideiro do armário.
+ */
+function churrasqueira(L: number, P: number): TracoDoMobiliario[] {
+  const e = Math.min(100, L * 0.11, P * 0.16);
+  const cw = Math.min(300, L * 0.35);
+  const ch = Math.min(220, P * 0.37);
+  const t: TracoDoMobiliario[] = [
+    ret(0, 0, L, P, 0, 'contorno'),
+    { tipo: 'poli', pontos: [[e, 0], [e, P - e], [L - e, P - e], [L - e, 0]], pena: 'detalhe' },
+    ret(L / 2 - cw / 2, P - ch, L / 2 + cw / 2, P, 0, 'detalhe', { tracejado: true }),
+  ];
+  for (let x = e + 40; x < L - e - 20; x += 50) t.push(linha([x, 40], [x, P - e - 30], 'textura', D));
+  // As arestas da coifa: dos cantos da base aos da chaminé.
+  const cantos: [P2, P2][] = [
+    [[0, 0], [L / 2 - cw / 2, P - ch]],
+    [[L, 0], [L / 2 + cw / 2, P - ch]],
+    [[0, P], [L / 2 - cw / 2, P]],
+    [[L, P], [L / 2 + cw / 2, P]],
+  ];
+  for (const [a, b] of cantos) t.push(linha(a, b, 'textura', { tracejado: true, ...D }));
+  return t;
+}
+
 /** Condensadora: gabinete, o ventilador (círculo e pás) e a grade no detalhe. */
 function condensadora(L: number, P: number): TracoDoMobiliario[] {
   const r = Math.min(L * 0.35, P * 0.42);
@@ -438,6 +509,14 @@ export function tracosDoMobiliario(tipoId: TipoDeComponente, L: number, P: numbe
       return { tracos: lavatorio(L, P) };
     case 'BOX':
       return { tracos: box(L, P) };
+    case 'BANHEIRA':
+      return { tracos: banheira(L, P) };
+    case 'BIDE':
+      return { tracos: bide(L, P) };
+    case 'CUBA_APOIO':
+      return { tracos: cubaDeApoio(L, P) };
+    case 'CHURRASQUEIRA':
+      return { tracos: churrasqueira(L, P) };
     case 'CONDENSADORA':
       return { tracos: condensadora(L, P) };
     case 'EVAPORADORA':

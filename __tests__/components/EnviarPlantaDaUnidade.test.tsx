@@ -6,7 +6,7 @@
  * desenho (`plantaParaOEspelho`) é o de verdade.
  */
 import React from 'react';
-import { render, screen, fireEvent, waitFor, within } from '@testing-library/react';
+import { configure, render, screen, fireEvent, waitFor, within } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 const m = vi.hoisted(() => ({
@@ -70,8 +70,14 @@ const montarTela = (md: BlueprintModel, espelho: Partial<EspelhoNaTelaUnidades>)
 const situacao = (numero: string) => screen.getByTestId(`planta-situacao-${numero}`).textContent;
 const botao = (numero: string) => screen.getByRole('button', { name: `Enviar a planta da unidade ${numero} ao Espelho de Vendas` });
 
+// Desenhar a unidade e os 3 PNGs passa de 1 s no CI carregado (12/12/2026: "Desenhando a planta…" no prazo padrão).
+configure({ asyncUtilTimeout: 5000 });
+
 beforeEach(() => {
   vi.clearAllMocks();
+  // O teste que faz o PNG falhar não pode vazar para os seguintes, mesmo quando ele mesmo falha antes de restaurar.
+  m.png.mockReset();
+  m.png.mockImplementation(async (d: { estilo: string }) => new Blob([d.estilo], { type: 'image/png' }));
   let n = 0;
   URL.createObjectURL = vi.fn(() => `blob:${++n}`);
   URL.revokeObjectURL = vi.fn();
@@ -192,8 +198,6 @@ describe('EnviarPlantaDaUnidade', () => {
     abrir({ tipo: 'NUNCA_ENVIADO' });
     expect(await screen.findByTestId('planta-motivo')).toHaveTextContent(/não desenha em canvas/);
     expect(screen.getByRole('button', { name: /Enviar ao Espelho/ })).toBeDisabled();
-    m.png.mockReset();
-    m.png.mockImplementation(async (d: { estilo: string }) => new Blob([d.estilo], { type: 'image/png' }));
   });
 
   describe('humanizada externa (P1b)', () => {

@@ -416,7 +416,9 @@ export const HIPOTESES_DA_CASA_PADRAO: HipotesesDaCasa = {
   estrutura: HIPOTESES_DA_ESTRUTURA_DA_CASA_PADRAO,
   telhado: HIPOTESES_DO_TELHADO_PADRAO,
   ancoras: HIPOTESES_DAS_ANCORAS_PADRAO,
-  mobiliario: { ...HIPOTESES_MOBILIARIO_PADRAO, lancar: true },
+  // 12/12/2026: sem as peças opcionais do mobiliário (banheira, bidê, cuba de apoio, churrasqueira) — a casa gerada fica
+  // como estava (marcos e instalações); ver `docs/planos/2026-12-12-agua-quente-e-mobiliario-tipos-novos.md`.
+  mobiliario: { ...HIPOTESES_MOBILIARIO_PADRAO, pecasOpcionais: false, lancar: true },
   // F14a: fria e quente da mesma louça lado a lado (15 cm, como o misturador).
   pontos: { ...HIPOTESES_PONTOS_PADRAO, afastamentoFriaQuenteMm: 150 },
   hidraulica: { lancar: true },

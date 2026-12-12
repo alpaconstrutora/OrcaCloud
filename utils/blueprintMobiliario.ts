@@ -53,7 +53,13 @@ export type TipoDePeca =
   | 'LAVATORIO'
   | 'BOX'
   | 'ESCRIVANINHA'
-  | 'CADEIRA';
+  | 'CADEIRA'
+  // PEÇAS OPCIONAIS (12/12/2026, os tipos novos do kernel 0.122.0 — `PECAS_OPCIONAIS`).
+  | 'BANHEIRA'
+  | 'BIDE'
+  | 'CHURRASQUEIRA'
+  /** A bancada seca com a cuba de apoio em cima — DOIS componentes (`componentesDaPeca`). */
+  | 'BANCADA_CUBA_APOIO';
 
 export interface PecaDeMobiliario {
   tipo: TipoDePeca;
@@ -75,6 +81,17 @@ export interface PecaDeMobiliario {
    * faixa de uso fica a mesma (a circulação não encolhe). A usada é declarada em `MobiliarioDoAmbiente.reduzidas`.
    */
   variantes?: PecaDeMobiliario[];
+  /**
+   * 12/12/2026: peça OPCIONAL — entra só se couber; não cabendo, some calada (não vai a `naoCouberam` e não faz o kit
+   * mínimo encolher para caber ela). É o bônus que o espaço permite, não o mínimo do uso.
+   */
+  opcional?: boolean;
+  /** 12/12/2026: encosta numa PAREDE de verdade — o lado do retângulo sem parede (guarda-corpo, vão aberto) não serve. */
+  exigeParede?: boolean;
+  /** 12/12/2026 (bidê): encosta AO LADO desta peça já colocada, no mesmo lado da parede, a `folgaMm` dela. */
+  aoLadoDe?: { tipo: TipoDePeca; folgaMm: number };
+  /** 12/12/2026: o nome no "não coube" quando nem a peça nem as versões menores cabem (a bancada com cuba → "Lavatório"). */
+  naoCoubeComo?: string;
 }
 
 const P = (tipo: TipoDePeca, rotulo: string, larguraMm: number, profundidadeMm: number, usoFrenteMm: number, o: Partial<PecaDeMobiliario> = {}): PecaDeMobiliario => ({
@@ -174,8 +191,66 @@ export interface HipotesesDeMobiliario {
   acessivel: boolean;
   /** Profundidade do giro reservado à frente da porta. */
   giroDaPortaMm: number;
+  /**
+   * 12/12/2026: propor as PEÇAS OPCIONAIS — banheira, bidê, cuba de apoio (lavabo) e churrasqueira — quando cabem
+   * (`PECAS_OPCIONAIS`). Ausente = sim (a gaveta gravada antes). A casa e o prédio automáticos passam `false`.
+   */
+  pecasOpcionais?: boolean;
 }
-export const HIPOTESES_MOBILIARIO_PADRAO: HipotesesDeMobiliario = { acessivel: false, giroDaPortaMm: 900 };
+export const HIPOTESES_MOBILIARIO_PADRAO: HipotesesDeMobiliario = { acessivel: false, giroDaPortaMm: 900, pecasOpcionais: true };
+
+/**
+ * AS PEÇAS OPCIONAIS (12/12/2026 — `docs/planos/2026-12-12-agua-quente-e-mobiliario-tipos-novos.md`, "Deve propor?" —
+ * "Sim"). Regras conservadoras, medidas no retângulo interno do ambiente (a face das paredes):
+ *   BANHEIRA — banheiro ≥ `BANHEIRA_AREA_MINIMA_M2` com o menor lado ≥ `LADO_MINIMO_MM`; SOMA ao box (não tira nada do
+ *              kit); encostada em parede, de preferência a cega; frente de 0,60 m.
+ *   BIDE     — banheiro ≥ `BIDE_AREA_MINIMA_M2`, AO LADO do vaso a 0,25 m dele, frente de 0,60 m e 0,20 m livres nos lados.
+ *   CUBA     — no LAVABO, a bancada (0,80 × 0,45) com a cuba de apoio em cima no lugar do lavatório; não cabendo, o
+ *              lavatório (as versões menores). O banheiro fica com o lavatório.
+ *   CHURRASQ — varanda pelo nome (gourmet, churrasqueira, lazer, quiosque) ou ≥ `CHURRASQUEIRA_AREA_MINIMA_M2` com o menor
+ *              lado ≥ `LADO_MINIMO_MM`; e o espaço gourmet (cozinha pelo nome). Contra PAREDE, fora da janela (é alta:
+ *              a coifa), frente de 1,00 m.
+ * Ordem: depois do kit mínimo (prioridade alta) — a opcional nunca toma o lugar da peça do mínimo.
+ */
+export const BANHEIRA_AREA_MINIMA_M2 = 6;
+export const BIDE_AREA_MINIMA_M2 = 5;
+export const CHURRASQUEIRA_AREA_MINIMA_M2 = 10;
+export const LADO_MINIMO_MM = 2000;
+const NOME_GOURMET = /\b(gourmet|churrasq\w*|lazer|quiosque)\b/i;
+const PECA_BANHEIRA: PecaDeMobiliario = { tipo: 'BANHEIRA', rotulo: 'Banheira', larguraMm: 1700, profundidadeMm: 750, usoFrenteMm: 600, usoLadosMm: 0, alta: false, encosta: 'CEGO', prioridade: 10, opcional: true, exigeParede: true };
+const PECA_BIDE: PecaDeMobiliario = { tipo: 'BIDE', rotulo: 'Bidê', larguraMm: 360, profundidadeMm: 560, usoFrenteMm: 600, usoLadosMm: 200, alta: false, encosta: 'QUALQUER', prioridade: 2.5, opcional: true, aoLadoDe: { tipo: 'VASO', folgaMm: 250 } };
+const PECA_CHURRASQUEIRA: PecaDeMobiliario = { tipo: 'CHURRASQUEIRA', rotulo: 'Churrasqueira', larguraMm: 900, profundidadeMm: 600, usoFrenteMm: 1000, usoLadosMm: 0, alta: true, encosta: 'CEGO', prioridade: 10, opcional: true, exigeParede: true };
+
+/** O kit do ambiente: o mínimo do uso e, com a hipótese ligada, as peças opcionais que o espaço e o nome pedem. */
+function kitDoAmbiente(uso: UsoDoAmbiente | null, nome: string, interno: Retangulo, hip: HipotesesDeMobiliario): PecaDeMobiliario[] | undefined {
+  const minimo = uso ? KIT_POR_USO[uso] : undefined;
+  if (hip.pecasOpcionais === false || !uso) return minimo;
+  const w = interno.x1 - interno.x0;
+  const d = interno.y1 - interno.y0;
+  const areaM2 = (w * d) / 1e6;
+  const menorLado = Math.min(w, d);
+  const gourmet = NOME_GOURMET.test(nome);
+  if (uso === 'BANHEIRO') {
+    const extras = [
+      ...(areaM2 >= BANHEIRA_AREA_MINIMA_M2 && menorLado >= LADO_MINIMO_MM ? [PECA_BANHEIRA] : []),
+      ...(areaM2 >= BIDE_AREA_MINIMA_M2 ? [PECA_BIDE] : []),
+    ];
+    return [...(minimo ?? []), ...extras];
+  }
+  if (uso === 'LAVABO') {
+    return (minimo ?? []).map((p) =>
+      p.tipo === 'LAVATORIO'
+        ? menores(P('BANCADA_CUBA_APOIO', 'Bancada com cuba de apoio', 800, 450, 600, { prioridade: p.prioridade, naoCoubeComo: p.rotulo }), [
+            ['Lavatório', 500, 450, 'LAVATORIO'],
+            ['Lavatório pequeno', 400, 350, 'LAVATORIO'],
+          ])
+        : p,
+    );
+  }
+  if (uso === 'VARANDA' && (gourmet || (areaM2 >= CHURRASQUEIRA_AREA_MINIMA_M2 && menorLado >= LADO_MINIMO_MM))) return [...(minimo ?? []), PECA_CHURRASQUEIRA];
+  if (uso === 'COZINHA' && gourmet) return [...(minimo ?? []), PECA_CHURRASQUEIRA];
+  return minimo;
+}
 
 const MALHA = 50;
 /** F16: a tolerância de ARREDONDAMENTO (não folga de projeto) para a aresta do cômodo estar na linha da parede. */
@@ -399,10 +474,10 @@ function mobiliarAlinhado(model: BlueprintModel, s: Space, hip: HipotesesDeMobil
   const uso = etiquetaDoAmbiente(s, model.labels)?.uso ?? usoDoNome(s.name);
   const rotulo = s.name || 'Ambiente';
   const vazio = (interno: Retangulo | null): MobiliarioDoAmbiente => ({ spaceId: s.id, levelId: s.levelId, rotulo, uso, giro: null, interno, pecas: [], naoCouberam: [], reduzidas: [], circulacao: { larguraLivreMm: null, ok90: true, ok120: true, foraDaRota90: [], semPorta: false } });
-  const kit = uso ? KIT_POR_USO[uso] : undefined;
   const anel = anelInternoDoAmbiente(s, paredes);
   const interno = maiorRetanguloInterno(anel);
-  if (!kit || !interno) return vazio(interno);
+  const kit = interno ? kitDoAmbiente(uso, s.name ?? '', interno, hip) : undefined;
+  if (!kit || kit.length === 0 || !interno) return vazio(interno);
   const aberturas = aberturasNosLados(model, s, interno);
   const portas = aberturas.filter((a) => a.kind !== 'window');
   const janelas = aberturas.filter((a) => a.kind === 'window');
@@ -431,6 +506,25 @@ function mobiliarAlinhado(model: BlueprintModel, s: Space, hip: HipotesesDeMobil
     };
     return [...LADOS].sort((a, b) => nota(a) - nota(b));
   };
+  // 12/12/2026: o lado do retângulo interno tem PAREDE ao longo de [ini, fim]? (a churrasqueira e a banheira encostam
+  // em parede; a varanda fechada por guarda-corpo tem um lado sem.) A mesma tolerância das aberturas nos lados.
+  const temParede = (lado: Lado, ini: number, fim: number): boolean =>
+    paredes.some((w) => {
+      const L = wallLength(w) || 1;
+      const ux = (w.b.x - w.a.x) / L;
+      const uy = (w.b.y - w.a.y) / L;
+      const tol = w.thicknessMm / 2 + PASSO_DO_RETANGULO_INTERNO + 30;
+      if (lado === 'S' || lado === 'N') {
+        if (Math.abs(uy) >= 0.02) return false;
+        const y = (w.a.y + w.b.y) / 2;
+        if (Math.abs(y - (lado === 'S' ? interno.y0 : interno.y1)) > tol) return false;
+        return Math.min(w.a.x, w.b.x) <= ini + 1 && Math.max(w.a.x, w.b.x) >= fim - 1;
+      }
+      if (Math.abs(ux) >= 0.02) return false;
+      const x = (w.a.x + w.b.x) / 2;
+      if (Math.abs(x - (lado === 'O' ? interno.x0 : interno.x1)) > tol) return false;
+      return Math.min(w.a.y, w.b.y) <= ini + 1 && Math.max(w.a.y, w.b.y) >= fim - 1;
+    });
   const cabe = (comUso: Retangulo, ret: Retangulo) => {
     if (!dentro(ret, interno)) return false;
     const uso = recortar(comUso, interno);
@@ -440,6 +534,18 @@ function mobiliarAlinhado(model: BlueprintModel, s: Space, hip: HipotesesDeMobil
   let reduzidas: string[] = [];
   const tentar = (p: PecaDeMobiliario): PecaColocada | null => {
     let colocada: PecaColocada | null = null;
+    // 12/12/2026 (bidê): ao lado da peça de referência, no mesmo lado, a `folgaMm` dela — antes e depois; sem ela, nada.
+    if (p.aoLadoDe) {
+      const ref = pecas.find((x) => x.peca.tipo === p.aoLadoDe!.tipo);
+      if (!ref || ref.lado === 'CENTRO') return null;
+      const lado = ref.lado;
+      const [r0, r1] = lado === 'S' || lado === 'N' ? [ref.ret.x0, ref.ret.x1] : [ref.ret.y0, ref.ret.y1];
+      for (const t of [r1 + p.aoLadoDe.folgaMm, r0 - p.aoLadoDe.folgaMm - p.larguraMm]) {
+        const { ret, comUso } = colocarNoLado(p, lado, t, interno);
+        if (cabe(comUso, ret)) return { peca: p, ret, comUso: recortar(comUso, interno), lado, contorno: [] };
+      }
+      return null;
+    }
     if (p.encosta === 'LIVRE') {
       // No centro; se não couber, encostada como as outras.
       const cx = (interno.x0 + interno.x1) / 2;
@@ -458,6 +564,7 @@ function mobiliarAlinhado(model: BlueprintModel, s: Space, hip: HipotesesDeMobil
           // F18 da casa automática: a peça ALTA (armário, geladeira) não cobre janela do lado — o armário da suíte tampava
           // a única janela (a única parede externa), e o ar-condicionado ia para a parede interna.
           if (p.alta && janelas.some((j) => j.lado === lado && j.ini < t + p.larguraMm && j.fim > t)) continue;
+          if (p.exigeParede && !temParede(lado, t, t + p.larguraMm)) continue;
           const { ret, comUso } = colocarNoLado(p, lado, t, interno);
           if (cabe(comUso, ret)) {
             colocada = { peca: p, ret, comUso: recortar(comUso, interno), lado, contorno: [] };
@@ -489,21 +596,49 @@ function mobiliarAlinhado(model: BlueprintModel, s: Space, hip: HipotesesDeMobil
       pecas.push(colocada);
       ocupadosPecas.push(colocada.ret);
       ocupadosUsos.push(colocada.comUso);
-    } else naoCouberam.push(p.rotulo);
+    } else if (!p.opcional) naoCouberam.push(p.naoCoubeComo ?? p.rotulo);
   }
   return { pecas, naoCouberam, reduzidas };
   };
-  let melhor = arranjar(kit);
-  // F20: sobrando peça de fora, refaz com UMA peça anterior já na versão menor (a cama de 1,60 m tomava a suíte de
-  // 2,60 × 3,60 m e o armário ficava de fora por 10 cm) — fica o arranjo com menos peças de fora, depois menos reduções.
-  if (melhor.naoCouberam.length) {
-    for (const [i, p] of kit.entries()) {
-      // Só a MEDIDA da anterior encolhe — o tipo fica (a cama de casal não vira de solteiro para caber o armário).
-      for (const v of (p.variantes ?? []).filter((x) => x.tipo === p.tipo)) {
-        const r = arranjar(kit.map((q, j) => (j === i ? { ...v, variantes: undefined } : q)));
-        r.reduzidas = [`${p.rotulo} → ${v.rotulo}`, ...r.reduzidas];
-        if (r.naoCouberam.length < melhor.naoCouberam.length || (r.naoCouberam.length === melhor.naoCouberam.length && r.reduzidas.length < melhor.reduzidas.length)) melhor = r;
+  const arranjoDe = (lista: PecaDeMobiliario[]) => {
+    let melhor = arranjar(lista);
+    // F20: sobrando peça de fora, refaz com UMA peça anterior já na versão menor (a cama de 1,60 m tomava a suíte de
+    // 2,60 × 3,60 m e o armário ficava de fora por 10 cm) — fica o arranjo com menos peças de fora, depois menos reduções.
+    if (melhor.naoCouberam.length) {
+      for (const [i, p] of lista.entries()) {
+        // Só a MEDIDA da anterior encolhe — o tipo fica (a cama de casal não vira de solteiro para caber o armário).
+        for (const v of (p.variantes ?? []).filter((x) => x.tipo === p.tipo)) {
+          const r = arranjar(lista.map((q, j) => (j === i ? { ...v, variantes: undefined } : q)));
+          r.reduzidas = [`${p.rotulo} → ${v.rotulo}`, ...r.reduzidas];
+          if (r.naoCouberam.length < melhor.naoCouberam.length || (r.naoCouberam.length === melhor.naoCouberam.length && r.reduzidas.length < melhor.reduzidas.length)) melhor = r;
+        }
       }
+    }
+    return melhor;
+  };
+  // 12/12/2026: o kit MÍNIMO primeiro; cada peça OPCIONAL (na ordem do kit) só fica se o arranjo com ela não deixa peça
+  // do mínimo de fora, não encolhe mais nenhuma e não estraga a circulação exigida — a opcional nunca toma o lugar do
+  // mínimo, mesmo quando entra no meio dele (o bidê ao lado do vaso, antes do lavatório).
+  // A circulação exigida: passando antes, tem de seguir passando; não passando já sem a opcional, a largura livre não
+  // pode cair.
+  const circulacao = (pecasDoArranjo: PecaColocada[]) => {
+    const c = verificarCirculacao(interno, pecasDoArranjo, portas);
+    return { ok: hip.acessivel ? c.ok120 : c.ok90, livre: c.larguraLivreMm ?? Infinity };
+  };
+  const naoPiora = (antes: PecaColocada[], depois: PecaColocada[]) => {
+    const a = circulacao(antes);
+    const d = circulacao(depois);
+    return d.ok || (!a.ok && d.livre >= a.livre);
+  };
+  const aceitas: PecaDeMobiliario[] = kit.filter((p) => !p.opcional);
+  let melhor = arranjoDe(aceitas);
+  for (const o of kit.filter((p) => p.opcional)) {
+    const r = arranjoDe([...aceitas, o]);
+    // Ela entrou E as opcionais já aceitas continuam (o bidê no meio do kit não pode desalojar a banheira).
+    const entrou = [...aceitas.filter((x) => x.opcional), o].every((x) => r.pecas.some((y) => y.peca.tipo === x.tipo));
+    if (entrou && r.naoCouberam.length <= melhor.naoCouberam.length && r.reduzidas.length <= melhor.reduzidas.length && naoPiora(melhor.pecas, r.pecas)) {
+      aceitas.push(o);
+      melhor = r;
     }
   }
   return { spaceId: s.id, levelId: s.levelId, rotulo, uso, giro: null, interno, pecas: melhor.pecas, naoCouberam: melhor.naoCouberam, reduzidas: melhor.reduzidas, circulacao: verificarCirculacao(interno, melhor.pecas, portas) };
@@ -657,7 +792,9 @@ export interface ResumoDoMobiliario {
 }
 
 export function resumirMobiliario(lista: readonly MobiliarioDoAmbiente[], hip: HipotesesDeMobiliario = HIPOTESES_MOBILIARIO_PADRAO): ResumoDoMobiliario {
-  const comKit = lista.filter((m) => m.uso && KIT_POR_USO[m.uso]);
+  // 12/12/2026: a varanda só tem kit quando a peça opcional (churrasqueira) entrou — conta pelo que foi colocado também.
+  const temKit = (m: MobiliarioDoAmbiente) => !!m.uso && (!!KIT_POR_USO[m.uso] || m.pecas.length > 0);
+  const comKit = lista.filter(temKit);
   const ok = (m: MobiliarioDoAmbiente) => (hip.acessivel ? m.circulacao.ok120 : m.circulacao.ok90);
   return {
     ambientes: lista.length,
@@ -666,7 +803,7 @@ export function resumirMobiliario(lista: readonly MobiliarioDoAmbiente[], hip: H
     naoCouberam: lista.reduce((s, m) => s + m.naoCouberam.length, 0),
     circulacaoOk: comKit.filter((m) => m.pecas.length > 0 && ok(m)).length,
     circulacaoRuim: comKit.filter((m) => m.pecas.length > 0 && !ok(m)),
-    semUso: lista.filter((m) => !m.uso || !KIT_POR_USO[m.uso]),
+    semUso: lista.filter((m) => !temKit(m)),
   };
 }
 
@@ -714,10 +851,20 @@ export function sugerirShaft(model: BlueprintModel, levelId: ObjectId): { comand
 
 // ─── Aceitar como componentes do kernel (E7.1) ───────────────────────────────
 
-/** A chave do catálogo para cada peça do kit (a estante é ARMARIO com rótulo "Estante"). */
+/** A chave do catálogo para cada peça do kit (a estante é ARMARIO com rótulo "Estante"; a bancada com cuba, a bancada seca). */
 export function tipoDeComponenteDaPeca(p: PecaDeMobiliario): TipoDeComponente {
   if (p.tipo === 'ARMARIO' && p.rotulo === 'Estante') return 'ESTANTE';
+  if (p.tipo === 'BANCADA_CUBA_APOIO') return 'BANCADA_SECA';
   return p.tipo as TipoDeComponente;
+}
+
+/**
+ * Os componentes que a peça vira: um, com as medidas do retângulo colocado — e a bancada com cuba de apoio (12/12/2026)
+ * vira dois, a bancada seca e a cuba de apoio no centro dela, com as medidas e a cota (0,90 m, o tampo) da ficha.
+ */
+function componentesDaPeca(p: PecaDeMobiliario): { tipoId: TipoDeComponente; medidasDoRetangulo: boolean }[] {
+  if (p.tipo === 'BANCADA_CUBA_APOIO') return [{ tipoId: 'BANCADA_SECA', medidasDoRetangulo: true }, { tipoId: 'CUBA_APOIO', medidasDoRetangulo: false }];
+  return [{ tipoId: tipoDeComponenteDaPeca(p), medidasDoRetangulo: true }];
 }
 
 /**
@@ -731,19 +878,20 @@ export function comandosDeMobiliario(lista: readonly MobiliarioDoAmbiente[], lev
   const existentes = (model.componentes ?? []).filter((c) => c.levelId === levelId);
   for (const a of lista) {
     for (const p of a.pecas) {
-      const tipoId = tipoDeComponenteDaPeca(p.peca);
       // F16: o centro no referencial do cômodo volta ao mundo, e a peça gira com o cômodo.
       const meio = { x: (p.ret.x0 + p.ret.x1) / 2, y: (p.ret.y0 + p.ret.y1) / 2 };
       const noMundo = a.giro ? girar(meio, a.giro.centro, a.giro.graus) : meio;
       const at = { x: Math.round(noMundo.x), y: Math.round(noMundo.y) };
-      if (existentes.some((c) => c.tipoId === tipoId && pointInPolygon(contornoDoComponente(c), at))) continue;
       const encostadaNaLateral = p.lado === 'O' || p.lado === 'L';
       // A largura do retângulo colocado já está no eixo certo; quando a peça
       // encosta em O/L o kernel gira 90° e troca largura/profundidade.
       const larguraMm = encostadaNaLateral ? p.ret.y1 - p.ret.y0 : p.ret.x1 - p.ret.x0;
       const profundidadeMm = encostadaNaLateral ? p.ret.x1 - p.ret.x0 : p.ret.y1 - p.ret.y0;
       const rotacaoGraus = ((Math.round((encostadaNaLateral ? 90 : 0) + (a.giro?.graus ?? 0)) % 360) + 360) % 360;
-      out.push({ type: 'AddComponente', levelId, tipoId, at, larguraMm, profundidadeMm, rotacaoGraus, rotulo: null, sugerido: true });
+      for (const { tipoId, medidasDoRetangulo } of componentesDaPeca(p.peca)) {
+        if (existentes.some((c) => c.tipoId === tipoId && pointInPolygon(contornoDoComponente(c), at))) continue;
+        out.push({ type: 'AddComponente', levelId, tipoId, at, ...(medidasDoRetangulo ? { larguraMm, profundidadeMm } : {}), rotacaoGraus, rotulo: null, sugerido: true });
+      }
     }
   }
   return out;

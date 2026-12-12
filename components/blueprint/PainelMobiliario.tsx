@@ -50,6 +50,11 @@ export default function PainelMobiliario({ lista, hipoteses, onHipoteses, mostra
           <input type="checkbox" checked={hipoteses.acessivel} onChange={(e) => onHipoteses({ ...hipoteses, acessivel: e.target.checked })} aria-label="Exigir rota acessível (1,20 m)" className="h-3.5 w-3.5 rounded border-slate-300" />
           Rota acessível (1,20 m em vez de 0,90)
         </label>
+        <label className="inline-flex items-center gap-1">
+          {/* 12/12/2026: as peças opcionais (tipos novos) — só entram quando cabem; ausente na gaveta gravada antes = ligada. */}
+          <input type="checkbox" checked={hipoteses.pecasOpcionais !== false} onChange={(e) => onHipoteses({ ...hipoteses, pecasOpcionais: e.target.checked })} aria-label="Propor banheira, bidê, cuba de apoio e churrasqueira" className="h-3.5 w-3.5 rounded border-slate-300" />
+          Propor banheira, bidê, cuba de apoio e churrasqueira
+        </label>
         {onAceitarMobiliario && (
           <button type="button" disabled={resumo.pecas === 0} onClick={() => onAceitarMobiliario(null)} className="ml-auto inline-flex h-7 items-center gap-1 rounded-[6px] bg-blue-600 px-2 text-xs font-medium text-white hover:bg-blue-700 disabled:bg-slate-300" data-testid="aceitar-mobiliario" title="Grava as peças sugeridas como componentes do desenho (sugeridos até você confirmar cada um)">
             Aceitar como componentes ({resumo.pecas})
@@ -72,7 +77,8 @@ export default function PainelMobiliario({ lista, hipoteses, onHipoteses, mostra
         {resumo.semUso.length > 0 && <p className="mt-1 text-slate-500">Sem kit (nome não reconhecido ou uso sem mobiliário mínimo): {resumo.semUso.map((x) => x.rotulo).join(', ')}.</p>}
         <p className="mt-1 text-[11px] text-slate-500">
           Kit mínimo por uso (cama/armário, sofá/mesa, bancada/geladeira/fogão, tanque/máquina, box/vaso/lavatório), colocado no retângulo interno respeitando o giro da porta e as janelas. A circulação é medida em grade de 5 cm, da
-          porta à frente de cada peça. "Aceitar" grava as peças como componentes do kernel (E7.1){componentesExistentes ? ` — ${componentesExistentes} já no pavimento` : ''}.
+          porta à frente de cada peça.
+          {hipoteses.pecasOpcionais !== false && ' Quando cabem sem tirar peça do kit nem estreitar a circulação: banheira e bidê no banheiro com espaço (o bidê ao lado do vaso), bancada com cuba de apoio no lavabo e churrasqueira na varanda gourmet ou ampla e no espaço gourmet.'} "Aceitar" grava as peças como componentes do kernel (E7.1){componentesExistentes ? ` — ${componentesExistentes} já no pavimento` : ''}.
         </p>
       </div>
 

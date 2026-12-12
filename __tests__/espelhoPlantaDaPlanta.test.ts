@@ -106,11 +106,14 @@ describe('modeloDaUnidade — só a unidade', () => {
     expect(comJanela.walls.find((w) => w.id === fachada.id)!.b.x).toBe(12000);
   });
 
-  it('recusa com o motivo do corte: sem tipologia não há planta da tipologia', () => {
+  it('recusa com o motivo da PLANTA (não o do corte): sem tipologia não há planta da tipologia', () => {
     const { m, u101 } = predio(null);
     const r = modeloDaUnidade(m, u101);
     expect(r.ok).toBe(false);
     if (!r.ok) expect(r.motivo).toMatch(/não tem tipologia/);
+    // A recusa é da PLANTA, não do corte (12/12/2026): o texto antigo dizia "o corte vai para o decorado da tipologia".
+    if (!r.ok) expect(r.motivo).toMatch(/a planta vai para a tipologia/);
+    if (!r.ok) expect(r.motivo).not.toMatch(/corte/);
   });
 
   it('unidade sem móvel recebe o kit sugerido numa cópia; o estudo não muda', () => {

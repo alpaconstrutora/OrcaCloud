@@ -96,20 +96,35 @@ export interface PecasDaUnidade {
   uid: string;
 }
 
+/** As frases da recusa, por quem pede: o corte 3D ou a planta (a planta copiava as do corte — "o corte…", 12/12/2026). */
+const RECUSA = {
+  corte: {
+    tipologia: 'o corte vai para o decorado da tipologia',
+    duplex: 'o corte gerado ainda é de um pavimento só. Envie a imagem do corte pelo Empreendimento',
+    semParede: 'não há o que cortar',
+  },
+  planta: {
+    tipologia: 'a planta vai para a tipologia no Empreendimento',
+    duplex: 'a planta gerada ainda é de um pavimento só. Envie a imagem da planta pelo Empreendimento',
+    semParede: 'não há o que desenhar',
+  },
+} as const;
+
 /**
  * O que é da unidade no desenho; ou o motivo de não dar para gerar o corte dela. A planta da unidade no Espelho
- * (`espelhoPlantaDaPlanta.ts`) usa as mesmas peças e as mesmas recusas.
+ * (`espelhoPlantaDaPlanta.ts`) usa as mesmas peças e as mesmas recusas, com as frases dela (`para: 'planta'`).
  */
-export function pecasDaUnidade(model: BlueprintModel, unidadeId: ObjectId): PecasDaUnidade | { motivo: string } {
+export function pecasDaUnidade(model: BlueprintModel, unidadeId: ObjectId, para: keyof typeof RECUSA = 'corte'): PecasDaUnidade | { motivo: string } {
+  const r = RECUSA[para];
   const u = (model.unidades ?? []).find((x) => x.id === unidadeId);
   if (!u) return { motivo: 'A unidade não existe mais no desenho.' };
   const tipologia = (u.tipologia ?? '').trim();
-  if (!tipologia) return { motivo: `A unidade ${u.numero} não tem tipologia: o corte vai para o decorado da tipologia. Preencha a tipologia na tabela.` };
+  if (!tipologia) return { motivo: `A unidade ${u.numero} não tem tipologia: ${r.tipologia}. Preencha a tipologia na tabela.` };
   const medida = medirUnidade(model, u);
   if (medida.ambientes.length === 0) return { motivo: `A unidade ${u.numero} não tem ambiente. Componha a unidade no cartão de cada ambiente.` };
-  if (medida.levelIds.length > 1) return { motivo: `A unidade ${u.numero} ocupa dois pavimentos (duplex): o corte gerado ainda é de um pavimento só. Envie a imagem do corte pelo Empreendimento.` };
+  if (medida.levelIds.length > 1) return { motivo: `A unidade ${u.numero} ocupa dois pavimentos (duplex): ${r.duplex}.` };
   const paredes = new Set(medida.paredes.map((p) => p.wallId));
-  if (paredes.size === 0) return { motivo: `A unidade ${u.numero} não tem parede em volta: não há o que cortar.` };
+  if (paredes.size === 0) return { motivo: `A unidade ${u.numero} não tem parede em volta: ${r.semParede}.` };
   const levelId = medida.levelIds[0];
   const aneis = medida.ambientes.map((s) => s.ring);
   const moveis = new Set(

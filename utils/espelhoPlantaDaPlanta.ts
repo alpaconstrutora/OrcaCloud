@@ -200,7 +200,7 @@ export function modeloDaUnidade(
   unidadeId: ObjectId,
   opcoes: { mobiliarSugerido?: boolean; rotuloDoUso?: RotuloDoUsoNoDesenho } = {},
 ): { ok: true; unidade: ModeloDaUnidade } | { ok: false; motivo: string } {
-  const p = pecasDaUnidade(model, unidadeId);
+  const p = pecasDaUnidade(model, unidadeId, 'planta');
   if ('motivo' in p) return { ok: false, motivo: p.motivo };
   const mobiliar = opcoes.mobiliarSugerido ?? p.moveis.size === 0;
   const { modelo: base, moveisSugeridos } = mobiliar ? comMobiliarioSugerido(model, p) : { modelo: model, moveisSugeridos: 0 };

@@ -465,6 +465,7 @@ export const TIPOS_DE_FONTE = {
   api_conexao381: 'API do site da Conexão 381',
   portal_zap: 'ZAP Imóveis e VivaReal',
   portal_olx: 'OLX',
+  site_arbo: 'Site de imobiliária (Arbo)',
 } as const;
 export type TipoDeFonte = keyof typeof TIPOS_DE_FONTE;
 
@@ -1446,6 +1447,169 @@ export const FONTES_SO_SOB_COMANDO: readonly string[] = ['api_conexao381'];
 /** A fonte deste tipo pode ser lida pelo cron diário? */
 export function fonteTemColetaDiaria(tipo: string | null | undefined): boolean {
   return !FONTES_SO_SOB_COMANDO.includes(String(tipo ?? ''));
+}
+
+// ── Site de imobiliária na plataforma Arbo (plano 2026-12-11-opura-market-site-arbo) ──
+//
+// O site publica para robôs um mapa (`sitemap.xml` → `/api/listing-routes/<hash>.xml`)
+// com o link e a data de alteração (`lastmod`) de cada anúncio. O caminho diz a
+// finalidade, a cidade e a UF:
+//   /imovel/<tipo>/<venda|locacao|venda-e-locacao>/<cidade>/<uf>/<bairro>/<código>
+// A página do anúncio traz o `imovel` completo (lido por `lerArbo`). A página de
+// BUSCA devolve lista vazia a robô (`checkBot`): não contornamos, a lista vem do mapa.
+
+/** Um anúncio no mapa do site. `lastmod` = AAAA-MM-DD, ou null se o site não disser. */
+export interface ItemDoMapaArbo { url: string; lastmod: string | null }
+
+/** "Cambuí" → "cambui"; "Córrego do Bom Jesus" → "corrego-do-bom-jesus" (o slug do caminho). */
+function slugDoNome(nome: string | null | undefined): string {
+  return normalizarNome(nome).replace(/ /g, '-');
+}
+
+/** Os `<loc>` de um XML de mapa do site, decodificados. */
+function locsDoMapa(xml: string): string[] {
+  return [...xml.matchAll(/<loc>([\s\S]*?)<\/loc>/gi)].map((m) => decodificar(m[1]));
+}
+
+/**
+ * Links das listas de anúncios no `sitemap.xml` de um site Arbo. Só do próprio
+ * site (`origem`): um mapa não pode mandar o servidor buscar em outro host.
+ * Lista vazia = o site não é da Arbo (ou mudou).
+ */
+export function rotasDeAnunciosArbo(sitemapXml: string, origem: string): string[] {
+  const rotas = locsDoMapa(sitemapXml).filter((u) => {
+    try {
+      const x = new URL(u);
+      return x.origin === origem && /^\/api\/listing-routes\/[^/]+\.xml$/i.test(x.pathname);
+    } catch {
+      return false;
+    }
+  });
+  return [...new Set(rotas)];
+}
+
+const FINALIDADES_DE_VENDA = new Set(['venda', 'venda-e-locacao']);
+
+/**
+ * Os anúncios de VENDA da cidade numa lista do mapa. O filtro é pelo caminho,
+ * antes de baixar qualquer página: aluguel e outra cidade não custam requisição.
+ */
+export function anunciosDoMapaArbo(
+  xml: string, origem: string, cidade: string, uf: string,
+): { itens: ItemDoMapaArbo[]; ignorados: Record<string, number> } {
+  const itens: ItemDoMapaArbo[] = [];
+  const ignorados: Record<string, number> = {};
+  const contar = (motivo: string) => { ignorados[motivo] = (ignorados[motivo] ?? 0) + 1; };
+  const slugCidade = slugDoNome(cidade);
+  const slugUf = slugDoNome(uf);
+  for (const m of xml.matchAll(/<url>([\s\S]*?)<\/url>/gi)) {
+    const loc = /<loc>([\s\S]*?)<\/loc>/i.exec(m[1]);
+    if (!loc) continue;
+    const link = decodificar(loc[1]);
+    let caminho: string;
+    try {
+      const x = new URL(link);
+      if (x.origin !== origem) { contar('link de outro site'); continue; }
+      caminho = x.pathname;
+    } catch {
+      contar('link inválido');
+      continue;
+    }
+    const partes = /^\/imovel\/[^/]+\/([^/]+)\/([^/]+)\/([^/]+)\/[^/]+\/[^/]+\/?$/.exec(caminho);
+    if (!partes) { contar('link fora do padrão'); continue; }
+    const [, finalidade, cidadeDoLink, ufDoLink] = partes;
+    if (cidadeDoLink !== slugCidade || ufDoLink !== slugUf) { contar('outra cidade'); continue; }
+    if (!FINALIDADES_DE_VENDA.has(finalidade)) { contar('só aluguel'); continue; }
+    const data = /<lastmod>\s*(\d{4}-\d{2}-\d{2})/i.exec(m[1])?.[1] ?? null;
+    itens.push({ url: link, lastmod: data });
+  }
+  return { itens, ignorados };
+}
+
+/**
+ * O robots.txt deixa `agente` ler `caminho`? Regras do grupo do nosso agente, ou
+ * do `*` se não houver grupo dele; vence a regra mais longa que casa (Allow ganha
+ * empate). Sem robots.txt (texto vazio) = permitido.
+ */
+export function robotsPermite(robots: string, agente: string, caminho: string): boolean {
+  const nosso = agente.split('/')[0].trim().toLowerCase();
+  type Regra = { permite: boolean; padrao: string };
+  const grupos: { agentes: string[]; regras: Regra[] }[] = [];
+  let atual: { agentes: string[]; regras: Regra[] } | null = null;
+  for (const linhaBruta of robots.split(/\r?\n/)) {
+    const linha = linhaBruta.replace(/#.*$/, '').trim();
+    const m = /^([a-z-]+)\s*:\s*(.*)$/i.exec(linha);
+    if (!m) continue;
+    const campo = m[1].toLowerCase();
+    const valor = m[2].trim();
+    if (campo === 'user-agent') {
+      // Linhas de User-agent seguidas formam um grupo só.
+      if (!atual || atual.regras.length > 0) { atual = { agentes: [], regras: [] }; grupos.push(atual); }
+      atual.agentes.push(valor.toLowerCase());
+    } else if ((campo === 'allow' || campo === 'disallow') && atual) {
+      // "Disallow:" vazio não proíbe nada.
+      if (valor) atual.regras.push({ permite: campo === 'allow', padrao: valor });
+    }
+  }
+  const doNosso = grupos.filter((g) => g.agentes.some((a) => a !== '*' && nosso.includes(a)));
+  const aplicaveis = (doNosso.length ? doNosso : grupos.filter((g) => g.agentes.includes('*'))).flatMap((g) => g.regras);
+  let melhor: Regra | null = null;
+  for (const r of aplicaveis) {
+    const re = new RegExp('^' + r.padrao.split('*').map((s) => s.replace(/[.+?^${}()|[\]\\]/g, '\\$&')).join('.*').replace(/\\\$$/, '$'));
+    if (!re.test(caminho)) continue;
+    if (!melhor || r.padrao.length > melhor.padrao.length || (r.padrao.length === melhor.padrao.length && r.permite)) melhor = r;
+  }
+  return melhor ? melhor.permite : true;
+}
+
+/**
+ * Quais anúncios do mapa precisam ter a página lida nesta rodada:
+ * - NOVO (ainda não gravado na organização), o mais recente primeiro;
+ * - ALTERADO: já gravado, com `lastmod` igual ou depois de `lidoAte` (a data até
+ *   onde a fonte já leu tudo), o mais antigo primeiro.
+ * O resto já gravado é "presente": continua no site, sem releitura (não mexe no preço).
+ * `lidoAte` null = primeira rodada: o já gravado (ex.: colado à mão) não é relido.
+ * Novo que da última vez veio sem preço de venda, e não mudou, não é relido.
+ */
+export function escolherDetalhesArbo(
+  itens: ItemDoMapaArbo[],
+  p: { jaGravados: Set<string>; lidoAte: string | null; semPreco: Record<string, string | null> },
+): { fila: (ItemDoMapaArbo & { novo: boolean })[]; presentes: string[]; semPrecoMantidos: Record<string, string | null> } {
+  const novos: ItemDoMapaArbo[] = [];
+  const alterados: ItemDoMapaArbo[] = [];
+  const presentes: string[] = [];
+  const semPrecoMantidos: Record<string, string | null> = {};
+  for (const it of itens) {
+    if (p.jaGravados.has(it.url)) {
+      if (p.lidoAte && (!it.lastmod || it.lastmod >= p.lidoAte)) alterados.push(it);
+      else presentes.push(it.url);
+    } else if (Object.prototype.hasOwnProperty.call(p.semPreco, it.url) && p.semPreco[it.url] === it.lastmod) {
+      semPrecoMantidos[it.url] = it.lastmod;
+    } else {
+      novos.push(it);
+    }
+  }
+  const data = (x: ItemDoMapaArbo) => x.lastmod ?? '';
+  novos.sort((a, b) => data(b).localeCompare(data(a)));
+  alterados.sort((a, b) => data(a).localeCompare(data(b)));
+  return {
+    fila: [...novos.map((x) => ({ ...x, novo: true })), ...alterados.map((x) => ({ ...x, novo: false }))],
+    presentes,
+    semPrecoMantidos,
+  };
+}
+
+/**
+ * Até que data a fonte leu tudo, depois da rodada. Alterado que ficou sem
+ * releitura (limite, tempo ou erro) segura a data no `lastmod` dele, para a
+ * próxima rodada pegá-lo de novo; sem pendência, vale `hoje` (o `lastmod` é só
+ * a data, então quem mudar ainda hoje entra na próxima: a comparação é ≥).
+ */
+export function novoLidoAte(anterior: string | null, alteradosNaoLidos: ItemDoMapaArbo[], hoje: string): string {
+  if (!anterior) return hoje;
+  const datas = alteradosNaoLidos.map((x) => x.lastmod).filter((d): d is string => !!d).sort();
+  if (alteradosNaoLidos.length && !datas.length) return anterior;
+  return datas[0] ?? hoje;
 }
 
 // ── Página de busca: vários anúncios de uma vez (plano 2026-10-10-opura-market-fontes, Fase C2) ──

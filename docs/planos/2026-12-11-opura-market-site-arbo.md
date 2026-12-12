@@ -1,0 +1,123 @@
+# ÒPURA Market — fonte "Site de imobiliária (Arbo)"
+
+## Pedido original
+
+Sessão de 28/11/2026 → 11/12/2026 (Claude Code, VS Code), mensagens do usuário em ordem:
+
+> ÒPURA Market Intelligence: como é feito o scraping?
+
+> Vou te falar o que preciso.
+> quero colar o link de uma imobiliaria por exemplo: https://imobiliariasulminas.com.br/ e fazer o scrapping.
+> compare com o que temos implementado
+
+> por que voce nao consegue simplesmente fazer uma raspagem?
+
+> se trata de imobililaria do interior e nao enviam para o zap/viva real
+> Verifique os termos de usos destes sites:
+> https://www.almeidacorretordeimoveis.com/
+> https://www.imobiliariafonsecapa.com.br/
+> https://www.diascorretoradeimoveis.com/
+> https://www.torresimoveis.com.br/
+> https://yasminaparecidadacosta.site.arboimoveis.com.br/
+
+> sim
+
+O "sim" respondeu à pergunta: *"Quer que eu comece pela Yasmin (a mais rápida,
+reaproveita o leitor da Arbo)? A ideia seria um tipo de fonte novo, 'Site de
+imobiliária', com coleta diária só para sites sem proibição."*
+
+## Contexto (levantado em 11/12/2026)
+
+Termos de uso e robots.txt dos sites pedidos:
+
+| Site | Plataforma | Proíbe coleta automatizada? |
+|---|---|---|
+| Sul Minas | WordPress + Houzez | **Sim** — termos ("raspagem automatizada sem autorização; copiar bases de imóveis") e robots.txt |
+| Almeida | Next.js próprio | **Sim** — termos, item 4 |
+| Fonseca | Kenlo | **Sim** — termos 3.5 "Não mineração" e robots.txt `User-agent: * Disallow: /` |
+| Dias | WordPress | Não — sem termos; robots libera |
+| Torres | Wix | Não — sem termos; robots libera |
+| Yasmin | Arbo | Não — sem termos (`/termos-de-uso` volta à página inicial); robots libera `/imovel/` |
+
+Os sites que proíbem ficam fora deste plano (só com autorização da imobiliária).
+
+Site Arbo, medido em 11/12/2026:
+
+- `sitemap.xml` aponta para `/api/listing-routes/<hash>.xml` — **194 anúncios**, cada um com
+  `lastmod`. O caminho do anúncio diz finalidade, cidade e UF:
+  `/imovel/<tipo>/<venda|locacao|venda-e-locacao>/<cidade>/<uf>/<bairro>/<código>`.
+- A página do anúncio, pedida com o User-Agent identificado do app, traz o `imovel` completo
+  no `__NEXT_DATA__` (o leitor `lerArbo` já existe, do "Colar link"). `url_amiga` = o link do
+  mapa do site = canônica.
+- A página de BUSCA devolve lista vazia a robô (`checkBot: true`). Não contornamos: a lista
+  vem do mapa do site, que o próprio site publica para robôs.
+
+## Decisões
+
+- **D1 — tipo `site_arbo`, rótulo "Site de imobiliária (Arbo)".** Um só conector por
+  plataforma; o nome diz qual. Dias (WordPress) e Torres (Wix) ficam para depois, cada um com
+  o seu leitor.
+- **D2 — coleta diária permitida** (o site não proíbe). O conector **lê o robots.txt** antes
+  de cada rodada e recusa se ele barrar `/imovel/` para `*` ou para o nosso agente.
+- **D3 — mesmo molde da Conexão 381:** lista completa pelo mapa do site (sem ela não há
+  saídas), detalhe só do que precisa, até `config.max_detalhes` (padrão 60, hipótese
+  editável na tela) e ~55 s por rodada, 1 requisição por segundo.
+- **D4 — o que precisa de detalhe:** anúncio novo; anúncio já gravado cujo `lastmod` é igual
+  ou posterior à data até onde a fonte já leu (`ultimo_resultado.lidoAte`). O resto é
+  "presente": só ganha `last_seen_at`, sem mexer no preço.
+- **D5 — erro não apaga `ultimo_resultado`** (só grava `ultimo_erro`): senão o `lidoAte` se
+  perderia e as alterações daquele intervalo nunca seriam relidas.
+- **D6 — só venda:** finalidade `locacao` não é lida (conta em "não gravado: só aluguel");
+  anúncio de outra cidade não é lido (filtrado pelo caminho, antes de baixar).
+
+## Itens
+
+### 1. `supabase/migrations/aplicar_20271211100000_opura_market_fonte_site_arbo.sql`
+- **Muda:** CHECK `opura_market_feeds_tipo_chk` passa a aceitar `site_arbo`.
+- **Pronto quando:** `select pg_get_constraintdef(...)` no banco remoto mostra `site_arbo`.
+  Aplicação com `npx supabase db query --linked -f` (nunca `db push`).
+
+### 2. `supabase/functions/opura-market-import/logica.ts`
+- **Muda:** `TIPOS_DE_FONTE.site_arbo`; funções puras `rotasDeAnunciosArbo` (sitemap → links
+  das listas), `anunciosDoMapaArbo` (lista → itens da cidade, venda), `robotsPermite`,
+  `escolherDetalhesArbo` (D4 + limite) e `fonteEhSiteArbo`.
+- **Pronto quando:** testes do item 5 passam.
+
+### 3. `supabase/functions/opura-market-import/index.ts`
+- **Muda:** conector `lerSiteArbo`; `executarFonte` chama ele; `gravarFeed` aceita
+  `presentes` (links na fonte sem releitura: contam para saídas e ganham `last_seen_at`);
+  `registrarExecucao` não apaga o resultado anterior em erro (D5).
+- **Pronto quando:** "Importar agora" na fonte da Yasmin grava os anúncios de venda de
+  Cambuí com preço, área e bairro; segunda rodada não duplica.
+
+### 4. `services/opuraMarketService.ts` e `components/market/MarketFeedPanel.tsx`
+- **Muda:** tipo e rótulo novos; opção no seletor; exemplo de link; ajuste "detalhes por
+  rodada" também para `site_arbo`; texto de ajuda.
+- **Pronto quando:** `check-ui-standard.sh` limpo no painel; a opção aparece na tela.
+
+### 5. `__tests__/opuraMarketSiteArbo.test.ts`
+- **Muda:** testes das funções do item 2 com trechos reais do site da Yasmin (11/12/2026).
+- **Pronto quando:** `npx vitest run __tests__/opuraMarketSiteArbo.test.ts
+  __tests__/opuraMarketImportLogica.test.ts __tests__/opuraMarketConexao381.test.ts` verde.
+
+### 6. Publicação
+- Migration aplicada (item 1), Edge Function `opura-market-import` publicada, PR mesclado
+  com todos os jobs verdes; prova de 401 sem header na function.
+- **Pronto quando:** fonte da Yasmin cadastrada e importada na tela de produção.
+
+## Andamento
+
+- 11/12/2026 — plano criado.
+- 11/12/2026 — itens 1 a 5 escritos. Provas:
+  - item 5: `npx vitest run Guard guard __tests__/segurancaMigrations.test.ts __tests__/opuraMarket`
+    → 35 arquivos, 385 testes verdes;
+  - item 2 contra o site REAL (script local, sem gravar): robots.txt permite `/imovel/`; 1 lista
+    no mapa; **149 anúncios de venda em Cambuí** (33 de outra cidade, 12 só aluguel); 3 páginas
+    lidas pelo leitor `arbo` com tipo, preço, área e bairro, sem campo faltando;
+  - item 3: `index.ts` (fora do `tsc` do projeto, é Deno) checado com tsconfig temporário e
+    os imports de URL declarados → 0 erros (a mesma checagem acusa um erro injetado);
+  - item 4: `check-ui-standard.sh` limpo; `tsc --noEmit` do projeto, 0 erros.
+- Pendente: item 1 aplicado no banco, item 3 publicado (Edge Function), item 6.
+- Primeira carga: 149 anúncios a 60 por rodada = 3 rodadas ("Importar agora" 3 vezes, ou 3 dias
+  de coleta diária). Endereço escondido pelo anunciante (`imv_hide_address_wl`) → localização
+  pelo bairro.

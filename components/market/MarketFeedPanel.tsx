@@ -30,12 +30,13 @@ const descreverResultado = (r: ResultadoImportacaoMercado): string => {
   const partes = [`Anúncios novos: ${r.novos}`];
   if (r.atualizados) partes.push(`já importados, com preço atualizado: ${r.atualizados}`);
   if (r.reativados) partes.push(`voltaram à fonte: ${r.reativados}`);
+  if (r.mantidos) partes.push(`continuam no site, sem mudança: ${r.mantidos}`);
   if (r.saidas) partes.push(`saíram da fonte (vendidos ou retirados): ${r.saidas}`);
   if (r.saidasIgnoradas) partes.push(`saídas não registradas: ${r.saidasIgnoradas}`);
   if (r.detalhes) {
-    partes.push(`endereço buscado no site: ${r.detalhes.buscados}`);
-    if (r.detalhes.adiados) partes.push(`anúncios novos para a próxima rodada: ${r.detalhes.adiados} (limite de ${r.detalhes.limite} por rodada)`);
-    if (r.detalhes.semDetalhe) partes.push(`sem endereço (detalhe indisponível): ${r.detalhes.semDetalhe}`);
+    partes.push(`anúncios lidos no site: ${r.detalhes.buscados}`);
+    if (r.detalhes.adiados) partes.push(`ficaram para a próxima rodada: ${r.detalhes.adiados} (limite de ${r.detalhes.limite} por rodada)`);
+    if (r.detalhes.semDetalhe) partes.push(`anúncio indisponível no site: ${r.detalhes.semDetalhe}`);
   }
   if (r.duplicados) partes.push(`repetidos de anúncios que já existiam: ${r.duplicados}`);
   if (r.semLocalizacao) partes.push(`endereço não encontrado: ${r.semLocalizacao}`);
@@ -62,18 +63,19 @@ const descreverAnuncioGravado = (r: ResultadoImportacaoMercado): string => {
 const SEM_ORG = 'Selecione uma organização no topo da tela: os anúncios são gravados nela.';
 
 /** Conectores que já leem fonte salva (os demais entram nas próximas fases do plano). */
-const TIPOS_DISPONIVEIS: TipoDeFonteMercado[] = ['vrsync', 'api_conexao381'];
+const TIPOS_DISPONIVEIS: TipoDeFonteMercado[] = ['vrsync', 'site_arbo', 'api_conexao381'];
 
 const EXEMPLO_DE_LINK: Record<TipoDeFonteMercado, string> = {
   vrsync: 'https://imobiliaria.com.br/feed-vrsync.xml',
   api_conexao381: 'https://conexao381.com.br',
   portal_zap: 'https://www.zapimoveis.com.br/venda/imoveis/mg+cambui/',
   portal_olx: 'https://www.olx.com.br/imoveis/venda/estado-mg/...',
+  site_arbo: 'https://suaimobiliaria.site.arboimoveis.com.br',
 };
 
 /**
- * Hipótese editável da fonte da Conexão 381: quantos anúncios NOVOS têm o
- * endereço buscado por rodada (`config.max_detalhes`). Cada um é uma requisição
+ * Hipótese editável das fontes da Conexão 381 e de site Arbo: quantos anúncios
+ * têm a página lida por rodada (`config.max_detalhes`). Cada um é uma requisição
  * ao site, a ~1 por segundo; o que passa do limite entra na rodada seguinte.
  */
 function AjusteMaxDetalhes({ fonte, desabilitado, onSalvo, onErro }: {
@@ -102,8 +104,8 @@ function AjusteMaxDetalhes({ fonte, desabilitado, onSalvo, onErro }: {
     }
   };
   return (
-    <label className="flex items-center gap-2 text-xs text-slate-600 shrink-0" title={desabilitado ?? 'Anúncios novos com endereço buscado por rodada (0 a 300). O restante entra na rodada seguinte.'}>
-      Endereços buscados por rodada
+    <label className="flex items-center gap-2 text-xs text-slate-600 shrink-0" title={desabilitado ?? 'Anúncios lidos no site por rodada (0 a 300). O restante entra na rodada seguinte.'}>
+      Anúncios lidos por rodada
       <input
         type="number"
         min={0}
@@ -533,6 +535,19 @@ export default function MarketFeedPanel({ organizationId, cityId, cidade, listin
                   </button>
                 </div>
               </div>
+              {f.tipo === 'site_arbo' && (
+                <div className="flex flex-col md:flex-row md:items-center justify-between gap-3">
+                  <p className="text-xs text-slate-500">
+                    Cada leitura traz a lista de anúncios de venda da cidade pelo mapa do site e abre só os anúncios novos ou alterados. Respeita o robots.txt do site. Use só com sites cujos termos de uso não proíbem coleta automatizada.
+                  </p>
+                  <AjusteMaxDetalhes
+                    fonte={f}
+                    desabilitado={motivo ?? (ocupada === f.id ? 'Aguarde a operação em andamento.' : undefined)}
+                    onSalvo={trocarFonte}
+                    onErro={(m) => setResultado(`Erro: ${m}`)}
+                  />
+                </div>
+              )}
               {f.tipo === 'api_conexao381' && (
                 <div className="flex flex-col md:flex-row md:items-center justify-between gap-3">
                   <p className="text-xs text-slate-500">

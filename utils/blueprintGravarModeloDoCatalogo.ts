@@ -11,7 +11,7 @@
  *   - a peça se reconhece pelo `modelo` gravado nela (o nome), na família; peça sem modelo nunca é alcançada.
  * As dependências (serviço, desenho, pergunta) vêm de quem chama — o `BlueprintEditor`.
  */
-import { applyBatch, CATALOGO_DE_COMPONENTES, PARTES_DA_ESCADA, PARTES_DO_COMPONENTE, type BlueprintModel, type Command, type Componente, type Escada } from './blueprintKernel';
+import { applyBatch, CATALOGO_DE_COMPONENTES, PARTES_DA_ESCADA, PARTES_DO_COMPONENTE, temEscolhaDeAguaQuente, type BlueprintModel, type Command, type Componente, type Escada } from './blueprintKernel';
 import { materiaisDasPartes } from './blueprintPartesDoComponente';
 import type { PropriedadesDeComponente, PropriedadesDeEscada, PropriedadesDoTipo } from './blueprintTipos';
 import type { FamiliaComVariacoes } from './blueprintVariacoesDoCatalogo';
@@ -93,6 +93,11 @@ function comandoDoComponente(c: Componente, antes: PropriedadesDeComponente, dep
   const partes = PARTES_DO_COMPONENTE[c.tipoId] ?? [];
   const materiais = seguir(c.materiais ?? null, materiaisDasPartes(antes.materiais, partes) ?? null, materiaisDasPartes(depois.materiais, partes) ?? null);
   if (!mesmo(materiais, c.materiais)) campos.materiais = materiais;
+  // 12/12/2026: a escolha da água quente (banheira/bidê) segue o modelo quando a peça tinha a do modelo antigo.
+  if (temEscolhaDeAguaQuente(c.tipoId)) {
+    const aq = seguir(c.aguaQuente ?? null, antes.aguaQuente ?? null, depois.aguaQuente ?? null);
+    if (aq !== (c.aguaQuente ?? null)) campos.aguaQuente = aq;
+  }
   if (c.modelo !== nome) campos.modelo = nome;
   return Object.keys(campos).length > 2 ? campos : null;
 }

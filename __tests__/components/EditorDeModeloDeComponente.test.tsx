@@ -164,3 +164,39 @@ describe('EditorDeModeloDeComponente · materiais das partes (entrega 2)', () =>
     expect(screen.queryByLabelText('Material de Frente')).toBeNull();
   });
 });
+
+describe('EditorDeModeloDeComponente — água quente (12/12/2026)', () => {
+  it('"Pede água quente" só na banheira e no bidê; o padrão é Sim; Não vai para a gravação; outro tipo a tira', async () => {
+    const { onGravar, user } = montar(null);
+    await user.selectOptions(screen.getByLabelText('Tipo de base'), 'VASO');
+    expect(screen.queryByLabelText('Pede água quente')).toBeNull();
+    await user.selectOptions(screen.getByLabelText('Tipo de base'), 'BANHEIRA');
+    const campo = screen.getByLabelText('Pede água quente') as HTMLSelectElement;
+    expect(campo.value).toBe('SIM');
+    expect([...campo.options].map((o) => o.text)).toEqual(['Sim', 'Não']);
+    expect(campo.className).toMatch(/h-9/);
+    expect(campo.className).toMatch(/bg-white/);
+    expect(campo.className).toMatch(/border-gray-300/);
+    await user.selectOptions(campo, 'NAO');
+    await user.type(screen.getByLabelText('Nome do modelo'), 'Banheira R');
+    await user.click(gravar());
+    const g = onGravar.mock.calls[0][0];
+    expect(g.criar[0].propriedades).toMatchObject({ tipoId: 'BANHEIRA', aguaQuente: false });
+  });
+
+  it('trocar o tipo de base tira a escolha; não mexer = o modelo não declara (a peça fica no padrão)', async () => {
+    const { onGravar, user } = montar(null);
+    await user.selectOptions(screen.getByLabelText('Tipo de base'), 'BIDE');
+    await user.selectOptions(screen.getByLabelText('Pede água quente'), 'NAO');
+    await user.selectOptions(screen.getByLabelText('Tipo de base'), 'BANHEIRA');
+    expect(screen.getByLabelText('Pede água quente')).toHaveValue('SIM');
+    await user.type(screen.getByLabelText('Nome do modelo'), 'Banheira S');
+    await user.click(gravar());
+    expect('aguaQuente' in onGravar.mock.calls[0][0].criar[0].propriedades).toBe(false);
+  });
+
+  it('editar: a escolha do modelo vem marcada', () => {
+    montar({ ...VASO, nome: 'Bidê R · 36', propriedades: { familia: 'COMPONENTE', tipoId: 'BIDE', familiaDoComponente: 'LOUCA', larguraMm: 360, profundidadeMm: 560, alturaMm: 400, aguaQuente: false } });
+    expect(screen.getByLabelText('Pede água quente')).toHaveValue('NAO');
+  });
+});

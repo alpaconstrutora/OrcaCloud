@@ -21,6 +21,7 @@ import {
   TIPOS_DE_PONTO_ELETRICO,
   TIPOS_DE_PONTO_HIDRAULICO,
   ehConjunto,
+  temEscolhaDeAguaQuente,
   type FamiliaDeComponente,
   type TipoDeComponente,
   type TipoDePontoEletrico,
@@ -77,6 +78,7 @@ function comumDe(t: TipoDoCatalogo | null): ComumDoComponente {
     cotaMm: p.cotaMm ?? 0,
     ...(p.ligaAoPonto ? { ligaAoPonto: p.ligaAoPonto } : {}),
     ...(p.ligaAoPontoEletrico ? { ligaAoPontoEletrico: p.ligaAoPontoEletrico } : {}),
+    ...(typeof p.aguaQuente === 'boolean' ? { aguaQuente: p.aguaQuente } : {}),
     materiais: { ...(p.materiais ?? {}) },
   };
 }
@@ -110,7 +112,8 @@ export default function EditorDeModeloDeComponente({ tipos, inicial, usos, onGra
 
   function mudarTipo(tipoId: TipoDeComponente) {
     const f = CATALOGO_DE_COMPONENTES[tipoId];
-    const { ligaAoPonto: _h, ligaAoPontoEletrico: _e, ...resto } = comum;
+    // A escolha da água quente é da banheira/bidê daquele modelo: trocar o tipo a tira (volta ao padrão).
+    const { ligaAoPonto: _h, ligaAoPontoEletrico: _e, aguaQuente: _q, ...resto } = comum;
     // A parte que o tipo novo não tem sai (o vaso tem assento, o lavatório não).
     const materiaisDoTipo = materiaisDasPartes(comum.materiais, PARTES_DO_COMPONENTE[tipoId]) ?? {};
     setComum({ ...resto, tipoId, familiaDoComponente: f.familia, cotaMm: f.cotaMm ?? 0, materiais: materiaisDoTipo });
@@ -175,6 +178,23 @@ export default function EditorDeModeloDeComponente({ tipos, inicial, usos, onGra
         <span className={rotulo}>Descrição</span>
         <input value={comum.descricao ?? ''} onChange={(e) => setComum({ ...comum, descricao: e.target.value })} aria-label="Descrição" className={campo} />
       </label>
+      {temEscolhaDeAguaQuente(comum.tipoId) && (
+        <>
+          <label className="block">
+            <span className={rotulo}>Pede água quente</span>
+            <select
+              value={comum.aguaQuente === false ? 'NAO' : 'SIM'}
+              onChange={(e) => setComum({ ...comum, aguaQuente: e.target.value === 'SIM' })}
+              aria-label="Pede água quente"
+              className={campo}
+            >
+              <option value="SIM">Sim</option>
+              <option value="NAO">Não</option>
+            </select>
+          </label>
+          <p className="self-end pb-2 text-[11px] text-slate-600">A peça com este modelo pede (ou não) o ponto de água quente, além da fria e do esgoto.</p>
+        </>
+      )}
       {comum.tipoId === 'OUTRO' && (
         <>
           <label className="block">

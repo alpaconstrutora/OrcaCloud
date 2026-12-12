@@ -7,7 +7,8 @@
  */
 import React from 'react';
 import type { Componente, DisciplinaDeRede, FamiliaDeComponente, Terminal, TipoDeComponente } from '../../utils/blueprintKernel';
-import { CATALOGO_DE_COMPONENTES, FAMILIAS_DE_COMPONENTE, ROTULO_DA_FAMILIA_DE_COMPONENTE, TIPOS_DE_COMPONENTE, fichaDaPeca } from '../../utils/blueprintKernel';
+import { CATALOGO_DE_COMPONENTES, FAMILIAS_DE_COMPONENTE, ROTULO_DA_FAMILIA_DE_COMPONENTE, TIPOS_DE_COMPONENTE, fichaDaPeca, temEscolhaDeAguaQuente } from '../../utils/blueprintKernel';
+import { aguaQuenteDaPeca } from '../../utils/blueprintPontosHidraulicos';
 import { ROTULO_DO_PONTO_HIDRAULICO } from '../../utils/blueprintHidraulica';
 import { ROTULO_DA_DISCIPLINA } from '../../utils/blueprintRede';
 import { ROTULO_DO_PONTO_ELETRICO } from '../../utils/blueprintRede';
@@ -17,7 +18,7 @@ interface Props {
   componente: Componente | null;
   /** O terminal hidráulico do mesmo lugar, quando a louça o pede e ele existe. */
   pontoLigado: Terminal | null;
-  onProps: (campos: { tipoId?: TipoDeComponente; familia?: FamiliaDeComponente; rotulo?: string | null; larguraMm?: number; profundidadeMm?: number; alturaMm?: number; rotacaoGraus?: number; cotaMm?: number | null; sugerido?: boolean | null }) => void;
+  onProps: (campos: { tipoId?: TipoDeComponente; familia?: FamiliaDeComponente; rotulo?: string | null; larguraMm?: number; profundidadeMm?: number; alturaMm?: number; rotacaoGraus?: number; cotaMm?: number | null; sugerido?: boolean | null; aguaQuente?: boolean | null }) => void;
   onExcluir: () => void;
   onSelecionarPonto?: (terminalId: string) => void;
   /** As redes da louça ainda sem ponto (27/09/2026) — a peça desenhada antes de ela lançar os pontos sozinha. */
@@ -123,6 +124,22 @@ export default function PainelComponenteSelecionado({ componente: c, pontoLigado
           </select>
         </label>
       </div>
+      {temEscolhaDeAguaQuente(c.tipoId) && (
+        // 12/12/2026 ("Sim, o usuario decide"): a banheira e o bidê pedem água quente por escolha da peça; sem escolha,
+        // o padrão (Sim). Ligada sem o ponto, o aviso e o "Lançar o ponto" de baixo pedem a quente.
+        <label className="mt-2 flex flex-col gap-1 text-xs font-semibold text-slate-500">
+          Pede água quente
+          <select
+            value={aguaQuenteDaPeca(c) ? 'SIM' : 'NAO'}
+            onChange={(e) => onProps({ aguaQuente: e.target.value === 'SIM' })}
+            aria-label="Pede água quente"
+            className="h-9 rounded-[6px] border border-gray-300 bg-white px-2 text-sm font-normal text-slate-800 enabled:hover:border-gray-400"
+          >
+            <option value="SIM">Sim</option>
+            <option value="NAO">Não</option>
+          </select>
+        </label>
+      )}
       {ficha.ligaAoPonto && (
         <p className="mt-2 text-[11px] text-slate-600" data-testid="ponto-ligado">
           Ponto hidráulico ({ROTULO_DO_PONTO_HIDRAULICO[ficha.ligaAoPonto]}):{' '}

@@ -7,7 +7,7 @@
  * pede — vale para todas; as medidas são de cada variação. Cada variação continua uma linha completa de
  * `blueprint_element_types` com `propriedades.grupo`: é o NOME dela que vai para a peça, e o kernel não muda.
  */
-import { PARTES_DA_ESCADA, PARTES_DO_COMPONENTE } from './blueprintKernel';
+import { PARTES_DA_ESCADA, PARTES_DO_COMPONENTE, temEscolhaDeAguaQuente } from './blueprintKernel';
 import type { TipoDoCatalogo } from './blueprintCatalogoDeTipos';
 import { materiaisDasPartes } from './blueprintPartesDoComponente';
 import type { PropriedadesDeComponente, PropriedadesDeEscada, PropriedadesDoTipo } from './blueprintTipos';
@@ -16,7 +16,7 @@ export { nomeDaVariacao } from './blueprintVariacoesDeEsquadria';
 
 export type FamiliaComVariacoes = 'COMPONENTE' | 'ESCADA';
 
-export type ComumDoComponente = Pick<PropriedadesDeComponente, 'tipoId' | 'familiaDoComponente' | 'itemCode' | 'descricao' | 'ligaAoPonto' | 'ligaAoPontoEletrico'> & {
+export type ComumDoComponente = Pick<PropriedadesDeComponente, 'tipoId' | 'familiaDoComponente' | 'itemCode' | 'descricao' | 'ligaAoPonto' | 'ligaAoPontoEletrico' | 'aguaQuente'> & {
   /** 0 = o modelo não declara a cota (a peça fica com a dela). */
   cotaMm: number;
   /** Entrega 2: o material de cada parte (`{}` = nenhum). Parte fora do tipo de base é descartada ao gravar. */
@@ -85,6 +85,7 @@ export function propriedadesDasVariacoes(
       ...(c.tipoId === 'OUTRO' && c.ligaAoPonto ? { ligaAoPonto: c.ligaAoPonto } : {}),
       ...(c.tipoId === 'OUTRO' && c.ligaAoPontoEletrico ? { ligaAoPontoEletrico: c.ligaAoPontoEletrico } : {}),
       ...(materiais ? { materiais } : {}),
+      ...(temEscolhaDeAguaQuente(c.tipoId) && typeof c.aguaQuente === 'boolean' ? { aguaQuente: c.aguaQuente } : {}),
       grupo: g,
     };
     return { id: v.id, nome: v.nome.trim(), propriedades: p };
@@ -132,6 +133,7 @@ export function validarGrupoDoCatalogo(
   }
   const c = comum as ComumDoComponente;
   if ((c.ligaAoPonto || c.ligaAoPontoEletrico) && c.tipoId !== 'OUTRO') return 'Só o tipo Outro declara o ponto que pede';
+  if (typeof c.aguaQuente === 'boolean' && !temEscolhaDeAguaQuente(c.tipoId)) return 'Só a banheira e o bidê escolhem a água quente';
   if (!Number.isFinite(c.cotaMm) || c.cotaMm < 0) return 'Cota não pode ser negativa';
   return null;
 }

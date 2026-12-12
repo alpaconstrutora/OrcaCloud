@@ -37,7 +37,7 @@
  * posição do ponto irmão que já existe.
  */
 import type { BlueprintModel, Command, Componente, UsoDoAmbiente, DisciplinaDeRede, ObjectId, Opening, Space, SpaceLabel, Terminal, TipoDePontoHidraulico, Wall } from './blueprintKernel';
-import { CATALOGO_DE_COMPONENTES, DISCIPLINAS_DO_PONTO_HIDRAULICO, TIPOS_DE_EVAPORADORA, fichaDaPeca, pointInPolygon, signedArea } from './blueprintKernel';
+import { CATALOGO_DE_COMPONENTES, DISCIPLINAS_DO_PONTO_HIDRAULICO, TIPOS_DE_EVAPORADORA, fichaDaPeca, pointInPolygon, signedArea, temEscolhaDeAguaQuente } from './blueprintKernel';
 import type { Point } from './blueprintKernel';
 import { etiquetaDoAmbiente, ladosDePiso, pontoJuntoAPorta, type LadoDoAmbiente } from './blueprintDistribuicao';
 import { FICHA_DO_PONTO_HIDRAULICO } from './blueprintHidraulica';
@@ -79,7 +79,9 @@ export interface HipotesesDePontos {
 }
 
 export const HIPOTESES_PONTOS_PADRAO: HipotesesDePontos = {
-  aguaQuenteEm: ['CHUVEIRO', 'LAVATORIO', 'PIA_COZINHA'],
+  // 12/12/2026 (kernel 0.123.0): BANHEIRA e BIDE — o padrão da peça que não escolheu ("Sim, o usuario decide": a escolha
+  // é da peça, `Componente.aguaQuente`; sem ela, vale esta lista). Ver `aguaQuenteDaPeca`.
+  aguaQuenteEm: ['CHUVEIRO', 'LAVATORIO', 'PIA_COZINHA', 'BANHEIRA', 'BIDE'],
   coletorDoBanheiro: 'CAIXA_SIFONADA',
   recuoDaParedeMm: 150,
 };
@@ -272,6 +274,25 @@ function disciplinasDoAparelho(tipo: TipoDePontoHidraulico, hip: HipotesesDePont
 }
 const disciplinasDaPeca = (peca: PecaPosicionada, hip: HipotesesDePontos) => disciplinasDoAparelho(peca.tipo, hip);
 
+/**
+ * ÁGUA QUENTE DA PEÇA (12/12/2026, kernel 0.123.0): o que a banheira/bidê pede — a escolha do usuário
+ * (`Componente.aguaQuente`), senão o padrão da hipótese (`aguaQuenteEm`). `null` = o tipo não tem a escolha (segue a
+ * hipótese pelo ponto, como sempre). Leitura única do painel da peça e de `pontosDaLouca`.
+ */
+export function aguaQuenteDaPeca(componente: Pick<Componente, 'tipoId' | 'aguaQuente' | 'ligaAoPonto' | 'ligaAoPontoEletrico'>, hip: HipotesesDePontos = HIPOTESES_PONTOS_PADRAO): boolean | null {
+  if (!temEscolhaDeAguaQuente(componente.tipoId)) return null;
+  if (typeof componente.aguaQuente === 'boolean') return componente.aguaQuente;
+  const ponto = fichaDaPeca(componente).ligaAoPonto;
+  return !!ponto && hip.aguaQuenteEm.includes(ponto);
+}
+
+/** As redes da LOUÇA: as do aparelho, com a água quente pela escolha da peça quando ela tem a escolha. */
+function disciplinasDaLouca(componente: Componente, tipo: TipoDePontoHidraulico, hip: HipotesesDePontos): DisciplinaDeRede[] {
+  const escolha = aguaQuenteDaPeca(componente, hip);
+  if (escolha === null) return disciplinasDoAparelho(tipo, hip);
+  return disciplinasDoAparelho(tipo, { ...hip, aguaQuenteEm: escolha ? [...hip.aguaQuenteEm, tipo] : hip.aguaQuenteEm.filter((t) => t !== tipo) });
+}
+
 // ─── O plano ─────────────────────────────────────────────────────────────────
 
 export function planejarPontosDoAmbiente(
@@ -428,7 +449,8 @@ export function pontosDaLouca(
     if (n < 1e-9) return null;
     return { x: (-ny / n) * meio, y: (nx / n) * meio };
   })();
-  const comQuente = disciplinasDoAparelho(tipo, hip).includes('AGUA_QUENTE');
+  const disciplinas = disciplinasDaLouca(componente, tipo, hip);
+  const comQuente = disciplinas.includes('AGUA_QUENTE');
   // F14b (16/10/2026, sobrado a 30°): o PAR fria/quente que cai no contorno do pilar do canto escorrega JUNTO pela
   // parede, mantendo o afastamento — escorregados um a um no traçado da água, os dois paravam no mesmo lugar (4,5 cm).
   const deslize = (() => {
@@ -463,7 +485,7 @@ export function pontosDaLouca(
     const janela = model.openings.find((o) => o.wallId === w.id && o.kind === 'window' && t > o.offsetMm - folga && t < o.offsetMm + o.widthMm + folga && cota > o.sillMm - folga && cota < o.sillMm + o.heightMm);
     return janela ? Math.max(0, janela.sillMm - folga) : cota;
   };
-  return disciplinasDoAparelho(tipo, hip)
+  return disciplinas
     .filter((d) => !irmaos.some((t) => t.disciplina === d))
     .map((d) => {
       const ponto = posicao(d);

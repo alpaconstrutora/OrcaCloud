@@ -3,7 +3,23 @@
  * planta cadastrada, e a lista do cadastro. Puro. Plano: docs/planos/2026-11-09-espelho-de-vendas-3d.md.
  */
 import { describe, expect, it } from 'vitest';
-import { chaveDaTipologia, pinosDaColuna, plantaNaFicha, plantaParaAFicha, plantasNaFichaPorChave, recortarPelaTorre, seloDaPlanta, textoDaAreaPrivativa, tipologiasDoEmpreendimento, type PlantaDaTipologia } from '../utils/espelhoPlantaDaTipologia';
+import {
+  alinhamentoDaColuna,
+  alinhamentoGravadoDa,
+  chaveDaTipologia,
+  humanizadaExternaDa,
+  pinosDaColuna,
+  pinosDoEstilo,
+  plantaNaFicha,
+  plantaParaAFicha,
+  plantasNaFichaPorChave,
+  recortarPelaTorre,
+  seloDaPlanta,
+  seloDoEstilo,
+  textoDaAreaPrivativa,
+  tipologiasDoEmpreendimento,
+  type PlantaDaTipologia,
+} from '../utils/espelhoPlantaDaTipologia';
 
 const planta = (tipologia: string, url = `https://x/${tipologia}.png`): PlantaDaTipologia => ({ id: `p-${tipologia}`, tipologia, tipologia_chave: chaveDaTipologia(tipologia), imagem_url: url });
 
@@ -84,6 +100,58 @@ describe('plantaNaFicha (P1 da Planta no Espelho)', () => {
   it('o selo diz de onde a planta veio', () => {
     expect(seloDaPlanta('PLANTA')).toMatch(/projeto/);
     expect(seloDaPlanta('ENVIADA')).toBe('Imagem ilustrativa');
+  });
+});
+
+describe('humanizada externa (P1b)', () => {
+  const pino = { x: 0.25, y: 0.5, nome: 'Sala', area_m2: 18.4 };
+  const naExterna = { x: 0.6, y: 0.4, nome: 'Sala', area_m2: 18.4 };
+  const ALINHAMENTO = { desenho: [{ x: 0, y: 0 }, { x: 6000, y: 6000 }], imagem: [{ x: 0.1, y: 0.1 }, { x: 0.9, y: 0.8 }], imagem_path: 'o/e/plantas/render.jpg' };
+  const gerada: PlantaDaTipologia = {
+    ...planta('Tipo 1'),
+    imagem_path: 'o/e/plantas/render.jpg',
+    origem: 'PLANTA',
+    tecnica_url: 'https://x/t.png',
+    com_medidas_url: 'https://x/m.png',
+    pinos: [pino],
+    humanizada_externa: true,
+    pinos_humanizada: [naExterna],
+    humanizada_alinhamento: ALINHAMENTO,
+  };
+
+  it('a ficha leva os pinos da externa à parte; cada estilo tem os seus e o seu selo', () => {
+    const f = plantaNaFicha(gerada)!;
+    expect(f).toMatchObject({ origem: 'PLANTA', pinos: [pino], humanizadaExterna: true, pinosDaHumanizada: [naExterna] });
+    expect(pinosDoEstilo(f, 'HUMANIZADA')).toEqual([naExterna]);
+    expect(pinosDoEstilo(f, 'TECNICA')).toEqual([pino]);
+    expect(seloDoEstilo(f, 'HUMANIZADA')).toBe('Imagem ilustrativa');
+    expect(seloDoEstilo(f, 'COM_MEDIDAS')).toMatch(/projeto/);
+  });
+
+  it('externa sem pinos: a humanizada fica sem; a gerada continua com os pinos em todos os estilos', () => {
+    const f = plantaNaFicha({ ...gerada, pinos_humanizada: [] })!;
+    expect(pinosDoEstilo(f, 'HUMANIZADA')).toEqual([]);
+    const g = plantaNaFicha({ ...gerada, humanizada_externa: false })!;
+    expect(g.humanizadaExterna).toBeUndefined();
+    expect(pinosDoEstilo(g, 'HUMANIZADA')).toEqual([pino]);
+    expect(seloDoEstilo(g, 'HUMANIZADA')).toMatch(/projeto/);
+  });
+
+  it('qual humanizada é externa: a enviada à mão e a marcada na gerada; a gerada pela Planta não', () => {
+    expect(humanizadaExternaDa(gerada)).toEqual({ url: 'https://x/Tipo 1.png', path: 'o/e/plantas/render.jpg' });
+    expect(humanizadaExternaDa({ ...planta('Tipo 1'), imagem_path: 'o/e/plantas/a.png' })).toEqual({ url: 'https://x/Tipo 1.png', path: 'o/e/plantas/a.png' });
+    expect(humanizadaExternaDa({ ...gerada, humanizada_externa: false })).toBeNull();
+    expect(humanizadaExternaDa({ ...gerada, imagem_path: undefined })).toBeNull();
+    expect(humanizadaExternaDa(null)).toBeNull();
+  });
+
+  it('o alinhamento gravado só vale para a MESMA imagem; torto = marcar de novo', () => {
+    expect(alinhamentoGravadoDa(gerada)).toEqual(ALINHAMENTO);
+    expect(alinhamentoGravadoDa({ ...gerada, imagem_path: 'o/e/plantas/outra.jpg' })).toBeNull();
+    expect(alinhamentoDaColuna({ ...ALINHAMENTO, imagem: [{ x: 0.1, y: 1.5 }, { x: 0.9, y: 0.8 }] })).toBeNull();
+    expect(alinhamentoDaColuna({ ...ALINHAMENTO, desenho: [{ x: 0, y: 0 }] })).toBeNull();
+    expect(alinhamentoDaColuna({ ...ALINHAMENTO, imagem_path: '' })).toBeNull();
+    expect(alinhamentoDaColuna('x')).toBeNull();
   });
 });
 

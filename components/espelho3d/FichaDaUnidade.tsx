@@ -7,6 +7,7 @@ import PlantaDaUnidadeNoEspelho from './PlantaDaUnidadeNoEspelho';
 import type { PrismaDoEspelho } from '../../utils/espelhoDeVendas3d';
 import type { DadosDaUnidade, PaletaDoEspelho } from '../../utils/espelhoDeVendas3dMalha';
 import { textoDaEtapa, valoresDaCondicao } from '../../utils/condicaoDeTabela';
+import { pinosDoEstilo } from '../../utils/espelhoPlantaDaTipologia';
 
 /**
  * A ficha da unidade tocada no Espelho de Vendas 3D (09/11/2026). Plano:
@@ -118,7 +119,7 @@ export const FichaDaUnidade: React.FC<{
                 <div className="mt-3">
                     <p className="text-[13px] text-gray-500">
                         {tituloDaPlanta}
-                        {planta.pinos.length > 0 && <span> · toque para ver os cômodos</span>}
+                        {pinosDoEstilo(planta, 'HUMANIZADA').length > 0 && <span> · toque para ver os cômodos</span>}
                     </p>
                     <button
                         type="button"

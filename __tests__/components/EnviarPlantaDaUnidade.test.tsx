@@ -15,7 +15,11 @@ const m = vi.hoisted(() => ({
   toast: vi.fn(),
   png: vi.fn(async (d: { estilo: string }) => new Blob([d.estilo], { type: 'image/png' })),
 }));
-vi.mock('../../services/empreendimentoTipologiaPlantasService', () => ({ empreendimentoTipologiaPlantasService: { gravarPlantaDaPlanta: m.gravar } }));
+vi.mock('../../services/empreendimentoTipologiaPlantasService', () => ({
+  empreendimentoTipologiaPlantasService: { gravarPlantaDaPlanta: m.gravar },
+  TAMANHO_MAXIMO_DA_PLANTA: 5 * 1024 * 1024,
+  TIPOS_DE_IMAGEM_DA_PLANTA: ['image/jpeg', 'image/png', 'image/webp'],
+}));
 vi.mock('../../components/ui/confirm', () => ({ useConfirm: () => m.confirmar }));
 vi.mock('../../hooks/useToast', () => ({ useToast: () => ({ showToast: m.toast }) }));
 vi.mock('../../components/blueprint/plantaEmPng', () => ({ pngDaPlanta: m.png }));
@@ -27,7 +31,7 @@ import { EnviarPlantaDaUnidade } from '../../components/blueprint/EnviarPlantaDa
 import { applyBatch, applyCommand, emptyModel, point, type BlueprintModel, type Command } from '../../utils/blueprintKernel';
 import { quadroDeUnidades } from '../../utils/blueprintUnidades';
 import { assinaturaDoDecorado } from '../../utils/espelhoDecoradoDaPlanta';
-import { assinaturaDaPlanta } from '../../utils/espelhoPlantaDaPlanta';
+import { assinaturaDaPlanta, plantaParaOEspelho, tamanhoDaImagem } from '../../utils/espelhoPlantaDaPlanta';
 import type { PlantaDaTipologia } from '../../utils/espelhoPlantaDaTipologia';
 
 /** Dois apartamentos de 6 × 6 m sobre um hall: 101 "Tipo A", 102 "Tipo B", 103 sem ambiente. */
@@ -72,7 +76,10 @@ beforeEach(() => {
   URL.createObjectURL = vi.fn(() => `blob:${++n}`);
   URL.revokeObjectURL = vi.fn();
 });
-afterEach(() => vi.restoreAllMocks());
+afterEach(() => {
+  vi.restoreAllMocks();
+  vi.unstubAllGlobals();
+});
 
 describe('TelaUnidades — a planta no Espelho (P1)', () => {
   it('sem as plantas, nem coluna nem botão (como antes)', () => {
@@ -147,17 +154,21 @@ describe('EnviarPlantaDaUnidade', () => {
     expect(m.confirmar).not.toHaveBeenCalled();
     const entrada = (m.gravar.mock.calls[0] as unknown[])[0] as Record<string, unknown>;
     expect(entrada).toMatchObject({ organizationId: 'o1', empreendimentoId: 'e1', tipologia: 'Tipo A', estudoId: 's1', assinatura: assinaturaDaPlanta(md, u101.id) });
-    expect(Object.keys(entrada.imagens as object).sort()).toEqual(['COM_MEDIDAS', 'HUMANIZADA', 'TECNICA']);
+    expect(Object.keys(entrada.imagens as object).sort()).toEqual(['COM_MEDIDAS', 'TECNICA']);
+    expect(entrada.humanizada).toMatchObject({ tipo: 'GERADA' });
+    expect(entrada.pinosDaHumanizada).toEqual([]);
     expect((entrada.pinos as { nome: string }[]).map((p) => p.nome)).toEqual(['Sala 101']);
     expect(onEnviado).toHaveBeenCalled();
   });
 
-  it('trocar a imagem enviada à mão pede confirmação; recusar não grava', async () => {
+  it('trocar a imagem enviada à mão pela GERADA pede confirmação (a externa é apagada); recusar não grava', async () => {
     m.confirmar.mockResolvedValueOnce(false);
-    abrir({ tipo: 'IMAGEM_ENVIADA', em: null }, planta({ origem: 'ENVIADA' }));
+    abrir({ tipo: 'IMAGEM_ENVIADA', em: null }, planta({ origem: 'ENVIADA', imagem_path: 'o1/e1/plantas/render.jpg' }));
+    fireEvent.click(await screen.findByRole('button', { name: 'Gerada pela Planta' }));
     await waitFor(() => expect(screen.getByRole('button', { name: /Enviar ao Espelho/ })).not.toBeDisabled());
     fireEvent.click(screen.getByRole('button', { name: /Enviar ao Espelho/ }));
     await waitFor(() => expect(m.confirmar).toHaveBeenCalled());
+    expect((m.confirmar.mock.calls[0] as unknown[])[0]).toMatchObject({ message: expect.stringMatching(/humanizada de hoje \(a imagem feita fora\) será apagada/) });
     expect(m.gravar).not.toHaveBeenCalled();
   });
 
@@ -168,5 +179,90 @@ describe('EnviarPlantaDaUnidade', () => {
     expect(screen.getByRole('button', { name: /Enviar ao Espelho/ })).toBeDisabled();
     m.png.mockReset();
     m.png.mockImplementation(async (d: { estilo: string }) => new Blob([d.estilo], { type: 'image/png' }));
+  });
+
+  describe('humanizada externa (P1b)', () => {
+    const RENDER = 'o1/e1/plantas/render.jpg';
+    const externaDeHoje = (over: Partial<PlantaDaTipologia> = {}) => planta({ origem: 'ENVIADA', imagem_url: 'https://x/render.jpg', imagem_path: RENDER, ...over });
+    /** A imagem externa "carrega" com o tamanho da gerada: os mesmos cliques nas duas = a mesma posição. */
+    const externaComOTamanhoDaGerada = () => {
+      const md = predio();
+      const r = plantaParaOEspelho(md, md.unidades.find((u) => u.numero === '101')!.id);
+      if (!r.ok) throw new Error(r.motivo);
+      const t = tamanhoDaImagem(r.planta.desenhos.HUMANIZADA);
+      class ImagemFalsa {
+        onload: (() => void) | null = null;
+        naturalWidth = t.largura;
+        naturalHeight = t.altura;
+        set src(_v: string) {
+          queueMicrotask(() => this.onload?.());
+        }
+      }
+      vi.stubGlobal('Image', ImagemFalsa);
+      vi.spyOn(HTMLElement.prototype, 'getBoundingClientRect').mockReturnValue({ left: 0, top: 0, width: 200, height: 100, right: 200, bottom: 100, x: 0, y: 0, toJSON: () => ({}) } as DOMRect);
+      return r.planta.pinos;
+    };
+    const marcar = (indice: 0 | 1, pontos: [number, number][]) => {
+      const alvo = within(screen.getByTestId('alinhamento')).getAllByTestId('imagem-com-pinos')[indice];
+      for (const [x, y] of pontos) fireEvent.click(alvo, { clientX: x * 200, clientY: y * 100 });
+    };
+
+    it('a tipologia com imagem feita fora abre com ELA escolhida, com pinos, e pede os 2 pontos', async () => {
+      externaComOTamanhoDaGerada();
+      abrir({ tipo: 'IMAGEM_ENVIADA', em: null }, externaDeHoje());
+      expect(await screen.findByRole('button', { name: 'Imagem externa' })).toHaveAttribute('aria-pressed', 'true');
+      expect(screen.getByRole('button', { name: 'A atual da tipologia' })).toHaveAttribute('aria-pressed', 'true');
+      expect(screen.getByRole('checkbox', { name: 'Pinos na humanizada' })).toBeChecked();
+      await waitFor(() => expect(screen.getByTestId('planta-motivo')).toHaveTextContent(/Marque os 2 pontos nas duas imagens/));
+      expect(screen.getByRole('button', { name: /Enviar ao Espelho/ })).toBeDisabled();
+    });
+
+    it('sem pinos na externa: envia mantendo a imagem de hoje, sem confirmação (nada é apagado)', async () => {
+      externaComOTamanhoDaGerada();
+      abrir({ tipo: 'IMAGEM_ENVIADA', em: null }, externaDeHoje());
+      fireEvent.click(await screen.findByRole('checkbox', { name: 'Pinos na humanizada' }));
+      await waitFor(() => expect(screen.getByRole('button', { name: /Enviar ao Espelho/ })).not.toBeDisabled());
+      fireEvent.click(screen.getByRole('button', { name: /Enviar ao Espelho/ }));
+      await waitFor(() => expect(m.gravar).toHaveBeenCalledTimes(1));
+      expect(m.confirmar).not.toHaveBeenCalled();
+      const entrada = (m.gravar.mock.calls[0] as unknown[])[0] as Record<string, unknown>;
+      expect(entrada).toMatchObject({ humanizada: { tipo: 'EXTERNA_ATUAL' }, pinosDaHumanizada: [], alinhamento: null });
+      expect((entrada.pinos as { nome: string }[]).map((p) => p.nome)).toEqual(['Sala 101']);
+    });
+
+    it('marcar os 2 pontos nas duas imagens leva os pinos para a externa; a prévia da humanizada mostra a externa com eles', async () => {
+      const pinosDaGerada = externaComOTamanhoDaGerada();
+      abrir({ tipo: 'IMAGEM_ENVIADA', em: null }, externaDeHoje());
+      await screen.findByTestId('alinhamento');
+      marcar(0, [[0.1, 0.1], [0.9, 0.9]]);
+      marcar(1, [[0.1, 0.1], [0.9, 0.9]]);
+      await waitFor(() => expect(screen.getByRole('button', { name: /Enviar ao Espelho/ })).not.toBeDisabled());
+      const previa = screen.getByTestId('planta-previa');
+      expect(within(previa).getByRole('img').getAttribute('alt')).toBe('Planta da unidade 101 · Humanizada (imagem externa)');
+      expect(within(previa).getAllByTestId('pino')).toHaveLength(1);
+
+      fireEvent.click(screen.getByRole('button', { name: /Enviar ao Espelho/ }));
+      await waitFor(() => expect(m.gravar).toHaveBeenCalledTimes(1));
+      const entrada = (m.gravar.mock.calls[0] as unknown[])[0] as { pinosDaHumanizada: { x: number; y: number; nome: string }[]; alinhamento: { desenho: unknown[]; imagem: { x: number; y: number }[] } };
+      expect(entrada.pinosDaHumanizada.map((p) => p.nome)).toEqual(['Sala 101']);
+      expect(entrada.pinosDaHumanizada[0].x).toBeCloseTo(pinosDaGerada[0].x, 2);
+      expect(entrada.pinosDaHumanizada[0].y).toBeCloseTo(pinosDaGerada[0].y, 2);
+      expect(entrada.alinhamento.desenho).toHaveLength(2);
+      expect(entrada.alinhamento.imagem).toEqual([{ x: 0.1, y: 0.1 }, { x: 0.9, y: 0.9 }]);
+    });
+
+    it('os pontos do último envio, na MESMA imagem, já vêm marcados', async () => {
+      externaComOTamanhoDaGerada();
+      const md = predio();
+      const r = plantaParaOEspelho(md, md.unidades.find((u) => u.numero === '101')!.id);
+      if (!r.ok) throw new Error(r.motivo);
+      const alinhamento = { desenho: [{ x: 0, y: 0 }, { x: 6000, y: 6000 }], imagem: [{ x: 0.1, y: 0.1 }, { x: 0.8, y: 0.85 }], imagem_path: RENDER };
+      abrir({ tipo: 'EM_DIA', em: null }, externaDeHoje({ origem: 'PLANTA', humanizada_externa: true, humanizada_alinhamento: alinhamento }));
+      expect(await screen.findByText(/Os pontos do último envio já estão marcados/)).toBeTruthy();
+      await waitFor(() => expect(screen.getByRole('button', { name: /Enviar ao Espelho/ })).not.toBeDisabled());
+      // Outra imagem: os pontos da externa são daquela imagem — marcar de novo.
+      fireEvent.click(screen.getByRole('button', { name: 'Outra imagem' }));
+      expect(screen.getByTestId('planta-motivo')).toHaveTextContent(/Escolha a imagem externa/);
+    });
   });
 });

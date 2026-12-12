@@ -177,13 +177,19 @@ export const PlantasPorTipologiaSecao: React.FC<Props> = ({ empreendimentoId, or
   );
 };
 
-/** "Gerada pela Planta em 11/12/2026 · 3 estilos · 7 cômodos marcados" ou "Imagem enviada em …". */
+/** "Gerada pela Planta em 11/12/2026 · 3 estilos · 7 cômodos marcados[ · humanizada externa, com pinos]" ou "Imagem enviada em …". */
 export function origemDaPlanta(p: PlantaDaTipologia): string {
   const em = p.updated_at ? ` em ${new Date(p.updated_at).toLocaleDateString('pt-BR')}` : '';
   if (p.origem !== 'PLANTA') return `Imagem enviada${em}`;
   const estilos = 1 + (p.tecnica_url ? 1 : 0) + (p.com_medidas_url ? 1 : 0);
   const comodos = pinosDaColuna(p.pinos).length;
-  return `Gerada pela Planta${em} · ${estilos} estilo(s) · ${comodos} cômodo(s) marcado(s)`;
+  // P1b: a humanizada pode ser a imagem feita fora (com ou sem os pinos dela).
+  const externa = !p.humanizada_externa
+    ? ''
+    : pinosDaColuna(p.pinos_humanizada).length > 0
+      ? ' · humanizada externa, com pinos'
+      : ' · humanizada externa, sem pinos';
+  return `Gerada pela Planta${em} · ${estilos} estilo(s) · ${comodos} cômodo(s) marcado(s)${externa}`;
 }
 
 export default PlantasPorTipologiaSecao;

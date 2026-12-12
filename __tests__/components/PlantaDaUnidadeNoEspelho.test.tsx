@@ -34,6 +34,29 @@ const montar = (planta: PlantaNaFicha = GERADA, onFechar = vi.fn()) => {
 };
 
 describe('PlantaDaUnidadeNoEspelho', () => {
+    it('humanizada EXTERNA (P1b): os pinos dela e o selo de ilustração; a técnica volta aos pinos e ao selo da gerada', () => {
+        const externa: PlantaNaFicha = { ...GERADA, estilos: { ...GERADA.estilos, HUMANIZADA: 'https://x/render.jpg' }, humanizadaExterna: true, pinosDaHumanizada: [{ x: 0.5, y: 0.5, nome: 'Sala', area_m2: 18.4 }] };
+        const { dialogo } = montar(externa);
+        expect(within(dialogo).getByAltText('Planta da tipologia Tipo 3').getAttribute('src')).toBe('https://x/render.jpg');
+        expect(within(dialogo).getAllByTestId('pino')).toHaveLength(1);
+        expect(within(dialogo).getByTestId('planta-selo').textContent).toBe('Imagem ilustrativa');
+        fireEvent.click(within(dialogo).getAllByTestId('pino')[0]);
+        expect(within(dialogo).getByTestId('cartao-do-comodo')).toBeTruthy();
+        // Trocar de estilo desmarca o cômodo (a lista pode ser outra).
+        fireEvent.click(within(dialogo).getByRole('button', { name: 'Técnica' }));
+        expect(within(dialogo).queryByTestId('cartao-do-comodo')).toBeNull();
+        expect(within(dialogo).getAllByTestId('pino')).toHaveLength(3);
+        expect(within(dialogo).getByTestId('planta-selo').textContent).toBe('Gerada do projeto · mobiliário ilustrativo');
+    });
+
+    it('humanizada externa SEM pinos: só a imagem nela; os outros estilos seguem com os pinos', () => {
+        const { dialogo } = montar({ ...GERADA, humanizadaExterna: true, pinosDaHumanizada: [] });
+        expect(within(dialogo).queryAllByTestId('pino')).toHaveLength(0);
+        expect(within(dialogo).queryByRole('list', { name: 'Cômodos' })).toBeNull();
+        fireEvent.click(within(dialogo).getByRole('button', { name: 'Com medidas' }));
+        expect(within(dialogo).getAllByTestId('pino')).toHaveLength(3);
+    });
+
     it('gerada pela Planta: abre na humanizada; trocar o estilo troca a imagem e mantém os pinos', () => {
         const { dialogo } = montar();
         const estilos = within(dialogo).getByRole('group', { name: 'Estilo da planta' });

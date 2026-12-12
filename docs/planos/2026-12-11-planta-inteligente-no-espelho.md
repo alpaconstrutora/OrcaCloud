@@ -203,6 +203,19 @@ Garden, por ordem:
     intermediário caía fora do lado. Corrigido na raiz (`ladosDoContorno` tira as pontas; vale também para as
     pranchas). As cotas de cada cômodo ainda se sobrepõem no desenho importado: a **técnica ficou só com as cotas
     gerais** (a decisão do usuário para esse caso), em linha, sem cor, com mobiliário.
+- [x] **P1b (12/12/2026) — humanizada externa.** Pedido do usuário: as plantas humanizadas do Garden são renders de
+  altíssima qualidade feitos fora; o envio da P1 as trocaria pela gerada e apagaria o arquivo. Agora, no envio:
+  - **Humanizada: Gerada pela Planta | Imagem externa** — a externa é a que a tipologia já tem (abre escolhida; o arquivo
+    NUNCA é apagado) ou outra enviada na hora. A Técnica e a Com medidas seguem sempre geradas.
+  - **Pinos na externa: opcionais, padrão ligado** (decisão do usuário). Alinhamento de 2 pontos: o mesmo lugar marcado
+    na planta gerada e na externa (dois cantos opostos da unidade); a semelhança (escala, giro, deslocamento) leva os
+    pinos da gerada para a externa (`pinosNaHumanizadaExterna`). O ponto do lado do desenho é guardado em mm REAIS,
+    então o próximo envio reaproveita os pontos enquanto a imagem externa for a mesma. Pino que cai fora é avisado.
+  - **Portais:** cada estilo tem os seus pinos e o seu selo — a externa sai como "Imagem ilustrativa"
+    (`pinosDoEstilo`, `seloDoEstilo`).
+  - **Banco:** migration `aplicar_20271212200000_planta_humanizada_externa.sql` (ensaiada e aplicada com autorização em
+    12/12): `humanizada_externa`, `pinos_humanizada`, `humanizada_alinhamento` com CHECKs (só na origem PLANTA); as
+    duas funções do Espelho entregam os dois primeiros (o alinhamento fica só no cadastro). ACL igual à de antes.
 - [ ] P2 · [ ] P3 · [ ] caso real
 
 ### Decisões tomadas na P0 (para o usuário corrigir se discordar)

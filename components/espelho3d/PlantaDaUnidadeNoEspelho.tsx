@@ -2,7 +2,7 @@ import React from 'react';
 import { X } from 'lucide-react';
 import { Modal } from '../ui/modal';
 import ImagemComPinos from '../ui/ImagemComPinos';
-import { ESTILOS_DA_PLANTA, ROTULO_DO_ESTILO, seloDaPlanta, type EstiloDaPlanta, type PlantaNaFicha } from '../../utils/espelhoPlantaDaTipologia';
+import { ESTILOS_DA_PLANTA, ROTULO_DO_ESTILO, pinosDoEstilo, seloDoEstilo, type EstiloDaPlanta, type PlantaNaFicha } from '../../utils/espelhoPlantaDaTipologia';
 import { fotoDoComodo, type DecoradoDaFicha } from '../../utils/espelhoDecoradoDaTipologia';
 import { textoDaArea } from '../../utils/espelhoMapaDoLazer';
 
@@ -10,7 +10,8 @@ import { textoDaArea } from '../../utils/espelhoMapaDoLazer';
  * A PLANTA DA UNIDADE ampliada, nos portais (P1 de docs/planos/2026-12-11-planta-inteligente-no-espelho.md): quem vê
  * escolhe o estilo (só os que existem — a enviada à mão só tem a humanizada) e, na gerada pela Planta, toca no número
  * do cômodo para ver o nome, a área e a foto do decorado de mesmo nome. Os três estilos têm o MESMO enquadramento, por
- * isso os pinos valem para todos. A foto fica no próprio cartão: um segundo diálogo por cima fecharia os dois no mesmo
+ * isso os pinos valem para todos — menos a humanizada EXTERNA (P1b, um render feito fora), que tem os pinos dela
+ * (podem ser nenhum) e o selo de ilustração. A foto fica no próprio cartão: um segundo diálogo por cima fecharia os dois no mesmo
  * Esc (o Modal escuta no `document`).
  */
 export const PlantaDaUnidadeNoEspelho: React.FC<{
@@ -24,11 +25,18 @@ export const PlantaDaUnidadeNoEspelho: React.FC<{
     const [estilo, setEstilo] = React.useState<EstiloDaPlanta>('HUMANIZADA');
     const [escolhido, setEscolhido] = React.useState<number | null>(null);
     const url = planta.estilos[estilo] ?? planta.estilos.HUMANIZADA;
-    const pinos = planta.pinos;
+    const pinos = pinosDoEstilo(planta, estilo);
+    // A humanizada externa pode ter outra lista de pinos: trocar de estilo desmarca o cômodo.
+    const trocarEstilo = (e: EstiloDaPlanta) => {
+        setEstilo(e);
+        setEscolhido(null);
+    };
     const pino = escolhido === null ? null : pinos[escolhido] ?? null;
     const foto = pino ? fotoDoComodo(decorado, pino.nome) : null;
     const area = pino && pino.area_m2 > 0 ? textoDaArea(pino.area_m2) : null;
     const comPinos = pinos.length > 0;
+    // A largura do diálogo não pula ao trocar de estilo: larga se ALGUM estilo tem pinos.
+    const algumPino = planta.pinos.length > 0 || (planta.pinosDaHumanizada?.length ?? 0) > 0;
 
     const imagem = (
         <div className="relative min-w-0">
@@ -44,13 +52,13 @@ export const PlantaDaUnidadeNoEspelho: React.FC<{
                 <img src={url} alt={estilo === 'HUMANIZADA' ? titulo : `${titulo} · ${ROTULO_DO_ESTILO[estilo]}`} className="mx-auto block max-w-full max-h-[70vh] object-contain" />
             )}
             <span className="absolute left-2 bottom-2 rounded-[4px] bg-gray-900/75 px-2 py-1 text-[11px] font-medium text-white" data-testid="planta-selo">
-                {seloDaPlanta(planta.origem)}
+                {seloDoEstilo(planta, estilo)}
             </span>
         </div>
     );
 
     return (
-        <Modal open onClose={onFechar} size="2xl" className={`${comPinos ? '!max-w-[min(1100px,95vw)] ' : ''}!rounded-[10px]`}>
+        <Modal open onClose={onFechar} size="2xl" className={`${algumPino ? '!max-w-[min(1100px,95vw)] ' : ''}!rounded-[10px]`}>
             <div className="flex items-center justify-between gap-3 px-4 py-3 border-b border-gray-100">
                 <div className="min-w-0">
                     <p className="text-sm font-semibold text-gray-900 truncate">{titulo}</p>
@@ -64,7 +72,7 @@ export const PlantaDaUnidadeNoEspelho: React.FC<{
                                     key={e}
                                     type="button"
                                     aria-pressed={estilo === e}
-                                    onClick={() => setEstilo(e)}
+                                    onClick={() => trocarEstilo(e)}
                                     className={`h-7 px-2.5 rounded-[4px] text-[13px] focus:outline-none focus-visible:ring-2 focus-visible:ring-blue-500/40 ${estilo === e ? 'bg-gray-900 text-white' : 'text-gray-700 hover:bg-gray-100'}`}
                                 >
                                     {ROTULO_DO_ESTILO[e]}

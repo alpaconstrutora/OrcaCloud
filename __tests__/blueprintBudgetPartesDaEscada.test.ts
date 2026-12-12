@@ -56,7 +56,7 @@ describe('orçamento da escada por parte', () => {
     expect(gerar(m, item('GR', 'm')).entries[0].quantity).toBeCloseTo(15 * 1.2, 6);
   });
 
-  it('espelho em m² = degraus × largura × espelho; em m = degraus × largura; em un = degraus', () => {
+  it('espelho em m² = espelhos × largura × espelho; em m = espelhos × largura; em un = espelhos', () => {
     const m = desenho({ materiais: { ESPELHO: 'GR2' } });
     const q = computeQuantities(m).escadas[0];
     expect(gerar(m, item('GR2', 'm²')).entries[0].quantity).toBeCloseTo(16 * 1.2 * q.espelhoM, 6);
@@ -95,6 +95,17 @@ describe('orçamento da escada por parte', () => {
     expect(r.entries[0].quantity).toBe(15);
     expect(r.divergencias).toHaveLength(1);
     expect(r.divergencias[0].motivo).toMatch(/rampa.*m²/i);
+  });
+
+  it('escada e rampa no mesmo código, item em un COM equivalência para m²: a grandeza que mede as duas vence — uma linha, sem divergência', () => {
+    const m = desenho({ materiais: { DEGRAU: 'GR' } }, { tipo: 'RAMPA', y: 6000, materiais: { DEGRAU: 'GR' } });
+    const [qe, qr] = computeQuantities(m).escadas;
+    const eqs = new Map([['GR', [{ itemCode: 'GR', unidadeBase: 'UN', unidade: 'M2', fator: 0.5 }]]]);
+    const r = gerarLancamentosDasPartesDaEscada(m, computeQuantities(m), itens(item('GR', 'UN')), CTX, eqs);
+    expect(r.divergencias).toEqual([]);
+    expect(r.entries).toHaveLength(1);
+    expect(r.entries[0].quantity).toBeCloseTo((qe.areaPlantaM2 + qr.comprimentoInclinadoM * 1.2) * 0.5, 6);
+    expect(r.entries[0].calculationMemory?.formula).toMatch(/área em planta.*escadas.*inclinado.*rampas/);
   });
 
   it('escada e rampa com o mesmo código de degrau, item em m²: uma linha somando as duas', () => {

@@ -2439,9 +2439,12 @@ export function gerarLancamentosDasPartesDaEscada(
       divergencias.push({ mapeamentoId, medida: 'ESCADA', itemCode: a.codigo, motivo: `Item ${a.codigo} (${rotulo} da escada) não encontrado no catálogo (SINAPI nem base própria).` });
       continue;
     }
-    // As grandezas que ALGUMA escada da linha mede (a rampa só mede o piso em m²).
-    const aceitas = (['M2', 'M', 'UN'] as const).filter((d) => a.contribuicoes.some(({ q }) => medidaDaParteDaEscada(a.parte, q, d) !== null));
-    const conv = resolverUnidadeDaMedida(item, aceitas, equivalencias);
+    // Primeiro as grandezas que TODAS as escadas da linha medem (a rampa só mede o piso em m²) — com equivalência
+    // cadastrada para m², a linha mista sai inteira em m²; só sem isso vale a que ALGUMA mede (a rampa fica de fora).
+    const medem = (todas: boolean) =>
+      (['M2', 'M', 'UN'] as const).filter((d) => a.contribuicoes[todas ? 'every' : 'some'](({ q }) => medidaDaParteDaEscada(a.parte, q, d) !== null));
+    const aceitas = medem(false);
+    const conv = resolverUnidadeDaMedida(item, medem(true), equivalencias) ?? resolverUnidadeDaMedida(item, aceitas, equivalencias);
     const dim = conv?.dimensao ?? dimensaoDaUnidade(item.unit);
     if (!dim || !aceitas.includes(dim as (typeof aceitas)[number])) {
       divergencias.push({
@@ -2482,7 +2485,9 @@ export function gerarLancamentosDasPartesDaEscada(
             ? 'Σ espelhos × largura × espelho'
             : dentro.every(({ q }) => q.tipo === 'RAMPA')
               ? 'Σ comprimento inclinado × largura'
-              : 'Σ área em planta (degraus e patamar)';
+              : dentro.some(({ q }) => q.tipo === 'RAMPA')
+                ? 'Σ área em planta (escadas: degraus e patamar) + Σ comprimento inclinado × largura (rampas)'
+                : 'Σ área em planta (degraus e patamar)';
     const contribuicoes = dentro.map(({ rotulo: r, v }) => `${r}: ${fmt(v)} ${sufixo}`).join('; ');
     entries.push({
       id: `bp:${ctx.studyId}:escada-parte:${a.parte}:${a.codigo}`,

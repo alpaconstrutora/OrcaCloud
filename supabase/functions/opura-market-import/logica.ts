@@ -290,6 +290,31 @@ export interface Localizacao {
   precisao: 'endereco' | 'rua' | 'bairro';
 }
 
+/**
+ * "Não informado", "-" ou "s/n" no lugar do dado não é dado: vira null. Até
+ * 12/12/2026 o "Não informado" de um anúncio da Arbo ia ao geocodificador como
+ * nome de rua ("Não informado, Cambuí, Minas Gerais").
+ */
+export function textoInformado(v: string | null | undefined): string | null {
+  const t = (v ?? '').trim();
+  if (!t || /^(n[aã]o\s+informad[oa]|sem\s+informa[cç][aã]o|-+|s\/?n[º°o]?)$/i.test(t)) return null;
+  return t;
+}
+
+/**
+ * O ponto marcado no cadastro do bairro citado pelo anúncio (só pelo NOME, como
+ * `casarBairro`), ou null se o bairro não é cadastrado ou não tem ponto.
+ */
+export function pontoDoBairro(
+  bairro: string | null | undefined,
+  bairros: (BairroConhecido & { centroid_lat?: number | null; centroid_lng?: number | null })[],
+): Localizacao | null {
+  const id = casarBairro(bairro, bairros);
+  const b = id ? bairros.find((x) => x.id === id) : undefined;
+  if (!b || b.centroid_lat == null || b.centroid_lng == null) return null;
+  return { lat: Number(b.centroid_lat), lng: Number(b.centroid_lng), precisao: 'bairro' };
+}
+
 const PALAVRAS_DE_LIGACAO = new Set(['de', 'da', 'do', 'das', 'dos', 'e']);
 
 /**
@@ -1040,9 +1065,9 @@ function lerArbo(imv: any, avisos: string[], precoOculto: { valor: boolean }): P
     suites: positivo(imv.imv_qtd_suite) ?? undefined,
     banheiros: positivo(imv.imv_qtd_banheiros) ?? undefined,
     vagas: positivo(imv.imv_qtd_vagas) ?? undefined,
-    rua: escondido ? null : textoLimpo(imv.imv_endereco),
-    numero: escondido ? null : textoLimpo(imv.imv_end_numero, 20),
-    bairro: textoLimpo(imv.imv_bairro),
+    rua: escondido ? null : textoInformado(textoLimpo(imv.imv_endereco)),
+    numero: escondido ? null : textoInformado(textoLimpo(imv.imv_end_numero, 20)),
+    bairro: textoInformado(textoLimpo(imv.imv_bairro)),
     cidade: textoLimpo(imv.imv_cidade),
     uf: textoLimpo(imv.imv_estado, 2),
     ...(escondido ? { lat: null, lng: null } : posicao(imv.imv_latitude ?? imv.imv_location?.lat, imv.imv_longitude ?? imv.imv_location?.lng)),
@@ -1447,6 +1472,24 @@ export const FONTES_SO_SOB_COMANDO: readonly string[] = ['api_conexao381'];
 /** A fonte deste tipo pode ser lida pelo cron diário? */
 export function fonteTemColetaDiaria(tipo: string | null | undefined): boolean {
   return !FONTES_SO_SOB_COMANDO.includes(String(tipo ?? ''));
+}
+
+/** Teto de rodadas seguidas de um clique em "Importar agora" (site Arbo). */
+export const MAX_RODADAS_SEGUIDAS = 8;
+
+/**
+ * Depois de uma rodada de "Importar agora", a tela repete? Só para site Arbo
+ * (a Conexão 381 fica em uma rodada por clique: os termos do site só toleram
+ * coleta sob comando), enquanto ficaram anúncios para a próxima rodada E esta
+ * leu algum (sem progresso, repetir não adianta), até o teto.
+ */
+export function deveContinuarImportacao(
+  tipo: string,
+  detalhes: { adiados: number; buscados: number; semDetalhe: number } | null | undefined,
+  rodadasFeitas: number,
+): boolean {
+  if (tipo !== 'site_arbo' || rodadasFeitas >= MAX_RODADAS_SEGUIDAS || !detalhes) return false;
+  return detalhes.adiados > 0 && detalhes.buscados + detalhes.semDetalhe > 0;
 }
 
 // ── Site de imobiliária na plataforma Arbo (plano 2026-12-11-opura-market-site-arbo) ──

@@ -6,6 +6,10 @@ import {
   escolherDetalhesArbo,
   novoLidoAte,
   lotesDeLinks,
+  textoInformado,
+  pontoDoBairro,
+  deveContinuarImportacao,
+  MAX_RODADAS_SEGUIDAS,
   lerAnuncioDaPagina,
   fonteTemColetaDiaria,
   TIPOS_DE_FONTE,
@@ -189,5 +193,47 @@ describe('lotes de links para o filtro .in(source_url)', () => {
     expect(lotesDeLinks([])).toEqual([]);
     const enorme = `${ORIGEM}/${'x'.repeat(7000)}`;
     expect(lotesDeLinks([links[0], enorme, links[1]])).toEqual([[links[0]], [enorme], [links[1]]]);
+  });
+});
+
+describe('localização sem o geocodificador (12/12/2026: Photon recusando a Supabase)', () => {
+  const BAIRROS = [
+    { id: 'b-centro', name: 'Centro', centroid_lat: -22.6119, centroid_lng: -46.0577 },
+    { id: 'b-sem-ponto', name: 'Vila Mariana', centroid_lat: null, centroid_lng: null },
+  ];
+
+  it('ponto do bairro cadastrado, só pelo nome', () => {
+    expect(pontoDoBairro('CENTRO', BAIRROS)).toEqual({ lat: -22.6119, lng: -46.0577, precisao: 'bairro' });
+    expect(pontoDoBairro('Vila Mariana', BAIRROS)).toBeNull();   // cadastrado sem ponto
+    expect(pontoDoBairro('Água Comprida', BAIRROS)).toBeNull();  // não cadastrado
+    expect(pontoDoBairro(null, BAIRROS)).toBeNull();
+  });
+
+  it('"Não informado" e afins não são dado', () => {
+    for (const v of ['Não informado', 'nao informada', 'Sem informação', '-', '--', 's/n', 'S/N', 'sn', '', '  ', null]) {
+      expect(textoInformado(v)).toBeNull();
+    }
+    expect(textoInformado(' Rua Tiradentes ')).toBe('Rua Tiradentes');
+    expect(textoInformado('Informado Neto')).toBe('Informado Neto');
+  });
+});
+
+describe('"Importar agora" repete sozinho no site Arbo', () => {
+  const d = (adiados: number, buscados: number, semDetalhe = 0) => ({ adiados, buscados, semDetalhe });
+
+  it('continua enquanto sobra anúncio e a rodada leu algum', () => {
+    expect(deveContinuarImportacao('site_arbo', d(102, 47), 1)).toBe(true);
+    expect(deveContinuarImportacao('site_arbo', d(8, 0, 3), 3)).toBe(true);
+  });
+
+  it('para quando acabou, quando não houve progresso, no teto, ou sem detalhes', () => {
+    expect(deveContinuarImportacao('site_arbo', d(0, 8), 4)).toBe(false);
+    expect(deveContinuarImportacao('site_arbo', d(8, 0), 2)).toBe(false);
+    expect(deveContinuarImportacao('site_arbo', d(8, 47), MAX_RODADAS_SEGUIDAS)).toBe(false);
+    expect(deveContinuarImportacao('site_arbo', undefined, 1)).toBe(false);
+  });
+
+  it('Conexão 381 nunca repete sozinha (termos do site: só sob comando)', () => {
+    expect(deveContinuarImportacao('api_conexao381', d(100, 60), 1)).toBe(false);
   });
 });

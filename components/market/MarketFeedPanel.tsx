@@ -16,7 +16,7 @@ import { useConfirm } from '../ui/confirm';
 import MarketAnuncioLinkSheet from './MarketAnuncioLinkSheet';
 import MarketLoteCaptura from './MarketLoteCaptura';
 import { codigoDoFavorito, type CapturaDoNavegador } from '../../utils/opuraMarketCaptura';
-import { maxDetalhesDaFonte, fonteEhConexao381, fonteTemColetaDiaria, ehPaginaDeBusca, pedacosDoPacote } from '../../supabase/functions/opura-market-import/logica';
+import { maxDetalhesDaFonte, deveContinuarImportacao, fonteEhConexao381, fonteTemColetaDiaria, ehPaginaDeBusca, pedacosDoPacote } from '../../supabase/functions/opura-market-import/logica';
 
 /**
  * Fontes de anúncios da praça (plano 2026-10-10-opura-market-fontes, Fase A).
@@ -61,6 +61,7 @@ const descreverAnuncioGravado = (r: ResultadoImportacaoMercado): string => {
 };
 
 const SEM_ORG = 'Selecione uma organização no topo da tela: os anúncios são gravados nela.';
+
 
 /** Conectores que já leem fonte salva (os demais entram nas próximas fases do plano). */
 const TIPOS_DISPONIVEIS: TipoDeFonteMercado[] = ['vrsync', 'site_arbo', 'api_conexao381'];
@@ -305,8 +306,22 @@ export default function MarketFeedPanel({ organizationId, cityId, cidade, listin
     setOcupada(f.id);
     setResultado(null);
     try {
-      const r = await opuraMarketService.importarFonteAgora(organizationId, f.id);
-      setResultado(`${ROTULO_DA_FONTE[f.tipo]}: ${descreverResultado(r)}`);
+      // Site Arbo: cada rodada lê até o limite de anúncios; o botão repete sozinho
+      // até ler todos (ninguém precisa saber quantas vezes clicar). A Conexão 381
+      // continua uma rodada por clique: os termos do site só toleram coleta sob comando.
+      let r = await opuraMarketService.importarFonteAgora(organizationId, f.id);
+      let rodadas = 1;
+      let novos = r.novos;
+      while (deveContinuarImportacao(f.tipo, r.detalhes, rodadas)) {
+        const total = r.totalNaFonte ?? 0;
+        setResultado(`Importando ${ROTULO_DA_FONTE[f.tipo]}… ${total - (r.detalhes?.adiados ?? 0)} de ${total} anúncios do site lidos (rodada ${rodadas + 1}).`);
+        r = await opuraMarketService.importarFonteAgora(organizationId, f.id);
+        rodadas++;
+        novos += r.novos;
+      }
+      setResultado(rodadas > 1
+        ? `${ROTULO_DA_FONTE[f.tipo]}: ${rodadas} rodadas, ${novos} anúncios novos no total. Última rodada — ${descreverResultado(r)}`
+        : `${ROTULO_DA_FONTE[f.tipo]}: ${descreverResultado(r)}`);
       await Promise.all([onAtualizado(), carregarFontes()]);
     } catch (err: any) {
       console.error('Falha ao importar a fonte:', err);

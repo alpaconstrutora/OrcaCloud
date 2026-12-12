@@ -120,4 +120,14 @@ Contratos da locação; e a lista do Diário. Se quiser, faço numa próxima rod
   Diário liberado (Gabriela) está vazio.
 - tsc 0 erro · `check-ui-standard.sh` sem violação · 125 testes do portal verdes. Prova de tela:
   `C:/tmp/pwtest/portal-cliente-celular/inicio-diario.js`.
-- [ ] teste do usuário (janela de celular no localhost) · [ ] publicar
+- [x] Teste do usuário na janela de celular do localhost (Tamara, locação): *"ok"*.
+- [x] Antes de publicar, outra sessão trabalhava no Portal do Síndico no celular (#1017, #1019, #1021). Conferido:
+  nenhum toque no `ClientArea`, no teste do portal ou neste plano; o `PortalTabs` ganhou `seletorNoCelular`
+  opcional, que o Portal do Cliente não liga — nada muda aqui. O comentário da `LinhaDoCelular` lembrou o §4:
+  as 3 linhas novas que usavam `truncate` (nome e periodicidade do contrato na locação, resumo do Diário)
+  passaram a quebrar (`break-words`); o teste do Diário trava isso.
+- [x] Publicado no **#1022** (11/12/2026, 706d35a), rebaseado sobre o #1021. CI do PR e de `main` verdes (15
+  pesados e "publicar (Cloudflare Pages)"); orcacloud.pages.dev serve 706d35a. Em produção a 390 px: os 6 links
+  ativos abrem sem erro e o Início da Tamara mostra "Contrato de Locação — 102 · Ativo · Contrato Recorrente ·
+  R$ 3.500", inteiro acima da barra (`C:/tmp/pwtest/portal-cliente-celular/contratos-locacao.js`).
+- Rodada 2 **encerrada**. Fica de fora só o Concierge (código morto, recurso novo se um dia for pedido).

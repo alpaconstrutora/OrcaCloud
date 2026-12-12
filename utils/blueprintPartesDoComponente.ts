@@ -73,3 +73,17 @@ export function aparenciaDoMaterial(codigo: string | undefined, porCodigo?: Read
   if (!m) return null;
   return { cor: m.cor ?? null, opacidade: opacidadeDoMaterial(m) ?? 1, hachura: hachuraDoMaterial(m) };
 }
+
+/**
+ * Os materiais só das `partes` dadas, aparados, na ordem delas; `undefined` quando não sobra nenhum. Para o que vem do
+ * editor e do cadastro (o kernel RECUSA parte fora do tipo — aqui ela é descartada, como num tipo de base trocado).
+ */
+export function materiaisDasPartes<P extends string>(m: Readonly<Partial<Record<string, string>>> | null | undefined, partes: readonly P[]): Partial<Record<P, string>> | undefined {
+  if (!m) return undefined;
+  const saida: Partial<Record<P, string>> = {};
+  for (const p of partes) {
+    const v = m[p]?.trim();
+    if (v) saida[p] = v;
+  }
+  return Object.keys(saida).length > 0 ? saida : undefined;
+}

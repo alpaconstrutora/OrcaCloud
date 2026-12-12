@@ -26,8 +26,11 @@ import type {
   Componente,
   Escada,
   GuardaCorpo,
+  MateriaisDaPeca,
   MaterialDeGuardaCorpo,
   Muro,
+  ParteDaEscada,
+  ParteDoComponente,
   PecaDoGuardaCorpo,
   Rodape,
   Structural,
@@ -108,6 +111,8 @@ export interface PropriedadesDeEscada {
   tipo: Escada['tipo'];
   larguraMm: number;
   alvoEspelhoMm: number;
+  /** Frente 3c, entrega 2: o código do material de cada parte (DEGRAU/ESPELHO). Ausente = nenhum. */
+  materiais?: MateriaisDaPeca<ParteDaEscada>;
   /** VARIAÇÕES (frente 3c): os modelos de mesma família e mesmo `grupo` são as variações de um modelo. */
   grupo?: string;
 }
@@ -132,6 +137,8 @@ export interface PropriedadesDeComponente {
   /** Frente 3c: só com `tipoId: 'OUTRO'` — o ponto que a peça genérica pede. */
   ligaAoPonto?: TipoDePontoHidraulico;
   ligaAoPontoEletrico?: TipoDePontoEletrico;
+  /** Frente 3c, entrega 2: o código do material de cada parte do tipo de base. Ausente = nenhum. */
+  materiais?: MateriaisDaPeca<ParteDoComponente>;
   /** VARIAÇÕES (frente 3c): os modelos de mesma família e mesmo `grupo` são as variações de um modelo. */
   grupo?: string;
 }
@@ -233,7 +240,7 @@ export function propriedadesDoTerminal(t: Terminal): PropriedadesDeTerminal {
   };
 }
 export function propriedadesDaEscada(e: Escada): PropriedadesDeEscada {
-  return { familia: 'ESCADA', tipo: e.tipo, larguraMm: e.larguraMm, alvoEspelhoMm: e.alvoEspelhoMm };
+  return { familia: 'ESCADA', tipo: e.tipo, larguraMm: e.larguraMm, alvoEspelhoMm: e.alvoEspelhoMm, ...(e.materiais ? { materiais: { ...e.materiais } } : {}) };
 }
 export function propriedadesDoTelhado(a: Agua): PropriedadesDeTelhado {
   return { familia: 'TELHADO', inclinacaoPct: a.inclinacaoPct, baseMm: a.baseMm, espessuraMm: a.espessuraMm };
@@ -338,7 +345,8 @@ export function camposDoTerminal(p: PropriedadesDeTerminal) {
 }
 
 export function camposDaEscada(p: PropriedadesDeEscada) {
-  return { tipo: p.tipo, larguraMm: p.larguraMm, alvoEspelhoMm: p.alvoEspelhoMm };
+  // Os materiais vão sempre (aplicar o modelo é copiar os dele, ou nenhum — como item e descrição).
+  return { tipo: p.tipo, larguraMm: p.larguraMm, alvoEspelhoMm: p.alvoEspelhoMm, materiais: p.materiais ?? null };
 }
 export function camposDoTelhado(p: PropriedadesDeTelhado) {
   return { inclinacaoPct: p.inclinacaoPct, baseMm: p.baseMm, espessuraMm: p.espessuraMm };
@@ -356,6 +364,7 @@ export function propriedadesDoComponente(c: Componente): PropriedadesDeComponent
     ...(c.descricao ? { descricao: c.descricao } : {}),
     ...(c.ligaAoPonto ? { ligaAoPonto: c.ligaAoPonto } : {}),
     ...(c.ligaAoPontoEletrico ? { ligaAoPontoEletrico: c.ligaAoPontoEletrico } : {}),
+    ...(c.materiais ? { materiais: { ...c.materiais } } : {}),
   };
 }
 /**
@@ -372,6 +381,7 @@ export function camposDoComponente(p: PropriedadesDeComponente) {
     ...(p.cotaMm !== undefined ? { cotaMm: p.cotaMm || null } : {}),
     itemCode: p.itemCode ?? null,
     descricao: p.descricao ?? null,
+    materiais: p.materiais ?? null,
   };
 }
 

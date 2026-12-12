@@ -1825,6 +1825,19 @@ export function lerAnuncioSulMinas(html: string, url: string): { lido: AnuncioDa
     if (campo === 'area' || campo === 'areaTotal') campos[campo] = valor;
     else if (!campos[campo]) campos[campo] = Math.round(valor);
   }
+  // Área vendida POR M² (código 2037, 12/12/2026): o `price` do JSON-LD é o valor
+  // do m² ("R$ 60,00/m²") e o total só vem escrito ao lado ("Total R$ 4.010.280").
+  // O `floorSize` desses ainda vem com ponto de milhar (66.838 = 66.838 m², lido
+  // como 66,84): a área sai da conta total ÷ valor do m², que o próprio site fez.
+  const porM2 = /preco-suf[^>]*>\s*\/m(?:²|&sup2;|&#178;|2)\s*<\/small>\s*<\/strong>\s*<span[^>]*>\s*Total\s*R\$\s*(\d[\d.]*(?:,\d{1,2})?)/i.exec(html);
+  const total = porM2 ? numeroBr(porM2[1]) : null;
+  if (total && a.preco > 0 && total > a.preco) {
+    const areaDaConta = Math.round(total / a.preco);
+    const longe = (v: number | null | undefined) => !v || Math.abs(v - areaDaConta) / areaDaConta > 0.05;
+    if (longe(a.area)) a.area = areaDaConta;
+    if (a.areaTotal != null && longe(a.areaTotal)) a.areaTotal = areaDaConta;
+    a.preco = total;
+  }
   lido.faltando = camposFaltando(a);
   return { lido, finalidade };
 }

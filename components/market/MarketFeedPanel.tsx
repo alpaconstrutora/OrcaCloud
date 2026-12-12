@@ -17,6 +17,7 @@ import MarketAnuncioLinkSheet from './MarketAnuncioLinkSheet';
 import MarketLoteCaptura from './MarketLoteCaptura';
 import { codigoDoFavorito, type CapturaDoNavegador } from '../../utils/opuraMarketCaptura';
 import { maxDetalhesDaFonte, deveContinuarImportacao, fonteEhConexao381, fonteEhSulMinas, fonteTemColetaDiaria, ehPaginaDeBusca, pedacosDoPacote } from '../../supabase/functions/opura-market-import/logica';
+import { descreverResultado, fimDaImportacao } from '../../utils/opuraMarketImportacao';
 
 /**
  * Fontes de anúncios da praça (plano 2026-10-10-opura-market-fontes, Fase A).
@@ -26,25 +27,6 @@ import { maxDetalhesDaFonte, deveContinuarImportacao, fonteEhConexao381, fonteEh
  * cada uma lida pelo conector do tipo dela na Edge Function opura-market-import,
  * com importação diária opcional (cron) e "Importar agora".
  */
-const descreverResultado = (r: ResultadoImportacaoMercado): string => {
-  const partes = [`Anúncios novos: ${r.novos}`];
-  if (r.atualizados) partes.push(`já importados, com preço atualizado: ${r.atualizados}`);
-  if (r.reativados) partes.push(`voltaram à fonte: ${r.reativados}`);
-  if (r.mantidos) partes.push(`continuam no site, sem mudança: ${r.mantidos}`);
-  if (r.saidas) partes.push(`saíram da fonte (vendidos ou retirados): ${r.saidas}`);
-  if (r.saidasIgnoradas) partes.push(`saídas não registradas: ${r.saidasIgnoradas}`);
-  if (r.detalhes) {
-    partes.push(`anúncios lidos no site: ${r.detalhes.buscados}`);
-    if (r.detalhes.adiados) partes.push(`ficaram para a próxima rodada: ${r.detalhes.adiados} (limite de ${r.detalhes.limite} por rodada)`);
-    if (r.detalhes.semDetalhe) partes.push(`anúncio indisponível no site: ${r.detalhes.semDetalhe}`);
-  }
-  if (r.duplicados) partes.push(`repetidos de anúncios que já existiam: ${r.duplicados}`);
-  if (r.semLocalizacao) partes.push(`endereço não encontrado: ${r.semLocalizacao}`);
-  if (r.pendentes) partes.push(`ainda sem localização por limite de tempo: ${r.pendentes} (use "Localizar anúncios sem coordenada")`);
-  const ignorados = Object.entries(r.ignorados ?? {}).map(([motivo, n]) => `${n} ${motivo}`);
-  if (ignorados.length) partes.push(`ignorados: ${ignorados.join(', ')}`);
-  return partes.join(' · ');
-};
 
 /** Resultado de gravar UM anúncio colado por link. */
 const descreverAnuncioGravado = (r: ResultadoImportacaoMercado): string => {
@@ -322,16 +304,16 @@ export default function MarketFeedPanel({ organizationId, cityId, cidade, listin
       let r = await opuraMarketService.importarFonteAgora(organizationId, f.id);
       let rodadas = 1;
       let novos = r.novos;
-      while (deveContinuarImportacao(f.tipo, r.detalhes, rodadas)) {
-        const total = r.totalNaFonte ?? 0;
-        setResultado(`Importando ${ROTULO_DA_FONTE[f.tipo]}… ${total - (r.detalhes?.adiados ?? 0)} de ${total} anúncios do site lidos (rodada ${rodadas + 1}).`);
+      let anterior: number | null = null;
+      while (deveContinuarImportacao(f.tipo, r.detalhes, rodadas, anterior)) {
+        anterior = r.detalhes?.adiados ?? null;
+        setResultado(`Importando ${ROTULO_DA_FONTE[f.tipo]}… faltam ${anterior ?? 0} anúncios para ler (rodada ${rodadas + 1}). `
+          + 'Continua sozinho até o fim: não feche esta tela.');
         r = await opuraMarketService.importarFonteAgora(organizationId, f.id);
         rodadas++;
         novos += r.novos;
       }
-      setResultado(rodadas > 1
-        ? `${ROTULO_DA_FONTE[f.tipo]}: ${rodadas} rodadas, ${novos} anúncios novos no total. Última rodada — ${descreverResultado(r)}`
-        : `${ROTULO_DA_FONTE[f.tipo]}: ${descreverResultado(r)}`);
+      setResultado(fimDaImportacao(f.tipo, ROTULO_DA_FONTE[f.tipo], rodadas, novos, r));
       await Promise.all([onAtualizado(), carregarFontes()]);
     } catch (err: any) {
       console.error('Falha ao importar a fonte:', err);

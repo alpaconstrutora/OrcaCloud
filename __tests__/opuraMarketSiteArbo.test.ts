@@ -258,6 +258,17 @@ describe('"Importar agora" repete sozinho no site Arbo', () => {
     expect(deveContinuarImportacao('site_arbo', undefined, 1)).toBe(false);
   });
 
+  it('um clique vai até o fim: a Sul Minas (≈22 por rodada, 303 relidos) não para na 8ª rodada', () => {
+    expect(deveContinuarImportacao('site_sulminas', d(127, 22), 8, 149)).toBe(true);
+    expect(MAX_RODADAS_SEGUIDAS).toBeGreaterThanOrEqual(30);
+  });
+
+  it('para quando a fila não andou desde a rodada anterior (páginas que sempre falham)', () => {
+    expect(deveContinuarImportacao('site_sulminas', d(60, 0, 60), 5, 60)).toBe(false);
+    expect(deveContinuarImportacao('site_sulminas', d(61, 0, 60), 5, 60)).toBe(false);
+    expect(deveContinuarImportacao('site_sulminas', d(59, 1, 59), 5, 60)).toBe(true);
+  });
+
   it('Conexão 381 nunca repete sozinha (termos do site: só sob comando)', () => {
     expect(deveContinuarImportacao('api_conexao381', d(100, 60), 1)).toBe(false);
   });

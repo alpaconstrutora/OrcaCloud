@@ -66,6 +66,16 @@ describe('pinturaDoGltf', () => {
     expect(cor(b.corpo)).toBe('#ffffff');
   });
 
+  it('devolve os clones que criou — e só eles —, para o 3D os liberar ao repintar (pequenos da 3c, 12/12/2026)', () => {
+    const v = cenaDoVaso();
+    const clones = pinturaDoGltf(v.raiz, 'VASO', { CORPO: 'GR', ASSENTO: 'PP' }, POR_CODIGO);
+    expect(clones).toHaveLength(2);
+    expect(clones).toContain(v.corpo.material);
+    expect(clones).toContain(v.cover.material);
+    expect(clones).not.toContain(v.m.carpetWhite);
+    expect(pinturaDoGltf(cenaDoVaso().raiz, 'VASO', undefined, POR_CODIGO)).toEqual([]);
+  });
+
   it('sem materiais ou sem biblioteca: nenhum material trocado', () => {
     const v = cenaDoVaso();
     pinturaDoGltf(v.raiz, 'VASO', undefined, POR_CODIGO);

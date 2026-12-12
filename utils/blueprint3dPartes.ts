@@ -4,7 +4,8 @@
  *
  * - `pinturaDoGltf`: cada fatia do `.glb` que é uma parte com material ganha a cor e a opacidade dele. A cena do
  *   `useGLTF` é COMPARTILHADA entre as peças do mesmo arquivo (o clone da cena reaproveita os materiais): pintar é
- *   TROCAR o material da fatia por um clone, nunca mexer no original — senão a 1ª peça pintaria todas.
+ *   TROCAR o material da fatia por um clone, nunca mexer no original — senão a 1ª peça pintaria todas. Devolve os
+ *   clones, que o 3D libera ao repintar.
  * - `geometriasDaEscada`: a escada em duas geometrias — o piso dos degraus (topo de cada fatia) e o resto (espelho,
  *   lados e base) —, cada uma com a cor do seu material (`coresDaEscada`). A rampa não tem espelho e ignora o guardado.
  */
@@ -28,8 +29,8 @@ export function pinturaDoGltf(
   tipoId: TipoDeComponente,
   materiais: Partial<Record<ParteDoComponente, string>> | undefined,
   porCodigo: ReadonlyMap<string, Material> | undefined,
-): void {
-  if (!materiais || !porCodigo) return;
+): THREE.Material[] {
+  if (!materiais || !porCodigo) return [];
   const clones = new Map<string, THREE.Material>();
   const pintar = (original: THREE.Material, pedaco: string, comoParte?: ParteDoComponente): THREE.Material => {
     const parte = comoParte ?? parteDaFatia(tipoId, pedaco, original.name);
@@ -62,6 +63,9 @@ export function pinturaDoGltf(
     }
     mesh.material = Array.isArray(mesh.material) ? mesh.material.map((m) => pintar(m, pedaco)) : pintar(mesh.material, pedaco);
   });
+  // Os clones são desta cena: quem a monta os libera (`dispose`) ao repintar ou desmontar. A geometria dividida da
+  // bancada NÃO entra — é do cache, dividida entre as bancadas do desenho.
+  return [...clones.values()];
 }
 
 const DIVIDIDAS = new WeakMap<THREE.BufferGeometry, THREE.BufferGeometry>();

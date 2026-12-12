@@ -1110,7 +1110,8 @@ function lerJsonLd(raizes: unknown[]): Parcial | null {
     const area = typeof n.floorSize === 'object' && n.floorSize ? positivo(n.floorSize.value) : positivo(n.floorSize);
     const end = n.address;
     const endObj = end && typeof end === 'object' ? end : null;
-    const local = cidadeEUf(textoLimpo(endObj?.addressLocality));
+    // "Não informado" no lugar do dado (sites Arbo, endereço escondido) não é dado.
+    const local = cidadeEUf(textoInformado(textoLimpo(endObj?.addressLocality)));
     const geo = n.geo && typeof n.geo === 'object' ? posicao(n.geo.latitude, n.geo.longitude) : { lat: null, lng: null };
     const tipo = tipos.map((t) => LD_DE_IMOVEL[t]).find(Boolean);
     return {
@@ -1121,10 +1122,10 @@ function lerJsonLd(raizes: unknown[]): Parcial | null {
       area,
       quartos: positivo(n.numberOfBedrooms ?? n.numberOfRooms) ?? undefined,
       banheiros: positivo(n.numberOfBathroomsTotal) ?? undefined,
-      rua: typeof end === 'string' ? textoLimpo(end) : textoLimpo(endObj?.streetAddress),
+      rua: textoInformado(typeof end === 'string' ? textoLimpo(end) : textoLimpo(endObj?.streetAddress)),
       cidade: local.cidade,
-      uf: siglaDoEstado(textoLimpo(endObj?.addressRegion)) ?? local.uf,
-      cep: textoLimpo(endObj?.postalCode, 9),
+      uf: siglaDoEstado(textoInformado(textoLimpo(endObj?.addressRegion))) ?? local.uf,
+      cep: textoInformado(textoLimpo(endObj?.postalCode))?.slice(0, 9) ?? null,
       ...geo,
     };
   });

@@ -151,3 +151,16 @@ Site Arbo, medido em 11/12/2026:
   - "Não informado"/"-"/"s/n" do site Arbo não vai mais ao geocodificador (`textoInformado`).
   - Pendente: bairros de Cambuí sem cadastro (Água Comprida, Edith Lopes, Santa Edwirges…)
     continuam sem posição enquanto o Photon recusar a Supabase — cadastrar os bairros com ponto.
+- 12/12/2026 — #1028 mesclado (Edge Function v24). Um "Importar agora" leu os **8 anúncios que
+  faltavam: 149 de 149, 0 adiados** (`ultimo_resultado`). O Photon passou a responder **HTTP 403**
+  à Supabase (recusa, não mais queda) — geocodificar do servidor está fora de alcance.
+  Levantamento dos 148 sem posição (lógica do modo `localizar` rodada localmente sobre as linhas
+  reais, só leitura): **nenhum tem rua** — só bairro; os 27 do Centro (bairro cadastrado com
+  ponto) ganham o ponto do cadastro no próximo "Localizar anúncios sem coordenada"; os outros 121
+  estão em ~40 bairros sem cadastro (Água Comprida 9, Edith Lopes 6, Collen 5, Vazes 5…). Mesmo
+  com o Photon, eles só ganhariam ponto de bairro: **o caminho é cadastrar os bairros com ponto**.
+- 12/12/2026 — os 8 gravados pelo v24 saíram com endereço "Não informado, Colinas". Causa: com o
+  endereço escondido (`imv_hide_address_wl`), o leitor `arbo` deixa a rua vazia e `juntar` a
+  completava com o bloco schema.org da mesma página (`streetAddress: "Não informado"`; idem
+  `postalCode` e `addressLocality`). Correção em `lerJsonLd`: `textoInformado` na rua, cidade, UF
+  e CEP. Teste com a página real do TE0055_YASM, reduzida.

@@ -402,12 +402,10 @@ function churrasqueira(L: number, P: number): TracoDoMobiliario[] {
     ret(L / 2 - cw / 2, P - ch, L / 2 + cw / 2, P, 0, 'detalhe', { tracejado: true }),
   ];
   for (let x = e + 40; x < L - e - 20; x += 50) t.push(linha([x, 40], [x, P - e - 30], 'textura', D));
-  // As arestas da coifa: dos cantos da base aos da chaminé.
+  // As arestas da coifa: dos cantos da frente aos da chaminé (as de trás caem sobre o contorno — a chaminé encosta no fundo).
   const cantos: [P2, P2][] = [
     [[0, 0], [L / 2 - cw / 2, P - ch]],
     [[L, 0], [L / 2 + cw / 2, P - ch]],
-    [[0, P], [L / 2 - cw / 2, P]],
-    [[L, P], [L / 2 + cw / 2, P]],
   ];
   for (const [a, b] of cantos) t.push(linha(a, b, 'textura', { tracejado: true, ...D }));
   return t;

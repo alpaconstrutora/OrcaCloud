@@ -113,6 +113,12 @@ import {
   robotsPermite,
   escolherDetalhesArbo,
   novoLidoAte,
+  fonteEhSulMinas,
+  mapasDoSiteSulMinas,
+  cidadesDoMapaSulMinas,
+  anunciosDoMapaSulMinas,
+  lerAnuncioSulMinas,
+  bairroDoTitulo,
   type ItemDoMapaArbo,
   type AnuncioDaPagina,
   type BairroConhecido,
@@ -590,29 +596,127 @@ async function lerConexao381(admin: Admin, fonte: Fonte, cidade: Cidade, inicio:
   return { lido: { anuncios: final, ignorados } as FeedLido, total: primeira.total, detalhes };
 }
 
-/** O que a fonte do site Arbo guarda em `ultimo_resultado.siteArbo` entre rodadas. */
-interface EstadoSiteArbo { lidoAte: string | null; semPreco: Record<string, string | null> }
+/**
+ * O que um site lido pelo mapa do site guarda em `ultimo_resultado.<chave>` entre
+ * rodadas: até que data já leu tudo, e os links PULADOS (sem preço de venda,
+ * aluguel, outra cidade) com o `lastmod` de quando foram pulados — não são
+ * relidos enquanto não mudarem. O site Arbo gravou os pulados como `semPreco`
+ * até 12/12/2026; a leitura aceita os dois nomes.
+ */
+interface EstadoDoSite { lidoAte: string | null; pulados: Record<string, string | null> }
 
-function estadoSiteArbo(resultado: Record<string, unknown> | null | undefined): EstadoSiteArbo {
-  const e = resultado?.siteArbo as Partial<EstadoSiteArbo> | undefined;
+function estadoDoSite(resultado: Record<string, unknown> | null | undefined, chave: string): EstadoDoSite {
+  const e = resultado?.[chave] as { lidoAte?: unknown; pulados?: unknown; semPreco?: unknown } | undefined;
   const lidoAte = typeof e?.lidoAte === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(e.lidoAte) ? e.lidoAte : null;
-  const semPreco = e?.semPreco && typeof e.semPreco === 'object' && !Array.isArray(e.semPreco) ? e.semPreco : {};
-  return { lidoAte, semPreco };
+  const p = e?.pulados ?? e?.semPreco;
+  const pulados = p && typeof p === 'object' && !Array.isArray(p) ? p as Record<string, string | null> : {};
+  return { lidoAte, pulados };
 }
 
+type Buscar = (url: string, accept: string, rotulo: string) => Promise<string>;
+const ACEITA_XML = 'application/xml,text/xml';
+const ACEITA_HTML = 'text/html,application/xhtml+xml,*/*;q=0.8';
+
 /**
- * Conector de site de imobiliária na plataforma Arbo (plano
- * 2026-12-11-opura-market-site-arbo). Lê o robots.txt (recusa se barrar
- * `/imovel/`), a lista COMPLETA de anúncios pelo mapa do site (sem ela não há
- * saídas) e a página só do que precisa: novo, ou alterado desde a última leitura
- * (`escolherDetalhesArbo`). Até `max_detalhes` páginas e ~55 s; ~1 s entre
- * requisições, User-Agent identificado. Novo que fica sem página entra na próxima.
+ * Um site de imobiliária lido pelo mapa do site: como listar os anúncios (com o
+ * `lastmod`) e como ler a página de um deles. `ler` devolve o anúncio, ou o
+ * motivo de PULAR (não é anúncio de venda desta cidade), ou lança se a página
+ * não trouxe os dados (conta como "sem detalhe" e é tentada de novo depois).
  */
-async function lerSiteArbo(admin: Admin, fonte: Fonte, cidade: Cidade, inicio: number) {
+interface SitePorMapa {
+  /** Onde o estado fica em `ultimo_resultado`. */
+  chave: string;
+  /** Pausa entre requisições ao site. */
+  intervaloMs: number;
+  listar(buscar: Buscar, origem: string, cidade: Cidade): Promise<{ itens: ItemDoMapaArbo[]; ignorados: Record<string, number> }>;
+  ler(html: string, url: string, cidade: Cidade, bairros: BairroConhecido[]): AnuncioLido | { pular: string };
+}
+
+/** Junta as listas de vários mapas: o mesmo link conta uma vez. */
+function juntarListas(listas: { itens: ItemDoMapaArbo[]; ignorados: Record<string, number> }[]) {
+  const porUrl = new Map<string, ItemDoMapaArbo>();
+  const ignorados: Record<string, number> = {};
+  for (const lista of listas) {
+    for (const it of lista.itens) porUrl.set(it.url, it);
+    for (const [k, n] of Object.entries(lista.ignorados)) ignorados[k] = (ignorados[k] ?? 0) + n;
+  }
+  return { itens: [...porUrl.values()], ignorados };
+}
+
+/** Site na plataforma Arbo (plano 2026-12-11-opura-market-site-arbo). */
+const SITE_ARBO: SitePorMapa = {
+  chave: 'siteArbo',
+  intervaloMs: INTERVALO_MS,
+  async listar(buscar, origem, cidade) {
+    const rotas = rotasDeAnunciosArbo(await buscar(`${origem}/sitemap.xml`, ACEITA_XML, 'O mapa do site'), origem);
+    if (rotas.length === 0) {
+      throw new Error('O mapa do site (sitemap.xml) não tem a lista de anúncios da plataforma Arbo. Por enquanto este conector só lê sites Arbo.');
+    }
+    // Lista completa: uma lista que falhe derruba a rodada (senão viraria "saída" em massa).
+    const listas = [];
+    for (const rota of rotas.slice(0, 20)) {
+      listas.push(anunciosDoMapaArbo(await buscar(rota, ACEITA_XML, 'A lista de anúncios do mapa do site'), origem, cidade.name, cidade.state));
+    }
+    return juntarListas(listas);
+  },
+  ler(html, url) {
+    const pagina = lerAnuncioDaPagina(html, url);
+    if (pagina.leitor !== 'arbo') throw new Error('a página não trouxe os dados do anúncio');
+    if (!(pagina.anuncio.preco > 0)) return { pular: 'sem preço de venda' };
+    return { ...pagina.anuncio, url };
+  },
+};
+
+/**
+ * Site da Imobiliária Sul Minas (12/12/2026). Só sob comando, por decisão do
+ * usuário (FONTES_SO_SOB_COMANDO e CHECK no banco), uma página a cada 2 s,
+ * User-Agent identificado.
+ */
+const SITE_SULMINAS: SitePorMapa = {
+  chave: 'siteSulMinas',
+  intervaloMs: 2000,
+  async listar(buscar, origem, cidade) {
+    const mapas = mapasDoSiteSulMinas(await buscar(`${origem}/sitemap_index.xml`, ACEITA_XML, 'O mapa do site'), origem);
+    if (mapas.anuncios.length === 0) {
+      throw new Error('O mapa do site (sitemap_index.xml) não tem a lista de anúncios (property-sitemap.xml). O site pode ter mudado.');
+    }
+    const cidades: string[] = [];
+    for (const u of mapas.cidades.slice(0, 5)) {
+      cidades.push(...cidadesDoMapaSulMinas(await buscar(u, ACEITA_XML, 'O mapa de cidades do site'), origem));
+    }
+    const listas = [];
+    for (const u of mapas.anuncios.slice(0, 10)) {
+      listas.push(anunciosDoMapaSulMinas(await buscar(u, ACEITA_XML, 'A lista de anúncios do mapa do site'), origem, cidade.name, cidades));
+    }
+    return juntarListas(listas);
+  },
+  ler(html, url, cidade, bairros) {
+    const { lido, finalidade } = lerAnuncioSulMinas(html, url);
+    if (lido.leitor === 'nenhum') throw new Error('a página não trouxe os dados do anúncio');
+    if (finalidade === 'locacao') return { pular: 'só aluguel' };
+    const a = lido.anuncio;
+    if (!a.cidade) return { pular: 'cidade não informada' };
+    if (normalizarNome(a.cidade) !== normalizarNome(cidade.name)) return { pular: 'outra cidade' };
+    if (!(a.preco > 0)) return { pular: 'sem preço de venda' };
+    // O site não publica bairro: só o que o título dá como lugar ("no Centro").
+    const bairro = a.bairro ?? bairroDoTitulo(a.titulo, bairros, cidade.name)?.name ?? null;
+    return { ...a, bairro, url };
+  },
+};
+
+/**
+ * Conector de site de imobiliária lido pelo mapa do site (Arbo, Sul Minas). Lê o
+ * robots.txt (recusa se barrar `/imovel/`), a lista COMPLETA de anúncios pelo
+ * mapa (sem ela não há saídas) e a página só do que precisa: novo, ou alterado
+ * desde a última leitura (`escolherDetalhesArbo`). Até `max_detalhes` páginas e
+ * ~55 s; pausa `site.intervaloMs` entre requisições, User-Agent identificado.
+ * Novo que fica sem página entra na próxima.
+ */
+async function lerSitePorMapa(admin: Admin, fonte: Fonte, cidade: Cidade, bairros: BairroConhecido[], inicio: number, site: SitePorMapa) {
   const origem = new URL(fonte.url).origin;
   let ultima = 0;
-  const buscar = async (url: string, accept: string, rotulo: string) => {
-    const espera = ultima + INTERVALO_MS - Date.now();
+  const buscar: Buscar = async (url, accept, rotulo) => {
+    const espera = ultima + site.intervaloMs - Date.now();
     if (espera > 0) await new Promise((r) => setTimeout(r, espera));
     ultima = Date.now();
     return await buscarUrlPublica(new URL(url), { accept, maxBytes: MAX_PAGINA_BYTES, timeoutMs: 20_000, rotulo });
@@ -629,34 +733,23 @@ async function lerSiteArbo(admin: Admin, fonte: Fonte, cidade: Cidade, inicio: n
     throw new Error('O robots.txt do site não permite que robôs leiam os anúncios (/imovel/). A fonte não é lida.');
   }
 
-  const rotas = rotasDeAnunciosArbo(await buscar(`${origem}/sitemap.xml`, 'application/xml,text/xml', 'O mapa do site'), origem);
-  if (rotas.length === 0) {
-    throw new Error('O mapa do site (sitemap.xml) não tem a lista de anúncios da plataforma Arbo. Por enquanto este conector só lê sites Arbo.');
-  }
-  // Lista completa: uma lista que falhe derruba a rodada (senão viraria "saída" em massa).
-  const porUrl = new Map<string, ItemDoMapaArbo>();
-  const ignorados: Record<string, number> = {};
-  for (const rota of rotas.slice(0, 20)) {
-    const lista = anunciosDoMapaArbo(await buscar(rota, 'application/xml,text/xml', 'A lista de anúncios do mapa do site'), origem, cidade.name, cidade.state);
-    for (const it of lista.itens) porUrl.set(it.url, it);
-    for (const [k, n] of Object.entries(lista.ignorados)) ignorados[k] = (ignorados[k] ?? 0) + n;
-  }
-  const itens = [...porUrl.values()];
+  const { itens, ignorados } = await site.listar(buscar, origem, cidade);
 
   // Quem já está gravado nesta organização e praça.
   const jaGravados = new Set<string>();
-  const urls = itens.map((x) => x.url);
-  for (const lote of lotesDeLinks(urls)) {
+  for (const lote of lotesDeLinks(itens.map((x) => x.url))) {
     const { data, error } = await admin.from('opura_market_listings').select('source_url')
       .eq('organization_id', fonte.organization_id).eq('city_id', cidade.id).in('source_url', lote);
     if (error) throw new Error(`Falha ao buscar anúncios já importados: ${error.message}`);
     for (const r of data ?? []) jaGravados.add(r.source_url);
   }
 
-  const anterior = estadoSiteArbo(fonte.ultimo_resultado);
-  const escolha = escolherDetalhesArbo(itens, { jaGravados, lidoAte: anterior.lidoAte, semPreco: anterior.semPreco });
+  const anterior = estadoDoSite(fonte.ultimo_resultado, site.chave);
+  const escolha = escolherDetalhesArbo(itens, { jaGravados, lidoAte: anterior.lidoAte, pulados: anterior.pulados });
   const presentes = [...escolha.presentes];
-  const semPreco: Record<string, string | null> = { ...escolha.semPrecoMantidos };
+  const pulados: Record<string, string | null> = { ...escolha.puladosMantidos };
+  const nMantidos = Object.keys(pulados).length;
+  if (nMantidos) ignorados['pulado antes, sem mudança'] = (ignorados['pulado antes, sem mudança'] ?? 0) + nMantidos;
   const naoLidos: ItemDoMapaArbo[] = [];
   const max = maxDetalhesDaFonte(fonte.config);
   const detalhes = { buscados: 0, semDetalhe: 0, adiados: 0, limite: max };
@@ -668,28 +761,24 @@ async function lerSiteArbo(admin: Admin, fonte: Fonte, cidade: Cidade, inicio: n
       continue;
     }
     try {
-      const pagina = lerAnuncioDaPagina(
-        await buscar(it.url, 'text/html,application/xhtml+xml,*/*;q=0.8', 'A página do anúncio'), it.url,
-      );
-      if (pagina.leitor !== 'arbo') throw new Error('a página não trouxe os dados do anúncio');
+      const r = site.ler(await buscar(it.url, ACEITA_HTML, 'A página do anúncio'), it.url, cidade, bairros);
       detalhes.buscados++;
-      if (!(pagina.anuncio.preco > 0)) {
-        semPreco[it.url] = it.lastmod;
+      if ('pular' in r) {
+        pulados[it.url] = it.lastmod;
+        ignorados[r.pular] = (ignorados[r.pular] ?? 0) + 1;
         if (!it.novo) presentes.push(it.url);
         continue;
       }
-      final.push({ ...pagina.anuncio, url: it.url });
+      final.push(r);
     } catch {
       detalhes.semDetalhe++;
       if (!it.novo) { presentes.push(it.url); naoLidos.push(it); }
     }
   }
-  const nSemPreco = Object.keys(semPreco).length;
-  if (nSemPreco) ignorados['sem preço de venda'] = (ignorados['sem preço de venda'] ?? 0) + nSemPreco;
 
   const hoje = new Date().toISOString().slice(0, 10);
-  const siteArbo: EstadoSiteArbo = { lidoAte: novoLidoAte(anterior.lidoAte, naoLidos, hoje), semPreco };
-  return { lido: { anuncios: final, ignorados } as FeedLido, presentes, total: itens.length, detalhes, siteArbo };
+  const estado: EstadoDoSite = { lidoAte: novoLidoAte(anterior.lidoAte, naoLidos, hoje), pulados };
+  return { lido: { anuncios: final, ignorados } as FeedLido, presentes, total: itens.length, detalhes, estado };
 }
 
 /** Uma fonte salva, como vem de opura_market_feeds. */
@@ -709,6 +798,7 @@ async function executarFonte(admin: Admin, fonte: Fonte, inicio: number) {
     if (!cidade) throw new Error('A cidade da fonte não existe mais.');
     const v = urlDeFeedPermitida(fonte.url);
     if (!v.ok) throw new Error(v.motivo);
+    const { data: bairrosDb } = await admin.from('opura_market_neighborhoods').select('id, name, centroid_lat, centroid_lng').eq('city_id', cidade.id);
     let lido: FeedLido;
     let origem: string;
     let extra: Record<string, unknown> = {};
@@ -722,17 +812,20 @@ async function executarFonte(admin: Admin, fonte: Fonte, inicio: number) {
       // O mesmo nome do "Colar link": o anúncio colado antes é reconhecido pelo link e passa a ser da fonte.
       origem = 'Conexão 381';
       extra = { detalhes: r.detalhes, totalNaFonte: r.total };
-    } else if (fonte.tipo === 'site_arbo') {
-      const r = await lerSiteArbo(admin, fonte, cidade, inicio);
+    } else if (fonte.tipo === 'site_arbo' || fonte.tipo === 'site_sulminas') {
+      if (fonte.tipo === 'site_sulminas' && !fonteEhSulMinas(fonte.url)) {
+        throw new Error('A fonte da Imobiliária Sul Minas precisa apontar para https://imobiliariasulminas.com.br.');
+      }
+      const site = fonte.tipo === 'site_arbo' ? SITE_ARBO : SITE_SULMINAS;
+      const r = await lerSitePorMapa(admin, fonte, cidade, bairrosDb ?? [], inicio, site);
       lido = r.lido;
       presentes = r.presentes;
       origem = `Site ${v.url.hostname.replace(/^www\./, '')}`.slice(0, 60);
-      extra = { detalhes: r.detalhes, totalNaFonte: r.total, siteArbo: r.siteArbo };
+      extra = { detalhes: r.detalhes, totalNaFonte: r.total, [site.chave]: r.estado };
     } else {
       const rotulo = (TIPOS_DE_FONTE as Record<string, string>)[fonte.tipo] ?? fonte.tipo;
       throw new Error(`O conector "${rotulo}" ainda não está disponível.`);
     }
-    const { data: bairrosDb } = await admin.from('opura_market_neighborhoods').select('id, name, centroid_lat, centroid_lng').eq('city_id', cidade.id);
     const resultado = {
       ...(await gravarFeed(admin, {
         organizationId: fonte.organization_id, cidade, bairros: bairrosDb ?? [],
@@ -871,7 +964,16 @@ serve(async (req: Request) => {
             accept: alvo.formato === 'html' ? 'text/html,application/xhtml+xml,*/*;q=0.8' : 'application/json',
             maxBytes: MAX_PAGINA_BYTES, timeoutMs: 20_000, rotulo: 'A página do anúncio',
           });
-          lido = alvo.formato === 'json-conexao381' ? lerAnuncioConexao381(JSON.parse(texto), colada) : lerAnuncioDaPagina(texto, colada);
+          if (alvo.formato === 'json-conexao381') {
+            lido = lerAnuncioConexao381(JSON.parse(texto), colada);
+          } else if (fonteEhSulMinas(colada)) {
+            // Sul Minas: área construída no `about` e locação no `businessFunction` (lerAnuncioSulMinas).
+            const sm = lerAnuncioSulMinas(texto, colada);
+            lido = sm.lido;
+            if (sm.finalidade === 'locacao') lido.avisos.push('O anúncio é de locação, não de venda: o valor é aluguel.');
+          } else {
+            lido = lerAnuncioDaPagina(texto, colada);
+          }
         } catch (e) {
           const msg = e instanceof Error ? e.message : String(e);
           falhaLeitura = pedacos ? `A página aberta no navegador não trouxe os dados do anúncio, e o servidor também não conseguiu lê-la (${msg})` : msg;

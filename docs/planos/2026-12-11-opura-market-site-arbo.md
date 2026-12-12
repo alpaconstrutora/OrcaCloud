@@ -191,3 +191,24 @@ Site Arbo, medido em 11/12/2026:
   ("Voltar e marcar" / "Salvar assim mesmo"); bairro já gravado sem ponto não pergunta (o usuário
   marca aos poucos), mas a gaveta mostra "N de M bairros sem ponto" e o aviso de salvo diz
   quantos continuam sem ponto. Teste `MarketPracaSheetSemPonto` (falha sem a correção).
+- 12/12/2026 — **Imóveis Cambuí** (imoveiscambui.com.br, plataforma ImobiBrasil): sem termos
+  próprios, mas os Termos de Uso da ImobiBrasil (§9 b) proíbem robôs; 54 imóveis em Cambuí, todos
+  "Sem bairro definido". Não coletado. Facebook: robots.txt proíbe coleta automatizada sem
+  permissão escrita da Meta. Não coletado.
+- 12/12/2026 — **Sul Minas: fonte nova, por decisão do usuário.** Os anúncios podem aparecer em
+  qualquer lugar (relatórios, apresentações, portais); o bairro que faltar o usuário preenche à
+  mão. Só sob comando (`FONTES_SO_SOB_COMANDO` + CHECK `opura_market_feeds_sulminas_so_sob_comando`),
+  1 página a cada 2 s, User-Agent identificado.
+  - Site (medido): WordPress + Houzez, 557 imóveis no `property-sitemap.xml`, 523 alterados entre
+    out. e dez./2026. Página com JSON-LD `RealEstateListing`: preço, cidade, venda/locação
+    (`businessFunction`); o `floorSize` de cima é o do TERRENO e a área construída, quartos e
+    banheiros vêm no `about` (casa 1740: 200 m² de lote, 70 m² construídos). **Sem rua, bairro nem
+    coordenada**; o bairro só às vezes no título ("no Centro"; metade das menções ao Centro é
+    "a X km do Centro"/"próximo ao Centro" e não conta).
+  - Conector: `lerSiteArbo` virou `lerSitePorMapa` com `SITE_ARBO` e `SITE_SULMINAS` (listar +
+    ler). Lista pelo mapa do site; o link que cita só OUTRA cidade do site (`property_city-sitemap`)
+    fica de fora sem requisição (181 de 557); o resto (376) tem a página lida uma vez — aluguel,
+    outra cidade e sem preço viram "pulados" e não são relidos enquanto o `lastmod` não mudar
+    (`semPreco` → `pulados`; o estado antigo do site Arbo é lido pelos dois nomes). ~32 ganham
+    bairro pelo título (`bairroDoTitulo`). "Colar link" de anúncio da Sul Minas usa o mesmo leitor.
+  - Migration `aplicar_20271212300000_opura_market_fonte_sulminas.sql`.

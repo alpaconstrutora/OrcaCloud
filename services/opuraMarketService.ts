@@ -109,7 +109,7 @@ export interface ResultadoImportacaoMercado {
  * Conectores de fonte (mesmos valores do CHECK de opura_market_feeds.tipo).
  * Plano 2026-10-10-opura-market-fontes.
  */
-export type TipoDeFonteMercado = 'vrsync' | 'api_conexao381' | 'portal_zap' | 'portal_olx' | 'site_arbo';
+export type TipoDeFonteMercado = 'vrsync' | 'api_conexao381' | 'portal_zap' | 'portal_olx' | 'site_arbo' | 'site_sulminas';
 
 export const ROTULO_DA_FONTE: Record<TipoDeFonteMercado, string> = {
   vrsync: 'Feed XML (VRSync)',
@@ -117,6 +117,7 @@ export const ROTULO_DA_FONTE: Record<TipoDeFonteMercado, string> = {
   portal_zap: 'ZAP Imóveis e VivaReal',
   portal_olx: 'OLX',
   site_arbo: 'Site de imobiliária (Arbo)',
+  site_sulminas: 'Site da Imobiliária Sul Minas',
 };
 
 /**

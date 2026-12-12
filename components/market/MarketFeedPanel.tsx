@@ -16,7 +16,7 @@ import { useConfirm } from '../ui/confirm';
 import MarketAnuncioLinkSheet from './MarketAnuncioLinkSheet';
 import MarketLoteCaptura from './MarketLoteCaptura';
 import { codigoDoFavorito, type CapturaDoNavegador } from '../../utils/opuraMarketCaptura';
-import { maxDetalhesDaFonte, deveContinuarImportacao, fonteEhConexao381, fonteTemColetaDiaria, ehPaginaDeBusca, pedacosDoPacote } from '../../supabase/functions/opura-market-import/logica';
+import { maxDetalhesDaFonte, deveContinuarImportacao, fonteEhConexao381, fonteEhSulMinas, fonteTemColetaDiaria, ehPaginaDeBusca, pedacosDoPacote } from '../../supabase/functions/opura-market-import/logica';
 
 /**
  * Fontes de anúncios da praça (plano 2026-10-10-opura-market-fontes, Fase A).
@@ -64,7 +64,7 @@ const SEM_ORG = 'Selecione uma organização no topo da tela: os anúncios são 
 
 
 /** Conectores que já leem fonte salva (os demais entram nas próximas fases do plano). */
-const TIPOS_DISPONIVEIS: TipoDeFonteMercado[] = ['vrsync', 'site_arbo', 'api_conexao381'];
+const TIPOS_DISPONIVEIS: TipoDeFonteMercado[] = ['vrsync', 'site_arbo', 'api_conexao381', 'site_sulminas'];
 
 const EXEMPLO_DE_LINK: Record<TipoDeFonteMercado, string> = {
   vrsync: 'https://imobiliaria.com.br/feed-vrsync.xml',
@@ -72,12 +72,20 @@ const EXEMPLO_DE_LINK: Record<TipoDeFonteMercado, string> = {
   portal_zap: 'https://www.zapimoveis.com.br/venda/imoveis/mg+cambui/',
   portal_olx: 'https://www.olx.com.br/imoveis/venda/estado-mg/...',
   site_arbo: 'https://suaimobiliaria.site.arboimoveis.com.br',
+  site_sulminas: 'https://imobiliariasulminas.com.br',
+};
+
+/** Fontes de um site só: o link é fixo e a tela preenche. */
+const LINK_FIXO: Partial<Record<TipoDeFonteMercado, string>> = {
+  api_conexao381: 'https://conexao381.com.br',
+  site_sulminas: 'https://imobiliariasulminas.com.br',
 };
 
 /**
- * Hipótese editável das fontes da Conexão 381 e de site Arbo: quantos anúncios
- * têm a página lida por rodada (`config.max_detalhes`). Cada um é uma requisição
- * ao site, a ~1 por segundo; o que passa do limite entra na rodada seguinte.
+ * Hipótese editável das fontes da Conexão 381, de site Arbo e da Sul Minas:
+ * quantos anúncios têm a página lida por rodada (`config.max_detalhes`). Cada um é
+ * uma requisição ao site (~1 por segundo; na Sul Minas, 1 a cada 2 s); o que passa
+ * do limite entra na rodada seguinte.
  */
 function AjusteMaxDetalhes({ fonte, desabilitado, onSalvo, onErro }: {
   fonte: FonteMercado;
@@ -260,13 +268,15 @@ export default function MarketFeedPanel({ organizationId, cityId, cidade, listin
     : !linkNovo ? 'Informe o link da fonte.'
     : !/^https:\/\//i.test(linkNovo) ? 'O link precisa começar com https://.'
     : novoTipo === 'api_conexao381' && !fonteEhConexao381(linkNovo) ? 'A fonte da Conexão 381 é o site https://conexao381.com.br.'
+    : novoTipo === 'site_sulminas' && !fonteEhSulMinas(linkNovo) ? 'A fonte da Imobiliária Sul Minas é o site https://imobiliariasulminas.com.br.'
     : undefined;
 
   const trocarTipo = (t: TipoDeFonteMercado) => {
     setNovoTipo(t);
-    // A API da Conexão 381 tem endereço fixo: o link é o site.
-    if (t === 'api_conexao381') setNovoLink('https://conexao381.com.br');
-    else if (novoTipo === 'api_conexao381') setNovoLink('');
+    // Conexão 381 e Sul Minas têm endereço fixo: o link é o site.
+    const fixo = LINK_FIXO[t];
+    if (fixo) setNovoLink(fixo);
+    else if (LINK_FIXO[novoTipo]) setNovoLink('');
   };
 
   const adicionar = async () => {
@@ -275,7 +285,7 @@ export default function MarketFeedPanel({ organizationId, cityId, cidade, listin
     setResultado(null);
     try {
       const { data } = await supabase.auth.getUser();
-      // A Conexão 381 nunca tem coleta diária (decisão de 10/10/2026; o banco também trava).
+      // Conexão 381 e Sul Minas nunca têm coleta diária (decisão do usuário; o banco também trava).
       const f = await opuraMarketService.criarFonte({
         organizationId, cityId, tipo: novoTipo, url: linkNovo, ativo: fonteTemColetaDiaria(novoTipo), email: data.user?.email ?? null,
       });
@@ -306,9 +316,9 @@ export default function MarketFeedPanel({ organizationId, cityId, cidade, listin
     setOcupada(f.id);
     setResultado(null);
     try {
-      // Site Arbo: cada rodada lê até o limite de anúncios; o botão repete sozinho
-      // até ler todos (ninguém precisa saber quantas vezes clicar). A Conexão 381
-      // continua uma rodada por clique: os termos do site só toleram coleta sob comando.
+      // Site Arbo e Sul Minas: cada rodada lê até o limite de anúncios; o botão repete
+      // sozinho até ler todos (ninguém precisa saber quantas vezes clicar). A Conexão
+      // 381 continua uma rodada por clique (decisão de 10/10/2026).
       let r = await opuraMarketService.importarFonteAgora(organizationId, f.id);
       let rodadas = 1;
       let novos = r.novos;
@@ -554,6 +564,19 @@ export default function MarketFeedPanel({ organizationId, cityId, cidade, listin
                 <div className="flex flex-col md:flex-row md:items-center justify-between gap-3">
                   <p className="text-xs text-slate-500">
                     Cada leitura traz a lista de anúncios de venda da cidade pelo mapa do site e abre só os anúncios novos ou alterados. Respeita o robots.txt do site. Use só com sites cujos termos de uso não proíbem coleta automatizada.
+                  </p>
+                  <AjusteMaxDetalhes
+                    fonte={f}
+                    desabilitado={motivo ?? (ocupada === f.id ? 'Aguarde a operação em andamento.' : undefined)}
+                    onSalvo={trocarFonte}
+                    onErro={(m) => setResultado(`Erro: ${m}`)}
+                  />
+                </div>
+              )}
+              {f.tipo === 'site_sulminas' && (
+                <div className="flex flex-col md:flex-row md:items-center justify-between gap-3">
+                  <p className="text-xs text-slate-500">
+                    Sem coleta diária: a Sul Minas só é lida quando você clica &quot;Importar agora&quot;. Lê a lista pelo mapa do site e abre só os anúncios de venda novos ou alterados, um a cada 2 segundos. O site não publica bairro: o anúncio sem bairro no título fica para você preencher.
                   </p>
                   <AjusteMaxDetalhes
                     fonte={f}

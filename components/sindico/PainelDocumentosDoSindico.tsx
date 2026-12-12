@@ -1,7 +1,7 @@
 import React from 'react';
 import { AlertCircle, AlertTriangle, CheckCircle2, FileText, Loader2, Paperclip, Upload } from 'lucide-react';
 import {
-    CardHeader, GhostButton, PortalCard, PortalEmpty, PortalLoading, PrimaryButton, StatusPill, Td, TextLinkButton, Th, fmtDate,
+    CardHeader, GhostButton, LinhaDoCelular, ListaDoCelular, PortalCard, PortalEmpty, PortalLoading, PrimaryButton, StatusPill, Td, TextLinkButton, Th, fmtDate,
 } from '../portal/PortalKit';
 import { Sheet, SheetHeader, SheetTitle, SheetDescription, SheetPanel, SheetFooter } from '../ui/sheet';
 import { useConfirm } from '../ui/confirm';
@@ -150,8 +150,35 @@ const PainelDocumentosDoSindico: React.FC<Props> = ({ identidade, condominios, l
                 ) : lista.length === 0 ? (
                     <PortalEmpty icon={<FileText className="w-8 h-8" />} title="Nenhum documento"
                         subtitle="Envie a convenção, o regulamento interno e os laudos — e escolha o que os moradores podem ver." />
-                ) : (
-                    <div className="overflow-x-auto border-t border-[#ECECEF]">
+                ) : (<>
+                    {/* Celular: um documento por linha; o motivo das ações desligadas vai escrito (no toque o title não aparece). */}
+                    {motivoBase && <p className="md:hidden px-4 pb-3 text-[13px] text-[#5F6573]">{motivoBase}</p>}
+                    <ListaDoCelular aria-label="Documentos" className="border-t border-[#ECECEF]">
+                        {lista.map(d => {
+                            const mMostrar = ocupado === d.id ? 'Gravando…' : motivoNaoMostra(d, motivoBase);
+                            const mRemover = ocupado === d.id ? 'Gravando…' : motivoNaoRemoveDocumento(d, motivoBase);
+                            const motivos = [...new Set([mMostrar, mRemover].filter((m): m is string => !!m && m !== motivoBase && m !== 'Gravando…'))];
+                            return (
+                                <LinhaDoCelular
+                                    key={d.id}
+                                    titulo={d.titulo}
+                                    detalhe={<>
+                                        <p>{ROTULO_CATEGORIA_DOCUMENTO[d.categoria] ?? d.categoria} · enviado em {fmtDate(d.criadoEm.slice(0, 10))}</p>
+                                        {(d.descricao || d.arquivo) && <p className="break-all">{d.descricao || d.arquivo}</p>}
+                                    </>}
+                                    direita={<StatusPill tone={d.visivelPortal ? 'good' : 'muted'}>{d.visivelPortal ? 'Visível' : 'Interno'}</StatusPill>}
+                                    acoes={<>
+                                        <TextLinkButton onClick={() => abrir(d)}>Abrir</TextLinkButton>
+                                        <Acao motivo={mMostrar} onClick={() => alternar(d)}>{d.visivelPortal ? 'Esconder' : 'Mostrar'}</Acao>
+                                        <Acao motivo={mRemover} onClick={() => remover(d)}>Remover</Acao>
+                                    </>}
+                                >
+                                    {motivos.length > 0 && <p className="text-[12px] text-[#5F6573]">{motivos.join(' ')}</p>}
+                                </LinhaDoCelular>
+                            );
+                        })}
+                    </ListaDoCelular>
+                    <div className="hidden md:block overflow-x-auto border-t border-[#ECECEF]">
                         <table className="w-full min-w-[760px]">
                             <thead className="border-b border-[#ECECEF]">
                                 <tr><Th>Documento</Th><Th>Categoria</Th><Th>Enviado em</Th><Th>Moradores</Th><Th>Ações</Th></tr>
@@ -182,8 +209,8 @@ const PainelDocumentosDoSindico: React.FC<Props> = ({ identidade, condominios, l
                             </tbody>
                         </table>
                     </div>
-                )}
-                {motivoBase && lista && <p className="px-5 py-3 text-xs text-gray-500">{motivoBase}</p>}
+                </>)}
+                {motivoBase && lista && <p className={`${lista.length > 0 && !erro ? 'hidden md:block ' : ''}px-5 py-3 text-xs text-gray-500`}>{motivoBase}</p>}
             </PortalCard>
 
             <EnviarDocumentoSheet open={enviando} identidade={identidade} condominioId={condominioId}

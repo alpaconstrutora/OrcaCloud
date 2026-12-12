@@ -11,7 +11,7 @@
  *  3. sem login nada grava — o motivo é o do Financeiro.
  */
 import React from 'react';
-import { render, screen, fireEvent, waitFor } from '@testing-library/react';
+import { render, screen, fireEvent, waitFor, within } from '@testing-library/react';
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 
 const svc = vi.hoisted(() => ({
@@ -51,7 +51,7 @@ describe('Documentos do síndico', () => {
     it('1. enviar: o botão diz o que falta, o título vem do arquivo e a Edge recebe o que foi escolhido', async () => {
         svc.enviarDocumento.mockResolvedValue('novo');
         const notify = montar();
-        await screen.findByText('Convenção do condomínio');
+        await screen.findByRole('table');
         fireEvent.click(screen.getByRole('button', { name: /Enviar documento/ }));
         const enviar = (await screen.findByRole('button', { name: 'Enviar' })) as HTMLButtonElement;
         expect(enviar.parentElement?.getAttribute('title')).toBe('Escolha o arquivo.');
@@ -68,18 +68,20 @@ describe('Documentos do síndico', () => {
     it('2. mostrar ao morador chama o banco; a ata de assembleia não sai e diz por quê', async () => {
         svc.visibilidadeDocumento.mockResolvedValue(undefined);
         montar();
-        await screen.findByText('Ata da AGO');
-        fireEvent.click(screen.getByRole('button', { name: 'Mostrar' }));
+        const tabela = within(await screen.findByRole('table'));
+        fireEvent.click(tabela.getByRole('button', { name: 'Mostrar' }));
         await waitFor(() => expect(svc.visibilidadeDocumento).toHaveBeenCalledWith({ token: 't' }, 'c1', 'd1', true));
-        const remover = screen.getAllByRole('button', { name: 'Remover' }) as HTMLButtonElement[];
+        const remover = tabela.getAllByRole('button', { name: 'Remover' }) as HTMLButtonElement[];
         expect(remover[0].disabled).toBe(false);
         expect(remover[1].disabled).toBe(true);
         expect(remover[1].parentElement?.getAttribute('title')).toBe(ATA_PRESA);
+        // Celular: no toque o title não aparece — o motivo vai escrito na linha.
+        expect(within(screen.getByRole('list', { name: 'Documentos' })).getByText(ATA_PRESA)).toBeTruthy();
     });
 
     it('3. sem login nada grava — o motivo é o do Financeiro', async () => {
         montar(false);
-        await screen.findByText('Convenção do condomínio');
+        await screen.findByRole('table');
         const enviar = screen.getByRole('button', { name: /Enviar documento/ }) as HTMLButtonElement;
         expect(enviar.disabled).toBe(true);
         expect(enviar.parentElement?.getAttribute('title')).toBe(MOTIVO_SEM_LOGIN);

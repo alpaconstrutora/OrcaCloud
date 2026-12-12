@@ -131,7 +131,10 @@ No celular, a tabela vira lista de cartões e o computador fica com a tabela de 
   - 3.3: Contratos, Fornecedores e Contas em lista, com o motivo no topo no celular. Rateios já era lista; ganhou o motivo escrito no topo e na linha.
   - 3.4: Extrato em lista, com Conciliar, Desfazer, Ignorar e Restaurar (as mesmas `acoesDoMovimento` da tabela).
   - 3.5: `BaixaDoTituloSheet`, `FornecedorDoSindicoSheet` e `LancarContaSheet` passaram para `grid-cols-1 sm:grid-cols-2`, como os outros 5 Sheets já eram. Abrir os Sheets a 390 px pede login (o link só lê), então isso fica para a F5, pela prévia da administradora.
-- [ ] F4 — Documentos, Manutenção, Equipamentos (0 de 3)
+- [x] F4 — Documentos, Manutenção, Equipamentos (3 de 3)
+  - 4.1 Documentos: um por linha, com Abrir, Mostrar/Esconder e Remover. O motivo (ex.: "ata de assembleia não sai") fica escrito na linha. O envio usa o mesmo `<input type="file">` (câmera ou galeria no celular). Mandar um arquivo de verdade pede login e fica para a F5.
+  - 4.2 Manutenção: ordens de serviço e plano em lista. As 2 sub-abas seguem em `PortalTabs`, porque cabem.
+  - 4.3 Equipamentos: um por linha. O motivo de "Remover" desligado ("tem ordens no histórico") fica escrito.
 - [ ] F5 — prova no caso real
 
 ## Provas
@@ -181,3 +184,15 @@ Medição a 390×844 pelo link (`C:/tmp/pwtest/sindico-celular/f3.cjs`). Rodou e
 - Os 5 "além da borda" da Prestação são nomes dentro de um `truncate` do painel de rateio, que é compartilhado com o Portal do Cliente (`components/client/CondominioTab.tsx`). O pai corta e põe reticências, então não há rolagem lateral (a página fica em 390/390).
 - Contas bancárias, Extrato e Contas a receber estão cobertos pelos testes `8c.`, `8d.` e `7b.`.
 - Console: zero erros.
+
+### F4 — 11/12/2026
+Medição a 390×844 pelo link (`C:/tmp/pwtest/sindico-celular/f4.cjs`), nos dois condomínios:
+
+| Tela | 007 Bella Vista | 010 Galeria Altavista |
+|---|---|---|
+| Documentos | 390/390, 0 tabela (sem documento) | 390/390, 0 tabela, Documentos (1) |
+| Manutenção › Ordens | 390/390, 0 tabela, Ordens (1) | 390/390, 0 tabela, Ordens (1) |
+| Manutenção › Plano | 390/390, 0 tabela, Plano (2) | 390/390, 0 tabela, Plano (1) |
+| Equipamentos | 390/390, 0 tabela, Equipamentos (4) | 390/390, 0 tabela (sem equipamento) |
+
+- Nada além da borda em nenhuma tela. Console: zero erros.

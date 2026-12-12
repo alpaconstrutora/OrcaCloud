@@ -1,7 +1,7 @@
 import React from 'react';
 import { AlertTriangle, Package, Plus } from 'lucide-react';
 import {
-    CardHeader, PortalCard, PortalEmpty, PortalLoading, PrimaryButton, StatusPill, Td, TextLinkButton, Th, fmtDate,
+    CardHeader, LinhaDoCelular, ListaDoCelular, PortalCard, PortalEmpty, PortalLoading, PrimaryButton, StatusPill, Td, TextLinkButton, Th, fmtDate,
 } from '../portal/PortalKit';
 import { Sheet, SheetHeader, SheetTitle, SheetDescription, SheetPanel } from '../ui/sheet';
 import { useConfirm } from '../ui/confirm';
@@ -85,8 +85,41 @@ const PainelEquipamentosDoSindico: React.FC<Props> = ({ identidade, condominios,
                 ) : dados.ativos.length === 0 ? (
                     <PortalEmpty icon={<Package className="w-8 h-8" />} title="Nenhum equipamento cadastrado"
                         subtitle="Cadastre os equipamentos do prédio para ligar a eles as ordens de serviço e a garantia." />
-                ) : (
-                    <div className="overflow-x-auto border-t border-[#ECECEF]">
+                ) : (<>
+                    {/* Celular: um equipamento por linha; o motivo das ações desligadas vai escrito (no toque o title não aparece). */}
+                    {motivoBase && <p className="md:hidden px-4 pb-3 text-[13px] text-[#5F6573]">{motivoBase}</p>}
+                    <ListaDoCelular aria-label="Equipamentos" className="border-t border-[#ECECEF]">
+                        {dados.ativos.map(a => {
+                            const dias = diasAte(a.garantiaAte, hoje);
+                            const mRemover = motivoNaoRemoveEquipamento(a, motivoBase);
+                            return (
+                                <LinhaDoCelular
+                                    key={a.id}
+                                    titulo={a.nome}
+                                    detalhe={<>
+                                        {[a.codigo, a.sistema, a.serie ? `nº ${a.serie}` : null].some(Boolean) && (
+                                            <p>{[a.codigo, a.sistema, a.serie ? `nº ${a.serie}` : null].filter(Boolean).join(' · ')}</p>
+                                        )}
+                                        {[a.marca, a.modelo, a.local].some(Boolean) && <p>{[a.marca, a.modelo, a.local].filter(Boolean).join(' · ')}</p>}
+                                        <p>Garantia {a.garantiaAte ? `até ${fmtDate(a.garantiaAte)}` : '—'}</p>
+                                    </>}
+                                    direita={<>
+                                        <p className="text-[13px] text-[#5F6573] whitespace-nowrap">
+                                            <span className="text-[#1F2430] tabular-nums">{a.ordens}</span> {a.ordens === 1 ? 'ordem' : 'ordens'}
+                                        </p>
+                                        {dias !== null && dias < 0 && <StatusPill tone="muted">Garantia vencida</StatusPill>}
+                                    </>}
+                                    acoes={<>
+                                        <Acao motivo={motivoBase} onClick={() => setEditando(a)}>Editar</Acao>
+                                        <Acao motivo={mRemover} onClick={() => remover(a)}>Remover</Acao>
+                                    </>}
+                                >
+                                    {mRemover && mRemover !== motivoBase && <p className="text-[12px] text-[#5F6573]">{mRemover}</p>}
+                                </LinhaDoCelular>
+                            );
+                        })}
+                    </ListaDoCelular>
+                    <div className="hidden md:block overflow-x-auto border-t border-[#ECECEF]">
                         <table className="w-full min-w-[820px]">
                             <thead className="border-b border-[#ECECEF]">
                                 <tr><Th>Equipamento</Th><Th>Marca · modelo</Th><Th>Local</Th><Th>Garantia</Th><Th className="text-right">Ordens</Th><Th>Ações</Th></tr>
@@ -119,8 +152,8 @@ const PainelEquipamentosDoSindico: React.FC<Props> = ({ identidade, condominios,
                             </tbody>
                         </table>
                     </div>
-                )}
-                {motivoBase && dados && <p className="px-5 py-3 text-xs text-gray-500">{motivoBase}</p>}
+                </>)}
+                {motivoBase && dados && <p className={`${dados.ativos.length > 0 && !erro ? 'hidden md:block ' : ''}px-5 py-3 text-xs text-gray-500`}>{motivoBase}</p>}
             </PortalCard>
 
             {dados && (

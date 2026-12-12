@@ -79,4 +79,45 @@ não pedidos nesta rodada.
 - [x] 5 — visto na tela: "Nº CTV-007-007-0001 · Compra e Venda · desde 29/05/2018". De quebra, o selo
   "Reajuste próximo" da lista do celular perdeu a pílula (§8).
 - [x] 6 — código + tsc (sem cliente de locação testado).
-- [ ] Teste do usuário no localhost · [ ] publicar (PR) — só com o aval do usuário.
+- [x] Teste do usuário no localhost ("ok!") · [x] publicado no #921 (02/12/2026).
+
+## Rodada 2 — itens 3, 4 e 6 do levantamento (11/12/2026)
+
+### Pedido
+Oferta minha ao fechar o #921: *"Ficaram de fora, como combinado: no Início, o cartão de dica da IA e o bloco
+Contratos da locação; e a lista do Diário. Se quiser, faço numa próxima rodada."* Resposta do usuário:
+*"sim"*. Princípio confirmado em 02/12: *"o celular imita o app nao o contrario"* — só a cópia do celular muda.
+
+### Diagnóstico (no código de `main` em 11/12, depois das rodadas de tablet #945…#985)
+- **Concierge Digital (dica da IA):** `const [aiInsight] = React.useState(null)` sem setter desde o primeiro
+  commit (17/05/2026) — o cartão nunca aparece **nem no computador**. Não há o que levar ao celular; ligar a IA
+  seria recurso novo (custo de chamada, texto ao cliente) e fica fora. Dito ao usuário.
+- **Início de compra/obra:** o celular já tem etapa, % da obra e avanço planejado. Faltam **Total orçado**,
+  **Distribuição de custos** (rosca por etapa) e **Próximos eventos** (`calculateUpcomingPhases`). O
+  "Desvio de prazo 0 dia(s)" do computador é valor fixo, não dado — não copiado.
+- **Início de locação:** falta o bloco **Contratos** (3 últimos, selo de status, periodicidade e término,
+  valor) e o **índice** no aviso de reajuste.
+- **Diário:** a linha do celular não mostra **temperatura**, **vídeos** nem **anexos**; usa pílulas (§8).
+
+### Itens
+- **R2.1 Início compra/obra:** Distribuição de custos e Próximos eventos viram blocos únicos usados pelo
+  computador E pelo celular (uma fonte); Total orçado no cartão de progresso. Só com orçamento (mesma condição
+  do computador). Acima da "Atividade recente" (lista).
+- **R2.2 Início locação:** bloco Contratos no celular no formato do Início de Serviços do celular; índice no
+  aviso de reajuste.
+- **R2.3 Diário:** linha de detalhe em texto `temperatura · N fotos · N vídeos · N anexos`; "Impedimento"
+  em texto vermelho, sem pílula.
+- **Pronto quando:** tsc, `check-ui-standard.sh`, testes do portal; janela de celular (390 px) aberta para o
+  usuário; publicar só com o aval dele.
+
+### Estado
+- [x] R2.1 — `renderDistribuicaoCustos`/`renderProximosEventos` (uma fonte, computador e celular) + Total orçado
+  no cartão de progresso. **Não visto com dado real**: nenhum dos 6 links ativos (11/12) tem orçamento no portal;
+  provado por teste (`ClientPortalAjuda.test.tsx`, com e sem orçamento).
+- [x] R2.2 — visto a 390 px no link da Tamara (Locação): bloco Contratos "Contrato de Locação — 102 · Ativo ·
+  R$ 3.500". Índice no aviso: só código + tsc (o contrato dela não tem reajuste a ≤30 dias).
+- [x] R2.3 — por teste (linha "28°C · 2 fotos · 1 vídeo · 1 anexo", impedimento em texto, sem pílula); o único
+  Diário liberado (Gabriela) está vazio.
+- tsc 0 erro · `check-ui-standard.sh` sem violação · 125 testes do portal verdes. Prova de tela:
+  `C:/tmp/pwtest/portal-cliente-celular/inicio-diario.js`.
+- [ ] teste do usuário (janela de celular no localhost) · [ ] publicar

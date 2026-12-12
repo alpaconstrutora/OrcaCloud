@@ -66,6 +66,8 @@ vi.mock('../../components/FinishSelection', () => ({ default: () => null }));
 vi.mock('../../components/ClientList', () => ({ default: () => null }));
 vi.mock('../../components/AIInsightCard', () => ({ default: () => null }));
 vi.mock('../../components/MobilePreviewFrame', () => ({ default: () => null }));
+// Mídia do diário é assinada na leitura (bucket privado) — aqui só importa a contagem.
+vi.mock('../../hooks/useDiaryMediaUrls', () => ({ useDiaryMediaUrls: () => ({}) }));
 vi.mock('../../components/client/ClientPortalLinkModal', () => ({ default: () => null }));
 vi.mock('../../components/client/portal/ClientPortalMyData', () => ({ default: () => null }));
 // Cartão de assinar: só interessa se o portal o deixa assinar (somenteLeitura).
@@ -76,15 +78,16 @@ vi.mock('../../components/assinatura/DocumentosParaAssinar', () => ({
 
 import { ClientArea } from '../../components/ClientArea';
 import { ConfirmProvider } from '../../components/ui/confirm';
-import type { Client, ProjectSettings } from '../../types';
+import type { BudgetEntry, Client, DiaryEntry, ProjectSettings } from '../../types';
 
 const SETTINGS = { name: '', location: '', standard: '', cubRate: 0, area: 0, bdi: 0, ls: 0, database: '', referenceMonth: '', socialChargesMode: '', wbs: [] } as unknown as ProjectSettings;
 
-function montar(tabs: string[], extra: { isPreview?: boolean; portalToken?: string; profile?: { group: string; role: string }; category?: string } = { portalToken: 'tok-cli', isPreview: true }) {
-  const cliente = { id: 'cli1', name: 'Maria Souza', email: 'maria@x.com', portalTabs: tabs, category: extra.category } as unknown as Client;
+function montar(tabs: string[], extra: { isPreview?: boolean; portalToken?: string; profile?: { group: string; role: string }; category?: string;
+  settings?: ProjectSettings; budget?: BudgetEntry[]; diaryEntries?: DiaryEntry[] } = { portalToken: 'tok-cli', isPreview: true }) {
+  const cliente = { id: 'cli1', name: 'Maria Souza', email: 'maria@x.com', portalTabs: tabs, category: extra.category, diaryEntries: extra.diaryEntries } as unknown as Client;
   render(
     <ConfirmProvider>
-      <ClientArea settings={SETTINGS} budget={[]} profile={extra.profile ?? { group: 'CLIENTE', role: '' }} clientProfile={cliente}
+      <ClientArea settings={extra.settings ?? SETTINGS} budget={extra.budget ?? []} profile={extra.profile ?? { group: 'CLIENTE', role: '' }} clientProfile={cliente}
         organizationId="org1" portalToken={extra.portalToken} isPreview={extra.isPreview} onClientSelect={() => {}} />
     </ConfirmProvider>,
   );
@@ -261,6 +264,52 @@ describe('Portal do Cliente › grupo "Minha compra" (cliente com condomínio)',
     const barra = await screen.findByRole('navigation', { name: 'Seções do portal' });
     expect(within(barra).getAllByRole('button').map(b => b.textContent?.trim()))
       .toEqual(['Início', 'Compra', expect.stringMatching(/^Condomínio/), 'Documentos', 'Unidade']);
+  });
+});
+
+// Plano 2026-12-02-portal-cliente-minha-compra-celular, rodada 2 (11/12/2026): "o celular imita o
+// app". No jsdom as duas cópias (md:hidden × hidden md:block) montam juntas — por isso as contagens.
+describe('Portal do Cliente › celular com o que o computador mostra (Início e Diário)', () => {
+  const link = (category: string) => ({ portalToken: 'tok-cli', isPreview: true, category });
+  const OBRA = { ...SETTINGS, id: 'p1', bdi: 0,
+    wbs: [{ id: 'g1', name: 'Estrutura', phases: [{ id: 'f1', name: '1.1 Fundação' }] }],
+    schedule: { itemSchedules: [{ id: 'b1', startDate: '2099-01-10' }], distributions: [], periods: [] },
+  } as unknown as ProjectSettings;
+  const ORCAMENTO = [{ id: 'b1', group: 'Estrutura', phase: '1.1 Fundação', quantity: 10, bdi: 0, sinapiItem: { price: 100 } }] as unknown as BudgetEntry[];
+
+  it('Início de compra com orçamento: Total orçado, Distribuição de custos e Próximos eventos também no celular', async () => {
+    montar(['dashboard', 'financeiro'], { ...link('Vendas'), settings: OBRA, budget: ORCAMENTO });
+    await screen.findByRole('navigation', { name: 'Seções do portal' });
+    const celular = document.querySelector('.md\\:hidden [data-tour="dashboard-resumo"]')!.parentElement as HTMLElement;
+    expect(within(celular).getByText('Total orçado').nextElementSibling?.textContent).toBe('R$ 1.000,00');
+    expect(within(celular).getByText('Distribuição de Custos')).toBeInTheDocument();
+    expect(within(celular).getByText('Próximos Eventos')).toBeInTheDocument();
+    expect(within(celular).getAllByText('Fundação').length).toBe(2); // legenda da rosca + evento
+    // uma fonte só: o computador mostra os mesmos dois blocos
+    expect(screen.getAllByText('Distribuição de Custos')).toHaveLength(2);
+    expect(screen.getAllByText('Próximos Eventos')).toHaveLength(2);
+  });
+
+  it('Início de compra SEM orçamento: o celular não inventa os blocos (mesma condição do computador)', async () => {
+    montar(['dashboard', 'financeiro'], link('Vendas'));
+    await screen.findByRole('navigation', { name: 'Seções do portal' });
+    expect(screen.queryByText('Total orçado')).toBeNull();
+    expect(screen.queryByText('Distribuição de Custos')).toBeNull();
+  });
+
+  it('Diário: a linha do celular traz temperatura, fotos, vídeos e anexos; impedimento em texto, sem pílula', async () => {
+    const user = userEvent.setup();
+    montar(['diario', 'financeiro'], { ...link('Vendas'), diaryEntries: [{
+      id: 'd1', date: '2026-12-01', weather: 'Ensolarado', description: 'Concretagem da laje', temperature: '28°C',
+      images: ['a.jpg', 'b.jpg'], videos: ['v.mp4'], documents: [{ name: 'laudo.pdf', url: 'l.pdf' }], impediments: 'Chuva à tarde',
+    }] });
+    const barra = await screen.findByRole('navigation', { name: 'Seções do portal' });
+    await user.click(within(barra).getByRole('button', { name: /Diário/ }));
+    const resumo = await screen.findByText('28°C · 2 fotos · 1 vídeo · 1 anexo');
+    expect(resumo).not.toHaveClass('truncate'); // quebra, nunca corta (§4)
+    const linha = resumo.closest('.cursor-pointer') as HTMLElement;
+    expect(within(linha).getByText('Impedimento')).toHaveClass('text-red-600');
+    expect(linha.querySelector('.rounded-full')).toBeNull();
   });
 });
 

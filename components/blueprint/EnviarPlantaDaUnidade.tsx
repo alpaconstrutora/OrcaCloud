@@ -7,12 +7,14 @@
  *
  * P1b (12/12/2026): a HUMANIZADA pode ser uma imagem feita fora (um render de alta qualidade) — a que a tipologia já
  * tem, ou outra enviada aqui. A técnica e a "com medidas" seguem geradas (a exatidão é delas). Os pinos na externa são
- * opcionais (padrão: com pinos): quem envia marca o mesmo lugar nas duas imagens — 2 pontos, dois cantos opostos da
- * unidade — e os pinos da gerada vão para a externa por essa semelhança. A externa mantida nunca é apagada.
+ * opcionais (padrão: com pinos) e já vêm POSTOS: a caixa da unidade na gerada é encaixada na caixa do desenho dentro do
+ * render (o que não é o fundo liso); "Espelhar" vira a posição quando o render está invertido; quem envia arrasta na
+ * prévia os que ficaram fora do lugar. Com a mesma imagem, o próximo envio começa de onde os pinos ficaram. A externa
+ * mantida nunca é apagada.
  * Diálogo central, nunca tela cheia.
  */
 import React from 'react';
-import { Loader2, RotateCcw, Send, X } from 'lucide-react';
+import { FlipHorizontal2, FlipVertical2, Loader2, RotateCcw, Send, X } from 'lucide-react';
 import { Modal } from '../ui/modal';
 import Button from '../ui/Button';
 import ImagemComPinos from '../ui/ImagemComPinos';
@@ -22,13 +24,21 @@ import { useToast } from '../../hooks/useToast';
 import type { BlueprintModel } from '../../utils/blueprintKernel';
 import type { RotuloDoUsoNoDesenho } from '../../utils/blueprintUsosDaOrganizacao';
 import { textoDaSituacao, type SituacaoDoCorte } from '../../utils/espelhoDecoradoDaPlanta';
-import { pinosNaHumanizadaExterna, plantaParaOEspelho, pontoDaImagemNoDesenho, pontoDoDesenhoNaImagem } from '../../utils/espelhoPlantaDaPlanta';
 import {
-  alinhamentoGravadoDa,
+  CAIXA_DA_IMAGEM_INTEIRA,
+  caixaDaUnidadeNaImagem,
+  caixaDoConteudo,
+  pinosNaCaixa,
+  plantaParaOEspelho,
+  type CaixaNaImagem,
+} from '../../utils/espelhoPlantaDaPlanta';
+import {
   ESTILOS_DA_PLANTA,
   humanizadaExternaDa,
+  pinosGravadosDaExterna,
   ROTULO_DO_ESTILO,
   type EstiloDaPlanta,
+  type PinoDoComodo,
   type PlantaDaTipologia,
 } from '../../utils/espelhoPlantaDaTipologia';
 import {
@@ -58,23 +68,54 @@ export interface Props {
   onEnviado: () => void;
 }
 
-/** O tamanho natural da imagem (px) — a conta do alinhamento é em pixel da externa. */
-function useTamanhoDaImagem(url: string | null): { largura: number; altura: number } | null {
-  const [tamanho, setTamanho] = React.useState<{ url: string; largura: number; altura: number } | null>(null);
+/** O lado maior da cópia reduzida em que o render é lido (o suficiente para achar o fundo; rápido). */
+const LADO_DA_LEITURA = 400;
+
+/**
+ * Onde está o desenho dentro do render (`caixaDoConteudo`). Sem dar para ler os pixels (o navegador recusa, a imagem
+ * não carrega), a imagem inteira com folga — os pinos aparecem do mesmo jeito, só menos no lugar. null = lendo.
+ */
+function useCaixaDoRender(url: string | null): CaixaNaImagem | null {
+  const [lida, setLida] = React.useState<{ url: string; caixa: CaixaNaImagem } | null>(null);
   React.useEffect(() => {
     if (!url) return;
     let vivo = true;
+    const fim = (caixa: CaixaNaImagem | null) => vivo && setLida({ url, caixa: caixa ?? CAIXA_DA_IMAGEM_INTEIRA });
     const img = new Image();
-    img.onload = () => vivo && setTamanho({ url, largura: img.naturalWidth, altura: img.naturalHeight });
+    img.crossOrigin = 'anonymous';
+    img.onload = () => {
+      try {
+        const f = Math.min(1, LADO_DA_LEITURA / Math.max(img.naturalWidth, img.naturalHeight, 1));
+        const canvas = document.createElement('canvas');
+        canvas.width = Math.max(1, Math.round(img.naturalWidth * f));
+        canvas.height = Math.max(1, Math.round(img.naturalHeight * f));
+        const ctx = canvas.getContext('2d');
+        if (!ctx) return fim(null);
+        ctx.drawImage(img, 0, 0, canvas.width, canvas.height);
+        const { data, width, height } = ctx.getImageData(0, 0, canvas.width, canvas.height);
+        fim(caixaDoConteudo({ data, width, height }));
+      } catch {
+        fim(null);
+      }
+    };
+    img.onerror = () => fim(null);
     img.src = url;
     return () => {
       vivo = false;
     };
   }, [url]);
-  return tamanho && tamanho.url === url ? { largura: tamanho.largura, altura: tamanho.altura } : null;
+  return lida && lida.url === url ? lida.caixa : null;
 }
 
-const preso = (v: number) => Math.min(1, Math.max(0, v));
+/** A chave de um pino: o nome e a ordem entre os de mesmo nome ("Banheiro#0", "Banheiro#1"). */
+const chavesDosPinos = (pinos: readonly { nome: string }[]) => {
+  const vistos = new Map<string, number>();
+  return pinos.map((p) => {
+    const n = vistos.get(p.nome) ?? 0;
+    vistos.set(p.nome, n + 1);
+    return `${p.nome}#${n}`;
+  });
+};
 
 /** Um botão de um grupo de escolha (o mesmo desenho do seletor de estilo). */
 const Opcao: React.FC<{ ativo: boolean; onClick: () => void; children: React.ReactNode }> = ({ ativo, onClick, children }) => (
@@ -99,18 +140,22 @@ export const EnviarPlantaDaUnidade: React.FC<Props> = ({ model, unidadeId, empre
 
   // A humanizada (P1b): a externa que a tipologia já tem abre escolhida — ela não se perde por engano.
   const atual = React.useMemo(() => humanizadaExternaDa(plantaAtual), [plantaAtual]);
-  const gravado = React.useMemo(() => alinhamentoGravadoDa(plantaAtual), [plantaAtual]);
   const [humanizada, setHumanizada] = React.useState<'GERADA' | 'EXTERNA'>(atual ? 'EXTERNA' : 'GERADA');
   const [fonte, setFonte] = React.useState<'ATUAL' | 'NOVA'>(atual ? 'ATUAL' : 'NOVA');
   const [arquivo, setArquivo] = React.useState<{ file: File; url: string } | null>(null);
   const [erroDoArquivo, setErroDoArquivo] = React.useState<string | null>(null);
   const [comPinos, setComPinos] = React.useState(true);
-  // Os 2 pontos: no desenho em mm reais (sobrevivem à mudança do enquadramento); na externa em fração dela.
-  const [pontosDoDesenho, setPontosDoDesenho] = React.useState<Ponto[]>(gravado ? [...gravado.desenho] : []);
-  const [pontosDaExterna, setPontosDaExterna] = React.useState<Ponto[]>(gravado ? [...gravado.imagem] : []);
+  const [espelho, setEspelho] = React.useState({ h: false, v: false });
+  // As posições que quem envia arrastou (pela chave do pino). Começa de onde ficaram no último envio, na MESMA imagem.
+  const gravados = React.useMemo(() => {
+    const pinos = pinosGravadosDaExterna(plantaAtual);
+    const chaves = chavesDosPinos(pinos);
+    return Object.fromEntries(pinos.map((p, i) => [chaves[i], { x: p.x, y: p.y }])) as Record<string, Ponto>;
+  }, [plantaAtual]);
+  const [ajustados, setAjustados] = React.useState<Record<string, Ponto>>(atual ? gravados : {});
   const externa = humanizada === 'EXTERNA';
   const urlDaExterna = !externa ? null : fonte === 'ATUAL' ? atual?.url ?? null : arquivo?.url ?? null;
-  const tamanho = useTamanhoDaImagem(urlDaExterna);
+  const caixaDoRender = useCaixaDoRender(externa && comPinos ? urlDaExterna : null);
 
   React.useEffect(() => () => {
     if (arquivo) URL.revokeObjectURL(arquivo.url);
@@ -151,26 +196,37 @@ export const EnviarPlantaDaUnidade: React.FC<Props> = ({ model, unidadeId, empre
 
   const escolherFonte = (f: 'ATUAL' | 'NOVA') => {
     setFonte(f);
-    // Os pontos da externa são DAQUELA imagem: outra imagem = marcar de novo.
-    setPontosDaExterna(f === 'ATUAL' && gravado ? [...gravado.imagem] : []);
+    // As posições são DAQUELA imagem: outra imagem = os pinos voltam ao automático.
+    setAjustados(f === 'ATUAL' ? gravados : {});
   };
   const escolherArquivo = (file: File) => {
     if (!TIPOS_DE_IMAGEM_DA_PLANTA.includes(file.type)) return setErroDoArquivo('A humanizada precisa ser uma imagem JPG, PNG ou WebP.');
     if (file.size > TAMANHO_MAXIMO_DA_PLANTA) return setErroDoArquivo('A imagem da humanizada passa de 5 MB.');
     setErroDoArquivo(null);
     setArquivo({ file, url: URL.createObjectURL(file) });
-    setPontosDaExterna([]);
+    setAjustados({});
   };
-  const refazerPontos = () => {
-    setPontosDoDesenho([]);
-    setPontosDaExterna([]);
+  // Espelhar refaz a posição automática de todos (o ajuste à mão de antes não valeria mais).
+  const espelhar = (eixo: 'h' | 'v') => {
+    setEspelho((e) => ({ ...e, [eixo]: !e[eixo] }));
+    setAjustados({});
   };
 
-  const alinhados =
-    planta && externa && comPinos && tamanho
-      ? pinosNaHumanizadaExterna(planta.desenhos.HUMANIZADA, planta.pinos, { desenho: pontosDoDesenho, imagem: pontosDaExterna }, tamanho)
-      : null;
-  const pontosCompletos = pontosDoDesenho.length === 2 && pontosDaExterna.length === 2;
+  // Os pinos na externa: os da gerada encaixados na caixa do desenho do render (espelhados se pedido), e por cima o
+  // que quem envia arrastou.
+  const chaves = React.useMemo(() => (planta ? chavesDosPinos(planta.pinos) : []), [planta]);
+  const pinosNaExterna: PinoDoComodo[] | null = React.useMemo(() => {
+    if (!planta || !caixaDoRender) return null;
+    const de = caixaDaUnidadeNaImagem(planta.desenhos.HUMANIZADA);
+    if (!de) return null;
+    const c = caixaDoRender;
+    return pinosNaCaixa(planta.pinos, de, c).map((p, i) => {
+      const feito = ajustados[chaves[i]];
+      if (feito) return { ...p, ...feito };
+      return { ...p, x: espelho.h ? Math.round((c.x0 + c.x1 - p.x) * 10000) / 10000 : p.x, y: espelho.v ? Math.round((c.y0 + c.y1 - p.y) * 10000) / 10000 : p.y };
+    });
+  }, [planta, caixaDoRender, ajustados, chaves, espelho]);
+  const algumAjuste = Object.keys(ajustados).length > 0;
 
   const motivo = !resultado.ok
     ? resultado.motivo
@@ -186,15 +242,9 @@ export const EnviarPlantaDaUnidade: React.FC<Props> = ({ model, unidadeId, empre
               ? erroDoArquivo
               : !urlDaExterna
                 ? 'Escolha a imagem externa da humanizada (JPG, PNG ou WebP, até 5 MB).'
-                : !comPinos
-                  ? null
-                  : !pontosCompletos
-                    ? 'Marque os 2 pontos nas duas imagens para levar os pinos à humanizada externa — ou desmarque "Pinos na humanizada".'
-                    : !tamanho
-                      ? 'Carregando a imagem externa…'
-                      : alinhados && !alinhados.ok
-                        ? alinhados.motivo
-                        : null;
+                : comPinos && !pinosNaExterna
+                  ? 'Pondo os pinos na imagem externa…'
+                  : null;
 
   const enviar = async () => {
     if (!planta || !imagens || motivo) return;
@@ -229,9 +279,7 @@ export const EnviarPlantaDaUnidade: React.FC<Props> = ({ model, unidadeId, empre
         humanizada: h,
         imagens: { TECNICA: imagens.TECNICA.blob, COM_MEDIDAS: imagens.COM_MEDIDAS.blob },
         pinos: planta.pinos,
-        pinosDaHumanizada: externa && comPinos && alinhados?.ok ? alinhados.pinos : [],
-        // Os pontos ficam gravados (mesmo sem pinos) para o próximo envio não pedir de novo.
-        alinhamento: externa && pontosCompletos ? { desenho: [pontosDoDesenho[0], pontosDoDesenho[1]], imagem: [pontosDaExterna[0], pontosDaExterna[1]] } : null,
+        pinosDaHumanizada: externa && comPinos && pinosNaExterna ? pinosNaExterna : [],
         assinatura: planta.assinatura,
         estudoId,
         anterior: plantaAtual,
@@ -248,15 +296,9 @@ export const EnviarPlantaDaUnidade: React.FC<Props> = ({ model, unidadeId, empre
 
   const rotuloDoPino = (p: { nome: string; area_m2: number }) => `${p.nome} · ${p.area_m2.toLocaleString('pt-BR')} m²`;
   const previaExterna = estilo === 'HUMANIZADA' && externa && urlDaExterna;
-  const pinosDaPrevia = !planta
-    ? []
-    : previaExterna
-      ? comPinos && alinhados?.ok
-        ? alinhados.pinos
-        : []
-      : planta.pinos;
-  const desenhoDosPontos = planta?.desenhos.TECNICA;
-  const naoPoe = 'Os 2 pontos já estão marcados: arraste para ajustar, ou refaça.';
+  const pinosDaPrevia = !planta ? [] : previaExterna ? (comPinos ? pinosNaExterna ?? [] : []) : planta.pinos;
+  // Na externa com pinos, a prévia é onde se ajusta: arrastar (ou as setas com o pino em foco) move o pino.
+  const ajustaNaPrevia = !!previaExterna && comPinos && !!pinosNaExterna;
 
   return (
     <Modal open onClose={onFechar} size="2xl" className="!max-w-[min(1100px,95vw)] !rounded-[10px]">
@@ -313,64 +355,34 @@ export const EnviarPlantaDaUnidade: React.FC<Props> = ({ model, unidadeId, empre
                 <ImageDropzone
                   value={arquivo?.url ?? null}
                   onSelect={escolherArquivo}
-                  onRemove={arquivo ? () => { setArquivo(null); setPontosDaExterna([]); } : undefined}
+                  onRemove={arquivo ? () => { setArquivo(null); setAjustados({}); } : undefined}
                   hint="Arraste a humanizada feita fora ou clique para selecionar"
                 />
               </div>
             )}
 
-            {externa && comPinos && urlDaExterna && imagens && desenhoDosPontos && (
-              <div className="space-y-2" data-testid="alinhamento">
-                <div className="flex flex-wrap items-center justify-between gap-2">
-                  <p className="text-[13px] text-gray-700">
-                    Marque o <strong>mesmo lugar</strong> nas duas imagens — dois cantos opostos da unidade: o ponto 1 e depois o ponto 2. Arraste um ponto para ajustar.
-                    {gravado && fonte === 'ATUAL' && pontosCompletos ? ' Os pontos do último envio já estão marcados.' : ''}
-                  </p>
-                  <span title={pontosDoDesenho.length === 0 && pontosDaExterna.length === 0 ? 'Ainda não há ponto marcado.' : undefined}>
-                    <Button type="button" variant="secondary" onClick={refazerPontos} disabled={pontosDoDesenho.length === 0 && pontosDaExterna.length === 0}>
+            {externa && comPinos && urlDaExterna && (
+              <div className="flex flex-wrap items-center justify-between gap-2" data-testid="ajuste-dos-pinos">
+                <p className="text-[13px] text-gray-700">
+                  Os pinos já vêm postos pela forma da planta. Na prévia abaixo, <strong>arraste</strong> os que ficaram fora do lugar (ou selecione o pino e use as setas).
+                  {fonte === 'ATUAL' && Object.keys(gravados).length > 0 && algumAjuste ? ' Os pinos começam onde ficaram no último envio.' : ''}
+                </p>
+                <div className="flex flex-wrap items-center gap-2">
+                  <Button type="button" variant="secondary" onClick={() => espelhar('h')} aria-pressed={espelho.h} title="O render está invertido da esquerda para a direita: vira a posição automática dos pinos">
+                    <FlipHorizontal2 className="w-[15px] h-[15px]" />
+                    Espelhar ↔
+                  </Button>
+                  <Button type="button" variant="secondary" onClick={() => espelhar('v')} aria-pressed={espelho.v} title="O render está invertido de cima para baixo: vira a posição automática dos pinos">
+                    <FlipVertical2 className="w-[15px] h-[15px]" />
+                    Espelhar ↕
+                  </Button>
+                  <span title={algumAjuste ? undefined : 'Nenhum pino foi arrastado.'}>
+                    <Button type="button" variant="secondary" onClick={() => setAjustados({})} disabled={!algumAjuste}>
                       <RotateCcw className="w-[15px] h-[15px]" />
-                      Refazer os pontos
+                      Recolocar automaticamente
                     </Button>
                   </span>
                 </div>
-                <div className="grid gap-3 md:grid-cols-2">
-                  <figure className="space-y-1">
-                    <figcaption className="text-xs font-medium text-gray-600">Planta gerada ({pontosDoDesenho.length}/2)</figcaption>
-                    <ImagemComPinos
-                      imagemUrl={imagens.TECNICA.url}
-                      alt="Planta gerada, para marcar os pontos do alinhamento"
-                      pinos={pontosDoDesenho.map((p, i) => {
-                        const f = pontoDoDesenhoNaImagem(desenhoDosPontos, p);
-                        return { id: String(i), x: preso(f.x), y: preso(f.y), rotulo: `Ponto ${i + 1}` };
-                      })}
-                      edicao={{
-                        motivo: pontosDoDesenho.length >= 2 ? naoPoe : null,
-                        onCriar: (pos) => setPontosDoDesenho((l) => (l.length >= 2 ? l : [...l, pontoDaImagemNoDesenho(desenhoDosPontos, pos)])),
-                        onMover: (id, pos) => setPontosDoDesenho((l) => l.map((p, i) => (String(i) === id ? pontoDaImagemNoDesenho(desenhoDosPontos, pos) : p))),
-                      }}
-                      className="rounded-[6px] border border-gray-200"
-                    />
-                  </figure>
-                  <figure className="space-y-1">
-                    <figcaption className="text-xs font-medium text-gray-600">Imagem externa ({pontosDaExterna.length}/2)</figcaption>
-                    <ImagemComPinos
-                      imagemUrl={urlDaExterna}
-                      alt="Imagem externa, para marcar os pontos do alinhamento"
-                      pinos={pontosDaExterna.map((p, i) => ({ id: String(i), x: p.x, y: p.y, rotulo: `Ponto ${i + 1}` }))}
-                      edicao={{
-                        motivo: pontosDaExterna.length >= 2 ? naoPoe : null,
-                        onCriar: (pos) => setPontosDaExterna((l) => (l.length >= 2 ? l : [...l, pos])),
-                        onMover: (id, pos) => setPontosDaExterna((l) => l.map((p, i) => (String(i) === id ? pos : p))),
-                      }}
-                      className="rounded-[6px] border border-gray-200"
-                    />
-                  </figure>
-                </div>
-                {alinhados?.ok && alinhados.fora.length > 0 && (
-                  <p className="text-xs text-amber-700" data-testid="pinos-fora">
-                    {alinhados.fora.length} cômodo(s) caem fora da imagem externa e ficam sem pino nela: {alinhados.fora.join(', ')}. Confira os pontos.
-                  </p>
-                )}
               </div>
             )}
           </section>
@@ -398,7 +410,16 @@ export const EnviarPlantaDaUnidade: React.FC<Props> = ({ model, unidadeId, empre
               <ImagemComPinos
                 imagemUrl={previaExterna ? urlDaExterna : imagens[estilo].url}
                 alt={`Planta da unidade ${planta.numero} · ${ROTULO_DO_ESTILO[estilo]}${previaExterna ? ' (imagem externa)' : ''}`}
-                pinos={pinosDaPrevia.map((p, i) => ({ id: String(i), x: p.x, y: p.y, rotulo: rotuloDoPino(p) }))}
+                pinos={pinosDaPrevia.map((p, i) => ({ id: ajustaNaPrevia ? chaves[i] : String(i), x: p.x, y: p.y, rotulo: rotuloDoPino(p) }))}
+                {...(ajustaNaPrevia
+                  ? {
+                      edicao: {
+                        motivo: 'Os pinos são os cômodos da planta: arraste para ajustar.',
+                        onCriar: () => undefined,
+                        onMover: (id: string, pos: Ponto) => setAjustados((a) => ({ ...a, [id]: pos })),
+                      },
+                    }
+                  : {})}
                 className="w-full max-w-3xl"
               />
             ) : erroDaImagem ? null : (

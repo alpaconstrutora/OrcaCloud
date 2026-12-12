@@ -207,10 +207,14 @@ Garden, por ordem:
   altíssima qualidade feitos fora; o envio da P1 as trocaria pela gerada e apagaria o arquivo. Agora, no envio:
   - **Humanizada: Gerada pela Planta | Imagem externa** — a externa é a que a tipologia já tem (abre escolhida; o arquivo
     NUNCA é apagado) ou outra enviada na hora. A Técnica e a Com medidas seguem sempre geradas.
-  - **Pinos na externa: opcionais, padrão ligado** (decisão do usuário). Alinhamento de 2 pontos: o mesmo lugar marcado
-    na planta gerada e na externa (dois cantos opostos da unidade); a semelhança (escala, giro, deslocamento) leva os
-    pinos da gerada para a externa (`pinosNaHumanizadaExterna`). O ponto do lado do desenho é guardado em mm REAIS,
-    então o próximo envio reaproveita os pontos enquanto a imagem externa for a mesma. Pino que cai fora é avisado.
+  - **Pinos na externa: opcionais, padrão ligado** (decisão do usuário). Primeira versão (#1035): alinhamento de 2
+    pontos — no caso real (Tipo 3, print de 12/12) o usuário marcou dois cômodos vizinhos e o erro cresceu do outro
+    lado da planta. **Trocado (sugestão do usuário) por pinos AUTOMÁTICOS + ajuste à mão:** o app acha o desenho
+    dentro do render (`caixaDoConteudo`: o que não é o fundo liso dos cantos) e encaixa nele a caixa da unidade na
+    gerada (`caixaDaUnidadeNaImagem` → `pinosNaCaixa`, eixo a eixo); quem envia arrasta na prévia os que ficaram fora
+    do lugar. **Espelhar ↔/↕** vira a posição automática quando o render está invertido. Medido nos 8 renders do
+    Garden: a caixa do desenho certa nos 8; os pinos no cômodo certo em 6, e nos Tipos 5 e 6 com Espelhar ↕. Com a
+    mesma imagem, o próximo envio começa dos pinos gravados. A coluna `humanizada_alinhamento` ficou sem uso (null).
   - **Portais:** cada estilo tem os seus pinos e o seu selo — a externa sai como "Imagem ilustrativa"
     (`pinosDoEstilo`, `seloDoEstilo`).
   - **Banco:** migration `aplicar_20271212200000_planta_humanizada_externa.sql` (ensaiada e aplicada com autorização em

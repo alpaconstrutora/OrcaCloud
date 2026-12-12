@@ -1,6 +1,6 @@
 import { supabase } from '../lib/supabase';
 import { storageService } from './storageService';
-import { chaveDaTipologia, humanizadaExternaDa, type AlinhamentoDaHumanizada, type EstiloDaPlanta, type PinoDoComodo, type PlantaDaTipologia } from '../utils/espelhoPlantaDaTipologia';
+import { chaveDaTipologia, humanizadaExternaDa, type EstiloDaPlanta, type PinoDoComodo, type PlantaDaTipologia } from '../utils/espelhoPlantaDaTipologia';
 
 /**
  * PLANTA BAIXA POR TIPOLOGIA (Espelho de Vendas 3D, F5 — 10/11/2026). Plano:
@@ -13,7 +13,7 @@ import { chaveDaTipologia, humanizadaExternaDa, type AlinhamentoDaHumanizada, ty
 
 const BUCKET = 'empreendimento-midia';
 const COLS =
-    'id, empreendimento_id, tipologia, tipologia_chave, imagem_url, imagem_path, origem, tecnica_url, tecnica_path, com_medidas_url, com_medidas_path, pinos, planta_assinatura, planta_estudo_id, updated_at, humanizada_externa, pinos_humanizada, humanizada_alinhamento';
+    'id, empreendimento_id, tipologia, tipologia_chave, imagem_url, imagem_path, origem, tecnica_url, tecnica_path, com_medidas_url, com_medidas_path, pinos, planta_assinatura, planta_estudo_id, updated_at, humanizada_externa, pinos_humanizada';
 /** O máximo de pinos por planta (o mesmo CHECK do banco, `_pinos_lista`). */
 export const MAXIMO_DE_PINOS_DA_PLANTA = 60;
 /** O que a planta enviada à mão zera: ela só tem a humanizada (CHECK `_planta_so_com_origem`). */
@@ -170,7 +170,7 @@ export const empreendimentoTipologiaPlantasService = {
      * técnica e a "com medidas" em PNG, os pinos dos cômodos (fração da imagem — os estilos gerados têm o mesmo
      * enquadramento), a assinatura do desenho (para o "desatualizada") e o estudo. A HUMANIZADA (P1b) é a gerada, a
      * externa que a tipologia já tem (o arquivo dela fica) ou uma externa nova; na externa vão os pinos dela
-     * (`pinosDaHumanizada`, [] = sem pinos) e o alinhamento, para o próximo envio. Confere a linha que voltou; falha
+     * (`pinosDaHumanizada`, [] = sem pinos). Confere a linha que voltou; falha
      * no meio = nenhum arquivo novo fica solto.
      */
     async gravarPlantaDaPlanta(entrada: {
@@ -180,9 +180,8 @@ export const empreendimentoTipologiaPlantasService = {
         humanizada: HumanizadaDoEnvio;
         imagens: Record<Exclude<EstiloDaPlanta, 'HUMANIZADA'>, Blob>;
         pinos: readonly PinoDoComodo[];
-        /** Só na humanizada externa: os pinos nela ([] = sem pinos) e os 2 pontos (sem o arquivo: o serviço põe). */
+        /** Só na humanizada externa: os pinos nela ([] = sem pinos). */
         pinosDaHumanizada?: readonly PinoDoComodo[];
-        alinhamento?: Omit<AlinhamentoDaHumanizada, 'imagem_path'> | null;
         assinatura: string;
         estudoId: string | null;
         anterior?: PlantaDaTipologia | null;
@@ -234,7 +233,6 @@ export const empreendimentoTipologiaPlantasService = {
         if (h.tipo === 'EXTERNA_ATUAL') caminho.HUMANIZADA = atual!.path;
         const url = (estilo: EstiloDaPlanta) =>
             estilo === 'HUMANIZADA' && h.tipo === 'EXTERNA_ATUAL' ? atual!.url : storageService.getPublicUrl(BUCKET, caminho[estilo]!);
-        const alinhamento = externa && entrada.alinhamento ? { ...entrada.alinhamento, imagem_path: caminho.HUMANIZADA! } : null;
 
         const { data, error } = await supabase
             .from('empreendimento_tipologia_plantas')
@@ -253,7 +251,8 @@ export const empreendimentoTipologiaPlantasService = {
                     pinos: entrada.pinos,
                     humanizada_externa: externa,
                     pinos_humanizada: pinosDaHumanizada,
-                    humanizada_alinhamento: alinhamento,
+                    // O alinhamento por 2 pontos da primeira versão saiu (pinos automáticos + ajuste à mão): coluna vazia.
+                    humanizada_alinhamento: null,
                     planta_assinatura: entrada.assinatura,
                     planta_estudo_id: entrada.estudoId,
                     updated_at: new Date().toISOString(),

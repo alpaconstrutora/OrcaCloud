@@ -48,42 +48,11 @@ export interface PlantaDaTipologia {
   pinos?: unknown;
   /**
    * P1b (12/12/2026): na gerada pela Planta, a humanizada (`imagem_url`) pode ser uma imagem feita FORA (render) — a
-   * técnica e a "com medidas" seguem geradas. Os pinos dela são os mesmos cômodos levados para a externa pelo
-   * alinhamento de 2 pontos; [] = a externa sem pinos.
+   * técnica e a "com medidas" seguem geradas. Os pinos dela são os mesmos cômodos, postos sozinhos e ajustados à mão
+   * por quem enviou; [] = a externa sem pinos.
    */
   humanizada_externa?: boolean | null;
   pinos_humanizada?: unknown;
-  /** Só o cadastro lê: os 2 pontos do alinhamento, para o próximo envio reaproveitar. */
-  humanizada_alinhamento?: unknown;
-}
-
-/** Um ponto do alinhamento: o mesmo lugar no desenho (mm reais) e na imagem externa (fração 0–1). */
-export interface AlinhamentoDaHumanizada {
-  desenho: [{ x: number; y: number }, { x: number; y: number }];
-  imagem: [{ x: number; y: number }, { x: number; y: number }];
-  /** O arquivo da externa em que os pontos foram marcados: outra imagem = marcar de novo. */
-  imagem_path: string;
-}
-
-const numeroFinito = (v: unknown): v is number => typeof v === 'number' && Number.isFinite(v);
-const ponto = (v: unknown, fracao: boolean): { x: number; y: number } | null => {
-  if (!v || typeof v !== 'object') return null;
-  const { x, y } = v as Record<string, unknown>;
-  if (!numeroFinito(x) || !numeroFinito(y)) return null;
-  if (fracao && !(numeroEntre0e1(x) && numeroEntre0e1(y))) return null;
-  return { x, y };
-};
-
-/** O alinhamento como veio do banco; torto ou incompleto = null (marca de novo). */
-export function alinhamentoDaColuna(v: unknown): AlinhamentoDaHumanizada | null {
-  if (!v || typeof v !== 'object') return null;
-  const { desenho, imagem, imagem_path } = v as Record<string, unknown>;
-  if (!Array.isArray(desenho) || !Array.isArray(imagem) || desenho.length !== 2 || imagem.length !== 2) return null;
-  if (typeof imagem_path !== 'string' || !imagem_path) return null;
-  const d = desenho.map((p) => ponto(p, false));
-  const i = imagem.map((p) => ponto(p, true));
-  if (d.some((p) => !p) || i.some((p) => !p)) return null;
-  return { desenho: [d[0]!, d[1]!], imagem: [i[0]!, i[1]!], imagem_path };
 }
 
 /** O que a ficha precisa da planta: a imagem de cada estilo que existe e os pinos dos cômodos. */
@@ -130,10 +99,10 @@ export function humanizadaExternaDa(p: PlantaDaTipologia | null | undefined): { 
   return externa ? { url: p.imagem_url, path: p.imagem_path } : null;
 }
 
-/** O alinhamento gravado, só se foi marcado NESTA imagem externa. */
-export function alinhamentoGravadoDa(p: PlantaDaTipologia | null | undefined): AlinhamentoDaHumanizada | null {
-  const a = alinhamentoDaColuna(p?.humanizada_alinhamento);
-  return a && a.imagem_path === p?.imagem_path ? a : null;
+
+/** Os pinos gravados na humanizada externa (para o próximo envio começar de onde ficaram); nenhum fora dela. */
+export function pinosGravadosDaExterna(p: PlantaDaTipologia | null | undefined): PinoDoComodo[] {
+  return p?.origem === 'PLANTA' && p.humanizada_externa ? pinosDaColuna(p.pinos_humanizada) : [];
 }
 
 /** A planta da ficha a partir da linha gravada; sem imagem = null. */

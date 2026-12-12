@@ -246,8 +246,10 @@ function projecaoDaPrancha(
  * O fator mm→px vem do DPI pedido, e não de um número arbitrário: 300 dpi é o
  * mínimo para impressão, e é o que faz o PNG ter a MESMA escala física do PDF
  * quando impresso no tamanho original.
+ *
+ * Exportado para a planta do Espelho do comprador (11/12/2026), que desenha a unidade e o pavimento em PNG.
  */
-class DesenhistaCanvas implements Desenhista {
+export class DesenhistaCanvas implements Desenhista {
   private readonly k: number;
 
   constructor(

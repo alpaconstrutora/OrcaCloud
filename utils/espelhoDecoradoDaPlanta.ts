@@ -85,7 +85,7 @@ function fnv1a(texto: string): string {
   return h.toString(16).padStart(8, '0');
 }
 
-interface PecasDaUnidade {
+export interface PecasDaUnidade {
   levelId: ObjectId;
   ambienteIds: Set<ObjectId>;
   aneis: Point[][];
@@ -96,8 +96,11 @@ interface PecasDaUnidade {
   uid: string;
 }
 
-/** O que é da unidade no desenho; ou o motivo de não dar para gerar o corte dela. */
-function pecasDaUnidade(model: BlueprintModel, unidadeId: ObjectId): PecasDaUnidade | { motivo: string } {
+/**
+ * O que é da unidade no desenho; ou o motivo de não dar para gerar o corte dela. A planta da unidade no Espelho
+ * (`espelhoPlantaDaPlanta.ts`) usa as mesmas peças e as mesmas recusas.
+ */
+export function pecasDaUnidade(model: BlueprintModel, unidadeId: ObjectId): PecasDaUnidade | { motivo: string } {
   const u = (model.unidades ?? []).find((x) => x.id === unidadeId);
   if (!u) return { motivo: 'A unidade não existe mais no desenho.' };
   const tipologia = (u.tipologia ?? '').trim();
@@ -179,6 +182,22 @@ export function pontoDeVistaDoCorte(caixa: CaixaDeCorte, hip: HipotesesDoCorteDe
 }
 
 /**
+ * Uma CÓPIA do modelo com o kit mínimo de cada ambiente da unidade (`mobiliarDoAmbiente`) — o estudo não muda. Kit que
+ * o kernel recusa não derruba quem pediu: volta o modelo como estava, com 0 sugeridos.
+ */
+export function comMobiliarioSugerido(model: BlueprintModel, p: PecasDaUnidade): { modelo: BlueprintModel; moveisSugeridos: number } {
+  const ambientes = model.spaces.filter((s) => p.ambienteIds.has(s.id));
+  // Na cópia, o kit entra como peça comum: "sugerida" o 3D desenha translúcida e verde — na imagem de venda, não.
+  const comandos = comandosDeMobiliario(ambientes.map((s) => mobiliarDoAmbiente(model, s)), p.levelId, model).map((c) => (c.type === 'AddComponente' ? { ...c, sugerido: false } : c));
+  if (comandos.length === 0) return { modelo: model, moveisSugeridos: 0 };
+  try {
+    return { modelo: applyBatch(model, comandos).model, moveisSugeridos: comandos.length };
+  } catch {
+    return { modelo: model, moveisSugeridos: 0 };
+  }
+}
+
+/**
  * A cena do corte da unidade. `mobiliarSugerido` (padrão: só quando a unidade não tem móvel nenhum) põe na CÓPIA do
  * modelo o kit mínimo de cada ambiente — o estudo não muda.
  */
@@ -196,22 +215,7 @@ export function cenaDoDecorado(
 
   // A cópia mobiliada: o kit de cada ambiente da unidade, só quando pedido (padrão: unidade sem móvel).
   const mobiliar = opcoes.mobiliarSugerido ?? p.moveis.size === 0;
-  let modelo = model;
-  let moveisSugeridos = 0;
-  if (mobiliar) {
-    const ambientes = model.spaces.filter((s) => p.ambienteIds.has(s.id));
-    // Na cópia, o kit entra como peça comum: "sugerida" o 3D desenha translúcida e verde — na imagem de venda, não.
-    const comandos = comandosDeMobiliario(ambientes.map((s) => mobiliarDoAmbiente(model, s)), p.levelId, model).map((c) => (c.type === 'AddComponente' ? { ...c, sugerido: false } : c));
-    if (comandos.length > 0) {
-      try {
-        modelo = applyBatch(model, comandos).model;
-        moveisSugeridos = comandos.length;
-      } catch {
-        // Kit que o kernel recusa não derruba o corte: sai sem a sugestão.
-        modelo = model;
-      }
-    }
-  }
+  const { modelo, moveisSugeridos } = mobiliar ? comMobiliarioSugerido(model, p) : { modelo: model, moveisSugeridos: 0 };
 
   // Esconde o que não é da unidade: paredes do pavimento que não a cercam e móveis fora dela.
   const ocultos = new Set<string>();

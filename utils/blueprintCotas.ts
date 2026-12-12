@@ -172,8 +172,37 @@ export function pecasForaDoLado(model: BlueprintModel, level: Level, lado: LadoD
   return Math.round(alcance);
 }
 
+/**
+ * O anel sem as PONTAS de largura zero: o vértice em que o contorno vai e VOLTA pela mesma reta (p → q → r colineares,
+ * com r para trás) e o vértice repetido. Acontece no desenho importado (DXF) e na unidade recortada do prédio: sem
+ * limpar, a volta entra no lado como "intermediário" FORA dele, e a cadeia parcial sai com cota negativa (−1,55 na
+ * planta do Garden, 12/12/2026).
+ */
+function semPontas(anel: Point[]): Point[] {
+  const pts = [...anel];
+  let mudou = true;
+  while (mudou && pts.length >= 3) {
+    mudou = false;
+    for (let i = 0; i < pts.length && pts.length >= 3; i++) {
+      const p = pts[(i + pts.length - 1) % pts.length];
+      const q = pts[i];
+      const r = pts[(i + 1) % pts.length];
+      const repetido = Math.abs(q.x - p.x) < 1 && Math.abs(q.y - p.y) < 1;
+      const cross = (q.x - p.x) * (r.y - q.y) - (q.y - p.y) * (r.x - q.x);
+      const volta = Math.abs(cross) < 1 && (q.x - p.x) * (r.x - q.x) + (q.y - p.y) * (r.y - q.y) < 0;
+      if (repetido || volta) {
+        pts.splice(i, 1);
+        mudou = true;
+        i--;
+      }
+    }
+  }
+  return pts;
+}
+
 /** Funde arestas colineares consecutivas do anel em lados. */
-export function ladosDoContorno(anel: Point[]): LadoDoContorno[] {
+export function ladosDoContorno(anelOriginal: Point[]): LadoDoContorno[] {
+  const anel = semPontas(anelOriginal);
   const n = anel.length;
   if (n < 3) return [];
 

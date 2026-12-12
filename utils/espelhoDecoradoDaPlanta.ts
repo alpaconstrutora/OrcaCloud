@@ -76,7 +76,7 @@ export type ResultadoDaCena = { ok: true; cena: CenaDoDecorado } | { ok: false; 
 const dentro = (anel: readonly Point[], p: Point) => anel.length >= 3 && pointInPolygon(anel as Point[], p);
 
 /** FNV-1a de 32 bits em hexadecimal — estável entre navegadores, sem dependência. */
-function fnv1a(texto: string): string {
+export function fnv1a(texto: string): string {
   let h = 0x811c9dc5;
   for (let i = 0; i < texto.length; i++) {
     h ^= texto.charCodeAt(i);

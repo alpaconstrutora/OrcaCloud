@@ -185,7 +185,25 @@ Garden, por ordem:
   os mesmos); `DesenhistaCanvas` exportado. Harness `docs/spikes/planta-no-espelho/` (o payload do estudo entra por arquivo
   LOCAL, nunca no repositório). Rodado no rascunho do Garden: as 8 tipologias nos 3 estilos e o Térreo com as 8 unidades,
   0 erro de console. Imagens mostradas ao usuário antes da P1.
-- [ ] P1 · [ ] P2 · [ ] P3 · [ ] caso real
+- [x] **P1 (11–12/12/2026)** — planta da unidade nos 3 estilos com os pinos dos cômodos.
+  - **Banco:** migration `aplicar_20271211200000_planta_da_planta_no_espelho.sql` (ensaiada e aplicada com autorização em
+    11/12): colunas `origem`, `planta_assinatura`, `planta_estudo_id`, `tecnica_*`, `com_medidas_*`, `pinos` em
+    `empreendimento_tipologia_plantas`, com os CHECKs; as duas funções do Espelho entregam origem, estilos e pinos (sem
+    caminho de arquivo nem assinatura). `fn_espelho_publico_get` e `fn_investor_portal_get_espelho` repassam cada planta
+    inteira (conferido no banco em 12/12).
+  - **Planta:** Tela Unidades ganhou a coluna "Planta no Espelho" e o botão (`EnviarPlantaDaUnidade`): gera os 3 PNGs
+    no navegador (`plantaEmPng`), mostra a prévia com os pinos e grava (`gravarPlantaDaPlanta`). A situação usa a
+    assinatura da PLANTA (a do corte + os nomes de venda: renomear o cômodo desatualiza a planta, não o corte).
+  - **Empreendimento:** a seção de plantas diz "Gerada pela Planta em … · 3 estilos · N cômodos" ou "Imagem enviada";
+    trocar à mão a gerada pede confirmação (estilos e pinos saem).
+  - **Portais:** a ficha abre `PlantaDaUnidadeNoEspelho` — seletor só com os estilos que existem, pinos, cartão do
+    cômodo com área e a foto do decorado de mesmo nome ("Dormitório 1" acha "Dormitório"), selo de origem.
+  - **Mesmo enquadramento nos 3 estilos** (`planejarOsTresEstilos`): os pinos valem para todos.
+  - **Cotas:** os negativos vinham do CONTORNO com pontas de largura zero (vai e volta pela mesma reta) — o
+    intermediário caía fora do lado. Corrigido na raiz (`ladosDoContorno` tira as pontas; vale também para as
+    pranchas). As cotas de cada cômodo ainda se sobrepõem no desenho importado: a **técnica ficou só com as cotas
+    gerais** (a decisão do usuário para esse caso), em linha, sem cor, com mobiliário.
+- [ ] P2 · [ ] P3 · [ ] caso real
 
 ### Decisões tomadas na P0 (para o usuário corrigir se discordar)
 
@@ -206,7 +224,7 @@ Garden, por ordem:
   ter os andares desenhados (ou de o andar-tipo ser marcado como tipo dos demais).
 - Os cômodos vêm todos como "Ambiente NN" (por isso o nome de venda pelo uso).
 - As cotas da técnica e da "com medidas" saem com pedaços de 0,05–0,08 m e alguns valores negativos ("-1,68") — o motor
-  de cadeias (`cadeiasPorLado`) é o mesmo da prancha; a investigar na P1.
+  de cadeias (`cadeiasPorLado`) é o mesmo da prancha; a investigar na P1. **Resolvido na P1** (ver Estado).
 
 ## Riscos
 

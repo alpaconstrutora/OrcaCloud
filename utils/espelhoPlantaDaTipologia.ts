@@ -7,6 +7,24 @@
  * estoque), então o casamento é pela CHAVE: sem acento, caixa nem espaço sobrando. Puro.
  */
 
+/**
+ * Os ESTILOS da planta gerada pela Planta Inteligente (P1 de docs/planos/2026-12-11-planta-inteligente-no-espelho.md):
+ * a humanizada é a `imagem_url`; a técnica e a "com medidas" vêm junto. A enviada à mão só tem a humanizada.
+ */
+export type EstiloDaPlanta = 'HUMANIZADA' | 'TECNICA' | 'COM_MEDIDAS';
+export const ESTILOS_DA_PLANTA: readonly EstiloDaPlanta[] = ['HUMANIZADA', 'TECNICA', 'COM_MEDIDAS'];
+export const ROTULO_DO_ESTILO: Record<EstiloDaPlanta, string> = { HUMANIZADA: 'Humanizada', TECNICA: 'Técnica', COM_MEDIDAS: 'Com medidas' };
+
+/** Um cômodo marcado na planta: posição em fração (0–1) da imagem, o nome de venda e a área útil (m², 2 casas). */
+export interface PinoDoComodo {
+  x: number;
+  y: number;
+  nome: string;
+  area_m2: number;
+}
+
+export type OrigemDaPlanta = 'ENVIADA' | 'PLANTA';
+
 /** A planta gravada (`empreendimento_tipologia_plantas`), como o banco e as RPCs dos portais a devolvem. */
 export interface PlantaDaTipologia {
   id?: string;
@@ -17,6 +35,82 @@ export interface PlantaDaTipologia {
   tipologia_chave: string;
   imagem_url: string;
   imagem_path?: string;
+  /** P1: ENVIADA (à mão) ou PLANTA (gerada pela Planta Inteligente). Ausente = ENVIADA (banco antes da migration). */
+  origem?: OrigemDaPlanta;
+  tecnica_url?: string | null;
+  com_medidas_url?: string | null;
+  /** Só o cadastro lê (os portais não recebem): os arquivos dos estilos, a assinatura do desenho e o estudo. */
+  tecnica_path?: string | null;
+  com_medidas_path?: string | null;
+  planta_assinatura?: string | null;
+  planta_estudo_id?: string | null;
+  updated_at?: string | null;
+  pinos?: unknown;
+}
+
+/** O que a ficha precisa da planta: a imagem de cada estilo que existe e os pinos dos cômodos. */
+export interface PlantaNaFicha {
+  origem: OrigemDaPlanta;
+  /** Sempre tem HUMANIZADA (a `imagem_url`); os outros só na gerada pela Planta. */
+  estilos: Partial<Record<EstiloDaPlanta, string>> & { HUMANIZADA: string };
+  pinos: PinoDoComodo[];
+}
+
+const numeroEntre0e1 = (v: unknown): v is number => typeof v === 'number' && Number.isFinite(v) && v >= 0 && v <= 1;
+
+/** Os pinos como vieram do banco, sem o que estiver torto (posição fora da imagem, sem nome). Nunca derruba a ficha. */
+export function pinosDaColuna(v: unknown): PinoDoComodo[] {
+  if (!Array.isArray(v)) return [];
+  const out: PinoDoComodo[] = [];
+  for (const p of v) {
+    if (!p || typeof p !== 'object') continue;
+    const { x, y, nome, area_m2 } = p as Record<string, unknown>;
+    if (!numeroEntre0e1(x) || !numeroEntre0e1(y) || typeof nome !== 'string' || !nome.trim()) continue;
+    out.push({ x, y, nome: nome.trim(), area_m2: typeof area_m2 === 'number' && Number.isFinite(area_m2) && area_m2 > 0 ? area_m2 : 0 });
+  }
+  return out;
+}
+
+/** A planta da ficha a partir da linha gravada; sem imagem = null. */
+export function plantaNaFicha(p: PlantaDaTipologia | null | undefined): PlantaNaFicha | null {
+  const humanizada = (p?.imagem_url ?? '').trim();
+  if (!p || !humanizada) return null;
+  const origem: OrigemDaPlanta = p.origem === 'PLANTA' ? 'PLANTA' : 'ENVIADA';
+  const estilos: PlantaNaFicha['estilos'] = { HUMANIZADA: humanizada };
+  if (origem === 'PLANTA') {
+    if (p.tecnica_url?.trim()) estilos.TECNICA = p.tecnica_url.trim();
+    if (p.com_medidas_url?.trim()) estilos.COM_MEDIDAS = p.com_medidas_url.trim();
+  }
+  return { origem, estilos, pinos: origem === 'PLANTA' ? pinosDaColuna(p.pinos) : [] };
+}
+
+/** Chave → planta da ficha. Com duas plantas para a mesma chave, vale a primeira (dois empreendimentos no mesmo prédio). */
+export function plantasNaFichaPorChave(plantas: readonly PlantaDaTipologia[] | null | undefined): Map<string, PlantaNaFicha> {
+  const m = new Map<string, PlantaNaFicha>();
+  for (const p of plantas ?? []) {
+    const chave = p.tipologia_chave || chaveDaTipologia(p.tipologia);
+    const f = plantaNaFicha(p);
+    if (chave && f && !m.has(chave)) m.set(chave, f);
+  }
+  return m;
+}
+
+/**
+ * O trecho da planta nos dados da ficha (como `decoradoParaAFicha`): `plantaUrl` é a humanizada (a miniatura) e
+ * `planta` traz os estilos e os pinos. Unidade sem tipologia, ou tipologia sem planta = `plantaUrl: null`, sem `planta`.
+ */
+export function plantaParaAFicha(
+  porChave: ReadonlyMap<string, PlantaNaFicha>,
+  tipologia: string | null | undefined,
+): { plantaUrl: string | null; planta?: PlantaNaFicha } {
+  const chave = chaveDaTipologia(tipologia);
+  const planta = chave ? porChave.get(chave) : undefined;
+  return planta ? { plantaUrl: planta.estilos.HUMANIZADA, planta } : { plantaUrl: null };
+}
+
+/** O selo da planta nos portais — o mesmo do decorado: a gerada pela Planta tem mobiliário sugerido. */
+export function seloDaPlanta(origem: OrigemDaPlanta): string {
+  return origem === 'PLANTA' ? 'Gerada do projeto · mobiliário ilustrativo' : 'Imagem ilustrativa';
 }
 
 /** "Tipo 1", " tipo  1 " e "TIPO 1" são a mesma tipologia. Vazio = sem tipologia (''). */
@@ -27,22 +121,6 @@ export function chaveDaTipologia(tipologia: string | null | undefined): string {
     .toLowerCase()
     .replace(/\s+/g, ' ')
     .trim();
-}
-
-/** Chave → URL da imagem. Com duas plantas para a mesma chave (dois empreendimentos no mesmo prédio), vale a primeira. */
-export function plantasPorChave(plantas: readonly PlantaDaTipologia[] | null | undefined): Map<string, string> {
-  const m = new Map<string, string>();
-  for (const p of plantas ?? []) {
-    const chave = p.tipologia_chave || chaveDaTipologia(p.tipologia);
-    if (chave && p.imagem_url && !m.has(chave)) m.set(chave, p.imagem_url);
-  }
-  return m;
-}
-
-/** A planta da unidade: a da tipologia dela. Unidade sem tipologia, ou tipologia sem planta = null. */
-export function plantaDaUnidade(porChave: ReadonlyMap<string, string>, tipologia: string | null | undefined): string | null {
-  const chave = chaveDaTipologia(tipologia);
-  return chave ? (porChave.get(chave) ?? null) : null;
 }
 
 export interface TipologiaDoEmpreendimento {

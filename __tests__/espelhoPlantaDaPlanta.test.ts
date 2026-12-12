@@ -16,6 +16,7 @@ import {
   nomesDeVenda,
   pinosDosComodos,
   planejarDesenho,
+  planejarOsTresEstilos,
   tamanhoDaImagem,
   unidadesNoPavimento,
   type DesenhoDaPlanta,
@@ -155,13 +156,13 @@ describe('planejarDesenho — os três estilos, sem carimbo, na caixa', () => {
     expect(comCarimbo.textos().some((t) => t.includes(`1:${DENOMINADOR_DA_PLANTA}`))).toBe(true);
   });
 
-  it('humanizada sem cota; técnica com todas; com medidas só as gerais (menos que a técnica, mais que zero)', () => {
+  it('humanizada sem cota; técnica e com medidas só com as gerais (as mesmas nas duas)', () => {
     const { m, u101 } = predio();
     const mod = unidade(m, u101).modelo;
     const n = (e: EstiloDaPlanta) => cotas(prova(desenho(mod, e))).length;
     expect(n('HUMANIZADA')).toBe(0);
     expect(n('COM_MEDIDAS')).toBeGreaterThan(0);
-    expect(n('TECNICA')).toBeGreaterThan(n('COM_MEDIDAS'));
+    expect(n('TECNICA')).toBe(n('COM_MEDIDAS'));
   });
 
   it('tudo o que se desenha cai dentro da imagem (0 a largura × 0 a altura)', () => {
@@ -238,6 +239,23 @@ describe('pinos e polígonos em fração da imagem', () => {
       expect(xMundo).toBeLessThan(6100);
       expect(yMundo).toBeGreaterThan(0);
       expect(yMundo).toBeLessThan(3100);
+    }
+  });
+
+  it('planejarOsTresEstilos: a mesma caixa e os MESMOS pinos nos três estilos, e tudo de cada um cabe nela', () => {
+    const { m, u101 } = predio();
+    const u = unidade(m, u101);
+    const tres = planejarOsTresEstilos(u.modelo, '101')!;
+    const pinos = ESTILOS_DA_PLANTA.map((e) => pinosDosComodos(tres[e], u.ambientes));
+    expect(pinos[1]).toEqual(pinos[0]);
+    expect(pinos[2]).toEqual(pinos[0]);
+    for (const e of ESTILOS_DA_PLANTA) {
+      expect(tres[e].caixa).toEqual(tres.HUMANIZADA.caixa);
+      const sozinho = desenho(u.modelo, e).caixa;
+      expect(tres[e].caixa.x).toBeLessThanOrEqual(sozinho.x);
+      expect(tres[e].caixa.y).toBeLessThanOrEqual(sozinho.y);
+      expect(tres[e].caixa.x + tres[e].caixa.largura).toBeGreaterThanOrEqual(sozinho.x + sozinho.largura);
+      expect(tres[e].caixa.y + tres[e].caixa.altura).toBeGreaterThanOrEqual(sozinho.y + sozinho.altura);
     }
   });
 

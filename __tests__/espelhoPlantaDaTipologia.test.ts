@@ -3,7 +3,7 @@
  * planta cadastrada, e a lista do cadastro. Puro. Plano: docs/planos/2026-11-09-espelho-de-vendas-3d.md.
  */
 import { describe, expect, it } from 'vitest';
-import { chaveDaTipologia, plantaDaUnidade, plantasPorChave, recortarPelaTorre, textoDaAreaPrivativa, tipologiasDoEmpreendimento, type PlantaDaTipologia } from '../utils/espelhoPlantaDaTipologia';
+import { chaveDaTipologia, pinosDaColuna, plantaNaFicha, plantaParaAFicha, plantasNaFichaPorChave, recortarPelaTorre, seloDaPlanta, textoDaAreaPrivativa, tipologiasDoEmpreendimento, type PlantaDaTipologia } from '../utils/espelhoPlantaDaTipologia';
 
 const planta = (tipologia: string, url = `https://x/${tipologia}.png`): PlantaDaTipologia => ({ id: `p-${tipologia}`, tipologia, tipologia_chave: chaveDaTipologia(tipologia), imagem_url: url });
 
@@ -22,27 +22,68 @@ describe('chaveDaTipologia', () => {
   });
 });
 
-describe('plantaDaUnidade', () => {
-  const porChave = plantasPorChave([planta('Tipo 1'), planta('Tipo 2')]);
+describe('plantaParaAFicha', () => {
+  const porChave = plantasNaFichaPorChave([planta('Tipo 1'), planta('Tipo 2')]);
 
   it('acha a planta pela tipologia, escrita de outro jeito', () => {
-    expect(plantaDaUnidade(porChave, 'TIPO  1')).toBe('https://x/Tipo 1.png');
+    expect(plantaParaAFicha(porChave, 'TIPO  1').plantaUrl).toBe('https://x/Tipo 1.png');
   });
 
-  it('unidade sem tipologia, ou tipologia sem planta: null', () => {
-    expect(plantaDaUnidade(porChave, null)).toBeNull();
-    expect(plantaDaUnidade(porChave, '')).toBeNull();
-    expect(plantaDaUnidade(porChave, 'Tipo 9')).toBeNull();
+  it('unidade sem tipologia, ou tipologia sem planta: plantaUrl null e sem `planta`', () => {
+    for (const t of [null, '', 'Tipo 9']) expect(plantaParaAFicha(porChave, t)).toEqual({ plantaUrl: null });
   });
 
   it('duas plantas com a mesma chave: vale a primeira; planta sem URL não entra', () => {
-    const m = plantasPorChave([planta('Tipo 1', 'https://x/a.png'), planta('tipo 1', 'https://x/b.png'), planta('Tipo 3', '')]);
-    expect(m.get('tipo 1')).toBe('https://x/a.png');
+    const m = plantasNaFichaPorChave([planta('Tipo 1', 'https://x/a.png'), planta('tipo 1', 'https://x/b.png'), planta('Tipo 3', '')]);
+    expect(m.get('tipo 1')!.estilos.HUMANIZADA).toBe('https://x/a.png');
     expect(m.has('tipo 3')).toBe(false);
   });
 
   it('lista ausente não estoura', () => {
-    expect(plantasPorChave(null).size).toBe(0);
+    expect(plantasNaFichaPorChave(null).size).toBe(0);
+  });
+});
+
+describe('plantaNaFicha (P1 da Planta no Espelho)', () => {
+  const pino = { x: 0.25, y: 0.5, nome: 'Sala', area_m2: 18.4 };
+  const gerada: PlantaDaTipologia = {
+    ...planta('Tipo 1'),
+    origem: 'PLANTA',
+    tecnica_url: 'https://x/t.png',
+    com_medidas_url: 'https://x/m.png',
+    pinos: [pino],
+  };
+
+  it('a gerada pela Planta traz os três estilos e os pinos', () => {
+    expect(plantaNaFicha(gerada)).toEqual({
+      origem: 'PLANTA',
+      estilos: { HUMANIZADA: 'https://x/Tipo 1.png', TECNICA: 'https://x/t.png', COM_MEDIDAS: 'https://x/m.png' },
+      pinos: [pino],
+    });
+  });
+
+  it('a enviada à mão (ou linha de antes da migration) só tem a humanizada, sem pinos — mesmo com sobra nas colunas', () => {
+    expect(plantaNaFicha({ ...gerada, origem: 'ENVIADA' })).toEqual({ origem: 'ENVIADA', estilos: { HUMANIZADA: 'https://x/Tipo 1.png' }, pinos: [] });
+    expect(plantaNaFicha(planta('Tipo 1'))!.origem).toBe('ENVIADA');
+  });
+
+  it('estilo sem URL fica de fora; sem a humanizada não há planta', () => {
+    expect(plantaNaFicha({ ...gerada, tecnica_url: '  ' })!.estilos).toEqual({ HUMANIZADA: 'https://x/Tipo 1.png', COM_MEDIDAS: 'https://x/m.png' });
+    expect(plantaNaFicha({ ...gerada, imagem_url: '' })).toBeNull();
+    expect(plantaNaFicha(null)).toBeNull();
+  });
+
+  it('pino torto não derruba a ficha: só ele sai', () => {
+    expect(pinosDaColuna([pino, { ...pino, x: 1.2 }, { ...pino, y: Number.NaN }, { ...pino, nome: ' ' }, null, 'x', { ...pino, area_m2: 'grande' }])).toEqual([
+      pino,
+      { ...pino, area_m2: 0 },
+    ]);
+    expect(pinosDaColuna({ x: 1 })).toEqual([]);
+  });
+
+  it('o selo diz de onde a planta veio', () => {
+    expect(seloDaPlanta('PLANTA')).toMatch(/projeto/);
+    expect(seloDaPlanta('ENVIADA')).toBe('Imagem ilustrativa');
   });
 });
 

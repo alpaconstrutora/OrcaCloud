@@ -110,4 +110,26 @@ describe('PlantasPorTipologiaSecao', () => {
         expect(within(cartao).queryByTitle('Remover imagem')).toBeNull();
         expect(within(cartao).queryByText('Trocar')).toBeNull();
     });
+
+    // P1 da Planta no Espelho (12/12/2026): de onde a planta veio, e trocar a gerada à mão pede confirmação.
+    it('a gerada pela Planta diz isso (estilos e cômodos); a enviada à mão diz "Imagem enviada"', async () => {
+        servico.listar.mockResolvedValue([
+            TIPO2,
+            { ...TIPO2, id: 'p1', tipologia: 'Tipo 1', tipologia_chave: 'tipo 1', origem: 'PLANTA', tecnica_url: 'https://x/t.png', com_medidas_url: 'https://x/m.png', updated_at: '2026-12-11T12:00:00Z', pinos: [{ x: 0.1, y: 0.2, nome: 'Sala', area_m2: 18 }, { x: 2, y: 0, nome: 'torto', area_m2: 1 }] },
+        ]);
+        montar();
+        expect((await screen.findByTestId('origem-tipo 1')).textContent).toBe('Gerada pela Planta em 11/12/2026 · 3 estilo(s) · 1 cômodo(s) marcado(s)');
+        expect(screen.getByTestId('origem-tipo 2').textContent).toBe('Imagem enviada');
+        expect(screen.queryByTestId('origem-tipo 5')).toBeNull();
+    });
+
+    it('trocar à mão a gerada pela Planta pede confirmação; recusar não grava', async () => {
+        servico.listar.mockResolvedValue([{ ...TIPO2, origem: 'PLANTA' }]);
+        confirmar.mockResolvedValue(false);
+        montar();
+        const cartao = await screen.findByTestId('planta-tipo 2');
+        fireEvent.change(cartao.querySelector('input[type=file]')!, { target: { files: [arquivo()] } });
+        await waitFor(() => expect(confirmar).toHaveBeenCalledWith(expect.objectContaining({ title: 'Trocar a planta gerada pela Planta da tipologia Tipo 2?' })));
+        expect(servico.salvar).not.toHaveBeenCalled();
+    });
 });

@@ -14,7 +14,7 @@ import ImageDropzone from '../ui/ImageDropzone';
 import { useConfirm } from '../ui/confirm';
 import { useToast } from '../../hooks/useToast';
 import { empreendimentoTipologiaPlantasService, type TipologiasNoCadastro } from '../../services/empreendimentoTipologiaPlantasService';
-import { recortarPelaTorre, textoDaAreaPrivativa, tipologiasDoEmpreendimento, type PlantaDaTipologia, type TipologiaDoEmpreendimento } from '../../utils/espelhoPlantaDaTipologia';
+import { pinosDaColuna, recortarPelaTorre, textoDaAreaPrivativa, tipologiasDoEmpreendimento, type PlantaDaTipologia, type TipologiaDoEmpreendimento } from '../../utils/espelhoPlantaDaTipologia';
 
 interface Props {
   empreendimentoId: string;
@@ -71,6 +71,16 @@ export const PlantasPorTipologiaSecao: React.FC<Props> = ({ empreendimentoId, or
   }, [empreendimentoId, buildingId, recarga]);
 
   const enviar = async (t: TipologiaDoEmpreendimento, arquivo: File) => {
+    // A gerada pela Planta tem mais do que a imagem: trocar à mão leva embora os outros estilos e os cômodos marcados.
+    if (t.planta?.origem === 'PLANTA') {
+      const ok = await confirm({
+        title: `Trocar a planta gerada pela Planta da tipologia ${t.rotulo}?`,
+        message: 'A imagem enviada fica no lugar da humanizada; os estilos técnica e com medidas e os cômodos marcados saem dos portais. Para voltar, envie de novo pela Planta (Tela Unidades).',
+        confirmLabel: 'Trocar planta',
+        variant: 'danger',
+      });
+      if (!ok) return;
+    }
     setEnviando(t.chave);
     try {
       const salva = await empreendimentoTipologiaPlantasService.salvar({ organizationId, empreendimentoId, tipologia: t.rotulo, arquivo, anterior: t.planta });
@@ -117,7 +127,7 @@ export const PlantasPorTipologiaSecao: React.FC<Props> = ({ empreendimentoId, or
         resumo={tipologias && tipologias.length > 0 ? `${comPlanta} de ${emUso} tipologia(s) com planta` : undefined}
       />
       <p className="text-xs text-gray-500">
-        A planta baixa de cada tipologia aparece na ficha da unidade no Espelho de Vendas 3D dos portais do Corretor e do Investidor. Imagem JPG, PNG ou WebP, até 5 MB.
+        A planta baixa de cada tipologia aparece na ficha da unidade no Espelho de Vendas 3D dos portais do Corretor e do Investidor. Imagem JPG, PNG ou WebP, até 5 MB — ou gerada pela Planta, na Tela Unidades do estudo (humanizada, técnica e com medidas, com os cômodos marcados).
       </p>
 
       {tipologias === null && (
@@ -144,6 +154,11 @@ export const PlantasPorTipologiaSecao: React.FC<Props> = ({ empreendimentoId, or
               {t.areaPrivativa && (
                 <p className="text-xs text-gray-600" data-testid={`area-${t.chave}`}>Área privativa {textoDaAreaPrivativa(t.areaPrivativa)}</p>
               )}
+              {/* De onde veio (P1 da Planta no Espelho): a gerada leva três estilos e os cômodos; o "desatualizada" é a
+                  Tela Unidades da Planta que sabe (só ela tem o desenho). */}
+              {t.planta && (
+                <p className="text-xs text-gray-600" data-testid={`origem-${t.chave}`}>{origemDaPlanta(t.planta)}</p>
+              )}
               <span title={somenteLeitura}>
                 <ImageDropzone
                   value={t.planta?.imagem_url ?? null}
@@ -161,5 +176,14 @@ export const PlantasPorTipologiaSecao: React.FC<Props> = ({ empreendimentoId, or
     </section>
   );
 };
+
+/** "Gerada pela Planta em 11/12/2026 · 3 estilos · 7 cômodos marcados" ou "Imagem enviada em …". */
+export function origemDaPlanta(p: PlantaDaTipologia): string {
+  const em = p.updated_at ? ` em ${new Date(p.updated_at).toLocaleDateString('pt-BR')}` : '';
+  if (p.origem !== 'PLANTA') return `Imagem enviada${em}`;
+  const estilos = 1 + (p.tecnica_url ? 1 : 0) + (p.com_medidas_url ? 1 : 0);
+  const comodos = pinosDaColuna(p.pinos).length;
+  return `Gerada pela Planta${em} · ${estilos} estilo(s) · ${comodos} cômodo(s) marcado(s)`;
+}
 
 export default PlantasPorTipologiaSecao;

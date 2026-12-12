@@ -27,14 +27,16 @@ import {
   type OpcoesExportacao,
 } from './blueprintExport';
 import { modeloDoPavimento } from './blueprintPranchas';
-import { comMobiliarioSugerido, pecasDaUnidade, type PecasDaUnidade } from './espelhoDecoradoDaPlanta';
+import { assinaturaDoDecorado, comMobiliarioSugerido, fnv1a, pecasDaUnidade, type PecasDaUnidade } from './espelhoDecoradoDaPlanta';
 import { unidadesDoPredio } from './blueprintUnidadesDoPredio';
 import { ROTULO_DO_USO_DO_APP, type RotuloDoUsoNoDesenho } from './blueprintUsosDaOrganizacao';
 import type { UsoDoAmbiente } from './blueprintKernel/model';
 
-export type EstiloDaPlanta = 'HUMANIZADA' | 'TECNICA' | 'COM_MEDIDAS';
-export const ESTILOS_DA_PLANTA: readonly EstiloDaPlanta[] = ['HUMANIZADA', 'TECNICA', 'COM_MEDIDAS'];
-export const ROTULO_DO_ESTILO: Record<EstiloDaPlanta, string> = { HUMANIZADA: 'Humanizada', TECNICA: 'Técnica', COM_MEDIDAS: 'Com medidas' };
+import { ESTILOS_DA_PLANTA, ROTULO_DO_ESTILO, type EstiloDaPlanta, type PinoDoComodo } from './espelhoPlantaDaTipologia';
+
+// Os tipos moram no módulo LEVE (os portais o carregam sem o desenho da Planta).
+export { ESTILOS_DA_PLANTA, ROTULO_DO_ESTILO };
+export type { EstiloDaPlanta, PinoDoComodo };
 
 /**
  * A escala do desenho. O texto do `desenharPlanta` tem tamanho fixo de PAPEL: em 1:50 o nome do cômodo sumia na tela
@@ -91,7 +93,9 @@ export function nomesDeVenda(
 
 const OPCOES_DO_ESTILO: Record<EstiloDaPlanta, Partial<OpcoesExportacao>> = {
   HUMANIZADA: { humanizada: true, cotas: false },
-  TECNICA: { humanizada: false, cotas: true, mobiliario: true },
+  // Só as cotas GERAIS também na técnica (decisão do usuário, 11/12): no desenho importado (DXF) as cotas de cada
+  // cômodo se sobrepõem (Garden, 12/12/2026) — a técnica é o desenho em linha, sem cor, com o mobiliário.
+  TECNICA: { humanizada: false, cotas: true, cotasGerais: true, mobiliario: true },
   COM_MEDIDAS: { humanizada: true, cotas: true, cotasGerais: true },
 };
 
@@ -361,7 +365,8 @@ export function planejarDesenho(modelo: BlueprintModel, estilo: EstiloDaPlanta, 
     revisao: 0,
     hash: '',
   };
-  const enq = enquadrar(modelo, denominador, papel, !!base.cotas);
+  // Sempre com a faixa das cotas: os três estilos ficam no MESMO lugar da folha (os pinos valem para todos).
+  const enq = enquadrar(modelo, denominador, papel, true);
   const medidor = new DesenhistaQueMede();
   desenharPlanta(medidor, modelo, opcoes, enq);
   const c = medidor.caixa();
@@ -372,6 +377,22 @@ export function planejarDesenho(modelo: BlueprintModel, estilo: EstiloDaPlanta, 
     y: enq.offsetYMm + (enq.desenhoAlturaMm - (p.y - bb.minY + folgaMm) / denominador),
   });
   return { modelo, estilo, opcoes, enq, caixa, noPapel };
+}
+
+/**
+ * Os três estilos com o MESMO enquadramento — a mesma caixa (a que cabe os três) e o mesmo `noPapel` —, para os pinos e
+ * os polígonos servirem a qualquer um. `null` = nada a desenhar.
+ */
+export function planejarOsTresEstilos(modelo: BlueprintModel, titulo = ''): Record<EstiloDaPlanta, DesenhoDaPlanta> | null {
+  const desenhos = ESTILOS_DA_PLANTA.map((e) => planejarDesenho(modelo, e, titulo));
+  if (desenhos.some((d) => !d)) return null;
+  const ds = desenhos as DesenhoDaPlanta[];
+  const x0 = Math.min(...ds.map((d) => d.caixa.x));
+  const y0 = Math.min(...ds.map((d) => d.caixa.y));
+  const x1 = Math.max(...ds.map((d) => d.caixa.x + d.caixa.largura));
+  const y1 = Math.max(...ds.map((d) => d.caixa.y + d.caixa.altura));
+  const caixa = { x: x0, y: y0, largura: x1 - x0, altura: y1 - y0 };
+  return Object.fromEntries(ds.map((d) => [d.estilo, { ...d, caixa }])) as Record<EstiloDaPlanta, DesenhoDaPlanta>;
 }
 
 /**
@@ -408,14 +429,6 @@ export function fracaoDaImagem(desenho: DesenhoDaPlanta, p: { x: number; y: numb
 // ─────────────────────────────────────────────────────────────────────────────
 // Pinos dos cômodos e polígonos das unidades
 // ─────────────────────────────────────────────────────────────────────────────
-
-export interface PinoDoComodo {
-  x: number;
-  y: number;
-  nome: string;
-  /** Área útil em m², 2 casas — a mesma escrita no desenho. */
-  area_m2: number;
-}
 
 /** O ponto em que `desenharPlanta` escreve o nome do ambiente (a média dos vértices), em mm reais. */
 function pontoDoNome(s: Space): Point {
@@ -467,4 +480,58 @@ export function unidadesNoPavimento(model: BlueprintModel, levelId: ObjectId, de
     });
   }
   return saida;
+}
+
+// ─────────────────────────────────────────────────────────────────────────────
+// O envio ao Espelho (P1): tudo o que a Tela Unidades precisa para gravar a planta da tipologia
+// ─────────────────────────────────────────────────────────────────────────────
+
+/**
+ * A assinatura da planta: a do corte (cômodos, paredes, vãos, móveis, número, tipologia — começa pelo uid da unidade,
+ * então `unidadeDaAssinatura` e `situacaoDoCorte` servem igual) mais os NOMES de venda, que a planta escreve e o pino
+ * leva. Mudou = "o desenho mudou desde o envio".
+ */
+export function assinaturaDaPlanta(model: BlueprintModel, unidadeId: ObjectId, rotuloDoUso?: RotuloDoUsoNoDesenho): string | null {
+  const base = assinaturaDoDecorado(model, unidadeId);
+  const r = base === null ? null : modeloDaUnidade(model, unidadeId, { mobiliarSugerido: false, rotuloDoUso });
+  if (!base || !r?.ok) return null;
+  return `${base}~${fnv1a(JSON.stringify(r.unidade.ambientes.map((s) => s.name ?? '').sort()))}`;
+}
+
+export interface PlantaParaOEspelho {
+  numero: string;
+  tipologia: string;
+  /** Os três estilos no mesmo enquadramento. */
+  desenhos: Record<EstiloDaPlanta, DesenhoDaPlanta>;
+  pinos: PinoDoComodo[];
+  assinatura: string;
+  moveisDoEstudo: number;
+  moveisSugeridos: number;
+}
+
+/** A planta da unidade pronta para virar os três PNGs da tipologia. As recusas são as de `modeloDaUnidade`. */
+export function plantaParaOEspelho(
+  model: BlueprintModel,
+  unidadeId: ObjectId,
+  opcoes: { mobiliarSugerido?: boolean; rotuloDoUso?: RotuloDoUsoNoDesenho } = {},
+): { ok: true; planta: PlantaParaOEspelho } | { ok: false; motivo: string } {
+  const r = modeloDaUnidade(model, unidadeId, opcoes);
+  if (!r.ok) return r;
+  const { modelo, pecas, ambientes, moveisSugeridos } = r.unidade;
+  const tipologia = (pecas.tipologia ?? '').trim();
+  const desenhos = planejarOsTresEstilos(modelo, pecas.numero);
+  const assinatura = assinaturaDaPlanta(model, unidadeId, opcoes.rotuloDoUso);
+  if (!desenhos || !assinatura) return { ok: false, motivo: 'A unidade não tem o que desenhar (sem parede nem cômodo).' };
+  return {
+    ok: true,
+    planta: {
+      numero: pecas.numero,
+      tipologia,
+      desenhos,
+      pinos: pinosDosComodos(desenhos.HUMANIZADA, ambientes),
+      assinatura,
+      moveisDoEstudo: pecas.moveis.size,
+      moveisSugeridos,
+    },
+  };
 }

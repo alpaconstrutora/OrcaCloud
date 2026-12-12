@@ -100,6 +100,24 @@ describe('ladosDoContorno', () => {
     expect(sul).toBeDefined();
     expect(sul!.intermediarios).toHaveLength(2);
   });
+
+  it('a ponta de largura zero (o contorno vai e volta pela mesma reta) não vira intermediário fora do lado', () => {
+    // Quadrado 10 × 4 m com uma "agulha" no lado sul: vai até x = 11 500 e volta a 10 000 (Garden, 12/12/2026).
+    const p = (x: number, y: number) => point(x, y);
+    const anel = [p(0, 0), p(5000, 0), p(11500, 0), p(10000, 0), p(10000, 4000), p(0, 4000)];
+    const lados = ladosDoContorno(anel);
+    expect(lados).toHaveLength(4);
+    for (const l of lados) {
+      const comp = Math.hypot(l.b.x - l.a.x, l.b.y - l.a.y);
+      for (const q of l.intermediarios) {
+        const t = ((q.x - l.a.x) * (l.b.x - l.a.x) + (q.y - l.a.y) * (l.b.y - l.a.y)) / comp;
+        expect(t).toBeGreaterThan(0);
+        expect(t).toBeLessThan(comp);
+      }
+    }
+    // Vértice repetido também some.
+    expect(ladosDoContorno([p(0, 0), p(0, 0), p(4000, 0), p(4000, 3000), p(0, 3000)])).toHaveLength(4);
+  });
 });
 
 describe('cadeiasDoLado — o caso do pedido', () => {

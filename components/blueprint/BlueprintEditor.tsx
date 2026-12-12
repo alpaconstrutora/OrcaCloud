@@ -1000,7 +1000,7 @@ import { comandosDeUso, primeirasLinhasDoRotulo } from '../../utils/blueprintAmb
 import { useUsosDoAmbiente } from '../../hooks/useUsosDoAmbiente';
 import { empreendimentoTipologiaDecoradoService } from '../../services/empreendimentoTipologiaDecoradoService';
 import { empreendimentoTipologiaPlantasService } from '../../services/empreendimentoTipologiaPlantasService';
-import { chaveDaTipologia } from '../../utils/espelhoPlantaDaTipologia';
+import { chaveDaTipologia, type PlantaDaTipologia } from '../../utils/espelhoPlantaDaTipologia';
 import type { ImagemDoDecorado } from '../../utils/espelhoDecoradoDaTipologia';
 import type { CorteGravado } from '../../utils/espelhoDecoradoDaPlanta';
 import TelaAreasNbr12721, { type SituacaoDoDocumentoNaTela } from './TelaAreasNbr12721';
@@ -10125,7 +10125,13 @@ export default function BlueprintEditor({ study, branchId, onBack, onTrocarRamo,
     const id = empreendimentoVinculado?.id || zona.empreendimentoId || empreendimentoSugerido;
     return empreendimentos.find((e) => e.id === id) ?? null;
   }, [empreendimentoVinculado, zona.empreendimentoId, empreendimentoSugerido, empreendimentos]);
-  const [decoradoNoBanco, setDecoradoNoBanco] = useState<{ empreendimentoId: string; tipologias: Set<string> | null; cortes: Map<string, ImagemDoDecorado & CorteGravado> } | null>(null);
+  const [decoradoNoBanco, setDecoradoNoBanco] = useState<{
+    empreendimentoId: string;
+    tipologias: Set<string> | null;
+    cortes: Map<string, ImagemDoDecorado & CorteGravado>;
+    /** As plantas por tipologia (P1 da Planta no Espelho); null = não deu para ler (a coluna nem aparece). */
+    plantas: Map<string, PlantaDaTipologia> | null;
+  } | null>(null);
   const [recargaDoDecorado, setRecargaDoDecorado] = useState(0);
   useEffect(() => {
     if (telaAberta !== 'unidades' || !empreendimentoDoDecorado) return;
@@ -10137,11 +10143,18 @@ export default function BlueprintEditor({ study, branchId, onBack, onTrocarRamo,
         .then((t) => new Set([...t.unidades, ...t.imoveis].map(chaveDaTipologia).filter(Boolean)))
         .catch(() => null),
       empreendimentoTipologiaDecoradoService.cortesDoEmpreendimento(e.id),
+      empreendimentoTipologiaPlantasService
+        .listar(e.id)
+        .then((ps) => new Map(ps.map((p) => [p.tipologia_chave || chaveDaTipologia(p.tipologia), p] as const)))
+        .catch((err) => {
+          console.warn('[planta] plantas do Espelho de Vendas indisponíveis:', err);
+          return null;
+        }),
     ])
-      .then(([tipologias, cortes]) => vivo && setDecoradoNoBanco({ empreendimentoId: e.id, tipologias, cortes }))
+      .then(([tipologias, cortes, plantas]) => vivo && setDecoradoNoBanco({ empreendimentoId: e.id, tipologias, cortes, plantas }))
       .catch((err) => {
         console.warn('[planta] cortes do Espelho de Vendas 3D indisponíveis:', err);
-        if (vivo) setDecoradoNoBanco({ empreendimentoId: e.id, tipologias: null, cortes: new Map() });
+        if (vivo) setDecoradoNoBanco({ empreendimentoId: e.id, tipologias: null, cortes: new Map(), plantas: null });
       });
     return () => {
       vivo = false;
@@ -10154,10 +10167,13 @@ export default function BlueprintEditor({ study, branchId, onBack, onTrocarRamo,
       empreendimento: e ? { id: e.id, nome: e.name, organizationId: e.organization_id } : null,
       tipologiasDoEmpreendimento: lido?.tipologias ?? null,
       cortes: lido?.cortes ?? new Map(),
+      // Sem Empreendimento a coluna da planta diz isso (como a do corte); lendo ou ilegível, nem aparece.
+      plantas: !e ? new Map() : (lido?.plantas ?? undefined),
+      rotuloDoUso: rotuloDoUsoNoDesenho,
       estudoId: study.id,
       onRecarregar: () => setRecargaDoDecorado((n) => n + 1),
     };
-  }, [empreendimentoDoDecorado, decoradoNoBanco, study.id]);
+  }, [empreendimentoDoDecorado, decoradoNoBanco, study.id, rotuloDoUsoNoDesenho]);
   /**
    * O SOL E OS VIZINHOS NO ESPELHO DE VENDAS 3D (E4, 04/12/2026 — docs/planos/2026-12-02-espelho-publico-do-comprador.md).
    * Como o contorno (F1b): os portais não abrem o estudo, então a gaveta de Insolação ENVIA ao Empreendimento ligado

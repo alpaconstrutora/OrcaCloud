@@ -15,6 +15,7 @@ import {
   modeloDoPavimentoDeVenda,
   pinosDosComodos,
   planejarDesenho,
+  planejarOsTresEstilos,
   tamanhoDaImagem,
   unidadesNoPavimento,
   type DesenhoDaPlanta,
@@ -97,9 +98,11 @@ function poligonos(caixa: HTMLDivElement, unidades: ReturnType<typeof unidadesNo
       continue;
     }
     vistas.add(tip);
+    // O mesmo enquadramento nos três (o que o envio grava): os pinos valem para todos.
+    const tres = planejarOsTresEstilos(r.unidade.modelo, `${u.numero}`);
+    if (!tres) continue;
     for (const estilo of ESTILOS_DA_PLANTA) {
-      const d = planejarDesenho(r.unidade.modelo, estilo, `${u.numero}`);
-      if (!d) continue;
+      const d = tres[estilo];
       const pinos = pinosDosComodos(d, r.unidade.ambientes);
       figura(`unidade-${u.numero}-${estilo}`, `${tip} (unidade ${u.numero}) · ${ROTULO_DO_ESTILO[estilo]} · ${pinos.length} pinos · ${r.unidade.moveisSugeridos} móveis sugeridos`, d, (c) => pinos.forEach((p, i) => pino(c, p.x, p.y, i + 1, `${p.nome} ${p.area_m2} m²`)));
       const t = tamanhoDaImagem(d);

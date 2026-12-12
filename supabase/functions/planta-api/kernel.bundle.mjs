@@ -7947,6 +7947,16 @@ function entidadeDoPontoEletrico(tipo) {
       return { entidade: "IFCJUNCTIONBOX", predefinido: ".USERDEFINED.", objectType: tipo };
   }
 }
+var PREDEFINIDO_DA_LOUCA = {
+  VASO: ".TOILETPAN.",
+  LAVATORIO: ".WASHHANDBASIN.",
+  BOX: ".SHOWER.",
+  TANQUE: ".SINK.",
+  // 0.122.0: os tipos novos.
+  BANHEIRA: ".BATH.",
+  BIDE: ".BIDET.",
+  CUBA_APOIO: ".WASHHANDBASIN."
+};
 function entidadeDoPontoHidraulico(tipo) {
   switch (tipo) {
     case "LAVATORIO":
@@ -8193,7 +8203,7 @@ function emitirComponente(c, ctx, localNivel) {
   const nome = c.rotulo || CATALOGO_DE_COMPONENTES[c.tipoId]?.rotulo || c.tipoId;
   const tag = rotuloCurto(c.uid, "componente");
   if (c.familia === "LOUCA") {
-    const predefinido2 = c.tipoId === "VASO" ? ".TOILETPAN." : c.tipoId === "LAVATORIO" ? ".WASHHANDBASIN." : c.tipoId === "BOX" ? ".SHOWER." : c.tipoId === "TANQUE" ? ".SINK." : ".USERDEFINED.";
+    const predefinido2 = PREDEFINIDO_DA_LOUCA[c.tipoId] ?? ".USERDEFINED.";
     return emitir(`IFCSANITARYTERMINAL(${guidDe(c.uid, `componente-${c.id}`)},${historico},${s(nome)},$,${s(c.tipoId)},${local},${produtoForma},${s(tag)},${predefinido2})`);
   }
   if (c.familia === "CLIMATIZACAO") {

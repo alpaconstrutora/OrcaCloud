@@ -30,6 +30,7 @@ import {
   Bike,
   Zap,
   Droplet,
+  Droplets,
   Flame,
   Waves,
   Plug,
@@ -751,7 +752,7 @@ const GRUPOS: { titulo: string; itens: ItemComponente[] }[] = [
       { chave: 'COMPONENTE_RACK', rotulo: 'Rack/TV', icone: Tv, ajuda: '1,60 × 0,45 m.', escolha: { tool: 'componente', componente: 'RACK' } },
       { chave: 'COMPONENTE_ESCRIVANINHA', rotulo: 'Escrivaninha', icone: Table2, ajuda: '1,20 × 0,60 m.', escolha: { tool: 'componente', componente: 'ESCRIVANINHA' } },
       // OUTRO (3c): o genérico — caixa com o nome do modelo; o que ainda não tem tipo próprio entra por aqui.
-      { chave: 'COMPONENTE_OUTRO', rotulo: 'Outro (genérico)', icone: RectangleHorizontal, ajuda: 'Caixa com o nome do modelo dentro, para o que ainda não tem tipo próprio (banheira, bidê, churrasqueira…). O ponto que pede vem do modelo.', escolha: { tool: 'componente', componente: 'OUTRO' } },
+      { chave: 'COMPONENTE_OUTRO', rotulo: 'Outro (genérico)', icone: RectangleHorizontal, ajuda: 'Caixa com o nome do modelo dentro, para o que ainda não tem tipo próprio. O ponto que pede vem do modelo.', escolha: { tool: 'componente', componente: 'OUTRO' } },
     ],
   },
   {
@@ -761,11 +762,16 @@ const GRUPOS: { titulo: string; itens: ItemComponente[] }[] = [
       { chave: 'COMPONENTE_BANCADA_SECA', rotulo: 'Bancada', icone: RectangleHorizontal, ajuda: '1,20 × 0,60 m, sem cuba.', escolha: { tool: 'componente', componente: 'BANCADA_SECA' } },
       { chave: 'COMPONENTE_GELADEIRA', rotulo: 'Geladeira', icone: Refrigerator, ajuda: '0,70 × 0,70 × 1,80 m.', escolha: { tool: 'componente', componente: 'GELADEIRA' } },
       { chave: 'COMPONENTE_FOGAO', rotulo: 'Fogão', icone: CookingPot, ajuda: '0,60 × 0,60 m.', escolha: { tool: 'componente', componente: 'FOGAO' } },
+      // 0.122.0: os tipos que entravam pelo "Outro" ganharam desenho em planta, 3D e partes próprios.
+      { chave: 'COMPONENTE_CHURRASQUEIRA', rotulo: 'Churrasqueira', icone: Flame, ajuda: '0,90 × 0,60 × 2,00 m: base, boca, coifa e o arranque da chaminé. Sem ponto.', escolha: { tool: 'componente', componente: 'CHURRASQUEIRA' } },
       { chave: 'COMPONENTE_TANQUE', rotulo: 'Tanque', icone: Waves, ajuda: '0,60 × 0,60 m; liga-se ao ponto de tanque.', escolha: { tool: 'componente', componente: 'TANQUE' } },
       { chave: 'COMPONENTE_MAQUINA', rotulo: 'Máquina de lavar', icone: WashingMachine, ajuda: '0,60 × 0,65 m; liga-se ao ponto de máquina.', escolha: { tool: 'componente', componente: 'MAQUINA' } },
       { chave: 'COMPONENTE_VASO', rotulo: 'Vaso sanitário', icone: Circle, ajuda: '0,40 × 0,65 m; liga-se ao ponto de vaso.', escolha: { tool: 'componente', componente: 'VASO' } },
       { chave: 'COMPONENTE_LAVATORIO', rotulo: 'Lavatório', icone: Droplet, ajuda: '0,50 × 0,45 m; liga-se ao ponto de lavatório.', escolha: { tool: 'componente', componente: 'LAVATORIO' } },
       { chave: 'COMPONENTE_BOX', rotulo: 'Box', icone: Bath, ajuda: '0,90 × 0,90 m; liga-se ao ponto de chuveiro.', escolha: { tool: 'componente', componente: 'BOX' } },
+      { chave: 'COMPONENTE_BANHEIRA', rotulo: 'Banheira', icone: Bath, ajuda: '1,70 × 0,75 m; liga-se ao ponto de banheira.', escolha: { tool: 'componente', componente: 'BANHEIRA' } },
+      { chave: 'COMPONENTE_BIDE', rotulo: 'Bidê', icone: Droplets, ajuda: '0,36 × 0,56 m; liga-se ao ponto de bidê.', escolha: { tool: 'componente', componente: 'BIDE' } },
+      { chave: 'COMPONENTE_CUBA_APOIO', rotulo: 'Cuba de apoio', icone: CircleDot, ajuda: '0,45 × 0,35 m, a 0,90 m do piso (sobre a bancada); liga-se ao ponto de lavatório.', escolha: { tool: 'componente', componente: 'CUBA_APOIO' } },
     ],
   },
   // MECÂNICA (20/09/2026, roadmap E11.1 — HVAC mínimo): RESERVAS DE ESPAÇO para

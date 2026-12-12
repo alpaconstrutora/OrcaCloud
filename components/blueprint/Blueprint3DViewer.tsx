@@ -112,7 +112,8 @@ import { aparenciaDaParte, corDaPeca3d } from '../../utils/blueprintAparenciaDaP
 import { coresDaEscada, geometriasDaEscada, pinturaDoGltf } from '../../utils/blueprint3dPartes';
 import { aparenciaDoMaterial } from '../../utils/blueprintPartesDoComponente';
 import type { Material } from '../../utils/blueprintMateriais';
-import { encaixeDoModelo, modeloDoTipo } from '../../utils/blueprintModelos3d';
+import { encaixeDoModelo, modeloDoTipo, temModeloProcedural } from '../../utils/blueprintModelos3d';
+import { montarModeloProcedural } from '../../utils/blueprint3dProcedural';
 import { fovVerticalGraus } from '../../utils/blueprintCamera';
 import { dimensoesDaCaptura, fracaoComConteudo, inverterLinhas } from '../../utils/blueprintCaptura';
 
@@ -455,6 +456,23 @@ function ModeloGltf({ url, giroGraus, larguraM, alturaM, profundidadeM, tipoId, 
       <primitive object={objeto} />
     </group>
   );
+}
+
+/**
+ * MODELO PROCEDURAL DE UM COMPONENTE (0.122.0, `docs/planos/2026-12-12-tipos-novos-de-componente.md`): o tipo sem `.glb`
+ * montado em código (banheira, bidê, cuba de apoio, churrasqueira) — já encaixado na caixa da peça e pintado pelos
+ * materiais das partes (`montarModeloProcedural`). A cena é DESTA peça: ao remontar ou sair, `liberar` devolve
+ * geometrias e materiais à GPU.
+ */
+function ModeloProcedural({ tipoId, larguraM, alturaM, profundidadeM, materiais, porCodigo }: { tipoId: string; larguraM: number; alturaM: number; profundidadeM: number; materiais?: Record<string, string>; porCodigo?: ReadonlyMap<string, Material> }) {
+  const chaveDosMateriais = materiais ? JSON.stringify(materiais) : '';
+  const montado = useMemo(
+    () => montarModeloProcedural(tipoId, { larguraMm: Math.round(larguraM * 1000), profundidadeMm: Math.round(profundidadeM * 1000), alturaMm: Math.round(alturaM * 1000) }, materiais, porCodigo),
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [tipoId, larguraM, alturaM, profundidadeM, chaveDosMateriais, porCodigo],
+  );
+  useEffect(() => () => montado?.liberar(), [montado]);
+  return montado ? <primitive object={montado.objeto} /> : null;
 }
 
 /** Modelo que não carrega (rede, arquivo ruim) vira a CAIXA da peça — nunca um buraco na cena. */
@@ -2066,7 +2084,8 @@ function Cena({ model, levelIds, mostrarLaje, mostrarArestas, mostrarRotulosDeRe
       const { pos, rot } = pecaNoMundo(c.at, c.rotacaoGraus, c.alturaMm, c.cotaMm ?? 0, nivel.elevationMm);
       // F10: o MODELO glTF do tipo, quando há; a peça SUGERIDA (mobiliário automático) segue caixa
       // translúcida — é proposta, e o móvel "de verdade" a faria parecer decidida.
-      out.push({ id: c.id, geom, pos, rot, cor, sugerido: !!c.sugerido, modelo: c.sugerido ? null : modeloDoTipo(c.tipoId), m: { larguraM: c.larguraMm * S, alturaM: c.alturaMm * S, profundidadeM: c.profundidadeMm * S }, tipoId: c.tipoId, materiais: c.materiais });
+      // 0.122.0: sem `.glb`, o modelo PROCEDURAL do tipo (montado em código); sem nenhum dos dois, a caixa.
+      out.push({ id: c.id, geom, pos, rot, cor, sugerido: !!c.sugerido, modelo: c.sugerido ? null : modeloDoTipo(c.tipoId), procedural: !c.sugerido && temModeloProcedural(c.tipoId), m: { larguraM: c.larguraMm * S, alturaM: c.alturaMm * S, profundidadeM: c.profundidadeMm * S }, tipoId: c.tipoId, materiais: c.materiais });
     }
     return out;
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -2240,6 +2259,15 @@ function Cena({ model, levelIds, mostrarLaje, mostrarArestas, mostrarRotulosDeRe
                   <ModeloGltf url={c.modelo.url} giroGraus={c.modelo.giroGraus} {...c.m} tipoId={c.tipoId} materiais={c.materiais} porCodigo={materiaisPorCodigo} />
                 </Suspense>
                 {/* Selecionado: a caixa da peça em azul translúcido por cima do móvel. */}
+                {sel && (
+                  <mesh geometry={c.geom}>
+                    <meshBasicMaterial color="#2563eb" transparent opacity={0.28} depthWrite={false} />
+                  </mesh>
+                )}
+              </FalhaDoModelo>
+            ) : c.procedural ? (
+              <FalhaDoModelo reserva={caixa}>
+                <ModeloProcedural tipoId={c.tipoId} {...c.m} materiais={c.materiais} porCodigo={materiaisPorCodigo} />
                 {sel && (
                   <mesh geometry={c.geom}>
                     <meshBasicMaterial color="#2563eb" transparent opacity={0.28} depthWrite={false} />

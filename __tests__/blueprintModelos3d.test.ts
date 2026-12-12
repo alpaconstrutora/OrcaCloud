@@ -7,7 +7,7 @@ import { describe, expect, it } from 'vitest';
 import fs from 'node:fs';
 import path from 'node:path';
 import { CATALOGO_DE_COMPONENTES, TIPOS_DE_COMPONENTE, ehConjunto, type TipoDeComponente } from '../utils/blueprintKernel';
-import { MAX_PESO_DO_MODELO_KB, MODELOS_3D, encaixeDoModelo, modeloDoTipo } from '../utils/blueprintModelos3d';
+import { MAX_PESO_DO_MODELO_KB, MODELOS_3D, encaixeDoModelo, modeloDoTipo, temModeloProcedural } from '../utils/blueprintModelos3d';
 
 const PUBLIC = path.join(__dirname, '..', 'public', 'modelos-3d');
 
@@ -52,8 +52,16 @@ describe('modelos 3D — os arquivos (dado de terceiro)', () => {
     expect(lic).toMatch(/Creative Commons Zero, CC0/);
   });
 
+  it('modelo procedural (0.122.0): os tipos sem .glb que o têm; nenhum tipo tem os dois', () => {
+    for (const t of ['BANHEIRA', 'BIDE', 'CUBA_APOIO', 'CHURRASQUEIRA'] as const) {
+      expect(temModeloProcedural(t), t).toBe(true);
+      expect(modeloDoTipo(t), t).toBeNull();
+    }
+    for (const t of TIPOS_DE_COMPONENTE) expect(!!modeloDoTipo(t) && temModeloProcedural(t), t).toBe(false);
+  });
+
   it('sem modelo, de propósito: reservas de climatização, o tanque, o Outro (genérico, 3c) e os conjuntos (desenham os filhos) — esses seguem CAIXA', () => {
-    const semModelo = TIPOS_DE_COMPONENTE.filter((t) => !modeloDoTipo(t));
+    const semModelo = TIPOS_DE_COMPONENTE.filter((t) => !modeloDoTipo(t) && !temModeloProcedural(t));
     for (const t of semModelo) {
       expect(CATALOGO_DE_COMPONENTES[t].familia === 'CLIMATIZACAO' || t === 'TANQUE' || t === 'OUTRO' || ehConjunto(t), t).toBe(true);
     }

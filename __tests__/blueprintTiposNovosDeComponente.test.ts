@@ -19,6 +19,9 @@ import {
 import { pontosDaLouca, pontosEletricosDoComponente } from '../utils/blueprintPontosHidraulicos';
 import { ITENS_DA_BIBLIOTECA } from '../utils/blueprintBiblioteca';
 import { SEMENTES_DE_TIPOS } from '../utils/blueprintCatalogoDeTipos';
+import { linhasDeComponentesPorNivel } from '../utils/blueprintComponentes';
+import { fichaDoComponente } from '../components/blueprint/MenuComponentes';
+import { gerarIfc } from '../utils/blueprintIfc';
 
 export const TIPOS_NOVOS = ['BANHEIRA', 'BIDE', 'CUBA_APOIO', 'CHURRASQUEIRA'] as const satisfies readonly TipoDeComponente[];
 
@@ -94,8 +97,39 @@ describe('tipos novos — quem lê da lista', () => {
     for (const t of TIPOS_NOVOS) expect(ITENS_DA_BIBLIOTECA.find((it) => it.tipoId === t), t).toMatchObject({ rotulo: CATALOGO_DE_COMPONENTES[t].rotulo, conjunto: false });
   });
 
+  it('o menu Componentes tem TODO tipo do catálogo — o painel de componentes agrupa pela ficha do menu', () => {
+    for (const t of TIPOS_DE_COMPONENTE) expect(fichaDoComponente(`COMPONENTE_${t}`), t).not.toBeNull();
+    expect(fichaDoComponente('COMPONENTE_BANHEIRA')).toMatchObject({ rotulo: 'Banheira', grupo: 'Mobiliário — cozinha, serviço e banho' });
+    expect(fichaDoComponente('COMPONENTE_CHURRASQUEIRA')).toMatchObject({ rotulo: 'Churrasqueira', grupo: 'Mobiliário — cozinha, serviço e banho' });
+  });
+
+  it('o quadro de componentes conta cada tipo novo com o rótulo da ficha', () => {
+    let m = comPeca('BANHEIRA').m;
+    const t = m.levels[0].id;
+    m = applyBatch(m, TIPOS_NOVOS.filter((x) => x !== 'BANHEIRA').map((tipoId, i) => ({ type: 'AddComponente', levelId: t, tipoId, at: point(500 + i * 1000, 3000) }) as never)).model;
+    const linhas = linhasDeComponentesPorNivel(m).flatMap((n) => n.linhas);
+    for (const tipo of TIPOS_NOVOS) {
+      const l = linhas.find((x) => x.chave === `COMPONENTE_${tipo}`);
+      expect(l, tipo).toBeDefined();
+      expect(l!.rotulo, tipo).toContain(CATALOGO_DE_COMPONENTES[tipo].rotulo);
+    }
+  });
+
   it('"Semear padrões" de Modelos de componentes traz um modelo de cada tipo novo', () => {
     const tiposSemeados = SEMENTES_DE_TIPOS.filter((s) => s.propriedades.familia === 'COMPONENTE').map((s) => (s.propriedades as { tipoId?: string }).tipoId);
     for (const t of TIPOS_NOVOS) expect(tiposSemeados, t).toContain(t);
+  });
+});
+
+describe('tipos novos — IFC', () => {
+  it('as louças novas saem IfcSanitaryTerminal com o PredefinedType da norma; a churrasqueira, mobiliário', () => {
+    let m = comPeca('BANHEIRA').m;
+    const t = m.levels[0].id;
+    m = applyBatch(m, TIPOS_NOVOS.filter((x) => x !== 'BANHEIRA').map((tipoId, i) => ({ type: 'AddComponente', levelId: t, tipoId, at: point(500 + i * 1000, 3000) }) as never)).model;
+    const texto = gerarIfc(m, { titulo: 'Teste', revisao: 1, hash: 'hash-fixo', data: new Date('2026-12-12T12:00:00Z') });
+    expect(texto).toMatch(/IFCSANITARYTERMINAL\(.*,'BANHEIRA',.*\.BATH\.\);/);
+    expect(texto).toMatch(/IFCSANITARYTERMINAL\(.*,'BIDE',.*\.BIDET\.\);/);
+    expect(texto).toMatch(/IFCSANITARYTERMINAL\(.*,'CUBA_APOIO',.*\.WASHHANDBASIN\.\);/);
+    expect(texto).toMatch(/IFCFURNITURE\(.*,'CHURRASQUEIRA',.*\.USERDEFINED\.\);/);
   });
 });

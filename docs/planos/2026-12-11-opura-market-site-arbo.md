@@ -172,3 +172,22 @@ Site Arbo, medido em 11/12/2026:
   da rolagem; `isolate` no mapa do módulo. Teste `MarketPracaSheetMapaFixo` (falha sem a correção).
   Busca dos 85 no OpenStreetMap (desta máquina; o Photon recusa só a Supabase): 23 com lugar de
   mesmo nome perto de Cambuí; 62 rurais/desconhecidos precisam de ponto marcado por quem conhece.
+- 12/12/2026 — #1032 no ar; função v25 publicada (correção do "Não informado"). Com o "sim" do
+  usuário, gravados os **23 pontos do OpenStreetMap** (só em bairro ainda sem ponto, pelo `geom`,
+  como o app grava): anúncios sem posição 280 → 231 (os 49 esperados). Os 62 restantes o usuário
+  marca aos poucos na gaveta.
+- 12/12/2026 — **trocar o geocodificador ficou para depois.** Medido no banco: dos 227 sem
+  posição, **1** tem rua/número no endereço — o resto é só bairro, e para bairro o ponto do
+  cadastro já resolve. O 403 do Photon só pesa quando entrar fonte que publique rua.
+- 12/12/2026 — **Dias e Torres: sem leitor, por ora** (nenhuma publica rua):
+  - Dias (WordPress, 61 imóveis em `wp-sitemap-posts-property-1.xml`): estoque parado — 3
+    alterados em 2025, nenhum nos últimos 9 meses, o mais antigo de 2016 (vendidos seguem no
+    site); sem rua nem coordenada (mapa vazio), bairro só no título; `/wp-json/wp/v2/property`
+    responde 404.
+  - Torres (Wix): atualizada (25/11/2026), mas ~25 imóveis só dentro das páginas de categoria
+    (sem página por imóvel), sem bairro escrito ("centro", "bairro residencial"), outras cidades
+    na mesma lista e imóveis "VENDIDO"; preço/área só em texto livre.
+- 12/12/2026 — gaveta "Cadastrar praça": bairro **novo** sem ponto pede confirmação ao salvar
+  ("Voltar e marcar" / "Salvar assim mesmo"); bairro já gravado sem ponto não pergunta (o usuário
+  marca aos poucos), mas a gaveta mostra "N de M bairros sem ponto" e o aviso de salvo diz
+  quantos continuam sem ponto. Teste `MarketPracaSheetSemPonto` (falha sem a correção).

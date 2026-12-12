@@ -5,6 +5,7 @@ import { Loader2, MapPin, Plus, Trash2 } from 'lucide-react';
 import { Sheet, SheetHeader, SheetTitle, SheetDescription, SheetPanel, SheetFooter } from '../ui/sheet';
 import Button from '../ui/Button';
 import { useToast } from '../../hooks/useToast';
+import { useConfirm } from '../ui/confirm';
 import { opuraMarketService, type BairroSemCadastro } from '../../services/opuraMarketService';
 import type { OpuraMarketCity } from '../../types';
 
@@ -68,6 +69,7 @@ const BRASIL: [number, number] = [-15.78, -47.93];
 
 const MarketPracaSheet: React.FC<Props> = ({ open, onClose, cidades, cidadeInicialId, onSalvo }) => {
   const { showToast } = useToast();
+  const confirmar = useConfirm();
   const [cidadeId, setCidadeId] = React.useState<string>(cidadeInicialId ?? 'nova');
   const [nome, setNome] = React.useState('');
   const [uf, setUf] = React.useState('');
@@ -199,6 +201,7 @@ const MarketPracaSheet: React.FC<Props> = ({ open, onClose, cidades, cidadeInici
   const normalizar = (t: string) => t.normalize('NFD').replace(/[\u0300-\u036f]/g, '').trim().toLowerCase();
   const nomesNaLista = new Set(bairros.map((b) => normalizar(b.nome)));
   const faltandoVisiveis = faltando.filter((f) => !nomesNaLista.has(normalizar(f.nome)));
+  const semPonto = bairros.filter((b) => b.lat == null).length;
 
   const adicionarFaltante = (nomeDoBairro: string) => {
     setBairros((lista) => [...lista, { nome: nomeDoBairro, lat: null, lng: null }]);
@@ -224,6 +227,30 @@ const MarketPracaSheet: React.FC<Props> = ({ open, onClose, cidades, cidadeInici
     const repetido = nomes.find((n, i) => nomes.indexOf(n) !== i);
     if (repetido) { showToast(`O bairro "${repetido}" aparece duas vezes.`, 'error'); return; }
 
+    // Bairro NOVO sem ponto pergunta antes (12/12/2026: 85 bairros de Cambuí
+    // salvos sem ponto sem ninguém perceber). Bairro já gravado sem ponto não
+    // pergunta — quem marca aos poucos salva várias vezes —, só entra na contagem.
+    const novosSemPonto = validos.filter((b) => !b.id && b.lat == null);
+    if (novosSemPonto.length > 0) {
+      const um = novosSemPonto.length === 1;
+      const ok = await confirmar({
+        title: um ? 'Salvar bairro novo sem ponto?' : `Salvar ${novosSemPonto.length} bairros novos sem ponto?`,
+        message: (
+          <>
+            <p>
+              <strong>{novosSemPonto.map((b) => b.nome.trim()).join(', ')}</strong>{' '}
+              {um ? 'ainda não tem' : 'ainda não têm'} ponto no mapa. Sem ponto, os anúncios {um ? 'dele' : 'deles'} continuam fora do mapa.
+            </p>
+            <p className="mt-2">Para marcar, clique em "Marcar" ao lado do bairro e depois no mapa desta gaveta.</p>
+          </>
+        ),
+        confirmLabel: 'Salvar assim mesmo',
+        cancelLabel: 'Voltar e marcar',
+        variant: 'warning',
+      });
+      if (!ok) return;
+    }
+
     setSalvando(true);
     try {
       const cidade = cidadeId === 'nova'
@@ -242,7 +269,13 @@ const MarketPracaSheet: React.FC<Props> = ({ open, onClose, cidades, cidadeInici
           alterados++;
         }
       }
-      showToast(`Praça salva: ${cidade.name} - ${cidade.state}. Bairros novos: ${criados}; alterados: ${alterados}.`);
+      const semPontoAoSalvar = validos.filter((b) => b.lat == null).length;
+      showToast(
+        `Praça salva: ${cidade.name} - ${cidade.state}. Bairros novos: ${criados}; alterados: ${alterados}.` +
+          (semPontoAoSalvar === 0 ? ''
+            : semPontoAoSalvar === 1 ? ' 1 bairro continua sem ponto.'
+            : ` ${semPontoAoSalvar} bairros continuam sem ponto.`)
+      );
       setSujo(false);
       onSalvo(cidade.id);
       onClose();
@@ -319,6 +352,11 @@ const MarketPracaSheet: React.FC<Props> = ({ open, onClose, cidades, cidadeInici
             ) : (
               <div className="space-y-2">
                 {bairros.length === 0 && <p className="text-xs text-gray-500">Nenhum bairro cadastrado nesta cidade.</p>}
+                {semPonto > 0 && (
+                  <p className="text-xs text-amber-700">
+                    {semPonto} de {bairros.length} bairros sem ponto: os anúncios deles ficam fora do mapa.
+                  </p>
+                )}
                 {bairros.map((b, i) => (
                   <div key={b.id ?? `novo-${i}`} className="flex items-center gap-2">
                     <input

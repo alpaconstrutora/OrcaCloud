@@ -484,15 +484,15 @@ const OpuraMarketModule: React.FC<OpuraMarketModuleProps> = ({ organizationId, o
               onSearchChange={setBusca}
               filtroFonte={
                 <div className="flex items-center gap-3">
-                  {seletorFonte('h-9 px-3 bg-white border border-slate-200 rounded-[6px] text-xs font-semibold text-slate-600 focus:outline-none')}
+                  {seletorFonte('h-9 px-3 bg-white border border-gray-300 rounded-[6px] text-xs font-semibold text-slate-600 focus:outline-none')}
                   <select aria-label="Filtrar por tipo" value={filtroTipo} onChange={(e) => setFiltroTipo(e.target.value)}
-                    className="h-9 px-3 bg-white border border-slate-200 rounded-[6px] text-xs font-semibold text-slate-600 focus:outline-none">
+                    className="h-9 px-3 bg-white border border-gray-300 rounded-[6px] text-xs font-semibold text-slate-600 focus:outline-none">
                     <option value="Todos">Todos os tipos</option>
                     {/* O escolhido segue na lista mesmo se a fonte trocada não o tiver. */}
                     {[...new Set([...tiposDaFonte, ...(filtroTipo === 'Todos' ? [] : [filtroTipo])])].map(t => <option key={t} value={t}>{t}</option>)}
                   </select>
                   <select aria-label="Filtrar por padrão construtivo" value={filtroPadrao} onChange={(e) => setFiltroPadrao(e.target.value)}
-                    className="h-9 px-3 bg-white border border-slate-200 rounded-[6px] text-xs font-semibold text-slate-600 focus:outline-none">
+                    className="h-9 px-3 bg-white border border-gray-300 rounded-[6px] text-xs font-semibold text-slate-600 focus:outline-none">
                     <option value="Todos">Todos os padrões</option>
                     {PADROES_CONSTRUTIVOS.map(p => <option key={p} value={p}>{p}</option>)}
                     <option value={SEM_PADRAO}>Sem padrão</option>

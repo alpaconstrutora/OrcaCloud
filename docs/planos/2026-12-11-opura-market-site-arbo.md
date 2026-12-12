@@ -164,3 +164,11 @@ Site Arbo, medido em 11/12/2026:
   completava com o bloco schema.org da mesma página (`streetAddress: "Não informado"`; idem
   `postalCode` e `addressLocality`). Correção em `lerJsonLd`: `textoInformado` na rua, cidade, UF
   e CEP. Teste com a página real do TE0055_YASM, reduzida.
+- 12/12/2026 — o usuário salvou os 85 bairros de Cambuí que faltavam (gaveta "Cadastrar praça"),
+  **todos sem ponto**: com 89 bairros, o "Marcar" do fim da lista deixava o mini mapa fora da tela,
+  e o clique ia para o mapa do módulo atrás da gaveta ("clico em marcar, depois recebo o aviso de
+  clique no mapa, mas não é possível"). No print, o botão "Ver estudo da IA" do mapa do módulo
+  (`z-[1000]`) aparecia por cima da gaveta. Correção: mini mapa fixo sob o título da gaveta, fora
+  da rolagem; `isolate` no mapa do módulo. Teste `MarketPracaSheetMapaFixo` (falha sem a correção).
+  Busca dos 85 no OpenStreetMap (desta máquina; o Photon recusa só a Supabase): 23 com lugar de
+  mesmo nome perto de Cambuí; 62 rurais/desconhecidos precisam de ponto marcado por quem conhece.

@@ -431,10 +431,10 @@ function ModeloGltf({ url, giroGraus, larguraM, alturaM, profundidadeM, tipoId, 
   const { scene } = useGLTF(url);
   // Entrega 2 (3c): a chave dos materiais — o objeto da peça muda a cada comando, o conteúdo raramente.
   const chaveDosMateriais = materiais ? JSON.stringify(materiais) : '';
-  const { objeto, encaixe } = useMemo(() => {
+  const { objeto, encaixe, pintados } = useMemo(() => {
     const objeto = scene.clone(true);
     // As fatias que são parte com material ganham a cor dele — por CLONE do material: a cena do cache é compartilhada.
-    if (tipoId) pinturaDoGltf(objeto, tipoId, materiais, porCodigo);
+    const pintados = tipoId ? pinturaDoGltf(objeto, tipoId, materiais, porCodigo) : [];
     objeto.rotation.y = (giroGraus * Math.PI) / 180;
     objeto.updateMatrixWorld(true);
     const caixa = new THREE.Box3().setFromObject(objeto);
@@ -444,9 +444,12 @@ function ModeloGltf({ url, giroGraus, larguraM, alturaM, profundidadeM, tipoId, 
         o.receiveShadow = true;
       }
     });
-    return { objeto, encaixe: encaixeDoModelo({ min: caixa.min.toArray(), max: caixa.max.toArray() }, { larguraM, alturaM, profundidadeM }) };
+    return { objeto, pintados, encaixe: encaixeDoModelo({ min: caixa.min.toArray(), max: caixa.max.toArray() }, { larguraM, alturaM, profundidadeM }) };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [scene, giroGraus, larguraM, alturaM, profundidadeM, tipoId, chaveDosMateriais, porCodigo]);
+  // Os materiais clonados para pintar são desta peça: ao repintar (ou sair da cena) a GPU os libera. Os originais e as
+  // texturas são do cache do `useGLTF` e ficam.
+  useEffect(() => () => pintados.forEach((m) => m.dispose()), [pintados]);
   return (
     <group scale={encaixe.escala} position={encaixe.deslocamento}>
       <primitive object={objeto} />

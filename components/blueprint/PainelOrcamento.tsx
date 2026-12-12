@@ -2,10 +2,6 @@ import React, { useCallback, useEffect, useState } from 'react';
 import { Trash2 } from 'lucide-react';
 import type { BlueprintStudy } from '../../types/blueprint';
 import { GRUPO_DAS_PARTES_DA_ESCADA, GRUPO_DAS_PARTES_DA_ESQUADRIA, GRUPO_DAS_PECAS_DO_GUARDA_CORPO, MEDIDAS, MEDIDA_POR_ID, type MapeamentoOrcamento } from '../../utils/blueprintBudget';
-
-/** Os grupos que SOMAM a outra linha (partes, peças) saem em blocos próprios, nesta ordem, depois das linhas comuns —
- * o bloco separado deixa uma contagem dobrada visível antes de aplicar. */
-const GRUPOS_EM_BLOCO_PROPRIO: readonly string[] = [GRUPO_DAS_PARTES_DA_ESQUADRIA, GRUPO_DAS_PECAS_DO_GUARDA_CORPO, GRUPO_DAS_PARTES_DA_ESCADA];
 import { ROTULO_DO_ESTADO, termoDeBuscaDaMedida } from '../../utils/blueprintCoberturaOrcamento';
 import DatabasePickerModal from '../DatabasePickerModal';
 import PainelComposicoesDePeca from './PainelComposicoesDePeca';
@@ -23,6 +19,10 @@ import {
   saveMapping,
   type PreviaOrcamento,
 } from '../../services/blueprintBudgetService';
+
+/** Os grupos que SOMAM a outra linha (partes, peças) saem em blocos próprios, nesta ordem, depois das linhas comuns —
+ * o bloco separado deixa uma contagem dobrada visível antes de aplicar. */
+const GRUPOS_EM_BLOCO_PROPRIO: readonly string[] = [GRUPO_DAS_PARTES_DA_ESQUADRIA, GRUPO_DAS_PECAS_DO_GUARDA_CORPO, GRUPO_DAS_PARTES_DA_ESCADA];
 
 /**
  * RF-122 — de-para e envio para o orçamento da obra.

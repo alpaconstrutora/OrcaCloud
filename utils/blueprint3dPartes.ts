@@ -4,13 +4,14 @@
  *
  * - `pinturaDoGltf`: cada fatia do `.glb` que é uma parte com material ganha a cor e a opacidade dele. A cena do
  *   `useGLTF` é COMPARTILHADA entre as peças do mesmo arquivo (o clone da cena reaproveita os materiais): pintar é
- *   TROCAR o material da fatia por um clone, nunca mexer no original — senão a 1ª peça pintaria todas.
+ *   TROCAR o material da fatia por um clone, nunca mexer no original — senão a 1ª peça pintaria todas. Devolve os
+ *   clones, que o 3D libera ao repintar.
  * - `geometriasDaEscada`: a escada em duas geometrias — o piso dos degraus (topo de cada fatia) e o resto (espelho,
  *   lados e base) —, cada uma com a cor do seu material (`coresDaEscada`). A rampa não tem espelho e ignora o guardado.
  */
 import * as THREE from 'three';
 import { fatiasDaEscada, type BlueprintModel, type Escada, type ParteDoComponente, type TipoDeComponente } from './blueprintKernel';
-import type { Material } from './blueprintMateriais';
+import { opacidadeDoMaterial, type Material } from './blueprintMateriais';
 import { aparenciaDoMaterial, fatiaComCuba, parteDaFatia } from './blueprintPartesDoComponente';
 
 /** mm → m (a cena é em metros). */
@@ -28,21 +29,25 @@ export function pinturaDoGltf(
   tipoId: TipoDeComponente,
   materiais: Partial<Record<ParteDoComponente, string>> | undefined,
   porCodigo: ReadonlyMap<string, Material> | undefined,
-): void {
-  if (!materiais || !porCodigo) return;
+): THREE.Material[] {
+  if (!materiais || !porCodigo) return [];
   const clones = new Map<string, THREE.Material>();
   const pintar = (original: THREE.Material, pedaco: string, comoParte?: ParteDoComponente): THREE.Material => {
     const parte = comoParte ?? parteDaFatia(tipoId, pedaco, original.name);
+    const daBiblioteca = parte ? porCodigo.get(materiais[parte] ?? '') : undefined;
     const ap = parte ? aparenciaDoMaterial(materiais[parte], porCodigo) : null;
-    if (!ap?.cor) return original;
+    if (!daBiblioteca || !ap?.cor) return original;
     const chave = `${original.uuid}:${parte}`;
     let novo = clones.get(chave);
     if (!novo) {
       novo = original.clone();
       const comCor = novo as THREE.Material & { color?: THREE.Color };
       comCor.color?.set(ap.cor);
-      novo.opacity = ap.opacidade;
-      novo.transparent = ap.opacidade < 1;
+      // Vidro (a porta do box): material sem opacidade declarada TINGE e mantém a transparência do vidro — pintar não
+      // é emparedar. Opacidade declarada (inclusive 100%) vale como declarada (pequenos da 3c, 12/12/2026).
+      const declarada = opacidadeDoMaterial(daBiblioteca);
+      novo.opacity = declarada ?? (original.transparent ? original.opacity : 1);
+      novo.transparent = novo.opacity < 1;
       clones.set(chave, novo);
     }
     return novo;
@@ -62,6 +67,9 @@ export function pinturaDoGltf(
     }
     mesh.material = Array.isArray(mesh.material) ? mesh.material.map((m) => pintar(m, pedaco)) : pintar(mesh.material, pedaco);
   });
+  // Os clones são desta cena: quem a monta os libera (`dispose`) ao repintar ou desmontar. A geometria dividida da
+  // bancada NÃO entra — é do cache, dividida entre as bancadas do desenho.
+  return [...clones.values()];
 }
 
 const DIVIDIDAS = new WeakMap<THREE.BufferGeometry, THREE.BufferGeometry>();

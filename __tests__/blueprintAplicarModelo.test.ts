@@ -182,3 +182,37 @@ describe('modelo de componente e de escada (3c)', () => {
     expect(evap.propriedades).toMatchObject({ familia: 'COMPONENTE', tipoId: 'EVAPORADORA', cotaMm: 2200 });
   });
 });
+
+// Frente 3c, pequenos (12/12/2026): o modelo do cadastro pode trazer uma parte que o tipo não tem (linha antiga, editada à
+// mão ou de outro tipo). Aplicar ignora essa parte — antes o kernel recusava o comando inteiro ("Parte sem material").
+describe('modelo com parte que o tipo não tem', () => {
+  it('componente: só as partes do tipo vão para a peça, e o comando é aceito', () => {
+    const m0 = applyCommand(emptyModel(), { type: 'AddLevel', name: 'Térreo', elevationMm: 0, defaultHeightMm: 2800 }).model;
+    const m = applyCommand(m0, { type: 'AddComponente', levelId: m0.levels[0].id, tipoId: 'VASO', at: point(0, 0) }).model;
+    const c = m.componentes![0];
+    const cmd = comandoDoModelo({ familia: 'COMPONENTE', id: c.id, tipoId: 'VASO' }, 'Vaso branco', {
+      familia: 'COMPONENTE',
+      tipoId: 'VASO',
+      familiaDoComponente: c.familia,
+      larguraMm: c.larguraMm,
+      profundidadeMm: c.profundidadeMm,
+      alturaMm: c.alturaMm,
+      materiais: { CORPO: 'LOUCA', FRENTE: 'MDF', ASSENTO: 'PLAST' } as Record<string, string>,
+    });
+    expect(applyCommand(m, cmd).model.componentes![0].materiais).toEqual({ CORPO: 'LOUCA', ASSENTO: 'PLAST' });
+  });
+
+  it('escada: parte de componente no modelo da escada é ignorada', () => {
+    const m0 = applyCommand(emptyModel(), { type: 'AddLevel', name: 'Térreo', elevationMm: 0, defaultHeightMm: 2800 }).model;
+    const m = applyCommand(m0, { type: 'AddEscada', levelId: m0.levels[0].id, tipo: 'ESCADA', pontos: [point(0, 0), point(4200, 0)], larguraMm: 1200, alvoEspelhoMm: 175 }).model;
+    const e = m.stairs![0];
+    const cmd = comandoDoModelo({ familia: 'ESCADA', id: e.id }, 'Escada granito', {
+      familia: 'ESCADA',
+      tipo: 'ESCADA',
+      larguraMm: 1200,
+      alvoEspelhoMm: 175,
+      materiais: { DEGRAU: 'GRANITO', CORPO: 'X' } as Record<string, string>,
+    });
+    expect(applyCommand(m, cmd).model.stairs![0].materiais).toEqual({ DEGRAU: 'GRANITO' });
+  });
+});

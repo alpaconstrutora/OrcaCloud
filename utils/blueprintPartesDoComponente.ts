@@ -56,7 +56,8 @@ const FATIAS_DE_CORPO_DO_TIPO: Partial<Record<TipoDeComponente, ReadonlySet<stri
 };
 /**
  * As fatias de metal/vidro que o tipo declara como parte (o resto do metal/vidro não pinta):
- * - eletrodoméstico: o corpo deles É metal; box: o vidro das portas;
+ * - eletrodoméstico: o corpo deles É metal; máquina: o aro de metal da porta; box: o vidro das portas (segue
+ *   transparente se o material não declara opacidade — `pinturaDoGltf`);
  * - bancada: no `kitchenSink.glb` o tampo (0,42 m) e a cuba (fundo a 0,32 m) são a MESMA fatia `metal` — ela é o
  *   TAMPO, e o 3D separa a cuba pela geometria (`fatiaComCuba`, `dividirTampoECuba`). `metalLight` é a torneira (topo a
  *   0,49 m) e `metalDark` o ralo: não pintam (conferência no app, 11/12/2026).
@@ -64,7 +65,8 @@ const FATIAS_DE_CORPO_DO_TIPO: Partial<Record<TipoDeComponente, ReadonlySet<stri
  */
 const FATIAS_DO_TIPO: Partial<Record<TipoDeComponente, readonly { fatia: string; parte?: ParteDoComponente; pedaco?: 'frente' | 'corpo' }[]>> = {
   GELADEIRA: [{ fatia: 'metalLight' }],
-  MAQUINA: [{ fatia: 'metalLight' }],
+  // A porta da máquina (`washerDoor`) é o aro de `metal` — 498 triângulos; o `_defaultMat` dela são 4 (pequenos, 12/12).
+  MAQUINA: [{ fatia: 'metalLight' }, { fatia: 'metal', pedaco: 'frente' }],
   FOGAO: [{ fatia: 'metal' }],
   BOX: [{ fatia: 'glass', pedaco: 'frente' }],
   BANCADA: [{ fatia: 'metal', parte: 'TAMPO', pedaco: 'corpo' }],

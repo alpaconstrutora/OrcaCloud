@@ -105,6 +105,8 @@ import {
   urlDoDetalheConexao381,
   fonteEhConexao381,
   fonteTemColetaDiaria,
+  textoInformado,
+  pontoDoBairro,
   lotesDeLinks,
   rotasDeAnunciosArbo,
   anunciosDoMapaArbo,
@@ -155,11 +157,17 @@ function criarGeocodificador(praca: { name: string; state: string }, inicio = Da
   const cidade = praca.name;
   let ultima = 0;
   let ultimaFalha: string | null = null;
+  // Disjuntor: a primeira falha de rede ou HTTP desliga o geocodificador pelo
+  // resto da chamada. Em 12/12/2026 o Photon recusou/deixou sem resposta as
+  // chamadas da Supabase, e cada anúncio esperava até 15 s: a rodada da fonte
+  // Arbo passava de 2 minutos sem localizar nada. O que fica 'adiado' é
+  // completado depois por "Localizar anúncios sem coordenada".
+  let fora = false;
   const cache = new Map<string, Localizacao | null>();
 
   const tentar = async (consulta: ConsultaGeo): Promise<Localizacao | null | 'adiado'> => {
     if (cache.has(consulta.q)) return cache.get(consulta.q) ?? null;
-    if (Date.now() - inicio > ORCAMENTO_MS) return 'adiado';
+    if (fora || Date.now() - inicio > ORCAMENTO_MS) return 'adiado';
     const espera = ultima + INTERVALO_MS - Date.now();
     if (espera > 0) await new Promise((r) => setTimeout(r, espera));
     ultima = Date.now();
@@ -172,6 +180,7 @@ function criarGeocodificador(praca: { name: string; state: string }, inicio = Da
       });
       if (!r.ok) {
         ultimaFalha = `Geocodificador respondeu HTTP ${r.status}`;
+        fora = true;
         return 'adiado';
       }
       const dados = await r.json();
@@ -180,6 +189,7 @@ function criarGeocodificador(praca: { name: string; state: string }, inicio = Da
       return loc;
     } catch (e) {
       ultimaFalha = `Geocodificador inacessível: ${e instanceof Error ? e.message : String(e)}`;
+      fora = true;
       return 'adiado';
     }
   };
@@ -224,25 +234,27 @@ function criarGeocodificador(praca: { name: string; state: string }, inicio = Da
   };
 
   /**
-   * Localiza um anúncio: rua do anúncio, rua do CEP, bairro. Se o geocodificador
-   * não achar nada e o anúncio TRAZ o nome de um bairro cadastrado com ponto, usa
-   * o ponto do bairro (precisão 'bairro'). Só pelo nome: vínculo de bairro sem
-   * nome de origem pode ser resto do antigo "Centro" coringa.
+   * Localiza um anúncio: rua do anúncio, rua do CEP, bairro. O ponto do bairro
+   * CADASTRADO (precisão 'bairro'; só pelo nome: vínculo de bairro sem nome de
+   * origem pode ser resto do antigo "Centro" coringa) entra:
+   * - direto, sem geocodificador, quando o anúncio só tem o bairro (sem rua nem
+   *   CEP): o geocodificador também só daria um ponto de bairro, e o do cadastro
+   *   foi marcado por gente;
+   * - se o geocodificador não achar nada, ou estiver fora do ar (antes de
+   *   12/12/2026, fora do ar deixava o anúncio pendente mesmo com o ponto à mão).
    */
   const anuncio = async (a: EnderecoDoAnuncio): Promise<Localizacao | null | 'adiado'> => {
+    const doCadastro = pontoDoBairro(a.bairro, bairros);
+    const temRuaOuCep = !a.soBairro && (!!textoInformado(a.rua) || !!cepValido(a.cep));
+    if (doCadastro && !temRuaOuCep) return doCadastro;
     const cep = a.soBairro ? null : cepValido(a.cep);
     const infoCep = cep ? ruaDoCep(await buscarCep(cep), cidade) : null;
     const consultas = a.soBairro
       ? consultasDeEndereco({ bairro: a.bairro, cidade, uf: praca.state })
       : consultasComCep({ rua: a.rua, numero: a.numero, bairro: a.bairro, cidade, uf: praca.state, cep: infoCep });
     const loc = await localizar(consultas);
-    if (loc !== null) return loc;
-    const idDoBairro = casarBairro(a.bairro, bairros);
-    const b = idDoBairro ? bairros.find((x) => x.id === idDoBairro) : undefined;
-    if (b && b.centroid_lat != null && b.centroid_lng != null) {
-      return { lat: Number(b.centroid_lat), lng: Number(b.centroid_lng), precisao: 'bairro' };
-    }
-    return null;
+    if (loc !== null && loc !== 'adiado') return loc;
+    return doCadastro ?? loc;
   };
 
   return { localizar, anuncio, falha: () => ultimaFalha, usoCep: () => ({ ...usoCep }) };

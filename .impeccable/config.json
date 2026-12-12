@@ -62,6 +62,15 @@
         "value": "georgia",
         "createdAt": "2026-12-04T21:20:15.954Z",
         "reason": "plano aprovado 2026-12-04-oportunidade-landing-plano (Task 3) fixa serifa do sistema Georgia para a landing, mundo visual proprio fora do guia do app"
+      },
+      {
+        "rule": "gray-on-color",
+        "value": "*",
+        "files": [
+          "components/market/MarketFeedPanel.tsx"
+        ],
+        "createdAt": "2026-12-12T02:35:43.988Z",
+        "reason": "Claude: o cinza é disabled:text-slate-400 sobre disabled:bg-slate-100 (botão desligado), não sobre o bg-blue-600 do estado normal; linhas pré-existentes"
       }
     ]
   }

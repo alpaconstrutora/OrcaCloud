@@ -129,3 +129,25 @@ Site Arbo, medido em 11/12/2026:
   URL de 29.302 → HTTP 400; 90 links / 13.346 → 200. Correção: `lotesDeLinks` (logica.ts) fecha
   o lote por tamanho codificado (6.000), nas 5 consultas por link da function — VRSync, Conexão
   381 e página de busca tinham o mesmo risco com links longos. Teste com 149 links.
+- 12/12/2026 — com o #1027, 3 cliques gravaram **141 de 149** anúncios, sem duplicar (2ª rodada:
+  47 novos, 94 "mantidos" sem releitura — leitura incremental conferida). Mas **1 de 141** com
+  posição, e cada rodada passava de 2 min. Pedido do usuário:
+
+  > cliquei 3x. como o usuário saberá quanta vezes clicar? Esta demorando muito a importação. E assim mesmo?
+
+  Causas, lidas no `ultimo_resultado`: o Photon recusou/deixou sem resposta as chamadas da
+  Supabase ("Signal timed out", depois "Connection refused"); cada anúncio esperava até 15 s; e
+  com o geocodificador fora do ar a função deixava o anúncio pendente **sem usar o ponto do bairro
+  cadastrado** (o plano B só valia para "não achei") — os 26 do Centro, bairro com ponto, ficaram
+  sem posição. Só 4 bairros de Cambuí estão cadastrados.
+
+  Correções (PR "importar até terminar"):
+  - **tela**: "Importar agora" repete as rodadas sozinho no site Arbo, com progresso ("94 de 149
+    anúncios do site lidos"), até 8 rodadas, parando se uma rodada não progride
+    (`deveContinuarImportacao`). Conexão 381 continua uma rodada por clique (termos do site);
+  - **geocodificador**: disjuntor — a 1ª falha desliga o Photon pelo resto da chamada;
+  - anúncio só com bairro, de bairro cadastrado com ponto, usa o ponto direto (`pontoDoBairro`);
+    com o Photon fora, o ponto do bairro também entra como plano B;
+  - "Não informado"/"-"/"s/n" do site Arbo não vai mais ao geocodificador (`textoInformado`).
+  - Pendente: bairros de Cambuí sem cadastro (Água Comprida, Edith Lopes, Santa Edwirges…)
+    continuam sem posição enquanto o Photon recusar a Supabase — cadastrar os bairros com ponto.

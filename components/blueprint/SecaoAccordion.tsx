@@ -25,6 +25,11 @@ import { ChevronRight } from 'lucide-react';
  * usuário acabou de mandar receber um pavimento novo. Por isso o cabeçalho é uma
  * linha flex com DOIS filhos irmãos: o `<button>` que alterna (ocupa a folga) e
  * o slot `acoes` ao lado.
+ *
+ * O título tem PISO (8rem) e a linha quebra (11/12/2026): em Pavimentos as ações
+ * ("Importar do Empreendimento" + "Adicionar") somam ~280 px, e no painel de 307 px
+ * espremiam o botão do título até zero — "Pavimentos" sumia e o "+ Adicionar" saía
+ * cortado. Sem espaço, as ações descem para a linha de baixo, encostadas à direita.
  */
 export default function SecaoAccordion({
   titulo,
@@ -56,14 +61,14 @@ export default function SecaoAccordion({
 
   return (
     <section className="shrink-0 border-b border-slate-100">
-      <div className="flex items-center gap-1 bg-white px-2 py-1.5">
+      <div className="flex flex-wrap items-center gap-1 bg-white px-2 py-1.5">
         {alca}
         <button
           type="button"
           onClick={onAlternar}
           aria-expanded={aberta}
           aria-controls={`${idCabecalho}-corpo`}
-          className="flex min-w-0 flex-1 items-center gap-1.5 rounded-[6px] px-1 py-1 text-left text-sm font-medium text-slate-700 transition-all hover:bg-slate-50 hover:text-slate-900"
+          className="flex min-w-[8rem] flex-1 items-center gap-1.5 rounded-[6px] px-1 py-1 text-left text-sm font-medium text-slate-700 transition-all hover:bg-slate-50 hover:text-slate-900"
         >
           <ChevronRight
             aria-hidden
@@ -80,7 +85,7 @@ export default function SecaoAccordion({
             </span>
           )}
         </button>
-        {acoes && <div className="shrink-0">{acoes}</div>}
+        {acoes && <div className="ml-auto shrink-0">{acoes}</div>}
       </div>
 
       {/* Desmontado quando fechado, não escondido por CSS: o corpo carrega

@@ -68,7 +68,7 @@ function GrupoOrdenavel({ grupo }: { grupo: GrupoDoAcessoRapido }) {
       role="group"
       aria-label={grupo.rotulo}
       data-grupo-do-acesso-rapido={grupo.id}
-      className="relative flex items-center gap-1 rounded-md border border-transparent pr-1 hover:border-slate-200"
+      className="relative flex shrink-0 items-center gap-1 rounded-md border border-transparent pr-1 hover:border-slate-200"
     >
       <button
         type="button"
@@ -77,7 +77,9 @@ function GrupoOrdenavel({ grupo }: { grupo: GrupoDoAcessoRapido }) {
         {...listeners}
         aria-label={`Arrastar o grupo ${grupo.rotulo}`}
         title={`Arraste para mover o grupo "${grupo.rotulo}" (ou Espaço + setas)`}
-        className="shrink-0 cursor-grab rounded p-0.5 text-slate-300 transition-colors hover:bg-slate-100 hover:text-slate-500 active:cursor-grabbing"
+        // No dedo a alça some: a fileira rola de lado com o dedo, e arrastar a alça disputaria o
+        // mesmo gesto. A ordem dos grupos se arruma no computador e vale no tablet do mesmo jeito.
+        className="shrink-0 cursor-grab rounded p-0.5 text-slate-300 pointer-coarse:hidden transition-colors hover:bg-slate-100 hover:text-slate-500 active:cursor-grabbing"
       >
         <GripVertical className="h-3.5 w-3.5" />
       </button>
@@ -109,7 +111,8 @@ export default function AcessoRapido({ grupos, ordem, onOrdem, cauda }: Props) {
     onOrdem([...novaVisivel, ...ocultos]);
   };
   return (
-    <div className="flex flex-wrap items-center gap-x-1 gap-y-1" data-testid="acesso-rapido">
+    // No dedo, UMA linha que rola de lado (no tablet eram 3 linhas — ver `Ribbon`).
+    <div className="flex flex-wrap items-center gap-x-1 gap-y-1 pointer-coarse:flex-nowrap pointer-coarse:overflow-x-auto" data-testid="acesso-rapido">
       <DndContext sensors={sensores} collisionDetection={closestCenter} onDragEnd={aoSoltar}>
         <SortableContext items={visiveis.map((g) => g.id)} strategy={horizontalListSortingStrategy}>
           {visiveis.map((g, i) => (

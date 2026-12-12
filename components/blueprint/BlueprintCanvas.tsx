@@ -201,6 +201,7 @@ import type { PressoesDaRede } from '../../utils/blueprintPressaoDaRede';
 const SEM_PRESSOES: readonly PressoesDaRede[] = [];
 const SEM_MARCAS: readonly MarcaDeVerificacao[] = [];
 import { useRodaNaoPassiva } from '../../hooks/useRodaNaoPassiva';
+import { useToqueNoDesenho } from '../../hooks/useToqueNoDesenho';
 import { SIGLA_DO_PONTO_HIDRAULICO } from '../../utils/blueprintHidraulica';
 import { simboloDeIncendio, temSimboloDeIncendio, type PrimitivaDoSimbolo } from '../../utils/blueprintSimbolosIncendio';
 import { numeracaoDeIncendio } from '../../utils/blueprintNumeracaoIncendio';
@@ -2017,6 +2018,23 @@ export default function BlueprintCanvas({
   /** Qual prancha a vista já enquadrou. Evita reenquadrar no render seguinte. */
   const pranchaEnquadrada = useRef<string | null>(null);
   const [tamanho, setTamanho] = useState({ w: 800, h: 600 });
+  // O DEDO (tablet, 11/12/2026): um dedo é o mouse da ferramenta, dois dedos são a
+  // vista (pinça = zoom, andar junto = mover). Os tratadores são declarações de
+  // função — já existem aqui por içamento. Ver `useToqueNoDesenho`.
+  const toque = useToqueNoDesenho<HTMLCanvasElement>({
+    vista,
+    setVista,
+    escalaMin: ESCALA_MINIMA,
+    escalaMax: ESCALA_MAXIMA,
+    aoApertar: (e) => {
+      // Apertar encerra o hover: durante o arraste/laço o `aoMover` sai cedo e não o atualizaria.
+      if (curvaSobOMouse !== null) esquecerCurvaSobOMouse();
+      aoApertar(e);
+    },
+    aoMover,
+    aoSoltar,
+    aoDuploClique: aoDuploClique,
+  });
   /**
    * Última posição do ponteiro, em mm do modelo. REF, não estado: ela muda a
    * cada pixel de movimento do mouse e só é lida quando alguém aperta Ctrl+V.
@@ -12620,7 +12638,7 @@ export default function BlueprintCanvas({
         tabIndex={0}
         role="application"
         aria-label="Área de desenho da planta. Use a lista de ambientes ao lado para navegar por teclado."
-        className="block h-full w-full outline-none focus-visible:ring-2 focus-visible:ring-blue-500"
+        className="block h-full w-full touch-none outline-none focus-visible:ring-2 focus-visible:ring-blue-500"
         style={{
           cursor: arrastando ||
             movendo ||
@@ -12640,15 +12658,12 @@ export default function BlueprintCanvas({
                   ? 'crosshair'
                   : 'default',
         }}
-        onPointerMove={aoMover}
+        onPointerMove={toque.onPointerMove}
         onPointerLeave={esquecerCurvaSobOMouse}
-        onPointerDown={(e) => {
-          // Apertar encerra o hover: durante o arraste/laço o `aoMover` sai cedo e não o atualizaria.
-          if (curvaSobOMouse !== null) esquecerCurvaSobOMouse();
-          aoApertar(e);
-        }}
-        onDoubleClick={aoDuploClique}
-        onPointerUp={aoSoltar}
+        onPointerDown={toque.onPointerDown}
+        onDoubleClick={toque.onDoubleClick}
+        onPointerUp={toque.onPointerUp}
+        onPointerCancel={toque.onPointerCancel}
         onKeyDown={aoTeclar}
         // F9: a miniatura da biblioteca. Só o NOSSO tipo de arraste é aceito (texto solto de
         // outra janela não vira peça); `preventDefault` no dragover é o que libera o drop.

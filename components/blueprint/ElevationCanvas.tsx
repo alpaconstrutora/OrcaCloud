@@ -30,6 +30,7 @@ import type { UsoDoBloco } from '../../utils/blueprintKernel/model';
 import { encaixarNaVista, escalaGrafica, marcasDaRegua, medicaoNaVista, medidasDoCorte, type PontoDaVista } from '../../utils/blueprintCorteMedidas';
 import { useCanvasVista, type BBoxMundo } from '../../hooks/useCanvasVista';
 import { useRodaNaoPassiva } from '../../hooks/useRodaNaoPassiva';
+import { useToqueNoDesenho } from '../../hooks/useToqueNoDesenho';
 import { COR_DA_DISCIPLINA } from '../../utils/blueprintRede';
 import { FICHA_DO_PONTO_HIDRAULICO } from '../../utils/blueprintHidraulica';
 
@@ -324,7 +325,7 @@ export default function ElevationCanvas({
     return () => window.removeEventListener('keydown', tecla);
   }, [medindo, medA, onSairDoMedir]);
 
-  const { vista, paraTela, paraMundo, enquadrar, registrarTamanho, aoRolar, aoApontarBaixo, aoApontarMover, aoApontarCima } =
+  const { vista, setVista, escalaMin, escalaMax, paraTela, paraMundo, enquadrar, registrarTamanho, aoRolar, aoApontarBaixo, aoApontarMover, aoApontarCima } =
     useCanvasVista({ margemPx: 56 });
 
   // A roda dá zoom sem rolar a página — listener nativo, `passive: false`.
@@ -1164,33 +1165,48 @@ export default function ElevationCanvas({
     !temPerfilDoTerreno &&
     massa.length === 0;
 
+  // O DEDO (tablet, 11/12/2026): um dedo é o mouse (arrastar move a vista, tocar
+  // mede); dois dedos são pinça/mover. Ver `useToqueNoDesenho`.
+  const toque = useToqueNoDesenho<HTMLCanvasElement>({
+    vista,
+    setVista,
+    escalaMin,
+    escalaMax,
+    aoApertar: (e) => {
+      apertoRef.current = { x: e.clientX, y: e.clientY };
+      aoApontarBaixo(e);
+    },
+    aoMover: (e) => {
+      aoApontarMover(e);
+      if (medindo) setMira(pontoDoEvento(e));
+    },
+    aoSoltar: (e) => {
+      aoApontarCima(e);
+      const a = apertoRef.current;
+      apertoRef.current = null;
+      // Medir é CLIQUE (o ponteiro quase não andou); arrastar continua sendo mover a vista.
+      if (!medindo || e.button !== 0 || !a || Math.hypot(e.clientX - a.x, e.clientY - a.y) >= 4) return;
+      const p = pontoDoEvento(e).ponto;
+      if (!medA || medB) {
+        setMedA(p);
+        setMedB(null);
+      } else setMedB(p);
+    },
+  });
+
   return (
     <div ref={containerRef} className={`relative h-full w-full bg-white ${className ?? ''}`}>
       <canvas
         ref={canvasRef}
         className={`block h-full w-full touch-none ${medindo ? 'cursor-crosshair' : 'cursor-grab active:cursor-grabbing'}`}
-        onPointerDown={(e) => {
-          apertoRef.current = { x: e.clientX, y: e.clientY };
-          aoApontarBaixo(e);
-        }}
-        onPointerMove={(e) => {
-          aoApontarMover(e);
-          if (medindo) setMira(pontoDoEvento(e));
-        }}
-        onPointerUp={(e) => {
-          aoApontarCima(e);
-          const a = apertoRef.current;
-          apertoRef.current = null;
-          // Medir é CLIQUE (o ponteiro quase não andou); arrastar continua sendo mover a vista.
-          if (!medindo || e.button !== 0 || !a || Math.hypot(e.clientX - a.x, e.clientY - a.y) >= 4) return;
-          const p = pontoDoEvento(e).ponto;
-          if (!medA || medB) {
-            setMedA(p);
-            setMedB(null);
-          } else setMedB(p);
-        }}
+        onPointerDown={toque.onPointerDown}
+        onPointerMove={toque.onPointerMove}
+        onPointerUp={toque.onPointerUp}
+        onPointerCancel={toque.onPointerCancel}
         onPointerLeave={(e) => {
-          aoApontarCima(e);
+          // O dedo sai da tela DEPOIS de soltar: o gesto já terminou (e soltar a
+          // captura de um ponteiro que não existe mais lança `NotFoundError`).
+          if (e.pointerType !== 'touch') aoApontarCima(e);
           setMira(null);
         }}
       />

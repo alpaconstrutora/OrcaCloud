@@ -168,7 +168,7 @@ export default function SeletorDeVista({
         aria-expanded={aberto}
         aria-haspopup="menu"
         title="Trocar de vista"
-        className={`inline-flex items-center gap-1.5 rounded-md border px-2 py-1 text-xs font-medium transition-colors ${
+        className={`inline-flex items-center gap-1.5 rounded-md border px-2 py-1 text-xs font-medium pointer-coarse:min-h-8 transition-colors ${
           aberto
             ? 'border-blue-600 bg-blue-50 text-blue-700'
             : 'border-slate-300 bg-white text-slate-600 hover:bg-slate-50'
@@ -195,7 +195,7 @@ export default function SeletorDeVista({
                 setAberto(false);
                 onEscolher(id);
               }}
-              className={`flex w-full items-center gap-2 rounded-md px-2 py-1.5 text-left text-xs transition-colors ${
+              className={`flex w-full items-center gap-2 rounded-md px-2 py-1.5 text-left text-xs pointer-coarse:min-h-9 transition-colors ${
                 vista === id
                   ? 'font-medium text-blue-700 hover:bg-blue-50'
                   : 'text-slate-600 hover:bg-slate-50'

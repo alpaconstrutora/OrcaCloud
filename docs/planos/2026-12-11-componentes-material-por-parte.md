@@ -201,3 +201,24 @@ Para o corrimão: (a) desenhado junto com a escada, (b) seguir no guarda-corpo. 
   cama). Tipo cuja fatia não dá para separar fica só com `CORPO`.
 - Rótulos das partes por tipo.
 - A cor da escada sem material e o recorte da hachura no polígono.
+
+## Pedido de 12/12/2026 — os pequenos adiados da entrega 2
+
+Pergunta minha, ao fechar a entrega 2 (PR #1033): *"o degrau em unidade ou em metro conta os espelhos (16), não os pisos
+(15). […] Quer que passe a contar os pisos?"* Resposta do usuário (sessão 474ee34d, 12/12/2026):
+
+> sim
+> sobre os Pequenos que deixou para depois, pretende fazer em que momento?
+
+O usuário já tinha delegado o momento ("os pequenos adiados decida voce o melhor momento para ataca-los"). Decisão minha:
+agora, numa frente só (`3c-pequenos`), um PR.
+
+| # | O que muda | Como sei que terminou |
+|---|---|---|
+| 1 | Degrau em `UN`/`M` conta os PISOS (espelhos − 1; o topo do último espelho é o piso de cima — `medirEscada`). Espelho segue contando espelhos. | `blueprintBudgetPartesDaEscada.test.ts`: 16 espelhos → 15 un, 15 × 1,20 m ✅ |
+| 2 | Escada e rampa no mesmo código de degrau, item em un/m: a escada orça; a rampa vira divergência só dela (antes a linha inteira caía). | mesmo arquivo, 2 casos (un e m²) ✅ |
+| 3 | Modelo do cadastro com parte que o tipo não tem: aplicar ignora a parte (antes o kernel recusava o comando). Usa o `materiaisDasPartes` que já existia. | `blueprintAplicarModelo.test.ts`, componente e escada ✅ |
+| 4 | 3D: os materiais clonados da pintura são liberados (`dispose`) ao repintar ou desmontar a peça. | `blueprint3dPartes.test.ts`: `pinturaDoGltf` devolve só os clones ✅ |
+| 5 | Box: o vidro da porta tinge e segue transparente quando o material não declara opacidade; opacidade declarada vale. | `blueprint3dPartes.test.ts` ✅ |
+| 6 | Máquina: a Frente pinta o aro de `metal` da `washerDoor` (498 triângulos; o `_defaultMat` são 4). O vidro da escotilha não pinta. | `blueprintPartesDoComponente.test.ts` ✅ |
+| 7 | `GRUPOS_EM_BLOCO_PROPRIO` sai do meio dos imports do `PainelOrcamento`. | leitura do arquivo ✅ |

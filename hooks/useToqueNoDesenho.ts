@@ -1,5 +1,6 @@
 import { useLayoutEffect, useRef } from 'react';
 import { flushSync } from 'react-dom';
+import { canetaEncostou, modoCanetaAtual } from './useModoCaneta';
 
 /**
  * O DEDO sobre um canvas de desenho (Planta Inteligente — planta baixa, elevações e cortes).
@@ -42,6 +43,18 @@ import { flushSync } from 'react-dom';
  * válidos (depois do evento, com o dedo já fora, eles LANÇAM `NotFoundError`).
  *
  * Mouse e caneta passam direto, como sempre passaram.
+ *
+ * ─── A CANETA (11/12/2026) ──────────────────────────────────────────────────
+ *
+ * Quem desenha com caneta apoia a mão na tela. Sem cuidado, a palma era um 2º "mouse" da
+ * ferramenta junto com a caneta (laçava, movia peça). Agora:
+ *   - com a caneta ENCOSTADA ou por perto (último sinal dela há menos de
+ *     JANELA_DA_CANETA_MS — canetas que apontam sem encostar mandam movimento o tempo
+ *     todo), um dedo NOVO é ignorado — nos dois modos;
+ *   - a caneta encostando tira do caminho o gesto de dedo em andamento;
+ *   - MODO CANETA ligado (`useModoCaneta` — liga sozinho na 1ª vez que a caneta encosta;
+ *     o botão "Caneta" do editor liga/desliga): o dedo NUNCA vai para a ferramenta —
+ *     1 dedo move a vista, 2 dedos continuam sendo a pinça.
  */
 
 export interface VistaPlana {
@@ -59,6 +72,8 @@ export const LIMIAR_DO_ARRASTE_PX = 8;
 /** Dois toques dentro disto, e perto um do outro, são um duplo clique. */
 export const JANELA_DO_DUPLO_TOQUE_MS = 350;
 const RAIO_DO_DUPLO_TOQUE_PX = 24;
+/** Depois do último sinal da caneta, por quanto tempo um dedo novo ainda é tomado por mão apoiada. */
+export const JANELA_DA_CANETA_MS = 500;
 
 const clamp = (v: number, lo: number, hi: number) => Math.max(lo, Math.min(hi, v));
 
@@ -125,6 +140,12 @@ interface Estado {
   ultimoToque: { em: number; x: number; y: number } | null;
   /** O último ponteiro foi dedo — o `dblclick` nativo que o navegador gera do toque é ignorado (o nosso já valeu). */
   ultimoFoiDedo: boolean;
+  /** A caneta encostada (pointerId), ou `null`. */
+  caneta: number | null;
+  /** Quando chegou o último sinal da caneta (encostada ou apontando de perto). */
+  canetaVistaEm: number;
+  /** Modo caneta: o dedo que está movendo a vista, de onde partiu e a vista de então. */
+  arrasteDaVista: { id: number; inicio: PontoTela; v0: VistaPlana } | null;
 }
 
 /**
@@ -137,7 +158,10 @@ export function useToqueNoDesenho<E extends Element>(opcoes: OpcoesDoToque<E>) {
   useLayoutEffect(() => {
     ultimo.current = opcoes;
   });
-  const st = useRef<Estado>({ dedos: new Map(), pendente: null, entregue: null, pinca: null, ultimoToque: null, ultimoFoiDedo: false });
+  const st = useRef<Estado>({
+    dedos: new Map(), pendente: null, entregue: null, pinca: null, ultimoToque: null, ultimoFoiDedo: false,
+    caneta: null, canetaVistaEm: -Infinity, arrasteDaVista: null,
+  });
 
   const relativo = (e: EventoDePonteiro<E>, p: PontoTela): PontoTela => {
     const r = (e.currentTarget as Element).getBoundingClientRect();
@@ -149,22 +173,53 @@ export function useToqueNoDesenho<E extends Element>(opcoes: OpcoesDoToque<E>) {
     flushSync(() => ultimo.current.aoApertar(apertao));
   };
 
+  /**
+   * A caneta encostou: todo gesto de dedo sai do caminho. O que já estava com a ferramenta
+   * termina (soltura no último ponto do dedo) — senão ela ficaria com dois apertões abertos.
+   */
+  const largarOsDedos = (e: EventoDePonteiro<E>) => {
+    const s = st.current;
+    if (s.entregue !== null) {
+      const p = s.dedos.get(s.entregue);
+      s.entregue = null;
+      ultimo.current.aoSoltar(comCampos(e, { type: 'pointerup', button: 0, buttons: 0, clientX: p?.x ?? e.clientX, clientY: p?.y ?? e.clientY }));
+    }
+    s.dedos.clear();
+    s.pendente = null;
+    s.pinca = null;
+    s.arrasteDaVista = null;
+  };
+
   return {
     onPointerDown(e: EventoDePonteiro<E>) {
       const s = st.current;
       if (e.pointerType !== 'touch') {
         s.ultimoFoiDedo = false;
+        if (e.pointerType === 'pen') {
+          s.caneta = e.pointerId;
+          s.canetaVistaEm = Date.now();
+          largarOsDedos(e);
+          canetaEncostou();
+        }
         ultimo.current.aoApertar(e);
         return;
       }
+      // Mão apoiada: a caneta está encostada ou acabou de passar por perto.
+      if (s.caneta !== null || Date.now() - s.canetaVistaEm < JANELA_DA_CANETA_MS) return;
       s.ultimoFoiDedo = true;
       s.dedos.set(e.pointerId, { x: e.clientX, y: e.clientY });
       if (s.dedos.size === 1) {
+        if (modoCanetaAtual() === true) {
+          // Modo caneta: o dedo não é da ferramenta — move a vista.
+          s.arrasteDaVista = { id: e.pointerId, inicio: { x: e.clientX, y: e.clientY }, v0: ultimo.current.vista };
+          return;
+        }
         s.pendente = { id: e.pointerId, x: e.clientX, y: e.clientY };
         return;
       }
       if (s.dedos.size === 2 && s.entregue === null && !s.pinca) {
         s.pendente = null;
+        s.arrasteDaVista = null;
         const [[ia, pa], [ib, pb]] = [...s.dedos.entries()];
         s.pinca = { v0: ultimo.current.vista, ids: [ia, ib], a0: relativo(e, pa), b0: relativo(e, pb) };
       }
@@ -174,6 +229,7 @@ export function useToqueNoDesenho<E extends Element>(opcoes: OpcoesDoToque<E>) {
     onPointerMove(e: EventoDePonteiro<E>) {
       const s = st.current;
       if (e.pointerType !== 'touch') {
+        if (e.pointerType === 'pen') s.canetaVistaEm = Date.now();
         ultimo.current.aoMover(e);
         return;
       }
@@ -181,6 +237,14 @@ export function useToqueNoDesenho<E extends Element>(opcoes: OpcoesDoToque<E>) {
       if (!antes) return;
       const agora = { x: e.clientX, y: e.clientY };
       s.dedos.set(e.pointerId, agora);
+
+      if (s.arrasteDaVista?.id === e.pointerId) {
+        // Pelo ponto de PARTIDA, não somando deltas: um movimento que chega antes de o
+        // React re-renderizar leria a vista velha e o arraste perderia passos.
+        const { inicio, v0 } = s.arrasteDaVista;
+        ultimo.current.setVista({ escala: v0.escala, dx: v0.dx + (agora.x - inicio.x), dy: v0.dy + (agora.y - inicio.y) });
+        return;
+      }
 
       if (s.pinca) {
         const { v0, ids, a0, b0 } = s.pinca;
@@ -210,10 +274,18 @@ export function useToqueNoDesenho<E extends Element>(opcoes: OpcoesDoToque<E>) {
     onPointerUp(e: EventoDePonteiro<E>) {
       const s = st.current;
       if (e.pointerType !== 'touch') {
+        if (s.caneta === e.pointerId) {
+          s.caneta = null;
+          s.canetaVistaEm = Date.now();
+        }
         ultimo.current.aoSoltar(e);
         return;
       }
       s.dedos.delete(e.pointerId);
+      if (s.arrasteDaVista?.id === e.pointerId) {
+        s.arrasteDaVista = null;
+        return;
+      }
       if (s.pinca) {
         // Com menos de dois dedos a pinça acaba; o dedo que fica não vira arraste.
         if (s.dedos.size < 2) s.pinca = null;
@@ -244,11 +316,13 @@ export function useToqueNoDesenho<E extends Element>(opcoes: OpcoesDoToque<E>) {
     onPointerCancel(e: EventoDePonteiro<E>) {
       const s = st.current;
       if (e.pointerType !== 'touch') {
+        if (s.caneta === e.pointerId) s.caneta = null;
         ultimo.current.aoSoltar(e);
         return;
       }
       s.dedos.delete(e.pointerId);
       if (s.pendente?.id === e.pointerId) s.pendente = null;
+      if (s.arrasteDaVista?.id === e.pointerId) s.arrasteDaVista = null;
       if (s.pinca && s.dedos.size < 2) s.pinca = null;
       if (s.entregue === e.pointerId) {
         s.entregue = null;

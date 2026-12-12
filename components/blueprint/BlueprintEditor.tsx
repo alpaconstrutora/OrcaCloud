@@ -129,6 +129,7 @@ import {
   ZoomIn,
   ZoomOut,
   PanelRight,
+  PenLine,
   Flame,
   GitFork,
   Thermometer,
@@ -587,6 +588,7 @@ import { DndContext, KeyboardSensor, PointerSensor, closestCenter, useSensor, us
 import { SortableContext, arrayMove, sortableKeyboardCoordinates, verticalListSortingStrategy } from '@dnd-kit/sortable';
 import { usePainelRedimensionavel } from './LarguraDoPainel';
 import { useNoDedo } from '../../hooks/useNoDedo';
+import { definirModoCaneta, useModoCaneta } from '../../hooks/useModoCaneta';
 import PainelMedicoes from './PainelMedicoes';
 import PainelUnifilar from './PainelUnifilar';
 import PainelParedeSelecionada from './PainelParedeSelecionada';
@@ -1763,6 +1765,10 @@ export default function BlueprintEditor({ study, branchId, onBack, onTrocarRamo,
    * desenho esconderia justamente o que se veio ver.
    */
   const noDedo = useNoDedo();
+  // MODO CANETA (11/12/2026): `null` = nunca decidido (liga sozinho quando a caneta encosta).
+  // O botão aparece no dedo e também onde a caneta já apareceu (notebook de tela com caneta,
+  // cujo ponteiro principal é o touchpad) — senão o modo ligaria sem ter onde desligar.
+  const modoCaneta = useModoCaneta();
   const [painelNoDedo, setPainelNoDedo] = useState(false);
 
   // ── Vista: planta baixa (editável) ou uma das derivadas (read-only) ───────
@@ -15208,6 +15214,18 @@ export default function BlueprintEditor({ study, branchId, onBack, onTrocarRamo,
             >
               {rotuloSalvamento[editor.saveState]}
             </span>
+            {(noDedo || modoCaneta !== null) && (
+              <BotaoBarra
+                icone={PenLine}
+                rotulo={
+                  modoCaneta
+                    ? 'Modo caneta: ligado — a caneta desenha, o dedo só move a vista'
+                    : 'Modo caneta: desligado — o dedo também desenha'
+                }
+                onClick={() => definirModoCaneta(!modoCaneta)}
+                ativo={modoCaneta === true}
+              />
+            )}
             {noDedo && (
               // O painel no dedo (gaveta). A contagem diz que há seleção com propriedades
               // esperando atrás da gaveta fechada — senão "selecionei e nada aconteceu".

@@ -36,6 +36,14 @@ describe('gerarLancamentosDeComponentes', () => {
     expect(codigosDosComponentes(desenho())).toEqual(['X']);
   });
 
+  it('pequenos adiados: com equivalência de unidade, a memória grava a quantidade convertida e o fator', () => {
+    const eqs = new Map([['X', [{ itemCode: 'X', unidadeBase: 'CX', unidade: 'UN', fator: 0.5 }]]]);
+    const r = gerarLancamentosDeComponentes(desenho(), itens(item('X', 'CX')), CTX, eqs);
+    expect(r.entries[0].quantity).toBe(1.5);
+    expect(r.entries[0].calculationMemory).toMatchObject({ result: 1.5, variables: { unidades: 3, fator: 0.5 } });
+    expect(r.entries[0].calculationMemory!.formula).toMatch(/× fator/);
+  });
+
   it('Review Focus 4: item cotado em m² → divergência e nenhuma linha', () => {
     const r = gerarLancamentosDeComponentes(desenho(), itens(item('X', 'm²')), CTX);
     expect(r.entries).toEqual([]);

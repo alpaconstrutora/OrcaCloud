@@ -556,7 +556,7 @@ function planejarEsgotoTracado(model: BlueprintModel, hip: HipotesesDeEsgoto): P
   // ponto sem tipo.
   const loucasSemEsgoto = (model.componentes ?? [])
     .filter((c) => (indice.get(c.levelId) ?? 0) >= idxDestino && pontosDaLouca(model, c).some((p) => p.disciplina === 'ESGOTO'));
-  const nomesDasLoucas = [...new Set(loucasSemEsgoto.map((c) => c.rotulo || CATALOGO_DE_COMPONENTES[c.tipoId].rotulo))].join(', ');
+  const nomesDasLoucas = [...new Set(loucasSemEsgoto.map((c) => c.rotulo || c.modelo || CATALOGO_DE_COMPONENTES[c.tipoId].rotulo))].join(', ');
   if (todas.length === 0) return vazio(loucasSemEsgoto.length > 0
     ? `${loucasSemEsgoto.length === 1 ? 'a louça desenhada' : `${loucasSemEsgoto.length} louças desenhadas`} (${nomesDasLoucas}) ainda sem ponto de esgoto — selecione a peça e clique em "Lançar os pontos"`
     : 'coloque os aparelhos na rede de esgoto — no menu Hidráulica, os itens "· esgoto" (Vaso sanitário · esgoto, Chuveiro · esgoto…); o mesmo aparelho na água fria, ou o ponto de esgoto sem tipo, não conta', { sugeridos, trechosDaRede: rede.length, destinoId: cisDoTerreo[0].id });

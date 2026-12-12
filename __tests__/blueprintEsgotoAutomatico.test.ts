@@ -149,6 +149,16 @@ describe('planejarEsgoto — casa térrea', () => {
     expect(p.motivo).toMatch(/água fria/);
   });
 
+  it('pequenos adiados (3c): a louça com modelo aparece pelo nome do modelo, não pelo tipo ("Outro")', () => {
+    const { m, t } = nivel();
+    const comModelo = applyBatch(m, [
+      { type: 'AddComponente', levelId: t, tipoId: 'OUTRO', at: point(6200, 5400), modelo: 'Pia de apoio · 60', ligaAoPonto: 'TANQUE' },
+      esg(t, 'CAIXA_INSPECAO', 12800, 5200, -600),
+    ]).model;
+    const p = planejarEsgoto(comModelo);
+    expect(p.motivo).toMatch(/\(Pia de apoio · 60\) ainda sem ponto de esgoto/);
+  });
+
   it('a planta do usuário (27/09/2026): vaso só como LOUÇA + CI → o motivo aponta a peça e o botão do painel', () => {
     const { m, t } = nivel();
     const soLouca = applyBatch(m, [

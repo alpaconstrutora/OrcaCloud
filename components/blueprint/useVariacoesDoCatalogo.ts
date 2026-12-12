@@ -60,12 +60,16 @@ interface Opcoes<C extends ComumDoComponente | ComumDaEscada> {
 }
 
 export function useVariacoesDoCatalogo<C extends ComumDoComponente | ComumDaEscada>(o: Opcoes<C>) {
+  // Topo em "Todas" (pequenos adiados da 3c): o grupo e a unicidade do nome são da organização do modelo que se edita.
+  // Modelo novo ainda não tem organização (ela é escolhida ao gravar): confere em todas — o lado seguro.
+  const orgDoModelo = o.inicial?.organizationId ?? null;
+  const tipos = orgDoModelo ? o.tipos.filter((t) => t.organizationId === orgDoModelo) : o.tipos;
   const [inicio] = useState(() => {
     if (!o.inicial) {
       return { grupo: '', antes: [] as TipoDoCatalogo[], linhas: [{ id: null, nome: '', valores: o.valoresNovos, nomeAutomatico: true, sufixo: null }] as LinhaEditavel[] };
     }
     const grupoGravado = (o.inicial.propriedades as { grupo?: string }).grupo;
-    const antes = grupoGravado ? variacoesDoGrupoDoCatalogo(o.tipos, o.familia, grupoGravado) : [o.inicial];
+    const antes = grupoGravado ? variacoesDoGrupoDoCatalogo(tipos, o.familia, grupoGravado) : [o.inicial];
     const grupo = grupoGravado ?? o.inicial.nome;
     return {
       grupo,
@@ -80,7 +84,7 @@ export function useVariacoesDoCatalogo<C extends ComumDoComponente | ComumDaEsca
   const [selecionada, setSelecionada] = useState(() => Math.max(0, inicio.linhas.findIndex((l) => l.id === o.inicial?.id)));
 
   const variacoes = linhas.map(paraVariacao);
-  const motivo = validarGrupoDoCatalogo(o.familia, grupo, comum, variacoes, o.tipos);
+  const motivo = validarGrupoDoCatalogo(o.familia, grupo, comum, variacoes, tipos, excluidos);
   const atual = linhas[Math.min(selecionada, linhas.length - 1)];
 
   const renomear = (l: LinhaEditavel, g: string): LinhaEditavel => {

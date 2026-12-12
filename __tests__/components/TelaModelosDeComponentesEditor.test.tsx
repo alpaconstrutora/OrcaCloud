@@ -62,6 +62,20 @@ describe('Modelos de móvel, louça e escada na tela', () => {
     expect(screen.getByLabelText('Nome do modelo')).toHaveValue('');
   });
 
+  it('pequenos adiados: "Como funciona" e excluir falam do nome do modelo e de que editar pergunta pelas peças', async () => {
+    const { user } = montar();
+    await user.click(screen.getByRole('tab', { name: /^Móveis e louças/ }));
+    const como = screen.getByText('Como funciona').nextElementSibling!.textContent!;
+    expect(como).toMatch(/Editar o modelo, inclusive renomear, pergunta se atualiza essas peças/);
+    expect(como).not.toMatch(/Renomear, desativar ou excluir um tipo não muda peça nenhuma/);
+    expect(como).toMatch(/O modelo é molde: "aplicar modelo…"/);
+    await user.click(screen.getByRole('button', { name: 'Excluir Vaso R · 40' }));
+    const dialogo = await screen.findByRole('dialog');
+    expect(dialogo.textContent).toMatch(/Excluir o modelo "Vaso R · 40"/);
+    expect(dialogo.textContent).toMatch(/2 peça\(s\) do desenho levam este modelo/);
+    expect(dialogo.textContent).not.toMatch(/assinatura/);
+  });
+
   it('Escadas: Editar abre o editor de escada e o Gravar entrega a gravação', async () => {
     const { onGravar, user } = montar();
     await user.click(screen.getByRole('tab', { name: /^Escadas/ }));

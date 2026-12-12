@@ -54,6 +54,21 @@ describe('orçamento das partes da esquadria', () => {
     expect(r.divergencias.filter((d) => d.itemCode === 'FOLHA-MAD')).toEqual([]);
   });
 
+  it('pequenos adiados (3c): com equivalência, a memória das partes e a do modelo gravam a quantidade convertida', () => {
+    const m = duasP2();
+    const eqs = new Map([
+      ['VID-6', [{ itemCode: 'VID-6', unidadeBase: 'CX', unidade: 'M2', fator: 0.25 }]],
+      ['PORTA-P2', [{ itemCode: 'PORTA-P2', unidadeBase: 'KG', unidade: 'UN', fator: 12 }]],
+    ]);
+    const partes = gerarLancamentosDasPartesDeEsquadria(m, itens(item('VID-6', 'CX'), item('PERF-AL', 'm')), CTX, eqs);
+    const vidro = partes.entries.find((e) => e.sinapiItem.code === 'VID-6')!;
+    expect(vidro.calculationMemory!.result).toBeCloseTo(vidro.quantity, 6);
+    expect(vidro.calculationMemory!.variables).toMatchObject({ fator: 0.25 });
+    const modelo = gerarLancamentosDeEsquadrias(computeQuantities(m), itens(item('PORTA-P2', 'KG')), CTX, eqs);
+    expect(modelo.entries[0].quantity).toBe(24);
+    expect(modelo.entries[0].calculationMemory!.result).toBe(24);
+  });
+
   it('item do vidro em kg: divergência que diz a parte e o código, e nenhuma linha', () => {
     const r = gerarLancamentosDasPartesDeEsquadria(duasP2(), itens(item('VID-6', 'kg'), item('PERF-AL', 'm'), item('FOLHA-MAD', 'un')), CTX);
     expect(r.entries.some((e) => e.sinapiItem.code === 'VID-6')).toBe(false);

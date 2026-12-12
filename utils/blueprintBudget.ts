@@ -766,6 +766,17 @@ const comFator = (res: UnidadeResolvida | null | undefined, valor: number) =>
     ? { quantity: valor * res.fator, unidadeInformada: res.unidadeInformada }
     : { quantity: valor };
 
+/**
+ * A memória de cálculo da linha com conversão de unidade (pequenos adiados da 3c, 11/12/2026): o `result` é a
+ * quantidade da linha (já convertida), a fórmula diz "× fator" e as variáveis registram a equivalência — a regra que
+ * `gerarLancamentos` já seguia. Sem conversão, a memória fica como veio.
+ */
+function memoriaComFator<M extends { formula: string; variables: Record<string, unknown>; result: number }>(res: UnidadeResolvida | null | undefined, mem: M): M {
+  if (!res || !res.unidadeInformada) return mem;
+  const u = res.unidadeInformada;
+  return { ...mem, formula: `(${mem.formula}) × fator`, variables: { ...mem.variables, fator: res.fator, equivalencia: `1 ${u.unidade} = ${res.fator} ${u.unidadeBase}` }, result: mem.result * res.fator };
+}
+
 const DICA_EQUIVALENCIA = ' Se o item puder ser medido nesta grandeza, cadastre a equivalência em Engenharia › Composições.';
 
 interface ValorMedido {
@@ -1721,7 +1732,7 @@ export function gerarLancamentosDeCamadas(
       group: 'Camadas de parede',
       discipline: 'Planta Inteligente',
       notes: procedencia,
-      calculationMemory: {
+      calculationMemory: memoriaComFator(conv, {
         formula:
           dim === 'M3'
             ? 'Σ (área de face líquida × espessura da camada), por parede'
@@ -1735,7 +1746,7 @@ export function gerarLancamentosDeCamadas(
         },
         result: valor,
         justification: procedencia,
-      },
+      }),
     });
   }
 
@@ -1810,7 +1821,7 @@ export function gerarLancamentosDeAcabamentos(
       group: `Acabamentos — ${rotulo.toLowerCase()}`,
       discipline: 'Planta Inteligente',
       notes: procedencia,
-      calculationMemory: {
+      calculationMemory: memoriaComFator(conv, {
         formula:
           m.escopo === 'RODAPE'
             ? dim === 'M' ? 'Σ (perímetro − vãos que chegam ao piso), por ambiente com rodapé declarado' : 'Σ (comprimento de rodapé × altura declarada), por ambiente'
@@ -1818,7 +1829,7 @@ export function gerarLancamentosDeAcabamentos(
         variables: { escopo: m.escopo, material: m.descricao || m.itemCode, funcao: m.funcao ?? '', areaM2: m.areaM2, volumeM3: m.volumeM3, comprimentoM: m.comprimentoM, ambientes: m.ambientes, snapshot: ctx.snapshotId },
         result: valor,
         justification: procedencia,
-      },
+      }),
     });
   }
   return { entries, divergencias };
@@ -1867,12 +1878,12 @@ export function gerarLancamentosDeGuardaCorpos(
       group: `Guarda-corpos — ${rotulo.toLowerCase()}`,
       discipline: 'Planta Inteligente',
       notes: procedencia,
-      calculationMemory: {
+      calculationMemory: memoriaComFator(conv, {
         formula: dim === 'M' ? 'Σ comprimento das polilinhas' : 'Σ comprimento × altura',
         variables: { tipo: m.tipo, material: m.material, comprimentoM: m.comprimentoM, areaM2: m.areaM2, pecas: m.pecas, snapshot: ctx.snapshotId },
         result: valor,
         justification: procedencia,
-      },
+      }),
     });
   }
   return { entries, divergencias };
@@ -2062,12 +2073,12 @@ export function gerarLancamentosDeInstalacoes(
       group: `Instalações ${grupoDaRede(t.disciplina)} — peças · ${nomeDaRede(t.disciplina)}`,
       discipline: 'Planta Inteligente',
       notes: procedencia,
-      calculationMemory: {
+      calculationMemory: memoriaComFator(conversoes.get(chave), {
         formula: 'contagem das peças com este código',
         variables: { disciplina: t.disciplina, peca: nome, quantidade: t.quantidade, snapshot: ctx.snapshotId },
         result: t.quantidade,
         justification: procedencia,
-      },
+      }),
     });
   }
   for (const b of quant.totais.porBitola ?? []) {
@@ -2085,12 +2096,12 @@ export function gerarLancamentosDeInstalacoes(
       group: b.disciplina === 'ELETRICA' ? 'Instalações elétricas — eletrodutos' : `Instalações ${grupoDaRede(b.disciplina)} — ${b.secaoCalha ? 'calhas' : b.disciplina === 'MECANICA' ? 'dutos' : 'tubos'} · ${nomeDaRede(b.disciplina)}`,
       discipline: 'Planta Inteligente',
       notes: procedencia,
-      calculationMemory: {
+      calculationMemory: memoriaComFator(conversoes.get(chave), {
         formula: `Σ comprimento real dos ${b.trechos} trecho(s)`,
         variables: { disciplina: b.disciplina, tubo: nome, trechos: b.trechos, comprimentoM: b.comprimentoM, snapshot: ctx.snapshotId },
         result: b.comprimentoM,
         justification: procedencia,
-      },
+      }),
     });
   }
   return { entries, divergencias };
@@ -2189,7 +2200,7 @@ export function gerarLancamentosDeEsquadrias(
       group: 'Esquadrias',
       discipline: 'Planta Inteligente',
       notes: procedencia,
-      calculationMemory: {
+      calculationMemory: memoriaComFator(conv, {
         formula: dim === 'UN' ? 'contagem das aberturas do tipo' : 'Σ (largura × altura) das aberturas do tipo',
         variables: {
           tipo: e.nome,
@@ -2201,7 +2212,7 @@ export function gerarLancamentosDeEsquadrias(
         },
         result: valor,
         justification: procedencia,
-      },
+      }),
     });
   }
 
@@ -2337,12 +2348,12 @@ export function gerarLancamentosDasPartesDeEsquadria(
       group: GRUPO_DAS_PARTES_DA_ESQUADRIA,
       discipline: 'Planta Inteligente',
       notes: `${procedencia} ${rotulo[0].toUpperCase()}${rotulo.slice(1)}: ${contribuicoes}.`,
-      calculationMemory: {
+      calculationMemory: memoriaComFator(conv, {
         formula: dim === 'UN' ? `contagem das peças de ${rotulo}` : dim === 'M2' ? `Σ área das peças de ${rotulo}` : `Σ comprimento das peças de ${rotulo}`,
         variables: { parte: a.parte, codigo: a.codigo, comprimentoM: a.total.comprimentoM, areaM2: a.total.areaM2, unidades: a.total.unidades, snapshot: ctx.snapshotId },
         result: valor,
         justification: `${procedencia} ${contribuicoes}.`,
-      },
+      }),
     });
   }
   return { entries, divergencias };
@@ -2440,12 +2451,12 @@ export function gerarLancamentosDasPecasDeGuardaCorpo(
       group: GRUPO_DAS_PECAS_DO_GUARDA_CORPO,
       discipline: 'Planta Inteligente',
       notes: `${procedencia} ${contribuicoes}.`,
-      calculationMemory: {
+      calculationMemory: memoriaComFator(conv, {
         formula: dim === 'UN' ? `contagem das peças (${nomes})` : dim === 'M2' ? `Σ trecho × altura (${nomes})` : `Σ comprimento dos trechos (${nomes})`,
         variables: { arranjo: a.arranjo, codigo: a.codigo, comprimentoM: a.total.comprimentoM, areaM2: a.total.areaM2, unidades: a.total.unidades, snapshot: ctx.snapshotId },
         result: valor,
         justification: `${procedencia} ${contribuicoes}.`,
-      },
+      }),
     });
   }
   return { entries, divergencias };
@@ -2520,12 +2531,12 @@ export function gerarLancamentosDeComponentes(
       group: GRUPO_DOS_COMPONENTES,
       discipline: 'Planta Inteligente',
       notes: `${procedencia} ${contribuicoes}.`,
-      calculationMemory: {
+      calculationMemory: memoriaComFator(conv, {
         formula: `contagem das peças com o item ${codigo}`,
         variables: { codigo, unidades: pecas, snapshot: ctx.snapshotId },
         result: pecas,
         justification: `${procedencia} ${contribuicoes}.`,
-      },
+      }),
     });
   }
   return { entries, divergencias };

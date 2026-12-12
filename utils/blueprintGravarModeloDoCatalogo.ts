@@ -11,7 +11,7 @@
  *   - a peça se reconhece pelo `modelo` gravado nela (o nome), na família; peça sem modelo nunca é alcançada.
  * As dependências (serviço, desenho, pergunta) vêm de quem chama — o `BlueprintEditor`.
  */
-import { applyBatch, type BlueprintModel, type Command, type Componente, type Escada } from './blueprintKernel';
+import { applyBatch, CATALOGO_DE_COMPONENTES, type BlueprintModel, type Command, type Componente, type Escada } from './blueprintKernel';
 import type { PropriedadesDeComponente, PropriedadesDeEscada, PropriedadesDoTipo } from './blueprintTipos';
 import type { FamiliaComVariacoes } from './blueprintVariacoesDoCatalogo';
 
@@ -71,8 +71,10 @@ function comandoDoComponente(c: Componente, antes: PropriedadesDeComponente, dep
       const v = seguir(c[k], antes[k], depois[k]);
       if (v !== c[k]) campos[k] = v;
     }
-    // Cota não declarada = 0 (a peça fica com a dela enquanto o modelo não declara).
-    const cota = seguir(c.cotaMm ?? 0, antes.cotaMm ?? 0, depois.cotaMm ?? 0);
+    // Cota não declarada no modelo = a cota da ficha do tipo (é a que a peça recebe ao nascer) — pequenos adiados da 3c:
+    // tratá-la como 0 deixava a peça na cota da ficha "com cota própria" e o modelo que passava a declarar não chegava.
+    const daFicha = CATALOGO_DE_COMPONENTES[c.tipoId]?.cotaMm ?? 0;
+    const cota = seguir(c.cotaMm ?? 0, antes.cotaMm || daFicha, depois.cotaMm || daFicha);
     if (cota !== (c.cotaMm ?? 0)) campos.cotaMm = cota || null;
   }
   for (const k of ['itemCode', 'descricao'] as const) {

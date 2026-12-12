@@ -32,6 +32,10 @@ const BrokerModal: React.FC<BrokerModalProps> = ({ isOpen, onClose, onSave, init
     const [portalToken, setPortalToken] = useState<BrokerPortalToken | null>(null);
     const [tokenLoading, setTokenLoading] = useState(false);
     const [tokenCopied, setTokenCopied] = useState(false);
+    const [tokenErro, setTokenErro] = useState('');
+    // O link é do CADASTRO do corretor: organização dele, não a do topo (que em
+    // "Todas" é nula e escondia a seção; noutra org a RPC recusava calada).
+    const orgDoCorretor = initialData?.organization_id || organizationId;
     const confirm = useConfirm();
 
     const update = (patch: Partial<BrokerProfile>) => {
@@ -42,6 +46,7 @@ const BrokerModal: React.FC<BrokerModalProps> = ({ isOpen, onClose, onSave, init
     useEffect(() => {
         setDirty(false);
         setPortalToken(null);
+        setTokenErro('');
         if (initialData) {
             setFormData(initialData);
             if (initialData.id) {
@@ -80,14 +85,16 @@ const BrokerModal: React.FC<BrokerModalProps> = ({ isOpen, onClose, onSave, init
     };
 
     const handleGenerateToken = async () => {
-        if (!initialData?.id || !organizationId) return;
+        if (!initialData?.id || !orgDoCorretor) return;
+        setTokenErro('');
         setTokenLoading(true);
         try {
-            await brokerPortalService.generateToken(initialData.id, organizationId);
+            await brokerPortalService.generateToken(initialData.id, orgDoCorretor);
             const tok = await brokerPortalService.getTokenForBroker(initialData.id);
             setPortalToken(tok);
         } catch (err) {
             console.error('Erro ao gerar token:', err);
+            setTokenErro(err instanceof Error && err.message ? err.message : 'Não foi possível gerar o link.');
         } finally {
             setTokenLoading(false);
         }
@@ -116,6 +123,7 @@ const BrokerModal: React.FC<BrokerModalProps> = ({ isOpen, onClose, onSave, init
             setPortalToken(null);
         } catch (err) {
             console.error('Erro ao revogar token:', err);
+            setTokenErro('Não foi possível revogar o link.');
         } finally {
             setTokenLoading(false);
         }
@@ -264,7 +272,7 @@ const BrokerModal: React.FC<BrokerModalProps> = ({ isOpen, onClose, onSave, init
                     </div>
 
                     {/* Seção de Acesso ao Portal — somente em modo edição */}
-                    {initialData && organizationId && (
+                    {initialData && orgDoCorretor && (
                         <div className="mt-8 pt-6 border-t border-gray-100 space-y-3">
                             <label className="text-xs font-semibold text-slate-500">Acesso ao Portal</label>
                             <p className="text-xs text-gray-400">Gere um link para que o corretor acesse o portal sem precisar de cadastro.</p>
@@ -335,6 +343,7 @@ const BrokerModal: React.FC<BrokerModalProps> = ({ isOpen, onClose, onSave, init
                                     </button>
                                 </div>
                             )}
+                            {tokenErro && <p role="alert" className="text-sm text-red-600">{tokenErro}</p>}
                         </div>
                     )}
                 </SheetPanel>

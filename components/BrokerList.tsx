@@ -147,6 +147,7 @@ const BrokerList: React.FC<BrokerListProps> = ({ organizationId, onSelectBroker 
     const [tokenModal, setTokenModal] = React.useState<{ broker: BrokerProfile; token: BrokerPortalToken | null } | null>(null);
     const [tokenLoading, setTokenLoading] = React.useState(false);
     const [tokenCopied, setTokenCopied] = React.useState(false);
+    const [tokenErro, setTokenErro] = React.useState('');
 
     const confirm = useConfirm();
     const { toasts, show: showToast, dismiss: dismissToast } = useServicesToast();
@@ -204,6 +205,7 @@ const BrokerList: React.FC<BrokerListProps> = ({ organizationId, onSelectBroker 
 
     // ── Token helpers ────────────────────────────────────────────────────────────
     const openTokenModal = async (broker: BrokerProfile) => {
+        setTokenErro('');
         setTokenModal({ broker, token: null });
         setTokenLoading(true);
         try {
@@ -217,14 +219,23 @@ const BrokerList: React.FC<BrokerListProps> = ({ organizationId, onSelectBroker 
     };
 
     const handleGenerateToken = async () => {
-        if (!tokenModal || !orgId) return;
+        if (!tokenModal) return;
+        // O link é do CADASTRO do corretor: vai para a organização dele, não a do topo
+        // (com o topo em "Todas" o botão saía calado; noutra org, a RPC recusava).
+        const orgDoCorretor = tokenModal.broker.organization_id || orgId;
+        if (!orgDoCorretor) {
+            setTokenErro('Este cadastro não tem organização. Escolha a organização no topo e tente de novo.');
+            return;
+        }
+        setTokenErro('');
         setTokenLoading(true);
         try {
-            await brokerPortalService.generateToken(tokenModal.broker.id, orgId);
+            await brokerPortalService.generateToken(tokenModal.broker.id, orgDoCorretor);
             const tok = await brokerPortalService.getTokenForBroker(tokenModal.broker.id);
             setTokenModal(prev => prev ? { ...prev, token: tok } : null);
         } catch (e) {
             console.error(e);
+            setTokenErro(e instanceof Error && e.message ? e.message : 'Não foi possível gerar o link.');
         } finally {
             setTokenLoading(false);
         }
@@ -252,6 +263,7 @@ const BrokerList: React.FC<BrokerListProps> = ({ organizationId, onSelectBroker 
             setTokenModal(prev => prev ? { ...prev, token: null } : null);
         } catch (e) {
             console.error(e);
+            setTokenErro('Não foi possível revogar o link.');
         } finally {
             setTokenLoading(false);
         }
@@ -569,6 +581,7 @@ const BrokerList: React.FC<BrokerListProps> = ({ organizationId, onSelectBroker 
                                 </button>
                             </div>
                         )}
+                        {tokenErro && <p role="alert" className="text-sm text-red-600">{tokenErro}</p>}
                     </div>
                 </div>
             )}

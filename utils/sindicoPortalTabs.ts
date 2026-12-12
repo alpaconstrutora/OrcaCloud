@@ -1,3 +1,5 @@
+import { dividirNaBarra } from './barraDoCelular';
+
 /**
  * Ids das abas do Portal do Síndico — fonte única, fora do componente (molde:
  * utils/trainingPortalTabs.ts). A ordem é a do menu.
@@ -55,4 +57,20 @@ export function resolverSubAbaDoFinanceiro(valor: string | null | undefined): Si
     return (SINDICO_FINANCEIRO_SUBABA_IDS as readonly string[]).includes(valor ?? '')
         ? (valor as SindicoFinanceiroSubAbaId)
         : 'resumo';
+}
+
+/**
+ * Celular (plano docs/planos/2026-11-29-portal-sindico-celular.md, F1): a ordem é a
+ * prioridade na rua — o que o síndico abre primeiro no celular. As 4 primeiras vão na
+ * barra (decisão do usuário, 29/11/2026) e as demais no "Mais", pela régua comum aos
+ * portais (`dividirNaBarra`: com 9 abas, 4 + "Mais"). Toda aba entra: o celular imita o
+ * computador, nenhuma seção some.
+ */
+export const ORDEM_DO_CELULAR_SINDICO: readonly SindicoPortalTabId[] = [
+    'visao', 'financeiro', 'chamados', 'avisos',
+    'unidades', 'assembleias', 'documentos', 'manutencao', 'equipamentos',
+];
+
+export function abasDoCelularSindico(): { barra: SindicoPortalTabId[]; mais: SindicoPortalTabId[] } {
+    return dividirNaBarra(SINDICO_PORTAL_TAB_IDS, ORDEM_DO_CELULAR_SINDICO);
 }

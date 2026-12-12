@@ -1,7 +1,7 @@
 import React from 'react';
 import {
     AlertTriangle, Building, CalendarClock, CheckCircle2, ChevronDown, ClipboardList, FileText, Home,
-    Loader2, LogOut, Megaphone, Package, ShieldCheck, Vote, Wallet, Wrench,
+    Loader2, LogOut, Megaphone, MoreHorizontal, Package, ShieldCheck, Vote, Wallet, Wrench,
 } from 'lucide-react';
 import {
     KpiStrip, PortalCard, CardHeader, DetailField, TextLinkButton, fmtBRLCents, fmtDate, type KpiItem,
@@ -23,7 +23,7 @@ import PainelAssembleiasDoSindico from './PainelAssembleiasDoSindico';
 import { useSindicoPortal } from './useSindicoPortal';
 import { sindicoPortalService, type IdentidadeDoSindico, type PortalSindico } from '../../services/sindicoPortalService';
 import {
-    SINDICO_PORTAL_TAB_IDS, SINDICO_PORTAL_TAB_LABELS, resolverAbaDoSindico, type SindicoPortalTabId,
+    SINDICO_PORTAL_TAB_IDS, SINDICO_PORTAL_TAB_LABELS, resolverAbaDoSindico, abasDoCelularSindico, type SindicoPortalTabId,
 } from '../../utils/sindicoPortalTabs';
 import { inadimplenciaDoPredio } from '../../utils/situacaoDaCota';
 import { hojeEmBrasilia } from '../../utils/mandatoSindico';
@@ -68,6 +68,10 @@ interface Props {
     onLogout?: () => void;
     /** Dentro de outra tela (app): altura do contêiner, não da janela. */
     embutido?: boolean;
+    /** Dentro da moldura "Ver no celular" (MobilePreviewFrame): a moldura desenha o
+     *  entalhe por cima do topo, então o cabeçalho reserva a faixa da barra de status,
+     *  como o aparelho faz pela área segura. */
+    previa?: boolean;
 }
 
 const TAB_ICONS: Record<SindicoPortalTabId, React.ComponentType<{ className?: string }>> = {
@@ -107,7 +111,10 @@ function useSessaoAtiva(): boolean {
 const iniciaisDe = (nome: string | undefined) =>
     (nome || '?').split(/\s+/).filter(Boolean).slice(0, 2).map(p => p[0]?.toUpperCase()).join('') || '?';
 
-const SindicoPortal: React.FC<Props> = ({ token, clientId, comoAdministradora = false, onLogout, embutido = false }) => {
+/** Barra e folha "Mais" do celular — a régua é comum aos portais (utils/barraDoCelular). */
+const ABAS_DO_CELULAR = abasDoCelularSindico();
+
+const SindicoPortal: React.FC<Props> = ({ token, clientId, comoAdministradora = false, onLogout, embutido = false, previa = false }) => {
     const identidade = React.useMemo<IdentidadeDoSindico>(
         () => (token ? { token } : { clientId: clientId ?? '' }), [token, clientId]);
     const { dados, carregando, erro, recarregar } = useSindicoPortal(identidade);
@@ -121,6 +128,9 @@ const SindicoPortal: React.FC<Props> = ({ token, clientId, comoAdministradora = 
     const aba = resolverAbaDoSindico(abaSalva);
     const [menuConta, setMenuConta] = React.useState(false);
     const menuRef = React.useRef<HTMLDivElement>(null);
+    // Celular: a conta e as abas que não cabem na barra abrem em folha que sobe do pé.
+    const [folhaConta, setFolhaConta] = React.useState(false);
+    const [folhaMais, setFolhaMais] = React.useState(false);
 
     React.useEffect(() => {
         if (!menuConta) return;
@@ -138,8 +148,35 @@ const SindicoPortal: React.FC<Props> = ({ token, clientId, comoAdministradora = 
         (rateioId: string) => sindicoPortalService.comprovantesDoRateio(identidade, rateioId), [identidade]);
 
     return (
-        <div className={`flex flex-col ${embutido ? 'h-full' : 'h-screen'} bg-white overflow-hidden font-sans`}>
-            <header className="h-16 border-b border-gray-100 bg-white flex items-center justify-between px-4 md:px-6 shrink-0">
+        // `dvh`: no celular a barra do navegador entra e sai; com `h-screen` o pé da
+        // barra inferior ficava atrás dela.
+        <div className={`flex flex-col ${embutido ? 'h-full' : 'h-screen supports-[height:100dvh]:h-dvh'} bg-white overflow-hidden font-sans`}>
+            {/* ══ Cabeçalho do CELULAR (plano 2026-11-29-portal-sindico-celular, F1) ══
+                Molde do Portal do Cliente: o título é a seção aberta, o condomínio vai
+                em cima, e o avatar abre a folha de conta. O do computador segue abaixo. */}
+            <header className={`md:hidden shrink-0 bg-white border-b border-gray-100 ${previa ? 'pt-7' : 'pt-[env(safe-area-inset-top)]'}`}>
+                <div className="h-14 px-4 flex items-center gap-2">
+                    <div className="min-w-0 flex-1">
+                        {titulo && <p className="text-xs text-gray-500 truncate leading-tight">{titulo}</p>}
+                        <h1 className="text-base font-semibold text-gray-900 truncate leading-tight">{SINDICO_PORTAL_TAB_LABELS[aba]}</h1>
+                    </div>
+                    {dados?.sindico && (
+                        <button
+                            type="button"
+                            onClick={() => setFolhaConta(true)}
+                            aria-label="Minha conta"
+                            aria-haspopup="dialog"
+                            className="w-11 h-11 flex items-center justify-center touch-manipulation"
+                        >
+                            <span className="flex h-8 w-8 items-center justify-center rounded-full bg-sky-600 text-sm font-semibold text-white">
+                                {iniciaisDe(dados.sindico.nome)}
+                            </span>
+                        </button>
+                    )}
+                </div>
+            </header>
+
+            <header className="hidden md:flex h-16 border-b border-gray-100 bg-white items-center justify-between px-4 md:px-6 shrink-0">
                 <div className="flex items-center gap-3 min-w-0">
                     <div className="flex items-center gap-2 px-2.5 py-1 bg-sky-600 text-white rounded-lg text-xs font-semibold shrink-0">
                         <Building className="w-4 h-4" />
@@ -215,7 +252,8 @@ const SindicoPortal: React.FC<Props> = ({ token, clientId, comoAdministradora = 
                 </aside>
 
                 {/* Fora do <main> do <Layout>: gutter §20.2 reaplicado aqui. */}
-                <main className={`flex-1 bg-[#F2F2F4] overflow-y-auto p-4 md:p-6 ${embutido ? '' : 'pb-24'} md:pb-6 relative`}>
+                {/* `pb` fora do embutido: a barra do celular é `fixed` e cobre o fim da página. */}
+                <main className={`flex-1 bg-[#F2F2F4] overflow-y-auto p-4 md:p-6 ${embutido ? '' : 'pb-[calc(6rem+env(safe-area-inset-bottom))]'} md:pb-6 relative`}>
                     {carregando ? (
                         <div className="min-h-[300px] flex items-center justify-center">
                             <Loader2 className="w-6 h-6 animate-spin text-gray-400" />
@@ -289,31 +327,111 @@ const SindicoPortal: React.FC<Props> = ({ token, clientId, comoAdministradora = 
                 rodapé do painel — "Salvar" sumia no celular (print de 24/10).
                 Embutida no app ela fica no pé do quadro, não da janela: sem ela
                 a administradora no celular não saía da Visão geral (25/10). */}
-            <div className={`md:hidden ${embutido ? 'shrink-0' : 'fixed bottom-0 left-0 right-0 z-40'} bg-white border-t border-gray-100 shadow-[0_-4px_24px_rgba(0,0,0,0.06)] overflow-x-auto`}>
-                <div className="flex min-w-max">
-                    {SINDICO_PORTAL_TAB_IDS.map(id => {
-                        const Icon = TAB_ICONS[id];
-                        const ativa = aba === id;
-                        return (
-                            <button
-                                key={id}
-                                type="button"
-                                onClick={() => setAba(id)}
-                                className={`flex flex-col items-center justify-center gap-1 min-w-[72px] py-3 px-2 relative ${ativa ? 'text-sky-700' : 'text-gray-400'}`}
-                            >
-                                {ativa && <span className="absolute top-0 left-1/2 -translate-x-1/2 w-8 h-0.5 bg-sky-600 rounded-full" />}
-                                <Icon className="w-4 h-4" />
-                                <span className="text-[10px] font-medium leading-none whitespace-nowrap">{SINDICO_PORTAL_TAB_LABELS[id]}</span>
+            {/* Celular (F1, 11/12/2026): 4 abas + "Mais" pela régua comum aos portais. Antes eram
+                as 9 numa faixa rolável, e a aba aberta podia ficar fora da vista. */}
+            {(() => {
+                const { barra, mais } = ABAS_DO_CELULAR;
+                const maisAtivo = mais.includes(aba);
+                const botao = 'relative flex flex-col items-center justify-center gap-1 flex-1 min-w-0 min-h-14 px-1 touch-manipulation [-webkit-tap-highlight-color:transparent] transition-colors';
+                return (
+                    <nav aria-label="Seções do portal"
+                        className={`md:hidden ${embutido ? 'shrink-0' : 'fixed bottom-0 inset-x-0 z-40'} bg-white border-t border-gray-100 shadow-[0_-4px_24px_rgba(0,0,0,0.06)] pb-[env(safe-area-inset-bottom)]`}>
+                        <div className="flex">
+                            {barra.map(id => {
+                                const Icon = TAB_ICONS[id];
+                                const ativa = aba === id;
+                                return (
+                                    <button key={id} type="button" onClick={() => setAba(id)}
+                                        aria-current={ativa ? 'page' : undefined}
+                                        className={`${botao} ${ativa ? 'text-sky-700' : 'text-gray-500'}`}>
+                                        {ativa && <span aria-hidden className="absolute top-0 left-1/2 -translate-x-1/2 w-8 h-0.5 bg-sky-600 rounded-full" />}
+                                        <Icon className="w-4 h-4" />
+                                        <span className="text-[11px] font-medium leading-none whitespace-nowrap">{SINDICO_PORTAL_TAB_LABELS[id]}</span>
+                                    </button>
+                                );
+                            })}
+                            {/* Com uma aba do "Mais" aberta, o botão leva o nome dela: a barra
+                                continua dizendo onde o síndico está. */}
+                            <button type="button" onClick={() => setFolhaMais(true)}
+                                aria-haspopup="dialog"
+                                aria-current={maisAtivo ? 'page' : undefined}
+                                className={`${botao} ${maisAtivo ? 'text-sky-700' : 'text-gray-500'}`}>
+                                {maisAtivo && <span aria-hidden className="absolute top-0 left-1/2 -translate-x-1/2 w-8 h-0.5 bg-sky-600 rounded-full" />}
+                                {maisAtivo ? React.createElement(TAB_ICONS[aba], { className: 'w-4 h-4' }) : <MoreHorizontal className="w-4 h-4" />}
+                                <span className="text-[11px] font-medium leading-none whitespace-nowrap max-w-full truncate">
+                                    {maisAtivo ? SINDICO_PORTAL_TAB_LABELS[aba] : 'Mais'}
+                                </span>
                             </button>
-                        );
-                    })}
+                        </div>
+                    </nav>
+                );
+            })()}
+
+            {/* Folha "Mais" — as abas que não couberam na barra (só celular). */}
+            {folhaMais && (
+                <div className="md:hidden fixed inset-0 z-[200]" onClick={() => setFolhaMais(false)}>
+                    <div className="absolute inset-0 bg-black/40 animate-in fade-in duration-200" />
+                    <div role="dialog" aria-label="Mais seções"
+                        className="absolute bottom-0 inset-x-0 bg-white rounded-t-2xl p-4 pb-[calc(1rem+env(safe-area-inset-bottom))] animate-in slide-in-from-bottom-4 duration-200"
+                        onClick={e => e.stopPropagation()}>
+                        <div className="w-10 h-1.5 bg-gray-200 rounded-full mx-auto mb-3" />
+                        <p className="text-sm font-semibold text-gray-900 mb-3 px-1">Mais seções</p>
+                        <div className="space-y-1">
+                            {ABAS_DO_CELULAR.mais.map(id => {
+                                const Icon = TAB_ICONS[id];
+                                const ativa = aba === id;
+                                return (
+                                    <button key={id} type="button"
+                                        aria-current={ativa ? 'page' : undefined}
+                                        onClick={() => { setAba(id); setFolhaMais(false); }}
+                                        className={`w-full flex items-center gap-3 min-h-12 px-3 rounded-[10px] text-sm font-medium touch-manipulation ${
+                                            ativa ? 'bg-sky-50 text-sky-800' : 'text-gray-700 active:bg-gray-50'}`}>
+                                        <Icon className={`w-4 h-4 ${ativa ? 'text-sky-700' : 'text-gray-400'}`} />
+                                        <span className="flex-1 text-left">{SINDICO_PORTAL_TAB_LABELS[id]}</span>
+                                    </button>
+                                );
+                            })}
+                        </div>
+                    </div>
                 </div>
-            </div>
+            )}
+
+            {/* Folha de conta do celular — o que o menu do computador mostra, sem popover de 280px. */}
+            {folhaConta && dados?.sindico && (
+                <div className="md:hidden fixed inset-0 z-[200]" onClick={() => setFolhaConta(false)}>
+                    <div className="absolute inset-0 bg-black/40 animate-in fade-in duration-200" />
+                    <div role="dialog" aria-label="Minha conta"
+                        className="absolute bottom-0 inset-x-0 bg-white rounded-t-2xl p-4 pb-[calc(1rem+env(safe-area-inset-bottom))] animate-in slide-in-from-bottom-4 duration-200"
+                        onClick={e => e.stopPropagation()}>
+                        <div className="w-10 h-1.5 bg-gray-200 rounded-full mx-auto mb-4" />
+                        <div className={`flex items-center gap-3 px-1 ${onLogout ? 'pb-4 border-b border-gray-100' : ''}`}>
+                            <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-sky-600 text-sm font-semibold text-white">
+                                {iniciaisDe(dados.sindico.nome)}
+                            </span>
+                            <div className="min-w-0">
+                                <p className="truncate text-sm font-semibold text-gray-900">{dados.sindico.nome}</p>
+                                <p className="truncate text-xs text-gray-500">{dados.sindico.email || '—'}</p>
+                                <p className="text-xs text-gray-500">Síndico</p>
+                            </div>
+                        </div>
+                        {onLogout && (
+                            <div className="pt-2">
+                                <button type="button" onClick={() => { setFolhaConta(false); onLogout(); }}
+                                    className="w-full flex items-center gap-3 min-h-11 px-3 rounded-[10px] text-sm text-red-600 active:bg-red-50">
+                                    <LogOut className="w-4 h-4" /> Sair
+                                </button>
+                            </div>
+                        )}
+                    </div>
+                </div>
+            )}
 
             {toast && (
                 // No TOPO: embaixo ele cobria o botão principal do painel lateral
-                // aberto em seguida (Financeiro, 24/10/2026).
-                <div className={`fixed top-20 right-4 md:right-6 z-[300] flex items-center gap-3 px-5 py-4 rounded-2xl shadow-xl text-sm font-medium ${
+                // aberto em seguida (Financeiro, 24/10/2026). No celular, de borda a
+                // borda com 16px de respiro (mensagem longa não passa da tela) e abaixo
+                // do cabeçalho, contando a área segura.
+                <div className={`fixed top-[calc(4.5rem+env(safe-area-inset-top))] left-4 right-4 md:top-20 md:left-auto md:right-6 z-[300] flex items-center gap-3 px-5 py-4 rounded-2xl shadow-xl text-sm font-medium ${
                     toast.type === 'success' ? 'bg-emerald-600 text-white'
                         : toast.type === 'warning' ? 'bg-amber-600 text-white' : 'bg-red-600 text-white'
                 }`}>

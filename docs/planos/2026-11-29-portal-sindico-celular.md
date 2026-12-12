@@ -1,0 +1,143 @@
+# Portal do Síndico no celular
+
+## Pedido original
+> portais > portal do condominio: fazer plano de implementacao de uma versão mobile no mesmo padrão das versões mobile ja implementado nos portais
+>
+> Sessão 903a1102 · 29/11/2026 · plano aprovado no plan mode
+
+> iniciar
+>
+> Mesma sessão · 11/12/2026
+
+## Decisões tomadas com o usuário
+| Data | Pergunta | Resposta |
+|---|---|---|
+| 29/11 | Para quem é a versão de celular: síndico, moradores ou os dois? | **Só o Portal do Síndico.** Os moradores (Portal do Cliente › Condomínio) ficam para outro plano. |
+| 29/11 | Quais 4 abas vão na barra do celular? | **Visão geral · Financeiro · Chamados · Avisos.** No "Mais": Unidades, Assembleias, Documentos, Manutenção e Equipamentos. |
+| 29/11 | Até onde vai o Financeiro no celular? | **Completo, tudo em cards:** as 8 sub-abas, inclusive extrato e conciliação. |
+| 11/12 | Casca separada mais hook (molde Corretor/Treinamentos, que era o plano) ou o celular **dentro** do `SindicoPortal`, como no Portal do Cliente (29/11)? | **Dentro do `SindicoPortal`.** Fica um componente só; a troca dos 9 painéis não se repete em dois arquivos. |
+
+## Contexto
+`/portal-sindico` é o portal que o síndico abre pelo link (`?token=`) ou pelo login por e-mail. A administradora abre o mesmo portal pelo app, em Portais › Portal do Condomínio › "Abrir o portal do síndico" (`SindicoPortal comoAdministradora embutido`).
+
+No celular, o componente (`components/sindico/SindicoPortal.tsx`) só muda por classes `md:`. Em `origin/main` 401ef36a8:
+
+- **Barra inferior:** as 9 abas ficam numa faixa rolável, com `min-w-[72px]` cada, e a aba ativa pode sair da vista. Os rótulos são de 10 px.
+- **Cabeçalho:** é o mesmo do computador. O menu de conta é um popover de 280 px.
+- **Altura:** `h-screen`, sem `dvh` nem área segura.
+- **Tabelas:** são `<table>` cruas com `min-w-[720…860px]`. Elas rolam na horizontal, e as colunas de ação ficam fora da tela.
+- **Financeiro:** tem 8 sub-abas em `PortalTabs`.
+- **Prévia:** não existe "Ver no celular" para a administradora.
+
+O Portal do Cliente resolveu o mesmo problema por dentro do componente (`docs/planos/2026-11-29-portal-cliente-celular.md`). Ele usa:
+- cabeçalho `md:hidden` com área segura;
+- folha de conta;
+- barra com a régua comum `utils/barraDoCelular.ts › dividirNaBarra` (até 5 abas sem "Mais"; acima disso, 4 + "Mais");
+- folha "Mais".
+
+O celular **imita** o computador: nenhum recurso do portal some no celular, e o computador não muda para ficar igual ao celular.
+
+## Regras que valem aqui
+- **REGRA #8:** a frente é `C:/D/frentes/sindico-celular` (`nova-frente.sh`), aberta a partir de `origin/main`.
+- **REGRA #1:** guia lido antes de editar. Pesam aqui:
+  - §24 (o Portal do Síndico usa o vocabulário dos portais: `PortalKit`, `StatusPill`, `Th`/`Td`);
+  - §15.1 (alvo de toque ≥ 32 px);
+  - §20.2.1 (gutter `p-4 md:p-6` à mão);
+  - §13 (toast);
+  - §8/§9.2 (botão desligado diz o motivo).
+
+  Rodar `bash scripts/check-ui-standard.sh` em cada `.tsx` tocado.
+- **Sem banco:** nenhuma migration, nenhuma Edge Function. Leitura e escrita continuam nas RPCs `sindico_portal_*`.
+- **Administradora grava de verdade**, inclusive na prévia do celular. O portal aberto pelo app nunca é só leitura (decisão de 25/10). Aprovar ou devolver rateio continua só do síndico.
+- **Botão desligado no toque:** o `title` não aparece no dedo. No celular, o motivo vai em texto visível.
+
+## Plano
+
+### F1 — Casca de app no celular, dentro do `SindicoPortal`
+
+| # | Arquivo | O que muda | Como sei que terminou |
+|---|---|---|---|
+| 1.1 | `utils/sindicoPortalTabs.ts` | `ORDEM_DO_CELULAR_SINDICO` e `abasDoCelularSindico()`, que delega a `dividirNaBarra` | `__tests__/sindicoPortalTabs.test.ts`: 4 na barra (Visão geral, Financeiro, Chamados, Avisos), 5 no "Mais", as 9 sem repetir |
+| 1.2 | `components/sindico/SindicoPortal.tsx` | Itens abaixo | A 390 px, pelo link: cabeçalho, barra 4 + "Mais", folhas abrindo e nenhuma rolagem horizontal da página. A 1440 px, igual ao de antes |
+| 1.3 | `components/condominio/SindicoAcessoCard.tsx` e `PortalCondominoAdmin.tsx` | Botão "Ver no celular" ao lado de "Abrir o portal do síndico" (desligado com o mesmo motivo quando o mandato está fora). Ele abre `MobilePreviewFrame` com `SindicoPortal clientId comoAdministradora previa` | Teste: o botão abre a moldura. No navegador, a prévia mostra a barra e a folha "Mais" |
+| 1.4 | `__tests__/components/SindicoPortalCelular.test.tsx` | Testes da casca | Verde |
+
+O que muda no `SindicoPortal.tsx` (item 1.2):
+- cabeçalho do celular `md:hidden` com área segura (`pt-7` na prévia), título da aba, nome do condomínio e avatar;
+- folha de conta com nome, e-mail, "Síndico" e Sair (só com `onLogout`);
+- barra `md:hidden` com `abasDoCelularSindico`, `aria-current`, rótulo de 11 px e alvo de 56 px;
+- folha "Mais";
+- raiz `h-dvh`;
+- prop `previa`;
+- toast sem passar da borda.
+
+O cabeçalho e o menu do computador continuam como estão (`hidden md:flex`).
+
+### F2 — Abas do dia a dia em cartões (`md:hidden` × `hidden md:block`)
+No celular, a tabela vira lista de cartões e o computador fica com a tabela de hoje. Ações e motivo de botão desligado ficam visíveis no cartão.
+
+| # | Painel | Como sei que terminou |
+|---|---|---|
+| 2.1 | `PainelChamadosDoSindico` | Sem `<table>` visível a 390 px; Responder abre o Sheet |
+| 2.2 | `PainelUnidadesDoPredio` e `PainelMoradoresDoSindico` (cotas e moradores) | Idem; convite e encerrar no cartão |
+| 2.3 | `PainelAvisosDoSindico`, `PainelAssembleiasDoSindico`, Visão geral | Conferidos a 390 px (já são listas); ajustes só se transbordarem |
+
+### F3 — Financeiro completo
+| # | Peça | Como sei que terminou |
+|---|---|---|
+| 3.1 | `PainelFinanceiroDoSindico` | No celular, as 8 sub-abas viram um `<select>` `h-9` de largura total |
+| 3.2 | `TabelaTitulosDoSindico` (pagar e receber) | Cartão por título, com Pagar, Receber, Editar, Desfazer e Cancelar |
+| 3.3 | `PainelContratosDoSindico`, `PainelFornecedoresDoSindico`, `PainelContasDoSindico`, `PainelRateiosDoSindico` | Cartão por registro |
+| 3.4 | `PainelExtratoDoSindico` | Cartão por lançamento, com Conciliar |
+| 3.5 | Sheets de lançamento (`LancarContaSheet`, `LancarReceitaSheet`, `NovoRateioSheet`, `BaixaDoTituloSheet`, `FornecedorDoSindicoSheet`) | Cabem a 390 px: uma coluna, nenhum `w-[…]` fixo e rodapé visível |
+
+### F4 — Documentos, Manutenção e Equipamentos
+| # | Painel | Como sei que terminou |
+|---|---|---|
+| 4.1 | `PainelDocumentosDoSindico` | Cartões; enviar arquivo pelo celular |
+| 4.2 | `PainelManutencaoDoSindico` (2 listas) | Cartões |
+| 4.3 | `PainelEquipamentosDoSindico` | Cartões |
+
+### F5 — Prova no caso real
+- Playwright 390×844 (`isMobile`, `hasTouch`), pelo link da síndica de teste do Bella Vista, cobrindo as 9 abas e as 8 sub-abas. Em cada uma: página sem rolagem horizontal, nenhuma `<table>` visível, barra no pé, `aria-current` certo e zero erro de console.
+- O mesmo fluxo pela prévia "Ver no celular" da administradora.
+- Computador a 1440 px sem mudança.
+- O usuário abre o link no celular dele.
+
+## Fora do escopo
+- Portal do Cliente › Condomínio (moradores) no celular.
+- Seletor global de condomínio.
+- Boleto/PIX Asaas.
+- Qualquer RPC, policy ou Edge Function.
+
+## Estado
+- [x] F1 — casca (4 de 4)
+  - 1.1 a 1.4 feitos.
+  - `tsc` limpo e `check-ui-standard.sh` sem violação nos 3 `.tsx`.
+  - Travas `Guard`/`alvoNoDedo`/`acaoSoNoHover`: 28 arquivos verdes.
+  - Testes do síndico verdes, mais 6 novos em `SindicoPortalCelular.test.tsx`.
+  - Navegador (11/12, `vite` da frente, banco de produção, link da síndica de teste do Bella Vista, `last_used_at` restaurado depois): ver "Provas".
+  - ⚠️ O botão "Ver no celular" da administradora **não foi visto no navegador**: exige login no app (o usuário digita a senha). Fica para a F5.
+- [ ] F2 — dia a dia (0 de 3)
+- [ ] F3 — Financeiro (0 de 5)
+- [ ] F4 — Documentos, Manutenção, Equipamentos (0 de 3)
+- [ ] F5 — prova no caso real
+
+## Provas
+### F1 — 11/12/2026
+Medição a 390×844 (`isMobile`, `hasTouch`) pelo link. Roteiro: `C:/tmp/pwtest/sindico-celular/casca.cjs`.
+
+| Aba | Página (scrollWidth/janela) | Barra | `aria-current` | Tabela visível | Observação |
+|---|---|---|---|---|---|
+| Visão geral | 390/390 | y 787–844 | Visão geral | 0 | — |
+| Financeiro | 390/390 | y 787–844 | Financeiro | 0 | as sub-abas passam da borda (F3) |
+| Chamados | 390/390 | y 787–844 | Chamados | 0 | sem chamados no caso de teste |
+| Avisos | 390/390 | y 787–844 | Avisos | 0 | — |
+| Unidades (pelo "Mais") | 390/390 | y 787–844 | Unidades (no lugar do "Mais") | 2 | a tabela rola dentro do cartão (F2) |
+| Assembleias | 390/390 | y 787–844 | Assembleias | 0 | — |
+| Documentos | 390/390 | y 787–844 | Documentos | 0 | — |
+| Manutenção | 390/390 | y 787–844 | Manutenção | 1 | F4 |
+| Equipamentos | 390/390 | y 787–844 | Equipamentos | 1 | F4 |
+
+- Console: zero erros, nenhuma resposta 4xx/5xx.
+- Computador a 1440: cabeçalho, menu lateral e KPIs iguais aos de antes.

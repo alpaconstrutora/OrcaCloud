@@ -230,6 +230,9 @@ import {
   normalizarPecasDoGuardaCorpo,
   type PecaDoGuardaCorpo,
   type ConfiguracaoDaEsquadria,
+  normalizarMateriaisDaPeca,
+  PARTES_DA_ESCADA,
+  PARTES_DO_COMPONENTE,
 } from './model';
 import {
   type AlinhamentoParede,
@@ -586,6 +589,8 @@ export type Command =
       veicular?: boolean;
       /** MODELO (0.120.0): o nome do modelo do cadastro. Vazio/nulo = sem modelo. */
       modelo?: string | null;
+      /** MATERIAL POR PARTE (0.121.0): `{ DEGRAU, ESPELHO }`. Vazio/nulo = sem materiais. */
+      materiais?: Record<string, string> | null;
     }
   | {
       type: 'SetEscadaProps';
@@ -604,6 +609,8 @@ export type Command =
       veicular?: boolean | null;
       /** MODELO (0.120.0): o nome do modelo do cadastro; `null`/`''` limpa. */
       modelo?: string | null;
+      /** MATERIAL POR PARTE (0.121.0): substitui os materiais; `null`/`{}` limpa. */
+      materiais?: Record<string, string> | null;
     }
   /** INCÊNDIO (0.84.0): as marcas de emergência da porta; `[]` = nenhuma. A ordem e a repetição não importam. */
   | { type: 'SetOpeningEmergencia'; openingId: ObjectId; marcas: MarcaDeEmergencia[] }
@@ -652,8 +659,8 @@ export type Command =
    * medidas puxa as do tipo novo, como a vaga.
    */
   // MODELO (0.120.0, frente 3c): nome do modelo e item de orçamento; o ponto declarado só no tipo OUTRO. `null`/`''` limpa.
-  | { type: 'AddComponente'; levelId: ObjectId; tipoId: TipoDeComponente; at: Point; familia?: FamiliaDeComponente; larguraMm?: number; profundidadeMm?: number; alturaMm?: number; rotacaoGraus?: number; cotaMm?: number | null; rotulo?: string | null; sugerido?: boolean; modelo?: string | null; itemCode?: string | null; descricao?: string | null; ligaAoPonto?: TipoDePontoHidraulico | null; ligaAoPontoEletrico?: TipoDePontoEletrico | null }
-  | { type: 'SetComponenteProps'; componenteId: ObjectId; tipoId?: TipoDeComponente; familia?: FamiliaDeComponente; larguraMm?: number; profundidadeMm?: number; alturaMm?: number; rotacaoGraus?: number; cotaMm?: number | null; rotulo?: string | null; sugerido?: boolean | null; modelo?: string | null; itemCode?: string | null; descricao?: string | null; ligaAoPonto?: TipoDePontoHidraulico | null; ligaAoPontoEletrico?: TipoDePontoEletrico | null }
+  | { type: 'AddComponente'; levelId: ObjectId; tipoId: TipoDeComponente; at: Point; familia?: FamiliaDeComponente; larguraMm?: number; profundidadeMm?: number; alturaMm?: number; rotacaoGraus?: number; cotaMm?: number | null; rotulo?: string | null; sugerido?: boolean; modelo?: string | null; itemCode?: string | null; descricao?: string | null; ligaAoPonto?: TipoDePontoHidraulico | null; ligaAoPontoEletrico?: TipoDePontoEletrico | null; materiais?: Record<string, string> | null }
+  | { type: 'SetComponenteProps'; componenteId: ObjectId; tipoId?: TipoDeComponente; familia?: FamiliaDeComponente; larguraMm?: number; profundidadeMm?: number; alturaMm?: number; rotacaoGraus?: number; cotaMm?: number | null; rotulo?: string | null; sugerido?: boolean | null; modelo?: string | null; itemCode?: string | null; descricao?: string | null; ligaAoPonto?: TipoDePontoHidraulico | null; ligaAoPontoEletrico?: TipoDePontoEletrico | null; materiais?: Record<string, string> | null }
   | { type: 'MoveComponente'; componenteId: ObjectId; to: Point }
   /** FAMÍLIAS ANINHADAS (0.52.0, P2.18): insere um CONJUNTO (pai + filhos com `paiUid`) centrado em `at`. */
   | { type: 'AddConjunto'; levelId: ObjectId; tipoId: TipoDeComponente; at: Point; rotacaoGraus?: number }
@@ -2756,6 +2763,7 @@ function aplicarSemHash(
           ...comTexto('itemCode', command.itemCode),
           ...comTexto('descricao', command.descricao),
           ...pontosDoOutro(command.tipoId, command.ligaAoPonto, command.ligaAoPontoEletrico),
+          ...comMateriais(normalizarMateriaisDaPeca(command.materiais, PARTES_DO_COMPONENTE[command.tipoId], `o componente ${command.tipoId}`, 'BAD_COMPONENT')),
         },
       ];
       diff.created.push(id);
@@ -2822,6 +2830,8 @@ function aplicarSemHash(
         if (command.modelo === undefined) delete c.modelo;
         if (command.itemCode === undefined) delete c.itemCode;
         if (command.descricao === undefined) delete c.descricao;
+        // 0.121.0: as partes são do tipo — trocar o tipo sem trazer materiais tira os do anterior.
+        if (command.materiais === undefined) delete c.materiais;
       }
       if (command.cotaMm !== undefined) {
         if (command.cotaMm == null || command.cotaMm <= 0) delete c.cotaMm;
@@ -2857,6 +2867,11 @@ function aplicarSemHash(
       if (command.modelo !== undefined) trocarModelo(c, command.modelo);
       if (command.itemCode !== undefined) trocarTexto(c, 'itemCode', command.itemCode);
       if (command.descricao !== undefined) trocarTexto(c, 'descricao', command.descricao);
+      if (command.materiais !== undefined) {
+        const m = normalizarMateriaisDaPeca(command.materiais, PARTES_DO_COMPONENTE[c.tipoId], `o componente ${c.id}`, 'BAD_COMPONENT');
+        if (m) c.materiais = m;
+        else delete c.materiais;
+      }
       // O ponto declarado é só do OUTRO: pedido noutro tipo é recusado; a peça que deixa de ser OUTRO o perde.
       if (command.ligaAoPonto !== undefined || command.ligaAoPontoEletrico !== undefined) {
         const pontos = pontosDoOutro(c.tipoId, command.ligaAoPonto ?? c.ligaAoPonto ?? null, command.ligaAoPontoEletrico ?? c.ligaAoPontoEletrico ?? null);
@@ -3873,6 +3888,7 @@ function aplicarSemHash(
           ...(command.desdeCotaMm != null ? { desdeCotaMm: assertIntegerMm(roundToMm(command.desdeCotaMm), 'desdeCotaMm') } : {}),
           ...(command.veicular ? { veicular: true } : {}),
           ...comModelo(command.modelo),
+          ...comMateriais(normalizarMateriaisDaPeca(command.materiais, PARTES_DA_ESCADA, 'a escada', 'BAD_STAIR')),
         },
       ];
       diff.created.push(id);
@@ -4359,6 +4375,12 @@ function aplicarSemHash(
       // Virou escada: a marca de veículos (só de rampa) cai junto — o clique de ida e volta a pede de novo.
       if (escada.tipo !== 'RAMPA') delete escada.veicular;
       if (command.modelo !== undefined) trocarModelo(escada, command.modelo);
+      // 0.121.0: escada ↔ rampa NÃO apaga os materiais (a rampa guarda o espelho e o ignora, como o `alvoEspelhoMm`).
+      if (command.materiais !== undefined) {
+        const m = normalizarMateriaisDaPeca(command.materiais, PARTES_DA_ESCADA, `a escada ${escada.id}`, 'BAD_STAIR');
+        if (m) escada.materiais = m;
+        else delete escada.materiais;
+      }
       diff.updated.push(escada.id);
       break;
     }
@@ -6639,6 +6661,10 @@ function nomeDoModelo(v: string | null | undefined): string | undefined {
   return v?.trim().slice(0, MAX_NOME_DO_MODELO).trim() || undefined;
 }
 /** Espalha `modelo` na peça nova só quando há um — sem modelo, o campo não existe (o hash de antes). */
+/** MATERIAL POR PARTE (0.121.0): a chave só existe quando há materiais (o canônico de antes). */
+function comMateriais<T>(m: T | undefined): { materiais?: T } {
+  return m ? { materiais: m } : {};
+}
 function comModelo(v: string | null | undefined): { modelo?: string } {
   const nome = nomeDoModelo(v);
   return nome ? { modelo: nome } : {};

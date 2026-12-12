@@ -2138,6 +2138,8 @@ export interface Escada {
   ateLevelId?: ObjectId | null;
   /** MODELO (0.120.0, frente 3c): o nome do modelo do cadastro, como no guarda-corpo. Ausente = sem modelo. */
   modelo?: string;
+  /** MATERIAL POR PARTE (0.121.0): o código do material do degrau e do espelho. A rampa guarda o espelho e o ignora. */
+  materiais?: MateriaisDaPeca<ParteDaEscada>;
   /** INCÊNDIO (0.84.0): a proteção da escada de emergência. Ver `PROTECOES_DE_ESCADA`. */
   protecao?: ProtecaoDaEscada;
   /**
@@ -2394,6 +2396,61 @@ export const CONJUNTOS_DE_COMPONENTES: Partial<Record<TipoDeComponente, readonly
     { tipoId: 'GELADEIRA', dxMm: 1200, dyMm: 0, rotacaoGraus: 0 },
   ],
 };
+
+/**
+ * MATERIAL POR PARTE (0.121.0, frente 3c, entrega 2): as partes de cada tipo de componente que recebem material da
+ * biblioteca (cor, hachura e, na escada, orçamento). Todo tipo que não é conjunto começa por `CORPO` (a principal); o
+ * conjunto não tem (os filhos têm). A tabela de qual fatia do 3D é qual parte mora em `blueprintPartesDoComponente`.
+ */
+export const PARTES_DO_COMPONENTE_LISTA = ['CORPO', 'FRENTE', 'ASSENTO', 'TAMPO', 'CUBA'] as const;
+export type ParteDoComponente = (typeof PARTES_DO_COMPONENTE_LISTA)[number];
+const PARTES_EXTRAS: Partial<Record<TipoDeComponente, readonly ParteDoComponente[]>> = {
+  VASO: ['ASSENTO'],
+  BANCADA: ['FRENTE', 'TAMPO', 'CUBA'],
+  BANCADA_SECA: ['FRENTE'],
+  ARMARIO: ['FRENTE'],
+  CRIADO: ['FRENTE'],
+  ESCRIVANINHA: ['FRENTE'],
+  GELADEIRA: ['FRENTE'],
+  FOGAO: ['FRENTE'],
+  MAQUINA: ['FRENTE'],
+  BOX: ['FRENTE'],
+};
+export const PARTES_DO_COMPONENTE = Object.fromEntries(
+  TIPOS_DE_COMPONENTE.map((t) => [t, CONJUNTOS_DE_COMPONENTES[t] ? [] : (['CORPO', ...(PARTES_EXTRAS[t] ?? [])] as readonly ParteDoComponente[])]),
+) as Record<TipoDeComponente, readonly ParteDoComponente[]>;
+/** As partes da escada: o piso dos degraus (e do patamar) e o espelho. A rampa guarda o espelho e o ignora. */
+export const PARTES_DA_ESCADA = ['DEGRAU', 'ESPELHO'] as const;
+export type ParteDaEscada = (typeof PARTES_DA_ESCADA)[number];
+export type MateriaisDaPeca<P extends string> = Partial<Record<P, string>>;
+/**
+ * O mesmo contrato de `normalizarMateriaisDaEsquadria`, para uma lista de partes: aparados, sem vazio, na ordem de
+ * `partes`; `undefined` quando não sobra nenhum. Parte fora da lista ou código com espaço: `erro`.
+ */
+/** Invariante (0.121.0): a peça gravada guarda os materiais já normalizados — partes do tipo, aparados, nunca `{}`. */
+function assertMateriaisNaFormaNormal(m: unknown, partes: readonly string[], onde: string, erro: 'BAD_COMPONENT' | 'BAD_STAIR'): void {
+  if (m === undefined) return;
+  const n = normalizarMateriaisDaPeca(m, partes, onde, erro);
+  if (!n || JSON.stringify(n) !== JSON.stringify(m)) throw new KernelError(erro, `${onde}: materiais fora da forma normal`);
+}
+
+export function normalizarMateriaisDaPeca<P extends string>(m: unknown, partes: readonly P[], onde: string, erro: 'BAD_COMPONENT' | 'BAD_STAIR'): MateriaisDaPeca<P> | undefined {
+  if (m == null) return undefined;
+  if (typeof m !== 'object' || Array.isArray(m)) throw new KernelError(erro, `Materiais em ${onde} não são um objeto`);
+  const saida: Partial<Record<string, string>> = {};
+  for (const [parte, valor] of Object.entries(m as Record<string, unknown>)) {
+    if (!(partes as readonly string[]).includes(parte)) throw new KernelError(erro, `Parte sem material em ${onde}: ${parte} (o tipo tem ${partes.join(', ') || 'nenhuma'})`);
+    if (valor == null) continue;
+    if (typeof valor !== 'string') throw new KernelError(erro, `Código do material de ${parte} em ${onde} não é texto`);
+    const codigo = valor.trim();
+    if (!codigo) continue;
+    if (/\s/.test(codigo)) throw new KernelError(erro, `Código do material de ${parte} em ${onde} não pode ter espaço: "${codigo}"`);
+    saida[parte] = codigo;
+  }
+  const ordenado: Partial<Record<string, string>> = {};
+  for (const p of partes) if (saida[p]) ordenado[p] = saida[p];
+  return Object.keys(ordenado).length > 0 ? (ordenado as MateriaisDaPeca<P>) : undefined;
+}
 export const ehConjunto = (tipoId: TipoDeComponente): boolean => CONJUNTOS_DE_COMPONENTES[tipoId] !== undefined;
 /** Os filhos vivos de um conjunto (pelo `paiUid`). */
 export function filhosDoConjunto(model: BlueprintModel, pai: Pick<Componente, 'uid'>): Componente[] {
@@ -2465,6 +2522,8 @@ export interface Componente {
   /** Só no tipo `OUTRO`: o ponto hidráulico / elétrico que a peça genérica pede (`fichaDaPeca`). */
   ligaAoPonto?: TipoDePontoHidraulico;
   ligaAoPontoEletrico?: TipoDePontoEletrico;
+  /** MATERIAL POR PARTE (0.121.0): o código do material de cada parte do tipo (`PARTES_DO_COMPONENTE`). */
+  materiais?: MateriaisDaPeca<ParteDoComponente>;
 }
 
 /**
@@ -7070,6 +7129,7 @@ export function assertModelInvariants(model: BlueprintModel): void {
   // Rampa de veículos (0.104.0): só rampa.
   for (const e of model.stairs ?? []) {
     if (e.veicular !== undefined && (e.veicular !== true || e.tipo !== 'RAMPA')) throw new KernelError('BAD_STAIR_TYPE', `Escada ${e.id}: só a rampa pode ser de veículos`);
+    assertMateriaisNaFormaNormal(e.materiais, PARTES_DA_ESCADA, `Escada ${e.id}`, 'BAD_STAIR');
   }
   // Escada de acesso (0.103.0): cota inteira, diferente do piso, e sem chegada declarada.
   for (const e of model.stairs ?? []) {
@@ -7158,6 +7218,7 @@ export function assertModelInvariants(model: BlueprintModel): void {
     if ((c.ligaAoPonto !== undefined || c.ligaAoPontoEletrico !== undefined) && c.tipoId !== 'OUTRO') throw new KernelError('BAD_COMPONENT', `Componente ${c.id}: só o tipo Outro declara o ponto que pede`);
     if (c.ligaAoPonto !== undefined && !(TIPOS_DE_PONTO_HIDRAULICO as readonly string[]).includes(c.ligaAoPonto)) throw new KernelError('BAD_COMPONENT', `Componente ${c.id}: ponto hidráulico desconhecido ${String(c.ligaAoPonto)}`);
     if (c.ligaAoPontoEletrico !== undefined && !(TIPOS_DE_PONTO_ELETRICO as readonly string[]).includes(c.ligaAoPontoEletrico)) throw new KernelError('BAD_COMPONENT', `Componente ${c.id}: ponto elétrico desconhecido ${String(c.ligaAoPontoEletrico)}`);
+    assertMateriaisNaFormaNormal(c.materiais, PARTES_DO_COMPONENTE[c.tipoId] ?? [], `Componente ${c.id}`, 'BAD_COMPONENT');
   }
 
   // Anotações (E8.1): vista existente (pavimento / corte / direção), tipo e traço da lista, pontos mínimos e inteiros, texto onde é obrigatório, hachura só na hachura.

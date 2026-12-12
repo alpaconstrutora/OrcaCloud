@@ -867,7 +867,16 @@
  * guarda-corpo, muro e vaga (gravado desde 0.117.0, perdido na volta). Ausentes = as chaves não existem e o payload é o
  * de antes. Goldens e marcos passaram com a string em 0.119.0.
  */
-export const KERNEL_VERSION = 'blueprint-kernel-ts-0.120.0';
+/**
+ * ─── 0.120.0 → 0.121.0 (11/12/2026) — MATERIAL POR PARTE NO COMPONENTE E NA ESCADA ─────
+ *
+ * Pedido (frente 3c, entrega 2): material com cor e hachura por parte na louça, bancada, móvel e escada. `Componente`
+ * ganha `materiais` (partes de `PARTES_DO_COMPONENTE[tipo]`: CORPO e, conforme o tipo, ASSENTO/FRENTE/TAMPO/CUBA);
+ * `Escada` ganha `materiais` (DEGRAU/ESPELHO; a rampa guarda o espelho e o ignora). Trocar o tipo do componente tira os
+ * materiais; escada ↔ rampa não. Ausente ou vazio = a chave não existe e o payload é o de antes. Goldens, marcos e
+ * plantaApi passaram com a string em 0.120.0 (7 arquivos, 23 testes).
+ */
+export const KERNEL_VERSION = 'blueprint-kernel-ts-0.121.0';
 
 /**
  * Tolerância de junção/snap em milímetros.

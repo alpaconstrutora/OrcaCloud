@@ -1487,7 +1487,10 @@ describe('BlueprintEditor · quantitativos', () => {
     const linhas = within(tela2).getAllByRole('row').map((r) => (r.textContent ?? '').replace(/\s+/g, ' '));
     expect(linhas.some((l) => /Sala A.*13,10.*500,0000 ‰.*102/.test(l))).toBe(true);
     expect(linhas.some((l) => /Sala B.*13,10.*500,0000 ‰.*101/.test(l))).toBe(true);
-    expect(linhas.some((l) => /Térreo.*2.*26,20/.test(l))).toBe(true);
+    // Os pavimentos ficam na aba ao lado (12/12/2026: abas em vez de duas tabelas empilhadas).
+    await user.click(within(tela2).getByRole('tab', { name: /Pavimentos/ }));
+    const pavimentos = within(tela2).getAllByRole('row').map((r) => (r.textContent ?? '').replace(/\s+/g, ' '));
+    expect(pavimentos.some((l) => /Térreo.*2.*26,20/.test(l))).toBe(true);
   });
 
   it('grupo com origem (E2.3): "Repetir" a unidade espelhada cria a 102 com paredes copiadas; a gaveta Grupo mostra a instância, remove e desagrupa', async () => {

@@ -8404,15 +8404,16 @@ export default function BlueprintCanvas({
       for (const q of anel.slice(1)) ctx.lineTo(q.x, q.y);
       ctx.closePath();
       const pinturaDoComponente = ehPai ? undefined : pinturasEmPlanta.get(c.id);
-      // 3c, entrega 2: com material, o fundo é o dele — menos na fase de reforma e na seleção, que dizem mais.
+      // 3c, entrega 2: com material, o fundo é o dele — menos na fase de reforma, cuja cor diz mais.
       if (pinturaDoComponente?.fundo && !corDaFaseDoComponente) ctx.fillStyle = pinturaDoComponente.fundo;
       if (!ehPai) ctx.fill();
-      if (pinturaDoComponente?.linhas.length && !corDaFaseDoComponente) desenharHachuraDaPeca(pinturaDoComponente.linhas);
       ctx.strokeStyle = cor;
       // F16: a CAIXA só é contornada quando diz algo (selecionada, sugerida, fase de reforma, conjunto) — no
       // resto, o contorno é o do SÍMBOLO (cantos arredondados, a bacia oval), e a caixa por cima o duplicaria.
       if (selecionado || ehPai || c.sugerido || corDaFaseDoComponente) ctx.stroke();
       ctx.setLineDash([]);
+      // A hachura DEPOIS do contorno: ela abre um path novo, e o stroke da caixa riscaria as linhas dela.
+      if (pinturaDoComponente?.linhas.length && !corDaFaseDoComponente) desenharHachuraDaPeca(pinturaDoComponente.linhas);
       if (ehPai) continue;
       // Símbolo: no espaço local da peça (x ao longo da largura, y da frente ao encosto),
       // levado ao mundo pelos cantos: anel[0]→anel[1] é a largura, anel[0]→anel[3] a profundidade.

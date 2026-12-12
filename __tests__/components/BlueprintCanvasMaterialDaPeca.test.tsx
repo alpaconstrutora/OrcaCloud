@@ -64,14 +64,14 @@ describe('BlueprintCanvas · planta pintada pelo material', () => {
     HTMLCanvasElement.prototype.getContext = original;
   });
 
-  const desenhar = (porCodigo?: ReadonlyMap<string, Material>) => {
+  const desenhar = (porCodigo?: ReadonlyMap<string, Material>, selecionar = false) => {
     const m = cena();
     render(
       <BlueprintCanvas
         model={m}
         tool="selecionar"
         levelId={m.levels[0].id}
-        selectedIds={[]}
+        selectedIds={selecionar ? [m.componentes![0].id] : []}
         onSelecionar={() => {}}
         onAddWall={() => {}}
         onAddOpening={() => {}}
@@ -96,6 +96,18 @@ describe('BlueprintCanvas · planta pintada pelo material', () => {
     expect(doVaso).toBeGreaterThan(-1);
     expect(daEscada).toBeGreaterThan(-1);
     expect(q.slice(doVaso + 1).some((c) => c.metodo === 'stroke')).toBe(true);
+  });
+
+  it('vaso SELECIONADO com hachura: a caixa da seleção é riscada antes da hachura (revisão final, achado 2)', () => {
+    const comHachura = new Map(POR_CODIGO);
+    comHachura.set('ZZ-LOU', { ...material('ZZ-LOU', '#ff00ff'), propriedades: { hachura: { padrao: 'DIAGONAL', escalaPct: 100, rotacaoGraus: 0 } } });
+    const q = desenhar(comHachura, true);
+    const doVaso = q.findIndex((c) => c.metodo === 'fill' && c.fundo === '#ff00ff');
+    expect(doVaso).toBeGreaterThan(-1);
+    const depois = q.slice(doVaso + 1).map((c) => c.metodo);
+    // O path corrente ainda é a caixa: o stroke dela vem antes de qualquer beginPath novo (o da hachura).
+    expect(depois.indexOf('stroke')).toBeGreaterThan(-1);
+    expect(depois.indexOf('stroke')).toBeLessThan(depois.indexOf('beginPath'));
   });
 
   it('sem biblioteca: nenhuma cor de material (o desenho de hoje — Review Focus 1)', () => {

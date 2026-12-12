@@ -34,10 +34,10 @@ Decisões do usuário:
 
   | Tipo | Fatias de material | Pedaços |
   |---|---|---|
-  | VASO | carpetWhite, metalLight, metalDark | toilet, **cover** |
-  | LAVATORIO | metalLight, carpetWhite | bathroomSink |
+  | VASO | carpetWhite, metalLight, metalDark, _defaultMat (o `cover` é `_defaultMat`) | toilet, **cover** |
+  | LAVATORIO | _defaultMat (o corpo: 182 triângulos), metalLight, carpetWhite (2) | bathroomSink |
   | BOX | carpetWhite, metalDark, glass, metal | shower, doorLeft, doorRight |
-  | BANCADA | wood, metal, metalDark, metalLight, woodDark | kitchenSink, **door** |
+  | BANCADA | wood, metal, metalDark, metalLight, woodDark, _defaultMat — tampo e cuba **não** são fatias separadas | kitchenSink, **door** |
   | BANCADA_SECA | metal, wood, woodDark | kitchenCabinet, **door** |
   | ARMARIO | wood, metal | bookcaseClosedDoors, **doorLeft, doorRight** |
   | CRIADO | wood, metal | cabinetBedDrawer, **door, drawer** |
@@ -70,6 +70,8 @@ Decisões do usuário:
    - `ASSENTO` (o pedaço `cover` do vaso);
    - `TAMPO` e `CUBA` (bancada).
    Rótulo por tipo (ex.: no armário, `CORPO` se chama "Caixa"). Tipo de climatização: só `CORPO`.
+   Cada tipo declara também **qual parte pinta a planta** (`parteEmPlanta`): `CORPO` por padrão; na bancada, `TAMPO`
+   (é o que se vê de cima). *Decisão minha, depois da revisão do desenho.*
 2. **Editor:** o editor de modelo de componente (entrega 1) ganha um bloco "Materiais" com um `SeletorDeMaterial` por
    parte do tipo de base. A prévia 3D e a de planta mostram as cores ao vivo. O editor de escada ganha "Degrau" e
    "Espelho" (rampa: só "Piso").
@@ -82,10 +84,14 @@ Decisões do usuário:
 6. **Escada:** 3D com o piso dos degraus e o espelho em superfícies separadas, cada uma com a cor do seu material;
    planta com o fundo da escada na cor e hachura do degrau.
 7. **Orçamento da escada por parte** (desenho publicado):
-   - Degrau: `UN` → nº de degraus; `M2` → degraus × largura × piso (rampa: comprimento inclinado × largura);
-     `M` → degraus × largura.
+   - Degrau: `UN` → nº de degraus; `M2` → **área em planta da escada** (`areaPlantaM2`: degraus **e patamar**, que o
+     3D e a planta também pintam com o material do degrau; rampa: comprimento inclinado × largura);
+     `M` → degraus × largura. *Decisão minha: o patamar pintado de granito tem de estar orçado.*
    - Espelho: `M2` → degraus × largura × espelho; `M` → degraus × largura; `UN` → degraus. Rampa não tem espelho.
    - Outra unidade, ou código fora do catálogo → divergência, nunca linha. Bloco próprio na prévia, "Escadas — partes".
+   - As linhas por parte **somam** com as medidas genéricas de hoje (`DEGRAUS`, `AREA_ESCADA`) — a mesma regra que o
+     usuário escolheu para a esquadria (item inteiro + partes somam). O bloco próprio deixa a soma à vista antes de
+     aplicar. *Decisão minha, pela coerência com a esquadria.*
 
 ## Não-objetivos
 
@@ -107,7 +113,9 @@ Decisões do usuário:
 
 - Kernel: `Componente.materiais?` e `Escada.materiais?` (`Partial<Record<Parte, string>>`, códigos aparados, sem
   espaço, chaves em ordem fixa no canônico, objeto omitido quando vazio). Parte que o tipo não tem é recusada (erro
-  legível). Trocar o tipo da peça tira os materiais (como a entrega 1 tira o modelo e o item). Bump para **0.121.0**
+  legível). Trocar o tipo do componente tira os materiais (como a entrega 1 tira o modelo e o item). Na escada,
+  trocar escada ↔ rampa **guarda** o material do espelho e a rampa só o ignora — a mesma regra do `alvoEspelhoMm`
+  (ir e voltar de tipo não apaga o que o usuário ajustou). *Decisão minha.* Bump para **0.121.0**
   pela receita: suíte antes, `build-planta-api-kernel.mjs`, goldens e marcos, `plantaApi.test` por último.
 - Cadastro: os modelos de componente e escada são linhas de `blueprint_element_types` com `propriedades jsonb` — os
   materiais vão em `propriedades.materiais`. **Sem migration.**
@@ -139,14 +147,19 @@ Para o corrimão: (a) desenhado junto com a escada, (b) seguir no guarda-corpo. 
     (decisão minha, a conferir no 3D de cada tipo): pedaço `door*`/`drawer*` → `FRENTE`; `cover` do vaso → `ASSENTO`;
     nos demais pedaços, as fatias "de corpo" (`wood`, `woodDark`, `carpetWhite`, `carpet`) → `CORPO`; metal e vidro →
     `null` (não pinta). Bancada: `TAMPO` e `CUBA` são fatias a identificar olhando o `kitchenSink`; o que não for tampo
-    nem cuba fica `CORPO`/`FRENTE`.
+    nem cuba fica `CORPO`/`FRENTE`. Os corpos de louça são `_defaultMat` (lavatório, `cover` do vaso): a regra-base
+    trata `_defaultMat` como fatia de corpo.
+  - **Bancada (tampo × cuba):** o `kitchenSink.glb` é um pedaço só e a cuba divide o metal com a torneira. Decisão minha:
+    as duas partes ficam (o usuário as pediu) e o 3D separa **pela geometria** — faces voltadas para cima no nível do
+    tampo = `TAMPO`; faces de metal abaixo desse nível = `CUBA`; o resto segue a regra-base. Conferir no 3D; se a
+    torneira cair na cuba, aceita-se (as duas são metal) e o caso vai para o relatório.
   - `aparenciaDaParteDoComponente(parte, codigo, porCodigo)` no molde de `aparenciaDaParte` (cor, opacidade, hachura).
 - `type ParteDaEscada = 'DEGRAU' | 'ESPELHO'`, no kernel.
 
 ### Kernel (0.121.0)
 
 - Campos, validação e canônico como nas Restrições. `AddComponente`/`SetComponenteProps` e `AddEscada`/`SetEscadaProps`
-  aceitam `materiais` (`null` limpa). Rampa recusa `ESPELHO`.
+  aceitam `materiais` (`null` limpa). Rampa aceita e guarda `ESPELHO`; o 3D, a planta e o orçamento o ignoram.
 - Assinatura/quadro: o Quantitativo › Componentes não muda nesta entrega (o modelo já diferencia).
 
 ### Aplicar e atualizar
@@ -173,7 +186,7 @@ Para o corrimão: (a) desenhado junto com a escada, (b) seguir no guarda-corpo. 
 
 - Uma função `pinturaDoComponenteEmPlanta(c, porCodigo)` → `{ fundo, hachura } | null`, usada pelo canvas e pelos PDFs
   antes dos traços de `linhasDoMobiliario`. A hachura usa `linhasDoPadrao` recortada ao polígono da peça.
-- Escada: mesmo esquema com o material do `DEGRAU` sobre o contorno.
+- Escada: mesmo esquema com o material do `DEGRAU` sobre o contorno (degraus e patamar).
 
 ### Orçamento
 

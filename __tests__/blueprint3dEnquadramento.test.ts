@@ -337,3 +337,48 @@ describe('enquadramento 3d · envelope construtivo', () => {
     expect(enquadramentoDoModelo(m, false, null, [])).toEqual(enquadramentoDoModelo(m, false));
   });
 });
+
+/**
+ * GUARDA-CORPO, MURO E COMPONENTE (12/12/2026): a prévia 3D do editor de modelos mostrava só o chão.
+ * Um desenho só com uma dessas peças caía na cena vazia (20 m na origem) e a peça sumia no quadro.
+ */
+describe('enquadramento 3d · guarda-corpo, muro e componente', () => {
+  const longe = { x: 10000, y: 20000 };
+
+  it('um desenho SÓ com guarda-corpo é enquadrado no guarda-corpo, na altura dele', () => {
+    const { model, levelId } = comNivel(3000);
+    const m = applyBatch(model, [
+      { type: 'AddGuardaCorpo', levelId, tipo: 'GUARDA_CORPO', pontos: [point(longe.x, longe.y), point(longe.x + 2400, longe.y)], alturaMm: 1100, espessuraMm: 50, material: 'VIDRO' } as Command,
+    ]).model;
+    const e = enquadramentoDoModelo(m, false);
+    expect(e.temConteudo).toBe(true);
+    expect(e.centro[0]).toBeCloseTo((longe.x + 1200) * ESCALA_3D, 3);
+    expect(e.centro[2]).toBeCloseTo(longe.y * ESCALA_3D, 3);
+    expect(e.raio[0]).toBeCloseTo(1.2, 3);
+    expect(e.alturaTopo).toBeGreaterThanOrEqual(4.1 - 1e-9);
+  });
+
+  it('um desenho SÓ com muro é enquadrado no muro', () => {
+    const { model, levelId } = comNivel();
+    const m = applyBatch(model, [
+      { type: 'AddMuro', levelId, tipo: 'ALVENARIA', pontos: [point(longe.x, longe.y), point(longe.x + 3000, longe.y)], alturaMm: 4000, espessuraMm: 150 } as Command,
+    ]).model;
+    const e = enquadramentoDoModelo(m, false);
+    expect(e.temConteudo).toBe(true);
+    expect(e.centro[0]).toBeCloseTo((longe.x + 1500) * ESCALA_3D, 3);
+    expect(e.alturaTopo).toBeCloseTo(4, 3);
+  });
+
+  it('um desenho SÓ com componente é enquadrado no componente, pela pegada inteira', () => {
+    const { model, levelId } = comNivel();
+    const m = applyBatch(model, [
+      { type: 'AddComponente', levelId, tipoId: 'CAMA_CASAL', at: point(longe.x, longe.y), larguraMm: 1600, profundidadeMm: 2000, alturaMm: 500 } as Command,
+    ]).model;
+    const e = enquadramentoDoModelo(m, false);
+    expect(e.temConteudo).toBe(true);
+    expect(e.centro[0]).toBeCloseTo(longe.x * ESCALA_3D, 3);
+    expect(e.centro[2]).toBeCloseTo(longe.y * ESCALA_3D, 3);
+    expect(e.raio[0]).toBeGreaterThanOrEqual(0.8 - 1e-9);
+    expect(e.raio[2]).toBeGreaterThanOrEqual(1 - 1e-9);
+  });
+});

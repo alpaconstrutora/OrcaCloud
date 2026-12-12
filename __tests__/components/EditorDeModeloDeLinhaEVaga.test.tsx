@@ -68,6 +68,13 @@ describe('EditorDeModeloDeGuardaCorpo', () => {
     ]);
   });
 
+  it('o nome da variação mostra o nome inteiro ao passar o mouse (o campo pode cortar o sufixo)', async () => {
+    const { user } = montar(EditorDeModeloDeGuardaCorpo, null);
+    await user.type(screen.getByLabelText('Nome do modelo'), 'ZZ TESTE GC vidro');
+    await user.click(screen.getByRole('button', { name: /Adicionar variação/ }));
+    expect(screen.getByLabelText('Nome da variação 2')).toHaveAttribute('title', 'ZZ TESTE GC vidro · 120');
+  });
+
   it('peças: a seção mostra a contagem; "Detalhar peças" põe a lista padrão na gravação', async () => {
     const { onGravar, user } = montar(EditorDeModeloDeGuardaCorpo, null);
     await user.type(screen.getByLabelText('Nome do modelo'), 'GC metal');

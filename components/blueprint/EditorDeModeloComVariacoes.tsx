@@ -55,15 +55,16 @@ interface Props {
 }
 
 const campo = 'h-9 w-full rounded-[6px] border border-gray-300 bg-white px-2 text-sm text-slate-800 enabled:hover:border-gray-400';
-const campoNumero = 'h-9 w-24 rounded-[6px] border border-gray-300 bg-white px-2 text-right text-sm tabular-nums text-slate-800 enabled:hover:border-gray-400';
+const campoNumero = 'h-9 w-[72px] rounded-[6px] border border-gray-300 bg-white px-2 text-right text-sm tabular-nums text-slate-800 enabled:hover:border-gray-400';
 const rotulo = 'mb-1 block text-sm text-slate-700';
 
 export default function EditorDeModeloComVariacoes(p: Props) {
   const confirmar = useConfirm();
   const [ocupado, setOcupado] = useState(false);
   const [erro, setErro] = useState<string | null>(null);
-  // Nome + uma coluna por medida + "No desenho" + ações.
-  const grade = { gridTemplateColumns: `minmax(0,1fr) ${p.colunas.map(() => '96px').join(' ')} 64px 72px` };
+  // Nome + uma coluna por medida + "No desenho" + ações. As medidas (até 5 dígitos, 72 px) e as ações ficam estreitas
+  // para sobrar largura ao NOME: o sufixo ("· 110", "· 370 × 500") é o que diferencia as variações (12/12/2026).
+  const grade = { gridTemplateColumns: `minmax(0,1fr) ${p.colunas.map(() => '72px').join(' ')} 64px 56px` };
   const comUnidade = (c: ColunaDaVariacao) => (c.unidade ? `${c.rotulo} (${c.unidade})` : c.rotulo);
 
   async function remover(i: number) {
@@ -100,7 +101,7 @@ export default function EditorDeModeloComVariacoes(p: Props) {
         <SheetDescription>{p.descricao}</SheetDescription>
       </SheetHeader>
       <SheetPanel className="p-6">
-        <div className="grid gap-6 md:grid-cols-[minmax(0,1fr)_320px]" data-testid={`modelo-${p.chave}`}>
+        <div className="grid gap-6 md:grid-cols-[minmax(0,1fr)_280px]" data-testid={`modelo-${p.chave}`}>
           <div className="space-y-5">
             <section className="space-y-3">
               <h3 className="text-sm font-semibold text-slate-800">Comum a todas as variações</h3>
@@ -119,7 +120,7 @@ export default function EditorDeModeloComVariacoes(p: Props) {
                 </button>
               </div>
               <div className="divide-y divide-slate-100 rounded-[6px] border border-gray-200">
-                <div className="grid gap-2 bg-slate-50 px-2 py-1.5 text-[11px] font-medium text-slate-500" style={grade}>
+                <div className="grid gap-1.5 bg-slate-50 px-2 py-1.5 text-[11px] font-medium text-slate-500" style={grade}>
                   <span>Nome</span>
                   {p.colunas.map((c) => (
                     <span key={c.chave} className="text-right">{comUnidade(c)}</span>
@@ -128,8 +129,8 @@ export default function EditorDeModeloComVariacoes(p: Props) {
                   <span />
                 </div>
                 {p.linhas.map((l, i) => (
-                  <div key={l.id ?? `nova-${i}`} className={`grid items-center gap-2 px-2 py-1.5 ${i === p.selecionada ? 'bg-blue-50/60' : ''}`} style={grade}>
-                    <input value={l.nome} onChange={(e) => p.onMudarLinha(i, 'nome', e.target.value)} onFocus={() => p.onSelecionar(i)} aria-label={`Nome da variação ${i + 1}`} className={campo} />
+                  <div key={l.id ?? `nova-${i}`} className={`grid items-center gap-1.5 px-2 py-1.5 ${i === p.selecionada ? 'bg-blue-50/60' : ''}`} style={grade}>
+                    <input value={l.nome} onChange={(e) => p.onMudarLinha(i, 'nome', e.target.value)} onFocus={() => p.onSelecionar(i)} aria-label={`Nome da variação ${i + 1}`} title={l.nome || undefined} className={campo} />
                     {p.colunas.map((c) => (
                       <input
                         key={c.chave}

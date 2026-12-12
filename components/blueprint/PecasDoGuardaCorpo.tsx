@@ -36,10 +36,11 @@ const AJUDA_DO_ARRANJO: Record<ArranjoDePeca, string> = {
 };
 const UNIDADES_DO_ARRANJO: Record<ArranjoDePeca, readonly string[]> = { CONTINUA: ['m', 'un'], REPETIDA: ['un'], PAINEL: ['m²', 'un'] };
 
+// 510 px com as ações: cabe na coluna do editor de modelos sem rolar na horizontal (12/12/2026).
 const COLUNAS: StandardTableColumn[] = [
-  { key: 'nome', label: 'Peça', width: 130 },
-  { key: 'arranjo', label: 'Arranjo', width: 90 },
-  { key: 'medidas', label: 'Medidas', width: 150 },
+  { key: 'nome', label: 'Peça', width: 120 },
+  { key: 'arranjo', label: 'Arranjo', width: 84 },
+  { key: 'medidas', label: 'Medidas', width: 140 },
   { key: 'material', label: 'Material', width: 90 },
 ];
 

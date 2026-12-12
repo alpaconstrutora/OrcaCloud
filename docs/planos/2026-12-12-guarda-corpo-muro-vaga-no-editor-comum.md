@@ -227,6 +227,26 @@ Cada item diz o que muda e como sei que terminou.
 - [x] 8. Roteiro de conferência: `c:/tmp/pwtest/conferencia-editor-comum.cjs`, `node --check` ok. Ainda não foi rodado: é o
   usuário quem roda.
 
+## Correções da conferência (12/12/2026, 2ª rodada)
+
+A conferência passou nos portões, mas os prints mostraram dois defeitos.
+
+- [x] 9. **3D da prévia vazio** (guarda-corpo e muro: só o chão). Duas causas, provadas num harness no navegador que
+  conta pixels de peça no canvas (0 antes; milhares depois):
+  - o `Blueprint3DViewer` documenta `levelIds` "omitido = todos", mas componentes, guarda-corpos, muros e aberturas
+    faziam `if (!levelIds || …) continue` e, sem `levelIds`, não desenhavam nada. As prévias não passam `levelIds`.
+    Isso valia também para as prévias do móvel e da esquadria. Agora usam `idsVisiveis`, como as paredes.
+    Guarda: `__tests__/blueprint3dNiveisOmitidos.test.ts`;
+  - `enquadramentoDoModelo` ignorava componente, guarda-corpo e muro: o desenho só com um deles caía na cena vazia
+    (20 m na origem). Entraram os três. Testes em `__tests__/blueprint3dEnquadramento.test.ts`.
+- [x] 10. **Nome da variação cortado** ("ZZ TESTE GC vid"). Decisão minha: medidas em 72 px, ações em 56 px, prévia em
+  280 px (era 320). O nome ganhou cerca de 100 px e o campo leva `title` com o nome inteiro. Medido no harness:
+  "ZZ TESTE Vaga PCD · 380 × 500" cabe sem rolar.
+- [x] 11. **Tabela de peças do guarda-corpo rolava na horizontal**. Decisão minha: colunas mais estreitas (Peça 120,
+  Arranjo 84, Medidas 140), 510 px com as ações. Cabe na coluna do editor e a coluna Ações aparece.
+- [x] 12. O roteiro de conferência ganhou três portões: pixels de peça no canvas 3D, nome inteiro no campo e tabela de
+  peças sem rolagem horizontal.
+
 ## Fora desta entrega
 
 - O "Salvar modelo" a partir da peça (`SeletorDeTipo`) continua como hoje. O modelo nasce sem `grupo`.

@@ -113,6 +113,7 @@ import {
   robotsPermite,
   escolherDetalhesArbo,
   novoLidoAte,
+  relidosQueContinuam,
   lidoAteDaLeitura,
   VERSAO_DA_LEITURA,
   dadosPublicadosDaFonte,
@@ -607,17 +608,20 @@ async function lerConexao381(admin: Admin, fonte: Fonte, cidade: Cidade, inicio:
  * relidos enquanto não mudarem. O site Arbo gravou os pulados como `semPreco`
  * até 12/12/2026; a leitura aceita os dois nomes.
  */
-interface EstadoDoSite { lidoAte: string | null; pulados: Record<string, string | null>; leitura?: number }
+interface EstadoDoSite { lidoAte: string | null; pulados: Record<string, string | null>; leitura?: number; relidos?: Record<string, string | null> }
 
 function estadoDoSite(resultado: Record<string, unknown> | null | undefined, chave: string): EstadoDoSite {
-  const e = resultado?.[chave] as { lidoAte?: unknown; pulados?: unknown; semPreco?: unknown; leitura?: unknown } | undefined;
+  const e = resultado?.[chave] as { lidoAte?: unknown; pulados?: unknown; semPreco?: unknown; leitura?: unknown; relidos?: unknown } | undefined;
   const lidoAte = lidoAteDaLeitura(
     typeof e?.lidoAte === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(e.lidoAte) ? e.lidoAte : null,
     typeof e?.leitura === 'number' ? e.leitura : null,
   );
   const p = e?.pulados ?? e?.semPreco;
   const pulados = p && typeof p === 'object' && !Array.isArray(p) ? p as Record<string, string | null> : {};
-  return { lidoAte, pulados };
+  // Releitura completa por versão nova ('0000-01-01'): os relidos da versão antiga não valem.
+  const r = e?.relidos;
+  const relidos = lidoAte !== '0000-01-01' && r && typeof r === 'object' && !Array.isArray(r) ? r as Record<string, string | null> : {};
+  return { lidoAte, pulados, relidos };
 }
 
 type Buscar = (url: string, accept: string, rotulo: string) => Promise<string>;
@@ -752,7 +756,8 @@ async function lerSitePorMapa(admin: Admin, fonte: Fonte, cidade: Cidade, bairro
   }
 
   const anterior = estadoDoSite(fonte.ultimo_resultado, site.chave);
-  const escolha = escolherDetalhesArbo(itens, { jaGravados, lidoAte: anterior.lidoAte, pulados: anterior.pulados });
+  const escolha = escolherDetalhesArbo(itens, { jaGravados, lidoAte: anterior.lidoAte, pulados: anterior.pulados, relidos: anterior.relidos });
+  const relidos: Record<string, string | null> = { ...(anterior.relidos ?? {}) };
   const presentes = [...escolha.presentes];
   const pulados: Record<string, string | null> = { ...escolha.puladosMantidos };
   const nMantidos = Object.keys(pulados).length;
@@ -770,6 +775,7 @@ async function lerSitePorMapa(admin: Admin, fonte: Fonte, cidade: Cidade, bairro
     try {
       const r = site.ler(await buscar(it.url, ACEITA_HTML, 'A página do anúncio'), it.url, cidade, bairros);
       detalhes.buscados++;
+      if (!it.novo) relidos[it.url] = it.lastmod;
       if ('pular' in r) {
         pulados[it.url] = it.lastmod;
         ignorados[r.pular] = (ignorados[r.pular] ?? 0) + 1;
@@ -784,7 +790,8 @@ async function lerSitePorMapa(admin: Admin, fonte: Fonte, cidade: Cidade, bairro
   }
 
   const hoje = new Date().toISOString().slice(0, 10);
-  const estado: EstadoDoSite = { lidoAte: novoLidoAte(anterior.lidoAte, naoLidos, hoje), pulados, leitura: VERSAO_DA_LEITURA };
+  const lidoAte = novoLidoAte(anterior.lidoAte, naoLidos, hoje);
+  const estado: EstadoDoSite = { lidoAte, pulados, leitura: VERSAO_DA_LEITURA, relidos: relidosQueContinuam(relidos, lidoAte) };
   return { lido: { anuncios: final, ignorados } as FeedLido, presentes, total: itens.length, detalhes, estado };
 }
 

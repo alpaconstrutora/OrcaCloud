@@ -15,7 +15,7 @@ export function fimDaImportacao(tipo: string, rotulo: string, rodadas: number, n
   if (!faltam) return `${rotulo}: importação concluída, todos os anúncios do site foram lidos (${resumo})`;
   const porque = rodadas >= MAX_RODADAS_SEGUIDAS
     ? `a importação passou de ${MAX_RODADAS_SEGUIDAS} rodadas seguidas e parou por segurança`
-    : 'o site não respondeu a essas páginas e repetir agora não adiantaria';
+    : 'a leitura parou de avançar (o site não entregou essas páginas) e repetir agora não adiantaria';
   return `${rotulo}: faltam ${faltam} anúncios — ${porque}. Clique em "Importar agora" de novo mais tarde para continuar de onde parou (${resumo})`;
 }
 

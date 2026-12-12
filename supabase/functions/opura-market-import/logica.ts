@@ -1690,10 +1690,15 @@ export function robotsPermite(robots: string, agente: string, caminho: string): 
  * `lidoAte` null = primeira rodada: o já gravado (ex.: colado à mão) não é relido.
  * Novo que da última vez foi PULADO (sem preço de venda; no site Sul Minas também
  * aluguel e outra cidade) e não mudou não é relido.
+ * `relidos` (link → `lastmod` com que foi relido): alterado já relido nesta passada,
+ * com o mesmo `lastmod`, não volta à fila. Sem isso a releitura não saía do lugar
+ * quando muitos anúncios têm a MESMA data (Sul Minas, 12/12/2026: 250 com
+ * 2026-10-23 e 233 com 2026-11-24): o `lidoAte` ficava na data do bloco e cada
+ * rodada recomeçava por ele.
  */
 export function escolherDetalhesArbo(
   itens: ItemDoMapaArbo[],
-  p: { jaGravados: Set<string>; lidoAte: string | null; pulados: Record<string, string | null> },
+  p: { jaGravados: Set<string>; lidoAte: string | null; pulados: Record<string, string | null>; relidos?: Record<string, string | null> },
 ): { fila: (ItemDoMapaArbo & { novo: boolean })[]; presentes: string[]; puladosMantidos: Record<string, string | null> } {
   const novos: ItemDoMapaArbo[] = [];
   const alterados: ItemDoMapaArbo[] = [];
@@ -1701,7 +1706,8 @@ export function escolherDetalhesArbo(
   const puladosMantidos: Record<string, string | null> = {};
   for (const it of itens) {
     if (p.jaGravados.has(it.url)) {
-      if (p.lidoAte && (!it.lastmod || it.lastmod >= p.lidoAte)) alterados.push(it);
+      const jaRelido = !!p.relidos && Object.prototype.hasOwnProperty.call(p.relidos, it.url) && p.relidos[it.url] === it.lastmod;
+      if (p.lidoAte && (!it.lastmod || it.lastmod >= p.lidoAte) && !jaRelido) alterados.push(it);
       else presentes.push(it.url);
     } else if (Object.prototype.hasOwnProperty.call(p.pulados, it.url) && p.pulados[it.url] === it.lastmod) {
       puladosMantidos[it.url] = it.lastmod;
@@ -1717,6 +1723,16 @@ export function escolherDetalhesArbo(
     presentes,
     puladosMantidos,
   };
+}
+
+/**
+ * Relidos que ainda importam depois da rodada: só os de `lastmod` ≥ o novo
+ * `lidoAte` (ou sem data) — os de antes já ficam fora da fila pela data. Custo:
+ * anúncio relido hoje que mudar de novo ainda hoje só é relido amanhã.
+ */
+export function relidosQueContinuam(relidos: Record<string, string | null>, lidoAte: string | null): Record<string, string | null> {
+  if (!lidoAte) return {};
+  return Object.fromEntries(Object.entries(relidos).filter(([, d]) => d == null || d >= lidoAte));
 }
 
 /**

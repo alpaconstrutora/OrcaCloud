@@ -16,7 +16,7 @@ describe('mensagem do fim de "Importar agora"', () => {
 
   it('sobrou porque a fila parou de andar: diz quantos, por quê e o que fazer', () => {
     const m = fimDaImportacao('site_sulminas', 'Sul Minas', 6, 0, r(6));
-    expect(m).toMatch(/^Sul Minas: faltam 6 anúncios — o site não respondeu a essas páginas/);
+    expect(m.startsWith('Sul Minas: faltam 6 anúncios — a leitura parou de avançar (o site não entregou essas páginas)')).toBe(true);
     expect(m).toContain('Clique em "Importar agora" de novo mais tarde para continuar de onde parou');
   });
 

@@ -1,4 +1,5 @@
 import { supabase } from '../lib/supabase';
+import { erroDoLinkDePortal } from '../utils/portalLinkPermissao';
 import type { CommercialPriceTable, CommercialPriceTableItem } from './commercialPriceTableService';
 import type { SalesPlan, PolicyValidation, SimulationPolicyInput } from './salesPlanService';
 import { ESTRUTURAS_DO_TIPO, type EstruturaDoTipo } from '../utils/empreendimentoTipos';
@@ -15,13 +16,24 @@ export interface BrokerPortalToken {
 }
 
 export const brokerPortalService = {
-    /** Gera ou regenera token de acesso para um corretor (admin autenticado). */
+    /**
+     * Gera ou regenera token de acesso para um corretor (owner/admin da organização).
+     * `orgId` é a organização DO CADASTRO do corretor (`broker.organization_id`), nunca a
+     * do seletor do topo: a RPC recusa org diferente (`broker_not_found_for_org`), e o
+     * mesmo corretor costuma ter um cadastro por organização. Até 11/12/2026 as telas
+     * passavam a do topo — em "Todas" o botão não fazia nada; noutra org, erro engolido.
+     */
     async generateToken(brokerId: string, orgId: string): Promise<string> {
         const { data, error } = await supabase.rpc('broker_portal_generate_token', {
             p_broker_id: brokerId,
             p_org_id: orgId,
         });
-        if (error) throw error;
+        if (error) {
+            if (String(error.message || '').includes('broker_not_found_for_org')) {
+                throw new Error('Este cadastro de corretor não pertence a essa organização.');
+            }
+            throw erroDoLinkDePortal(error);
+        }
         return data as string;
     },
 

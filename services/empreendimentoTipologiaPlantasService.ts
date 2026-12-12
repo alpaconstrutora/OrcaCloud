@@ -13,7 +13,7 @@ import { chaveDaTipologia, humanizadaExternaDa, type EstiloDaPlanta, type PinoDo
 
 const BUCKET = 'empreendimento-midia';
 const COLS =
-    'id, empreendimento_id, tipologia, tipologia_chave, imagem_url, imagem_path, origem, tecnica_url, tecnica_path, com_medidas_url, com_medidas_path, pinos, planta_assinatura, planta_estudo_id, updated_at, humanizada_externa, pinos_humanizada';
+    'id, empreendimento_id, tipologia, tipologia_chave, imagem_url, imagem_path, origem, tecnica_url, tecnica_path, com_medidas_url, com_medidas_path, pinos, planta_assinatura, planta_estudo_id, updated_at, humanizada_externa, pinos_humanizada, area_desenho_m2';
 /** O máximo de pinos por planta (o mesmo CHECK do banco, `_pinos_lista`). */
 export const MAXIMO_DE_PINOS_DA_PLANTA = 60;
 /** O que a planta enviada à mão zera: ela só tem a humanizada (CHECK `_planta_so_com_origem`). */
@@ -29,6 +29,7 @@ const SO_A_HUMANIZADA = {
     humanizada_externa: false,
     pinos_humanizada: [],
     humanizada_alinhamento: null,
+    area_desenho_m2: null,
 } as const;
 
 /**
@@ -185,6 +186,8 @@ export const empreendimentoTipologiaPlantasService = {
         assinatura: string;
         estudoId: string | null;
         anterior?: PlantaDaTipologia | null;
+        /** A área privativa do desenho (m²) — o Empreendimento compara com o cadastro (aviso de tipologia parecida). */
+        areaDoDesenhoM2?: number | null;
     }): Promise<PlantaDaTipologia> {
         const tipologia = entrada.tipologia.replace(/\s+/g, ' ').trim();
         const chave = chaveDaTipologia(tipologia);
@@ -255,6 +258,7 @@ export const empreendimentoTipologiaPlantasService = {
                     humanizada_alinhamento: null,
                     planta_assinatura: entrada.assinatura,
                     planta_estudo_id: entrada.estudoId,
+                    area_desenho_m2: entrada.areaDoDesenhoM2 && entrada.areaDoDesenhoM2 > 0 ? Math.round(entrada.areaDoDesenhoM2 * 100) / 100 : null,
                     updated_at: new Date().toISOString(),
                 },
                 { onConflict: 'empreendimento_id,tipologia_chave' },
@@ -263,7 +267,7 @@ export const empreendimentoTipologiaPlantasService = {
         if (error || !data || data.length === 0) {
             if (subidos.length > 0) await storageService.remove(BUCKET, subidos).catch(() => undefined);
             if (tabelaDasPlantasAusente(error)) throw new Error(FALTA_A_MIGRATION);
-            if (error?.code === '42703' || error?.code === 'PGRST204') throw new Error('O banco ainda não aceita a humanizada externa — falta aplicar a migration aplicar_20271212200000.');
+            if (error?.code === '42703' || error?.code === 'PGRST204') throw new Error('O banco ainda não tem as colunas novas da planta — falta aplicar as migrations aplicar_20271212200000 e aplicar_20271212500000.');
             if (error) throw new Error(`Não foi possível gravar a planta da tipologia ${tipologia}: ${error.message}`);
             throw new Error(`A planta da tipologia ${tipologia} não foi gravada — você não tem permissão para alterar este empreendimento.`);
         }

@@ -61,6 +61,10 @@ export interface Props {
   /** A planta que a tipologia tem hoje (de qualquer origem), para trocar no lugar dela. */
   plantaAtual: PlantaDaTipologia | null;
   situacao: SituacaoDoCorte;
+  /** O desenho parece OUTRA tipologia do cadastro (`textoDaTipologiaParecida`): aviso, não impede o envio. */
+  avisoDaTipologia?: string | null;
+  /** A área privativa do desenho (m²), gravada com a planta para o Empreendimento comparar com o cadastro. */
+  areaDoDesenhoM2?: number;
   /** Os nomes dos usos da organização (o cômodo "Ambiente 12" sai com o nome do uso). */
   rotuloDoUso?: RotuloDoUsoNoDesenho;
   onFechar: () => void;
@@ -129,7 +133,7 @@ const Opcao: React.FC<{ ativo: boolean; onClick: () => void; children: React.Rea
   </button>
 );
 
-export const EnviarPlantaDaUnidade: React.FC<Props> = ({ model, unidadeId, empreendimento, estudoId, plantaAtual, situacao, rotuloDoUso, onFechar, onEnviado }) => {
+export const EnviarPlantaDaUnidade: React.FC<Props> = ({ model, unidadeId, empreendimento, estudoId, plantaAtual, situacao, avisoDaTipologia, areaDoDesenhoM2, rotuloDoUso, onFechar, onEnviado }) => {
   const { showToast } = useToast();
   const confirm = useConfirm();
   const [mobiliar, setMobiliar] = React.useState<boolean | null>(null);
@@ -283,6 +287,7 @@ export const EnviarPlantaDaUnidade: React.FC<Props> = ({ model, unidadeId, empre
         assinatura: planta.assinatura,
         estudoId,
         anterior: plantaAtual,
+        areaDoDesenhoM2,
       });
       showToast(`Planta da unidade ${planta.numero} enviada: é a planta da tipologia ${planta.tipologia} no Espelho de Vendas de "${empreendimento.nome}".`);
       onEnviado();
@@ -320,6 +325,11 @@ export const EnviarPlantaDaUnidade: React.FC<Props> = ({ model, unidadeId, empre
 
       <div className="p-4 space-y-3 overflow-auto bg-white">
         <p className="text-[13px] text-gray-600" data-testid="planta-situacao">Situação nos portais: {textoDaSituacao(situacao)}</p>
+        {avisoDaTipologia && (
+          <p role="status" className="rounded-[6px] border border-amber-200 bg-amber-50 px-3 py-2 text-[13px] text-amber-800" data-testid="planta-aviso-tipologia">
+            {avisoDaTipologia}
+          </p>
+        )}
 
         {planta && (
           <section className="rounded-[6px] border border-gray-200 p-3 space-y-3" aria-label="Humanizada">

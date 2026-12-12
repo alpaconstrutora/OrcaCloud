@@ -69,8 +69,15 @@ describe('gravarPlantaDaPlanta', () => {
             humanizada_externa: false,
             pinos_humanizada: [],
             humanizada_alinhamento: null,
+            area_desenho_m2: null,
         });
         expect(m.remove).toHaveBeenCalledWith('empreendimento-midia', ['o1/e1/plantas/velha-h.png', 'o1/e1/plantas/velha-t.png', 'o1/e1/plantas/velha-m.png']);
+    });
+
+    it('grava a área do desenho em m², com 2 casas (o Empreendimento compara com o cadastro)', async () => {
+        m.select.mockResolvedValueOnce({ data: [{ id: 'p1' }], error: null });
+        await gravar({ areaDoDesenhoM2: 107.6543 });
+        expect((m.upsert.mock.calls[0] as [Record<string, unknown>])[0]).toMatchObject({ area_desenho_m2: 107.65 });
     });
 
     it('banco não devolveu a linha (RLS): apaga os três novos e diz que falta permissão; os antigos ficam', async () => {
@@ -176,6 +183,7 @@ describe('salvar (enviada à mão)', () => {
             humanizada_externa: false,
             pinos_humanizada: [],
             humanizada_alinhamento: null,
+            area_desenho_m2: null,
         });
         expect((m.remove.mock.calls[0] as unknown[])[1]).toEqual(['o1/e1/plantas/velha-h.png', 'o1/e1/plantas/velha-t.png', 'o1/e1/plantas/velha-m.png']);
     });

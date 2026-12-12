@@ -14,7 +14,7 @@ import ImageDropzone from '../ui/ImageDropzone';
 import { useConfirm } from '../ui/confirm';
 import { useToast } from '../../hooks/useToast';
 import { empreendimentoTipologiaPlantasService, type TipologiasNoCadastro } from '../../services/empreendimentoTipologiaPlantasService';
-import { pinosDaColuna, recortarPelaTorre, textoDaAreaPrivativa, tipologiasDoEmpreendimento, type PlantaDaTipologia, type TipologiaDoEmpreendimento } from '../../utils/espelhoPlantaDaTipologia';
+import { pinosDaColuna, recortarPelaTorre, textoDaAreaPrivativa, textoDaTipologiaParecida, tipologiaParecida, tipologiasDoEmpreendimento, type PlantaDaTipologia, type TipologiaDoEmpreendimento } from '../../utils/espelhoPlantaDaTipologia';
 
 interface Props {
   empreendimentoId: string;
@@ -40,9 +40,13 @@ export const PlantasPorTipologiaSecao: React.FC<Props> = ({ empreendimentoId, or
   const cadastro = React.useRef<TipologiasNoCadastro>({ unidades: [], imoveis: [] });
   const carregado = React.useRef(false);
   const plantas = React.useRef<PlantaDaTipologia[]>([]);
+  // Todas as tipologias do empreendimento (sem o recorte da torre): o aviso de tipologia parecida compara com todas.
+  const [todas, setTodas] = React.useState<TipologiaDoEmpreendimento[]>([]);
 
   const montar = React.useCallback(() => {
-    setTipologias(recortarPelaTorre(tipologiasDoEmpreendimento({ ...cadastro.current, plantas: plantas.current }), cadastro.current, torreId));
+    const lista = tipologiasDoEmpreendimento({ ...cadastro.current, plantas: plantas.current });
+    setTodas(lista);
+    setTipologias(recortarPelaTorre(lista, cadastro.current, torreId));
   }, [torreId]);
   // Trocar de torre só recorta de novo o que já veio (sem reler o banco).
   React.useEffect(() => { if (carregado.current) montar(); }, [montar]);
@@ -152,8 +156,22 @@ export const PlantasPorTipologiaSecao: React.FC<Props> = ({ empreendimentoId, or
               </div>
               {/* O que identifica a tipologia (27/11/2026): a área privativa das unidades dela. */}
               {t.areaPrivativa && (
-                <p className="text-xs text-gray-600" data-testid={`area-${t.chave}`}>Área privativa {textoDaAreaPrivativa(t.areaPrivativa)}</p>
+                <p className="text-xs text-gray-600" data-testid={`area-${t.chave}`}>
+                  Área privativa {textoDaAreaPrivativa(t.areaPrivativa)}
+                  {t.planta?.origem === 'PLANTA' && Number(t.planta.area_desenho_m2) > 0 && ` · desenho da Planta ${Number(t.planta.area_desenho_m2).toLocaleString('pt-BR', { maximumFractionDigits: 2 })} m²`}
+                </p>
               )}
+              {/* O desenho enviado parece OUTRA tipologia (caso Garden 305/306, 12/12/2026): área e imagem trocadas no cadastro? */}
+              {(() => {
+                const area = t.planta?.origem === 'PLANTA' ? Number(t.planta.area_desenho_m2) : 0;
+                const propria = todas.find((x) => x.chave === t.chave);
+                const outra = area > 0 && propria ? tipologiaParecida(area, t.chave, todas) : null;
+                return propria && outra ? (
+                  <p role="status" className="rounded-[6px] border border-amber-200 bg-amber-50 px-2 py-1 text-xs text-amber-800" data-testid={`aviso-${t.chave}`}>
+                    {textoDaTipologiaParecida(area, propria, outra)}
+                  </p>
+                ) : null;
+              })()}
               {/* De onde veio (P1 da Planta no Espelho): a gerada leva três estilos e os cômodos; o "desatualizada" é a
                   Tela Unidades da Planta que sabe (só ela tem o desenho). */}
               {t.planta && (

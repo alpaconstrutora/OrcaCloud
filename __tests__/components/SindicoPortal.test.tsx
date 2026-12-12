@@ -111,9 +111,11 @@ describe('SindicoPortal', () => {
         await screen.findAllByText('010 - Galeria Altavista');
         expect(getDados).toHaveBeenCalledWith({ token: 'tok' });
         fireEvent.click(screen.getAllByRole('button', { name: /Unidades/ })[0]);
-        expect(await screen.findByText('joao@x.com')).toBeTruthy();
-        expect(screen.getByText('34 9999-0000')).toBeTruthy();
-        expect(screen.getByText('Não cobrada')).toBeTruthy();
+        // A tabela (computador); a lista do celular repete o dado — SindicoPortalCelular.test.tsx.
+        const tabela = within(await screen.findByRole('table'));
+        expect(tabela.getByText('joao@x.com')).toBeTruthy();
+        expect(tabela.getByText('34 9999-0000')).toBeTruthy();
+        expect(tabela.getByText('Não cobrada')).toBeTruthy();
         expect(screen.queryByText('Em aberto')).toBeNull();
     });
 
@@ -129,8 +131,8 @@ describe('SindicoPortal', () => {
         await screen.findByText('Avisos do condomínio');
         expect(screen.getByRole('button', { name: /Publicar aviso/ })).toBeTruthy();
         fireEvent.click(screen.getAllByRole('button', { name: /Chamados/ })[0]);
-        expect(await screen.findByText('Vazamento')).toBeTruthy();
-        fireEvent.click(screen.getByRole('button', { name: 'Responder' }));
+        expect((await screen.findAllByText('Vazamento')).length).toBeGreaterThan(0);
+        fireEvent.click(within(screen.getByRole('table')).getByRole('button', { name: 'Responder' }));
         expect(await screen.findByLabelText('Resposta ao morador')).toBeTruthy();
         expect(screen.getAllByRole('button', { name: 'Enviar' }).length).toBeGreaterThan(0);
     });

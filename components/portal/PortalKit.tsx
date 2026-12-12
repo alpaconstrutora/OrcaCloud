@@ -370,6 +370,41 @@ export const Td: React.FC<{ className?: string; colSpan?: number; children?: Rea
     </td>
 );
 
+// ── Lista do celular ──────────────────────────────────────────────────────────
+/**
+ * A tabela do portal no CELULAR (plano 2026-11-29-portal-sindico-celular, F2; molde: Comissões do
+ * Corretor): a mesma informação, uma linha empilhada por registro, com as ações à vista.
+ * A tela renderiza as duas — a tabela num `hidden md:block`, esta lista (`md:hidden`) ao lado. A troca
+ * é por CSS, não por JS: na prévia "Ver no celular" o componente roda no JS da janela de fora, e só o
+ * CSS do iframe sabe que a largura é de celular.
+ */
+export const ListaDoCelular: React.FC<{ className?: string; children: React.ReactNode; 'aria-label'?: string }> = ({ className = '', children, ...rest }) => (
+    <ul className={`md:hidden divide-y divide-[#ECECEF] ${className}`} {...rest}>{children}</ul>
+);
+
+/** Uma linha da `ListaDoCelular`: título e detalhe à esquerda, valor/situação à direita, ações embaixo.
+ *  Texto QUEBRA, nunca corta (§4: no toque não há `title` para recuperar o que sumiu). */
+export const LinhaDoCelular: React.FC<{
+    titulo: React.ReactNode;
+    detalhe?: React.ReactNode;
+    direita?: React.ReactNode;
+    /** Botões e links da linha (o que a coluna "Ações" da tabela oferece). */
+    acoes?: React.ReactNode;
+    children?: React.ReactNode;
+}> = ({ titulo, detalhe, direita, acoes, children }) => (
+    <li className="px-4 py-3 space-y-2">
+        <div className="flex items-start justify-between gap-3">
+            <div className="min-w-0 flex-1 break-words">
+                <p className="text-sm text-[#1F2430]">{titulo}</p>
+                {detalhe && <div className="text-[13px] text-[#5F6573] mt-0.5 space-y-0.5">{detalhe}</div>}
+            </div>
+            {direita && <div className="shrink-0 text-right text-sm text-[#1F2430] space-y-1 max-w-[50%]">{direita}</div>}
+        </div>
+        {children}
+        {acoes && <div className="flex flex-wrap items-center gap-x-4 gap-y-1">{acoes}</div>}
+    </li>
+);
+
 /** Bloco rótulo/valor usado dentro da linha expandida. */
 export const DetailField: React.FC<{ label: string; children: React.ReactNode }> = ({ label, children }) => (
     <div className="flex items-baseline justify-between gap-4 py-1">

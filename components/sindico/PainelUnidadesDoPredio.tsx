@@ -1,6 +1,6 @@
 import React from 'react';
 import { Building2, Mail, Phone } from 'lucide-react';
-import { PortalCard, CardHeader, Th, Td, StatusPill, PortalEmpty, fmtBRLCents, type PillTone } from '../portal/PortalKit';
+import { PortalCard, CardHeader, Th, Td, StatusPill, PortalEmpty, fmtBRLCents, ListaDoCelular, LinhaDoCelular, type PillTone } from '../portal/PortalKit';
 import { competencia, fracaoParaPercentual, rotuloDoPapel } from '../client/CondominioTab';
 import type { CondominioDoSindico, RateioParaSindico, UnidadeParaSindico } from '../../services/sindicoPortalService';
 import { ROTULO_SITUACAO_DA_COTA, situacaoPorUnidade, type SituacaoDaCota } from '../../utils/situacaoDaCota';
@@ -36,6 +36,36 @@ function pessoasDaUnidade(u: UnidadeParaSindico) {
     return [...porPessoa.values()];
 }
 
+/** Quem ocupa a unidade, com contato — a MESMA peça na tabela e na lista do celular. */
+const OcupantesDaUnidade: React.FC<{ unidade: UnidadeParaSindico }> = ({ unidade: u }) => (
+    u.ocupacoes.length === 0 ? (
+        <span className="text-gray-400">Sem ocupante cadastrado</span>
+    ) : (
+        <ul className="space-y-1.5">
+            {pessoasDaUnidade(u).map((o, i) => (
+                <li key={`${o.clientId}-${i}`}>
+                    <span className="text-[#1F2430]">{o.nome}</span>
+                    <span className="text-gray-400"> · {o.papeis.map(rotuloDoPapel).join(', ')}</span>
+                    {(o.email || o.telefone) && (
+                        <span className="flex flex-wrap gap-x-3 text-xs text-gray-500 mt-0.5">
+                            {o.email && (
+                                <a href={`mailto:${o.email}`} className="inline-flex items-center gap-1 hover:text-[#C24428] break-all">
+                                    <Mail className="w-3 h-3 shrink-0" />{o.email}
+                                </a>
+                            )}
+                            {o.telefone && (
+                                <a href={`tel:${o.telefone}`} className="inline-flex items-center gap-1 hover:text-[#C24428]">
+                                    <Phone className="w-3 h-3 shrink-0" />{o.telefone}
+                                </a>
+                            )}
+                        </span>
+                    )}
+                </li>
+            ))}
+        </ul>
+    )
+);
+
 interface Props {
     condominios: CondominioDoSindico[];
     unidades: UnidadeParaSindico[];
@@ -68,7 +98,32 @@ const PainelUnidadesDoPredio: React.FC<Props> = ({ condominios, unidades, rateio
                         />
                         {/* Largura mínima: sem ela as 5 colunas encolhiam juntas a 768 e Ocupantes ficava com um nome por
                             linha (~140px por unidade, 08/12/2026). Agora a tabela rola e Ocupantes tem 16rem. */}
-                        <div className="overflow-x-auto @container">
+                        {/* Celular (plano 2026-11-29-portal-sindico-celular, F2): uma unidade por linha. */}
+                        <ListaDoCelular aria-label={`Unidades de ${c.nome}`}>
+                            {doPredio.map(u => {
+                                const s = situacao.get(u.unitId);
+                                return (
+                                    <LinhaDoCelular key={u.unitId}
+                                        titulo={u.unidade}
+                                        detalhe={[u.torre, `fração ${fracaoParaPercentual(u.fracaoIdeal)}`].filter(Boolean).join(' · ')}
+                                        direita={s?.ultima ? (
+                                            <>
+                                                <p className="tabular-nums">{fmtBRLCents(s.ultima.valor)}</p>
+                                                <p className="text-[13px] text-[#5F6573]">{competencia(s.ultima.competencia)}</p>
+                                                <StatusPill tone={TOM[s.ultima.situacao]}>{ROTULO_SITUACAO_DA_COTA[s.ultima.situacao]}</StatusPill>
+                                            </>
+                                        ) : <p className="text-[13px] text-[#5F6573]">Sem rateio fechado</p>}>
+                                        <div className="text-sm"><OcupantesDaUnidade unidade={u} /></div>
+                                        {s && s.vencidas > 0 && (
+                                            <p className="text-[13px] text-[#C24428]">
+                                                {s.vencidas} {s.vencidas === 1 ? 'cota vencida' : 'cotas vencidas'} · {fmtBRLCents(s.valorVencido)}
+                                            </p>
+                                        )}
+                                    </LinhaDoCelular>
+                                );
+                            })}
+                        </ListaDoCelular>
+                        <div className="hidden md:block overflow-x-auto @container">
                             <table className="w-full min-w-[720px]">
                                 <thead className="border-y border-[#ECECEF] bg-[#FAFAFB]">
                                     <tr>
@@ -89,32 +144,7 @@ const PainelUnidadesDoPredio: React.FC<Props> = ({ condominios, unidades, rateio
                                                     {u.torre && <span className="block text-xs text-gray-400">{u.torre}</span>}
                                                 </Td>
                                                 <Td>
-                                                    {u.ocupacoes.length === 0 ? (
-                                                        <span className="text-gray-400">Sem ocupante cadastrado</span>
-                                                    ) : (
-                                                        <ul className="space-y-1.5">
-                                                            {pessoasDaUnidade(u).map((o, i) => (
-                                                                <li key={`${o.clientId}-${i}`}>
-                                                                    <span className="text-[#1F2430]">{o.nome}</span>
-                                                                    <span className="text-gray-400"> · {o.papeis.map(rotuloDoPapel).join(', ')}</span>
-                                                                    {(o.email || o.telefone) && (
-                                                                        <span className="flex flex-wrap gap-x-3 text-xs text-gray-500 mt-0.5">
-                                                                            {o.email && (
-                                                                                <a href={`mailto:${o.email}`} className="inline-flex items-center gap-1 hover:text-[#C24428]">
-                                                                                    <Mail className="w-3 h-3" />{o.email}
-                                                                                </a>
-                                                                            )}
-                                                                            {o.telefone && (
-                                                                                <a href={`tel:${o.telefone}`} className="inline-flex items-center gap-1 hover:text-[#C24428]">
-                                                                                    <Phone className="w-3 h-3" />{o.telefone}
-                                                                                </a>
-                                                                            )}
-                                                                        </span>
-                                                                    )}
-                                                                </li>
-                                                            ))}
-                                                        </ul>
-                                                    )}
+                                                    <OcupantesDaUnidade unidade={u} />
                                                 </Td>
                                                 <Td className="text-right whitespace-nowrap">{fracaoParaPercentual(u.fracaoIdeal)}</Td>
                                                 <Td className="text-right whitespace-nowrap">

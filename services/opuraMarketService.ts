@@ -1,6 +1,7 @@
 import { supabase, SUPABASE_URL, SUPABASE_ANON_KEY } from '../lib/supabase';
 import type { DinamicaDoBairro } from '../utils/opuraMarketIndicadores';
 import { caixaDoRaio, noRaio, type ConcorrenteMonitorado, type Ponto } from '../utils/marketConcorrentes';
+import { atualizacaoDoBairro } from '../utils/opuraMarketBairroDoAnuncio';
 import type { AnuncioDaPagina } from '../supabase/functions/opura-market-import/logica';
 import {
   OpuraMarketCity,
@@ -910,6 +911,23 @@ export const opuraMarketService = {
       .eq('id', id)
       .select('id');
     if (error) throw new Error(`Falha ao gravar a posição: ${error.message}`);
+    if (!data || data.length === 0) throw new Error('Sem permissão para alterar este anúncio (ele não é da organização selecionada).');
+  },
+
+  /**
+   * Bairro escolhido à mão para o anúncio (regra em `atualizacaoDoBairro`). Mesma
+   * RLS de UPDATE da posição: só membros da organização dona do anúncio.
+   */
+  async atualizarBairroDoAnuncio(
+    anuncio: Pick<OpuraMarketListing, 'id' | 'latitude' | 'geoPrecision'>,
+    bairro: Pick<OpuraMarketNeighborhood, 'id' | 'name' | 'centroidLat' | 'centroidLng'>,
+  ): Promise<void> {
+    const { data, error } = await supabase
+      .from('opura_market_listings')
+      .update(atualizacaoDoBairro(anuncio, bairro))
+      .eq('id', anuncio.id)
+      .select('id');
+    if (error) throw new Error(`Falha ao gravar o bairro: ${error.message}`);
     if (!data || data.length === 0) throw new Error('Sem permissão para alterar este anúncio (ele não é da organização selecionada).');
   },
 

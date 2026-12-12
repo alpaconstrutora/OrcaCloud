@@ -124,6 +124,8 @@ const OpuraMarketModule: React.FC<OpuraMarketModuleProps> = ({ organizationId, o
   const tiposDoMercado = React.useMemo(() => chaveTipos.split('|') as TipoDeImovel[], [chaveTipos]);
   const [filterSource, setFilterSource] = React.useState('Todos');
   const [detalhe, setDetalhe] = React.useState<OpuraMarketListing | null>(null);
+  // Tabela: só os anúncios sem bairro (preenchimento à mão; a Sul Minas não publica bairro).
+  const [soSemBairro, setSoSemBairro] = React.useState(false);
   // Anúncio esperando o clique no mapa para ganhar posição manual (plano 2026-10-10, item 2).
   const [posicionando, setPosicionando] = React.useState<OpuraMarketListing | null>(null);
   const [importAberto, setImportAberto] = React.useState(false);
@@ -264,6 +266,22 @@ const OpuraMarketModule: React.FC<OpuraMarketModuleProps> = ({ organizationId, o
     setCamada('concorrencia');
     setAba('map');
     if (l.latitude != null && l.longitude != null) focar({ lat: l.latitude, lng: l.longitude }, 17);
+  };
+
+  const gravarBairro = async (l: OpuraMarketListing, b: OpuraMarketNeighborhood) => {
+    try {
+      await opuraMarketService.atualizarBairroDoAnuncio(l, b);
+      const semPonto = b.centroidLat == null || b.centroidLng == null;
+      const posicaoDoBairro = l.latitude == null || l.geoPrecision === 'bairro' || l.geoPrecision === 'nao_encontrado';
+      showToast(semPonto && posicaoDoBairro
+        ? `Bairro gravado: ${b.name}. Ele ainda não tem ponto: o anúncio fica fora do mapa até o bairro ser marcado em "Cadastrar praça".`
+        : `Bairro gravado: ${b.name}.`);
+      setDetalhe(null);
+      if (selectedCityId) await loadListings(selectedCityId);
+    } catch (err: any) {
+      console.error('Falha ao gravar o bairro:', err);
+      showToast(err.message || 'Falha ao gravar o bairro.', 'error');
+    }
   };
 
   const gravarPosicaoManual = async (l: OpuraMarketListing, p: Ponto) => {
@@ -446,12 +464,21 @@ const OpuraMarketModule: React.FC<OpuraMarketModuleProps> = ({ organizationId, o
         <>
           {aba === 'table' && (
             <MarketTabelaOcorrencias
-              rows={daFonte}
+              rows={soSemBairro ? daFonte.filter(l => !l.neighborhoodId) : daFonte}
               neighborhoods={neighborhoods}
               search={busca}
               onSearchChange={setBusca}
-              filtroFonte={seletorFonte('h-9 px-3 bg-white border border-slate-200 rounded-[6px] text-xs font-semibold text-slate-600 focus:outline-none')}
+              filtroFonte={
+                <div className="flex items-center gap-3">
+                  {seletorFonte('h-9 px-3 bg-white border border-slate-200 rounded-[6px] text-xs font-semibold text-slate-600 focus:outline-none')}
+                  <label className="flex items-center gap-1.5 text-xs font-medium text-slate-600 whitespace-nowrap cursor-pointer">
+                    <input type="checkbox" checked={soSemBairro} onChange={(e) => setSoSemBairro(e.target.checked)} className="rounded border-gray-300" />
+                    Só sem bairro ({daFonte.filter(l => !l.neighborhoodId).length})
+                  </label>
+                </div>
+              }
               onVerNoMapa={(l) => focarAnuncio(l, true)}
+              onDetalhes={setDetalhe}
             />
           )}
 
@@ -588,6 +615,7 @@ const OpuraMarketModule: React.FC<OpuraMarketModuleProps> = ({ organizationId, o
         neighborhoods={neighborhoods}
         onClose={() => setDetalhe(null)}
         onAjustarPosicao={ajustarPosicao}
+        onGravarBairro={gravarBairro}
         motivoSemAjuste={detalhe ? motivoSemAjuste(detalhe) : undefined}
       />
     </div>

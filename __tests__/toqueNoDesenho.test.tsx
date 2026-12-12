@@ -11,13 +11,18 @@
  *   4. dois dedos não chegam à ferramenta: viram zoom/mover a vista;
  *   5. mouse passa direto; 6. dois toques rápidos são um duplo clique (o `dblclick` do dedo é ignorado);
  *   7. os dois canvases ligam o hook e têm `touch-none` (catraca).
+ *
+ * A caneta (11/12/2026): o modo caneta liga sozinho na 1ª vez que ela encosta (e não religa se o
+ * usuário desligou); ligado, o dedo só move a vista; a mão apoiada com a caneta encostada ou por
+ * perto é ignorada nos dois modos; a caneta encostando fecha o gesto de dedo em andamento.
  */
 import React, { useState } from 'react';
 import { readFileSync } from 'node:fs';
 import path from 'node:path';
 import { act, render } from '@testing-library/react';
-import { describe, expect, it } from 'vitest';
-import { useToqueNoDesenho, vistaDaPinca, type VistaPlana } from '../hooks/useToqueNoDesenho';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { JANELA_DA_CANETA_MS, useToqueNoDesenho, vistaDaPinca, type VistaPlana } from '../hooks/useToqueNoDesenho';
+import { definirModoCaneta, esquecerModoCaneta, modoCanetaAtual } from '../hooks/useModoCaneta';
 
 describe('vistaDaPinca', () => {
     const v0: VistaPlana = { escala: 0.1, dx: 50, dy: 400 };
@@ -46,10 +51,10 @@ describe('vistaDaPinca', () => {
 });
 
 /** Evento de ponteiro nativo (o jsdom não tem `PointerEvent`): MouseEvent + os campos do ponteiro. */
-function ponteiro(alvo: Element, tipo: string, o: { id: number; x: number; y: number; dedo?: boolean; button?: number }) {
+function ponteiro(alvo: Element, tipo: string, o: { id: number; x: number; y: number; dedo?: boolean; caneta?: boolean; button?: number }) {
     const ev = new MouseEvent(tipo, { bubbles: true, cancelable: true, clientX: o.x, clientY: o.y, button: o.button ?? 0 });
     Object.defineProperty(ev, 'pointerId', { value: o.id });
-    Object.defineProperty(ev, 'pointerType', { value: o.dedo === false ? 'mouse' : 'touch' });
+    Object.defineProperty(ev, 'pointerType', { value: o.caneta ? 'pen' : o.dedo === false ? 'mouse' : 'touch' });
     act(() => {
         alvo.dispatchEvent(ev);
     });
@@ -159,10 +164,112 @@ describe('useToqueNoDesenho', () => {
     });
 });
 
+describe('useToqueNoDesenho · caneta', () => {
+    let agora = 1_000_000;
+    beforeEach(() => {
+        esquecerModoCaneta();
+        agora = 1_000_000;
+        vi.spyOn(Date, 'now').mockImplementation(() => agora);
+    });
+    afterEach(() => {
+        vi.restoreAllMocks();
+        esquecerModoCaneta();
+    });
+    /** A caneta longe o bastante para o dedo voltar a valer. */
+    const canetaSeAfasta = () => {
+        agora += JANELA_DA_CANETA_MS + 100;
+    };
+
+    it('a caneta passa direto e liga o modo caneta na 1ª vez que encosta', () => {
+        const { log, c } = montar();
+        expect(modoCanetaAtual()).toBeNull();
+        ponteiro(c, 'pointerdown', { id: 7, x: 10, y: 10, caneta: true });
+        ponteiro(c, 'pointermove', { id: 7, x: 13, y: 10, caneta: true });
+        ponteiro(c, 'pointerup', { id: 7, x: 13, y: 10, caneta: true });
+        expect(log).toEqual(['apertou 10,10 b0', 'moveu 0,0', 'soltou']);
+        expect(modoCanetaAtual()).toBe(true);
+    });
+
+    it('desligado pelo usuário, a caneta encostando NÃO religa', () => {
+        definirModoCaneta(false);
+        const { c } = montar();
+        ponteiro(c, 'pointerdown', { id: 7, x: 10, y: 10, caneta: true });
+        ponteiro(c, 'pointerup', { id: 7, x: 10, y: 10, caneta: true });
+        expect(modoCanetaAtual()).toBe(false);
+    });
+
+    it('modo caneta: 1 dedo move a vista e nunca chega à ferramenta (nem o toque)', () => {
+        definirModoCaneta(true);
+        const { log, vistas, c } = montar();
+        ponteiro(c, 'pointerdown', { id: 1, x: 100, y: 100 });
+        ponteiro(c, 'pointermove', { id: 1, x: 130, y: 120 });
+        ponteiro(c, 'pointermove', { id: 1, x: 160, y: 90 });
+        ponteiro(c, 'pointerup', { id: 1, x: 160, y: 90 });
+        ponteiro(c, 'pointerdown', { id: 2, x: 50, y: 50 });
+        ponteiro(c, 'pointerup', { id: 2, x: 50, y: 50 });
+        expect(log).toEqual([]);
+        expect(vistas[vistas.length - 1]).toEqual({ escala: 1, dx: 60, dy: -10 });
+    });
+
+    it('modo caneta: a pinça continua dando zoom', () => {
+        definirModoCaneta(true);
+        const { log, vistas, c } = montar();
+        ponteiro(c, 'pointerdown', { id: 1, x: 100, y: 100 });
+        ponteiro(c, 'pointerdown', { id: 2, x: 200, y: 100 });
+        ponteiro(c, 'pointermove', { id: 1, x: 50, y: 100 });
+        ponteiro(c, 'pointermove', { id: 2, x: 250, y: 100 });
+        ponteiro(c, 'pointerup', { id: 1, x: 50, y: 100 });
+        ponteiro(c, 'pointerup', { id: 2, x: 250, y: 100 });
+        expect(log).toEqual([]);
+        expect(vistas[vistas.length - 1].escala).toBeCloseTo(2);
+    });
+
+    for (const modo of [true, false]) {
+        it(`mão apoiada com a caneta ENCOSTADA é ignorada (modo caneta ${modo ? 'ligado' : 'desligado'})`, () => {
+            definirModoCaneta(modo);
+            const { log, vistas, c } = montar();
+            ponteiro(c, 'pointerdown', { id: 7, x: 10, y: 10, caneta: true });
+            canetaSeAfasta(); // mesmo depois da janela: encostada vale enquanto não soltar
+            ponteiro(c, 'pointerdown', { id: 1, x: 300, y: 300 });
+            ponteiro(c, 'pointermove', { id: 1, x: 340, y: 330 });
+            ponteiro(c, 'pointerup', { id: 1, x: 340, y: 330 });
+            ponteiro(c, 'pointerup', { id: 7, x: 10, y: 10, caneta: true });
+            expect(log).toEqual(['apertou 10,10 b0', 'soltou']);
+            expect(vistas[vistas.length - 1]).toEqual({ escala: 1, dx: 0, dy: 0 });
+        });
+    }
+
+    it('caneta POR PERTO (apontando, sem encostar): dedo novo ignorado; afastou, o dedo volta a valer', () => {
+        definirModoCaneta(false);
+        const { log, c } = montar();
+        ponteiro(c, 'pointermove', { id: 7, x: 10, y: 10, caneta: true });
+        ponteiro(c, 'pointerdown', { id: 1, x: 100, y: 100 });
+        ponteiro(c, 'pointerup', { id: 1, x: 100, y: 100 });
+        expect(log).toEqual(['moveu 0,0 (gesto fechado!)']);
+        canetaSeAfasta();
+        ponteiro(c, 'pointerdown', { id: 2, x: 100, y: 100 });
+        ponteiro(c, 'pointerup', { id: 2, x: 100, y: 100 });
+        expect(log.slice(1)).toEqual(['apertou 100,100 b0', 'soltou']);
+    });
+
+    it('a caneta encostando fecha o gesto de dedo em andamento antes do dela', () => {
+        definirModoCaneta(false);
+        const { log, c } = montar();
+        ponteiro(c, 'pointerdown', { id: 1, x: 100, y: 100 });
+        ponteiro(c, 'pointermove', { id: 1, x: 140, y: 100 });
+        ponteiro(c, 'pointerdown', { id: 7, x: 10, y: 10, caneta: true });
+        ponteiro(c, 'pointermove', { id: 1, x: 180, y: 100 }); // o dedo que ficou não volta
+        ponteiro(c, 'pointerup', { id: 1, x: 180, y: 100 });
+        ponteiro(c, 'pointerup', { id: 7, x: 10, y: 10, caneta: true });
+        expect(log).toEqual(['apertou 100,100 b0', 'moveu 40,0', 'soltou', 'apertou 10,10 b0', 'soltou']);
+    });
+});
+
 describe('catraca: os canvases da Planta ligam o dedo', () => {
     for (const arquivo of ['components/blueprint/BlueprintCanvas.tsx', 'components/blueprint/ElevationCanvas.tsx']) {
         it(arquivo, () => {
-            const s = readFileSync(path.resolve(__dirname, '..', arquivo), 'utf8');
+            // CRLF numa worktree do Windows (autocrlf) — o `<canvas\n` não seria achado.
+            const s = readFileSync(path.resolve(__dirname, '..', arquivo), 'utf8').replace(/\r\n/g, '\n');
             const canvas = s.slice(s.indexOf('<canvas\n'), s.indexOf('/>', s.indexOf('<canvas\n')));
             expect(canvas).toMatch(/touch-none/);
             expect(canvas).toMatch(/onPointerDown=\{toque\.onPointerDown\}/);

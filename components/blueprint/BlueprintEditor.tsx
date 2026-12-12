@@ -348,6 +348,7 @@ import { comandosDeMobiliarioComPontos } from '../../utils/blueprintMobiliario';
 import PainelVagas from './PainelVagas';
 import TelaEstudoDeMassa from './TelaEstudoDeMassa';
 import PainelBlocoSelecionado from './PainelBlocoSelecionado';
+import EnviarPredioAoEspelho from './EnviarPredioAoEspelho';
 import {
   aproveitamentoDoEstudo,
   COR_DO_USO_DO_BLOCO,
@@ -655,7 +656,8 @@ import { blueprintWebhookService, type EntregaDeWebhook, type Webhook as Webhook
 import { blueprintApiTokenService, urlBaseDaApi, type TokenDaApi } from '../../services/blueprintApiTokenService';
 import type { UsoDeMaterial } from '../../utils/blueprintMateriais';
 import { empreendimentoService } from '../../services/empreendimentoService';
-import { espelhoDeVendasService, type ContornoGravado, type EntornoGravado } from '../../services/espelhoDeVendasService';
+import { espelhoDeVendasService, type ContornoGravado, type EntornoGravado, type PlantaDoPredioGravada } from '../../services/espelhoDeVendasService';
+import { MOTIVO_SEM_UNIDADE_LIGADA, planoDoPredioNoEspelho, situacaoDoPredioNoEspelho, type LigacaoDaUnidade } from '../../utils/espelhoPlantaDaPlanta';
 import { contornosDasTorres, mesmoContorno } from '../../utils/espelhoContornoDaTorre';
 import { entornoParaGravar, mesmoEntorno } from '../../utils/espelhoEntorno';
 import type { EntornoNoEspelho } from './PainelInsolacao';
@@ -10166,6 +10168,63 @@ export default function BlueprintEditor({ study, branchId, onBack, onTrocarRamo,
     };
   }, [contornosDaPlanta, contornosNoBanco]);
   /**
+   * A PLANTA DOS ANDARES NO ESPELHO (P2, 12/12/2026 — docs/planos/2026-12-11-planta-inteligente-no-espelho.md). Como o
+   * contorno: o botão no painel do bloco abre o envio. As ligações são as das unidades das torres
+   * (`blueprint_unidade_chave`, gravada pelo "Trazer unidades do Empreendimento"), com o andar de cada uma. O plano só
+   * é montado com um bloco selecionado (é quando o painel aparece); `predioNoBanco` é o que cada torre já tem, e a
+   * assinatura diz "desatualizada".
+   */
+  const ligacoesDoPredio = useMemo(() => {
+    const m = new Map<string, LigacaoDaUnidade>();
+    for (const t of torresDoEmpreendimento ?? [])
+      for (const u of t.units ?? []) if (u.blueprint_unidade_chave && typeof u.floor === 'number') m.set(u.blueprint_unidade_chave, { unitId: u.id, torreId: t.id, andar: u.floor });
+    return m;
+  }, [torresDoEmpreendimento]);
+  const [envioDoPredioAberto, setEnvioDoPredioAberto] = useState(false);
+  const comBlocoSelecionado = !!blocoSel;
+  const planoDoPredio = useMemo(
+    () =>
+      (comBlocoSelecionado || envioDoPredioAberto) && torresDoEmpreendimento && torresDoEmpreendimento.length > 0
+        ? planoDoPredioNoEspelho(editor.model, { ligacoes: ligacoesDoPredio, torres: torresDoEmpreendimento.map((t) => ({ id: t.id, nome: t.name })), rotuloDoUso: rotuloDoUsoNoDesenho })
+        : null,
+    [comBlocoSelecionado, envioDoPredioAberto, torresDoEmpreendimento, editor.model, ligacoesDoPredio, rotuloDoUsoNoDesenho],
+  );
+  const torresDoPredio = (torresDoEmpreendimento ?? []).map((t) => t.id).sort().join(',');
+  const [predioNoBanco, setPredioNoBanco] = useState<{ torres: string; gravadas: Map<string, PlantaDoPredioGravada> } | null>(null);
+  const [recargaDoPredio, setRecargaDoPredio] = useState(0);
+  useEffect(() => {
+    if (!torresDoPredio || !comBlocoSelecionado) return;
+    let vivo = true;
+    espelhoDeVendasService
+      .plantasDoPredioGravadas(torresDoPredio.split(','))
+      .then((gravadas) => vivo && setPredioNoBanco({ torres: torresDoPredio, gravadas }))
+      .catch((e) => {
+        console.warn('[planta] planta dos andares no Espelho indisponível:', e);
+        if (vivo) setPredioNoBanco({ torres: torresDoPredio, gravadas: new Map() });
+      });
+    return () => {
+      vivo = false;
+    };
+  }, [torresDoPredio, comBlocoSelecionado, recargaDoPredio]);
+  const gravadasDoPredio = predioNoBanco?.torres === torresDoPredio ? predioNoBanco.gravadas : null;
+  const empreendimentoDoPredio = useMemo(() => {
+    const e = empreendimentos.find((x) => x.id === empreendimentoDaCasa);
+    return e ? { id: e.id, nome: e.name, organizationId: e.organization_id } : null;
+  }, [empreendimentos, empreendimentoDaCasa]);
+  const predioNoEspelho = useMemo(() => {
+    if (!planoDoPredio || !empreendimentoDoPredio) return undefined;
+    const pavimentos = planoDoPredio.torres.reduce((s, t) => s + t.pavimentos.length, 0);
+    const andares = planoDoPredio.torres.reduce((s, t) => s + new Set(t.pavimentos.flatMap((p) => p.andares)).size, 0);
+    return {
+      situacao: gravadasDoPredio ? situacaoDoPredioNoEspelho(planoDoPredio, gravadasDoPredio) : null,
+      pavimentos,
+      andares,
+      semLigacao: planoDoPredio.semLigacao.length,
+      motivo: pavimentos === 0 ? MOTIVO_SEM_UNIDADE_LIGADA : null,
+      onAbrir: () => setEnvioDoPredioAberto(true),
+    };
+  }, [planoDoPredio, empreendimentoDoPredio, gravadasDoPredio]);
+  /**
    * O CORTE 3D DA UNIDADE NO ESPELHO DE VENDAS (F9, 10/11/2026 — plano docs/planos/2026-11-09-espelho-de-vendas-3d.md).
    * A Tela Unidades envia o corte de uma unidade para o decorado da tipologia dela no Empreendimento ligado ao estudo
    * (o mesmo encadeamento da casa e do loteamento: vinculado → o da zona → o da obra). Lê as tipologias do cadastro
@@ -12908,6 +12967,7 @@ export default function BlueprintEditor({ study, branchId, onBack, onTrocarRamo,
                   avisos: [...(estruturasDaCasa ?? []).flatMap((e) => e.avisos), ...ajusteAoEmpreendimento.avisos],
                   pendentes: ajusteAoEmpreendimento.comandos.length,
                   contorno: contornoNoEspelho,
+                  predio: predioNoEspelho,
                   onAjustar: async () => {
                     const n = ajusteAoEmpreendimento.comandos.length;
                     if (n === 0) return 'Os blocos já seguem as torres do Empreendimento.';
@@ -13005,6 +13065,18 @@ export default function BlueprintEditor({ study, branchId, onBack, onTrocarRamo,
             : undefined
         }
       />
+      {envioDoPredioAberto && planoDoPredio && empreendimentoDoPredio && (
+        <EnviarPredioAoEspelho
+          model={editor.model}
+          plano={planoDoPredio}
+          empreendimento={empreendimentoDoPredio}
+          estudoId={study.id}
+          gravadas={gravadasDoPredio ?? new Map()}
+          rotuloDoUso={rotuloDoUsoNoDesenho}
+          onFechar={() => setEnvioDoPredioAberto(false)}
+          onEnviado={() => setRecargaDoPredio((n) => n + 1)}
+        />
+      )}
 
       <PainelComponenteSelecionado
         componente={componenteSel}

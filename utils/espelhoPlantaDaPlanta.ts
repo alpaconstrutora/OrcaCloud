@@ -903,3 +903,45 @@ export function pxPorMmDoPavimento(desenho: DesenhoDaPlanta): number {
   const lado = Math.max(desenho.caixa.largura, desenho.caixa.altura);
   return lado > 0 ? Math.min(PX_POR_MM_DA_PLANTA, LADO_MAXIMO_DA_PLANTA_DO_ANDAR_PX / lado) : PX_POR_MM_DA_PLANTA;
 }
+
+/** A planta do prédio que uma torre tem no Espelho (o que a tela da Planta precisa para dizer "desatualizada"). */
+export interface PlantaDoPredioNaTorre {
+  assinatura: string | null;
+  em: string | null;
+}
+
+export interface SituacaoDoPredioNoEspelho {
+  tipo: 'NUNCA' | 'EM_DIA' | 'MUDOU';
+  /** O envio mais recente entre as torres do plano. */
+  enviadoEm: string | null;
+  /** As torres cujo desenho ou ligações mudaram depois do envio (ou que nunca receberam a planta). */
+  desatualizadas: string[];
+}
+
+/** NUNCA = nenhuma torre do plano tem planta; MUDOU = alguma tem assinatura diferente (ou não tem); EM_DIA = todas iguais. */
+export function situacaoDoPredioNoEspelho(plano: PlanoDoPredio, gravadas: ReadonlyMap<string, PlantaDoPredioNaTorre>): SituacaoDoPredioNoEspelho {
+  const enviadas = plano.torres.map((t) => gravadas.get(t.torreId)).filter((g): g is PlantaDoPredioNaTorre => !!g);
+  if (enviadas.length === 0) return { tipo: 'NUNCA', enviadoEm: null, desatualizadas: [] };
+  const enviadoEm = enviadas.map((g) => g.em).filter((em): em is string => !!em).sort().at(-1) ?? null;
+  const desatualizadas = plano.torres.filter((t) => gravadas.get(t.torreId)?.assinatura !== t.assinatura).map((t) => t.torre);
+  return { tipo: desatualizadas.length ? 'MUDOU' : 'EM_DIA', enviadoEm, desatualizadas };
+}
+
+/** Por que não há o que enviar: nenhuma unidade do desenho ligada a uma unidade das torres. */
+export const MOTIVO_SEM_UNIDADE_LIGADA =
+  'Nenhuma unidade do desenho está ligada a uma unidade das torres do Empreendimento — ligue em Ambientes › "Trazer unidades do Empreendimento".';
+
+/** "térreo, 1–3, 5": os andares do Empreendimento em faixas (três ou mais seguidos viram "a–b"). */
+export function textoDosAndares(andares: readonly number[]): string {
+  const nome = (n: number) => (n === 0 ? 'térreo' : String(n));
+  const partes: string[] = [];
+  const ord = [...new Set(andares)].sort((a, b) => a - b);
+  for (let i = 0; i < ord.length; ) {
+    let j = i;
+    while (j + 1 < ord.length && ord[j + 1] === ord[j] + 1) j++;
+    if (j - i >= 2) partes.push(`${nome(ord[i])}–${nome(ord[j])}`);
+    else for (let k = i; k <= j; k++) partes.push(nome(ord[k]));
+    i = j + 1;
+  }
+  return partes.join(', ');
+}

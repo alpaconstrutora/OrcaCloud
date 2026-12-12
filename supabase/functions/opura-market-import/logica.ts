@@ -89,6 +89,12 @@ export interface AnuncioLido {
   lng: number | null;
   /** O site esconde o preço, mas os dados da página ou da API trazem (decisão F1 do plano de fontes). */
   precoOcultoNaFonte?: boolean;
+  /** Data de publicação NA FONTE (ISO), quando o site publica (Sul Minas: `datePosted`). */
+  publicadoEm?: string | null;
+  /** Código do anúncio na imobiliária (Sul Minas "1740", Arbo "CA0044_YASM"). */
+  codigo?: string | null;
+  /** Comodidades publicadas pela fonte (Arbo). */
+  comodidades?: string[] | null;
 }
 
 export interface FeedLido {
@@ -1055,6 +1061,8 @@ function lerArbo(imv: any, avisos: string[], precoOculto: { valor: boolean }): P
   return {
     url: textoLimpo(imv.url_amiga, 1000),
     titulo: textoLimpo(imv.imv_titulo, 300),
+    codigo: textoLimpo(imv.imv_cod_gaia, 40),
+    comodidades: comodidadesArbo(imv.comodidades),
     descricao: textoLimpo(imv.imv_obs, 5000),
     tipo: tipoDoTexto(textoLimpo(imv.tipo_imovel?.timv_nome) ?? textoLimpo(imv.imv_titulo)) ?? undefined,
     preco: positivo(imv.imv_preco_venda) ?? undefined,
@@ -1188,7 +1196,34 @@ function completar(p: Parcial, url: string, precoOculto: boolean): AnuncioLido {
     lat: p.lat ?? null,
     lng: p.lng ?? null,
     precoOcultoNaFonte: precoOculto,
+    publicadoEm: p.publicadoEm ?? null,
+    codigo: p.codigo ?? null,
+    comodidades: p.comodidades?.length ? p.comodidades : null,
   };
+}
+
+/** Data ISO válida (2023-07-24T13:42:25+00:00) ou null. */
+export function dataIso(v: unknown): string | null {
+  if (typeof v !== 'string' || !/^\d{4}-\d{2}-\d{2}/.test(v.trim())) return null;
+  const d = new Date(v.trim());
+  return Number.isNaN(d.getTime()) ? null : d.toISOString();
+}
+
+/** Comodidades vindas da tela: só texto, sem repetir, até 40. */
+function comodidadesConferidas(v: unknown): string[] | null {
+  if (!Array.isArray(v)) return null;
+  const nomes = [...new Set(v.map((x) => textoLimpo(x, 80)).filter((n): n is string => !!n))].slice(0, 40);
+  return nomes.length ? nomes : null;
+}
+
+/** Comodidades da Arbo (`comodidades[].comodidade.cmd_nome`), sem repetir, até 40. */
+// deno-lint-ignore no-explicit-any
+export function comodidadesArbo(lista: any): string[] {
+  const nomes = ([] as unknown[]).concat(lista ?? [])
+    // deno-lint-ignore no-explicit-any
+    .map((c: any) => textoLimpo(c?.comodidade?.cmd_nome, 80))
+    .filter((n): n is string => !!n);
+  return [...new Set(nomes)].slice(0, 40);
 }
 
 /** Anúncio vazio só com o link: a tela abre a conferência para preencher à mão. */
@@ -1335,6 +1370,9 @@ export function anuncioConferido(e: any): { ok: true; anuncio: AnuncioLido & { u
       lat: pos.lat,
       lng: pos.lng,
       precoOcultoNaFonte: e.precoOcultoNaFonte === true,
+      publicadoEm: dataIso(e.publicadoEm),
+      codigo: textoLimpo(e.codigo, 40),
+      comodidades: comodidadesConferidas(e.comodidades),
     },
   };
 }
@@ -1685,6 +1723,37 @@ export function novoLidoAte(anterior: string | null, alteradosNaoLidos: ItemDoMa
   return datas[0] ?? hoje;
 }
 
+/**
+ * Versão da leitura dos sites por mapa (Arbo, Sul Minas), guardada no estado da
+ * fonte. 2 (12/12/2026): passou a gravar data de publicação, código e
+ * comodidades — o que já estava gravado precisa de UMA releitura completa.
+ */
+export const VERSAO_DA_LEITURA = 2;
+
+/**
+ * `lidoAte` a usar na rodada: estado gravado por uma leitura mais antiga que a
+ * atual relê tudo o que já está gravado ('0000-01-01': todo `lastmod` é ≥), uma
+ * vez — a rodada grava a versão nova, e daí em diante só o alterado é relido.
+ * Sem `lidoAte` (1ª rodada) nada muda.
+ */
+export function lidoAteDaLeitura(lidoAte: string | null, leitura: number | null): string | null {
+  if (!lidoAte) return null;
+  return (leitura ?? 1) < VERSAO_DA_LEITURA ? '0000-01-01' : lidoAte;
+}
+
+/**
+ * Colunas do que a FONTE publica sobre o anúncio (data, código, comodidades),
+ * para gravar no novo e no já gravado. Só o que veio: a fonte que não publica
+ * não apaga o que já estava gravado.
+ */
+export function dadosPublicadosDaFonte(a: Pick<AnuncioLido, 'publicadoEm' | 'codigo' | 'comodidades'>): Record<string, unknown> {
+  const r: Record<string, unknown> = {};
+  if (a.publicadoEm) r.published_at = a.publicadoEm;
+  if (a.codigo) r.source_code = a.codigo;
+  if (a.comodidades?.length) r.amenities = a.comodidades;
+  return r;
+}
+
 // ── Site da Imobiliária Sul Minas (plano 2026-12-11-opura-market-site-arbo, 12/12/2026) ──
 //
 // WordPress + Houzez, com o mapa do site do Yoast: `sitemap_index.xml` aponta
@@ -1825,6 +1894,9 @@ export function lerAnuncioSulMinas(html: string, url: string): { lido: AnuncioDa
     if (campo === 'area' || campo === 'areaTotal') campos[campo] = valor;
     else if (!campos[campo]) campos[campo] = Math.round(valor);
   }
+  // Data de publicação e código do anúncio no site (12/12/2026).
+  a.publicadoEm = dataIso(no?.datePosted) ?? dataIso(no?.datePublished);
+  a.codigo = textoLimpo(no?.identifier == null ? null : String(no.identifier), 40);
   // Área vendida POR M² (código 2037, 12/12/2026): o `price` do JSON-LD é o valor
   // do m² ("R$ 60,00/m²") e o total só vem escrito ao lado ("Total R$ 4.010.280").
   // O `floorSize` desses ainda vem com ponto de milhar (66.838 = 66.838 m², lido

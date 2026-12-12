@@ -26,7 +26,7 @@ import MarketMapaPanel from './market/MarketMapaPanel';
 import MarketBairroDna from './market/MarketBairroDna';
 import MarketHipotesesIndicadores from './market/MarketHipotesesIndicadores';
 import MarketOfertasPanel from './market/MarketOfertasPanel';
-import MarketTabelaOcorrencias, { textoDeBusca } from './market/MarketTabelaOcorrencias';
+import MarketTabelaOcorrencias, { textoDeBusca, PADROES_CONSTRUTIVOS } from './market/MarketTabelaOcorrencias';
 import MarketFeedPanel from './market/MarketFeedPanel';
 import MarketEstudosPanel from './market/MarketEstudosPanel';
 import MarketAnuncioDetalhe from './market/MarketAnuncioDetalhe';
@@ -34,6 +34,9 @@ import Button from './ui/Button';
 import { TabsBar } from './ui/TabsBar';
 import { useConfirm } from './ui/confirm';
 import { usePersistedState } from './ui/TableUtils';
+
+/** Valor do filtro de padrão para "sem padrão" (anúncio ainda não classificado). */
+const SEM_PADRAO = '__sem_padrao__';
 
 /**
  * ÒPURA Market Intelligence — orquestrador. Até a Fase 5 do plano
@@ -126,6 +129,9 @@ const OpuraMarketModule: React.FC<OpuraMarketModuleProps> = ({ organizationId, o
   const [detalhe, setDetalhe] = React.useState<OpuraMarketListing | null>(null);
   // Tabela: só os anúncios sem bairro (preenchimento à mão; a Sul Minas não publica bairro).
   const [soSemBairro, setSoSemBairro] = React.useState(false);
+  // Filtros da tabela de ocorrências (12/12/2026): tipo do imóvel e padrão construtivo.
+  const [filtroTipo, setFiltroTipo] = React.useState('Todos');
+  const [filtroPadrao, setFiltroPadrao] = React.useState('Todos');
   // Anúncio esperando o clique no mapa para ganhar posição manual (plano 2026-10-10, item 2).
   const [posicionando, setPosicionando] = React.useState<OpuraMarketListing | null>(null);
   const [importAberto, setImportAberto] = React.useState(false);
@@ -389,6 +395,14 @@ const OpuraMarketModule: React.FC<OpuraMarketModuleProps> = ({ organizationId, o
     () => (filterSource === 'Todos' ? listings : listings.filter(l => l.source === filterSource)),
     [listings, filterSource],
   );
+  const tiposDaFonte = React.useMemo(
+    () => [...new Set(daFonte.map(l => l.propertyType).filter(Boolean))].sort((a, b) => a.localeCompare(b, 'pt-BR')),
+    [daFonte],
+  );
+  const daTabela = React.useMemo(() => daFonte.filter(l =>
+    (filtroTipo === 'Todos' || l.propertyType === filtroTipo)
+    && (filtroPadrao === 'Todos' || (filtroPadrao === SEM_PADRAO ? !l.constructionStandard : l.constructionStandard === filtroPadrao))),
+  [daFonte, filtroTipo, filtroPadrao]);
   const filtrados = React.useMemo(() => {
     const t = busca.trim().toLowerCase();
     return t ? daFonte.filter(l => textoDeBusca(l).toLowerCase().includes(t)) : daFonte;
@@ -464,16 +478,28 @@ const OpuraMarketModule: React.FC<OpuraMarketModuleProps> = ({ organizationId, o
         <>
           {aba === 'table' && (
             <MarketTabelaOcorrencias
-              rows={soSemBairro ? daFonte.filter(l => !l.neighborhoodId) : daFonte}
+              rows={soSemBairro ? daTabela.filter(l => !l.neighborhoodId) : daTabela}
               neighborhoods={neighborhoods}
               search={busca}
               onSearchChange={setBusca}
               filtroFonte={
                 <div className="flex items-center gap-3">
                   {seletorFonte('h-9 px-3 bg-white border border-slate-200 rounded-[6px] text-xs font-semibold text-slate-600 focus:outline-none')}
+                  <select aria-label="Filtrar por tipo" value={filtroTipo} onChange={(e) => setFiltroTipo(e.target.value)}
+                    className="h-9 px-3 bg-white border border-slate-200 rounded-[6px] text-xs font-semibold text-slate-600 focus:outline-none">
+                    <option value="Todos">Todos os tipos</option>
+                    {/* O escolhido segue na lista mesmo se a fonte trocada não o tiver. */}
+                    {[...new Set([...tiposDaFonte, ...(filtroTipo === 'Todos' ? [] : [filtroTipo])])].map(t => <option key={t} value={t}>{t}</option>)}
+                  </select>
+                  <select aria-label="Filtrar por padrão construtivo" value={filtroPadrao} onChange={(e) => setFiltroPadrao(e.target.value)}
+                    className="h-9 px-3 bg-white border border-slate-200 rounded-[6px] text-xs font-semibold text-slate-600 focus:outline-none">
+                    <option value="Todos">Todos os padrões</option>
+                    {PADROES_CONSTRUTIVOS.map(p => <option key={p} value={p}>{p}</option>)}
+                    <option value={SEM_PADRAO}>Sem padrão</option>
+                  </select>
                   <label className="flex items-center gap-1.5 text-xs font-medium text-slate-600 whitespace-nowrap cursor-pointer">
                     <input type="checkbox" checked={soSemBairro} onChange={(e) => setSoSemBairro(e.target.checked)} className="rounded border-gray-300" />
-                    Só sem bairro ({daFonte.filter(l => !l.neighborhoodId).length})
+                    Só sem bairro ({daTabela.filter(l => !l.neighborhoodId).length})
                   </label>
                 </div>
               }

@@ -69,6 +69,12 @@ export interface OpuraMarketListing {
   capturedAt: string;
   lastSeenAt: string;
   createdAt: string;
+  /** Data de publicação NA FONTE (Sul Minas publica; Arbo não). Null: a tela usa `capturedAt`. */
+  publishedAt?: string | null;
+  /** Código do anúncio na imobiliária (Sul Minas "1740", Arbo "CA0044_YASM"). */
+  sourceCode?: string | null;
+  /** Comodidades publicadas pela fonte (Arbo). */
+  amenities?: string[] | null;
 }
 
 export interface OpuraMarketDevelopment {

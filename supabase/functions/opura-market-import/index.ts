@@ -113,6 +113,9 @@ import {
   robotsPermite,
   escolherDetalhesArbo,
   novoLidoAte,
+  lidoAteDaLeitura,
+  VERSAO_DA_LEITURA,
+  dadosPublicadosDaFonte,
   fonteEhSulMinas,
   mapasDoSiteSulMinas,
   cidadesDoMapaSulMinas,
@@ -441,7 +444,7 @@ async function gravarFeed(admin: Admin, p: {
       const { error } = await admin.from('opura_market_listings')
         .update({
           price: a.preco, condo_fee: a.condominio, iptu: a.iptu, preco_oculto_na_fonte: a.precoOcultoNaFonte === true,
-          last_seen_at: agora, listing_status: 'active', removed_at: null, ...vinculo, ...cadastro,
+          last_seen_at: agora, listing_status: 'active', removed_at: null, ...vinculo, ...cadastro, ...dadosPublicadosDaFonte(a),
         })
         .eq('id', existente.id).eq('organization_id', organizationId);
       if (error) throw new Error(`Falha ao atualizar anúncio já importado: ${error.message}`);
@@ -459,6 +462,7 @@ async function gravarFeed(admin: Admin, p: {
       ...base,
       neighborhood_id: casarBairro(a.bairro, bairros),
       neighborhood_name_raw: a.bairro,
+      ...dadosPublicadosDaFonte(a),
       source: origem,
       source_url: a.url,
       property_type: a.tipo,
@@ -603,11 +607,14 @@ async function lerConexao381(admin: Admin, fonte: Fonte, cidade: Cidade, inicio:
  * relidos enquanto não mudarem. O site Arbo gravou os pulados como `semPreco`
  * até 12/12/2026; a leitura aceita os dois nomes.
  */
-interface EstadoDoSite { lidoAte: string | null; pulados: Record<string, string | null> }
+interface EstadoDoSite { lidoAte: string | null; pulados: Record<string, string | null>; leitura?: number }
 
 function estadoDoSite(resultado: Record<string, unknown> | null | undefined, chave: string): EstadoDoSite {
-  const e = resultado?.[chave] as { lidoAte?: unknown; pulados?: unknown; semPreco?: unknown } | undefined;
-  const lidoAte = typeof e?.lidoAte === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(e.lidoAte) ? e.lidoAte : null;
+  const e = resultado?.[chave] as { lidoAte?: unknown; pulados?: unknown; semPreco?: unknown; leitura?: unknown } | undefined;
+  const lidoAte = lidoAteDaLeitura(
+    typeof e?.lidoAte === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(e.lidoAte) ? e.lidoAte : null,
+    typeof e?.leitura === 'number' ? e.leitura : null,
+  );
   const p = e?.pulados ?? e?.semPreco;
   const pulados = p && typeof p === 'object' && !Array.isArray(p) ? p as Record<string, string | null> : {};
   return { lidoAte, pulados };
@@ -777,7 +784,7 @@ async function lerSitePorMapa(admin: Admin, fonte: Fonte, cidade: Cidade, bairro
   }
 
   const hoje = new Date().toISOString().slice(0, 10);
-  const estado: EstadoDoSite = { lidoAte: novoLidoAte(anterior.lidoAte, naoLidos, hoje), pulados };
+  const estado: EstadoDoSite = { lidoAte: novoLidoAte(anterior.lidoAte, naoLidos, hoje), pulados, leitura: VERSAO_DA_LEITURA };
   return { lido: { anuncios: final, ignorados } as FeedLido, presentes, total: itens.length, detalhes, estado };
 }
 

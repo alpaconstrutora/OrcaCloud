@@ -137,6 +137,24 @@ describe('quadroDeComponentes', () => {
     expect(tipos('Muros')).toContain('Muro de divisa 2,00');
   });
 
+  it('móvel, louça e escada com modelo (frente 3c): o Tipo é o nome do modelo; o tipo do catálogo vai para a coluna Modelo', () => {
+    let m = casa();
+    const t = m.levels[0].id;
+    m = applyBatch(m, [
+      { type: 'AddComponente', levelId: t, tipoId: 'VASO', at: point(9000, 0), modelo: 'Vaso Ravena · 40' },
+      { type: 'AddComponente', levelId: t, tipoId: 'VASO', at: point(9000, 2000) },
+      { type: 'AddEscada', levelId: t, pontos: [point(9000, 9000), point(13000, 9000)], modelo: 'E1 · 120' },
+    ]).model;
+    const moveis = doGrupo(quadro(m), 'Móveis, louças e equipamentos');
+    const ravena = moveis.find((l) => l.tipo === 'Vaso Ravena · 40')!;
+    expect(ravena).toMatchObject({ quantidade: 1 });
+    expect(ravena.modelo).toContain('Vaso sanitário');
+    // A casa já tem dois vasos sem modelo (o avulso e o do conjunto): o vaso novo sem modelo soma a eles.
+    const antes = doGrupo(quadro(casa()), 'Móveis, louças e equipamentos').find((l) => l.tipo === 'Vaso sanitário')!.quantidade;
+    expect(moveis.find((l) => l.tipo === 'Vaso sanitário')).toMatchObject({ quantidade: antes + 1 });
+    expect(doGrupo(quadro(m), 'Escadas e rampas').map((l) => l.tipo)).toContain('E1 · 120');
+  });
+
   it('a ordem dos grupos é a do quadro: esquadrias, varandas, guarda-corpos, escadas, móveis, vagas, muros', () => {
     const grupos = [...new Set(quadro(casa()).map((l) => l.grupo))];
     expect(grupos).toEqual(['Portas', 'Portas de correr', 'Janelas', 'Vãos livres', 'Varandas', 'Guarda-corpos', 'Corrimãos', 'Escadas e rampas', 'Móveis, louças e equipamentos', 'Vagas', 'Muros', 'Portões']);

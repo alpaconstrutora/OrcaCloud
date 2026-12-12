@@ -34,6 +34,8 @@ import type {
   Terminal,
   TipoDeGuardaCorpo,
   TipoDeMuro,
+  TipoDePontoEletrico,
+  TipoDePontoHidraulico,
   TipoDeVaga,
   Vaga,
 } from './blueprintKernel';
@@ -106,6 +108,8 @@ export interface PropriedadesDeEscada {
   tipo: Escada['tipo'];
   larguraMm: number;
   alvoEspelhoMm: number;
+  /** VARIAÇÕES (frente 3c): os modelos de mesma família e mesmo `grupo` são as variações de um modelo. */
+  grupo?: string;
 }
 export interface PropriedadesDeTelhado {
   familia: 'TELHADO';
@@ -120,6 +124,16 @@ export interface PropriedadesDeComponente {
   larguraMm: number;
   profundidadeMm: number;
   alturaMm: number;
+  /** Frente 3c: a altura do piso (evaporadora, exaustor). Ausente = o modelo não declara — a peça fica com a dela. */
+  cotaMm?: number;
+  /** Frente 3c: o item de orçamento do modelo. */
+  itemCode?: string;
+  descricao?: string;
+  /** Frente 3c: só com `tipoId: 'OUTRO'` — o ponto que a peça genérica pede. */
+  ligaAoPonto?: TipoDePontoHidraulico;
+  ligaAoPontoEletrico?: TipoDePontoEletrico;
+  /** VARIAÇÕES (frente 3c): os modelos de mesma família e mesmo `grupo` são as variações de um modelo. */
+  grupo?: string;
 }
 /**
  * PISO e FORRO (E7.2): a composição do ambiente como tipo da organização —
@@ -237,8 +251,9 @@ export function assinaturaDoTipo(p: PropriedadesDoTipo): string {
   // Vazio (null/undefined) NÃO entra: o catálogo devolve JSON, que perde as
   // chaves undefined, e a assinatura de ida tem de ser a de volta.
   return Object.keys(plano)
-    // `pecas` (guarda-corpo) fica fora: é detalhe do modelo, não o que diz "esta peça é deste modelo".
-    .filter((k) => plano[k] !== undefined && k !== 'pecas')
+    // `pecas` (guarda-corpo) fica fora: é detalhe do modelo, não o que diz "esta peça é deste modelo". `grupo` (3c) é
+    // do cadastro — a peça não o tem.
+    .filter((k) => plano[k] !== undefined && k !== 'pecas' && k !== 'grupo')
     .sort()
     // Composições (piso/forro) são arrays de objetos: `String()` daria
     // "[object Object]" e todo piso teria a mesma assinatura. JSON com as
@@ -329,10 +344,35 @@ export function camposDoTelhado(p: PropriedadesDeTelhado) {
   return { inclinacaoPct: p.inclinacaoPct, baseMm: p.baseMm, espessuraMm: p.espessuraMm };
 }
 export function propriedadesDoComponente(c: Componente): PropriedadesDeComponente {
-  return { familia: 'COMPONENTE', tipoId: c.tipoId, familiaDoComponente: c.familia, larguraMm: c.larguraMm, profundidadeMm: c.profundidadeMm, alturaMm: c.alturaMm };
+  return {
+    familia: 'COMPONENTE',
+    tipoId: c.tipoId,
+    familiaDoComponente: c.familia,
+    larguraMm: c.larguraMm,
+    profundidadeMm: c.profundidadeMm,
+    alturaMm: c.alturaMm,
+    ...(c.cotaMm ? { cotaMm: c.cotaMm } : {}),
+    ...(c.itemCode ? { itemCode: c.itemCode } : {}),
+    ...(c.descricao ? { descricao: c.descricao } : {}),
+    ...(c.ligaAoPonto ? { ligaAoPonto: c.ligaAoPonto } : {}),
+    ...(c.ligaAoPontoEletrico ? { ligaAoPontoEletrico: c.ligaAoPontoEletrico } : {}),
+  };
 }
+/**
+ * Frente 3c: o que o modelo muda na peça. NUNCA o `tipoId` (o tipo de base da peça não muda por modelo) nem o ponto —
+ * esse só vai à peça OUTRO (`comandoDoModelo`). A cota vai só quando o modelo a declara (modelo antigo não zera a
+ * evaporadora); item e descrição vão sempre (aplicar um modelo é copiar o item dele, ou nenhum).
+ */
 export function camposDoComponente(p: PropriedadesDeComponente) {
-  return { tipoId: p.tipoId, familia: p.familiaDoComponente, larguraMm: p.larguraMm, profundidadeMm: p.profundidadeMm, alturaMm: p.alturaMm };
+  return {
+    familia: p.familiaDoComponente,
+    larguraMm: p.larguraMm,
+    profundidadeMm: p.profundidadeMm,
+    alturaMm: p.alturaMm,
+    ...(p.cotaMm !== undefined ? { cotaMm: p.cotaMm || null } : {}),
+    itemCode: p.itemCode ?? null,
+    descricao: p.descricao ?? null,
+  };
 }
 
 // ─── Piso e forro (E7.2): tipo ↔ acabamentos da etiqueta ─────────────────────

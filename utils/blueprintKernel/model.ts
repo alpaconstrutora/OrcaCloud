@@ -2136,6 +2136,8 @@ export interface Escada {
    * cota e a escada fura toda laje entre os dois.
    */
   ateLevelId?: ObjectId | null;
+  /** MODELO (0.120.0, frente 3c): o nome do modelo do cadastro, como no guarda-corpo. Ausente = sem modelo. */
+  modelo?: string;
   /** INCÊNDIO (0.84.0): a proteção da escada de emergência. Ver `PROTECOES_DE_ESCADA`. */
   protecao?: ProtecaoDaEscada;
   /**
@@ -2299,6 +2301,10 @@ export const TIPOS_DE_COMPONENTE = [
   'EVAPORADORA',
   'CASA_DE_MAQUINAS',
   'EXAUSTOR',
+  // OUTRO (0.120.0, frente 3c): a peça GENÉRICA — caixa com o nome do modelo dentro — para o que ainda não tem tipo
+  // próprio (banheira, bidê, churrasqueira…). O ponto que ela pede é declarado na PEÇA (`ligaAoPonto*`), só nela.
+  // Tipo novo = uma entrada aqui e no catálogo + o desenho em `blueprintSimbolosMobiliario`.
+  'OUTRO',
   // FAMÍLIAS ANINHADAS (0.52.0, backlog P2 — P2.18): o CONJUNTO é um componente
   // que contém outros (os filhos levam `paiUid`). Ver `CONJUNTOS_DE_COMPONENTES`.
   'CONJUNTO_BANHEIRO',
@@ -2335,6 +2341,7 @@ export const CATALOGO_DE_COMPONENTES: Record<TipoDeComponente, FichaDoComponente
   EVAPORADORA: { rotulo: 'Evaporadora hi-wall', familia: 'CLIMATIZACAO', larguraMm: 900, profundidadeMm: 220, alturaMm: 300, simbolo: 'EVAPORADORA', cotaMm: 2200, folgaMm: 150, ligaAoPontoEletrico: 'AR_CONDICIONADO' },
   CASA_DE_MAQUINAS: { rotulo: 'Casa de máquinas (reserva)', familia: 'CLIMATIZACAO', larguraMm: 2000, profundidadeMm: 1500, alturaMm: 2500, simbolo: 'RESERVA', folgaMm: 600 },
   EXAUSTOR: { rotulo: 'Exaustor / ventilação', familia: 'CLIMATIZACAO', larguraMm: 400, profundidadeMm: 400, alturaMm: 400, simbolo: 'EXAUSTOR', cotaMm: 2300, folgaMm: 100, ligaAoPontoEletrico: 'VENTILADOR_EXAUSTOR' },
+  OUTRO: { rotulo: 'Outro', familia: 'MOBILIARIO', larguraMm: 600, profundidadeMm: 600, alturaMm: 900, simbolo: 'CAIXA' },
   // Conjuntos (P2.18): as medidas são a caixa envolvente dos filhos (recalculada ao inserir).
   CONJUNTO_BANHEIRO: { rotulo: 'Conjunto de banheiro (vaso, lavatório, box)', familia: 'LOUCA', larguraMm: 2400, profundidadeMm: 1500, alturaMm: 2000, simbolo: 'CONJUNTO' },
   CONJUNTO_JANTAR: { rotulo: 'Conjunto de jantar (mesa + 4 cadeiras)', familia: 'MOBILIARIO', larguraMm: 1900, profundidadeMm: 1900, alturaMm: 900, simbolo: 'CONJUNTO' },
@@ -2447,6 +2454,17 @@ export interface Componente {
   demolidaEmEtapaId?: ObjectId | null;
   /** FAMÍLIAS ANINHADAS (0.52.0): o CONJUNTO de que esta peça faz parte (uid do componente-pai). Ausente = solta. */
   paiUid?: ElementUid;
+  /**
+   * MODELO (0.120.0, frente 3c): o NOME do modelo do cadastro, copiado para a peça como no guarda-corpo. Ausente = sem
+   * modelo. Até `MAX_NOME_DO_MODELO` caracteres, sem espaço nas pontas.
+   */
+  modelo?: string;
+  /** O item de orçamento copiado do modelo (código e descrição). Ausente = sem item — a peça não entra no orçamento. */
+  itemCode?: string;
+  descricao?: string;
+  /** Só no tipo `OUTRO`: o ponto hidráulico / elétrico que a peça genérica pede (`fichaDaPeca`). */
+  ligaAoPonto?: TipoDePontoHidraulico;
+  ligaAoPontoEletrico?: TipoDePontoEletrico;
 }
 
 /**
@@ -5165,8 +5183,19 @@ export function findComponente(model: BlueprintModel, id: ObjectId): Componente 
  * ficha pede, no mesmo pavimento, a até `raioMm` do centro — derivado, como o
  * hidráulico. `null` para peça sem carga ou sem ponto ao alcance.
  */
+/**
+ * A FICHA DA PEÇA (0.120.0, frente 3c): a ficha do tipo, com o ponto que a peça `OUTRO` declara. Quem decide ponto,
+ * símbolo ou família de um componente lê daqui — nunca de `CATALOGO_DE_COMPONENTES[c.tipoId]` direto —, para o tipo
+ * genérico pedir o que o modelo dele diz.
+ */
+export function fichaDaPeca(c: Pick<Componente, 'tipoId' | 'ligaAoPonto' | 'ligaAoPontoEletrico'>): FichaDoComponente {
+  const ficha = CATALOGO_DE_COMPONENTES[c.tipoId];
+  if (c.tipoId !== 'OUTRO' || (!c.ligaAoPonto && !c.ligaAoPontoEletrico)) return ficha;
+  return { ...ficha, ...(c.ligaAoPonto ? { ligaAoPonto: c.ligaAoPonto } : {}), ...(c.ligaAoPontoEletrico ? { ligaAoPontoEletrico: c.ligaAoPontoEletrico } : {}) };
+}
+
 export function pontoEletricoDoComponente(model: BlueprintModel, c: Componente, raioMm = 600): Terminal | null {
-  const ficha = CATALOGO_DE_COMPONENTES[c.tipoId] as FichaDoComponente | undefined;
+  const ficha = CATALOGO_DE_COMPONENTES[c.tipoId] ? fichaDaPeca(c) : undefined;
   if (!ficha?.ligaAoPontoEletrico) return null;
   let melhor: { t: Terminal; d: number } | null = null;
   for (const t of model.terminais ?? []) {
@@ -5178,7 +5207,7 @@ export function pontoEletricoDoComponente(model: BlueprintModel, c: Componente, 
 }
 
 export function pontoHidraulicoDoComponente(model: BlueprintModel, c: Componente, raioMm = 600): Terminal | null {
-  const ficha = CATALOGO_DE_COMPONENTES[c.tipoId] as FichaDoComponente | undefined;
+  const ficha = CATALOGO_DE_COMPONENTES[c.tipoId] ? fichaDaPeca(c) : undefined;
   if (!ficha?.ligaAoPonto) return null;
   let melhor: { t: Terminal; d: number } | null = null;
   for (const t of model.terminais ?? []) {
@@ -7120,6 +7149,15 @@ export function assertModelInvariants(model: BlueprintModel): void {
       if (pai.levelId !== c.levelId) throw new KernelError('BAD_COMPONENT', `Componente ${c.id}: o conjunto está noutro pavimento`);
       if (ehConjunto(c.tipoId)) throw new KernelError('BAD_COMPONENT', `Componente ${c.id}: conjunto dentro de conjunto`);
     }
+    // MODELO (0.120.0): nome e item aparados e não vazios; o ponto declarado só no OUTRO, de um tipo que existe.
+    if (c.modelo !== undefined && (typeof c.modelo !== 'string' || !c.modelo || c.modelo !== c.modelo.trim() || c.modelo.length > MAX_NOME_DO_MODELO)) throw new KernelError('BAD_COMPONENT', `Componente ${c.id}: nome de modelo inválido`);
+    for (const k of ['itemCode', 'descricao'] as const) {
+      const v = c[k];
+      if (v !== undefined && (typeof v !== 'string' || !v || v !== v.trim())) throw new KernelError('BAD_COMPONENT', `Componente ${c.id}: ${k} inválido`);
+    }
+    if ((c.ligaAoPonto !== undefined || c.ligaAoPontoEletrico !== undefined) && c.tipoId !== 'OUTRO') throw new KernelError('BAD_COMPONENT', `Componente ${c.id}: só o tipo Outro declara o ponto que pede`);
+    if (c.ligaAoPonto !== undefined && !(TIPOS_DE_PONTO_HIDRAULICO as readonly string[]).includes(c.ligaAoPonto)) throw new KernelError('BAD_COMPONENT', `Componente ${c.id}: ponto hidráulico desconhecido ${String(c.ligaAoPonto)}`);
+    if (c.ligaAoPontoEletrico !== undefined && !(TIPOS_DE_PONTO_ELETRICO as readonly string[]).includes(c.ligaAoPontoEletrico)) throw new KernelError('BAD_COMPONENT', `Componente ${c.id}: ponto elétrico desconhecido ${String(c.ligaAoPontoEletrico)}`);
   }
 
   // Anotações (E8.1): vista existente (pavimento / corte / direção), tipo e traço da lista, pontos mínimos e inteiros, texto onde é obrigatório, hachura só na hachura.

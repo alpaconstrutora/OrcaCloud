@@ -605,6 +605,8 @@ function projetar(model: BlueprintModel): {
       desdeCotaMm: e.desdeCotaMm,
       // RAMPA DE VEÍCULOS (0.104.0): só quando marcada.
       veicular: e.veicular ? (true as const) : undefined,
+      // MODELO (0.120.0): só quando há.
+      modelo: e.modelo,
     }),
     (x, y) =>
       nivel(x.levelId) - nivel(y.levelId) ||
@@ -671,6 +673,12 @@ function projetar(model: BlueprintModel): {
       etapa: etapa(c.etapaId),
       demolidaEm: etapa(c.demolidaEmEtapaId),
       parametros: parametrosCanonicos(c.parametros),
+      // MODELO (0.120.0): nome, item e o ponto do OUTRO — só quando há (o hash de antes).
+      modelo: c.modelo,
+      itemCode: c.itemCode,
+      descricao: c.descricao,
+      ligaAoPonto: c.ligaAoPonto,
+      ligaAoPontoEletrico: c.ligaAoPontoEletrico,
     }),
     (x, y) => nivel(x.levelId) - nivel(y.levelId) || x.at.x - y.at.x || x.at.y - y.at.y || cmpStr(x.tipoId, y.tipoId),
   );
@@ -1746,6 +1754,8 @@ export interface CanonicalPayload {
     desdeCotaMm?: number;
     /** RAMPA DE VEÍCULOS. Ausente sob kernel < 0.104.0 e na rampa de pedestre. */
     veicular?: true;
+    /** MODELO (0.120.0). */
+    modelo?: string;
   }[];
   /** Vagas de garagem. Ausente sob kernel < 0.40.0 e em desenho sem nenhuma. */
   vagas?: {
@@ -1757,6 +1767,8 @@ export interface CanonicalPayload {
     tipo: TipoDeVaga;
     numero: string | null;
     sugerida?: boolean;
+    /** MODELO (0.117.0). */
+    modelo?: string;
     parametros?: Parametros;
   }[];
   /** Componentes (mobiliário, louças…). Ausente sob kernel < 0.42.0 e em desenho sem nenhum. */
@@ -1781,6 +1793,12 @@ export interface CanonicalPayload {
     parametros?: Parametros;
     /** FAMÍLIAS ANINHADAS (0.52.0): índice do conjunto-pai nesta lista; ausente = solta. */
     pai?: number;
+    /** MODELO (0.120.0): nome do modelo, item de orçamento e, só no OUTRO, o ponto que pede. */
+    modelo?: string;
+    itemCode?: string;
+    descricao?: string;
+    ligaAoPonto?: TipoDePontoHidraulico;
+    ligaAoPontoEletrico?: TipoDePontoEletrico;
   }[];
   /** Guarda-corpos e corrimãos. Ausente sob kernel < 0.44.0 e em desenho sem nenhum. */
   guardaCorpos?: {
@@ -1797,6 +1815,8 @@ export interface CanonicalPayload {
     espessuraMm?: number;
     /** 0.119.0: só quando há lista. */
     pecas?: PecaDoGuardaCorpo[];
+    /** MODELO (0.117.0). */
+    modelo?: string;
     parametros?: Parametros;
   }[];
   /** Trechos de rodapé. Ausente sob kernel < 0.55.0 e em desenho sem nenhum. */
@@ -1834,6 +1854,8 @@ export interface CanonicalPayload {
     cotasDaBaseMm?: number[];
     portoes: { tipo: TipoDePortao; offsetMm: number; larguraMm: number }[];
     rotulo: string | null;
+    /** MODELO (0.117.0). */
+    modelo?: string;
     parametros?: Parametros;
   }[];
   /** Vistas dependentes (recortes nomeados de planta). Ausente sob kernel < 0.51.0 e em desenho sem nenhuma. */
@@ -2386,6 +2408,7 @@ export function modelFromCanonicalPayload(payload: CanonicalPayload): BlueprintM
       ...(e.protecao ? { protecao: e.protecao } : {}),
       ...(typeof e.desdeCotaMm === 'number' ? { desdeCotaMm: e.desdeCotaMm } : {}),
       ...(e.veicular === true && e.tipo === 'RAMPA' ? { veicular: true } : {}),
+      ...(e.modelo ? { modelo: e.modelo } : {}),
     });
   });
 
@@ -2402,6 +2425,7 @@ export function modelFromCanonicalPayload(payload: CanonicalPayload): BlueprintM
       tipo: v.tipo,
       numero: v.numero,
       ...(v.sugerida ? { sugerida: true } : {}),
+      ...(v.modelo ? { modelo: v.modelo } : {}),
       ...(v.parametros && Object.keys(v.parametros).length > 0 ? { parametros: { ...v.parametros } } : {}),
     });
   });
@@ -2426,6 +2450,11 @@ export function modelFromCanonicalPayload(payload: CanonicalPayload): BlueprintM
       ...refDeEtapa(c.etapa),
       ...refDeDemolicao(c.demolidaEm),
       ...(c.parametros && Object.keys(c.parametros).length > 0 ? { parametros: { ...c.parametros } } : {}),
+      ...(c.modelo ? { modelo: c.modelo } : {}),
+      ...(c.itemCode ? { itemCode: c.itemCode } : {}),
+      ...(c.descricao ? { descricao: c.descricao } : {}),
+      ...(c.ligaAoPonto ? { ligaAoPonto: c.ligaAoPonto } : {}),
+      ...(c.ligaAoPontoEletrico ? { ligaAoPontoEletrico: c.ligaAoPontoEletrico } : {}),
     });
   });
   // FAMÍLIAS ANINHADAS: o pai por índice, depois de todos existirem (pai fora da lista = filho solto).
@@ -2451,6 +2480,7 @@ export function modelFromCanonicalPayload(payload: CanonicalPayload): BlueprintM
       ...(g.sugerido ? { sugerido: true } : {}),
       ...(g.espessuraMm !== undefined ? { espessuraMm: g.espessuraMm } : {}),
       ...(g.pecas?.length ? { pecas: normalizarPecasDoGuardaCorpo(g.pecas, `guardaCorpos[${i}]`) } : {}),
+      ...(g.modelo ? { modelo: g.modelo } : {}),
       ...(g.parametros && Object.keys(g.parametros).length > 0 ? { parametros: { ...g.parametros } } : {}),
     });
   });
@@ -2615,6 +2645,7 @@ export function modelFromCanonicalPayload(payload: CanonicalPayload): BlueprintM
       ...(Array.isArray(m.cotasDaBaseMm) ? { cotasDaBaseMm: [...m.cotasDaBaseMm] } : {}),
       portoes: (m.portoes ?? []).map((g) => ({ tipo: g.tipo, offsetMm: g.offsetMm, larguraMm: g.larguraMm })),
       rotulo: m.rotulo ?? null,
+      ...(m.modelo ? { modelo: m.modelo } : {}),
       ...(m.parametros && Object.keys(m.parametros).length > 0 ? { parametros: { ...m.parametros } } : {}),
     });
   });

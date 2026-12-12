@@ -38,7 +38,7 @@ import { colunasDoModelo, desenharEsquemaVertical, nomesDasColunas } from './blu
 import { desenharIsometrico, desenharIsometricos, isometricosDoModelo } from './blueprintIsometricoPrancha';
 import { FICHA_DO_PONTO_HIDRAULICO } from './blueprintHidraulica';
 import { desenharHidrossanitaria, desenharLegendaHidro, type RedeDaPrancha } from './blueprintPranchaHidro';
-import type { Anotacao, BlueprintModel, Point, Wall } from './blueprintKernel';
+import type { Anotacao, BlueprintModel, Componente, Point, Wall } from './blueprintKernel';
 import { anotacoesNaOrdem, linhasDaRegiao } from './blueprintAnotacoes';
 import { contornoDaNuvem, cotaAngularDesenhada, cotaLinearDesenhada, dataDaRevisaoBr, linhasDaHachura, pontaDaSeta, posicaoDaEtiquetaDaNuvem, revisoesDasAnotacoes, revisoesDoModelo, COR_PADRAO_DA_ANOTACAO, type RevisaoDaPrancha } from './blueprintAnotacoes';
 import { acabamentosDoAmbiente, areaUtilDoAmbiente, paredesDaArea, contornoEmPlanta, ehConjunto, extensaoDeCanto, isFreeWallEnd, wallLength } from './blueprintKernel';
@@ -48,7 +48,7 @@ import { pinturasDasPartes, type PinturaNaVista } from './blueprintAparenciaDaPa
 import { desenhaPorPecas, pegadasDoGuardaCorpo, tracosSimplesDoGuardaCorpo } from './blueprintGuardaCorpoPecas';
 import { cantosDoSolido, paredesDoGuardaCorpo, pinturasDoGuardaCorpo, solidosDaVista } from './blueprintGuardaCorpoNaVista';
 import type { Material } from './blueprintMateriais';
-import { DENOMINADOR_MAXIMO_DO_DETALHE, PENA_MM, type Pena } from './blueprintSimbolosMobiliario';
+import { DENOMINADOR_MAXIMO_DO_DETALHE, PENA_MM, textoDaPecaNaPlanta, type Pena } from './blueprintSimbolosMobiliario';
 import { copa, COR_SOMBRA_OPACA, COR_VEGETACAO, pisosHumanizados, simboloNoMundo, sombraDaParede, tramaDoPiso, vegetacaoSimbolica } from './blueprintHumanizada';
 import type { ProjecaoElevacao } from './blueprintElevation';
 import { envelopesParaExportacao, type ZonaParaExportacao } from './blueprintZonaUrbanistica';
@@ -762,6 +762,7 @@ export function desenharPlanta(
       const { contorno, linhas, cores } = simboloNoMundo(c, { detalhe: opcoes.denominador <= DENOMINADOR_MAXIMO_DO_DETALHE });
       d.poligono(contorno.map((p) => ({ x: px(p.x), y: py(p.y) })), cores.fundo);
       for (const l of linhas) linhaDoMobiliario(d, l.pts.map((p) => ({ x: px(p.x), y: py(p.y) })), l.pena, l.tracejado, cores.traco);
+      textoDoOutro(d, c, px, py);
     }
     // Uma vegetação por pavimento: a planta exportada pode ter mais de um (a prancha por pavimento recorta antes).
     for (const nivel of model.levels) {
@@ -789,6 +790,7 @@ export function desenharPlanta(
       // O CONJUNTO é agrupamento: os filhos desenham por si.
       if (ehConjunto(c.tipoId)) continue;
       for (const l of simboloNoMundo(c, { detalhe }).linhas) linhaDoMobiliario(d, l.pts.map((p) => ({ x: px(p.x), y: py(p.y) })), l.pena, l.tracejado, COR_DO_MOBILIARIO);
+      textoDoOutro(d, c, px, py);
     }
   }
 
@@ -2003,6 +2005,12 @@ const COR_DO_MOBILIARIO = '#1f2937';
  * polilinha (1,2 cheio · 0,8 vazio mm) — a elipse tesselada tem lados menores que o traço, e recomeçar a fase em
  * cada lado a desenharia cheia.
  */
+/** O nome do OUTRO (3c) no centro da caixa, centralizado — os outros tipos têm o desenho próprio. */
+function textoDoOutro(d: Desenhista, c: Componente, px: (x: number) => number, py: (y: number) => number): void {
+  const t = textoDaPecaNaPlanta(c);
+  if (t) d.texto(px(c.at.x), py(c.at.y), t, ESPESSURA_TEXTO_MM * 0.8, COR_DO_MOBILIARIO, { centralizar: true });
+}
+
 export function linhaDoMobiliario(d: Desenhista, pts: { x: number; y: number }[], pena: Pena, tracejada: boolean, cor: string): void {
   const estilo = { espessuraMm: PENA_MM[pena], cor };
   if (!tracejada) {

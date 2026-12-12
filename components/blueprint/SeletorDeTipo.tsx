@@ -38,13 +38,25 @@ interface Props {
   nomeDoItem?: 'tipo' | 'modelo';
   /** Quantas peças do desenho têm exatamente esta assinatura (a própria inclusive). */
   comAMesmaAssinatura?: number;
+  /** Frente 3c: só os modelos que servem à peça (o mesmo tipo de base — `modelosParaAPeca`). Ausente = todos. */
+  filtrar?: (t: TipoDeElemento) => boolean;
+  /** Frente 3c: o nome do modelo gravado na peça (`modelo`) — dito abaixo do select e alvo do lote. */
+  modeloDaPeca?: string;
+  /**
+   * Frente 3c, decisão do usuário (opção B): "Aplicar <modelo> às N peças deste tipo sem modelo". Aparece quando a peça
+   * tem modelo; `onAplicar` recebe as propriedades do modelo no cadastro. Desligado, diz o motivo.
+   */
+  lote?: { quantas: number; onAplicar: (propriedades: PropriedadesDoTipo, nome: string) => void };
 }
 
-export default function SeletorDeTipo({ familia, atual, onAplicar, comAMesmaAssinatura, nomeDoItem = 'tipo' }: Props) {
+export default function SeletorDeTipo({ familia, atual, onAplicar, comAMesmaAssinatura, nomeDoItem = 'tipo', filtrar, modeloDaPeca, lote }: Props) {
   const Item = nomeDoItem === 'modelo' ? 'Modelo' : 'Tipo';
   const { orgId } = useOrgContext();
   const { resolveWriteOrg, orgTargetModal } = useOrgWriteTarget();
-  const [tipos, setTipos] = useState<TipoDeElemento[]>([]);
+  const [todos, setTodos] = useState<TipoDeElemento[]>([]);
+  /** null = carregando; o motivo do lote não pode dizer "não está no cadastro" antes de o cadastro chegar. */
+  const [carregado, setCarregado] = useState<'ok' | 'falhou' | null>(null);
+  const tipos = filtrar ? todos.filter(filtrar) : todos;
   const [nomeDoTipo, setNomeDoTipo] = useState<string | null>(null);
   const [aviso, setAviso] = useState<string | null>(null);
   const vivo = useRef(true);
@@ -58,10 +70,14 @@ export default function SeletorDeTipo({ familia, atual, onAplicar, comAMesmaAssi
   const carregar = useCallback(() => {
     listElementTypes(orgId, familia)
       .then((lista) => {
-        if (vivo.current) setTipos(lista);
+        if (!vivo.current) return;
+        setTodos(lista);
+        setCarregado('ok');
       })
       .catch(() => {
-        if (vivo.current) setTipos([]);
+        if (!vivo.current) return;
+        setTodos([]);
+        setCarregado('falhou');
       });
   }, [orgId, familia]);
   useEffect(() => {
@@ -73,6 +89,18 @@ export default function SeletorDeTipo({ familia, atual, onAplicar, comAMesmaAssi
   // o mesmo tipo não dispara change no navegador, e reaplicar nunca acontecia (guarda-corpo novo com a assinatura da
   // semente não recebia as peças dela — revisão final do guarda-corpo por peças, 10/12/2026).
   const tipoAtual = tipos.find((t) => assinaturaDoTipo(t.propriedades) === assinaturaAtual) ?? null;
+  const doLote = modeloDaPeca ? (tipos.find((t) => t.nome === modeloDaPeca) ?? null) : null;
+  const motivoDoLote = !lote || !modeloDaPeca
+    ? null
+    : carregado === null
+      ? 'Carregando o cadastro de modelos…'
+      : carregado === 'falhou'
+        ? 'O cadastro de modelos não carregou'
+        : !doLote
+          ? `O ${nomeDoItem} ${modeloDaPeca} não está mais no cadastro`
+          : lote.quantas === 0
+            ? `Nenhuma outra peça deste tipo sem ${nomeDoItem}`
+            : null;
 
   async function salvar(nome: string) {
     if (!nome.trim()) return;
@@ -121,7 +149,11 @@ export default function SeletorDeTipo({ familia, atual, onAplicar, comAMesmaAssi
         </button>
       </div>
       <p className="mt-1 text-[11px] text-slate-500">
-        {tipoAtual ? (
+        {modeloDaPeca ? (
+          <>
+            {Item} <strong>{modeloDaPeca}</strong>
+          </>
+        ) : tipoAtual ? (
           <>
             {Item} <strong>{tipoAtual.nome}</strong>
           </>
@@ -163,6 +195,21 @@ export default function SeletorDeTipo({ familia, atual, onAplicar, comAMesmaAssi
           >
             Cancelar
           </button>
+        </div>
+      )}
+      {lote && modeloDaPeca && (
+        <div className="mt-1.5">
+          <span title={motivoDoLote ?? undefined} className="inline-block">
+            <button
+              type="button"
+              disabled={motivoDoLote != null}
+              onClick={() => doLote && lote.onAplicar({ ...doLote.propriedades }, doLote.nome)}
+              className="h-8 rounded-[6px] border border-slate-200 bg-white px-2.5 text-[13px] font-medium text-slate-700 transition-all hover:border-blue-300 hover:text-blue-600 disabled:cursor-not-allowed disabled:opacity-50"
+            >
+              Aplicar {modeloDaPeca} {lote.quantas === 1 ? 'à 1 peça' : `às ${lote.quantas} peças`} deste tipo sem {nomeDoItem}
+            </button>
+          </span>
+          {motivoDoLote && <p className="mt-1 text-[11px] text-slate-600">{motivoDoLote}</p>}
         </div>
       )}
       {aviso && <p className="mt-1.5 text-[11px] text-emerald-700">{aviso}</p>}

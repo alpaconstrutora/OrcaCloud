@@ -1,7 +1,7 @@
 // GERADO por scripts/build-planta-api-kernel.mjs — não editar. Reexporta o kernel da Planta Inteligente para a Edge Function planta-api.
 
 // utils/blueprintKernel/units.ts
-var KERNEL_VERSION = "blueprint-kernel-ts-0.119.0";
+var KERNEL_VERSION = "blueprint-kernel-ts-0.120.0";
 var DEFAULT_TOLERANCE_MM = 5;
 var MAX_COORD_MM = 1e6;
 var KernelError = class extends Error {
@@ -642,6 +642,7 @@ var CATALOGO_DE_COMPONENTES = {
   EVAPORADORA: { rotulo: "Evaporadora hi-wall", familia: "CLIMATIZACAO", larguraMm: 900, profundidadeMm: 220, alturaMm: 300, simbolo: "EVAPORADORA", cotaMm: 2200, folgaMm: 150, ligaAoPontoEletrico: "AR_CONDICIONADO" },
   CASA_DE_MAQUINAS: { rotulo: "Casa de m\xE1quinas (reserva)", familia: "CLIMATIZACAO", larguraMm: 2e3, profundidadeMm: 1500, alturaMm: 2500, simbolo: "RESERVA", folgaMm: 600 },
   EXAUSTOR: { rotulo: "Exaustor / ventila\xE7\xE3o", familia: "CLIMATIZACAO", larguraMm: 400, profundidadeMm: 400, alturaMm: 400, simbolo: "EXAUSTOR", cotaMm: 2300, folgaMm: 100, ligaAoPontoEletrico: "VENTILADOR_EXAUSTOR" },
+  OUTRO: { rotulo: "Outro", familia: "MOBILIARIO", larguraMm: 600, profundidadeMm: 600, alturaMm: 900, simbolo: "CAIXA" },
   // Conjuntos (P2.18): as medidas são a caixa envolvente dos filhos (recalculada ao inserir).
   CONJUNTO_BANHEIRO: { rotulo: "Conjunto de banheiro (vaso, lavat\xF3rio, box)", familia: "LOUCA", larguraMm: 2400, profundidadeMm: 1500, alturaMm: 2e3, simbolo: "CONJUNTO" },
   CONJUNTO_JANTAR: { rotulo: "Conjunto de jantar (mesa + 4 cadeiras)", familia: "MOBILIARIO", larguraMm: 1900, profundidadeMm: 1900, alturaMm: 900, simbolo: "CONJUNTO" },
@@ -2514,7 +2515,9 @@ function projetar(model) {
       // ESCADA DE ACESSO (0.103.0): a cota da calçada, só na escada de acesso (ausente não muda o hash de antes).
       desdeCotaMm: e.desdeCotaMm,
       // RAMPA DE VEÍCULOS (0.104.0): só quando marcada.
-      veicular: e.veicular ? true : void 0
+      veicular: e.veicular ? true : void 0,
+      // MODELO (0.120.0): só quando há.
+      modelo: e.modelo
     }),
     (x, y) => nivel(x.levelId) - nivel(y.levelId) || x.pontos[0].x - y.pontos[0].x || x.pontos[0].y - y.pontos[0].y
   );
@@ -2567,7 +2570,13 @@ function projetar(model) {
       fase: c.fase && c.fase !== "NOVO" ? c.fase : void 0,
       etapa: etapa(c.etapaId),
       demolidaEm: etapa(c.demolidaEmEtapaId),
-      parametros: parametrosCanonicos(c.parametros)
+      parametros: parametrosCanonicos(c.parametros),
+      // MODELO (0.120.0): nome, item e o ponto do OUTRO — só quando há (o hash de antes).
+      modelo: c.modelo,
+      itemCode: c.itemCode,
+      descricao: c.descricao,
+      ligaAoPonto: c.ligaAoPonto,
+      ligaAoPontoEletrico: c.ligaAoPontoEletrico
     }),
     (x, y) => nivel(x.levelId) - nivel(y.levelId) || x.at.x - y.at.x || x.at.y - y.at.y || cmpStr(x.tipoId, y.tipoId)
   );
@@ -3416,7 +3425,8 @@ function modelFromCanonicalPayload(payload) {
       ...e.ate !== void 0 && levelIds[e.ate] ? { ateLevelId: levelIds[e.ate] } : {},
       ...e.protecao ? { protecao: e.protecao } : {},
       ...typeof e.desdeCotaMm === "number" ? { desdeCotaMm: e.desdeCotaMm } : {},
-      ...e.veicular === true && e.tipo === "RAMPA" ? { veicular: true } : {}
+      ...e.veicular === true && e.tipo === "RAMPA" ? { veicular: true } : {},
+      ...e.modelo ? { modelo: e.modelo } : {}
     });
   });
   const vagas = payload.vagas ?? [];
@@ -3432,6 +3442,7 @@ function modelFromCanonicalPayload(payload) {
       tipo: v.tipo,
       numero: v.numero,
       ...v.sugerida ? { sugerida: true } : {},
+      ...v.modelo ? { modelo: v.modelo } : {},
       ...v.parametros && Object.keys(v.parametros).length > 0 ? { parametros: { ...v.parametros } } : {}
     });
   });
@@ -3454,7 +3465,12 @@ function modelFromCanonicalPayload(payload) {
       ...c.fase ? { fase: c.fase } : {},
       ...refDeEtapa(c.etapa),
       ...refDeDemolicao(c.demolidaEm),
-      ...c.parametros && Object.keys(c.parametros).length > 0 ? { parametros: { ...c.parametros } } : {}
+      ...c.parametros && Object.keys(c.parametros).length > 0 ? { parametros: { ...c.parametros } } : {},
+      ...c.modelo ? { modelo: c.modelo } : {},
+      ...c.itemCode ? { itemCode: c.itemCode } : {},
+      ...c.descricao ? { descricao: c.descricao } : {},
+      ...c.ligaAoPonto ? { ligaAoPonto: c.ligaAoPonto } : {},
+      ...c.ligaAoPontoEletrico ? { ligaAoPontoEletrico: c.ligaAoPontoEletrico } : {}
     });
   });
   componentes.forEach((c, i) => {
@@ -3478,6 +3494,7 @@ function modelFromCanonicalPayload(payload) {
       ...g.sugerido ? { sugerido: true } : {},
       ...g.espessuraMm !== void 0 ? { espessuraMm: g.espessuraMm } : {},
       ...g.pecas?.length ? { pecas: normalizarPecasDoGuardaCorpo(g.pecas, `guardaCorpos[${i}]`) } : {},
+      ...g.modelo ? { modelo: g.modelo } : {},
       ...g.parametros && Object.keys(g.parametros).length > 0 ? { parametros: { ...g.parametros } } : {}
     });
   });
@@ -3625,6 +3642,7 @@ function modelFromCanonicalPayload(payload) {
       ...Array.isArray(m.cotasDaBaseMm) ? { cotasDaBaseMm: [...m.cotasDaBaseMm] } : {},
       portoes: (m.portoes ?? []).map((g) => ({ tipo: g.tipo, offsetMm: g.offsetMm, larguraMm: g.larguraMm })),
       rotulo: m.rotulo ?? null,
+      ...m.modelo ? { modelo: m.modelo } : {},
       ...m.parametros && Object.keys(m.parametros).length > 0 ? { parametros: { ...m.parametros } } : {}
     });
   });
@@ -9710,10 +9728,11 @@ function quadroDeComponentes(model, quant, rotuloDoUso = (_spaceId, uso) => FICH
   for (const e of quant.escadas) {
     const rampa = e.tipo === "RAMPA";
     const medidas = rampa ? `largura ${cm(e.larguraM * 1e3)} cm \xB7 inclina\xE7\xE3o ${e.inclinacaoPct.toLocaleString("pt-BR", { maximumFractionDigits: 2 })}%` : `largura ${cm(e.larguraM * 1e3)} cm \xB7 ${e.degraus} degraus \xB7 espelho ${cm(e.espelhoM * 1e3)} cm \xB7 piso ${cm(e.pisoM * 1e3)} cm`;
-    const chave = `escada:${e.tipo}:${medidas}`;
+    const modelo = escada.get(e.escadaId)?.modelo ?? "";
+    const chave = `escada:${modelo}:${e.tipo}:${medidas}`;
     somar(
       chave,
-      () => ({ chave, grupo: "Escadas e rampas", tipo: rampa ? "Rampa" : "Escada", modelo: "", medidas }),
+      () => ({ chave, grupo: "Escadas e rampas", tipo: modelo || (rampa ? "Rampa" : "Escada"), modelo: modelo ? rampa ? "Rampa" : "Escada" : "", medidas }),
       { id: e.escadaId, levelId: escada.get(e.escadaId)?.levelId, ambientes: [], soma: e.comprimentoInclinadoM },
       metros
     );
@@ -9721,14 +9740,15 @@ function quadroDeComponentes(model, quant, rotuloDoUso = (_spaceId, uso) => FICH
   for (const c of model.componentes ?? []) {
     if (ehConjunto(c.tipoId) || faseDe(c) !== "NOVO") continue;
     const rotulo = c.rotulo?.trim() || "";
-    const chave = `componente:${c.tipoId}:${c.larguraMm}:${c.profundidadeMm}:${c.alturaMm}:${rotulo}`;
+    const doTipo = CATALOGO_DE_COMPONENTES[c.tipoId]?.rotulo ?? c.tipoId;
+    const chave = `componente:${c.modelo ?? ""}:${c.tipoId}:${c.larguraMm}:${c.profundidadeMm}:${c.alturaMm}:${rotulo}`;
     somar(
       chave,
       () => ({
         chave,
         grupo: "M\xF3veis, lou\xE7as e equipamentos",
-        tipo: CATALOGO_DE_COMPONENTES[c.tipoId]?.rotulo ?? c.tipoId,
-        modelo: juntar([ROTULO_DA_FAMILIA_DE_COMPONENTE[c.familia], rotulo]),
+        tipo: c.modelo || doTipo,
+        modelo: juntar(c.modelo ? [doTipo, rotulo] : [ROTULO_DA_FAMILIA_DE_COMPONENTE[c.familia], rotulo]),
         medidas: `${cm(c.larguraMm)} \xD7 ${cm(c.profundidadeMm)} \xD7 ${cm(c.alturaMm)} cm`
       }),
       { id: c.id, levelId: c.levelId, ambientes: nomesEm(ambienteEm(c.levelId, c.at)) },

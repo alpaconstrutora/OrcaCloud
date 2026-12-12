@@ -50,6 +50,13 @@ interface Props {
    * ela muda (`mudar`) vai junto ao gravar. Recebe as propriedades com os números já digitados. Ausente = sem seção.
    */
   secaoExtra?: (propriedades: PropriedadesDoTipo, mudar: (p: PropriedadesDoTipo) => void) => React.ReactNode;
+  /**
+   * Frente 3c: o editor com variações da família (móvel/louça, escada). Presente, "Editar" e "Novo modelo" o abrem — null
+   * = novo — no lugar do drawer de propriedades e do "Novo" por padrão.
+   */
+  onAbrirEditor?: (t: TipoDoCatalogo | null) => void;
+  /** Frente 3c: as peças que usam o modelo (pelo nome gravado na peça) — substitui a contagem por assinatura. */
+  usoDoTipo?: (t: TipoDoCatalogo) => number;
 }
 
 const COLUNAS: StandardTableColumn[] = [
@@ -61,7 +68,8 @@ const COLUNAS: StandardTableColumn[] = [
   { key: 'status', label: 'Status', width: 90 },
 ];
 
-export default function TelaCatalogoDeTipos({ tipos: todos, familias, nomeDoItem = 'tipo', onCriar, carregando, indisponivel, usos, nomeDaOrg, mostrarOrg, onRenomear, onEditarPropriedades, onAtivar, onExcluir, onSemear, onCopiar, secaoExtra }: Props) {
+export default function TelaCatalogoDeTipos({ tipos: todos, familias, nomeDoItem = 'tipo', onCriar, carregando, indisponivel, usos, nomeDaOrg, mostrarOrg, onRenomear, onEditarPropriedades, onAtivar, onExcluir, onSemear, onCopiar, secaoExtra, onAbrirEditor, usoDoTipo }: Props) {
+  const usosDe = (t: TipoDoCatalogo) => (usoDoTipo ? usoDoTipo(t) : usosDoTipo(t, usos));
   const confirmar = useConfirm();
   const [editando, setEditando] = useState<{ id: string; nome: string } | null>(null);
   /** F15: o tipo cujas propriedades estão abertas no painel, com os valores digitados. */
@@ -157,7 +165,7 @@ export default function TelaCatalogoDeTipos({ tipos: todos, familias, nomeDoItem
   const motivoSemGravarNovo = !origemDoNovo ? 'Escolha de qual padrão ou modelo partir' : novo && novo.nome.trim().length === 0 ? `Dê um nome ao ${nomeDoItem}` : null;
 
   async function excluir(t: TipoDoCatalogo) {
-    const n = usosDoTipo(t, usos);
+    const n = usosDe(t);
     const ok = await confirmar({
       title: `Excluir o tipo "${t.nome}"`,
       message: (n > 0 ? `${n} peça(s) do desenho têm esta assinatura e CONTINUAM como estão — o tipo é molde, a peça carrega o valor. ` : '') + 'O tipo some do seletor "aplicar tipo…" de toda a organização.',
@@ -173,7 +181,7 @@ export default function TelaCatalogoDeTipos({ tipos: todos, familias, nomeDoItem
       <div className="rounded-[10px] border border-slate-200 bg-white p-4 text-sm text-slate-700" data-testid="como-funciona-o-catalogo">
         <p className="font-semibold text-slate-800">Como funciona</p>
         <p className="mt-1">
-          O tipo é <strong>molde</strong>: "aplicar tipo…" no painel da peça copia as propriedades para ela, e "salvar tipo" cria um tipo a partir da peça. A peça não aponta para o tipo — <strong>"no desenho"</strong> conta as peças com exatamente as mesmas propriedades. Renomear, desativar ou excluir um tipo não muda peça nenhuma. Desativado some do seletor e fica aqui para reativar.
+          O tipo é <strong>molde</strong>: "aplicar tipo…" no painel da peça copia as propriedades para ela, e "salvar tipo" cria um tipo a partir da peça. A peça não aponta para o tipo — <strong>"no desenho"</strong> conta {usoDoTipo ? 'as peças que levam o nome do modelo' : 'as peças com exatamente as mesmas propriedades'}. Renomear, desativar ou excluir um tipo não muda peça nenhuma. Desativado some do seletor e fica aqui para reativar.
         </p>
       </div>
 
@@ -190,8 +198,8 @@ export default function TelaCatalogoDeTipos({ tipos: todos, familias, nomeDoItem
         empty={{ title: `Nenhum ${nomeDoItem} ainda`, subtitle: onCriar ? `Crie um ${nomeDoItem} novo ou semeie os padrões.` : 'Salve um tipo pelo painel de uma peça ("salvar tipo") ou semeie os padrões.' }}
         toolbarRight={
           <div className="flex items-center gap-2">
-            {onCriar && (
-              <button type="button" disabled={ocupado} onClick={() => setNovo({ origem: '', nome: '', valores: {}, erro: null })} className="inline-flex h-9 items-center gap-1 rounded-[6px] bg-blue-600 px-3 text-sm font-medium text-white hover:bg-blue-700 disabled:opacity-50" title={`Cria um ${nomeDoItem} a partir de um padrão ou de um existente`}>
+            {(onCriar || onAbrirEditor) && (
+              <button type="button" disabled={ocupado} onClick={() => (onAbrirEditor ? onAbrirEditor(null) : setNovo({ origem: '', nome: '', valores: {}, erro: null }))} className="inline-flex h-9 items-center gap-1 rounded-[6px] bg-blue-600 px-3 text-sm font-medium text-white hover:bg-blue-700 disabled:opacity-50" title={`Cria um ${nomeDoItem} a partir de um padrão ou de um existente`}>
                 <Plus className="h-4 w-4" /> Novo {nomeDoItem}
               </button>
             )}
@@ -208,9 +216,12 @@ export default function TelaCatalogoDeTipos({ tipos: todos, familias, nomeDoItem
           width: 150,
           render: (t) => (
             <span className="flex items-center gap-1">
-              <ActionIconButton kind="edit" icon={<Pencil className="h-4 w-4" />} title={`Renomear ${t.nome}`} onClick={() => { setEditando({ id: t.id, nome: t.nome }); setErro(null); }} />
+              {/* Frente 3c: com o editor, renomear mora nele (atualiza as peças) — uma operação, um lugar. */}
+              {!onAbrirEditor && <ActionIconButton kind="edit" icon={<Pencil className="h-4 w-4" />} title={`Renomear ${t.nome}`} onClick={() => { setEditando({ id: t.id, nome: t.nome }); setErro(null); }} />}
+              {/* Frente 3c: o editor com variações da família. */}
+              {onAbrirEditor && <ActionIconButton kind="edit" icon={<SlidersHorizontal className="h-4 w-4" />} title={`Editar ${t.nome}`} onClick={() => onAbrirEditor(t)} />}
               {/* Sem propriedade numérica (escada, telhado…) não há o que editar aqui — o botão nem aparece. */}
-              {onEditarPropriedades && camposEditaveisDoTipo(t.propriedades).length > 0 && (
+              {!onAbrirEditor && onEditarPropriedades && camposEditaveisDoTipo(t.propriedades).length > 0 && (
                 <ActionIconButton kind="edit" icon={<SlidersHorizontal className="h-4 w-4" />} title={`Editar propriedades de ${t.nome}`} onClick={() => abrirPropriedades(t)} />
               )}
               <ActionIconButton kind="edit" icon={<Power className="h-4 w-4" />} title={t.active ? `Desativar ${t.nome} (some do seletor)` : `Reativar ${t.nome}`} onClick={() => void rodar(() => onAtivar(t.id, !t.active))} />
@@ -235,7 +246,7 @@ export default function TelaCatalogoDeTipos({ tipos: todos, familias, nomeDoItem
             case 'resumo':
               return <span className="text-xs text-gray-600">{resumoDoTipo(t.propriedades)}</span>;
             case 'usos': {
-              const n = usosDoTipo(t, usos);
+              const n = usosDe(t);
               return <span className={`text-sm ${n > 0 ? 'text-gray-800' : 'text-gray-400'}`} data-testid={`usos-${t.id}`}>{n > 0 ? n : '—'}</span>;
             }
             case 'org':

@@ -584,6 +584,8 @@ export type Command =
       desdeCotaMm?: number | null;
       /** RAMPA DE VEÍCULOS (0.104.0), só com `tipo: 'RAMPA'`. Ver `Escada.veicular`. */
       veicular?: boolean;
+      /** MODELO (0.120.0): o nome do modelo do cadastro. Vazio/nulo = sem modelo. */
+      modelo?: string | null;
     }
   | {
       type: 'SetEscadaProps';
@@ -600,6 +602,8 @@ export type Command =
       desdeCotaMm?: number | null;
       /** RAMPA DE VEÍCULOS (0.104.0): `false`/`null` volta à rampa de pedestre. */
       veicular?: boolean | null;
+      /** MODELO (0.120.0): o nome do modelo do cadastro; `null`/`''` limpa. */
+      modelo?: string | null;
     }
   /** INCÊNDIO (0.84.0): as marcas de emergência da porta; `[]` = nenhuma. A ordem e a repetição não importam. */
   | { type: 'SetOpeningEmergencia'; openingId: ObjectId; marcas: MarcaDeEmergencia[] }
@@ -647,8 +651,9 @@ export type Command =
    * (`CATALOGO_DE_COMPONENTES`); trocar o tipo em `SetComponenteProps` sem
    * medidas puxa as do tipo novo, como a vaga.
    */
-  | { type: 'AddComponente'; levelId: ObjectId; tipoId: TipoDeComponente; at: Point; familia?: FamiliaDeComponente; larguraMm?: number; profundidadeMm?: number; alturaMm?: number; rotacaoGraus?: number; cotaMm?: number | null; rotulo?: string | null; sugerido?: boolean }
-  | { type: 'SetComponenteProps'; componenteId: ObjectId; tipoId?: TipoDeComponente; familia?: FamiliaDeComponente; larguraMm?: number; profundidadeMm?: number; alturaMm?: number; rotacaoGraus?: number; cotaMm?: number | null; rotulo?: string | null; sugerido?: boolean | null }
+  // MODELO (0.120.0, frente 3c): nome do modelo e item de orçamento; o ponto declarado só no tipo OUTRO. `null`/`''` limpa.
+  | { type: 'AddComponente'; levelId: ObjectId; tipoId: TipoDeComponente; at: Point; familia?: FamiliaDeComponente; larguraMm?: number; profundidadeMm?: number; alturaMm?: number; rotacaoGraus?: number; cotaMm?: number | null; rotulo?: string | null; sugerido?: boolean; modelo?: string | null; itemCode?: string | null; descricao?: string | null; ligaAoPonto?: TipoDePontoHidraulico | null; ligaAoPontoEletrico?: TipoDePontoEletrico | null }
+  | { type: 'SetComponenteProps'; componenteId: ObjectId; tipoId?: TipoDeComponente; familia?: FamiliaDeComponente; larguraMm?: number; profundidadeMm?: number; alturaMm?: number; rotacaoGraus?: number; cotaMm?: number | null; rotulo?: string | null; sugerido?: boolean | null; modelo?: string | null; itemCode?: string | null; descricao?: string | null; ligaAoPonto?: TipoDePontoHidraulico | null; ligaAoPontoEletrico?: TipoDePontoEletrico | null }
   | { type: 'MoveComponente'; componenteId: ObjectId; to: Point }
   /** FAMÍLIAS ANINHADAS (0.52.0, P2.18): insere um CONJUNTO (pai + filhos com `paiUid`) centrado em `at`. */
   | { type: 'AddConjunto'; levelId: ObjectId; tipoId: TipoDeComponente; at: Point; rotacaoGraus?: number }
@@ -2747,6 +2752,10 @@ function aplicarSemHash(
           ...((command.cotaMm ?? ficha.cotaMm ?? 0) > 0 ? { cotaMm: assertIntegerMm(roundToMm(command.cotaMm ?? ficha.cotaMm ?? 0), 'cotaMm') } : {}),
           rotulo: command.rotulo?.trim().slice(0, MAX_ROTULO_DE_COMPONENTE) || null,
           ...(command.sugerido ? { sugerido: true } : {}),
+          ...comModelo(command.modelo),
+          ...comTexto('itemCode', command.itemCode),
+          ...comTexto('descricao', command.descricao),
+          ...pontosDoOutro(command.tipoId, command.ligaAoPonto, command.ligaAoPontoEletrico),
         },
       ];
       diff.created.push(id);
@@ -2808,6 +2817,11 @@ function aplicarSemHash(
           if ((ficha.cotaMm ?? 0) > 0) c.cotaMm = ficha.cotaMm;
           else delete c.cotaMm;
         }
+        // Frente 3c (revisão final): o modelo implica o tipo — trocar o tipo sem trazer outro modelo tira o nome, o item e
+        // a descrição do anterior (senão o vaso que virou lavatório seguiria no orçamento como bacia).
+        if (command.modelo === undefined) delete c.modelo;
+        if (command.itemCode === undefined) delete c.itemCode;
+        if (command.descricao === undefined) delete c.descricao;
       }
       if (command.cotaMm !== undefined) {
         if (command.cotaMm == null || command.cotaMm <= 0) delete c.cotaMm;
@@ -2839,6 +2853,22 @@ function aplicarSemHash(
       if (command.sugerido !== undefined) {
         if (command.sugerido) c.sugerido = true;
         else delete c.sugerido;
+      }
+      if (command.modelo !== undefined) trocarModelo(c, command.modelo);
+      if (command.itemCode !== undefined) trocarTexto(c, 'itemCode', command.itemCode);
+      if (command.descricao !== undefined) trocarTexto(c, 'descricao', command.descricao);
+      // O ponto declarado é só do OUTRO: pedido noutro tipo é recusado; a peça que deixa de ser OUTRO o perde.
+      if (command.ligaAoPonto !== undefined || command.ligaAoPontoEletrico !== undefined) {
+        const pontos = pontosDoOutro(c.tipoId, command.ligaAoPonto ?? c.ligaAoPonto ?? null, command.ligaAoPontoEletrico ?? c.ligaAoPontoEletrico ?? null);
+        if (command.ligaAoPonto === null) delete pontos.ligaAoPonto;
+        if (command.ligaAoPontoEletrico === null) delete pontos.ligaAoPontoEletrico;
+        delete c.ligaAoPonto;
+        delete c.ligaAoPontoEletrico;
+        Object.assign(c, pontos);
+      }
+      if (c.tipoId !== 'OUTRO') {
+        delete c.ligaAoPonto;
+        delete c.ligaAoPontoEletrico;
       }
       diff.updated.push(c.id);
       break;
@@ -3842,6 +3872,7 @@ function aplicarSemHash(
           ...(command.protecao != null ? { protecao: protecaoValida(command.protecao) } : {}),
           ...(command.desdeCotaMm != null ? { desdeCotaMm: assertIntegerMm(roundToMm(command.desdeCotaMm), 'desdeCotaMm') } : {}),
           ...(command.veicular ? { veicular: true } : {}),
+          ...comModelo(command.modelo),
         },
       ];
       diff.created.push(id);
@@ -4294,6 +4325,8 @@ function aplicarSemHash(
 
     case 'SetEscadaProps': {
       const escada = findEscada(next, command.escadaId);
+      // Frente 3c (revisão final): o modelo é de um tipo — escada que vira rampa (ou o contrário) perde o de antes.
+      if (command.tipo !== undefined && command.tipo !== escada.tipo && command.modelo === undefined) delete escada.modelo;
       if (command.tipo !== undefined) escada.tipo = command.tipo;
       if (command.larguraMm !== undefined) {
         escada.larguraMm = assertIntegerMm(roundToMm(command.larguraMm), 'larguraMm');
@@ -4325,6 +4358,7 @@ function aplicarSemHash(
       }
       // Virou escada: a marca de veículos (só de rampa) cai junto — o clique de ida e volta a pede de novo.
       if (escada.tipo !== 'RAMPA') delete escada.veicular;
+      if (command.modelo !== undefined) trocarModelo(escada, command.modelo);
       diff.updated.push(escada.id);
       break;
     }
@@ -6617,6 +6651,26 @@ function trocarModelo(peca: { modelo?: string }, v: string | null): void {
   const nome = nomeDoModelo(v);
   if (nome) peca.modelo = nome;
   else delete peca.modelo;
+}
+/** COMPONENTE (0.120.0): item e descrição aparados; vazio/nulo = a chave não existe (o hash de antes). */
+function comTexto<K extends 'itemCode' | 'descricao'>(k: K, v: string | null | undefined): Partial<Record<K, string>> {
+  const t = v?.trim();
+  return t ? ({ [k]: t } as Partial<Record<K, string>>) : {};
+}
+function trocarTexto(peca: { itemCode?: string; descricao?: string }, k: 'itemCode' | 'descricao', v: string | null): void {
+  const t = v?.trim();
+  if (t) peca[k] = t;
+  else delete peca[k];
+}
+/** O ponto que a peça declara — só o tipo OUTRO declara; pedido noutro tipo é recusado. */
+function pontosDoOutro(
+  tipoId: TipoDeComponente,
+  hidraulico: TipoDePontoHidraulico | null | undefined,
+  eletrico: TipoDePontoEletrico | null | undefined,
+): { ligaAoPonto?: TipoDePontoHidraulico; ligaAoPontoEletrico?: TipoDePontoEletrico } {
+  if (!hidraulico && !eletrico) return {};
+  if (tipoId !== 'OUTRO') throw new KernelError('BAD_COMPONENT', `Só o tipo Outro declara o ponto que pede (${tipoId})`);
+  return { ...(hidraulico ? { ligaAoPonto: hidraulico } : {}), ...(eletrico ? { ligaAoPontoEletrico: eletrico } : {}) };
 }
 
 function portoesDoComando(portoes: readonly PortaoDoMuro[]): PortaoDoMuro[] {

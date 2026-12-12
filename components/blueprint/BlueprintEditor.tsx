@@ -341,7 +341,7 @@ import { artefatosDoMemorial } from '../../services/blueprintMemorialHidroServic
 import { comAjusteDePressao, pressoesDoModelo, type HipotesesDePressao } from '../../utils/blueprintPressaoDaRede';
 import { marcasDeVerificacao } from '../../utils/blueprintVerificacaoRede';
 import SeletorDeTipo from './SeletorDeTipo';
-import { camposDoComponente, propriedadesDoComponente, type PropriedadesDeComponente } from '../../utils/blueprintTipos';
+import { propriedadesDoComponente, type PropriedadesDeComponente } from '../../utils/blueprintTipos';
 import { comandosDeMobiliarioComPontos } from '../../utils/blueprintMobiliario';
 import PainelVagas from './PainelVagas';
 import TelaEstudoDeMassa from './TelaEstudoDeMassa';
@@ -410,7 +410,8 @@ const FAMILIAS_DO_CATALOGO_DE_TIPOS = (Object.keys(ROTULO_DA_FAMILIA_DE_TIPO) as
 import type TabelaDeModelosDeEsquadria from './TabelaDeModelosDeEsquadria';
 import { chaveDoUsoDeEsquadria } from '../../utils/blueprintModelosSemente';
 import { gravarGrupoDeEsquadria } from '../../utils/blueprintGravarModeloDeEsquadria';
-import { comandoDoModelo } from '../../utils/blueprintAplicarModelo';
+import { comandoDoModelo, comandosParaAplicarATodas, modelosParaAPeca, quantasSemModelo, type PecaComModelo } from '../../utils/blueprintAplicarModelo';
+import { gravarGrupoDoCatalogo, pecasComModelo } from '../../utils/blueprintGravarModeloDoCatalogo';
 import { propriedadesDaVaga, propriedadesDoGuardaCorpo, propriedadesDoMuro, type PropriedadesDeGuardaCorpo, type PropriedadesDeMuro, type PropriedadesDeVaga } from '../../utils/blueprintTipos';
 import type { ModeloDaImportacao } from '../../utils/dxfModeloDaCamada';
 import PainelCorteSelecionado from './PainelCorteSelecionado';
@@ -421,7 +422,7 @@ import PainelRestricoes from './PainelRestricoes';
 import FichaDoElemento from './FichaDoElemento';
 import { fichaDoElemento } from '../../utils/blueprintFicha';
 import { deleteParameterDefinition, listParameterDefinitions, updateParameterDefinition, type DefinicaoDeParametro } from '../../services/blueprintParameterDefinitionService';
-import { camposDaEscada, camposDoTelhado, propriedadesDaEscada, propriedadesDoTelhado } from '../../utils/blueprintTipos';
+import { camposDoTelhado, propriedadesDaEscada, propriedadesDoTelhado, type PropriedadesDeEscada } from '../../utils/blueprintTipos';
 import { conferirRestricoes, violacoes } from '../../utils/blueprintRestricoes';
 import { conferirLote, conferirTipologias, ordinalDoPavimento, recuosEfetivos, textoDaDiferenca } from '../../utils/blueprintZonaUrbanistica';
 import { envelopePorPavimentoParaRegras, envelopeVertical } from '../../utils/blueprintEnvelope3d';
@@ -612,7 +613,7 @@ import TelaChavesDeApi from './TelaChavesDeApi';
 import TelaCompras from './TelaCompras';
 import TelaCatalogoDeTipos from './TelaCatalogoDeTipos';
 import TelaParametros, { usosPorChave } from './TelaParametros';
-import { deleteElementType, listAllElementTypes, renameElementType, setElementTypeActive, updateElementTypeProps, upsertElementTypes, type TipoDeElemento } from '../../services/blueprintElementTypeService';
+import { deleteElementType, listAllElementTypes, renameElementType, saveElementType, setElementTypeActive, updateElementTypeProps, upsertElementTypes, type TipoDeElemento } from '../../services/blueprintElementTypeService';
 import { usosPorAssinatura } from '../../utils/blueprintCatalogoDeTipos';
 import { abrirCotacao, lancarNoPlano, nomeDaObra, preverCompras, type PreviaDeCompras } from '../../services/blueprintComprasService';
 import { somarDias } from '../../utils/blueprintCompras';
@@ -1560,6 +1561,10 @@ const TAREFAS_COM_RESPIRO: ReadonlySet<string> = new Set([
   'memoriaisClimatizacao',
   'geradorClimatizacao',
 ]);
+
+/** Frente 3c: a peça do componente para aplicar modelo — com o tipo de base (só o Outro recebe o ponto do modelo). */
+type PecaDeComponente = Extract<PecaComModelo, { familia: 'COMPONENTE' }>;
+const pecaDoComponente = (c: Pick<PecaDeComponente, 'id' | 'tipoId'>): PecaDeComponente => ({ familia: 'COMPONENTE', id: c.id, tipoId: c.tipoId });
 
 
 
@@ -12757,7 +12762,15 @@ export default function BlueprintEditor({ study, branchId, onBack, onTrocarRamo,
           editor.run({ type: 'SetEscadaProps', escadaId: escadaSel.id, ...campos })
         }
         onExcluir={removerSelecionada}
-        onAplicarTipo={(p) => escadaSel && editor.run({ type: 'SetEscadaProps', escadaId: escadaSel.id, ...camposDaEscada(p) })}
+        onAplicarTipo={(p, nome) => escadaSel && editor.run(comandoDoModelo({ familia: 'ESCADA', id: escadaSel.id }, nome, p))}
+        lote={
+          escadaSel
+            ? {
+                quantas: quantasSemModelo(editor.model, { familia: 'ESCADA', id: escadaSel.id }),
+                onAplicar: (p, nome) => editor.runBatch(comandosParaAplicarATodas(editor.model, { familia: 'ESCADA', id: escadaSel.id }, nome, p as PropriedadesDeEscada)),
+              }
+            : undefined
+        }
         comAMesmaAssinatura={escadaSel ? (editor.model.stairs ?? []).filter((e) => assinaturaDoTipo(propriedadesDaEscada(e)) === assinaturaDoTipo(propriedadesDaEscada(escadaSel))).length : undefined}
       />
 
@@ -12929,8 +12942,16 @@ export default function BlueprintEditor({ study, branchId, onBack, onTrocarRamo,
           componenteSel ? (
             <SeletorDeTipo
               familia="COMPONENTE"
+              nomeDoItem="modelo"
               atual={propriedadesDoComponente(componenteSel)}
-              onAplicar={(p) => editor.run({ type: 'SetComponenteProps', componenteId: componenteSel.id, ...camposDoComponente(p as PropriedadesDeComponente) })}
+              // Frente 3c: o modelo grava o NOME na peça; só os modelos do mesmo tipo de base; lote pelo tipo (opção B).
+              onAplicar={(p, nome) => editor.run(comandoDoModelo(pecaDoComponente(componenteSel), nome, p as PropriedadesDeComponente))}
+              filtrar={(t) => modelosParaAPeca([t], componenteSel).length > 0}
+              modeloDaPeca={componenteSel.modelo}
+              lote={{
+                quantas: quantasSemModelo(editor.model, pecaDoComponente(componenteSel)),
+                onAplicar: (p, nome) => editor.runBatch(comandosParaAplicarATodas(editor.model, pecaDoComponente(componenteSel), nome, p as PropriedadesDeComponente)),
+              }}
               comAMesmaAssinatura={(editor.model.componentes ?? []).filter((c) => c.tipoId === componenteSel.tipoId && c.larguraMm === componenteSel.larguraMm && c.profundidadeMm === componenteSel.profundidadeMm && c.alturaMm === componenteSel.alturaMm).length}
             />
           ) : null
@@ -13676,6 +13697,47 @@ export default function BlueprintEditor({ study, branchId, onBack, onTrocarRamo,
       recarregarCatalogoDeTipos();
     },
   };
+  // Frente 3c (11/12/2026): móveis/louças e escadas com o editor de variações. "No desenho" = peças com o NOME do modelo;
+  // gravar segue o desenho da esquadria (3b): grava, depois pergunta se as peças DESTE desenho seguem o modelo novo.
+  const propsDosModelosDoCatalogo: NonNullable<React.ComponentProps<typeof TelaModelosDeComponentes>['modelosDoCatalogo']> = {
+    usos: (familia, nome) => pecasComModelo(editor.model, familia, [nome]),
+    onGravar: async (g) => {
+      try {
+        await gravarGrupoDoCatalogo(g, {
+          excluir: deleteElementType,
+          atualizar: async (id, nome, propriedades) => {
+            await updateElementTypeProps(id, propriedades);
+            await renameElementType(id, nome);
+          },
+          criar: async (lista) => {
+            const gravar = async (org: string) => {
+              for (const d of lista) await saveElementType(org, d.nome, d.propriedades);
+            };
+            // Variação nova de um modelo que já existe nasce na organização dele; modelo novo pergunta onde.
+            if (g.organizationId) return gravar(g.organizationId);
+            const alvo = await resolverOrgDeEscrita('single');
+            if (!alvo) throw new Error('Escolha a organização que recebe o modelo.');
+            erroDasOrgs((await forEachTargetOrg(alvo, gravar)).failed);
+          },
+          model: () => editorRef.current.model,
+          perguntar: (pecas, modelo) =>
+            confirmar({
+              title: `${pecas} peça(s) deste desenho usam "${modelo}"`,
+              message: 'Atualizar com o modelo novo? O que a peça tinha igual ao modelo antigo passa ao novo; o que ela tinha próprio (uma medida mexida à mão) fica. Outros desenhos não mudam, e Ctrl+Z desfaz.',
+              confirmLabel: 'Atualizar',
+              cancelLabel: 'Só o modelo',
+            }),
+          tentarLote: (comandos) => {
+            const r = editorRef.current.tentarLote(comandos);
+            return r.ok ? null : r.erro;
+          },
+          avisar: (texto) => void confirmar({ title: 'Peças atualizadas, com ressalvas', message: texto, confirmLabel: 'Entendi', hideCancel: true }),
+        });
+      } finally {
+        recarregarCatalogoDeTipos();
+      }
+    },
+  };
   const propsDosModelosDeEsquadria: Omit<React.ComponentProps<typeof TabelaDeModelosDeEsquadria>, 'kinds'> = {
     tipos: modelosDeEsquadria,
     usos: usosDeEsquadrias,
@@ -14279,7 +14341,7 @@ export default function BlueprintEditor({ study, branchId, onBack, onTrocarRamo,
             Boxes,
             'Arquitetura',
           )}
-          <TelaModelosDeComponentes catalogo={propsDoCatalogoDeTipos} esquadrias={propsDosModelosDeEsquadria} materiais={biblioteca.materiais} />
+          <TelaModelosDeComponentes catalogo={propsDoCatalogoDeTipos} esquadrias={propsDosModelosDeEsquadria} materiais={biblioteca.materiais} modelosDoCatalogo={propsDosModelosDoCatalogo} />
         </div>
       )}
       {telaAberta === 'parametros' && (

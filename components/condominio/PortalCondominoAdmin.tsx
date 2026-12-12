@@ -48,6 +48,7 @@ import { KpiCard } from '../ui/KpiCard';
 import ActionIconButton from '../ui/ActionIconButton';
 import SindicoAcessoCard from './SindicoAcessoCard';
 import SindicoPortal from '../sindico/SindicoPortal';
+import MobilePreviewFrame from '../MobilePreviewFrame';
 import CondominioTab, { type AbaCondominio } from '../client/CondominioTab';
 import { CONDOMINIO_SECOES, secaoDoCondominio, destinoDaSecao } from '../../utils/clientPortalTabs';
 import { clientPortalService, CONDOMINIO_VAZIO, type PortalCondominio, type PortalAssembleia } from '../../services/clientPortalService';
@@ -312,6 +313,8 @@ const AcessosDoCondominio: React.FC<{
     const [erro, setErro] = React.useState<string | null>(null);
     const [previa, setPrevia] = React.useState<Linha | null>(null);
     const [previaSindico, setPreviaSindico] = React.useState<string | null>(null);
+    // "Ver no celular": o portal do síndico na moldura de celular (plano 2026-11-29-portal-sindico-celular).
+    const [celularSindico, setCelularSindico] = React.useState<string | null>(null);
     const [acessoCliente, setAcessoCliente] = React.useState<Record<string, AcessoClienteLite>>({});
     const acessoDa = React.useCallback(
         (l: Linha) => estadoDeAcesso(acessoCliente[l.clientId]),
@@ -458,8 +461,16 @@ const AcessosDoCondominio: React.FC<{
                 condominio={{ id: condominio.id, name: condominio.name }}
                 notify={notify}
                 onVerComoSindico={setPreviaSindico}
+                onVerNoCelular={setCelularSindico}
                 onDefinirNaFicha={irParaFicha}
             />
+            {/* O MESMO componente do link, no viewport estreito do iframe: o `md:` resolve como
+                celular. Opera como a administradora — a faixa do portal diz isso. */}
+            {celularSindico && (
+                <MobilePreviewFrame onClose={() => setCelularSindico(null)} title="Prévia — Portal do Síndico no celular">
+                    <SindicoPortal clientId={celularSindico} comoAdministradora previa />
+                </MobilePreviewFrame>
+            )}
 
             <h2 className="text-sm font-semibold text-gray-900 mb-3">Moradores</h2>
 

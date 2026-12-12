@@ -12,7 +12,7 @@
 // `is_org_manager`), a mesma régua de `sindico_portal_gerar_token`: o botão
 // desligado diz o motivo, nunca some.
 import React from 'react';
-import { Building, Copy, Eye, Loader2, RefreshCw, ShieldOff } from 'lucide-react';
+import { Building, Copy, Eye, Loader2, RefreshCw, ShieldOff, Smartphone } from 'lucide-react';
 import { SecaoTitulo } from '../ui/SecaoTitulo';
 import { useConfirm } from '../ui/confirm';
 import ConvitePortalBloco from '../portal/ConvitePortalBloco';
@@ -46,10 +46,13 @@ interface Props {
     condominio: { id: string; name: string };
     notify: (m: string, t?: 'success' | 'error') => void;
     onVerComoSindico: (clientId: string) => void;
+    /** "Ver no celular" (plano 2026-11-29-portal-sindico-celular, F1): o mesmo portal na
+     *  moldura de celular — a administradora opera nele como no "Abrir o portal". */
+    onVerNoCelular: (clientId: string) => void;
     onDefinirNaFicha: () => void;
 }
 
-const SindicoAcessoCard: React.FC<Props> = ({ condominio, notify, onVerComoSindico, onDefinirNaFicha }) => {
+const SindicoAcessoCard: React.FC<Props> = ({ condominio, notify, onVerComoSindico, onVerNoCelular, onDefinirNaFicha }) => {
     const confirm = useConfirm();
     const [estado, setEstado] = React.useState<(EstadoDoSindico & { podeGerir: boolean }) | null>(null);
     const [erro, setErro] = React.useState<string | null>(null);
@@ -202,6 +205,17 @@ const SindicoAcessoCard: React.FC<Props> = ({ condominio, notify, onVerComoSindi
                         >
                             <Eye className="w-[15px] h-[15px]" />
                             Abrir o portal do síndico
+                        </button>
+                        {/* Só no computador: no celular o "Abrir o portal" já é o celular. */}
+                        <button
+                            type="button"
+                            onClick={() => onVerNoCelular(s.clientId)}
+                            disabled={acesso.situacao === 'MANDATO_FORA'}
+                            title={acesso.situacao === 'MANDATO_FORA' ? 'Com o mandato fora da vigência o portal não abre — nem para a administradora.' : 'Mostra o portal do síndico como ele vê no celular; o que gravar ali vale'}
+                            className={BTN_SECUNDARIO.replace(/^flex /, 'hidden md:flex ')}
+                        >
+                            <Smartphone className="w-[15px] h-[15px]" />
+                            Ver no celular
                         </button>
                         {estado.acesso?.ativo && (
                             <button

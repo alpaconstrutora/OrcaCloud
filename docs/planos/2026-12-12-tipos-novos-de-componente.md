@@ -54,9 +54,24 @@ Um item por arquivo; cada um com o critério de pronto.
 
 ## Estado
 
-- [ ] 1 · [ ] 2 · [ ] 3 · [ ] 4 · [ ] 5 · [ ] 6 · [ ] 7 · [ ] 8 · [ ] 9 · [ ] 10 · [ ] 11 · [ ] 12
+- [x] 1 kernel — `9ba27b349` (`blueprintTiposNovosDeComponente.test.ts` ✅)
+- [x] 2 bump 0.122.0 — `9ba27b349` (com a string em 0.121.0: goldens, marcos e plantaApi, 8 arquivos/31 testes ✅; depois só hash: 6 goldens, 8 casas, 4 prédios)
+- [x] 3 planta — `1ee5be53a`, `c7ddd6735` (`blueprintSimbolosMobiliario.test.ts` ✅; conferido em SVG pela função da planta)
+- [x] 4 tabela procedural — `61e040869` (`blueprintModelosProcedurais.test.ts` ✅)
+- [x] 5 montador 3D — `61e040869` (`blueprint3dProcedural.test.ts` ✅; conferido no spike `docs/spikes/moveis-3d/?tipo=…`: frente para a frente, parede atrás)
+- [x] 6 `parteDaFatia` — `61e040869` (`blueprintPartesDoComponente.test.ts` ✅)
+- [x] 7 `temModeloProcedural` — `61e040869` (`blueprintModelos3d.test.ts` ✅)
+- [x] 8 `ModeloProcedural` no 3D — `61e040869` (typecheck ✅; no app: o roteiro do item 12, que o usuário roda)
+- [x] 9 menu — `61e040869` (teste "todo tipo do catálogo tem ficha no menu" ✅; `check-ui-standard.sh` ✅)
+- [x] 10 IFC — `61e040869` (teste ✅)
+- [x] 11 quem deriva da lista — biblioteca, sementes, quadro de componentes e editor de modelos testados (`blueprintTiposNovosDeComponente.test.ts`, `EditorDeModeloDeComponente.test.tsx` ✅). O orçamento (`gerarLancamentosDeComponentes`) é por `itemCode`, sem tipo; conflitos só olham a climatização.
+- [x] 12 roteiro — `c:/tmp/pwtest/conferencia-tipos-novos.cjs` (sintaxe ✅; não rodado: o login é do usuário)
 
 ## Verificação
+
+Resultado (12/12/2026): typecheck limpo; `npx vitest run blueprint Blueprint Modelos` → 604 arquivos, 6500 testes
+verdes (25 pulados); `check-ui-standard.sh` sem violação em `MenuComponentes.tsx` e `Blueprint3DViewer.tsx`.
+
 
 - `NODE_OPTIONS=--max-old-space-size=8192 npm run typecheck`
 - `npx vitest run blueprint Blueprint Modelos`

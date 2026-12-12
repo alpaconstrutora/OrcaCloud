@@ -148,6 +148,23 @@ describe('Sul Minas — página do anúncio', () => {
     expect(lerAnuncioSulMinas(ALUGUEL, `${ORIGEM}/imovel/apto/`).finalidade).toBe('locacao');
   });
 
+  it('área vendida POR M²: o preço é o total escrito ao lado e a área sai da conta (código 2037)', () => {
+    const ld = {
+      '@context': 'https://schema.org', '@type': 'RealEstateListing', name: 'Área industrial com 66.838m² a 1.5km da Fernão Dias',
+      floorSize: { '@type': 'QuantitativeValue', value: 66.838, unitText: 'SQM' }, address: endereco,
+      offers: { '@type': 'Offer', priceCurrency: 'BRL', price: 60, businessFunction: vende },
+      identifier: '2037',
+    };
+    const html = pagina('Área industrial com 66.838m² a 1.5km da Fernão Dias', ld).replace('<body></body>',
+      '<body><div class="smcp-imv-cab-preco"><span class="smcp-imv-cab-rot">Valor por m²</span>'
+      + '<strong>R$ 60,00<small class="smcp-imv-preco-suf">/m²</small></strong>'
+      + '<span class="smcp-imv-cab-m2">Total R$ 4.010.280</span></div></body>');
+    const { lido } = lerAnuncioSulMinas(html, `${ORIGEM}/imovel/area-industrial-com-66-838m%c2%b2-a-1-5km-da-fernao-dias/`);
+    expect(lido.anuncio).toMatchObject({ preco: 4010280, area: 66838 });
+    // Preço comum (sem "/m²" no preço) não é tocado.
+    expect(lerAnuncioSulMinas(LOTE, `${ORIGEM}/imovel/lote/`).lido.anuncio).toMatchObject({ preco: 270000, area: 257 });
+  });
+
   it('sem businessFunction, "Locação" no título basta', () => {
     const semFuncao = ALUGUEL.replace(`,"businessFunction":"${aluga}"`, '');
     expect(semFuncao).not.toContain('LeaseOut');

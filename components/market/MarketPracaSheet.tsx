@@ -275,6 +275,16 @@ const MarketPracaSheet: React.FC<Props> = ({ open, onClose, cidades, cidadeInici
         </SheetDescription>
       </SheetHeader>
 
+      {/* Mapa FIXO fora da rolagem: com dezenas de bairros, o "Marcar" do fim da
+          lista deixava o mapa lá em cima, fora da tela, e o clique ia para o mapa
+          do módulo atrás da gaveta (12/12/2026, 85 bairros de Cambuí salvos sem ponto). */}
+      <div className="px-6 pt-4 pb-4 border-b border-gray-100 space-y-2 shrink-0">
+        <p className="text-xs text-gray-500">
+          Clique em "Marcar" ao lado do item e depois no ponto do mapa. O ponto do bairro é usado como posição aproximada dos anúncios dele que não têm endereço localizado.
+        </p>
+        <div ref={mapaRef} className="w-full h-[240px] rounded-[10px] overflow-hidden border border-gray-100" />
+      </div>
+
       <SheetPanel className="p-6">
         <div className="space-y-8">
           <Secao titulo="Cidade">
@@ -301,13 +311,6 @@ const MarketPracaSheet: React.FC<Props> = ({ open, onClose, cidades, cidadeInici
               </span>
               {botaoMarcar(alvo === 'centro', () => setAlvo(alvo === 'centro' ? null : 'centro'), 'Marcar centro')}
             </div>
-          </Secao>
-
-          <Secao titulo="Mapa">
-            <p className="text-xs text-gray-500">
-              Clique em "Marcar" ao lado do item e depois no ponto do mapa. O ponto do bairro é usado como posição aproximada dos anúncios dele que não têm endereço localizado.
-            </p>
-            <div ref={mapaRef} className="w-full h-[280px] rounded-[10px] overflow-hidden border border-gray-100" />
           </Secao>
 
           <Secao titulo="Bairros">

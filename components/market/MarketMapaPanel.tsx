@@ -90,7 +90,8 @@ export default function MarketMapaPanel({
         </div>
       </div>
 
-      <div className="relative w-full h-[400px] rounded-2xl overflow-hidden shadow-inner border border-slate-200/80">
+      {/* isolate: os z-[1000] do Leaflet e dos botões ficam DENTRO do mapa, não por cima de gaveta aberta. */}
+      <div className="relative isolate w-full h-[400px] rounded-2xl overflow-hidden shadow-inner border border-slate-200/80">
         {avisoDeClique && (
           <div className="absolute top-4 left-14 right-4 z-[1000] flex items-center justify-between gap-3 px-4 py-2.5 bg-white/95 border border-blue-200 rounded-[10px] shadow-md">
             <span className="text-[13px] font-medium text-blue-800">{avisoDeClique.texto}</span>

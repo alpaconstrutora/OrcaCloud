@@ -48,6 +48,8 @@ describe('parteDaFatia', () => {
     expect(parteDaFatia('CRIADO', 'drawer', 'wood')).toBe('FRENTE');
     expect(parteDaFatia('ESTANTE', 'bookcaseOpen', 'wood')).toBe('CORPO');
     expect(parteDaFatia('MESA_JANTAR', 'table', 'wood')).toBe('CORPO');
+    // O corpo do armário se chama bookcaseClosedDoors: "Doors" no meio do nome não faz dele uma porta.
+    expect(parteDaFatia('ARMARIO', 'bookcaseClosedDoors', 'wood')).toBe('CORPO');
   });
 
   it('eletrodoméstico e box: a fatia de corpo do tipo; vidro do fogão e ferragem não pintam', () => {
@@ -59,6 +61,15 @@ describe('parteDaFatia', () => {
     expect(parteDaFatia('BOX', 'doorLeft', 'glass')).toBe('FRENTE');
     expect(parteDaFatia('BOX', 'shower', 'glass')).toBeNull();
     expect(parteDaFatia('BOX', 'shower', 'carpetWhite')).toBe('CORPO');
+  });
+
+  it('bancada: o tampo é a fatia metalLight e a cuba a metal (o .glb já as separa); o ralo e o puxador não pintam', () => {
+    expect(parteDaFatia('BANCADA', 'kitchenSink', 'metalLight')).toBe('TAMPO');
+    expect(parteDaFatia('BANCADA', 'kitchenSink', 'metal')).toBe('CUBA');
+    expect(parteDaFatia('BANCADA', 'kitchenSink', 'metalDark')).toBeNull();
+    expect(parteDaFatia('BANCADA', 'kitchenSink', 'wood')).toBe('CORPO');
+    expect(parteDaFatia('BANCADA', 'door', 'metal')).toBeNull();
+    expect(parteDaFatia('BANCADA', 'door', 'woodDark')).toBe('FRENTE');
   });
 
   it('a resposta é sempre uma parte do tipo; conjunto não pinta', () => {

@@ -17,7 +17,7 @@ import * as THREE from 'three';
 import { Canvas, useFrame, useThree } from '@react-three/fiber';
 import { OrbitControls, PointerLockControls, Grid, Edges, PivotControls, useGLTF, Line } from '@react-three/drei';
 import { RotateCcw, Maximize, Minimize, Footprints, BoxSelect } from 'lucide-react';
-import type { Agua, BlueprintModel, Escada, FatiaDaEscada, Structural } from '../../utils/blueprintKernel';
+import type { Agua, BlueprintModel, Structural } from '../../utils/blueprintKernel';
 import {
   ehConjunto,
   contornoDaAguaEm3d,
@@ -27,7 +27,6 @@ import {
   FORMA_ESTRUTURAL,
   baseDaEscadaMm,
   trechosDoMuro,
-  fatiasDaEscada,
   furosDaEscada,
   furosDoNucleo,
   medirAgua,
@@ -110,6 +109,8 @@ import { aparenciaDaPeca, desenhaPorPecas, solidosDoGuardaCorpo } from '../../ut
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import { pecas3dDasFolhas, type MaterialDaPecaDaEsquadria } from '../../utils/blueprintFolhas';
 import { aparenciaDaParte, corDaPeca3d } from '../../utils/blueprintAparenciaDaParte';
+import { coresDaEscada, geometriasDaEscada, pinturaDoGltf } from '../../utils/blueprint3dPartes';
+import { aparenciaDoMaterial } from '../../utils/blueprintPartesDoComponente';
 import type { Material } from '../../utils/blueprintMateriais';
 import { encaixeDoModelo, modeloDoTipo } from '../../utils/blueprintModelos3d';
 import { fovVerticalGraus } from '../../utils/blueprintCamera';
@@ -426,10 +427,14 @@ function biselarPonta(
  * (`encaixeDoModelo` — escala por eixo, centro na origem do grupo da peça). A cena do
  * `useGLTF` é COMPARTILHADA entre as instâncias do mesmo arquivo: cada peça usa um clone.
  */
-function ModeloGltf({ url, giroGraus, larguraM, alturaM, profundidadeM }: { url: string; giroGraus: number; larguraM: number; alturaM: number; profundidadeM: number }) {
+function ModeloGltf({ url, giroGraus, larguraM, alturaM, profundidadeM, tipoId, materiais, porCodigo }: { url: string; giroGraus: number; larguraM: number; alturaM: number; profundidadeM: number; tipoId?: string; materiais?: Record<string, string>; porCodigo?: ReadonlyMap<string, Material> }) {
   const { scene } = useGLTF(url);
+  // Entrega 2 (3c): a chave dos materiais — o objeto da peça muda a cada comando, o conteúdo raramente.
+  const chaveDosMateriais = materiais ? JSON.stringify(materiais) : '';
   const { objeto, encaixe } = useMemo(() => {
     const objeto = scene.clone(true);
+    // As fatias que são parte com material ganham a cor dele — por CLONE do material: a cena do cache é compartilhada.
+    if (tipoId) pinturaDoGltf(objeto, tipoId, materiais, porCodigo);
     objeto.rotation.y = (giroGraus * Math.PI) / 180;
     objeto.updateMatrixWorld(true);
     const caixa = new THREE.Box3().setFromObject(objeto);
@@ -440,7 +445,8 @@ function ModeloGltf({ url, giroGraus, larguraM, alturaM, profundidadeM }: { url:
       }
     });
     return { objeto, encaixe: encaixeDoModelo({ min: caixa.min.toArray(), max: caixa.max.toArray() }, { larguraM, alturaM, profundidadeM }) };
-  }, [scene, giroGraus, larguraM, alturaM, profundidadeM]);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [scene, giroGraus, larguraM, alturaM, profundidadeM, tipoId, chaveDosMateriais, porCodigo]);
   return (
     <group scale={encaixe.escala} position={encaixe.deslocamento}>
       <primitive object={objeto} />
@@ -1038,49 +1044,8 @@ function geometriaDaAgua(agua: Agua, elevacaoDoNivelMm: number): THREE.BufferGeo
   return geom;
 }
 
-/**
- * A escada ou rampa como UM prisma por fatia, montado DIRETO em coordenadas de
- * mundo — pela razão de `geometriaDaAgua`: o mapeamento modelo → mundo é uma
- * reflexão, e um `ExtrudeGeometry` girado sairia com a mão trocada num topo
- * inclinado. Cada fatia tem quatro cantos com cota própria (plana no degrau,
- * inclinada na rampa), então topo e base são dois quadriláteros e as laterais
- * fecham. Nenhuma matriz.
- */
-function geometriaDaEscada(
-  model: BlueprintModel,
-  escada: Escada,
-  elevacaoDoNivelMm: number,
-): THREE.BufferGeometry | null {
-  const fatias: FatiaDaEscada[] = fatiasDaEscada(model, escada);
-  if (fatias.length === 0) return null;
-
-  const pos: number[] = [];
-  const push = (v: THREE.Vector3) => pos.push(v.x, v.y, v.z);
-  const baseY = elevacaoDoNivelMm * S;
-
-  for (const f of fatias) {
-    const topo = f.cantos.map(
-      (c, k) => new THREE.Vector3(c.x * S, (elevacaoDoNivelMm + f.cotasMm[k]) * S, c.y * S),
-    );
-    const base = f.cantos.map((c) => new THREE.Vector3(c.x * S, baseY, c.y * S));
-    const n = topo.length;
-    // Topo e base como dois triângulos cada (os cantos vêm em ordem de anel).
-    for (let i = 1; i + 1 < n; i++) {
-      push(topo[0]); push(topo[i]); push(topo[i + 1]);
-      push(base[i + 1]); push(base[i]); push(base[0]);
-    }
-    for (let i = 0; i < n; i++) {
-      const j = (i + 1) % n;
-      push(topo[i]); push(topo[j]); push(base[j]);
-      push(topo[i]); push(base[j]); push(base[i]);
-    }
-  }
-
-  const geom = new THREE.BufferGeometry();
-  geom.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
-  geom.computeVertexNormals();
-  return geom;
-}
+// A escada (piso × espelho e lados) mora em `utils/blueprint3dPartes.ts` (`geometriasDaEscada`), pura e testada —
+// pela razão de `geometriaDaAgua`: montada DIRETO em coordenadas de mundo, sem matriz (a reflexão modelo → mundo).
 
 /** Destaque da peça selecionada. Vence a cor do 4D — retorno de ação primeiro. */
 const COR_SELECIONADA = '#2563eb';
@@ -1615,11 +1580,13 @@ function Cena({ model, levelIds, mostrarLaje, mostrarArestas, mostrarRotulosDeRe
         .map((e) => {
           const nivel = model.levels.find((l) => l.id === e.levelId);
           // A escada de acesso (0.103.0) começa na calçada, abaixo do piso quando ela está abaixo.
-          return geometriaDaEscada(model, e, (nivel?.elevationMm ?? 0) + baseDaEscadaMm(model, e));
+          const g = geometriasDaEscada(model, e, (nivel?.elevationMm ?? 0) + baseDaEscadaMm(model, e));
+          // Entrega 2 (3c): o piso na cor do material do DEGRAU, espelho e lados na do ESPELHO (a rampa o ignora).
+          return g ? { ...g, cores: coresDaEscada(e, materiaisPorCodigo) } : null;
         })
-        .filter((g): g is THREE.BufferGeometry => g !== null),
+        .filter((g): g is NonNullable<typeof g> => g !== null),
     // eslint-disable-next-line react-hooks/exhaustive-deps
-    [model, levelIds?.join(','), chaveOcultos],
+    [model, levelIds?.join(','), chaveOcultos, materiaisPorCodigo],
   );
 
   const telhados = useMemo(
@@ -2088,17 +2055,19 @@ function Cena({ model, levelIds, mostrarLaje, mostrarArestas, mostrarRotulosDeRe
       const nivel = model.levels.find((l) => l.id === c.levelId);
       if (!nivel) continue;
       const geom = new THREE.BoxGeometry(c.larguraMm * S, c.alturaMm * S, c.profundidadeMm * S);
-      const cor = c.familia === 'LOUCA' ? '#f8fafc' : c.familia === 'EQUIPAMENTO' ? '#cbd5e1' : c.familia === 'ARMARIO' ? '#b08968' : c.familia === 'CLIMATIZACAO' ? '#5eead4' : '#a3b18a';
+      const corDaFamilia = c.familia === 'LOUCA' ? '#f8fafc' : c.familia === 'EQUIPAMENTO' ? '#cbd5e1' : c.familia === 'ARMARIO' ? '#b08968' : c.familia === 'CLIMATIZACAO' ? '#5eead4' : '#a3b18a';
+      // Entrega 2 (3c): a caixa (sem modelo 3D, ou sugerida) na cor do material do CORPO, a parte principal.
+      const cor = aparenciaDoMaterial(c.materiais?.CORPO, materiaisPorCodigo)?.cor ?? corDaFamilia;
       // E11.1: a base pode estar acima do piso (evaporadora, exaustor).
       // A convenção mora em `blueprint3dPecas` (Z = y do modelo, giro invertido) — a mesma das paredes.
       const { pos, rot } = pecaNoMundo(c.at, c.rotacaoGraus, c.alturaMm, c.cotaMm ?? 0, nivel.elevationMm);
       // F10: o MODELO glTF do tipo, quando há; a peça SUGERIDA (mobiliário automático) segue caixa
       // translúcida — é proposta, e o móvel "de verdade" a faria parecer decidida.
-      out.push({ id: c.id, geom, pos, rot, cor, sugerido: !!c.sugerido, modelo: c.sugerido ? null : modeloDoTipo(c.tipoId), m: { larguraM: c.larguraMm * S, alturaM: c.alturaMm * S, profundidadeM: c.profundidadeMm * S } });
+      out.push({ id: c.id, geom, pos, rot, cor, sugerido: !!c.sugerido, modelo: c.sugerido ? null : modeloDoTipo(c.tipoId), m: { larguraM: c.larguraMm * S, alturaM: c.alturaMm * S, profundidadeM: c.profundidadeMm * S }, tipoId: c.tipoId, materiais: c.materiais });
     }
     return out;
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [model.componentes, model.levels, levelIds, ocultos]);
+  }, [model.componentes, model.levels, levelIds, ocultos, materiaisPorCodigo]);
 
   /** GUARDA-CORPOS (E7.3): um painel fino por trecho, na altura declarada; vidro translúcido, sugerido mais ainda. */
   const paineisDeGuardaCorpo = useMemo(() => {
@@ -2265,7 +2234,7 @@ function Cena({ model, levelIds, mostrarLaje, mostrarArestas, mostrarRotulosDeRe
               <FalhaDoModelo reserva={caixa}>
                 {/* Enquanto o arquivo chega, a caixa — a cena nunca fica com o buraco da peça. */}
                 <Suspense fallback={caixa}>
-                  <ModeloGltf url={c.modelo.url} giroGraus={c.modelo.giroGraus} {...c.m} />
+                  <ModeloGltf url={c.modelo.url} giroGraus={c.modelo.giroGraus} {...c.m} tipoId={c.tipoId} materiais={c.materiais} porCodigo={materiaisPorCodigo} />
                 </Suspense>
                 {/* Selecionado: a caixa da peça em azul translúcido por cima do móvel. */}
                 {sel && (
@@ -2578,12 +2547,16 @@ function Cena({ model, levelIds, mostrarLaje, mostrarArestas, mostrarRotulosDeRe
           coordenadas de mundo — sem `position`. */}
       {/* ESCADA E RAMPA em cinza de pedra — entre a alvenaria e o concreto, e
           distinto dos dois. A malha já vem em coordenadas de mundo. */}
-      {escadas.map((g, i) => (
-        <mesh key={`escada-${i}`} geometry={g} castShadow receiveShadow>
-          <meshStandardMaterial color="#94a3b8" roughness={0.85} side={THREE.DoubleSide} />
+      {escadas.flatMap((g, i) => [
+        <mesh key={`escada-${i}-pisos`} geometry={g.pisos} castShadow receiveShadow>
+          <meshStandardMaterial color={g.cores.pisos.cor} transparent={g.cores.pisos.opacidade < 1} opacity={g.cores.pisos.opacidade} roughness={0.85} side={THREE.DoubleSide} />
           {mostrarArestas && <Edges color="#334155" threshold={20} />}
-        </mesh>
-      ))}
+        </mesh>,
+        <mesh key={`escada-${i}-laterais`} geometry={g.laterais} castShadow receiveShadow>
+          <meshStandardMaterial color={g.cores.laterais.cor} transparent={g.cores.laterais.opacidade < 1} opacity={g.cores.laterais.opacidade} roughness={0.85} side={THREE.DoubleSide} />
+          {mostrarArestas && <Edges color="#334155" threshold={20} />}
+        </mesh>,
+      ])}
       {/* INSTALAÇÕES por último de todas: elas atravessam parede, laje e forro,
           e desenhadas antes seriam comidas pela alvenaria no teste de
           profundidade. A cor é a da disciplina — é o único jeito de distinguir

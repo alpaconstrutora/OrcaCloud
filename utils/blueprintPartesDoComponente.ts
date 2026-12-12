@@ -39,21 +39,32 @@ export function parteEmPlanta(tipoId: TipoDeComponente): ParteDoComponente {
 }
 
 const FATIAS_DE_CORPO: ReadonlySet<string> = new Set(['wood', 'woodDark', 'carpet', 'carpetWhite', '_defaultMat']);
-/** O corpo destes tipos é metal/vidro: a fatia que conta como corpo — `soNaFrente` vale só nos pedaços de porta. */
-const FATIA_DE_CORPO_DO_TIPO: Partial<Record<TipoDeComponente, { fatia: string; soNaFrente?: true }>> = {
-  GELADEIRA: { fatia: 'metalLight' },
-  MAQUINA: { fatia: 'metalLight' },
-  FOGAO: { fatia: 'metal' },
-  BOX: { fatia: 'glass', soNaFrente: true },
+/**
+ * As fatias de metal/vidro que o tipo declara como parte (o resto do metal/vidro não pinta):
+ * - eletrodoméstico: o corpo deles É metal; box: o vidro das portas;
+ * - bancada: o `kitchenSink.glb` já separa — `metalLight` é o tampo (as faces de cima a 0,49 m, o topo do modelo) e
+ *   `metal` a cuba (fundo a 0,32 m; a torneira vem junto e aceita-se, as duas são metal); `metalDark` é o ralo.
+ * `pedaco`: 'frente' = só nos pedaços de porta; 'corpo' = só fora deles; ausente = nos dois.
+ */
+const FATIAS_DO_TIPO: Partial<Record<TipoDeComponente, readonly { fatia: string; parte?: ParteDoComponente; pedaco?: 'frente' | 'corpo' }[]>> = {
+  GELADEIRA: [{ fatia: 'metalLight' }],
+  MAQUINA: [{ fatia: 'metalLight' }],
+  FOGAO: [{ fatia: 'metal' }],
+  BOX: [{ fatia: 'glass', pedaco: 'frente' }],
+  BANCADA: [
+    { fatia: 'metalLight', parte: 'TAMPO', pedaco: 'corpo' },
+    { fatia: 'metal', parte: 'CUBA', pedaco: 'corpo' },
+  ],
 };
-const PEDACO_DE_FRENTE = /door|drawer/i;
+/** Porta ou gaveta: `door…`/`drawer…` no começo ou `…Door` no fim (washerDoor) — `bookcaseClosedDoors` é o CORPO. */
+const PEDACO_DE_FRENTE = /^(door|drawer)|Door$/;
 
 export function parteDaFatia(tipoId: TipoDeComponente, pedaco: string, fatia: string): ParteDoComponente | null {
   const partes = PARTES_DO_COMPONENTE[tipoId] ?? [];
   const ehFrente = PEDACO_DE_FRENTE.test(pedaco);
-  const extra = FATIA_DE_CORPO_DO_TIPO[tipoId];
-  const deCorpo = FATIAS_DE_CORPO.has(fatia) || (extra !== undefined && extra.fatia === fatia && (!extra.soNaFrente || ehFrente));
-  if (!deCorpo) return null;
+  const doTipo = (FATIAS_DO_TIPO[tipoId] ?? []).find((x) => x.fatia === fatia && (!x.pedaco || (x.pedaco === 'frente') === ehFrente));
+  if (doTipo?.parte) return partes.includes(doTipo.parte) ? doTipo.parte : null;
+  if (!doTipo && !FATIAS_DE_CORPO.has(fatia)) return null;
   const parte: ParteDoComponente = ehFrente ? 'FRENTE' : tipoId === 'VASO' && pedaco === 'cover' ? 'ASSENTO' : 'CORPO';
   if (partes.includes(parte)) return parte;
   return parte !== 'CORPO' && partes.includes('CORPO') ? 'CORPO' : null;

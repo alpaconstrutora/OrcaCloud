@@ -820,7 +820,7 @@ export const ClientArea: React.FC<ClientAreaProps> = ({ settings, budget, profil
                         ))}
                     </div>
                     {/* Alerta reajuste */}
-                    {reajusteAlert && <div className="mx-4 mt-3 flex items-start gap-3 p-4 bg-amber-50 border border-amber-200 rounded-[10px]"><AlertCircle className="w-5 h-5 text-amber-500 shrink-0 mt-0.5" /><div><p className="text-sm font-semibold text-amber-800">Reajuste em {new Date(reajusteAlert.reajuste_proximo! + 'T12:00:00').toLocaleDateString('pt-BR')}</p><p className="text-xs text-amber-600 mt-0.5">{reajusteAlert.title}</p></div></div>}
+                    {reajusteAlert && <div className="mx-4 mt-3 flex items-start gap-3 p-4 bg-amber-50 border border-amber-200 rounded-[10px]"><AlertCircle className="w-5 h-5 text-amber-500 shrink-0 mt-0.5" /><div><p className="text-sm font-semibold text-amber-800">Reajuste em {new Date(reajusteAlert.reajuste_proximo! + 'T12:00:00').toLocaleDateString('pt-BR')}</p><p className="text-xs text-amber-600 mt-0.5">{reajusteAlert.title} — índice {reajusteAlert.reajuste_index || '—'}</p></div></div>}
                     {/* Chamados recentes */}
                     {recentRequests.length > 0 && <div className="px-4 mt-4 pb-6 space-y-2">
                         <div className="flex items-center justify-between mb-2"><p className="text-xs font-semibold text-gray-400">Últimos Chamados</p>{enabledTabIds.includes('manutencao') && <button onClick={() => setActiveTab('manutencao')} className="text-xs font-semibold text-blue-500">Ver todos</button>}</div>
@@ -836,6 +836,24 @@ export const ClientArea: React.FC<ClientAreaProps> = ({ settings, budget, profil
                             </div>
                         </div>
                     )}
+                    {/* Contratos — mesmo bloco do computador (3 últimos, selo, periodicidade/término, valor) */}
+                    <div className="px-4 pb-6 space-y-2">
+                        <div className="flex items-center justify-between mb-2"><p className="text-xs font-semibold text-gray-400">Contratos</p>{enabledTabIds.includes('contratos') && <button onClick={() => setActiveTab('contratos')} className="text-xs font-semibold text-blue-500">Ver todos</button>}</div>
+                        {shownContracts.length === 0 ? (
+                            <div className="bg-white rounded-[10px] p-4 shadow-sm border border-gray-100 text-sm text-gray-400 font-medium text-center">Nenhum contrato</div>
+                        ) : shownContracts.slice(0, 3).map(c => {
+                            const badge = contractDashBadge(c.status);
+                            return (
+                                <div key={c.id} className="bg-white rounded-[10px] p-4 shadow-sm border border-gray-100 flex items-center justify-between gap-3">
+                                    <div className="min-w-0">
+                                        <div className="flex items-center gap-2"><p className="text-sm font-semibold text-gray-900 truncate">{c.title}</p><span className={`shrink-0 text-sm font-normal ${badge.textCls}`}>{badge.label}</span></div>
+                                        <p className="text-xs text-gray-400 mt-0.5 truncate">{c.billing_cycle ?? c.contract_type}{c.end_date ? ` · até ${new Date(c.end_date + 'T12:00:00').toLocaleDateString('pt-BR')}` : ''}</p>
+                                    </div>
+                                    <span className="text-sm font-semibold text-gray-900 tabular-nums shrink-0">R$ {(c.current_value || c.original_value || 0).toLocaleString('pt-BR', { minimumFractionDigits: 0 })}</span>
+                                </div>
+                            );
+                        })}
+                    </div>
                 </div>
 
                 {/* ══ DESKTOP ══ */}
@@ -994,9 +1012,106 @@ export const ClientArea: React.FC<ClientAreaProps> = ({ settings, budget, profil
         );
     };
 
-    const renderDashboard = () => {
-        const upcomingEvents = calculateUpcomingPhases(settings, budget);
+    // Blocos do Início de compra/obra usados pelo computador E pelo celular (uma fonte só:
+    // o celular imita o app). Plano 2026-12-02-portal-cliente-minha-compra-celular, rodada 2.
+    const renderDistribuicaoCustos = () => (
+        <div className="bg-white p-6 rounded-[10px] shadow-sm border border-gray-100">
+            <h3 className="text-gray-900 font-bold flex items-center gap-2 mb-6">
+                <DollarSign className="w-5 h-5 text-emerald-500" />
+                Distribuição de Custos
+            </h3>
 
+            <div className="flex flex-col items-center gap-6">
+                <div className="w-full h-48">
+                    {finalDistribution.length > 0 ? (
+                        <ResponsiveContainer width="100%" height="100%">
+                            <PieChart>
+                                <Pie
+                                    data={finalDistribution}
+                                    cx="50%"
+                                    cy="50%"
+                                    innerRadius={50}
+                                    outerRadius={70}
+                                    paddingAngle={5}
+                                    dataKey="value"
+                                >
+                                    {finalDistribution.map((_, index) => (
+                                        <Cell key={`cell-${index}`} fill={COLORS[index % COLORS.length]} />
+                                    ))}
+                                </Pie>
+                                <RechartsTooltip
+                                    formatter={(value: unknown) => `R$ ${(Number(value) || 0).toLocaleString('pt-BR', { minimumFractionDigits: 2 })}`}
+                                    contentStyle={{ borderRadius: '12px', border: 'none', boxShadow: '0 10px 15px -3px rgba(0, 0, 0, 0.1)' }}
+                                />
+                            </PieChart>
+                        </ResponsiveContainer>
+                    ) : (
+                        <div className="flex flex-col items-center justify-center w-full h-full text-gray-400 bg-gray-50/50 rounded-[10px] border border-dashed border-gray-200">
+                            <DollarSign className="w-8 h-8 mb-2 opacity-20" />
+                            <span className="text-xs font-bold text-center">Nenhum custo registrado</span>
+                        </div>
+                    )}
+                </div>
+
+                {finalDistribution.length > 0 && (
+                    <div className="w-full space-y-2 max-h-48 overflow-y-auto pr-2 custom-scrollbar">
+                        {finalDistribution.map((item, index) => (
+                            <div key={`legend-${index}`} className="flex justify-between items-center text-xs group">
+                                <div className="flex items-center gap-2 truncate">
+                                    <div className="w-2 h-2 rounded-full shrink-0" style={{ backgroundColor: COLORS[index % COLORS.length] }} />
+                                    <span className="font-medium text-gray-600 truncate group-hover:text-gray-900 transition-colors">{item.name}</span>
+                                </div>
+                                <span className="font-bold text-gray-900 shrink-0 tabular-nums">R$ {item.value.toLocaleString('pt-BR', { minimumFractionDigits: 2 })}</span>
+                            </div>
+                        ))}
+                    </div>
+                )}
+            </div>
+        </div>
+    );
+
+    const renderProximosEventos = () => {
+        const eventos = calculateUpcomingPhases(settings, budget);
+        return (
+            <div className="bg-white p-6 rounded-[10px] shadow-sm border border-gray-100">
+                <h3 className="text-gray-900 font-bold flex items-center gap-2 mb-6">
+                    <Calendar className="w-5 h-5 text-blue-500" />
+                    Próximos Eventos
+                </h3>
+
+                <div className="space-y-4">
+                    {eventos.length > 0 ? (
+                        eventos.map((event) => (
+                            <div key={event.name} className="flex gap-4 p-4 rounded-[10px] border border-gray-50 hover:border-blue-100 hover:bg-blue-50/30 transition-all group">
+                                <div className="flex flex-col items-center justify-center w-16 h-16 bg-blue-100 rounded-[10px] shrink-0">
+                                    <span className="text-xl font-bold text-blue-700 leading-none">
+                                        {event.date.getDate().toString().padStart(2, '0')}
+                                    </span>
+                                    <span className="text-xs font-bold text-blue-500 mt-1">
+                                        {event.date.toLocaleDateString('pt-BR', { month: 'short' }).replace('.', '').toUpperCase()}
+                                    </span>
+                                </div>
+
+                                <div className="flex-1 flex flex-col justify-center min-w-0">
+                                    <h4 className="font-bold text-gray-900 tracking-tight text-sm truncate mb-1">{event.name}</h4>
+                                    <span className="text-sm font-normal text-gray-400">
+                                        Início
+                                    </span>
+                                </div>
+                            </div>
+                        ))
+                    ) : (
+                        <div className="flex flex-col items-center justify-center py-10 px-6 bg-gray-50 rounded-[10px] border border-dashed border-gray-200">
+                            <Calendar className="w-10 h-10 text-gray-300 mb-3" />
+                            <p className="text-xs text-gray-400 text-center">Nenhum evento programado</p>
+                        </div>
+                    )}
+                </div>
+            </div>
+        );
+    };
+
+    const renderDashboard = () => {
         if (!settings.id || budget.length === 0) {
             // Estado vazio §12 dentro do card §16
             return (
@@ -1080,101 +1195,13 @@ export const ClientArea: React.FC<ClientAreaProps> = ({ settings, budget, profil
                             </div>
                         </div>
 
-                        {/* Distribuição de Custos */}
-                        <div className="bg-white p-6 rounded-[10px] shadow-sm border border-gray-100">
-                            <h3 className="text-gray-900 font-bold flex items-center gap-2 mb-6">
-                                <DollarSign className="w-5 h-5 text-emerald-500" />
-                                Distribuição de Custos
-                            </h3>
-
-                            <div className="flex flex-col items-center gap-6">
-                                <div className="w-full h-48">
-                                    {finalDistribution.length > 0 ? (
-                                        <ResponsiveContainer width="100%" height="100%">
-                                            <PieChart>
-                                                <Pie
-                                                    data={finalDistribution}
-                                                    cx="50%"
-                                                    cy="50%"
-                                                    innerRadius={50}
-                                                    outerRadius={70}
-                                                    paddingAngle={5}
-                                                    dataKey="value"
-                                                >
-                                                    {finalDistribution.map((_, index) => (
-                                                        <Cell key={`cell-${index}`} fill={COLORS[index % COLORS.length]} />
-                                                    ))}
-                                                </Pie>
-                                                <RechartsTooltip
-                                                    formatter={(value: unknown) => `R$ ${(Number(value) || 0).toLocaleString('pt-BR', { minimumFractionDigits: 2 })}`}
-                                                    contentStyle={{ borderRadius: '12px', border: 'none', boxShadow: '0 10px 15px -3px rgba(0, 0, 0, 0.1)' }}
-                                                />
-                                            </PieChart>
-                                        </ResponsiveContainer>
-                                    ) : (
-                                        <div className="flex flex-col items-center justify-center w-full h-full text-gray-400 bg-gray-50/50 rounded-[10px] border border-dashed border-gray-200">
-                                            <DollarSign className="w-8 h-8 mb-2 opacity-20" />
-                                            <span className="text-xs font-bold text-center">Nenhum custo registrado</span>
-                                        </div>
-                                    )}
-                                </div>
-
-                                {finalDistribution.length > 0 && (
-                                    <div className="w-full space-y-2 max-h-48 overflow-y-auto pr-2 custom-scrollbar">
-                                        {finalDistribution.map((item, index) => (
-                                            <div key={`legend-${index}`} className="flex justify-between items-center text-xs group">
-                                                <div className="flex items-center gap-2 truncate">
-                                                    <div className="w-2 h-2 rounded-full shrink-0" style={{ backgroundColor: COLORS[index % COLORS.length] }} />
-                                                    <span className="font-medium text-gray-600 truncate group-hover:text-gray-900 transition-colors">{item.name}</span>
-                                                </div>
-                                                <span className="font-bold text-gray-900 shrink-0 tabular-nums">R$ {item.value.toLocaleString('pt-BR', { minimumFractionDigits: 2 })}</span>
-                                            </div>
-                                        ))}
-                                    </div>
-                                )}
-                            </div>
-                        </div>
+                        {renderDistribuicaoCustos()}
                     </div>
                 </div>
 
                 {/* Secondary Content (1/3) */}
                 <div className="space-y-6">
-                    {/* Próximos Eventos */}
-                    <div className="bg-white p-6 rounded-[10px] shadow-sm border border-gray-100">
-                        <h3 className="text-gray-900 font-bold flex items-center gap-2 mb-6">
-                            <Calendar className="w-5 h-5 text-blue-500" />
-                            Próximos Eventos
-                        </h3>
-
-                        <div className="space-y-4">
-                            {upcomingEvents.length > 0 ? (
-                                upcomingEvents.map((event) => (
-                                    <div key={event.name} className="flex gap-4 p-4 rounded-[10px] border border-gray-50 hover:border-blue-100 hover:bg-blue-50/30 transition-all group">
-                                        <div className="flex flex-col items-center justify-center w-16 h-16 bg-blue-100 rounded-[10px] shrink-0">
-                                            <span className="text-xl font-bold text-blue-700 leading-none">
-                                                {event.date.getDate().toString().padStart(2, '0')}
-                                            </span>
-                                            <span className="text-xs font-bold text-blue-500 mt-1">
-                                                {event.date.toLocaleDateString('pt-BR', { month: 'short' }).replace('.', '').toUpperCase()}
-                                            </span>
-                                        </div>
-
-                                        <div className="flex-1 flex flex-col justify-center min-w-0">
-                                            <h4 className="font-bold text-gray-900 tracking-tight text-sm truncate mb-1">{event.name}</h4>
-                                            <span className="text-sm font-normal text-gray-400">
-                                                Início
-                                            </span>
-                                        </div>
-                                    </div>
-                                ))
-                            ) : (
-                                <div className="flex flex-col items-center justify-center py-10 px-6 bg-gray-50 rounded-[10px] border border-dashed border-gray-200">
-                                    <Calendar className="w-10 h-10 text-gray-300 mb-3" />
-                                    <p className="text-xs text-gray-400 text-center">Nenhum evento programado</p>
-                                </div>
-                            )}
-                        </div>
-                    </div>
+                    {renderProximosEventos()}
 
                 </div>
             </div>
@@ -2991,6 +3018,14 @@ export const ClientArea: React.FC<ClientAreaProps> = ({ settings, budget, profil
             }
         };
 
+        const contagem = (n: number, um: string, varios: string) => n > 0 ? `${n} ${n === 1 ? um : varios}` : null;
+        const resumoDoRegistro = (item: typeof entries[number]) => [
+            item.temperature || null,
+            contagem(item.images?.length ?? 0, 'foto', 'fotos'),
+            contagem(item.videos?.length ?? 0, 'vídeo', 'vídeos'),
+            contagem(item.documents?.length ?? 0, 'anexo', 'anexos'),
+        ].filter(Boolean).join(' · ');
+
         return (
             <div className="animate-in fade-in slide-in-from-bottom-4 duration-300">
 
@@ -3015,16 +3050,15 @@ export const ClientArea: React.FC<ClientAreaProps> = ({ settings, budget, profil
                                         <WeatherIcon type={item.weather} />
                                     </div>
                                     <div className="min-w-0 flex-1">
-                                        <p className="text-sm font-semibold text-gray-900">{new Date(item.date + 'T12:00:00').toLocaleDateString('pt-BR', { day: '2-digit', month: 'short', year: 'numeric' })}</p>
+                                        <div className="flex items-center gap-2">
+                                            <p className="text-sm font-semibold text-gray-900">{new Date(item.date + 'T12:00:00').toLocaleDateString('pt-BR', { day: '2-digit', month: 'short', year: 'numeric' })}</p>
+                                            {item.impediments && <span className="shrink-0 text-sm font-normal text-red-600">Impedimento</span>}
+                                        </div>
                                         <p className="text-xs text-gray-400 font-medium truncate mt-0.5">{item.description}</p>
+                                        {/* Mesmos dados do cartão do computador: temperatura, fotos, vídeos e anexos */}
+                                        {resumoDoRegistro(item) && <p className="text-xs text-gray-500 mt-0.5 truncate">{resumoDoRegistro(item)}</p>}
                                     </div>
-                                    <div className="flex items-center gap-2 shrink-0">
-                                        {(item.images?.length ?? 0) > 0 && (
-                                            <span className="text-xs font-semibold bg-blue-50 text-blue-500 px-2 py-0.5 rounded-full">{item.images!.length} foto{item.images!.length !== 1 ? 's' : ''}</span>
-                                        )}
-                                        {item.impediments && <span className="text-xs font-semibold bg-red-50 text-red-500 px-2 py-0.5 rounded-full">Impedimento</span>}
-                                        <ChevronRight className="w-4 h-4 text-gray-300" />
-                                    </div>
+                                    <ChevronRight className="w-4 h-4 text-gray-300 shrink-0" />
                                 </div>
                             ))
                         )}
@@ -3589,6 +3623,9 @@ export const ClientArea: React.FC<ClientAreaProps> = ({ settings, budget, profil
         // quick action tabs — usa `tabs` (já filtrado por enabledTabIds) excluindo dashboard
         const quickTabs = tabs.filter(t => t.id !== 'dashboard').slice(0, 4);
 
+        // Mesma condição do Início do computador (renderDashboard): sem orçamento, sem estes blocos.
+        const temOrcamento = !!settings.id && budget.length > 0;
+
         return (
             <div className="space-y-0 -mx-4">
                 {/* ── Gradient Hero ── */}
@@ -3704,6 +3741,12 @@ export const ClientArea: React.FC<ClientAreaProps> = ({ settings, budget, profil
                                 )}
                             </div>
                         </div>
+                        {temOrcamento && (
+                            <div className="border-t border-gray-50 mt-4 pt-3 flex items-center justify-between gap-3">
+                                <span className="text-xs font-semibold text-gray-400">Total orçado</span>
+                                <span className="text-sm font-semibold text-gray-900 tabular-nums">R$ {totalBudget.toLocaleString('pt-BR', { minimumFractionDigits: 2 })}</span>
+                            </div>
+                        )}
                     </div>
 
                     {/* ── Quick Actions ── */}
@@ -3723,6 +3766,10 @@ export const ClientArea: React.FC<ClientAreaProps> = ({ settings, budget, profil
                             </button>
                         ))}
                     </div>
+
+                    {/* Mesmos blocos do Início do computador (mesma condição: só com orçamento) */}
+                    {temOrcamento && renderDistribuicaoCustos()}
+                    {temOrcamento && renderProximosEventos()}
 
                     {/* ── Atividade Recente ── */}
                     {recentInsts.length > 0 && (

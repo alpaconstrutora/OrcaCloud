@@ -2371,15 +2371,31 @@ export function codigosDasPartesDaEscada(model: BlueprintModel): string[] {
 }
 
 /**
+ * A medida de UMA escada para uma parte, numa grandeza; `null` = essa escada não se mede assim (a rampa só em m²).
+ * Um lance de `n` espelhos tem `n − 1` pisos — o topo do último espelho É o piso de cima (`medirEscada`) —, por isso o
+ * degrau em un/m conta os pisos e o espelho conta os espelhos.
+ */
+function medidaDaParteDaEscada(parte: ParteDaEscada, q: Quantitativos['escadas'][number], dim: Dimensao): number | null {
+  if (parte === 'DEGRAU') {
+    if (q.tipo === 'RAMPA') return dim === 'M2' ? q.comprimentoInclinadoM * q.larguraM : null;
+    const pisos = Math.max(0, q.degraus - 1);
+    return dim === 'UN' ? pisos : dim === 'M2' ? q.areaPlantaM2 : dim === 'M' ? pisos * q.larguraM : null;
+  }
+  return dim === 'UN' ? q.degraus : dim === 'M2' ? q.degraus * q.larguraM * q.espelhoM : dim === 'M' ? q.degraus * q.larguraM : null;
+}
+
+/**
  * Lançamentos por PARTE da escada — frente 3c, entrega 2 (11/12/2026, `docs/planos/2026-12-11-componentes-material-por-parte.md`).
  *
  * A escada guarda o código do material do degrau e do espelho; a medida sai do quantitativo do desenho publicado
- * (`QuantidadeEscada`), pela unidade do item:
- * - degrau: `UN` = degraus; `M2` = área em planta (degraus E patamar — o que a planta e o 3D pintam); `M` = degraus ×
- *   largura. Na rampa (sem degrau), só `M2` = comprimento inclinado × largura;
- * - espelho: `M2` = degraus × largura × espelho; `M` = degraus × largura; `UN` = degraus. A rampa ignora o espelho.
- * Uma linha por (parte, código), somando as escadas. SOMA às medidas genéricas (`DEGRAUS`, `AREA_ESCADA`), como as
- * partes da esquadria somam ao item do modelo. Unidade errada ou código fora do catálogo: divergência, nunca linha.
+ * (`QuantidadeEscada`), pela unidade do item (`medidaDaParteDaEscada`):
+ * - degrau: `UN` = pisos (espelhos − 1); `M2` = área em planta (degraus E patamar — o que a planta e o 3D pintam);
+ *   `M` = pisos × largura. Na rampa (sem degrau), só `M2` = comprimento inclinado × largura;
+ * - espelho: `M2` = espelhos × largura × altura do espelho; `M` = espelhos × largura; `UN` = espelhos. A rampa ignora o
+ *   espelho.
+ * Uma linha por (parte, código), somando as escadas. Escada e rampa no mesmo código com item em un/m: a escada orça e a
+ * rampa vira divergência (ela só se mede em m²). SOMA às medidas genéricas (`DEGRAUS`, `AREA_ESCADA`), como as partes
+ * da esquadria somam ao item do modelo. Unidade errada ou código fora do catálogo: divergência, nunca linha.
  */
 export function gerarLancamentosDasPartesDaEscada(
   model: BlueprintModel,
@@ -2396,15 +2412,11 @@ export function gerarLancamentosDasPartesDaEscada(
   const porId = new Map((model.stairs ?? []).map((e) => [e.id, e]));
   const fmt = (x: number) => x.toLocaleString('pt-BR', { maximumFractionDigits: 2 });
 
-  interface Acumulado {
-    parte: ParteDaEscada;
-    codigo: string;
-    /** Por dimensão: o valor somado e a fórmula de cada escada. */
-    valores: Partial<Record<Dimensao, number>>;
-    contribuicoes: { rotulo: string; q: Quantitativos['escadas'][number] }[];
-    soRampa: boolean;
+  interface Contribuicao {
+    rotulo: string;
+    q: Quantitativos['escadas'][number];
   }
-  const acumulados = new Map<string, Acumulado>();
+  const acumulados = new Map<string, { parte: ParteDaEscada; codigo: string; contribuicoes: Contribuicao[] }>();
   for (const q of quant.escadas) {
     const e = porId.get(q.escadaId);
     if (!e?.materiais) continue;
@@ -2413,16 +2425,8 @@ export function gerarLancamentosDasPartesDaEscada(
       const codigo = e.materiais[parte];
       if (!codigo || (rampa && parte === 'ESPELHO')) continue;
       const chave = `${parte}:${codigo}`;
-      const a = acumulados.get(chave) ?? { parte, codigo, valores: {}, contribuicoes: [], soRampa: true };
+      const a = acumulados.get(chave) ?? { parte, codigo, contribuicoes: [] };
       acumulados.set(chave, a);
-      a.soRampa &&= rampa;
-      const medidas: Partial<Record<Dimensao, number>> =
-        parte === 'DEGRAU'
-          ? rampa
-            ? { M2: q.comprimentoInclinadoM * q.larguraM }
-            : { UN: q.degraus, M2: q.areaPlantaM2, M: q.degraus * q.larguraM }
-          : { UN: q.degraus, M2: q.degraus * q.larguraM * q.espelhoM, M: q.degraus * q.larguraM };
-      for (const [d, v] of Object.entries(medidas) as [Dimensao, number][]) a.valores[d] = (a.valores[d] ?? 0) + v;
       a.contribuicoes.push({ rotulo: q.rotulo || (rampa ? 'rampa' : 'escada'), q });
     }
   }
@@ -2435,8 +2439,8 @@ export function gerarLancamentosDasPartesDaEscada(
       divergencias.push({ mapeamentoId, medida: 'ESCADA', itemCode: a.codigo, motivo: `Item ${a.codigo} (${rotulo} da escada) não encontrado no catálogo (SINAPI nem base própria).` });
       continue;
     }
-    // Só as grandezas que TODAS as escadas da linha medem (a rampa só mede o piso em m²).
-    const aceitas = (['M2', 'M', 'UN'] as const).filter((d) => a.contribuicoes.every(({ q }) => (q.tipo === 'RAMPA' ? d === 'M2' : true)));
+    // As grandezas que ALGUMA escada da linha mede (a rampa só mede o piso em m²).
+    const aceitas = (['M2', 'M', 'UN'] as const).filter((d) => a.contribuicoes.some(({ q }) => medidaDaParteDaEscada(a.parte, q, d) !== null));
     const conv = resolverUnidadeDaMedida(item, aceitas, equivalencias);
     const dim = conv?.dimensao ?? dimensaoDaUnidade(item.unit);
     if (!dim || !aceitas.includes(dim as (typeof aceitas)[number])) {
@@ -2451,25 +2455,35 @@ export function gerarLancamentosDasPartesDaEscada(
       });
       continue;
     }
-    const valor = a.valores[dim] ?? 0;
+    const medidas = a.contribuicoes.map((c) => ({ ...c, v: medidaDaParteDaEscada(a.parte, c.q, dim) }));
+    const fora = medidas.filter((c) => c.v === null);
+    if (fora.length > 0) {
+      divergencias.push({
+        mapeamentoId: `${mapeamentoId}:rampa`,
+        medida: 'ESCADA',
+        itemCode: a.codigo,
+        motivo:
+          `${fora.map((c) => c.rotulo).join(', ')}: a rampa só se mede em m², mas o item ${a.codigo} (${rotulo}) é cotado ` +
+          `em "${item.unit}". A rampa ficou fora da linha; as escadas foram orçadas.` +
+          DICA_EQUIVALENCIA,
+      });
+    }
+    const dentro = medidas.filter((c): c is Contribuicao & { v: number } => c.v !== null);
+    const valor = dentro.reduce((t, c) => t + c.v, 0);
     if (valor <= 0) continue;
     const sufixo = SUFIXO_DA_DIMENSAO[dim] ?? dim;
+    const degrau = a.parte === 'DEGRAU';
     const formula =
       dim === 'UN'
-        ? 'Σ degraus'
+        ? degrau ? 'Σ pisos (espelhos − 1)' : 'Σ espelhos'
         : dim === 'M'
-          ? 'Σ degraus × largura'
-          : a.parte === 'ESPELHO'
-            ? 'Σ degraus × largura × espelho'
-            : a.soRampa
+          ? degrau ? 'Σ pisos × largura' : 'Σ espelhos × largura'
+          : !degrau
+            ? 'Σ espelhos × largura × espelho'
+            : dentro.every(({ q }) => q.tipo === 'RAMPA')
               ? 'Σ comprimento inclinado × largura'
               : 'Σ área em planta (degraus e patamar)';
-    const contribuicoes = a.contribuicoes
-      .map(({ rotulo: r, q }) => {
-        const v = a.parte === 'DEGRAU' ? (q.tipo === 'RAMPA' ? q.comprimentoInclinadoM * q.larguraM : dim === 'UN' ? q.degraus : dim === 'M2' ? q.areaPlantaM2 : q.degraus * q.larguraM) : dim === 'UN' ? q.degraus : dim === 'M' ? q.degraus * q.larguraM : q.degraus * q.larguraM * q.espelhoM;
-        return `${r}: ${fmt(v)} ${sufixo}`;
-      })
-      .join('; ');
+    const contribuicoes = dentro.map(({ rotulo: r, v }) => `${r}: ${fmt(v)} ${sufixo}`).join('; ');
     entries.push({
       id: `bp:${ctx.studyId}:escada-parte:${a.parte}:${a.codigo}`,
       sinapiItem: item,
@@ -2480,7 +2494,7 @@ export function gerarLancamentosDasPartesDaEscada(
       notes: `${procedencia} ${rotulo[0].toUpperCase()}${rotulo.slice(1)}: ${contribuicoes}.`,
       calculationMemory: memoriaComFator(conv, {
         formula,
-        variables: { parte: a.parte, codigo: a.codigo, escadas: a.contribuicoes.length, snapshot: ctx.snapshotId },
+        variables: { parte: a.parte, codigo: a.codigo, escadas: dentro.length, snapshot: ctx.snapshotId },
         result: valor,
         justification: `${procedencia} ${contribuicoes}.`,
       }),

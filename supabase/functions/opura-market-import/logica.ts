@@ -491,6 +491,7 @@ export const TIPOS_DE_FONTE = {
   portal_zap: 'ZAP Imóveis e VivaReal',
   portal_olx: 'OLX',
   site_arbo: 'Site de imobiliária (Arbo)',
+  site_sulminas: 'Site da Imobiliária Sul Minas',
 } as const;
 export type TipoDeFonte = keyof typeof TIPOS_DE_FONTE;
 
@@ -1467,8 +1468,12 @@ export function juntarDetalheConexao381(daLista: AnuncioLido, doDetalhe: Anuncio
  * entra aqui por decisão do usuário (10/10/2026): os termos do site proíbem
  * extração automatizada sem autorização. O banco também trava
  * (CHECK opura_market_feeds_c381_so_sob_comando).
+ *
+ * Site da Imobiliária Sul Minas: também só sob comando, por decisão do usuário
+ * (12/12/2026), em ritmo lento e com o robô identificado. O banco trava igual
+ * (CHECK opura_market_feeds_sulminas_so_sob_comando).
  */
-export const FONTES_SO_SOB_COMANDO: readonly string[] = ['api_conexao381'];
+export const FONTES_SO_SOB_COMANDO: readonly string[] = ['api_conexao381', 'site_sulminas'];
 
 /** A fonte deste tipo pode ser lida pelo cron diário? */
 export function fonteTemColetaDiaria(tipo: string | null | undefined): boolean {
@@ -1479,17 +1484,18 @@ export function fonteTemColetaDiaria(tipo: string | null | undefined): boolean {
 export const MAX_RODADAS_SEGUIDAS = 8;
 
 /**
- * Depois de uma rodada de "Importar agora", a tela repete? Só para site Arbo
- * (a Conexão 381 fica em uma rodada por clique: os termos do site só toleram
- * coleta sob comando), enquanto ficaram anúncios para a próxima rodada E esta
- * leu algum (sem progresso, repetir não adianta), até o teto.
+ * Depois de uma rodada de "Importar agora", a tela repete? Só para os sites lidos
+ * pelo mapa do site (Arbo e Sul Minas; na Sul Minas o clique é o comando, e cada
+ * página espera o intervalo lento da fonte), enquanto ficaram anúncios para a
+ * próxima rodada E esta leu algum (sem progresso, repetir não adianta), até o
+ * teto. A Conexão 381 fica em uma rodada por clique (decisão de 10/10/2026).
  */
 export function deveContinuarImportacao(
   tipo: string,
   detalhes: { adiados: number; buscados: number; semDetalhe: number } | null | undefined,
   rodadasFeitas: number,
 ): boolean {
-  if (tipo !== 'site_arbo' || rodadasFeitas >= MAX_RODADAS_SEGUIDAS || !detalhes) return false;
+  if (!['site_arbo', 'site_sulminas'].includes(tipo) || rodadasFeitas >= MAX_RODADAS_SEGUIDAS || !detalhes) return false;
   return detalhes.adiados > 0 && detalhes.buscados + detalhes.semDetalhe > 0;
 }
 
@@ -1635,22 +1641,23 @@ export function robotsPermite(robots: string, agente: string, caminho: string): 
  *   onde a fonte já leu tudo), o mais antigo primeiro.
  * O resto já gravado é "presente": continua no site, sem releitura (não mexe no preço).
  * `lidoAte` null = primeira rodada: o já gravado (ex.: colado à mão) não é relido.
- * Novo que da última vez veio sem preço de venda, e não mudou, não é relido.
+ * Novo que da última vez foi PULADO (sem preço de venda; no site Sul Minas também
+ * aluguel e outra cidade) e não mudou não é relido.
  */
 export function escolherDetalhesArbo(
   itens: ItemDoMapaArbo[],
-  p: { jaGravados: Set<string>; lidoAte: string | null; semPreco: Record<string, string | null> },
-): { fila: (ItemDoMapaArbo & { novo: boolean })[]; presentes: string[]; semPrecoMantidos: Record<string, string | null> } {
+  p: { jaGravados: Set<string>; lidoAte: string | null; pulados: Record<string, string | null> },
+): { fila: (ItemDoMapaArbo & { novo: boolean })[]; presentes: string[]; puladosMantidos: Record<string, string | null> } {
   const novos: ItemDoMapaArbo[] = [];
   const alterados: ItemDoMapaArbo[] = [];
   const presentes: string[] = [];
-  const semPrecoMantidos: Record<string, string | null> = {};
+  const puladosMantidos: Record<string, string | null> = {};
   for (const it of itens) {
     if (p.jaGravados.has(it.url)) {
       if (p.lidoAte && (!it.lastmod || it.lastmod >= p.lidoAte)) alterados.push(it);
       else presentes.push(it.url);
-    } else if (Object.prototype.hasOwnProperty.call(p.semPreco, it.url) && p.semPreco[it.url] === it.lastmod) {
-      semPrecoMantidos[it.url] = it.lastmod;
+    } else if (Object.prototype.hasOwnProperty.call(p.pulados, it.url) && p.pulados[it.url] === it.lastmod) {
+      puladosMantidos[it.url] = it.lastmod;
     } else {
       novos.push(it);
     }
@@ -1661,7 +1668,7 @@ export function escolherDetalhesArbo(
   return {
     fila: [...novos.map((x) => ({ ...x, novo: true })), ...alterados.map((x) => ({ ...x, novo: false }))],
     presentes,
-    semPrecoMantidos,
+    puladosMantidos,
   };
 }
 
@@ -1676,6 +1683,170 @@ export function novoLidoAte(anterior: string | null, alteradosNaoLidos: ItemDoMa
   const datas = alteradosNaoLidos.map((x) => x.lastmod).filter((d): d is string => !!d).sort();
   if (alteradosNaoLidos.length && !datas.length) return anterior;
   return datas[0] ?? hoje;
+}
+
+// ── Site da Imobiliária Sul Minas (plano 2026-12-11-opura-market-site-arbo, 12/12/2026) ──
+//
+// WordPress + Houzez, com o mapa do site do Yoast: `sitemap_index.xml` aponta
+// `property-sitemap.xml` (todos os anúncios, de todas as cidades, com `lastmod`) e
+// `property_city-sitemap.xml` (`/cidade/<cidade>-<uf>/`). O link do anúncio é
+// `/imovel/<slug do título>/` e o título costuma dizer a cidade ("…-em-cambui-mg").
+// A página traz um JSON-LD `RealEstateListing` com preço, área, cidade, venda ou
+// locação (`businessFunction`) e vagas/área do terreno (`additionalProperty`).
+// NÃO traz rua, bairro nem coordenada; o bairro só às vezes vem no título ("no Centro").
+// Fonte só sob comando (ver FONTES_SO_SOB_COMANDO), decisão do usuário de 12/12/2026.
+
+export function fonteEhSulMinas(url: string | null | undefined): boolean {
+  try {
+    const u = new URL(String(url ?? ''));
+    return u.protocol === 'https:' && u.hostname.toLowerCase().replace(/^www\./, '') === 'imobiliariasulminas.com.br';
+  } catch {
+    return false;
+  }
+}
+
+/** Do `sitemap_index.xml`: os mapas de anúncios e de cidades (só do próprio site). */
+export function mapasDoSiteSulMinas(indiceXml: string, origem: string): { anuncios: string[]; cidades: string[] } {
+  const anuncios: string[] = [];
+  const cidades: string[] = [];
+  for (const u of locsDoMapa(indiceXml)) {
+    let caminho: string;
+    try {
+      const x = new URL(u);
+      if (x.origin !== origem) continue;
+      caminho = x.pathname;
+    } catch {
+      continue;
+    }
+    if (/^\/property-sitemap\d*\.xml$/i.test(caminho)) anuncios.push(u);
+    else if (/^\/property_city-sitemap\d*\.xml$/i.test(caminho)) cidades.push(u);
+  }
+  return { anuncios: [...new Set(anuncios)], cidades: [...new Set(cidades)] };
+}
+
+/** Os slugs das cidades do site: `/cidade/corrego-do-bom-jesus-mg/` → "corrego-do-bom-jesus". */
+export function cidadesDoMapaSulMinas(xml: string, origem: string): string[] {
+  const slugs: string[] = [];
+  for (const u of locsDoMapa(xml)) {
+    try {
+      const x = new URL(u);
+      const m = /^\/cidade\/([a-z0-9-]+?)-[a-z]{2}\/?$/.exec(x.pathname);
+      if (x.origin === origem && m) slugs.push(m[1]);
+    } catch {
+      // link inválido: ignora
+    }
+  }
+  return [...new Set(slugs)];
+}
+
+/**
+ * Os anúncios do mapa que PODEM ser da cidade, antes de baixar qualquer página.
+ * O link cita a cidade → entra; cita só outra cidade do site → fica de fora sem
+ * requisição; não cita cidade nenhuma → entra, e a página decide (o que for de
+ * outra cidade é pulado e não é relido enquanto não mudar).
+ */
+export function anunciosDoMapaSulMinas(
+  xml: string, origem: string, cidade: string, cidadesDoSite: string[],
+): { itens: ItemDoMapaArbo[]; ignorados: Record<string, number> } {
+  const itens: ItemDoMapaArbo[] = [];
+  const ignorados: Record<string, number> = {};
+  const contar = (motivo: string) => { ignorados[motivo] = (ignorados[motivo] ?? 0) + 1; };
+  const nossa = slugDoNome(cidade);
+  const outras = cidadesDoSite.filter((c) => c !== nossa);
+  for (const m of xml.matchAll(/<url>([\s\S]*?)<\/url>/gi)) {
+    const loc = /<loc>([\s\S]*?)<\/loc>/i.exec(m[1]);
+    if (!loc) continue;
+    const link = decodificar(loc[1]).trim();
+    let slug: string;
+    try {
+      const x = new URL(link);
+      if (x.origin !== origem) { contar('link de outro site'); continue; }
+      const p = /^\/imovel\/([^/]+)\/?$/.exec(x.pathname);
+      if (!p) { contar('link fora do padrão'); continue; }
+      slug = `-${slugDoNome(decodeURIComponent(p[1]))}-`;
+    } catch {
+      contar('link inválido');
+      continue;
+    }
+    if (!slug.includes(`-${nossa}-`) && outras.some((c) => slug.includes(`-${c}-`))) { contar('outra cidade'); continue; }
+    const data = /<lastmod>\s*(\d{4}-\d{2}-\d{2})/i.exec(m[1])?.[1] ?? null;
+    itens.push({ url: link, lastmod: data });
+  }
+  return { itens, ignorados };
+}
+
+/** Nome do `additionalProperty` → campo do anúncio. */
+const PROPRIEDADES_SULMINAS: [RegExp, 'vagas' | 'quartos' | 'suites' | 'banheiros' | 'areaTotal' | 'area'][] = [
+  [/^vagas?/, 'vagas'],
+  [/^(quartos?|dormitorios?)/, 'quartos'],
+  [/^suites?/, 'suites'],
+  [/^banheiros?/, 'banheiros'],
+  [/^area (do )?terreno/, 'areaTotal'],
+  [/^area (construida|util|privativa)/, 'area'],
+];
+
+/**
+ * Página de anúncio da Sul Minas: o leitor genérico (JSON-LD, título) mais o que
+ * só o `RealEstateListing` deles diz — venda ou locação e as `additionalProperty`.
+ * `finalidade` null = a página não disse (o título também não fala em locação).
+ */
+export function lerAnuncioSulMinas(html: string, url: string): { lido: AnuncioDaPagina; finalidade: 'venda' | 'locacao' | null } {
+  const pd = pedacosDoHtml(html);
+  const lido = lerAnuncioDosPedacos(pd, url);
+  const no = nosDoLd(pd.ld).find((n) => ([] as unknown[]).concat(n['@type'] ?? []).map(String).includes('RealEstateListing'));
+  const funcao = ([] as unknown[]).concat(no?.offers ?? [])
+    // deno-lint-ignore no-explicit-any
+    .map((o: any) => String(o?.businessFunction ?? '')).join(' ');
+  let finalidade: 'venda' | 'locacao' | null = /LeaseOut/i.test(funcao) ? 'locacao' : /Sell/i.test(funcao) ? 'venda' : null;
+  if (!finalidade && /\b(loca[cç][aã]o|alugar|aluguel)\b/i.test(lido.anuncio.titulo ?? '')) finalidade = 'locacao';
+
+  // O `floorSize` de cima é o do TERRENO (casa 1740: 200 m², igual à "Área do
+  // terreno"); a área construída, quartos e banheiros vêm no `about` (70 m²).
+  // Lido como veio, a casa entrava com a área do lote e o R$/m² saía errado.
+  const a = lido.anuncio;
+  const sobre = no?.about && typeof no.about === 'object' ? no.about : null;
+  const areaDeCima = typeof no?.floorSize === 'object' && no.floorSize ? positivo(no.floorSize.value) : positivo(no?.floorSize);
+  const construida = typeof sobre?.floorSize === 'object' && sobre.floorSize ? positivo(sobre.floorSize.value) : positivo(sobre?.floorSize);
+  if (construida) {
+    a.area = construida;
+    if (areaDeCima && areaDeCima !== construida) a.areaTotal = areaDeCima;
+  }
+  const quartos = positivo(sobre?.numberOfBedrooms);
+  if (quartos) a.quartos = Math.round(quartos);
+  const banheiros = positivo(sobre?.numberOfBathroomsTotal);
+  if (banheiros) a.banheiros = Math.round(banheiros);
+  const campos = a as unknown as Record<string, unknown>;
+  const props = ([] as unknown[]).concat(sobre?.additionalProperty ?? [], no?.additionalProperty ?? []);
+  // deno-lint-ignore no-explicit-any
+  for (const p of props as any[]) {
+    const campo = PROPRIEDADES_SULMINAS.find(([re]) => re.test(normalizarNome(p?.name)))?.[1];
+    const valor = positivo(p?.value);
+    if (!campo || valor == null) continue;
+    if (campo === 'area' || campo === 'areaTotal') campos[campo] = valor;
+    else if (!campos[campo]) campos[campo] = Math.round(valor);
+  }
+  lido.faltando = camposFaltando(a);
+  return { lido, finalidade };
+}
+
+/**
+ * Bairro cadastrado que o TÍTULO dá como lugar do imóvel: só depois de "no", "na"
+ * ou "bairro" ("Apartamento no Centro", "Casa na Vila Mariana"). "A 2 km do
+ * Centro" e "próximo ao Centro" (metade dos títulos da Sul Minas que citam o
+ * Centro, medido em 12/12/2026) não são o bairro. Bairro com o nome da própria
+ * cidade não conta. O nome mais longo ganha.
+ */
+export function bairroDoTitulo(titulo: string | null | undefined, bairros: BairroConhecido[], cidade: string): BairroConhecido | null {
+  const alvo = ` ${normalizarNome(titulo)} `;
+  const daCidade = normalizarNome(cidade);
+  let melhor: BairroConhecido | null = null;
+  for (const b of bairros) {
+    const nome = normalizarNome(b.name);
+    // normalizarNome deixa só [a-z0-9 ]: o nome entra na expressão sem escape.
+    if (!nome || nome === daCidade || !new RegExp(` (no|na|bairro) ${nome} `).test(alvo)) continue;
+    if (!melhor || nome.length > normalizarNome(melhor.name).length) melhor = b;
+  }
+  return melhor;
 }
 
 // ── Página de busca: vários anúncios de uma vez (plano 2026-10-10-opura-market-fontes, Fase C2) ──

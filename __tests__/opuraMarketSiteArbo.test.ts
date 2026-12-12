@@ -126,21 +126,21 @@ describe('site Arbo — o que ler em cada rodada', () => {
   const D = it_('D', '2026-12-05');
 
   it('primeira rodada: novos, o mais recente primeiro; já gravado não é relido', () => {
-    const r = escolherDetalhesArbo([A, B, C], { jaGravados: new Set([C.url]), lidoAte: null, semPreco: {} });
+    const r = escolherDetalhesArbo([A, B, C], { jaGravados: new Set([C.url]), lidoAte: null, pulados: {} });
     expect(r.fila.map((x) => [x.url.slice(-1), x.novo])).toEqual([['B', true], ['A', true]]);
     expect(r.presentes).toEqual([C.url]);
   });
 
   it('depois: só relê o já gravado alterado desde lidoAte (≥), o mais antigo primeiro', () => {
-    const r = escolherDetalhesArbo([A, B, C, D], { jaGravados: new Set([A.url, B.url, C.url, D.url]), lidoAte: '2026-12-05', semPreco: {} });
+    const r = escolherDetalhesArbo([A, B, C, D], { jaGravados: new Set([A.url, B.url, C.url, D.url]), lidoAte: '2026-12-05', pulados: {} });
     expect(r.fila.map((x) => x.url.slice(-1))).toEqual(['D', 'B']);
     expect(r.presentes.sort()).toEqual([A.url, C.url].sort());
   });
 
   it('novo que veio sem preço não é relido enquanto não mudar', () => {
-    const r = escolherDetalhesArbo([A, B], { jaGravados: new Set(), lidoAte: '2026-12-01', semPreco: { [A.url]: '2026-12-01', [B.url]: '2026-12-01' } });
+    const r = escolherDetalhesArbo([A, B], { jaGravados: new Set(), lidoAte: '2026-12-01', pulados: { [A.url]: '2026-12-01', [B.url]: '2026-12-01' } });
     expect(r.fila.map((x) => x.url.slice(-1))).toEqual(['B']);
-    expect(r.semPrecoMantidos).toEqual({ [A.url]: '2026-12-01' });
+    expect(r.puladosMantidos).toEqual({ [A.url]: '2026-12-01' });
   });
 
   it('lidoAte: hoje sem pendência; segura no alterado mais antigo que ficou sem leitura', () => {

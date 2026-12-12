@@ -10,7 +10,7 @@
  *  4. sem login, nada grava — o motivo é o do Financeiro.
  */
 import React from 'react';
-import { render, screen, fireEvent, waitFor } from '@testing-library/react';
+import { render, screen, fireEvent, waitFor, within } from '@testing-library/react';
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 
 const svc = vi.hoisted(() => ({
@@ -55,19 +55,21 @@ beforeEach(() => { Object.values(svc).forEach(f => f.mockReset()); svc.getManute
 describe('Manutenção', () => {
     it('1. OS concluída não conclui nem edita de novo, e o botão diz por quê', async () => {
         montar(<PainelManutencaoDoSindico identidade={{ token: 't' }} condominios={CONDOMINIOS} logado notify={vi.fn()} />);
-        await screen.findByText('Troca do portão');
-        const concluir = screen.getAllByRole('button', { name: 'Concluir' }) as HTMLButtonElement[];
+        const tabela = within(await screen.findByRole('table'));
+        const concluir = tabela.getAllByRole('button', { name: 'Concluir' }) as HTMLButtonElement[];
         expect(concluir[0].disabled).toBe(false);
         expect(concluir[1].disabled).toBe(true);
-        const editar = screen.getAllByRole('button', { name: 'Editar' }) as HTMLButtonElement[];
+        const editar = tabela.getAllByRole('button', { name: 'Editar' }) as HTMLButtonElement[];
         expect(editar[1].parentElement?.getAttribute('title')).toBe(MOTIVO_OS_FECHADA);
+        // Celular: no toque o title não aparece — o motivo vai escrito na linha.
+        expect(within(screen.getByRole('list', { name: 'Ordens de serviço' })).getByText(MOTIVO_OS_FECHADA, { exact: false })).toBeTruthy();
     });
 
     it('2. concluir manda a data e avisa o próximo vencimento recalculado no banco', async () => {
         svc.concluirOs.mockResolvedValue({ proximoDoPlano: '2027-06-10' });
         const notify = vi.fn();
         montar(<PainelManutencaoDoSindico identidade={{ token: 't' }} condominios={CONDOMINIOS} logado notify={notify} />);
-        await screen.findByText('Troca do portão');
+        await screen.findByRole('table');
         fireEvent.click(screen.getAllByRole('button', { name: 'Concluir' })[0]);
         fireEvent.change(await screen.findByLabelText('Executada em *'), { target: { value: '2026-11-20' } });
         fireEvent.change(screen.getByLabelText('O que foi feito / encontrado'), { target: { value: 'Lacres trocados' } });
@@ -78,7 +80,7 @@ describe('Manutenção', () => {
 
     it('4. sem login nada grava — o motivo é o do Financeiro', async () => {
         montar(<PainelManutencaoDoSindico identidade={{ token: 't' }} condominios={CONDOMINIOS} logado={false} notify={vi.fn()} />);
-        await screen.findByText('Troca do portão');
+        await screen.findByRole('table');
         const nova = screen.getByRole('button', { name: /Nova ordem/ }) as HTMLButtonElement;
         expect(nova.disabled).toBe(true);
         expect(nova.parentElement?.getAttribute('title')).toBe(MOTIVO_SEM_LOGIN);
@@ -90,10 +92,10 @@ describe('Equipamentos', () => {
         svc.salvarEquipamento.mockResolvedValue({ id: 'a2', codigo: 'OPR-PRE-0002' });
         const notify = vi.fn();
         montar(<PainelEquipamentosDoSindico identidade={{ token: 't' }} condominios={CONDOMINIOS} logado notify={notify} />);
-        await screen.findByText('Bomba de recalque');
-        const remover = screen.getByRole('button', { name: 'Remover' }) as HTMLButtonElement;
+        const remover = within(await screen.findByRole('table')).getByRole('button', { name: 'Remover' }) as HTMLButtonElement;
         expect(remover.disabled).toBe(true);
         expect(remover.parentElement?.getAttribute('title')).toMatch(/tem ordens de serviço no histórico/);
+        expect(within(screen.getByRole('list', { name: 'Equipamentos' })).getByText(/tem ordens de serviço no histórico/)).toBeTruthy();
 
         fireEvent.click(screen.getByRole('button', { name: /Novo equipamento/ }));
         fireEvent.change(await screen.findByLabelText('Nome *'), { target: { value: 'Portão da garagem' } });

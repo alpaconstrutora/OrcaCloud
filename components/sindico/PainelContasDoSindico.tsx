@@ -1,7 +1,7 @@
 import React from 'react';
 import { AlertCircle, AlertTriangle, Landmark, Loader2, Plus } from 'lucide-react';
 import {
-    CardHeader, GhostButton, PortalCard, PortalEmpty, PortalLoading, PrimaryButton, StatusPill, Td, TextLinkButton, Th,
+    CardHeader, GhostButton, LinhaDoCelular, ListaDoCelular, PortalCard, PortalEmpty, PortalLoading, PrimaryButton, StatusPill, Td, TextLinkButton, Th,
     fmtBRLCents, fmtDate,
 } from '../portal/PortalKit';
 import { Sheet, SheetHeader, SheetTitle, SheetDescription, SheetPanel, SheetFooter } from '../ui/sheet';
@@ -105,8 +105,36 @@ const PainelContasDoSindico: React.FC<Props> = ({ identidade, condominioId, cond
                 ) : contas.length === 0 ? (
                     <PortalEmpty icon={<Landmark className="w-8 h-8" />} title="Nenhuma conta cadastrada"
                         subtitle="Cadastre a conta bancária do condomínio para registrar onde cada pagamento e recebimento aconteceu." />
-                ) : (
-                    <div className="overflow-x-auto border-t border-[#ECECEF]">
+                ) : (<>
+                    {/* Celular: uma conta por linha; o motivo das ações desligadas vai escrito (no toque o title não aparece). */}
+                    {motivoBase && <p className="md:hidden px-4 pb-3 text-[13px] text-[#5F6573]">{motivoBase}</p>}
+                    <ListaDoCelular aria-label="Contas bancárias" className="border-t border-[#ECECEF]">
+                        {contas.map(c => {
+                            const mEditar = motivoBase ?? (c.tipo === 'gateway' ? MOTIVO_GATEWAY : null);
+                            return (
+                                <LinhaDoCelular
+                                    key={c.id}
+                                    titulo={c.nome}
+                                    detalhe={<>
+                                        <p>{[c.codigo, ROTULO_TIPO[c.tipo], c.descricao].filter(Boolean).join(' · ')}</p>
+                                        <p>{[c.banco, c.agencia, c.numero].filter(Boolean).join(' · ') || '—'}</p>
+                                    </>}
+                                    direita={<>
+                                        <p className="tabular-nums whitespace-nowrap">{fmtBRLCents(Number(c.saldoInicial) || 0)}</p>
+                                        {c.saldoInicialEm && <p className="text-[11px] text-gray-400">saldo em {fmtDate(c.saldoInicialEm)}</p>}
+                                        <StatusPill tone={c.ativa ? 'good' : 'muted'}>{c.ativa ? 'Ativa' : 'Inativa'}</StatusPill>
+                                    </>}
+                                    acoes={<>
+                                        <Acao motivo={mEditar} onClick={() => setEditando(c)}>Editar</Acao>
+                                        <Acao motivo={mEditar} onClick={() => alternarAtiva(c)}>{c.ativa ? 'Desativar' : 'Reativar'}</Acao>
+                                    </>}
+                                >
+                                    {mEditar && mEditar !== motivoBase && <p className="text-[12px] text-[#5F6573]">{mEditar}</p>}
+                                </LinhaDoCelular>
+                            );
+                        })}
+                    </ListaDoCelular>
+                    <div className="hidden md:block overflow-x-auto border-t border-[#ECECEF]">
                         <table className="w-full min-w-[720px]">
                             <thead className="border-b border-[#ECECEF]">
                                 <tr>
@@ -142,8 +170,8 @@ const PainelContasDoSindico: React.FC<Props> = ({ identidade, condominioId, cond
                             </tbody>
                         </table>
                     </div>
-                )}
-                {motivoBase && <p className="px-5 py-3 text-xs text-gray-500">{motivoBase}</p>}
+                </>)}
+                {motivoBase && <p className={`${contas && contas.length > 0 && !erro ? 'hidden md:block ' : ''}px-5 py-3 text-xs text-gray-500`}>{motivoBase}</p>}
             </PortalCard>
 
             <ContaSheet

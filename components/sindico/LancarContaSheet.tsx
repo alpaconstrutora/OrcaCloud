@@ -294,7 +294,7 @@ const LancarContaSheet: React.FC<Props> = ({ open, identidade, condominios, titu
 
                         <div className="space-y-4">
                             <Secao icon={CalendarClock} titulo={isEdit ? 'Valor e vencimento' : 'Valor e parcelas'} />
-                            <div className="grid grid-cols-2 gap-x-6 gap-y-4">
+                            <div className="grid grid-cols-1 sm:grid-cols-2 gap-x-6 gap-y-4">
                                 <Campo label={isEdit ? 'Valor (R$) *' : 'Valor total (R$) *'} erro={mostrar('valorTotal')}>
                                     <MoneyCentsInput value={valorTexto}
                                         onChange={v => { setValorTexto(v); set('valorTotal', v === '' ? 0 : Number(v)); }}
@@ -343,7 +343,7 @@ const LancarContaSheet: React.FC<Props> = ({ open, identidade, condominios, titu
 
                         <div className="space-y-4">
                             <Secao icon={Tag} titulo="Classificação" />
-                            <div className="grid grid-cols-2 gap-x-6 gap-y-4">
+                            <div className="grid grid-cols-1 sm:grid-cols-2 gap-x-6 gap-y-4">
                                 <Campo label="Centro de custo *" erro={mostrar('costCenterId')}>
                                     <CostCenterSelect costCenters={centros} value={form.costCenterId ?? ''}
                                         onChange={v => trocarCentro(v || null)} hoverCls="hover:bg-[#FDEDE8]" size="sm" />
@@ -376,7 +376,7 @@ const LancarContaSheet: React.FC<Props> = ({ open, identidade, condominios, titu
 
                         <div className="space-y-4">
                             <Secao icon={Landmark} titulo="Pagamento" />
-                            <div className="grid grid-cols-2 gap-x-6 gap-y-4">
+                            <div className="grid grid-cols-1 sm:grid-cols-2 gap-x-6 gap-y-4">
                                 <Campo label="Forma de pagamento">
                                     <select value={form.formaPagamento ?? ''} className={CAMPO}
                                         onChange={e => set('formaPagamento', (e.target.value || null) as FormaPagamentoAvulso | null)}>
@@ -412,7 +412,7 @@ const LancarContaSheet: React.FC<Props> = ({ open, identidade, condominios, titu
                                         </span>
                                     </label>
                                     {form.jaPago && (
-                                        <div className="grid grid-cols-2 gap-x-6 gap-y-4">
+                                        <div className="grid grid-cols-1 sm:grid-cols-2 gap-x-6 gap-y-4">
                                             <Campo label="Data do pagamento *" erro={mostrar('dataPagamento')}>
                                                 <input type="date" value={form.dataPagamento} max={hoje}
                                                     onChange={e => set('dataPagamento', e.target.value)}

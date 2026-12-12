@@ -12,7 +12,7 @@
  *  4. encerrar exige o motivo e diz quantas parcelas foram canceladas.
  */
 import React from 'react';
-import { render, screen, fireEvent, waitFor } from '@testing-library/react';
+import { render, screen, fireEvent, waitFor, within } from '@testing-library/react';
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 
 const svc = vi.hoisted(() => ({
@@ -59,13 +59,17 @@ describe('Fornecedores', () => {
     it('1. o da org edita; o disponibilizado por outra empresa diz por que não', async () => {
         svc.getFornecedores.mockResolvedValue([fornecedor(), fornecedor({ id: 'f2', nome: 'Energisa', editavel: false, contas: [] })]);
         montar(<PainelFornecedoresDoSindico identidade={{ token: 't' }} condominioId="c1" motivoBase={null} notify={vi.fn()} onAlterado={vi.fn()} />);
-        expect(await screen.findByText('Elevadores Andrade')).toBeTruthy();
-        expect(screen.getByText('PIX CNPJ 11222333000181')).toBeTruthy();
-        expect(screen.getByText('Sem conta nem PIX')).toBeTruthy();
-        const [editar1, editar2] = screen.getAllByRole('button', { name: 'Editar' }) as HTMLButtonElement[];
+        const tabela = within(await screen.findByRole('table'));
+        expect(tabela.getByText('Elevadores Andrade')).toBeTruthy();
+        expect(tabela.getByText('PIX CNPJ 11222333000181')).toBeTruthy();
+        expect(tabela.getByText('Sem conta nem PIX')).toBeTruthy();
+        const [editar1, editar2] = tabela.getAllByRole('button', { name: 'Editar' }) as HTMLButtonElement[];
         expect(editar1.disabled).toBe(false);
         expect(editar2.disabled).toBe(true);
         expect(editar2.parentElement?.getAttribute('title')).toBe(MOTIVO_FORNECEDOR_DE_OUTRA_ORG);
+        // Celular: no toque o title não aparece — o motivo vai escrito na linha.
+        const lista = within(screen.getByRole('list', { name: 'Fornecedores' }));
+        expect(lista.getByText(MOTIVO_FORNECEDOR_DE_OUTRA_ORG)).toBeTruthy();
     });
 
     it('2. editar o nome: a RPC recebe o cadastro e o aviso conta os títulos que acompanharam', async () => {
@@ -73,7 +77,7 @@ describe('Fornecedores', () => {
         svc.editarFornecedor.mockResolvedValue({ titulosAtualizados: 2, titulosMantidos: 1 });
         const notify = vi.fn();
         montar(<PainelFornecedoresDoSindico identidade={{ token: 't' }} condominioId="c1" motivoBase={null} notify={notify} onAlterado={vi.fn()} />);
-        fireEvent.click(await screen.findByRole('button', { name: 'Editar' }));
+        fireEvent.click(within(await screen.findByRole('table')).getByRole('button', { name: 'Editar' }));
         // A gaveta de cadastro fica montada fechada com o mesmo rótulo: pega a de edição pelo id.
         await screen.findByText('Editar fornecedor');
         const nome = document.getElementById('editar-forn-nome') as HTMLInputElement;
@@ -91,8 +95,9 @@ describe('Contratos', () => {
         svc.getContratos.mockResolvedValue([contrato()]);
         svc.contratoPrevia.mockResolvedValue({ vencimentos: ['2026-10-10', '2026-11-10', '2026-12-10'], vencidas: 2 });
         montar(<PainelContratosDoSindico identidade={{ token: 't' }} condominioId="c1" condominio={CONDOMINIO} motivoBase={null} notify={vi.fn()} onAlterado={vi.fn()} />);
-        expect(await screen.findByText('Manutenção dos elevadores')).toBeTruthy();
-        expect(screen.getByText('0 de 12 pagas')).toBeTruthy();
+        const tabela = within(await screen.findByRole('table'));
+        expect(tabela.getByText('Manutenção dos elevadores')).toBeTruthy();
+        expect(tabela.getByText('0 de 12 pagas')).toBeTruthy();
         fireEvent.click(screen.getByRole('button', { name: /Novo contrato/ }));
         const criar = (await screen.findByRole('button', { name: /Criar contrato/ })) as HTMLButtonElement;
         expect(criar.disabled).toBe(true);
@@ -111,10 +116,11 @@ describe('Contratos', () => {
         svc.encerrarContrato.mockResolvedValue({ canceladas: 8, mantidas: 0 });
         const notify = vi.fn();
         montar(<PainelContratosDoSindico identidade={{ token: 't' }} condominioId="c1" condominio={CONDOMINIO} motivoBase={null} notify={notify} onAlterado={vi.fn()} />);
-        await screen.findByText('Portaria antiga');
-        const [enc1, enc2] = screen.getAllByRole('button', { name: 'Encerrar' }) as HTMLButtonElement[];
+        const tabela = within(await screen.findByRole('table'));
+        const [enc1, enc2] = tabela.getAllByRole('button', { name: 'Encerrar' }) as HTMLButtonElement[];
         expect(enc2.disabled).toBe(true);
         expect(enc2.parentElement?.getAttribute('title')).toBe('Este contrato já está encerrado.');
+        expect(within(screen.getByRole('list', { name: 'Contratos' })).getByText('Este contrato já está encerrado.')).toBeTruthy();
         fireEvent.click(enc1);
         const confirmar = (await screen.findAllByRole('button', { name: 'Encerrar' })).at(-1) as HTMLButtonElement;
         expect(confirmar.parentElement?.getAttribute('title')).toBe('Diga o motivo do encerramento.');

@@ -1,7 +1,7 @@
 import React from 'react';
 import { AlertCircle, AlertTriangle, CheckCircle2, ClipboardCheck, Loader2, Plus, Wrench } from 'lucide-react';
 import {
-    CardHeader, GhostButton, PortalCard, PortalEmpty, PortalLoading, PortalTabs, PrimaryButton, StatusPill, Td, TextLinkButton, Th,
+    CardHeader, GhostButton, LinhaDoCelular, ListaDoCelular, PortalCard, PortalEmpty, PortalLoading, PortalTabs, PrimaryButton, StatusPill, Td, TextLinkButton, Th,
     fmtBRLCents, fmtDate, type PillTone,
 } from '../portal/PortalKit';
 import { Sheet, SheetHeader, SheetTitle, SheetDescription, SheetPanel, SheetFooter } from '../ui/sheet';
@@ -110,6 +110,12 @@ const PainelManutencaoDoSindico: React.FC<Props> = ({ identidade, condominios, l
 
     const abertas = dados?.ordens.filter(o => o.status !== 'CONCLUIDA' && o.status !== 'CANCELADA').length ?? 0;
 
+    // No toque o title não aparece: no celular o motivo geral vai escrito no topo da lista; o da linha, na linha.
+    const motivoNoTopo = motivoBase && <p className="md:hidden px-4 pb-3 text-[13px] text-[#5F6573]">{motivoBase}</p>;
+    const motivoNoRodape = (temLinhas: boolean) => motivoBase && (
+        <p className={`${temLinhas ? 'hidden md:block ' : ''}px-5 py-3 text-xs text-gray-500`}>{motivoBase}</p>
+    );
+
     return (
         <>
             <PortalCard className="overflow-hidden">
@@ -151,8 +157,40 @@ const PainelManutencaoDoSindico: React.FC<Props> = ({ identidade, condominios, l
                     {dados.ordens.length === 0 ? (
                         <PortalEmpty icon={<Wrench className="w-8 h-8" />} title="Nenhuma ordem de serviço"
                             subtitle="Abra uma ordem para registrar um conserto, uma inspeção ou a manutenção do plano." />
-                    ) : (
-                        <div className="overflow-x-auto border-t border-[#ECECEF]">
+                    ) : (<>
+                        {motivoNoTopo}
+                        <ListaDoCelular aria-label="Ordens de serviço" className="border-t border-[#ECECEF]">
+                            {dados.ordens.map(o => {
+                                const mFechar = motivoNaoFechaOs(o, motivoBase);
+                                const mEditar = motivoNaoEditaOs(o, motivoBase);
+                                const motivos = [...new Set([mFechar, mEditar].filter((m): m is string => !!m && m !== motivoBase))];
+                                return (
+                                    <LinhaDoCelular
+                                        key={o.id}
+                                        titulo={o.descricao}
+                                        detalhe={<>
+                                            <p>{[ROTULO_TIPO_OS[o.tipo], o.prioridade && o.prioridade !== 'NORMAL' ? ROTULO_PRIORIDADE[o.prioridade] : null].filter(Boolean).join(' · ')}</p>
+                                            {[o.codigo, o.sistema, o.ativo, o.itemId ? 'do plano' : null].some(Boolean) && (
+                                                <p>{[o.codigo, o.sistema, o.ativo, o.itemId ? 'do plano' : null].filter(Boolean).join(' · ')}</p>
+                                            )}
+                                            <p>Previsto {o.previsto ? fmtDate(o.previsto) : '—'}{o.executado ? ` · executado ${fmtDate(o.executado)}` : ''}</p>
+                                        </>}
+                                        direita={<>
+                                            <StatusPill tone={TOM_STATUS[o.status]}>{ROTULO_STATUS_OS[o.status]}</StatusPill>
+                                            {o.custo != null && Number(o.custo) > 0 && <p className="tabular-nums whitespace-nowrap">{fmtBRLCents(Number(o.custo))}</p>}
+                                        </>}
+                                        acoes={<>
+                                            <Acao motivo={mFechar} onClick={() => setConcluindo(o)}>Concluir</Acao>
+                                            <Acao motivo={mEditar} onClick={() => setOs({ ordem: o })}>Editar</Acao>
+                                            <Acao motivo={mFechar} onClick={() => setCancelando(o)}>Cancelar</Acao>
+                                        </>}
+                                    >
+                                        {motivos.length > 0 && <p className="text-[12px] text-[#5F6573]">{motivos.join(' ')}</p>}
+                                    </LinhaDoCelular>
+                                );
+                            })}
+                        </ListaDoCelular>
+                        <div className="hidden md:block overflow-x-auto border-t border-[#ECECEF]">
                             <table className="w-full min-w-[820px]">
                                 <thead className="border-b border-[#ECECEF]">
                                     <tr><Th>Serviço</Th><Th>Tipo</Th><Th>Previsto</Th><Th>Executado</Th><Th>Situação</Th><Th>Ações</Th></tr>
@@ -188,8 +226,8 @@ const PainelManutencaoDoSindico: React.FC<Props> = ({ identidade, condominios, l
                                 </tbody>
                             </table>
                         </div>
-                    )}
-                    {motivoBase && dados && <p className="px-5 py-3 text-xs text-gray-500">{motivoBase}</p>}
+                    </>)}
+                    {motivoNoRodape(dados.ordens.length > 0)}
                 </PortalCard>
             ) : (
                 <PortalCard>
@@ -207,8 +245,31 @@ const PainelManutencaoDoSindico: React.FC<Props> = ({ identidade, condominios, l
                     {dados.itens.length === 0 ? (
                         <PortalEmpty icon={<ClipboardCheck className="w-8 h-8" />} title="Nenhum item no plano"
                             subtitle="Inclua o que se repete — extintores, bombas, elevadores, limpeza da caixa d'água — e quando vence." />
-                    ) : (
-                        <div className="overflow-x-auto border-t border-[#ECECEF]">
+                    ) : (<>
+                        {motivoNoTopo}
+                        <ListaDoCelular aria-label="Plano de manutenção" className="border-t border-[#ECECEF]">
+                            {dados.itens.map(i => {
+                                const sit = situacaoDoItem(i.proximo, hoje);
+                                return (
+                                    <LinhaDoCelular
+                                        key={i.id}
+                                        titulo={i.descricao}
+                                        detalhe={<>
+                                            <p>{[i.sistema, textoDaPeriodicidade(i.periodicidadeValor, i.periodicidadeUnidade), i.responsavel ? ROTULO_RESPONSAVEL[i.responsavel] : null].filter(Boolean).join(' · ')}</p>
+                                            <p>Próximo {i.proximo ? fmtDate(i.proximo) : '—'} · última {i.ultimaExecucao ? fmtDate(i.ultimaExecucao) : '—'}</p>
+                                        </>}
+                                        direita={sit === 'VENCIDO' ? <StatusPill tone="accent">Vencido</StatusPill>
+                                            : sit === 'PROXIMO' ? <StatusPill tone="info">Em breve</StatusPill> : undefined}
+                                        acoes={<>
+                                            <Acao motivo={motivoBase} onClick={() => setOs({ ordem: null, item: i })}>Abrir OS</Acao>
+                                            <Acao motivo={motivoBase} onClick={() => setItem(i)}>Editar</Acao>
+                                            <Acao motivo={motivoBase} onClick={() => tirarDoPlano(i)}>Tirar do plano</Acao>
+                                        </>}
+                                    />
+                                );
+                            })}
+                        </ListaDoCelular>
+                        <div className="hidden md:block overflow-x-auto border-t border-[#ECECEF]">
                             <table className="w-full min-w-[820px]">
                                 <thead className="border-b border-[#ECECEF]">
                                     <tr><Th>Serviço</Th><Th>Periodicidade</Th><Th>Responsável</Th><Th>Próximo</Th><Th>Última</Th><Th>Ações</Th></tr>
@@ -243,8 +304,8 @@ const PainelManutencaoDoSindico: React.FC<Props> = ({ identidade, condominios, l
                                 </tbody>
                             </table>
                         </div>
-                    )}
-                    {motivoBase && dados && <p className="px-5 py-3 text-xs text-gray-500">{motivoBase}</p>}
+                    </>)}
+                    {motivoNoRodape(dados.itens.length > 0)}
                 </PortalCard>
             )}
 

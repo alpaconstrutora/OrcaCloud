@@ -199,6 +199,7 @@ const PainelFinanceiroDoSindico: React.FC<Props> = ({
                             tabs={SINDICO_FINANCEIRO_SUBABA_IDS.map(id => ({ id, label: SINDICO_FINANCEIRO_SUBABA_LABELS[id] }))}
                             active={subAba}
                             onChange={setSubAba}
+                            seletorNoCelular="Seção do financeiro"
                         />
                     </div>
                     <div className="flex flex-wrap items-center gap-x-4 gap-y-2 px-4 py-3 2xl:px-0 2xl:py-2">

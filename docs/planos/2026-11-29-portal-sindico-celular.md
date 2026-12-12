@@ -125,8 +125,16 @@ No celular, a tabela vira lista de cartões e o computador fica com a tabela de 
   - 2.3 Avisos, Assembleias e Visão geral: conferidos a 390 px, já eram listas, nada mudou.
   - Os testes `3.` e `5.` de `SindicoPortal.test.tsx` passaram a olhar a TABELA. A lista repete o dado e é testada em `SindicoPortalCelular.test.tsx` (`6.` e `6b.`).
   - `sindicoPortalDocumentosEdital.test.ts` cai só no Windows: o arquivo local da Edge tem CRLF. Não é desta frente.
-- [ ] F3 — Financeiro (0 de 5)
-- [ ] F4 — Documentos, Manutenção, Equipamentos (0 de 3)
+- [x] F3 — Financeiro (5 de 5)
+  - 3.1: `PortalTabs` ganhou `seletorNoCelular` no kit. O Financeiro (8 sub-abas) e o filtro de situação dos títulos (5) viram `<select>` no celular; os outros 75 usos de `PortalTabs` não mudam.
+  - 3.2: títulos a pagar/receber em lista. A tabela e a lista usam as mesmas ações (`acoesDaLinha`). O motivo geral (link sem login, prévia) fica escrito uma vez no topo; o da linha (ex.: "vem de um contrato") fica na linha.
+  - 3.3: Contratos, Fornecedores e Contas em lista, com o motivo no topo no celular. Rateios já era lista; ganhou o motivo escrito no topo e na linha.
+  - 3.4: Extrato em lista, com Conciliar, Desfazer, Ignorar e Restaurar (as mesmas `acoesDoMovimento` da tabela).
+  - 3.5: `BaixaDoTituloSheet`, `FornecedorDoSindicoSheet` e `LancarContaSheet` passaram para `grid-cols-1 sm:grid-cols-2`, como os outros 5 Sheets já eram. Abrir os Sheets a 390 px pede login (o link só lê), então isso fica para a F5, pela prévia da administradora.
+- [x] F4 — Documentos, Manutenção, Equipamentos (3 de 3)
+  - 4.1 Documentos: um por linha, com Abrir, Mostrar/Esconder e Remover. O motivo (ex.: "ata de assembleia não sai") fica escrito na linha. O envio usa o mesmo `<input type="file">` (câmera ou galeria no celular). Mandar um arquivo de verdade pede login e fica para a F5.
+  - 4.2 Manutenção: ordens de serviço e plano em lista. As 2 sub-abas seguem em `PortalTabs`, porque cabem.
+  - 4.3 Equipamentos: um por linha. O motivo de "Remover" desligado ("tem ordens no histórico") fica escrito.
 - [ ] F5 — prova no caso real
 
 ## Provas
@@ -158,3 +166,33 @@ Medição a 390×844 pelo link (`C:/tmp/pwtest/sindico-celular/f2.cjs`):
 
 - Console: zero erros.
 - Chamados não foi visto no navegador: a síndica de teste não tem chamado. Está coberto pelo teste `6.`.
+
+### F3 — 11/12/2026
+Medição a 390×844 pelo link (`C:/tmp/pwtest/sindico-celular/f3.cjs`). Rodou em 007 Bella Vista e, para as sub-abas que lá estão vazias, de novo em 010 Galeria Altavista:
+
+| Sub-aba | Página | Tabela visível | Listas | Além da borda |
+|---|---|---|---|---|
+| Resumo do mês | 390/390 | 0 | — | 0 |
+| Contas a pagar | 390/390 | 0 | Contas a pagar (13) | 0 |
+| Contas a receber | 390/390 | 0 | — (vazia nos dois) | 0 |
+| Contratos | 390/390 | 0 | Contratos (2) | 0 |
+| Fornecedores | 390/390 | 0 | Fornecedores (4) | 0 |
+| Prestação de contas | 390/390 | 0 | — (já era lista) | 5 (ver abaixo) |
+| Contas bancárias | 390/390 | 0 | — (sem conta nos dois) | 0 |
+| Extrato e conciliação | 390/390 | 0 | — (sem conta nos dois) | 0 |
+
+- Os 5 "além da borda" da Prestação são nomes dentro de um `truncate` do painel de rateio, que é compartilhado com o Portal do Cliente (`components/client/CondominioTab.tsx`). O pai corta e põe reticências, então não há rolagem lateral (a página fica em 390/390).
+- Contas bancárias, Extrato e Contas a receber estão cobertos pelos testes `8c.`, `8d.` e `7b.`.
+- Console: zero erros.
+
+### F4 — 11/12/2026
+Medição a 390×844 pelo link (`C:/tmp/pwtest/sindico-celular/f4.cjs`), nos dois condomínios:
+
+| Tela | 007 Bella Vista | 010 Galeria Altavista |
+|---|---|---|
+| Documentos | 390/390, 0 tabela (sem documento) | 390/390, 0 tabela, Documentos (1) |
+| Manutenção › Ordens | 390/390, 0 tabela, Ordens (1) | 390/390, 0 tabela, Ordens (1) |
+| Manutenção › Plano | 390/390, 0 tabela, Plano (2) | 390/390, 0 tabela, Plano (1) |
+| Equipamentos | 390/390, 0 tabela, Equipamentos (4) | 390/390, 0 tabela (sem equipamento) |
+
+- Nada além da borda em nenhuma tela. Console: zero erros.

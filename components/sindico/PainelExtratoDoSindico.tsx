@@ -1,7 +1,7 @@
 import React from 'react';
 import { AlertCircle, AlertTriangle, CheckCircle2, FileUp, Landmark, Link2, Loader2, Search } from 'lucide-react';
 import {
-    CardHeader, GhostButton, KpiStrip, PortalCard, PortalEmpty, PortalLoading, PrimaryButton, StatusPill, Td, TextLinkButton, Th,
+    CardHeader, GhostButton, KpiStrip, LinhaDoCelular, ListaDoCelular, PortalCard, PortalEmpty, PortalLoading, PrimaryButton, StatusPill, Td, TextLinkButton, Th,
     fmtBRLCents, fmtDate, type KpiItem, type PillTone,
 } from '../portal/PortalKit';
 import { Sheet, SheetHeader, SheetTitle, SheetDescription, SheetPanel, SheetFooter } from '../ui/sheet';
@@ -162,6 +162,20 @@ const PainelExtratoDoSindico: React.FC<Props> = ({
         { label: 'A conciliar', value: String(resumo.pendentes), hint: resumo.ignorados > 0 ? `${resumo.ignorados} ignorados` : undefined },
     ];
 
+    /** Ações do movimento com o motivo de cada uma (null = ligada) — a tabela e a lista do celular usam as mesmas. */
+    const acoesDoMovimento = (m: MovimentoDoExtrato) => {
+        const s = situacaoDoMovimento(m);
+        const mIgnorar = motivoNaoIgnoraMovimento(m, motivoBase);
+        const lista: { rotulo: string; motivo: string | null; onClick: () => void }[] = [
+            s === 'CONCILIADO'
+                ? { rotulo: 'Desfazer', motivo: motivoBase ?? (ocupado === m.id ? 'Gravando…' : null), onClick: () => desfazer(m) }
+                : { rotulo: 'Conciliar', motivo: motivoNaoConciliaMovimento(m, motivoBase), onClick: () => setConciliando(m) },
+        ];
+        if (s === 'IGNORADO') lista.push({ rotulo: 'Restaurar', motivo: mIgnorar ?? (ocupado === m.id ? 'Gravando…' : null), onClick: () => restaurar(m) });
+        else if (s !== 'CONCILIADO') lista.push({ rotulo: 'Ignorar', motivo: mIgnorar, onClick: () => setIgnorando(m) });
+        return lista;
+    };
+
     if (contas && contas.length === 0) {
         return (
             <PortalCard>
@@ -216,8 +230,36 @@ const PainelExtratoDoSindico: React.FC<Props> = ({
                 ) : !movimentos || movimentos.length === 0 ? (
                     <PortalEmpty icon={<Landmark className="w-8 h-8" />} title="Nenhum movimento neste mês"
                         subtitle={temMovimento ? 'Escolha outro mês no topo, ou importe o extrato deste.' : 'Importe o primeiro extrato desta conta.'} />
-                ) : (
-                    <div className="overflow-x-auto">
+                ) : (<>
+                    {/* Celular: um movimento por linha; o motivo geral já está escrito no card de cima. */}
+                    <ListaDoCelular aria-label="Movimentos do extrato">
+                        {movimentos.map(m => {
+                            const s = situacaoDoMovimento(m);
+                            const v = m.vinculos[0];
+                            const acoes = acoesDoMovimento(m);
+                            const motivos = [...new Set(acoes.map(a => a.motivo).filter((x): x is string => !!x && x !== motivoBase && x !== 'Gravando…'))];
+                            return (
+                                <LinhaDoCelular
+                                    key={m.id}
+                                    titulo={m.descricao}
+                                    detalhe={<>
+                                        <p>{fmtDate(m.data)}</p>
+                                        {v && <p>{v.descricao || 'Título'}{v.credor ? ` · ${v.credor}` : ''}</p>}
+                                    </>}
+                                    direita={<>
+                                        <p className={`tabular-nums whitespace-nowrap font-medium ${m.direcao === 'CREDIT' ? 'text-emerald-700' : ''}`}>
+                                            {m.direcao === 'CREDIT' ? '+ ' : '− '}{fmtBRLCents(Number(m.valor) || 0)}
+                                        </p>
+                                        <StatusPill tone={TOM[s]}>{ROTULO_SITUACAO_DO_MOVIMENTO[s]}</StatusPill>
+                                    </>}
+                                    acoes={acoes.map(a => <Acao key={a.rotulo} motivo={a.motivo} onClick={a.onClick}>{a.rotulo}</Acao>)}
+                                >
+                                    {motivos.length > 0 && <p className="text-[12px] text-[#5F6573]">{motivos.join(' ')}</p>}
+                                </LinhaDoCelular>
+                            );
+                        })}
+                    </ListaDoCelular>
+                    <div className="hidden md:block overflow-x-auto">
                         <table className="w-full min-w-[860px]">
                             <thead className="border-b border-[#ECECEF]">
                                 <tr>
@@ -228,7 +270,6 @@ const PainelExtratoDoSindico: React.FC<Props> = ({
                                 {movimentos.map(m => {
                                     const s = situacaoDoMovimento(m);
                                     const v = m.vinculos[0];
-                                    const mIgnorar = motivoNaoIgnoraMovimento(m, motivoBase);
                                     return (
                                         <tr key={m.id} className="hover:bg-gray-50/70 transition-colors">
                                             <Td className="text-[#8A8F9A] whitespace-nowrap">{fmtDate(m.data)}</Td>
@@ -248,12 +289,7 @@ const PainelExtratoDoSindico: React.FC<Props> = ({
                                             </Td>
                                             <Td className="whitespace-nowrap">
                                                 <span className="inline-flex items-center gap-3">
-                                                    {s === 'CONCILIADO'
-                                                        ? <Acao motivo={motivoBase ?? (ocupado === m.id ? 'Gravando…' : null)} onClick={() => desfazer(m)}>Desfazer</Acao>
-                                                        : <Acao motivo={motivoNaoConciliaMovimento(m, motivoBase)} onClick={() => setConciliando(m)}>Conciliar</Acao>}
-                                                    {s === 'IGNORADO'
-                                                        ? <Acao motivo={mIgnorar ?? (ocupado === m.id ? 'Gravando…' : null)} onClick={() => restaurar(m)}>Restaurar</Acao>
-                                                        : s !== 'CONCILIADO' && <Acao motivo={mIgnorar} onClick={() => setIgnorando(m)}>Ignorar</Acao>}
+                                                    {acoesDoMovimento(m).map(a => <Acao key={a.rotulo} motivo={a.motivo} onClick={a.onClick}>{a.rotulo}</Acao>)}
                                                 </span>
                                             </Td>
                                         </tr>
@@ -262,7 +298,7 @@ const PainelExtratoDoSindico: React.FC<Props> = ({
                             </tbody>
                         </table>
                     </div>
-                )}
+                </>)}
             </PortalCard>
 
             <ConciliarSheet

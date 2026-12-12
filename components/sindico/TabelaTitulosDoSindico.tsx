@@ -1,7 +1,7 @@
 import React from 'react';
 import { HandCoins, Search } from 'lucide-react';
 import {
-    CardHeader, PortalCard, PortalEmpty, PortalTabs, StatusPill, Td, TextLinkButton, Th, fmtBRLCents, fmtDate, type PillTone,
+    CardHeader, LinhaDoCelular, ListaDoCelular, PortalCard, PortalEmpty, PortalTabs, StatusPill, Td, TextLinkButton, Th, fmtBRLCents, fmtDate, type PillTone,
 } from '../portal/PortalKit';
 import { usePersistedState } from '../ui/TableUtils';
 import { origemLabel } from '../../utils/origemLabel';
@@ -21,6 +21,11 @@ import type { DocumentoDoTitulo } from '../../services/sindicoPortalService';
  * As ações da linha (Pagar · Editar · Cancelar) só existem em Contas a pagar;
  * desligadas, o motivo vem no `title` do invólucro — o do botão desligado não
  * aparece em todo navegador.
+ *
+ * No celular (plano 2026-11-29-portal-sindico-celular, F3) a tabela dá lugar a
+ * uma lista, um título por linha. No toque o `title` não aparece, então o motivo
+ * das ações desligadas vira texto: uma vez no topo quando vale para todas as
+ * linhas (link sem login, prévia), senão na própria linha.
  */
 
 const PILL: Record<SituacaoDoTitulo, PillTone> = { PAGO: 'good', VENCIDO: 'accent', EM_ABERTO: 'neutral', CANCELADO: 'muted' };
@@ -93,6 +98,48 @@ const TabelaTitulosDoSindico: React.FC<Props> = ({
     const total = visiveis.reduce((s, l) => s + (Number(l.t.valor) || 0), 0);
     const colunas = 6 + (multi ? 1 : 0) + (acoes ? 1 : 0);
 
+    // Motivo geral (do condomínio) igual em todas as linhas → escrito uma vez só no celular.
+    const geraisVisiveis = acoes ? [...new Set(visiveis.map(l => acoes.motivoDoCondominio(l.t.condominioId)))] : [];
+    const motivoDoTopo = geraisVisiveis.length === 1 ? geraisVisiveis[0] : null;
+
+    const vazio = (
+        <PortalEmpty
+            icon={<HandCoins className="w-9 h-9" />}
+            title={linhas.length === 0
+                ? (tipo === 'pagar' ? `Nenhuma conta a pagar em ${competenciaRotulo}` : `Nenhuma conta a receber em ${competenciaRotulo}`)
+                : termo ? 'Nenhum resultado' : 'Nenhuma conta neste filtro'}
+            subtitle={linhas.length === 0 && tipo === 'receber'
+                ? 'As cotas aparecem aqui quando a cobrança do rateio é emitida.'
+                : termo ? 'Tente ajustar a busca.' : undefined}
+        />
+    );
+
+    /** As ações da linha com o motivo de cada uma (null = ligada). */
+    const acoesDaLinha = (t: TituloDoCondominio, situacao: SituacaoDoTitulo) => {
+        if (!acoes) return [];
+        const geral = acoes.motivoDoCondominio(t.condominioId);
+        const lista: { rotulo: string; motivo: string | null; onClick: () => void }[] = [
+            situacao === 'PAGO'
+                // Com baixa, o lugar de "Pagar/Receber" vira "Desfazer" (G2a).
+                ? { rotulo: 'Desfazer', motivo: geral ?? motivoNaoDesfazBaixa(t), onClick: () => acoes.onDesfazer(t) }
+                : { rotulo: tipo === 'receber' ? 'Receber' : 'Pagar', motivo: geral ?? (tipo === 'receber' ? motivoNaoRecebe(t) : motivoNaoBaixa(t)), onClick: () => acoes.onBaixar(t) },
+        ];
+        if (acoes.onEditar) lista.push({ rotulo: 'Editar', motivo: geral ?? motivoNaoAltera(t), onClick: () => acoes.onEditar?.(t) });
+        if (acoes.onCancelar) lista.push({ rotulo: 'Cancelar', motivo: geral ?? motivoNaoAltera(t), onClick: () => acoes.onCancelar?.(t) });
+        return lista;
+    };
+
+    const documentoDaLinha = (t: TituloDoCondominio) => {
+        const doc = documentos[t.id];
+        if (!doc?.nome) return null;
+        if (abrindoDocumento === t.id) return <span className="text-[#8A8F9A]">Abrindo…</span>;
+        return (
+            <TextLinkButton onClick={() => onAbrirDocumento(t)} title={`Abrir ${doc.nome}`} className="max-w-full">
+                <span className="truncate">{doc.nome}</span>
+            </TextLinkButton>
+        );
+    };
+
     return (
         <PortalCard className="overflow-hidden">
             <CardHeader
@@ -117,8 +164,50 @@ const TabelaTitulosDoSindico: React.FC<Props> = ({
                 tabs={FILTROS.map(f => ({ id: f.id, label: f.label, count: buscadas.filter(l => f.fn(l.situacao)).length }))}
                 active={filtro}
                 onChange={id => setFiltro(id as FiltroId)}
+                seletorNoCelular="Situação"
             />
-            <div className="@container overflow-x-auto">
+            {/* Celular: uma conta por linha. */}
+            <div className="md:hidden">
+                {visiveis.length === 0 ? vazio : (
+                    <>
+                        <p className="px-4 pt-3 text-[13px] text-[#5F6573]">
+                            {visiveis.length} {visiveis.length === 1 ? 'conta' : 'contas'} · <span className="text-[#1F2430] font-semibold tabular-nums">{fmtBRLCents(total)}</span>
+                        </p>
+                        {motivoDoTopo && <p className="px-4 pt-1 text-[13px] text-[#5F6573]">{motivoDoTopo}</p>}
+                        <ListaDoCelular aria-label={tipo === 'pagar' ? 'Contas a pagar' : 'Contas a receber'}>
+                            {visiveis.map(({ t, situacao, descricao, credor }) => {
+                                const doc = documentos[t.id];
+                                const lista = acoesDaLinha(t, situacao);
+                                const motivos = [...new Set(lista.map(a => a.motivo).filter((m): m is string => !!m && m !== motivoDoTopo))];
+                                return (
+                                    <LinhaDoCelular
+                                        key={t.id}
+                                        titulo={descricao}
+                                        detalhe={<>
+                                            <p>{credor}{multi ? ` · ${nomeDoCondominio.get(t.condominioId) ?? '—'}` : ''}</p>
+                                            <p>Vence {fmtDate(t.vencimento)}{situacao === 'PAGO' && t.pagoEm ? ` · pago em ${fmtDate(t.pagoEm)}` : ''}</p>
+                                            <p className="text-[11px] text-gray-400">
+                                                {[origemLabel(t.origem), doc?.codigo ? `nº ${doc.codigo}` : null, t.lancadoPeloSindico ? 'lançado por você' : null].filter(Boolean).join(' · ')}
+                                            </p>
+                                        </>}
+                                        direita={<>
+                                            <p className="font-medium tabular-nums whitespace-nowrap">{fmtBRLCents(Number(t.valor) || 0)}</p>
+                                            <StatusPill tone={PILL[situacao]}>{ROTULO_SITUACAO[situacao]}</StatusPill>
+                                        </>}
+                                        acoes={(lista.length > 0 || doc?.nome) ? <>
+                                            {documentoDaLinha(t)}
+                                            {lista.map(a => <Acao key={a.rotulo} motivo={a.motivo} onClick={a.onClick}>{a.rotulo}</Acao>)}
+                                        </> : undefined}
+                                    >
+                                        {motivos.length > 0 && <p className="text-[12px] text-[#5F6573]">{motivos.join(' ')}</p>}
+                                    </LinhaDoCelular>
+                                );
+                            })}
+                        </ListaDoCelular>
+                    </>
+                )}
+            </div>
+            <div className="hidden md:block @container overflow-x-auto">
                 <table className="w-full min-w-[860px]">
                     <thead>
                         <tr className="border-b border-[#ECECEF]">
@@ -135,21 +224,10 @@ const TabelaTitulosDoSindico: React.FC<Props> = ({
                     <tbody className="divide-y divide-[#F4F4F6]">
                         {visiveis.length === 0 ? (
                             <tr>
-                                <td colSpan={colunas}>
-                                    <PortalEmpty
-                                        icon={<HandCoins className="w-9 h-9" />}
-                                        title={linhas.length === 0
-                                            ? (tipo === 'pagar' ? `Nenhuma conta a pagar em ${competenciaRotulo}` : `Nenhuma conta a receber em ${competenciaRotulo}`)
-                                            : termo ? 'Nenhum resultado' : 'Nenhuma conta neste filtro'}
-                                        subtitle={linhas.length === 0 && tipo === 'receber'
-                                            ? 'As cotas aparecem aqui quando a cobrança do rateio é emitida.'
-                                            : termo ? 'Tente ajustar a busca.' : undefined}
-                                    />
-                                </td>
+                                <td colSpan={colunas}>{vazio}</td>
                             </tr>
                         ) : visiveis.map(({ t, situacao, descricao, credor }) => {
                             const doc = documentos[t.id];
-                            const geral = acoes?.motivoDoCondominio(t.condominioId) ?? null;
                             return (
                                 <tr key={t.id} className="hover:bg-gray-50/70 transition-colors">
                                     <Td className="text-[#8A8F9A] whitespace-nowrap">{fmtDate(t.vencimento)}</Td>
@@ -163,13 +241,7 @@ const TabelaTitulosDoSindico: React.FC<Props> = ({
                                     <Td className="max-w-[220px]"><span className="block truncate" title={credor}>{credor}</span></Td>
                                     {multi && <Td className="text-[#8A8F9A] whitespace-nowrap">{nomeDoCondominio.get(t.condominioId) ?? '—'}</Td>}
                                     <Td className="max-w-[180px]">
-                                        {!doc?.nome ? <span className="text-[#8A8F9A]">—</span>
-                                            : abrindoDocumento === t.id ? <span className="text-[#8A8F9A]">Abrindo…</span>
-                                                : (
-                                                    <TextLinkButton onClick={() => onAbrirDocumento(t)} title={`Abrir ${doc.nome}`} className="max-w-full">
-                                                        <span className="truncate">{doc.nome}</span>
-                                                    </TextLinkButton>
-                                                )}
+                                        {documentoDaLinha(t) ?? <span className="text-[#8A8F9A]">—</span>}
                                     </Td>
                                     <Td className="text-right text-[#1F2430] font-medium tabular-nums whitespace-nowrap">{fmtBRLCents(Number(t.valor) || 0)}</Td>
                                     <Td className="whitespace-nowrap">
@@ -179,14 +251,7 @@ const TabelaTitulosDoSindico: React.FC<Props> = ({
                                     {acoes && (
                                         <Td className="whitespace-nowrap">
                                             <span className="inline-flex items-center gap-3">
-                                                {/* Com baixa, o lugar de "Pagar/Receber" vira "Desfazer" (G2a). */}
-                                                {situacao === 'PAGO'
-                                                    ? <Acao motivo={geral ?? motivoNaoDesfazBaixa(t)} onClick={() => acoes.onDesfazer(t)}>Desfazer</Acao>
-                                                    : <Acao motivo={geral ?? (tipo === 'receber' ? motivoNaoRecebe(t) : motivoNaoBaixa(t))} onClick={() => acoes.onBaixar(t)}>
-                                                        {tipo === 'receber' ? 'Receber' : 'Pagar'}
-                                                    </Acao>}
-                                                {acoes.onEditar && <Acao motivo={geral ?? motivoNaoAltera(t)} onClick={() => acoes.onEditar?.(t)}>Editar</Acao>}
-                                                {acoes.onCancelar && <Acao motivo={geral ?? motivoNaoAltera(t)} onClick={() => acoes.onCancelar?.(t)}>Cancelar</Acao>}
+                                                {acoesDaLinha(t, situacao).map(a => <Acao key={a.rotulo} motivo={a.motivo} onClick={a.onClick}>{a.rotulo}</Acao>)}
                                             </span>
                                         </Td>
                                     )}

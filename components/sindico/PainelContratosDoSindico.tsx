@@ -1,7 +1,7 @@
 import React from 'react';
 import { AlertCircle, AlertTriangle, CheckCircle2, FileSignature, Loader2, Plus } from 'lucide-react';
 import {
-    CardHeader, GhostButton, PortalCard, PortalEmpty, PortalLoading, PrimaryButton, StatusPill, Td, TextLinkButton, Th,
+    CardHeader, GhostButton, LinhaDoCelular, ListaDoCelular, PortalCard, PortalEmpty, PortalLoading, PrimaryButton, StatusPill, Td, TextLinkButton, Th,
     fmtBRLCents, fmtDate,
 } from '../portal/PortalKit';
 import { Sheet, SheetHeader, SheetTitle, SheetDescription, SheetPanel, SheetFooter } from '../ui/sheet';
@@ -93,8 +93,37 @@ const PainelContratosDoSindico: React.FC<Props> = ({ identidade, condominioId, c
                 ) : lista.length === 0 ? (
                     <PortalEmpty icon={<FileSignature className="w-8 h-8" />} title="Nenhum contrato"
                         subtitle="Cadastre os serviços contínuos do condomínio: as parcelas de cada mês entram sozinhas em Contas a pagar." />
-                ) : (
-                    <div className="overflow-x-auto border-t border-[#ECECEF]">
+                ) : (<>
+                    {/* Celular: um contrato por linha; o motivo de "Encerrar" desligado vai escrito (no toque o title não aparece). */}
+                    {motivoBase && <p className="md:hidden px-4 pb-3 text-[13px] text-[#5F6573]">{motivoBase}</p>}
+                    <ListaDoCelular aria-label="Contratos" className="border-t border-[#ECECEF]">
+                        {lista.map(c => {
+                            const encerrado = CONTRATO_ENCERRADO.includes(c.status);
+                            const motivo = motivoNaoEncerraContrato(c, motivoBase);
+                            return (
+                                <LinhaDoCelular
+                                    key={c.id}
+                                    titulo={c.objeto}
+                                    detalhe={<>
+                                        <p>{c.fornecedor ?? '—'}{c.numero ? ` · ${c.numero}` : ''}</p>
+                                        <p>{fmtDate(c.inicio)} {c.fim ? `a ${fmtDate(c.fim)}` : '· sem fim'}</p>
+                                        <p>{andamentoDoContrato(c)}{c.proximoVencimento ? ` · próxima ${fmtDate(c.proximoVencimento)}` : ''}</p>
+                                    </>}
+                                    direita={<>
+                                        <p className="tabular-nums whitespace-nowrap">{fmtBRLCents(Number(c.valor) || 0)}</p>
+                                        {c.recorrente && c.periodicidade && (
+                                            <p className="text-[11px] text-gray-400">{c.periodicidade}{c.diaVencimento ? `, dia ${c.diaVencimento}` : ''}</p>
+                                        )}
+                                        <StatusPill tone={encerrado ? 'muted' : 'good'}>{c.status}</StatusPill>
+                                    </>}
+                                    acoes={<Acao motivo={motivo} onClick={() => setEncerrando(c)}>Encerrar</Acao>}
+                                >
+                                    {motivo && motivo !== motivoBase && <p className="text-[12px] text-[#5F6573]">{motivo}</p>}
+                                </LinhaDoCelular>
+                            );
+                        })}
+                    </ListaDoCelular>
+                    <div className="hidden md:block overflow-x-auto border-t border-[#ECECEF]">
                         <table className="w-full min-w-[860px]">
                             <thead className="border-b border-[#ECECEF]">
                                 <tr>
@@ -133,8 +162,8 @@ const PainelContratosDoSindico: React.FC<Props> = ({ identidade, condominioId, c
                             </tbody>
                         </table>
                     </div>
-                )}
-                {motivoBase && <p className="px-5 py-3 text-xs text-gray-500">{motivoBase}</p>}
+                </>)}
+                {motivoBase && <p className={`${lista && lista.length > 0 && !erro ? 'hidden md:block ' : ''}px-5 py-3 text-xs text-gray-500`}>{motivoBase}</p>}
             </PortalCard>
 
             <NovoContratoSheet open={novo} identidade={identidade} condominio={condominio}

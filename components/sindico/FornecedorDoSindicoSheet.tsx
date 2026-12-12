@@ -86,7 +86,7 @@ const FornecedorDoSindicoSheet: React.FC<Props> = ({ open, identidade, condomini
                         <label className={ROTULO} htmlFor="forn-nome">Nome ou razão social *</label>
                         <input id="forn-nome" className={CAMPO} value={form.name} onChange={e => set('name', e.target.value)} placeholder="Ex.: Elevadores Andrade Ltda" />
                     </div>
-                    <div className="grid grid-cols-2 gap-x-6 gap-y-4">
+                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-x-6 gap-y-4">
                         <div className="space-y-1.5">
                             <label className={ROTULO} htmlFor="forn-doc">CPF ou CNPJ</label>
                             <input id="forn-doc" className={CAMPO} value={form.document} onChange={e => set('document', e.target.value)} inputMode="numeric" placeholder="Só números ou com pontuação" />
@@ -106,7 +106,7 @@ const FornecedorDoSindicoSheet: React.FC<Props> = ({ open, identidade, condomini
                         </div>
                     </div>
                     <p className="pt-2 text-[13px] font-semibold text-[#1F2430]">Dados para pagamento</p>
-                    <div className="grid grid-cols-2 gap-x-6 gap-y-4">
+                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-x-6 gap-y-4">
                         <div className="space-y-1.5">
                             <label className={ROTULO} htmlFor="forn-pix-tipo">Tipo de chave PIX</label>
                             <select id="forn-pix-tipo" className={CAMPO} value={form.pix_key_type}

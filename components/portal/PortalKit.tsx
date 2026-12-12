@@ -254,8 +254,26 @@ export const PortalTabs: React.FC<{
     onChange: (id: string) => void;
     /** `data-tour="<prefixo><id>"` em cada aba — âncora do tour guiado dos portais */
     dataTourPrefix?: string;
-}> = ({ tabs, active, onChange, dataTourPrefix }) => (
-    <div className="flex items-end gap-1 px-2 pt-2 overflow-x-auto scrollbar-hide border-b border-[#ECECEF]">
+    /** Rótulo de um `<select>` que substitui as abas no celular (`md:hidden`).
+     *  Para quando há abas demais para a largura: na faixa rolável a ativa some. */
+    seletorNoCelular?: string;
+}> = ({ tabs, active, onChange, dataTourPrefix, seletorNoCelular }) => (
+    <>
+    {seletorNoCelular && (
+        <label className="md:hidden flex flex-col gap-1 px-4 pt-3 pb-3 border-b border-[#ECECEF] text-[13px] text-[#5F6573]">
+            {seletorNoCelular}
+            <select
+                value={active}
+                onChange={e => onChange(e.target.value)}
+                className="w-full h-9 px-3 bg-white border border-gray-300 rounded-[6px] text-sm text-gray-900 focus:outline-none focus:ring-2 focus:ring-[#E1553C]/20 focus:border-[#E1553C]"
+            >
+                {tabs.map(t => (
+                    <option key={t.id} value={t.id}>{t.label}{typeof t.count === 'number' ? ` (${t.count})` : ''}</option>
+                ))}
+            </select>
+        </label>
+    )}
+    <div className={`${seletorNoCelular ? 'hidden md:flex' : 'flex'} items-end gap-1 px-2 pt-2 overflow-x-auto scrollbar-hide border-b border-[#ECECEF]`}>
         {tabs.map(t => {
             const isActive = t.id === active;
             return (
@@ -279,6 +297,7 @@ export const PortalTabs: React.FC<{
             );
         })}
     </div>
+    </>
 );
 
 // ── Botões ────────────────────────────────────────────────────────────────────

@@ -35,6 +35,19 @@ const material = (codigo: string, cor: string | null, propriedades: Record<strin
 });
 
 describe('parteDaFatia', () => {
+  it('cama: o corpo é a estrutura de madeira — colchão, edredom e travesseiros ficam; sofá e poltrona: o estofado, os pés ficam (revisão final, achado 3)', () => {
+    for (const t of ['CAMA_CASAL', 'CAMA_SOLTEIRO'] as const) {
+      expect(parteDaFatia(t, 'bedDouble', 'wood')).toBe('CORPO');
+      expect(parteDaFatia(t, 'bedDouble', 'carpetWhite')).toBeNull();
+      expect(parteDaFatia(t, 'cover', 'carpet')).toBeNull();
+      expect(parteDaFatia(t, 'pillowLeft', 'carpetWhite')).toBeNull();
+    }
+    for (const t of ['SOFA', 'POLTRONA'] as const) {
+      expect(parteDaFatia(t, 'loungeSofa', 'carpet')).toBe('CORPO');
+      expect(parteDaFatia(t, 'loungeSofa', 'wood')).toBeNull();
+    }
+  });
+
   it('louça: o assento é o cover; o corpo é o _defaultMat/carpetWhite; metal não pinta', () => {
     expect(parteDaFatia('VASO', 'cover', '_defaultMat')).toBe('ASSENTO');
     expect(parteDaFatia('VASO', 'toilet', 'carpetWhite')).toBe('CORPO');

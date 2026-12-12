@@ -42,6 +42,19 @@ export function parteEmPlanta(tipoId: TipoDeComponente): ParteDoComponente {
 
 const FATIAS_DE_CORPO: ReadonlySet<string> = new Set(['wood', 'woodDark', 'carpet', 'carpetWhite', '_defaultMat']);
 /**
+ * Onde o `.glb` mistura duas coisas nas fatias "de corpo", o tipo diz quais são o corpo (revisão final da 3c, entrega 2):
+ * - cama: a estrutura de madeira — colchão (`carpetWhite`), edredom (`cover`) e travesseiros são roupa de cama;
+ * - sofá e poltrona: o estofado (`carpet`) — os pés de madeira ficam.
+ */
+const MADEIRA: ReadonlySet<string> = new Set(['wood', 'woodDark']);
+const ESTOFADO: ReadonlySet<string> = new Set(['carpet', 'carpetWhite']);
+const FATIAS_DE_CORPO_DO_TIPO: Partial<Record<TipoDeComponente, ReadonlySet<string>>> = {
+  CAMA_CASAL: MADEIRA,
+  CAMA_SOLTEIRO: MADEIRA,
+  SOFA: ESTOFADO,
+  POLTRONA: ESTOFADO,
+};
+/**
  * As fatias de metal/vidro que o tipo declara como parte (o resto do metal/vidro não pinta):
  * - eletrodoméstico: o corpo deles É metal; box: o vidro das portas;
  * - bancada: o `kitchenSink.glb` já separa — `metalLight` é o tampo (as faces de cima a 0,49 m, o topo do modelo) e
@@ -66,7 +79,7 @@ export function parteDaFatia(tipoId: TipoDeComponente, pedaco: string, fatia: st
   const ehFrente = PEDACO_DE_FRENTE.test(pedaco);
   const doTipo = (FATIAS_DO_TIPO[tipoId] ?? []).find((x) => x.fatia === fatia && (!x.pedaco || (x.pedaco === 'frente') === ehFrente));
   if (doTipo?.parte) return partes.includes(doTipo.parte) ? doTipo.parte : null;
-  if (!doTipo && !FATIAS_DE_CORPO.has(fatia)) return null;
+  if (!doTipo && !(FATIAS_DE_CORPO_DO_TIPO[tipoId] ?? FATIAS_DE_CORPO).has(fatia)) return null;
   const parte: ParteDoComponente = ehFrente ? 'FRENTE' : tipoId === 'VASO' && pedaco === 'cover' ? 'ASSENTO' : 'CORPO';
   if (partes.includes(parte)) return parte;
   return parte !== 'CORPO' && partes.includes('CORPO') ? 'CORPO' : null;

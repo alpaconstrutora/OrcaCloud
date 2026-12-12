@@ -701,6 +701,11 @@ export interface Divergencia {
   medida: string;
   itemCode: string;
   motivo: string;
+  /**
+   * A linha SAIU, só parte das medidas ficou fora (a rampa numa linha de degrau em un/m — 12/12/2026). O painel mostra
+   * à parte, sem contar como linha recusada. Ausente = recusa: nenhuma linha foi gerada.
+   */
+  parcial?: true;
 }
 
 export interface ResultadoGeracao {
@@ -2465,6 +2470,7 @@ export function gerarLancamentosDasPartesDaEscada(
         mapeamentoId: `${mapeamentoId}:rampa`,
         medida: 'ESCADA',
         itemCode: a.codigo,
+        parcial: true,
         motivo:
           `${fora.map((c) => c.rotulo).join(', ')}: a rampa só se mede em m², mas o item ${a.codigo} (${rotulo}) é cotado ` +
           `em "${item.unit}". A rampa ficou fora da linha; as escadas foram orçadas.` +

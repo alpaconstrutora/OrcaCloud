@@ -52,6 +52,9 @@ export default function PainelOrcamento({
 }) {
   const [mapeamentos, setMapeamentos] = useState<MapeamentoOrcamento[]>([]);
   const [previa, setPrevia] = useState<PreviaOrcamento | null>(null);
+  // Recusa = nenhuma linha gerada; parcial = a linha saiu com parte da medida fora (a rampa). Contadas à parte.
+  const recusadas = previa?.divergencias.filter((d) => !d.parcial) ?? [];
+  const parciais = previa?.divergencias.filter((d) => d.parcial) ?? [];
   const [carregando, setCarregando] = useState(true);
   const [ocupado, setOcupado] = useState(false);
   const [erro, setErro] = useState<string | null>(null);
@@ -419,7 +422,7 @@ export default function PainelOrcamento({
 
         {previa && (
           <>
-            {previa.divergencias.length > 0 && (
+            {recusadas.length > 0 && (
               <div className="mt-3 rounded border border-red-200 bg-red-50 p-2">
                 {/* "linha(s) recusada(s)", não "mapeamento(s)": desde as camadas
                     de parede, a recusa também vem de material vinculado no
@@ -427,15 +430,32 @@ export default function PainelOrcamento({
                     mandaria o usuário procurar no de-para um item que não está
                     lá. */}
                 <p className="text-xs font-semibold text-red-800">
-                  {previa.divergencias.length} linha(s) recusada(s)
+                  {recusadas.length} linha(s) recusada(s)
                 </p>
                 <ul className="mt-1 space-y-1">
-                  {previa.divergencias.map((d, i) => (
+                  {recusadas.map((d, i) => (
                     // A chave leva o índice porque `mapeamentoId` não é único
                     // entre as duas origens: as divergências de camada usam ids
                     // sintéticos (`camada:<código>`), e uma colisão faria uma
                     // das mensagens sumir da lista.
                     <li key={`${d.mapeamentoId}-${i}`} className="text-[11px] text-red-700">
+                      {d.motivo}
+                    </li>
+                  ))}
+                </ul>
+              </div>
+            )}
+
+            {/* PARCIAIS (12/12/2026): a linha saiu, só parte da medida ficou fora (a rampa numa linha de degrau em
+                un/m). Não é recusa — contá-la como "recusada" dizia que faltava uma linha que está na prévia. */}
+            {parciais.length > 0 && (
+              <div className="mt-3 rounded border border-amber-200 bg-amber-50 p-2">
+                <p className="text-xs font-semibold text-amber-800">
+                  {parciais.length} linha(s) gerada(s) com parte de fora
+                </p>
+                <ul className="mt-1 space-y-1">
+                  {parciais.map((d, i) => (
+                    <li key={`${d.mapeamentoId}-${i}`} className="text-[11px] text-amber-800">
                       {d.motivo}
                     </li>
                   ))}

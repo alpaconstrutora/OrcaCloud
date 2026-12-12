@@ -95,6 +95,8 @@ describe('orçamento da escada por parte', () => {
     expect(r.entries[0].quantity).toBe(15);
     expect(r.divergencias).toHaveLength(1);
     expect(r.divergencias[0].motivo).toMatch(/rampa.*m²/i);
+    // A linha saiu: a divergência é PARCIAL (o painel não a conta como recusa).
+    expect(r.divergencias[0].parcial).toBe(true);
   });
 
   it('escada e rampa no mesmo código, item em un COM equivalência para m²: a grandeza que mede as duas vence — uma linha, sem divergência', () => {

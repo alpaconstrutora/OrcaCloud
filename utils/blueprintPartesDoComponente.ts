@@ -57,8 +57,9 @@ const FATIAS_DE_CORPO_DO_TIPO: Partial<Record<TipoDeComponente, ReadonlySet<stri
 /**
  * As fatias de metal/vidro que o tipo declara como parte (o resto do metal/vidro não pinta):
  * - eletrodoméstico: o corpo deles É metal; box: o vidro das portas;
- * - bancada: o `kitchenSink.glb` já separa — `metalLight` é o tampo (as faces de cima a 0,49 m, o topo do modelo) e
- *   `metal` a cuba (fundo a 0,32 m; a torneira vem junto e aceita-se, as duas são metal); `metalDark` é o ralo.
+ * - bancada: no `kitchenSink.glb` o tampo (0,42 m) e a cuba (fundo a 0,32 m) são a MESMA fatia `metal` — ela é o
+ *   TAMPO, e o 3D separa a cuba pela geometria (`fatiaComCuba`, `dividirTampoECuba`). `metalLight` é a torneira (topo a
+ *   0,49 m) e `metalDark` o ralo: não pintam (conferência no app, 11/12/2026).
  * `pedaco`: 'frente' = só nos pedaços de porta; 'corpo' = só fora deles; ausente = nos dois.
  */
 const FATIAS_DO_TIPO: Partial<Record<TipoDeComponente, readonly { fatia: string; parte?: ParteDoComponente; pedaco?: 'frente' | 'corpo' }[]>> = {
@@ -66,11 +67,12 @@ const FATIAS_DO_TIPO: Partial<Record<TipoDeComponente, readonly { fatia: string;
   MAQUINA: [{ fatia: 'metalLight' }],
   FOGAO: [{ fatia: 'metal' }],
   BOX: [{ fatia: 'glass', pedaco: 'frente' }],
-  BANCADA: [
-    { fatia: 'metalLight', parte: 'TAMPO', pedaco: 'corpo' },
-    { fatia: 'metal', parte: 'CUBA', pedaco: 'corpo' },
-  ],
+  BANCADA: [{ fatia: 'metal', parte: 'TAMPO', pedaco: 'corpo' }],
 };
+/** A fatia que guarda tampo E cuba juntos (a bancada): o 3D a divide pela geometria e pinta a cuba com a `CUBA`. */
+export function fatiaComCuba(tipoId: TipoDeComponente, pedaco: string, fatia: string): boolean {
+  return tipoId === 'BANCADA' && fatia === 'metal' && !PEDACO_DE_FRENTE.test(pedaco);
+}
 /** Porta ou gaveta: `door…`/`drawer…` no começo ou `…Door` no fim (washerDoor) — `bookcaseClosedDoors` é o CORPO. */
 const PEDACO_DE_FRENTE = /^(door|drawer)|Door$/;
 

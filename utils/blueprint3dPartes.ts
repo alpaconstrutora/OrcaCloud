@@ -11,7 +11,7 @@
 import * as THREE from 'three';
 import { fatiasDaEscada, type BlueprintModel, type Escada, type ParteDoComponente, type TipoDeComponente } from './blueprintKernel';
 import type { Material } from './blueprintMateriais';
-import { aparenciaDoMaterial, parteDaFatia } from './blueprintPartesDoComponente';
+import { aparenciaDoMaterial, fatiaComCuba, parteDaFatia } from './blueprintPartesDoComponente';
 
 /** mm → m (a cena é em metros). */
 const S = 0.001;
@@ -31,8 +31,8 @@ export function pinturaDoGltf(
 ): void {
   if (!materiais || !porCodigo) return;
   const clones = new Map<string, THREE.Material>();
-  const pintar = (original: THREE.Material, pedaco: string): THREE.Material => {
-    const parte = parteDaFatia(tipoId, pedaco, original.name);
+  const pintar = (original: THREE.Material, pedaco: string, comoParte?: ParteDoComponente): THREE.Material => {
+    const parte = comoParte ?? parteDaFatia(tipoId, pedaco, original.name);
     const ap = parte ? aparenciaDoMaterial(materiais[parte], porCodigo) : null;
     if (!ap?.cor) return original;
     const chave = `${original.uuid}:${parte}`;
@@ -51,8 +51,70 @@ export function pinturaDoGltf(
     const mesh = o as THREE.Mesh;
     if (!mesh.isMesh) return;
     const pedaco = nomeDoPedaco(mesh.name);
+    if (!Array.isArray(mesh.material) && fatiaComCuba(tipoId, pedaco, mesh.material.name)) {
+      const original = mesh.material;
+      const tampo = pintar(original, pedaco);
+      const cuba = pintar(original, pedaco, 'CUBA');
+      if (tampo === original && cuba === original) return;
+      mesh.geometry = dividirTampoECuba(mesh.geometry);
+      mesh.material = [tampo, cuba];
+      return;
+    }
     mesh.material = Array.isArray(mesh.material) ? mesh.material.map((m) => pintar(m, pedaco)) : pintar(mesh.material, pedaco);
   });
+}
+
+const DIVIDIDAS = new WeakMap<THREE.BufferGeometry, THREE.BufferGeometry>();
+/**
+ * O metal da bancada em dois grupos (frente 3c, entrega 2 — a spec: "faces voltadas para cima no nível do tampo =
+ * TAMPO; faces de metal abaixo desse nível = CUBA"): o nível do tampo é a cota de face para cima com mais área; a cuba
+ * é o que fica abaixo dele E dentro da projeção do fundo (as faces para cima mais baixas) — assim a borda do tampo, que
+ * também fica abaixo, segue tampo. Grupo 0 = tampo, 1 = cuba. Uma geometria NOVA que reusa os atributos (a do cache do
+ * `useGLTF` não muda), guardada por geometria de origem: as bancadas do desenho dividem a mesma.
+ */
+export function dividirTampoECuba(geo: THREE.BufferGeometry): THREE.BufferGeometry {
+  const pronta = DIVIDIDAS.get(geo);
+  if (pronta) return pronta;
+  const pos = geo.getAttribute('position');
+  const indices = geo.index ? Array.from(geo.index.array as ArrayLike<number>) : Array.from({ length: pos.count }, (_, i) => i);
+  const a = new THREE.Vector3(), b = new THREE.Vector3(), c = new THREE.Vector3(), n = new THREE.Vector3(), t = new THREE.Vector3();
+  const tris: { y: number; x: number; z: number; ny: number; area: number }[] = [];
+  for (let i = 0; i + 2 < indices.length; i += 3) {
+    a.fromBufferAttribute(pos, indices[i]);
+    b.fromBufferAttribute(pos, indices[i + 1]);
+    c.fromBufferAttribute(pos, indices[i + 2]);
+    n.subVectors(b, a).cross(t.subVectors(c, a));
+    const area = n.length() / 2;
+    tris.push({ y: (a.y + b.y + c.y) / 3, x: (a.x + b.x + c.x) / 3, z: (a.z + b.z + c.z) / 3, ny: area > 0 ? n.y / (2 * area) : 0, area });
+  }
+  const paraCima = tris.filter((x) => x.ny > 0.9);
+  const areaPorCota = new Map<number, number>();
+  for (const x of paraCima) { const k = Math.round(x.y * 1000); areaPorCota.set(k, (areaPorCota.get(k) ?? 0) + x.area); }
+  const yTampo = [...areaPorCota.entries()].sort((p, q) => q[1] - p[1])[0]?.[0] ?? Infinity;
+  const fundo = paraCima.filter((x) => Math.round(x.y * 1000) < yTampo - 5);
+  const tampo: number[] = [];
+  const cuba: number[] = [];
+  const folga = 0.005;
+  // A caixa do fundo pelos VÉRTICES das faces de fundo (o centróide encolheria a caixa).
+  const caixaDoFundo = new THREE.Box3();
+  tris.forEach((x, k) => {
+    if (x.ny > 0.9 && Math.round(x.y * 1000) < yTampo - 5) for (let j = 0; j < 3; j++) caixaDoFundo.expandByPoint(a.fromBufferAttribute(pos, indices[k * 3 + j]));
+  });
+  tris.forEach((x, k) => {
+    const naCuba =
+      fundo.length > 0 &&
+      Math.round(x.y * 1000) < yTampo - 2 &&
+      x.x >= caixaDoFundo.min.x - folga && x.x <= caixaDoFundo.max.x + folga &&
+      x.z >= caixaDoFundo.min.z - folga && x.z <= caixaDoFundo.max.z + folga;
+    (naCuba ? cuba : tampo).push(indices[k * 3], indices[k * 3 + 1], indices[k * 3 + 2]);
+  });
+  const dividida = new THREE.BufferGeometry();
+  for (const [nome, atributo] of Object.entries(geo.attributes)) dividida.setAttribute(nome, atributo);
+  dividida.setIndex([...tampo, ...cuba]);
+  dividida.addGroup(0, tampo.length, 0);
+  dividida.addGroup(tampo.length, cuba.length, 1);
+  DIVIDIDAS.set(geo, dividida);
+  return dividida;
 }
 
 /**

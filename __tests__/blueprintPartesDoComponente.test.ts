@@ -8,6 +8,7 @@ import type { Material } from '../utils/blueprintMateriais';
 import {
   aparenciaDoMaterial,
   parteDaFatia,
+  fatiaComCuba,
   parteEmPlanta,
   pinturaEmPlanta,
   rotuloDaParte,
@@ -77,9 +78,13 @@ describe('parteDaFatia', () => {
     expect(parteDaFatia('BOX', 'shower', 'carpetWhite')).toBe('CORPO');
   });
 
-  it('bancada: o tampo é a fatia metalLight e a cuba a metal (o .glb já as separa); o ralo e o puxador não pintam', () => {
-    expect(parteDaFatia('BANCADA', 'kitchenSink', 'metalLight')).toBe('TAMPO');
-    expect(parteDaFatia('BANCADA', 'kitchenSink', 'metal')).toBe('CUBA');
+  it('bancada: tampo e cuba dividem a fatia metal (o 3D os separa pela geometria); torneira, ralo e puxador não pintam', () => {
+    // Conferência no app (11/12): metalLight é a TORNEIRA (topo a 0,49 m); o tampo (0,42 m) e a cuba (0,32 m) são metal.
+    expect(parteDaFatia('BANCADA', 'kitchenSink', 'metalLight')).toBeNull();
+    expect(parteDaFatia('BANCADA', 'kitchenSink', 'metal')).toBe('TAMPO');
+    expect(fatiaComCuba('BANCADA', 'kitchenSink', 'metal')).toBe(true);
+    expect(fatiaComCuba('BANCADA', 'door', 'metal')).toBe(false);
+    expect(fatiaComCuba('LAVATORIO', 'bathroomSink', 'metal')).toBe(false);
     expect(parteDaFatia('BANCADA', 'kitchenSink', 'metalDark')).toBeNull();
     expect(parteDaFatia('BANCADA', 'kitchenSink', 'wood')).toBe('CORPO');
     expect(parteDaFatia('BANCADA', 'door', 'metal')).toBeNull();

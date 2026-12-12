@@ -74,20 +74,49 @@ describe('pinturaDoGltf', () => {
     expect(v.cover.material).toBe(v.m._defaultMat);
   });
 
-  it('bancada: tampo na fatia metalLight, cuba na metal; o puxador da porta (metal) não pinta', () => {
+  it('bancada: o metal se divide pela geometria — tampo (nível de cima e bordas) × cuba (abaixo, dentro do fundo); torneira e puxador não pintam', () => {
+    // Metal sintético no molde do kitchenSink: tampo a 0,42 (0..1 × 0..1), borda frontal do tampo (vertical, fora da
+    // cuba), fundo da cuba a 0,32 (0,3..0,7) e uma parede da cuba (vertical, na beira do fundo).
+    const v = (x: number, y: number, z: number) => [x, y, z];
+    const tri = (a: number[], b: number[], c: number[]) => [...a, ...b, ...c];
+    const pos = [
+      ...tri(v(0, 0.42, 0), v(0, 0.42, 1), v(1, 0.42, 1)), ...tri(v(0, 0.42, 0), v(1, 0.42, 1), v(1, 0.42, 0)), // tampo (para cima)
+      ...tri(v(0, 0.40, 1), v(1, 0.40, 1), v(1, 0.42, 1)), // borda do tampo
+      ...tri(v(0.3, 0.32, 0.3), v(0.3, 0.32, 0.7), v(0.7, 0.32, 0.7)), // fundo da cuba (para cima)
+      ...tri(v(0.3, 0.32, 0.3), v(0.3, 0.42, 0.3), v(0.3, 0.42, 0.7)), // parede da cuba
+    ];
+    const geo = new THREE.BufferGeometry();
+    geo.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
+    const metal = mat('metal');
     const raiz = new THREE.Group();
-    const corpo = Object.assign(new THREE.Mesh(caixa(), mat('wood')), { name: 'Mesh_kitchenSink' });
-    const tampo = Object.assign(new THREE.Mesh(caixa(), mat('metalLight')), { name: 'Mesh_kitchenSink_3' });
-    const cuba = Object.assign(new THREE.Mesh(caixa(), mat('metal')), { name: 'Mesh_kitchenSink_1' });
-    const ralo = Object.assign(new THREE.Mesh(caixa(), mat('metalDark')), { name: 'Mesh_kitchenSink_2' });
+    const corpoDoTampo = Object.assign(new THREE.Mesh(geo, metal), { name: 'Mesh_kitchenSink_1' });
+    const torneira = Object.assign(new THREE.Mesh(caixa(), mat('metalLight')), { name: 'Mesh_kitchenSink_3' });
     const puxador = Object.assign(new THREE.Mesh(caixa(), mat('metal')), { name: 'Mesh_door_2' });
-    raiz.add(corpo, tampo, cuba, ralo, puxador);
+    const corpo = Object.assign(new THREE.Mesh(caixa(), mat('wood')), { name: 'Mesh_kitchenSink' });
+    raiz.add(corpo, corpoDoTampo, torneira, puxador);
     pinturaDoGltf(raiz, 'BANCADA', { CORPO: 'MAD', TAMPO: 'GR', CUBA: 'PP' }, POR_CODIGO);
     expect(cor(corpo)).toBe('#0000ff');
-    expect(cor(tampo)).toBe('#00ff00');
-    expect(cor(cuba)).toBe('#ff0000');
-    expect(cor(ralo)).toBe('#ffffff');
+    expect(cor(torneira)).toBe('#ffffff');
     expect(cor(puxador)).toBe('#ffffff');
+    const mats = corpoDoTampo.material as THREE.MeshStandardMaterial[];
+    expect(mats.map((m) => '#' + m.color.getHexString())).toEqual(['#00ff00', '#ff0000']);
+    const g = corpoDoTampo.geometry;
+    expect(g).not.toBe(geo); // a geometria do cache fica intacta
+    expect(geo.groups).toHaveLength(0);
+    expect(g.groups.map((x) => [x.count / 3, x.materialIndex])).toEqual([[3, 0], [2, 1]]);
+  });
+
+  it('bancada só com tampo: a cuba fica com o metal de hoje', () => {
+    const geo = new THREE.BufferGeometry();
+    geo.setAttribute('position', new THREE.Float32BufferAttribute([0, 0.42, 0, 0, 0.42, 1, 1, 0.42, 1, 0.3, 0.32, 0.3, 0.3, 0.32, 0.7, 0.7, 0.32, 0.7], 3));
+    const metal = mat('metal');
+    const m = Object.assign(new THREE.Mesh(geo, metal), { name: 'Mesh_kitchenSink_1' });
+    const raiz = new THREE.Group();
+    raiz.add(m);
+    pinturaDoGltf(raiz, 'BANCADA', { TAMPO: 'GR' }, POR_CODIGO);
+    const mats = m.material as THREE.Material[];
+    expect('#' + (mats[0] as THREE.MeshStandardMaterial).color.getHexString()).toBe('#00ff00');
+    expect(mats[1]).toBe(metal);
   });
 });
 

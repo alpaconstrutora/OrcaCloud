@@ -1,0 +1,173 @@
+import { describe, it, expect } from 'vitest';
+import {
+  rotasDeAnunciosArbo,
+  anunciosDoMapaArbo,
+  robotsPermite,
+  escolherDetalhesArbo,
+  novoLidoAte,
+  lerAnuncioDaPagina,
+  fonteTemColetaDiaria,
+  TIPOS_DE_FONTE,
+  type ItemDoMapaArbo,
+} from '../supabase/functions/opura-market-import/logica';
+
+/**
+ * Fonte "Site de imobiliária (Arbo)" — plano docs/planos/2026-12-11-opura-market-site-arbo.md.
+ * Os trechos são do site da YC Yasmin Costa Imobiliária, baixados em 11/12/2026
+ * (mapa do site com 194 anúncios), mantidos links e datas reais.
+ */
+
+const ORIGEM = 'https://yasminaparecidadacosta.site.arboimoveis.com.br';
+
+const SITEMAP = `<?xml version="1.0" encoding="UTF-8"?><sitemapindex xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">
+  <sitemap><loc>${ORIGEM}/api/city-routes/cambui-mg-brasil.xml</loc> <lastmod>2026-12-12</lastmod> </sitemap>
+  <sitemap><loc>${ORIGEM}/api/listing-routes/511ba71d02ba1537564aab362b5d0523.xml</loc> <lastmod>2026-12-12</lastmod> </sitemap>
+  <sitemap><loc>${ORIGEM}/api/static-routes.xml</loc><lastmod>2026-12-12</lastmod> </sitemap>
+  <sitemap><loc>https://outro-site.com.br/api/listing-routes/abc.xml</loc></sitemap>
+</sitemapindex>`;
+
+const LISTA = `<?xml version="1.0" encoding="UTF-8"?><urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">`
+  + `<url><loc>${ORIGEM}/imovel/terreno/venda/joanopolis/sp/bairro-do-rosario/TE0001_YASM</loc><lastmod>2025-09-19</lastmod><changefreq>weekly</changefreq><priority>1.0</priority></url>`
+  + `<url><loc>${ORIGEM}/imovel/casa/venda/cambui/mg/vale-do-itaim/CA0002_YASM</loc><lastmod>2026-10-30</lastmod><changefreq>weekly</changefreq><priority>1.0</priority></url>`
+  + `<url><loc>${ORIGEM}/imovel/terreno/venda/cambui/mg/vale-do-itaim/TE0002_YASM</loc><lastmod>2025-09-19</lastmod><changefreq>weekly</changefreq><priority>1.0</priority></url>`
+  + `<url><loc>${ORIGEM}/imovel/ponto/locacao/cambui/mg/vila-gloria/PT0005_YASM</loc><lastmod>2026-10-28</lastmod><changefreq>weekly</changefreq><priority>1.0</priority></url>`
+  + `<url><loc>${ORIGEM}/imovel/galpao-barracao/venda-e-locacao/cambui/mg/agua-comprida/BA0003_YASM</loc><lastmod>2025-09-19</lastmod><changefreq>weekly</changefreq><priority>1.0</priority></url>`
+  + `<url><loc>${ORIGEM}/imovel/apartamento/venda/cambui/mg/vila-mariana/AP0003_YASM</loc><lastmod>2026-11-20</lastmod></url>`
+  + `</urlset>`;
+
+const ROBOTS = `User-agent: Semrushbot-SA
+Allow: /
+User-agent: Semrushbot-SI
+Allow: /
+
+User-agent: Amazonbot
+Disallow: /
+
+User-agent: *
+Disallow: /dashboard
+Disallow: /proposta-compra
+Disallow: /proposta-locacao
+Disallow: /conheca/imobiliarias
+`;
+
+const AGENTE = 'OpuraMarketIntel/1.0 (OrcaCloud; contato@opura.com.br)';
+
+describe('site Arbo — mapa do site', () => {
+  it('acha só a lista de anúncios do próprio site', () => {
+    expect(rotasDeAnunciosArbo(SITEMAP, ORIGEM)).toEqual([`${ORIGEM}/api/listing-routes/511ba71d02ba1537564aab362b5d0523.xml`]);
+  });
+
+  it('mapa sem lista de anúncios (site que não é Arbo) devolve vazio', () => {
+    const wordpress = '<sitemapindex><sitemap><loc>https://www.diascorretoradeimoveis.com/wp-sitemap-posts-page-1.xml</loc></sitemap></sitemapindex>';
+    expect(rotasDeAnunciosArbo(wordpress, 'https://www.diascorretoradeimoveis.com')).toEqual([]);
+  });
+
+  it('fica só com venda da cidade, pelo caminho do link', () => {
+    const r = anunciosDoMapaArbo(LISTA, ORIGEM, 'Cambuí', 'MG');
+    expect(r.itens.map((x) => x.url.split('/').pop())).toEqual(['CA0002_YASM', 'TE0002_YASM', 'BA0003_YASM', 'AP0003_YASM']);
+    expect(r.itens[0].lastmod).toBe('2026-10-30');
+    expect(r.ignorados).toEqual({ 'outra cidade': 1, 'só aluguel': 1 });
+  });
+
+  it('cidade com acento e espaço vira o slug do caminho', () => {
+    const xml = `<urlset><url><loc>${ORIGEM}/imovel/casa/venda/corrego-do-bom-jesus/mg/anhumas/CA0099_YASM</loc></url></urlset>`;
+    const r = anunciosDoMapaArbo(xml, ORIGEM, 'Córrego do Bom Jesus', 'MG');
+    expect(r.itens).toEqual([{ url: `${ORIGEM}/imovel/casa/venda/corrego-do-bom-jesus/mg/anhumas/CA0099_YASM`, lastmod: null }]);
+  });
+
+  it('link de outro host no mapa não é seguido', () => {
+    const xml = '<urlset><url><loc>https://intranet.local/imovel/casa/venda/cambui/mg/centro/X</loc></url></urlset>';
+    const r = anunciosDoMapaArbo(xml, ORIGEM, 'Cambuí', 'MG');
+    expect(r.itens).toEqual([]);
+    expect(r.ignorados).toEqual({ 'link de outro site': 1 });
+  });
+});
+
+describe('site Arbo — robots.txt', () => {
+  it('o robots.txt real da Yasmin deixa ler /imovel/', () => {
+    expect(robotsPermite(ROBOTS, AGENTE, '/imovel/')).toBe(true);
+    expect(robotsPermite(ROBOTS, AGENTE, '/dashboard/x')).toBe(false);
+  });
+
+  it('sem robots.txt é permitido', () => {
+    expect(robotsPermite('', AGENTE, '/imovel/')).toBe(true);
+  });
+
+  it('Disallow: / para todos barra (robots.txt da Fonseca, Kenlo)', () => {
+    const kenlo = 'User-agent: Googlebot\nAllow: /\nDisallow: /api/*\n\nUser-agent: *\nAllow: /ads.txt\nDisallow: /\n';
+    expect(robotsPermite(kenlo, AGENTE, '/imovel/')).toBe(false);
+  });
+
+  it('grupo do nosso agente vale mais que o *', () => {
+    const r = 'User-agent: *\nDisallow: /\n\nUser-agent: OpuraMarketIntel\nAllow: /imovel/\n';
+    expect(robotsPermite(r, AGENTE, '/imovel/')).toBe(true);
+    expect(robotsPermite('User-agent: OpuraMarketIntel\nDisallow: /imovel\n', AGENTE, '/imovel/')).toBe(false);
+  });
+
+  it('regra mais longa vence; coringa e $', () => {
+    const r = 'User-agent: *\nDisallow: /imovel/\nAllow: /imovel/*/venda/\n';
+    expect(robotsPermite(r, AGENTE, '/imovel/casa/venda/x')).toBe(true);
+    expect(robotsPermite(r, AGENTE, '/imovel/casa/locacao/x')).toBe(false);
+    expect(robotsPermite('User-agent: *\nDisallow: /*.xml$\n', AGENTE, '/imovel/')).toBe(true);
+    expect(robotsPermite('User-agent: *\nDisallow:\n', AGENTE, '/imovel/')).toBe(true);
+  });
+});
+
+describe('site Arbo — o que ler em cada rodada', () => {
+  const it_ = (n: string, lastmod: string | null): ItemDoMapaArbo => ({ url: `${ORIGEM}/imovel/x/venda/cambui/mg/b/${n}`, lastmod });
+  const A = it_('A', '2026-12-01');
+  const B = it_('B', '2026-12-10');
+  const C = it_('C', '2026-11-01');
+  const D = it_('D', '2026-12-05');
+
+  it('primeira rodada: novos, o mais recente primeiro; já gravado não é relido', () => {
+    const r = escolherDetalhesArbo([A, B, C], { jaGravados: new Set([C.url]), lidoAte: null, semPreco: {} });
+    expect(r.fila.map((x) => [x.url.slice(-1), x.novo])).toEqual([['B', true], ['A', true]]);
+    expect(r.presentes).toEqual([C.url]);
+  });
+
+  it('depois: só relê o já gravado alterado desde lidoAte (≥), o mais antigo primeiro', () => {
+    const r = escolherDetalhesArbo([A, B, C, D], { jaGravados: new Set([A.url, B.url, C.url, D.url]), lidoAte: '2026-12-05', semPreco: {} });
+    expect(r.fila.map((x) => x.url.slice(-1))).toEqual(['D', 'B']);
+    expect(r.presentes.sort()).toEqual([A.url, C.url].sort());
+  });
+
+  it('novo que veio sem preço não é relido enquanto não mudar', () => {
+    const r = escolherDetalhesArbo([A, B], { jaGravados: new Set(), lidoAte: '2026-12-01', semPreco: { [A.url]: '2026-12-01', [B.url]: '2026-12-01' } });
+    expect(r.fila.map((x) => x.url.slice(-1))).toEqual(['B']);
+    expect(r.semPrecoMantidos).toEqual({ [A.url]: '2026-12-01' });
+  });
+
+  it('lidoAte: hoje sem pendência; segura no alterado mais antigo que ficou sem leitura', () => {
+    expect(novoLidoAte(null, [C], '2026-12-11')).toBe('2026-12-11');
+    expect(novoLidoAte('2026-12-01', [], '2026-12-11')).toBe('2026-12-11');
+    expect(novoLidoAte('2026-12-01', [B, D], '2026-12-11')).toBe('2026-12-05');
+    expect(novoLidoAte('2026-12-01', [it_('E', null)], '2026-12-11')).toBe('2026-12-01');
+  });
+});
+
+describe('site Arbo — página do anúncio e tipo de fonte', () => {
+  it('lê o anúncio pelo __NEXT_DATA__ (AP0003_YASM, reduzido)', () => {
+    const imovel = {
+      url_amiga: `${ORIGEM}/imovel/apartamento/venda/cambui/mg/vila-mariana/AP0003_YASM`,
+      imv_titulo: 'Apartamento à venda, Vila Mariana, Cambuí, MG', imv_preco_venda: 506000, imv_preco_locacao: null,
+      imv_ocultar_preco: false, imv_preco_cond: null, imv_preco_iptu: null, imv_area_util: 69, imv_area_construida: null,
+      imv_area_total: null, imv_area_terreno: 0, imv_qtd_dorm: 2, imv_qtd_suite: 1, imv_qtd_banheiros: 2, imv_qtd_vagas: 1,
+      imv_bairro: 'Vila Mariana', imv_cidade: 'Cambuí', imv_estado: 'MG', imv_hide_address_wl: true, imv_endereco: null,
+      imv_end_numero: null, imv_latitude: null, imv_longitude: null, imv_location: null,
+      tipo_imovel: { timv_nome: 'Apartamento' }, tipo_negocio: { tpng_nome: 'Venda' },
+    };
+    const html = `<html><head></head><body><script id="__NEXT_DATA__" type="application/json">${JSON.stringify({ props: { pageProps: { imovel } }, page: '/imovel/[...cod_gaia]' })}</script></body></html>`;
+    const r = lerAnuncioDaPagina(html, imovel.url_amiga);
+    expect(r.leitor).toBe('arbo');
+    expect(r.anuncio).toMatchObject({
+      url: imovel.url_amiga, preco: 506000, area: 69, quartos: 2, suites: 1, banheiros: 2, vagas: 1,
+      bairro: 'Vila Mariana', cidade: 'Cambuí', tipo: 'Apartamento', rua: null, lat: null,
+    });
+  });
+
+  it('tipo site_arbo existe e pode ter coleta diária', () => {
+    expect(TIPOS_DE_FONTE.site_arbo).toBe('Site de imobiliária (Arbo)');
+    expect(fonteTemColetaDiaria('site_arbo')).toBe(true);
+  });
+});

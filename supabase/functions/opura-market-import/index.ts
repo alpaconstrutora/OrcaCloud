@@ -105,6 +105,12 @@ import {
   urlDoDetalheConexao381,
   fonteEhConexao381,
   fonteTemColetaDiaria,
+  rotasDeAnunciosArbo,
+  anunciosDoMapaArbo,
+  robotsPermite,
+  escolherDetalhesArbo,
+  novoLidoAte,
+  type ItemDoMapaArbo,
   type AnuncioDaPagina,
   type BairroConhecido,
   type ConsultaGeo,
@@ -366,6 +372,13 @@ async function gravarFeed(admin: Admin, p: {
    * gravado — não só preço. Endereço e posição ficam como estão.
    */
   atualizarCadastro?: boolean;
+  /**
+   * Links que estão na fonte mas não foram relidos nesta rodada (site Arbo: o
+   * mapa do site diz que o anúncio continua lá, e só o que mudou é relido).
+   * Ganham `last_seen_at` e voltam a ativo, sem mexer no preço, e contam como
+   * presentes para as saídas.
+   */
+  presentes?: string[];
 }) {
   const { organizationId, cidade, bairros, geo, lido, origem, feedId, agora } = p;
   const vinculo = feedId ? { feed_id: feedId } : {};
@@ -449,6 +462,18 @@ async function gravarFeed(admin: Admin, p: {
   }
   const gravacao = await gravar(admin, registros);
 
+  const presentes = [...new Set(p.presentes ?? [])];
+  let mantidos = 0;
+  for (let i = 0; i < presentes.length; i += LOTE) {
+    const { data, error } = await admin.from('opura_market_listings')
+      .update({ last_seen_at: agora, listing_status: 'active', removed_at: null, ...vinculo })
+      .eq('organization_id', organizationId).eq('city_id', cidade.id)
+      .in('source_url', presentes.slice(i, i + LOTE))
+      .select('id');
+    if (error) throw new Error(`Falha ao atualizar anúncios que continuam na fonte: ${error.message}`);
+    mantidos += data?.length ?? 0;
+  }
+
   // Saídas: só para feed salvo, e nunca com um feed que veio sem a cidade.
   let saidas = 0;
   let saidasIgnoradas: string | null = null;
@@ -460,7 +485,7 @@ async function gravarFeed(admin: Admin, p: {
     if (error) throw new Error(`Falha ao buscar anúncios do feed: ${error.message}`);
     const r = anunciosQueSairam(
       (ativos ?? []).map((x: { id: string; source_url: string | null }) => ({ id: x.id, url: x.source_url })),
-      daCidade.map((a) => a.url),
+      [...daCidade.map((a) => a.url), ...presentes],
     );
     saidasIgnoradas = r.ignorado;
     for (let i = 0; i < r.ids.length; i += LOTE) {
@@ -473,7 +498,7 @@ async function gravarFeed(admin: Admin, p: {
   }
 
   return {
-    ...gravacao, atualizados, reativados, saidas, saidasIgnoradas,
+    ...gravacao, atualizados, reativados, mantidos, saidas, saidasIgnoradas,
     ...contarLocalizacao(registros), ignorados, lidos: lido.anuncios.length, falhaGeocodificacao: geo.falha(), cep: geo.usoCep(),
   };
 }
@@ -482,7 +507,12 @@ async function gravarFeed(admin: Admin, p: {
 async function registrarExecucao(admin: Admin, feedId: string, resultado: unknown, erro: string | null) {
   const agora = new Date().toISOString();
   await admin.from('opura_market_feeds')
-    .update({ ultima_execucao: agora, ultimo_resultado: resultado ?? null, ultimo_erro: erro, updated_at: agora })
+    // Erro não apaga o resultado anterior: o conector do site Arbo guarda nele até
+    // onde já leu, e perder isso faria as alterações do intervalo nunca serem
+    // relidas (plano 2026-12-11-opura-market-site-arbo, D5). A tela mostra o erro.
+    .update(erro
+      ? { ultima_execucao: agora, ultimo_erro: erro, updated_at: agora }
+      : { ultima_execucao: agora, ultimo_resultado: resultado ?? null, ultimo_erro: null, updated_at: agora })
     .eq('id', feedId);
 }
 
@@ -547,8 +577,114 @@ async function lerConexao381(admin: Admin, fonte: Fonte, cidade: Cidade, inicio:
   return { lido: { anuncios: final, ignorados } as FeedLido, total: primeira.total, detalhes };
 }
 
+/** O que a fonte do site Arbo guarda em `ultimo_resultado.siteArbo` entre rodadas. */
+interface EstadoSiteArbo { lidoAte: string | null; semPreco: Record<string, string | null> }
+
+function estadoSiteArbo(resultado: Record<string, unknown> | null | undefined): EstadoSiteArbo {
+  const e = resultado?.siteArbo as Partial<EstadoSiteArbo> | undefined;
+  const lidoAte = typeof e?.lidoAte === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(e.lidoAte) ? e.lidoAte : null;
+  const semPreco = e?.semPreco && typeof e.semPreco === 'object' && !Array.isArray(e.semPreco) ? e.semPreco : {};
+  return { lidoAte, semPreco };
+}
+
+/**
+ * Conector de site de imobiliária na plataforma Arbo (plano
+ * 2026-12-11-opura-market-site-arbo). Lê o robots.txt (recusa se barrar
+ * `/imovel/`), a lista COMPLETA de anúncios pelo mapa do site (sem ela não há
+ * saídas) e a página só do que precisa: novo, ou alterado desde a última leitura
+ * (`escolherDetalhesArbo`). Até `max_detalhes` páginas e ~55 s; ~1 s entre
+ * requisições, User-Agent identificado. Novo que fica sem página entra na próxima.
+ */
+async function lerSiteArbo(admin: Admin, fonte: Fonte, cidade: Cidade, inicio: number) {
+  const origem = new URL(fonte.url).origin;
+  let ultima = 0;
+  const buscar = async (url: string, accept: string, rotulo: string) => {
+    const espera = ultima + INTERVALO_MS - Date.now();
+    if (espera > 0) await new Promise((r) => setTimeout(r, espera));
+    ultima = Date.now();
+    return await buscarUrlPublica(new URL(url), { accept, maxBytes: MAX_PAGINA_BYTES, timeoutMs: 20_000, rotulo });
+  };
+
+  // robots.txt ausente (404/410) = sem restrição; qualquer outra falha derruba a rodada.
+  let robots = '';
+  try {
+    robots = await buscar(`${origem}/robots.txt`, 'text/plain', 'O robots.txt do site');
+  } catch (e) {
+    if (!/HTTP (404|410)\b/.test(e instanceof Error ? e.message : String(e))) throw e;
+  }
+  if (!robotsPermite(robots, AGENTE, '/imovel/')) {
+    throw new Error('O robots.txt do site não permite que robôs leiam os anúncios (/imovel/). A fonte não é lida.');
+  }
+
+  const rotas = rotasDeAnunciosArbo(await buscar(`${origem}/sitemap.xml`, 'application/xml,text/xml', 'O mapa do site'), origem);
+  if (rotas.length === 0) {
+    throw new Error('O mapa do site (sitemap.xml) não tem a lista de anúncios da plataforma Arbo. Por enquanto este conector só lê sites Arbo.');
+  }
+  // Lista completa: uma lista que falhe derruba a rodada (senão viraria "saída" em massa).
+  const porUrl = new Map<string, ItemDoMapaArbo>();
+  const ignorados: Record<string, number> = {};
+  for (const rota of rotas.slice(0, 20)) {
+    const lista = anunciosDoMapaArbo(await buscar(rota, 'application/xml,text/xml', 'A lista de anúncios do mapa do site'), origem, cidade.name, cidade.state);
+    for (const it of lista.itens) porUrl.set(it.url, it);
+    for (const [k, n] of Object.entries(lista.ignorados)) ignorados[k] = (ignorados[k] ?? 0) + n;
+  }
+  const itens = [...porUrl.values()];
+
+  // Quem já está gravado nesta organização e praça.
+  const jaGravados = new Set<string>();
+  const urls = itens.map((x) => x.url);
+  for (let i = 0; i < urls.length; i += LOTE) {
+    const { data, error } = await admin.from('opura_market_listings').select('source_url')
+      .eq('organization_id', fonte.organization_id).eq('city_id', cidade.id).in('source_url', urls.slice(i, i + LOTE));
+    if (error) throw new Error(`Falha ao buscar anúncios já importados: ${error.message}`);
+    for (const r of data ?? []) jaGravados.add(r.source_url);
+  }
+
+  const anterior = estadoSiteArbo(fonte.ultimo_resultado);
+  const escolha = escolherDetalhesArbo(itens, { jaGravados, lidoAte: anterior.lidoAte, semPreco: anterior.semPreco });
+  const presentes = [...escolha.presentes];
+  const semPreco: Record<string, string | null> = { ...escolha.semPrecoMantidos };
+  const naoLidos: ItemDoMapaArbo[] = [];
+  const max = maxDetalhesDaFonte(fonte.config);
+  const detalhes = { buscados: 0, semDetalhe: 0, adiados: 0, limite: max };
+  const final: AnuncioLido[] = [];
+  for (const it of escolha.fila) {
+    if (detalhes.buscados + detalhes.semDetalhe >= max || Date.now() - inicio > TEMPO_PARA_DETALHES_MS) {
+      detalhes.adiados++;
+      if (!it.novo) { presentes.push(it.url); naoLidos.push(it); }
+      continue;
+    }
+    try {
+      const pagina = lerAnuncioDaPagina(
+        await buscar(it.url, 'text/html,application/xhtml+xml,*/*;q=0.8', 'A página do anúncio'), it.url,
+      );
+      if (pagina.leitor !== 'arbo') throw new Error('a página não trouxe os dados do anúncio');
+      detalhes.buscados++;
+      if (!(pagina.anuncio.preco > 0)) {
+        semPreco[it.url] = it.lastmod;
+        if (!it.novo) presentes.push(it.url);
+        continue;
+      }
+      final.push({ ...pagina.anuncio, url: it.url });
+    } catch {
+      detalhes.semDetalhe++;
+      if (!it.novo) { presentes.push(it.url); naoLidos.push(it); }
+    }
+  }
+  const nSemPreco = Object.keys(semPreco).length;
+  if (nSemPreco) ignorados['sem preço de venda'] = (ignorados['sem preço de venda'] ?? 0) + nSemPreco;
+
+  const hoje = new Date().toISOString().slice(0, 10);
+  const siteArbo: EstadoSiteArbo = { lidoAte: novoLidoAte(anterior.lidoAte, naoLidos, hoje), semPreco };
+  return { lido: { anuncios: final, ignorados } as FeedLido, presentes, total: itens.length, detalhes, siteArbo };
+}
+
 /** Uma fonte salva, como vem de opura_market_feeds. */
-interface Fonte { id: string; organization_id: string; city_id: string; url: string; tipo: string; config: Record<string, unknown> | null }
+interface Fonte {
+  id: string; organization_id: string; city_id: string; url: string; tipo: string; config: Record<string, unknown> | null;
+  /** O resultado da última rodada boa: o conector do site Arbo guarda nele até onde já leu (`siteArbo`). */
+  ultimo_resultado?: Record<string, unknown> | null;
+}
 
 /**
  * Lê uma fonte salva pelo conector do tipo dela e grava como varredura completa
@@ -563,6 +699,7 @@ async function executarFonte(admin: Admin, fonte: Fonte, inicio: number) {
     let lido: FeedLido;
     let origem: string;
     let extra: Record<string, unknown> = {};
+    let presentes: string[] | undefined;
     if (fonte.tipo === 'vrsync') {
       lido = lerFeedVrsync(await baixarFeed(v.url));
       origem = `Feed ${v.url.hostname}`;
@@ -572,6 +709,12 @@ async function executarFonte(admin: Admin, fonte: Fonte, inicio: number) {
       // O mesmo nome do "Colar link": o anúncio colado antes é reconhecido pelo link e passa a ser da fonte.
       origem = 'Conexão 381';
       extra = { detalhes: r.detalhes, totalNaFonte: r.total };
+    } else if (fonte.tipo === 'site_arbo') {
+      const r = await lerSiteArbo(admin, fonte, cidade, inicio);
+      lido = r.lido;
+      presentes = r.presentes;
+      origem = `Site ${v.url.hostname.replace(/^www\./, '')}`.slice(0, 60);
+      extra = { detalhes: r.detalhes, totalNaFonte: r.total, siteArbo: r.siteArbo };
     } else {
       const rotulo = (TIPOS_DE_FONTE as Record<string, string>)[fonte.tipo] ?? fonte.tipo;
       throw new Error(`O conector "${rotulo}" ainda não está disponível.`);
@@ -581,7 +724,7 @@ async function executarFonte(admin: Admin, fonte: Fonte, inicio: number) {
       ...(await gravarFeed(admin, {
         organizationId: fonte.organization_id, cidade, bairros: bairrosDb ?? [],
         geo: criarGeocodificador(cidade, inicio, bairrosDb ?? []), lido, origem,
-        feedId: fonte.id, agora: new Date().toISOString(),
+        feedId: fonte.id, agora: new Date().toISOString(), presentes,
       })),
       ...extra,
     };
@@ -603,7 +746,7 @@ async function rodarAgendado(admin: Admin) {
   const inicio = Date.now();
   const hoje = inicioDoDiaUtc(new Date());
   const { data: fontes, error } = await admin
-    .from('opura_market_feeds').select('id, organization_id, city_id, url, tipo, config')
+    .from('opura_market_feeds').select('id, organization_id, city_id, url, tipo, config, ultimo_resultado')
     .eq('ativo', true)
     .or(`ultima_execucao.is.null,ultima_execucao.lt.${hoje}`)
     .order('ultima_execucao', { ascending: true, nullsFirst: true }).limit(50);
@@ -672,7 +815,7 @@ serve(async (req: Request) => {
   // "Importar agora": a fonte tem de ser da organização validada acima.
   if (modo === 'importar-fonte') {
     const { data: fonte } = await admin.from('opura_market_feeds')
-      .select('id, organization_id, city_id, url, tipo, config')
+      .select('id, organization_id, city_id, url, tipo, config, ultimo_resultado')
       .eq('id', corpo?.fonteId ?? '').eq('organization_id', organizationId).maybeSingle();
     if (!fonte) return json({ error: 'Fonte não encontrada nesta organização.' }, 404);
     const r = await executarFonte(admin, fonte as Fonte, Date.now());

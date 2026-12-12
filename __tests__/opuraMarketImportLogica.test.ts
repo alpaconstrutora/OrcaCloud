@@ -400,6 +400,6 @@ describe('fontes · plano 2026-10-10-opura-market-fontes, Fase A', () => {
   });
 
   it('todo tipo aceito no banco tem rótulo', () => {
-    expect(Object.keys(TIPOS_DE_FONTE).sort()).toEqual(['api_conexao381', 'portal_olx', 'portal_zap', 'vrsync']);
+    expect(Object.keys(TIPOS_DE_FONTE).sort()).toEqual(['api_conexao381', 'portal_olx', 'portal_zap', 'site_arbo', 'vrsync']);
   });
 });

@@ -94,11 +94,13 @@ export interface ResultadoImportacaoMercado {
   ignorados?: Record<string, number>;
   /** Feed salvo: anúncios que tinham saído e voltaram. */
   reativados?: number;
+  /** Site Arbo: anúncios que continuam no site sem mudança (não relidos nesta rodada). */
+  mantidos?: number;
   /** Feed salvo: anúncios que deixaram de vir no XML (vendidos ou retirados). */
   saidas?: number;
   /** Por que as saídas não foram registradas nesta execução, se não foram. */
   saidasIgnoradas?: string | null;
-  /** API da Conexão 381 (Fase D): detalhes buscados nesta rodada e novos que ficaram para a próxima. */
+  /** API da Conexão 381 e site Arbo: anúncios lidos no site nesta rodada e os que ficaram para a próxima. */
   detalhes?: { buscados: number; semDetalhe: number; adiados: number; limite: number };
   totalNaFonte?: number;
 }
@@ -107,13 +109,14 @@ export interface ResultadoImportacaoMercado {
  * Conectores de fonte (mesmos valores do CHECK de opura_market_feeds.tipo).
  * Plano 2026-10-10-opura-market-fontes.
  */
-export type TipoDeFonteMercado = 'vrsync' | 'api_conexao381' | 'portal_zap' | 'portal_olx';
+export type TipoDeFonteMercado = 'vrsync' | 'api_conexao381' | 'portal_zap' | 'portal_olx' | 'site_arbo';
 
 export const ROTULO_DA_FONTE: Record<TipoDeFonteMercado, string> = {
   vrsync: 'Feed XML (VRSync)',
   api_conexao381: 'API do site da Conexão 381',
   portal_zap: 'ZAP Imóveis e VivaReal',
   portal_olx: 'OLX',
+  site_arbo: 'Site de imobiliária (Arbo)',
 };
 
 /**

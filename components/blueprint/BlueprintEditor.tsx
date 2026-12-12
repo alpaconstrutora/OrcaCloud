@@ -13785,7 +13785,8 @@ export default function BlueprintEditor({ study, branchId, onBack, onTrocarRamo,
       recarregarCatalogoDeTipos();
     },
   };
-  // Frente 3c (11/12/2026): móveis/louças e escadas com o editor de variações. "No desenho" = peças com o NOME do modelo;
+  // Frente 3c (11/12/2026): móveis/louças e escadas com o editor de variações (guarda-corpo, muro e vaga desde 12/12/2026).
+  // "No desenho" = peças com o NOME do modelo;
   // gravar segue o desenho da esquadria (3b): grava, depois pergunta se as peças DESTE desenho seguem o modelo novo.
   const propsDosModelosDoCatalogo: NonNullable<React.ComponentProps<typeof TelaModelosDeComponentes>['modelosDoCatalogo']> = {
     usos: (familia, nome) => pecasComModelo(editor.model, familia, [nome]),

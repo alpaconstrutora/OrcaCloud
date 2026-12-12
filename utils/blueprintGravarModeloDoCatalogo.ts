@@ -10,10 +10,29 @@
  *     o `modelo` segue sempre o nome novo. O tipo de base nunca muda (o modelo não troca o tipo — decisão de 11/12);
  *   - a peça se reconhece pelo `modelo` gravado nela (o nome), na família; peça sem modelo nunca é alcançada.
  * As dependências (serviço, desenho, pergunta) vêm de quem chama — o `BlueprintEditor`.
+ *
+ * GUARDA-CORPO, MURO E VAGA (12/12/2026, `docs/planos/2026-12-12-guarda-corpo-muro-vaga-no-editor-comum.md`): a mesma
+ * regra. No guarda-corpo, a lista de peças segue inteira (a peça com a lista do modelo antigo recebe a nova — inclusive
+ * "sem lista"; a peça com lista própria fica) e a espessura ausente na peça vale a nominal. No muro, a mureta só segue
+ * quando o muro continua misto (o kernel tira a mureta de quem deixa de ser e põe a padrão em quem passa a ser).
  */
-import { applyBatch, CATALOGO_DE_COMPONENTES, PARTES_DA_ESCADA, PARTES_DO_COMPONENTE, temEscolhaDeAguaQuente, type BlueprintModel, type Command, type Componente, type Escada } from './blueprintKernel';
+import {
+  applyBatch,
+  CATALOGO_DE_COMPONENTES,
+  ESPESSURA_NOMINAL_DO_GUARDA_CORPO_MM,
+  PARTES_DA_ESCADA,
+  PARTES_DO_COMPONENTE,
+  temEscolhaDeAguaQuente,
+  type BlueprintModel,
+  type Command,
+  type Componente,
+  type Escada,
+  type GuardaCorpo,
+  type Muro,
+  type Vaga,
+} from './blueprintKernel';
 import { materiaisDasPartes } from './blueprintPartesDoComponente';
-import type { PropriedadesDeComponente, PropriedadesDeEscada, PropriedadesDoTipo } from './blueprintTipos';
+import type { PropriedadesDeComponente, PropriedadesDeEscada, PropriedadesDeGuardaCorpo, PropriedadesDeMuro, PropriedadesDeVaga, PropriedadesDoTipo } from './blueprintTipos';
 import type { FamiliaComVariacoes } from './blueprintVariacoesDoCatalogo';
 
 export interface ModeloDoCatalogo {
@@ -50,8 +69,21 @@ export interface DepsDaGravacaoDoCatalogo {
   avisar: (texto: string) => void;
 }
 
-function pecasDaFamilia(model: BlueprintModel, familia: FamiliaComVariacoes): (Componente | Escada)[] {
-  return familia === 'COMPONENTE' ? (model.componentes ?? []) : (model.stairs ?? []);
+type PecaDoCatalogo = Componente | Escada | GuardaCorpo | Muro | Vaga;
+
+function pecasDaFamilia(model: BlueprintModel, familia: FamiliaComVariacoes): PecaDoCatalogo[] {
+  switch (familia) {
+    case 'COMPONENTE':
+      return model.componentes ?? [];
+    case 'ESCADA':
+      return model.stairs ?? [];
+    case 'GUARDA_CORPO':
+      return model.guardaCorpos ?? [];
+    case 'MURO':
+      return model.muros ?? [];
+    case 'VAGA':
+      return model.vagas ?? [];
+  }
 }
 
 /** Quantas peças do desenho usam algum destes nomes de modelo, na família. */
@@ -116,6 +148,58 @@ function comandoDaEscada(e: Escada, antes: PropriedadesDeEscada, depois: Proprie
   return Object.keys(campos).length > 2 ? campos : null;
 }
 
+function comandoDoGuardaCorpo(g: GuardaCorpo, antes: PropriedadesDeGuardaCorpo, depois: PropriedadesDeGuardaCorpo, nome: string, comMedidas: boolean): Command | null {
+  const campos: Extract<Command, { type: 'SetGuardaCorpoProps' }> = { type: 'SetGuardaCorpoProps', guardaCorpoId: g.id };
+  for (const k of ['tipo', 'material', 'itemCode', 'descricao'] as const) {
+    const v = seguir(g[k], antes[k], depois[k]);
+    if (v !== g[k]) Object.assign(campos, { [k]: v });
+  }
+  if (comMedidas) {
+    const altura = seguir(g.alturaMm, antes.alturaMm, depois.alturaMm);
+    if (altura !== g.alturaMm) campos.alturaMm = altura;
+    // Sem espessura na peça vale a nominal — a mesma que o desenho e a área usam.
+    const daPeca = g.espessuraMm ?? ESPESSURA_NOMINAL_DO_GUARDA_CORPO_MM;
+    const espessura = seguir(daPeca, antes.espessuraMm, depois.espessuraMm);
+    if (espessura !== daPeca) campos.espessuraMm = espessura;
+  }
+  const pecas = seguir(g.pecas?.length ? g.pecas : null, antes.pecas?.length ? antes.pecas : null, depois.pecas?.length ? depois.pecas : null);
+  if (!mesmo(pecas, g.pecas?.length ? g.pecas : null)) campos.pecas = pecas;
+  if (g.modelo !== nome) campos.modelo = nome;
+  return Object.keys(campos).length > 2 ? campos : null;
+}
+
+function comandoDoMuro(m: Muro, antes: PropriedadesDeMuro, depois: PropriedadesDeMuro, nome: string, comMedidas: boolean): Command | null {
+  const campos: Extract<Command, { type: 'SetMuroProps' }> = { type: 'SetMuroProps', muroId: m.id };
+  const tipo = seguir(m.tipo, antes.tipo, depois.tipo);
+  if (tipo !== m.tipo) campos.tipo = tipo;
+  if (comMedidas) {
+    for (const k of ['alturaMm', 'espessuraMm'] as const) {
+      const v = seguir(m[k], antes[k], depois[k]);
+      if (v !== m[k]) campos[k] = v;
+    }
+    // Só no misto. Virando misto, a peça sem mureta recebe a do modelo; continuando misto, a regra do override.
+    if (tipo === 'MURETA_COM_GRADE' && depois.alturaDaMuretaMm !== undefined) {
+      const mureta = m.tipo === 'MURETA_COM_GRADE' ? seguir(m.alturaDaMuretaMm, antes.alturaDaMuretaMm, depois.alturaDaMuretaMm) : depois.alturaDaMuretaMm;
+      if (mureta !== m.alturaDaMuretaMm && mureta !== undefined) campos.alturaDaMuretaMm = mureta;
+    }
+  }
+  if (m.modelo !== nome) campos.modelo = nome;
+  return Object.keys(campos).length > 2 ? campos : null;
+}
+
+function comandoDaVaga(v: Vaga, antes: PropriedadesDeVaga, depois: PropriedadesDeVaga, nome: string, comMedidas: boolean): Command | null {
+  const campos: Extract<Command, { type: 'SetVagaProps' }> = { type: 'SetVagaProps', vagaId: v.id };
+  const tipo = seguir(v.tipo, antes.tipo, depois.tipo);
+  if (tipo !== v.tipo) campos.tipo = tipo;
+  // As medidas vão SEMPRE junto com a troca de tipo: sem elas o kernel põe as do tipo novo (`DIMENSAO_DA_VAGA`).
+  const larguraMm = comMedidas ? seguir(v.larguraMm, antes.larguraMm, depois.larguraMm) : v.larguraMm;
+  const comprimentoMm = comMedidas ? seguir(v.comprimentoMm, antes.comprimentoMm, depois.comprimentoMm) : v.comprimentoMm;
+  if (larguraMm !== v.larguraMm || campos.tipo) campos.larguraMm = larguraMm;
+  if (comprimentoMm !== v.comprimentoMm || campos.tipo) campos.comprimentoMm = comprimentoMm;
+  if (v.modelo !== nome) campos.modelo = nome;
+  return Object.keys(campos).length > 2 ? campos : null;
+}
+
 /**
  * Os comandos (num lote) que levam as peças de cada `antes` ao `depois`. A peça que o kernel recusa com as medidas
  * novas fica com as dela e o resto atualiza (`comMedidaAntiga`); a que nem assim passa fica como estava
@@ -149,6 +233,15 @@ export function comandosParaAtualizarPecasDoCatalogo(
       }
       if (familia === 'ESCADA' && antes.propriedades.familia === 'ESCADA' && depois.propriedades.familia === 'ESCADA') {
         return comandoDaEscada(p as Escada, antes.propriedades, depois.propriedades, depois.nome, comMedidas);
+      }
+      if (familia === 'GUARDA_CORPO' && antes.propriedades.familia === 'GUARDA_CORPO' && depois.propriedades.familia === 'GUARDA_CORPO') {
+        return comandoDoGuardaCorpo(p as GuardaCorpo, antes.propriedades, depois.propriedades, depois.nome, comMedidas);
+      }
+      if (familia === 'MURO' && antes.propriedades.familia === 'MURO' && depois.propriedades.familia === 'MURO') {
+        return comandoDoMuro(p as Muro, antes.propriedades, depois.propriedades, depois.nome, comMedidas);
+      }
+      if (familia === 'VAGA' && antes.propriedades.familia === 'VAGA' && depois.propriedades.familia === 'VAGA') {
+        return comandoDaVaga(p as Vaga, antes.propriedades, depois.propriedades, depois.nome, comMedidas);
       }
       return null;
     };

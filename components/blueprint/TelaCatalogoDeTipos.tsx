@@ -46,13 +46,8 @@ interface Props {
   /** Copia os tipos ativos para outra organização (quem chama abre o modal de organização). */
   onCopiar: (lista: SementeDeTipo[]) => Promise<void>;
   /**
-   * Guarda-corpo por peças (10/12/2026): uma seção a mais no drawer de propriedades, abaixo dos campos numéricos — o que
-   * ela muda (`mudar`) vai junto ao gravar. Recebe as propriedades com os números já digitados. Ausente = sem seção.
-   */
-  secaoExtra?: (propriedades: PropriedadesDoTipo, mudar: (p: PropriedadesDoTipo) => void) => React.ReactNode;
-  /**
-   * Frente 3c: o editor com variações da família (móvel/louça, escada). Presente, "Editar" e "Novo modelo" o abrem — null
-   * = novo — no lugar do drawer de propriedades e do "Novo" por padrão.
+   * Frente 3c: o editor com variações da família (móvel/louça, escada; guarda-corpo, muro e vaga desde 12/12/2026).
+   * Presente, "Editar" e "Novo modelo" o abrem — null = novo — no lugar do drawer de propriedades e do "Novo" por padrão.
    */
   onAbrirEditor?: (t: TipoDoCatalogo | null) => void;
   /** Frente 3c: as peças que usam o modelo (pelo nome gravado na peça) — substitui a contagem por assinatura. */
@@ -68,7 +63,7 @@ const COLUNAS: StandardTableColumn[] = [
   { key: 'status', label: 'Status', width: 90 },
 ];
 
-export default function TelaCatalogoDeTipos({ tipos: todos, familias, nomeDoItem = 'tipo', onCriar, carregando, indisponivel, usos, nomeDaOrg, mostrarOrg, onRenomear, onEditarPropriedades, onAtivar, onExcluir, onSemear, onCopiar, secaoExtra, onAbrirEditor, usoDoTipo }: Props) {
+export default function TelaCatalogoDeTipos({ tipos: todos, familias, nomeDoItem = 'tipo', onCriar, carregando, indisponivel, usos, nomeDaOrg, mostrarOrg, onRenomear, onEditarPropriedades, onAtivar, onExcluir, onSemear, onCopiar, onAbrirEditor, usoDoTipo }: Props) {
   const usosDe = (t: TipoDoCatalogo) => (usoDoTipo ? usoDoTipo(t) : usosDoTipo(t, usos));
   const confirmar = useConfirm();
   const [editando, setEditando] = useState<{ id: string; nome: string } | null>(null);
@@ -125,7 +120,6 @@ export default function TelaCatalogoDeTipos({ tipos: todos, familias, nomeDoItem
 
   async function salvarPropriedades() {
     if (!propriedades || !onEditarPropriedades) return;
-    // `base`: as propriedades com o que a seção extra mudou (as peças do guarda-corpo); os números vêm dos campos.
     const r = aplicarCamposAoTipo(propriedades.base, propriedades.valores);
     if ('erro' in r) {
       setPropriedades({ ...propriedades, erro: r.erro });
@@ -329,7 +323,6 @@ export default function TelaCatalogoDeTipos({ tipos: todos, familias, nomeDoItem
           </SheetHeader>
           <SheetPanel className="p-6">
             <div className="space-y-3" data-testid="propriedades-do-tipo">
-            {/* O erro vai NO TOPO: a seção extra (peças do guarda-corpo) é uma tabela, e nada fica abaixo de tabela. */}
             {propriedades.erro && <p className="rounded-[6px] border border-red-200 bg-red-50 px-3 py-2 text-xs text-red-800" data-testid="erro-das-propriedades">{propriedades.erro}</p>}
             {camposEditaveisDoTipo(propriedades.tipo.propriedades).map((c) => (
               <label key={c.chave} className="flex items-center justify-between gap-3 text-sm text-slate-700">
@@ -343,13 +336,6 @@ export default function TelaCatalogoDeTipos({ tipos: todos, familias, nomeDoItem
                 />
               </label>
             ))}
-            {secaoExtra?.(
-              (() => {
-                const r = aplicarCamposAoTipo(propriedades.base, propriedades.valores);
-                return 'erro' in r ? propriedades.base : r.propriedades;
-              })(),
-              (p) => setPropriedades({ ...propriedades, base: p, erro: null }),
-            )}
             </div>
           </SheetPanel>
           <SheetFooter>

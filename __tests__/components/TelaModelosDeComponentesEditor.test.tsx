@@ -8,6 +8,9 @@ import React from 'react';
 import { render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { describe, expect, it, vi } from 'vitest';
+
+vi.mock('../../components/espelho3d/webglDisponivel', () => ({ webglDisponivel: () => false }));
+
 import TelaModelosDeComponentes from '../../components/blueprint/TelaModelosDeComponentes';
 import { ConfirmProvider } from '../../components/ui/confirm';
 import type { TipoDoCatalogo } from '../../utils/blueprintCatalogoDeTipos';
@@ -22,15 +25,19 @@ const VASO: TipoDoCatalogo = {
   active: true,
 };
 const ESCADA: TipoDoCatalogo = { id: 'e1', organizationId: 'o1', familia: 'ESCADA', nome: 'E1 · 120', propriedades: { familia: 'ESCADA', tipo: 'ESCADA', larguraMm: 1200, alvoEspelhoMm: 175, grupo: 'E1' }, active: true };
+// 12/12/2026: guarda-corpo, muro e vaga no editor comum — modelos ANTIGOS (sem grupo), como os que já estão no banco.
+const GC: TipoDoCatalogo = { id: 'g1', organizationId: 'o1', familia: 'GUARDA_CORPO', nome: 'GC da varanda', propriedades: { familia: 'GUARDA_CORPO', tipo: 'GUARDA_CORPO', material: 'VIDRO', alturaMm: 1100, espessuraMm: 50, itemCode: '', descricao: '' }, active: true };
+const MURO: TipoDoCatalogo = { id: 'm1', organizationId: 'o1', familia: 'MURO', nome: 'Muro de divisa', propriedades: { familia: 'MURO', tipo: 'ALVENARIA', alturaMm: 2000, espessuraMm: 150 }, active: true };
+const VAGA: TipoDoCatalogo = { id: 'q1', organizationId: 'o1', familia: 'VAGA', nome: 'Vaga comum', propriedades: { familia: 'VAGA', tipo: 'COMUM', larguraMm: 2500, comprimentoMm: 5000 }, active: true };
 
 function montar() {
-  const usos = vi.fn((familia: string, nome: string) => (familia === 'COMPONENTE' && nome === 'Vaso R · 40' ? 2 : 0));
+  const usos = vi.fn((familia: string, nome: string) => (familia === 'COMPONENTE' && nome === 'Vaso R · 40' ? 2 : familia === 'GUARDA_CORPO' && nome === 'GC da varanda' ? 3 : 0));
   const onGravar = vi.fn(nada);
   render(
     <ConfirmProvider>
       <TelaModelosDeComponentes
         catalogo={{
-          tipos: [VASO, ESCADA],
+          tipos: [VASO, ESCADA, GC, MURO, VAGA],
           carregando: false, indisponivel: null, usos: new Map(), nomeDaOrg: () => 'Org', mostrarOrg: false,
           onRenomear: nada, onAtivar: nada, onExcluir: nada, onSemear: nada, onCopiar: nada, onCriar: nada, onEditarPropriedades: nada,
         }}
@@ -83,5 +90,44 @@ describe('Modelos de móvel, louça e escada na tela', () => {
     expect(screen.getByTestId('modelo-de-escada')).toBeTruthy();
     await user.click(screen.getByTestId('gravar-modelo-de-escada'));
     expect(onGravar).toHaveBeenCalledWith(expect.objectContaining({ familia: 'ESCADA', atualizar: [expect.objectContaining({ id: 'e1' })] }));
+  });
+});
+
+describe('Guarda-corpos, Muros e portões e Vagas no editor comum (12/12/2026)', () => {
+  const casos = [
+    { aba: /^Guarda-corpos/, modelo: GC, editor: 'modelo-de-guarda-corpo', familia: 'GUARDA_CORPO' },
+    { aba: /^Muros e portões/, modelo: MURO, editor: 'modelo-de-muro', familia: 'MURO' },
+    { aba: /^Vagas/, modelo: VAGA, editor: 'modelo-de-vaga', familia: 'VAGA' },
+  ] as const;
+
+  for (const c of casos) {
+    it(`${c.familia}: Editar abre o editor da família; o caminho antigo (propriedades, renomear) não aparece`, async () => {
+      const { usos, user } = montar();
+      await user.click(screen.getByRole('tab', { name: c.aba }));
+      expect(screen.queryByRole('button', { name: `Editar propriedades de ${c.modelo.nome}` })).toBeNull();
+      expect(screen.queryByRole('button', { name: `Renomear ${c.modelo.nome}` })).toBeNull();
+      expect(usos).toHaveBeenCalledWith(c.familia, c.modelo.nome);
+      await user.click(screen.getByRole('button', { name: `Editar ${c.modelo.nome}` }));
+      expect(screen.getByTestId(c.editor)).toBeTruthy();
+      expect(screen.getByLabelText('Nome do modelo')).toHaveValue(c.modelo.nome);
+    });
+
+    it(`${c.familia}: "Novo modelo" abre o editor vazio, não o drawer "Novo" por padrão`, async () => {
+      const { user } = montar();
+      await user.click(screen.getByRole('tab', { name: c.aba }));
+      await user.click(screen.getByRole('button', { name: /Novo modelo/ }));
+      expect(screen.getByTestId(c.editor)).toBeTruthy();
+      expect(screen.queryByTestId('novo-modelo')).toBeNull();
+      expect(screen.getByLabelText('Nome do modelo')).toHaveValue('');
+    });
+  }
+
+  it('Guarda-corpos: "No desenho" conta pelo nome do modelo; gravar entrega a gravação da família', async () => {
+    const { onGravar, user } = montar();
+    await user.click(screen.getByRole('tab', { name: /^Guarda-corpos/ }));
+    expect(screen.getByTestId('usos-g1').textContent).toBe('3');
+    await user.click(screen.getByRole('button', { name: 'Editar GC da varanda' }));
+    await user.click(screen.getByTestId('gravar-modelo-de-guarda-corpo'));
+    expect(onGravar).toHaveBeenCalledWith(expect.objectContaining({ familia: 'GUARDA_CORPO', atualizar: [expect.objectContaining({ id: 'g1' })] }));
   });
 });

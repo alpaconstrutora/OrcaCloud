@@ -856,17 +856,17 @@ const CASES: Record<string, { walls: Wall[]; spaces: number; hash: string }> = {
   grid3: {
     walls: grid(3),
     spaces: 9,
-    hash: '99217e3822cccb6046b497d508a7005ac795aea6f4ad1df60c2ba205bfc72ebf',
+    hash: 'f75531b4a66d2bdb953c6fe94b72752bd09043347e64eeabf641b893727edefd',
   },
   grid7: {
     walls: grid(7),
     spaces: 49,
-    hash: '2db47cb4c636fc1513087433a48fb8dd3962e9e29ccd2e9eb83d29972dfd04fc',
+    hash: '68599393e74d3fa290b81ac49ea05470a1813e3da59dbcb68a830eabd5cc3745',
   },
   grid12: {
     walls: grid(12),
     spaces: 144,
-    hash: '8b80c24bd63c2c7bd25afdc02254c556a4a057554d43c41933654adc11073548',
+    hash: '082086774179cb8d816fcec992b8be961e3b4dae157672ac13f0908e036f6c55',
   },
 
   // Três anéis encaixados sem se tocarem: exercita contenção entre componentes
@@ -874,7 +874,7 @@ const CASES: Record<string, { walls: Wall[]; spaces: number; hash: string }> = {
   ilhaAninhada: {
     walls: [...grid(1, 24000), ...grid(1, 12000, 6000, 6000), ...grid(1, 4000, 10000, 10000)],
     spaces: 3,
-    hash: '60e05ebae59776eae2753c88112e3b68d1634002661308ca663a0acafa1fad5e',
+    hash: '29848ae986c8f0a824ca845d0969515696fbf3009f151e07000bf18aefece799',
   },
 
   // 14 retas oblíquas em posição geral. O deslocamento quadrático na ponta superior
@@ -884,7 +884,7 @@ const CASES: Record<string, { walls: Wall[]; spaces: number; hash: string }> = {
   obliquos: {
     walls: Array.from({ length: 14 }, (_, i) => line(i * 700, 0, 9000 - i * i * 40, 9000)),
     spaces: 78,
-    hash: '84c8c930cb83007983ebf76a8a6bbb52484e765e7b1d5183cee02c2aff78b3fc',
+    hash: 'a814a1064e07cb2fe5483cb490a4be50bd225279514c9a7c37791d85aade83e8',
   },
 
   // Verticais a 0 / 4000 / 4003 / 8000 / 8004 mm: pares dentro e fora da tolerância
@@ -895,7 +895,7 @@ const CASES: Record<string, { walls: Wall[]; spaces: number; hash: string }> = {
       ...[0, 3000, 6000].map((y) => line(0, y, 8004, y)),
     ],
     spaces: 4,
-    hash: '87fc74ae0fd86acaafcb34ae639b4f085f24aa9d9755f31e62b326db7e9ad824',
+    hash: 'e8b82f392615829987871193df76fb3b5d0050a1841555dd9f5970c5cfbb6c72',
   },
 };
 

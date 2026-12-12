@@ -88,7 +88,7 @@ const irParaContasAPagar = async () => {
     await screen.findAllByText('010 - Galeria Altavista');
     fireEvent.click(screen.getAllByRole('button', { name: /^Financeiro$/ })[0]);
     fireEvent.click(await screen.findByRole('button', { name: 'Contas a pagar' }));
-    await screen.findByText('Portaria terceirizada');
+    await screen.findAllByText('Portaria terceirizada');
 };
 
 describe('SindicoPortal', () => {
@@ -231,7 +231,7 @@ describe('SindicoPortal', () => {
         await screen.findAllByText('010 - Galeria Altavista');
         fireEvent.click(screen.getAllByRole('button', { name: /^Financeiro$/ })[0]);
         fireEvent.click(await screen.findByRole('button', { name: 'Contas a receber' }));
-        await screen.findByText('Aluguel do salão');
+        await screen.findAllByText('Aluguel do salão');
         const desfazer = naTabela().getByRole('button', { name: 'Desfazer' });
         expect((desfazer as HTMLButtonElement).disabled).toBe(true);
         expect(desfazer.parentElement?.getAttribute('title')).toMatch(/extrato/);
@@ -253,7 +253,7 @@ describe('SindicoPortal', () => {
         await screen.findAllByText('010 - Galeria Altavista');
         fireEvent.click(screen.getAllByRole('button', { name: /^Financeiro$/ })[0]);
         fireEvent.click(await screen.findByRole('button', { name: 'Contas bancárias' }));
-        expect(await screen.findByText('Sicredi Condomínio')).toBeTruthy();
+        expect((await screen.findAllByText('Sicredi Condomínio')).length).toBeGreaterThan(0);
         expect(getContas).toHaveBeenCalledWith({ token: 'tok' }, 'c1');
         const editar = within(screen.getByRole('table')).getAllByRole('button', { name: 'Editar' }) as HTMLButtonElement[];
         expect(editar[0].disabled).toBe(false);
@@ -275,7 +275,7 @@ describe('SindicoPortal', () => {
         await screen.findAllByText('010 - Galeria Altavista');
         fireEvent.click(screen.getAllByRole('button', { name: /^Financeiro$/ })[0]);
         fireEvent.click(await screen.findByRole('button', { name: 'Extrato e conciliação' }));
-        expect(await screen.findByText('TARIFA PACOTE')).toBeTruthy();
+        expect((await screen.findAllByText('TARIFA PACOTE')).length).toBeGreaterThan(0);
         expect(getExtrato).toHaveBeenCalledWith({ token: 'tok' }, 'a1', expect.stringMatching(/-01$/), expect.any(String));
         const tabela = within(screen.getByRole('table'));
         expect((tabela.getByRole('button', { name: 'Desfazer' }) as HTMLButtonElement).disabled).toBe(false);

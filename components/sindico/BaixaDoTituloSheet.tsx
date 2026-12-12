@@ -84,7 +84,7 @@ export const BaixaDoTituloSheet: React.FC<BaixaProps> = ({ titulo, identidade, c
                 {titulo && (
                     <div className="bg-white p-6 rounded-[10px] border border-gray-100 shadow-sm space-y-4">
                         <Resumo titulo={titulo} />
-                        <div className="grid grid-cols-2 gap-x-6 gap-y-4">
+                        <div className="grid grid-cols-1 sm:grid-cols-2 gap-x-6 gap-y-4">
                             <div className="space-y-1.5">
                                 <label className={ROTULO} htmlFor="baixa-data">Data do {palavra} *</label>
                                 <input id="baixa-data" type="date" className={CAMPO} value={data} max={hoje} onChange={e => setData(e.target.value)} />

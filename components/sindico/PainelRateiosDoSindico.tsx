@@ -110,7 +110,9 @@ const PainelRateiosDoSindico: React.FC<Props> = ({ identidade, rateios, condomin
                 />
                 {lista.length === 0 ? (
                     <p className="px-5 pb-5 text-sm text-gray-500">Nenhum rateio em aberto ou fechado neste condomínio.</p>
-                ) : (
+                ) : (<>
+                    {/* No toque o title não aparece: no celular o motivo vai escrito, no topo e na linha. */}
+                    {motivoBase && <p className="md:hidden px-4 pb-3 text-[13px] text-[#5F6573]">{motivoBase}</p>}
                     <ul className="divide-y divide-[#ECECEF] border-t border-[#ECECEF]">
                         {lista.map(r => {
                             const sit = situacaoDoRateio(r);
@@ -120,8 +122,13 @@ const PainelRateiosDoSindico: React.FC<Props> = ({ identidade, rateios, condomin
                             const mCotas = motivoNaoGeraCotas(r, motivoBase);
                             const mCancelar = motivoNaoCancelaRateio(r, motivoBase);
                             const geradas = r.cotas.filter(c => !!c.tituloStatus).length;
+                            const motivosDaLinha = [...new Set([
+                                mCancelar,
+                                r.status === 'RASCUNHO' && exigeAprovacao ? mDevolver : null,
+                                r.status === 'RASCUNHO' ? mFechar : mCotas,
+                            ].filter((m): m is string => !!m && m !== motivoBase))];
                             return (
-                                <li key={r.id} className="px-5 py-4 flex flex-wrap items-start justify-between gap-4">
+                                <li key={r.id} className="px-4 md:px-5 py-4 flex flex-wrap items-start justify-between gap-4">
                                     <div className="min-w-0">
                                         <div className="flex flex-wrap items-center gap-2">
                                             <span className="text-sm font-semibold text-[#1F2430]">
@@ -169,13 +176,16 @@ const PainelRateiosDoSindico: React.FC<Props> = ({ identidade, rateios, condomin
                                             </ComMotivo>
                                         )}
                                     </div>
+                                    {motivosDaLinha.length > 0 && (
+                                        <p className="md:hidden w-full -mt-2 text-[12px] text-[#5F6573]">{motivosDaLinha.join(' ')}</p>
+                                    )}
                                 </li>
                             );
                         })}
                     </ul>
-                )}
+                </>)}
                 {motivoBase && (
-                    <p className="px-5 pb-4 text-xs text-gray-500">{motivoBase}</p>
+                    <p className={`${lista.length > 0 ? 'hidden md:block ' : ''}px-5 pb-4 text-xs text-gray-500`}>{motivoBase}</p>
                 )}
             </PortalCard>
 

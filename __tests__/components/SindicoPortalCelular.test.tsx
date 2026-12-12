@@ -9,6 +9,8 @@
  *  4. a folha de conta mostra quem é e só oferece "Sair" quando há login por e-mail;
  *  5. a prévia ("Ver no celular") reserva a faixa do entalhe; o aparelho usa a área segura.
  *  6. F2: Chamados e Unidades viram lista no celular, com as ações e o contato à vista.
+ *  7. F3: as 8 sub-abas do Financeiro viram um seletor; contas a pagar viram lista, e o
+ *     motivo das ações desligadas vai ESCRITO (no toque o title não aparece).
  * O botão "Ver no celular" do Portal do Condomínio se confere no navegador (F5).
  * (O jsdom não aplica CSS: o `md:hidden` está no DOM, e é por ele que se testa.)
  */
@@ -29,6 +31,8 @@ vi.mock('../../services/sindicoPortalService', async (importOriginal) => ({
 }));
 
 import SindicoPortal from '../../components/sindico/SindicoPortal';
+import TabelaTitulosDoSindico from '../../components/sindico/TabelaTitulosDoSindico';
+import type { TituloDoCondominio } from '../../utils/financeiroDoSindico';
 import { ConfirmProvider } from '../../components/ui/confirm';
 
 const payload = {
@@ -137,5 +141,43 @@ describe('Portal do Síndico no celular', () => {
         expect(lista.getByText('Sala - 201')).toBeTruthy();
         expect(lista.getByText('joao@x.com').closest('a')!.getAttribute('href')).toBe('mailto:joao@x.com');
         expect(lista.getByText('Sem rateio fechado')).toBeTruthy();
+    });
+
+    it('7. F3: as 8 sub-abas do Financeiro viram um seletor no celular', async () => {
+        await abrir({ token: 'tok' });
+        fireEvent.click(barra().getByRole('button', { name: 'Financeiro' }));
+        const seletor = await screen.findByLabelText('Seção do financeiro') as HTMLSelectElement;
+        expect(seletor.closest('label')!.className).toContain('md:hidden');
+        expect(seletor.options).toHaveLength(8);
+        fireEvent.change(seletor, { target: { value: 'pagar' } });
+        expect((screen.getByLabelText('Seção do financeiro') as HTMLSelectElement).value).toBe('pagar');
+    });
+
+    it('7b. F3: contas a pagar em lista; motivo geral uma vez no topo, o da linha na linha', async () => {
+        const base = {
+            condominioId: 'c1', direcao: 'DEBIT', supplierId: null, competencia: '2026-10-01', status: 'PENDING',
+            businessStatus: 'PREVISTO', approvalStatus: 'APROVADO', pagoEm: null, formaPagamento: null, contaId: null,
+            centroId: null, categoriaId: null, categoria: null, planoId: null, lancadoPeloSindico: false, travaAsaas: null,
+        };
+        const titulos = [
+            { ...base, id: 'k1', origem: 'CONTRACT_RECURRING', descricao: 'Portaria terceirizada', credor: 'Vigia SA', vencimento: '2026-10-10', valor: 1200 },
+            { ...base, id: 'm1', origem: 'MANUAL', descricao: 'Lâmpadas', credor: 'Loja X', vencimento: '2026-10-15', valor: 80 },
+        ] as unknown as TituloDoCondominio[];
+        const props = {
+            tipo: 'pagar' as const, titulos, hoje: '2026-10-24', competenciaRotulo: 'outubro de 2026', documentos: {},
+            nomeDoCondominio: new Map([['c1', '010']]), abrindoDocumento: null, onAbrirDocumento: vi.fn(),
+        };
+        const acoes = { onBaixar: vi.fn(), onDesfazer: vi.fn(), onEditar: vi.fn(), onCancelar: vi.fn() };
+        const { unmount } = render(<TabelaTitulosDoSindico {...props} acoes={{ ...acoes, motivoDoCondominio: () => 'Entre com seu login.' }} />);
+        let lista = within(screen.getByRole('list', { name: 'Contas a pagar' }));
+        expect(lista.getByText('Portaria terceirizada')).toBeTruthy();
+        expect(lista.getAllByRole('button', { name: 'Pagar' }).every(b => (b as HTMLButtonElement).disabled)).toBe(true);
+        expect(screen.getAllByText('Entre com seu login.')).toHaveLength(1);
+        unmount();
+        render(<TabelaTitulosDoSindico {...props} acoes={{ ...acoes, motivoDoCondominio: () => null }} />);
+        lista = within(screen.getByRole('list', { name: 'Contas a pagar' }));
+        expect(lista.getByText('Este título vem de um contrato: corrija o contrato com a administradora.')).toBeTruthy();
+        fireEvent.click(lista.getAllByRole('button', { name: 'Pagar' })[0]);
+        expect(acoes.onBaixar).toHaveBeenCalledWith(titulos[0]);
     });
 });

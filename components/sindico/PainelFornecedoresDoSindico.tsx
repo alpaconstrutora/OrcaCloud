@@ -1,7 +1,7 @@
 import React from 'react';
 import { AlertCircle, AlertTriangle, CheckCircle2, Loader2, Plus, Truck } from 'lucide-react';
 import {
-    CardHeader, GhostButton, PortalCard, PortalEmpty, PortalLoading, PrimaryButton, StatusPill, Td, TextLinkButton, Th,
+    CardHeader, GhostButton, LinhaDoCelular, ListaDoCelular, PortalCard, PortalEmpty, PortalLoading, PrimaryButton, StatusPill, Td, TextLinkButton, Th,
 } from '../portal/PortalKit';
 import { Sheet, SheetHeader, SheetTitle, SheetDescription, SheetPanel, SheetFooter } from '../ui/sheet';
 import { useConfirm } from '../ui/confirm';
@@ -86,8 +86,35 @@ const PainelFornecedoresDoSindico: React.FC<Props> = ({ identidade, condominioId
                 ) : lista.length === 0 ? (
                     <PortalEmpty icon={<Truck className="w-8 h-8" />} title="Nenhum fornecedor cadastrado"
                         subtitle="Cadastre quem presta serviço ao condomínio: elevador, limpeza, portaria, energia…" />
-                ) : (
-                    <div className="overflow-x-auto border-t border-[#ECECEF]">
+                ) : (<>
+                    {/* Celular: um fornecedor por linha; o motivo de "Editar" desligado vai escrito (no toque o title não aparece). */}
+                    {motivoBase && <p className="md:hidden px-4 pb-3 text-[13px] text-[#5F6573]">{motivoBase}</p>}
+                    <ListaDoCelular aria-label="Fornecedores" className="border-t border-[#ECECEF]">
+                        {lista.map(f => {
+                            const principal = f.contas.find(c => c.ativa && c.principal) ?? f.contas.find(c => c.ativa);
+                            const motivo = motivoNaoEditaFornecedor(f, motivoBase);
+                            const contato = [f.contato, f.email, f.telefone].filter(Boolean).join(' · ');
+                            return (
+                                <LinhaDoCelular
+                                    key={f.id}
+                                    titulo={f.nome}
+                                    detalhe={<>
+                                        <p>{[f.documento, f.codigo ? `Cód. ${f.codigo}` : null, f.categoria].filter(Boolean).join(' · ') || '—'}</p>
+                                        {contato && <p className="break-all">{contato}</p>}
+                                        <p>{principal ? resumoDaConta(principal) : 'Sem conta nem PIX'}</p>
+                                        {!f.editavel && <p className="text-[11px] text-gray-400">Disponibilizado por outra organização</p>}
+                                    </>}
+                                    direita={<p className="text-[13px] text-[#5F6573] whitespace-nowrap">
+                                        <span className="text-[#1F2430] tabular-nums">{f.titulosEmAberto}</span> em aberto
+                                    </p>}
+                                    acoes={<Acao motivo={motivo} onClick={() => setEditandoId(f.id)}>Editar</Acao>}
+                                >
+                                    {motivo && motivo !== motivoBase && <p className="text-[12px] text-[#5F6573]">{motivo}</p>}
+                                </LinhaDoCelular>
+                            );
+                        })}
+                    </ListaDoCelular>
+                    <div className="hidden md:block overflow-x-auto border-t border-[#ECECEF]">
                         <table className="w-full min-w-[760px]">
                             <thead className="border-b border-[#ECECEF]">
                                 <tr>
@@ -136,8 +163,8 @@ const PainelFornecedoresDoSindico: React.FC<Props> = ({ identidade, condominioId
                             </tbody>
                         </table>
                     </div>
-                )}
-                {motivoBase && <p className="px-5 py-3 text-xs text-gray-500">{motivoBase}</p>}
+                </>)}
+                {motivoBase && <p className={`${lista && lista.length > 0 && !erro ? 'hidden md:block ' : ''}px-5 py-3 text-xs text-gray-500`}>{motivoBase}</p>}
             </PortalCard>
 
             {condominioId && (

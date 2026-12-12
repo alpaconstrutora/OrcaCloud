@@ -74,6 +74,8 @@ export const ImagemComPinos: React.FC<Props> = ({ imagemUrl, alt, pinos, selecio
             className={`relative select-none ${edicao && !edicao.motivo ? 'cursor-crosshair' : ''} ${className}`}
         >
             <img src={imagemUrl} alt={alt} draggable={false} className="block w-full h-auto rounded-[6px]" />
+            {/* No modo de edição o pino vai SEM transição: o index.css anima `all` em todo button, e o left/top levaria
+                200 ms para seguir o ponteiro (o arraste parecia lento, 12/12/2026). */}
             {pinos.map((p, i) => {
                 const pos = noArraste?.id === p.id ? noArraste.pos : p;
                 const ativo = selecionado === p.id;
@@ -88,7 +90,7 @@ export const ImagemComPinos: React.FC<Props> = ({ imagemUrl, alt, pinos, selecio
                         title={nome}
                         style={{ left: `${pos.x * 100}%`, top: `${pos.y * 100}%` }}
                         className={`absolute -translate-x-1/2 -translate-y-1/2 w-7 h-7 rounded-full border-2 border-white text-[11px] font-semibold text-white tabular-nums shadow focus:outline-none focus-visible:ring-4 focus-visible:ring-blue-400 ${
-                            edicao ? 'touch-none cursor-grab active:cursor-grabbing' : ''
+                            edicao ? 'touch-none transition-none cursor-grab active:cursor-grabbing' : ''
                         } ${ativo ? 'bg-blue-600 ring-4 ring-blue-300 z-10' : p.pendente ? 'bg-gray-400' : 'bg-amber-600'}`}
                         onClick={(e) => {
                             e.stopPropagation();

@@ -79,4 +79,11 @@ describe('ImagemComPinos', () => {
         fireEvent.keyDown(screen.getAllByTestId('pino')[1], { key: 'ArrowLeft', shiftKey: true });
         expect(onMover).toHaveBeenLastCalledWith('b', { x: 0.45, y: 0.5 });
     });
+
+    it('edição: o pino vai sem transição (o index.css anima `all` em todo button e o arraste ficava atrás do ponteiro)', () => {
+        const { rerender } = render(<ImagemComPinos imagemUrl="u.jpg" alt="i" pinos={PINOS} edicao={{ onCriar: vi.fn(), onMover: vi.fn() }} />);
+        for (const pino of screen.getAllByTestId('pino')) expect(pino.className).toContain('transition-none');
+        rerender(<ImagemComPinos imagemUrl="u.jpg" alt="i" pinos={PINOS} />);
+        for (const pino of screen.getAllByTestId('pino')) expect(pino.className).not.toContain('transition-none');
+    });
 });

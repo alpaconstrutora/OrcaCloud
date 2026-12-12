@@ -220,7 +220,7 @@ Garden, por ordem:
   - **Banco:** migration `aplicar_20271212200000_planta_humanizada_externa.sql` (ensaiada e aplicada com autorização em
     12/12): `humanizada_externa`, `pinos_humanizada`, `humanizada_alinhamento` com CHECKs (só na origem PLANTA); as
     duas funções do Espelho entregam os dois primeiros (o alinhamento fica só no cadastro). ACL igual à de antes.
-- [ ] **P2 (12/12/2026) — planta do andar: código pronto (PR em rascunho); a migration foi ENSAIADA e NÃO aplicada.**
+- [ ] **P2 (12/12/2026) — planta do andar: código pronto (#1046, rascunho); a migration foi ENSAIADA e NÃO aplicada.**
   Pedido do usuário (12/12/2026), à pergunta "A P2 precisa de uma alteração nova no banco, que só aplico com a sua
   autorização": *"autorizado"*. Quem aplica é o agente que coordena, depois de ler.
   - **Banco:** `aplicar_20271212400000_planta_do_andar_no_espelho.sql` — `empreendimento_towers.espelho_planta jsonb` e

@@ -13,7 +13,7 @@ const material = (codigo: string, cor: string, opacidadePct?: number): Material 
   id: codigo, organizationId: 'o1', codigo, nome: codigo, fonte: 'INTERNA', unidade: 'm²', custo: 0, fabricante: null, densidadeKgM3: null,
   condutividadeWmK: null, cor, funcao: null, espessuraPadraoMm: null, propriedades: opacidadePct ? { opacidadePct } : {}, active: true, createdAt: '', updatedAt: '',
 });
-const POR_CODIGO = new Map([['PP', material('PP', '#ff0000')], ['GR', material('GR', '#00ff00', 50)], ['MAD', material('MAD', '#0000ff')]]);
+const POR_CODIGO = new Map([['PP', material('PP', '#ff0000')], ['GR', material('GR', '#00ff00', 50)], ['MAD', material('MAD', '#0000ff')], ['OPACO', material('OPACO', '#123456', 100)]]);
 
 const mat = (nome: string, cor = '#ffffff') => Object.assign(new THREE.MeshStandardMaterial({ color: cor }), { name: nome });
 const caixa = () => new THREE.BoxGeometry(1, 1, 1);
@@ -74,6 +74,25 @@ describe('pinturaDoGltf', () => {
     expect(clones).toContain(v.cover.material);
     expect(clones).not.toContain(v.m.carpetWhite);
     expect(pinturaDoGltf(cenaDoVaso().raiz, 'VASO', undefined, POR_CODIGO)).toEqual([]);
+  });
+
+  it('vidro da porta do box: material sem opacidade declarada tinge e o vidro segue transparente; 100% declarado fica opaco', () => {
+    const porta = () => {
+      const vidro = Object.assign(new THREE.MeshStandardMaterial({ color: '#b2d3c4', transparent: true, opacity: 0.5 }), { name: 'glass' });
+      const raiz = new THREE.Group();
+      const m = Object.assign(new THREE.Mesh(caixa(), vidro), { name: 'doorLeft' });
+      raiz.add(m);
+      return m;
+    };
+    const tingida = porta();
+    pinturaDoGltf(tingida.parent!, 'BOX', { FRENTE: 'PP' }, POR_CODIGO);
+    expect(cor(tingida)).toBe('#ff0000');
+    expect((tingida.material as THREE.Material).opacity).toBe(0.5);
+    expect((tingida.material as THREE.Material).transparent).toBe(true);
+    const opaca = porta();
+    pinturaDoGltf(opaca.parent!, 'BOX', { FRENTE: 'OPACO' }, POR_CODIGO);
+    expect((opaca.material as THREE.Material).opacity).toBe(1);
+    expect((opaca.material as THREE.Material).transparent).toBe(false);
   });
 
   it('sem materiais ou sem biblioteca: nenhum material trocado', () => {

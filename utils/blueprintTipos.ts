@@ -53,6 +53,7 @@ import {
   ROTULO_DO_TIPO_DE_VAGA,
   nomeDoTipoEstrutural,
 } from './blueprintKernel';
+import { materiaisDasPartes } from './blueprintPartesDoComponente';
 
 export type FamiliaDeTipo = 'ESTRUTURA' | 'TERMINAL' | 'ESCADA' | 'TELHADO' | 'COMPONENTE' | 'PISO' | 'FORRO' | 'GUARDA_CORPO' | 'MURO' | 'VAGA';
 
@@ -346,17 +347,10 @@ export function camposDoTerminal(p: PropriedadesDeTerminal) {
   };
 }
 
-/**
- * Os materiais do modelo que a peça pode receber: só as partes do tipo (frente 3c, pequenos, 12/12/2026). Uma linha do
- * cadastro com parte de fora (antiga, editada à mão) faria o kernel recusar o comando inteiro; aqui a parte é ignorada.
- */
-function materiaisDasPartes(m: Partial<Record<string, string>> | undefined, partes: readonly string[]): Record<string, string> | null {
-  const saida = Object.fromEntries(Object.entries(m ?? {}).filter(([parte, codigo]) => partes.includes(parte) && typeof codigo === 'string' && codigo.trim() !== ''));
-  return Object.keys(saida).length > 0 ? (saida as Record<string, string>) : null;
-}
 export function camposDaEscada(p: PropriedadesDeEscada) {
-  // Os materiais vão sempre (aplicar o modelo é copiar os dele, ou nenhum — como item e descrição).
-  return { tipo: p.tipo, larguraMm: p.larguraMm, alvoEspelhoMm: p.alvoEspelhoMm, materiais: materiaisDasPartes(p.materiais, PARTES_DA_ESCADA) };
+  // Os materiais vão sempre (aplicar o modelo é copiar os dele, ou nenhum — como item e descrição), só os das partes do
+  // tipo: linha do cadastro com parte de fora faria o kernel recusar o comando inteiro (pequenos da 3c, 12/12/2026).
+  return { tipo: p.tipo, larguraMm: p.larguraMm, alvoEspelhoMm: p.alvoEspelhoMm, materiais: materiaisDasPartes(p.materiais, PARTES_DA_ESCADA) ?? null };
 }
 export function camposDoTelhado(p: PropriedadesDeTelhado) {
   return { inclinacaoPct: p.inclinacaoPct, baseMm: p.baseMm, espessuraMm: p.espessuraMm };
@@ -391,7 +385,7 @@ export function camposDoComponente(p: PropriedadesDeComponente) {
     ...(p.cotaMm !== undefined ? { cotaMm: p.cotaMm || null } : {}),
     itemCode: p.itemCode ?? null,
     descricao: p.descricao ?? null,
-    materiais: materiaisDasPartes(p.materiais, PARTES_DO_COMPONENTE[p.tipoId] ?? []),
+    materiais: materiaisDasPartes(p.materiais, PARTES_DO_COMPONENTE[p.tipoId] ?? []) ?? null,
   };
 }
 

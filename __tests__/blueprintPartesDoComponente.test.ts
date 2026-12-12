@@ -78,6 +78,13 @@ describe('parteDaFatia', () => {
     expect(parteDaFatia('BOX', 'shower', 'carpetWhite')).toBe('CORPO');
   });
 
+  it('máquina de lavar: a Frente é o aro de metal da porta (washer.glb: 498 triângulos); o vidro da escotilha não pinta', () => {
+    expect(parteDaFatia('MAQUINA', 'washerDoor', 'metal')).toBe('FRENTE');
+    expect(parteDaFatia('MAQUINA', 'washerDoor', 'glass')).toBeNull();
+    expect(parteDaFatia('MAQUINA', 'washer', 'metal')).toBeNull();
+    expect(parteDaFatia('MAQUINA', 'washer', 'metalLight')).toBe('CORPO');
+  });
+
   it('bancada: tampo e cuba dividem a fatia metal (o 3D os separa pela geometria); torneira, ralo e puxador não pintam', () => {
     // Conferência no app (11/12): metalLight é a TORNEIRA (topo a 0,49 m); o tampo (0,42 m) e a cuba (0,32 m) são metal.
     expect(parteDaFatia('BANCADA', 'kitchenSink', 'metalLight')).toBeNull();

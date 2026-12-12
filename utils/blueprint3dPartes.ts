@@ -11,7 +11,7 @@
  */
 import * as THREE from 'three';
 import { fatiasDaEscada, type BlueprintModel, type Escada, type ParteDoComponente, type TipoDeComponente } from './blueprintKernel';
-import type { Material } from './blueprintMateriais';
+import { opacidadeDoMaterial, type Material } from './blueprintMateriais';
 import { aparenciaDoMaterial, fatiaComCuba, parteDaFatia } from './blueprintPartesDoComponente';
 
 /** mm → m (a cena é em metros). */
@@ -34,16 +34,20 @@ export function pinturaDoGltf(
   const clones = new Map<string, THREE.Material>();
   const pintar = (original: THREE.Material, pedaco: string, comoParte?: ParteDoComponente): THREE.Material => {
     const parte = comoParte ?? parteDaFatia(tipoId, pedaco, original.name);
+    const daBiblioteca = parte ? porCodigo.get(materiais[parte] ?? '') : undefined;
     const ap = parte ? aparenciaDoMaterial(materiais[parte], porCodigo) : null;
-    if (!ap?.cor) return original;
+    if (!daBiblioteca || !ap?.cor) return original;
     const chave = `${original.uuid}:${parte}`;
     let novo = clones.get(chave);
     if (!novo) {
       novo = original.clone();
       const comCor = novo as THREE.Material & { color?: THREE.Color };
       comCor.color?.set(ap.cor);
-      novo.opacity = ap.opacidade;
-      novo.transparent = ap.opacidade < 1;
+      // Vidro (a porta do box): material sem opacidade declarada TINGE e mantém a transparência do vidro — pintar não
+      // é emparedar. Opacidade declarada (inclusive 100%) vale como declarada (pequenos da 3c, 12/12/2026).
+      const declarada = opacidadeDoMaterial(daBiblioteca);
+      novo.opacity = declarada ?? (original.transparent ? original.opacity : 1);
+      novo.transparent = novo.opacity < 1;
       clones.set(chave, novo);
     }
     return novo;

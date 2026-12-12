@@ -846,8 +846,9 @@ export const ClientArea: React.FC<ClientAreaProps> = ({ settings, budget, profil
                             return (
                                 <div key={c.id} className="bg-white rounded-[10px] p-4 shadow-sm border border-gray-100 flex items-center justify-between gap-3">
                                     <div className="min-w-0">
-                                        <div className="flex items-center gap-2"><p className="text-sm font-semibold text-gray-900 truncate">{c.title}</p><span className={`shrink-0 text-sm font-normal ${badge.textCls}`}>{badge.label}</span></div>
-                                        <p className="text-xs text-gray-400 mt-0.5 truncate">{c.billing_cycle ?? c.contract_type}{c.end_date ? ` · até ${new Date(c.end_date + 'T12:00:00').toLocaleDateString('pt-BR')}` : ''}</p>
+                                        {/* Quebra, nunca corta (§4): no toque não há `title` para ver o resto */}
+                                        <div className="flex flex-wrap items-baseline gap-x-2"><p className="text-sm font-semibold text-gray-900 break-words min-w-0">{c.title}</p><span className={`shrink-0 text-sm font-normal ${badge.textCls}`}>{badge.label}</span></div>
+                                        <p className="text-xs text-gray-400 mt-0.5 break-words">{c.billing_cycle ?? c.contract_type}{c.end_date ? ` · até ${new Date(c.end_date + 'T12:00:00').toLocaleDateString('pt-BR')}` : ''}</p>
                                     </div>
                                     <span className="text-sm font-semibold text-gray-900 tabular-nums shrink-0">R$ {(c.current_value || c.original_value || 0).toLocaleString('pt-BR', { minimumFractionDigits: 0 })}</span>
                                 </div>
@@ -3056,7 +3057,7 @@ export const ClientArea: React.FC<ClientAreaProps> = ({ settings, budget, profil
                                         </div>
                                         <p className="text-xs text-gray-400 font-medium truncate mt-0.5">{item.description}</p>
                                         {/* Mesmos dados do cartão do computador: temperatura, fotos, vídeos e anexos */}
-                                        {resumoDoRegistro(item) && <p className="text-xs text-gray-500 mt-0.5 truncate">{resumoDoRegistro(item)}</p>}
+                                        {resumoDoRegistro(item) && <p className="text-xs text-gray-500 mt-0.5 break-words">{resumoDoRegistro(item)}</p>}
                                     </div>
                                     <ChevronRight className="w-4 h-4 text-gray-300 shrink-0" />
                                 </div>

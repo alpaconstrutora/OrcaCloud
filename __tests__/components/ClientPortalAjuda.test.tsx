@@ -306,6 +306,7 @@ describe('Portal do Cliente › celular com o que o computador mostra (Início e
     const barra = await screen.findByRole('navigation', { name: 'Seções do portal' });
     await user.click(within(barra).getByRole('button', { name: /Diário/ }));
     const resumo = await screen.findByText('28°C · 2 fotos · 1 vídeo · 1 anexo');
+    expect(resumo).not.toHaveClass('truncate'); // quebra, nunca corta (§4)
     const linha = resumo.closest('.cursor-pointer') as HTMLElement;
     expect(within(linha).getByText('Impedimento')).toHaveClass('text-red-600');
     expect(linha.querySelector('.rounded-full')).toBeNull();

@@ -171,6 +171,31 @@ describe('site Arbo — página do anúncio e tipo de fonte', () => {
     });
   });
 
+  it('"Não informado" do schema.org não vira rua, CEP nem cidade (TE0055_YASM, reduzido)', () => {
+    // Endereço escondido pelo anunciante: o leitor Arbo deixa a rua vazia e,
+    // até 12/12/2026, o bloco schema.org da mesma página a preenchia com
+    // "Não informado" (gravado como "Não informado, Colinas").
+    const imovel = {
+      url_amiga: `${ORIGEM}/imovel/terreno/venda/cambui/mg/colinas/TE0055_YASM`,
+      imv_titulo: 'Terreno à venda, Colinas, Cambuí, MG', imv_preco_venda: 330000, imv_preco_locacao: null,
+      imv_ocultar_preco: false, imv_area_util: null, imv_area_total: 481, imv_area_terreno: null,
+      imv_bairro: 'Colinas', imv_cidade: 'Cambuí', imv_estado: 'MG', imv_hide_address_wl: true, imv_endereco: null,
+      imv_end_numero: null, imv_cep: null, imv_latitude: null, imv_longitude: null, imv_location: null,
+      tipo_imovel: { timv_nome: 'Terreno' }, tipo_negocio: { tpng_nome: 'Venda' },
+    };
+    const ld = (o: unknown) => `<script type="application/ld+json">${JSON.stringify(o)}</script>`;
+    const html = '<html><head>'
+      + ld({ '@context': 'https://schema.org', '@type': 'RealEstateListing', name: imovel.imv_titulo,
+        address: { '@type': 'PostalAddress', addressCountry: 'BR', addressLocality: 'Cambuí', addressRegion: 'MG', postalCode: 'Não informado', streetAddress: 'Não informado' },
+        geo: { '@type': 'GeoCoordinates', latitude: 0, longitude: 0 } })
+      + ld({ '@context': 'https://schema.org', '@type': 'Place',
+        address: { '@type': 'PostalAddress', addressCountry: 'BR', addressLocality: 'Não informado', addressRegion: 'Não informado', streetAddress: 'Não informado' } })
+      + `</head><body><script id="__NEXT_DATA__" type="application/json">${JSON.stringify({ props: { pageProps: { imovel } }, page: '/imovel/[...cod_gaia]' })}</script></body></html>`;
+    const r = lerAnuncioDaPagina(html, imovel.url_amiga);
+    expect(r.leitor).toBe('arbo');
+    expect(r.anuncio).toMatchObject({ bairro: 'Colinas', cidade: 'Cambuí', uf: 'MG', rua: null, numero: null, cep: null, lat: null });
+  });
+
   it('tipo site_arbo existe e pode ter coleta diária', () => {
     expect(TIPOS_DE_FONTE.site_arbo).toBe('Site de imobiliária (Arbo)');
     expect(fonteTemColetaDiaria('site_arbo')).toBe(true);

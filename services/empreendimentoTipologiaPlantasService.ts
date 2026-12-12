@@ -1,6 +1,6 @@
 import { supabase } from '../lib/supabase';
 import { storageService } from './storageService';
-import { chaveDaTipologia, ESTILOS_DA_PLANTA, type EstiloDaPlanta, type PinoDoComodo, type PlantaDaTipologia } from '../utils/espelhoPlantaDaTipologia';
+import { chaveDaTipologia, humanizadaExternaDa, type AlinhamentoDaHumanizada, type EstiloDaPlanta, type PinoDoComodo, type PlantaDaTipologia } from '../utils/espelhoPlantaDaTipologia';
 
 /**
  * PLANTA BAIXA POR TIPOLOGIA (Espelho de Vendas 3D, F5 — 10/11/2026). Plano:
@@ -13,7 +13,7 @@ import { chaveDaTipologia, ESTILOS_DA_PLANTA, type EstiloDaPlanta, type PinoDoCo
 
 const BUCKET = 'empreendimento-midia';
 const COLS =
-    'id, empreendimento_id, tipologia, tipologia_chave, imagem_url, imagem_path, origem, tecnica_url, tecnica_path, com_medidas_url, com_medidas_path, pinos, planta_assinatura, planta_estudo_id, updated_at';
+    'id, empreendimento_id, tipologia, tipologia_chave, imagem_url, imagem_path, origem, tecnica_url, tecnica_path, com_medidas_url, com_medidas_path, pinos, planta_assinatura, planta_estudo_id, updated_at, humanizada_externa, pinos_humanizada, humanizada_alinhamento';
 /** O máximo de pinos por planta (o mesmo CHECK do banco, `_pinos_lista`). */
 export const MAXIMO_DE_PINOS_DA_PLANTA = 60;
 /** O que a planta enviada à mão zera: ela só tem a humanizada (CHECK `_planta_so_com_origem`). */
@@ -26,7 +26,19 @@ const SO_A_HUMANIZADA = {
     com_medidas_url: null,
     com_medidas_path: null,
     pinos: [],
+    humanizada_externa: false,
+    pinos_humanizada: [],
+    humanizada_alinhamento: null,
 } as const;
+
+/**
+ * A humanizada do envio pela Planta (P1b, 12/12/2026): a GERADA (o PNG do desenho), a EXTERNA que a tipologia já tem
+ * (o arquivo fica — nunca é apagado) ou uma EXTERNA nova, enviada na hora.
+ */
+export type HumanizadaDoEnvio =
+    | { tipo: 'GERADA'; imagem: Blob }
+    | { tipo: 'EXTERNA_ATUAL' }
+    | { tipo: 'EXTERNA_NOVA'; arquivo: File };
 
 /** Os arquivos de uma planta gravada: a humanizada e, na gerada pela Planta, a técnica e a "com medidas". */
 const arquivosDa = (p: PlantaDaTipologia | null | undefined): string[] =>
@@ -154,17 +166,23 @@ export const empreendimentoTipologiaPlantasService = {
     },
 
     /**
-     * Grava (ou troca) a planta GERADA PELA PLANTA (P1 de docs/planos/2026-12-11-planta-inteligente-no-espelho.md): os
-     * três estilos em PNG, os pinos dos cômodos (fração da imagem — os três estilos têm o mesmo enquadramento), a
-     * assinatura do desenho (para o "desatualizada") e o estudo. Substitui a enviada à mão. Confere a linha que voltou;
-     * falha no meio = nenhum arquivo novo fica solto.
+     * Grava (ou troca) a planta GERADA PELA PLANTA (P1 de docs/planos/2026-12-11-planta-inteligente-no-espelho.md): a
+     * técnica e a "com medidas" em PNG, os pinos dos cômodos (fração da imagem — os estilos gerados têm o mesmo
+     * enquadramento), a assinatura do desenho (para o "desatualizada") e o estudo. A HUMANIZADA (P1b) é a gerada, a
+     * externa que a tipologia já tem (o arquivo dela fica) ou uma externa nova; na externa vão os pinos dela
+     * (`pinosDaHumanizada`, [] = sem pinos) e o alinhamento, para o próximo envio. Confere a linha que voltou; falha
+     * no meio = nenhum arquivo novo fica solto.
      */
     async gravarPlantaDaPlanta(entrada: {
         organizationId: string;
         empreendimentoId: string;
         tipologia: string;
-        imagens: Record<EstiloDaPlanta, Blob>;
+        humanizada: HumanizadaDoEnvio;
+        imagens: Record<Exclude<EstiloDaPlanta, 'HUMANIZADA'>, Blob>;
         pinos: readonly PinoDoComodo[];
+        /** Só na humanizada externa: os pinos nela ([] = sem pinos) e os 2 pontos (sem o arquivo: o serviço põe). */
+        pinosDaHumanizada?: readonly PinoDoComodo[];
+        alinhamento?: Omit<AlinhamentoDaHumanizada, 'imagem_path'> | null;
         assinatura: string;
         estudoId: string | null;
         anterior?: PlantaDaTipologia | null;
@@ -172,28 +190,51 @@ export const empreendimentoTipologiaPlantasService = {
         const tipologia = entrada.tipologia.replace(/\s+/g, ' ').trim();
         const chave = chaveDaTipologia(tipologia);
         if (!chave) throw new Error('A planta precisa de uma tipologia.');
-        if (entrada.pinos.length > MAXIMO_DE_PINOS_DA_PLANTA) {
-            throw new Error(`A unidade tem ${entrada.pinos.length} cômodos; a planta no Espelho marca no máximo ${MAXIMO_DE_PINOS_DA_PLANTA}.`);
+        const h = entrada.humanizada;
+        const externa = h.tipo !== 'GERADA';
+        const pinosDaHumanizada = externa ? [...(entrada.pinosDaHumanizada ?? [])] : [];
+        for (const lista of [entrada.pinos, pinosDaHumanizada]) {
+            if (lista.length > MAXIMO_DE_PINOS_DA_PLANTA) {
+                throw new Error(`A unidade tem ${lista.length} cômodos; a planta no Espelho marca no máximo ${MAXIMO_DE_PINOS_DA_PLANTA}.`);
+            }
         }
-        for (const estilo of ESTILOS_DA_PLANTA) {
-            if (entrada.imagens[estilo].size > TAMANHO_MAXIMO_DA_PLANTA) throw new Error(`A imagem ${estilo.toLowerCase()} da planta passa de 5 MB.`);
+        const atual = humanizadaExternaDa(entrada.anterior);
+        if (h.tipo === 'EXTERNA_ATUAL' && !atual) throw new Error(`A tipologia ${tipologia} não tem imagem externa para manter.`);
+        if (h.tipo === 'EXTERNA_NOVA') {
+            if (!TIPOS_DE_IMAGEM_DA_PLANTA.includes(h.arquivo.type)) throw new Error('A humanizada precisa ser uma imagem JPG, PNG ou WebP.');
+            if (h.arquivo.size > TAMANHO_MAXIMO_DA_PLANTA) throw new Error('A imagem da humanizada passa de 5 MB.');
+        }
+        const geradas: [EstiloDaPlanta, Blob][] = [['TECNICA', entrada.imagens.TECNICA], ['COM_MEDIDAS', entrada.imagens.COM_MEDIDAS]];
+        if (h.tipo === 'GERADA') geradas.unshift(['HUMANIZADA', h.imagem]);
+        for (const [estilo, blob] of geradas) {
+            if (blob.size > TAMANHO_MAXIMO_DA_PLANTA) throw new Error(`A imagem ${estilo.toLowerCase()} da planta passa de 5 MB.`);
         }
 
         const base = `${entrada.organizationId}/${entrada.empreendimentoId}/plantas/${crypto.randomUUID()}-${chave.replace(/[^a-z0-9]+/g, '-')}`;
         const subidos: string[] = [];
         const caminho: Partial<Record<EstiloDaPlanta, string>> = {};
         try {
-            for (const estilo of ESTILOS_DA_PLANTA) {
+            for (const [estilo, blob] of geradas) {
                 const path = `${base}-${estilo.toLowerCase()}.png`;
-                await storageService.uploadFile(BUCKET, path, new File([entrada.imagens[estilo]], path.split('/').pop()!, { type: 'image/png' }));
+                await storageService.uploadFile(BUCKET, path, new File([blob], path.split('/').pop()!, { type: 'image/png' }));
                 subidos.push(path);
                 caminho[estilo] = path;
+            }
+            if (h.tipo === 'EXTERNA_NOVA') {
+                const ext = h.arquivo.type === 'image/jpeg' ? 'jpg' : h.arquivo.type === 'image/webp' ? 'webp' : 'png';
+                const path = `${base}-humanizada-externa.${ext}`;
+                await storageService.uploadFile(BUCKET, path, new File([h.arquivo], path.split('/').pop()!, { type: h.arquivo.type }));
+                subidos.push(path);
+                caminho.HUMANIZADA = path;
             }
         } catch (err) {
             if (subidos.length > 0) await storageService.remove(BUCKET, subidos).catch(() => undefined);
             throw err;
         }
-        const url = (estilo: EstiloDaPlanta) => storageService.getPublicUrl(BUCKET, caminho[estilo]!);
+        if (h.tipo === 'EXTERNA_ATUAL') caminho.HUMANIZADA = atual!.path;
+        const url = (estilo: EstiloDaPlanta) =>
+            estilo === 'HUMANIZADA' && h.tipo === 'EXTERNA_ATUAL' ? atual!.url : storageService.getPublicUrl(BUCKET, caminho[estilo]!);
+        const alinhamento = externa && entrada.alinhamento ? { ...entrada.alinhamento, imagem_path: caminho.HUMANIZADA! } : null;
 
         const { data, error } = await supabase
             .from('empreendimento_tipologia_plantas')
@@ -210,6 +251,9 @@ export const empreendimentoTipologiaPlantasService = {
                     com_medidas_path: caminho.COM_MEDIDAS,
                     origem: 'PLANTA',
                     pinos: entrada.pinos,
+                    humanizada_externa: externa,
+                    pinos_humanizada: pinosDaHumanizada,
+                    humanizada_alinhamento: alinhamento,
                     planta_assinatura: entrada.assinatura,
                     planta_estudo_id: entrada.estudoId,
                     updated_at: new Date().toISOString(),
@@ -218,13 +262,14 @@ export const empreendimentoTipologiaPlantasService = {
             )
             .select(COLS);
         if (error || !data || data.length === 0) {
-            await storageService.remove(BUCKET, subidos).catch(() => undefined);
+            if (subidos.length > 0) await storageService.remove(BUCKET, subidos).catch(() => undefined);
             if (tabelaDasPlantasAusente(error)) throw new Error(FALTA_A_MIGRATION);
-            if (error?.code === '42703' || error?.code === 'PGRST204') throw new Error('O banco ainda não aceita a planta gerada pela Planta — falta aplicar a migration aplicar_20271211200000.');
+            if (error?.code === '42703' || error?.code === 'PGRST204') throw new Error('O banco ainda não aceita a humanizada externa — falta aplicar a migration aplicar_20271212200000.');
             if (error) throw new Error(`Não foi possível gravar a planta da tipologia ${tipologia}: ${error.message}`);
             throw new Error(`A planta da tipologia ${tipologia} não foi gravada — você não tem permissão para alterar este empreendimento.`);
         }
-        await apagarAntigos(entrada.anterior, subidos);
+        // A externa mantida não é "antiga": o arquivo dela fica.
+        await apagarAntigos(entrada.anterior, [...subidos, ...(h.tipo === 'EXTERNA_ATUAL' ? [atual!.path] : [])]);
         return data[0] as unknown as PlantaDaTipologia;
     },
 

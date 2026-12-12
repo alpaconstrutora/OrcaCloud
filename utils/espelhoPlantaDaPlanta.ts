@@ -535,3 +535,103 @@ export function plantaParaOEspelho(
     },
   };
 }
+
+// ─────────────────────────────────────────────────────────────────────────────
+// A humanizada EXTERNA (P1b, 12/12/2026): o alinhamento de 2 pontos
+// ─────────────────────────────────────────────────────────────────────────────
+//
+// Quem envia pode trocar a humanizada gerada por uma imagem feita fora (render). Os pinos dos cômodos vão para ela pelo
+// alinhamento de 2 pontos: o mesmo lugar marcado na planta gerada e na externa (dois cantos opostos da unidade). Do
+// lado do desenho o ponto é guardado em mm REAIS, e não em fração da imagem gerada: o enquadramento muda quando o
+// desenho muda, e o alinhamento continua valendo no envio seguinte.
+
+type Ponto2 = { x: number; y: number };
+
+/** A distância mínima entre os 2 pontos do desenho: perto demais, um clique torto gira tudo. */
+export const DISTANCIA_MINIMA_DO_ALINHAMENTO_MM = 1000;
+/** Na imagem externa: 5% da diagonal. */
+const DISTANCIA_MINIMA_NA_EXTERNA = 0.05;
+
+/** O inverso de `noPapel` (mm reais → mm de papel é afim: escala, giro, espelho e deslocamento). */
+function doPapelParaODesenho(desenho: DesenhoDaPlanta): (q: Ponto2) => Point {
+  const o = desenho.noPapel({ x: 0, y: 0 } as Point);
+  const ex = desenho.noPapel({ x: 1000, y: 0 } as Point);
+  const ey = desenho.noPapel({ x: 0, y: 1000 } as Point);
+  const a = (ex.x - o.x) / 1000;
+  const c = (ex.y - o.y) / 1000;
+  const b = (ey.x - o.x) / 1000;
+  const d = (ey.y - o.y) / 1000;
+  const det = a * d - b * c;
+  return (q) => {
+    const u = q.x - o.x;
+    const v = q.y - o.y;
+    return { x: (d * u - b * v) / det, y: (-c * u + a * v) / det } as Point;
+  };
+}
+
+/** Um ponto clicado na imagem GERADA (fração 0–1) em mm reais do desenho. */
+export function pontoDaImagemNoDesenho(desenho: DesenhoDaPlanta, f: Ponto2): Point {
+  return doPapelParaODesenho(desenho)({ x: desenho.caixa.x + f.x * desenho.caixa.largura, y: desenho.caixa.y + f.y * desenho.caixa.altura });
+}
+
+/** Um ponto do desenho (mm reais) em fração da imagem gerada — sem prender em 0–1 (o enquadramento pode ter mudado). */
+export function pontoDoDesenhoNaImagem(desenho: DesenhoDaPlanta, p: Ponto2): Ponto2 {
+  const q = desenho.noPapel(p as Point);
+  return { x: (q.x - desenho.caixa.x) / desenho.caixa.largura, y: (q.y - desenho.caixa.y) / desenho.caixa.altura };
+}
+
+/**
+ * Os pinos da gerada levados para a imagem externa: a semelhança (escala, giro e deslocamento — sem deformar) que leva
+ * os 2 pontos do desenho aos 2 da externa. A conta é em mm de papel de um lado e em pixel da externa do outro (os dois
+ * com a mesma escala nos dois eixos; em fração, uma imagem não quadrada deformaria). Pino que cai fora da externa sai
+ * da lista e vai em `fora`, para a tela avisar.
+ */
+export function pinosNaHumanizadaExterna(
+  desenho: DesenhoDaPlanta,
+  pinos: readonly PinoDoComodo[],
+  alinhamento: { desenho: readonly Ponto2[]; imagem: readonly Ponto2[] },
+  tamanho: { largura: number; altura: number },
+): { ok: true; pinos: PinoDoComodo[]; fora: string[] } | { ok: false; motivo: string } {
+  const [d1, d2] = alinhamento.desenho;
+  const [i1, i2] = alinhamento.imagem;
+  if (!d1 || !d2 || !i1 || !i2) return { ok: false, motivo: 'Marque os 2 pontos na planta gerada e na imagem externa.' };
+  if (Math.hypot(d2.x - d1.x, d2.y - d1.y) < DISTANCIA_MINIMA_DO_ALINHAMENTO_MM) {
+    return { ok: false, motivo: 'Os 2 pontos da planta gerada estão perto demais: use dois cantos opostos da unidade.' };
+  }
+  const L = tamanho.largura;
+  const H = tamanho.altura;
+  if (!(L > 0 && H > 0)) return { ok: false, motivo: 'A imagem externa ainda não carregou.' };
+  const e1 = { x: i1.x * L, y: i1.y * H };
+  const e2 = { x: i2.x * L, y: i2.y * H };
+  if (Math.hypot(e2.x - e1.x, e2.y - e1.y) < DISTANCIA_MINIMA_NA_EXTERNA * Math.hypot(L, H)) {
+    return { ok: false, motivo: 'Os 2 pontos da imagem externa estão perto demais: use os mesmos cantos opostos da unidade.' };
+  }
+  // Do lado gerado, em mm de papel a partir do canto da imagem.
+  const noPapel = (p: Ponto2) => {
+    const q = desenho.noPapel(p as Point);
+    return { x: q.x - desenho.caixa.x, y: q.y - desenho.caixa.y };
+  };
+  const g1 = noPapel(d1);
+  const g2 = noPapel(d2);
+  // A semelhança como número complexo: e = a·(g − g1) + e1, a = (e2 − e1) / (g2 − g1).
+  const gx = g2.x - g1.x;
+  const gy = g2.y - g1.y;
+  const ux = e2.x - e1.x;
+  const uy = e2.y - e1.y;
+  const n = gx * gx + gy * gy;
+  const ar = (ux * gx + uy * gy) / n;
+  const ai = (uy * gx - ux * gy) / n;
+  const r = (v: number) => Math.round(Math.min(1, Math.max(0, v)) * 10000) / 10000;
+  const saida: PinoDoComodo[] = [];
+  const fora: string[] = [];
+  for (const p of pinos) {
+    const px = p.x * desenho.caixa.largura - g1.x;
+    const py = p.y * desenho.caixa.altura - g1.y;
+    const x = (ar * px - ai * py + e1.x) / L;
+    const y = (ai * px + ar * py + e1.y) / H;
+    // Meio por cento de folga na borda (o arredondamento); além disso, o pino está fora da imagem.
+    if (x < -0.005 || x > 1.005 || y < -0.005 || y > 1.005) fora.push(p.nome);
+    else saida.push({ ...p, x: r(x), y: r(y) });
+  }
+  return { ok: true, pinos: saida, fora };
+}

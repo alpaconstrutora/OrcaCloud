@@ -21,7 +21,7 @@ vi.mock('../../components/ui/confirm', () => ({ useConfirm: () => confirmar }));
 const showToast = vi.hoisted(() => vi.fn());
 vi.mock('../../hooks/useToast', () => ({ useToast: () => ({ showToast, localToast: null }) }));
 
-import PlantasPorTipologiaSecao from '../../components/empreendimento/PlantasPorTipologiaSecao';
+import PlantasPorTipologiaSecao, { origemDaPlanta } from '../../components/empreendimento/PlantasPorTipologiaSecao';
 
 const TIPO2: PlantaDaTipologia = { id: 'p2', empreendimento_id: 'e1', tipologia: 'Tipo 2', tipologia_chave: 'tipo 2', imagem_url: 'https://x/tipo2.png', imagem_path: 'o1/e1/plantas/tipo2.png' };
 const arquivo = () => new File(['x'], 'planta tipo 1.png', { type: 'image/png' });
@@ -121,6 +121,13 @@ describe('PlantasPorTipologiaSecao', () => {
         expect((await screen.findByTestId('origem-tipo 1')).textContent).toBe('Gerada pela Planta em 11/12/2026 · 3 estilo(s) · 1 cômodo(s) marcado(s)');
         expect(screen.getByTestId('origem-tipo 2').textContent).toBe('Imagem enviada');
         expect(screen.queryByTestId('origem-tipo 5')).toBeNull();
+    });
+
+    it('P1b: a gerada com a humanizada feita fora diz se ela tem pinos', () => {
+        const base = { ...TIPO2, origem: 'PLANTA' as const, tecnica_url: 'https://x/t.png', com_medidas_url: 'https://x/m.png', updated_at: '2026-12-12T12:00:00Z', pinos: [{ x: 0.1, y: 0.2, nome: 'Sala', area_m2: 18 }] };
+        expect(origemDaPlanta({ ...base, humanizada_externa: true, pinos_humanizada: [{ x: 0.5, y: 0.5, nome: 'Sala', area_m2: 18 }] })).toBe('Gerada pela Planta em 12/12/2026 · 3 estilo(s) · 1 cômodo(s) marcado(s) · humanizada externa, com pinos');
+        expect(origemDaPlanta({ ...base, humanizada_externa: true, pinos_humanizada: [] })).toMatch(/humanizada externa, sem pinos$/);
+        expect(origemDaPlanta(base)).not.toMatch(/externa/);
     });
 
     it('trocar à mão a gerada pela Planta pede confirmação; recusar não grava', async () => {

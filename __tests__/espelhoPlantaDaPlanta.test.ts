@@ -15,7 +15,10 @@ import {
   modeloDoPavimentoDeVenda,
   nomesDeVenda,
   pinosDosComodos,
+  pinosNaHumanizadaExterna,
   planejarDesenho,
+  pontoDaImagemNoDesenho,
+  pontoDoDesenhoNaImagem,
   planejarOsTresEstilos,
   tamanhoDaImagem,
   unidadesNoPavimento,
@@ -276,5 +279,84 @@ describe('pinos e polígonos em fração da imagem', () => {
       expect(q.x).toBeGreaterThanOrEqual(0);
       expect(q.x).toBeLessThanOrEqual(1);
     }
+  });
+});
+
+describe('humanizada externa — os pinos levados pelo alinhamento de 2 pontos (P1b)', () => {
+  const montar = () => {
+    const { m, u101 } = predio();
+    const u = unidade(m, u101);
+    const d = planejarOsTresEstilos(u.modelo, '101')!.HUMANIZADA;
+    // O tamanho exato da gerada em px (sem o arredondamento do PNG): a conta compara frações.
+    const gerada = { largura: d.caixa.largura * PX_POR_MM_DA_PLANTA, altura: d.caixa.altura * PX_POR_MM_DA_PLANTA };
+    return { d, pinos: pinosDosComodos(d, u.ambientes), gerada };
+  };
+  const CANTOS = [{ x: 0, y: 0 }, { x: 6000, y: 6000 }];
+
+  it('o clique na gerada vira mm do desenho e volta ao mesmo lugar', () => {
+    const { d } = montar();
+    const f = pontoDoDesenhoNaImagem(d, pontoDaImagemNoDesenho(d, { x: 0.3, y: 0.7 }));
+    expect(f.x).toBeCloseTo(0.3, 9);
+    expect(f.y).toBeCloseTo(0.7, 9);
+    const canto = pontoDaImagemNoDesenho(d, pontoDoDesenhoNaImagem(d, { x: 6000, y: 0 }));
+    expect(canto.x).toBeCloseTo(6000, 6);
+    expect(canto.y).toBeCloseTo(0, 6);
+  });
+
+  it('a externa igual à gerada: os pinos ficam onde estavam', () => {
+    const { d, pinos, gerada } = montar();
+    const r = pinosNaHumanizadaExterna(d, pinos, { desenho: CANTOS, imagem: CANTOS.map((p) => pontoDoDesenhoNaImagem(d, p)) }, gerada);
+    if (!r.ok) throw new Error(r.motivo);
+    expect(r.fora).toEqual([]);
+    expect(r.pinos.map((p) => p.nome)).toEqual(pinos.map((p) => p.nome));
+    r.pinos.forEach((p, i) => {
+      expect(p.x).toBeCloseTo(pinos[i].x, 3);
+      expect(p.y).toBeCloseTo(pinos[i].y, 3);
+      expect(p.area_m2).toBe(pinos[i].area_m2);
+    });
+  });
+
+  it('a externa é a gerada pela metade, girada 90° e com margem: cada pino acompanha', () => {
+    const { d, pinos, gerada } = montar();
+    const M = 100;
+    const externa = { largura: gerada.altura / 2 + 2 * M, altura: gerada.largura / 2 + 2 * M };
+    // Gerada (px) → externa (px): meia escala, giro de 90° (x' = H − y), margem M.
+    const leva = (f: { x: number; y: number }) => {
+      const gx = f.x * gerada.largura;
+      const gy = f.y * gerada.altura;
+      return { x: ((gerada.altura - gy) / 2 + M) / externa.largura, y: (gx / 2 + M) / externa.altura };
+    };
+    const r = pinosNaHumanizadaExterna(d, pinos, { desenho: CANTOS, imagem: CANTOS.map((p) => leva(pontoDoDesenhoNaImagem(d, p))) }, externa);
+    if (!r.ok) throw new Error(r.motivo);
+    expect(r.pinos).toHaveLength(pinos.length);
+    r.pinos.forEach((p, i) => {
+      const esperado = leva(pinos[i]);
+      expect(p.x).toBeCloseTo(esperado.x, 3);
+      expect(p.y).toBeCloseTo(esperado.y, 3);
+    });
+  });
+
+  it('o pino que cai fora da externa sai da lista e é avisado', () => {
+    const { d, pinos, gerada } = montar();
+    const [f1, f2] = CANTOS.map((p) => pontoDoDesenhoNaImagem(d, p));
+    // A externa mostra o desenho com o DOBRO do tamanho a partir do canto 1: parte da unidade fica fora dela.
+    const dobra = (f: { x: number; y: number }) => ({ x: f1.x + 2 * (f.x - f1.x), y: f1.y + 2 * (f.y - f1.y) });
+    const r = pinosNaHumanizadaExterna(d, pinos, { desenho: CANTOS, imagem: [f1, dobra(f2)] }, gerada);
+    if (!r.ok) throw new Error(r.motivo);
+    const dentro = (v: number) => v >= -0.005 && v <= 1.005;
+    const esperadosFora = pinos.filter((p) => { const e = dobra(p); return !dentro(e.x) || !dentro(e.y); }).map((p) => p.nome);
+    expect(esperadosFora.length).toBeGreaterThan(0);
+    expect(r.fora).toEqual(esperadosFora);
+    expect(r.pinos.map((p) => p.nome)).toEqual(pinos.map((p) => p.nome).filter((n) => !esperadosFora.includes(n)));
+  });
+
+  it('recusa com o motivo: ponto faltando, pontos perto demais, imagem sem tamanho', () => {
+    const { d, pinos, gerada } = montar();
+    const imagem = CANTOS.map((p) => pontoDoDesenhoNaImagem(d, p));
+    const motivo = (r: ReturnType<typeof pinosNaHumanizadaExterna>) => (r.ok ? null : r.motivo);
+    expect(motivo(pinosNaHumanizadaExterna(d, pinos, { desenho: CANTOS.slice(0, 1), imagem }, gerada))).toMatch(/Marque os 2 pontos/);
+    expect(motivo(pinosNaHumanizadaExterna(d, pinos, { desenho: [CANTOS[0], { x: 500, y: 500 }], imagem }, gerada))).toMatch(/planta gerada estão perto demais/);
+    expect(motivo(pinosNaHumanizadaExterna(d, pinos, { desenho: CANTOS, imagem: [imagem[0], { x: imagem[0].x + 0.01, y: imagem[0].y }] }, gerada))).toMatch(/imagem externa estão perto demais/);
+    expect(motivo(pinosNaHumanizadaExterna(d, pinos, { desenho: CANTOS, imagem }, { largura: 0, altura: 0 }))).toMatch(/não carregou/);
   });
 });

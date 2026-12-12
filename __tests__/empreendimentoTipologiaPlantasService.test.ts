@@ -29,7 +29,7 @@ import { empreendimentoTipologiaPlantasService as servico } from '../services/em
 import type { PlantaDaTipologia } from '../utils/espelhoPlantaDaTipologia';
 
 const png = () => new Blob(['x'], { type: 'image/png' });
-const IMAGENS = { HUMANIZADA: png(), TECNICA: png(), COM_MEDIDAS: png() };
+const IMAGENS = { TECNICA: png(), COM_MEDIDAS: png() };
 const PINOS = [{ x: 0.2, y: 0.4, nome: 'Sala', area_m2: 18.4 }];
 const ANTERIOR: PlantaDaTipologia = {
     id: 'p1',
@@ -41,7 +41,7 @@ const ANTERIOR: PlantaDaTipologia = {
     com_medidas_path: 'o1/e1/plantas/velha-m.png',
 };
 const gravar = (extra: Partial<Parameters<typeof servico.gravarPlantaDaPlanta>[0]> = {}) =>
-    servico.gravarPlantaDaPlanta({ organizationId: 'o1', empreendimentoId: 'e1', tipologia: ' Tipo  3 ', imagens: IMAGENS, pinos: PINOS, assinatura: 'ass-1', estudoId: 'est-1', ...extra });
+    servico.gravarPlantaDaPlanta({ organizationId: 'o1', empreendimentoId: 'e1', tipologia: ' Tipo  3 ', humanizada: { tipo: 'GERADA', imagem: png() }, imagens: IMAGENS, pinos: PINOS, assinatura: 'ass-1', estudoId: 'est-1', ...extra });
 
 beforeEach(() => vi.clearAllMocks());
 
@@ -66,6 +66,9 @@ describe('gravarPlantaDaPlanta', () => {
             imagem_url: `https://pub/${caminhos[0]}`,
             tecnica_path: caminhos[1],
             com_medidas_path: caminhos[2],
+            humanizada_externa: false,
+            pinos_humanizada: [],
+            humanizada_alinhamento: null,
         });
         expect(m.remove).toHaveBeenCalledWith('empreendimento-midia', ['o1/e1/plantas/velha-h.png', 'o1/e1/plantas/velha-t.png', 'o1/e1/plantas/velha-m.png']);
     });
@@ -92,6 +95,70 @@ describe('gravarPlantaDaPlanta', () => {
     });
 });
 
+describe('gravarPlantaDaPlanta — humanizada externa (P1b)', () => {
+    const NA_EXTERNA = [{ x: 0.6, y: 0.3, nome: 'Sala', area_m2: 18.4 }];
+    const PONTOS = { desenho: [{ x: 0, y: 0 }, { x: 6000, y: 6000 }] as [{ x: number; y: number }, { x: number; y: number }], imagem: [{ x: 0.1, y: 0.1 }, { x: 0.9, y: 0.9 }] as [{ x: number; y: number }, { x: number; y: number }] };
+
+    it('mantém a externa de hoje: sobe só a técnica e a "com medidas", grava os pinos e os pontos dela e NUNCA apaga a externa', async () => {
+        m.select.mockResolvedValueOnce({ data: [{ id: 'p1' }], error: null });
+        await gravar({ humanizada: { tipo: 'EXTERNA_ATUAL' }, pinosDaHumanizada: NA_EXTERNA, alinhamento: PONTOS, anterior: ANTERIOR });
+        const caminhos = m.upload.mock.calls.map((c) => (c as unknown[])[1] as string);
+        expect(caminhos.map((p) => p.replace(/^.*-tipo-3-/, ''))).toEqual(['tecnica.png', 'com_medidas.png']);
+        const [linha] = m.upsert.mock.calls[0] as [Record<string, unknown>];
+        expect(linha).toMatchObject({
+            origem: 'PLANTA',
+            imagem_url: 'https://pub/velha-h.png',
+            imagem_path: 'o1/e1/plantas/velha-h.png',
+            tecnica_path: caminhos[0],
+            com_medidas_path: caminhos[1],
+            pinos: PINOS,
+            humanizada_externa: true,
+            pinos_humanizada: NA_EXTERNA,
+            humanizada_alinhamento: { ...PONTOS, imagem_path: 'o1/e1/plantas/velha-h.png' },
+        });
+        expect(m.remove).toHaveBeenCalledWith('empreendimento-midia', ['o1/e1/plantas/velha-t.png', 'o1/e1/plantas/velha-m.png']);
+    });
+
+    it('externa sem pinos: a lista dela vai vazia (os pinos da gerada continuam)', async () => {
+        m.select.mockResolvedValueOnce({ data: [{ id: 'p1' }], error: null });
+        await gravar({ humanizada: { tipo: 'EXTERNA_ATUAL' }, pinosDaHumanizada: [], alinhamento: null, anterior: ANTERIOR });
+        const [linha] = m.upsert.mock.calls[0] as [Record<string, unknown>];
+        expect(linha).toMatchObject({ humanizada_externa: true, pinos_humanizada: [], humanizada_alinhamento: null, pinos: PINOS });
+    });
+
+    it('banco recusou com a externa mantida: apaga só os dois novos; a externa fica', async () => {
+        m.select.mockResolvedValueOnce({ data: [], error: null });
+        await expect(gravar({ humanizada: { tipo: 'EXTERNA_ATUAL' }, anterior: ANTERIOR })).rejects.toThrow(/não tem permissão/);
+        const apagados = (m.remove.mock.calls[0] as unknown[])[1] as string[];
+        expect(apagados).toHaveLength(2);
+        expect(apagados.some((p) => p.includes('velha'))).toBe(false);
+    });
+
+    it('manter a externa quando a humanizada de hoje é a GERADA: recusa antes de subir', async () => {
+        await expect(gravar({ humanizada: { tipo: 'EXTERNA_ATUAL' }, anterior: { ...ANTERIOR, origem: 'PLANTA', humanizada_externa: false } })).rejects.toThrow(/não tem imagem externa para manter/);
+        expect(m.upload).not.toHaveBeenCalled();
+    });
+
+    it('externa nova: sobe com o tipo dela, os pontos apontam para o arquivo novo e a externa antiga sai', async () => {
+        m.select.mockResolvedValueOnce({ data: [{ id: 'p1' }], error: null });
+        const arquivo = new File(['x'], 'Render final.jpg', { type: 'image/jpeg' });
+        await gravar({ humanizada: { tipo: 'EXTERNA_NOVA', arquivo }, pinosDaHumanizada: NA_EXTERNA, alinhamento: PONTOS, anterior: ANTERIOR });
+        const caminhos = m.upload.mock.calls.map((c) => (c as unknown[])[1] as string);
+        expect(caminhos).toHaveLength(3);
+        expect(caminhos[2]).toMatch(/-tipo-3-humanizada-externa\.jpg$/);
+        expect(((m.upload.mock.calls[2] as unknown[])[2] as File).type).toBe('image/jpeg');
+        const [linha] = m.upsert.mock.calls[0] as [Record<string, unknown>];
+        expect(linha).toMatchObject({ imagem_path: caminhos[2], humanizada_externa: true, humanizada_alinhamento: { ...PONTOS, imagem_path: caminhos[2] } });
+        expect(m.remove).toHaveBeenCalledWith('empreendimento-midia', ['o1/e1/plantas/velha-h.png', 'o1/e1/plantas/velha-t.png', 'o1/e1/plantas/velha-m.png']);
+    });
+
+    it('externa nova que não é imagem: recusa antes de subir', async () => {
+        const arquivo = new File(['x'], 'planta.pdf', { type: 'application/pdf' });
+        await expect(gravar({ humanizada: { tipo: 'EXTERNA_NOVA', arquivo } })).rejects.toThrow(/JPG, PNG ou WebP/);
+        expect(m.upload).not.toHaveBeenCalled();
+    });
+});
+
 describe('salvar (enviada à mão)', () => {
     it('volta a ENVIADA, zera estilos, pinos e assinatura, e apaga todos os arquivos da gerada', async () => {
         m.select.mockResolvedValueOnce({ data: [{ id: 'p1' }], error: null });
@@ -107,6 +174,9 @@ describe('salvar (enviada à mão)', () => {
             tecnica_path: null,
             com_medidas_url: null,
             com_medidas_path: null,
+            humanizada_externa: false,
+            pinos_humanizada: [],
+            humanizada_alinhamento: null,
         });
         expect((m.remove.mock.calls[0] as unknown[])[1]).toEqual(['o1/e1/plantas/velha-h.png', 'o1/e1/plantas/velha-t.png', 'o1/e1/plantas/velha-m.png']);
     });

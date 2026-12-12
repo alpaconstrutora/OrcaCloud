@@ -151,3 +151,46 @@ describe('PDF técnico com Mobiliário — penas e detalhe pela escala', () => {
     expect(traçosDaPena(d100, PENA_MM.textura)).toBe(0);
   });
 });
+
+describe('tipos novos (0.122.0) — desenho próprio, não a caixa do "Outro"', () => {
+  const NOVOS = ['BANHEIRA', 'BIDE', 'CUBA_APOIO', 'CHURRASQUEIRA'] as const;
+
+  it('cada um tem mais que o contorno, e o detalhe fino é opcional', () => {
+    for (const tipo of NOVOS) {
+      const f = ficha(tipo);
+      const com = linhasDoMobiliario(tipo, f.larguraMm, f.profundidadeMm, { detalhe: true });
+      const sem = linhasDoMobiliario(tipo, f.larguraMm, f.profundidadeMm, { detalhe: false });
+      expect(sem.length, tipo).toBeGreaterThan(1);
+      expect(sem.length, tipo).toBeLessThan(com.length);
+    }
+  });
+
+  it('banheira: a bacia por dentro da borda, nas medidas (esticar não deforma o canto da bacia)', () => {
+    const bacia = (L: number) => tracosDoMobiliario('BANHEIRA', L, 750).tracos.find((t) => t.tipo === 'ret' && t.pena === 'detalhe');
+    const b = bacia(1700);
+    expect(b?.tipo).toBe('ret');
+    if (b?.tipo !== 'ret') return;
+    expect(b.x0).toBeGreaterThan(0);
+    expect(b.y0).toBeGreaterThan(0);
+    expect(b.x1).toBeLessThan(1700);
+    expect(b.y1).toBeLessThan(750);
+    const r2 = bacia(2000);
+    expect(r2?.tipo === 'ret' && r2.r).toBe(b.r);
+  });
+
+  it('bidê e cuba: louça oval (o contorno não chega aos cantos da caixa)', () => {
+    for (const tipo of ['BIDE', 'CUBA_APOIO'] as const) {
+      const f = ficha(tipo);
+      const contorno = linhasDoMobiliario(tipo, f.larguraMm, f.profundidadeMm, { detalhe: false }).filter((l) => l.pena === 'contorno').flatMap((l) => l.pts);
+      expect(contorno.length, tipo).toBeGreaterThan(10);
+      const pertoDoCanto = contorno.some(([x, y]) => Math.hypot(x, y) < 30 && Math.hypot(x - 0, y - 0) < 30);
+      expect(pertoDoCanto, tipo).toBe(false);
+    }
+  });
+
+  it('churrasqueira: a coifa e a chaminé ficam acima do plano de corte — tracejadas', () => {
+    const ls = linhasDoMobiliario('CHURRASQUEIRA', 900, 600, { detalhe: false });
+    expect(ls.some((l) => l.tracejado)).toBe(true);
+    expect(ls.some((l) => !l.tracejado && l.pena === 'contorno')).toBe(true);
+  });
+});

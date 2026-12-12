@@ -149,4 +149,18 @@ describe('EditorDeModeloDeComponente · materiais das partes (entrega 2)', () =>
     abrir({ ...VASO, propriedades: { ...VASO.propriedades, materiais: { CORPO: 'LOU-1' } } as TipoDoCatalogo['propriedades'] });
     expect(screen.getByLabelText('Material de Corpo')).toHaveValue('LOU-1');
   });
+
+  it('tipos novos (0.122.0): estão no tipo de base com as medidas da ficha; a churrasqueira tem corpo e frente, a banheira só corpo', async () => {
+    const { user } = abrir(null);
+    const opcoes = [...(screen.getByLabelText('Tipo de base') as HTMLSelectElement).options].map((o) => o.value);
+    for (const t of ['BANHEIRA', 'BIDE', 'CUBA_APOIO', 'CHURRASQUEIRA']) expect(opcoes).toContain(t);
+    await user.selectOptions(screen.getByLabelText('Tipo de base'), 'CHURRASQUEIRA');
+    expect(screen.getByLabelText('Largura da variação 1 (mm)')).toHaveValue('900');
+    expect(screen.getByLabelText('Material de Corpo')).toBeInTheDocument();
+    expect(screen.getByLabelText('Material de Frente')).toBeInTheDocument();
+    await user.selectOptions(screen.getByLabelText('Tipo de base'), 'BANHEIRA');
+    expect(screen.getByLabelText('Largura da variação 1 (mm)')).toHaveValue('1700');
+    expect(screen.getByLabelText('Material de Corpo')).toBeInTheDocument();
+    expect(screen.queryByLabelText('Material de Frente')).toBeNull();
+  });
 });

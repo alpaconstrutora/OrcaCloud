@@ -29,11 +29,13 @@ export function pinturaDoGltf(
   tipoId: TipoDeComponente,
   materiais: Partial<Record<ParteDoComponente, string>> | undefined,
   porCodigo: ReadonlyMap<string, Material> | undefined,
+  /** Qual parte é cada fatia. Padrão: a regra dos `.glb` (`parteDaFatia`); o modelo procedural passa a dele. */
+  parteDe: (pedaco: string, fatia: string) => ParteDoComponente | null = (pedaco, fatia) => parteDaFatia(tipoId, pedaco, fatia),
 ): THREE.Material[] {
   if (!materiais || !porCodigo) return [];
   const clones = new Map<string, THREE.Material>();
   const pintar = (original: THREE.Material, pedaco: string, comoParte?: ParteDoComponente): THREE.Material => {
-    const parte = comoParte ?? parteDaFatia(tipoId, pedaco, original.name);
+    const parte = comoParte ?? parteDe(pedaco, original.name);
     const daBiblioteca = parte ? porCodigo.get(materiais[parte] ?? '') : undefined;
     const ap = parte ? aparenciaDoMaterial(materiais[parte], porCodigo) : null;
     if (!daBiblioteca || !ap?.cor) return original;

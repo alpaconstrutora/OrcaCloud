@@ -20,6 +20,7 @@ import {
 } from './blueprintKernel';
 import { hachuraDoMaterial, opacidadeDoMaterial, type Material } from './blueprintMateriais';
 import { linhasDoPadrao } from './blueprintPadroes';
+import { parteDaFatiaProcedural } from './blueprintModelosProcedurais';
 
 const ROTULO: Record<ParteDoComponente, string> = { CORPO: 'Corpo', FRENTE: 'Frente', ASSENTO: 'Assento', TAMPO: 'Tampo', CUBA: 'Cuba' };
 const CORPO_E_CAIXA: ReadonlySet<TipoDeComponente> = new Set(['ARMARIO', 'ESTANTE', 'RACK', 'CRIADO', 'ESCRIVANINHA', 'BANCADA_SECA']);
@@ -79,6 +80,9 @@ export function fatiaComCuba(tipoId: TipoDeComponente, pedaco: string, fatia: st
 const PEDACO_DE_FRENTE = /^(door|drawer)|Door$/;
 
 export function parteDaFatia(tipoId: TipoDeComponente, pedaco: string, fatia: string): ParteDoComponente | null {
+  // Tipo com modelo PROCEDURAL (0.122.0): a fatia declara a parte que pinta — a tabela dele manda, não a regra do `.glb`.
+  const procedural = parteDaFatiaProcedural(tipoId, fatia);
+  if (procedural !== undefined) return procedural;
   const partes = PARTES_DO_COMPONENTE[tipoId] ?? [];
   const ehFrente = PEDACO_DE_FRENTE.test(pedaco);
   const doTipo = (FATIAS_DO_TIPO[tipoId] ?? []).find((x) => x.fatia === fatia && (!x.pedaco || (x.pedaco === 'frente') === ehFrente));

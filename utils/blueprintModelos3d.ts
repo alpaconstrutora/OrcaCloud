@@ -21,11 +21,13 @@
  * ─── O QUE NÃO MUDA ─────────────────────────────────────────────────────────
  *
  * O MODELO (`BlueprintModel`) não guarda nada disto — é escolha de DESENHO do 3D, fora do
- * payload e do hash, como a cor. Peça sem modelo (reservas de climatização, tanque) segue
- * como CAIXA; modelo que falhar ao carregar também. O IFC continua com a caixa (a medida é
+ * payload e do hash, como a cor. Tipo sem `.glb` com modelo PROCEDURAL (`blueprintModelosProcedurais`,
+ * 0.122.0: banheira, bidê, cuba de apoio, churrasqueira) é montado em código. Peça sem nenhum dos
+ * dois (reservas de climatização, tanque) segue como CAIXA; modelo que falhar ao carregar também. O IFC continua com a caixa (a medida é
  * a da ficha; o móvel é ilustração).
  */
 import type { TipoDeComponente } from './blueprintKernel';
+import { MODELOS_PROCEDURAIS } from './blueprintModelosProcedurais';
 
 export const PASTA_DOS_MODELOS = '/modelos-3d/';
 /** Teto por arquivo: modelo maior que isto não entra (o teste confere cada um). */
@@ -72,6 +74,14 @@ export const MODELOS_3D: Partial<Record<TipoDeComponente, ModeloDoComponente>> =
 export function modeloDoTipo(tipoId: TipoDeComponente): (ModeloDoComponente & { url: string }) | null {
   const m = MODELOS_3D[tipoId];
   return m ? { ...m, url: `${PASTA_DOS_MODELOS}${m.arquivo}` } : null;
+}
+
+/**
+ * O tipo SEM `.glb` que tem modelo montado em código (`MODELOS_PROCEDURAIS`, 0.122.0). O 3D tenta, nesta ordem: o
+ * `.glb` (`modeloDoTipo`), o procedural, a caixa. Tipo novo sem arquivo próprio ganha 3D com uma entrada lá.
+ */
+export function temModeloProcedural(tipoId: TipoDeComponente): boolean {
+  return !MODELOS_3D[tipoId] && !!MODELOS_PROCEDURAIS[tipoId];
 }
 
 type V3 = [number, number, number];

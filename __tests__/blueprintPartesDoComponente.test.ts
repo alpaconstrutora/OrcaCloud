@@ -172,3 +172,13 @@ describe('pinturaEmPlanta', () => {
     expect(p.fundoNoPapel).toBe('#99b3cc');
   });
 });
+
+describe('parteDaFatia — tipos com modelo procedural (0.122.0)', () => {
+  it('a fatia declara a parte: a regra do .glb (pedaço de porta = frente) não vale', () => {
+    expect(parteDaFatia('CHURRASQUEIRA', 'frente', 'frente')).toBe('FRENTE');
+    expect(parteDaFatia('CHURRASQUEIRA', 'doorLeft', 'corpo')).toBe('CORPO');
+    expect(parteDaFatia('CHURRASQUEIRA', 'grelha', 'metal')).toBeNull();
+    expect(parteDaFatia('BIDE', 'bacia', 'louca')).toBe('CORPO');
+    expect(parteDaFatia('BIDE', 'bacia', '_defaultMat')).toBeNull();
+  });
+});

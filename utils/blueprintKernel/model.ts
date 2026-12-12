@@ -2247,7 +2247,7 @@ export const ROTULO_DO_TIPO_DE_VAGA: Record<TipoDeVaga, string> = { COMUM: 'Comu
 export type FamiliaDeComponente = 'MOBILIARIO' | 'LOUCA' | 'BANCADA' | 'ARMARIO' | 'EQUIPAMENTO' | 'CLIMATIZACAO';
 export const FAMILIAS_DE_COMPONENTE: readonly FamiliaDeComponente[] = ['MOBILIARIO', 'LOUCA', 'BANCADA', 'ARMARIO', 'EQUIPAMENTO', 'CLIMATIZACAO'];
 export const ROTULO_DA_FAMILIA_DE_COMPONENTE: Record<FamiliaDeComponente, string> = { MOBILIARIO: 'Mobiliário', LOUCA: 'Louça', BANCADA: 'Bancada', ARMARIO: 'Armário', EQUIPAMENTO: 'Equipamento', CLIMATIZACAO: 'Climatização' };
-export type SimboloDoComponente = 'CAIXA' | 'CAMA' | 'SOFA' | 'MESA' | 'VASO' | 'LAVATORIO' | 'BOX' | 'PIA' | 'FOGAO' | 'GELADEIRA' | 'TANQUE' | 'MAQUINA' | 'ARMARIO' | 'CADEIRA' | 'CONDENSADORA' | 'EVAPORADORA' | 'EXAUSTOR' | 'RESERVA' | 'CONJUNTO';
+export type SimboloDoComponente = 'CAIXA' | 'CAMA' | 'SOFA' | 'MESA' | 'VASO' | 'LAVATORIO' | 'BOX' | 'PIA' | 'FOGAO' | 'GELADEIRA' | 'TANQUE' | 'MAQUINA' | 'ARMARIO' | 'CADEIRA' | 'CONDENSADORA' | 'EVAPORADORA' | 'EXAUSTOR' | 'RESERVA' | 'CONJUNTO' | 'BANHEIRA' | 'BIDE' | 'CUBA' | 'CHURRASQUEIRA';
 export interface FichaDoComponente {
   rotulo: string;
   familia: FamiliaDeComponente;
@@ -2292,11 +2292,16 @@ export const TIPOS_DE_COMPONENTE = [
   'BANCADA_SECA',
   'GELADEIRA',
   'FOGAO',
+  // TIPOS NOVOS (0.122.0, 12/12/2026): saíram do "Outro" — desenho em planta, modelo 3D procedural e partes próprias.
+  'CHURRASQUEIRA',
   'TANQUE',
   'MAQUINA',
   'VASO',
   'LAVATORIO',
   'BOX',
+  'BANHEIRA',
+  'BIDE',
+  'CUBA_APOIO',
   // HVAC MÍNIMO (E11.1): reserva de espaço para equipamento — não é o equipamento
   // dimensionado, é o LUGAR dele, com folga, para o clash pegar cedo.
   'CONDENSADORA',
@@ -2304,8 +2309,9 @@ export const TIPOS_DE_COMPONENTE = [
   'CASA_DE_MAQUINAS',
   'EXAUSTOR',
   // OUTRO (0.120.0, frente 3c): a peça GENÉRICA — caixa com o nome do modelo dentro — para o que ainda não tem tipo
-  // próprio (banheira, bidê, churrasqueira…). O ponto que ela pede é declarado na PEÇA (`ligaAoPonto*`), só nela.
-  // Tipo novo = uma entrada aqui e no catálogo + o desenho em `blueprintSimbolosMobiliario`.
+  // próprio. O ponto que ela pede é declarado na PEÇA (`ligaAoPonto*`), só nela.
+  // Tipo novo = uma entrada aqui e no catálogo (+ `PARTES_EXTRAS` se tiver parte além do corpo), o desenho em
+  // `blueprintSimbolosMobiliario` e o 3D em `MODELOS_3D` (glTF) ou `MODELOS_PROCEDURAIS` (código). Ver os 4 de 0.122.0.
   'OUTRO',
   // FAMÍLIAS ANINHADAS (0.52.0, backlog P2 — P2.18): o CONJUNTO é um componente
   // que contém outros (os filhos levam `paiUid`). Ver `CONJUNTOS_DE_COMPONENTES`.
@@ -2336,6 +2342,13 @@ export const CATALOGO_DE_COMPONENTES: Record<TipoDeComponente, FichaDoComponente
   VASO: { rotulo: 'Vaso sanitário', familia: 'LOUCA', larguraMm: 400, profundidadeMm: 650, alturaMm: 400, simbolo: 'VASO', ligaAoPonto: 'VASO_SANITARIO' },
   LAVATORIO: { rotulo: 'Lavatório', familia: 'LOUCA', larguraMm: 500, profundidadeMm: 450, alturaMm: 850, simbolo: 'LAVATORIO', ligaAoPonto: 'LAVATORIO' },
   BOX: { rotulo: 'Box', familia: 'LOUCA', larguraMm: 900, profundidadeMm: 900, alturaMm: 2000, simbolo: 'BOX', ligaAoPonto: 'CHUVEIRO' },
+  // Tipos novos (0.122.0, `docs/planos/2026-12-12-tipos-novos-de-componente.md`). A banheira e o bidê pedem os pontos
+  // próprios (E0.4); a cuba de apoio é um lavatório em cima da bancada — nasce a 0,90 m, o tampo da bancada seca.
+  BANHEIRA: { rotulo: 'Banheira', familia: 'LOUCA', larguraMm: 1700, profundidadeMm: 750, alturaMm: 550, simbolo: 'BANHEIRA', ligaAoPonto: 'BANHEIRA' },
+  BIDE: { rotulo: 'Bidê', familia: 'LOUCA', larguraMm: 360, profundidadeMm: 560, alturaMm: 400, simbolo: 'BIDE', ligaAoPonto: 'BIDE' },
+  CUBA_APOIO: { rotulo: 'Cuba de apoio', familia: 'LOUCA', larguraMm: 450, profundidadeMm: 350, alturaMm: 150, simbolo: 'CUBA', ligaAoPonto: 'LAVATORIO', cotaMm: 900 },
+  // A churrasqueira a carvão não pede ponto: base, boca, coifa e o arranque da chaminé (o duto até o telhado é obra).
+  CHURRASQUEIRA: { rotulo: 'Churrasqueira', familia: 'EQUIPAMENTO', larguraMm: 900, profundidadeMm: 600, alturaMm: 2000, simbolo: 'CHURRASQUEIRA' },
   // Climatização (E11.1). Medidas de referência de split residencial 9–24 kBTU
   // e de casa de máquinas mínima; a folga é a de manutenção/insuflamento usual
   // dos manuais de instalação (condensadora ≥ 300 mm nas laterais/atrás).
@@ -2415,6 +2428,8 @@ const PARTES_EXTRAS: Partial<Record<TipoDeComponente, readonly ParteDoComponente
   FOGAO: ['FRENTE'],
   MAQUINA: ['FRENTE'],
   BOX: ['FRENTE'],
+  // 0.122.0: a frente da base da churrasqueira (o revestimento) — o corpo é a estrutura, a boca, a coifa e a chaminé.
+  CHURRASQUEIRA: ['FRENTE'],
 };
 export const PARTES_DO_COMPONENTE = Object.fromEntries(
   TIPOS_DE_COMPONENTE.map((t) => [t, CONJUNTOS_DE_COMPONENTES[t] ? [] : (['CORPO', ...(PARTES_EXTRAS[t] ?? [])] as readonly ParteDoComponente[])]),

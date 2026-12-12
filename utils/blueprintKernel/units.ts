@@ -876,7 +876,17 @@
  * materiais; escada ↔ rampa não. Ausente ou vazio = a chave não existe e o payload é o de antes. Goldens, marcos e
  * plantaApi passaram com a string em 0.120.0 (7 arquivos, 23 testes).
  */
-export const KERNEL_VERSION = 'blueprint-kernel-ts-0.121.0';
+/**
+ * ─── 0.121.0 → 0.122.0 (12/12/2026) — TIPOS NOVOS DE COMPONENTE ─────────────
+ *
+ * Pedido: "Desenho próprio para os tipos que faltam … cada tipo novo é uma entrada na lista, com o desenho em planta, o
+ * modelo 3D e as partes que recebem material" — "implementar 1". `TIPOS_DE_COMPONENTE` ganha BANHEIRA (ponto
+ * BANHEIRA), BIDE (ponto BIDE), CUBA_APOIO (ponto LAVATORIO, nasce a 0,90 m) e CHURRASQUEIRA (sem ponto; partes CORPO e
+ * FRENTE). O canônico não lista os tipos — o payload de todo desenho existente é o de antes —, mas um kernel 0.121.0
+ * recusa uma peça BANHEIRA: a versão diz o que o kernel aceita. Goldens, marcos e plantaApi passaram com a string em
+ * 0.121.0 (8 arquivos, 31 testes); depois, só hash.
+ */
+export const KERNEL_VERSION = 'blueprint-kernel-ts-0.122.0';
 
 /**
  * Tolerância de junção/snap em milímetros.

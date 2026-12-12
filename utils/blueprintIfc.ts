@@ -2592,6 +2592,18 @@ function entidadeDoPontoEletrico(
  * IfcFlowTerminal, e o `PredefinedType` é o do enum IFC4 quando ele tem o
  * valor; `.USERDEFINED.` com o `ObjectType` dizendo o tipo do kernel quando não.
  */
+/** O `PredefinedType` (IFC4, IfcSanitaryTerminalTypeEnum) de cada louça do catálogo; o resto sai `.USERDEFINED.`. */
+const PREDEFINIDO_DA_LOUCA: Partial<Record<Componente['tipoId'], string>> = {
+  VASO: '.TOILETPAN.',
+  LAVATORIO: '.WASHHANDBASIN.',
+  BOX: '.SHOWER.',
+  TANQUE: '.SINK.',
+  // 0.122.0: os tipos novos.
+  BANHEIRA: '.BATH.',
+  BIDE: '.BIDET.',
+  CUBA_APOIO: '.WASHHANDBASIN.',
+};
+
 function entidadeDoPontoHidraulico(
   tipo: TipoDePontoHidraulico,
 ): { entidade: string; predefinido: string } {
@@ -2862,7 +2874,7 @@ function emitirComponente(c: Componente, ctx: Ctx, localNivel: string): string {
   const nome = c.rotulo || CATALOGO_DE_COMPONENTES[c.tipoId]?.rotulo || c.tipoId;
   const tag = rotuloCurto(c.uid, 'componente');
   if (c.familia === 'LOUCA') {
-    const predefinido = c.tipoId === 'VASO' ? '.TOILETPAN.' : c.tipoId === 'LAVATORIO' ? '.WASHHANDBASIN.' : c.tipoId === 'BOX' ? '.SHOWER.' : c.tipoId === 'TANQUE' ? '.SINK.' : '.USERDEFINED.';
+    const predefinido = PREDEFINIDO_DA_LOUCA[c.tipoId] ?? '.USERDEFINED.';
     return emitir(`IFCSANITARYTERMINAL(${guidDe(c.uid, `componente-${c.id}`)},${historico},${s(nome)},$,${s(c.tipoId)},${local},${produtoForma},${s(tag)},${predefinido})`);
   }
   // HVAC (E11.1): a reserva de climatização é EQUIPAMENTO, não mobiliário —

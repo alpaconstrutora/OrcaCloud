@@ -2,6 +2,7 @@ import React from 'react';
 import { ClipboardList, Loader2, Mail, Phone } from 'lucide-react';
 import {
     PortalCard, CardHeader, PrimaryButton, GhostButton, TextLinkButton, StatusPill, PortalEmpty, Th, Td, fmtDate, type PillTone,
+    ListaDoCelular, LinhaDoCelular,
 } from '../portal/PortalKit';
 import { Sheet, SheetHeader, SheetTitle, SheetDescription, SheetPanel, SheetFooter } from '../ui/sheet';
 import {
@@ -76,7 +77,23 @@ const PainelChamadosDoSindico: React.FC<Props> = ({ identidade, chamados, multi,
                     <PortalEmpty icon={<ClipboardList className="w-10 h-10" />} title="Nenhum chamado aberto"
                         subtitle="Os chamados que os moradores abrem no portal aparecem aqui." />
                 ) : (
-                    <div className="overflow-x-auto">
+                    <>
+                    {/* Celular (plano 2026-11-29-portal-sindico-celular, F2): um chamado por linha. */}
+                    <ListaDoCelular aria-label="Chamados">
+                        {chamados.map(c => (
+                            <LinhaDoCelular key={c.id}
+                                titulo={c.titulo}
+                                detalhe={<>
+                                    <p>{[c.unidade, c.torre, multi ? c.condominioNome : null].filter(Boolean).join(' · ')}</p>
+                                    <p>{[c.categoria, `prioridade ${c.prioridade}`, `aberto em ${fmtDate(c.abertoEm)}`].filter(Boolean).join(' · ')}</p>
+                                    {c.morador && <p>{c.morador}</p>}
+                                </>}
+                                direita={<StatusPill tone={TOM[c.status] ?? 'muted'}>{c.status}</StatusPill>}
+                                acoes={<TextLinkButton onClick={() => abrir(c)}>Responder</TextLinkButton>}
+                            />
+                        ))}
+                    </ListaDoCelular>
+                    <div className="hidden md:block overflow-x-auto">
                         <table className="w-full">
                             <thead className="border-y border-[#ECECEF] bg-white">
                                 <tr>
@@ -111,6 +128,7 @@ const PainelChamadosDoSindico: React.FC<Props> = ({ identidade, chamados, multi,
                             </tbody>
                         </table>
                     </div>
+                    </>
                 )}
             </PortalCard>
 

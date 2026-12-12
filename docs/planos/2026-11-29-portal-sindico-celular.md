@@ -118,7 +118,13 @@ No celular, a tabela vira lista de cartões e o computador fica com a tabela de 
   - Testes do síndico verdes, mais 6 novos em `SindicoPortalCelular.test.tsx`.
   - Navegador (11/12, `vite` da frente, banco de produção, link da síndica de teste do Bella Vista, `last_used_at` restaurado depois): ver "Provas".
   - ⚠️ O botão "Ver no celular" da administradora **não foi visto no navegador**: exige login no app (o usuário digita a senha). Fica para a F5.
-- [ ] F2 — dia a dia (0 de 3)
+- [x] F2 — dia a dia (3 de 3)
+  - Peças novas no kit (§24: elemento novo nasce no kit): `ListaDoCelular` e `LinhaDoCelular` em `components/portal/PortalKit.tsx`.
+  - 2.1 Chamados: um por linha, com "Responder".
+  - 2.2 Unidades e cotas: uma unidade por linha; os ocupantes com contato viraram a peça `OcupantesDaUnidade`, usada pela tabela e pela lista. Moradores: uma pessoa por linha, com as 3 ações. O motivo das ações desligadas fica escrito no topo, no celular.
+  - 2.3 Avisos, Assembleias e Visão geral: conferidos a 390 px, já eram listas, nada mudou.
+  - Os testes `3.` e `5.` de `SindicoPortal.test.tsx` passaram a olhar a TABELA. A lista repete o dado e é testada em `SindicoPortalCelular.test.tsx` (`6.` e `6b.`).
+  - `sindicoPortalDocumentosEdital.test.ts` cai só no Windows: o arquivo local da Edge tem CRLF. Não é desta frente.
 - [ ] F3 — Financeiro (0 de 5)
 - [ ] F4 — Documentos, Manutenção, Equipamentos (0 de 3)
 - [ ] F5 — prova no caso real
@@ -141,3 +147,14 @@ Medição a 390×844 (`isMobile`, `hasTouch`) pelo link. Roteiro: `C:/tmp/pwtest
 
 - Console: zero erros, nenhuma resposta 4xx/5xx.
 - Computador a 1440: cabeçalho, menu lateral e KPIs iguais aos de antes.
+
+### F2 — 11/12/2026
+Medição a 390×844 pelo link (`C:/tmp/pwtest/sindico-celular/f2.cjs`):
+
+| Tela | Página | Tabela visível | Listas | Além da borda |
+|---|---|---|---|---|
+| Unidades › Unidades e cotas | 390/390 | 0 | Bella Vista (9), Galeria Altavista (12) | 0 |
+| Unidades › Moradores | 390/390 | 0 | Moradores (16) | 0 |
+
+- Console: zero erros.
+- Chamados não foi visto no navegador: a síndica de teste não tem chamado. Está coberto pelo teste `6.`.

@@ -2,6 +2,7 @@ import React from 'react';
 import { AlertCircle, AlertTriangle, CheckCircle2, Loader2, Plus, Users } from 'lucide-react';
 import {
     CardHeader, GhostButton, PortalCard, PortalEmpty, PortalLoading, PortalTabs, PrimaryButton, StatusPill, Td, TextLinkButton, Th, fmtDate,
+    ListaDoCelular, LinhaDoCelular,
 } from '../portal/PortalKit';
 import { Sheet, SheetHeader, SheetTitle, SheetDescription, SheetPanel, SheetFooter } from '../ui/sheet';
 import { useConfirm } from '../ui/confirm';
@@ -150,6 +151,9 @@ const PainelMoradoresDoSindico: React.FC<Props> = ({ identidade, condominios, lo
                         </div>
                     }
                 />
+                {/* Celular: o motivo das ações desligadas vai aqui, à vista — no toque o `title` do
+                    botão não aparece, e o rodapé fica depois de todos os moradores. */}
+                {motivoBase && <p className="md:hidden px-5 pb-3 text-[13px] text-[#5F6573]">{motivoBase}</p>}
                 {unidades && semEmail > 0 && (
                     <p className="px-5 pb-3 text-[13px] text-amber-700 flex items-start gap-1.5">
                         <AlertTriangle className="w-4 h-4 shrink-0 mt-0.5" />
@@ -164,7 +168,38 @@ const PainelMoradoresDoSindico: React.FC<Props> = ({ identidade, condominios, lo
                     <PortalEmpty icon={<Users className="w-8 h-8" />} title="Nenhum morador cadastrado"
                         subtitle="Cadastre o proprietário e quem mora em cada unidade para convidá-los ao portal." />
                 ) : (
-                    <div className="overflow-x-auto border-t border-[#ECECEF]">
+                    <>
+                    {/* Celular (plano 2026-11-29-portal-sindico-celular, F2): uma pessoa por linha, as
+                        três ações à vista. O motivo de "Convidar" desligado vai escrito — no toque o
+                        `title` não aparece; o motivo comum a tudo (sem login) já está no rodapé. */}
+                    <ListaDoCelular aria-label="Moradores" className="border-t border-[#ECECEF]">
+                        {linhas.map(({ u, o }) => {
+                            const motivoDaLinha = motivoBase ? null : motivoNaoConvida(o, null);
+                            return (
+                                <LinhaDoCelular key={o.id}
+                                    titulo={<span className={o.vigente ? '' : 'opacity-60'}>{o.nome}</span>}
+                                    detalhe={<>
+                                        <p>{[u.unidade, u.torre].filter(Boolean).join(' · ')} · {ROTULO_PAPEL[o.papel]}</p>
+                                        <p>desde {fmtDate(o.desde)}{o.ate ? ` · saiu ${fmtDate(o.ate)}` : ''}</p>
+                                        <p className="break-all">{o.email || <span className="text-amber-700">Sem e-mail</span>}{o.telefone ? ` · ${o.telefone}` : ''}</p>
+                                    </>}
+                                    direita={o.convidadoEm
+                                        ? <StatusPill tone="good">Convidado {fmtDate(o.convidadoEm.slice(0, 10))}</StatusPill>
+                                        : <StatusPill tone="muted">Não convidado</StatusPill>}
+                                    acoes={<>
+                                        <Acao motivo={convidando === o.id ? 'Enviando…' : motivoNaoConvida(o, motivoBase)} onClick={() => convidar(o)}>
+                                            {o.convidadoEm ? 'Convidar de novo' : 'Convidar'}
+                                        </Acao>
+                                        <Acao motivo={motivoBase ?? (o.vigente ? null : 'Só o contato de quem mora no condomínio muda por aqui.')} onClick={() => setContato(o)}>Contato</Acao>
+                                        <Acao motivo={motivoNaoEncerra(o, motivoBase)} onClick={() => setEncerrando(o)}>Encerrar</Acao>
+                                    </>}
+                                >
+                                    {motivoDaLinha && o.vigente && <p className="text-[13px] text-[#5F6573]">{motivoDaLinha}</p>}
+                                </LinhaDoCelular>
+                            );
+                        })}
+                    </ListaDoCelular>
+                    <div className="hidden md:block overflow-x-auto border-t border-[#ECECEF]">
                         <table className="w-full min-w-[860px]">
                             <thead className="border-b border-[#ECECEF]">
                                 <tr><Th>Unidade</Th><Th>Pessoa</Th><Th>Contato</Th><Th>Portal</Th><Th>Ações</Th></tr>
@@ -205,13 +240,14 @@ const PainelMoradoresDoSindico: React.FC<Props> = ({ identidade, condominios, lo
                             </tbody>
                         </table>
                     </div>
+                    </>
                 )}
                 <div className="flex flex-wrap items-center justify-between gap-3 px-5 py-3">
                     <label className="flex items-center gap-2 text-[13px] text-[#4A505C]">
                         <input type="checkbox" checked={verEncerradas} onChange={e => setVerEncerradas(e.target.checked)} className="accent-[#E1553C]" />
                         Mostrar quem já saiu
                     </label>
-                    {motivoBase && unidades && <p className="text-xs text-gray-500">{motivoBase}</p>}
+                    {motivoBase && unidades && <p className="hidden md:block text-xs text-gray-500">{motivoBase}</p>}
                 </div>
             </PortalCard>
 

@@ -95,3 +95,49 @@ describe('EditorDeModeloDeComponente', () => {
     expect(planta.querySelectorAll('polyline').length).toBeGreaterThan(0);
   });
 });
+
+describe('EditorDeModeloDeComponente · materiais das partes (entrega 2)', () => {
+  const mat = (codigo: string) =>
+    ({ id: codigo, organizationId: 'o1', codigo, nome: codigo, fonte: 'INTERNA', unidade: 'un', custo: 0, fabricante: null, densidadeKgM3: null, condutividadeWmK: null, cor: '#123456', funcao: null, espessuraPadraoMm: null, propriedades: {}, active: true, createdAt: '', updatedAt: '' }) as import('../../utils/blueprintMateriais').Material;
+  const MATS = [mat('LOU-1'), mat('PP-2')];
+  const abrir = (inicial: TipoDoCatalogo | null) => {
+    const onGravar = vi.fn(async (_g: GravacaoDoCatalogo) => {});
+    render(
+      <ConfirmProvider>
+        <EditorDeModeloDeComponente tipos={[VASO]} inicial={inicial} usos={() => 0} materiais={MATS} onGravar={onGravar} onFechar={vi.fn()} />
+      </ConfirmProvider>,
+    );
+    return { onGravar, user: userEvent.setup() };
+  };
+
+  it('um seletor por parte do tipo de base: vaso corpo e assento; armário caixa e frente; outro só corpo', async () => {
+    const { user } = abrir(null);
+    await user.selectOptions(screen.getByLabelText('Tipo de base'), 'VASO');
+    expect(screen.getByLabelText('Material de Corpo')).toBeInTheDocument();
+    expect(screen.getByLabelText('Material de Assento')).toBeInTheDocument();
+    await user.selectOptions(screen.getByLabelText('Tipo de base'), 'ARMARIO');
+    expect(screen.getByLabelText('Material de Caixa')).toBeInTheDocument();
+    expect(screen.getByLabelText('Material de Frente')).toBeInTheDocument();
+    expect(screen.queryByLabelText('Material de Assento')).toBeNull();
+    await user.selectOptions(screen.getByLabelText('Tipo de base'), 'OUTRO');
+    expect(screen.getByLabelText('Material de Corpo')).toBeInTheDocument();
+    expect(screen.queryByLabelText('Material de Frente')).toBeNull();
+  });
+
+  it('o material escolhido vai para a gravação; trocar o tipo de base tira a parte que o novo não tem', async () => {
+    const { onGravar, user } = abrir(null);
+    await user.selectOptions(screen.getByLabelText('Tipo de base'), 'VASO');
+    await user.type(screen.getByLabelText('Nome do modelo'), 'Vaso R');
+    await user.selectOptions(screen.getByLabelText('Material de Corpo'), 'LOU-1');
+    await user.selectOptions(screen.getByLabelText('Material de Assento'), 'PP-2');
+    await user.selectOptions(screen.getByLabelText('Tipo de base'), 'LAVATORIO');
+    expect(screen.queryByLabelText('Material de Assento')).toBeNull();
+    await user.click(gravar());
+    expect(onGravar.mock.calls[0][0].criar[0].propriedades).toMatchObject({ tipoId: 'LAVATORIO', materiais: { CORPO: 'LOU-1' } });
+  });
+
+  it('editar: os materiais do modelo vêm escolhidos', () => {
+    abrir({ ...VASO, propriedades: { ...VASO.propriedades, materiais: { CORPO: 'LOU-1' } } as TipoDoCatalogo['propriedades'] });
+    expect(screen.getByLabelText('Material de Corpo')).toHaveValue('LOU-1');
+  });
+});

@@ -167,8 +167,14 @@ export default function TelaCatalogoDeTipos({ tipos: todos, familias, nomeDoItem
   async function excluir(t: TipoDoCatalogo) {
     const n = usosDe(t);
     const ok = await confirmar({
-      title: `Excluir o tipo "${t.nome}"`,
-      message: (n > 0 ? `${n} peça(s) do desenho têm esta assinatura e CONTINUAM como estão — o tipo é molde, a peça carrega o valor. ` : '') + 'O tipo some do seletor "aplicar tipo…" de toda a organização.',
+      title: `Excluir o ${nomeDoItem} "${t.nome}"`,
+      // Pequenos adiados da 3c (11/12/2026): nas abas que contam pelo NOME do modelo, "assinatura" não é o que se contou.
+      message:
+        (n > 0
+          ? usoDoTipo
+            ? `${n} peça(s) do desenho levam este modelo e CONTINUAM como estão — a peça carrega o valor copiado. `
+            : `${n} peça(s) do desenho têm esta assinatura e CONTINUAM como estão — o ${nomeDoItem} é molde, a peça carrega o valor. `
+          : '') + `O ${nomeDoItem} some do seletor "aplicar ${nomeDoItem}…" de toda a organização.`,
       confirmLabel: 'Excluir',
       variant: 'danger',
     });
@@ -181,7 +187,7 @@ export default function TelaCatalogoDeTipos({ tipos: todos, familias, nomeDoItem
       <div className="rounded-[10px] border border-slate-200 bg-white p-4 text-sm text-slate-700" data-testid="como-funciona-o-catalogo">
         <p className="font-semibold text-slate-800">Como funciona</p>
         <p className="mt-1">
-          O tipo é <strong>molde</strong>: "aplicar tipo…" no painel da peça copia as propriedades para ela, e "salvar tipo" cria um tipo a partir da peça. A peça não aponta para o tipo — <strong>"no desenho"</strong> conta {usoDoTipo ? 'as peças que levam o nome do modelo' : 'as peças com exatamente as mesmas propriedades'}. Renomear, desativar ou excluir um tipo não muda peça nenhuma. Desativado some do seletor e fica aqui para reativar.
+          O {nomeDoItem} é <strong>molde</strong>: "aplicar {nomeDoItem}…" no painel da peça copia as propriedades para ela, e "salvar {nomeDoItem}" cria um {nomeDoItem} a partir da peça. A peça não aponta para o {nomeDoItem} — <strong>"no desenho"</strong> conta {usoDoTipo ? 'as peças que levam o nome do modelo' : 'as peças com exatamente as mesmas propriedades'}. {onAbrirEditor ? 'Editar o modelo, inclusive renomear, pergunta se atualiza essas peças; desativar ou excluir não muda peça nenhuma.' : `Renomear, desativar ou excluir um ${nomeDoItem} não muda peça nenhuma.`} Desativado some do seletor e fica aqui para reativar.
         </p>
       </div>
 

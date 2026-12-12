@@ -71,6 +71,12 @@ describe('validarGrupoDoCatalogo', () => {
     expect(validarGrupoDoCatalogo('COMPONENTE', 'Vaso R', comum, [{ ...variacoes[1], id: 'x' }], outros)).toBeNull();
   });
 
+  it('pequenos adiados: variação gravada que esta gravação exclui não bloqueia recriar o mesmo nome', () => {
+    // A variação 'x' (gravada) foi removida no editor e uma nova, sem id, ganhou o nome dela: o Gravar exclui antes de criar.
+    expect(validarGrupoDoCatalogo('COMPONENTE', 'Vaso R', comum, [variacoes[1]], outros, ['x'])).toBeNull();
+    expect(validarGrupoDoCatalogo('COMPONENTE', 'Vaso R', comum, [variacoes[1]], outros)).toMatch(/Já existe/);
+  });
+
   it('motivos: grupo vazio, sem variação, nome vazio, medida fora', () => {
     expect(validarGrupoDoCatalogo('COMPONENTE', ' ', comum, variacoes, [])).toMatch(/nome ao modelo/);
     expect(validarGrupoDoCatalogo('COMPONENTE', 'Vaso R', comum, [], [])).toMatch(/pelo menos uma variação/);

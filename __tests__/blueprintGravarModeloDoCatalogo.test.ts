@@ -50,6 +50,22 @@ describe('atualizar as peças do modelo (override)', () => {
     expect('modelo' in semModelo).toBe(false);
   });
 
+  it('pequenos adiados: modelo que não declarava a cota passa a declarar — a peça na cota da ficha segue o modelo', () => {
+    const m0 = applyBatch(emptyModel(), [{ type: 'AddLevel', name: 'Térreo', elevationMm: 0, defaultHeightMm: 2800 }]).model;
+    const t = m0.levels[0].id;
+    // A evaporadora nasce na cota da ficha (2200); a outra, com cota própria (2600), fica com a dela.
+    const m = applyBatch(m0, [
+      { type: 'AddComponente', levelId: t, tipoId: 'EVAPORADORA', at: point(0, 0), modelo: 'Evap · 90' },
+      { type: 'AddComponente', levelId: t, tipoId: 'EVAPORADORA', at: point(2000, 0), cotaMm: 2600, modelo: 'Evap · 90' },
+    ]).model;
+    expect(m.componentes![0].cotaMm).toBe(2200);
+    const evap = (cotaMm?: number): PropriedadesDeComponente => ({ familia: 'COMPONENTE', tipoId: 'EVAPORADORA', familiaDoComponente: 'CLIMATIZACAO', larguraMm: 900, profundidadeMm: 220, alturaMm: 300, grupo: 'Evap', ...(cotaMm ? { cotaMm } : {}) });
+    const r = comandosParaAtualizarPecasDoCatalogo(m, 'COMPONENTE', [{ antes: { nome: 'Evap · 90', propriedades: evap() }, depois: { nome: 'Evap · 90', propriedades: evap(2400) } }]);
+    const [a, b] = rodar(m, r.comandos).componentes!;
+    expect(a.cotaMm).toBe(2400);
+    expect(b.cotaMm).toBe(2600);
+  });
+
   it('renomear o modelo troca o `modelo` da peça; o tipo de base nunca muda', () => {
     const m = desenho();
     const r = comandosParaAtualizarPecasDoCatalogo(m, 'COMPONENTE', [

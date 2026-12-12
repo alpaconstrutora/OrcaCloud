@@ -92,10 +92,12 @@ export function validarGrupoDoCatalogo(
   comum: ComumDoComponente | ComumDaEscada,
   variacoes: readonly VariacaoDoCatalogo[],
   todos: readonly Pick<TipoDoCatalogo, 'id' | 'familia' | 'nome'>[],
+  /** Ids que esta mesma gravação exclui — a gravação exclui antes de criar, então o nome deles fica livre. */
+  excluidos: readonly string[] = [],
 ): string | null {
   if (!grupo.trim()) return 'Dê um nome ao modelo';
   if (variacoes.length === 0) return 'O modelo precisa de pelo menos uma variação';
-  const ids = new Set(variacoes.map((v) => v.id).filter(Boolean));
+  const ids = new Set([...variacoes.map((v) => v.id).filter(Boolean), ...excluidos]);
   const vistos = new Set<string>();
   const [min, max] = familia === 'ESCADA' ? [ESCADA_MIN_MM, ESCADA_MAX_MM] : [COMPONENTE_MIN_MM, COMPONENTE_MAX_MM];
   const fora = (mm: number | undefined) => mm === undefined || !Number.isFinite(mm) || mm < min || mm > max;

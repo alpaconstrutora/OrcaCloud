@@ -74,6 +74,20 @@ describe('EditorDeModeloDeComponente', () => {
     expect(screen.queryByText(/Ao inserir a peça/)).toBeNull();
   });
 
+  it('pequenos adiados: com "Todas", editar só junta as variações e só confere o nome na organização do modelo', () => {
+    const p = (larguraMm: number) => ({ familia: 'COMPONENTE' as const, tipoId: 'VASO' as const, familiaDoComponente: 'LOUCA' as const, larguraMm, profundidadeMm: 650, alturaMm: 400, grupo: 'Vaso R' });
+    const daO1: TipoDoCatalogo = { id: 'a', organizationId: 'o1', familia: 'COMPONENTE', nome: 'Vaso R · 40', propriedades: p(400), active: true };
+    const daO2: TipoDoCatalogo = { id: 'b', organizationId: 'o2', familia: 'COMPONENTE', nome: 'Vaso R · 45', propriedades: p(450), active: true };
+    const mesmoNomeNaO2: TipoDoCatalogo = { id: 'c', organizationId: 'o2', familia: 'COMPONENTE', nome: 'Vaso R · 40', propriedades: p(400), active: true };
+    render(
+      <ConfirmProvider>
+        <EditorDeModeloDeComponente tipos={[daO1, daO2, mesmoNomeNaO2]} inicial={daO1} usos={() => 0} onGravar={vi.fn(async () => {})} onFechar={vi.fn()} />
+      </ConfirmProvider>,
+    );
+    expect(screen.queryByLabelText('Nome da variação 2')).toBeNull();
+    expect(gravar().disabled).toBe(false);
+  });
+
   it('a prévia desenha a peça em planta com traços', async () => {
     const { user } = montar(null);
     await user.selectOptions(screen.getByLabelText('Tipo de base'), 'VASO');

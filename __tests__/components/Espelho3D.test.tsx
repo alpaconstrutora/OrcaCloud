@@ -318,7 +318,9 @@ describe('Espelho3D — lista por andar', () => {
         montar();
         abrirLista();
         const lista = screen.getByRole('group', { name: 'Torre A, 6 unidades' });
-        const unidades = within(lista).getAllByRole('button');
+        // As unidades (o botão da planta do andar, P2, fica fora do Tab — ver PlantaDoAndar.test.tsx).
+        const unidades = within(lista).getAllByRole('button', { name: /^Unidade / });
+        expect(within(lista).getAllByRole('button', { name: /^Planta do andar/ }).every((b) => b.tabIndex === -1)).toBe(true);
         // O andar mais alto em cima: 201, 202, 101, 102, 001, 002.
         expect(unidades.map((b) => b.textContent)).toEqual(['201', '202', '101', '102', '001', '002']);
         expect(unidades.filter((b) => b.tabIndex === 0)).toHaveLength(1);

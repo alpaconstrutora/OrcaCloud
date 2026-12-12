@@ -1,5 +1,5 @@
 import React, { Suspense } from 'react';
-import { ChevronDown, ChevronRight, MapPinned, Sun } from 'lucide-react';
+import { ChevronDown, ChevronRight, Map as IconeDaPlanta, MapPinned, Sun } from 'lucide-react';
 import type { SaleUnitStatus } from '../../lib/salesAnalysis';
 import { rotuloDoAndar } from '../../lib/rentalUnitMirror';
 import { contagemPorStatus, type CenaDoEspelho, type PrismaDoEspelho } from '../../utils/espelhoDeVendas3d';
@@ -9,6 +9,8 @@ import { HORA_MAXIMA, HORA_MINIMA, ORDEM_DAS_DATAS, ROTULO_CURTO_DA_DATA, solNoE
 import { DATAS_DE_REFERENCIA, type DataDeReferencia } from '../../utils/posicaoSolar';
 import { MOTIVO_SEM_LAZER } from '../../utils/espelhoMapaDoLazer';
 import { MapaDoLazerNoEspelho } from './MapaDoLazerNoEspelho';
+import { PlantaDoAndar } from './PlantaDoAndar';
+import { motivoSemPlantaDoAndar, plantaDoAndar } from '../../utils/espelhoPlantaDoAndar';
 import { FichaDaUnidade, type DadosDaUnidade } from './FichaDaUnidade';
 import { webglDisponivel } from './webglDisponivel';
 
@@ -28,6 +30,9 @@ import { webglDisponivel } from './webglDisponivel';
  *   botões ficam desligados com o motivo escrito e a luz do dia (F7) segue como sempre.
  * - LAZER (E5, 05/12/2026): a implantação com os pinos dos espaços de lazer, num diálogo. Não depende do 3D (abre também
  *   sem WebGL). Sem mapa cadastrado, o botão fica desligado com o motivo escrito.
+ * - PLANTA DO ANDAR (P2 de docs/planos/2026-12-11-planta-inteligente-no-espelho.md, 12/12/2026): cada andar da lista
+ *   ganha o botão que abre a planta do pavimento enviada pela Planta, com as unidades pintadas pela situação; tocar
+ *   numa unidade abre a ficha. Sem a planta daquele andar, o botão fica desligado com o motivo.
  */
 
 const Cena = React.lazy(() => import('./Espelho3DCena'));
@@ -116,6 +121,8 @@ export const Espelho3D: React.FC<Espelho3DProps> = ({ cena, dados, paleta = PALE
     const [desenhoFalhou, setDesenhoFalhou] = React.useState(false);
     const [listaAberta, setListaAberta] = React.useState(() => !desenha3d);
     const [lazerAberto, setLazerAberto] = React.useState(false);
+    const [plantaAberta, setPlantaAberta] = React.useState<{ torreId: string; andar: number } | null>(null);
+    const plantaDe = React.useMemo(() => new Map(cena.torres.map((t) => [t.torreId, t.planta ?? null])), [cena.torres]);
 
     const contagem = React.useMemo(() => contagemPorStatus(cena.prismas), [cena.prismas]);
     const resumo = React.useMemo(() => resumoDoEspelho(cena.prismas, paleta), [cena.prismas, paleta]);
@@ -138,6 +145,29 @@ export const Espelho3D: React.FC<Espelho3DProps> = ({ cena, dados, paleta = PALE
     // Lista: Tab entra UMA vez (roving tabindex); as setas andam pela unidade e pelo andar.
     const [ativa, setAtiva] = React.useState<string>('');
     const botoes = React.useRef(new Map<string, HTMLButtonElement>());
+    // O botão da planta de cada andar (P2) fica FORA da ordem do Tab (Tab entra uma vez): a seta → no fim da linha chega nele.
+    const botoesDaPlanta = React.useRef(new Map<string, HTMLButtonElement>());
+    const chaveDoAndar = (t: number, a: number) => `${t}:${a}`;
+    const focarPlanta = (t: number, a: number): boolean => {
+        const b = botoesDaPlanta.current.get(chaveDoAndar(t, a));
+        if (!b || b.disabled) return false;
+        b.focus();
+        return true;
+    };
+    const focarUnidade = (alvo: PrismaDoEspelho | undefined) => {
+        if (!alvo?.unitId) return;
+        setAtiva(alvo.unitId);
+        botoes.current.get(alvo.unitId)?.focus();
+    };
+    const moverDaPlanta = (ti: number, ai: number, tecla: string) => {
+        const t = torres[ti];
+        if (tecla === 'ArrowLeft' || tecla === 'Home') focarUnidade(tecla === 'Home' ? t.andares[ai].unidades[0] : t.andares[ai].unidades.at(-1));
+        if (tecla === 'ArrowRight') focarUnidade(torres[ti + 1]?.andares[0]?.unidades[0]);
+        if (tecla === 'ArrowUp' || tecla === 'ArrowDown') {
+            const vizinho = ai + (tecla === 'ArrowUp' ? -1 : 1);
+            if (t.andares[vizinho] && !focarPlanta(ti, vizinho)) focarUnidade(t.andares[vizinho].unidades.at(-1));
+        }
+    };
     const posicao = React.useMemo(() => {
         const m = new Map<string, { t: number; a: number; i: number }>();
         torres.forEach((t, ti) => t.andares.forEach((a, ai) => a.unidades.forEach((u, ui) => m.set(u.unitId!, { t: ti, a: ai, i: ui }))));
@@ -151,7 +181,10 @@ export const Espelho3D: React.FC<Espelho3DProps> = ({ cena, dados, paleta = PALE
         const t = torres[p.t];
         const doAndar = t.andares[p.a].unidades;
         let alvo: PrismaDoEspelho | undefined;
-        if (tecla === 'ArrowRight') alvo = doAndar[p.i + 1] ?? torres[p.t + 1]?.andares[0]?.unidades[0];
+        if (tecla === 'ArrowRight') {
+            if (!doAndar[p.i + 1] && focarPlanta(p.t, p.a)) return;
+            alvo = doAndar[p.i + 1] ?? torres[p.t + 1]?.andares[0]?.unidades[0];
+        }
         if (tecla === 'ArrowLeft') alvo = doAndar[p.i - 1] ?? torres[p.t - 1]?.andares[0]?.unidades.at(-1);
         if (tecla === 'ArrowUp' || tecla === 'ArrowDown') {
             const vizinho = t.andares[p.a + (tecla === 'ArrowUp' ? -1 : 1)]?.unidades;
@@ -312,6 +345,28 @@ export const Espelho3D: React.FC<Espelho3DProps> = ({ cena, dados, paleta = PALE
                 )}
             </div>
             {lazerAberto && cena.mapaDoLazer && <MapaDoLazerNoEspelho mapa={cena.mapaDoLazer} onFechar={() => setLazerAberto(false)} />}
+            {plantaAberta &&
+                (() => {
+                    const t = torres.find((x) => x.torreId === plantaAberta.torreId);
+                    const a = t?.andares.find((x) => x.andar === plantaAberta.andar);
+                    const doAndar = plantaDoAndar(plantaDe.get(plantaAberta.torreId), plantaAberta.andar);
+                    if (!t || !a || !doAndar) return null;
+                    return (
+                        <PlantaDoAndar
+                            pavimento={doAndar.pavimento}
+                            unidades={doAndar.unidades}
+                            prismas={a.unidades}
+                            titulo={`Planta do andar · ${a.nome}`}
+                            subtitulo={`${t.nome} · ${a.unidades.length} ${a.unidades.length === 1 ? 'unidade' : 'unidades'}`}
+                            paleta={paleta}
+                            onAbrirUnidade={(unitId) => {
+                                setPlantaAberta(null);
+                                selecionar(unitId);
+                            }}
+                            onFechar={() => setPlantaAberta(null)}
+                        />
+                    );
+                })()}
             {sol && (
                 <p className="mt-2 text-[13px] text-gray-700" aria-live="polite" data-testid="frase-do-sol">
                     {sol.frase}
@@ -385,12 +440,13 @@ export const Espelho3D: React.FC<Espelho3DProps> = ({ cena, dados, paleta = PALE
 
                 {listaAberta && (
                     <div id="espelho3d-lista" className="mt-3 flex gap-8 overflow-x-auto pb-1">
-                        {torres.map((t) => (
+                        {torres.map((t, ti) => (
                             <div key={t.torreId} role="group" aria-label={`${t.nome}, ${t.andares.reduce((s, a) => s + a.unidades.length, 0)} unidades`} className="shrink-0">
                                 <p className="text-xs font-semibold text-gray-600 mb-2">{t.nome}</p>
                                 <div className="flex flex-col gap-1.5">
-                                    {t.andares.map((a) => {
+                                    {t.andares.map((a, ai) => {
                                         const rot = rotuloDoAndar(a.andar);
+                                        const semPlanta = motivoSemPlantaDoAndar(plantaDe.get(t.torreId), a.andar);
                                         return (
                                             <div key={a.andar} className="flex items-center gap-2">
                                                 <span className="w-7 shrink-0 text-right text-xs text-gray-500 tabular-nums" title={a.nome}>{rot.curto}</span>
@@ -428,6 +484,28 @@ export const Espelho3D: React.FC<Espelho3DProps> = ({ cena, dados, paleta = PALE
                                                         );
                                                     })}
                                                 </div>
+                                                <span className="inline-flex shrink-0" title={semPlanta ?? `Ver a planta do ${a.nome.toLowerCase()}, com as unidades`}>
+                                                    <button
+                                                        ref={(el) => {
+                                                            if (el) botoesDaPlanta.current.set(chaveDoAndar(ti, ai), el);
+                                                            else botoesDaPlanta.current.delete(chaveDoAndar(ti, ai));
+                                                        }}
+                                                        type="button"
+                                                        tabIndex={-1}
+                                                        disabled={!!semPlanta}
+                                                        aria-label={`Planta do andar: ${t.nome}, ${a.nome}`}
+                                                        onClick={() => setPlantaAberta({ torreId: t.torreId, andar: a.andar })}
+                                                        onKeyDown={(e) => {
+                                                            if (['ArrowRight', 'ArrowLeft', 'ArrowUp', 'ArrowDown', 'Home'].includes(e.key)) {
+                                                                e.preventDefault();
+                                                                moverDaPlanta(ti, ai, e.key);
+                                                            }
+                                                        }}
+                                                        className="h-9 w-9 inline-flex items-center justify-center rounded-[6px] border border-gray-200 bg-white text-gray-600 transition-colors hover:border-gray-400 hover:text-gray-900 focus:outline-none focus-visible:ring-2 focus-visible:ring-blue-500/40 disabled:opacity-40 disabled:cursor-not-allowed disabled:hover:border-gray-200"
+                                                    >
+                                                        <IconeDaPlanta className="w-4 h-4" aria-hidden="true" />
+                                                    </button>
+                                                </span>
                                             </div>
                                         );
                                     })}

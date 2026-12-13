@@ -204,7 +204,7 @@ export const MATERIAIS_SEMENTE: ReadonlyArray<Omit<Material, 'id' | 'organizatio
 export interface UsoDeMaterial {
   codigo: string;
   descricao: string;
-  origem: 'PAREDE' | 'PISO' | 'FORRO' | 'RODAPE' | 'GUARDA_CORPO';
+  origem: 'PAREDE' | 'PISO' | 'FORRO' | 'RODAPE' | 'REVESTIMENTO' | 'GUARDA_CORPO';
   areaM2: number;
   volumeM3: number;
   comprimentoM: number;

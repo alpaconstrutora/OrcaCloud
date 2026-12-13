@@ -149,6 +149,7 @@ export function classificarPecas(model: BlueprintModel): Map<ObjectId, Pertenca>
   por(model.guardaCorpos, 'CONSTRUCAO');
   por(model.muros, 'CONSTRUCAO');
   por(model.rodapes, 'CONSTRUCAO');
+  por(model.revestimentos, 'CONSTRUCAO');
   por(model.vagas, 'CONSTRUCAO');
   // A reserva de climatização é o LUGAR do equipamento mecânico (E11.1) — o
   // mesmo critério de `ehReservaDeEquipamento`. Móvel, armário e eletrodoméstico

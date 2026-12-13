@@ -50,6 +50,7 @@ import {
   findVistaDependente,
   findSubRegiao,
   findRodape,
+  findRevestimento,
   MATERIAIS_DE_SUB_REGIAO,
   MAX_NOME_DE_SUB_REGIAO,
   type MaterialDeSubRegiao,
@@ -291,6 +292,8 @@ export type Command =
        * camadas, como em `SetWallLayers`.
        */
       camadas?: CamadaParede[];
+      /** MODELO DE PAREDE (13/12/2026): o nome do modelo de onde vieram as camadas. Só com `camadas`. */
+      modelo?: string;
       /**
        * Identidade vinda de FORA — o `GlobalId` de um arquivo importado.
        *
@@ -405,6 +408,10 @@ export type Command =
       rotulo?: string | null;
       /** Seção em T (mesa + alma). Ausente = seção cheia. Ver `secaoT.ts`. */
       secaoT?: { mesaAlturaMm: number; almaLarguraMm: number };
+      /** MODELO e MATERIAL DA PEÇA (13/12/2026). Vazios = sem. */
+      modelo?: string;
+      itemCode?: string;
+      descricao?: string;
     }
   /** Campo omitido fica como está — o painel edita uma medida por vez. */
   | {
@@ -419,6 +426,10 @@ export type Command =
       circular?: boolean;
       rotacaoDeg?: number;
       rotulo?: string | null;
+      /** MODELO e MATERIAL DA PEÇA (13/12/2026): ausente = fica; `null`/`''` = limpa. */
+      modelo?: string | null;
+      itemCode?: string | null;
+      descricao?: string | null;
     }
   /**
    * Troca o tipo de uma peça já lançada — DENTRO da mesma forma geométrica.
@@ -448,6 +459,8 @@ export type Command =
       beiralIndex?: number;
       baseMm?: number;
       espessuraMm?: number;
+      /** MODELO (13/12/2026). */
+      modelo?: string;
     }
   /**
    * COBERTURA POR EXTRUSÃO (0.49.0, P2.13): perfil em corte (`s` através do
@@ -472,6 +485,8 @@ export type Command =
       camadas?: CamadaParede[] | null;
       baseMm?: number;
       espessuraMm?: number;
+      /** MODELO (13/12/2026): ausente = fica; `null`/`''` = limpa. */
+      modelo?: string | null;
     }
   /** Move UM vértice da água. Espelha `MoveStructuralVertex`. */
   | { type: 'MoveAguaVertex'; aguaId: ObjectId; index: number; to: Point }
@@ -677,6 +692,11 @@ export type Command =
   | { type: 'SetRodapeProps'; rodapeId: ObjectId; pontos?: Point[]; alturaMm?: number; itemCode?: string; descricao?: string; sugerido?: boolean | null }
   | { type: 'MoveRodape'; rodapeId: ObjectId; dx: number; dy: number }
   | { type: 'DeleteRodape'; rodapeId: ObjectId }
+  /** TRECHO DE REVESTIMENTO DE PAREDE (13/12/2026). `topoMm` null = até o forro; ausentes: base 0 e até o forro. */
+  | { type: 'AddRevestimento'; levelId: ObjectId; pontos: Point[]; baseMm?: number; topoMm?: number | null; camadas: CamadaParede[]; modelo?: string; sugerido?: boolean; spaceUid?: ElementUid | null }
+  | { type: 'SetRevestimentoProps'; revestimentoId: ObjectId; pontos?: Point[]; baseMm?: number; topoMm?: number | null; camadas?: CamadaParede[]; modelo?: string | null; sugerido?: boolean | null }
+  | { type: 'MoveRevestimento'; revestimentoId: ObjectId; dx: number; dy: number }
+  | { type: 'DeleteRevestimento'; revestimentoId: ObjectId }
   /** SUB-REGIÃO DO TERRENO (0.53.0, P2.19): polígono com material de superfície. */
   | { type: 'AddSubRegiao'; levelId: ObjectId; material: MaterialDeSubRegiao; pontos: Point[]; nome?: string | null }
   | { type: 'SetSubRegiaoProps'; subRegiaoId: ObjectId; material?: MaterialDeSubRegiao; nome?: string | null; pontos?: Point[] }
@@ -1241,7 +1261,21 @@ export type Command =
    *
    * `camadas: null` volta a parede a homogênea, preservando a espessura atual.
    */
-  | { type: 'SetWallLayers'; wallId: ObjectId; camadas: CamadaParede[] | null }
+  | {
+      type: 'SetWallLayers';
+      wallId: ObjectId;
+      camadas: CamadaParede[] | null;
+      /**
+       * MODELO (13/12/2026): ausente = o nome fica como está; `null`/`''` = sem modelo. Aplicar um modelo é ESTE
+       * comando com as camadas e o nome — um Ctrl+Z. `camadas: null` tira o nome junto (homogênea não tem modelo).
+       */
+      modelo?: string | null;
+    }
+  /**
+   * VIRAR FACES (13/12/2026): inverte a ordem das camadas — a face externa passa para o outro lado. A soma não muda,
+   * então nada se move (eixo, face traçada, junções e vãos ficam). Parede homogênea recusa (`NO_LAYERS`).
+   */
+  | { type: 'FlipWallLayers'; wallId: ObjectId }
   /**
    * Move UMA ponta de UMA parede.
    *
@@ -1900,6 +1934,9 @@ function aplicarSemHash(
         // Só entra quando existe: campo ausente mantém o payload canônico do
         // acervo byte a byte, que é o que preserva os hashes já publicados.
         ...(command.secaoT ? { secaoT: command.secaoT } : {}),
+        ...comModelo(command.modelo),
+        ...textoOuNada('itemCode', command.itemCode),
+        ...textoOuNada('descricao', command.descricao),
       });
       diff.created.push(id);
       break;
@@ -1930,6 +1967,17 @@ function aplicarSemHash(
       // a tela mostraria um rótulo em branco onde não há rótulo nenhum.
       if (command.rotulo !== undefined) {
         s.rotulo = command.rotulo?.trim() ? command.rotulo.trim() : null;
+      }
+      if (command.modelo !== undefined) {
+        const nome = nomeDoModelo(command.modelo);
+        if (nome) s.modelo = nome;
+        else delete s.modelo;
+      }
+      for (const k of ['itemCode', 'descricao'] as const) {
+        if (command[k] === undefined) continue;
+        const v = command[k]?.trim();
+        if (v) s[k] = v;
+        else delete s[k];
       }
       diff.updated.push(s.id);
       break;
@@ -2234,6 +2282,7 @@ function aplicarSemHash(
           // 120 mm é o pacote telha + trama de uma cobertura cerâmica comum. É
           // ponto de partida editável, não afirmação: o painel mostra o campo.
           espessuraMm: command.espessuraMm ?? 120,
+          ...comModelo(command.modelo),
         },
       ];
       diff.created.push(id);
@@ -2285,6 +2334,11 @@ function aplicarSemHash(
         // Cópia, nunca o array do chamador (a razão de `clonarCamadas` na parede).
         if (command.camadas === null) delete agua.camadas;
         else agua.camadas = clonarCamadas(command.camadas);
+      }
+      if (command.modelo !== undefined) {
+        const nome = nomeDoModelo(command.modelo);
+        if (nome) agua.modelo = nome;
+        else delete agua.modelo;
       }
       diff.updated.push(agua.id);
       break;
@@ -3049,6 +3103,67 @@ function aplicarSemHash(
     case 'DeleteRodape': {
       const r = findRodape(next, command.rodapeId);
       next.rodapes = (next.rodapes ?? []).filter((x) => x.id !== r.id);
+      diff.deleted.push(r.id);
+      break;
+    }
+
+    // ── Trechos de revestimento de parede (13/12/2026) ─────────────────────
+
+    case 'AddRevestimento': {
+      findLevel(next, command.levelId);
+      if (command.pontos.length < 2) throw new KernelError('BAD_WALL_FINISH', `O revestimento precisa de 2 vértices ou mais; recebeu ${command.pontos.length}`);
+      const id = nextId(next, 'rev');
+      next.revestimentos = [
+        ...(next.revestimentos ?? []),
+        {
+          id,
+          uid: novoUid(),
+          levelId: command.levelId,
+          pontos: command.pontos.map((p, i) => ({ x: assertIntegerMm(roundToMm(p.x), `pontos[${i}].x`), y: assertIntegerMm(roundToMm(p.y), `pontos[${i}].y`) })),
+          baseMm: assertIntegerMm(roundToMm(command.baseMm ?? 0), 'baseMm'),
+          topoMm: command.topoMm == null ? null : assertIntegerMm(roundToMm(command.topoMm), 'topoMm'),
+          camadas: clonarCamadas(command.camadas) ?? [],
+          ...comModelo(command.modelo),
+          ...(command.sugerido ? { sugerido: true } : {}),
+          ...(command.spaceUid ? { spaceUid: command.spaceUid } : {}),
+        },
+      ];
+      diff.created.push(id);
+      break;
+    }
+
+    case 'SetRevestimentoProps': {
+      const r = findRevestimento(next, command.revestimentoId);
+      if (command.pontos !== undefined) r.pontos = command.pontos.map((p, i) => ({ x: assertIntegerMm(roundToMm(p.x), `pontos[${i}].x`), y: assertIntegerMm(roundToMm(p.y), `pontos[${i}].y`) }));
+      if (command.baseMm !== undefined) r.baseMm = assertIntegerMm(roundToMm(command.baseMm), 'baseMm');
+      if (command.topoMm !== undefined) r.topoMm = command.topoMm === null ? null : assertIntegerMm(roundToMm(command.topoMm), 'topoMm');
+      if (command.camadas !== undefined) r.camadas = clonarCamadas(command.camadas) ?? [];
+      if (command.modelo !== undefined) {
+        const nome = nomeDoModelo(command.modelo);
+        if (nome) r.modelo = nome;
+        else delete r.modelo;
+      }
+      if (command.sugerido !== undefined) {
+        if (command.sugerido) r.sugerido = true;
+        else delete r.sugerido;
+      }
+      diff.updated.push(r.id);
+      break;
+    }
+
+    case 'MoveRevestimento': {
+      const r = findRevestimento(next, command.revestimentoId);
+      const dx = assertIntegerMm(roundToMm(command.dx), 'dx');
+      const dy = assertIntegerMm(roundToMm(command.dy), 'dy');
+      r.pontos = r.pontos.map((p) => ({ x: p.x + dx, y: p.y + dy }));
+      delete r.sugerido;
+      diff.updated.push(r.id);
+      break;
+    }
+
+    case 'DeleteRevestimento': {
+      const r = findRevestimento(next, command.revestimentoId);
+      next.revestimentos = (next.revestimentos ?? []).filter((x) => x.id !== r.id);
       diff.deleted.push(r.id);
       break;
     }
@@ -4645,6 +4760,8 @@ function aplicarSemHash(
         // `thicknessMm` (invariante), então largar a decomposição não muda nada
         // de geometria — nenhum canto se mexe, nenhum ambiente muda de área.
         delete wall.camadas;
+        // Homogênea não tem modelo (`BAD_WALL_MODEL`).
+        delete wall.modelo;
       } else {
         // Cópia profunda: o array vem de fora (da UI), e guardá-lo por
         // referência deixaria quem o montou capaz de reescrever o modelo por
@@ -4654,8 +4771,21 @@ function aplicarSemHash(
         // recusa camada de espessura zero ou negativa — aqui não se valida de
         // novo, para não haver duas cópias da mesma regra.
         wall.thicknessMm = somaDasCamadas(command.camadas);
+        if (command.modelo !== undefined) {
+          const nome = nomeDoModelo(command.modelo);
+          if (nome) wall.modelo = nome;
+          else delete wall.modelo;
+        }
       }
 
+      diff.updated.push(wall.id);
+      break;
+    }
+
+    case 'FlipWallLayers': {
+      const wall = findWall(next, command.wallId);
+      if (!wall.camadas?.length) throw new KernelError('NO_LAYERS', 'Parede sem camadas — não há faces para virar');
+      wall.camadas = clonarCamadas(wall.camadas)!.reverse();
       diff.updated.push(wall.id);
       break;
     }
@@ -5313,6 +5443,9 @@ function aplicarSemHash(
         heightMm: first.heightMm,
         ...(alinhamentoUnido !== 'EIXO' ? { alinhamento: alinhamentoUnido } : {}),
         ...(camadasUnidas ? { camadas: camadasUnidas } : {}),
+        // MODELO (13/12/2026): as duas têm a mesma composição (recusado acima se não); fica o nome da primeira, ou o
+        // da segunda quando só ela tem.
+        ...(camadasUnidas && (first.modelo ?? second.modelo) ? { modelo: first.modelo ?? second.modelo } : {}),
       });
 
       // Reancorar aberturas medindo o offset a partir da nova origem.
@@ -5746,6 +5879,7 @@ function aplicarSemHash(
       const subRegioesDoNivel = (next.subRegioes ?? []).filter((s) => s.levelId === level.id);
       const declaradosDoNivel = (next.ambientesDeclarados ?? []).filter((a) => a.levelId === level.id);
       const rodapesDoNivel = (next.rodapes ?? []).filter((r) => r.levelId === level.id);
+      const revestimentosDoNivel = (next.revestimentos ?? []).filter((r) => r.levelId === level.id);
 
       next.walls = next.walls.filter((w) => w.levelId !== level.id);
       next.openings = next.openings.filter((o) => !paredesDoNivel.has(o.wallId));
@@ -5772,6 +5906,7 @@ function aplicarSemHash(
       next.subRegioes = (next.subRegioes ?? []).filter((s) => s.levelId !== level.id);
       next.ambientesDeclarados = (next.ambientesDeclarados ?? []).filter((a) => a.levelId !== level.id);
       next.rodapes = (next.rodapes ?? []).filter((r) => r.levelId !== level.id);
+      next.revestimentos = (next.revestimentos ?? []).filter((r) => r.levelId !== level.id);
       const operacaoDoNivel = (next.areasDeOperacao ?? []).filter((a) => a.levelId === level.id);
       next.areasDeOperacao = (next.areasDeOperacao ?? []).filter((a) => a.levelId !== level.id);
       // O bloco de massa vai junto: a cota dele é medida DESTE pavimento.
@@ -5853,6 +5988,7 @@ function aplicarSemHash(
         ...subRegioesDoNivel.map((s) => s.id),
         ...declaradosDoNivel.map((a) => a.id),
         ...rodapesDoNivel.map((r) => r.id),
+        ...revestimentosDoNivel.map((r) => r.id),
         ...operacaoDoNivel.map((a) => a.id),
         ...blocosDoNivel.map((b) => b.id),
         ...quadrasDoNivel.map((q) => q.id),
@@ -5935,9 +6071,24 @@ function aplicarSemHash(
         ];
         diff.created.push(id);
       }
+      const uidDaEtiquetaCopiada = new Map<string, ElementUid>();
       for (const l of next.labels.filter((l) => l.levelId === origem.id)) {
         const id = nextId(next, 'lbl');
-        next.labels.push({ ...l, id, uid: novoUid(), levelId: novoNivelId, at: { ...l.at } });
+        const uid = novoUid();
+        if (l.uid) uidDaEtiquetaCopiada.set(l.uid, uid);
+        next.labels.push({ ...l, id, uid, levelId: novoNivelId, at: { ...l.at } });
+        diff.created.push(id);
+      }
+      // REVESTIMENTO DE PAREDE (13/12/2026): os trechos vêm junto, presos à etiqueta COPIADA do mesmo ambiente — sem
+      // isso o ambiente copiado teria a declaração e os trechos soltos, e seria medido duas vezes.
+      for (const r of (next.revestimentos ?? []).filter((r) => r.levelId === origem.id)) {
+        const id = nextId(next, 'rev');
+        const spaceUid = r.spaceUid ? uidDaEtiquetaCopiada.get(r.spaceUid) : undefined;
+        const { spaceUid: _origem, ...resto } = r;
+        next.revestimentos = [
+          ...(next.revestimentos ?? []),
+          { ...resto, id, uid: novoUid(), levelId: novoNivelId, pontos: r.pontos.map((p) => ({ ...p })), camadas: clonarCamadas(r.camadas)!, ...(spaceUid ? { spaceUid } : {}) },
+        ];
         diff.created.push(id);
       }
       // INSTALAÇÃO (E1.3 do roadmap elétrico, 29/09/2026): a cópia SOLTA de um
@@ -6428,6 +6579,8 @@ function adicionarParede(next: BlueprintModel, diff: Diff, command: ComandoAddWa
     thicknessMm: command.camadas ? somaDasCamadas(command.camadas) : command.thicknessMm,
     heightMm: command.heightMm,
     ...(command.camadas ? { camadas: clonarCamadas(command.camadas) } : {}),
+    // MODELO (13/12/2026): só quando há nome (o hash de antes); sem camadas o invariante recusa (`BAD_WALL_MODEL`).
+    ...comModelo(command.modelo),
     // `'EIXO'` não é gravado: é o padrão, e emitir a chave em toda parede
     // faria o payload canônico de TODO desenho antigo crescer sem que nada
     // no desenho tivesse mudado. Mesma razão de `areaEscrituraMm2`.
@@ -6672,6 +6825,11 @@ function nomeDoModelo(v: string | null | undefined): string | undefined {
 /** MATERIAL POR PARTE (0.121.0): a chave só existe quando há materiais (o canônico de antes). */
 function comMateriais<T>(m: T | undefined): { materiais?: T } {
   return m ? { materiais: m } : {};
+}
+/** Texto aparado na peça nova só quando há (13/12/2026: material do pilar/viga). */
+function textoOuNada<K extends string>(k: K, v: string | null | undefined): Partial<Record<K, string>> {
+  const t = v?.trim();
+  return t ? ({ [k]: t } as Partial<Record<K, string>>) : {};
 }
 function comModelo(v: string | null | undefined): { modelo?: string } {
   const nome = nomeDoModelo(v);
@@ -6936,7 +7094,7 @@ export function aplicarLote(model: BlueprintModel, commands: Command[]): { model
 
 // ─── PAVIMENTO TIPO (E2.1) ───────────────────────────────────────────────────
 
-const FAMILIAS_SINCRONIZADAS = ['wall', 'opening', 'structural', 'roof', 'label', 'boundary (só DIVISA)', 'guardaCorpo'] as const;
+const FAMILIAS_SINCRONIZADAS = ['wall', 'opening', 'structural', 'roof', 'label', 'boundary (só DIVISA)', 'guardaCorpo', 'revestimento'] as const;
 
 // `uidDaCopia` mora em `model.ts` desde a E2.3: grupos e pavimento tipo usam a mesma função.
 
@@ -6950,9 +7108,9 @@ const FAMILIAS_SINCRONIZADAS = ['wall', 'opening', 'structural', 'roof', 'label'
  * (pavimento cópia, E2.1; instância de grupo, E2.3). Comando fora da lista não
  * toca peça nenhuma (pavimentos, eixos, unidades…).
  */
-function alvosDoComando(command: Command): { levelIds: string[]; wallIds: string[]; openingIds: string[]; structuralIds: string[]; aguaIds: string[]; labelIds: string[]; spaceIds: string[]; boundaryIds: string[]; guardaCorpoIds: string[] } {
+function alvosDoComando(command: Command): { levelIds: string[]; wallIds: string[]; openingIds: string[]; structuralIds: string[]; aguaIds: string[]; labelIds: string[]; spaceIds: string[]; boundaryIds: string[]; guardaCorpoIds: string[]; revestimentoIds: string[] } {
   const c = command as Record<string, unknown> & { type: string };
-  const a = { levelIds: [] as string[], wallIds: [] as string[], openingIds: [] as string[], structuralIds: [] as string[], aguaIds: [] as string[], labelIds: [] as string[], spaceIds: [] as string[], boundaryIds: [] as string[], guardaCorpoIds: [] as string[] };
+  const a = { levelIds: [] as string[], wallIds: [] as string[], openingIds: [] as string[], structuralIds: [] as string[], aguaIds: [] as string[], labelIds: [] as string[], spaceIds: [] as string[], boundaryIds: [] as string[], guardaCorpoIds: [] as string[], revestimentoIds: [] as string[] };
   const str = (v: unknown) => (typeof v === 'string' ? [v] : []);
   const lista = (v: unknown) => (Array.isArray(v) ? (v as string[]) : []);
   switch (c.type) {
@@ -6964,6 +7122,8 @@ function alvosDoComando(command: Command): { levelIds: string[]; wallIds: string
     case 'AddGuardaCorpo':
     case 'AddRoofByExtrusion':
     case 'DuplicateEntities':
+    // REVESTIMENTO DE PAREDE (13/12/2026): é do tipo, como o guarda-corpo.
+    case 'AddRevestimento':
       a.levelIds = str(c.levelId);
       break;
     case 'AddOpening':
@@ -7014,6 +7174,11 @@ function alvosDoComando(command: Command): { levelIds: string[]; wallIds: string
     case 'MoveGuardaCorpo':
     case 'DeleteGuardaCorpo':
       a.guardaCorpoIds = str(c.guardaCorpoId);
+      break;
+    case 'SetRevestimentoProps':
+    case 'MoveRevestimento':
+    case 'DeleteRevestimento':
+      a.revestimentoIds = str(c.revestimentoId);
       break;
     case 'NameSpace':
       a.spaceIds = str(c.spaceId);
@@ -7108,7 +7273,7 @@ function tocouArquiteturaDeTipo(model: BlueprintModel, next: BlueprintModel, dif
       paredesDoTipo.add(w.id);
     }
     for (const o of m.openings) if (ids.has(o.id) && paredesDoTipo.has(o.wallId)) return true;
-    for (const x of [...m.structures, ...(m.roofs ?? []), ...m.labels, ...(m.guardaCorpos ?? [])]) if (ids.has(x.id) && tipos.has(x.levelId)) return true;
+    for (const x of [...m.structures, ...(m.roofs ?? []), ...m.labels, ...(m.guardaCorpos ?? []), ...(m.revestimentos ?? [])]) if (ids.has(x.id) && tipos.has(x.levelId)) return true;
     // O separador do tipo também se copia (07/12/2026) — mover a ponta dele não toca etiqueta nem parede.
     for (const x of m.boundaries) if (x.kind === 'DIVISA' && ids.has(x.id) && tipos.has(x.levelId)) return true;
   }
@@ -7177,6 +7342,7 @@ function recusarEdicaoEmPavimentoVinculado(model: BlueprintModel, command: Comma
     ...al.aguaIds.map((id) => nivelDe((model.roofs ?? []).find((r) => r.id === id)?.levelId)),
     ...al.labelIds.map((id) => nivelDe((model.labels ?? []).find((l) => l.id === id)?.levelId)),
     ...al.guardaCorpoIds.map((id) => nivelDe((model.guardaCorpos ?? []).find((g) => g.id === id)?.levelId)),
+    ...al.revestimentoIds.map((id) => nivelDe((model.revestimentos ?? []).find((r) => r.id === id)?.levelId)),
     ...al.spaceIds.map((id) => nivelDe(model.spaces.find((x) => x.id === id)?.levelId)),
     ...al.boundaryIds.map((id) => {
       const b = model.boundaries.find((x) => x.id === id);
@@ -7544,14 +7710,15 @@ export function sincronizarPavimentosVinculados(next: BlueprintModel, diff: Diff
         ...(w.alinhamento ? { alinhamento: w.alinhamento } : {}),
         ...(w.cedeSobreposicao ? { cedeSobreposicao: true } : {}),
         ...(w.camadas ? { camadas: clonarCamadas(w.camadas)! } : {}),
+        ...(w.modelo ? { modelo: w.modelo } : {}),
         ...(w.parametros ? { parametros: { ...w.parametros } } : {}),
         ...(w.arco ? { arco: { centro: { x: w.arco.centro.x, y: w.arco.centro.y }, raioMm: w.arco.raioMm } } : {}),
         ...(w.cortina ? { cortina: { ...w.cortina } } : {}),
         ...(w.brise ? { brise: { ...w.brise } } : {}),
       };
       if (existente) {
-        Object.assign(existente, { ...campos, alinhamento: campos.alinhamento, cedeSobreposicao: campos.cedeSobreposicao, camadas: campos.camadas, parametros: campos.parametros, arco: campos.arco, cortina: campos.cortina, brise: campos.brise });
-        for (const k of ['alinhamento', 'cedeSobreposicao', 'camadas', 'parametros', 'arco', 'cortina', 'brise'] as const) if (existente[k] === undefined) delete existente[k];
+        Object.assign(existente, { ...campos, alinhamento: campos.alinhamento, cedeSobreposicao: campos.cedeSobreposicao, camadas: campos.camadas, modelo: campos.modelo, parametros: campos.parametros, arco: campos.arco, cortina: campos.cortina, brise: campos.brise });
+        for (const k of ['alinhamento', 'cedeSobreposicao', 'camadas', 'modelo', 'parametros', 'arco', 'cortina', 'brise'] as const) if (existente[k] === undefined) delete existente[k];
         dePara.set(w.id, existente.id);
         tocar(diff.updated, existente.id);
       } else {
@@ -7663,6 +7830,20 @@ export function sincronizarPavimentosVinculados(next: BlueprintModel, diff: Diff
           pontos: g.pontos.map((p) => ({ ...p })),
           ...(g.parametros ? { parametros: { ...g.parametros } } : {}),
           ...(g.pecas ? { pecas: g.pecas.map((p) => ({ ...p, de: { ...p.de }, ate: { ...p.ate } })) } : {}),
+        };
+      });
+    }
+    // REVESTIMENTO DE PAREDE (13/12/2026): os trechos do tipo vão às cópias, presos à etiqueta copiada do mesmo
+    // ambiente (`uidDaCopia`) — senão o ambiente da cópia somaria a declaração derivada E os trechos soltos.
+    if ((next.revestimentos ?? []).length > 0) {
+      next.revestimentos = sincronizarLista(next.revestimentos ?? [], 'rev', (r) => {
+        const { id: _i, uid: _u, levelId: _l, spaceUid, ...resto } = r;
+        return {
+          ...resto,
+          pontos: r.pontos.map((p) => ({ ...p })),
+          camadas: clonarCamadas(r.camadas)!,
+          ...(r.parametros ? { parametros: { ...r.parametros } } : {}),
+          ...(spaceUid ? { spaceUid: uidDaCopia(nivel.uid, spaceUid) } : {}),
         };
       });
     }

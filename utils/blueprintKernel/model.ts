@@ -337,6 +337,14 @@ export interface Wall {
    */
   camadas?: CamadaParede[];
   /**
+   * MODELO DE PAREDE (13/12/2026, `docs/planos/2026-12-13-modelos-de-parede-e-composicoes.md`): o NOME do modelo de
+   * onde vieram as camadas — a "família/tipo" do Revit. É o que a tela Modelos conta como uso e o que o "atualizar
+   * peças" procura; as camadas continuam COPIADAS aqui (o desenho publicado não muda quando o cadastro muda). Só existe
+   * com `camadas` (`BAD_WALL_MODEL`); voltar a homogênea tira o nome junto. Até `MAX_NOME_DO_MODELO` caracteres, sem
+   * espaço nas pontas. Ausente = sem modelo (o hash de antes).
+   */
+  modelo?: string;
+  /**
    * PAREDE CURVA (0.48.0, backlog P2 — P2.12): este segmento é uma FACETA de um
    * arco, e este é o círculo dela. Ausente = parede reta, que é o que toda
    * parede do acervo sempre foi. A geometria continua sendo `a`/`b`; o arco é
@@ -1254,12 +1262,35 @@ export interface Rodape {
   /** Descrição em CACHE — rótulo de tela. */
   descricao: string;
 }
+/**
+ * REVESTIMENTO DE PAREDE DO AMBIENTE (13/12/2026): o acabamento das paredes VISTO DE DENTRO do ambiente — pintura,
+ * cerâmica até o teto, barrado de 1,50. Decisão do usuário: o modelo de parede vai do bloco ao reboco e o acabamento
+ * final é do AMBIENTE. A área é a das faces voltadas para o ambiente, na faixa `baseMm`–`topoMm`, menos os vãos que a
+ * cruzam (`quantities.ts`); quando o ambiente tem TRECHOS (`TrechoDeRevestimento` com o `spaceUid` dele), valem os
+ * trechos e a declaração vira só a origem do gerador.
+ */
+export interface RevestimentoDoAmbiente {
+  /** Da parede para fora (argamassa → cerâmica). Vazia é inválida. */
+  camadas: CamadaParede[];
+  /** Base da faixa acima do piso, mm inteiro ≥ 0. */
+  baseMm: number;
+  /** Topo da faixa, mm inteiro > base; `null` = até o forro (pé-direito útil). */
+  topoMm: number | null;
+  /** O nome do modelo de revestimento. Ausente = sem modelo. */
+  modelo?: string;
+}
+export const MAX_ALTURA_DE_REVESTIMENTO_MM = 20000;
 export interface AcabamentosDoAmbiente {
   /** De baixo para cima. Vazia é inválida — use ausente. */
   piso?: CamadaParede[];
   forro?: Forro;
   /** `null` = sem rodapé (declarado). Ausente = pela política do quantitativo. */
   rodape?: Rodape | null;
+  /** MODELOS (13/12/2026): o nome do modelo do piso e do forro — só com a composição deles. Ausente = sem modelo. */
+  modeloDoPiso?: string;
+  modeloDoForro?: string;
+  /** REVESTIMENTO DE PAREDE (13/12/2026). Ausente = o ambiente não declara. */
+  parede?: RevestimentoDoAmbiente;
 }
 export const MAX_REBAIXO_DE_FORRO_MM = 2000;
 export const MAX_ALTURA_DE_RODAPE_MM = 500;
@@ -1275,6 +1306,9 @@ export function clonarAcabamentos(a: AcabamentosDoAmbiente | undefined): Acabame
   if (a.piso) out.piso = clonarCamadas(a.piso)!;
   if (a.forro) out.forro = { camadas: clonarCamadas(a.forro.camadas)!, rebaixoMm: a.forro.rebaixoMm };
   if (a.rodape !== undefined) out.rodape = a.rodape ? { ...a.rodape } : null;
+  if (a.modeloDoPiso) out.modeloDoPiso = a.modeloDoPiso;
+  if (a.modeloDoForro) out.modeloDoForro = a.modeloDoForro;
+  if (a.parede) out.parede = { camadas: clonarCamadas(a.parede.camadas)!, baseMm: a.parede.baseMm, topoMm: a.parede.topoMm, ...(a.parede.modelo ? { modelo: a.parede.modelo } : {}) };
   return out;
 }
 
@@ -1292,14 +1326,16 @@ export function departamentoNormalizado(d: string | null | undefined): string | 
 export function acabamentosOuAusente(a: AcabamentosDoAmbiente | null | undefined): AcabamentosDoAmbiente | undefined {
   if (!a) return undefined;
   const c = clonarAcabamentos(a)!;
-  return c.piso || c.forro || c.rodape !== undefined ? c : undefined;
+  return c.piso || c.forro || c.rodape !== undefined || c.parede || c.modeloDoPiso || c.modeloDoForro ? c : undefined;
 }
 
 /** Assinatura para "mesmo tipo de piso/forro/rodapé" — pela mesma razão de `assinaturaDasCamadas`. */
 export function assinaturaDosAcabamentos(a: AcabamentosDoAmbiente | undefined): string {
   if (!a) return '';
   const r = a.rodape === undefined ? '' : a.rodape === null ? 'sem' : `${a.rodape.alturaMm}|${a.rodape.itemCode}`;
-  return `P:${assinaturaDasCamadas(a.piso)};F:${a.forro ? `${a.forro.rebaixoMm}@${assinaturaDasCamadas(a.forro.camadas)}` : ''};R:${r}`;
+  // O revestimento de parede (13/12/2026) só entra quando declarado: a assinatura de quem não o tem é a de antes.
+  const w = a.parede ? `;W:${a.parede.baseMm}-${a.parede.topoMm ?? 'teto'}@${assinaturaDasCamadas(a.parede.camadas)}` : '';
+  return `P:${assinaturaDasCamadas(a.piso)};F:${a.forro ? `${a.forro.rebaixoMm}@${assinaturaDasCamadas(a.forro.camadas)}` : ''};R:${r}${w}`;
 }
 
 /** Os acabamentos que o AMBIENTE herda da etiqueta que o nomeia. */
@@ -1606,6 +1642,14 @@ export interface Structural {
    * mesma regra das camadas da cobertura; pilar, viga e fundação não as têm.
    */
   camadas?: CamadaParede[];
+  /** MODELO (13/12/2026): o nome do modelo da tela Modelos › Estrutura. Ausente = sem modelo. */
+  modelo?: string;
+  /**
+   * MATERIAL DA PEÇA (13/12/2026): o código do material do pilar, da viga ou da fundação na biblioteca ("concreto fck
+   * 30") e a descrição em cache — a laje usa as camadas. Ausentes = o de-para de sempre decide o orçamento.
+   */
+  itemCode?: string;
+  descricao?: string;
 }
 
 /**
@@ -1774,6 +1818,8 @@ export interface Agua {
    * 2 cm sobre uma água de 10 cm.
    */
   camadas?: CamadaParede[];
+  /** MODELO (13/12/2026): o nome do modelo de cobertura (tela Modelos › Coberturas). Ausente = sem modelo. */
+  modelo?: string;
 }
 
 /**
@@ -3111,6 +3157,33 @@ export interface TrechoDeRodape {
 }
 
 /**
+ * TRECHO DE REVESTIMENTO DE PAREDE (13/12/2026, `docs/planos/2026-12-13-modelos-de-parede-e-composicoes.md`): o
+ * acabamento de parede como ELEMENTO, no molde do `TrechoDeRodape` — uma polilinha ao longo da face, com a faixa
+ * (base–topo), as camadas e o modelo. É o que se recorta: "azulejo só na parede da pia". A declaração do ambiente
+ * (`AcabamentosDoAmbiente.parede`) é a política de onde o gerador parte; o ambiente que tem trecho (pelo `spaceUid`)
+ * passa a ser medido pelos trechos. Ver `blueprintRevestimento.ts`.
+ */
+export interface TrechoDeRevestimento {
+  id: ObjectId;
+  uid: ElementUid;
+  parametros?: Parametros;
+  levelId: ObjectId;
+  /** Polilinha aberta, ≥ 2 vértices, mm inteiros. */
+  pontos: Point[];
+  /** Base da faixa acima do piso, mm inteiro ≥ 0. */
+  baseMm: number;
+  /** Topo da faixa, mm inteiro > base; `null` = até o forro (altura da parede sob o trecho − rebaixo). */
+  topoMm: number | null;
+  /** Da parede para fora. ≥ 1 camada. */
+  camadas: CamadaParede[];
+  modelo?: string;
+  /** Nascido do gerador; mover ou aceitar confirma. */
+  sugerido?: boolean | null;
+  /** A etiqueta do ambiente de origem. */
+  spaceUid?: ElementUid | null;
+}
+
+/**
  * LOTEAMENTO (0.58.0) - QUADRA, LOTE, VIA e AREA PUBLICA.
  *
  * O parcelamento do solo (Lei 6.766/79) desenha sobre a GLEBA - que continua
@@ -3426,6 +3499,12 @@ export function findEtapa(model: BlueprintModel, id: ObjectId): Etapa {
   const e = (model.etapas ?? []).find((x) => x.id === id);
   if (!e) throw new KernelError('STAGE_NOT_FOUND', `Etapa inexistente: ${id}`);
   return e;
+}
+
+export function findRevestimento(model: BlueprintModel, id: ObjectId): TrechoDeRevestimento {
+  const r = (model.revestimentos ?? []).find((x) => x.id === id);
+  if (!r) throw new KernelError('NOT_FOUND', `Trecho de revestimento inexistente: ${id}`);
+  return r;
 }
 
 export function findRodape(model: BlueprintModel, id: ObjectId): TrechoDeRodape {
@@ -4749,6 +4828,8 @@ export interface BlueprintModel {
   ambientesDeclarados: AmbienteDeclarado[];
   /** Trechos de rodapé (0.55.0). Ver `TrechoDeRodape`. */
   rodapes: TrechoDeRodape[];
+  /** Trechos de revestimento de parede (13/12/2026). Ver `TrechoDeRevestimento`. Ausente em modelo antigo = nenhum. */
+  revestimentos?: TrechoDeRevestimento[];
   /** ETAPAS DE OBRA (0.57.0). */
   etapas: Etapa[];
   /** VÉRTICES NOMEADOS do terreno (0.59.0). Ver `VerticeDoTerreno`. */
@@ -4892,6 +4973,7 @@ export function emptyModel(): BlueprintModel {
     subRegioes: [],
     ambientesDeclarados: [],
     rodapes: [],
+    revestimentos: [],
     etapas: [],
     verticesDoTerreno: [],
     quadras: [],
@@ -4979,6 +5061,7 @@ export function cloneModel(model: BlueprintModel): BlueprintModel {
     subRegioes: (model.subRegioes ?? []).map((s) => ({ ...s, pontos: s.pontos.map((p) => ({ ...p })), ...(s.parametros ? { parametros: { ...s.parametros } } : {}) })),
     ambientesDeclarados: (model.ambientesDeclarados ?? []).map((a) => ({ ...a, ...(a.nbr12721 ? { nbr12721: { ...a.nbr12721 } } : {}) })),
     rodapes: (model.rodapes ?? []).map((r) => ({ ...r, pontos: r.pontos.map((p) => ({ ...p })), ...(r.parametros ? { parametros: { ...r.parametros } } : {}) })),
+    revestimentos: (model.revestimentos ?? []).map((r) => ({ ...r, pontos: r.pontos.map((p) => ({ ...p })), camadas: clonarCamadas(r.camadas)!, ...(r.parametros ? { parametros: { ...r.parametros } } : {}) })),
     etapas: (model.etapas ?? []).map((e) => ({ ...e })),
     verticesDoTerreno: (model.verticesDoTerreno ?? []).map((v) => ({ ...v, ponto: { ...v.ponto } })),
     quadras: (model.quadras ?? []).map((q) => ({ ...q, pontos: q.pontos.map((p) => ({ ...p })), ...(q.parametros ? { parametros: { ...q.parametros } } : {}) })),
@@ -6476,6 +6559,7 @@ export function assertModelInvariants(model: BlueprintModel): void {
     ['Sub-região', model.subRegioes ?? []],
     ['Ambiente declarado', model.ambientesDeclarados ?? []],
     ['Trecho de rodapé', model.rodapes ?? []],
+    ['Trecho de revestimento', model.revestimentos ?? []],
     ['Etapa', model.etapas ?? []],
     ['Quadra', model.quadras ?? []],
     ['Lote', model.lotes ?? []],
@@ -6523,7 +6607,7 @@ export function assertModelInvariants(model: BlueprintModel): void {
     // rebaixo e altura de rodapé em faixas que uma obra real tem.
     const a = l.acabamentos;
     if (a !== undefined) {
-      if (!a.piso && !a.forro && a.rodape === undefined) {
+      if (!a.piso && !a.forro && a.rodape === undefined && !a.parede && !a.modeloDoPiso && !a.modeloDoForro) {
         throw new KernelError('BAD_FINISH', `Etiqueta ${l.id} com acabamentos vazios — use ausente`);
       }
       const camadasOk = (camadas: CamadaParede[], onde: string) => {
@@ -6547,6 +6631,25 @@ export function assertModelInvariants(model: BlueprintModel): void {
         if (a.rodape.alturaMm <= 0 || a.rodape.alturaMm > MAX_ALTURA_DE_RODAPE_MM) throw new KernelError('BAD_FINISH', `Altura do rodapé de ${l.id} fora de 1–${MAX_ALTURA_DE_RODAPE_MM} mm`);
         if (typeof a.rodape.itemCode !== 'string' || typeof a.rodape.descricao !== 'string') throw new KernelError('BAD_FINISH', `Rodapé de ${l.id} sem código/descrição em texto`);
       }
+      // MODELOS e REVESTIMENTO DE PAREDE (13/12/2026): o nome do modelo só com a composição dele; a faixa do
+      // revestimento inteira, base ≥ 0 e topo acima da base (ou `null` = até o forro).
+      const nomeDoModeloOk = (v: string | undefined, onde: string) => {
+        if (v !== undefined && (typeof v !== 'string' || !v || v !== v.trim() || v.length > MAX_NOME_DO_MODELO)) throw new KernelError('BAD_FINISH', `Nome de modelo inválido no ${onde} de ${l.id}`);
+      };
+      if (a.modeloDoPiso !== undefined && !a.piso) throw new KernelError('BAD_FINISH', `Modelo do piso de ${l.id} sem piso`);
+      if (a.modeloDoForro !== undefined && !a.forro) throw new KernelError('BAD_FINISH', `Modelo do forro de ${l.id} sem forro`);
+      nomeDoModeloOk(a.modeloDoPiso, 'piso');
+      nomeDoModeloOk(a.modeloDoForro, 'forro');
+      if (a.parede) {
+        camadasOk(a.parede.camadas, 'revestimento de parede');
+        assertIntegerMm(a.parede.baseMm, `${l.id}.parede.baseMm`);
+        if (a.parede.baseMm < 0) throw new KernelError('BAD_FINISH', `Revestimento de parede de ${l.id} com base negativa`);
+        if (a.parede.topoMm !== null) {
+          assertIntegerMm(a.parede.topoMm, `${l.id}.parede.topoMm`);
+          if (a.parede.topoMm <= a.parede.baseMm || a.parede.topoMm > MAX_ALTURA_DE_REVESTIMENTO_MM) throw new KernelError('BAD_FINISH', `Revestimento de parede de ${l.id}: o topo tem de ficar acima da base e até ${MAX_ALTURA_DE_REVESTIMENTO_MM} mm`);
+        }
+        nomeDoModeloOk(a.parede.modelo, 'revestimento de parede');
+      }
     }
   }
 
@@ -6565,6 +6668,18 @@ export function assertModelInvariants(model: BlueprintModel): void {
     }
   };
   for (const r of model.roofs ?? []) if (r.camadas) camadasDaPecaOk(r.camadas, `Água ${r.id}`);
+  // MODELO e MATERIAL DA PEÇA (13/12/2026): nome aparado e curto; código e descrição em texto não vazio.
+  const nomeDePecaOk = (v: string | undefined, onde: string, codigo: string) => {
+    if (v !== undefined && (typeof v !== 'string' || !v || v !== v.trim() || v.length > MAX_NOME_DO_MODELO)) throw new KernelError(codigo, `${onde}: nome de modelo inválido`);
+  };
+  for (const r of model.roofs ?? []) nomeDePecaOk(r.modelo, `Água ${r.id}`, 'BAD_ROOF');
+  for (const st of model.structures ?? []) {
+    nomeDePecaOk(st.modelo, `Peça ${st.id}`, 'BAD_STRUCTURAL');
+    for (const k of ['itemCode', 'descricao'] as const) {
+      const v = st[k];
+      if (v !== undefined && (typeof v !== 'string' || !v || v !== v.trim())) throw new KernelError('BAD_STRUCTURAL', `Peça ${st.id}: ${k} inválido`);
+    }
+  }
   for (const st of model.structures ?? []) {
     if (!st.camadas) continue;
     if (st.kind !== 'LAJE') throw new KernelError('BAD_LAYER_THICKNESS', `${st.id} (${st.kind}) não tem camadas — só a laje`);
@@ -6684,6 +6799,12 @@ export function assertModelInvariants(model: BlueprintModel): void {
           `Camadas de ${wall.id} somam ${soma} mm, mas a parede tem ${wall.thicknessMm} mm`,
         );
       }
+    }
+
+    // MODELO DE PAREDE (13/12/2026): só com camadas — o modelo É a composição; nome aparado e curto.
+    if (wall.modelo !== undefined) {
+      if (!wall.camadas) throw new KernelError('BAD_WALL_MODEL', `Parede ${wall.id} com modelo e sem camadas`);
+      if (typeof wall.modelo !== 'string' || !wall.modelo || wall.modelo !== wall.modelo.trim() || wall.modelo.length > MAX_NOME_DO_MODELO) throw new KernelError('BAD_WALL_MODEL', `Parede ${wall.id}: nome de modelo inválido`);
     }
 
     if (wall.thicknessMm <= 0) {
@@ -7309,6 +7430,27 @@ export function assertModelInvariants(model: BlueprintModel): void {
     });
     if (!Number.isInteger(r.alturaMm) || r.alturaMm < 1 || r.alturaMm > MAX_ALTURA_DE_RODAPE_MM) throw new KernelError('BAD_BASEBOARD', `Rodapé ${r.id}: altura tem de ser inteira entre 1 e ${MAX_ALTURA_DE_RODAPE_MM} mm`);
     if (typeof r.itemCode !== 'string' || typeof r.descricao !== 'string') throw new KernelError('BAD_BASEBOARD', `Rodapé ${r.id}: item e descrição têm de ser texto`);
+  }
+  // TRECHO DE REVESTIMENTO (13/12/2026): pavimento vivo, ≥ 2 vértices inteiros, faixa inteira e coerente, camadas
+  // válidas, nome de modelo aparado e curto.
+  for (const r of model.revestimentos ?? []) {
+    const onde = `Revestimento ${r.id}`;
+    if (!idsDeNivel.has(r.levelId)) throw new KernelError('BAD_WALL_FINISH', `${onde}: pavimento inexistente`);
+    if (!Array.isArray(r.pontos) || r.pontos.length < 2) throw new KernelError('BAD_WALL_FINISH', `${onde}: precisa de 2 vértices ou mais`);
+    r.pontos.forEach((p, i) => {
+      assertIntegerMm(p.x, `${r.id}.pontos[${i}].x`);
+      assertIntegerMm(p.y, `${r.id}.pontos[${i}].y`);
+    });
+    if (!Number.isInteger(r.baseMm) || r.baseMm < 0) throw new KernelError('BAD_WALL_FINISH', `${onde}: base tem de ser inteira e ≥ 0`);
+    if (r.topoMm !== null && (!Number.isInteger(r.topoMm) || r.topoMm <= r.baseMm || r.topoMm > MAX_ALTURA_DE_REVESTIMENTO_MM)) throw new KernelError('BAD_WALL_FINISH', `${onde}: o topo tem de ficar acima da base e até ${MAX_ALTURA_DE_REVESTIMENTO_MM} mm`);
+    if (!Array.isArray(r.camadas) || r.camadas.length === 0) throw new KernelError('BAD_WALL_FINISH', `${onde}: sem camadas`);
+    for (const [i, c] of r.camadas.entries()) {
+      if (!Number.isInteger(c.espessuraMm) || c.espessuraMm <= 0) throw new KernelError('BAD_WALL_FINISH', `${onde}: camada ${i + 1} com espessura não positiva`);
+      if (!FUNCOES_DE_CAMADA.includes(c.funcao)) throw new KernelError('BAD_WALL_FINISH', `${onde}: função de camada inválida`);
+      if (typeof c.itemCode !== 'string' || typeof c.descricao !== 'string') throw new KernelError('BAD_WALL_FINISH', `${onde}: camada ${i + 1} sem código/descrição em texto`);
+      assertHachuraDaCamada(c.hachura, `Camada ${i + 1} de ${onde}`);
+    }
+    if (r.modelo !== undefined && (typeof r.modelo !== 'string' || !r.modelo || r.modelo !== r.modelo.trim() || r.modelo.length > MAX_NOME_DO_MODELO)) throw new KernelError('BAD_WALL_FINISH', `${onde}: nome de modelo inválido`);
   }
   // SUB-REGIÃO (0.53.0): pavimento vivo, material da lista, contorno inteiro com ≥ 3 vértices, nome curto.
   for (const s of model.subRegioes ?? []) {

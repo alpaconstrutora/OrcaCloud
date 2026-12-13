@@ -1782,7 +1782,7 @@ export function gerarLancamentosDeAcabamentos(
 ): ResultadoGeracao {
   const entries: BudgetEntry[] = [];
   const divergencias: Divergencia[] = [];
-  const ROTULO = { PISO: 'Piso', FORRO: 'Forro', RODAPE: 'Rodapé' } as const;
+  const ROTULO = { PISO: 'Piso', FORRO: 'Forro', RODAPE: 'Rodapé', REVESTIMENTO: 'Revestimento de parede' } as const;
   const procedencia =
     `Gerado dos acabamentos declarados por ambiente na planta "${ctx.studyName}", versão ${ctx.revision} ` +
     `(hash ${ctx.snapshotHash.slice(0, 12)}). Política ${quant.policy.version}, ` +

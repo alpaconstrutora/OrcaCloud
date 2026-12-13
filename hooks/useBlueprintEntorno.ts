@@ -1,6 +1,9 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { blueprintEntornoService } from '../services/blueprintEntornoService';
+import { buscarPrediosDoOverture } from '../services/prediosDoMapaService';
 import { vizinhosDaColuna, type VizinhoDoEntorno } from '../utils/blueprintInsolacao';
+import { montarPrediosDoMapa, prediosDoMapaDaColuna, RAIO_DOS_PREDIOS_M, type PrediosDoMapa } from '../utils/blueprintPrediosDoMapa';
+import type { LatLon } from '../utils/blueprintTopografia';
 
 /**
  * O ENTORNO do estudo (02/10/2026, M5b): os vizinhos por divisa.
@@ -19,6 +22,10 @@ export interface EntornoDoEstudo {
   gravadoNoEstudo: boolean;
   persistenciaIndisponivel: boolean;
   erroDeGravacao: string | null;
+  /** Os prédios do mapa gravados no estudo (fase 1 do plano dos vizinhos do mapa); null = nunca buscados. */
+  prediosDoMapa: PrediosDoMapa | null;
+  /** Busca no Overture os prédios em volta de `centro`, GRAVA no estudo e devolve o que ficou gravado. */
+  buscarPrediosDoMapa: (centro: LatLon) => Promise<PrediosDoMapa>;
 }
 
 export function useBlueprintEntorno(studyId: string, organizationId: string): EntornoDoEstudo {
@@ -27,6 +34,9 @@ export function useBlueprintEntorno(studyId: string, organizationId: string): En
   const [gravadoNoEstudo, setGravado] = useState(false);
   const [persistenciaIndisponivel, setPersistencia] = useState(false);
   const [erroDeGravacao, setErro] = useState<string | null>(null);
+  const [prediosDoMapa, setPrediosDoMapa] = useState<PrediosDoMapa | null>(null);
+  /** O gravado mais recente, para o "buscar de novo" manter as alturas corrigidas à mão sem depender do render. */
+  const prediosGravados = useRef<PrediosDoMapa | null>(null);
   const gravacao = useRef<ReturnType<typeof setTimeout> | null>(null);
 
   useEffect(() => {
@@ -36,6 +46,8 @@ export function useBlueprintEntorno(studyId: string, organizationId: string): En
         const row = await blueprintEntornoService.get(studyId);
         if (!vivo) return;
         setLocal(row ? vizinhosDaColuna(row.vizinhos) : []);
+        prediosGravados.current = row ? prediosDoMapaDaColuna(row.predios_do_mapa) : null;
+        setPrediosDoMapa(prediosGravados.current);
         setGravado(!!row);
       } catch (e) {
         if (!vivo) return;
@@ -78,5 +90,22 @@ export function useBlueprintEntorno(studyId: string, organizationId: string): En
     [studyId, organizationId, persistenciaIndisponivel],
   );
 
-  return { vizinhos, setVizinhos, carregando, gravadoNoEstudo, persistenciaIndisponivel, erroDeGravacao };
+  const buscarPrediosDoMapa = useCallback(
+    async (centro: LatLon) => {
+      if (persistenciaIndisponivel) throw new Error('a tabela do entorno não está disponível: os prédios não teriam onde ser gravados');
+      const { release, predios } = await buscarPrediosDoOverture(centro, RAIO_DOS_PREDIOS_M);
+      const dados = montarPrediosDoMapa({ release, buscadoEm: new Date().toISOString(), centro, raioM: RAIO_DOS_PREDIOS_M, predios, anteriores: prediosGravados.current });
+      const row = await blueprintEntornoService.savePrediosDoMapa(studyId, organizationId, dados);
+      // "Gravado" é o que o banco devolveu, não o que eu mandei.
+      const lido = prediosDoMapaDaColuna(row.predios_do_mapa);
+      if (!lido) throw new Error('o banco não devolveu os prédios gravados');
+      prediosGravados.current = lido;
+      setPrediosDoMapa(lido);
+      setGravado(true);
+      return lido;
+    },
+    [studyId, organizationId, persistenciaIndisponivel],
+  );
+
+  return { vizinhos, setVizinhos, carregando, gravadoNoEstudo, persistenciaIndisponivel, erroDeGravacao, prediosDoMapa, buscarPrediosDoMapa };
 }

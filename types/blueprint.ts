@@ -260,6 +260,8 @@ export interface BlueprintEntornoRow {
   study_id: string;
   organization_id: string;
   vizinhos: unknown;
+  /** Prédios do mapa (Overture), sanitizados por `prediosDoMapaDaColuna`; null = nunca buscados. */
+  predios_do_mapa: unknown;
   created_at: string;
   updated_at: string;
 }

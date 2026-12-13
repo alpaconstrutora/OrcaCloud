@@ -11,6 +11,9 @@
  * ESPELHO DE VENDAS 3D (E4, 04/12/2026): "Enviar entorno ao Espelho 3D" grava no Empreendimento a latitude, o norte
  * e os vizinhos já resolvidos em prismas — o sol do lugar e os vizinhos que o corretor, o investidor e o comprador
  * veem. Mostra a situação (nunca enviado / em dia / o desenho mudou), como o contorno da torre (F1b).
+ *
+ * PRÉDIOS DO MAPA (13/12/2026, fase 1 de docs/planos/2026-12-13-vizinhos-do-mapa-overture.md): "Buscar prédios do
+ * mapa" traz do Overture Maps os contornos em volta do terreno, com a altura do mapa ou estimada, e grava no estudo.
  */
 import React, { useMemo, useState } from 'react';
 import { AlertTriangle, Plus, Sun, Trash2 } from 'lucide-react';
@@ -27,6 +30,16 @@ import {
   type InsolacaoDoAmbiente,
   type VizinhoDoEntorno,
 } from '../../utils/blueprintInsolacao';
+import {
+  ALTURA_ESTIMADA_GRANDE_M,
+  ALTURA_ESTIMADA_M,
+  ALTURA_ESTIMADA_PEQUENO_M,
+  AREA_GRANDE_M2,
+  AREA_PEQUENO_M2,
+  contarPorOrigem,
+  RAIO_DOS_PREDIOS_M,
+  type PrediosDoMapa,
+} from '../../utils/blueprintPrediosDoMapa';
 
 export interface HipotesesDeInsolacao {
   /** 'YYYY-MM-DD'. */
@@ -65,6 +78,16 @@ interface Props {
   onTrazerDoNavegador?: () => void;
   /** E4: o entorno no Espelho de Vendas 3D do Empreendimento ligado ao estudo. Ausente = a seção não aparece. */
   espelho?: EntornoNoEspelho;
+  /** Os prédios do mapa (Overture) gravados no estudo e a busca. Ausente = a seção não aparece. */
+  prediosDoMapa?: PrediosDoMapaNoEntorno;
+}
+
+export interface PrediosDoMapaNoEntorno {
+  dados: PrediosDoMapa | null;
+  /** Por que não dá para buscar (sem georreferência, carregando…); null = dá. */
+  motivo: string | null;
+  /** Busca, grava e devolve a frase do resultado. */
+  onBuscar: () => Promise<string>;
 }
 
 export interface EntornoNoEspelho {
@@ -133,10 +156,64 @@ function EntornoNoEspelho3D({ espelho }: { espelho: EntornoNoEspelho }) {
   );
 }
 
+const m = (v: number) => `${String(v).replace('.', ',')} m`;
+
+function PrediosDoMapaNoEntornoBloco({ predios }: { predios: PrediosDoMapaNoEntorno }) {
+  const [buscando, setBuscando] = useState(false);
+  const [resultado, setResultado] = useState<{ ok: boolean; texto: string } | null>(null);
+  const d = predios.dados;
+  const c = d ? contarPorOrigem(d) : null;
+  const regra = `${m(ALTURA_ESTIMADA_M)}; ${m(ALTURA_ESTIMADA_PEQUENO_M)} abaixo de ${AREA_PEQUENO_M2} m²; ${m(ALTURA_ESTIMADA_GRANDE_M)} acima de ${AREA_GRANDE_M2} m²`;
+  return (
+    <div className="mt-1 rounded-[6px] bg-slate-50 px-2 py-1.5 text-xs" data-testid="predios-do-mapa">
+      <div className="flex items-center justify-between gap-2">
+        <p className="font-medium text-slate-700">Prédios do mapa</p>
+        <button
+          type="button"
+          disabled={buscando || !!predios.motivo}
+          title={predios.motivo ?? `Busca no Overture Maps os prédios num raio de ${RAIO_DOS_PREDIOS_M} m em volta do terreno e grava no estudo`}
+          onClick={async () => {
+            setBuscando(true);
+            setResultado(null);
+            try {
+              setResultado({ ok: true, texto: await predios.onBuscar() });
+            } catch (e) {
+              setResultado({ ok: false, texto: `Os prédios não vieram: ${e instanceof Error ? e.message : String(e)}.` });
+            } finally {
+              setBuscando(false);
+            }
+          }}
+          className="inline-flex h-7 items-center gap-1 rounded-[6px] border border-slate-300 bg-white px-2 text-xs font-medium text-gray-700 hover:bg-slate-50 disabled:opacity-50"
+          data-testid="buscar-predios-do-mapa"
+        >
+          {buscando ? 'Buscando…' : d ? 'Buscar de novo' : 'Buscar prédios do mapa'}
+        </button>
+      </div>
+      {d && c ? (
+        <p className="mt-1 text-slate-700" data-testid="predios-do-mapa-resumo">
+          <strong>{d.predios.length}</strong> prédio(s) num raio de {d.raioM} m: {c.MAPA} com a altura do mapa, {c.ANDARES} pelos andares, {c.ESTIMADA} com a altura estimada ({regra})
+          {c.MANUAL > 0 ? `, ${c.MANUAL} corrigido(s) à mão` : ''}. Overture {d.release}, buscados em {quandoFoi(d.buscadoEm)}.
+        </p>
+      ) : (
+        <p className="mt-1 text-slate-600">
+          Nenhum prédio do mapa neste estudo. A busca traz os contornos do Overture Maps num raio de {RAIO_DOS_PREDIOS_M} m em volta do terreno, com a altura do mapa ou estimada ({regra}), e grava no estudo.
+        </p>
+      )}
+      {predios.motivo && <p className="mt-1 text-[11px] text-amber-800" data-testid="buscar-predios-motivo">{predios.motivo}</p>}
+      {resultado && (
+        <p className={`mt-1 text-[11px] ${resultado.ok ? 'text-slate-700' : 'text-red-700'}`} role={resultado.ok ? 'status' : 'alert'} data-testid="predios-do-mapa-resultado">
+          {resultado.texto}
+        </p>
+      )}
+      {d && <p className="mt-1 text-[11px] text-slate-500">{d.atribuicao}</p>}
+    </div>
+  );
+}
+
 const h = (v: number) => `${v.toFixed(2).replace('.', ',')} h`;
 const LADOS: BoundaryPapel[] = ['FRENTE', 'FUNDOS', 'LATERAL_DIREITA', 'LATERAL_ESQUERDA'];
 
-export default function PainelInsolacao({ hipoteses, onHipoteses, latitudeDoEstudo, norteGraus, analise, insolacaoMinimaH, temLote, nomeDoPavimento, onSelecionar, entorno, vizinhosDoNavegador = 0, onTrazerDoNavegador, espelho }: Props) {
+export default function PainelInsolacao({ hipoteses, onHipoteses, latitudeDoEstudo, norteGraus, analise, insolacaoMinimaH, temLote, nomeDoPavimento, onSelecionar, entorno, vizinhosDoNavegador = 0, onTrazerDoNavegador, espelho, prediosDoMapa }: Props) {
   const latitude = latitudeDoEstudo ?? hipoteses.latitudeManual;
   const dia = diaDoAno(hipoteses.data);
   const sol = useMemo(() => posicaoSolar(latitude, dia, hipoteses.horaSolar), [latitude, dia, hipoteses.horaSolar]);
@@ -272,6 +349,7 @@ export default function PainelInsolacao({ hipoteses, onHipoteses, latitudeDoEstu
           </button>
         </div>
         {!temLote && <p className="mt-1 text-[11px] text-amber-800">Desenhe as divisas do lote (Terreno) para posicionar vizinhos por lado.</p>}
+        {prediosDoMapa && <PrediosDoMapaNoEntornoBloco predios={prediosDoMapa} />}
         {entorno && (
           <p className="mt-1 text-[11px] text-slate-500" data-testid="origem-do-entorno">
             {entorno.persistenciaIndisponivel

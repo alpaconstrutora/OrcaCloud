@@ -660,7 +660,7 @@ import { espelhoDeVendasService, type ContornoGravado, type EntornoGravado, type
 import { MOTIVO_SEM_UNIDADE_LIGADA, planoDoPredioNoEspelho, situacaoDoPredioNoEspelho, type LigacaoDaUnidade } from '../../utils/espelhoPlantaDaPlanta';
 import { contornosDasTorres, mesmoContorno } from '../../utils/espelhoContornoDaTorre';
 import { entornoParaGravar, mesmoEntorno } from '../../utils/espelhoEntorno';
-import type { EntornoNoEspelho } from './PainelInsolacao';
+import type { EntornoNoEspelho, PrediosDoMapaNoEntorno } from './PainelInsolacao';
 import TelaCasaAutomatica, { type UnidadeParaOPrograma } from './TelaCasaAutomatica';
 import TelaPredioAutomatico from './TelaPredioAutomatico';
 import TelaRelatorioDoLote from './TelaRelatorioDoLote';
@@ -735,7 +735,7 @@ import { arvoresDaCobertura } from '../../utils/blueprintMaqueteArvores';
 import { entornoAVista } from '../../utils/blueprintMaqueteEntorno';
 import { anelValido } from '../../utils/blueprintPlato3d';
 import { AREA_MAXIMA_KM2, areaDaCaixaKm2, ATRIBUICAO_WORLDCOVER } from '../../utils/geo/coberturaDoSolo';
-import { amostradorDaGrade, amostradorDaMalha, amostradorDoChao, formatarCotaM, gerarCurvasNosNiveis, malhaDaGrade } from '../../utils/blueprintTopografia';
+import { amostradorDaGrade, amostradorDaMalha, amostradorDoChao, formatarCotaM, gerarCurvasNosNiveis, localParaGeo, malhaDaGrade } from '../../utils/blueprintTopografia';
 import {
   comprimentoDaCurvaM,
   cotaDeEquilibrio,
@@ -5348,6 +5348,37 @@ export default function BlueprintEditor({ study, branchId, onBack, onTrocarRamo,
     [editor.model.boundaries, levelId],
   );
   const terreno = useMemo(() => medirTerreno(limitesDoNivel), [limitesDoNivel]);
+
+  /**
+   * OS PRÉDIOS DO MAPA (13/12/2026, fase 1 de docs/planos/2026-12-13-vizinhos-do-mapa-overture.md): a gaveta de
+   * Insolação busca no Overture os prédios em volta do CENTRO DO TERRENO (sem terreno, do ponto da georreferência)
+   * e grava no estudo. Sem georreferência não busca: o mapa não saberia onde o desenho está.
+   */
+  const prediosDoMapaNoEntorno = useMemo<PrediosDoMapaNoEntorno>(() => {
+    const g = editor.model.georreferencia;
+    const anel = terreno?.anel ?? null;
+    const centro = !g
+      ? null
+      : anel && anel.length >= 3
+        ? localParaGeo({ x: anel.reduce((s, p) => s + p.x, 0) / anel.length, y: anel.reduce((s, p) => s + p.y, 0) / anel.length }, g)
+        : { lat: g.latitude, lon: g.longitude };
+    const motivo = !centro
+      ? 'Georreferencie o estudo (Terreno › Dados do lote) para buscar os prédios do mapa em volta dele.'
+      : entornoDoEstudo.carregando
+        ? 'Carregando…'
+        : entornoDoEstudo.persistenciaIndisponivel
+          ? 'A tabela do entorno não está disponível: os prédios não teriam onde ser gravados.'
+          : null;
+    return {
+      dados: entornoDoEstudo.prediosDoMapa,
+      motivo,
+      onBuscar: async () => {
+        if (!centro) throw new Error('o estudo não está georreferenciado');
+        const d = await entornoDoEstudo.buscarPrediosDoMapa(centro);
+        return `${d.predios.length} prédio(s) do mapa gravados no estudo (Overture ${d.release}).`;
+      },
+    };
+  }, [editor.model.georreferencia, terreno, entornoDoEstudo.carregando, entornoDoEstudo.persistenciaIndisponivel, entornoDoEstudo.prediosDoMapa, entornoDoEstudo.buscarPrediosDoMapa]);
 
   /**
    * TERRENO × FICHA DO EMPREENDIMENTO (21/10/2026 — plano docs/planos/2026-10-21-terreno-ficha-planta.md).
@@ -20348,6 +20379,7 @@ export default function BlueprintEditor({ study, branchId, onBack, onTrocarRamo,
               latitudeDoEstudo={latitudeDoEstudo}
               norteGraus={norteDoDesenho}
               espelho={entornoNoEspelho}
+              prediosDoMapa={prediosDoMapaNoEntorno}
               analise={insolacaoDoNivel}
               insolacaoMinimaH={zona.insolacaoMinimaH}
               temLote={temTerreno}

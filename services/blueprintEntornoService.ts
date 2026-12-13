@@ -7,8 +7,9 @@
 import { supabase } from '../lib/supabase';
 import type { BlueprintEntornoRow } from '../types/blueprint';
 import type { VizinhoDoEntorno } from '../utils/blueprintInsolacao';
+import type { PrediosDoMapa } from '../utils/blueprintPrediosDoMapa';
 
-const COLS = 'id, study_id, organization_id, vizinhos, created_at, updated_at';
+const COLS = 'id, study_id, organization_id, vizinhos, predios_do_mapa, created_at, updated_at';
 
 function fail(context: string, error: { message: string } | null): never {
   throw new Error(`blueprintEntorno/${context}: ${error?.message ?? 'erro desconhecido'}`);
@@ -30,6 +31,20 @@ export const blueprintEntornoService = {
       .select(COLS)
       .single();
     if (error) fail('save', error);
+    return data as unknown as BlueprintEntornoRow;
+  },
+
+  /**
+   * Grava os prédios do mapa (fase 1 de docs/planos/2026-12-13-vizinhos-do-mapa-overture.md). Só esta coluna: o upsert
+   * não toca nos vizinhos por divisa (a linha nova nasce com `vizinhos = []`).
+   */
+  async savePrediosDoMapa(studyId: string, organizationId: string, predios: PrediosDoMapa): Promise<BlueprintEntornoRow> {
+    const { data, error } = await supabase
+      .from('blueprint_study_entorno')
+      .upsert({ study_id: studyId, organization_id: organizationId, predios_do_mapa: predios }, { onConflict: 'study_id' })
+      .select(COLS)
+      .single();
+    if (error) fail('savePrediosDoMapa', error);
     return data as unknown as BlueprintEntornoRow;
   },
 };

@@ -8,7 +8,7 @@ import { readFileSync } from 'node:fs';
 import path from 'node:path';
 
 const ler = (nome: string) => readFileSync(path.join(process.cwd(), 'supabase/migrations', nome), 'utf8').replace(/\r\n/g, '\n');
-const sql = ler('aplicar_20271212400000_planta_do_andar_no_espelho.sql');
+const sql = ler('aplicar_20271212600000_planta_do_andar_no_espelho.sql');
 const anterior = ler('aplicar_20271212200000_planta_humanizada_externa.sql');
 const corpo = (texto: string, nome: string) => {
   const i = texto.indexOf(`CREATE OR REPLACE FUNCTION public.${nome}(`);

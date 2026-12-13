@@ -2,6 +2,10 @@
 -- A PLANTA DO ANDAR NO ESPELHO DO COMPRADOR (P2, 12/12/2026)
 -- Plano: docs/planos/2026-12-11-planta-inteligente-no-espelho.md
 --
+-- ⚠️ RENOMEADA (13/12/2026): nasceu como aplicar_20271212400000_planta_do_andar_no_espelho.sql e JÁ FOI APLICADA no
+-- banco remoto em 12/12/2026 com aquele nome (o prefixo colidiu com aplicar_20271212400000_opura_market_…). NÃO
+-- rodar de novo: o conteúdo é o mesmo que já está no banco.
+--
 -- A Planta Inteligente envia, por torre, a planta de cada pavimento nos três estilos (humanizada, técnica, com
 -- medidas) e o polígono de cada unidade LIGADA (empreendimento_units.blueprint_unidade_chave), em fração 0–1 da
 -- imagem. O pavimento-tipo vai com UMA imagem para todos os andares dele; cada unidade leva o próprio andar. Nos

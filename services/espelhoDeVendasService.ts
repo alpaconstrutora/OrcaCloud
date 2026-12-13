@@ -45,7 +45,7 @@ const colunaAusente = (e: { code?: string; message?: string } | null) =>
 const BUCKET = 'empreendimento-midia';
 /** O maior PNG de um pavimento (o bucket aceita 50 MB; o andar em 5.000 px fica bem abaixo). */
 export const TAMANHO_MAXIMO_DA_PLANTA_DO_ANDAR = 10 * 1024 * 1024;
-const FALTA_A_MIGRATION_DA_PLANTA_DO_ANDAR = 'O banco ainda não tem a planta do andar no Espelho — falta aplicar a migration aplicar_20271212400000.';
+const FALTA_A_MIGRATION_DA_PLANTA_DO_ANDAR = 'O banco ainda não tem a planta do andar no Espelho — falta aplicar a migration aplicar_20271212600000.';
 
 /** O que a torre tem gravado da planta do prédio (P2): o que a Planta precisa para a situação e para limpar o bucket. */
 export interface PlantaDoPredioGravada {

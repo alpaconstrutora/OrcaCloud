@@ -223,7 +223,7 @@ Garden, por ordem:
 - [ ] **P2 (12/12/2026) — planta do andar: código pronto (#1046, rascunho); a migration foi ENSAIADA e NÃO aplicada.**
   Pedido do usuário (12/12/2026), à pergunta "A P2 precisa de uma alteração nova no banco, que só aplico com a sua
   autorização": *"autorizado"*. Quem aplica é o agente que coordena, depois de ler.
-  - **Banco:** `aplicar_20271212400000_planta_do_andar_no_espelho.sql` — `empreendimento_towers.espelho_planta jsonb` e
+  - **Banco:** `aplicar_20271212600000_planta_do_andar_no_espelho.sql` — `empreendimento_towers.espelho_planta jsonb` e
     `espelho_planta_em timestamptz`, com CHECK (objeto da versão 1, lista de pavimentos, até 2 MB; a data anda junto). As
     funções que MONTAM as torres — `fn_broker_portal_get_espelho` e `fn_espelho_de_vendas_das_obras` — reescritas a partir
     das definições vivas (as chaves da P1/P1b todas, conferidas por teste) e entregando a planta sem `arquivos`,

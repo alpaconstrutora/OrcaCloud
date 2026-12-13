@@ -85,7 +85,7 @@ describe('gravarPlantaDoPredio', () => {
 
     it('banco sem a coluna = diz qual migration falta', async () => {
         m.select.mockResolvedValueOnce({ data: null, error: { code: '42703', message: 'column "espelho_planta" does not exist' } });
-        await expect(gravar()).rejects.toThrow(/aplicar_20271212400000/);
+        await expect(gravar()).rejects.toThrow(/aplicar_20271212600000/);
     });
 
     it('nenhum pavimento = recusa antes de subir qualquer coisa', async () => {
